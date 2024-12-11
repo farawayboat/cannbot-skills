@@ -57,8 +57,8 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step1.png)
 
 ##### 2.  对话测试
-在continue-ci的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功连接。
-![输入图片说明](continue-ci/media/tutorial_usage_step2.png)
+在continue-ci的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
+![输入图片说明](continue-ci/media/tutorial_usage_step3.png)
 
 2.  xxxx
 3.  xxxx
