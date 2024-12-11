@@ -19,7 +19,7 @@
 
 ##### 1.  注意事项
 为避免冲突，如果之前已经安装了 Continue 插件，请先卸载，卸载⽅法：
-![输入图片说明](continue-ci/media/tutorial_uninstall_continue.png)
+![输入图片说明](continue-ci/media/tTutorial_uninstall_continue.png)
 
 
 ##### 2.  插件安装
