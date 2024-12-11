@@ -73,7 +73,7 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step6.png)
 
 ##### 5.  更多用法
-除续写、UT生成等功能外，可将代码段通过鼠标右键，或快捷键 cmd/ctrl+L 发送至聊天框，并输入个性化需求，实现多样功能。
+除续写、UT生成等功能外，可将代码段通过鼠标右键，或快捷键 cmd+L(Mac) 或 ctrl+L(Windows) 发送至聊天框，并输入个性化需求，实现多样功能。
 ![图片引用：https://docs.continue.dev/getting-started/overview](continue-ci/media/chat_box.gif)
 
 示例1：代码解释，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答。
@@ -96,7 +96,7 @@
 
 2024-12-04: 更新 config.json 以⽀持多⾏续写
 
-2024-11-22： continue-ci 插件升级为 v0.0.3 ,本次升级将统计⽤户使⽤信息
+2024-11-22：continue-ci 插件升级为 v0.0.3 ,本次升级将统计⽤户使⽤信息
 
 2024-11-18: 更新后端服务器环境
 
