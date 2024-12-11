@@ -45,7 +45,7 @@
 完成config文件覆盖粘贴后，将第二行的 “user” 字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step3.png)
 
-完成用户名"user"字段替换后，Ctrl+S保存，保存成功后下图红色高亮处白点消失，并重启VsCode. 
+完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，下图红色高亮处白点消失，此时重启VsCode生效配置. 
 
 注意:每次修改完Gitee昵称之后，需要重新保存config文件，并重新启动vscode。
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step4.png)
