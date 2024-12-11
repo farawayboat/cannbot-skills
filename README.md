@@ -29,7 +29,7 @@
 
 ##### 3.  插件升级
 如果你已经安装了continue-ci旧版本，希望手动升级，可参考如下步骤；
-![本示例演示如何更新⾄ v0.0.3](continue-ci/media/tutorial_update_continue-ci.png)
+![本示例演示如何更新⾄ v0.0.3](media/tutorial_update_continue-ci.png)
 
 
 
