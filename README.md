@@ -17,7 +17,7 @@
 
 #### 安装教程
 
-1.  注意事项
+##### 1.  注意事项
 
 为避免冲突，如果之前已经安装了 Continue 插件，请先卸载，卸载⽅法：
 ![输入图片说明](media/tutorial_uninstall_continue.png)
