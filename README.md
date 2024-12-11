@@ -40,7 +40,8 @@
 
 
 ##### 5.  插件配置
-[输入链接说明](http://continue-ci/continue-ci_config_v143.json)
+
+[config.json文件v1.43](https://gitee.com/ascend/ai_assistant/blob/master/continue-ci/continue-ci_config_v143.json)
 
 
 #### 使用说明
