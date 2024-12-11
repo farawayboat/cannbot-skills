@@ -35,8 +35,8 @@
 点击右下⻆⼩⻮轮，打开 Continue-ci 的配置⽂件。
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step1.png)
 
-不同
-
+不同VsCode版本打开配置文件的小齿轮位置不同，若无法找到，可直接搜索“config.json”
+![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step2.png)
 
 
 #### 使用说明
