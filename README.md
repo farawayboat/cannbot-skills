@@ -73,6 +73,7 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step6.png)
 
 ##### 5.  更多用法
+除续写、UT生成等功能外，可将代码段通过鼠标右键，或快捷键 cmd/ctrl+L 发送至聊天框，并输入个性化需求，实现多样功能。
 ![图片引用：https://docs.continue.dev/getting-started/overview](continue-ci/media/chat_box.gif)
 
 
