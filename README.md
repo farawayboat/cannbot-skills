@@ -61,14 +61,21 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step3.png)
 注意：如果出现不回显的情况，请重新建⽴⼀个会话重试。如果仍不⾏，请联系管理员chenxuqiang查看。
 
-2.  续写指南
+##### 3.  续写指南
 打开编码⽂件，开始编码，回⻋触发代码⾃动续写补全：
 ![输入图片说明](continue-ci/media/tutorial_usage_step4.png)
 
-若模型建议的代码符合预期，可按 [tab] 键接纳，代码由灰色变为正常颜色；若不符合预期，可按 [esc] 键拒绝。
+若模型建议的代码符合预期，可按 [tab] 键接纳，代码由灰色变为正常颜色(如下图)；若不符合预期，可按 [esc] 键拒绝。
 ![输入图片说明](continue-ci/media/tutorial_usage_step5.png)
 
-3.  xxxx
+##### 4.  快捷键列表
+点击 continue-ci 高亮处的图标，可唤出快捷键列表。
+![输入图片说明](continue-ci/media/tutorial_usage_step6.png)
+
+3.  更多用法
+![输入图片说明](continue-ci/media/chat_box.gif)
+https://docs.continue.dev/getting-started/overview
+
 
 #### 参与贡献
 
@@ -79,14 +86,16 @@
 
 
 #### Change Log
+2024-12-11：更新使用教程，初版wiki教程搭建，后续教程在wiki端更新
+
+2024-12-11：更新 config.json 中user字段，以便提示输入gitee昵称
 
 2024-12-04: 更新 config.json 以⽀持多⾏续写
 
 2024-11-22： continue-ci 插件升级为 v0.0.3 ,本次升级将统计⽤户使⽤信息
 
-2024-11-18: 更新环境信息
+2024-11-18: 更新后端服务器环境
 
-2024-11-16: 新增 Continue-ci 安装⽅法，可以⽤于收集模型性能，其余功能与Continue相
-同
+2024-11-16: 新增 Continue-ci 安装⽅法，可以⽤于收集模型性能，其余功能与Continue相同
 
 2024-10-31: 不再需要登录远程服务器，也不需要端⼝转发
