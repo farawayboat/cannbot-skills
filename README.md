@@ -89,7 +89,6 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step10.png)
 
 
-
 #### Change Log
 2024-12-11：更新使用教程，初版wiki教程搭建，后续教程在wiki端更新
 
