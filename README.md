@@ -26,7 +26,7 @@
 ![输入图片说明](continue-ci/media/tutorial_install_continue-ci.png)
 
 ##### 3.  插件升级
-如果你已经安装了continue-ci旧版本，希望手动升级，可参考如下步骤；
+如果已经安装了 continue-ci 旧版本，希望手动升级，可参考如下步骤；
 ![本示例演示如何更新⾄ v0.0.3](continue-ci/media/tutorial_update_continue-ci.png)
 
 ##### 4.  插件配置
@@ -53,7 +53,7 @@
 #### 使用说明
 
 ##### 1.  模型选择
-插件配置完成后，一般可自动识别后端服务层的模型。如未自动识别，可在 Continue-ci 中选择指定的模型(DeepSeek-V2.5)
+上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 Continue-ci 中选择指定的模型(DeepSeek-V2.5)
 ![输入图片说明](continue-ci/media/tutorial_usage_step1.png)
 
 
