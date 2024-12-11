@@ -72,9 +72,9 @@
 点击 continue-ci 高亮处的图标，可唤出快捷键列表。
 ![输入图片说明](continue-ci/media/tutorial_usage_step6.png)
 
-3.  更多用法
-![输入图片说明](continue-ci/media/chat_box.gif)
-https://docs.continue.dev/getting-started/overview
+##### 5.  更多用法
+![图片引用：https://docs.continue.dev/getting-started/overview](continue-ci/media/chat_box.gif)
+
 
 
 #### 参与贡献
