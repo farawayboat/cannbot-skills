@@ -39,8 +39,8 @@
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step2.png)
 
 
-
 ##### 5.  插件配置
+[输入链接说明](http://continue-ci/continue-ci_config_v143.json)
 
 
 #### 使用说明
