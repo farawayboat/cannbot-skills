@@ -39,6 +39,10 @@
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step2.png)
 
 
+
+##### 5.  插件配置
+
+
 #### 使用说明
 
 1.  xxxx
