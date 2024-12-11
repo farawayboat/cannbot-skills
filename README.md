@@ -65,7 +65,7 @@
 打开编码⽂件，开始编码，回⻋触发代码⾃动续写补全：
 ![输入图片说明](continue-ci/media/tutorial_usage_step4.png)
 
-若模型建议的代码符合预期，[tab] 键接纳，代码由灰色变为正常颜色；若不符合预期，可⽤ [esc] 键拒绝。
+若模型建议的代码符合预期，可按 [tab] 键接纳，代码由灰色变为正常颜色；若不符合预期，可按 [esc] 键拒绝。
 ![输入图片说明](continue-ci/media/tutorial_usage_step5.png)
 
 3.  xxxx
