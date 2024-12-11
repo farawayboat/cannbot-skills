@@ -59,6 +59,7 @@
 ##### 2.  对话测试
 在continue-ci的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
 ![输入图片说明](continue-ci/media/tutorial_usage_step3.png)
+注意：如果出现不回显的情况，请重新建⽴⼀个会话重试。如果仍不⾏，请联系管理员chenxuqiang查看。
 
 2.  xxxx
 3.  xxxx
