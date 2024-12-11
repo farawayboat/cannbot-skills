@@ -24,6 +24,9 @@
 
 2.  插件安装
 
+点击VsCode插件市场，搜索“continue-ci”，并点击安装按钮
+![输入图片说明](media/tutorial_install_continue-ci.png)
+
 3.  插件升级
 
 #### 使用说明
