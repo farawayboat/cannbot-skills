@@ -1,5 +1,6 @@
 # ai_assistant
 
+
 #### 介绍
 图灵AI代码助手是一款专为开发人员打造的智能辅助工具，旨在显著提升开发效率与代码质量。
 
@@ -16,16 +17,13 @@
 
 
 #### 安装教程
-
 ##### 1.  注意事项
 为避免冲突，如果之前已经安装了 Continue 插件，请先卸载，卸载⽅法：
 ![输入图片说明](continue-ci/media/tTutorial_uninstall_continue.png)
 
-
 ##### 2.  插件安装
 点击VsCode插件市场，搜索“continue-ci”，并点击安装按钮
 ![输入图片说明](continue-ci/media/tutorial_install_continue-ci.png)
-
 
 ##### 3.  插件升级
 如果你已经安装了continue-ci旧版本，希望手动升级，可参考如下步骤；
@@ -49,7 +47,6 @@
 
 注意:每次修改完Gitee昵称之后，需要重新保存config文件，并重新启动vscode。
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step4.png)
-
 
 
 
