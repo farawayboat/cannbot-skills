@@ -85,14 +85,9 @@
 示例3：C++转Python，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答。
 ![输入图片说明](continue-ci/media/tutorial_usage_step9.png)
 
+更多示例：代码生成、代码检查与优化、对话问答等。。。
+![输入图片说明](continue-ci/media/tutorial_usage_step10.png)
 
-
-#### 参与贡献
-
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
 
 
 #### Change Log
