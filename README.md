@@ -37,7 +37,7 @@
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step2.png)
 
 ##### 5.  插件配置
-打开最新的 [插件配置config文件v1.43](https://gitee.com/ascend/ai_assistant/blob/master/continue-ci/continue-ci_config_v143.json)，复制全文，并粘贴覆盖将上一步打开的插件配置文件config.json。
+打开最新的 [插件配置config文件v1.43](https://gitee.com/ascend/ai_assistant/blob/master/continue-ci/continue-ci_config_v143.json)，复制全文，并粘贴覆盖上一步打开的插件配置文件config.json。
 
 ##### 6.  用户名配置
 完成config文件覆盖粘贴后，将第二行的 “user” 字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
