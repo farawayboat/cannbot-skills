@@ -55,7 +55,12 @@
 
 #### 使用说明
 
-1.  xxxx
+##### 1.  模型选择
+插件配置完成后，一般可自动识别后端服务层的模型。如未自动识别，可在 Continue-ci 中选择指定的模型(DeepSeek-V2.5)
+![输入图片说明](continue-ci/media/tutorial_usage_step1.png)
+
+
+
 2.  xxxx
 3.  xxxx
 
