@@ -18,14 +18,12 @@
 #### 安装教程
 
 ##### 1.  注意事项
-
 为避免冲突，如果之前已经安装了 Continue 插件，请先卸载，卸载⽅法：
 ![输入图片说明](media/tutorial_uninstall_continue.png)
 
-2.  插件安装
-
+##### 2.  插件安装
 点击VsCode插件市场，搜索“continue-ci”，并点击安装按钮
-![输入图片说明](media/tutorial_install_continue-ci.png){width=500px}
+![输入图片说明](media/tutorial_install_continue-ci.png)
 
 3.  插件升级
 
