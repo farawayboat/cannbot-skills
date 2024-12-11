@@ -61,7 +61,13 @@
 ![输入图片说明](continue-ci/media/tutorial_usage_step3.png)
 注意：如果出现不回显的情况，请重新建⽴⼀个会话重试。如果仍不⾏，请联系管理员chenxuqiang查看。
 
-2.  xxxx
+2.  续写指南
+打开编码⽂件，开始编码，回⻋触发代码⾃动续写补全：
+![输入图片说明](continue-ci/media/tutorial_usage_step4.png)
+
+若模型建议的代码符合预期，使⽤ [tab] 键接纳，代码由灰色变为正常高亮颜色：
+![输入图片说明](continue-ci/media/tutorial_usage_step5.png)
+
 3.  xxxx
 
 #### 参与贡献
