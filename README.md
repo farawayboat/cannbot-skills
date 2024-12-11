@@ -56,7 +56,9 @@
 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 Continue-ci 中选择指定的模型(DeepSeek-V2.5)
 ![输入图片说明](continue-ci/media/tutorial_usage_step1.png)
 
-
+##### 2.  对话测试
+在continue-ci的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功连接。
+![输入图片说明](continue-ci/media/tutorial_usage_step2.png)
 
 2.  xxxx
 3.  xxxx
