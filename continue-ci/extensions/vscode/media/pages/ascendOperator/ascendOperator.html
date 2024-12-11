@@ -24,7 +24,7 @@
         <div>
           <div v-if="selectInputVisiable">
             <h3>请选择算子以设计用例</h3>
-            <el-select class="input-search" v-model="selectedOperator" placeholder="选择算子" @change="selectChange">
+            <el-select class="input-select" v-model="selectedOperator" placeholder="选择算子" @change="selectChange">
               <el-option
                 @click.native="clickOptionVal(operator)"
                 v-for="operator in operators"
@@ -101,7 +101,7 @@
                         :key="item.value"
                         :label="item.label"
                         :value="item.value">
-                      ></el-option>
+                      </el-option>
                     </el-select>
 
                     <el-input

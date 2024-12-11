@@ -167,7 +167,7 @@ new Vue({
       const realIndex = (this.page - 1) * this.pageSize + index;
       const newObj = JSON.parse(JSON.stringify(this.editTable[realIndex]));
       newObj.uuid = uuidv4();
-      this.editable.splice(realIndex + 1, 0, newObj);
+      this.editTable.splice(realIndex + 1, 0, newObj);
       this.page = Math.ceil((realIndex + 2) / this.pageSize);
       this.cacheTableName = this.selectedOperator;
       this.cacheTableData = this.editTable;
@@ -274,6 +274,7 @@ new Vue({
       this.vscode.postMessage({ command: 'cancelGenerate',
         paramObj: { reqId: this.reqId }
       })
+      this.utGenProgressDialogTableVisible = false;
     },
     utGenMultipleSelection() {
       this.reqId = new Date().getTime();
@@ -348,7 +349,140 @@ new Vue({
     routerPreviewCase() {
       this.vscode.postMessage({ command: 'openFile', paramObj: { filePath: this.previewPath }})
     },
-    switchTheme() {},
+    switchTheme(newPrimaryColor) {
+      if (newPrimaryColor === 2 ) {
+        $('#theme_css').html(
+          `.el-textarea__inner {
+            background-color: #3C3C3C !important;
+            border: 1px solid gray;
+            color: var(--vscode-input-foreground);
+          }
+          .el-table th,
+          .el-table tr {
+            background-color: #3C3C3C !important;
+          }
+          .el-table td,
+          .el-table th.is-leaf {
+            border-bottom: 1px solid gray;
+            border-right: 1px solid gray;
+          }
+          .el-dialog,
+          .el-pager li {
+            background: #3C3C3C;
+          }
+          .el-pagination button:disabled {
+            background-color: #3C3C3C;
+          }
+          .el-checkbox__inner {
+            border: 1px solid #DCDFE6;
+            background-color: #3C3C3C;
+            z-index: 1; 
+          }
+          .el-pagination .btn-next,
+          .el-pagination .btn-prev {
+            background: center center no-repeat #3C3C3C;
+          }
+          .el-table .cell, .el-table--border  td:first-child .cell, .el-table--border th:first-child .cell {
+            padding-left: 10px;
+          }
+          .el-pagination__total {
+            margin-right: 10px;
+            font-weight: 400;
+            color: var(--vscode-input-foreground);
+          }
+          .el-select-dropdown {
+            background-color: #3C3C3C;
+          }
+          .el-table {
+            border: 1px solid gray;
+          }
+          .el-table--border td,
+          .el-table--border th,
+          .el-table__body-wrapper .el-table--border.is-scrolling-left~.el-table__fixed {
+            border-right: 1px solid gray;
+          }
+          .el-table tbody tr:hover>td {
+            background-color: #3C3C3C !important;
+          }
+          .el-table tbody tr.hover-row.current-row>td,
+          .el-table tbody tr.hover-row.el-table__row--striped.current-row>td,
+          .el-table tbody tr.hover-row.el-table__row--striped>td,
+          .el-table tbody tr.hover-row>td {
+            background-color: #3C3C3C !important;
+          }
+          .input-select .el-input__inner {
+            background-color: #3C3C3C !important;
+            border-radius: 4px;
+            border: 1px solid #3C3C3C;
+            color: var(--vscode-input-foreground);
+            display: inline-block;
+            font-size: inherit;
+            height: 40px !important;
+            line-height: 40px !important;
+            outline: 0;
+            padding: 0 15px;
+            -webkit-transition: border-color .2s cubic-bezier(0.645, 0.045, 0.355, 1);
+            transition: border-color .2s cubic-bezier(0.645, 0.045, 0.355, 1);
+            width: 100%;
+          }
+          .el-input__inner {
+            background-color: #3C3C3C;
+          }
+          .start {
+            color: #ffffff;
+          }
+          .plus {
+            color: #ffffff;
+          }
+          .minus {
+            color: #ffffff;
+          }
+          .numberColor {
+            color: #ffffff;
+          }
+          .casePreviewAccept .el-dialog__body {
+            color: #ffffff;
+          }
+          .el-dialog, .el-pager li {
+            color: #ffffff;
+          }
+          .el-select-dropdown__item {
+            color: #ffffff;
+          }
+          .el-select-dropdown__item.hover, .el-select-dropdown__item:hover {
+            background-color: #1e1e1e;
+          }
+          `
+        )
+      } else {
+        $('theme_css').html(
+          `
+          .input-select .el-input__inner {
+            border-radius: 4px;
+            border: 1px solid #eee;
+            color: var(--vscode-input-foreground);
+            display: inline-block;
+            font-size: inherit;
+            height: 40px;
+            line-height: 40px;
+            outline: 0;
+            padding: 0 15px;
+            -webkit-transition: border-color .2s cubic-bezier(0.645, 0.045, 0.355, 1);
+            transition: border-color .2s cubic-bezier(0.645, 0.045, 0.355, 1);
+            width: 100%;
+          }
+          .numberColor {
+            color: blue;
+          }
+          .utGenMultipleSelectionDialog {
+            background-color: #fff;
+            color: #3C3C3C;
+            border: 1px solid gray;
+          }
+          `
+        )
+      }
+    },
     importExcel() {
       const that = this;
       const input = document.createElement('input');
