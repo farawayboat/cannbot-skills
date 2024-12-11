@@ -19,8 +19,7 @@
 
 1.  注意事项
 
-Continue-ci 和开源 Continue 插件只能安装⼀个，如果之前已经安装了 Continue 插件，
-请先卸载（避免冲突），卸载⽅法：
+为避免冲突，如果之前已经安装了 Continue 插件，请先卸载，卸载⽅法：
 ![输入图片说明](media/tutorial_uninstall_continue.png)
 
 2.  xxxx
