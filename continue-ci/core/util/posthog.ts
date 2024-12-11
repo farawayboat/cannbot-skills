@@ -70,8 +70,8 @@ export class Telemetry {
     Telemetry.headers = {
       'X-HW-ID': 'com.huawei.hisi.turing.ci',
       'X-HW-APPKEY': 'OWXlsfnrOnHQ3MWU4wPFpg==',
-      //'MsgTopic': 'T_TURING_MSG_CONTINUE',
-      'MsgTopic': 'T_TURING_MSG_OPENSOURCE_TEST',
+      // test MsgTopic: T_TURING_MSG_OPENSOURCE_TEST
+      'MsgTopic': 'T_TURING_MSG_CONTINUE',
       'Content-Type': 'application/json'
     }
     Telemetry.url = 'https://apigw-cn-south.huawei.com/api/mqs/message/dmz';
