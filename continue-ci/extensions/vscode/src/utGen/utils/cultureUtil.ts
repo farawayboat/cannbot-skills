@@ -166,18 +166,18 @@ export class CultureUtil {
   }
 
   public static log(logStr: any, isShow: boolean = true) {
-    // WeCodeEx.outputChannel.appendLine(logStr);
-    // if (isShow) {
-    //   WeCodeEx.outputChannel.show(true);
-    // }
+    WeCodeEx.outputChannel.appendLine(logStr);
+    if (isShow) {
+      WeCodeEx.outputChannel.show(true);
+    }
     log4js.info(logStr);
   }
 
   public static warning(logStr: string, isShow: boolean = true) {
-    // WeCodeEx.outputChannel.warn(logStr);
-    // if (isShow) {
-    //   WeCodeEx.outputChannel.show(true);
-    // }
+    WeCodeEx.outputChannel.warn(logStr);
+    if (isShow) {
+      WeCodeEx.outputChannel.show(true);
+    }
     log4js.info(logStr);
   }
 

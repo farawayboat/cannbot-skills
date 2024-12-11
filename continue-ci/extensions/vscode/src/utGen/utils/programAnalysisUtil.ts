@@ -23,18 +23,19 @@ export class ProgramAnalysisUtil {
       return outlineCache.get(filePath);
     }
     const fileUri = vscode.Uri.file(filePath);
-    // CultureUtil.log(_('ut.waitingOutline', filePath));
+    //CultureUtil.log(_('ut.waitingOutline', filePath));
+    CultureUtil.log(`ut.waitingOutline: ${filePath})`);
     const result = await vscode.commands.executeCommand(
       'vscode.executeDocumentSymbolProvider',
       fileUri
     );
     if (!result) {
-      // CultureUtil.log('未解析到大纲内容...');
+      CultureUtil.log('未解析到大纲内容...');
       log4js.error(`未解析到大纲内容，filePath：${filePath}`);
       return result;
     }
     outlineCache.set(filePath, result);
-    // CultureUtil.log('大纲解析完成...');
+    CultureUtil.log('大纲解析完成...');
     return result;
   }
 }

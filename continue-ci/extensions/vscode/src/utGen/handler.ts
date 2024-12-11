@@ -358,11 +358,11 @@ export const ascendOperator = {
 
   validate(operator: string, headers: string[], data: any[]) {
     if (!data || !data.length) {
-      // CultureUtil.warning('选择的文件为空');
+      CultureUtil.warning('选择的文件为空');
       return false;
     }
     if (!ASCEND_OPERATOR_CFG[operator]) {
-      // CultureUtil.warning(`不支持的算子${operator}，当前仅支持${Object.keys((ASCEND_OPERATOR_CFG))}`);
+      CultureUtil.warning(`不支持的算子${operator}，当前仅支持${Object.keys((ASCEND_OPERATOR_CFG))}`);
       return false;
     }
     const fieldObj: any = ASCEND_OPERATOR_CFG[operator].fields;
@@ -370,7 +370,7 @@ export const ascendOperator = {
     const stdFields = new Set(Object.keys(fieldObj));
     const inputFields = new Set(headers);
     if (!CultureUtil.isSetEqual(stdFields, inputFields)) {
-      // CultureUtil.warning(`选择的文件表头和算子${operator}的所需字段不匹配，请确认`);
+      CultureUtil.warning(`选择的文件表头和算子${operator}的所需字段不匹配，请确认`);
       return false;
     }
     for (let index = 0; index < data.length; index++) {
@@ -400,7 +400,7 @@ export const ascendOperator = {
       });
     }
     for (const msg of errorMsg) {
-      // CultureUtil.warning(msg);
+      CultureUtil.warning(msg);
     }
     return !errorMsg.length;
   },
