@@ -256,6 +256,9 @@ const commandsMap: (
   }
 
   return {
+    "OptixChat.insertAscendOperatorCode": (previewUri: vscode.Uri) => {
+      ascendOperator.insertCode(previewUri);
+    },
     "OptixChat.ascendOperator": async () => {
       const activeEditor = vscode.window.activeTextEditor;
       if (!activeEditor) {

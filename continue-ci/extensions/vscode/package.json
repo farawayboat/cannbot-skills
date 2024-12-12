@@ -126,6 +126,14 @@
         "title": "昇腾算子"
       },
       {
+        "command": "OptixChat.insertAscendOperatorCode",
+        "title": "插入至源文件选中位置",
+        "icon": {
+          "dark": "./media/images/dark/insertCode.svg",
+          "light": "./media/images/light/insertCode.svg"
+        }
+      },
+      {
         "command": "continue.applyCodeFromChat",
         "category": "Continue",
         "title": "Apply code from chat",
@@ -427,6 +435,11 @@
         {
           "command": "OptixChat.ascendOperator",
           "group": "navigation"
+        },
+        {
+          "command": "OptixChat.insertAscendOperatorCode",
+          "group": "navigation@1",
+          "when": "OptixChat.isAscendOperatorPreview"
         }
       ],
       "editor/title/run": [
@@ -505,6 +518,11 @@
           "command": "continue.viewHistory",
           "group": "navigation@2",
           "when": "activeWebviewPanelId == continue.continueGUIView"
+        },
+        {
+          "when":  "OptixChat.isAscendOperatorPreview",
+          "command": "OptixChat.insertAscendOperatorCode",
+          "group": "navigation@3"
         }
       ],
       "terminal/context": [

@@ -21,3 +21,13 @@ export class WeCodeEx {
     this.outputChannel = vscode.window.createOutputChannel('UTGen');
   }
 }
+
+export class ContextHandler {
+  static getContext(key: string) {
+    vscode.commands.executeCommand('getContext', key);
+  }
+
+  static setContext(key: string, value: any) {
+    vscode.commands.executeCommand('setContext', key, value);
+  }
+}

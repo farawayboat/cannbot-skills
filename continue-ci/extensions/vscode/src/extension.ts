@@ -7,7 +7,8 @@ import { extractMinimalStackTraceInfo } from "core/util/extractMinimalStackTrace
 import { Telemetry } from "core/util/posthog";
 import * as vscode from "vscode";
 import { getExtensionVersion } from "./util/util";
-import { WeCodeEx } from "./utGen/utils/wecodeEx";
+import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
+import * as path from 'path';
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   await setupCa();
@@ -28,6 +29,16 @@ export function activate(context: vscode.ExtensionContext) {
       false,
       true,
     );
+    vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
+      if (!editor) {
+        return;
+      }
+      const fsPath = editor.document.uri.fsPath;
+      const ext = path.extname(fsPath);
+      const inAscendOptPreviewDir = fsPath.includes(path.join('ascend', 'preview'));
+      const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
+      ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
+    });
     vscode.window
       .showWarningMessage(
         "Error activating the Continue extension.",
