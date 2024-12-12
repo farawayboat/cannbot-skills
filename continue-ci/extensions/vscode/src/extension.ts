@@ -18,6 +18,16 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
 
 export function activate(context: vscode.ExtensionContext) {
   WeCodeEx.InitWeCode(context);
+  vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
+    if (!editor) {
+      return;
+    }
+    const fsPath = editor.document.uri.fsPath;
+    const ext = path.extname(fsPath);
+    const inAscendOptPreviewDir = fsPath.includes(path.join('ascend', 'preview'));
+    const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
+    ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
+  });
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);
     Telemetry.capture(
@@ -29,16 +39,6 @@ export function activate(context: vscode.ExtensionContext) {
       false,
       true,
     );
-    vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
-      if (!editor) {
-        return;
-      }
-      const fsPath = editor.document.uri.fsPath;
-      const ext = path.extname(fsPath);
-      const inAscendOptPreviewDir = fsPath.includes(path.join('ascend', 'preview'));
-      const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
-      ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
-    });
     vscode.window
       .showWarningMessage(
         "Error activating the Continue extension.",
