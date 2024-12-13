@@ -7,6 +7,7 @@ import { getInstallationPathSync } from './utils/configuretion';
 import log4js = require('./config/log4jsConfig');
 import { ASCEND_OPERATOR_CFG, GEN_COUNT_PER_GROUP } from './config/ascendOperator';
 import { ProgramAnalysisUtil } from './utils/programAnalysisUtil';
+import { Telemetry } from 'core/util/posthog';
 
 export const ascendOperator = {
 
@@ -38,10 +39,8 @@ export const ascendOperator = {
   },
 
   getTemplateDate() {
-    const projectPath = resolve(__dirname, 'tsc/src/extensions/vscode/src')
+    const projectPath = resolve(__dirname, 'tsc/src/extensions/vscode/src');
     const templatePath = join(projectPath, '/utGen/templates/ascendOperator.json');
-    // const projectPath = resolve(__dirname, '')
-    // const templatePath = join(projectPath, '/templates/ascendOperator.json');
     if (!existsSync(templatePath)) {
       return {};
     }
@@ -227,7 +226,9 @@ export const ascendOperator = {
     for (let i=0; i < llmResponses.length; i++) {
       let llmResponse = llmResponses[i];
       const utHeader = utHeaders[i];
-      const response = utHeader + JSON.parse(llmResponse)?.choices[0]?.text
+      const promptLength = llmResponse?.promptLength;
+      const time = llmResponse?.time;
+      const response = utHeader + JSON.parse(llmResponse?.body)?.choices[0]?.text;
       log4js.info(`大模型生成算子结果: \n` + response);
       if (CultureUtil.checkCodeCompleteness(response)) {
         succNum++;
@@ -236,6 +237,7 @@ export const ascendOperator = {
         if (data) {
           jsonList.push(data);
         }
+        this.sendTelemetry({cacheHit: false, accepted:false, promptLength: promptLength, time: time});
       }
     }
     let endTime = new Date().getTime()
@@ -268,6 +270,9 @@ export const ascendOperator = {
     let succCount = cacheCount;
     let failCount = 0;
     const previewPath = this.getCachePath(panel.filePath, panel.defaultLine, operator);
+    if (cacheCount > 0) {
+      this.sendTelemetry({cacheHit: true, cacheHitCount: cacheCount});
+    }
     if (!dataLen) {
       CultureUtil.log('用例无修改，缓存全部命中，使用缓存');
       panel.webview.postMessage({
@@ -442,5 +447,19 @@ export const ascendOperator = {
     await editor.edit((editBuilder) => {
       editBuilder.insert(new Position(insertLine, 0), code + '\n');
     })
+    const caseNameRe = /\/\/ case_name:/g;
+    const matches = code.match(caseNameRe);
+    const acceptCount = matches ? matches.length : 0;
+    CultureUtil.log(`已接受${acceptCount}个完整的ut用例`);
+    this.sendTelemetry({cacheHit: false, accepted: true, acceptCount: acceptCount});
+  },
+  
+  // 上报使用情况
+  async sendTelemetry(properties: any) {
+    void Telemetry.capture(
+      'utGen',
+      properties,
+      false
+    );
   },
 };

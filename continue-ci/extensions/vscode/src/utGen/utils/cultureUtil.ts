@@ -21,7 +21,7 @@ export class CultureUtil {
     tokenNum: number,
     temperature: number,
     n: number
-  ): Promise<string> {
+  ): Promise<any> {
     const options = {
       headers: {  
         'Content-Type': 'application/json',
@@ -43,13 +43,19 @@ export class CultureUtil {
       stop: ['[eos]'],
     };
     return new Promise((resolve, reject) => {
+      let startTime = new Date().getTime();
       let body: string = '';
       const req = http.request(options, (res) => {
         res.on('data', (chunk) => {
           body += chunk;
         });
         res.on('end', () => {
-          resolve(body);
+          const result = {
+            body: body,
+            promptLength: prompt.length,
+            time: new Date().getTime() - startTime
+          };
+          resolve(result);
         });
         res.on('error', (err) => {
           reject(body);
