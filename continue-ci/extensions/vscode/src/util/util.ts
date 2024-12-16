@@ -122,8 +122,8 @@ export function getMetaKeyName() {
 }
 
 export function getExtensionVersion(): string {
-  const extension = vscode.extensions.getExtension("continue.continue");
-  return extension?.packageJSON.version || "0.1.0";
+  const extension = vscode.extensions.getExtension("turing-ci.continue-ci");
+  return extension?.packageJSON.version || "0.0.1";
 }
 
 export function getFullyQualifiedPath(filepath?: string) {
