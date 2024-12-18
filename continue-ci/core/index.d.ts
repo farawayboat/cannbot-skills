@@ -994,7 +994,7 @@ interface AnalyticsConfig {
 
 // config.json
 export interface SerializedContinueConfig {
-  user?: '';
+  user?: string;
   env?: string[];
   allowAnonymousTelemetry?: boolean;
   models: ModelDescription[];

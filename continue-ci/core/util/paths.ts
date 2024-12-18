@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { IdeType, SerializedContinueConfig } from "../";
-import { defaultConfig, defaultConfigJetBrains } from "../config/default";
+import { defaultConfig, defaultConfigJetBrains, DEFAULT_CHAT_MODEL_CONFIG, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG } from "../config/default";
 import Types from "../config/types";
 
 dotenv.config();
@@ -79,6 +79,43 @@ export function getConfigJsonPath(ideType: IdeType = "vscode"): string {
     }
   }
   return p;
+}
+
+export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
+  const p = path.join(getContinueGlobalPath(), "config.json");
+  const config = fs.readFileSync(p, "utf8");
+  const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
+  // 强制刷新第一个model的部分字段
+  if (!configJson.models || configJson.models.length === 0) {
+    configJson.models = [{
+      title: '',
+      model: '',
+      provider: 'openai',
+    }];
+  }
+  let model = configJson.models[0];
+  model.title = DEFAULT_CHAT_MODEL_CONFIG.title;
+  model.model = DEFAULT_CHAT_MODEL_CONFIG.model;
+  model.provider = DEFAULT_CHAT_MODEL_CONFIG.provider;
+  model.apiBase = DEFAULT_CHAT_MODEL_CONFIG.apiBase;
+
+  // 强制刷新tabAutocompleteModel的部分字段
+  if (!configJson.tabAutocompleteModel) {
+    configJson.tabAutocompleteModel = {
+      title: '',
+      model: '',
+      provider: 'openai',
+    };
+  }
+  let tam = configJson.tabAutocompleteModel;
+  if (Array.isArray(tam)) {
+    tam=tam[0];
+  }
+  tam.title = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.title;
+  tam.model = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.model;
+  tam.provider = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.provider;
+  tam.apiBase = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.apiBase;
+  fs.writeFileSync(p, JSON.stringify(configJson, null, 2));
 }
 
 export function getConfigTsPath(): string {

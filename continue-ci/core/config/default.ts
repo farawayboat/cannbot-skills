@@ -6,17 +6,34 @@ import {
 } from "../";
 
 export const DEFAULT_CHAT_MODEL_CONFIG: ModelDescription = {
-  model: "claude-3-5-sonnet-20240620",
-  provider: "anthropic",
-  apiKey: "",
-  title: "Claude 3.5 Sonnet",
+  title: "DeepSeek-V2.5",
+  model: "DeepSeek-V2.5",
+  provider: "openai",
+  apiBase: "http://120.48.108.94:11434/v1",
+  apiKey: "None",
+  contextLength: 8192
 };
 
+export const DEFAULT_TAB_AUTO_COMPLETE_OPTIONS = {
+  maxPromptTokens: 2048,
+  mutilineCompletion: "always"
+}
+
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription = {
-  title: "Codestral",
-  provider: "mistral",
-  model: "codestral-latest",
-  apiKey: "",
+  title: "DeepSeek-V2.5",
+  model: "DeepSeek-V2.5",
+  provider: "openai",
+  apiBase: "http://120.48.108.94:11434/v1",
+  apiKey: "None",
+  contextLength: 8192,
+  completionOptions: {
+    maxTokens: 4096,
+    stream: true,
+    temperature: 0.2,
+    topP: 1,
+    presencePenalty: 0,
+    frequencyPenalty: 0
+  }
 };
 
 export const FREE_TRIAL_MODELS: ModelDescription[] = [
@@ -109,7 +126,9 @@ export const defaultSlashCommandsJetBrains = [
 ];
 
 export const defaultConfig: SerializedContinueConfig = {
+  user: "YOUR GITEE USER NAME",
   models: [DEFAULT_CHAT_MODEL_CONFIG],
+  tabAutocompleteOptions: DEFAULT_TAB_AUTO_COMPLETE_OPTIONS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   customCommands: [
     {
