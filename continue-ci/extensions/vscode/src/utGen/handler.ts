@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve, extname } from 'path';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { DocumentSymbol, TextEditor, Uri, Position, window, workspace } from "vscode";
 import { mkdirRecursive } from './utils/fsUtil';
-import { getInstallationPathSync } from './utils/configuretion';
+import { getInstallationPathSync } from './utils/configuration';
 import log4js = require('./config/log4jsConfig');
 import { ASCEND_OPERATOR_CFG, GEN_COUNT_PER_GROUP } from './config/ascendOperator';
 import { ProgramAnalysisUtil } from './utils/programAnalysisUtil';

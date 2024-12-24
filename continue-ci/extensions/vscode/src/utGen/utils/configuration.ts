@@ -1,6 +1,8 @@
 import { commands, workspace, window } from 'vscode';
-import { platform } from "node:os";
-import { join } from "path";
+import { platform } from 'node:os';
+import { join } from 'path';
+import { existsSync } from 'fs';
+import * as os from 'os';
 
 let platformInfo = '';
 let defaultPath = '';
@@ -10,8 +12,12 @@ if (platform() === 'linux') {
   platformInfo = 'Linux';
   defaultPath = '~/UTGen';
 } else if (platform().indexOf('win') !== -1) {
-  platformInfo = 'windows';
-  defaultPath = 'D:\\UTGen';
+  platformInfo = 'Windows';
+  if (existsSync('D:\\')) {
+    defaultPath = 'D:\\UTGen';
+  } else {
+    defaultPath = join(os.homedir(), '.UTGen');
+  }
 } else {
   platformInfo = platform();
   window.showErrorMessage('Platform not supported.');
