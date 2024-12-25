@@ -8,7 +8,7 @@ export class WeCodeEx {
   public static context: vscode.ExtensionContext;
   public static currentUser: string;
   public static views: any[] = [];
-  public static outputChannel: any
+  public static outputChannel: any;
 
   public static async InitWeCode(context: vscode.ExtensionContext) {
     this.context = context;

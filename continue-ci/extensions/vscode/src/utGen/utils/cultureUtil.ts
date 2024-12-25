@@ -4,6 +4,7 @@ import * as iconv from 'iconv-lite';
 import http = require('http');
 import { WeCodeEx } from './wecodeEx';
 import log4js = require('../config/log4jsConfig');
+import dayjs from 'dayjs';
 
 export class CultureUtil {
 
@@ -171,16 +172,23 @@ export class CultureUtil {
     return false;
   }
 
+  private static getLogTime() {
+    return dayjs(new Date).format('YYYY-MM-DD HH:mm:ss.SSS');
+  }
+
   public static log(logStr: any, isShow: boolean = true) {
-    WeCodeEx.outputChannel.appendLine(logStr);
+    const logTime = this.getLogTime();
+    WeCodeEx.outputChannel.appendLine(`[${logTime}] [info] ${logStr}`);
     if (isShow) {
+
       WeCodeEx.outputChannel.show(true);
     }
     log4js.info(logStr);
   }
 
   public static warning(logStr: string, isShow: boolean = true) {
-    WeCodeEx.outputChannel.warn(logStr);
+    const logTime = this.getLogTime();
+    WeCodeEx.outputChannel.appendLine(`[${logTime}] [warning] ${logStr}`);
     if (isShow) {
       WeCodeEx.outputChannel.show(true);
     }

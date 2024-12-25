@@ -23,8 +23,7 @@ export class ProgramAnalysisUtil {
       return outlineCache.get(filePath);
     }
     const fileUri = vscode.Uri.file(filePath);
-    //CultureUtil.log(_('ut.waitingOutline', filePath));
-    CultureUtil.log(`ut.waitingOutline: ${filePath}`);
+    CultureUtil.log(`等待大纲解析: ${filePath}`);
     const result = await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
       'vscode.executeDocumentSymbolProvider',
       fileUri
