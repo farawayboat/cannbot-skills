@@ -2,7 +2,7 @@
   "name": "continue-ci",
   "icon": "media/icon.png",
   "author": "工程组",
-  "version": "0.0.5",
+  "version": "0.0.4",
   "repository": {},
   "extensionKind": [
     "ui",
