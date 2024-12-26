@@ -38,11 +38,9 @@
 不同VsCode版本打开配置文件的小齿轮位置不同，若无法找到，可直接在VsCode顶端搜索框中搜索“config.json”
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step2.png)
 
-##### 5.  插件配置
-打开最新的 [插件配置config文件v1.43](https://gitee.com/ascend/ai_assistant/blob/master/continue-ci/continue-ci_config_v143.json)，复制全文，并粘贴覆盖上一步打开的插件配置文件config.json。
 
-##### 6.  用户名配置
-完成config文件覆盖粘贴后，将第二行的 “user” 字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
+##### 5.  用户名配置
+打开`config.json`文件后，将第二行的"user"字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step3.png)
 
 完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，下图红色高亮处白点消失，此时重启VsCode生效配置. 
@@ -90,8 +88,13 @@
 更多示例：代码生成、代码检查与优化、对话问答等。。。
 ![输入图片说明](continue-ci/media/tutorial_usage_step10.png)
 
+##### 6.  昇腾算子UT用力生成
+`打开c或者c++文件` -> `选择UTGen` -> `选择算子` -> `选择昇腾算子` -> `打开编辑UT用例页面` -> `选择算子` -> `导入算子或编辑算子` -> `分批生成UT代码` -> `预览代码` -> `插入代码`
+![UTGen用例生成功能演示](continue-ci/media/UTGen_use_sample.gif)
 
 #### Change Log
+2024-12-26: 新增昇腾算子UT用例生成
+
 2024-12-11：更新使用教程，初版wiki教程搭建，后续教程在wiki端更新
 
 2024-12-11：更新 config.json 中user字段，以便提示输入gitee昵称
