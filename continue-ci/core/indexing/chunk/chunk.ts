@@ -31,10 +31,10 @@ async function* chunkDocumentWithoutId(
       }
       return;
     } catch (e: any) {
-      Telemetry.capture("code_chunker_error", {
-        fileExtension: ext,
-        stack: extractMinimalStackTraceInfo(e.stack),
-      });
+      // Telemetry.capture("code_chunker_error", {
+      //   fileExtension: ext,
+      //   stack: extractMinimalStackTraceInfo(e.stack),
+      // });
       // falls back to basicChunker
     }
   }

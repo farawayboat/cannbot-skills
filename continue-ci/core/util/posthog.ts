@@ -5,6 +5,7 @@ import { Python } from "../autocomplete/languages.js";
 import { getConfigJsonPath } from "./paths";
 import * as JSONC from "comment-json";
 import * as fs from "fs";
+import dayjs from 'dayjs';
 
 export class Telemetry {
   static uniqueId = "NOT_UNIQUE";
@@ -28,7 +29,8 @@ export class Telemetry {
         extensionVersion: Telemetry.ideInfo?.extensionVersion,
         ideName: Telemetry.ideInfo?.name,
         ideType: Telemetry.ideInfo?.ideType,
-        user: Telemetry.getConfigUser()
+        user: Telemetry.getConfigUser(),
+        userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
       };
       const payload = {
         distinctId: Telemetry.uniqueId,
