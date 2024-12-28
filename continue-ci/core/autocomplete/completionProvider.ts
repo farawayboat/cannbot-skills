@@ -687,19 +687,22 @@ export class CompletionProvider {
         });
 
       // Try to reuse pending requests if what the user typed matches start of completion
+      const isAutoComplete = true;
       const generator = this.generatorReuseManager.getGenerator(
         prefix,
         () =>
           llm.supportsFim()
-            ? llm.streamFim(prefix, suffix, {
-              ...completionOptions,
-              stop,
-            })
-            : llm.streamComplete(prompt, {
-              ...completionOptions,
-              raw: true,
-              stop,
-            }),
+            ? llm.streamFim(
+              prefix,
+              suffix,
+              {...completionOptions, stop},
+              isAutoComplete
+            )
+            : llm.streamComplete(
+              prompt,
+              {...completionOptions, raw: true, stop},
+              isAutoComplete
+            ),
         multiline,
       );
 

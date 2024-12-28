@@ -83,12 +83,14 @@ export interface ILLM extends LLMOptions {
   streamComplete(
     prompt: string,
     options?: LLMFullCompletionOptions,
+    isAutoComplete?: boolean,
   ): AsyncGenerator<string, PromptLog>;
 
   streamFim(
     prefix: string,
     suffix: string,
     options?: LLMFullCompletionOptions,
+    isAutoComplete?: boolean,
   ): AsyncGenerator<string, PromptLog>;
 
   streamChat(

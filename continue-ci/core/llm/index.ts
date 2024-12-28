@@ -430,6 +430,7 @@ export abstract class BaseLLM implements ILLM {
     prefix: string,
     suffix: string,
     options: LLMFullCompletionOptions = {},
+    isAutoComplete?: boolean,
   ): AsyncGenerator<string> {
     const { completionOptions, log } = this._parseCompletionOptions(options);
 
@@ -455,11 +456,9 @@ export abstract class BaseLLM implements ILLM {
       yield chunk;
     }
 
-    this._logTokensGenerated(
-      completionOptions.model,
-      madeUpFimPrompt,
-      completion,
-    );
+    if (isAutoComplete) {
+      this._logTokensGenerated(completionOptions.model, madeUpFimPrompt, completion);
+    }
 
     if (log && this.writeLog) {
       await this.writeLog(`Completion:\n\n${completion}\n\n`);
@@ -475,6 +474,7 @@ export abstract class BaseLLM implements ILLM {
   async *streamComplete(
     _prompt: string,
     options: LLMFullCompletionOptions = {},
+    isAutoComplete?: boolean,
   ) {
     const { completionOptions, log, raw } =
       this._parseCompletionOptions(options);
@@ -509,8 +509,9 @@ export abstract class BaseLLM implements ILLM {
         yield chunk;
       }
     } finally {
-      this._logTokensGenerated(completionOptions.model, prompt, completion);
-
+      if (!isAutoComplete) {
+        this._logTokensGenerated(completionOptions.model, prompt, completion);
+      }
       if (log && this.writeLog) {
         await this.writeLog(`Completion:\n\n${completion}\n\n`);
       }
