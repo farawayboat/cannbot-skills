@@ -18,6 +18,7 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+  setNecessaryConfigJson();
   WeCodeEx.InitWeCode(context);
   vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
     if (!editor) {
@@ -29,7 +30,6 @@ export function activate(context: vscode.ExtensionContext) {
     const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
     ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
   });
-  setNecessaryConfigJson();
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);
     Telemetry.capture(

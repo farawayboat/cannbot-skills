@@ -82,7 +82,7 @@ export function getConfigJsonPath(ideType: IdeType = "vscode"): string {
 }
 
 export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
-  const p = path.join(getContinueGlobalPath(), "config.json");
+  const p = getConfigJsonPath(ideType);
   const config = fs.readFileSync(p, "utf8");
   const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
   // 强制刷新第一个model的部分字段
