@@ -2,6 +2,14 @@ Continue-ci插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.0.5] - 2024-01-13
+
+### Changed
+- “自动补全”的上下文阅读行为不再作为“智能问答”行为上报
+
+### Fixed
+- 修复安装插件无法正常生成congfig文件的问题
+- 修复Linux环境下插件不可用的问题
 
 ## [0.0.4] - 2024-12-26
 
