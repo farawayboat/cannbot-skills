@@ -92,7 +92,14 @@
 `打开c或者c++文件` -> `选择UTGen` -> `选择算子` -> `选择昇腾算子` -> `打开编辑UT用例页面` -> `选择算子` -> `导入算子或编辑算子` -> `分批生成UT代码` -> `预览代码` -> `插入代码`
 ![UTGen用例生成功能演示](continue-ci/media/UTGen_use_sample.gif)
 
+如果不使用UTGen相关功能，则只需在主机的vscode中安装Continue-ci插件即可，WSL环境中不需要安装插件。<br/>
+如果需要在WSL环境中使用UTGen功能，则需要如下步骤：<br/>
+`主机安装Continue-ci`->`WSL环境安装Continue-ci`->`卸载主机中的Continue-ci`->`WSL环境中更新UTGen的user配置`->`重启vscode`
+![WSL环境下安装插件](continue-ci/media/UTGen_for_WSL.gif)
+
 #### Change Log
+2025-01-06: 新增WSL环境下使用UTGen能力指导
+
 2024-12-26: 新增昇腾算子UT用例生成
 
 2024-12-11：更新使用教程，初版wiki教程搭建，后续教程在wiki端更新
