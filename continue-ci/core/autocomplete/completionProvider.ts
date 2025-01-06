@@ -391,6 +391,7 @@ export class CompletionProvider {
         {
           accepted: restOfOutcome.accepted,
           cacheHit: restOfOutcome.cacheHit,
+          addLines: completion.split('\n').length,
           completionId: restOfOutcome.completionId,
           completionOptions: restOfOutcome.completionOptions,
           debounceDelay: restOfOutcome.debounceDelay,
