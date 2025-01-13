@@ -5,8 +5,8 @@
   "version": "0.0.6",
   "repository": {},
   "extensionKind": [
-    "ui",
-    "workspace"
+    "workspace",
+    "ui"
   ],
   "bugs": {},
   "homepage": "https://continue.dev",
