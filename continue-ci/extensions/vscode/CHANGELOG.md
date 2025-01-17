@@ -2,6 +2,11 @@ Continue-ci插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.0.7] - 2025-01-17
+
+### Fixed
+- 修复UTGen能力在WSL的特定环境下无法正常使用的情况
+
 ## [0.0.6] - 2025-01-06
 
 ### Fixed
