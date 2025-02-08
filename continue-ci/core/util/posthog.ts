@@ -1,10 +1,6 @@
 import os from "node:os";
-import { IdeInfo, SerializedContinueConfig } from "../index.js";
+import { IdeInfo } from "../index.js";
 import axios from "axios";
-import { Python } from "../autocomplete/languages.js";
-import { getConfigJsonPath } from "./paths";
-import * as JSONC from "comment-json";
-import * as fs from "fs";
 import dayjs from 'dayjs';
 
 export class Telemetry {
@@ -29,7 +25,7 @@ export class Telemetry {
         extensionVersion: Telemetry.ideInfo?.extensionVersion,
         ideName: Telemetry.ideInfo?.name,
         ideType: Telemetry.ideInfo?.ideType,
-        user: Telemetry.getConfigUser(),
+        user: Telemetry.user,
         userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
       };
       const payload = {
@@ -55,19 +51,11 @@ export class Telemetry {
     Telemetry.url = '';
   }
 
-  static getConfigUser() {
-    if (!Telemetry.user || Telemetry.user === "unknown") {
-      const config = fs.readFileSync(getConfigJsonPath(), "utf8");
-      const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
-      Telemetry.user = configJson.user || "unknown";
-    }
-    return Telemetry.user;
-  }
-
-  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo) {
+  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, user: any) {
     Telemetry.uniqueId = uniqueId;
     Telemetry.os = os.platform();
     Telemetry.ideInfo = ideInfo;
+    Telemetry.user = user || 'unknown';
 
     Telemetry.headers = {
       'X-HW-ID': 'com.huawei.hisi.turing.ci',
