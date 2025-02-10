@@ -7,6 +7,13 @@ import log4js = require('../config/log4jsConfig');
 import dayjs from 'dayjs';
 
 export class CultureUtil {
+  static url = 'http://120.48.108.94:11434/v1/completions';
+  static model = 'DeepSeek-V2.5';
+
+  static async setup(utGenConfig: any) {
+    CultureUtil.url = utGenConfig?.url || CultureUtil.url;
+    CultureUtil.model = utGenConfig?.model || CultureUtil.model;
+  }
 
   public static readFileToText(filePath: string) {
     let textBuffer = fs.readFileSync(filePath);
@@ -27,13 +34,10 @@ export class CultureUtil {
       headers: {  
         'Content-Type': 'application/json',
       },
-      host: '120.48.108.94',
-      port: 11434,
       method: 'POST',
-      path: '/v1/completions',
     };
     const requestParams = {
-      model: 'DeepSeek-V2.5',
+      model: CultureUtil.model,
       prompt: prompt,
       stream: false,
       max_tokens: 4200,
@@ -46,7 +50,7 @@ export class CultureUtil {
     return new Promise((resolve, reject) => {
       let startTime = new Date().getTime();
       let body: string = '';
-      const req = http.request(options, (res) => {
+      const req = http.request(CultureUtil.url, options, (res) => {
         res.on('data', (chunk) => {
           body += chunk;
         });

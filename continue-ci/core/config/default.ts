@@ -126,10 +126,14 @@ export const defaultSlashCommandsJetBrains = [
 ];
 
 export const defaultConfig: SerializedContinueConfig = {
-  user: "YOUR GITEE USER NAME",
+  user: 'YOUR GITEE USER NAME',
   models: [DEFAULT_CHAT_MODEL_CONFIG],
   tabAutocompleteOptions: DEFAULT_TAB_AUTO_COMPLETE_OPTIONS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  utGen: {
+    url: 'http://120.48.108.94:11434/v1/completions',
+    model: 'DeepSeek-V2.5'
+  },
   customCommands: [
     {
       name: "test",

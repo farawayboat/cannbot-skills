@@ -15,6 +15,7 @@ import ContinueProxy from "../../llm/llms/stubs/ContinueProxy";
 import { Telemetry } from "../../util/posthog";
 import { TTS } from "../../util/tts";
 import { ConfigResult, loadFullConfigNode } from "../load";
+import { CultureUtil } from '../../../extensions/vscode/src/utGen/utils/cultureUtil';
 
 export default async function doLoadConfig(
   ide: IDE,
@@ -59,6 +60,9 @@ export default async function doLoadConfig(
     ideInfo,
     newConfig.user
   );
+
+  // Setup UTGen url
+  await CultureUtil.setup(newConfig.utGen)
 
   // TODO: pass config to pre-load non-system TTS models
   await TTS.setup();
