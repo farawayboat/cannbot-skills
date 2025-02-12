@@ -2,6 +2,14 @@ Continue-ci插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.0.8] - 2025-02-12
+
+### Added
+- 新增utGen访问模型IP可配能力
+
+### Changed
+- config文件更新user字段即时生效
+
 ## [0.0.7] - 2025-01-17
 
 ### Fixed
