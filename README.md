@@ -43,9 +43,9 @@
 打开`config.json`文件后，将第二行的"user"字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step3.png)
 
-完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，下图红色高亮处白点消失，此时重启VsCode生效配置. 
+完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，下图红色高亮处白点消失，此时生效配置。
 
-注意:每次修改完Gitee昵称之后，需要重新保存config文件，并重新启动vscode。
+注意:在v0.0.7及之前的版本中，每次修改完Gitee昵称之后，需要重新保存config文件，并重新启动vscode。
 ![输入图片说明](continue-ci/media/tutorial_config_continue-ci_step4.png)
 
 
@@ -94,8 +94,7 @@
 
 如果不使用UTGen相关功能，则只需在主机的vscode中安装Continue-ci插件即可，WSL环境中不需要安装插件。<br/>
 如果需要在WSL环境中使用UTGen功能，则需要如下步骤：<br/>
-`主机安装Continue-ci`->`WSL环境安装Continue-ci`->`卸载主机中的Continue-ci`->`WSL环境中更新UTGen的user配置`->`重启vscode`
-![WSL环境下安装插件](continue-ci/media/UTGen_for_WSL.gif)
+`主机安装Continue-ci`->`WSL环境安装Continue-ci`->`WSL环境中更新UTGen的user配置`
 
 #### Change Log
 2025-01-06: 新增WSL环境下使用UTGen能力指导
