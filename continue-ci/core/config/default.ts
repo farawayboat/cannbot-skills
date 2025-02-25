@@ -5,14 +5,24 @@ import {
   SlashCommandDescription,
 } from "../";
 
-export const DEFAULT_CHAT_MODEL_CONFIG: ModelDescription = {
-  title: "DeepSeek-V2.5",
-  model: "DeepSeek-V2.5",
-  provider: "openai",
-  apiBase: "http://120.48.108.94:11434/v1",
-  apiKey: "None",
-  contextLength: 8192
-};
+export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
+  {
+    title: "DeepSeek-R1",
+    model: "DeepSeek-R1",
+    provider: "openai",
+    apiBase: "http://14.103.246.118:5001/api",
+    apiKey: "sk-044f4acbe6df492b91eb55aaf23a5c30",
+    contextLength: 8192
+  },
+  {
+    title: "DeepSeek-V2.5",
+    model: "DeepSeek-V2.5",
+    provider: "openai",
+    apiBase: "http://120.48.108.94:11434/v1",
+    apiKey: "None",
+    contextLength: 8192
+  }
+];
 
 export const DEFAULT_TAB_AUTO_COMPLETE_OPTIONS = {
   maxPromptTokens: 2048,
@@ -127,7 +137,7 @@ export const defaultSlashCommandsJetBrains = [
 
 export const defaultConfig: SerializedContinueConfig = {
   user: 'YOUR GITEE USER NAME',
-  models: [DEFAULT_CHAT_MODEL_CONFIG],
+  models: DEFAULT_CHAT_MODEL_CONFIGS,
   tabAutocompleteOptions: DEFAULT_TAB_AUTO_COMPLETE_OPTIONS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   utGen: {
@@ -147,7 +157,7 @@ export const defaultConfig: SerializedContinueConfig = {
 };
 
 export const defaultConfigJetBrains: SerializedContinueConfig = {
-  models: [DEFAULT_CHAT_MODEL_CONFIG],
+  models: DEFAULT_CHAT_MODEL_CONFIGS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   customCommands: [
     {

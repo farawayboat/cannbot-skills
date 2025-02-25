@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { IdeType, SerializedContinueConfig } from "../";
-import { defaultConfig, defaultConfigJetBrains, DEFAULT_CHAT_MODEL_CONFIG, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG } from "../config/default";
+import { defaultConfig, defaultConfigJetBrains, DEFAULT_CHAT_MODEL_CONFIGS, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG } from "../config/default";
 import Types from "../config/types";
 
 dotenv.config();
@@ -86,18 +86,17 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   const config = fs.readFileSync(p, "utf8");
   const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
   // 强制刷新第一个model的部分字段
-  if (!configJson.models || configJson.models.length === 0) {
-    configJson.models = [{
-      title: '',
-      model: '',
-      provider: 'openai',
-    }];
+  if (!configJson.models || configJson.models.length < DEFAULT_CHAT_MODEL_CONFIGS.length) {
+    configJson.models = DEFAULT_CHAT_MODEL_CONFIGS
   }
-  let model = configJson.models[0];
-  model.title = DEFAULT_CHAT_MODEL_CONFIG.title;
-  model.model = DEFAULT_CHAT_MODEL_CONFIG.model;
-  model.provider = DEFAULT_CHAT_MODEL_CONFIG.provider;
-  model.apiBase = DEFAULT_CHAT_MODEL_CONFIG.apiBase;
+  for(let i=0; i<DEFAULT_CHAT_MODEL_CONFIGS.length; i++) {
+    let model = configJson.models[i];
+    model.title = DEFAULT_CHAT_MODEL_CONFIGS[i].title;
+    model.model = DEFAULT_CHAT_MODEL_CONFIGS[i].model;
+    model.provider = DEFAULT_CHAT_MODEL_CONFIGS[i].provider;
+    model.apiBase = DEFAULT_CHAT_MODEL_CONFIGS[i].apiBase;
+    model.apiKey = DEFAULT_CHAT_MODEL_CONFIGS[i].apiKey;
+  }
 
   // 强制刷新tabAutocompleteModel的部分字段
   if (!configJson.tabAutocompleteModel) {
