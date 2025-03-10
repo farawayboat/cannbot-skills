@@ -3,6 +3,11 @@ Continue-ci插件版本变更说明
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
 
+## [0.0.10] - 2025-03-10
+
+### Changed
+- 更新插件图标
+
 ## [0.0.9] - 2025-02-25
 
 ### Added
