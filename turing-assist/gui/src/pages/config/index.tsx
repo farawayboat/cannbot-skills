@@ -121,7 +121,7 @@ function ConfigPage() {
   const disableSessionTitles = config.disableSessionTitles ?? false;
   const readResponseTTS = config.experimental?.readResponseTTS ?? false;
 
-  const allowAnonymousTelemetry = config.allowAnonymousTelemetry ?? true;
+  const allowAnonymousTelemetry = config.allowAnonymousTelemetry ?? false;
   const disableIndexing = config.disableIndexing ?? false;
 
   const useAutocompleteCache = config.tabAutocompleteOptions?.useCache ?? false;

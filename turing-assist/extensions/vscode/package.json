@@ -1,24 +1,21 @@
 {
-  "name": "continue-ci",
+  "name": "turing-assist",
   "icon": "media/icon.png",
-  "author": "工程组",
-  "version": "0.0.10",
+  "author": "TEG",
+  "version": "0.0.2",
   "repository": {},
   "extensionKind": [
     "workspace",
     "ui"
   ],
-  "bugs": {
-    "url": "https://github.com/continuedev/continue/issues",
-    "email": "nate@continue.dev"
-  },
-  "homepage": "https://continue.dev",
-  "qna": "https://github.com/continuedev/continue/issues/new/choose",
+  "bugs": {},
+  "homepage": "",
+  "qna": "",
   "license": "Apache-2.0",
-  "displayName": "Continue-ci",
+  "displayName": "Turing-assist",
   "pricing": "Free",
-  "description": "The leading open-source AI code assistant",
-  "publisher": "turing-ci",
+  "description": "Customized model performance collection plugin based on continue tag v1.1.3-vscode",
+  "publisher": "TEG",
   "engines": {
     "vscode": "^1.70.0",
     "node": ">=20.11.0"
@@ -560,7 +557,7 @@
       "activitybar": [
         {
           "id": "continue",
-          "title": "Continue",
+          "title": "turing-assist",
           "icon": "media/sidebar-icon.png"
         }
       ]

@@ -10,8 +10,8 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
     title: "DeepSeek-R1",
     model: "DeepSeek-R1",
     provider: "openai",
-    apiBase: "http://14.103.246.118:5001/api",
-    apiKey: "sk-044f4acbe6df492b91eb55aaf23a5c30",
+    apiBase: "https://api.turing-assistant.cn/api",
+    apiKey: "sk-724143472e7a49abbed9ba62caf6414e",
     contextLength: 8192
   },
   {

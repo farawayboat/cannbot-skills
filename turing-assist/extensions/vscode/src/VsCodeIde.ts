@@ -294,7 +294,7 @@ class VsCodeIde implements IDE {
       version: vscode.version,
       remoteName: vscode.env.remoteName || "local",
       extensionVersion:
-        vscode.extensions.getExtension("turing-ci.continue-ci")?.packageJSON
+        vscode.extensions.getExtension("TEG.turing-assist")?.packageJSON
           .version,
     });
   }
@@ -665,3 +665,4 @@ class VsCodeIde implements IDE {
 }
 
 export { VsCodeIde };
+
