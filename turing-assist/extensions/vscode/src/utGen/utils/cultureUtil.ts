@@ -1,0 +1,210 @@
+import * as fs from 'fs';
+import * as jschardet from 'jschardet';
+import * as iconv from 'iconv-lite';
+import http = require('http');
+import { WeCodeEx } from './wecodeEx';
+import log4js = require('../config/log4jsConfig');
+import dayjs from 'dayjs';
+
+export class CultureUtil {
+  static url = 'http://120.48.108.94:11434/v1/completions';
+  static model = 'DeepSeek-V2.5';
+
+  static async setup(utGenConfig: any) {
+    CultureUtil.url = utGenConfig?.url || CultureUtil.url;
+    CultureUtil.model = utGenConfig?.model || CultureUtil.model;
+  }
+
+  public static readFileToText(filePath: string) {
+    let textBuffer = fs.readFileSync(filePath);
+    const result = jschardet.detect(textBuffer);
+    if (textBuffer && result && result.encoding) {
+      return iconv.decode(textBuffer, result.encoding);
+    }
+    return '';
+  }
+
+  public static async requestLlmCommon(
+    prompt: string,
+    tokenNum: number,
+    temperature: number,
+    n: number
+  ): Promise<any> {
+    const options = {
+      headers: {  
+        'Content-Type': 'application/json',
+      },
+      method: 'POST',
+    };
+    const requestParams = {
+      model: CultureUtil.model,
+      prompt: prompt,
+      stream: false,
+      max_tokens: 4200,
+      top_p: 0.95,
+      top_k: 10,
+      temperature: temperature,
+      n: n,
+      stop: ['[eos]'],
+    };
+    return new Promise((resolve, reject) => {
+      let startTime = new Date().getTime();
+      let body: string = '';
+      const req = http.request(CultureUtil.url, options, (res) => {
+        res.on('data', (chunk) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          const result = {
+            body: body,
+            promptLength: prompt.length,
+            time: new Date().getTime() - startTime
+          };
+          resolve(result);
+        });
+        res.on('error', (err) => {
+          reject(body);
+        });
+      })
+      req.write(JSON.stringify(requestParams));
+      req.end();
+    });
+  }
+
+  public static getMatchDefinition(definitions: any[], sourceFilePath: string) {
+    if (definitions.length === 1) {
+      return definitions[0];
+    }
+    let paths: string[] = [];
+    let pathDefinitionMap: any = {};
+    for (let definition of definitions) {
+      const path = definition.uri.path;
+      paths.push(path);
+      let pathDefinitions: any[] = [];
+      if (pathDefinitionMap[path] !== undefined) {
+        pathDefinitions = pathDefinitionMap[path];
+      }
+      pathDefinitions.push(definition);
+      pathDefinitionMap[path] = pathDefinitions;
+    }
+    let matchPath: any = this.findBestMatch(sourceFilePath, paths);
+    let pathDefinitions = pathDefinitionMap[matchPath];
+    if (pathDefinitions.length > 1) {
+      return this.getClassDefinition(pathDefinitions);
+    }
+    return pathDefinitions[0];
+  }
+
+  private static findBestMatch(targetPath: string, filePaths: string[]) {
+    let bestMatch: string = filePaths[0];
+    let highestScore = -1;
+
+    for (const filePath of filePaths) {
+      const score: number = this.calculateMatchScore(targetPath, filePath);
+      if (score > highestScore) {
+        bestMatch = filePath;
+        highestScore =score;
+      }
+      return bestMatch;
+    }
+  }
+
+  private static calculateMatchScore(targetPath: string, filePath: string): number {
+    const formatChar = /[\\/]/;
+    const targetParts = this.deleteFirstBlank(targetPath.split(formatChar));
+    const fileParts = this.deleteFirstBlank(filePath.split(formatChar));
+
+    const targetPartStr = targetParts.join('').split('');
+    const filePartStr = fileParts.join('').split('');
+    let score = 0;
+    for (let i = 0; i < targetPartStr.length && i < filePartStr.length; i++) {
+      if (targetPartStr[i] === filePartStr[i]) {
+        score++;
+      } else {
+        break;
+      }
+    }
+    return score;
+  }
+
+  private static deleteFirstBlank(parts: string[]): string[] {
+    if (parts.length > 1 && parts[0] === '') {
+      parts.shift();
+    }
+    return parts;
+  }
+
+  private static getClassDefinition(pathDefinitions: any[]) {
+    for (let definition of pathDefinitions) {
+      const defPath = definition.uri.fsPath;
+      const defStartline = definition.range.start.line;
+      let defFullText: any = CultureUtil.readFileToText(defPath);
+      let defTextLines: string[] = defFullText.split('\n');
+      let defClassName = defTextLines[defStartline];
+      if (defClassName.indexOf('class') !== -1) {
+        return definition;
+      }
+    }
+    return pathDefinitions[0];
+  }
+
+  public static checkCodeCompleteness(code: string): boolean {
+    let braceCount = 0;
+    let inDQuotes = false;
+    let inSQuotes = false;
+    for (let i = 0; i < code.length; i++) {
+      const char = code[i];
+      if (i==code.length - 1 && !braceCount) {
+        return true;
+      }
+      if (!inDQuotes && !inSQuotes) {
+        if (char === '{') {
+          braceCount++;
+        } else if (char === '}') {
+          braceCount --;
+        } else if (char === '"') {
+          inDQuotes = true;
+        } else if (char === "'") {
+          inSQuotes = true;
+        }
+      } else if (inDQuotes && char === '"') {
+        inDQuotes = false;
+      } else if (inSQuotes && char === "'") {
+        inSQuotes = false;
+      }
+    }
+    return false;
+  }
+
+  private static getLogTime() {
+    return dayjs(new Date).format('YYYY-MM-DD HH:mm:ss.SSS');
+  }
+
+  public static log(logStr: any, isShow: boolean = true) {
+    const logTime = this.getLogTime();
+    WeCodeEx.outputChannel.appendLine(`[${logTime}] [info] ${logStr}`);
+    if (isShow) {
+
+      WeCodeEx.outputChannel.show(true);
+    }
+    log4js.info(logStr);
+  }
+
+  public static warning(logStr: string, isShow: boolean = true) {
+    const logTime = this.getLogTime();
+    WeCodeEx.outputChannel.appendLine(`[${logTime}] [warning] ${logStr}`);
+    if (isShow) {
+      WeCodeEx.outputChannel.show(true);
+    }
+    log4js.info(logStr);
+  }
+
+  public static isSetEqual(set1: any, set2: any) {
+    if (set1.size !== set2.size) {
+      return false;
+    }
+    return Array.from(set1).every((element) => {
+      return set2.has(element);
+    })
+  }
+}

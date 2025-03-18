@@ -1,0 +1,106 @@
+import os from "node:os";
+
+import { TeamAnalytics } from "../control-plane/TeamAnalytics.js";
+import { IdeInfo } from "../index.js";
+
+import type { PostHog as PostHogType } from "posthog-node";
+import dayjs from "dayjs";
+import axios from "axios";
+
+export enum PosthogFeatureFlag {
+  AutocompleteTimeout = "autocomplete-timeout",
+  RecentlyVisitedRangesNumSurroundingLines = "recently-visited-ranges-num-surrounding-lines",
+}
+
+export class Telemetry {
+  // Set to undefined whenever telemetry is disabled
+  static headers: any = {}
+  static url: string = '';
+  static uniqueId = "NOT_UNIQUE";
+  static os: string | undefined = undefined;
+  static ideInfo: IdeInfo | undefined = undefined;
+  static user: string = '';
+
+  static async capture(
+    event: string,
+    properties: { [key: string]: any },
+    sendToTeam: boolean = false,
+    isExtensionActivationError: boolean = false,
+  ) {
+    try {
+      const augmentedProperties = {
+        ...properties,
+        os: Telemetry.os,
+        extensionVersion: Telemetry.ideInfo?.extensionVersion,
+        ideName: Telemetry.ideInfo?.name,
+        ideType: Telemetry.ideInfo?.ideType,
+        user: Telemetry.user,
+        userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
+      };
+      const payload = {
+        distinctId: Telemetry.uniqueId,
+        event,
+        properties: augmentedProperties,
+        sendFeatureFlags: true,
+      };
+
+      if (process.env.NODE_ENV === "test") {
+        return;
+      }
+
+      Telemetry.sendUserBehavior(payload);
+      console.log('capture事件', payload);
+
+      if (sendToTeam) {
+        void TeamAnalytics.capture(event, properties);
+      }
+    } catch (e) {
+      console.error(`Failed to capture event: ${e}`);
+    }
+  }
+
+  static sendUserBehavior(data: any) {
+    return axios.post(
+      Telemetry.url,
+      data,
+      { headers: Telemetry.headers },
+    );
+  }
+
+  static shutdownPosthogClient() {
+    Telemetry.url = '';
+  }
+
+  static async getTelemetryClient(): Promise<PostHogType | undefined> {
+    try {
+      const { PostHog } = await import("posthog-node");
+      return new PostHog("phc_JS6XFROuNbhJtVCEdTSYk6gl5ArRrTNMpCcguAXlSPs", {
+        host: "https://app.posthog.com",
+      });
+    } catch (e) {
+      console.error(`Failed to setup telemetry: ${e}`);
+    }
+  }
+
+  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, user: any) {
+    Telemetry.uniqueId = uniqueId;
+    Telemetry.os = os.platform();
+    Telemetry.ideInfo = ideInfo;
+    Telemetry.user = user || 'unknown';
+
+    Telemetry.headers = {
+      'X-HW-ID': 'com.huawei.hisi.turing.ci',
+      'X-HW-APPKEY': 'OWXlsfnrOnHQ3MWU4wPFpg==',
+      // test MsgTopic: T_TURING_MSG_OPENSOURCE_TEST
+      'MsgTopic': 'T_TURING_MSG_CONTINUE',
+      'Content-Type': 'application/json'
+    }
+    Telemetry.url = 'https://apigw-cn-south.huawei.com/api/mqs/message/dmz';
+  }
+
+  private static featureValueCache: Record<string, any> = {};
+
+  static async getValueForFeatureFlag(flag: PosthogFeatureFlag) {
+    return undefined;
+  }
+}

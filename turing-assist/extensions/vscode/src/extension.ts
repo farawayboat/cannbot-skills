@@ -1,0 +1,73 @@
+/**
+ * This is the entry point for the extension.
+ */
+
+import { setupCa } from "core/util/ca";
+import { extractMinimalStackTraceInfo } from "core/util/extractMinimalStackTraceInfo";
+import { Telemetry } from "core/util/posthog";
+import * as vscode from "vscode";
+
+import { getExtensionVersion } from "./util/util";
+import { setNecessaryConfigJson } from "../../../core/util/paths";
+import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
+import * as path from 'path';
+
+async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
+  await setupCa();
+  const { activateExtension } = await import("./activation/activate");
+  return await activateExtension(context);
+}
+
+export function activate(context: vscode.ExtensionContext) {
+  setNecessaryConfigJson();
+  WeCodeEx.InitWeCode(context);
+  vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
+    if (!editor) {
+      return;
+    }
+    const fsPath = editor.document.uri.fsPath;
+    const ext = path.extname(fsPath);
+    const inAscendOptPreviewDir = fsPath.includes(path.join('ascend', 'preview'));
+    const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
+    ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
+  });
+
+  return dynamicImportAndActivate(context).catch((e) => {
+    console.log("Error activating extension: ", e);
+    Telemetry.capture(
+      "vscode_extension_activation_error",
+      {
+        stack: extractMinimalStackTraceInfo(e.stack),
+        message: e.message,
+      },
+      false,
+      true,
+    );
+    vscode.window
+      .showWarningMessage(
+        "Error activating the Continue extension.",
+        "View Logs",
+        "Retry",
+      )
+      .then((selection) => {
+        if (selection === "View Logs") {
+          vscode.commands.executeCommand("continue.viewLogs");
+        } else if (selection === "Retry") {
+          // Reload VS Code window
+          vscode.commands.executeCommand("workbench.action.reloadWindow");
+        }
+      });
+  });
+}
+
+export function deactivate() {
+  Telemetry.capture(
+    "deactivate",
+    {
+      extensionVersion: getExtensionVersion(),
+    },
+    true,
+  );
+
+  Telemetry.shutdownPosthogClient();
+}
