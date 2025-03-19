@@ -125,6 +125,7 @@ export const defaultSlashCommandsJetBrains = [
 export const defaultConfig: SerializedContinueConfig = {
   user: 'YOUR GITEE USER NAME',
   models: DEFAULT_CHAT_MODEL_CONFIGS,
+  tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   contextProviders: defaultContextProvidersVsCode,
   slashCommands: defaultSlashCommandsVscode,
   data: [],

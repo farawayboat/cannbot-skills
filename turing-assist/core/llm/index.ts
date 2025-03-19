@@ -558,10 +558,6 @@ export abstract class BaseLLM implements ILLM {
       }
     }
 
-    if (isAutoComplete) {
-      this._logTokensGenerated(completionOptions.model, fimLog, completion);
-    }
-
     if (logEnabled && this.writeLog) {
       await this.writeLog(`Completion:\n${completion}\n\n`);
     }
@@ -640,10 +636,6 @@ export abstract class BaseLLM implements ILLM {
         }
       }
     } finally {
-      if (!isAutoComplete) {
-        this._logTokensGenerated(completionOptions.model, prompt, completion);
-      }
-
       if (logEnabled && this.writeLog) {
         await this.writeLog(`Completion:\n${completion}\n\n`);
       }
@@ -700,8 +692,6 @@ export abstract class BaseLLM implements ILLM {
     } else {
       completion = await this._complete(prompt, signal, completionOptions);
     }
-
-    this._logTokensGenerated(completionOptions.model, prompt, completion);
 
     if (logEnabled && this.writeLog) {
       await this.writeLog(`Completion:\n${completion}\n\n`);
@@ -825,8 +815,6 @@ export abstract class BaseLLM implements ILLM {
       console.log(error);
       throw error;
     }
-
-    this._logTokensGenerated(completionOptions.model, prompt, completion);
 
     if (logEnabled && this.writeLog) {
       await this.writeLog(`Completion:\n${completion}\n\n`);

@@ -41,7 +41,7 @@ export function rectifySelectedModelsFromGlobalContext(
       }
     }
     if (!newModel && continueConfig.modelsByRole[role].length > 0) {
-      newModel = continueConfig.modelsByRole[role][0];
+      newModel = continueConfig.modelsByRole[role][continueConfig.modelsByRole[role].length -1];
     }
     if (!(currentSelection === (newModel?.title ?? null))) {
       fellBack = true;
