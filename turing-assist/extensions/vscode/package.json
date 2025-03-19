@@ -2,7 +2,7 @@
   "name": "turing-assist",
   "icon": "media/icon.png",
   "author": "TEG",
-  "version": "0.0.2",
+  "version": "0.0.10",
   "repository": {},
   "extensionKind": [
     "workspace",
@@ -411,7 +411,7 @@
     "submenus": [
       {
         "id": "continue.continueSubMenu",
-        "label": "Continue"
+        "label": "turing-assist"
       },
       {
         "id": "OptixChat.operator",
@@ -643,10 +643,8 @@
     "@vscode/vsce": "^2.22.0",
     "cargo-cp-artifact": "^0.1",
     "chai": "^4.5.0",
-    "esbuild-visualizer": "^0.6.0",
-    "vsce": "^2.15.0",
-    "vscode-extension-tester": "^8.10.0",
     "esbuild": "^0.17.19",
+    "esbuild-visualizer": "^0.6.0",
     "eslint": "^8.28.0",
     "glob": "^8.0.3",
     "json-schema-to-typescript": "^12.0.0",
@@ -654,7 +652,9 @@
     "ovsx": "^0.8.3",
     "rimraf": "^5.0.5",
     "typescript": "^5.3.3",
-    "vite": "^4.3.9"
+    "vite": "^4.3.9",
+    "vsce": "^2.15.0",
+    "vscode-extension-tester": "^8.10.0"
   },
   "dependencies": {
     "@continuedev/fetch": "^1.0.3",
@@ -667,6 +667,7 @@
     "axios": "^1.2.5",
     "core": "file:../../core",
     "cors": "^2.8.5",
+    "dayjs": "^1.11.13",
     "dbinfoz": "^0.14.0",
     "diff": "^7.0.0",
     "downshift": "^7.6.0",
@@ -681,7 +682,10 @@
     "http-proxy-middleware": "^2.0.6",
     "https-proxy-agent": "^7.0.2",
     "ignore": "^5.3.0",
+    "js-sha256": "^0.11.0",
+    "jschardet": "^3.1.4",
     "jsdom": "^24.0.0",
+    "log4js": "^6.9.1",
     "lru-cache": "^11.0.2",
     "minisearch": "^7.0.0",
     "monaco-editor": "^0.45.0",
@@ -704,12 +708,8 @@
     "uuidv4": "^6.2.13",
     "vectordb": "^0.4.20",
     "vscode-languageclient": "^8.0.2",
-    "ws": "^8.13.0",
-    "yarn": "^1.22.21",
-    "log4js": "^6.9.1",
-    "dayjs": "^1.11.13",
-    "js-sha256": "^0.11.0",
     "vscode-nls-i18n": "^0.2.4",
-    "jschardet": "^3.1.4"
+    "ws": "^8.13.0",
+    "yarn": "^1.22.21"
   }
 }
