@@ -3,6 +3,17 @@ Continue-ci插件版本变更说明
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
 
+## [0.1.0] - 2025-3-21
+
+### Added
+- 新增config可视化配置
+- 新增模型Think过程
+
+### Changed
+- 变更R1模型域名及V2.5模型IP
+- 变更插件图标及名字
+- 同步开源continue插件特性
+
 ## [0.0.10] - 2025-03-10
 
 ### Changed

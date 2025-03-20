@@ -3,9 +3,9 @@ import os from "node:os";
 import { TeamAnalytics } from "../control-plane/TeamAnalytics.js";
 import { IdeInfo } from "../index.js";
 
-import type { PostHog as PostHogType } from "posthog-node";
-import dayjs from "dayjs";
 import axios from "axios";
+import dayjs from "dayjs";
+import type { PostHog as PostHogType } from "posthog-node";
 
 export enum PosthogFeatureFlag {
   AutocompleteTimeout = "autocomplete-timeout",
@@ -47,10 +47,7 @@ export class Telemetry {
       if (process.env.NODE_ENV === "test") {
         return;
       }
-
       Telemetry.sendUserBehavior(payload);
-      console.log('capture事件', payload);
-
       if (sendToTeam) {
         void TeamAnalytics.capture(event, properties);
       }
