@@ -18,7 +18,7 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
     title: "DeepSeek-V2.5",
     model: "DeepSeek-V2.5",
     provider: "openai",
-    apiBase: "http://120.48.108.94:11434/v1",
+    apiBase: "http://14.103.148.60:11434/v1",
     apiKey: "None",
     contextLength: 8192
   }
@@ -75,7 +75,7 @@ export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription = {
   title: "DeepSeek-V2.5",
   model: "DeepSeek-V2.5",
   provider: "openai",
-  apiBase: "http://120.48.108.94:11434/v1",
+  apiBase: "http://14.103.148.60:11434/v1",
   apiKey: "None",
   contextLength: 8192,
   completionOptions: {
@@ -130,7 +130,7 @@ export const defaultConfig: SerializedContinueConfig = {
   slashCommands: defaultSlashCommandsVscode,
   data: [],
   utGen: {
-    url: 'http://120.48.108.94:11434/v1/completions',
+    url: 'http://14.103.148.60:11434/v1/completions',
     model: 'DeepSeek-V2.5'
   },
 };

@@ -7,7 +7,7 @@ import http = require('http');
 import log4js = require('../config/log4jsConfig');
 
 export class CultureUtil {
-  static url = 'http://120.48.108.94:11434/v1/completions';
+  static url = 'http://14.103.148.60:11434/v1/completions';
   static model = 'DeepSeek-V2.5';
 
   static async setup(utGenConfig: any) {
