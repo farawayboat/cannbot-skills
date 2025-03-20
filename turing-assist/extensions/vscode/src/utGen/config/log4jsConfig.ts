@@ -27,7 +27,7 @@ try {
                 maxLogSize: 1024 * 1024 * 5, // 10MB单个文件
                 compress: true, // 是否压缩文件
                 backups: 10, // 保留的备份文件数量
-                daysToKeep: 7, // 保留7天的日志
+                numBackups: 7, // 保留7天的日志
                 keepFileExt: true, // 滚动时默认保留文件扩展名
             },
             error: {
@@ -39,7 +39,7 @@ try {
                 maxLogSize: 1024 * 1024 * 5, // 10MB单个文件
                 compress: true, // 是否压缩文件
                 backups: 10, // 保留的备份文件数量
-                daysToKeep: 7, // 保留7天的日志
+                numBackups: 7, // 保留7天的日志
                 keepFileExt: true, // 滚动时默认保留文件扩展名
             },
         },

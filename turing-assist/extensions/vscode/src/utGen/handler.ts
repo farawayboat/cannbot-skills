@@ -7,7 +7,7 @@ import { getInstallationPathSync } from './utils/configuration';
 import { CultureUtil } from './utils/cultureUtil';
 import { mkdirRecursive } from './utils/fsUtil';
 import { ProgramAnalysisUtil } from './utils/programAnalysisUtil';
-import log4js = require('./config/log4jsConfig');
+const log4js = require('./config/log4jsConfig');
 
 export const ascendOperator = {
 

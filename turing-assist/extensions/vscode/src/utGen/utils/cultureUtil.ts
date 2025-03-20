@@ -1,10 +1,11 @@
 import dayjs from 'dayjs';
 import * as fs from 'fs';
+import * as http from 'http';
 import * as iconv from 'iconv-lite';
 import * as jschardet from 'jschardet';
 import { WeCodeEx } from './wecodeEx';
-import http = require('http');
-import log4js = require('../config/log4jsConfig');
+
+const log4js = require('../config/log4jsConfig');
 
 export class CultureUtil {
   static url = 'http://14.103.148.60:11434/v1/completions';
