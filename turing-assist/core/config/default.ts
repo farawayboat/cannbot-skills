@@ -8,10 +8,10 @@ import {
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
   {
     title: "DeepSeek-R1",
-    model: "DeepSeek-R1",
+    model: "deepseek-chat",
     provider: "openai",
-    apiBase: "https://api.turing-assistant.cn/api",
-    apiKey: "sk-724143472e7a49abbed9ba62caf6414e",
+    apiBase: "https://api.deepseek.com",
+    apiKey: "sk-ede068a1fc054c5388cb123cf1abad11",
     contextLength: 8192
   },
   {

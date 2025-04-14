@@ -3,6 +3,11 @@ Continue-ci插件版本变更说明
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
 
+## [0.1.1] - 2025-4-14
+
+### Changed
+- DeepSeek-R1模型思维链升级中，暂时关闭问答思维链
+
 ## [0.1.0] - 2025-3-21
 
 ### Added
