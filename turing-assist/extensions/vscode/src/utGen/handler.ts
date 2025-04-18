@@ -72,7 +72,7 @@ export const ascendOperator = {
     return this.getShape(name, splits[0], splits[1], promptTemplate);
   },
 
-  getInputTensorShape(inputTensorShape: string, promptTemplate: any) {
+  getInputTensorAndTensorScaleShape(inputTensorShape: string, promptTemplate: any, Shape1:string, Shape2:string) {
     if (!inputTensorShape) {
         return '';
     }
@@ -85,8 +85,8 @@ export const ascendOperator = {
     let x2_n = x2_k_org == x1_k_org ? x2_n_org : x2_k_org;
     let inprtX1Shape = `{${x1_m_org}, ${x1_k_org}}`;
     let inprtX2Shape = `{${x2_k}, ${x2_n}}`;
-    promptTemplate = promptTemplate.replaceAll(`#[input_x1_shape]`, inprtX1Shape);
-    promptTemplate = promptTemplate.replaceAll(`#[input_x2_shape]`, inprtX2Shape);
+    promptTemplate = promptTemplate.replaceAll(Shape1, inprtX1Shape);
+    promptTemplate = promptTemplate.replaceAll(Shape2, inprtX2Shape);
     return promptTemplate;
   },
 
@@ -104,7 +104,10 @@ export const ascendOperator = {
   fieldExtraProcess(fieldName: string, fieldValue: string, promptTemplate: any) {
     switch(fieldName) {
       case 'input_tensor_shape':
-        promptTemplate = this.getInputTensorShape(fieldValue, promptTemplate);
+        promptTemplate = this.getInputTensorAndTensorScaleShape(fieldValue, promptTemplate,'#[input_x1_shape]','#[input_x2_shape]');
+        break;
+      case 'tensor_scale_shape':
+        promptTemplate = this.getInputTensorAndTensorScaleShape(fieldValue, promptTemplate,'#[x1_scale_shape]','#[x2_scale_shape]');
         break;
       case 'input_tensor_dtype':
       case 'gather_out_dtype':
@@ -129,7 +132,8 @@ export const ascendOperator = {
         fieldName == 'gather_out_dtype' ||
         fieldName == 'output_dtype' ||
         fieldName == 'gather_out_shape' ||
-        fieldName == 'output_shape'
+        fieldName == 'output_shape' ||
+        fieldName == 'tensor_scale_shape'
     );
   },
 

@@ -502,7 +502,9 @@ new Vue({
 
           for (let C = range.s.c; C <= range.e.c; C++) {
             const cell = sheet[XLSX.utils.encode_cell({ r: 0, c: C })];
-            headers.push(cell ? cell.v : undefined);
+            if(cell) {
+              headers.push(cell.v)
+            }
           }
           that.waitCheckExcelData = jsonData;
           that.vscode.postMessage({ command: 'validateOperator',
