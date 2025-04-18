@@ -41,7 +41,7 @@ export class CultureUtil {
       model: CultureUtil.model,
       prompt: prompt,
       stream: false,
-      max_tokens: 4200,
+      max_tokens: 3034,
       top_p: 0.95,
       top_k: 10,
       temperature: temperature,
