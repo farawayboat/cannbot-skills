@@ -3,6 +3,11 @@ Continue-ci插件版本变更说明
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
 
+## [0.1.2] - 2025-4-21
+
+### Added
+- UTGEN: 适配MatmulReduceScatterV2、FlashAttentionScore、FlashAttentionScoreGrad算子
+
 ## [0.1.1] - 2025-4-14
 
 ### Changed
