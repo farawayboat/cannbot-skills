@@ -72,7 +72,7 @@ export const ascendOperator = {
     return this.getShape(name, splits[0], splits[1], promptTemplate);
   },
 
-  getInputTensorAndTensorScaleShape(inputTensorShape: string, promptTemplate: any, Shape1:string, Shape2:string) {
+  getInputTensorScaleShape(inputTensorShape: string, promptTemplate: any, Shape1:string, Shape2:string) {
     if (!inputTensorShape) {
         return '';
     }
@@ -89,7 +89,30 @@ export const ascendOperator = {
     promptTemplate = promptTemplate.replaceAll(Shape2, inprtX2Shape);
     return promptTemplate;
   },
-
+  getTensorScaleShape(inputTensorShape: string, promptTemplate: any, Shape1:string, Shape2:string) {
+    if (!inputTensorShape) {
+      return '';
+  }
+    let splits = inputTensorShape.split(',');
+    let x1_m_org = splits[0].replace(/\[/g, '').replace(/\]/g, '').trim();
+    let x1_k_org = splits[1].replace(/\[/g, '').replace(/\]/g, '').trim();
+    if(splits.length >= 4) {
+      let x2_k_org = splits[2].replace(/\[/g, '').replace(/\]/g, '').trim();
+      let x2_n_org = splits[3].replace(/\[/g, '').replace(/\]/g, '').trim();
+      let x2_k = x2_k_org == x1_k_org ? x2_k_org : x2_n_org;
+      let x2_n = x2_k_org == x1_k_org ? x2_n_org : x2_k_org;
+      let inprtX1Shape = `{${x1_m_org}, ${x1_k_org}}`;
+      let inprtX2Shape = `{${x2_k}, ${x2_n}}`;
+      promptTemplate = promptTemplate.replaceAll(Shape1, inprtX1Shape);
+      promptTemplate = promptTemplate.replaceAll(Shape2, inprtX2Shape);
+    }else {
+      let inprtS1Shape = `{${x1_m_org}}`;
+      let inprtS2Shape = `{${x1_k_org}}`;
+      promptTemplate = promptTemplate.replaceAll(Shape1, inprtS1Shape);
+      promptTemplate = promptTemplate.replaceAll(Shape2, inprtS2Shape);
+    }
+    return promptTemplate;
+  },
   getInputTensorDType(name: string, value: string, promptTemplate: any){
     if(!value) {
         return '';
@@ -100,14 +123,40 @@ export const ascendOperator = {
     promptTemplate = promptTemplate.replaceAll(`#[${name}]`, type);
     return promptTemplate;
   },
-
+  getInAndOutTensorDtypeV2(name:string,value:string,promptTemplate:any) {
+    if(!value) {
+      return '';
+    }
+    const cleanedStr = value.replace(/["[\]]/g,'').replace(/ /g,'');
+    // 按逗号分隔
+    const processedValues = cleanedStr.split(',');
+    for(let item of processedValues) {
+      if(item==='fp8_e4m3fn') {
+        promptTemplate = promptTemplate.replace(`#[${name}]`,'DT_FLOAT8_E4M3FN')
+      }
+      if(item === 'fp16') {
+        promptTemplate = promptTemplate.replace(`#[${name}]`,'DT_FLOAT16')
+      }
+      if(item === 'hif8') {
+        promptTemplate = promptTemplate.replace(`#[${name}]`,'DT_HIFLOAT8')
+      }
+      if(item === 'fp8_e5m2') {
+        promptTemplate = promptTemplate.replace(`#[${name}]`,'DT_FLOAT8_E5M2')
+      }
+      if(item === 'bf16') {
+        promptTemplate = promptTemplate.replace(`#[${name}]`,'DT_BF16')
+      }
+    }
+    promptTemplate = promptTemplate.replaceAll(`#[${name}]`,'DT_FLOAT')
+    return promptTemplate
+  },
   fieldExtraProcess(fieldName: string, fieldValue: string, promptTemplate: any) {
     switch(fieldName) {
       case 'input_tensor_shape':
-        promptTemplate = this.getInputTensorAndTensorScaleShape(fieldValue, promptTemplate,'#[input_x1_shape]','#[input_x2_shape]');
+        promptTemplate = this.getInputTensorScaleShape(fieldValue, promptTemplate,'#[input_x1_shape]','#[input_x2_shape]');
         break;
       case 'tensor_scale_shape':
-        promptTemplate = this.getInputTensorAndTensorScaleShape(fieldValue, promptTemplate,'#[x1_scale_shape]','#[x2_scale_shape]');
+        promptTemplate = this.getTensorScaleShape(fieldValue, promptTemplate,'#[x1_scale_shape]','#[x2_scale_shape]');
         break;
       case 'input_tensor_dtype':
       case 'gather_out_dtype':
@@ -118,6 +167,10 @@ export const ascendOperator = {
       case 'output_shape':
         promptTemplate = this.getGatherOutShape(fieldName, fieldValue, promptTemplate);
         break;
+      case 'input_tensor_dtype_v2':
+      case 'output_tensor_dtype_v2':
+        promptTemplate = this.getInAndOutTensorDtypeV2(fieldName,fieldValue,promptTemplate);
+        break
       default:
         break;
     }
@@ -133,7 +186,9 @@ export const ascendOperator = {
         fieldName == 'output_dtype' ||
         fieldName == 'gather_out_shape' ||
         fieldName == 'output_shape' ||
-        fieldName == 'tensor_scale_shape'
+        fieldName == 'tensor_scale_shape' ||
+        fieldName == 'input_tensor_dtype_v2' ||
+        fieldName == 'output_tensor_dtype_v2'
     );
   },
 
@@ -196,7 +251,7 @@ export const ascendOperator = {
 
   // 将生成成功的UT用例追加到文件结尾
   fillPreviewFile(resultFilePath: string, codes: string[]) {
-    const codeString = codes.join('/n');
+    const codeString = codes.join('\n');
     appendFileSync(resultFilePath, codeString, { encoding: 'utf-8' })
   },
 

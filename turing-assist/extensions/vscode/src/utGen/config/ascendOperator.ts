@@ -199,10 +199,10 @@ export const ASCEND_OPERATOR_CFG: any = {
       y_dtype: {
         type: 'number'
       },
-      input_tensor_dtype: {
+      input_tensor_dtype_v2: {
         type: 'array'
       },
-      output_tensor_dtype: {
+      output_tensor_dtype_v2: {
         type: 'array'
       },
       tiling_key: {

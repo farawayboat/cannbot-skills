@@ -41,7 +41,7 @@ export class CultureUtil {
       model: CultureUtil.model,
       prompt: prompt,
       stream: false,
-      max_tokens: 3034,
+      max_tokens: 3000,
       top_p: 0.95,
       top_k: 10,
       temperature: temperature,
@@ -149,33 +149,81 @@ export class CultureUtil {
     return pathDefinitions[0];
   }
 
-  public static checkCodeCompleteness(code: string): boolean {
-    let braceCount = 0;
-    let inDQuotes = false;
-    let inSQuotes = false;
-    for (let i = 0; i < code.length; i++) {
+/**
+ * 检查代码中的大括号是否匹配闭合（支持转义字符、模板字符串、注释）
+ * @param code 要检查的代码字符串
+ * @returns 如果大括号匹配且所有字符串/注释正确闭合，返回 true；否则返回 false
+ */
+public static checkCodeCompleteness(code: string): boolean {
+  let braceCount = 0;
+  let inDQuotes = false;    // 是否在双引号字符串中
+  let inSQuotes = false;    // 是否在单引号字符串中
+  let inTemplate = false;   // 是否在模板字符串中
+  let inLineComment = false; // 是否在单行注释中
+  let inBlockComment = false; // 是否在多行注释中
+
+  for (let i = 0; i < code.length; i++) {
       const char = code[i];
-      if (i==code.length - 1 && !braceCount) {
-        return true;
+      const nextChar = code[i + 1];
+
+      // 处理转义字符（跳过下一个字符）
+      if ((inDQuotes || inSQuotes || inTemplate) && char === '\\') {
+          i++; // 跳过转义的下一个字符（如 \", \', \`, \\）
+          continue;
       }
-      if (!inDQuotes && !inSQuotes) {
-        if (char === '{') {
-          braceCount++;
-        } else if (char === '}') {
-          braceCount --;
-        } else if (char === '"') {
-          inDQuotes = true;
-        } else if (char === "'") {
-          inSQuotes = true;
-        }
-      } else if (inDQuotes && char === '"') {
-        inDQuotes = false;
-      } else if (inSQuotes && char === "'") {
-        inSQuotes = false;
+
+      // 如果不在字符串或注释中，才检查大括号
+      if (!inDQuotes && !inSQuotes && !inTemplate && !inLineComment && !inBlockComment) {
+          if (char === '{') {
+              braceCount++;
+          } else if (char === '}') {
+              braceCount--;
+              if (braceCount < 0) {
+                  return false; // 多余的 } 直接返回 false
+              }
+          }
       }
-    }
-    return false;
+
+      // 处理字符串和模板字符串
+      if (!inLineComment && !inBlockComment) {
+          if (char === '"' && !inSQuotes && !inTemplate) {
+              inDQuotes = !inDQuotes;
+          } else if (char === "'" && !inDQuotes && !inTemplate) {
+              inSQuotes = !inSQuotes;
+          } else if (char === '`') {
+              inTemplate = !inTemplate;
+          }
+      }
+
+      // 处理注释
+      if (!inDQuotes && !inSQuotes && !inTemplate) {
+          if (char === '/' && nextChar === '/') {
+              inLineComment = true;
+          } else if (char === '/' && nextChar === '*') {
+              inBlockComment = true;
+              i++; // 跳过 /*
+          } else if (char === '*' && nextChar === '/') {
+              inBlockComment = false;
+              i++; // 跳过 */
+          }
+      }
+
+      // 单行注释遇到换行符结束
+      if (inLineComment && (char === '\n' || char === '\r')) {
+          inLineComment = false;
+      }
   }
+
+  // 最终检查：大括号匹配 + 所有字符串/注释已闭合
+  return (
+      braceCount === 0 &&
+      !inDQuotes &&
+      !inSQuotes &&
+      !inTemplate &&
+      !inLineComment &&
+      !inBlockComment
+  );
+}
 
   private static getLogTime() {
     return dayjs(new Date).format('YYYY-MM-DD HH:mm:ss.SSS');
