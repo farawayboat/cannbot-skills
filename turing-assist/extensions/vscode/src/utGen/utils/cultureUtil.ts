@@ -1,3 +1,6 @@
+import * as JSONC from "comment-json";
+import { SerializedContinueConfig } from "core/index";
+import { getConfigJsonPath } from "core/util/paths";
 import dayjs from 'dayjs';
 import * as fs from 'fs';
 import * as http from 'http';
@@ -8,8 +11,8 @@ import { WeCodeEx } from './wecodeEx';
 const log4js = require('../config/log4jsConfig');
 
 export class CultureUtil {
-  static url = 'http://14.103.148.60:11434/v1/completions';
-  static model = 'DeepSeek-V2.5';
+  static url = 'http://api.turing-assistant.cn/v1/completions';
+  static model = 'DeepSeekV2.5-W8A8';
 
   static async setup(utGenConfig: any) {
     CultureUtil.url = utGenConfig?.url || CultureUtil.url;
@@ -37,11 +40,13 @@ export class CultureUtil {
       },
       method: 'POST',
     };
+    const config = fs.readFileSync(getConfigJsonPath('vscode'), "utf8");
+    const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
     const requestParams = {
       model: CultureUtil.model,
       prompt: prompt,
       stream: false,
-      max_tokens: 3000,
+      max_tokens: configJson.utGenMaxTokens,
       top_p: 0.95,
       top_k: 10,
       temperature: temperature,

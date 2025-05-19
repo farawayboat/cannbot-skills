@@ -1150,6 +1150,7 @@ export interface SerializedContinueConfig {
   utGen?: any;
   env?: string[];
   allowAnonymousTelemetry?: boolean;
+  utGenMaxTokens?: number;
   models: ModelDescription[];
   systemMessage?: string;
   completionOptions?: BaseCompletionOptions;

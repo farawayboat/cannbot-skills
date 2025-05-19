@@ -5,15 +5,16 @@ import * as path from "path";
 import * as JSONC from "comment-json";
 import dotenv from "dotenv";
 
+import { DevEventName } from "@continuedev/config-yaml";
 import { IdeType, SerializedContinueConfig } from "../";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
   defaultConfig,
-  defaultConfigJetBrains, defaultSlashCommandsJetBrains, defaultSlashCommandsVscode,
+  defaultConfigJetBrains,
+  UTGEN_MAX_TOKENS
 } from "../config/default";
 import Types from "../config/types";
-import { DevEventName } from "@continuedev/config-yaml";
 
 dotenv.config();
 
@@ -123,6 +124,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     model.provider = DEFAULT_CHAT_MODEL_CONFIGS[i].provider;
     model.apiBase = DEFAULT_CHAT_MODEL_CONFIGS[i].apiBase;
     model.apiKey = DEFAULT_CHAT_MODEL_CONFIGS[i].apiKey;
+    model.contextLength = DEFAULT_CHAT_MODEL_CONFIGS[i].contextLength;
+    model.completionOptions = DEFAULT_CHAT_MODEL_CONFIGS[i].completionOptions;
   }
 
   // 强制刷新tabAutocompleteModel的部分字段
@@ -134,6 +137,7 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     };
   }
   let tam = configJson.tabAutocompleteModel;
+  configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
   if (Array.isArray(tam)) {
     tam=tam[0];
   }
@@ -141,6 +145,7 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   tam.model = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.model;
   tam.provider = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.provider;
   tam.apiBase = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.apiBase;
+  tam.completionOptions = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.completionOptions;
   fs.writeFileSync(p, JSON.stringify(configJson, null, 2));
 }
 

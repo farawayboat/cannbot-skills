@@ -5,6 +5,8 @@ import {
   SlashCommandDescription,
 } from "../";
 
+export const UTGEN_MAX_TOKENS = 300;
+
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
   {
     title: "DeepSeek-R1",
@@ -15,12 +17,15 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
     contextLength: 8192
   },
   {
-    title: "DeepSeek-V2.5",
-    model: "DeepSeek-V2.5",
+    title: "DeepSeekV2.5-W8A8",
+    model: "DeepSeekV2.5-W8A8",
     provider: "openai",
-    apiBase: "http://14.103.148.60:11434/v1",
+    apiBase: "http://api.turing-assistant.cn/v1",
     apiKey: "None",
-    contextLength: 8192
+    contextLength: 8192,
+    completionOptions: {
+      maxTokens: 3000
+    }
   }
 ];
 
@@ -72,14 +77,14 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
 ];
 
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription = {
-  title: "DeepSeek-V2.5",
-  model: "DeepSeek-V2.5",
+  title: "DeepSeekV2.5-W8A8",
+  model: "DeepSeekV2.5-W8A8",
   provider: "openai",
-  apiBase: "http://14.103.148.60:11434/v1",
+  apiBase: "http://api.turing-assistant.cn/v1",
   apiKey: "None",
   contextLength: 8192,
   completionOptions: {
-    maxTokens: 4096,
+    maxTokens: 3000,
     stream: true,
     temperature: 0.2,
     topP: 1,
@@ -128,10 +133,11 @@ export const defaultConfig: SerializedContinueConfig = {
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   contextProviders: defaultContextProvidersVsCode,
   slashCommands: defaultSlashCommandsVscode,
+  utGenMaxTokens: 300,
   data: [],
   utGen: {
-    url: 'http://14.103.148.60:11434/v1/completions',
-    model: 'DeepSeek-V2.5'
+    url: 'http://api.turing-assistant.cn/v1/completions',
+    model: 'DeepSeekV2.5-W8A8'
   },
 };
 
