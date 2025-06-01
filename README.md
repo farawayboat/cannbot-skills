@@ -18,7 +18,8 @@
 
 #### 安装教程
 ##### 1.  注意事项
-为避免冲突，如果之前已经安装了 Continue / Continue-ci 插件，请先卸载，卸载⽅法：
+* 互联网空间用户请先至vscode官网下载并安装蓝版vscode, 自带的红版vscode无法搜索到图ring-assist
+* 为避免冲突，如果之前已经安装了 Continue / Continue-ci 插件，请先卸载，卸载⽅法：
 ![输入图片说明](turing-assist/media/tTutorial_uninstall_continue.png)
 
 ##### 2.  插件安装
@@ -48,28 +49,33 @@
 
 #### 使用说明
 
-##### 1.  模型选择
-上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 Turing-assist 中选择指定的模型(DeepSeek-V2.5)
+##### 1.  模型选择、快捷键
+* 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 Turing-assist 中选择指定的模型
 ![输入图片说明](turing-assist/media/tutorial_usage_step1.png)
-
-##### 2.  对话测试
-在turing-assist的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
-![输入图片说明](turing-assist/media/tutorial_usage_step3.png)
-注意：如果出现不回显的情况，请重新建⽴⼀个会话重试。如果仍不⾏，请联系管理员chenxuqiang查看。
-
-##### 3.  续写指南
-打开编码⽂件，开始编码，回⻋触发代码⾃动续写补全：
-![输入图片说明](turing-assist/media/tutorial_usage_step4.png)
-
-若模型建议的代码符合预期，可按 [tab] 键接纳，代码由灰色变为正常颜色(如下图)；若不符合预期，可按 [esc] 键拒绝。
-![输入图片说明](turing-assist/media/tutorial_usage_step5.png)
-
-##### 4.  快捷键列表
-点击 turing-assist 右上角更多图标，可唤出快捷键列表。
+* 另外，用户也可自主选择续写、行内编辑（优化）模型
+![输入图片说明](turing-assist/media/model_select.png)
+* 快捷键查看
 ![输入图片说明](turing-assist/media/tutorial_usage_step6.png)
 
-##### 5.  更多用法
-除续写、UT生成等功能外，可将代码段通过鼠标右键，或快捷键 cmd+L(Mac) 或 ctrl+L(Windows) 发送至聊天框，并输入个性化需求，实现多样功能。
+
+##### 2.  智能问答
+* 在turing-assist的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
+![输入图片说明](turing-assist/media/tutorial_usage_step3.png)
+* 问答是一个**连续**的过程，模型会根据对话上文进行回答：
+![持续对话](turing-assist/media/continuous_dialogue_demo.gif)
+用户可在任意对话节点带上历史消息发送给模型。
+
+##### 3.  行级续写
+打开编码⽂件，`回⻋`/`空格`/`停顿`自动触发行集续写（首次可能需要等待1-3秒）：
+![输入图片说明](turing-assist/media/tutorial_usage_step4.png)
+
+若模型建议的代码符合预期，可按 `Tab`键全接纳，代码由灰色变为正常颜色(如下图)；若不符合预期，可按`Esc`键拒绝。
+![输入图片说明](turing-assist/media/tutorial_usage_step5.png)
+如只想接纳部分，则可以选择按词（`ctrl+→`）或者按行接纳：
+![续写接纳](turing-assist/media/autocomplete_accept.gif)
+
+##### 4.  代码优化
+除问答、续写等功能外，可以基于问答使用代码优化能力。可将代码段通过鼠标右键，或快捷键`ctrl+I`或`ctrl+L`发送至聊天框，并输入个性化需求，实现多样功能。
 ![图片引用：https://docs.continue.dev/getting-started/overview](turing-assist/media/chat_box.gif)
 
 示例1：代码解释，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答。
@@ -84,12 +90,28 @@
 更多示例：代码生成、代码检查与优化、对话问答等。。。
 ![输入图片说明](turing-assist/media/tutorial_usage_step10.png)
 
-##### 6.  昇腾算子UT用力生成
+##### 4.  多文件引用
+代码优化中可将单文件的部分代码加入对话框中，插件也支持多文件加入对话框中。多次选中目标代码，并`ctrl+I`即可加入对话中：
+![多文件加入对话框](turing-assist/media/multi_file_optimization.png)
+
+##### 5. Codebase及其他检索能力
+* `@Codebase`能力为以当前工程目录下所有文件作为索引库，提升问答效率和质量<br>
+注意：在使用此功能之前需要检查本地代码索引库是否完成，以保证索引效果
+![Codebase初始化](turing-assist/media/codebase_config.png)
+使用时，在聊天框输入`@Codebase`即可：
+![Codebase使用演示](turing-assist/media/codebase_use_demo.png)
+* 用户可以使用其他`@`功能，自由引入各种内容至对话框中
+![自由添加索引库](turing-assist/media/moreat.png)
+* `@Docs`能力可以将文档站点作为索引库, 插件自带一些常见的文档站点，也支持用户自行配置
+![docs自支持文档站点](turing-assist/media/docs_select.png)
+[具体使用方式可参考](https://zhuanlan.zhihu.com/p/23008145933)
+
+##### 6.  昇腾算子UT用例生成（UTGEN）
 `打开c或者c++文件` -> `右键菜单turing-assist` -> `选择算子` -> `选择昇腾算子` -> `打开编辑UT用例页面` -> `选择算子` -> `导入算子或编辑算子` -> `分批生成UT代码` -> `预览代码` -> `插入代码`
 ![UTGen用例生成功能演示](turing-assist/media/UTGen_use_sample.gif)
 
-如果不使用UTGen相关功能，则只需在主机的vscode中安装Turing-assist插件即可，WSL环境中不需要安装插件。<br/>
-如果需要在WSL环境中使用UTGen功能，则需要如下步骤：<br/>
+如果不使用UTGen相关功能，则只需在主机的vscode中安装Turing-assist插件即可，远程Linux/WSL环境中不需要安装插件。<br/>
+如果需要在远程Linux/WSL环境中使用UTGen功能，则需要如下步骤：<br/>
 `主机安装Turing-assist`->`WSL环境安装Turing-assist`->`WSL环境中更新UTGen的user配置`
 
 #### Change Log
