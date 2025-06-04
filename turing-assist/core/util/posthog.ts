@@ -92,7 +92,7 @@ export class Telemetry {
       'MsgTopic': 'T_TURING_MSG_CONTINUE',
       'Content-Type': 'application/json'
     }
-    Telemetry.url = 'https://apigw-cn-south.huawei.com/api/mqs/message/dmz';
+    Telemetry.url = 'https://api.turing-assistant.cn';
   }
 
   private static featureValueCache: Record<string, any> = {};

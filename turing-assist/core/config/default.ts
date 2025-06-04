@@ -6,7 +6,10 @@ import {
 } from "../";
 
 export const UTGEN_MAX_TOKENS = 300;
-
+export const UTGEN_CONFIG = {
+  url: 'http://api.turing-assistant.cn/v1/completions',
+  model: 'DeepSeekV2.5-W8A8'
+};
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
   {
     title: "DeepSeek-R1",
@@ -135,10 +138,7 @@ export const defaultConfig: SerializedContinueConfig = {
   slashCommands: defaultSlashCommandsVscode,
   utGenMaxTokens: 300,
   data: [],
-  utGen: {
-    url: 'http://api.turing-assistant.cn/v1/completions',
-    model: 'DeepSeekV2.5-W8A8'
-  },
+  utGen: UTGEN_CONFIG,
 };
 
 export const defaultConfigJetBrains: SerializedContinueConfig = {
