@@ -80,3 +80,7 @@ Continue-ci插件版本变更说明
 ### Added
 - ```config```文件支持配置```user```字段，支持按照gitee昵称统计具体使用人
 - 支持用户行为收集，支持统计“用户量”、“具体使用人/IP地址”、“申请次数”、“接纳次数”、“接纳次数占比”、“使用场景”、“响应时长”、“生成代码行数”、“接纳代码行数”、“代码行接纳率”指标
+
+### Added
+- 变更https://apigw-cn-south.huawei.com/api/mqs/message/dmz的访问方式，修改为通过https://api.turing-assistant.cn代理访问
+
