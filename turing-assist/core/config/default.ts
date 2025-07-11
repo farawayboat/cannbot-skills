@@ -5,10 +5,10 @@ import {
   SlashCommandDescription,
 } from "../";
 
-export const UTGEN_MAX_TOKENS = 300;
+export const UTGEN_MAX_TOKENS = 8192;
 export const UTGEN_CONFIG = {
   url: 'http://api.turing-assistant.cn/v1/completions',
-  model: 'DeepSeekV2.5-W8A8'
+  model: 'Qwen3-32B'
 };
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
   {
@@ -20,14 +20,14 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
     contextLength: 8192
   },
   {
-    title: "DeepSeekV2.5-W8A8",
-    model: "DeepSeekV2.5-W8A8",
+    title: "Qwen3-32B",
+    model: "Qwen3-32B",
     provider: "openai",
     apiBase: "http://api.turing-assistant.cn/v1",
     apiKey: "None",
     contextLength: 8192,
     completionOptions: {
-      maxTokens: 3000
+      maxTokens: 4096
     }
   }
 ];
@@ -80,14 +80,14 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
 ];
 
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription = {
-  title: "DeepSeekV2.5-W8A8",
-  model: "DeepSeekV2.5-W8A8",
+  title: "Qwen3-32B",
+  model: "Qwen3-32B",
   provider: "openai",
   apiBase: "http://api.turing-assistant.cn/v1",
   apiKey: "None",
   contextLength: 8192,
   completionOptions: {
-    maxTokens: 3000,
+    maxTokens: 4096,
     stream: true,
     temperature: 0.2,
     topP: 1,
@@ -136,7 +136,7 @@ export const defaultConfig: SerializedContinueConfig = {
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   contextProviders: defaultContextProvidersVsCode,
   slashCommands: defaultSlashCommandsVscode,
-  utGenMaxTokens: 300,
+  utGenMaxTokens: 8192,
   data: [],
   utGen: UTGEN_CONFIG,
 };

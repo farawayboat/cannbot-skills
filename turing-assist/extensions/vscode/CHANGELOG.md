@@ -2,6 +2,12 @@ Continue-ci插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.1.6] - 2025-07-11
+
+### Changed
+
+- 调整DeepSeekV2.5模型至Qwen3-32B
+
 ## [0.1.5] - 2025-06-07
 
 ### Changed

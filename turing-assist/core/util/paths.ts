@@ -12,8 +12,8 @@ import {
   DEFAULT_CHAT_MODEL_CONFIGS,
   defaultConfig,
   defaultConfigJetBrains,
-  UTGEN_CONFIG,
-  UTGEN_MAX_TOKENS
+  UTGEN_MAX_TOKENS,
+  UTGEN_CONFIG
 } from "../config/default";
 import Types from "../config/types";
 
@@ -138,12 +138,12 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     };
   }
   let tam = configJson.tabAutocompleteModel;
-  configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
-  if(!configJson.utGenMaxTokens) {
+  if (!configJson.utGenMaxTokens) {
     configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
   }
   // 强制刷新utGen
   configJson.utGen = UTGEN_CONFIG;
+
   if (Array.isArray(tam)) {
     tam=tam[0];
   }
