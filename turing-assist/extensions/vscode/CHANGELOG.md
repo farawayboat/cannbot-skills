@@ -2,6 +2,12 @@ Continue-ci插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.1.7] - 2025-07-17
+
+### Fixed
+
+- 修复Qwen3-32B模型无法代码补全
+
 ## [0.1.6] - 2025-07-11
 
 ### Changed

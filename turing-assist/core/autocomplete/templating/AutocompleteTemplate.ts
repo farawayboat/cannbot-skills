@@ -359,6 +359,11 @@ export function getTemplateForModel(model: string): AutocompleteTemplate {
   //   return starcoder2FimTemplate;
   // }
 
+  // Qwen 弃用fim的prompt
+  if (lowerCaseModel.includes("qwen")) {
+    return codestralFimTemplate;
+  }
+
   if (lowerCaseModel.includes("qwen") && lowerCaseModel.includes("coder")) {
     return qwenCoderFimTemplate;
   }
