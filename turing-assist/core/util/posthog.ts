@@ -20,6 +20,7 @@ export class Telemetry {
   static os: string | undefined = undefined;
   static ideInfo: IdeInfo | undefined = undefined;
   static user: string = '';
+  static enterAutoCompletions:boolean = false;
 
   static async capture(
     event: string,
@@ -79,11 +80,12 @@ export class Telemetry {
     }
   }
 
-  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, user: any) {
+  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, user: any, enterAutoCompletions: boolean) {
     Telemetry.uniqueId = uniqueId;
     Telemetry.os = os.platform();
     Telemetry.ideInfo = ideInfo;
     Telemetry.user = user || 'unknown';
+    Telemetry.enterAutoCompletions = enterAutoCompletions;
 
     Telemetry.headers = {
       'X-HW-ID': 'com.huawei.hisi.turing.ci',

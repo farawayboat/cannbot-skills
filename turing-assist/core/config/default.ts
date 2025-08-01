@@ -79,22 +79,37 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
   { name: "codebase", params: {} },
 ];
 
-export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription = {
-  title: "Qwen3-32B",
-  model: "Qwen3-32B",
-  provider: "openai",
-  apiBase: "http://api.turing-assistant.cn/v1",
-  apiKey: "None",
-  contextLength: 8192,
-  completionOptions: {
-    maxTokens: 4096,
-    stream: true,
-    temperature: 0.2,
-    topP: 1,
-    presencePenalty: 0,
-    frequencyPenalty: 0
-  }
-};
+export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
+    {
+      "apiKey": "None",
+      "contextLength": 8192,
+      "title": "aixcoder_7b_base",
+      "model": "aixcoder_7b_base",
+      "provider": "openai",
+      "apiBase": "http://182.92.183.181:30000/v1",
+      "completionOptions": {
+        "maxTokens": 50,
+        "temperature": 0,
+        "stream": true
+      }
+    },
+    {
+      "title": "Qwen3-32B",
+      "model": "Qwen3-32B",
+      "provider": "openai",
+      "apiBase": "http://api.turing-assistant.cn/v1",
+      "apiKey": "None",
+      "contextLength": 8192,
+      "completionOptions": {
+        "maxTokens": 4096,
+        "stream": true,
+        "temperature": 0.2,
+        "topP": 1,
+        "presencePenalty": 0,
+        "frequencyPenalty": 0
+     }
+   }
+  ];
 
 export const defaultSlashCommandsVscode: SlashCommandDescription[] = [
   {

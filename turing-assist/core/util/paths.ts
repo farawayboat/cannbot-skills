@@ -12,8 +12,8 @@ import {
   DEFAULT_CHAT_MODEL_CONFIGS,
   defaultConfig,
   defaultConfigJetBrains,
-  UTGEN_MAX_TOKENS,
-  UTGEN_CONFIG
+  UTGEN_CONFIG,
+  UTGEN_MAX_TOKENS
 } from "../config/default";
 import Types from "../config/types";
 
@@ -130,13 +130,9 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   }
 
   // 强制刷新tabAutocompleteModel的部分字段
-  if (!configJson.tabAutocompleteModel) {
-    configJson.tabAutocompleteModel = {
-      title: '',
-      model: '',
-      provider: 'openai',
-    };
-  }
+  // if (!configJson.tabAutocompleteModel) {
+    configJson.tabAutocompleteModel = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG;
+  // }
   let tam = configJson.tabAutocompleteModel;
   if (!configJson.utGenMaxTokens) {
     configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
@@ -145,13 +141,15 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.utGen = UTGEN_CONFIG;
 
   if (Array.isArray(tam)) {
-    tam=tam[0];
+    for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {
+    let model = configJson.tabAutocompleteModel[j];
+    model.title = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG[j].title;
+    model.model = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG[j].model;
+    model.provider = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG[j].provider;
+    model.apiBase = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG[j].apiBase;
+    model.completionOptions = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG[j].completionOptions;
+   }
   }
-  tam.title = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.title;
-  tam.model = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.model;
-  tam.provider = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.provider;
-  tam.apiBase = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.apiBase;
-  tam.completionOptions = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.completionOptions;
   fs.writeFileSync(p, JSON.stringify(configJson, null, 2));
 }
 

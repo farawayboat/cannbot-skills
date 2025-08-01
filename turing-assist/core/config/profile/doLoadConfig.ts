@@ -13,6 +13,7 @@ import {
   IdeSettings,
   SerializedContinueConfig,
 } from "../../";
+import { CultureUtil } from '../../../extensions/vscode/src/utGen/utils/cultureUtil';
 import { ControlPlaneProxyInfo } from "../../control-plane/analytics/IAnalyticsProvider.js";
 import { ControlPlaneClient } from "../../control-plane/client.js";
 import { getControlPlaneEnv } from "../../control-plane/env.js";
@@ -23,10 +24,9 @@ import { Telemetry } from "../../util/posthog";
 import { TTS } from "../../util/tts";
 import { loadContinueConfigFromJson } from "../load";
 import { migrateJsonSharedConfig } from "../migrateSharedConfig";
+import { rectifySelectedModelsFromGlobalContext } from "../selectedModels";
 import { loadContinueConfigFromYaml } from "../yaml/loadYaml";
 import { PlatformConfigMetadata } from "./PlatformProfileLoader";
-import { rectifySelectedModelsFromGlobalContext } from "../selectedModels";
-import { CultureUtil } from '../../../extensions/vscode/src/utGen/utils/cultureUtil';
 
 export default async function doLoadConfig(
   ide: IDE,
@@ -107,6 +107,7 @@ export default async function doLoadConfig(
     await ide.getUniqueId(),
     ideInfo,
     newConfig.user,
+    newConfig.ui?.enterAutoCompletions ?? false
   );
 
   // Setup UTGen url

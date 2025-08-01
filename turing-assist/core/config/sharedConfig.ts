@@ -21,6 +21,7 @@ export const sharedConfigSchema = z
 
     // `ui` in `ContinueConfig`
     showSessionTabs: z.boolean(),
+    enterAutoCompletions:z.boolean(),
     codeBlockToolbarPosition: z.enum(["top", "bottom"]),
     fontSize: z.number(),
     codeWrap: z.boolean(),
@@ -137,6 +138,9 @@ export function modifyAnyConfigWithSharedConfig<
 
   if (sharedConfig.showSessionTabs !== undefined) {
     configCopy.ui.showSessionTabs = sharedConfig.showSessionTabs;
+  }
+  if (sharedConfig.enterAutoCompletions !== undefined) {
+    configCopy.ui.enterAutoCompletions = sharedConfig.enterAutoCompletions;
   }
 
   configCopy.experimental = {

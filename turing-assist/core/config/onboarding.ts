@@ -36,11 +36,11 @@ export function setupLocalConfig(
       },
       ...config.models.filter((model) => model.provider !== "free-trial"),
     ],
-    tabAutocompleteModel: {
+    tabAutocompleteModel: [{
       title: LOCAL_ONBOARDING_FIM_TITLE,
       provider: "ollama",
       model: LOCAL_ONBOARDING_FIM_MODEL,
-    },
+    }],
     embeddingsProvider: {
       provider: "ollama",
       model: LOCAL_ONBOARDING_EMBEDDINGS_MODEL,
@@ -57,11 +57,11 @@ export function setupQuickstartConfig(
       ...FREE_TRIAL_MODELS,
       ...config.models.filter((model) => model.provider !== "free-trial"),
     ],
-    tabAutocompleteModel: {
+    tabAutocompleteModel: [{
       title: "Tab Autocomplete",
       provider: "free-trial",
       model: TRIAL_FIM_MODEL,
-    },
+    }],
     embeddingsProvider: {
       provider: "free-trial",
     },

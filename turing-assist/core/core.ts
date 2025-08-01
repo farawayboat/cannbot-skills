@@ -812,7 +812,7 @@ export class Core {
       editConfigJson((config) => {
         return {
           ...config,
-          tabAutocompleteModel: msg.data.model,
+          tabAutocompleteModel: [msg.data.model],
         };
       });
       void this.configHandler.reloadConfig();

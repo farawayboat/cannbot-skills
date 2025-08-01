@@ -115,6 +115,7 @@ function ConfigPage() {
 
   // TODO defaults are in multiple places, should be consolidated and probably not explicit here
   const showSessionTabs = config.ui?.showSessionTabs ?? false;
+  const enterAutoCompletions = config.ui?.enterAutoCompletions ?? false;
   const codeWrap = config.ui?.codeWrap ?? false;
   const showChatScrollbar = config.ui?.showChatScrollbar ?? false;
   const displayRawMarkdown = config.ui?.displayRawMarkdown ?? false;
@@ -385,10 +386,21 @@ function ConfigPage() {
                     isToggled={showSessionTabs}
                     onToggle={() =>
                       handleUpdate({
+
                         showSessionTabs: !showSessionTabs,
+                        
                       })
                     }
                     text="Show Session Tabs"
+                  />
+                  <ToggleSwitch
+                    isToggled={enterAutoCompletions}
+                    onToggle={() =>
+                      handleUpdate({
+                        enterAutoCompletions: !enterAutoCompletions,
+                      })
+                    }
+                    text="notOnly EnterAutoCompletions"
                   />
                   <ToggleSwitch
                     isToggled={codeWrap}

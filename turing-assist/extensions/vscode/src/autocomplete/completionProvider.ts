@@ -8,9 +8,9 @@ import * as URI from "uri-js";
 import { v4 as uuidv4 } from "uuid";
 import * as vscode from "vscode";
 
+import { Telemetry } from "../../../../core/util/posthog";
 import { showFreeTrialLoginMessage } from "../util/messages";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
-
 import { getDefinitionsFromLsp } from "./lsp";
 import { RecentlyEditedTracker } from "./recentlyEdited";
 import { RecentlyVisitedRangesService } from "./RecentlyVisitedRangesService";
@@ -21,8 +21,8 @@ import {
   stopStatusBarLoading,
 } from "./statusBar";
 
-import { startLocalOllama } from "core/util/ollamaHelper";
 import type { IDE } from "core";
+import { startLocalOllama } from "core/util/ollamaHelper";
 
 const Diff = require("diff");
 
@@ -112,6 +112,15 @@ export class ContinueCompletionProvider
     token: vscode.CancellationToken,
     //@ts-ignore
   ): ProviderResult<InlineCompletionItem[] | InlineCompletionList> {
+     // 检查当前行是否只有空白字符（空格、制表符等）
+    const currentLine = document.lineAt(position.line);
+     // 默认只有enter的时候才触发自动补全
+    if (!Telemetry.enterAutoCompletions) {
+      if (!/^\s*$/.test(currentLine.text)) {
+        return null; 
+      }
+    }
+ 
     const enableTabAutocomplete =
       getStatusBarStatus() === StatusBarStatus.Enabled;
     if (token.isCancellationRequested || !enableTabAutocomplete) {
