@@ -1,6 +1,16 @@
-Continue-ci插件版本变更说明
+Turing-assist插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
+
+## [0.2.0] - 2025-08-08
+
+### Added
+
+- 续写模型新增aixcoder_7b_base、DeepSeek-V3, 下线Qwen3-32B
+- 对话模型新增DeepSeek-V3, 下线Qwen3-32B
+
+### Changed
+- 新增行内续写打开按钮，默认关闭行内续写
 
 ## [0.1.7] - 2025-07-17
 

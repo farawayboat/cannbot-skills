@@ -12,7 +12,7 @@ const log4js = require('../config/log4jsConfig');
 
 export class CultureUtil {
   static url = 'http://api.turing-assistant.cn/v1/completions';
-  static model = 'Qwen3-32B';
+  static model = 'DeepSeek-V3';
 
   static async setup(utGenConfig: any) {
     CultureUtil.url = utGenConfig?.url || CultureUtil.url;

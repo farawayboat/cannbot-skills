@@ -8,7 +8,7 @@ import {
 export const UTGEN_MAX_TOKENS = 8192;
 export const UTGEN_CONFIG = {
   url: 'http://api.turing-assistant.cn/v1/completions',
-  model: 'Qwen3-32B'
+  model: 'DeepSeek-V3'
 };
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
   {
@@ -20,8 +20,8 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
     contextLength: 8192
   },
   {
-    title: "Qwen3-32B",
-    model: "Qwen3-32B",
+    title: "DeepSeek-V3",
+    model: "DeepSeek-V3",
     provider: "openai",
     apiBase: "http://api.turing-assistant.cn/v1",
     apiKey: "None",
@@ -81,21 +81,8 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
 
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
     {
-      "apiKey": "None",
-      "contextLength": 8192,
-      "title": "aixcoder_7b_base",
-      "model": "aixcoder_7b_base",
-      "provider": "openai",
-      "apiBase": "http://182.92.183.181:30000/v1",
-      "completionOptions": {
-        "maxTokens": 50,
-        "temperature": 0,
-        "stream": true
-      }
-    },
-    {
-      "title": "Qwen3-32B",
-      "model": "Qwen3-32B",
+      "title": "DeepSeek-V3",
+      "model": "DeepSeek-V3",
       "provider": "openai",
       "apiBase": "http://api.turing-assistant.cn/v1",
       "apiKey": "None",
@@ -107,8 +94,21 @@ export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
         "topP": 1,
         "presencePenalty": 0,
         "frequencyPenalty": 0
-     }
-   }
+      }
+    },
+    {
+      "apiKey": "None",
+      "contextLength": 8192,
+      "title": "aixcoder_7b_base",
+      "model": "aixcoder_7b_base",
+      "provider": "openai",
+      "apiBase": "http://182.92.183.181:30000/v1",
+      "completionOptions": {
+        "maxTokens": 50,
+        "temperature": 0,
+        "stream": true
+      }
+    }
   ];
 
 export const defaultSlashCommandsVscode: SlashCommandDescription[] = [
