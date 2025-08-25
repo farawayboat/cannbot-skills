@@ -236,6 +236,7 @@ export class CompletionProvider {
       }
 
       const outcome: AutocompleteOutcome = {
+        startime:startTime,
         time: Date.now() - startTime,
         completion,
         prefix,
@@ -253,7 +254,7 @@ export class CompletionProvider {
         timestamp: Date.now(),
         ...helper.options,
       };
-
+     
       //////////
 
       // Save to cache
@@ -266,7 +267,6 @@ export class CompletionProvider {
       if (ideType === "jetbrains") {
         this.markDisplayed(input.completionId, outcome);
       }
-
       return outcome;
     } catch (e: any) {
       this.onError(e);

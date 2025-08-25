@@ -6,6 +6,7 @@ import { VsCodeExtension } from "../extension/VsCodeExtension";
 import registerQuickFixProvider from "../lang-server/codeActions";
 import { getExtensionVersion } from "../util/util";
 
+import { FileDataStorage } from '../../../../core/util/file_storage';
 import { VsCodeContinueApi } from "./api";
 import setupInlineTips from "./InlineTipManager";
 
@@ -17,7 +18,7 @@ export async function activateExtension(context: vscode.ExtensionContext) {
   // Register commands and providers
   registerQuickFixProvider();
   setupInlineTips(context);
-
+  FileDataStorage.initialize(context);
   const vscodeExtension = new VsCodeExtension(context);
 
   // Load Continue configuration

@@ -1,8 +1,8 @@
+import { FileDataStorage } from "../../../core/util/file_storage.js";
 import { DataLogger } from "../../data/log";
 import { COUNT_COMPLETION_REJECTED_AFTER } from "../../util/parameters";
 import { Telemetry } from "../../util/posthog";
 import { getUriFileExtension } from "../../util/uri";
-
 import { AutocompleteOutcome } from "./types";
 
 export class AutocompleteLoggingService {
@@ -105,6 +105,21 @@ export class AutocompleteLoggingService {
     });
 
     const { prompt, completion, prefix, suffix, ...restOfOutcome } = outcome;
+      try {
+                // 获取存储实例（不需要context参数，因为已经在activate中初始化）
+                const storage = FileDataStorage.getInstance();
+                const completiondata = {
+                    prompt: outcome.prompt,
+                    completion: outcome.completion,
+                    model: outcome.modelName,
+                    accepted: outcome.accepted ? true : false,
+                    requestime:outcome.startime,
+                    responsetime:outcome.time
+                };
+                storage.saveCompletionData(completiondata);
+            } catch (error) {
+                console.error('保存数据失败:', error);
+            }
     void Telemetry.capture(
       "autocomplete",
       {
