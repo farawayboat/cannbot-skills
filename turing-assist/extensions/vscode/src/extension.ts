@@ -7,10 +7,10 @@ import { extractMinimalStackTraceInfo } from "core/util/extractMinimalStackTrace
 import { Telemetry } from "core/util/posthog";
 import * as vscode from "vscode";
 
-import { getExtensionVersion } from "./util/util";
+import * as path from 'path';
 import { setNecessaryConfigJson } from "../../../core/util/paths";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
-import * as path from 'path';
+import { getExtensionVersion } from "./util/util";
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   await setupCa();

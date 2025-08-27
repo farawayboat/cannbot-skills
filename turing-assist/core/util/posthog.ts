@@ -3,9 +3,9 @@ import os from "node:os";
 import { TeamAnalytics } from "../control-plane/TeamAnalytics.js";
 import { IdeInfo } from "../index.js";
 
-import axios from "axios";
 import dayjs from "dayjs";
 import type { PostHog as PostHogType } from "posthog-node";
+import request from "request";
 
 export enum PosthogFeatureFlag {
   AutocompleteTimeout = "autocomplete-timeout",
@@ -58,11 +58,24 @@ export class Telemetry {
   }
 
   static sendUserBehavior(data: any) {
-    return axios.post(
-      Telemetry.url,
-      data,
-      { headers: Telemetry.headers },
-    );
+    // 互联网空间暂时无法使用axios调用https模块，改用request库，后续支持后需变更回来
+    // return axios.post(
+    //   Telemetry.url,
+    //   data,
+    //   { headers: Telemetry.headers },
+    // );
+    const options = {
+      url: Telemetry.url,
+      method: 'POST',
+      headers: Telemetry.headers,
+      strictSSL: false,
+      body: JSON.stringify(data),
+    };
+    request(options, (error, res, body) => {
+      if (error) {
+        console.error(`Failed to send user behavior: ${error}`);
+      }
+    })
   }
 
   static shutdownPosthogClient() {
