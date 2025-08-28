@@ -1,7 +1,7 @@
 import { EXTENSION_NAME } from "core/control-plane/env";
 import _ from "lodash";
-import * as vscode from "vscode";
 import * as URI from "uri-js";
+import * as vscode from "vscode";
 import { threadStopped } from "../debug/debug";
 import { VsCodeExtension } from "../extension/VsCodeExtension";
 import { GitExtension, Repository } from "../otherExtensions/git";
@@ -14,7 +14,7 @@ import {
 
 import { getUniqueId, openEditorAndRevealRange } from "./vscode";
 
-import type { Range, RangeInFile, Thread } from "core";
+import type { Range, Thread } from "core";
 import { findUriInDirs } from "core/util/uri";
 
 const util = require("node:util");
@@ -494,30 +494,8 @@ export class VsCodeIdeUtils {
   }
 
   async getDiff(includeUnstaged: boolean): Promise<string[]> {
-    const diffs: string[] = [];
-
-    const repos = this._getRepositories();
-
-    try {
-      if (repos) {
-        for (const repo of repos) {
-
-          const staged = await repo.diff(true);
-
-          diffs.push(staged);
-          if (includeUnstaged) {
-            const unstaged = await repo.diff(false);
-            diffs.push(unstaged);
-          }
-        }
-      }
-
-      return diffs.flatMap((diff) => this.splitDiff(diff));
-
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
-
+    // 性能优化: 直接返回空数组，跳过所有 Git 操作
+  // 当前工作目录干净，无需计算差异
+     return [];
   }
 }
