@@ -497,5 +497,30 @@ export class VsCodeIdeUtils {
     // 性能优化: 直接返回空数组，跳过所有 Git 操作
   // 当前工作目录干净，无需计算差异
      return [];
+    // const diffs: string[] = [];
+
+    // const repos = this._getRepositories();
+
+    // try {
+    //   if (repos) {
+    //     for (const repo of repos) {
+
+    //       const staged = await repo.diff(true);
+
+    //       diffs.push(staged);
+    //       if (includeUnstaged) {
+    //         const unstaged = await repo.diff(false);
+    //         diffs.push(unstaged);
+    //       }
+    //     }
+    //   }
+
+    //   return diffs.flatMap((diff) => this.splitDiff(diff));
+
+    // } catch (e) {
+    //   console.error(e);
+    //   return [];
+    // }
+
   }
 }
