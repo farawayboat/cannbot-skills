@@ -81,6 +81,19 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
 
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
     {
+      "apiKey": "None",
+      "contextLength": 8192,
+      "title": "aixcoder_7b",
+      "model": "aixcoder_7b",
+      "provider": "openai",
+      "apiBase": "http://api.turing-assistant.cn:8001/v1",
+      "completionOptions": {
+        "maxTokens": 256,
+        "temperature": 0,
+        "stream": true
+      }
+    },
+    {
       "title": "DeepSeek-V3",
       "model": "DeepSeek-V3",
       "provider": "openai",
@@ -104,7 +117,7 @@ export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
       "provider": "openai",
       "apiBase": "http://182.92.183.181:30000/v1",
       "completionOptions": {
-        "maxTokens": 50,
+        "maxTokens": 256,
         "temperature": 0,
         "stream": true
       }

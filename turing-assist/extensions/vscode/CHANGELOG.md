@@ -2,6 +2,22 @@ Turing-assist插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.2.1] - 2025-08-30
+
+### Added
+
+- 记录prompt及模型返回结果至本地
+- 新增aixcoder_7b续写模型
+
+### Changed
+
+- 下线`git diff`功能，降低插件cpu占比
+- 增加aixcoder_7b_base返回最大tokens长度
+
+### Fixed
+
+- 修复互联网空间无法正常上报用户行为的问题
+
 ## [0.2.0] - 2025-08-08
 
 ### Added

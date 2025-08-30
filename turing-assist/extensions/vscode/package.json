@@ -2,7 +2,7 @@
   "name": "turing-assist",
   "icon": "media/icon.png",
   "author": "TEG",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": {},
   "extensionKind": [
     "workspace",
