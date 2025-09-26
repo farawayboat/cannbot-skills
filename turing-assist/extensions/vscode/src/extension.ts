@@ -8,6 +8,7 @@ import { Telemetry } from "core/util/posthog";
 import * as vscode from "vscode";
 
 import * as path from 'path';
+import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
@@ -18,7 +19,8 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   return await activateExtension(context);
 }
 
-export function activate(context: vscode.ExtensionContext) {
+export async function activate(context: vscode.ExtensionContext) {
+  await getServerConfigJson();
   setNecessaryConfigJson();
   WeCodeEx.InitWeCode(context);
   vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {

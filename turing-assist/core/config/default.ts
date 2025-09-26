@@ -5,32 +5,17 @@ import {
   SlashCommandDescription,
 } from "../";
 
-export const UTGEN_MAX_TOKENS = 8192;
-export const UTGEN_CONFIG = {
-  url: 'http://api.turing-assistant.cn/v1/completions',
-  model: 'DeepSeek-V3'
-};
-export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [
-  {
-    title: "DeepSeek-R1",
-    model: "deepseek-chat",
-    provider: "openai",
-    apiBase: "https://api.deepseek.com",
-    apiKey: "sk-ede068a1fc054c5388cb123cf1abad11",
-    contextLength: 8192
-  },
-  {
-    title: "DeepSeek-V3",
-    model: "DeepSeek-V3",
-    provider: "openai",
-    apiBase: "http://api.turing-assistant.cn/v1",
-    apiKey: "None",
-    contextLength: 8192,
-    completionOptions: {
-      maxTokens: 4096
-    }
-  }
-];
+export let UTGEN_MAX_TOKENS: number;
+export function setValue(val: number) {
+  UTGEN_MAX_TOKENS = val;
+}
+
+export const UTGEN_CONFIG = {} as {
+  url?: string, 
+  model?: string
+}
+
+export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [];
 
 export const FREE_TRIAL_MODELS: ModelDescription[] = [
   {
@@ -79,50 +64,7 @@ export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
   { name: "codebase", params: {} },
 ];
 
-export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [
-    {
-      "apiKey": "None",
-      "contextLength": 8192,
-      "title": "aixcoder_7b",
-      "model": "aixcoder_7b",
-      "provider": "openai",
-      "apiBase": "http://api.turing-assistant.cn:8001/v1",
-      "completionOptions": {
-        "maxTokens": 256,
-        "temperature": 0,
-        "stream": true
-      }
-    },
-    {
-      "title": "DeepSeek-V3",
-      "model": "DeepSeek-V3",
-      "provider": "openai",
-      "apiBase": "http://api.turing-assistant.cn/v1",
-      "apiKey": "None",
-      "contextLength": 8192,
-      "completionOptions": {
-        "maxTokens": 4096,
-        "stream": true,
-        "temperature": 0.2,
-        "topP": 1,
-        "presencePenalty": 0,
-        "frequencyPenalty": 0
-      }
-    },
-    {
-      "apiKey": "None",
-      "contextLength": 8192,
-      "title": "aixcoder_7b_base",
-      "model": "aixcoder_7b_base",
-      "provider": "openai",
-      "apiBase": "http://182.92.183.181:30000/v1",
-      "completionOptions": {
-        "maxTokens": 256,
-        "temperature": 0,
-        "stream": true
-      }
-    }
-  ];
+export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [];
 
 export const defaultSlashCommandsVscode: SlashCommandDescription[] = [
   {
