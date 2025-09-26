@@ -180,6 +180,7 @@ export class CompletionProvider {
         snippetPayload,
         workspaceDirs,
         helper,
+        providerName:llm.providerName
       });
 
       // Completion

@@ -1,16 +1,16 @@
 import Handlebars from "handlebars";
+import { getLastNUriRelativePathParts } from "../../util/uri";
 
 import { CompletionOptions } from "../..";
+import { getUriPathBasename } from "../../util/uri";
 import { AutocompleteLanguageInfo } from "../constants/AutocompleteLanguageInfo";
-import { HelperVars } from "../util/HelperVars";
-
 import { SnippetPayload } from "../snippets";
+import { HelperVars } from "../util/HelperVars";
 import {
   AutocompleteTemplate,
   getTemplateForModel,
 } from "./AutocompleteTemplate";
 import { getSnippets } from "./filtering";
-import { getUriPathBasename } from "../../util/uri";
 import { formatSnippets } from "./formatting";
 import { getStopTokens } from "./getStopTokens";
 
@@ -49,10 +49,12 @@ export function renderPrompt({
   snippetPayload,
   workspaceDirs,
   helper,
+  providerName,
 }: {
   snippetPayload: SnippetPayload;
   workspaceDirs: string[];
   helper: HelperVars;
+  providerName: string;
 }): {
   prompt: string;
   prefix: string;
@@ -86,7 +88,24 @@ export function renderPrompt({
     );
   } else {
     const formattedSnippets = formatSnippets(helper, snippets, workspaceDirs);
-    prefix = [formattedSnippets, prefix].join("\n");
+    if( providerName=== `xAI`) {
+      const lastVal:any = snippets[snippets.length - 1];
+      let pathString = `Path: ${getLastNUriRelativePathParts(workspaceDirs, lastVal.filepath, 2)}\n`
+      // 提取文件名+后缀
+      const lastDoubleSlashIndex = formattedSnippets.lastIndexOf('//');
+    // 获取最后一个匹配项
+      if ( lastDoubleSlashIndex !== -1) {
+     // 获取 "//" 后面的内容，并提取到第一个换行符之前的部分
+        const contentAfter = formattedSnippets.slice(lastDoubleSlashIndex + 2);
+        const path = contentAfter.split('\n')[0].trim();
+        pathString = `Path: ${path}\n`
+      }
+
+      prefix = pathString + prefix;
+      prefix = [prefix].join("\n");
+    } else {
+       prefix = [formattedSnippets, prefix].join("\n");
+    }
   }
 
   const prompt =
