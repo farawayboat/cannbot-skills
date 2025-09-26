@@ -1,6 +1,6 @@
 {
 	"user": "YOUR GITEE USER NAME",
-	"DEFAULT_CHAT_MODEL_CONFIGS": [
+	"models": [
 		{
 			"title": "DeepSeek-R1",
 			"model": "deepseek-chat",
@@ -21,7 +21,7 @@
 			}
 		}
 	],
-	"DEFAULT_AUTOCOMPLETE_MODEL_CONFIG": [
+	"tabAutocompleteModel": [
 		{
 			"apiKey": "None",
 			"contextLength": 16384,
@@ -113,9 +113,9 @@
 			"description": "Generate a git commit message"
 		}
 	],
-	"UTGEN_MAX_TOKENS": 8192,
+	"utGenMaxTokens": 8192,
 	"data": [],
-	"UTGEN_CONFIG": [
+	"utGen": [
 		{
 			"url": "http://api.turing-assistant.cn/v1/completions",
 			"model": "DeepSeek-V3"

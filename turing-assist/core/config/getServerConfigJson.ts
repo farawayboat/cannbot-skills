@@ -26,16 +26,16 @@ export function getServerConfigJson() {
                 }
 
                 const jsonData = JSON.parse(body);
-                UTGEN_CONFIG.url = jsonData.UTGEN_CONFIG[0].url;
-                UTGEN_CONFIG.model = jsonData.UTGEN_CONFIG[0].model;
-                setValue(jsonData.UTGEN_MAX_TOKENS);
-                DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.DEFAULT_CHAT_MODEL_CONFIGS as ModelDescription[]);
-                DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.DEFAULT_AUTOCOMPLETE_MODEL_CONFIG as ModelDescription[]);
+                UTGEN_CONFIG.url = jsonData.utGen[0].url;
+                UTGEN_CONFIG.model = jsonData.utGen[0].model;
+                setValue(jsonData.utGenMaxTokens);
+                DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
+                DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.tabAutocompleteModel as ModelDescription[]);
                 resolve();
             });
-        } catch (err: any) {
-            console.error(`ERROR: ${err.message}`);
-            reject(err);
+        } catch (error: any) {
+            console.error(`ERROR: ${error.message}`);
+            reject(error);
         }
     });
 }
