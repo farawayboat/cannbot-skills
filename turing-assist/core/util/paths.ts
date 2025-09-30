@@ -134,9 +134,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     configJson.tabAutocompleteModel = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG;
   // }
   let tam = configJson.tabAutocompleteModel;
-  if (!configJson.utGenMaxTokens) {
-    configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
-  }
+  // 强制刷新utGenMaxTokens
+  configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
   // 强制刷新utGen
   configJson.utGen = UTGEN_CONFIG;
 

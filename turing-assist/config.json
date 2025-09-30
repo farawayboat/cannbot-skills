@@ -59,7 +59,7 @@
 			"provider": "openai",
 			"apiBase": "http://182.92.183.181:30000/v1",
 			"completionOptions": {
-				"maxTokens": 50,
+				"maxTokens": 256,
 				"temperature": 0,
 				"stream": true
 			}
