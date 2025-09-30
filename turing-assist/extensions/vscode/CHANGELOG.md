@@ -2,6 +2,17 @@ Turing-assist插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.2.2] - 2025-09-30
+
+### Added
+
+- 问答、续写模型配置云化
+
+### Changed
+
+- 优化aixcoder_7b续写prompt
+- aixcoder_7b续写tokens扩大到16K
+
 ## [0.2.1] - 2025-08-30
 
 ### Added
