@@ -2,6 +2,11 @@ Turing-assist插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.2.3] - 2025-10-17
+### Fixed
+
+- 修复python语言无法正确续写的问题
+
 ## [0.2.2] - 2025-09-30
 
 ### Added
