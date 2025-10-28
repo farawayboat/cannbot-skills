@@ -380,7 +380,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       // );
         setTimeout(
         () => this.removeSession(session.id),
-        1000*60*10
+        1000*60*60*24*14
       );
 
       return session;
