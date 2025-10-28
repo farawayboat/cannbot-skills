@@ -12,7 +12,7 @@ export interface ControlPlaneEnv {
 
 export const EXTENSION_NAME = "continue";
 
-const WORKOS_CLIENT_ID_PRODUCTION = "client_01J0FW6XN8N2XJAECF7NE0Y65J";
+const WORKOS_CLIENT_ID_PRODUCTION = "4b0a676713a046559033a066fc504115";
 const WORKOS_CLIENT_ID_STAGING = "client_01J0FW6XCPMJMQ3CG51RB4HBZQ";
 
 const WORKOS_ENV_ID_PRODUCTION = "continue";
@@ -30,10 +30,10 @@ const PRODUCTION_ENV: ControlPlaneEnv = {
 
 const PRODUCTION_HUB_ENV: ControlPlaneEnv = {
   DEFAULT_CONTROL_PLANE_PROXY_URL: "https://api.continue.dev/",
-  CONTROL_PLANE_URL: "https://api.continue.dev/",
+  CONTROL_PLANE_URL: "https://gitcode.com/",
   AUTH_TYPE: WORKOS_ENV_ID_PRODUCTION,
   WORKOS_CLIENT_ID: WORKOS_CLIENT_ID_PRODUCTION,
-  APP_URL: "https://hub.continue.dev/",
+  APP_URL: "https://api.turing-assistant.cn/",
 };
 
 const STAGING_ENV: ControlPlaneEnv = {

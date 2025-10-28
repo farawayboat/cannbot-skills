@@ -15,6 +15,7 @@ import { getControlPlaneEnv } from "./env.js";
 
 export interface ControlPlaneSessionInfo {
   accessToken: string;
+  hasAccess: boolean;
   account: {
     label: string;
     id: string;

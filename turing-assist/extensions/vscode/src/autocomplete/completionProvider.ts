@@ -112,6 +112,20 @@ export class ContinueCompletionProvider
     token: vscode.CancellationToken,
     //@ts-ignore
   ): ProviderResult<InlineCompletionItem[] | InlineCompletionList> {
+
+    const session = await vscode.authentication.getSession(
+          "continue",
+          [],
+          { createIfNone: false },
+        );
+    if (!session) {
+      return;
+    }
+    
+    // 2. 已登录但无权限拦截
+    if (session.hasAccess === false) {
+      return;
+    }
      // 检查当前行是否只有空白字符（空格、制表符等）
     const currentLine = document.lineAt(position.line);
      // 默认只有enter的时候才触发自动补全

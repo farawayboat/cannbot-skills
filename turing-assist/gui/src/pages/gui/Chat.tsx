@@ -39,6 +39,7 @@ import PageHeader from "../../components/PageHeader";
 import StepContainer from "../../components/StepContainer";
 import AcceptRejectAllButtons from "../../components/StepContainer/AcceptRejectAllButtons";
 import { TabBar } from "../../components/TabBar/TabBar";
+import { useAuth } from "../../context/Auth";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 import { useTutorialCard } from "../../hooks/useTutorialCard";
 import { useWebviewListener } from "../../hooks/useWebviewListener";
@@ -79,6 +80,7 @@ import ConfigErrorIndicator from "./ConfigError";
 import { ToolCallDiv } from "./ToolCallDiv";
 import { ToolCallButtons } from "./ToolCallDiv/ToolCallButtonsDiv";
 import ToolOutput from "./ToolCallDiv/ToolOutput";
+
 
 const StopButton = styled.div`
   background-color: ${vscBackground};
@@ -197,6 +199,7 @@ export function Chat() {
   const selectedModelTitle = useAppSelector(
     (store) => store.config.defaultModelTitle,
   );
+  const { session } = useAuth();
   const showSessionTabs = useAppSelector(
     (store) => store.config.config.ui?.showSessionTabs,
   );
@@ -255,6 +258,16 @@ export function Chat() {
       index?: number,
       editorToClearOnSend?: Editor,
     ) => {
+      if (!session) {
+      ideMessenger.ide.showToast("error", "Please login first");
+      return;
+    }
+    
+    // 2. 已登录但无权限拦截
+    if (session.hasAccess === false) {
+      ideMessenger.ide.showToast("error", "You don't have permission");
+      return;
+    }
       if (defaultModel?.provider === "free-trial") {
         const newCount = incrementFreeTrialCount();
 

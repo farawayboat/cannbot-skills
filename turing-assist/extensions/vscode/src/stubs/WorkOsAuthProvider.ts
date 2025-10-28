@@ -23,7 +23,7 @@ import {
 import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
 
-const AUTH_NAME = "Continue";
+const AUTH_NAME = "gitcode";
 
 const enableControlServerBeta = workspace
   .getConfiguration(EXTENSION_NAME)
@@ -103,51 +103,51 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     this.secretStorage = new SecretStorage(context);
   }
 
-  private decodeJwt(jwt: string): Record<string, any> | null {
-    try {
-      const decodedToken = JSON.parse(
-        Buffer.from(jwt.split(".")[1], "base64").toString(),
-      );
-      return decodedToken;
-    } catch (e: any) {
-      console.warn(`Error decoding JWT: ${e}`);
-      return null;
-    }
-  }
+  // private decodeJwt(jwt: string): Record<string, any> | null {
+  //   try {
+  //     const decodedToken = JSON.parse(
+  //       Buffer.from(jwt.split(".")[1], "base64").toString(),
+  //     );
+  //     return decodedToken;
+  //   } catch (e: any) {
+  //     console.warn(`Error decoding JWT: ${e}`);
+  //     return null;
+  //   }
+  // }
 
-  private getExpirationTimeMs(jwt: string): number {
-    const decodedToken = this.decodeJwt(jwt);
-    if (!decodedToken) {
-      return WorkOsAuthProvider.EXPIRATION_TIME_MS;
-    }
-    return decodedToken.exp && decodedToken.iat
-      ? (decodedToken.exp - decodedToken.iat) * 1000
-      : WorkOsAuthProvider.EXPIRATION_TIME_MS;
-  }
+  // private getExpirationTimeMs(jwt: string): number {
+  //   const decodedToken = this.decodeJwt(jwt);
+  //   if (!decodedToken) {
+  //     return WorkOsAuthProvider.EXPIRATION_TIME_MS;
+  //   }
+  //   return decodedToken.exp && decodedToken.iat
+  //     ? (decodedToken.exp - decodedToken.iat) * 1000
+  //     : WorkOsAuthProvider.EXPIRATION_TIME_MS;
+  // }
 
-  private jwtIsExpiredOrInvalid(jwt: string): boolean {
-    const decodedToken = this.decodeJwt(jwt);
-    if (!decodedToken) {
-      return true;
-    }
-    return decodedToken.exp * 1000 < Date.now();
-  }
+  // private jwtIsExpiredOrInvalid(jwt: string): boolean {
+  //   const decodedToken = this.decodeJwt(jwt);
+  //   if (!decodedToken) {
+  //     return true;
+  //   }
+  //   return decodedToken.exp * 1000 < Date.now();
+  // }
 
-  private async debugAccessTokenValidity(jwt: string, refreshToken: string) {
-    const expiredOrInvalid = this.jwtIsExpiredOrInvalid(jwt);
-    if (expiredOrInvalid) {
-      console.debug("Invalid JWT");
-    } else {
-      console.debug("Valid JWT");
-    }
-  }
+  // private async debugAccessTokenValidity(jwt: string, refreshToken: string) {
+  //   const expiredOrInvalid = this.jwtIsExpiredOrInvalid(jwt);
+  //   if (expiredOrInvalid) {
+  //     console.debug("Invalid JWT");
+  //   } else {
+  //     console.debug("Valid JWT");
+  //   }
+  // }
 
   private async storeSessions(value: ContinueAuthenticationSession[]) {
     const data = JSON.stringify(value, null, 2);
     await this.secretStorage.store(SESSIONS_SECRET_KEY, data);
   }
 
-  public async getSessions(
+  public  async getSessions(
     scopes?: string[],
   ): Promise<ContinueAuthenticationSession[]> {
     const data = await this.secretStorage.get(SESSIONS_SECRET_KEY);
@@ -176,7 +176,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     ) {
       // We redirect to a page that says "you can close this page", and that page finishes the redirect
       const url = new URL(controlPlaneEnv.APP_URL);
-      url.pathname = `/auth/${env.uriScheme}-redirect`;
+      url.pathname = `oauth/callback`;
       return url.toString();
     }
     const publisher = this.context.extension.packageJSON.publisher;
@@ -207,24 +207,40 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     if (!sessions.length) {
       return;
     }
-
+    const currentTime = Date.now();
+    const expiryMs = 1000 * 100;
     const finalSessions = [];
     for (const session of sessions) {
+  
       try {
         const newSession = await this._refreshSession(session.refreshToken);
+        // 这里拿着最新的token去请求用户信息,组装成account，覆盖原来的数据
+         const userProfile:any = await this.fetchUserProfile(newSession.accessToken);
+         let accountObj = {
+           account: {
+          label: this._formatProfileLabel(userProfile.name),
+          id: userProfile.email,
+           }
+         }
         finalSessions.push({
           ...session,
           accessToken: newSession.accessToken,
           refreshToken: newSession.refreshToken,
           expiresInMs: newSession.expiresInMs,
+          ...accountObj
         });
+             // 检查session是否超过14天
+              if (currentTime - session.createdAt > expiryMs) {
+                  console.log(`Session ${session.id} expired after 14 days, auto logging out`);
+                  await this.removeSession(session.id);
+              }
       } catch (e: any) {
         // If the refresh token doesn't work, we just drop the session
         console.debug(`Error refreshing session token: ${e.message}`);
-        await this.debugAccessTokenValidity(
-          session.accessToken,
-          session.refreshToken,
-        );
+        // await this.debugAccessTokenValidity(
+        //   session.accessToken,
+        //   session.refreshToken,
+        // );
         this._sessionChangeEmitter.fire({
           added: [],
           removed: [session],
@@ -235,6 +251,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         // return;
       }
     }
+    
     await this.storeSessions(finalSessions);
     this._sessionChangeEmitter.fire({
       added: [],
@@ -245,9 +262,9 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     if (finalSessions[0]?.expiresInMs) {
       setTimeout(
         async () => {
-          await this._refreshSessions();
+          // await this._refreshSessions();
         },
-        (finalSessions[0].expiresInMs * 2) / 3,
+        1000*60
       );
     }
   }
@@ -257,35 +274,51 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     refreshToken: string;
     expiresInMs: number;
   }> {
-    const response = await fetch(
-      new URL("/auth/refresh", controlPlaneEnv.CONTROL_PLANE_URL),
+
+      const response = await fetch(
+      `https://gitcode.com/oauth/token?grant_type=refresh_token&refreshToken=${refreshToken}`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          refreshToken,
+          refreshToken
         }),
       },
     );
+    // const text = await resp.text();
+    // const data = JSON.parse(text);
+    // return data;
+
+    // const response = await fetch(
+    //   new URL("/oauth/token", controlPlaneEnv.CONTROL_PLANE_URL),
+    //   {
+    //     method: "POST",
+    //     headers: {
+    //       "Content-Type": "application/json",
+    //     },
+    //     body: JSON.stringify({
+    //       refreshToken,
+    //     }),
+    //   },
+    // );
     if (!response.ok) {
       const text = await response.text();
       throw new Error("Error refreshing token: " + text);
     }
     const data = (await response.json()) as any;
     return {
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken,
-      expiresInMs: this.getExpirationTimeMs(data.accessToken),
+      accessToken: data.access_token,
+      refreshToken: data.refresh_token,
+      expiresInMs: data.expires_in,
     };
   }
 
   private _formatProfileLabel(
     firstName: string | null,
-    lastName: string | null,
   ) {
-    return ((firstName ?? "") + " " + (lastName ?? "")).trim();
+    return ((firstName ?? "") ).trim();
   }
 
   /**
@@ -299,25 +332,38 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     try {
       const codeVerifier = generateRandomString(64);
       const codeChallenge = await generateCodeChallenge(codeVerifier);
+      //获取授权码
       const token = await this.login(codeChallenge, scopes);
       if (!token) {
-        throw new Error(`Continue login failure`);
+        throw new Error(`Cann login failure`);
       }
+      // 用授权码请求接口交换token
+      const tokenInfo = (await this.getUserInfo(token, codeVerifier)) as any;
+      const {  access_token, refresh_token, expires_in } = tokenInfo;
 
-      const userInfo = (await this.getUserInfo(token, codeVerifier)) as any;
-      const { user, access_token, refresh_token } = userInfo;
+      // 用token去请求登录信息
+      const userProfile:any = await this.fetchUserProfile(access_token);
+
+      // 请求权限信息
+      const hasAccessUser:any = await this.fetchAccessUser();
+
+      const hasAccess = hasAccessUser.some((user:any) => {
+        return user.email === userProfile.email && user.hasAccess === true;
+      })
 
       const session: ContinueAuthenticationSession = {
         id: uuidv4(),
         accessToken: access_token,
         refreshToken: refresh_token,
-        expiresInMs: this.getExpirationTimeMs(access_token),
+        expiresInMs: expires_in,
         loginNeeded: false,
         account: {
-          label: this._formatProfileLabel(user.first_name, user.last_name),
-          id: user.email,
+          label: this._formatProfileLabel(userProfile.name),
+          id: userProfile.email,
         },
         scopes: [],
+        createdAt: Date.now(),
+        hasAccess
       };
 
       await this.storeSessions([session]);
@@ -328,9 +374,13 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         changed: [],
       });
 
-      setTimeout(
-        () => this._refreshSessions(),
-        (this.getExpirationTimeMs(session.accessToken) * 2) / 3,
+      // setTimeout(
+      //   () => this._refreshSessions(),
+      //   1000*60
+      // );
+        setTimeout(
+        () => this.removeSession(session.id),
+        1000*60*10
       );
 
       return session;
@@ -375,7 +425,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     return await window.withProgress<string>(
       {
         location: ProgressLocation.Notification,
-        title: "Signing in to Continue...",
+        title: "Signing in to gitcode...",
         cancellable: true,
       },
       async (_, token) => {
@@ -385,15 +435,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
 
         const scopeString = scopes.join(" ");
 
-        const url = new URL("https://api.workos.com/user_management/authorize");
+        const url = new URL("https://gitcode.com/oauth/authorize");
         const params = {
           response_type: "code",
           client_id: controlPlaneEnv.WORKOS_CLIENT_ID,
           redirect_uri: this.redirectUri,
-          state: stateId,
-          code_challenge: codeChallenge,
-          code_challenge_method: "S256",
-          provider: "authkit",
+          state: stateId
         };
 
         Object.keys(params).forEach((key) =>
@@ -479,17 +526,15 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
    */
   private async getUserInfo(token: string, codeVerifier: string) {
     const resp = await fetch(
-      "https://api.workos.com/user_management/authenticate",
+      `https://gitcode.com/oauth/token?grant_type=authorization_code&client_id=${controlPlaneEnv.WORKOS_CLIENT_ID
+      }&client_secret=6d7d50b3162e465587b57c8f8eec0c23&code=${token}`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          client_id: controlPlaneEnv.WORKOS_CLIENT_ID,
-          code_verifier: codeVerifier,
-          grant_type: "authorization_code",
-          code: token,
+          client_secret:'6d7d50b3162e465587b57c8f8eec0c23'
         }),
       },
     );
@@ -497,6 +542,28 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     const data = JSON.parse(text);
     return data;
   }
+
+  // 新的用户信息获取方法
+private async fetchUserProfile(accessToken: string) {
+  // 这里放你新的用户信息接口调用
+  const response = await fetch(`https://api.gitcode.com/api/v5/user?access_token=${accessToken}`, {
+    method: "GET",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json"
+    }
+  });
+  return  response.json();
+}
+
+// 获取权限名单
+private async fetchAccessUser() {
+  const respond = await fetch(`https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/userHasAccess.json`,{
+    method: 'GET',
+        headers: {"Content-Type": "application/json"},
+  });
+  return respond.json();
+}
 }
 
 export async function getControlPlaneSessionInfo(
@@ -507,17 +574,19 @@ export async function getControlPlaneSessionInfo(
     if (useOnboarding) {
       WorkOsAuthProvider.useOnboardingUri = true;
     }
-
     const session = await authentication.getSession(
       controlPlaneEnv.AUTH_TYPE,
       [],
       silent ? { silent: true } : { createIfNone: true },
     );
+
     if (!session) {
       return undefined;
     }
+
     return {
       accessToken: session.accessToken,
+      hasAccess: session.hasAccess,
       account: {
         id: session.account.id,
         label: session.account.label,
