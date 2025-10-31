@@ -2,7 +2,7 @@ import { ArrowLeftIcon, Cog6ToothIcon } from "@heroicons/react/24/outline";
 import _ from "lodash";
 import React, { useContext } from "react";
 import { useDispatch } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import {
   defaultBorderRadius,
@@ -95,13 +95,13 @@ function AddNewModel() {
             </li>
             <li>Select a specific model directly</li>
           </ul>
-          <Link
+          {/* <Link
             target="_blank"
             to="https://docs.continue.dev/model-setup/overview"
           >
             Visit our setup overview docs
           </Link>{" "}
-          to learn more.
+          to learn more. */}
         </IntroDiv>
 
         <div className="col-span-full py-4">
@@ -134,9 +134,9 @@ function AddNewModel() {
                     description={modelInfo.description}
                     tags={modelInfo.tags}
                     icon={modelInfo.icon}
-                    refUrl={`https://docs.continue.dev/reference/Model%20Providers/${
-                      modelInfo.refPage || modelInfo.provider.toLowerCase()
-                    }`}
+                    // refUrl={`https://docs.continue.dev/reference/Model%20Providers/${
+                    //   modelInfo.refPage || modelInfo.provider.toLowerCase()
+                    // }`}
                     onClick={(e) => {
                       console.log(`/addModel/provider/${providerName}`);
                       navigate(`/addModel/provider/${providerName}`);

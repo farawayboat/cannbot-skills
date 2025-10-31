@@ -75,7 +75,7 @@ export function TutorialCard({ onClose }: TutorialCardProps) {
           </div>
           <span>
             Click the gear icon at the top of the chat window to configure
-            Continue
+            CANN-ASSIST
           </span>
         </li>
         <li className="flex items-start">

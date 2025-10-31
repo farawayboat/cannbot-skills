@@ -15,18 +15,18 @@ import { getExtensionUri, openEditorAndRevealRange } from "./util/vscode";
 import { VsCodeWebviewProtocol } from "./webviewProtocol";
 
 import type {
-  ContinueRcJson,
-  FileStatsMap,
-  FileType,
-  IDE,
-  IdeInfo,
-  IdeSettings,
-  IndexTag,
-  Location,
-  Problem,
-  RangeInFile,
-  TerminalOptions,
-  Thread,
+    ContinueRcJson,
+    FileStatsMap,
+    FileType,
+    IDE,
+    IdeInfo,
+    IdeSettings,
+    IndexTag,
+    Location,
+    Problem,
+    RangeInFile,
+    TerminalOptions,
+    Thread,
 } from "core";
 import { SecretStorage } from "./stubs/SecretStorage";
 
@@ -139,7 +139,7 @@ class VsCodeIde implements IDE {
       if (!this.askedForAuth) {
         vscode.window
           .showInformationMessage(
-            "Continue will request read access to your GitHub email so that we can prevent abuse of the free trial. If you prefer not to sign in, you can use Continue with your own API keys or local model.",
+            "CANN-ASSIST will request read access to your GitHub email so that we can prevent abuse of the free trial. If you prefer not to sign in, you can use CANN-ASSIST with your own API keys or local model.",
             "Sign in",
             "Use API key / local model",
             "Learn more",
@@ -147,7 +147,7 @@ class VsCodeIde implements IDE {
           .then(async (selection) => {
             if (selection === "Use API key / local model") {
               await vscode.commands.executeCommand(
-                "continue.continueGUIView.focus",
+                "cann-assist.continueGUIView.focus",
               );
               (await this.vscodeWebviewProtocolPromise).request(
                 "openOnboardingCard",
@@ -178,7 +178,7 @@ class VsCodeIde implements IDE {
             } else if (selection === "Learn more") {
               vscode.env.openExternal(
                 vscode.Uri.parse(
-                  "https://docs.continue.dev/reference/Model%20Providers/freetrial",
+                  "",//"https://docs.continue.dev/reference/Model%20Providers/freetrial",
                 ),
               );
             } else if (selection === "Sign in") {
@@ -294,7 +294,7 @@ class VsCodeIde implements IDE {
       version: vscode.version,
       remoteName: vscode.env.remoteName || "local",
       extensionVersion:
-        vscode.extensions.getExtension("TEG.turing-assist")?.packageJSON
+        vscode.extensions.getExtension("CANN.CANN-ASSIST")?.packageJSON
           .version,
     });
   }
@@ -383,7 +383,7 @@ class VsCodeIde implements IDE {
         if (
           (type === vscode.FileType.File ||
             type === vscode.FileType.SymbolicLink) &&
-          filename === ".continuerc.json"
+          filename === ".cannassistrc.json"
         ) {
           const contents = await this.readFile(
             vscode.Uri.joinPath(workspaceDir, filename).toString(),

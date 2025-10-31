@@ -114,7 +114,7 @@ export class ContinueCompletionProvider
   ): ProviderResult<InlineCompletionItem[] | InlineCompletionList> {
 
     const session = await vscode.authentication.getSession(
-          "continue",
+          "CANN-ASSIST",
           [],
           { createIfNone: false },
         );

@@ -89,7 +89,7 @@ async function callToolFromUri(
       return (response.content as any).map((item: any): ContextItem => {
         if (item.type !== "text") {
           throw new Error(
-            `Continue received item of type "${item.type}" from MCP tool, but currently only supports "text".`,
+            `CANN-ASSIST received item of type "${item.type}" from MCP tool, but currently only supports "text".`,
           );
         }
         return {

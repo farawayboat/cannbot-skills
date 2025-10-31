@@ -16,7 +16,8 @@ function IndexingProgressErrorText({ update }: IndexingProgressErrorTextProps) {
       <div className="flex items-center gap-2 italic">
         <XCircleIcon className="h-4 w-4 min-w-[10%]" />
         <span className="leading-relaxed">
-          Add an Embeddings model to enable codebase indexing. See the docs for
+          Add an Embeddings model to enable codebase indexing. 
+          {/* See the docs for
           examples:
           <a
             href="https://docs.continue.dev/walkthroughs/codebase-embeddings#embeddings-providers"
@@ -24,7 +25,7 @@ function IndexingProgressErrorText({ update }: IndexingProgressErrorTextProps) {
             className="cursor-pointer text-inherit underline hover:text-inherit"
           >
             https://docs.continue.dev/walkthroughs/codebase-embeddings#embeddings-providers
-          </a>
+          </a> */}
         </span>
       </div>
     );

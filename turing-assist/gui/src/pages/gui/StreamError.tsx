@@ -1,9 +1,6 @@
 import { Cog8ToothIcon } from "@heroicons/react/24/outline";
-import { DISCORD_LINK, GITHUB_LINK } from "core/util/constants";
 import { useContext } from "react";
 import { Button, SecondaryButton } from "../../components";
-import { DiscordIcon } from "../../components/svg/DiscordIcon";
-import { GithubIcon } from "../../components/svg/GithubIcon";
 import { useAuth } from "../../context/Auth";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
@@ -223,7 +220,7 @@ const StreamErrorDialog = ({ error }: StreamErrorProps) => {
       ) : null}
       <div className="mt-3">{errorContent}</div>
 
-      <div className="mt-2 flex flex-col gap-1.5">
+      {/* <div className="mt-2 flex flex-col gap-1.5">
         <span>Report this error:</span>
         <div className="flex flex-row flex-wrap items-center gap-2">
           <SecondaryButton
@@ -255,7 +252,7 @@ const StreamErrorDialog = ({ error }: StreamErrorProps) => {
             Close
           </Button>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 };

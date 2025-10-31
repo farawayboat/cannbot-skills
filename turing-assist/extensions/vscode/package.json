@@ -1,7 +1,7 @@
 {
-  "name": "turing-assist",
+  "name": "cann-assist",
   "icon": "media/icon.png",
-  "author": "TEG",
+  "author": "CANN",
   "version": "0.2.3",
   "repository": {},
   "extensionKind": [
@@ -12,10 +12,10 @@
   "homepage": "",
   "qna": "",
   "license": "Apache-2.0",
-  "displayName": "Turing-assist",
+  "displayName": "CANN-ASSIST",
   "pricing": "Free",
   "description": "Customized model performance collection plugin based on continue tag v1.1.3-vscode",
-  "publisher": "TEG",
+  "publisher": "CANN",
   "engines": {
     "vscode": "^1.70.0",
     "node": ">=20.11.0"
@@ -41,7 +41,7 @@
       {
         "filenames": [
           "config.json",
-          ".continuerc.json"
+          ".cannassistrc.json"
         ],
         "id": "jsonc"
       },
@@ -64,59 +64,59 @@
       }
     ],
     "configuration": {
-      "title": "Continue",
+      "title": "CANN-ASSIST",
       "properties": {
-        "continue.telemetryEnabled": {
+        "cann-assist.telemetryEnabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Continue collects anonymous usage data, cleaned of PII, to help us improve the product for our users. Read more  at [continue.dev › Telemetry](https://docs.continue.dev/telemetry)."
+          "markdownDescription": "CANN-ASSIST collects anonymous usage data, cleaned of PII, to help us improve the product for our users."
         },
-        "continue.enableContinueForTeams": {
+        "cann-assist.enableContinueForTeams": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Enable Continue for teams beta features. To sign in, click the gear icon to go to the settings page, and click Sign In."
+          "markdownDescription": "Enable CANN-ASSIST for teams beta features. To sign in, click the gear icon to go to the settings page, and click Sign In."
         },
-        "continue.showInlineTip": {
+        "cann-assist.showInlineTip": {
           "type": "boolean",
           "default": true,
-          "description": "Show inline suggestion to use the Continue keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
+          "description": "Show inline suggestion to use the CANN-ASSIST keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
         },
-        "continue.disableQuickFix": {
+        "cann-assist.disableQuickFix": {
           "type": "boolean",
           "default": false,
           "description": "Disable the quick fix feature."
         },
-        "continue.enableQuickActions": {
+        "cann-assist.enableQuickActions": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Enable the experimental Quick Actions feature. Read our walkthrough to learn about configuration and how to share feedback: [continue.dev › Walkthrough: Quick Actions (experimental)](https://docs.continue.dev/features/quick-actions)"
+          "markdownDescription": "Enable the experimental Quick Actions feature."
         },
-        "continue.enableTabAutocomplete": {
+        "cann-assist.enableTabAutocomplete": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Enable Continue's tab autocomplete feature. Read our walkthrough to learn about configuration and how to share feedback: [continue.dev › Walkthrough: Tab Autocomplete (beta)](https://docs.continue.dev/features/tab-autocomplete)"
+          "markdownDescription": "Enable cann-assist's tab autocomplete feature."
         },
-        "continue.pauseTabAutocompleteOnBattery": {
+        "cann-assist.pauseTabAutocompleteOnBattery": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pause Continue's tab autocomplete feature when your battery is low."
+          "markdownDescription": "Pause CANN-ASSIST's tab autocomplete feature when your battery is low."
         },
-        "continue.pauseCodebaseIndexOnStart": {
+        "cann-assist.pauseCodebaseIndexOnStart": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pause Continue's codebase index on start."
+          "markdownDescription": "Pause CANN-ASSIST's codebase index on start."
         },
-        "continue.remoteConfigServerUrl": {
+        "cann-assist.remoteConfigServerUrl": {
           "type": "string",
           "default": null,
           "markdownDescription": "If your team is set up to use shared configuration, enter the server URL here and your user token below to enable automatic syncing."
         },
-        "continue.userToken": {
+        "cann-assist.userToken": {
           "type": "string",
           "default": null,
           "markdownDescription": "If your team is set up to use shared configuration, enter your user token here and your server URL above to enable automatic syncing."
         },
-        "continue.remoteConfigSyncPeriod": {
+        "cann-assist.remoteConfigSyncPeriod": {
           "type": "number",
           "default": 60,
           "description": "The period of time in minutes between automatic syncs."
@@ -124,10 +124,6 @@
       }
     },
     "commands": [
-      {
-        "command": "OptixChat.ascendOperator",
-        "title": "昇腾算子"
-      },
       {
         "command": "OptixChat.insertAscendOperatorCode",
         "title": "插入至源文件选中位置",
@@ -137,281 +133,281 @@
         }
       },
       {
-        "command": "continue.applyCodeFromChat",
-        "category": "Continue",
+        "command": "cann-assist.applyCodeFromChat",
+        "category": "CANN-ASSIST",
         "title": "Apply code from chat",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.acceptDiff",
-        "category": "Continue",
+        "command": "cann-assist.acceptDiff",
+        "category": "CANN-ASSIST",
         "title": "Accept Diff",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.rejectDiff",
-        "category": "Continue",
+        "command": "cann-assist.rejectDiff",
+        "category": "CANN-ASSIST",
         "title": "Reject Diff",
-        "group": "Continue",
+        "group": "CANN-ASSIST",
         "icon": "$(stop)"
       },
       {
-        "command": "continue.acceptVerticalDiffBlock",
-        "category": "Continue",
+        "command": "cann-assist.acceptVerticalDiffBlock",
+        "category": "CANN-ASSIST",
         "title": "Accept Vertical Diff Block",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.rejectVerticalDiffBlock",
-        "category": "Continue",
+        "command": "cann-assist.rejectVerticalDiffBlock",
+        "category": "CANN-ASSIST",
         "title": "Reject Vertical Diff Block",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.focusEdit",
-        "category": "Continue",
+        "command": "cann-assist.focusEdit",
+        "category": "CANN-ASSIST",
         "title": "Generate Code",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.focusContinueInput",
-        "category": "Continue",
+        "command": "cann-assist.focusContinueInput",
+        "category": "CANN-ASSIST",
         "title": "Add Highlighted Code to Context and Clear Chat",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.focusContinueInputWithoutClear",
-        "category": "Continue",
+        "command": "cann-assist.focusContinueInputWithoutClear",
+        "category": "CANN-ASSIST",
         "title": "Add Highlighted Code to Context",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.debugTerminal",
-        "category": "Continue",
+        "command": "cann-assist.debugTerminal",
+        "category": "CANN-ASSIST",
         "title": "Debug Terminal",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.exitEditMode",
-        "category": "Continue",
+        "command": "cann-assist.exitEditMode",
+        "category": "CANN-ASSIST",
         "title": "Exit Edit Mode",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.toggleFullScreen",
-        "category": "Continue",
+        "command": "cann-assist.toggleFullScreen",
+        "category": "CANN-ASSIST",
         "title": "Open in new window",
         "icon": "$(link-external)",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.openConfigPage",
-        "category": "Continue",
+        "command": "cann-assist.openConfigPage",
+        "category": "CANN-ASSIST",
         "title": "Open Settings",
         "icon": "$(gear)",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.toggleTabAutocompleteEnabled",
-        "category": "Continue",
+        "command": "cann-assist.toggleTabAutocompleteEnabled",
+        "category": "CANN-ASSIST",
         "title": "Toggle Autocomplete Enabled",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.selectFilesAsContext",
-        "category": "Continue",
+        "command": "cann-assist.selectFilesAsContext",
+        "category": "CANN-ASSIST",
         "title": "Select Files as Context",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.newSession",
-        "category": "Continue",
+        "command": "cann-assist.newSession",
+        "category": "CANN-ASSIST",
         "title": "New Session",
         "icon": "$(add)",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.viewHistory",
-        "category": "Continue",
+        "command": "cann-assist.viewHistory",
+        "category": "CANN-ASSIST",
         "title": "View History",
         "icon": "$(history)",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.viewLogs",
-        "category": "Continue",
+        "command": "cann-assist.viewLogs",
+        "category": "CANN-ASSIST",
         "title": "View History",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.navigateTo",
-        "category": "Continue",
+        "command": "cann-assist.navigateTo",
+        "category": "CANN-ASSIST",
         "title": "Navigate to a path",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.openMorePage",
-        "category": "Continue",
+        "command": "cann-assist.openMorePage",
+        "category": "CANN-ASSIST",
         "title": "More",
         "icon": "$(ellipsis)",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.writeCommentsForCode",
-        "category": "Continue",
+        "command": "cann-assist.writeCommentsForCode",
+        "category": "CANN-ASSIST",
         "title": "Write Comments for this Code",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.writeDocstringForCode",
-        "category": "Continue",
+        "command": "cann-assist.writeDocstringForCode",
+        "category": "CANN-ASSIST",
         "title": "Write a Docstring for this Code",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.fixCode",
-        "category": "Continue",
+        "command": "cann-assist.fixCode",
+        "category": "CANN-ASSIST",
         "title": "Fix this Code",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.optimizeCode",
-        "category": "Continue",
+        "command": "cann-assist.optimizeCode",
+        "category": "CANN-ASSIST",
         "title": "Optimize this Code",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.fixGrammar",
-        "category": "Continue",
+        "command": "cann-assist.fixGrammar",
+        "category": "CANN-ASSIST",
         "title": "Fix Grammar / Spelling",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.codebaseForceReIndex",
-        "category": "Continue",
+        "command": "cann-assist.codebaseForceReIndex",
+        "category": "CANN-ASSIST",
         "title": "Codebase Force Re-Index",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.rebuildCodebaseIndex",
-        "category": "Continue",
+        "command": "cann-assist.rebuildCodebaseIndex",
+        "category": "CANN-ASSIST",
         "title": "Rebuild codebase index",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.docsIndex",
-        "category": "Continue",
+        "command": "cann-assist.docsIndex",
+        "category": "CANN-ASSIST",
         "title": "Docs Index",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.docsReIndex",
-        "category": "Continue",
+        "command": "cann-assist.docsReIndex",
+        "category": "CANN-ASSIST",
         "title": "Docs Force Re-Index",
-        "group": "Continue"
+        "group": "CANN-ASSIST"
       },
       {
-        "command": "continue.focusContinueSessionId",
-        "category": "Continue",
-        "title": "Focus Continue Chat",
-        "group": "Continue"
+        "command": "cann-assist.focusContinueSessionId",
+        "category": "CANN-ASSIST",
+        "title": "Focus CANN-ASSIST Chat",
+        "group": "CANN-ASSIST"
       }
     ],
     "keybindings": [
       {
-        "command": "continue.focusContinueInput",
+        "command": "cann-assist.focusContinueInput",
         "mac": "cmd+l",
         "key": "ctrl+l"
       },
       {
-        "command": "continue.focusContinueInputWithoutClear",
+        "command": "cann-assist.focusContinueInputWithoutClear",
         "mac": "cmd+shift+l",
         "key": "ctrl+shift+l"
       },
       {
-        "command": "continue.acceptDiff",
+        "command": "cann-assist.acceptDiff",
         "mac": "shift+cmd+enter",
         "key": "shift+ctrl+enter",
-        "when": "continue.diffVisible"
+        "when": "cann-assist.diffVisible"
       },
       {
-        "command": "continue.rejectDiff",
+        "command": "cann-assist.rejectDiff",
         "mac": "shift+cmd+backspace",
         "key": "shift+ctrl+backspace",
-        "when": "continue.diffVisible"
+        "when": "cann-assist.diffVisible"
       },
       {
-        "command": "continue.rejectDiff",
+        "command": "cann-assist.rejectDiff",
         "mac": "cmd+z",
         "key": "ctrl+z",
-        "when": "continue.diffVisible"
+        "when": "cann-assist.diffVisible"
       },
       {
-        "command": "continue.quickEditHistoryUp",
+        "command": "cann-assist.quickEditHistoryUp",
         "mac": "up",
         "key": "up",
-        "when": "false && continue.quickEditHistoryFocused"
+        "when": "false && cann-assist.quickEditHistoryFocused"
       },
       {
-        "command": "continue.quickEditHistoryDown",
+        "command": "cann-assist.quickEditHistoryDown",
         "mac": "down",
         "key": "down",
-        "when": "false && continue.quickEditHistoryFocused"
+        "when": "false && cann-assist.quickEditHistoryFocused"
       },
       {
-        "command": "continue.acceptVerticalDiffBlock",
+        "command": "cann-assist.acceptVerticalDiffBlock",
         "mac": "alt+cmd+y",
         "key": "alt+ctrl+y"
       },
       {
-        "command": "continue.rejectVerticalDiffBlock",
+        "command": "cann-assist.rejectVerticalDiffBlock",
         "mac": "alt+cmd+n",
         "key": "alt+ctrl+n"
       },
       {
-        "command": "continue.focusEdit",
+        "command": "cann-assist.focusEdit",
         "title": "Edit code with natural language",
         "mac": "cmd+i",
         "key": "ctrl+i"
       },
       {
-        "command": "continue.focusEditWithoutClear",
+        "command": "cann-assist.focusEditWithoutClear",
         "mac": "cmd+shift+i",
         "key": "ctrl+shift+i"
       },
       {
-        "command": "continue.exitEditMode",
+        "command": "cann-assist.exitEditMode",
         "mac": "escape",
         "key": "escape",
-        "when": "continue.inEditMode && editorFocus"
+        "when": "cann-assist.inEditMode && editorFocus"
       },
       {
-        "command": "continue.debugTerminal",
+        "command": "cann-assist.debugTerminal",
         "mac": "cmd+shift+r",
         "key": "ctrl+shift+r"
       },
       {
-        "command": "continue.toggleFullScreen",
+        "command": "cann-assist.toggleFullScreen",
         "mac": "cmd+k cmd+m",
         "key": "ctrl+k ctrl+m",
         "when": "!terminalFocus"
       },
       {
-        "command": "continue.toggleTabAutocompleteEnabled",
+        "command": "cann-assist.toggleTabAutocompleteEnabled",
         "mac": "cmd+k cmd+a",
         "key": "ctrl+k ctrl+a",
         "when": "!terminalFocus"
       },
       {
-        "command": "continue.applyCodeFromChat",
+        "command": "cann-assist.applyCodeFromChat",
         "mac": "alt+a",
         "key": "alt+a"
       }
     ],
     "submenus": [
       {
-        "id": "continue.continueSubMenu",
-        "label": "turing-assist"
+        "id": "cann-assist.continueSubMenu",
+        "label": "CANN-ASSIST"
       },
       {
         "id": "OptixChat.operator",
@@ -421,32 +417,28 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "continue.focusContinueInput"
+          "command": "cann-assist.focusContinueInput"
         },
         {
-          "command": "continue.focusContinueInputWithoutClear"
+          "command": "cann-assist.focusContinueInputWithoutClear"
         },
         {
-          "command": "continue.debugTerminal"
+          "command": "cann-assist.debugTerminal"
         },
         {
-          "command": "continue.toggleFullScreen"
+          "command": "cann-assist.toggleFullScreen"
         },
         {
-          "command": "continue.newSession"
+          "command": "cann-assist.newSession"
         }
       ],
       "editor/context": [
         {
-          "submenu": "continue.continueSubMenu",
+          "submenu": "cann-assist.continueSubMenu",
           "group": "0_acontinue"
         }
       ],
       "OptixChat.operator": [
-        {
-          "command": "OptixChat.ascendOperator",
-          "group": "navigation"
-        },
         {
           "command": "OptixChat.insertAscendOperatorCode",
           "group": "navigation@1",
@@ -455,15 +447,15 @@
       ],
       "editor/title/run": [
         {
-          "command": "continue.rejectDiff",
-          "group": "Continue",
-          "when": "continue.streamingDiff"
+          "command": "cann-assist.rejectDiff",
+          "group": "CANN-ASSIST",
+          "when": "cann-assist.streamingDiff"
         }
       ],
-      "continue.continueSubMenu": [
+      "cann-assist.continueSubMenu": [
         {
-          "command": "continue.focusContinueInputWithoutClear",
-          "group": "Continue",
+          "command": "cann-assist.focusContinueInputWithoutClear",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection"
         },
         {
@@ -471,74 +463,74 @@
           "group": "B_ut@1"
         },
         {
-          "command": "continue.writeCommentsForCode",
-          "group": "Continue",
+          "command": "cann-assist.writeCommentsForCode",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection && !editorReadonly"
         },
         {
-          "command": "continue.writeDocstringForCode",
-          "group": "Continue",
+          "command": "cann-assist.writeDocstringForCode",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection && !editorReadonly"
         },
         {
-          "command": "continue.fixCode",
-          "group": "Continue",
+          "command": "cann-assist.fixCode",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection && !editorReadonly"
         },
         {
-          "command": "continue.optimizeCode",
-          "group": "Continue",
+          "command": "cann-assist.optimizeCode",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection && !editorReadonly"
         },
         {
-          "command": "continue.fixGrammar",
-          "group": "Continue",
+          "command": "cann-assist.fixGrammar",
+          "group": "CANN-ASSIST",
           "when": "editorHasSelection && editorLangId == 'markdown' && !editorReadonly"
         }
       ],
       "explorer/context": [
         {
-          "command": "continue.selectFilesAsContext",
+          "command": "cann-assist.selectFilesAsContext",
           "group": "1_debug@1"
         }
       ],
       "view/title": [
         {
-          "command": "continue.newSession",
+          "command": "cann-assist.newSession",
           "group": "navigation@1",
-          "when": "view == continue.continueGUIView"
+          "when": "view == cann-assist.continueGUIView"
         },
         {
-          "command": "continue.viewHistory",
+          "command": "cann-assist.viewHistory",
           "group": "navigation@2",
-          "when": "view == continue.continueGUIView"
+          "when": "view == cann-assist.continueGUIView"
         },
         {
-          "command": "continue.toggleFullScreen",
+          "command": "cann-assist.toggleFullScreen",
           "group": "navigation@3",
-          "when": "view == continue.continueGUIView"
+          "when": "view == cann-assist.continueGUIView"
         },
         {
-          "command": "continue.openConfigPage",
+          "command": "cann-assist.openConfigPage",
           "group": "navigation@4",
-          "when": "view == continue.continueGUIView"
+          "when": "view == cann-assist.continueGUIView"
         },
         {
-          "command": "continue.openMorePage",
+          "command": "cann-assist.openMorePage",
           "group": "navigation@6",
-          "when": "view == continue.continueGUIView"
+          "when": "view == cann-assist.continueGUIView"
         }
       ],
       "editor/title": [
         {
-          "command": "continue.newSession",
+          "command": "cann-assist.newSession",
           "group": "navigation@1",
-          "when": "activeWebviewPanelId == continue.continueGUIView"
+          "when": "activeWebviewPanelId == cann-assist.continueGUIView"
         },
         {
-          "command": "continue.viewHistory",
+          "command": "cann-assist.viewHistory",
           "group": "navigation@2",
-          "when": "activeWebviewPanelId == continue.continueGUIView"
+          "when": "activeWebviewPanelId == cann-assist.continueGUIView"
         },
         {
           "when": "OptixChat.isAscendOperatorPreview",
@@ -548,7 +540,7 @@
       ],
       "terminal/context": [
         {
-          "command": "continue.debugTerminal",
+          "command": "cann-assist.debugTerminal",
           "group": "navigation@top"
         }
       ]
@@ -557,7 +549,7 @@
       "activitybar": [
         {
           "id": "continue",
-          "title": "turing-assist",
+          "title": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png"
         }
       ]
@@ -566,8 +558,8 @@
       "continue": [
         {
           "type": "webview",
-          "id": "continue.continueGUIView",
-          "name": "Continue",
+          "id": "cann-assist.continueGUIView",
+          "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible"
         }
@@ -575,11 +567,11 @@
     },
     "jsonValidation": [
       {
-        "fileMatch": "**/.continue*/config.json",
+        "fileMatch": "**/.cann-assist*/config.json",
         "url": "./config_schema.json"
       },
       {
-        "fileMatch": ".continuerc.json",
+        "fileMatch": ".cannassistrc.json",
         "url": "./continue_rc_schema.json"
       }
     ]

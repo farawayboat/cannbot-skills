@@ -2,13 +2,13 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import styled from "styled-components";
 import { CloseButton, defaultBorderRadius, vscInputBackground } from "../..";
+import { useAppSelector } from "../../../redux/hooks";
 import { getLocalStorage, setLocalStorage } from "../../../util/localStorage";
 import Alert from "../../gui/Alert";
 import { TabTitle } from "../components/OnboardingCardTabs";
 import { useOnboardingCard } from "../hooks";
 import OnboardingLocalTab from "../tabs/OnboardingLocalTab";
 import MainTab from "./tabs/main";
-import { useAppSelector } from "../../../redux/hooks";
 
 const StyledCard = styled.div`
   margin: auto;
@@ -55,10 +55,10 @@ export function PlatformOnboardingCard({ isDialog }: OnboardingCardProps) {
           ) : (
             <div className="mt-4 flex flex-col">
               <Alert type="info">
-                By choosing this option, Continue will be configured by a local{" "}
+                By choosing this option, CANN-ASSIST will be configured by a local{" "}
                 <code>config.yaml</code> file. If you're just looking to use
                 Ollama and still want to manage your configuration through
-                Continue, click{" "}
+                CANN-ASSIST, click{" "}
                 <a href="#" onClick={() => setCurrentTab("main")}>
                   here
                 </a>

@@ -13,6 +13,7 @@ import {
 } from "../index.js";
 import { getLanceDbPath, migrate } from "../util/paths.js";
 
+import { getUriPathBasename } from "../util/uri.js";
 import { chunkDocument, shouldChunk } from "./chunk/chunk.js";
 import { DatabaseConnection, SqliteDb, tagToString } from "./refreshIndex.js";
 import {
@@ -22,7 +23,6 @@ import {
   PathAndCacheKey,
   RefreshIndexResults,
 } from "./types.js";
-import { getUriPathBasename } from "../util/uri.js";
 
 // LanceDB  converts to lowercase, so names must all be lowercase
 interface LanceDbRow {
@@ -261,7 +261,7 @@ export class LanceDbIndex implements CodebaseIndex {
           )?.path;
           if (!path) {
             console.warn(
-              "Continue server sent a cacheKey that wasn't requested",
+              "CANN-ASSIST server sent a cacheKey that wasn't requested",
               cacheKey,
             );
             continue;

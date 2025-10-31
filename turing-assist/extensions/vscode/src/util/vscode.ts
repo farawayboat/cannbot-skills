@@ -22,7 +22,7 @@ export function getNonce() {
 }
 
 export function getExtensionUri(): vscode.Uri {
-  return vscode.extensions.getExtension("TEG.turing-assist")!.extensionUri;
+  return vscode.extensions.getExtension("CANN.CANN-ASSIST")!.extensionUri;
 }
 
 export function getViewColumnOfFile(

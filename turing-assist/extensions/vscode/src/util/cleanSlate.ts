@@ -1,6 +1,4 @@
-import fs from "fs";
 
-import { getContinueGlobalPath } from "core/util/paths";
 import { ExtensionContext } from "vscode";
 
 /**
@@ -8,7 +6,7 @@ import { ExtensionContext } from "vscode";
  */
 export function cleanSlate(context: ExtensionContext) {
   // Commented just to be safe
-  // // Remove ~/.continue
+  // // Remove ~/.cann-assist
   // const continuePath = getContinueGlobalPath();
   // if (fs.existsSync(continuePath)) {
   //   fs.rmSync(continuePath, { recursive: true, force: true });

@@ -54,7 +54,7 @@ class MCPContextProvider extends BaseContextProvider {
         const content = resource.text;
         if (typeof content !== "string") {
           throw new Error(
-            "Continue currently only supports text resources from MCP",
+            "CANN-ASSIST currently only supports text resources from MCP",
           );
         }
 

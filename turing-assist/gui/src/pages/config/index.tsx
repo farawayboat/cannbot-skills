@@ -201,8 +201,8 @@ function ConfigPage() {
                       <ScopeSelect />
                     </div>
                   ) : (
-                    // Continue for teams: show org text
-                    <div>You are using Continue for Teams</div>
+                    // CANN-ASSIST for teams: show org text
+                    <div>You are using CANN-ASSIST for Teams</div>
                   )}
                   <div className="flex flex-row items-center gap-2">
                     <span className="text-lightgray">

@@ -419,7 +419,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   /**
-   * Log in to Continue
+   * Log in to CANN-ASSIST
    */
   private async login(codeChallenge: string, scopes: string[] = []) {
     return await window.withProgress<string>(
@@ -489,7 +489,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   /**
-   * Handle the redirect to VS Code (after sign in from Continue)
+   * Handle the redirect to VS Code (after sign in from CANN-ASSIST)
    * @param scopes
    * @returns
    */

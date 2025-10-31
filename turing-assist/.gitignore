@@ -164,13 +164,13 @@ extensions/intellij/.idea/**
 **/.idea/shelf/
 
 extensions/intellij/bin
-extensions/.continue-debug/
+extensions/.cann-assist-debug/
 
 *.vsix
 
 .continuerules
 
 .changes
-.continue
+.cann-assist
 .github
 .idea

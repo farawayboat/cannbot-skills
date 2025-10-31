@@ -67,7 +67,7 @@ export function ThreadDiv(props: ThreadDivProps) {
         {tool?.faviconUrl && (
           <img src={tool.faviconUrl} className="h-4 w-4 rounded-sm" />
         )}
-        Continue wants to {renderWouldLikeToMessage(tool, props.toolCallState)}
+        CANN-ASSIST wants to {renderWouldLikeToMessage(tool, props.toolCallState)}
       </HeaderDiv>
       <ChildrenDiv>{props.children}</ChildrenDiv>
     </Container>

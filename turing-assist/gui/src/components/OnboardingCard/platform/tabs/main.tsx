@@ -45,14 +45,14 @@ export default function MainTab({
       {pastFreeTrialLimit ? (
         <>
           <p className="xs:w-3/4 w-full text-sm">
-            You've reached the free trial limit. Visit the Continue Platform to
+            You've reached the free trial limit. Visit the CANN-ASSIST Platform to
             select a Coding Assistant.
           </p>
           <Button
             onClick={openPastFreeTrialOnboarding}
             className="mt-4 grid w-full grid-flow-col items-center gap-2"
           >
-            Go to Continue Platform
+            Go to CANN-ASSIST Platform
           </Button>
         </>
       ) : onboardingCard.activeTab === "ExistingUserHubIntro" ? (
@@ -87,7 +87,7 @@ export default function MainTab({
       {onboardingCard.activeTab === "ExistingUserHubIntro" ? (
         <ButtonSubtext onClick={() => onboardingCard.close(isDialog)}>
           <div className="mt-4 flex cursor-pointer items-center justify-center gap-1">
-            <span>Or, use Continue as usual</span>
+            <span>Or, use CANN-ASSIST as usual</span>
             <ChevronRightIcon className="h-3 w-3" />
           </div>
         </ButtonSubtext>

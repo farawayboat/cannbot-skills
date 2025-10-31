@@ -12,6 +12,7 @@ import {
   DEFAULT_CHAT_MODEL_CONFIGS,
   defaultConfig,
   defaultConfigJetBrains,
+  defaultContextProvidersVsCode,
   UTGEN_CONFIG,
   UTGEN_MAX_TOKENS
 } from "../config/default";
@@ -20,7 +21,7 @@ import Types from "../config/types";
 dotenv.config();
 
 const CONTINUE_GLOBAL_DIR =
-  process.env.CONTINUE_GLOBAL_DIR ?? path.join(os.homedir(), ".continue");
+  process.env.CONTINUE_GLOBAL_DIR ?? path.join(os.homedir(), ".cann-assist");
 
 // export const DEFAULT_CONFIG_TS_CONTENTS = `import { Config } from "./types"\n\nexport function modifyConfig(config: Config): Config {
 //   return config;
@@ -54,7 +55,7 @@ export function getGlobalContinueIgnorePath(): string {
 }
 
 export function getContinueGlobalPath(): string {
-  // This is ~/.continue on mac/linux
+  // This is ~/.cann-assist on mac/linux
   const continuePath = CONTINUE_GLOBAL_DIR;
   if (!fs.existsSync(continuePath)) {
     fs.mkdirSync(continuePath);
@@ -138,6 +139,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
   // 强制刷新utGen
   configJson.utGen = UTGEN_CONFIG;
+  // 强制刷新contextProvider
+  configJson.contextProviders = defaultContextProvidersVsCode;
 
   if (Array.isArray(tam)) {
     for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {
@@ -185,7 +188,7 @@ export function getConfigTsPath(): string {
       JSON.stringify({
         name: "continue-config",
         version: "1.0.0",
-        description: "My Continue Configuration",
+        description: "My CANN-ASSIST Configuration",
         main: "config.js",
       }),
     );
@@ -236,7 +239,7 @@ export function getTsConfigPath(): string {
 
 export function getContinueRcPath(): string {
   // Disable indexing of the config folder to prevent infinite loops
-  const continuercPath = path.join(getContinueGlobalPath(), ".continuerc.json");
+  const continuercPath = path.join(getContinueGlobalPath(), ".cannassistrc.json");
   if (!fs.existsSync(continuercPath)) {
     fs.writeFileSync(
       continuercPath,

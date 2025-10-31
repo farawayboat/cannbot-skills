@@ -93,7 +93,7 @@ export class Core {
     private readonly ide: IDE,
     private readonly onWrite: (text: string) => Promise<void> = async () => {},
   ) {
-    // Ensure .continue directory is created
+    // Ensure .cann-assist directory is created
     migrateV1DevDataFiles();
 
     this.codebaseIndexingState = {
@@ -876,7 +876,7 @@ export class Core {
           }
 
           if (
-            uri.endsWith(".continuerc.json") ||
+            uri.endsWith(".cannassistrc.json") ||
             uri.endsWith(".prompt") ||
             uri.endsWith(SYSTEM_PROMPT_DOT_FILE)
           ) {
@@ -984,7 +984,7 @@ export class Core {
         }
       } catch (e) {
         if (e instanceof RangeError) {
-          // do nothing, this can happen when editing a file outside the workspace such as `../extensions/.continue-debug/config.json`
+          // do nothing, this can happen when editing a file outside the workspace such as `../extensions/.cann-assist-debug/config.json`
         } else {
           console.debug("unhandled ignores error", relativeFilePath, e);
         }

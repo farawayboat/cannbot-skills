@@ -1,20 +1,11 @@
-import {
-  ArrowTopRightOnSquareIcon,
-  DocumentArrowUpIcon,
-  TableCellsIcon,
-} from "@heroicons/react/24/outline";
 import { useContext } from "react";
 import { useNavigate } from "react-router-dom";
-import DocsIndexingStatuses from "../../components/indexing/DocsIndexingStatuses";
 import PageHeader from "../../components/PageHeader";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 import { useNavigationListener } from "../../hooks/useNavigationListener";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
-import { setOnboardingCard } from "../../redux/slices/uiSlice";
-import { saveCurrentSession } from "../../redux/thunks/session";
 import IndexingProgress from "./IndexingProgress";
 import KeyboardShortcuts from "./KeyboardShortcuts";
-import MoreHelpRow from "./MoreHelpRow";
 
 function MorePage() {
   useNavigationListener();
@@ -46,16 +37,16 @@ function MorePage() {
           )}
         </div>
 
-        <div className="flex flex-col py-5">
+        {/* <div className="flex flex-col py-5">
           <DocsIndexingStatuses />
-        </div>
+        </div> */}
 
-        <div className="py-5">
+        {/* <div className="py-5">
           <h3 className="mb-4 mt-0 text-xl">Help center</h3>
           <div className="-mx-4 flex flex-col">
             <MoreHelpRow
               title="Documentation"
-              description="Learn how to configure and use Continue"
+              description="Learn how to configure and use CANN-ASSIST"
               Icon={ArrowTopRightOnSquareIcon}
               onClick={() =>
                 ideMessenger.post("openUrl", "https://docs.continue.dev/")
@@ -108,7 +99,7 @@ function MorePage() {
               }}
             />
           </div>
-        </div>
+        </div> */}
 
         <div>
           <h3 className="mx-auto mb-1 text-lg">Keyboard shortcuts</h3>

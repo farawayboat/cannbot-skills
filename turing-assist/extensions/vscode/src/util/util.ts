@@ -119,6 +119,6 @@ export function getMetaKeyName() {
 }
 
 export function getExtensionVersion(): string {
-  const extension = vscode.extensions.getExtension("TEG.turing-assist");
+  const extension = vscode.extensions.getExtension("CANN.CANN-ASSIST");
   return extension?.packageJSON.version || "0.0.1";
 }

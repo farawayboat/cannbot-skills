@@ -49,18 +49,18 @@ export const FREE_TRIAL_MODELS: ModelDescription[] = [
 ];
 
 export const defaultContextProvidersVsCode: ContextProviderWithParams[] = [
-  { name: "code", params: {} },
-  { name: "docs", params: {} },
-  { name: "diff", params: {} },
-  { name: "terminal", params: {} },
-  { name: "problems", params: {} },
-  { name: "folder", params: {} },
+  // { name: "code", params: {} },
+  // { name: "docs", params: {} },
+  // { name: "diff", params: {} },
+  // { name: "terminal", params: {} },
+  // { name: "problems", params: {} },
+  // { name: "folder", params: {} },
   { name: "codebase", params: {} },
 ];
 
 export const defaultContextProvidersJetBrains: ContextProviderWithParams[] = [
-  { name: "diff", params: {} },
-  { name: "folder", params: {} },
+  // { name: "diff", params: {} },
+  // { name: "folder", params: {} },
   { name: "codebase", params: {} },
 ];
 

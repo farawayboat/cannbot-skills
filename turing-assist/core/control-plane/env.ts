@@ -10,12 +10,12 @@ export interface ControlPlaneEnv {
   APP_URL: string;
 }
 
-export const EXTENSION_NAME = "continue";
+export const EXTENSION_NAME = "cann-assist";
 
 const WORKOS_CLIENT_ID_PRODUCTION = "4b0a676713a046559033a066fc504115";
 const WORKOS_CLIENT_ID_STAGING = "client_01J0FW6XCPMJMQ3CG51RB4HBZQ";
 
-const WORKOS_ENV_ID_PRODUCTION = "continue";
+const WORKOS_ENV_ID_PRODUCTION = "CANN-ASSIST";
 const WORKOS_ENV_ID_STAGING = "continue-staging";
 
 const PRODUCTION_ENV: ControlPlaneEnv = {

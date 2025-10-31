@@ -11,7 +11,7 @@ const {
 const continueDir = path.join(__dirname, "..", "..", "..");
 
 function copyConfigSchema() {
-  // Modify and copy for .continuerc.json
+  // Modify and copy for .cannassistrc.json
   const schema = JSON.parse(fs.readFileSync("config_schema.json", "utf8"));
   schema.$defs.SerializedContinueConfig.properties.mergeBehavior = {
     type: "string",
@@ -19,9 +19,9 @@ function copyConfigSchema() {
     default: "merge",
     title: "Merge behavior",
     markdownDescription:
-      "If set to 'merge', .continuerc.json will be applied on top of config.json (arrays and objects are merged). If set to 'overwrite', then every top-level property of .continuerc.json will overwrite that property from config.json.",
+      "If set to 'merge', .cannassistrc.json will be applied on top of config.json (arrays and objects are merged). If set to 'overwrite', then every top-level property of .cannassistrc.json will overwrite that property from config.json.",
     "x-intellij-html-description":
-      "<p>If set to <code>merge</code>, <code>.continuerc.json</code> will be applied on top of <code>config.json</code> (arrays and objects are merged). If set to <code>overwrite</code>, then every top-level property of <code>.continuerc.json</code> will overwrite that property from <code>config.json</code>.</p>",
+      "<p>If set to <code>merge</code>, <code>.cannassistrc.json</code> will be applied on top of <code>config.json</code> (arrays and objects are merged). If set to <code>overwrite</code>, then every top-level property of <code>.cannassistrc.json</code> will overwrite that property from <code>config.json</code>.</p>",
   };
   fs.writeFileSync("continue_rc_schema.json", JSON.stringify(schema, null, 2));
 
