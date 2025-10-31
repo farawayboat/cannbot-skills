@@ -48,10 +48,32 @@
 			"completionOptions": {
 				"maxTokens": 256,
 				"temperature": 0,
-				"stream": true
+				"stream": true,
+        "presencePenalty": 0.3,
+				"frequencyPenalty": 0.5
 			}
 		}
 	],
+  "defaultAutoCompleteOpts":[
+    {
+      "disable": false,
+      "maxPromptTokens": 1025,
+      "prefixPercentage": 0.3,
+      "maxSuffixPercentage": 0.2,
+      "debounceDelay": 350,
+      "slidingWindowPrefixPercentage": 0.75,
+      "slidingWindowSize": 500,
+      "onlyMyCode": true,
+      "useRecentlyEdited": true,
+      "useImports": true,
+      "transform": true,
+      "showWhateverWeHaveAtXMs": 300,
+      "experimental_includeClipboard": true,
+      "experimental_includeRecentlyVisitedRanges": true,
+      "experimental_includeRecentlyEditedRanges": true,
+      "experimental_includeDiff": true
+}
+  ],
 	"contextProviders": [
 		{
 			"name": "code",
