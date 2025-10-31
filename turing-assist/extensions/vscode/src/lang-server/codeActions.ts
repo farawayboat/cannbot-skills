@@ -33,7 +33,7 @@ class ContinueQuickFixProvider implements vscode.CodeActionProvider {
     );
 
     quickFix.command = {
-      command: "continue.quickFix",
+      command: "cann-assist.quickFix",
       title: "CANN-ASSIST Quick Fix",
       arguments: [surroundingRange, diagnostic.message],
     };

@@ -403,7 +403,7 @@ const getCommandsMap: (
       const diffFileLinesInfo: any = await verticalDiffManager.acceptRejectVerticalDiffBlock(false, fileUri, index);
       captureCommandTelemetry("rejectVerticalDiffBlock", diffFileLinesInfo);
     },
-    "continue.quickFix": async (
+    "cann-assist.quickFix": async (
       range: vscode.Range,
       diagnosticMessage: string,
     ) => {
@@ -416,11 +416,11 @@ const getCommandsMap: (
       vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
     },
     // Passthrough for telemetry purposes
-    "continue.defaultQuickAction": async (args: QuickEditShowParams) => {
+    "cann-assist.defaultQuickAction": async (args: QuickEditShowParams) => {
       captureCommandTelemetry("defaultQuickAction");
       vscode.commands.executeCommand("cann-assist.focusEdit", args);
     },
-    "continue.customQuickActionSendToChat": async (
+    "cann-assist.customQuickActionSendToChat": async (
       prompt: string,
       range: vscode.Range,
     ) => {
@@ -430,7 +430,7 @@ const getCommandsMap: (
 
       vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
     },
-    "continue.customQuickActionStreamInlineEdit": async (
+    "cann-assist.customQuickActionStreamInlineEdit": async (
       prompt: string,
       range: vscode.Range,
     ) => {
@@ -676,25 +676,25 @@ const getCommandsMap: (
         input: `I got the following error, can you please help explain how to fix it?\n\n${terminalContents.trim()}`,
       });
     },
-    "continue.hideInlineTip": () => {
+    "cann-assist.hideInlineTip": () => {
       vscode.workspace
         .getConfiguration(EXTENSION_NAME)
         .update("showInlineTip", false, vscode.ConfigurationTarget.Global);
     },
 
     // Commands without keyboard shortcuts
-    "continue.addModel": () => {
+    "cann-assist.addModel": () => {
       captureCommandTelemetry("addModel");
 
       vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
       sidebar.webviewProtocol?.request("addModel", undefined);
     },
-    "continue.sendMainUserInput": (text: string) => {
+    "cann-assist.sendMainUserInput": (text: string) => {
       sidebar.webviewProtocol?.request("userInput", {
         input: text,
       });
     },
-    "continue.selectRange": (startLine: number, endLine: number) => {
+    "cann-assist.selectRange": (startLine: number, endLine: number) => {
       if (!vscode.window.activeTextEditor) {
         return;
       }
@@ -705,7 +705,7 @@ const getCommandsMap: (
         0,
       );
     },
-    "continue.foldAndUnfold": (
+    "cann-assist.foldAndUnfold": (
       foldSelectionLines: number[],
       unfoldSelectionLines: number[],
     ) => {
@@ -716,7 +716,7 @@ const getCommandsMap: (
         selectionLines: foldSelectionLines,
       });
     },
-    "continue.sendToTerminal": (text: string) => {
+    "cann-assist.sendToTerminal": (text: string) => {
       captureCommandTelemetry("sendToTerminal");
       ide.runCommand(text);
     },
@@ -839,7 +839,7 @@ const getCommandsMap: (
         }
       }
     },
-    "continue.logAutocompleteOutcome": (
+    "cann-assist.logAutocompleteOutcome": (
       completionId: string,
       completionProvider: CompletionProvider,
     ) => {
@@ -881,7 +881,7 @@ const getCommandsMap: (
         }
       }
     },
-    "continue.openTabAutocompleteConfigMenu": async () => {
+    "cann-assist.openTabAutocompleteConfigMenu": async () => {
       captureCommandTelemetry("openTabAutocompleteConfigMenu");
 
       const config = vscode.workspace.getConfiguration(EXTENSION_NAME);
@@ -975,7 +975,7 @@ const getCommandsMap: (
             });
           }
         } else if (selectedOption === "$(feedback) Give feedback") {
-          vscode.commands.executeCommand("continue.giveAutocompleteFeedback");
+          vscode.commands.executeCommand("cann-assist.giveAutocompleteFeedback");
         } else if (selectedOption === "$(comment) Open chat (Cmd+L)") {
           vscode.commands.executeCommand("cann-assist.focusContinueInput");
         } else if (
@@ -991,7 +991,7 @@ const getCommandsMap: (
       });
       quickPick.show();
     },
-    "continue.giveAutocompleteFeedback": async () => {
+    "cann-assist.giveAutocompleteFeedback": async () => {
       const feedback = await vscode.window.showInputBox({
         ignoreFocusOut: true,
         prompt:
@@ -1015,7 +1015,7 @@ const getCommandsMap: (
       sidebar.webviewProtocol?.request("navigateTo", { path, toggle });
       focusGUI();
     },
-    "continue.startLocalOllama": () => {
+    "cann-assist.startLocalOllama": () => {
       startLocalOllama(ide);
     },
   };
@@ -1043,7 +1043,7 @@ const registerCopyBufferSpy = (
       });
     }
 
-    await context.workspaceState.update("continue.copyBuffer", {
+    await context.workspaceState.update("cann-assist.copyBuffer", {
       text: clipboardText,
       copiedAt: new Date().toISOString(),
     });
