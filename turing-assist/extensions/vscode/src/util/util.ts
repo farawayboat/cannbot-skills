@@ -119,6 +119,6 @@ export function getMetaKeyName() {
 }
 
 export function getExtensionVersion(): string {
-  const extension = vscode.extensions.getExtension("CANN.CANN-ASSIST");
+  const extension = vscode.extensions.getExtension("CANN-PUB.CANN-ASSIST");
   return extension?.packageJSON.version || "0.0.1";
 }

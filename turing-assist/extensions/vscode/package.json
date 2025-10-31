@@ -15,7 +15,7 @@
   "displayName": "CANN-ASSIST",
   "pricing": "Free",
   "description": "Customized model performance collection plugin based on continue tag v1.1.3-vscode",
-  "publisher": "CANN",
+  "publisher": "CANN-PUB",
   "engines": {
     "vscode": "^1.70.0",
     "node": ">=20.11.0"
