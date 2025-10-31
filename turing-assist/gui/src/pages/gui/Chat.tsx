@@ -329,6 +329,7 @@ export function Chat() {
       streamResponse,
       isSingleRangeEditOrInsertion,
       codeToEdit,
+      session
     ],
   );
 
