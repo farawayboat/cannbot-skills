@@ -1,8 +1,8 @@
+import { defaultAutoCompleteOpts } from "../../core/config/default.js";
 import { ConfigHandler } from "../config/ConfigHandler.js";
 import { TRIAL_FIM_MODEL } from "../config/onboarding.js";
 import { IDE, ILLM } from "../index.js";
 import OpenAI from "../llm/llms/OpenAI.js";
-import { DEFAULT_AUTOCOMPLETE_OPTS } from "../util/parameters.js";
 
 import { shouldCompleteMultiline } from "./classification/shouldCompleteMultiline.js";
 import { ContextRetrievalService } from "./context/ContextRetrievalService.js";
@@ -122,11 +122,13 @@ export class CompletionProvider {
 
   private async _getAutocompleteOptions() {
     const { config } = await this.configHandler.loadConfig();
-    const options = {
-      ...DEFAULT_AUTOCOMPLETE_OPTS,
-      ...config?.tabAutocompleteOptions,
-    };
-    return options;
+    // 将配置中的属性合并到每个默认对象中
+    const mergedOptions = defaultAutoCompleteOpts.map((option:any) => ({
+        ...option,
+        ...config?.tabAutocompleteOptions
+    }));
+
+    return mergedOptions;
   }
 
   public async provideInlineCompletionItems(
@@ -135,10 +137,10 @@ export class CompletionProvider {
   ): Promise<AutocompleteOutcome | undefined> {
     try {
       const startTime = Date.now();
-      const options = await this._getAutocompleteOptions();
+      const optionsArr = await this._getAutocompleteOptions();
 
       // Debounce
-      if (await this.debouncer.delayAndShouldDebounce(options.debounceDelay)) {
+      if (await this.debouncer.delayAndShouldDebounce(optionsArr[0].debounceDelay)) {
         return undefined;
       }
 
@@ -147,6 +149,8 @@ export class CompletionProvider {
         return undefined;
       }
 
+      const optionModels = optionsArr.filter((options:any) => options.model === `${llm.model}`)
+      const options = optionModels[0]
       const helper = await HelperVars.create(
         input,
         options,

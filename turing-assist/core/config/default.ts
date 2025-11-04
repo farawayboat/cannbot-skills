@@ -17,6 +17,8 @@ export const UTGEN_CONFIG = {} as {
 
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [];
 
+export const defaultAutoCompleteOpts:any = [];
+
 export const FREE_TRIAL_MODELS: ModelDescription[] = [
   {
     title: "Claude 3.5 Sonnet (Free Trial)",
@@ -104,6 +106,7 @@ export const defaultConfig: SerializedContinueConfig = {
   user: 'YOUR GITEE USER NAME',
   models: DEFAULT_CHAT_MODEL_CONFIGS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  defaultAutoCompleteOpts,
   contextProviders: defaultContextProvidersVsCode,
   slashCommands: defaultSlashCommandsVscode,
   utGenMaxTokens: 8192,
@@ -113,6 +116,7 @@ export const defaultConfig: SerializedContinueConfig = {
 
 export const defaultConfigJetBrains: SerializedContinueConfig = {
   models: DEFAULT_CHAT_MODEL_CONFIGS,
+  defaultAutoCompleteOpts,
   contextProviders: defaultContextProvidersJetBrains,
   slashCommands: defaultSlashCommandsJetBrains,
   data: [],

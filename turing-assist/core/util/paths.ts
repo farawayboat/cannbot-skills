@@ -10,6 +10,7 @@ import { IdeType, SerializedContinueConfig } from "../";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  defaultAutoCompleteOpts,
   defaultConfig,
   defaultConfigJetBrains,
   defaultContextProvidersVsCode,
@@ -128,6 +129,30 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     model.apiKey = DEFAULT_CHAT_MODEL_CONFIGS[i].apiKey;
     model.contextLength = DEFAULT_CHAT_MODEL_CONFIGS[i].contextLength;
     model.completionOptions = DEFAULT_CHAT_MODEL_CONFIGS[i].completionOptions;
+  }
+
+  if(!configJson.defaultAutoCompleteOpts || configJson.defaultAutoCompleteOpts.length < defaultAutoCompleteOpts.length) {
+      configJson.defaultAutoCompleteOpts = defaultAutoCompleteOpts
+  }
+  for(let k =0; k< defaultAutoCompleteOpts.length; k++) {
+    let model = configJson.defaultAutoCompleteOpts[k];
+    model.model = defaultAutoCompleteOpts[k].model;
+    model.disable = defaultAutoCompleteOpts[k].disable;
+    model.maxPromptTokens = defaultAutoCompleteOpts[k].maxPromptTokens;
+    model.prefixPercentage = defaultAutoCompleteOpts[k].prefixPercentage;
+    model.maxSuffixPercentage = defaultAutoCompleteOpts[k].maxSuffixPercentage;
+    model.debounceDelay = defaultAutoCompleteOpts[k].debounceDelay;
+    model.slidingWindowPrefixPercentage = defaultAutoCompleteOpts[k].slidingWindowPrefixPercentage;
+    model.slidingWindowSize = defaultAutoCompleteOpts[k].slidingWindowSize;
+    model.onlyMyCode = defaultAutoCompleteOpts[k].onlyMyCode;
+    model.useRecentlyEdited = defaultAutoCompleteOpts[k].useRecentlyEdited;
+    model.useImports = defaultAutoCompleteOpts[k].useImports;
+    model.transform = defaultAutoCompleteOpts[k].transform;
+    model.showWhateverWeHaveAtXMs = defaultAutoCompleteOpts[k].showWhateverWeHaveAtXMs;
+    model.experimental_includeClipboard = defaultAutoCompleteOpts[k].experimental_includeClipboard;
+    model.experimental_includeRecentlyVisitedRanges = defaultAutoCompleteOpts[k].experimental_includeRecentlyVisitedRanges;
+    model.experimental_includeRecentlyEditedRanges = defaultAutoCompleteOpts[k].experimental_includeRecentlyEditedRanges;
+    model.experimental_includeDiff = defaultAutoCompleteOpts[k].experimental_includeDiff;
   }
 
   // 强制刷新tabAutocompleteModel的部分字段

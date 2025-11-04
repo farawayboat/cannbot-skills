@@ -1165,6 +1165,7 @@ export interface SerializedContinueConfig {
   embeddingsProvider?: EmbeddingsProviderDescription;
   tabAutocompleteModel?:  ModelDescription[];
   tabAutocompleteOptions?: Partial<TabAutocompleteOptions>;
+  defaultAutoCompleteOpts?:any;
   ui?: ContinueUIConfig;
   reranker?: RerankerDescription;
   experimental?: ExperimentalConfig;
@@ -1234,6 +1235,7 @@ export interface ContinueConfig {
   models: ILLM[];
   systemMessage?: string;
   completionOptions?: BaseCompletionOptions;
+  defaultAutoCompleteOpts?:any;
   requestOptions?: RequestOptions;
   slashCommands?: SlashCommand[];
   contextProviders?: IContextProvider[];

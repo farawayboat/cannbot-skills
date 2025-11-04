@@ -22,6 +22,7 @@ import ContinueProxy from "../../llm/llms/stubs/ContinueProxy";
 import { getConfigJsonPath, getConfigYamlPath } from "../../util/paths";
 import { Telemetry } from "../../util/posthog";
 import { TTS } from "../../util/tts";
+import { defaultAutoCompleteOpts } from "../default";
 import { loadContinueConfigFromJson } from "../load";
 import { migrateJsonSharedConfig } from "../migrateSharedConfig";
 import { rectifySelectedModelsFromGlobalContext } from "../selectedModels";
@@ -85,6 +86,14 @@ export default async function doLoadConfig(
       overrideConfigJson,
     );
     newConfig = result.config;
+    // defaultAutoCompleteOpts.push(...newConfig?.defaultAutoCompleteOpts)
+    // 修改后的逻辑：如果defaultAutoCompleteOpts不为空则先清空，再添加新配置
+   if (newConfig?.defaultAutoCompleteOpts) {
+     if (defaultAutoCompleteOpts.length > 0) {
+      defaultAutoCompleteOpts.length = 0; // 清空数组
+     }
+     defaultAutoCompleteOpts.push(...newConfig.defaultAutoCompleteOpts);
+  }
     errors = result.errors;
     configLoadInterrupted = result.configLoadInterrupted;
   }
