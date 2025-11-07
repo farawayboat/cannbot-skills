@@ -218,7 +218,15 @@ export class CompletionProvider {
         for await (const update of completionStream) {
           completion += update;
         }
-
+         if (completion.endsWith('1a@!_')) {
+        // 查找最后一个换行符的位置
+        const lastNewlineIndex = completion.lastIndexOf('\n');
+        
+        // 如果找到换行符，则截取换行符之前的内容
+        if (lastNewlineIndex !== -1) {
+            completion = completion.substring(0, lastNewlineIndex);
+        }
+        }
         // Don't postprocess if aborted
         if (token.aborted) {
           return undefined;
