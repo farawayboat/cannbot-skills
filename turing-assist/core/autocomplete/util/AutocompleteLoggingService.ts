@@ -1,9 +1,11 @@
+import dayjs from "dayjs";
 import { FileDataStorage } from "../../../core/util/file_storage.js";
 import { DataLogger } from "../../data/log";
 import { COUNT_COMPLETION_REJECTED_AFTER } from "../../util/parameters";
 import { Telemetry } from "../../util/posthog";
 import { getUriFileExtension } from "../../util/uri";
 import { AutocompleteOutcome } from "./types";
+
 
 export class AutocompleteLoggingService {
   // Key is completionId
@@ -113,7 +115,7 @@ export class AutocompleteLoggingService {
                     completion: outcome.completion,
                     model: outcome.modelName,
                     accepted: outcome.accepted ? true : false,
-                    requestime:outcome.startime,
+                    requestime:dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
                     responsetime:outcome.time
                 };
                 storage.saveCompletionData(completiondata);

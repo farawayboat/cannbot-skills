@@ -1,4 +1,5 @@
 import os from "node:os";
+import * as vscode from "vscode";
 
 import { TeamAnalytics } from "../control-plane/TeamAnalytics.js";
 import { IdeInfo } from "../index.js";
@@ -36,8 +37,17 @@ export class Telemetry {
         ideName: Telemetry.ideInfo?.name,
         ideType: Telemetry.ideInfo?.ideType,
         user: Telemetry.user,
+        extensionName:'cann-assist',
         userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
       };
+      const session = await vscode.authentication.getSession(
+          "CANN-ASSIST",
+          [],
+          { createIfNone: false },
+        );
+    if (session) {
+      augmentedProperties.user = session.account.id;
+    }
       const payload = {
         distinctId: Telemetry.uniqueId,
         event,
