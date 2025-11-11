@@ -19,7 +19,7 @@
 <div align="left">
 
 ## 介绍
-CANN-ASSIST代码助手基于开源项目[Continue](https://githu)进行二次开发，是一款专为CANN社区开发人员打造的AI辅助工具，旨在显著提升开发效率与代码质量。
+CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continuedev/continue)进行二次开发，是一款专为CANN社区开发人员打造的AI辅助工具，旨在显著提升开发效率与代码质量。
 
 开发者在日常开发中，CANN-ASSIST能快速辅助完成代码续写、对话问答等功能，提高工作效率与代码质量。
 
