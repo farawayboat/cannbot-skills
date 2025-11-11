@@ -115,7 +115,6 @@ export default async function doLoadConfig(
     newConfig.allowAnonymousTelemetry ?? true,
     await ide.getUniqueId(),
     ideInfo,
-    newConfig.user,
     newConfig.ui?.enterAutoCompletions ?? false
   );
 

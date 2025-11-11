@@ -1,5 +1,4 @@
 import os from "node:os";
-import * as vscode from "vscode";
 
 import { TeamAnalytics } from "../control-plane/TeamAnalytics.js";
 import { IdeInfo } from "../index.js";
@@ -40,14 +39,7 @@ export class Telemetry {
         extensionName:'cann-assist',
         userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
       };
-      const session = await vscode.authentication.getSession(
-          "CANN-ASSIST",
-          [],
-          { createIfNone: false },
-        );
-    if (session) {
-      augmentedProperties.user = session.account.id;
-    }
+
       const payload = {
         distinctId: Telemetry.uniqueId,
         event,
@@ -103,11 +95,10 @@ export class Telemetry {
     }
   }
 
-  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, user: any, enterAutoCompletions: boolean) {
+  static async setup(allow: boolean, uniqueId: string, ideInfo: IdeInfo, enterAutoCompletions: boolean) {
     Telemetry.uniqueId = uniqueId;
     Telemetry.os = os.platform();
     Telemetry.ideInfo = ideInfo;
-    Telemetry.user = user || 'unknown';
     Telemetry.enterAutoCompletions = enterAutoCompletions;
 
     Telemetry.headers = {
@@ -118,6 +109,10 @@ export class Telemetry {
       'Content-Type': 'application/json'
     }
     Telemetry.url = 'https://api.turing-assistant.cn';
+  }
+
+  static async initUser(user: any) {
+     Telemetry.user = user || 'unknown';
   }
 
   private static featureValueCache: Record<string, any> = {};

@@ -19,6 +19,7 @@ import {
   window,
   workspace,
 } from "vscode";
+import { Telemetry } from "../../../../core/util/posthog";
 
 import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
@@ -583,7 +584,7 @@ export async function getControlPlaneSessionInfo(
     if (!session) {
       return undefined;
     }
-
+    Telemetry.initUser(session.account.id)
     return {
       accessToken: session.accessToken,
       hasAccess: session.hasAccess,
