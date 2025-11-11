@@ -30,13 +30,13 @@ class ConfigRcJsonSchemaFileProvider : JsonSchemaFileProvider {
     }
 
     override fun getSchemaFile(): VirtualFile? {
-        ContinuePluginStartupActivity::class.java.getClassLoader().getResourceAsStream("continue_rc_schema.json")
+        ContinuePluginStartupActivity::class.java.getClassLoader().getResourceAsStream("cannassist_rc_schema.json")
             .use { `is` ->
                 if (`is` == null) {
-                    throw IOException("Resource not found: continue_rc_schema.json")
+                    throw IOException("Resource not found: cannassist_rc_schema.json")
                 }
                 val content = StreamUtil.readText(`is`, StandardCharsets.UTF_8)
-                val filepath = Paths.get(getContinueGlobalPath(), "continue_rc_schema.json").toString()
+                val filepath = Paths.get(getContinueGlobalPath(), "cannassist_rc_schema.json").toString()
                 File(filepath).writeText(content)
                 return LocalFileSystem.getInstance().findFileByPath(filepath)
             }

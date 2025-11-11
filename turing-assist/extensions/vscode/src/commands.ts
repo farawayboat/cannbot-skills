@@ -33,6 +33,10 @@ import { VsCodeIde } from "./VsCodeIde";
 
 import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
+// import {
+//   handleFileSelection,
+//   handleTextSelection
+// } from "./review/codeHandleSelection";
 import { ascendOperator } from "./utGen/handler";
 import { AscendOperatorView } from "./utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
@@ -42,7 +46,7 @@ let fullScreenPanel: vscode.WebviewPanel | undefined;
 function getFullScreenTab() {
   const tabs = vscode.window.tabGroups.all.flatMap((tabGroup) => tabGroup.tabs);
   return tabs.find((tab) =>
-    (tab.input as any)?.viewType?.endsWith("cann-assist.continueGUIView"),
+    (tab.input as any)?.viewType?.endsWith("cann-assist.GUIView"),
   );
 }
 
@@ -208,7 +212,7 @@ function focusGUI() {
     fullScreenPanel?.reveal();
   } else {
     // focus sidebar
-    vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+    vscode.commands.executeCommand("cann-assist.GUIView.focus");
     // vscode.commands.executeCommand("workbench.action.focusAuxiliaryBar");
   }
 }
@@ -413,7 +417,7 @@ const getCommandsMap: (
 
       addCodeToContextFromRange(range, sidebar.webviewProtocol, prompt);
 
-      vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+      vscode.commands.executeCommand("cann-assist.GUIView.focus");
     },
     // Passthrough for telemetry purposes
     "cann-assist.defaultQuickAction": async (args: QuickEditShowParams) => {
@@ -428,7 +432,7 @@ const getCommandsMap: (
 
       addCodeToContextFromRange(range, sidebar.webviewProtocol, prompt);
 
-      vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+      vscode.commands.executeCommand("cann-assist.GUIView.focus");
     },
     "cann-assist.customQuickActionStreamInlineEdit": async (
       prompt: string,
@@ -450,7 +454,7 @@ const getCommandsMap: (
     "cann-assist.docsReIndex": async () => {
       core.invoke("context/indexDocs", { reIndex: true });
     },
-    "cann-assist.focusContinueInput": async () => {
+    "cann-assist.focusCANNASSISTInput": async () => {
       const isContinueInputFocused = await sidebar.webviewProtocol.request(
         "isContinueInputFocused",
         undefined,
@@ -494,7 +498,7 @@ const getCommandsMap: (
         void addHighlightedCodeToContext(sidebar.webviewProtocol);
       }
     },
-    "cann-assist.focusContinueInputWithoutClear": async () => {
+    "cann-assist.focusCANNASSISTInputWithoutClear": async () => {
       const isContinueInputFocused = await sidebar.webviewProtocol.request(
         "isContinueInputFocused",
         undefined,
@@ -670,7 +674,7 @@ const getCommandsMap: (
 
       const terminalContents = await ide.getTerminalContents();
 
-      vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+      vscode.commands.executeCommand("cann-assist.GUIView.focus");
 
       sidebar.webviewProtocol?.request("userInput", {
         input: `I got the following error, can you please help explain how to fix it?\n\n${terminalContents.trim()}`,
@@ -686,7 +690,7 @@ const getCommandsMap: (
     "cann-assist.addModel": () => {
       captureCommandTelemetry("addModel");
 
-      vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+      vscode.commands.executeCommand("cann-assist.GUIView.focus");
       sidebar.webviewProtocol?.request("addModel", undefined);
     },
     "cann-assist.sendMainUserInput": (text: string) => {
@@ -726,7 +730,7 @@ const getCommandsMap: (
     "cann-assist.viewHistory": () => {
       vscode.commands.executeCommand("cann-assist.navigateTo", "/history", true);
     },
-    "cann-assist.focusContinueSessionId": async (
+    "cann-assist.focusCANNASSISTSessionId": async (
       sessionId: string | undefined,
     ) => {
       if (!sessionId) {
@@ -765,7 +769,7 @@ const getCommandsMap: (
 
       // Create the full screen panel
       let panel = vscode.window.createWebviewPanel(
-        "cann-assist.continueGUIView",
+        "cann-assist.GUIView",
         "CANN-ASSIST",
         vscode.ViewColumn.One,
         {
@@ -788,7 +792,7 @@ const getCommandsMap: (
         vscode.commands.executeCommand("cann-assist.newSession");
         if (sessionId) {
           vscode.commands.executeCommand(
-            "cann-assist.focusContinueSessionId",
+            "cann-assist.focusCANNASSISTSessionId",
             sessionId,
           );
         }
@@ -800,7 +804,7 @@ const getCommandsMap: (
       panel.onDidDispose(
         () => {
           sidebar.resetWebviewProtocolWebview();
-          vscode.commands.executeCommand("cann-assist.focusContinueInput");
+          vscode.commands.executeCommand("cann-assist.focusCANNASSISTInput");
         },
         null,
         extensionContext.subscriptions,
@@ -820,7 +824,7 @@ const getCommandsMap: (
         throw new Error("No files were selected");
       }
 
-      vscode.commands.executeCommand("cann-assist.continueGUIView.focus");
+      vscode.commands.executeCommand("cann-assist.GUIView.focus");
 
       for (const uri of uris) {
         // If it's a folder, add the entire folder contents recursively by using walkDir (to ignore ignored files)
@@ -977,7 +981,7 @@ const getCommandsMap: (
         } else if (selectedOption === "$(feedback) Give feedback") {
           vscode.commands.executeCommand("cann-assist.giveAutocompleteFeedback");
         } else if (selectedOption === "$(comment) Open chat (Cmd+L)") {
-          vscode.commands.executeCommand("cann-assist.focusContinueInput");
+          vscode.commands.executeCommand("cann-assist.focusCANNASSISTInput");
         } else if (
           selectedOption ===
           "$(screen-full) Open full screen chat (Cmd+K Cmd+M)"
@@ -1092,4 +1096,39 @@ export function registerAllCommands(
       vscode.commands.registerCommand(command, callback),
     );
   }
+
+  // // 文档生成
+  // const docsGenerationCommand = vscode.commands.registerCommand(
+  //   "cann-assist.docsGeneration", 
+  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
+  //     const editor = vscode.window.activeTextEditor;
+  //     if (fileUri && !editor) {
+  //       handleFileSelection(fileUri);
+  //     } else {
+  //       handleTextSelection();
+  //     }
+  // });
+
+  // // 代码检视
+  // const codeReviewCommand = vscode.commands.registerCommand(
+  //   "cann-assist.codeReview", 
+  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
+  //     const editor = vscode.window.activeTextEditor;
+  //     if (fileUri && !editor) {
+  //       handleFileSelection(fileUri);
+  //     } else {
+  //       handleTextSelection();
+  //     }
+  // });
+
+  // // 资料检查
+  // const dataCheckCommand = vscode.commands.registerCommand(
+  //   "cann-assist.dataCheck",
+  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
+  //     if (fileUri) {
+  //       handleFileSelection(fileUri);
+  //     } else {
+  //       handleTextSelection();
+  //     }
+  // });
 }

@@ -6,6 +6,7 @@ import { IdeMessengerContext } from "../../../../context/IdeMessenger";
 import { hasPassedFTL } from "../../../../util/freeTrial";
 import ContinueLogo from "../../../gui/ContinueLogo";
 import { useOnboardingCard } from "../../hooks";
+// import chatLogo from "../../../../../media/chatLogo.png";
 
 export default function MainTab({
   onRemainLocal,

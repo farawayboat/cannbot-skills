@@ -55,7 +55,7 @@ const ErrorPage: React.FC = () => {
       </Button>
 
       <p className="mb-0 mt-6 text-lg">
-        Report the issue on GitHub or Discord:
+        Report the issue on GitHub or Discord.
       </p>
 
       {/* <div className="flex space-x-4">

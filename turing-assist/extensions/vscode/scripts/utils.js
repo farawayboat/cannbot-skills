@@ -23,7 +23,7 @@ function copyConfigSchema() {
     "x-intellij-html-description":
       "<p>If set to <code>merge</code>, <code>.cannassistrc.json</code> will be applied on top of <code>config.json</code> (arrays and objects are merged). If set to <code>overwrite</code>, then every top-level property of <code>.cannassistrc.json</code> will overwrite that property from <code>config.json</code>.</p>",
   };
-  fs.writeFileSync("continue_rc_schema.json", JSON.stringify(schema, null, 2));
+  fs.writeFileSync("cannassist_rc_schema.json", JSON.stringify(schema, null, 2));
 
   // Copy config schemas to intellij
   fs.copyFileSync(
@@ -38,14 +38,14 @@ function copyConfigSchema() {
     ),
   );
   fs.copyFileSync(
-    "continue_rc_schema.json",
+    "cannassist_rc_schema.json",
     path.join(
       "..",
       "intellij",
       "src",
       "main",
       "resources",
-      "continue_rc_schema.json",
+      "cannassist_rc_schema.json",
     ),
   );
 }

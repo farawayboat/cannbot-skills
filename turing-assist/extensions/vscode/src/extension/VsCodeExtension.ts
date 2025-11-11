@@ -94,7 +94,7 @@ export class VsCodeExtension {
     // Sidebar
     context.subscriptions.push(
       vscode.window.registerWebviewViewProvider(
-        "cann-assist.continueGUIView",
+        "cann-assist.GUIView",
         this.sidebar,
         {
           webviewOptions: { retainContextWhenHidden: true },

@@ -31,8 +31,10 @@ import resolveEditorContent from "../../components/mainInput/resolveInput";
 import { TutorialCard } from "../../components/mainInput/TutorialCard";
 import AssistantSelect from "../../components/modelSelection/platform/AssistantSelect";
 import {
+  OnboardingCard,
   useOnboardingCard
 } from "../../components/OnboardingCard";
+import { PlatformOnboardingCard } from "../../components/OnboardingCard/platform/PlatformOnboardingCard";
 import PageHeader from "../../components/PageHeader";
 import StepContainer from "../../components/StepContainer";
 import AcceptRejectAllButtons from "../../components/StepContainer/AcceptRejectAllButtons";
@@ -584,7 +586,7 @@ export function Chat() {
 
           {history.length === 0 && (
             <>
-              {/* {onboardingCard.show && (
+              {onboardingCard.show && (
                 <div className="mx-2 mt-10">
                   {useHub ? (
                     <PlatformOnboardingCard isDialog={false} />
@@ -592,7 +594,7 @@ export function Chat() {
                     <OnboardingCard isDialog={false} />
                   )}
                 </div>
-              )} */}
+              )}
 
               {showTutorialCard !== false && !onboardingCard.show && (
                 <div className="flex w-full justify-center">

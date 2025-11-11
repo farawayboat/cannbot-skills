@@ -3,7 +3,7 @@
 	"models": [
 		{
 			"title": "DeepSeek-R1",
-			"model": "deepseek-chat",
+			"model": "deepseek-reasoner",
 			"provider": "openai",
 			"apiBase": "https://api.deepseek.com",
 			"apiKey": "sk-ede068a1fc054c5388cb123cf1abad11",

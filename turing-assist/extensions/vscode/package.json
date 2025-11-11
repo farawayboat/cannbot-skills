@@ -2,8 +2,11 @@
   "name": "cann-assist",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "0.2.3",
-  "repository": {},
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/ascend/ai_assistant.git"
+  },
   "extensionKind": [
     "workspace",
     "ui"
@@ -12,9 +15,9 @@
   "homepage": "",
   "qna": "",
   "license": "Apache-2.0",
-  "displayName": "CANN-ASSIST",
+  "displayName": "CANN-ASSIST-BETA",
   "pricing": "Free",
-  "description": "Customized model performance collection plugin based on continue tag v1.1.3-vscode",
+  "description": "AI assistant for CANN based on continue tag v1.1.3-vscode",
   "publisher": "CANN-PUB",
   "engines": {
     "vscode": "^1.70.0",
@@ -33,7 +36,7 @@
   ],
   "activationEvents": [
     "onStartupFinished",
-    "onView:continueGUIView"
+    "onView:GUIView"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -71,7 +74,7 @@
           "default": true,
           "markdownDescription": "CANN-ASSIST collects anonymous usage data, cleaned of PII, to help us improve the product for our users."
         },
-        "cann-assist.enableContinueForTeams": {
+        "cann-assist.enableCANNASSISTForTeams": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "Enable CANN-ASSIST for teams beta features. To sign in, click the gear icon to go to the settings page, and click Sign In."
@@ -125,12 +128,28 @@
     },
     "commands": [
       {
+        "command": "OptixChat.ascendOperator",
+        "title": "Ascend Operator（昇腾算子）"
+      },
+      {
         "command": "OptixChat.insertAscendOperatorCode",
         "title": "插入至源文件选中位置",
         "icon": {
           "dark": "./media/images/dark/insertCode.svg",
           "light": "./media/images/light/insertCode.svg"
         }
+      },
+      {
+        "command": "cann-assist.docsGeneration",
+        "title": "文档生成"
+      },
+      {
+        "command": "cann-assist.codeReview",
+        "title": "代码检视"
+      },
+      {
+        "command": "cann-assist.dataCheck",
+        "title": "资料检查"
       },
       {
         "command": "cann-assist.applyCodeFromChat",
@@ -170,13 +189,13 @@
         "group": "CANN-ASSIST"
       },
       {
-        "command": "cann-assist.focusContinueInput",
+        "command": "cann-assist.focusCANNASSISTInput",
         "category": "CANN-ASSIST",
         "title": "Add Highlighted Code to Context and Clear Chat",
         "group": "CANN-ASSIST"
       },
       {
-        "command": "cann-assist.focusContinueInputWithoutClear",
+        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
         "category": "CANN-ASSIST",
         "title": "Add Highlighted Code to Context",
         "group": "CANN-ASSIST"
@@ -307,7 +326,7 @@
         "group": "CANN-ASSIST"
       },
       {
-        "command": "cann-assist.focusContinueSessionId",
+        "command": "cann-assist.focusCANNASSISTSessionId",
         "category": "CANN-ASSIST",
         "title": "Focus CANN-ASSIST Chat",
         "group": "CANN-ASSIST"
@@ -315,12 +334,12 @@
     ],
     "keybindings": [
       {
-        "command": "cann-assist.focusContinueInput",
+        "command": "cann-assist.focusCANNASSISTInput",
         "mac": "cmd+l",
         "key": "ctrl+l"
       },
       {
-        "command": "cann-assist.focusContinueInputWithoutClear",
+        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
         "mac": "cmd+shift+l",
         "key": "ctrl+shift+l"
       },
@@ -406,21 +425,25 @@
     ],
     "submenus": [
       {
-        "id": "cann-assist.continueSubMenu",
+        "id": "cann-assist.CANNASSISTSubMenu",
         "label": "CANN-ASSIST"
       },
       {
         "id": "OptixChat.operator",
-        "label": "算子"
+        "label": "Operator（算子）"
+      },
+      {
+        "id": "cann-assist.cannSubMenu",
+        "label": "CANN-ASSIST"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "cann-assist.focusContinueInput"
+          "command": "cann-assist.focusCANNASSISTInput"
         },
         {
-          "command": "cann-assist.focusContinueInputWithoutClear"
+          "command": "cann-assist.focusCANNASSISTInputWithoutClear"
         },
         {
           "command": "cann-assist.debugTerminal"
@@ -432,13 +455,12 @@
           "command": "cann-assist.newSession"
         }
       ],
-      "editor/context": [
-        {
-          "submenu": "cann-assist.continueSubMenu",
-          "group": "0_acontinue"
-        }
-      ],
+      "editor/context": [],
       "OptixChat.operator": [
+        {
+          "command": "OptixChat.ascendOperator",
+          "group": "navigation"
+        },
         {
           "command": "OptixChat.insertAscendOperatorCode",
           "group": "navigation@1",
@@ -452,15 +474,25 @@
           "when": "cann-assist.streamingDiff"
         }
       ],
-      "cann-assist.continueSubMenu": [
+      "cann-assist.CANNASSISTSubMenu": [
         {
-          "command": "cann-assist.focusContinueInputWithoutClear",
+          "command": "cann-assist.focusCANNASSISTInputWithoutClear",
           "group": "CANN-ASSIST",
           "when": "editorHasSelection"
         },
         {
           "submenu": "OptixChat.operator",
           "group": "B_ut@1"
+        },
+        {
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai",
+          "when": "editorHasSelection && !editorReadonly"
+        },
+        {
+          "command": "cann-assist.dataCheck",
+          "group": "CANN-ASSIST_ai",
+          "when": "editorHasSelection && resourceExtname == '.md'"
         },
         {
           "command": "cann-assist.writeCommentsForCode",
@@ -494,43 +526,60 @@
           "group": "1_debug@1"
         }
       ],
+      "cann-assist.cannSubMenu": [
+        {
+          "command": "cann-assist.docsGeneration",
+          "group": "CANN-ASSIST_ai",
+          "when": "explorerResourceIsFolder || !explorerResourceIsFolder"
+        },
+        {
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai",
+          "when": "explorerResourceIsFolder || !explorerResourceIsFolder"
+        },
+        {
+          "command": "cann-assist.dataCheck",
+          "group": "CANN-ASSIST_ai",
+          "when": "explorerResourceIsFolder || (!explorerResourceIsFolder && resourceExtname == '.md')"
+        }
+      ],
       "view/title": [
         {
           "command": "cann-assist.newSession",
           "group": "navigation@1",
-          "when": "view == cann-assist.continueGUIView"
+          "when": "view == cann-assist.GUIView"
         },
         {
           "command": "cann-assist.viewHistory",
           "group": "navigation@2",
-          "when": "view == cann-assist.continueGUIView"
+          "when": "view == cann-assist.GUIView"
         },
         {
           "command": "cann-assist.toggleFullScreen",
           "group": "navigation@3",
-          "when": "view == cann-assist.continueGUIView"
+          "when": "view == cann-assist.GUIView"
         },
         {
           "command": "cann-assist.openConfigPage",
           "group": "navigation@4",
-          "when": "view == cann-assist.continueGUIView"
+          "when": "view == cann-assist.GUIView"
         },
         {
           "command": "cann-assist.openMorePage",
           "group": "navigation@6",
-          "when": "view == cann-assist.continueGUIView"
+          "when": "view == cann-assist.GUIView"
         }
       ],
       "editor/title": [
         {
           "command": "cann-assist.newSession",
           "group": "navigation@1",
-          "when": "activeWebviewPanelId == cann-assist.continueGUIView"
+          "when": "activeWebviewPanelId == cann-assist.GUIView"
         },
         {
           "command": "cann-assist.viewHistory",
           "group": "navigation@2",
-          "when": "activeWebviewPanelId == cann-assist.continueGUIView"
+          "when": "activeWebviewPanelId == cann-assist.GUIView"
         },
         {
           "when": "OptixChat.isAscendOperatorPreview",
@@ -548,17 +597,17 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "continue",
+          "id": "cann-assist",
           "title": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png"
         }
       ]
     },
     "views": {
-      "continue": [
+      "cann-assist": [
         {
           "type": "webview",
-          "id": "cann-assist.continueGUIView",
+          "id": "cann-assist.GUIView",
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible"
@@ -572,7 +621,7 @@
       },
       {
         "fileMatch": ".cannassistrc.json",
-        "url": "./continue_rc_schema.json"
+        "url": "./cannassist_rc_schema.json"
       }
     ]
   },
@@ -686,6 +735,7 @@
     "ncp": "^2.0.0",
     "node-fetch": "^3.3.2",
     "node-machine-id": "^1.1.12",
+    "openai": "^6.8.0",
     "posthog-node": "^3.6.3",
     "react-markdown": "^8.0.7",
     "react-redux": "^8.0.5",
