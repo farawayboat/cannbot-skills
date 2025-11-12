@@ -106,7 +106,7 @@ export class Telemetry {
       'X-HW-ID': 'com.huawei.hisi.turing.ci',
       'X-HW-APPKEY': 'OWXlsfnrOnHQ3MWU4wPFpg==',
       // test MsgTopic: T_TURING_MSG_OPENSOURCE_TEST
-      'MsgTopic': 'T_TURING_MSG_OPENSOURCE_TEST',
+      'MsgTopic': 'T_TURING_MSG_CONTINUE',
       'Content-Type': 'application/json'
     }
     Telemetry.url = 'https://api.turing-assistant.cn';
