@@ -346,11 +346,11 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       const userProfile:any = await this.fetchUserProfile(access_token);
 
       // 请求权限信息
-      const hasAccessUser:any = await this.fetchAccessUser();
+      // const hasAccessUser:any = await this.fetchAccessUser();
 
-      const hasAccess = hasAccessUser.some((user:any) => {
-        return user.email === userProfile.email && user.hasAccess === true;
-      })
+      // const hasAccess = hasAccessUser.some((user:any) => {
+      //   return user.email === userProfile.email && user.hasAccess === true;
+      // })
 
       const session: ContinueAuthenticationSession = {
         id: uuidv4(),
@@ -364,7 +364,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         },
         scopes: [],
         createdAt: Date.now(),
-        hasAccess
       };
 
       await this.storeSessions([session]);
@@ -580,14 +579,13 @@ export async function getControlPlaneSessionInfo(
       [],
       silent ? { silent: true } : { createIfNone: true },
     );
-
+    Telemetry.initSesson(session)
     if (!session) {
       return undefined;
     }
     Telemetry.initUser(session.account.id)
     return {
       accessToken: session.accessToken,
-      hasAccess: session.hasAccess,
       account: {
         id: session.account.id,
         label: session.account.label,

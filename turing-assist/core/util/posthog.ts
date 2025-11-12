@@ -21,6 +21,7 @@ export class Telemetry {
   static ideInfo: IdeInfo | undefined = undefined;
   static user: string = '';
   static enterAutoCompletions:boolean = false;
+  static session:any = {}
 
   static async capture(
     event: string,
@@ -105,7 +106,7 @@ export class Telemetry {
       'X-HW-ID': 'com.huawei.hisi.turing.ci',
       'X-HW-APPKEY': 'OWXlsfnrOnHQ3MWU4wPFpg==',
       // test MsgTopic: T_TURING_MSG_OPENSOURCE_TEST
-      'MsgTopic': 'T_TURING_MSG_CONTINUE',
+      'MsgTopic': 'T_TURING_MSG_OPENSOURCE_TEST',
       'Content-Type': 'application/json'
     }
     Telemetry.url = 'https://api.turing-assistant.cn';
@@ -113,6 +114,10 @@ export class Telemetry {
 
   static async initUser(user: any) {
      Telemetry.user = user || 'unknown';
+  }
+
+  static async initSesson(session:any) {
+    Telemetry.session = session
   }
 
   private static featureValueCache: Record<string, any> = {};
