@@ -4,11 +4,11 @@ import styled from "styled-components";
 import { CloseButton, defaultBorderRadius, vscInputBackground } from "../..";
 import { useAppSelector } from "../../../redux/hooks";
 import { getLocalStorage, setLocalStorage } from "../../../util/localStorage";
-import Alert from "../../gui/Alert";
+// import Alert from "../../gui/Alert";
 import { TabTitle } from "../components/OnboardingCardTabs";
 import { useOnboardingCard } from "../hooks";
-import OnboardingLocalTab from "../tabs/OnboardingLocalTab";
-import MainTab from "./tabs/main";
+// import OnboardingLocalTab from "../tabs/OnboardingLocalTab";
+// import MainTab from "./tabs/main";
 
 const StyledCard = styled.div`
   margin: auto;
@@ -45,7 +45,7 @@ export function PlatformOnboardingCard({ isDialog }: OnboardingCardProps) {
           <XMarkIcon className="mt-1.5 hidden h-5 w-5 hover:brightness-125 sm:flex" />
         </CloseButton>
       )}
-      <div className="content py-4">
+      {/* <div className="content py-4">
         <div className="flex h-full w-full items-center justify-center">
           {currentTab === "main" ? (
             <MainTab
@@ -68,7 +68,7 @@ export function PlatformOnboardingCard({ isDialog }: OnboardingCardProps) {
             </div>
           )}
         </div>
-      </div>
+      </div> */}
     </StyledCard>
   );
 }

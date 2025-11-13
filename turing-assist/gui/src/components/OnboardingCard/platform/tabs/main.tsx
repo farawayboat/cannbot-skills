@@ -63,25 +63,25 @@ export default function MainTab({
             <code>hub.continue.dev</code>
           </p>
 
-          <Button
+          {/* <Button
             onClick={onGetStarted}
             className="mt-4 grid w-full grid-flow-col items-center gap-2"
           >
             Get started
-          </Button>
+          </Button> */}
         </>
       ) : (
         <>
-          <p className="xs:w-3/4 w-full text-sm">
+          {/* <p className="xs:w-3/4 w-full text-sm">
             Log in to quickly build your first custom AI code assistant
-          </p>
+          </p> */}
 
-          <Button
+          {/* <Button
             onClick={onGetStarted}
             className="mt-4 grid w-full grid-flow-col items-center gap-2"
           >
             Get started
-          </Button>
+          </Button> */}
         </>
       )}
 
