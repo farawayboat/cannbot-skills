@@ -262,12 +262,6 @@ export function Chat() {
       ideMessenger.ide.showToast("error", "Please login first");
       return;
     }
-    
-    // 2. 已登录但无权限拦截
-    if (session.hasAccess === false) {
-      ideMessenger.ide.showToast("error", "You don't have permission");
-      return;
-    }
       if (defaultModel?.provider === "free-trial") {
         const newCount = incrementFreeTrialCount();
 
