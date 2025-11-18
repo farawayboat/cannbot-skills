@@ -3,6 +3,7 @@ import { ModelDescription } from "..";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_LANGUAGE_BANNED,
   UTGEN_CONFIG,
   defaultAutoCompleteOpts,
   setValue
@@ -32,6 +33,7 @@ export function getServerConfigJson() {
                 setValue(jsonData.utGenMaxTokens);
                 defaultAutoCompleteOpts.push(...jsonData.defaultAutoCompleteOpt)
                 DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
+                DEFAULT_LANGUAGE_BANNED.push(...jsonData.defaultLanguageBanned)
                 DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.tabAutocompleteModel as ModelDescription[]);
                 resolve();
             });

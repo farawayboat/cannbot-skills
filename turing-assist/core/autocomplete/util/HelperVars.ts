@@ -95,8 +95,8 @@ export class HelperVars {
 
     // Construct suffix
     const maxSuffixTokens = Math.min(
-      this.options.maxPromptTokens - countTokens(prunedPrefix, this.modelName),
-      this.options.maxSuffixPercentage * this.options.maxPromptTokens,
+      this.options.maxPromptTokens*0.9 - countTokens(prunedPrefix, this.modelName),
+      // this.options.maxSuffixPercentage * this.options.maxPromptTokens,
     );
     const prunedSuffix = pruneLinesFromBottom(
       this.fullSuffix,

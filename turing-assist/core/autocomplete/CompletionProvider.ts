@@ -1,4 +1,4 @@
-import { defaultAutoCompleteOpts } from "../../core/config/default.js";
+import { DEFAULT_LANGUAGE_BANNED, defaultAutoCompleteOpts } from "../../core/config/default.js";
 import { ConfigHandler } from "../config/ConfigHandler.js";
 import { TRIAL_FIM_MODEL } from "../config/onboarding.js";
 import { IDE, ILLM } from "../index.js";
@@ -157,7 +157,10 @@ export class CompletionProvider {
         llm.model,
         this.ide,
       );
-
+      // 直接判断并返回
+      if (DEFAULT_LANGUAGE_BANNED.includes(helper.lang.name)) {
+          return undefined;
+      }
       if (await shouldPrefilter(helper, this.ide)) {
         return undefined;
       }

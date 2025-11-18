@@ -22,7 +22,7 @@ import ContinueProxy from "../../llm/llms/stubs/ContinueProxy";
 import { getConfigJsonPath, getConfigYamlPath } from "../../util/paths";
 import { Telemetry } from "../../util/posthog";
 import { TTS } from "../../util/tts";
-import { defaultAutoCompleteOpts } from "../default";
+import { DEFAULT_LANGUAGE_BANNED, defaultAutoCompleteOpts } from "../default";
 import { loadContinueConfigFromJson } from "../load";
 import { migrateJsonSharedConfig } from "../migrateSharedConfig";
 import { rectifySelectedModelsFromGlobalContext } from "../selectedModels";
@@ -93,6 +93,13 @@ export default async function doLoadConfig(
       defaultAutoCompleteOpts.length = 0; // 清空数组
      }
      defaultAutoCompleteOpts.push(...newConfig.defaultAutoCompleteOpts);
+  }
+  // 更新语言禁用数组的修改
+   if (newConfig?.defaultLanguageBanned) {
+     if (DEFAULT_LANGUAGE_BANNED.length > 0) {
+      DEFAULT_LANGUAGE_BANNED.length = 0; // 清空数组
+     }
+     DEFAULT_LANGUAGE_BANNED.push(...newConfig.defaultLanguageBanned);
   }
     errors = result.errors;
     configLoadInterrupted = result.configLoadInterrupted;

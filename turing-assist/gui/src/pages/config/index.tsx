@@ -393,7 +393,7 @@ function ConfigPage() {
                     }
                     text="Show Session Tabs"
                   />
-                  <ToggleSwitch
+                  {/* <ToggleSwitch
                     isToggled={enterAutoCompletions}
                     onToggle={() =>
                       handleUpdate({
@@ -401,7 +401,7 @@ function ConfigPage() {
                       })
                     }
                     text="notOnly EnterAutoCompletions"
-                  />
+                  /> */}
                   <ToggleSwitch
                     isToggled={codeWrap}
                     onToggle={() =>

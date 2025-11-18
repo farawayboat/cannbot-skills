@@ -217,6 +217,20 @@ export const Dart = {
   endOfLine: [";"],
 };
 
+export const Txt = {
+  name: "Txt",
+  topLevelKeywords: ["enum"],
+  singleLineComment: "//",
+  endOfLine: [";"],
+};
+
+export const Xml = {
+  name: "Xml",
+  topLevelKeywords: ["enum"],
+  singleLineComment: "//",
+  endOfLine: [";"],
+};
+
 // Solidity
 export const Solidity = {
   name: "Solidity",
@@ -377,6 +391,8 @@ export const LANGUAGES: { [extension: string]: AutocompleteLanguageInfo } = {
   md: Markdown,
   lua: Lua,
   luau: Lua,
+  txt: Txt,
+  xml: Xml
 };
 
 export function languageForFilepath(fileUri: string): AutocompleteLanguageInfo {

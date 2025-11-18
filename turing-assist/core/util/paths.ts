@@ -10,6 +10,7 @@ import { IdeType, SerializedContinueConfig } from "../";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_LANGUAGE_BANNED,
   defaultAutoCompleteOpts,
   defaultConfig,
   defaultConfigJetBrains,
@@ -162,6 +163,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   let tam = configJson.tabAutocompleteModel;
   // 强制刷新utGenMaxTokens
   configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
+  // 强制刷新语言禁用黑名单
+  configJson.defaultLanguageBanned = [...DEFAULT_LANGUAGE_BANNED];
   // 强制刷新utGen
   configJson.utGen = UTGEN_CONFIG;
   // 强制刷新contextProvider

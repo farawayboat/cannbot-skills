@@ -119,11 +119,9 @@ export class ContinueCompletionProvider
      // 检查当前行是否只有空白字符（空格、制表符等）
     const currentLine = document.lineAt(position.line);
      // 默认只有enter的时候才触发自动补全
-    if (!Telemetry.enterAutoCompletions) {
       if (!/^\s*$/.test(currentLine.text)) {
         return null; 
       }
-    }
  
     const enableTabAutocomplete =
       getStatusBarStatus() === StatusBarStatus.Enabled;
