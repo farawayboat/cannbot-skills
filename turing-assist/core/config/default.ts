@@ -17,7 +17,11 @@ export const UTGEN_CONFIG = {} as {
 
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [];
 
-export const DEFAULT_LANGUAGE_BANNED: any = [];
+export let DEFAULT_LANGUAGE_BANNED: any = [];
+
+export function setDefaultLanguageBanned(value: any) {
+  DEFAULT_LANGUAGE_BANNED = value
+}
 
 export const defaultAutoCompleteOpts: any = [];
 
