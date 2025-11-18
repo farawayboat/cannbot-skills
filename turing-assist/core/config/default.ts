@@ -17,9 +17,9 @@ export const UTGEN_CONFIG = {} as {
 
 export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [];
 
-export const DEFAULT_LANGUAGE_BANNED:any = [];
+export const DEFAULT_LANGUAGE_BANNED: any = [];
 
-export const defaultAutoCompleteOpts:any = [];
+export const defaultAutoCompleteOpts: any = [];
 
 export const FREE_TRIAL_MODELS: ModelDescription[] = [
   {
@@ -108,7 +108,7 @@ export const defaultConfig: SerializedContinueConfig = {
   user: 'YOUR GITEE USER NAME',
   models: DEFAULT_CHAT_MODEL_CONFIGS,
   tabAutocompleteModel: DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
-  defaultLanguageBanned:DEFAULT_LANGUAGE_BANNED,
+  defaultLanguageBanned: DEFAULT_LANGUAGE_BANNED,
   defaultAutoCompleteOpts,
   contextProviders: defaultContextProvidersVsCode,
   slashCommands: defaultSlashCommandsVscode,

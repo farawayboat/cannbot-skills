@@ -1165,8 +1165,8 @@ export interface SerializedContinueConfig {
   embeddingsProvider?: EmbeddingsProviderDescription;
   tabAutocompleteModel?:  ModelDescription[];
   tabAutocompleteOptions?: Partial<TabAutocompleteOptions>;
-  defaultAutoCompleteOpts?:any;
-  defaultLanguageBanned?:any;
+  defaultAutoCompleteOpts?: any;
+  defaultLanguageBanned?: any;
   ui?: ContinueUIConfig;
   reranker?: RerankerDescription;
   experimental?: ExperimentalConfig;
@@ -1232,7 +1232,7 @@ export interface Config {
 export interface ContinueConfig {
   user?: string,
   utGen?: any;
-  defaultLanguageBanned?:any,
+  defaultLanguageBanned?: any,
   allowAnonymousTelemetry?: boolean;
   models: ILLM[];
   systemMessage?: string;
