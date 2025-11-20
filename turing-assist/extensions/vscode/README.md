@@ -41,7 +41,6 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 <!-- ![输入图片说明](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_login_step1.png) -->
 
 
-
 * 跳转至外部网站进行Gitee账户授权，并重定向回vscode完成登录\
 <img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_login_step3.png" alt="" width="100%">
 <!-- ![输入图片说明](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_login_step3.png) -->
@@ -49,17 +48,11 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 ### 2. 插件配置
 
 * 点击右上⻆⼩⻮轮后，选中打开 CANN-ASSIST 的配置⽂件\
-<img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step1.png" alt="" width="100%">
+<img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step1.png" alt="" width="55%">
 <!-- ![输入图片说明](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step1.png) -->
 
 
 * 不同VsCode版本打开配置文件的小齿轮位置不同，若无法找到，可直接在VsCode顶端搜索框中搜索“config.json”
-
-* 打开`config.json`文件后，将第二行的"user"字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚\
-<img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step3.png" alt="" width="75%">
-<!-- ![输入图片说明](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step3.png) -->
-
-* 完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，生效配置。
 
 ## 使用说明
 

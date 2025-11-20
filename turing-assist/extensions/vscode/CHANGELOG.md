@@ -12,3 +12,10 @@ CANN-ASSIST插件版本变更说明
 - 支持多文件引用
 - 支持Codebase能力
 
+
+## [0.0.3] - 2025-11-20
+### Changed
+
+- 行内续写能力下线
+- 排除json/txt/xml/yaml/md文件提供续写能力
+- 续写prompt优化，预测延时增加到1s

@@ -2,7 +2,7 @@
   "name": "cann-assist",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/ascend/ai_assistant.git"
@@ -138,18 +138,6 @@
           "dark": "./media/images/dark/insertCode.svg",
           "light": "./media/images/light/insertCode.svg"
         }
-      },
-      {
-        "command": "cann-assist.docsGeneration",
-        "title": "文档生成"
-      },
-      {
-        "command": "cann-assist.codeReview",
-        "title": "代码检视"
-      },
-      {
-        "command": "cann-assist.dataCheck",
-        "title": "资料检查"
       },
       {
         "command": "cann-assist.applyCodeFromChat",
@@ -431,10 +419,6 @@
       {
         "id": "OptixChat.operator",
         "label": "Operator（算子）"
-      },
-      {
-        "id": "cann-assist.cannSubMenu",
-        "label": "CANN-ASSIST"
       }
     ],
     "menus": {
@@ -485,16 +469,6 @@
           "group": "B_ut@1"
         },
         {
-          "command": "cann-assist.codeReview",
-          "group": "CANN-ASSIST_ai",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.dataCheck",
-          "group": "CANN-ASSIST_ai",
-          "when": "editorHasSelection && resourceExtname == '.md'"
-        },
-        {
           "command": "cann-assist.writeCommentsForCode",
           "group": "CANN-ASSIST",
           "when": "editorHasSelection && !editorReadonly"
@@ -524,23 +498,6 @@
         {
           "command": "cann-assist.selectFilesAsContext",
           "group": "1_debug@1"
-        }
-      ],
-      "cann-assist.cannSubMenu": [
-        {
-          "command": "cann-assist.docsGeneration",
-          "group": "CANN-ASSIST_ai",
-          "when": "explorerResourceIsFolder || !explorerResourceIsFolder"
-        },
-        {
-          "command": "cann-assist.codeReview",
-          "group": "CANN-ASSIST_ai",
-          "when": "explorerResourceIsFolder || !explorerResourceIsFolder"
-        },
-        {
-          "command": "cann-assist.dataCheck",
-          "group": "CANN-ASSIST_ai",
-          "when": "explorerResourceIsFolder || (!explorerResourceIsFolder && resourceExtname == '.md')"
         }
       ],
       "view/title": [
