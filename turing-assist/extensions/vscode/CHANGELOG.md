@@ -13,6 +13,12 @@ CANN-ASSIST插件版本变更说明
 - 支持Codebase能力
 
 
+## [0.0.2] - 2025-11-13
+### Added
+
+- AI assistant for CANN based on continue tag v1.1.3-vscode
+
+
 ## [0.0.3] - 2025-11-20
 ### Changed
 
