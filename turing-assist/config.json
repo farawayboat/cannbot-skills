@@ -1,66 +1,70 @@
 {
-	"user": "YOUR GITEE USER NAME",
-	"models": [
-		{
-			"title": "DeepSeek-R1",
-			"model": "deepseek-reasoner",
-			"provider": "openai",
-			"apiBase": "https://api.deepseek.com",
-			"apiKey": "sk-ede068a1fc054c5388cb123cf1abad11",
-			"contextLength": 8192
-		},
-		{
-			"title": "DeepSeek-V3",
-			"model": "DeepSeek-V3",
-			"provider": "openai",
-			"apiBase": "http://api.turing-assistant.cn/v1",
-			"apiKey": "None",
-			"contextLength": 8192,
-			"completionOptions": {
-				"maxTokens": 4096
-			}
-		}
-	],
-	"tabAutocompleteModel": [
-		{
-			"title": "DeepSeek-V3",
-			"model": "DeepSeek-V3",
-			"provider": "openai",
-			"apiBase": "http://api.turing-assistant.cn/v1",
-			"apiKey": "None",
-			"contextLength": 8192,
-			"completionOptions": {
-				"maxTokens": 4096,
-				"stream": true,
-				"temperature": 0.2,
-				"topP": 1,
-				"presencePenalty": 0,
-				"frequencyPenalty": 0
-			}
-		},
-		{
-			"apiKey": "None",
-			"contextLength": 16384,
-			"title": "aixcoder_7b_base",
-			"model": "aixcoder_7b_base",
-			"provider": "xAI",
-			"apiBase": "http://api.turing-assistant.cn:40038/v1",
-			"completionOptions": {
-				"maxTokens": 256,
-				"temperature": 0,
-				"stream": true,
-        "presencePenalty": 0.3,
-				"frequencyPenalty": 0.5
-			}
-		}
-	],
-  "defaultAutoCompleteOpts":[
+  "user": "YOUR GITEE USER NAME",
+  "models": [
     {
+      "title": "DeepSeek-R1",
+      "model": "deepseek-reasoner",
+      "provider": "openai",
+      "apiBase": "https://api.deepseek.com",
+      "apiKey": "sk-ede068a1fc054c5388cb123cf1abad11",
+      "contextLength": 8192
+    },
+    {
+      "title": "DeepSeek-V3",
+      "model": "deepseek-chat",
+      "provider": "openai",
+      "apiBase": "https://api.deepseek.com/beta",
+      "apiKey": "sk-ede068a1fc054c5388cb123cf1abad11",
+      "contextLength": 8192
+    }
+  ],
+  "tabAutocompleteModel": [
+    {
+      "apiKey": "None",
+      "contextLength": 16384,
+      "title": "seed-coder-8b",
+      "model": "seed-coder-8b",
+      "provider": "xAI",
+      "apiBase": "http://110.41.83.28:40037/v1",
+      "completionOptions": {
+        "maxTokens": 256,
+        "temperature": 0,
+        "stream": true,
+        "presencePenalty": 0.3,
+        "frequencyPenalty": 0.5
+      }
+    },
+    {
+      "apiKey": "None",
+      "contextLength": 16384,
+      "title": "aixcoder_7b_base",
+      "model": "aixcoder_7b_base",
+      "provider": "xAI",
+      "apiBase": "http://api.turing-assistant.cn:40038/v1",
+      "completionOptions": {
+        "maxTokens": 256,
+        "temperature": 0,
+        "stream": true,
+        "presencePenalty": 0.3,
+        "frequencyPenalty": 0.5
+      }
+    }
+  ],
+  "defaultLanguageBanned": [
+    "JSON",
+    "YAML",
+    "Markdown",
+    "Txt",
+    "Xml"
+  ],
+  "defaultAutoCompleteOpts": [
+    {
+      "model": "aixcoder_7b_base",
       "disable": false,
-      "maxPromptTokens": 1025,
-      "prefixPercentage": 0.3,
+      "maxPromptTokens": 8192,
+      "prefixPercentage": 0.6,
       "maxSuffixPercentage": 0.2,
-      "debounceDelay": 350,
+      "debounceDelay": 1000,
       "slidingWindowPrefixPercentage": 0.75,
       "slidingWindowSize": 500,
       "onlyMyCode": true,
@@ -72,62 +76,55 @@
       "experimental_includeRecentlyVisitedRanges": true,
       "experimental_includeRecentlyEditedRanges": true,
       "experimental_includeDiff": true
-}
+    },
+    {
+      "model": "seed-coder-8b",
+      "disable": false,
+      "maxPromptTokens": 16384,
+      "prefixPercentage": 0.6,
+      "maxSuffixPercentage": 0.2,
+      "debounceDelay": 1000,
+      "slidingWindowPrefixPercentage": 0.75,
+      "slidingWindowSize": 500,
+      "onlyMyCode": true,
+      "useRecentlyEdited": true,
+      "useImports": true,
+      "transform": true,
+      "showWhateverWeHaveAtXMs": 300,
+      "experimental_includeClipboard": true,
+      "experimental_includeRecentlyVisitedRanges": true,
+      "experimental_includeRecentlyEditedRanges": true,
+      "experimental_includeDiff": true
+    }
   ],
-	"contextProviders": [
-		{
-			"name": "code",
-			"params": {}
-		},
-		{
-			"name": "docs",
-			"params": {}
-		},
-		{
-			"name": "diff",
-			"params": {}
-		},
-		{
-			"name": "terminal",
-			"params": {}
-		},
-		{
-			"name": "problems",
-			"params": {}
-		},
-		{
-			"name": "folder",
-			"params": {}
-		},
-		{
-			"name": "codebase",
-			"params": {}
-		  }
-		],
-	"slashCommands": [
-		{
-			"name": "review",
-			"description": "Review the following code"
-		},
-		{
-			"name": "share",
-			"description": "Export the current chat session to markdown"
-		},
-		{
-			"name": "cmd",
-			"description": "Generate a shell command"
-		},
-		{
-			"name": "commit",
-			"description": "Generate a git commit message"
-		}
-	],
-	"utGenMaxTokens": 8192,
-	"data": [],
-	"utGen": [
-		{
-			"url": "http://api.turing-assistant.cn/v1/completions",
-			"model": "DeepSeek-V3"
-		}
-	]
+  "contextProviders": [
+    {
+      "name": "codebase",
+      "params": {}
+    }
+  ],
+  "slashCommands": [
+    {
+      "name": "review",
+      "description": "Review the following code"
+    },
+    {
+      "name": "share",
+      "description": "Export the current chat session to markdown"
+    },
+    {
+      "name": "cmd",
+      "description": "Generate a shell command"
+    },
+    {
+      "name": "commit",
+      "description": "Generate a git commit message"
+    }
+  ],
+  "utGenMaxTokens": 8192,
+  "data": [],
+  "utGen": {
+    "url": "http://api.turing-assistant.cn/v1/completions",
+    "model": "DeepSeek-V3"
+  }
 }
