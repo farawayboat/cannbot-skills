@@ -25,7 +25,7 @@
       "title": "seed-coder-8b",
       "model": "seed-coder-8b",
       "provider": "xAI",
-      "apiBase": "http://110.41.83.28:40037/v1",
+      "apiBase": "http://api.turing-assistant.cn:40037/v1",
       "completionOptions": {
         "maxTokens": 256,
         "temperature": 0,
