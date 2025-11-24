@@ -36,7 +36,7 @@
     },
     {
       "apiKey": "None",
-      "contextLength": 16384,
+      "contextLength": 8192,
       "title": "aixcoder_7b_base",
       "model": "aixcoder_7b_base",
       "provider": "xAI",
@@ -126,5 +126,17 @@
   "utGen": {
     "url": "http://api.turing-assistant.cn/v1/completions",
     "model": "DeepSeek-V3"
-  }
+  },
+  "aiCodeReviewModel": [
+		{
+			"url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+			"model": "deepseek-r1-distill-qwen-32b",
+			"apiKey": "sk-05f0ffb12f8e403ca7a13a3a73a3c261",
+			"prompt": {
+				"systemPrompt": "你是一位编程助手，你将获得一个代码，改代码内容以三重引号包围。请按以下步骤进行分析和检视：\n第一步：总结不定修改内容，说明其目的和影响；\n第二步：提供一系列步骤进行代码检视，包括需要关注的关键点；\n第三步：识别代码中的坏味道，指出问题所在的具体文件路径及代码段；\n第四步：改进有问题的代码段，确保代码的可读性、可维护性和鲁棒性。如果对重构不确定，请给出提示说明如何改进，避免给出错误的代码修改。",
+				"userQuesTempGenePrefix": "代码补丁：",
+				"promptTempGenePrefix": "指出以下代码存在哪些代码坏味道，并给予发现的问题重构下面的代码，通过重构提升代码的可读性、可维护性和鲁棒性，最后告诉我你改动了哪里："
+			}
+		}
+	]
 }
