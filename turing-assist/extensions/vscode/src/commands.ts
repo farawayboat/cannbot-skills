@@ -1,6 +1,4 @@
 /* eslint-disable @typescript-eslint/naming-convention */
-import * as os from "node:os";
-
 import { ContextMenuConfig, RangeInFileWithContents } from "core";
 import { CompletionProvider } from "core/autocomplete/CompletionProvider";
 import { ConfigHandler } from "core/config/ConfigHandler";
@@ -10,8 +8,14 @@ import { Core } from "core/core";
 import { walkDirAsync } from "core/indexing/walkDir";
 import { getConfigJsonPath, getDevDataFilePath } from "core/util/paths";
 import { Telemetry } from "core/util/posthog";
+import * as fs from "fs";
+import * as os from "node:os";
 import readLastLines from "read-last-lines";
 import * as vscode from "vscode";
+import { CultureUtil } from "../../vscode/src/docCheck/utils/cultureUtil";
+import { WeCodeExs } from "../../vscode/src/docCheck/utils/wecodeEx";
+import { callAliYunReview } from "../src/docCheck/reviews/callLLMToReview";
+import { handleFolderSelection } from "../src/docCheck/reviews/codeHandleSelection";
 
 import {
   StatusBarStatus,
@@ -37,8 +41,9 @@ import { startLocalOllama } from "core/util/ollamaHelper";
 //   handleFileSelection,
 //   handleTextSelection
 // } from "./review/codeHandleSelection";
-import { ascendOperator } from "./utGen/handler";
-import { AscendOperatorView } from "./utGen/view";
+import { DocCheck, MsgHandler } from "./docCheck/view";
+import { ascendOperator } from "./utGen/utGen/handler";
+import { AscendOperatorView } from "./utGen/utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
 
 let fullScreenPanel: vscode.WebviewPanel | undefined;
@@ -380,6 +385,25 @@ const getCommandsMap: (
       const defaultLine = await ascendOperator.getDefaultLine(activeEditor);
       new AscendOperatorView(column).createPanel(activeEditor.document.uri.fsPath, defaultLine);
     },
+    "OptixChat.docCheck": async () => {
+     if (!Telemetry.session) {
+        CultureUtil.log('未登录，请先登录使用！')
+        return
+      }
+       // 检查是否存在且有效的面板
+      const existingPanel = WeCodeExs.views.find(view => 
+        view.title === '文档检查' && 
+        view.visible !== false // 或者检查其他有效性标志
+      );
+    if (existingPanel) {
+        const panel = WeCodeExs.views[0]
+        MsgHandler.updateStaus(panel,'checkRule')
+        return;
+      }
+        // 创建新面板
+        new DocCheck(2,'checkRule').createPanel();
+    },
+
     "cann-assist.acceptDiff": async (newFileUri?: string, streamId?: string) =>
       processDiff(
         "accept",
@@ -1132,3 +1156,92 @@ export function registerAllCommands(
   //     }
   // });
 }
+
+  vscode.commands.registerCommand(
+    "OptixChat.Check", 
+    async (uri: vscode.Uri, selectedUris: vscode.Uri[]) => {
+      if(!Telemetry.session) {
+        CultureUtil.log('未登录，请先登录使用！')
+        return
+      }
+      const editor = vscode.window.activeTextEditor;
+
+      if (uri && (editor && editor.document.uri.toString() !== uri.toString())) {
+        const stat = await vscode.workspace.fs.stat(uri);
+
+        if (stat.type == 1) {
+          // 处理单个文件
+          const filePath = uri.fsPath;
+           const fileStream = fs.createReadStream(filePath);
+          try {
+            const result = await callAliYunReview(fileStream, []);;
+            if(result.code === 200) {
+              CultureUtil.log(`${filePath}文件已经发送检视`)
+              if(WeCodeExs.views.length !== 0) {
+                const panel = WeCodeExs.views[0]
+                MsgHandler.getCheckResults(panel);
+                 // 传递状态
+                MsgHandler.updateStaus(panel,'checkResult')
+              }else {
+                new DocCheck(2,'checkResult').createPanel()
+              }
+            }
+          } catch (error: any) {
+            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
+          }
+        } else if (stat.type === 2) {
+          handleFolderSelection(uri);  // 对文件夹中的所有文件进行处理
+        }
+      } else if (editor) {
+        const selection = editor.selection;
+
+        const document = editor.document;
+        const filePath = document.uri.fsPath;
+        
+        // 选中了部分代码
+        if (!selection.isEmpty) {
+            const lineRange = [
+          selection.start.line + 1,  // VSCode行号从0开始，接口需要从1开始
+          selection.end.line + 1
+        ];
+         const fileStream = fs.createReadStream(filePath);
+          try {
+            const result = await callAliYunReview(fileStream, lineRange);;
+            if(result.code === 200) {
+              CultureUtil.log(`${filePath}文件已经发送检视`)
+               if(WeCodeExs.views.length !== 0) {
+                const panel = WeCodeExs.views[0]
+                MsgHandler.getCheckResults(panel);
+                // 传递状态
+                MsgHandler.updateStaus(panel,'checkResult')
+              }else {
+                new DocCheck(2,'checkResult').createPanel()
+              }
+            }
+          } catch (error: any) {
+            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
+          }
+        } 
+        // 在任意位置右键
+        else {
+          const fileStream = fs.createReadStream(filePath);
+          try {
+            const result = await callAliYunReview(fileStream, []);
+            if(result.code === 200) {
+              CultureUtil.log(`${filePath}文件已经发送检视`)
+               if(WeCodeExs.views.length !== 0) {
+                const panel = WeCodeExs.views[0]
+                MsgHandler.getCheckResults(panel);
+                 // 传递状态
+                MsgHandler.updateStaus(panel,'checkResult')
+              } else {
+                new DocCheck(2,'checkResult').createPanel()
+              }
+            }
+          } catch (error: any) {
+            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
+          }
+        }
+      }
+    }
+  );

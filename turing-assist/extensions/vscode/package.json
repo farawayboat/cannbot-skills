@@ -132,6 +132,23 @@
         "title": "Ascend Operator（昇腾算子）"
       },
       {
+        "command": "OptixChat.docCheck",
+        "title": "查看检查规则"
+      },
+  
+      {
+        "command": "OptixChat.Check",
+        "title": "创建文档检查"
+      },
+        {
+        "command": "OptixChat.utWorkflow",
+        "title": "ut任务下发"
+      },
+        {
+        "command": "OptixChat.searchUtWorkflow",
+        "title": "查看ut任务"
+      },
+      {
         "command": "OptixChat.insertAscendOperatorCode",
         "title": "插入至源文件选中位置",
         "icon": {
@@ -411,7 +428,7 @@
         "key": "alt+a"
       }
     ],
-    "submenus": [
+    "submenus": [ 
       {
         "id": "cann-assist.CANNASSISTSubMenu",
         "label": "CANN-ASSIST"
@@ -419,6 +436,18 @@
       {
         "id": "OptixChat.operator",
         "label": "Operator（算子）"
+      },
+      {
+        "id": "OptixChat.docChecks",
+        "label": "文档检查"
+      },
+       {
+        "id": "OptixChat.utWorkflow",
+        "label": "创建ut(workflow)"
+      },
+      {
+        "id": "cann-assist.cannSubMenu",
+        "label": "CANN-ASSIST"
       }
     ],
     "menus": {
@@ -439,7 +468,10 @@
           "command": "cann-assist.newSession"
         }
       ],
-      "editor/context": [],
+      "editor/context": [{
+        "submenu": "cann-assist.CANNASSISTSubMenu",
+        "group": "0_acontinue"
+      }],
       "OptixChat.operator": [
         {
           "command": "OptixChat.ascendOperator",
@@ -449,6 +481,26 @@
           "command": "OptixChat.insertAscendOperatorCode",
           "group": "navigation@1",
           "when": "OptixChat.isAscendOperatorPreview"
+        }
+      ],
+      "OptixChat.docChecks":[
+         {
+          "command": "OptixChat.docCheck",
+          "group": "navigation"
+        },
+           {
+          "command": "OptixChat.Check",
+          "group": "navigation"
+        }
+      ],
+       "OptixChat.utWorkflow":[
+         {
+          "command": "OptixChat.utWorkflow",
+          "group": "navigation"
+        },
+           {
+          "command": "OptixChat.searchUtWorkflow",
+          "group": "navigation"
         }
       ],
       "editor/title/run": [
@@ -467,6 +519,24 @@
         {
           "submenu": "OptixChat.operator",
           "group": "B_ut@1"
+        },
+        {
+          "submenu": "OptixChat.docChecks",
+          "group": "B_ut@1"
+        },
+        {
+          "submenu": "OptixChat.utWorkflow",
+          "group": "B_ut@1"
+        },
+        {
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai",
+          "when": "editorHasSelection && !editorReadonly"
+        },
+        {
+          "command": "cann-assist.dataCheck",
+          "group": "CANN-ASSIST_ai",
+          "when": "editorHasSelection && resourceExtname == '.md'"
         },
         {
           "command": "cann-assist.writeCommentsForCode",
@@ -498,6 +568,20 @@
         {
           "command": "cann-assist.selectFilesAsContext",
           "group": "1_debug@1"
+        },
+        {
+          "submenu": "cann-assist.cannSubMenu",
+          "group": "1_debug@2"
+        }
+      ],
+      "cann-assist.cannSubMenu": [
+        {
+          "command": "OptixChat.Check",
+          "group": "CANN-ASSIST_ai"
+        },
+        {
+          "command": "OptixChat.utWorkflow",
+          "group": "CANN-ASSIST_ai"
         }
       ],
       "view/title": [
