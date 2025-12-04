@@ -10,6 +10,7 @@ import { IdeType, SerializedContinueConfig } from "../";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_CODE_REVIEW_MODEL_CONFIG,
   DEFAULT_LANGUAGE_BANNED,
   defaultAutoCompleteOpts,
   defaultConfig,
@@ -169,6 +170,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.utGen = UTGEN_CONFIG;
   // 强制刷新contextProvider
   configJson.contextProviders = defaultContextProvidersVsCode;
+  // 强制刷新代码检视模型接口
+  configJson.codeReviewModel = DEFAULT_CODE_REVIEW_MODEL_CONFIG;
 
   if (Array.isArray(tam)) {
     for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {

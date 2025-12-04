@@ -14,8 +14,8 @@ import readLastLines from "read-last-lines";
 import * as vscode from "vscode";
 import { CultureUtil } from "../../vscode/src/docCheck/utils/cultureUtil";
 import { WeCodeExs } from "../../vscode/src/docCheck/utils/wecodeEx";
-import { callAliYunReview } from "../src/docCheck/reviews/callLLMToReview";
 import { handleFolderSelection } from "../src/docCheck/reviews/codeHandleSelection";
+import { callAliYunReview } from "./docCheck/reviews/callLLMToCheck";
 
 import {
   StatusBarStatus,
@@ -37,13 +37,10 @@ import { VsCodeIde } from "./VsCodeIde";
 
 import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
-// import {
-//   handleFileSelection,
-//   handleTextSelection
-// } from "./review/codeHandleSelection";
+import { HandleModeSet } from "./codeReview/handleModeSet";
 import { DocCheck, MsgHandler } from "./docCheck/view";
-import { ascendOperator } from "./utGen/utGen/handler";
-import { AscendOperatorView } from "./utGen/utGen/view";
+import { ascendOperator } from "./utGen/handler";
+import { AscendOperatorView } from "./utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
 
 let fullScreenPanel: vscode.WebviewPanel | undefined;
@@ -1121,41 +1118,23 @@ export function registerAllCommands(
     );
   }
 
-  // // 文档生成
-  // const docsGenerationCommand = vscode.commands.registerCommand(
-  //   "cann-assist.docsGeneration", 
-  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
-  //     const editor = vscode.window.activeTextEditor;
-  //     if (fileUri && !editor) {
-  //       handleFileSelection(fileUri);
-  //     } else {
-  //       handleTextSelection();
-  //     }
-  // });
+  // 代码检视
+  const codeReviewCommand = vscode.commands.registerCommand(
+    "cann-assist.codeReview", 
+    async (uri: vscode.Uri) => {
+      const editor = vscode.window.activeTextEditor;
+      HandleModeSet.codeReview(uri, editor);
+    }
+  );
 
-  // // 代码检视
-  // const codeReviewCommand = vscode.commands.registerCommand(
-  //   "cann-assist.codeReview", 
-  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
-  //     const editor = vscode.window.activeTextEditor;
-  //     if (fileUri && !editor) {
-  //       handleFileSelection(fileUri);
-  //     } else {
-  //       handleTextSelection();
-  //     }
-  // });
-
-  // // 资料检查
-  // const dataCheckCommand = vscode.commands.registerCommand(
-  //   "cann-assist.dataCheck",
-  //   (fileUri: vscode.Uri, selectedUris: vscode.Uri[]) => {
-  //     if (fileUri) {
-  //       handleFileSelection(fileUri);
-  //     } else {
-  //       handleTextSelection();
-  //     }
-  // });
-}
+  // 文档生成
+  const docsGenCommand = vscode.commands.registerCommand(
+    "cann-assist.docsGeneration", 
+    async (uri: vscode.Uri) => {
+      const editor = vscode.window.activeTextEditor;
+      HandleModeSet.docsGen(uri, editor);
+    }
+  );
 
   vscode.commands.registerCommand(
     "OptixChat.Check", 
@@ -1165,22 +1144,66 @@ export function registerAllCommands(
         return
       }
       const editor = vscode.window.activeTextEditor;
-
-      if (uri && (editor && editor.document.uri.toString() !== uri.toString())) {
-        const stat = await vscode.workspace.fs.stat(uri);
-
-        if (stat.type == 1) {
-          // 处理单个文件
+      const stat = fs.statSync(uri.fsPath);
+      if (stat.isFile()) {
+        if (editor && editor.document.uri.toString() === uri.toString()) {
+          const selection = editor.selection;
+          const document = editor.document;
+          const filePath = document.uri.fsPath;
+          
+          // 选中了部分代码
+          if (!selection.isEmpty) {
+            const lineRange = [
+              selection.start.line + 1,  // VSCode行号从0开始，接口需要从1开始
+              selection.end.line + 1
+            ];
+            const fileStream = fs.createReadStream(filePath);
+            try {
+              const result = await callAliYunReview(fileStream, lineRange);;
+              if(result.code === 200) {
+                CultureUtil.log(`${filePath}文档检查任务已创建...`)
+                  if(WeCodeExs.views.length !== 0) {
+                  const panel = WeCodeExs.views[0]
+                  MsgHandler.getCheckResults(panel);
+                  // 传递状态
+                  MsgHandler.updateStaus(panel,'checkResult')
+                }else {
+                  new DocCheck(2,'checkResult').createPanel()
+                }
+              }
+            } catch (error: any) {
+              vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
+            }
+          } else {
+            const fileStream = fs.createReadStream(filePath);
+            try {
+              const result = await callAliYunReview(fileStream, []);
+              if(result.code === 200) {
+                CultureUtil.log(`${filePath}文档检查任务已创建...`)
+                  if(WeCodeExs.views.length !== 0) {
+                  const panel = WeCodeExs.views[0]
+                  MsgHandler.getCheckResults(panel);
+                    // 传递状态
+                  MsgHandler.updateStaus(panel,'checkResult')
+                } else {
+                  new DocCheck(2,'checkResult').createPanel()
+                }
+              }
+            } catch (error: any) {
+              vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
+            }
+          }
+        } else {  // 单个文件
           const filePath = uri.fsPath;
-           const fileStream = fs.createReadStream(filePath);
+          const fileStream = fs.createReadStream(filePath);
           try {
             const result = await callAliYunReview(fileStream, []);;
             if(result.code === 200) {
-              CultureUtil.log(`${filePath}文件已经发送检视`)
+              CultureUtil.log(`${filePath}文档检查任务已创建...`)
               if(WeCodeExs.views.length !== 0) {
                 const panel = WeCodeExs.views[0]
                 MsgHandler.getCheckResults(panel);
-                 // 传递状态
+                  // 传递状态
                 MsgHandler.updateStaus(panel,'checkResult')
               }else {
                 new DocCheck(2,'checkResult').createPanel()
@@ -1189,59 +1212,10 @@ export function registerAllCommands(
           } catch (error: any) {
             vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
           }
-        } else if (stat.type === 2) {
-          handleFolderSelection(uri);  // 对文件夹中的所有文件进行处理
         }
-      } else if (editor) {
-        const selection = editor.selection;
-
-        const document = editor.document;
-        const filePath = document.uri.fsPath;
-        
-        // 选中了部分代码
-        if (!selection.isEmpty) {
-            const lineRange = [
-          selection.start.line + 1,  // VSCode行号从0开始，接口需要从1开始
-          selection.end.line + 1
-        ];
-         const fileStream = fs.createReadStream(filePath);
-          try {
-            const result = await callAliYunReview(fileStream, lineRange);;
-            if(result.code === 200) {
-              CultureUtil.log(`${filePath}文件已经发送检视`)
-               if(WeCodeExs.views.length !== 0) {
-                const panel = WeCodeExs.views[0]
-                MsgHandler.getCheckResults(panel);
-                // 传递状态
-                MsgHandler.updateStaus(panel,'checkResult')
-              }else {
-                new DocCheck(2,'checkResult').createPanel()
-              }
-            }
-          } catch (error: any) {
-            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
-          }
-        } 
-        // 在任意位置右键
-        else {
-          const fileStream = fs.createReadStream(filePath);
-          try {
-            const result = await callAliYunReview(fileStream, []);
-            if(result.code === 200) {
-              CultureUtil.log(`${filePath}文件已经发送检视`)
-               if(WeCodeExs.views.length !== 0) {
-                const panel = WeCodeExs.views[0]
-                MsgHandler.getCheckResults(panel);
-                 // 传递状态
-                MsgHandler.updateStaus(panel,'checkResult')
-              } else {
-                new DocCheck(2,'checkResult').createPanel()
-              }
-            }
-          } catch (error: any) {
-            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
-          }
-        }
+      } else {
+        handleFolderSelection(uri);  // 对文件夹中的所有文件进行处理
       }
     }
   );
+}

@@ -17,7 +17,7 @@ export async function callAliYunReview(fileStream: any, lineRange: any) {
         headers: {
           ...formData.getHeaders(),
         },
-        timeout: 1000, // 添加超时设置
+        timeout: 5000, // 添加超时设置
       }
     );
     

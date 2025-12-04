@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import * as path from 'path';
 import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
+import { ContextHandlers, WeCodeExs } from "./docCheck/utils/wecodeEx";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
 
@@ -23,6 +24,7 @@ export async function activate(context: vscode.ExtensionContext) {
   await getServerConfigJson();
   setNecessaryConfigJson();
   WeCodeEx.InitWeCode(context);
+  WeCodeExs.InitWeCode(context);
   vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
     if (!editor) {
       return;
@@ -32,6 +34,7 @@ export async function activate(context: vscode.ExtensionContext) {
     const inAscendOptPreviewDir = fsPath.includes(path.join('ascend', 'preview'));
     const isAscendOptPreview = inAscendOptPreviewDir && ['.cc', '.cpp', '.c', '.cxx'].includes(ext);
     ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
+    ContextHandlers.setContext('OptixChat.docCheck', isAscendOptPreview);
   });
 
   return dynamicImportAndActivate(context).catch((e) => {

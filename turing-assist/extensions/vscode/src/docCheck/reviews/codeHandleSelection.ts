@@ -4,8 +4,8 @@ import * as vscode from "vscode";
 import { WeCodeExs } from "../../docCheck/utils/wecodeEx";
 import { DocCheck, MsgHandler } from "../../docCheck/view";
 
-import { callAliYunReview } from "../reviews/callLLMToReview";
 import { CultureUtil } from "../utils/cultureUtil";
+import { callAliYunReview } from "./callLLMToCheck";
 const EXCLUDE = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'target']);
 const MAX_DEPTH = 20;
 
@@ -40,7 +40,7 @@ async function traverseToReview(root: string) {
           try {
             const result = await callAliYunReview(fileStream, []);
             if (result.code === 200) {
-              CultureUtil.log(`${filePath}文件已经发送检视`)
+              CultureUtil.log(`${filePath}文档检查任务已创建...`)
             }
           } catch (error: any) {
             vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);

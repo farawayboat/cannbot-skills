@@ -135,18 +135,25 @@
         "command": "OptixChat.docCheck",
         "title": "查看检查规则"
       },
-  
       {
         "command": "OptixChat.Check",
         "title": "创建文档检查"
       },
-        {
+      {
         "command": "OptixChat.utWorkflow",
-        "title": "ut任务下发"
+        "title": "UT任务下发"
       },
-        {
+      {
         "command": "OptixChat.searchUtWorkflow",
-        "title": "查看ut任务"
+        "title": "查看UT任务"
+      },
+      {
+        "command": "cann-assist.codeReview",
+        "title": "代码检视"
+      },
+      {
+        "command": "cann-assist.docsGeneration",
+        "title": "文档生成"
       },
       {
         "command": "OptixChat.insertAscendOperatorCode",
@@ -197,12 +204,6 @@
         "command": "cann-assist.focusCANNASSISTInput",
         "category": "CANN-ASSIST",
         "title": "Add Highlighted Code to Context and Clear Chat",
-        "group": "CANN-ASSIST"
-      },
-      {
-        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
-        "category": "CANN-ASSIST",
-        "title": "Add Highlighted Code to Context",
         "group": "CANN-ASSIST"
       },
       {
@@ -274,30 +275,6 @@
         "category": "CANN-ASSIST",
         "title": "More",
         "icon": "$(ellipsis)",
-        "group": "CANN-ASSIST"
-      },
-      {
-        "command": "cann-assist.writeCommentsForCode",
-        "category": "CANN-ASSIST",
-        "title": "Write Comments for this Code",
-        "group": "CANN-ASSIST"
-      },
-      {
-        "command": "cann-assist.writeDocstringForCode",
-        "category": "CANN-ASSIST",
-        "title": "Write a Docstring for this Code",
-        "group": "CANN-ASSIST"
-      },
-      {
-        "command": "cann-assist.fixCode",
-        "category": "CANN-ASSIST",
-        "title": "Fix this Code",
-        "group": "CANN-ASSIST"
-      },
-      {
-        "command": "cann-assist.optimizeCode",
-        "category": "CANN-ASSIST",
-        "title": "Optimize this Code",
         "group": "CANN-ASSIST"
       },
       {
@@ -441,9 +418,13 @@
         "id": "OptixChat.docChecks",
         "label": "文档检查"
       },
-       {
+      {
         "id": "OptixChat.utWorkflow",
-        "label": "创建ut(workflow)"
+        "label": "UT生成"
+      },
+      {
+        "id": "cann-assist.docAssist",
+        "label": "文档辅助"
       },
       {
         "id": "cann-assist.cannSubMenu",
@@ -468,10 +449,12 @@
           "command": "cann-assist.newSession"
         }
       ],
-      "editor/context": [{
-        "submenu": "cann-assist.CANNASSISTSubMenu",
-        "group": "0_acontinue"
-      }],
+      "editor/context": [
+        {
+          "submenu": "cann-assist.CANNASSISTSubMenu",
+          "group": "0_acontinue"
+        }
+      ],
       "OptixChat.operator": [
         {
           "command": "OptixChat.ascendOperator",
@@ -517,26 +500,16 @@
           "when": "editorHasSelection"
         },
         {
-          "submenu": "OptixChat.operator",
-          "group": "B_ut@1"
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai@1"
         },
         {
-          "submenu": "OptixChat.docChecks",
-          "group": "B_ut@1"
+          "submenu": "cann-assist.docAssist",
+          "group": "CANN-ASSIST_ai@2"
         },
         {
           "submenu": "OptixChat.utWorkflow",
-          "group": "B_ut@1"
-        },
-        {
-          "command": "cann-assist.codeReview",
-          "group": "CANN-ASSIST_ai",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.dataCheck",
-          "group": "CANN-ASSIST_ai",
-          "when": "editorHasSelection && resourceExtname == '.md'"
+          "group": "CANN-ASSIST_ai@3"
         },
         {
           "command": "cann-assist.writeCommentsForCode",
@@ -564,6 +537,16 @@
           "when": "editorHasSelection && editorLangId == 'markdown' && !editorReadonly"
         }
       ],
+      "cann-assist.docAssist": [
+        {
+          "command": "cann-assist.docsGeneration",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "submenu": "OptixChat.docChecks",
+          "group": "CANN-ASSIST_ai@2"
+        }
+      ],
       "explorer/context": [
         {
           "command": "cann-assist.selectFilesAsContext",
@@ -576,12 +559,16 @@
       ],
       "cann-assist.cannSubMenu": [
         {
-          "command": "OptixChat.Check",
-          "group": "CANN-ASSIST_ai"
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "submenu": "cann-assist.docAssist",
+          "group": "CANN-ASSIST_ai@2"
         },
         {
           "command": "OptixChat.utWorkflow",
-          "group": "CANN-ASSIST_ai"
+          "group": "CANN-ASSIST_ai@3"
         }
       ],
       "view/title": [

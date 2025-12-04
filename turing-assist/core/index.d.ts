@@ -1145,6 +1145,12 @@ export interface AnalyticsConfig {
   clientKey?: string;
 }
 
+interface ModelConfig {
+  url: string;
+  model: string;
+  apiKey: string;
+}
+
 // config.json
 export interface SerializedContinueConfig {
   user?: string;
@@ -1173,6 +1179,7 @@ export interface SerializedContinueConfig {
   analytics?: AnalyticsConfig;
   docs?: SiteIndexingConfig[];
   data?: DataDestination[];
+  codeReviewModel?: ModelConfig;
 }
 
 export type ConfigMergeType = "merge" | "overwrite";

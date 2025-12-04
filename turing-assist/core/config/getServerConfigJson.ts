@@ -1,12 +1,12 @@
 import request from "request";
 import { ModelDescription } from "..";
 import {
-  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
-  DEFAULT_CHAT_MODEL_CONFIGS,
-  DEFAULT_LANGUAGE_BANNED,
-  UTGEN_CONFIG,
-  defaultAutoCompleteOpts,
-  setValue
+    DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+    DEFAULT_CHAT_MODEL_CONFIGS,
+    DEFAULT_LANGUAGE_BANNED,
+    UTGEN_CONFIG,
+    defaultAutoCompleteOpts,
+    setValue
 } from "./default";
 
 
@@ -35,6 +35,9 @@ export function getServerConfigJson() {
                 DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
                 DEFAULT_LANGUAGE_BANNED.push(...jsonData.defaultLanguageBanned)
                 DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.tabAutocompleteModel as ModelDescription[]);
+                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.url = jsonData.codeReviewModel[0].url;
+                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.model = jsonData.codeReviewModel[0].model;
+                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey = jsonData.codeReviewModel[0].apiKey;
                 resolve();
             });
         } catch (error: any) {
