@@ -97,7 +97,7 @@ export class OperatorScanner {
     } catch (error) {
       const err = error as NodeJS.ErrnoException;
       if (err.code !== 'EACCES' && err.code !== 'EPERM') {
-        // 静默处理或记录日志
+        console.error("扫描文件错误：", err.message);
       }
     }
   }
@@ -106,7 +106,7 @@ export class OperatorScanner {
     try {
       const entries = await fs.readdir(dir);
       return signature.every(sig => entries.includes(sig));
-    } catch {
+    } catch(e: any) {
       return false;
     }
   }
@@ -123,8 +123,8 @@ export class OperatorScanner {
         count: operators.length
       };
       await fs.writeFile(this.cacheFile, JSON.stringify(result, null, 2), 'utf-8');
-    } catch {
-      // 静默处理
+    } catch(e: any) {
+      console.debug('保存扫描结果错误:', e.message);
     }
   }
 
@@ -136,7 +136,8 @@ export class OperatorScanner {
       const content = await fs.readFile(this.cacheFile, 'utf-8');
       const data = JSON.parse(content) as ScanResult;
       return data.operators || [];
-    } catch {
+    } catch(e: any) {
+      console.debug('加载缓存扫描结果错误:', e.message);
       return [];
     }
   }
