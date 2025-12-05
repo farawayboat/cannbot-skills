@@ -127,11 +127,14 @@
     "url": "http://api.turing-assistant.cn/v1/completions",
     "model": "DeepSeek-V3"
   },
-  "codeReviewModel": [
-		{
-      "url": "https://api.deepseek.com",
-      "model": "deepseek-reasoner",
-      "apiKey": "sk-ede068a1fc054c5388cb123cf1abad11"
-		}
-	]
+  "codeReviewModel": {
+    "url": "https://api.deepseek.com",
+    "model": "deepseek-reasoner",
+    "apiKey": "sk-ede068a1fc054c5388cb123cf1abad11"
+  },
+  "docGenerateModel": {
+    "url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-flash",
+    "apiKey": "sk-05f0ffb12f8e403ca7a13a3a73a3c261"
+  }
 }

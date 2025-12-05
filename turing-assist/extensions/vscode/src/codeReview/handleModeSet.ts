@@ -1,8 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
+import { execDocsGen } from "../docGenerate/docGenerate";
 import { callReviewService } from "./callReviewService";
-import { execDocsGen } from "./execDocsGen";
 import { folderReview } from "./reviewTraverse";
 import { logger } from "./utils/reviewOutputLogger";
 
@@ -11,7 +11,6 @@ export class HandleModeSet {
     protected uri: vscode.Uri | undefined;
     protected editor: vscode.TextEditor | undefined;
     constructor(uri: vscode.Uri, editor: vscode.TextEditor | undefined) {
-        
         this.uri = uri;
         this.editor = editor;
     }

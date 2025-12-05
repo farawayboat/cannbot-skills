@@ -135,6 +135,13 @@ export const defaultConfigJetBrains: SerializedContinueConfig = {
 //   model?: string,
 //   apiKey?: string
 // };
+
+// export const DEFAULT_DOC_GENERATE_MODEL_CONFIG: ModelConfig = {
+//   url?: string,
+//   model?: string,
+//   apiKey?: string
+// };
+
 export const DEFAULT_CODE_REVIEW_MODEL_CONFIG: ModelConfig = {
   url: "https://api.deepseek.com",
   model: "deepseek-reasoner",
@@ -144,5 +151,11 @@ export const DEFAULT_CODE_REVIEW_MODEL_CONFIG: ModelConfig = {
 export const DEFAULT_CODE_REVIEW_MODEL_CONFIG_: ModelConfig = {
   url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
   model: "deepseek-r1-distill-qwen-32b",
+  apiKey: "sk-05f0ffb12f8e403ca7a13a3a73a3c261"
+};
+
+export const DEFAULT_DOC_GENERATE_MODEL_CONFIG: ModelConfig = {
+  url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  model: "qwen-flash",
   apiKey: "sk-05f0ffb12f8e403ca7a13a3a73a3c261"
 };

@@ -38,6 +38,9 @@ export function getServerConfigJson() {
                 // DEFAULT_CODE_REVIEW_MODEL_CONFIG.url = jsonData.codeReviewModel[0].url;
                 // DEFAULT_CODE_REVIEW_MODEL_CONFIG.model = jsonData.codeReviewModel[0].model;
                 // DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey = jsonData.codeReviewModel[0].apiKey;
+                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.url = jsonData.docGenerateModel[0].url;
+                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.model = jsonData.docGenerateModel[0].model;
+                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = jsonData.docGenerateModel[0].apiKey;
                 resolve();
             });
         } catch (error: any) {

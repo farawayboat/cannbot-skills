@@ -437,9 +437,6 @@
           "command": "cann-assist.focusCANNASSISTInput"
         },
         {
-          "command": "cann-assist.focusCANNASSISTInputWithoutClear"
-        },
-        {
           "command": "cann-assist.debugTerminal"
         },
         {
@@ -495,11 +492,6 @@
       ],
       "cann-assist.CANNASSISTSubMenu": [
         {
-          "command": "cann-assist.focusCANNASSISTInputWithoutClear",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection"
-        },
-        {
           "command": "cann-assist.codeReview",
           "group": "CANN-ASSIST_ai@1"
         },
@@ -510,31 +502,6 @@
         {
           "submenu": "OptixChat.utWorkflow",
           "group": "CANN-ASSIST_ai@3"
-        },
-        {
-          "command": "cann-assist.writeCommentsForCode",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.writeDocstringForCode",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.fixCode",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.optimizeCode",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection && !editorReadonly"
-        },
-        {
-          "command": "cann-assist.fixGrammar",
-          "group": "CANN-ASSIST",
-          "when": "editorHasSelection && editorLangId == 'markdown' && !editorReadonly"
         }
       ],
       "cann-assist.docAssist": [
@@ -708,6 +675,8 @@
     "@types/request": "^2.48.8",
     "@types/vscode": "1.70",
     "@types/ws": "^8.5.4",
+    "@types/gradient-string": "^1.1.5",
+    "@types/inquirer": "^9.0.7",
     "@typescript-eslint/eslint-plugin": "^5.45.0",
     "@vscode/vsce": "^2.22.0",
     "cargo-cp-artifact": "^0.1",
@@ -781,6 +750,11 @@
     "vscode-languageclient": "^8.0.2",
     "vscode-nls-i18n": "^0.2.4",
     "ws": "^8.13.0",
-    "yarn": "^1.22.21"
+    "yarn": "^1.22.21",
+    "chalk": "^5.3.0",
+    "cli-table3": "^0.6.3",
+    "gradient-string": "^2.0.2",
+    "inquirer": "^9.2.12",
+    "ora": "^8.0.1"
   }
 }

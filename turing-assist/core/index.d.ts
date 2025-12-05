@@ -1180,6 +1180,7 @@ export interface SerializedContinueConfig {
   docs?: SiteIndexingConfig[];
   data?: DataDestination[];
   codeReviewModel?: ModelConfig;
+  docGenerateModel?: ModelConfig
 }
 
 export type ConfigMergeType = "merge" | "overwrite";
