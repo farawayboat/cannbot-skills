@@ -1,7 +1,7 @@
 // 日志存储
 
 import { join } from 'path';
-import { getInstallationPathSync } from '../utils/configuration';
+import { getInstallationPathSync } from '../../utils/configuration';
 
 
 const log4js = require('log4js');

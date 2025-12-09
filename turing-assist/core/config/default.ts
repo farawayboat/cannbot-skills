@@ -11,6 +11,11 @@ export function setValue(val: number) {
   UTGEN_MAX_TOKENS = val;
 }
 
+export let UTWORKFlOW_BASE_URL: string = "";
+export function setUtVal(val: string) {
+  UTWORKFlOW_BASE_URL = val
+}
+
 export const UTGEN_CONFIG = {} as {
   url?: string, 
   model?: string
@@ -120,6 +125,7 @@ export const defaultConfig: SerializedContinueConfig = {
   utGenMaxTokens: 8192,
   data: [],
   utGen: UTGEN_CONFIG,
+  utWorkFlowUrl: UTWORKFlOW_BASE_URL,
 };
 
 export const defaultConfigJetBrains: SerializedContinueConfig = {

@@ -1,12 +1,13 @@
 import request from "request";
 import { ModelDescription } from "..";
 import {
-    DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
-    DEFAULT_CHAT_MODEL_CONFIGS,
-    DEFAULT_LANGUAGE_BANNED,
-    UTGEN_CONFIG,
-    defaultAutoCompleteOpts,
-    setValue
+  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_LANGUAGE_BANNED,
+  UTGEN_CONFIG,
+  defaultAutoCompleteOpts,
+  setUtVal,
+  setValue
 } from "./default";
 
 
@@ -31,6 +32,7 @@ export function getServerConfigJson() {
                 UTGEN_CONFIG.url = jsonData.utGen[0].url;
                 UTGEN_CONFIG.model = jsonData.utGen[0].model;
                 setValue(jsonData.utGenMaxTokens);
+                setUtVal(jsonData.utWorkFlowUrl)
                 defaultAutoCompleteOpts.push(...jsonData.defaultAutoCompleteOpt)
                 DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
                 DEFAULT_LANGUAGE_BANNED.push(...jsonData.defaultLanguageBanned)

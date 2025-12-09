@@ -8,7 +8,7 @@ import * as iconv from 'iconv-lite';
 import * as jschardet from 'jschardet';
 import { WeCodeEx } from './wecodeEx';
 
-const log4js = require('../config/log4jsConfig');
+const log4js = require('../utGen/config/log4jsConfig');
 
 export class CultureUtil {
   static url = 'http://api.turing-assistant.cn/v1/completions';

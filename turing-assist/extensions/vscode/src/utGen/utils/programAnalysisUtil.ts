@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { CultureUtil } from "./cultureUtil";
-const log4js = require('../config/log4jsConfig');
+const log4js = require('../utGen/config/log4jsConfig');
 
 export class ProgramAnalysisUtil {
   public static async getDeclaration(filePath: string, lineNum: number, position: number) {

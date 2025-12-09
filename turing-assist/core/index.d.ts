@@ -1180,7 +1180,8 @@ export interface SerializedContinueConfig {
   docs?: SiteIndexingConfig[];
   data?: DataDestination[];
   codeReviewModel?: ModelConfig;
-  docGenerateModel?: ModelConfig
+  docGenerateModel?: ModelConfig;
+  utWorkFlowUrl?: string;
 }
 
 export type ConfigMergeType = "merge" | "overwrite";
@@ -1261,6 +1262,7 @@ export interface ContinueConfig {
   modelsByRole: Record<ModelRole, ILLM[]>;
   selectedModelByRole: Record<ModelRole, ILLM | null>;
   data?: DataDestination[];
+  utWorkFlowUrl?: string;
 }
 
 export interface BrowserSerializedContinueConfig {

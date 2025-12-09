@@ -18,7 +18,8 @@ import {
   defaultConfigJetBrains,
   defaultContextProvidersVsCode,
   UTGEN_CONFIG,
-  UTGEN_MAX_TOKENS
+  UTGEN_MAX_TOKENS,
+  UTWORKFlOW_BASE_URL
 } from "../config/default";
 import Types from "../config/types";
 
@@ -175,6 +176,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.codeReviewModel = DEFAULT_CODE_REVIEW_MODEL_CONFIG;
   // 强制刷新文档生成模型参数
   configJson.docGenerateModel = DEFAULT_DOC_GENERATE_MODEL_CONFIG;
+
+  configJson.utWorkFlowUrl = UTWORKFlOW_BASE_URL
 
   if (Array.isArray(tam)) {
     for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {

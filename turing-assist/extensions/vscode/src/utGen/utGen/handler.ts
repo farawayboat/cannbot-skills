@@ -2,11 +2,11 @@ import { Telemetry } from 'core/util/posthog';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, extname, join, resolve } from 'path';
 import { DocumentSymbol, Position, TextEditor, Uri, window, workspace } from "vscode";
+import { getInstallationPathSync } from '../utils/configuration';
+import { CultureUtil } from '../utils/cultureUtil';
+import { mkdirRecursive } from '../utils/fsUtil';
+import { ProgramAnalysisUtil } from '../utils/programAnalysisUtil';
 import { ASCEND_OPERATOR_CFG, GEN_COUNT_PER_GROUP } from './config/ascendOperator';
-import { getInstallationPathSync } from './utils/configuration';
-import { CultureUtil } from './utils/cultureUtil';
-import { mkdirRecursive } from './utils/fsUtil';
-import { ProgramAnalysisUtil } from './utils/programAnalysisUtil';
 const log4js = require('./config/log4jsConfig');
 
 export const ascendOperator = {

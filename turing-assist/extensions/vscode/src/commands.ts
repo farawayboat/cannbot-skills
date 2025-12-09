@@ -8,26 +8,27 @@ import { Core } from "core/core";
 import { walkDirAsync } from "core/indexing/walkDir";
 import { getConfigJsonPath, getDevDataFilePath } from "core/util/paths";
 import { Telemetry } from "core/util/posthog";
-import * as fs from "fs";
 import * as os from "node:os";
 import readLastLines from "read-last-lines";
 import * as vscode from "vscode";
 import { CultureUtil } from "../../vscode/src/docCheck/utils/cultureUtil";
 import { WeCodeExs } from "../../vscode/src/docCheck/utils/wecodeEx";
 import { handleFolderSelection } from "../src/docCheck/reviews/codeHandleSelection";
-import { callAliYunReview } from "./docCheck/reviews/callLLMToCheck";
-
+import { WeCodeEx } from "../src/utGen/utils/wecodeEx";
 import {
-  StatusBarStatus,
   getAutocompleteStatusBarDescription,
   getAutocompleteStatusBarTitle,
   getStatusBarStatus,
   getStatusBarStatusFromQuickPickItemLabel,
   quickPickStatusText,
   setupStatusBar,
+  StatusBarStatus,
 } from "./autocomplete/statusBar";
 import { ContinueGUIWebviewViewProvider } from "./ContinueGUIWebviewViewProvider";
+import { filterSelectFolder } from "./utGen/utWorkflow/reviews/selectFolder";
+import { MsgHandlers, UtWorkflowView } from "./utGen/utWorkflow/view";
 
+import { FileReviewService, getFileContext, PanelManager, requireLogin } from '../../vscode/src/util/commandUtil';
 import { VerticalDiffManager } from "./diff/vertical/manager";
 import EditDecorationManager from "./quickEdit/EditDecorationManager";
 import { QuickEdit, QuickEditShowParams } from "./quickEdit/QuickEditQuickPick";
@@ -39,8 +40,8 @@ import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
 import { HandleModeSet } from "./codeReview/handleModeSet";
 import { DocCheck, MsgHandler } from "./docCheck/view";
-import { ascendOperator } from "./utGen/handler";
-import { AscendOperatorView } from "./utGen/view";
+import { ascendOperator } from "./utGen/utGen/handler";
+import { AscendOperatorView } from "./utGen/utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
 
 let fullScreenPanel: vscode.WebviewPanel | undefined;
@@ -399,6 +400,19 @@ const getCommandsMap: (
       }
         // 创建新面板
         new DocCheck(2,'checkRule').createPanel();
+    },
+      "OptixChat.searchUtWorkflow": async () => {
+      const existingPanel = WeCodeEx.views.find(view => view.title === 'utWorkflow');
+
+      if (existingPanel) {
+          console.log('utWorkflow panel already exists, returning...');
+          // 将找到的面板赋值给 panel
+          const panel = existingPanel;
+          MsgHandlers.updateVal(panel,'isShowTable','')
+          return;
+      }
+
+      new UtWorkflowView(2,'isShowTable','').createPanel();
     },
 
     "cann-assist.acceptDiff": async (newFileUri?: string, streamId?: string) =>
@@ -1136,86 +1150,80 @@ export function registerAllCommands(
     }
   );
 
+
   vscode.commands.registerCommand(
-    "OptixChat.Check", 
-    async (uri: vscode.Uri, selectedUris: vscode.Uri[]) => {
-      if(!Telemetry.session) {
-        CultureUtil.log('未登录，请先登录使用！')
-        return
+  "OptixChat.Check",
+  async (uri: vscode.Uri) => {
+    try {
+      // 1. 登录检查
+      if (!requireLogin()) {
+        return;
       }
-      const editor = vscode.window.activeTextEditor;
-      const stat = fs.statSync(uri.fsPath);
-      if (stat.isFile()) {
-        if (editor && editor.document.uri.toString() === uri.toString()) {
-          const selection = editor.selection;
-          const document = editor.document;
-          const filePath = document.uri.fsPath;
-          
-          // 选中了部分代码
-          if (!selection.isEmpty) {
-            const lineRange = [
-              selection.start.line + 1,  // VSCode行号从0开始，接口需要从1开始
-              selection.end.line + 1
-            ];
-            const fileStream = fs.createReadStream(filePath);
-            try {
-              const result = await callAliYunReview(fileStream, lineRange);;
-              if(result.code === 200) {
-                CultureUtil.log(`${filePath}文档检查任务已创建...`)
-                  if(WeCodeExs.views.length !== 0) {
-                  const panel = WeCodeExs.views[0]
-                  MsgHandler.getCheckResults(panel);
-                  // 传递状态
-                  MsgHandler.updateStaus(panel,'checkResult')
-                }else {
-                  new DocCheck(2,'checkResult').createPanel()
-                }
-              }
-            } catch (error: any) {
-              vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
-            }
-          } else {
-            const fileStream = fs.createReadStream(filePath);
-            try {
-              const result = await callAliYunReview(fileStream, []);
-              if(result.code === 200) {
-                CultureUtil.log(`${filePath}文档检查任务已创建...`)
-                  if(WeCodeExs.views.length !== 0) {
-                  const panel = WeCodeExs.views[0]
-                  MsgHandler.getCheckResults(panel);
-                    // 传递状态
-                  MsgHandler.updateStaus(panel,'checkResult')
-                } else {
-                  new DocCheck(2,'checkResult').createPanel()
-                }
-              }
-            } catch (error: any) {
-              vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
-            }
-          }
-        } else {  // 单个文件
-          const filePath = uri.fsPath;
-          const fileStream = fs.createReadStream(filePath);
-          try {
-            const result = await callAliYunReview(fileStream, []);;
-            if(result.code === 200) {
-              CultureUtil.log(`${filePath}文档检查任务已创建...`)
-              if(WeCodeExs.views.length !== 0) {
-                const panel = WeCodeExs.views[0]
-                MsgHandler.getCheckResults(panel);
-                  // 传递状态
-                MsgHandler.updateStaus(panel,'checkResult')
-              }else {
-                new DocCheck(2,'checkResult').createPanel()
-              }
-            }
-          } catch (error: any) {
-            vscode.window.showErrorMessage(`质检服务调用失败: ${error.message}`);
-          }
+      // 2. 获取文件上下文信息
+      const context = getFileContext(uri);
+      // 3. 根据文件类型处理
+      if (context.isFile) {
+        // 3.1 计算行范围（如果有选中内容）
+        let lineRange: number[] = [];
+        if (context.isInEditor && context.selection && !context.selection.isEmpty) {
+          lineRange = [
+            context.selection.start.line + 1,
+            context.selection.end.line + 1
+          ];
+          CultureUtil.log(`选中行范围: ${lineRange[0]}-${lineRange[1]}`);
+        }
+        const success = await FileReviewService.reviewFile(context.filePath!, lineRange);
+        
+        if (success) {
+          vscode.window.showInformationMessage('文件已发送检视');
         }
       } else {
-        handleFolderSelection(uri);  // 对文件夹中的所有文件进行处理
+        // 文件夹处理逻辑 - 保留原来的文件夹处理函数
+        handleFolderSelection(uri);
       }
+    } catch (error: any) {
+      vscode.window.showErrorMessage(`检查失败: ${error.message}`);
+      console.error('Check command error:', error);
     }
-  );
-}
+  }
+);
+
+  vscode.commands.registerCommand(
+  "OptixChat.utWorkflow",
+  async (uri: vscode.Uri) => {
+    try {
+      // 1. 登录检查
+      if (!requireLogin()) {
+        return;
+      }
+
+      // 2. 获取文件上下文信息
+      const context = getFileContext(uri);
+      
+      // 3. 根据文件类型处理
+      if (context.isFile) {
+        // 文件处理逻辑
+        
+        // 3.1 获取选中内容（如果有）
+        const selectedContent = context.selectedContent || '';
+        
+        // 3.2 创建或更新面板
+        PanelManager.getOrCreatePanel(
+          'utWorkflow',           // 面板标题
+          2,                      // 视图类型
+          'createTableIsShow',    // 状态
+          selectedContent         // 内容
+        );
+        
+        vscode.window.showInformationMessage('UT工作流面板已打开');
+      } else {
+        // 文件夹处理逻辑 - 保留原来的文件夹处理函数
+        filterSelectFolder(uri);
+      }
+    } catch (error: any) {
+      vscode.window.showErrorMessage(`UT工作流打开失败: ${error.message}`);
+      console.error('utWorkflow command error:', error);
+    }
+  }
+)
+};

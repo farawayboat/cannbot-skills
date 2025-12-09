@@ -10,7 +10,7 @@ import * as vscode from "vscode";
 import * as path from 'path';
 import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
-import { ContextHandlers, WeCodeExs } from "./docCheck/utils/wecodeEx";
+import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
 
@@ -36,7 +36,28 @@ export async function activate(context: vscode.ExtensionContext) {
     ContextHandler.setContext('OptixChat.isAscendOperatorPreview', isAscendOptPreview);
     ContextHandlers.setContext('OptixChat.docCheck', isAscendOptPreview);
   });
+     // 辅助函数
+      const sendThemeToPanel = (panel: any, color: vscode.ColorThemeKind) => {
+          if (!panel?.webview) return;
+          
+          try {
+              panel.webview.postMessage({
+                  command: 'returnThemeChangeColor',
+                  data: color
+              });
+          } catch (error) {
+              console.error('Theme change error:', error);
+          }
+      };
 
+      // 主逻辑
+      vscode.window.onDidChangeActiveColorTheme(() => {
+          const color = vscode.window.activeColorTheme.kind;
+          
+          // 合并数组并发送
+          [...WeCodeEx.views, ...WeCodeExs.views]
+              .forEach(panel => sendThemeToPanel(panel, color));
+      });
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);
     Telemetry.capture(
