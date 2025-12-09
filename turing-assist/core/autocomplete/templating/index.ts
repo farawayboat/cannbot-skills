@@ -88,13 +88,12 @@ export function renderPrompt({
   } else {
     const formattedSnippets = formatSnippets(helper, snippets, workspaceDirs);
     if( providerName=== `xAI`) {
-       let pathString;
-       let path;
-       let match = formattedSnippets.match(/(\S+\.\w+)$/);
-       path = match ? match[1]:null;   
-       pathString =  `Path: ${path}\n`
-      prefix = pathString + prefix;
-      prefix = [prefix].join("\n");
+     // 提取文件路径
+    const path = formattedSnippets?.match(/(\S+\.\w+)$/)?.[1] || null;
+    // 如果有路径且不是seed-coder-8b模型，则添加到前缀
+    if (path && helper.modelName !== 'seed-coder-8b') {
+        prefix = `Path: ${path}\n${prefix}`;
+    }
     } else {
        prefix = [formattedSnippets, prefix].join("\n");
     }

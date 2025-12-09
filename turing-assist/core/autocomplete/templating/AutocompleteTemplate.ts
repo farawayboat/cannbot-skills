@@ -50,6 +50,21 @@ const stableCodeFimTemplate: AutocompleteTemplate = {
   },
 };
 
+const seedCoderBaseFimTemplate: AutocompleteTemplate = {
+  template: "<[fim-suffix]>{{{suffix}}}<[fim-prefix]>{{{prefix}}}<[fim-middle]>",
+  completionOptions: {
+    stop: [
+      "<fim_prefix>",
+      "<fim_suffix>",
+      "<fim_middle>",
+      "<file_sep>",
+      "<|endoftext|>",
+      "</fim_middle>",
+      "</code>",
+    ],
+  },
+};
+
 // https://github.com/QwenLM/Qwen2.5-Coder?tab=readme-ov-file#3-file-level-code-completion-fill-in-the-middle
 // This issue asks about the use of <|repo_name|> and <|file_sep|> together with <|fim_prefix|>, <|fim_suffix|> and <|fim_middle|>
 // https://github.com/QwenLM/Qwen2.5-Coder/issues/343
@@ -380,6 +395,9 @@ export function getTemplateForModel(model: string): AutocompleteTemplate {
     return stableCodeFimTemplate;
   }
 
+  if(lowerCaseModel.includes("seed-coder-8b")) {
+    return seedCoderBaseFimTemplate;
+  }
   if (lowerCaseModel.includes("codestral")) {
     return codestralMultifileFimTemplate;
   }
