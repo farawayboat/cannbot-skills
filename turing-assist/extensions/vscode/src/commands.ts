@@ -390,8 +390,7 @@ const getCommandsMap: (
       }
        // 检查是否存在且有效的面板
       const existingPanel = WeCodeExs.views.find(view => 
-        view.title === '文档检查' && 
-        view.visible !== false // 或者检查其他有效性标志
+        view.title === '文档检查'
       );
     if (existingPanel) {
         const panel = WeCodeExs.views[0]

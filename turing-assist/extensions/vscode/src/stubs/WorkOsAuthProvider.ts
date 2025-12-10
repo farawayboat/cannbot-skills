@@ -378,11 +378,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       //   () => this._refreshSessions(),
       //   1000*60
       // );
-        setTimeout(
-        () => this.removeSession(session.id),
-        1000*60*60*24*14
-      );
-
       return session;
     } catch (e) {
       window.showErrorMessage(`Sign in failed: ${e}`);
