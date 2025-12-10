@@ -39,6 +39,7 @@
               <span title="返回" style="cursor: pointer;" @click="backSelectPage"><i class="el-icon-back"></i></span>
               <span style="margin-left: 3px;font-size: 14px;">当前页面：{{this.selectedOperator === `checkResult` ?
                 '检查结果':'检查规则'}}</span>
+              <el-button v-if="this.selectedOperator === `checkResult`" style="margin-left: 30px;" type="primary" size="mini" @click="refreshTable">刷新表格</el-button>
             </div>
           </div>
 

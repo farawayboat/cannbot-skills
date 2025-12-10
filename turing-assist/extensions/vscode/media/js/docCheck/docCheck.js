@@ -85,6 +85,9 @@ new Vue({
     backSelectPage() {
       this.selectInputVisiable = true;
     },
+    refreshTable() {
+      this.vscode.postMessage({ command: 'getCheckResults' })
+    },
     formatDate(dateString) {
     const date = new Date(dateString);
     // 添加8小时（8 * 60 * 60 * 1000 毫秒）

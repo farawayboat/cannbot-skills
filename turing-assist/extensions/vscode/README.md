@@ -116,6 +116,18 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 使用时，在聊天框输入`@Codebase`即可：
 ![Codebase使用演示](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/codebase_use_demo.png)
 * 用户可以使用其他`@`功能，自由引入各种内容至对话框中。
+### 7. 文档检查
+* 创建文档检查（左侧文件区操作创建文档流程，如果放在文件夹下面，则文件夹下面的内容开始创建文档检查）
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/createDocCheck.png)
+* 上一步点击后，右侧会展示结果面板,在这里可以查看刚才文档检查的结果
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/docCheckResult.png)
+### 8. utWorkFlow
+* 创建utWorkFlow(在相应的算子名称上面按照图示点击)
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/createUtWorkFlow.png)
+* 右侧会弹出相应的创建请求页面
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/utWorkFlowOperatorPage.png)
+* 点击创建，即开始启动生成utWorkFlow任务，点击右侧查看ut任务，即可看到任务执行情况
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/searchUtTask.png)
 
 
 ## License
