@@ -192,11 +192,13 @@ new Vue({
           message: '算子名称不能为空',
           type: 'warning'
         });
+        return;
       }
       this.vscode.postMessage({
         command: 'createUtWorkFlow', paramObj: {
           op_type: this.selectedOperator,
-          operator_name: this.operator_Name
+          operator_name: this.operator_Name,
+          input_tensors: this.editTable
         }
       })
 

@@ -1158,6 +1158,7 @@ export function registerAllCommands(
       if (!requireLogin()) {
         return;
       }
+      Telemetry.capture("createDocCheck",{},true)
       // 2. 获取文件上下文信息
       const context = getFileContext(uri);
       // 3. 根据文件类型处理
@@ -1195,6 +1196,7 @@ export function registerAllCommands(
       if (!requireLogin()) {
         return;
       }
+      Telemetry.capture("utWorkflow",{},true)
 
       // 2. 获取文件上下文信息
       const context = getFileContext(uri);
