@@ -87,11 +87,11 @@ export function renderPrompt({
     );
   } else {
     const formattedSnippets = formatSnippets(helper, snippets, workspaceDirs);
-    if( providerName=== `xAI`) {
+    if( ['xAI','scaleway'].includes(providerName)) {
      // 提取文件路径
     const path = formattedSnippets?.match(/(\S+\.\w+)$/)?.[1] || null;
     // 如果有路径且不是seed-coder-8b模型，则添加到前缀
-    if (path && helper.modelName !== 'seed-coder-8b') {
+    if (path && providerName === 'xAI') {
         prefix = `Path: ${path}\n${prefix}`;
     }
     } else {

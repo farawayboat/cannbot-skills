@@ -395,7 +395,7 @@ export function getTemplateForModel(model: string): AutocompleteTemplate {
     return stableCodeFimTemplate;
   }
 
-  if(lowerCaseModel.includes("seed-coder-8b")) {
+  if(lowerCaseModel.includes("seed-coder")) {
     return seedCoderBaseFimTemplate;
   }
   if (lowerCaseModel.includes("codestral")) {
