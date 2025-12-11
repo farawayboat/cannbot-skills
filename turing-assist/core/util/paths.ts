@@ -122,9 +122,9 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   const configJson = JSONC.parse(config) as unknown as SerializedContinueConfig;
   // 强制刷新第一个model的部分字段
   if (!configJson.models || configJson.models.length < DEFAULT_CHAT_MODEL_CONFIGS.length) {
-    configJson.models = DEFAULT_CHAT_MODEL_CONFIGS
+    configJson.models = DEFAULT_CHAT_MODEL_CONFIGS;
   }
-  for(let i=0; i<DEFAULT_CHAT_MODEL_CONFIGS.length; i++) {
+  for(let i = 0; i < DEFAULT_CHAT_MODEL_CONFIGS.length; i++) {
     let model = configJson.models[i];
     model.title = DEFAULT_CHAT_MODEL_CONFIGS[i].title;
     model.model = DEFAULT_CHAT_MODEL_CONFIGS[i].model;
@@ -136,33 +136,31 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   }
 
   if(!configJson.defaultAutoCompleteOpts || configJson.defaultAutoCompleteOpts.length < defaultAutoCompleteOpts.length) {
-      configJson.defaultAutoCompleteOpts = defaultAutoCompleteOpts
+      configJson.defaultAutoCompleteOpts = defaultAutoCompleteOpts;
   }
-  for(let k =0; k< defaultAutoCompleteOpts.length; k++) {
-    let model = configJson.defaultAutoCompleteOpts[k];
-    model.model = defaultAutoCompleteOpts[k].model;
-    model.disable = defaultAutoCompleteOpts[k].disable;
-    model.maxPromptTokens = defaultAutoCompleteOpts[k].maxPromptTokens;
-    model.prefixPercentage = defaultAutoCompleteOpts[k].prefixPercentage;
-    model.maxSuffixPercentage = defaultAutoCompleteOpts[k].maxSuffixPercentage;
-    model.debounceDelay = defaultAutoCompleteOpts[k].debounceDelay;
-    model.slidingWindowPrefixPercentage = defaultAutoCompleteOpts[k].slidingWindowPrefixPercentage;
-    model.slidingWindowSize = defaultAutoCompleteOpts[k].slidingWindowSize;
-    model.onlyMyCode = defaultAutoCompleteOpts[k].onlyMyCode;
-    model.useRecentlyEdited = defaultAutoCompleteOpts[k].useRecentlyEdited;
-    model.useImports = defaultAutoCompleteOpts[k].useImports;
-    model.transform = defaultAutoCompleteOpts[k].transform;
-    model.showWhateverWeHaveAtXMs = defaultAutoCompleteOpts[k].showWhateverWeHaveAtXMs;
-    model.experimental_includeClipboard = defaultAutoCompleteOpts[k].experimental_includeClipboard;
-    model.experimental_includeRecentlyVisitedRanges = defaultAutoCompleteOpts[k].experimental_includeRecentlyVisitedRanges;
-    model.experimental_includeRecentlyEditedRanges = defaultAutoCompleteOpts[k].experimental_includeRecentlyEditedRanges;
-    model.experimental_includeDiff = defaultAutoCompleteOpts[k].experimental_includeDiff;
+  for(let i = 0; i < defaultAutoCompleteOpts.length; i++) {
+    let model = configJson.defaultAutoCompleteOpts[i];
+    model.model = defaultAutoCompleteOpts[i].model;
+    model.disable = defaultAutoCompleteOpts[i].disable;
+    model.maxPromptTokens = defaultAutoCompleteOpts[i].maxPromptTokens;
+    model.prefixPercentage = defaultAutoCompleteOpts[i].prefixPercentage;
+    model.maxSuffixPercentage = defaultAutoCompleteOpts[i].maxSuffixPercentage;
+    model.debounceDelay = defaultAutoCompleteOpts[i].debounceDelay;
+    model.slidingWindowPrefixPercentage = defaultAutoCompleteOpts[i].slidingWindowPrefixPercentage;
+    model.slidingWindowSize = defaultAutoCompleteOpts[i].slidingWindowSize;
+    model.onlyMyCode = defaultAutoCompleteOpts[i].onlyMyCode;
+    model.useRecentlyEdited = defaultAutoCompleteOpts[i].useRecentlyEdited;
+    model.useImports = defaultAutoCompleteOpts[i].useImports;
+    model.transform = defaultAutoCompleteOpts[i].transform;
+    model.showWhateverWeHaveAtXMs = defaultAutoCompleteOpts[i].showWhateverWeHaveAtXMs;
+    model.experimental_includeClipboard = defaultAutoCompleteOpts[i].experimental_includeClipboard;
+    model.experimental_includeRecentlyVisitedRanges = defaultAutoCompleteOpts[i].experimental_includeRecentlyVisitedRanges;
+    model.experimental_includeRecentlyEditedRanges = defaultAutoCompleteOpts[i].experimental_includeRecentlyEditedRanges;
+    model.experimental_includeDiff = defaultAutoCompleteOpts[i].experimental_includeDiff;
   }
 
   // 强制刷新tabAutocompleteModel的部分字段
-  // if (!configJson.tabAutocompleteModel) {
-    configJson.tabAutocompleteModel = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG;
-  // }
+  configJson.tabAutocompleteModel = DEFAULT_AUTOCOMPLETE_MODEL_CONFIG;
   let tam = configJson.tabAutocompleteModel;
   // 强制刷新utGenMaxTokens
   configJson.utGenMaxTokens = UTGEN_MAX_TOKENS;
@@ -176,8 +174,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.codeReviewModel = DEFAULT_CODE_REVIEW_MODEL_CONFIG;
   // 强制刷新文档生成模型参数
   configJson.docGenerateModel = DEFAULT_DOC_GENERATE_MODEL_CONFIG;
-
-  configJson.utWorkFlowUrl = UTWORKFlOW_BASE_URL
+  // 强制刷新utWorkFlow
+  configJson.utWorkFlowUrl = UTWORKFlOW_BASE_URL;
 
   if (Array.isArray(tam)) {
     for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {

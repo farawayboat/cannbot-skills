@@ -1135,8 +1135,17 @@ export function registerAllCommands(
   const codeReviewCommand = vscode.commands.registerCommand(
     "cann-assist.codeReview", 
     async (uri: vscode.Uri) => {
-      const editor = vscode.window.activeTextEditor;
-      HandleModeSet.codeReview(uri, editor);
+      try {
+        if (!requireLogin()) {
+          return;
+        }
+        Telemetry.capture("createCodeReview", {}, true);
+        const editor = vscode.window.activeTextEditor;
+        HandleModeSet.codeReview(uri, editor);
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`代码检视失败: ${err.message}`);
+        console.error('Review command error:', err);
+      }
     }
   );
 
@@ -1144,8 +1153,17 @@ export function registerAllCommands(
   const docsGenCommand = vscode.commands.registerCommand(
     "cann-assist.docsGeneration", 
     async (uri: vscode.Uri) => {
-      const editor = vscode.window.activeTextEditor;
-      HandleModeSet.docsGen(uri, editor);
+      try {
+        if (!requireLogin()) {
+          return;
+        }
+        Telemetry.capture("createDocGeneration", {}, true);
+        const editor = vscode.window.activeTextEditor;
+        HandleModeSet.docsGen(uri, editor);
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`文档生成失败: ${err.message}`);
+        console.error('Generation command error:', err);
+      }
     }
   );
 
@@ -1198,33 +1216,32 @@ export function registerAllCommands(
       }
       Telemetry.capture("utWorkflow",{},true)
 
-      // 2. 获取文件上下文信息
-      const context = getFileContext(uri);
-      
-      // 3. 根据文件类型处理
-      if (context.isFile) {
-        // 文件处理逻辑
+        // 2. 获取文件上下文信息
+        const context = getFileContext(uri);
         
-        // 3.1 获取选中内容（如果有）
-        const selectedContent = context.selectedContent || '';
-        
-        // 3.2 创建或更新面板
-        PanelManager.getOrCreatePanel(
-          'utWorkflow',           // 面板标题
-          2,                      // 视图类型
-          'createTableIsShow',    // 状态
-          selectedContent         // 内容
-        );
-        
-        vscode.window.showInformationMessage('UT工作流面板已打开');
-      } else {
-        // 文件夹处理逻辑 - 保留原来的文件夹处理函数
-        filterSelectFolder(uri);
+        // 3. 根据文件类型处理
+        if (context.isFile) {
+          // 文件处理逻辑
+          // 3.1 获取选中内容（如果有）
+          const selectedContent = context.selectedContent || '';
+          
+          // 3.2 创建或更新面板
+          PanelManager.getOrCreatePanel(
+            'utWorkflow',           // 面板标题
+            2,                      // 视图类型
+            'createTableIsShow',    // 状态
+            selectedContent         // 内容
+          );
+          
+          vscode.window.showInformationMessage('UT工作流面板已打开');
+        } else {
+          // 文件夹处理逻辑 - 保留原来的文件夹处理函数
+          filterSelectFolder(uri);
+        }
+      } catch (error: any) {
+        vscode.window.showErrorMessage(`UT工作流打开失败: ${error.message}`);
+        console.error('utWorkflow command error:', error);
       }
-    } catch (error: any) {
-      vscode.window.showErrorMessage(`UT工作流打开失败: ${error.message}`);
-      console.error('utWorkflow command error:', error);
     }
-  }
-)
+  )
 };

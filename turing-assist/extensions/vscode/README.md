@@ -109,19 +109,63 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 ![多文件加入对话框](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/multi_file_optimization.png)
 
 ### 6. Codebase检索能力
-* `@Codebase`能力为以当前工程目录下所有文件作为索引库，提升问答效率和质量<br>
+ `@Codebase`能力为以当前工程目录下所有文件作为索引库，提升问答效率和质量 \
 注意：在使用此功能之前需要检查本地代码索引库是否完成，以保证索引效果\
 <img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/codebase_config.png" alt="" width="80%">
 <!-- ![Codebase初始化](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/codebase_config.png) -->
 使用时，在聊天框输入`@Codebase`即可：
 ![Codebase使用演示](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/codebase_use_demo.png)
-* 用户可以使用其他`@`功能，自由引入各种内容至对话框中。
-### 7. 文档检查
+用户可以使用其他`@`功能，自由引入各种内容至对话框中。
+
+### 7. 代码检视
+- 代码检视入口：右侧打开的文件任意位置、左侧资源管理列表的文件或文件夹
+<img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/code_review_1.png" alt="" width="70%">
+
+- 点击：右键菜单-CANN_ASSIST-代码检视，即可创建代码检视任务
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/code_review_2.png)
+
+- 等待检视结果生成后，可查看代码检视意见
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/code_review_3.png)
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/code_review_4.png)
+
+### 8. 文档生成
+- 仅有效支持算子文件夹，点击：右键菜单-CANN_ASSIST-文档生成，即可创建文档生成任务
+<img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_1.png" alt="" width="70%">
+
+- 终端显示自动扫描出的算子列表
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_2.png)
+
+- IDE顶部可选择不同功能
+![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_3.png)
+
+    - 生成指定算子文档
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_4.png)
+
+    - 生成算子文档结果
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_5.png)
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_5_.png)
+
+    - 批量生成算子文档
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_6.png)
+
+    - 重新扫描算子，即可对所选文件夹进行算子扫描
+
+    - 配置管理：单击选项可手动配置模型参数、排除目录、文件扫描深度及提示词内容
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_7.png)
+
+        当前配置内容显示
+        ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_8.png)
+
+    - 退出：单击选项即可退出文档生成功能
+    ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/doc_gen_9.png)
+
+### 9. 文档检查
 * 创建文档检查（左侧文件区操作创建文档流程，如果放在文件夹下面，则文件夹下面的内容开始创建文档检查）
 ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/createDocCheck.png)
 * 上一步点击后，右侧会展示结果面板,在这里可以查看刚才文档检查的结果
 ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/docCheckResult.png)
-### 8. utWorkFlow
+
+### 10. utWorkFlow
 * 创建utWorkFlow(在相应的算子名称上面按照图示点击)
 ![](https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/createUtWorkFlow.png)
 * 右侧会弹出相应的创建请求页面

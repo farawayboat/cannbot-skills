@@ -1,13 +1,15 @@
 import request from "request";
 import { ModelDescription } from "..";
 import {
-  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
-  DEFAULT_CHAT_MODEL_CONFIGS,
-  DEFAULT_LANGUAGE_BANNED,
-  UTGEN_CONFIG,
-  defaultAutoCompleteOpts,
-  setUtVal,
-  setValue
+    DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+    DEFAULT_CHAT_MODEL_CONFIGS,
+    DEFAULT_CODE_REVIEW_MODEL_CONFIG,
+    DEFAULT_DOC_GENERATE_MODEL_CONFIG,
+    DEFAULT_LANGUAGE_BANNED,
+    // UTGEN_CONFIG,
+    defaultAutoCompleteOpts,
+    setUtVal,
+    setValue
 } from "./default";
 
 
@@ -29,20 +31,20 @@ export function getServerConfigJson() {
                 }
 
                 const jsonData = JSON.parse(body);
-                UTGEN_CONFIG.url = jsonData.utGen[0].url;
-                UTGEN_CONFIG.model = jsonData.utGen[0].model;
+                // UTGEN_CONFIG.url = jsonData.utGen[0].url;
+                // UTGEN_CONFIG.model = jsonData.utGen[0].model;
                 setValue(jsonData.utGenMaxTokens);
-                setUtVal(jsonData.utWorkFlowUrl)
-                defaultAutoCompleteOpts.push(...jsonData.defaultAutoCompleteOpt)
+                setUtVal(jsonData.utWorkFlowUrl);
+                defaultAutoCompleteOpts.push(...jsonData.defaultAutoCompleteOpt);
                 DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
                 DEFAULT_LANGUAGE_BANNED.push(...jsonData.defaultLanguageBanned)
                 DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.tabAutocompleteModel as ModelDescription[]);
-                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.url = jsonData.codeReviewModel[0].url;
-                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.model = jsonData.codeReviewModel[0].model;
-                // DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey = jsonData.codeReviewModel[0].apiKey;
-                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.url = jsonData.docGenerateModel[0].url;
-                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.model = jsonData.docGenerateModel[0].model;
-                // DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = jsonData.docGenerateModel[0].apiKey;
+                DEFAULT_CODE_REVIEW_MODEL_CONFIG.url = jsonData.codeReviewModel.url;
+                DEFAULT_CODE_REVIEW_MODEL_CONFIG.model = jsonData.codeReviewModel.model;
+                DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey = jsonData.codeReviewModel.apiKey;
+                DEFAULT_DOC_GENERATE_MODEL_CONFIG.url = jsonData.docGenerateModel.url;
+                DEFAULT_DOC_GENERATE_MODEL_CONFIG.model = jsonData.docGenerateModel.model;
+                DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = jsonData.docGenerateModel.apiKey;
                 resolve();
             });
         } catch (error: any) {

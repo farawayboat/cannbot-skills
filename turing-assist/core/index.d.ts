@@ -1145,10 +1145,10 @@ export interface AnalyticsConfig {
   clientKey?: string;
 }
 
-interface ModelConfig {
-  url: string;
-  model: string;
-  apiKey: string;
+export interface ModelConfig {
+  url?: string;
+  model?: string;
+  apiKey?: string;
 }
 
 // config.json

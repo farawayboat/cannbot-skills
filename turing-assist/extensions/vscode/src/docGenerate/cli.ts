@@ -106,7 +106,7 @@ export class CLI {
         { label: '📝 生成指定算子文档', value: 'generate_single' },
         { label: '📦 批量生成算子文档', value: 'generate_batch' },
         { label: '🔄 重新扫描算子', value: 'rescan' },
-        { label: '⚙️  配置管理', value: 'config' },
+        { label: '⚙️ 配置管理', value: 'config' },
         { label: '❌ 退出', value: 'exit' }
       ], {
           placeHolder: '请选择操作:'

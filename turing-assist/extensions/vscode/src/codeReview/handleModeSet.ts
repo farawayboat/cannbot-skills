@@ -2,8 +2,11 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { execDocsGen } from "../docGenerate/docGenerate";
+import * as logger_ from "../docGenerate/docGenOutputLogger";
 import { callReviewService } from "./callReviewService";
+import { getServerPrompt } from "./prompt/getServerPrompt";
 import { folderReview } from "./reviewTraverse";
+import { addLineNumber } from "./utils/addLineNumber";
 import { logger } from "./utils/reviewOutputLogger";
 
 
@@ -17,11 +20,13 @@ export class HandleModeSet {
 
     public static async codeReview(uri: vscode.Uri, editor: vscode.TextEditor | undefined) {
         logger.info(`${path.basename(uri.fsPath)}检视任务已创建...`);
+        logger.info("正在加载prompt...");
+        await getServerPrompt();
         await this.codeProcess(uri, editor, 'Code Review');
     }
 
     public static async docsGen(uri: vscode.Uri, editor: vscode.TextEditor | undefined) {
-        logger.info(`${path.basename(uri.fsPath)}文档生成任务已创建...`);
+        logger_.logger.show(`${path.basename(uri.fsPath)}文档生成任务已创建...`);
         await this.codeProcess(uri, editor, 'Docs Generate');
     }
 
@@ -30,6 +35,7 @@ export class HandleModeSet {
         editor: vscode.TextEditor | undefined,
         mode: string
     ) {
+        let lineRange: number[] = [];
         const stat = fs.statSync(uri.fsPath);
         if (stat.isFile()) {
             if (editor && editor.document.uri.toString() === uri.toString()) {
@@ -39,15 +45,23 @@ export class HandleModeSet {
                 
                 if (!selection.isEmpty) {  // 选中了部分代码
                     const content = document.getText(selection);
-                    this.processor(mode, filePath, content);
+                    lineRange = [selection.start.line + 1, selection.end.line + 1];
+                    const content_ = addLineNumber(content, lineRange);
+                    this.processor(mode, filePath, content_);
                 } else {  // 右键任意位置
                     const content = document.getText();
-                    this.processor(mode, filePath, content);
+                    const lineCount = content.split(/\r\n|\n/).length;
+                    lineRange = [1, lineCount];
+                    const content_ = addLineNumber(content, lineRange);
+                    this.processor(mode, filePath, content_);
                 }
             } else {  // 单个文件
                 const filePath = uri.fsPath;
                 const content = fs.readFileSync(filePath, "utf-8");
-                this.processor(mode, filePath, content);
+                const lineCount = content.split(/\r\n|\n/).length;
+                lineRange = [1, lineCount];
+                const content_ = addLineNumber(content, lineRange);
+                this.processor(mode, filePath, content_);
             }
         } else {
             if (mode === 'Code Review') {

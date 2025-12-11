@@ -1,8 +1,8 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-// import { log } from "../extension";
 import { callReviewService } from "./callReviewService";
+import { addLineNumber } from "./utils/addLineNumber";
 import { logger } from "./utils/reviewOutputLogger";
 
 const EXCLUDE = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'target']);
@@ -39,8 +39,10 @@ async function traverseCodeReview(root: string) {
             ...files.map(async filePath => {
                 try {
                     const content = await fs.promises.readFile(filePath, 'utf-8');
-                    await callReviewService(filePath, content);
-                    // await codeReviewService(filePath, content);
+                    const lineCount = content.split(/\r\n|\n/).length;
+                    const lineRange = [1, lineCount];
+                    const content_ = addLineNumber(content, lineRange);
+                    await callReviewService(filePath, content_);
                 } catch {
                     failed++;
                 } finally {

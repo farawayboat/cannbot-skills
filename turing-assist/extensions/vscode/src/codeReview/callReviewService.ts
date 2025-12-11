@@ -4,70 +4,31 @@ import { codeReviewPipeline } from "./reviewLLMClient";
 import { logger } from "./utils/reviewOutputLogger";
 import { TimestampManager } from "./utils/timeStampManager";
 
-function saveRespFiles(response: any, fileName: string, baseFilePath: string) {
-    const savedFileName: string = `${path.parse(fileName).name}_${TimestampManager.getFormattedTimestamp()}`;
-    const savedFilePath = path.resolve(baseFilePath, `${savedFileName}.json`);
-
-    if (response.hasReviewComment) {
-        const respContent: string = response.reviewComments;
-        fs.writeFileSync(savedFilePath, respContent);
+export function countReviewComments(jsonString: string): number {
+    try {
+        const items = JSON.parse(jsonString);
+        return Array.isArray(items) ? items.length : 0;
+    } catch {
+        return 0;
     }
-    return savedFilePath;
 }
 
-// async function callHWModelartsReview(basePath: string, fileName: string, codeFragment: string) {
-//     const url = "http://10.23.146.120:8080/v1";
-//     const apiKey = "dummy_api_key";
+function saveRespFiles(response: any, fileName: string, baseFilePath: string) {
+    const reviewFileName: string = `${path.parse(fileName).name}_${TimestampManager.getFormattedTimestamp()}`;
+    const reviewFilePath = path.resolve(baseFilePath, `${reviewFileName}.json`);
+    const checkFileName: string = `${path.parse(fileName).name}_${TimestampManager.getFormattedTimestamp()}_check`;
+    const checkFilePath = path.resolve(baseFilePath, `${checkFileName}.md`);
 
-//     const headers = {
-//         "Content-Type": "application/json",
-//         "Authorization": `Bearer ${apiKey}`,
-//     }
+    if (response.hasReviewComment) {
+        fs.writeFileSync(reviewFilePath, response.reviewComments);
+        fs.writeFileSync(checkFilePath, response.checkComments);
+    }
+    return reviewFilePath;
+}
 
-//     const model: string = "qwen3_30b";
-//     const message: any = [
-//         {
-//             role: "system",
-//             content: systemPrompt,
-//         },
-//         {
-//             role: "user",
-//             content: tempGeneFunc(userQuesTempGenePrefix, codeFragment),
-//         }
-//     ];
-
-//     const body = {
-//         "model": model,
-//         "messages": message,
-//     };
-
-//     const options = {
-//         url: url,
-//         method: "POST",
-//         headers: headers,
-//         body: body,
-//         strictSSL: false,
-//         verify: false,
-//     };
-
-//     try {
-//         request(options, (error: any, response, body: string) => {
-//             if (response.statusCode !== 200) {
-//                 console.log(`请求失败：\n状态码：${response.statusCode}`);
-//                 console.log(`返回内容：${response.statusMessage}`);
-//             }
-
-//             const jsonFormat = JSON.parse(JSON.stringify(body));
-//             saveRespFiles(jsonFormat, fileName, basePath);
-//         });
-//     } catch (error: any) {
-//         console.error(`[ERROR] ${error.message}`);
-//     }
-// }
-
-function logResults(fileName: string, savedPath: string, timeCost: number, flag: boolean): void {
+function logResults(fileName: string, reviewCnt: number, savedPath: string, timeCost: number): void {
     const displayFileName = fileName.replace("-", ".");
-    const message = `${displayFileName} 检视耗时: ${timeCost}ms${!flag ? '，无检视意见' : `，保存位置：${savedPath}`}`;
+    const message = `${displayFileName} 检视耗时: ${timeCost}ms${reviewCnt === 0 ? '，无检视意见' : `，共有${reviewCnt}条检视意见保存位置：${savedPath}`}`;
     logger.info(message);
 }
 
@@ -84,7 +45,15 @@ export async function callReviewService(fullFilePath: string, codeFragment: stri
 
     const startTime = Date.now();
     const response = await codeReviewPipeline(codeFragment);
+
+    let reviewCnt: number = 0;
+    if (response.reviewComments) {
+        reviewCnt = countReviewComments(response.reviewComments);
+    } else {
+        reviewCnt = 0;
+    }
+    
     const timeCost = Date.now() - startTime;
     const fullSavedPath = saveRespFiles(response, fileName.replace(".", "-"), savedPath);
-    logResults(fileName, fullSavedPath, timeCost, response.hasReviewComment);
+    logResults(fileName, reviewCnt, fullSavedPath, timeCost);
 }
