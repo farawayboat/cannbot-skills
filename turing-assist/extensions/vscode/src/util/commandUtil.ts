@@ -95,7 +95,7 @@ export class FileReviewService {
       const result = await callAliYunReview(fileStream, lineRange) as any;
       
       if (result.code === 200) {
-        CultureUtil.log(`${filePath}文件已经发送检视`);
+        CultureUtil.log(`${filePath}文档检查任务已创建...`);
         PanelManager.getOrCreateDocCheckPanel();
         return true;
       }
