@@ -392,7 +392,7 @@ const getCommandsMap: (
       const existingPanel = WeCodeExs.views.find(view => 
         view.title === '文档检查'
       );
-    if (existingPanel) {
+      if (existingPanel) {
         const panel = WeCodeExs.views[0]
         MsgHandler.updateStaus(panel,'checkRule')
         return;
@@ -401,6 +401,10 @@ const getCommandsMap: (
         new DocCheck(2,'checkRule').createPanel();
     },
       "OptixChat.searchUtWorkflow": async () => {
+        if (!Telemetry.session) {
+        CultureUtil.log('未登录，请先登录使用！')
+        return
+      }
       const existingPanel = WeCodeEx.views.find(view => view.title === 'utWorkflow');
 
       if (existingPanel) {
