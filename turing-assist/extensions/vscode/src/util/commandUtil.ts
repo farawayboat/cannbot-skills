@@ -92,7 +92,7 @@ export class FileReviewService {
   static async reviewFile(filePath: string, lineRange: number[] = []) {
     try {
       const fileStream = fs.createReadStream(filePath);
-      const result = await callAliYunReview(fileStream, lineRange);
+      const result = await callAliYunReview(fileStream, lineRange) as any;
       
       if (result.code === 200) {
         CultureUtil.log(`${filePath}文件已经发送检视`);

@@ -38,7 +38,7 @@ async function traverseToReview(root: string) {
         try {
           const fileStream = fs.createReadStream(filePath);
           try {
-            const result = await callAliYunReview(fileStream, []);
+            const result = await callAliYunReview(fileStream, []) as any;
             if (result.code === 200) {
               CultureUtil.log(`${filePath}文档检查任务已创建...`)
             }
