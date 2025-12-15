@@ -18,12 +18,26 @@ export async function callAliYunReview(fileStream: any, lineRange: any) {
             
             // 添加 user 参数
             formData.append('user', Telemetry.session.account.id);
+
+             // 获取 FormData 的 headers
+            const headers = formData.getHeaders();
             
+            // 禁用分块传输：删除 transfer-encoding 头
+            delete headers['transfer-encoding'];
+            
+            // 计算 Content-Length
+            try {
+                const contentLength = formData.getLengthSync();
+                headers['Content-Length'] = contentLength.toString();
+            } catch (e) {
+                // 如果无法同步获取长度，回退到分块传输
+                console.warn('无法计算 Content-Length，使用分块传输');
+            }
             // 构建请求选项
             const options = {
                 method: 'POST',
                 url: 'http://124.70.76.89:38085/api/v1/quality-check/submit',
-                headers: formData.getHeaders(),  // 使用 FormData 生成的 headers
+                headers: headers,  // 使用 FormData 生成的 headers
                 timeout: 5000,
                 body: formData  // 直接传递 FormData 对象作为 body
             };
