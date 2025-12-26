@@ -10,6 +10,7 @@ import {
   Tool,
 } from "../../index.js";
 import { renderChatMessage } from "../../util/messageContent.js";
+import { sharedState } from "../../util/shareState.js";
 import { BaseLLM } from "../index.js";
 import {
   fromChatCompletionChunk,
@@ -17,7 +18,6 @@ import {
   toChatBody,
 } from "../openaiTypeConverters.js";
 import { streamSse } from "../stream.js";
-
 const NON_CHAT_MODELS = [
   "text-davinci-002",
   "text-davinci-003",
@@ -97,6 +97,9 @@ class OpenAI extends BaseLLM {
     return !!model && (model.startsWith("o1") || model.startsWith("o3"));
   }
 
+  private isSeedCoder(model?: string): boolean {
+     return  !!model && model.startsWith("seed-coder");
+  }
   protected supportsPrediction(model: string): boolean {
     const SUPPORTED_MODELS = ["gpt-4o-mini", "gpt-4o", "mistral-large"];
     return SUPPORTED_MODELS.some((m) => model.includes(m));
@@ -153,6 +156,10 @@ class OpenAI extends BaseLLM {
 
       // b) don't support system message
       finalOptions.messages = formatMessageForO1(finalOptions.messages);
+    }
+
+    if(this.isSeedCoder(options.model)) {
+      finalOptions.logprobs = true;
     }
 
     if (options.model === "o1") {
@@ -303,14 +310,61 @@ class OpenAI extends BaseLLM {
       }),
       signal,
     });
+      let tokenProbabilities: any[] = []; // 存储每个token的概率
 
     for await (const value of streamSse(response)) {
       if (value.choices?.[0]?.text && value.finish_reason !== "eos") {
+        // 收集token_logprobs并转换为概率
+      if (value.choices?.[0]?.logprobs?.token_logprobs) {
+        const logprobs = value.choices[0].logprobs.token_logprobs;
+        // 将logprob转换为概率：e^logprob
+        const probabilities =  Math.exp(logprobs[0]);
+        // token
+        const token = value.choices[0].logprobs.tokens[0];
+        // text_offset
+        const text_offset = value.choices[0].logprobs.text_offset[0];
+
+        tokenProbabilities.push({
+          probabilities,
+          token,
+          text_offset
+        });
+      }
+      
         yield value.choices[0].text;
          if(value.choices[0].finish_reason === `length`) {
             yield '1a@!_';
           }
       }
+    }
+    // 计算最终置信度并追加到字符串末尾
+      if (tokenProbabilities.length > 0) {
+        // 计算平均值：所有token概率之和 / token数量
+        const sum = tokenProbabilities.reduce((acc, item) => acc + item.probabilities, 0);
+        const avgConfidence = sum / tokenProbabilities.length;
+        const avgConfidenceStr = avgConfidence.toFixed(6);
+        
+        // 找到最小置信度的对象
+        let minConfidenceItem = tokenProbabilities[0];
+        for (let i = 1; i < tokenProbabilities.length; i++) {
+            if (tokenProbabilities[i].probabilities < minConfidenceItem.probabilities) {
+                minConfidenceItem = tokenProbabilities[i];
+            }
+        }
+        
+        // 构建包含四个属性的对象
+        const confidenceInfo = {
+            avg_confidence: avgConfidenceStr,           // 平均置信度
+            min_confidence: minConfidenceItem.probabilities.toFixed(6),  // 最小置信度
+            min_confidence_token: minConfidenceItem.token,               // 最小置信度对应的token
+            min_confidence_text_offset: minConfidenceItem.text_offset    // 最小置信度对应的text_offset
+        };
+        
+        // 将对象转换为JSON字符串存储
+        const confidenceInfoStr = JSON.stringify(confidenceInfo);
+        
+        // 将置信度信息存储到共享状态
+        sharedState.set('confidenceInfo', confidenceInfoStr);
     }
   }
 

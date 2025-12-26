@@ -2,7 +2,7 @@ new Vue({
   el: '#main',
   data() {
     return {
-      selectedOperator: 'op_kernel',
+      selectedOperator: 'op_host',
       operatorsType: [],
       // 算子名称
       operator_Name: '',
@@ -47,16 +47,19 @@ new Vue({
     }];
 
     this.operatorsType = [
+       {
+        key: 'op_api',
+        label: 'op_api'
+      },
+      {
+        key: 'op_host',
+        label: 'op_host'
+      },
       {
         key: 'op_kernel',
         label: 'op_kernel'
-      }
+      },
     ];
-  },
-  watch: {
-    createTableIsShow() {
-      this.vscode.postMessage({ command: 'getUtWorkFlowData' });
-    }
   },
 
   beforeDestroy() {
@@ -91,6 +94,10 @@ new Vue({
         paramObj: { data: row }
       });
     },
+    // 刷新数据
+    refreshTable() {
+      this.vscode.postMessage({ command: 'getUtWorkFlowData' });
+    },
     // 取消发送
     handleCancel(row) {
       this.vscode.postMessage({
@@ -114,6 +121,9 @@ new Vue({
     },
     handleClickTab(tab) {
       const isViewTask = tab.label === '查看ut任务';
+      if(isViewTask) {
+         this.vscode.postMessage({ command: 'getUtWorkFlowData' });
+      }
       this.tableIsShow = isViewTask;
       this.createTableIsShow = !isViewTask;
     },

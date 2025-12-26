@@ -2,7 +2,7 @@ import { Telemetry } from "core/util/posthog";
 import * as path from 'path';
 import request from 'request';
 import * as vscode from 'vscode';
-
+import { CultureUtil } from "../../utils/cultureUtil";
 // 统一的错误处理器
 class ApiErrorHandler {
     static handleError(error: any): never {
@@ -205,10 +205,12 @@ export async function saveStringToFile(
 ): Promise<void> {
     try {
         // 如果没有提供默认文件名，使用时间戳生成
-        if (!defaultFileName) {
-            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-            defaultFileName = `download-${timestamp}${fileExtension}`;
-        }
+            let timestamp = CultureUtil.getLogTime();
+            if(fileExtension === '.cpp') {
+            defaultFileName = `test_${defaultFileName}_${timestamp}${fileExtension}`;
+            }else {
+            defaultFileName = `log_${timestamp}${fileExtension}`;
+            }
         
         // 显示保存对话框
         const uri = await vscode.window.showSaveDialog({

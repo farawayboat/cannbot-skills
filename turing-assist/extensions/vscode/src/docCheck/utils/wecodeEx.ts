@@ -18,7 +18,7 @@ export class WeCodeExs {
       this.isLinux = true;
       this.isArm64 = os.arch().toLowerCase() === 'arm64';
     }
-    this.outputChannel = vscode.window.createOutputChannel('UTGen');
+    this.outputChannel = vscode.window.createOutputChannel('docCheck');
   }
 }
 

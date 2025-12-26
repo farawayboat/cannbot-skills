@@ -7,6 +7,7 @@ import OpenAI from "../llm/llms/OpenAI.js";
 import { shouldCompleteMultiline } from "./classification/shouldCompleteMultiline.js";
 import { ContextRetrievalService } from "./context/ContextRetrievalService.js";
 
+import { sharedState } from "../../core/util/shareState.js";
 import { BracketMatchingService } from "./filtering/BracketMatchingService.js";
 import { CompletionStreamer } from "./generation/CompletionStreamer.js";
 import { postprocessCompletion } from "./postprocessing/index.js";
@@ -267,6 +268,7 @@ export class CompletionProvider {
         completionId: helper.input.completionId,
         gitRepo: await this.ide.getRepoName(helper.filepath),
         uniqueId: await this.ide.getUniqueId(),
+        confidence: await sharedState.get('confidenceInfo', 0),
         timestamp: Date.now(),
         ...helper.options,
       };

@@ -25,13 +25,14 @@ export class MsgHandlers {
         command: 'returnUtWorkFlowData',
         data: response.data.tasks
       })
+        CultureUtil.log('ut数据刷新成功！')
     }
   }
 
   static async downloadUtCode(panel: WebviewPanel, paramObj: any) {
     const response = await getUtWorkFlowStatus(paramObj.data.task_id)
     if (response.code === 200) {
-      saveStringToFile(response.data.result.unit_test_code, paramObj.operator_name)
+      saveStringToFile(response.data.result.unit_test_code, paramObj.data.operator_name)
     }
   }
 
@@ -57,6 +58,7 @@ export class MsgHandlers {
             command: 'returnUtWorkFlowData',
             data: res.data.tasks
           })
+        
         }
       }
     } catch {
@@ -68,7 +70,7 @@ export class MsgHandlers {
   static async searchDetail(panel: WebviewPanel, paramObj: any) {
     const response = await searchDetail(paramObj.data.task_id)
     if (response.code === 200) {
-      saveStringToFile(JSON.stringify(response.data), paramObj.operator_name)
+      saveStringToFile(JSON.stringify(response.data), paramObj.data.operator_name,'.txt')
     }
   }
 

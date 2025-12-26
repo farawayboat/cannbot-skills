@@ -28,7 +28,7 @@
           <el-tab-pane label="ut任务下发" name="first"></el-tab-pane>
           <el-tab-pane label="查看ut任务" name="second"></el-tab-pane>
         </el-tabs>
-        <div v-show="createTableIsShow">
+        <div v-if="createTableIsShow">
 
           <div v-if="true">
             <div style="margin-bottom: 5px;"><span>第一步，请输入算子名称（必填）</span></div>
@@ -91,11 +91,12 @@
               </el-table>
             </div>
             <div style="margin-top: 20px;"><el-button type="primary" @click="createUtWorkFlow"
-                size="medium">创建utWorkFlow</el-button></div>
+                size="medium">生成UT</el-button></div>
           </div>
         </div>
-        <div class="table" v-show="tableIsShow">
-          <el-table :data="tableData" style="width: 100%;color:#eee;">
+        <div class="table" v-if="tableIsShow">
+          <el-button  type="primary" size="mini" @click="refreshTable">刷新表格</el-button>
+          <el-table :data="tableData" style="width: 100%;color:#eee;margin-top: 8px;">
             <el-table-column prop="task_id" label="任务id" width="240">
             </el-table-column>
             <el-table-column prop="status" label="任务状态">
@@ -108,12 +109,12 @@
             </el-table-column>
             <el-table-column label="操作">
               <template slot-scope="scope">
-                <el-button v-show="scope.row.status==='completed'" size="small" type="text"
-                  @click="handleEdit(scope.row)">下载</el-button>
-                <el-button v-show="scope.row.status==='running'" size="small" type="text"
+                <el-button v-if="scope.row.status==='completed'" size="small" type="text"
+                  @click="handleEdit(scope.row)">代码下载</el-button>
+                <el-button v-if="scope.row.status==='running'" size="small" type="text"
                   @click="handleCancel(scope.row)">取消</el-button>
                 <el-button size="small" type="text" @click="handleDelete(scope.row)">删除</el-button>
-                <el-button size="small" type="text" @click="handleDetail(scope.row)">详情</el-button>
+                <el-button size="small" type="text" @click="handleDetail(scope.row)">任务详情</el-button>
               </template>
             </el-table-column>
           </el-table>

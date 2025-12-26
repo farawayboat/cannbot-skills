@@ -42,5 +42,6 @@ export interface AutocompleteOutcome extends TabAutocompleteOptions {
   completionId: string;
   uniqueId: string;
   timestamp: number;
-  startime:number
+  startime:number;
+  confidence:any
 }

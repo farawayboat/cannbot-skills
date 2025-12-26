@@ -116,7 +116,8 @@ export class AutocompleteLoggingService {
                     model: outcome.modelName,
                     accepted: outcome.accepted ? true : false,
                     requestime:dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
-                    responsetime:outcome.time
+                    responsetime:outcome.time,
+                    confidence:outcome.confidence
                 };
                 storage.saveCompletionData(completiondata);
             } catch (error) {
