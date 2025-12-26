@@ -230,8 +230,8 @@ public static checkCodeCompleteness(code: string): boolean {
   );
 }
 
-  private static getLogTime() {
-    return dayjs(new Date).format('YYYY-MM-DD HH:mm:ss.SSS');
+  public static getLogTime() {
+    return dayjs(new Date).format('YYYY_MM_DD_HH_mm_ss');
   }
 
   public static log(logStr: any, isShow: boolean = true) {
