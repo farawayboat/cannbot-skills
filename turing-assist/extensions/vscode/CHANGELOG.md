@@ -2,6 +2,17 @@ CANN-ASSIST插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [0.0.5] - 2025.12.27
+### Changed
+
+- 新增日志记录置信度功能，优化utWorkFlow
+- 创建文档检查接口禁用分块传输
+- 增加代码检视UI界面，提升功能易用性
+
+### Fixed
+- 修复偶现服务端报告bundary问题
+- 修复文档生成功能在某些场景无法退出的问题
+
 
 ## [0.0.4] - 2025.12.12
 ### Added
