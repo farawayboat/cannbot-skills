@@ -311,11 +311,15 @@ class OpenAI extends BaseLLM {
       signal,
     });
       let tokenProbabilities: any[] = []; // 存储每个token的概率
-
+     let confidentLogDetail: string = '';
     for await (const value of streamSse(response)) {
       if (value.choices?.[0]?.text && value.finish_reason !== "eos") {
+        yield value.choices[0].text;
         // 收集token_logprobs并转换为概率
       if (value.choices?.[0]?.logprobs?.token_logprobs) {
+
+        confidentLogDetail += JSON.stringify(value.choices?.[0]?.logprobs);
+
         const logprobs = value.choices[0].logprobs.token_logprobs;
         // 将logprob转换为概率：e^logprob
         const probabilities =  Math.exp(logprobs[0]);
@@ -323,7 +327,11 @@ class OpenAI extends BaseLLM {
         const token = value.choices[0].logprobs.tokens[0];
         // text_offset
         const text_offset = value.choices[0].logprobs.text_offset[0];
-
+         
+        if(token === `<[end▁of▁sentence]>`) {
+          continue;
+        }
+        
         tokenProbabilities.push({
           probabilities,
           token,
@@ -331,7 +339,7 @@ class OpenAI extends BaseLLM {
         });
       }
       
-        yield value.choices[0].text;
+       
          if(value.choices[0].finish_reason === `length`) {
             yield '1a@!_';
           }
@@ -351,7 +359,6 @@ class OpenAI extends BaseLLM {
                 minConfidenceItem = tokenProbabilities[i];
             }
         }
-        
         // 构建包含四个属性的对象
         const confidenceInfo = {
             avg_confidence: avgConfidenceStr,           // 平均置信度
@@ -362,9 +369,11 @@ class OpenAI extends BaseLLM {
         
         // 将对象转换为JSON字符串存储
         const confidenceInfoStr = JSON.stringify(confidenceInfo);
+        const confidenceInfoDetail = confidentLogDetail
         
         // 将置信度信息存储到共享状态
         sharedState.set('confidenceInfo', confidenceInfoStr);
+        sharedState.set('confidenceInfoDetail', confidenceInfoDetail);
     }
   }
 

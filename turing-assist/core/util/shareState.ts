@@ -15,37 +15,28 @@ export class SimpleSharedState {
         return SimpleSharedState.instance;
     }
     
-    /**
-     * 设置值
-     */
+    // 设置值
     set(key: string, value: any): void {
         this.state.set(key, value);
     }
     
-    /**
-     * 获取值
-     */
+    // 获取值
     get(key: string, defaultValue?: any): any {
         return this.state.get(key) ?? defaultValue;
     }
     
-    /**
-     * 删除值
-     */
+
+     // 删除值
     delete(key: string): boolean {
         return this.state.delete(key);
     }
     
-    /**
-     * 检查是否存在
-     */
+     // 检查是否存在
     has(key: string): boolean {
         return this.state.has(key);
     }
     
-    /**
-     * 清空所有状态
-     */
+     // 清空所有状态
     clear(): void {
         this.state.clear();
     }

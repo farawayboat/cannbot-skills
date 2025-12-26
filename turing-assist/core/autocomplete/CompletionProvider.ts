@@ -269,6 +269,7 @@ export class CompletionProvider {
         gitRepo: await this.ide.getRepoName(helper.filepath),
         uniqueId: await this.ide.getUniqueId(),
         confidence: await sharedState.get('confidenceInfo', 0),
+        confidenceInfoDetail: await sharedState.get('confidenceInfoDetail',0),
         timestamp: Date.now(),
         ...helper.options,
       };
