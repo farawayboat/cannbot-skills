@@ -135,7 +135,7 @@
   "docGenerateModel": {
     "url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
     "model": "qwen-flash",
-    "apiKey": "sk-05f0ffb12f8e403ca7a13a3a73a3c261"
+    "apiKey": "sk-fb174242d678478dae3cfddd388aca6b"
   },
   "utWorkFlowUrl": "http://123.57.215.191:48268/api/v1"
 }

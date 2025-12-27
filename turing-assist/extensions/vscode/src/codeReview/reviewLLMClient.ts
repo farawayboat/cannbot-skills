@@ -6,7 +6,7 @@ import {
     REVIEW_AGENT_PROMPT,
     USER_CODE_MARKER,
 } from "./prompt/prompt";
-import { logger } from "./utils/reviewOutputLogger";
+import { logger } from "./utils/outputLogger";
 
 interface AnalysisResult {
     hasReviewStart: boolean;
@@ -62,10 +62,10 @@ function splitResponse(response: string): { response_1: string; response_2: stri
     return { response_1, response_2 };
 }
   
-export async function codeReviewPipeline(codeFragment: string): Promise<ReviewResult> {
+export async function codeReviewService(codeFragment: string): Promise<ReviewResult> {
     const CODE = `${USER_CODE_MARKER}\n\`\`\`\n${codeFragment}\n\`\`\``;
     try {
-        console.log("开始分析...")
+        console.log("分析中...")
         const analysisContent: string = `${CODE}`
         const analysisResult: AnalysisResult = await callAnalysisAgent(analysisContent);
         
@@ -73,7 +73,7 @@ export async function codeReviewPipeline(codeFragment: string): Promise<ReviewRe
             throw new Error('分析报告缺少review_start标志');
         }
         
-        console.log("开始检视...")
+        console.log("检视中...")
         const reviewContent: string = `# AnalysisReport: \n${analysisResult.analysisReport}\n\n\n${CODE}`
         const reviewResult: ReviewResult = await callReviewAgent(reviewContent);
 
@@ -84,7 +84,7 @@ export async function codeReviewPipeline(codeFragment: string): Promise<ReviewRe
 
         // return reviewResult;
         
-        console.log("开始反思...")
+        console.log("反思中...")
         const checkContent: string = `reviewResult:${reviewResult.reviewComments}\n\n\n${CODE}`
         const checkResult: ReviewResult = await callCheckAgent(checkContent);
         

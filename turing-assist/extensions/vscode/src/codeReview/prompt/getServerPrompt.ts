@@ -30,9 +30,3 @@ export async function getServerPrompt(): Promise<void> {
         }
     });
 }
-
-// export async function getPrompt(): Promise<void> {
-//     const content = fs.readFileSync("D:\\scx\\ai_assistant\\turing-assist\\prompt.json", "utf-8");
-//     const jsonData = JSON.parse(content);
-//     setValue(jsonData.ANALYSIS_AGENT_PROMPT, jsonData.REVIEW_AGENT_PROMPT, jsonData.CHECK_AGENT_PROMPT);
-// }

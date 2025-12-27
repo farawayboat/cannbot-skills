@@ -1,20 +1,20 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
+import { addLineNumber } from "./addCodeLines";
 import { callReviewService } from "./callReviewService";
-import { addLineNumber } from "./utils/addLineNumber";
-import { logger } from "./utils/reviewOutputLogger";
+import { logger } from "./utils/outputLogger";
 
 const EXCLUDE = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'target']);
 const MAX_DEPTH = 20;
 
-async function traverseCodeReview(root: string) {
+async function traverseCodeReview(root: string): Promise<void> {
     let processed  = 0;
     let success = 0;
     let failed = 0;
 
     console.log(`正在检视文件夹: ${root}...`);
-    logger.info(`正在检视文件夹: ${root}...`);
+    logger.info(`⏳ 正在检视文件夹: ${root}...`);
 
     await traverseMain(root, 0);
 
@@ -54,4 +54,4 @@ async function traverseCodeReview(root: string) {
     }
 }
 
-export const folderReview = (uri: vscode.Uri) => traverseCodeReview(uri.fsPath);
+export const folderReview = (uri: vscode.Uri): Promise<any> => traverseCodeReview(uri.fsPath);

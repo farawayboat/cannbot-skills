@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import * as path from 'path';
 import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
+import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
@@ -20,11 +21,15 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   return await activateExtension(context);
 }
 
+export let reviewManager: ReviewCommentManager | null = null;
+
 export async function activate(context: vscode.ExtensionContext) {
   await getServerConfigJson();
   setNecessaryConfigJson();
   WeCodeEx.InitWeCode(context);
   WeCodeExs.InitWeCode(context);
+  reviewManager = ReviewCommentManager.getInstance();
+  reviewManager.registerEditorActivationHandler();
   vscode.window.onDidChangeActiveTextEditor((editor: vscode.TextEditor | undefined) => {
     if (!editor) {
       return;
@@ -96,4 +101,8 @@ export function deactivate() {
   );
 
   Telemetry.shutdownPosthogClient();
+
+  if (reviewManager) {
+    reviewManager.clearAllReviews();
+  }
 }

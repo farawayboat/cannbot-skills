@@ -1,5 +1,6 @@
 import chalk from 'chalk';
 // import Table from 'cli-table3';
+import { Telemetry } from 'core/util/posthog';
 import gradient from 'gradient-string';
 import ora from 'ora';
 import * as vscode from 'vscode';
@@ -14,11 +15,22 @@ import {
 } from "../../../../core/canndoc/types";
 import { logger } from "./docGenOutputLogger";
 
-export class CLI {
+export class CannDoc {
   private canndoc: Canndoc | null = null;
   private operators: Operator[] = [];
+  public exit: boolean = false;
 
   async run(filePath: string): Promise<void> {
+    Telemetry.capture(
+      "docGenerate", 
+      {
+        docGenReqCount: 1,
+        allDocGenCount: 0,
+        success: 0
+      }, 
+      true
+    );
+    
     this.showBanner();
     this.canndoc = await createCanndoc();
     await this.autoScan(filePath);
@@ -99,9 +111,9 @@ export class CLI {
   }
 
   private async interactiveMode(filePath: string): Promise<void> {
-    let exit = false;
+    // let exit = false;
 
-    while (!exit) {
+    while (!this.exit) {
       const selectedItem  = await vscode.window.showQuickPick([
         { label: '📝 生成指定算子文档', value: 'generate_single' },
         { label: '📦 批量生成算子文档', value: 'generate_batch' },
@@ -127,8 +139,8 @@ export class CLI {
           await this.configManagement();
           break;
         case 'exit':
-          exit = true;
-          logger.show(chalk.cyan('\n👋 再见!\n'));
+          this.exit = true;
+          logger.show(chalk.cyan('\n👋 谢谢使用，再见!\n'));
           break;
       }
     }
@@ -174,6 +186,16 @@ export class CLI {
         }
       });
 
+      Telemetry.capture(
+        "docGenerate", 
+        {
+          docGenReqCount: 0,
+          allDocGenCount: 1,
+          success: 1
+        }, 
+        true
+      );
+
       logger.show(chalk.green(`✨ 文档已保存至: ${result.outputPath}\n`));
     } catch (error) {
       console.error(chalk.red(`\n错误: ${(error as Error).message}\n`));
@@ -193,7 +215,7 @@ export class CLI {
           value: op.name,
           picked: false,
         })), {
-          placeHolder: '请选择要生成文档的算子（使用空格键选择/取消，Enter确认）:',
+          placeHolder: '请选择要生成文档的算子:',
           canPickMany: true,  
       });
 
@@ -215,6 +237,16 @@ export class CLI {
           logger.show(chalk.blue(`\n[${index + 1}/${total}] 处理: ${op.name}`));
         },
         onOperatorComplete: (op: Operator, result: GenerateResult) => {
+          Telemetry.capture(
+            "docGenerate", 
+            {
+              docGenReqCount: 0,
+              allDocGenCount: 1,
+              success: 1
+            }, 
+            true
+          );
+          
           logger.show(chalk.green(`  ✓ 完成: ${result.outputPath}`));
         },
         onOperatorError: (op: Operator, error: Error) => {

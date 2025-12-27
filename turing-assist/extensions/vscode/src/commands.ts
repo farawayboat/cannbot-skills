@@ -8,6 +8,7 @@ import { Core } from "core/core";
 import { walkDirAsync } from "core/indexing/walkDir";
 import { getConfigJsonPath, getDevDataFilePath } from "core/util/paths";
 import { Telemetry } from "core/util/posthog";
+import * as fs from "fs";
 import * as os from "node:os";
 import readLastLines from "read-last-lines";
 import * as vscode from "vscode";
@@ -38,8 +39,9 @@ import { VsCodeIde } from "./VsCodeIde";
 
 import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
-import { HandleModeSet } from "./codeReview/handleModeSet";
+import { HandleModeSet } from "./codeReview/setHandleMode";
 import { DocCheck, MsgHandler } from "./docCheck/view";
+import { reviewManager } from "./extension";
 import { ascendOperator } from "./utGen/utGen/handler";
 import { AscendOperatorView } from "./utGen/utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
@@ -1135,17 +1137,42 @@ export function registerAllCommands(
     );
   }
 
+  // 打开编辑器文件
+  async function openFileInEditor(uri: vscode.Uri): Promise<vscode.TextEditor | undefined> {
+      await vscode.window.showTextDocument(uri);
+      const editor = vscode.window.activeTextEditor;
+      return editor;
+  }
+
   // 代码检视
-  const codeReviewCommand = vscode.commands.registerCommand(
+  vscode.commands.registerCommand(
     "cann-assist.codeReview", 
     async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
         }
-        Telemetry.capture("createCodeReview", {}, true);
-        const editor = vscode.window.activeTextEditor;
-        HandleModeSet.codeReview(uri, editor);
+
+        let editor = vscode.window.activeTextEditor;
+        await HandleModeSet.codeReview(uri, editor);  // 代码检视
+
+        const isFile = fs.statSync(uri.fsPath).isFile();
+        const isEditorInvalid = !editor || 
+                              editor.document.uri.scheme !== 'file' || 
+                              uri.fsPath !== editor.document.fileName;
+
+        if (isFile && isEditorInvalid) {
+          editor = await openFileInEditor(uri);  // 打开编辑器
+        }
+
+        if (!isFile) {
+          vscode.window.showWarningMessage('请打开具体代码文件')
+        } else if (editor && reviewManager) {
+            reviewManager.showReviewDisplay(editor, uri);
+        } else {
+            vscode.window.showErrorMessage('无法获取检视管理器');
+        }
+
       } catch (err: any) {
         vscode.window.showErrorMessage(`代码检视失败: ${err.message}`);
         console.error('Review command error:', err);
@@ -1153,20 +1180,53 @@ export function registerAllCommands(
     }
   );
 
-  // 文档生成
-  const docsGenCommand = vscode.commands.registerCommand(
-    "cann-assist.docsGeneration", 
+  // 显示检视意见
+  vscode.commands.registerCommand(
+    "cann-assist.showReviewComments", 
     async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
         }
-        Telemetry.capture("createDocGeneration", {}, true);
+
+        let editor = vscode.window.activeTextEditor;
+        const isFile = fs.statSync(uri.fsPath).isFile();
+        const isEditorInvalid = !editor || 
+                              editor.document.uri.scheme !== 'file' || 
+                              uri.fsPath !== editor.document.fileName;
+
+        if (isFile && isEditorInvalid) {
+          editor = await openFileInEditor(uri);  // 打开编辑器
+        }
+
+        if (!isFile) {
+          vscode.window.showWarningMessage('请打开具体代码文件')
+        } else if (editor && reviewManager) {
+            reviewManager.showReviewDisplay(editor, uri);  // 显示检视意见
+        } else {
+            vscode.window.showErrorMessage('无法获取检视管理器');
+        }
+
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`显示检视意见失败: ${err.message}`);
+        console.error('Show Review Comment command error:', err);
+      }
+    }
+  );
+
+  // 文档生成
+  vscode.commands.registerCommand(
+    "cann-assist.docGenerate", 
+    async (uri: vscode.Uri) => {
+      try {
+        if (!requireLogin()) {
+          return;
+        }
         const editor = vscode.window.activeTextEditor;
         HandleModeSet.docsGen(uri, editor);
       } catch (err: any) {
         vscode.window.showErrorMessage(`文档生成失败: ${err.message}`);
-        console.error('Generation command error:', err);
+        console.error('Documents Generation command error:', err);
       }
     }
   );
