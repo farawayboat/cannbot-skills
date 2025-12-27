@@ -1,8 +1,8 @@
 {
-  "name": "cann-assist",
+  "name": "cann-assist-beta",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/ascend/ai_assistant.git"
@@ -149,10 +149,14 @@
       },
       {
         "command": "cann-assist.codeReview",
-        "title": "代码检视"
+        "title": "执行代码检视"
       },
       {
-        "command": "cann-assist.docsGeneration",
+        "command": "cann-assist.showReviewComments",
+        "title": "显示检视意见"
+      },
+      {
+        "command": "cann-assist.docGenerate",
         "title": "文档生成"
       },
       {
@@ -423,6 +427,10 @@
         "label": "UT生成"
       },
       {
+        "id": "cann-assist.codeAssist",
+        "label": "代码检视"
+      },
+      {
         "id": "cann-assist.docAssist",
         "label": "文档辅助"
       },
@@ -492,7 +500,7 @@
       ],
       "cann-assist.CANNASSISTSubMenu": [
         {
-          "command": "cann-assist.codeReview",
+          "submenu": "cann-assist.codeAssist",
           "group": "CANN-ASSIST_ai@1"
         },
         {
@@ -504,9 +512,19 @@
           "group": "CANN-ASSIST_ai@3"
         }
       ],
+      "cann-assist.codeAssist":[
+        {
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "command": "cann-assist.showReviewComments",
+          "group": "CANN-ASSIST_ai@2"
+        }
+      ],
       "cann-assist.docAssist": [
         {
-          "command": "cann-assist.docsGeneration",
+          "command": "cann-assist.docGenerate",
           "group": "CANN-ASSIST_ai@1"
         },
         {
@@ -526,7 +544,7 @@
       ],
       "cann-assist.cannSubMenu": [
         {
-          "command": "cann-assist.codeReview",
+          "submenu": "cann-assist.codeAssist",
           "group": "CANN-ASSIST_ai@1"
         },
         {
