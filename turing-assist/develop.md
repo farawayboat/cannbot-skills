@@ -9,10 +9,10 @@
 - 推荐使用Windows环境并搭建WSL环境
 - **发布前必须测试完整**。发布后版本不可取消、回退，即使再新发补丁版本，用户也可以下载到问题版本
 #### 1.3、确保发布环境已经登录vsce
-- 控制台执行`vsce ls-publishers`,确认发布者`turing-ci`已登录
+- 控制台执行`vsce ls-publishers`,确认发布者`CANN-PUB`已登录
 ***注意：Windows及Linux环境均需要确认***
 ![vsce_publishers](media/develop/vsce_publishers.png)
-- 若未登录，则在两个环境中分别执行`vsce login turing-ci`，`Access Token`请找陈攀获取
+- 若未登录，则在两个环境中分别执行`vsce login CANN-PUB`，`Access Token`请找陈攀获取
 ### 2、发布
 发布请再次确认package.json中的版本号无问题
 
@@ -23,7 +23,30 @@
 - 切换目录：`cd turing-assist\extensions\vscode`
 - 发布Linux版本：`vsce publish --no-dependencies --target linux-x64`
 ### 3、发布后确认
-- 发布成功之后，可在[插件管理](https://marketplace.visualstudio.com/manage/publishers/turing-ci)查看，新发布的版本需要等待验证(5至10分钟)
-![verify](media/develop/verify.png)
+- 发布成功之后，可在[插件管理](https://marketplace.visualstudio.com/manage/publishers/cann-pub)查看，新发布的版本需要等待验证(5至10分钟)
+![publish](media/develop/publish.png)
 - 验证成功后，新版本的插件正式会在插件市场生效
-![continue-ci-v0.0.8](media/develop/continue-ci-v0.0.8.png)
+![CANN-ASSIST-v0.0.5](media/develop/CANN-ASSIST-v0.0.5.png)
+
+## 插件本地部署与调试
+### 1、下载代码
+- 从Gitee拉取ai_assistant/cann分支最新插件代码[cann](https://gitee.com/ascend/ai_assistant/tree/cann/)
+![Gitee-ai_assistant](media/develop/Gitee-ai_assistant.png)
+
+### 2、本地环境搭建和依赖安装
+#### 2.1、安装nodejs环境
+- [nodejs安装地址](https://nodejs.org/dist)
+- 本地终端分别输入`node -v`和`npm -v`，正常输出版本号，说明安装成功
+![nodejs-install](media/develop/nodejs-install.png)
+#### 2.2、依赖安装
+- 打开工程目录，切换到turing-assist目录下：`cd ai_assistant/turing-assist`
+- 打开VSCode命令面板`ctrl/cmd+shift+p`，并选择`Task: Run Task`，然后选择`install-all-dependencies`
+![install-independencies](media/develop/install-independencies.png)
+依赖安装大概耗时5-10分钟，安装失败可能是npm源或网络代理等原因导致。
+- 也可以选择自行安装依赖，分别在`core`、`gui`、`extensions/vscode`、`binary`目录下执行`npm install`。
+### 3、运行调试
+- 打开`Run and Debug`面板，下拉选择`Launch Extension`，点击启动按钮
+![launch-extension](media/develop/launch-extension.png)
+- 调试模式会打开一个新的Host VSCode窗口，并安装了调试的插件
+![host-vscode](media/develop/host-vscode.png)
+- 只有对GUI的更改会试试反馈在Host VSCode窗口中，其余变更都需要重启调试`ctrl/cmd+shift+p`，选择重新加载窗口`Developer: Reload Window`
