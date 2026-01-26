@@ -168,6 +168,55 @@ function pruneLinesFromTop(
   return lines.join("\n");
 }
 
+// 新增函数：按函数分析删除
+function pruneByFunctionAnalysis(
+  prompt: string,
+  maxTokens: number,
+  modelName: string,
+  functionAnalysis: any[],
+  fromEnd: boolean = false  // 默认从前往后
+): string {
+  const lines = prompt.split("\n");
+  const deleteLines = new Set<number>();
+  let totalTokens = countTokens(prompt, modelName);
+  
+  // 按起始行排序，从前到后删
+  const sortedFunctions = [...functionAnalysis].sort((a, b) => 
+    fromEnd 
+      ? b.range.start.line - a.range.start.line  // 从后往前
+      : a.range.start.line - b.range.start.line   // 从前往后
+  );
+  
+  // 依次删除函数
+  for (const func of sortedFunctions) {
+    if (totalTokens <= maxTokens) break;
+    
+    const { start, end } = func.range;
+    
+    // 标记要删除的行
+    for (let i = start.line; i <= end.line; i++) {
+      deleteLines.add(i);
+    }
+    
+    // 重新计算剩余token
+    const remainingLines = lines.filter((_, i) => !deleteLines.has(i));
+    totalTokens = countTokens(remainingLines.join("\n"), modelName);
+  }
+  
+  // 构建结果
+  const result = lines.filter((_, i) => !deleteLines.has(i)).join("\n");
+  
+  // 如果删除函数后仍然超过限制，再按行删除
+  if (totalTokens > maxTokens) {
+    if (fromEnd) {
+      return pruneLinesFromBottom(result, maxTokens, modelName);
+    } else {
+      return pruneLinesFromTop(result, maxTokens, modelName);
+    }
+  }
+  
+  return result;
+}
 function pruneLinesFromBottom(
   prompt: string,
   maxTokens: number,
@@ -464,10 +513,10 @@ function compileChatMessages(
 export {
   compileChatMessages,
   countTokens,
-  countTokensAsync,
-  pruneLinesFromBottom,
+  countTokensAsync, pruneByFunctionAnalysis, pruneLinesFromBottom,
   pruneLinesFromTop,
   pruneRawPromptFromTop,
   pruneStringFromBottom,
-  pruneStringFromTop,
+  pruneStringFromTop
 };
+

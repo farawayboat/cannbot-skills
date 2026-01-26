@@ -16,18 +16,18 @@ export class SimpleSharedState {
     }
     
     // 设置值
-    set(key: string, value: any): void {
+   async set(key: string, value: any): Promise<void> {
         this.state.set(key, value);
     }
     
     // 获取值
-    get(key: string, defaultValue?: any): any {
+   async get(key: string, defaultValue?: any): Promise<any> {
         return this.state.get(key) ?? defaultValue;
     }
     
 
      // 删除值
-    delete(key: string): boolean {
+   async delete(key: string): Promise<any> {
         return this.state.delete(key);
     }
     
@@ -37,7 +37,7 @@ export class SimpleSharedState {
     }
     
      // 清空所有状态
-    clear(): void {
+   async clear(): Promise<void> {
         this.state.clear();
     }
 }

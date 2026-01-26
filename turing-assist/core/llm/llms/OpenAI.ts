@@ -313,11 +313,11 @@ class OpenAI extends BaseLLM {
       let tokenProbabilities: any[] = []; // 存储每个token的概率
      let confidentLogDetail: string = '';
     for await (const value of streamSse(response)) {
-      if (value.choices?.[0]?.text && value.finish_reason !== "eos") {
+      if (value.finish_reason !== "eos") {
         yield value.choices[0].text;
+       
         // 收集token_logprobs并转换为概率
-      if (value.choices?.[0]?.logprobs?.token_logprobs) {
-
+       if (value.choices?.[0]?.logprobs?.token_logprobs) {
         confidentLogDetail += JSON.stringify(value.choices?.[0]?.logprobs);
 
         const logprobs = value.choices[0].logprobs.token_logprobs;
@@ -327,16 +327,12 @@ class OpenAI extends BaseLLM {
         const token = value.choices[0].logprobs.tokens[0];
         // text_offset
         const text_offset = value.choices[0].logprobs.text_offset[0];
-         
-        if(token === `<[end▁of▁sentence]>`) {
-          continue;
-        }
-        
         tokenProbabilities.push({
           probabilities,
           token,
           text_offset
         });
+       await sharedState.set('tokenProbabilities', JSON.stringify(tokenProbabilities));
       }
       
        
@@ -345,36 +341,7 @@ class OpenAI extends BaseLLM {
           }
       }
     }
-    // 计算最终置信度并追加到字符串末尾
-      if (tokenProbabilities.length > 0) {
-        // 计算平均值：所有token概率之和 / token数量
-        const sum = tokenProbabilities.reduce((acc, item) => acc + item.probabilities, 0);
-        const avgConfidence = sum / tokenProbabilities.length;
-        const avgConfidenceStr = avgConfidence.toFixed(6);
-        
-        // 找到最小置信度的对象
-        let minConfidenceItem = tokenProbabilities[0];
-        for (let i = 1; i < tokenProbabilities.length; i++) {
-            if (tokenProbabilities[i].probabilities < minConfidenceItem.probabilities) {
-                minConfidenceItem = tokenProbabilities[i];
-            }
-        }
-        // 构建包含四个属性的对象
-        const confidenceInfo = {
-            avg_confidence: avgConfidenceStr,           // 平均置信度
-            min_confidence: minConfidenceItem.probabilities.toFixed(6),  // 最小置信度
-            min_confidence_token: minConfidenceItem.token,               // 最小置信度对应的token
-            min_confidence_text_offset: minConfidenceItem.text_offset    // 最小置信度对应的text_offset
-        };
-        
-        // 将对象转换为JSON字符串存储
-        const confidenceInfoStr = JSON.stringify(confidenceInfo);
-        const confidenceInfoDetail = confidentLogDetail
-        
-        // 将置信度信息存储到共享状态
-        sharedState.set('confidenceInfo', confidenceInfoStr);
-        sharedState.set('confidenceInfoDetail', confidenceInfoDetail);
-    }
+    
   }
 
   protected async *_streamChat(

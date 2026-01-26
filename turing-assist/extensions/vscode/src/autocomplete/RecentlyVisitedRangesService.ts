@@ -70,6 +70,7 @@ export class RecentlyVisitedRangesService {
       const snippet: AutocompleteCodeSnippet & { timestamp: number } = {
         filepath,
         content: relevantLines,
+        filecontents: fileContents,
         type: AutocompleteSnippetType.Code,
         timestamp: Date.now(),
       };
