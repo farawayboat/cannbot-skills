@@ -1,5 +1,3 @@
-// processTokenData.ts
-
 export interface TokenData {
   probabilities: number;
   token: string;

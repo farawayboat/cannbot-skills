@@ -193,7 +193,6 @@ async function loadLanguageForFileExt(
   return await Parser.Language.load(wasmPath);
 }
 
-// ==================== 符号提取改进部分 ====================
 
 // 创建符号对象的辅助函数
 function createSymbol(
@@ -404,100 +403,7 @@ export async function getSymbolsForFile(
   return symbols;
 }
 
-// 4. 调试函数（用于诊断解析问题）
-export function debugSyntaxTree(
-  node: Parser.SyntaxNode,
-  depth = 0,
-  maxDepth = 3,
-  filterTypes?: string[]
-) {
-  const indent = "  ".repeat(depth);
-  
-  const shouldDisplay = !filterTypes || 
-    filterTypes.some(pattern => node.type.includes(pattern));
-  
-  if (shouldDisplay && depth <= maxDepth) {
-    const preview = node.text.length > 60 
-      ? `${node.text.substring(0, 60)}...` 
-      : node.text;
-    console.log(`${indent}${node.type}: "${preview}"`);
-    
-    if (depth < maxDepth) {
-      node.children.forEach((child) => {
-        console.log(`${indent}  -> child type: ${child.type}`);
-      });
-    }
-  }
-  
-  if (depth < maxDepth) {
-    node.children.forEach((child) =>
-      debugSyntaxTree(child, depth + 1, maxDepth, filterTypes)
-    );
-  }
-}
-
-// 5. 测试函数（快速验证 C++ 解析效果）
-export async function testCppParsing(customCode?: string) {
-  const testCode = customCode || `
-#include <vector>
-
-namespace my_namespace {
-class MyClass {
-public:
-    void myMethod() {}
-    static int staticMethod() { return 0; }
-    int memberVariable;
-};
-
-void freeFunction(int param) {
-    // do something
-}
-
-template<typename T>
-T templateFunction(T value) {
-    return value;
-}
-
-struct MyStruct {
-    int x;
-    int y;
-};
-}
-`;
-
-  console.log("=== Testing C++ Parsing ===");
-  const symbols = await getSymbolsForFile("test.cpp", testCode);
-  
-  if (symbols && symbols.length > 0) {
-    console.log(`✅ Successfully extracted ${symbols.length} symbols:`);
-    console.log("Symbols found:");
-    symbols.forEach(symbol => {
-      console.log(`  ${symbol.type}: ${symbol.name}`);
-    });
-    
-    // 输出详细信息
-    console.log("\nDetailed symbol information:");
-    symbols.forEach((symbol, index) => {
-      console.log(`\n[${index + 1}] ${symbol.name} (${symbol.type})`);
-      console.log(`    Lines: ${symbol.range.start.line + 1}-${symbol.range.end.line + 1}`);
-      console.log(`    Preview: ${symbol.content.substring(0, 80)}...`);
-    });
-  } else {
-    console.log("❌ No symbols extracted.");
-    console.log("\nPossible issues:");
-    console.log("  1. tree-sitter-cpp.wasm might not be loaded correctly");
-    console.log("  2. Check if the wasm file exists in tree-sitter-wasms/ directory");
-    console.log("  3. The node types in actual AST might differ from expected");
-    console.log("\nTo debug, you can:");
-    console.log("  1. Call debugSyntaxTree() on the parsed tree");
-    console.log("  2. Check console for parser initialization errors");
-    console.log("  3. Verify the wasm file path is correct");
-  }
-  
-  return symbols;
-}
-
-// 6. 批量解析函数（保持不变）
+// 4. 批量解析函数（保持不变）
 export async function getSymbolsForManyFiles(
   uris: string[],
   ide: IDE,
@@ -515,26 +421,4 @@ export async function getSymbolsForManyFiles(
     }),
   );
   return Object.fromEntries(filesAndSymbols);
-}
-
-// 7. 新增：获取语法树的原始数据（用于高级调试）
-export async function getRawSyntaxTree(filepath: string, contents: string) {
-  const parser = await getParserForFile(filepath);
-  if (!parser) {
-    return null;
-  }
-  
-  try {
-    const tree = parser.parse(contents);
-    return tree;
-  } catch (e) {
-    console.error(`Error parsing file for raw tree: ${filepath}`, e);
-    return null;
-  }
-}
-
-// 8. 新增：检查是否支持某种语言
-export function isLanguageSupported(filepath: string): boolean {
-  const extension = getUriFileExtension(filepath);
-  return extension in supportedLanguages;
 }

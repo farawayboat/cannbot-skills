@@ -183,7 +183,7 @@ export class CompletionProvider {
         this.ide.getWorkspaceDirs(),
       ]);
 
-      const { prompt, prefix, suffix, completionOptions } =await renderPrompt({
+      const { prompt, prefix, suffix, completionOptions } = await renderPrompt({
         snippetPayload,
         workspaceDirs,
         helper,
@@ -278,9 +278,6 @@ export class CompletionProvider {
         timestamp: Date.now(),
         ...helper.options,
       };
-   
-      //////////
-
       // Save to cache
       if (!outcome.cacheHit && helper.options.useCache) {
         (await this.autocompleteCache).put(helper.prunedPrefix, outcome.completion);

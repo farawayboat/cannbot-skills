@@ -315,7 +315,6 @@ class OpenAI extends BaseLLM {
     for await (const value of streamSse(response)) {
       if (value.finish_reason !== "eos") {
         yield value.choices[0].text;
-       
         // 收集token_logprobs并转换为概率
        if (value.choices?.[0]?.logprobs?.token_logprobs) {
         confidentLogDetail += JSON.stringify(value.choices?.[0]?.logprobs);

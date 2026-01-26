@@ -63,7 +63,7 @@ export async function renderPrompt({
   prefix: string;
   suffix: string;
   completionOptions: Partial<CompletionOptions> | undefined;
-}>  {
+}> {
   // If prefix is manually passed
   let prefix = helper.input.manuallyPassPrefix || helper.prunedPrefix;
   let suffix = helper.input.manuallyPassPrefix ? "" : helper.prunedSuffix;
@@ -83,7 +83,6 @@ export async function renderPrompt({
   // 判断lastVisitedFile 是否为null
     if(lastVisitedFileContent !== null) {
       lastVisitedFileToken = countTokens(lastVisitedFileContent);
-      // 注意这里要把0.2 改回去helper.options.lastVisitedFilePercentage
       if(lastVisitedFileToken > helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens) {
         lastVisitedFileContent = pruneLinesFromBottom(lastVisitedFileContent,helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens,helper.modelName)
         lastVisitedFileToken = helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens
@@ -91,10 +90,9 @@ export async function renderPrompt({
     }
   let clipboardToken  = 0;
 
-  // 判断clipboardContent 是否为null
+     // 判断clipboardContent 是否为null
     if(clipboardContent !== null) {
       clipboardToken = countTokens(clipboardContent);
-      // 这里注意要把0.1该回 helper.options.chipboardPercentage
       if(clipboardToken > helper.options.chipboardPercentage * helper.options.maxPromptTokens) {
         clipboardContent = pruneLinesFromBottom(clipboardContent, helper.options.chipboardPercentage * helper.options.maxPromptTokens,helper.modelName)
         clipboardToken = helper.options.chipboardPercentage * helper.options.maxPromptTokens
@@ -142,17 +140,10 @@ export async function renderPrompt({
         );
         }else {
           fullSuffix = pruneLinesFromTop(fullSuffix,maxCompletionSuffixToken,helper.modelName)
+         }
         }
-        }
-
-
-
-  // 首先获取用户上一次访问文件，计算其token，如果小于 比例token 不处理，如果大于，则从后往前依次按行删减，知道满足其token小于最大比例token
-  
   const reponame = getUriPathBasename(workspaceDirs[0] ?? "myproject");
-
-  const { template, compilePrefixSuffix, completionOptions } =
-    getTemplate(helper);
+  const { template, compilePrefixSuffix, completionOptions } = getTemplate(helper);
   const snippets = getSnippets(helper, snippetPayload);
 
   // Some models have prompts that need two passes. This lets us pass the compiled prefix/suffix

@@ -513,7 +513,9 @@ function compileChatMessages(
 export {
   compileChatMessages,
   countTokens,
-  countTokensAsync, pruneByFunctionAnalysis, pruneLinesFromBottom,
+  countTokensAsync,
+  pruneByFunctionAnalysis,
+  pruneLinesFromBottom,
   pruneLinesFromTop,
   pruneRawPromptFromTop,
   pruneStringFromBottom,
