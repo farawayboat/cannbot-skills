@@ -75,73 +75,73 @@ export async function renderPrompt({
   let fullSuffix = helper.input.manuallyPassPrefix ? "" : helper.fullSuffix;
 
   let clipboardContent = snippetPayload.clipboardSnippets?.[0]?.content ?? null;
-  
+
   let lastVisitedFileContent = snippetPayload.recentlyVisitedRangesSnippets?.[0]?.filecontents ?? null;
 
   let lastVisitedFileToken = 0;
 
   // 判断lastVisitedFile 是否为null
-    if(lastVisitedFileContent !== null) {
-      lastVisitedFileToken = countTokens(lastVisitedFileContent);
-      if(lastVisitedFileToken > helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens) {
-        lastVisitedFileContent = pruneLinesFromBottom(lastVisitedFileContent,helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens,helper.modelName)
-        lastVisitedFileToken = helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens
-      }
+  if (lastVisitedFileContent !== null) {
+    lastVisitedFileToken = countTokens(lastVisitedFileContent);
+    if (lastVisitedFileToken > helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens) {
+      lastVisitedFileContent = pruneLinesFromBottom(lastVisitedFileContent, helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens, helper.modelName)
+      lastVisitedFileToken = helper.options.lastVisitedFilePercentage * helper.options.maxPromptTokens
     }
-  let clipboardToken  = 0;
+  }
+  let clipboardToken = 0;
 
-     // 判断clipboardContent 是否为null
-    if(clipboardContent !== null) {
-      clipboardToken = countTokens(clipboardContent);
-      if(clipboardToken > helper.options.chipboardPercentage * helper.options.maxPromptTokens) {
-        clipboardContent = pruneLinesFromBottom(clipboardContent, helper.options.chipboardPercentage * helper.options.maxPromptTokens,helper.modelName)
-        clipboardToken = helper.options.chipboardPercentage * helper.options.maxPromptTokens
-      }
+  // 判断clipboardContent 是否为null
+  if (clipboardContent !== null) {
+    clipboardToken = countTokens(clipboardContent);
+    if (clipboardToken > helper.options.chipboardPercentage * helper.options.maxPromptTokens) {
+      clipboardContent = pruneLinesFromBottom(clipboardContent, helper.options.chipboardPercentage * helper.options.maxPromptTokens, helper.modelName)
+      clipboardToken = helper.options.chipboardPercentage * helper.options.maxPromptTokens
     }
+  }
 
-    // 获取补全文件能使用的token数量
-    const maxCompletionFileToken = helper.options.maxPromptTokens - clipboardToken - lastVisitedFileToken;
-    const maxCompletionPrefixToken = maxCompletionFileToken * helper.options.prefixPercentage;
-    const maxCompletionSuffixToken = maxCompletionFileToken - maxCompletionPrefixToken;
-    
-    let fullPrefixToken = 0
-    fullPrefixToken = countTokens(fullPrefix);
-    if(fullPrefixToken > maxCompletionPrefixToken) {
-        // 分别对前缀和后缀进行文件解析
-        const prefixFunctionAnalysis = await getSymbolsForFile(helper.input.filepath,fullPrefix);
-        // 判断是数组并且数组跟
-        if (Array.isArray(prefixFunctionAnalysis) && prefixFunctionAnalysis.some(item => item.type === 'function_definition')) {
-            const filterPrefixFunctionAnalysis = prefixFunctionAnalysis.filter(item => item.type === 'function_definition')
-            // 调用新的函数分析删除函数
-            fullPrefix = pruneByFunctionAnalysis(
-                fullPrefix,
-                maxCompletionPrefixToken,
-                helper.modelName,
-                filterPrefixFunctionAnalysis
-            );
-            }else {
-              fullPrefix = pruneLinesFromTop(fullPrefix,maxCompletionPrefixToken,helper.modelName)
-            }
-      }
+  // 获取补全文件能使用的token数量
+  const maxCompletionFileToken = helper.options.maxPromptTokens - clipboardToken - lastVisitedFileToken;
+  const maxCompletionPrefixToken = maxCompletionFileToken * helper.options.prefixPercentage;
+  const maxCompletionSuffixToken = maxCompletionFileToken - maxCompletionPrefixToken;
 
-    let fullSuffixToken = 0;
-    fullSuffixToken = countTokens(fullSuffix);
-    if(fullSuffixToken > maxCompletionSuffixToken) {
-    const suffixFunctionAnalysis  = await getSymbolsForFile(helper.input.filepath,fullSuffix);
+  let fullPrefixToken = 0
+  fullPrefixToken = countTokens(fullPrefix);
+  if (fullPrefixToken > maxCompletionPrefixToken) {
+    // 分别对前缀和后缀进行文件解析
+    const prefixFunctionAnalysis = await getSymbolsForFile(helper.input.filepath, fullPrefix);
+    // 判断是数组并且数组跟
+    if (Array.isArray(prefixFunctionAnalysis) && prefixFunctionAnalysis.some(item => item.type === 'function_definition')) {
+      const filterPrefixFunctionAnalysis = prefixFunctionAnalysis.filter(item => item.type === 'function_definition')
+      // 调用新的函数分析删除函数
+      fullPrefix = pruneByFunctionAnalysis(
+        fullPrefix,
+        maxCompletionPrefixToken,
+        helper.modelName,
+        filterPrefixFunctionAnalysis
+      );
+    } else {
+      fullPrefix = pruneLinesFromTop(fullPrefix, maxCompletionPrefixToken, helper.modelName)
+    }
+  }
+
+  let fullSuffixToken = 0;
+  fullSuffixToken = countTokens(fullSuffix);
+  if (fullSuffixToken > maxCompletionSuffixToken) {
+    const suffixFunctionAnalysis = await getSymbolsForFile(helper.input.filepath, fullSuffix);
     if (Array.isArray(suffixFunctionAnalysis) && suffixFunctionAnalysis.some(item => item.type === 'function_definition')) {
-        const filterSuffixFunctionAnalysis  = suffixFunctionAnalysis.filter(item => item.type === 'function_definition')
-         // 调用新的函数分析删除函数
-        fullSuffix = pruneByFunctionAnalysis(
-            fullSuffix,
-            maxCompletionSuffixToken,
-            helper.modelName,
-            filterSuffixFunctionAnalysis,
-            true
-        );
-        }else {
-          fullSuffix = pruneLinesFromTop(fullSuffix,maxCompletionSuffixToken,helper.modelName)
-         }
-        }
+      const filterSuffixFunctionAnalysis = suffixFunctionAnalysis.filter(item => item.type === 'function_definition')
+      // 调用新的函数分析删除函数
+      fullSuffix = pruneByFunctionAnalysis(
+        fullSuffix,
+        maxCompletionSuffixToken,
+        helper.modelName,
+        filterSuffixFunctionAnalysis,
+        true
+      );
+    } else {
+      fullSuffix = pruneLinesFromTop(fullSuffix, maxCompletionSuffixToken, helper.modelName)
+    }
+  }
   const reponame = getUriPathBasename(workspaceDirs[0] ?? "myproject");
   const { template, compilePrefixSuffix, completionOptions } = getTemplate(helper);
   const snippets = getSnippets(helper, snippetPayload);
@@ -162,17 +162,17 @@ export async function renderPrompt({
     // 提取文件路径
     const path = formattedSnippets?.match(/(\S+\.\w+)$/)?.[1] || null;
 
-    if( ['xAI','scaleway','novita'].includes(providerName)) {
+    if (['xAI', 'scaleway', 'novita'].includes(providerName)) {
       if (providerName === 'novita') {
-          prefix = `${clipboardContent}${lastVisitedFileContent}${fullPrefix}`
-          suffix = fullSuffix
-        }
-       // 如果有路径且不是seed-coder-8b模型，则添加到前缀
-       if (path && providerName === 'xAI') {
-          prefix = `Path: ${path}\n${prefix}`;
-       }
+        prefix = `${clipboardContent}${lastVisitedFileContent}${fullPrefix}`
+        suffix = fullSuffix
+      }
+      // 如果有路径且不是seed-coder-8b模型，则添加到前缀
+      if (path && providerName === 'xAI') {
+        prefix = `Path: ${path}\n${prefix}`;
+      }
     } else {
-       prefix = [formattedSnippets, prefix].join("\n");
+      prefix = [formattedSnippets, prefix].join("\n");
     }
   }
 
@@ -180,22 +180,22 @@ export async function renderPrompt({
     // Templates can be passed as a Handlebars template string or a function
     typeof template === "string"
       ? renderStringTemplate(
-          template,
-          prefix,
-          suffix,
-          helper.lang,
-          helper.filepath,
-          reponame,
-        )
+        template,
+        prefix,
+        suffix,
+        helper.lang,
+        helper.filepath,
+        reponame,
+      )
       : template(
-          prefix,
-          suffix,
-          helper.filepath,
-          reponame,
-          helper.lang.name,
-          snippets,
-          helper.workspaceUris,
-        );
+        prefix,
+        suffix,
+        helper.filepath,
+        reponame,
+        helper.lang.name,
+        snippets,
+        helper.workspaceUris,
+      );
 
   const stopTokens = getStopTokens(
     completionOptions,

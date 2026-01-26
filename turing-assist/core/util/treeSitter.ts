@@ -234,7 +234,7 @@ function extractSymbolsForCpp(
           child.type === "init_declarator" ||
           child.type === "declarator"
       );
-      
+
       if (declarator) {
         // 在 declarator 中查找 identifier
         const identifier = declarator.children.find(
@@ -246,13 +246,13 @@ function extractSymbolsForCpp(
       }
       break;
     }
-    
+
     case "declaration": {
       // 检查是否是函数声明（包含 function_declarator）
       const functionDeclarator = node.children.find(
         (child) => child.type === "function_declarator"
       );
-      
+
       if (functionDeclarator) {
         // 函数声明
         const identifier = functionDeclarator.children.find(
@@ -277,7 +277,7 @@ function extractSymbolsForCpp(
       }
       break;
     }
-    
+
     case "class_specifier":
     case "struct_specifier": {
       // 类/结构体定义
@@ -289,7 +289,7 @@ function extractSymbolsForCpp(
       }
       break;
     }
-    
+
     case "namespace_definition": {
       // 命名空间定义
       const nameNode = node.children.find(
@@ -312,7 +312,7 @@ function extractSymbolsForCpp(
       break;
     }
   }
-  
+
   // 递归处理子节点
   node.children.forEach((child) =>
     extractSymbolsForCpp(child, symbols, filepath)
@@ -351,7 +351,7 @@ function extractSymbolsGeneric(
       symbols.push(createSymbol(filepath, node, identifier.text));
     }
   }
-  
+
   node.children.forEach((child) =>
     extractSymbolsGeneric(child, symbols, filepath)
   );

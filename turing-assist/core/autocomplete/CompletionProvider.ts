@@ -205,7 +205,7 @@ export class CompletionProvider {
       } else {
         const multiline =
           !helper.options.transform || shouldCompleteMultiline(helper);
-        await  sharedState.delete('tokenProbabilities');
+        await sharedState.delete('tokenProbabilities');
         const completionStream =
           this.completionStreamer.streamCompletionWithFilters(
             token,
@@ -250,10 +250,10 @@ export class CompletionProvider {
       if (!completion) {
         return undefined;
       }
-      let tokenProbabilities = await sharedState.get('tokenProbabilities',0);
-      await  sharedState.delete('tokenProbabilities');
+      let tokenProbabilities = await sharedState.get('tokenProbabilities', 0);
+      await sharedState.delete('tokenProbabilities');
       if(tokenProbabilities === 0) {
-        tokenProbabilities =JSON.stringify([]);
+        tokenProbabilities = JSON.stringify([]);
       }
       const tokenData: TokenData[] = JSON.parse(tokenProbabilities); 
       const result = processTokenData(completion,tokenData);
