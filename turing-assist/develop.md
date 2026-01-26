@@ -1,7 +1,7 @@
 ## 插件发布流程
 ### 1、发布前准备
 #### 1.1、确保CHANGELOG已合入、tag已打
-- CHANGELOG中需包含变更点以及插件新版本号（`turing-assist/extensions/vscode/package.json`），[参考PR](https://gitee.com/ascend/ai_assistant/pulls/24)<br>
+- CHANGELOG中需包含变更点以及插件新版本号（`cann-assist/extensions/vscode/package.json`），[参考PR](https://gitee.com/ascend/ai_assistant/pulls/24)<br>
 - 确保[tag](https://gitee.com/ascend/ai_assistant/tags)已打
 ![tags](media/develop/tags.png)
 #### 1.2、确保Windows及Linux开发环境中，工程已拉取最新代码，新特性测试验证完毕
@@ -17,10 +17,10 @@
 发布请再次确认package.json中的版本号无问题
 
 #### 2.1、Windows环境发布
-- 切换目录：`cd turing-assist\extensions\vscode`
+- 切换目录：`cd cann-assist\extensions\vscode`
 - 发布Windows版本：`vsce publish --no-dependencies --target win32-x64 win32-arm64`
 #### 2.2、Linux环境发布
-- 切换目录：`cd turing-assist\extensions\vscode`
+- 切换目录：`cd cann-assist\extensions\vscode`
 - 发布Linux版本：`vsce publish --no-dependencies --target linux-x64`
 ### 3、发布后确认
 - 发布成功之后，可在[插件管理](https://marketplace.visualstudio.com/manage/publishers/cann-pub)查看，新发布的版本需要等待验证(5至10分钟)
@@ -30,16 +30,19 @@
 
 ## 插件本地部署与调试
 ### 1、下载代码
-- 从Gitee拉取ai_assistant/cann分支最新插件代码[cann](https://gitee.com/ascend/ai_assistant/tree/cann/)
-![Gitee-ai_assistant](media/develop/Gitee-ai_assistant.png)
+- 从Gitcode拉取cann-assist/cann分支最新[插件代码](https://gitcode.com/cann-dev/cann-assist)
+![Gitcode-cann-assist](media/develop/Gitcode-cann-assist.png)
 
 ### 2、本地环境搭建和依赖安装
-#### 2.1、安装nodejs环境
+#### 2.1、版本要求
+    "vscode": "^1.70.0",
+    "node": ">=20.11.0"
+#### 2.2、安装nodejs环境
 - [nodejs安装地址](https://nodejs.org/dist)
 - 本地终端分别输入`node -v`和`npm -v`，正常输出版本号，说明安装成功
 ![nodejs-install](media/develop/nodejs-install.png)
-#### 2.2、依赖安装
-- 打开工程目录，切换到turing-assist目录下：`cd ai_assistant/turing-assist`
+#### 2.3、依赖安装
+- 打开工程目录，切换到cann-assist目录下：`cd cann-assist/turing-assist`
 - 打开VSCode命令面板`ctrl/cmd+shift+p`，并选择`Task: Run Task`，然后选择`install-all-dependencies`
 ![install-independencies](media/develop/install-independencies.png)
 依赖安装大概耗时5-10分钟，安装失败可能是npm源或网络代理等原因导致。
@@ -49,4 +52,4 @@
 ![launch-extension](media/develop/launch-extension.png)
 - 调试模式会打开一个新的Host VSCode窗口，并安装了调试的插件
 ![host-vscode](media/develop/host-vscode.png)
-- 只有对GUI的更改会试试反馈在Host VSCode窗口中，其余变更都需要重启调试`ctrl/cmd+shift+p`，选择重新加载窗口`Developer: Reload Window`
+- 只有对GUI的更改会实时反馈在Host VSCode窗口中，其余变更都需要重启调试`ctrl/cmd+shift+p`，选择重新加载窗口`Developer: Reload Window`
