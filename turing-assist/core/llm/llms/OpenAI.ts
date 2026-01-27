@@ -331,7 +331,7 @@ class OpenAI extends BaseLLM {
           token,
           text_offset
         });
-       await sharedState.set('tokenProbabilities', JSON.stringify(tokenProbabilities));
+       await sharedState.set("tokenProbabilities", JSON.stringify(tokenProbabilities));
       }
       
        

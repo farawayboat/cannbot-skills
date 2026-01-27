@@ -311,6 +311,7 @@ function extractSymbolsForCpp(
       }
       break;
     }
+    // no default
   }
 
   // 递归处理子节点
@@ -372,7 +373,7 @@ export async function getSymbolsForFile(
   try {
     tree = parser.parse(contents);
   } catch (e) {
-    console.log(`Error parsing file: ${filepath}`, e);
+    console.error(`Error parsing file: ${filepath}`, e);
     return;
   }
 

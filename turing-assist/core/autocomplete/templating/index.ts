@@ -139,7 +139,7 @@ export async function renderPrompt({
         true
       );
     } else {
-      fullSuffix = pruneLinesFromTop(fullSuffix, maxCompletionSuffixToken, helper.modelName)
+      fullSuffix = pruneLinesFromBottom(fullSuffix, maxCompletionSuffixToken, helper.modelName)
     }
   }
   const reponame = getUriPathBasename(workspaceDirs[0] ?? "myproject");
@@ -167,7 +167,7 @@ export async function renderPrompt({
         prefix = `${clipboardContent}${lastVisitedFileContent}${fullPrefix}`
         suffix = fullSuffix
       }
-      // 如果有路径且不是seed-coder-8b模型，则添加到前缀
+      // 如果有路径并且providerName配置字段为xAI
       if (path && providerName === 'xAI') {
         prefix = `Path: ${path}\n${prefix}`;
       }

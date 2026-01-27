@@ -250,7 +250,7 @@ export class CompletionProvider {
       if (!completion) {
         return undefined;
       }
-      let tokenProbabilities = await sharedState.get('tokenProbabilities', 0);
+      let tokenProbabilities: any = await sharedState.get('tokenProbabilities', JSON.stringify([]));
       await sharedState.delete('tokenProbabilities');
       if(tokenProbabilities === 0) {
         tokenProbabilities = JSON.stringify([]);
