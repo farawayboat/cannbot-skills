@@ -11,6 +11,7 @@ interface BaseAutocompleteSnippet {
 
 export interface AutocompleteCodeSnippet extends BaseAutocompleteSnippet {
   filepath: string;
+  filecontents: string;
   type: AutocompleteSnippetType.Code;
 }
 

@@ -157,6 +157,8 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
     model.experimental_includeRecentlyVisitedRanges = defaultAutoCompleteOpts[i].experimental_includeRecentlyVisitedRanges;
     model.experimental_includeRecentlyEditedRanges = defaultAutoCompleteOpts[i].experimental_includeRecentlyEditedRanges;
     model.experimental_includeDiff = defaultAutoCompleteOpts[i].experimental_includeDiff;
+    model.chipboardPercentage = defaultAutoCompleteOpts[i].chipboardPercentage;
+    model.lastVisitedFilePercentage = defaultAutoCompleteOpts[i].lastVisitedFilePercentage;
   }
 
   // 强制刷新tabAutocompleteModel的部分字段

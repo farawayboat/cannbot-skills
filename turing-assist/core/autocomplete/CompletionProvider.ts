@@ -1,13 +1,11 @@
 import { DEFAULT_LANGUAGE_BANNED, defaultAutoCompleteOpts } from "../../core/config/default.js";
+import { sharedState } from "../../core/util/shareState.js";
 import { ConfigHandler } from "../config/ConfigHandler.js";
 import { TRIAL_FIM_MODEL } from "../config/onboarding.js";
 import { IDE, ILLM } from "../index.js";
 import OpenAI from "../llm/llms/OpenAI.js";
-
 import { shouldCompleteMultiline } from "./classification/shouldCompleteMultiline.js";
 import { ContextRetrievalService } from "./context/ContextRetrievalService.js";
-
-import { sharedState } from "../../core/util/shareState.js";
 import { BracketMatchingService } from "./filtering/BracketMatchingService.js";
 import { CompletionStreamer } from "./generation/CompletionStreamer.js";
 import { postprocessCompletion } from "./postprocessing/index.js";
@@ -18,6 +16,7 @@ import { GetLspDefinitionsFunction } from "./types.js";
 import { AutocompleteDebouncer } from "./util/AutocompleteDebouncer.js";
 import { AutocompleteLoggingService } from "./util/AutocompleteLoggingService.js";
 import AutocompleteLruCache from "./util/AutocompleteLruCache.js";
+import { processTokenData, TokenData } from './util/dataDeal.js';
 import { HelperVars } from "./util/HelperVars.js";
 import { AutocompleteInput, AutocompleteOutcome } from "./util/types.js";
 
@@ -184,7 +183,7 @@ export class CompletionProvider {
         this.ide.getWorkspaceDirs(),
       ]);
 
-      const { prompt, prefix, suffix, completionOptions } = renderPrompt({
+      const { prompt, prefix, suffix, completionOptions } = await renderPrompt({
         snippetPayload,
         workspaceDirs,
         helper,
@@ -206,7 +205,7 @@ export class CompletionProvider {
       } else {
         const multiline =
           !helper.options.transform || shouldCompleteMultiline(helper);
-
+        await sharedState.delete('tokenProbabilities');
         const completionStream =
           this.completionStreamer.streamCompletionWithFilters(
             token,
@@ -251,7 +250,13 @@ export class CompletionProvider {
       if (!completion) {
         return undefined;
       }
-
+      let tokenProbabilities: any = await sharedState.get('tokenProbabilities', JSON.stringify([]));
+      await sharedState.delete('tokenProbabilities');
+      if(tokenProbabilities === 0) {
+        tokenProbabilities = JSON.stringify([]);
+      }
+      const tokenData: TokenData[] = JSON.parse(tokenProbabilities); 
+      const result = processTokenData(completion,tokenData);
       const outcome: AutocompleteOutcome = {
         startime:startTime,
         time: Date.now() - startTime,
@@ -268,14 +273,11 @@ export class CompletionProvider {
         completionId: helper.input.completionId,
         gitRepo: await this.ide.getRepoName(helper.filepath),
         uniqueId: await this.ide.getUniqueId(),
-        confidence: await sharedState.get('confidenceInfo', 0),
-        confidenceInfoDetail: await sharedState.get('confidenceInfoDetail',0),
+        confidence: JSON.stringify(result),
+        confidenceInfoDetail: tokenProbabilities,
         timestamp: Date.now(),
         ...helper.options,
       };
-     
-      //////////
-
       // Save to cache
       if (!outcome.cacheHit && helper.options.useCache) {
         (await this.autocompleteCache).put(helper.prunedPrefix, outcome.completion);

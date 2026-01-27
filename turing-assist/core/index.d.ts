@@ -1003,6 +1003,8 @@ export interface TabAutocompleteOptions {
   experimental_includeRecentlyVisitedRanges: boolean | number;
   experimental_includeRecentlyEditedRanges: boolean | number;
   experimental_includeDiff: boolean | number;
+  chipboardPercentage: number;
+  lastVisitedFilePercentage: number;
 }
 
 export interface StdioOptions {

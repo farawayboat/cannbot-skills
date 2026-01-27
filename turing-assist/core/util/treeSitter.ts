@@ -1,3 +1,4 @@
+// tree-sitter-parser.ts
 import fs from "node:fs";
 import path from "path";
 
@@ -44,11 +45,6 @@ export const supportedLanguages: { [key: string]: LanguageName } = {
   cp: LanguageName.CPP,
   hh: LanguageName.CPP,
   inc: LanguageName.CPP,
-  // Depended on this PR: https://github.com/tree-sitter/tree-sitter-cpp/pull/173
-  // ccm: LanguageName.CPP,
-  // c++m: LanguageName.CPP,
-  // cppm: LanguageName.CPP,
-  // cxxm: LanguageName.CPP,
   cs: LanguageName.C_SHARP,
   c: LanguageName.C,
   h: LanguageName.C,
@@ -68,17 +64,12 @@ export const supportedLanguages: { [key: string]: LanguageName } = {
   mts: LanguageName.TYPESCRIPT,
   cts: LanguageName.TYPESCRIPT,
   tsx: LanguageName.TSX,
-  // vue: LanguageName.VUE,  // tree-sitter-vue parser is broken
-  // The .wasm file being used is faulty, and yaml is split line-by-line anyway for the most part
-  // yaml: LanguageName.YAML,
-  // yml: LanguageName.YAML,
   elm: LanguageName.ELM,
   js: LanguageName.JAVASCRIPT,
   jsx: LanguageName.JAVASCRIPT,
   mjs: LanguageName.JAVASCRIPT,
   cjs: LanguageName.JAVASCRIPT,
   py: LanguageName.PYTHON,
-  // ipynb: LanguageName.PYTHON, // It contains Python, but the file format is a ton of JSON.
   pyw: LanguageName.PYTHON,
   pyi: LanguageName.PYTHON,
   el: LanguageName.ELISP,
@@ -106,11 +97,6 @@ export const supportedLanguages: { [key: string]: LanguageName } = {
   rdl: LanguageName.SYSTEMRDL,
   toml: LanguageName.TOML,
   sol: LanguageName.SOLIDITY,
-
-  // jl: LanguageName.JULIA,
-  // swift: LanguageName.SWIFT,
-  // kt: LanguageName.KOTLIN,
-  // scala: LanguageName.SCALA,
 };
 
 export const IGNORE_PATH_PATTERNS: Partial<Record<LanguageName, RegExp[]>> = {
@@ -137,9 +123,6 @@ export async function getParserForFile(filepath: string) {
   }
 }
 
-// Loading the wasm files to create a Language object is an expensive operation and with
-// sufficient number of files can result in errors, instead keep a map of language name
-// to Language object
 const nameToLanguage = new Map<string, Language>();
 
 export async function getLanguageForFile(
@@ -210,26 +193,179 @@ async function loadLanguageForFileExt(
   return await Parser.Language.load(wasmPath);
 }
 
-// See https://tree-sitter.github.io/tree-sitter/using-parsers
-const GET_SYMBOLS_FOR_NODE_TYPES: Parser.SyntaxNode["type"][] = [
-  "class_declaration",
-  "class_definition",
-  "function_item", // function name = first "identifier" child
-  "function_definition",
-  "method_declaration", // method name = first "identifier" child
-  "method_definition",
-  "generator_function_declaration",
-  // property_identifier
-  // field_declaration
-  // "arrow_function",
-];
 
+// 创建符号对象的辅助函数
+function createSymbol(
+  filepath: string,
+  node: Parser.SyntaxNode,
+  name: string
+): SymbolWithRange {
+  return {
+    filepath,
+    type: node.type,
+    name,
+    range: {
+      start: {
+        character: node.startPosition.column,
+        line: node.startPosition.row,
+      },
+      end: {
+        character: node.endPosition.column + 1,
+        line: node.endPosition.row + 1,
+      },
+    },
+    content: node.text,
+  };
+}
+
+// 1. C++ 专用符号提取函数
+function extractSymbolsForCpp(
+  node: Parser.SyntaxNode,
+  symbols: SymbolWithRange[],
+  filepath: string
+) {
+  // 处理 C++ 特有的符号类型
+  switch (node.type) {
+    case "function_definition": {
+      // 函数定义：在 declarator 中查找 identifier
+      const declarator = node.children.find(
+        (child) =>
+          child.type === "function_declarator" ||
+          child.type === "init_declarator" ||
+          child.type === "declarator"
+      );
+
+      if (declarator) {
+        // 在 declarator 中查找 identifier
+        const identifier = declarator.children.find(
+          (child) => child.type === "identifier"
+        );
+        if (identifier?.text) {
+          symbols.push(createSymbol(filepath, node, identifier.text));
+        }
+      }
+      break;
+    }
+
+    case "declaration": {
+      // 检查是否是函数声明（包含 function_declarator）
+      const functionDeclarator = node.children.find(
+        (child) => child.type === "function_declarator"
+      );
+
+      if (functionDeclarator) {
+        // 函数声明
+        const identifier = functionDeclarator.children.find(
+          (child) => child.type === "identifier"
+        );
+        if (identifier?.text) {
+          symbols.push(createSymbol(filepath, node, identifier.text));
+        }
+      } else {
+        // 可能是变量声明
+        const initDeclarator = node.children.find(
+          (child) => child.type === "init_declarator"
+        );
+        if (initDeclarator) {
+          const identifier = initDeclarator.children.find(
+            (child) => child.type === "identifier"
+          );
+          if (identifier?.text) {
+            symbols.push(createSymbol(filepath, node, identifier.text));
+          }
+        }
+      }
+      break;
+    }
+
+    case "class_specifier":
+    case "struct_specifier": {
+      // 类/结构体定义
+      const classNameNode = node.children.find(
+        (child) => child.type === "type_identifier"
+      );
+      if (classNameNode?.text) {
+        symbols.push(createSymbol(filepath, node, classNameNode.text));
+      }
+      break;
+    }
+
+    case "namespace_definition": {
+      // 命名空间定义
+      const nameNode = node.children.find(
+        (child) => child.type === "identifier"
+      );
+      if (nameNode?.text) {
+        symbols.push(createSymbol(filepath, node, nameNode.text));
+      }
+      break;
+    }
+
+    case "alias_declaration": {
+      // 类型别名 (using 或 typedef)
+      const identifier = node.children.find(
+        (child) => child.type === "type_identifier"
+      );
+      if (identifier?.text) {
+        symbols.push(createSymbol(filepath, node, identifier.text));
+      }
+      break;
+    }
+    // no default
+  }
+
+  // 递归处理子节点
+  node.children.forEach((child) =>
+    extractSymbolsForCpp(child, symbols, filepath)
+  );
+}
+
+// 2. 原有的通用符号提取函数（保持向后兼容）
+function extractSymbolsGeneric(
+  node: Parser.SyntaxNode,
+  symbols: SymbolWithRange[],
+  filepath: string
+) {
+  const GET_SYMBOLS_FOR_NODE_TYPES: Parser.SyntaxNode["type"][] = [
+    "class_declaration",
+    "class_definition",
+    "function_item",
+    "function_definition",
+    "method_declaration",
+    "method_definition",
+    "generator_function_declaration",
+  ];
+
+  if (GET_SYMBOLS_FOR_NODE_TYPES.includes(node.type)) {
+    let identifier: Parser.SyntaxNode | undefined = undefined;
+    for (let i = node.children.length - 1; i >= 0; i--) {
+      if (
+        node.children[i].type === "identifier" ||
+        node.children[i].type === "property_identifier"
+      ) {
+        identifier = node.children[i];
+        break;
+      }
+    }
+
+    if (identifier?.text) {
+      symbols.push(createSymbol(filepath, node, identifier.text));
+    }
+  }
+
+  node.children.forEach((child) =>
+    extractSymbolsGeneric(child, symbols, filepath)
+  );
+}
+
+// 3. 改进的 getSymbolsForFile 函数（支持语言分派）
 export async function getSymbolsForFile(
   filepath: string,
   contents: string,
 ): Promise<SymbolWithRange[] | undefined> {
   const parser = await getParserForFile(filepath);
   if (!parser) {
+    console.debug(`No parser available for file: ${filepath}`);
     return;
   }
 
@@ -237,60 +373,38 @@ export async function getSymbolsForFile(
   try {
     tree = parser.parse(contents);
   } catch (e) {
-    console.log(`Error parsing file: ${filepath}`);
+    console.error(`Error parsing file: ${filepath}`, e);
     return;
   }
-  // console.log(`file: ${filepath}`);
 
-  // Function to recursively find all named nodes (classes and functions)
   const symbols: SymbolWithRange[] = [];
-  function findNamedNodesRecursive(node: Parser.SyntaxNode) {
-    // console.log(`node: ${node.type}, ${node.text}`);
-    if (GET_SYMBOLS_FOR_NODE_TYPES.includes(node.type)) {
-      // console.log(`parent: ${node.type}, ${node.text.substring(0, 200)}`);
-      // node.children.forEach((child) => {
-      //   console.log(`child: ${child.type}, ${child.text}`);
-      // });
+  const language = getFullLanguageName(filepath);
 
-      // Empirically, the actual name is the last identifier in the node
-      // Especially with languages where return type is declared before the name
-      // TODO use findLast in newer version of node target
-      let identifier: Parser.SyntaxNode | undefined = undefined;
-      for (let i = node.children.length - 1; i >= 0; i--) {
-        if (
-          node.children[i].type === "identifier" ||
-          node.children[i].type === "property_identifier"
-        ) {
-          identifier = node.children[i];
-          break;
-        }
-      }
-
-      if (identifier?.text) {
-        symbols.push({
-          filepath,
-          type: node.type,
-          name: identifier.text,
-          range: {
-            start: {
-              character: node.startPosition.column,
-              line: node.startPosition.row,
-            },
-            end: {
-              character: node.endPosition.column + 1,
-              line: node.endPosition.row + 1,
-            },
-          },
-          content: node.text,
-        });
-      }
-    }
-    node.children.forEach(findNamedNodesRecursive);
+  // 根据语言选择不同的提取策略
+  if (language === LanguageName.CPP) {
+    console.debug(`Using C++-specific extraction for: ${filepath}`);
+    extractSymbolsForCpp(tree.rootNode, symbols, filepath);
+  } else if (language === LanguageName.C) {
+    // C 语言也可以使用类似 C++ 的提取逻辑
+    console.debug(`Using C++-style extraction for C: ${filepath}`);
+    extractSymbolsForCpp(tree.rootNode, symbols, filepath);
+  } else {
+    console.debug(`Using generic extraction for: ${filepath} (${language})`);
+    extractSymbolsGeneric(tree.rootNode, symbols, filepath);
   }
-  findNamedNodesRecursive(tree.rootNode);
+
+  // 调试输出
+  if (symbols.length > 0) {
+    console.debug(`Found ${symbols.length} symbol(s) in ${filepath}:`);
+    symbols.forEach(symbol => {
+      console.debug(`  - ${symbol.type}: ${symbol.name}`);
+    });
+  }
+
   return symbols;
 }
 
+// 4. 批量解析函数（保持不变）
 export async function getSymbolsForManyFiles(
   uris: string[],
   ide: IDE,
