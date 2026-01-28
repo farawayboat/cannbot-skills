@@ -294,7 +294,7 @@ class VsCodeIde implements IDE {
       version: vscode.version,
       remoteName: vscode.env.remoteName || "local",
       extensionVersion:
-        vscode.extensions.getExtension("CANN-PUB.cann-assist-beta")?.packageJSON
+        vscode.extensions.getExtension("CANN-PUB.cann-assist")?.packageJSON
           .version,
     });
   }
