@@ -14,6 +14,8 @@ import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
+import { SharedStateManager } from "./claude/SharedStateManage";
+import { GUISwitcher } from "./claude/GUISwitcher";
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   await setupCa();
@@ -42,27 +44,28 @@ export async function activate(context: vscode.ExtensionContext) {
     ContextHandlers.setContext('OptixChat.docCheck', isAscendOptPreview);
   });
      // 辅助函数
-      const sendThemeToPanel = (panel: any, color: vscode.ColorThemeKind) => {
-          if (!panel?.webview) return;
-          
-          try {
-              panel.webview.postMessage({
-                  command: 'returnThemeChangeColor',
-                  data: color
-              });
-          } catch (error) {
-              console.error('Theme change error:', error);
-          }
-      };
+  const sendThemeToPanel = (panel: any, color: vscode.ColorThemeKind) => {
+    if (!panel?.webview) return; 
+    try {
+      panel.webview.postMessage({
+        command: 'returnThemeChangeColor',
+        data: color});
+    } catch (error) {
+      console.error('Theme change error:', error);
+    }
+  };
 
-      // 主逻辑
-      vscode.window.onDidChangeActiveColorTheme(() => {
-          const color = vscode.window.activeColorTheme.kind;
+    // 主逻辑
+  vscode.window.onDidChangeActiveColorTheme(() => {
+    const color = vscode.window.activeColorTheme.kind;
           
-          // 合并数组并发送
-          [...WeCodeEx.views, ...WeCodeExs.views]
-              .forEach(panel => sendThemeToPanel(panel, color));
-      });
+    // 合并数组并发送
+    [...WeCodeEx.views, ...WeCodeExs.views]
+      .forEach(panel => sendThemeToPanel(panel, color));
+  });
+  
+  SharedStateManager.init(context);
+  GUISwitcher.init(context);
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);
     Telemetry.capture(

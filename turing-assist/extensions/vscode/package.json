@@ -316,6 +316,12 @@
         "category": "CANN-ASSIST",
         "title": "Focus CANN-ASSIST Chat",
         "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.switchGUI",
+        "title": "Switch GUI",
+        "category": "CANN-ASSIST",
+        "icon": "$(switcher)"
       }
     ],
     "keybindings": [
@@ -409,7 +415,7 @@
         "key": "alt+a"
       }
     ],
-    "submenus": [ 
+    "submenus": [
       {
         "id": "cann-assist.CANNASSISTSubMenu",
         "label": "CANN-ASSIST"
@@ -471,22 +477,22 @@
           "when": "OptixChat.isAscendOperatorPreview"
         }
       ],
-      "OptixChat.docChecks":[
-         {
+      "OptixChat.docChecks": [
+        {
           "command": "OptixChat.docCheck",
           "group": "navigation"
         },
-           {
+        {
           "command": "OptixChat.Check",
           "group": "navigation"
         }
       ],
-       "OptixChat.utWorkflow":[
-         {
+      "OptixChat.utWorkflow": [
+        {
           "command": "OptixChat.utWorkflow",
           "group": "navigation"
         },
-           {
+        {
           "command": "OptixChat.searchUtWorkflow",
           "group": "navigation"
         }
@@ -512,7 +518,7 @@
           "group": "CANN-ASSIST_ai@3"
         }
       ],
-      "cann-assist.codeAssist":[
+      "cann-assist.codeAssist": [
         {
           "command": "cann-assist.codeReview",
           "group": "CANN-ASSIST_ai@1"
@@ -581,6 +587,11 @@
           "command": "cann-assist.openMorePage",
           "group": "navigation@6",
           "when": "view == cann-assist.GUIView"
+        },
+        {
+          "command": "cann-assist.switchGUI",
+          "group": "navigation@5",
+          "when": "view == cann-assist.GUIView || view == cann-assist.ClaudeGUIView"
         }
       ],
       "editor/title": [
@@ -613,6 +624,12 @@
           "id": "cann-assist",
           "title": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png"
+        },
+        {
+          "id": "cann-assist-claude",
+          "title": "Claude Code GUI",
+          "icon": "$(code)",
+          "when": "config.cann-assist.activeGUI == 'claude'"
         }
       ]
     },
@@ -624,6 +641,13 @@
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible"
+        }
+      ],
+      "cann-assist-claude": [
+        {
+          "type": "webview",
+          "id": "cann-assist.ClaudeGUIView",
+          "name": "Claude GUI"
         }
       ]
     },
@@ -687,14 +711,14 @@
     "@types/express": "^4.17.21",
     "@types/follow-redirects": "^1.14.4",
     "@types/glob": "^8.0.0",
+    "@types/gradient-string": "^1.1.5",
+    "@types/inquirer": "^9.0.7",
     "@types/mocha": "^10.0.6",
     "@types/node": "16.x",
     "@types/react-dom": "^18.2.4",
     "@types/request": "^2.48.8",
     "@types/vscode": "1.70",
     "@types/ws": "^8.5.4",
-    "@types/gradient-string": "^1.1.5",
-    "@types/inquirer": "^9.0.7",
     "@typescript-eslint/eslint-plugin": "^5.45.0",
     "@vscode/vsce": "^2.22.0",
     "cargo-cp-artifact": "^0.1",
@@ -713,7 +737,6 @@
     "vscode-extension-tester": "^8.10.0"
   },
   "dependencies": {
-    "comment-json": "^4.2.3",
     "@continuedev/fetch": "^1.0.3",
     "@electron/rebuild": "^3.2.10",
     "@reduxjs/toolkit": "^1.9.3",
@@ -722,6 +745,9 @@
     "@vscode/ripgrep": "^1.15.9",
     "@vscode/test-electron": "^2.3.9",
     "axios": "^1.2.5",
+    "chalk": "^5.3.0",
+    "cli-table3": "^0.6.3",
+    "comment-json": "^4.5.1",
     "core": "file:../../core",
     "cors": "^2.8.5",
     "dayjs": "^1.11.13",
@@ -731,6 +757,7 @@
     "express": "^4.18.2",
     "fkill": "^8.1.0",
     "follow-redirects": "^1.15.4",
+    "gradient-string": "^2.0.2",
     "handlebars": "^4.7.8",
     "highlight.js": "^11.7.0",
     "highlightable": "^1.3.0-beta.0",
@@ -739,6 +766,7 @@
     "http-proxy-middleware": "^2.0.6",
     "https-proxy-agent": "^7.0.2",
     "ignore": "^5.3.0",
+    "inquirer": "^9.2.12",
     "js-sha256": "^0.11.0",
     "jschardet": "^3.1.4",
     "jsdom": "^24.0.0",
@@ -751,6 +779,7 @@
     "node-fetch": "^3.3.2",
     "node-machine-id": "^1.1.12",
     "openai": "^6.8.0",
+    "ora": "^8.0.1",
     "posthog-node": "^3.6.3",
     "react-markdown": "^8.0.7",
     "react-redux": "^8.0.5",
@@ -768,11 +797,6 @@
     "vscode-languageclient": "^8.0.2",
     "vscode-nls-i18n": "^0.2.4",
     "ws": "^8.13.0",
-    "yarn": "^1.22.21",
-    "chalk": "^5.3.0",
-    "cli-table3": "^0.6.3",
-    "gradient-string": "^2.0.2",
-    "inquirer": "^9.2.12",
-    "ora": "^8.0.1"
+    "yarn": "^1.22.21"
   }
 }

@@ -73,6 +73,7 @@ interface ContinueAuthenticationSession extends AuthenticationSession {
   refreshToken: string;
   expiresInMs: number;
   loginNeeded: boolean;
+  createdAt: number;
 }
 
 export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {

@@ -22,6 +22,8 @@ export const DEFAULT_AUTOCOMPLETE_OPTS: TabAutocompleteOptions = {
   experimental_includeRecentlyVisitedRanges: true,
   experimental_includeRecentlyEditedRanges: true,
   experimental_includeDiff: true,
+  chipboardPercentage: 0.1,
+  lastVisitedFilePercentage: 0.1
 };
 
 export const COUNT_COMPLETION_REJECTED_AFTER = 10_000;

@@ -162,7 +162,7 @@ class VsCodeIde implements IDE {
                     (model) => model.provider !== "free-trial",
                   );
                 } else if (
-                  config.tabAutocompleteModel?.provider === "free-trial"
+                  (config.tabAutocompleteModel as any)?.provider === "free-trial"
                 ) {
                   tabAutocompleteModel = undefined;
                 }
