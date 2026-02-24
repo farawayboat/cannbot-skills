@@ -7,6 +7,7 @@ export default defineConfig({
 
     server: {
         port: 5174,
+        host: '0.0.0.0',
         cors: {
             origin: (origin) => {
                 // 允许所有 VSCode Webview 源 + 本地开发源

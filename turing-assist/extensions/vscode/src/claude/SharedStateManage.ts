@@ -55,10 +55,11 @@ export class SharedStateManager {
   // ========== 激活的 GUI 状态 ==========
   public setActiveGUI(guiType: "cann-assist" | "claude"): void {
     this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, guiType);
-    workspace.getConfiguration("cann-assist").update("activeGUI", guiType, true);
+    Promise.resolve(workspace.getConfiguration("cann-assist").update("activeGUI", guiType, true))
+      .catch((err: unknown) => console.warn("写入 activeGUI 配置失败:", err));
   }
 
-  public getActiveGUI(): "cann-assist" | "claude" | undefined {
-    return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI);
+  public getActiveGUI(): "cann-assist" | "claude" {
+    return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) || "cann-assist";
   }
 }

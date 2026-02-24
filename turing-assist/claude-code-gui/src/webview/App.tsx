@@ -105,7 +105,8 @@ export const App: React.FC = () => {
                 navigator.platform?.toLowerCase().includes("win");
 
             if (isWindows && !settings.wsl.enabled) {
-                local.setShowWSLAlert(true);
+                console.warn("系统先不开启WSL配置");
+                //local.setShowWSLAlert(true);  去掉WSL的配置
             }
         }
     }, [settings.wsl.enabled, local]);

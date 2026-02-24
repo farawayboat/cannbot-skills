@@ -123,6 +123,12 @@
           "type": "number",
           "default": 60,
           "description": "The period of time in minutes between automatic syncs."
+        },
+        "cann-assist.activeGUI": {
+          "type": "string",
+          "default": "cann-assist",
+          "description": "Currently active GUI type (cann-assist / claude)",
+          "enum": ["cann-assist", "claude"]
         }
       }
     },

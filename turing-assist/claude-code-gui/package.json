@@ -402,6 +402,7 @@
         "watch:simple": "bash -c 'bun run watch:extension & bun run watch:webview & wait'",
         "watch:extension": "esbuild ./src/extension/index.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --watch --sourcemap",
         "watch:webview": "vite build --watch",
+        "dev:webview": "vite --config vite.config.ts",
         "dev": "bun run watch:simple",
         "compile": "bun run build",
         "lint": "eslint src --ext ts,tsx",

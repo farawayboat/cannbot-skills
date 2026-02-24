@@ -1,0 +1,114 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+
+        {
+            "name": "Run Extension",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+            "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+            "preLaunchTask": "npm: watch",
+            "env": {
+                "NODE_ENV": "development",
+                "CLAUDE_PATH": "C:\\nvm4w\\nodejs\\claude.cmd",
+                "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+                "ANTHROPIC_AUTH_TOKEN": "",
+                "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_HAIKU_MODEL": "clcl"
+            },
+            "sourceMaps": true
+        },
+        {
+            "name": "Run Extension (No Watch)",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+            "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+            "preLaunchTask": "npm: compile",
+            "env": {
+                "NODE_ENV": "development",
+                "CLAUDE_PATH": "C:\\nvm4w\\nodejs\\claude.cmd",
+                "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+                "ANTHROPIC_AUTH_TOKEN": "",
+                "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_HAIKU_MODEL": "clcl"
+            },
+            "sourceMaps": true
+        },
+        {
+            "name": "Extension Tests",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": [
+                "--extensionDevelopmentPath=${workspaceFolder}",
+                "--extensionTestsPath=${workspaceFolder}/dist/tests"
+            ],
+            "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+            "preLaunchTask": "npm: compile",
+            "sourceMaps": true
+        },
+        {
+            "name": "Debug Webview",
+            "type": "chrome",
+            "request": "launch",
+            "url": "http://localhost:5174",
+            "webRoot": "${workspaceFolder}/src/webview",
+            "sourceMaps": true,
+            "sourceMapPathOverrides": {
+                "webpack:///./src/*": "${webRoot}/*"
+            },
+            "preLaunchTask": "npm: dev:webview"
+        },
+        {
+            "name": "Run Extension + Webview Dev",
+            "type": "extensionHost",
+            "request": "launch",
+            "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+            "outFiles": ["${workspaceFolder}/dist/**/*.js"],
+            // 先启动所有watch任务（包括WebView Dev）
+            "preLaunchTask": "Watch All",
+            "env": {
+                "NODE_ENV": "development",
+                "CLAUDE_PATH": "C:\\nvm4w\\nodejs\\claude.cmd",
+                "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+                "ANTHROPIC_AUTH_TOKEN": "",
+                "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-4.7",
+                "ANTHROPIC_DEFAULT_HAIKU_MODEL": "clcl",
+                // 告诉WebView加载Dev服务的资源
+                "WEBVIEW_DEV_SERVER_URL": "http://localhost:5174"
+            },
+            "sourceMaps": true,
+            // 延长超时时间，确保Dev服务启动完成
+            "timeout": 60000
+        },
+        // 附加Chrome调试器到WebView进程
+        {
+            "name": "Attach to Webview",
+            "type": "chrome",
+            "request": "attach",
+            // WebView远程调试端口（固定9229）
+            "port": 9229,
+            "webRoot": "${workspaceFolder}/src/webview",
+            "sourceMaps": true,
+            // 适配Vite的SourceMap路径
+            "sourceMapPathOverrides": {
+                "vite:///src/*": "${webRoot}/*",
+                "webpack:///./src/*": "${webRoot}/*"
+            },
+            // 延长附加超时时间
+            "timeout": 60000
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Extension + Webview Debug",
+            "configurations": ["Run Extension + Webview Dev", "Attach to Webview"],
+            "stopAll": true,
+            "order": "sequential"
+        }
+    ]
+}
