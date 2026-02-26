@@ -21,6 +21,20 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   await setupCa();
   const { activateExtension } = await import("./activation/activate");
   const activationResult =  await activateExtension(context);
+
+  try {
+    const claudeExtensionPath = path.join(context.extensionPath, 'out', 'claude-extension.js');
+    const fs = require("fs");
+    if (fs.existsSync(claudeExtensionPath)) {
+      const claudeModule = require(claudeExtensionPath);
+      if (claudeModule.activate) {
+        await claudeModule.activate(context);
+        console.log("Claude Code GUI extension activated successfully");
+      }
+    }
+  } catch (error) {
+    console.error("Failed to activate Claude Code GUI extension:", error);
+  }
   return activationResult;
 }
 

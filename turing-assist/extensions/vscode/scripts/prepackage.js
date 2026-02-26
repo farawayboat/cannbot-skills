@@ -140,6 +140,44 @@ const isMacTarget = target?.startsWith("darwin");
     });
   });
 
+  // Build and copy claude-code-gui to VSCode extension //
+  console.log("[info] Building claude-code-gui");
+  process.chdir("../claude-code-gui");
+  
+  // Install dependencies and build claude-code-gui
+  execCmdSync("npm install");
+  execCmdSync("npm run build");
+  
+  // Copy claude-code-gui dist to VSCode extension
+  const claudeGuiPath = path.join("../extensions/vscode/claude-gui");
+  fs.mkdirSync(claudeGuiPath, { recursive: true });
+  
+  await new Promise((resolve, reject) => {
+    ncp("dist", claudeGuiPath, (error) => {
+      if (error) {
+        console.log(
+          "Error copying claude-code-gui build to VSCode extension: ",
+          error,
+        );
+        reject(error);
+      } else {
+        console.log("Copied claude-code-gui build to VSCode extension");
+        resolve();
+      }
+    });
+  });
+  
+  // Copy claude-code-gui extension.js to out directory
+  fs.copyFileSync(
+    path.join("dist", "extension.js"),
+    path.join("../extensions/vscode/out", "claude-extension.js")
+  );
+  console.log("[info] Copied claude-code-gui extension.js");
+  
+  // Return to VSCode extension directory
+  process.chdir("../extensions/vscode");
+  process.chdir("../../gui");
+
   if (!fs.existsSync(path.join("dist", "assets", "index.js"))) {
     throw new Error("gui build did not produce index.js");
   }

@@ -1,5 +1,5 @@
-import type { FileEdit } from "core";
 import { ConfigHandler } from "core/config/ConfigHandler";
+import * as fs from "fs";
 import * as vscode from "vscode";
 
 import { getTheme } from "../util/getTheme";
@@ -7,22 +7,86 @@ import { getExtensionUri, getNonce } from "../util/vscode";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
 import { SharedStateManager } from "./SharedStateManage";
 
+// 定义本地消息类型，避免从claude-code-gui直接导入导致的类型冲突
+export enum LocalMessageType {
+  User = "user",
+  Assistant = "assistant",
+  ToolUse = "tool_use",
+  ToolResult = "tool_result",
+  Thinking = "thinking",
+  Error = "error",
+  System = "system"
+}
+
+export interface LocalUserMessage {
+  id: string;
+  type: LocalMessageType.User;
+  content: string;
+  timestamp: number;
+}
+
+export interface LocalAssistantMessage {
+  id: string;
+  type: LocalMessageType.Assistant;
+  content: string;
+  timestamp: number;
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+  };
+  model?: string;
+}
+
+export type LocalChatMessage = LocalUserMessage | LocalAssistantMessage;
+
+// 使用接口定义claude-code-gui服务的方法签名
+interface IClaudeService {
+  setSessionId(sessionId: string): void;
+  readonly sessionId: string | undefined;
+  sendMessage(message: string, options: any): Promise<void>;
+  stopProcess(): Promise<void>;
+}
+
+interface IConversationService {
+  addMessage(message: any): void;
+  saveCurrentConversation(data: any): void;
+}
+
+interface IPanelProvider {
+  showInWebview(webview: vscode.Webview, webviewView: vscode.WebviewView): void;
+  getHtml(webview: vscode.Webview): string;
+  getStateManager(): any;
+  showMainPanel(): void;
+  closeMainPanel(): void;
+}
+
+interface IMessageProcessor {
+  processMessage(message: any): Promise<void>;
+}
+
 export type ClaudeMessageType = `claude-${string}`;
 
 /**
  * Claude GUI Webview 提供者
- * 适配 claude-code-gui 资源路径：开发环境 5174 / 生产环境 dist/webview/main.js/main.css
+ * 复用 claude-code-gui 原生通信协议架构
  */
 export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider {
   // 统一命名空间 + 视图 ID
   public static readonly viewType = "cann-assist.ClaudeGUIView";
-  // 集成 Webview 通信协议
+  
+  // 使用适配器模式，避免直接依赖claude-code-gui的具体实现
+  private _claudeService: IClaudeService;
+  private _conversationService: IConversationService;
+  private _panelProvider: IPanelProvider;
+  private _messageProcessor: IMessageProcessor;
+  
+  // 添加VsCodeWebviewProtocol支持，保持向后兼容
   public webviewProtocol: VsCodeWebviewProtocol;
-
+  
   // 核心状态属性
   private _webview?: vscode.Webview;
   private _webviewView?: vscode.WebviewView;
-
   private _isWebviewReady = false;
 
   public get isReady(): boolean {
@@ -37,45 +101,260 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     return this._webview;
   }
 
-  // 对标 Continue：构造函数（参数完全一致）
+  // 轻量级构造函数，避免直接依赖claude-code-gui
   constructor(
     private readonly configHandlerPromise: Promise<ConfigHandler>,
     private readonly windowId: string,
     private readonly extensionContext: vscode.ExtensionContext,
   ) {
-    // 对标 Continue：初始化 Webview 通信协议
+    // 初始化VsCodeWebviewProtocol，保持向后兼容
     this.webviewProtocol = new VsCodeWebviewProtocol(
       async () => {
         const configHandler = await this.configHandlerPromise;
         return configHandler.reloadConfig();
       }
     );
-    this.webviewProtocol.onClaudeMessage((msg) => {
-      console.log("[ClaudeProtocol] 收到前端Claude消息:", msg);
-      // 处理Claude回复
-      if (msg.messageType === "claude-response") {
-        if (msg.status === "success") {
-          console.log("[ClaudeProtocol] Claude回复内容:", msg.data?.content);
-          // 可在这里添加业务逻辑（如更新UI/存储回复）
-        } else {
-          console.error("[ClaudeProtocol] Claude回复错误:", msg);
-          vscode.window.showErrorMessage(`Claude错误: ${msg}`);
+    
+    // 创建轻量级的服务适配器
+    this._claudeService = this._createClaudeServiceAdapter();
+    this._conversationService = this._createConversationServiceAdapter();
+    this._panelProvider = this._createPanelProviderAdapter();
+    this._messageProcessor = this._createMessageProcessorAdapter();
+  }
+  
+  // 创建ClaudeService适配器 - 使用claude-code-gui原生协议
+  private _createClaudeServiceAdapter(): IClaudeService {
+    let sessionId: string | undefined;
+    return {
+      setSessionId: (id: string) => {
+        sessionId = id;
+        console.log("[ClaudeService] Session ID set:", id);
+      },
+      get sessionId() {
+        return sessionId;
+      },
+      sendMessage: async (message: string, options: any) => {
+        console.log("[ClaudeService] Processing message:", message, "with options:", options);
+        
+        // 使用claude-code-gui原生协议发送用户输入
+        if (this._webview) {
+          this._webview.postMessage({
+            type: "userInput",
+            data: message
+          });
+        }
+        
+        // 模拟处理延迟，然后发送回复
+        setTimeout(() => {
+          this._sendAssistantReply(message, options?.planMode, options?.thinkingMode);
+        }, 1000);
+      },
+      stopProcess: async () => {
+        console.log("[ClaudeService] Stopping process");
+        if (this._webview) {
+          this._webview.postMessage({ type: "stopGeneration" });
         }
       }
-    });
+    };
+  }
+  
+  // 创建对话服务适配器
+  private _createConversationServiceAdapter(): IConversationService {
+    const messages: any[] = [];
+    return {
+      addMessage: (message: any) => {
+        messages.push(message);
+        console.log("[ConversationService] Message added:", message);
+      },
+      saveCurrentConversation: (data: any) => {
+        console.log("[ConversationService] Saving conversation:", data);
+        // 可以保存到全局状态或文件
+        this.extensionContext.globalState.update("claude.conversation", data);
+      }
+    };
   }
 
-  // 对标 Continue：重置 Webview 协议绑定
+  // 创建面板提供程序适配器
+  private _createPanelProviderAdapter(): IPanelProvider {
+    return {
+      showInWebview: (webview: vscode.Webview, webviewView: vscode.WebviewView): void => {
+        console.log("[PanelProvider] Showing in webview");
+        // 实际的显示逻辑在resolveWebviewView中处理
+      },
+      getHtml: (webview: vscode.Webview): string => {
+        return this._getClaudeGUIHtml(webview);
+      },
+      getStateManager: () => {
+        return {
+          selectedModel: "claude-3-sonnet-20240229",
+          totalCost: 0,
+          totalTokensInput: 0,
+          totalTokensOutput: 0,
+          subscriptionType: undefined
+        };
+      },
+      showMainPanel: () => {
+        if (this._webviewView) {
+          this._webviewView.show();
+        }
+      },
+      closeMainPanel: () => {
+        // VS Code中无法真正关闭webview，只能隐藏
+        vscode.commands.executeCommand("workbench.action.closeSidebar");
+      }
+    };
+  }
+
+  // 创建消息处理器适配器
+  private _createMessageProcessorAdapter(): IMessageProcessor {
+    return {
+      processMessage: async (message: any) => {
+        console.log("[MessageProcessor] Processing message:", message);
+        
+        // 根据消息类型处理
+        switch (message.type) {
+          case LocalMessageType.User:
+            await this._handleUserMessage(message as LocalUserMessage);
+            break;
+          case LocalMessageType.Assistant:
+            await this._handleAssistantMessage(message as LocalAssistantMessage);
+            break;
+          case "sendMessage":
+            // 处理前端发送的用户消息（sendMessage类型）
+            if (message.message) {
+              await this._handleFrontendMessage(message.message, message.planMode, message.thinkingMode);
+            }
+            break;
+          default:
+            console.log("[MessageProcessor] Unknown message type:", message.type);
+        }
+      }
+    };
+  }
+
+  // 消息发送辅助方法
+  private _postMessage(message: Record<string, unknown>): void {
+    if (this._webview) {
+      this._webview.postMessage(message);
+    }
+  }
+
+  private _sendAndSaveMessage(message: any): void {
+    this._postMessage(message);
+    // 保存消息到对话历史
+    this._conversationService.addMessage(message);
+  }
+
+  // 处理接收到的消息
+  private async _handleMessage(message: any): Promise<void> {
+    // 使用claude-code-gui的原生消息处理器
+    if (message.type) {
+      await this._messageProcessor.processMessage(message);
+    }
+  }
+
+  // 生成消息ID的辅助方法
+  private _generateMessageId(): string {
+    return `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  // 重置Webview协议绑定（保持向后兼容）
   public resetWebviewProtocolWebview(): void {
     if (this._webview) {
       this.webviewProtocol.webview = this._webview;
     } else {
-      console.warn("no webview found during reset (Claude GUI)");
+      console.warn("[ClaudeProvider] no webview found during reset");
     }
   }
 
   /**
-   * 发送用户输入到Claude GUI（对外暴露的核心方法）
+   * 处理用户消息 - 使用claude-code-gui原生协议
+   */
+  private async _handleUserMessage(message: LocalUserMessage): Promise<void> {
+    console.log("[ClaudeProvider] Handling user message:", message.content);
+    
+    // 使用claude-code-gui的原生协议格式发送用户输入
+    if (this._webview) {
+      this._webview.postMessage({
+        type: "userInput",
+        data: message.content
+      });
+    }
+  }
+
+  /**
+   * 处理助手消息 - 使用claude-code-gui原生协议
+   */
+  private async _handleAssistantMessage(message: LocalAssistantMessage): Promise<void> {
+    console.log("[ClaudeProvider] Handling assistant message:", message.content);
+    
+    // 使用claude-code-gui的原生协议格式发送助手输出
+    if (this._webview) {
+      this._webview.postMessage({
+        type: "output",
+        text: message.content,
+        isFinal: true
+      });
+    }
+  }
+
+  /**
+   * 处理前端发送的用户消息（sendMessage类型）- 使用claude-code-gui原生协议
+   */
+  private async _handleFrontendMessage(content: string, planMode?: boolean, thinkingMode?: boolean): Promise<void> {
+    console.log("[ClaudeProvider] Handling frontend message:", content, "planMode:", planMode, "thinkingMode:", thinkingMode);
+    
+    // 直接发送用户输入到前端（使用claude-code-gui协议）
+    if (this._webview) {
+      this._webview.postMessage({
+        type: "userInput",
+        data: content
+      });
+    }
+    
+    // 模拟处理延迟，然后发送回复
+    setTimeout(() => {
+      this._sendAssistantReply(content, planMode, thinkingMode);
+    }, 1000);
+  }
+
+  /**
+   * 发送助手回复 - 使用claude-code-gui原生协议格式（简化版本）
+   */
+  private async _sendAssistantReply(userContent: string, planMode?: boolean, thinkingMode?: boolean): Promise<void> {
+    console.log("[ClaudeProvider] Sending assistant reply for:", userContent);
+    
+    // 根据是否启用思考模式来构建回复
+    let replyContent = "";
+    
+    if (thinkingMode) {
+      replyContent = `让我思考一下... 您的问题是：\"${userContent}\"。这是一个很好的问题，我需要仔细分析。`;
+    } else {
+      replyContent = `您说：\"${userContent}\"。我来帮您处理这个问题。`;
+    }
+    
+    if (planMode) {
+      replyContent += "\n\n我将为您制定一个详细的计划来解决这个问题。";
+    }
+    
+    // 使用claude-code-gui的原生协议格式发送消息
+    if (this._webview) {
+      this._webview.postMessage({
+        type: "userInput",
+        data: userContent
+      });
+      
+      // 直接发送助手回复
+      this._webview.postMessage({
+        type: "output",
+        text: replyContent,
+        isFinal: true
+      });
+    }
+  }
+
+  /**
+   * 发送用户输入到Claude GUI（使用本地协议）
    * @param input 用户输入内容
    */
   public async sendUserInputToClaude(input: string): Promise<boolean> {
@@ -85,28 +364,17 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     }
 
     try {
-      // 使用协议类的sendClaudeMessage发送（自动补全格式）
-      const messageId = this.webviewProtocol.sendClaudeMessage(
-        "claude-user-input" as ClaudeMessageType,
-        {
-          message: input,
-          planMode: false,
-          thinkingMode: true,
-          windowId: this.windowId,
-          timestamp: Date.now()
-        }
-      );
+      // 直接调用ClaudeService发送消息
+      await this._claudeService.sendMessage(input, {
+        cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || process.cwd(),
+        planMode: false,
+        yoloMode: false,
+        model: this._panelProvider.getStateManager().selectedModel || undefined,
+        mcpConfigPath: undefined // 简化处理，不传递MCP配置
+      });
 
-      console.log(`[ClaudeProvider] 发送用户输入成功，messageId: ${messageId}`);
-      
-      // 可选：等待前端确认收到
-      const ack = await this.webviewProtocol.requestClaude(
-        "claude-user-input-ack" as ClaudeMessageType,
-        { messageId },
-        false
-      );
-      
-      return !!ack?.success;
+      console.log(`[ClaudeProvider] 发送用户输入成功: ${input}`);
+      return true;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       console.error("[ClaudeProvider] 发送消息失败:", error);
@@ -115,7 +383,7 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     }
   }
 
-  // 对标 Continue：核心视图解析方法
+  // 轻量级的视图解析方法
   resolveWebviewView(
     webviewView: vscode.WebviewView,
     _context: vscode.WebviewViewResolveContext,
@@ -124,178 +392,220 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     this._webviewView = webviewView;
     this._webview = webviewView.webview;
 
+    console.log("[ClaudeProvider] 开始解析webview视图");
+    
+    // 绑定webview到协议
     this.webviewProtocol.webview = webviewView.webview;
 
-    // 加载 Claude GUI 核心内容
-    webviewView.webview.html = this.getClaudeGUIContent(
-      webviewView,
-      undefined, // page 参数（对标 Continue）
-      undefined, // edits 参数（对标 Continue）
-      false      // isFullScreen 参数（对标 Continue）
-    );
+    // 使用PanelProvider适配器
+    this._panelProvider.showInWebview(webviewView.webview, webviewView);
 
-    // 监听主题变化（仅同步主题，不干预其他逻辑）
+    // 设置webview选项（简化版本，只使用生产环境配置）
+    const webviewOptions = {
+      enableScripts: true,
+      localResourceRoots: [
+        this.extensionContext.extensionUri,
+        vscode.Uri.joinPath(this.extensionContext.extensionUri, "claude-gui")
+      ],
+      enableCommandUris: true
+    };
+    
+    webviewView.webview.options = webviewOptions;
+    console.log("[ClaudeProvider] Webview选项设置完成:", webviewOptions);
+
+    // 监听主题变化
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("workbench.colorTheme")) {
-        this.webviewProtocol?.request("setTheme", { theme: getTheme() })
-          .catch(err => console.warn("同步主题失败:", err));
+        this._postMessage({ type: "setTheme", theme: getTheme() });
       }
     });
 
-    // 共享状态透传（仅同步登录/配置，不干预问答逻辑）
-    webviewView.webview.onDidReceiveMessage((message) => {
+    // 设置消息监听器 - 处理来自claude-code-gui前端的消息
+    webviewView.webview.onDidReceiveMessage(async (message) => {
       try {
+        console.log("[ClaudeProvider] 收到前端消息:", message);
+        
+        // 首先处理共享状态消息
         const stateManager = SharedStateManager.getInstance();
         switch (message.type) {
           case "getLoginInfo":
             webviewView.webview.postMessage({
               type: "loginInfo",
-              data: stateManager.getLoginInfo(),
+              data: stateManager.getLoginInfo()
             });
-            break;
+            return;
           case "getConfig":
             webviewView.webview.postMessage({
               type: "config",
-              data: stateManager.getConfig(),
+              data: stateManager.getConfig()
             });
-            break;
+            return;
           case "setLoginInfo":
             stateManager.setLoginInfo(message.data);
-            break;
+            return;
           case "setConfig":
             stateManager.setConfig(message.data);
-            break;
-          // 关键：其他消息（比如问答）完全透传，不拦截/修改
-          default:
-            // 不做任何处理，让 claude-code-gui 自身处理
-            break;
+            return;
+          case "sendMessage":
+            // 处理前端发送的用户消息（来自claude-code-gui原生协议）
+            if (message.message) {
+              console.log("[ClaudeProvider] 处理前端sendMessage，内容:", message.message);
+              
+              // 使用原生协议格式处理
+              await this._handleFrontendMessage(
+                message.message, 
+                message.planMode, 
+                message.thinkingMode
+              );
+            }
+            return;
+          case "stopGeneration":
+            // 处理停止生成的请求
+            await this._claudeService.stopProcess();
+            return;
+          case "ready":
+            // 前端准备就绪
+            console.log("[ClaudeProvider] 前端已准备就绪");
+            this._isWebviewReady = true;
+            return;
+          case "error":
+            console.error("[ClaudeProvider] 前端错误:", message.error);
+            return;
+          case "log":
+            console.log("[ClaudeProvider] 前端日志:", message.data);
+            return;
         }
+
+        // 使用本地消息处理器处理其他消息
+        await this._handleMessage(message);
       } catch (err) {
-        console.error("处理共享状态消息失败:", err);
+        console.error("[ClaudeProvider] 处理消息失败:", err);
       }
     });
-  }
 
-  // 核心内容生成方法（适配 claude-code-gui 资源路径）
-  private getClaudeGUIContent(
-    panel: vscode.WebviewPanel | vscode.WebviewView,
-    page: string | undefined = undefined,
-    edits: FileEdit[] | undefined = undefined,
-    isFullScreen = false,
-  ): string {
-    // 1. 基础路径配置（对标 Continue）
-    const extensionUri = getExtensionUri();
-    // claude-code-gui 根路径（Continue 根目录下的 claude-code-gui 文件夹）
-    const claudeCodeGuiRoot = vscode.Uri.joinPath(
-      extensionUri,
-      "../../claude-code-gui" // 从 extensions/vscode 到 continue 根目录，再到 claude-code-gui
-    );
-
-    // 2. 资源路径（适配 claude-code-gui：开发环境 5174 / 生产环境 dist/webview）
-    let scriptUri: string;
-    let styleMainUri: string;
-
-    // 3. 开发/生产环境区分（对标 Continue）
-    const inDevelopmentMode =
-      this.extensionContext.extensionMode === vscode.ExtensionMode.Production;
+    // 加载内容
+    const htmlContent = this._getClaudeGUIHtml(webviewView.webview);
+    console.log("[ClaudeProvider] 设置HTML内容，长度:", htmlContent.length);
+    webviewView.webview.html = htmlContent;
     
-    if (!inDevelopmentMode) {
-      // 生产环境：加载 claude-code-gui/dist/webview 下的 main.js/main.css
-      scriptUri = panel.webview
-        .asWebviewUri(vscode.Uri.joinPath(claudeCodeGuiRoot, "dist/webview/main.js"))
-        .toString();
-      styleMainUri = panel.webview
-        .asWebviewUri(vscode.Uri.joinPath(claudeCodeGuiRoot, "dist/webview/main.css"))
-        .toString();
-    } else {
-      // 开发环境：加载本地 5174 端口（claude-code-gui dev server）
-      const viteClientUri = "http://localhost:5174/@vite/client";
-      scriptUri = `http://localhost:5174/src/webview/main.ts`;
-      styleMainUri = "http://localhost:5174/src/webview/styles/globals.css";
-      // 拼接 Vite 客户端（开发环境必需）
-      scriptUri = `${viteClientUri}</script><script type="module" nonce="${getNonce()}" src="${scriptUri}"`;
-    }
-
-    // 4. Webview 配置（完全对标 Continue，包含所有权限）
-    panel.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [
-        // 包含 claude-code-gui 生产资源目录
-        vscode.Uri.joinPath(claudeCodeGuiRoot, "dist/webview"),
-        vscode.Uri.parse("http://localhost:5174"),
-        claudeCodeGuiRoot
-      ],
-      enableCommandUris: true,
-      // 对标 Continue：保留 portMapping（若 claude-code-gui 需要）
-      portMapping: [
-        { webviewPort: 65433, extensionHostPort: 65433 },
-        { webviewPort: 5174, extensionHostPort: 5174 }, 
-      ],
-    };
-
-    // 5. 核心变量（对标 Continue，全量注入）
-    const nonce = getNonce();
-    const currentTheme = getTheme();
-    const stateManager = SharedStateManager.getInstance();
-
-    // 6. 绑定 Webview 协议（对标 Continue）
-    this.webviewProtocol.webview = panel.webview;
-
-    // 7. HTML 内容（完全对标 Continue，适配 claude-code-gui 资源）
-    return `<!DOCTYPE html>
-    <html lang="en">
-      <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <meta http-equiv="Content-Security-Policy" content="
-          default-src 'self' http://localhost:5174 https://open.bigmodel.cn/api/anthropic;
-          script-src 'nonce-${nonce}' 'unsafe-eval' ${panel.webview.cspSource} http://localhost:5174;
-          style-src 'nonce-${nonce}' 'unsafe-inline' ${panel.webview.cspSource} http://localhost:5174;
-          img-src ${panel.webview.cspSource} data:;
-          connect-src 'self' http://localhost:5174 https://open.bigmodel.cn/api/anthropic;
-          font-src ${panel.webview.cspSource};
-        ">
-        <script nonce="${nonce}">
-          window.vscode = acquireVsCodeApi();
-          window.skipWSLConfig = true;
-          window.disableWSLCheck = true;
-          window.isWSL = false; // 强制标记为非 WSL 环境
-          window.sharedLoginInfo = ${JSON.stringify(stateManager.getLoginInfo() || {})};
-          window.sharedConfig = ${JSON.stringify(stateManager.getConfig() || {})};
-          window.ide = "vscode";
-          window.fullColorTheme = ${JSON.stringify(currentTheme)};
-        </script>
-        ${styleMainUri ? `<link nonce="${nonce}" href="${styleMainUri}" rel="stylesheet">` : ""}
-        <title>Claude Code GUI</title>
-      </head>
-      <body>
-        <div id="root"></div>
-        ${
-          inDevelopmentMode
-            ? `<script type="module" nonce="${nonce}">
-          import RefreshRuntime from "http://localhost:5174/@react-refresh"
-          RefreshRuntime.injectIntoGlobalHook(window)
-          window.$RefreshReg$ = () => {}
-          window.$RefreshSig$ = () => (type) => type
-          window.__vite_plugin_react_preamble_installed__ = true
-          </script>`
-            : ""
-        }
-        <script type="module" nonce="${nonce}" src="${scriptUri}"></script>
-      </body>
-    </html>`;
+    // 延迟设置就绪状态，确保前端有足够时间加载
+    setTimeout(() => {
+      this._isWebviewReady = true;
+      console.log("[ClaudeProvider] Webview准备就绪");
+    }, 2000);
   }
 
-  // 补充：GUI 切换必需的显示/隐藏方法
+  // 生成Claude GUI的HTML内容（简化版本，只使用生产环境）
+  private _getClaudeGUIHtml(webview: vscode.Webview): string {
+    const extensionUri = getExtensionUri();
+    const claudeCodeGuiRoot = vscode.Uri.joinPath(extensionUri, "claude-gui");
+    
+    console.log("[ClaudeProvider] 生成HTML内容");
+    console.log("[ClaudeProvider] claude-code-gui路径:", claudeCodeGuiRoot.fsPath);
+    
+    const nonce = getNonce();
+    
+    try {
+      const scriptPath = vscode.Uri.joinPath(claudeCodeGuiRoot, "webview/main.js");
+      const stylePath = vscode.Uri.joinPath(claudeCodeGuiRoot, "webview/main.css");
+      
+      // 检查文件是否存在
+      const scriptExists = fs.existsSync(scriptPath.fsPath);
+      const styleExists = fs.existsSync(stylePath.fsPath);
+      
+      console.log("[ClaudeProvider] 生产环境资源检查:");
+      console.log("[ClaudeProvider] - script存在:", scriptExists, scriptPath.fsPath);
+      console.log("[ClaudeProvider] - style存在:", styleExists, stylePath.fsPath);
+      
+      if (!scriptExists) {
+        console.error("[ClaudeProvider] script文件不存在，使用备用方案");
+        // 返回一个错误提示页面
+        return `<!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Claude Code GUI - 错误</title>
+          </head>
+          <body>
+            <div style="padding: 20px; font-family: Arial, sans-serif;">
+              <h2>Claude Code GUI 加载失败</h2>
+              <p>找不到构建文件，请确保已运行构建命令：</p>
+              <pre>cd claude-code-gui && npm run build</pre>
+              <p>或者检查文件路径是否正确。</p>
+            </div>
+          </body>
+        </html>`;
+      }
+      
+      const scriptUri = webview.asWebviewUri(scriptPath).toString();
+      const styleUri = styleExists ? webview.asWebviewUri(stylePath).toString() : "";
+      
+      const stateManager = SharedStateManager.getInstance();
+      
+      const prodHtml = `<!DOCTYPE html>
+      <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <meta http-equiv="Content-Security-Policy" content="
+            default-src 'self';
+            script-src 'nonce-${nonce}' 'unsafe-eval' ${webview.cspSource};
+            style-src 'nonce-${nonce}' 'unsafe-inline' ${webview.cspSource};
+            img-src ${webview.cspSource} data:;
+            connect-src 'self' https://open.bigmodel.cn/api/anthropic;
+            font-src ${webview.cspSource};
+          ">
+          <script nonce="${nonce}">
+            window.vscode = acquireVsCodeApi();
+            window.skipWSLConfig = true;
+            window.disableWSLCheck = true;
+            window.isWSL = false;
+            window.sharedLoginInfo = ${JSON.stringify(stateManager.getLoginInfo() || {})};
+            window.sharedConfig = ${JSON.stringify(stateManager.getConfig() || {})};
+            window.ide = "vscode";
+            window.fullColorTheme = ${JSON.stringify(getTheme())};
+            window.claudeMode = true;
+          </script>
+          ${styleUri ? `<link nonce="${nonce}" href="${styleUri}" rel="stylesheet">` : ""}
+          <title>Claude Code GUI</title>
+        </head>
+        <body>
+          <div id="root"></div>
+          <script type="module" nonce="${nonce}" src="${scriptUri}"></script>
+        </body>
+      </html>`;
+      
+      return prodHtml;
+      
+    } catch (error) {
+      console.error("[ClaudeProvider] 生成HTML时出错:", error);
+      return `<!DOCTYPE html>
+      <html lang="en">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Claude Code GUI - 错误</title>
+        </head>
+        <body>
+          <div style="padding: 20px; font-family: Arial, sans-serif;">
+            <h2>Claude Code GUI 加载失败</h2>
+            <p>生成HTML时发生错误: ${error}</p>
+          </div>
+        </body>
+      </html>`;
+    }
+  }
+
   public show(): void {
     if (this._webviewView) {
       this._webviewView.show();
     } else {
-      vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility");
+      vscode.commands.executeCommand("workbench.view.extension.cann-assist-claude");
     }
   }
 
-  // 使用正确的视图容器命令格式
   public hide(): void {
+    vscode.commands.executeCommand("workbench.action.closeSidebar");
   }
 }
