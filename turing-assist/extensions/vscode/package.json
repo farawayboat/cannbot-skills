@@ -327,7 +327,7 @@
         "command": "cann-assist.switchGUI",
         "title": "Switch GUI",
         "category": "CANN-ASSIST",
-        "icon": "$(switcher)"
+        "icon": "$(history)"
       }
     ],
     "keybindings": [
@@ -634,8 +634,7 @@
         {
           "id": "cann-assist-claude",
           "title": "Claude Code GUI",
-          "icon": "$(code)",
-          "when": "config.cann-assist.activeGUI == 'claude'"
+          "icon": "$(code)"
         }
       ]
     },

@@ -295,14 +295,7 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     }
   }
 
+  // 使用正确的视图容器命令格式
   public hide(): void {
-    try {
-      vscode.commands.executeCommand(
-        "workbench.view.cann-assist-sidebar.cann-assist.GUIView"
-      );
-    } catch (err: unknown) {
-      console.warn("切换到 Continue GUI 失败，降级隐藏侧边栏:", err);
-      vscode.commands.executeCommand("workbench.action.toggleSidebarVisibility");
-    }
   }
 }

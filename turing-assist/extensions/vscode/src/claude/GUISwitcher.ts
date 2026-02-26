@@ -134,6 +134,7 @@ export class GUISwitcher {
         const currentGUI = stateManager.getActiveGUI() || "cann-assist";
         if (currentGUI === "cann-assist") {
           // 切换到 Claude GUI
+          console.log("切换到 Claude GUI");
           await this.switchToClaudeGUI();
         } else {
           // 切换到 Continue GUI
@@ -150,6 +151,7 @@ export class GUISwitcher {
 
     // 4. 初始激活默认 GUI
     const activeGUI = stateManager.getActiveGUI() || "cann-assist";
+    console.log("初始激活 GUI:", activeGUI);
     if (activeGUI === "claude") {
       this.switchToClaudeGUI();
     } else {
@@ -166,8 +168,7 @@ export class GUISwitcher {
     } catch (err: unknown) {
       console.warn("隐藏 Continue GUI 失败:", err);
     }
-
-    await vscode.commands.executeCommand(`workbench.view.extension.${ClaudeGUIWebviewViewProvider.viewType}`);
+    await vscode.commands.executeCommand("workbench.view.extension.cann-assist-claude");
     this._claudeProvider.show();
 
     // 更新状态和按钮文本
@@ -180,7 +181,8 @@ export class GUISwitcher {
     const stateManager = SharedStateManager.getInstance();
     this._claudeProvider.hide();
     try {
-      await Promise.resolve(vscode.commands.executeCommand("cann-assist.show"));
+      await vscode.commands.executeCommand("cann-assist.show");
+      await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
     } catch (err: unknown) {
       console.warn("显示 Continue GUI 失败:", err);
     }

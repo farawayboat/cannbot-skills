@@ -7,84 +7,15 @@ import { extractMinimalStackTraceInfo } from "core/util/extractMinimalStackTrace
 import { Telemetry } from "core/util/posthog";
 import * as vscode from "vscode";
 
-import { ConfigHandler } from "core/config/ConfigHandler";
 import * as path from 'path';
 import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
-import { ClaudeWrapperProvider } from "./claude/ClaudeWrapperProvider";
+import { GUISwitcher } from "./claude/GUISwitcher";
+import { SharedStateManager } from "./claude/SharedStateManage";
 import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
-import { SharedStateManager } from "./claude/SharedStateManage";
-import { GUISwitcher } from "./claude/GUISwitcher";
-
-
-/**
- * 初始化Continue的ConfigHandler（对齐你的业务生态）
- */
-async function createConfigHandler(): Promise<ConfigHandler> {
-  return {
-    // 核心方法
-    reloadConfig: async () => Promise.resolve(),
-    getConfig: () => ({
-      apiKey: "", // 替换为你的Claude API Key
-      model: "claude-3-sonnet-20240229", // 原生支持的模型
-      baseUrl: "https://api.anthropic.com/v1", // 原生API地址
-      timeout: 30000,
-      temperature: 0.7,
-      maxTokens: 4000
-    }),
-    setConfig: async (config: any) => Promise.resolve(),
-
-    // Continue必需的基础属性（按需补充）
-    globalContext: {},
-    additionalContextProviders: [],
-    profiles: [],
-    selectedProfileId: "",
-    setSelectedProfileId: () => Promise.resolve(),
-    addProfile: () => Promise.resolve(),
-    deleteProfile: () => Promise.resolve(),
-    updateProfile: () => Promise.resolve(),
-    apiKey: "",
-    model: "",
-    apiVersion: "",
-    organization: "",
-    proxy: "",
-    headers: {},
-    streaming: true,
-    systemPrompt: "",
-    contextWindowSize: 8192,
-    stopSequences: [],
-    topP: 1,
-    frequencyPenalty: 0,
-    presencePenalty: 0,
-    logitBias: {},
-    user: "",
-    seed: null,
-    tools: [],
-    toolChoice: "auto",
-    parallelToolCalls: true,
-    vision: false,
-    audio: false,
-    codeInterpreter: false,
-    fileSearch: false,
-    webSearch: false,
-    customFunctions: [],
-    customTools: [],
-    embeddingsModel: "",
-    embeddingsBaseUrl: "",
-    embeddingsApiKey: "",
-    embeddingsApiVersion: "",
-    embeddingsOrganization: "",
-    embeddingsProxy: "",
-    embeddingsTimeout: 30000,
-    embeddingsHeaders: {},
-    embeddingsBatchSize: 1000,
-    embeddingsMaxRetries: 3,
-    embeddingsRetryDelay: 1000
-  };
-}
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
   await setupCa();
