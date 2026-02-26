@@ -148,6 +148,35 @@ export const DEFAULT_DOC_GENERATE_MODEL_CONFIG: ModelConfig = {
   apiKey: ""
 };
 
+// Claude GUI 配置默认值
+export const DEFAULT_CLAUDE_GUI_CONFIG = {
+  claudePath: "claude",
+  models: {
+    opus: {
+      modelId: "deepseek-chat",
+      baseUrl: "",
+      apiKey: ""
+    },
+    sonnet: {
+      modelId: "qwen3-max",
+      baseUrl: "",
+      apiKey: ""
+    },
+    haiku: {
+      modelId: "glm-5",
+      baseUrl: "",
+      apiKey: ""
+    }
+  }
+};
+
+// 运行时 claudeConfig 值
+export let claudeConfig = DEFAULT_CLAUDE_GUI_CONFIG;
+
+export function setClaudeConfig(config: any) {
+  claudeConfig = config;
+}
+
 // export const DEFAULT_CODE_REVIEW_MODEL_CONFIG_: ModelConfig = {
 //   url: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 //   model: "deepseek-r1-distill-qwen-32b",

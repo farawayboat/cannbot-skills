@@ -250,17 +250,17 @@
                 "claudeCodeGui.claude.model": {
                     "type": "string",
                     "enum": [
-                        "claude-sonnet-4-5-20250929",
-                        "claude-opus-4-5-20251101",
-                        "claude-haiku-4-5-20251001"
+                        "qwen3-max",
+                        "deepseek-chat",
+                        "glm-5"
                     ],
                     "enumDescriptions": [
-                        "Claude Sonnet 4.5 - Balanced performance (default)",
-                        "Claude Opus 4.5 - Most capable model",
-                        "Claude Haiku 4.5 - Fast and efficient"
+                        "Qwen3 Max - Qwen",
+                        "DeepSeek V3 - DeepSeek",
+                        "GLM-5 - GLM"
                     ],
-                    "default": "claude-sonnet-4-5-20250929",
-                    "description": "Default Claude model to use"
+                    "default": "qwen3-max",
+                    "description": "Default model to use"
                 },
                 "claudeCodeGui.thinking.enabled": {
                     "type": "boolean",
@@ -420,7 +420,9 @@
     "devDependencies": {
         "@testing-library/jest-dom": "^6.9.1",
         "@testing-library/react": "^16.3.1",
+        "@types/adm-zip": "^0.5.7",
         "@types/glob": "^8.1.0",
+        "@types/js-yaml": "^4.0.9",
         "@types/mocha": "^10.0.10",
         "@types/node": "^20.17.0",
         "@types/react": "^18.3.12",

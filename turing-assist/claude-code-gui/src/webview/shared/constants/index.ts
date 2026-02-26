@@ -14,59 +14,39 @@
 
 // Additional enums for type safety
 export {
-    // File System
-    FileSystemItemType,
     AttachmentStatus,
     AttachmentType,
+    // Content Types
+    ClipboardContentType,
+    // UI State
+    CopyState,
+    // Diff
+    DiffLineType, ExportFormat, FILE_SYSTEM_ITEM_TYPE_LABELS,
+    // File System
+    FileSystemItemType, INSTALL_STATE_LABELS, InsertPosition, InstallState,
+    LoadingState,
     // MCP
     MCPConnectionType,
     MCPServerCategory,
-    // UI State
-    CopyState,
-    InstallState,
-    LoadingState,
-    // Content Types
-    ClipboardContentType,
-    ExportFormat,
-    InsertPosition,
-    // Diff
-    DiffLineType,
-    // Commands
-    SlashCommandType,
-    MentionSuggestionType,
-    // Message Groups
-    MessageGroupType,
     // Display name mappings
-    MCP_CONNECTION_TYPE_LABELS,
-    FILE_SYSTEM_ITEM_TYPE_LABELS,
-    INSTALL_STATE_LABELS,
-    SLASH_COMMAND_TYPE_LABELS,
+    MCP_CONNECTION_TYPE_LABELS, MentionSuggestionType,
+    // Message Groups
+    MessageGroupType, SLASH_COMMAND_TYPE_LABELS,
+    // Commands
+    SlashCommandType
 } from "./enums";
 
 // UI Strings
 export {
-    MODAL_TITLES,
-    PLACEHOLDERS,
-    UI_LABELS,
-    TOOLTIPS,
-    ERROR_MESSAGES,
-    ARIA_LABELS,
-    LOG_PREFIXES,
-    CONFIRMATION_MESSAGES,
-    SUCCESS_MESSAGES,
+    ARIA_LABELS, CONFIRMATION_MESSAGES, ERROR_MESSAGES, LOG_PREFIXES, MODAL_TITLES,
+    PLACEHOLDERS, SUCCESS_MESSAGES, TOOLTIPS, UI_LABELS
 } from "./ui-strings";
 
 // Limits and configuration
 export {
-    FILE_LIMITS,
-    SUPPORTED_FILE_TYPES,
-    MESSAGE_LIMITS,
+    CACHE_CONFIG, FILE_LIMITS, HISTORY_LIMITS, MESSAGE_LIMITS,
     NOTIFICATION_CONFIG,
-    RETRY_CONFIG,
-    UI_THRESHOLDS,
-    TOKEN_LIMITS,
-    CACHE_CONFIG,
-    HISTORY_LIMITS,
+    RETRY_CONFIG, SUPPORTED_FILE_TYPES, TOKEN_LIMITS, UI_THRESHOLDS
 } from "./limits";
 
 // ============================================================================
@@ -172,29 +152,30 @@ export enum PermissionDecision {
 
 /**
  * Available Claude models
+ * 使用配置文件中的厂商模型 ID
  */
 export enum ClaudeModel {
-    Sonnet = "claude-sonnet-4-5-20250929",
-    Opus = "claude-opus-4-5-20251101",
-    Haiku = "claude-haiku-4-5-20251001",
+    Sonnet = "qwen3-max",
+    Opus = "deepseek-chat",
+    Haiku = "glm-5",
 }
 
 /**
  * Model display names
  */
 export const MODEL_DISPLAY_NAMES: Record<ClaudeModel, string> = {
-    [ClaudeModel.Sonnet]: "Claude Sonnet 4.5",
-    [ClaudeModel.Opus]: "Claude Opus 4.5",
-    [ClaudeModel.Haiku]: "Claude Haiku 4.5",
+    [ClaudeModel.Sonnet]: "Qwen3 Max",
+    [ClaudeModel.Opus]: "DeepSeek V3",
+    [ClaudeModel.Haiku]: "GLM-5",
 };
 
 /**
  * Model descriptions
  */
 export const MODEL_DESCRIPTIONS: Record<ClaudeModel, string> = {
-    [ClaudeModel.Sonnet]: "Balanced performance (default)",
-    [ClaudeModel.Opus]: "Most capable model",
-    [ClaudeModel.Haiku]: "Fast and efficient",
+    [ClaudeModel.Sonnet]: "Qwen",
+    [ClaudeModel.Opus]: "DeepSeek",
+    [ClaudeModel.Haiku]: "GLM",
 };
 
 /**

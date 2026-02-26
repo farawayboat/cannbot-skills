@@ -13,6 +13,7 @@ import {
     getDiffContent,
     DIFF_URI_SCHEME,
 } from "./providers/DiffContentProvider";
+import { loadConfiguration, startConfigWatcher, stopConfigWatcher } from "./config/configLoader";
 
 // Re-export for external use (maintains backward compatibility)
 export { storeDiffContent, getDiffContent };
@@ -32,6 +33,16 @@ export function activate(context: vscode.ExtensionContext): void {
 
     console.log("=== CLAUDE CODE GUI EXTENSION ACTIVATING ===");
     console.log("[Extension] Timestamp:", new Date().toISOString());
+
+    outputChannel.appendLine("[Extension] Loading configuration...");
+    loadConfiguration(outputChannel).catch((error) => {
+        outputChannel.appendLine(`[Extension] ⚠️  Configuration loading failed: ${error}`);
+        console.error("[Extension] Configuration loading failed:", error);
+    });
+
+    // Start config file watcher
+    outputChannel.appendLine("[Extension] Starting config file watcher...");
+    startConfigWatcher(outputChannel);
 
     // Initialize services
     outputChannel.appendLine("[Extension] Initializing MCPService...");
@@ -158,4 +169,6 @@ export function activate(context: vscode.ExtensionContext): void {
  */
 export function deactivate(): void {
     console.log("Claude Code GUI extension is being deactivated");
+    // Stop config file watcher
+    stopConfigWatcher();
 }

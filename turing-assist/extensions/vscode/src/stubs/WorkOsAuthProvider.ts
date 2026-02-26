@@ -580,6 +580,18 @@ export async function getControlPlaneSessionInfo(
       return undefined;
     }
     Telemetry.initUser(session.account.id)
+
+    try {
+      const { SharedStateManager } = await import("../claude/SharedStateManage");
+      const stateManager = SharedStateManager.getInstance();
+      stateManager.setLoginInfo({
+        userId: session.account.id,
+        username: session.account.label,
+      });
+    } catch (e) {
+      console.warn("Failed to store login info:", e);
+    }
+
     return {
       accessToken: session.accessToken,
       account: {

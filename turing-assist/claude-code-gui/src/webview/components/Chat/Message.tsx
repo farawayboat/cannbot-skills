@@ -1,6 +1,7 @@
-import React, { useState, useCallback, memo } from "react";
-import { ToolUseCard, ToolResultCard, TodoDisplay } from "../Tools";
-import { CodeBlock } from "../Common";
+import { AlertCircle, Bot, ChevronRight, Clock, Eye, Terminal, User, Zap } from "lucide-react";
+import React, { memo, useCallback, useState } from "react";
+import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
+import { useVSCode } from "../../hooks/useVSCode";
 import {
     extractTodosFromInput,
     formatDuration,
@@ -8,9 +9,8 @@ import {
     looksLikeMarkdown,
 } from "../../utils";
 import type { Message as MessageType } from "../App";
-import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
-import { User, Bot, Terminal, AlertCircle, Clock, ChevronRight, Zap, Eye } from "lucide-react";
-import { useVSCode } from "../../hooks/useVSCode";
+import { CodeBlock } from "../Common";
+import { TodoDisplay, ToolResultCard, ToolUseCard } from "../Tools";
 
 /** Terminal statuses that indicate tool execution is no longer in progress */
 const TERMINAL_STATUSES: ToolExecutionStatus[] = [
@@ -45,6 +45,10 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     const getRoleLabel = () => {
         switch (message.role) {
             case MessageRole.User:
+                const loginInfo = (window as any).sharedLoginInfo;
+                if (loginInfo?.username) {
+                    return loginInfo.username;
+                }
                 return "You";
             case MessageRole.Assistant:
                 return "Claude";

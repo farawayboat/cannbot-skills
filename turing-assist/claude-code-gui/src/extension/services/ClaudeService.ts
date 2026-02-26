@@ -13,6 +13,7 @@ import {
 } from "../../shared/constants";
 import { convertToWSLPath } from "../utils";
 import type { MCPService } from "./MCPService";
+import { getCurrentConfiguration, getAllModelConfigs } from "../config/configConstants";
 
 /**
  * Options for sending a message to Claude
@@ -105,6 +106,7 @@ export class ClaudeService implements vscode.Disposable {
      */
     public async sendMessage(message: string, options: SendMessageOptions): Promise<void> {
         const config = vscode.workspace.getConfiguration("claudeCodeGui");
+        const claudeConfig = getCurrentConfiguration();
 
         // Build command arguments
         const args = [
@@ -151,12 +153,99 @@ export class ClaudeService implements vscode.Disposable {
         const wslEnabled = config.get<boolean>("wsl.enabled", DEFAULT_WSL_CONFIG.ENABLED);
         const wslDistro = config.get<string>("wsl.distro", DEFAULT_WSL_CONFIG.DISTRO);
         const nodePath = config.get<string>("wsl.nodePath", DEFAULT_WSL_CONFIG.NODE_PATH);
-        const claudePath = config.get<string>("wsl.claudePath", DEFAULT_WSL_CONFIG.CLAUDE_PATH);
+        const claudePath = claudeConfig.claudePath;
 
         // Create new AbortController for this request
         this._abortController = new AbortController();
 
         let claudeProcess: cp.ChildProcess;
+
+        const envVars: { [key: string]: string | undefined } = {
+            ...process.env,
+            FORCE_COLOR: "0",
+            NO_COLOR: "1",
+        };
+
+        // 确保只使用配置文件中的值
+        delete envVars.ANTHROPIC_API_KEY;
+        delete envVars.ANTHROPIC_AUTH_TOKEN;
+        delete envVars.ANTHROPIC_BASE_URL;
+
+        const modelConfigs = getAllModelConfigs();
+
+        // 记录系统环境变量状态（调试用）
+        const systemHasApiKey = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN;
+        if (systemHasApiKey) {
+            console.log('[ClaudeService] ⚠️  Detected system ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN - removed to use config file values');
+        }
+
+        console.log('[ClaudeService] ========== MODEL CONFIG DEBUG ==========');
+        console.log('[ClaudeService] Model configs from configConstants:', JSON.stringify(modelConfigs, null, 2));
+        console.log('[ClaudeService] User selected model:', options.model || 'default');
+
+        let selectedModelConfig: typeof modelConfigs.opus;
+        let selectedModelRole: 'opus' | 'sonnet' | 'haiku';
+
+        if (options.model) {
+            if (options.model === modelConfigs.sonnet.modelId) {
+                selectedModelConfig = modelConfigs.sonnet;
+                selectedModelRole = 'sonnet';
+            } else if (options.model === modelConfigs.haiku.modelId) {
+                selectedModelConfig = modelConfigs.haiku;
+                selectedModelRole = 'haiku';
+            } else {
+                selectedModelConfig = modelConfigs.opus;
+                selectedModelRole = 'opus';
+            }
+        } else {
+            selectedModelConfig = modelConfigs.opus;
+            selectedModelRole = 'opus';
+        }
+
+        console.log('[ClaudeService] Selected model role:', selectedModelRole);
+        console.log('[ClaudeService] Using config from role:', {
+            modelId: selectedModelConfig.modelId,
+            baseUrl: selectedModelConfig.baseUrl,
+            hasApiKey: !!selectedModelConfig.apiKey,
+        });
+
+        if (selectedModelConfig.baseUrl) {
+            envVars.ANTHROPIC_BASE_URL = selectedModelConfig.baseUrl;
+            console.log(`[ClaudeService] Set ANTHROPIC_BASE_URL = ${selectedModelConfig.baseUrl} (from ${selectedModelRole})`);
+        }
+        if (selectedModelConfig.apiKey) {
+            envVars.ANTHROPIC_AUTH_TOKEN = selectedModelConfig.apiKey;
+            envVars.ANTHROPIC_API_KEY = selectedModelConfig.apiKey;
+            console.log(`[ClaudeService] Set ANTHROPIC_AUTH_TOKEN = *** (from ${selectedModelRole}, length: ${selectedModelConfig.apiKey.length})`);
+            console.log(`[ClaudeService] Set ANTHROPIC_API_KEY = *** (from ${selectedModelRole}, length: ${selectedModelConfig.apiKey.length})`);
+        } else {
+            delete envVars.ANTHROPIC_AUTH_TOKEN;
+            delete envVars.ANTHROPIC_API_KEY;
+            console.log(`[ClaudeService] Deleted ANTHROPIC_AUTH_TOKEN and ANTHROPIC_API_KEY (no apiKey configured for ${selectedModelRole})`);
+        }
+
+        if (modelConfigs.opus.modelId) {
+            envVars.ANTHROPIC_DEFAULT_OPUS_MODEL = modelConfigs.opus.modelId;
+            console.log('[ClaudeService] Set ANTHROPIC_DEFAULT_OPUS_MODEL =', modelConfigs.opus.modelId);
+        }
+        if (modelConfigs.sonnet.modelId) {
+            envVars.ANTHROPIC_DEFAULT_SONNET_MODEL = modelConfigs.sonnet.modelId;
+            console.log('[ClaudeService] Set ANTHROPIC_DEFAULT_SONNET_MODEL =', modelConfigs.sonnet.modelId);
+        }
+        if (modelConfigs.haiku.modelId) {
+            envVars.ANTHROPIC_DEFAULT_HAIKU_MODEL = modelConfigs.haiku.modelId;
+            console.log('[ClaudeService] Set ANTHROPIC_DEFAULT_HAIKU_MODEL =', modelConfigs.haiku.modelId);
+        }
+
+        console.log('[ClaudeService] Final envVars for models:', {
+            ANTHROPIC_BASE_URL: envVars.ANTHROPIC_BASE_URL,
+            ANTHROPIC_AUTH_TOKEN: envVars.ANTHROPIC_AUTH_TOKEN ? '*** SET ***' : 'UNSET',
+            ANTHROPIC_API_KEY: envVars.ANTHROPIC_API_KEY ? '*** SET ***' : 'UNSET',
+            ANTHROPIC_DEFAULT_OPUS_MODEL: envVars.ANTHROPIC_DEFAULT_OPUS_MODEL,
+            ANTHROPIC_DEFAULT_SONNET_MODEL: envVars.ANTHROPIC_DEFAULT_SONNET_MODEL,
+            ANTHROPIC_DEFAULT_HAIKU_MODEL: envVars.ANTHROPIC_DEFAULT_HAIKU_MODEL,
+        });
+        console.log('[ClaudeService] ============================================');
 
         if (wslEnabled) {
             console.log("Using WSL configuration:", {
@@ -174,26 +263,18 @@ export class ClaudeService implements vscode.Disposable {
                 detached: process.platform !== "win32",
                 cwd: options.cwd,
                 stdio: ["pipe", "pipe", "pipe"],
-                env: {
-                    ...process.env,
-                    FORCE_COLOR: "0",
-                    NO_COLOR: "1",
-                },
+                env: envVars,
             });
         } else {
             this._isWslProcess = false;
 
-            claudeProcess = cp.spawn("claude", args, {
+            claudeProcess = cp.spawn(claudePath, args, {
                 signal: this._abortController.signal,
                 shell: process.platform === "win32",
                 detached: process.platform !== "win32",
                 cwd: options.cwd,
                 stdio: ["pipe", "pipe", "pipe"],
-                env: {
-                    ...process.env,
-                    FORCE_COLOR: "0",
-                    NO_COLOR: "1",
-                },
+                env: envVars,
             });
         }
 

@@ -137,5 +137,25 @@
     "model": "qwen-flash",
     "apiKey": "sk-fb174242d678478dae3cfddd388aca6b"
   },
-  "utWorkFlowUrl": "http://123.57.215.191:48268/api/v1"
+  "utWorkFlowUrl": "http://123.57.215.191:48268/api/v1",
+  "claudeConfig": {
+    "claudePath": "C:\\Users\\stkj.MM-202208120953\\AppData\\Roaming\\npm\\claude.cmd",
+    "models": {
+      "opus": {
+        "modelId": "deepseek-chat",
+        "baseUrl": "https://api.deepseek.com/anthropic",
+        "apiKey": "sk-ede068a1fc054c5388cb123cf1abad11"
+      },
+      "sonnet": {
+        "modelId": "qwen3-max",
+        "baseUrl": "https://dashscope.aliyuncs.com/apps/anthropic",
+        "apiKey": "sk-fb174242d678478dae3cfddd388aca6b"
+      },
+      "haiku": {
+        "modelId": "glm-5",
+        "baseUrl": "https://open.bigmodel.cn/api/anthropic",
+        "apiKey": "f07362bfc481417bba9302445e314c2f.hSi8s96mQRnreJIf"
+      }
+    }
+  }
 }

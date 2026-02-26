@@ -214,20 +214,20 @@ export const App: React.FC = () => {
                     isOpen={true}
                     onClose={state.uiActions.closeModal}
                     selectedModel={
-                        settings.selectedModel === "claude-opus-4-5-20251101"
+                        settings.selectedModel === "deepseek-chat"
                             ? "opus"
-                            : settings.selectedModel === "claude-haiku-4-5-20251001"
+                            : settings.selectedModel === "glm-5"
                               ? "haiku"
                               : "sonnet"
                     }
                     onSelectModel={(model) => {
                         const modelMap: Record<string, string> = {
-                            opus: "claude-opus-4-5-20251101",
-                            sonnet: "claude-sonnet-4-5-20250929",
-                            haiku: "claude-haiku-4-5-20251001",
+                            opus: "deepseek-chat",
+                            sonnet: "qwen3-max",
+                            haiku: "glm-5",
                         };
                         callbacks.handleModelChange(
-                            modelMap[model] || "claude-sonnet-4-5-20250929",
+                            modelMap[model] || "qwen3-max",
                         );
                     }}
                     onConfigure={() => state.uiActions.openModal("settings")}

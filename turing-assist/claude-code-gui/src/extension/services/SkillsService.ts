@@ -3,6 +3,7 @@ import * as crypto from "crypto";
 import * as fs from "fs/promises";
 import * as yaml from "js-yaml";
 import * as path from "path";
+import { type IncomingMessage } from "http";
 
 export interface SkillMetadata {
     id: string;
@@ -93,7 +94,7 @@ export class SkillsService {
 
         const https = await import("https");
         return new Promise((resolve, reject) => {
-            https.get(url, (res: any) => {
+            https.get(url, (res: IncomingMessage) => {
                 if (res.statusCode !== 200) {
                     reject(new Error(`HTTP ${res.statusCode}: ${res.statusMessage}`));
                     return;
@@ -178,7 +179,7 @@ export class SkillsService {
             }
 
             const zip = new AdmZip(buffer);
-            const skillMdEntry = zip.getEntries().find((e) =>
+            const skillMdEntry = zip.getEntries().find((e: AdmZip.IZipEntry) =>
                 e.entryName === SKILL_MD_FILE || e.entryName.endsWith(`/${SKILL_MD_FILE}`)
             );
 
@@ -384,7 +385,7 @@ export class SkillsService {
 
             const zip = new AdmZip(buffer);
             const entries = zip.getEntries();
-            const skillMdEntry = entries.find((e) => e.entryName === SKILL_MD_FILE || e.entryName.endsWith(`/${SKILL_MD_FILE}`));
+            const skillMdEntry = entries.find((e: AdmZip.IZipEntry) => e.entryName === SKILL_MD_FILE || e.entryName.endsWith(`/${SKILL_MD_FILE}`));
 
             if (!skillMdEntry) {
                 throw new Error("SKILL.md not found in package");

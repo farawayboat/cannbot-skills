@@ -13,21 +13,21 @@ export interface ModelInfo {
 const MODELS: ModelInfo[] = [
     {
         id: "sonnet",
-        name: "Sonnet 4.5 - Balanced model",
-        description: "Good balance of speed and capability (recommended)",
-        modelId: "claude-sonnet-4-5-20250929",
+        name: "Qwen3 Max",
+        description: "",
+        modelId: "qwen3-max",
     },
     {
         id: "opus",
-        name: "Opus 4.5 - Most capable model",
-        description: "Best for complex tasks and highest quality output",
-        modelId: "claude-opus-4-5-20251101",
+        name: "DeepSeek Chat",
+        description: "",
+        modelId: "deepseek-chat",
     },
     {
         id: "haiku",
-        name: "Haiku 4.5 - Fast model",
-        description: "Fastest responses for simpler tasks",
-        modelId: "claude-haiku-4-5-20251001",
+        name: "GLM",
+        description: "",
+        modelId: "glm-5",
     },
 ];
 

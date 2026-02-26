@@ -1077,6 +1077,23 @@ declare global {
     experimental?: ExperimentalConfig;
     analytics?: AnalyticsConfig;
     docs?: SiteIndexingConfig[];
+    claudeConfig?: ClaudeGuiConfig;
+  }
+
+  // Claude GUI 配置
+  export interface ClaudeGuiConfig {
+    claudePath?: string;
+    models?: {
+      opus?: ModelConfig;
+      sonnet?: ModelConfig;
+      haiku?: ModelConfig;
+    };
+  }
+
+  export interface ModelConfig {
+    modelId: string;
+    baseUrl: string;
+    apiKey: string;
   }
   
   export type ConfigMergeType = "merge" | "overwrite";

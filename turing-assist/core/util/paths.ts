@@ -13,6 +13,8 @@ import {
   DEFAULT_CODE_REVIEW_MODEL_CONFIG,
   DEFAULT_DOC_GENERATE_MODEL_CONFIG,
   DEFAULT_LANGUAGE_BANNED,
+  DEFAULT_CLAUDE_GUI_CONFIG,
+  claudeConfig,
   defaultAutoCompleteOpts,
   defaultConfig,
   defaultConfigJetBrains,
@@ -178,6 +180,9 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   configJson.docGenerateModel = DEFAULT_DOC_GENERATE_MODEL_CONFIG;
   // 强制刷新utWorkFlow
   configJson.utWorkFlowUrl = UTWORKFlOW_BASE_URL;
+
+  // 强制刷新 Claude GUI 配置
+  configJson.claudeConfig = claudeConfig;
 
   if (Array.isArray(tam)) {
     for(let j=0; j<DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length; j++) {

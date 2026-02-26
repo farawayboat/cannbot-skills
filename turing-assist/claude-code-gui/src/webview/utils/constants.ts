@@ -177,7 +177,7 @@ export const DEFAULT_EDITOR_SETTINGS = {
  */
 export const DEFAULT_CLAUDE_SETTINGS = {
     cliPath: null,
-    defaultModel: "claude-sonnet-4-5-20250929",
+    defaultModel: "qwen-max",
     useWsl: false,
     defaultWorkingDirectory: null,
     maxTokensPerRequest: null,
@@ -347,9 +347,9 @@ export const POPULAR_MCP_SERVERS: MCPServerConfig[] = [
  * @deprecated Use CONTEXT_WINDOW_SIZE from shared constants instead
  */
 export const CONTEXT_WINDOW_SIZES: Record<string, number> = {
-    "claude-sonnet-4-5-20250929": 200000,
-    "claude-opus-4-5-20251101": 200000,
-    "claude-haiku-4-5-20251001": 200000,
+    "qwen3-max": 200000,
+    "deepseek-chat": 200000,
+    "glm-5": 200000,
     default: 200000,
 };
 

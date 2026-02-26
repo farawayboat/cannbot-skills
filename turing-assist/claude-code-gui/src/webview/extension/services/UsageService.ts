@@ -364,12 +364,12 @@ export class UsageService implements vscode.Disposable {
 
             try {
                 // Run minimal claude command with debug logging enabled
-                // Use haiku model for cheapest/fastest API call
+                // Use GLM-5 model for cheapest/fastest API call
                 // Cross-platform: use args array and env option instead of shell command string
                 const args = [
                     "-p", ".",
                     "--output-format", "json",
-                    "--model", "claude-haiku-4-5-20251001",
+                    "--model", "glm-5",
                 ];
                 this._log(`🔍 Running command: claude ${args.join(" ")} (with ANTHROPIC_LOG=debug)`);
 

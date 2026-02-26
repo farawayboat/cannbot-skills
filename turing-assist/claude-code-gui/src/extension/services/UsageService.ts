@@ -14,13 +14,13 @@ import * as vscode from "vscode";
 import { EventEmitter } from "events";
 import { spawn, ChildProcess } from "child_process";
 import { UsageData } from "../../shared/types/usage";
-import * as path from "path";
 import {
     readRateLimitCache,
     writeRateLimitCache,
     getCacheAgeMinutes,
     CachedRateLimits,
 } from "./RateLimitCache";
+import { getCurrentConfiguration, getAllModelConfigs } from "../config/configConstants";
 
 // ============================================================================
 // Constants
@@ -380,7 +380,9 @@ export class UsageService implements vscode.Disposable {
                 // Run minimal claude command with debug logging enabled
                 // Use haiku model for cheapest/fastest API call
                 // Cross-platform: use args array and env option instead of shell command string
-                const defaultHaikuModel = process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL || "claude-haiku-4-5-20251001";
+                const claudeConfig = getCurrentConfiguration();
+                const modelConfigs = getAllModelConfigs();
+                const defaultHaikuModel = modelConfigs.haiku.modelId;
                 this._log(`🔍 Using model: ${defaultHaikuModel}`);
 
                 // 构建命令参数：添加认证、自定义API地址、自定义模型
@@ -392,10 +394,10 @@ export class UsageService implements vscode.Disposable {
 
                 this._log(`🔍 Running command: claude ${baseArgs.join(" ")} (with ANTHROPIC_LOG=debug)`);
 
-                const claudeExecutable = process.env.CLAUDE_PATH || 'claude';
+                const claudeExecutable = claudeConfig.claudePath;
                 let spawnExecutable: string;
                 let spawnArgs: string[];
-                
+
                 // Windows下正确的spawn调用逻辑
                 if (process.platform === 'win32') {
                     spawnExecutable = 'cmd.exe';
@@ -408,19 +410,32 @@ export class UsageService implements vscode.Disposable {
                     spawnArgs = baseArgs;
                 }
 
-                // 显式传递所有环境变量（包括新增的默认模型变量）
-                const spawnEnv = {
+                const spawnEnv: { [key: string]: string | undefined } = {
                     ...process.env,
                     ANTHROPIC_LOG: "debug",
-                    // 核心认证/地址变量
-                    ANTHROPIC_AUTH_TOKEN: process.env.ANTHROPIC_AUTH_TOKEN || "",
-                    ANTHROPIC_BASE_URL: process.env.ANTHROPIC_BASE_URL || "",
-                    // 新增的默认模型变量
-                    ANTHROPIC_DEFAULT_OPUS_MODEL: process.env.ANTHROPIC_DEFAULT_OPUS_MODEL || "",
-                    ANTHROPIC_DEFAULT_SONNET_MODEL: process.env.ANTHROPIC_DEFAULT_SONNET_MODEL || "",
-                    ANTHROPIC_DEFAULT_HAIKU_MODEL: process.env.ANTHROPIC_DEFAULT_HAIKU_MODEL || "",
-                    PATH: `${process.env.PATH};${path.dirname(claudeExecutable)}`,
                 };
+
+                delete spawnEnv.ANTHROPIC_API_KEY;
+                delete spawnEnv.ANTHROPIC_AUTH_TOKEN;
+                delete spawnEnv.ANTHROPIC_BASE_URL;
+
+                if (modelConfigs.haiku.apiKey) {
+                    spawnEnv.ANTHROPIC_AUTH_TOKEN = modelConfigs.haiku.apiKey;
+                    spawnEnv.ANTHROPIC_API_KEY = modelConfigs.haiku.apiKey;
+                }
+                if (modelConfigs.haiku.baseUrl) {
+                    spawnEnv.ANTHROPIC_BASE_URL = modelConfigs.haiku.baseUrl;
+                }
+
+                if (modelConfigs.opus.modelId) {
+                    spawnEnv.ANTHROPIC_DEFAULT_OPUS_MODEL = modelConfigs.opus.modelId;
+                }
+                if (modelConfigs.sonnet.modelId) {
+                    spawnEnv.ANTHROPIC_DEFAULT_SONNET_MODEL = modelConfigs.sonnet.modelId;
+                }
+                if (modelConfigs.haiku.modelId) {
+                    spawnEnv.ANTHROPIC_DEFAULT_HAIKU_MODEL = modelConfigs.haiku.modelId;
+                }
                 this._currentProcess = spawn(spawnExecutable, spawnArgs, {
                     stdio: ["ignore", "pipe", "pipe"],
                     env: spawnEnv,

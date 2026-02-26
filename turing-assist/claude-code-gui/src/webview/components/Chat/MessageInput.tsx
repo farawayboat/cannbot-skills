@@ -78,19 +78,19 @@ const THINKING_MODES: Array<{
 
 const MODELS = [
     {
-        id: "claude-sonnet-4-5-20250929",
-        name: "Claude Sonnet 4.5",
-        shortName: "Sonnet 4.5",
+        id: "qwen3-max",
+        name: "Qwen3 Max",
+        shortName: "Qwen",
     },
     {
-        id: "claude-opus-4-5-20251101",
-        name: "Claude Opus 4.5",
-        shortName: "Opus 4.5",
+        id: "deepseek-chat",
+        name: "DeepSeek V3",
+        shortName: "DeepSeek",
     },
     {
-        id: "claude-haiku-4-5-20251001",
-        name: "Claude Haiku 4.5",
-        shortName: "Haiku 4.5",
+        id: "glm-5",
+        name: "GLM-5",
+        shortName: "GLM",
     },
 ];
 

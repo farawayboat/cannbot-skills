@@ -1184,6 +1184,23 @@ export interface SerializedContinueConfig {
   codeReviewModel?: ModelConfig;
   docGenerateModel?: ModelConfig;
   utWorkFlowUrl?: string;
+  claudeConfig?: ClaudeGuiConfig;
+}
+
+// Claude GUI 配置
+export interface ClaudeGuiConfig {
+  claudePath?: string;
+  models?: {
+    opus?: ClaudeModelConfig;
+    sonnet?: ClaudeModelConfig;
+    haiku?: ClaudeModelConfig;
+  };
+}
+
+export interface ClaudeModelConfig {
+  modelId: string;
+  baseUrl: string;
+  apiKey: string;
 }
 
 export type ConfigMergeType = "merge" | "overwrite";
