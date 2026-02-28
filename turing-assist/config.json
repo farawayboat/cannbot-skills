@@ -57,7 +57,7 @@
     "Txt",
     "Xml"
   ],
-  "defaultAutoCompleteOpts": [
+  "defaultAutoCompleteOpt": [
     {
       "model": "aixcoder_7b_base",
       "disable": false,

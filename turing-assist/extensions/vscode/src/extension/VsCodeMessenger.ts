@@ -28,6 +28,7 @@ import {
 import { showTutorial } from "../util/tutorial";
 import { getExtensionUri } from "../util/vscode";
 import { VsCodeIde } from "../VsCodeIde";
+import { ClaudePathManager, getClaudePathManager } from "../claudePathManager";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
 
 /**
@@ -82,6 +83,7 @@ export class VsCodeMessenger {
     private readonly configHandlerPromise: Promise<ConfigHandler>,
     private readonly workOsAuthProvider: WorkOsAuthProvider,
     private readonly editDecorationManager: EditDecorationManager,
+    private readonly context: vscode.ExtensionContext,
   ) {
     /** WEBVIEW ONLY LISTENERS **/
     this.onWebview("showFile", (msg) => {
@@ -238,6 +240,41 @@ export class VsCodeMessenger {
 
     this.onWebview("showTutorial", async (msg) => {
       await showTutorial(this.ide);
+    });
+
+    // Handle claude path updates from user settings
+    this.onWebview("config/updateClaudePath" as any, async (msg: any) => {
+      const { claudePath } = msg.data;
+      // Store in unified memory storage (ClaudePathManager)
+      try {
+        const claudePathManager = getClaudePathManager(this.context);
+        await claudePathManager.setPath(claudePath);
+        console.log(`[ClaudePath] Updated to: ${claudePath}`);
+        return { success: true };
+      } catch (error) {
+        console.error(`[ClaudePath] Failed to update path:`, error);
+        return { success: false, error: String(error) };
+      }
+    });
+
+    // Handle claude path get requests
+    this.onWebview("config/getClaudePath" as any, async (msg: any) => {
+      try {
+        const claudePathManager = getClaudePathManager(this.context);
+        const path = await claudePathManager.getOrScanPath();
+        console.log(`[ClaudePath] Retrieved: ${path}`);
+        return { path };
+      } catch (error) {
+        console.error(`[ClaudePath] Failed to get path:`, error);
+        const defaultPath = ClaudePathManager.getDefaultPath();
+        return { path: defaultPath };
+      }
+    });
+
+    // Handle default claude path requests
+    this.onWebview("config/getDefaultClaudePath" as any, async (msg: any) => {
+      const defaultPath = ClaudePathManager.getDefaultPath();
+      return { defaultPath };
     });
 
     this.onWebview(

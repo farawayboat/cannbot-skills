@@ -60,6 +60,10 @@ import {
   getContinueDotEnv,
   getEsbuildBinaryPath,
 } from "../util/paths";
+import {
+  getPresetSecretKeyFromApiKey,
+  isPresetApiKeyPlaceholder
+} from "./presetKeys";
 
 import {
   ConfigResult,
@@ -109,6 +113,92 @@ const configMergeKeys = {
   slashCommands: (a: any, b: any) => a.name === b.name,
   customCommands: (a: any, b: any) => a.name === b.name,
 };
+
+async function decryptPresetApiKeys(
+  config: SerializedContinueConfig,
+  ide: IDE
+): Promise<SerializedContinueConfig> {
+  // 处理models中的预设API Key
+  if (config.models) {
+    for (const model of config.models) {
+      if (!model.apiKey) continue;
+
+      // 检查是否为预设API Key占位符
+      if (!isPresetApiKeyPlaceholder(model.apiKey)) {
+        continue;
+      }
+
+      const secretKey = getPresetSecretKeyFromApiKey(model.apiKey, model.title);
+
+      if (!secretKey) {
+        continue;
+      }
+
+      // 从SecretStorage读取真实API Key
+      const secrets = await ide.readSecrets([secretKey]);
+      model.apiKey = secrets[secretKey] || '';
+    }
+  }
+
+  // 处理codeReviewModel
+  if (config.codeReviewModel?.apiKey && isPresetApiKeyPlaceholder(config.codeReviewModel.apiKey)) {
+    const secretKey = getPresetSecretKeyFromApiKey(config.codeReviewModel.apiKey, 'codeReviewModel');
+
+    if (secretKey) {
+      const secrets = await ide.readSecrets([secretKey]);
+      config.codeReviewModel.apiKey = secrets[secretKey] || '';
+    }
+  }
+
+  // 处理tabAutocompleteModel
+  if (config.tabAutocompleteModel) {
+    const processModel = async (model: any, title?: string) => {
+      if (!model.apiKey || !isPresetApiKeyPlaceholder(model.apiKey)) {
+        return;
+      }
+      const secretKey = getPresetSecretKeyFromApiKey(model.apiKey, title || model.title);
+      if (secretKey) {
+        const secrets = await ide.readSecrets([secretKey]);
+        model.apiKey = secrets[secretKey] || '';
+      }
+    };
+
+    if (Array.isArray(config.tabAutocompleteModel)) {
+      for (const model of config.tabAutocompleteModel) {
+        await processModel(model);
+      }
+    } else {
+      await processModel(config.tabAutocompleteModel);
+    }
+  }
+
+  // 处理docGenerateModel
+  if (config.docGenerateModel?.apiKey && isPresetApiKeyPlaceholder(config.docGenerateModel.apiKey)) {
+    const secretKey = getPresetSecretKeyFromApiKey(config.docGenerateModel.apiKey, 'docGenerateModel');
+
+    if (secretKey) {
+      const secrets = await ide.readSecrets([secretKey]);
+      config.docGenerateModel.apiKey = secrets[secretKey] || '';
+    }
+  }
+
+  // 处理 claudeConfig 中的预设模型 API Key（opus、sonnet、haiku）
+  if (config.claudeConfig?.models) {
+    const claudeModels = ['opus', 'sonnet', 'haiku'] as const;
+    for (const modelRole of claudeModels) {
+      const modelConfig = config.claudeConfig.models[modelRole];
+      if (modelConfig?.apiKey && isPresetApiKeyPlaceholder(modelConfig.apiKey)) {
+        const secretKey = getPresetSecretKeyFromApiKey(modelConfig.apiKey, modelRole);
+        if (secretKey) {
+          const secrets = await ide.readSecrets([secretKey]);
+          modelConfig.apiKey = secrets[secretKey] || '';
+        }
+      }
+    }
+  }
+
+  return config;
+}
 
 function loadSerializedConfig(
   workspaceConfigs: ContinueRcJson[],
@@ -905,9 +995,9 @@ async function loadContinueConfigFromJson(
   // TODO: override several of these values with user/org shared config
   const sharedConfig = new GlobalContext().getSharedConfig();
   const withShared = modifyAnyConfigWithSharedConfig(serialized, sharedConfig);
-
+  const decryptedConfig = await decryptPresetApiKeys(withShared, ide);
   // Convert serialized to intermediate config
-  let intermediate = await serializedToIntermediateConfig(withShared, ide);
+  let intermediate = await serializedToIntermediateConfig(decryptedConfig, ide);
 
   // Apply config.ts to modify intermediate config
   const configJsContents = await buildConfigTsandReadConfigJs(

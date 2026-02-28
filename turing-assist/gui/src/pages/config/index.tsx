@@ -174,6 +174,85 @@ function ConfigPage() {
     setFormPromptPath(promptPath);
   }, [promptPath]);
 
+  // Claude path settings
+  const [claudePath, setClaudePath] = useState("");
+  const [formClaudePath, setFormClaudePath] = useState("");
+  const [defaultClaudePath, setDefaultClaudePath] = useState("");
+  const [isScanningClaude, setIsScanningClaude] = useState(false);
+
+  // Load claude path from unified memory storage on mount
+  useEffect(() => {
+    const loadClaudePath = async () => {
+      setIsScanningClaude(true);
+      try {
+        // Get default path first
+        const defaultResult = await ideMessenger.request("config/getDefaultClaudePath" as any, {} as any);
+        console.log("[Config] getDefaultClaudePath result:", defaultResult);
+        // Response structure: { done: true, status: "success", content: { defaultPath: "..." } }
+        if (defaultResult?.status === "success" && (defaultResult as any)?.content?.defaultPath) {
+          setDefaultClaudePath((defaultResult as any).content.defaultPath);
+        }
+
+        // Get current path
+        const result = await ideMessenger.request("config/getClaudePath" as any, {} as any);
+        console.log("[Config] getClaudePath result:", result);
+        // Response structure: { done: true, status: "success", content: { path: "..." } }
+        if (result?.status === "success" && (result as any)?.content?.path !== undefined) {
+          const displayPath = (result as any).content.path;
+          console.log("[Config] Setting claude path to:", displayPath);
+          setClaudePath(displayPath);
+          setFormClaudePath(displayPath);
+        } else {
+          console.log("[Config] No path found in result, using default");
+        }
+      } catch (error) {
+        console.error("[Config] Failed to load claude path:", error);
+        // Fallback: also use backend call
+        try {
+          const fallbackResult = await ideMessenger.request("config/getDefaultClaudePath" as any, {} as any);
+          const fallback = fallbackResult?.status === "success" && (fallbackResult as any)?.content?.defaultPath
+            ? (fallbackResult as any).content.defaultPath
+            : "claude";
+          console.log("[Config] Using fallback path:", fallback);
+          setDefaultClaudePath(fallback);
+          setClaudePath(fallback);
+          setFormClaudePath(fallback);
+        } catch {
+          // Ultimate fallback if backend is completely unavailable
+          console.log("[Config] Backend unavailable, using ultimate fallback");
+          setDefaultClaudePath("claude");
+          setClaudePath("claude");
+          setFormClaudePath("claude");
+        }
+      } finally {
+        setIsScanningClaude(false);
+      }
+    };
+    loadClaudePath();
+  }, []);
+
+  const handleClaudePathUpdate = async (path: string) => {
+    // Update via unified memory storage through IDE messenger
+    const result = await ideMessenger.request("config/updateClaudePath" as any, {
+      claudePath: path,
+    } as any);
+    // Response structure: { done: true, status: "success", content: { success: boolean, error?: string } }
+    if (result?.status === "success" && (result as any)?.content?.success) {
+      setClaudePath(path);
+    } else {
+      const errorMsg = (result as any)?.content?.error || (result as any)?.error || "Unknown error";
+      console.error("Failed to update claude path:", errorMsg);
+    }
+  };
+
+  const handleSubmitClaudePath = () => {
+    handleClaudePathUpdate(formClaudePath);
+  };
+
+  const cancelChangeClaudePath = () => {
+    setFormClaudePath(claudePath);
+  };
+
   const jetbrains = isJetBrains();
 
   return (
@@ -627,6 +706,54 @@ function ConfigPage() {
                     <span className="text-vsc-foreground-muted text-lightgray self-end text-xs">
                       Comma-separated list of path matchers
                     </span>
+                  </form>
+
+                  {/* Claude Path Settings */}
+                  <form
+                    className="flex flex-col gap-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSubmitClaudePath();
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span>Claude CLI Path</span>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={formClaudePath}
+                          className="max-w-[450px]"
+                          placeholder={isScanningClaude ? "扫描中..." : defaultClaudePath}
+                          onChange={(e) => {
+                            setFormClaudePath(e.target.value);
+                          }}
+                          disabled={isScanningClaude}
+                        />
+                        <div className="flex h-full flex-col">
+                          {formClaudePath !== claudePath ? (
+                            <>
+                              <div
+                                onClick={handleSubmitClaudePath}
+                                className="cursor-pointer"
+                                title="保存路径"
+                              >
+                                <CheckIcon className="h-4 w-4 text-green-500 hover:opacity-80" />
+                              </div>
+                              <div
+                                onClick={cancelChangeClaudePath}
+                                className="cursor-pointer"
+                                title="取消修改"
+                              >
+                                <XMarkIcon className="h-4 w-4 text-red-500 hover:opacity-80" />
+                              </div>
+                            </>
+                          ) : (
+                            <div>
+                              <CheckIcon className="text-vsc-foreground-muted h-4 w-4" />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </form>
                 </div>
               </div>

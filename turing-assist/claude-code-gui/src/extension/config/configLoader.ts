@@ -1,6 +1,5 @@
 /**
  * Claude GUI 配置加载器
- * 从 ~/.cann-assist/config.json 读取 claudeConfig 字段
  */
 
 import * as fs from 'fs';
@@ -15,6 +14,27 @@ import {
 	setSonnetModelConfig,
 } from './configConstants';
 import { ClaudeGuiConfig } from './configTypes';
+import { getSecretKeyForModel } from '../../../../core/config/presetKeys';
+
+// 导入 SecretStorageManager 用于读取解密的 API Key
+let secretStorageGet: ((key: string) => Promise<string | undefined>) | null = null;
+
+/**
+ * 设置 SecretStorage getter 函数
+ */
+export function setSecretStorageGetter(getter: (key: string) => Promise<string | undefined>) {
+	secretStorageGet = getter;
+}
+
+// Claude Path 从统一内存存储读取的 getter
+let claudePathGet: (() => Promise<string>) | null = null;
+
+/**
+ * 设置 Claude Path getter 函数
+ */
+export function setClaudePathGetter(getter: () => Promise<string>) {
+	claudePathGet = getter;
+}
 
 // 本地配置路径（与 CANN-ASSIST 共用）
 const CANN_ASSIST_CONFIG_DIR = path.join(os.homedir(), '.cann-assist');
@@ -26,8 +46,31 @@ let reloadDebounceTimer: NodeJS.Timeout | null = null;
 const RELOAD_DEBOUNCE_MS = 500; // 防抖延迟，避免频繁重载
 
 /**
+ * 从 SecretStorage 读取解密的 API Key
+ */
+async function getDecryptedApiKey(modelTitle: string): Promise<string> {
+	if (!secretStorageGet) {
+		console.warn('[ClaudeConfigLoader] SecretStorage getter not set, returning empty API key');
+		return '';
+	}
+
+	try {
+		const secretKey = getSecretKeyForModel(modelTitle);
+		const apiKey = await secretStorageGet(secretKey);
+		if (apiKey) {
+			console.log(`[ClaudeConfigLoader] Retrieved decrypted API key for ${modelTitle}`);
+			return apiKey;
+		}
+		console.warn(`[ClaudeConfigLoader] No API key found in SecretStorage for ${modelTitle}`);
+		return '';
+	} catch (error) {
+		console.error(`[ClaudeConfigLoader] Failed to get API key for ${modelTitle}:`, error);
+		return '';
+	}
+}
+
+/**
  * 从本地配置文件读取 claudeConfig
- * 配置由 CANN-ASSIST 在扩展激活时下载并缓存
  */
 function loadLocalClaudeConfig(): ClaudeGuiConfig | null {
 	try {
@@ -48,23 +91,45 @@ function loadLocalClaudeConfig(): ClaudeGuiConfig | null {
 
 /**
  * 应用配置到全局常量
+ * 如果 API Key 是占位符，则从 SecretStorage 读取解密后的真实值
+ * 注意：claudePath 不再从配置文件读取，而是从统一内存存储读取
  */
-function applyConfig(config: ClaudeGuiConfig): void {
-	// 应用 Claude 路径
-	if (config.claudePath) {
-		setClaudePath(config.claudePath);
-	}
+async function applyConfig(config: ClaudeGuiConfig): Promise<void> {
+	// Claude 路径从统一内存存储读取，不再从配置文件读取
+	// 在 loadConfiguration 函数中单独处理
 
 	// 应用模型配置（每个角色独立的配置）
 	if (config.models) {
 		if (config.models.opus) {
-			setOpusModelConfig(config.models.opus);
+			// 检查是否为占位符，如果是则从 SecretStorage 读取
+			let apiKey = config.models.opus.apiKey;
+			if (apiKey === '<API Key>' || !apiKey) {
+				apiKey = await getDecryptedApiKey('opus');
+			}
+			setOpusModelConfig({
+				...config.models.opus,
+				apiKey,
+			});
 		}
 		if (config.models.sonnet) {
-			setSonnetModelConfig(config.models.sonnet);
+			let apiKey = config.models.sonnet.apiKey;
+			if (apiKey === '<API Key>' || !apiKey) {
+				apiKey = await getDecryptedApiKey('sonnet');
+			}
+			setSonnetModelConfig({
+				...config.models.sonnet,
+				apiKey,
+			});
 		}
 		if (config.models.haiku) {
-			setHaikuModelConfig(config.models.haiku);
+			let apiKey = config.models.haiku.apiKey;
+			if (apiKey === '<API Key>' || !apiKey) {
+				apiKey = await getDecryptedApiKey('haiku');
+			}
+			setHaikuModelConfig({
+				...config.models.haiku,
+				apiKey,
+			});
 		}
 	}
 }
@@ -73,6 +138,8 @@ function applyConfig(config: ClaudeGuiConfig): void {
  * 主配置加载函数
  * 从 ~/.cann-assist/config.json 读取 claudeConfig 字段
  * 配置由 CANN-ASSIST 在激活时自动从远程下载并缓存
+ * API Key 占位符将从 SecretStorage 读取解密后的真实值
+ * Claude 路径从统一内存存储读取（自动扫描或用户配置）
  */
 export async function loadConfiguration(outputChannel?: vscode.OutputChannel): Promise<void> {
 	const log = (message: string) => {
@@ -84,17 +151,33 @@ export async function loadConfiguration(outputChannel?: vscode.OutputChannel): P
 
 	log('Starting Claude GUI configuration loading...');
 
+	// 从统一内存存储加载 Claude 路径
+	if (claudePathGet) {
+		try {
+			const claudePath = await claudePathGet();
+			setClaudePath(claudePath);
+			log(`Loaded Claude path from memory: ${claudePath}`);
+		} catch (error) {
+			log(`Failed to load Claude path from memory: ${error}`);
+			// 使用默认路径
+			const defaultPath = process.platform === 'win32' ? 'claude.cmd' : 'claude';
+			setClaudePath(defaultPath);
+			log(`Using default Claude path: ${defaultPath}`);
+		}
+	} else {
+		log('ClaudePath getter not set, using default path');
+		const defaultPath = process.platform === 'win32' ? 'claude.cmd' : 'claude';
+		setClaudePath(defaultPath);
+	}
+
 	// 从本地 CANN-ASSIST 配置文件中读取 claudeConfig
 	const config = loadLocalClaudeConfig();
 
 	if (config) {
-		applyConfig(config);
+		await applyConfig(config);
 		log('Applied Claude GUI configuration from ~/.cann-assist/config.json');
 
 		// 记录配置详情（不输出敏感信息）
-		if (config.claudePath) {
-			log(`  claudePath: ${config.claudePath}`);
-		}
 		if (config.models) {
 			log(`  opus model: ${config.models.opus?.modelId || 'default'}`);
 			log(`  sonnet model: ${config.models.sonnet?.modelId || 'default'}`);

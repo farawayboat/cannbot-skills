@@ -60,7 +60,7 @@ export class SharedStateManager {
   }
 
   public getActiveGUI(): "cann-assist" | "claude" {
-    console.log("当前激活的 GUIxxxxxxxxxxxxx:", this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI));
+    console.log("当前激活的 GUI:", this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI));
     return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) || "cann-assist";
   }
 }

@@ -23,7 +23,9 @@ import {
   UTGEN_MAX_TOKENS,
   UTWORKFlOW_BASE_URL
 } from "../config/default";
+import { isPresetModel } from "../config/presetKeys";
 import Types from "../config/types";
+
 
 dotenv.config();
 
@@ -128,13 +130,18 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   }
   for(let i = 0; i < DEFAULT_CHAT_MODEL_CONFIGS.length; i++) {
     let model = configJson.models[i];
-    model.title = DEFAULT_CHAT_MODEL_CONFIGS[i].title;
-    model.model = DEFAULT_CHAT_MODEL_CONFIGS[i].model;
-    model.provider = DEFAULT_CHAT_MODEL_CONFIGS[i].provider;
-    model.apiBase = DEFAULT_CHAT_MODEL_CONFIGS[i].apiBase;
-    model.apiKey = DEFAULT_CHAT_MODEL_CONFIGS[i].apiKey;
-    model.contextLength = DEFAULT_CHAT_MODEL_CONFIGS[i].contextLength;
-    model.completionOptions = DEFAULT_CHAT_MODEL_CONFIGS[i].completionOptions;
+    const defaultModel = DEFAULT_CHAT_MODEL_CONFIGS[i];
+    model.title = defaultModel.title;
+    model.model = defaultModel.model;
+    model.provider = defaultModel.provider;
+    model.apiBase = defaultModel.apiBase;
+    if (isPresetModel(defaultModel.title)) {
+      model.apiKey = '<API Key>';
+    } else {
+      model.apiKey = defaultModel.apiKey;
+    }
+    model.contextLength = defaultModel.contextLength;
+    model.completionOptions = defaultModel.completionOptions;
   }
 
   if(!configJson.defaultAutoCompleteOpts || configJson.defaultAutoCompleteOpts.length < defaultAutoCompleteOpts.length) {
@@ -175,9 +182,15 @@ export function setNecessaryConfigJson(ideType: IdeType = "vscode") {
   // 强制刷新contextProvider
   configJson.contextProviders = defaultContextProvidersVsCode;
   // 强制刷新代码检视模型参数
-  configJson.codeReviewModel = DEFAULT_CODE_REVIEW_MODEL_CONFIG;
+  configJson.codeReviewModel = {
+    ...DEFAULT_CODE_REVIEW_MODEL_CONFIG,
+    apiKey: '<API Key>'
+  };
   // 强制刷新文档生成模型参数
-  configJson.docGenerateModel = DEFAULT_DOC_GENERATE_MODEL_CONFIG;
+  configJson.docGenerateModel = {
+    ...DEFAULT_DOC_GENERATE_MODEL_CONFIG,
+    apiKey: '<API Key>'
+  };
   // 强制刷新utWorkFlow
   configJson.utWorkFlowUrl = UTWORKFlOW_BASE_URL;
 

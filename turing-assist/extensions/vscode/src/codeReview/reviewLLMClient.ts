@@ -7,6 +7,7 @@ import {
     USER_CODE_MARKER,
 } from "./prompt/prompt";
 import { logger } from "./utils/outputLogger";
+import { SecretStorageManager } from "../stubs/SecretStorageManager";
 
 interface AnalysisResult {
     hasReviewStart: boolean;
@@ -81,8 +82,6 @@ export async function codeReviewService(codeFragment: string): Promise<ReviewRes
             console.log('未提出代码检视意见');
             return reviewResult;
         }
-
-        // return reviewResult;
         
         console.log("反思中...")
         const checkContent: string = `reviewResult:${reviewResult.reviewComments}\n\n\n${CODE}`
@@ -136,8 +135,17 @@ async function callCheckAgent(userPrompt: string): Promise<ReviewResult> {
 
 async function callLLMClient(systemPrompt: string, userPrompt: string): Promise<any>  {
     const url = DEFAULT_CODE_REVIEW_MODEL_CONFIG.url;
-    const apiKey = DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey;
     const model = DEFAULT_CODE_REVIEW_MODEL_CONFIG.model;
+
+    let apiKey = DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey;
+
+    if (apiKey === '<API Key>' || !apiKey) {
+        const realApiKey = await SecretStorageManager.getPresetApiKey('codeReviewModel');
+        if (!realApiKey) {
+            throw new Error('无法获取 codeReviewModel 的 API Key，请检查配置');
+        }
+        apiKey = realApiKey;
+    }
 
     const client = new OpenAI({
         baseURL: url,

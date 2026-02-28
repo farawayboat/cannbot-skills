@@ -13,10 +13,21 @@ import {
     getDiffContent,
     DIFF_URI_SCHEME,
 } from "./providers/DiffContentProvider";
-import { loadConfiguration, startConfigWatcher, stopConfigWatcher } from "./config/configLoader";
+import {
+    loadConfiguration,
+    startConfigWatcher,
+    stopConfigWatcher,
+    setSecretStorageGetter,
+    setClaudePathGetter,
+} from "./config/configLoader";
 
 // Re-export for external use (maintains backward compatibility)
-export { storeDiffContent, getDiffContent };
+export {
+    storeDiffContent,
+    getDiffContent,
+    setSecretStorageGetter,
+    setClaudePathGetter,
+};
 
 /**
  * Main extension activation point

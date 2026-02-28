@@ -6,22 +6,23 @@ import {
     DEFAULT_CODE_REVIEW_MODEL_CONFIG,
     DEFAULT_DOC_GENERATE_MODEL_CONFIG,
     DEFAULT_LANGUAGE_BANNED,
-    DEFAULT_CLAUDE_GUI_CONFIG,
-    setClaudeConfig,
-    // UTGEN_CONFIG,
     defaultAutoCompleteOpts,
-    setUtVal,
-    setValue
+    setClaudeConfig,
+    setUtVal
 } from "./default";
 
 
-export function getServerConfigJson() {
-    const url = 'https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/config.json';
-
+export function getServerConfigJson(version?: string) {
+    const url = 'https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/config.encrypted.json';
+    
+    const headers: Record<string, string> = {"Content-Type": "application/json"};
+    if (version) {
+        headers["X-Plugin-Version"] = version;
+    }
     const options = {
         url: url,
         method: 'GET',
-        headers: {"Content-Type": "application/json"},
+        headers,
         strictSSL: false,
     };
 
@@ -39,9 +40,6 @@ export function getServerConfigJson() {
 
                 console.log('[getServerConfigJson] claudeConfig:', JSON.stringify(jsonData.claudeConfig, null, 2));
 
-                // UTGEN_CONFIG.url = jsonData.utGen[0].url;
-                // UTGEN_CONFIG.model = jsonData.utGen[0].model;
-                setValue(jsonData.utGenMaxTokens);
                 setUtVal(jsonData.utWorkFlowUrl);
                 defaultAutoCompleteOpts.push(...jsonData.defaultAutoCompleteOpt);
                 DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
@@ -54,7 +52,6 @@ export function getServerConfigJson() {
                 DEFAULT_DOC_GENERATE_MODEL_CONFIG.model = jsonData.docGenerateModel.model;
                 DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = jsonData.docGenerateModel.apiKey;
 
-                // 处理 Claude GUI 配置
                 if (jsonData.claudeConfig) {
                     setClaudeConfig(jsonData.claudeConfig);
                     console.log('[getServerConfigJson] claudeConfig set to memory');

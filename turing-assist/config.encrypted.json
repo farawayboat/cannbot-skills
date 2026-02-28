@@ -1,0 +1,160 @@
+{
+  "user": "YOUR GITEE USER NAME",
+  "models": [
+    {
+      "title": "DeepSeek-R1",
+      "model": "deepseek-reasoner",
+      "provider": "openai",
+      "apiBase": "https://api.deepseek.com",
+      "apiKey": "W9a/EQeICijoZhnKwvopeQJzOJxq8QLRdE8FhdzJ7mX1Du+vdGpIREzSRyhGdyHDjldhKyE/IYLwbys97eDalQ86DdJRWKWwrQOyT6jbjZVirPOZqQOCP0epWZIYPMTQKRNLFtwVzDPb8yXWLYLt/VpbKBdyJr2LvtbGTH7IDusTcaU=",
+      "contextLength": 8192
+    },
+    {
+      "title": "DeepSeek-V3",
+      "model": "deepseek-chat",
+      "provider": "openai",
+      "apiBase": "https://api.deepseek.com/beta",
+      "apiKey": "oKHOvB5s5azuf3odsTytE7NGuZhfxXU+M8s2YqHqKKwW2MOpM1gRnbFsywr1woQLC0UkAmlh6IUNuNC0rUI7FIuLzH/MHx4tgZ6pf2QCdbcCaWTBD5/bi5Z4IeP40JGvev5dQCD69l6wd9lEkToRTSrSpThXqK61eOrL6glNUvGcOQE=",
+      "contextLength": 8192
+    }
+  ],
+  "tabAutocompleteModel": [
+    {
+      "apiKey": "None",
+      "contextLength": 16384,
+      "title": "seed-coder-8b",
+      "model": "seed-coder-8b",
+      "provider": "xAI",
+      "apiBase": "http://api.turing-assistant.cn:40037/v1",
+      "completionOptions": {
+        "maxTokens": 256,
+        "temperature": 0,
+        "stream": true,
+        "presencePenalty": 0.3,
+        "frequencyPenalty": 0.5
+      }
+    },
+    {
+      "apiKey": "None",
+      "contextLength": 8192,
+      "title": "aixcoder_7b_base",
+      "model": "aixcoder_7b_base",
+      "provider": "xAI",
+      "apiBase": "http://api.turing-assistant.cn:40038/v1",
+      "completionOptions": {
+        "maxTokens": 256,
+        "temperature": 0,
+        "stream": true,
+        "presencePenalty": 0.3,
+        "frequencyPenalty": 0.5
+      }
+    }
+  ],
+  "defaultLanguageBanned": [
+    "JSON",
+    "YAML",
+    "Markdown",
+    "Txt",
+    "Xml"
+  ],
+  "defaultAutoCompleteOpt": [
+    {
+      "model": "aixcoder_7b_base",
+      "disable": false,
+      "maxPromptTokens": 8192,
+      "prefixPercentage": 0.6,
+      "maxSuffixPercentage": 0.2,
+      "debounceDelay": 1000,
+      "slidingWindowPrefixPercentage": 0.75,
+      "slidingWindowSize": 500,
+      "onlyMyCode": true,
+      "useRecentlyEdited": true,
+      "useImports": true,
+      "transform": true,
+      "showWhateverWeHaveAtXMs": 300,
+      "experimental_includeClipboard": true,
+      "experimental_includeRecentlyVisitedRanges": true,
+      "experimental_includeRecentlyEditedRanges": true,
+      "experimental_includeDiff": true
+    },
+    {
+      "model": "seed-coder-8b",
+      "disable": false,
+      "maxPromptTokens": 16384,
+      "prefixPercentage": 0.6,
+      "maxSuffixPercentage": 0.2,
+      "debounceDelay": 1000,
+      "slidingWindowPrefixPercentage": 0.75,
+      "slidingWindowSize": 500,
+      "onlyMyCode": true,
+      "useRecentlyEdited": true,
+      "useImports": true,
+      "transform": true,
+      "showWhateverWeHaveAtXMs": 300,
+      "experimental_includeClipboard": true,
+      "experimental_includeRecentlyVisitedRanges": true,
+      "experimental_includeRecentlyEditedRanges": true,
+      "experimental_includeDiff": true
+    }
+  ],
+  "contextProviders": [
+    {
+      "name": "codebase",
+      "params": {}
+    }
+  ],
+  "slashCommands": [
+    {
+      "name": "review",
+      "description": "Review the following code"
+    },
+    {
+      "name": "share",
+      "description": "Export the current chat session to markdown"
+    },
+    {
+      "name": "cmd",
+      "description": "Generate a shell command"
+    },
+    {
+      "name": "commit",
+      "description": "Generate a git commit message"
+    }
+  ],
+  "utGenMaxTokens": 8192,
+  "data": [],
+  "utGen": {
+    "url": "http://api.turing-assistant.cn/v1/completions",
+    "model": "DeepSeek-V3"
+  },
+  "codeReviewModel": {
+    "url": "https://api.deepseek.com",
+    "model": "deepseek-reasoner",
+    "apiKey": "0I+sudzp8apUzvF01OGyIVMeQ3IKdOd7EOK996rhybqfiWagVZmLvWZ6TbnRlRYGxrzxtmnSqboX2OQIT+ywgqAuOMDdV/tUKw/7NKBui8jGRTyKccXcLYjSAfaaQxxrqLvmsLAoLpMz1Pzn2Yv0kyJVnpj/vcNY8X+C7MQqEMehJXw="
+  },
+  "docGenerateModel": {
+    "url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-flash",
+    "apiKey": "urLLlpYyTdKy5u2mk7p6hb/S23kIiaUHpAU3q1tnXQdj6pPHS/nAOQRVelTFJ70Py3zL1aSVbFscLjI4efWuj/xy5smNr82cTO7GD7Y/7hjv59/UMygElMYqNYozK7AAeK8i0nAfeJesnR5DYLEBNoPkJ3Lzwd4ZuwfmhvrjDL9qPYg="
+  },
+  "utWorkFlowUrl": "http://123.57.215.191:48268/api/v1",
+  "claudeConfig": {
+    "models": {
+      "opus": {
+        "modelId": "deepseek-chat",
+        "baseUrl": "https://api.deepseek.com/anthropic",
+        "apiKey": "vNLHFW08ThU8oJzrtEa9Bwl5klBCmYmIMnJx25GFTquea2FhCpWQKUJUZaXIAKBDqx/7m+4cXb6pRJCPJUGnK6dEml/6UbCZH/z/0C033LF7T/uFMQX1+uANoMaNf7AmdBcPEE1g8AqgXMPucL6icQcjE58kySTu1/a+Mdu1LCcRWD8="
+      },
+      "sonnet": {
+        "modelId": "qwen3-max",
+        "baseUrl": "https://dashscope.aliyuncs.com/apps/anthropic",
+        "apiKey": "+ptxZQE8wHUK4vC/YTI2SCZLJW3jLZ/Bm/r5bNyBXy2BQE3haI7rX2jmY7hLsYHxNGPGVuHFpo+mDJCXZQu70xp7jDVIJ66SP/5Pzxg+KRQK2zcm6Ct10c3adKL1TbhgJ1cGKVeIF1LnmQYMNYL6xocJhTUw9DT9HI/jayp0io35sfI="
+      },
+      "haiku": {
+        "modelId": "glm-5",
+        "baseUrl": "https://open.bigmodel.cn/api/anthropic",
+        "apiKey": "c49SAwAY1ad+KduOohYJ1IHbUjvzEUDKMtFEAQj7Nx14dYdn3cS/eIJSkugVv4P8Cj84Mm3AJhyRppPXaVdBzbV8GvG7Z26eqPWjUrtHo8Vjx6d5zaSx47HypxZPTszTOiZhZ6Mr5ezFlO9F+0iw/osnCjGMUQvxnI829i+qAL0splJdEgtdW0QuK6+dHO77kA=="
+      }
+    }
+  }
+}

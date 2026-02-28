@@ -41,6 +41,8 @@ import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
 import { HandleModeSet } from "./codeReview/setHandleMode";
 import { DocCheck, MsgHandler } from "./docCheck/view";
+import { SecretStorageManager } from "./stubs/SecretStorageManager";
+import { DEFAULT_DOC_GENERATE_MODEL_CONFIG } from "core/config/default";
 import { reviewManager } from "./extension";
 import { ascendOperator } from "./utGen/utGen/handler";
 import { AscendOperatorView } from "./utGen/utGen/view";
@@ -1216,12 +1218,23 @@ export function registerAllCommands(
 
   // 文档生成
   vscode.commands.registerCommand(
-    "cann-assist.docGenerate", 
+    "cann-assist.docGenerate",
     async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
         }
+
+        if (DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey === '<API Key>' || !DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey) {
+          const realApiKey = await SecretStorageManager.getPresetApiKey('docGenerateModel');
+          if (realApiKey) {
+            DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = realApiKey;
+          } else {
+            vscode.window.showErrorMessage('无法获取文档生成的 API Key，请检查配置');
+            return;
+          }
+        }
+
         const editor = vscode.window.activeTextEditor;
         HandleModeSet.docsGen(uri, editor);
       } catch (err: any) {

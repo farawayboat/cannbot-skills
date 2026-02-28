@@ -148,9 +148,7 @@ export const DEFAULT_DOC_GENERATE_MODEL_CONFIG: ModelConfig = {
   apiKey: ""
 };
 
-// Claude GUI 配置默认值
 export const DEFAULT_CLAUDE_GUI_CONFIG = {
-  claudePath: "claude",
   models: {
     opus: {
       modelId: "deepseek-chat",
@@ -170,7 +168,6 @@ export const DEFAULT_CLAUDE_GUI_CONFIG = {
   }
 };
 
-// 运行时 claudeConfig 值
 export let claudeConfig = DEFAULT_CLAUDE_GUI_CONFIG;
 
 export function setClaudeConfig(config: any) {

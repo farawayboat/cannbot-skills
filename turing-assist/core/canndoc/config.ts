@@ -21,7 +21,7 @@ export class ConfigManager {
   private prompt: PromptConfig | null = null;
 
   constructor(configDir?: string) {
-    this.configDir = configDir || path.join(os.homedir(), '.canndoc');
+    this.configDir = configDir || path.join(os.homedir(), '.cann-assist', 'canndoc');
     this.configPath = path.join(this.configDir, 'config.yml');
     this.promptPath = path.join(this.configDir, 'prompt.yml');
     

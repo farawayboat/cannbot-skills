@@ -6,6 +6,12 @@ import * as vscode from "vscode";
 
 const ENCRYPTION_KEY_NAME = "dev.continue.continue";
 
+function getFixedEncryptionKey(): Buffer {
+  // 生成方式：crypto.randomBytes(32).toString('hex')
+  const fixedKey = '14da1dd57d87f67c286b6eae8f6c841ae19370cc1c86b5bc6c3dd22dec777022';
+  return Buffer.from(fixedKey, 'hex');
+}
+
 /**
  * vscode.SecretStorage is not reliable (often loads older values for a key)
  * but keytar cannot be used in vscode extensions without majorly complicating the build
@@ -58,9 +64,8 @@ export class SecretStorage {
     fs.writeFileSync(filePath, result);
   }
 
-  async decrypt(filePath: string): Promise<string> {
+  private async decryptBuffer(data: Buffer): Promise<string> {
     const key = await this.getOrCreateEncryptionKey();
-    const data = fs.readFileSync(filePath);
 
     const salt = data.subarray(0, this.saltLength);
     const iv = data.subarray(this.saltLength, this.saltLength + this.ivLength);
@@ -84,6 +89,76 @@ export class SecretStorage {
       decipher.final(),
     ]);
     return decrypted.toString("utf8");
+  }
+
+  async decrypt(filePath: string): Promise<string> {
+    const data = fs.readFileSync(filePath);
+    return await this.decryptBuffer(data);
+  }
+
+  async decryptData(encryptedData: Buffer): Promise<string> {
+    return await this.decryptBuffer(encryptedData);
+  }
+
+  async decryptFromBase64(encryptedBase64: string): Promise<string> {
+    const data = Buffer.from(encryptedBase64, 'base64');
+    return await this.decryptBuffer(data);
+  }
+
+  private decryptBufferWithFixedKey(data: Buffer): string {
+    const key = getFixedEncryptionKey();
+
+    const salt = data.subarray(0, this.saltLength);
+    const iv = data.subarray(this.saltLength, this.saltLength + this.ivLength);
+    const tag = data.subarray(
+      this.saltLength + this.ivLength,
+      this.saltLength + this.ivLength + this.tagLength,
+    );
+    const encrypted = data.subarray(
+      this.saltLength + this.ivLength + this.tagLength,
+    );
+
+    const decipher: crypto.DecipherGCM = crypto.createDecipheriv(
+      this.algorithm,
+      key,
+      iv,
+    ) as crypto.DecipherGCM;
+    decipher.setAuthTag(tag);
+
+    const decrypted = Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]);
+    return decrypted.toString("utf8");
+  }
+
+  async decryptWithFixedKeyFromBase64(encryptedBase64: string): Promise<string> {
+    const data = Buffer.from(encryptedBase64, 'base64');
+    return this.decryptBufferWithFixedKey(data);
+  }
+
+  private encryptWithFixedKey(data: string): Buffer {
+    const key = getFixedEncryptionKey();
+    const salt = crypto.randomBytes(this.saltLength);
+    const iv = crypto.randomBytes(this.ivLength);
+
+    const cipher: crypto.CipherGCM = crypto.createCipheriv(
+      this.algorithm,
+      key,
+      iv,
+    ) as crypto.CipherGCM;
+    const encrypted = Buffer.concat([
+      cipher.update(data, "utf8"),
+      cipher.final(),
+    ]);
+    const tag = cipher.getAuthTag();
+
+    return Buffer.concat([salt, iv, tag, encrypted]);
+  }
+
+  async encryptWithFixedKeyToBase64(data: string): Promise<string> {
+    const buffer = this.encryptWithFixedKey(data);
+    return buffer.toString('base64');
   }
 
   private keyToFilepath(key: string): string {

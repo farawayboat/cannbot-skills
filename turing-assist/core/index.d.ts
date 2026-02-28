@@ -1189,7 +1189,6 @@ export interface SerializedContinueConfig {
 
 // Claude GUI 配置
 export interface ClaudeGuiConfig {
-  claudePath?: string;
   models?: {
     opus?: ClaudeModelConfig;
     sonnet?: ClaudeModelConfig;
@@ -1304,6 +1303,7 @@ export interface BrowserSerializedContinueConfig {
   tabAutocompleteOptions?: Partial<TabAutocompleteOptions>;
   modelsByRole: Record<ModelRole, ModelDescription[]>;
   selectedModelByRole: Record<ModelRole, ModelDescription | null>;
+  claudeConfig?: ClaudeGuiConfig;
 }
 
 // DOCS SUGGESTIONS AND PACKAGE INFO

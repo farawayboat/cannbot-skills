@@ -120,6 +120,7 @@ export class VsCodeExtension {
       configHandlerPromise,
       this.workOsAuthProvider,
       this.editDecorationManager,
+      this.extensionContext,
     );
 
     this.core = new Core(inProcessMessenger, this.ide, async (log: string) => {
