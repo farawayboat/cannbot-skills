@@ -10,6 +10,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { useNavigate } from "react-router-dom";
 import ConfirmationDialog from "../components/dialogs/ConfirmationDialog";
 import { useWebviewListener } from "../hooks/useWebviewListener";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
@@ -20,6 +21,7 @@ import {
   updateProfilesThunk,
 } from "../redux/thunks/profileAndOrg";
 import { IdeMessengerContext } from "./IdeMessenger";
+import { ROUTES } from "../util/navigation";
 
 interface AuthContextType {
   session: ControlPlaneSessionInfo | undefined;
@@ -40,6 +42,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
+  const navigate = useNavigate();
 
   // Session
   const [session, setSession] = useState<ControlPlaneSessionInfo | undefined>(
@@ -106,9 +109,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useWebviewListener("didChangeControlPlaneSessionInfo", async (data) => {
     setSession(data.sessionInfo);
-    // On logout, clear the list of orgs
+    // On logout, clear the list of orgs and redirect to login
     if (!data.sessionInfo) {
       dispatch(updateOrgsThunk([]));
+      navigate(ROUTES.LOGIN, { replace: true });
     }
   });
 

@@ -38,7 +38,6 @@ const saveSubsetFilters = [
     "selectedOrganizationId",
     "selectedProfile",
     "id",
-    "lastSessionId",
     "title",
 
     // Persist edit mode in case closes in middle

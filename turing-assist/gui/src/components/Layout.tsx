@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { CustomScrollbarDiv, defaultBorderRadius } from ".";
 import { AuthProvider } from "../context/Auth";
+import { IdeMessengerContext } from "../context/IdeMessenger";
 import { useWebviewListener } from "../hooks/useWebviewListener";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { selectUseHub } from "../redux/selectors";
@@ -16,7 +17,7 @@ import {
 } from "../redux/slices/sessionSlice";
 import { setShowDialog } from "../redux/slices/uiSlice";
 import { exitEditMode } from "../redux/thunks";
-import { loadLastSession, saveCurrentSession } from "../redux/thunks/session";
+import { saveCurrentSession } from "../redux/thunks/session";
 import { getFontSize, isMetaEquivalentKeyPressed } from "../util";
 import { incrementFreeTrialCount } from "../util/freeTrial";
 import { ROUTES } from "../util/navigation";
@@ -46,8 +47,30 @@ const Layout = () => {
   const dispatch = useAppDispatch();
   const onboardingCard = useOnboardingCard();
   const { pathname } = useLocation();
+  const ideMessenger = useContext(IdeMessengerContext);
 
   const configError = useAppSelector((state) => state.config.configError);
+
+  // 登录状态检查
+  useEffect(() => {
+    const checkAuth = async () => {
+      const result = await ideMessenger.request("getControlPlaneSessionInfo", {
+        silent: true,
+        useOnboarding: false,
+      });
+
+      if (result.status === "success" && result.content) {
+        // 已登录，正常访问
+      } else {
+        // 未登录，强制跳转到登录页
+        if (location.pathname !== ROUTES.LOGIN) {
+          navigate(ROUTES.LOGIN, { replace: true });
+        }
+      }
+    };
+
+    checkAuth();
+  }, [location.pathname]); // 依赖 pathname，确保路由变化时重新检查
 
   const hasFatalErrors = useMemo(() => {
     return configError?.some((error) => error.fatal);
@@ -208,11 +231,7 @@ const Layout = () => {
     if (!isInEditMode) {
       return;
     }
-    dispatch(
-      loadLastSession({
-        saveCurrentSession: false,
-      }),
-    );
+    dispatch(newSession());
     dispatch(exitEditMode());
   });
 

@@ -63,7 +63,6 @@ import {
 import { RootState } from "../../redux/store";
 import { cancelStream } from "../../redux/thunks/cancelStream";
 import { exitEditMode } from "../../redux/thunks/exitEditMode";
-import { loadLastSession } from "../../redux/thunks/session";
 import { streamResponseThunk } from "../../redux/thunks/streamResponse";
 import {
   getFontSize,
@@ -228,7 +227,6 @@ export function Chat() {
   const isSingleRangeEditOrInsertion = useAppSelector(
     selectIsSingleRangeEditOrInsertion,
   );
-  const lastSessionId = useAppSelector((state) => state.session.lastSessionId);
   const useHub = useAppSelector(selectUseHub);
 
   useEffect(() => {
@@ -388,9 +386,7 @@ export function Chat() {
           onTitleClick={
             isInEditMode
               ? async () => {
-                  await dispatch(
-                    loadLastSession({ saveCurrentSession: false }),
-                  );
+                  dispatch(newSession());
                   dispatch(exitEditMode());
                 }
               : undefined
@@ -540,25 +536,6 @@ export function Chat() {
           }}
         >
           <div className="flex flex-row items-center justify-between pb-1 pl-0.5 pr-2">
-            <div className="xs:inline hidden">
-              {history.length === 0 && lastSessionId && !isInEditMode && (
-                <div className="xs:inline hidden">
-                  <NewSessionButton
-                    onClick={async () => {
-                      await dispatch(
-                        loadLastSession({
-                          saveCurrentSession: true,
-                        }),
-                      );
-                    }}
-                    className="flex items-center gap-2"
-                  >
-                    <ArrowLeftIcon className="h-3 w-3" />
-                    Last Session
-                  </NewSessionButton>
-                </div>
-              )}
-            </div>
             <ConfigErrorIndicator />
           </div>
 
@@ -567,11 +544,7 @@ export function Chat() {
               pendingApplyStates={pendingApplyStates}
               onAcceptOrReject={async (outcome) => {
                 if (outcome === "acceptDiff") {
-                  await dispatch(
-                    loadLastSession({
-                      saveCurrentSession: false,
-                    }),
-                  );
+                  dispatch(newSession());
                   dispatch(exitEditMode());
                 }
               }}

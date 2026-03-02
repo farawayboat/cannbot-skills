@@ -15,9 +15,9 @@ import { selectDefaultModel } from "../../redux/slices/configSlice";
 import {
   selectHasCodeToEdit,
   selectIsInEditMode,
+  newSession,
 } from "../../redux/slices/sessionSlice";
 import { exitEditMode } from "../../redux/thunks";
-import { loadLastSession } from "../../redux/thunks/session";
 import {
   getAltKeyLabel,
   getFontSize,
@@ -191,12 +191,8 @@ function InputToolbar(props: InputToolbarProps) {
           {isInEditMode && (
             <HoverItem
               className="hidden hover:underline sm:flex"
-              onClick={async (e) => {
-                await dispatch(
-                  loadLastSession({
-                    saveCurrentSession: false,
-                  }),
-                );
+              onClick={() => {
+                dispatch(newSession());
                 dispatch(exitEditMode());
               }}
             >

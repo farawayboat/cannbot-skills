@@ -8,6 +8,7 @@ import ConfigErrorPage from "./pages/config-error";
 import ErrorPage from "./pages/error";
 import Chat from "./pages/gui";
 import History from "./pages/history";
+import LoginPage from "./pages/login";
 import MigrationPage from "./pages/migration";
 import MorePage from "./pages/More";
 import Stats from "./pages/stats";
@@ -16,8 +17,15 @@ import { SubmenuContextProvidersProvider } from "./context/SubmenuContextProvide
 import ConfigPage from "./pages/config";
 
 const router = createMemoryRouter([
+  // 路由分支 1: 登录页面（独立路由，不使用 Layout）
   {
-    path: ROUTES.HOME,
+    path: ROUTES.LOGIN,
+    element: <LoginPage />,
+  },
+
+  // 路由分支 2: 所有需要登录的页面（使用 Layout）
+  {
+    path: "/",
     element: <Layout />,
     errorElement: <ErrorPage />,
     children: [

@@ -6,7 +6,7 @@ import { renderChatMessage } from "core/util/messageContent";
 import { CopyIconButton } from "../gui/CopyIconButton";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { exitEditMode } from "../../redux/thunks/exitEditMode";
-import { loadLastSession } from "../../redux/thunks/session";
+import { newSession } from "../../redux/slices/sessionSlice";
 
 export interface EditActionsProps {
   index: number;
@@ -59,11 +59,7 @@ export default function EditActions({ index, item }: EditActionsProps) {
             pendingApplyStates={pendingApplyStates}
             onAcceptOrReject={async (outcome) => {
               if (outcome === "acceptDiff") {
-                await dispatch(
-                  loadLastSession({
-                    saveCurrentSession: false,
-                  }),
-                );
+                dispatch(newSession());
                 dispatch(exitEditMode());
               }
             }}

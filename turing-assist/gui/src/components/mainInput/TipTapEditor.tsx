@@ -49,7 +49,6 @@ import {
 } from "../../redux/slices/sessionSlice";
 import { exitEditMode } from "../../redux/thunks";
 import {
-  loadLastSession,
   loadSession,
   saveCurrentSession,
 } from "../../redux/thunks/session";
@@ -426,14 +425,8 @@ function TipTapEditor(props: TipTapEditorProps) {
               if (inDropdownRef.current || !isInEditModeRef.current) {
                 return false;
               }
-              (async () => {
-                await dispatch(
-                  loadLastSession({
-                    saveCurrentSession: false,
-                  }),
-                );
-                dispatch(exitEditMode());
-              })();
+              dispatch(newSession());
+              dispatch(exitEditMode());
 
               return true;
             },

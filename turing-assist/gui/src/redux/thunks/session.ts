@@ -52,11 +52,7 @@ export const deleteSession = createAsyncThunk<void, string, ThunkApiType>(
     dispatch(deleteSessionMetadata(id)); // optimistic
     const state = getState();
     if (id === state.session.id) {
-      await dispatch(
-        loadLastSession({
-          saveCurrentSession: false,
-        }),
-      );
+      dispatch(newSession());
     }
     const result = await extra.ideMessenger.request("history/delete", { id });
     if (result.status === "error") {
@@ -103,31 +99,6 @@ export const loadSession = createAsyncThunk<
       unwrapResult(result);
     }
     const session = await getSession(extra.ideMessenger, sessionId);
-    dispatch(newSession(session));
-  },
-);
-
-export const loadLastSession = createAsyncThunk<
-  void,
-  {
-    saveCurrentSession: boolean;
-  },
-  ThunkApiType
->(
-  "session/loadLast",
-  async ({ saveCurrentSession }, { extra, dispatch, getState }) => {
-    const state = getState();
-
-    if (state.session.id && saveCurrentSession) {
-    }
-    const lastSessionId = getState().session.lastSessionId;
-
-    if (!lastSessionId) {
-      dispatch(newSession());
-      return;
-    }
-
-    const session = await getSession(extra.ideMessenger, lastSessionId);
     dispatch(newSession(session));
   },
 );

@@ -39,7 +39,6 @@ type ChatHistoryItemWithMessageId = ChatHistoryItem & {
 };
 
 type SessionState = {
-  lastSessionId?: string;
   allSessionMetadata: SessionMetadata[];
   history: ChatHistoryItemWithMessageId[];
   isStreaming: boolean;
@@ -101,7 +100,6 @@ const initialState: SessionState = {
     states: [],
     curIndex: 0,
   },
-  lastSessionId: undefined,
   newestCodeblockForInput: {},
 };
 
@@ -423,8 +421,6 @@ export const sessionSlice = createSlice({
       }
     },
     newSession: (state, { payload }: PayloadAction<Session | undefined>) => {
-      state.lastSessionId = state.id;
-
       state.streamAborter.abort();
       state.streamAborter = new AbortController();
 

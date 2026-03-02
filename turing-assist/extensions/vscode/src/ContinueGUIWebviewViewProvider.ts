@@ -103,6 +103,7 @@ export class ContinueGUIWebviewViewProvider
       localResourceRoots: [
         vscode.Uri.joinPath(extensionUri, "gui"),
         vscode.Uri.joinPath(extensionUri, "assets"),
+        vscode.Uri.joinPath(extensionUri, "media"),
       ],
       enableCommandUris: true,
       portMapping: [

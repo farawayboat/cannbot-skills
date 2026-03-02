@@ -149,9 +149,9 @@ export function History() {
         </tbody>
       </table>
       <br />
-      <i className="ml-4 text-sm">
+      {/* <i className="ml-4 text-sm">
         All session data is saved in ~/.cann-assist/sessions
-      </i>
+      </i> */}
     </div>
   );
 }

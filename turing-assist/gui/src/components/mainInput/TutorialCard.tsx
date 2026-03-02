@@ -1,5 +1,4 @@
 import {
-  ArrowRightStartOnRectangleIcon,
   BookOpenIcon,
   ClipboardDocumentIcon,
   Cog6ToothIcon,
@@ -35,22 +34,6 @@ export function TutorialCard({ onClose }: TutorialCardProps) {
       </div>
 
       <ul className="space-y-4 pl-0" style={{ color: lightGray }}>
-        {!jetbrains && (
-          <li className="flex items-start">
-            <ArrowRightStartOnRectangleIcon className="h-4 w-4 pr-3 align-middle" />
-            <span>
-              <span
-                className="cursor-pointer underline"
-                onClick={() =>
-                  ideMessenger.post("vscode/openMoveRightMarkdown", undefined)
-                }
-              >
-                Move Chat panel to the right
-              </span>{" "}
-              for the cleanest experience
-            </span>
-          </li>
-        )}
         <li className="flex items-start">
           <div>
             <PencilSquareIcon className="h-4 w-4 pr-3 align-middle" />
