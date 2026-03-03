@@ -12,6 +12,7 @@ import React, {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import ConfirmationDialog from "../components/dialogs/ConfirmationDialog";
+import PrivacyPolicyDialog from "../components/dialogs/PrivacyPolicyDialog";
 import { useWebviewListener } from "../hooks/useWebviewListener";
 import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { setLastControlServerBetaEnabledStatus } from "../redux/slices/miscSlice";
@@ -20,6 +21,7 @@ import {
   updateOrgsThunk,
   updateProfilesThunk,
 } from "../redux/thunks/profileAndOrg";
+import { getLocalStorage, setLocalStorage } from "../util/localStorage";
 import { IdeMessengerContext } from "./IdeMessenger";
 import { ROUTES } from "../util/navigation";
 
@@ -33,6 +35,8 @@ interface AuthContextType {
   controlServerBetaEnabled: boolean;
   organizations: OrganizationDescription[];
   selectedOrganization: OrganizationDescription | null;
+  showPrivacyDialog: boolean;
+  setShowPrivacyDialog: (show: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -48,6 +52,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [session, setSession] = useState<ControlPlaneSessionInfo | undefined>(
     undefined,
   );
+  
+  // 隐私授权对话框状态
+  const [showPrivacyDialog, setShowPrivacyDialog] = useState(false);
+  const [pendingLoginResolve, setPendingLoginResolve] = useState<((result: boolean) => void) | null>(null);
+
+  // 监听对话框状态变化
+  useEffect(() => {
+    console.log("[Auth] Privacy dialog state changed:", showPrivacyDialog);
+    console.log("[Auth] Pending login resolve:", pendingLoginResolve);
+  }, [showPrivacyDialog, pendingLoginResolve]);
 
   // Orgs
   const orgs = useAppSelector((store) => store.session.organizations);
@@ -69,23 +83,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const login: AuthContextType["login"] = (useOnboarding: boolean) => {
     return new Promise((resolve) => {
-      ideMessenger
-        .request("getControlPlaneSessionInfo", {
-          silent: false,
-          useOnboarding,
-        })
-        .then((result) => {
-          if (result.status === "error") {
-            resolve(false);
-            return;
-          }
-
-          const session = result.content;
-          setSession(session);
-
-          resolve(true);
-        });
+      // 检查隐私政策是否已接受
+      const isPrivacyAccepted = getLocalStorage("privacyPolicyAccepted") ?? false;
+      console.log("[Auth] Login attempt - privacy accepted:", isPrivacyAccepted);
+      console.log("[Auth] Current showPrivacyDialog state:", showPrivacyDialog);
+      
+      if (!isPrivacyAccepted) {
+        // 显示隐私政策对话框等待用户确认
+        console.log("[Auth] Setting showPrivacyDialog to true");
+        setShowPrivacyDialog(true);
+        console.log("[Auth] After setting, showPrivacyDialog should be true");
+        setPendingLoginResolve(() => resolve);
+        return;
+      }
+      
+      // 隐私申明已接受，继续登录流程
+      console.log("[Auth] Continuing with login");
+      continueLogin(useOnboarding, resolve);
     });
+  };
+  
+  const continueLogin = (useOnboarding: boolean, resolve: (result: boolean) => void) => {
+    console.log("[Auth] Continuing login with onboarding:", useOnboarding);
+    ideMessenger
+      .request("getControlPlaneSessionInfo", {
+        silent: false,
+        useOnboarding,
+      })
+      .then((result) => {
+        console.log("[Auth] Login result:", result);
+        if (result.status === "error") {
+          console.log("[Auth] Login failed:", result.error);
+          resolve(false);
+          return;
+        }
+
+        const session = result.content;
+        console.log("[Auth] Login successful, session:", session);
+        setSession(session);
+
+        resolve(true);
+      })
+      .catch((error) => {
+        console.error("[Auth] Login error:", error);
+        resolve(false);
+      });
+  };
+  
+  const handlePrivacyAccept = () => {
+    console.log("[Auth] Privacy policy accepted");
+    // 用户点击同意后，打开隐私政策页面
+    ideMessenger.post("runCommand", { command: "cann-assist.openPrivacyPolicy" });
+    
+    setLocalStorage("privacyPolicyAccepted", true);
+    
+    // 同时更新config
+    ideMessenger.post("config/updateSharedConfig", { privacyPolicyAccepted: true });
+    
+    setShowPrivacyDialog(false);
+    
+    // 继续之前暂停的登录流程
+    if (pendingLoginResolve) {
+      console.log("[Auth] Resuming login after privacy acceptance");
+      const resolve = pendingLoginResolve;
+      setPendingLoginResolve(null);
+      continueLogin(false, resolve);
+    }
   };
 
   const logout = () => {
@@ -117,14 +180,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   });
 
   useEffect(() => {
-    ideMessenger
-      .request("getControlPlaneSessionInfo", {
-        silent: true,
-        useOnboarding: false,
-      })
-      .then(
-        (result) => result.status === "success" && setSession(result.content),
-      );
+    // 检查隐私政策是否已接受，只有已接受的用户才自动获取会话信息
+    const isPrivacyAccepted = getLocalStorage("privacyPolicyAccepted") ?? false;
+    console.log("[Auth] Auto session check - privacy accepted:", isPrivacyAccepted);
+    
+    if (isPrivacyAccepted) {
+      ideMessenger
+        .request("getControlPlaneSessionInfo", {
+          silent: true,
+          useOnboarding: false,
+        })
+        .then(
+          (result) => result.status === "success" && setSession(result.content),
+        );
+    }
   }, []);
 
   const [controlServerBetaEnabled, setControlServerBetaEnabled] =
@@ -204,21 +273,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        logout,
-        login,
-        selectedProfile,
-        profiles,
-        refreshProfiles,
-        selectedOrganization,
-        organizations: orgs,
-        controlServerBetaEnabled,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+    <>
+      <AuthContext.Provider
+        value={{
+          session,
+          logout,
+          login,
+          selectedProfile,
+          profiles,
+          refreshProfiles,
+          controlServerBetaEnabled,
+          organizations: orgs,
+          selectedOrganization,
+          showPrivacyDialog,
+          setShowPrivacyDialog,
+        }}
+      >
+        {children}
+      </AuthContext.Provider>
+      {/* 隐私政策对话框 */}
+      <PrivacyPolicyDialog
+        open={showPrivacyDialog}
+        onClose={() => {
+          console.log("[Auth] Privacy dialog closed");
+          setShowPrivacyDialog(false);
+          setPendingLoginResolve(null);
+        }}
+        onAccept={handlePrivacyAccept}
+      />
+    </>
   );
 };
 

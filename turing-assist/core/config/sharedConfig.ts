@@ -32,6 +32,7 @@ export const sharedConfigSchema = z
     useAutocompleteCache: z.boolean(),
     useAutocompleteMultilineCompletions: z.enum(["always", "never", "auto"]),
     disableAutocompleteInFiles: z.array(z.string()),
+    privacyPolicyAccepted: z.boolean(),
   })
   .partial();
 
@@ -64,6 +65,12 @@ export function salvageSharedConfig(sharedConfig: object): SharedConfigSchema {
     );
     if (val.success) {
       salvagedConfig.disableAutocompleteInFiles = val.data;
+    }
+  }
+  if ("privacyPolicyAccepted" in sharedConfig) {
+    const val = z.boolean().safeParse(sharedConfig.privacyPolicyAccepted);
+    if (val.success) {
+      salvagedConfig.privacyPolicyAccepted = val.data;
     }
   }
   return salvagedConfig;
@@ -135,7 +142,9 @@ export function modifyAnyConfigWithSharedConfig<
   if (sharedConfig.disableSessionTitles !== undefined) {
     configCopy.disableSessionTitles = sharedConfig.disableSessionTitles;
   }
-
+  if (sharedConfig.privacyPolicyAccepted !== undefined) {
+    configCopy.privacyPolicyAccepted = sharedConfig.privacyPolicyAccepted;
+  }
   if (sharedConfig.showSessionTabs !== undefined) {
     configCopy.ui.showSessionTabs = sharedConfig.showSessionTabs;
   }

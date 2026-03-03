@@ -1,5 +1,7 @@
+import { XMarkIcon } from "@heroicons/react/24/outline";
 import React, { isValidElement, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import { useDispatch } from "react-redux";
 import styled from "styled-components";
 import {
   CloseButton,
@@ -10,9 +12,6 @@ import {
   vscBackground,
   vscForeground,
 } from "..";
-import { useDispatch } from "react-redux";
-import { setShowDialog } from "../../redux/slices/uiSlice";
-import { XMarkIcon } from "@heroicons/react/24/outline";
 
 interface TextDialogProps {
   showDialog: boolean;
@@ -93,3 +92,5 @@ const TextDialog = (props: TextDialogProps) => {
 };
 
 export default TextDialog;
+
+export { default as PrivacyPolicyDialog } from "./PrivacyPolicyDialog";

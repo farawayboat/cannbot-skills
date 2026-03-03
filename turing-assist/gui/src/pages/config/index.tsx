@@ -25,6 +25,7 @@ import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { setDefaultModel, updateConfig } from "../../redux/slices/configSlice";
 import { selectProfileThunk } from "../../redux/thunks/profileAndOrg";
 import { getFontSize, isJetBrains } from "../../util";
+import { getLocalStorage, setLocalStorage } from "../../util/localStorage";
 import ModelRoleSelector from "./ModelRoleSelector";
 import { ScopeSelect } from "./ScopeSelect";
 
@@ -113,6 +114,23 @@ function ConfigPage() {
     dispatch(setDefaultModel({ title: model.title }));
   }
 
+  // 隐私政策切换处理函数
+  const handlePrivacyPolicyToggle = () => {
+    const newValue = !privacyPolicyAccepted;
+    console.log("[Config] Privacy policy toggle - current:", privacyPolicyAccepted, "new:", newValue);
+    
+    // 同时更新state和localStorage
+    setPrivacyPolicyAccepted(newValue);
+    setLocalStorage("privacyPolicyAccepted", newValue);
+    console.log("[Config] Updated localStorage to:", newValue);
+    
+    // 如果用户取消隐私政策同意，需要登出
+    if (!newValue) {
+      console.log("[Config] Logging out due to privacy policy rejection");
+      logout();
+    }
+  };
+
   // TODO defaults are in multiple places, should be consolidated and probably not explicit here
   const showSessionTabs = config.ui?.showSessionTabs ?? false;
   const enterAutoCompletions = config.ui?.enterAutoCompletions ?? false;
@@ -123,6 +141,8 @@ function ConfigPage() {
   const readResponseTTS = config.experimental?.readResponseTTS ?? false;
 
   const allowAnonymousTelemetry = config.allowAnonymousTelemetry ?? false;
+  // 从localStorage获取隐私政策状态，并使用useState管理确保UI更新
+  const [privacyPolicyAccepted, setPrivacyPolicyAccepted] = useState(() => getLocalStorage("privacyPolicyAccepted") ?? false);
   const disableIndexing = config.disableIndexing ?? false;
 
   const useAutocompleteCache = config.tabAutocompleteOptions?.useCache ?? false;
@@ -760,6 +780,21 @@ function ConfigPage() {
             </div>
           </div>
         ) : null}
+
+        {/* Privacy Settings - 新增隐私设置区域，与 User settings 同层级 */}
+        <div className="flex max-w-[400px] flex-col gap-4 py-6">
+          <div>
+            <h2 className="mb-2 mt-0">Privacy Settings</h2>
+          </div>
+          
+          <div className="flex flex-col gap-4">
+            <ToggleSwitch
+              isToggled={privacyPolicyAccepted}
+              onToggle={handlePrivacyPolicyToggle}
+              text="Accept Privacy Policy"
+            />
+          </div>
+        </div>
       </div>
     </div>
   );

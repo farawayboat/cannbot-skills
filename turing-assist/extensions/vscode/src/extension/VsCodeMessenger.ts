@@ -1,3 +1,4 @@
+import { ILLM } from "core";
 import { ConfigHandler } from "core/config/ConfigHandler";
 import { getModelByRole } from "core/config/util";
 import { applyCodeBlock } from "core/edit/lazy/applyCodeBlock";
@@ -16,9 +17,10 @@ import {
 } from "core/protocol/passThrough";
 import { stripImages } from "core/util/messageContent";
 import { getUriPathBasename } from "core/util/uri";
+import * as fs from "fs";
+import * as path from "path";
 import * as vscode from "vscode";
-
-import { ILLM } from "core";
+import { ClaudePathManager, getClaudePathManager } from "../claudePathManager";
 import { VerticalDiffManager } from "../diff/vertical/manager";
 import EditDecorationManager from "../quickEdit/EditDecorationManager";
 import {
@@ -26,9 +28,7 @@ import {
   WorkOsAuthProvider,
 } from "../stubs/WorkOsAuthProvider";
 import { showTutorial } from "../util/tutorial";
-import { getExtensionUri } from "../util/vscode";
 import { VsCodeIde } from "../VsCodeIde";
-import { ClaudePathManager, getClaudePathManager } from "../claudePathManager";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
 
 /**
@@ -88,6 +88,58 @@ export class VsCodeMessenger {
     /** WEBVIEW ONLY LISTENERS **/
     this.onWebview("showFile", (msg) => {
       this.ide.openFile(msg.data.filepath);
+    });
+
+    this.onWebview("cann-assist/openPrivacyPolicy", (msg) => {
+      console.log('[VsCodeMessenger] 收到打开隐私政策请求');
+      
+      if (!this.context) {
+        console.error('[VsCodeMessenger] Extension context 未提供');
+        vscode.window.showErrorMessage('扩展上下文未提供');
+        return;
+      }
+
+      // 直接读取 HTML 隐私政策文件
+      const privacyPolicyPath = path.join(
+        this.context.extensionPath,
+        'media',
+        'docs',
+        'privacy',
+        'privacy-policy.html'
+      );
+      
+      console.log('[VsCodeMessenger] 隐私政策文件路径:', privacyPolicyPath);
+      
+      if (fs.existsSync(privacyPolicyPath)) {
+        try {
+          const htmlContent = fs.readFileSync(privacyPolicyPath, 'utf-8');
+          
+          // 创建 Webview 面板来显示 HTML 内容
+          const panel = vscode.window.createWebviewPanel(
+            'privacyPolicy',
+            'CANN-ASSIST 隐私政策',
+            vscode.ViewColumn.Active,
+            {
+              enableScripts: true,
+              retainContextWhenHidden: true,
+              localResourceRoots: [
+                vscode.Uri.joinPath(this.context.extensionUri, 'docs', 'docs', 'privacy')
+              ]
+            }
+          );
+          
+          // 直接使用 HTML 文件内容
+          panel.webview.html = htmlContent;
+          console.log('[VsCodeMessenger] 隐私政策 HTML 已在 Webview 中打开');
+          
+        } catch (error) {
+          console.error('[VsCodeMessenger] 读取隐私政策文件失败:', error);
+          vscode.window.showErrorMessage(`读取隐私政策文件失败: ${error}`);
+        }
+      } else {
+        console.error('[VsCodeMessenger] 隐私政策文件未找到:', privacyPolicyPath);
+        vscode.window.showErrorMessage('隐私政策文件未找到');
+      }
     });
 
     this.onWebview("toggleDevTools", (msg) => {

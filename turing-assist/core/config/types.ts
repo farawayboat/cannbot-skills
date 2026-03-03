@@ -1068,6 +1068,7 @@ declare global {
     contextProviders?: ContextProviderWithParams[];
     disableIndexing?: boolean;
     disableSessionTitles?: boolean;
+    privacyPolicyAccepted?: boolean;
     userToken?: string;
     embeddingsProvider?: EmbeddingsProviderDescription;
     tabAutocompleteModel?: ModelDescription | ModelDescription[];
@@ -1127,6 +1128,8 @@ declare global {
     disableIndexing?: boolean;
     /** If set to true, Continue will not make extra requests to the LLM to generate a summary title of each session. */
     disableSessionTitles?: boolean;
+    /** If set to true, the user has accepted the privacy policy */
+    privacyPolicyAccepted?: boolean;
     /** An optional token to identify a user. Not used by Continue unless you write custom coniguration that requires such a token */
     userToken?: string;
     /** The provider used to calculate embeddings. If left empty, Continue will use transformers.js to calculate the embeddings with all-MiniLM-L6-v2 */
@@ -1159,6 +1162,7 @@ declare global {
     contextProviders?: IContextProvider[];
     disableSessionTitles?: boolean;
     disableIndexing?: boolean;
+    privacyPolicyAccepted?: boolean;
     userToken?: string;
     embeddingsProvider: ILLM;
     tabAutocompleteModels?: ILLM[];
@@ -1181,6 +1185,7 @@ declare global {
     contextProviders?: ContextProviderDescription[];
     disableIndexing?: boolean;
     disableSessionTitles?: boolean;
+    privacyPolicyAccepted?: boolean;
     userToken?: string;
     embeddingsProvider?: string;
     ui?: ContinueUIConfig;

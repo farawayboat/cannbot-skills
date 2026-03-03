@@ -42,6 +42,7 @@ import { selectDefaultModel } from "../../redux/slices/configSlice";
 import {
   addCodeToEdit,
   clearCodeToEdit,
+  newSession,
   selectHasCodeToEdit,
   selectIsInEditMode,
   setMainEditorContentTrigger,

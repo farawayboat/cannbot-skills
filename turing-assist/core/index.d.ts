@@ -1185,6 +1185,7 @@ export interface SerializedContinueConfig {
   docGenerateModel?: ModelConfig;
   utWorkFlowUrl?: string;
   claudeConfig?: ClaudeGuiConfig;
+  privacyPolicyAccepted?: boolean;
 }
 
 // Claude GUI 配置
@@ -1253,6 +1254,7 @@ export interface Config {
   /** Analytics configuration */
   analytics?: AnalyticsConfig;
   data?: DataDestination[];
+  privacyPolicyAccepted?: boolean;
 }
 
 // in the actual Continue source code
@@ -1281,6 +1283,7 @@ export interface ContinueConfig {
   selectedModelByRole: Record<ModelRole, ILLM | null>;
   data?: DataDestination[];
   utWorkFlowUrl?: string;
+  privacyPolicyAccepted?: boolean;
 }
 
 export interface BrowserSerializedContinueConfig {
@@ -1303,6 +1306,7 @@ export interface BrowserSerializedContinueConfig {
   tabAutocompleteOptions?: Partial<TabAutocompleteOptions>;
   modelsByRole: Record<ModelRole, ModelDescription[]>;
   selectedModelByRole: Record<ModelRole, ModelDescription | null>;
+  privacyPolicyAccepted?: boolean;
   claudeConfig?: ClaudeGuiConfig;
 }
 

@@ -15,13 +15,14 @@ type LocalStorageTypes = {
   disableIndexing: boolean;
   /** Indicates whether the user has seen any kind of onboarding card since hub.continue.dev */
   seenHubIntro: boolean;
+  /** Whether the user has accepted the privacy policy */
+  privacyPolicyAccepted: boolean;
 };
 
 export function getLocalStorage<T extends keyof LocalStorageTypes>(
   key: T,
 ): LocalStorageTypes[T] | undefined {
   const value = localStorage.getItem(key);
-
   if (value === null) {
     return undefined;
   }

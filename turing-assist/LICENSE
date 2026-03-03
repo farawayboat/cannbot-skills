@@ -1,201 +1,196 @@
-                                 Apache License
-                           Version 2.0, January 2004
-                        http://www.apache.org/licenses/
+# CANN-ASSIST SOFTWARE LICENSE AGREEMENT
+# Version 1.0, 2026-03-01
+# Copyright (c) Huawei Technologies Co., Ltd. All rights reserved.
+# 
+# This English version is a translation of the Chinese LICENSE-zh_CN file.
+# IN CASE OF ANY INCONSISTENCY OR AMBIGUITY BETWEEN THE ENGLISH AND CHINESE VERSIONS,
+# THE CHINESE VERSION (LICENSE-zh_CN) SHALL PREVAIL.
+#
+# Licensed under the CANN-ASSIST Software License Agreement (the "Agreement");
+# you may not use this file except in compliance with the Agreement.
+# You may obtain a copy of the Agreement at
+#
+#     https://www.huawei.com/cann-assist-license
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the Agreement is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the Agreement for the specific language governing permissions and
+# limitations under the Agreement.
 
-   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+## 1. Definitions
+### 1.1 "CANN-ASSIST"
+means an AI-assistant tool led by Huawei, built exclusively for the CANN community, which provides comprehensive intelligent Q&A, code completion and other AI services.
 
-   1. Definitions.
+### 1.2 "CANN"
+means Compute Architecture for Neural Networks, a device-cloud consistent heterogeneous computing architecture launched by Huawei for AI.
 
-      "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
+### 1.3 "User"
+means an individual or entity that enters into this Agreement with Huawei, logs into CANN-ASSIST and uses CANN-ASSIST.
 
-      "Licensor" shall mean the copyright owner or entity authorized by
-      the copyright owner that is granting the License.
+### 1.4 "Object Code"
+means computer-executable program code in binary form.
 
-      "Legal Entity" shall mean the union of the acting entity and all
-      other entities that control, are controlled by, or are under common
-      control with that entity. For the purposes of this definition,
-      "control" means (i) the power, direct or indirect, to cause the
-      direction or management of such entity, whether by contract or
-      otherwise, or (ii) ownership of fifty percent (50%) or more of the
-      outstanding shares, or (iii) beneficial ownership of such entity.
+### 1.5 "Source Code"
+means uncompiled, human-readable software code written in accordance with programming language specifications.
 
-      "You" (or "Your") shall mean an individual or Legal Entity
-      exercising permissions granted by this License.
+### 1.6 "Open-Source Software"
+means any source code or object code subject to an "open-source license". Software distributed non-publicly in source-code form as part of CANN-ASSIST is not Open-Source Software. An open-source license means a software license agreement that allows users to freely use, study, modify and share (copy and redistribute) the software and its source code, subject to specific conditions set forth in such license.
 
-      "Source" form shall mean the preferred form for making modifications,
-      including but not limited to software source code, documentation
-      source, and configuration files.
+### 1.7 "Huawei"
+means Huawei Technologies Co., Ltd. and its affiliates.
 
-      "Object" form shall mean any form resulting from mechanical
-      transformation or translation of a Source form, including but
-      not limited to compiled object code, generated documentation,
-      and conversions to other media types.
+### 1.8 "You" (or "Your")
+means you and the entity you are authorized to represent, collectively.
 
-      "Work" shall mean the work of authorship, whether in Source or
-      Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
+## 2. Grant of License
+### 2.1 Scope of License
+Subject to Your full compliance with all terms of this Agreement, Huawei grants You a limited, non-exclusive, non-transferable, non-sublicensable, revocable, terminable and term-based license within the mainland of the People's Republic of China, solely for the lawful downloading, installation, use, display and running of CANN-ASSIST.
 
-      "Derivative Works" shall mean any work, whether in Source or Object
-      form, that is based on (or derived from) the Work and for which the
-      editorial revisions, annotations, elaborations, or other modifications
-      represent, as a whole, an original work of authorship. For the purposes
-      of this License, Derivative Works shall not include works that remain
-      separable from, or merely link (or bind by name) to the interfaces of,
-      the Work and Derivative Works thereof.
+### 2.2 Reserved Rights
+All other rights not expressly authorized under this Agreement are reserved by Huawei. Unless otherwise provided by applicable laws and regulations, You shall obtain Huawei's prior written permission before exercising such rights. No failure by Huawei to exercise any of the foregoing rights shall constitute a waiver of such right.
 
-      "Contribution" shall mean any work of authorship, including
-      the original version of the Work and any modifications or additions
-      to that Work or Derivative Works thereof, that is intentionally
-      submitted to Licensor for inclusion in the Work by the copyright owner
-      or by an individual or Legal Entity authorized to submit on behalf of
-      the copyright owner. For the purposes of this definition, "submitted"
-      means any form of electronic, verbal, or written communication sent
-      to the Licensor or its representatives, including but not limited to
-      communication on electronic mailing lists, source code control systems,
-      and issue tracking systems that are managed by, or on behalf of, the
-      Licensor for the purpose of discussing and improving the Work, but
-      excluding communication that is conspicuously marked or otherwise
-      designated in writing by the copyright owner as "Not a Contribution."
+## 3. Restrictions on Use
+You shall not:
+### 3.1 General Restrictions
+(1) Download, install, use, display or run CANN-ASSIST beyond the scope specified in Section 2.1;
+(2) Use, copy, disclose, distribute or publicly display CANN-ASSIST;
+(3) Share, publish, rent or lease CANN-ASSIST to any third party;
+(4) Assign Your rights and obligations under this Agreement or transfer CANN-ASSIST;
+(5) Modify, adapt or translate CANN-ASSIST, in whole or in part;
+(6) Reverse engineer, decompile or disassemble CANN-ASSIST, or attempt to derive the source code of CANN-ASSIST by other means;
+(7) Circumvent or crack any technical restrictions in CANN-ASSIST;
+(8) Remove, minimize, block or modify any notices of Huawei in CANN-ASSIST materials;
+(9) Integrate CANN-ASSIST into any malicious, fraudulent or illegal scheme or product, or use CANN-ASSIST in any unlawful manner;
+(10) Modify, create derivative works, link, integrate or distribute CANN-ASSIST such that any part thereof becomes Open-Source Software;
+(11) Use CANN-ASSIST obtained under this Agreement for intellectual property infringement analysis or evidence-gathering against Huawei or Huawei's customers;
+(12) Test CANN-ASSIST using performance evaluation or testing tools or publicly disclose test data without Huawei's prior written consent;
+(13) Download CANN-ASSIST using batch download tools, crawlers or similar tools;
+(14) Remove, conceal, modify or replace proprietary rights notices, links and other information contained in CANN-ASSIST, CANN-ASSIST-related interfaces or content generated by CANN-ASSIST.
 
-      "Contributor" shall mean Licensor and any individual or Legal Entity
-      on behalf of whom a Contribution has been received by Licensor and
-      subsequently incorporated within the Work.
+### 3.2 Brand and Liability Restrictions
+(1) You shall not use CANN-ASSIST or Huawei's brand to provide quality warranties for software You develop or services You provide.
+(2) You shall be solely responsible to Your customers for any updates, support obligations or other liabilities arising from the distribution of Your products or services.
+(3) You shall defend, indemnify and hold harmless Huawei from any claims, lawsuits or expenses (if any) arising from disputes or litigation caused by software You develop or services You provide.
 
-   2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
+### 3.3 Transfer Restrictions
+(1) The rights granted to You under this Agreement are non-transferable unless with Huawei's prior written consent.
+(2) You may assign CANN-ASSIST and Your rights under this Agreement to an Assignee only in connection with a change of ownership, merger, acquisition, sale or transfer of all or substantially all of Your business or assets, provided that:
+   (i) You send a written notice to Huawei identifying the Assignee and Your legal entity;
+   (ii) You identify the CANN-ASSIST to be assigned;
+   (iii) You certify that You retain no copies of CANN-ASSIST or any part thereof;
+   (iv) You certify that the Assignee has agreed in writing to be bound by all terms of this Agreement.
 
-   3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
+### 3.4 AI-Generated Content Restrictions
+(1) AI-generated content in CANN-ASSIST is produced by large language model technology, does not represent Huawei's position, and is provided solely for Your personal study and reference.
+(2) In professional fields (legal, medical, financial, etc.), CANN-ASSIST is not a substitute for professional advice.
+(3) You are solely responsible for judgments or actions based on AI-generated content and shall not use it for illegal, high-risk or discriminatory purposes.
 
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in any medium, with or without
-      modifications, and in Source or Object form, provided that You
-      meet the following conditions:
+## 4. Updates to Materials
+Huawei may update CANN-ASSIST at any time. Unless such updates include separate license terms, such updates shall be deemed part of CANN-ASSIST under this Agreement. You agree that Huawei is not required to notify You in advance of updates to CANN-ASSIST. Huawei does not guarantee full compatibility between versions of CANN-ASSIST.
 
-      (a) You must give any other recipients of the Work or
-          Derivative Works a copy of this License; and
+## 5. Ownership
+(1) Huawei owns all title and ownership of CANN-ASSIST and all copies thereof. CANN-ASSIST is protected by intellectual property rights, including without limitation copyright laws and international treaties.
+(2) You shall not remove any copyright or other proprietary notices from the materials.
+(3) You agree not to copy CANN-ASSIST without authorization.
+(4) This Agreement does not grant You any intellectual property rights (patents, copyrights, trademarks, trade secrets) of Huawei except for the express rights set forth herein.
 
-      (b) You must cause any modified files to carry prominent notices
-          stating that You changed the files; and
+## 6. Feedback
+(1) Any Feedback (materials, information, comments, suggestions) You provide to Huawei in connection with CANN-ASSIST shall grant Huawei a perpetual, irrevocable, non-exclusive, royalty-free copyright license to use such Feedback for any commercial or non-commercial purposes.
+(2) If Feedback relates to technical features or functions, You grant Huawei a perpetual, irrevocable, non-exclusive, royalty-free patent license and sublicense right.
 
-      (c) You must retain, in the Source form of any Derivative Works
-          that You distribute, all copyright, patent, trademark, and
-          attribution notices from the Source form of the Work,
-          excluding those notices that do not pertain to any part of
-          the Derivative Works; and
+## 7. Confidentiality Obligations
+(1) If no separate confidentiality agreement exists, CANN-ASSIST is Huawei's confidential information and shall be used solely for the purposes permitted under this Agreement.
+(2) You shall protect Huawei's confidential information with at least the same degree of care as You protect Your own confidential information (no less than a reasonable degree of care).
+(3) You shall disclose confidential information only to employees who have a need to know and agree to comply with confidentiality provisions, and You shall be liable for any breach by such employees.
 
-      (d) If the Work includes a "NOTICE" text file as part of its
-          distribution, then any Derivative Works that You distribute must
-          include a readable copy of the attribution notices contained
-          within such NOTICE file, excluding those notices that do not
-          pertain to any part of the Derivative Works, in at least one
-          of the following places: within a NOTICE text file distributed
-          as part of the Derivative Works; within the Source form or
-          documentation, if provided along with the Derivative Works; or,
-          within a display generated by the Derivative Works, if and
-          wherever such third-party notices normally appear. The contents
-          of the NOTICE file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the NOTICE text from the Work, provided
-          that such additional attribution notices cannot be construed
-          as modifying the License.
+## 8. User Code of Conduct
+When using CANN-ASSIST, You shall comply with applicable laws and regulations, and shall not create (including by prompting AI to output), copy, publish, disseminate information or engage in conduct containing:
+(1) Content opposing the basic principles established by the Constitution;
+(2) Content endangering national security, disclosing state secrets, subverting state power, or undermining national unity;
+(3) Content harming national honor and interests;
+(4) Content distorting, tarnishing, insulting, sacrilegious or denying the deeds and spirit of heroes and martyrs;
+(5) Content promoting terrorism or extremism, or inciting terrorist or extremist activities;
+(6) Content inciting ethnic hatred or ethnic discrimination, or undermining ethnic unity;
+(7) Content undermining national religious policies, promoting cults and feudal superstitions;
+(8) Content spreading rumors, disturbing social order or undermining social stability;
+(9) Content disseminating obscene, pornographic, gambling, violent, terrorist content or abetting crimes;
+(10) Content insulting or defaming others, or infringing upon others' reputation, privacy and other legitimate rights and interests;
+(11) Content using exaggerated titles with content inconsistent with titles;
+(12) Content sensationalizing gossip, scandals or misdeeds;
+(13) Content making inappropriate comments on natural disasters, major accidents and other disasters;
+(14) Content containing sexual suggestions, sexual innuendo or other content likely to trigger sexual associations;
+(15) Content displaying bloody, terrifying, cruel content harmful to physical and mental health;
+(16) Content inciting group discrimination or regional discrimination;
+(17) Content promoting vulgar or kitsch content;
+(18) Content that may induce minors to imitate unsafe acts or develop bad habits;
+(19) Content that infringes upon minors' legitimate rights and interests or harms minors' physical and mental health;
+(20) Content inciting illegal assemblies, associations, processions, demonstrations or gathering to disrupt social order;
+(21) Content engaging in activities in the name of illegal non-governmental organizations;
+(22) Other content that adversely affects the online ecosystem or is prohibited by applicable laws and regulations.
 
-      You may add Your own copyright statement to Your modifications and
-      may provide additional or different license terms and conditions
-      for use, reproduction, or distribution of Your modifications, or
-      for any such Derivative Works as a whole, provided Your use,
-      reproduction, and distribution of the Work otherwise complies with
-      the conditions stated in this License.
+## 9. Intellectual Property Rights
+### 9.1 User Content
+The intellectual property rights in content You upload or provide when using CANN-ASSIST shall be owned by You or the rightful owners thereof. Your use of CANN-ASSIST shall not affect the ownership of such content.
 
-   5. Submission of Contributions. Unless You explicitly state otherwise,
-      any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate license agreement you may have executed
-      with Licensor regarding such Contributions.
+### 9.2 AI-Generated Content
+Unless otherwise stated on CANN-ASSIST interfaces or agreed between You and Huawei, intellectual property rights in AI-generated content shall be owned by You or the rightful owners thereof.
 
-   6. Trademarks. This License does not grant permission to use the trade
-      names, trademarks, service marks, or product names of the Licensor,
-      except as required for reasonable and customary use in describing the
-      origin of the Work and reproducing the content of the NOTICE file.
+### 9.3 Liability for Generated Content
+You shall independently maintain and exercise judgment when using AI-generated content. Huawei shall not be liable for any losses incurred from the creation or use of such content, and reserves the right to claim compensation from You for any losses caused to Huawei.
 
-   7. Disclaimer of Warranty. Unless required by applicable law or
-      agreed to in writing, Licensor provides the Work (and each
-      Contributor provides its Contributions) on an "AS IS" BASIS,
-      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-      implied, including, without limitation, any warranties or conditions
-      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-      PARTICULAR PURPOSE. You are solely responsible for determining the
-      appropriateness of using or redistributing the Work and assume any
-      risks associated with Your exercise of permissions under this License.
+## 10. Disclaimer of Warranties
+### 10.1 AS-IS Provision
+CANN-ASSIST is provided by Huawei "AS IS" and "AS AVAILABLE", without warranties of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, accuracy, completeness, reliability, freedom from viruses, errors or uninterrupted service, or non-infringement.
 
-   8. Limitation of Liability. In no event and under no legal theory,
-      whether in tort (including negligence), contract, or otherwise,
-      unless required by applicable law (such as deliberate and grossly
-      negligent acts) or agreed to in writing, shall any Contributor be
-      liable to You for damages, including any direct, indirect, special,
-      incidental, or consequential damages of any character arising as a
-      result of this License or out of the use or inability to use the
-      Work (including but not limited to damages for loss of goodwill,
-      work stoppage, computer failure or malfunction, or any and all
-      other commercial damages or losses), even if such Contributor
-      has been advised of the possibility of such damages.
+### 10.2 No Performance Commitment
+Huawei makes no commitment to the performance, stability, compatibility or any results of use of CANN-ASSIST. You use CANN-ASSIST at Your own discretion and risk.
 
-   9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and charge a fee for, acceptance of support, warranty, indemnity,
-      or other liability obligations and/or rights consistent with this
-      License. However, in accepting such obligations, You may act only
-      on Your own behalf and on Your sole responsibility, not on behalf
-      of any other Contributor, and only if You agree to indemnify,
-      defend, and hold each Contributor harmless for any liability
-      incurred by, or claims asserted against, such Contributor by reason
-      of your accepting any such warranty or additional liability.
+### 10.3 Third-Party Components
+CANN-ASSIST may contain third-party open-source components, for which the relevant warranties and liabilities are solely undertaken by the original providers. Huawei shall not be liable for the legality, security or functionality of such components.
 
-   END OF TERMS AND CONDITIONS
+## 11. Limitation and Exclusion of Liability
+Under no circumstances shall Huawei be liable for any direct, indirect, incidental, consequential, special or other losses or damages arising out of or in connection with Your use of CANN-ASSIST, including but not limited to:
+(i) Loss of revenue;
+(ii) Loss of actual or anticipated profits;
+(iii) Loss of use of funds;
+(iv) Loss of anticipated savings;
+(v) Loss of business;
+(vi) Loss of opportunity;
+(vii) Loss of goodwill;
+(viii) Loss of use of software;
+(ix) Loss of reputation;
+(x) Loss, damage or corruption of data;
+(xi) Any other indirect, incidental, special or consequential damages.
 
-   APPENDIX: How to apply the Apache License to your work.
+## 12. No Additional Warranties
+(1) Unless otherwise required by applicable laws, Huawei does not warrant that CANN-ASSIST is error-free or operates uninterruptedly.
+(2) Huawei will provide mitigation measures or patches for material software vulnerabilities affecting product use during the lifecycle of CANN-ASSIST, but does not warrant that all errors will be tested or corrected.
+(3) Huawei does not warrant that CANN-ASSIST or any devices, systems or networks using CANN-ASSIST will be free from intrusion or attacks.
 
-      To apply the Apache License to your work, attach the following
-      boilerplate notice, with the fields enclosed by brackets "[]"
-      replaced with your own identifying information. (Don't include
-      the brackets!)  The text should be enclosed in the appropriate
-      comment syntax for the file format. We also recommend that a
-      file or class name and description of purpose be included on the
-      same "printed page" as the copyright notice for easier
-      identification within third-party archives.
+## 13. Term and Termination
+### 13.1 Effective Date and Termination for Breach
+(1) This Agreement shall take effect on the date You accept it.
+(2) If You breach any term of this Agreement and such breach is not cured within thirty (30) days following Huawei's written notice, Huawei may terminate this Agreement immediately, and You shall be liable for any losses caused to Huawei (including litigation fees and attorney fees).
 
-   Copyright 2025 CANN-ASSIST Dev, Inc.
+### 13.2 Automatic Termination
+If You initiate a lawsuit against Huawei or file a lawsuit against CANN-ASSIST used by a third party during the term of this Agreement, this Agreement shall terminate automatically on the date You initiate such lawsuit.
 
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+### 13.3 Remedies
+Huawei shall be entitled to seek injunctive relief for breaches of this Agreement, in addition to claiming losses caused by such breaches.
 
-       http://www.apache.org/licenses/LICENSE-2.0
+### 13.4 Post-Termination Obligations
+Upon termination of this Agreement, You shall immediately return or destroy CANN-ASSIST and all copies thereof.
 
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+### 13.5 Survival
+Sections 1 (Definitions), 3 (Restrictions on Use), 4 (Updates to Materials), 5 (Ownership), 6 (Feedback), 7 (Confidentiality Obligations), 8 (User Code of Conduct), 9 (Intellectual Property Rights), 10 (Disclaimer of Warranties), 11 (Limitation and Exclusion of Liability), 12 (No Additional Warranties) shall survive the expiration or termination of this Agreement.
+
+## 14. General Provisions
+### 14.1 Governing Law and Jurisdiction
+(1) This Agreement shall be construed and governed by the laws of the People's Republic of China, without regard to its conflict of laws rules.
+(2) Any dispute arising under this Agreement that cannot be resolved amicably shall be submitted to the competent court in Shenzhen, Guangdong Province, China.
+
+### 14.2 Severability
+If any clause of this Agreement is invalid, illegal or unenforceable, the parties shall negotiate a replacement clause that reflects the original intent to the fullest extent possible, and the validity and enforceability of the remaining clauses shall not be affected.
+
+## END OF TERMS AND CONDITIONS
