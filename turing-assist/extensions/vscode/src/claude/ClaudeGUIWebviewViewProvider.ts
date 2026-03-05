@@ -6,6 +6,7 @@ import { getTheme } from "../util/getTheme";
 import { getExtensionUri, getNonce } from "../util/vscode";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
 import { SharedStateManager } from "./SharedStateManage";
+import { getControlPlaneSessionInfo } from "../stubs/WorkOsAuthProvider";
 
 // 定义本地消息类型，避免从claude-code-gui直接导入导致的类型冲突
 export enum LocalMessageType {
@@ -597,7 +598,28 @@ export class ClaudeGUIWebviewViewProvider implements vscode.WebviewViewProvider 
     }
   }
 
-  public show(): void {
+  /**
+   * 检查用户是否已登录
+   */
+  private async isLoggedIn(): Promise<boolean> {
+    try {
+      const sessionInfo = await getControlPlaneSessionInfo(true, false);
+      return !!sessionInfo;
+    } catch (error) {
+      console.error("[ClaudeGUIProvider] 检查登录状态失败:", error);
+      return false;
+    }
+  }
+
+  public async show(): Promise<void> {
+    // 检查登录状态
+    const loggedIn = await this.isLoggedIn();
+    if (!loggedIn) {
+      console.log("[ClaudeGUIProvider] 用户未登录，拒绝显示 Claude Code GUI");
+      // 静默处理，不显示 GUI
+      return;
+    }
+
     if (this._webviewView) {
       this._webviewView.show();
     } else {

@@ -323,7 +323,7 @@ function ConfigPage() {
         <div className="flex flex-col">
           <div className="flex max-w-[400px] flex-col gap-4 py-6">
             <h2 className="mb-1 mt-0">Configuration</h2>
-            {profiles ? (
+            {/* {profiles ? (
               <>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-lightgray">{`${hubEnabled ? "Assistant" : "Profile"}`}</span>
@@ -404,20 +404,20 @@ function ConfigPage() {
                         : "Open Workspace"}
                   </SecondaryButton>
                 )}
-                {/* {hubEnabled && session && (
+                {hubEnabled && session && (
                   <div className="flex flex-col gap-1">
                     <span>{`If your hub secret values may have changed, refresh your assistants`}</span>
                     <SecondaryButton onClick={refreshProfiles}>
                       Refresh assistants
                     </SecondaryButton>
                   </div>
-                )} */}
+                )}
               </>
             ) : (
               <div>Loading...</div>
-            )}
+            )} */}
             <div>
-              <h2 className="m-0 mb-3 p-0 text-center text-sm">Model Roles</h2>
+              <h2 className="m-0 mb-3 p-0 text-sm">Model Roles</h2>
               <div className="grid grid-cols-1 gap-x-3 gap-y-2 sm:grid-cols-[auto_1fr]">
                 <ModelRoleSelector
                   displayName="Chat"

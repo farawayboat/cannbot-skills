@@ -1,6 +1,7 @@
 import { useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
+import { setLocalStorage, getLocalStorage } from "../../util/localStorage";
 import LoginScreen from "./LoginScreen";
 import "./login.css";
 
@@ -29,6 +30,12 @@ export default function LoginPage() {
   }, []);
 
   const handleLogin = async () => {
+    // 保存隐私政策状态到 localStorage
+    setLocalStorage("privacyPolicyAccepted", true);
+
+    // 同时更新config
+    ideMessenger.post("config/updateSharedConfig", { privacyPolicyAccepted: true });
+
     // 调用登录接口
     const result = await ideMessenger.request("getControlPlaneSessionInfo", {
       silent: false,

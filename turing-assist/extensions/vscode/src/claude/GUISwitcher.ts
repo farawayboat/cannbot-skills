@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import { getExtensionVersion } from "../util/util";
 import { ClaudeGUIWebviewViewProvider } from "./ClaudeGUIWebviewViewProvider";
 import { SharedStateManager } from "./SharedStateManage";
+import { getControlPlaneSessionInfo } from "../stubs/WorkOsAuthProvider";
 
 /**
  * GUI 切换管理器
@@ -159,8 +160,27 @@ export class GUISwitcher {
     }
   }
 
+  /** 检查用户是否已登录 */
+  private async isLoggedIn(): Promise<boolean> {
+    try {
+      const sessionInfo = await getControlPlaneSessionInfo(true, false);
+      return !!sessionInfo;
+    } catch (error) {
+      console.error("[GUISwitcher] 检查登录状态失败:", error);
+      return false;
+    }
+  }
+
   /** 切换到 Claude GUI */
   private async switchToClaudeGUI(): Promise<void> {
+    // 检查登录状态
+    const loggedIn = await this.isLoggedIn();
+    if (!loggedIn) {
+      console.log("[GUISwitcher] 用户未登录，拒绝切换到 Claude GUI");
+      // 静默处理，不执行切换
+      return;
+    }
+
     const stateManager = SharedStateManager.getInstance();
 
     try {

@@ -391,7 +391,7 @@ export function Chat() {
                 }
               : undefined
           }
-          rightContent={useHub && <AssistantSelect />}
+          // rightContent={useHub && <AssistantSelect />}
         />
       )}
 
