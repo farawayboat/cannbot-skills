@@ -235,7 +235,8 @@
                 {
                     "id": "claude-code-gui",
                     "title": "Claude Code GUI",
-                    "icon": "assets/icons/sidebar-icon.svg"
+                    "icon": "assets/icons/sidebar-icon.svg",
+                    "visibility": "hidden"
                 }
             ]
         },

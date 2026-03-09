@@ -8,31 +8,31 @@ import { Telemetry } from "core/util/posthog";
 import * as vscode from "vscode";
 
 import {
+  claudeConfig,
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
   DEFAULT_CODE_REVIEW_MODEL_CONFIG,
-  DEFAULT_DOC_GENERATE_MODEL_CONFIG,
-  claudeConfig
+  DEFAULT_DOC_GENERATE_MODEL_CONFIG
 } from "core/config/default";
 import {
   migratePresetApiKeys,
   SecretStorageProvider,
   shouldMigratePresetApiKeys
 } from "core/config/migratePresetKeys";
-import { getSecretKeyForModel, isPresetModel, isPlaintextApiKey } from "core/config/presetKeys";
+import { getSecretKeyForModel, isPlaintextApiKey, isPresetModel } from "core/config/presetKeys";
 import * as os from "os";
 import * as path from 'path';
 import { getServerConfigJson } from "../../../core/config/getServerConfigJson";
 import { setNecessaryConfigJson } from "../../../core/util/paths";
-import { GUISwitcher } from "./claude/GUISwitcher";
+import { AgentManager } from "./agents/AgentManager";
 import { SharedStateManager } from "./claude/SharedStateManage";
+import { getClaudePathManager } from "./claudePathManager";
 import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { SecretStorage } from "./stubs/SecretStorage";
 import { SecretStorageManager } from "./stubs/SecretStorageManager";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
 import { getExtensionVersion } from "./util/util";
-import { getClaudePathManager } from "./claudePathManager";
 
 async function processPresetModelDecryption(
   model: { title?: string; apiKey?: string },
@@ -314,7 +314,15 @@ export async function activate(context: vscode.ExtensionContext) {
   });
   
   SharedStateManager.init(context);
-  GUISwitcher.init(context);
+  const agentManager = AgentManager.getInstance();
+  
+  // 注册代理切换命令
+  context.subscriptions.push(
+    vscode.commands.registerCommand("cann-assist.switchGUI", async () => {
+      await agentManager.showQuickPick();
+    })
+  );
+  
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);
     Telemetry.capture(

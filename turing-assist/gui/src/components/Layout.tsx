@@ -83,14 +83,24 @@ const Layout = () => {
   useWebviewListener(
     "newSession",
     async () => {
-      navigate(ROUTES.HOME);
-      await dispatch(
-        saveCurrentSession({
-          openNewSession: true,
-          generateTitle: true,
-        }),
-      );
-      dispatch(exitEditMode());
+      // 调用扩展的newSessionWithMode命令
+      try {
+        // 使用ideMessenger执行命令
+        await ideMessenger.post("executeCommand", {
+          command: "cann-assist.newSessionWithMode"
+        });
+      } catch (error) {
+        console.error("Failed to execute newSessionWithMode command:", error);
+        // 回退到原始行为
+        navigate(ROUTES.HOME);
+        await dispatch(
+          saveCurrentSession({
+            openNewSession: true,
+            generateTitle: true,
+          }),
+        );
+        dispatch(exitEditMode());
+      }
     },
     [],
   );

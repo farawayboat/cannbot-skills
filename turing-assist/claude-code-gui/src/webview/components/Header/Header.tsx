@@ -1,8 +1,8 @@
-import React from "react";
-import type { SessionInfo } from "../App";
-import { MessageSquarePlus, History, X, Loader2, ChevronDown } from "lucide-react";
-import { useUsageStore } from "../../stores/usageStore";
+import { ChevronDown, History, Loader2, MessageSquarePlus, X } from "lucide-react";
+import React, { useCallback } from "react";
 import logoImage from "../../assets/logo.png";
+import { useUsageStore } from "../../stores/usageStore";
+import type { SessionInfo } from "../App";
 
 // ============================================================================
 // Constants
@@ -62,6 +62,17 @@ export const Header: React.FC<HeaderProps> = ({
 
     // Show loading state if refreshing or if no data has been loaded yet
     const isLoading = isRefreshing || (!usageData && isRefreshing !== false);
+
+    // 处理新建聊天
+    const handleNewChat = useCallback(() => {
+        // 调用扩展的newSessionWithMode命令
+        if (typeof window !== 'undefined' && window.vscode) {
+            window.vscode.postMessage({ 
+                type: "executeCommand",
+                command: "cann-assist.newSessionWithMode"
+            });
+        }
+    }, []);
 
     return (
         <header className="relative z-50 flex flex-col glass border-b border-white/5 backdrop-blur-xl">
@@ -152,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <div className="h-6 w-px bg-white/10 mx-1" />
 
                     <button
-                        onClick={onNewChat}
+                        onClick={handleNewChat}
                         className="btn btn-primary text-xs py-1.5 px-3 shadow-lg shadow-orange-500/20"
                         title={TOOLTIPS.NEW_CHAT}
                     >

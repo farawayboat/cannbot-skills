@@ -4,10 +4,9 @@ import { ToWebviewFromIdeOrCoreProtocol } from "./webview";
 import type {
   ApplyState,
   CodeToEdit,
-  ContextSubmenuItem,
   EditStatus,
   MessageContent,
-  RangeInFileWithContents,
+  RangeInFileWithContents
 } from "../";
 
 export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
@@ -57,6 +56,7 @@ export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
   ];
   "edit/exit": [{ shouldFocusEditor: boolean }, void];
   "cann-assist/openPrivacyPolicy": [undefined, void];
+  executeCommand: [{ command: string; args?: unknown[] }, void];
 };
 
 export type ToWebviewFromIdeProtocol = ToWebviewFromIdeOrCoreProtocol & {

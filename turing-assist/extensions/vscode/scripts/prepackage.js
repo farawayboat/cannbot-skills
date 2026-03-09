@@ -149,7 +149,7 @@ const isMacTarget = target?.startsWith("darwin");
   execCmdSync("npm run build");
   
   // Copy claude-code-gui dist to VSCode extension
-  const claudeGuiPath = path.join("../extensions/vscode/claude-gui");
+  const claudeGuiPath = path.join("../extensions/vscode/dist");
   fs.mkdirSync(claudeGuiPath, { recursive: true });
   
   await new Promise((resolve, reject) => {

@@ -7,9 +7,9 @@
  * @module webview/handlers/messageHandlers
  */
 
-import * as vscode from "vscode";
 import * as path from "path";
-import type { WebviewMessage, MessageHandlerContext, MessageHandlerMap } from "./types";
+import * as vscode from "vscode";
+import type { MessageHandlerContext, MessageHandlerMap, WebviewMessage } from "./types";
 
 // ============================================================================
 // Session Handlers
@@ -27,6 +27,27 @@ const handleSendMessage = async (
 
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     const cwd = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+
+    // 先检查 cann-assist 的登录状态
+    const isLoggedIn = await context.claudeService.checkCannAssistLoginStatus();
+    if (!isLoggedIn) {
+        console.log("[MessageHandler] User not logged in, redirecting to login page");
+        
+        // 直接跳转到 cann-assist 登录页面
+        await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
+        
+        // 隐藏 claude-code-gui 页面
+        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+        
+        // 显示提示信息
+        vscode.window.showInformationMessage("请先登录 CANN-ASSIST 才能使用 Claude Code GUI");
+        
+        // 直接设置 UI 状态为非处理状态，不触发进程结束事件
+        context.postMessage({ type: "setProcessing", isProcessing: false });
+        context.postMessage({ type: "clearLoading" });
+        
+        return;
+    }
 
     // Build message with thinking mode prefix if enabled
     let actualMessage = text;
@@ -646,6 +667,25 @@ const handleRevertFile = async (
     }
 };
 
+const handleExecuteCommand = async (
+    message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> => {
+    const command = message.command as string | undefined;
+    const args = message.args as unknown[] | undefined;
+    
+    if (!command) {
+        return;
+    }
+    
+    try {
+        await vscode.commands.executeCommand(command, ...(args || []));
+    } catch (error) {
+        console.error(`Failed to execute command ${command}:`, error);
+        vscode.window.showErrorMessage(`Failed to execute command: ${error instanceof Error ? error.message : String(error)}`);
+    }
+};
+
 // ============================================================================
 // Helper Functions
 // ============================================================================
@@ -733,6 +773,7 @@ export const messageHandlers: MessageHandlerMap = {
     getClipboardText: handleGetClipboardText,
     refreshUsage: handleRefreshUsage,
     revertFile: handleRevertFile,
+    executeCommand: handleExecuteCommand,
 };
 
 /**

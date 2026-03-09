@@ -9,13 +9,6 @@ import { IMessenger } from "../../../core/protocol/messenger";
 
 import { showFreeTrialLoginMessage } from "./util/messages";
 
-export type ClaudeMessageType = `claude-${string}`;
-export interface ClaudeMessage extends Message {
-  messageType: ClaudeMessageType;
-  done: boolean;
-  status: "success" | "error";
-}
-
 export class VsCodeWebviewProtocol
   implements IMessenger<FromWebviewProtocol, ToWebviewProtocol>
 {
@@ -24,7 +17,6 @@ export class VsCodeWebviewProtocol
     ((message: Message) => any)[]
   >();
 
-  private claudeMessageListeners: ((message: ClaudeMessage) => void)[] = [];
   send(messageType: string, data: any, messageId?: string): string {
     const id = messageId ?? uuidv4();
     this.webview?.postMessage({
@@ -47,35 +39,8 @@ export class VsCodeWebviewProtocol
     this.listeners.get(messageType)?.push(handler);
   }
 
-  onClaudeMessage(handler: (message: ClaudeMessage) => void): vscode.Disposable {
-    this.claudeMessageListeners.push(handler);
-    // 返回销毁器，符合 VSCode 插件最佳实践
-    return {
-      dispose: () => {
-        const index = this.claudeMessageListeners.indexOf(handler);
-        if (index > -1) {
-          this.claudeMessageListeners.splice(index, 1);
-        }
-      }
-    };
-  }
-
-  sendClaudeMessage(messageType: ClaudeMessageType, data: any, messageId?: string): string {
-    const id = messageId ?? uuidv4();
-    const claudeMessage: ClaudeMessage = {
-      messageType,
-      data: data,
-      messageId: id,
-      done: false,
-      status: "success"
-    };
-    this.webview?.postMessage(claudeMessage);
-    return id;
-  }
-
   _webview?: vscode.Webview;
   _webviewListener?: vscode.Disposable;
-  private _claudeListenerDisposable?: vscode.Disposable;
 
   get webview(): vscode.Webview | undefined {
     return this._webview;
@@ -84,26 +49,10 @@ export class VsCodeWebviewProtocol
   set webview(webView: vscode.Webview) {
     this._webview = webView;
     this._webviewListener?.dispose();
-    this._claudeListenerDisposable?.dispose();
 
     const handleMessage = async (msg: Message): Promise<void> => {
-      if (typeof msg.messageType !== "string" || msg.messageType.startsWith("claude-")) {
-        const claudeMsg = msg as ClaudeMessage;
-        // 通知所有 Claude 监听器
-        this.claudeMessageListeners.forEach(handler => {
-          try {
-            handler(claudeMsg);
-          } catch (e) {
-            console.error("处理 Claude 消息失败:", e);
-          }
-        });
-        // Claude 消息不进入 Continue 逻辑，直接返回
-        return;
-      }
       if (!("messageType" in msg) || !("messageId" in msg)) {
-        // throw new Error(`Invalid webview protocol msg: ${JSON.stringify(msg)}`);
-        console.warn(`Invalid webview protocol msg: ${JSON.stringify(msg)}`);
-        return;
+        throw new Error(`Invalid webview protocol msg: ${JSON.stringify(msg)}`);
       }
 
       const respond = (message: any) =>
@@ -224,18 +173,6 @@ export class VsCodeWebviewProtocol
     };
 
     this._webviewListener = this._webview.onDidReceiveMessage(handleMessage);
-    this._claudeListenerDisposable = this._webview.onDidReceiveMessage((msg) => {
-      if (typeof msg.messageType === "string" && msg.messageType.startsWith("claude-")) {
-        const claudeMsg = msg as ClaudeMessage;
-        this.claudeMessageListeners.forEach(handler => {
-          try {
-            handler(claudeMsg);
-          } catch (e) {
-            console.error("Claude message handler error:", e);
-          }
-        });
-      }
-    });
   }
 
   constructor(private readonly reloadConfig: () => void) {}
@@ -287,49 +224,5 @@ export class VsCodeWebviewProtocol
         resolve(undefined);
       }
     });
-  }
-
-  public requestClaude<T = any>(
-    messageType: ClaudeMessageType,
-    data: any,
-    retry: boolean = true,
-  ): Promise<T | undefined> {
-    const messageId = uuidv4();
-    return new Promise(async (resolve) => {
-      if (retry) {
-        let i = 0;
-        while (!this.webview) {
-          if (i >= 10) {
-            resolve(undefined);
-            return;
-          }
-          await new Promise((res) => setTimeout(res, i >= 5 ? 1000 : 500));
-          i++;
-        }
-      }
-
-      this.sendClaudeMessage(messageType, data, messageId);
-
-      if (this.webview) {
-        const disposable = this.webview.onDidReceiveMessage(
-          (msg: ClaudeMessage) => {
-            if (msg.messageId === messageId) {
-              resolve(msg.data as T);
-              disposable?.dispose();
-            }
-          },
-        );
-      } else if (!retry) {
-        resolve(undefined);
-      }
-    });
-  }
-
-  // 新增：销毁方法（释放资源，符合 VSCode 插件规范）
-  dispose(): void {
-    this._webviewListener?.dispose();
-    this._claudeListenerDisposable?.dispose();
-    this.listeners.clear();
-    this.claudeMessageListeners = [];
   }
 }

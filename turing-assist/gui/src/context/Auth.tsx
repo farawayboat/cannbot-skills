@@ -20,9 +20,9 @@ import {
   updateOrgsThunk,
   updateProfilesThunk,
 } from "../redux/thunks/profileAndOrg";
-import { getLocalStorage, setLocalStorage } from "../util/localStorage";
-import { IdeMessengerContext } from "./IdeMessenger";
+import { getLocalStorage } from "../util/localStorage";
 import { ROUTES } from "../util/navigation";
+import { IdeMessengerContext } from "./IdeMessenger";
 
 interface AuthContextType {
   session: ControlPlaneSessionInfo | undefined;

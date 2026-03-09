@@ -217,6 +217,21 @@
         "group": "CANN-ASSIST"
       },
       {
+        "command": "cann-assist.newSessionWithMode",
+        "title": "New Session (Choose Mode)",
+        "category": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.newSessionWithSpecificMode",
+        "title": "New Session with Specific Mode",
+        "category": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.resetSessionModeChoice",
+        "title": "Reset Session Mode Choice",
+        "category": "CANN-ASSIST"
+      },
+      {
         "command": "cann-assist.debugTerminal",
         "category": "CANN-ASSIST",
         "title": "Debug Terminal",
@@ -593,11 +608,6 @@
           "command": "cann-assist.openMorePage",
           "group": "navigation@6",
           "when": "view == cann-assist.GUIView"
-        },
-        {
-          "command": "cann-assist.switchGUI",
-          "group": "navigation@5",
-          "when": "view == cann-assist.GUIView || view == cann-assist.ClaudeGUIView"
         }
       ],
       "editor/title": [
@@ -630,11 +640,6 @@
           "id": "cann-assist",
           "title": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png"
-        },
-        {
-          "id": "cann-assist-claude",
-          "title": "Claude Code GUI",
-          "icon": "$(code)"
         }
       ]
     },
@@ -646,13 +651,6 @@
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible"
-        }
-      ],
-      "cann-assist-claude": [
-        {
-          "type": "webview",
-          "id": "cann-assist.ClaudeGUIView",
-          "name": "Claude GUI"
         }
       ]
     },

@@ -171,6 +171,10 @@ export class VsCodeMessenger {
       );
     });
 
+    this.onWebview("executeCommand", async ({ data: { command, args } }) => {
+      await vscode.commands.executeCommand(command, ...(args || []));
+    });
+
     this.onWebview("applyToFile", async ({ data }) => {
       webviewProtocol.request("updateApplyState", {
         streamId: data.streamId,

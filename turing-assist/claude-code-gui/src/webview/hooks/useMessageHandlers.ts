@@ -2,26 +2,26 @@
  * @module hooks/useMessageHandlers
  */
 
-import { useMemo, useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { MessageType, ToolExecutionStatus } from "../../shared/constants";
+import type { UsageData } from "../../shared/types/usage";
 import {
     useChatStore,
+    useMCPStore,
+    usePermissionStore,
     useSettingsStore,
     useUIStore,
-    usePermissionStore,
     useUsageStore,
-    useMCPStore,
 } from "../stores";
-import { MessageType, ToolExecutionStatus } from "../../shared/constants";
 import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
-import type { UsageData } from "../../shared/types/usage";
 import type { ConversationListItem } from "../types/history";
+import type { RestoreStatePayload } from "../utils";
 import {
-    extractTodosFromInput,
     buildChatMessages,
+    extractTodosFromInput,
     findTodosInLastTurn,
     mapConversationList,
 } from "../utils";
-import type { RestoreStatePayload } from "../utils";
 
 export interface MessageHandlerDeps {
     streamingMessageId: string | null;
@@ -525,6 +525,18 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // Import servers (only adds new ones, doesn't duplicate)
                 mcpStore.importServers(serverConfigs);
+            },
+
+            executeCommand: (msg: unknown) => {
+                const data = msg as { command: string; args?: unknown[] };
+                // 使用VSCode API执行命令
+                if (typeof window !== 'undefined' && window.vscode) {
+                    window.vscode.postMessage({
+                        type: 'executeCommand',
+                        command: data.command,
+                        args: data.args
+                    });
+                }
             },
         };
 

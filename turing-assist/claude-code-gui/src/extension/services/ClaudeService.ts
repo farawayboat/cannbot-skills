@@ -11,9 +11,9 @@ import {
     PermissionStatus,
     ToolName,
 } from "../../shared/constants";
+import { getAllModelConfigs, getCurrentConfiguration } from "../config/configConstants";
 import { convertToWSLPath } from "../utils";
 import type { MCPService } from "./MCPService";
-import { getCurrentConfiguration, getAllModelConfigs } from "../config/configConstants";
 
 /**
  * Options for sending a message to Claude
@@ -362,6 +362,26 @@ export class ClaudeService implements vscode.Disposable {
         });
     }
 
+    /**
+     * 检查 cann-assist 的登录状态
+     * @returns 是否已登录
+     */
+    public async checkCannAssistLoginStatus(): Promise<boolean> {
+        try {
+            // 尝试通过 VS Code 命令获取 cann-assist 的登录状态
+            const sessionInfo = await vscode.commands.executeCommand("cann-assist.getSessionInfo");
+            
+            // 检查是否有会话信息（有 sessionId 或者有 account.id）
+            if (sessionInfo && (sessionInfo.sessionId || (sessionInfo.account && sessionInfo.account.id))) {
+                return true;
+            }
+            
+            return false;
+        } catch (error) {
+            return false;
+        }
+    }
+    
     /**
      * Stop the current Claude process
      */

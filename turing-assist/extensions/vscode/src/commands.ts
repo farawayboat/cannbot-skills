@@ -37,13 +37,13 @@ import { Battery } from "./util/battery";
 import { getMetaKeyLabel } from "./util/util";
 import { VsCodeIde } from "./VsCodeIde";
 
+import { DEFAULT_DOC_GENERATE_MODEL_CONFIG } from "core/config/default";
 import { LOCAL_DEV_DATA_VERSION } from "core/data/log";
 import { startLocalOllama } from "core/util/ollamaHelper";
 import { HandleModeSet } from "./codeReview/setHandleMode";
 import { DocCheck, MsgHandler } from "./docCheck/view";
-import { SecretStorageManager } from "./stubs/SecretStorageManager";
-import { DEFAULT_DOC_GENERATE_MODEL_CONFIG } from "core/config/default";
 import { reviewManager } from "./extension";
+import { SecretStorageManager } from "./stubs/SecretStorageManager";
 import { ascendOperator } from "./utGen/utGen/handler";
 import { AscendOperatorView } from "./utGen/utGen/view";
 import type { VsCodeWebviewProtocol } from "./webviewProtocol";
@@ -660,6 +660,21 @@ const getCommandsMap: (
       captureCommandTelemetry("exitEditMode");
       editDecorationManager.clear();
       void sidebar.webviewProtocol?.request("exitEditMode", undefined);
+    },
+    "cann-assist.newSessionWithMode": async () => {
+      const { AgentManager } = await import("./agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      await agentManager.newSessionWithMode();
+    },
+    "cann-assist.newSessionWithSpecificMode": async (mode: string) => {
+      const { AgentManager } = await import("./agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      await agentManager.newSessionWithMode(mode);
+    },
+    "cann-assist.resetSessionModeChoice": async () => {
+      const { AgentManager } = await import("./agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      await agentManager.resetSessionModeChoice();
     },
     // "continue.quickEdit": async (args: QuickEditShowParams) => {
     //   let linesOfCode = undefined;
@@ -1320,5 +1335,12 @@ export function registerAllCommands(
         console.error('utWorkflow command error:', error);
       }
     }
-  )
+  );
+
+  // 注册获取会话信息的命令，供 claude-code-gui 使用
+  vscode.commands.registerCommand("cann-assist.getSessionInfo", async () => {
+    const { getControlPlaneSessionInfo } = await import("./stubs/WorkOsAuthProvider");
+    const sessionInfo = await getControlPlaneSessionInfo(true, false);
+    return sessionInfo;
+  });
 };
