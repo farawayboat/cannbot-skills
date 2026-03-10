@@ -200,7 +200,7 @@ graph TB
 
 **进入条件**：CP1 用户确认通过
 
-**Subagent**：`ascendc-operator-module-designer/AGENT` - [详细调用参数](references/task-prompts.md#13-方案设计)
+**Subagent**：`ascendc-operator-designer/AGENT` - [详细调用参数](references/task-prompts.md#13-方案设计)
 
 **Checklist**：
 - [ ] 详细设计文档已生成

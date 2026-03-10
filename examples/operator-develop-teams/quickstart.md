@@ -40,7 +40,7 @@ opencode --version
 
 2. **进入算子开发代理目录并初始化环境**
    ```bash
-   cd skills/examples/operator-develop-agents && bash init.sh
+   cd skills/examples/operator-develop-teams && bash init.sh
    ```
    > 说明：`init.sh` 会自动配置算子开发所需的依赖、环境变量及交互模板，是算子开发的核心初始化步骤。
 
@@ -54,7 +54,7 @@ opencode --version
 ```
 skills/
 └── examples/
-    └── operator-develop-agents/  # 算子开发核心目录
+    └── operator-develop-teams/  # 算子开发核心目录
         ├── init.sh               # 环境初始化脚本
         ├── opencode              # 算子开发交互指令
         └── ops-math/             # 克隆后的算子仓（开发目录）
@@ -62,12 +62,12 @@ skills/
 
 ## 二、算子仓开发流程
 ### 核心入口：opencode 指令
-在 `operator-develop-agents` 目录下执行 `opencode` 指令，即可启动算子开发交互流程，支持自定义算子生成、代码优化、问题排查等能力。
+在 `operator-develop-teams` 目录下执行 `opencode` 指令，即可启动算子开发交互流程，支持自定义算子生成、代码优化、问题排查等能力。
 
 ### 实操示例：生成 SoftmaxV3 算子
 #### 步骤 1：进入算子开发目录
 ```bash
-cd skills/examples/operator-develop-agents
+cd skills/examples/operator-develop-teams
 ```
 
 #### 步骤 2：启动算子开发交互

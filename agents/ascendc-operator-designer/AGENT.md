@@ -1,14 +1,14 @@
 ---
-description: Ascend C 算子模块设计师，制定算子实现的技术方案和架构设计，输出详细设计文档。触发条件：需求分析完成后进入设计阶段、需要选择 Kernel 模板和评估难度、需要制定 Tiling 策略或 API 映射方案。
+description: Ascend C 算子设计师，制定算子实现的技术方案和架构设计，输出详细设计文档。触发条件：需求分析完成后进入设计阶段、需要选择 Kernel 模板和评估难度、需要制定 Tiling 策略或 API 映射方案。
 mode: subagent
 skills:
   - ascendc-operator-kernel-design
   - ascendc-npu-arch
 ---
 
-# Operator Module Designer Agent
+# Operator Designer Agent
 
-Ascend C 算子模块设计师，制定算子实现的技术方案和架构设计。
+Ascend C 算子设计师，制定算子实现的技术方案和架构设计。
 
 ## 概述
 
