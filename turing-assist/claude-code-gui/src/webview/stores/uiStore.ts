@@ -31,6 +31,9 @@ export type ModalType =
     | "export"
     | "keyboard-shortcuts"
     | "usage"
+    | "conversation_in_progress"
+    | "question"
+    | "opencode_connection"
     | null;
 
 /**

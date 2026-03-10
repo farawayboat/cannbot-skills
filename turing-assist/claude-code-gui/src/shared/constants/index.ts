@@ -14,40 +14,64 @@
 
 // Additional enums for type safety
 export {
+    // File System
+    FileSystemItemType,
     AttachmentStatus,
     AttachmentType,
-    // Content Types
-    ClipboardContentType,
-    // UI State
-    CopyState,
-    // Diff
-    DiffLineType, ExportFormat, FILE_SYSTEM_ITEM_TYPE_LABELS,
-    // File System
-    FileSystemItemType, INSTALL_STATE_LABELS, InsertPosition, InstallState,
-    LoadingState,
     // MCP
     MCPConnectionType,
     MCPServerCategory,
-    // Display name mappings
-    MCP_CONNECTION_TYPE_LABELS, MentionSuggestionType,
-    // Message Groups
-    MessageGroupType, SLASH_COMMAND_TYPE_LABELS,
+    // UI State
+    CopyState,
+    InstallState,
+    LoadingState,
+    // Content Types
+    ClipboardContentType,
+    ExportFormat,
+    InsertPosition,
+    // Diff
+    DiffLineType,
     // Commands
-    SlashCommandType
+    SlashCommandType,
+    MentionSuggestionType,
+    // Message Groups
+    MessageGroupType,
+    // Display name mappings
+    MCP_CONNECTION_TYPE_LABELS,
+    FILE_SYSTEM_ITEM_TYPE_LABELS,
+    INSTALL_STATE_LABELS,
+    SLASH_COMMAND_TYPE_LABELS,
 } from "./enums";
 
-// UI Strings
+// UI Strings - using i18n system
 export {
-    ARIA_LABELS, CONFIRMATION_MESSAGES, ERROR_MESSAGES, LOG_PREFIXES, MODAL_TITLES,
-    PLACEHOLDERS, SUCCESS_MESSAGES, TOOLTIPS, UI_LABELS
-} from "./ui-strings";
+    zhCN,
+} from "../i18n/locales/zh-CN";
 
 // Limits and configuration
 export {
-    CACHE_CONFIG, FILE_LIMITS, HISTORY_LIMITS, MESSAGE_LIMITS,
+    FILE_LIMITS,
+    SUPPORTED_FILE_TYPES,
+    MESSAGE_LIMITS,
     NOTIFICATION_CONFIG,
-    RETRY_CONFIG, SUPPORTED_FILE_TYPES, TOKEN_LIMITS, UI_THRESHOLDS
+    RETRY_CONFIG,
+    UI_THRESHOLDS,
+    TOKEN_LIMITS,
+    CACHE_CONFIG,
+    HISTORY_LIMITS,
 } from "./limits";
+
+// System Prompt
+export { DEFAULT_SYSTEM_PROMPT } from "./system-prompt";
+
+// OpenCode Prompts
+export {
+    OPENCODE_BUILD_PROMPT,
+    OPENCODE_PLAN_PROMPT,
+    getOpenCodeSystemPrompt,
+    DEFAULT_OPENCODE_PROMPT_MODE,
+} from "./opencode-prompts";
+export type { OpenCodePromptMode } from "./opencode-prompts";
 
 // ============================================================================
 // Message Enums
@@ -126,6 +150,39 @@ export enum ToolName {
 }
 
 /**
+ * Tools allowed in Plan mode (read-only operations)
+ * These tools can be used without restriction in Plan mode
+ */
+export const PLAN_MODE_ALLOWED_TOOLS: readonly ToolName[] = [
+    ToolName.Read,
+    ToolName.Glob,
+    ToolName.Grep,
+    ToolName.LSP,
+    ToolName.TodoRead,
+    ToolName.WebFetch,
+    ToolName.WebSearch,
+    ToolName.NotebookRead,
+] as const;
+
+// Plan 模式不再禁止任何工具 - 所有工具都可以使用，但写操作需要用户确认
+// Plan mode does not block any tools - all tools are available, but write operations require user confirmation
+export const PLAN_MODE_BLOCKED_TOOLS: readonly ToolName[] = [] as const;
+
+/**
+ * Check if a tool is allowed in Plan mode
+ */
+export function isToolAllowedInPlanMode(toolName: string): boolean {
+    return PLAN_MODE_ALLOWED_TOOLS.includes(toolName as ToolName);
+}
+
+/**
+ * Check if a tool is blocked in Plan mode
+ */
+export function isToolBlockedInPlanMode(toolName: string): boolean {
+    return PLAN_MODE_BLOCKED_TOOLS.includes(toolName as ToolName);
+}
+
+/**
  * Permission request status
  */
 export enum PermissionStatus {
@@ -152,65 +209,35 @@ export enum PermissionDecision {
 
 /**
  * Available Claude models
- * 使用配置文件中的厂商模型 ID
  */
 export enum ClaudeModel {
-    Sonnet = "qwen3-max",
-    Opus = "deepseek-chat",
-    Haiku = "glm-5",
+    Sonnet = "claude-sonnet-4-5-20250929",
+    Opus = "claude-opus-4-5-20251101",
+    Haiku = "claude-haiku-4-5-20251001",
 }
 
 /**
  * Model display names
  */
 export const MODEL_DISPLAY_NAMES: Record<ClaudeModel, string> = {
-    [ClaudeModel.Sonnet]: "Qwen3 Max",
-    [ClaudeModel.Opus]: "DeepSeek V3",
-    [ClaudeModel.Haiku]: "GLM-5",
+    [ClaudeModel.Sonnet]: "Claude Sonnet 4.5",
+    [ClaudeModel.Opus]: "Claude Opus 4.5",
+    [ClaudeModel.Haiku]: "Claude Haiku 4.5",
 };
 
 /**
  * Model descriptions
  */
 export const MODEL_DESCRIPTIONS: Record<ClaudeModel, string> = {
-    [ClaudeModel.Sonnet]: "Qwen",
-    [ClaudeModel.Opus]: "DeepSeek",
-    [ClaudeModel.Haiku]: "GLM",
+    [ClaudeModel.Sonnet]: "Balanced performance (default)",
+    [ClaudeModel.Opus]: "Most capable model",
+    [ClaudeModel.Haiku]: "Fast and efficient",
 };
 
 /**
  * Default model to use
  */
 export const DEFAULT_MODEL = ClaudeModel.Sonnet;
-
-// ============================================================================
-// Thinking Mode Enums
-// ============================================================================
-
-/**
- * Thinking intensity levels
- */
-export enum ThinkingIntensity {
-    Think = "think",
-    ThinkHard = "think-hard",
-    ThinkHarder = "think-harder",
-    Ultrathink = "ultrathink",
-}
-
-/**
- * Thinking intensity display names
- */
-export const THINKING_INTENSITY_NAMES: Record<ThinkingIntensity, string> = {
-    [ThinkingIntensity.Think]: "Think",
-    [ThinkingIntensity.ThinkHard]: "Think Hard",
-    [ThinkingIntensity.ThinkHarder]: "Think Harder",
-    [ThinkingIntensity.Ultrathink]: "Ultrathink",
-};
-
-/**
- * Default thinking intensity
- */
-export const DEFAULT_THINKING_INTENSITY = ThinkingIntensity.Think;
 
 // ============================================================================
 // Session Enums
@@ -278,6 +305,7 @@ export enum ModalType {
     ThinkingIntensity = "thinkingIntensity",
     SlashCommands = "slashCommands",
     MCP = "mcp",
+    Question = "question",
 }
 
 /**
@@ -494,7 +522,6 @@ export const DEFAULT_PERMISSION_SETTINGS = {
  */
 export const DEFAULT_THINKING_SETTINGS = {
     ENABLED: true,
-    INTENSITY: ThinkingIntensity.Think,
     SHOW_PROCESS: true,
 } as const;
 
@@ -716,7 +743,6 @@ export const CONFIG_KEYS = {
     CLAUDE_EXECUTABLE: "claudeCodeGui.claude.executable",
     CLAUDE_MODEL: "claudeCodeGui.claude.model",
     THINKING_ENABLED: "claudeCodeGui.thinking.enabled",
-    THINKING_INTENSITY: "claudeCodeGui.thinking.intensity",
     THINKING_SHOW_PROCESS: "claudeCodeGui.thinking.showProcess",
     YOLO_MODE: "claudeCodeGui.permissions.yoloMode",
     AUTO_APPROVE: "claudeCodeGui.permissions.autoApprove",

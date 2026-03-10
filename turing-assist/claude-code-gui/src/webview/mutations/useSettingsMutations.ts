@@ -1,30 +1,11 @@
-/**
- * Settings Mutations
- *
- * Mutation hooks for settings management including model selection,
- * thinking mode, WSL configuration, and UI preferences.
- *
- * @module mutations/useSettingsMutations
- */
-
 import { useMutation, useOptimisticMutation } from "./useMutation";
 import {
     useSettingsStore,
     type SettingsState,
     ClaudeModel,
-    ThinkingIntensity,
     CodeBlockTheme,
 } from "../stores/settingsStore";
-import type {
-    UpdateModelVariables,
-    UpdateThinkingVariables,
-    UpdateWSLVariables,
-    MutationResult,
-} from "./types";
-
-// ============================================================================
-// Type Definitions
-// ============================================================================
+import type { UpdateModelVariables, UpdateWSLVariables, MutationResult } from "./types";
 
 type UISettingsUpdate = Partial<
     Pick<
@@ -37,22 +18,6 @@ type ContextSettingsUpdate = Partial<
     Pick<SettingsState, "includeFileContext" | "includeWorkspaceInfo" | "maxContextLines">
 >;
 
-// ============================================================================
-// useUpdateModel
-// ============================================================================
-
-/**
- * Mutation hook for updating the selected Claude model
- *
- * @example
- * ```tsx
- * const { mutate: updateModel, isPending } = useUpdateModel();
- *
- * const handleModelChange = (model: string) => {
- *   updateModel({ model });
- * };
- * ```
- */
 export function useUpdateModel(): MutationResult<void, UpdateModelVariables, Error> {
     const setSelectedModel = useSettingsStore((state) => state.setSelectedModel);
     const selectedModel = useSettingsStore((state) => state.selectedModel);
@@ -72,79 +37,6 @@ export function useUpdateModel(): MutationResult<void, UpdateModelVariables, Err
     });
 }
 
-// ============================================================================
-// useUpdateThinking
-// ============================================================================
-
-/**
- * Mutation hook for updating thinking mode settings
- *
- * @example
- * ```tsx
- * const { mutate: updateThinking } = useUpdateThinking();
- *
- * updateThinking({ enabled: true, intensity: "think-hard" });
- * ```
- */
-export function useUpdateThinking(): MutationResult<void, UpdateThinkingVariables, Error> {
-    const setThinkingMode = useSettingsStore((state) => state.setThinkingMode);
-    const setThinkingIntensity = useSettingsStore((state) => state.setThinkingIntensity);
-    const toggleShowThinkingProcess = useSettingsStore((state) => state.toggleShowThinkingProcess);
-    const thinkingMode = useSettingsStore((state) => state.thinkingMode);
-    const thinkingIntensity = useSettingsStore((state) => state.thinkingIntensity);
-    const showThinkingProcess = useSettingsStore((state) => state.showThinkingProcess);
-
-    type ThinkingSnapshot = {
-        enabled: boolean;
-        intensity: ThinkingIntensity;
-        showProcess: boolean;
-    };
-
-    return useOptimisticMutation<void, UpdateThinkingVariables, ThinkingSnapshot>({
-        mutationFn: async () => {},
-        getSnapshot: () => ({
-            enabled: thinkingMode,
-            intensity: thinkingIntensity,
-            showProcess: showThinkingProcess,
-        }),
-        optimisticUpdate: (variables) => {
-            if (variables.enabled !== undefined) {
-                setThinkingMode(variables.enabled);
-            }
-            if (variables.intensity) {
-                setThinkingIntensity(variables.intensity as ThinkingIntensity);
-            }
-            if (
-                variables.showProcess !== undefined &&
-                variables.showProcess !== showThinkingProcess
-            ) {
-                toggleShowThinkingProcess();
-            }
-        },
-        rollback: (snapshot) => {
-            setThinkingMode(snapshot.enabled);
-            setThinkingIntensity(snapshot.intensity);
-            if (showThinkingProcess !== snapshot.showProcess) {
-                toggleShowThinkingProcess();
-            }
-        },
-    });
-}
-
-// ============================================================================
-// useUpdateWSL
-// ============================================================================
-
-/**
- * Mutation hook for updating WSL configuration
- *
- * @example
- * ```tsx
- * const { mutate: updateWSL } = useUpdateWSL();
- *
- * updateWSL({ enabled: true, distro: "Ubuntu-22.04" });
- * ```
- */
 export function useUpdateWSL(): MutationResult<void, UpdateWSLVariables, Error> {
     const updateWSL = useSettingsStore((state) => state.updateWSL);
     const wsl = useSettingsStore((state) => state.wsl);
@@ -164,20 +56,6 @@ export function useUpdateWSL(): MutationResult<void, UpdateWSLVariables, Error> 
     });
 }
 
-// ============================================================================
-// useUpdateUISettings
-// ============================================================================
-
-/**
- * Mutation hook for updating UI settings
- *
- * @example
- * ```tsx
- * const { mutate: updateUI } = useUpdateUISettings();
- *
- * updateUI({ fontSize: 16, compactMode: true });
- * ```
- */
 export function useUpdateUISettings(): MutationResult<void, UISettingsUpdate, Error> {
     const updateUISettings = useSettingsStore((state) => state.updateUISettings);
     const fontSize = useSettingsStore((state) => state.fontSize);
@@ -212,20 +90,6 @@ export function useUpdateUISettings(): MutationResult<void, UISettingsUpdate, Er
     });
 }
 
-// ============================================================================
-// useUpdateContextSettings
-// ============================================================================
-
-/**
- * Mutation hook for updating context settings
- *
- * @example
- * ```tsx
- * const { mutate: updateContext } = useUpdateContextSettings();
- *
- * updateContext({ includeFileContext: true, maxContextLines: 1000 });
- * ```
- */
 export function useUpdateContextSettings(): MutationResult<void, ContextSettingsUpdate, Error> {
     const updateContextSettings = useSettingsStore((state) => state.updateContextSettings);
     const includeFileContext = useSettingsStore((state) => state.includeFileContext);
@@ -254,24 +118,6 @@ export function useUpdateContextSettings(): MutationResult<void, ContextSettings
     });
 }
 
-// ============================================================================
-// useResetSettings
-// ============================================================================
-
-/**
- * Mutation hook for resetting all settings to defaults
- *
- * @example
- * ```tsx
- * const { mutate: resetSettings } = useResetSettings();
- *
- * const handleReset = () => {
- *   if (confirm("Reset all settings?")) {
- *     resetSettings();
- *   }
- * };
- * ```
- */
 export function useResetSettings(): MutationResult<void, void, Error> {
     const resetToDefaults = useSettingsStore((state) => state.resetToDefaults);
 
@@ -285,20 +131,6 @@ export function useResetSettings(): MutationResult<void, void, Error> {
     });
 }
 
-// ============================================================================
-// useTogglePlanMode
-// ============================================================================
-
-/**
- * Mutation hook for toggling plan mode
- *
- * @example
- * ```tsx
- * const { mutate: togglePlan, isPending } = useTogglePlanMode();
- *
- * <Button onClick={() => togglePlan()}>Toggle Plan Mode</Button>
- * ```
- */
 export function useTogglePlanMode(): MutationResult<void, void, Error> {
     const togglePlanMode = useSettingsStore((state) => state.togglePlanMode);
     const planMode = useSettingsStore((state) => state.planMode);
@@ -315,20 +147,6 @@ export function useTogglePlanMode(): MutationResult<void, void, Error> {
     });
 }
 
-// ============================================================================
-// useToggleYoloMode
-// ============================================================================
-
-/**
- * Mutation hook for toggling yolo mode (skip permission checks)
- *
- * @example
- * ```tsx
- * const { mutate: toggleYolo } = useToggleYoloMode();
- *
- * <Switch checked={yoloMode} onChange={() => toggleYolo()} />
- * ```
- */
 export function useToggleYoloMode(): MutationResult<void, void, Error> {
     const toggleYoloMode = useSettingsStore((state) => state.toggleYoloMode);
     const yoloMode = useSettingsStore((state) => state.yoloMode);

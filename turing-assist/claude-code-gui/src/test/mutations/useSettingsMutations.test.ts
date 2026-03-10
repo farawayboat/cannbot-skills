@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import {
     useUpdateModel,
-    useUpdateThinking,
     useUpdateWSL,
     useUpdateUISettings,
     useUpdateContextSettings,
@@ -43,51 +42,6 @@ describe("useSettingsMutations", () => {
             await waitFor(() => {
                 expect(result.current.isPending).toBe(false);
             });
-        });
-    });
-
-    describe("useUpdateThinking", () => {
-        it("should update thinking mode enabled state", async () => {
-            const { result } = renderHook(() => useUpdateThinking());
-
-            await act(async () => {
-                result.current.mutate({ enabled: true });
-            });
-
-            await waitFor(() => {
-                expect(result.current.isSuccess).toBe(true);
-            });
-
-            expect(useSettingsStore.getState().thinkingMode).toBe(true);
-        });
-
-        it("should update thinking intensity", async () => {
-            const { result } = renderHook(() => useUpdateThinking());
-
-            await act(async () => {
-                result.current.mutate({ intensity: "think-harder" });
-            });
-
-            await waitFor(() => {
-                expect(result.current.isSuccess).toBe(true);
-            });
-
-            expect(useSettingsStore.getState().thinkingIntensity).toBe("think-harder");
-        });
-
-        it("should toggle show thinking process", async () => {
-            const initialShowProcess = useSettingsStore.getState().showThinkingProcess;
-            const { result } = renderHook(() => useUpdateThinking());
-
-            await act(async () => {
-                result.current.mutate({ showProcess: !initialShowProcess });
-            });
-
-            await waitFor(() => {
-                expect(result.current.isSuccess).toBe(true);
-            });
-
-            expect(useSettingsStore.getState().showThinkingProcess).toBe(!initialShowProcess);
         });
     });
 

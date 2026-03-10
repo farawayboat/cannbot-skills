@@ -12,8 +12,8 @@ import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
 import { PermissionService } from "../../services/PermissionService";
 import { MCPService } from "../../services/MCPService";
-import { UsageService } from "../../services/UsageService";
-import { SkillsService, type SkillConfig, type SkillContent } from "../../services/SkillsService";
+import { OpenCodeService } from "../../services/OpenCodeService";
+// import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
 
 // ============================================================================
 // Message Types
@@ -36,8 +36,8 @@ export interface MessageHandlerContext {
     conversationService: ConversationService;
     permissionService: PermissionService;
     mcpService: MCPService;
-    usageService: UsageService;
-    skillsService: SkillsService;
+    openCodeService: OpenCodeService;
+    // usageService?: UsageService;  // 禁用 API 速率限制功能
 
     // Extension context
     extensionContext: vscode.ExtensionContext;
@@ -75,20 +75,10 @@ export interface MessageHandlerContext {
     setSelectedModel: (model: string) => void;
 
     // Usage tracking
-    refreshUsage: () => Promise<void>;
+    // refreshUsage?: () => Promise<void>;  // 禁用 API 速率限制功能
 
     // Conversation saving (for saving interrupted conversations)
     saveConversation: () => Promise<void>;
-    
-    // Skills management
-    loadSkills: () => Promise<void>;
-    syncBuiltInSkills: () => Promise<void>;
-    resetBuiltInSkills: () => Promise<void>;
-    uploadSkill: (fileName: string, fileData: string) => Promise<SkillConfig>;
-    toggleSkill: (id: string, enabled: boolean) => Promise<SkillConfig>;
-    deleteSkill: (id: string) => Promise<void>;
-    getSkillContent: (id: string) => Promise<SkillContent>;
-    updateSkill: (id: string, name: string, description: string, content: string) => Promise<SkillConfig>;
 }
 
 /**

@@ -49,7 +49,7 @@ describe("MessageList", () => {
         it("should show description in empty state", () => {
             render(<MessageList messages={[]} isProcessing={false} />);
 
-            expect(screen.getByText(/Ask Claude anything about your code/)).toBeInTheDocument();
+            expect(screen.getByText(/Ask AI anything about your code/)).toBeInTheDocument();
         });
 
         it("should show quick action buttons in empty state", () => {
@@ -72,13 +72,13 @@ describe("MessageList", () => {
         it("should show loading indicator when processing", () => {
             render(<MessageList messages={mockMessages} isProcessing={true} />);
 
-            expect(screen.getByText("Claude is thinking...")).toBeInTheDocument();
+            expect(screen.getByText("AI is thinking...")).toBeInTheDocument();
         });
 
         it("should not show loading indicator when not processing", () => {
             render(<MessageList messages={mockMessages} isProcessing={false} />);
 
-            expect(screen.queryByText("Claude is thinking...")).not.toBeInTheDocument();
+            expect(screen.queryByText("AI is thinking...")).not.toBeInTheDocument();
         });
 
         it("should show animated dots when processing", () => {

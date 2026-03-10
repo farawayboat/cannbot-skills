@@ -6,7 +6,7 @@ export interface StatusBarProps {
     isProcessing: boolean;
     totalTokens: number;
     requestCount: number;
-    sessionCostUsd: number;
+    // sessionCostUsd?: number;  // 隐藏成本显示
     lastDurationMs: number | null;
     requestStartTime: number | null;
     subscriptionType: string | null;

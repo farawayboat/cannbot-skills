@@ -15,6 +15,8 @@ import { usePermissionStore as _usePermissionStore } from "./permissionStore";
 import { useConversationStore as _useConversationStore } from "./conversationStore";
 import { useMCPStore as _useMCPStore } from "./mcpStore";
 import { useUsageStore as _useUsageStore } from "./usageStore";
+import { useSessionManagerStore as _useSessionManagerStore } from "./sessionManagerStore";
+import { useOpenCodeStore as _useOpenCodeStore } from "./opencodeStore";
 
 // ============================================================================
 // Chat Store
@@ -51,7 +53,6 @@ export type {
     SettingsActions,
     SettingsStore,
     WSLConfig,
-    ThinkingIntensity,
     ClaudeModel,
 } from "./settingsStore";
 
@@ -147,6 +148,41 @@ export type {
 export { useUsageStore } from "./usageStore";
 
 // ============================================================================
+// Session Manager Store
+// ============================================================================
+export {
+    useSessionManagerStore,
+    useActiveMode,
+    useIsSwitchingMode,
+    useShowModeSelector,
+    useDefaultMode,
+    switchToClaudeCodeMode,
+    switchToOpenCodeMode,
+    createNewClaudeCodeSession,
+    createNewOpenCodeSession,
+} from "./sessionManagerStore";
+export type {
+    SessionManagerState,
+    SessionManagerActions,
+    SessionManagerStore,
+} from "./sessionManagerStore";
+
+// ============================================================================
+// OpenCode Store
+// ============================================================================
+export {
+    useOpenCodeStore,
+    useCurrentOpenCodeSession,
+    useCurrentOpenCodeMessages,
+    useOpenCodeConnectionStatus,
+} from "./opencodeStore";
+export type {
+    OpenCodeState,
+    OpenCodeActions,
+    OpenCodeStore,
+} from "./opencodeStore";
+
+// ============================================================================
 // Combined Store Hook
 // ============================================================================
 
@@ -162,6 +198,8 @@ export const useStores = () => {
     const conversation = _useConversationStore();
     const mcp = _useMCPStore();
     const usage = _useUsageStore();
+    const sessionManager = _useSessionManagerStore();
+    const opencode = _useOpenCodeStore();
 
     return {
         chat,
@@ -171,6 +209,8 @@ export const useStores = () => {
         conversation,
         mcp,
         usage,
+        sessionManager,
+        opencode,
     };
 };
 
@@ -185,6 +225,8 @@ export const getStores = () => ({
     conversation: _useConversationStore.getState(),
     mcp: _useMCPStore.getState(),
     usage: _useUsageStore.getState(),
+    sessionManager: _useSessionManagerStore.getState(),
+    opencode: _useOpenCodeStore.getState(),
 });
 
 /**
@@ -198,6 +240,8 @@ export const subscribeToStores = (listener: () => void) => {
         _usePermissionStore.subscribe(listener),
         _useConversationStore.subscribe(listener),
         _useMCPStore.subscribe(listener),
+        _useSessionManagerStore.subscribe(listener),
+        _useOpenCodeStore.subscribe(listener),
     ];
 
     return () => {
@@ -222,6 +266,8 @@ export const resetAllStores = () => {
     _usePermissionStore.getState().clearAllowed();
     _useConversationStore.getState().clearCurrentConversation();
     _useMCPStore.getState().resetAllServers();
+    _useSessionManagerStore.getState().reset();
+    _useOpenCodeStore.getState().reset();
 };
 
 /**
@@ -235,4 +281,5 @@ export const resetSessionState = () => {
     _usePermissionStore.getState().clearSessionPermissions();
     _useUIStore.getState().setConnectionStatus("disconnected");
     _useUIStore.getState().clearDraftMessage();
+    _useOpenCodeStore.getState().reset();
 };

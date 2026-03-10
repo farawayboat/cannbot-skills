@@ -7,7 +7,7 @@ describe("EmptyState", () => {
         it("should render the title", () => {
             render(<EmptyState />);
 
-            expect(screen.getByText("How can I help?")).toBeInTheDocument();
+            expect(screen.getByText("How can I help?----测试版本")).toBeInTheDocument();
         });
 
         it("should render the description", () => {

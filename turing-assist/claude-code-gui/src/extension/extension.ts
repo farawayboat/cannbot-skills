@@ -5,7 +5,9 @@ import { ClaudeService } from "./services/ClaudeService";
 import { ConversationService } from "./services/ConversationService";
 import { PermissionService } from "./services/PermissionService";
 import { MCPService } from "./services/MCPService";
-import { UsageService } from "./services/UsageService";
+// import { UsageService } from "./services/UsageService";  // 禁用 API 速率限制功能
+import { FileMentionService } from "./services/FileMentionService";
+
 import { COMMAND_IDS, VIEW_IDS, CONFIG_KEYS } from "../shared/constants";
 import {
     DiffContentProvider,
@@ -13,65 +15,67 @@ import {
     getDiffContent,
     DIFF_URI_SCHEME,
 } from "./providers/DiffContentProvider";
-import {
-    loadConfiguration,
-    startConfigWatcher,
-    stopConfigWatcher,
-    setSecretStorageGetter,
-    setClaudePathGetter,
-} from "./config/configLoader";
 
 // Re-export for external use (maintains backward compatibility)
-export {
-    storeDiffContent,
-    getDiffContent,
-    setSecretStorageGetter,
-    setClaudePathGetter,
-};
+export { storeDiffContent, getDiffContent };
 
 /**
  * Main extension activation point
  */
 export function activate(context: vscode.ExtensionContext): void {
     // Create output channel FIRST and show it immediately
-    const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
-    outputChannel.show(true); // Show the output channel immediately
-    outputChannel.appendLine("╔════════════════════════════════════════════╗");
-    outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
-    outputChannel.appendLine("╚════════════════════════════════════════════╝");
-    outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
-    outputChannel.appendLine("");
+    // const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
+    // outputChannel.show(true); // Show to output channel immediately
+    // outputChannel.appendLine("╔══════════════════════════════════════════╗");
+    // outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
+    // outputChannel.appendLine("╚══════════════════════════════════════════╝");
+    // outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
+    // outputChannel.appendLine("");
 
     console.log("=== CLAUDE CODE GUI EXTENSION ACTIVATING ===");
     console.log("[Extension] Timestamp:", new Date().toISOString());
 
-    outputChannel.appendLine("[Extension] Loading configuration...");
-    loadConfiguration(outputChannel).catch((error) => {
-        outputChannel.appendLine(`[Extension] ⚠️  Configuration loading failed: ${error}`);
-        console.error("[Extension] Configuration loading failed:", error);
-    });
+    // Check and log performance configuration
+    const perfConfig = vscode.workspace.getConfiguration("claudeCodeGui.performance");
+    const enableProcessPool = perfConfig.get<boolean>("enableProcessPool", false);
+    const processPoolSize = perfConfig.get<number>("processPoolSize", 3);
+    const enableContextCompression = perfConfig.get<boolean>("enableContextCompression", false);
+    const sessionSyncEnabled = perfConfig.get<boolean>("sessionSyncEnabled", false);
 
-    // Start config file watcher
-    outputChannel.appendLine("[Extension] Starting config file watcher...");
-    startConfigWatcher(outputChannel);
+    console.log("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
+    console.log("[Extension] Process Pool Enabled:", enableProcessPool);
+    console.log("[Extension] Process Pool Size:", processPoolSize);
+    console.log("[Extension] Context Compression Enabled:", enableContextCompression);
+    console.log("[Extension] Session Sync Enabled:", sessionSyncEnabled);
+    console.log("[Extension] ================================================");
+
+    // outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
+    // outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
+    // outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
+    // outputChannel.appendLine(`[Extension] Context Compression Enabled: ${enableContextCompression}`);
+    // outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
+    // outputChannel.appendLine("[Extension] ================================================");
 
     // Initialize services
-    outputChannel.appendLine("[Extension] Initializing MCPService...");
-    const mcpService = new MCPService(context);
-
-    outputChannel.appendLine("[Extension] Initializing ClaudeService...");
-    const claudeService = new ClaudeService(context, mcpService);
-
-    outputChannel.appendLine("[Extension] Initializing ConversationService...");
+    // outputChannel.appendLine("[Extension] Initializing ConversationService...");
     const conversationService = new ConversationService(context);
 
-    outputChannel.appendLine("[Extension] Initializing PermissionService...");
+    // outputChannel.appendLine("[Extension] Initializing ClaudeService...");
+    console.log("[Extension] Initializing ClaudeService...");
+    const claudeService = new ClaudeService(context, conversationService);
+
+    // outputChannel.appendLine("[Extension] Initializing PermissionService...");
     const permissionService = new PermissionService(context);
 
-    outputChannel.appendLine("[Extension] Initializing UsageService...");
-    const usageService = new UsageService(outputChannel);
+    // outputChannel.appendLine("[Extension] Initializing MCPService...");
+    const mcpService = new MCPService(context);
 
-    // Create the main panel provider (for editor area)
+    // outputChannel.appendLine("[Extension] Initializing UsageService...");  // 禁用 API 速率限制功能
+    // const usageService = new UsageService(outputChannel);  // 禁用 API 速率限制功能
+
+    // outputChannel.appendLine("[Extension] Initializing FileMentionService...");
+    const fileMentionService = FileMentionService.getInstance();
+
     const panelProvider = new PanelProvider(
         context.extensionUri,
         context,
@@ -79,7 +83,7 @@ export function activate(context: vscode.ExtensionContext): void {
         conversationService,
         permissionService,
         mcpService,
-        usageService,
+        // usageService,  // 禁用 API 速率限制功能
     );
 
     // Create sidebar webview provider (shares state with panel provider)
@@ -135,13 +139,6 @@ export function activate(context: vscode.ExtensionContext): void {
         }
     });
 
-    // Create status bar item
-    const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-    statusBarItem.text = "$(comment-discussion) Claude";
-    statusBarItem.tooltip = "Open Claude Code GUI (Ctrl+Shift+C)";
-    statusBarItem.command = COMMAND_IDS.OPEN_CHAT;
-    statusBarItem.show();
-
     // Register all disposables
     context.subscriptions.push(
         openChatCommand,
@@ -151,27 +148,26 @@ export function activate(context: vscode.ExtensionContext): void {
         webviewProviderRegistration,
         diffProviderRegistration,
         configChangeDisposable,
-        statusBarItem,
         claudeService,
         conversationService,
         permissionService,
         mcpService,
-        usageService,
+        // usageService,  // 禁用 API 速率限制功能
         // PanelProvider wrapper to dispose all resources including global subscriptions
         { dispose: () => panelProvider.disposeAll() },
     );
 
-    outputChannel.appendLine("");
-    outputChannel.appendLine("[Extension] ✅ All services initialized");
-    outputChannel.appendLine("[Extension] ✅ Commands registered");
-    outputChannel.appendLine("[Extension] ✅ Extension ready!");
-    outputChannel.appendLine("");
+    // outputChannel.appendLine("");
+    // outputChannel.appendLine("[Extension] ✅ All services initialized");
+    // outputChannel.appendLine("[Extension] ✅ Commands registered");
+    // outputChannel.appendLine("[Extension] ✅ Extension ready!");
+    // outputChannel.appendLine("");
 
     console.log("Claude Code GUI extension activation completed successfully!");
 
     // Show a notification so user knows extension is active
     vscode.window.showInformationMessage(
-        "Claude Code GUI extension activated. Check 'Claude Code GUI' output channel for logs.",
+        "CANNBot Claude CLI模式已启用",
     );
 }
 
@@ -180,6 +176,4 @@ export function activate(context: vscode.ExtensionContext): void {
  */
 export function deactivate(): void {
     console.log("Claude Code GUI extension is being deactivated");
-    // Stop config file watcher
-    stopConfigWatcher();
 }

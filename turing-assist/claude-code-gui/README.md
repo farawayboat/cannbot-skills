@@ -44,7 +44,7 @@ If you’ve ever wanted to **see the work, not just the answer**, this is for yo
 - **Diff-first edits** — inline diffs, open-in-VS Code diff, and one-click revert.
 - **Live progress** — `TodoWrite` steps render into a task panel while Claude works.
 - **Usage cockpit** — header meter + detailed modal for session and weekly usage/reset times.
-- **Permission control** — allow/deny tool requests, Plan mode (read-only), YOLO mode (skip prompts).
+- **Permission control** — allow/deny tool requests, Plan mode (read-only), AUTO mode (skip prompts).
 - **MCP hub** — preseeded servers (Chrome, Context7, Sequential Thinking, Memory, Puppeteer, Fetch, Filesystem) with toggle/add/remove.
 - **Conversation history** — automatic saving, search, restore, delete.
 - **Sidebar + editor panel** — open the chat where you like.
@@ -83,7 +83,7 @@ claude auth login
 - **Model selector** — Sonnet 4.5 (default), Opus 4.5, Haiku 4.5.
 - **Thinking mode** — Think → Ultrathink for deeper reasoning.
 - **Plan mode** — read-only tool permissions (safe analysis).
-- **YOLO mode** — skip permission prompts (use with caution).
+- **AUTO mode** — skip permission prompts (use with caution).
 
 ## Configuration
 

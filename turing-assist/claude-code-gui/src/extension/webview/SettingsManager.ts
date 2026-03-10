@@ -21,7 +21,6 @@ export interface WebviewSettings {
     };
     selectedModel: string;
     thinkingMode: boolean;
-    thinkingIntensity: string;
     showThinkingProcess: boolean;
     yoloMode: boolean;
     autoApprovePatterns: string[];
@@ -49,9 +48,9 @@ const CONFIG_KEYS = {
     CLAUDE_MODEL: "claude.model",
     CLAUDE_EXECUTABLE: "claude.executable",
     THINKING_ENABLED: "thinking.enabled",
-    THINKING_INTENSITY: "thinking.intensity",
     THINKING_SHOW_PROCESS: "thinking.showProcess",
     PERMISSIONS_YOLO_MODE: "permissions.yoloMode",
+    PERMISSIONS_PLAN_MODE: "permissions.planMode",
     PERMISSIONS_AUTO_APPROVE: "permissions.autoApprove",
     CHAT_MAX_HISTORY_SIZE: "chat.maxHistorySize",
     CHAT_STREAM_RESPONSES: "chat.streamResponses",
@@ -73,10 +72,9 @@ const DEFAULTS = {
     WSL_DISTRO: "Ubuntu",
     WSL_NODE_PATH: "/usr/bin/node",
     WSL_CLAUDE_PATH: "/usr/local/bin/claude",
-    CLAUDE_MODEL: "qwen3-max",
+    CLAUDE_MODEL: "claude-sonnet-4-5-20250929",
     CLAUDE_EXECUTABLE: "claude",
     THINKING_ENABLED: true,
-    THINKING_INTENSITY: "think",
     THINKING_SHOW_PROCESS: true,
     YOLO_MODE: false,
     AUTO_APPROVE_PATTERNS: [] as string[],
@@ -126,10 +124,7 @@ export class SettingsManager {
                 CONFIG_KEYS.THINKING_ENABLED,
                 DEFAULTS.THINKING_ENABLED,
             ),
-            thinkingIntensity: config.get<string>(
-                CONFIG_KEYS.THINKING_INTENSITY,
-                DEFAULTS.THINKING_INTENSITY,
-            ),
+
             showThinkingProcess: config.get<boolean>(
                 CONFIG_KEYS.THINKING_SHOW_PROCESS,
                 DEFAULTS.THINKING_SHOW_PROCESS,
@@ -300,13 +295,7 @@ export class SettingsManager {
                 vscode.ConfigurationTarget.Global,
             );
         }
-        if (typeof settings.thinkingIntensity === "string") {
-            await config.update(
-                CONFIG_KEYS.THINKING_INTENSITY,
-                settings.thinkingIntensity,
-                vscode.ConfigurationTarget.Global,
-            );
-        }
+
         if (typeof settings.showThinkingProcess === "boolean") {
             await config.update(
                 CONFIG_KEYS.THINKING_SHOW_PROCESS,
@@ -324,6 +313,13 @@ export class SettingsManager {
             await config.update(
                 CONFIG_KEYS.PERMISSIONS_YOLO_MODE,
                 settings.yoloMode,
+                vscode.ConfigurationTarget.Global,
+            );
+        }
+        if (typeof settings.planMode === "boolean") {
+            await config.update(
+                CONFIG_KEYS.PERMISSIONS_PLAN_MODE,
+                settings.planMode,
                 vscode.ConfigurationTarget.Global,
             );
         }

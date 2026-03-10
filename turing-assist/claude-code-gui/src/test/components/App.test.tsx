@@ -228,7 +228,7 @@ describe("App", () => {
             render(<App />);
             expect(screen.getByTestId("header")).toBeInTheDocument();
             expect(screen.getByTestId("chat-container")).toBeInTheDocument();
-            expect(screen.getByTestId("status-bar")).toBeInTheDocument();
+            // StatusBar is commented out in App.tsx
         });
 
         it("should render conversation history component", () => {
@@ -242,22 +242,23 @@ describe("App", () => {
         });
     });
 
-    describe("status bar", () => {
-        it("should show connected status", () => {
-            render(<App />);
-            expect(screen.getByTestId("connected")).toHaveTextContent("connected");
-        });
-
-        it("should show idle processing status", () => {
-            render(<App />);
-            expect(screen.getByTestId("processing")).toHaveTextContent("idle");
-        });
-
-        it("should show total tokens", () => {
-            render(<App />);
-            expect(screen.getByTestId("total-tokens")).toHaveTextContent("0");
-        });
-    });
+    // StatusBar is commented out in App.tsx - these tests are skipped
+    // describe("status bar", () => {
+    //     it("should show connected status", () => {
+    //         render(<App />);
+    //         expect(screen.getByTestId("connected")).toHaveTextContent("connected");
+    //     });
+    //
+    //     it("should show idle processing status", () => {
+    //         render(<App />);
+    //         expect(screen.getByTestId("processing")).toHaveTextContent("idle");
+    //     });
+    //
+    //     it("should show total tokens", () => {
+    //         render(<App />);
+    //         expect(screen.getByTestId("total-tokens")).toHaveTextContent("0");
+    //     });
+    // });
 
     describe("chat container", () => {
         it("should display current model", () => {

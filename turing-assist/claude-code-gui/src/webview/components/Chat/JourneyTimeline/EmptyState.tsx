@@ -32,12 +32,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ onAction }) => {
                 <div className="relative w-24 h-24 flex items-center justify-center rounded-3xl bg-gradient-to-br from-white/10 to-transparent border border-white/10 backdrop-blur-xl shadow-2xl transition-transform duration-500 group-hover:scale-105 group-hover:rotate-3 overflow-hidden">
                     <img
                         src={logoImage}
-                        alt="Claude Code GUI"
+                        alt="CANN-ASSIST"
                         className="w-full h-full object-cover"
                     />
                 </div>
             </div>
-            <h2 className="text-3xl font-bold text-white mb-3 tracking-tight">How can I help?</h2>
+            <h2 className="text-3xl font-bold text-white mb-3 tracking-tight">How can I help?----测试版本</h2>
             <p className="text-white/50 max-w-lg mb-10 text-lg leading-relaxed">
                 I can help you analyze code, fix bugs, write tests, or implement new features. Just
                 ask or use a template below.

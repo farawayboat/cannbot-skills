@@ -6,10 +6,12 @@
  * @module components/Chat/JourneyTimeline/PlanGroup
  */
 
-import React, { useCallback } from "react";
+import React, { useCallback, memo } from "react";
 import { ChevronRight, Copy, Check, Eye, Clock } from "lucide-react";
 import { StatusIcon } from "./StatusIcon";
 import { CollapsibleReasoning } from "./CollapsibleReasoning";
+import { MarkdownRenderer } from "./MarkdownRenderer";
+// import { TypewriterText } from "./TypewriterText"; // Typewriter effect disabled
 import { ToolStep } from "./ToolStep";
 import {
     getGroupStatus,
@@ -19,8 +21,69 @@ import {
     formatUsageSummary,
 } from "./utils";
 import type { PlanGroupProps } from "./types";
+import type { TimelineItemTool } from "./types";
 import { looksLikeMarkdown, formatDuration } from "../../../utils";
 import { useVSCode } from "../../../hooks/useVSCode";
+
+/**
+ * Extract text content from message content (string or array of content blocks)
+ * Removes [Thinking] prefix from thinking content
+ */
+const extractContentText = (
+    content: string | Array<{ type: string; thinking?: string; text?: string }> | undefined,
+): string => {
+    if (!content) return "";
+    if (typeof content === "string") {
+        // Remove [Thinking] prefix if present
+        return content.replace(/^\[Thinking\]\s*/i, "");
+    }
+    if (Array.isArray(content)) {
+        return content
+            .map((block) => {
+                if (block.type === "thinking" && block.thinking) {
+                    return block.thinking;
+                }
+                if (block.type === "text" && block.text) {
+                    return block.text;
+                }
+                return "";
+            })
+            .join("");
+    }
+    return "";
+};
+
+/**
+ * Get friendly assistant content for plan group title, avoiding "(no content)" messages
+ */
+const getFriendlyAssistantContent = (
+    content: string | Array<{ type: string; thinking?: string; text?: string }> | undefined,
+    steps: TimelineItemTool[],
+): string => {
+    const contentText = extractContentText(content);
+    const trimmedContent = contentText.trim();
+
+    // Check for various forms of "no content" messages
+    if (
+        trimmedContent === "" ||
+        trimmedContent === "(no content)" ||
+        trimmedContent === "no content" ||
+        trimmedContent.toLowerCase().includes("no content")
+    ) {
+        // If there are tool steps, use a generic plan description
+        if (steps.length > 0) {
+            const toolNames = steps
+                .map((step) => step.toolUse?.toolName || step.toolResult?.toolName)
+                .filter(Boolean);
+            if (toolNames.length > 0) {
+                return `Plan: ${toolNames.join(", ")}`;
+            }
+        }
+        return "Task plan";
+    }
+
+    return contentText || "Task plan";
+};
 
 /**
  * Renders a plan group with collapsible content
@@ -35,13 +98,30 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
     onTogglePlan,
     onToggleStep,
     onCopyPlan,
+    onContentUpdate,
+    isLastSummary = false,
 }) => {
     const { postMessage } = useVSCode();
     const groupStatus = getGroupStatus(item, isProcessing);
-    const isActive = groupStatus === "executing";
+    const isActive = groupStatus === "executing" || isLastSummary;
+
+    if (process.env.NODE_ENV === "development") {
+        console.log("[PlanGroup] id:", item.id, {
+            groupStatus,
+            isProcessing,
+            isLastSummary,
+            "assistant.isStreaming": item.assistant.isStreaming,
+            isActive,
+            contentLength: item.assistant.content?.length || 0,
+        });
+    }
+
+    const assistantContentText = extractContentText(item.assistant.content);
     const showPreview =
-        showActions && Boolean(item.assistant.content) && looksLikeMarkdown(item.assistant.content);
-    const completedCount = item.steps.filter((step) => getStepStatus(step) === "completed").length;
+        showActions && Boolean(assistantContentText) && looksLikeMarkdown(assistantContentText);
+    const completedCount = item.steps.filter(
+        (step) => getStepStatus(step, isProcessing) === "completed",
+    ).length;
     const stepTotals = calculateStepTotals(item.steps);
     const stepTotalsSummary = formatStepTotalsSummary(stepTotals);
     const usageSummary = stepTotalsSummary ?? formatUsageSummary(item.assistant.usage);
@@ -50,14 +130,14 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
     const handlePreview = useCallback(
         (event: React.MouseEvent) => {
             event.stopPropagation();
-            if (!item.assistant.content || !showPreview) return;
+            if (!assistantContentText || !showPreview) return;
             postMessage({
                 type: "openMarkdownPreview",
-                content: item.assistant.content,
+                content: assistantContentText,
                 title: "Assistant Response",
             });
         },
-        [item.assistant.content, postMessage, showPreview],
+        [assistantContentText, postMessage, showPreview],
     );
 
     return (
@@ -72,11 +152,11 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
 
                 <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-white/90 truncate">
-                        {item.assistant.content || "Claude plan"}
+                        {getFriendlyAssistantContent(item.assistant.content, item.steps)}
                     </p>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs">
+                <div className="ml-auto flex items-center gap-3 text-xs flex-shrink-0 h-full">
                     {stepTotals.duration > 0 && (
                         <div className="flex items-center gap-1 text-white/40 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">
                             <Clock className="w-3 h-3" />
@@ -117,19 +197,28 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
                             )}
                         </button>
                     )}
-                    <StatusIcon status={groupStatus} className="w-4 h-4" />
+                    <div className="w-10 flex justify-end flex-shrink-0">
+                        <div className="flex items-center justify-center w-4 h-4">
+                            <StatusIcon status={groupStatus} className="w-4 h-4" />
+                        </div>
+                    </div>
                 </div>
             </div>
 
             {isPlanOpen && (
-                <div className="bg-black/10 border-t border-white/5 p-4 space-y-3 max-h-[500px] overflow-y-auto">
-                    {item.assistant.content && (
+                <div
+                    className={`bg-black/10 border-t border-white/5 p-4 space-y-3 ${isLastSummary ? "overflow-visible" : "max-h-[500px] overflow-y-auto"}`}
+                >
+                    {assistantContentText && (
                         <div
                             className={
                                 showStepsSection ? "mb-4 pb-4 border-b border-white/5" : "mb-2"
                             }
                         >
-                            <CollapsibleReasoning content={item.assistant.content} />
+                            <MarkdownRenderer
+                                content={assistantContentText}
+                                className="prose prose-invert max-w-none"
+                            />
                         </div>
                     )}
                     {item.steps.length > 0 ? (
@@ -137,6 +226,7 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
                             <ToolStep
                                 key={step.id}
                                 step={step}
+                                isProcessing={isProcessing}
                                 collapsedSteps={collapsedSteps}
                                 onToggleStep={onToggleStep}
                             />
@@ -157,4 +247,13 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
     );
 };
 
-export default PlanGroup;
+export default memo(PlanGroup, (prevProps, nextProps) => {
+    return (
+        prevProps.item.id === nextProps.item.id &&
+        prevProps.isProcessing === nextProps.isProcessing &&
+        prevProps.isPlanOpen === nextProps.isPlanOpen &&
+        prevProps.copiedPlanId === nextProps.copiedPlanId &&
+        prevProps.item.assistant.content === nextProps.item.assistant.content
+    );
+});
+

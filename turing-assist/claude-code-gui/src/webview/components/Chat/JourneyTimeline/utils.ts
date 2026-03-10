@@ -107,18 +107,25 @@ export const calculateStepTotals = (steps: TimelineItemTool[]): StepTotals => {
 };
 
 /**
- * Get the status of a tool step
+ * Get status of a tool step
  */
-export const getStepStatus = (step: TimelineItemTool): string => {
-    if (step.toolUse?.status) {
-        return step.toolUse.status;
-    }
+export const getStepStatus = (step: TimelineItemTool, isProcessing: boolean = true): string => {
+    // Check for error first
     if (step.toolResult?.isError) {
         return "failed";
     }
+    
+    // If tool result exists, the step is completed
     if (step.toolResult) {
         return "completed";
     }
+    
+    // If tool use status exists, return it
+    if (step.toolUse?.status) {
+        return step.toolUse.status;
+    }
+    
+    // Default to pending
     return "pending";
 };
 

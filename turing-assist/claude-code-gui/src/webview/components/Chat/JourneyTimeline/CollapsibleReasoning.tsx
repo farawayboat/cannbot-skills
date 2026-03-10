@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from "react";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 import type { CollapsibleReasoningProps } from "./types";
 
 /**
@@ -27,11 +28,12 @@ export const CollapsibleReasoning: React.FC<CollapsibleReasoningProps> = ({ cont
 
     return (
         <div className="relative">
-            <p
-                className={`text-sm text-white/80 leading-relaxed whitespace-pre-wrap ${expanded ? "" : "line-clamp-3"}`}
-            >
-                {content}
-            </p>
+            <div className={`${expanded ? "" : "line-clamp-3"}`}>
+                <MarkdownRenderer 
+                    content={content}
+                    className="prose prose-invert max-w-none text-sm text-white/80 leading-relaxed"
+                />
+            </div>
             {content.length > COLLAPSE_THRESHOLD && (
                 <button
                     onClick={handleToggle}

@@ -64,13 +64,13 @@ describe("PermissionModal", () => {
         it("should render Allow button", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            expect(screen.getByText("Allow")).toBeInTheDocument();
+            expect(screen.getByText("允许")).toBeInTheDocument();
         });
 
         it("should render Deny button", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            expect(screen.getByText("Deny")).toBeInTheDocument();
+            expect(screen.getByText("拒绝")).toBeInTheDocument();
         });
     });
 
@@ -79,7 +79,7 @@ describe("PermissionModal", () => {
             const onAllow = vi.fn();
             render(<PermissionModal {...defaultProps} onAllow={onAllow} />);
 
-            fireEvent.click(screen.getByText("Allow"));
+            fireEvent.click(screen.getByText("允许"));
 
             expect(onAllow).toHaveBeenCalledWith("req-1");
         });
@@ -88,7 +88,7 @@ describe("PermissionModal", () => {
             const onClose = vi.fn();
             render(<PermissionModal {...defaultProps} onClose={onClose} />);
 
-            fireEvent.click(screen.getByText("Allow"));
+            fireEvent.click(screen.getByText("允许"));
 
             expect(onClose).toHaveBeenCalled();
         });
@@ -98,21 +98,21 @@ describe("PermissionModal", () => {
         it("should show deny reason input when Deny clicked first", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Deny"));
+            fireEvent.click(screen.getByText("拒绝"));
 
-            // Should show the deny reason input
-            expect(screen.getByText("Confirm Deny")).toBeInTheDocument();
-            expect(screen.getByPlaceholderText(/explain why/i)).toBeInTheDocument();
+            // Should show deny reason input
+            expect(screen.getByText("确认拒绝")).toBeInTheDocument();
+            expect(screen.getByPlaceholderText(/解释您拒绝此请求的原因/)).toBeInTheDocument();
         });
 
         it("should call onDeny with request id when Confirm Deny clicked", () => {
             const onDeny = vi.fn();
             render(<PermissionModal {...defaultProps} onDeny={onDeny} />);
 
-            // First click shows the confirm dialog
-            fireEvent.click(screen.getByText("Deny"));
+            // First click shows: confirm dialog
+            fireEvent.click(screen.getByText("拒绝"));
             // Second click confirms
-            fireEvent.click(screen.getByText("Confirm Deny"));
+            fireEvent.click(screen.getByText("确认拒绝"));
 
             expect(onDeny).toHaveBeenCalledWith("req-1", undefined);
         });
@@ -121,8 +121,8 @@ describe("PermissionModal", () => {
             const onClose = vi.fn();
             render(<PermissionModal {...defaultProps} onClose={onClose} />);
 
-            fireEvent.click(screen.getByText("Deny"));
-            fireEvent.click(screen.getByText("Confirm Deny"));
+            fireEvent.click(screen.getByText("拒绝"));
+            fireEvent.click(screen.getByText("确认拒绝"));
 
             expect(onClose).toHaveBeenCalled();
         });
@@ -131,12 +131,12 @@ describe("PermissionModal", () => {
             const onDeny = vi.fn();
             render(<PermissionModal {...defaultProps} onDeny={onDeny} />);
 
-            fireEvent.click(screen.getByText("Deny"));
-            const reasonInput = screen.getByPlaceholderText(/explain why/i);
-            fireEvent.change(reasonInput, { target: { value: "Security concern" } });
-            fireEvent.click(screen.getByText("Confirm Deny"));
+            fireEvent.click(screen.getByText("拒绝"));
+            const reasonInput = screen.getByPlaceholderText(/解释您拒绝此请求的原因/);
+            fireEvent.change(reasonInput, { target: { value: "安全顾虑" } });
+            fireEvent.click(screen.getByText("确认拒绝"));
 
-            expect(onDeny).toHaveBeenCalledWith("req-1", "Security concern");
+            expect(onDeny).toHaveBeenCalledWith("req-1", "安全顾虑");
         });
     });
 
@@ -144,43 +144,43 @@ describe("PermissionModal", () => {
         it("should show always allow link", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            expect(screen.getByText("Always allow this pattern...")).toBeInTheDocument();
+            expect(screen.getByText("始终允许此模式...")).toBeInTheDocument();
         });
 
         it("should show pattern input when link clicked", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            expect(screen.getByLabelText(/Pattern to always allow/)).toBeInTheDocument();
+            expect(screen.getByLabelText(/始终允许的模式/)).toBeInTheDocument();
         });
 
         it("should pre-fill pattern with default for Bash", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            const input = screen.getByLabelText(/Pattern to always allow/) as HTMLInputElement;
+            const input = screen.getByLabelText(/始终允许的模式/) as HTMLInputElement;
             expect(input.value).toBe("npm *");
         });
 
         it("should show Always Allow Pattern button", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            expect(screen.getByText("Always Allow Pattern")).toBeInTheDocument();
+            expect(screen.getByText("始终允许此模式")).toBeInTheDocument();
         });
 
         it("should disable Always Allow Pattern button when pattern is empty", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            const input = screen.getByLabelText(/Pattern to always allow/);
+            const input = screen.getByLabelText(/始终允许的模式/);
             fireEvent.change(input, { target: { value: "" } });
 
-            const button = screen.getByText("Always Allow Pattern");
+            const button = screen.getByText("始终允许此模式");
             expect(button).toBeDisabled();
         });
 
@@ -195,12 +195,12 @@ describe("PermissionModal", () => {
                 />,
             );
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            const input = screen.getByLabelText(/Pattern to always allow/);
+            const input = screen.getByLabelText(/始终允许的模式/);
             fireEvent.change(input, { target: { value: "npm install *" } });
 
-            fireEvent.click(screen.getByText("Always Allow Pattern"));
+            fireEvent.click(screen.getByText("始终允许此模式"));
 
             expect(onAlwaysAllow).toHaveBeenCalledWith("req-1", "npm install *");
             expect(onClose).toHaveBeenCalled();
@@ -209,19 +209,19 @@ describe("PermissionModal", () => {
         it("should show Cancel button in always allow mode", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            expect(screen.getByText("Cancel")).toBeInTheDocument();
+            expect(screen.getByText("取消")).toBeInTheDocument();
         });
 
         it("should hide always allow mode when Cancel clicked", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
-            fireEvent.click(screen.getByText("Cancel"));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
+            fireEvent.click(screen.getByText("取消"));
 
-            expect(screen.queryByLabelText(/Pattern to always allow/)).not.toBeInTheDocument();
-            expect(screen.getByText("Always allow this pattern...")).toBeInTheDocument();
+            expect(screen.queryByLabelText(/始终允许的模式/)).not.toBeInTheDocument();
+            expect(screen.getByText("始终允许此模式...")).toBeInTheDocument();
         });
     });
 
@@ -235,9 +235,9 @@ describe("PermissionModal", () => {
 
             render(<PermissionModal {...defaultProps} request={request} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            const input = screen.getByLabelText(/Pattern to always allow/) as HTMLInputElement;
+            const input = screen.getByLabelText(/始终允许的模式/) as HTMLInputElement;
             expect(input.value).toBe("Read");
         });
 
@@ -250,9 +250,9 @@ describe("PermissionModal", () => {
 
             render(<PermissionModal {...defaultProps} request={request} />);
 
-            fireEvent.click(screen.getByText("Always allow this pattern..."));
+            fireEvent.click(screen.getByText("始终允许此模式..."));
 
-            const input = screen.getByLabelText(/Pattern to always allow/) as HTMLInputElement;
+            const input = screen.getByLabelText(/始终允许的模式/) as HTMLInputElement;
             expect(input.value).toBe("git *");
         });
     });
@@ -272,7 +272,7 @@ describe("PermissionModal", () => {
         it("should handle Bash command requests", () => {
             render(<PermissionModal {...defaultProps} />);
 
-            // Check that the command is displayed somewhere in the modal
+            // Check that command is displayed somewhere in modal
             const codeElements = document.querySelectorAll("code, pre");
             const hasCommand = Array.from(codeElements).some((el) =>
                 el.textContent?.includes("npm install"),

@@ -202,16 +202,6 @@ describe("useAppState", () => {
 
             expect(result.current.settings.yoloMode).toBe(true);
         });
-
-        it("should set thinking intensity", () => {
-            const { result } = renderHook(() => useAppState());
-
-            act(() => {
-                result.current.settingsActions.setThinkingIntensity("think-harder");
-            });
-
-            expect(result.current.settings.thinkingIntensity).toBe("think-harder");
-        });
     });
 
     describe("ui state", () => {

@@ -227,12 +227,17 @@ export const ToolUseCard: React.FC<ToolUseCardProps> = memo(
         }, [diffSections]);
 
         const renderInputValue = (key: string, value: unknown) => {
-            if (isFilePath(key, value)) {
+            const isFilePathResult = isFilePath(key, value);
+            if (isFilePathResult) {
                 const filePath = value as string;
                 return (
                     <span
                         className="text-orange-400 hover:text-orange-300 hover:underline cursor-pointer inline-flex items-center gap-1 font-mono break-all"
-                        onClick={() => handleFileClick(filePath)}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleFileClick(filePath);
+                        }}
                         title={filePath}
                     >
                         <FileText className="w-3 h-3" />
@@ -321,7 +326,11 @@ export const ToolUseCard: React.FC<ToolUseCardProps> = memo(
                                 {filePath && (
                                     <span
                                         className="text-[10px] text-orange-400 hover:underline cursor-pointer font-mono"
-                                        onClick={() => handleFileClick(filePath)}
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            handleFileClick(filePath);
+                                        }}
                                         title={filePath}
                                     >
                                         {formatFilePath(filePath)}

@@ -91,7 +91,6 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
     const [variables, setVariables] = useState<TVariables | undefined>(undefined);
 
     const isMounted = useRef(true);
-    const currentMutationRef = useRef<symbol | null>(null);
     useEffect(() => {
         return () => {
             isMounted.current = false;
@@ -99,11 +98,11 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
     }, []);
 
     /**
-     * Update state safely (only if mounted and mutation is current)
+     * Update state safely (only if mounted)
      */
     const safeSetState = useCallback(
-        (mutationId: symbol, updates: Partial<MutationState<TData, TError>>) => {
-            if (isMounted.current && currentMutationRef.current === mutationId) {
+        (updates: Partial<MutationState<TData, TError>>) => {
+            if (isMounted.current) {
                 setState((prev) => ({ ...prev, ...updates }));
             }
         },
@@ -114,14 +113,14 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
      * Execute the mutation with retry logic
      */
     const executeMutation = useCallback(
-        async (vars: TVariables, mutationId: symbol): Promise<TData> => {
+        async (vars: TVariables): Promise<TData> => {
             let attemptCount = 0;
             let lastError: TError | null = null;
 
             while (true) {
                 attemptCount++;
 
-                safeSetState(mutationId, { attemptCount });
+                safeSetState({ attemptCount });
 
                 try {
                     const result = await mutationFn(vars);
@@ -153,15 +152,12 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
      */
     const mutateAsync = useCallback(
         async (vars: TVariables): Promise<TData> => {
-            const mutationId = Symbol("mutation");
-            currentMutationRef.current = mutationId;
-
             setVariables(vars);
 
             // Set pending state
             const startedAt = Date.now();
             setState({
-                status: "pending",
+                status: "pending" as const,
                 data: null,
                 error: null,
                 isPending: true,
@@ -185,7 +181,7 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
                 const completedAt = Date.now();
 
                 setState({
-                    status: "error",
+                    status: "error" as const,
                     data: null,
                     error,
                     isPending: false,
@@ -198,10 +194,18 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
                 });
 
                 if (onError) {
-                    await onError(error, vars, context);
+                    try {
+                        await onError(error, vars, context);
+                    } catch (onErrorError) {
+                        // Ignore errors from onError callback
+                    }
                 }
                 if (onSettled) {
-                    await onSettled(undefined, error, vars, context);
+                    try {
+                        await onSettled(undefined, error, vars, context);
+                    } catch (onSettledError) {
+                        // Ignore errors from onSettled callback
+                    }
                 }
 
                 throw error;
@@ -209,33 +213,39 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
 
             try {
                 // Execute mutation
-                const data = await executeMutation(vars, mutationId);
+                const data = await executeMutation(vars);
                 const completedAt = Date.now();
 
-                // Only update state if this is still the current mutation
-                if (currentMutationRef.current === mutationId) {
-                    setState((prev) => ({
-                        status: "success",
-                        data,
-                        error: null,
-                        isPending: false,
-                        isSuccess: true,
-                        isError: false,
-                        isIdle: false,
-                        startedAt: prev.startedAt,
-                        completedAt,
-                        attemptCount: prev.attemptCount,
-                    }));
-                }
+                // Update state
+                setState({
+                    status: "success" as const,
+                    data,
+                    error: null,
+                    isPending: false,
+                    isSuccess: true,
+                    isError: false,
+                    isIdle: false,
+                    startedAt,
+                    completedAt,
+                    attemptCount: 0,
+                });
 
                 // Call success handler
                 if (onSuccess) {
-                    await onSuccess(data, vars, context as TContext);
+                    try {
+                        await onSuccess(data, vars, context as TContext);
+                    } catch (onSuccessError) {
+                        // Ignore errors from onSuccess callback
+                    }
                 }
 
                 // Call settled handler
                 if (onSettled) {
-                    await onSettled(data, null, vars, context);
+                    try {
+                        await onSettled(data, null, vars, context);
+                    } catch (onSettledError) {
+                        // Ignore errors from onSettled callback
+                    }
                 }
 
                 return data;
@@ -243,30 +253,37 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
                 const error = err as TError;
                 const completedAt = Date.now();
 
-                // Only update state if this is still the current mutation
-                if (currentMutationRef.current === mutationId) {
-                    setState((prev) => ({
-                        status: "error",
-                        data: null,
-                        error,
-                        isPending: false,
-                        isSuccess: false,
-                        isError: true,
-                        isIdle: false,
-                        startedAt: prev.startedAt,
-                        completedAt,
-                        attemptCount: prev.attemptCount,
-                    }));
-                }
+                // Update state synchronously using direct state update
+                setState(prevState => ({
+                    ...prevState,
+                    status: "error" as const,
+                    data: null,
+                    error,
+                    isPending: false,
+                    isSuccess: false,
+                    isError: true,
+                    isIdle: false,
+                    startedAt,
+                    completedAt,
+                    attemptCount: 0,
+                }));
 
                 // Call error handler
                 if (onError) {
-                    await onError(error, vars, context);
+                    try {
+                        await onError(error, vars, context);
+                    } catch (onErrorError) {
+                        // Ignore errors from onError callback
+                    }
                 }
 
                 // Call settled handler
                 if (onSettled) {
-                    await onSettled(undefined, error, vars, context);
+                    try {
+                        await onSettled(undefined, error, vars, context);
+                    } catch (onSettledError) {
+                        // Ignore errors from onSettled callback
+                    }
                 }
 
                 throw error;
@@ -291,7 +308,6 @@ export function useMutation<TData = unknown, TVariables = void, TError = Error, 
      * Reset mutation state to idle
      */
     const reset = useCallback((): void => {
-        currentMutationRef.current = null;
         setState(getInitialState());
         setVariables(undefined);
     }, []);

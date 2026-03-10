@@ -2,26 +2,26 @@
  * @module hooks/useMessageHandlers
  */
 
-import { useCallback, useMemo, useRef } from "react";
-import { MessageType, ToolExecutionStatus } from "../../shared/constants";
-import type { UsageData } from "../../shared/types/usage";
+import { useMemo, useCallback, useRef } from "react";
 import {
     useChatStore,
-    useMCPStore,
-    usePermissionStore,
     useSettingsStore,
     useUIStore,
+    usePermissionStore,
     useUsageStore,
+    useMCPStore,
 } from "../stores";
+import { MessageType, ToolExecutionStatus } from "../../shared/constants";
 import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
+import type { UsageData } from "../../shared/types/usage";
 import type { ConversationListItem } from "../types/history";
-import type { RestoreStatePayload } from "../utils";
 import {
-    buildChatMessages,
     extractTodosFromInput,
+    buildChatMessages,
     findTodosInLastTurn,
     mapConversationList,
 } from "../utils";
+import type { RestoreStatePayload } from "../utils";
 
 export interface MessageHandlerDeps {
     streamingMessageId: string | null;
@@ -114,10 +114,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     const currentMsg = useChatStore
                         .getState()
                         .messages.find((m) => m.id === streamingMessageId);
-                    const currentContent =
-                        currentMsg && "content" in currentMsg
-                            ? (currentMsg as { content: string }).content
-                            : "";
+                    const currentContent = currentMsg && "content" in currentMsg
+                        ? (currentMsg as { content: string }).content
+                        : "";
                     useChatStore.getState().updateMessage(streamingMessageId, {
                         content: currentContent + data.text,
                     });
@@ -175,6 +174,7 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     startLine?: number;
                     startLines?: number[];
                 };
+
                 finalizeStreamingMessage();
                 if (data.toolName === "TodoWrite") {
                     const nextTodos = extractTodosFromInput(data.rawInput);
@@ -328,6 +328,15 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     suggestions: unknown[];
                 };
                 finalizeStreamingMessage();
+
+                // Handle AskUserQuestion tool specially - open question modal instead
+                if (data.toolName === "AskUserQuestion") {
+                    const input = data.input as { questions?: Array<{ header: string; question: string; options: Array<{ label: string; description?: string }>; multiSelect?: boolean }> };
+                    const questions = input.questions || [];
+                    openModal("question", { questions, requestId: data.requestId });
+                    return;
+                }
+
                 const request: PermissionRequest = {
                     requestId: data.requestId,
                     toolUseId: data.toolUseId,
@@ -353,8 +362,25 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 } else {
                     stopRequestTiming();
                 }
-                if (!data.isProcessing) {
+                                if (!data.isProcessing) {
                     setStreamingMessageId(null);
+                    
+                    // Fix: Ensure all in_progress tasks are marked as completed when processing ends
+                    // This prevents the bug where the last task appears stuck in "in_progress" state
+                    const currentTodos = useChatStore.getState().todos;
+                    const hasInProgress = currentTodos.some((t) => t.status === "in_progress");
+                    
+                    if (hasInProgress) {
+                        const updatedTodos = currentTodos.map((todo) =>
+                            todo.status === "in_progress"
+                                ? { ...todo, status: "completed" as const }
+                                : todo
+                        );
+                        setTodos(updatedTodos);
+                        // Mark that we've updated todos to prevent clearTodos from removing them
+                        didUpdateTodosRef.current = true;
+                    }
+                    
                     if (!didUpdateTodosRef.current) {
                         clearTodos();
                     }
@@ -525,18 +551,6 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // Import servers (only adds new ones, doesn't duplicate)
                 mcpStore.importServers(serverConfigs);
-            },
-
-            executeCommand: (msg: unknown) => {
-                const data = msg as { command: string; args?: unknown[] };
-                // 使用VSCode API执行命令
-                if (typeof window !== 'undefined' && window.vscode) {
-                    window.vscode.postMessage({
-                        type: 'executeCommand',
-                        command: data.command,
-                        args: data.args
-                    });
-                }
             },
         };
 

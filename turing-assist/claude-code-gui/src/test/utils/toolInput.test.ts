@@ -346,6 +346,43 @@ describe("toolInput utils", () => {
             );
             expect(getToolSummary("CustomTool", { name: "Custom name" })).toBe("Custom name");
         });
+
+        it("should use description for execute_command if available", () => {
+            expect(
+                getToolSummary("execute_command", {
+                    command: "npm install",
+                    description: "Install dependencies",
+                }),
+            ).toBe("Install dependencies");
+        });
+
+        it("should use first line of command for execute_command without description", () => {
+            expect(getToolSummary("execute_command", { command: "npm install" })).toBe(
+                "npm install",
+            );
+        });
+
+        it("should handle multiline command for execute_command", () => {
+            expect(
+                getToolSummary("execute_command", {
+                    command: "npm install\nnpm run build",
+                }),
+            ).toBe("npm install");
+        });
+
+        it("should handle empty command for execute_command", () => {
+            expect(getToolSummary("execute_command", { command: "" })).toBe("");
+        });
+
+        it("should handle undefined command for execute_command", () => {
+            expect(getToolSummary("execute_command", {} as any)).toBe("");
+        });
+
+        it("should truncate long execute_command command", () => {
+            const longCommand = "npm install " + "a".repeat(100);
+            const result = getToolSummary("execute_command", { command: longCommand }, 20);
+            expect(result.length).toBeLessThanOrEqual(20);
+        });
     });
 
     describe("isDestructiveOperation", () => {

@@ -47,7 +47,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                     Start a conversation
                 </h2>
                 <p className="text-sm text-[var(--vscode-descriptionForeground)] max-w-md">
-                    Ask Claude anything about your code, get help with debugging, or request code
+                    Ask AI anything about your code, get help with debugging, or request code
                     generation. Use slash commands for quick actions.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2 mt-6">
@@ -100,7 +100,7 @@ export const MessageList: React.FC<MessageListProps> = ({
                         />
                     </div>
                     <span className="text-sm text-[var(--vscode-descriptionForeground)]">
-                        Claude is thinking...
+                        AI is thinking...
                     </span>
                 </div>
             )}

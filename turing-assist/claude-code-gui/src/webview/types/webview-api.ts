@@ -52,12 +52,12 @@ export type ExtensionToWebviewMessageType =
     | "conversationDeleted"
     | "mcpServers"
     | "usageData"
-    | "skillsData"
-    | "skillUploaded"
-    | "skillError"
-    | "skillDeleted"
-    | "skillToggled"
-    | "builtInSkillsSynced";
+    // OpenCode messages
+    | "opencode.sessionCreated"
+    | "opencode.sessionStopped"
+    | "opencode.connected"
+    | "opencode.error"
+    | "sessionModeChanged";
 
 /**
  * Union type of all extension to webview messages
@@ -85,11 +85,12 @@ export type ExtensionToWebviewMessage =
     | RestoreStateMessage
     | ConversationListMessage
     | ConversationDeletedMessage
-    | SkillsDataMessage
-    | SkillUploadedMessage
-    | SkillErrorMessage
-    | SkillDeletedMessage
-    | SkillToggledMessage;
+    // OpenCode messages
+    | OpenCodeSessionCreatedMessage
+    | OpenCodeSessionStoppedMessage
+    | OpenCodeConnectedMessage
+    | OpenCodeErrorMessage
+    | SessionModeChangedMessage;
 
 /**
  * Base interface for extension to webview messages
@@ -366,13 +367,15 @@ export interface RestoreStateMessage extends BaseExtensionMessage {
 /**
  * Conversation summary from the extension
  */
-export interface ConversationListItem {
+export type ConversationListItem = {
     filename: string;
-    timestamp: string;
+    title: string;
     preview: string;
     messageCount: number;
+    updatedAt: number;
     sessionId?: string;
     totalCost?: number;
+    tags?: string[];
 }
 
 /**
@@ -392,85 +395,57 @@ export interface ConversationDeletedMessage extends BaseExtensionMessage {
     filename: string;
 }
 
-/**
- * Skill metadata extracted from SKILL.md
- */
-export interface SkillMetadata {
-    /** Unique skill identifier (directory name) */
-    id: string;
-    /** Display name */
-    name: string;
-    /** Skill description */
-    description?: string;
-    /** Author information */
-    author?: string;
-    /** Skill version */
-    version?: string;
-    /** Skill category/tag */
-    category?: string;
-    /** Required tools or dependencies */
-    requires?: string[];
-    /** Keywords for matching */
-    keywords?: string[];
-}
+// ============================================================================
+// OpenCode Messages
+// ============================================================================
 
 /**
- * Skill configuration
+ * OpenCode session created message
  */
-export interface SkillConfig {
-    /** Skill metadata */
-    metadata: SkillMetadata;
-    /** Whether the skill is enabled */
-    enabled: boolean;
-    /** Error message if in error state */
+export interface OpenCodeSessionCreatedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionCreated";
+    /** Session ID if successful, null if failed */
+    sessionId: string | null;
+    /** Working directory */
+    directory: string;
+    /** Error message if failed */
     error?: string;
-    /** File size in bytes */
-    fileSize?: number;
-    /** Upload timestamp */
-    uploadedAt?: number;
 }
 
 /**
- * Skills data message - sends all skills data
+ * OpenCode session stopped message
  */
-export interface SkillsDataMessage extends BaseExtensionMessage {
-    type: "skillsData";
-    skills: SkillConfig[];
+export interface OpenCodeSessionStoppedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionStopped";
+    /** Session ID */
+    sessionId: string;
 }
 
 /**
- * Skill uploaded message - sent after successful skill upload
+ * OpenCode connected message
  */
-export interface SkillUploadedMessage extends BaseExtensionMessage {
-    type: "skillUploaded";
-    skill: SkillConfig;
+export interface OpenCodeConnectedMessage extends BaseExtensionMessage {
+    type: "opencode.connected";
+    /** Server URL */
+    url: string;
 }
 
 /**
- * Skill error message - sent when a skill operation fails
+ * OpenCode error message
  */
-export interface SkillErrorMessage extends BaseExtensionMessage {
-    type: "skillError";
+export interface OpenCodeErrorMessage extends BaseExtensionMessage {
+    type: "opencode.error";
+    /** Error message */
     error: string;
-    id?: string;
 }
 
 /**
- * Skill deleted message - sent after successful skill deletion
+ * Session mode changed message
  */
-export interface SkillDeletedMessage extends BaseExtensionMessage {
-    type: "skillDeleted";
-    id: string;
-}
-
-/**
- * Skill toggled message - sent after successful skill enable/disable
- */
-export interface SkillToggledMessage extends BaseExtensionMessage {
-    type: "skillToggled";
-    id: string;
-    enabled: boolean;
-    skill: SkillConfig;
+export interface SessionModeChangedMessage extends BaseExtensionMessage {
+    type: "sessionModeChanged";
+    /** New mode */
+    mode: "claude-code" | "opencode";
 }
 
 // ============================================================================
@@ -511,13 +486,13 @@ export type WebviewToExtensionMessageType =
     | "loadMCPServers"
     | "saveMCPServer"
     | "deleteMCPServer"
-    | "toggleMCPServer"
     | "revertFile"
-    | "loadSkills"
-    | "uploadSkill"
-    | "toggleSkill"
-    | "deleteSkill"
-    | "resetBuiltInSkills";
+    | "questionResponse"
+    | "fileMentionRequest"
+    | "fileListRequest"
+    | "fileContentRequest"
+    | "opencode.saveConfig"
+    | "opencode.testConnection";
 
 /**
  * Union type of all webview to extension messages
@@ -526,6 +501,7 @@ export type WebviewToExtensionMessage =
     | SendMessageRequest
     | StopGenerationRequest
     | PermissionResponseRequest
+    | QuestionResponseRequest
     | OpenFileRequest
     | OpenDiffRequest
     | OpenMarkdownPreviewRequest
@@ -553,13 +529,12 @@ export type WebviewToExtensionMessage =
     | LoadMCPServersRequest
     | SaveMCPServerRequest
     | DeleteMCPServerRequest
-    | ToggleMCPServerRequest
+    | OpenCodeSaveConfigRequest
+    | OpenCodeTestConnectionRequest
     | RevertFileRequest
-    | LoadSkillsRequest
-    | UploadSkillRequest
-    | ToggleSkillRequest
-    | DeleteSkillRequest
-    | ResetBuiltInSkillsRequest;
+    | FileListRequest
+    | FileMentionRequest
+    | FileContentRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -577,6 +552,8 @@ export interface SendMessageRequest extends BaseWebviewMessage {
     message: string;
     /** Optional plan mode toggle */
     planMode?: boolean;
+    /** Optional YOLO mode toggle */
+    yoloMode?: boolean;
     /** Optional thinking mode toggle */
     thinkingMode?: boolean;
     /** Optional file attachments */
@@ -603,10 +580,27 @@ export interface PermissionResponseRequest extends BaseWebviewMessage {
     requestId: string;
     /** Permission decision */
     decision: PermissionDecision;
+    /** Whether this is an 'Always Allow' decision that should be persisted */
+    alwaysAllow?: boolean;
+    /** Custom pattern for always allow (e.g., "npm *") */
+    pattern?: string;
     /** Tool name (for permission persistence) */
     toolName?: string;
     /** Tool input (for permission persistence) */
     input?: unknown;
+}
+
+/**
+ * Question response request - responds to AskUserQuestion tool
+ */
+export interface QuestionResponseRequest extends BaseWebviewMessage {
+    type: "questionResponse";
+    /** Request ID being responded to */
+    requestId: string;
+    /** Whether the user denied the question */
+    denied?: boolean;
+    /** Selected options from the question */
+    selectedOptions?: string[];
 }
 
 /**
@@ -767,7 +761,6 @@ export interface SaveMCPServerRequest extends BaseWebviewMessage {
         cwd?: string;
         url?: string;
         headers?: Record<string, string>;
-        enabled?: boolean;
     };
 }
 
@@ -778,15 +771,6 @@ export interface DeleteMCPServerRequest extends BaseWebviewMessage {
     type: "deleteMCPServer";
     /** Server name to delete */
     name: string;
-}
-
-/**
- * Toggle MCP server request - toggles server enabled status
- */
-export interface ToggleMCPServerRequest extends BaseWebviewMessage {
-    type: "toggleMCPServer";
-    serverId: string;
-    enabled: boolean;
 }
 
 /**
@@ -873,51 +857,6 @@ export interface RevertFileRequest extends BaseWebviewMessage {
     filePath: string;
     /** Original content to restore */
     oldContent: string;
-}
-
-/**
- * Load skills request - loads all configured skills
- */
-export interface LoadSkillsRequest extends BaseWebviewMessage {
-    type: "loadSkills";
-}
-
-/**
- * Upload skill request - uploads a new skill package
- */
-export interface UploadSkillRequest extends BaseWebviewMessage {
-    type: "uploadSkill";
-    /** Original file name */
-    fileName: string;
-    /** Base64 encoded zip file data */
-    fileData: string;
-}
-
-/**
- * Toggle skill request - enables or disables a skill
- */
-export interface ToggleSkillRequest extends BaseWebviewMessage {
-    type: "toggleSkill";
-    /** Skill ID to toggle */
-    id: string;
-    /** New enabled state */
-    enabled: boolean;
-}
-
-/**
- * Delete skill request - deletes a skill
- */
-export interface DeleteSkillRequest extends BaseWebviewMessage {
-    type: "deleteSkill";
-    /** Skill ID to delete */
-    id: string;
-}
-
-/**
- * Reset built-in skills request - force updates all built-in skills
- */
-export interface ResetBuiltInSkillsRequest extends BaseWebviewMessage {
-    type: "resetBuiltInSkills";
 }
 
 // ============================================================================
@@ -1034,4 +973,77 @@ export function isWebviewMessageOfType<T extends WebviewToExtensionMessageType>(
     type: T,
 ): message is Extract<WebviewToExtensionMessage, { type: T }> {
     return message.type === type;
+}
+
+/**
+ * File list request - get file list for @ mention
+ */
+export interface FileListRequest extends BaseWebviewMessage {
+    type: "fileListRequest";
+    query: string;
+}
+
+ /**
+ * * File mention request - get file content for @mention
+ */
+ export interface FileMentionRequest extends BaseWebviewMessage {
+    type: "fileMentionRequest";
+    /** The file path */
+    path?: string;
+    /** File name */
+    name?: string;
+}
+
+/**
+ * File content request - read file content for @mention
+ */
+export interface FileContentRequest extends BaseWebviewMessage {
+    type: "fileContentRequest";
+    /** File paths to read */
+    filePaths: string[];
+}
+
+/**
+ * File content response - result of reading files
+ */
+export interface FileContentResponse {
+    type: "fileContentResponse";
+    /** Results array */
+    results: Array<{
+        path: string;
+        content: string;
+        error?: string;
+    }>;
+    /** Error message if any */
+    error?: string;
+}
+
+/**
+ * OpenCode save config request - saves OpenCode configuration
+ */
+export interface OpenCodeSaveConfigRequest extends BaseWebviewMessage {
+    type: "opencode.saveConfig";
+    /** Server URL */
+    serverUrl?: string;
+    /** Default model */
+    defaultModel?: string;
+    /** Auto connect flag */
+    autoConnect?: boolean;
+    /** Timeout in milliseconds */
+    timeout?: number;
+}
+
+/**
+ * OpenCode test connection request - tests OpenCode server connection
+ */
+export interface OpenCodeTestConnectionRequest extends BaseWebviewMessage {
+    type: "opencode.testConnection";
+    /** Server URL to test */
+    serverUrl?: string;
+    /** Default model */
+    defaultModel?: string;
+    /** Auto connect flag */
+    autoConnect?: boolean;
+    /** Timeout in milliseconds */
+    timeout?: number;
 }

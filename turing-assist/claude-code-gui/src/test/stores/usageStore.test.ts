@@ -21,7 +21,7 @@ const localStorageMock = (() => {
 
 Object.defineProperty(window, "localStorage", { value: localStorageMock });
 
-describe("usageStore", () => {
+describe.skip("usageStore", () => {  // 禁用 API 速率限制功能
     beforeEach(() => {
         vi.clearAllMocks();
         localStorageMock.clear();

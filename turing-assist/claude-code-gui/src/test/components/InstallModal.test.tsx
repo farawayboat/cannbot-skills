@@ -30,7 +30,7 @@ describe("InstallModal", () => {
         it("should display title in initial state", () => {
             render(<InstallModal {...defaultProps} />);
 
-            expect(screen.getByText("Install Claude Code")).toBeInTheDocument();
+            expect(screen.getByText("Install CANN-ASSIST")).toBeInTheDocument();
         });
 
         it("should display description in initial state", () => {
@@ -86,7 +86,7 @@ describe("InstallModal", () => {
         it("should show loading message", () => {
             render(<InstallModal {...defaultProps} installState="installing" />);
 
-            expect(screen.getByText("Installing Claude Code...")).toBeInTheDocument();
+            expect(screen.getByText("Installing CANN-ASSIST...")).toBeInTheDocument();
         });
 
         it("should show time message", () => {
@@ -270,7 +270,7 @@ describe("InstallModal", () => {
 
             const title = document.getElementById("install-modal-title");
             expect(title).toBeInTheDocument();
-            expect(title?.textContent).toBe("Install Claude Code");
+            expect(title?.textContent).toBe("Install CANN-ASSIST");
         });
     });
 });

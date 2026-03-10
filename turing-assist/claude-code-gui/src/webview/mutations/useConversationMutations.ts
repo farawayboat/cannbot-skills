@@ -41,7 +41,7 @@ export function useSaveConversation(): MutationResult<string, SaveConversationVa
 
     return useMutation<string, SaveConversationVariables, Error>({
         mutationFn: async (variables) => {
-            const id = saveConversation(variables.messages as ChatMessage[], variables.title);
+            const id = await saveConversation(variables.messages as ChatMessage[], variables.title);
             return id;
         },
         onSuccess: (id) => {
@@ -77,7 +77,9 @@ export function useUpdateConversation(): MutationResult<void, UpdateConversation
     const conversations = useConversationStore((state) => state.conversations);
 
     return useOptimisticMutation<void, UpdateConversationVariables, ConversationSummary[]>({
-        mutationFn: async () => {},
+        mutationFn: async () => {
+            return Promise.resolve();
+        },
         getSnapshot: () => [...conversations],
         optimisticUpdate: (variables) => {
             if (variables.messages) {
@@ -119,7 +121,9 @@ export function useDeleteConversation(): MutationResult<void, DeleteConversation
     const conversations = useConversationStore((state) => state.conversations);
 
     return useOptimisticMutation<void, DeleteConversationVariables, ConversationSummary[]>({
-        mutationFn: async () => {},
+        mutationFn: async () => {
+            return Promise.resolve();
+        },
         getSnapshot: () => [...conversations],
         optimisticUpdate: (variables) => {
             deleteConversation(variables.id);
@@ -206,7 +210,7 @@ export function useImportConversation(): MutationResult<
 
     return useMutation<string | null, ImportConversationVariables, Error>({
         mutationFn: async (variables) => {
-            const id = importConversation(variables.json);
+            const id = await importConversation(variables.json);
             if (!id) {
                 throw new Error("Failed to import conversation: invalid JSON");
             }
@@ -246,15 +250,15 @@ interface ExportConversationVariables {
  * ```
  */
 export function useExportConversation(): MutationResult<
-    string,
+    string | null,
     ExportConversationVariables,
     Error
 > {
     const exportConversation = useConversationStore((state) => state.exportConversation);
 
-    return useMutation<string, ExportConversationVariables, Error>({
+    return useMutation<string | null, ExportConversationVariables, Error>({
         mutationFn: async (variables) => {
-            const json = exportConversation(variables.id);
+            const json = await exportConversation(variables.id);
             if (!json) {
                 throw new Error("Conversation not found");
             }
@@ -293,7 +297,9 @@ export function useUpdateConversationTitle(): MutationResult<void, UpdateTitleVa
     const conversations = useConversationStore((state) => state.conversations);
 
     return useOptimisticMutation<void, UpdateTitleVariables, ConversationSummary[]>({
-        mutationFn: async () => {},
+        mutationFn: async () => {
+            return Promise.resolve();
+        },
         getSnapshot: () => [...conversations],
         optimisticUpdate: (variables) => {
             updateTitle(variables.id, variables.title);
@@ -328,7 +334,9 @@ export function useAddConversationTag(): MutationResult<void, AddTagVariables, E
     const conversations = useConversationStore((state) => state.conversations);
 
     return useOptimisticMutation<void, AddTagVariables, ConversationSummary[]>({
-        mutationFn: async () => {},
+        mutationFn: async () => {
+            return Promise.resolve();
+        },
         getSnapshot: () => [...conversations],
         optimisticUpdate: (variables) => {
             addTag(variables.id, variables.tag);
@@ -363,7 +371,9 @@ export function useRemoveConversationTag(): MutationResult<void, RemoveTagVariab
     const conversations = useConversationStore((state) => state.conversations);
 
     return useOptimisticMutation<void, RemoveTagVariables, ConversationSummary[]>({
-        mutationFn: async () => {},
+        mutationFn: async () => {
+            return Promise.resolve();
+        },
         getSnapshot: () => [...conversations],
         optimisticUpdate: (variables) => {
             removeTag(variables.id, variables.tag);

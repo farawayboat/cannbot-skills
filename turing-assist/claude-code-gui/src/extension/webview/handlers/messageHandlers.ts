@@ -7,9 +7,12 @@
  * @module webview/handlers/messageHandlers
  */
 
-import * as path from "path";
 import * as vscode from "vscode";
-import type { MessageHandlerContext, MessageHandlerMap, WebviewMessage } from "./types";
+import * as path from "path";
+import * as crypto from "crypto";
+import type { WebviewMessage, MessageHandlerContext, MessageHandlerMap } from "./types";
+import { FileMentionService } from "../../services/FileMentionService";
+import { opencodeMessageHandlers } from "./opencodeHandlers";
 
 // ============================================================================
 // Session Handlers
@@ -28,35 +31,11 @@ const handleSendMessage = async (
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     const cwd = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
 
-    // 先检查 cann-assist 的登录状态
-    const isLoggedIn = await context.claudeService.checkCannAssistLoginStatus();
-    if (!isLoggedIn) {
-        console.log("[MessageHandler] User not logged in, redirecting to login page");
-        
-        // 直接跳转到 cann-assist 登录页面
-        await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
-        
-        // 隐藏 claude-code-gui 页面
-        await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-        
-        // 显示提示信息
-        vscode.window.showInformationMessage("请先登录 CANN-ASSIST 才能使用 Claude Code GUI");
-        
-        // 直接设置 UI 状态为非处理状态，不触发进程结束事件
-        context.postMessage({ type: "setProcessing", isProcessing: false });
-        context.postMessage({ type: "clearLoading" });
-        
-        return;
-    }
-
     // Build message with thinking mode prefix if enabled
     let actualMessage = text;
     const thinkingMode = message.thinkingMode as boolean | undefined;
     if (thinkingMode) {
-        const config = vscode.workspace.getConfiguration("claudeCodeGui");
-        const intensity = config.get<string>("thinking.intensity", "think");
-        const thinkingPrefix = getThinkingPrefix(intensity);
-        actualMessage = thinkingPrefix + " THROUGH THIS STEP BY STEP: \n" + text;
+        actualMessage = "ULTRATHINK THROUGH THIS STEP BY STEP: \n" + text;
     }
 
     const state = context.getState();
@@ -66,17 +45,34 @@ const handleSendMessage = async (
         hasOpenOutput: false,
     });
 
+    // Ensure session ID is set before saving message
+    // This prevents messages from being saved to a temporary session
+    if (!context.claudeService.sessionId) {
+        const newSessionId = crypto.randomUUID();
+        context.claudeService.setSessionId(newSessionId);
+        context.claudeService.setIsNewSession(true);
+        console.log("[MessageHandler] Generated new session ID before saving message:", newSessionId);
+    }
+
     // Save user input in conversation history
     context.sendAndSaveMessage({ type: "userInput", data: text });
 
     // Set processing state
     context.postMessage({ type: "setProcessing", isProcessing: true });
-    context.postMessage({ type: "loading", message: "Claude is working..." });
+    context.postMessage({ type: "loading", message: "CANNBot正在处理中..." });
 
-    // Get configuration
+    // Get configuration and message options
     const config = vscode.workspace.getConfiguration("claudeCodeGui");
-    const yoloMode = config.get<boolean>("permissions.yoloMode", false);
+    const yoloMode = message.yoloMode as boolean | undefined;
     const planMode = message.planMode as boolean | undefined;
+
+    console.log("[MessageHandler] YOLO mode switch status:", {
+        fromMessage: message.yoloMode,
+        resolvedValue: yoloMode,
+        isYOLOEnabled: yoloMode === true,
+        planMode: planMode,
+        model: state.selectedModel || undefined,
+    });
 
     console.log("[MessageHandler] Sending message with options:", {
         planMode,
@@ -84,15 +80,24 @@ const handleSendMessage = async (
         model: state.selectedModel || undefined,
     });
 
-    const mcpConfigPath = await context.mcpService.getFilteredConfigPath();
+    // Get attachments from message
+    const attachments = message.attachments as Array<{
+        type: "file" | "image";
+        name: string;
+        size: number;
+        dataUrl?: string;
+    }> | undefined;
 
-    // Send message to Claude
+    console.log("[MessageHandler] Attachments:", attachments?.length || 0);
+
+    // Send message to Claude with attachments
     await context.claudeService.sendMessage(actualMessage, {
         cwd,
         planMode,
         yoloMode,
         model: state.selectedModel || undefined,
-        mcpConfigPath,
+        mcpConfigPath: context.mcpService.getConfigPath(),
+        attachments,
     });
 };
 
@@ -107,9 +112,27 @@ const handleStopGeneration = async (
     _message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
+    console.log("[MessageHandler] === STOP GENERATION REQUEST RECEIVED ===");
+    console.log("[MessageHandler] Current session state:", context.getState());
     // Save the conversation before stopping (so interrupted conversations are preserved)
     await context.saveConversation();
+    console.log("[MessageHandler] Conversation saved, calling claudeService.stopProcess()");
     await context.claudeService.stopProcess();
+
+    // Clear processing state to update frontend UI
+    console.log("[MessageHandler] Clearing processing state and updating frontend");
+    context.postMessage({ type: "setProcessing", isProcessing: false });
+    context.postMessage({ type: "loading", message: "" });
+    context.postMessage({ type: "clearLoading" });
+
+    // Persist and update state for window focus recovery
+    await context.extensionContext.workspaceState.update("claude.webviewState", {
+        isProcessing: false,
+    });
+    context.setState({ isProcessing: false });
+
+    console.log("[MessageHandler] === STOP GENERATION COMPLETED ===");
+
 };
 
 const handleClearConversation = async (
@@ -185,21 +208,22 @@ const handleRequestState = (_message: WebviewMessage, context: MessageHandlerCon
         state: restoreState,
     });
 
-    const usageData = context.usageService.currentUsage;
-    if (usageData) {
-        context.postMessage({
-            type: "usageData",
-            data: usageData,
-        });
-    } else {
-        const usageError = context.usageService.lastError;
-        if (usageError) {
-            context.postMessage({
-                type: "usageError",
-                error: usageError,
-            });
-        }
-    }
+    // Usage service disabled - API rate limit feature temporarily disabled
+    // const usageData = context.usageService.currentUsage;
+    // if (usageData) {
+    //     context.postMessage({
+    //         type: "usageData",
+    //         data: usageData,
+    //     });
+    // } else {
+    //     const usageError = context.usageService.lastError;
+    //     if (usageError) {
+    //         context.postMessage({
+    //             type: "usageError",
+    //             error: usageError,
+    //         });
+    //     }
+    // }
 };
 
 const handleSaveState = async (
@@ -274,25 +298,44 @@ const handlePermissionResponse = async (
     context: MessageHandlerContext,
 ): Promise<void> => {
     const requestId = (message.requestId ?? message.id) as string | undefined;
-    const decision =
-        (message.decision as string) ??
-        (message.approved ? (message.alwaysAllow ? "allow_always" : "allow") : "deny");
+    const decision = (message.decision as string) ?? "deny";
     const approved = decision !== "deny";
-    const alwaysAllow = decision === "allow_always";
+    // Check for alwaysAllow flag in the message
+    const alwaysAllow = (message.alwaysAllow as boolean) ?? false;
+    // Get custom pattern if provided
+    const pattern = (message.pattern as string) ?? undefined;
 
     const pendingRequest = requestId
         ? context.claudeService.getPendingPermissionRequest(requestId)
         : undefined;
 
     if (requestId) {
-        await context.claudeService.sendPermissionResponse(requestId, approved, alwaysAllow);
+        context.claudeService.sendPermissionResponse(requestId, approved, alwaysAllow);
     }
 
     if (alwaysAllow && pendingRequest) {
         await context.permissionService.savePermission(
             pendingRequest.toolName,
             pendingRequest.input,
+            pattern,
         );
+    }
+};
+
+const handleQuestionResponse = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const requestId = (message.requestId ?? message.id) as string | undefined;
+    const denied = (message.denied as boolean) ?? false;
+    const selectedOptions = (message.selectedOptions as string[]) || [];
+
+    if (requestId) {
+        if (denied) {
+            context.claudeService.sendPermissionResponse(requestId, false);
+        } else {
+            context.claudeService.sendPermissionResponse(requestId, true, false, selectedOptions);
+        }
     }
 };
 
@@ -373,188 +416,6 @@ const handleDeleteMCPServer = async (
     await context.loadMCPServers();
 };
 
-const handleToggleMCPServer = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const serverId = message.serverId as string | undefined;
-    const enabled = message.enabled as boolean | undefined;
-    if (serverId === undefined || enabled === undefined) {
-        return;
-    }
-
-    await context.mcpService.updateServer(serverId, { enabled });
-    await context.loadMCPServers();
-};
-
-// ============================================================================
-// Skills Handlers
-// ============================================================================
-
-const handleLoadSkills = async (
-    _message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    await context.loadSkills();
-};
-
-const handleUploadSkill = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const fileName = message.fileName as string | undefined;
-    const fileData = message.fileData as string | undefined;
-
-    if (!fileName || !fileData) {
-        context.postMessage({
-            type: "skillError",
-            error: "Invalid upload request: missing file data",
-        });
-        return;
-    }
-
-    try {
-        const skill = await context.uploadSkill(fileName, fileData);
-        context.postMessage({
-            type: "skillUploaded",
-            skill,
-        });
-        await context.loadSkills();
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to upload skill",
-        });
-    }
-};
-
-const handleToggleSkill = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const id = message.id as string | undefined;
-    const enabled = message.enabled as boolean | undefined;
-
-    if (id === undefined || enabled === undefined) {
-        return;
-    }
-
-    try {
-        const skill = await context.toggleSkill(id, enabled);
-        context.postMessage({
-            type: "skillToggled",
-            id,
-            enabled,
-            skill,
-        });
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to toggle skill",
-            id,
-        });
-    }
-};
-
-const handleDeleteSkill = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const id = message.id as string | undefined;
-
-    if (!id) {
-        return;
-    }
-
-    try {
-        await context.deleteSkill(id);
-        // Send success message - don't reload all skills, just notify deletion
-        context.postMessage({
-            type: "skillDeleted",
-            id,
-        });
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to delete skill",
-            id,
-        });
-    }
-};
-
-const handleGetSkillContent = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const id = message.id as string | undefined;
-
-    if (!id) {
-        return;
-    }
-
-    try {
-        const content = await context.getSkillContent(id);
-        context.postMessage({
-            type: "skillContentLoaded",
-            content,
-        });
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to load skill content",
-            id,
-        });
-    }
-};
-
-const handleUpdateSkill = async (
-    message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    const { id, name, description, content } = message as unknown as {
-        id: string;
-        name: string;
-        description: string;
-        content: string;
-    };
-
-    if (!id || !name || !content) {
-        context.postMessage({
-            type: "skillError",
-            error: "Missing required fields for updating skill",
-        });
-        return;
-    }
-
-    try {
-        const skill = await context.updateSkill(id, name, description, content);
-        context.postMessage({
-            type: "skillUpdated",
-            skill,
-        });
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to update skill",
-            id,
-        });
-    }
-};
-
-const handleResetBuiltInSkills = async (
-    _message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    try {
-        await context.resetBuiltInSkills();
-    } catch (error) {
-        context.postMessage({
-            type: "skillError",
-            error: error instanceof Error ? error.message : "Failed to reset built-in skills",
-        });
-    }
-};
-
 // ============================================================================
 // Utility Handlers
 // ============================================================================
@@ -626,12 +487,12 @@ const handleGetClipboardText = async (
     await context.getClipboardText();
 };
 
-const handleRefreshUsage = async (
-    _message: WebviewMessage,
-    context: MessageHandlerContext,
-): Promise<void> => {
-    await context.refreshUsage();
-};
+// const handleRefreshUsage = async (  // 禁用 API 速率限制功能
+//     _message: WebviewMessage,
+//     context: MessageHandlerContext,
+// ): Promise<void> => {
+//     await context.refreshUsage();
+// };
 
 const handleRevertFile = async (
     message: WebviewMessage,
@@ -667,41 +528,220 @@ const handleRevertFile = async (
     }
 };
 
-const handleExecuteCommand = async (
+// ============================================================================
+// New Conversation API Handlers for Unified Storage
+// ============================================================================
+
+const handleLoadConversationApi = async (
     message: WebviewMessage,
-    _context: MessageHandlerContext,
+    context: MessageHandlerContext,
 ): Promise<void> => {
-    const command = message.command as string | undefined;
-    const args = message.args as unknown[] | undefined;
-    
-    if (!command) {
+    const id = message.id as string;
+    if (!id) {
+        context.postMessage({ type: "conversationLoaded", conversation: null });
         return;
     }
-    
+
     try {
-        await vscode.commands.executeCommand(command, ...(args || []));
+        // Load conversation from ConversationService
+        const conversationIndex = context.conversationService.getConversationIndex();
+        const entry = conversationIndex.find((e) => e.filename === id);
+
+        if (entry) {
+            const conversation = context.conversationService.loadConversation(entry.filename);
+            if (conversation) {
+                // Convert to frontend format
+                const frontendConversation = {
+                    summary: {
+                        id: entry.filename,
+                        title: `Conversation ${entry.filename}`,
+                        preview: entry.firstUserMessage.substring(0, 100),
+                        createdAt: new Date(entry.startTime).getTime(),
+                        updatedAt: new Date(entry.endTime).getTime(),
+                        messageCount: entry.messageCount,
+                        sessionId: entry.sessionId,
+                    },
+                    messages: conversation.messages.map((msg) => ({
+                        id: msg.timestamp || Date.now().toString(),
+                        role: msg.type === "userInput" ? "user" : "assistant",
+                        content: msg.type === "userInput" ? msg.data : (msg.text ?? msg.data),
+                        timestamp: msg.timestamp,
+                    })),
+                };
+
+                context.postMessage({
+                    type: "conversationLoaded",
+                    conversation: frontendConversation,
+                });
+                return;
+            }
+        }
+
+        context.postMessage({ type: "conversationLoaded", conversation: null });
     } catch (error) {
-        console.error(`Failed to execute command ${command}:`, error);
-        vscode.window.showErrorMessage(`Failed to execute command: ${error instanceof Error ? error.message : String(error)}`);
+        console.error("Error loading conversation:", error);
+        context.postMessage({ type: "conversationLoaded", conversation: null });
+    }
+};
+
+const handleSaveConversationApi = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const messages = message.messages as any[];
+    const title = message.title as string | undefined;
+
+    try {
+        // Save conversation using ConversationService
+        // For now, we'll use the existing save mechanism
+        // In a full implementation, this would create a new conversation
+
+        // Create a temporary conversation ID
+        const id = `temp-${Date.now()}`;
+
+        // Add messages to current conversation
+        for (const msg of messages) {
+            if (msg.role === "user") {
+                context.sendAndSaveMessage({ type: "userInput", data: msg.content });
+            } else {
+                context.sendAndSaveMessage({ type: "output", text: msg.content });
+            }
+        }
+
+        context.postMessage({ type: "conversationSaved", id });
+    } catch (error) {
+        console.error("Error saving conversation:", error);
+        context.postMessage({ type: "conversationSaved", id: null });
+    }
+};
+
+const handleUpdateConversationApi = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const id = message.id as string;
+    const messages = message.messages as any[];
+    const title = message.title as string | undefined;
+
+    try {
+        // Update conversation using ConversationService
+        // This is a simplified implementation
+        context.postMessage({ type: "conversationUpdated" });
+    } catch (error) {
+        console.error("Error updating conversation:", error);
+        context.postMessage({ type: "conversationUpdated" });
+    }
+};
+
+const handleDeleteConversationApi = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const id = message.id as string;
+    if (!id) return;
+
+    try {
+        // Delete conversation using ConversationService
+        await context.conversationService.deleteConversation(id);
+        context.postMessage({ type: "conversationDeleted" });
+    } catch (error) {
+        console.error("Error deleting conversation:", error);
+        context.postMessage({ type: "conversationDeleted" });
+    }
+};
+
+const handleGetConversationsApi = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        // Get all conversations from ConversationService
+        const conversationIndex = context.conversationService.getConversationIndex();
+        const summaries = conversationIndex.map((entry) => ({
+            id: entry.filename,
+            title: `Conversation ${entry.filename}`,
+            preview: entry.firstUserMessage.substring(0, 100),
+            createdAt: new Date(entry.startTime).getTime(),
+            updatedAt: new Date(entry.endTime).getTime(),
+            messageCount: entry.messageCount,
+            sessionId: entry.sessionId,
+        }));
+
+        context.postMessage({ type: "conversationsLoaded", conversations: summaries });
+    } catch (error) {
+        console.error("Error getting conversations:", error);
+        context.postMessage({ type: "conversationsLoaded", conversations: [] });
+    }
+};
+
+const handleCreateConversationApi = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const title = message.title as string | undefined;
+
+    try {
+        // Create new conversation with fresh session
+        context.claudeService.setSessionId(undefined);
+        context.conversationService.clearCurrentConversation();
+        const id = `new-${Date.now()}`;
+        context.postMessage({ type: "conversationCreated", id });
+    } catch (error) {
+        console.error("Error creating conversation:", error);
+        context.postMessage({ type: "conversationCreated", id: null });
     }
 };
 
 // ============================================================================
-// Helper Functions
+// File Mention Handlers
 // ============================================================================
 
-function getThinkingPrefix(intensity: string): string {
-    switch (intensity) {
-        case "think-hard":
-            return "THINK HARD";
-        case "think-harder":
-            return "THINK HARDER";
-        case "ultrathink":
-            return "ULTRATHINK";
-        default:
-            return "THINK";
+const handleFileMentionRequest = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const query = message.query as string | undefined;
+    const files = await FileMentionService.getInstance().getFiles(query);
+    context.postMessage({
+        type: "fileMentionResponse",
+        files,
+    });
+};
+
+/**
+ * 处理文件内容读取请求
+ * 用于 @ 文件提及功能，读取指定文件的内容
+ */
+const handleFileContentRequest = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const filePaths = message.filePaths as string[] | undefined;
+    if (!filePaths || filePaths.length === 0) {
+        context.postMessage({
+            type: "fileContentResponse",
+            results: [],
+            error: "未提供文件路径",
+        });
+        return;
     }
-}
+
+    try {
+        const results = await FileMentionService.getInstance().readFilesContent(filePaths);
+        context.postMessage({
+            type: "fileContentResponse",
+            results,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "fileContentResponse",
+            results: [],
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+// ============================================================================
 
 // ============================================================================
 // Handler Map
@@ -726,6 +766,14 @@ export const messageHandlers: MessageHandlerMap = {
     loadConversation: handleLoadConversation,
     deleteConversation: handleDeleteConversation,
 
+    // New conversation API handlers for unified storage
+    loadConversationApi: handleLoadConversationApi,
+    saveConversationApi: handleSaveConversationApi,
+    updateConversationApi: handleUpdateConversationApi,
+    deleteConversationApi: handleDeleteConversationApi,
+    getConversationsApi: handleGetConversationsApi,
+    createConversationApi: handleCreateConversationApi,
+
     // Settings handlers
     getSettings: handleGetSettings,
     requestState: handleRequestState,
@@ -738,9 +786,13 @@ export const messageHandlers: MessageHandlerMap = {
     openFile: handleOpenFile,
     openDiff: handleOpenDiff,
     openMarkdownPreview: handleOpenMarkdownPreview,
+    fileMentionRequest: handleFileMentionRequest,
+    fileContentRequest: handleFileContentRequest,
+
 
     // Permission handlers
     permissionResponse: handlePermissionResponse,
+    questionResponse: handleQuestionResponse,
     getPermissions: handleGetPermissions,
     removePermission: handleRemovePermission,
     addPermission: handleAddPermission,
@@ -749,17 +801,7 @@ export const messageHandlers: MessageHandlerMap = {
     loadMCPServers: handleLoadMCPServers,
     saveMCPServer: handleSaveMCPServer,
     deleteMCPServer: handleDeleteMCPServer,
-    toggleMCPServer: handleToggleMCPServer,
 
-    // Skills handlers
-    loadSkills: handleLoadSkills,
-    uploadSkill: handleUploadSkill,
-    toggleSkill: handleToggleSkill,
-    deleteSkill: handleDeleteSkill,
-    getSkillContent: handleGetSkillContent,
-    updateSkill: handleUpdateSkill,
-    resetBuiltInSkills: handleResetBuiltInSkills,
-    
     // Utility handlers
     copyToClipboard: handleCopyToClipboard,
     openExternal: handleOpenExternal,
@@ -771,9 +813,11 @@ export const messageHandlers: MessageHandlerMap = {
     saveInputText: handleSaveInputText,
     enableYoloMode: handleEnableYoloMode,
     getClipboardText: handleGetClipboardText,
-    refreshUsage: handleRefreshUsage,
+    // refreshUsage: handleRefreshUsage,  // 禁用 API 速率限制功能
     revertFile: handleRevertFile,
-    executeCommand: handleExecuteCommand,
+
+    // OpenCode handlers
+    ...opencodeMessageHandlers,
 };
 
 /**

@@ -71,7 +71,8 @@ export const TodoDisplay: React.FC<TodoDisplayProps> = ({
 
     return (
         <div
-            className={`glass-panel rounded-xl overflow-hidden ${hideHeader ? "" : "border border-white/10 bg-black/20"}`}
+            style={{ background: 'transparent', backdropFilter: 'none' }}
+            className={`rounded-xl overflow-hidden ${hideHeader ? "" : "border border-white/5"}`}
         >
             {/* Header */}
             {!hideHeader && (

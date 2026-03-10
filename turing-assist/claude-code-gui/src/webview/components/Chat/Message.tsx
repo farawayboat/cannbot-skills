@@ -1,7 +1,7 @@
-import { AlertCircle, Bot, ChevronRight, Clock, Eye, Terminal, User, Zap } from "lucide-react";
-import React, { memo, useCallback, useState } from "react";
-import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
-import { useVSCode } from "../../hooks/useVSCode";
+import React, { useState, useCallback, memo } from "react";
+import { ToolUseCard, ToolResultCard, TodoDisplay } from "../Tools";
+import { MarkdownRenderer } from "./JourneyTimeline/MarkdownRenderer";
+// import { TypewriterText } from "./JourneyTimeline/TypewriterText";
 import {
     extractTodosFromInput,
     formatDuration,
@@ -9,8 +9,9 @@ import {
     looksLikeMarkdown,
 } from "../../utils";
 import type { Message as MessageType } from "../App";
-import { CodeBlock } from "../Common";
-import { TodoDisplay, ToolResultCard, ToolUseCard } from "../Tools";
+import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
+import { User, Bot, Terminal, AlertCircle, Clock, ChevronRight, Zap, Eye } from "lucide-react";
+import { useVSCode } from "../../hooks/useVSCode";
 
 /** Terminal statuses that indicate tool execution is no longer in progress */
 const TERMINAL_STATUSES: ToolExecutionStatus[] = [
@@ -45,13 +46,9 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     const getRoleLabel = () => {
         switch (message.role) {
             case MessageRole.User:
-                const loginInfo = (window as any).sharedLoginInfo;
-                if (loginInfo?.username) {
-                    return loginInfo.username;
-                }
                 return "You";
             case MessageRole.Assistant:
-                return "Claude";
+                return "CANN-ASSIST";
             case MessageRole.Tool:
                 return message.toolName || "Tool";
             case MessageRole.Error:
@@ -116,16 +113,17 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     };
 
     const usageSummary = buildUsageSummary();
-    const canPreview = showPreview && isAssistant && looksLikeMarkdown(message.content);
+    const messageContentText = extractContentText(message.content);
+    const canPreview = showPreview && isAssistant && looksLikeMarkdown(messageContentText);
 
     const handlePreview = useCallback(() => {
         if (!canPreview) return;
         postMessage({
             type: "openMarkdownPreview",
-            content: message.content,
+            content: messageContentText,
             title: "Assistant Response",
         });
-    }, [canPreview, message.content, postMessage]);
+    }, [canPreview, messageContentText, postMessage]);
 
     if (isToolUse) {
         const input = message.rawInput || {};
@@ -266,13 +264,14 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     // Regular Message (User/Assistant)
     return (
         <div className={`${getContainerClasses()} ${isUser ? "ml-auto" : ""} animate-fade-in`}>
+            {/* Header: Show for all messages, but user messages only show icon and label (no timestamp) */}
             <div className="flex items-center gap-3 mb-3 border-b border-white/5 pb-2">
                 <span
                     className={`flex items-center justify-center w-8 h-8 rounded-lg shadow-inner ${
                         isError
                             ? "bg-red-500/20 text-red-200"
                             : isUser
-                              ? "bg-gradient-to-br from-orange-500 to-red-600 text-white shadow-orange-500/20"
+                              ? "bg-white/5 text-white"
                               : "bg-zinc-700 text-zinc-100"
                     }`}
                 >
@@ -281,9 +280,12 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
 
                 <div className="flex flex-col">
                     <span className="font-bold text-sm tracking-wide">{getRoleLabel()}</span>
-                    <span className="text-[10px] text-white/40 uppercase tracking-widest font-semibold">
-                        {formatTimestamp(message.timestamp)}
-                    </span>
+                    {/* Only show timestamp for non-user messages */}
+                    {!isUser && (
+                        <span className="text-[10px] text-white/40 uppercase tracking-widest font-semibold">
+                            {formatTimestamp(message.timestamp)}
+                        </span>
+                    )}
                 </div>
 
                 <div className="ml-auto flex items-center gap-2">
@@ -322,7 +324,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
             </div>
 
             <div className="text-sm leading-relaxed message-content">
-                <MessageContent content={message.content} />
+                <MessageContent content={message.content} isStreaming={message.isStreaming} />
             </div>
             {usageSummary && (
                 <div className="mt-3 pt-2 border-t border-white/5 text-[11px] text-white/50">
@@ -333,48 +335,55 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     );
 });
 
+/**
+ * Extract text content from message content (string or array of content blocks)
+ */
+const extractContentText = (
+    content: string | Array<{ type: string; thinking?: string; text?: string }> | undefined,
+): string => {
+    if (!content) return "";
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) {
+        return content
+            .map((block) => {
+                if (block.type === "thinking" && block.thinking) {
+                    return block.thinking;
+                }
+                if (block.type === "text" && block.text) {
+                    return block.text;
+                }
+                return "";
+            })
+            .join("");
+    }
+    return "";
+};
+
 interface MessageContentProps {
-    content: string;
+    content: string | Array<{ type: string; thinking?: string; text?: string }>;
+    isStreaming?: boolean;
 }
 
-const MessageContent: React.FC<MessageContentProps> = ({ content }) => {
-    const parts = content.split(/(```[\s\S]*?```)/g);
+const MessageContent: React.FC<MessageContentProps> = ({ content, isStreaming = false }) => {
+    const contentText = extractContentText(content);
+
+    //     // Use typewriter effect for streaming assistant messages
+    //     if (isStreaming) {
+    //         return (
+    //             <TypewriterText
+    //                 content={contentText}
+    //                 className="prose prose-invert max-w-none"
+    //                 isActive={true}
+    //                 speed={12}
+    //             />
+    //         );
+    //     }
 
     return (
-        <>
-            {parts.map((part, index) => {
-                if (part.startsWith("```") && part.endsWith("```")) {
-                    const codeContent = part.slice(3, -3);
-                    const firstNewline = codeContent.indexOf("\n");
-                    const language =
-                        firstNewline > 0 ? codeContent.slice(0, firstNewline).trim() : "";
-                    const code =
-                        firstNewline > 0 ? codeContent.slice(firstNewline + 1) : codeContent;
-
-                    return (
-                        <CodeBlock key={index} code={code} language={language} className="my-4" />
-                    );
-                }
-
-                return (
-                    <span key={index}>
-                        {part.split(/(`[^`]+`)/g).map((segment, i) => {
-                            if (segment.startsWith("`") && segment.endsWith("`")) {
-                                return (
-                                    <code
-                                        key={i}
-                                        className="px-1.5 py-0.5 mx-0.5 rounded-md bg-white/10 text-orange-200 font-mono text-xs border border-white/5"
-                                    >
-                                        {segment.slice(1, -1)}
-                                    </code>
-                                );
-                            }
-                            return segment;
-                        })}
-                    </span>
-                );
-            })}
-        </>
+        <MarkdownRenderer
+            content={contentText}
+            className="prose prose-invert max-w-none"
+        />
     );
 };
 

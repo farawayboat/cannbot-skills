@@ -11,7 +11,6 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import {
     ClaudeModel,
-    ThinkingIntensity,
     CodeBlockTheme,
     DEFAULT_WSL_CONFIG,
     DEFAULT_UI_SETTINGS,
@@ -21,7 +20,7 @@ import {
 } from "../../shared/constants";
 
 // Re-export enums for backward compatibility
-export { ClaudeModel, ThinkingIntensity, CodeBlockTheme };
+export { ClaudeModel, CodeBlockTheme };
 
 // ============================================================================
 // Types
@@ -51,8 +50,6 @@ export interface SettingsState {
     selectedModel: ClaudeModel;
     /** Whether thinking mode is enabled */
     thinkingMode: boolean;
-    /** Thinking intensity level */
-    thinkingIntensity: ThinkingIntensity;
     /** Whether to show thinking process */
     showThinkingProcess: boolean;
     /** Whether plan mode is enabled */
@@ -97,8 +94,7 @@ export interface SettingsActions {
     toggleThinkingMode: () => void;
     /** Set thinking mode enabled state */
     setThinkingMode: (enabled: boolean) => void;
-    /** Set thinking intensity */
-    setThinkingIntensity: (intensity: ThinkingIntensity) => void;
+
     /** Toggle show thinking process */
     toggleShowThinkingProcess: () => void;
     /** Toggle plan mode */
@@ -151,7 +147,6 @@ const initialState: SettingsState = {
     },
     selectedModel: DEFAULT_MODEL,
     thinkingMode: DEFAULT_THINKING_SETTINGS.ENABLED,
-    thinkingIntensity: DEFAULT_THINKING_SETTINGS.INTENSITY,
     showThinkingProcess: DEFAULT_THINKING_SETTINGS.SHOW_PROCESS,
     planMode: false,
     yoloMode: false,
@@ -192,18 +187,38 @@ export const useSettingsStore = create<SettingsStore>()(
 
             setThinkingMode: (enabled) => set({ thinkingMode: enabled }),
 
-            setThinkingIntensity: (intensity) => set({ thinkingIntensity: intensity }),
-
             toggleShowThinkingProcess: () =>
                 set((state) => ({ showThinkingProcess: !state.showThinkingProcess })),
 
-            togglePlanMode: () => set((state) => ({ planMode: !state.planMode })),
+            togglePlanMode: () => set((state) => {
+                const newPlanMode = !state.planMode;
+                // 当开启Plan模式时，强制关闭YOLO模式
+                // 当关闭Plan模式时，保留YOLO模式状态
+                return {
+                    planMode: newPlanMode,
+                    yoloMode: newPlanMode ? false : state.yoloMode
+                };
+            }),
 
-            setPlanMode: (enabled) => set({ planMode: enabled }),
+            setPlanMode: (enabled) => set((state) => ({
+                planMode: enabled,
+                yoloMode: enabled ? false : state.yoloMode
+            })),
 
-            toggleYoloMode: () => set((state) => ({ yoloMode: !state.yoloMode })),
+            toggleYoloMode: () => set((state) => {
+                const newYoloMode = !state.yoloMode;
+                // 当开启YOLO模式时，强制关闭Plan模式
+                // 当关闭YOLO模式时，保留Plan模式状态
+                return {
+                    yoloMode: newYoloMode,
+                    planMode: newYoloMode ? false : state.planMode
+                };
+            }),
 
-            setYoloMode: (enabled) => set({ yoloMode: enabled }),
+            setYoloMode: (enabled) => set((state) => ({
+                yoloMode: enabled,
+                planMode: enabled ? false : state.planMode
+            })),
 
             addAutoApprovePattern: (pattern) =>
                 set((state) => ({
@@ -225,12 +240,33 @@ export const useSettingsStore = create<SettingsStore>()(
 
             resetToDefaults: () => set(initialState),
 
-            loadFromVSCode: (settings) => set((state) => ({ ...state, ...settings })),
+            loadFromVSCode: (settings) => set((state) => {
+                const merged = { ...state, ...settings };
+                // Handle exception: both Plan and YOLO modes are enabled simultaneously
+                // This can happen when loading settings from VSCode with old/corrupted config
+                if (merged.planMode && merged.yoloMode) {
+                    // Prioritize Plan mode, disable YOLO mode
+                    merged.yoloMode = false;
+                }
+                return merged;
+            }),
         }),
         {
             name: "claude-flow-settings-store",
             storage: createJSONStorage(() => localStorage),
             // Persist all settings
+            // Merge function with mutual exclusion validation for Plan and YOLO modes
+            merge: (persistedState: unknown, currentState: SettingsStore): SettingsStore => {
+                const persisted = persistedState as Partial<SettingsStore>;
+                const merged = { ...currentState, ...persisted };
+                // Handle exception: both Plan and YOLO modes are enabled simultaneously
+                // This can happen when state is restored from localStorage with old config
+                if (merged.planMode && merged.yoloMode) {
+                    // Prioritize Plan mode, disable YOLO mode
+                    merged.yoloMode = false;
+                }
+                return merged;
+            },
         },
     ),
 );
@@ -254,7 +290,6 @@ export const selectSelectedModel = (state: SettingsStore) => state.selectedModel
  */
 export const selectThinkingSettings = (state: SettingsStore) => ({
     enabled: state.thinkingMode,
-    intensity: state.thinkingIntensity,
     showProcess: state.showThinkingProcess,
 });
 

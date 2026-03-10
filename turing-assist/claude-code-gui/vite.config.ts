@@ -1,28 +1,9 @@
+import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "path";
-import { defineConfig } from "vite";
 
 export default defineConfig({
     plugins: [react()],
-
-    server: {
-        port: 5174,
-        host: '0.0.0.0',
-        cors: {
-            origin: (origin) => {
-                // 允许所有 VSCode Webview 源 + 本地开发源
-                if (origin?.startsWith('vscode-webview://') || origin === 'http://localhost:5174') {
-                    return true;
-                }
-                return false;
-            },
-            credentials: true
-        },
-        fs: {
-            strict: false,
-            allow: [resolve(__dirname, '.')]
-        }
-    },
 
     root: resolve(__dirname, "src/webview"),
 
@@ -63,6 +44,10 @@ export default defineConfig({
             "@utils": resolve(__dirname, "src/webview/utils"),
             "@types": resolve(__dirname, "src/webview/types"),
         },
+        extensions: ['.ts', '.tsx', '.js', '.jsx'],
+    },
+    optimizeDeps: {
+        include: ['src/shared/constants/index.ts'],
     },
 
     css: {

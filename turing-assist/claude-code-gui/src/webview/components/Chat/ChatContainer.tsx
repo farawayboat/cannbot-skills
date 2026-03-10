@@ -4,7 +4,7 @@ import type { Message } from "../App";
 import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
 import type { TodoItem } from "../Tools";
-import { ThinkingIntensity } from "../../../shared/constants";
+
 import { formatDuration, formatTokenCount } from "../../utils";
 import { Clock, Zap, DollarSign } from "lucide-react";
 
@@ -15,20 +15,18 @@ interface ChatContainerProps {
     currentModel: string;
     planMode: boolean;
     thinkingMode: boolean;
-    thinkingIntensity: ThinkingIntensity;
     yoloMode: boolean;
     sessionId?: string | null;
     // Processing stats
     requestStartTime?: number | null;
     totalTokens?: number;
-    sessionCostUsd?: number;
+    // sessionCostUsd?: number;  // 隐藏成本显示
     lastDurationMs?: number | null;
-    onSendMessage: (content: string) => void;
+    onSendMessage: (content: string, attachments?: unknown[]) => void;
     onStop: () => void;
     onModelChange: (model: string) => void;
     onPlanModeToggle: () => void;
     onThinkingModeToggle: () => void;
-    onThinkingIntensityChange: (intensity: ThinkingIntensity) => void;
     onYoloModeToggle: () => void;
     onMcpAction: () => void;
 }
@@ -40,20 +38,18 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     currentModel,
     planMode,
     thinkingMode,
-    thinkingIntensity,
     yoloMode,
     onSendMessage,
     onStop,
     onModelChange,
     onPlanModeToggle,
     onThinkingModeToggle,
-    onThinkingIntensityChange,
     onYoloModeToggle,
     onMcpAction,
     sessionId,
     requestStartTime,
     totalTokens = 0,
-    sessionCostUsd = 0,
+    // sessionCostUsd = 0,  // 隐藏成本显示
     lastDurationMs,
 }) => {
     const showEmptyState = messages.length === 0;
@@ -124,7 +120,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const showStats =
         !isProcessing &&
         messages.length > 0 &&
-        (displayDurationMs || totalTokens > 0 || sessionCostUsd > 0);
+        (displayDurationMs || totalTokens > 0);  // sessionCostUsd 隐藏
 
     return (
         <div className="flex flex-col flex-1 overflow-hidden relative">
@@ -138,102 +134,34 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
             </div>
 
             <div className="absolute bottom-0 left-0 right-0 z-40 px-4 lg:p-6 bg-gradient-to-t from-black via-black/95 to-transparent pt-12 pointer-events-none">
-                <div className="pointer-events-auto max-w-4xl mx-auto flex flex-col gap-2">
-                    {todos.length > 0 && (
-                        <div className="mb-1 glass rounded-2xl shadow-2xl !border-orange-500/60 overflow-visible transition-all duration-300 focus-within:!border-orange-500 focus-within:shadow-[0_0_20px_rgba(237,110,29,0.25)]">
-                            <TodoDisplay todos={todos} title="Tasks" defaultCollapsed={true} />
+                <div className="pointer-events-auto max-w-5xl mx-auto flex flex-col gap-3">
+                    {isProcessing && todos.length > 0 && (
+                        <div className="mt-4 ml-[52px] mr-4 glass rounded-xl bg-white/5 overflow-visible transition-all duration-300">
+                            <TodoDisplay todos={todos} title="Tasks" defaultCollapsed={false} />
                         </div>
                     )}
 
-                    {/* Processing indicator - below Tasks for consistency */}
-                    {isProcessing && (
-                        <div className="glass rounded-xl p-3 flex items-center justify-between mb-1">
-                            <div className="flex items-center gap-3">
-                                <div className="flex gap-1.5">
-                                    <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
-                                    <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
-                                    <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce" />
-                                </div>
-                                <span className="text-sm font-medium text-white/60">
-                                    Claude is thinking...
-                                </span>
-                            </div>
-                            <div className="flex items-center gap-3 text-xs text-white/50">
-                                {elapsedMs > 0 && (
-                                    <div className="flex items-center gap-1" title="Elapsed Time">
-                                        <Clock className="w-3 h-3" />
-                                        <span>
-                                            {formatDuration(elapsedMs, { abbreviated: true })}
-                                        </span>
-                                    </div>
-                                )}
-                                {totalTokens > 0 && (
-                                    <div className="flex items-center gap-1" title="Tokens">
-                                        <Zap className="w-3 h-3" />
-                                        <span>
-                                            {formatTokenCount(totalTokens, {
-                                                includeSuffix: true,
-                                                abbreviated: true,
-                                            })}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    {/* Processing indicator removed - now shown in MessageInput */}
 
-                    {/* Stats below Tasks - positioned at bottom right (shown when not processing) */}
-                    {showStats && (
-                        <div className="flex justify-end mb-1">
-                            <div className="flex items-center gap-3 text-xs text-white/40">
-                                {displayDurationMs && displayDurationMs > 0 && (
-                                    <div className="flex items-center gap-1" title="Total Duration">
-                                        <Clock className="w-3 h-3" />
-                                        <span>
-                                            {formatDuration(displayDurationMs, {
-                                                abbreviated: true,
-                                            })}
-                                        </span>
-                                    </div>
-                                )}
-                                {totalTokens > 0 && (
-                                    <div className="flex items-center gap-1" title="Total Tokens">
-                                        <Zap className="w-3 h-3" />
-                                        <span>
-                                            {formatTokenCount(totalTokens, {
-                                                includeSuffix: true,
-                                                abbreviated: true,
-                                            })}
-                                        </span>
-                                    </div>
-                                )}
-                                {sessionCostUsd > 0 && (
-                                    <div className="flex items-center gap-1" title="Session Cost">
-                                        <DollarSign className="w-3 h-3" />
-                                        <span>{sessionCostUsd.toFixed(2)}</span>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    {/* Stats hidden - duration and tokens display removed */}
 
-                    <MessageInput
-                        disabled={isProcessing}
-                        currentModel={currentModel}
-                        planMode={planMode}
-                        thinkingMode={thinkingMode}
-                        thinkingIntensity={thinkingIntensity}
-                        yoloMode={yoloMode}
-                        onSendMessage={onSendMessage}
-                        onStop={onStop}
-                        onModelChange={onModelChange}
-                        onPlanModeToggle={onPlanModeToggle}
-                        onThinkingModeToggle={onThinkingModeToggle}
-                        onThinkingIntensityChange={onThinkingIntensityChange}
-                        onYoloModeToggle={onYoloModeToggle}
-                        onMcpAction={onMcpAction}
-                        sessionId={sessionId}
-                    />
+                    <div className="ml-[52px] mr-2">
+                        <MessageInput
+                            disabled={isProcessing}
+                            currentModel={currentModel}
+                            planMode={planMode}
+                            thinkingMode={thinkingMode}
+                            yoloMode={yoloMode}
+                            onSendMessage={onSendMessage}
+                            onStop={onStop}
+                            onModelChange={onModelChange}
+                            onPlanModeToggle={onPlanModeToggle}
+                            onThinkingModeToggle={onThinkingModeToggle}
+                            onYoloModeToggle={onYoloModeToggle}
+                            onMcpAction={onMcpAction}
+                            sessionId={sessionId}
+                        />
+                    </div>
                 </div>
             </div>
         </div>

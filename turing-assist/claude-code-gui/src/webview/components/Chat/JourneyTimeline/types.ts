@@ -59,6 +59,7 @@ export interface JourneyTimelineProps {
 export interface ToolStepProps {
     step: TimelineItemTool;
     forceExpanded?: boolean;
+    isProcessing?: boolean;
     collapsedSteps: Record<string, boolean>;
     onToggleStep: (id: string, isExecuting: boolean) => void;
 }
@@ -97,4 +98,6 @@ export interface PlanGroupProps {
     onTogglePlan: (id: string, isOpen: boolean) => void;
     onToggleStep: (id: string, isExecuting: boolean) => void;
     onCopyPlan: (event: React.MouseEvent, id: string, content: string) => void;
+    onContentUpdate?: () => void; // Called when typewriter content updates (for auto-scroll)
+    isLastSummary?: boolean;
 }

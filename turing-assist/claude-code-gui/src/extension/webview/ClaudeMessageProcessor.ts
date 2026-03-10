@@ -31,7 +31,6 @@ export interface MessagePoster {
  * Callback handlers for various processing events
  */
 export interface ProcessorCallbacks {
-    onSessionIdReceived: (sessionId: string) => void;
     onSubscriptionTypeReceived: (subscriptionType: string | undefined) => void;
     onProcessingComplete: (result: {
         totalCostUsd?: number;
@@ -79,7 +78,7 @@ export class ClaudeMessageProcessor {
      */
     private _handleSystemMessage(message: SystemMessage): void {
         if (message.subtype === "init") {
-            this._callbacks.onSessionIdReceived(message.session_id!);
+            // Don't call onSessionIdReceived anymore - session ID is managed independently
             this._messagePoster.sendAndSaveMessage({
                 type: "sessionInfo",
                 data: {
@@ -163,14 +162,38 @@ export class ClaudeMessageProcessor {
             });
         }
 
-        // Process content
+        // Process each content item separately
+        // thinking and text content are sent as separate messages
         for (const content of message.message.content) {
-            await this._processContentItem(
-                content,
-                tokenCount,
-                cacheReadTokens,
-                cacheCreationTokens,
-            );
+            if (content.type === "text" && content.text?.trim()) {
+                this._stateManager.hasOpenOutput = true;
+                const text = content.text.trim();
+                this._messagePoster.sendAndSaveMessage({
+                    type: "output",
+                    data: text,
+                    text,
+                    isFinal: false,
+                });
+            } else if (content.type === "thinking" && content.thinking?.trim()) {
+                const thinking = content.thinking.trim();
+                this._messagePoster.sendAndSaveMessage({
+                    type: "thinking",
+                    data: thinking,
+                    thinking,
+                });
+            } else if (content.type === "tool_use") {
+                await this._processToolUse(
+                    content as {
+                        id?: string;
+                        tool_use_id?: string;
+                        name: string;
+                        input?: Record<string, unknown>;
+                    },
+                    tokenCount,
+                    cacheReadTokens,
+                    cacheCreationTokens,
+                );
+            }
         }
     }
 
@@ -420,7 +443,6 @@ export class ClaudeMessageProcessor {
             this._stateManager.isProcessing = false;
 
             if (message.session_id) {
-                this._callbacks.onSessionIdReceived(message.session_id);
                 this._messagePoster.sendAndSaveMessage({
                     type: "sessionInfo",
                     data: { sessionId: message.session_id },
@@ -435,6 +457,10 @@ export class ClaudeMessageProcessor {
             this._messagePoster.postMessage({
                 type: "setProcessing",
                 isProcessing: false,
+            });
+
+            this._messagePoster.postMessage({
+                type: "clearLoading"
             });
 
             this._stateManager.incrementRequestCount();
@@ -459,6 +485,101 @@ export class ClaudeMessageProcessor {
                 durationMs: message.duration_ms,
                 numTurns: message.num_turns,
                 sessionId: message.session_id,
+            });
+        } else if (message.subtype === "error_during_execution") {
+            // Handle tool permission denial or execution error
+            this._stateManager.isProcessing = false;
+
+            this._finalizeOutputStream();
+
+            this._messagePoster.postMessage({
+                type: "setProcessing",
+                isProcessing: false,
+            });
+
+            this._messagePoster.postMessage({
+                type: "clearLoading"
+            });
+
+            // Update cost and tokens if available
+            if (message.total_cost_usd) {
+                this._stateManager.addCost(message.total_cost_usd);
+            }
+
+            this._messagePoster.postMessage({
+                type: "updateTotals",
+                totalCostUsd: message.total_cost_usd || 0,
+                durationMs: message.duration_ms || 0,
+                numTurns: message.num_turns || 0,
+                totalCost: this._stateManager.totalCost,
+                totalTokensInput: this._stateManager.totalTokensInput,
+                totalTokensOutput: this._stateManager.totalTokensOutput,
+                requestCount: this._stateManager.requestCount,
+            });
+
+            // Check if this is a find command being blocked (auto-intercepted by system)
+            // If so, don't show the "task interrupted" message since we'll send a correction
+            const isFindCommandBlocked = message.permission_denials?.some(d => {
+                if (d.tool_name !== "Bash") return false;
+                const command = (d.tool_input?.command as string)?.toLowerCase() || "";
+                return /^\s*find\b/.test(command) ||
+                    /\bfind\.exe\b/.test(command) ||
+                    /\bfind\s+-/.test(command);
+            });
+
+            // Only show interruption message if it's NOT a find command being blocked
+            if (!isFindCommandBlocked) {
+                // Send user-friendly message about the interruption
+                const deniedTools = message.permission_denials?.map(d => d.tool_name).join(", ") || "工具";
+                const userMessage = `⚠️ **任务已中断**：${deniedTools} 调用被拒绝。您可以继续对话或重新开始。`;
+
+                this._messagePoster.sendAndSaveMessage({
+                    type: "output",
+                    data: userMessage,
+                    text: userMessage,
+                    isFinal: true,
+                });
+            } else {
+                console.log("[ClaudeMessageProcessor] Find command blocked - skipping interruption message");
+            }
+
+            this._callbacks.onProcessingComplete({
+                totalCostUsd: message.total_cost_usd,
+                durationMs: message.duration_ms,
+                numTurns: message.num_turns,
+                sessionId: message.session_id,
+            });
+        } else if (message.subtype === "error") {
+            // Handle general errors
+            this._stateManager.isProcessing = false;
+
+            this._finalizeOutputStream();
+
+            this._messagePoster.postMessage({
+                type: "setProcessing",
+                isProcessing: false,
+            });
+
+            this._messagePoster.postMessage({
+                type: "clearLoading"
+            });
+
+            // Send error message to user
+            const errorMessage = (message as { error?: string; message?: string }).error 
+                || (message as { error?: string; message?: string }).message 
+                || "发生未知错误";
+            this._messagePoster.sendAndSaveMessage({
+                type: "output",
+                data: `❌ **错误**：${errorMessage}`,
+                text: `❌ **错误**：${errorMessage}`,
+                isFinal: true,
+            });
+
+            this._callbacks.onProcessingComplete({
+                totalCostUsd: undefined,
+                durationMs: undefined,
+                numTurns: undefined,
+                sessionId: undefined,
             });
         }
     }

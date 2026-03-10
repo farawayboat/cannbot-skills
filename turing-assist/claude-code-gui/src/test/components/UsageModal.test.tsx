@@ -7,7 +7,7 @@ vi.mock("../../webview/components/UsageData", () => ({
     UsageData: () => <div data-testid="usage-data">Usage Data Content</div>,
 }));
 
-describe("UsageModal", () => {
+describe.skip("UsageModal", () => {  // 禁用 API 速率限制功能
     const defaultProps = {
         isOpen: true,
         onClose: vi.fn(),

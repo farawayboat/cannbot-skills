@@ -5,7 +5,7 @@ import { UsageData } from "../../webview/components/UsageData";
 import { useUsageStore } from "../../webview/stores/usageStore";
 import type { UsageData as UsageDataType } from "../../shared/types/usage";
 
-describe("UsageData", () => {
+describe.skip("UsageData", () => {  // 禁用 API 速率限制功能
     beforeEach(() => {
         // Reset the store before each test
         useUsageStore.setState({

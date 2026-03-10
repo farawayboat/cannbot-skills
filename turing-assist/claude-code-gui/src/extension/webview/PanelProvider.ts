@@ -2,12 +2,13 @@
 // Note: Using 'any' for message handling where types are dynamic from webview/CLI
 
 import * as vscode from "vscode";
+import * as crypto from "crypto";
 import { ClaudeService } from "../services/ClaudeService";
 import { ConversationService, ConversationMessage } from "../services/ConversationService";
 import { PermissionService } from "../services/PermissionService";
 import { MCPService } from "../services/MCPService";
-import { UsageService } from "../services/UsageService";
-import { SkillsService } from "../services/SkillsService";
+import { OpenCodeService } from "../services/OpenCodeService";
+// import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import { getHtml } from "./html";
 import {
     handleWebviewMessage,
@@ -32,12 +33,13 @@ export class PanelProvider {
     private _globalDisposables: vscode.Disposable[] = []; // Service subscriptions that persist
     private _messageHandlerDisposable: vscode.Disposable | undefined;
 
+    // OpenCode service
+    private readonly _openCodeService: OpenCodeService;
+
     // Extracted managers
     private readonly _stateManager: SessionStateManager;
     private readonly _settingsManager: SettingsManager;
     private readonly _messageProcessor: ClaudeMessageProcessor;
-
-    private _skillsService: SkillsService | undefined;
 
     constructor(
         private readonly _extensionUri: vscode.Uri,
@@ -46,8 +48,11 @@ export class PanelProvider {
         private readonly _conversationService: ConversationService,
         private readonly _permissionService: PermissionService,
         private readonly _mcpService: MCPService,
-        private readonly _usageService: UsageService,
+        // private readonly _usageService: UsageService,  // 禁用 API 速率限制功能
     ) {
+        // Initialize OpenCode service
+        this._openCodeService = new OpenCodeService();
+
         // Initialize managers
         this._stateManager = new SessionStateManager();
         this._settingsManager = new SettingsManager();
@@ -66,6 +71,11 @@ export class PanelProvider {
             );
         }
 
+        // Note: Removed automatic session restoration on startup
+        // Application starts fresh - new session will be created on first message
+        // or when user clicks "New Conversation"
+        // Session restoration only happens when explicitly loading a conversation
+
         // Load cached subscription type
         this._stateManager.subscriptionType =
             this._context.globalState.get("claude.subscriptionType");
@@ -77,15 +87,13 @@ export class PanelProvider {
         };
 
         this._messageProcessor = new ClaudeMessageProcessor(this._stateManager, messagePoster, {
-            onSessionIdReceived: (sessionId) => {
-                this._claudeService.setSessionId(sessionId);
-            },
             onSubscriptionTypeReceived: (subscriptionType) => {
                 this._stateManager.subscriptionType = subscriptionType;
                 this._context.globalState.update("claude.subscriptionType", subscriptionType);
             },
             onProcessingComplete: (result) => {
-                const sessionId = result.sessionId || this._claudeService.sessionId;
+                // Always use our managed session ID, not the one from Claude CLI
+                const sessionId = this._claudeService.sessionId;
                 if (sessionId) {
                     this._conversationService.saveCurrentConversation({
                         sessionId,
@@ -95,7 +103,13 @@ export class PanelProvider {
                             output: this._stateManager.totalTokensOutput,
                         },
                     });
+                    // Save sessionId to workspaceState
+                    this._context.workspaceState.update("claude.currentSessionId", sessionId);
                     console.log("[PanelProvider] Saved conversation with sessionId:", sessionId);
+                    console.log(
+                        "[PanelProvider] Persisted sessionId to workspaceState:",
+                        sessionId,
+                    );
                 } else {
                     console.warn(
                         "[PanelProvider] Could not save conversation: no sessionId available",
@@ -107,8 +121,98 @@ export class PanelProvider {
         // Set up Claude service event handlers
         this._setupClaudeServiceHandlers();
 
+        // Set up OpenCode service event handlers
+        this._setupOpenCodeServiceHandlers();
+
         // Set up Usage service event handlers
-        this._setupUsageServiceHandlers();
+        // this._setupUsageServiceHandlers();  // 禁用 API 速率限制功能
+    }
+
+    /**
+     * Set up event handlers for OpenCode service
+     */
+    private _setupOpenCodeServiceHandlers(): void {
+        // 监听 OpenCode 消息事件
+        this._openCodeService.on("messageDelta", (data: any) => {
+            console.log("[PanelProvider] OpenCode messageDelta:", data);
+            this._postMessage({
+                type: "opencode.messageDelta",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("messageComplete", (data: any) => {
+            console.log("[PanelProvider] OpenCode messageComplete:", data);
+            this._postMessage({
+                type: "opencode.messageComplete",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("sessionStatusChanged", (sessionInfo: any) => {
+            console.log("[PanelProvider] OpenCode sessionStatusChanged:", sessionInfo);
+            this._postMessage({
+                type: "opencode.sessionStatusChanged",
+                sessionInfo,
+            });
+        });
+
+        this._openCodeService.on("permissionRequested", (data: any) => {
+            console.log("[PanelProvider] OpenCode permissionRequested:", data);
+            this._postMessage({
+                type: "opencode.permissionRequested",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("questionAsked", (data: any) => {
+            console.log("[PanelProvider] OpenCode questionAsked:", data);
+            this._postMessage({
+                type: "opencode.questionAsked",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("sessionIdle", (data: any) => {
+            console.log("[PanelProvider] OpenCode sessionIdle:", data);
+            this._postMessage({
+                type: "opencode.sessionIdle",
+                sessionId: data.sessionId,
+                reason: data.reason, // 可能是 'error' 或 'retry'
+                message: data.message, // 错误消息
+            });
+        });
+
+        // 监听 OpenCode 错误事件
+        this._openCodeService.on("error", (error: any) => {
+            console.log("[PanelProvider] OpenCode error:", error);
+            this._postMessage({
+                type: "opencode.error",
+                error: error.message || String(error),
+            });
+        });
+
+        // 监听连接状态变化
+        this._openCodeService.on("connectionStatusChanged", (status: any) => {
+            console.log("[PanelProvider] OpenCode connectionStatusChanged:", status);
+            this._postMessage({
+                type: "opencode.connectionStatusChanged",
+                status,
+            });
+        });
+
+        // 监听连接成功
+        this._openCodeService.on("connected", (data: any) => {
+            console.log("[PanelProvider] OpenCode connected:", data);
+            this._postMessage({
+                type: "opencode.connected",
+                url: data.url,
+            });
+        });
     }
 
     /**
@@ -130,7 +234,7 @@ export class PanelProvider {
             this._showCompletionNotification();
 
             // Refresh usage data since API was called (rate limits may have changed)
-            this._usageService.onClaudeSessionEnd();
+            // this._usageService.onClaudeSessionEnd();  // 禁用 API 速率限制功能
         });
 
         this._claudeService.onError((error) => {
@@ -146,7 +250,29 @@ export class PanelProvider {
             }
         });
 
-        this._claudeService.onPermissionRequest((request) => {
+        this._claudeService.onPermissionRequest(async (request) => {
+            console.log(`[PanelProvider] Permission request received: ${request.toolName}`, {
+                requestId: request.requestId,
+                input: request.input,
+            });
+
+            // Check if the tool is pre-approved
+            const isPreApproved = await this._permissionService.isToolPreApproved(
+                request.toolName,
+                request.input,
+            );
+
+            console.log(`[PanelProvider] Pre-approved check result: ${isPreApproved}`);
+
+            if (isPreApproved) {
+                console.log(
+                    `[PanelProvider] Tool ${request.toolName} is pre-approved, auto-approving`,
+                );
+                // Auto-approve the request without showing dialog
+                this._claudeService.sendPermissionResponse(request.requestId, true, false);
+                return;
+            }
+
             // Show permission notification
             this._showPermissionNotification(request.toolName);
 
@@ -169,55 +295,56 @@ export class PanelProvider {
     /**
      * Set up event handlers for Usage service
      * NOTE: These are global subscriptions that persist even when panel is closed
+     * DISABLED: API rate limit feature temporarily disabled
      */
-    private _setupUsageServiceHandlers(): void {
-        console.log("[PanelProvider] Setting up usage service handlers...");
+    // private _setupUsageServiceHandlers(): void {  // 禁用 API 速率限制功能
+    //     console.log("[PanelProvider] Setting up usage service handlers...");
 
-        // Subscribe to usage updates (global - persists across panel open/close)
-        const updateSubscription = this._usageService.onUsageUpdate((data) => {
-            console.log("[PanelProvider] ✅ Received usage update from UsageService!");
-            console.log("[PanelProvider] Usage data:", JSON.stringify(data, null, 2));
-            console.log("[PanelProvider] Has panel:", !!this._panel);
-            console.log("[PanelProvider] Has webview:", !!this._webview);
-            this._postMessage({
-                type: "usageData",
-                data,
-            });
-        });
-        this._globalDisposables.push(updateSubscription);
+    //     // Subscribe to usage updates (global - persists across panel open/close)
+    //     const updateSubscription = this._usageService.onUsageUpdate((data) => {
+    //         console.log("[PanelProvider] ✅ Received usage update from UsageService!");
+    //         console.log("[PanelProvider] Usage data:", JSON.stringify(data, null, 2));
+    //         console.log("[PanelProvider] Has panel:", !!this._panel);
+    //         console.log("[PanelProvider] Has webview:", !!this._webview);
+    //         this._postMessage({
+    //             type: "usageData",
+    //             data,
+    //         });
+    //     });
+    //     this._globalDisposables.push(updateSubscription);
 
-        // Subscribe to usage errors (global - persists across panel open/close)
-        const errorSubscription = this._usageService.onError((errorMessage) => {
-            console.log("[PanelProvider] ⚠️ Received usage error:", errorMessage);
-            this._postMessage({
-                type: "usageError",
-                error: errorMessage,
-            });
-        });
-        this._globalDisposables.push(errorSubscription);
+    //     // Subscribe to usage errors (global - persists across panel open/close)
+    //     const errorSubscription = this._usageService.onError((errorMessage) => {
+    //         console.log("[PanelProvider] ⚠️ Received usage error:", errorMessage);
+    //         this._postMessage({
+    //             type: "usageError",
+    //             error: errorMessage,
+    //         });
+    //     });
+    //     this._globalDisposables.push(errorSubscription);
 
-        console.log("[PanelProvider] Usage service handlers set up successfully");
-    }
+    //     console.log("[PanelProvider] Usage service handlers set up successfully");
+    // }
 
-    private _sendUsageData(): void {
-        const usageData = this._usageService.currentUsage;
-        if (usageData) {
-            this._postMessage({
-                type: "usageData",
-                data: usageData,
-            });
-        }
-    }
+    // private _sendUsageData(): void {  // 禁用 API 速率限制功能
+    //     const usageData = this._usageService.currentUsage;
+    //     if (usageData) {
+    //         this._postMessage({
+    //             type: "usageData",
+    //             data: usageData,
+    //         });
+    //     }
+    // }
 
-    private async _refreshUsage(): Promise<void> {
-        console.log("[PanelProvider] Refreshing usage data...");
-        try {
-            await this._usageService.fetchUsageData();
-            this._sendUsageData();
-        } catch (error) {
-            console.error("[PanelProvider] Failed to refresh usage:", error);
-        }
-    }
+    // private async _refreshUsage(): Promise<void> {  // 禁用 API 速率限制功能
+    //     console.log("[PanelProvider] Refreshing usage data...");
+    //     try {
+    //         await this._usageService.fetchUsageData();
+    //         this._sendUsageData();
+    //     } catch (error) {
+    //         console.error("[PanelProvider] Failed to refresh usage:", error);
+    //     }
+    // }
     /**
      * Show the panel in the editor area
      */
@@ -240,7 +367,6 @@ export class PanelProvider {
                 enableScripts: true,
                 retainContextWhenHidden: true,
                 localResourceRoots: [this._extensionUri],
-                enableForms: true,
             },
         );
 
@@ -253,16 +379,16 @@ export class PanelProvider {
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
 
         // Send latest usage data when panel becomes visible
-        this._panel.onDidChangeViewState(
-            (e) => {
-                if (e.webviewPanel.visible) {
-                    console.log("[PanelProvider] Panel became visible, sending latest usage data");
-                    this._sendUsageData();
-                }
-            },
-            null,
-            this._disposables,
-        );
+        // this._panel.onDidChangeViewState(  // 禁用 API 速率限制功能
+        //     (e) => {
+        //         if (e.webviewPanel.visible) {
+        //             console.log("[PanelProvider] Panel became visible, sending latest usage data");
+        //             this._sendUsageData();
+        //         }
+        //     },
+        //     null,
+        //     this._disposables,
+        // );
 
         this._setupWebviewMessageHandler(this._panel.webview);
 
@@ -318,6 +444,16 @@ export class PanelProvider {
         const conversation = this._conversationService.loadConversation(filename);
         if (conversation) {
             this._claudeService.setSessionId(conversation.sessionId);
+            this._claudeService.setIsNewSession(false); // Mark as resuming session
+
+            // For loaded conversations (history), always set isProcessing to false
+            // since historical conversations should not be in a processing state
+            this._stateManager.isProcessing = false;
+            this._stateManager.hasOpenOutput = false;
+
+            // Send processing state update to frontend
+            this._postMessage({ type: "setProcessing", isProcessing: false });
+            this._postMessage({ type: "clearLoading" });
 
             this._postMessage({
                 type: "restoreState",
@@ -351,12 +487,28 @@ export class PanelProvider {
 
         await this._claudeService.stopProcess();
 
-        // Clear session state
-        this._claudeService.setSessionId(undefined);
+        // Generate a new unique session ID for this session (UUID format for CLI compatibility)
+        const newSessionId = crypto.randomUUID();
+
+        // Set the session ID in both services and mark as new session
+        this._claudeService.setSessionId(newSessionId);
+        this._claudeService.setIsNewSession(true);
+        this._conversationService.setCurrentSessionId(newSessionId);
+
+        // Clean up previous session's process pool if multi-session mode is enabled
+        this._claudeService.cleanupPreviousSession();
+
+        // Clear any existing conversation data for this new session
         this._conversationService.clearCurrentConversation();
+
+        // Clear saved session state to prevent restoration of old session
+        this._context.workspaceState.update("claude.currentSessionId", undefined);
+        this._context.workspaceState.update("claude.webviewState", undefined);
 
         // Reset counters
         this._stateManager.resetSession();
+
+        console.log("[PanelProvider] Started new session with ID:", newSessionId);
     }
 
     /**
@@ -367,7 +519,7 @@ export class PanelProvider {
         this.newSession();
 
         vscode.window.showInformationMessage(
-            "WSL configuration changed. Started a new Claude session.",
+            "WSL configuration changed. Started a new CANN-ASSIST session.",
             "OK",
         );
     }
@@ -409,6 +561,9 @@ export class PanelProvider {
         console.log("[PanelProvider] Disposing all resources including global subscriptions");
         this.dispose();
 
+        // Dispose OpenCode service
+        this._openCodeService.dispose();
+
         // Dispose global subscriptions (service handlers)
         while (this._globalDisposables.length) {
             const disposable = this._globalDisposables.pop();
@@ -431,30 +586,56 @@ export class PanelProvider {
     }
 
     private _initializeWebview(): void {
+        // Priority 1: Try to restore from current session state
         const restoreState = this._getRestoreState();
         if (restoreState && typeof restoreState === "object") {
+            // Set sessionId from restore state if available
+            if (restoreState.sessionId && typeof restoreState.sessionId === "string") {
+                this._claudeService.setSessionId(restoreState.sessionId);
+                this._conversationService.setCurrentSessionId(restoreState.sessionId);
+                console.log(
+                    "[PanelProvider] Restored sessionId from current session:",
+                    restoreState.sessionId,
+                );
+            }
             this._postMessage({
                 type: "restoreState",
                 state: restoreState,
             });
             this._sendReadyMessage();
-        } else {
-            // Resume session from latest conversation
-            const latestConversation = this._conversationService.getLatestConversation();
-            if (latestConversation) {
-                this._claudeService.setSessionId(latestConversation.sessionId);
-                this.loadConversation(latestConversation.filename);
-            } else {
-                setTimeout(() => {
-                    this._sendReadyMessage();
-                }, 100);
-            }
+            return;
         }
 
-        // Sync built-in skills (async, don't block initialization)
-        this._syncBuiltInSkills().catch((error) => {
-            console.error("[PanelProvider] Failed to sync built-in skills on init:", error);
-        });
+        // Priority 2: Try to restore from workspaceState
+        const savedSessionId = this._context.workspaceState.get<string>("claude.currentSessionId");
+        if (savedSessionId) {
+            this._claudeService.setSessionId(savedSessionId);
+            this._conversationService.setCurrentSessionId(savedSessionId);
+            console.log("[PanelProvider] Restored sessionId from workspaceState:", savedSessionId);
+        }
+
+        // Priority 3: Try to resume from latest conversation
+        const latestConversation = this._conversationService.getLatestConversation();
+        if (latestConversation) {
+            // Only use sessionId from latest conversation if not already set from workspaceState
+            if (!this._claudeService.sessionId && latestConversation.sessionId) {
+                this._claudeService.setSessionId(latestConversation.sessionId);
+                this._conversationService.setCurrentSessionId(latestConversation.sessionId);
+                console.log(
+                    "[PanelProvider] Restored sessionId from latest conversation:",
+                    latestConversation.sessionId,
+                );
+            }
+            this.loadConversation(latestConversation.filename);
+        } else {
+            // No session to restore, will generate new sessionId when first request is made
+            console.log(
+                "[PanelProvider] No existing session to restore, will generate new sessionId",
+            );
+            setTimeout(() => {
+                this._sendReadyMessage();
+            }, 100);
+        }
     }
 
     private _getRestoreState(): Record<string, unknown> | undefined {
@@ -527,7 +708,7 @@ export class PanelProvider {
         }
 
         this._sendCurrentSettings();
-        this._sendUsageData();
+        // this._sendUsageData();  // 禁用 API 速率限制功能
     }
 
     private _sendCurrentSettings(): void {
@@ -547,7 +728,11 @@ export class PanelProvider {
     }
 
     private async _handleWebviewMessage(message: WebviewMessage): Promise<void> {
-        console.log("[PanelProvider] Received message from webview:", message.type);
+        console.log("[DEBUG] === EXTENSION RECEIVE MESSAGE START ===");
+        console.log("[DEBUG] [PanelProvider] Received message from webview:", message.type);
+        console.log("[DEBUG] [PanelProvider] Full message:", JSON.stringify(message, null, 2));
+        console.log("[DEBUG] [PanelProvider] ClaudeService reference:", this._claudeService);
+        console.log("[DEBUG] [PanelProvider] Current session ID:", this._claudeService.sessionId);
 
         // Create handler context
         const context = this._createHandlerContext();
@@ -556,31 +741,23 @@ export class PanelProvider {
         const handled = await handleWebviewMessage(message, context);
 
         if (!handled) {
-            console.log("[PanelProvider] Message not handled:", message.type);
+            console.log("[DEBUG] [PanelProvider] Message not handled:", message.type);
         }
+        console.log("[DEBUG] === EXTENSION RECEIVE MESSAGE END ===");
     }
 
     /**
      * Create handler context for message processing
      */
     private _createHandlerContext(): MessageHandlerContext {
-        if (!this._skillsService) {
-            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-            if (workspaceFolder) {
-                this._skillsService = new SkillsService(workspaceFolder.uri.fsPath);
-            }
-        }
-
-        const skillsService = this._skillsService || new SkillsService(process.cwd());
-
         return {
             // Services
             claudeService: this._claudeService,
             conversationService: this._conversationService,
             permissionService: this._permissionService,
             mcpService: this._mcpService,
-            usageService: this._usageService,
-            skillsService,
+            openCodeService: this._openCodeService,
+            // usageService: this._usageService,  // 禁用 API 速率限制功能
 
             // Extension context
             extensionContext: this._context,
@@ -621,20 +798,10 @@ export class PanelProvider {
             setSelectedModel: (model: string) => this._setSelectedModel(model),
 
             // Usage tracking
-            refreshUsage: () => this._refreshUsage(),
+            // refreshUsage: () => this._refreshUsage(),  // 禁用 API 速率限制功能
 
-            // Conversation saving (for interrupted conversations)
+            // Conversation saving (for saving interrupted conversations)
             saveConversation: () => this._saveConversation(),
-
-            // Skills management
-            loadSkills: () => this._loadSkills(),
-            syncBuiltInSkills: () => this._syncBuiltInSkills(),
-            resetBuiltInSkills: () => this._resetBuiltInSkills(),
-            uploadSkill: (fileName: string, fileData: string) => this._uploadSkill(fileName, fileData),
-            toggleSkill: (id: string, enabled: boolean) => this._toggleSkill(id, enabled),
-            deleteSkill: (id: string) => this._deleteSkill(id),
-            getSkillContent: (id: string) => this._getSkillContent(id),
-            updateSkill: (id: string, name: string, description: string, content: string) => this._updateSkill(id, name, description, content),
         };
     }
 
@@ -655,9 +822,16 @@ export class PanelProvider {
     private _sendConversationList(): void {
         const indexEntries = this._conversationService.getConversationIndex();
         // Map to format expected by HistoryView
-        const conversations = indexEntries.map((entry) => ({
+        // Sort by endTime (update time) in descending order
+        const sortedEntries = [...indexEntries].sort((a, b) => {
+            const timeA = new Date(a.endTime || a.startTime || 0).getTime();
+            const timeB = new Date(b.endTime || b.startTime || 0).getTime();
+            return timeB - timeA; // Descending order (newest first)
+        });
+
+        const conversations = sortedEntries.map((entry) => ({
             filename: entry.filename,
-            timestamp: entry.startTime || entry.endTime,
+            timestamp: entry.endTime || entry.startTime, // Use endTime as primary timestamp
             preview: entry.firstUserMessage || entry.lastUserMessage || "No preview",
             messageCount: entry.messageCount,
             sessionId: entry.sessionId,
@@ -684,146 +858,6 @@ export class PanelProvider {
             type: "mcpServers",
             data: servers,
         });
-    }
-
-    /**
-     * Load all skills
-     */
-    private async _loadSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
-        try {
-            const skills = await skillsService.loadSkills();
-            this._postMessage({
-                type: "skillsData",
-                skills,
-            });
-        } catch (error) {
-            console.error("[PanelProvider] Failed to load skills:", error);
-            this._postMessage({
-                type: "skillError",
-                error: error instanceof Error ? error.message : "Failed to load skills",
-            });
-        }
-    }
-
-    /**
-     * Upload a new skill package
-     */
-    private async _uploadSkill(fileName: string, fileData: string) {
-        const skillsService = this._getSkillsService();
-        try {
-            const skill = await skillsService.uploadSkill(fileName, fileData);
-            return skill;
-        } catch (error) {
-            console.error("[PanelProvider] Failed to upload skill:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Toggle skill enabled state
-     */
-    private async _toggleSkill(id: string, enabled: boolean) {
-        const skillsService = this._getSkillsService();
-        try {
-            const skill = await skillsService.toggleSkill(id, enabled);
-            return skill;
-        } catch (error) {
-            console.error("[PanelProvider] Failed to toggle skill:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Delete a skill
-     */
-    private async _deleteSkill(id: string) {
-        const skillsService = this._getSkillsService();
-        try {
-            await skillsService.deleteSkill(id);
-        } catch (error) {
-            console.error("[PanelProvider] Failed to delete skill:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Get skill content for editing
-     */
-    private async _getSkillContent(id: string) {
-        const skillsService = this._getSkillsService();
-        try {
-            return await skillsService.getSkillContent(id);
-        } catch (error) {
-            console.error("[PanelProvider] Failed to get skill content:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Update a skill with new content
-     */
-    private async _updateSkill(id: string, name: string, description: string, content: string) {
-        const skillsService = this._getSkillsService();
-        try {
-            return await skillsService.updateSkill(id, name, description, content);
-        } catch (error) {
-            console.error("[PanelProvider] Failed to update skill:", error);
-            throw error;
-        }
-    }
-
-    /**
-     * Sync built-in skills (called on webview initialization)
-     */
-    private async _syncBuiltInSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
-        try {
-            const skills = await skillsService.syncBuiltInSkills();
-            if (skills.length > 0) {
-                console.log(`[PanelProvider] Synced ${skills.length} built-in skill(s)`);
-                await this._loadSkills();
-            }
-        } catch (error) {
-            console.error("[PanelProvider] Failed to sync built-in skills:", error);
-        }
-    }
-
-    /**
-     * Reset built-in skills (force update)
-     */
-    private async _resetBuiltInSkills(): Promise<void> {
-        const skillsService = this._getSkillsService();
-        try {
-            const skills = await skillsService.resetBuiltInSkills();
-            console.log(`[PanelProvider] Reset ${skills.length} built-in skill(s)`);
-            await this._loadSkills();
-            this._postMessage({
-                type: "showInfo",
-                message: `内置Skills已重置 (${skills.length}个)`,
-            });
-        } catch (error) {
-            console.error("[PanelProvider] Failed to reset built-in skills:", error);
-            this._postMessage({
-                type: "skillError",
-                error: error instanceof Error ? error.message : "Failed to reset built-in skills",
-            });
-        }
-    }
-
-    /**
-     * Get or create the SkillsService for the current workspace
-     */
-    private _getSkillsService() {
-        if (!this._skillsService) {
-            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
-            if (workspaceFolder) {
-                this._skillsService = new SkillsService(workspaceFolder.uri.fsPath);
-            } else {
-                this._skillsService = new SkillsService(process.cwd());
-            }
-        }
-        return this._skillsService;
     }
 
     /**
@@ -964,10 +998,7 @@ export class PanelProvider {
         // Auto-approve any pending permission requests
         this._claudeService.autoApproveAllPendingRequests();
 
-        vscode.window.showInformationMessage(
-            "YOLO mode enabled! All permissions will be automatically approved.",
-            "OK",
-        );
+        vscode.window.showInformationMessage("AUTO模式已启用！所有权限将被自动批准。", "OK");
     }
 
     private async _getClipboardText(): Promise<void> {
@@ -1001,7 +1032,7 @@ export class PanelProvider {
 
         if (!isPanelVisible && !isWebviewVisible) {
             vscode.window
-                .showInformationMessage("Claude has finished processing your request", "Show")
+                .showInformationMessage("CANNBot已处理完成您的请求", "Show")
                 .then((selection) => {
                     if (selection === "Show") {
                         this.show();
@@ -1020,7 +1051,7 @@ export class PanelProvider {
         }
 
         vscode.window
-            .showWarningMessage(`Claude needs permission to use: ${toolName}`, "Review")
+            .showWarningMessage(`CANNBot需要权限使用：${toolName}`, "Review")
             .then((selection) => {
                 if (selection === "Review") {
                     this.show();

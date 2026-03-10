@@ -10,7 +10,7 @@ export default defineConfig({
         environment: "jsdom",
         setupFiles: ["./src/tests/setup.ts"],
         include: ["src/**/*.{test,spec}.{ts,tsx}", "tests/**/*.{test,spec}.{ts,tsx}"],
-        exclude: ["node_modules", "dist", "out", "src/tests/e2e/**"],
+        exclude: ["node_modules", "dist", "out", "src/tests/e2e/**", "src/test/e2e/**"],
         coverage: {
             provider: "v8",
             reporter: ["text", "json", "html"],

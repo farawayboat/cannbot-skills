@@ -1,13 +1,13 @@
 {
-    "name": "claude-code-gui",
-    "displayName": "Claude Code GUI",
-    "description": "Modern AI-Powered GUI Interface for Claude Code CLI",
-    "version": "1.5.12",
-    "publisher": "MaheshKok",
-    "author": "Mahesh Kokare",
+    "name": "CANNBot",
+    "displayName": "CANNBot",
+    "description": "CANNBot for Claude Code CLI",
+    "version": "2.0.0",
+    "publisher": "",
+    "author": "",
     "repository": {
         "type": "git",
-        "url": "https://github.com/MaheshKok/claude-code-gui-vscode"
+        "url": ""
     },
     "license": "MIT",
     "engines": {
@@ -15,23 +15,10 @@
         "node": "22.21.1"
     },
     "categories": [
-        "AI",
-        "Chat",
-        "Machine Learning",
-        "Programming Languages",
-        "Other"
+        "AI"
     ],
     "keywords": [
-        "claude",
-        "claude-code",
-        "ai",
-        "gui",
-        "anthropic",
-        "code-assistant",
-        "copilot",
-        "llm",
-        "cli",
-        "productivity"
+        "claude"
     ],
     "icon": "assets/logo.png",
     "main": "./dist/extension.js",
@@ -39,178 +26,10 @@
         "onStartupFinished"
     ],
     "contributes": {
-        "commands": [
-            {
-                "command": "claude-code-gui.openChat",
-                "title": "Open Claude Code GUI",
-                "category": "Claude Code",
-                "icon": {
-                    "light": "assets/icons/chat-light.svg",
-                    "dark": "assets/icons/chat-dark.svg"
-                }
-            },
-            {
-                "command": "claude-code-gui.newConversation",
-                "title": "New Conversation",
-                "category": "Claude Code",
-                "icon": "$(add)"
-            },
-            {
-                "command": "claude-code-gui.clearHistory",
-                "title": "Clear Chat History",
-                "category": "Claude Code",
-                "icon": "$(trash)"
-            },
-            {
-                "command": "claude-code-gui.exportChat",
-                "title": "Export Chat",
-                "category": "Claude Code",
-                "icon": "$(export)"
-            },
-            {
-                "command": "claude-code-gui.toggleThinkingMode",
-                "title": "Toggle Thinking Mode",
-                "category": "Claude Code",
-                "icon": "$(lightbulb)"
-            },
-            {
-                "command": "claude-code-gui.sendSelection",
-                "title": "Send Selection to Claude",
-                "category": "Claude Code"
-            },
-            {
-                "command": "claude-code-gui.explainCode",
-                "title": "Explain Code with Claude",
-                "category": "Claude Code"
-            },
-            {
-                "command": "claude-code-gui.refactorCode",
-                "title": "Refactor Code with Claude",
-                "category": "Claude Code"
-            },
-            {
-                "command": "claude-code-gui.generateTests",
-                "title": "Generate Tests with Claude",
-                "category": "Claude Code"
-            },
-            {
-                "command": "claude-code-gui.fixError",
-                "title": "Fix Error with Claude",
-                "category": "Claude Code"
-            }
-        ],
-        "keybindings": [
-            {
-                "command": "claude-code-gui.openChat",
-                "key": "ctrl+shift+c",
-                "mac": "cmd+shift+c"
-            },
-            {
-                "command": "claude-code-gui.newConversation",
-                "key": "ctrl+shift+n",
-                "mac": "cmd+shift+n",
-                "when": "view == claude-code-gui.chatView"
-            },
-            {
-                "command": "claude-code-gui.sendSelection",
-                "key": "ctrl+shift+s",
-                "mac": "cmd+shift+s",
-                "when": "editorHasSelection"
-            }
-        ],
-        "menus": {
-            "commandPalette": [
-                {
-                    "command": "claude-code-gui.openChat"
-                },
-                {
-                    "command": "claude-code-gui.newConversation"
-                },
-                {
-                    "command": "claude-code-gui.clearHistory"
-                },
-                {
-                    "command": "claude-code-gui.exportChat"
-                },
-                {
-                    "command": "claude-code-gui.toggleThinkingMode"
-                }
-            ],
-            "editor/context": [
-                {
-                    "submenu": "claude-code-gui.submenu",
-                    "group": "claude@1",
-                    "when": "editorTextFocus"
-                }
-            ],
-            "claude-code-gui.submenu": [
-                {
-                    "command": "claude-code-gui.sendSelection",
-                    "group": "1_actions@1",
-                    "when": "editorHasSelection"
-                },
-                {
-                    "command": "claude-code-gui.explainCode",
-                    "group": "1_actions@2",
-                    "when": "editorHasSelection"
-                },
-                {
-                    "command": "claude-code-gui.refactorCode",
-                    "group": "1_actions@3",
-                    "when": "editorHasSelection"
-                },
-                {
-                    "command": "claude-code-gui.generateTests",
-                    "group": "2_generate@1",
-                    "when": "editorHasSelection"
-                },
-                {
-                    "command": "claude-code-gui.fixError",
-                    "group": "2_generate@2"
-                }
-            ],
-            "editor/title": [
-                {
-                    "command": "claude-code-gui.openChat",
-                    "group": "navigation@1"
-                }
-            ],
-            "explorer/context": [
-                {
-                    "command": "claude-code-gui.openChat",
-                    "group": "claude@1"
-                }
-            ],
-            "view/title": [
-                {
-                    "command": "claude-code-gui.newConversation",
-                    "when": "view == claude-code-gui.chatView",
-                    "group": "navigation@1"
-                },
-                {
-                    "command": "claude-code-gui.clearHistory",
-                    "when": "view == claude-code-gui.chatView",
-                    "group": "navigation@2"
-                },
-                {
-                    "command": "claude-code-gui.exportChat",
-                    "when": "view == claude-code-gui.chatView",
-                    "group": "navigation@3"
-                }
-            ],
-            "touchBar": [
-                {
-                    "command": "claude-code-gui.openChat",
-                    "group": "editing"
-                }
-            ]
-        },
-        "submenus": [
-            {
-                "id": "claude-code-gui.submenu",
-                "label": "Claude Code"
-            }
-        ],
+        "commands": [],
+        "keybindings": [],
+        "menus": {},
+        "submenus": [],
         "views": {
             "claude-code-gui": [
                 {
@@ -218,14 +37,14 @@
                     "type": "webview",
                     "name": "Chat",
                     "icon": "assets/icons/chat.svg",
-                    "contextualTitle": "Claude Code GUI"
+                    "contextualTitle": "CANNBot"
                 },
                 {
                     "id": "claude-code-gui.historyView",
                     "type": "webview",
                     "name": "History",
                     "icon": "$(history)",
-                    "contextualTitle": "Chat History",
+                    "contextualTitle": "聊天历史",
                     "visibility": "collapsed"
                 }
             ]
@@ -234,9 +53,8 @@
             "activitybar": [
                 {
                     "id": "claude-code-gui",
-                    "title": "Claude Code GUI",
-                    "icon": "assets/icons/sidebar-icon.svg",
-                    "visibility": "hidden"
+                    "title": "CANNBot",
+                    "icon": "assets/icons/sidebar-icon.svg"
                 }
             ]
         },
@@ -246,43 +64,32 @@
                 "claudeCodeGui.claude.executable": {
                     "type": "string",
                     "default": "claude",
-                    "description": "Path to the Claude CLI executable"
+                    "description": "Path to Claude CLI executable"
                 },
                 "claudeCodeGui.claude.model": {
                     "type": "string",
                     "enum": [
-                        "qwen3-max",
-                        "deepseek-chat",
-                        "glm-5"
+                        "claude-sonnet-4-5-20250929",
+                        "claude-opus-4-5-20251101",
+                        "claude-haiku-4-5-20251001"
                     ],
                     "enumDescriptions": [
-                        "Qwen3 Max - Qwen",
-                        "DeepSeek V3 - DeepSeek",
-                        "GLM-5 - GLM"
+                        "Claude Sonnet 4.5 - Balanced performance (default)",
+                        "Claude Opus 4.5 - Most capable model",
+                        "Claude Haiku 4.5 - Fast and efficient"
                     ],
-                    "default": "qwen3-max",
-                    "description": "Default model to use"
+                    "default": "claude-sonnet-4-5-20250929",
+                    "description": "Default Claude model to use"
                 },
                 "claudeCodeGui.thinking.enabled": {
                     "type": "boolean",
-                    "default": true,
+                    "default": false,
                     "description": "Enable extended thinking mode"
-                },
-                "claudeCodeGui.thinking.intensity": {
-                    "type": "string",
-                    "enum": [
-                        "think",
-                        "think-hard",
-                        "think-harder",
-                        "ultrathink"
-                    ],
-                    "default": "think",
-                    "description": "Thinking mode intensity level. Higher levels provide more detailed reasoning but consume more tokens."
                 },
                 "claudeCodeGui.thinking.showProcess": {
                     "type": "boolean",
                     "default": true,
-                    "description": "Show the thinking process in the chat"
+                    "description": "Show thinking process in chat"
                 },
                 "claudeCodeGui.permissions.yoloMode": {
                     "type": "boolean",
@@ -339,13 +146,13 @@
                 },
                 "claudeCodeGui.wsl.nodePath": {
                     "type": "string",
-                    "default": "/usr/bin/node",
-                    "description": "Path to Node.js in the WSL distribution"
+                    "default": "D:\\Program Files\\NodeJs",
+                    "description": "Path to Node.js in WSL distribution"
                 },
                 "claudeCodeGui.wsl.claudePath": {
                     "type": "string",
-                    "default": "/usr/local/bin/claude",
-                    "description": "Path to Claude executable in the WSL distribution"
+                    "default": "D:\\nodejs\\global",
+                    "description": "Path to Claude executable in WSL distribution"
                 },
                 "claudeCodeGui.ui.fontSize": {
                     "type": "number",
@@ -390,6 +197,134 @@
                     "type": "boolean",
                     "default": true,
                     "description": "Show notification when Claude requires permission"
+                },
+                "claudeCodeGui.performance.processPoolSize": {
+                    "type": "number",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "default": 3,
+                    "description": "Claude进程池最大实例数量"
+                },
+                "claudeCodeGui.performance.idleTimeout": {
+                    "type": "number",
+                    "minimum": 60000,
+                    "default": 300000,
+                    "description": "进程空闲超时时间（毫秒）"
+                },
+                "claudeCodeGui.performance.maxContextTokens": {
+                    "type": "number",
+                    "minimum": 10000,
+                    "maximum": 195000,
+                    "default": 180000,
+                    "description": "总上下文 token 限制（Claude 支持 200K，建议预留缓冲）"
+                },
+                "claudeCodeGui.performance.contextWindowRounds": {
+                    "type": "number",
+                    "default": 5,
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "上下文滑动窗口的最大对话轮数（实际轮数会根据token预算动态调整）"
+                },
+                "claudeCodeGui.performance.enableKeywordExtraction": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "是否启用关键词提取功能"
+                },
+                "claudeCodeGui.timeout": {
+                    "type": "number",
+                    "minimum": 60000,
+                    "default": 180000,
+                    "description": "Claude CLI超时时间（毫秒）"
+                },
+                "claudeCodeGui.performance.enableProcessPool": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "启用进程池复用机制（实验性功能）"
+                },
+                "claudeCodeGui.performance.enableContextCompression": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "启用上下文压缩功能（实验性功能）"
+                },
+                "claudeCodeGui.performance.sessionSyncEnabled": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "启用会话状态同步（实验性功能）"
+                },
+                "claudeCodeGui.performance.cacheL1Size": {
+                    "type": "number",
+                    "default": 50,
+                    "minimum": 10,
+                    "maximum": 200,
+                    "description": "L1缓存最大条目数（内存缓存）"
+                },
+                "claudeCodeGui.performance.cacheL2Size": {
+                    "type": "number",
+                    "default": 200,
+                    "minimum": 50,
+                    "maximum": 1000,
+                    "description": "L2缓存最大大小（MB，磁盘缓存）"
+                },
+                "claudeCodeGui.performance.cacheL3Size": {
+                    "type": "number",
+                    "default": 500,
+                    "minimum": 100,
+                    "maximum": 2000,
+                    "description": "L3缓存最大条目数（摘要缓存）"
+                },
+                "claudeCodeGui.performance.cacheTTLMinutes": {
+                    "type": "number",
+                    "default": 60,
+                    "minimum": 15,
+                    "maximum": 240,
+                    "description": "缓存条目生存时间（分钟）"
+                },
+                "claudeCodeGui.performance.sessionSyncInterval": {
+                    "type": "number",
+                    "default": 1000,
+                    "minimum": 100,
+                    "maximum": 10000,
+                    "description": "会话同步间隔（毫秒）"
+                },
+                "claudeCodeGui.performance.perSessionProcessPool": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "为每个会话创建独立的进程池（确保完全隔离）"
+                },
+                "claudeCodeGui.performance.maxConcurrentSessions": {
+                    "type": "number",
+                    "default": 10,
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "最大并发会话数（控制内存使用）"
+                },
+                "claudeCodeGui.performance.sessionPoolIdleTimeout": {
+                    "type": "number",
+                    "default": 600000,
+                    "minimum": 300000,
+                    "description": "会话进程池空闲超时时间（毫秒，默认10分钟）"
+                },
+                "claudeCodeGui.opencode.serverUrl": {
+                    "type": "string",
+                    "default": "http://localhost:8080",
+                    "description": "OpenCode 服务器 URL"
+                },
+                "claudeCodeGui.opencode.autoConnect": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "切换到 OpenCode 模式时自动连接服务器"
+                },
+                "claudeCodeGui.openable.defaultModel": {
+                    "type": "string",
+                    "default": "",
+                    "description": "OpenCode 默认模型 (格式: providerID/modelID)"
+                },
+                "claudeCodeGui.opencode.timeout": {
+                    "type": "number",
+                    "default": 120000,
+                    "minimum": 30000,
+                    "maximum": 600000,
+                    "description": "OpenCode 请求超时时间（毫秒）"
                 }
             }
         }
@@ -397,14 +332,13 @@
     "scripts": {
         "vscode:prepublish": "npm run build:extension && npm run build:webview",
         "build": "npm run build:extension && npm run build:webview",
-        "build:extension": "esbuild ./src/extension/index.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --minify",
+        "build:extension": "esbuild ./src/extension/index.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
         "build:webview": "vite build",
         "watch": "concurrently \"bun run watch:extension\" \"bun run watch:webview\"",
-        "watch:simple": "bash -c 'bun run watch:extension & bun run watch:webview & wait'",
+        "watch:simple": "concurrently \"bun run watch:extension\" \"bun run watch:webview\"",
         "watch:extension": "esbuild ./src/extension/index.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --watch --sourcemap",
         "watch:webview": "vite build --watch",
-        "dev:webview": "vite --config vite.config.ts",
-        "dev": "bun run watch:simple",
+        "dev": "concurrently \"bun run watch:extension\" \"bun run watch:webview\"",
         "compile": "bun run build",
         "lint": "eslint src --ext ts,tsx",
         "lint:fix": "eslint src --ext ts,tsx --fix",
@@ -421,9 +355,7 @@
     "devDependencies": {
         "@testing-library/jest-dom": "^6.9.1",
         "@testing-library/react": "^16.3.1",
-        "@types/adm-zip": "^0.5.7",
         "@types/glob": "^8.1.0",
-        "@types/js-yaml": "^4.0.9",
         "@types/mocha": "^10.0.10",
         "@types/node": "^20.17.0",
         "@types/react": "^18.3.12",
@@ -443,7 +375,7 @@
         "eslint-plugin-react": "^7.37.2",
         "eslint-plugin-react-hooks": "^5.0.0",
         "glob": "^13.0.0",
-        "jsdom": "^27.4.0",
+        "jsdom": "^25.0.1",
         "mocha": "^11.7.5",
         "postcss": "^8.4.49",
         "prettier": "^3.7.4",
@@ -453,14 +385,24 @@
         "vitest": "^2.1.8"
     },
     "dependencies": {
-        "adm-zip": "^0.5.16",
-        "js-yaml": "^4.1.0",
+        "@base-ui/react": "^1.2.0",
+        "@opencode-ai/sdk": "^1.2.15",
+        "@pierre/diffs": "^1.0.11",
+        "ansi-to-react": "^6.2.6",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "framer-motion": "^12.35.0",
+        "fuzzysort": "^3.1.0",
+        "jotai": "^2.17.1",
+        "jotai-family": "^1.0.1",
         "lucide-react": "^0.468.0",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "react-markdown": "^9.0.1",
         "react-syntax-highlighter": "^15.6.1",
         "remark-gfm": "^4.0.0",
+        "shiki": "^4.0.1",
+        "tailwind-merge": "^3.5.0",
         "zustand": "^5.0.2"
     }
 }

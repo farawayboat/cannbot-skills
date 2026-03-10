@@ -20,7 +20,6 @@ import {
     getCacheAgeMinutes,
     CachedRateLimits,
 } from "./RateLimitCache";
-import { getCurrentConfiguration, getAllModelConfigs } from "../config/configConstants";
 
 // ============================================================================
 // Constants
@@ -29,12 +28,6 @@ import { getCurrentConfiguration, getAllModelConfigs } from "../config/configCon
 const POLLING_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const COMMAND_TIMEOUT_MS = 60_000; // 60 seconds
 
-const DEFAULT_RATE_LIMIT_VALUES = {
-    session5h: 0, // 默认5小时使用率0%
-    weekly7d: 0,  // 默认7天使用率0%
-    reset5h: Math.floor(Date.now() / 1000) + (5 * 60 * 60), // 5小时后重置
-    reset7d: Math.floor(Date.now() / 1000) + (7 * 24 * 60 * 60) // 7天后重置
-};
 // ============================================================================
 // Types
 // ============================================================================
@@ -294,21 +287,15 @@ export class UsageService implements vscode.Disposable {
                     this._usageData = cachedData;
                     this._dataEmitter.emit("update", cachedData);
                 } else {
-                    this._log("⚠️ No cache available, using default rate limit values");
-                    const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-                    this._usageData = defaultData;
-                    this._dataEmitter.emit("update", defaultData);
-                    this._errorMessage = "Error getting usageUsing default usage data (no API/cache available";
-                    this._log(`❌ ${this._errorMessage}`);
+                    this._log("❌ Error getting usage data (no cache available)");
+                    this._errorMessage = "Error getting usage";
+                    this._dataEmitter.emit("error", this._errorMessage);
                 }
             }
         } catch (error) {
             const errorMsg = error instanceof Error ? error.message : String(error);
             this._log("❌ Failed to fetch usage data:", errorMsg);
-            const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-            this._usageData = defaultData;
-            this._dataEmitter.emit("update", defaultData);
-            this._errorMessage = "Error getting usage (using default values)";
+            this._errorMessage = "Error getting usage";
             this._dataEmitter.emit("error", this._errorMessage);
         }
     }
@@ -372,75 +359,30 @@ export class UsageService implements vscode.Disposable {
                         }
                     }, 5000);
                 }
-                const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-                safeResolve(defaultData);
+                safeResolve(null);
             }, COMMAND_TIMEOUT_MS);
 
             try {
                 // Run minimal claude command with debug logging enabled
-                // Use haiku model for cheapest/fastest API call
                 // Cross-platform: use args array and env option instead of shell command string
-                const claudeConfig = getCurrentConfiguration();
-                const modelConfigs = getAllModelConfigs();
-                const defaultHaikuModel = modelConfigs.haiku.modelId;
-                this._log(`🔍 Using model: ${defaultHaikuModel}`);
-
-                // 构建命令参数：添加认证、自定义API地址、自定义模型
-                const baseArgs = [
+                const args = [
                     "-p", ".",
                     "--output-format", "json",
-                    // "--model", defaultHaikuModel // 使用自定义HAIKU模型
                 ];
 
-                this._log(`🔍 Running command: claude ${baseArgs.join(" ")} (with ANTHROPIC_LOG=debug)`);
-
-                const claudeExecutable = claudeConfig.claudePath;
-                let spawnExecutable: string;
-                let spawnArgs: string[];
-
-                // Windows下正确的spawn调用逻辑
-                if (process.platform === 'win32') {
-                    spawnExecutable = 'cmd.exe';
-                    // 拼接完整命令字符串（包含所有参数）
-                    const fullCommand = `"${claudeExecutable}" ${baseArgs.join(" ")}`;
-                    spawnArgs = ['/c', fullCommand];
-                    this._log(`🔍 Windows适配：执行 cmd.exe ${spawnArgs.join(" ")}`);
-                } else {
-                    spawnExecutable = claudeExecutable;
-                    spawnArgs = baseArgs;
+                // Get model from environment variable ANTHROPIC_MODEL
+                const anthropicModel = process.env.ANTHROPIC_MODEL;
+                if (anthropicModel) {
+                    args.push("--model", anthropicModel);
                 }
+                this._log(`🔍 Running command: claude ${args.join(" ")} (with ANTHROPIC_LOG=debug)`);
 
-                const spawnEnv: { [key: string]: string | undefined } = {
-                    ...process.env,
-                    ANTHROPIC_LOG: "debug",
-                };
-
-                delete spawnEnv.ANTHROPIC_API_KEY;
-                delete spawnEnv.ANTHROPIC_AUTH_TOKEN;
-                delete spawnEnv.ANTHROPIC_BASE_URL;
-
-                if (modelConfigs.haiku.apiKey) {
-                    spawnEnv.ANTHROPIC_AUTH_TOKEN = modelConfigs.haiku.apiKey;
-                    spawnEnv.ANTHROPIC_API_KEY = modelConfigs.haiku.apiKey;
-                }
-                if (modelConfigs.haiku.baseUrl) {
-                    spawnEnv.ANTHROPIC_BASE_URL = modelConfigs.haiku.baseUrl;
-                }
-
-                if (modelConfigs.opus.modelId) {
-                    spawnEnv.ANTHROPIC_DEFAULT_OPUS_MODEL = modelConfigs.opus.modelId;
-                }
-                if (modelConfigs.sonnet.modelId) {
-                    spawnEnv.ANTHROPIC_DEFAULT_SONNET_MODEL = modelConfigs.sonnet.modelId;
-                }
-                if (modelConfigs.haiku.modelId) {
-                    spawnEnv.ANTHROPIC_DEFAULT_HAIKU_MODEL = modelConfigs.haiku.modelId;
-                }
-                this._currentProcess = spawn(spawnExecutable, spawnArgs, {
+                this._currentProcess = spawn("claude", args, {
                     stdio: ["ignore", "pipe", "pipe"],
-                    env: spawnEnv,
-                    shell: process.platform === 'win32',
-                    cwd: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || process.cwd(),
+                    env: {
+                        ...process.env,
+                        ANTHROPIC_LOG: "debug",
+                    },
                 });
 
                 // Capture stdout
@@ -463,6 +405,7 @@ export class UsageService implements vscode.Disposable {
                     this._log(
                         `🔍 stdout length: ${stdout.length}, stderr length: ${stderr.length}`,
                     );
+
                     // Parse rate limit headers
                     const combinedOutput = stdout + "\n" + stderr;
                     const rateLimits = this._parseRateLimitHeaders(combinedOutput);
@@ -473,21 +416,15 @@ export class UsageService implements vscode.Disposable {
                         this._saveToCache(rateLimits);
                         safeResolve(this._buildUsageDataFromRateLimits(rateLimits));
                     } else {
-                        this._log("⚠️  Could not parse rate limits from output, using default values");
-                        const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-                        safeResolve(defaultData);
+                        this._log("⚠️  Could not parse rate limits from output");
+                        safeResolve(null);
                     }
                 };
                 this._currentProcess.on("close", onClose);
 
                 const onError = (err: Error) => {
                     this._log("⚠️  Failed to spawn claude command:", err.message);
-                    if (err.message.includes('ENOENT')) {
-                        this._log(`📌 Hint: Check if CLAUDE_PATH environment variable is set correctly (current: ${process.env.CLAUDE_PATH || 'undefined'})`);
-                        this._log(`📌 Hint: On Windows, ensure path ends with .cmd (e.g., C:\\Users\\xxx\\AppData\\Roaming\\npm\\claude.cmd)`);
-                    }
-                    const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-                    safeResolve(defaultData);
+                    safeResolve(null);
                 };
                 this._currentProcess.on("error", onError);
             } catch (error) {
@@ -495,8 +432,7 @@ export class UsageService implements vscode.Disposable {
                     "⚠️  Error running claude command:",
                     error instanceof Error ? error.message : error,
                 );
-                const defaultData = this._buildUsageDataFromRateLimits(DEFAULT_RATE_LIMIT_VALUES);
-                safeResolve(defaultData);
+                safeResolve(null);
             }
         });
     }
@@ -655,7 +591,11 @@ export class UsageService implements vscode.Disposable {
         // Kill any running process
         if (this._currentProcess) {
             if (!this._currentProcess.killed) {
-                this._currentProcess.kill("SIGTERM");
+                try {
+                    this._currentProcess.kill(process.platform === "win32" ? "SIGINT" : "SIGTERM");
+                } catch (error) {
+                    // Ignore kill errors
+                }
             }
             this._currentProcess.stdout?.removeAllListeners();
             this._currentProcess.stderr?.removeAllListeners();

@@ -744,7 +744,7 @@ export function getToolSummary(toolName: string, input: ToolInput, maxLength: nu
         }
 
         case "TodoWrite": {
-            const todos = (input.todos as Array<unknown>) || [];
+            const todos = Array.isArray(input.todos) ? input.todos as Array<unknown> : [];
             const inProgress = todos.filter(
                 (t) => (t as { status: string }).status === "in_progress",
             ).length;
@@ -774,6 +774,17 @@ export function getToolSummary(toolName: string, input: ToolInput, maxLength: nu
             const filePath = (input.filePath as string) || "";
             const filename = getFilename(filePath);
             return truncate(`${operation} in ${filename}`, maxLength);
+        }
+
+        case "execute_command": {
+            const command = (input.command as string) || "";
+            const description = input.description as string | undefined;
+            if (description) {
+                return truncate(description, maxLength);
+            }
+            // Get first meaningful part of command
+            const cleanCmd = command.trim().split("\n")[0] || "";
+            return truncate(cleanCmd, maxLength);
         }
 
         default: {

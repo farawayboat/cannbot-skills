@@ -154,3 +154,12 @@ export {
     type MessageHandlerDeps,
     type UseMessageHandlersReturn,
 } from "./useMessageHandlers";
+
+// ============================================================================
+// Session Revert (Undo/Redo)
+// ============================================================================
+
+export {
+    useSessionRevert,
+    type UseSessionRevertResult,
+} from "./useSessionRevert";

@@ -3,12 +3,12 @@
  */
 
 import { useCallback } from "react";
-import { MessageType, ThinkingIntensity } from "../../shared/constants";
-import type { MCPServer } from "../components/Modals";
-import { useMCPStore, type MCPServerConfig } from "../stores/mcpStore";
+import { MessageType } from "../../shared/constants";
 import type { ChatMessage, PermissionDecision } from "../types";
 import type { UseAppStateReturn } from "./useAppState";
 import type { UseVSCodeReturn } from "./useVSCode";
+import { useMCPStore, type MCPServerConfig } from "../stores/mcpStore";
+import type { MCPServer } from "../components/Modals/MCPModal";
 
 export interface AppCallbackDeps {
     state: UseAppStateReturn;
@@ -26,10 +26,17 @@ export interface UseAppCallbacksReturn {
     handleModelChange: (model: string) => void;
     handlePlanModeToggle: () => void;
     handleThinkingModeToggle: () => void;
-    handleThinkingIntensityChange: (intensity: ThinkingIntensity) => void;
+
     handleYoloModeToggle: () => void;
     handleMcpAction: () => void;
-    handlePermissionResponse: (requestId: string, decision: PermissionDecision) => void;
+    handlePermissionResponse: (
+        requestId: string,
+        decision: PermissionDecision,
+        alwaysAllow?: boolean,
+        pattern?: string,
+    ) => void;
+    handleQuestionResponse: (requestId: string, selectedOptions: string[]) => void;
+    handleQuestionDeny: (requestId: string) => void;
     handleWSLConfigure: () => void;
     // MCP callbacks
     mcpServers: MCPServer[];
@@ -47,6 +54,16 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
 
     const handleSendMessage = useCallback(
         (content: string, attachments?: unknown[]) => {
+            console.log("[DEBUG] === WEBVIEW SEND MESSAGE START ===");
+            console.log("[DEBUG] Content length:", content.length);
+            console.log("[DEBUG] Has attachments:", !!attachments?.length);
+            console.log("[DEBUG] Plan mode:", settings.planMode);
+            console.log("[DEBUG] Thinking mode:", settings.thinkingMode);
+            console.log(
+                "[DEBUG] PostMessage function reference:",
+                postMessage.toString().substring(0, 100) + "...",
+            );
+
             chatActions.clearTodos();
             const userMessage = {
                 id: `user-${Date.now()}`,
@@ -63,17 +80,20 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
             chatActions.setProcessing(true);
             chatActions.startRequestTiming();
 
+            console.log("[DEBUG] About to call postMessage with sendMessage");
             postMessage({
                 type: "sendMessage",
                 message: content,
                 planMode: settings.planMode,
+                yoloMode: settings.yoloMode,
                 thinkingMode: settings.thinkingMode,
                 attachments: attachments as
                     | Array<{ type: "file" | "image"; path: string; name: string }>
                     | undefined,
             });
+            console.log("[DEBUG] === WEBVIEW SEND MESSAGE END ===");
         },
-        [chatActions, postMessage, settings.planMode, settings.thinkingMode],
+        [chatActions, postMessage, settings.planMode, settings.yoloMode, settings.thinkingMode, settingsActions, uiActions],
     );
 
     const handleStopProcessing = useCallback(() => {
@@ -141,15 +161,13 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
     }, [settingsActions, settings.planMode, postMessage]);
 
     const handleThinkingModeToggle = useCallback(() => {
+        const newThinkingMode = !settings.thinkingMode;
         settingsActions.toggleThinkingMode();
-    }, [settingsActions]);
-
-    const handleThinkingIntensityChange = useCallback(
-        (intensity: ThinkingIntensity) => {
-            settingsActions.setThinkingIntensity(intensity);
-        },
-        [settingsActions],
-    );
+        postMessage({
+            type: "saveSettings",
+            settings: { thinkingMode: newThinkingMode } as Record<string, unknown>,
+        });
+    }, [settingsActions, settings.thinkingMode, postMessage]);
 
     const handleYoloModeToggle = useCallback(() => {
         const newYoloMode = !settings.yoloMode;
@@ -217,7 +235,6 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
                     env: server.env,
                     url: server.url,
                     headers: server.headers,
-                    enabled: server.enabled,
                 },
             });
 
@@ -246,37 +263,57 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
 
     const handleMcpToggleServer = useCallback(
         (id: string, _enabled: boolean) => {
+            toggleMcpServer(id);
             const server = mcpStoreServers.find((s) => s.config.id === id);
             if (server) {
-                // Calculate the new enabled state (toggle from current state)
+                // The toggle already happened, so the new state is the opposite of what we received
                 const newEnabled = !server.config.enabled;
-                toggleMcpServer(id);
                 uiActions.showSuccess(
                     "MCP Server Updated",
                     `${server.config.name} is now ${newEnabled ? "enabled" : "disabled"}`,
                 );
-
-                postMessage({
-                    type: "toggleMCPServer",
-                    serverId: id,
-                    enabled: newEnabled,
-                });
             }
         },
-        [toggleMcpServer, mcpStoreServers, uiActions, postMessage],
+        [toggleMcpServer, mcpStoreServers, uiActions],
     );
 
     const handlePermissionResponse = useCallback(
-        (requestId: string, decision: PermissionDecision) => {
+        (requestId: string, decision: PermissionDecision, alwaysAllow: boolean = false, pattern?: string) => {
             permission.resolvePending(requestId, decision);
             postMessage({
                 type: "permissionResponse",
                 requestId,
                 decision,
+                alwaysAllow,
+                pattern,
             });
             uiActions.closeModal();
         },
         [permission, postMessage, uiActions],
+    );
+
+    const handleQuestionResponse = useCallback(
+        (requestId: string, selectedOptions: string[]) => {
+            postMessage({
+                type: "questionResponse",
+                requestId,
+                selectedOptions,
+            });
+            uiActions.closeModal();
+        },
+        [postMessage, uiActions],
+    );
+
+    const handleQuestionDeny = useCallback(
+        (requestId: string) => {
+            postMessage({
+                type: "questionResponse",
+                requestId,
+                denied: true,
+            });
+            uiActions.closeModal();
+        },
+        [postMessage, uiActions],
     );
 
     const handleWSLConfigure = useCallback(() => {
@@ -295,10 +332,11 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
         handleModelChange,
         handlePlanModeToggle,
         handleThinkingModeToggle,
-        handleThinkingIntensityChange,
         handleYoloModeToggle,
         handleMcpAction,
         handlePermissionResponse,
+        handleQuestionResponse,
+        handleQuestionDeny,
         handleWSLConfigure,
         // MCP callbacks
         mcpServers,

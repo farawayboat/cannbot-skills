@@ -26,10 +26,15 @@ vi.mock("../../webview/components/Chat/JourneyTimeline/ToolStep", () => ({
 }));
 
 vi.mock("../../webview/components/Chat/JourneyTimeline/PlanGroup", () => ({
-    PlanGroup: ({ item, isPlanOpen }: any) => (
-        <div data-testid={`plan-group-${item.id}`} data-open={isPlanOpen}>
+    PlanGroup: ({ item, isPlanOpen, isLastSummary }: any) => (
+        <div
+            data-testid={`plan-group-${item.id}`}
+            data-open={isPlanOpen}
+            data-last-summary={isLastSummary}
+        >
             {item.assistant.content}
             <span data-testid="step-count">{item.steps.length} steps</span>
+            <span data-testid="last-summary-indicator">{isLastSummary ? "last" : "not-last"}</span>
         </div>
     ),
 }));
@@ -52,8 +57,8 @@ describe("JourneyTimeline", () => {
             );
 
             expect(screen.queryByTestId("empty-state")).not.toBeInTheDocument();
-            // Container should have the timeline div with space-y-2 class
-            expect(container.querySelector(".space-y-2")).toBeInTheDocument();
+            // Container should have the timeline div with space-y-6 class
+            expect(container.querySelector(".space-y-6")).toBeInTheDocument();
         });
     });
 
@@ -163,24 +168,100 @@ describe("JourneyTimeline", () => {
         });
     });
 
-    describe("scroll behavior", () => {
-        it("should have bottom ref element for auto-scroll", () => {
+    describe("auto-expand last summary", () => {
+        it("should auto-expand the last plan group when processing completes", async () => {
             const messages: Message[] = [
                 {
                     id: "1",
-                    type: "user",
-                    role: "user",
-                    content: "Hello",
+                    type: "assistant",
+                    role: "assistant",
+                    content: "First plan",
+                    timestamp: Date.now(),
+                },
+                {
+                    id: "2",
+                    type: "assistant",
+                    role: "assistant",
+                    content: "Last plan",
+                    timestamp: Date.now() + 1000,
+                },
+            ];
+
+            // Render with processing completed
+            const { rerender } = render(
+                <JourneyTimeline messages={messages} isProcessing={false} />,
+            );
+
+            // The last plan group should be marked as last summary
+            const lastPlanGroup = screen.getByTestId("plan-group-2");
+            expect(lastPlanGroup).toHaveAttribute("data-last-summary", "true");
+
+            // Get all indicators and check the last one
+            const indicators = screen.getAllByTestId("last-summary-indicator");
+            expect(indicators[1]).toHaveTextContent("last");
+        });
+
+        it("should mark as last summary when processing", () => {
+            const messages: Message[] = [
+                {
+                    id: "1",
+                    type: "assistant",
+                    role: "assistant",
+                    content: "Current plan",
                     timestamp: Date.now(),
                 },
             ];
 
-            const { container } = render(
-                <JourneyTimeline messages={messages} isProcessing={false} />,
+            render(<JourneyTimeline messages={messages} isProcessing={true} />);
+
+            // When processing, should mark as last summary (it's the only/most recent plan)
+            const planGroup = screen.getByTestId("plan-group-1");
+            expect(planGroup).toHaveAttribute("data-last-summary", "true");
+
+            // Get indicator for this specific plan group
+            const indicators = screen.getAllByTestId("last-summary-indicator");
+            expect(indicators[0]).toHaveTextContent("last");
+        });
+
+        it("should handle transition from processing to completed", async () => {
+            const messages: Message[] = [
+                {
+                    id: "1",
+                    type: "assistant",
+                    role: "assistant",
+                    content: "Final plan",
+                    timestamp: Date.now(),
+                },
+            ];
+
+            // Start with processing
+            const { rerender } = render(
+                <JourneyTimeline messages={messages} isProcessing={true} />,
             );
 
-            // The bottom ref element should exist (it's a div with h-4 class)
-            expect(container.querySelector(".h-4")).toBeInTheDocument();
+            // Should be marked as last summary even while processing (it's the last/only plan)
+            let planGroup = screen.getByTestId("plan-group-1");
+            expect(planGroup).toHaveAttribute("data-last-summary", "true");
+
+            let indicators = screen.getAllByTestId("last-summary-indicator");
+            expect(indicators[0]).toHaveTextContent("last");
+
+            // Complete processing
+            rerender(<JourneyTimeline messages={messages} isProcessing={false} />);
+
+            // Now should be marked as last summary
+            planGroup = screen.getByTestId("plan-group-1");
+            expect(planGroup).toHaveAttribute("data-last-summary", "true");
+
+            indicators = screen.getAllByTestId("last-summary-indicator");
+            expect(indicators[0]).toHaveTextContent("last");
+        });
+
+        it("should handle empty messages array", () => {
+            render(<JourneyTimeline messages={[]} isProcessing={false} />);
+
+            // Should not crash with empty messages
+            expect(screen.getByTestId("empty-state")).toBeInTheDocument();
         });
     });
 });

@@ -1,0 +1,37 @@
+{
+  "name": "claude-code-gui-tests",
+  "version": "1.0.0",
+  "description": "Test suite for Claude Code GUI Enhanced Session Management and Caching System",
+  "main": "test_runner.js",
+  "scripts": {
+    "test": "node test_runner.js",
+    "test:all": "node test_runner.js",
+    "test:coverage": "node test_runner.js --coverage",
+    "test:unit": "npx vitest --run",
+    "test:watch": "npx vitest",
+    "test:session": "npx vitest --run ./test_claude/session_state_manager.test.ts",
+    "test:sync": "npx vitest --run ./test_claude/session_sync_middleware.test.ts",
+    "test:coordinator": "npx vitest --run ./test_claude/process_coordinator.test.ts",
+    "test:cache": "npx vitest --run ./test_claude/*_cache.test.ts",
+    "test:integration": "npx vitest --run ./test_claude/integration_tests.test.ts"
+  },
+  "keywords": [
+    "claude-code-gui",
+    "testing",
+    "session-management",
+    "caching",
+    "integration-tests"
+  ],
+  "author": "Claude Code Team",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/assert": "^1.5.0",
+    "typescript": "^5.5.3",
+    "vitest": "^2.0.5",
+    "ts-node": "^10.9.2"
+  },
+  "dependencies": {
+    "assert": "^2.1.0"
+  }
+}

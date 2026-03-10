@@ -30,6 +30,14 @@ const buildOptions = {
         "process.env.NODE_ENV": JSON.stringify(process.env.NODE_ENV || "development"),
     },
 
+    // Minify options
+    minify: isProduction,
+    minifyIdentifiers: isProduction,
+    minifySyntax: isProduction,
+    minifyWhitespace: isProduction,
+    drop: isProduction ? [] : [], // Don't drop console.log in development
+    dropLabels: isProduction ? [] : [],
+
     // Resolve aliases matching tsconfig paths
     alias: {
         "@": path.resolve(__dirname, "src"),

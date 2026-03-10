@@ -12,6 +12,10 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles/globals.css";
 
+// Import OpenCode styles
+import "./styles/opencode-glass.css";
+import "./styles/modes.css";
+
 // ============================================================================
 // Global Error Handler - Must be first!
 // ============================================================================
@@ -83,6 +87,23 @@ if (typeof window.acquireVsCodeApi === "function" && !window.vscode) {
     console.log("[Webview] VSCode API was already acquired");
 } else {
     console.warn("[Webview] Not running in VSCode webview context");
+}
+
+// ============================================================================
+// Clear Old Persist State
+// ============================================================================
+
+// Clear any old persist state that might cause issues
+// This is a safety measure to prevent "s is not a function" errors
+try {
+    const keysToRemove = ["session-manager-store", "opencode-store"];
+    keysToRemove.forEach(key => {
+        localStorage.removeItem(key);
+    });
+    console.log("[Webview] Cleared old persist state for session-manager and opencode stores");
+} catch (e) {
+    // Ignore localStorage errors (e.g., in incognito mode)
+    console.warn("[Webview] Could not clear localStorage:", e);
 }
 
 // ============================================================================

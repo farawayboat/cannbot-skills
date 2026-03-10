@@ -5,6 +5,28 @@
 /* VSCode theme integration with modern overrides */
 :root {
     color-scheme: light dark;
+
+    /* Shadcn/ui 风格的默认颜色变量 - 用于 Claude Code 模式 */
+    --background: var(--vscode-editor-background, #1e1e1e);
+    --foreground: var(--vscode-editor-foreground, #cccccc);
+    --card: var(--vscode-editor-background, #1e1e1e);
+    --card-foreground: var(--vscode-editor-foreground, #cccccc);
+    --popover: var(--vscode-editorHoverWidget-background, #252526);
+    --popover-foreground: var(--vscode-editorHoverWidget-foreground, #cccccc);
+    --primary: var(--vscode-button-background, #0e639c);
+    --primary-foreground: var(--vscode-button-foreground, #ffffff);
+    --secondary: var(--vscode-editor-selectionBackground, #264f78);
+    --secondary-foreground: var(--vscode-editor-foreground, #cccccc);
+    --muted: var(--vscode-editor-inactiveSelectionBackground, #3a3d41);
+    --muted-foreground: var(--vscode-descriptionForeground, #858585);
+    --accent: var(--vscode-textLink-foreground, #3794ff);
+    --accent-foreground: var(--vscode-editor-background, #1e1e1e);
+    --destructive: var(--vscode-errorForeground, #f44747);
+    --destructive-foreground: #ffffff;
+    --border: var(--vscode-widget-border, #454545);
+    --input: var(--vscode-input-background, #3c3c3c);
+    --ring: var(--vscode-focusBorder, #007fd4);
+
     --glass-border: rgba(255, 255, 255, 0.08); /* More subtle border */
     --glass-bg: rgba(30, 30, 30, 0.4); /* More transparent for better blur */
     --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
@@ -262,16 +284,13 @@ body {
     }
 
     .message-user {
-        background: linear-gradient(
-            135deg,
-            rgba(237, 110, 29, 0.15) 0%,
-            rgba(222, 85, 19, 0.05) 100%
-        );
-        border: 1px solid rgba(237, 110, 29, 0.2);
-        box-shadow: 0 4px 20px rgba(237, 110, 29, 0.05);
+        @apply bg-zinc-900/40;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
         margin-left: auto;
         max-width: 85%;
         border-bottom-right-radius: 4px;
+        backdrop-filter: blur(10px);
     }
 
     .message-assistant {

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useAppCallbacks, type AppCallbackDeps } from "../../webview/hooks/useAppCallbacks";
-import { MessageType, ThinkingIntensity } from "../../shared/constants";
+import { MessageType } from "../../shared/constants";
 import { useMCPStore } from "../../webview/stores/mcpStore";
 
 describe("useAppCallbacks", () => {
@@ -21,7 +21,6 @@ describe("useAppCallbacks", () => {
     const mockSetSelectedModel = vi.fn();
     const mockTogglePlanMode = vi.fn();
     const mockToggleThinkingMode = vi.fn();
-    const mockSetThinkingIntensity = vi.fn();
     const mockToggleYoloMode = vi.fn();
     const mockOpenModal = vi.fn();
     const mockCloseModal = vi.fn();
@@ -30,6 +29,9 @@ describe("useAppCallbacks", () => {
 
     const createMockDeps = (): AppCallbackDeps => ({
         state: {
+            chat: {
+                messages: [],
+            },
             chatActions: {
                 addMessage: mockAddMessage,
                 setProcessing: mockSetProcessing,
@@ -47,7 +49,6 @@ describe("useAppCallbacks", () => {
                 setSelectedModel: mockSetSelectedModel,
                 togglePlanMode: mockTogglePlanMode,
                 toggleThinkingMode: mockToggleThinkingMode,
-                setThinkingIntensity: mockSetThinkingIntensity,
                 toggleYoloMode: mockToggleYoloMode,
             },
             uiActions: {
@@ -118,6 +119,42 @@ describe("useAppCallbacks", () => {
             expect(mockPostMessage).toHaveBeenCalledWith(
                 expect.objectContaining({
                     attachments,
+                }),
+            );
+        });
+
+        it("should include yoloMode in message when enabled", () => {
+            const deps = createMockDeps();
+            deps.state.settings.yoloMode = true;
+            const { result } = renderHook(() => useAppCallbacks(deps));
+
+            act(() => {
+                result.current.handleSendMessage("Hello world");
+            });
+
+            expect(mockPostMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: "sendMessage",
+                    message: "Hello world",
+                    yoloMode: true,
+                }),
+            );
+        });
+
+        it("should include yoloMode as false when disabled", () => {
+            const deps = createMockDeps();
+            deps.state.settings.yoloMode = false;
+            const { result } = renderHook(() => useAppCallbacks(deps));
+
+            act(() => {
+                result.current.handleSendMessage("Hello world");
+            });
+
+            expect(mockPostMessage).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    type: "sendMessage",
+                    message: "Hello world",
+                    yoloMode: false,
                 }),
             );
         });
@@ -249,7 +286,7 @@ describe("useAppCallbacks", () => {
     });
 
     describe("handleThinkingModeToggle", () => {
-        it("should toggle thinking mode", () => {
+        it("should toggle thinking mode and save settings", () => {
             const deps = createMockDeps();
             const { result } = renderHook(() => useAppCallbacks(deps));
 
@@ -258,19 +295,10 @@ describe("useAppCallbacks", () => {
             });
 
             expect(mockToggleThinkingMode).toHaveBeenCalled();
-        });
-    });
-
-    describe("handleThinkingIntensityChange", () => {
-        it("should change thinking intensity", () => {
-            const deps = createMockDeps();
-            const { result } = renderHook(() => useAppCallbacks(deps));
-
-            act(() => {
-                result.current.handleThinkingIntensityChange(ThinkingIntensity.High);
+            expect(mockPostMessage).toHaveBeenCalledWith({
+                type: "saveSettings",
+                settings: { thinkingMode: false }, // toggled from true to false
             });
-
-            expect(mockSetThinkingIntensity).toHaveBeenCalledWith(ThinkingIntensity.High);
         });
     });
 
@@ -539,6 +567,7 @@ describe("useAppCallbacks", () => {
                 type: "permissionResponse",
                 requestId: "req-123",
                 decision: "approve",
+                alwaysAllow: false,
             });
             expect(mockCloseModal).toHaveBeenCalled();
         });

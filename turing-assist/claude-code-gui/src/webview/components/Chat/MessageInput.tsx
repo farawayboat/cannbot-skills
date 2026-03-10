@@ -1,19 +1,20 @@
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
-    AlertTriangle,
-    Box,
+    Send,
+    Square,
     Brain,
     ChevronDown,
-    File,
     FileCode,
-    Image,
-    Paperclip,
-    Send,
     Sparkles,
-    Square,
+    AlertTriangle,
+    Wrench,
+    Paperclip,
+    File,
+    Image,
     X,
 } from "lucide-react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ThinkingIntensity } from "../../../shared/constants";
+import { useFileMention } from "../../hooks/useFileMention";
+import { FileMentionDropdown } from "./FileMentionDropdown";
 
 /** Attachment interface for files and images */
 export interface Attachment {
@@ -30,67 +31,32 @@ interface MessageInputProps {
     currentModel: string;
     planMode: boolean;
     thinkingMode: boolean;
-    thinkingIntensity: ThinkingIntensity;
     yoloMode: boolean;
     sessionId?: string | null;
-    onSendMessage: (content: string) => void;
+    onSendMessage: (content: string, attachments?: Attachment[]) => void;
     onStop: () => void;
     onModelChange: (model: string) => void;
     onPlanModeToggle: () => void;
     onThinkingModeToggle: () => void;
-    onThinkingIntensityChange: (intensity: ThinkingIntensity) => void;
     onYoloModeToggle: () => void;
     onMcpAction: () => void;
 }
 
-/** Thinking mode options with token budgets */
-const THINKING_MODES: Array<{
-    id: ThinkingIntensity;
-    label: string;
-    tokens: string;
-    description: string;
-}> = [
-    {
-        id: ThinkingIntensity.Think,
-        label: "Think",
-        tokens: "4K tokens",
-        description: "Basic reasoning",
-    },
-    {
-        id: ThinkingIntensity.ThinkHard,
-        label: "Think Hard",
-        tokens: "10K tokens",
-        description: "Deeper analysis",
-    },
-    {
-        id: ThinkingIntensity.ThinkHarder,
-        label: "Think Harder",
-        tokens: "20K tokens",
-        description: "Comprehensive reasoning",
-    },
-    {
-        id: ThinkingIntensity.Ultrathink,
-        label: "Ultrathink",
-        tokens: "32K tokens",
-        description: "Maximum depth",
-    },
-];
-
 const MODELS = [
     {
-        id: "qwen3-max",
-        name: "Qwen3 Max",
-        shortName: "Qwen",
+        id: "claude-sonnet-4-5-20250929",
+        name: "Claude Sonnet 4.5",
+        shortName: "Sonnet 4.5",
     },
     {
-        id: "deepseek-chat",
-        name: "DeepSeek V3",
-        shortName: "DeepSeek",
+        id: "claude-opus-4-5-20251101",
+        name: "Claude Opus 4.5",
+        shortName: "Opus 4.5",
     },
     {
-        id: "glm-5",
-        name: "GLM-5",
-        shortName: "GLM",
+        id: "claude-haiku-4-5-20251001",
+        name: "Claude Haiku 4.5",
+        shortName: "Haiku 4.5",
     },
 ];
 
@@ -99,14 +65,12 @@ export const MessageInput: React.FC<MessageInputProps> = ({
     currentModel,
     planMode,
     thinkingMode,
-    thinkingIntensity,
     yoloMode,
     onSendMessage,
     onStop,
     onModelChange,
     onPlanModeToggle,
     onThinkingModeToggle,
-    onThinkingIntensityChange,
     onYoloModeToggle,
     onMcpAction,
     sessionId,
@@ -124,6 +88,31 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             return "";
         }
     });
+
+    // @mention file selection
+    const handleInsertText = useCallback((newText: string) => {
+        setContent(newText);
+        setTimeout(() => {
+            if (textareaRef.current) {
+                textareaRef.current.focus();
+                textareaRef.current.setSelectionRange(newText.length, newText.length);
+            }
+        }, 0);
+    }, []);
+
+    const {
+        isActive: isMentionActive,
+        files: mentionFiles,
+        isLoading: isMentionLoading,
+        selectedIndex: mentionSelectedIndex,
+        setSelectedIndex: setMentionSelectedIndex,
+        close: closeMention,
+        selectFile: selectMentionFile,
+        handleFocus: handleMentionFocus,
+        handleBlur: handleMentionBlur,
+    } = useFileMention(content, handleInsertText);
+
+
     const [showModelSelector, setShowModelSelector] = useState(false);
     const [showThinkingSelector, setShowThinkingSelector] = useState(false);
     const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
@@ -233,7 +222,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
     const handleSubmit = useCallback(() => {
         const trimmedContent = content.trim();
         if ((trimmedContent || attachments.length > 0) && !disabled) {
-            onSendMessage(trimmedContent);
+            onSendMessage(trimmedContent, attachments.length > 0 ? attachments : undefined);
             setContent("");
             setAttachments([]);
             // Clear the draft and attachments from localStorage
@@ -251,12 +240,21 @@ export const MessageInput: React.FC<MessageInputProps> = ({
 
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+            // If @mention dropdown is open, let it handle Enter and Escape keys
+            if (isMentionActive) {
+                if (e.key === "Enter" || e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
+            
             if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 handleSubmit();
             }
         },
-        [handleSubmit],
+        [handleSubmit, isMentionActive],
     );
 
     const handleModelSelect = useCallback(
@@ -265,15 +263,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             setShowModelSelector(false);
         },
         [onModelChange],
-    );
-
-    const handleThinkingSelect = useCallback(
-        (intensity: ThinkingIntensity) => {
-            onThinkingIntensityChange(intensity);
-            if (!thinkingMode) onThinkingModeToggle();
-            setShowThinkingSelector(false);
-        },
-        [onThinkingIntensityChange, thinkingMode, onThinkingModeToggle],
     );
 
     // File/Image attachment handlers
@@ -418,8 +407,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
     );
 
     const currentModelName = MODELS.find((m) => m.id === currentModel)?.shortName || "Model";
-    const currentThinkingMode =
-        THINKING_MODES.find((m) => m.id === thinkingIntensity) || THINKING_MODES[0];
 
     return (
         <div
@@ -428,10 +415,10 @@ export const MessageInput: React.FC<MessageInputProps> = ({
             onDragLeave={handleDragLeave}
             onDragOver={handleDragOver}
             onDrop={handleDrop}
-            className={`relative glass rounded-2xl shadow-2xl overflow-visible transition-all duration-300 focus-within:shadow-[0_0_20px_rgba(237,110,29,0.25)] ${
+            className={`relative glass rounded-2xl shadow-2xl overflow-visible transition-all duration-300 focus-within:shadow-[0_0_15px_rgba(255,255,255,0.1)] ${
                 isDragging
-                    ? "!border-orange-500 ring-2 ring-orange-500/30 bg-orange-500/5"
-                    : "!border-orange-500/60 focus-within:!border-orange-500"
+                    ? "!border-white/30 ring-2 ring-white/10 bg-white/5"
+                    : "border-white/10 focus-within:border-white/30"
             }`}
         >
             {/* Drag overlay */}
@@ -461,7 +448,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                 accept="image/*"
             />
 
-            {/* Attachments Preview */}
+            {/* Attachments Preview - Hidden for now */}
+            {/*
             {attachments.length > 0 && (
                 <div className="px-3 pt-3 pb-1 flex flex-wrap gap-2">
                     {attachments.map((attachment) => (
@@ -495,37 +483,68 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     ))}
                 </div>
             )}
+            */}
 
             {/* Input Area */}
             <div className="p-3">
-                <textarea
-                    ref={textareaRef}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    onPaste={handlePaste}
-                    disabled={disabled}
-                    placeholder={disabled ? "Claude is thinking..." : "How can I help you?"}
-                    className="w-full bg-transparent border-none !outline-none !focus:ring-0 !focus:outline-none resize-none text-white text-base placeholder-white/30 min-h-[50px] max-h-[200px] leading-relaxed selection:bg-orange-500/30 selection:text-white"
-                    rows={1}
+                {disabled ? (
+                    /* Processing indicator inside input when disabled */
+                    <div className="flex items-center gap-2 text-base text-white/50 min-h-[50px]">
+                        <div className="flex gap-0.5 items-center">
+                            <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
+                            <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce [animation-delay:-0.15s]" />
+                            <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce" />
+                        </div>
+                        <span className="leading-none font-medium">正在执行</span>
+                    </div>
+                ) : (
+                    <textarea
+                        ref={textareaRef}
+                        value={content}
+                        onChange={(e) => setContent(e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        onPaste={handlePaste}
+                        onFocus={handleMentionFocus}
+                        onBlur={handleMentionBlur}
+                        disabled={disabled}
+                        placeholder="有什么可以帮助你的？输入@选择项目文件"
+                        className="w-full bg-transparent border-none !outline-none !focus:ring-0 !focus:outline-none resize-none text-white text-base placeholder-white/30 min-h-[50px] max-h-[200px] leading-relaxed selection:bg-orange-500/30 selection:text-white"
+                        rows={1}
+                    />
+                )}
+                <FileMentionDropdown
+                    isOpen={isMentionActive}
+                    onClose={closeMention}
+                    onSelect={selectMentionFile}
+                    files={mentionFiles}
+                    isLoading={isMentionLoading}
+                    selectedIndex={mentionSelectedIndex}
+                    onSelectedIndexChange={setMentionSelectedIndex}
                 />
             </div>
 
             {/* Toolbar */}
             <div className="flex items-start justify-between gap-1 px-2 py-1.5 bg-black/10 border-t border-white/5 rounded-b-2xl backdrop-blur-sm">
                 <div className="flex flex-1 min-w-0 flex-wrap items-center gap-0.5">
-                    {/* Model Selector */}
+                    {/* Model Selector - Hidden for now */}
+                    {/*
                     <div className="relative" ref={modelSelectorRef}>
                         <button
-                            onClick={() => setShowModelSelector(!showModelSelector)}
-                            className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-lg text-white/70 hover:bg-white/10 hover:text-white transition-all duration-200 border border-transparent hover:border-white/5"
+                            onClick={() => !disabled && setShowModelSelector(!showModelSelector)}
+                            disabled={disabled}
+                            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-lg transition-all duration-200 border border-transparent ${
+                                disabled
+                                    ? "opacity-50 cursor-not-allowed pointer-events-none text-white/30"
+                                    : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
+                            }`}
+                            title={disabled ? "Not available during processing" : undefined}
                         >
                             <Sparkles className="w-3.5 h-3.5 text-orange-400" />
                             <span>{currentModelName}</span>
                             <ChevronDown className="w-3 h-3 opacity-50" />
                         </button>
 
-                        {showModelSelector && (
+                        {showModelSelector && !disabled && (
                             <div className="absolute bottom-full left-0 mb-2 py-1 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl z-50 min-w-[200px] overflow-hidden animate-slide-up backdrop-blur-xl">
                                 {MODELS.map((model) => (
                                     <button
@@ -546,17 +565,26 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                             </div>
                         )}
                     </div>
-                    {/* Attachment Button */}
+                    */}
+                    {/* Attachment Button - Hidden for now */}
+                    {/*
                     <div className="relative" ref={attachmentMenuRef}>
                         <button
-                            className="btn-icon"
-                            onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
-                            title="Attach file or image"
+                            className={`btn-icon ${
+                                disabled ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
+                            }`}
+                            onClick={() => !disabled && setShowAttachmentMenu(!showAttachmentMenu)}
+                            disabled={disabled}
+                            title={
+                                disabled
+                                    ? "Not available during processing"
+                                    : "Attach file or image"
+                            }
                         >
                             <Paperclip className="w-4 h-4" />
                         </button>
 
-                        {showAttachmentMenu && (
+                        {showAttachmentMenu && !disabled && (
                             <div className="absolute bottom-full left-0 mb-2 py-1 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl z-50 min-w-[160px] overflow-hidden animate-slide-up backdrop-blur-xl">
                                 <button
                                     onClick={() => fileInputRef.current?.click()}
@@ -577,21 +605,28 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     </div>
 
                     <div className="w-px h-4 bg-white/10 mx-0.5" />
+                    */}
 
                     {/* Thinking Mode */}
                     <div className="relative" ref={thinkingSelectorRef}>
                         <button
-                            onClick={() => setShowThinkingSelector(!showThinkingSelector)}
+                            onClick={() =>
+                                !disabled && setShowThinkingSelector(!showThinkingSelector)
+                            }
+                            disabled={disabled}
                             className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-lg transition-all duration-200 border border-transparent ${
-                                thinkingMode
-                                    ? "text-orange-400 bg-orange-500/10 border-orange-500/20"
-                                    : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
+                                disabled
+                                    ? "opacity-50 cursor-not-allowed pointer-events-none text-white/30"
+                                    : thinkingMode
+                                      ? "text-orange-400 bg-orange-500/10 border-orange-500/20"
+                                      : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
                             }`}
+                            title={disabled ? "Not available during processing" : undefined}
                         >
                             <Brain className="w-3.5 h-3.5" />
-                            <span>{thinkingMode ? currentThinkingMode.label : "Think"}</span>
+                            <span>{thinkingMode ? "THINK" : "Think"}</span>
                         </button>
-                        {showThinkingSelector && (
+                        {showThinkingSelector && !disabled && (
                             <div className="absolute bottom-full left-0 mb-2 p-1 bg-[#1a1a1a] border border-white/10 rounded-xl shadow-2xl z-50 min-w-[240px] animate-slide-up backdrop-blur-xl">
                                 <div className="p-2 border-b border-white/5 mb-1">
                                     <button
@@ -613,27 +648,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                                         </div>
                                     </button>
                                 </div>
-                                {THINKING_MODES.map((mode) => (
-                                    <button
-                                        key={mode.id}
-                                        onClick={() => handleThinkingSelect(mode.id)}
-                                        className={`w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition-colors mb-0.5 ${
-                                            thinkingIntensity === mode.id && thinkingMode
-                                                ? "bg-orange-500/10 text-orange-400 border border-orange-500/20"
-                                                : "text-white/70"
-                                        }`}
-                                    >
-                                        <div className="flex justify-between items-center mb-0.5">
-                                            <span className="font-medium">{mode.label}</span>
-                                            <span className="text-[10px] opacity-60 bg-white/5 px-1.5 py-0.5 rounded">
-                                                {mode.tokens}
-                                            </span>
-                                        </div>
-                                        <div className="text-[10px] opacity-50">
-                                            {mode.description}
-                                        </div>
-                                    </button>
-                                ))}
                             </div>
                         )}
                     </div>
@@ -641,12 +655,22 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     {/* Plan Mode */}
                     <div className="relative group/plan">
                         <button
-                            onClick={onPlanModeToggle}
+                            onClick={() => !disabled && !yoloMode && onPlanModeToggle()}
+                            disabled={disabled || yoloMode}
                             className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-lg transition-all duration-200 border border-transparent ${
-                                planMode
-                                    ? "text-blue-400 bg-blue-500/10 border-blue-500/20"
-                                    : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
+                                disabled || yoloMode
+                                    ? "opacity-50 cursor-not-allowed pointer-events-none text-white/30"
+                                    : planMode
+                                      ? "text-blue-400 bg-blue-500/10 border-blue-500/20"
+                                      : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
                             }`}
+                            title={
+                                disabled
+                                    ? "Not available during processing"
+                                    : yoloMode
+                                      ? "Plan mode is not available when AUTO mode is enabled"
+                                      : undefined
+                            }
                         >
                             <div className="flex items-center gap-1.5">
                                 <FileCode className="w-3.5 h-3.5" />
@@ -664,34 +688,53 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                                 />
                             </div>
                         </button>
-                        {/* Custom Tooltip for Plan */}
-                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-[#1a1a1a] border border-white/20 rounded-lg shadow-xl opacity-0 invisible group-hover/plan:opacity-100 group-hover/plan:visible transition-all duration-200 z-50 whitespace-nowrap text-xs">
-                            <div className="text-white/90">
-                                {planMode ? (
-                                    <span className="text-blue-400">
-                                        ✓ Plan mode: Claude will only read and analyze
-                                    </span>
-                                ) : (
-                                    <span>Enable Plan mode: Read-only analysis</span>
-                                )}
-                            </div>
-                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
-                        </div>
+                        {!disabled && (
+                            <>
+                                {/* Custom Tooltip for Plan */}
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-[#1a1a1a] border border-white/20 rounded-lg shadow-xl opacity-0 invisible group-hover/plan:opacity-100 group-hover/plan:visible transition-all duration-200 z-50 whitespace-nowrap text-xs">
+                                    <div className="text-white/90">
+                                        {yoloMode ? (
+                                            <span className="text-red-400">
+                                                ❌ Plan mode is not available when AUTO mode is
+                                                enabled
+                                            </span>
+                                        ) : planMode ? (
+                                            <span className="text-blue-400">
+                                                ✓ Plan mode: AI only read and analyze
+                                            </span>
+                                        ) : (
+                                            <span>Enable Plan mode: Read-only analysis</span>
+                                        )}
+                                    </div>
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
+                                </div>
+                            </>
+                        )}
                     </div>
 
                     {/* YOLO Mode */}
                     <div className="relative group/yolo">
                         <button
-                            onClick={onYoloModeToggle}
+                            onClick={() => !disabled && !planMode && onYoloModeToggle()}
+                            disabled={disabled || planMode}
                             className={`flex items-center gap-1.5 px-2 py-1 text-xs font-medium rounded-lg transition-all duration-200 border border-transparent ${
-                                yoloMode
-                                    ? "text-red-400 bg-red-700/20 border-red-500/30"
-                                    : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
+                                disabled || planMode
+                                    ? "opacity-50 cursor-not-allowed pointer-events-none text-white/30"
+                                    : yoloMode
+                                      ? "text-red-400 bg-red-700/20 border-red-500/30"
+                                      : "text-white/70 hover:bg-white/10 hover:text-white hover:border-white/5"
                             }`}
+                            title={
+                                disabled
+                                    ? "Not available during processing"
+                                    : planMode
+                                      ? "AUTO mode is not available when Plan mode is enabled"
+                                      : undefined
+                            }
                         >
                             <div className="flex items-center gap-1.5">
                                 <AlertTriangle className="w-3.5 h-3.5" />
-                                <span>YOLO</span>
+                                <span>AUTO</span>
                             </div>
                             <div
                                 className={`w-7 h-4 rounded-full relative transition-colors duration-200 ${
@@ -705,29 +748,48 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                                 />
                             </div>
                         </button>
-                        {/* Custom Tooltip for YOLO */}
-                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-[#1a1a1a] border border-white/20 rounded-lg shadow-xl opacity-0 invisible group-hover/yolo:opacity-100 group-hover/yolo:visible transition-all duration-200 z-50 whitespace-nowrap text-xs">
-                            <div className="text-white/90">
-                                {yoloMode ? (
-                                    <span className="text-red-400">
-                                        ⚡ YOLO mode: Auto-approving all operations
-                                    </span>
-                                ) : (
-                                    <span>Enable YOLO mode: Auto-approve (use caution!)</span>
-                                )}
-                            </div>
-                            <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
-                        </div>
+                        {!disabled && (
+                            <>
+                                {/* Custom Tooltip for YOLO */}
+                                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-[#1a1a1a] border border-white/20 rounded-lg shadow-xl opacity-0 invisible group-hover/yolo:opacity-100 group-hover/yolo:visible transition-all duration-200 z-50 whitespace-nowrap text-xs">
+                                    <div className="text-white/90">
+                                        {planMode ? (
+                                            <span className="text-blue-400">
+                                                ❌ AUTO mode is not available when Plan mode is
+                                                enabled
+                                            </span>
+                                        ) : yoloMode ? (
+                                            <span className="text-red-400">
+                                                ⚡ AUTO mode: Auto-approving all operations
+                                            </span>
+                                        ) : (
+                                            <span>
+                                                Enable AUTO mode: Auto-approve (use caution!)
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-[#1a1a1a]" />
+                                </div>
+                            </>
+                        )}
                     </div>
                 </div>
 
                 <div className="flex items-center gap-1 flex-shrink-0">
-                    <button className="btn-icon" onClick={onMcpAction} title="Tools">
-                        <Box className="w-4 h-4" />
+                    <button
+                        className={`btn-icon ${
+                            disabled ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
+                        }`}
+                        onClick={() => !disabled && onMcpAction()}
+                        disabled={disabled}
+                        title={disabled ? "Not available during processing" : "MCP Tools"}
+                    >
+                        <Wrench className="w-4 h-4" />
                     </button>
                     {disabled ? (
                         <button
                             onClick={onStop}
+                            aria-label="Stop processing"
                             className="flex items-center justify-center p-2 rounded-lg transition-all duration-300 bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 hover:scale-105 active:scale-95"
                             title="Stop processing (Escape)"
                         >
@@ -737,6 +799,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                         <button
                             onClick={handleSubmit}
                             disabled={!content.trim() && attachments.length === 0}
+                            aria-label="Send message"
                             className={`flex items-center justify-center p-2 rounded-lg transition-all duration-300
                         ${
                             !content.trim() && attachments.length === 0

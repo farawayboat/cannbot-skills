@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from "react";
 import { Modal } from "./Modal";
+import { useTranslation } from "../../hooks/useTranslation";
 
 export interface PermissionRequest {
     id: string;
@@ -25,6 +26,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
     onDeny,
     onAlwaysAllow,
 }) => {
+    const { t } = useTranslation();
     const [denyReason, setDenyReason] = useState("");
     const [showDenyReason, setShowDenyReason] = useState(false);
     const [alwaysAllowPattern, setAlwaysAllowPattern] = useState("");
@@ -47,13 +49,13 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
     }, [request, onDeny, denyReason, onClose]);
 
     const handleAlwaysAllow = useCallback(() => {
-        if (request && alwaysAllowPattern) {
+        if (request) {
             onAlwaysAllow(request.id, alwaysAllowPattern);
             setAlwaysAllowPattern("");
             setShowAlwaysAllow(false);
             onClose();
         }
-    }, [request, alwaysAllowPattern, onAlwaysAllow, onClose]);
+    }, [request, onAlwaysAllow, onClose, alwaysAllowPattern]);
 
     const formatInput = (input: Record<string, unknown>): string => {
         try {
@@ -66,7 +68,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
     const getDefaultPattern = (): string => {
         if (!request) return "";
 
-        // Generate a reasonable default pattern based on the tool
+        // Generate a reasonable default pattern based on tool
         if (request.toolName === "Bash" && request.input.command) {
             const command = String(request.input.command);
             const firstWord = command.split(" ")[0];
@@ -82,7 +84,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
         <Modal
             isOpen={isOpen}
             onClose={onClose}
-            title="Permission Request"
+            title={t("COMPONENTS.PERMISSION_MODAL.TITLE")}
             width="md"
             closeOnBackdrop={false}
             className="border-l-4 border-l-[var(--vscode-editorWarning-foreground)]"
@@ -102,13 +104,13 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                         strokeLinejoin="round"
                         className="flex-shrink-0 mt-0.5"
                     >
-                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0 -3.42 0z" />
                         <line x1="12" y1="9" x2="12" y2="13" />
                         <line x1="12" y1="17" x2="12.01" y2="17" />
                     </svg>
                     <div className="text-sm">
                         <p className="font-medium text-[var(--vscode-editorWarning-foreground)]">
-                            Claude wants to use: {request.toolName}
+                            {t("COMPONENTS.PERMISSION_MODAL.WANTS_TO_USE")}{request.toolName}
                         </p>
                         {request.description && (
                             <p className="mt-1 text-[var(--vscode-descriptionForeground)]">
@@ -121,7 +123,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                 {/* Input Preview */}
                 <div className="space-y-2">
                     <label className="text-xs font-medium text-[var(--vscode-descriptionForeground)] uppercase tracking-wide">
-                        Tool Input
+                        {t("COMPONENTS.PERMISSION_MODAL.TOOL_INPUT")}
                     </label>
                     <div className="code-block">
                         <pre className="code-block-content text-xs overflow-x-auto max-h-40">
@@ -137,13 +139,13 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                             htmlFor="deny-reason"
                             className="text-xs font-medium text-[var(--vscode-descriptionForeground)]"
                         >
-                            Reason for denial (optional)
+                            {t("COMPONENTS.PERMISSION_MODAL.REASON_FOR_DENIAL")}
                         </label>
                         <textarea
                             id="deny-reason"
                             value={denyReason}
                             onChange={(e) => setDenyReason(e.target.value)}
-                            placeholder="Explain why you're denying this request..."
+                            placeholder={t("PLACEHOLDERS.DENY_REASON")}
                             className="textarea h-20"
                         />
                     </div>
@@ -156,19 +158,18 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                             htmlFor="always-allow-pattern"
                             className="text-xs font-medium text-[var(--vscode-descriptionForeground)]"
                         >
-                            Pattern to always allow
+                            {t("COMPONENTS.PERMISSION_MODAL.PATTERN_TO_ALWAYS_ALLOW")}
                         </label>
                         <input
                             id="always-allow-pattern"
                             type="text"
                             value={alwaysAllowPattern}
                             onChange={(e) => setAlwaysAllowPattern(e.target.value)}
-                            placeholder="e.g., npm i * or git status"
+                            placeholder={t("PLACEHOLDERS.PERMISSION_PATTERN")}
                             className="input"
                         />
                         <p className="text-xs text-[var(--vscode-descriptionForeground)]">
-                            Use * as wildcard. This pattern will be allowed automatically in the
-                            future.
+                            {t("COMPONENTS.PERMISSION_MODAL.WILDCARD_HINT")}
                         </p>
                     </div>
                 )}
@@ -176,7 +177,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                 {/* Actions */}
                 <div className="flex items-center gap-2 pt-2">
                     <button onClick={handleAllow} className="btn flex-1">
-                        Allow
+                        {t("COMPONENTS.PERMISSION_MODAL.ALLOW")}
                     </button>
 
                     {showDenyReason ? (
@@ -188,7 +189,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                                 color: "var(--vscode-button-secondaryForeground)",
                             }}
                         >
-                            Confirm Deny
+                            {t("COMPONENTS.PERMISSION_MODAL.CONFIRM_DENY")}
                         </button>
                     ) : (
                         <button
@@ -199,7 +200,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                                 color: "var(--vscode-button-secondaryForeground)",
                             }}
                         >
-                            Deny
+                            {t("COMPONENTS.PERMISSION_MODAL.DENY")}
                         </button>
                     )}
                 </div>
@@ -212,7 +213,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                                 disabled={!alwaysAllowPattern}
                                 className="btn flex-1 text-xs"
                             >
-                                Always Allow Pattern
+                                {t("COMPONENTS.PERMISSION_MODAL.ALWAYS_ALLOW_PATTERN")}
                             </button>
                             <button
                                 onClick={() => {
@@ -225,7 +226,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                                     color: "var(--vscode-button-secondaryForeground)",
                                 }}
                             >
-                                Cancel
+                                {t("COMPONENTS.PERMISSION_MODAL.CANCEL")}
                             </button>
                         </>
                     ) : (
@@ -236,7 +237,7 @@ export const PermissionModal: React.FC<PermissionModalProps> = ({
                             }}
                             className="text-xs text-[var(--vscode-textLink-foreground)] hover:underline"
                         >
-                            Always allow this pattern...
+                            {t("COMPONENTS.PERMISSION_MODAL.ALWAYS_ALLOW_THIS")}
                         </button>
                     )}
                 </div>

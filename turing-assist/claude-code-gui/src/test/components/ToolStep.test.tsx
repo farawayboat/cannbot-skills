@@ -137,7 +137,9 @@ describe("ToolStep", () => {
 
             render(<ToolStep {...defaultProps} step={step} />);
 
-            expect(screen.getByText("Running")).toBeInTheDocument();
+            // Check for executing status spinner (w-4 h-4 with animate-spin class)
+            const spinner = document.querySelector('.animate-spin');
+            expect(spinner).toBeInTheDocument();
         });
 
         it("should show failed status when result has error for TodoWrite", () => {

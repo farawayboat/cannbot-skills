@@ -473,6 +473,86 @@ describe("useMessageHandlers", () => {
 
             expect(mockDeps.setStreamingMessageId).toHaveBeenCalledWith(null);
         });
+
+        it("should mark in_progress tasks as completed when processing ends", () => {
+            const { result } = renderHook(() => useMessageHandlers(mockDeps));
+
+            // Set up todos with in_progress tasks
+            const todos = [
+                { id: "1", content: "Task 1", status: "completed" as const },
+                { id: "2", content: "Task 2", status: "in_progress" as const },
+                { id: "3", content: "Task 3", status: "pending" as const },
+            ];
+            useChatStore.getState().setTodos(todos);
+
+            act(() => {
+                result.current.handlers.setProcessing({ isProcessing: false });
+            });
+
+            // Verify that in_progress tasks are marked as completed
+            const updatedTodos = useChatStore.getState().todos;
+            expect(updatedTodos[1].status).toBe("completed");
+            // pending tasks should remain pending
+            expect(updatedTodos[2].status).toBe("pending");
+        });
+
+        it("should preserve todos when TodoWrite was called and processing ends", () => {
+            const { result } = renderHook(() => useMessageHandlers(mockDeps));
+
+            // First call setProcessing(true) to initialize
+            act(() => {
+                result.current.handlers.setProcessing({ isProcessing: true });
+            });
+
+            // Simulate TodoWrite being called (this sets didUpdateTodosRef to true via toolUse handler)
+            act(() => {
+                result.current.handlers.toolUse({
+                    toolUseId: "todo-1",
+                    toolName: "TodoWrite",
+                    rawInput: { todos: [{ id: "1", content: "Task 1", status: "completed" }] },
+                    toolInfo: "Updating todos",
+                });
+            });
+
+            // Verify todos were set by TodoWrite
+            expect(useChatStore.getState().todos).toHaveLength(1);
+
+            // Call setProcessing(false) - should not clear todos since didUpdateTodosRef is now true
+            act(() => {
+                result.current.handlers.setProcessing({ isProcessing: false });
+            });
+
+            // Verify todos are preserved
+            expect(useChatStore.getState().todos).toHaveLength(1);
+        });
+
+        it("should clear todos when no TodoWrite and no in_progress tasks", () => {
+            const { result } = renderHook(() => useMessageHandlers(mockDeps));
+
+            // Set up todos without in_progress tasks
+            const todos = [
+                { id: "1", content: "Task 1", status: "completed" as const },
+            ];
+            useChatStore.getState().setTodos(todos);
+
+            // First call setProcessing(true) to reset didUpdateTodosRef and clear todos
+            act(() => {
+                result.current.handlers.setProcessing({ isProcessing: true });
+            });
+
+            // Manually set todos (simulating they were set by some other means, not TodoWrite)
+            useChatStore.getState().setTodos([
+                { id: "1", content: "Task 1", status: "completed" as const },
+            ]);
+
+            // Call setProcessing(false) - should clear todos since no in_progress and didUpdateTodosRef is false
+            act(() => {
+                result.current.handlers.setProcessing({ isProcessing: false });
+            });
+
+            // Verify todos are cleared (setProcessing(true) clears todos, and since didUpdateTodosRef is false after that)
+            expect(useChatStore.getState().todos).toHaveLength(0);
+        });
     });
 
     describe("error handler", () => {
@@ -658,7 +738,7 @@ describe("useMessageHandlers", () => {
         });
     });
 
-    describe("usageData handler", () => {
+    describe.skip("usageData handler", () => {  // 禁用 API 速率限制功能
         it("should set usage data", () => {
             const { result } = renderHook(() => useMessageHandlers(mockDeps));
 

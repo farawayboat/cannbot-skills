@@ -29,7 +29,6 @@
             "@components/*": ["src/webview/components/*"],
             "@hooks/*": ["src/webview/hooks/*"],
             "@utils/*": ["src/shared/utils/*"],
-            "@stores/*": ["src/webview/stores/*"],
             "@types/*": ["src/shared/types/*"]
         },
         "types": ["node", "vscode"]

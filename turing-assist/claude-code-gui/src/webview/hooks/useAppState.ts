@@ -11,6 +11,7 @@ import {
     useConversationStore,
     useMCPStore,
     selectActiveModal,
+    selectModalProps,
     selectIsConnected,
     selectFirstPending,
     selectWSL,
@@ -45,7 +46,6 @@ export interface ChatStoreActions {
 export interface SettingsStoreState {
     selectedModel: ReturnType<typeof useSettingsStore.getState>["selectedModel"];
     thinkingMode: boolean;
-    thinkingIntensity: ReturnType<typeof useSettingsStore.getState>["thinkingIntensity"];
     planMode: boolean;
     yoloMode: boolean;
     wsl: { enabled: boolean; distro: string };
@@ -54,14 +54,15 @@ export interface SettingsStoreState {
 export interface SettingsStoreActions {
     setSelectedModel: ReturnType<typeof useSettingsStore.getState>["setSelectedModel"];
     toggleThinkingMode: ReturnType<typeof useSettingsStore.getState>["toggleThinkingMode"];
-    setThinkingIntensity: ReturnType<typeof useSettingsStore.getState>["setThinkingIntensity"];
     togglePlanMode: ReturnType<typeof useSettingsStore.getState>["togglePlanMode"];
+    setPlanMode: ReturnType<typeof useSettingsStore.getState>["setPlanMode"];
     toggleYoloMode: ReturnType<typeof useSettingsStore.getState>["toggleYoloMode"];
     loadFromVSCode: ReturnType<typeof useSettingsStore.getState>["loadFromVSCode"];
 }
 
 export interface UIStoreState {
     activeModal: ReturnType<typeof selectActiveModal>;
+    modalProps: ReturnType<typeof useUIStore.getState>["modalProps"];
     isConnected: boolean;
 }
 
@@ -135,19 +136,19 @@ export function useAppState(): UseAppStateReturn {
 
     const selectedModel = useSettingsStore((s) => s.selectedModel);
     const thinkingMode = useSettingsStore((s) => s.thinkingMode);
-    const thinkingIntensity = useSettingsStore((s) => s.thinkingIntensity);
     const planMode = useSettingsStore((s) => s.planMode);
     const yoloMode = useSettingsStore((s) => s.yoloMode);
     const wsl = useSettingsStore(selectWSL);
 
     const setSelectedModel = useSettingsStore((s) => s.setSelectedModel);
     const toggleThinkingMode = useSettingsStore((s) => s.toggleThinkingMode);
-    const setThinkingIntensity = useSettingsStore((s) => s.setThinkingIntensity);
     const togglePlanMode = useSettingsStore((s) => s.togglePlanMode);
+    const setPlanMode = useSettingsStore((s) => s.setPlanMode);
     const toggleYoloMode = useSettingsStore((s) => s.toggleYoloMode);
     const loadFromVSCode = useSettingsStore((s) => s.loadFromVSCode);
 
     const activeModal = useUIStore(selectActiveModal);
+    const modalProps = useUIStore(selectModalProps);
     const isConnected = useUIStore(selectIsConnected);
 
     const openModal = useUIStore((s) => s.openModal);
@@ -200,7 +201,6 @@ export function useAppState(): UseAppStateReturn {
         settings: {
             selectedModel,
             thinkingMode,
-            thinkingIntensity,
             planMode,
             yoloMode,
             wsl,
@@ -208,13 +208,14 @@ export function useAppState(): UseAppStateReturn {
         settingsActions: {
             setSelectedModel,
             toggleThinkingMode,
-            setThinkingIntensity,
             togglePlanMode,
+            setPlanMode,
             toggleYoloMode,
             loadFromVSCode,
         },
         ui: {
             activeModal,
+            modalProps,
             isConnected,
         },
         uiActions: {

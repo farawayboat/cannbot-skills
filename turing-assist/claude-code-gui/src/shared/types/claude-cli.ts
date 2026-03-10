@@ -132,7 +132,24 @@ export interface ResultErrorMessage extends ClaudeCliMessage {
     message?: string;
 }
 
-export type ResultMessage = ResultSuccessMessage | ResultErrorMessage;
+export interface ResultErrorDuringExecutionMessage extends ClaudeCliMessage {
+    type: "result";
+    subtype: "error_during_execution";
+    session_id?: string;
+    total_cost_usd?: number;
+    duration_ms?: number;
+    num_turns?: number;
+    usage?: TokenUsage;
+    modelUsage?: Record<string, unknown>;
+    permission_denials?: Array<{
+        tool_name: string;
+        tool_use_id: string;
+        tool_input: Record<string, unknown>;
+    }>;
+    errors?: string[];
+}
+
+export type ResultMessage = ResultSuccessMessage | ResultErrorMessage | ResultErrorDuringExecutionMessage;
 
 // ============================================================================
 // Account Info Message

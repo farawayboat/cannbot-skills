@@ -118,13 +118,13 @@ describe("ChatContainer", () => {
             expect(screen.queryByTestId("todo-display")).not.toBeInTheDocument();
         });
 
-        it("should show todos when present", () => {
+        it("should show todos when present and processing", () => {
             const todos = [
                 { content: "Task 1", status: "pending" as const },
                 { content: "Task 2", status: "in_progress" as const },
             ];
 
-            render(<ChatContainer {...defaultProps} todos={todos} />);
+            render(<ChatContainer {...defaultProps} todos={todos} isProcessing={true} />);
 
             expect(screen.getByTestId("todo-display")).toBeInTheDocument();
             expect(screen.getByText("2 todos")).toBeInTheDocument();

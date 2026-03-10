@@ -6,10 +6,11 @@
  * @module components/Chat/JourneyTimeline/ToolStep
  */
 
-import React from "react";
+import React, { useCallback } from "react";
 import { Clock, ChevronRight, Zap, CheckCircle2 } from "lucide-react";
 import { TodoDisplay, ToolUseCard, ToolResultCard } from "../../Tools";
 import { getToolIcon } from "../../Common";
+import { useVSCode } from "../../../hooks/useVSCode";
 import {
     extractTodosFromInput,
     formatDuration,
@@ -21,15 +22,46 @@ import { getStepStatus } from "./utils";
 import type { ToolStepProps } from "./types";
 
 /**
+ * Get friendly content for tool results, avoiding "(no content)" messages
+ */
+const getFriendlyToolResultContent = (content: string | undefined, toolName: string): string => {
+    if (!content) {
+        return "Operation completed successfully";
+    }
+    
+    const trimmedContent = content.trim();
+    // Check for various forms of "no content" messages
+    if (trimmedContent === "" || 
+        trimmedContent === "(no content)" || 
+        trimmedContent === "no content" ||
+        trimmedContent.toLowerCase().includes("no content")) {
+        // Provide context-aware success messages
+        if (toolName === "execute_command") {
+            return "Command executed successfully";
+        } else if (toolName === "Edit" || toolName === "MultiEdit" || toolName === "Write") {
+            return "File operation completed successfully";
+        } else if (toolName === "Read") {
+            return "File read operation completed";
+        } else {
+            return "Operation completed successfully";
+        }
+    }
+    
+    return content;
+};
+
+/**
  * Renders a tool step with header and collapsible content
  */
 export const ToolStep: React.FC<ToolStepProps> = ({
     step,
     forceExpanded,
+    isProcessing = true,
     collapsedSteps,
     onToggleStep,
 }) => {
-    const status = getStepStatus(step);
+    const { postMessage } = useVSCode();
+    const status = getStepStatus(step, isProcessing);
     const statusLabel = STATUS_LABELS[status] || status;
     const statusClass = STATUS_CLASSES[status] || STATUS_CLASSES.pending;
     const toolName = step.toolUse?.toolName || step.toolResult?.toolName || "Tool";
@@ -37,9 +69,32 @@ export const ToolStep: React.FC<ToolStepProps> = ({
     const toolSummary = getToolSummary(toolName, rawInput, 35);
     const duration = step.toolUse?.duration ?? step.toolResult?.duration;
     const tokens = step.toolUse?.tokens ?? step.toolResult?.tokens;
+    // Check if this is a Write tool creating a markdown file
+    const filePath = (rawInput as { file_path?: string; path?: string })?.file_path || (rawInput as { file_path?: string; path?: string })?.path;
+    const isWriteMdFile = toolName === "Write" && typeof filePath === "string" && filePath.endsWith(".md");
+
     const isCollapsed = forceExpanded
         ? false
-        : (collapsedSteps[step.id] ?? (status === "executing" ? false : true));
+        : (collapsedSteps[step.id] ?? (status === "executing" || isWriteMdFile ? false : true));
+
+    // Handle file path click - open markdown preview for md files
+    const handleFilePathClick = useCallback((clickedFilePath: string) => {
+        if (!clickedFilePath.endsWith('.md')) {
+            return;
+        }
+        // For Write tool, content is in rawInput.content
+        // For other tools (Read, Edit, MultiEdit), content is in toolResult.content
+        const writeContent = (rawInput as { content?: string })?.content;
+        const readContent = step.toolResult?.content;
+        const content = writeContent || readContent;
+        if (content) {
+            postMessage({
+                type: "openMarkdownPreview",
+                content: content,
+                title: clickedFilePath.split('/').pop() || "Markdown Preview",
+            });
+        }
+    }, [postMessage, rawInput, step.toolResult?.content]);
 
     // TodoWrite specific logic
     const isTodoWrite = toolName === "TodoWrite";
@@ -71,7 +126,7 @@ export const ToolStep: React.FC<ToolStepProps> = ({
         >
             {/* Header */}
             <div
-                className="flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-white/5 transition-colors group"
+                className="flex items-center gap-2 px-4 py-3 cursor-pointer hover:bg-white/5 transition-colors group"
                 onClick={() => onToggleStep(step.id, status === "executing")}
             >
                 <ChevronRight
@@ -94,8 +149,8 @@ export const ToolStep: React.FC<ToolStepProps> = ({
                     </span>
                 )}
 
-                {/* Common Stats Area - shown for all tools */}
-                <div className="ml-auto flex items-center gap-2 flex-shrink-0">
+                {/* Common Stats Area - shown for all tools - aligned with PlanGroup header */}
+                <div className="ml-auto flex items-center gap-3 flex-shrink-0">
                     {/* TodoWrite specific stats */}
                     {isTodoWrite && todoStats && (
                         <div className="flex items-center gap-3 text-xs">
@@ -150,23 +205,26 @@ export const ToolStep: React.FC<ToolStepProps> = ({
                         </span>
                     )}
 
-                    {/* Status indicator - shown for all tools */}
-                    {status === "executing" ? (
-                        <div className="flex items-center gap-1.5 px-2 py-0.5 bg-orange-500/10 rounded-full">
-                            <span className="w-1.5 h-1.5 bg-orange-500 rounded-full animate-bounce" />
-                            <span className="text-xs text-orange-400 font-medium">Running</span>
-                        </div>
-                    ) : status === "completed" ? (
-                        <div className={`w-5 h-5 flex items-center justify-center`}>
-                            <CheckCircle2 className="w-4 h-4 text-green-400" />
-                        </div>
-                    ) : (
-                        <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusClass}`}
-                        >
-                            {statusLabel}
-                        </span>
-                    )}
+                    {/* Status indicator - shown for all tools - aligned with PlanGroup StatusIcon */}
+                    <div className="w-10 flex justify-end flex-shrink-0">
+                        {status === "executing" ? (
+                            <div className="flex items-center justify-center w-4 h-4">
+                                <span className="w-4 h-4 rounded-full border-2 border-orange-400 border-t-transparent animate-spin" />
+                            </div>
+                        ) : status === "completed" ? (
+                            <div className="flex items-center justify-center w-4 h-4">
+                                <CheckCircle2 className="w-4 h-4 text-green-400" />
+                            </div>
+                        ) : (
+                            <div className="flex items-center justify-center w-4 h-4">
+                                <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusClass}`}
+                                >
+                                    {statusLabel}
+                                </span>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -189,6 +247,7 @@ export const ToolStep: React.FC<ToolStepProps> = ({
                                     toolName={toolName}
                                     input={rawInput}
                                     isExecuting={status === "executing"}
+                                    onFilePathClick={handleFilePathClick}
                                     duration={step.toolUse.duration}
                                     tokens={step.toolUse.tokens}
                                     defaultCollapsed={false}
@@ -207,9 +266,9 @@ export const ToolStep: React.FC<ToolStepProps> = ({
                             )}
 
                             {/* Tool Result Section */}
-                            {step.toolResult && step.toolResult.content && (
+                            {step.toolResult && (
                                 <ToolResultCard
-                                    content={step.toolResult.content}
+                                    content={getFriendlyToolResultContent(step.toolResult.content, toolName)}
                                     isError={step.toolResult.isError}
                                     toolName={toolName}
                                     duration={step.toolResult.duration}

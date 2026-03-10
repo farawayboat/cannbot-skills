@@ -60,9 +60,7 @@ describe("useConversationMutations", () => {
         it("should save a conversation", async () => {
             const { result } = renderHook(() => useSaveConversation());
 
-            await act(async () => {
-                result.current.mutate({ messages: mockMessages, title: "Test Chat" });
-            });
+            await result.current.mutateAsync({ messages: mockMessages, title: "Test Chat" });
 
             await waitFor(() => {
                 expect(result.current.isSuccess).toBe(true);
@@ -75,23 +73,31 @@ describe("useConversationMutations", () => {
         it("should set isPending during mutation", async () => {
             const { result } = renderHook(() => useSaveConversation());
 
+            // Start mutation without awaiting immediately
+            let mutationPromise: Promise<string>;
             act(() => {
-                result.current.mutate({ messages: mockMessages });
+                mutationPromise = result.current.mutateAsync({ messages: mockMessages });
             });
 
             // isPending should be true initially
             expect(result.current.isPending).toBe(true);
 
+            // Wait for mutation to complete
             await waitFor(() => {
                 expect(result.current.isPending).toBe(false);
             });
+
+            // Wait for the promise to resolve
+            if (mutationPromise) {
+                await mutationPromise;
+            }
         });
     });
 
     describe("useUpdateConversation", () => {
         it("should update an existing conversation", async () => {
             // First save a conversation
-            const id = useConversationStore.getState().saveConversation(mockMessages, "Original");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "Original");
             const { result } = renderHook(() => useUpdateConversation());
 
             const updatedMessages = [
@@ -100,7 +106,7 @@ describe("useConversationMutations", () => {
             ];
 
             await act(async () => {
-                result.current.mutate({ id, messages: updatedMessages, title: "Updated" });
+                await result.current.mutateAsync({ id, messages: updatedMessages, title: "Updated" });
             });
 
             await waitFor(() => {
@@ -111,11 +117,11 @@ describe("useConversationMutations", () => {
         });
 
         it("should update only title when no messages provided", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "Original");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "Original");
             const { result } = renderHook(() => useUpdateConversation());
 
             await act(async () => {
-                result.current.mutate({ id, title: "New Title" });
+                await result.current.mutateAsync({ id, title: "New Title" });
             });
 
             await waitFor(() => {
@@ -128,13 +134,13 @@ describe("useConversationMutations", () => {
 
     describe("useDeleteConversation", () => {
         it("should delete a conversation", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "To Delete");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "To Delete");
             expect(useConversationStore.getState().conversations.length).toBe(1);
 
             const { result } = renderHook(() => useDeleteConversation());
 
             await act(async () => {
-                result.current.mutate({ id });
+                await result.current.mutateAsync({ id });
             });
 
             await waitFor(() => {
@@ -147,13 +153,13 @@ describe("useConversationMutations", () => {
 
     describe("useLoadConversation", () => {
         it("should load a conversation", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "To Load");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "To Load");
             useConversationStore.getState().clearCurrentConversation();
 
             const { result } = renderHook(() => useLoadConversation());
 
             await act(async () => {
-                result.current.mutate({ id });
+                await result.current.mutateAsync({ id });
             });
 
             await waitFor(() => {
@@ -167,7 +173,7 @@ describe("useConversationMutations", () => {
             const { result } = renderHook(() => useLoadConversation());
 
             await act(async () => {
-                result.current.mutate({ id: "non-existent" });
+                await result.current.mutateAsync({ id: "non-existent" });
             });
 
             await waitFor(() => {
@@ -194,7 +200,7 @@ describe("useConversationMutations", () => {
             const { result } = renderHook(() => useImportConversation());
 
             await act(async () => {
-                result.current.mutate({ json: JSON.stringify(conversation) });
+                await result.current.mutateAsync({ json: JSON.stringify(conversation) });
             });
 
             await waitFor(() => {
@@ -209,7 +215,11 @@ describe("useConversationMutations", () => {
             const { result } = renderHook(() => useImportConversation());
 
             await act(async () => {
-                result.current.mutate({ json: "invalid json" });
+                try {
+                    await result.current.mutateAsync({ json: "invalid json" });
+                } catch (error) {
+                    // Expected error
+                }
             });
 
             await waitFor(() => {
@@ -220,11 +230,12 @@ describe("useConversationMutations", () => {
 
     describe("useExportConversation", () => {
         it("should export a conversation to JSON", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "To Export");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "To Export");
+
             const { result } = renderHook(() => useExportConversation());
 
             await act(async () => {
-                result.current.mutate({ id });
+                await result.current.mutateAsync({ id });
             });
 
             await waitFor(() => {
@@ -240,7 +251,11 @@ describe("useConversationMutations", () => {
             const { result } = renderHook(() => useExportConversation());
 
             await act(async () => {
-                result.current.mutate({ id: "non-existent" });
+                try {
+                    await result.current.mutateAsync({ id: "non-existent" });
+                } catch (error) {
+                    // Expected error
+                }
             });
 
             await waitFor(() => {
@@ -251,11 +266,11 @@ describe("useConversationMutations", () => {
 
     describe("useUpdateConversationTitle", () => {
         it("should update conversation title", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "Original");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "Original");
             const { result } = renderHook(() => useUpdateConversationTitle());
 
             await act(async () => {
-                result.current.mutate({ id, title: "New Title" });
+                await result.current.mutateAsync({ id, title: "New Title" });
             });
 
             await waitFor(() => {
@@ -268,11 +283,11 @@ describe("useConversationMutations", () => {
 
     describe("useAddConversationTag", () => {
         it("should add tag to conversation", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "Test");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "Test");
             const { result } = renderHook(() => useAddConversationTag());
 
             await act(async () => {
-                result.current.mutate({ id, tag: "important" });
+                await result.current.mutateAsync({ id, tag: "important" });
             });
 
             await waitFor(() => {
@@ -285,14 +300,14 @@ describe("useConversationMutations", () => {
 
     describe("useRemoveConversationTag", () => {
         it("should remove tag from conversation", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages, "Test");
-            useConversationStore.getState().addTag(id, "important");
+            const id = await useConversationStore.getState().saveConversation(mockMessages, "Test");
+            await useConversationStore.getState().addTag(id, "important");
             expect(useConversationStore.getState().conversations[0].tags).toContain("important");
 
             const { result } = renderHook(() => useRemoveConversationTag());
 
             await act(async () => {
-                result.current.mutate({ id, tag: "important" });
+                await result.current.mutateAsync({ id, tag: "important" });
             });
 
             await waitFor(() => {

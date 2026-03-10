@@ -35,7 +35,6 @@ export {
     PermissionStatus,
     PermissionDecision,
     ClaudeModel,
-    ThinkingIntensity,
     SessionStatus,
     ThemeMode,
     CodeBlockTheme,
@@ -73,8 +72,6 @@ export {
     MODEL_DISPLAY_NAMES,
     MODEL_DESCRIPTIONS,
     DEFAULT_MODEL,
-    THINKING_INTENSITY_NAMES,
-    DEFAULT_THINKING_INTENSITY,
 
     // Layout constants (shared format with UPPER_CASE keys)
     BREAKPOINT_VALUES,
@@ -124,16 +121,8 @@ export {
     isTerminalStatus,
     isActiveSessionStatus,
 
-    // UI Strings (from ui-strings.ts)
-    MODAL_TITLES,
-    PLACEHOLDERS,
-    UI_LABELS,
-    TOOLTIPS,
-    ERROR_MESSAGES,
-    ARIA_LABELS,
-    LOG_PREFIXES,
-    CONFIRMATION_MESSAGES,
-    SUCCESS_MESSAGES,
+    // UI Strings - using i18n system
+    zhCN,
 
     // Limits and configuration (from limits.ts)
     FILE_LIMITS,
@@ -177,7 +166,7 @@ export const DEFAULT_EDITOR_SETTINGS = {
  */
 export const DEFAULT_CLAUDE_SETTINGS = {
     cliPath: null,
-    defaultModel: "qwen-max",
+    defaultModel: "claude-sonnet-4-5-20250929",
     useWsl: false,
     defaultWorkingDirectory: null,
     maxTokensPerRequest: null,
@@ -347,9 +336,9 @@ export const POPULAR_MCP_SERVERS: MCPServerConfig[] = [
  * @deprecated Use CONTEXT_WINDOW_SIZE from shared constants instead
  */
 export const CONTEXT_WINDOW_SIZES: Record<string, number> = {
-    "qwen3-max": 200000,
-    "deepseek-chat": 200000,
-    "glm-5": 200000,
+    "claude-sonnet-4-5-20250929": 200000,
+    "claude-opus-4-5-20251101": 200000,
+    "claude-haiku-4-5-20251001": 200000,
     default: 200000,
 };
 

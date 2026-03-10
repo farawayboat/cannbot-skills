@@ -14,6 +14,12 @@ vi.mock("../../webview/components/Chat/JourneyTimeline/CollapsibleReasoning", ()
     ),
 }));
 
+vi.mock("../../webview/components/Chat/JourneyTimeline/MarkdownRenderer", () => ({
+    MarkdownRenderer: ({ content }: { content: string }) => (
+        <div data-testid="markdown-renderer">{content}</div>
+    ),
+}));
+
 vi.mock("../../webview/components/Chat/JourneyTimeline/ToolStep", () => ({
     ToolStep: ({ step }: { step: { id: string } }) => (
         <div data-testid={`tool-step-${step.id}`}>Tool Step</div>
@@ -120,11 +126,12 @@ describe("PlanGroup", () => {
                     timestamp: new Date(),
                     content: "",
                 },
+                steps: [], // Empty steps to trigger default "Task plan"
             });
 
             render(<PlanGroup {...defaultProps} item={item} />);
 
-            expect(screen.getByText("Claude plan")).toBeInTheDocument();
+            expect(screen.getByText("Task plan")).toBeInTheDocument();
         });
     });
 
@@ -147,10 +154,10 @@ describe("PlanGroup", () => {
     });
 
     describe("expanded content", () => {
-        it("should show collapsible reasoning when open", () => {
+        it("should show MarkdownRenderer when open", () => {
             render(<PlanGroup {...defaultProps} isPlanOpen={true} />);
 
-            expect(screen.getByTestId("collapsible-reasoning")).toBeInTheDocument();
+            expect(screen.getByTestId("markdown-renderer")).toBeInTheDocument();
         });
 
         it("should show tool steps when open", () => {
@@ -246,28 +253,117 @@ describe("PlanGroup", () => {
         });
     });
 
-    describe("status calculation", () => {
-        it("should show executing status when streaming and processing", () => {
+    describe("markdown rendering", () => {
+        it("should use MarkdownRenderer for all summaries", () => {
             const item = createMockPlanGroup({
                 assistant: {
                     uuid: "assistant-1",
                     type: "assistant",
                     timestamp: new Date(),
-                    content: "Planning",
-                    isStreaming: true,
+                    content: "# Summary\n\nThis is a summary with **markdown**.",
                 },
-                steps: [],
             });
 
-            render(<PlanGroup {...defaultProps} item={item} isProcessing={true} />);
+            render(
+                <PlanGroup 
+                    {...defaultProps} 
+                    item={item} 
+                    isPlanOpen={true} 
+                />
+            );
 
-            expect(screen.getByTestId("status-icon")).toHaveTextContent("executing");
+            expect(screen.getByTestId("markdown-renderer")).toBeInTheDocument();
+            expect(screen.getByTestId("markdown-renderer")).toHaveTextContent("# Summary");
         });
 
-        it("should show completed status when all steps done", () => {
-            render(<PlanGroup {...defaultProps} isProcessing={false} />);
+        it("should use MarkdownRenderer for last summary", () => {
+            const item = createMockPlanGroup({
+                assistant: {
+                    uuid: "assistant-1",
+                    type: "assistant",
+                    timestamp: new Date(),
+                    content: "# Final Summary\n\nThis is the last summary with **markdown**.",
+                },
+            });
 
-            expect(screen.getByTestId("status-icon")).toHaveTextContent("completed");
+            render(
+                <PlanGroup 
+                    {...defaultProps} 
+                    item={item} 
+                    isPlanOpen={true} 
+                    isLastSummary={true} 
+                />
+            );
+
+            expect(screen.getByTestId("markdown-renderer")).toBeInTheDocument();
+            expect(screen.getByTestId("markdown-renderer")).toHaveTextContent("# Final Summary");
+        });
+
+        it("should use MarkdownRenderer for non-last summaries", () => {
+            const item = createMockPlanGroup({
+                assistant: {
+                    uuid: "assistant-1",
+                    type: "assistant",
+                    timestamp: new Date(),
+                    content: "# Regular Summary\n\nThis is a regular summary.",
+                },
+            });
+
+            render(
+                <PlanGroup 
+                    {...defaultProps} 
+                    item={item} 
+                    isPlanOpen={true} 
+                    isLastSummary={false} 
+                />
+            );
+
+            expect(screen.getByTestId("markdown-renderer")).toBeInTheDocument();
+            expect(screen.getByTestId("markdown-renderer")).toHaveTextContent("# Regular Summary");
+        });
+
+        it("should use MarkdownRenderer when isLastSummary is undefined", () => {
+            const item = createMockPlanGroup({
+                assistant: {
+                    uuid: "assistant-1",
+                    type: "assistant",
+                    timestamp: new Date(),
+                    content: "Default summary",
+                },
+            });
+
+            render(
+                <PlanGroup 
+                    {...defaultProps} 
+                    item={item} 
+                    isPlanOpen={true} 
+                />
+            );
+
+            expect(screen.getByTestId("markdown-renderer")).toBeInTheDocument();
+            expect(screen.getByTestId("markdown-renderer")).toHaveTextContent("Default summary");
+        });
+
+        it("should handle empty content for summary", () => {
+            const item = createMockPlanGroup({
+                assistant: {
+                    uuid: "assistant-1",
+                    type: "assistant",
+                    timestamp: new Date(),
+                    content: "",
+                },
+            });
+
+            render(
+                <PlanGroup 
+                    {...defaultProps} 
+                    item={item} 
+                    isPlanOpen={true} 
+                />
+            );
+
+            // Should render without errors
+            expect(screen.queryByTestId("markdown-renderer")).not.toBeInTheDocument();
         });
     });
 });

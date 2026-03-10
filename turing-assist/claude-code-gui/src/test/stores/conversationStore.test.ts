@@ -2,10 +2,89 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
     useConversationStore,
     type ConversationSummary,
+    type Conversation,
 } from "../../webview/stores/conversationStore";
 import type { ChatMessage } from "../../webview/types";
 
-// Mock localStorage
+vi.mock("../../webview/api/conversationApi", () => {
+    const mockConversations: Record<string, Conversation> = {};
+    let nextId = 1;
+
+    const getMessageContent = (message: ChatMessage): string => {
+        if ("content" in message && typeof message.content === "string") {
+            return message.content;
+        }
+        if ("text" in message && typeof message.text === "string") {
+            return message.text;
+        }
+        return "";
+    };
+
+    return {
+        VsCodeConversationApi: vi.fn().mockImplementation(() => ({
+            loadConversation: vi.fn(async (id: string) => mockConversations[id] || null),
+            saveConversation: vi.fn(async (messages: ChatMessage[], title?: string) => {
+                const id = `conv-${nextId++}`;
+                const conversation: Conversation = {
+                    summary: {
+                        id,
+                        title:
+                            title ||
+                            (messages[0]
+                                ? getMessageContent(messages[0]).substring(0, 50)
+                                : "Untitled Conversation"),
+                        preview: messages[0] ? getMessageContent(messages[0]) : "",
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                        messageCount: messages.length,
+                        tags: [],
+                    },
+                    messages,
+                    thread: undefined,
+                };
+                mockConversations[id] = conversation;
+                return id;
+            }),
+            updateConversation: vi.fn(
+                async (id: string, messages: ChatMessage[], title?: string) => {
+                    if (mockConversations[id]) {
+                        mockConversations[id].messages = messages;
+                        mockConversations[id].summary.messageCount = messages.length;
+                        if (title) {
+                            mockConversations[id].summary.title = title;
+                        }
+                        mockConversations[id].summary.updatedAt = Date.now();
+                    }
+                },
+            ),
+            deleteConversation: vi.fn(async (id: string) => {
+                delete mockConversations[id];
+            }),
+            getConversations: vi.fn(async () => {
+                return Object.values(mockConversations).map((c) => c.summary);
+            }),
+            createConversation: vi.fn(async (title?: string) => {
+                const id = `conv-${nextId++}`;
+                const conversation: Conversation = {
+                    summary: {
+                        id,
+                        title: title || "Untitled Conversation",
+                        preview: "",
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                        messageCount: 0,
+                        tags: [],
+                    },
+                    messages: [],
+                    thread: undefined,
+                };
+                mockConversations[id] = conversation;
+                return id;
+            }),
+        })),
+    };
+});
+
 const localStorageMock = (() => {
     let store: Record<string, string> = {};
     return {
@@ -26,6 +105,11 @@ Object.defineProperty(globalThis, "localStorage", {
     value: localStorageMock,
 });
 
+Object.defineProperty(globalThis, "window", {
+    value: {},
+    writable: true,
+});
+
 describe("conversationStore", () => {
     const mockMessages: ChatMessage[] = [
         { id: "1", type: "user", content: "Hello, world!", timestamp: Date.now() } as ChatMessage,
@@ -35,12 +119,11 @@ describe("conversationStore", () => {
     beforeEach(() => {
         localStorageMock.clear();
         vi.clearAllMocks();
-        // Reset the store
         useConversationStore.setState({
             conversations: [],
             currentConversation: null,
             isLoading: false,
-            maxConversations: 100,
+            maxConversations: 10,
         });
     });
 
@@ -59,101 +142,101 @@ describe("conversationStore", () => {
     });
 
     describe("saveConversation", () => {
-        it("should save a conversation with messages", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
+        it("should save a conversation with messages", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
             expect(id).toBeDefined();
             expect(useConversationStore.getState().conversations.length).toBe(1);
         });
 
-        it("should save conversation with custom title", () => {
-            useConversationStore.getState().saveConversation(mockMessages, "My Chat");
+        it("should save conversation with custom title", async () => {
+            await useConversationStore.getState().saveConversation(mockMessages, "My Chat");
             expect(useConversationStore.getState().conversations[0].title).toBe("My Chat");
         });
 
-        it("should auto-generate title from first user message", () => {
-            useConversationStore.getState().saveConversation(mockMessages);
+        it("should auto-generate title from first user message", async () => {
+            await useConversationStore.getState().saveConversation(mockMessages);
             expect(useConversationStore.getState().conversations[0].title).toBe("Hello, world!");
         });
 
-        it("should truncate long titles", () => {
+        it("should truncate long titles", async () => {
             const longMessage: ChatMessage = {
                 id: "1",
                 type: "user",
                 content: "A".repeat(100),
                 timestamp: Date.now(),
             } as ChatMessage;
-            useConversationStore.getState().saveConversation([longMessage]);
+            await useConversationStore.getState().saveConversation([longMessage]);
             const title = useConversationStore.getState().conversations[0].title;
-            expect(title.length).toBeLessThanOrEqual(53); // 50 chars + "..."
+            expect(title.length).toBeLessThanOrEqual(53);
         });
 
-        it("should set current conversation after save", () => {
-            useConversationStore.getState().saveConversation(mockMessages);
+        it("should set current conversation after save", async () => {
+            await useConversationStore.getState().saveConversation(mockMessages);
             expect(useConversationStore.getState().currentConversation).not.toBeNull();
         });
     });
 
     describe("createConversation", () => {
-        it("should create a new empty conversation", () => {
-            const id = useConversationStore.getState().createConversation();
+        it("should create a new empty conversation", async () => {
+            const id = await useConversationStore.getState().createConversation();
             expect(id).toBeDefined();
             expect(useConversationStore.getState().conversations.length).toBe(1);
             expect(useConversationStore.getState().currentConversation?.messages).toEqual([]);
         });
 
-        it("should create conversation with custom title", () => {
-            useConversationStore.getState().createConversation("New Chat");
+        it("should create conversation with custom title", async () => {
+            await useConversationStore.getState().createConversation("New Chat");
             expect(useConversationStore.getState().conversations[0].title).toBe("New Chat");
         });
     });
 
     describe("updateConversation", () => {
-        it("should update an existing conversation", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
+        it("should update an existing conversation", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
             const newMessages = [
                 ...mockMessages,
                 { id: "3", type: "user", content: "More" } as ChatMessage,
             ];
-            useConversationStore.getState().updateConversation(id, newMessages);
+            await useConversationStore.getState().updateConversation(id, newMessages);
             expect(useConversationStore.getState().conversations[0].messageCount).toBe(3);
         });
 
-        it("should update title if provided", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().updateConversation(id, mockMessages, "New Title");
+        it("should update title if provided", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().updateConversation(id, mockMessages, "New Title");
             expect(useConversationStore.getState().conversations[0].title).toBe("New Title");
         });
 
-        it("should create new conversation if id not found", () => {
-            useConversationStore.getState().updateConversation("non-existent", mockMessages);
+        it("should create new conversation if id not found", async () => {
+            await useConversationStore.getState().updateConversation("non-existent", mockMessages);
             expect(useConversationStore.getState().conversations.length).toBe(1);
         });
     });
 
     describe("deleteConversation", () => {
-        it("should delete a conversation", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().deleteConversation(id);
+        it("should delete a conversation", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().deleteConversation(id);
             expect(useConversationStore.getState().conversations.length).toBe(0);
         });
 
-        it("should clear currentConversation if deleted", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().deleteConversation(id);
+        it("should clear currentConversation if deleted", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().deleteConversation(id);
             expect(useConversationStore.getState().currentConversation).toBeNull();
         });
 
-        it("should not affect currentConversation if different conversation deleted", () => {
-            const id1 = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().saveConversation([...mockMessages], "Second");
-            useConversationStore.getState().deleteConversation(id1);
+        it("should not affect currentConversation if different conversation deleted", async () => {
+            const id1 = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().saveConversation([...mockMessages], "Second");
+            await useConversationStore.getState().deleteConversation(id1);
             expect(useConversationStore.getState().currentConversation).not.toBeNull();
         });
     });
 
     describe("clearCurrentConversation", () => {
-        it("should clear current conversation", () => {
-            useConversationStore.getState().saveConversation(mockMessages);
+        it("should clear current conversation", async () => {
+            await useConversationStore.getState().saveConversation(mockMessages);
             useConversationStore.getState().clearCurrentConversation();
             expect(useConversationStore.getState().currentConversation).toBeNull();
         });
@@ -178,15 +261,15 @@ describe("conversationStore", () => {
     });
 
     describe("updateTitle", () => {
-        it("should update conversation title", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().updateTitle(id, "Updated Title");
+        it("should update conversation title", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().updateTitle(id, "Updated Title");
             expect(useConversationStore.getState().conversations[0].title).toBe("Updated Title");
         });
 
-        it("should update currentConversation title if same id", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().updateTitle(id, "Updated Title");
+        it("should update currentConversation title if same id", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().updateTitle(id, "Updated Title");
             expect(useConversationStore.getState().currentConversation?.summary.title).toBe(
                 "Updated Title",
             );
@@ -194,16 +277,16 @@ describe("conversationStore", () => {
     });
 
     describe("tags", () => {
-        it("should add tag to conversation", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().addTag(id, "important");
+        it("should add tag to conversation", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().addTag(id, "important");
             expect(useConversationStore.getState().conversations[0].tags).toContain("important");
         });
 
-        it("should remove tag from conversation", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            useConversationStore.getState().addTag(id, "important");
-            useConversationStore.getState().removeTag(id, "important");
+        it("should remove tag from conversation", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            await useConversationStore.getState().addTag(id, "important");
+            await useConversationStore.getState().removeTag(id, "important");
             expect(useConversationStore.getState().conversations[0].tags).not.toContain(
                 "important",
             );
@@ -211,9 +294,15 @@ describe("conversationStore", () => {
     });
 
     describe("searchConversations", () => {
-        beforeEach(() => {
-            useConversationStore.getState().saveConversation(mockMessages, "First Chat");
-            useConversationStore.getState().saveConversation(
+        beforeEach(async () => {
+            useConversationStore.setState({
+                conversations: [],
+                currentConversation: null,
+                isLoading: false,
+                maxConversations: 10,
+            });
+            await useConversationStore.getState().saveConversation(mockMessages, "First Chat");
+            await useConversationStore.getState().saveConversation(
                 [
                     {
                         id: "1",
@@ -237,18 +326,25 @@ describe("conversationStore", () => {
             expect(results.length).toBe(1);
         });
 
-        it("should search by tags", () => {
+        it("should search by tags", async () => {
             const conversations = useConversationStore.getState().conversations;
-            useConversationStore.getState().addTag(conversations[0].id, "programming");
+            await useConversationStore.getState().addTag(conversations[0].id, "programming");
             const results = useConversationStore.getState().searchConversations("programming");
             expect(results.length).toBe(1);
         });
     });
 
     describe("getRecentConversations", () => {
-        it("should return recent conversations sorted by updatedAt", () => {
-            useConversationStore.getState().saveConversation(mockMessages, "First");
-            useConversationStore.getState().saveConversation(mockMessages, "Second");
+        it("should return recent conversations sorted by updatedAt", async () => {
+            useConversationStore.setState({
+                conversations: [],
+                currentConversation: null,
+                isLoading: false,
+                maxConversations: 10,
+            });
+            await useConversationStore.getState().saveConversation(mockMessages, "First");
+            await new Promise(resolve => setTimeout(resolve, 10));
+            await useConversationStore.getState().saveConversation(mockMessages, "Second");
             const recent = useConversationStore.getState().getRecentConversations(1);
             expect(recent.length).toBe(1);
             expect(recent[0].title).toBe("Second");
@@ -256,20 +352,22 @@ describe("conversationStore", () => {
     });
 
     describe("exportConversation", () => {
-        it("should export conversation as JSON", () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
-            const exported = useConversationStore.getState().exportConversation(id);
+        it("should export conversation as JSON", async () => {
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
+            const exported = await useConversationStore.getState().exportConversation(id);
             expect(exported).not.toBeNull();
         });
 
-        it("should return null for non-existent conversation", () => {
-            const exported = useConversationStore.getState().exportConversation("non-existent");
+        it("should return null for non-existent conversation", async () => {
+            const exported = await useConversationStore
+                .getState()
+                .exportConversation("non-existent");
             expect(exported).toBeNull();
         });
     });
 
     describe("importConversation", () => {
-        it("should import conversation from JSON", () => {
+        it("should import conversation from JSON", async () => {
             const conversation = {
                 summary: {
                     id: "old-id",
@@ -281,32 +379,50 @@ describe("conversationStore", () => {
                 },
                 messages: [],
             };
-            const newId = useConversationStore
+            const newId = await useConversationStore
                 .getState()
                 .importConversation(JSON.stringify(conversation));
             expect(newId).not.toBeNull();
-            expect(newId).not.toBe("old-id"); // Should generate new ID
+            expect(newId).not.toBe("old-id");
         });
 
-        it("should return null for invalid JSON", () => {
-            const result = useConversationStore.getState().importConversation("invalid json");
+        it("should return null for invalid JSON", async () => {
+            const result = await useConversationStore.getState().importConversation("invalid json");
             expect(result).toBeNull();
         });
     });
 
     describe("pruneOldConversations", () => {
-        it("should prune conversations when exceeding max", () => {
-            useConversationStore.setState({ maxConversations: 2 });
-            useConversationStore.getState().saveConversation(mockMessages, "First");
-            useConversationStore.getState().saveConversation(mockMessages, "Second");
-            useConversationStore.getState().saveConversation(mockMessages, "Third");
+        it("should prune conversations when exceeding max", async () => {
+            useConversationStore.setState({
+                conversations: [],
+                currentConversation: null,
+                isLoading: false,
+                maxConversations: 2,
+            });
+            const id1 = await useConversationStore
+                .getState()
+                .saveConversation(mockMessages, "First");
+            await new Promise(resolve => setTimeout(resolve, 10));
+            const id2 = await useConversationStore
+                .getState()
+                .saveConversation(mockMessages, "Second");
+            await new Promise(resolve => setTimeout(resolve, 10));
+            const id3 = await useConversationStore
+                .getState()
+                .saveConversation(mockMessages, "Third");
+            await useConversationStore.getState().pruneOldConversations();
             expect(useConversationStore.getState().conversations.length).toBe(2);
+            const conversationIds = useConversationStore.getState().conversations.map((c) => c.id);
+            expect(conversationIds).not.toContain(id1);
+            expect(conversationIds).toContain(id2);
+            expect(conversationIds).toContain(id3);
         });
     });
 
     describe("loadConversation", () => {
         it("should load conversation from localStorage", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
             useConversationStore.getState().clearCurrentConversation();
             const result = await useConversationStore.getState().loadConversation(id);
             expect(result).toBe(true);
@@ -319,7 +435,7 @@ describe("conversationStore", () => {
         });
 
         it("should set isLoading during load", async () => {
-            const id = useConversationStore.getState().saveConversation(mockMessages);
+            const id = await useConversationStore.getState().saveConversation(mockMessages);
             const loadPromise = useConversationStore.getState().loadConversation(id);
             await loadPromise;
             expect(useConversationStore.getState().isLoading).toBe(false);

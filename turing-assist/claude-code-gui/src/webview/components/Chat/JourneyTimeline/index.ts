@@ -14,6 +14,7 @@ export { QuickAction } from "./QuickAction";
 export { ToolStep } from "./ToolStep";
 export { PlanGroup } from "./PlanGroup";
 export { EmptyState } from "./EmptyState";
+export { TimelineNode } from "./TimelineNode";
 
 // Types
 export type {

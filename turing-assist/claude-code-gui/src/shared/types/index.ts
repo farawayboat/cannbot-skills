@@ -2,10 +2,28 @@
  * Shared type definitions for Claude Code GUI extension
  */
 
-import { MessageStatus, ThinkingIntensity } from "../constants";
+import { MessageStatus } from "../constants";
 
 // Re-export enums for convenience
-export { MessageStatus, ThinkingIntensity };
+export { MessageStatus };
+
+// Session Types (OpenCode integration)
+export {
+    SessionMode,
+    OpenCodeSessionStatus,
+    OpenCodePartType,
+    OpenCodeConnectionStatus,
+} from "./session";
+export type {
+    SessionConfig,
+    OpenCodeSessionInfo,
+    OpenCodeMessage,
+    OpenCodePart,
+    OpenCodeTextPart,
+    OpenCodeReasoningPart,
+    OpenCodeToolPart,
+    OpenCodeServerConfig,
+} from "./session";
 
 // Message Types
 export interface Message {
@@ -68,7 +86,6 @@ export interface Conversation {
 // Settings Types
 export interface ExtensionSettings {
     claude: ClaudeSettings;
-    thinking: ThinkingSettings;
     permissions: PermissionSettings;
     chat: ChatSettings;
     wsl: WslSettings;
@@ -79,12 +96,6 @@ export interface ExtensionSettings {
 export interface ClaudeSettings {
     executable: string;
     model: string;
-}
-
-export interface ThinkingSettings {
-    enabled: boolean;
-    intensity: ThinkingIntensity;
-    showProcess: boolean;
 }
 
 export interface PermissionSettings {
@@ -242,3 +253,58 @@ export {
     isResultMessage,
     isAccountInfoMessage,
 } from "./claude-cli";
+
+// ============================================
+// Slash Command Types (/ 触发命令选择)
+// ============================================
+
+export {
+    CLIENT_COMMANDS,
+    getCommandIconName,
+    parseCommandText,
+    isSlashCommand,
+    isClientCommand,
+    getClientCommand,
+} from "./slash-commands";
+export type {
+    SlashCommand,
+    SlashCommandSource,
+    ServerCommandSource,
+    SlashCommandAction,
+    Skill,
+    ServerCommand,
+} from "./slash-commands";
+
+// ============================================
+// File Mention Types (@ 触发文件选择)
+// ============================================
+
+/**
+ * File item for @mention file selection
+ */
+export interface FileItem {
+    path: string;
+    name: string;
+    type: "file" | "directory";
+    extension?: string;
+}
+
+/**
+ * Request from webview to get file list for @mention
+ */
+export interface FileMentionRequest {
+    type: "fileMentionRequest";
+    query: string; // @后的搜索词
+}
+
+/**
+ * Response from extension with file list for @mention
+ */
+export interface FileMentionResponse {
+    type: "fileMentionResponse";
+    files: FileItem[];
+}
+
+// Extend WebviewMessage and ExtensionMessage with file mention types
+export type WebviewMessageWithMention = WebviewMessage | FileMentionRequest;
+export type ExtensionMessageWithMention = ExtensionMessage | FileMentionResponse;

@@ -9,14 +9,8 @@ export type { PermissionModalProps, PermissionRequest } from "./PermissionModal"
 // Settings Modal
 // MCP Modal
 export { MCPModal } from "./MCPModal";
-export type { MCPModalProps } from "./MCPModal";
+export type { MCPModalProps, MCPServer, MCPServerType, PopularServer } from "./MCPModal";
 
-// Servers Tab
-export type { MCPServer, MCPServerType, PopularServer } from "./ServersTab";
-
-// Skills Tab
-export { SkillsTab } from "./SkillsTab";
-export type { SkillsTabProps } from "./SkillsTab";
 // Model Selector Modal
 export { ModelSelectorModal } from "./ModelSelectorModal";
 export type { ModelSelectorModalProps, ModelOption, ModelInfo } from "./ModelSelectorModal";
@@ -38,4 +32,20 @@ export { InstallModal } from "./InstallModal";
 export type { InstallModalProps, InstallState } from "./InstallModal";
 
 // Usage Modal
-export { UsageModal } from "./UsageModal";
+// export { UsageModal } from "./UsageModal";  // 禁用 API 速率限制功能
+
+// Conversation In Progress Modal
+export { ConversationInProgressModal } from "./ConversationInProgressModal";
+export type { ConversationInProgressModalProps } from "./ConversationInProgressModal";
+
+// Question Modal
+export { QuestionModal } from "./QuestionModal";
+export type { QuestionModalProps, Question, QuestionOption } from "./QuestionModal";
+
+// New Session Mode Modal
+export { NewSessionModeModal } from "./NewSessionModeModal";
+export type { NewSessionModeModalProps } from "./NewSessionModeModal";
+
+// OpenCode Connection Modal
+export { OpenCodeConnectionModal } from "./OpenCodeConnectionModal";
+export type { OpenCodeConnectionModalProps, ConnectionConfig } from "./OpenCodeConnectionModal";

@@ -53,21 +53,30 @@ export class PermissionService implements vscode.Disposable {
     ): Promise<boolean> {
         try {
             const permissions = await this.getPermissions();
+            console.log(`[PermissionService] Checking pre-approved: toolName=${toolName}, input=`, input);
+            console.log(`[PermissionService] Permissions loaded:`, JSON.stringify(permissions));
+
             const toolPermission = permissions.alwaysAllow?.[toolName];
+            console.log(`[PermissionService] Tool permission for ${toolName}:`, toolPermission);
 
             if (toolPermission === true) {
+                console.log(`[PermissionService] Tool ${toolName} is fully approved`);
                 return true;
             }
 
             if (Array.isArray(toolPermission) && toolName === "Bash" && input.command) {
                 const command = (input.command as string).trim();
+                console.log(`[PermissionService] Checking command "${command}" against patterns:`, toolPermission);
                 for (const pattern of toolPermission) {
-                    if (this._matchesPattern(command, pattern)) {
+                    const matches = this._matchesPattern(command, pattern);
+                    console.log(`[PermissionService] Pattern "${pattern}" matches "${command}": ${matches}`);
+                    if (matches) {
                         return true;
                     }
                 }
             }
 
+            console.log(`[PermissionService] Command not pre-approved`);
             return false;
         } catch (error) {
             console.error("Error checking pre-approved permissions:", error);
@@ -78,7 +87,7 @@ export class PermissionService implements vscode.Disposable {
     /**
      * Save a permission for a tool
      */
-    public async savePermission(toolName: string, input: Record<string, unknown>): Promise<void> {
+    public async savePermission(toolName: string, input: Record<string, unknown>, customPattern?: string): Promise<void> {
         try {
             if (!this._permissionsPath) {
                 return;
@@ -91,7 +100,8 @@ export class PermissionService implements vscode.Disposable {
                     permissions.alwaysAllow[toolName] = [];
                 }
                 if (Array.isArray(permissions.alwaysAllow[toolName])) {
-                    const pattern = this._getCommandPattern(input.command as string);
+                    // Use custom pattern if provided, otherwise generate from command
+                    const pattern = customPattern || this._getCommandPattern(input.command as string);
                     if (!permissions.alwaysAllow[toolName].includes(pattern)) {
                         (permissions.alwaysAllow[toolName] as string[]).push(pattern);
                     }
@@ -101,7 +111,7 @@ export class PermissionService implements vscode.Disposable {
             }
 
             await this._savePermissions(permissions);
-            console.log(`Saved permission for ${toolName}`);
+            console.log(`Saved permission for ${toolName}${customPattern ? ` with pattern: ${customPattern}` : ""}`);
         } catch (error) {
             console.error("Error saving permission:", error);
         }

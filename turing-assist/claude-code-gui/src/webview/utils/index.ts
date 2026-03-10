@@ -62,7 +62,6 @@ export {
     PermissionStatus,
     PermissionDecision,
     ClaudeModel,
-    ThinkingIntensity,
     SessionStatus,
     ThemeMode,
     CodeBlockTheme,
@@ -96,16 +95,8 @@ export {
     INSTALL_STATE_LABELS,
     SLASH_COMMAND_TYPE_LABELS,
 
-    // UI Strings
-    MODAL_TITLES,
-    PLACEHOLDERS,
-    UI_LABELS,
-    TOOLTIPS,
-    ERROR_MESSAGES,
-    ARIA_LABELS,
-    LOG_PREFIXES,
-    CONFIRMATION_MESSAGES,
-    SUCCESS_MESSAGES,
+    // UI Strings - using i18n system
+    zhCN,
 
     // Limits and configuration
     FILE_LIMITS,

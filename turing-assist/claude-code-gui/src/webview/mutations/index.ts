@@ -35,7 +35,6 @@ export {
 // Settings mutations
 export {
     useUpdateModel,
-    useUpdateThinking,
     useUpdateWSL,
     useUpdateUISettings,
     useUpdateContextSettings,

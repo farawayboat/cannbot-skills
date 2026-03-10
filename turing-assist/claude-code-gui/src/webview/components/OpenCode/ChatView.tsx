@@ -1,0 +1,1787 @@
+/**
+ * OpenCode Chat View
+ *
+ * OpenCode 模式的主聊天视图组件
+ * 从 Palot apps/desktop/src/renderer/components/chat/chat-view.tsx 适配
+ *
+ * @module components/OpenCode/ChatView
+ */
+
+import React, { useCallback, useEffect, useState, useRef, useMemo } from "react";
+import { useOpenCodeStore, useOpenCodeConnectionStatus, useOpenCodeProviders, useOpenCodeSelectedModel, useOpenCodeSelectedAgent, useOpenCodeSelectedVariant, useOpenCodeDisplayMode, useOpenCodeVcsData, useOpenCodeConfigData, useOpenCodeAgents, useOpenCodeRecentModels } from "../../stores/opencodeStore";
+import { useSessionManagerStore } from "../../stores/sessionManagerStore";
+import { useMCPStore } from "../../stores/mcpStore";
+import { useSessionRevert } from "../../hooks/useSessionRevert";
+import { ChatTurn } from "./ChatTurn";
+import { PromptInput } from "./PromptInput";
+import { ChatPermission } from "./ChatPermission";
+import { ChatQuestionFlow } from "./ChatQuestion";
+import { PromptToolbar } from "./PromptToolbar";
+import { StatusBar } from "./StatusBar";
+import { SessionTaskList } from "./SessionTaskList";
+import { SkillPickerDialog } from "./SkillPickerDialog";
+import { McpStatusPanel } from "./McpStatusPanel";
+import { McpConfigDialog } from "./McpConfigDialog";
+import { OpenCodeSessionStatus, OpenCodeSessionInfo, OpenCodeMessage, OpenCodePartType, OpenCodeTextPart, OpenCodeConnectionStatus, OpenCodeModelRef, OpenCodeFileAttachment, OpenCodeRevertInfo } from "../../../shared/types/session";
+import { Loader2, AlertCircle, X } from "lucide-react";
+
+// ============================================================================
+// Types
+// ============================================================================
+
+export interface ChatViewProps {
+    /** 工作目录 */
+    directory?: string;
+    /** 连接状态变化回调 */
+    onConnectionChange?: (status: string) => void;
+}
+
+// ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * 提取项目名称
+ */
+function extractProjectName(directory: string): string {
+    const parts = directory.split(/[/\\]/);
+    return parts[parts.length - 1] || directory;
+}
+
+// ============================================================================
+// Main Component
+// ============================================================================
+
+export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChange }) => {
+    // 直接从 store 获取状态，避免使用自定义 selectors
+    const currentSessionId = useOpenCodeStore((state) => state.currentSessionId);
+    const sessions = useOpenCodeStore((state) => state.sessions);
+    const messagesMap = useOpenCodeStore((state) => state.messages);
+    const connectionStatus = useOpenCodeStore((state) => state.connectionStatus);
+    const isSwitching = useSessionManagerStore((state) => state.isSwitching);
+    const setCurrentSessionId = useOpenCodeStore((state) => state.setCurrentSessionId);
+    const addSession = useOpenCodeStore((state) => state.addSession);
+    const updateSession = useOpenCodeStore((state) => state.updateSession);
+    const addMessage = useOpenCodeStore((state) => state.addMessage);
+    const updateMessage = useOpenCodeStore((state) => state.updateMessage);
+    const replaceMessage = useOpenCodeStore((state) => state.replaceMessage);
+    const setConnectionStatus = useOpenCodeStore((state) => state.setConnectionStatus);
+    const providers = useOpenCodeProviders();
+    const selectedModel = useOpenCodeSelectedModel();
+    const setProviders = useOpenCodeStore((state) => state.setProviders);
+
+    // ========== Undo/Redo 功能 ==========
+    const {
+        isReverted,
+        revertInfo,
+        canUndo,
+        canRedo,
+        undo,
+        redo,
+        setRevertInfo,
+    } = useSessionRevert(currentSessionId);
+    const setSelectedModel = useOpenCodeStore((state) => state.setSelectedModel);
+    const setQuestionRequest = useOpenCodeStore((state) => state.setQuestionRequest);
+    const getQuestionRequestId = useOpenCodeStore((state) => state.getQuestionRequestId);
+    const pendingQuestions = useOpenCodeStore((state) => state.pendingQuestions);
+    const addPendingQuestion = useOpenCodeStore((state) => state.addPendingQuestion);
+    const removePendingQuestion = useOpenCodeStore((state) => state.removePendingQuestion);
+    const getFirstPendingQuestion = useOpenCodeStore((state) => state.getFirstPendingQuestion);
+
+    // ========== 新增：工具栏相关状态 ==========
+    const selectedAgent = useOpenCodeStore((state) => state.selectedAgent);
+    const setSelectedAgent = useOpenCodeStore((state) => state.setSelectedAgent);
+    const selectedVariant = useOpenCodeStore((state) => state.selectedVariant);
+    const setSelectedVariant = useOpenCodeStore((state) => state.setSelectedVariant);
+    const displayMode = useOpenCodeStore((state) => state.displayMode);
+    const setDisplayMode = useOpenCodeStore((state) => state.setDisplayMode);
+    const vcsData = useOpenCodeStore((state) => state.vcsData);
+    const setVcsData = useOpenCodeStore((state) => state.setVcsData);
+    const configData = useOpenCodeStore((state) => state.configData);
+    const setConfigData = useOpenCodeStore((state) => state.setConfigData);
+    const agents = useOpenCodeStore((state) => state.agents);
+    const setAgents = useOpenCodeStore((state) => state.setAgents);
+    const recentModels = useOpenCodeStore((state) => state.recentModels);
+    const addRecentModel = useOpenCodeStore((state) => state.addRecentModel);
+
+    // 计算当前模型的能力（用于附件功能）
+    const modelCapabilities = useMemo(() => {
+        if (!providers || !selectedModel) {
+            return {
+                supportsImages: true,
+                supportsPdf: true,
+                supportsDocuments: true,
+                supportsCode: true,
+            };
+        }
+
+        // 查找当前选择的模型
+        const provider = providers.providers.find(p => p.id === selectedModel.providerID);
+        if (!provider) {
+            return {
+                supportsImages: true,
+                supportsPdf: true,
+                supportsDocuments: true,
+                supportsCode: true,
+            };
+        }
+
+        const model = provider.models[selectedModel.modelID];
+        if (!model || !model.capabilities) {
+            return {
+                supportsImages: true,
+                supportsPdf: true,
+                supportsDocuments: true,
+                supportsCode: true,
+            };
+        }
+
+        return {
+            supportsImages: model.capabilities.image ?? true,
+            supportsPdf: model.capabilities.pdf ?? true,
+            supportsDocuments: model.capabilities.document ?? true,
+            supportsCode: model.capabilities.code ?? true,
+        };
+    }, [providers, selectedModel]);
+
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [connectionError, setConnectionError] = useState<string | null>(null);
+    const [hasRequestedSession, setHasRequestedSession] = useState(false);
+    const [isGenerating, setIsGenerating] = useState(false);
+
+    // Slash 命令相关状态
+    const [serverCommands, setServerCommands] = useState<Array<{ name: string; description?: string; source: "command" | "mcp" | "skill" }>>([]);
+    const [skills, setSkills] = useState<Array<{ name: string; description: string; location?: string }>>([]);
+    const [skillsDialogOpen, setSkillsDialogOpen] = useState(false);
+
+    // MCP 相关状态
+    const [mcpPanelOpen, setMcpPanelOpen] = useState(false);
+    const [mcpConfigOpen, setMcpConfigOpen] = useState(false);
+    const [mcpConfigServerId, setMcpConfigServerId] = useState<string | undefined>(undefined);
+
+    // 消息列表容器 ref，用于自动滚动
+    const messagesContainerRef = useRef<HTMLDivElement>(null);
+
+    // 跟踪当前回复的第一条 assistant 消息 ID（用于合并多个 step 的 parts）
+    const currentAssistantMessageIdRef = useRef<string | null>(null);
+
+    // Step 完成超时检测（双保证机制）
+    // 当收到 step-finish 后，如果 500ms 内没有新的 step-start，认为所有 step 已完成
+    const stepFinishTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const [isStepActive, setIsStepActive] = useState(false);
+
+    // 智能滚动：跟踪用户是否在底部
+    const [isAtBottom, setIsAtBottom] = useState(true);
+    const isAtBottomRef = useRef(true); // 用于在滚动事件中访问最新值
+
+    // 滚动事件处理
+    const handleScroll = useCallback(() => {
+        if (!messagesContainerRef.current) return;
+
+        const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
+        // 距离底部 100px 以内视为"在底部"
+        const atBottom = scrollHeight - scrollTop - clientHeight < 100;
+
+        isAtBottomRef.current = atBottom;
+        setIsAtBottom(atBottom);
+    }, []);
+
+    // 智能滚动到底部：只有用户在底部时才滚动
+    // 使用 requestAnimationFrame 确保 DOM 更新后执行
+    const smartScrollToBottom = useCallback(() => {
+        requestAnimationFrame(() => {
+            if (messagesContainerRef.current && isAtBottomRef.current) {
+                messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+            }
+        });
+    }, []);
+
+    // 强制滚动到底部（用于用户发送消息等场景）
+    const scrollToBottom = useCallback(() => {
+        requestAnimationFrame(() => {
+            if (messagesContainerRef.current) {
+                messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+            }
+        });
+    }, []);
+
+    // 处理 step-start 事件
+    const handleStepStart = useCallback((sessionId: string, partData: any) => {
+        console.log("[ChatView] handleStepStart:", { sessionId, partId: partData.id });
+
+        // 清除之前的超时计时器（如果有新的 step 开始）
+        if (stepFinishTimeoutRef.current) {
+            clearTimeout(stepFinishTimeoutRef.current);
+            stepFinishTimeoutRef.current = null;
+        }
+
+        // 标记有活动的 step
+        setIsStepActive(true);
+
+        // 确保生成状态保持为 true（与思考中动画同步）
+        setIsGenerating(true);
+    }, []);
+
+    // 处理 step-finish 事件
+    const handleStepFinish = useCallback((sessionId: string, partData: any) => {
+        console.log("[ChatView] handleStepFinish:", { sessionId, partId: partData.id });
+
+        // 清除之前的超时计时器
+        if (stepFinishTimeoutRef.current) {
+            clearTimeout(stepFinishTimeoutRef.current);
+        }
+
+        // 设置超时计时器：如果 500ms 内没有新的 step-start，认为当前批次的 step 已完成
+        // 注意：这里只更新 isStepActive，不修改消息状态
+        // 消息状态只在整个 AI 回复完全结束时（handleSessionIdle 或 handleMessageComplete）才设为 completed
+        // 这样思考过程不会在每个 step 结束后折叠
+        stepFinishTimeoutRef.current = setTimeout(() => {
+            console.log("[ChatView] step-finish 超时，当前批次 step 已完成");
+            setIsStepActive(false);
+
+            // 注意：不在这里更新消息状态为 completed
+            // 消息状态应该只在整个 AI 回复完全结束时更新（由 handleSessionIdle 或 handleMessageComplete 处理）
+            // 这样可以确保思考过程在整个回复期间保持展开状态
+
+            // 注意：不在这里设置 setIsGenerating(false)
+            // isGenerating 只在 handleSessionIdle 中被设为 false，确保与思考中动画同步
+
+            // 滚动到底部
+            scrollToBottom();
+        }, 500);
+    }, [currentSessionId, messagesMap, updateMessage, scrollToBottom]);
+
+    // 处理会话空闲（所有工作完成）- 主要保证机制
+    const handleSessionIdle = useCallback((sessionId: string, reason?: string, errorMessage?: string) => {
+        console.log("[ChatView] handleSessionIdle:", sessionId, "reason:", reason, "message:", errorMessage);
+
+        // 清除 step 完成超时
+        if (stepFinishTimeoutRef.current) {
+            clearTimeout(stepFinishTimeoutRef.current);
+            stepFinishTimeoutRef.current = null;
+        }
+
+        // 标记 step 不再活动
+        setIsStepActive(false);
+
+        // 只处理当前会话
+        if (sessionId !== currentSessionId) {
+            console.log("[ChatView] sessionIdle 不属于当前会话，忽略");
+            return;
+        }
+
+        // 如果有错误， 只记录日志
+        // 错误会通过 opencode.error 事件单独处理， 这里不设置 connectionError 避免重复显示
+        if (reason === 'retry' || reason === 'error') {
+            console.log("[ChatView] 会话错误:", errorMessage);
+            // 不设置 connectionError， 因为 opencode.error 事件会处理
+        }
+
+        // 更新当前 streaming 消息状态
+        const messages = messagesMap.get(sessionId) || [];
+        const streamingMessage = messages.find(m =>
+            m.role === 'assistant' && m.status === 'streaming'
+        );
+        if (streamingMessage) {
+            console.log("[ChatView] 更新消息状态:", streamingMessage.id, reason ? 'stopped' : 'completed');
+            // 如果有错误，状态设为 stopped，否则设为 completed
+            updateMessage(sessionId, streamingMessage.id, {
+                status: reason ? 'stopped' : 'completed'
+            });
+        }
+
+        // 停止生成状态
+        setIsGenerating(false);
+        setIsLoading(false);
+
+        // 清除消息 ID 引用
+        currentAssistantMessageIdRef.current = null;
+
+        // 智能滚动到底部（会话完成时滚动到底部显示最终内容)
+        setTimeout(() => smartScrollToBottom(), 100);
+    }, [currentSessionId, messagesMap, updateMessage, smartScrollToBottom]);
+
+    // 处理 part 更新（来自 message.part.updated 或 message.part.delta 事件）
+    const handlePartUpdate = useCallback((sessionId: string, partData: any) => {
+        // 检测 step-start 和 step-finish 事件
+        if (partData.type === OpenCodePartType.STEP_START) {
+            handleStepStart(sessionId, partData);
+            // step-start 不需要渲染，直接返回
+            return;
+        }
+        if (partData.type === OpenCodePartType.STEP_FINISH || partData.type === OpenCodePartType.STEP_FAILED) {
+            handleStepFinish(sessionId, partData);
+            // step-finish 不需要渲染，直接返回
+            return;
+        }
+
+        // 检查是否是增量事件（message.part.delta）
+        // 增量事件的结构：{ messageID, partID, field, delta, sessionID }
+        const isDeltaEvent = partData.hasOwnProperty('field') && partData.hasOwnProperty('delta');
+
+        console.log("[ChatView] handlePartUpdate 收到:", {
+            sessionId,
+            isDeltaEvent,
+            partId: partData.partID || partData.id,
+            messageID: partData.messageID,
+            partType: partData.type,
+            hasDelta: !!partData.delta,
+            deltaField: partData.field,
+            deltaContent: partData.delta?.substring(0, 50),
+        });
+
+        // 检查是否是当前会话
+        if (sessionId !== currentSessionId) {
+            console.log("[ChatView] Part 不属于当前会话，忽略");
+            return;
+        }
+
+        // 获取当前会话的消息
+        const currentMessages = messagesMap.get(sessionId) || [];
+
+        // 增量事件处理：直接在现有 part 上追加内容
+        if (isDeltaEvent) {
+            const { messageID, partID, field, delta } = partData;
+
+            if (!messageID || !partID || !field || !delta) {
+                console.log("[ChatView] ⛔ 增量事件缺少必要字段:", { messageID, partID, field, hasDelta: !!delta });
+                return;
+            }
+
+            const targetMessage = currentMessages.find(m => m.id === messageID);
+            if (!targetMessage) {
+                console.log("[ChatView] ⛔ 增量事件：消息不存在:", messageID);
+                return;
+            }
+
+            if (targetMessage.role === 'user') {
+                console.log("[ChatView] ⛔ 跳过用户消息的增量更新");
+                return;
+            }
+
+            // 查找现有 part
+            const existingPartIndex = targetMessage.parts.findIndex(p => p.id === partID);
+            if (existingPartIndex < 0) {
+                console.log("[ChatView] ⛔ 增量事件：part 不存在:", partID);
+                return;
+            }
+
+            // 增量更新：追加 delta 到字段内容（创建新对象以触发 React 重新渲染）
+            const existingPart = targetMessage.parts[existingPartIndex];
+            const currentFieldValue = (existingPart as any)[field] || '';
+            const updatedPart = {
+                ...existingPart,
+                [field]: currentFieldValue + delta,
+            };
+            const updatedParts = [...targetMessage.parts];
+            updatedParts[existingPartIndex] = updatedPart as any;
+
+            console.log("[ChatView] 🔄 增量更新 part:", {
+                partId: partID,
+                field,
+                deltaLength: delta.length,
+                newLength: (updatedPart as any)[field]?.length,
+            });
+
+            // 更新消息
+            updateMessage(sessionId, targetMessage.id, { parts: updatedParts });
+
+            // 智能滚动到底部（流式输出时实时滚动）
+            smartScrollToBottom();
+            return;
+        }
+
+        // 完整 part 更新（message.part.updated）
+        // 检查是否是完整消息对象（用户消息）
+        if (partData.type === "message" && partData.message) {
+            const messageData = partData.message;
+            // 检查消息是否已存在
+            const existingMessage = currentMessages.find(m => m.id === messageData.id);
+
+            if (!existingMessage) {
+                // 查找最近的临时用户消息（可能需要更新ID）
+                const tempUserMessage = currentMessages.find(m =>
+                    m.role === 'user' && m.id.startsWith('user-msg-')
+                );
+
+                if (tempUserMessage) {
+                    // 临时消息已经有内容了，不需要创建新消息
+                    // 只需要记录临时ID和服务器ID的映射关系（可选）
+                    console.log("[ChatView] ✅ 用户消息已存在（临时）:", tempUserMessage.id);
+                } else {
+                    // 创建新用户消息
+                    const newUserMessage: OpenCodeMessage = {
+                        id: messageData.id,
+                        sessionId: sessionId,
+                        role: 'user',
+                        parts: [{
+                            id: messageData.id + '-part',
+                            type: OpenCodePartType.TEXT,
+                            text: '', // 内容应该已经从临时消息中获取
+                        } as OpenCodeTextPart],
+                        timestamp: messageData.time?.created || Date.now(),
+                        status: 'completed',
+                    };
+                    console.log("[ChatView] ✅ 创建用户消息:", newUserMessage.id);
+                    addMessage(sessionId, newUserMessage);
+                }
+            }
+            return;
+        }
+
+        let targetMessage = currentMessages.find(m => m.id === partData.messageID);
+
+        if (!targetMessage) {
+            // 处理没有 messageID 的 part（例如 diff 事件）
+            if (!partData.messageID) {
+                console.log("[ChatView] ⛔ 跳过没有 messageID 的 part:", {
+                    partId: partData.id,
+                    partType: partData.type,
+                });
+
+                // 特殊处理：将 diff 添加到最新的 streaming 助手消息
+                if (partData.type === 'diff') {
+                    const latestAssistantMsg = currentMessages.find(m =>
+                        m.role === 'assistant' && m.status === 'streaming'
+                    );
+                    if (latestAssistantMsg) {
+                        console.log("[ChatView] ➕ 将 diff 添加到现有消息:", latestAssistantMsg.id);
+                        const updatedParts = [...latestAssistantMsg.parts, { ...partData, id: `diff-${Date.now()}` }];
+                        updateMessage(sessionId, latestAssistantMsg.id, { parts: updatedParts });
+                        return;
+                    }
+                }
+                return;
+            }
+
+            // 检查是否有临时的 assistant 消息（状态为 streaming 且以 assistant-msg- 开头）
+            const tempAssistantMessage = currentMessages.find(m =>
+                m.role === 'assistant' &&
+                m.status === 'streaming' &&
+                m.id.startsWith('assistant-msg-')
+            );
+
+            if (tempAssistantMessage) {
+                // 使用 replaceMessage 替换临时 assistant 消息
+                console.log("[ChatView] ✅ 替换临时 assistant 消息:", {
+                    from: tempAssistantMessage.id,
+                    to: partData.messageID,
+                    partType: partData.type,
+                    partId: partData.id,
+                });
+                const updatedMessage: OpenCodeMessage = {
+                    ...tempAssistantMessage,
+                    id: partData.messageID,
+                    parts: [{ ...partData }],
+                };
+                replaceMessage(sessionId, tempAssistantMessage.id, updatedMessage);
+                // 记录当前回复的第一条消息 ID
+                currentAssistantMessageIdRef.current = partData.messageID;
+                return;
+            }
+
+            // 再次检查是否已存在该消息 ID 的消息（可能在处理过程中被其他事件添加）
+            const recheckMessage = currentMessages.find(m => m.id === partData.messageID);
+            if (recheckMessage) {
+                console.log("[ChatView] ✅ 消息已存在（重查）:", partData.messageID);
+                targetMessage = recheckMessage;
+                // 继续到下面的更新逻辑
+            } else {
+                // 检查是否有当前回复的第一条消息（用于合并多个 step）
+                const firstAssistantMessage = currentAssistantMessageIdRef.current
+                    ? currentMessages.find(m => m.id === currentAssistantMessageIdRef.current)
+                    : null;
+
+                if (firstAssistantMessage) {
+                    console.log("[ChatView] 🔄 将 step part 合并到第一条消息:", {
+                        firstMessageId: firstAssistantMessage.id,
+                        newPartMessageId: partData.messageID,
+                        partType: partData.type,
+                        partId: partData.id,
+                        firstMessageStatus: firstAssistantMessage.status,
+                    });
+
+                    // 特殊处理 tool part：检查是否已有相同 callID 的 part
+                    if (partData.type === 'tool' && partData.callID) {
+                        const existingToolIndex = firstAssistantMessage.parts.findIndex(p =>
+                            p.type === 'tool' && (p as any).callID === partData.callID
+                        );
+
+                        if (existingToolIndex >= 0) {
+                            console.log("[ChatView] 🔄 更新现有 tool part:", partData.callID, "状态:", partData.state.status);
+                            const updatedParts = [...firstAssistantMessage.parts];
+                            updatedParts[existingToolIndex] = { ...partData };
+                            updateMessage(sessionId, firstAssistantMessage.id, { parts: updatedParts });
+                            return;
+                        }
+                    }
+
+                    // 检查是否已存在相同 ID 的 part
+                    const existingPartIndex = firstAssistantMessage.parts.findIndex(p => p.id === partData.id);
+                    let updatedParts;
+
+                    if (existingPartIndex >= 0) {
+                        // 更新现有 part
+                        console.log("[ChatView] 🔄 更新现有 step part:", partData.id);
+                        updatedParts = [...firstAssistantMessage.parts];
+                        updatedParts[existingPartIndex] = { ...partData };
+                    } else {
+                        // 对于 todowrite/todoread 工具，删除之前的旧 todo parts
+                        // 因为每次 todowrite 调用都会覆盖整个任务列表
+                        if (partData.type === 'tool' && (partData.tool === 'todowrite' || partData.tool === 'todoread')) {
+                            const filteredParts = firstAssistantMessage.parts.filter(p =>
+                                !(p.type === 'tool' && ((p as any).tool === 'todowrite' || (p as any).tool === 'todoread'))
+                            );
+                            updatedParts = [...filteredParts, { ...partData }];
+                            console.log("[ChatView] 🔄 替换旧的 todo parts，添加新的:", partData.id, "总数:", updatedParts.length);
+                        } else {
+                            // 添加新 part
+                            updatedParts = [...firstAssistantMessage.parts, { ...partData }];
+                            console.log("[ChatView] ➕ 添加新的 step part:", partData.id, "总数:", updatedParts.length);
+                        }
+                    }
+
+                    updateMessage(sessionId, firstAssistantMessage.id, {
+                        parts: updatedParts,
+                        status: 'streaming' // 保持 streaming 状态
+                    });
+                    return;
+                }
+
+                // 兜底：检查是否有其他 streaming 状态的 assistant 消息
+                const otherStreamingMessage = currentMessages.find(m =>
+                    m.role === 'assistant' &&
+                    m.status === 'streaming' &&
+                    !m.id.startsWith('assistant-msg-')
+                );
+
+                if (otherStreamingMessage) {
+                    console.log("[ChatView] ⚠️ 发现其他 streaming 消息，将 part 添加到该消息:", {
+                        existingMessageId: otherStreamingMessage.id,
+                        newPartMessageId: partData.messageID,
+                        partType: partData.type,
+                    });
+                    // 将 part 添加到现有的 streaming 消息
+                    const updatedParts = [...otherStreamingMessage.parts, { ...partData }];
+                    updateMessage(sessionId, otherStreamingMessage.id, { parts: updatedParts });
+                    smartScrollToBottom();
+                    return;
+                }
+
+                // 创建新 assistant 消息
+                const newMessage: OpenCodeMessage = {
+                    id: partData.messageID,
+                    sessionId: sessionId,
+                    role: 'assistant',
+                    parts: [{ ...partData }],
+                    timestamp: Date.now(),
+                    status: 'streaming',
+                };
+                console.log("[ChatView] ✅ 创建新 assistant 消息:", {
+                    id: newMessage.id,
+                    partType: partData.type,
+                    partId: partData.id,
+                    currentMessagesCount: currentMessages.length,
+                    currentMessageIds: currentMessages.map(m => m.id),
+                });
+                addMessage(sessionId, newMessage);
+                // 记录为当前回复的第一条消息
+                currentAssistantMessageIdRef.current = partData.messageID;
+                smartScrollToBottom();
+                return;
+            }
+        } else {
+            // 消息已存在
+            // 如果是用户消息，跳过更新
+            if (targetMessage.role === 'user') {
+                console.log("[ChatView] ⛔ 跳过更新用户消息");
+                return;
+            }
+
+            // 查找现有 part
+            const existingPartIndex = targetMessage.parts.findIndex(p => p.id === partData.id);
+            let updatedParts: any[];
+
+            if (existingPartIndex >= 0) {
+                // 更新现有 part
+                if (partData.delta && partData.field) {
+                    // 增量更新：合并字段内容（创建新对象以触发 React 重新渲染）
+                    const existingPart = targetMessage.parts[existingPartIndex];
+                    const fieldValue = (existingPart as any)[partData.field] || '';
+                    updatedParts = [...targetMessage.parts];
+                    updatedParts[existingPartIndex] = {
+                        ...existingPart,
+                        [partData.field]: fieldValue + partData.delta,
+                    } as any;
+                    console.log("[ChatView] 🔄 增量更新 part:", partData.field);
+                } else {
+                    // 完整更新
+                    updatedParts = [...targetMessage.parts];
+                    updatedParts[existingPartIndex] = { ...updatedParts[existingPartIndex], ...partData };
+                    console.log("[ChatView] 🔄 完整更新 part:", partData.type);
+                }
+            } else {
+                // 添加新 part 前，验证 type 字段存在
+                if (!partData.type) {
+                    console.log("[ChatView] ⛔ 跳过没有 type 字段的 part:", partData);
+                    return;
+                }
+                // 对于 todowrite/todoread 工具，删除之前的旧 todo parts
+                // 因为每次 todowrite 调用都会覆盖整个任务列表
+                if (partData.type === 'tool' && (partData.tool === 'todowrite' || partData.tool === 'todoread')) {
+                    const filteredParts = targetMessage.parts.filter(p =>
+                        !(p.type === 'tool' && ((p as any).tool === 'todowrite' || (p as any).tool === 'todoread'))
+                    );
+                    updatedParts = [...filteredParts, { ...partData }];
+                    console.log("[ChatView] 🔄 替换旧的 todo parts，添加新的:", partData.id, "总数:", updatedParts.length);
+                } else {
+                    // 添加新 part
+                    updatedParts = [...targetMessage.parts, { ...partData }];
+                    console.log("[ChatView] ➕ 添加新 part:", partData.type, "总数:", updatedParts.length);
+                }
+            }
+
+            // 更新消息
+            updateMessage(sessionId, targetMessage.id, { parts: updatedParts });
+        }
+
+        // 智能滚动：有新内容时自动滚动到底部（如果用户在底部的话）
+        smartScrollToBottom();
+    }, [currentSessionId, messagesMap, addMessage, updateMessage, replaceMessage, handleStepStart, handleStepFinish, smartScrollToBottom]);
+
+    // 处理消息完成
+    const handleMessageComplete = useCallback((sessionId: string, messageData: any) => {
+        console.log("[ChatView] handleMessageComplete:", messageData);
+        console.log("[ChatView] messageData 详细结构:", {
+            id: messageData?.id,
+            role: messageData?.role,
+            hasTokens: !!messageData?.tokens,
+            tokens: messageData?.tokens,
+            providerID: messageData?.providerID,
+            modelID: messageData?.modelID,
+            time: messageData?.time,
+            cost: messageData?.cost,
+        });
+
+        // 只保存 tokens/providerID/modelID 数据，不更新消息状态
+        // 消息状态只在整个 AI 回复完全结束时（handleSessionIdle）才设为 completed
+        // 这样思考过程不会在每个 step 结束后折叠
+        if (messageData.id) {
+            const updates: any = {}; // 不设置 status
+
+            // 保存 tokens 数据（用于上下文使用率计算）
+            if (messageData.tokens) {
+                updates.tokens = {
+                    input: messageData.tokens.input,
+                    output: messageData.tokens.output,
+                    reasoning: messageData.tokens.reasoning,
+                    cache: messageData.tokens.cache ? {
+                        read: messageData.tokens.cache.read,
+                        write: messageData.tokens.cache.write,
+                    } : undefined,
+                };
+                console.log("[ChatView] 保存 tokens 数据:", updates.tokens);
+            } else {
+                console.log("[ChatView] messageData 没有 tokens 字段");
+            }
+
+            // 保存 providerID 和 modelID（用于上下文使用率计算）
+            if (messageData.providerID) {
+                updates.providerID = messageData.providerID;
+            }
+            if (messageData.modelID) {
+                updates.modelID = messageData.modelID;
+            }
+
+            console.log("[ChatView] 更新消息:", { sessionId, messageId: messageData.id, updates });
+            updateMessage(sessionId, messageData.id, updates);
+        }
+
+        // 注意：不在这里清除 currentAssistantMessageIdRef
+        // 因为后续的 step 需要合并到第一条消息
+        // ref 会在用户发送新消息时清除
+
+        // 注意：不在这里设置 setIsGenerating(false) 和 setIsLoading(false)
+        // 因为会有多个 step，每个 step 完成不意味着整体完成
+        // 整体完成由 sessionIdle 事件或 step-finish 超时检测来触发
+
+        // 智能滚动到底部
+        setTimeout(() => smartScrollToBottom(), 100);
+    }, [updateMessage, smartScrollToBottom]);
+
+    // 组件挂载时请求创建 OpenCode 会话
+    useEffect(() => {
+        if (!currentSessionId && !hasRequestedSession && typeof window !== "undefined" && (window as any).vscode) {
+            console.log("[ChatView] 请求创建 OpenCode 会话");
+            setHasRequestedSession(true);
+            setIsLoading(true);
+            (window as any).vscode.postMessage({
+                type: "opencode.connectAndCreateSession",
+            });
+        }
+        // 同时请求当前连接状态（以便页面刷新后能恢复状态）
+        if (typeof window !== "undefined" && (window as any).vscode) {
+            console.log("[ChatView] 请求当前连接状态");
+            (window as any).vscode.postMessage({
+                type: "opencode.getConnectionStatus",
+            });
+        }
+    }, [currentSessionId, hasRequestedSession]);
+
+    // 追踪是否已请求过工具栏数据
+    const hasRequestedToolbarDataRef = useRef(false);
+
+    // 当连接成功或已有 session 时，请求工具栏相关数据
+    useEffect(() => {
+        // 只请求一次，且需要 vscode 环境
+        if (
+            hasRequestedToolbarDataRef.current ||
+            typeof window === "undefined" ||
+            !(window as any).vscode
+        ) {
+            console.log("[ChatView] 跳过工具栏数据请求", {
+                hasRequested: hasRequestedToolbarDataRef.current,
+                hasVscode: !!(window as any).vscode,
+            });
+            return;
+        }
+
+        // 条件: 必须连接成功才请求工具栏数据
+        const isConnected = connectionStatus === OpenCodeConnectionStatus.CONNECTED;
+
+        console.log("[ChatView] 检查是否请求工具栏数据:", { isConnected, connectionStatus });
+
+        if (isConnected) {
+            hasRequestedToolbarDataRef.current = true;
+            console.log("[ChatView] 请求工具栏数据，连接状态:", isConnected);
+
+            // 请求 providers 列表
+            console.log("[ChatView] 发送 getProviders 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getProviders",
+            });
+            // 请求 agents 列表
+            console.log("[ChatView] 发送 getAgents 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getAgents",
+            });
+            // 请求命令列表
+            console.log("[ChatView] 发送 getCommands 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getCommands",
+            });
+            // 请求技能列表
+            console.log("[ChatView] 发送 getSkills 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getSkills",
+            });
+            // 请求 config 数据
+            console.log("[ChatView] 发送 getConfig 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getConfig",
+            });
+            // 请求 vcsInfo 数据
+            console.log("[ChatView] 发送 getVcsInfo 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getVcsInfo",
+            });
+            // 请求 MCP 状态
+            console.log("[ChatView] 发送 getMcpStatus 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.getMcpStatus",
+            });
+        }
+    }, [connectionStatus]);
+
+    // 添加系统消息的辅助函数
+    const addSystemMessage = useCallback(
+        (text: string) => {
+            if (!currentSessionId) return;
+
+            const systemMessageId = `system-msg-${Date.now()}`;
+            const systemMessage: OpenCodeMessage = {
+                id: systemMessageId,
+                role: "system",
+                parts: [
+                    {
+                        id: `part-text-${systemMessageId}`,
+                        type: OpenCodePartType.TEXT,
+                        text,
+                    } as OpenCodeTextPart,
+                ],
+                timestamp: Date.now(),
+                sessionId: currentSessionId,
+                status: "completed",
+            };
+
+            addMessage(currentSessionId, systemMessage);
+            scrollToBottom();
+        },
+        [currentSessionId, addMessage, scrollToBottom],
+    );
+
+    // 监听来自后端的 OpenCode 消息
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent) => {
+            const message = event.data;
+            console.log("[ChatView] 收到消息:", message.type, message);
+
+            // 处理会话创建结果
+            if (message && message.type === "opencode.sessionCreated") {
+                console.log("[ChatView] 处理 sessionCreated 消息:", message);
+                if (message.error) {
+                    // 会话创建失败，显示错误
+                    console.log("[ChatView] 会话创建失败:", message.error);
+                    setConnectionError(message.error);
+                    setIsLoading(false);
+                } else if (message.sessionId) {
+                    // 会话创建成功，更新 store
+                    console.log("[ChatView] 会话创建成功，sessionId:", message.sessionId);
+                    const sessionInfo: OpenCodeSessionInfo = {
+                        sessionId: message.sessionId,
+                        status: OpenCodeSessionStatus.IDLE,
+                        directory: message.directory || directory || "",
+                        projectName: message.directory ? extractProjectName(message.directory) : "",
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                    };
+                    console.log("[ChatView] 调用 addSession，sessionInfo:", sessionInfo);
+                    addSession(sessionInfo);
+                    console.log("[ChatView] 调用 setCurrentSessionId:", message.sessionId);
+                    setCurrentSessionId(message.sessionId);
+                    console.log("[ChatView] 设置 isLoading = false");
+                    setIsLoading(false);
+                    setConnectionError(null);
+                    console.log("[ChatView] 会话状态更新完成");
+
+                    // 连接成功后获取 providers 列表
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        console.log("[ChatView] 请求获取 providers 列表");
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getProviders",
+                        });
+                        // 同时请求 agents、config、vcsInfo
+                        console.log("[ChatView] 请求获取 agents 列表");
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getAgents",
+                        });
+                        console.log("[ChatView] 请求获取 config 数据");
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getConfig",
+                        });
+                        console.log("[ChatView] 请求获取 vcsInfo 数据");
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getVcsInfo",
+                        });
+                    }
+                }
+            }
+
+            // 处理消息增量更新
+            if (message && message.type === "opencode.messageDelta") {
+                console.log("[ChatView] 处理 messageDelta:", message);
+                const { sessionId, data } = message;
+                if (sessionId && data) {
+                    // 将 Part 数据添加到消息列表
+                    handlePartUpdate(sessionId, data);
+                }
+            }
+
+            // 处理消息完成
+            if (message && message.type === "opencode.messageComplete") {
+                console.log("[ChatView] 处理 messageComplete:", message);
+                const { sessionId, data } = message;
+                if (sessionId && data) {
+                    handleMessageComplete(sessionId, data);
+                }
+            }
+
+            // 处理会话状态变化
+            if (message && message.type === "opencode.sessionStatusChanged") {
+                console.log("[ChatView] 处理 sessionStatusChanged:", message);
+                if (message.sessionInfo && message.sessionInfo.sessionId) {
+                    updateSession(message.sessionInfo.sessionId, message.sessionInfo);
+                }
+            }
+
+            // 处理 session idle 事件
+            if (message && message.type === "opencode.sessionIdle") {
+                console.log("[ChatView] 处理 sessionIdle:", message);
+                if (message.sessionId) {
+                    handleSessionIdle(message.sessionId, message.reason, message.message);
+                }
+            }
+
+            // 处理通用错误
+            if (message && message.type === "opencode.error") {
+                console.log("[ChatView] 处理 opencode.error:", message.error);
+                setConnectionError(message.error);
+                setIsLoading(false);
+            }
+
+            // 处理连接状态变化
+            if (message && message.type === "opencode.connectionStatusChanged") {
+                console.log("[ChatView] 处理 connectionStatusChanged:", message.status);
+                setConnectionStatus(message.status);
+            }
+
+            // 处理 providers 列表
+            if (message && message.type === "opencode.providers") {
+                console.log("[ChatView] 处理 providers:", message.providers);
+                if (message.providers) {
+                    setProviders({
+                        providers: message.providers,
+                        defaults: message.defaults || {},
+                    });
+                }
+            }
+
+            // 处理 config 数据
+            if (message && message.type === "opencode.config") {
+                console.log("[ChatView] 处理 config:", message.config);
+                if (message.config) {
+                    setConfigData(message.config);
+                }
+            }
+
+            // 处理 vcsInfo 数据
+            if (message && message.type === "opencode.vcsInfo") {
+                console.log("[ChatView] 处理 vcsInfo:", message);
+                if (message.vcs) {
+                    console.log("[ChatView] 设置 vcsData:", message.vcs);
+                    setVcsData(message.vcs);
+                } else if (message.error) {
+                    console.warn("[ChatView] vcsInfo 错误:", message.error);
+                } else {
+                    console.warn("[ChatView] vcsInfo 没有 vcs 数据");
+                }
+            }
+
+            // 处理 agents 列表
+            if (message && message.type === "opencode.agents") {
+                console.log("[ChatView] 处理 agents:", message.agents);
+                if (message.agents) {
+                    setAgents(message.agents);
+                }
+            }
+
+            // 处理命令列表
+            if (message && message.type === "opencode.commands") {
+                console.log("[ChatView] 处理命令列表:", message.commands);
+                console.log("[ChatView] 命令数量:", message.commands?.length || 0);
+                if (message.commands) {
+                    setServerCommands(message.commands);
+                    console.log("[ChatView] 服务器命令已设置:", message.commands.map((c: any) => c.name));
+                }
+            }
+
+            // 处理技能列表
+            if (message && message.type === "opencode.skills") {
+                console.log("[ChatView] 处理技能列表:", message.skills);
+                if (message.skills) {
+                    setSkills(message.skills);
+                }
+            }
+
+            // 处理 MCP 状态
+            if (message && message.type === "opencode.mcpStatus") {
+                console.log("[ChatView] 处理 MCP 状态:", message.status);
+                if (message.status && !message.error) {
+                    // 将后端 MCP 状态同步到本地 store
+                    const { importServers } = useMCPStore.getState();
+                    const configs = Object.entries(message.status as Record<string, any>).map(
+                        ([name, statusInfo]: [string, any]) => ({
+                            id: name,
+                            name,
+                            enabled: statusInfo.status !== "disabled",
+                            description: statusInfo.error || undefined,
+                        })
+                    );
+                    importServers(configs);
+                }
+            }
+
+            // 处理 sessionForked 事件
+            if (message && message.type === "opencode.sessionForked") {
+                console.log("[ChatView] 处理会话 fork:", message);
+                if (message.newSessionId && message.newSession) {
+                    // Fork 成功，使用服务器返回的完整会话信息
+                    const serverSession = message.newSession as any;
+                    const newSession: OpenCodeSessionInfo = {
+                        sessionId: message.newSessionId,
+                        status: OpenCodeSessionStatus.IDLE,
+                        directory: serverSession.directory || directory || "",
+                        projectName: serverSession.directory
+                            ? extractProjectName(serverSession.directory)
+                            : directory
+                                ? extractProjectName(directory)
+                                : "",
+                        createdAt: serverSession.createdAt || Date.now(),
+                        updatedAt: serverSession.updatedAt || Date.now(),
+                    };
+                    addSession(newSession);
+                    setCurrentSessionId(message.newSessionId);
+                    addSystemMessage(`✅ 会话已 fork 到新会话: ${message.newSessionId.slice(0, 12)}...`);
+                    console.log("[ChatView] 已切换到 fork 的新会话:", message.newSessionId);
+                }
+                if (message.error) {
+                    console.error("[ChatView] Fork 失败:", message.error);
+                    addSystemMessage(`⚠️ Fork 失败: ${message.error}`);
+                }
+            }
+
+            // 处理 sessionCompacted 事件
+            if (message && message.type === "opencode.sessionCompacted") {
+                console.log("[ChatView] 处理会话压缩:", message);
+                const sessionId = message.sessionId || currentSessionId;
+                if (message.error) {
+                    console.error("[ChatView] 压缩失败:", message.error);
+                    addSystemMessage(`⚠️ 压缩会话失败: ${message.error}`);
+                } else if (sessionId) {
+                    addSystemMessage("✅ 会话已压缩");
+                }
+            }
+
+            // 处理 sessionReverted 事件 (undo)
+            if (message && message.type === "opencode.sessionReverted") {
+                console.log("[ChatView] 处理会话撤销:", message);
+                const sessionId = message.sessionId || currentSessionId;
+                if (message.error) {
+                    console.error("[ChatView] 撤销失败:", message.error);
+                    addSystemMessage(`⚠️ 撤销失败: ${message.error}`);
+                } else if (sessionId && message.revertToMessageId) {
+                    // 更新 revert 状态
+                    setRevertInfo(sessionId, {
+                        messageID: message.revertToMessageId,
+                        timestamp: Date.now(),
+                    });
+                    addSystemMessage("✅ 已撤销上一条消息，使用 /redo 可恢复");
+                }
+            }
+
+            // 处理 sessionUnreverted 事件 (redo)
+            if (message && message.type === "opencode.sessionUnreverted") {
+                console.log("[ChatView] 处理会话重做:", message);
+                const sessionId = message.sessionId || currentSessionId;
+                if (message.error) {
+                    console.error("[ChatView] 重做失败:", message.error);
+                    addSystemMessage(`⚠️ 重做失败: ${message.error}`);
+                } else if (sessionId) {
+                    // 清除 revert 状态
+                    setRevertInfo(sessionId, undefined);
+                    addSystemMessage("✅ 已重做上一条消息");
+                }
+            }
+
+            // 处理 mcpConnected 事件
+            if (message && message.type === "opencode.mcpConnected") {
+                console.log("[ChatView] 处理 MCP 连接:", message);
+                if (!message.error) {
+                    // 更新 MCP store 中的服务器状态
+                    const { setServerStatus } = useMCPStore.getState();
+                    setServerStatus(message.name, "connected");
+                }
+            }
+
+            // 处理 mcpDisconnected 事件
+            if (message && message.type === "opencode.mcpDisconnected") {
+                console.log("[ChatView] 处理 MCP 断开:", message);
+                if (!message.error) {
+                    const { setServerStatus } = useMCPStore.getState();
+                    setServerStatus(message.name, "disconnected");
+                }
+            }
+
+            // 处理 commandExecuted 事件
+            if (message && message.type === "opencode.commandExecuted") {
+                console.log("[ChatView] 处理命令执行:", message);
+                if (message.error) {
+                    console.error("[ChatView] 命令执行失败:", message.error);
+                    addSystemMessage(`⚠️ 命令执行失败: ${message.error}`);
+                } else {
+                    addSystemMessage(`✅ 命令 /${message.command} 已执行`);
+                }
+            }
+
+            // 处理 questionAsked 事件
+            if (message && message.type === "opencode.questionAsked") {
+                console.log("[ChatView] 处理 questionAsked:", message.data);
+                // data 是 QuestionRequest 对象，包含 id, tool.callID, questions 等
+                const questionRequest = message.data;
+                if (questionRequest?.id && questionRequest?.tool?.callID) {
+                    // 存储 callID -> requestID 的映射
+                    setQuestionRequest(questionRequest.tool.callID, questionRequest.id);
+                    console.log("[ChatView] 存储问题映射:", {
+                        callId: questionRequest.tool.callID,
+                        requestId: questionRequest.id,
+                    });
+                    // 添加到待处理问题列表
+                    addPendingQuestion({
+                        id: questionRequest.id,
+                        questions: questionRequest.questions || [],
+                        toolCallId: questionRequest.tool.callID,
+                    });
+                }
+            }
+        };
+
+        console.log("[ChatView] 注册消息监听器");
+        window.addEventListener("message", handleMessage);
+        return () => {
+            console.log("[ChatView] 移除消息监听器");
+            window.removeEventListener("message", handleMessage);
+        };
+    }, [directory, addSession, setCurrentSessionId, updateSession, handlePartUpdate, handleMessageComplete, handleSessionIdle, setProviders, setQuestionRequest, setConfigData, setVcsData, setAgents, addSystemMessage, currentSessionId, setRevertInfo]);
+
+    // 组件卸载时清理超时计时器
+    useEffect(() => {
+        return () => {
+            if (stepFinishTimeoutRef.current) {
+                clearTimeout(stepFinishTimeoutRef.current);
+            }
+        };
+    }, []);
+
+    // 获取当前会话
+    const session = currentSessionId && sessions instanceof Map
+        ? sessions.get(currentSessionId)
+        : null;
+
+    // 获取当前消息
+    const messages = currentSessionId && messagesMap instanceof Map
+        ? (messagesMap.get(currentSessionId) || [])
+        : [];
+
+    // 调试日志
+    console.log("[ChatView] 状态更新:", {
+        currentSessionId,
+        sessionsCount: sessions instanceof Map ? sessions.size : 0,
+        messagesCount: messages.length,
+        isLoading,
+        hasError: error !== null,
+        hasConnectionError: connectionError !== null,
+        isGenerating,
+        isStepActive,
+    });
+
+    // 监听连接状态变化
+    useEffect(() => {
+        if (session) {
+            onConnectionChange?.(session.status);
+        }
+    }, [session, onConnectionChange]);
+
+    // 自动重连逻辑
+    const reconnectAttemptsRef = useRef(0);
+    const maxReconnectAttempts = 3;
+
+    useEffect(() => {
+        // 如果连接断开或出错，自动尝试重连
+        if (connectionStatus === OpenCodeConnectionStatus.DISCONNECTED ||
+            connectionStatus === OpenCodeConnectionStatus.ERROR) {
+
+            if (reconnectAttemptsRef.current < maxReconnectAttempts) {
+                const delay = Math.pow(2, reconnectAttemptsRef.current) * 1000; // 指数退避: 1s, 2s, 4s
+                console.log(`[ChatView] 连接断开，${delay}ms 后尝试自动重连 (尝试 ${reconnectAttemptsRef.current + 1}/${maxReconnectAttempts})`);
+
+                const timer = setTimeout(() => {
+                    reconnectAttemptsRef.current++;
+                    console.log("[ChatView] 发起重连请求");
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        (window as any).vscode.postMessage({
+                            type: "opencode.connectAndCreateSession",
+                        });
+                    }
+                }, delay);
+
+                return () => clearTimeout(timer);
+            } else {
+                console.log("[ChatView] 已达到最大重连次数，请手动刷新");
+                setConnectionError("连接失败，请刷新页面重试");
+            }
+        }
+
+        // 连接成功后重置重连计数
+        if (connectionStatus === OpenCodeConnectionStatus.CONNECTED) {
+            reconnectAttemptsRef.current = 0;
+        }
+    }, [connectionStatus]);
+
+    // 处理消息发送
+    // originalContent: 用户输入的原始内容（用于显示）
+    // processedContent: 处理后的内容（包含文件内容，用于发送给 AI）
+    // files: 附件列表（图片、PDF 等）
+    const handleSendMessage = useCallback(
+        async (originalContent: string, processedContent: string, files?: OpenCodeFileAttachment[]) => {
+            if (!currentSessionId || isSwitching) {
+                return;
+            }
+
+            // 检测 slash 命令
+            // 如果输入以 / 开头且没有附件，则作为命令处理
+            const trimmedContent = originalContent.trim();
+            if (trimmedContent.startsWith("/") && (!files || files.length === 0)) {
+                const handled = await handleSlashCommand(trimmedContent);
+                if (handled) {
+                    return; // 命令已处理，不发送消息
+                }
+                // 如果命令未被识别，继续作为普通消息发送
+            }
+
+            // 清除之前的消息 ID 引用和超时计时器
+            currentAssistantMessageIdRef.current = null;
+            if (stepFinishTimeoutRef.current) {
+                clearTimeout(stepFinishTimeoutRef.current);
+                stepFinishTimeoutRef.current = null;
+            }
+
+            setIsLoading(true);
+            setIsGenerating(true);
+            setIsStepActive(false);
+            setError(null);
+
+            // 生成临时的用户消息 ID 和 assistant 消息 ID
+            const tempUserMessageId = `user-msg-${Date.now()}`;
+            const tempAssistantMessageId = `assistant-msg-${Date.now()}`;
+
+            // 构建用户消息的 parts
+            const userParts: any[] = [];
+
+            // 添加文本 part（如果有内容）
+            if (originalContent.trim()) {
+                userParts.push({
+                    id: `part-text-${tempUserMessageId}`,
+                    type: OpenCodePartType.TEXT,
+                    text: originalContent,
+                } as OpenCodeTextPart);
+            }
+
+            // 添加附件 parts（如果有）
+            if (files && files.length > 0) {
+                files.forEach((file, index) => {
+                    // 判断是否为图片类型
+                    const isImage = file.mediaType?.startsWith("image/");
+                    userParts.push({
+                        id: `part-file-${tempUserMessageId}-${index}`,
+                        type: isImage ? OpenCodePartType.IMAGE : OpenCodePartType.FILE,
+                        url: file.url,
+                        mime: file.mediaType || "application/octet-stream", // FilePart 期望 mime 字段
+                        filename: file.filename,
+                    });
+                });
+                console.log("[ChatView] 添加了", files.length, "个附件 parts");
+            }
+
+            // 立即添加用户消息到 store（乐观更新）- 使用原始内容和附件显示
+            const userMessage: OpenCodeMessage = {
+                id: tempUserMessageId,
+                sessionId: currentSessionId,
+                role: 'user',
+                parts: userParts,
+                timestamp: Date.now(),
+                status: 'completed',
+            };
+            addMessage(currentSessionId, userMessage);
+            console.log("[ChatView] 添加临时用户消息:", userMessage.id, "parts:", userParts.length);
+
+            // 立即添加空的 assistant 消息，显示"思考中"
+            const assistantMessage: OpenCodeMessage = {
+                id: tempAssistantMessageId,
+                sessionId: currentSessionId,
+                role: 'assistant',
+                parts: [],
+                timestamp: Date.now(),
+                status: 'streaming',
+            };
+            addMessage(currentSessionId, assistantMessage);
+            console.log("[ChatView] 添加临时 assistant 消息（思考中）:", assistantMessage.id);
+
+            // 滚动到底部
+            setTimeout(() => scrollToBottom(), 0);
+
+            try {
+                // 通过 VSCode API 发送消息 - 使用处理后的内容和附件
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.sendMessage",
+                        sessionId: currentSessionId,
+                        content: processedContent, // 使用处理后的内容发送给 AI
+                        files: files, // 传递附件
+                        tempMessageId: tempUserMessageId, // 发送临时 ID 用于后续匹配
+                        model: selectedModel, // 传递用户选择的模型
+                        agent: selectedAgent, // 传递用户选择的 Agent
+                        variant: selectedVariant, // 传递用户选择的变体
+                    });
+                }
+            } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [currentSessionId, isSwitching, addMessage, scrollToBottom, selectedModel, selectedAgent, selectedVariant],
+    );
+
+    // 处理 slash 命令
+    const handleSlashCommand = useCallback(
+        async (text: string): Promise<boolean> => {
+            if (!currentSessionId || !text.trim().startsWith("/")) {
+                return false;
+            }
+
+            const trimmed = text.trim();
+            const spaceIndex = trimmed.indexOf(" ");
+            const cmdName = spaceIndex === -1 ? trimmed.slice(1) : trimmed.slice(1, spaceIndex);
+            const cmdArgs = spaceIndex === -1 ? "" : trimmed.slice(spaceIndex + 1).trim();
+
+            console.log("[ChatView] 处理 slash 命令:", { cmdName, cmdArgs });
+
+            // 添加用户消息显示命令输入
+            const userMessageId = `user-msg-${Date.now()}`;
+            const userMessage: OpenCodeMessage = {
+                id: userMessageId,
+                role: "user",
+                parts: [
+                    {
+                        id: `part-text-${userMessageId}`,
+                        type: OpenCodePartType.TEXT,
+                        text: trimmed,
+                    } as OpenCodeTextPart,
+                ],
+                timestamp: Date.now(),
+                sessionId: currentSessionId,
+                status: "completed",
+            };
+            addMessage(currentSessionId, userMessage);
+            scrollToBottom();
+
+            // 处理内置客户端命令
+            switch (cmdName.toLowerCase()) {
+                case "undo":
+                    // 撤销 - 使用 useSessionRevert hook
+                    if (!canUndo) {
+                        addSystemMessage("⚠️ 没有可撤销的消息");
+                        return true;
+                    }
+                    {
+                        const restoredText = await undo();
+                        if (restoredText) {
+                            // 可以将文本恢复到输入框（通过 setInputValue）
+                            console.log("[ChatView] 撤销成功，可恢复文本:", restoredText.substring(0, 50));
+                        }
+                    }
+                    return true;
+
+                case "redo":
+                    // 重做 - 使用 useSessionRevert hook
+                    if (!canRedo) {
+                        addSystemMessage("⚠️ 没有可重做的消息");
+                        return true;
+                    }
+                    await redo();
+                    return true;
+
+                case "compact":
+                    // 压缩会话
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        (window as any).vscode.postMessage({
+                            type: "opencode.compactSession",
+                            sessionId: currentSessionId,
+                        });
+                    }
+                    return true;
+
+                case "skills":
+                    // 技能命令打开技能选择器
+                    setSkillsDialogOpen(true);
+                    return true;
+
+                case "fork":
+                    // Fork 命令 - 从当前会话创建副本
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        (window as any).vscode.postMessage({
+                            type: "opencode.forkSession",
+                            sessionId: currentSessionId,
+                        });
+                    }
+                    return true;
+
+                default:
+                    // 服务器命令 - 通过 SDK 发送
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        (window as any).vscode.postMessage({
+                            type: "opencode.executeCommand",
+                            sessionId: currentSessionId,
+                            command: cmdName,
+                            args: cmdArgs,
+                        });
+                    }
+                    return true;
+            }
+        },
+        [currentSessionId, addMessage, scrollToBottom, addSystemMessage, canUndo, canRedo, undo, redo],
+    );
+
+    // 处理停止生成
+    const handleStop = useCallback(() => {
+        if (!currentSessionId) return;
+
+        console.log("[ChatView] 停止生成，sessionId:", currentSessionId);
+
+        // 清除超时计时器
+        if (stepFinishTimeoutRef.current) {
+            clearTimeout(stepFinishTimeoutRef.current);
+            stepFinishTimeoutRef.current = null;
+        }
+
+        // 查找当前 streaming 状态的消息并更新为 stopped
+        const messages = messagesMap.get(currentSessionId) || [];
+        const streamingMessage = messages.find(m => m.role === 'assistant' && m.status === 'streaming');
+        if (streamingMessage) {
+            console.log("[ChatView] 更新消息状态为 stopped:", streamingMessage.id);
+            updateMessage(currentSessionId, streamingMessage.id, { status: 'stopped' });
+        }
+
+        setIsGenerating(false);
+        setIsLoading(false);
+        setIsStepActive(false);
+
+        // 通知后端停止会话
+        if (typeof window !== "undefined" && (window as any).vscode) {
+            (window as any).vscode.postMessage({
+                type: "opencode.stopGeneration",
+                sessionId: currentSessionId,
+            });
+        }
+    }, [currentSessionId, messagesMap, updateMessage]);
+
+    // 处理权限响应
+    const handlePermissionResponse = useCallback(
+        async (permissionId: string, approved: boolean) => {
+            if (!currentSessionId) return;
+
+            try {
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.respondPermission",
+                        sessionId: currentSessionId,
+                        permissionId,
+                        decision: approved ? "approve" : "reject",
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to respond to permission:", err);
+            }
+        },
+        [currentSessionId],
+    );
+
+    // 处理问题响应
+    const handleQuestionResponse = useCallback(
+        async (questionId: string, answers: Array<{ question: string; answer: string }>) => {
+            if (!currentSessionId) return;
+
+            try {
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.respondQuestion",
+                        sessionId: currentSessionId,
+                        questionId,
+                        answers,
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to respond to question:", err);
+            }
+        },
+        [currentSessionId],
+    );
+
+    // 处理工具中的问题回答（来自 ToolPart 组件）
+    const handleToolAnswerQuestion = useCallback(
+        async (toolCallId: string, answers: string[][]) => {
+            if (!currentSessionId) return;
+
+            // 获取正确的 requestID
+            const requestId = getQuestionRequestId(toolCallId);
+            console.log("[ChatView] 回答工具问题:", { toolCallId, requestId, answers });
+
+            if (!requestId) {
+                console.error("[ChatView] 未找到 question request ID，使用 toolCallId 作为 fallback");
+            }
+
+            // 注意：不设置 isLoading，因为消息列表已存在，不应该显示"正在连接"
+            // 只设置 isGenerating，用于显示"思考中"动画和禁用输入
+            setIsGenerating(true);
+
+            try {
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.answerToolQuestion",
+                        sessionId: currentSessionId,
+                        toolCallId,
+                        requestId: requestId || toolCallId, // 使用 requestID，如果没有则使用 toolCallId
+                        answers,
+                    });
+                }
+            } catch (err) {
+                console.error("Failed to answer tool question:", err);
+                // 发送失败时重置状态
+                setIsGenerating(false);
+            }
+        },
+        [currentSessionId, getQuestionRequestId],
+    );
+
+    // 检查会话状态
+    const showLoading = isLoading || (session?.status === OpenCodeSessionStatus.RUNNING && messages.length === 0);
+    const showError = error !== null;
+    const showConnectionError = connectionError !== null;
+    const showEmpty = !showLoading && !showError && !showConnectionError && messages.length === 0;
+    const hasSession = !!currentSessionId;
+    const isSessionRunning = session?.status === OpenCodeSessionStatus.RUNNING;
+
+    return (
+        <div className="opencode-chat-view flex h-full min-w-0 flex-col overflow-hidden bg-background text-foreground">
+            {/* 连接错误提示 */}
+            {showConnectionError && (
+                <div className="flex items-center justify-between gap-2 px-4 py-3 bg-destructive/10 border border-destructive/20 text-destructive">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                        <span className="text-sm truncate">{connectionError}</span>
+                    </div>
+                    <button
+                        onClick={() => setConnectionError(null)}
+                        className="flex-shrink-0 p-1 hover:bg-destructive/20 rounded transition-colors"
+                        title="关闭"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
+
+            {/* 其他错误提示 */}
+            {showError && (
+                <div className="flex items-center justify-between gap-2 px-4 py-3 bg-destructive/10 border border-destructive/20 text-destructive">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                        <span className="text-sm truncate">{error}</span>
+                    </div>
+                    <button
+                        onClick={() => setError(null)}
+                        className="flex-shrink-0 p-1 hover:bg-destructive/20 rounded transition-colors"
+                        title="关闭"
+                    >
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
+
+            {/* 聊天消息区域 */}
+            <div
+                ref={messagesContainerRef}
+                className="relative min-h-0 min-w-0 flex-1 overflow-y-auto"
+                onScroll={handleScroll}
+            >
+                {showEmpty && (
+                    <div className="flex flex-col items-center justify-center h-full text-center p-8">
+                        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
+                            <svg
+                                className="w-8 h-8 text-muted-foreground"
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                                />
+                            </svg>
+                        </div>
+                        <h3 className="text-lg font-semibold mb-2">OpenCode 聊天</h3>
+                        <p className="text-sm text-muted-foreground max-w-md">
+                            {hasSession
+                                ? "与 OpenCode 对话。支持代码生成、文件操作等功能。"
+                                : "正在连接 OpenCode 服务器..."}
+                        </p>
+                        {!hasSession && !isLoading && (
+                            <div className="mt-4 text-xs text-muted-foreground">
+                                <p>如果长时间未连接，请确保已安装 OpenCode CLI：</p>
+                                <code className="mt-2 block bg-muted px-2 py-1 rounded">npm i -g opencode-ai</code>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {showLoading && (
+                    <div className="flex items-center justify-center h-full">
+                        <div className="flex flex-col items-center gap-3">
+                            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                            <span className="text-sm text-muted-foreground">正在连接...</span>
+                        </div>
+                    </div>
+                )}
+
+                {/* 消息列表 */}
+                {!showEmpty && !showLoading && (
+                    <div className="py-4 px-4 md:px-6 space-y-6">
+                        {messages.map((message, index) => (
+                            <ChatTurn
+                                key={message.id}
+                                message={message}
+                                isLast={index === messages.length - 1}
+                                onAnswerQuestion={handleToolAnswerQuestion}
+                            />
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {/* 输入区域 */}
+            <div className="min-w-0 px-0 pb-0 pt-1 sm:px-4 sm:pb-4 sm:pt-2">
+                {/* 任务列表 - 实时显示当前会话的 todos 进度 */}
+                {connectionStatus === OpenCodeConnectionStatus.CONNECTED && currentSessionId && (
+                    <SessionTaskList
+                        messages={messages}
+                        isGenerating={isGenerating || isSessionRunning}
+                    />
+                )}
+
+                {/* 当有待处理问题时，显示问题组件替换输入框 */}
+                {pendingQuestions.length > 0 ? (
+                    <ChatQuestionFlow
+                        questions={pendingQuestions}
+                        onReply={async (requestId, answers) => {
+                            console.log("[ChatView] 回答问题:", { requestId, answers });
+                            const question = getFirstPendingQuestion();
+                            if (question?.toolCallId) {
+                                handleToolAnswerQuestion(question.toolCallId, answers);
+                            }
+                            removePendingQuestion(requestId);
+                        }}
+                        onReject={async (requestId) => {
+                            console.log("[ChatView] 跳过问题:", requestId);
+                            const question = getFirstPendingQuestion();
+                            if (question?.toolCallId) {
+                                handleToolAnswerQuestion(question.toolCallId, []);
+                            }
+                            removePendingQuestion(requestId);
+                        }}
+                        disabled={connectionStatus !== OpenCodeConnectionStatus.CONNECTED}
+                    />
+                ) : (
+                <PromptInput
+                    disabled={isSwitching || isSessionRunning || connectionStatus === OpenCodeConnectionStatus.CONNECTING}
+                    sendDisabled={
+                        connectionStatus !== OpenCodeConnectionStatus.CONNECTED
+                        // 只在未连接时禁用发送，有错误时仍允许发送
+                    }
+                    onSend={handleSendMessage}
+                    isGenerating={isGenerating}
+                    onStop={handleStop}
+                    supportsImages={modelCapabilities.supportsImages}
+                    supportsPdf={modelCapabilities.supportsPdf}
+                    supportsDocuments={modelCapabilities.supportsDocuments}
+                    supportsCode={modelCapabilities.supportsCode}
+                    onSkillsOpen={() => setSkillsDialogOpen(true)}
+                    serverCommands={serverCommands}
+                    placeholder={
+                        connectionStatus !== OpenCodeConnectionStatus.CONNECTED
+                            ? "正在连接 OpenCode 服务器..."
+                            : isSessionRunning
+                                ? "正在处理..."
+                                : isGenerating
+                                    ? "正在生成回复..."
+                                    : "有什么可以帮助你的？输入@选择项目文件，输入/调用命令..."
+                    }
+                    tools={
+                        connectionStatus === OpenCodeConnectionStatus.CONNECTED && (
+                            <PromptToolbar
+                                agents={agents}
+                                selectedAgent={selectedAgent}
+                                defaultAgent={configData?.defaultAgent}
+                                onSelectAgent={(agentName) => {
+                                    console.log("[ChatView] 选择 Agent:", agentName);
+                                    setSelectedAgent(agentName);
+                                }}
+                                providers={providers}
+                                effectiveModel={selectedModel}
+                                onSelectModel={(model) => {
+                                    console.log("[ChatView] 选择模型:", model);
+                                    if (model) {
+                                        setSelectedModel(model);
+                                        // 添加到最近使用列表
+                                        addRecentModel(model);
+                                    }
+                                }}
+                                recentModels={recentModels}
+                                selectedVariant={selectedVariant}
+                                onSelectVariant={(variant) => {
+                                    console.log("[ChatView] 选择变体:", variant);
+                                    setSelectedVariant(variant);
+                                }}
+                                disabled={isGenerating || isSessionRunning}
+                            />
+                        )
+                    }
+                />
+                )}
+
+                {/* 技能选择器对话框 */}
+                <SkillPickerDialog
+                    open={skillsDialogOpen}
+                    onOpenChange={setSkillsDialogOpen}
+                    directory={directory || null}
+                    skills={skills}
+                    isLoading={false}
+                    onSelect={(skillName) => {
+                        // 将技能命令插入到输入框
+                        handleSlashCommand(`/skill ${skillName}`);
+                    }}
+                />
+
+                {/* MCP 状态面板 */}
+                <McpStatusPanel
+                    open={mcpPanelOpen}
+                    onOpenConfig={(serverId) => {
+                        setMcpConfigServerId(serverId);
+                        setMcpConfigOpen(true);
+                        setMcpPanelOpen(false);
+                    }}
+                    onClose={() => setMcpPanelOpen(false)}
+                />
+
+                {/* MCP 配置对话框 */}
+                <McpConfigDialog
+                    open={mcpConfigOpen}
+                    onClose={() => {
+                        setMcpConfigOpen(false);
+                        setMcpConfigServerId(undefined);
+                    }}
+                    serverId={mcpConfigServerId}
+                />
+
+                {/* 状态栏 */}
+                {connectionStatus === OpenCodeConnectionStatus.CONNECTED && (
+                    <StatusBar
+                        vcsData={vcsData}
+                        isConnected={connectionStatus === OpenCodeConnectionStatus.CONNECTED}
+                        isWorking={isGenerating || isSessionRunning}
+                        sessionId={currentSessionId || undefined}
+                        providers={providers}
+                        compaction={configData?.compaction}
+                        messages={messages}
+                        selectedModel={selectedModel}
+                        mcpPanelOpen={mcpPanelOpen}
+                        onOpenMcpPanel={() => setMcpPanelOpen((v) => !v)}
+                    />
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default ChatView;

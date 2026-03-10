@@ -198,27 +198,27 @@ export const MCP_CONNECTION_TYPE_LABELS: Record<MCPConnectionType, string> = {
  * Display names for file system item types
  */
 export const FILE_SYSTEM_ITEM_TYPE_LABELS: Record<FileSystemItemType, string> = {
-    [FileSystemItemType.File]: "File",
-    [FileSystemItemType.Directory]: "Directory",
-    [FileSystemItemType.Symlink]: "Symlink",
-    [FileSystemItemType.Image]: "Image",
+    [FileSystemItemType.File]: "文件",
+    [FileSystemItemType.Directory]: "目录",
+    [FileSystemItemType.Symlink]: "符号链接",
+    [FileSystemItemType.Image]: "图片",
 };
 
 /**
  * Display names for install states
  */
 export const INSTALL_STATE_LABELS: Record<InstallState, string> = {
-    [InstallState.Initial]: "Ready to Install",
-    [InstallState.Installing]: "Installing...",
-    [InstallState.Success]: "Installed Successfully",
-    [InstallState.Error]: "Installation Failed",
+    [InstallState.Initial]: "准备安装",
+    [InstallState.Installing]: "安装中...",
+    [InstallState.Success]: "安装成功",
+    [InstallState.Error]: "安装失败",
 };
 
 /**
  * Display names for slash command types
  */
 export const SLASH_COMMAND_TYPE_LABELS: Record<SlashCommandType, string> = {
-    [SlashCommandType.Builtin]: "Built-in",
-    [SlashCommandType.Custom]: "Custom",
-    [SlashCommandType.Snippet]: "Snippet",
+    [SlashCommandType.Builtin]: "内置",
+    [SlashCommandType.Custom]: "自定义",
+    [SlashCommandType.Snippet]: "片段",
 };
