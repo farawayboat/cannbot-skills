@@ -345,5 +345,5 @@ struct AbsDagArch35 {
 ## 参考资源
 
 - [NpuArch说明和使用指导](https://gitcode.com/cann/ops-math/wiki/NpuArch%E8%AF%B4%E6%98%8E%E5%92%8C%E4%BD%BF%E7%94%A8%E6%8C%87%E5%AF%BC.md)
-- [ops-math 源码](file:///mnt/workspace/gitCode/cann/ascendc-agent/cann/ops-math/) - 查看各算子的 arch35 实现
-- [ops-nn 源码](file:///mnt/workspace/gitCode/cann/ascendc-agent/cann/ops-nn/) - 复杂算子的架构特定优化
+- [ops-math 源码](https://gitcode.com/cann/ops-math) - 查看各算子的 arch35 实现
+- [ops-nn 源码](https://gitcode.com/cann/ops-nn) - 复杂算子的架构特定优化

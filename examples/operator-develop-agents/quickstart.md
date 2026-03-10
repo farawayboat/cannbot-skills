@@ -35,12 +35,12 @@ opencode --version
 ### 操作步骤
 1. **克隆 AscendC-Agent 主分支代码**
    ```bash
-   git clone https://gitcode.com/cann-dev/ascendc-agent.git -b master
+   git clone https://gitcode.com/opencann/skills.git
    ```
 
 2. **进入算子开发代理目录并初始化环境**
    ```bash
-   cd ascendc-agent/examples/operator-develop-agents && bash init.sh
+   cd skills/examples/operator-develop-agents && bash init.sh
    ```
    > 说明：`init.sh` 会自动配置算子开发所需的依赖、环境变量及交互模板，是算子开发的核心初始化步骤。
 
@@ -52,7 +52,7 @@ opencode --version
 ### 环境校验
 执行完上述步骤后，检查目录结构是否符合以下规范（确保算子仓挂载成功）：
 ```
-ascendc-agent/
+skills/
 └── examples/
     └── operator-develop-agents/  # 算子开发核心目录
         ├── init.sh               # 环境初始化脚本
@@ -67,7 +67,7 @@ ascendc-agent/
 ### 实操示例：生成 SoftmaxV3 算子
 #### 步骤 1：进入算子开发目录
 ```bash
-cd ascendc-agent/examples/operator-develop-agents
+cd skills/examples/operator-develop-agents
 ```
 
 #### 步骤 2：启动算子开发交互

@@ -125,7 +125,7 @@
 ## 项目目录结构
 
 ```
-ascendc-agent/
+skills/
 ├── asc-devkit/       # 华为官方 Ascend C 开发工具包（必需）
 ├── cannbot_generated/ # 算子存放目录（必需）
 │   └── {operator}/   # 每个算子独立目录

@@ -16,8 +16,8 @@
 ### 步骤一：克隆项目
 
 ```bash
-git clone https://gitcode.com/cann-dev/ascendc-agent -b master
-cd ascendc-agent/examples/kernel-develop-agents/
+git clone https://gitcode.com/opencann/skills.git
+cd skills/examples/kernel-develop-agents/
 ```
 
 ### 步骤二：配置技能系统
@@ -53,7 +53,7 @@ opencode
 ## 项目结构
 
 ```
-ascendc-agent/
+skills/
 ├── skills/           # 技能库（开发指导、文档查询）
 ├── agents/           # Agent 定义
 ├── examples/         # 示例项目

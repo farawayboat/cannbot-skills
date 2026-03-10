@@ -65,7 +65,7 @@ Agent 生态架构（自底向上）
 ## 项目结构
 
 ```
-ascendc-agent/
+skills/
 ├── skills/            # 技能模块（Skills 开发）
 │   ├── cann-*/        # CANN通用技能
 │   └── ascendc-*/     # 领域特定技能
