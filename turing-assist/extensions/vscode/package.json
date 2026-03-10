@@ -129,6 +129,271 @@
           "default": "cann-assist",
           "description": "Currently active GUI type (cann-assist / claude)",
           "enum": ["cann-assist", "claude"]
+        },
+        "claudeCodeGui.claude.executable": {
+          "type": "string",
+          "default": "claude",
+          "description": "Path to Claude CLI executable"
+        },
+        "claudeCodeGui.claude.model": {
+          "type": "string",
+          "enum": [
+            "claude-sonnet-4-5-20250929",
+            "claude-opus-4-5-20251101",
+            "claude-haiku-4-5-20251001"
+          ],
+          "enumDescriptions": [
+            "Claude Sonnet 4.5 - Balanced performance (default)",
+            "Claude Opus 4.5 - Most capable model",
+            "Claude Haiku 4.5 - Fast and efficient"
+          ],
+          "default": "claude-sonnet-4-5-20250929",
+          "description": "Default Claude model to use"
+        },
+        "claudeCodeGui.thinking.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable extended thinking mode"
+        },
+        "claudeCodeGui.thinking.showProcess": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show thinking process in chat"
+        },
+        "claudeCodeGui.permissions.yoloMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable Yolo Mode to skip permission checks. Use with caution."
+        },
+        "claudeCodeGui.permissions.autoApprove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "List of command patterns to auto-approve"
+        },
+        "claudeCodeGui.chat.maxHistorySize": {
+          "type": "number",
+          "default": 100,
+          "minimum": 10,
+          "maximum": 1000,
+          "description": "Maximum number of conversations to keep in history"
+        },
+        "claudeCodeGui.chat.streamResponses": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stream responses as they are generated"
+        },
+        "claudeCodeGui.chat.showTimestamps": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show timestamps on messages"
+        },
+        "claudeCodeGui.chat.codeBlockTheme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "github-dark",
+            "github-light",
+            "monokai",
+            "dracula",
+            "one-dark-pro"
+          ],
+          "default": "auto",
+          "description": "Theme for code blocks in chat"
+        },
+        "claudeCodeGui.wsl.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable WSL integration for running Claude"
+        },
+        "claudeCodeGui.wsl.distro": {
+          "type": "string",
+          "default": "Ubuntu",
+          "description": "WSL distribution name"
+        },
+        "claudeCodeGui.wsl.nodePath": {
+          "type": "string",
+          "default": "D:\\Program Files\\NodeJs",
+          "description": "Path to Node.js in WSL distribution"
+        },
+        "claudeCodeGui.wsl.claudePath": {
+          "type": "string",
+          "default": "D:\\nodejs\\global",
+          "description": "Path to Claude executable in WSL distribution"
+        },
+        "claudeCodeGui.ui.fontSize": {
+          "type": "number",
+          "default": 14,
+          "minimum": 10,
+          "maximum": 24,
+          "description": "Font size for chat messages"
+        },
+        "claudeCodeGui.ui.compactMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use compact message layout"
+        },
+        "claudeCodeGui.ui.showAvatars": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show avatars in chat messages"
+        },
+        "claudeCodeGui.context.includeFileContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include current file context in messages"
+        },
+        "claudeCodeGui.context.includeWorkspaceInfo": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include workspace information in context"
+        },
+        "claudeCodeGui.context.maxContextLines": {
+          "type": "number",
+          "default": 500,
+          "minimum": 50,
+          "maximum": 2000,
+          "description": "Maximum lines of context to include"
+        },
+        "claudeCodeGui.notifications.onComplete": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show notification when Claude finishes processing"
+        },
+        "claudeCodeGui.notifications.onPermission": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show notification when Claude requires permission"
+        },
+        "claudeCodeGui.performance.processPoolSize": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 3,
+          "description": "Claude进程池最大实例数量"
+        },
+        "claudeCodeGui.performance.idleTimeout": {
+          "type": "number",
+          "minimum": 60000,
+          "default": 300000,
+          "description": "进程空闲超时时间（毫秒）"
+        },
+        "claudeCodeGui.performance.maxContextTokens": {
+          "type": "number",
+          "minimum": 10000,
+          "maximum": 195000,
+          "default": 180000,
+          "description": "总上下文 token 限制（Claude 支持 200K，建议预留缓冲）"
+        },
+        "claudeCodeGui.performance.contextWindowRounds": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 10,
+          "description": "上下文滑动窗口的最大对话轮数（实际轮数会根据token预算动态调整）"
+        },
+        "claudeCodeGui.performance.enableKeywordExtraction": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用关键词提取功能"
+        },
+        "claudeCodeGui.timeout": {
+          "type": "number",
+          "minimum": 60000,
+          "default": 180000,
+          "description": "Claude CLI超时时间（毫秒）"
+        },
+        "claudeCodeGui.performance.enableProcessPool": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用进程池复用机制（实验性功能）"
+        },
+        "claudeCodeGui.performance.enableContextCompression": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用上下文压缩功能（实验性功能）"
+        },
+        "claudeCodeGui.performance.sessionSyncEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用会话状态同步（实验性功能）"
+        },
+        "claudeCodeGui.performance.cacheL1Size": {
+          "type": "number",
+          "default": 50,
+          "minimum": 10,
+          "maximum": 200,
+          "description": "L1缓存最大条目数（内存缓存）"
+        },
+        "claudeCodeGui.performance.cacheL2Size": {
+          "type": "number",
+          "default": 200,
+          "minimum": 50,
+          "maximum": 1000,
+          "description": "L2缓存最大大小（MB，磁盘缓存）"
+        },
+        "claudeCodeGui.performance.cacheL3Size": {
+          "type": "number",
+          "default": 500,
+          "minimum": 100,
+          "maximum": 2000,
+          "description": "L3缓存最大条目数（摘要缓存）"
+        },
+        "claudeCodeGui.performance.cacheTTLMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 15,
+          "maximum": 240,
+          "description": "缓存条目生存时间（分钟）"
+        },
+        "claudeCodeGui.performance.sessionSyncInterval": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 100,
+          "maximum": 10000,
+          "description": "会话同步间隔（毫秒）"
+        },
+        "claudeCodeGui.performance.perSessionProcessPool": {
+          "type": "boolean",
+          "default": true,
+          "description": "为每个会话创建独立的进程池（确保完全隔离）"
+        },
+        "claudeCodeGui.performance.maxConcurrentSessions": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 20,
+          "description": "最大并发会话数（控制内存使用）"
+        },
+        "claudeCodeGui.performance.sessionPoolIdleTimeout": {
+          "type": "number",
+          "default": 600000,
+          "minimum": 300000,
+          "description": "会话进程池空闲超时时间（毫秒，默认10分钟）"
+        },
+        "claudeCodeGui.opencode.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "OpenCode 服务器 URL"
+        },
+        "claudeCodeGui.opencode.autoConnect": {
+          "type": "boolean",
+          "default": true,
+          "description": "切换到 OpenCode 模式时自动连接服务器"
+        },
+        "claudeCodeGui.openable.defaultModel": {
+          "type": "string",
+          "default": "",
+          "description": "OpenCode 默认模型 (格式: providerID/modelID)"
+        },
+        "claudeCodeGui.opencode.timeout": {
+          "type": "number",
+          "default": 120000,
+          "minimum": 30000,
+          "maximum": 600000,
+          "description": "OpenCode 请求超时时间（毫秒）"
         }
       }
     },

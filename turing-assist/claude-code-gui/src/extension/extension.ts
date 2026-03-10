@@ -1,46 +1,55 @@
 import * as vscode from "vscode";
-import { WebviewProvider } from "./webview/WebviewProvider";
-import { PanelProvider } from "./webview/PanelProvider";
 import { ClaudeService } from "./services/ClaudeService";
 import { ConversationService } from "./services/ConversationService";
-import { PermissionService } from "./services/PermissionService";
 import { MCPService } from "./services/MCPService";
+import { PermissionService } from "./services/PermissionService";
+import { PanelProvider } from "./webview/PanelProvider";
+import { WebviewProvider } from "./webview/WebviewProvider";
 // import { UsageService } from "./services/UsageService";  // 禁用 API 速率限制功能
 import { FileMentionService } from "./services/FileMentionService";
 
-import { COMMAND_IDS, VIEW_IDS, CONFIG_KEYS } from "../shared/constants";
+import { COMMAND_IDS, CONFIG_KEYS, VIEW_IDS } from "../shared/constants";
 import {
-    DiffContentProvider,
-    storeDiffContent,
-    getDiffContent,
     DIFF_URI_SCHEME,
+    DiffContentProvider,
+    getDiffContent,
+    storeDiffContent,
 } from "./providers/DiffContentProvider";
 
 // Re-export for external use (maintains backward compatibility)
-export { storeDiffContent, getDiffContent };
+export { getDiffContent, storeDiffContent };
 
 /**
  * Main extension activation point
  */
 export function activate(context: vscode.ExtensionContext): void {
     // Create output channel FIRST and show it immediately
-    // const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
-    // outputChannel.show(true); // Show to output channel immediately
-    // outputChannel.appendLine("╔══════════════════════════════════════════╗");
-    // outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
-    // outputChannel.appendLine("╚══════════════════════════════════════════╝");
-    // outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
-    // outputChannel.appendLine("");
+    const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
+    outputChannel.show(true); // Show to output channel immediately
+    outputChannel.appendLine("╔══════════════════════════════════════════╗");
+    outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
+    outputChannel.appendLine("╚══════════════════════════════════════════╝");
+    outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
+    outputChannel.appendLine("");
 
     console.log("=== CLAUDE CODE GUI EXTENSION ACTIVATING ===");
     console.log("[Extension] Timestamp:", new Date().toISOString());
 
+    // 检查配置是否存在
+    const allConfig = vscode.workspace.getConfiguration();
+    const claudeCodeGuiConfig = allConfig.get("claudeCodeGui");
+
+    console.log("[Extension] Claude Code GUI 配置是否存在:", !!claudeCodeGuiConfig);
+    if (claudeCodeGuiConfig) {
+        console.log("[Extension] Claude Code GUI 全部配置:", JSON.stringify(claudeCodeGuiConfig, null, 2));
+    }
+
     // Check and log performance configuration
     const perfConfig = vscode.workspace.getConfiguration("claudeCodeGui.performance");
-    const enableProcessPool = perfConfig.get<boolean>("enableProcessPool", false);
+    const enableProcessPool = perfConfig.get<boolean>("enableProcessPool", false); 
     const processPoolSize = perfConfig.get<number>("processPoolSize", 3);
-    const enableContextCompression = perfConfig.get<boolean>("enableContextCompression", false);
-    const sessionSyncEnabled = perfConfig.get<boolean>("sessionSyncEnabled", false);
+    const enableContextCompression = perfConfig.get<boolean>("enableContextCompression", false); 
+    const sessionSyncEnabled = perfConfig.get<boolean>("sessionSyncEnabled", false); 
 
     console.log("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
     console.log("[Extension] Process Pool Enabled:", enableProcessPool);
@@ -49,12 +58,12 @@ export function activate(context: vscode.ExtensionContext): void {
     console.log("[Extension] Session Sync Enabled:", sessionSyncEnabled);
     console.log("[Extension] ================================================");
 
-    // outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
-    // outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
-    // outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
-    // outputChannel.appendLine(`[Extension] Context Compression Enabled: ${enableContextCompression}`);
-    // outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
-    // outputChannel.appendLine("[Extension] ================================================");
+    outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
+    outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
+    outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
+    outputChannel.appendLine(`[Extension] Context Compression Enabled: ${enableContextCompression}`);
+    outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
+    outputChannel.appendLine("[Extension] ================================================");
 
     // Initialize services
     // outputChannel.appendLine("[Extension] Initializing ConversationService...");
@@ -157,18 +166,70 @@ export function activate(context: vscode.ExtensionContext): void {
         { dispose: () => panelProvider.disposeAll() },
     );
 
-    // outputChannel.appendLine("");
-    // outputChannel.appendLine("[Extension] ✅ All services initialized");
-    // outputChannel.appendLine("[Extension] ✅ Commands registered");
-    // outputChannel.appendLine("[Extension] ✅ Extension ready!");
-    // outputChannel.appendLine("");
+    outputChannel.appendLine("");
+    outputChannel.appendLine("[Extension] ✅ All services initialized");
+    outputChannel.appendLine("[Extension] ✅ Commands registered");
+    outputChannel.appendLine("[Extension] ✅ Extension ready!");
+    outputChannel.appendLine("");
 
     console.log("Claude Code GUI extension activation completed successfully!");
+
+    // Create status bar item to show Claude Code GUI status and allow quick access
+    const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+    statusBar.command = COMMAND_IDS.OPEN_CHAT; // Reuse the existing command
+    statusBar.text = "$(comment-discussion) Claude";
+    statusBar.tooltip = "Open Claude Code GUI";
+    statusBar.show();
+
+    // Register status bar item for disposal
+    context.subscriptions.push(statusBar);
 
     // Show a notification so user knows extension is active
     vscode.window.showInformationMessage(
         "CANNBot Claude CLI模式已启用",
     );
+}
+
+// Global variables to store the getters provided by the main extension
+let secretStorageGetter: ((key: string) => Promise<string | undefined>) | null = null;
+let claudePathGetter: (() => Promise<string>) | null = null;
+
+/**
+ * Sets the getter function for retrieving stored secrets
+ */
+export function setSecretStorageGetter(getter: (key: string) => Promise<string | undefined>): void {
+    secretStorageGetter = getter;
+    console.log("[Claude Code GUI] SecretStorage getter registered");
+}
+
+/**
+ * Sets the getter function for retrieving Claude path
+ */
+export function setClaudePathGetter(getter: () => Promise<string>): void {
+    claudePathGetter = getter;
+    console.log("[Claude Code GUI] ClaudePath getter registered");
+}
+
+/**
+ * Gets a stored secret using the registered getter
+ */
+export async function getSecret(key: string): Promise<string | undefined> {
+    if (secretStorageGetter) {
+        return await secretStorageGetter(key);
+    }
+    console.warn(`[Claude Code GUI] SecretStorage getter not registered, unable to retrieve key: ${key}`);
+    return undefined;
+}
+
+/**
+ * Gets the Claude path using the registered getter
+ */
+export async function getClaudePath(): Promise<string> {
+    if (claudePathGetter) {
+        return await claudePathGetter();
+    }
+    console.warn("[Claude Code GUI] ClaudePath getter not registered, returning default");
+    return "claude"; // default fallback
 }
 
 /**
