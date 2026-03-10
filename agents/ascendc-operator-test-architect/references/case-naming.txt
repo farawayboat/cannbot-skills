@@ -1,0 +1,175 @@
+# 用例命名规范
+
+## 概述
+
+本文档定义了测试用例命名的统一规范，确保用例名使用英文标准术语，符合国际化规范，易于自动化工具解析。
+
+---
+
+## 测试类别英文映射表
+
+| 中文 | 英文 | 说明 |
+|------|------|------|
+| 功能 | function | 验证算子基本功能是否正确 |
+| 边界 | boundary | 验证边界值（最小值、最大值、接近边界值） |
+| 异常 | exception | 验证异常场景（参数错误、类型错误等） |
+| 精度 | precision | 验证精度（数值精度、数据类型精度） |
+| 性能 | performance | 验证性能（执行时间、资源占用等） |
+| 兼容性 | compatibility | 验证不同场景下的兼容性 |
+| 稳定性 | stability | 验证长时间运行的稳定性 |
+| 安全性 | security | 验证安全相关场景 |
+
+---
+
+## 用例名格式规范
+
+### 标准格式
+
+```
+OP-{算子名}-{用例级别}-{测试类别}-{序号:03d}
+```
+
+### 格式说明
+
+| 部分 | 说明 | 示例 |
+|------|------|------|
+| `{算子名}` | 算子的英文名称，使用驼峰命名法 | `Addbmm`, `Matmul`, `Cat` |
+| `{用例级别}` | 用例级别：`L0`, `L1`, `L2` | `L0`, `L1`, `L2` |
+| `{测试类别}` | 测试类别，使用英文 | `function`, `boundary`, `exception`, `precision`, `performance` |
+| `{序号:03d}` | 三位数字编号，从001开始 | `001`, `002`, `059` |
+
+---
+
+## 示例用例名
+
+### L0级别（门槛用例）
+
+| 用例名 | 说明 |
+|--------|------|
+| `OP-Addbmm-L0-function-001` | 门槛用例-功能测试-第1条 |
+| `OP-Addbmm-L0-boundary-001` | 门槛用例-边界测试-第1条 |
+| `OP-Addbmm-L0-exception-001` | 门槛用例-异常测试-第1条 |
+
+### L1级别（功能/精度/性能）
+
+| 用例名 | 说明 |
+|--------|------|
+| `OP-Addbmm-L1-precision-001` | 全面测试-精度测试-第1条 |
+| `OP-Addbmm-L1-performance-001` | 全面测试-性能测试-第1条 |
+| `OP-Addbmm-L1-boundary-023` | 全面测试-边界测试-第23条 |
+
+### L2级别（异常用例）
+
+| 用例名 | 说明 |
+|--------|------|
+| `OP-Addbmm-L2-exception-001` | 异常用例-异常测试-第1条 |
+
+---
+
+## 特殊场景命名
+
+对于特殊测试场景，可以在测试类别后添加子类别：
+
+```
+OP-{算子名}-{用例级别}-{测试类别}-{子类别}-{序号:03d}
+```
+
+### 子类别定义
+
+| 子类别 | 英文 | 说明 |
+|--------|------|------|
+| 数据类型 | dtype | 数据类型相关测试场景 |
+| 形状 | shape | 形状相关测试场景 |
+| 广播 | broadcast | 广播相关测试场景 |
+| 边界 | edge | 边界相关测试场景 |
+| 溢出 | overflow | 溢出相关测试场景 |
+| 精度 | precision | 精度相关测试场景 |
+| 内存 | memory | 内存相关测试场景 |
+
+### 示例
+
+| 用例名 | 说明 |
+|--------|------|
+| `OP-Addbmm-L1-precision-dtype-001` | 精度测试-数据类型相关-第1条 |
+| `OP-Addbmm-L1-boundary-shape-001` | 边界测试-形状相关-第1条 |
+| `OP-Addbmm-L1-function-broadcast-001` | 功能测试-广播相关-第1条 |
+| `OP-Addbmm-L2-exception-overflow-001` | 异常测试-溢出相关-第1条 |
+
+---
+
+## 实现方式
+
+### 步骤
+
+1. **建立中英文映射表**：使用本文档提供的映射表。
+2. **读取测试点的测试类别**：从测试点分析结果中提取测试类别（中文）。
+3. **查询对应的英文类别**：从映射表中查询对应的英文类别。
+4. **生成符合规范的用例名**：按照标准格式组装用例名。
+
+### 伪代码
+
+```python
+TEST_CATEGORY_MAPPING = {
+    "功能": "function",
+    "边界": "boundary",
+    "异常": "exception",
+    "精度": "precision",
+    "性能": "performance",
+    "兼容性": "compatibility",
+    "稳定性": "stability",
+    "安全性": "security"
+}
+
+SUBCATEGORY_MAPPING = {
+    "数据类型": "dtype",
+    "形状": "shape",
+    "广播": "broadcast",
+    "边界": "edge",
+    "溢出": "overflow",
+    "精度": "precision",
+    "内存": "memory"
+}
+
+def generate_case_name(operator_name: str,
+                       test_level: str,
+                       test_category_cn: str,
+                       test_subcategory_cn: str = None,
+                       serial_number: int = 1) -> str:
+    """
+    生成符合规范的用例名
+
+    Args:
+        operator_name: 算子名（驼峰命名）
+        test_level: 用例级别 (L0/L1/L2)
+        test_category_cn: 测试类别（中文）
+        test_subcategory_cn: 子类别（中文，可选）
+        serial_number: 序号
+
+    Returns:
+        符合规范的用例名
+    """
+    # 1. 转换测试类别
+    test_category_en = TEST_CATEGORY_MAPPING[test_category_cn]
+
+    # 2. 组装基础用例名
+    if test_subcategory_cn:
+        # 带子类别
+        test_subcategory_en = SUBCATEGORY_MAPPING[test_subcategory_cn]
+        case_name = f"OP-{operator_name}-{test_level}-{test_category_en}-{test_subcategory_en}-{serial_number:03d}"
+    else:
+        # 不带子类别
+        case_name = f"OP-{operator_name}-{test_level}-{test_category_en}-{serial_number:03d}"
+
+    return case_name
+```
+
+---
+
+## 注意事项
+
+1. **算子名使用驼峰命名法**：如 `Addbmm`、`Matmul`、`Cat`，不要使用下划线或连字符。
+2. **用例级别必须正确**：严格按照 L0、L1、L2 分类。
+3. **测试类别必须使用英文**：不要在用例名中使用中文。
+4. **序号必须为三位数字**：使用 `{序号:03d}` 格式，如 `001`, `002`, `059`。
+5. **特殊值用单引号包裹**：在CSV中，用例名作为普通字符串，不需要引号。但在描述特殊值（如inf、-inf、nan）时，这些值本身需要用单引号包裹。
+6. **保持唯一性**：确保每个测试点有唯一的用例名。

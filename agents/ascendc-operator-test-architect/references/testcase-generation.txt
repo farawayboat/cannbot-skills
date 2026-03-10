@@ -1,0 +1,424 @@
+# 测试用例生成完整机制
+
+## 概述
+
+本文档定义了从测试点到测试用例的完整转换机制，确保所有设计的测试点都能转换为对应的测试用例。
+
+---
+
+## 完整生成流程
+
+```
+测试点分析结果 (Markdown/Excel)
+        ↓
+    解析测试点
+        ↓
+    批量转换
+        ↓
+    生成CSV行
+        ↓
+    输出CSV文件
+```
+
+---
+
+## 实现策略
+
+### 步骤1: 读取测试点分析结果
+
+**任务**: 支持 Markdown 和 Excel 格式，解析所有测试点信息。
+
+**输出**: 测试点列表，每个测试点包含：
+- 编号
+- 类别
+- 目的
+- 输入规格（Shape、数据类型、数值范围等）
+- 预期结果
+
+**伪代码**:
+
+```python
+def parse_testpoint_file(file_path: str) -> List[Dict]:
+    """
+    解析测试点分析结果文件
+
+    Args:
+        file_path: 测试点分析结果文件路径
+
+    Returns:
+        测试点列表
+    """
+    # 根据文件扩展名选择解析器
+    if file_path.endswith('.md'):
+        return parse_markdown(file_path)
+    elif file_path.endswith('.xlsx'):
+        return parse_excel(file_path)
+    else:
+        raise ValueError(f"不支持的文件格式: {file_path}")
+
+
+def parse_markdown(file_path: str) -> List[Dict]:
+    """解析Markdown格式的测试点分析结果"""
+    pass
+
+
+def parse_excel(file_path: str) -> List[Dict]:
+    """解析Excel格式的测试点分析结果"""
+    import openpyxl
+
+    workbook = openpyxl.load_workbook(file_path)
+    sheet = workbook.active
+
+    testpoints = []
+    # 从第2行开始读取（第1行是表头）
+    for row in sheet.iter_rows(min_row=2, values_only=True):
+        testpoint = {
+            'id': row[0],
+            'category': row[1],
+            'purpose': row[2],
+            'input_specs': row[3],
+            'expected_result': row[4]
+        }
+        testpoints.append(testpoint)
+
+    return testpoints
+```
+
+---
+
+### 步骤2: 批量转换测试点
+
+**任务**: 对每个测试点，调用转换函数，处理特殊值和格式。
+
+**伪代码**:
+
+```python
+def convert_testpoint_to_csv_row(testpoint: Dict) -> str:
+    """
+    将测试点转换为CSV行
+
+    Args:
+        testpoint: 测试点字典
+
+    Returns:
+        CSV行（字符串）
+    """
+    # 1. 提取测试点信息
+    aclnn_name = testpoint['aclnn_name']
+    case_name = testpoint['case_name']
+
+    # 2. 转换输入张量信息
+    input_shapes = convert_shapes(testpoint['input_shapes'])
+    input_ranges = convert_ranges(testpoint['input_ranges'], testpoint['input_dtypes'])
+    input_dtypes = convert_dtypes(testpoint['input_dtypes'])
+    input_formats = convert_formats(testpoint['input_formats'])
+    input_types = convert_tensor_types(testpoint['input_types'])
+    input_indices = convert_indices(testpoint['input_indices'])
+
+    # 3. 转换输出张量信息
+    output_shapes = convert_shapes(testpoint['output_shapes'])
+    output_dtypes = convert_dtypes(testpoint['output_dtypes'])
+    output_formats = convert_formats(testpoint['output_formats'])
+    output_types = convert_tensor_types(testpoint['output_types'])
+
+    # 4. 转换属性信息
+    attrs = convert_attrs(testpoint['attrs'])
+
+    # 5. 组装CSV行
+    csv_row = [
+        aclnn_name,
+        case_name,
+        json.dumps(input_shapes, ensure_ascii=False),
+        json.dumps(input_ranges, ensure_ascii=False),
+        json.dumps(input_dtypes, ensure_ascii=False),
+        json.dumps(input_formats, ensure_ascii=False),
+        json.dumps(input_types, ensure_ascii=False),
+        json.dumps(input_indices),
+        json.dumps(output_shapes, ensure_ascii=False),
+        json.dumps(output_dtypes, ensure_ascii=False),
+        json.dumps(output_formats, ensure_ascii=False),
+        json.dumps(output_types, ensure_ascii=False),
+    ]
+
+    # 添加属性
+    for attr in attrs:
+        csv_row.extend(attr)
+
+    # 添加预期结果
+    csv_row.append(testpoint['expected_result'])
+
+    return ','.join(map(str, csv_row))
+
+
+def convert_shapes(shapes: List) -> List:
+    """转换Shape格式"""
+    return shapes
+
+
+def convert_ranges(ranges: List, dtypes: List) -> List:
+    """转换数值范围格式，处理特殊值"""
+    converted_ranges = []
+    for range_val, dtype in zip(ranges, dtypes):
+        # 处理特殊值
+        converted_range = []
+        for val in range_val:
+            if val in ['inf', '-inf', 'nan']:
+                converted_range.append(f"'{val}'")
+            else:
+                converted_range.append(val)
+        converted_ranges.append(converted_range)
+    return converted_ranges
+
+
+def convert_dtypes(dtypes: List) -> List[str]:
+    """转换数据类型为小写"""
+    return [dtype.lower() for dtype in dtypes]
+
+
+def convert_formats(formats: List) -> List:
+    """转换数据格式"""
+    return formats
+
+
+def convert_tensor_types(types: List) -> List:
+    """转换张量类型"""
+    return types
+
+
+def convert_indices(indices: List) -> List:
+    """转换索引"""
+    return indices
+
+
+def convert_attrs(attrs: List[Dict]) -> List[List]:
+    """转换属性信息"""
+    attr_list = []
+    for attr in attrs:
+        attr_row = [
+            attr['name'],
+            attr['type'],
+            attr['dtype'],
+            attr['value']
+        ]
+        attr_list.append(attr_row)
+    return attr_list
+```
+
+---
+
+### 步骤3: 生成CSV行
+
+**任务**: 按照CSV格式规范生成每行数据，处理嵌套结构和数组。
+
+**输出**: CSV行列表（字符串列表）
+
+---
+
+### 步骤4: 输出CSV文件
+
+**任务**: 添加表头，写入所有数据行，输出统计信息。
+
+**伪代码**:
+
+```python
+def write_csv(output_file: str, csv_rows: List[str]):
+    """
+    写入CSV文件
+
+    Args:
+        output_file: 输出文件路径
+        csv_rows: CSV行列表
+    """
+    with open(output_file, 'w', encoding='utf-8', newline='') as f:
+        for row in csv_rows:
+            f.write(row + '\n')
+
+
+def generate_csv_header(testpoint: Dict) -> str:
+    """
+    生成CSV表头
+
+    Args:
+        testpoint: 测试点示例
+
+    Returns:
+        CSV表头（字符串）
+    """
+    # 基础字段
+    header = [
+        'aclnn_name',
+        'case_name',
+        'input_tensor_shape',
+        'input_tensor_range',
+        'input_tensor_dtype',
+        'input_tensor_format',
+        'input_tensor_type',
+        'input_tensor_index',
+        'output_tensor_shape',
+        'output_tensor_dtype',
+        'output_tensor_format',
+        'output_tensor_type'
+    ]
+
+    # 属性字段
+    attrs = testpoint['attrs']
+    for i, attr in enumerate(attrs):
+        suffix = f'.{i}' if i > 0 else ''
+        header.extend([
+            f'attr_name{suffix}',
+            f'attr_type{suffix}',
+            f'attr_dtype{suffix}',
+            f'attr_value{suffix}'
+        ])
+
+    # 预期结果
+    header.append('expected_result')
+
+    return ','.join(header)
+```
+
+---
+
+## 进度跟踪
+
+实现进度跟踪机制，显示生成进度：
+
+```
+进度: 1/594 [█░░░░░░░░░░░░░░░░] 0.2%
+进度: 50/594 [███░░░░░░░░░░░░░░] 8.4%
+进度: 100/594 [█████████░░░░░░░░] 16.8%
+...
+完成！共生成 594 条测试用例
+```
+
+**伪代码**:
+
+```python
+def generate_all_testcases(testpoint_file: str, output_file: str):
+    """
+    完整生成所有测试用例
+
+    Args:
+        testpoint_file: 测试点分析结果文件路径
+        output_file: 输出CSV文件路径
+    """
+    # 1. 读取测试点分析结果
+    testpoints = parse_testpoint_file(testpoint_file)
+    total = len(testpoints)
+
+    print(f"开始生成测试用例，共 {total} 个测试点")
+
+    # 2. 生成CSV表头
+    csv_header = generate_csv_header(testpoints[0])
+    csv_rows = [csv_header]
+
+    # 3. 批量转换测试点
+    for i, testpoint in enumerate(testpoints, 1):
+        # 转换测试点为CSV行
+        csv_row = convert_testpoint_to_csv_row(testpoint)
+        csv_rows.append(csv_row)
+
+        # 显示进度
+        progress = i / total
+        bar_length = 20
+        filled = int(bar_length * progress)
+        bar = '█' * filled + '░' * (bar_length - filled)
+        print(f"\r进度: {i}/{total} [{bar}] {progress*100:.1f}%", end='', flush=True)
+
+    print()  # 换行
+
+    # 4. 写入CSV文件
+    write_csv(output_file, csv_rows)
+
+    # 5. 输出统计信息
+    print(f"完成！共生成 {len(csv_rows)-1} 条测试用例")
+    print(f"CSV文件已保存到: {output_file}")
+```
+
+---
+
+## 分批次处理（可选）
+
+对于大量测试用例（如>1000），可以分批次生成：
+
+```python
+def generate_testcases_in_batches(testpoint_file: str, output_file: str,
+                                  batch_size: int = 100):
+    """
+    分批次生成测试用例
+
+    Args:
+        testpoint_file: 测试点分析结果文件路径
+        output_file: 输出文件路径
+        batch_size: 每批处理的测试点数量
+    """
+    testpoints = parse_testpoint_file(testpoint_file)
+    total = len(testpoints)
+
+    # 分批处理
+    for start_idx in range(0, total, batch_size):
+        end_idx = min(start_idx + batch_size, total)
+        batch = testpoints[start_idx:end_idx]
+
+        # 生成当前批次
+        generate_batch(batch, start_idx, total, output_file)
+
+        print(f"已处理 {end_idx}/{total}")
+
+
+def generate_batch(batch: List[Dict], start_idx: int, total: int,
+                  output_file: str):
+    """
+    生成一个批次
+
+    Args:
+        batch: 测试点批次
+        start_idx: 起始索引
+        total: 总数
+        output_file: 输出文件路径
+    """
+    csv_rows = []
+
+    # 转换批次中的测试点
+    for testpoint in batch:
+        csv_row = convert_testpoint_to_csv_row(testpoint)
+        csv_rows.append(csv_row)
+
+    # 追加写入文件
+    with open(output_file, 'a', encoding='utf-8') as f:
+        for row in csv_rows:
+            f.write(row + '\n')
+```
+
+---
+
+## 完整示例
+
+```python
+import json
+from typing import List, Dict
+
+
+def main():
+    # 输入文件
+    testpoint_file = 'result/Addbmm-testpoint-analyze-20240101-120000.xlsx'
+    output_file = 'result/Addbmm-testcase-20240101-120000.csv'
+
+    # 生成所有测试用例
+    generate_all_testcases(testpoint_file, output_file)
+
+
+if __name__ == '__main__':
+    main()
+```
+
+---
+
+## 注意事项
+
+1. **完整转换**：确保所有测试点都转换为测试用例，不能遗漏。
+2. **格式规范**：严格按照CSV格式规范生成，确保字段正确。
+3. **特殊值处理**：特殊值（inf、-inf、nan）必须用单引号包裹。
+4. **进度显示**：显示生成进度，方便用户了解进度。
+5. **错误处理**：对转换过程中的错误进行处理，避免因单个测试点错误导致整体失败。
+6. **分批处理**：对于大量测试用例，考虑分批处理，避免内存溢出。

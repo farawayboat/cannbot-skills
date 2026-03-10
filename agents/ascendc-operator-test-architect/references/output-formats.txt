@@ -1,0 +1,260 @@
+# 输出格式规范
+
+## 4.5 测试用例生成
+
+### 输出文件
+
+`result/{算子名}-testcase-{时间戳}.csv`
+
+---
+
+### CSV 表格结构
+
+#### 表头
+
+| aclnn_name | case_name | input_tensor_shape | input_tensor_range | input_tensor_dtype | input_tensor_format | input_tensor_type | input_tensor_index | output_tensor_shape | output_tensor_dtype | output_tensor_format | output_tensor_type | attr_name | attr_type | attr_dtype | attr_value | expected_result |
+|:----------|:----------|:------------------|:------------------|:------------------|:------------------|:----------------|:------------------|:-------------------|:-------------------|:--------------------|:------------------|:---------|:---------|:----------|:----------|:---------------|
+| aclnnAdd   | OP-Add-L0-功能-001 | [[3,4],[3,5]] | [[2,10],[-1,0]] | ['float32','float16'] | ['ND','ND'] | ['tensor','tensor'] | [0,1] | [[3,4]] | ['float32'] | ['ND'] | ['tensor'] | alpha | scalar | fp32 | 1 | PASS |
+| aclnnCat   | OP-Cat-L1-边界-023 | [[[3,4],[3,5]]] | [[[2,10],[-1,0]]] | [['float32','float16']] | [['ND','ND']] | ['tensorList'] | [0] | [[3,8]] | ['float32'] | ['ND'] | ['tensor'] | dim | buildins | int32 | 1 | PASS |
+
+---
+
+### 字段说明
+
+#### 基础字段
+
+| 字段名 | 说明 | 示例 |
+|:------|:-----|:-----|
+| **aclnn_name** | 算子名 | `aclnnAdd`, `aclnnCat`, `aclnnMatmul` |
+| **case_name** | 用例名，格式：`OP-{算子名}-{用例级别}-{测试类别}-{序号:03d}` | `OP-Add-L0-功能-001`, `OP-Matmul-L1-精度-023` |
+| **expected_result** | 预期结果 | `PASS`, `FAIL` |
+
+---
+
+#### input_tensor_* 字段组
+
+##### input_tensor_shape (输入 Tensor/Tensorlist 的 shape)
+
+| 输入类型 | 格式 | 示例 |
+|:--------|:-----|:-----|
+| 1 个输入 Tensor | `[[shape1]]` | `[[3,4]]` |
+| 多个输入 Tensor | `[[shape1],[shape2]...]` | `[[3,4],[3,5]]` |
+| 1 个输入 TensorList | `[[[shape11],[shape12]...]]` | `[[[3,4],[3,5]]]` |
+| 多个输入 TensorList | `[[[shape11],[shape12]...],[[shape21],[shape22]...]]` | `[[[3,4],[3,5]],[[2,3],[2,4]]]` |
+
+**说明**:
+- 最外层列表包含所有输入
+- Tensor 类型：列表元素为单个 shape
+- TensorList 类型：列表元素为 shape 列表
+
+---
+
+##### input_tensor_range (输入 Tensor/Tensorlist 的取值)
+
+| 输入类型 | 格式 | 示例 |
+|:--------|:-----|:-----|
+| 1 个输入 Tensor | `[[range1]]` | `[[2,10]]` |
+| 多个输入 Tensor | `[[range1],[range2]...]` | `[[2,10],[-1,0]]` |
+| 1 个输入 TensorList | `[[[range11],[range12]...]]` | `[[[2,10],[-1,0]]]` |
+| 多个输入 TensorList | `[[[range11],[range12]...],[[range21],[range22]...]]` | `[[[2,10],[-1,0]],[[0,1],[0,1]]]` |
+
+**说明**:
+- 最外层列表包含所有输入
+- 每个输入可能包含多个 range（对应 shape 中的每个 tensor）
+- 格式：`[min,max]` 表示数值范围
+- 特殊值：`'inf'`, `'-inf'`, `'nan'` 必须用单引号包裹
+
+**示例**:
+```
+[[2,10]]              # 一个 tensor，取值范围 [2,10]
+[[2,10],[-1,0]]       # 两个 tensor，取值范围分别为 [2,10] 和 [-1,0]
+[['inf','inf']]       # 全 inf 值
+[['nan','-inf',2]]    # 混合特殊值
+```
+
+---
+
+##### input_tensor_dtype (输入 Tensor/Tensorlist 的 dtype)
+
+| 输入类型 | 格式 | 示例 |
+|:--------|:-----|:-----|
+| 1 个输入 Tensor | `['dtype1']` | `['float32']` |
+| 多个输入 Tensor | `['dtype1','dtype2'...]` | `['float32','float16']` |
+| 1 个输入 TensorList | `[['dtype11','dtype12'...]]` | `[['float32','float16']]` |
+| 多个输入 TensorList | `[['dtype11','dtype12'...],['dtype21','dtype22'...]]` | `[['float32','float16'],['int32','int32']]` |
+
+**说明**:
+- dtype 描述需要包含单引号
+- dtype 取值列表统一转换为小写
+- 常见 dtype: `fp32`, `fp16`, `bf16`, `int32`, `int64`, `uint8`, `bool` 等
+
+---
+
+##### input_tensor_format (输入 Tensor/Tensorlist 的数据格式)
+
+| 输入类型 | 格式 | 示例 |
+|:--------|:-----|:-----|
+| 1 个输入 Tensor | `['format1']` | `['ND']` |
+| 多个输入 Tensor | `['format1','format2'...]` | `['ND','ND']` |
+| 1 个输入 TensorList | `[['format11','format12'...]]` | `[['ND','ND']]` |
+| 多个输入 TensorList | `[['format11','format12'...],['format21','format22'...]]` | `[['ND','ND'],['ND','ND']]` |
+
+**说明**:
+- format 描述需要包含单引号
+- 常见 format: `ND`, `NCHW`, `NHWC`, `NC1HWC0` 等
+
+---
+
+##### input_tensor_type (输入 Tensor/Tensorlist 的类型)
+
+| 输入类型 | 格式 | 示例 |
+|:--------|:-----|:-----|
+| 1 个输入 Tensor | `['tensor']` | `['tensor']` |
+| 多个输入 Tensor | `['tensor','tensor'...]` | `['tensor','tensor']` |
+| 1 个输入 TensorList | `['tensorList']` | `['tensorList']` |
+| 多个输入 TensorList | `['tensorList','tensorList'...]` | `['tensorList','tensorList']` |
+
+**说明**:
+- type 描述需要包含单引号
+- 常见 type: `'tensor'`, `'tensorList'`
+
+---
+
+##### input_tensor_index (输入 Tensor/Tensorlist 的索引)
+
+| 说明 | 示例 |
+|:-----|:-----|
+| 输入 Tensor/Tensorlist 的索引列表 | `[0,1,2]`, `[0,2]` |
+
+**说明**:
+- 索引从 0 开始
+- 示例：算子 a 有 3 个输入，第 2 个和第 3 个输入为可选，本次用例第 2 个输入使用默认值，第 3 个输入使用非默认值，则索引值为 `[1,3]`（实际只使用第 1 个和第 3 个输入，从 0 开始计数）
+
+---
+
+#### output_tensor_* 字段组
+
+output_tensor_* 字段组（shape/dtype/format/type）的格式与 input_tensor_* 字段组完全相同，参考上述说明。
+
+---
+
+#### attr_* 字段组
+
+##### 字段命名规则
+
+每个属性占用 4 列：
+- `attr_name`
+- `attr_type`
+- `attr_dtype`
+- `attr_value`
+
+当有多个属性时，按顺序扩展列名：
+- 第 1 个属性: `attr_name`, `attr_type`, `attr_dtype`, `attr_value`
+- 第 2 个属性: `attr_name.1`, `attr_type.1`, `attr_dtype.1`, `attr_value.1`
+- 第 3 个属性: `attr_name.2`, `attr_type.2`, `attr_dtype.2`, `attr_value.2`
+- ... 以此类推
+
+##### attr_name
+
+| 说明 | 示例 |
+|:-----|:-----|
+| 属性名称 | `alpha`, `beta`, `dim`, `axis`, `cubeMathType` |
+
+---
+
+##### attr_type
+
+| 取值 | 说明 |
+|:-----|:-----|
+| `int_array` | 整数数组 |
+| `float_array` | 浮点数数组 |
+| `bool_array` | 布尔数组 |
+| `scalar` | 标量（资料中明确说明参数输入为 scalar） |
+| `data_type` | 数据类型 |
+| `buildins` | 基础类型 |
+
+---
+
+##### attr_dtype
+
+| attr_type | attr_dtype |
+|:----------|:-----------|
+| `int_array` | `"int_array"` |
+| `float_array` | `"float_array"` |
+| `bool_array` | `"bool_array"` |
+| `scalar` | `"bool"`, `"bf16"`, `"fp16"`, `"fp32"`, `"fp64"`, `"int8"`, `"int16"`, `"int32"`, `"int64"`, `"uint8"`, `"uint16"`, `"uint32"`, `"uint64"`, `"string"`, `"complex64"`, `"complex128"` |
+| `data_type` | `"bool"`, `"bf16"`, `"fp16"`, `"fp32"`, `"fp64"`, `"int8"`, `"int16"`, `"int32"`, `"int64"`, `"uint8"`, `"uint16"`, `"uint32"`, `"uint64"`, `"string"`, `"complex64"`, `"complex128"` |
+| `buildins` | `"int"`, `"bool"`, `"bfloat16"`, `"float16"`, `"float"`, `"double"`, `"int8_t"`, `"int16_t"`, `"int32_t"`, `"int64_t"`, `"uint8_t"`, `"uint16_t"`, `"uint32_t"`, `"uint64_t"`, `"string"` |
+
+**说明**:
+- dtype 描述需要包含单引号
+
+---
+
+##### attr_value
+
+| attr_type | attr_value 格式 | 示例 |
+|:----------|:---------------|:-----|
+| `int_array` | 必须 为 list | `[1,2,3]` |
+| `float_array` | 必须 为 list | `[0.1,0.2,0.3]` |
+| `bool_array` | 必须 为 list | `[true,false,true]` |
+| `scalar` | 根据 dtype 决定 | `1`, `0.5`, `true`, `'hello'` |
+| `data_type` | 根据 dtype 决定 | `1`, `0`, `3` (枚举值) |
+| `buildins` | 根据 dtype 决定 | `1`, `0.5`, `true`, `1`, `2`, `3` |
+
+**说明**:
+- 特殊值 `inf`, `-inf`, `nan` 必须用单引号包裹：`'inf'`, `'-inf'`, `'nan'`
+
+---
+
+### 参数约束总结
+
+#### 1. 属性列扩展规则
+
+每个属性占用 4 列，按顺序扩展：
+- `attr_name`, `attr_type`, `attr_dtype`, `attr_value`
+- `attr_name.1`, `attr_type.1`, `attr_dtype.1`, `attr_value.1`
+- `attr_name.2`, `attr_type.2`, `attr_dtype.2`, `attr_value.2`
+- ... 以此类推
+
+---
+
+#### 2. attr_type/attr_dtype/attr_value 约束关系
+
+| attr_type | attr_dtype | attr_value | 说明 |
+|:----------|:-----------|:-----------|:-----|
+| `int_array` | `"int_array"` | 必须 为 list | |
+| `float_array` | `"float_array"` | 必须 为 list | |
+| `bool_array` | `"bool_array"` | 必须 为 list | |
+| `scalar` | `"bool"`, `"bf16"`, `"fp16"`, `"fp32"`, `"fp64"`, `"int8"`, `"int16"`, `"int32"`, `"int64"`, `"uint8"`, `"uint16"`, `"uint32"`, `"uint64"`, `"string"`, `"complex64"`, `"complex128"` | 根据 dtype | 资料中明确说明参数输入为 scalar |
+| `data_type` | `"bool"`, `"bf16"`, `"fp16"`, `"fp32"`, `"fp64"`, `"int8"`, `"int16"`, `"int32"`, `"int64"`, `"uint8"`, `"uint16"`, `"uint32"`, `"uint64"`, `"string"`, `"complex64"`, `"complex128"` | 根据 dtype | |
+| `buildins` | `"int"`, `"bool"`, `"bfloat16"`, `"float16"`, `"float"`, `"double"`, `"int8_t"`, `"int16_t"`, `"int32_t"`, `"int64_t"`, `"uint8_t"`, `"uint16_t"`, `"uint32_t"`, `"uint64_t"`, `"string"` | 根据 dtype | |
+
+---
+
+### 完整示例
+
+#### 示例 1: aclnnAdd (两个 Tensor 输入，一个 scalar 属性)
+
+```csv
+aclnn_name,case_name,input_tensor_shape,input_tensor_range,input_tensor_dtype,input_tensor_format,input_tensor_type,input_tensor_index,output_tensor_shape,output_tensor_dtype,output_tensor_format,output_tensor_type,attr_name,attr_type,attr_dtype,attr_value,expected_result
+aclnnAdd,OP-Add-L0-功能-001,"[[3,4],[3,5]]","[[2,10],[-1,0]]","['float32','float32']","['ND','ND']","['tensor','tensor']",[0,1],"[[3,4]]","['float32']","['ND']","['tensor']",alpha,scalar,fp32,1,PASS
+```
+
+---
+
+#### 示例 2: aclnnCat (一个 TensorList 输入，一个 buildins 属性)
+
+```csv
+aclnn_name,case_name,input_tensor_shape,input_tensor_range,input_tensor_dtype,input_tensor_format,input_tensor_type,input_tensor_index,output_tensor_shape,output_tensor_dtype,output_tensor_format,output_tensor_type,attr_name,attr_type,attr_dtype,attr_value,expected_result
+aclnnCat,OP-Cat-L1-边界-023,"[[[3,4],[3,5]]]","[[[2,10],[-1,0]]]","[['float32','float16']]","[['ND','ND']]","['tensorList']",[0],"[[3,8]]","['float32']","['ND']","['tensor']",dim,buildins,int32,1,PASS
+```
+
+---
+
+#### 示例 3: aclnnMatmul (两个 Tensor 输入，多个 scalar 属性)
+
+```csv
+aclnn_name,case_name,input_tensor_shape,input_tensor_range,input_tensor_dtype,input_tensor_format,input_tensor_type,input_tensor_index,output_tensor_shape,output_tensor_dtype,output_tensor_format,output_tensor_type,attr_name,attr_type,attr_dtype,attr_value,attr_name.1,attr_type.1,attr_dtype.1,attr_value.1,expected_result
+aclnnMatmul,OP-Matmul-L1-精度-023,"[[5,3,4],[5,4,6]]","[[-1,1],[-1,1]]","['float32','float32']","['ND','ND']","['tensor','tensor']",[0,1],"[[5,3,6]]","['float32']","['ND']","['tensor']",alpha,scalar,fp32,1,beta,scalar,fp32,0,PASS
+```
