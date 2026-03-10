@@ -7,16 +7,17 @@
  * @module components/OpenCode/ChatTurn
  */
 
-import React, { useState, useCallback, useEffect, useRef } from "react";
+import { Bot, Check, Copy, User } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { OpenCodeMessage, OpenCodePartType } from "../../../shared/types/session";
-import { User, Bot, ChevronDown, ChevronRight, Copy, Check } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
-import { ToolPart } from "./parts/ToolPart";
-import { TextPart } from "./parts/TextPart";
-import { ReasoningPart } from "./parts/ReasoningPart";
+import { useUIStore } from "../../stores/uiStore";
 import { DiffPart } from "./parts/DiffPart";
 import { FilePart } from "./parts/FilePart";
 import { ImagePart } from "./parts/ImagePart";
+import { ReasoningPart } from "./parts/ReasoningPart";
+import { TextPart } from "./parts/TextPart";
+import { ToolPart } from "./parts/ToolPart";
 
 // ============================================================================
 // Types
@@ -69,9 +70,10 @@ interface MessageHeaderProps {
     onCopy?: () => void;
     copied?: boolean;
     isThinking?: boolean;
+    userLabel?: string;
 }
 
-const MessageHeader: React.FC<MessageHeaderProps> = ({ role, timestamp, onCopy, copied, isThinking }) => {
+const MessageHeader: React.FC<MessageHeaderProps> = ({ role, timestamp, onCopy, copied, isThinking, userLabel }) => {
     const isUser = role === "user";
     const isSystem = role === "system";
 
@@ -104,7 +106,7 @@ const MessageHeader: React.FC<MessageHeaderProps> = ({ role, timestamp, onCopy, 
                     <Bot className="w-3.5 h-3.5" />
                 )}
                 {/* 文字标签 */}
-                <span>{isSystem ? "系统" : isUser ? "你" : "OpenCode"}</span>
+                <span>{isSystem ? "系统" : isUser ? (userLabel || "你") : "OpenCode"}</span>
                 {/* 思考中指示器 */}
                 {isThinking && !isUser && (
                     <span className="flex items-center gap-1 text-orange-400 animate-pulse">
@@ -145,6 +147,7 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
 
     const isUser = message.role === "user";
     const isSystem = message.role === "system";
+    const userLabel = useUIStore((state) => state.userLabel);
 
     // 判断是否正在思考（assistant 消息且状态为 streaming，不包括 stopped）
     const isThinking = !isUser && !isSystem && message.status === 'streaming';
@@ -224,6 +227,7 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                     onCopy={!isUser ? handleCopy : undefined}
                     copied={copied}
                     isThinking={isThinking}
+                    userLabel={userLabel}
                 />
 
                 {/* 消息部件 */}

@@ -2,26 +2,26 @@
  * @module hooks/useMessageHandlers
  */
 
-import { useMemo, useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { MessageType, ToolExecutionStatus } from "../../shared/constants";
+import type { UsageData } from "../../shared/types/usage";
 import {
     useChatStore,
+    useMCPStore,
+    usePermissionStore,
     useSettingsStore,
     useUIStore,
-    usePermissionStore,
     useUsageStore,
-    useMCPStore,
 } from "../stores";
-import { MessageType, ToolExecutionStatus } from "../../shared/constants";
 import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
-import type { UsageData } from "../../shared/types/usage";
 import type { ConversationListItem } from "../types/history";
+import type { RestoreStatePayload } from "../utils";
 import {
-    extractTodosFromInput,
     buildChatMessages,
+    extractTodosFromInput,
     findTodosInLastTurn,
     mapConversationList,
 } from "../utils";
-import type { RestoreStatePayload } from "../utils";
 
 export interface MessageHandlerDeps {
     streamingMessageId: string | null;
@@ -100,12 +100,14 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
             },
 
             accountInfo: (msg: unknown) => {
-                const data = msg as { account: { subscriptionType?: string } };
+                const data = msg as { account: { subscriptionType?: string; label?: string } };
                 const type =
                     typeof data.account?.subscriptionType === "string"
                         ? data.account.subscriptionType
                         : null;
                 setSubscriptionType(type);
+                const label = typeof data.account?.label === "string" ? data.account.label : null;
+                useUIStore.getState().setUserLabel(label);
             },
 
             output: (msg: unknown) => {

@@ -484,6 +484,8 @@ export interface AccountInfo {
     id?: string;
     /** Organization name (for team/enterprise) */
     organization?: string;
+    /** User label (display name) */
+    label?: string;
 }
 
 // ============================================================================

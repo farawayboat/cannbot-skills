@@ -166,23 +166,23 @@ export function activate(context: vscode.ExtensionContext): void {
         { dispose: () => panelProvider.disposeAll() },
     );
 
-    outputChannel.appendLine("");
-    outputChannel.appendLine("[Extension] ✅ All services initialized");
-    outputChannel.appendLine("[Extension] ✅ Commands registered");
-    outputChannel.appendLine("[Extension] ✅ Extension ready!");
-    outputChannel.appendLine("");
+    // outputChannel.appendLine("");
+    // outputChannel.appendLine("[Extension] ✅ All services initialized");
+    // outputChannel.appendLine("[Extension] ✅ Commands registered");
+    // outputChannel.appendLine("[Extension] ✅ Extension ready!");
+    // outputChannel.appendLine("");
 
     console.log("Claude Code GUI extension activation completed successfully!");
 
     // Create status bar item to show Claude Code GUI status and allow quick access
-    const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-    statusBar.command = COMMAND_IDS.OPEN_CHAT; // Reuse the existing command
-    statusBar.text = "$(comment-discussion) Claude";
-    statusBar.tooltip = "Open Claude Code GUI";
-    statusBar.show();
+    // const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
+    // statusBar.command = COMMAND_IDS.OPEN_CHAT; // Reuse the existing command
+    // statusBar.text = "$(comment-discussion) Claude";
+    // statusBar.tooltip = "Open Claude Code GUI";
+    // statusBar.show();
 
-    // Register status bar item for disposal
-    context.subscriptions.push(statusBar);
+    // // Register status bar item for disposal
+    // context.subscriptions.push(statusBar);
 
     // Show a notification so user knows extension is active
     vscode.window.showInformationMessage(

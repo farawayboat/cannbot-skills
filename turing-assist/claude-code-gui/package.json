@@ -26,14 +26,7 @@
         "onStartupFinished"
     ],
     "contributes": {
-        "commands": [
-            {
-                "command": "claude-code-gui.openChat",
-                "title": "Open Claude Code GUI",
-                "category": "Claude Code",
-                "icon": "$(comment-discussion)"
-            }
-        ],
+        "commands": [],
         "keybindings": [],
         "menus": {},
         "submenus": [],

@@ -1,21 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Note: Using 'any' for Claude CLI responses where types are dynamic
 
-import * as vscode from "vscode";
 import * as cp from "child_process";
 import { EventEmitter } from "events";
+import * as vscode from "vscode";
 import {
-    PermissionStatus,
-    PermissionDecision,
     DEFAULT_WSL_CONFIG,
     getCommandPattern,
+    PermissionDecision,
+    PermissionStatus,
     ToolName,
 } from "../../shared/constants";
-import { getSystemPrompt, DEFAULT_SYSTEM_PROMPT } from "../../shared/constants/system-prompt";
+import { getSystemPrompt } from "../../shared/constants/system-prompt";
 import { convertToWSLPath } from "../utils";
 import { ClaudeProcessPool } from "./ClaudeProcessPool";
+import { ConversationMessage, ConversationService } from "./ConversationService";
 import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
-import { ConversationService, ConversationMessage } from "./ConversationService";
 
 /**
  * Estimate token count for a given text
@@ -1167,6 +1167,22 @@ export class ClaudeService implements vscode.Disposable {
             this._process.stdin.write(responseJson);
         } else {
             console.error("No pending permission request found for id:", requestId);
+        }
+    }
+
+    /**
+     * Check if user is logged in to cann-assist
+     * @returns Promise<boolean> true if logged in, false otherwise
+     */
+    public async checkCannAssistLoginStatus(): Promise<boolean> {
+        try {
+            const sessionInfo = await vscode.commands.executeCommand("cann-assist.getSessionInfo") as any;
+            const isLoggedIn = !!(sessionInfo && (sessionInfo.sessionId || (sessionInfo.account && sessionInfo.account.id)));
+            console.log("[ClaudeService] Login status check:", { isLoggedIn, sessionInfo });
+            return isLoggedIn;
+        } catch (error) {
+            console.warn("[ClaudeService] Failed to check login status:", error);
+            return false;
         }
     }
 

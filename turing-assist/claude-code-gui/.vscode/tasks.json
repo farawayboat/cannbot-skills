@@ -4,8 +4,11 @@
         {
             "label": "npm: watch",
             "type": "shell",
-            "command": "${workspaceFolder}/.vscode/run-npm.sh",
-            "args": ["run", "watch"],
+            "command": "npm",
+            "args": [
+                "run",
+                "watch"
+            ],
             "isBackground": true,
             "problemMatcher": [
                 {
@@ -114,14 +117,18 @@
             "label": "npm: lint",
             "type": "npm",
             "script": "lint",
-            "problemMatcher": ["$eslint-stylish"],
+            "problemMatcher": [
+                "$eslint-stylish"
+            ],
             "group": "test"
         },
         {
             "label": "npm: lint:fix",
             "type": "npm",
             "script": "lint:fix",
-            "problemMatcher": ["$eslint-stylish"],
+            "problemMatcher": [
+                "$eslint-stylish"
+            ],
             "group": "test"
         },
         {
@@ -161,7 +168,10 @@
         },
         {
             "label": "Watch All",
-            "dependsOn": ["npm: watch:extension", "npm: watch:webview"],
+            "dependsOn": [
+                "npm: watch:extension",
+                "npm: watch:webview"
+            ],
             "problemMatcher": [],
             "group": {
                 "kind": "build",
@@ -170,10 +180,38 @@
         },
         {
             "label": "Build All",
-            "dependsOn": ["npm: build:extension", "npm: build:webview"],
+            "dependsOn": [
+                "npm: build:extension",
+                "npm: build:webview"
+            ],
             "dependsOrder": "sequence",
             "problemMatcher": [],
             "group": "build"
+        },
+        {
+            "label": "npm: dev:webview",
+            "type": "npm",
+            "script": "dev:webview",
+            "isBackground": true,
+            "problemMatcher": {
+                "pattern": {
+                    "regexp": "^.*(ERROR|Error|error).*$",
+                    "file": 1,
+                    "line": 2,
+                    "column": 3,
+                    "message": 0
+                },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "vite: starting dev server",
+                    "endsPattern": "Local:   http://localhost:5174/"
+                }
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "silent",
+                "panel": "dedicated"
+            }
         }
     ]
 }

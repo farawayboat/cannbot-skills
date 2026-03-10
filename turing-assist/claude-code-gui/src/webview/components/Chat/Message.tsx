@@ -1,7 +1,11 @@
-import React, { useState, useCallback, memo } from "react";
-import { ToolUseCard, ToolResultCard, TodoDisplay } from "../Tools";
+import React, { memo, useCallback, useState } from "react";
+import { TodoDisplay, ToolResultCard, ToolUseCard } from "../Tools";
 import { MarkdownRenderer } from "./JourneyTimeline/MarkdownRenderer";
 // import { TypewriterText } from "./JourneyTimeline/TypewriterText";
+import { AlertCircle, Bot, ChevronRight, Clock, Eye, Terminal, User, Zap } from "lucide-react";
+import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
+import { useVSCode } from "../../hooks/useVSCode";
+import { useUIStore } from "../../stores/uiStore";
 import {
     extractTodosFromInput,
     formatDuration,
@@ -9,9 +13,6 @@ import {
     looksLikeMarkdown,
 } from "../../utils";
 import type { Message as MessageType } from "../App";
-import { MessageRole, ToolExecutionStatus, ToolName } from "../../../shared/constants";
-import { User, Bot, Terminal, AlertCircle, Clock, ChevronRight, Zap, Eye } from "lucide-react";
-import { useVSCode } from "../../hooks/useVSCode";
 
 /** Terminal statuses that indicate tool execution is no longer in progress */
 const TERMINAL_STATUSES: ToolExecutionStatus[] = [
@@ -38,6 +39,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     const isAssistant = message.role === MessageRole.Assistant;
     const isToolUse = isTool && message.messageType === "tool_use";
     const isToolResult = isTool && message.messageType === "tool_result";
+    const userLabel = useUIStore((state) => state.userLabel);
 
     const toggleCollapsed = useCallback(() => {
         setIsCollapsed((prev) => !prev);
@@ -46,7 +48,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
     const getRoleLabel = () => {
         switch (message.role) {
             case MessageRole.User:
-                return "You";
+                return userLabel || "You";
             case MessageRole.Assistant:
                 return "CANN-ASSIST";
             case MessageRole.Tool:

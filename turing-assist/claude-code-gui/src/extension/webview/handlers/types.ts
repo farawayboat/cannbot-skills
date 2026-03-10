@@ -10,9 +10,9 @@
 import * as vscode from "vscode";
 import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
-import { PermissionService } from "../../services/PermissionService";
 import { MCPService } from "../../services/MCPService";
 import { OpenCodeService } from "../../services/OpenCodeService";
+import { PermissionService } from "../../services/PermissionService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
 
 // ============================================================================
@@ -111,3 +111,23 @@ export type MessageHandler = (
  * Map of message types to their handlers
  */
 export type MessageHandlerMap = Record<string, MessageHandler>;
+
+/**
+ * 登录检查装饰器
+ * 在需要登录的操作前检查登录状态，如果未登录则跳转到登录页
+ * @param handler 原始处理器
+ * @returns 包装后的处理器
+ */
+export function requireLogin(handler: MessageHandler): MessageHandler {
+    return async (message: WebviewMessage, context: MessageHandlerContext) => {
+        const isLoggedIn = await context.claudeService.checkCannAssistLoginStatus();
+        if (!isLoggedIn) {
+            console.log("[RequireLogin] User not logged in, redirecting to login page");
+            await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            vscode.window.showInformationMessage("请先登录 CANN-ASSIST 才能使用此功能");
+            return;
+        }
+        return handler(message, context);
+    };
+}

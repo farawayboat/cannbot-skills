@@ -1,25 +1,25 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Note: Using 'any' for message handling where types are dynamic from webview/CLI
 
-import * as vscode from "vscode";
 import * as crypto from "crypto";
+import * as vscode from "vscode";
 import { ClaudeService } from "../services/ClaudeService";
-import { ConversationService, ConversationMessage } from "../services/ConversationService";
-import { PermissionService } from "../services/PermissionService";
+import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
 import { OpenCodeService } from "../services/OpenCodeService";
+import { PermissionService } from "../services/PermissionService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
-import { getHtml } from "./html";
+import type { ClaudeMessage } from "../../shared/types";
+import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
 import {
     handleWebviewMessage,
     type MessageHandlerContext,
     type PanelState,
     type WebviewMessage,
 } from "./handlers";
+import { getHtml } from "./html";
 import { SessionStateManager } from "./SessionStateManager";
 import { SettingsManager } from "./SettingsManager";
-import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
-import type { ClaudeMessage } from "../../shared/types";
 
 /**
  * Provides the main chat panel functionality
@@ -694,20 +694,35 @@ export class PanelProvider {
         this._conversationService.addMessage(message);
     }
 
+    private async _sendUserLabel(): Promise<void> {
+        try {
+            const sessionInfo = await vscode.commands.executeCommand("cann-assist.getSessionInfo") as any;
+            if (sessionInfo?.account?.label) {
+                this._postMessage({
+                    type: "accountInfo",
+                    account: {
+                        subscriptionType: this._stateManager.subscriptionType,
+                        label: sessionInfo.account.label,
+                    },
+                });
+                console.log("[PanelProvider] User label sent:", sessionInfo.account.label);
+            } else {
+                console.log("[PanelProvider] No user label found in sessionInfo:", sessionInfo);
+            }
+        } catch (e) {
+            console.warn("[PanelProvider] Failed to get user label:", e);
+        }
+    }
+
     private _sendReadyMessage(): void {
         this._postMessage({
             type: "setProcessing",
             isProcessing: this._stateManager.isProcessing,
         });
 
-        if (this._stateManager.subscriptionType) {
-            this._postMessage({
-                type: "accountInfo",
-                account: { subscriptionType: this._stateManager.subscriptionType },
-            });
-        }
-
         this._sendCurrentSettings();
+        // 延迟获取用户标签，确保 cann-assist 扩展已初始化
+        setTimeout(() => this._sendUserLabel(), 1000);
         // this._sendUsageData();  // 禁用 API 速率限制功能
     }
 

@@ -7,12 +7,13 @@
  * @module webview/handlers/messageHandlers
  */
 
-import * as vscode from "vscode";
-import * as path from "path";
 import * as crypto from "crypto";
-import type { WebviewMessage, MessageHandlerContext, MessageHandlerMap } from "./types";
+import * as path from "path";
+import * as vscode from "vscode";
 import { FileMentionService } from "../../services/FileMentionService";
 import { opencodeMessageHandlers } from "./opencodeHandlers";
+import type { MessageHandlerContext, MessageHandlerMap, WebviewMessage } from "./types";
+import { requireLogin } from "./types";
 
 // ============================================================================
 // Session Handlers
@@ -27,7 +28,6 @@ const handleSendMessage = async (
         console.log("[MessageHandler] Empty message, returning");
         return;
     }
-
     const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
     const cwd = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
 
@@ -753,17 +753,17 @@ const handleFileContentRequest = async (
  */
 export const messageHandlers: MessageHandlerMap = {
     // Session handlers
-    sendMessage: handleSendMessage,
-    startSession: handleNewSession,
-    newSession: handleNewSession,
+    sendMessage: requireLogin(handleSendMessage),
+    startSession: requireLogin(handleNewSession),
+    newSession: requireLogin(handleNewSession),
     endSession: handleStopGeneration,
     stopGeneration: handleStopGeneration,
     stopRequest: handleStopGeneration,
-    clearConversation: handleClearConversation,
+    clearConversation: requireLogin(handleClearConversation),
 
     // Conversation handlers
-    getConversationList: handleGetConversationList,
-    loadConversation: handleLoadConversation,
+    getConversationList: requireLogin(handleGetConversationList),
+    loadConversation: requireLogin(handleLoadConversation),
     deleteConversation: handleDeleteConversation,
 
     // New conversation API handlers for unified storage

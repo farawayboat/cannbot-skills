@@ -7,12 +7,8 @@
  */
 
 import * as vscode from "vscode";
-import type { WebviewMessage, MessageHandlerContext } from "./types";
-import {
-    OpenCodeMessage,
-    OpenCodePartType,
-    OpenCodeSessionStatus,
-} from "../../../shared/types/session";
+import type { MessageHandlerContext, WebviewMessage } from "./types";
+import { requireLogin } from "./types";
 
 // ============================================================================
 // OpenCode Message Handlers
@@ -890,17 +886,17 @@ const handleOpenCodeAddMcp = async (
     }
 };
 
-export const opencodeMessageHandlers = {
+export const opencodeMessageHandlers: Record<string, any> = {
     // OpenCode 特定处理器
-    "opencode.sendMessage": handleOpenCodeSendMessage,
-    "opencode.createSession": handleOpenCodeCreateSession,
+    "opencode.sendMessage": requireLogin(handleOpenCodeSendMessage),
+    "opencode.createSession": requireLogin(handleOpenCodeCreateSession),
     "opencode.stopSession": handleOpenCodeStopSession,
     "opencode.stopGeneration": handleOpenCodeStopGeneration,
     "opencode.respondPermission": handleOpenCodeRespondPermission,
     "opencode.respondQuestion": handleOpenCodeRespondQuestion,
     "opencode.answerToolQuestion": handleOpenCodeAnswerToolQuestion,
     "opencode.connect": handleOpenCodeConnect,
-    "opencode.connectAndCreateSession": handleOpenCodeConnectAndCreateSession,
+    "opencode.connectAndCreateSession": requireLogin(handleOpenCodeConnectAndCreateSession),
     "opencode.getConnectionStatus": handleOpenCodeGetConnectionStatus,
     "opencode.getProviders": handleOpenCodeGetProviders,
     "opencode.getConfig": handleOpenCodeGetConfig,

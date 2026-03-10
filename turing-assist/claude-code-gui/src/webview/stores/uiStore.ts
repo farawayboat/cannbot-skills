@@ -8,8 +8,8 @@
  */
 
 import { create } from "zustand";
-import { idGenerators } from "../../shared/utils";
 import { NOTIFICATION_CONFIG } from "../../shared/constants";
+import { idGenerators } from "../../shared/utils";
 
 // ============================================================================
 // Types
@@ -106,6 +106,8 @@ export interface UIState {
     isFullscreen: boolean;
     /** Current layout breakpoint */
     breakpoint: "xs" | "sm" | "md" | "lg" | "xl";
+    /** User label (display name from account) */
+    userLabel: string | null;
 }
 
 /**
@@ -148,6 +150,8 @@ export interface UIActions {
     showWarning: (title: string, message?: string) => void;
     /** Show error notification */
     showError: (title: string, message?: string) => void;
+    /** Set user label */
+    setUserLabel: (label: string | null) => void;
 }
 
 export type UIStore = UIState & UIActions;
@@ -169,6 +173,7 @@ const initialState: UIState = {
     inputFocused: false,
     isFullscreen: false,
     breakpoint: "lg",
+    userLabel: null,
 };
 
 // ============================================================================
@@ -293,6 +298,8 @@ export const useUIStore = create<UIStore>((set, get) => ({
             timeout: NOTIFICATION_CONFIG.ERROR_TIMEOUT,
         });
     },
+
+    setUserLabel: (label) => set({ userLabel: label }),
 }));
 
 // ============================================================================
