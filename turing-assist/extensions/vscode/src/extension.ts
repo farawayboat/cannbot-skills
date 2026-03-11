@@ -215,6 +215,9 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
       if (claudeModule.activate) {
         await claudeModule.activate(context);
         console.log("Claude Code GUI extension activated successfully");
+        
+        // Claude Code GUI的侧边栏视图将在其自己的扩展中注册
+        console.log("Claude Code GUI extension activated successfully");
       }
     }
   } catch (error) {
@@ -322,6 +325,28 @@ export async function activate(context: vscode.ExtensionContext) {
       await agentManager.showQuickPick();
     })
   );
+
+  // 注册代理状态栏项目
+  const agentStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
+  agentStatusBar.text = "$(sync) AI Assistant";
+  agentStatusBar.tooltip = "点击切换AI助手";
+  agentStatusBar.command = "cann-assist.switchGUI";
+  agentStatusBar.show();
+  context.subscriptions.push(agentStatusBar);
+
+  // 监听代理切换事件，更新状态栏
+  agentManager.onDidChangeAgent((agentId) => {
+    const agent = agentManager.getAgentById(agentId);
+    if (agent) {
+      agentStatusBar.text = `$(sync) ${agent.name}`;
+      agentStatusBar.tooltip = `当前AI助手: ${agent.name} (点击切换)`;
+    }
+  });
+
+  // 初始化时设置当前代理状态
+  const currentAgent = agentManager.getActiveAgent();
+  agentStatusBar.text = `$(sync) ${currentAgent.name}`;
+  agentStatusBar.tooltip = `当前AI助手: ${currentAgent.name} (点击切换)`;
   
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);

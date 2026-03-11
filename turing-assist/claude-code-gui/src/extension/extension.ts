@@ -107,6 +107,21 @@ export function activate(context: vscode.ExtensionContext): void {
         },
     );
 
+    // Register command to focus sidebar chat view
+    const focusSidebarCommand = vscode.commands.registerCommand(
+        'claude-code-gui.focusSidebar',
+        () => {
+            console.log("Claude Code GUI focus sidebar command executed!");
+            // 确保侧边栏是打开的
+            vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
+            // 延迟一点时间让视图完全加载
+            setTimeout(() => {
+                // 尝试执行focusSidebar命令来激活Claude Code视图
+                vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
+            }, 500);
+        }
+    );
+
     // Register command to load a specific conversation
     const loadConversationCommand = vscode.commands.registerCommand(
         COMMAND_IDS.LOAD_CONVERSATION,
@@ -129,6 +144,11 @@ export function activate(context: vscode.ExtensionContext): void {
     const webviewProviderRegistration = vscode.window.registerWebviewViewProvider(
         VIEW_IDS.CHAT_VIEW,
         webviewProvider,
+        {
+            webviewOptions: {
+                retainContextWhenHidden: true // 保持上下文，提高切换性能
+            }
+        }
     );
 
     // Register custom content provider for read-only diff views
@@ -151,6 +171,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // Register all disposables
     context.subscriptions.push(
         openChatCommand,
+        focusSidebarCommand,
         loadConversationCommand,
         newSessionCommand,
         stopRequestCommand,

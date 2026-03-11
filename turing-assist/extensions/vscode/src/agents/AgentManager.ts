@@ -42,10 +42,11 @@ export class AgentManager {
     {
       id: "claude-code",
       name: "Claude Code",
-      icon: "$(code)",
+      icon: "$(comment-discussion)",
       description: "Modern AI-Powered GUI Interface for Claude Code",
       commands: [
-        "claude-code-gui.openChat"
+        "claude-code-gui.openChat",
+        "claude-code-gui.focusSidebar"
       ]
     }
   ];
@@ -122,8 +123,13 @@ export class AgentManager {
     }
 
     try {
+      console.log(`[AgentManager] 开始切换到代理: ${agentId}`);
+      
       // 隐藏当前代理的视图
       await this.hideCurrentAgent();
+      
+      // 添加短暂延迟，确保视图完全隐藏
+      await new Promise(resolve => setTimeout(resolve, 300));
 
       // 切换代理
       this.activeAgent = agentId;
@@ -136,7 +142,7 @@ export class AgentManager {
       await this.showAgent(agentId);
       
       // 等待GUI完全加载
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      await new Promise(resolve => setTimeout(resolve, 800));
       
       // 创建新会话
       await this.createNewSessionForAgent(agentId);
@@ -144,10 +150,11 @@ export class AgentManager {
       // 触发事件
       this._onDidChangeAgent.fire(agentId);
 
-      console.log(`Successfully switched to agent: ${agentId}`);
+      console.log(`[AgentManager] 成功切换到代理: ${agentId}`);
       return true;
     } catch (error) {
-      console.error(`Failed to switch to agent ${agentId}:`, error);
+      console.error(`[AgentManager] 切换到代理 ${agentId} 失败:`, error);
+      vscode.window.showErrorMessage(`切换到 ${this.agents.get(agentId)?.name} 失败: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     }
   }
@@ -158,17 +165,38 @@ export class AgentManager {
   private async createNewSessionForAgent(agentId: string): Promise<void> {
     try {
       if (agentId === "cann-assist") {
+        // 确保CANN-ASSIST视图是激活的
         await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
         await new Promise(resolve => setTimeout(resolve, 500));
-        await vscode.commands.executeCommand("cann-assist.newSession");
+        
+        // 尝试创建新会话
+        try {
+          await vscode.commands.executeCommand("cann-assist.newSession");
+        } catch (error) {
+          console.warn("[AgentManager] CANN-ASSIST newSession命令失败:", error);
+          // 如果命令失败，记录错误但不中断流程
+        }
+        
       } else if (agentId === "claude-code") {
-        // 使用正确的命令打开Claude Code GUI
-        await vscode.commands.executeCommand("claude-code-gui.openChat");
-        await new Promise(resolve => setTimeout(resolve, 500));
-        await vscode.commands.executeCommand("claude-code-gui.newSession");
+        // 确保Claude Code视图是激活的
+        try {
+          await vscode.commands.executeCommand("claude-code-gui.focusSidebar");
+          await new Promise(resolve => setTimeout(resolve, 500));
+          
+          // 尝试创建新会话
+          await vscode.commands.executeCommand("claude-code-gui.newSession");
+        } catch (error) {
+          console.warn("[AgentManager] Claude Code newSession命令失败，尝试openChat:", error);
+          await vscode.commands.executeCommand("claude-code-gui.openChat");
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          await vscode.commands.executeCommand("claude-code-gui.newSession");
+        }
       }
+      
+      console.log(`[AgentManager] 成功为代理 ${agentId} 创建新会话`);
+      
     } catch (error) {
-      console.error(`Failed to create new session for agent ${agentId}:`, error);
+      console.error(`[AgentManager] 为代理 ${agentId} 创建新会话失败:`, error);
       vscode.window.showErrorMessage(`创建新会话失败: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -199,12 +227,16 @@ export class AgentManager {
     } else if (agentId === "claude-code") {
       // 显示Claude Code GUI
       console.log("[AgentManager] 显示Claude Code GUI");
+      
+      // 首先确保侧边栏是打开的
+      await vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
+      
+      // 然后尝试激活Claude Code视图
       try {
-        // 直接使用openChat命令
-        await vscode.commands.executeCommand("claude-code-gui.openChat");
+        await vscode.commands.executeCommand("claude-code-gui.focusSidebar");
       } catch (error) {
-        console.error("[AgentManager] Claude Code命令执行失败:", error);
-        vscode.window.showWarningMessage("无法打开Claude Code GUI");
+        console.warn("[AgentManager] Claude Code focusSidebar命令失败，尝试openChat:", error);
+        await vscode.commands.executeCommand("claude-code-gui.openChat");
       }
     }
 
@@ -226,21 +258,25 @@ export class AgentManager {
     const items = agents.map(agent => ({
       label: `${agent.icon} ${agent.name}`,
       description: agent.description,
-      detail: agent.id === currentAgent.id ? "Currently active" : undefined,
+      detail: agent.id === currentAgent.id ? "当前激活 (点击创建新会话)" : "点击切换到该AI助手",
       id: agent.id
     }));
 
     const selected = await vscode.window.showQuickPick(items, {
-      placeHolder: "Select an AI agent",
-      title: "Switch AI Agent"
+      placeHolder: "选择AI助手 (当前: " + currentAgent.name + ")",
+      title: "切换AI助手"
     });
 
     if (selected) {
       if (selected.id !== currentAgent.id) {
-        await this.switchAgent(selected.id);
+        const success = await this.switchAgent(selected.id);
+        if (success) {
+          vscode.window.showInformationMessage(`已切换到 ${selected.label}`);
+        }
       } else {
         // 如果选择的是当前agent，直接创建新会话
         await this.createNewSessionForAgent(selected.id);
+        vscode.window.showInformationMessage(`已为 ${selected.label} 创建新会话`);
       }
     }
   }

@@ -397,6 +397,30 @@ export class PanelProvider {
     }
 
     /**
+     * Show the panel in sidebar view
+     */
+    public showInSidebar(): void {
+        // 尝试通过命令激活侧边栏视图
+        try {
+            vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
+            vscode.commands.executeCommand('claude-code-gui.focusSidebar');
+        } catch (error) {
+            console.warn("[PanelProvider] 侧边栏视图激活失败，尝试创建面板", error);
+            this.show(vscode.ViewColumn.Beside);
+        }
+    }
+
+    /**
+     * Hide the panel
+     */
+    public hidePanel(): void {
+        if (this._panel) {
+            this._panel.dispose();
+            this._panel = undefined;
+        }
+    }
+
+    /**
      * Show the chat in a sidebar webview
      */
     public showInWebview(webview: vscode.Webview, webviewView?: vscode.WebviewView): void {

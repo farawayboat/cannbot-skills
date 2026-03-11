@@ -497,6 +497,11 @@
         "category": "CANN-ASSIST"
       },
       {
+        "command": "claude-code-gui.focusSidebar",
+        "title": "Focus Claude Code Sidebar",
+        "category": "Claude Code GUI"
+      },
+      {
         "command": "cann-assist.debugTerminal",
         "category": "CANN-ASSIST",
         "title": "Debug Terminal",
@@ -916,6 +921,13 @@
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible"
+        },
+        {
+          "type": "webview",
+          "id": "claude-code-gui.chatView",
+          "name": "Claude Code",
+          "icon": "media/claude-icon.svg",
+          "visibility": "collapsed"
         }
       ]
     },
