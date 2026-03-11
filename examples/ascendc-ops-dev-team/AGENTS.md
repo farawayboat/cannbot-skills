@@ -178,10 +178,10 @@ graph TB
 
 **进入条件**：用户发起开发请求
 
-**Subagent**：`general` - [详细调用参数](references/task-prompts.md#11-开发准备)
+**Subagent**：`general` - [**必读**详细调用参数](references/task-prompts.md#11-开发准备)
 
 **Checklist**：
-- [ ] 开发日志已创建并记录需求
+- [ ] 开发日志`docs/{算子名称}_DEVELOPMENT_LOG.md`已创建并记录需求
 
 ## 1.2 需求分析
 
@@ -198,7 +198,7 @@ graph TB
 
 **进入条件**：CP1 用户确认通过
 
-**Subagent**：`ascendc-ops-designer` - [详细调用参数](references/task-prompts.md#13-方案设计)
+**Subagent**：`ascendc-ops-architect` (scene: design) - [详细调用参数](references/task-prompts.md#13-方案设计)
 
 **Checklist**：
 - [ ] 详细设计文档已生成
@@ -207,7 +207,7 @@ graph TB
 
 **进入条件**：1.3 方案设计完成
 
-**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#14-测试设计)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#14-测试设计)
 
 **Checklist**：
 - [ ] 测试设计文档已生成
@@ -249,7 +249,7 @@ graph TB
 
 **进入条件**：2.1 初始化完成
 
-**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
 
 **每个迭代交付物**：
 - 迭代一：基础shape、核心dtype用例
@@ -274,7 +274,7 @@ graph TB
 
 **触发条件**：汇合验证完成
 
-**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
 **Checklist**：
 - [ ] ST测试用例完整性核实
@@ -289,7 +289,7 @@ graph TB
 
 **进入条件**：迭代二 验证通过
 
-**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
 **Checklist**：
 - [ ] 精度验收通过

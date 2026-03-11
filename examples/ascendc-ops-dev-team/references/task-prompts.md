@@ -38,6 +38,8 @@ Task 调用参数：
   "description": "需求分析",
   "subagent_type": "ascendc-ops-architect",
   "prompt": "
+scene: requirement-analysis
+
 执行需求分析任务。
 
 【输入】
@@ -59,8 +61,10 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "方案设计",
-  "subagent_type": "ascendc-ops-designer",
+  "subagent_type": "ascendc-ops-architect",
   "prompt": "
+scene: design
+
 执行方案设计任务。
 
 【输入】
@@ -82,7 +86,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "测试设计",
-  "subagent_type": "ascendc-ops-test-engineer",
+  "subagent_type": "ascendc-ops-tester",
   "prompt": "
 scene: test-design
 
@@ -167,7 +171,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} ST测试工程开发",
-  "subagent_type": "ascendc-ops-test-engineer",
+  "subagent_type": "ascendc-ops-tester",
   "prompt": "
 scene: test-development
 
@@ -218,7 +222,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} 测试工程师验收",
-  "subagent_type": "ascendc-ops-test-engineer",
+  "subagent_type": "ascendc-ops-tester",
   "prompt": "
 scene: test-execution
 
@@ -247,7 +251,7 @@ scene: test-execution
 Task 调用参数：
 {
   "description": "最终精度验收",
-  "subagent_type": "ascendc-ops-test-engineer",
+  "subagent_type": "ascendc-ops-tester",
   "prompt": "
 scene: test-execution
 

@@ -1,5 +1,5 @@
 ---
-name: ascendc-ops-test-engineer
+name: ascendc-ops-tester
 description: Ascend C 算子测试工程师，支持测试设计、测试工程开发和测试执行三种场景。测试设计场景生成测试用例；测试工程开发场景开发 ST 测试工程；测试执行场景执行测试并验收。
 mode: subagent
 skills:

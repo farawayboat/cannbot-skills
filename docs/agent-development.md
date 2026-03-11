@@ -41,4 +41,4 @@ skills:
 
 查看 `agents/` 目录下的 Agent 实现：
 - `ascendc-ops-developer` - 算子开发工程师
-- `ascendc-ops-test-engineer` - 算子测试工程师
+- `ascendc-ops-tester` - 算子测试工程师
