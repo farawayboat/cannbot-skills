@@ -1,4 +1,5 @@
 ---
+name: ascendc-ops-designer
 description: Ascend C 算子设计师，制定算子实现的技术方案和架构设计，输出详细设计文档。触发条件：需求分析完成后进入设计阶段、需要选择 Kernel 模板和评估难度、需要制定 Tiling 策略或 API 映射方案。
 mode: subagent
 skills:

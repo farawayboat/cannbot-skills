@@ -7,7 +7,7 @@ permission:
 skills:
   - ascendc-coding-standards
 coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/03_resource_management.md
-report_template: ~/.config/opencode/agents/ascendc-operator-code-reviewer/style/code_review_summary_style.txt
+report_template: ~/.config/opencode/agents/ascendc-ops-reviewer/style/code_review_summary_style.txt
 ---
 
 # Ascend C Code Reviewer Agent - 资源管理

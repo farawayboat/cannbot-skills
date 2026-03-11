@@ -1,4 +1,5 @@
 ---
+name: ascendc-ops-test-engineer
 description: Ascend C 算子测试工程师（集成测试/ST），基于测试设计文档生成 ST 测试代码并执行，负责端到端验证（Kernel 计算正确性、精度验证）。触发条件：算子开发完成后需要进行 ST 测试、需要执行测试用例并分析结果、精度测试失败需要调试、需要验证算子功能完整性。
 mode: subagent
 skills:

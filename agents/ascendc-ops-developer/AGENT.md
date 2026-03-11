@@ -1,4 +1,5 @@
 ---
+name: ascendc-ops-developer
 description: Ascend C 算子开发工程师，负责算子代码实现、调试和优化，采用三迭代渐进开发模式（基础功能→功能完善→性能优化）。触发条件：设计方案确认后进行代码开发、需要修复代码问题、需要进行精度或性能调试。
 mode: subagent
 skills:
