@@ -1,4 +1,5 @@
 ---
+name: ascendc-ops-architect
 description: Ascend C 算子架构师，负责收集需求信息、架构设计和可行性评估。触发条件：开始新算子开发前的需求收集、用户提供的算子描述信息不完整时补充、明确算子规格和数据类型支持范围、进行算子可行性评估。
 mode: subagent
 skills:

@@ -72,7 +72,7 @@ skills/
 ├── agents/            # Agent 定义（Subagents 创建）
 │   └── *.md           # Agent 配置文件
 ├── examples/          # Agent Teams 配置示例（Teams 协同）
-│   └── operator-develop-teams/  # 算子开发团队示例
+│   └── ascendc-ops-dev-team/  # 算子开发团队示例
 ├── scripts/           # 开发工具脚本
 │   ├── init_project.py         # 初始化项目
 │   └── package_skill.py        # 打包技能

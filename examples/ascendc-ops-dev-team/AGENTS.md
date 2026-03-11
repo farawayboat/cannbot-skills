@@ -187,7 +187,7 @@ graph TB
 
 **进入条件**：1.1 开发准备 Checklist 完成
 
-**Subagent**：`ascendc-operator-architect/AGENT` - [详细调用参数](references/task-prompts.md#12-需求分析)
+**Subagent**：`ascendc-ops-architect` - [详细调用参数](references/task-prompts.md#12-需求分析)
 
 **Checklist**：
 - [ ] 需求分析文档已生成
@@ -198,7 +198,7 @@ graph TB
 
 **进入条件**：CP1 用户确认通过
 
-**Subagent**：`ascendc-operator-designer/AGENT` - [详细调用参数](references/task-prompts.md#13-方案设计)
+**Subagent**：`ascendc-ops-designer` - [详细调用参数](references/task-prompts.md#13-方案设计)
 
 **Checklist**：
 - [ ] 详细设计文档已生成
@@ -207,7 +207,7 @@ graph TB
 
 **进入条件**：1.3 方案设计完成
 
-**Subagent**：`ascendc-operator-test-architect/AGENT` - [详细调用参数](references/task-prompts.md#14-测试设计)
+**Subagent**：`ascendc-ops-test-architect` - [详细调用参数](references/task-prompts.md#14-测试设计)
 
 **Checklist**：
 - [ ] 测试设计文档已生成
@@ -223,7 +223,7 @@ graph TB
 
 **进入条件**：CP2 用户确认通过
 
-**Subagent**：`ascendc-operator-developer/AGENT` - [详细调用参数](references/task-prompts.md#21-初始化算子目录)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#21-初始化算子目录)
 
 **Checklist**：
 - [ ] 算子目录结构已创建
@@ -236,7 +236,7 @@ graph TB
 
 **进入条件**：2.1 初始化完成
 
-**Subagent**：`ascendc-operator-developer/AGENT` - [详细调用参数](references/task-prompts.md#轨道a算子代码开发)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a算子代码开发)
 
 **每个迭代验收标准**：
 - 迭代一：UT通过 + ST基础用例通过（真实NPU）
@@ -249,7 +249,7 @@ graph TB
 
 **进入条件**：2.1 初始化完成
 
-**Subagent**：`ascendc-operator-test-engineer/AGENT` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
+**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
 
 **每个迭代交付物**：
 - 迭代一：基础shape、核心dtype用例
@@ -262,7 +262,7 @@ graph TB
 
 **触发条件**：轨道A和轨道B的 subagent 均完成
 
-**Subagent**：`ascendc-operator-developer/AGENT` - [详细调用参数](references/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
 **Checklist**：
 - [ ] UT验证通过
@@ -274,7 +274,7 @@ graph TB
 
 **触发条件**：汇合验证完成
 
-**Subagent**：`ascendc-operator-test-engineer/AGENT` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
 **Checklist**：
 - [ ] ST测试用例完整性核实
@@ -289,7 +289,7 @@ graph TB
 
 **进入条件**：迭代二 验证通过
 
-**Subagent**：`ascendc-operator-test-engineer/AGENT` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
+**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
 **Checklist**：
 - [ ] 精度验收通过
@@ -300,7 +300,7 @@ graph TB
 
 **进入条件**：3.1 精度验收通过，且需求文档包含性能指标
 
-**Subagent**：`ascendc-operator-developer/AGENT` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
 
 **Checklist**：
 - [ ] 性能验收通过
@@ -313,7 +313,7 @@ graph TB
 
 **进入条件**：阶段三验收通过
 
-**Subagent**：`ascendc-operator-code-reviewer/AGENT` - [详细调用参数](references/task-prompts.md#41-代码检视)
+**Subagent**：`ascendc-ops-reviewer` - [详细调用参数](references/task-prompts.md#41-代码检视)
 
 **Checklist**：
 - [ ] 代码检视完成

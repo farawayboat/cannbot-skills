@@ -36,7 +36,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "需求分析",
-  "subagent_type": "ascendc-operator-architect/AGENT",
+  "subagent_type": "ascendc-ops-architect",
   "prompt": "
 执行需求分析任务。
 
@@ -59,7 +59,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "方案设计",
-  "subagent_type": "ascendc-operator-designer/AGENT",
+  "subagent_type": "ascendc-ops-designer",
   "prompt": "
 执行方案设计任务。
 
@@ -82,7 +82,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "测试设计",
-  "subagent_type": "ascendc-operator-test-architect/AGENT",
+  "subagent_type": "ascendc-ops-test-architect",
   "prompt": "
 执行测试设计任务。
 
@@ -109,7 +109,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "初始化算子目录",
-  "subagent_type": "ascendc-operator-developer/AGENT",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
 执行算子目录初始化和迭代规划任务。
 
@@ -138,7 +138,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} 算子开发",
-  "subagent_type": "ascendc-operator-developer/AGENT",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
 执行 迭代 {N} 算子代码开发任务。
 
@@ -164,7 +164,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} ST用例开发",
-  "subagent_type": "ascendc-operator-test-engineer/AGENT",
+  "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
 执行 迭代 {N} ST用例开发任务。
 
@@ -189,7 +189,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} 汇合验证",
-  "subagent_type": "ascendc-operator-developer/AGENT",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
 执行 迭代 {N} 汇合验证（联合调试）任务。
 
@@ -212,7 +212,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "迭代 {N} 测试工程师验收",
-  "subagent_type": "ascendc-operator-test-engineer/AGENT",
+  "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
 执行 迭代 {N} 测试工程师验收任务。
 
@@ -239,7 +239,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "最终精度验收",
-  "subagent_type": "ascendc-operator-test-engineer/AGENT",
+  "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
 执行最终精度验收任务。
 
@@ -261,7 +261,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "性能达标验收",
-  "subagent_type": "ascendc-operator-developer/AGENT",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
 执行性能达标验收任务。
 
@@ -284,7 +284,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "代码检视",
-  "subagent_type": "ascendc-operator-code-reviewer/AGENT",
+  "subagent_type": "ascendc-ops-reviewer",
   "prompt": "
 执行代码检视任务。
 
