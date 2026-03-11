@@ -17,9 +17,10 @@
 
 | 层级 | 支持 | 说明 |
 |------|------|------|
-| op_api | ✓ / ✗ | |
 | op_host | ✓ / ✗ | AICPU算子可能没有 |
+| op_api | ✓ / ✗ | |
 | op_kernel | ✓ AscendC / ✓ AICPU / ✗ | |
+| op_graph | ✓ / ✗ | 部分仓库支持 |
 
 ---
 
@@ -69,62 +70,32 @@
 
 ## 覆盖率统计（单算子）
 
-**第一步：判断覆盖率类型**
-```bash
-cd <repo>/build/tests/ut/cov_report/cpp_utest
-lcov --list ops.info_filtered | head -50
-```
-
-覆盖率类型：`全局覆盖率` / `单算子覆盖率`
-
-**第二步：如为全局覆盖率，提取单算子覆盖率**
-```bash
-lcov --extract ops.info_filtered \
-    "*/<category>/<op>/op_api/*" \
-    "*/<category>/<op>/op_host/*" \
-    "*/<category>/<op>/op_kernel/*" \
-    -o /tmp/<op>_cov.info
-
-lcov --summary /tmp/<op>_cov.info
-```
+覆盖率类型：`全局覆盖率` / `单算子覆盖率`（判断方法和提取命令见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)）
 
 | 覆盖率类型 | 值 | 目标 | 状态 |
 |------------|-----|------|------|
-| 行覆盖率 | xx% | ≥80% | ✓/✗ |
-| 函数覆盖率 | xx% | ≥80% | ✓/✗ |
-| 分支覆盖率 | xx% | ≥80% | ✓/✗ |
+| 行覆盖率 | xx% | ≥80%（必需） | ✓/✗ |
+| 函数覆盖率 | xx% | ≥80%（必需） | ✓/✗ |
+| 分支覆盖率 | xx% | ≥80%（推荐） | ✓/✗ |
 
 ---
 
 ## 遇到的问题及解决方案
 
-### 问题1：`<错误信息>`
-
-**原因**：`<问题原因>`
-
-**解决方案**：`<修复方法>`
-
-### 问题2：`<错误信息>`
-
-**原因**：`<问题原因>`
-
-**解决方案**：`<修复方法>`
+| 问题 | 原因 | 解决方案 |
+|------|------|----------|
+| `<错误信息>` | `<问题原因>` | `<修复方法>` |
 
 ---
 
 ## 编译命令记录
 
+通用编译命令见 [common-build-commands.md](../build/common-build-commands.md)，仓库特有命令见对应仓库适配器。
+
+记录实际使用的编译命令：
+
 ```bash
-# 编译UT
-bash build.sh -u --soc=<soc> --ops=<op>
-
-# 按层测试
-bash build.sh --ophost_test --soc=<soc> --ops=<op>
-bash build.sh --opapi_test --soc=<soc> --ops=<op>
-bash build.sh --opkernel_test --soc=<soc> --ops=<op>
-
-# 启用覆盖率
-bash build.sh -u --soc=<soc> --ops=<op> --cov
+<填写实际执行的命令>
 ```
 
 ---
@@ -135,8 +106,8 @@ bash build.sh -u --soc=<soc> --ops=<op> --cov
 - [ ] 所有测试用例通过
 - [ ] 已判断覆盖率类型（全局 vs 单算子）
 - [ ] 如为全局覆盖率，已提取单算子覆盖率
-- [ ] 单算子覆盖率 ≥ 80%
-- [ ] TDD流程遵循（先RED后GREEN）
+- [ ] 行覆盖率 + 函数覆盖率 ≥ 80%
+- [ ] TDD流程遵循（异常用例先行）
 - [ ] 最终报告生成完成
 
 ---

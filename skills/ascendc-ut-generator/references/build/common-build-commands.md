@@ -1,6 +1,6 @@
 # 通用编译命令参考
 
-> 本文档提供所有算子仓通用的编译命令模式，仓库特有命令见各仓库适配器
+> 以下为所有算子仓通用的编译命令模式。仓库特有命令见各仓库适配器。
 
 ---
 
@@ -81,7 +81,7 @@ bash build.sh --help pkg
 
 ## 覆盖率提取
 
-> 详细说明见 [coverage-guide.md](coverage-guide.md)
+> 详细说明见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)
 
 ---
 

@@ -49,6 +49,8 @@ ops-cv/
 
 ## UT 目录结构模式
 
+> **通用模式**（标准目录结构、CMake 模板、编译命令）见 [ut-directory-patterns.md](ut-directory-patterns.md)，以下为 ops-cv 特有模式。
+
 ### 模式一：独立多层目录（常见）
 
 ```
@@ -149,7 +151,7 @@ ops-cv/<category>/<op>/tests/ut/
 
 ## 编译命令
 
-> 通用编译命令见 [common-build-commands.md](../common-build-commands.md)，以下为 ops-cv 特有命令
+> 通用编译命令见 [common-build-commands.md](../build/common-build-commands.md)，以下为 ops-cv 特有命令
 
 ```bash
 # 编译单个算子
@@ -248,7 +250,7 @@ bash build.sh --pkg --experimental --soc=ascend910b
 
 ## 覆盖率路径
 
-> 覆盖率提取通用方法见 [coverage-guide.md](../coverage-guide.md)
+> 覆盖率提取通用方法见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)
 
 ```bash
 cd ops-cv/build/tests/ut/cov_report/cpp_utest
