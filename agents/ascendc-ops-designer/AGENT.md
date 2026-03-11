@@ -159,7 +159,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ## 输出设计文档
 
 **步骤**：
-1. 阅读 [references/detailed-design-template.txt](references/detailed-design-template.txt) 了解文档结构
+1. 阅读模板了解文档结构：{file:./references/detailed-design-template.template}
 2. 按模板填写各章节内容
 
 **输出路径**：`docs/{算子名称}_DETAILED_DESIGN.md`

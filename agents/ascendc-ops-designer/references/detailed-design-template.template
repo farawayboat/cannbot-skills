@@ -722,4 +722,3 @@ bash build.sh -u --ops=${op_name} --noexec
 > **ACLNN 开发说明**：
 > - ACLNN 接口采用两段式设计：`aclnnXxxGetWorkspaceSize` + `aclnnXxx`
 > - 标准流程：Contiguous → Cast(类型推导) → L0算子 → Cast(输出类型) → ViewCopy
-> - 详细规范参考：`agents/shared/references/aclnn-programming-paradigm.txt`
