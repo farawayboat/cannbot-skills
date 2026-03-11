@@ -2,7 +2,8 @@
 name: ascendc-subreviewer-input-validation
 description: Ascend C 算子检视专家 - 输入验证。专注于输入验证相关规范检视，包括外部输入合法性校验、缓冲区溢出防护等。
 mode: subagent
-permission: allow
+permission:
+    external_directory: allow
 skills:
   - ascendc-coding-standards
 coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/04_input_validation.md

@@ -2,7 +2,8 @@
 name: ascendc-subreviewer-numeric-operations
 description: Ascend C 算子检视专家 - 数值运算安全。专注于数值运算安全相关规范检视，包括整数溢出、回绕、除零错误等。
 mode: subagent
-permission: allow
+permission:
+    external_directory: allow
 skills:
   - ascendc-coding-standards
 coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/01_numeric_operations.md

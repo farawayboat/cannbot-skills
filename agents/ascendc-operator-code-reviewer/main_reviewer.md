@@ -1,10 +1,11 @@
 ---
-name: Ascendc-Code-Reviewer
+name: Ascendc-Reviewer
 description: Ascend C 算子检视专家。根据提供的编码规范，对算子代码（AscendC 算子）进行代码检视，生成检视报告，适用于算子代码自动生成后的自主代码检视。
 mode: primary
 tools:
     question: true
-permission: allow
+permission:
+    external_directory: allow
 skills:
     - ascendc-coding-standard
 ---
