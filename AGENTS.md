@@ -117,6 +117,7 @@ skills/
 - [ ] 定义具体的评测指标和方法
 - [ ] 建立代码质量检查流程
 - [x] 创建开发工具和脚本（init_skill.py, package_skill.py）- 已完成 init_project.py
+- [ ] 正式发布时删除各个 agent 和 skill 中的修改记录
 
 ### 低优先级
 - [ ] 完善文档和示例
