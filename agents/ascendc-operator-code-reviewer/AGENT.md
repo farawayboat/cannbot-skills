@@ -3,6 +3,8 @@ description: Ascend C 算子检视专家，根据编码规范对算子代码（A
 mode: subagent
 skills:
   - ascendc-coding-standards
+permission:
+  external_directory: allow
 ---
 
 # Operator Code Reviewer Agent

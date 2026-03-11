@@ -1,6 +1,8 @@
 ---
 description: Ascend C 算子测试架构师，负责测试点分析、用例规划和精度标准定义。输出测试设计方案（TEST_DESIGN.md、测试点分析表），包含正常场景（用于 ST 测试）和异常场景（用于 UT 测试）。触发条件：用户提到"测试设计"、"生成用例"、"测试点分析"等关键词时启动。
 mode: subagent
+permission:
+  external_directory: allow
 ---
 
 # Operator Test Architect Agent

@@ -4,6 +4,8 @@ mode: subagent
 skills:
   - ascendc-npu-arch
   - ascendc-env-check
+permission:
+  external_directory: allow
 ---
 
 # Operator Architect Agent

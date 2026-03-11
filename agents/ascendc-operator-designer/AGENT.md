@@ -4,6 +4,8 @@ mode: subagent
 skills:
   - ascendc-operator-kernel-design
   - ascendc-npu-arch
+permission:
+  external_directory: allow
 ---
 
 # Operator Designer Agent

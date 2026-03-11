@@ -2,11 +2,9 @@
 description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程（设计→开发→验证→上库）。仅适用于算子仓（ops-math/ops-nn/ops-cv/ops-transformer）开发。触发条件：进行完整的自定义算子开发、在算子仓中进行非 Kernel 直调场景开发、要求交付算子的 ACLNN 接口或图模式、继续或恢复中断的算子开发。
 mode: primary
 skills:
-  - ascendc-ut-generator
-  - ascendc-precision-debug
-  - perf-tuning
-  - cannsim
   - ascendc-docs-search
+permission:
+  external_directory: allow
 ---
 
 # Operator Developer Tool CANNBot
