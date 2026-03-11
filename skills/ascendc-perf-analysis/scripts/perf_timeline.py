@@ -339,6 +339,10 @@ def main():
         metavar="N",
         help="Show only top N units by duration (default: 7, use 0 for all)",
     )
+    parser.add_argument(
+        "-o", "--output",
+        help="Output file path (default: stdout)",
+    )
     args = parser.parse_args()
 
     cannsim_dir = os.path.abspath(args.cannsim_dir)
@@ -400,7 +404,14 @@ def main():
         f"Pipeline Timeline ({core_name})"
     )
 
-    print(output)
+    # Output
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(output)
+            f.write("\n")
+        print(f"Timeline written to: {args.output}")
+    else:
+        print(output)
 
 
 if __name__ == "__main__":
