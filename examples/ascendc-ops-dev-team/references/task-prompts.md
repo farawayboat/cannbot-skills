@@ -174,6 +174,7 @@ scene: test-development
 执行 迭代 {N} ST测试工程开发任务。
 
 【输入】
+- 需求文档（含ACLNN接口定义）：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_REQUIREMENT_ANALYSIS.md
 - 测试设计文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_TEST_DESIGN.md
 - 算子目录：{算子仓}/{子类别}/{算子名称}/
 

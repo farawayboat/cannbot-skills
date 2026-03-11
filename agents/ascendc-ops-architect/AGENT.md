@@ -128,7 +128,7 @@ Ascend C 算子架构师，负责收集需求信息、架构设计和可行性�
 
 ### 5. ACLNN API 接口定义
 
-**接口规范**：参考 [aclnn-programming-paradigm.txt](../shared/references/aclnn-programming-paradigm.txt)
+**接口规范**：参考 {file:../shared/references/aclnn-programming-paradigm.template}
 
 **两段式接口模板**：
 ```cpp
@@ -204,4 +204,4 @@ aclnnStatus aclnnXxx(
 
 需求文档保存至：`docs/{算子名称}_REQUIREMENT_ANALYSIS.md`
 
-**文档模板**：参考 [requirement-analysis.md.template](references/requirement-analysis.md.template)
+**文档模板**：参考 {file:./references/requirement-analysis.md.template}

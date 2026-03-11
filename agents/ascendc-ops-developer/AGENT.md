@@ -115,6 +115,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 4. **aclnn 适配**
    - 基础接口封装
    - 参数传递
+   - 参考：{file:../shared/references/aclnn-programming-paradigm.template}
 
 5. **UT用例开发**
    - 基础 shape、核心 dtype、Tiling 逻辑的 UT 用例
@@ -358,7 +359,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 |-----|------|------|
 | aicore_develop_guide.md | `ops-{仓}/docs/zh/develop/` | 算子仓开发指南 |
 | aicore_develop_advanced_guide.md | `ops-{仓}/docs/zh/develop/` | 高级开发指南（如存在） |
-| aclnn-programming-paradigm.txt | `../shared/references/` | ACLNN 接口编程范式 |
+| aclnn-programming-paradigm.template | `../shared/references/` | ACLNN 接口编程范式 |
 
 </details>
 

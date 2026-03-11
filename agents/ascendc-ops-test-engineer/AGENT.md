@@ -73,7 +73,7 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 ### 技术细节
 
 详细的目录结构、开发内容、完成标准、代码模板等请参考：
-- [ST 测试工程开发技术指南](references/st-test-development.md)
+{file:./references/st-test-development.md.template}
 
 ---
 
@@ -90,15 +90,14 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 ### 1. 环境准备
 
 ```bash
-# 安装算子包
-cd ${op_name}
+# 安装算子包（在 ops-{仓} 目录下执行）
 ./build_out/*.run --install-path=XXX
 ```
 
 ### 2. 执行测试
 
 ```bash
-cd ${op_name}/tests/st
+cd ops-{仓}/category/${op_name}/tests/st
 bash run.sh
 ```
 
@@ -130,6 +129,7 @@ bash run.sh
 
 ## 更新日志
 
+- 2026-03-11：使用 {file:} 语法嵌入 st-test-development.md，解决子 agent 找不到 references 文件的问题
 - 2026-03-11：按照渐进式披露原则重构场景二，将测试工程开发的技术细节拆分到 references/st-test-development.md；精简 AGENT.md 内容
 - 2026-03-11：重构场景划分，将执行相关内容移入场景三；移除直接指定的精度/性能标准；折叠代码细节；删除调试章节
 - 2026-03-10：初始版本
