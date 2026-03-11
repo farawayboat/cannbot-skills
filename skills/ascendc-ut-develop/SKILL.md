@@ -1,11 +1,11 @@
 ---
-name: ascendc-ut-generator
-description: Ascend C 算子 UT 生成与覆盖率增强，支持 ops-math/ops-nn/ops-transformer/ops-cv。**主动触发场景**：用户提及"UT"、"单元测试"、"覆盖率"、"测试用例"、"未覆盖代码"、"测试补充"、"提升覆盖率"等关键词时自动触发。当需要生成 UT、补充测试用例、提升覆盖率、分析未覆盖代码时使用。注意：ST 测试不适用。
+name: ascendc-ut-develop
+description: Ascend C 算子 UT 开发与覆盖率增强，支持 ops-math/ops-nn/ops-transformer/ops-cv。**主动触发场景**：用户提及"UT"、"单元测试"、"覆盖率"、"测试用例"、"未覆盖代码"、"测试补充"、"提升覆盖率"等关键词时自动触发。当需要生成 UT、补充测试用例、提升覆盖率、分析未覆盖代码时使用。注意：ST 测试不适用。
 ---
 
-# AscendC 算子 UT 生成器
+# AscendC 算子 UT 开发
 
-本技能提供 Ascend C 算子 UT 生成的完整工作流程，支持从零创建 UT 和覆盖率增强两种模式。
+本技能提供 Ascend C 算子 UT 开发的完整工作流程，支持从零创建 UT 和覆盖率增强两种模式。
 
 ## 核心理念
 

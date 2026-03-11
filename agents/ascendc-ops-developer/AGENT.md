@@ -4,7 +4,7 @@ description: Ascend C 算子开发工程师，负责算子代码实现、调试�
 mode: subagent
 skills:
   - ascendc-operator-kernel-design
-  - ascendc-ut-generator
+  - ascendc-ut-develop
   - ascendc-runtime-debug
   - ascendc-precision-debug
   - perf-tuning
@@ -285,7 +285,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 | 迭代二 | 每次新增功能后立即编写 UT | 增量 + 回归 |
 | 迭代三 | 每次优化后执行完整 UT 回归 | 回归测试 |
 
-**详细指南**：参考 `ascendc-ut-generator` 技能
+**详细指南**：调用 `ascendc-ut-develop` 技能
 
 ---
 
@@ -371,7 +371,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 |---------|------|------|
 | 详细设计文档（`{算子名称}_DETAILED_DESIGN.md`） | 前置 | 提供详细设计方案 |
 | ST 测试代码（`tests/st/` 目录） | 协作 | 提供 ST 测试代码 |
-| `ascendc-ut-generator` | 调用 | UT 用例设计与开发 |
+| `ascendc-ut-develop` | 调用 | UT 用例设计与开发 |
 | `ascendc-runtime-debug` | 调用 | 编译和运行时错误调试 |
 | `ascendc-precision-debug` | 调用 | 精度问题调试 |
 | `perf-tuning` | 调用 | 性能问题调优 |
