@@ -782,7 +782,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                         }`}
                         onClick={() => !disabled && onMcpAction()}
                         disabled={disabled}
-                        title={disabled ? "Not available during processing" : "MCP Tools"}
+                        title={disabled ? "Not available during processing" : "工具"}
                     >
                         <Wrench className="w-4 h-4" />
                     </button>

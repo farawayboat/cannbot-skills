@@ -7,6 +7,7 @@ import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
 import { OpenCodeService } from "../services/OpenCodeService";
+import { SkillsService, SkillConfig, SkillContent } from "../services/SkillsService";
 import { PermissionService } from "../services/PermissionService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import type { ClaudeMessage } from "../../shared/types";
@@ -35,6 +36,9 @@ export class PanelProvider {
 
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
+
+    // Skills service
+    private _skillsService: SkillsService | undefined;
 
     // Extracted managers
     private readonly _stateManager: SessionStateManager;
@@ -588,6 +592,9 @@ export class PanelProvider {
         // Dispose OpenCode service
         this._openCodeService.dispose();
 
+        // Dispose Skills service (if created)
+        // Note: SkillsService doesn't require explicit disposal
+
         // Dispose global subscriptions (service handlers)
         while (this._globalDisposables.length) {
             const disposable = this._globalDisposables.pop();
@@ -748,6 +755,11 @@ export class PanelProvider {
         // 延迟获取用户标签，确保 cann-assist 扩展已初始化
         setTimeout(() => this._sendUserLabel(), 1000);
         // this._sendUsageData();  // 禁用 API 速率限制功能
+
+        // Sync built-in skills (async, don't block initialization)
+        this._syncBuiltInSkills().catch((error) => {
+            console.error("[PanelProvider] Failed to sync built-in skills on init:", error);
+        });
     }
 
     private _sendCurrentSettings(): void {
@@ -796,6 +808,7 @@ export class PanelProvider {
             permissionService: this._permissionService,
             mcpService: this._mcpService,
             openCodeService: this._openCodeService,
+            skillsService: this._getSkillsService(),
             // usageService: this._usageService,  // 禁用 API 速率限制功能
 
             // Extension context
@@ -841,6 +854,16 @@ export class PanelProvider {
 
             // Conversation saving (for saving interrupted conversations)
             saveConversation: () => this._saveConversation(),
+
+            // Skills management
+            loadSkills: () => this._loadSkills(),
+            uploadSkill: (fileName: string, fileData: string) => this._uploadSkill(fileName, fileData),
+            toggleSkill: (id: string, enabled: boolean) => this._toggleSkill(id, enabled),
+            deleteSkill: (id: string) => this._deleteSkill(id),
+            getSkillContent: (id: string) => this._getSkillContent(id),
+            updateSkill: (id: string, name: string, description: string, content: string) =>
+                this._updateSkill(id, name, description, content),
+            resetBuiltInSkills: () => this._resetBuiltInSkills(),
         };
     }
 
@@ -1052,6 +1075,131 @@ export class PanelProvider {
             this._postMessage({
                 type: "clipboardText",
                 data: "",
+            });
+        }
+    }
+
+    // ==================== Skills Management Methods ====================
+
+    /**
+     * Get or create the SkillsService for the current workspace
+     */
+    private _getSkillsService(): SkillsService {
+        if (!this._skillsService) {
+            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+            if (workspaceFolder) {
+                this._skillsService = new SkillsService(workspaceFolder.uri.fsPath);
+            } else {
+                this._skillsService = new SkillsService(process.cwd());
+            }
+        }
+        return this._skillsService;
+    }
+
+    /**
+     * Sync built-in skills (called on webview initialization)
+     */
+    private async _syncBuiltInSkills(): Promise<void> {
+        const skillsService = this._getSkillsService();
+        try {
+            const skills = await skillsService.syncBuiltInSkills();
+            if (skills.length > 0) {
+                console.log(`[PanelProvider] Synced ${skills.length} built-in skill(s)`);
+                // Reload skills list to include newly synced skills
+                await this._loadSkills();
+            }
+        } catch (error) {
+            console.error("[PanelProvider] Failed to sync built-in skills:", error);
+        }
+    }
+
+    /**
+     * Load all skills and send to webview
+     */
+    private async _loadSkills(): Promise<void> {
+        const skillsService = this._getSkillsService();
+        const skills = await skillsService.loadSkills();
+        this._postMessage({
+            type: "skillsData",
+            skills,
+        });
+    }
+
+    /**
+     * Upload a new skill from a .zip file
+     */
+    private async _uploadSkill(fileName: string, fileData: string): Promise<SkillConfig> {
+        const skillsService = this._getSkillsService();
+        const skill = await skillsService.uploadSkill(fileName, fileData);
+        // Reload skills list after upload
+        await this._loadSkills();
+        return skill;
+    }
+
+    /**
+     * Toggle a skill's enabled state
+     */
+    private async _toggleSkill(id: string, enabled: boolean): Promise<SkillConfig> {
+        const skillsService = this._getSkillsService();
+        const skill = await skillsService.toggleSkill(id, enabled);
+        // Send updated skills list
+        await this._loadSkills();
+        return skill;
+    }
+
+    /**
+     * Delete a skill
+     */
+    private async _deleteSkill(id: string): Promise<void> {
+        const skillsService = this._getSkillsService();
+        await skillsService.deleteSkill(id);
+        // Reload skills list after deletion
+        await this._loadSkills();
+    }
+
+    /**
+     * Get content of a skill
+     */
+    private async _getSkillContent(id: string): Promise<SkillContent> {
+        const skillsService = this._getSkillsService();
+        return await skillsService.getSkillContent(id);
+    }
+
+    /**
+     * Update a skill's metadata and content
+     */
+    private async _updateSkill(
+        id: string,
+        name: string,
+        description: string,
+        content: string,
+    ): Promise<SkillConfig> {
+        const skillsService = this._getSkillsService();
+        const skill = await skillsService.updateSkill(id, name, description, content);
+        // Reload skills list after update
+        await this._loadSkills();
+        return skill;
+    }
+
+    /**
+     * Reset built-in skills to default state
+     */
+    private async _resetBuiltInSkills(): Promise<void> {
+        const skillsService = this._getSkillsService();
+        try {
+            const skills = await skillsService.resetBuiltInSkills();
+            console.log(`[PanelProvider] Reset ${skills.length} built-in skill(s)`);
+            // Reload all skills (both built-in and user-uploaded) from disk
+            await this._loadSkills();
+            this._postMessage({
+                type: "showInfo",
+                message: `内置Skills已重置 (${skills.length}个)`,
+            });
+        } catch (error) {
+            console.error("[PanelProvider] Failed to reset built-in skills:", error);
+            this._postMessage({
+                type: "skillError",
+                error: error instanceof Error ? error.message : "Failed to reset built-in skills",
             });
         }
     }

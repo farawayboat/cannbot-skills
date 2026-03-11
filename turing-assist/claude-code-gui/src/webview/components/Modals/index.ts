@@ -49,3 +49,15 @@ export type { NewSessionModeModalProps } from "./NewSessionModeModal";
 // OpenCode Connection Modal
 export { OpenCodeConnectionModal } from "./OpenCodeConnectionModal";
 export type { OpenCodeConnectionModalProps, ConnectionConfig } from "./OpenCodeConnectionModal";
+
+// Skills components
+export { SkillCard } from "./SkillCard";
+export type { SkillCardProps } from "./SkillCard";
+
+export { SkillUploadForm } from "./SkillUploadForm";
+
+export { SkillsTab } from "./SkillsTab";
+export type { SkillsTabProps } from "./SkillsTab";
+
+export { ServersTab } from "./ServersTab";
+export type { ServersTabProps } from "./ServersTab";

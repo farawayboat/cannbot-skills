@@ -1,12 +1,14 @@
 /**
  * Skill Picker Dialog
  *
- * 技能选择器对话框，通过 /skills 命令打开
+ * skills选择器对话框，通过 /skills 命令打开
  * 支持模糊搜索和键盘导航
  *
  * @module components/OpenCode/SkillPickerDialog
  */
 
+import fuzzysort from "fuzzysort";
+import { BookOpen, Search } from "lucide-react";
 import React, {
     memo,
     useCallback,
@@ -15,8 +17,8 @@ import React, {
     useRef,
     useState,
 } from "react";
-import { Search, BookOpen } from "lucide-react";
-import fuzzysort from "fuzzysort";
+import type { Skill } from "../../../shared/types/slash-commands";
+import { cn } from "../../../shared/utils/cn";
 import {
     Dialog,
     DialogContent,
@@ -24,8 +26,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from "../../ui/dialog";
-import { cn } from "../../../shared/utils/cn";
-import type { Skill } from "../../../shared/types/slash-commands";
 
 // ============================================================================
 // Types
@@ -38,11 +38,11 @@ interface SkillPickerDialogProps {
     onOpenChange: (open: boolean) => void;
     /** 工作目录 */
     directory: string | null;
-    /** 技能列表 */
+    /** skills列表 */
     skills: Skill[];
     /** 是否正在加载 */
     isLoading?: boolean;
-    /** 选择技能回调 - 插入 /skillname 到输入框 */
+    /** 选择skills回调 - 插入 /skillname 到输入框 */
     onSelect: (skillName: string) => void;
 }
 
@@ -144,9 +144,9 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                 <DialogHeader className="p-4 pb-0">
                     <DialogTitle className="flex items-center gap-2 text-base">
                         <BookOpen className="size-4" />
-                        技能
+                        skills
                     </DialogTitle>
-                    <DialogDescription>选择要使用的技能</DialogDescription>
+                    <DialogDescription>选择要使用的skills</DialogDescription>
                 </DialogHeader>
 
                 {/* 搜索输入框 */}
@@ -157,7 +157,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="搜索技能..."
+                        placeholder="搜索skills..."
                         className={cn(
                             "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 pl-9 text-sm",
                             "text-white placeholder-white/30",
@@ -166,7 +166,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                     />
                 </div>
 
-                {/* 技能列表 */}
+                {/* skills列表 */}
                 <div
                     ref={listRef}
                     className="max-h-72 overflow-y-auto px-2 py-2"
@@ -180,7 +180,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
 
                     {!isLoading && filteredSkills.length === 0 && (
                         <div className="py-8 text-center text-sm text-white/50">
-                            {search ? "未找到技能" : "暂无可用技能"}
+                            {search ? "未找到skills" : "暂无可用skills"}
                         </div>
                     )}
 

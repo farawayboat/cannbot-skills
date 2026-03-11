@@ -36,19 +36,19 @@ export interface SlashCommand {
     serverSource?: ServerCommandSource;
     /** 键盘快捷键 */
     shortcut?: string;
-    /** 特殊操作（如打开技能选择器） */
+    /** 特殊操作（如打开skills选择器） */
     action?: SlashCommandAction;
 }
 
 /**
- * 技能定义
+ * skills定义
  */
 export interface Skill {
-    /** 技能名称 */
+    /** skills名称 */
     name: string;
-    /** 技能描述 */
+    /** skills描述 */
     description: string;
-    /** 技能位置（文件路径） */
+    /** skills位置（文件路径） */
     location?: string;
 }
 
@@ -98,7 +98,7 @@ export const CLIENT_COMMANDS: SlashCommand[] = [
     },
     {
         name: "skills",
-        description: "浏览并使用技能",
+        description: "浏览并使用skills",
         source: "client",
         action: "skills",
     },

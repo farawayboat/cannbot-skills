@@ -12,6 +12,7 @@ import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
 import { MCPService } from "../../services/MCPService";
 import { OpenCodeService } from "../../services/OpenCodeService";
+import { SkillsService, SkillConfig, SkillContent } from "../../services/SkillsService";
 import { PermissionService } from "../../services/PermissionService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
 
@@ -37,6 +38,7 @@ export interface MessageHandlerContext {
     permissionService: PermissionService;
     mcpService: MCPService;
     openCodeService: OpenCodeService;
+    skillsService: SkillsService;
     // usageService?: UsageService;  // 禁用 API 速率限制功能
 
     // Extension context
@@ -79,6 +81,15 @@ export interface MessageHandlerContext {
 
     // Conversation saving (for saving interrupted conversations)
     saveConversation: () => Promise<void>;
+
+    // Skills management
+    loadSkills: () => Promise<void>;
+    uploadSkill: (fileName: string, fileData: string) => Promise<SkillConfig>;
+    toggleSkill: (id: string, enabled: boolean) => Promise<SkillConfig>;
+    deleteSkill: (id: string) => Promise<void>;
+    getSkillContent: (id: string) => Promise<SkillContent>;
+    updateSkill: (id: string, name: string, description: string, content: string) => Promise<SkillConfig>;
+    resetBuiltInSkills: () => Promise<void>;
 }
 
 /**

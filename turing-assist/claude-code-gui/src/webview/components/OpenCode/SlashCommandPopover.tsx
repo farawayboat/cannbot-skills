@@ -7,6 +7,21 @@
  * @module components/OpenCode/SlashCommandPopover
  */
 
+import fuzzysort from "fuzzysort";
+import {
+    BookOpen,
+    Code,
+    GitFork,
+    LucideIcon,
+    MessageSquare,
+    Redo2,
+    Search,
+    Settings,
+    Sparkles,
+    Terminal,
+    Undo2,
+    Wrench,
+} from "lucide-react";
 import React, {
     forwardRef,
     memo,
@@ -18,25 +33,10 @@ import React, {
     useState,
 } from "react";
 import {
-    Search,
-    Undo2,
-    Redo2,
-    Sparkles,
-    GitFork,
-    BookOpen,
-    Settings,
-    Code,
-    MessageSquare,
-    Wrench,
-    Terminal,
-    LucideIcon,
-} from "lucide-react";
-import fuzzysort from "fuzzysort";
-import { cn } from "../../../shared/utils/cn";
-import {
-    SlashCommand,
     CLIENT_COMMANDS,
+    SlashCommand,
 } from "../../../shared/types/slash-commands";
+import { cn } from "../../../shared/utils/cn";
 
 // ============================================================================
 // Types
@@ -75,7 +75,7 @@ interface SlashCommandPopoverProps {
     serverCommands?: ServerCommand[];
     /** 选择命令回调 */
     onSelect: (command: string) => void;
-    /** 打开技能选择器回调 */
+    /** 打开skills选择器回调 */
     onSkillsOpen?: () => void;
     /** 关闭回调 */
     onClose: () => void;
@@ -173,7 +173,7 @@ export const SlashCommandPopover = memo(
             const allCommands = useMemo<DisplayCommand[]>(() => {
                 const clientCmds = CLIENT_COMMANDS.map(clientCommandToDisplay);
                 const serverCmds = serverCommands
-                    .filter((c) => c.source !== "skill") // 技能通过单独的选择器访问
+                    .filter((c) => c.source !== "skill") // skills通过单独的选择器访问
                     .map(serverCommandToDisplay);
                 // 服务器命令在前，客户端命令在后
                 return [...serverCmds, ...clientCmds];
@@ -208,7 +208,7 @@ export const SlashCommandPopover = memo(
             const handleSelect = useCallback(
                 (cmd: DisplayCommand) => {
                     if (cmd.action === "skills") {
-                        // skills 命令直接打开技能选择器
+                        // skills 命令直接打开skills选择器
                         onClose();
                         onSkillsOpen?.();
                     } else {

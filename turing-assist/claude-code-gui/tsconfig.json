@@ -28,6 +28,7 @@
             "@shared/*": ["src/shared/*"],
             "@components/*": ["src/webview/components/*"],
             "@hooks/*": ["src/webview/hooks/*"],
+            "@stores/*": ["src/webview/stores/*"],
             "@utils/*": ["src/shared/utils/*"],
             "@types/*": ["src/shared/types/*"]
         },

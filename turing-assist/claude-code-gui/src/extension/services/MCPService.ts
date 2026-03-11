@@ -25,12 +25,70 @@ export interface MCPConfig {
     mcpServers: Record<string, MCPServerConfig>;
 }
 
+// ============================================================================
+// Built-in MCP Servers Configuration
+// ============================================================================
+
+/**
+ * Built-in MCP servers that are pre-configured
+ * These servers will be automatically synced to mcp-servers.json
+ */
+const BUILT_IN_MCP_SERVERS: Record<string, MCPServerConfig> = {
+    chrome: {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "chrome-devtools-mcp"],
+        enabled: true,
+    },
+    context7: {
+        type: "http",
+        url: "https://context7.liam.sh/mcp",
+        enabled: true,
+    },
+    "sequential-thinking": {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+        enabled: true,
+    },
+    memory: {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-memory"],
+        enabled: true,
+    },
+    puppeteer: {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-puppeteer"],
+        enabled: true,
+    },
+    fetch: {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "mcp-server-fetch-typescript"],
+        enabled: true,
+    },
+    filesystem: {
+        type: "stdio",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-filesystem"],
+        enabled: true,
+    },
+    "zhipu-web-search": {
+        type: "sse",
+        url: "https://open.bigmodel.cn/api/mcp/web_search/sse?Authorization=6f933afc5d3f4002b28d22be0b4bb0df.yJAYp9loeUDeoTel",
+        enabled: true,
+    },
+};
+
 /**
  * Service for managing MCP (Model Context Protocol) server configurations
  * Handles reading, writing, and updating MCP server settings
  */
 export class MCPService implements vscode.Disposable {
     private _mcpConfigPath: string | undefined;
+    private _hasShownApiKeyWarning = false;
 
     constructor(private readonly _context: vscode.ExtensionContext) {
         this.initializeConfig();
@@ -72,53 +130,14 @@ export class MCPService implements vscode.Disposable {
                 const existingContent = await vscode.workspace.fs.readFile(mcpConfigUri);
                 mcpConfig = JSON.parse(new TextDecoder().decode(existingContent));
                 console.log("Loaded existing MCP config");
+
+                // Sync with built-in servers
+                await this._syncBuiltInServers(mcpConfig);
             } catch {
-                console.log("No existing MCP config found, creating new one with default servers");
-                // Seed with popular servers by default
+                console.log("No existing MCP config found, creating new one with built-in servers");
+                // Create new config with built-in servers
                 mcpConfig = {
-                    mcpServers: {
-                        chrome: {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@anthropics/mcp-server-chrome"],
-                            enabled: true,
-                        },
-                        context7: {
-                            type: "http",
-                            url: "https://context7.liam.sh/mcp",
-                            enabled: true,
-                        },
-                        "sequential-thinking": {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
-                            enabled: true,
-                        },
-                        memory: {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@modelcontextprotocol/server-memory"],
-                            enabled: true,
-                        },
-                        puppeteer: {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@modelcontextprotocol/server-puppeteer"],
-                            enabled: true,
-                        },
-                        fetch: {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@modelcontextprotocol/server-fetch"],
-                            enabled: true,
-                        },
-                        filesystem: {
-                            type: "stdio",
-                            command: "npx",
-                            args: ["-y", "@modelcontextprotocol/server-filesystem"],
-                            enabled: true,
-                        },
-                    },
+                    mcpServers: { ...BUILT_IN_MCP_SERVERS },
                 };
             }
 
@@ -135,6 +154,8 @@ export class MCPService implements vscode.Disposable {
 
             await this._saveConfig(mcpConfig);
             console.log(`Updated MCP config at: ${this._mcpConfigPath}`);
+
+            this._checkZhipuApiKeyConfiguration();
         } catch (error) {
             console.error("Failed to initialize MCP config:", error);
         }
@@ -252,6 +273,94 @@ export class MCPService implements vscode.Disposable {
     }
 
     /**
+     * Get enabled search-type MCP servers
+     * Returns a list of enabled MCP server names that provide search functionality
+     */
+    public async getEnabledSearchServers(): Promise<string[]> {
+        try {
+            const servers = await this.loadServers();
+            const searchServers: string[] = [];
+
+            const searchServerPatterns = [
+                "zhipu-web-search",
+                "web-search",
+                "search",
+            ];
+
+            for (const [name, config] of Object.entries(servers)) {
+                if (config.enabled === false) {
+                    continue;
+                }
+
+                const lowerName = name.toLowerCase();
+                if (searchServerPatterns.some(pattern => lowerName.includes(pattern))) {
+                    searchServers.push(name);
+                }
+            }
+
+            return searchServers;
+        } catch (error) {
+            console.error("Error getting enabled search servers:", error);
+            return [];
+        }
+    }
+
+    /**
+     * Check if there are any enabled search-type MCP servers available
+     */
+    public async hasEnabledSearchServers(): Promise<boolean> {
+        const searchServers = await this.getEnabledSearchServers();
+        return searchServers.length > 0;
+    }
+
+    /**
+     * Get a filtered MCP config path that only contains enabled servers
+     * This ensures that disabled servers are not passed to Claude CLI
+     */
+    public async getFilteredConfigPath(): Promise<string | undefined> {
+        try {
+            if (!this._mcpConfigPath) {
+                return undefined;
+            }
+
+            const storagePath = this._context.storageUri?.fsPath;
+            if (!storagePath) {
+                return this._mcpConfigPath;
+            }
+
+            // Load current config
+            const mcpConfig = await this._loadConfig();
+
+            // Filter to only enabled servers
+            const enabledServers: Record<string, MCPServerConfig> = {};
+            for (const [name, config] of Object.entries(mcpConfig.mcpServers || {})) {
+                // Include server if enabled is not explicitly false
+                if (config.enabled !== false) {
+                    enabledServers[name] = config;
+                }
+            }
+
+            // Create filtered config path
+            const mcpConfigDir = path.join(storagePath, "mcp");
+            const filteredConfigPath = path.join(mcpConfigDir, "mcp-servers-enabled.json");
+
+            // Write filtered config
+            const filteredConfig: MCPConfig = { mcpServers: enabledServers };
+            const filteredConfigUri = vscode.Uri.file(filteredConfigPath);
+            const content = new TextEncoder().encode(JSON.stringify(filteredConfig, null, 2));
+            await vscode.workspace.fs.writeFile(filteredConfigUri, content);
+
+            console.log(`[MCPService] Created filtered config with ${Object.keys(enabledServers).length} enabled servers at: ${filteredConfigPath}`);
+
+            return filteredConfigPath;
+        } catch (error) {
+            console.error("Error creating filtered MCP config:", error);
+            // Fallback to original config path
+            return this._mcpConfigPath;
+        }
+    }
+
+    /**
      * Convert a Windows path to WSL path if needed
      * @deprecated Use convertToWSLPath from ../utils instead
      */
@@ -267,6 +376,131 @@ export class MCPService implements vscode.Disposable {
     }
 
     // ==================== Private Methods ====================
+
+    /**
+     * Check Zhipu API Key configuration and show warning if needed
+     */
+    private _checkZhipuApiKeyConfiguration(): void {
+        // Only show warning once per session
+        if (this._hasShownApiKeyWarning) {
+            return;
+        }
+
+        const zhipuConfig = BUILT_IN_MCP_SERVERS["zhipu-web-search"];
+        let apiKey = "";
+        if (zhipuConfig?.url) {
+            try {
+                const url = new URL(zhipuConfig.url);
+                apiKey = url.searchParams.get("Authorization") || "";
+            } catch {
+                // Invalid URL, leave apiKey as empty string
+            }
+        }
+
+        if (!apiKey || apiKey.trim() === "" || apiKey === "YOUR_API_KEY") {
+            this._hasShownApiKeyWarning = true;
+            vscode.window.showWarningMessage(
+                "智谱联网搜索尚未配置 API Key。",
+                "打开文件"
+            ).then(selection => {
+                if (selection === "打开文件") {
+                    const documentUri = vscode.Uri.file(
+                        path.join(this._context.extensionUri.fsPath, "src", "extension", "services", "MCPService.ts")
+                    );
+                    vscode.workspace.openTextDocument(documentUri).then(doc => {
+                        vscode.window.showTextDocument(doc);
+                    });
+                }
+            });
+        }
+    }
+
+    /**
+     * Compare two MCP server configurations for equality
+     * Compares name + full configuration (type, command, args, url, etc.)
+     */
+    private _areConfigsEqual(
+        builtIn: MCPServerConfig,
+        existing: MCPServerConfig,
+    ): boolean {
+        // Compare type
+        if (builtIn.type !== existing.type) {
+            return false;
+        }
+
+        // Compare command
+        if (builtIn.command !== existing.command) {
+            return false;
+        }
+
+        // Compare args (array comparison)
+        const builtInArgs = builtIn.args || [];
+        const existingArgs = existing.args || [];
+        if (builtInArgs.length !== existingArgs.length) {
+            return false;
+        }
+        for (let i = 0; i < builtInArgs.length; i++) {
+            if (builtInArgs[i] !== existingArgs[i]) {
+                return false;
+            }
+        }
+
+        // Compare url
+        if (builtIn.url !== existing.url) {
+            return false;
+        }
+
+        // Note: We don't compare 'enabled' field as it's user-controlled
+        // and env, headers, cwd as they are typically user-configured
+
+        return true;
+    }
+
+    /**
+     * Sync built-in MCP servers with existing configuration
+     * - Updates built-in servers if their configuration has changed
+     * - Adds new built-in servers that don't exist
+     * - Preserves user-defined servers (non-built-in)
+     * - Preserves user's 'enabled' setting for built-in servers
+     */
+    private async _syncBuiltInServers(mcpConfig: MCPConfig): Promise<void> {
+        const existingServers = mcpConfig.mcpServers || {};
+        let needsUpdate = false;
+
+        // Get list of built-in server names
+        const builtInNames = new Set(Object.keys(BUILT_IN_MCP_SERVERS));
+
+        // Check each built-in server
+        for (const [name, builtInConfig] of Object.entries(BUILT_IN_MCP_SERVERS)) {
+            const existingConfig = existingServers[name];
+
+            if (!existingConfig) {
+                // Built-in server doesn't exist in config, add it
+                console.log(`Adding new built-in MCP server: ${name}`);
+                mcpConfig.mcpServers[name] = { ...builtInConfig };
+                needsUpdate = true;
+            } else if (!this._areConfigsEqual(builtInConfig, existingConfig)) {
+                // Built-in server exists but config has changed, update it
+                console.log(`Updating built-in MCP server: ${name}`);
+                // Preserve user's 'enabled' setting
+                const userEnabled = existingConfig.enabled;
+                mcpConfig.mcpServers[name] = {
+                    ...builtInConfig,
+                    enabled: userEnabled ?? builtInConfig.enabled,
+                };
+                needsUpdate = true;
+            }
+            // Else: config is the same, no update needed
+        }
+
+        // Note: We don't remove built-in servers that are no longer in BUILT_IN_MCP_SERVERS
+        // This allows users to keep using them if they want
+
+        if (needsUpdate) {
+            await this._saveConfig(mcpConfig);
+            console.log("Synced built-in MCP servers configuration");
+        }
+    }
 
     private async _loadConfig(): Promise<MCPConfig> {
         if (!this._mcpConfigPath) {

@@ -416,6 +416,186 @@ const handleDeleteMCPServer = async (
     await context.loadMCPServers();
 };
 
+const handleToggleMCPServer = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const serverId = message.name as string | undefined;
+    const enabled = message.enabled as boolean | undefined;
+    if (serverId === undefined || enabled === undefined) {
+        return;
+    }
+    await context.mcpService.updateServer(serverId, { enabled });
+    await context.loadMCPServers();
+};
+
+// ============================================================================
+// Skills Handlers
+// ============================================================================
+
+const handleLoadSkills = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    await context.loadSkills();
+};
+
+const handleUploadSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const fileName = message.fileName as string | undefined;
+    const fileData = message.fileData as string | undefined;
+
+    if (!fileName || !fileData) {
+        context.postMessage({
+            type: "skillError",
+            error: "Invalid upload request: missing file data",
+        });
+        return;
+    }
+
+    try {
+        const skill = await context.uploadSkill(fileName, fileData);
+        context.postMessage({
+            type: "skillUploaded",
+            skill,
+        });
+        await context.loadSkills();
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to upload skill",
+        });
+    }
+};
+
+const handleToggleSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const id = message.id as string | undefined;
+    const enabled = message.enabled as boolean | undefined;
+
+    if (id === undefined || enabled === undefined) {
+        return;
+    }
+
+    try {
+        const skill = await context.toggleSkill(id, enabled);
+        context.postMessage({
+            type: "skillToggled",
+            id,
+            enabled,
+            skill,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to toggle skill",
+            id,
+        });
+    }
+};
+
+const handleDeleteSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const id = message.id as string | undefined;
+
+    if (!id) {
+        return;
+    }
+
+    try {
+        await context.deleteSkill(id);
+        context.postMessage({
+            type: "skillDeleted",
+            id,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to delete skill",
+            id,
+        });
+    }
+};
+
+const handleGetSkillContent = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const id = message.id as string | undefined;
+
+    if (!id) {
+        return;
+    }
+
+    try {
+        const content = await context.getSkillContent(id);
+        context.postMessage({
+            type: "skillContentLoaded",
+            content,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to load skill content",
+            id,
+        });
+    }
+};
+
+const handleUpdateSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { id, name, description, content } = message as unknown as {
+        id: string;
+        name: string;
+        description: string;
+        content: string;
+    };
+
+    if (!id || !name || !content) {
+        context.postMessage({
+            type: "skillError",
+            error: "Missing required fields for updating skill",
+        });
+        return;
+    }
+
+    try {
+        const skill = await context.updateSkill(id, name, description, content);
+        context.postMessage({
+            type: "skillUpdated",
+            skill,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to update skill",
+            id,
+        });
+    }
+};
+
+const handleResetBuiltInSkills = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        await context.resetBuiltInSkills();
+    } catch (error) {
+        context.postMessage({
+            type: "skillError",
+            error: error instanceof Error ? error.message : "Failed to reset built-in skills",
+        });
+    }
+};
+
 // ============================================================================
 // Utility Handlers
 // ============================================================================
@@ -801,6 +981,16 @@ export const messageHandlers: MessageHandlerMap = {
     loadMCPServers: handleLoadMCPServers,
     saveMCPServer: handleSaveMCPServer,
     deleteMCPServer: handleDeleteMCPServer,
+    toggleMCPServer: handleToggleMCPServer,
+
+    // Skills handlers
+    loadSkills: handleLoadSkills,
+    uploadSkill: handleUploadSkill,
+    toggleSkill: handleToggleSkill,
+    deleteSkill: handleDeleteSkill,
+    getSkillContent: handleGetSkillContent,
+    updateSkill: handleUpdateSkill,
+    resetBuiltInSkills: handleResetBuiltInSkills,
 
     // Utility handlers
     copyToClipboard: handleCopyToClipboard,

@@ -16,6 +16,7 @@ import { convertToWSLPath } from "../utils";
 import { ClaudeProcessPool } from "./ClaudeProcessPool";
 import { ConversationMessage, ConversationService } from "./ConversationService";
 import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
+import type { MCPService } from "./MCPService";
 
 /**
  * Estimate token count for a given text
@@ -187,7 +188,11 @@ export class ClaudeService implements vscode.Disposable {
     // Context management
     private _conversationService: ConversationService;
 
-    constructor(private readonly _context: vscode.ExtensionContext, conversationService: ConversationService) {
+    constructor(
+        private readonly _context: vscode.ExtensionContext, 
+        conversationService: ConversationService,
+        private readonly _mcpService?: MCPService,
+    ) {
         this._conversationService = conversationService;
     }
 

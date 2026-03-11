@@ -3,19 +3,18 @@
  * 使用 OpenCode SDK 与服务器通信，包括自动启动服务器
  */
 
-import * as vscode from "vscode";
-import { spawn, ChildProcess } from "child_process";
-import { EventEmitter } from "events";
+import type { OpencodeClient } from "@opencode-ai/sdk/v2/client";
 import { createOpencodeClient } from "@opencode-ai/sdk/v2/client";
-import type { OpencodeClient, Session, Event } from "@opencode-ai/sdk/v2/client";
+import { ChildProcess, spawn } from "child_process";
+import { EventEmitter } from "events";
 import * as net from "net";
+import * as vscode from "vscode";
+import { DEFAULT_OPENCODE_PROMPT_MODE, getOpenCodeSystemPrompt, type OpenCodePromptMode } from "../../shared/constants/opencode-prompts";
 import {
-    OpenCodeSessionInfo,
-    OpenCodeSessionStatus,
-    OpenCodeMessage,
     OpenCodeConnectionStatus,
+    OpenCodeSessionInfo,
+    OpenCodeSessionStatus
 } from "../../shared/types/session";
-import { getOpenCodeSystemPrompt, DEFAULT_OPENCODE_PROMPT_MODE, type OpenCodePromptMode } from "../../shared/constants/opencode-prompts";
 
 /**
  * 检查端口是否被占用
@@ -1031,7 +1030,7 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
-     * 获取可用的技能列表
+     * 获取可用的skills列表
      */
     async getSkills(): Promise<Array<{
         name: string;
@@ -1051,7 +1050,7 @@ export class OpenCodeService extends EventEmitter {
                 location: skill.location,
             }));
         } catch (error) {
-            console.error("[OpenCodeService] 获取技能列表失败:", error);
+            console.error("[OpenCodeService] 获取skills列表失败:", error);
             this.emit("error", error);
             throw error;
         }

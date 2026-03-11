@@ -580,13 +580,13 @@ const handleOpenCodeExecuteCommand = async (
 };
 
 /**
- * 处理获取技能列表
+ * 处理获取skills列表
  */
 const handleOpenCodeGetSkills = async (
     _message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    console.log("[OpenCodeHandler] 获取技能列表");
+    console.log("[OpenCodeHandler] 获取skills列表");
 
     try {
         const result = await context.openCodeService.getSkills();
@@ -595,7 +595,7 @@ const handleOpenCodeGetSkills = async (
             skills: result,
         });
     } catch (error) {
-        console.error("[OpenCodeHandler] 获取技能列表失败:", error);
+        console.error("[OpenCodeHandler] 获取skills列表失败:", error);
         context.postMessage({
             type: "opencode.skills",
             error: error instanceof Error ? error.message : String(error),
@@ -905,7 +905,7 @@ export const opencodeMessageHandlers: Record<string, any> = {
     "opencode.setSelectedModel": handleOpenCodeSetSelectedModel,
     "opencode.setSelectedAgent": handleOpenCodeSetSelectedAgent,
 
-    // 命令和技能相关
+    // 命令和skills相关
     "opencode.getCommands": handleOpenCodeGetCommands,
     "opencode.executeCommand": handleOpenCodeExecuteCommand,
     "opencode.getSkills": handleOpenCodeGetSkills,

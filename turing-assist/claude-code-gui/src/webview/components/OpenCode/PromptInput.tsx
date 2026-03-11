@@ -9,15 +9,15 @@
  * @module components/OpenCode/PromptInput
  */
 
-import React, { useCallback, useEffect, useRef, useState, type ReactNode, type ChangeEvent, type DragEvent, type ClipboardEvent } from "react";
-import { Paperclip, Square, CornerDownLeft, Loader2 } from "lucide-react";
+import { CornerDownLeft, Loader2, Paperclip, Square } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
+import type { OpenCodeFileAttachment, OpenCodeInputAttachment } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { useFileMention } from "../../hooks/useFileMention";
+import { getVSCode } from "../../hooks/useVSCode";
 import { FileMentionDropdown } from "../Chat/FileMentionDropdown";
 import { PromptAttachmentPreview } from "./PromptAttachmentPreview";
-import { SlashCommandPopover, type SlashCommandPopoverHandle, type ServerCommand } from "./SlashCommandPopover";
-import { getVSCode } from "../../hooks/useVSCode";
-import type { OpenCodeInputAttachment, OpenCodeFileAttachment } from "../../../shared/types/session";
+import { SlashCommandPopover, type ServerCommand, type SlashCommandPopoverHandle } from "./SlashCommandPopover";
 
 // ============================================================================
 // Types
@@ -52,7 +52,7 @@ export interface PromptInputProps {
     supportsDocuments?: boolean;
     /** 当前模型是否支持代码文件 */
     supportsCode?: boolean;
-    /** 打开技能选择器回调 */
+    /** 打开skills选择器回调 */
     onSkillsOpen?: () => void;
     /** 服务器命令列表 */
     serverCommands?: ServerCommand[];

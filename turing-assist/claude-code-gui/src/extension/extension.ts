@@ -35,6 +35,8 @@ export function activate(context: vscode.ExtensionContext): void {
     console.log("=== CLAUDE CODE GUI EXTENSION ACTIVATING ===");
     console.log("[Extension] Timestamp:", new Date().toISOString());
 
+    const mcpService = new MCPService(context);
+
     // 检查配置是否存在
     const allConfig = vscode.workspace.getConfiguration();
     const claudeCodeGuiConfig = allConfig.get("claudeCodeGui");
@@ -71,13 +73,10 @@ export function activate(context: vscode.ExtensionContext): void {
 
     // outputChannel.appendLine("[Extension] Initializing ClaudeService...");
     console.log("[Extension] Initializing ClaudeService...");
-    const claudeService = new ClaudeService(context, conversationService);
+    const claudeService = new ClaudeService(context, conversationService, mcpService);
 
     // outputChannel.appendLine("[Extension] Initializing PermissionService...");
     const permissionService = new PermissionService(context);
-
-    // outputChannel.appendLine("[Extension] Initializing MCPService...");
-    const mcpService = new MCPService(context);
 
     // outputChannel.appendLine("[Extension] Initializing UsageService...");  // 禁用 API 速率限制功能
     // const usageService = new UsageService(outputChannel);  // 禁用 API 速率限制功能

@@ -7,23 +7,22 @@
  * @module components/OpenCode/ChatView
  */
 
-import React, { useCallback, useEffect, useState, useRef, useMemo } from "react";
-import { useOpenCodeStore, useOpenCodeConnectionStatus, useOpenCodeProviders, useOpenCodeSelectedModel, useOpenCodeSelectedAgent, useOpenCodeSelectedVariant, useOpenCodeDisplayMode, useOpenCodeVcsData, useOpenCodeConfigData, useOpenCodeAgents, useOpenCodeRecentModels } from "../../stores/opencodeStore";
-import { useSessionManagerStore } from "../../stores/sessionManagerStore";
-import { useMCPStore } from "../../stores/mcpStore";
+import { AlertCircle, Loader2, X } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart } from "../../../shared/types/session";
 import { useSessionRevert } from "../../hooks/useSessionRevert";
-import { ChatTurn } from "./ChatTurn";
-import { PromptInput } from "./PromptInput";
-import { ChatPermission } from "./ChatPermission";
+import { useMCPStore } from "../../stores/mcpStore";
+import { useOpenCodeProviders, useOpenCodeSelectedModel, useOpenCodeStore } from "../../stores/opencodeStore";
+import { useSessionManagerStore } from "../../stores/sessionManagerStore";
 import { ChatQuestionFlow } from "./ChatQuestion";
+import { ChatTurn } from "./ChatTurn";
+import { McpConfigDialog } from "./McpConfigDialog";
+import { McpStatusPanel } from "./McpStatusPanel";
+import { PromptInput } from "./PromptInput";
 import { PromptToolbar } from "./PromptToolbar";
-import { StatusBar } from "./StatusBar";
 import { SessionTaskList } from "./SessionTaskList";
 import { SkillPickerDialog } from "./SkillPickerDialog";
-import { McpStatusPanel } from "./McpStatusPanel";
-import { McpConfigDialog } from "./McpConfigDialog";
-import { OpenCodeSessionStatus, OpenCodeSessionInfo, OpenCodeMessage, OpenCodePartType, OpenCodeTextPart, OpenCodeConnectionStatus, OpenCodeModelRef, OpenCodeFileAttachment, OpenCodeRevertInfo } from "../../../shared/types/session";
-import { Loader2, AlertCircle, X } from "lucide-react";
+import { StatusBar } from "./StatusBar";
 
 // ============================================================================
 // Types
@@ -771,7 +770,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             (window as any).vscode.postMessage({
                 type: "opencode.getCommands",
             });
-            // 请求技能列表
+            // 请求skills列表
             console.log("[ChatView] 发送 getSkills 请求");
             (window as any).vscode.postMessage({
                 type: "opencode.getSkills",
@@ -976,9 +975,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 }
             }
 
-            // 处理技能列表
+            // 处理skills列表
             if (message && message.type === "opencode.skills") {
-                console.log("[ChatView] 处理技能列表:", message.skills);
+                console.log("[ChatView] 处理skills列表:", message.skills);
                 if (message.skills) {
                     setSkills(message.skills);
                 }
@@ -1393,7 +1392,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     return true;
 
                 case "skills":
-                    // 技能命令打开技能选择器
+                    // skills命令打开skills选择器
                     setSkillsDialogOpen(true);
                     return true;
 
@@ -1730,7 +1729,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 />
                 )}
 
-                {/* 技能选择器对话框 */}
+                {/* skills选择器对话框 */}
                 <SkillPickerDialog
                     open={skillsDialogOpen}
                     onOpenChange={setSkillsDialogOpen}
@@ -1738,7 +1737,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     skills={skills}
                     isLoading={false}
                     onSelect={(skillName) => {
-                        // 将技能命令插入到输入框
+                        // 将skills命令插入到输入框
                         handleSlashCommand(`/skill ${skillName}`);
                     }}
                 />
