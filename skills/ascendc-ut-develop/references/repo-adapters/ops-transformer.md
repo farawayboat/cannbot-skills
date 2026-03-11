@@ -56,8 +56,6 @@ ops-transformer/
 
 ## UT 目录结构模式
 
-> **通用模式**（标准目录结构、CMake 模板、编译命令）见 [ut-directory-patterns.md](ut-directory-patterns.md)，以下为 ops-transformer 特有模式。
-
 ### 模式一：完整三层目录
 
 ```
@@ -125,8 +123,6 @@ ops-transformer/<category>/<op>/tests/ut/
 
 ## 编译命令
 
-> 通用编译命令见 [common-build-commands.md](../build/common-build-commands.md)，以下为 ops-transformer 特有命令
-
 ```bash
 # 编译单个算子
 bash build.sh -u --soc=ascend910b --ops=<op_name>
@@ -157,7 +153,6 @@ bash build.sh --run_example flash_attention_score eager --soc=ascend910b
 | op_host | 96个算子 | 通常必须有 |
 | op_api | 30个算子 | 嵌套在 op_host 下 |
 | op_kernel | 77个算子 | AscendC Kernel |
-| op_graph | 1个算子 | Graph 层 |
 
 ### 各类别算子分布
 
@@ -234,7 +229,7 @@ ops-transformer 中 op_api 通常嵌套在 op_host 目录下，不独立存在�
 
 ## 覆盖率路径
 
-> 覆盖率提取通用方法见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)
+> 覆盖率提取通用方法见 [覆盖率提取指南](../coverage-enhancement/coverage-extraction-guide.md)
 
 ```bash
 cd ops-transformer/build/tests/ut/cov_report/cpp_utest

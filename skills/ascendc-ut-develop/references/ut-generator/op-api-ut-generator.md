@@ -92,6 +92,3 @@ endif()
 | `ACLNN_ERR_PARAM_NULLPTR` | 参数为空指针 |
 | `ACLNN_ERR_PARAM_INVALID` | 参数无效 |
 
-
-常见问题及解决方案见 [troubleshooting.md](../guides/troubleshooting.md)。
-

@@ -43,13 +43,10 @@ ops-cv/
         ├── op_api/          # API 层公共框架
         ├── op_host/         # Host 层公共框架
         ├── op_kernel/       # Kernel 层公共框架
-        ├── op_kernel_aicpu/ # AICPU Kernel 公共框架
-        └── op_graph/        # Graph 层公共框架
+        └── op_kernel_aicpu/ # AICPU Kernel 公共框架
 ```
 
 ## UT 目录结构模式
-
-> **通用模式**（标准目录结构、CMake 模板、编译命令）见 [ut-directory-patterns.md](ut-directory-patterns.md)，以下为 ops-cv 特有模式。
 
 ### 模式一：独立多层目录（常见）
 
@@ -66,10 +63,7 @@ ops-cv/<category>/<op>/tests/ut/
 │   └── op_api/                # API层嵌套于此（部分算子）
 │       ├── CMakeLists.txt
 │       └── test_aclnn_<op>.cpp
-├── op_kernel/                 # Kernel层（部分算子支持）
-│   ├── CMakeLists.txt
-│   └── test_<op>.cpp
-└── op_graph/                  # Graph层（部分算子支持）
+└── op_kernel/                 # Kernel层（部分算子支持）
     ├── CMakeLists.txt
     └── test_<op>.cpp
 ```
@@ -92,23 +86,7 @@ ops-cv/<category>/<op>/tests/ut/
     └── test_<op>.cpp
 ```
 
-### 模式三：op_host + op_kernel + op_graph
-
-```
-ops-cv/<category>/<op>/tests/ut/
-├── CMakeLists.txt
-├── op_host/                   # Host层
-│   ├── CMakeLists.txt
-│   └── test_<op>_infershape.cpp
-├── op_kernel/                 # Kernel层
-│   ├── CMakeLists.txt
-│   └── test_<op>.cpp
-└── op_graph/                  # Graph层
-    ├── CMakeLists.txt
-    └── test_<op>.cpp
-```
-
-### 模式四：op_host + op_kernel_aicpu（AICPU类型）
+### 模式三：op_host + op_kernel_aicpu（AICPU类型）
 
 ```
 ops-cv/<category>/<op>/tests/ut/
@@ -122,7 +100,7 @@ ops-cv/<category>/<op>/tests/ut/
     └── test_<op>.cpp
 ```
 
-### 模式五：仅 op_host（简单算子）
+### 模式四：仅 op_host（简单算子）
 
 ```
 ops-cv/<category>/<op>/tests/ut/
@@ -132,26 +110,7 @@ ops-cv/<category>/<op>/tests/ut/
     └── test_<op>_infershape.cpp
 ```
 
-### 模式六：带 graph_plugin（目标检测算子）
-
-```
-ops-cv/<category>/<op>/tests/ut/
-├── CMakeLists.txt
-├── op_host/                   # Host层
-│   ├── CMakeLists.txt
-│   └── test_<op>_infershape.cpp
-├── op_kernel/                 # Kernel层（可选）
-│   ├── CMakeLists.txt
-│   └── test_<op>.cpp
-└── graph_plugin/              # Graph插件层
-    ├── CMakeLists.txt
-    └── fusion_pass/           # 融合pass
-        └── ...
-```
-
 ## 编译命令
-
-> 通用编译命令见 [common-build-commands.md](../build/common-build-commands.md)，以下为 ops-cv 特有命令
 
 ```bash
 # 编译单个算子
@@ -186,8 +145,6 @@ bash build.sh --run_example grid_sample eager --soc=ascend910b
 | op_api | 26个算子 | 嵌套在 op_host 下 |
 | op_kernel | 35个算子 | AscendC Kernel |
 | op_kernel_aicpu | 5个算子 | AICPU Kernel（crop_and_resize等） |
-| op_graph | 5个算子 | Graph 层 |
-| graph_plugin | 5个算子 | Graph 插件层（目标检测算子） |
 
 ### 各类别算子分布
 
@@ -204,13 +161,6 @@ bash build.sh --run_example grid_sample eager --soc=ascend910b
 - **crop_and_resize** - 图像裁剪与缩放
 - **non_max_suppression_v3** - NMS 非极大值抑制
 - **image_warp_offsets** - 图像变形偏移
-
-### 具有 graph_plugin 的算子
-
-以下目标检测算子有 graph_plugin 层：
-- **roi_align** - ROI 对齐
-- **roi_align_rotated** - 旋转 ROI 对齐
-- **roi_pooling_with_arg_max** - ROI 池化
 
 ### 具有 arch35 目录的算子
 
@@ -242,15 +192,15 @@ bash build.sh --pkg --experimental --soc=ascend910b
 |------|--------|----------|------|
 | **col2im** | ⭐ 简单 | ✅ op_host | 列转图像，简单运算 |
 | **resize_bilinear_v2** | ⭐⭐ 中等 | ✅ op_host + op_api | 双线性插值缩放，有 arch35 |
-| **grid_sample** | ⭐⭐⭐ 复杂 | ✅ op_host + op_kernel + op_graph | 网格采样，多层支持 |
-| **upsample_bilinear2d** | ⭐⭐ 中等 | ✅ op_host + op_kernel + op_graph | 2D双线性上采样 |
-| **roi_align** | ⭐⭐⭐ 复杂 | ✅ op_host + op_kernel + graph_plugin | ROI对齐，有插件层 |
+| **grid_sample** | ⭐⭐⭐ 复杂 | ✅ op_host + op_kernel | 网格采样，多层支持 |
+| **upsample_bilinear2d** | ⭐⭐ 中等 | ✅ op_host + op_kernel | 2D双线性上采样 |
+| **roi_align** | ⭐⭐⭐ 复杂 | ✅ op_host + op_kernel | ROI对齐 |
 | **crop_and_resize** | ⭐⭐ 中等 | ✅ op_host + op_kernel_aicpu | 裁剪缩放，AICPU |
 | **non_max_suppression_v3** | ⭐⭐ 中等 | ✅ op_host + op_kernel_aicpu | NMS，AICPU |
 
 ## 覆盖率路径
 
-> 覆盖率提取通用方法见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)
+> 覆盖率提取通用方法见 [覆盖率提取指南](../coverage-enhancement/coverage-extraction-guide.md)
 
 ```bash
 cd ops-cv/build/tests/ut/cov_report/cpp_utest
@@ -259,11 +209,9 @@ lcov --extract ops.info_filtered \
     "*/<category>/<op>/op_host/*" \
     "*/<category>/<op>/op_kernel/*" \
     "*/<category>/<op>/op_kernel_aicpu/*" \
-    "*/<category>/<op>/op_graph/*" \
-    "*/<category>/<op>/graph_plugin/*" \
     -o /tmp/<op>_cov.info
 lcov --summary /tmp/<op>_cov.info
 ```
 
-**注意**：ops-cv 有 `op_kernel_aicpu/`（AICPU Kernel）和 `graph_plugin/`（Graph插件）目录。
+**注意**：ops-cv 有 `op_kernel_aicpu/`（AICPU Kernel）目录。
 

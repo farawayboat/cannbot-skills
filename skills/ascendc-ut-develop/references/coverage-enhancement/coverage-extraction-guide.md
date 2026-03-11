@@ -32,7 +32,6 @@ lcov --extract ops.info_filtered \
     "*/<category>/<op>/op_kernel/*" \
     "*/<category>/<op>/op_kernel_aicpu/*" \
     "*/<category>/<op>/op_tiling/*" \
-    "*/<category>/<op>/op_graph/*" \
     -o /tmp/<op>_cov.info
 
 # 查看摘要
