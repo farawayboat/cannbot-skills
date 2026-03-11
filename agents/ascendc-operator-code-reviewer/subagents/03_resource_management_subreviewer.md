@@ -2,7 +2,8 @@
 name: ascendc-subreviewer-resource-management
 description: Ascend C 算子检视专家 - 资源管理。专注于资源管理相关规范检视，包括资源申请失败检查、内存/句柄/锁泄漏等。
 mode: subagent
-permission: allow
+permission:
+    external_directory: allow
 skills:
   - ascendc-coding-standards
 coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/03_resource_management.md
