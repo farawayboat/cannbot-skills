@@ -82,22 +82,25 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "测试设计",
-  "subagent_type": "ascendc-ops-test-architect",
+  "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
+scene: test-design
+
 执行测试设计任务。
 
 【输入】
 - 需求分析文档：docs/{算子名称}_REQUIREMENT_ANALYSIS.md
 - 详细设计文档：docs/{算子名称}_DETAILED_DESIGN.md
+- 算子文档：{算子名称}.md
 
 【输出】
-- 测试设计文档：docs/{算子名称}_TEST_DESIGN.md
-- 测试用例表：docs/{算子名}-testcase-{时间戳}.csv
-- 测试点分析表：docs/{算子名}-testpoint-analyze-{时间戳}.xlsx
+- 测试用例（L0）：result/{算子名}/L0_test_cases.csv
+- 测试用例（L1）：result/{算子名}/L1_test_cases.csv
+- 覆盖度报告：result/{算子名}/L0_coverage_report.yaml, L1_coverage_report.yaml
 
 【验收标准】
-- 测试场景覆盖正常/边界/异常
-- 用例分级完成（L0门槛/L1功能/L2异常）
+- 测试场景覆盖正常/边界
+- 用例分级完成（L0门槛/L1功能）
 - 精度标准已定义
   "
 }
@@ -158,27 +161,29 @@ Task 调用参数：
 }
 ```
 
-## 轨道B：ST用例开发
+## 轨道B：ST测试工程开发
 
 ```
 Task 调用参数：
 {
-  "description": "迭代 {N} ST用例开发",
+  "description": "迭代 {N} ST测试工程开发",
   "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
-执行 迭代 {N} ST用例开发任务。
+scene: test-development
+
+执行 迭代 {N} ST测试工程开发任务。
 
 【输入】
 - 测试设计文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_TEST_DESIGN.md
 - 算子目录：{算子仓}/{子类别}/{算子名称}/
 
 【输出】
-- ST测试代码：{算子仓}/{子类别}/{算子名称}/tests/st/
+- ST测试工程：{算子仓}/{子类别}/{算子名称}/tests/st/
 
 【验收标准】
-- 迭代一：基础shape、核心dtype用例
-- 迭代二：边界条件、广播、完整dtype用例
-- 迭代三：性能用例 + 精度回归用例
+- 迭代一：基础shape、核心dtype用例的测试工程
+- 迭代二：边界条件、广播、完整dtype用例的测试工程
+- 迭代三：性能用例 + 精度回归用例的测试工程
   "
 }
 ```
@@ -214,6 +219,8 @@ Task 调用参数：
   "description": "迭代 {N} 测试工程师验收",
   "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
+scene: test-execution
+
 执行 迭代 {N} 测试工程师验收任务。
 
 【输入】
@@ -241,6 +248,8 @@ Task 调用参数：
   "description": "最终精度验收",
   "subagent_type": "ascendc-ops-test-engineer",
   "prompt": "
+scene: test-execution
+
 执行最终精度验收任务。
 
 【输入】

@@ -207,7 +207,7 @@ graph TB
 
 **进入条件**：1.3 方案设计完成
 
-**Subagent**：`ascendc-ops-test-architect` - [详细调用参数](references/task-prompts.md#14-测试设计)
+**Subagent**：`ascendc-ops-test-engineer` - [详细调用参数](references/task-prompts.md#14-测试设计)
 
 **Checklist**：
 - [ ] 测试设计文档已生成
