@@ -6,9 +6,9 @@ OP_HOST UT 包含两种测试类型：
 - **Tiling测试**：验证Tiling策略、TilingKey、TilingData、Workspace
 - **InferShape测试**：验证输出Shape和Dtype推导
 
-### 前置要求：检测CompileInfo类型 ⭐
+### 前置：检测 CompileInfo 类型
 
-**在编写Tiling测试前，必须检测CompileInfo类型：**
+不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前检测类型可避免编译错误：
 
 ```bash
 # 在 tiling 实现文件中查找 TilingParse<TYPE>
@@ -20,7 +20,72 @@ grep -n "TilingParse" op_host/arch35/<op>_tiling_arch35.cpp
 | `BroadcastCompileInfo` | `Ops::Base::` | `atvoss/broadcast/broadcast_tiling.h` |
 | `<Op>CompileInfo` | `optiling::` | 算子tiling头文件 |
 
-详细说明见 [compileinfo-detection.md](../compileinfo-detection.md)
+详细说明见 [compileinfo-detection.md](../guides/compileinfo-detection.md)
+
+---
+
+## ⚠️ 关键陷阱：NodeAttrs 配置
+
+**这是 op_host UT 编写中最常见的错误来源！大部分"测试运行返回 GRAPH_FAILED"问题都与此相关。**
+
+### 问题表现
+- 测试编译通过，但运行失败
+- `infer_shape_func()` 返回 `4294967295` (GRAPH_FAILED)
+- `tiling_func()` 返回 `GRAPH_FAILED`
+
+### 根本原因
+大部分算子的 InferShape/Tiling 函数会调用 `context->GetAttr()` 读取算子属性。如果测试中未配置 `NodeAttrs`，这些函数会因为读取不到必需属性而返回失败。
+
+### 解决方案
+
+**1. InferShape 测试必须包含 NodeAttrs（使用 InferShapeContextFaker 时）：**
+
+```cpp
+auto holder = gert::InferShapeContextFaker()
+                  .NodeIoNum(2, 1)
+                  .IrInstanceNum({1, 1})
+                  .InputShapes({&x1_shape, &x2_shape})
+                  .OutputShapes({&output_shape})
+                  .NodeAttrs({{"adj_x1", Ops::NN::AnyValue::CreateFrom<bool>(false)},
+                              {"adj_x2", Ops::NN::AnyValue::CreateFrom<bool>(false)}})  // ← 必须！
+                  .Build();
+```
+
+**2. Tiling 测试需要 NodeAttrs + NodeInputTd（使用 TilingContextFaker 时）：**
+
+```cpp
+auto holder = gert::TilingContextFaker()
+                  .SetOpType("BatchMatMulV3")
+                  .NodeIoNum(2, 1)
+                  .IrInstanceNum({1, 1})
+                  .InputShapes({&x1_shape, &x2_shape})
+                  .OutputShapes(output_shapes_ref)
+                  .NodeAttrs({{"adj_x1", Ops::NN::AnyValue::CreateFrom<bool>(false)},    // ← 必须！
+                              {"adj_x2", Ops::NN::AnyValue::CreateFrom<bool>(false)},
+                              {"offset_x", Ops::NN::AnyValue::CreateFrom<int64_t>(0)},
+                              {"opImplMode", Ops::NN::AnyValue::CreateFrom<int64_t>(0)}})
+                  .NodeInputTd(0, param.input_dtype, param.x1_ori_format, param.x1_format)  // ← 必须！
+                  .NodeInputTd(1, param.input_dtype, param.x2_ori_format, param.x2_format)
+                  .NodeOutputTd(0, param.y_dtype, param.y_ori_format, param.y_format)
+                  .Build();
+```
+
+**3. 如何确定需要哪些属性：**
+
+1. 查看算子源码中的 `INFER_SHAPE_FUNC` 或 `TILING_FUNC` 宏
+2. 搜索 `context->GetAttr()` 或 `GetAttrValue()` 调用
+3. 参考同算子仓中类似算子的测试文件（如 `mat_mul_v3/tests/ut/`）
+
+**常见算子属性对照表：**
+
+| 算子类型 | 常见属性 | 命名空间 |
+|---------|---------|---------|
+| MatMul系列 | adj_x1, adj_x2, offset_x, opImplMode | Ops::NN |
+| Reduce系列 | axes, keepdims | Ops::Math |
+| Activation系列 | 通常无特殊属性 | - |
+| Conv系列 | pads, strides, dilations, groups | Ops::NN |
+
+> **更多故障排除** 参见 [troubleshooting.md](../guides/troubleshooting.md)
 
 ---
 
@@ -147,11 +212,6 @@ foreach(SUB_DIR ${CURRENT_DIRS})
 endforeach()
 ```
 
-### 常见问题速查
 
-| 问题 | 解决方案 |
-|------|----------|
-| `'BroadcastCompileInfo' is not a member` | 检测CompileInfo类型，使用正确命名空间 ⭐ |
-| cmake未发现测试文件 | 直接放在op_host/目录，避免使用TILING_DIR |
-| `Expected GRAPH_FAILED, got GRAPH_SUCCESS` | infershape不做校验，改期望成功 |
-| 头文件路径错误 | 根据测试文件位置计算正确的相对路径 |
+常见问题及解决方案见 [troubleshooting.md](../guides/troubleshooting.md)。
+

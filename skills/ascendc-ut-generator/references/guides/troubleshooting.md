@@ -2,6 +2,33 @@
 
 > **CompileInfo类型检测** 参见 [compileinfo-detection.md](compileinfo-detection.md) | **常见问题速查** 参见 SKILL.md 主文件
 
+## 测试运行时错误
+
+### InferShape/Tiling 测试返回 GRAPH_FAILED (4294967295)
+
+**症状**：测试编译通过，但运行时 `infer_shape_func()` 或 `tiling_func()` 返回 `GRAPH_FAILED` (4294967295)
+
+**原因**：缺少 `NodeAttrs` 配置。大多数算子的 InferShape/Tiling 函数会读取算子属性，如果未配置则返回失败。
+
+> **详细解决方案** 参见 [op-host-ut-guide.md](../ut-guides/op-host-ut-guide.md) 中的"关键陷阱：NodeAttrs 配置"章节
+
+### 动态Shape测试预期值错误
+
+**症状**：当输入包含 `-2`（未知维度数）时，预期输出 shape 与实际不符
+
+**原因**：当输入有未知维度数 (`-2`)，输出也应该是 `-2`，而非推断出的具体维度
+
+**解决方案**：
+```cpp
+// 错误：假设可以推断出具体维度
+gert::Shape expect_output_shape = {-1, 128};
+
+// 正确：未知维度数传播
+gert::Shape expect_output_shape = {-2};
+```
+
+---
+
 ## 编译错误
 
 ### op_api 层编译错误
@@ -72,5 +99,5 @@
 
 **修复原则**：
 1. 一次只修复一个错误
-2. 修复后必须重新编译验证
+2. 修复后重新编译验证，确认修复生效
 3. 超过3次尝试仍未解决时，报告问题

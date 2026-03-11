@@ -2,19 +2,10 @@
 
 ## 概述
 
-OP_API UT 测试 ACLNN 算子接口的正确性，主要验证：
+测试 ACLNN 算子接口的正确性：
 - GetWorkspaceSize 返回值
 - 输入参数校验（dtype、shape、format、nullptr）
 - 输出结果正确性
-
-### TDD 强制顺序
-
-> 遵循 SKILL.md 中定义的 **RED → GREEN → REFACTOR → VERIFY** 流程
-
-**op_api 层异常用例优先**（RED阶段最先编写）：
-- nullptr → `ACLNN_ERR_PARAM_NULLPTR`
-- 无效dtype → `ACLNN_ERR_PARAM_INVALID`
-- shape不匹配 → `ACLNN_ERR_PARAM_INVALID`
 
 ### 目录结构
 
@@ -101,9 +92,6 @@ endif()
 | `ACLNN_ERR_PARAM_NULLPTR` | 参数为空指针 |
 | `ACLNN_ERR_PARAM_INVALID` | 参数无效 |
 
-### 常见问题速查
 
-| 问题 | 解决方案 |
-|------|----------|
-| `aclnn_*.h: No such file` | 算子不支持标准op_api，删除op_api UT目录 |
-| 编译通过但测试用例数为0 | 检查文件名、触发cmake重配置 |
+常见问题及解决方案见 [troubleshooting.md](../guides/troubleshooting.md)。
+
