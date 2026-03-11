@@ -89,13 +89,10 @@ ops-nn/
         ├── op_api/          # API 层公共框架
         ├── op_host/         # Host 层公共框架
         ├── op_kernel/       # Kernel 层公共框架
-        ├── op_kernel_aicpu/ # AICPU Kernel 公共框架
-        └── op_graph/        # Graph 层公共框架
+        └── op_kernel_aicpu/ # AICPU Kernel 公共框架
 ```
 
 ## UT 目录结构模式
-
-> **通用模式**（标准目录结构、CMake 模板、编译命令）见 [ut-directory-patterns.md](ut-directory-patterns.md)，以下为 ops-nn 特有模式。
 
 ### 模式一：独立三层目录（常见）
 
@@ -170,8 +167,6 @@ ops-nn/<category>/<op>/
 
 ## 编译命令
 
-> 通用编译命令见 [common-build-commands.md](../build/common-build-commands.md)，以下为 ops-nn 特有命令
-
 ```bash
 # 编译单个算子的 UT
 bash build.sh -u --soc=ascend910b --ops=<op_name>
@@ -180,7 +175,6 @@ bash build.sh -u --soc=ascend910b --ops=<op_name>
 bash build.sh --ophost_test --soc=ascend910b --ops=<op_name>
 bash build.sh --opapi_test --soc=ascend910b --ops=<op_name>
 bash build.sh --opkernel_test --soc=ascend910b --ops=<op_name>
-bash build.sh --opgraph_test --soc=ascend910b --ops=<op_name>
 
 # 运行示例
 bash build.sh --run_example mat_mul_v3 eager --soc=ascend910b
@@ -207,7 +201,6 @@ bash build.sh --run_example mat_mul_v3 eager --soc=ascend910b
 | op_kernel | 204个算子 | AscendC Kernel |
 | op_kernel_aicpu | 2个算子 | AICPU Kernel |
 | op_tiling | 2个算子 | 复杂 Tiling（conv2d_v2, conv3d_v2） |
-| op_graph | 4个算子 | Graph 层 |
 
 ### 各类别算子分布
 
@@ -274,7 +267,7 @@ bash build.sh --pkg --experimental --soc=ascend910b --ops=${experimental_op}
 
 ## 覆盖率路径
 
-> 覆盖率提取通用方法见 [coverage-extraction-guide.md](../coverage-enhancement/coverage-extraction-guide.md)
+> 覆盖率提取通用方法见 [覆盖率提取指南](../coverage-enhancement/coverage-extraction-guide.md)
 
 ```bash
 cd ops-nn/build/tests/ut/cov_report/cpp_utest

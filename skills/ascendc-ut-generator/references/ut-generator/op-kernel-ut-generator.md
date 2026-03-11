@@ -6,7 +6,7 @@ OP_KERNEL UT 测试 Kernel 计算逻辑，分两种类型：
 - **AscendC Kernel**：AI Core 上的 Kernel，使用 CPU 模拟执行（tikicpulib）
 - **AICPU Kernel**：AICPU 上的 Kernel
 
-> **注意**：`op_kernel/`（AscendC Kernel）和 `op_kernel_aicpu/`（AICPU Kernel）是互斥的，一个算子只会存在其中一种，不会同时存在。详见 SKILL.md "目录结构" 章节。
+> **注意**：`op_kernel/`（AscendC Kernel）和 `op_kernel_aicpu/`（AICPU Kernel）是互斥的，一个算子只会存在其中一种，不会同时存在。
 
 ---
 

@@ -8,25 +8,56 @@ OP_HOST UT 包含两种测试类型：
 
 ### 前置：检测 CompileInfo 类型
 
-不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前检测类型可避免编译错误：
+不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前检测类型可避免编译错误。
+
+**检测方法**：
 
 ```bash
 # 在 tiling 实现文件中查找 TilingParse<TYPE>
 grep -n "TilingParse" op_host/arch35/<op>_tiling_arch35.cpp
 ```
 
-| TYPE | 命名空间 | 头文件 |
-|------|---------|--------|
-| `BroadcastCompileInfo` | `Ops::Base::` | `atvoss/broadcast/broadcast_tiling.h` |
-| `<Op>CompileInfo` | `optiling::` | 算子tiling头文件 |
+**典型代码行**：
+```cpp
+IMPL_OP_OPTILING(Mul).TilingParse<BroadcastCompileInfo>(context, compileInfo);
+```
 
-详细说明见 [compileinfo-detection.md](../guides/compileinfo-detection.md)
+**类型对照表**：
+
+| TYPE | 命名空间 | 头文件 | 示例算子 |
+|------|---------|--------|---------|
+| `BroadcastCompileInfo` | `Ops::Base::` | `atvoss/broadcast/broadcast_tiling.h` | Mul, Div, Sub |
+| `<Op>CompileInfo` | `optiling::` | 算子tiling头文件 | Add, Abs |
+
+**使用示例**：
+
+```cpp
+// BroadcastCompileInfo（广播类算子）
+#include "atvoss/broadcast/broadcast_tiling.h"
+Ops::Base::BroadcastCompileInfo compileInfo = {64, 245760};
+
+// 自定义 CompileInfo（如 AddCompileInfo）
+#include "../../../../op_host/arch35/add_tiling_arch35.h"
+optiling::AddCompileInfo compileInfo = {64, 245760};
+```
+
+**常见错误**：
+
+| 错误信息 | 原因 | 解决方案 |
+|----------|------|----------|
+| `'BroadcastCompileInfo' is not a member of 'optiling'` | 命名空间错误 | 使用 `Ops::Base::` |
+| `no matching function for call to 'TilingParse<...>'` | 类型不匹配 | 检测正确的 TYPE |
+
+**检测流程**：
+```
+grep TilingParse → 确定 TYPE → 查上表确定命名空间 → 添加正确 include
+```
 
 ---
 
-## ⚠️ 关键陷阱：NodeAttrs 配置
+## NodeAttrs 配置要点
 
-**这是 op_host UT 编写中最常见的错误来源！大部分"测试运行返回 GRAPH_FAILED"问题都与此相关。**
+**这是 op_host UT 编写中最常见的错误来源。大部分"测试运行返回 GRAPH_FAILED"问题都与此相关。**
 
 ### 问题表现
 - 测试编译通过，但运行失败
@@ -84,8 +115,6 @@ auto holder = gert::TilingContextFaker()
 | Reduce系列 | axes, keepdims | Ops::Math |
 | Activation系列 | 通常无特殊属性 | - |
 | Conv系列 | pads, strides, dilations, groups | Ops::NN |
-
-> **更多故障排除** 参见 [troubleshooting.md](../guides/troubleshooting.md)
 
 ---
 
@@ -211,7 +240,4 @@ foreach(SUB_DIR ${CURRENT_DIRS})
     endif()
 endforeach()
 ```
-
-
-常见问题及解决方案见 [troubleshooting.md](../guides/troubleshooting.md)。
 
