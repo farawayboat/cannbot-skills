@@ -1,6 +1,6 @@
 # 分析模式参考
 
-流水图解读参考。
+流水图解读、ascend950 regbase 范式分析和 DoubleBuffer 判断方法。
 
 ---
 
@@ -47,3 +47,57 @@ Bubbles: 12 gaps, longest at 45.2ms (23.5%)
 3. 发现隐藏的同步开销
 4. 对比优化前后流水线模式变化
 
+---
+
+## 2. ascend950 regbase 范式特有分析
+
+### 流水线单元对照
+
+ascend950 regbase 范式使用 **RVEC** (RISC Vector) 单元，而非传统的 VEC：
+
+| 单元 | 传统范式 | regbase 范式 | 说明 |
+|------|---------|-------------|------|
+| 向量计算 | VEC | **RVECEX** | RISC Vector Execution |
+| 向量加载 | - | **RVECLD** | RISC Vector Load |
+| 向量存储 | - | **RVECST** | RISC Vector Store |
+| 向量设置 | - | **RVECSU** | RISC Vector Setup |
+
+### 两个 MTE2 事件的原因
+
+regbase 算子通常有两次 MTE2 搬运：
+
+1. **第一次** (~500us)：搬运 TilingData 到 UB
+2. **第二次** (~800us)：搬运实际输入数据
+
+中间的 SCALAR 活动是处理 TilingData（计算地址、循环边界等）。
+
+---
+
+## 3. DoubleBuffer 判断方法
+
+从流水图判断 Double Buffer 是否生效。
+
+### DB 开启（理想模式）
+
+```
+MTE2   │██░░██░░██░░██░░██░░│  交替加载
+RVECEX │░░██░░██░░██░░██░░██│  交替计算，与 MTE2 重叠
+```
+
+### DB 未开启（串行模式）
+
+```
+MTE2   │████████████████░░░░│  全部加载完成
+RVECEX │░░░░░░░░░░░░░░░░████│  然后开始计算，无重叠
+```
+
+### 关键指标
+
+MTE2 与 RVECEX 的**重叠比例**（perf_timeline.py 自动计算）：
+
+| 重叠比例 | 判定 |
+|---------|------|
+| > 30% | DB 效果良好（Excellent） |
+| 10–30% | 部分生效（Partial） |
+| < 5% | DB 未生效或无效（Minimal） |
+| 0% | 完全串行（None） |

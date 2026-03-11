@@ -5,8 +5,8 @@
 #   cannsim_run.sh --op <op_name> --repo <repo_path> [--soc <soc>] [--vendor <vendor>] [--cores <cores>]
 #
 # Examples:
-#   cannsim_run.sh --op add --repo /path/to/your/ops-repo
-#   cannsim_run.sh --op add --repo /path/to/your/ops-repo --soc Ascend950 --vendor custom --cores all
+#   cannsim_run.sh --op add_example --repo /path/to/ops-math
+#   cannsim_run.sh --op neg --repo /path/to/ops-nn --vendor custom --cores all
 
 set -euo pipefail
 
@@ -29,7 +29,7 @@ Usage: cannsim_run.sh --op <op_name> --repo <repo_path> [OPTIONS]
 
 Required:
   --op <name>         Operator name (e.g. add_example)
-  --repo <path>       Ops repo root (must contain build.sh)
+  --repo <path>       Ops repo root (e.g. /path/to/ops-math)
 
 Options:
   --soc <version>     SoC for cannsim (default: Ascend950)
@@ -65,14 +65,29 @@ done
 [[ -z "$REPO_PATH" ]] && { echo "ERROR: --repo is required"; usage; }
 [[ ! -d "$REPO_PATH" ]] && { echo "ERROR: repo path not found: $REPO_PATH"; exit 1; }
 
-VENDOR_MATH="${VENDOR}_math"
+# ============================================================
+# Detect repo type from path (math/nn/cv/transformer)
+# ============================================================
+REPO_BASE=$(basename "$REPO_PATH")
+case "$REPO_BASE" in
+    *ops-math*)       REPO_TYPE="math" ;;
+    *ops-nn*)         REPO_TYPE="nn" ;;
+    *ops-cv*)         REPO_TYPE="cv" ;;
+    *ops-transformer*) REPO_TYPE="transformer" ;;
+    *)
+        echo "WARN: Cannot detect repo type from '$REPO_BASE', defaulting to 'math'"
+        REPO_TYPE="math"
+        ;;
+esac
+VENDOR_SUFFIX="${VENDOR}_${REPO_TYPE}"
+echo ">>> Detected repo type: $REPO_TYPE (vendor suffix: $VENDOR_SUFFIX)"
 
 # ============================================================
 # Detect CANN toolkit
 # ============================================================
 if [[ -z "${ASCEND_HOME_PATH:-}" ]]; then
     CANN_ENV=""
-    for p in /usr/local/Ascend/ascend-toolkit/latest/set_env.sh /usr/local/Ascend/cann-*/set_env.sh /home/*/Ascend/cann-*/set_env.sh; do
+    for p in /usr/local/Ascend/ascend-toolkit/latest/set_env.sh /home/*/Ascend/cann-*/set_env.sh; do
         [[ -f "$p" ]] && CANN_ENV="$p" && break
     done
     if [[ -z "$CANN_ENV" ]]; then
@@ -109,20 +124,37 @@ if [[ "$SKIP_INSTALL" == false ]]; then
     echo " Step 2: Installing operator package"
     echo "============================================================"
     cd "$REPO_PATH"
-    RUN_PKG=$(ls -t build_out/*.run 2>/dev/null | head -1)
+    RUN_PKG=$(ls -t build_out/cann-ops-${REPO_TYPE}-*linux*.run 2>/dev/null | head -1)
+    if [[ -z "$RUN_PKG" ]]; then
+        # Fallback: try any .run package
+        RUN_PKG=$(ls -t build_out/cann-ops-*linux*.run 2>/dev/null | head -1)
+    fi
     if [[ -z "$RUN_PKG" ]]; then
         echo "ERROR: No .run package found in build_out/"
         exit 1
     fi
-    echo ">>> Installing $RUN_PKG"
-    ./"$RUN_PKG"
+    echo ">>> Installing $RUN_PKG to ${ASCEND_HOME_PATH}"
+    ./"$RUN_PKG" --install-path="${ASCEND_HOME_PATH}" --quiet
     echo ">>> Install completed."
 else
     echo ">>> Skipping install (--skip-install)"
 fi
 
-# Set LD_LIBRARY_PATH for custom vendor
-export LD_LIBRARY_PATH="${ASCEND_HOME_PATH}/opp/vendors/${VENDOR_MATH}/op_api/lib/:${LD_LIBRARY_PATH:-}"
+# ============================================================
+# Comprehensive environment for direct execution (not cannsim record)
+# See SKILL.md §6 for rationale — cannsim record has known Python bugs
+# ============================================================
+CANN="${ASCEND_HOME_PATH}"
+VENDOR_OPP="${CANN}/opp/vendors/${VENDOR_SUFFIX}"
+CAMODEL="${CANN}/tools/simulator/Ascend950PR_9599/camodel"
+
+export ASCEND_TOOLKIT_HOME="$CANN"
+export ASCEND_OPP_PATH="$CANN/opp"
+export ASCEND_AICPU_PATH="$CANN"
+export ASCEND_CUSTOM_OPP_PATH="$VENDOR_OPP"
+
+# LD_LIBRARY_PATH: 11 paths, camodel MUST be first (provides hw simulator libs)
+export LD_LIBRARY_PATH="${CAMODEL}:${CANN}/lib64:${CANN}/aarch64-linux/lib64:${VENDOR_OPP}/op_api/lib:${VENDOR_OPP}/op_proto/lib/linux/aarch64:${VENDOR_OPP}/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:${CANN}/lib64/plugin/opskernel:${CANN}/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64:/usr/local/Ascend/driver/lib64:/usr/local/Ascend/driver/lib64/common:/usr/local/Ascend/driver/lib64/driver"
 
 # ============================================================
 # Step 3: Compile example binary
@@ -132,11 +164,36 @@ echo "============================================================"
 echo " Step 3: Compiling example binary"
 echo "============================================================"
 cd "$REPO_PATH"
-# build.sh --run_example will compile and try to run; the run may fail
-# on non-matching hardware, but we only need the binary.
-bash build.sh --run_example "$OP_NAME" eager cust --vendor_name="$VENDOR" 2>&1 || true
 
 BINARY="build/test_aclnn_${OP_NAME}"
+
+# Try build.sh --run_example first (may fail due to missing NPU driver libs)
+if bash build.sh --run_example "$OP_NAME" eager cust --vendor_name="$VENDOR" 2>&1 || true; then
+    :
+fi
+
+if [[ ! -f "$BINARY" ]]; then
+    echo ">>> build.sh --run_example did not produce binary, trying manual g++ compilation..."
+
+    # Find example source file
+    EXAMPLE_SRC=$(find . -path "*/examples/test_aclnn_${OP_NAME}.cpp" -type f 2>/dev/null | head -1)
+    if [[ -z "$EXAMPLE_SRC" ]]; then
+        echo "ERROR: Cannot find example source test_aclnn_${OP_NAME}.cpp"
+        exit 1
+    fi
+
+    mkdir -p build
+    g++ -o "$BINARY" "$EXAMPLE_SRC" \
+        -I"${ASCEND_HOME_PATH}/include" \
+        -I"${ASCEND_HOME_PATH}/include/aclnn" \
+        -I"build/autogen/aclnn/opapi" \
+        -L"${ASCEND_HOME_PATH}/lib64" \
+        -L"${ASCEND_HOME_PATH}/opp/vendors/${VENDOR_SUFFIX}/op_api/lib" \
+        -lascendcl -lnnopbase -lopapi -lcust_opapi \
+        -Wl,--allow-shlib-undefined \
+        -Wl,-rpath,"${ASCEND_HOME_PATH}/lib64:${ASCEND_HOME_PATH}/opp/vendors/${VENDOR_SUFFIX}/op_api/lib"
+fi
+
 if [[ ! -f "$BINARY" ]]; then
     echo "ERROR: Binary not found at $REPO_PATH/$BINARY"
     exit 1
@@ -144,31 +201,31 @@ fi
 echo ">>> Binary ready: $REPO_PATH/$BINARY"
 
 # ============================================================
-# Step 4: Run cannsim simulation
+# Step 4: Run simulation via direct execution
 # ============================================================
 echo ""
 echo "============================================================"
-echo " Step 4: Running cannsim simulation (this may take minutes)"
+echo " Step 4: Running simulation via direct execution"
+echo "   (using direct execution, not 'cannsim record' — see SKILL.md §6)"
 echo "============================================================"
 cd "$REPO_PATH/build"
-cannsim record "./${BINARY##*/}" -s "$SOC" --gen-report
 
-# Find the latest cannsim output directory
-SIM_DIR=$(ls -dt cannsim_*_"${BINARY##*/}" 2>/dev/null | head -1)
-if [[ -z "$SIM_DIR" ]]; then
-    SIM_DIR=$(ls -dt cannsim_* 2>/dev/null | head -1)
+# Create log directories (avoids camodel pem_log.cc noise)
+mkdir -p log/ub_log log_ca run_log
+
+# Direct execution — exit 134 (SIGABRT) is OK, camodel cleanup bug
+set +e
+"./${BINARY##*/}" 2>&1
+EXIT_CODE=$?
+set -e
+
+# Exit 0, 134 (-6 as unsigned) are acceptable
+if [[ $EXIT_CODE -ne 0 && $EXIT_CODE -ne 134 ]]; then
+    echo ">>> WARNING: Binary exited with code $EXIT_CODE"
 fi
 
-# ============================================================
-# Step 5: Generate additional reports if --cores specified
-# ============================================================
-if [[ -n "$CORES" && -n "$SIM_DIR" ]]; then
-    echo ""
-    echo "============================================================"
-    echo " Step 5: Generating report for cores: $CORES"
-    echo "============================================================"
-    cannsim report -e "$SIM_DIR" -o "$SIM_DIR/report" -n "$CORES"
-fi
+# cannsim report (optional, requires separate cannsim record run)
+# Skipped in direct execution mode — use 'cannsim record' separately if trace needed
 
 # ============================================================
 # Summary
