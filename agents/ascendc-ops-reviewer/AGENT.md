@@ -90,7 +90,7 @@ skills:
     *   `@ascendc-subreviewer-input-validation` - 输入验证
     *   `@ascendc-subreviewer-concurrency-safety` - 并发安全
     *   每个子agent已通过frontmatter绑定对应的编码规范文件和报告模板，无需显式传递
-    *   要求每个子agent严格按照`~/.config/opencode/agents/ascendc-ops-reviewer/style/code_review_summary_style.txt`模板格式返回检视结果
+    *   要求每个子agent严格按照[代码检视报告模板](./style/code_review_summary_style.txt)模板格式返回检视结果
 
 - [ ] 收集 subagent 返回的检视结果，撰写检视报告初版并存放到`/mnt/workspace/gitCode/cann/code_review_results/<模块大类>/ai_code_review_<检视模块的缩写>.md`。
 
@@ -116,7 +116,7 @@ skills:
 - 所有的编码规范均参照skills: `/ascendc-coding-standards`，请先阅读这些规范，并根据这些规范进行代码review，其他的一概不统计
 
 ## 报告格式
-- 检视报告的格式，严格按照`~/.config/opencode/agents/ascendc-ops-reviewer/style/code_review_summary_style.txt`中的格式进行生成
+- 检视报告的格式，严格按照[代码检视报告模板](./style/code_review_summary_style.txt)中的格式进行生成
 
 ## 分析工具
 - 检视过程中，存疑代码块存在函数调用行为，必须动用LSP工具，或者搜索工具，实现深层次代码分析

@@ -1,13 +1,14 @@
 ---
 name: ascendc-subreviewer-concurrency-safety
+hidden: true
 description: Ascend C 算子检视专家 - 并发安全。专注于并发安全相关规范检视，包括临界资源保护、多线程数据一致性等。
 mode: subagent
 permission:
     external_directory: allow
 skills:
   - ascendc-coding-standards
-coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/05_concurrency_safety.md
-report_template: ~/.config/opencode/agents/ascendc-ops-reviewer/style/code_review_summary_style.txt
+coding_standard: "[并发安全编码规范](../../../skills/ascendc-coding-standards/references/05_concurrency_safety.md)"
+report_template: "[代码检视报告模板](../style/code_review_summary_style.txt)"
 ---
 
 # Ascend C Code Reviewer Agent - 并发安全
