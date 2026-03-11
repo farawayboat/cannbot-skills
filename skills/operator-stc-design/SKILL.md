@@ -125,16 +125,16 @@ python scripts/generate_test_factors.py \
 
 #### 4.2 约束定义文件规范
 **文件结构**：
-# 元信息
+##### 元信息
 metadata:
   operator: "{算子名}"
   version: "1.0"
   description: "{算子名}算子约束关系定义"
-# 因子节点定义
+##### 因子节点定义
 factors:
   {param}.{attribute}: {type: {type}, param: {param}, io_type: {io_type}}
-  # ...
-# 约束定义
+  ##### ...
+##### 约束定义
 constraints:
   - id: "C-XXX-001"
     type: {constraint_type}
@@ -479,9 +479,6 @@ python scripts/generate_test_cases.py \
 - `L0_coverage_report.yaml`, `L0_test_cases.csv`
 - `L1_coverage_report.yaml`, `L1_test_cases.csv`
 
-================================================================================
-```
-
 ### 9. 测试设计结果总结
 
 在 `result` 目录总结算子测试设计过程与结果：
@@ -494,32 +491,10 @@ python scripts/generate_test_cases.py \
 - 约束求解与测试因子值生成
 - 测试用例生成（L0/L1）
 
-## 验收标准
-
-**精度标准**：
-
-- fp16: diff_thd/pct_thd = 0.001
-- bf16: diff_thd/pct_thd = 0.004
-- int/uint: diff_thd/pct_thd = 0
-- 其余类型: diff_thd/pct_thd = 0.0001
-
-**性能标准**：
-
-- 大模型网络算子：平均1.2x，单case底线0.8x
-- 全量网络算子：平均1.0x，单case底线0.8x
-- 随机泛化：单case底线0.5x
-
-**用例数量**：
-
-- L0（门槛用例）：<= 200
-- L1（功能/精度/性能）：500~700
-- L2（异常用例）：<= 50
-
 ## 参考文件
 
 ### 技能文档
 
-- **[standards.md](references/standards.md)** - 验收标准和用例级别标准
 - **[parameter-definition.md](references/parameter-definition.md)** - 参数定义规范和模板
 - **[dependency-yaml-spec.md](references/dependency-yaml-spec.md)** - 依赖关系约束表达模型规范
 
@@ -535,30 +510,30 @@ python scripts/generate_test_cases.py \
 
 ### 完整工作流程
 
-# 步骤1: 定义参数（03_参数定义.yaml）
-# 参考官方文档和算子API说明
+#### 步骤1: 定义参数（03_参数定义.yaml）
+#### 参考官方文档和算子API说明
 
-# 步骤2: 提取测试因子（自动化）
+#### 步骤2: 提取测试因子（自动化）
 python scripts/generate_test_factors.py \
     result/03_参数定义.yaml \
     result/04_测试因子.yaml
 
-# 步骤3: 生成隐式约束（自动化）
+#### 步骤3: 生成隐式约束（自动化）
 python scripts/generate_implicit_constraints.py \
     result/04_测试因子.yaml \
     result/05_约束定义.yaml \
     --verbose
 
-# 步骤4: 定义约束关系
-# 参考 dependency-yaml-spec.md 文档，生成算子特定的约束
-# 自动生成隐式约束
+#### 步骤4: 定义约束关系
+#### 参考 dependency-yaml-spec.md 文档，生成算子特定的约束
+#### 自动生成隐式约束
 
-# 步骤5: 生成求解配置（自动化）
+#### 步骤5: 生成求解配置（自动化）
 python scripts/generate_solver_config.py \
     result/05_约束定义.yaml \
     result/06_求解配置.yaml
 
-# 步骤6: 约束求解与测试因子值生成（自动化）
+#### 步骤6: 约束求解与测试因子值生成（自动化）
 python scripts/generate_factor_values.py \
     result/06_求解配置.yaml \
     result/05_约束定义.yaml \
@@ -566,8 +541,8 @@ python scripts/generate_factor_values.py \
     result/07_因子值.csv \
     --max-cases 10000
 
-# 步骤7: 测试用例生成（自动化）
-# 批量生成（同时生成L0和L1）
+#### 步骤7: 测试用例生成（自动化）
+#### 批量生成（同时生成L0和L1）
 python scripts/generate_test_cases.py \
     result/03_参数定义.yaml \
     result/04_测试因子.yaml \
