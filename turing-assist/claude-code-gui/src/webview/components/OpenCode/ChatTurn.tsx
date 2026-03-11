@@ -227,7 +227,7 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                     onCopy={!isUser ? handleCopy : undefined}
                     copied={copied}
                     isThinking={isThinking}
-                    userLabel={userLabel}
+                    userLabel={userLabel ?? undefined}
                 />
 
                 {/* 消息部件 */}
