@@ -7,6 +7,8 @@ skills:
   - ascendc-runtime-debug
   - ascendc-precision-debug
   - perf-tuning
+permission:
+  external_directory: allow
 ---
 
 # Operator Developer Agent

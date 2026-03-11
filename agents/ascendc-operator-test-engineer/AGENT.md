@@ -4,6 +4,8 @@ mode: subagent
 skills:
   - ascendc-precision-debug
   - perf-tuning
+permission:
+  external_directory: allow
 ---
 
 # Operator Test Engineer Agent

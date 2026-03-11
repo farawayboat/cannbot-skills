@@ -59,7 +59,7 @@ Task 调用参数：
 Task 调用参数：
 {
   "description": "方案设计",
-  "subagent_type": "ascendc-operator-module-designer/AGENT",
+  "subagent_type": "ascendc-operator-designer/AGENT",
   "prompt": "
 执行方案设计任务。
 

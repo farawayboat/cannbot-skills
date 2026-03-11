@@ -32,7 +32,7 @@ cd examples/kernel-develop-agents/
 算子仓正式开发（ops-math/ops-nn/ops-cv/ops-transformer）
 
 ```bash
-cd examples/operator-develop-agents/
+cd examples/operator-develop-teams/
 # 参考 examples/kernel-develop-agents/quickstart.md
 ```
 
