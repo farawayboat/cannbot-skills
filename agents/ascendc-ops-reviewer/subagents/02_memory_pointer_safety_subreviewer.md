@@ -1,13 +1,14 @@
 ---
 name: ascendc-subreviewer-memory-pointer-safety
+hidden: true
 description: Ascend C 算子检视专家 - 内存与指针安全。专注于内存与指针安全相关规范检视，包括未初始化变量、悬空指针、数组越界、空指针解引用等。
 mode: subagent
 permission:
     external_directory: allow
 skills:
   - ascendc-coding-standards
-coding_standard: ~/.config/opencode/skills/ascendc-coding-standards/references/02_memory_pointer_safety.md
-report_template: ~/.config/opencode/agents/ascendc-ops-reviewer/style/code_review_summary_style.txt
+coding_standard: "[内存与指针安全编码规范](../../../skills/ascendc-coding-standards/references/02_memory_pointer_safety.md)"
+report_template: "[代码检视报告模板](../style/code_review_summary_style.txt)"
 ---
 
 # Ascend C Code Reviewer Agent - 内存与指针安全
