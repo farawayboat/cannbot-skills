@@ -30,34 +30,6 @@
         "keybindings": [],
         "menus": {},
         "submenus": [],
-        "views": {
-            "claude-code-gui": [
-                {
-                    "id": "claude-code-gui.chatView",
-                    "type": "webview",
-                    "name": "Chat",
-                    "icon": "assets/icons/chat.svg",
-                    "contextualTitle": "CANNBot"
-                },
-                {
-                    "id": "claude-code-gui.historyView",
-                    "type": "webview",
-                    "name": "History",
-                    "icon": "$(history)",
-                    "contextualTitle": "聊天历史",
-                    "visibility": "collapsed"
-                }
-            ]
-        },
-        "viewsContainers": {
-            "activitybar": [
-                {
-                    "id": "claude-code-gui",
-                    "title": "CANNBot",
-                    "icon": "assets/icons/sidebar-icon.svg"
-                }
-            ]
-        },
         "configuration": {
             "title": "Claude Code GUI",
             "properties": {

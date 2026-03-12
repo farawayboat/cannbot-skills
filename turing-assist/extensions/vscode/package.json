@@ -913,21 +913,23 @@
         }
       ]
     },
-    "views": {
+"views": {
       "cann-assist": [
         {
           "type": "webview",
           "id": "cann-assist.GUIView",
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
-          "visibility": "visible"
+          "visibility": "visible",
+          "when": "cann-assist.activeGUI == 'cann-assist'"
         },
         {
           "type": "webview",
           "id": "claude-code-gui.chatView",
           "name": "Claude Code",
-          "icon": "media/claude-icon.svg",
-          "visibility": "collapsed"
+          "icon": "media/sidebar-icon.png",
+          "visibility": "visible",
+          "when": "cann-assist.activeGUI == 'claude-code'"
         }
       ]
     },

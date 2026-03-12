@@ -41,15 +41,18 @@ export function activate(context: vscode.ExtensionContext): void {
 
     console.log("[Extension] Claude Code GUI 配置是否存在:", !!claudeCodeGuiConfig);
     if (claudeCodeGuiConfig) {
-        console.log("[Extension] Claude Code GUI 全部配置:", JSON.stringify(claudeCodeGuiConfig, null, 2));
+        console.log(
+            "[Extension] Claude Code GUI 全部配置:",
+            JSON.stringify(claudeCodeGuiConfig, null, 2),
+        );
     }
 
     // Check and log performance configuration
     const perfConfig = vscode.workspace.getConfiguration("claudeCodeGui.performance");
-    const enableProcessPool = perfConfig.get<boolean>("enableProcessPool", false); 
+    const enableProcessPool = perfConfig.get<boolean>("enableProcessPool", false);
     const processPoolSize = perfConfig.get<number>("processPoolSize", 3);
-    const enableContextCompression = perfConfig.get<boolean>("enableContextCompression", false); 
-    const sessionSyncEnabled = perfConfig.get<boolean>("sessionSyncEnabled", false); 
+    const enableContextCompression = perfConfig.get<boolean>("enableContextCompression", false);
+    const sessionSyncEnabled = perfConfig.get<boolean>("sessionSyncEnabled", false);
 
     console.log("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
     console.log("[Extension] Process Pool Enabled:", enableProcessPool);
@@ -61,7 +64,9 @@ export function activate(context: vscode.ExtensionContext): void {
     outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
     outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
     outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
-    outputChannel.appendLine(`[Extension] Context Compression Enabled: ${enableContextCompression}`);
+    outputChannel.appendLine(
+        `[Extension] Context Compression Enabled: ${enableContextCompression}`,
+    );
     outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
     outputChannel.appendLine("[Extension] ================================================");
 
@@ -109,17 +114,17 @@ export function activate(context: vscode.ExtensionContext): void {
 
     // Register command to focus sidebar chat view
     const focusSidebarCommand = vscode.commands.registerCommand(
-        'claude-code-gui.focusSidebar',
+        "claude-code-gui.focusSidebar",
         () => {
             console.log("Claude Code GUI focus sidebar command executed!");
             // 确保侧边栏是打开的
-            vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
+            vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
             // 延迟一点时间让视图完全加载
             setTimeout(() => {
                 // 尝试执行focusSidebar命令来激活Claude Code视图
-                vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
+                vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
             }, 500);
-        }
+        },
     );
 
     // Register command to load a specific conversation
@@ -140,15 +145,28 @@ export function activate(context: vscode.ExtensionContext): void {
         claudeService.stopProcess();
     });
 
+    // Register command to switch to OpenCode mode
+    const switchToOpenCodeCommand = vscode.commands.registerCommand(
+        "claude-code-gui.switchToOpenCode",
+        () => {
+            console.log("Claude Code GUI switch to OpenCode command executed!");
+            // 发送消息到 webview 切换到 OpenCode 模式
+            panelProvider.postMessage({
+                type: "switchMode",
+                mode: "opencode",
+            });
+        },
+    );
+
     // Register webview view provider for sidebar chat
     const webviewProviderRegistration = vscode.window.registerWebviewViewProvider(
         VIEW_IDS.CHAT_VIEW,
         webviewProvider,
         {
             webviewOptions: {
-                retainContextWhenHidden: true // 保持上下文，提高切换性能
-            }
-        }
+                retainContextWhenHidden: true, // 保持上下文，提高切换性能
+            },
+        },
     );
 
     // Register custom content provider for read-only diff views
@@ -206,9 +224,7 @@ export function activate(context: vscode.ExtensionContext): void {
     // context.subscriptions.push(statusBar);
 
     // Show a notification so user knows extension is active
-    vscode.window.showInformationMessage(
-        "CANNBot Claude CLI模式已启用",
-    );
+    vscode.window.showInformationMessage("CANNBot Claude CLI模式已启用");
 }
 
 // Global variables to store the getters provided by the main extension
@@ -238,7 +254,9 @@ export async function getSecret(key: string): Promise<string | undefined> {
     if (secretStorageGetter) {
         return await secretStorageGetter(key);
     }
-    console.warn(`[Claude Code GUI] SecretStorage getter not registered, unable to retrieve key: ${key}`);
+    console.warn(
+        `[Claude Code GUI] SecretStorage getter not registered, unable to retrieve key: ${key}`,
+    );
     return undefined;
 }
 

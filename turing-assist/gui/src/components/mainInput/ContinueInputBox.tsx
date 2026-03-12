@@ -6,6 +6,7 @@ import { defaultBorderRadius, vscBackground } from "..";
 import { selectSlashCommandComboBoxInputs } from "../../redux/selectors";
 import ContextItemsPeek from "./ContextItemsPeek";
 import TipTapEditor from "./TipTapEditor";
+import { ModeSwitcher } from "./ModeSwitcher";
 import { useAppSelector } from "../../redux/hooks";
 import { ToolbarOptions } from "./InputToolbar";
 import { useMemo } from "react";
@@ -114,6 +115,13 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
 
   return (
     <div className={`${props.hidden ? "hidden" : ""}`}>
+      {props.isMainInput && (
+        <ModeSwitcher
+          currentMode="default"
+          disabled={isStreaming}
+          className="mb-1"
+        />
+      )}
       <div className={`relative flex flex-col px-2`}>
         <GradientBorder
           loading={isStreaming && props.isLastUserInput ? 1 : 0}

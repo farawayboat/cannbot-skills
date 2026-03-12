@@ -1,6 +1,15 @@
 import React, { useCallback } from "react";
 import type { SessionInfo } from "../App";
-import { MessageSquarePlus, History, X, Loader2, ChevronDown, Bot, Cpu, ArrowRightLeft } from "lucide-react";
+import {
+    MessageSquarePlus,
+    History,
+    X,
+    Loader2,
+    ChevronDown,
+    Bot,
+    Cpu,
+    ArrowRightLeft,
+} from "lucide-react";
 // import { useUsageStore } from "../../stores/usageStore";  // 禁用 API 速率限制功能
 import { useChatStore } from "../../stores/chatStore";
 import { useActiveMode } from "../../stores/sessionManagerStore";
@@ -26,6 +35,7 @@ export interface HeaderProps {
     session: SessionInfo | null;
     onNewChat: ButtonClickHandler;
     onSwitchMode?: ButtonClickHandler;
+    onSwitchToCannAssist?: ButtonClickHandler;
     onToggleHistory: ButtonClickHandler;
     isHistoryOpen?: boolean;
     onOpenUsage?: () => void;
@@ -36,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
     session: _session,
     onNewChat,
     onSwitchMode,
+    onSwitchToCannAssist,
     onToggleHistory,
     isHistoryOpen = false,
     onOpenUsage,
@@ -92,7 +103,9 @@ export const Header: React.FC<HeaderProps> = ({
                                     {APP_NAME}
                                 </h1>
                                 {/* 模式指示器 */}
-                                <div className={`mode-indicator ${isOpenCodeMode ? 'bg-blue-500/20 text-blue-400' : 'bg-orange-500/20 text-orange-400'}`}>
+                                <div
+                                    className={`mode-indicator ${isOpenCodeMode ? "bg-blue-500/20 text-blue-400" : "bg-orange-500/20 text-orange-400"}`}
+                                >
                                     {isOpenCodeMode ? (
                                         <>
                                             <Bot className="w-3 h-3" />
@@ -116,7 +129,11 @@ export const Header: React.FC<HeaderProps> = ({
                     <button
                         onClick={handleHistoryClick}
                         className={`btn-icon ${isHistoryOpen ? "bg-white/10 text-white" : ""} ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
-                        title={isHistoryOpen ? t("COMPONENTS.HEADER.TOOLTIPS.CLOSE_HISTORY") : t("COMPONENTS.HEADER.TOOLTIPS.OPEN_HISTORY")}
+                        title={
+                            isHistoryOpen
+                                ? t("COMPONENTS.HEADER.TOOLTIPS.CLOSE_HISTORY")
+                                : t("COMPONENTS.HEADER.TOOLTIPS.OPEN_HISTORY")
+                        }
                         disabled={isProcessing}
                     >
                         {isHistoryOpen ? (
@@ -136,6 +153,18 @@ export const Header: React.FC<HeaderProps> = ({
                         disabled={isProcessing}
                     >
                         <ArrowRightLeft className={ICON_SIZE} />
+                    </button>
+
+                    <div className="h-6 w-px bg-white/10 mx-1" />
+
+                    {/* Switch Back to CANN-ASSIST Button */}
+                    <button
+                        onClick={onSwitchToCannAssist}
+                        className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
+                        title="Switch back to CANN-ASSIST"
+                        disabled={isProcessing}
+                    >
+                        <Cpu className={ICON_SIZE} />
                     </button>
 
                     <div className="h-6 w-px bg-white/10 mx-1" />

@@ -22,7 +22,12 @@ import { OpenCodeConnectionModal } from "./components/Modals/OpenCodeConnectionM
 
 import { useChatStore } from "./stores";
 import { useOpenCodeStore } from "./stores/opencodeStore";
-import { useSessionManagerStore, useActiveMode, useShowModeSelector, useIsSwitchingMode } from "./stores/sessionManagerStore";
+import {
+    useSessionManagerStore,
+    useActiveMode,
+    useShowModeSelector,
+    useIsSwitchingMode,
+} from "./stores/sessionManagerStore";
 import { useMessages } from "./hooks/useMessages";
 import { useVSCode } from "./hooks/useVSCode";
 import { useAppState } from "./hooks/useAppState";
@@ -91,7 +96,8 @@ export const App: React.FC = () => {
     const activeMode = useActiveMode();
     const showModeSelector = useShowModeSelector();
     const isSwitching = useIsSwitchingMode();
-    const { switchMode, createNewSession, setShowModeSelector, setDefaultMode } = useSessionManagerStore();
+    const { switchMode, createNewSession, setShowModeSelector, setDefaultMode } =
+        useSessionManagerStore();
 
     // OpenCode store access
     const opencodeSessions = useOpenCodeStore((state) => state.sessions);
@@ -111,7 +117,7 @@ export const App: React.FC = () => {
                     return;
                 }
                 // 获取第一条用户消息作为标题
-                const firstUserMessage = messages.find(m => m.role === 'user');
+                const firstUserMessage = messages.find((m) => m.role === "user");
                 const title = firstUserMessage
                     ? (firstUserMessage.parts[0] as any)?.text?.substring(0, 50) || "OpenCode Chat"
                     : "OpenCode Chat";
@@ -136,9 +142,8 @@ export const App: React.FC = () => {
     }, [activeMode, opencodeSessions, opencodeMessages, local.conversationList]);
 
     // 当前活跃的会话 ID
-    const currentActiveConversationId = activeMode === SessionMode.OPENCODE
-        ? opencodeCurrentSessionId
-        : local.activeConversationId;
+    const currentActiveConversationId =
+        activeMode === SessionMode.OPENCODE ? opencodeCurrentSessionId : local.activeConversationId;
 
     const callbacks = useAppCallbacks({ state, vscode });
 
@@ -197,23 +202,55 @@ export const App: React.FC = () => {
     // Debug: 打印当前模式
     useEffect(() => {
         console.log("[App] ===== 模式状态 =====");
-        console.log("[App] activeMode:", activeMode, "OPENCODE?", activeMode === SessionMode.OPENCODE);
+        console.log(
+            "[App] activeMode:",
+            activeMode,
+            "OPENCODE?",
+            activeMode === SessionMode.OPENCODE,
+        );
         console.log("[App] isSwitching:", isSwitching);
         console.log("[App] chatStore.messages.count:", chat.messages.length);
         const opencodeState = useOpenCodeStore.getState();
         console.log("[App] opencodeStore.currentSessionId:", opencodeState.currentSessionId);
-        console.log("[App] opencodeStore.sessions.count:", opencodeState.sessions instanceof Map ? opencodeState.sessions.size : 0);
-        console.log("[App] opencodeStore.messages:", opencodeState.messages instanceof Map ? Array.from(opencodeState.messages.entries()).map(([sid, msgs]) => [sid, msgs.length]) : 'not Map');
+        console.log(
+            "[App] opencodeStore.sessions.count:",
+            opencodeState.sessions instanceof Map ? opencodeState.sessions.size : 0,
+        );
+        console.log(
+            "[App] opencodeStore.messages:",
+            opencodeState.messages instanceof Map
+                ? Array.from(opencodeState.messages.entries()).map(([sid, msgs]) => [
+                      sid,
+                      msgs.length,
+                  ])
+                : "not Map",
+        );
         console.log("[App] ===================");
     }, [activeMode, isSwitching, chat.messages.length]);
 
-    // Handle OpenCode error messages
+    // Handle OpenCode error messages and extension commands
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
             const message = event.data;
             if (message && message.type === "opencode.error" && message.showConnectionConfig) {
                 // 显示连接配置对话框
                 state.uiActions.openModal("opencode_connection");
+            }
+            // 处理来自扩展的切换模式消息
+            if (message && message.type === "switchMode" && message.mode === "opencode") {
+                console.log("[App] 收到切换到 OpenCode 模式的消息");
+                handleModeSelect(SessionMode.OPENCODE);
+            }
+            // 处理来自扩展的 opencode.connectAndCreateSession 消息
+            if (message && message.type === "opencode.connectAndCreateSession") {
+                console.log("[App] 收到 OpenCode 连接和创建会话消息");
+                // 切换到 OpenCode 模式并创建会话
+                handleModeSelect(SessionMode.OPENCODE);
+            }
+            // 处理切换到 Claude Code GUI 的消息
+            if (message && message.type === "switchToClaudeGui") {
+                console.log("[App] 收到切换到 Claude Code GUI 消息");
+                handleModeSelect(SessionMode.CLAUDE_CODE);
             }
         };
 
@@ -251,26 +288,32 @@ export const App: React.FC = () => {
     };
 
     // Handle conversation load - 根据模式使用不同的逻辑
-    const handleConversationLoad = useCallback((id: string) => {
-        if (activeMode === SessionMode.OPENCODE) {
-            // OpenCode 模式：直接切换会话
-            useOpenCodeStore.getState().setCurrentSessionId(id);
-        } else {
-            // Claude Code 模式：使用原有的逻辑
-            callbacks.handleConversationLoad(id);
-        }
-    }, [activeMode, callbacks.handleConversationLoad]);
+    const handleConversationLoad = useCallback(
+        (id: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                // OpenCode 模式：直接切换会话
+                useOpenCodeStore.getState().setCurrentSessionId(id);
+            } else {
+                // Claude Code 模式：使用原有的逻辑
+                callbacks.handleConversationLoad(id);
+            }
+        },
+        [activeMode, callbacks.handleConversationLoad],
+    );
 
     // Handle conversation delete - 根据模式使用不同的逻辑
-    const handleConversationDelete = useCallback((id: string) => {
-        if (activeMode === SessionMode.OPENCODE) {
-            // OpenCode 模式：删除会话
-            useOpenCodeStore.getState().removeSession(id);
-        } else {
-            // Claude Code 模式：使用原有的逻辑
-            callbacks.handleConversationDelete(id);
-        }
-    }, [activeMode, callbacks.handleConversationDelete]);
+    const handleConversationDelete = useCallback(
+        (id: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                // OpenCode 模式：删除会话
+                useOpenCodeStore.getState().removeSession(id);
+            } else {
+                // Claude Code 模式：使用原有的逻辑
+                callbacks.handleConversationDelete(id);
+            }
+        },
+        [activeMode, callbacks.handleConversationDelete],
+    );
 
     const session = useChatStore.getState().currentSessionId
         ? {
@@ -285,7 +328,9 @@ export const App: React.FC = () => {
         chat.tokens.cumulative.totalInputTokens + chat.tokens.cumulative.totalOutputTokens;
 
     return (
-        <div className={`flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1e2e] via-[#09090b] to-[#000000] text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}>
+        <div
+            className={`flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1e2e] via-[#09090b] to-[#000000] text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
+        >
             {local.showWSLAlert && (
                 <WSLAlert
                     onDismiss={() => local.setShowWSLAlert(false)}
@@ -297,6 +342,9 @@ export const App: React.FC = () => {
                 session={session}
                 onNewChat={handleNewChatWithMode}
                 onSwitchMode={handleSwitchMode}
+                onSwitchToCannAssist={() => {
+                    postMessage({ type: "switchToCannAssist" });
+                }}
                 onToggleHistory={callbacks.handleToggleHistory}
                 isHistoryOpen={isHistoryOpen}
                 // onOpenUsage={() => state.uiActions.openModal("usage")}  // 禁用 API 速率限制功能
@@ -316,16 +364,26 @@ export const App: React.FC = () => {
             />
 
             {/* 条件渲染：根据模式显示不同的聊天组件 */}
-            <Suspense fallback={
-                <div className="flex-1 flex items-center justify-center">
-                    <div className="text-center text-muted-foreground">加载中...</div>
-                </div>
-            }>
+            <Suspense
+                fallback={
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center text-muted-foreground">加载中...</div>
+                    </div>
+                }
+            >
                 {(() => {
                     console.log("[App] ===== 渲染聊天组件 =====");
-                    console.log("[App] activeMode:", activeMode, "OPENCODE?", activeMode === SessionMode.OPENCODE);
+                    console.log(
+                        "[App] activeMode:",
+                        activeMode,
+                        "OPENCODE?",
+                        activeMode === SessionMode.OPENCODE,
+                    );
                     console.log("[App] SessionMode.OPENCODE:", SessionMode.OPENCODE);
-                    console.log("[App] 将渲染:", activeMode === SessionMode.OPENCODE ? "OpenCodeChatView" : "ChatContainer");
+                    console.log(
+                        "[App] 将渲染:",
+                        activeMode === SessionMode.OPENCODE ? "OpenCodeChatView" : "ChatContainer",
+                    );
                     console.log("[App] ==========================");
                     return null;
                 })()}
@@ -466,7 +524,18 @@ export const App: React.FC = () => {
                 <QuestionModal
                     isOpen={true}
                     onClose={state.uiActions.closeModal}
-                    questions={(ui.modalProps as { questions?: Array<{ header: string; question: string; options: Array<{ label: string; description?: string }>; multiSelect?: boolean }> })?.questions || []}
+                    questions={
+                        (
+                            ui.modalProps as {
+                                questions?: Array<{
+                                    header: string;
+                                    question: string;
+                                    options: Array<{ label: string; description?: string }>;
+                                    multiSelect?: boolean;
+                                }>;
+                            }
+                        )?.questions || []
+                    }
                     requestId={(ui.modalProps as { requestId?: string })?.requestId || ""}
                     onSubmit={(requestId, selectedOptions) => {
                         callbacks.handleQuestionResponse(requestId, selectedOptions);

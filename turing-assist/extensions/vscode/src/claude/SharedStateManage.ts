@@ -11,7 +11,7 @@ export class SharedStateManager {
   private static readonly KEYS = {
     USER_LOGIN: "cann-assist:user-login",
     CONFIG: "cann-assist:config",
-    ACTIVE_GUI: "cann-assist:active-gui" // 记录当前激活的GUI（continue/claude）
+    ACTIVE_GUI: "cann-assist:active-gui", // 记录当前激活的GUI（continue/claude）
   };
 
   private constructor(context: ExtensionContext) {
@@ -55,12 +55,26 @@ export class SharedStateManager {
   // ========== 激活的 GUI 状态 ==========
   public setActiveGUI(guiType: "cann-assist" | "claude"): void {
     this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, guiType);
-    Promise.resolve(workspace.getConfiguration("cann-assist").update("activeGUI", guiType, true))
-      .catch((err: unknown) => console.warn("写入 activeGUI 配置失败:", err));
+    Promise.resolve(
+      workspace
+        .getConfiguration("cann-assist")
+        .update("activeGUI", guiType, true),
+    ).catch((err: unknown) => console.warn("写入 activeGUI 配置失败:", err));
   }
 
   public getActiveGUI(): "cann-assist" | "claude" {
-    console.log("当前激活的 GUI:", this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI));
-    return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) || "cann-assist";
+    console.log(
+      "当前激活的 GUI:",
+      this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI),
+    );
+    // 始终默认返回 CANN-ASSIST
+    return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) === "claude"
+      ? "claude"
+      : "cann-assist";
+  }
+
+  // 重置为默认的 CANN-ASSIST GUI
+  public resetToDefault(): void {
+    this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, "cann-assist");
   }
 }

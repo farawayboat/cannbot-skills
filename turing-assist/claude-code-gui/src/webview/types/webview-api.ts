@@ -376,7 +376,7 @@ export type ConversationListItem = {
     sessionId?: string;
     totalCost?: number;
     tags?: string[];
-}
+};
 
 /**
  * Conversation list message - sends conversation summaries
@@ -492,7 +492,11 @@ export type WebviewToExtensionMessageType =
     | "fileListRequest"
     | "fileContentRequest"
     | "opencode.saveConfig"
-    | "opencode.testConnection";
+    | "opencode.testConnection"
+    | "opencode.connectAndCreateSession"
+    | "switchToCannAssist"
+    | "switchToClaudeGui"
+    | "switchToOpenCode";
 
 /**
  * Union type of all webview to extension messages
@@ -534,7 +538,10 @@ export type WebviewToExtensionMessage =
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
-    | FileContentRequest;
+    | FileContentRequest
+    | SwitchToCannAssistRequest
+    | SwitchToClaudeGuiRequest
+    | SwitchToOpenCodeRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -983,10 +990,10 @@ export interface FileListRequest extends BaseWebviewMessage {
     query: string;
 }
 
- /**
+/**
  * * File mention request - get file content for @mention
  */
- export interface FileMentionRequest extends BaseWebviewMessage {
+export interface FileMentionRequest extends BaseWebviewMessage {
     type: "fileMentionRequest";
     /** The file path */
     path?: string;
@@ -1001,6 +1008,21 @@ export interface FileContentRequest extends BaseWebviewMessage {
     type: "fileContentRequest";
     /** File paths to read */
     filePaths: string[];
+}
+
+/**
+ * Switch to CANN-ASSIST request - switches to CANN-ASSIST view
+ */
+export interface SwitchToCannAssistRequest extends BaseWebviewMessage {
+    type: "switchToCannAssist";
+}
+
+export interface SwitchToClaudeGuiRequest extends BaseWebviewMessage {
+    type: "switchToClaudeGui";
+}
+
+export interface SwitchToOpenCodeRequest extends BaseWebviewMessage {
+    type: "switchToOpenCode";
 }
 
 /**

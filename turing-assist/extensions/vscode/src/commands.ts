@@ -29,7 +29,12 @@ import { ContinueGUIWebviewViewProvider } from "./ContinueGUIWebviewViewProvider
 import { filterSelectFolder } from "./utGen/utWorkflow/reviews/selectFolder";
 import { MsgHandlers, UtWorkflowView } from "./utGen/utWorkflow/view";
 
-import { FileReviewService, getFileContext, PanelManager, requireLogin } from '../../vscode/src/util/commandUtil';
+import {
+  FileReviewService,
+  getFileContext,
+  PanelManager,
+  requireLogin,
+} from "../../vscode/src/util/commandUtil";
 import { VerticalDiffManager } from "./diff/vertical/manager";
 import EditDecorationManager from "./quickEdit/EditDecorationManager";
 import { QuickEdit, QuickEditShowParams } from "./quickEdit/QuickEditQuickPick";
@@ -382,44 +387,51 @@ const getCommandsMap: (
       if (!activeEditor) {
         return;
       }
-      const column = activeEditor.viewColumn === vscode.ViewColumn.Two
-        ? vscode.ViewColumn.One : vscode.ViewColumn.Two;
+      const column =
+        activeEditor.viewColumn === vscode.ViewColumn.Two
+          ? vscode.ViewColumn.One
+          : vscode.ViewColumn.Two;
       const defaultLine = await ascendOperator.getDefaultLine(activeEditor);
-      new AscendOperatorView(column).createPanel(activeEditor.document.uri.fsPath, defaultLine);
+      new AscendOperatorView(column).createPanel(
+        activeEditor.document.uri.fsPath,
+        defaultLine,
+      );
     },
     "OptixChat.docCheck": async () => {
-     if (!Telemetry.session) {
-        CultureUtil.log('未登录，请先登录使用！')
-        return
-      }
-       // 检查是否存在且有效的面板
-      const existingPanel = WeCodeExs.views.find(view => 
-        view.title === '文档检查'
-      );
-      if (existingPanel) {
-        const panel = WeCodeExs.views[0]
-        MsgHandler.updateStaus(panel,'checkRule')
+      if (!Telemetry.session) {
+        CultureUtil.log("未登录，请先登录使用！");
         return;
       }
-        // 创建新面板
-        new DocCheck(2,'checkRule').createPanel();
-    },
-      "OptixChat.searchUtWorkflow": async () => {
-        if (!Telemetry.session) {
-        CultureUtil.log('未登录，请先登录使用！')
-        return
+      // 检查是否存在且有效的面板
+      const existingPanel = WeCodeExs.views.find(
+        (view) => view.title === "文档检查",
+      );
+      if (existingPanel) {
+        const panel = WeCodeExs.views[0];
+        MsgHandler.updateStaus(panel, "checkRule");
+        return;
       }
-      const existingPanel = WeCodeEx.views.find(view => view.title === 'utWorkflow');
+      // 创建新面板
+      new DocCheck(2, "checkRule").createPanel();
+    },
+    "OptixChat.searchUtWorkflow": async () => {
+      if (!Telemetry.session) {
+        CultureUtil.log("未登录，请先登录使用！");
+        return;
+      }
+      const existingPanel = WeCodeEx.views.find(
+        (view) => view.title === "utWorkflow",
+      );
 
       if (existingPanel) {
-          console.log('utWorkflow panel already exists, returning...');
-          // 将找到的面板赋值给 panel
-          const panel = existingPanel;
-          MsgHandlers.updateVal(panel,'isShowTable','')
-          return;
+        console.log("utWorkflow panel already exists, returning...");
+        // 将找到的面板赋值给 panel
+        const panel = existingPanel;
+        MsgHandlers.updateVal(panel, "isShowTable", "");
+        return;
       }
 
-      new UtWorkflowView(2,'isShowTable','').createPanel();
+      new UtWorkflowView(2, "isShowTable", "").createPanel();
     },
 
     "cann-assist.acceptDiff": async (newFileUri?: string, streamId?: string) =>
@@ -441,12 +453,28 @@ const getCommandsMap: (
         newFilepath,
         streamId,
       ),
-    "cann-assist.acceptVerticalDiffBlock": async (fileUri?: string, index?: number) => {
-      const diffFileLinesInfo: any = await verticalDiffManager.acceptRejectVerticalDiffBlock(true, fileUri, index);
+    "cann-assist.acceptVerticalDiffBlock": async (
+      fileUri?: string,
+      index?: number,
+    ) => {
+      const diffFileLinesInfo: any =
+        await verticalDiffManager.acceptRejectVerticalDiffBlock(
+          true,
+          fileUri,
+          index,
+        );
       captureCommandTelemetry("acceptVerticalDiffBlock", diffFileLinesInfo);
     },
-    "cann-assist.rejectVerticalDiffBlock": async (fileUri?: string, index?: number) => {
-      const diffFileLinesInfo: any = await verticalDiffManager.acceptRejectVerticalDiffBlock(false, fileUri, index);
+    "cann-assist.rejectVerticalDiffBlock": async (
+      fileUri?: string,
+      index?: number,
+    ) => {
+      const diffFileLinesInfo: any =
+        await verticalDiffManager.acceptRejectVerticalDiffBlock(
+          false,
+          fileUri,
+          index,
+        );
       captureCommandTelemetry("rejectVerticalDiffBlock", diffFileLinesInfo);
     },
     "cann-assist.quickFix": async (
@@ -785,7 +813,11 @@ const getCommandsMap: (
       sidebar.webviewProtocol?.request("newSession", undefined);
     },
     "cann-assist.viewHistory": () => {
-      vscode.commands.executeCommand("cann-assist.navigateTo", "/history", true);
+      vscode.commands.executeCommand(
+        "cann-assist.navigateTo",
+        "/history",
+        true,
+      );
     },
     "cann-assist.focusCANNASSISTSessionId": async (
       sessionId: string | undefined,
@@ -1036,7 +1068,9 @@ const getCommandsMap: (
             });
           }
         } else if (selectedOption === "$(feedback) Give feedback") {
-          vscode.commands.executeCommand("cann-assist.giveAutocompleteFeedback");
+          vscode.commands.executeCommand(
+            "cann-assist.giveAutocompleteFeedback",
+          );
         } else if (selectedOption === "$(comment) Open chat (Cmd+L)") {
           vscode.commands.executeCommand("cann-assist.focusCANNASSISTInput");
         } else if (
@@ -1046,7 +1080,11 @@ const getCommandsMap: (
           vscode.commands.executeCommand("cann-assist.toggleFullScreen");
         } else if (selectedOption === "$(question) Open help center") {
           focusGUI();
-          vscode.commands.executeCommand("cann-assist.navigateTo", "/more", true);
+          vscode.commands.executeCommand(
+            "cann-assist.navigateTo",
+            "/more",
+            true,
+          );
         }
         quickPick.dispose();
       });
@@ -1155,15 +1193,17 @@ export function registerAllCommands(
   }
 
   // 打开编辑器文件
-  async function openFileInEditor(uri: vscode.Uri): Promise<vscode.TextEditor | undefined> {
-      await vscode.window.showTextDocument(uri);
-      const editor = vscode.window.activeTextEditor;
-      return editor;
+  async function openFileInEditor(
+    uri: vscode.Uri,
+  ): Promise<vscode.TextEditor | undefined> {
+    await vscode.window.showTextDocument(uri);
+    const editor = vscode.window.activeTextEditor;
+    return editor;
   }
 
   // 代码检视
   vscode.commands.registerCommand(
-    "cann-assist.codeReview", 
+    "cann-assist.codeReview",
     async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
@@ -1171,35 +1211,35 @@ export function registerAllCommands(
         }
 
         let editor = vscode.window.activeTextEditor;
-        await HandleModeSet.codeReview(uri, editor);  // 代码检视
+        await HandleModeSet.codeReview(uri, editor); // 代码检视
 
         const isFile = fs.statSync(uri.fsPath).isFile();
-        const isEditorInvalid = !editor || 
-                              editor.document.uri.scheme !== 'file' || 
-                              uri.fsPath !== editor.document.fileName;
+        const isEditorInvalid =
+          !editor ||
+          editor.document.uri.scheme !== "file" ||
+          uri.fsPath !== editor.document.fileName;
 
         if (isFile && isEditorInvalid) {
-          editor = await openFileInEditor(uri);  // 打开编辑器
+          editor = await openFileInEditor(uri); // 打开编辑器
         }
 
         if (!isFile) {
-          vscode.window.showWarningMessage('请打开具体代码文件')
+          vscode.window.showWarningMessage("请打开具体代码文件");
         } else if (editor && reviewManager) {
-            reviewManager.showReviewDisplay(editor, uri);
+          reviewManager.showReviewDisplay(editor, uri);
         } else {
-            vscode.window.showErrorMessage('无法获取检视管理器');
+          vscode.window.showErrorMessage("无法获取检视管理器");
         }
-
       } catch (err: any) {
         vscode.window.showErrorMessage(`代码检视失败: ${err.message}`);
-        console.error('Review command error:', err);
+        console.error("Review command error:", err);
       }
-    }
+    },
   );
 
   // 显示检视意见
   vscode.commands.registerCommand(
-    "cann-assist.showReviewComments", 
+    "cann-assist.showReviewComments",
     async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
@@ -1208,27 +1248,27 @@ export function registerAllCommands(
 
         let editor = vscode.window.activeTextEditor;
         const isFile = fs.statSync(uri.fsPath).isFile();
-        const isEditorInvalid = !editor || 
-                              editor.document.uri.scheme !== 'file' || 
-                              uri.fsPath !== editor.document.fileName;
+        const isEditorInvalid =
+          !editor ||
+          editor.document.uri.scheme !== "file" ||
+          uri.fsPath !== editor.document.fileName;
 
         if (isFile && isEditorInvalid) {
-          editor = await openFileInEditor(uri);  // 打开编辑器
+          editor = await openFileInEditor(uri); // 打开编辑器
         }
 
         if (!isFile) {
-          vscode.window.showWarningMessage('请打开具体代码文件')
+          vscode.window.showWarningMessage("请打开具体代码文件");
         } else if (editor && reviewManager) {
-            reviewManager.showReviewDisplay(editor, uri);  // 显示检视意见
+          reviewManager.showReviewDisplay(editor, uri); // 显示检视意见
         } else {
-            vscode.window.showErrorMessage('无法获取检视管理器');
+          vscode.window.showErrorMessage("无法获取检视管理器");
         }
-
       } catch (err: any) {
         vscode.window.showErrorMessage(`显示检视意见失败: ${err.message}`);
-        console.error('Show Review Comment command error:', err);
+        console.error("Show Review Comment command error:", err);
       }
-    }
+    },
   );
 
   // 文档生成
@@ -1240,12 +1280,18 @@ export function registerAllCommands(
           return;
         }
 
-        if (DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey === '<API Key>' || !DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey) {
-          const realApiKey = await SecretStorageManager.getPresetApiKey('docGenerateModel');
+        if (
+          DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey === "<API Key>" ||
+          !DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey
+        ) {
+          const realApiKey =
+            await SecretStorageManager.getPresetApiKey("docGenerateModel");
           if (realApiKey) {
             DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = realApiKey;
           } else {
-            vscode.window.showErrorMessage('无法获取文档生成的 API Key，请检查配置');
+            vscode.window.showErrorMessage(
+              "无法获取文档生成的 API Key，请检查配置",
+            );
             return;
           }
         }
@@ -1254,93 +1300,112 @@ export function registerAllCommands(
         HandleModeSet.docsGen(uri, editor);
       } catch (err: any) {
         vscode.window.showErrorMessage(`文档生成失败: ${err.message}`);
-        console.error('Documents Generation command error:', err);
+        console.error("Documents Generation command error:", err);
       }
-    }
+    },
   );
 
+  vscode.commands.registerCommand(
+    "OptixChat.Check",
+    async (uri: vscode.Uri) => {
+      try {
+        // 1. 登录检查
+        if (!requireLogin()) {
+          return;
+        }
+        Telemetry.capture("createDocCheck", {}, true);
+        // 2. 获取文件上下文信息
+        const context = getFileContext(uri);
+        // 3. 根据文件类型处理
+        if (context.isFile) {
+          // 3.1 计算行范围（如果有选中内容）
+          let lineRange: number[] = [];
+          if (
+            context.isInEditor &&
+            context.selection &&
+            !context.selection.isEmpty
+          ) {
+            lineRange = [
+              context.selection.start.line + 1,
+              context.selection.end.line + 1,
+            ];
+            CultureUtil.log(`选中行范围: ${lineRange[0]}-${lineRange[1]}`);
+          }
+          const success = await FileReviewService.reviewFile(
+            context.filePath!,
+            lineRange,
+          );
+
+          if (success) {
+            vscode.window.showInformationMessage("文件已发送检视");
+          }
+        } else {
+          // 文件夹处理逻辑 - 保留原来的文件夹处理函数
+          handleFolderSelection(uri);
+        }
+      } catch (error: any) {
+        vscode.window.showErrorMessage(`检查失败: ${error.message}`);
+        console.error("Check command error:", error);
+      }
+    },
+  );
 
   vscode.commands.registerCommand(
-  "OptixChat.Check",
-  async (uri: vscode.Uri) => {
-    try {
-      // 1. 登录检查
-      if (!requireLogin()) {
-        return;
-      }
-      Telemetry.capture("createDocCheck",{},true)
-      // 2. 获取文件上下文信息
-      const context = getFileContext(uri);
-      // 3. 根据文件类型处理
-      if (context.isFile) {
-        // 3.1 计算行范围（如果有选中内容）
-        let lineRange: number[] = [];
-        if (context.isInEditor && context.selection && !context.selection.isEmpty) {
-          lineRange = [
-            context.selection.start.line + 1,
-            context.selection.end.line + 1
-          ];
-          CultureUtil.log(`选中行范围: ${lineRange[0]}-${lineRange[1]}`);
+    "OptixChat.utWorkflow",
+    async (uri: vscode.Uri) => {
+      try {
+        // 1. 登录检查
+        if (!requireLogin()) {
+          return;
         }
-        const success = await FileReviewService.reviewFile(context.filePath!, lineRange);
-        
-        if (success) {
-          vscode.window.showInformationMessage('文件已发送检视');
-        }
-      } else {
-        // 文件夹处理逻辑 - 保留原来的文件夹处理函数
-        handleFolderSelection(uri);
-      }
-    } catch (error: any) {
-      vscode.window.showErrorMessage(`检查失败: ${error.message}`);
-      console.error('Check command error:', error);
-    }
-  }
-);
-
-  vscode.commands.registerCommand(
-  "OptixChat.utWorkflow",
-  async (uri: vscode.Uri) => {
-    try {
-      // 1. 登录检查
-      if (!requireLogin()) {
-        return;
-      }
-      Telemetry.capture("utWorkflow",{},true)
+        Telemetry.capture("utWorkflow", {}, true);
 
         // 2. 获取文件上下文信息
         const context = getFileContext(uri);
-        
+
         // 3. 根据文件类型处理
         if (context.isFile) {
           // 文件处理逻辑
           // 3.1 获取选中内容（如果有）
-          const selectedContent = context.selectedContent || '';
-          
+          const selectedContent = context.selectedContent || "";
+
           // 3.2 创建或更新面板
           PanelManager.getOrCreatePanel(
-            'utWorkflow',           // 面板标题
-            2,                      // 视图类型
-            'createTableIsShow',    // 状态
-            selectedContent         // 内容
+            "utWorkflow", // 面板标题
+            2, // 视图类型
+            "createTableIsShow", // 状态
+            selectedContent, // 内容
           );
-          
-          vscode.window.showInformationMessage('UT工作流面板已打开');
+
+          vscode.window.showInformationMessage("UT工作流面板已打开");
         } else {
           // 文件夹处理逻辑 - 保留原来的文件夹处理函数
           filterSelectFolder(uri);
         }
       } catch (error: any) {
         vscode.window.showErrorMessage(`UT工作流打开失败: ${error.message}`);
-        console.error('utWorkflow command error:', error);
+        console.error("utWorkflow command error:", error);
       }
-    }
+    },
   );
 
   // 注册获取会话信息的命令，供 claude-code-gui 使用
   vscode.commands.registerCommand("cann-assist.getSessionInfo", async () => {
-    const { getControlPlaneSessionInfo } = await import("./stubs/WorkOsAuthProvider");
+    const { getControlPlaneSessionInfo } = await import(
+      "./stubs/WorkOsAuthProvider"
+    );
     const sessionInfo = await getControlPlaneSessionInfo(true, false);
     return sessionInfo;
   });
-};
+
+  // 注册切换到 OpenCode 的命令
+  vscode.commands.registerCommand("cann-assist.switchToOpenCode", async () => {
+    // 切换到 Claude Code GUI
+    vscode.commands.executeCommand(
+      "setContext",
+      "cann-assist.activeGUI",
+      "claude-code",
+    );
+    vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+  });
+}

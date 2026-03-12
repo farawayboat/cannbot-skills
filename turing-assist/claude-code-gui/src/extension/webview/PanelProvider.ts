@@ -402,8 +402,8 @@ export class PanelProvider {
     public showInSidebar(): void {
         // 尝试通过命令激活侧边栏视图
         try {
-            vscode.commands.executeCommand('workbench.view.extension.cann-assist', true);
-            vscode.commands.executeCommand('claude-code-gui.focusSidebar');
+            vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
+            vscode.commands.executeCommand("claude-code-gui.focusSidebar");
         } catch (error) {
             console.warn("[PanelProvider] 侧边栏视图激活失败，尝试创建面板", error);
             this.show(vscode.ViewColumn.Beside);
@@ -713,6 +713,11 @@ export class PanelProvider {
         }
     }
 
+    // Public method to post messages from extension
+    public postMessage(message: Record<string, unknown>): void {
+        this._postMessage(message);
+    }
+
     private _sendAndSaveMessage(message: ConversationMessage): void {
         this._postMessage(message);
         this._conversationService.addMessage(message);
@@ -720,7 +725,9 @@ export class PanelProvider {
 
     private async _sendUserLabel(): Promise<void> {
         try {
-            const sessionInfo = await vscode.commands.executeCommand("cann-assist.getSessionInfo") as any;
+            const sessionInfo = (await vscode.commands.executeCommand(
+                "cann-assist.getSessionInfo",
+            )) as any;
             if (sessionInfo?.account?.label) {
                 this._postMessage({
                     type: "accountInfo",
