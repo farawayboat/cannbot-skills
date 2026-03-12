@@ -11,7 +11,7 @@ description: Ascend C 算子 UT 开发与覆盖率增强，支持 ops-math/ops-n
 
 UT 生成遵循四步节奏：**理解 → 规划 → 实现 → 验证**。
 
-1. **理解仓库结构** — 每个算子仓的目录布局和编译命令不同，先加载适配器再动手
+1. **自动探索信息** — 给定算子路径后，自动探索层级支持、dtype/format、编译命令
 2. **遵循 TDD 原则** — 异常用例先行，正常用例跟进
 3. **分层独立测试** — op_host、op_api、op_kernel 各层互不依赖
 4. **覆盖率目标** — UT 生成模式目标 80%+；覆盖率增强模式目标 90%+
@@ -64,20 +64,18 @@ find <repo>/<category>/<op>/tests/ut -name "test_*.cpp" 2>/dev/null | head -5
 
 **适用场景**：算子 tests/ut/ 目录下不存在 test_*.cpp 文件，需要从零创建 UT。
 
-**完整流程**（Phase UT-0 至 UT-7）详见 [ut-generator-workflow.md](references/ut-generator/ut-generator-workflow.md)
+**完整流程**（Phase UT-1 至 UT-6）详见 [ut-generator-workflow.md](references/ut-generator/ut-generator-workflow.md)
 
 ### 核心步骤概览
 
 | Phase | 任务 | 输出 |
 |-------|------|------|
-| UT-0 | 收集算子基本信息 | 算子名、SoC、dtype/format 列表 |
-| UT-1 | 加载仓库适配器 | UT 目录结构、编译命令 |
-| UT-2 | 检测算子源码结构 | 层级支持矩阵、优先级 |
-| UT-3 | op_host UT 编写（P0） | Tiling 测试、InferShape 测试 |
-| UT-4 | op_api UT 编写（P1） | 参数校验测试 |
-| UT-5 | op_kernel UT 编写（P2） | Kernel 计算逻辑测试 |
-| UT-6 | 覆盖率验证 | 覆盖率报告、达标状态 |
-| UT-7 | 生成最终报告 | UT 生成总结报告 |
+| UT-1 | 信息收集与自动探索 | 层级支持、SoC、dtype/format、编译命令 |
+| UT-2 | op_host UT 编写（P0） | Tiling 测试、InferShape 测试 |
+| UT-3 | op_api UT 编写（P1） | 参数校验测试 |
+| UT-4 | op_kernel UT 编写（P2） | Kernel 计算逻辑测试 |
+| UT-5 | 覆盖率验证 | 覆盖率报告、达标状态 |
+| UT-6 | 生成最终报告 | UT 生成总结报告 |
 
 ### 详细指南
 
@@ -91,18 +89,18 @@ find <repo>/<category>/<op>/tests/ut -name "test_*.cpp" 2>/dev/null | head -5
 
 **适用场景**：算子 UT 代码已存在，需要提升覆盖率。
 
-**完整流程**（Phase CE-0 至 CE-5）详见 [coverage-enhancement-workflow.md](references/coverage-enhancement/coverage-enhancement-workflow.md)
+**完整流程**（Phase CE-1 至 CE-6）详见 [coverage-enhancement-workflow.md](references/coverage-enhancement/coverage-enhancement-workflow.md)
 
 ### 核心步骤概览
 
 | Phase | 任务 | 输出 |
 |-------|------|------|
-| CE-0 | 收集算子基本信息 | 框架、算子名、输出路径 |
-| CE-1 | 获取初始覆盖率 | 覆盖率基线报告 |
-| CE-2 | 分析与实现测例 | 新增测试用例 |
-| CE-3 | 持续迭代优化 | 覆盖率提升报告 |
-| CE-4 | 生成最终报告 | 可覆盖/无法覆盖代码清单 |
-| CE-5 | 输出进入条件清单 | 参数配置指南 |
+| CE-1 | 收集算子基本信息 | 层级、算子名、输出路径 |
+| CE-2 | 获取初始覆盖率 | 覆盖率基线报告 |
+| CE-3 | 分析与实现测例 | 新增测试用例 |
+| CE-4 | 持续迭代优化 | 覆盖率提升报告 |
+| CE-5 | 生成最终报告 | 可覆盖/无法覆盖代码清单 |
+| CE-6 | 输出进入条件清单 | 参数配置指南 |
 
 ### 子智能体调用
 覆盖率增强流程通过 `Task` 工具调用子智能体执行（因迭代分析需要较大上下文空间）：
@@ -153,9 +151,3 @@ find <repo>/<category>/<op>/tests/ut -name "test_*.cpp" 2>/dev/null | head -5
 - [op-host-ut-generator.md](references/ut-generator/op-host-ut-generator.md) - op_host UT详细指南（Tiling + InferShape）
 - [op-kernel-ut-generator.md](references/ut-generator/op-kernel-ut-generator.md) - op_kernel UT详细指南
 - [ut-summary-template.md](references/ut-generator/ut-summary-template.md) - UT生成总结模板
-
-### 仓库适配器
-- [ops-math.md](references/repo-adapters/ops-math.md) - ops-math仓库配置
-- [ops-nn.md](references/repo-adapters/ops-nn.md) - ops-nn仓库配置
-- [ops-transformer.md](references/repo-adapters/ops-transformer.md) - ops-transformer仓库配置
-- [ops-cv.md](references/repo-adapters/ops-cv.md) - ops-cv仓库配置

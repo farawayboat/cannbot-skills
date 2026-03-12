@@ -1,6 +1,6 @@
 # UT 生成完整流程
 
-> 本文件由 SKILL.md 引用，包含 Phase UT-0 至 UT-7 的详细操作指南。
+> 本文件由 SKILL.md 引用，包含 Phase UT-1 至 UT-6 的详细操作指南。
 
 **适用场景**：算子 tests/ut/ 目录下不存在 test_*.cpp 文件，需要从零创建 UT。
 
@@ -10,117 +10,43 @@
 
 ## 目录
 
-- [Phase UT-0: 信息收集](#phase-ut-0-信息收集)
-- [Phase UT-1: 加载仓库适配器](#phase-ut-1-加载仓库适配器)
-- [Phase UT-2: 检测算子源码结构](#phase-ut-2-检测算子源码结构)
-- [Phase UT-3: op_host UT 编写](#phase-ut-3-op_host-ut-编写p0-优先)
-- [Phase UT-4: op_api UT 编写](#phase-ut-4-op_api-ut-编写p1-按需)
-- [Phase UT-5: op_kernel UT 编写](#phase-ut-5-op_kernel-ut-编写p2-按需)
-- [Phase UT-6: 覆盖率验证](#phase-ut-6-覆盖率验证)
-- [Phase UT-7: 生成最终报告](#phase-ut-7-生成最终报告)
+- [Phase UT-1: 信息收集与自动探索](#phase-ut-1-信息收集与自动探索)
+- [Phase UT-2: op_host UT 编写](#phase-ut-2-op_host-ut-编写p0-优先)
+- [Phase UT-3: op_api UT 编写](#phase-ut-3-op_api-ut-编写p1-按需)
+- [Phase UT-4: op_kernel UT 编写](#phase-ut-4-op_kernel-ut-编写p2-按需)
+- [Phase UT-5: 覆盖率验证](#phase-ut-5-覆盖率验证)
+- [Phase UT-6: 生成最终报告](#phase-ut-6-生成最终报告)
 
 ---
 
-## Phase UT-0: 信息收集
+## Phase UT-1: 信息收集与自动探索
 
-**目标**：收集算子基本信息，确定输出路径
+**目标**：收集算子基本信息，自动探索层级支持、dtype/format 和编译配置
 
-**具体操作**：
+**输入**：算子完整路径（如 `ops-math/math/add`）
 
-1. 确认算子仓类型（ops-math/ops-nn/ops-transformer/ops-cv）
-2. 确认算子名称
-3. 确认 SoC 版本
-4. 确认支持的 dtype 和 format
+### Step 1.1: 确认算子基本信息
 
-**命令示例**：
+从算子路径提取基本信息：
 
 ```bash
-# 检查算子目录结构
-ls -la <repo>/<category>/<op>/
+# 路径格式：<repo>/<category>/<op>
+# 示例：ops-math/math/add
 
-# 检查源码支持的dtype
-grep -rn "DT_FLOAT\|DT_INT\|DT_FLOAT16" <repo>/<category>/<op>/op_host/
+# 提取各部分
+REPO=$(echo $OP_PATH | cut -d'/' -f1)      # ops-math
+CATEGORY=$(echo $OP_PATH | cut -d'/' -f2)  # math
+OP_NAME=$(echo $OP_PATH | cut -d'/' -f3)   # add
+```
 
-# 检查源码支持的format
-grep -rn "FORMAT_ND\|FORMAT_NCHW\|FORMAT_NHWC" <repo>/<category>/<op>/op_host/
+### Step 1.2: 自动探索层级支持
+
+```bash
+# 检测各层级目录是否存在
+ls $OP_PATH | grep -E "op_host|op_api|op_kernel|op_kernel_aicpu" 2>/dev/null
 ```
 
 **输出交付件**：
-
-| 信息项 | 值 |
-|--------|---|
-| 算子仓类型 | ops-math / ops-nn / ops-transformer / ops-cv |
-| 算子名称 | 如：abs, add, softmax |
-| SoC 版本列表 | 如：ascend910b, ascend910_93 |
-| 支持的 dtype 列表 | 如：FLOAT16, FLOAT, INT32 |
-| 支持的 format 列表 | 如：ND, NCHW, NHWC |
-
-**校验检查清单**：
-
-- [ ] 算子仓类型已确认
-- [ ] 算子名称已确认
-- [ ] SoC 版本已确认
-- [ ] dtype 列表已确认
-- [ ] format 列表已确认
-
----
-
-## Phase UT-1: 加载仓库适配器
-
-**目标**：加载对应仓库的适配器，了解目录结构和编译命令
-
-**具体操作**：
-
-1. 根据算子仓类型加载对应适配器文件
-2. 确认 UT 目录结构模式
-3. 确认编译命令模板
-
-**适配器文件映射表**：
-
-| 算子仓 | 适配器文件 |
-|--------|-----------|
-| ops-math | [ops-math.md](../repo-adapters/ops-math.md) |
-| ops-nn | [ops-nn.md](../repo-adapters/ops-nn.md) |
-| ops-transformer | [ops-transformer.md](../repo-adapters/ops-transformer.md) |
-| ops-cv | [ops-cv.md](../repo-adapters/ops-cv.md) |
-
-**输出交付件**：
-
-- UT 目录结构模式
-- 编译命令模板
-- 支持的层级列表（op_host/op_api/op_kernel）
-
-**校验检查清单**：
-
-- [ ] 仓库适配器已加载
-- [ ] UT 目录结构已确认
-- [ ] 编译命令已确认
-
----
-
-## Phase UT-2: 检测算子源码结构
-
-**目标**：确认算子支持的层级，决定 UT 编写优先级
-
-**具体操作**：
-
-1. 检查 op_host/ 目录是否存在
-2. 检查 op_api/ 目录是否存在
-3. 检查 op_kernel/ 或 op_kernel_aicpu/ 目录是否存在
-
-**命令示例**：
-
-```bash
-# 检查各层级目录
-ls -la <repo>/<category>/<op>/op_host/ 2>/dev/null && echo "op_host: EXISTS" || echo "op_host: NOT FOUND"
-ls -la <repo>/<category>/<op>/op_api/ 2>/dev/null && echo "op_api: EXISTS" || echo "op_api: NOT FOUND"
-ls -la <repo>/<category>/<op>/op_kernel/ 2>/dev/null && echo "op_kernel: EXISTS" || echo "op_kernel: NOT FOUND"
-ls -la <repo>/<category>/<op>/op_kernel_aicpu/ 2>/dev/null && echo "op_kernel_aicpu: EXISTS" || echo "op_kernel_aicpu: NOT FOUND"
-```
-
-**输出交付件**：
-
-层级支持矩阵表：
 
 | 层级名称 | 是否存在 | 优先级 | 是否需要创建 UT |
 |----------|----------|--------|-----------------|
@@ -129,262 +55,223 @@ ls -la <repo>/<category>/<op>/op_kernel_aicpu/ 2>/dev/null && echo "op_kernel_ai
 | op_kernel | 是/否 | P2 | 存在则按需创建 |
 | op_kernel_aicpu | 是/否 | P2 | 与 op_kernel 互斥 |
 
-**层级优先级说明**：
+**层级优先级**：P0（op_host）→ P1（op_api）→ P2（op_kernel）
 
-| 优先级 | 层级 | 创建条件 |
-|--------|------|----------|
-| P0 | op_host | 存在 op_host/ 目录则必须创建 |
-| P1 | op_api | 存在 op_api/ 目录则按需创建 |
-| P2 | op_kernel | 存在 op_kernel/ 或 op_kernel_aicpu/ 则按需创建 |
+**层级互斥关系**：`op_kernel` ⟷ `op_kernel_aicpu`（同一算子只存在一种）
 
-**层级互斥关系**：
+### Step 1.3: 自动探索 dtype/format 支持
 
-| 关系 | 说明 |
-|------|------|
-| op_kernel ⟷ op_kernel_aicpu | 互斥，同一算子只存在一种 |
+```bash
+# 从 build.sh 提取支持的 SoC 列表
+grep "SUPPORT_COMPUTE_UNIT_SHORT" $REPO/build.sh | sed 's/.*(\(.*\)).*/\1/' | tr -d '"' | tr ',' '\n'
 
-**校验检查清单**：
+# 从源码提取支持的 dtype
+grep -rn "ge::DT_" $OP_PATH/op_host/*.cpp 2>/dev/null | grep -oE "DT_[A-Z0-9]+" | sort -u
 
-- [ ] op_host 支持情况已确认
-- [ ] op_api 支持情况已确认
-- [ ] op_kernel 支持情况已确认
-- [ ] 层级优先级已确定
+# 从源码提取支持的 format
+grep -rn "FORMAT_" $OP_PATH/op_host/*.cpp 2>/dev/null | grep -oE "FORMAT_[A-Z0-9]+" | sort -u
+```
+
+### Step 1.4: 确认编译命令
+
+**优先通过帮助命令探索**：
+
+```bash
+# 查看编译帮助（推荐首先执行）
+bash build.sh -h
+```
+
+`build.sh -h` 会输出当前算子仓支持的编译参数，包括：
+- 支持的 SoC 版本列表
+- 编译目标选项（ophost/opapi/opkernel）
+- 覆盖率、调试等选项
+- 示例命令
+
+**常用编译命令模板**（从帮助信息提取）：
+
+```bash
+# 编译 op_host UT
+bash build.sh -u --ophost --ops='<op_name>' --soc='<soc_version>'
+
+# 编译 op_api UT
+bash build.sh -u --opapi --ops='<op_name>' --soc='<soc_version>'
+
+# 编译 op_kernel UT
+bash build.sh -u --opkernel --ops='<op_name>' --soc='<soc_version>'
+
+# 编译并生成覆盖率
+bash build.sh -u --ophost --ops='<op_name>' --soc='<soc_version>' --cov
+```
+
+### Phase UT-1 完成检查
+
+- [ ] 算子路径和名称已确认
+- [ ] 层级支持已探索
+- [ ] dtype/format 列表已确认
+- [ ] 编译命令已确认
 
 ---
 
-## Phase UT-3: op_host UT 编写（P0 优先）
+## Phase UT-2: op_host UT 编写（P0 优先）
 
 **目标**：完成 op_host 层 Tiling 和 InferShape 测试
 
-**前置条件**：
-- Phase UT-0 ~ UT-2 已完成
-- 算子存在 op_host/ 目录
+**前置条件**：算子存在 op_host/ 目录
 
 > **详细指南**：[op-host-ut-generator.md](op-host-ut-generator.md)
 
-### Step 3.1: 检测 CompileInfo 类型
+### Step 2.1: 检测 CompileInfo 类型
 
 不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前必须先检测类型。
 
-> **详细方法**：参见 [op-host-ut-generator.md](op-host-ut-generator.md) 的"前置：检测 CompileInfo 类型"章节，包含检测命令、类型对照表和使用示例。
-
-**输出交付件**：
-
-- CompileInfo 类型
-- 命名空间
-- 头文件路径
-
-**校验检查清单**：
-
-- [ ] CompileInfo 类型已检测
-- [ ] 命名空间已确认
-- [ ] 头文件已确认
-
-### Step 3.2: 分析算子属性
-
-**具体操作**：
-
-1. 查看 op_host 源码中的 GetAttr 调用
-2. 确认需要的 NodeAttrs
-
-**命令示例**：
+**检测方法**：
 
 ```bash
+# 在 tiling 实现文件中查找 TilingParse<TYPE>
+# 注意：文件可能在 arch32/ 或 arch35/ 目录下，根据芯片架构确定
+find op_host -name "*_tiling*.cpp" -exec grep -l "TilingParse" {} \;
+grep -n "TilingParse" op_host/<arch>/<op>_tiling_<arch>.cpp
+```
+
+**典型代码行**：
+```cpp
+IMPL_OP_OPTILING(Mul).TilingParse<BroadcastCompileInfo>(context, compileInfo);
+```
+
+**类型对照表**：
+
+| TYPE | 命名空间 | 头文件 | 示例算子 |
+|------|---------|--------|---------|
+| `BroadcastCompileInfo` | `Ops::Base::` | `atvoss/broadcast/broadcast_tiling.h` | Mul, Div, Sub |
+| `<Op>CompileInfo` | `optiling::` | 算子tiling头文件 | Add, Abs |
+
+### Step 2.2: 分析算子属性
+
+```bash
+# 查看算子源码中的 GetAttr 调用
 grep -rn "GetAttr\|GetAttrValue" <repo>/<category>/<op>/op_host/
 ```
 
-**输出交付件**：
+**常见算子属性**：
 
-算子属性列表：
+| 算子类型 | 常见属性 | 命名空间 |
+|---------|---------|---------|
+| MatMul系列 | adj_x1, adj_x2, offset_x, opImplMode | Ops::NN |
+| Reduce系列 | axes, keepdims | Ops::Math |
+| Conv系列 | pads, strides, dilations, groups | Ops::NN |
 
-| 属性名 | 类型 | 默认值 | 是否必须 |
-|--------|------|--------|----------|
-| ... | ... | ... | 是/否 |
+### Step 2.3: 编写 Tiling 测试
 
-**校验检查清单**：
-
-- [ ] 算子属性已分析
-- [ ] 属性类型已确认
-
-### Step 3.3: 编写 Tiling 测试
-
-**具体操作**：
-
-1. 创建 tests/ut/op_host/ 目录
-2. 创建 CMakeLists.txt
-3. 创建 test_<op>_tiling.cpp
+**目录结构**：
+```
+<repo>/<category>/<op>/tests/ut/op_host/
+├── CMakeLists.txt
+├── test_<op>_infershape.cpp
+├── test_<op>_tiling.cpp
+└── arch35/                     # 芯片架构目录（如需要）
+    └── test_<op>_tiling.cpp
+```
 
 **测试用例编写顺序**（TDD）：
-
-1. **失败场景**（最先编写）
-   - 不支持的 dtype
-   - 空 tensor
-   - 无效参数
-
-2. **成功场景**（在失败场景之后）
-   - 各 dtype 组合
-   - 各 format 组合
+1. **失败场景**：不支持的 dtype、空 tensor、无效参数
+2. **成功场景**：各 dtype 组合、各 format 组合
 
 **关键要点**：
-
-- **必须配置 NodeAttrs**：查看源码中的 `GetAttr` 调用确定需要的属性
-- **必须配置 NodeInputTd**：设置正确的 dtype 和 format
+- 必须配置 NodeAttrs：查看源码中的 `GetAttr` 调用确定需要的属性
+- 必须配置 NodeInputTd：设置正确的 dtype 和 format
 - 详细代码示例见 [op-host-ut-generator.md](op-host-ut-generator.md)
 
-**输出交付件**：
+### Step 2.4: 编写 InferShape 测试
 
-- `tests/ut/op_host/CMakeLists.txt`
-- `tests/ut/op_host/test_<op>_tiling.cpp`
+```cpp
+// InferShape 测试示例
+gert::InfershapeContextPara infershapeContextPara("Abs",
+    {{{{4, 3, 4}, {4, 3, 4}}, ge::DT_FLOAT16, ge::FORMAT_ND}},
+    {{{{}, {}}, ge::DT_FLOAT16, ge::FORMAT_ND}});
+std::vector<std::vector<int64_t>> expectOutputShape = {{4, 3, 4}};
+ExecuteTestCase(infershapeContextPara, ge::GRAPH_SUCCESS, expectOutputShape);
+```
 
-**校验检查清单**：
-
-- [ ] NodeAttrs 已配置
-- [ ] NodeInputTd 已配置
-- [ ] 失败场景用例已编写
-- [ ] 成功场景用例已编写
-
-### Step 3.4: 编写 InferShape 测试
-
-**具体操作**：
-
-1. 创建 test_<op>_infershape.cpp
-2. 配置输入输出 shape
-3. 配置属性（如有）
-
-**关键要点**：
-
-- 配置输入输出 shape
-- 如有属性要求，必须配置 NodeAttrs
-- 详细代码示例见 [op-host-ut-generator.md](op-host-ut-generator.md)
-
-**输出交付件**：
-
-- `tests/ut/op_host/test_<op>_infershape.cpp`
-
-**校验检查清单**：
-
-- [ ] NodeAttrs 已配置（如有属性）
-- [ ] 输入 shape 已配置
-- [ ] 输出 shape 预期已配置
-
-### Step 3.5: 编译验证
-
-**具体操作**：运行编译命令验证 UT 代码正确性
-
-**命令示例**：
+### Step 2.5: 编译验证
 
 ```bash
 cd <repo> && bash build.sh -u --ophost --ops='<op_name>' --soc='<soc_version>'
 ```
 
-**输出交付件**：
+### Phase UT-2 完成检查
 
-- 编译日志
-- 编译结果（成功/失败）
-
-**校验检查清单**：
-
+- [ ] CompileInfo 类型已检测
+- [ ] 算子属性已分析
+- [ ] Tiling 测试已编写
+- [ ] InferShape 测试已编写
 - [ ] 编译通过
-- [ ] 无警告错误
 
 ---
 
-## Phase UT-4: op_api UT 编写（P1 按需）
+## Phase UT-3: op_api UT 编写（P1 按需）
 
 **目标**：完成 op_api 层参数校验测试
 
-**前置条件**：
-- Phase UT-3 已完成或算子不存在 op_host
-- 算子存在 op_api/ 目录
+**前置条件**：算子存在 op_api/ 目录
 
 > **详细指南**：[op-api-ut-generator.md](op-api-ut-generator.md)
 
-### Step 4.1: 确认接口支持
-
-**具体操作**：检查是否存在 aclnn_<op>.h 头文件
-
-**命令示例**：
+### Step 3.1: 确认接口支持
 
 ```bash
 find <repo> -name "aclnn_<op>*.h" 2>/dev/null
 ```
 
-**输出交付件**：
+### Step 3.2: 编写测试用例
 
-- 接口支持状态
-
-**校验检查清单**：
-
-- [ ] 接口支持已确认
-
-### Step 4.2: 编写测试用例
-
-**具体操作**：
-
-1. 创建 tests/ut/op_api/ 目录
-2. 创建 CMakeLists.txt
-3. 创建 test_aclnn_<op>.cpp
+**目录结构**：
+```
+<repo>/<category>/<op>/tests/ut/op_api/
+├── CMakeLists.txt
+├── test_aclnn_<op>.cpp
+├── test_aclnn_<op>_out.cpp      # out变体（如有）
+└── test_aclnn_<op>_inplace.cpp  # inplace变体（如有）
+```
 
 **测试用例编写顺序**（TDD）：
+1. **异常用例**：nullptr 测试、无效 dtype 测试、shape 不匹配测试、超过 8 维测试
+2. **正常用例**：所有支持的 dtype、所有支持的 format
+3. **边界用例**：空 tensor、0 维 tensor
 
-1. **异常用例**（最先编写）
-   - nullptr 测试
-   - 无效 dtype 测试
-   - shape 不匹配测试
-   - 超过 8 维测试
+**核心组件**：
+```cpp
+// TensorDesc 构造
+auto tensor = TensorDesc({3, 3, 3}, ACL_FLOAT, ACL_FORMAT_ND);
 
-2. **正常用例**（在异常用例之后）
-   - 所有支持的 dtype
-   - 所有支持的 format
+// OP_API_UT 宏
+auto ut = OP_API_UT(aclnnAbs, INPUT(self), OUTPUT(out));
+```
 
-3. **边界用例**
-   - 空 tensor
-   - 0 维 tensor
+### Step 3.3: 编译验证
 
-**关键要点**：
+```bash
+cd <repo> && bash build.sh -u --opapi --ops='<op_name>' --soc='<soc_version>'
+```
 
-- 使用 TensorDesc 和 OP_API_UT 宏构造测试
-- 异常用例优先（nullptr、无效dtype、shape不匹配）
-- 详细代码示例见 [op-api-ut-generator.md](op-api-ut-generator.md)
+### Phase UT-3 完成检查
 
-**输出交付件**：
-
-- `tests/ut/op_api/CMakeLists.txt`
-- `tests/ut/op_api/test_aclnn_<op>.cpp`
-
-**校验检查清单**：
-
+- [ ] 接口支持已确认
 - [ ] nullptr 测试已编写
 - [ ] 无效 dtype 测试已编写
-- [ ] shape 不匹配测试已编写
 - [ ] 正常用例已覆盖所有 dtype
-
-### Step 4.3: 编译验证
-
-**输出交付件**：
-
-- 编译日志
-- 编译结果
-
-**校验检查清单**：
-
 - [ ] 编译通过
 
 ---
 
-## Phase UT-5: op_kernel UT 编写（P2 按需）
+## Phase UT-4: op_kernel UT 编写（P2 按需）
 
 **目标**：完成 Kernel 层计算逻辑测试
 
-**前置条件**：
-- Phase UT-3 已完成
-- 算子存在 op_kernel/ 或 op_kernel_aicpu/ 目录
+**前置条件**：算子存在 op_kernel/ 或 op_kernel_aicpu/ 目录
 
 > **详细指南**：[op-kernel-ut-generator.md](op-kernel-ut-generator.md)
 
-### Step 5.1: 确认 Kernel 类型
-
-**具体操作**：检查目录名称判断 Kernel 类型
+### Step 4.1: 确认 Kernel 类型
 
 | 目录 | Kernel 类型 | 测试框架 |
 |------|------------|---------|
@@ -393,118 +280,107 @@ find <repo> -name "aclnn_<op>*.h" 2>/dev/null
 
 > **注意**：`op_kernel/` 和 `op_kernel_aicpu/` 是互斥的，同一算子只会存在其中一种。
 
-**输出交付件**：
+### Step 4.2: 编写测试用例
 
-- Kernel 类型
+**AscendC Kernel 示例**：
+```cpp
+#include "tikicpulib.h"
 
-**校验检查清单**：
+extern "C" __global__ __aicore__ void <op>(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
+
+// 分配内存
+uint8_t* x = (uint8_t*)AscendC::GmAlloc(inputSize);
+uint8_t* tiling = (uint8_t*)AscendC::GmAlloc(sizeof(<Op>TilingData));
+
+// 设置 Tiling 数据
+<Op>TilingData* tilingData = reinterpret_cast<<Op>TilingData*>(tiling);
+tilingData->usedCoreNum = 1;
+
+// 执行 Kernel
+ICPU_SET_TILING_KEY(tilingKey);
+ICPU_RUN_KF(<op>, numBlocks, x, y, workspace, tilingData);
+
+// 释放内存
+AscendC::GmFree((void*)x);
+```
+
+**AICPU Kernel 示例**：
+```cpp
+#include "node_def_builder.h"
+
+#define CREATE_NODEDEF(shapes, data_types, datas)                    \
+    auto node_def = CpuKernelUtils::CpuKernelUtils::CreateNodeDef(); \
+    NodeDefBuilder(node_def.get(), "OpName", "OpName")               \
+        .Input({"input1", data_types[0], shapes[0], datas[0]})       \
+        .Output({"output", data_types[1], shapes[1], datas[1]});
+
+RUN_KERNEL(node_def, HOST, KERNEL_STATUS_OK);
+```
+
+### Step 4.3: 编译验证
+
+```bash
+cd <repo> && bash build.sh -u --opkernel --ops='<op_name>' --soc='<soc_version>'
+```
+
+### Phase UT-4 完成检查
 
 - [ ] Kernel 类型已确认
-
-### Step 5.2: 编写测试用例
-
-**AscendC Kernel**：
-
-1. 创建 tests/ut/op_kernel/ 目录
-2. 编写 test_<op>.cpp
-3. 配置 Tiling 参数（手动或自动获取）
-4. 执行 Kernel 验证
-
-**AscendC Kernel 关键要点**：
-
-- 使用 tikicpulib + ICPU_RUN_KF 执行 Kernel
-- Tiling 参数可手动设置或通过 ExecuteTiling 自动获取
-- 详细代码示例见 [op-kernel-ut-generator.md](op-kernel-ut-generator.md)
-
-**AICPU Kernel**：
-
-1. 创建 tests/ut/op_kernel_aicpu/ 目录
-2. 编写 test_<op>.cpp
-3. 使用 NodeDefBuilder 构造输入
-4. 验证计算结果
-
-**AICPU Kernel 关键要点**：
-
-- 使用 NodeDefBuilder + RUN_KERNEL 执行
-- 详细代码示例见 [op-kernel-ut-generator.md](op-kernel-ut-generator.md)
-
-**输出交付件**：
-
-- `tests/ut/op_kernel/CMakeLists.txt` 或 `tests/ut/op_kernel_aicpu/CMakeLists.txt`
-- `test_<op>.cpp`
-
-**校验检查清单**：
-
 - [ ] 测试用例已编写
 - [ ] Tiling 参数已配置（AscendC）
-- [ ] 计算结果验证已配置
-
-### Step 5.3: 编译验证
-
-**校验检查清单**：
-
 - [ ] 编译通过
 
 ---
 
-## Phase UT-6: 覆盖率验证
+## Phase UT-5: 覆盖率验证
 
 **目标**：验证 UT 覆盖率是否达标
 
-**前置条件**：
-- 所有层级 UT 已编写完成
-- 编译通过
+**前置条件**：所有层级 UT 已编写完成，编译通过
 
-### Step 6.1: 获取覆盖率报告
-
-**具体操作**：
-
-1. 使用 --cov 参数编译
-2. 生成覆盖率报告
-3. 判断覆盖率类型（全局 vs 单算子）
-
-**命令示例**：
+### Step 5.1: 获取覆盖率报告
 
 ```bash
 cd <repo> && bash build.sh -u --ophost --ops='<op>' --soc='<soc>' --cov
 ```
 
-**输出交付件**：
-
-- 覆盖率报告文件
-
-### Step 6.2: 提取单算子覆盖率（如需要）
-
-**具体操作**：如果覆盖率是全局的，使用 lcov --extract 提取单算子覆盖率
-
-**命令示例**：
+### Step 5.2: 判断覆盖率类型并提取
 
 ```bash
-lcov --extract coverage.info "*/<category>/<op>/*" -o <op>_cov.info
-lcov --summary <op>_cov.info
+# 进入覆盖率目录
+cd <repo>/build/tests/ut/cov_report/cpp_utest
+
+# 查看覆盖率报告包含的文件路径
+lcov --list ops.info_filtered | head -50
 ```
 
-**输出交付件**：
+| 覆盖率类型 | 文件路径特征 | 处理方式 |
+|------------|-------------|----------|
+| 单算子覆盖率 | 仅包含当前算子路径 | 直接使用 |
+| 全局覆盖率 | 包含多个算子路径 | 需要提取 |
 
-- 单算子覆盖率报告
+**提取单算子覆盖率**：
+```bash
+lcov --extract ops.info_filtered \
+    "*/<category>/<op>/op_api/*" \
+    "*/<category>/<op>/op_host/*" \
+    "*/<category>/<op>/op_kernel/*" \
+    -o /tmp/<op>_cov.info
+
+lcov --summary /tmp/<op>_cov.info
+```
 
 > **详细说明**：[覆盖率提取指南](../coverage-enhancement/coverage-extraction-guide.md)
 
-### Step 6.3: 验证覆盖率达标
-
-**验证标准**：
+### Step 5.3: 验证覆盖率达标
 
 | 指标 | 要求 | 说明 |
 |------|------|------|
 | 行覆盖率 | >= 80% | 必须 |
 | 函数覆盖率 | >= 80% | 必须 |
-| 分支覆盖率 | >= 80% | 推荐，非必须 |
+| 分支覆盖率 | >= 80% | 推荐 |
 
-**输出交付件**：
-
-- 覆盖率达标状态
-
-**校验检查清单**：
+### Phase UT-5 完成检查
 
 - [ ] 覆盖率类型已判断
 - [ ] 单算子覆盖率已提取（如需要）
@@ -514,15 +390,13 @@ lcov --summary <op>_cov.info
 
 ---
 
-## Phase UT-7: 生成最终报告
+## Phase UT-6: 生成最终报告
 
 **目标**：生成 UT 生成总结报告
 
 **具体操作**：使用 ut-summary-template.md 模板生成报告
 
 **输出交付件**：
-
-UT 生成总结报告，包含：
 
 | 项目 | 内容 |
 |------|------|
@@ -533,7 +407,7 @@ UT 生成总结报告，包含：
 
 > **模板文件**：[ut-summary-template.md](ut-summary-template.md)
 
-**校验检查清单**：
+### Phase UT-6 完成检查
 
 - [ ] UT 文件路径已记录
 - [ ] 各层支持情况已记录
