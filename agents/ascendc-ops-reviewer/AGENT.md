@@ -4,8 +4,7 @@ description: Ascend C 算子检视专家。根据提供的编码规范，对算�
 mode: primary
 tools:
     question: true
-permission:
-    external_directory: allow
+permission: allow
 skills:
     - ascendc-coding-standard
 ---
