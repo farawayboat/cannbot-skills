@@ -51,7 +51,10 @@ const handleSendMessage = async (
         const newSessionId = crypto.randomUUID();
         context.claudeService.setSessionId(newSessionId);
         context.claudeService.setIsNewSession(true);
-        console.log("[MessageHandler] Generated new session ID before saving message:", newSessionId);
+        console.log(
+            "[MessageHandler] Generated new session ID before saving message:",
+            newSessionId,
+        );
     }
 
     // Save user input in conversation history
@@ -81,12 +84,14 @@ const handleSendMessage = async (
     });
 
     // Get attachments from message
-    const attachments = message.attachments as Array<{
-        type: "file" | "image";
-        name: string;
-        size: number;
-        dataUrl?: string;
-    }> | undefined;
+    const attachments = message.attachments as
+        | Array<{
+              type: "file" | "image";
+              name: string;
+              size: number;
+              dataUrl?: string;
+          }>
+        | undefined;
 
     console.log("[MessageHandler] Attachments:", attachments?.length || 0);
 
@@ -132,7 +137,6 @@ const handleStopGeneration = async (
     context.setState({ isProcessing: false });
 
     console.log("[MessageHandler] === STOP GENERATION COMPLETED ===");
-
 };
 
 const handleClearConversation = async (
@@ -888,10 +892,48 @@ const handleFileMentionRequest = async (
     });
 };
 
-/**
- * 处理文件内容读取请求
- * 用于 @ 文件提及功能，读取指定文件的内容
- */
+const handleSwitchToCannAssist = async (
+    _message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "cann-assist");
+        await vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        console.log("[MessageHandler] Switched to CANN-ASSIST view");
+    } catch (error) {
+        console.error("[MessageHandler] Failed to switch to CANN-ASSIST:", error);
+        vscode.window.showErrorMessage("切换到 CANN-ASSIST 失败");
+    }
+};
+
+const handleSwitchToClaudeGui = async (
+    _message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "claude-code");
+        await vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        console.log("[MessageHandler] Switched to Claude Code GUI view");
+    } catch (error) {
+        console.error("[MessageHandler] Failed to switch to Claude Code GUI:", error);
+        vscode.window.showErrorMessage("切换到 Claude Code GUI 失败");
+    }
+};
+
+const handleSwitchToOpenCode = async (
+    _message: WebviewMessage,
+    _context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "opencode");
+        await vscode.commands.executeCommand("cann-assist.newSessionWithSpecificMode", "opencode");
+        console.log("[MessageHandler] Switched to OpenCode view");
+    } catch (error) {
+        console.error("[MessageHandler] Failed to switch to OpenCode:", error);
+        vscode.window.showErrorMessage("切换到 OpenCode 失败");
+    }
+};
+
 const handleFileContentRequest = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
@@ -969,6 +1011,10 @@ export const messageHandlers: MessageHandlerMap = {
     fileMentionRequest: handleFileMentionRequest,
     fileContentRequest: handleFileContentRequest,
 
+    // View switching
+    switchToCannAssist: handleSwitchToCannAssist,
+    switchToClaudeGui: handleSwitchToClaudeGui,
+    switchToOpenCode: handleSwitchToOpenCode,
 
     // Permission handlers
     permissionResponse: handlePermissionResponse,

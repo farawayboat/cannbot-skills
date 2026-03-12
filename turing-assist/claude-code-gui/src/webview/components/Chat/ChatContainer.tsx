@@ -1,5 +1,6 @@
 import React from "react";
 import { MessageInput } from "./MessageInput";
+import { ModeSwitcher } from "../shared/ModeSwitcher";
 import type { Message } from "../App";
 import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
@@ -118,9 +119,7 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
     // Show stats when not processing and we have data
     const showStats =
-        !isProcessing &&
-        messages.length > 0 &&
-        (displayDurationMs || totalTokens > 0);  // sessionCostUsd 隐藏
+        !isProcessing && messages.length > 0 && (displayDurationMs || totalTokens > 0); // sessionCostUsd 隐藏
 
     return (
         <div className="flex flex-col flex-1 overflow-hidden relative">
@@ -145,7 +144,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
                     {/* Stats hidden - duration and tokens display removed */}
 
-                    <div className="ml-[52px] mr-2">
+                    <div className="ml-[52px] mr-2 flex flex-col gap-2">
+                        <ModeSwitcher currentMode="claude" disabled={isProcessing} />
                         <MessageInput
                             disabled={isProcessing}
                             currentModel={currentModel}

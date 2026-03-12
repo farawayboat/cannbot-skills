@@ -9,11 +9,15 @@ import { ChildProcess, spawn } from "child_process";
 import { EventEmitter } from "events";
 import * as net from "net";
 import * as vscode from "vscode";
-import { DEFAULT_OPENCODE_PROMPT_MODE, getOpenCodeSystemPrompt, type OpenCodePromptMode } from "../../shared/constants/opencode-prompts";
+import {
+    DEFAULT_OPENCODE_PROMPT_MODE,
+    getOpenCodeSystemPrompt,
+    type OpenCodePromptMode,
+} from "../../shared/constants/opencode-prompts";
 import {
     OpenCodeConnectionStatus,
     OpenCodeSessionInfo,
-    OpenCodeSessionStatus
+    OpenCodeSessionStatus,
 } from "../../shared/types/session";
 
 /**
@@ -177,7 +181,7 @@ export class OpenCodeService extends EventEmitter {
                     // 查找占用端口的进程 PID
                     const result = execSync(
                         `netstat -ano | findstr ":${port}" | findstr "LISTENING"`,
-                        { encoding: "utf-8" }
+                        { encoding: "utf-8" },
                     ) as string;
 
                     // 解析 PID
@@ -188,11 +192,15 @@ export class OpenCodeService extends EventEmitter {
                         if (pid && pid !== "0") {
                             // 检查是否是 opencode 进程
                             try {
-                                const processName = execSync(`tasklist /FI "PID eq ${pid}" /NH`, { encoding: "utf-8" }) as string;
+                                const processName = execSync(`tasklist /FI "PID eq ${pid}" /NH`, {
+                                    encoding: "utf-8",
+                                }) as string;
                                 if (processName.toLowerCase().includes("opencode")) {
-                                    console.log(`[OpenCodeService] 发现残留 opencode 进程 (PID: ${pid})，正在终止...`);
+                                    console.log(
+                                        `[OpenCodeService] 发现残留 opencode 进程 (PID: ${pid})，正在终止...`,
+                                    );
                                     execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore" });
-                                    await new Promise(resolve => setTimeout(resolve, 500));
+                                    await new Promise((resolve) => setTimeout(resolve, 500));
                                 }
                             } catch {
                                 // 进程可能已不存在，继续
@@ -231,7 +239,7 @@ export class OpenCodeService extends EventEmitter {
             console.log("[OpenCodeService] 服务器正在启动，等待 URL...");
             // 等待最多 10 秒让 URL 设置完成
             for (let i = 0; i < 20; i++) {
-                await new Promise(resolve => setTimeout(resolve, 500));
+                await new Promise((resolve) => setTimeout(resolve, 500));
                 if (this._serverUrl) {
                     console.log("[OpenCodeService] 服务器 URL 已设置:", this._serverUrl);
                     return this._serverUrl;
@@ -249,9 +257,9 @@ export class OpenCodeService extends EventEmitter {
         if (!isInstalled) {
             throw new Error(
                 "OpenCode CLI 未安装。\n\n" +
-                "请安装后重试：\n" +
-                "  npm i -g opencode-ai\n\n" +
-                "安装后请重新启动 VS Code 或重新加载窗口。"
+                    "请安装后重试：\n" +
+                    "  npm i -g opencode-ai\n\n" +
+                    "安装后请重新启动 VS Code 或重新加载窗口。",
             );
         }
 
@@ -271,14 +279,16 @@ export class OpenCodeService extends EventEmitter {
                 const availablePort = await findAvailablePort(port);
                 this._serverPort = availablePort;
 
-                console.log(`[OpenCodeService] 正在启动 OpenCode 服务器，端口: ${availablePort} (尝试 ${attempt + 1}/${maxPortAttempts})`);
+                console.log(
+                    `[OpenCodeService] 正在启动 OpenCode 服务器，端口: ${availablePort} (尝试 ${attempt + 1}/${maxPortAttempts})`,
+                );
 
                 // 获取 OpenCode 命令和参数模板
                 const { command, args } = await this._getOpenCodeCommand();
 
                 // 替换端口号占位符
-                const processedArgs = args.map(arg =>
-                    arg === "PLACEHOLDER_PORT" ? availablePort.toString() : arg
+                const processedArgs = args.map((arg) =>
+                    arg === "PLACEHOLDER_PORT" ? availablePort.toString() : arg,
                 );
 
                 console.log(`[OpenCodeService] 启动命令: ${command} ${processedArgs.join(" ")}`);
@@ -330,7 +340,9 @@ export class OpenCodeService extends EventEmitter {
                 return this._serverUrl;
             } catch (error) {
                 lastError = error instanceof Error ? error : new Error(String(error));
-                console.log(`[OpenCodeService] 端口 ${this._serverPort} 启动失败: ${lastError.message}`);
+                console.log(
+                    `[OpenCodeService] 端口 ${this._serverPort} 启动失败: ${lastError.message}`,
+                );
 
                 // 清理失败的进程
                 if (this._serverProcess) {
@@ -344,11 +356,11 @@ export class OpenCodeService extends EventEmitter {
                 if (attempt === maxPortAttempts - 1) {
                     throw new Error(
                         `无法启动 OpenCode 服务器（已尝试 ${maxPortAttempts} 次）\n\n` +
-                        `最后错误: ${lastError.message}\n\n` +
-                        `请确保:\n` +
-                        `1. OpenCode CLI 已安装 (npm i -g opencode-ai)\n` +
-                        `2. 端口 ${this._serverPort}-${this._serverPort + maxPortAttempts - 1} 没有被占用\n` +
-                        `3. 防火墙没有阻止连接`
+                            `最后错误: ${lastError.message}\n\n` +
+                            `请确保:\n` +
+                            `1. OpenCode CLI 已安装 (npm i -g opencode-ai)\n` +
+                            `2. 端口 ${this._serverPort}-${this._serverPort + maxPortAttempts - 1} 没有被占用\n` +
+                            `3. 防火墙没有阻止连接`,
                     );
                 }
 
@@ -379,7 +391,9 @@ export class OpenCodeService extends EventEmitter {
 
                 // 只要能收到任何 HTTP 响应，就说明服务器已经启动了
                 // 包括 404、401 等
-                console.log(`[OpenCodeService] 健康检查响应: ${response.status} (尝试 ${i + 1}/${maxAttempts})`);
+                console.log(
+                    `[OpenCodeService] 健康检查响应: ${response.status} (尝试 ${i + 1}/${maxAttempts})`,
+                );
                 return;
             } catch (error) {
                 // 继续等待
@@ -600,7 +614,10 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             // 构建 parts 数组
-            const parts: Array<{ type: "text"; text: string } | { type: "file"; url: string; mime?: string; filename?: string }> = [];
+            const parts: Array<
+                | { type: "text"; text: string }
+                | { type: "file"; url: string; mime?: string; filename?: string }
+            > = [];
 
             // 添加文本部分
             if (content.trim()) {
@@ -627,7 +644,9 @@ export class OpenCodeService extends EventEmitter {
                         const base64Match = file.url.match(/^data:[^;]+;base64,(.+)$/);
                         if (base64Match) {
                             try {
-                                const fileContent = Buffer.from(base64Match[1], "base64").toString("utf-8");
+                                const fileContent = Buffer.from(base64Match[1], "base64").toString(
+                                    "utf-8",
+                                );
                                 // 获取文件扩展名用于语法高亮
                                 const ext = file.filename?.split(".").pop() || "text";
                                 parts.push({
@@ -636,7 +655,11 @@ export class OpenCodeService extends EventEmitter {
                                 });
                                 console.log("[OpenCodeService] 文档文件转为文本:", file.filename);
                             } catch (decodeError) {
-                                console.warn("[OpenCodeService] 文件解码失败，尝试作为 file 发送:", file.filename, decodeError);
+                                console.warn(
+                                    "[OpenCodeService] 文件解码失败，尝试作为 file 发送:",
+                                    file.filename,
+                                    decodeError,
+                                );
                                 parts.push({
                                     type: "file",
                                     url: file.url,
@@ -693,7 +716,7 @@ export class OpenCodeService extends EventEmitter {
                 model,
                 agent,
                 variant,
-                promptMode: promptMode || DEFAULT_OPENCODE_PROMPT_MODE
+                promptMode: promptMode || DEFAULT_OPENCODE_PROMPT_MODE,
             });
 
             // 获取系统提示词
@@ -711,7 +734,10 @@ export class OpenCodeService extends EventEmitter {
             console.log("[OpenCodeService] 系统提示词内容:");
             console.log(systemPrompt);
             console.log("-".repeat(40));
-            console.log("[OpenCodeService] 用户消息内容:", content?.substring(0, 500) + (content && content.length > 500 ? "..." : ""));
+            console.log(
+                "[OpenCodeService] 用户消息内容:",
+                content?.substring(0, 500) + (content && content.length > 500 ? "..." : ""),
+            );
             console.log("[OpenCodeService] 用户消息长度:", content?.length || 0, "字符");
             if (parts.length > 1) {
                 console.log("[OpenCodeService] 附加 parts 数量:", parts.length - 1);
@@ -942,15 +968,17 @@ export class OpenCodeService extends EventEmitter {
     /**
      * 获取可用的 Agent 列表
      */
-    async getAgents(): Promise<Array<{
-        name: string;
-        title?: string;
-        mode?: string;
-        hidden?: boolean;
-        color?: string;
-        model?: { providerID: string; modelID: string };
-        variant?: string;
-    }>> {
+    async getAgents(): Promise<
+        Array<{
+            name: string;
+            title?: string;
+            mode?: string;
+            hidden?: boolean;
+            color?: string;
+            model?: { providerID: string; modelID: string };
+            variant?: string;
+        }>
+    > {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
@@ -979,11 +1007,13 @@ export class OpenCodeService extends EventEmitter {
     /**
      * 获取可用的命令列表
      */
-    async getCommands(): Promise<Array<{
-        name: string;
-        description?: string;
-        source: "command" | "mcp" | "skill";
-    }>> {
+    async getCommands(): Promise<
+        Array<{
+            name: string;
+            description?: string;
+            source: "command" | "mcp" | "skill";
+        }>
+    > {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
@@ -1032,11 +1062,13 @@ export class OpenCodeService extends EventEmitter {
     /**
      * 获取可用的skills列表
      */
-    async getSkills(): Promise<Array<{
-        name: string;
-        description: string;
-        location?: string;
-    }>> {
+    async getSkills(): Promise<
+        Array<{
+            name: string;
+            description: string;
+            location?: string;
+        }>
+    > {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
@@ -1059,10 +1091,20 @@ export class OpenCodeService extends EventEmitter {
     /**
      * 获取 MCP 服务器状态
      */
-    async getMcpStatus(): Promise<Record<string, {
-        status: "connected" | "disabled" | "failed" | "needs_auth" | "needs_client_registration";
-        error?: string;
-    }>> {
+    async getMcpStatus(): Promise<
+        Record<
+            string,
+            {
+                status:
+                    | "connected"
+                    | "disabled"
+                    | "failed"
+                    | "needs_auth"
+                    | "needs_client_registration";
+                error?: string;
+            }
+        >
+    > {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
@@ -1089,7 +1131,7 @@ export class OpenCodeService extends EventEmitter {
             url?: string;
             headers?: Record<string, string>;
             enabled?: boolean;
-        }
+        },
     ): Promise<void> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
@@ -1097,19 +1139,20 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             console.log(`[OpenCodeService] 添加 MCP 服务器: ${name}`, config);
-            const mcpConfig = config.type === "local"
-                ? {
-                      type: "local" as const,
-                      command: config.command || [],
-                      environment: config.environment,
-                      enabled: config.enabled,
-                  }
-                : {
-                      type: "remote" as const,
-                      url: config.url || "",
-                      headers: config.headers,
-                      enabled: config.enabled,
-                  };
+            const mcpConfig =
+                config.type === "local"
+                    ? {
+                          type: "local" as const,
+                          command: config.command || [],
+                          environment: config.environment,
+                          enabled: config.enabled,
+                      }
+                    : {
+                          type: "remote" as const,
+                          url: config.url || "",
+                          headers: config.headers,
+                          enabled: config.enabled,
+                      };
             await this._client.mcp.add({ name, config: mcpConfig });
         } catch (error) {
             console.error("[OpenCodeService] 添加 MCP 服务器失败:", error);
@@ -1218,7 +1261,7 @@ export class OpenCodeService extends EventEmitter {
     async forkSession(
         sessionId: string,
         messageId?: string,
-        directory?: string
+        directory?: string,
     ): Promise<{ id: string; [key: string]: any }> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
@@ -1228,9 +1271,11 @@ export class OpenCodeService extends EventEmitter {
         const workDirectory = directory || this._cwd;
 
         try {
-            console.log(`[OpenCodeService] Fork 会话: ${sessionId}`,
+            console.log(
+                `[OpenCodeService] Fork 会话: ${sessionId}`,
                 messageId ? `从消息 ${messageId}` : "",
-                workDirectory ? `工作目录: ${workDirectory}` : "");
+                workDirectory ? `工作目录: ${workDirectory}` : "",
+            );
 
             const result = await this._client.session.fork({
                 sessionID: sessionId,
@@ -1372,7 +1417,10 @@ export class OpenCodeService extends EventEmitter {
         if (eventType === "session.idle") {
             console.log("[OpenCodeService] ✅ 收到 session.idle 事件，会话完成");
             console.log("[OpenCodeService] sessionId:", sessionId);
-            console.log("[OpenCodeService] _activeAssistantMessageId:", this._activeAssistantMessageId);
+            console.log(
+                "[OpenCodeService] _activeAssistantMessageId:",
+                this._activeAssistantMessageId,
+            );
             if (sessionId) {
                 // 更新会话状态为 IDLE
                 const sessionInfo = this._activeSessions.get(sessionId);
@@ -1397,7 +1445,10 @@ export class OpenCodeService extends EventEmitter {
             });
             // 对于关键事件，记录更详细的信息
             if (eventType === "message.updated" || eventType === "message.part.updated") {
-                console.log(`[OpenCodeService] ${eventType} properties:`, JSON.stringify(properties, null, 2).substring(0, 500));
+                console.log(
+                    `[OpenCodeService] ${eventType} properties:`,
+                    JSON.stringify(properties, null, 2).substring(0, 500),
+                );
             }
         }
 
@@ -1427,15 +1478,22 @@ export class OpenCodeService extends EventEmitter {
                     }
 
                     // 对于用户消息，发送完整消息事件（不通过 part 构建）
-                    if (role === 'user') {
+                    if (role === "user") {
                         console.log("[OpenCodeService] 发送用户消息更新事件");
-                        this.emit("messageDelta", { sessionId, data: { type: "message", message: messageInfo } });
+                        this.emit("messageDelta", {
+                            sessionId,
+                            data: { type: "message", message: messageInfo },
+                        });
                         return;
                     }
 
                     // 对于助手消息，检查是否有 parts 字段
                     // OpenCode 可能在 message.updated 中直接发送 parts，而不是通过 message.part.updated
-                    if (role === 'assistant' && messageInfo.parts && Array.isArray(messageInfo.parts)) {
+                    if (
+                        role === "assistant" &&
+                        messageInfo.parts &&
+                        Array.isArray(messageInfo.parts)
+                    ) {
                         console.log("[OpenCodeService] 助手消息包含 parts:", {
                             messageId,
                             partsCount: messageInfo.parts.length,
@@ -1455,7 +1513,7 @@ export class OpenCodeService extends EventEmitter {
                                 });
                                 this.emit("messageDelta", {
                                     sessionId,
-                                    data: { ...part, messageID: messageId }
+                                    data: { ...part, messageID: messageId },
                                 });
                             }
                         }
@@ -1492,16 +1550,21 @@ export class OpenCodeService extends EventEmitter {
 
                     // 检查是否是用户消息的 part
                     const messageRole = messageId ? this._messageRoles.get(messageId) : undefined;
-                    if (messageRole === 'user') {
+                    if (messageRole === "user") {
                         console.log("[OpenCodeService] 跳过用户消息的 part:", messageId);
                         return;
                     }
 
                     // 跟踪当前活动的助手消息 ID（用于关联 diff 事件）
                     // 注意：如果 messageRole 未知（undefined），也设置 ID，因为用户消息已被过滤
-                    if (messageId && (messageRole === 'assistant' || messageRole === undefined)) {
+                    if (messageId && (messageRole === "assistant" || messageRole === undefined)) {
                         this._activeAssistantMessageId = messageId;
-                        console.log("[OpenCodeService] 设置活动助手消息 ID:", messageId, "messageRole:", messageRole);
+                        console.log(
+                            "[OpenCodeService] 设置活动助手消息 ID:",
+                            messageId,
+                            "messageRole:",
+                            messageRole,
+                        );
                     }
 
                     // 只发送助手消息的 part
@@ -1511,7 +1574,11 @@ export class OpenCodeService extends EventEmitter {
                         partType: part.type,
                         messageID: part.messageID,
                         hasContent: !!(part as any).text || !!(part as any).content,
-                        contentPreview: ((part as any).text || (part as any).content || "")?.substring(0, 50),
+                        contentPreview: (
+                            (part as any).text ||
+                            (part as any).content ||
+                            ""
+                        )?.substring(0, 50),
                     });
                     this.emit("messageDelta", { sessionId, data: part });
                 }
@@ -1552,6 +1619,21 @@ export class OpenCodeService extends EventEmitter {
                 }
                 break;
 
+            case "session.created":
+                // OpenCode 会话创建事件
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] session.created 事件:", {
+                        sessionId,
+                        properties,
+                    });
+                    // 会话已经创建，更新本地状态
+                    const sessionInfo = this._activeSessions.get(sessionId);
+                    if (sessionInfo) {
+                        this.emit("sessionCreated", sessionInfo);
+                    }
+                }
+                break;
+
             case "session.diff":
                 // 代码差异事件 - 添加到当前活动的助手消息
                 if (sessionId && properties) {
@@ -1562,16 +1644,19 @@ export class OpenCodeService extends EventEmitter {
                             data: {
                                 type: "diff",
                                 messageID: this._activeAssistantMessageId,
-                                ...properties
-                            }
+                                ...properties,
+                            },
                         });
-                        console.log("[OpenCodeService] session.diff 关联到消息:", this._activeAssistantMessageId);
+                        console.log(
+                            "[OpenCodeService] session.diff 关联到消息:",
+                            this._activeAssistantMessageId,
+                        );
                     } else {
                         // 没有活动的消息，发出 diff 但没有 messageID
                         // ChatView 会将这类 diff 添加到最新的 streaming 消息
                         this.emit("messageDelta", {
                             sessionId,
-                            data: { type: "diff", ...properties }
+                            data: { type: "diff", ...properties },
                         });
                         console.log("[OpenCodeService] session.diff 无关联消息，发送原始 diff");
                     }
@@ -1616,7 +1701,7 @@ export class OpenCodeService extends EventEmitter {
             console.log("[OpenCodeService] 会话状态:", statusData);
 
             // 提取状态类型
-            const statusType = typeof statusData === 'object' ? statusData?.type : statusData;
+            const statusType = typeof statusData === "object" ? statusData?.type : statusData;
 
             if (statusType) {
                 const newStatus = this._mapSessionStatus(statusType);
@@ -1625,10 +1710,11 @@ export class OpenCodeService extends EventEmitter {
                 this.emit("sessionStatusChanged", sessionInfo);
 
                 // 处理错误/重试状态
-                if (statusType === 'retry' || statusType === 'error') {
-                    const errorMessage = typeof statusData === 'object'
-                        ? statusData.message || '会话遇到错误'
-                        : '会话遇到错误';
+                if (statusType === "retry" || statusType === "error") {
+                    const errorMessage =
+                        typeof statusData === "object"
+                            ? statusData.message || "会话遇到错误"
+                            : "会话遇到错误";
 
                     console.log("[OpenCodeService] 会话错误/重试:", errorMessage);
 
@@ -1637,7 +1723,11 @@ export class OpenCodeService extends EventEmitter {
 
                     // 对于 retry 状态，也需要发出 sessionIdle 以结束前端的"思考中"状态
                     console.log("[OpenCodeService] 发出 sessionIdle 事件（错误/重试状态）");
-                    this.emit("sessionIdle", { sessionId, reason: statusType, message: errorMessage });
+                    this.emit("sessionIdle", {
+                        sessionId,
+                        reason: statusType,
+                        message: errorMessage,
+                    });
                 }
             }
         }
@@ -1648,13 +1738,13 @@ export class OpenCodeService extends EventEmitter {
      */
     private _mapSessionStatus(status: string): OpenCodeSessionStatus {
         const statusMap: Record<string, OpenCodeSessionStatus> = {
-            "idle": OpenCodeSessionStatus.IDLE,
-            "running": OpenCodeSessionStatus.RUNNING,
-            "waiting": OpenCodeSessionStatus.WAITING,
-            "completed": OpenCodeSessionStatus.COMPLETED,
-            "error": OpenCodeSessionStatus.ERROR,
-            "retry": OpenCodeSessionStatus.ERROR, // retry 视为错误状态
-            "busy": OpenCodeSessionStatus.RUNNING, // busy 视为运行中
+            idle: OpenCodeSessionStatus.IDLE,
+            running: OpenCodeSessionStatus.RUNNING,
+            waiting: OpenCodeSessionStatus.WAITING,
+            completed: OpenCodeSessionStatus.COMPLETED,
+            error: OpenCodeSessionStatus.ERROR,
+            retry: OpenCodeSessionStatus.ERROR, // retry 视为错误状态
+            busy: OpenCodeSessionStatus.RUNNING, // busy 视为运行中
         };
         return statusMap[status] || OpenCodeSessionStatus.IDLE;
     }

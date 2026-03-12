@@ -58,6 +58,56 @@ export class VsCodeWebviewProtocol
       const respond = (message: any) =>
         this.send(msg.messageType, message, msg.messageId);
 
+      if (msg.messageType === "switchToCannAssist") {
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "cann-assist",
+        );
+        vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "switchToClaudeGui") {
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "claude-code",
+        );
+        vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "opencode.connectAndCreateSession") {
+        // 切换到 Claude Code GUI
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "claude-code",
+        );
+        vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        // 等待 Claude Code GUI 加载完成后，触发 OpenCode 会话创建
+        setTimeout(() => {
+          // 先切换到 OpenCode 模式，然后创建会话
+          vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
+        }, 1000);
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "switchToOpenCode") {
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "opencode",
+        );
+        vscode.commands.executeCommand(
+          "cann-assist.newSessionWithSpecificMode",
+          "opencode",
+        );
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+
       const handlers =
         this.listeners.get(msg.messageType as keyof FromWebviewProtocol) || [];
       for (const handler of handlers) {
@@ -89,25 +139,31 @@ export class VsCodeWebviewProtocol
           let message = e.message;
           //Intercept Ollama errors for special handling
           if (message.includes("Ollama may not")) {
-              const options = [];
-              if (message.includes("be installed")) {
-                options.push("Download Ollama");
-              } else if (message.includes("be running")) {
-                options.push("Start Ollama");
-              }
-              if (options.length > 0) {
-                // Respond without an error, so the UI doesn't show the error component
-                respond({ done: true, status: "error" });
-                // Show native vscode error message instead, with options to download/start Ollama
-                vscode.window.showErrorMessage(e.message, ...options).then(async (val) => {
+            const options = [];
+            if (message.includes("be installed")) {
+              options.push("Download Ollama");
+            } else if (message.includes("be running")) {
+              options.push("Start Ollama");
+            }
+            if (options.length > 0) {
+              // Respond without an error, so the UI doesn't show the error component
+              respond({ done: true, status: "error" });
+              // Show native vscode error message instead, with options to download/start Ollama
+              vscode.window
+                .showErrorMessage(e.message, ...options)
+                .then(async (val) => {
                   if (val === "Download Ollama") {
-                    vscode.env.openExternal(vscode.Uri.parse("https://ollama.ai/download"));
+                    vscode.env.openExternal(
+                      vscode.Uri.parse("https://ollama.ai/download"),
+                    );
                   } else if (val === "Start Ollama") {
-                    vscode.commands.executeCommand("cann-assist.startLocalOllama");
+                    vscode.commands.executeCommand(
+                      "cann-assist.startLocalOllama",
+                    );
                   }
                 });
-                return;
-              }
+              return;
+            }
           }
 
           respond({ done: true, error: e.message, status: "error" });

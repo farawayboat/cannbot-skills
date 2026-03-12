@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useFileMention } from "../../hooks/useFileMention";
 import { FileMentionDropdown } from "./FileMentionDropdown";
+import { ModeSwitcher } from "../shared/ModeSwitcher";
 
 /** Attachment interface for files and images */
 export interface Attachment {
@@ -111,7 +112,6 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         handleFocus: handleMentionFocus,
         handleBlur: handleMentionBlur,
     } = useFileMention(content, handleInsertText);
-
 
     const [showModelSelector, setShowModelSelector] = useState(false);
     const [showThinkingSelector, setShowThinkingSelector] = useState(false);
@@ -248,7 +248,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     return;
                 }
             }
-            
+
             if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 handleSubmit();

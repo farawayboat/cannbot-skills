@@ -6,7 +6,7 @@ import type {
   CodeToEdit,
   EditStatus,
   MessageContent,
-  RangeInFileWithContents
+  RangeInFileWithContents,
 } from "../";
 
 export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
@@ -57,6 +57,10 @@ export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
   "edit/exit": [{ shouldFocusEditor: boolean }, void];
   "cann-assist/openPrivacyPolicy": [undefined, void];
   executeCommand: [{ command: string; args?: unknown[] }, void];
+  "opencode.connectAndCreateSession": [undefined, void];
+  switchToCannAssist: [undefined, void];
+  switchToClaudeGui: [undefined, void];
+  switchToOpenCode: [undefined, void];
 };
 
 export type ToWebviewFromIdeProtocol = ToWebviewFromIdeOrCoreProtocol & {
