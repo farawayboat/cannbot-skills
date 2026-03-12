@@ -1,6 +1,6 @@
-# Vector API 限制指南
+# Vector API repeatTime 参数限制
 
-Vector API repeatTime 参数限制与处理方法。
+> **核心问题**：repeatTime 为 uint8_t 时最大值 255，超过会溢出导致计算错误
 
 ---
 

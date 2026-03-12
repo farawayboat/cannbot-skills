@@ -113,6 +113,29 @@ GM (A1, R) → UB (R)
 UB (1) → GM (A1)
 ```
 
+### ⚠️ 数据搬运 API 黑名单
+
+**禁止使用 DataCopy 进行 GM ↔ UB 数据搬运**
+
+| API | 状态 | 原因 |
+|-----|------|------|
+| `DataCopy` | ❌ **禁止** | 不支持非对齐数据，易导致隐蔽 bug |
+| `DataCopyPad` | ✅ **强制使用** | 统一处理对齐/非对齐场景，避免边界问题 |
+
+**正确示例**：
+```cpp
+// ✅ 正确：使用 DataCopyPad
+AscendC::DataCopyPadParams padParams;
+AscendC::DataCopyPad(xLocal, xGm[offset], 
+    {1, static_cast<uint16_t>(R * sizeof(float)), 0, 0}, padParams);
+```
+
+**错误示例**：
+```cpp
+// ❌ 错误：使用 DataCopy（当 R 不是32的倍数时会出错）
+AscendC::DataCopy(xLocal, xGm[offset], R);  // 危险！
+```
+
 ### 4.2 核心 API 调用
 
 > **推荐**：AR 全载使用 **Level 2 接口（逐行处理）**，更简单且无对齐要求

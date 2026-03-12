@@ -17,12 +17,34 @@ GM ↔ UB 数据搬运的完整指南。
 
 ## 选择规则
 
-**原则：优先使用 DataCopyPad**
+**原则：强制使用 DataCopyPad**
 
 | 场景 | API | 原因 |
 |-----|-----|------|
-| **所有 GM ↔ UB 搬运** | `DataCopyPad` | 统一处理对齐/非对齐，避免边界 bug |
-| 数据量**严格 32 字节对齐** | `DataCopy` | 简单场景可用 |
+| **所有 GM ↔ UB 搬运** | `DataCopyPad` | 统一处理对齐/非对齐，避免边界 bug，生产环境强制使用 |
+| ~~数据量**严格 32 字节对齐**~~ | ~~`DataCopy`~~ | ⛔️ **已禁止**，见黑名单 |
+
+### ⛔️ 黑名单 API（禁止在生产代码中使用）
+
+| API | 禁止原因 | 仅允许场景 |
+|-----|---------|-----------|
+| **`DataCopy` (GM ↔ UB)** | **不支持非对齐数据，容易导致隐蔽 bug，统一使用 DataCopyPad** | **无例外** |
+| `GlobalTensor::SetValue(idx, val)` | 效率极低，单元素逐个写入 | **仅调试时使用** |
+| `GlobalTensor::GetValue(idx)` | 效率极低，单元素逐个读取 | **仅调试时使用** |
+
+```cpp
+// ❌ 禁止：生产代码使用 SetValue/GetValue
+for (uint32_t i = 0; i < size; i++) {
+    xGm.SetValue(i, value);    // ⛔️ 效率极低
+    T val = xGm.GetValue(i);   // ⛔️ 效率极低
+}
+
+// ✅ 正确：使用 DataCopyPad 批量搬运
+AscendC::DataCopyPad(xLocal, xGm[offset], copyParams, padParams);
+
+// ✅ 允许：调试时单点验证
+AscendC::printf("debug: xGm[0]=%f\n", xGm.GetValue(0));  // 仅调试
+```
 
 **为什么优先 DataCopyPad？**
 

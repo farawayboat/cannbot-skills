@@ -1,6 +1,6 @@
 # Reduce 类算子快速参考
 
-> **完整方法论**: [reduction-ops-methodology.md](reduction-ops-methodology.md)
+> **完整方法论**: [methodology.md](methodology.md)
 
 ---
 
@@ -95,10 +95,10 @@ AscendC::ReduceMax<T>(dstLocal, srcLocal, tmpLocal, count);
 
 | 分支 | 条件 | 难度 | 详细文档 |
 |-----|------|------|---------|
-| **AR-全载** | A0=1, R ≤ threshold | ★★ | [reduction-ops-ar-fullload.md](reduction-ops-ar-fullload.md) |
-| **AR-Col-Split** | A0=1, R > threshold | ★★★ | [reduction-ops-ar-colsplit.md](reduction-ops-ar-colsplit.md) |
-| **ARA-全载** | A0>1, R ≤ R_max | ★★★ | [reduction-ops-ara-fullload.md](reduction-ops-ara-fullload.md) |
-| **ARA-Row-Split** | A0>1, R > R_max | ★★★★ | [reduction-ops-ara-rowsplit.md](reduction-ops-ara-rowsplit.md) |
+| **AR-全载** | A0=1, R ≤ threshold | ★★ | [ar-fullload.md](ar-fullload.md) |
+| **AR-Col-Split** | A0=1, R > threshold | ★★★ | [ar-colsplit.md](ar-colsplit.md) |
+| **ARA-全载** | A0>1, R ≤ R_max | ★★★ | [ara-fullload.md](ara-fullload.md) |
+| **ARA-Row-Split** | A0>1, R > R_max | ★★★★ | [ara-rowsplit.md](ara-rowsplit.md) |
 
 ### 分支决策流程
 
@@ -167,11 +167,11 @@ YES   NO      YES    NO
 
 ## 快速链接
 
-- **完整方法论**: [reduction-ops-methodology.md](reduction-ops-methodology.md)
+- **完整方法论**: [methodology.md](methodology.md)
 - **分支实现**:
-  - [AR-全载](reduction-ops-ar-fullload.md)
-  - [AR-Col-Split](reduction-ops-ar-colsplit.md)
-  - [ARA-全载](reduction-ops-ara-fullload.md)
-  - [ARA-Row-Split](reduction-ops-ara-rowsplit.md)
+  - [AR-全载](ar-fullload.md)
+  - [AR-Col-Split](ar-colsplit.md)
+  - [ARA-全载](ara-fullload.md)
+  - [ARA-Row-Split](ara-rowsplit.md)
 - **相关参考**:
-  - [广播计算优化](../../ascendc-api-best-practices/references/api-arithmetic.md)
+  - [广播计算优化](../../../ascendc-api-best-practices/references/api-arithmetic.md)

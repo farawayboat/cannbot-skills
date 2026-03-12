@@ -47,36 +47,22 @@ Ascend C API 使用核心决策索引。遇到具体问题时，按需查阅详�
 
 ### 4. 流水线同步
 
-**原则：必须用 EnQue/DeQue 同步 MTE 和 Vector**
+**原则**：必须用 EnQue/DeQue 同步 MTE 和 Vector
 
-```cpp
-// CopyIn
-DataCopy(xLocal, xGm, size);
-inQueueX.EnQue(xLocal);           // 标记就绪
-
-// Compute
-xLocal = inQueueX.DeQue<T>();     // 阻塞等待MTE2完成
-Compute(xLocal);
-outQueueY.EnQue(yLocal);
-
-// CopyOut
-yLocal = outQueueY.DeQue<T>();    // 阻塞等待Vector完成
-DataCopy(yGm, yLocal, size);
+**核心模式**：
+```
+CopyIn → EnQue → DeQue → Compute → EnQue → DeQue → CopyOut
 ```
 
 **详细用法**：[api-pipeline.md](api-pipeline.md)
 
 ### 5. Vector API repeatTime 限制
 
-**repeatTime 为 uint8_t 时，最大值 255**
+**核心限制**：repeatTime 为 uint8_t 时，最大值 255
 
-```cpp
-// Host 侧限制 R_max
-constexpr uint32_t MAX_REPEAT_TIMES = 255;
-R_max = std::min(R_max, MAX_REPEAT_TIMES);
-```
+**处理方法**：Host 侧限制 R_max 或 Kernel 侧分批处理
 
-**详细用法**：[api-vector.md](api-vector.md)
+**详细用法**：[api-repeat-limits.md](api-repeat-limits.md)
 
 ### 6. Reduce API 选择
 
@@ -85,7 +71,7 @@ R_max = std::min(R_max, MAX_REPEAT_TIMES);
 | 逐行独立 Reduce | Level 2: `ReduceMax(dst, src, tmp, count)` | 无对齐要求，count 传 rLength |
 | 跨行批量 Reduce | Pattern: `ReduceMax<T, Pattern::AR>(...)` | 需 32 字节对齐 |
 
-**详细用法**：[api-reduce.md](api-reduce.md)
+**详细用法**：[api-reduce.md](api-reduce.md) | [Pattern 接口详解](api-reduce-pattern.md)
 
 ---
 
@@ -121,8 +107,8 @@ float → half → CAST_ROUND
 1. 检查是否缺少 EnQue/DeQue → api-pipeline.md
 2. 检查 DataCopyPad 参数 → api-datacopy.md
 3. 检查 Reduce API 的 tmpBuffer 类型 → api-reduce.md
-4. 检查多行处理时的 rowOffset 计算 → api-reduce.md
-5. 检查 repeatTime 是否溢出 → api-vector.md
+ 4. 检查多行处理时的 rowOffset 计算 → api-reduce.md
+ 5. 检查 repeatTime 是否溢出 → api-repeat-limits.md
 ```
 
 ### Q5: 需要混合精度计算（FP16 输入，FP32 中间计算）？
@@ -141,4 +127,4 @@ float → half → CAST_ROUND
 | 精度转换/混合精度 | [api-precision.md](api-precision.md) | Cast RoundMode、FP16 混合精度模式 |
 | UB 缓冲区管理 | [api-buffer.md](api-buffer.md) | TBuf/TQue 选择、Double Buffer、批量搬运 |
 | 流水线同步 | [api-pipeline.md](api-pipeline.md) | EnQue/DeQue 同步机制、时序图 |
-| Vector 计算 | [api-vector.md](api-vector.md) | repeatTime 限制、分批处理 |
+| repeatTime 限制 | [api-repeat-limits.md](api-repeat-limits.md) | 分批处理 |
