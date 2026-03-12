@@ -8,16 +8,16 @@
 
 | 参数 | 说明 | 示例 |
 |------|------|------|
-| operator_repo | 框架类型 | op_host / op_api / opkernel |
+| operator_repo | 算子所在算子仓路径 | /mnt/workspace/ops-transformer |
 | operator_name | 算子名称 | moe_distribute_combine_add_rms_norm |
 | soc_version | SOC版本列表 | Ascend910b,Ascend950 |
 | output_dir | 输出目录 | /mnt/workspace/ut_gen/output/{operator_name} |
 
 ## 执行步骤
 
-### 1. 修改 test_config.yaml 配置
+### 1. 配置覆盖率收集（可选）
 
-找到算子仓库中的 `test_config.yaml` 文件，根据算子类型修改以下配置：
+如果算子仓使用 `test_config.yaml` 配置覆盖率，根据算子类型修改以下配置：
 
 ```yaml
 # 启用覆盖率收集
@@ -31,7 +31,7 @@ logging:
   output: "{output_dir}/log"
 ```
 
-**重要**：确保覆盖率输出路径和日志路径正确，方便后续分析。
+> **注意**：部分算子仓通过编译参数 `--cov` 启用覆盖率，无需修改配置文件。
 
 ### 2. 运行UT获取覆盖率
 
@@ -53,11 +53,14 @@ cd /mnt/workspace/ops-transformer && bash build.sh -u --ophost --ops='moe_distri
 使用 lcov 工具分析覆盖率：
 
 ```bash
+# 覆盖率报告路径（编译后在 build 目录生成）
+COV_PATH={PROJECT_DIR}/build/tests/ut/cov_report/cpp_utest
+
 # 查看覆盖率摘要
-lcov --summary coverage.info
+lcov --summary $COV_PATH/ops.info_filtered
 
 # 查找未覆盖的代码行
-lcov --list coverage.info | grep ":0"
+lcov --list $COV_PATH/ops.info_filtered | grep ":0"
 ```
 
 **输出要求**：

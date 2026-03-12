@@ -12,13 +12,13 @@
 
 ---
 
-## Phase CE-0: Interview 模式
+## Phase CE-1: Interview 模式
 
 收集算子基本信息：
 
 | 信息项 | 说明 |
 |--------|------|
-| 框架 | op_host / op_api / op_kernel |
+| 层级 | op_host / op_api / op_kernel |
 | 算子名称 | 具体算子名称（注意：不要带v2/v3后缀，除非明确需要） |
 | 输出路径 | `{OUTPUT_DIR}/{OPERATOR_NAME}` |
 
@@ -36,7 +36,7 @@
 
 ---
 
-## Phase CE-1: 获取初始覆盖率
+## Phase CE-2: 获取初始覆盖率
 
 调用子智能体获取初始覆盖率基线。
 
@@ -60,7 +60,7 @@ cd {PROJECT_DIR} && bash build.sh -u --ophost --ops='{operator_name}' --soc='{so
 
 ---
 
-## Phase CE-2: 分析与实现测试用例
+## Phase CE-3: 分析与实现测试用例
 
 获得初始覆盖率后，分析未覆盖代码区域，调用子智能体实现测试用例。
 
@@ -99,7 +99,7 @@ Task 工具 → general-purpose 子智能体
 
 ---
 
-## Phase CE-3: 持续迭代优化
+## Phase CE-4: 持续迭代优化
 
 每次调用子智能体后，评估覆盖率变化：
 
@@ -124,7 +124,7 @@ Task 工具 → general-purpose 子智能体
 
 ---
 
-## Phase CE-4: 生成最终报告
+## Phase CE-5: 生成最终报告
 
 ### 可覆盖代码报告格式
 
@@ -148,7 +148,7 @@ Task 工具 → general-purpose 子智能体
 
 ---
 
-## Phase CE-5: 输出进入条件清单
+## Phase CE-6: 输出进入条件清单
 
 ```markdown
 # 进入条件清单
