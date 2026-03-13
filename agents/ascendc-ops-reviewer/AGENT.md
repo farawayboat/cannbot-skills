@@ -4,7 +4,8 @@ description: Ascend C 算子检视专家。根据提供的编码规范，对算�
 mode: subagent
 tools:
     question: true
-permission: allow
+permission:
+  external_directory: allow
 skills:
     - ascendc-code-review
     - ascendc-task-focus
