@@ -14,11 +14,11 @@ Task 调用参数：
 
 【输入】
 - 用户原始需求：{用户输入}
-- 算子名称：{算子名称}
+- 算子名称：{operator_name} (snake_case风格，如add_custom、matmul_v2)
 - 环境检查指南：使用 ascendc-env-check skill
 
 【输出】
-- 开发日志：docs/{算子名称}_DEVELOPMENT_LOG.md
+- 开发日志：ops/{operator_name}/docs/DEVELOPMENT_LOG.md
 
 【验收标准】
 - 开发日志文件已创建
@@ -43,14 +43,14 @@ scene: requirement-analysis
 执行需求分析任务。
 
 【输入】
-- 用户原始需求：从开发日志 docs/{算子名称}_DEVELOPMENT_LOG.md 读取
-- 算子名称：{算子名称}
+- 用户原始需求：从开发日志 ops/{operator_name}/docs/DEVELOPMENT_LOG.md 读取
+- 算子名称：{operator_name}
 
 【输出】
-- 需求分析文档：docs/{算子名称}_REQUIREMENT_ANALYSIS.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
 
 【验收标准】
-文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、仓规划、可行性评估
+文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
   "
 }
 ```
@@ -68,11 +68,11 @@ scene: design
 执行方案设计任务。
 
 【输入】
-- 需求分析文档：docs/{算子名称}_REQUIREMENT_ANALYSIS.md
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
+- 算子目录：ops/{operator_name}/
 
 【输出】
-- 详细设计文档：docs/{算子名称}_DETAILED_DESIGN.md
+- 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
 
 【验收标准】
 文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
@@ -93,14 +93,15 @@ scene: test-design
 执行测试设计任务。
 
 【输入】
-- 需求分析文档：docs/{算子名称}_REQUIREMENT_ANALYSIS.md
-- 详细设计文档：docs/{算子名称}_DETAILED_DESIGN.md
-- 算子文档：{算子名称}.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
+- 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
+- 算子文档：{operator_name}.md
 
 【输出】
-- 测试用例（L0）：result/{算子名}/L0_test_cases.csv
-- 测试用例（L1）：result/{算子名}/L1_test_cases.csv
-- 覆盖度报告：result/{算子名}/L0_coverage_report.yaml, L1_coverage_report.yaml
+- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 测试用例（L0）：ops/{operator_name}/tests/st/testcases/L0_test_cases.csv
+- 测试用例（L1）：ops/{operator_name}/tests/st/testcases/L1_test_cases.csv
+- 覆盖度报告：ops/{operator_name}/tests/st/testcases/L0_coverage_report.yaml, L1_coverage_report.yaml
 
 【验收标准】
 - 测试场景覆盖正常/边界
@@ -121,19 +122,15 @@ Task 调用参数：
 执行算子目录初始化和迭代规划任务。
 
 【输入】
-- 算子仓路径：{算子仓}
-- 子类别：{子类别}
-- 算子名称：{算子名称}
-- 设计文档：docs/{算子名称}_DETAILED_DESIGN.md
+- 算子名称：{operator_name}
+- 设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
 
 【输出】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
-- 开发日志：{算子仓}/{子类别}/{算子名称}/DEVELOPMENT_LOG.md（含迭代规划）
-- 设计文档：{算子仓}/{子类别}/{算子名称}/docs/
+- 算子目录：ops/{operator_name}/
+- 开发日志：ops/{operator_name}/docs/DEVELOPMENT_LOG.md（含迭代规划）
 
 【验收标准】
 - 目录结构正确创建
-- 设计文档已移动到正确位置
 - 开发日志包含三个迭代的开发内容规划
   "
 }
@@ -150,11 +147,11 @@ Task 调用参数：
 执行 迭代 {N} 算子代码开发任务。
 
 【输入】
-- 详细设计文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_DETAILED_DESIGN.md
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 算子目录：ops/{operator_name}/
 
 【输出】
-- 算子代码：{算子仓}/{子类别}/{算子名称}/（Kernel、Tiling、aclnn等）
+- 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
 - UT用例：基于设计文档开发UT用例
 
 【验收标准】
@@ -178,12 +175,12 @@ scene: test-development
 执行 迭代 {N} ST测试工程开发任务。
 
 【输入】
-- 需求文档（含ACLNN接口定义）：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_REQUIREMENT_ANALYSIS.md
-- 测试设计文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_TEST_DESIGN.md
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
+- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 算子目录：ops/{operator_name}/
 
 【输出】
-- ST测试工程：{算子仓}/{子类别}/{算子名称}/tests/st/
+- ST测试工程：ops/{operator_name}/tests/st/
 
 【验收标准】
 - 迭代一：基础shape、核心dtype用例的测试工程
@@ -204,7 +201,7 @@ Task 调用参数：
 执行 迭代 {N} 汇合验证（联合调试）任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
 
 【输出】
@@ -229,10 +226,10 @@ scene: test-execution
 执行 迭代 {N} 测试工程师验收任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
 - 汇合验证结果：从 DEVELOPMENT_LOG.md 读取
-- 测试设计文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_TEST_DESIGN.md
+- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
 
 【输出】
 - 验收报告：记录验收结果和问题（如有）
@@ -258,7 +255,7 @@ scene: test-execution
 执行最终精度验收任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 算子目录：ops/{operator_name}/
 
 【输出】
 - 精度验收报告
@@ -280,8 +277,8 @@ Task 调用参数：
 执行性能达标验收任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
-- 需求分析文档：{算子仓}/{子类别}/{算子名称}/docs/{算子名称}_REQUIREMENT_ANALYSIS.md
+- 算子目录：ops/{operator_name}/
+- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 
 【输出】
 - 性能验收报告
@@ -303,8 +300,8 @@ Task 调用参数：
 执行代码检视任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
-- 设计文档：{算子仓}/{子类别}/{算子名称}/docs/
+- 算子目录：ops/{operator_name}/
+- 设计文档：ops/{operator_name}/docs/
 
 【输出】
 - 代码检视报告
@@ -326,7 +323,7 @@ Task 调用参数：
 执行开发总结任务。
 
 【输入】
-- 算子目录：{算子仓}/{子类别}/{算子名称}/
+- 算子目录：ops/{operator_name}/
 
 【输出】
 - 更新后的 DEVELOPMENT_LOG.md

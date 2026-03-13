@@ -8,6 +8,7 @@ skills:
   - ascendc-runtime-debug
   - ascendc-precision-debug
   - perf-tuning
+  - ascendc-custom-op-enhance
 permission:
   external_directory: allow
 ---
@@ -350,16 +351,18 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 
 ---
 
-## 参考资料（外部链接）
+## 参考资料
 
 <details>
 <summary>📚 开发文档</summary>
 
-| 文档 | 路径 | 说明 |
-|-----|------|------|
-| aicore_develop_guide.md | `ops-{仓}/docs/zh/develop/` | 算子仓开发指南 |
-| aicore_develop_advanced_guide.md | `ops-{仓}/docs/zh/develop/` | 高级开发指南（如存在） |
-| aclnn-programming-paradigm.template | `../shared/references/` | ACLNN 接口编程范式 |
+查阅 `ascendc-custom-op-enhance` 技能的以下资源：
+- **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
+- **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
+- **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
+
+另参考：
+- **aclnn-programming-paradigm.template** - ACLNN 接口编程范式（位于shared/references/）
 
 </details>
 

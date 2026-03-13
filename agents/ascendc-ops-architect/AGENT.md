@@ -6,6 +6,7 @@ skills:
   - ascendc-npu-arch
   - ascendc-env-check
   - ascendc-operator-kernel-design
+  - ascendc-custom-op-enhance
 permission:
   external_directory: allow
 ---
@@ -60,9 +61,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 ### 参考文档
 
-| 文档 | 说明 | 优先级 |
-|-----|------|-------|
-| [npu-arch-guide.md](../../skills/ascendc-npu-arch/references/npu-arch-guide.md) | **NPU 架构代际**：Ascend950 独有特性（Regbase/SIMT/FP8） | ⭐⭐⭐ |
+查阅 `ascendc-npu-arch` 技能的 **npu-arch-guide.md**，了解 NPU 架构代际特性（如 Ascend950 独有的 Regbase/SIMT/FP8）
 
 > **重要**：芯片架构信息需要在需求分析阶段就明确，以便确定目标服务器类型和特殊功能支持。
 
@@ -152,7 +151,6 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 | 输出规格 | shape、dtype | `[batch, seq, hidden], float16` |
 | 支持数据类型 | fp16/fp32/bf16/int8 | float16, float32 |
 | 精度要求 | 误差容忍度 | fp16: 双千分之一, fp32: 双万分之一 |
-| 仓规划 | 算子仓位置 | ops-math/math/ |
 
 #### 5. ACLNN API 接口定义
 
@@ -268,21 +266,12 @@ aclnnStatus aclnnXxx(
 
 ### 调研准备
 
-#### 开发文档（必读）
+#### 参考资源
 
-确认进入详细设计后，**必须**阅读以下文档：
-
-| 文档 | 路径 | 说明 |
-|-----|------|------|
-| aicore_develop_guide.md | `ops-{仓}/docs/zh/develop/` | 算子仓开发指南（必读） |
-| aicore_develop_advanced_guide.md | `ops-{仓}/docs/zh/develop/` | 高级开发指南（如存在则必读） |
-
-#### 参考样例搜索
-
-**搜索策略**：
-- 相似算子：`grep -r "关键词" ops-{仓}/examples/`
-- 相似 API 组合：查看样例中的 Kernel 实现模式
-- 目标架构：检查样例中的 `arch32/` 或 `arch35/` 目录
+查阅 `ascendc-custom-op-enhance` 技能的以下资源：
+- **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
+- **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
+- **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
 
 ### 技术方案设计
 
@@ -382,7 +371,8 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 设计要点
 
 #### 参考样例
-`ops-{仓}/examples/{op}_example/`
+
+查阅 `ascendc-custom-op-enhance` 技能的 **add_example** 示例，获取完整实现参考
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型
