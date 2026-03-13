@@ -77,6 +77,18 @@ export interface OpenCodeState {
     agents: OpenCodeAgentConfig[];
     /** 最近使用的模型列表 */
     recentModels: OpenCodeModelRef[];
+
+    /** 临时会话（未添加到历史列表的会话） */
+    pendingSession: OpenCodeSessionInfo | null;
+
+    /** 是否已请求过会话初始化（防止组件重挂载时重复请求） */
+    hasRequestedSession: boolean;
+
+    /** 是否已发送过 connectAndCreateSession 请求（防止重复发送） */
+    hasRequestedConnectAndCreateSession: boolean;
+
+    /** 是否正在创建新会话（用于区分"新建会话"和"加载历史会话"） */
+    isCreatingNewChat: boolean;
 }
 
 /**
@@ -93,14 +105,22 @@ export interface OpenCodeActions {
     removeSession: (sessionId: string) => void;
     /** 获取当前会话信息 */
     getCurrentSession: () => OpenCodeSessionInfo | undefined;
+    /** 批量更新会话状态 */
+    updateSessionStatuses: (statuses: Record<string, string>) => void;
+    /** 批量设置会话列表（用于加载历史会话） */
+    setSessions: (sessions: OpenCodeSessionInfo[]) => void;
     /** 获取会话消息 */
     getSessionMessages: (sessionId: string) => OpenCodeMessage[];
+    /** 设置会话消息（用于加载历史消息） */
+    setSessionMessages: (sessionId: string, messages: OpenCodeMessage[]) => void;
     /** 添加消息 */
     addMessage: (sessionId: string, message: OpenCodeMessage) => void;
     /** 更新消息 */
     updateMessage: (sessionId: string, messageId: string, updates: Partial<OpenCodeMessage>) => void;
     /** 替换消息（用于更新 ID） */
     replaceMessage: (sessionId: string, oldMessageId: string, newMessage: OpenCodeMessage) => void;
+    /** 删除消息 */
+    deleteMessage: (sessionId: string, messageId: string) => void;
     /** 清空会话消息 */
     clearSessionMessages: (sessionId: string) => void;
     /** 设置连接状态 */
@@ -156,6 +176,17 @@ export interface OpenCodeActions {
     setAgents: (agents: OpenCodeAgentConfig[]) => void;
     /** 添加最近使用的模型 */
     addRecentModel: (model: OpenCodeModelRef) => void;
+
+    /** 设置临时会话（未添加到历史） */
+    setPendingSession: (session: OpenCodeSessionInfo | null) => void;
+    /** 获取临时会话 */
+    getPendingSession: () => OpenCodeSessionInfo | null;
+    /** 设置是否已请求过会话初始化 */
+    setHasRequestedSession: (value: boolean) => void;
+    /** 设置是否已发送过 connectAndCreateSession 请求 */
+    setHasRequestedConnectAndCreateSession: (value: boolean) => void;
+    /** 设置是否正在创建新会话 */
+    setIsCreatingNewChat: (value: boolean) => void;
 }
 
 /**
@@ -208,6 +239,18 @@ const initialState: OpenCodeState = {
     configData: null,
     agents: [],
     recentModels: [],
+
+    // 临时会话（未添加到历史）
+    pendingSession: null,
+
+    // 是否已请求过会话初始化
+    hasRequestedSession: false,
+
+    // 是否已发送过 connectAndCreateSession 请求
+    hasRequestedConnectAndCreateSession: false,
+
+    // 是否正在创建新会话
+    isCreatingNewChat: false,
 };
 
 // ============================================================================
@@ -273,6 +316,51 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         return sessions.get(currentSessionId);
     },
 
+    updateSessionStatuses: (statuses) => {
+        console.log("[opencodeStore] updateSessionStatuses:", statuses);
+        set((state) => {
+            const newSessions = new Map(state.sessions);
+            for (const [sessionId, statusStr] of Object.entries(statuses)) {
+                const session = newSessions.get(sessionId);
+                if (session) {
+                    // 将状态字符串映射到 OpenCodeSessionStatus
+                    const statusMap: Record<string, OpenCodeSessionStatus> = {
+                        "idle": OpenCodeSessionStatus.IDLE,
+                        "running": OpenCodeSessionStatus.RUNNING,
+                        "waiting": OpenCodeSessionStatus.WAITING,
+                        "completed": OpenCodeSessionStatus.COMPLETED,
+                        "error": OpenCodeSessionStatus.ERROR,
+                        "retry": OpenCodeSessionStatus.ERROR,
+                        "busy": OpenCodeSessionStatus.RUNNING,
+                    };
+                    const newStatus = statusMap[statusStr] || OpenCodeSessionStatus.IDLE;
+                    newSessions.set(sessionId, { ...session, status: newStatus, updatedAt: Date.now() });
+                }
+            }
+            return { sessions: newSessions };
+        });
+    },
+
+    setSessions: (sessions) => {
+        console.log("[opencodeStore] setSessions:", sessions.length, "sessions");
+        set((state) => {
+            const newSessions = new Map(state.sessions);
+            // 合并新会话到现有会话中，保留现有会话的额外信息
+            for (const session of sessions) {
+                const existing = newSessions.get(session.sessionId);
+                if (existing) {
+                    // 更新现有会话，保留本地状态
+                    newSessions.set(session.sessionId, { ...existing, ...session });
+                } else {
+                    // 添加新会话
+                    newSessions.set(session.sessionId, session);
+                }
+            }
+            console.log("[opencodeStore] 会话列表已更新，当前会话数:", newSessions.size);
+            return { sessions: newSessions };
+        });
+    },
+
     // ====================================================================
     // 消息管理
     // ====================================================================
@@ -280,6 +368,15 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     getSessionMessages: (sessionId) => {
         const { messages } = get();
         return messages.get(sessionId) || [];
+    },
+
+    setSessionMessages: (sessionId, messagesList) => {
+        console.log("[opencodeStore] setSessionMessages:", { sessionId, messageCount: messagesList.length });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            newMessages.set(sessionId, messagesList);
+            return { messages: newMessages };
+        });
     },
 
     addMessage: (sessionId, message) => {
@@ -326,6 +423,17 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 .filter((msg) => msg.id !== oldMessageId)
                 .concat(newMessage);
             newMessages.set(sessionId, updatedMessages);
+            return { messages: newMessages };
+        });
+    },
+
+    deleteMessage: (sessionId, messageId) => {
+        console.log("[opencodeStore] deleteMessage:", { sessionId, messageId });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            const sessionMessages = newMessages.get(sessionId) || [];
+            const filteredMessages = sessionMessages.filter((msg) => msg.id !== messageId);
+            newMessages.set(sessionId, filteredMessages);
             return { messages: newMessages };
         });
     },
@@ -480,6 +588,30 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         });
     },
 
+    setPendingSession: (session) => {
+        console.log("[opencodeStore] setPendingSession:", session);
+        set({ pendingSession: session });
+    },
+
+    getPendingSession: () => {
+        return get().pendingSession;
+    },
+
+    setHasRequestedSession: (value) => {
+        console.log("[opencodeStore] setHasRequestedSession:", value);
+        set({ hasRequestedSession: value });
+    },
+
+    setHasRequestedConnectAndCreateSession: (value) => {
+        console.log("[opencodeStore] setHasRequestedConnectAndCreateSession:", value);
+        set({ hasRequestedConnectAndCreateSession: value });
+    },
+
+    setIsCreatingNewChat: (value) => {
+        console.log("[opencodeStore] setIsCreatingNewChat:", value);
+        set({ isCreatingNewChat: value });
+    },
+
     // ====================================================================
     // 重置
     // ====================================================================
@@ -493,15 +625,11 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
             storage: createJSONStorage(() => localStorage),
             // 自定义序列化：将 Map 转换为对象
             // 注意：不持久化连接状态和临时状态，这些应该每次从后端重新获取
+            // sessions 和 messages 也不持久化，每次从服务器重新获取
             partialize: (state) => ({
-                currentSessionId: state.currentSessionId,
-                sessions: Object.fromEntries(state.sessions.entries()),
-                messages: Object.fromEntries(
-                    Object.entries(state.messages).map(([sessionId, msgs]) => [
-                        sessionId,
-                        msgs || [],
-                    ])
-                ),
+                // currentSessionId 不持久化，每次从服务器重新获取
+                // sessions 不持久化，每次从服务器重新获取
+                // messages 不持久化，每次从服务器重新获取
                 // connectionStatus 不持久化，每次从后端获取
                 serverUrl: state.serverUrl,
                 // isProcessing 不持久化，是临时状态
@@ -514,17 +642,16 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 displayMode: state.displayMode,
                 recentModels: state.recentModels,
             }),
-            // 自定义反序列化：将对象转换回 Map
+            // 自定义反序列化：不恢复 sessions 和 messages，每次从服务器重新获取
             merge: (persistedState: any, currentState) => ({
                 ...currentState,
                 ...persistedState,
-                sessions: new Map(Object.entries(persistedState.sessions || {})),
-                messages: new Map(
-                    Object.entries(persistedState.messages || {}).map(([sessionId, msgs]) => [
-                        sessionId,
-                        Array.isArray(msgs) ? msgs : [],
-                    ])
-                ),
+                // 不从 persistedState 恢复 sessions 和 messages
+                // sessions 和 messages 每次从服务器重新获取
+                sessions: new Map(),  // 重置为空 Map
+                messages: new Map(),  // 重置为空 Map
+                // currentSessionId 也不恢复,重置为 null
+                currentSessionId: null,
                 providers: persistedState.providers || null,
                 selectedModel: persistedState.selectedModel || null,
                 // 新增：工具栏相关状态
@@ -536,6 +663,9 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 connectionStatus: OpenCodeConnectionStatus.DISCONNECTED,
                 isProcessing: false,
                 pendingTools: [],
+                pendingSession: null,
+                hasRequestedSession: false,
+                hasRequestedConnectAndCreateSession: false,
             }),
         }
     )

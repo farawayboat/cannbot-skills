@@ -21,6 +21,7 @@ import {
 import { getHtml } from "./html";
 import { SessionStateManager } from "./SessionStateManager";
 import { SettingsManager } from "./SettingsManager";
+import { getUserLabel } from "./utils/userLabelHelper";
 
 /**
  * Provides the main chat panel functionality
@@ -33,6 +34,13 @@ export class PanelProvider {
     private _disposables: vscode.Disposable[] = []; // Panel-specific disposables
     private _globalDisposables: vscode.Disposable[] = []; // Service subscriptions that persist
     private _messageHandlerDisposable: vscode.Disposable | undefined;
+
+    // Webview ready state tracking
+    private _webviewReady: boolean = false;
+    private _webviewReadyResolve: (() => void) | undefined;
+    private _webviewReadyPromise: Promise<void> = new Promise((resolve) => {
+        this._webviewReadyResolve = resolve;
+    });
 
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
@@ -553,6 +561,23 @@ export class PanelProvider {
     }
 
     /**
+     * Connect to OpenCode server (start server if not running)
+     * This is called during extension activation to pre-start the server
+     */
+    public async connectOpenCode(): Promise<void> {
+        try {
+            await this._openCodeService.connect();
+            console.log("[PanelProvider] OpenCode server connected successfully during activation");
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            console.error("[PanelProvider] Failed to connect OpenCode server:", errorMessage);
+            vscode.window.showWarningMessage(
+                `OpenCode 服务启动失败: ${errorMessage}。OpenCode 功能可能不可用。`
+            );
+        }
+    }
+
+    /**
      * Get the main panel
      */
     public get panel(): vscode.WebviewPanel | undefined {
@@ -725,6 +750,44 @@ export class PanelProvider {
         this._postMessage(message);
     }
 
+    /**
+     * Wait for webview to be ready (received requestState message)
+     * @param timeout Maximum time to wait in milliseconds
+     */
+    public async waitForWebviewReady(timeout: number = 5000): Promise<boolean> {
+        if (this._webviewReady) {
+            return true;
+        }
+
+        console.log("[PanelProvider] Waiting for webview to be ready...");
+
+        const timeoutPromise = new Promise<boolean>((_, reject) => {
+            setTimeout(() => {
+                reject(new Error(`Webview ready timeout after ${timeout}ms`));
+            }, timeout);
+        });
+
+        try {
+            await Promise.race([this._webviewReadyPromise, timeoutPromise]);
+            console.log("[PanelProvider] Webview is ready");
+            return true;
+        } catch (error) {
+            console.warn("[PanelProvider] Webview ready wait failed:", error);
+            return false;
+        }
+    }
+
+    /**
+     * Reset webview ready state (call when webview is reloaded)
+     */
+    public resetWebviewReadyState(): void {
+        this._webviewReady = false;
+        this._webviewReadyPromise = new Promise((resolve) => {
+            this._webviewReadyResolve = resolve;
+        });
+        console.log("[PanelProvider] Webview ready state reset");
+    }
+
     private _sendAndSaveMessage(message: ConversationMessage): void {
         this._postMessage(message);
         this._conversationService.addMessage(message);
@@ -732,20 +795,19 @@ export class PanelProvider {
 
     private async _sendUserLabel(): Promise<void> {
         try {
-            const sessionInfo = (await vscode.commands.executeCommand(
-                "cann-assist.getSessionInfo",
-            )) as any;
-            if (sessionInfo?.account?.label) {
+            const userLabel = await getUserLabel();
+
+            if (userLabel) {
                 this._postMessage({
                     type: "accountInfo",
                     account: {
                         subscriptionType: this._stateManager.subscriptionType,
-                        label: sessionInfo.account.label,
+                        label: userLabel,
                     },
                 });
-                console.log("[PanelProvider] User label sent:", sessionInfo.account.label);
+                console.log("[PanelProvider] User label sent:", userLabel);
             } else {
-                console.log("[PanelProvider] No user label found in sessionInfo:", sessionInfo);
+                console.log("[PanelProvider] No user label found");
             }
         } catch (e) {
             console.warn("[PanelProvider] Failed to get user label:", e);
@@ -791,6 +853,15 @@ export class PanelProvider {
         console.log("[DEBUG] [PanelProvider] Full message:", JSON.stringify(message, null, 2));
         console.log("[DEBUG] [PanelProvider] ClaudeService reference:", this._claudeService);
         console.log("[DEBUG] [PanelProvider] Current session ID:", this._claudeService.sessionId);
+
+        // Mark webview as ready when it requests state
+        if (message.type === "requestState" && !this._webviewReady) {
+            this._webviewReady = true;
+            if (this._webviewReadyResolve) {
+                this._webviewReadyResolve();
+            }
+            console.log("[PanelProvider] Webview marked as ready");
+        }
 
         // Create handler context
         const context = this._createHandlerContext();

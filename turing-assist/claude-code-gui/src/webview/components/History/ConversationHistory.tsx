@@ -28,6 +28,10 @@ export interface ConversationHistoryProps {
     activeConversationId?: string | null;
     /** Callback to delete a conversation */
     onConversationDelete?: (id: string) => void;
+    /** Callback to rename a conversation */
+    onConversationRename?: (id: string, newTitle: string) => void;
+    /** Callback to view conversation details */
+    onConversationViewDetails?: (id: string, title: string) => void;
 }
 
 export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
@@ -38,6 +42,8 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
     isLoading = false,
     activeConversationId,
     onConversationDelete,
+    onConversationRename,
+    onConversationViewDetails,
 }) => {
     const [searchQuery, setSearchQuery] = useState("");
 
@@ -76,6 +82,22 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
             onConversationDelete?.(id);
         },
         [onConversationDelete],
+    );
+
+    // Handle conversation rename
+    const handleConversationRename = useCallback(
+        (id: string, newTitle: string) => {
+            onConversationRename?.(id, newTitle);
+        },
+        [onConversationRename],
+    );
+
+    // Handle conversation view details
+    const handleConversationViewDetails = useCallback(
+        (id: string, title: string) => {
+            onConversationViewDetails?.(id, title);
+        },
+        [onConversationViewDetails],
     );
 
     if (!isOpen) return null;
@@ -134,6 +156,8 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
                                     isActive={activeConversationId === conversation.id}
                                     onClick={handleConversationClick}
                                     onDelete={handleConversationDelete}
+                                    onRename={handleConversationRename}
+                                    onViewDetails={handleConversationViewDetails}
                                     cost={conversation.totalCost}
                                 />
                             ))}

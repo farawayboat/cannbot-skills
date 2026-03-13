@@ -87,10 +87,11 @@ export class VsCodeWebviewProtocol
         );
         vscode.commands.executeCommand("claude-code-gui.chatView.focus");
         // 等待 Claude Code GUI 加载完成后，触发 OpenCode 会话创建
+        // 使用更长的等待时间确保 webview 完全初始化
         setTimeout(() => {
           // 先切换到 OpenCode 模式，然后创建会话
           vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
-        }, 1000);
+        }, 1500);
         respond({ done: true, content: undefined, status: "success" });
         return;
       }

@@ -8,8 +8,8 @@
  * @module components/History/ConversationItem
  */
 
-import React, { useState, useCallback } from "react";
-import { Trash2 } from "lucide-react";
+import React, { useState, useCallback, useRef, useEffect } from "react";
+import { Trash2, Pencil, Check, X, Info } from "lucide-react";
 import type { ConversationListItem } from "../../types/history";
 
 export interface ConversationItemProps {
@@ -21,6 +21,10 @@ export interface ConversationItemProps {
     onClick: (id: string) => void;
     /** Callback when delete is confirmed */
     onDelete: (id: string) => void;
+    /** Callback when rename is confirmed */
+    onRename?: (id: string, newTitle: string) => void;
+    /** Callback when view details is clicked */
+    onViewDetails?: (id: string, title: string) => void;
     /** Optional cost information */
     cost?: number;
 }
@@ -48,13 +52,28 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     isActive = false,
     onClick,
     onDelete,
+    onRename,
+    onViewDetails,
     cost,
 }) => {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    const [editTitle, setEditTitle] = useState(conversation.title);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    // 当进入编辑模式时，聚焦输入框并选中文本
+    useEffect(() => {
+        if (isEditing && inputRef.current) {
+            inputRef.current.focus();
+            inputRef.current.select();
+        }
+    }, [isEditing]);
 
     const handleClick = useCallback(() => {
-        onClick(conversation.id);
-    }, [onClick, conversation.id]);
+        if (!isEditing) {
+            onClick(conversation.id);
+        }
+    }, [onClick, conversation.id, isEditing]);
 
     const handleDeleteClick = useCallback((event: React.MouseEvent) => {
         event.stopPropagation();
@@ -75,6 +94,51 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         setShowDeleteConfirm(false);
     }, []);
 
+    const handleViewDetailsClick = useCallback((event: React.MouseEvent) => {
+        event.stopPropagation();
+        onViewDetails?.(conversation.id, conversation.title);
+    }, [onViewDetails, conversation.id, conversation.title]);
+
+    const handleEditClick = useCallback((event: React.MouseEvent) => {
+        event.stopPropagation();
+        setEditTitle(conversation.title);
+        setIsEditing(true);
+        setShowDeleteConfirm(false);
+    }, [conversation.title]);
+
+    const handleSaveEdit = useCallback((event: React.MouseEvent) => {
+        event.stopPropagation();
+        const trimmedTitle = editTitle.trim();
+        if (trimmedTitle && trimmedTitle !== conversation.title && onRename) {
+            onRename(conversation.id, trimmedTitle);
+        }
+        setIsEditing(false);
+    }, [editTitle, conversation.id, conversation.title, onRename]);
+
+    const handleCancelEdit = useCallback((event: React.MouseEvent) => {
+        event.stopPropagation();
+        setEditTitle(conversation.title);
+        setIsEditing(false);
+    }, [conversation.title]);
+
+    const handleInputKeyDown = useCallback((event: React.KeyboardEvent) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+            const trimmedTitle = editTitle.trim();
+            if (trimmedTitle && trimmedTitle !== conversation.title && onRename) {
+                onRename(conversation.id, trimmedTitle);
+            }
+            setIsEditing(false);
+        } else if (event.key === "Escape") {
+            setEditTitle(conversation.title);
+            setIsEditing(false);
+        }
+    }, [editTitle, conversation.id, conversation.title, onRename]);
+
+    const handleInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
+        setEditTitle(event.target.value);
+    }, []);
+
     return (
         <div
             onClick={handleClick}
@@ -87,15 +151,45 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             `}
         >
             {/* Title & Preview */}
-            <div className="flex flex-col gap-1 pr-6">
-                <h3
-                    className={`text-sm font-medium truncate ${isActive ? "text-white" : "text-white/90"}`}
-                >
-                    {conversation.title}
-                </h3>
-                <p className="text-xs text-white/50 truncate">
-                    {conversation.preview || "No preview available"}
-                </p>
+            <div className="flex flex-col gap-1 pr-16">
+                {isEditing ? (
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <input
+                            ref={inputRef}
+                            type="text"
+                            value={editTitle}
+                            onChange={handleInputChange}
+                            onKeyDown={handleInputKeyDown}
+                            className="flex-1 bg-zinc-800 text-white text-sm font-medium px-2 py-1 rounded border border-zinc-600 focus:border-blue-500 focus:outline-none"
+                            placeholder="输入新标题"
+                        />
+                        <button
+                            onClick={handleSaveEdit}
+                            className="p-1 text-green-400 hover:text-green-300"
+                            title="保存"
+                        >
+                            <Check size={14} />
+                        </button>
+                        <button
+                            onClick={handleCancelEdit}
+                            className="p-1 text-zinc-400 hover:text-zinc-300"
+                            title="取消"
+                        >
+                            <X size={14} />
+                        </button>
+                    </div>
+                ) : (
+                    <>
+                        <h3
+                            className={`text-sm font-medium truncate ${isActive ? "text-white" : "text-white/90"}`}
+                        >
+                            {conversation.title}
+                        </h3>
+                        <p className="text-xs text-white/50 truncate">
+                            {conversation.preview || "No preview available"}
+                        </p>
+                    </>
+                )}
             </div>
 
             {/* Metadata Row */}
@@ -119,7 +213,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                 )}
             </div>
 
-            {/* Status Icon (Right side) */}
+            {/* Action Buttons (Right side) */}
             <div className="absolute right-4 top-1/2 -translate-y-1/2">
                 {showDeleteConfirm ? (
                     <div
@@ -129,25 +223,47 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                         <button
                             onClick={handleConfirmDelete}
                             className="p-1 text-red-400 hover:text-red-300"
+                            title="确认删除"
                         >
                             <Trash2 size={14} />
                         </button>
                         <button
                             onClick={handleCancelDelete}
                             className="p-1 text-zinc-400 hover:text-zinc-300"
+                            title="取消"
                         >
-                            <div className="text-[10px]">Cancel</div>
+                            <X size={14} />
                         </button>
                     </div>
-                ) : (
-                    <div className="flex flex-col items-end gap-2">
-                        {/* Delete button (always visible, prominent red) */}
+                ) : isEditing ? null : (
+                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {/* View Details button */}
+                        {onViewDetails && (
+                            <button
+                                onClick={handleViewDetailsClick}
+                                className="p-1 text-zinc-400 hover:text-blue-400 transition-colors"
+                                title="查看详情"
+                            >
+                                <Info size={14} />
+                            </button>
+                        )}
+                        {/* Rename button */}
+                        {onRename && (
+                            <button
+                                onClick={handleEditClick}
+                                className="p-1 text-zinc-400 hover:text-blue-400 transition-colors"
+                                title="重命名"
+                            >
+                                <Pencil size={14} />
+                            </button>
+                        )}
+                        {/* Delete button */}
                         <button
                             onClick={handleDeleteClick}
-                            className="text-[#ef4444] hover:text-red-400 transition-colors"
-                            title="Delete conversation"
+                            className="p-1 text-zinc-400 hover:text-red-400 transition-colors"
+                            title="删除"
                         >
-                            <Trash2 size={15} />
+                            <Trash2 size={14} />
                         </button>
                     </div>
                 )}

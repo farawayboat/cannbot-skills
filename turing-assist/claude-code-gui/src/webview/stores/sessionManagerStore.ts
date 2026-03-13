@@ -112,6 +112,15 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
                     });
                 }
             } else if (activeMode === SessionMode.OPENCODE) {
+                // 清除 OpenCode 的临时会话状态（空白会话不保存）
+                const { useOpenCodeStore } = await import("./opencodeStore");
+                const pendingSession = useOpenCodeStore.getState().pendingSession;
+                // 只有当 pendingSession 存在且没有发送过消息时才清除
+                // 如果已经发送过消息，会话已经在历史列表中，不需要清除
+                if (pendingSession) {
+                    console.log("[SessionManager] 清除未发送消息的临时会话:", pendingSession.sessionId);
+                    useOpenCodeStore.getState().setPendingSession(null);
+                }
                 // 通知扩展层停止 OpenCode 会话
                 if (typeof window !== "undefined" && (window as any).vscode) {
                     (window as any).vscode.postMessage({
@@ -122,6 +131,17 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
 
             // 切换到新模式
             set({ activeMode: mode });
+
+            // 如果切换到 OpenCode 模式，重置会话状态
+            // 这样 ChatView 会尝试加载历史会话
+            if (mode === SessionMode.OPENCODE) {
+                const { useOpenCodeStore } = await import("./opencodeStore");
+                // 清除当前会话 ID，确保从头加载
+                useOpenCodeStore.getState().setCurrentSessionId(null);
+                // 重置 hasRequestedSession，允许 ChatView 加载历史会话
+                useOpenCodeStore.getState().setHasRequestedSession(false);
+                console.log("[SessionManager] 切换到 OpenCode 模式，重置会话状态");
+            }
 
             // 通知扩展层模式已切换
             if (typeof window !== "undefined" && (window as any).vscode) {
@@ -149,14 +169,17 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
             await get().switchMode(mode);
         }
 
-        // 对于 OpenCode 模式，先检查是否需要连接
+        // 对于 OpenCode 模式，创建空白新会话
         if (mode === SessionMode.OPENCODE) {
-            // 通知扩展层先连接到 OpenCode 服务器，然后创建会话
-            if (typeof window !== "undefined" && (window as any).vscode) {
-                (window as any).vscode.postMessage({
-                    type: "opencode.connectAndCreateSession",
-                });
-            }
+            // 设置正在创建新会话标志，阻止 ChatView 自动加载历史会话
+            const { useOpenCodeStore } = await import("./opencodeStore");
+            useOpenCodeStore.getState().setCurrentSessionId(null);
+            useOpenCodeStore.getState().setPendingSession(null);
+            // 设置 isCreatingNewChat = true，表示正在创建新会话
+            useOpenCodeStore.getState().setIsCreatingNewChat(true);
+            console.log("[SessionManager] OpenCode 模式：创建空白新会话");
+
+            // 不立即创建会话，由 handleSendMessage 在发送第一条消息时创建
         } else {
             // Claude Code 模式直接创建会话
             if (typeof window !== "undefined" && (window as any).vscode) {
