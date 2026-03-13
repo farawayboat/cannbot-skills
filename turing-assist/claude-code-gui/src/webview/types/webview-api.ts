@@ -59,6 +59,10 @@ export type ExtensionToWebviewMessageType =
     | "opencode.error"
     | "opencode.sessionStatuses"
     | "opencode.sessionMessages"
+    | "opencode.sessionDeleted"
+    | "opencode.sessionRenamed"
+    | "opencode.sessionInfo"
+    | "opencode.sessionDiff"
     | "sessionModeChanged";
 
 /**
@@ -94,6 +98,10 @@ export type ExtensionToWebviewMessage =
     | OpenCodeErrorMessage
     | OpenCodeSessionStatusesMessage
     | OpenCodeSessionMessagesMessage
+    | OpenCodeSessionDeletedMessage
+    | OpenCodeSessionRenamedMessage
+    | OpenCodeSessionInfoMessage
+    | OpenCodeSessionDiffMessage
     | SessionModeChangedMessage;
 
 /**
@@ -463,6 +471,56 @@ export interface OpenCodeSessionMessagesMessage extends BaseExtensionMessage {
     sessionId: string;
     /** Messages array */
     messages: any[];
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session deleted message - confirmation of session deletion
+ */
+export interface OpenCodeSessionDeletedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionDeleted";
+    /** Session ID that was deleted */
+    sessionId: string;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session renamed message - confirmation of session rename
+ */
+export interface OpenCodeSessionRenamedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionRenamed";
+    /** Session ID that was renamed */
+    sessionId: string;
+    /** New title */
+    title: string;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session info message - contains session details
+ */
+export interface OpenCodeSessionInfoMessage extends BaseExtensionMessage {
+    type: "opencode.sessionInfo";
+    /** Session ID */
+    sessionId: string;
+    /** Session data */
+    session?: any;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session diff message - contains file diffs for a session
+ */
+export interface OpenCodeSessionDiffMessage extends BaseExtensionMessage {
+    type: "opencode.sessionDiff";
+    /** Session ID */
+    sessionId: string;
+    /** File diffs */
+    diffs?: any[];
     /** Error message if failed */
     error?: string;
 }

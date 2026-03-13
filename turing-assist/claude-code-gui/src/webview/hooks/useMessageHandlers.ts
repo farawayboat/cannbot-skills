@@ -13,6 +13,8 @@ import {
     useUIStore,
     useUsageStore,
 } from "../stores";
+import { useOpenCodeStore } from "../stores/opencodeStore";
+import { OpenCodeSessionStatus } from "../../shared/types/session";
 import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
 import type { ConversationListItem } from "../types/history";
 import type { RestoreStatePayload } from "../utils";
@@ -553,6 +555,54 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // Import servers (only adds new ones, doesn't duplicate)
                 mcpStore.importServers(serverConfigs);
+            },
+
+            "opencode.sessions": (msg: unknown) => {
+                const data = msg as {
+                    sessions?: Array<{
+                        id: string;
+                        title: string;
+                        directory: string;
+                        time: {
+                            created: number;
+                            updated: number;
+                        };
+                        status?: string;
+                    }>;
+                    error?: string;
+                    forStartup?: boolean;
+                };
+
+                if (data.error) {
+                    console.error("[useMessageHandlers] 加载会话列表失败:", data.error);
+                    return;
+                }
+
+                const sessions = data.sessions || [];
+                console.log("[useMessageHandlers] 收到 OpenCode 会话列表:", sessions.length, "个会话", "forStartup:", data.forStartup);
+
+                // 将 OpenCode 会话格式转换为 OpenCodeSessionInfo 格式
+                const sessionInfos = sessions.map((s) => ({
+                    sessionId: s.id,
+                    status: (() => {
+                        const statusMap: Record<string, typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus]> = {
+                            "idle": OpenCodeSessionStatus.IDLE,
+                            "running": OpenCodeSessionStatus.RUNNING,
+                            "waiting": OpenCodeSessionStatus.WAITING,
+                            "completed": OpenCodeSessionStatus.COMPLETED,
+                            "error": OpenCodeSessionStatus.ERROR,
+                        };
+                        return statusMap[s.status || "idle"] || OpenCodeSessionStatus.IDLE;
+                    })(),
+                    title: s.title || "OpenCode Chat",
+                    directory: s.directory || "",
+                    createdAt: s.time?.created || Date.now(),
+                    updatedAt: s.time?.updated || Date.now(),
+                }));
+
+                // 使用 setSessions 方法批量更新会话
+                useOpenCodeStore.getState().setSessions(sessionInfos);
+                console.log("[useMessageHandlers] 会话列表已更新到 store");
             },
         };
 

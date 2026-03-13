@@ -91,7 +91,7 @@ export class VsCodeWebviewProtocol
         setTimeout(() => {
           // 先切换到 OpenCode 模式，然后创建会话
           vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
-        }, 1500); // 增加等待时间到 2 秒
+        }, 1500);
         respond({ done: true, content: undefined, status: "success" });
         return;
       }

@@ -104,6 +104,14 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 设置当前工作目录
+     */
+    setCwd(directory: string): void {
+        this._cwd = directory;
+        console.log("[OpenCodeService] 设置工作目录:", directory);
+    }
+
+    /**
      * 获取当前会话 ID
      */
     get sessionId(): string | null {
@@ -619,13 +627,13 @@ export class OpenCodeService extends EventEmitter {
                     sessionInfo = {
                         sessionId: session.id,
                         status: OpenCodeSessionStatus.IDLE,
-                        title: session.title || "OpenCode Chat",
+                        title: session.title || "Chat",
                         directory: session.directory || this._cwd || "",
                         createdAt: session.time?.created || Date.now(),
                         updatedAt: session.time?.updated || Date.now(),
                     };
                     // 添加到本地缓存
-                    this._activeSessions.set(sessionId, sessionInfo!);
+                    this._activeSessions.set(sessionId, sessionInfo);
                     console.log("[OpenCodeService] 会话信息已从服务器获取并缓存:", sessionId);
                 } else {
                     throw new Error(`会话不存在: ${sessionId}`);
@@ -1295,7 +1303,7 @@ export class OpenCodeService extends EventEmitter {
             console.log("[OpenCodeService] 会话列表结果:", data.length, "个会话", data.map((s: any) => ({ id: s.id, title: s.title })));
             return data.map((s: any) => ({
                 id: s.id,
-                title: s.title || "OpenCode Chat",
+                title: s.title || "Chat",
                 directory: s.directory || "",
                 time: {
                     created: s.time?.created || Date.now(),

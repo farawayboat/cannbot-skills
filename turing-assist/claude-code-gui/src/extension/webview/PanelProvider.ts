@@ -21,6 +21,7 @@ import {
 import { getHtml } from "./html";
 import { SessionStateManager } from "./SessionStateManager";
 import { SettingsManager } from "./SettingsManager";
+import { getUserLabel } from "./utils/userLabelHelper";
 
 /**
  * Provides the main chat panel functionality
@@ -794,32 +795,7 @@ export class PanelProvider {
 
     private async _sendUserLabel(): Promise<void> {
         try {
-            let userLabel: string | undefined;
-
-            // 首先尝试从 session 获取
-            const sessionInfo = (await vscode.commands.executeCommand(
-                "cann-assist.getSessionInfo",
-            )) as any;
-
-            if (sessionInfo?.account?.label) {
-                userLabel = sessionInfo.account.label;
-                console.log("[PanelProvider] User label from sessionInfo:", userLabel);
-            }
-
-            // 如果 session 没有获取到，尝试从 SharedStateManager 获取
-            if (!userLabel) {
-                try {
-                    const loginInfo = (await vscode.commands.executeCommand(
-                        "cann-assist.getLoginInfo",
-                    )) as any;
-                    if (loginInfo?.username) {
-                        userLabel = loginInfo.username;
-                        console.log("[PanelProvider] User label from SharedStateManager:", userLabel);
-                    }
-                } catch (e) {
-                    console.warn("[PanelProvider] Failed to get login info from SharedStateManager:", e);
-                }
-            }
+            const userLabel = await getUserLabel();
 
             if (userLabel) {
                 this._postMessage({

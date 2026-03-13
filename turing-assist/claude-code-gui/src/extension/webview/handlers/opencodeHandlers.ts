@@ -10,6 +10,23 @@ import * as vscode from "vscode";
 import type { MessageHandlerContext, WebviewMessage } from "./types";
 
 // ============================================================================
+// Helper Functions
+// ============================================================================
+
+/**
+ * 确保 OpenCodeService 有工作目录设置
+ * 如果没有设置，则从 VS Code 工作区获取
+ */
+function ensureCwd(context: MessageHandlerContext): void {
+    if (!context.openCodeService.cwd) {
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+        console.log("[OpenCodeHandler] 设置工作目录:", directory);
+        context.openCodeService.setCwd(directory);
+    }
+}
+
+// ============================================================================
 // OpenCode Message Handlers
 // ============================================================================
 
@@ -275,6 +292,34 @@ const handleSessionModeChanged = async (
 };
 
 /**
+ * 处理重连请求（只连接，不创建会话）
+ * 用于连接断开后的自动重连
+ */
+const handleOpenCodeReconnect = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 处理重连请求...");
+
+    try {
+        // 只连接，不创建会话
+        await context.openCodeService.connect();
+        console.log("[OpenCodeHandler] 重连成功");
+
+        // 通知前端重连成功
+        context.postMessage({
+            type: "opencode.reconnected",
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 重连失败:", error);
+        context.postMessage({
+            type: "opencode.error",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理停止 OpenCode 生成
  * 停止当前 AI 回复，保留已显示的内容
  */
@@ -345,6 +390,9 @@ const handleOpenCodeConnectAndCreateSession = async (
             console.error("[OpenCodeHandler] 发送消息失败:", postError);
             throw postError;
         }
+
+        // 发送用户标签到前端
+        await sendUserLabel(context);
 
         console.log("[OpenCodeHandler] === connectAndCreateSession 完成 ===");
     } catch (error) {
@@ -504,25 +552,36 @@ const handleOpenCodeListSessions = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { limit, roots, search } = message as unknown as {
+    const { limit, roots, search, forStartup } = message as unknown as {
         limit?: number;
         roots?: boolean;
         search?: string;
+        forStartup?: boolean;
     };
 
-    console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search });
+    console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search, forStartup });
 
     try {
+        // 如果 OpenCodeService 没有设置工作目录，先设置它
+        if (!context.openCodeService.cwd) {
+            const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+            const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+            console.log("[OpenCodeHandler] 设置工作目录:", directory);
+            context.openCodeService.setCwd(directory);
+        }
+
         const result = await context.openCodeService.listSessions({ limit, roots, search });
         context.postMessage({
             type: "opencode.sessions",
             sessions: result,
+            forStartup,  // 传递 forStartup 标记，前端用于判断是否是启动时的请求
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 获取会话列表失败:", error);
         context.postMessage({
             type: "opencode.sessions",
             error: error instanceof Error ? error.message : String(error),
+            forStartup,
         });
     }
 }
@@ -537,6 +596,7 @@ const handleOpenCodeGetSessionStatuses = async (
     console.log("[OpenCodeHandler] 获取会话状态");
 
     try {
+        ensureCwd(context);
         const result = await context.openCodeService.getSessionStatuses();
         context.postMessage({
             type: "opencode.sessionStatuses",
@@ -580,6 +640,147 @@ const handleOpenCodeGetSessionMessages = async (
         console.error("[OpenCodeHandler] 获取会话消息失败:", error);
         context.postMessage({
             type: "opencode.sessionMessages",
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理删除会话
+ */
+const handleOpenCodeDeleteSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId } = message as unknown as {
+        sessionId: string;
+    };
+
+    if (!sessionId) {
+        console.error("[OpenCodeHandler] 删除会话失败: 缺少 sessionId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 删除会话:", sessionId);
+
+    try {
+        await context.openCodeService.deleteSession(sessionId);
+        context.postMessage({
+            type: "opencode.sessionDeleted",
+            sessionId,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 删除会话失败:", error);
+        context.postMessage({
+            type: "opencode.sessionDeleted",
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理重命名会话
+ */
+const handleOpenCodeRenameSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId, title } = message as unknown as {
+        sessionId: string;
+        title: string;
+    };
+
+    if (!sessionId || !title) {
+        console.error("[OpenCodeHandler] 重命名会话失败: 缺少 sessionId 或 title");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 重命名会话:", sessionId, "新标题:", title);
+
+    try {
+        await context.openCodeService.renameSession(sessionId, title);
+        context.postMessage({
+            type: "opencode.sessionRenamed",
+            sessionId,
+            title,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 重命名会话失败:", error);
+        context.postMessage({
+            type: "opencode.sessionRenamed",
+            sessionId,
+            title,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理获取会话详情
+ */
+const handleOpenCodeGetSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId } = message as unknown as {
+        sessionId: string;
+    };
+
+    if (!sessionId) {
+        console.error("[OpenCodeHandler] 获取会话详情失败: 缺少 sessionId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 获取会话详情:", sessionId);
+
+    try {
+        const session = await context.openCodeService.getSession(sessionId);
+        context.postMessage({
+            type: "opencode.sessionInfo",
+            sessionId,
+            session,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取会话详情失败:", error);
+        context.postMessage({
+            type: "opencode.sessionInfo",
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理获取会话文件差异
+ */
+const handleOpenCodeGetSessionDiff = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId } = message as unknown as {
+        sessionId: string;
+    };
+
+    if (!sessionId) {
+        console.error("[OpenCodeHandler] 获取文件差异失败: 缺少 sessionId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 获取会话文件差异:", sessionId);
+
+    try {
+        const diffs = await context.openCodeService.getSessionDiff(sessionId);
+        context.postMessage({
+            type: "opencode.sessionDiff",
+            sessionId,
+            diffs,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取文件差异失败:", error);
+        context.postMessage({
+            type: "opencode.sessionDiff",
             sessionId,
             error: error instanceof Error ? error.message : String(error),
         });
@@ -645,6 +846,7 @@ const handleOpenCodeGetCommands = async (
     console.log("[OpenCodeHandler] 获取命令列表");
 
     try {
+        ensureCwd(context);
         const result = await context.openCodeService.getCommands();
         console.log("[OpenCodeHandler] 命令列表获取成功:", result?.length || 0, "个命令");
         context.postMessage({
@@ -709,6 +911,7 @@ const handleOpenCodeGetSkills = async (
     console.log("[OpenCodeHandler] 获取skills列表");
 
     try {
+        ensureCwd(context);
         const result = await context.openCodeService.getSkills();
         context.postMessage({
             type: "opencode.skills",
@@ -925,6 +1128,7 @@ const handleOpenCodeGetMcpStatus = async (
     console.log("[OpenCodeHandler] 获取 MCP 状态");
 
     try {
+        ensureCwd(context);
         const result = await context.openCodeService.getMcpStatus();
         context.postMessage({
             type: "opencode.mcpStatus",
@@ -956,6 +1160,7 @@ const handleOpenCodeConnectMcp = async (
     console.log("[OpenCodeHandler] 连接 MCP 服务器:", name);
 
     try {
+        ensureCwd(context);
         await context.openCodeService.connectMcpServer(name);
         context.postMessage({
             type: "opencode.mcpConnected",
@@ -988,6 +1193,7 @@ const handleOpenCodeDisconnectMcp = async (
     console.log("[OpenCodeHandler] 断开 MCP 服务器:", name);
 
     try {
+        ensureCwd(context);
         await context.openCodeService.disconnectMcpServer(name);
         context.postMessage({
             type: "opencode.mcpDisconnected",
@@ -1056,6 +1262,7 @@ export const opencodeMessageHandlers = {
     "opencode.answerToolQuestion": handleOpenCodeAnswerToolQuestion,
     "opencode.connect": handleOpenCodeConnect,
     "opencode.connectAndCreateSession": handleOpenCodeConnectAndCreateSession,
+    "opencode.reconnect": handleOpenCodeReconnect,
     "opencode.getConnectionStatus": handleOpenCodeGetConnectionStatus,
     "opencode.getProviders": handleOpenCodeGetProviders,
     "opencode.getConfig": handleOpenCodeGetConfig,
@@ -1065,6 +1272,10 @@ export const opencodeMessageHandlers = {
     "opencode.listSessions": handleOpenCodeListSessions,
     "opencode.getSessionStatuses": handleOpenCodeGetSessionStatuses,
     "opencode.getSessionMessages": handleOpenCodeGetSessionMessages,
+    "opencode.deleteSession": handleOpenCodeDeleteSession,
+    "opencode.renameSession": handleOpenCodeRenameSession,
+    "opencode.getSession": handleOpenCodeGetSession,
+    "opencode.getSessionDiff": handleOpenCodeGetSessionDiff,
     "opencode.setSelectedModel": handleOpenCodeSetSelectedModel,
     "opencode.setSelectedAgent": handleOpenCodeSetSelectedAgent,
 
@@ -1079,7 +1290,7 @@ export const opencodeMessageHandlers = {
 
     // 翻译服务
     "opencode.translate": handleOpenCodeTranslate,
-    
+
     // MCP 相关
     "opencode.getMcpStatus": handleOpenCodeGetMcpStatus,
     "opencode.connectMcp": handleOpenCodeConnectMcp,
@@ -1089,3 +1300,11 @@ export const opencodeMessageHandlers = {
     // 会话模式切换
     "sessionModeChanged": handleSessionModeChanged,
 };
+
+/**
+ * 发送用户标签到前端
+ */
+async function sendUserLabel(context: MessageHandlerContext): Promise<void> {
+    const { fetchAndSendUserLabel } = await import("../utils/userLabelHelper");
+    await fetchAndSendUserLabel(context);
+}
