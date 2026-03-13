@@ -62,8 +62,11 @@ mkdir -p build/input build/output
     └─ 是 → 继续
         │
         ├─ [第一步] 排查数据搬运 ⭐⭐⭐
-        │   ├─ 输出是否全为 0？
-        │   │   ├─ 是 → 检查 DataCopy 数据量是否 32 字节对齐
+        │   ├─ 输出是否全为 0 或随机错误？
+        │   │   ├─ 是 → 检查流水线同步（EnQue/DeQue）⭐⭐⭐
+        │   │   │       └─ DataCopy 后直接计算？→ 添加 EnQue/DeQue
+        │   │   │       └─ 临时验证：加 PipeBarrier，若正确则确认同步问题
+        │   │   ├─ 检查 DataCopy 是否 32 字节对齐
         │   │   │       └─ 非对齐 → 改用 DataCopyPad
         │   │   └─ 检查是否使用 GlobalTensor.SetValue
         │   │           └─ 是 → 改用 LocalTensor + DataCopy
@@ -84,7 +87,7 @@ mkdir -p build/input build/output
 
 | 症状 | 可能原因 | 诊断方向 |
 |------|----------|----------|
-| **输出全为 0** | DataCopy 非对齐 / GlobalTensor.SetValue | 检查数据搬运对齐、避免 GlobalTensor.SetValue ⭐⭐⭐ |
+| **输出全为 0 或随机错误** | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、数据对齐、避免 GlobalTensor.SetValue ⭐⭐⭐ |
 | `sum=0, max_err=输入级别` | 输出没写出 | 检查输出队列类型（VECIN vs VECOUT） |
 | `sum=0, max_err≈0` | 输出全0/未初始化 | 检查 UB 溢出、buffer 分配 |
 | `核心超时/挂起` | Buffer 冲突/死锁 | 检查 Alloc/Free 配对 |
@@ -99,6 +102,7 @@ mkdir -p build/input build/output
 
 | 陷阱 | 症状 | 解决方案 |
 |-----|------|----------|
+| **流水线同步缺失** | 输出全0或随机错误 | DataCopy 后必须 EnQue/DeQue 同步 ⭐⭐⭐ |
 | **DataCopy 非对齐** | 小规模数据全0/异常 | 使用 DataCopyPad ⭐⭐⭐ |
 | **GlobalTensor.SetValue** | 输出全为0 | 改用 LocalTensor + DataCopy ⭐⭐⭐ |
 | **Cast RoundMode** | Cast后数据混乱 | half→float用CAST_NONE，float→half用CAST_ROUND ⭐ |
@@ -107,7 +111,6 @@ mkdir -p build/input build/output
 | 减法抵消 | a≈b 时 a-b 误差大 | 使用数值稳定等价公式 |
 | Reduce 误差 | Reduce 结果比逐元素误差大 | 使用 FP32 累加器 |
 | 除零风险 | NaN 或异常大值 | 添加 epsilon 保护 |
-| **流水线同步** | 数据随机/完全错误 | 使用 EnQue/DeQue 同步 ⭐ |
 
 ### 流水线同步调试
 
@@ -232,8 +235,8 @@ Compute(x);
 - [ ] 已固定最小可复现用例
 - [ ] 已检索 asc-devkit 确认 API 用法 ⭐
 - [ ] 已清理缓存和临时文件
+- [ ] **已排查流水线同步问题**（DataCopy 后是否 EnQue/DeQue）⭐⭐⭐
 - [ ] **已排查输出全为 0 问题**（DataCopy 对齐 / GlobalTensor.SetValue）⭐⭐⭐
-- [ ] 已排查数据搬运问题（DataCopy 32字节对齐）⭐
 - [ ] 对比官方示例与当前实现
 - [ ] 尝试次数 < 7
 - [ ] 达到阈值立即切换二分调试

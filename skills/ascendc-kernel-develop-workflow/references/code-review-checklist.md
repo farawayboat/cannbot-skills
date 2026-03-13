@@ -363,6 +363,42 @@ e. **验证记录**
 - [ ] **UB 访问不越界**
 - [ ] **处理了非对齐场景**（DataCopyPad）
 
+### 4.3 流水线同步 ⚠️ **强制检查**
+
+- [ ] **DataCopy 后必须使用 EnQue/DeQue 同步** ⚠️ **强制**
+
+**核心问题**：DataCopy 是异步 DMA，立即返回。直接使用搬运后的数据可能读到未完成的旧数据。
+
+| 模式 | 代码 | 评价 |
+|------|------|------|
+| ❌ 错误 | `DataCopy(x, gm, n); Compute(x);` | 缺少同步，数据未就绪 |
+| ✅ 正确 | `DataCopy → EnQue → DeQue → Compute` | 推荐方式 |
+| ⚠️ 调试 | `DataCopy → PipeBarrier → Compute` | 仅用于验证同步问题 |
+
+**示例**：
+```cpp
+// ✅ 正确：EnQue/DeQue 同步
+void CopyIn() {
+    LocalTensor<T> x = inQueue.AllocTensor<T>();
+    DataCopy(x, xGm, count);
+    inQueue.EnQue(x);
+}
+void Compute() {
+    LocalTensor<T> x = inQueue.DeQue<T>();
+    // ... 计算 ...
+    inQueue.FreeTensor(x);
+}
+
+// ❌ 错误：缺少同步
+LocalTensor<T> x = allocator.Alloc<T, 64>();
+DataCopy(x, xGm, count);
+Compute(x);  // ⛔️ 数据可能未就绪
+```
+
+**诊断方法**：如果输出异常，在 DataCopy 后加 `PipeBarrier<PIPE_ALL>()`，若结果正确则确认是同步问题。
+
+**违反此要求的代码将无法通过代码审查** ⛔️
+
 ---
 
 ## 5. 精度与数值稳定性 ✅

@@ -332,125 +332,102 @@ __aicore__ inline void ComputeFp16()
 ## 陷阱9：输出全为 0 ⭐⭐⭐
 
 ### 症状
-- 输出数据全部为 0
-- 部分数据为 0，其余正常
+- 输出数据全部为 0 或随机错误
 - 预期有值但实际为 0
 
-### 原因1：DataCopy 搬运非 32 字节对齐数据
+### 原因1：流水线同步问题（EnQue/DeQue 缺失）⭐⭐⭐
 
-**问题场景**：
-- `DataCopy(dst, src, count)` 要求 `count * sizeof(T)` 必须是 32 字节对齐
-- 不对齐时，数据搬运失败或搬运错误，导致输出为 0
+**核心问题**：DataCopy 是异步 DMA，立即返回。直接使用搬运后的数据可能读到未完成的旧数据。
 
-**错误示例**：
+| 模式 | 代码 | 评价 |
+|------|------|------|
+| ❌ 错误 | `DataCopy(x, gm, n); Compute(x);` | 缺少同步 |
+| ✅ 正确 | `DataCopy → EnQue → DeQue → Compute` | 推荐 |
+| ⚠️ 调试 | `DataCopy → PipeBarrier → Compute` | 验证用 |
+
 ```cpp
-// ❌ 错误：rowsThisCore=2, 搬运 8 字节（非 32 字节对齐）
-AscendC::DataCopy(indicesGm, indicesLocal, rowsThisCore);  // 2 * 4 = 8 字节
-// 结果：输出全为 0
-```
+// ❌ 错误
+LocalTensor<T> x = allocator.Alloc<T, 64>();
+DataCopy(x, xGm, count);
+Cast<half, int8_t>(xHalf, x, ...);  // ⛔️ 数据可能未就绪
 
-**正确做法**：
-```cpp
-// ✅ 方案1：使用 DataCopyPad（推荐）
-AscendC::DataCopyExtParams copyParams;
-copyParams.blockCount = 1;
-copyParams.blockLen = rowsThisCore * sizeof(int32_t);
-copyParams.srcStride = 0;
-copyParams.dstStride = 0;
-AscendC::DataCopyPad(indicesGm, indicesLocal, copyParams);
-
-// ✅ 方案2：填充到 32 字节对齐
-uint32_t alignedCount = ((count * sizeof(T) + 31) / 32) * 32 / sizeof(T);
-AscendC::DataCopy(dstGm, srcLocal, alignedCount);
-```
-
-**对齐判断**：
-```cpp
-uint32_t dataBytes = count * sizeof(T);
-bool isAligned = (dataBytes % 32 == 0);
-
-if (!isAligned) {
-    // ⚠️ 必须使用 DataCopyPad
+// ✅ 正确：EnQue/DeQue
+void CopyIn() {
+    LocalTensor<T> x = inQueue.AllocTensor<T>();
+    DataCopy(x, xGm, count);
+    inQueue.EnQue(x);
 }
+void Compute() {
+    LocalTensor<T> x = inQueue.DeQue<T>();  // 等待数据就绪
+    Cast<half, int8_t>(xHalf, x, ...);
+    inQueue.FreeTensor(x);
+}
+
+// ⚠️ 调试验证：临时加 PipeBarrier
+DataCopy(x, xGm, count);
+PipeBarrier<PIPE_ALL>();  // 若结果正确则确认是同步问题
 ```
 
-**常见对齐要求**：
-| 数据类型 | sizeof(T) | 32 字节对齐元素数 |
-|---------|-----------|------------------|
-| FP16 | 2 字节 | 16, 32, 48, ... |
-| FP32 | 4 字节 | 8, 16, 24, ... |
-| INT32 | 4 字节 | 8, 16, 24, ... |
-| INT8 | 1 字节 | 32, 64, 96, ... |
+### 原因2：DataCopy 非 32 字节对齐
 
-### 原因2：GlobalTensor.SetValue 使用不当
+**问题**：`DataCopy(dst, src, count)` 要求 `count * sizeof(T)` 是 32 字节对齐。
 
-**问题场景**：
-- `GlobalTensor.SetValue` 在某些场景下不生效或行为不符合预期
-- 官方建议：优先使用 LocalTensor + DataCopy
+| 数据类型 | 32B 对齐元素数 |
+|---------|---------------|
+| FP16 | 16, 32, 48... |
+| FP32/INT32 | 8, 16, 24... |
+| INT8 | 32, 64, 96... |
 
-**错误示例**：
 ```cpp
-// ❌ 错误：直接在 GlobalTensor 上 SetValue
-AscendC::GlobalTensor<int32_t> outGm;
-outGm.SetValue(0, 10);  // 可能写入失败 → 输出为 0
+// ❌ 错误：8 字节非对齐
+DataCopy(indicesGm, indicesLocal, 2);  // 2 * 4 = 8B
+
+// ✅ 正确：使用 DataCopyPad
+DataCopyExtParams p{1, rowsThisCore * sizeof(int32_t), 0, 0};
+DataCopyPad(indicesGm, indicesLocal, p);
 ```
 
-**正确做法**：
+### 原因3：GlobalTensor.SetValue
+
+**问题**：GlobalTensor.SetValue 可能不生效。
+
 ```cpp
-// ✅ 推荐：LocalTensor → DataCopy → GlobalTensor
-AscendC::LocalTensor<int32_t> tmpLocal = tmpBuf.Get<int32_t>();
-tmpLocal.SetValue(0, value);  // 在 LocalTensor 上操作
+// ❌ 避免
+outGm.SetValue(0, 10);
 
-AscendC::DataCopyExtParams copyParams;
-copyParams.blockCount = 1;
-copyParams.blockLen = sizeof(int32_t);
-AscendC::DataCopyPad(dstGm, tmpLocal, copyParams);
+// ✅ 推荐
+LocalTensor<T> tmp = buf.Get<T>();
+tmp.SetValue(0, value);
+DataCopyPad(dstGm, tmp, {1, sizeof(T), 0, 0});
 ```
-
-**最佳实践**：
-- ⚠️ **GlobalTensor 主要用于 DataCopy 的源/目标**，不推荐直接 SetValue
-- ✅ **在 LocalTensor 上操作**，再通过 DataCopy 搬运到 GlobalTensor
 
 ### 诊断流程
 
 ```
 输出全为 0？
 │
-├─ 检查数据搬运
-│   ├─ 是否使用 DataCopy？
-│   │   └─ 是 → 检查是否 32 字节对齐
-│   │       └─ 非对齐 → 改用 DataCopyPad
-│   │
-│   └─ 是否使用 DataCopyPad？
-│       └─ 是 → 检查 copyParams 配置
+├─ [1] 检查流水线同步 ⭐⭐⭐
+│   └─ DataCopy 后有 EnQue/DeQue？
+│       └─ 否 → 添加同步（临时用 PipeBarrier 验证）
 │
-└─ 检查 GlobalTensor 操作
-    ├─ 是否使用 SetValue？
-    │   └─ 是 → 改用 LocalTensor + DataCopy
-    │
-    └─ 是否正确初始化？
-        └─ 否 → 检查 Buffer 分配和入队/出队
+├─ [2] 检查数据对齐
+│   └─ count * sizeof(T) 是 32 的倍数？
+│       └─ 否 → 改用 DataCopyPad
+│
+└─ [3] 检查 GlobalTensor
+    └─ 使用了 SetValue？
+        └─ 是 → 改用 LocalTensor + DataCopyPad
 ```
 
-### 实战案例：ArgMax 多核切分
+### 实战案例
 
-**问题**：8 核测试通过，40 核测试失败（输出全为 0）
+**Abs 算子输出全为 0**：
+- 原因：DataCopy 后直接 Cast，缺少同步
+- 修复：改用 EnQue/DeQue 机制
 
-**原因**：
-- 8 核：每核处理 8 行 → 输出 32 字节（8×4）→ 对齐 ✅
-- 40 核：每核处理 2 行 → 输出 8 字节（2×4）→ 非对齐 ❌
-
-**修复**：
-```cpp
-// 修复前
-AscendC::DataCopy(indicesGm, indicesLocal, rowsThisCore);
-
-// 修复后
-AscendC::DataCopyExtParams copyParams;
-copyParams.blockCount = 1;
-copyParams.blockLen = rowsThisCore * sizeof(int32_t);
-AscendC::DataCopyPad(indicesGm, indicesLocal, copyParams);
-```
+**ArgMax 40核失败**：
+- 原因：每核输出 8B，非 32B 对齐
+- 修复：改用 DataCopyPad
 
 ---
 
