@@ -182,7 +182,7 @@ describe("PlanGroup", () => {
                 <PlanGroup {...defaultProps} item={item} isProcessing={true} isPlanOpen={true} />,
             );
 
-            expect(screen.getByText(/Reasoning about the next step/)).toBeInTheDocument();
+            expect(screen.getByText(/AI is Reasoning/)).toBeInTheDocument();
         });
     });
 

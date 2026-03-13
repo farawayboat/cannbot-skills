@@ -329,7 +329,7 @@ export const App: React.FC = () => {
 
     return (
         <div
-            className={`flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1e2e] via-[#09090b] to-[#000000] text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
+            className={`flex flex-col h-screen bg-background text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
         >
             {local.showWSLAlert && (
                 <WSLAlert

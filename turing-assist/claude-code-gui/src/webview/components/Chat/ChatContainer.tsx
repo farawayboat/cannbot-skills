@@ -1,13 +1,11 @@
 import React from "react";
-import { MessageInput } from "./MessageInput";
-import { ModeSwitcher } from "../shared/ModeSwitcher";
 import type { Message } from "../App";
+import { ModeSwitcher } from "../shared/ModeSwitcher";
+import type { TodoItem } from "../Tools";
 import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
-import type { TodoItem } from "../Tools";
+import { MessageInput } from "./MessageInput";
 
-import { formatDuration, formatTokenCount } from "../../utils";
-import { Clock, Zap, DollarSign } from "lucide-react";
 
 interface ChatContainerProps {
     messages: Message[];
@@ -122,8 +120,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
         !isProcessing && messages.length > 0 && (displayDurationMs || totalTokens > 0); // sessionCostUsd 隐藏
 
     return (
-        <div className="flex flex-col flex-1 overflow-hidden relative">
-            <div className="flex-1 overflow-y-auto scroll-smooth pb-[180px]">
+        <div className="flex flex-col flex-1 overflow-hidden">
+            <div className="flex-1 overflow-y-auto scroll-smooth">
                 <JourneyTimeline
                     messages={messages}
                     isProcessing={isProcessing}
@@ -132,36 +130,30 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                 />
             </div>
 
-            <div className="absolute bottom-0 left-0 right-0 z-40 px-4 lg:p-6 bg-gradient-to-t from-black via-black/95 to-transparent pt-12 pointer-events-none">
-                <div className="pointer-events-auto max-w-5xl mx-auto flex flex-col gap-3">
-                    {isProcessing && todos.length > 0 && (
-                        <div className="mt-4 ml-[52px] mr-4 glass rounded-xl bg-white/5 overflow-visible transition-all duration-300">
-                            <TodoDisplay todos={todos} title="Tasks" defaultCollapsed={false} />
-                        </div>
-                    )}
-
-                    {/* Processing indicator removed - now shown in MessageInput */}
-
-                    {/* Stats hidden - duration and tokens display removed */}
-
-                    <div className="ml-[52px] mr-2 flex flex-col gap-2">
-                        <ModeSwitcher currentMode="claude" disabled={isProcessing} />
-                        <MessageInput
-                            disabled={isProcessing}
-                            currentModel={currentModel}
-                            planMode={planMode}
-                            thinkingMode={thinkingMode}
-                            yoloMode={yoloMode}
-                            onSendMessage={onSendMessage}
-                            onStop={onStop}
-                            onModelChange={onModelChange}
-                            onPlanModeToggle={onPlanModeToggle}
-                            onThinkingModeToggle={onThinkingModeToggle}
-                            onYoloModeToggle={onYoloModeToggle}
-                            onMcpAction={onMcpAction}
-                            sessionId={sessionId}
-                        />
+            <div className="min-w-0 px-4 md:px-6 pb-4 pt-2">
+                {isProcessing && todos.length > 0 && (
+                    <div className="mb-3 glass rounded-xl bg-white/5 overflow-visible transition-all duration-300">
+                        <TodoDisplay todos={todos} title="Tasks" defaultCollapsed={false} />
                     </div>
+                )}
+
+                <div className="flex flex-col gap-2">
+                    <ModeSwitcher currentMode="claude" disabled={isProcessing} />
+                    <MessageInput
+                        disabled={isProcessing}
+                        currentModel={currentModel}
+                        planMode={planMode}
+                        thinkingMode={thinkingMode}
+                        yoloMode={yoloMode}
+                        onSendMessage={onSendMessage}
+                        onStop={onStop}
+                        onModelChange={onModelChange}
+                        onPlanModeToggle={onPlanModeToggle}
+                        onThinkingModeToggle={onThinkingModeToggle}
+                        onYoloModeToggle={onYoloModeToggle}
+                        onMcpAction={onMcpAction}
+                        sessionId={sessionId}
+                    />
                 </div>
             </div>
         </div>

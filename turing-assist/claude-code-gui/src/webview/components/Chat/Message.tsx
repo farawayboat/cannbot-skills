@@ -214,7 +214,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
                 className={`${getContainerClasses()} !p-0 overflow-hidden group animate-fade-in border border-white/5 hover:border-white/10 transition-colors`}
             >
                 <div
-                    className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-white/5 transition-colors"
+                    className="flex items-center gap-3 py-3 cursor-pointer hover:bg-white/5 transition-colors"
                     onClick={toggleCollapsed}
                 >
                     <ChevronRight
@@ -253,7 +253,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
                 </div>
 
                 {!isCollapsed && (
-                    <div className="px-4 pb-4 pt-2 border-t border-white/5 bg-black/10">
+                    <div className="pb-4 pt-2 border-t border-white/5 bg-black/10">
                         <div className="font-mono text-xs text-white/70 whitespace-pre-wrap break-words bg-black/30 p-3 rounded-lg border border-white/5">
                             {message.content}
                         </div>
