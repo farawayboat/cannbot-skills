@@ -75,7 +75,7 @@ scene: design
 - 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
 
 【验收标准】
-文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
+文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略、迭代规划
   "
 }
 ```
@@ -107,31 +107,6 @@ scene: test-design
 - 测试场景覆盖正常/边界
 - 用例分级完成（L0门槛/L1功能）
 - 精度标准已定义
-  "
-}
-```
-
-## 2.1 初始化算子目录
-
-```
-Task 调用参数：
-{
-  "description": "初始化算子目录",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "
-执行算子目录初始化和迭代规划任务。
-
-【输入】
-- 算子名称：{operator_name}
-- 设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
-
-【输出】
-- 算子目录：ops/{operator_name}/
-- 开发日志：ops/{operator_name}/docs/DEVELOPMENT_LOG.md（含迭代规划）
-
-【验收标准】
-- 目录结构正确创建
-- 开发日志包含三个迭代的开发内容规划
   "
 }
 ```

@@ -86,8 +86,6 @@ graph TB
 
 ```mermaid
 graph TB
-    Start[2.1 初始化算子目录<br/>+ 迭代规划]
-    
     subgraph Parallel[双轨道并行开发]
         subgraph TrackA[轨道A: 算子开发]
             A1[A1: 代码开发<br/>编译通过+二进制生成]
@@ -96,9 +94,7 @@ graph TB
         TrackB[轨道B: ST用例开发]
     end
     
-    Start --> A1
     A1 --> A2
-    Start --> TrackB
     
     A2 --> Verify[汇合验证<br/>UT + ST验证 真实NPU]
     TrackB --> Verify
@@ -120,13 +116,12 @@ graph TB
 | **迭代三**<br/>性能优化 | 性能达标 | 性能优化代码 | 回归测试 UT | 性能用例+精度回归 | 编译通过 + UT无回归 + ST无回归 + 性能达标 |
 
 **开发流程**：
-1. **2.1 初始化**：创建算子目录，规划迭代内容
-2. **双轨道并行**：
+1. **双轨道并行**：
    - 轨道A1→A2：开发者依次完成代码开发（编译通过）→ UT开发（UT通过）
    - 轨道B：测试工程师负责ST用例
-3. **汇合验证**：UT和ST验证（真实NPU）
-4. **测试工程师验收**：核实ST用例完整性和测试结果
-5. **迭代循环**：通过后进入下一迭代，失败则修复问题
+2. **汇合验证**：UT和ST验证（真实NPU）
+3. **测试工程师验收**：核实ST用例完整性和测试结果
+4. **迭代循环**：通过后进入下一迭代，失败则修复问题
 
 **说明**：轨道A内A1→A2为顺序执行，A2与轨道B可并行。迭代三为可选。
 
@@ -223,21 +218,9 @@ graph TB
 
 # 阶段二：开发阶段（并行双轨道）
 
-## 2.1 初始化算子目录 + 迭代规划
-
-**进入条件**：CP2 用户确认通过
-
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#21-初始化算子目录)
-
-**Checklist**：
-- [ ] 算子目录 `ops/{operator_name}/` 已创建
-- [ ] 开发日志已更新迭代规划
-
----
-
 ## 轨道A1：代码开发
 
-**进入条件**：2.1 初始化完成
+**进入条件**：CP2 用户确认通过
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a1代码开发)
 
@@ -262,7 +245,7 @@ graph TB
 
 ## 轨道B：ST用例开发
 
-**进入条件**：2.1 初始化完成
+**进入条件**：CP2 用户确认通过
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
 
