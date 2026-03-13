@@ -1003,6 +1003,13 @@ class FactorValueGenerator:
         def format_value(v):
             if isinstance(v, list):
                 return str(v)
+            if isinstance(v, float):
+                if v != v:
+                    return "'nan'"
+                elif v == float('inf'):
+                    return "'inf'"
+                elif v == float('-inf'):
+                    return "'-inf'"
             return v
         
         with open(output_path, 'w', newline='', encoding='utf-8') as f:
