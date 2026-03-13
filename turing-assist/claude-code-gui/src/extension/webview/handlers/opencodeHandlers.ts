@@ -8,7 +8,6 @@
 
 import * as vscode from "vscode";
 import type { MessageHandlerContext, WebviewMessage } from "./types";
-import { requireLogin } from "./types";
 
 // ============================================================================
 // OpenCode Message Handlers
@@ -44,9 +43,7 @@ const handleOpenCodeSendMessage = async (
         return;
     }
 
-    // 根据 agent 名称推断 promptMode
-    // 如果 agent 是 "plan"，使用 plan 模式提示词，否则使用 build 模式
-    const promptMode: "build" | "plan" = agent === "plan" ? "plan" : "build";
+    const promptMode: "build" | "plan" = (agent || "").toLowerCase().includes("plan") ? "plan" : "build";
 
     console.log("[OpenCodeHandler] 发送消息:", {
         sessionId,
@@ -55,7 +52,7 @@ const handleOpenCodeSendMessage = async (
         model,
         agent,
         variant,
-        promptMode
+        promptMode,
     });
 
     try {
@@ -132,7 +129,7 @@ const handleOpenCodeRespondPermission = async (
     const { sessionId, permissionId, decision } = message as unknown as {
         sessionId: string;
         permissionId: string;
-        decision: "approve" | "reject";
+        decision: "allow" | "deny" | "allow_session" | "allow_always";
     };
 
     if (!sessionId || !permissionId || !decision) {
@@ -140,11 +137,22 @@ const handleOpenCodeRespondPermission = async (
         return;
     }
 
+    // 映射前端决策类型到 SDK 期望的类型
+    // SDK 期望: "once" | "always" | "reject"
+    const decisionMap: Record<string, "once" | "always" | "reject"> = {
+        "allow": "once",
+        "allow_session": "once",
+        "allow_always": "always",
+        "deny": "reject",
+    };
+
+    const sdkDecision = decisionMap[decision] || "once";
+
     try {
         await context.openCodeService.respondToPermission(
             sessionId,
             permissionId,
-            decision,
+            sdkDecision,
         );
     } catch (error) {
         console.error("[OpenCodeHandler] Failed to respond to permission:", error);
@@ -463,6 +471,119 @@ const handleOpenCodeGetAgents = async (
             error: error instanceof Error ? error.message : String(error),
         });
     }
+}
+
+/**
+ * 处理获取项目列表
+ */
+const handleOpenCodeListProjects = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 获取项目列表");
+
+    try {
+        const result = await context.openCodeService.listProjects();
+        context.postMessage({
+            type: "opencode.projects",
+            projects: result,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取项目列表失败:", error);
+        context.postMessage({
+            type: "opencode.projects",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+/**
+ * 处理获取会话列表
+ */
+const handleOpenCodeListSessions = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { limit, roots, search } = message as unknown as {
+        limit?: number;
+        roots?: boolean;
+        search?: string;
+    };
+
+    console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search });
+
+    try {
+        const result = await context.openCodeService.listSessions({ limit, roots, search });
+        context.postMessage({
+            type: "opencode.sessions",
+            sessions: result,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取会话列表失败:", error);
+        context.postMessage({
+            type: "opencode.sessions",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+/**
+ * 处理获取会话状态
+ */
+const handleOpenCodeGetSessionStatuses = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 获取会话状态");
+
+    try {
+        const result = await context.openCodeService.getSessionStatuses();
+        context.postMessage({
+            type: "opencode.sessionStatuses",
+            statuses: result,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取会话状态失败:", error);
+        context.postMessage({
+            type: "opencode.sessionStatuses",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+}
+
+/**
+ * 处理获取会话消息
+ */
+const handleOpenCodeGetSessionMessages = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId } = message as unknown as {
+        sessionId: string;
+    };
+
+    if (!sessionId) {
+        console.error("[OpenCodeHandler] 获取会话消息失败: 缺少 sessionId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 获取会话消息:", sessionId);
+
+    try {
+        const result = await context.openCodeService.getSessionMessages(sessionId);
+        context.postMessage({
+            type: "opencode.sessionMessages",
+            sessionId,
+            messages: result,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取会话消息失败:", error);
+        context.postMessage({
+            type: "opencode.sessionMessages",
+            sessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
 };
 
 /**
@@ -543,6 +664,7 @@ const handleOpenCodeGetCommands = async (
 
 /**
  * 处理执行命令
+ * 服务器端命令如 /init、/review 或用户定义的命令
  */
 const handleOpenCodeExecuteCommand = async (
     message: WebviewMessage,
@@ -566,14 +688,12 @@ const handleOpenCodeExecuteCommand = async (
         context.postMessage({
             type: "opencode.commandExecuted",
             command,
-            sessionId,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 执行命令失败:", error);
         context.postMessage({
             type: "opencode.commandExecuted",
             command,
-            sessionId,
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -605,12 +725,16 @@ const handleOpenCodeGetSkills = async (
 
 /**
  * 处理会话压缩（compact 命令）
+ * 参照 palot: 需要传递 providerID 和 modelID
  */
 const handleOpenCodeCompactSession = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId } = message as unknown as { sessionId?: string };
+    const { sessionId, model } = message as unknown as {
+        sessionId?: string;
+        model?: { providerID: string; modelID: string };
+    };
     const currentSessionId = sessionId || context.openCodeService.sessionId;
 
     if (!currentSessionId) {
@@ -618,10 +742,10 @@ const handleOpenCodeCompactSession = async (
         return;
     }
 
-    console.log("[OpenCodeHandler] 压缩会话:", currentSessionId);
+    console.log("[OpenCodeHandler] 压缩会话:", currentSessionId, "model:", model);
 
     try {
-        await context.openCodeService.summarizeSession(currentSessionId);
+        await context.openCodeService.summarizeSession(currentSessionId, model);
         context.postMessage({
             type: "opencode.sessionCompacted",
             sessionId: currentSessionId,
@@ -757,6 +881,41 @@ const handleOpenCodeForkSession = async (
 };
 
 /**
+ * 处理翻译请求（使用有道翻译 API）
+ */
+const handleOpenCodeTranslate = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { text } = message as unknown as { text: string };
+
+    if (!text) {
+        console.warn("[OpenCodeHandler] 翻译请求缺少文本");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 翻译文本:", text.substring(0, 50) + "...");
+
+    try {
+        const translated = await context.openCodeService.translate(text);
+        context.postMessage({
+            type: "opencode.translated",
+            original: text,
+            translated,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 翻译失败:", error);
+        // 翻译失败时返回原文
+        context.postMessage({
+            type: "opencode.translated",
+            original: text,
+            translated: text,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理获取 MCP 状态
  */
 const handleOpenCodeGetMcpStatus = async (
@@ -886,22 +1045,26 @@ const handleOpenCodeAddMcp = async (
     }
 };
 
-export const opencodeMessageHandlers: Record<string, any> = {
+export const opencodeMessageHandlers = {
     // OpenCode 特定处理器
-    "opencode.sendMessage": requireLogin(handleOpenCodeSendMessage),
-    "opencode.createSession": requireLogin(handleOpenCodeCreateSession),
+    "opencode.sendMessage": handleOpenCodeSendMessage,
+    "opencode.createSession": handleOpenCodeCreateSession,
     "opencode.stopSession": handleOpenCodeStopSession,
     "opencode.stopGeneration": handleOpenCodeStopGeneration,
     "opencode.respondPermission": handleOpenCodeRespondPermission,
     "opencode.respondQuestion": handleOpenCodeRespondQuestion,
     "opencode.answerToolQuestion": handleOpenCodeAnswerToolQuestion,
     "opencode.connect": handleOpenCodeConnect,
-    "opencode.connectAndCreateSession": requireLogin(handleOpenCodeConnectAndCreateSession),
+    "opencode.connectAndCreateSession": handleOpenCodeConnectAndCreateSession,
     "opencode.getConnectionStatus": handleOpenCodeGetConnectionStatus,
     "opencode.getProviders": handleOpenCodeGetProviders,
     "opencode.getConfig": handleOpenCodeGetConfig,
     "opencode.getVcsInfo": handleOpenCodeGetVcsInfo,
     "opencode.getAgents": handleOpenCodeGetAgents,
+    "opencode.listProjects": handleOpenCodeListProjects,
+    "opencode.listSessions": handleOpenCodeListSessions,
+    "opencode.getSessionStatuses": handleOpenCodeGetSessionStatuses,
+    "opencode.getSessionMessages": handleOpenCodeGetSessionMessages,
     "opencode.setSelectedModel": handleOpenCodeSetSelectedModel,
     "opencode.setSelectedAgent": handleOpenCodeSetSelectedAgent,
 
@@ -914,6 +1077,9 @@ export const opencodeMessageHandlers: Record<string, any> = {
     "opencode.redoSession": handleOpenCodeRedoSession,
     "opencode.forkSession": handleOpenCodeForkSession,
 
+    // 翻译服务
+    "opencode.translate": handleOpenCodeTranslate,
+    
     // MCP 相关
     "opencode.getMcpStatus": handleOpenCodeGetMcpStatus,
     "opencode.connectMcp": handleOpenCodeConnectMcp,

@@ -1398,6 +1398,18 @@ export function registerAllCommands(
     return sessionInfo;
   });
 
+  // 注册获取登录信息的命令，从 SharedStateManager 获取
+  vscode.commands.registerCommand("cann-assist.getLoginInfo", async () => {
+    try {
+      const { SharedStateManager } = await import("./claude/SharedStateManage");
+      const stateManager = SharedStateManager.getInstance();
+      return stateManager.getLoginInfo();
+    } catch (e) {
+      console.warn("[cann-assist.getLoginInfo] Failed to get login info:", e);
+      return undefined;
+    }
+  });
+
   // 注册切换到 OpenCode 的命令
   vscode.commands.registerCommand("cann-assist.switchToOpenCode", async () => {
     // 切换到 Claude Code GUI

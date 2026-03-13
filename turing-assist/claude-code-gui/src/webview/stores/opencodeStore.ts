@@ -93,14 +93,20 @@ export interface OpenCodeActions {
     removeSession: (sessionId: string) => void;
     /** 获取当前会话信息 */
     getCurrentSession: () => OpenCodeSessionInfo | undefined;
+    /** 批量更新会话状态 */
+    updateSessionStatuses: (statuses: Record<string, string>) => void;
     /** 获取会话消息 */
     getSessionMessages: (sessionId: string) => OpenCodeMessage[];
+    /** 设置会话消息（用于加载历史消息） */
+    setSessionMessages: (sessionId: string, messages: OpenCodeMessage[]) => void;
     /** 添加消息 */
     addMessage: (sessionId: string, message: OpenCodeMessage) => void;
     /** 更新消息 */
     updateMessage: (sessionId: string, messageId: string, updates: Partial<OpenCodeMessage>) => void;
     /** 替换消息（用于更新 ID） */
     replaceMessage: (sessionId: string, oldMessageId: string, newMessage: OpenCodeMessage) => void;
+    /** 删除消息 */
+    deleteMessage: (sessionId: string, messageId: string) => void;
     /** 清空会话消息 */
     clearSessionMessages: (sessionId: string) => void;
     /** 设置连接状态 */
@@ -273,6 +279,31 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         return sessions.get(currentSessionId);
     },
 
+    updateSessionStatuses: (statuses) => {
+        console.log("[opencodeStore] updateSessionStatuses:", statuses);
+        set((state) => {
+            const newSessions = new Map(state.sessions);
+            for (const [sessionId, statusStr] of Object.entries(statuses)) {
+                const session = newSessions.get(sessionId);
+                if (session) {
+                    // 将状态字符串映射到 OpenCodeSessionStatus
+                    const statusMap: Record<string, OpenCodeSessionStatus> = {
+                        "idle": OpenCodeSessionStatus.IDLE,
+                        "running": OpenCodeSessionStatus.RUNNING,
+                        "waiting": OpenCodeSessionStatus.WAITING,
+                        "completed": OpenCodeSessionStatus.COMPLETED,
+                        "error": OpenCodeSessionStatus.ERROR,
+                        "retry": OpenCodeSessionStatus.ERROR,
+                        "busy": OpenCodeSessionStatus.RUNNING,
+                    };
+                    const newStatus = statusMap[statusStr] || OpenCodeSessionStatus.IDLE;
+                    newSessions.set(sessionId, { ...session, status: newStatus, updatedAt: Date.now() });
+                }
+            }
+            return { sessions: newSessions };
+        });
+    },
+
     // ====================================================================
     // 消息管理
     // ====================================================================
@@ -280,6 +311,15 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     getSessionMessages: (sessionId) => {
         const { messages } = get();
         return messages.get(sessionId) || [];
+    },
+
+    setSessionMessages: (sessionId, messagesList) => {
+        console.log("[opencodeStore] setSessionMessages:", { sessionId, messageCount: messagesList.length });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            newMessages.set(sessionId, messagesList);
+            return { messages: newMessages };
+        });
     },
 
     addMessage: (sessionId, message) => {
@@ -326,6 +366,17 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 .filter((msg) => msg.id !== oldMessageId)
                 .concat(newMessage);
             newMessages.set(sessionId, updatedMessages);
+            return { messages: newMessages };
+        });
+    },
+
+    deleteMessage: (sessionId, messageId) => {
+        console.log("[opencodeStore] deleteMessage:", { sessionId, messageId });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            const sessionMessages = newMessages.get(sessionId) || [];
+            const filteredMessages = sessionMessages.filter((msg) => msg.id !== messageId);
+            newMessages.set(sessionId, filteredMessages);
             return { messages: newMessages };
         });
     },

@@ -67,6 +67,8 @@ export interface OpenCodeSessionInfo {
     status: OpenCodeSessionStatus;
     /** 工作目录 */
     directory: string;
+    /** 会话标题 */
+    title?: string;
     /** 项目名称 */
     projectName?: string;
     /** 创建时间 */

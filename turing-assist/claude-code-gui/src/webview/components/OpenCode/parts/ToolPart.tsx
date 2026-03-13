@@ -7,28 +7,28 @@
  * @module components/OpenCode/parts/ToolPart
  */
 
-import React, { useState, useMemo, useCallback } from "react";
 import {
-	Loader2,
+	AlertTriangle,
 	CheckCircle,
-	Terminal as TerminalIcon,
+	CheckSquare,
 	Code,
-	Eye,
 	Edit3,
+	Eye,
 	FileCode,
 	Globe,
-	Search,
-	Zap,
-	CheckSquare,
-	Wrench,
-	AlertTriangle,
-	Plus,
-	Minus,
+	Loader2,
 	MessageCircleQuestion,
+	Minus,
+	Plus,
+	Search,
+	Square,
+	Terminal as TerminalIcon,
+	Wrench,
+	Zap,
 } from "lucide-react";
+import React, { useCallback, useMemo, useState } from "react";
 import { OpenCodeToolPart as ToolPartType } from "../../../../shared/types/session";
 import { cn } from "../../../../shared/utils/cn";
-import { ToolCard, getToolCategory, TOOL_CATEGORY_COLORS } from "../../../ui/tool-card";
 import {
 	CodeBlock,
 	CodeBlockContent,
@@ -41,6 +41,7 @@ import {
 	TerminalHeader,
 	TerminalTitle,
 } from "../../../ui/ai-elements/terminal";
+import { getToolCategory, ToolCard } from "../../../ui/tool-card";
 
 // ============================================================================
 // Types
@@ -652,6 +653,15 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 
 	// 构建尾部元素
 	const trailingElement = useMemo(() => {
+		// 当消息已停止且工具仍在执行时，显示停止图标
+		if (messageStatus === 'stopped' && (status === "running" || status === "pending")) {
+			return (
+				<span className="flex items-center gap-1.5">
+					<Square className="w-3 h-3 text-muted-foreground/60" />
+				</span>
+			);
+		}
+
 		if (status === "running" || status === "pending") {
 			return (
 				<span className="flex items-center gap-1.5">
@@ -677,7 +687,7 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 		}
 
 		return undefined;
-	}, [status, diffStats]);
+	}, [status, diffStats, messageStatus]);
 
 	// 处理问题回答
 	const handleAnswer = useCallback(

@@ -395,8 +395,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     mcpPanelOpen,
     onOpenMcpPanel,
 }) => {
-    const displayMode = useOpenCodeDisplayMode();
-    const setDisplayMode = useOpenCodeStore((state) => state.setDisplayMode);
+    // 显示模式状态 - 暂时隐藏切换按钮
+    // const displayMode = useOpenCodeDisplayMode();
+    // const setDisplayMode = useOpenCodeStore((state) => state.setDisplayMode);
 
     return (
         <div className="flex min-w-0 items-center gap-3 overflow-hidden px-2 pt-1 pb-1.5 text-[11px] text-muted-foreground/60">
@@ -482,8 +483,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     </div>
                 )}
 
-                {/* 显示模式切换（带动画） */}
-                <DisplayModeToggle displayMode={displayMode} onChange={setDisplayMode} />
+                {/* 显示模式切换（带动画）- 暂时隐藏 */}
+                {/* <DisplayModeToggle displayMode={displayMode} onChange={setDisplayMode} /> */}
             </div>
         </div>
     );
