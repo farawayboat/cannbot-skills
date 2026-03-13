@@ -174,3 +174,4 @@ extensions/.cann-assist-debug/
 .cann-assist
 .github
 .idea
+.worktree/*
