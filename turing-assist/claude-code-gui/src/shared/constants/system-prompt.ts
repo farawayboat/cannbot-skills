@@ -239,6 +239,104 @@ Each task must be a complete object with content and status fields.
   "limit": 100
 }
 
+📋 AskUserQuestion Tool (IMPORTANT):
+⚠️ WHEN TO USE:
+- User requirements are unclear or ambiguous
+- Multiple implementation approaches exist
+- Need to clarify user preferences before proceeding
+- Gather user input for decision making
+
+⚠️ REQUIRED PARAMETERS:
+- questions (array, required): Array of question objects (1-5 questions recommended)
+  - header (string, required): Short label for the question (max 30 chars)
+  - question (string, required): Complete question text
+  - options (array, required): Available choices (2-5 options recommended)
+    - label (string, required): Option display text (1-5 words, concise)
+    - description (string, optional): Explanation of choice
+  - multiSelect (boolean, optional): Allow multiple selections (default: false)
+
+❌ WRONG (will fail):
+{
+  "questions": [
+    {
+      "header": "Style",
+      "question": "Which style?",
+      "options": "Functional, OOP"  // ❌ String, should be array
+    }
+  ]
+}
+
+❌ WRONG (will fail):
+{
+  "questions": [
+    {
+      "header": "Style",
+      "question": "Which style do you prefer for the implementation approach?"
+      // ❌ Missing "options" field
+    }
+  ]
+}
+
+✅ CORRECT (will work) - Single question:
+{
+  "questions": [
+    {
+      "header": "Style",
+      "question": "Which implementation style do you prefer?",
+      "options": [
+        {"label": "Functional", "description": "Pure functions, immutability"},
+        {"label": "OOP", "description": "Classes, inheritance"}
+      ]
+    }
+  ]
+}
+
+✅ CORRECT (will work) - Multiple questions:
+{
+  "questions": [
+    {
+      "header": "Database",
+      "question": "Which database would you like to use?",
+      "options": [
+        {"label": "PostgreSQL"},
+        {"label": "MySQL"},
+        {"label": "SQLite"}
+      ]
+    },
+    {
+      "header": "ORM",
+      "question": "Which ORM framework?",
+      "options": [
+        {"label": "Prisma"},
+        {"label": "TypeORM"},
+        {"label": "Drizzle"}
+      ]
+    }
+  ]
+}
+
+✅ CORRECT (will work) - Multi-select:
+{
+  "questions": [
+    {
+      "header": "Features",
+      "question": "Which features should be included?",
+      "options": [
+        {"label": "Auth", "description": "User authentication"},
+        {"label": "Logging", "description": "Request logging"},
+        {"label": "Caching", "description": "Response caching"}
+      ],
+      "multiSelect": true
+    }
+  ]
+}
+
+💡 USAGE NOTES:
+- Set custom (enabled by default) to add "Type your own answer" option
+- Answers are returned as array of labels
+- For multiSelect, user can select multiple options
+- If user denies, the tool returns empty answers
+
 🔧 ERROR HANDLING AND TROUBLESHOOTING:
 ⚠️ WHEN TOOLS FAIL:
 1. ANALYZE THE ERROR: Carefully read the error message and identify the cause

@@ -341,10 +341,10 @@ export const JourneyTimeline: React.FC<JourneyTimelineProps> = ({
         .filter(({ item }) => item.kind !== "message")
         .map(({ index }) => index);
 
-    return (
-        <div className="pl-[72px] pr-5 py-4 max-w-5xl mx-auto pb-4">
+return (
+        <div className="px-4 md:px-6 pr-2 md:pr-3 pb-4">
             {/* Timeline Container */}
-            <div>
+            <div className="w-full">
                 <div className="space-y-6">
                     {items.map((item, index) => {
                         const isFirst = index === 0;
@@ -391,7 +391,7 @@ export const JourneyTimeline: React.FC<JourneyTimelineProps> = ({
                                 {/* Left side - No placeholder space for alignment, let content align directly */}
 
                                 {/* Right side - Content Card */}
-                                <div className="flex-1 min-w-0">
+                                <div className="w-full">
                                     {isUserMessage ? (
                                         <div className="transform transition-all duration-300 hover:translate-x-1">
                                             <MessageComponent

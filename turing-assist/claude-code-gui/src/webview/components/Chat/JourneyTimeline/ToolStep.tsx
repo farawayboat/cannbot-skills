@@ -122,7 +122,7 @@ export const ToolStep: React.FC<ToolStepProps> = ({
     return (
         <div
             key={step.id}
-            className="glass-panel rounded-lg overflow-hidden transition-all duration-300 hover:border-white/20 hover:shadow-lg"
+            className="w-full glass-panel rounded-lg overflow-hidden transition-all duration-300 hover:border-white/20 hover:shadow-lg"
         >
             {/* Header */}
             <div
@@ -230,7 +230,7 @@ export const ToolStep: React.FC<ToolStepProps> = ({
 
             {/* Expanded Content */}
             {!isCollapsed && (
-                <div className="border-t border-white/5 bg-black/20 animate-slide-up p-3 space-y-3">
+                <div className="border-t border-white/5 bg-black/20 animate-slide-up px-4 py-3 space-y-3">
                     {/* TodoWrite special handling */}
                     {step.toolUse && toolName === "TodoWrite" ? (
                         <TodoDisplay

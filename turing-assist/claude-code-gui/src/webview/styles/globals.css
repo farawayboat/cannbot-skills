@@ -279,8 +279,9 @@ body {
 
     /* Chat Messages */
     .message {
-        @apply p-5 rounded-2xl relative mb-3 transition-all duration-300;
+        @apply px-4 md:px-6 py-4 rounded-2xl relative mb-3 transition-all duration-300;
         box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        width: 100%;
     }
 
     .message-user {
@@ -297,7 +298,6 @@ body {
         @apply bg-zinc-900/40;
         border: 1px solid rgba(255, 255, 255, 0.06);
         box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-        max-width: 95%;
         border-bottom-left-radius: 4px;
         backdrop-filter: blur(10px);
     }

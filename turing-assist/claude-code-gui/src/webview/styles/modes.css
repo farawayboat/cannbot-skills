@@ -10,26 +10,26 @@
    =================================================================== */
 
 .app-mode-claude-code {
-    /* 使用 VS Code 原生主题变量 */
-    --background: var(--vscode-editor-background);
-    --foreground: var(--vscode-editor-foreground);
-    --card: var(--vscode-editor-background);
-    --card-foreground: var(--vscode-editor-foreground);
-    --popover: var(--vscode-editorHoverWidget-background);
-    --popover-foreground: var(--vscode-editorHoverWidget-foreground);
-    --primary: var(--vscode-button-background);
-    --primary-foreground: var(--vscode-button-foreground);
-    --secondary: var(--vscode-editor-selectionBackground);
-    --secondary-foreground: var(--vscode-editor-foreground);
-    --muted: var(--vscode-editor-inactiveSelectionBackground);
-    --muted-foreground: var(--vscode-descriptionForeground);
-    --accent: var(--vscode-textLink-foreground);
-    --accent-foreground: var(--vscode-editor-background);
-    --destructive: var(--vscode-errorForeground);
-    --destructive-foreground: var(--vscode-button-foreground);
-    --border: var(--vscode-widget-border);
-    --input: var(--vscode-input-background);
-    --ring: var(--vscode-focusBorder);
+    /* 使用固定暗色主题，与 OpenCode 保持一致 */
+    --background: #181818;
+    --foreground: #ffffff;
+    --card: #212121;
+    --card-foreground: #ffffff;
+    --popover: #282828;
+    --popover-foreground: #ffffff;
+    --primary: #ffffff;
+    --primary-foreground: #0d0d0d;
+    --secondary: #212121;
+    --secondary-foreground: #ffffff;
+    --muted: #282828;
+    --muted-foreground: #afafaf;
+    --accent: #282828;
+    --accent-foreground: #ffffff;
+    --destructive: #fa423e;
+    --destructive-foreground: #ffffff;
+    --border: #2e2e2e;
+    --input: #2e2e2e;
+    --ring: #6fcbf3;
 }
 
 /* ===================================================================
@@ -88,7 +88,8 @@
 
 /* Claude Code 模式容器 */
 .app-mode-claude-code.app-container {
-    /* 继承 VS Code 编辑器样式 */
+    background: var(--background);
+    color: var(--foreground);
 }
 
 /* OpenCode 模式容器 */
