@@ -25,24 +25,26 @@ npu-smi health
 npu-smi top
 
 # 查看内存使用
-npu-smi memory-info
-npu-smi memory-info -i 0
+npu-smi info -t memory
+npu-smi info -t memory -i 0
 
 # 查看设备温度
-npu-smi temperature
+npu-smi info -t temp
+npu-smi info -t temp -i 0
 
 # 查看设备功耗
-npu-smi power
+npu-smi info -t power
+npu-smi info -t power -i 0
 ```
 
 ### 进程管理
 
 ```bash
 # 查看占用 NPU 的进程
-npu-smi top -l 1
+npu-smi info -t usages
 
 # 查看指定设备的进程
-npu-smi top -i 0 -l 1
+npu-smi info -t usages -i 0
 
 # 强制释放进程
 npu-smi release -i 0 -p <pid>
@@ -71,12 +73,6 @@ npu-smi perf -i 0 -m <mode>
 +------+---------------+--------+--------+--------+
 | 0    | Ascend910     | OK     | 125W   | 58C    |
 +------+---------------+--------+--------+--------+
-```
-
-### JSON 输出
-```bash
-npu-smi list -o json
-npu-smi info -o json
 ```
 
 ## 设备 ID 映射
