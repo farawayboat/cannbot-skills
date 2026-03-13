@@ -201,29 +201,28 @@ __global__ __aicore__ void {op_name}(
 
 ## 编译部署
 
-### 编译命令
+### build.sh 参数
+
+| 参数 | 说明 |
+|------|------|
+| `--soc=<version>` | 目标芯片（必填）：ascend910b/ascend910_93/ascend950 |
+| `--pkg` | 打包 run 包 |
+| `-j[n]` | 编译线程数，默认 8 |
+| `-u` / `-s` / `-a` | 运行 UT / ST / 全部测试 |
+| `--make_clean` | 清理构建目录 |
+
+### 常用命令
 
 ```bash
-# 编译指定算子
-bash build.sh --pkg --soc=ascend910b --vendor_name=custom --ops=add_example -j16
-
-# 编译所有算子
-bash build.sh --pkg --soc=ascend910b --vendor_name=custom -j16
+bash build.sh --pkg --soc=ascend910b -j8   # 编译打包
+bash build.sh -u                            # 运行 UT
+bash build.sh --make_clean                  # 清理
 ```
-
-### SoC参数
-
-| 参数值 | 对应芯片 |
-|--------|----------|
-| `ascend910b` | Atlas A2系列（默认） |
-| `ascend910_93` | Atlas A3系列 |
-| `ascend950` | Ascend 950PR/950DT |
 
 ### 安装
 
 ```bash
-# 安装run包
-./build_out/cann-ops-math-custom_linux-x86_64.run
+./build/custom_opp_ubuntu_aarch64.run
 ```
 
 ---
@@ -266,6 +265,24 @@ tests/ut/
 **完整实现参考**：
 - UT框架：`references/add_example/tests/ut/common/`
 - 测试用例：`references/add_example/tests/ut/op_kernel/`
+
+### 运行命令
+
+```bash
+# 从项目根目录
+bash build.sh -u
+
+# 从 tests/ut 目录
+cd tests/ut && ./run.sh
+```
+
+### run.sh 选项
+
+| 选项 | 说明 |
+|------|------|
+| `-c, --clean` | 清理后编译（默认） |
+| `--clean false` | 增量编译 |
+| `-v, --verbose` | 详细输出 |
 
 ---
 

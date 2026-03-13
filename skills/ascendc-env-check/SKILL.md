@@ -1,6 +1,6 @@
 ---
 name: ascendc-env-check
-description: Ascend C 算子开发环境检查技能。用于：(1) 通过 npu-smi 查询 NPU 设备信息（设备列表、状态、资源使用），(2) 检查 CANN 环境配置（CANN Toolkit、Ops、自定义算子包），(3) 验证开发依赖是否完整。触发关键词：环境检查、NPU设备、npu-smi、CANN安装、设备查询、资源监控。
+description: Ascend C 算子开发环境检查技能。用于：(1) 通过 npu-smi 查询 NPU 设备信息（设备列表、状态、资源使用），(2) 检查 CANN 环境配置（CANN Toolkit、Ops、自定义算子包），(3) 验证开发依赖是否完整。触发关键词：环境检查、NPU设备、npu-smi、CANN安装、设备查询、资源监控、检查CANN环境变量。
 ---
 
 # Ascend C 环境检查
@@ -55,6 +55,8 @@ bash scripts/check_env.sh
 | ASCEND_OPP_PATH | CANN Ops 路径 | 运行时必需 |
 | 自定义算子包 | op_api 库 | 运行自定义算子必需 |
 | CANN 工具 | msprof/cannsim | 可选 |
+
+> ⚠️ **注意**：官方环境变量为 `ASCEND_HOME_PATH`，不是 `ASCEND_HOME`。部分旧文档或示例代码可能使用 `ASCEND_HOME`，这是错误用法。
 
 详细环境配置见 [env_config_guide.md](references/env_config_guide.md)
 

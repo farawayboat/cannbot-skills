@@ -4,6 +4,7 @@ description: Ascend C 算子测试工程师，支持测试设计、测试工程�
 mode: subagent
 skills:
   - ascendc-stc-design
+  - ascendc-custom-op-enhance
 permission:
   external_directory: allow
 ---
@@ -59,21 +60,68 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 
 基于需求文档（ACLNN接口定义）、测试设计文档和测试用例开发 ST 测试工程，负责端到端验证（Kernel 计算正确性、精度验证）。
 
-### 开发流程
-
-1. **开发测试代码**：实现 CPU golden 计算、精度比对、Mock/Real 模式
-2. **Mock 验证**：编译通过并执行 CPU golden 比对
-3. **输出确认**：测试代码开发完成，Mock 模式模拟 NPU 输出，验证测试框架流程
-
 ### 核心原则
 
 - **充分了解后再决策**：充分阅读测试设计文档和测试用例表后再生成测试代码
 - **严格遵循测试方案**：测试方案确定后，不允许自行修改；如需修改必须得到审批并更新测试设计文档
 
-### 技术细节
+### 目录结构
 
-详细的目录结构、开发内容、完成标准、代码模板等请参考：
-{file:./references/st-test-development.md.template}
+```
+${op_name}/tests/st/
+├── CMakeLists.txt              # CMake 构建配置
+├── run.sh                      # 编译并执行测试脚本
+├── test_aclnn_${op_name}.cpp   # 测试主程序
+└── README.md                   # 说明文档（可选）
+```
+
+**说明**：测试用例硬编码在 C++ 文件中，无需外部配置文件。
+
+### 技术实现
+
+**通用 ST 开发技术**（代码模板、开发流程等）参考 `ascendc-custom-op-enhance` 技能：
+- `references/st-test-guide.md` - 完整开发指南
+- `references/add_example/tests/st/` - 完整代码样例
+
+### 测试工程师特有职责
+
+#### 精度标准获取
+
+**来源**：测试设计文档（`{算子名称}_TEST_DESIGN.md`）的"精度验收标准"章节
+
+| 测试设计文档 | C++ 代码 |
+|-------------|---------|
+| 测试场景描述 | TestCase.name |
+| 输入 shape | TestCase.shape |
+| 输入数据 | TestCase.data_float / data_int32 |
+| 预期输出 | ComputeGolden() 计算 |
+
+#### 完成标准
+
+- [ ] `test_aclnn_${op_name}.cpp` 开发完成（含 CPU golden、精度比对、测试用例）
+- [ ] `CMakeLists.txt` 配置完成（支持 Mock/Real 模式）
+- [ ] `run.sh` 脚本完成
+- [ ] Mock 模式编译通过
+- [ ] CPU Golden 自测通过
+- [ ] 测试用例覆盖测试设计文档中的所有场景
+
+#### 开发完成输出
+
+```
+========================================
+测试代码开发完成（Mock 模式）
+========================================
+✓ test_aclnn_${op_name}.cpp 开发完成
+✓ CMakeLists.txt 开发完成
+✓ run.sh 脚本开发完成
+✓ Mock 编译通过
+✓ CPU Golden 自测通过
+
+测试代码位置：${op_name}/tests/st/
+
+下一步：等待算子代码就绪后，进入"场景三：测试执行"
+========================================
+```
 
 ---
 
@@ -123,13 +171,8 @@ bash run.sh
 | 技能 | 关系 | 说明 |
 |------|------|------|
 | `ascendc-stc-design` | 调用 | 测试设计场景调用此技能生成测试用例 |
+| `ascendc-custom-op-enhance` | 参考 | ST 测试开发参考此技能的 `st-test-guide.md` |
 | 测试设计文档 | 输入 | 提供精度标准、性能标准、测试用例表 |
 
 ---
 
-## 更新日志
-
-- 2026-03-11：使用 {file:} 语法嵌入 st-test-development.md，解决子 agent 找不到 references 文件的问题
-- 2026-03-11：按照渐进式披露原则重构场景二，将测试工程开发的技术细节拆分到 references/st-test-development.md；精简 AGENT.md 内容
-- 2026-03-11：重构场景划分，将执行相关内容移入场景三；移除直接指定的精度/性能标准；折叠代码细节；删除调试章节
-- 2026-03-10：初始版本

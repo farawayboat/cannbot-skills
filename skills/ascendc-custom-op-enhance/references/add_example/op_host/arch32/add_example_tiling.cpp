@@ -40,8 +40,6 @@ static inline const gert::Shape EnsureNotScalar(const gert::Shape& in_shape) {
     return in_shape;
 }
 
-struct AddExampleCompileInfo {};
-
 // 获取平台信息如ubSize, coreNum
 static ge::graphStatus GetPlatformInfo(gert::TilingContext* context, uint64_t& ubSize, int64_t& coreNum)
 {
@@ -160,6 +158,8 @@ static ge::graphStatus TilingParseForAddExample([[maybe_unused]] gert::TilingPar
 {
     return ge::GRAPH_SUCCESS;
 }
+
+struct AddExampleCompileInfo {}; // 必须定义
 
 // tiling注册入口.
 IMPL_OP_OPTILING(AddExample).Tiling(AddExampleTilingFunc).TilingParse<AddExampleCompileInfo>(TilingParseForAddExample);

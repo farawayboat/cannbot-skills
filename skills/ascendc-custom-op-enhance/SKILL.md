@@ -22,6 +22,7 @@ description: 提供自定义算子开发的完整示例参考和高级实现技�
 | 多架构适配 | `references/advanced-guide.md` → 代际隔离章节 |
 | Tiling模板编程 | `references/advanced-guide.md` → Tiling模板编程章节 |
 | 编写UT测试 | `references/basic-guide.md` → UT验证章节 |
+| 编写ST测试 | `references/st-test-guide.md` + `references/add_example/tests/st/` |
 | 查阅完整代码 | `references/add_example/` |
 
 ## 资源导航
@@ -71,6 +72,16 @@ add_example/
 - aclnn接口配置
 - 常见问题与约束条件
 
+### references/st-test-guide.md
+
+ST 测试开发指南，包含：
+- 目录结构规范
+- 完整代码模板（基于 add_example 样例）
+- Mock/Real 模式切换
+- CPU Golden 实现
+- 精度比对函数
+- 开发流程与完成标准
+
 ## 快速参考
 
 ### 算子开发流程
@@ -92,11 +103,7 @@ add_example/
 | UT测试 | `test_{op}_*.cpp` | `tests/ut/` |
 
 ### 芯片架构映射
-
-| 架构目录 | 对应芯片 |
-|----------|----------|
-| `arch32` | Ascend910B, Ascend910_93 |
-| `arch35` | Ascend950DT, Ascend950PR |
+参见skill：`ascendc-npu-arch`
 
 ### 核函数参数顺序（固定）
 
