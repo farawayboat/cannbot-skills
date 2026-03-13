@@ -1,5 +1,5 @@
 ---
-description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程（设计→开发→验证→上库）。仅适用于算子仓（ops-math/ops-nn/ops-cv/ops-transformer）开发。触发条件：进行完整的自定义算子开发、在算子仓中进行非 Kernel 直调场景开发、要求交付算子的 ACLNN 接口或图模式、继续或恢复中断的算子开发。
+description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程（设计→开发→验证→上库）。
 mode: primary
 skills:
   - ascendc-docs-search
@@ -181,7 +181,7 @@ graph TB
 **Subagent**：`general` - [**必读**详细调用参数](references/task-prompts.md#11-开发准备)
 
 **Checklist**：
-- [ ] 开发日志`docs/{算子名称}_DEVELOPMENT_LOG.md`已创建并记录需求
+- [ ] 开发日志`ops/{operator_name}/docs/DEVELOPMENT_LOG.md`已创建并记录需求
 
 ## 1.2 需求分析
 
@@ -226,8 +226,7 @@ graph TB
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#21-初始化算子目录)
 
 **Checklist**：
-- [ ] 算子目录结构已创建
-- [ ] 设计文档已移动到算子目录
+- [ ] 算子目录 `ops/{operator_name}/` 已创建
 - [ ] 开发日志已更新迭代规划
 
 ---
@@ -339,4 +338,3 @@ graph TB
 | **数据流说明** | [references/data-flow.md](references/data-flow.md) | 各阶段输入输出文件说明 |
 | **错误处理指南** | [references/error-handling.md](references/error-handling.md) | 各阶段错误类型、回退策略 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |
-| 算子仓文档/样例 | `ops-{仓}/docs/` `ops-{仓}/examples/` | 各算子仓说明和示例代码 |

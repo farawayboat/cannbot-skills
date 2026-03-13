@@ -22,14 +22,14 @@
 
 **排查命令**：
 ```bash
-# 检查驱动状态
-npu-smi doctor
+# 检查设备健康状态
+npu-smi health
+
+# 查看设备详细信息
+npu-smi info
 
 # 查看系统日志
 dmesg | grep -i npu
-
-# 重置设备（如有必要）
-npu-smi reset -i 0
 ```
 
 ### 3. 设备资源被占满
@@ -38,8 +38,8 @@ npu-smi reset -i 0
 
 **排查命令**：
 ```bash
-# 查看占用进程
-npu-smi top
+# 查看设备使用情况
+npu-smi info -t usages
 
 # 强制释放（如确认可释放）
 npu-smi release -i 0 -p <pid>

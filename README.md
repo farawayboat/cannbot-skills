@@ -6,7 +6,7 @@ CANN Agent 开发平台项目，提供模块化的 Skills、Agents 和 Agent Tea
 
 | 目录 | 说明 |
 |------|------|
-| `skills/` | 技能模块（14 个） |
+| `skills/` | 技能模块（15 个） |
 | `agents/` | Agent 定义（4 个） |
 | `examples/` | Agent Teams 配置示例（2 个） |
 | `docs/` | 项目规范文档 |
