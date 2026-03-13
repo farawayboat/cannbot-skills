@@ -136,15 +136,15 @@ Task 调用参数：
 }
 ```
 
-## 轨道A：算子代码开发
+## 轨道A1：代码开发
 
 ```
 Task 调用参数：
 {
-  "description": "迭代 {N} 算子开发",
+  "description": "迭代 {N} 代码开发",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行 迭代 {N} 算子代码开发任务。
+执行 迭代 {N} 代码开发任务。
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
@@ -152,12 +152,35 @@ Task 调用参数：
 
 【输出】
 - 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
-- UT用例：基于设计文档开发UT用例
 
 【验收标准】
-- 迭代一：UT通过 + ST基础用例通过（真实NPU）
-- 迭代二：UT覆盖率达标 + ST精度达标（真实NPU）
-- 迭代三：UT保持通过 + ST无回归 + 性能达标（真实NPU）
+- 自定义算子包编译通过
+- Kernel二进制成功生成
+  "
+}
+```
+
+## 轨道A2：UT开发
+
+```
+Task 调用参数：
+{
+  "description": "迭代 {N} UT开发",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行 迭代 {N} UT开发任务。
+
+【输入】
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 算子目录：ops/{operator_name}/（已编译通过）
+
+【输出】
+- UT用例：ops/{operator_name}/tests/ut/
+
+【验收标准】
+- 迭代一：UT通过
+- 迭代二：UT覆盖率达标
+- 迭代三：UT保持通过（无回归）
   "
 }
 ```
