@@ -1086,6 +1086,27 @@ def generate_random_value_by_dtype(
 
     min_val, max_val = value_range[0], value_range[1]
 
+    def _parse_special_value(v):
+        if isinstance(v, str):
+            v_lower = v.lower().strip()
+            if v_lower == 'inf' or v_lower == '+inf':
+                return float('inf')
+            elif v_lower == '-inf':
+                return float('-inf')
+            elif v_lower == 'nan':
+                return float('nan')
+        return v
+
+    min_val = _parse_special_value(min_val)
+    max_val = _parse_special_value(max_val)
+
+    if min_val == max_val:
+        if isinstance(min_val, float) and (min_val != min_val):
+            return float('nan')
+        if normalized in INTEGER_DTYPES:
+            return int(min_val)
+        return float(min_val)
+
     if normalized in INTEGER_DTYPES:
         return random.randint(int(min_val), int(max_val))
     elif normalized in FLOAT_DTYPES:

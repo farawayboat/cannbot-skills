@@ -94,6 +94,13 @@
 | `exist` | 存在性 | `bias.exist` |
 | `dimensions` | 维度值 | `input.dimensions` |
 
+**io_type 类型**：
+| io_type | 说明 | 示例 |
+|---------|------|------|
+| `input` | 输入参数 | `self.dtype: {type: string, param: self, io_type: input}` |
+| `output` | 输出参数 | `out.dtype: {type: string, param: out, io_type: output}` |
+| `intermediate` | 中间因子（派生值，用于两步约束） | `_broadcast_target.shape: {type: list, param: _broadcast_target, io_type: intermediate}` |
+
 ---
 
 ## YAML 结构定义
@@ -222,6 +229,10 @@ constraints:
 | `unidirectional` | 单向广播：target → sources | `self.shape` 可广播到 `out.shape` |
 | `bidirectional` | 双向广播：sources ↔ target | `x.shape` 和 `y.shape` 可相互广播 |
 
+**重要限制**：
+- `broadcast_shape` **不支持** `source_shape_expr` 字段（派生形状表达式）
+- 如需表达"广播到派生形状"的约束，应使用**两步约束**模式（见下方示例）
+
 ```yaml
 # 场景1: 完整Shape广播 - 单向
 - id: "C-BCAST-002"
@@ -238,6 +249,34 @@ constraints:
   target: "y.shape"
   mode: bidirectional
   description: "x.shape和y.shape双向广播"
+
+# 场景3: 广播到派生形状（两步约束模式）
+# 需求：self.shape 需广播到 [batch1.shape[1], batch2.shape[2]]
+
+# ❌ 错误写法：broadcast_shape 不支持 source_shape_expr
+# - id: "C-BCAST-004"
+#   type: broadcast_shape
+#   sources: ["batch1.shape", "batch2.shape"]
+#   target: "self.shape"
+#   mode: unidirectional
+#   source_shape_expr: "[sources[0][1], sources[1][2]]"  # ❌ 不支持此字段
+
+# ✅ 正确写法：使用两步约束
+# 步骤1：计算派生形状
+- id: "C-BCAST-004-CALC"
+  type: calculate
+  sources: ["batch1.shape", "batch2.shape"]
+  target: "_broadcast_target.shape"
+  expression: "[sources[0][1], sources[1][2]]"
+  description: "计算广播目标形状 [M, N]"
+
+# 步骤2：检查广播兼容性
+- id: "C-BCAST-004-BCAST"
+  type: broadcast_shape
+  sources: ["_broadcast_target.shape"]
+  target: "self.shape"
+  mode: unidirectional
+  description: "self.shape可广播到[M, N]"
 ```
 ---
 

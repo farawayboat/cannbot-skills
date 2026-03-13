@@ -167,24 +167,25 @@ class ConstraintParser:
         }
     
     def _add_implicit_factors(self):
-        """从隐式约束中推断并添加缺失的因子定义"""
+        """从约束中推断并添加缺失的因子定义（包括中间因子）"""
         for constraint in self.constraints:
-            if constraint.get('implicit', False):
-                target = constraint.get('target', '')
-                sources = constraint.get('sources', [])
-                
-                # 添加 target 因子（如果未定义）
-                if target and target not in self.factors:
-                    factor_info = self._infer_factor_info(target)
+            target = constraint.get('target', '')
+            sources = constraint.get('sources', [])
+            
+            # 添加 target 因子（如果未定义）
+            if target and target not in self.factors:
+                factor_info = self._infer_factor_info(target)
+                if factor_info:
+                    self.factors[target] = factor_info
+                    print(f"  自动添加因子: {target}")
+            
+            # 添加 source 因子（如果未定义）
+            for source in sources:
+                if source and source not in self.factors:
+                    factor_info = self._infer_factor_info(source)
                     if factor_info:
-                        self.factors[target] = factor_info
-                
-                # 添加 source 因子（如果未定义）
-                for source in sources:
-                    if source and source not in self.factors:
-                        factor_info = self._infer_factor_info(source)
-                        if factor_info:
-                            self.factors[source] = factor_info
+                        self.factors[source] = factor_info
+                        print(f"  自动添加因子: {source}")
     
     def parse(self) -> DependencyGraph:
         # 先添加隐式约束中引用的因子

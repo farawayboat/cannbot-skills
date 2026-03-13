@@ -79,7 +79,7 @@ description: Ascend C 算子测试设计技能，基于aclnn接口md资料完成
 
 ```bash
 # 在技能目录下执行
-cd .claude/skills/operator-test-design
+cd skills/ascendc-stc-design
 
 # 提取测试因子并保存到文件
 python scripts/generate_test_factors.py <参数定义.yaml> <测试因子.yaml>
@@ -164,7 +164,7 @@ constraints:
 
 | 类型 | 语义 | 表达式示例 | 说明 |
 |------|------|------------|------|
-| `calculate` | 计算约束 | `target = expr(sources)` | 通用计算，，`sources` **不可为空** |
+| `calculate` | 计算约束 | `target = expr(sources)` | 通用计算，`sources` **不可为空** |
 | `broadcast_dim` | 指定维度广播 | 维度兼容性检查 | 单维度广播约束 |
 | `broadcast_shape` | 张量广播 | 形状兼容性检查 | 完整形状广播约束，支持单向/双向模式 |
 | `conditional` | 条件约束 | if-then-else 分支 | - |
@@ -179,6 +179,10 @@ constraints:
  - `match` 是**双向约束**，`calculate` 是**单向计算**，语义不同不应合并
  - `broadcast_dim` 用于单维度广播，`broadcast_shape` 用于完整形状广播
  - 固定取值范围（如 `cubeMathType.enum_values: [0, 1, 2, 3]`）已在 `04_测试因子.yaml` 中定义，无需添加约束
+
+**重要限制**：
+- `broadcast_shape` **不支持** `source_shape_expr` 字段（派生形状表达式）
+- 如需表达"广播到派生形状"的约束，应使用**两步约束**模式（详见示例）
 
 #### 4.5 约束定义示例
 
@@ -223,6 +227,33 @@ constraints:
   target: "y.shape"
   mode: bidirectional
   description: "x.shape和y.shape双向广播"
+
+# 形状约束：广播到派生形状（两步约束模式）
+# 场景：self.shape 需广播到 [batch1.shape[1], batch2.shape[2]]
+# ❌ 错误写法：broadcast_shape 不支持 source_shape_expr
+# - id: "BCAST-004"
+#   type: broadcast_shape
+#   sources: ["batch1.shape", "batch2.shape"]
+#   target: "self.shape"
+#   mode: unidirectional
+#   source_shape_expr: "[sources[0][1], sources[1][2]]"  # ❌ 不支持
+
+# ✅ 正确写法：使用两步约束
+# 步骤1：计算派生形状
+- id: "BCAST-004-CALC"
+  type: calculate
+  sources: ["batch1.shape", "batch2.shape"]
+  target: "_broadcast_target.shape"
+  expression: "[sources[0][1], sources[1][2]]"
+  description: "计算广播目标形状 [M, N]"
+
+# 步骤2：检查广播兼容性
+- id: "BCAST-004-BCAST"
+  type: broadcast_shape
+  sources: ["_broadcast_target.shape"]
+  target: "self.shape"
+  mode: unidirectional
+  description: "self.shape可广播到[M, N]"
 
 # 维度约束：匹配
 - id: "MATCH-001"
@@ -272,7 +303,7 @@ constraints:
 
 ```bash
 # 在技能目录下执行
-cd .claude/skills/operator-test-design
+cd skills/ascendc-stc-design
 
 # 生成隐式约束并追加到约束定义文件
 python scripts/generate_implicit_constraints.py <测试因子.yaml> <约束定义.yaml>
@@ -317,7 +348,7 @@ usage: generate_implicit_constraints.py [-h] [--verbose]
 
 ```bash
 # 在技能目录下执行
-cd .claude/skills/operator-test-design
+cd skills/ascendc-stc-design
 
 # 生成求解配置并保存到文件
 python scripts/generate_solver_config.py <约束定义.yaml> <求解配置.yaml>
@@ -355,7 +386,7 @@ solver:
 
 ```bash
 # 在技能目录下执行
-cd .claude/skills/operator-test-design
+cd skills/ascendc-stc-design
 
 # 生成满足约束的测试因子值并保存到CSV文件
 python scripts/generate_factor_values.py <求解配置.yaml> <约束定义.yaml> <测试因子.yaml> <输出.csv> [选项]
@@ -366,7 +397,7 @@ python scripts/generate_factor_values.py \
     ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/05_约束定义.yaml \
     ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml \
     ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/07_因子值.csv \
-    --max-cases 100
+    --max-cases 10000
 ```
 
 **脚本功能**：
@@ -418,11 +449,18 @@ python scripts/generate_test_cases.py <参数定义.yaml> <测试因子.yaml> <�
 
 **L0用例生成示例（同时生成L0和L1）**：
 ```bash
+# 在技能目录下执行
+cd skills/ascendc-stc-design
+
+# L0/L1用例生成示例
+python scripts/generate_test_cases.py <参数定义.yaml> <测试因子.yaml> <因子值.csv> <输出目录> --level <L0|L1> [选项]
+
+# 示例
 python scripts/generate_test_cases.py \
-    result/03_参数定义.yaml \
-    result/04_测试因子.yaml \
-    result/07_因子值.csv \
-    result/ \
+    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/03_参数定义.yaml \
+    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml \
+    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/07_因子值.csv \
+    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/ \
     --level L0 L1 \
     --target-count 500 \
     --seed 42
@@ -508,21 +546,21 @@ python scripts/generate_test_cases.py \
 
 ## 工具使用示例
 
-### 完整工作流程
+### 完整工作流程（推荐）
 
 #### 步骤1: 定义参数（03_参数定义.yaml）
-#### 参考官方文档和算子API说明
+参考官方文档和算子API说明，编写参数定义文件。
 
 #### 步骤2: 提取测试因子（自动化）
 python scripts/generate_test_factors.py \
-    result/03_参数定义.yaml \
-    result/04_测试因子.yaml
+  result/03_参数定义.yaml \
+  result/04_测试因子.yaml
 
 #### 步骤3: 生成隐式约束（自动化）
 python scripts/generate_implicit_constraints.py \
-    result/04_测试因子.yaml \
-    result/05_约束定义.yaml \
-    --verbose
+  result/04_测试因子.yaml \
+  result/05_约束定义.yaml \
+  --verbose
 
 #### 步骤4: 定义约束关系
 #### 参考 dependency-yaml-spec.md 文档，生成算子特定的约束
@@ -530,24 +568,27 @@ python scripts/generate_implicit_constraints.py \
 
 #### 步骤5: 生成求解配置（自动化）
 python scripts/generate_solver_config.py \
-    result/05_约束定义.yaml \
-    result/06_求解配置.yaml
+  result/05_约束定义.yaml \
+  result/06_求解配置.yaml
 
 #### 步骤6: 约束求解与测试因子值生成（自动化）
 python scripts/generate_factor_values.py \
-    result/06_求解配置.yaml \
-    result/05_约束定义.yaml \
-    result/04_测试因子.yaml \
-    result/07_因子值.csv \
-    --max-cases 10000
+  result/06_求解配置.yaml \
+  result/05_约束定义.yaml \
+  result/04_测试因子.yaml \
+  result/07_因子值.csv \
+  --max-cases 10000 \
+  --seed 42
 
 #### 步骤7: 测试用例生成（自动化）
-#### 批量生成（同时生成L0和L1）
+# 批量生成（同时生成L0和L1）**
+```bash
 python scripts/generate_test_cases.py \
-    result/03_参数定义.yaml \
-    result/04_测试因子.yaml \
-    result/07_因子值.csv \
-    result/ \
-    --level L0 L1 \
-    --target-count 500 \
-    --verbose \
+  result/03_参数定义.yaml \
+  result/04_测试因子.yaml \
+  result/07_因子值.csv \
+  result \
+  --level L0 L1 \
+  --target-count 500 \
+  --seed 42 \
+  --verbose
