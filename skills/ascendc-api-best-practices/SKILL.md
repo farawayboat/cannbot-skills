@@ -12,14 +12,14 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 | API 类别 | 涵盖 API | 核心文档 | 典型场景 |
 |---------|---------|---------|---------|
 | **算术运算** | Add, Sub, Mul, Div, Adds, Muls | [api-arithmetic.md](references/api-arithmetic.md) | Softmax, LayerNorm, 广播优化 |
-| **归约操作** | ReduceMax, ReduceSum | [api-reduce.md](references/api-reduce.md) | Softmax, LayerNorm, ReduceMean |
-| **数学函数** | Exp, Log, Sin, Cos | [api-math.md](references/api-math.md) | 激活函数（规划中） |
+| **归约操作** | ReduceMax, ReduceSum | [api-reduce.md](references/api-reduce.md), [api-reduce-pattern.md](references/api-reduce-pattern.md) | Softmax, LayerNorm, ReduceMean |
 | **数据搬运** | DataCopy, DataCopyPad | [api-datacopy.md](references/api-datacopy.md) | 非对齐处理、多维搬运 |
 | **Buffer 管理** | TBuf, TQue | [api-buffer.md](references/api-buffer.md) | Double Buffer、内存规划 |
 | **精度转换** | Cast | [api-precision.md](references/api-precision.md) | FP16/FP32 混合精度 |
 | **流水线同步** | EnQue, DeQue, SetFlag | [api-pipeline.md](references/api-pipeline.md) | 多级流水线、事件同步 |
-| **Vector 操作** | repeatTimes, mask | [api-vector.md](references/api-vector.md) | 向量化计算、掩码操作 |
+| **repeatTime 限制** | repeatTimes ≤ 255 | [api-repeat-limits.md](references/api-repeat-limits.md) | 分批处理 |
 | **API 限制** | - | [api-restrictions.md](references/api-restrictions.md) | 禁用 API、编译期限制 |
+| **Host Runtime** | aclrtSetDevice, aclrtGetDeviceResLimit | [api-host-runtime.md](references/api-host-runtime.md) | 设备初始化、核数获取 |
 
 ---
 
@@ -27,7 +27,7 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 
 | 使用场景 | 相关文档 | 关键技巧 |
 |---------|---------|---------|
-| **Softmax/LayerNorm** | [api-reduce.md](references/api-reduce.md), [api-arithmetic.md](references/api-arithmetic.md) | 标量操作、广播优化、Buffer 复用 |
+| **Softmax/LayerNorm** | [api-reduce.md](references/api-reduce.md), [api-reduce-pattern.md](references/api-reduce-pattern.md), [api-arithmetic.md](references/api-arithmetic.md) | 标量操作、广播优化、Buffer 复用 |
 | **逐行处理（AR 模板）** | [api-arithmetic.md](references/api-arithmetic.md) | Adds/Muls、节省 UB |
 | **多行广播（ARA 模板）** | [api-arithmetic.md](references/api-arithmetic.md) | BinaryRepeatParams.src1RepStride=0、分批处理 |
 | **非对齐数据** | [api-datacopy.md](references/api-datacopy.md) | DataCopyPad、32 字节对齐 |
@@ -41,3 +41,21 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 ## 快速参考
 
 完整的 API 参数速查表：[api-quickref.md](references/api-quickref.md)
+
+---
+
+## ⛔️ API 黑名单
+
+**禁止在生产代码中使用**：
+
+| API | 禁止原因 | 替代方案 | 文档 |
+|-----|---------|---------|------|
+| `GlobalTensor::SetValue()` | 效率极低 | `DataCopyPad` | [api-datacopy.md](references/api-datacopy.md) |
+| `GlobalTensor::GetValue()` | 效率极低 | `DataCopyPad` | [api-datacopy.md](references/api-datacopy.md) |
+| `DataCopy(GM↔UB)` | 无法处理非对齐 | `DataCopyPad` | [api-datacopy.md](references/api-datacopy.md) |
+
+**仅允许调试时使用**：
+```cpp
+// ✅ 调试：单点验证
+AscendC::printf("debug: xGm[0]=%f\n", xGm.GetValue(0));
+```

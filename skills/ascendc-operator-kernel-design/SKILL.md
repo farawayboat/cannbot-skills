@@ -9,7 +9,7 @@ description: Ascend C 算子设计知识库。提供算子分类体系、通用�
 
 | 类别 | 特征 | 典型算子 | 设计指南 |
 |------|------|---------|---------|
-| Reduction 归约类 | 沿轴归约，输出维度减少 | ReduceSum, Softmax, LayerNorm | ✅ [快速参考](references/reduction-ops-guide.md) / [完整方法论](references/reduction-ops-methodology.md) |
+| Reduction 归约类 | 沿轴归约，输出维度减少 | ReduceSum, Softmax, LayerNorm | ✅ [快速参考](references/reduction/guide.md) / [完整方法论](references/reduction/methodology.md) |
 | Elementwise 逐元素类 | 输入输出Shape相同，逐元素独立计算 | Sin, Cos, Abs | 📋 规划中 |
 | Broadcast 广播类 | 输入Shape不同，需广播对齐 | Add, Mul, Sub | 📋 规划中 |
 | Conversion 数据转换类 | 改变布局/形状，合并/拆分张量 | Transpose, Concat, Split | 📋 规划中 |

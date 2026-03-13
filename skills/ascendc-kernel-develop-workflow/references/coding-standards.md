@@ -1,55 +1,6 @@
-# Ascend C 编码规范详解
+# Ascend C 编码规范
 
-## 目录结构要求
-
-### ⚠️ 核心规则
-
-### 每个算子目录应包含
-
-- **`.asc` 文件**（必需）：完整的算子实现
-  - 使用 `class KernelXXX` 定义 kernel 类
-  - 使用 `__global__ __aicore__` 定义 kernel 入口函数
-  - 使用 `<<<>>>` 语法直接调用 kernel
-  - 使用 `AscendC::LocalMemAllocator<AscendC::Hardware::UB>` 简化内存管理
-  - 包含 Host 侧调用函数和 main 函数
-
-- **`CMakeLists.txt`**（必需）：标准化的 CMake 配置
-
-- **`README.md`**（必需）：算子文档
-
-- **`data_utils.h`**（可选，推荐）：数据读写工具函数
-
-- **`scripts/` 目录**（可选）：辅助脚本
-  - `gen_data.py`：生成测试数据
-  - `verify_result.py`：验证结果
-
-- **`input/` 目录**（可选）：测试输入数据文件
-
-- **`output/` 目录**（可选）：测试输出数据文件
-
-### 正确 vs 错误的目录结构
-
-✅ **正确**：
-```
-cannbot_generated/
-├── abs/
-│   ├── abs.asc
-│   ├── CMakeLists.txt
-│   ├── input/      # abs 算子的输入数据
-│   └── output/     # abs 算子的输出数据
-└── add/
-    ├── add.asc
-    └── input/      # add 算子的输入数据
-```
-
-❌ **错误**：
-```
-cannbot_generated/
-├── input/          # 错误！不能在根目录
-├── output/         # 错误！
-├── abs.asc         # 错误！文件不能在根目录
-└── CMakeLists.txt  # 错误！
-```
+> 本文档定义 Ascend C 算子开发的编码规范，是所有阶段的基础参考。
 
 ---
 
@@ -59,7 +10,7 @@ cannbot_generated/
 
 - 代码结构：Kernel 函数定义 → KernelCall 函数 → main 函数
 - **禁止使用前向声明**：Kernel 入口函数必须定义在调用之前
-- 遵循官方命名规范：`{功能}_custom`（如 `add_custom`、`sub_custom`）
+- 遵循官方命名规范：`{功能}_custom`（如 `reduce_custom`、`elementwise_custom`）
 - 理解双缓冲、事件同步等优化原理后自行实现
 
 ### 2. 硬件适配性法则 ⚠️
@@ -89,18 +40,90 @@ uint32_t tileLength = CalculateTileSize(ubSize);  // ✅
 
 **注意**：
 - `AscendC::GetBlockNum()` 在 **Kernel 代码内部**调用
-- `PlatformAscendCManager::GetCoreNum()` 在 **Host 侧**调用
+- `aclrtGetDeviceResLimit()` 在 **Host 侧**调用
+
+#### 2.3 动态核数计算 ⚠️ **强制要求**
+
+**核心规范**：
+1. Host 侧通过 `aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum)` 获取设备核数
+2. Host 侧根据数据量计算：`usedNumBlocks = min(totalRows, availableCoreNum)`
+3. Tiling 必须包含：`totalRows`, `rowsPerCore`, `rowsTail`, `usedCoreNum`
+4. Kernel 侧必须检查：`if (blockIdx >= usedCoreNum) return;`
+
+**关键接口**：
+```cpp
+// Host 侧
+uint32_t availableCoreNum = 8;
+aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum);
+uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : availableCoreNum;
+
+// Tiling 结构体
+struct CustomTiling {
+    uint32_t totalRows;       // 总行数
+    uint32_t rowsPerCore;     // 每核处理行数
+    uint32_t rowsTail;        // 尾核行数
+    uint32_t usedCoreNum;     // 实际使用核数
+};
+
+// Kernel 侧
+blockIdx = AscendC::GetBlockIdx();
+if (blockIdx >= tiling.usedCoreNum) return;  // 越界检查
+```
+
+**常见错误**：
+| 错误 | 正确做法 |
+|-----|---------|
+| `uint32_t numBlocks = 8;` | 动态获取：`aclrtGetDeviceResLimit()` |
+| 未检查 `blockIdx >= usedCoreNum` | 添加越界检查 |
+| 尾核未处理 `rowsTail` | 最后一个核处理余数 |
 
 ### 3. 遇问题处理流程
 
 - 第一步：调用 `/ascendc-precision-debug` 进行问题定位
 - 第二步：查阅本地文档和示例（Read、Grep、Glob）
 - 第三步：定位问题后修复，禁止简化代码或推翻重写
-- 第四步：完成功能即可
 
 ---
 
-## 常见开发错误
+## 命名规范
+
+| 类型 | 规范 | 示例 |
+|-----|------|------|
+| 类名 | 大驼峰 | `Kernel{Operator}{Branch}` |
+| 函数名 | 小驼峰 | `copyIn`, `compute` |
+| 变量名 | 下划线 | `row_idx`, `block_length` |
+| 常量 | 全大写 | `UB_SIZE`, `BLOCK_SIZE` |
+
+---
+
+## 代码结构
+
+```cpp
+// 1. Kernel 类定义
+class Kernel{Operator} {
+public:
+    __aicore__ inline void Process(GM_ADDR x, GM_ADDR y);
+private:
+    TPipe pipe;
+    TQue<TPosition::VECIN, 1> inQueueX;
+    TQue<TPosition::VECOUT, 1> outQueueY;
+};
+
+// 2. Kernel 入口函数（必须在调用之前定义）
+__global__ __aicore__ void {operator}_custom(GM_ADDR x, GM_ADDR y) {
+    Kernel{Operator} op;
+    op.Process(x, y);
+}
+
+// 3. Host 侧调用
+extern "C" void {operator}_custom_do(...) {
+    Kernel{Operator}<<<blockDim, l2ctrl>>>();
+}
+```
+
+---
+
+## 常见错误
 
 | 错误类型 | 根本原因 | 解决方法 |
 |---------|---------|---------|
@@ -108,37 +131,50 @@ uint32_t tileLength = CalculateTileSize(ubSize);  // ✅
 | 命名冲突 | 使用了标准库函数名 | 改用其他名称 |
 | 编译失败 | 不满足对齐要求 | 检查 32/64/512 字节对齐规范 |
 | 精度错误 | 数据类型不匹配 | 确认 API 支持的类型列表 |
-| **全局聚合错误** | **分段独立计算** | **设计多遍遍历方案** |
-| **硬件参数写死** | **使用固定值** | **动态获取硬件参数** |
+| 硬件参数写死 | 使用固定值 | 动态获取硬件参数 |
 
 ---
 
-## NPU 硬件特点
+## ⛔️ API 黑名单
 
-| 层次 | 名称 | 容量 | 带宽 | 用途 |
-|-----|------|------|------|------|
-| L3 | GM (Global Memory) | 大（GB级） | 低 | 存储输入输出数据 |
-| L2 | UB (Unified Buffer) | 中（MB级） | 高 | 计算时数据缓存 |
-| L1 | Local Memory | 小（KB级） | 极高 | 单核计算数据 |
+### 数据搬运 API
 
-### 关键要点
+**禁止使用 DataCopy 进行 GM ↔ UB 数据搬运**
 
-- **必须使用基础矢量 API**：`Add`、`Mul`、`Exp`、`ReduceSum`、`Div`、`Sub`、`Max` 等
-- **禁止使用高阶封装 API**：`Softmax`、`LayerNorm`、`BatchNorm` 等算子级封装
-- **必须实现 Tiling**：大数据必须分块处理
-- **必须实现双缓冲**：使用 Ping-Pong 缓冲区实现流水线并行
-- **必须实现事件同步**：使用 `SetFlag/WaitFlag` 控制依赖关系
+| API | 状态 | 原因 | 替代方案 |
+|-----|------|------|---------|
+| `DataCopy(GM, UB)` | ❌ **禁止** | 不支持非对齐数据，易导致隐蔽 bug | `DataCopyPad` |
+| `DataCopy(UB, GM)` | ❌ **禁止** | 不支持非对齐数据，易导致隐蔽 bug | `DataCopyPad` |
 
-### 全局聚合操作特殊处理
+**错误示例**：
+```cpp
+// ❌ 错误：当数据长度不是 32 字节的倍数时会出错
+AscendC::DataCopy(xLocal, xGm, dataLength);  // 危险！
+AscendC::DataCopy(yGm, yLocal, dataLength);   // 危险！
+```
 
-对于 `ReduceMax`、`ReduceSum`、`ReduceAny`、`ReduceAll` 等：
+**正确示例**：
+```cpp
+// ✅ 正确：统一使用 DataCopyPad
+AscendC::DataCopyPadParams padParams;
+AscendC::DataCopyPad(xLocal, xGm, 
+    {1, static_cast<uint16_t>(dataBytes), 0, 0}, padParams);
+AscendC::DataCopyPad(yGm, yLocal, 
+    {1, static_cast<uint16_t>(dataBytes), 0, 0});
+```
 
-| 操作类型 | ❌ 错误做法 | ✅ 正确做法 |
-|---------|-----------|-----------|
-| 每行全局聚合 | 分段独立计算 | 跨段计算全局结果 |
+**注意**：
+- `DataCopyPad` 可以正确处理对齐和非对齐数据
+- 生产环境强制使用 `DataCopyPad`，无例外
+- 仅在调试时可临时使用 `DataCopy`
 
-**判断标准**：公式中有 Σ 或 max/min 覆盖整行/整列
+---
 
-**解决方案**：设计多遍遍历
-1. 第一遍：计算全局聚合值（如 sum、max）
-2. 第二遍：使用全局聚合值进行归一化或其他计算
+## 禁止事项
+
+- ❌ **不要在 kernel 中使用 `std::` 命名空间函数**
+- ❌ **不要使用动态内存分配**（`new`/`malloc`）
+- ❌ **不要使用递归调用**
+- ❌ **不要使用未初始化的变量**
+- ❌ **不要使用高阶封装 API**（算子级封装，如归一化类算子）
+- ❌ **不要写死硬件参数**（核数、UB大小、TILE_LENGTH）

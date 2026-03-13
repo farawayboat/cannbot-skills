@@ -6,30 +6,56 @@
 
 ## 1. 编译期限制
 
-### 1.1 禁止使用 std::min/std::max
+### 1.1 禁止使用 std:: 计算函数
 
-**原因**：Kernel 侧不推荐依赖 `<algorithm>` 头文件
+**原因**：Kernel 侧不支持 C++ 标准库，必须使用 Ascend C 提供的专用 API
 
-**触发场景**：计算 Buffer 大小、阈值等
+**触发场景**：所有数学计算、比较操作
+
+**禁止列表**：
+
+| std:: 函数 | ❌ 错误用法 | ✅ Ascend C 替代 | 说明 |
+|-----------|----------|----------------|------|
+| `std::abs` | `std::abs(x)` | `AscendC::Abs(dst, src, count)` | 绝对值 |
+| `std::min/max` | `std::min(a, b)` | `(a < b) ? a : b` 或 `AscendC::Min/Max` | 最小/最大值 |
+| `std::sqrt` | `std::sqrt(x)` | `AscendC::Sqrt(dst, src, count)` | 平方根 |
+| `std::pow` | `std::pow(x, y)` | `AscendC::Power(dst, src, count)` | 幂运算 |
+| `std::exp` | `std::exp(x)` | `AscendC::Exp(dst, src, count)` | 指数 |
+| `std::log/log2/log10` | `std::log(x)` | `AscendC::Log/Log2/Log10(dst, src, count)` | 对数 |
+| `std::sin/cos/tan` | `std::sin(x)` | `AscendC::Sin/Cos/Tan(dst, src, count)` | 三角函数 |
+| `std::floor/ceil/round` | `std::floor(x)` | `AscendC::Floor/Ceil/Round(dst, src, count)` | 取整 |
+| `std::isnan/isinf` | `std::isnan(x)` | 手动检查 | 特殊值判断 |
 
 **错误示例**：
 ```cpp
 #include <algorithm>
+#include <cmath>
 
-uint32_t result = std::min(a, b);  // ❌ 编译错误或性能问题
-uint32_t result = std::max(a, b);
+uint32_t result = std::min(a, b);  // ❌ 编译错误
+float val = std::sqrt(x);          // ❌ 编译错误
+float val = std::exp(x);           // ❌ 编译错误
 ```
 
-**正确替代**：使用三元操作符
+**正确替代**：
 ```cpp
+// min/max：使用三元操作符
 uint32_t result = (a < b) ? a : b;  // ✅ min
 uint32_t result = (a > b) ? a : b;  // ✅ max
 
-// 示例：计算阈值
-uint32_t threshold = availableUB / (4 * typeSize);
-threshold = (threshold < 12000u) ? threshold : 12000u;  // ✅
-threshold = (threshold > 1u) ? threshold : 1u;          // ✅
+// 或使用 Ascend C API（批量操作）
+AscendC::LocalTensor<T> minLocal = minBuf.Get<T>();
+AscendC::LocalTensor<T> srcLocal = srcBuf.Get<T>();
+AscendC::Min<T>(minLocal, srcLocal, src2Local, count);  // ✅ 批量最小值
+
+// sqrt/exp/log 等：使用 Ascend C API
+AscendC::LocalTensor<T> dstLocal = dstBuf.Get<T>();
+AscendC::LocalTensor<T> srcLocal = srcBuf.Get<T>();
+AscendC::Sqrt<T>(dstLocal, srcLocal, count);  // ✅ 平方根
+AscendC::Exp<T>(dstLocal, srcLocal, count);   // ✅ 指数
+AscendC::Log<T>(dstLocal, srcLocal, count);   // ✅ 对数
 ```
+
+**⚠️ 重要**：所有数学计算都必须使用 Ascend C API，不能混用 std:: 函数！
 
 ### 1.2 禁止动态内存分配
 
@@ -75,53 +101,16 @@ pipe.InitBuffer(inQueue, 2, SIZE);    // ✅ UB 静态分配（Kernel 侧）
 
 ---
 
-## 2. API 调用限制
+## 2. API 使用限制索引
 
-### 2.1 Reduce API：dst ≠ tmpBuffer
+以下限制在各专题文档中详细说明：
 
-**规则**：ReduceMax/ReduceSum 的 dst 和 tmpBuffer 必须是不同的 buffer
-
-**触发场景**：任何归约操作
-
-**错误示例**：
-```cpp
-// ❌ dst == tmpBuffer，编译或运行错误
-ReduceMax<T>(buf, src, buf, count, false);
-ReduceSum<T, true>(buf, src, buf, count);
-```
-
-**正确用法**：
-```cpp
-// ✅ dst 和 tmp 是不同 buffer
-LocalTensor<T> dstLocal = dstBuf.Get<T>();
-LocalTensor<T> tmpLocal = tmpBuf.Get<T>();
-ReduceMax<T>(dstLocal, src, tmpLocal, count, false);
-```
-
-**推荐 Buffer 配置**：
-```cpp
-uint32_t scalarBufSize = 32;           // dst：存储 1 个标量
-uint32_t tmpBufSize = ComputeTmpBufSize(...);  // tmp：临时 buffer
-
-pipe.InitBuffer(scalarBuf, scalarBufSize);
-pipe.InitBuffer(tmpBuf, tmpBufSize);
-```
-
-### 2.2 禁止使用低阶 Reduce API
-
-**禁止列表**：
-- `WholeReduce*`
-- `BlockReduce*`
-- `PairReduce*`
-- `RepeatReduce*`
-
-**替代方案**：使用高阶 Reduce API
-
-| 场景 | 推荐接口 | 说明 |
-|-----|---------|------|
-| 逐行处理 | `ReduceMax<T>(dst, src, tmp, count)` | Level 2，无对齐要求 |
-| 逐行求和 | `ReduceSum<T, true>(dst, src, tmp, count)` | Level 2，isSetMask=true |
-| 跨行批量 | `ReduceMax<T, Pattern::AR>(dst, src, tmp, shape, isInit)` | Pattern 接口，需 32 字节对齐 |
+| 限制类型 | 详细文档 | 核心要点 |
+|---------|---------|---------|
+| **GM 数据搬运** | [api-datacopy.md](api-datacopy.md) | 禁用 SetValue/GetValue，强制 DataCopyPad |
+| **Reduce API** | [api-reduce.md](api-reduce.md) | dst ≠ tmpBuffer，禁用低阶 API |
+| **repeatTime 限制** | [api-repeat-limits.md](api-repeat-limits.md) | uint8_t 最大 255，需分批处理 |
+| **流水线同步** | [api-pipeline.md](api-pipeline.md) | MTE/Vector 必须用 EnQue/DeQue 同步 |
 
 ---
 
@@ -161,17 +150,20 @@ float val = 1.0 / sumVal;  // 若 T 是 half，精度损失
 
 遇到编译错误时，检查：
 
-- [ ] 是否使用了 `std::min/std::max` → 改用三元操作符
+- [ ] 是否使用了 **任何 std:: 计算函数**（min/max/abs/sqrt/exp/log等）→ 改用 Ascend C API 或基础操作
 - [ ] 是否使用了动态内存（`std::vector`, `new`）→ 改用静态分配
 - [ ] Host 侧是否包含了 `kernel_operator.h` → 移除该包含
 - [ ] Reduce API 的 dst 和 tmp 是否是同一 buffer → 使用不同 buffer
 - [ ] 是否使用了 WholeReduce 等低阶 API → 改用高阶 Reduce API
 - [ ] 是否使用了 `const` 而非 `constexpr` → 改用 `constexpr`
+- [ ] 是否使用了不存在的类型（如 `TensorShape`）→ 查阅正确 API
 
 ---
 
 ## 5. 相关文档
 
-- [api-scalar-operations.md](api-scalar-operations.md)：Adds/Muls 优化
+- [api-datacopy.md](api-datacopy.md)：DataCopyPad 使用规范
 - [api-reduce.md](api-reduce.md)：Reduce API 详细用法
+- [api-repeat-limits.md](api-repeat-limits.md)：repeatTime 限制与处理
 - [api-buffer.md](api-buffer.md)：Buffer 管理最佳实践
+- [api-precision.md](api-precision.md)：精度转换规范

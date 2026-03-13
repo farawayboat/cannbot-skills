@@ -26,12 +26,29 @@
 
 ## 零、API 使用规范
 
-> **快速参考**: [reduction-ops-guide.md](reduction-ops-guide.md)
+> **快速参考**: [guide.md](guide.md)
 
 ### ⛔️ 禁止使用的 API
 
 ```cpp
 WholeReduce*  /  BlockReduce*  /  PairReduce*  /  RepeatReduce*
+```
+
+### ⛔️ 数据搬运 API 黑名单
+
+| API | 禁止场景 | 原因 |
+|-----|---------|------|
+| `DataCopy` | **GM ↔ UB 数据搬运** | 不支持非对齐数据，易导致隐蔽 bug |
+| `GlobalTensor::SetValue` | 生产代码 | 效率极低，仅调试可用 |
+| `GlobalTensor::GetValue` | 生产代码 | 效率极低，仅调试可用 |
+
+### ✅ 强制使用的 API
+
+```cpp
+// 数据搬运：统一使用 DataCopyPad
+AscendC::DataCopyPadParams padParams;
+AscendC::DataCopyPad(dstLocal, srcGm, 
+    {1, static_cast<uint16_t>(dataBytes), 0, 0}, padParams);
 ```
 
 ### ✅ 推荐使用的 API
@@ -235,10 +252,10 @@ AscendC::ReduceMax<float, AscendC::Pattern::Reduce::RA>(dst, xLocal, tmpLocal, s
 
 | 分支名称 | 适用场景 | 难度 | 详细文档 |
 |---------|---------|------|---------|
-| **AR-全载** | A0=1, R ≤ threshold | ★★ | [reduction-ops-ar-fullload.md](reduction-ops-ar-fullload.md) |
-| **AR-Col-Split** | A0=1, R > threshold | ★★★ | [reduction-ops-ar-colsplit.md](reduction-ops-ar-colsplit.md) |
-| **ARA-全载** | A0>1, R ≤ R_max | ★★★ | [reduction-ops-ara-fullload.md](reduction-ops-ara-fullload.md) |
-| **ARA-Row-Split** | A0>1, R > R_max | ★★★★ | [reduction-ops-ara-rowsplit.md](reduction-ops-ara-rowsplit.md) |
+| **AR-全载** | A0=1, R ≤ threshold | ★★ | [ar-fullload.md](ar-fullload.md) |
+| **AR-Col-Split** | A0=1, R > threshold | ★★★ | [ar-colsplit.md](ar-colsplit.md) |
+| **ARA-全载** | A0>1, R ≤ R_max | ★★★ | [ara-fullload.md](ara-fullload.md) |
+| **ARA-Row-Split** | A0>1, R > R_max | ★★★★ | [ara-rowsplit.md](ara-rowsplit.md) |
 
 ### 2.2 Tiling 参数计算原则
 

@@ -329,10 +329,136 @@ __aicore__ inline void ComputeFp16()
 
 ---
 
+## 陷阱9：输出全为 0 ⭐⭐⭐
+
+### 症状
+- 输出数据全部为 0
+- 部分数据为 0，其余正常
+- 预期有值但实际为 0
+
+### 原因1：DataCopy 搬运非 32 字节对齐数据
+
+**问题场景**：
+- `DataCopy(dst, src, count)` 要求 `count * sizeof(T)` 必须是 32 字节对齐
+- 不对齐时，数据搬运失败或搬运错误，导致输出为 0
+
+**错误示例**：
+```cpp
+// ❌ 错误：rowsThisCore=2, 搬运 8 字节（非 32 字节对齐）
+AscendC::DataCopy(indicesGm, indicesLocal, rowsThisCore);  // 2 * 4 = 8 字节
+// 结果：输出全为 0
+```
+
+**正确做法**：
+```cpp
+// ✅ 方案1：使用 DataCopyPad（推荐）
+AscendC::DataCopyExtParams copyParams;
+copyParams.blockCount = 1;
+copyParams.blockLen = rowsThisCore * sizeof(int32_t);
+copyParams.srcStride = 0;
+copyParams.dstStride = 0;
+AscendC::DataCopyPad(indicesGm, indicesLocal, copyParams);
+
+// ✅ 方案2：填充到 32 字节对齐
+uint32_t alignedCount = ((count * sizeof(T) + 31) / 32) * 32 / sizeof(T);
+AscendC::DataCopy(dstGm, srcLocal, alignedCount);
+```
+
+**对齐判断**：
+```cpp
+uint32_t dataBytes = count * sizeof(T);
+bool isAligned = (dataBytes % 32 == 0);
+
+if (!isAligned) {
+    // ⚠️ 必须使用 DataCopyPad
+}
+```
+
+**常见对齐要求**：
+| 数据类型 | sizeof(T) | 32 字节对齐元素数 |
+|---------|-----------|------------------|
+| FP16 | 2 字节 | 16, 32, 48, ... |
+| FP32 | 4 字节 | 8, 16, 24, ... |
+| INT32 | 4 字节 | 8, 16, 24, ... |
+| INT8 | 1 字节 | 32, 64, 96, ... |
+
+### 原因2：GlobalTensor.SetValue 使用不当
+
+**问题场景**：
+- `GlobalTensor.SetValue` 在某些场景下不生效或行为不符合预期
+- 官方建议：优先使用 LocalTensor + DataCopy
+
+**错误示例**：
+```cpp
+// ❌ 错误：直接在 GlobalTensor 上 SetValue
+AscendC::GlobalTensor<int32_t> outGm;
+outGm.SetValue(0, 10);  // 可能写入失败 → 输出为 0
+```
+
+**正确做法**：
+```cpp
+// ✅ 推荐：LocalTensor → DataCopy → GlobalTensor
+AscendC::LocalTensor<int32_t> tmpLocal = tmpBuf.Get<int32_t>();
+tmpLocal.SetValue(0, value);  // 在 LocalTensor 上操作
+
+AscendC::DataCopyExtParams copyParams;
+copyParams.blockCount = 1;
+copyParams.blockLen = sizeof(int32_t);
+AscendC::DataCopyPad(dstGm, tmpLocal, copyParams);
+```
+
+**最佳实践**：
+- ⚠️ **GlobalTensor 主要用于 DataCopy 的源/目标**，不推荐直接 SetValue
+- ✅ **在 LocalTensor 上操作**，再通过 DataCopy 搬运到 GlobalTensor
+
+### 诊断流程
+
+```
+输出全为 0？
+│
+├─ 检查数据搬运
+│   ├─ 是否使用 DataCopy？
+│   │   └─ 是 → 检查是否 32 字节对齐
+│   │       └─ 非对齐 → 改用 DataCopyPad
+│   │
+│   └─ 是否使用 DataCopyPad？
+│       └─ 是 → 检查 copyParams 配置
+│
+└─ 检查 GlobalTensor 操作
+    ├─ 是否使用 SetValue？
+    │   └─ 是 → 改用 LocalTensor + DataCopy
+    │
+    └─ 是否正确初始化？
+        └─ 否 → 检查 Buffer 分配和入队/出队
+```
+
+### 实战案例：ArgMax 多核切分
+
+**问题**：8 核测试通过，40 核测试失败（输出全为 0）
+
+**原因**：
+- 8 核：每核处理 8 行 → 输出 32 字节（8×4）→ 对齐 ✅
+- 40 核：每核处理 2 行 → 输出 8 字节（2×4）→ 非对齐 ❌
+
+**修复**：
+```cpp
+// 修复前
+AscendC::DataCopy(indicesGm, indicesLocal, rowsThisCore);
+
+// 修复后
+AscendC::DataCopyExtParams copyParams;
+copyParams.blockCount = 1;
+copyParams.blockLen = rowsThisCore * sizeof(int32_t);
+AscendC::DataCopyPad(indicesGm, indicesLocal, copyParams);
+```
+
+---
+
 ## 陷阱排查清单
 
 当遇到精度问题时，按顺序检查：
 
+- [ ] **输出是否全为 0？**（检查 DataCopy 对齐 / GlobalTensor.SetValue）⭐⭐⭐
 - [ ] 是否使用了 Cast API？（检查 RoundMode 是否正确） ⭐
 - [ ] 是否使用了 FP16 累加器？（改用 FP32）
 - [ ] 是否有 exp/log 操作？（检查溢出）

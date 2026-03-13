@@ -1,132 +1,273 @@
-# 阶段二：算子实现
+# Phase 2: 算子实现
 
-## 1. 创建算子目录结构
+## 核心原则 ⚠️ **第一眼必须看到**
 
-**重要规则**：
-- 所有文件**必须**放在具体算子目录 `ops/{算子名}/` 下
-- 禁止在 `ops/` 根目录直接创建任何文件或目录
-- 测试数据目录（`input/`、`output/`）必须放在算子目录内
+### ⚠️ 关键说明：使用 Task 工具调度通用 Agent
 
-**标准目录结构**：
+**只有主 Agent 才能调用 task() 工具，通用 Agent（通用 Agent）没有这个权限。**
+
+### 流程说明
+
+通用 Agent（实现者）**独立完成**步骤 0-8（包括审视代码），返回后主 Agent 启动另一个通用 Agent 进行验收审查。
+
+### 验收失败处理
+
+- **评分 >= 8.5 + 测试通过**：✅ 通过
+- **评分 < 8.5 或测试失败**：启动【新通用 Agent】修复
+  - 新 Agent 必须先阅读设计文档
+  - 针对具体问题修复代码
+  - 编译测试验证
+
+---
+
+### 职责分离
+
 ```
-ops/
-├── abs/                      # abs 算子目录
-│   ├── abs.asc               # 算子实现（必需）
-│   ├── CMakeLists.txt        # 构建配置（必需）
-│   ├── README.md             # 算子文档（必需）
-│   ├── data_utils.h          # 数据工具（可选，推荐）
-│   ├── scripts/              # 辅助脚本（可选）
-│   │   ├── gen_data.py
-│   │   └── verify_result.py
-│   ├── input/                # 测试输入数据（在算子目录内）
-│   └── output/               # 测试输出数据（在算子目录内）
-└── add/                      # add 算子目录
-    ├── add.asc
-    └── ...
+主 Agent（调度者）
+   │
+   ├─ Task 工具调度 → 通用 Agent（实现者+审视代码）
+   │                    └─ 步骤 0-8: 实现+审视代码+编译+测试 → 返回报告
+   │
+   ├─ Task 工具调度 → 通用 Agent（验收者）← 独立调用
+   │                    └─ 审查代码 + 复跑测试 → 返回验收报告（评分）
+   │
+   └─ 根据评分决定：
+        ├─ 评分 >= 8.5 + 测试通过：✅ 通过
+        └─ 评分 < 8.5 或测试失败：启动【新通用 Agent】修复
+                                 └─ 遵循设计文档，针对问题修复
+                                 └─ 步骤 0-8 + 编译测试
 ```
 
-## 2. CMakeLists.txt 配置
+| 角色 | 职责 | 工具权限 |
+|-----|------|---------|
+| **主 Agent** | 调度通用 Agent（实现+验收）<br>验收失败时启动新 Agent 修复<br>根据评分决定后续操作 | ✅ **有 task() 权限** |
+| **通用 Agent(实现者)** | 代码实现（步骤 0-5）<br>**审视代码（步骤 6）** ⚠️ 必须执行<br>编译测试（步骤 7-8）<br>返回完整报告 | ❌ **无 task() 权限** |
+| **通用 Agent(验收者)** | 代码审查<br>复跑测试验证<br>返回评分报告 | ❌ **无 task() 权限** |
+| **新通用 Agent** | 根据审查问题修复代码<br>遵循设计文档实现<br>编译测试验证 | ❌ **无 task() 权限** |
 
-**确定 `--npu-arch` 值**：
+---
+
+## 流程图
+
+```
+主 Agent
+   │
+   ├─ 1. 决定分支优先级
+   │   └─ 根据设计文档确定分支顺序（简单 → 复杂）
+   │
+   ├─ 2. Task 工具调度 通用 Agent（实现者+自审）
+   │    └─ 步骤 0-5: 读取环境、设计文档、实现代码
+   │    └─ 步骤 6: 审视代码 ⚠️ 必须执行
+   │    └─ 步骤 7: 编译验证
+   │    └─ 步骤 8: 测试验证（3 个基础用例）
+   │    └─ 步骤 9: 返回完整报告
+   │
+   ├─ 3. Task 工具调度 通用 Agent（验收者）← 独立调用
+   │    └─ 代码审查
+   │    └─ 复跑通用 Agent(实现者) 的测试用例
+   │    └─ 返回验收报告（评分）
+   │
+   ├─ 4. 检查验收结果
+   │   ├─ 评分 >= 8.5 + 测试通过 → ✅ 通过
+   │   └─ 评分 < 8.5 或测试失败 → 启动【新通用 Agent】修复
+   │                           └─ 读取设计文档 + 理解问题
+   │                           └─ 针对问题修复代码
+   │                           └─ 编译 + 测试验证
+   │                           └─ 循环步骤 3-4（最多 3 次）
+   │
+   └─ 5. 重复步骤 2-4 直到所有分支完成
+```
+
+**关键点**：
+- **通用 Agent A 审视代码**：步骤 6 由 通用 Agent A 自己完成 ⚠️ 必须执行
+- **通用 Agent B 验收**：主 Agent 调度独立的 通用 Agent B 进行最终验收
+- **复跑测试**：通用 Agent B 需要复跑 通用 Agent A 的测试用例验证结果
+- **新 通用 Agent 修复**：验收失败时，启动全新的 通用 Agent，遵循设计文档针对问题修复
+
+---
+
+## 步骤 6：审视代码 ⚠️ **通用 Agent A 必须执行**
+
+> 审视代码是 通用 Agent A 在实现代码后、编译验证前的**强制步骤**，目的是提前发现并修复代码问题，避免编译失败或运行时错误。
+
+### 6.1 审视内容清单
+
+| 序号 | 审视项 | 检查要点 | 参考文档 |
+|-----|--------|---------|---------|
+| 1 | **Tiling 计算位置** | Tiling 参数必须在 Host 侧计算，不能在 Kernel 中动态计算 | code-review-checklist.md |
+| 2 | **CMakeLists.txt 配置** | find_package(ASC)、add_executable、链接库、npu-arch | code-review-checklist.md |
+| 3 | **API 使用正确性** | API 参数类型、返回值、对齐要求 | ascendc-api-best-practices |
+| 4 | **数据类型匹配** | FP32/FP16 类型一致性、Cast 转换 | 设计文档 |
+| 5 | **Buffer 大小** | UB 容量检查、tmpBuf 大小计算 | 设计文档 |
+| 6 | **编码规范** | 命名规范、注释、代码风格 | coding-standards.md |
+
+### 6.2 审视执行步骤
+
 ```bash
-npu-smi info  # 查看 NPU 型号（如 910B3）
+# 1. 检查 Tiling 计算位置
+grep -n "Compute.*Tiling" *.h  # 确认 Tiling 在 common.h 中计算
+
+# 2. 检查 CMakeLists.txt
+cat CMakeLists.txt | grep -E "find_package|add_executable|target_link"
+
+# 3. 检查 API 使用
+# - ReduceMax/ReduceSum 参数是否正确
+# - Exp/Sub/Div count 参数是否匹配
+# - Cast RoundMode 是否正确
+
+# 4. 检查数据类型
+# - FP16 输入是否使用 FP32 中间计算
+# - Cast 转换方向是否正确
+
+# 5. 运行验证脚本（如有）
+python verify_cmake_config.py CMakeLists.txt
 ```
 
-| NPU 型号 | `--npu-arch` |
-|---------|-------------|
-| Atlas A3 系列 (910B3) | `dav-2201` |
-| Atlas A2 系列 | `dav-2201` |
-| Atlas 推理系列 | `dav-2002` |
-| Atlas 训练系列 (910A) | `dav-1001` |
+### 6.3 审视输出
 
-**CMakeLists.txt 模板**：
-```cmake
-target_compile_options(operator_name PRIVATE
-    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
+审视完成后，通用 Agent A 应输出：
+
+```python
+{
+    "审视阶段": "步骤6：审视代码",
+    "审视结果": {
+        "Tiling计算位置": "✅ 正确 - 在 common.h 中计算",
+        "CMake配置": "✅ 正确",
+        "API使用": "✅ 正确",
+        "数据类型": "✅ 正确",
+        "Buffer大小": "✅ 正确"
+    },
+    "发现问题": [],
+    "修复动作": [],
+    "状态": "审视通过，可进入编译阶段"
+}
+```
+
+### 6.4 审视未通过处理
+
+- **发现问题**：记录问题 → 修复代码 → 重新审视 → 直至通过
+- **审视通过后**：进入步骤 7（编译验证）
+
+---
+
+## 核心规则 ⚠️ **强制**
+
+| 规则 | 强制 | 禁止 |
+|-----|------|------|
+| **职责分离** | ✅ 主 Agent 调度 通用 Agent A 和 B | ❌ 主 Agent 实现代码 |
+| **通用 Agent A 审视代码** | ✅ 步骤 6 审视代码必须执行 | ❌ 跳过步骤6直接编译 |
+| **通用 Agent B 验收** | ✅ 主 Agent 调度独立 通用 Agent B 验收 | ❌ 通用 Agent A 内部完成验收 |
+| **复跑测试** | ✅ 通用 Agent B 必须复跑测试用例 | ❌ 只看报告不验证 |
+| **新 通用 Agent 修复** | ✅ 验收失败时，启动新 通用 Agent 遵循设计文档修复 | ❌ 恢复旧 通用 Agent 上下文 |
+| **修复规范** | ✅ 新 通用 Agent 先读设计文档，针对问题修复 | ❌ 盲目修改、跳过设计文档 |
+| **实际验证** | ✅ 主 Agent 实际检查文件和命令 | ❌ 相信报告不验证 |
+| **代码质量** | ✅ 验收评分 >= 8.5 + 测试通过 | ❌ 评分 < 8.5 或测试失败就继续 |
+
+---
+
+## ⚠️ 常见错误
+
+### ❌ 错误示例 1：通用 Agent A 不审视代码
+
+```python
+# ❌ 错误：通用 Agent A 跳过步骤 6 审视代码
+# 问题：代码质量问题未提前发现，编译失败率高
+
+impl_result = task(
+    description="实现代码",
+    prompt="实现步骤 0-5 → 直接编译测试 → 返回"
 )
+# 缺少步骤6审视代码
 ```
 
-## 3. 核心实现要点
+### ❌ 错误示例 2：通用 Agent B 不复跑测试
 
-### 代码结构原则
-```cpp
-// 1. Kernel 类定义
-class KernelAdd {
-public:
-    __aicore__ inline void Process(GM_ADDR x, GM_ADDR y, GM_ADDR z, ...);
-private:
-    Tensor ub_x, ub_y, ub_z;
-    pipe_<TPosition::VECOUT, TPosition::GM, 1> pipe;
-};
+```python
+# ❌ 错误：通用 Agent B 只看报告不复跑测试
+# 问题：无法验证测试结果真实性
 
-// 2. Kernel 入口函数（必须在调用之前定义）
-__global__ __aicore__ void add_custom(GM_ADDR x, GM_ADDR y, GM_ADDR z, ...) {
-    KernelAdd op;
-    op.Process(x, y, z, ...);
-}
-
-// 3. Host 侧调用
-extern "C" void add_custom_do(...) {
-    KernelAdd<<<blockDim, l2ctrl>>>();  // 直接调用语法
-}
+review_result = task(
+    description="代码审查",
+    prompt="审查代码质量 → 给出评分"
+)
+# 没有复跑测试用例验证
 ```
 
-**禁止使用前向声明**：Kernel 入口函数必须定义在调用之前
+### ✅ 正确做法：审视代码 + 验收复跑 + 新 通用 Agent 修复
 
-### 硬件适配性法则
+```python
+# ✅ 正确：通用 Agent A 审视代码 + 通用 Agent B 复跑验收 + 新 通用 Agent 修复
 
-| 项目 | 错误做法 | 正确做法 |
-|-----|---------|---------|
-| 核数获取 | `uint32_t blockDim = 8;` | `uint32_t blockDim = AscendC::GetBlockNum();` (Kernel内) |
-| UB大小 | 写死固定值 | 动态获取 UB 容量计算 TILE_LENGTH |
-| Tiling | 固定分块大小 | 基于 `ubSize` 动态计算 |
+# 步骤 1: 通用 Agent A 完成所有步骤（0-8）
+impl_result = task(
+    description="实现代码",
+    prompt="实现步骤 0-8（实现+审视代码+编译+测试）→ 返回完整报告"
+)
 
-详见 [coding-standards.md](coding-standards.md#硬件适配性法则-) 的硬件适配性部分
+# 步骤 2: 通用 Agent B 验收（审查+复跑测试）
+review_result = task(
+    description="代码验收",
+    prompt="审查代码质量 + 复跑测试用例验证结果 → 返回验收报告"
+)
 
-### NPU 性能优化
+# 步骤 3: 根据评分决定后续
+if review_result['总分'] >= 8.5 and review_result['测试通过']:
+    # 验收通过
+    pass
+else:
+    # 验收失败：启动【新 通用 Agent】修复（不恢复旧 通用 Agent）
+    impl_result = task(
+        description="修复代码",
+        prompt=f"""
+你是一位 Ascend C 算子开发专家。请根据验收反馈修复代码。
 
-| 技术 | 何时使用 | 参考示例 |
-|-----|---------|---------|
-| 基础矢量 API | 所有计算场景（禁止高阶API） | `Add`, `Mul`, `Exp`, `ReduceSum` 等 |
-| Tiling | 数据量 > UB 容量 | [examples.md](examples.md) |
-| 双缓冲 | 需要隐藏传输延迟 | [examples.md](examples.md) |
-| 流水线并行 | 高性能场景 | [examples.md](examples.md) |
-| 事件同步 | 有依赖关系的操作 | `SetFlag/WaitFlag` |
+**⚠️ 重要**：
+- 先阅读设计文档：cannbot_generated/{算子名}/docs/design.md
+- 针对具体问题进行修复，不要盲目修改
 
-## 4. 精度意识编码规范
+**验收评分**：{review_result['总分']}/10
 
-**强制要求**：
-- 关键中间变量使用 FP32：`float sum_fp32 = 0.0f;`
-- 数值敏感操作添加注释：`// 精度敏感：先减 max 避免溢出`
+**必须修改的问题**：
+{review_result.get('问题列表', '无')}
 
-**示例**：
-```cpp
-// 错误：FP16 累加会损失精度
-half sum = 0;
-for (int i = 0; i < n; i++) {
-    sum += input[i];  // 精度损失累积
-}
+**任务**：
+1. 步骤 0: 读取环境报告
+2. 步骤 1: 读取设计文档
+3. 针对问题修改代码
+4. 步骤 7: 编译验证
+5. 步骤 8: 测试验证
 
-// 正确：使用 FP32 累加器
-float sum_fp32 = 0.0f;  // 精度敏感：累加操作使用 FP32
-for (int i = 0; i < n; i++) {
-    sum_fp32 += static_cast<float>(input[i]);
-}
+**返回内容**：
+1. 修改说明
+2. 编译结果
+3. 测试结果
+"""
+    )
 ```
 
-## 5. 实现建议
+---
 
-- 使用 `AscendC::LocalMemAllocator<AscendC::Hardware::UB>` 进行内存管理
-- 采用 `<<<>>>` 语法直接调用 kernel
-- **一次只实现一个函数，立即验证编译**
+## 详细文档导航
 
-## 检查清单
+| 需要了解... | 查看文档 | 关键内容 |
+|-----------|---------|---------|
+| **主 Agent 如何调度?** | [phase2-detailed-guide.md](phase2-detailed-guide.md) | Task 工具调用示例<br>新 通用 Agent 修复流程<br>循环审查-修复流程 |
+| **通用 Agent 如何实现?** | [phase2-detailed-guide.md](phase2-detailed-guide.md) | 步骤 0-9 详细说明<br>返回内容格式 |
+| **准出检查清单?** | [phase2-detailed-guide.md](phase2-detailed-guide.md) | 主 Agent 验证项<br>完整性检查项 |
+| **通用 Agent Prompt 模板?** | [../templates/branch-implementation-prompt.md](../templates/branch-implementation-prompt.md) | 步骤 0-9 模板<br>返回内容格式 |
 
-- [ ] 已创建算子目录和文件
-- [ ] Kernel 函数定义在调用之前
-- [ ] 硬件参数动态获取（未写死）
-- [ ] 使用基础矢量 API（禁止 Softmax/LayerNorm 等高阶封装）
-- [ ] 全局聚合操作正确实现
-- [ ] 关键中间变量使用 FP32
-- [ ] 数值敏感操作已添加注释
-- [ ] 逐函数实现并验证编译
+> **⚠️ 使用原则**：主文档提供概览，详细文档提供具体实现。按需加载。
+
+---
+
+## 准出条件
+
+| 检查项 | 要求 | 验证方法 |
+|-------|------|---------|
+| **通用 Agent A 审视代码** | ✅ 步骤 6 由 通用 Agent A 完成 | 检查报告中审视代码结果 |
+| **通用 Agent B 验收** | ✅ 主 Agent 调用独立的 通用 Agent B | 检查验收报告来源 |
+| **复跑测试** | ✅ 通用 Agent B 复跑测试用例 | 检查复跑的测试结果 |
+| **验收评分** | ✅ >= 8.5 | 检查评分字段 |
+| **测试通过** | ✅ 3 个基础用例通过 | 检查测试报告 |
+| **新 通用 Agent 修复** | ✅ 验收失败时启动新 通用 Agent | 检查是否为新 task |
+| **实际验证** | ✅ 主 Agent 实际检查 | 执行验证命令 |
