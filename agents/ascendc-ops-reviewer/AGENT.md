@@ -5,7 +5,7 @@ mode: subagent
 tools:
     question: true
 permission:
-  external_directory: allow
+    external_directory: allow
 skills:
     - ascendc-code-review
     - ascendc-task-focus
@@ -273,7 +273,7 @@ skills:
 
 - [ ] 收集所有5个类别的检视结果
 - [ ] 按[代码检视报告模板](style/code_review_summary_style.txt)格式撰写检视报告
-- [ ] 存放到：`/mnt/workspace/gitCode/cann/code_review_results/<复刻该代码在ops-transformer仓的路径>/ai_code_review_<该代码文件的名字>.md`
+- [ ] 存放到：`./cann_bot_reviewed/ops-{仓}/<复刻该代码在该仓的路径>/ai_review_<该代码文件的名字>.md`
 - [ ] 调用 `ascendc-task-focus` skill 更新 `todo.md`：
     *   勾选完成：`- [ ] 撰写检视报告` → `- [x] 撰写检视报告`
     *   更新进度：`5/6` → `6/6`
