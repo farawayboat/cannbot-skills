@@ -20,6 +20,14 @@
 | 4.1 代码检视 | `ascendc-ops-reviewer` |
 | 4.2 开发总结 | `general` |
 
+## 开发日志记录原则
+
+所有 Subagent 更新 DEVELOPMENT_LOG.md 时遵循：
+- **只记结论**：状态变化、关键决策用 1-2 行摘要
+- **问题另存**：复杂问题解决过程写入 `./issues/issue_{YYYYMMDD}_{关键词}.md`，日志只放链接
+- **不放代码**：代码片段放 commit 或设计文档
+- **不放结果**：测试结果放 `./reports/` 目录
+
 ---
 
 ## 1.1 开发准备
