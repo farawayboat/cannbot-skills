@@ -127,3 +127,6 @@ skills/
 
 - [OpenCode 文档](https://opencode.ai)
 - [Python PEP 8](https://peps.python.org/pep-0008/)
+- [Superpowers](https://github.com/obra/superpowers)
+- [Oh My Openagent](https://github.com/code-yeongyu/oh-my-openagent)
+- [Every Claude Code](https://github.com/affaan-m/everything-claude-code)
