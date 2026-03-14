@@ -132,7 +132,7 @@ graph TB
    - 轨道B：测试工程师负责ST用例
 2. **汇合验证**：UT和ST验证（真实NPU）
 3. **测试工程师验收**：核实ST用例完整性和测试结果
-4. **迭代循环**：通过后进入下一迭代，失败则修复问题
+4. **迭代循环**：通过后进入下一迭代，失败则让developer修复问题
 
 **说明**：轨道A内A1→A2为顺序执行，A2与轨道B可并行。迭代三为可选。
 
@@ -191,6 +191,7 @@ graph TB
 **Subagent**：`general` - [**必读**详细调用参数](references/task-prompts.md#11-开发准备)
 
 **Checklist**：
+- [ ] 算子目录已创建(snake_case风格)`ops/{operator_name}`
 - [ ] 开发日志`ops/{operator_name}/docs/DEVELOPMENT_LOG.md`已创建并记录需求
 
 ## 1.2 需求分析
