@@ -2,6 +2,34 @@
 
 本文档包含主Agent调用的所有Subagent详细参数。
 
+## 任务恢复映射表
+
+| 中断阶段 | Subagent |
+|---------|----------|
+| 1.1 开发准备 | `general` |
+| 1.2 需求分析 | `ascendc-ops-architect` |
+| 1.3 方案设计 | `ascendc-ops-architect` (scene: design) |
+| 1.4 测试设计 | `ascendc-ops-tester` |
+| 2-轨道A1 代码开发 | `ascendc-ops-developer` |
+| 2-轨道A2 UT开发 | `ascendc-ops-developer` |
+| 2-轨道B ST用例 | `ascendc-ops-tester` |
+| 2-汇合验证 | `ascendc-ops-developer` |
+| 2-测试工程师验收 | `ascendc-ops-tester` |
+| 3.1 精度验收 | `ascendc-ops-tester` |
+| 3.2 性能验收 | `ascendc-ops-developer` |
+| 4.1 代码检视 | `ascendc-ops-reviewer` |
+| 4.2 开发总结 | `general` |
+
+## 开发日志记录原则
+
+所有 Subagent 更新 DEVELOPMENT_LOG.md 时遵循：
+- **只记结论**：状态变化、关键决策用 1-2 行摘要
+- **问题另存**：复杂问题解决过程写入 `./issues/issue_{YYYYMMDD}_{关键词}.md`，日志只放链接
+- **不放代码**：代码片段放 commit 或设计文档
+- **不放结果**：测试结果放 `./reports/` 目录
+
+---
+
 ## 1.1 开发准备
 
 ```
@@ -75,7 +103,7 @@ scene: design
 - 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
 
 【验收标准】
-文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
+文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略、迭代规划
   "
 }
 ```
@@ -111,40 +139,15 @@ scene: test-design
 }
 ```
 
-## 2.1 初始化算子目录
+## 轨道A1：代码开发
 
 ```
 Task 调用参数：
 {
-  "description": "初始化算子目录",
+  "description": "迭代 {N} 代码开发",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行算子目录初始化和迭代规划任务。
-
-【输入】
-- 算子名称：{operator_name}
-- 设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
-
-【输出】
-- 算子目录：ops/{operator_name}/
-- 开发日志：ops/{operator_name}/docs/DEVELOPMENT_LOG.md（含迭代规划）
-
-【验收标准】
-- 目录结构正确创建
-- 开发日志包含三个迭代的开发内容规划
-  "
-}
-```
-
-## 轨道A：算子代码开发
-
-```
-Task 调用参数：
-{
-  "description": "迭代 {N} 算子开发",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "
-执行 迭代 {N} 算子代码开发任务。
+执行 迭代 {N} 代码开发任务。
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
@@ -152,12 +155,35 @@ Task 调用参数：
 
 【输出】
 - 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
-- UT用例：基于设计文档开发UT用例
 
 【验收标准】
-- 迭代一：UT通过 + ST基础用例通过（真实NPU）
-- 迭代二：UT覆盖率达标 + ST精度达标（真实NPU）
-- 迭代三：UT保持通过 + ST无回归 + 性能达标（真实NPU）
+- 自定义算子包编译通过
+- Kernel二进制成功生成
+  "
+}
+```
+
+## 轨道A2：UT开发
+
+```
+Task 调用参数：
+{
+  "description": "迭代 {N} UT开发",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行 迭代 {N} UT开发任务。
+
+【输入】
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 算子目录：ops/{operator_name}/（已编译通过）
+
+【输出】
+- UT用例：ops/{operator_name}/tests/ut/
+
+【验收标准】
+- 迭代一：UT通过
+- 迭代二：UT覆盖率达标
+- 迭代三：UT保持通过（无回归）
   "
 }
 ```
@@ -177,15 +203,26 @@ scene: test-development
 【输入】
 - 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 - 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 测试用例CSV：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- ST测试工程：ops/{operator_name}/tests/st/
+- ST测试工程：ops/{operator_name}/tests/st/（用例硬编码到cpp文件）
 
-【验收标准】
-- 迭代一：基础shape、核心dtype用例的测试工程
-- 迭代二：边界条件、广播、完整dtype用例的测试工程
-- 迭代三：性能用例 + 精度回归用例的测试工程
+【验收标准】（按迭代区分）
+迭代一：
+1. ST测试工程文件已生成（test_aclnn_xxx.cpp, CMakeLists.txt, run.sh）
+2. Mock编译+CPU Golden自测通过
+3. 开发日志已记录L0用例数
+
+迭代二：
+1. 迭代二增量用例已添加
+2. Mock编译+CPU Golden自测通过
+3. 开发日志已记录L1用例数
+
+迭代三：
+1. Mock编译+CPU Golden自测通过（L0+L1全量）
+2. 开发日志确认：L0+L1用例无回归
   "
 }
 ```
@@ -208,7 +245,9 @@ Task 调用参数：
 - 验证报告：记录UT和ST验证结果
 
 【验收标准】
-执行UT验证和ST验证（NPU结果与golden数据比对），确保通过（真实NPU）
+1. UT验证和ST验证通过（NPU结果与golden数据比对）
+2. 迭代N用例通过（迭代1/2：增量用例；迭代3：L0+L1全量）
+3. 迭代1~N-1用例无回归（仅迭代2/3需要）
   "
 }
 ```
@@ -234,10 +273,21 @@ scene: test-execution
 【输出】
 - 验收报告：记录验收结果和问题（如有）
 
-【验收标准】
-1. ST测试用例完整性核实：检查已开发的ST用例是否覆盖测试设计文档中规划的内容
-2. ST测试结果与预期一致：所有ST用例执行结果与预期结果一致
-3. ST测试场景覆盖完整：验证测试场景是否完整（正常/边界/异常场景）
+【验收标准】（按迭代区分）
+迭代一：
+1. L0用例覆盖完整（基础shape + 核心dtype）
+2. ST通过率 = 100%
+3. 累计用例数 = 本次通过数
+
+迭代二：
+1. L1用例覆盖完整（边界 + 广播 + 完整dtype）
+2. 本次通过率 = 100%
+3. 累计通过率 = 100%（无L0回归）
+4. 累计用例数 = L0 + L1
+
+迭代三：
+1. L0+L1用例通过率 = 100%（无回归）
+2. 性能达标（如有要求）
   "
 }
 ```
