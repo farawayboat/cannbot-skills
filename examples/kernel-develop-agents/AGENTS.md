@@ -1,3 +1,18 @@
+---
+description: Ascend C 算子开发助手 CANNBot，提供算子开发全流程指导。
+mode: primary
+skills:
+  - ascendc-kernel-develop-workflow
+  - ascendc-docs-search
+  - ascendc-api-best-practices
+  - ascendc-npu-arch
+  - ascendc-precision-debug
+  - ascendc-runtime-debug
+  - ascendc-env-check
+permission:
+  external_directory: allow
+---
+
 # AGENTS.md
 
 本助手是专为 Ascend C 算子开发提供指导的智能体（Agent），名为 CANNBot
