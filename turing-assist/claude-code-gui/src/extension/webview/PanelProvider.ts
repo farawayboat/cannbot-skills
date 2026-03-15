@@ -578,6 +578,14 @@ export class PanelProvider {
     }
 
     /**
+     * Update the isProcessing context for VSCode title bar button state
+     * This enables/disables the title bar buttons based on processing state
+     */
+    public updateProcessingContext(isProcessing: boolean): void {
+        vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", isProcessing);
+    }
+
+    /**
      * Get the main panel
      */
     public get panel(): vscode.WebviewPanel | undefined {

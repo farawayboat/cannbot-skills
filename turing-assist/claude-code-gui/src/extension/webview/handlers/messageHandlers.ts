@@ -963,6 +963,19 @@ const handleFileContentRequest = async (
     }
 };
 
+/**
+ * Handle isProcessing state update from webview
+ * This syncs the processing state to VSCode context for title bar button state
+ */
+const handleUpdateProcessingContext = (
+    message: WebviewMessage,
+    _context: MessageHandlerContext,
+): void => {
+    const isProcessing = message.isProcessing as boolean;
+    console.log("[MessageHandler] Updating isProcessing context:", isProcessing);
+    vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", isProcessing);
+};
+
 // ============================================================================
 
 // ============================================================================
@@ -1051,6 +1064,9 @@ export const messageHandlers: MessageHandlerMap = {
     getClipboardText: handleGetClipboardText,
     // refreshUsage: handleRefreshUsage,  // 禁用 API 速率限制功能
     revertFile: handleRevertFile,
+
+    // State sync handlers
+    updateProcessingContext: handleUpdateProcessingContext,
 
     // OpenCode handlers
     ...opencodeMessageHandlers,
