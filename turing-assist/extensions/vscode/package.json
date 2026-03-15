@@ -502,6 +502,20 @@
         "category": "Claude Code GUI"
       },
       {
+        "command": "claude-code-gui.viewHistory",
+        "title": "View History",
+        "category": "Claude Code GUI",
+        "icon": "$(history)",
+        "enablement": "!claude-code-gui.isProcessing"
+      },
+      {
+        "command": "claude-code-gui.newChat",
+        "title": "New Chat",
+        "category": "Claude Code GUI",
+        "icon": "$(add)",
+        "enablement": "!claude-code-gui.isProcessing"
+      },
+      {
         "command": "cann-assist.debugTerminal",
         "category": "CANN-ASSIST",
         "title": "Debug Terminal",
@@ -878,6 +892,16 @@
           "command": "cann-assist.openMorePage",
           "group": "navigation@6",
           "when": "view == cann-assist.GUIView"
+        },
+        {
+          "command": "claude-code-gui.viewHistory",
+          "group": "navigation@1",
+          "when": "view == claude-code-gui.chatView"
+        },
+        {
+          "command": "claude-code-gui.newChat",
+          "group": "navigation@2",
+          "when": "view == claude-code-gui.chatView"
         }
       ],
       "editor/title": [

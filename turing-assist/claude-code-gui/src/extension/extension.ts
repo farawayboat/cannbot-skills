@@ -165,6 +165,27 @@ export function activate(context: vscode.ExtensionContext): void {
         },
     );
 
+    // Initialize isProcessing context to false (buttons enabled by default)
+    vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", false);
+
+    // Register command for VSCode title bar - View History
+    const viewHistoryCommand = vscode.commands.registerCommand(
+        "claude-code-gui.viewHistory",
+        () => {
+            console.log("[Extension] viewHistory command executed");
+            panelProvider.postMessage({ type: "toggleHistory" });
+        },
+    );
+
+    // Register command for VSCode title bar - New Session (for chatView)
+    const newChatCommand = vscode.commands.registerCommand(
+        "claude-code-gui.newChat",
+        () => {
+            console.log("[Extension] newChat command executed");
+            panelProvider.postMessage({ type: "newChat" });
+        },
+    );
+
     // Register webview view provider for sidebar chat
     const webviewProviderRegistration = vscode.window.registerWebviewViewProvider(
         VIEW_IDS.CHAT_VIEW,
@@ -200,6 +221,9 @@ export function activate(context: vscode.ExtensionContext): void {
         loadConversationCommand,
         newSessionCommand,
         stopRequestCommand,
+        switchToOpenCodeCommand,
+        viewHistoryCommand,
+        newChatCommand,
         webviewProviderRegistration,
         diffProviderRegistration,
         configChangeDisposable,

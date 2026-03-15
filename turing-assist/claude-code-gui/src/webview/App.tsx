@@ -270,6 +270,16 @@ export const App: React.FC = () => {
         }
     }, [isVSCode, isHistoryOpen, postMessage, setIsHistoryLoading]);
 
+    // Sync isProcessing state to extension for title bar button state
+    useEffect(() => {
+        if (isVSCode) {
+            postMessage({ 
+                type: "updateProcessingContext", 
+                isProcessing: chat.isProcessing 
+            });
+        }
+    }, [chat.isProcessing, isVSCode, postMessage]);
+
     // Debug: 打印当前模式
     useEffect(() => {
         console.log("[App] ===== 模式状态 =====");
@@ -299,6 +309,43 @@ export const App: React.FC = () => {
         console.log("[App] ===================");
     }, [activeMode, isSwitching, chat.messages.length]);
 
+    // Handle mode selection - 移到 useEffect 之前，避免初始化顺序问题
+    const handleModeSelect = useCallback(async (mode: SessionMode) => {
+        await switchMode(mode);
+        // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
+        // Claude Code 模式：创建新会话
+        if (mode !== SessionMode.OPENCODE) {
+            await createNewSession(mode);
+        }
+        setShowModeSelector(false);
+    }, [switchMode, createNewSession, setShowModeSelector]);
+
+    // Handle new chat - 直接在当前模式创建新对话，移到 useEffect 之前
+    const handleNewChatWithMode = useCallback(async () => {
+        if (activeMode === SessionMode.CLAUDE_CODE) {
+            // 重置聊天状态（消息、tokens、costs等）
+            state.chatActions.resetChat();
+            // 清除当前活跃的对话 ID
+            local.setActiveConversationId(null);
+            // 重置请求计数
+            local.setRequestCount(0);
+            // 清除持续时间
+            local.setLastDurationMs(null);
+            // 清除待办事项
+            state.chatActions.clearTodos();
+            await createNewSession(activeMode);
+        } else {
+            // OpenCode 模式：立即创建新会话
+            console.log("[App] OpenCode 模式：创建新会话");
+            await createNewSession(activeMode);
+        }
+    }, [activeMode, state.chatActions, local, createNewSession]);
+
+    // Handle mode switch - 显示模式选择对话框
+    const handleSwitchMode = useCallback(() => {
+        setShowModeSelector(true);
+    }, [setShowModeSelector]);
+
     // Handle OpenCode error messages and extension commands
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
@@ -323,48 +370,21 @@ export const App: React.FC = () => {
                 console.log("[App] 收到切换到 Claude Code GUI 消息");
                 handleModeSelect(SessionMode.CLAUDE_CODE);
             }
+            // 处理来自 VSCode 标题栏的 toggleHistory 命令
+            if (message && message.type === "toggleHistory") {
+                console.log("[App] 收到 toggleHistory 命令");
+                callbacks.handleToggleHistory();
+            }
+            // 处理来自 VSCode 标题栏的 newChat 命令
+            if (message && message.type === "newChat") {
+                console.log("[App] 收到 newChat 命令");
+                handleNewChatWithMode();
+            }
         };
 
         window.addEventListener("message", handleMessage);
         return () => window.removeEventListener("message", handleMessage);
-    }, [state.uiActions]);
-
-    // Handle new chat - 直接在当前模式创建新对话
-    const handleNewChatWithMode = async () => {
-        if (activeMode === SessionMode.CLAUDE_CODE) {
-            // 重置聊天状态（消息、tokens、costs等）
-            state.chatActions.resetChat();
-            // 清除当前活跃的对话 ID
-            local.setActiveConversationId(null);
-            // 重置请求计数
-            local.setRequestCount(0);
-            // 清除持续时间
-            local.setLastDurationMs(null);
-            // 清除待办事项
-            state.chatActions.clearTodos();
-            await createNewSession(activeMode);
-        } else {
-            // OpenCode 模式：立即创建新会话
-            console.log("[App] OpenCode 模式：创建新会话");
-            await createNewSession(activeMode);
-        }
-    };
-
-    // Handle mode switch - 显示模式选择对话框
-    const handleSwitchMode = () => {
-        setShowModeSelector(true);
-    };
-
-    // Handle mode selection
-    const handleModeSelect = async (mode: SessionMode) => {
-        await switchMode(mode);
-        // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
-        // Claude Code 模式：创建新会话
-        if (mode !== SessionMode.OPENCODE) {
-            await createNewSession(mode);
-        }
-        setShowModeSelector(false);
-    };
+    }, [state.uiActions, callbacks, handleNewChatWithMode, handleModeSelect]);
 
     // Handle conversation load - 根据模式使用不同的逻辑
     const handleConversationLoad = useCallback(
@@ -500,7 +520,8 @@ export const App: React.FC = () => {
                 />
             )}
 
-            <Header
+            {/* Header hidden - buttons moved to VSCode title bar */}
+            {/* <Header
                 session={session}
                 onNewChat={handleNewChatWithMode}
                 onSwitchMode={handleSwitchMode}
@@ -513,7 +534,7 @@ export const App: React.FC = () => {
                 onShowConversationInProgressModal={(actionType) =>
                     state.uiActions.openModal("conversation_in_progress", { actionType })
                 }
-            />
+            /> */}
 
             <ConversationHistory
                 isOpen={isHistoryOpen}
