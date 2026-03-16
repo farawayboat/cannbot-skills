@@ -138,7 +138,7 @@ static ge::graphStatus AddExampleTilingFunc(gert::TilingContext* context)
     // 单缓冲时 UB tensor 数量：2输入×1 + 1输出×1 = 3
     // 公式：(UB总大小 / 类型大小) / tensor数量，然后按 UB 块大小对齐
     int64_t ubBlockSize = Ops::Base::GetUbBlockSize(context);
-    int useDoubleBuffer = (totalIdx > MIN_SPLIT_THRESHOLD) ? 1 : 0;
+    uint64_t useDoubleBuffer = (totalIdx > MIN_SPLIT_THRESHOLD) ? 1 : 0;
     int64_t bufferNum = useDoubleBuffer ? 6 : 3;
     tiling->ubFactor = Ops::Base::FloorAlign(Ops::Base::FloorDiv((static_cast<int64_t>(ubSize) / TYPE_SIZE), bufferNum), ubBlockSize);
 

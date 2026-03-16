@@ -1,5 +1,3 @@
-
-
 /**
  * Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -20,7 +18,7 @@
  */
 
 #include "arch32/add_example.h"
-    
+
 template <typename D_T_X, int BUFFER_MODE>
 __global__ __aicore__ void add_example(GM_ADDR x, GM_ADDR y, GM_ADDR z, GM_ADDR workspace, GM_ADDR tiling)
 {
