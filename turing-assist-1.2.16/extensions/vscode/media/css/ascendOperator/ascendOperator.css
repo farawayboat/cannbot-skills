@@ -1,0 +1,72 @@
+.block {
+    margin-top: 10px;
+}
+.icon-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 20px;
+}
+.el-table {
+    background-color: #eee;
+}
+.el-input__inner {
+    height: 17px;
+    line-height: 17px;
+    padding: 0;
+    border: none;
+    color: var(--vscode-input-foreground);
+}
+.el-table td, .el-table th {
+    padding: 0;
+}
+.el-table .cell {
+    line-height: 14px;
+    padding-right: 2px;
+    padding-left: 4px;
+}
+
+.el-pagination__jump {
+    margin-left: 24px;
+    font-weight: 400;
+    color: var(--vscode-input-foreground);
+}
+.casePreviewAccept .el-dialog__body {
+    padding: 20px;
+}
+.casePreviewAccept .el-dialog__header {
+    padding: 0 20px 0;
+}
+.el-divider--horizontal {
+    margin: 9px 0;
+}
+.utGenMultipleSelectionDialog {
+    position: fixed;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 20%;
+    background-color: #3C3C3C;
+    color: #fff;
+    font-size: 17px;
+    padding: 20px 8px;
+    display: flex;
+    justify-content: space-around;
+    border-radius: 2px;
+}
+.utGenProgress .el-dialog {
+    position: relative;
+    margin: 0 auto 50px;
+    border-radius: 2px;
+    -webkit-box-shadow: none;
+    box-shadow: none;
+    box-sizing: border-box;
+    width: 50%;
+}
+.el-progress__text {
+    color: #fff;
+}
+.el-progress {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}

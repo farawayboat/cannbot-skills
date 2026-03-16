@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-cn">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{localbuild}</title>
+  <link rel='stylesheet'
+    href='https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0' />
+  <link rel="stylesheet" href="{{root}}/media/css/thirdParty/element-ui/theme-chalk/index.css" />
+  <link rel="stylesheet" href="{{root}}/media/css/thirdParty/jquery-confirm.min.css" />
+  <script src="{{root}}/media/js/thirdParty/vue.min.js" type="text/javascript"></script>
+  <script src="{{root}}/media/js/thirdParty/element-ui/index.js"></script>
+  <script src="{{root}}/media/js/thirdParty/jquery-3.3.1.min.js" type="text/javascript"></script>
+  <script src="{{root}}/media/js/thirdParty/jquery-confirm.min.js" type="text/javascript"></script>
+  <script src="{{root}}/media/js/thirdParty/xlsx.full.min.js" type="text/javascript"></script>
+  <script src="{{root}}/media/js/thirdParty/uuidv4.min.js"></script>
+  <style type="text/css" id="theme_csss"></style>
+</head>
+
+<body>
+  <div id="main">
+    <template>
+      <div>
+        <div v-if="selectInputVisiable">
+          <h3>请选择页面</h3>
+          <el-select class="input-select" v-model="selectedOperator" placeholder="选择功能" @change="selectChange">
+            <el-option v-for="operator in operators" @click.native="clickOptionVal(operator)" :key="operator.key"
+              :label="operator.label" :value="operator.key">
+            </el-option>
+          </el-select>
+
+        </div>
+
+        <div v-if="!selectInputVisiable">
+          <div class="icon-row">
+            <div>
+              <span title="返回" style="cursor: pointer;" @click="backSelectPage"><i class="el-icon-back"></i></span>
+              <span style="margin-left: 3px;font-size: 14px;">当前页面：{{this.selectedOperator === `checkResult` ?
+                '检查结果':'检查规则'}}</span>
+              <el-button v-if="this.selectedOperator === `checkResult`" style="margin-left: 30px;" type="primary" size="mini" @click="refreshTable">刷新表格</el-button>
+            </div>
+          </div>
+
+          <div>
+            <hr />
+          </div>
+          <div class="table" style="height: 620px; overflow: auto;" v-show="selectedOperator === `checkResult`">
+            <el-table :data="checkResultTables" min-height="620px" ref="multipleTable"
+              border
+              >
+              <el-table-column prop="task_id" label="任务id" width="380">
+              </el-table-column>
+              <el-table-column prop="task_name" label="任务名称">
+              </el-table-column>
+              <el-table-column prop="created_at" label="创建时间">
+              <template slot-scope="scope">
+               {{ formatDate(scope.row.created_at) }}
+               </template>
+              </el-table-column>
+              <el-table-column prop="status" label="执行状态">
+              </el-table-column>
+              <el-table-column
+                fixed="right"
+                label="操作"
+                width="200">
+                <template slot-scope="scope">
+                  <span>
+                  <span v-if="scope.row.check_result ===`PASSED`" style="width: 15px;"></span>
+                  <el-button v-else-if="scope.row.check_result ===`WARNING`" @click="downloadReport(scope.row.task_id)" type="text" size="small">下载</el-button>
+                  </span>
+                  <el-button @click="deleteReport(scope.row.task_id)" type="text" size="small" style="width: 15px;">删除</el-button>
+                </template>
+             </el-table-column>
+            </el-table>
+          </div>
+          <div v-show="selectedOperator === `checkRule`" style="height: 620px; overflow: auto;">
+            <el-table :data="editTables" ref="multipleTable" 
+              border
+              >
+              <el-table-column prop="title" label="标题" width="80">
+              </el-table-column>
+
+              <el-table-column prop="description" label="描述" width="540">
+              </el-table-column>
+              
+              <el-table-column prop="category" label="分类">
+              </el-table-column>
+
+              <el-table-column prop="is_active" label="是否启用">
+                <template slot-scope="scope">
+                <span v-if="scope.row.is_active === true">是</span>
+                <span v-else-if="scope.row.is_active === false">否</span>
+                <span v-else>-</span>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+  <script src="{{root}}/media/js/docCheck/docCheck.js"></script>
+</body>
+
+</html>

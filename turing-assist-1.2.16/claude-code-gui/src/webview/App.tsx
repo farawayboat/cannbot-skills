@@ -1,0 +1,592 @@
+import React, { useEffect, Suspense, useCallback, useMemo } from "react";
+
+import { Header } from "./components/Header";
+import { ChatContainer } from "./components/Chat/ChatContainer";
+import { StatusBar } from "./components/Status/StatusBar";
+import { ConversationHistory } from "./components/History";
+import { WSLAlert } from "./components/Common";
+import {
+    MCPModal,
+    ModelSelectorModal,
+    PermissionModal,
+    InstallModal,
+    // UsageModal,  // 禁用 API 速率限制功能
+    ConversationInProgressModal,
+    QuestionModal,
+} from "./components/Modals";
+
+// OpenCode imports
+import OpenCodeChatView from "./components/OpenCode/ChatView";
+import { NewSessionModeModal } from "./components/Modals/NewSessionModeModal";
+import { OpenCodeConnectionModal } from "./components/Modals/OpenCodeConnectionModal";
+
+import { useChatStore } from "./stores";
+import { useOpenCodeStore } from "./stores/opencodeStore";
+import {
+    useSessionManagerStore,
+    useActiveMode,
+    useShowModeSelector,
+    useIsSwitchingMode,
+} from "./stores/sessionManagerStore";
+import { useMessages } from "./hooks/useMessages";
+import { useVSCode } from "./hooks/useVSCode";
+import { useAppState } from "./hooks/useAppState";
+import { useAppCallbacks } from "./hooks/useAppCallbacks";
+import { useMessageHandlers } from "./hooks/useMessageHandlers";
+
+import type { TokenUsage } from "./types";
+import type { ConversationListItem } from "./types/history";
+import { SessionMode } from "../shared/types/session";
+
+function mapMessageToProps(m: ReturnType<typeof useChatStore.getState>["messages"][0]) {
+    return {
+        id: m.id,
+        role:
+            m.type === "user"
+                ? ("user" as const)
+                : m.type === "assistant" || m.type === "thinking"
+                  ? ("assistant" as const)
+                  : m.type === "error"
+                    ? ("error" as const)
+                    : ("tool" as const),
+        messageType: m.type === "tool_use" || m.type === "tool_result" ? m.type : undefined,
+        content: "content" in m ? (m as { content: string }).content : "",
+        timestamp: new Date(m.timestamp),
+        toolName: "toolName" in m ? (m as { toolName?: string }).toolName : undefined,
+        toolUseId: "toolUseId" in m ? (m as { toolUseId?: string }).toolUseId : undefined,
+        rawInput:
+            "rawInput" in m ? (m as { rawInput?: Record<string, unknown> }).rawInput : undefined,
+        status: "status" in m ? (m as { status?: string }).status : undefined,
+        isError: "isError" in m ? (m as { isError?: boolean }).isError : undefined,
+        hidden: "hidden" in m ? (m as { hidden?: boolean }).hidden : undefined,
+        fileContentBefore:
+            "fileContentBefore" in m
+                ? (m as { fileContentBefore?: string }).fileContentBefore
+                : undefined,
+        fileContentAfter:
+            "fileContentAfter" in m
+                ? (m as { fileContentAfter?: string }).fileContentAfter
+                : undefined,
+        startLine: "startLine" in m ? (m as { startLine?: number }).startLine : undefined,
+        startLines: "startLines" in m ? (m as { startLines?: number[] }).startLines : undefined,
+        isStreaming: m.isStreaming,
+        duration: "duration" in m ? (m as { duration?: number }).duration : undefined,
+        tokens: "tokens" in m ? (m as { tokens?: number }).tokens : undefined,
+        cacheReadTokens:
+            "cacheReadTokens" in m
+                ? (m as { cacheReadTokens?: number }).cacheReadTokens
+                : undefined,
+        cacheCreationTokens:
+            "cacheCreationTokens" in m
+                ? (m as { cacheCreationTokens?: number }).cacheCreationTokens
+                : undefined,
+        usage: "usage" in m ? (m as { usage?: TokenUsage }).usage : undefined,
+    };
+}
+
+export const App: React.FC = () => {
+    const vscode = useVSCode();
+    const { postMessage, isVSCode } = vscode;
+
+    const state = useAppState();
+    const { chat, settings, ui, permission, local } = state;
+    const { isHistoryOpen, setIsHistoryLoading } = local;
+
+    // Session mode management
+    const activeMode = useActiveMode();
+    const showModeSelector = useShowModeSelector();
+    const isSwitching = useIsSwitchingMode();
+    const { switchMode, createNewSession, setShowModeSelector, setDefaultMode } =
+        useSessionManagerStore();
+
+    // OpenCode store access
+    const opencodeSessions = useOpenCodeStore((state) => state.sessions);
+    const opencodeMessages = useOpenCodeStore((state) => state.messages);
+    const opencodeCurrentSessionId = useOpenCodeStore((state) => state.currentSessionId);
+
+    // 根据 activeMode 获取当前会话列表
+    const currentConversationList = React.useMemo(() => {
+        if (activeMode === SessionMode.OPENCODE) {
+            // OpenCode 模式：返回 OpenCode 会话列表
+            // 只显示有至少一条用户消息的会话
+            const list: ConversationListItem[] = [];
+            opencodeSessions.forEach((session, sessionId) => {
+                const messages = opencodeMessages.get(sessionId) || [];
+                // 只处理有消息的会话
+                if (messages.length === 0) {
+                    return;
+                }
+                // 获取第一条用户消息作为标题
+                const firstUserMessage = messages.find((m) => m.role === "user");
+                const title = firstUserMessage
+                    ? (firstUserMessage.parts[0] as any)?.text?.substring(0, 50) || "OpenCode Chat"
+                    : "OpenCode Chat";
+                const preview = firstUserMessage
+                    ? (firstUserMessage.parts[0] as any)?.text?.substring(0, 100) || ""
+                    : "";
+
+                list.push({
+                    id: sessionId,
+                    title: title + (title.length >= 50 ? "..." : ""),
+                    preview: preview || "No messages yet",
+                    messageCount: 1,
+                    updatedAt: session.updatedAt,
+                    tags: [],
+                });
+            });
+            return list;
+        } else {
+            // Claude Code 模式：返回 Claude Code 会话列表
+            return local.conversationList;
+        }
+    }, [activeMode, opencodeSessions, opencodeMessages, local.conversationList]);
+
+    // 当前活跃的会话 ID
+    const currentActiveConversationId =
+        activeMode === SessionMode.OPENCODE ? opencodeCurrentSessionId : local.activeConversationId;
+
+    const callbacks = useAppCallbacks({ state, vscode });
+
+    const { handlers } = useMessageHandlers({
+        streamingMessageId: local.streamingMessageId,
+        setStreamingMessageId: local.setStreamingMessageId,
+        setSubscriptionType: local.setSubscriptionType,
+        setRequestCount: local.setRequestCount,
+        setLastDurationMs: local.setLastDurationMs,
+        setConversationList: local.setConversationList,
+        setIsHistoryLoading: local.setIsHistoryLoading,
+        setActiveConversationId: local.setActiveConversationId,
+        activeConversationId: local.activeConversationId,
+    });
+
+    useMessages({
+        enabled: true,
+        handlers,
+        onUnhandledMessage: (msg) => {
+            console.warn("Unhandled message:", msg);
+        },
+    });
+
+    // WSL alert disabled - no longer showing Windows WSL warning
+    useEffect(() => {
+        // WSL alert has been disabled as per user request
+        local.setShowWSLAlert(false);
+    }, [local]);
+
+    useEffect(() => {
+        if (isVSCode) {
+            postMessage({ type: "requestState" });
+            postMessage({ type: "getSettings" });
+        }
+    }, [isVSCode, postMessage]);
+
+    // Request state when window regains focus to sync processing state
+    useEffect(() => {
+        if (!isVSCode) return;
+
+        const handleFocus = () => {
+            postMessage({ type: "requestState" });
+        };
+
+        window.addEventListener("focus", handleFocus);
+        return () => window.removeEventListener("focus", handleFocus);
+    }, [isVSCode, postMessage]);
+
+    useEffect(() => {
+        if (isVSCode && isHistoryOpen) {
+            setIsHistoryLoading(true);
+            postMessage({ type: "getConversationList" });
+        }
+    }, [isVSCode, isHistoryOpen, postMessage, setIsHistoryLoading]);
+
+    // Debug: 打印当前模式
+    useEffect(() => {
+        console.log("[App] ===== 模式状态 =====");
+        console.log(
+            "[App] activeMode:",
+            activeMode,
+            "OPENCODE?",
+            activeMode === SessionMode.OPENCODE,
+        );
+        console.log("[App] isSwitching:", isSwitching);
+        console.log("[App] chatStore.messages.count:", chat.messages.length);
+        const opencodeState = useOpenCodeStore.getState();
+        console.log("[App] opencodeStore.currentSessionId:", opencodeState.currentSessionId);
+        console.log(
+            "[App] opencodeStore.sessions.count:",
+            opencodeState.sessions instanceof Map ? opencodeState.sessions.size : 0,
+        );
+        console.log(
+            "[App] opencodeStore.messages:",
+            opencodeState.messages instanceof Map
+                ? Array.from(opencodeState.messages.entries()).map(([sid, msgs]) => [
+                      sid,
+                      msgs.length,
+                  ])
+                : "not Map",
+        );
+        console.log("[App] ===================");
+    }, [activeMode, isSwitching, chat.messages.length]);
+
+    // Handle OpenCode error messages and extension commands
+    useEffect(() => {
+        const handleMessage = (event: MessageEvent) => {
+            const message = event.data;
+            if (message && message.type === "opencode.error" && message.showConnectionConfig) {
+                // 显示连接配置对话框
+                state.uiActions.openModal("opencode_connection");
+            }
+            // 处理来自扩展的切换模式消息
+            if (message && message.type === "switchMode" && message.mode === "opencode") {
+                console.log("[App] 收到切换到 OpenCode 模式的消息");
+                handleModeSelect(SessionMode.OPENCODE);
+            }
+            // 处理来自扩展的 opencode.connectAndCreateSession 消息
+            if (message && message.type === "opencode.connectAndCreateSession") {
+                console.log("[App] 收到 OpenCode 连接和创建会话消息");
+                // 切换到 OpenCode 模式并创建会话
+                handleModeSelect(SessionMode.OPENCODE);
+            }
+            // 处理切换到 Claude Code GUI 的消息
+            if (message && message.type === "switchToClaudeGui") {
+                console.log("[App] 收到切换到 Claude Code GUI 消息");
+                handleModeSelect(SessionMode.CLAUDE_CODE);
+            }
+        };
+
+        window.addEventListener("message", handleMessage);
+        return () => window.removeEventListener("message", handleMessage);
+    }, [state.uiActions]);
+
+    // Handle new chat - 直接在当前模式创建新对话
+    const handleNewChatWithMode = async () => {
+        if (activeMode === SessionMode.CLAUDE_CODE) {
+            // 重置聊天状态（消息、tokens、costs等）
+            state.chatActions.resetChat();
+            // 清除当前活跃的对话 ID
+            local.setActiveConversationId(null);
+            // 重置请求计数
+            local.setRequestCount(0);
+            // 清除持续时间
+            local.setLastDurationMs(null);
+            // 清除待办事项
+            state.chatActions.clearTodos();
+        }
+        await createNewSession(activeMode);
+    };
+
+    // Handle mode switch - 显示模式选择对话框
+    const handleSwitchMode = () => {
+        setShowModeSelector(true);
+    };
+
+    // Handle mode selection
+    const handleModeSelect = async (mode: SessionMode) => {
+        await switchMode(mode);
+        await createNewSession(mode);
+        setShowModeSelector(false);
+    };
+
+    // Handle conversation load - 根据模式使用不同的逻辑
+    const handleConversationLoad = useCallback(
+        (id: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                // OpenCode 模式：直接切换会话
+                useOpenCodeStore.getState().setCurrentSessionId(id);
+            } else {
+                // Claude Code 模式：使用原有的逻辑
+                callbacks.handleConversationLoad(id);
+            }
+        },
+        [activeMode, callbacks.handleConversationLoad],
+    );
+
+    // Handle conversation delete - 根据模式使用不同的逻辑
+    const handleConversationDelete = useCallback(
+        (id: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                // OpenCode 模式：删除会话
+                useOpenCodeStore.getState().removeSession(id);
+            } else {
+                // Claude Code 模式：使用原有的逻辑
+                callbacks.handleConversationDelete(id);
+            }
+        },
+        [activeMode, callbacks.handleConversationDelete],
+    );
+
+    const session = useChatStore.getState().currentSessionId
+        ? {
+              id: useChatStore.getState().currentSessionId || "",
+              name: "Current Session",
+              startedAt: new Date(),
+              messageCount: chat.messages.length,
+          }
+        : null;
+
+    const totalTokens =
+        chat.tokens.cumulative.totalInputTokens + chat.tokens.cumulative.totalOutputTokens;
+
+    return (
+        <div
+            className={`flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1e2e] via-[#09090b] to-[#000000] text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
+        >
+            {local.showWSLAlert && (
+                <WSLAlert
+                    onDismiss={() => local.setShowWSLAlert(false)}
+                    onConfigure={callbacks.handleWSLConfigure}
+                />
+            )}
+
+            <Header
+                session={session}
+                onNewChat={handleNewChatWithMode}
+                onSwitchMode={handleSwitchMode}
+                onSwitchToCannAssist={() => {
+                    postMessage({ type: "switchToCannAssist" });
+                }}
+                onToggleHistory={callbacks.handleToggleHistory}
+                isHistoryOpen={isHistoryOpen}
+                // onOpenUsage={() => state.uiActions.openModal("usage")}  // 禁用 API 速率限制功能
+                onShowConversationInProgressModal={(actionType) =>
+                    state.uiActions.openModal("conversation_in_progress", { actionType })
+                }
+            />
+
+            <ConversationHistory
+                isOpen={isHistoryOpen}
+                onClose={callbacks.handleCloseHistory}
+                onConversationLoad={handleConversationLoad}
+                onConversationDelete={handleConversationDelete}
+                conversations={currentConversationList}
+                isLoading={local.isHistoryLoading}
+                activeConversationId={currentActiveConversationId}
+            />
+
+            {/* 条件渲染：根据模式显示不同的聊天组件 */}
+            <Suspense
+                fallback={
+                    <div className="flex-1 flex items-center justify-center">
+                        <div className="text-center text-muted-foreground">加载中...</div>
+                    </div>
+                }
+            >
+                {(() => {
+                    console.log("[App] ===== 渲染聊天组件 =====");
+                    console.log(
+                        "[App] activeMode:",
+                        activeMode,
+                        "OPENCODE?",
+                        activeMode === SessionMode.OPENCODE,
+                    );
+                    console.log("[App] SessionMode.OPENCODE:", SessionMode.OPENCODE);
+                    console.log(
+                        "[App] 将渲染:",
+                        activeMode === SessionMode.OPENCODE ? "OpenCodeChatView" : "ChatContainer",
+                    );
+                    console.log("[App] ==========================");
+                    return null;
+                })()}
+                {activeMode === SessionMode.OPENCODE ? (
+                    <OpenCodeChatView
+                        directory={undefined}
+                        onConnectionChange={(status) => {
+                            console.log("[App] OpenCodeChatView 连接状态变化:", status);
+                        }}
+                    />
+                ) : (
+                    <ChatContainer
+                        messages={chat.messages.map((msg) => {
+                            console.log("[App] ChatContainer 渲染消息:", msg.id, msg.type);
+                            return mapMessageToProps(msg);
+                        })}
+                        isProcessing={chat.isProcessing}
+                        todos={chat.todos}
+                        currentModel={settings.selectedModel}
+                        planMode={settings.planMode}
+                        thinkingMode={settings.thinkingMode}
+                        yoloMode={settings.yoloMode}
+                        sessionId={useChatStore.getState().currentSessionId}
+                        requestStartTime={chat.requestStartTime}
+                        totalTokens={totalTokens}
+                        // sessionCostUsd={chat.costs.sessionCostUsd}  // 隐藏成本显示
+                        lastDurationMs={local.lastDurationMs}
+                        onSendMessage={callbacks.handleSendMessage}
+                        onStop={callbacks.handleStopProcessing}
+                        onModelChange={callbacks.handleModelChange}
+                        onPlanModeToggle={callbacks.handlePlanModeToggle}
+                        onThinkingModeToggle={callbacks.handleThinkingModeToggle}
+                        onYoloModeToggle={callbacks.handleYoloModeToggle}
+                        onMcpAction={callbacks.handleMcpAction}
+                    />
+                )}
+            </Suspense>
+
+            {/* StatusBar hidden - processing info shown in ChatContainer instead */}
+            {/* <StatusBar
+                isProcessing={chat.isProcessing}
+                totalTokens={totalTokens}
+                requestCount={local.requestCount}
+                lastDurationMs={local.lastDurationMs}
+                requestStartTime={chat.requestStartTime}
+                subscriptionType={local.subscriptionType}
+            /> */}
+
+            {ui.activeModal === "mcp" && (
+                <MCPModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    servers={callbacks.mcpServers}
+                    onAddServer={callbacks.handleMcpAddServer}
+                    onDeleteServer={callbacks.handleMcpDeleteServer}
+                    onToggleServer={callbacks.handleMcpToggleServer}
+                />
+            )}
+
+            {ui.activeModal === "model" && (
+                <ModelSelectorModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    selectedModel={
+                        settings.selectedModel === "claude-opus-4-5-20251101"
+                            ? "opus"
+                            : settings.selectedModel === "claude-haiku-4-5-20251001"
+                              ? "haiku"
+                              : "sonnet"
+                    }
+                    onSelectModel={(model) => {
+                        const modelMap: Record<string, string> = {
+                            opus: "claude-opus-4-5-20251101",
+                            sonnet: "claude-sonnet-4-5-20250929",
+                            haiku: "claude-haiku-4-5-20251001",
+                        };
+                        callbacks.handleModelChange(
+                            modelMap[model] || "claude-sonnet-4-5-20250929",
+                        );
+                    }}
+                    onConfigure={() => state.uiActions.openModal("settings")}
+                />
+            )}
+
+            {ui.activeModal === "permission" && permission.pendingPermission && (
+                <PermissionModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    request={{
+                        id: permission.pendingPermission.requestId,
+                        toolName: permission.pendingPermission.toolName,
+                        description: permission.pendingPermission.description,
+                        input:
+                            typeof permission.pendingPermission.input === "object" &&
+                            permission.pendingPermission.input !== null
+                                ? (permission.pendingPermission.input as Record<string, unknown>)
+                                : {},
+                    }}
+                    onAllow={() =>
+                        callbacks.handlePermissionResponse(
+                            permission.pendingPermission!.requestId,
+                            "allow",
+                            false,
+                        )
+                    }
+                    onDeny={() =>
+                        callbacks.handlePermissionResponse(
+                            permission.pendingPermission!.requestId,
+                            "deny",
+                            false,
+                        )
+                    }
+                    onAlwaysAllow={(requestId, pattern) =>
+                        callbacks.handlePermissionResponse(requestId, "allow", true, pattern)
+                    }
+                />
+            )}
+
+            {ui.activeModal === "install" && (
+                <InstallModal isOpen={true} onClose={state.uiActions.closeModal} />
+            )}
+
+            {/* {ui.activeModal === "usage" && (  // 禁用 API 速率限制功能
+                <UsageModal isOpen={true} onClose={state.uiActions.closeModal} />
+            )} */}
+
+            {ui.activeModal === "conversation_in_progress" && (
+                <ConversationInProgressModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    actionType={
+                        (ui.modalProps.actionType as "new_chat" | "open_history") || "new_chat"
+                    }
+                />
+            )}
+
+            {ui.activeModal === "question" && (
+                <QuestionModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    questions={
+                        (
+                            ui.modalProps as {
+                                questions?: Array<{
+                                    header: string;
+                                    question: string;
+                                    options: Array<{ label: string; description?: string }>;
+                                    multiSelect?: boolean;
+                                }>;
+                            }
+                        )?.questions || []
+                    }
+                    requestId={(ui.modalProps as { requestId?: string })?.requestId || ""}
+                    onSubmit={(requestId, selectedOptions) => {
+                        callbacks.handleQuestionResponse(requestId, selectedOptions);
+                    }}
+                    onDeny={(requestId) => {
+                        callbacks.handleQuestionDeny(requestId);
+                    }}
+                />
+            )}
+
+            {/* 新建会话模式选择对话框 */}
+            <NewSessionModeModal
+                isOpen={showModeSelector}
+                onClose={() => setShowModeSelector(false)}
+                onSelectMode={handleModeSelect}
+                defaultMode={activeMode}
+            />
+
+            {/* OpenCode 连接配置对话框 */}
+            {ui.activeModal === "opencode_connection" && (
+                <OpenCodeConnectionModal
+                    isOpen={true}
+                    onClose={state.uiActions.closeModal}
+                    onSave={async (config) => {
+                        // 保存配置并重新尝试创建会话
+                        postMessage({
+                            type: "opencode.saveConfig",
+                            ...config,
+                        });
+                        state.uiActions.closeModal();
+                    }}
+                    onTest={async (config) => {
+                        return new Promise<boolean>((resolve) => {
+                            const handler = (event: MessageEvent) => {
+                                const data = event.data;
+                                if (data?.type === "opencode.testResult") {
+                                    window.removeEventListener("message", handler);
+                                    resolve(data.success ?? false);
+                                }
+                            };
+                            window.addEventListener("message", handler);
+                            postMessage({
+                                type: "opencode.testConnection",
+                                ...config,
+                            });
+                        });
+                    }}
+                />
+            )}
+        </div>
+    );
+};
+
+export default App;

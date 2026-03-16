@@ -1,0 +1,73 @@
+{
+  "tests": [
+    {
+      "name": "test_2_1_single_hello",
+      "type": "single_round",
+      "round": 1,
+      "input": "写一个简单的Hello World Python函数",
+      "responseTime": 784,
+      "tokens": 28,
+      "processPoolHit": false,
+      "contextCompressed": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:32:36.582Z"
+    },
+    {
+      "name": "test_2_2_single_react",
+      "type": "single_round",
+      "round": 1,
+      "input": "解释React Hooks的工作原理",
+      "responseTime": 1494,
+      "tokens": 39,
+      "processPoolHit": true,
+      "contextCompressed": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:32:38.078Z"
+    },
+    {
+      "name": "test_2_3_single_db",
+      "type": "single_round",
+      "round": 1,
+      "input": "如何优化数据库查询性能？",
+      "responseTime": 729,
+      "tokens": 26,
+      "processPoolHit": true,
+      "contextCompressed": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:32:38.808Z"
+    },
+    {
+      "name": "test_2_4_multi_1",
+      "type": "multi_round",
+      "round": 1,
+      "input": "创建一个React Todo应用",
+      "responseTime": 802,
+      "tokens": 52,
+      "processPoolHit": true,
+      "contextCompressed": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:32:39.611Z"
+    },
+    {
+      "name": "test_2_5_multi_2",
+      "type": "multi_round",
+      "round": 2,
+      "input": "添加本地存储功能",
+      "responseTime": 939,
+      "tokens": 65,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true,
+      "timestamp": "2026-01-27T11:32:40.551Z"
+    }
+  ],
+  "summary": {
+    "totalTests": 5,
+    "successfulTests": 5,
+    "failedTests": 0,
+    "avgResponseTime": 949.6,
+    "avgTokens": 42,
+    "processPoolUtilization": 0.8,
+    "contextCompressionRate": 0.2
+  }
+}

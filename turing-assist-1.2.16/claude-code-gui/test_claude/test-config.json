@@ -1,0 +1,9 @@
+{
+  "claudeCodeGui.performance.processPoolSize": 3,
+  "claudeCodeGui.performance.idleTimeout": 300000,
+  "claudeCodeGui.performance.maxContextTokens": 2000,
+  "claudeCodeGui.timeout": 180000,
+  "claudeCodeGui.claude.model": "qwen3-max",
+  "claudeCodeGui.performance.enableProcessPool": true,
+  "claudeCodeGui.performance.enableContextCompression": true
+}

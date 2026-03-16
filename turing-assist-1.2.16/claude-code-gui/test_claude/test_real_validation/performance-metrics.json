@@ -1,0 +1,82 @@
+{
+  "singleRound": [
+    {
+      "name": "hello_world",
+      "category": "single_round",
+      "responseTime": 2205.928485041424,
+      "tokens": 299,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true
+    },
+    {
+      "name": "react_hooks",
+      "category": "single_round",
+      "responseTime": 2230.141743621767,
+      "tokens": 680,
+      "processPoolHit": false,
+      "contextCompressed": false,
+      "success": true
+    },
+    {
+      "name": "database_optimization",
+      "category": "single_round",
+      "responseTime": 2160.8614294766016,
+      "tokens": 558,
+      "processPoolHit": true,
+      "contextCompressed": false,
+      "success": true
+    }
+  ],
+  "multiRound": [
+    {
+      "name": "multi_round_1",
+      "category": "multi_round",
+      "round": 1,
+      "responseTime": 2944.9752052832278,
+      "tokens": 491,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true
+    },
+    {
+      "name": "multi_round_2",
+      "category": "multi_round",
+      "round": 2,
+      "responseTime": 3211.825809871005,
+      "tokens": 445,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true
+    },
+    {
+      "name": "multi_round_3",
+      "category": "multi_round",
+      "round": 3,
+      "responseTime": 3197.135091749119,
+      "tokens": 1164,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true
+    },
+    {
+      "name": "multi_round_4",
+      "category": "multi_round",
+      "round": 4,
+      "responseTime": 3649.8756380816076,
+      "tokens": 701,
+      "processPoolHit": true,
+      "contextCompressed": true,
+      "success": true
+    }
+  ],
+  "summary": {
+    "totalRequests": 7,
+    "totalResponseTime": 19600.743403124754,
+    "avgResponseTime": 2800.1062004463934,
+    "minResponseTime": 2160.8614294766016,
+    "maxResponseTime": 3649.8756380816076,
+    "processPoolHits": 6,
+    "contextCompressionEnabled": false
+  }
+}

@@ -1,0 +1,1225 @@
+{
+  "name": "cann-assist",
+  "icon": "media/icon.png",
+  "author": "CANN",
+  "version": "0.0.6",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/ascend/ai_assistant.git"
+  },
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "bugs": {},
+  "homepage": "",
+  "qna": "",
+  "license": "Apache-2.0",
+  "displayName": "CANN-ASSIST-BETA",
+  "pricing": "Free",
+  "description": "AI assistant for CANN based on continue tag v1.2.16-vscode",
+  "publisher": "CANN-PUB",
+  "engines": {
+    "vscode": "^1.70.0",
+    "node": ">=20.19.0"
+  },
+  "engine-strict": true,
+  "galleryBanner": {
+    "color": "#1E1E1E",
+    "theme": "dark"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Programming Languages",
+    "Education",
+    "Machine Learning",
+    "Snippets"
+  ],
+  "keywords": [
+    "chatgpt",
+    "cline",
+    "roo",
+    "cann",
+    "copilot",
+    "claude",
+    "mistral",
+    "codestral",
+    "ai"
+  ],
+  "activationEvents": [
+    "onUri",
+    "onStartupFinished",
+    "onView:GUIView"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "filenames": [
+          "config.json",
+          ".cannassistrc.json"
+        ],
+        "id": "jsonc"
+      },
+      {
+        "id": "promptLanguage",
+        "extensions": [
+          ".prompt"
+        ],
+        "aliases": [
+          "Prompt Language"
+        ],
+        "configuration": "./prompt-file-language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "promptLanguage",
+        "scopeName": "source.prompt",
+        "path": "./media/prompt.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "CANN-ASSIST",
+      "properties": {
+        "cann-assist.telemetryEnabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "CANN-ASSIST collects anonymous usage data, cleaned of PII, to help us improve the product for our users.",
+          "markdownDeprecationMessage": "This setting is deprecated and will be removed in a later version. Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page.",
+          "deprecationMessage": "Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page."
+        },
+        "cann-assist.showInlineTip": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show inline suggestion to use the CANN-ASSIST keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
+        },
+        "cann-assist.disableQuickFix": {
+          "type": "boolean",
+          "default": false,
+          "description": "Disable the quick fix feature."
+        },
+        "cann-assist.enableQuickActions": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Enable the experimental Quick Actions feature."
+        },
+        "cann-assist.enableTabAutocomplete": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Enable CANN-ASSIST's tab autocomplete feature."
+        },
+        "cann-assist.enableNextEdit": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Enable CANN-ASSIST's next edit feature."
+        },
+        "cann-assist.pauseTabAutocompleteOnBattery": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Pause CANN-ASSIST's tab autocomplete feature when your battery is low."
+        },
+        "cann-assist.pauseCodebaseIndexOnStart": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Pause CANN-ASSIST's codebase index on start."
+        },
+        "cann-assist.enableConsole": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Enable a console to log and explore model inputs and outputs. It can be found in the bottom panel."
+        },
+        "cann-assist.remoteConfigServerUrl": {
+          "type": "string",
+          "default": null,
+          "markdownDescription": "If your team is set up to use shared configuration, enter the server URL here and your user token below to enable automatic syncing."
+        },
+        "cann-assist.userToken": {
+          "type": "string",
+          "default": null,
+          "markdownDescription": "If your team is set up to use shared configuration, enter your user token here and your server URL above to enable automatic syncing."
+        },
+        "cann-assist.remoteConfigSyncPeriod": {
+          "type": "number",
+          "default": 60,
+          "description": "The period of time in minutes between automatic syncs."
+        },
+        "cann-assist.activeGUI": {
+          "type": "string",
+          "default": "cann-assist",
+          "description": "Currently active GUI type (cann-assist / claude-code)",
+          "enum": [
+            "cann-assist",
+            "claude-code"
+          ]
+        },
+        "claudeCodeGui.claude.executable": {
+          "type": "string",
+          "default": "claude",
+          "description": "Path to Claude CLI executable"
+        },
+        "claudeCodeGui.claude.model": {
+          "type": "string",
+          "enum": [
+            "claude-sonnet-4-5-20250929",
+            "claude-opus-4-5-20251101",
+            "claude-haiku-4-5-20251001"
+          ],
+          "enumDescriptions": [
+            "Claude Sonnet 4.5 - Balanced performance (default)",
+            "Claude Opus 4.5 - Most capable model",
+            "Claude Haiku 4.5 - Fast and efficient"
+          ],
+          "default": "claude-sonnet-4-5-20250929",
+          "description": "Default Claude model to use"
+        },
+        "claudeCodeGui.thinking.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable extended thinking mode"
+        },
+        "claudeCodeGui.thinking.showProcess": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show thinking process in chat"
+        },
+        "claudeCodeGui.permissions.yoloMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable Yolo Mode to skip permission checks. Use with caution."
+        },
+        "claudeCodeGui.permissions.autoApprove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "List of command patterns to auto-approve"
+        },
+        "claudeCodeGui.chat.maxHistorySize": {
+          "type": "number",
+          "default": 100,
+          "minimum": 10,
+          "maximum": 1000,
+          "description": "Maximum number of conversations to keep in history"
+        },
+        "claudeCodeGui.chat.streamResponses": {
+          "type": "boolean",
+          "default": true,
+          "description": "Stream responses as they are generated"
+        },
+        "claudeCodeGui.chat.showTimestamps": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show timestamps on messages"
+        },
+        "claudeCodeGui.chat.codeBlockTheme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "github-dark",
+            "github-light",
+            "monokai",
+            "dracula",
+            "one-dark-pro"
+          ],
+          "default": "auto",
+          "description": "Theme for code blocks in chat"
+        },
+        "claudeCodeGui.wsl.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable WSL integration for running Claude"
+        },
+        "claudeCodeGui.wsl.distro": {
+          "type": "string",
+          "default": "Ubuntu",
+          "description": "WSL distribution name"
+        },
+        "claudeCodeGui.wsl.nodePath": {
+          "type": "string",
+          "default": "D:\\Program Files\\NodeJs",
+          "description": "Path to Node.js in WSL distribution"
+        },
+        "claudeCodeGui.wsl.claudePath": {
+          "type": "string",
+          "default": "D:\\nodejs\\global",
+          "description": "Path to Claude executable in WSL distribution"
+        },
+        "claudeCodeGui.ui.fontSize": {
+          "type": "number",
+          "default": 14,
+          "minimum": 10,
+          "maximum": 24,
+          "description": "Font size for chat messages"
+        },
+        "claudeCodeGui.ui.compactMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use compact message layout"
+        },
+        "claudeCodeGui.ui.showAvatars": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show avatars in chat messages"
+        },
+        "claudeCodeGui.context.includeFileContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include current file context in messages"
+        },
+        "claudeCodeGui.context.includeWorkspaceInfo": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include workspace information in context"
+        },
+        "claudeCodeGui.context.maxContextLines": {
+          "type": "number",
+          "default": 500,
+          "minimum": 50,
+          "maximum": 2000,
+          "description": "Maximum lines of context to include"
+        },
+        "claudeCodeGui.notifications.onComplete": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show notification when Claude finishes processing"
+        },
+        "claudeCodeGui.notifications.onPermission": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show notification when Claude requires permission"
+        },
+        "claudeCodeGui.performance.processPoolSize": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 3,
+          "description": "Claude进程池最大实例数量"
+        },
+        "claudeCodeGui.performance.idleTimeout": {
+          "type": "number",
+          "minimum": 60000,
+          "default": 300000,
+          "description": "进程空闲超时时间（毫秒）"
+        },
+        "claudeCodeGui.performance.maxContextTokens": {
+          "type": "number",
+          "minimum": 10000,
+          "maximum": 195000,
+          "default": 180000,
+          "description": "总上下文 token 限制（Claude 支持 200K，建议预留缓冲）"
+        },
+        "claudeCodeGui.performance.contextWindowRounds": {
+          "type": "number",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 10,
+          "description": "上下文滑动窗口的最大对话轮数（实际轮数会根据token预算动态调整）"
+        },
+        "claudeCodeGui.performance.enableKeywordExtraction": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用关键词提取功能"
+        },
+        "claudeCodeGui.timeout": {
+          "type": "number",
+          "minimum": 60000,
+          "default": 180000,
+          "description": "Claude CLI超时时间（毫秒）"
+        },
+        "claudeCodeGui.performance.enableProcessPool": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用进程池复用机制（实验性功能）"
+        },
+        "claudeCodeGui.performance.enableContextCompression": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用上下文压缩功能（实验性功能）"
+        },
+        "claudeCodeGui.performance.sessionSyncEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用会话状态同步（实验性功能）"
+        },
+        "claudeCodeGui.performance.cacheL1Size": {
+          "type": "number",
+          "default": 50,
+          "minimum": 10,
+          "maximum": 200,
+          "description": "L1缓存最大条目数（内存缓存）"
+        },
+        "claudeCodeGui.performance.cacheL2Size": {
+          "type": "number",
+          "default": 200,
+          "minimum": 50,
+          "maximum": 1000,
+          "description": "L2缓存最大大小（MB，磁盘缓存）"
+        },
+        "claudeCodeGui.performance.cacheL3Size": {
+          "type": "number",
+          "default": 500,
+          "minimum": 100,
+          "maximum": 2000,
+          "description": "L3缓存最大条目数（摘要缓存）"
+        },
+        "claudeCodeGui.performance.cacheTTLMinutes": {
+          "type": "number",
+          "default": 60,
+          "minimum": 15,
+          "maximum": 240,
+          "description": "缓存条目生存时间（分钟）"
+        },
+        "claudeCodeGui.performance.sessionSyncInterval": {
+          "type": "number",
+          "default": 1000,
+          "minimum": 100,
+          "maximum": 10000,
+          "description": "会话同步间隔（毫秒）"
+        },
+        "claudeCodeGui.performance.perSessionProcessPool": {
+          "type": "boolean",
+          "default": true,
+          "description": "为每个会话创建独立的进程池（确保完全隔离）"
+        },
+        "claudeCodeGui.performance.maxConcurrentSessions": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 20,
+          "description": "最大并发会话数（控制内存使用）"
+        },
+        "claudeCodeGui.performance.sessionPoolIdleTimeout": {
+          "type": "number",
+          "default": 600000,
+          "minimum": 300000,
+          "description": "会话进程池空闲超时时间（毫秒，默认10分钟）"
+        },
+        "claudeCodeGui.opencode.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:8080",
+          "description": "OpenCode 服务器 URL"
+        },
+        "claudeCodeGui.opencode.autoConnect": {
+          "type": "boolean",
+          "default": true,
+          "description": "切换到 OpenCode 模式时自动连接服务器"
+        },
+        "claudeCodeGui.openable.defaultModel": {
+          "type": "string",
+          "default": "",
+          "description": "OpenCode 默认模型 (格式: providerID/modelID)"
+        },
+        "claudeCodeGui.opencode.timeout": {
+          "type": "number",
+          "default": 120000,
+          "minimum": 30000,
+          "maximum": 600000,
+          "description": "OpenCode 请求超时时间（毫秒）"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "OptixChat.ascendOperator",
+        "title": "Ascend Operator（昇腾算子）"
+      },
+      {
+        "command": "OptixChat.docCheck",
+        "title": "查看检查规则"
+      },
+      {
+        "command": "OptixChat.Check",
+        "title": "创建文档检查"
+      },
+      {
+        "command": "OptixChat.utWorkflow",
+        "title": "UT任务下发"
+      },
+      {
+        "command": "OptixChat.searchUtWorkflow",
+        "title": "查看UT任务"
+      },
+      {
+        "command": "cann-assist.codeReview",
+        "title": "执行代码检视"
+      },
+      {
+        "command": "cann-assist.showReviewComments",
+        "title": "显示检视意见"
+      },
+      {
+        "command": "cann-assist.docGenerate",
+        "title": "文档生成"
+      },
+      {
+        "command": "OptixChat.insertAscendOperatorCode",
+        "title": "插入至源文件选中位置",
+        "icon": {
+          "dark": "./media/images/dark/insertCode.svg",
+          "light": "./media/images/light/insertCode.svg"
+        }
+      },
+      {
+        "command": "cann-assist.applyCodeFromChat",
+        "category": "CANN-ASSIST",
+        "title": "Apply code from chat",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.acceptDiff",
+        "category": "CANN-ASSIST",
+        "title": "Accept Diff",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.rejectDiff",
+        "category": "CANN-ASSIST",
+        "title": "Reject Diff",
+        "group": "CANN-ASSIST",
+        "icon": "$(stop)"
+      },
+      {
+        "command": "cann-assist.acceptVerticalDiffBlock",
+        "category": "CANN-ASSIST",
+        "title": "Accept Vertical Diff Block",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.rejectVerticalDiffBlock",
+        "category": "CANN-ASSIST",
+        "title": "Reject Vertical Diff Block",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.focusEdit",
+        "category": "CANN-ASSIST",
+        "title": "Add to Edit",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.debugTerminal",
+        "category": "CANN-ASSIST",
+        "title": "Debug Terminal",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.exitEditMode",
+        "category": "CANN-ASSIST",
+        "title": "Exit Edit Mode",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.openConfigPage",
+        "category": "CANN-ASSIST",
+        "title": "Open Settings",
+        "icon": "$(gear)",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.toggleTabAutocompleteEnabled",
+        "category": "CANN-ASSIST",
+        "title": "Toggle Autocomplete Enabled",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.forceAutocomplete",
+        "title": "CANN-ASSIST: Force Autocomplete",
+        "category": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.selectFilesAsContext",
+        "category": "CANN-ASSIST",
+        "title": "Select Files as Context",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.newSession",
+        "category": "CANN-ASSIST",
+        "title": "New Session",
+        "icon": "$(add)",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.shareSession",
+        "category": "CANN-ASSIST",
+        "title": "Share Current Chat Session as Markdown",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.viewHistory",
+        "category": "CANN-ASSIST",
+        "title": "View History",
+        "icon": "$(history)",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.viewLogs",
+        "category": "CANN-ASSIST",
+        "title": "View Logs",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.clearConsole",
+        "category": "CANN-ASSIST",
+        "title": "Clear Console",
+        "icon": "$(clear-all)",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.navigateTo",
+        "category": "CANN-ASSIST",
+        "title": "Navigate to a path",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.writeCommentsForCode",
+        "category": "CANN-ASSIST",
+        "title": "Write Comments for this Code",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.writeDocstringForCode",
+        "category": "CANN-ASSIST",
+        "title": "Write a Docstring for this Code",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.fixCode",
+        "category": "CANN-ASSIST",
+        "title": "Fix this Code",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.optimizeCode",
+        "category": "CANN-ASSIST",
+        "title": "Optimize this Code",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.fixGrammar",
+        "category": "CANN-ASSIST",
+        "title": "Fix Grammar / Spelling",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.codebaseForceReIndex",
+        "category": "CANN-ASSIST",
+        "title": "Codebase Force Re-Index",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.rebuildCodebaseIndex",
+        "category": "CANN-ASSIST",
+        "title": "Rebuild codebase index",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.docsIndex",
+        "category": "CANN-ASSIST",
+        "title": "Docs Index",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.docsReIndex",
+        "category": "CANN-ASSIST",
+        "title": "Docs Force Re-Index",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.focusCANNASSISTInput",
+        "category": "CANN-ASSIST",
+        "title": "Focus CANN-ASSIST Chat",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+        "category": "CANN-ASSIST",
+        "title": "Add to Chat",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.enterEnterpriseLicenseKey",
+        "category": "CANN-ASSIST",
+        "title": "Enter Enterprise License Key",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.toggleNextEditEnabled",
+        "title": "CANN-ASSIST: Toggle Next Edit"
+      },
+      {
+        "command": "cann-assist.nextEditWindow.hideNextEditSuggestion",
+        "category": "CANN-ASSIST",
+        "title": "Hide Next Edit Suggestion"
+      },
+      {
+        "command": "cann-assist.nextEditWindow.acceptNextEditSuggestion",
+        "category": "CANN-ASSIST",
+        "title": "Accept Next Edit Suggestion"
+      },
+      {
+        "command": "cann-assist.forceNextEdit",
+        "category": "CANN-ASSIST",
+        "title": "CANN-ASSIST: Force Next Edit"
+      },
+      {
+        "command": "cann-assist.acceptJump",
+        "category": "CANN-ASSIST",
+        "title": "CANN-ASSIST: Accept Jump Suggestion"
+      },
+      {
+        "command": "cann-assist.rejectJump",
+        "category": "CANN-ASSIST",
+        "title": "CANN-ASSIST: Reject Jump Suggestion"
+      },
+      {
+        "command": "cann-assist.generateRule",
+        "category": "CANN-ASSIST",
+        "title": "Generate Rule",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.openInNewWindow",
+        "category": "CANN-ASSIST",
+        "title": "Open in new window",
+        "group": "CANN-ASSIST"
+      },
+      {
+        "command": "cann-assist.switchGUI",
+        "title": "Switch GUI",
+        "category": "CANN-ASSIST"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "cann-assist.focusCANNASSISTInput",
+        "mac": "cmd+l",
+        "key": "ctrl+l"
+      },
+      {
+        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+        "mac": "cmd+shift+l",
+        "key": "ctrl+shift+l"
+      },
+      {
+        "command": "cann-assist.acceptDiff",
+        "mac": "shift+cmd+enter",
+        "key": "shift+ctrl+enter",
+        "when": "cann-assist.diffVisible"
+      },
+      {
+        "command": "cann-assist.rejectDiff",
+        "mac": "shift+cmd+backspace",
+        "key": "shift+ctrl+backspace",
+        "when": "cann-assist.diffVisible"
+      },
+      {
+        "command": "cann-assist.rejectDiff",
+        "mac": "cmd+z",
+        "key": "ctrl+z",
+        "when": "cann-assist.diffVisible"
+      },
+      {
+        "command": "cann-assist.quickEditHistoryUp",
+        "mac": "up",
+        "key": "up",
+        "when": "false && cann-assist.quickEditHistoryFocused"
+      },
+      {
+        "command": "cann-assist.quickEditHistoryDown",
+        "mac": "down",
+        "key": "down",
+        "when": "false && cann-assist.quickEditHistoryFocused"
+      },
+      {
+        "command": "cann-assist.acceptVerticalDiffBlock",
+        "mac": "alt+cmd+y",
+        "key": "alt+ctrl+y"
+      },
+      {
+        "command": "cann-assist.rejectVerticalDiffBlock",
+        "mac": "alt+cmd+n",
+        "key": "alt+ctrl+n"
+      },
+      {
+        "command": "cann-assist.focusEdit",
+        "title": "Edit code with natural language",
+        "mac": "cmd+i",
+        "key": "ctrl+i"
+      },
+      {
+        "command": "cann-assist.exitEditMode",
+        "mac": "escape",
+        "key": "escape",
+        "when": "cann-assist.inEditMode && editorFocus"
+      },
+      {
+        "command": "cann-assist.debugTerminal",
+        "mac": "cmd+shift+r",
+        "key": "ctrl+shift+r"
+      },
+      {
+        "command": "cann-assist.openInNewWindow",
+        "mac": "cmd+k cmd+m",
+        "key": "ctrl+k ctrl+m",
+        "when": "!terminalFocus"
+      },
+      {
+        "command": "cann-assist.toggleTabAutocompleteEnabled",
+        "mac": "cmd+k cmd+a",
+        "key": "ctrl+k ctrl+a",
+        "when": "!terminalFocus"
+      },
+      {
+        "command": "cann-assist.forceAutocomplete",
+        "key": "ctrl+alt+space",
+        "mac": "cmd+alt+space",
+        "when": "editorTextFocus && !editorHasSelection && !editorReadOnly && !inSnippetMode"
+      },
+      {
+        "command": "cann-assist.applyCodeFromChat",
+        "mac": "alt+a",
+        "key": "alt+a"
+      },
+      {
+        "command": "cann-assist.toggleNextEditEnabled",
+        "key": "ctrl+k ctrl+n",
+        "mac": "cmd+k cmd+n",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "cann-assist.nextEditWindow.hideNextEditSuggestion",
+        "key": "escape",
+        "when": "editorTextFocus && nextEditWindowActive && !cann-assist.jumpDecorationVisible"
+      },
+      {
+        "command": "cann-assist.nextEditWindow.acceptNextEditSuggestion",
+        "key": "tab",
+        "when": "editorTextFocus && nextEditWindowActive && !cann-assist.jumpDecorationVisible"
+      },
+      {
+        "command": "cann-assist.acceptJump",
+        "key": "tab",
+        "when": "editorTextFocus && cann-assist.jumpDecorationVisible"
+      },
+      {
+        "command": "cann-assist.rejectJump",
+        "key": "escape",
+        "when": "editorTextFocus && cann-assist.jumpDecorationVisible"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "cann-assist.cannAssistSubMenu",
+        "label": "CANN-ASSIST"
+      },
+      {
+        "id": "OptixChat.operator",
+        "label": "Operator（算子）"
+      },
+      {
+        "id": "OptixChat.docChecks",
+        "label": "文档检查"
+      },
+      {
+        "id": "OptixChat.utWorkflow",
+        "label": "UT生成"
+      },
+      {
+        "id": "cann-assist.codeAssist",
+        "label": "代码检视"
+      },
+      {
+        "id": "cann-assist.docAssist",
+        "label": "文档辅助"
+      },
+      {
+        "id": "cann-assist.cannSubMenu",
+        "label": "CANN-ASSIST"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "cann-assist.focusCANNASSISTInput"
+        },
+        {
+          "command": "cann-assist.focusCANNASSISTInputWithoutClear"
+        },
+        {
+          "command": "cann-assist.debugTerminal"
+        },
+        {
+          "command": "cann-assist.newSession"
+        },
+        {
+          "command": "cann-assist.enterEnterpriseLicenseKey"
+        },
+        {
+          "command": "cann-assist.generateRule"
+        },
+        {
+          "command": "cann-assist.openInNewWindow"
+        }
+      ],
+      "editor/context": [
+        {
+          "submenu": "cann-assist.cannAssistSubMenu",
+          "group": "0_acann-assist"
+        }
+      ],
+      "OptixChat.operator": [
+        {
+          "command": "OptixChat.ascendOperator",
+          "group": "navigation"
+        },
+        {
+          "command": "OptixChat.insertAscendOperatorCode",
+          "group": "navigation@1",
+          "when": "OptixChat.isAscendOperatorPreview"
+        }
+      ],
+      "OptixChat.docChecks": [
+        {
+          "command": "OptixChat.docCheck",
+          "group": "navigation"
+        },
+        {
+          "command": "OptixChat.Check",
+          "group": "navigation"
+        }
+      ],
+      "OptixChat.utWorkflow": [
+        {
+          "command": "OptixChat.utWorkflow",
+          "group": "navigation"
+        },
+        {
+          "command": "OptixChat.searchUtWorkflow",
+          "group": "navigation"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "cann-assist.rejectDiff",
+          "group": "CANN-ASSIST",
+          "when": "cann-assist.streamingDiff"
+        }
+      ],
+      "cann-assist.cannAssistSubMenu": [
+        {
+          "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+          "group": "CANN-ASSIST"
+        },
+        {
+          "command": "cann-assist.focusEdit",
+          "group": "CANN-ASSIST",
+          "when": "!editorReadonly"
+        },
+        {
+          "submenu": "cann-assist.codeAssist",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "submenu": "cann-assist.docAssist",
+          "group": "CANN-ASSIST_ai@2"
+        },
+        {
+          "submenu": "OptixChat.utWorkflow",
+          "group": "CANN-ASSIST_ai@3"
+        }
+      ],
+      "cann-assist.codeAssist": [
+        {
+          "command": "cann-assist.codeReview",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "command": "cann-assist.showReviewComments",
+          "group": "CANN-ASSIST_ai@2"
+        }
+      ],
+      "cann-assist.docAssist": [
+        {
+          "command": "cann-assist.docGenerate",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "submenu": "OptixChat.docChecks",
+          "group": "CANN-ASSIST_ai@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "cann-assist.selectFilesAsContext",
+          "group": "1_debug@1"
+        },
+        {
+          "submenu": "cann-assist.cannSubMenu",
+          "group": "1_debug@2"
+        }
+      ],
+      "cann-assist.cannSubMenu": [
+        {
+          "submenu": "cann-assist.codeAssist",
+          "group": "CANN-ASSIST_ai@1"
+        },
+        {
+          "submenu": "cann-assist.docAssist",
+          "group": "CANN-ASSIST_ai@2"
+        },
+        {
+          "command": "OptixChat.utWorkflow",
+          "group": "CANN-ASSIST_ai@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "cann-assist.newSession",
+          "group": "navigation@1",
+          "when": "view == cann-assist.GUIView"
+        },
+        {
+          "command": "cann-assist.viewHistory",
+          "group": "navigation@2",
+          "when": "view == cann-assist.GUIView"
+        },
+        {
+          "command": "cann-assist.openConfigPage",
+          "group": "navigation@4",
+          "when": "view == cann-assist.GUIView"
+        },
+        {
+          "command": "cann-assist.clearConsole",
+          "group": "navigation@1",
+          "when": "view == cann-assist.cannAssistConsoleView"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "cann-assist.newSession",
+          "group": "navigation@1",
+          "when": "activeWebviewPanelId == cann-assist.GUIView"
+        },
+        {
+          "command": "cann-assist.viewHistory",
+          "group": "navigation@2",
+          "when": "activeWebviewPanelId == cann-assist.GUIView"
+        }
+      ],
+      "terminal/context": [
+        {
+          "command": "cann-assist.debugTerminal",
+          "group": "navigation@top"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "cann-assist",
+          "title": "CANN-ASSIST",
+          "icon": "media/sidebar-icon.png"
+        }
+      ],
+      "panel": [
+        {
+          "id": "cann-assistConsole",
+          "title": "CANN-ASSIST Console",
+          "icon": "$(window)"
+        }
+      ]
+    },
+    "views": {
+      "cann-assist": [
+        {
+          "type": "webview",
+          "id": "cann-assist.GUIView",
+          "name": "CANN-ASSIST",
+          "icon": "media/sidebar-icon.png",
+          "visibility": "visible"
+        },
+        {
+          "type": "webview",
+          "id": "claude-code-gui.chatView",
+          "name": "Claude Code",
+          "icon": "media/sidebar-icon.png",
+          "visibility": "visible",
+          "when": "cann-assist.activeGUI == 'claude-code'"
+        }
+      ],
+      "cann-assistConsole": [
+        {
+          "type": "webview",
+          "id": "cann-assist.cannAssistConsoleView",
+          "name": "CANN-ASSIST Console",
+          "icon": "$(window)",
+          "visibility": "visible",
+          "when": "config.cann-assist.enableConsole"
+        }
+      ]
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "**/.cann-assist*/config.json",
+        "url": "./config_schema.json"
+      },
+      {
+        "fileMatch": ".cannassistrc.json",
+        "url": "./cannassist_rc_schema.json"
+      },
+      {
+        "fileMatch": "**/config.yaml",
+        "url": "./config-yaml-schema.json"
+      }
+    ],
+    "authentication": [
+      {
+        "id": "CANN-ASSIST",
+        "label": "CANN-ASSIST"
+      }
+    ]
+  },
+  "scripts": {
+    "esbuild-base": "node scripts/esbuild.js",
+    "vscode:prepublish": "npm run esbuild-base -- --minify",
+    "esbuild": "npm run esbuild-base -- --sourcemap",
+    "esbuild-watch": "npm run esbuild-base -- --sourcemap --watch",
+    "esbuild-notify": "npm run esbuild-base -- --sourcemap --notify",
+    "esbuild:visualize": "esbuild-visualizer --metadata ./build/meta.json --filename ./build/stats.html --open",
+    "tsc": "tsc -p ./",
+    "tsc:check": "tsc -p ./ --noEmit",
+    "tsc-watch": "tsc -watch -p ./",
+    "rebuild": "electron-rebuild -v 19.1.8 node-pty",
+    "lint": "eslint src --ext ts",
+    "lint:fix": "eslint . --ext ts --fix",
+    "test": "vitest run",
+    "vitest": "vitest run",
+    "write-build-timestamp": "node scripts/write-build-timestamp.js",
+    "prepackage": "node scripts/prepackage.js",
+    "package": "node scripts/package.js",
+    "package-all": "node scripts/package-all.js",
+    "package:pre-release": "node scripts/package.js --pre-release",
+    "build:rust": "cargo-cp-artifact -ac sync sync.node -- cargo build --manifest-path ../../sync/Cargo.toml --message-format=json-render-diagnostics",
+    "build-debug:rust": "npm run build:rust --",
+    "build-release:rust": "npm run build:rust -- --release",
+    "e2e:compile": "tsc -p ./tsconfig.e2e.json",
+    "e2e:build": "npm --prefix ../../gui run build && npm run package",
+    "e2e:create-storage": "mkdir -p ./e2e/storage",
+    "e2e:get-chromedriver": "extest get-chromedriver --storage ./e2e/storage --code_version 1.95.0",
+    "e2e:get-vscode": "extest get-vscode --storage ./e2e/storage --code_version 1.95.0",
+    "e2e:sign-vscode": "codesign --entitlements entitlements.plist --deep --force -s - './e2e/storage/Visual Studio Code.app'",
+    "e2e:copy-vsix": "chmod +x ./e2e/get-latest-vsix.sh && bash ./e2e/get-latest-vsix.sh",
+    "e2e:install-vsix": "extest install-vsix -f ./e2e/vsix/continue.vsix --extensions_dir ./e2e/.test-extensions --storage ./e2e/storage",
+    "e2e:install-extensions": "extest install-from-marketplace ms-vscode-remote.remote-ssh --extensions_dir ./e2e/.test-extensions --storage ./e2e/storage && extest install-from-marketplace ms-vscode-remote.remote-containers --extensions_dir ./e2e/.test-extensions --storage ./e2e/storage && extest install-from-marketplace ms-vscode-remote.remote-wsl --extensions_dir ./e2e/.test-extensions --storage ./e2e/storage",
+    "e2e:test": "NODE_ENV=e2e extest run-tests ${TEST_FILE:-'./e2e/_output/tests/*.test.js'} --code_settings settings.json --extensions_dir ./e2e/.test-extensions --storage ./e2e/storage",
+    "e2e:clean": "rm -rf ./e2e/_output ./e2e/storage",
+    "e2e:all": "npm run e2e:build && npm run e2e:compile && npm run e2e:create-storage && npm run e2e:get-chromedriver && npm run e2e:get-vscode && npm run e2e:sign-vscode && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test && npm run e2e:clean",
+    "e2e:all-non-mac": "npm run e2e:build && npm run e2e:compile && npm run e2e:create-storage && npm run e2e:get-chromedriver && npm run e2e:get-vscode && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test && npm run e2e:clean",
+    "e2e:recompile-extension": "npm run package && npm run e2e:compile && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test && npm run e2e:clean",
+    "e2e:rebuild-gui": "rm -rf gui && cp -r ../../gui/dist gui && npm run package && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test && npm run e2e:clean",
+    "e2e:quick": "npm run e2e:compile && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test && npm run e2e:clean",
+    "e2e:ci:download": "npm run e2e:create-storage && npm run e2e:get-chromedriver && npm run e2e:get-vscode",
+    "e2e:ci:run": "npm run e2e:compile && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue npm run e2e:test",
+    "e2e:ci:run-yaml": "npm run e2e:compile && npm run e2e:copy-vsix && npm run e2e:install-vsix && npm run e2e:install-extensions && CONTINUE_GLOBAL_DIR=e2e/test-continue-yaml npm run e2e:test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.6.4",
+    "@nestjs/common": "^11.0.16",
+    "@openapitools/openapi-generator-cli": "^2.23.1",
+    "@types/chai": "^5.0.1",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/follow-redirects": "^1.14.4",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "16.x",
+    "@types/node-fetch": "^2.6.12",
+    "@types/react-dom": "^18.2.4",
+    "@types/request": "^2.48.8",
+    "@types/uuid": "^10.0.0",
+    "@types/vscode": "1.70",
+    "@types/ws": "^8.5.4",
+    "@typescript-eslint/eslint-plugin": "^5.45.0",
+    "@vscode/vsce": "^2.22.0",
+    "cargo-cp-artifact": "^0.1",
+    "chai": "^4.5.0",
+    "esbuild": "0.17.19",
+    "esbuild-visualizer": "^0.6.0",
+    "eslint": "^8.28.0",
+    "json-schema-to-typescript": "^12.0.0",
+    "ovsx": "^0.8.3",
+    "rimraf": "^5.0.5",
+    "typescript": "^5.6.3",
+    "vite": "^4.5.14",
+    "vscode-extension-tester": "^8.14.1"
+  },
+  "dependencies": {
+    "@continuedev/config-types": "file:../../packages/config-types",
+    "@continuedev/fetch": "file:../../packages/fetch",
+    "@electron/rebuild": "^3.7.2",
+    "@reduxjs/toolkit": "^1.9.3",
+    "@vscode/ripgrep": "^1.15.9",
+    "axios": "^1.13.1",
+    "comment-json": "^4.6.2",
+    "core": "file:../../core",
+    "cors": "^2.8.5",
+    "dayjs": "^1.11.20",
+    "dbinfoz": "^0.14.0",
+    "diff": "^7.0.0",
+    "downshift": "^7.6.0",
+    "element-ui": "^2.15.14",
+    "express": "^4.18.2",
+    "fkill": "^8.1.0",
+    "follow-redirects": "^1.15.4",
+    "gradient-string": "^3.0.0",
+    "handlebars": "^4.7.8",
+    "highlight.js": "^11.7.0",
+    "highlightable": "^1.3.0-beta.0",
+    "http-proxy": "^1.18.1",
+    "http-proxy-agent": "^7.0.0",
+    "http-proxy-middleware": "^2.0.9",
+    "https-proxy-agent": "^7.0.2",
+    "ignore": "^5.3.0",
+    "js-sha256": "^0.11.0",
+    "jschardet": "^3.1.4",
+    "jsdom": "^24.0.0",
+    "log4js": "^6.9.1",
+    "lru-cache": "^11.2.4",
+    "minisearch": "^7.0.0",
+    "mocha": "^11.7.5",
+    "monaco-editor": "^0.55.1",
+    "monaco-vscode-textmate-theme-converter": "^0.1.7",
+    "ncp": "^2.0.0",
+    "node-fetch": "^3.3.2",
+    "node-machine-id": "^1.1.12",
+    "openai": "^6.29.0",
+    "posthog-node": "^3.6.3",
+    "react-markdown": "^8.0.7",
+    "react-redux": "^8.0.5",
+    "read-last-lines": "^1.8.0",
+    "request": "^2.88.2",
+    "socket.io-client": "^4.7.2",
+    "strip-ansi": "^7.1.0",
+    "svg-builder": "^2.0.0",
+    "systeminformation": "^5.30.0",
+    "tailwindcss": "^3.3.2",
+    "undici": "^6.21.3",
+    "uuid": "^9.0.1",
+    "uuidv4": "^6.2.13",
+    "vectordb": "0.4.20",
+    "vitest": "^3.1.4",
+    "vscode-languageclient": "^8.0.2",
+    "vue": "^2.6.14",
+    "ws": "^8.19.0",
+    "xlsx": "^0.18.5",
+    "yarn": "^1.22.21"
+  },
+  "overrides": {
+    "vitest": {
+      "@types/node": "^16.18.119"
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "concurrency": [
+    {
+      "name": "concurrent_5",
+      "concurrentRequests": 5,
+      "totalDuration": 0,
+      "avgResponseTime": 1490.3875317369695,
+      "maxResponseTime": 2457.4806040758763,
+      "minResponseTime": 548.2248785408277,
+      "processPoolUtilization": 0.8929948929798827,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.044Z"
+    },
+    {
+      "name": "concurrent_10",
+      "concurrentRequests": 10,
+      "totalDuration": 0,
+      "avgResponseTime": 1600.8985910064525,
+      "maxResponseTime": 2442.921010802405,
+      "minResponseTime": 519.0202084285811,
+      "processPoolUtilization": 0.9064006378786705,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.046Z"
+    },
+    {
+      "name": "concurrent_15",
+      "concurrentRequests": 15,
+      "totalDuration": 0,
+      "avgResponseTime": 1657.9885524387569,
+      "maxResponseTime": 2346.1540072591633,
+      "minResponseTime": 718.6313220190077,
+      "processPoolUtilization": 0.7033087174946216,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.047Z"
+    },
+    {
+      "name": "concurrent_20",
+      "concurrentRequests": 20,
+      "totalDuration": 0,
+      "avgResponseTime": 1463.135674108578,
+      "maxResponseTime": 2485.7549927760374,
+      "minResponseTime": 660.0766449855175,
+      "processPoolUtilization": 0.8118312151350294,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.047Z"
+    }
+  ],
+  "longRunning": [
+    {
+      "name": "long_running_1h",
+      "targetDuration": 3600000,
+      "actualDuration": 0,
+      "totalRequests": 64,
+      "requestsPerHour": 64,
+      "avgResponseTime": 1602.069357161321,
+      "memoryUsage": 117.34409334235185,
+      "cpuUsage": 28.235290336298306,
+      "processPoolUtilization": 0.9104618007874675,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.048Z"
+    },
+    {
+      "name": "long_running_4h",
+      "targetDuration": 14400000,
+      "actualDuration": 0,
+      "totalRequests": 264,
+      "requestsPerHour": 66,
+      "avgResponseTime": 1798.120079488598,
+      "memoryUsage": 64.91906219711053,
+      "cpuUsage": 15.679108148305133,
+      "processPoolUtilization": 0.8697873427607328,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.049Z"
+    },
+    {
+      "name": "long_running_8h",
+      "targetDuration": 28800000,
+      "actualDuration": 0,
+      "totalRequests": 888,
+      "requestsPerHour": 111,
+      "avgResponseTime": 1389.1850327570355,
+      "memoryUsage": 65.20978058262257,
+      "cpuUsage": 18.98523232164711,
+      "processPoolUtilization": 0.9268068499933393,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.049Z"
+    },
+    {
+      "name": "long_running_24h",
+      "targetDuration": 86400000,
+      "actualDuration": 0,
+      "totalRequests": 2928,
+      "requestsPerHour": 122,
+      "avgResponseTime": 2176.6360768878158,
+      "memoryUsage": 149.41284265678485,
+      "cpuUsage": 15.459884024729867,
+      "processPoolUtilization": 0.8244529202248214,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.050Z"
+    }
+  ],
+  "resourceUsage": [
+    {
+      "name": "resource_normal",
+      "memoryUsage": 74.54915481782132,
+      "cpuUsage": 68.79976735531906,
+      "processPoolUtilization": 0.7830453595239353,
+      "withinExpectedRange": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.051Z"
+    },
+    {
+      "name": "resource_high",
+      "memoryUsage": 103.03785374443055,
+      "cpuUsage": 33.39012409064438,
+      "processPoolUtilization": 0.7381004648633299,
+      "withinExpectedRange": true,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.051Z"
+    },
+    {
+      "name": "resource_peak",
+      "memoryUsage": 242.54626068144668,
+      "cpuUsage": 13.585653320905575,
+      "processPoolUtilization": 0.7195270152417097,
+      "withinExpectedRange": false,
+      "success": true,
+      "timestamp": "2026-01-27T11:44:32.052Z"
+    }
+  ],
+  "summary": {
+    "totalTests": 13,
+    "passedTests": 13,
+    "failedTests": 0,
+    "maxConcurrentRequests": 20,
+    "avgResponseTime": 1647.302611948191,
+    "peakMemoryUsage": 242.54626068144668,
+    "peakCpuUsage": 68.79976735531906,
+    "processPoolUtilization": 0.8260652015348672
+  }
+}
