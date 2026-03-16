@@ -1,343 +1,422 @@
-# ACLNN 接口编程范式 v2.0（精简版）
+# ACLNN 接口开发范式（单元算子）
 
-> 基于 ops-math 算子仓分析总结
+本文档基于单元算子的代码实现，总结 ACLNN 接口开发的通用范式。
+
+**命名约定**：本文档中使用 `{Op}` 作为算子名称的占位符，实际开发时替换为具体的算子名（如 `Abs`、`Neg` 等）。
 
 ---
 
-## 一、核心架构
-
-### 1.1 两段式接口
-
-```cpp
-// 第一段：计算 workspace 大小
-aclnnStatus aclnnXxxGetWorkspaceSize(
-    const aclTensor* self, ..., aclTensor* out,
-    uint64_t* workspaceSize, aclOpExecutor** executor);
-
-// 第二段：执行计算
-aclnnStatus aclnnXxx(
-    void* workspace, uint64_t workspaceSize,
-    aclOpExecutor* executor, aclrtStream stream);
-```
-
-### 1.2 文件结构
+## 一、文件组织结构
 
 ```
 op_api/
-├── aclnn_xxx.h      # 对外接口声明
-├── aclnn_xxx.cpp    # 接口实现（参数检查 + 流程编排）
-├── xxx.h            # L0 算子接口（namespace l0op）
-└── xxx.cpp          # L0 算子实现
+├── aclnn_{op}.h       # L2 API 接口声明
+├── aclnn_{op}.cpp     # L2 API 实现
+├── {op}.h             # L0 API 接口声明
+└── {op}.cpp           # L0 API 实现
 ```
 
 ---
 
-## 二、GetWorkspaceSize 标准模板
+## 二、头文件规范（L2 API）
+
+### 2.1 基本结构
 
 ```cpp
-aclnnStatus aclnnXxxGetWorkspaceSize(
-    const aclTensor* self, const aclTensor* other, aclTensor* out,
+#ifndef OP_API_INC_LEVEL2_ACLNN_{OP}_H_
+#define OP_API_INC_LEVEL2_ACLNN_{OP}_H_
+
+#include "aclnn_util.h"
+#include "aclnn/aclnn_base.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ACLNN_MAX_SHAPE_RANK 8
+
+/**
+ * @brief 第一段接口，计算workspace大小
+ * @domain aclnn_math
+ *
+ * 计算公式：
+ * $$ out_{i} = {Op}(self_{i}) $$
+ *
+ * 计算图：
+ * ```mermaid
+ * graph LR
+ *   A[(self)]--->B([l0op::Contiguous])
+ *   B--->C([l0op::{Op}])
+ *   C--->D([l0op::ViewCopy])
+ *   D--->E[(out)]
+ * ```
+ *
+ * @param [in] self: 待计算的输入Tensor
+ * @param [in] out: 输出Tensor
+ * @param [out] workspaceSize: 返回workspace大小
+ * @param [out] executor: 返回op执行器
+ * @return aclnnStatus: 返回状态码
+ */
+ACLNN_API aclnnStatus
+aclnn{Op}GetWorkspaceSize(const aclTensor* self, aclTensor* out,
+                          uint64_t* workspaceSize, aclOpExecutor** executor);
+
+/**
+ * @brief 第二段接口，执行计算
+ * @param [in] workspace: workspace内存起址
+ * @param [in] workspaceSize: workspace大小
+ * @param [in] executor: op执行器
+ * @param [in] stream: acl stream流
+ * @return aclnnStatus: 返回状态码
+ */
+ACLNN_API aclnnStatus
+aclnn{Op}(void* workspace, uint64_t workspaceSize,
+         aclOpExecutor* executor, const aclrtStream stream);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // OP_API_INC_LEVEL2_ACLNN_{OP}_H_
+```
+
+---
+
+## 三、L0 API 头文件规范
+
+```cpp
+#ifndef OP_API_INC_LEVEL0_{OP}_H_
+#define OP_API_INC_LEVEL0_{OP}_H_
+
+#include "opdev/op_executor.h"
+
+namespace l0op {
+const aclTensor* {Op}(const aclTensor* self, aclOpExecutor* executor);
+} // namespace l0op
+
+#endif // OP_API_INC_LEVEL0_{OP}_H_
+```
+
+---
+
+## 四、L2 API 实现规范
+
+### 4.1 引入头文件
+
+```cpp
+#include "aclnn_{op}.h"
+#include "{op}.h"
+#include "aclnn_kernels/contiguous.h"
+#include "aclnn_kernels/common/op_error_check.h"
+#include "opdev/op_log.h"
+#include "opdev/op_dfx.h"
+#include "opdev/common_types.h"
+#include "opdev/data_type_utils.h"
+#include "opdev/make_op_executor.h"
+#include "opdev/platform.h"
+#include "op_api/aclnn_check.h"
+
+using namespace op;
+```
+
+### 4.2 辅助检查函数
+
+```cpp
+// 检查空Tensor
+static bool HasEmptyTensor(const aclTensor* self)
+{
+    return self->IsEmpty();
+}
+
+// 检查指针非空
+static bool CheckNotNull(const aclTensor* self, const aclTensor* out)
+{
+    OP_CHECK_NULL(self, return false);
+    OP_CHECK_NULL(out, return false);
+    return true;
+}
+
+// 检查数据类型有效性
+static bool CheckDtypeValid(const aclTensor* self, const aclTensor* out)
+{
+    // 输入输出类型必须一致
+    OP_CHECK_DTYPE_NOT_MATCH(self, out->GetDataType(), return false);
+    return true;
+}
+
+// 检查格式
+static bool CheckFormat(const aclTensor* self, const aclTensor* out)
+{
+    if (self->GetStorageFormat() != out->GetStorageFormat()) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "Format of input and output should be equal.");
+        return false;
+    }
+
+    if (IsPrivateFormat(self->GetStorageFormat())) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "Format only support ND、NCHW、NHWC、HWCN、NDHWC、NCDHW.");
+        return false;
+    }
+    return true;
+}
+
+// 检查形状
+static bool CheckShape(const aclTensor* self, const aclTensor* out)
+{
+    OP_CHECK_MAX_DIM(self, ACLNN_MAX_SHAPE_RANK, return false);
+    OP_CHECK_SHAPE_NOT_EQUAL(self, out, return false);
+    return true;
+}
+```
+
+### 4.3 参数检查主函数
+
+```cpp
+static aclnnStatus CheckParams(const aclTensor* self, const aclTensor* out)
+{
+    // 1. 检查参数是否为空指针
+    CHECK_RET(CheckNotNull(self, out), ACLNN_ERR_PARAM_NULLPTR);
+
+    // 2. 检查数据类型是否在支持范围内
+    CHECK_RET(CheckDtypeValid(self, out), ACLNN_ERR_PARAM_INVALID);
+
+    // 3. 检查数据格式是否支持
+    CHECK_RET(CheckFormat(self, out), ACLNN_ERR_PARAM_INVALID);
+
+    // 4. 检查shape是否满足约束
+    CHECK_RET(CheckShape(self, out), ACLNN_ERR_PARAM_INVALID);
+
+    return ACLNN_SUCCESS;
+}
+```
+
+### 4.4 GetWorkspaceSize 实现
+
+```cpp
+extern "C" aclnnStatus aclnn{Op}GetWorkspaceSize(
+    const aclTensor* self, aclTensor* out,
     uint64_t* workspaceSize, aclOpExecutor** executor)
 {
-    // [1] DFX 日志
-    L2_DFX_PHASE_1(aclnnXxx, DFX_IN(self, other), DFX_OUT(out));
-    
-    // [2] 创建 Executor
+    L2_DFX_PHASE_1(aclnn{Op}, DFX_IN(self), DFX_OUT(out));
+
+    // 1. 固定写法，创建OpExecutor
     auto uniqueExecutor = CREATE_EXECUTOR();
     CHECK_RET(uniqueExecutor.get() != nullptr, ACLNN_ERR_INNER_CREATE_EXECUTOR);
-    
-    // [3] 参数检查
-    auto ret = CheckParams(self, other, out);
+
+    // 2. 固定写法，参数检查
+    auto ret = CheckParams(self, out);
     CHECK_RET(ret == ACLNN_SUCCESS, ret);
-    
-    // [4] 空tensor快速返回
-    if (self->IsEmpty() || other->IsEmpty()) {
+
+    // 3. 空Tensor处理
+    if (HasEmptyTensor(self)) {
         *workspaceSize = 0;
         uniqueExecutor.ReleaseTo(executor);
         return ACLNN_SUCCESS;
     }
-    
-    // [5] 输入预处理：转连续 + 类型转换
+
+    // 4. 非连续Tensor转换
     auto selfContiguous = l0op::Contiguous(self, uniqueExecutor.get());
     CHECK_RET(selfContiguous != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    
-    auto otherContiguous = l0op::Contiguous(other, uniqueExecutor.get());
-    CHECK_RET(otherContiguous != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    
-    auto promoteType = op::PromoteType(self->GetDataType(), other->GetDataType());
-    auto selfCasted = l0op::Cast(selfContiguous, promoteType, uniqueExecutor.get());
-    auto otherCasted = l0op::Cast(otherContiguous, promoteType, uniqueExecutor.get());
-    
-    // [6] 调用 L0 算子
-    auto result = l0op::XxxOp(selfCasted, otherCasted, uniqueExecutor.get());
-    CHECK_RET(result != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    
-    // [7] 输出后处理：类型转换 + 拷贝
-    auto castOut = l0op::Cast(result, out->GetDataType(), uniqueExecutor.get());
-    CHECK_RET(castOut != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    
-    auto viewCopyResult = l0op::ViewCopy(castOut, out, uniqueExecutor.get());
+
+    // 5. 调用L0算子进行计算
+    const aclTensor* opResult = l0op::{Op}(selfContiguous, uniqueExecutor.get());
+    CHECK_RET(opResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
+
+    // 6. 输出非连续处理
+    auto viewCopyResult = l0op::ViewCopy(opResult, out, uniqueExecutor.get());
     CHECK_RET(viewCopyResult != nullptr, ACLNN_ERR_INNER_NULLPTR);
-    
-    // [8] 返回 workspace 大小
+
+    // 7. 固定写法，获取workspace大小
     *workspaceSize = uniqueExecutor->GetWorkspaceSize();
     uniqueExecutor.ReleaseTo(executor);
     return ACLNN_SUCCESS;
 }
 ```
 
----
-
-## 三、参数检查模板
+### 4.5 执行接口实现
 
 ```cpp
-static aclnnStatus CheckParams(
-    const aclTensor* self, const aclTensor* other, const aclTensor* out)
+extern "C" aclnnStatus aclnn{Op}(void* workspace, uint64_t workspaceSize,
+                                 aclOpExecutor* executor, const aclrtStream stream)
 {
-    // 1. 空指针
-    CHECK_RET(CheckNotNull(self, other, out), ACLNN_ERR_PARAM_NULLPTR);
-    
-    // 2. 数据类型
-    const auto& supportList = GetDtypeSupportList();
-    OP_CHECK_DTYPE_NOT_SUPPORT(self, supportList, return ACLNN_ERR_PARAM_INVALID);
-    OP_CHECK_DTYPE_NOT_SUPPORT(other, supportList, return ACLNN_ERR_PARAM_INVALID);
-    OP_CHECK_DTYPE_NOT_SUPPORT(out, supportList, return ACLNN_ERR_PARAM_INVALID);
-    
-    // 3. 类型推导
-    auto promoteType = op::PromoteType(self->GetDataType(), other->GetDataType());
-    if (promoteType == DataType::DT_UNDEFINED || !CanCast(promoteType, out->GetDataType())) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Dtype promote failed.");
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-    
-    // 4. Shape 检查
-    OP_CHECK_MAX_DIM(self, 8, return ACLNN_ERR_PARAM_INVALID);
-    OP_CHECK_MAX_DIM(other, 8, return ACLNN_ERR_PARAM_INVALID);
-    
-    op::Shape broadcastShape;
-    OP_CHECK_BROADCAST_AND_INFER_SHAPE(self, other, broadcastShape, return ACLNN_ERR_PARAM_INVALID);
-    if (broadcastShape != out->GetViewShape()) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "Shape mismatch.");
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-    
-    return ACLNN_SUCCESS;
-}
-```
-
----
-
-## 四、执行接口模板
-
-```cpp
-aclnnStatus aclnnXxx(
-    void* workspace, uint64_t workspaceSize,
-    aclOpExecutor* executor, aclrtStream stream)
-{
-    L2_DFX_PHASE_2(aclnnXxx);
+    L2_DFX_PHASE_2(aclnn{Op});
     return CommonOpExecutorRun(workspace, workspaceSize, executor, stream);
 }
 ```
 
 ---
 
-## 五、常见计算流程
+## 五、L0 API 实现规范
 
-### 5.1 二元运算（Add/Mul/Sub/Div）
-
-```
-A → Contiguous → Cast(推导类型) ─┐
-                                 ├→ Op → Cast(输出类型) → ViewCopy → Out
-B → Contiguous → Cast(推导类型) ─┘
-```
-
-### 5.2 规约运算（ReduceSum/Mean/Max）
-
-```
-Input → Contiguous → Cast(计算类型) → Reduce(dims,keepdim) → Cast(输出类型) → ViewCopy → Out
-```
-
-### 5.3 单目运算（Cast/Neg/Abs）
-
-```
-Input → Contiguous → Op → ViewCopy → Out
-```
-
-### 5.4 转换运算（Transpose/Permute）
-
-```
-Input → Contiguous → Transpose(dims) → ViewCopy → Out
-```
-
----
-
-## 六、必需头文件
+### 5.1 引入头文件和注册算子
 
 ```cpp
-#include "aclnn_xxx.h"
-#include "xxx.h"
-#include "aclnn_kernels/cast.h"
-#include "aclnn_kernels/contiguous.h"
-#include "aclnn_kernels/common/op_error_check.h"
-#include "opdev/common_types.h"
-#include "opdev/data_type_utils.h"
-#include "opdev/op_dfx.h"
-#include "opdev/op_executor.h"
+#include "{op}.h"
+#include "opdev/aicpu/aicpu_task.h"
 #include "opdev/op_log.h"
+#include "opdev/op_dfx.h"
 #include "opdev/shape_utils.h"
-#include "opdev/tensor_view_utils.h"
-#include "opdev/platform.h"
+#include "opdev/make_op_executor.h"
 #include "op_api/aclnn_check.h"
-#include "op_api/op_api_def.h"
+
+using namespace op;
+
+namespace l0op {
+
+OP_TYPE_REGISTER({Op});
 ```
 
----
-
-## 七、常用工具速查
-
-### 7.1 Executor 操作
-
-| 操作 | 代码 |
-|-----|------|
-| 创建 | `auto exec = CREATE_EXECUTOR();` |
-| 释放 | `exec.ReleaseTo(executor);` |
-| 获取大小 | `exec->GetWorkspaceSize()` |
-| 分配tensor | `exec->AllocTensor(shape, dtype)` |
-| Scalar转Tensor | `exec->ConvertToTensor(scalar, dtype)` |
-| 分配数组 | `exec->AllocIntArray(data, size)` |
-
-### 7.2 L0 算子
-
-| 算子 | 功能 |
-|-----|------|
-| `l0op::Contiguous(t, exec)` | 转连续 |
-| `l0op::Cast(t, dtype, exec)` | 类型转换 |
-| `l0op::ViewCopy(src, dst, exec)` | 视图拷贝 |
-| `l0op::Add/Mul/Sub/Div(...)` | 四则运算 |
-| `l0op::ReduceSumOp(t, dims, keepdim, exec)` | 规约 |
-
-### 7.3 检查宏
-
-| 宏 | 用途 |
-|----|------|
-| `OP_CHECK_NULL(ptr, action)` | 空指针 |
-| `OP_CHECK_DTYPE_NOT_SUPPORT(t, list, action)` | 类型检查 |
-| `OP_CHECK_MAX_DIM(t, max, action)` | 维度限制 |
-| `OP_CHECK_BROADCAST_AND_INFER_SHAPE` | 广播检查 |
-| `CHECK_RET(cond, err)` | 条件返回 |
-
-### 7.4 数据类型
-
-| 函数 | 功能 |
-|-----|------|
-| `op::PromoteType(d1, d2)` | 类型推导 |
-| `op::CanCast(from, to)` | 能否转换 |
-| `op::IsFloatingType(d)` | 浮点判断 |
-| `op::IsIntegralType(d, bool)` | 整数判断 |
-
----
-
-## 八、平台适配
+### 5.2 定义各芯片架构支持的数据类型
 
 ```cpp
-// 判断芯片架构
-auto curArch = GetCurrentPlatformInfo().GetCurNpuArch();
+static const std::initializer_list<op::DataType> AICORE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_FLOAT16,
+    DataType::DT_BF16, DataType::DT_INT32};
 
-// 常见架构
-NpuArch::DAV_1001   // Ascend 910
-NpuArch::DAV_2201   // Ascend 910B
-NpuArch::DAV_3510   // Ascend 910_93 (RegBase)
+static const std::initializer_list<op::DataType> ASCEND610LITE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_FLOAT16, DataType::DT_INT32};
 
-// 判断 RegBase
-static inline bool IsRegBase() {
-    return GetCurrentPlatformInfo().GetCurNpuArch() == NpuArch::DAV_3510;
-}
+static const std::initializer_list<op::DataType> ASCEND910B_AICORE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_FLOAT16,
+    DataType::DT_BF16, DataType::DT_INT32, DataType::DT_INT64};
 
-// 根据平台选择支持列表
-if (IsRegBase()) {
-    return REG_BASE_DTYPE_SUPPORT_LIST;  // 更多数据类型
-} else {
-    return ASCEND910_DTYPE_SUPPORT_LIST;
-}
+static const std::initializer_list<op::DataType> ARCH_REGBASE_AICORE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_FLOAT16, DataType::DT_BF16,
+    DataType::DT_INT8, DataType::DT_INT16, DataType::DT_INT32,
+    DataType::DT_INT64};
 ```
 
----
-
-## 九、错误码
-
-| 错误码 | 含义 | 使用场景 |
-|-------|------|---------|
-| `ACLNN_SUCCESS` | 成功 | 正常返回 |
-| `ACLNN_ERR_PARAM_NULLPTR` | 空指针 | 参数为空 |
-| `ACLNN_ERR_PARAM_INVALID` | 参数无效 | 类型/shape错误 |
-| `ACLNN_ERR_INNER_CREATE_EXECUTOR` | 创建失败 | Executor创建 |
-| `ACLNN_ERR_INNER_NULLPTR` | 内部空指针 | 中间结果为空 |
-
----
-
-## 十、性能优化要点
-
-### 10.1 避免不必要的 Contiguous
+### 5.3 判断是否支持AiCore
 
 ```cpp
-if (IsRegBase() && l0op::IsXxxSupportNonContiguous(self, other)) {
-    // 直接使用非连续tensor
-    result = l0op::XxxOp(self, other, executor);
-} else {
-    auto selfContiguous = l0op::Contiguous(self, executor);
-    result = l0op::XxxOp(selfContiguous, other, executor);
+static bool IsAiCoreSupport(const aclTensor* self)
+{
+    auto npuArch = GetCurrentPlatformInfo().GetCurNpuArch();
+    if (IsRegBase(npuArch)) {
+        return CheckType(self->GetDataType(), ARCH_REGBASE_AICORE_DTYPE_SUPPORT_LIST);
+    }
+    if (npuArch == NpuArch::DAV_2201) {
+        return CheckType(self->GetDataType(), ASCEND910B_AICORE_DTYPE_SUPPORT_LIST);
+    }
+    if (npuArch == NpuArch::DAV_3102) {
+        return CheckType(self->GetDataType(), ASCEND610LITE_DTYPE_SUPPORT_LIST);
+    }
+    return CheckType(self->GetDataType(), AICORE_DTYPE_SUPPORT_LIST);
 }
 ```
 
-### 10.2 避免不必要的 Cast
+### 5.4 形状推导
 
 ```cpp
-if (self->GetDataType() == promoteType) {
-    selfCasted = self;  // 无需转换
-} else {
-    selfCasted = l0op::Cast(self, promoteType, executor);
+static bool {Op}InferShape(const op::Shape& selfShape, op::Shape& outShape)
+{
+    outShape = selfShape;
+    return true;
 }
 ```
 
-### 10.3 空tensor快速返回
+### 5.5 AiCore Kernel 实现
 
 ```cpp
-if (self->IsEmpty()) {
-    *workspaceSize = 0;
-    uniqueExecutor.ReleaseTo(executor);
-    return ACLNN_SUCCESS;
+static const aclTensor* {Op}AiCore(const aclTensor* self,
+                                    const aclTensor* out,
+                                    aclOpExecutor* executor)
+{
+    L0_DFX({Op}AiCore, self, out);
+
+    auto ret = ADD_TO_LAUNCHER_LIST_AICORE({Op},
+        OP_INPUT(self), OP_OUTPUT(out));
+    OP_CHECK(
+        ret == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "{Op}AiCore failed."),
+        return nullptr);
+    return out;
+}
+```
+
+### 5.6 AiCpu Kernel 实现
+
+```cpp
+static const aclTensor* {Op}AiCpu(const aclTensor* self,
+                                   const aclTensor* out,
+                                   aclOpExecutor* executor)
+{
+    L0_DFX({Op}AiCpu, self, out);
+
+    static internal::AicpuTaskSpace space("{Op}", ge::DEPEND_IN_SHAPE, true);
+    auto ret = ADD_TO_LAUNCHER_LIST_AICPU({Op},
+        OP_ATTR_NAMES(), OP_INPUT(self), OP_OUTPUT(out));
+    OP_CHECK(
+        ret == ACLNN_SUCCESS,
+        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "{Op}AiCpu failed."),
+        return nullptr);
+    return out;
+}
+```
+
+### 5.7 L0 主函数实现
+
+```cpp
+const aclTensor* {Op}(const aclTensor* self, aclOpExecutor* executor)
+{
+    Shape outShape;
+    const aclTensor* out = nullptr;
+
+    // 形状推导
+    if (!{Op}InferShape(self->GetViewShape(), outShape)) {
+        OP_LOGE(ACL_ERROR_INVALID_PARAM, "infer shape failed.");
+        return nullptr;
+    }
+
+    // 分配输出Tensor
+    out = executor->AllocTensor(outShape, self->GetDataType());
+
+    // 根据是否支持AiCore选择执行方式
+    if (IsAiCoreSupport(self)) {
+        return {Op}AiCore(self, out, executor);
+    } else {
+        return {Op}AiCpu(self, out, executor);
+    }
 }
 ```
 
 ---
 
-## 十一、开发清单
+## 六、注意事项
 
-- [ ] 编写 `aclnn_xxx.h` 头文件（含详细注释）
-- [ ] 实现参数检查函数
-- [ ] 实现 `aclnnXxxGetWorkspaceSize`
-- [ ] 实现 `aclnnXxx`
-- [ ] 测试覆盖：
-  - [ ] 正常场景
-  - [ ] 空tensor
-  - [ ] 非连续tensor
-  - [ ] 不同数据类型
-  - [ ] 广播场景
-  - [ ] 错误场景
-
----
-
-## 十二、参考示例
-
-| 算子类型 | 路径 |
-|---------|------|
-| 二元运算 | `ops-math/math/add/op_api/` |
-| 乘法运算 | `ops-math/math/mul/op_api/` |
-| 规约运算 | `ops-math/math/reduce_sum/op_api/` |
-| 类型转换 | `ops-math/math/cast/op_api/` |
-| 转置操作 | `ops-math/conversion/transpose/op_api/` |
+1. **宏定义常量**：在头文件中定义 `ACLNN_MAX_SHAPE_RANK` 等常量
+2. **命名规范**：
+   - 文件名：小写 `aclnn_{op}.h`、`{op}.h`
+   - L2接口：`aclnn{Op}`
+   - L0接口：`l0op::{Op}`
+3. **注册算子**：L0实现中必须使用 `OP_TYPE_REGISTER({Op})` 注册
+4. **平台兼容性**：针对不同芯片架构提供不同的支持列表
+5. **调试支持**：使用 `L2_DFX` 和 `L0_DFX` 宏便于调试
+6. **内存管理**：始终使用 `uniqueExecutor` 管理执行器生命周期
+7. **错误码**：使用框架定义的错误码，如 `ACLNN_ERR_PARAM_INVALID`
 
 ---
 
-**文档版本**: v2.0  
-**更新日期**: 2025-03
+## 七、扩展场景
+
+### 7.1 多输入算子
+
+参考 `add`、`mul`、`sub` 等二元算子实现，需要：
+- 支持广播
+- 类型推导
+- 输入输出shape检查
+
+### 7.2 Inplace算子
+
+输出Tensor与输入Tensor相同，需要：
+- 额外的shape检查
+- 参数验证更严格
+
+### 7.3 带属性的算子
+
+如带 `alpha` 缩放的算子，需要：
+- 属性验证
+- 特殊值处理（如alpha=1）
+
+
