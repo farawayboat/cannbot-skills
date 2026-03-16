@@ -147,6 +147,22 @@ ReduceSum<float, Pattern::Reduce::RA>(resultLocal, xLocal, tmpLocal, srcShape, t
 - `srcShape[1]` 必须使用 `alignedCols`（32字节对齐）
 - 输出是向量（tileA0Len 个值）
 
+**为什么选择 Pattern::RA**:
+
+多核切分后，每个核处理部分 `(R, A0_inner)` 的数据，在 UB 中布局为：
+```
+[row0的全部A0_inner, row1的全部A0_inner, ..., row{R-1}的全部A0_inner]
+```
+即 `(R, alignedCols)` 的 2D 矩阵。
+
+Pattern::RA 的含义：
+- **R** = Reduce 维度（沿第一维归约）
+- **A** = Align 维度（保留第二维）
+
+对于每个 `a0` 位置（0 到 A0_inner-1），取 R 个值归约，输出 A0_inner 个结果。
+
+**注意**：不能用 Level 2 API `Reduce<T>(dst, src, tmp, count)`，因为它只能处理连续数据。
+
 ### 4.3 数据搬运（关键！）
 
 **GM→UB 使用 DataCopyPad**:

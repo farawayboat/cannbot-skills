@@ -1,6 +1,6 @@
 ---
 name: ascendc-operator-kernel-design
-description: Ascend C 算子设计知识库。提供算子分类体系、通用设计要素（多核切分、UB切分、Buffer规划、分支覆盖）和各类别详细设计指南。触发：需要查阅算子设计方法或分类特征时。
+description: Ascend C 算子设计知识库。提供算子分类体系、通用设计要素（多核切分、UB切分、Buffer规划、分支覆盖）和各类别详细设计指南。触发：设计 Tiling 策略（多核切分/UB切分）、规划 Buffer 分配、查阅某类算子设计方法（如 Reduction、Index-Tracking）、需要了解算子设计要素时。
 ---
 
 # Ascend C 算子 Kernel 详细设计指南
@@ -9,15 +9,28 @@ description: Ascend C 算子设计知识库。提供算子分类体系、通用�
 
 | 类别 | 特征 | 典型算子 | 设计指南 |
 |------|------|---------|---------|
-| Reduction 归约类 | 沿轴归约，输出维度减少 | ReduceSum, Softmax, LayerNorm | ✅ [快速参考](references/reduction/guide.md) / [完整方法论](references/reduction/methodology.md) |
+| **Reduction 归约类** | 沿轴归约，只返回值 | ReduceSum, ReduceMax, Softmax, LayerNorm | ✅ [快速参考](references/reduction/guide.md) / [完整方法论](references/reduction/methodology.md) |
+| **Index-Tracking 索引跟踪类** | 归约+索引跟踪，返回值+位置 | ArgMax, ArgMin, TopK, Sort, Where | ✅ [快速参考](references/index-tracking/guide.md) / [ArgMax详细](references/index-tracking/argmax.md) / [TopK详细](references/index-tracking/topk.md) / [Sort详细](references/index-tracking/sort.md) / [条件查找](references/index-tracking/conditional.md) |
 | Elementwise 逐元素类 | 输入输出Shape相同，逐元素独立计算 | Sin, Cos, Abs | 📋 规划中 |
 | Broadcast 广播类 | 输入Shape不同，需广播对齐 | Add, Mul, Sub | 📋 规划中 |
 | Conversion 数据转换类 | 改变布局/形状，合并/拆分张量 | Transpose, Concat, Split | 📋 规划中 |
 | Random 随机类 | 生成随机数，需种子管理 | RandomUniform, Dropout | 📋 规划中 |
-| Advanced 高级算法类 | 复杂算法，可能需要多Pass/Workspace | Sort, TopK, Unique | 📋 规划中 |
 | MatMul 矩阵乘类 | 矩阵乘法，高计算密度，用Cube单元 | MatMul, BatchMatMul | 📋 规划中 |
 | Convolution 卷积类 | 空间卷积，滑动窗口计算 | Conv2D, DepthwiseConv | 📋 规划中 |
 | NN 神经网络类 | 神经网络专用，多种操作组合 | FlashAttention, GroupNorm | 📋 规划中 |
+
+### Index-Tracking vs Reduction 的关系
+
+**核心区别**：
+
+| 维度 | Reduction | Index-Tracking |
+|------|-----------|----------------|
+| **输出** | 只返回值 | 值 + 索引/位置 |
+| **API** | ReduceMax/Sum | ReduceMax(calIndex=true) 或 Compare+Select |
+| **Buffer** | 较少（2-3个） | 更多（5-7个，需存储索引） |
+| **设计要素** | 基础 | 相同（多核切分、UB切分、Tiling完全一致） |
+
+**重要**：Index-Tracking 算子的**设计方法论与 Reduction 完全相同**，只是需要额外处理索引。
 
 ---
 

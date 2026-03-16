@@ -109,8 +109,38 @@ pipe.InitBuffer(inQueue, 2, SIZE);    // ✅ UB 静态分配（Kernel 侧）
 |---------|---------|---------|
 | **GM 数据搬运** | [api-datacopy.md](api-datacopy.md) | 禁用 SetValue/GetValue，强制 DataCopyPad |
 | **Reduce API** | [api-reduce.md](api-reduce.md) | dst ≠ tmpBuffer，禁用低阶 API |
+| **Compare 256字节对齐** | 见下文 2.1 | count 需 256B 对齐，padding 策略 |
 | **repeatTime 限制** | [api-repeat-limits.md](api-repeat-limits.md) | uint8_t 最大 255，需分批处理 |
 | **流水线同步** | [api-pipeline.md](api-pipeline.md) | MTE/Vector 必须用 EnQue/DeQue 同步 |
+
+### 2.1 Compare API 256字节对齐约束
+
+**约束**：`count` 个元素所占空间必须 **256 字节对齐**
+
+**处理方案**：Padding 策略
+
+```cpp
+// 1. 计算对齐大小（float 类型：64 的倍数）
+constexpr uint32_t A0 = 32;
+constexpr uint32_t A0_ALIGN = (A0 + 63) / 64 * 64;  // = 64
+
+// 2. UB Buffer 使用对齐大小
+pipe.InitBuffer(inQueue, 1, R * A0_ALIGN * sizeof(float));
+
+// 3. CopyIn 时填充极值
+Duplicate(xLocal, -FLT_MAX, R * A0_ALIGN);  // ArgMax 用极小值
+// 再拷贝实际数据到前 A0 个位置
+
+// 4. API 调用使用对齐大小
+Compare(cmpLocal, srcLocal, maxLocal, CMPMODE::GT, A0_ALIGN);
+
+// 5. CopyOut 只输出有效数据
+DataCopy(dstGm, yLocal, A0);  // 只输出 A0 个
+```
+
+**极值选择**：
+- ArgMax / 找最大值：`-FLT_MAX` 或 `-INFINITY`
+- ArgMin / 找最小值：`FLT_MAX` 或 `INFINITY`
 
 ---
 
@@ -157,6 +187,7 @@ float val = 1.0 / sumVal;  // 若 T 是 half，精度损失
 - [ ] 是否使用了 WholeReduce 等低阶 API → 改用高阶 Reduce API
 - [ ] 是否使用了 `const` 而非 `constexpr` → 改用 `constexpr`
 - [ ] 是否使用了不存在的类型（如 `TensorShape`）→ 查阅正确 API
+- [ ] Compare API 的 count 是否满足 256 字节对齐 → 使用 padding 策略
 
 ---
 

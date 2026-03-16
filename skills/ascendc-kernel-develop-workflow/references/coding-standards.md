@@ -40,22 +40,34 @@ uint32_t tileLength = CalculateTileSize(ubSize);  // ✅
 
 **注意**：
 - `AscendC::GetBlockNum()` 在 **Kernel 代码内部**调用
-- `aclrtGetDeviceResLimit()` 在 **Host 侧**调用
+- `aclrtGetDeviceInfo()` 在 **Host 侧**调用，且必须在`aclrtSetDevice`接口后调用
 
 #### 2.3 动态核数计算 ⚠️ **强制要求**
 
 **核心规范**：
-1. Host 侧通过 `aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum)` 获取设备核数
+1. Host 侧根据算子类型选择正确的 API 获取设备核数
 2. Host 侧根据数据量计算：`usedNumBlocks = min(totalRows, availableCoreNum)`
 3. Tiling 必须包含：`totalRows`, `rowsPerCore`, `rowsTail`, `usedCoreNum`
 4. Kernel 侧必须检查：`if (blockIdx >= usedCoreNum) return;`
 
+**核数获取 API 选择** ⚠️ **关键**：
+
+| 算子类型 | 使用的 API | 说明 |
+|---------|-----------|------|
+| **纯向量计算**（Add/Mul/Div/Reduce等） | `ACL_DEV_ATTR_VECTOR_CORE_NUM` | 使用 Vector Core 数量 |
+| **矩阵计算**（MatMul/Conv等） | `ACL_DEV_ATTR_CUBE_CORE_NUM` | 使用 Cube Core 数量 |
+| **混合计算** | `ACL_DEV_ATTR_AICORE_CORE_NUM` | 使用 AI Core 数量 |
+
 **关键接口**：
 ```cpp
-// Host 侧
-uint32_t availableCoreNum = 8;
-aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum);
-uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : availableCoreNum;
+// Host 侧 - 纯向量算子示例
+int64_t availableCoreNum = 8;  // 默认值
+aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_VECTOR_CORE_NUM, &availableCoreNum);
+uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : (uint32_t)availableCoreNum;
+
+// Host 侧 - 矩阵算子示例
+int64_t availableCoreNum = 8;
+aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_CUBE_CORE_NUM, &availableCoreNum);
 
 // Tiling 结构体
 struct CustomTiling {
@@ -73,7 +85,8 @@ if (blockIdx >= tiling.usedCoreNum) return;  // 越界检查
 **常见错误**：
 | 错误 | 正确做法 |
 |-----|---------|
-| `uint32_t numBlocks = 8;` | 动态获取：`aclrtGetDeviceResLimit()` |
+| `uint32_t numBlocks = 8;` | 动态获取：`aclrtGetDeviceInfo()` |
+| 纯向量算子用 `ACL_DEV_ATTR_AICORE_CORE_NUM` | 使用 `ACL_DEV_ATTR_VECTOR_CORE_NUM` |
 | 未检查 `blockIdx >= usedCoreNum` | 添加越界检查 |
 | 尾核未处理 `rowsTail` | 最后一个核处理余数 |
 
