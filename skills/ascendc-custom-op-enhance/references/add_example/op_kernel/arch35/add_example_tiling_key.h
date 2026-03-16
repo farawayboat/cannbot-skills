@@ -10,11 +10,18 @@
 
 /*!
  * \file add_example_tiling_key.h
- * \brief TilingKey 定义，用于区分不同的 dtype 分支
+ * \brief Tiling 模板参数定义示例
  * 
- * TilingKey 映射：
- * - ELEMENTWISE_TPL_SCH_MODE_0 (0): FLOAT 类型
- * - ELEMENTWISE_TPL_SCH_MODE_1 (1): INT32 类型
+ * 模板参数类型 (DECL定义 / SEL选择)：
+ *   - DATATYPE: 原生数据类型 (C_DT_FLOAT, C_DT_FLOAT16...)
+ *   - DTYPE:    自定义DataType
+ *   - FORMAT:   数据格式 (C_FORMAT_ND, C_FORMAT_NCHW...)
+ *   - UINT:     无符号整数 (RANGE/LIST/MIX)
+ *   - BOOL:     布尔值 (0/1)
+ *   - KERNEL_TYPE: 核类型 (AIV_ONLY, AIC_ONLY...)
+ *   - DETERMINISTIC: 确定性计算 (仅SEL)
+ * 
+ * 参考：ascendc/host_api/tiling/template_argument.h
  */
 
 #ifndef __ADD_EXAMPLE_TILING_KEY_H__
@@ -22,14 +29,20 @@
 
 #include "ascendc/host_api/tiling/template_argument.h"
 
-#define ELEMENTWISE_TPL_SCH_MODE_0 0
-#define ELEMENTWISE_TPL_SCH_MODE_1 1
+ASCENDC_TPL_ARGS_DECL(AddExample,
+    ASCENDC_TPL_DATATYPE_DECL(D_T_X, C_DT_FLOAT, C_DT_INT32, ASCENDC_TPL_INPUT(0)),
+    ASCENDC_TPL_UINT_DECL(BUFFER_MODE, 8, ASCENDC_TPL_UI_LIST, 0, 1)
+);
 
-ASCENDC_TPL_ARGS_DECL(
-    AddExample,
-    ASCENDC_TPL_UINT_DECL(schMode, 1, ASCENDC_TPL_UI_LIST, ELEMENTWISE_TPL_SCH_MODE_0, ELEMENTWISE_TPL_SCH_MODE_1));
-
-ASCENDC_TPL_SEL(ASCENDC_TPL_ARGS_SEL(
-    ASCENDC_TPL_UINT_SEL(schMode, ASCENDC_TPL_UI_LIST, ELEMENTWISE_TPL_SCH_MODE_0, ELEMENTWISE_TPL_SCH_MODE_1)));
+ASCENDC_TPL_SEL(
+    ASCENDC_TPL_ARGS_SEL(
+        ASCENDC_TPL_DATATYPE_SEL(D_T_X, C_DT_FLOAT),
+        ASCENDC_TPL_UINT_SEL(BUFFER_MODE, ASCENDC_TPL_UI_LIST, 0, 1)
+    ),
+    ASCENDC_TPL_ARGS_SEL(
+        ASCENDC_TPL_DATATYPE_SEL(D_T_X, C_DT_INT32),
+        ASCENDC_TPL_UINT_SEL(BUFFER_MODE, ASCENDC_TPL_UI_LIST, 0, 1)
+    ),
+);
 
 #endif

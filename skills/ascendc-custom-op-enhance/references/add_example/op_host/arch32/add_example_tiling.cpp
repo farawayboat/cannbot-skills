@@ -28,8 +28,9 @@ using Ops::Base::FloorAlign;
 using Ops::Base::GetUbBlockSize;
 
 constexpr uint32_t WS_SYS_SIZE = 0U;
-constexpr int64_t BUFFER_NUM = 6;  // UB tensor 数量：2输入×2(双缓冲) + 1输出×2(双缓冲) = 6
 constexpr int64_t TYPE_SIZE = 4;
+// 双缓冲阈值：数据量大于此值时启用双缓冲
+constexpr int64_t MIN_SPLIT_THRESHOLD = 1024;
 
 static const gert::Shape g_vec_1_shape = {1};
 
@@ -133,24 +134,21 @@ static ge::graphStatus AddExampleTilingFunc(gert::TilingContext* context)
     int64_t usedCoreNum = Ops::Base::CeilDiv(totalIdx, tiling->blockFactor);
     
     // UB 切分：按可用 UB 大小和 tensor 数量均分
+    // 双缓冲时 UB tensor 数量：2输入×2(双缓冲) + 1输出×2(双缓冲) = 6
+    // 单缓冲时 UB tensor 数量：2输入×1 + 1输出×1 = 3
     // 公式：(UB总大小 / 类型大小) / tensor数量，然后按 UB 块大小对齐
-    int64_t ubCanUse = static_cast<int64_t>(ubSize);
     int64_t ubBlockSize = Ops::Base::GetUbBlockSize(context);
-    tiling->ubFactor = Ops::Base::FloorAlign(Ops::Base::FloorDiv((ubCanUse / TYPE_SIZE), BUFFER_NUM), ubBlockSize);
+    int useDoubleBuffer = (totalIdx > MIN_SPLIT_THRESHOLD) ? 1 : 0;
+    int64_t bufferNum = useDoubleBuffer ? 6 : 3;
+    tiling->ubFactor = Ops::Base::FloorAlign(Ops::Base::FloorDiv((static_cast<int64_t>(ubSize) / TYPE_SIZE), bufferNum), ubBlockSize);
 
     context->SetBlockDim(usedCoreNum);
-    uint64_t tilingKey = 0;
-    // 区分dtype走不同得tiling key分支.
-    if (dataType == ge::DT_FLOAT) {
-        tilingKey = GET_TPL_TILING_KEY(ELEMENTWISE_TPL_SCH_MODE_0);
-        context->SetTilingKey(tilingKey);
-    } else if (dataType == ge::DT_INT32) {
-        tilingKey = GET_TPL_TILING_KEY(ELEMENTWISE_TPL_SCH_MODE_1);
-        context->SetTilingKey(tilingKey);
-    } else {
-        OP_LOGE(context, "get dtype error");
-        return ge::GRAPH_FAILED;
-    }
+
+    // 5、设置 TilingKey
+    // 参数顺序与add_example_tiling_key.h中 ASCENDC_TPL_ARGS_DECL 定义一致
+    // 参数会映射到add_example_arch32.cpp中kernel 入口模板参数：add_example<D_T_X, BUFFER_MODE>
+    uint32_t dTypeX = static_cast<uint32_t>(dataType);
+    ASCENDC_TPL_SEL_PARAM(context, dTypeX, useDoubleBuffer);
     return ge::GRAPH_SUCCESS;
 }
 
@@ -159,7 +157,7 @@ static ge::graphStatus TilingParseForAddExample([[maybe_unused]] gert::TilingPar
     return ge::GRAPH_SUCCESS;
 }
 
-struct AddExampleCompileInfo {}; // 必须定义
+struct AddExampleCompileInfo {}; // 必须定义, 入图场景依赖
 
 // tiling注册入口.
 IMPL_OP_OPTILING(AddExample).Tiling(AddExampleTilingFunc).TilingParse<AddExampleCompileInfo>(TilingParseForAddExample);
