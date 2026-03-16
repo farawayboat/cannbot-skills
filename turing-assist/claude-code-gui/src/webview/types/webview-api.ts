@@ -63,6 +63,10 @@ export type ExtensionToWebviewMessageType =
     | "opencode.sessionRenamed"
     | "opencode.sessionInfo"
     | "opencode.sessionDiff"
+    | "opencode.mcpConfigLoaded"
+    | "opencode.mcpStatus"
+    | "opencode.mcpAdded"
+    | "opencode.mcpServerDeleted"
     | "sessionModeChanged";
 
 /**
@@ -102,6 +106,10 @@ export type ExtensionToWebviewMessage =
     | OpenCodeSessionRenamedMessage
     | OpenCodeSessionInfoMessage
     | OpenCodeSessionDiffMessage
+    | OpenCodeMcpConfigLoadedMessage
+    | OpenCodeMcpStatusMessage
+    | OpenCodeMcpAddedMessage
+    | OpenCodeMcpServerDeletedMessage
     | SessionModeChangedMessage;
 
 /**
@@ -526,6 +534,64 @@ export interface OpenCodeSessionDiffMessage extends BaseExtensionMessage {
 }
 
 /**
+ * OpenCode MCP config loaded message - sent when MCP configuration is loaded from config files
+ */
+export interface OpenCodeMcpConfigLoadedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpConfigLoaded";
+    /** Config result */
+    config?: {
+        global?: { config: { mcp?: Record<string, any> }; path: string };
+        project?: { config: { mcp?: Record<string, any> }; path: string };
+        merged?: { mcp?: Record<string, any> };
+    };
+    /** Error message if loading failed */
+    error?: string;
+    /** Source of the config change */
+    source?: "global" | "project";
+}
+
+/**
+ * OpenCode MCP status message - sent when MCP server connection status changes
+ */
+export interface OpenCodeMcpStatusMessage extends BaseExtensionMessage {
+    type: "opencode.mcpStatus";
+    /** MCP server status by name */
+    status?: Record<string, {
+        status: "connected" | "disconnected" | "connecting" | "error" | "disabled" | "ready" | "starting" | "failed";
+        error?: string;
+        tools?: string[];
+    }>;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode MCP added message - sent when MCP server is added successfully
+ */
+export interface OpenCodeMcpAddedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpAdded";
+    /** Server name */
+    name: string;
+    /** Target config file (global or project) */
+    target?: "global" | "project";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode MCP server deleted message - sent when MCP server is deleted
+ */
+export interface OpenCodeMcpServerDeletedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpServerDeleted";
+    /** Server name */
+    name: string;
+    /** Target config file (global or project) */
+    target?: "global" | "project";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
  * Session mode changed message
  */
 export interface SessionModeChangedMessage extends BaseExtensionMessage {
@@ -583,6 +649,9 @@ export type WebviewToExtensionMessageType =
     | "opencode.getSessionMessages"
     | "opencode.translate"
     | "opencode.connectAndCreateSession"
+    | "opencode.loadMcpConfig"
+    | "opencode.addMcp"
+    | "opencode.deleteMcpServer"
     | "switchToCannAssist"
     | "switchToClaudeGui"
     | "switchToOpenCode"
@@ -628,6 +697,7 @@ export type WebviewToExtensionMessage =
     | OpenCodeGetSessionStatusesRequest
     | OpenCodeGetSessionMessagesRequest
     | OpenCodeTranslateRequest
+    | OpenCodeLoadMcpConfigRequest
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
@@ -1196,4 +1266,11 @@ export interface OpenCodeTranslateRequest extends BaseWebviewMessage {
     type: "opencode.translate";
     /** Text to translate */
     text: string;
+}
+
+/**
+ * OpenCode load MCP config request - reload MCP configuration from config files
+ */
+export interface OpenCodeLoadMcpConfigRequest extends BaseWebviewMessage {
+    type: "opencode.loadMcpConfig";
 }

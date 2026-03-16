@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart } from "../../../shared/types/session";
 import { useSessionRevert } from "../../hooks/useSessionRevert";
 import { useSessionDiff } from "../../hooks/useSessionDiff";
-import { useMCPStore } from "../../stores/mcpStore";
+import { useOpenCodeMCPStore } from "../../stores/opencodeMcpStore";
 import {
     useOpenCodeProviders,
     useOpenCodeSelectedModel,
@@ -1086,6 +1086,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             (window as any).vscode.postMessage({
                 type: "opencode.getMcpStatus",
             });
+            // 请求 MCP 配置文件（用于前端 UI 配置）
+            console.log("[ChatView] 发送 loadMcpConfig 请求");
+            (window as any).vscode.postMessage({
+                type: "opencode.loadMcpConfig",
+            });
             // 请求会话状态（用于会话列表显示状态）
             console.log("[ChatView] 发送 getSessionStatuses 请求");
             (window as any).vscode.postMessage({
@@ -1639,8 +1644,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 console.log("[ChatView] 处理 MCP 状态:", message.status);
                 if (message.status && !message.error) {
                     // 将后端 MCP 状态同步到本地 store
-                    const { importServers } = useMCPStore.getState();
-                    const configs = Object.entries(message.status as Record<string, any>).map(
+                    const { importServers, setServerStatus } = useOpenCodeMCPStore.getState();
+                    const statusData = message.status as Record<string, any>;
+
+                    // 首先导入服务器配置
+                    const configs = Object.entries(statusData).map(
                         ([name, statusInfo]: [string, any]) => ({
                             id: name,
                             name,
@@ -1649,6 +1657,69 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         }),
                     );
                     importServers(configs);
+
+                    // 然后更新每个服务器的连接状态
+                    Object.entries(statusData).forEach(([name, statusInfo]: [string, any]) => {
+                        // 将后端状态映射到前端状态
+                        let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
+                        const backendStatus = statusInfo.status as string;
+
+                        if (backendStatus === "connected" || backendStatus === "ready") {
+                            status = "connected";
+                        } else if (backendStatus === "connecting" || backendStatus === "starting") {
+                            status = "connecting";
+                        } else if (backendStatus === "error" || backendStatus === "failed") {
+                            status = "error";
+                        } else if (backendStatus === "disabled") {
+                            status = "disabled";
+                        } else {
+                            status = "disconnected";
+                        }
+
+                        console.log(`[ChatView] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
+                        setServerStatus(name, status, statusInfo.error);
+                    });
+                }
+            }
+
+            // 处理 MCP 配置文件加载结果
+            if (message && message.type === "opencode.mcpConfigLoaded") {
+                console.log("[ChatView] 处理 MCP 配置加载结果:", message.config, "来源:", message.source);
+                if (message.error) {
+                    console.error("[ChatView] MCP 配置加载错误:", message.error);
+                } else if (message.config) {
+                    const config = message.config as {
+                        global?: { config: { mcp?: Record<string, any> }; path: string };
+                        project?: { config: { mcp?: Record<string, any> }; path: string };
+                        merged?: { mcp?: Record<string, any> };
+                    };
+                    const source = (message.source as "global" | "project") || "project";
+                    console.log("[ChatView] MCP 配置详情:");
+                    console.log("  - 是否有全局配置:", !!config.global);
+                    console.log("  - 是否有项目配置:", !!config.project);
+                    console.log("  - 合并后 MCP:", config.merged?.mcp);
+                    console.log("  - 变更来源:", source);
+
+                    const { importFromConfig } = useOpenCodeMCPStore.getState();
+
+                    // 根据变更来源，先导入对应来源的配置
+                    // importFromConfig 会保留其他来源的服务器
+                    if (source === "global" && config.global?.config?.mcp) {
+                        console.log("[ChatView] 导入全局 MCP 服务器:", Object.keys(config.global.config.mcp));
+                        importFromConfig({ mcp: config.global.config.mcp }, "global");
+                    }
+                    if (source === "project" && config.project?.config?.mcp) {
+                        console.log("[ChatView] 导入项目 MCP 服务器:", Object.keys(config.project.config.mcp));
+                        importFromConfig({ mcp: config.project.config.mcp }, "project");
+                    }
+
+                    // 如果是首次加载（没有 source），则导入合并后的配置
+                    if (!message.source && config.merged?.mcp) {
+                        console.log("[ChatView] 首次加载，导入合并后的 MCP 服务器:", Object.keys(config.merged.mcp));
+                        importFromConfig({ mcp: config.merged.mcp }, "project");
+                    }
+
+                    console.log("[ChatView] MCP 服务器导入完成");
                 }
             }
 
@@ -1746,7 +1817,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 console.log("[ChatView] 处理 MCP 连接:", message);
                 if (!message.error) {
                     // 更新 MCP store 中的服务器状态
-                    const { setServerStatus } = useMCPStore.getState();
+                    const { setServerStatus } = useOpenCodeMCPStore.getState();
                     setServerStatus(message.name, "connected");
                 }
             }
@@ -1755,7 +1826,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             if (message && message.type === "opencode.mcpDisconnected") {
                 console.log("[ChatView] 处理 MCP 断开:", message);
                 if (!message.error) {
-                    const { setServerStatus } = useMCPStore.getState();
+                    const { setServerStatus } = useOpenCodeMCPStore.getState();
                     setServerStatus(message.name, "disconnected");
                 }
             }
@@ -2644,17 +2715,6 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     }}
                 />
 
-                {/* MCP 状态面板 */}
-                <McpStatusPanel
-                    open={mcpPanelOpen}
-                    onOpenConfig={(serverId) => {
-                        setMcpConfigServerId(serverId);
-                        setMcpConfigOpen(true);
-                        setMcpPanelOpen(false);
-                    }}
-                    onClose={() => setMcpPanelOpen(false)}
-                />
-
                 {/* MCP 配置对话框 */}
                 <McpConfigDialog
                     open={mcpConfigOpen}
@@ -2665,22 +2725,34 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     serverId={mcpConfigServerId}
                 />
 
-                {/* 状态栏 */}
+                {/* 状态栏和 MCP 面板容器 */}
                 {connectionStatus === OpenCodeConnectionStatus.CONNECTED && (
-                    <StatusBar
-                        vcsData={vcsData}
-                        isConnected={connectionStatus === OpenCodeConnectionStatus.CONNECTED}
-                        isWorking={isGenerating || isSessionRunning}
-                        sessionId={currentSessionId || undefined}
-                        providers={providers}
-                        compaction={configData?.compaction}
-                        messages={messages}
-                        selectedModel={selectedModel}
-                        mcpPanelOpen={mcpPanelOpen}
-                        onOpenMcpPanel={() => setMcpPanelOpen((v) => !v)}
-                        onOpenReviewPanel={() => setReviewPanelOpen((v) => !v)}
-                        reviewPanelOpen={reviewPanelOpen}
-                    />
+                    <div className="relative">
+                        {/* MCP 状态面板 - 显示在状态栏上方 */}
+                        <McpStatusPanel
+                            open={mcpPanelOpen}
+                            onOpenConfig={(serverId) => {
+                                setMcpConfigServerId(serverId);
+                                setMcpConfigOpen(true);
+                                setMcpPanelOpen(false);
+                            }}
+                            onClose={() => setMcpPanelOpen(false)}
+                        />
+                        <StatusBar
+                            vcsData={vcsData}
+                            isConnected={connectionStatus === OpenCodeConnectionStatus.CONNECTED}
+                            isWorking={isGenerating || isSessionRunning}
+                            sessionId={currentSessionId || undefined}
+                            providers={providers}
+                            compaction={configData?.compaction}
+                            messages={messages}
+                            selectedModel={selectedModel}
+                            mcpPanelOpen={mcpPanelOpen}
+                            onOpenMcpPanel={() => setMcpPanelOpen((v) => !v)}
+                            onOpenReviewPanel={() => setReviewPanelOpen((v) => !v)}
+                            reviewPanelOpen={reviewPanelOpen}
+                        />
+                    </div>
                 )}
             </div>
 

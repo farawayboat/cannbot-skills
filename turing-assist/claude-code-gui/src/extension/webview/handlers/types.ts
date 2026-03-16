@@ -12,6 +12,7 @@ import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
 import { MCPService } from "../../services/MCPService";
 import { OpenCodeService } from "../../services/OpenCodeService";
+import { OpenCodeConfigService } from "../../services/OpenCodeConfigService";
 import { SkillsService, SkillConfig, SkillContent } from "../../services/SkillsService";
 import { PermissionService } from "../../services/PermissionService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
@@ -38,6 +39,7 @@ export interface MessageHandlerContext {
     permissionService: PermissionService;
     mcpService: MCPService;
     openCodeService: OpenCodeService;
+    openCodeConfigService?: OpenCodeConfigService;
     skillsService: SkillsService;
     // usageService?: UsageService;  // 禁用 API 速率限制功能
 

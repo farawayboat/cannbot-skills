@@ -7,6 +7,7 @@ import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
 import { OpenCodeService } from "../services/OpenCodeService";
+import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
 import { SkillsService, SkillConfig, SkillContent } from "../services/SkillsService";
 import { PermissionService } from "../services/PermissionService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
@@ -44,6 +45,7 @@ export class PanelProvider {
 
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
+    private _openCodeConfigService: OpenCodeConfigService | undefined;
 
     // Skills service
     private _skillsService: SkillsService | undefined;
@@ -64,6 +66,14 @@ export class PanelProvider {
     ) {
         // Initialize OpenCode service
         this._openCodeService = new OpenCodeService();
+
+        // Initialize OpenCode config service (will be set up when workspace is available)
+        const workspaceFolders = vscode.workspace.workspaceFolders;
+        const projectRoot = workspaceFolders?.[0]?.uri?.fsPath;
+        this._openCodeConfigService = new OpenCodeConfigService(_context, projectRoot);
+
+        // Setup config file watcher for real-time updates
+        this._setupConfigWatcher();
 
         // Initialize managers
         this._stateManager = new SessionStateManager();
@@ -635,6 +645,11 @@ export class PanelProvider {
         // Dispose OpenCode service
         this._openCodeService.dispose();
 
+        // Dispose OpenCode config service
+        if (this._openCodeConfigService) {
+            this._openCodeConfigService.dispose();
+        }
+
         // Dispose Skills service (if created)
         // Note: SkillsService doesn't require explicit disposal
 
@@ -652,6 +667,75 @@ export class PanelProvider {
     }
 
     // ==================== Private Methods ====================
+
+    /**
+     * 设置配置文件监听器
+     * 当配置文件变更时，自动重新加载并发送更新到前端
+     */
+    private _setupConfigWatcher(): void {
+        if (!this._openCodeConfigService) {
+            return;
+        }
+
+        // 开始监听配置文件变更
+        this._openCodeConfigService.startWatching();
+
+        // 订阅配置变更事件
+        const disposable = this._openCodeConfigService.onDidChangeConfig(async (event) => {
+            console.log(`[PanelProvider] 配置文件已变更 (${event.source}):`, event.path);
+
+            try {
+                // 重新加载合并后的配置
+                const result = await this._openCodeConfigService!.loadConfigs();
+
+                // 发送更新到前端，包含变更来源
+                this._postMessage({
+                    type: "opencode.mcpConfigLoaded",
+                    config: result,
+                    source: event.source, // 添加变更来源
+                });
+
+                console.log("[PanelProvider] 已发送 MCP 配置更新到前端，来源:", event.source);
+
+                // 同步到 OpenCode 后端
+                if (result.merged.mcp) {
+                    await this._syncMcpServersToBackend(result.merged.mcp);
+                }
+            } catch (error) {
+                console.error("[PanelProvider] 处理配置变更失败:", error);
+            }
+        });
+
+        this._globalDisposables.push(disposable);
+    }
+
+    /**
+     * 同步 MCP 服务器到 OpenCode 后端
+     */
+    private async _syncMcpServersToBackend(
+        mcpConfig: Record<string, any>,
+    ): Promise<void> {
+        if (!this._openCodeService || this._openCodeService.connectionStatus !== "connected") {
+            console.log("[PanelProvider] OpenCode 服务未连接，跳过 MCP 同步");
+            return;
+        }
+
+        console.log("[PanelProvider] 同步 MCP 服务器到后端:", Object.keys(mcpConfig));
+
+        for (const [name, config] of Object.entries(mcpConfig)) {
+            try {
+                if (config && typeof config === "object") {
+                    const enabled = (config as any).enabled !== false;
+                    if (enabled) {
+                        await this._openCodeService.addMcpServer(name, config as any);
+                        console.log(`[PanelProvider] 已添加 MCP 服务器: ${name}`);
+                    }
+                }
+            } catch (error) {
+                console.error(`[PanelProvider] 添加 MCP 服务器 ${name} 失败:`, error);
+            }
+        }
+    }
 
     private _closeSidebar(): void {
         if (this._webviewView) {
@@ -904,6 +988,7 @@ export class PanelProvider {
             permissionService: this._permissionService,
             mcpService: this._mcpService,
             openCodeService: this._openCodeService,
+            openCodeConfigService: this._openCodeConfigService,
             skillsService: this._getSkillsService(),
             // usageService: this._usageService,  // 禁用 API 速率限制功能
 
