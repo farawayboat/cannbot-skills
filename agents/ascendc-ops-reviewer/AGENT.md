@@ -265,7 +265,7 @@ skills:
     ```
     ✅ 全功能检视完成！(6/6)
 
-    最终报告路径：/mnt/workspace/gitCode/cann/code_review_results/...
+    最终报告路径：/path/to/report.md
 
     任务完成情况：
     - [x] 执行数值运算安全检视
