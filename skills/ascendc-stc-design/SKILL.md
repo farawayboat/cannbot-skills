@@ -32,7 +32,7 @@ description: Ascend C 算子测试设计技能，基于aclnn接口md资料完成
 ```
 
 **路径变量**：
-- `PROJECT_ROOT`：项目根目录（`/mnt/workspace/0307/ascendc-agent`）
+- `PROJECT_ROOT`：项目根目录（执行脚本时的工作目录）
 - `RESULT_DIR`：`{PROJECT_ROOT}/result/{算子名}/`
 
 ### 2. 算子参数定义
@@ -43,6 +43,7 @@ description: Ascend C 算子测试设计技能，基于aclnn接口md资料完成
 
 **关键要点**：
 - 为每个参数定义 `name`、`type`、`required`、`io_type` 属性
+- **数据类型必须完整**：从原始资料的数据类型列中完整复制所有类型，不允许遗漏
 - `io_type` 字段：标识参数的输入输出类型
   - `input`：输入参数（需准备测试数据）
   - `output`：输出参数（无需定义`value_range`和`special_range/special_value`）
@@ -78,16 +79,13 @@ description: Ascend C 算子测试设计技能，基于aclnn接口md资料完成
 **推荐方式**：使用 `generate_test_factors.py` 脚本自动提取
 
 ```bash
-# 在技能目录下执行
-cd skills/ascendc-stc-design
-
-# 提取测试因子并保存到文件
-python scripts/generate_test_factors.py <参数定义.yaml> <测试因子.yaml>
+# 在项目根目录下执行
+python skills/ascendc-stc-design/scripts/generate_test_factors.py <参数定义.yaml> <测试因子.yaml>
 
 # 示例
-python scripts/generate_test_factors.py \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/03_参数定义.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml
+python skills/ascendc-stc-design/scripts/generate_test_factors.py \
+    result/{算子名}/03_参数定义.yaml \
+    result/{算子名}/04_测试因子.yaml
 ```
 
 **脚本功能**：
@@ -302,16 +300,13 @@ constraints:
 **推荐方式**：使用 `generate_implicit_constraints.py` 脚本自动生成
 
 ```bash
-# 在技能目录下执行
-cd skills/ascendc-stc-design
-
-# 生成隐式约束并追加到约束定义文件
-python scripts/generate_implicit_constraints.py <测试因子.yaml> <约束定义.yaml>
+# 在项目根目录下执行
+python skills/ascendc-stc-design/scripts/generate_implicit_constraints.py <测试因子.yaml> <约束定义.yaml>
 
 # 示例
-python scripts/generate_implicit_constraints.py \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/05_约束定义.yaml \
+python skills/ascendc-stc-design/scripts/generate_implicit_constraints.py \
+    result/{算子名}/04_测试因子.yaml \
+    result/{算子名}/05_约束定义.yaml \
     --verbose
 ```
 
@@ -347,16 +342,13 @@ usage: generate_implicit_constraints.py [-h] [--verbose]
 **推荐方式**：使用 `generate_solver_config.py` 脚本自动生成
 
 ```bash
-# 在技能目录下执行
-cd skills/ascendc-stc-design
-
-# 生成求解配置并保存到文件
-python scripts/generate_solver_config.py <约束定义.yaml> <求解配置.yaml>
+# 在项目根目录下执行
+python skills/ascendc-stc-design/scripts/generate_solver_config.py <约束定义.yaml> <求解配置.yaml>
 
 # 示例
-python scripts/generate_solver_config.py \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/05_约束定义.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/06_求解配置.yaml
+python skills/ascendc-stc-design/scripts/generate_solver_config.py \
+    result/{算子名}/05_约束定义.yaml \
+    result/{算子名}/06_求解配置.yaml
 ```
 
 **脚本功能**：
@@ -385,18 +377,15 @@ solver:
 **推荐方式**：使用 `generate_factor_values.py` 脚本自动生成满足约束的测试因子值
 
 ```bash
-# 在技能目录下执行
-cd skills/ascendc-stc-design
-
-# 生成满足约束的测试因子值并保存到CSV文件
-python scripts/generate_factor_values.py <求解配置.yaml> <约束定义.yaml> <测试因子.yaml> <输出.csv> [选项]
+# 在项目根目录下执行
+python skills/ascendc-stc-design/scripts/generate_factor_values.py <求解配置.yaml> <约束定义.yaml> <测试因子.yaml> <输出.csv> [选项]
 
 # 示例
-python scripts/generate_factor_values.py \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/06_求解配置.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/05_约束定义.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/07_因子值.csv \
+python skills/ascendc-stc-design/scripts/generate_factor_values.py \
+    result/{算子名}/06_求解配置.yaml \
+    result/{算子名}/05_约束定义.yaml \
+    result/{算子名}/04_测试因子.yaml \
+    result/{算子名}/07_因子值.csv \
     --max-cases 10000
 ```
 
@@ -447,24 +436,35 @@ case_id,batch1.dtype,batch1.shape,batch2.dtype,batch2.shape,self.dtype,self.shap
 python scripts/generate_test_cases.py <参数定义.yaml> <测试因子.yaml> <因子值.csv> <输出目录> --level <L0|L1> [选项]
 ```
 
-**L0用例生成示例（同时生成L0和L1）**：
+**测试用例生成示例（分步执行L0和L1）**：
+
+> **注意**：由于 L0 和 L1 算法复杂度较高，建议分两步执行，并设置 **5分钟超时**。
+
 ```bash
-# 在技能目录下执行
-cd skills/ascendc-stc-design
+# 在项目根目录下执行
 
-# L0/L1用例生成示例
-python scripts/generate_test_cases.py <参数定义.yaml> <测试因子.yaml> <因子值.csv> <输出目录> --level <L0|L1> [选项]
+# 步骤1: 生成 L0 用例（单因子覆盖，≤200条）
+python skills/ascendc-stc-design/scripts/generate_test_cases.py \
+    result/{算子名}/03_参数定义.yaml \
+    result/{算子名}/04_测试因子.yaml \
+    result/{算子名}/07_因子值.csv \
+    result/{算子名}/ \
+    --level L0 \
+    --verbose
 
-# 示例
-python scripts/generate_test_cases.py \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/03_参数定义.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/04_测试因子.yaml \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/07_因子值.csv \
-    ../../../ops-nn/matmul/batch_mat_mul_v3/test-design/aclnnAddbmm/result/ \
-    --level L0 L1 \
+# 步骤2: 生成 L1 用例（两两组合覆盖，500~700条）
+python skills/ascendc-stc-design/scripts/generate_test_cases.py \
+    result/{算子名}/03_参数定义.yaml \
+    result/{算子名}/04_测试因子.yaml \
+    result/{算子名}/07_因子值.csv \
+    result/{算子名}/ \
+    --level L1 \
     --target-count 500 \
-    --seed 42
+    --seed 42 \
+    --verbose
 ```
+
+**超时设置**：在调用 Bash 工具时设置 `timeout=300000`（5分钟）
 
 **脚本功能**：
 - ✅ 支持L0和L1两种用例级别
@@ -552,14 +552,14 @@ python scripts/generate_test_cases.py \
 参考官方文档和算子API说明，编写参数定义文件。
 
 #### 步骤2: 提取测试因子（自动化）
-python scripts/generate_test_factors.py \
-  result/03_参数定义.yaml \
-  result/04_测试因子.yaml
+python skills/ascendc-stc-design/scripts/generate_test_factors.py \
+  result/{算子名}/03_参数定义.yaml \
+  result/{算子名}/04_测试因子.yaml
 
 #### 步骤3: 生成隐式约束（自动化）
-python scripts/generate_implicit_constraints.py \
-  result/04_测试因子.yaml \
-  result/05_约束定义.yaml \
+python skills/ascendc-stc-design/scripts/generate_implicit_constraints.py \
+  result/{算子名}/04_测试因子.yaml \
+  result/{算子名}/05_约束定义.yaml \
   --verbose
 
 #### 步骤4: 定义约束关系
@@ -567,28 +567,44 @@ python scripts/generate_implicit_constraints.py \
 #### 自动生成隐式约束
 
 #### 步骤5: 生成求解配置（自动化）
-python scripts/generate_solver_config.py \
-  result/05_约束定义.yaml \
-  result/06_求解配置.yaml
+python skills/ascendc-stc-design/scripts/generate_solver_config.py \
+  result/{算子名}/05_约束定义.yaml \
+  result/{算子名}/06_求解配置.yaml
 
 #### 步骤6: 约束求解与测试因子值生成（自动化）
-python scripts/generate_factor_values.py \
-  result/06_求解配置.yaml \
-  result/05_约束定义.yaml \
-  result/04_测试因子.yaml \
-  result/07_因子值.csv \
+
+```bash
+python skills/ascendc-stc-design/scripts/generate_factor_values.py \
+  result/{算子名}/06_求解配置.yaml \
+  result/{算子名}/05_约束定义.yaml \
+  result/{算子名}/04_测试因子.yaml \
+  result/{算子名}/07_因子值.csv \
   --max-cases 10000 \
   --seed 42
+```
 
-#### 步骤7: 测试用例生成（自动化）
-# 批量生成（同时生成L0和L1）**
+#### 步骤7: 测试用例生成（分步执行，超时5分钟）
+
+> **注意**：建议分两步执行 L0 和 L1，避免超时
+
 ```bash
-python scripts/generate_test_cases.py \
-  result/03_参数定义.yaml \
-  result/04_测试因子.yaml \
-  result/07_因子值.csv \
-  result \
-  --level L0 L1 \
+# 步骤7.1: 生成 L0 用例（超时设置: 5分钟）
+python skills/ascendc-stc-design/scripts/generate_test_cases.py \
+  result/{算子名}/03_参数定义.yaml \
+  result/{算子名}/04_测试因子.yaml \
+  result/{算子名}/07_因子值.csv \
+  result/{算子名}/ \
+  --level L0 \
+  --verbose
+
+# 步骤7.2: 生成 L1 用例（超时设置: 5分钟）
+python skills/ascendc-stc-design/scripts/generate_test_cases.py \
+  result/{算子名}/03_参数定义.yaml \
+  result/{算子名}/04_测试因子.yaml \
+  result/{算子名}/07_因子值.csv \
+  result/{算子名}/ \
+  --level L1 \
   --target-count 500 \
   --seed 42 \
   --verbose
+```
