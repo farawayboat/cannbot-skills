@@ -40,7 +40,7 @@ Skills 按功能定位分为三大类，每类技能有明确的职责边界和�
 | ascendc-npu-arch | NPU 架构知识 | 查询芯片型号、架构特性、arch35 优化 |
 | ascendc-operator-kernel-design | 算子设计知识 | 查阅算子分类、Tiling 方法论、设计要素 |
 | ascendc-api-best-practices | API 使用最佳实践 | 确认 API 正确用法、避免常见错误 |
-| ascendc-coding-standards | 编码规范 | 代码审查时的规范参考 |
+| ascendc-code-review | 编码规范 | 代码审查时的规范参考 |
 
 ---
 
@@ -59,7 +59,7 @@ Skills 按功能定位分为三大类，每类技能有明确的职责边界和�
 |---------|------|-------------|
 | ascendc-precision-debug | 精度调试 | 算子精度不达标、FP16/FP32 误差分析 |
 | ascendc-runtime-debug | 运行时错误调试 | 错误码处理、Kernel 挂起、环境问题 |
-| ascendc-ut-generator | UT 测试生成器 | 生成 ops-math 算子的三层 UT |
+| ascendc-ut-develop | UT 测试生成器 | 生成 ops-math 算子的三层 UT |
 
 ---
 
@@ -79,7 +79,7 @@ Skills 按功能定位分为三大类，每类技能有明确的职责边界和�
 | ascendc-docs-search | 文档搜索 | 搜索 API 文档、示例代码 |
 | ascendc-env-check | 环境检查 | 检查 NPU 设备、CANN 环境配置 |
 | ascendc-task-focus | 任务聚焦 | 长任务注意力管理、避免偏离目标 |
-| perf-tuning | 性能调优 | 分析流水线瓶颈、优化性能 |
+| ascendc-perf-analysis | 性能调优 | 分析流水线瓶颈、优化性能 |
 | cannsim | CANN 仿真 | Ascend950 仿真测试、精度验证 |
 
 ---
