@@ -10,6 +10,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { QueryProvider } from "./providers/QueryClientProvider";
 import "./styles/globals.css";
 
 // Import OpenCode styles
@@ -128,7 +129,9 @@ try {
 
     root.render(
         <React.StrictMode>
-            <App />
+            <QueryProvider>
+                <App />
+            </QueryProvider>
         </React.StrictMode>,
     );
 

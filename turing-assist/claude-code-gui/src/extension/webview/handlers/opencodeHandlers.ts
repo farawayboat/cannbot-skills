@@ -927,6 +927,120 @@ const handleOpenCodeGetSkills = async (
 };
 
 /**
+ * 处理从路径加载 skill
+ */
+const handleOpenCodeLoadSkillFromPath = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { skillPath } = message as unknown as { skillPath: string };
+
+    console.log("[OpenCodeHandler] 从路径加载 skill:", skillPath);
+
+    try {
+        ensureCwd(context);
+        const result = await context.openCodeService.loadSkillFromPath(skillPath);
+        context.postMessage({
+            type: "opencode.skillLoaded",
+            ...result,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "opencode.skillLoaded",
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理选择 skill 文件夹（打开文件夹选择对话框）
+ */
+const handleOpenCodePickSkillFolder = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 打开 skill 文件夹选择对话框");
+
+    try {
+        const result = await vscode.window.showOpenDialog({
+            canSelectFiles: false,
+            canSelectFolders: true,
+            canSelectMany: false,
+            openLabel: "选择 Skill 文件夹",
+            title: "选择 Skill 文件夹",
+        });
+
+        if (result && result.length > 0) {
+            const selectedPath = result[0].fsPath;
+            console.log("[OpenCodeHandler] 选择的文件夹:", selectedPath);
+            context.postMessage({
+                type: "opencode.skillPathPicked",
+                path: selectedPath,
+            });
+        } else {
+            // 用户取消选择
+            context.postMessage({
+                type: "opencode.skillPathPicked",
+                path: null,
+            });
+        }
+    } catch (error) {
+        console.error("[OpenCodeHandler] 选择 skill 文件夹失败:", error);
+        context.postMessage({
+            type: "opencode.skillPathPicked",
+            path: null,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理选择 skill zip 文件（打开文件选择对话框）
+ */
+const handleOpenCodePickSkillZip = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 打开 skill zip 文件选择对话框");
+
+    try {
+        const result = await vscode.window.showOpenDialog({
+            canSelectFiles: true,
+            canSelectFolders: false,
+            canSelectMany: false,
+            openLabel: "选择 Zip 包",
+            title: "选择 Skill Zip 包",
+            filters: {
+                "Zip 包": ["zip"],
+            },
+        });
+
+        if (result && result.length > 0) {
+            const selectedPath = result[0].fsPath;
+            console.log("[OpenCodeHandler] 选择的 zip 文件:", selectedPath);
+            context.postMessage({
+                type: "opencode.skillPathPicked",
+                path: selectedPath,
+            });
+        } else {
+            // 用户取消选择
+            context.postMessage({
+                type: "opencode.skillPathPicked",
+                path: null,
+            });
+        }
+    } catch (error) {
+        console.error("[OpenCodeHandler] 选择 skill zip 文件失败:", error);
+        context.postMessage({
+            type: "opencode.skillPathPicked",
+            path: null,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理会话压缩（compact 命令）
  * 参照 palot: 需要传递 providerID 和 modelID
  */
@@ -1283,6 +1397,9 @@ export const opencodeMessageHandlers = {
     "opencode.getCommands": handleOpenCodeGetCommands,
     "opencode.executeCommand": handleOpenCodeExecuteCommand,
     "opencode.getSkills": handleOpenCodeGetSkills,
+    "opencode.loadSkillFromPath": handleOpenCodeLoadSkillFromPath,
+    "opencode.pickSkillFolder": handleOpenCodePickSkillFolder,
+    "opencode.pickSkillZip": handleOpenCodePickSkillZip,
     "opencode.compactSession": handleOpenCodeCompactSession,
     "opencode.undoSession": handleOpenCodeUndoSession,
     "opencode.redoSession": handleOpenCodeRedoSession,

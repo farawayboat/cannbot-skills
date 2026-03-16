@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Monitor, Wifi, WifiOff, GitBranch, List, Maximize, Wrench } from "lucide-react";
+import { Code, Monitor, Wifi, WifiOff, GitBranch, List, Maximize, Wrench } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { useOpenCodeDisplayMode, useOpenCodeStore } from "../../stores/opencodeStore";
@@ -51,6 +51,10 @@ interface StatusBarProps {
     mcpPanelOpen?: boolean;
     /** 打开 MCP 面板的回调 */
     onOpenMcpPanel?: () => void;
+    /** Review Panel 是否打开 */
+    reviewPanelOpen?: boolean;
+    /** 打开 Review Panel 的回调 */
+    onOpenReviewPanel?: () => void;
 }
 
 // ============================================================================
@@ -394,6 +398,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     selectedModel,
     mcpPanelOpen,
     onOpenMcpPanel,
+    reviewPanelOpen,
+    onOpenReviewPanel,
 }) => {
     // 显示模式状态 - 暂时隐藏切换按钮
     // const displayMode = useOpenCodeDisplayMode();
@@ -461,6 +467,32 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                         />
                         <TooltipContent side="top" align="end">
                             <p className="text-xs">管理 MCP 服务器</p>
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+
+                {/* Review Panel 按钮 */}
+                {onOpenReviewPanel && (
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <button
+                                    type="button"
+                                    onClick={onOpenReviewPanel}
+                                    className={cn(
+                                        "inline-flex cursor-default items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors",
+                                        reviewPanelOpen
+                                            ? "bg-orange-500/20 text-orange-400"
+                                            : "bg-white/5 hover:bg-white/10 hover:text-foreground"
+                                    )}
+                                >
+                                    <Code className="size-3" />
+                                    <span>Diff</span>
+                                </button>
+                            }
+                        />
+                        <TooltipContent side="top" align="end">
+                            <p className="text-xs">查看代码更改 (Ctrl+Shift+D)</p>
                         </TooltipContent>
                     </Tooltip>
                 )}

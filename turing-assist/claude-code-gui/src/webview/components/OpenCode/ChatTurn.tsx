@@ -248,8 +248,20 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
         );
     }
 
-    // AI消息没有可显示内容且不在流式输出：不渲染
-    if (!isUser && !isSystem && !hasVisibleContent) {
+    // AI消息没有可显示内容且不在流式输出：
+    // 如果是已停止状态，显示"已停止生成"提示
+    // 否则不渲染
+    if (!isUser && !isSystem && !hasVisibleContent && !isStreaming) {
+        if (isStopped) {
+            console.log('[ChatTurn] AI消息无可见内容但已停止，显示停止提示:', message.id);
+            return (
+                <div className="flex w-full items-start">
+                    <div className="text-xs text-muted-foreground italic">
+                        (已停止生成)
+                    </div>
+                </div>
+            );
+        }
         console.log('[ChatTurn] AI消息无可见内容且非流式状态，跳过渲染:', message.id);
         return null;
     }

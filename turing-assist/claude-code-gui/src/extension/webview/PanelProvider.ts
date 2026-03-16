@@ -199,6 +199,16 @@ export class PanelProvider {
             });
         });
 
+        // 监听 session diff 事件（参考 palot 项目）
+        this._openCodeService.on("sessionDiff", (data: any) => {
+            console.log("[PanelProvider] OpenCode sessionDiff:", data.sessionId, "diffs:", data.diffs?.length);
+            this._postMessage({
+                type: "opencode.sessionDiff",
+                sessionId: data.sessionId,
+                diffs: data.diffs,
+            });
+        });
+
         // 监听 OpenCode 错误事件
         this._openCodeService.on("error", (error: any) => {
             console.log("[PanelProvider] OpenCode error:", error);

@@ -362,6 +362,8 @@
         "@base-ui/react": "^1.2.0",
         "@opencode-ai/sdk": "^1.2.15",
         "@pierre/diffs": "^1.0.11",
+        "@tanstack/react-query": "^5.90.21",
+        "@tanstack/react-virtual": "^3.13.22",
         "adm-zip": "^0.5.16",
         "ansi-to-react": "^6.2.6",
         "class-variance-authority": "^0.7.1",
