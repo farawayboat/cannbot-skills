@@ -585,7 +585,8 @@ export type WebviewToExtensionMessageType =
     | "opencode.connectAndCreateSession"
     | "switchToCannAssist"
     | "switchToClaudeGui"
-    | "switchToOpenCode";
+    | "switchToOpenCode"
+    | "updateProcessingContext";
 
 /**
  * Union type of all webview to extension messages
@@ -633,7 +634,8 @@ export type WebviewToExtensionMessage =
     | FileContentRequest
     | SwitchToCannAssistRequest
     | SwitchToClaudeGuiRequest
-    | SwitchToOpenCodeRequest;
+    | SwitchToOpenCodeRequest
+    | UpdateProcessingContextRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -1115,6 +1117,15 @@ export interface SwitchToClaudeGuiRequest extends BaseWebviewMessage {
 
 export interface SwitchToOpenCodeRequest extends BaseWebviewMessage {
     type: "switchToOpenCode";
+}
+
+/**
+ * Update processing context request - syncs processing state to extension
+ */
+export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
+    type: "updateProcessingContext";
+    /** Whether processing is in progress */
+    isProcessing: boolean;
 }
 
 /**

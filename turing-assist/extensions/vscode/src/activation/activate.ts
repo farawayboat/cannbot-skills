@@ -18,7 +18,7 @@ export async function activateExtension(context: vscode.ExtensionContext) {
   // Register commands and providers
   registerQuickFixProvider();
   setupInlineTips(context);
-  FileDataStorage.initialize(context);
+  FileDataStorage.initialize();
   const vscodeExtension = new VsCodeExtension(context);
 
   // Load Continue configuration

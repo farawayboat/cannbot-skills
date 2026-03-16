@@ -13,8 +13,6 @@ import {
   IdeSettings,
   SerializedContinueConfig,
 } from "../../";
-import { CultureUtil } from '../../../extensions/vscode/src/utGen/utils/cultureUtil';
-import { ApiUtils } from "../../../extensions/vscode/src/utGen/utWorkflow/reviews/utApi";
 import { ControlPlaneProxyInfo } from "../../control-plane/analytics/IAnalyticsProvider.js";
 import { ControlPlaneClient } from "../../control-plane/client.js";
 import { getControlPlaneEnv } from "../../control-plane/env.js";
@@ -122,12 +120,6 @@ export default async function doLoadConfig(
     ideInfo,
     newConfig.ui?.enterAutoCompletions ?? false
   );
-
-  // Setup UTGen url
-  await CultureUtil.setup(newConfig.utGen);
-
-  // Setup UTWorkFlow url
-  await ApiUtils.setup(newConfig.utWorkFlowUrl)
 
   // TODO: pass config to pre-load non-system TTS models
   await TTS.setup();

@@ -1334,7 +1334,7 @@ export class PanelProvider {
         }
 
         vscode.window
-            .showWarningMessage(`CANNBot需要权限使用：${toolName}`, "Review")
+            .showWarningMessage(`CANNBot需要使用权限：${toolName}`, "Review")
             .then((selection) => {
                 if (selection === "Review") {
                     this.show();

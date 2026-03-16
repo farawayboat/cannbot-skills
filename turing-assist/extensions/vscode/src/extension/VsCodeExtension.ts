@@ -7,18 +7,18 @@ import { Core } from "core/core";
 import { FromCoreProtocol, ToCoreProtocol } from "core/protocol";
 import { InProcessMessenger } from "core/protocol/messenger";
 import {
-  getConfigJsonPath,
-  getConfigTsPath,
-  getConfigYamlPath,
+    getConfigJsonPath,
+    getConfigTsPath,
+    getConfigYamlPath,
 } from "core/util/paths";
 import { v4 as uuidv4 } from "uuid";
 import * as vscode from "vscode";
 
 import { ContinueCompletionProvider } from "../autocomplete/completionProvider";
 import {
-  monitorBatteryChanges,
-  setupStatusBar,
-  StatusBarStatus,
+    monitorBatteryChanges,
+    setupStatusBar,
+    StatusBarStatus,
 } from "../autocomplete/statusBar";
 import { registerAllCommands } from "../commands";
 import { ContinueGUIWebviewViewProvider } from "../ContinueGUIWebviewViewProvider";
@@ -29,9 +29,11 @@ import EditDecorationManager from "../quickEdit/EditDecorationManager";
 import { QuickEdit } from "../quickEdit/QuickEditQuickPick";
 import { setupRemoteConfigSync } from "../stubs/activation";
 import {
-  getControlPlaneSessionInfo,
-  WorkOsAuthProvider,
+    getControlPlaneSessionInfo,
+    WorkOsAuthProvider,
 } from "../stubs/WorkOsAuthProvider";
+import { CultureUtil } from "../utGen/utils/cultureUtil";
+import { ApiUtils } from "../utGen/utWorkflow/reviews/utApi";
 import { Battery } from "../util/battery";
 import { FileSearch } from "../util/FileSearch";
 import { VsCodeIde } from "../VsCodeIde";
@@ -156,6 +158,16 @@ export class VsCodeExtension {
 
       this.verticalDiffManager.refreshCodeLens =
         verticalDiffCodeLens.refresh.bind(verticalDiffCodeLens);
+
+      // Setup UTGen url on initial load
+      if (config?.utGen) {
+        CultureUtil.setup(config.utGen);
+      }
+
+      // Setup UTWorkFlow url on initial load
+      if (config?.utWorkFlowUrl) {
+        ApiUtils.setup(config.utWorkFlowUrl);
+      }
     });
 
     this.configHandler.onConfigUpdate(
@@ -171,6 +183,16 @@ export class VsCodeExtension {
             this.verticalDiffManager.fileUriToCodeLens,
             newConfig,
           );
+
+          // Setup UTGen url
+          if (newConfig.utGen) {
+            await CultureUtil.setup(newConfig.utGen);
+          }
+
+          // Setup UTWorkFlow url
+          if (newConfig.utWorkFlowUrl) {
+            await ApiUtils.setup(newConfig.utWorkFlowUrl);
+          }
         }
       },
     );

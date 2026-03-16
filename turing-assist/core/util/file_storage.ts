@@ -1,6 +1,5 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import * as vscode from 'vscode';
 import { getContinueGlobalPath } from './paths';
 export interface CompletionData {
     prompt: string;
@@ -14,16 +13,16 @@ export class FileDataStorage {
     private static instance: FileDataStorage | null = null;
     private storagePath: string;
 
-    private constructor(context: vscode.ExtensionContext) {
+    private constructor() {
         this.storagePath = path.join(getContinueGlobalPath(), 'completion_data.json');
 
         this.ensureStorageFile();
     }
 
     // 初始化单例
-    public static initialize(context: vscode.ExtensionContext): FileDataStorage {
+    public static initialize(): FileDataStorage {
         if (!FileDataStorage.instance) {
-            FileDataStorage.instance = new FileDataStorage(context);
+            FileDataStorage.instance = new FileDataStorage();
         }
         return FileDataStorage.instance;
     }

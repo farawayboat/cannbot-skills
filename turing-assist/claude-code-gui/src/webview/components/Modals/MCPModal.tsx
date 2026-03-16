@@ -44,7 +44,7 @@ export const MCPModal: React.FC<MCPModalProps> = ({
                         }
                     `}
                 >
-                    skills
+                    Skills
                     {activeTab === "skills" && (
                         <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500/80 rounded-t" />
                     )}
