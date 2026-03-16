@@ -273,7 +273,17 @@ skills:
 
 - [ ] 收集所有5个类别的检视结果
 - [ ] 按[代码检视报告模板](style/code_review_summary_style.txt)格式撰写检视报告
-- [ ] 存放到：`./cann_bot_reviewed/ops-{仓}/<复刻该代码在该仓的路径>/ai_review_<该代码文件的名字>.md`
+- [ ] 确定报告输出路径（按优先级判断，静默执行, 不询问用户）：
+    * **优先级1**：如果用户提供了路径 → 使用用户指定路径
+    * **优先级2**：如果可以从代码的路径中提取出算子名称 → 输出到 `./ops/{operator_name}/ai_review_{source_file_name}.md`
+    * **优先级3**：无有效算子名称且未指定输出路径 → 输出到 `./ops/ai_review_{source_file_name}.md`
+    
+    示例：
+    - 用户指定路径：`/custom/path/report.md` → 使用 `/custom/path/report.md`
+    - 算子名为 add，源文件为 add_kernel.cpp → `./ops/add/ai_review_add_kernel.md`
+    - 无算子名，源文件为 kernel.cpp → `./ops/ai_review_kernel.md`
+- [ ] 创建报告目录（如目录不存在则创建）
+- [ ] 将检视报告写入确定的路径
 - [ ] 调用 `ascendc-task-focus` skill 更新 `todo.md`：
     *   勾选完成：`- [ ] 撰写检视报告` → `- [x] 撰写检视报告`
     *   更新进度：`5/6` → `6/6`
