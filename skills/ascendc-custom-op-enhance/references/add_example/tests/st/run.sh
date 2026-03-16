@@ -7,8 +7,8 @@ set -e
 # 配置
 # ============================================================================
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BUILD_DIR="${SCRIPT_DIR}/build"
 USE_MOCK=""  # 默认使用 Real 模式（NPU）
+BUILD_DIR=""  # 根据 USE_MOCK 动态设置
 CASE_FILE=""
 
 # ============================================================================
@@ -69,6 +69,13 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+# 根据模式设置独立的构建目录，避免 mock/real 缓存冲突
+if [ -n "$USE_MOCK" ]; then
+    BUILD_DIR="${SCRIPT_DIR}/build-mock"
+else
+    BUILD_DIR="${SCRIPT_DIR}/build-real"
+fi
 
 # ============================================================================
 # 显示配置信息
