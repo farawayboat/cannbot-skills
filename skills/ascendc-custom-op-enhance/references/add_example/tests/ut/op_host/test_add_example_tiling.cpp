@@ -53,7 +53,9 @@ TEST_F(AddExampleTiling, add_example_0)
         262144, // the ubsize obtained in the tiling phase, but the actual obtained value is 256 bytes less than the
                 // specified value
         4096);  // specifies the maximum size of the tiling data in the tiling phase
-    uint64_t expectTilingKey = 0;
+    // TilingKey 由 ASCENDC_TPL_SEL_PARAM 自动编码
+    // DT_FLOAT=0, BUFFER_MODE=0 → TilingKey=256
+    uint64_t expectTilingKey = 256;
     string expectTilingData = "2048 32 10912 ";
     std::vector<size_t> expectWorkspaces = {0};
     ExecuteTestCase(tilingContextPara, ge::GRAPH_SUCCESS, expectTilingKey, expectTilingData, expectWorkspaces);
@@ -76,7 +78,9 @@ TEST_F(AddExampleTiling, add_example_1)
             /* attrs */
         },
         &compileInfo);
-    uint64_t expectTilingKey = 1;
+    // TilingKey 由 ASCENDC_TPL_SEL_PARAM 自动编码
+    // DT_INT32=3, BUFFER_MODE=0 → TilingKey=259
+    uint64_t expectTilingKey = 259;
     string expectTilingData = "2048 32 10912 ";
     std::vector<size_t> expectWorkspaces = {0};
     ExecuteTestCase(tilingContextPara, ge::GRAPH_SUCCESS, expectTilingKey, expectTilingData, expectWorkspaces);

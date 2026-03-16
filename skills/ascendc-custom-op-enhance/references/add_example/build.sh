@@ -227,8 +227,6 @@ if [ "$RUN_ST" = true ]; then
   fi
   echo "[INFO] ST tests completed successfully!"
 fi
-  echo "[INFO] ST tests completed successfully!"
-fi
 
 if [ "$RUN_UT" = true ] || [ "$RUN_ST" = true ]; then
   echo "----------------------------------------------------------------"

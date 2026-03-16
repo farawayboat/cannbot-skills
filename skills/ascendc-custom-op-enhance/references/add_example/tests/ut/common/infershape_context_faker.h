@@ -40,28 +40,29 @@ public:
     };
 public:
     InfershapeContextPara(const std::string& opName,
-                          const std::vector<TensorDescription>& inputTensorDesc,
-                          const std::vector<TensorDescription>& outputTensorDesc,
-                          const std::vector<OpAttr>& attrs,
-                          const std::vector<uint32_t>& inputInstanceNum = {},
-                          const std::vector<uint32_t>& outputInstanceNum = {}) : 
-                          opName_(opName),
-                          inputTensorDesc_(inputTensorDesc),
-                          outputTensorDesc_(outputTensorDesc),
-                          attrs_(attrs),
-                          inputInstanceNum_(inputInstanceNum),
-                          outputInstanceNum_(outputInstanceNum) {}
+                           const std::vector<TensorDescription>& inputTensorDesc,
+                           const std::vector<TensorDescription>& outputTensorDesc,
+                           const std::vector<OpAttr>& attrs,
+                           const std::vector<uint32_t>& inputInstanceNum = {},
+                           const std::vector<uint32_t>& outputInstanceNum = {}) : 
+                           opName_(opName),
+                           inputInstanceNum_(inputInstanceNum),
+                           outputInstanceNum_(outputInstanceNum),
+                           inputTensorDesc_(inputTensorDesc),
+                           outputTensorDesc_(outputTensorDesc),
+                           attrs_(attrs) {}
 
     InfershapeContextPara(const std::string& opName,
-                          const std::vector<TensorDescription>& inputTensorDesc,
-                          const std::vector<TensorDescription>& outputTensorDesc,
-                          const std::vector<uint32_t>& inputInstanceNum = {},
-                          const std::vector<uint32_t>& outputInstanceNum = {}) : 
-                          opName_(opName),
-                          inputTensorDesc_(inputTensorDesc),
-                          outputTensorDesc_(outputTensorDesc),
-                          inputInstanceNum_(inputInstanceNum),
-                          outputInstanceNum_(outputInstanceNum) {}
+                           const std::vector<TensorDescription>& inputTensorDesc,
+                           const std::vector<TensorDescription>& outputTensorDesc,
+                           const std::vector<uint32_t>& inputInstanceNum = {},
+                           const std::vector<uint32_t>& outputInstanceNum = {}) : 
+                           opName_(opName),
+                           inputInstanceNum_(inputInstanceNum),
+                           outputInstanceNum_(outputInstanceNum),
+                           inputTensorDesc_(inputTensorDesc),
+                           outputTensorDesc_(outputTensorDesc),
+                           attrs_() {}
 
 public:
     std::string opName_;

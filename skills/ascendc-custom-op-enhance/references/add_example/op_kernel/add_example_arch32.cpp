@@ -11,29 +11,24 @@
 /*!
  * \file add_example_arch32.cpp
  * \brief AddExample 算子 kernel 入口（arch32 架构）
+ * 
+ * 模板参数说明（与 add_example_tiling_key.h 中 ASCENDC_TPL_ARGS_DECL 定义对应）：
+ *   - D_T_X: 数据类型，由 ASCENDC_TPL_DATATYPE_DECL 定义
+ *   - BUFFER_MODE: 缓冲模式（0=单缓冲, 1=双缓冲），由 ASCENDC_TPL_UINT_DECL 定义
  */
 
 #include "arch32/add_example.h"
 
-enum class AddExampleTilingKey : uint32_t
-{
-    TILING_KEY_EXAMPLE_FLOAT = 0,
-    TILING_KEY_EXAMPLE_INT32 = 1,
-};
-
-template <uint32_t schMode>
+template <typename D_T_X, int BUFFER_MODE>
 __global__ __aicore__ void add_example(GM_ADDR x, GM_ADDR y, GM_ADDR z, GM_ADDR workspace, GM_ADDR tiling)
 {
     REGISTER_TILING_DEFAULT(AddExampleTilingData);
     GET_TILING_DATA_WITH_STRUCT(AddExampleTilingData, tilingData, tiling);
-    if constexpr (schMode == static_cast<uint32_t>(AddExampleTilingKey::TILING_KEY_EXAMPLE_FLOAT)) {
-        NsAddExample::AddExample<float> op; // 算子kernel实例获取
-        op.Init(x, y, z, &tilingData);      // 算子kernel实例初始化
-        op.Process();                       // 算子kernel实例执行
-    }
-    if constexpr (schMode == static_cast<uint32_t>(AddExampleTilingKey::TILING_KEY_EXAMPLE_INT32)) {
-        NsAddExample::AddExample<int32_t> op; // 算子kernel实例获取
-        op.Init(x, y, z, &tilingData);        // 算子kernel实例初始化
-        op.Process();                         // 算子kernel实例执行
-    }
+    NsAddExample::AddExample<D_T_X, BUFFER_MODE> op;
+    op.Init(x, y, z, &tilingData);
+    op.Process();
+
+    // if constexpr 典型用法示例（按需在 Process 内部使用）：
+    // if constexpr (BUFFER_MODE == 1) { /* 双缓冲逻辑 */ }
+    // if constexpr (std::is_same_v<D_T_X, float>) { /* float 专属逻辑 */ }
 }

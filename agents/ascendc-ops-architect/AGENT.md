@@ -154,7 +154,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 #### 5. ACLNN API 接口定义
 
-**接口规范**：参考 {file:../shared/references/aclnn-programming-paradigm.template}
+**接口规范**：参考 `ascendc-custom-op-enhance` 技能的 `references/aclnn-programming-paradigm.template`
 
 **两段式接口模板**：
 ```cpp

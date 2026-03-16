@@ -12,7 +12,11 @@
  * \file add_example.h
  * \brief AddExample 算子 kernel 类定义（arch32 架构）
  * 
- * 使用双缓冲（BUFFER_NUM=2）实现流水线并行：
+ * 模板参数说明：
+ *   - T: 数据类型（float/int32_t）
+ *   - BUFFER_MODE: 缓冲模式（0=单缓冲, 1=双缓冲）
+ * 
+ * 双缓冲模式（BUFFER_MODE=1）实现流水线并行：
  * - CopyIn: GM -> UB（输入数据搬运）
  * - Compute: UB 计算加法
  * - CopyOut: UB -> GM（输出数据搬运）
@@ -29,10 +33,10 @@ namespace NsAddExample {
 
 using namespace AscendC;
 
-constexpr int32_t BUFFER_NUM = 2;
-
-template <typename T>
+template <typename T, int BUFFER_MODE>
 class AddExample {
+    static constexpr int32_t BUFFER_NUM = BUFFER_MODE ? 2 : 1;
+
 public:
     __aicore__ inline AddExample(){};
 
@@ -58,8 +62,8 @@ private:
     int64_t ubLength_ = 0;
 };
 
-template <typename T>
-__aicore__ inline void AddExample<T>::Init(GM_ADDR x, GM_ADDR y, GM_ADDR z, const AddExampleTilingData* tilingData)
+template <typename T, int BUFFER_MODE>
+__aicore__ inline void AddExample<T, BUFFER_MODE>::Init(GM_ADDR x, GM_ADDR y, GM_ADDR z, const AddExampleTilingData* tilingData)
 {
     int64_t remainderLength = tilingData->totalNum - tilingData->blockFactor * AscendC::GetBlockIdx();
     blockLength_ = (remainderLength > tilingData->blockFactor) ? tilingData->blockFactor : remainderLength;
@@ -74,11 +78,11 @@ __aicore__ inline void AddExample<T>::Init(GM_ADDR x, GM_ADDR y, GM_ADDR z, cons
     pipe.InitBuffer(outputQueueZ, BUFFER_NUM, ubLength_ * sizeof(T));
 }
 
-template <typename T>
-__aicore__ inline void AddExample<T>::CopyIn(int64_t progress, int64_t currentNum)
+template <typename T, int BUFFER_MODE>
+__aicore__ inline void AddExample<T, BUFFER_MODE>::CopyIn(int64_t progress, int64_t currentNum)
 {
-    AscendC::LocalTensor<T> xLocal = inputQueueX.AllocTensor<T>();
-    AscendC::LocalTensor<T> yLocal = inputQueueY.AllocTensor<T>();
+    AscendC::LocalTensor<T> xLocal = inputQueueX.template AllocTensor<T>();
+    AscendC::LocalTensor<T> yLocal = inputQueueY.template AllocTensor<T>();
     AscendC::DataCopyParams copyParams;
     copyParams.blockCount = 1;
     copyParams.blockLen = currentNum * sizeof(T);
@@ -90,10 +94,10 @@ __aicore__ inline void AddExample<T>::CopyIn(int64_t progress, int64_t currentNu
     inputQueueY.EnQue(yLocal);
 }
 
-template <typename T>
-__aicore__ inline void AddExample<T>::CopyOut(int64_t progress, int64_t currentNum)
+template <typename T, int BUFFER_MODE>
+__aicore__ inline void AddExample<T, BUFFER_MODE>::CopyOut(int64_t progress, int64_t currentNum)
 {
-    AscendC::LocalTensor<T> zLocal = outputQueueZ.DeQue<T>();
+    AscendC::LocalTensor<T> zLocal = outputQueueZ.template DeQue<T>();
     AscendC::DataCopyParams copyParams;
     copyParams.blockCount = 1;
     copyParams.blockLen = currentNum * sizeof(T);
@@ -103,20 +107,20 @@ __aicore__ inline void AddExample<T>::CopyOut(int64_t progress, int64_t currentN
     outputQueueZ.FreeTensor(zLocal);
 }
 
-template <typename T>
-__aicore__ inline void AddExample<T>::Compute(int64_t currentNum)
+template <typename T, int BUFFER_MODE>
+__aicore__ inline void AddExample<T, BUFFER_MODE>::Compute(int64_t currentNum)
 {
-    AscendC::LocalTensor<T> xLocal = inputQueueX.DeQue<T>();
-    AscendC::LocalTensor<T> yLocal = inputQueueY.DeQue<T>();
-    AscendC::LocalTensor<T> zLocal = outputQueueZ.AllocTensor<T>();
+    AscendC::LocalTensor<T> xLocal = inputQueueX.template DeQue<T>();
+    AscendC::LocalTensor<T> yLocal = inputQueueY.template DeQue<T>();
+    AscendC::LocalTensor<T> zLocal = outputQueueZ.template AllocTensor<T>();
     AscendC::Add(zLocal, xLocal, yLocal, currentNum);
-    outputQueueZ.EnQue<T>(zLocal);
+    outputQueueZ.template EnQue<T>(zLocal);
     inputQueueX.FreeTensor(xLocal);
     inputQueueY.FreeTensor(yLocal);
 }
 
-template <typename T>
-__aicore__ inline void AddExample<T>::Process()
+template <typename T, int BUFFER_MODE>
+__aicore__ inline void AddExample<T, BUFFER_MODE>::Process()
 {
     int64_t loopCount = (blockLength_ + ubLength_ - 1) / ubLength_;
     for (int64_t i = 0; i < loopCount; i++) {
