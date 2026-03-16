@@ -120,7 +120,7 @@ static ge::graphStatus AddExampleTilingFunc(gert::TilingContext* context)
         GetWorkspaceSize(context) != ge::GRAPH_SUCCESS, OP_LOGE(context, "GetWorkspaceSize error"),
         return ge::GRAPH_FAILED);
 
-    // 4、设置tiling信息
+    // 4、设置tiling信息, TilingData空间由kernel侧的REGISTER_TILING_DEFAULT决定
     AddExampleTilingData* tiling = context->GetTilingData<AddExampleTilingData>();
     OP_CHECK_NULL_WITH_CONTEXT(context, tiling);
     OP_CHECK_IF(
