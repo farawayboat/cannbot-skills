@@ -93,6 +93,8 @@ export interface OpenCodeMCPServerUIConfig {
     args?: string[];
     /** 环境变量（本地服务器） */
     env?: Record<string, string>;
+    /** 工作目录（本地服务器） */
+    cwd?: string;
     /** URL（远程服务器） */
     url?: string;
     /** 请求头（远程服务器） */

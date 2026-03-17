@@ -8,6 +8,7 @@
 
 import * as vscode from "vscode";
 import type { MessageHandlerContext, WebviewMessage } from "./types";
+import type { OpenCodeConfig } from "../../services/OpenCodeConfigService";
 
 // ============================================================================
 // Helper Functions
@@ -1600,16 +1601,7 @@ const handleOpenCodeSaveMcpConfig = async (
     context: MessageHandlerContext,
 ): Promise<void> => {
     const { config, target } = message as unknown as {
-        config: {
-            mcp?: Record<string, {
-                type: "local" | "remote";
-                command?: string[];
-                environment?: Record<string, string>;
-                url?: string;
-                headers?: Record<string, string>;
-                enabled?: boolean;
-            }>;
-        };
+        config: OpenCodeConfig;
         target: "global" | "project";
     };
 
@@ -1651,9 +1643,12 @@ const handleOpenCodeUpdateMcpServer = async (
     const { name, config, target } = message as unknown as {
         name: string;
         config: {
-            type: "local" | "remote";
+            type: "local";
             command?: string[];
             environment?: Record<string, string>;
+            enabled?: boolean;
+        } | {
+            type: "remote";
             url?: string;
             headers?: Record<string, string>;
             enabled?: boolean;
@@ -1669,11 +1664,11 @@ const handleOpenCodeUpdateMcpServer = async (
             throw new Error("OpenCodeConfigService 未初始化");
         }
 
-        await configService.updateMCPServer(name, config, target);
+        await configService.updateMCPServer(name, config as Parameters<typeof configService.updateMCPServer>[1], target);
 
         // 同时更新 OpenCode 后端
         if (config && config.enabled !== false) {
-            await context.openCodeService.addMcpServer(name, config);
+            await context.openCodeService.addMcpServer(name, config as Parameters<typeof context.openCodeService.addMcpServer>[1]);
         }
 
         context.postMessage({

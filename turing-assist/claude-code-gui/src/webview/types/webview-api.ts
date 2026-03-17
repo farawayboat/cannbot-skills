@@ -692,6 +692,9 @@ export type WebviewToExtensionMessageType =
     | "opencode.findFiles"
     | "opencode.disposeInstance"
     | "opencode.disposeAllInstances"
+    | "opencode.updateMcpServer"
+    | "opencode.deleteMcpServer"
+    | "toggleMCPServer"
     | "switchToCannAssist"
     | "switchToClaudeGui"
     | "switchToOpenCode"
@@ -741,6 +744,9 @@ export type WebviewToExtensionMessage =
     | OpenCodeFindFilesRequest
     | OpenCodeDisposeInstanceRequest
     | OpenCodeDisposeAllInstancesRequest
+    | OpenCodeUpdateMcpServerRequest
+    | OpenCodeDeleteMcpServerRequest
+    | ToggleMCPServerRequest
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
@@ -1339,4 +1345,46 @@ export interface OpenCodeDisposeInstanceRequest extends BaseWebviewMessage {
  */
 export interface OpenCodeDisposeAllInstancesRequest extends BaseWebviewMessage {
     type: "opencode.disposeAllInstances";
+}
+
+/**
+ * OpenCode update MCP server request - update a single MCP server configuration
+ */
+export interface OpenCodeUpdateMcpServerRequest extends BaseWebviewMessage {
+    type: "opencode.updateMcpServer";
+    /** Server name */
+    name: string;
+    /** Server configuration */
+    config: {
+        type: "local" | "remote";
+        command?: string[];
+        environment?: Record<string, string>;
+        url?: string;
+        headers?: Record<string, string>;
+        enabled?: boolean;
+    } | null;
+    /** Target config file */
+    target: "global" | "project";
+}
+
+/**
+ * OpenCode delete MCP server request - delete an MCP server
+ */
+export interface OpenCodeDeleteMcpServerRequest extends BaseWebviewMessage {
+    type: "opencode.deleteMcpServer";
+    /** Server name */
+    name: string;
+    /** Target config file */
+    target: "global" | "project";
+}
+
+/**
+ * Toggle MCP server request - toggle MCP server enabled state
+ */
+export interface ToggleMCPServerRequest extends BaseWebviewMessage {
+    type: "toggleMCPServer";
+    /** Server name */
+    name: string;
+    /** Enabled state */
+    enabled: boolean;
 }

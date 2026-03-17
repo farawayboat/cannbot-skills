@@ -265,14 +265,17 @@ export const McpStatusPanel = memo(function McpStatusPanel({
 
             // 发送消息到后端，持久化更改到配置文件
             const vscodeApi = getVSCode();
-            vscodeApi.postMessage({
-                type: "opencode.updateMcpServer",
-                name: id,
-                config: {
-                    enabled: newEnabled,
-                },
-                target: server.config.source || "global",
-            });
+            if (vscodeApi) {
+                vscodeApi.postMessage({
+                    type: "opencode.updateMcpServer",
+                    name: id,
+                    config: {
+                        type: server.config.type,
+                        enabled: newEnabled,
+                    },
+                    target: server.config.source || "global",
+                });
+            }
 
             console.log("[McpStatusPanel] 切换 MCP 服务器:", id, "enabled:", newEnabled);
         },
@@ -319,11 +322,13 @@ export const McpStatusPanel = memo(function McpStatusPanel({
 
         // 发送消息到后端，从配置文件和 OpenCode API 中删除
         const vscodeApi = getVSCode();
-        vscodeApi.postMessage({
-            type: "opencode.deleteMcpServer",
-            name: deleteConfirm.serverId,
-            target: server.config.source || "global",
-        });
+        if (vscodeApi) {
+            vscodeApi.postMessage({
+                type: "opencode.deleteMcpServer",
+                name: deleteConfirm.serverId,
+                target: server.config.source || "global",
+            });
+        }
 
         // 关闭确认对话框
         setDeleteConfirm({ open: false, serverId: null, serverName: "" });
@@ -346,9 +351,11 @@ export const McpStatusPanel = memo(function McpStatusPanel({
 
         // 发送消息到后端重新加载配置
         const vscodeApi = getVSCode();
-        vscodeApi.postMessage({
-            type: "opencode.loadMcpConfig",
-        });
+        if (vscodeApi) {
+            vscodeApi.postMessage({
+                type: "opencode.loadMcpConfig",
+            });
+        }
 
         // 设置一个短超时来重置刷新状态
         setTimeout(() => {

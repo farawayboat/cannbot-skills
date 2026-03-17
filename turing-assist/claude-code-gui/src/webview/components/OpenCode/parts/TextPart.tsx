@@ -85,7 +85,7 @@ export const TextPart: React.FC<TextPartProps> = ({ part, isUser }) => {
     // 如果没有 Markdown 语法，直接渲染纯文本
     if (!hasMarkdown) {
         return (
-            <p className="whitespace-pre-wrap break-words leading-relaxed text-foreground">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
                 {part.text}
             </p>
         );
@@ -93,7 +93,7 @@ export const TextPart: React.FC<TextPartProps> = ({ part, isUser }) => {
 
     // 有 Markdown 语法，使用 Markdown 渲染
     return (
-        <div className="prose prose-sm dark:prose-invert max-w-none">
+        <div className="prose prose-invert dark:prose-invert max-w-none">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
@@ -136,24 +136,24 @@ export const TextPart: React.FC<TextPartProps> = ({ part, isUser }) => {
 
                     // 段落
                     p: ({ node, children, ...props }: any) => (
-                        <p className="mb-4 last:mb-0 leading-relaxed text-foreground" {...props}>
+                        <p className="mb-4 last:mb-0 text-sm leading-relaxed text-foreground" {...props}>
                             {children}
                         </p>
                     ),
 
                     // 标题
                     h1: ({ node, children, ...props }: any) => (
-                        <h1 className="text-xl font-bold mt-6 mb-4 text-foreground" {...props}>
+                        <h1 className="text-base font-bold mt-6 mb-4 text-foreground" {...props}>
                             {children}
                         </h1>
                     ),
                     h2: ({ node, children, ...props }: any) => (
-                        <h2 className="text-lg font-semibold mt-5 mb-3 text-foreground" {...props}>
+                        <h2 className="text-sm font-semibold mt-5 mb-3 text-foreground" {...props}>
                             {children}
                         </h2>
                     ),
                     h3: ({ node, children, ...props }: any) => (
-                        <h3 className="text-base font-medium mt-4 mb-2 text-foreground" {...props}>
+                        <h3 className="text-sm font-medium mt-4 mb-2 text-foreground" {...props}>
                             {children}
                         </h3>
                     ),

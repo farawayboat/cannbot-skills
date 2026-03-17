@@ -225,6 +225,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                     enabled: existingServer.enabled ?? true,
                     description: existingServer.description || "",
                     icon: existingServer.icon || "",
+                    target: (existingServer.source as ConfigTarget) || "global",
                 });
             } else {
                 setFormData(initialFormData);
