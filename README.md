@@ -29,7 +29,7 @@ cd teams/kernel-develop-agents/
 
 ### 方式二：端到端算子开发
 
-算子仓正式开发（ops-math/ops-nn/ops-cv/ops-transformer）
+完整的自定义算子工程开发
 
 ```bash
 cd teams/ascendc-ops-dev-team/
