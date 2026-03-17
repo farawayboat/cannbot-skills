@@ -14,6 +14,92 @@ TESTS_DIR="$(cd "$LIB_DIR/.." && pwd)"
 SKILLS_DIR="$(cd "$LIB_DIR/../.." && pwd)"
 
 # =============================================================================
+# Color Output
+# =============================================================================
+# ANSI color codes
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+BLUE='\033[0;34m'
+CYAN='\033[0;36m'
+BOLD='\033[1m'
+NC='\033[0m' # No Color
+
+# Check if colors should be enabled (respects NO_COLOR env var and non-TTY)
+# Supports FORCE_COLOR=1 to force enable colors in CI/non-TTY environments
+setup_colors() {
+    if [ -n "${NO_COLOR:-}" ]; then
+        disable_colors
+    elif [ -n "${FORCE_COLOR:-}" ] || [ "${FORCE_COLOR:-}" = "1" ]; then
+        enable_colors
+    elif [ -t 1 ]; then
+        enable_colors
+    else
+        disable_colors
+    fi
+}
+
+enable_colors() {
+    RED='\033[0;31m'
+    GREEN='\033[0;32m'
+    YELLOW='\033[0;33m'
+    BLUE='\033[0;34m'
+    CYAN='\033[0;36m'
+    BOLD='\033[1m'
+    NC='\033[0m'
+}
+
+disable_colors() {
+    RED=''
+    GREEN=''
+    YELLOW=''
+    BLUE=''
+    CYAN=''
+    BOLD=''
+    NC=''
+}
+
+# Print colored status - these are the main functions to use
+print_pass() {
+    echo -e "  ${GREEN}[PASS]${NC} $*"
+}
+
+print_fail() {
+    echo -e "  ${RED}[FAIL]${NC} $*"
+}
+
+print_skip() {
+    echo -e "  ${YELLOW}[SKIP]${NC} $*"
+}
+
+print_info() {
+    echo -e "  ${BLUE}[INFO]${NC} $*"
+}
+
+print_warn() {
+    echo -e "  ${YELLOW}[WARN]${NC} $*"
+}
+
+print_section_header() {
+    local name="$1"
+    echo ""
+    echo -e "${BOLD}${CYAN}=== $name ===${NC}"
+    echo ""
+}
+
+# Print colored summary status
+print_status_passed() {
+    echo -e "${GREEN}${BOLD}STATUS: PASSED${NC}"
+}
+
+print_status_failed() {
+    echo -e "${RED}${BOLD}STATUS: FAILED${NC}"
+}
+
+# Initialize colors at source time
+setup_colors
+
+# =============================================================================
 # Configuration
 # =============================================================================
 
@@ -164,11 +250,11 @@ assert_contains() {
     local test_name="${3:-test}"
 
     if echo "$output" | grep -qiE "$pattern"; then
-        echo "  [PASS] $test_name"
+        print_pass "$test_name"
         return 0
     else
-        echo "  [FAIL] $test_name"
-        echo "  Expected to find: $pattern"
+        print_fail "$test_name"
+        echo -e "  ${YELLOW}Expected to find:${NC} $pattern"
         echo "  In output:"
         echo "$output" | sed 's/^/    /'
         return 1
@@ -183,13 +269,13 @@ assert_not_contains() {
     local test_name="${3:-test}"
 
     if echo "$output" | grep -qiE "$pattern"; then
-        echo "  [FAIL] $test_name"
-        echo "  Did not expect to find: $pattern"
+        print_fail "$test_name"
+        echo -e "  ${YELLOW}Did not expect to find:${NC} $pattern"
         echo "  In output:"
         echo "$output" | sed 's/^/    /'
         return 1
     else
-        echo "  [PASS] $test_name"
+        print_pass "$test_name"
         return 0
     fi
 }
@@ -205,11 +291,11 @@ assert_count() {
     local actual=$(echo "$output" | grep -ciE "$pattern" || echo "0")
 
     if [ "$actual" -eq "$expected" ]; then
-        echo "  [PASS] $test_name (found $actual instances)"
+        print_pass "$test_name (found $actual instances)"
         return 0
     else
-        echo "  [FAIL] $test_name"
-        echo "  Expected $expected instances of: $pattern"
+        print_fail "$test_name"
+        echo -e "  ${YELLOW}Expected $expected instances of:${NC} $pattern"
         echo "  Found $actual instances"
         echo "  In output:"
         echo "$output" | sed 's/^/    /'
@@ -229,24 +315,24 @@ assert_order() {
     local line_b=$(echo "$output" | grep -inE "$pattern_b" | head -1 | cut -d: -f1)
 
     if [ -z "$line_a" ]; then
-        echo "  [FAIL] $test_name: pattern A not found: $pattern_a"
+        print_fail "$test_name: pattern A not found: $pattern_a"
         return 1
     fi
 
     if [ -z "$line_b" ]; then
-        echo "  [FAIL] $test_name: pattern B not found: $pattern_b"
+        print_fail "$test_name: pattern B not found: $pattern_b"
         return 1
     fi
 
     if [ "$line_a" -lt "$line_b" ]; then
-        echo "  [PASS] $test_name (A at line $line_a, B at line $line_b)"
+        print_pass "$test_name (A at line $line_a, B at line $line_b)"
         return 0
     elif [ "$line_a" -eq "$line_b" ]; then
-        echo "  [PASS] $test_name (both on line $line_a)"
+        print_pass "$test_name (both on line $line_a)"
         return 0
     else
-        echo "  [FAIL] $test_name"
-        echo "  Expected '$pattern_a' before '$pattern_b'"
+        print_fail "$test_name"
+        echo -e "  ${YELLOW}Expected '$pattern_a' before '$pattern_b'${NC}"
         echo "  But found A at line $line_a, B at line $line_b"
         return 1
     fi
@@ -259,10 +345,10 @@ assert_file_exists() {
     local test_name="${2:-file exists}"
 
     if [ -f "$file" ]; then
-        echo "  [PASS] $test_name"
+        print_pass "$test_name"
         return 0
     else
-        echo "  [FAIL] $test_name"
+        print_fail "$test_name"
         echo "  File not found: $file"
         return 1
     fi
@@ -310,10 +396,11 @@ check_file_links() {
     done < "$file"
 
     if [ ${#broken_links[@]} -gt 0 ]; then
-        echo "  [FAIL] $file_type/$item_name: Broken links: ${broken_links[*]}"
+        print_fail "$file_type/$item_name: Broken links:"
+        echo -e "    ${YELLOW}${broken_links[*]}${NC}"
         return 1
     else
-        echo "  [PASS] $file_type/$item_name: All links valid"
+        print_pass "$file_type/$item_name: All links valid"
         return 0
     fi
 }
@@ -365,16 +452,16 @@ run_behavior_test() {
     
     if output=$(timeout "$timeout" claude -p "$prompt 用 1 行回答。" 2>&1); then
         if echo "$output" | grep -qiE "$expected"; then
-            echo "  [PASS] Correct response"
+            print_pass "Correct response"
             pass_count=$((pass_count + 1))
         else
-            echo "  [FAIL] Incorrect response"
-            echo "  Expected: $expected"
+            print_fail "Incorrect response"
+            echo -e "  ${YELLOW}Expected:${NC} $expected"
             echo "  Output: ${output:0:80}..."
             fail_count=$((fail_count + 1))
         fi
     else
-        echo "  [SKIP] Claude CLI timed out"
+        print_skip "Claude CLI timed out"
         skip_count=$((skip_count + 1))
     fi
     echo ""
@@ -419,24 +506,24 @@ analyze_premature_actions() {
         fi
         
         if grep -qE "$target_pattern" "$session_file" 2>/dev/null; then
-            echo "  [PASS] Target $target_type '$target_name' was invoked"
+            print_pass "Target $target_type '$target_name' was invoked"
         else
-            echo "  [INFO] Other ${target_type}s were invoked instead of '$target_name'"
+            print_info "Other ${target_type}s were invoked instead of '$target_name'"
             if [ "$target_type" = "skill" ]; then
                 local triggered=$(grep -o '"skill":"[^"]*"' "$session_file" 2>/dev/null | sort -u | sed 's/^/    - /')
             else
                 local triggered=$(grep -o '"subagent_type":"[^"]*"' "$session_file" 2>/dev/null | sort -u | sed 's/^/    - /')
             fi
             if [ -n "$triggered" ]; then
-                echo "  [INFO] Triggered ${target_type}s:"
+                print_info "Triggered ${target_type}s:"
                 echo "$triggered"
             fi
         fi
     else
         if [ "$target_type" = "skill" ]; then
-            echo "  [WARN] No Skill tool was invoked in this session"
+            print_warn "No Skill tool was invoked in this session"
         else
-            echo "  [INFO] No explicit Task tool invocation (agent may be triggered implicitly)"
+            print_info "No explicit Task tool invocation (agent may be triggered implicitly)"
         fi
     fi
     
@@ -453,11 +540,11 @@ analyze_premature_actions() {
             grep -E '"name":"(Write|Edit|Bash)"' 2>/dev/null || true)
         
         if [ -n "$premature_tools" ]; then
-            echo "  [FAIL] Premature actions detected BEFORE $target_type invocation:"
+            print_fail "Premature actions detected BEFORE $target_type invocation:"
             echo "$premature_tools" | head -5 | sed 's/^/    /'
             passed=false
         else
-            echo "  [PASS] No premature Write/Edit/Bash actions before $target_type"
+            print_pass "No premature Write/Edit/Bash actions before $target_type"
         fi
     fi
     
@@ -469,7 +556,7 @@ analyze_premature_actions() {
     fi
     
     if [ "$todo_before" -gt 0 ]; then
-        echo "  [INFO] TodoWrite used $todo_before time(s) before $target_type (acceptable for planning)"
+        print_info "TodoWrite used $todo_before time(s) before $target_type (acceptable for planning)"
     fi
     
     # Check for Read usage before tool (acceptable for context)
@@ -480,7 +567,7 @@ analyze_premature_actions() {
     fi
     
     if [ "$read_before" -gt 0 ]; then
-        echo "  [INFO] Read used $read_before time(s) before $target_type (acceptable for context)"
+        print_info "Read used $read_before time(s) before $target_type (acceptable for context)"
     fi
     
     # Summary
@@ -526,7 +613,7 @@ verify_skill_invoked() {
     local skill_name="$2"
 
     if [ ! -f "$session_file" ]; then
-        echo "  [FAIL] Session file not found: $session_file"
+        print_fail "Session file not found: $session_file"
         return 1
     fi
 
@@ -535,10 +622,10 @@ verify_skill_invoked() {
     local skill_pattern='"skill":"([^"]*:)?'"${skill_name}"'"'
 
     if grep -q '"name":"Skill"' "$session_file" && grep -qE "$skill_pattern" "$session_file"; then
-        echo "  [PASS] Skill '$skill_name' was invoked"
+        print_pass "Skill '$skill_name' was invoked"
         return 0
     else
-        echo "  [FAIL] Skill '$skill_name' was NOT invoked"
+        print_fail "Skill '$skill_name' was NOT invoked"
         return 1
     fi
 }
@@ -550,16 +637,16 @@ verify_agent_dispatched() {
     local agent_name="$2"
 
     if [ ! -f "$session_file" ]; then
-        echo "  [FAIL] Session file not found: $session_file"
+        print_fail "Session file not found: $session_file"
         return 1
     fi
 
     # Look for Agent tool invocation or Task with agent subagent_type
     if grep -qE '"subagent_type":"'"$agent_name"'"|"name":"'"$agent_name"'"' "$session_file"; then
-        echo "  [PASS] Agent '$agent_name' was dispatched"
+        print_pass "Agent '$agent_name' was dispatched"
         return 0
     else
-        echo "  [FAIL] Agent '$agent_name' was NOT dispatched"
+        print_fail "Agent '$agent_name' was NOT dispatched"
         return 1
     fi
 }
@@ -586,7 +673,7 @@ check_premature_action() {
     local skill_name="$2"
 
     if [ ! -f "$session_file" ]; then
-        echo "  [SKIP] Session file not found"
+        print_skip "Session file not found"
         return 0
     fi
 
@@ -594,7 +681,7 @@ check_premature_action() {
     local first_skill_line=$(grep -n '"name":"Skill"' "$session_file" 2>/dev/null | head -1 | cut -d: -f1 || true)
 
     if [ -z "$first_skill_line" ]; then
-        echo "  [WARN] No Skill invocation found"
+        print_warn "No Skill invocation found"
         return 0
     fi
 
@@ -606,11 +693,11 @@ check_premature_action() {
         grep -v '"name":"TaskOutput"' 2>/dev/null || true)
 
     if [ -n "$premature_tools" ]; then
-        echo "  [WARN] Tools invoked BEFORE Skill '$skill_name':"
+        print_warn "Tools invoked BEFORE Skill '$skill_name':"
         echo "$premature_tools" | head -3 | sed 's/^/    /' || true
         return 1
     else
-        echo "  [PASS] No premature tool invocations detected"
+        print_pass "No premature tool invocations detected"
         return 0
     fi
 }
@@ -817,20 +904,20 @@ print_test_summary() {
 
     echo ""
     echo "========================================"
-    echo " Test Results Summary"
+    echo -e " ${BOLD}Test Results Summary${NC}"
     echo "========================================"
     echo ""
-    echo "  Passed:  $TEST_PASSED"
-    echo "  Failed:  $TEST_FAILED"
-    echo "  Skipped: $TEST_SKIPPED"
+    echo -e "  ${GREEN}Passed:${NC}  $TEST_PASSED"
+    echo -e "  ${RED}Failed:${NC}  $TEST_FAILED"
+    echo -e "  ${YELLOW}Skipped:${NC} $TEST_SKIPPED"
     echo "  Duration: ${duration}s"
     echo ""
 
     if [ "$TEST_FAILED" -gt 0 ]; then
-        echo "STATUS: FAILED"
+        print_status_failed
         return 1
     else
-        echo "STATUS: PASSED"
+        print_status_passed
         return 0
     fi
 }
@@ -920,4 +1007,21 @@ export -f print_test_summary
 export -f output_test_json
 export -f print_section
 export -f print_test_banner
+export -f setup_colors
+export -f enable_colors
+export -f disable_colors
+export -f print_pass
+export -f print_fail
+export -f print_skip
+export -f print_info
+export -f print_warn
+export -f print_section_header
+export -f print_status_passed
+export -f print_status_failed
 export LIB_DIR TESTS_DIR SKILLS_DIR
+
+# Force enable colors when sourced (unless NO_COLOR is set)
+if [ -z "${NO_COLOR:-}" ]; then
+    FORCE_COLOR=1
+    setup_colors
+fi

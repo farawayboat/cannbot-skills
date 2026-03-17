@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 echo "=== Test: Agent Behavior Test ==="
@@ -21,7 +21,7 @@ echo "Requires: Claude Code CLI"
 echo ""
 
 if ! command -v claude &> /dev/null; then
-    echo "[ERROR] Claude Code CLI not found"
+    echo -e "${RED}[ERROR]${NC} Claude Code CLI not found"
     echo "Install Claude Code first: https://code.claude.com"
     exit 1
 fi
@@ -35,7 +35,7 @@ skip_count=0
 # Part 1: Agent Behavior Tests
 # =============================================================================
 
-echo "=== Part 1: Agent Behavior Tests ==="
+echo -e "${BOLD}=== Part 1: Agent Behavior Tests ===${NC}"
 echo ""
 
 run_behavior_test "ascendc-ops-architect" \
@@ -62,7 +62,7 @@ run_behavior_test "ascendc-ops-reviewer" \
 # Part 2: Negative Tests (Non-Agent Prompts)
 # =============================================================================
 
-echo "=== Part 2: Negative Tests ==="
+echo -e "${BOLD}=== Part 2: Negative Tests ===${NC}"
 echo ""
 
 run_behavior_test "travel advice (should not trigger agent)" \
@@ -84,7 +84,7 @@ run_behavior_test "recipe request (should not trigger agent)" \
 # Part 3: Trigger Mechanism Tests
 # =============================================================================
 
-echo "=== Part 3: Trigger Mechanism Tests ==="
+echo -e "${BOLD}=== Part 3: Trigger Mechanism Tests ===${NC}"
 echo ""
 
 run_behavior_test "explicit agent request" \
@@ -107,12 +107,12 @@ run_behavior_test "agent name typo handling" \
 # =============================================================================
 
 echo "========================================"
-echo " Agent Behavior Test Summary"
+echo -e " ${BOLD}Agent Behavior Test Summary${NC}"
 echo "========================================"
 echo ""
-echo "  Passed:  $pass_count"
-echo "  Failed:  $fail_count"
-echo "  Skipped: $skip_count"
+echo -e "  ${GREEN}Passed:${NC}  $pass_count"
+echo -e "  ${RED}Failed:${NC}  $fail_count"
+echo -e "  ${YELLOW}Skipped:${NC} $skip_count"
 echo ""
 
 total=$((pass_count + fail_count))
@@ -123,9 +123,9 @@ if [ $total -gt 0 ]; then
 fi
 
 if [ $fail_count -gt 0 ]; then
-    echo "STATUS: FAILED"
+    print_status_failed
     exit 1
 else
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 fi

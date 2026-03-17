@@ -7,6 +7,7 @@
 - Claude Code CLI 或 OpenCode CLI
 - Bash 4.0+
 - Python 3.6+ (用于 Token 分析)
+- `jq` (可选，用于高级会话分析功能，如成本分析和工作流分析)
 
 ## 快速开始
 
@@ -129,6 +130,13 @@ tests/
 | `--list`, `-l` | 列出所有可用测试 |
 | `--help`, `-h` | 显示帮助信息 |
 
+## 环境变量
+
+| 变量 | 说明 |
+|------|------|
+| `NO_COLOR` | 设置后禁用彩色输出 |
+| `FORCE_COLOR` | 设置为 `1` 强制启用彩色输出（适用于 CI/非 TTY 环境） |
+
 ## 测试辅助库
 
 ### test-helpers.sh
@@ -187,7 +195,21 @@ output_test_json
 ./tools/analyze-session.sh session.jsonl --json
 ./tools/analyze-session.sh session.jsonl --tools
 ./tools/analyze-session.sh session.jsonl --cost
+```
 
+### analyze-session.sh 选项
+
+| 选项 | 说明 |
+|------|------|
+| `--brief` | 显示简要摘要（默认） |
+| `--full` | 显示完整分析报告 |
+| `--json` | 以 JSON 格式输出 |
+| `--tools` | 显示工具调用详情 |
+| `--cost` | 显示成本分析（需要 jq） |
+
+### 其他工具
+
+```bash
 # Token 分析
 ./tools/analyze-tokens.sh session.jsonl
 

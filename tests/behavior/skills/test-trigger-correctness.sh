@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 echo "=== Test: Skill Behavior Test ==="
@@ -23,7 +23,7 @@ echo "Requires: Claude Code CLI"
 echo ""
 
 if ! command -v claude &> /dev/null; then
-    echo "[ERROR] Claude Code CLI not found"
+    echo -e "${RED}[ERROR]${NC} Claude Code CLI not found"
     echo "Install Claude Code first: https://code.claude.com"
     exit 1
 fi
@@ -37,7 +37,7 @@ skip_count=0
 # Part 1: Knowledge Skills
 # =============================================================================
 
-echo "=== Part 1: Knowledge Skills ==="
+echo -e "${BOLD}=== Part 1: Knowledge Skills ===${NC}"
 echo ""
 
 run_behavior_test "ascendc-npu-arch" \
@@ -69,7 +69,7 @@ run_behavior_test "ascendc-custom-op-enhance" \
 # Part 2: Debug Skills
 # =============================================================================
 
-echo "=== Part 2: Debug Skills ==="
+echo -e "${BOLD}=== Part 2: Debug Skills ===${NC}"
 echo ""
 
 run_behavior_test "ascendc-runtime-debug" \
@@ -96,7 +96,7 @@ run_behavior_test "ascendc-env-check" \
 # Part 3: Tool Skills
 # =============================================================================
 
-echo "=== Part 3: Tool Skills ==="
+echo -e "${BOLD}=== Part 3: Tool Skills ===${NC}"
 echo ""
 
 run_behavior_test "ascendc-kernel-develop-workflow" \
@@ -113,7 +113,7 @@ run_behavior_test "ascendc-ut-develop" \
 # Part 4: Negative Tests
 # =============================================================================
 
-echo "=== Part 4: Negative Tests ==="
+echo -e "${BOLD}=== Part 4: Negative Tests ===${NC}"
 echo ""
 
 run_behavior_test "weather (should not trigger skill)" \
@@ -135,7 +135,7 @@ run_behavior_test "cooking (should not trigger skill)" \
 # Part 5: Trigger Mechanism Tests
 # =============================================================================
 
-echo "=== Part 5: Trigger Mechanism Tests ==="
+echo -e "${BOLD}=== Part 5: Trigger Mechanism Tests ===${NC}"
 echo ""
 
 run_behavior_test "explicit skill request" \
@@ -158,12 +158,12 @@ run_behavior_test "skill name typo handling" \
 # =============================================================================
 
 echo "========================================"
-echo " Skill Behavior Test Summary"
+echo -e " ${BOLD}Skill Behavior Test Summary${NC}"
 echo "========================================"
 echo ""
-echo "  Passed:  $pass_count"
-echo "  Failed:  $fail_count"
-echo "  Skipped: $skip_count"
+echo -e "  ${GREEN}Passed:${NC}  $pass_count"
+echo -e "  ${RED}Failed:${NC}  $fail_count"
+echo -e "  ${YELLOW}Skipped:${NC} $skip_count"
 echo ""
 
 total=$((pass_count + fail_count))
@@ -174,9 +174,9 @@ if [ $total -gt 0 ]; then
 fi
 
 if [ $fail_count -gt 0 ]; then
-    echo "STATUS: FAILED"
+    print_status_failed
     exit 1
 else
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 fi
