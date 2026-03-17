@@ -6,7 +6,7 @@ Agent Teams 用于定义开发流程，编排多个 Agent 协同工作。
 
 ### ascendc-ops-dev-team - 规格驱动的算子开发流程
 
-**位置**: `examples/ascendc-ops-dev-team/`
+**位置**: `teams/ascendc-ops-dev-team/`
 
 **核心理念**: Spec-driven Development（规格驱动开发）
 
@@ -30,14 +30,6 @@ Agent Teams 用于定义开发流程，编排多个 Agent 协同工作。
 
 ## 目录结构
 
-**当前结构**:
-- `examples/kernel-develop-agents/` - Kernel 开发 Agent 示例
-- `examples/ascendc-ops-dev-team/` - 算子开发团队示例
-
-**可选方案**:
-1. 维持现状 - teams 留在 examples/
-2. 独立目录 - 创建 teams/ 目录专门存放团队配置
-
-## 待办事项
-
-- [ ] 确定 teams 目录结构（examples/ vs teams/）
+**目录结构**:
+- `teams/kernel-develop-agents/` - Kernel 开发 Agent
+- `teams/ascendc-ops-dev-team/` - 算子开发团队
