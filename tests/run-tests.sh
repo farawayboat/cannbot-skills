@@ -27,6 +27,7 @@ source "$SCRIPT_DIR/lib/test-helpers.sh"
 RUN_INTEGRATION=false
 RUN_FAST=false
 RUN_ALL=false
+RUN_EVAL_RESULTS=false
 PLATFORM="opencode"
 OUTPUT_FORMAT="text"
 VERBOSE=false
@@ -34,6 +35,14 @@ TIMEOUT=300
 SPECIFIC_TEST=""
 CATEGORY=""
 TEST_RESULTS=()
+
+# Eval-specific options
+EVAL_WORKSPACE=""
+EVAL_ITERATION=""
+EVAL_THRESHOLD=""
+EVAL_DETECT_REGRESSION=false
+EVAL_INCREMENTAL=false
+EVAL_BASE_BRANCH="main"
 
 # =============================================================================
 # Argument Parsing
@@ -58,6 +67,15 @@ Options:
   --verbose            Enable verbose output
   --list               List available tests
 
+Skill Evaluation Options:
+  --eval-results       Run skill evaluation results check (workspace benchmark validation)
+  --workspace PATH     Specify a specific workspace for eval results check
+  --iteration N        Specify iteration version (default: latest)
+  --threshold RATE     Override pass rate threshold (0.0-1.0)
+  --detect-regression  Enable regression detection between iterations
+  --incremental        Only check changed workspaces (git-based)
+  --base-branch BRANCH Base branch for incremental check (default: main)
+
 Test Categories:
   unit          - Unit tests (structure, dependencies, content)
   behavior      - Behavior tests (requires CLI)
@@ -71,6 +89,9 @@ Examples:
   $0 --category behavior          # Run behavior tests
   $0 --test unit/skills/test-structure.sh
   $0 --output json                # JSON output
+  $0 --eval-results               # Check skill evaluation results
+  $0 --eval-results --workspace ../skills/ascendc-stc-design-workspace
+  $0 --eval-results --threshold 0.9 --detect-regression
 
 EOF
     exit 0
@@ -115,7 +136,7 @@ list_tests() {
 
 parse_args() {
     local has_mode_flag=false
-    
+
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
@@ -133,6 +154,11 @@ parse_args() {
                 ;;
             --all)
                 RUN_ALL=true
+                has_mode_flag=true
+                shift
+                ;;
+            --eval-results)
+                RUN_EVAL_RESULTS=true
                 has_mode_flag=true
                 shift
                 ;;
@@ -165,6 +191,30 @@ parse_args() {
             --list|-l)
                 list_tests
                 exit 0
+                ;;
+            --workspace)
+                EVAL_WORKSPACE="$2"
+                shift 2
+                ;;
+            --iteration)
+                EVAL_ITERATION="$2"
+                shift 2
+                ;;
+            --threshold)
+                EVAL_THRESHOLD="$2"
+                shift 2
+                ;;
+            --detect-regression)
+                EVAL_DETECT_REGRESSION=true
+                shift
+                ;;
+            --incremental)
+                EVAL_INCREMENTAL=true
+                shift
+                ;;
+            --base-branch)
+                EVAL_BASE_BRANCH="$2"
+                shift 2
                 ;;
             *)
                 echo "Unknown option: $1"
@@ -505,6 +555,81 @@ EOF
 }
 
 # =============================================================================
+# Skill Evaluation Results Test
+# =============================================================================
+
+run_eval_results() {
+    local eval_test="$SCRIPT_DIR/integration/test-skill-eval-results.sh"
+
+    if [ ! -f "$eval_test" ]; then
+        echo "[ERROR] Eval results test script not found: $eval_test"
+        return 1
+    fi
+
+    print_test_banner "Skill Evaluation Results Check" "
+Repository: $SKILLS_DIR
+Test time: $(date '+%Y-%m-%d %H:%M:%S')"
+
+    # Build command with optional parameters
+    local cmd="bash \"$eval_test\""
+
+    if [ -n "$EVAL_WORKSPACE" ]; then
+        cmd="$cmd --workspace \"$EVAL_WORKSPACE\""
+    fi
+
+    if [ -n "$EVAL_ITERATION" ]; then
+        cmd="$cmd --iteration $EVAL_ITERATION"
+    fi
+
+    if [ -n "$EVAL_THRESHOLD" ]; then
+        cmd="$cmd --threshold $EVAL_THRESHOLD"
+    fi
+
+    if $EVAL_DETECT_REGRESSION; then
+        cmd="$cmd --detect-regression"
+    fi
+
+    if $EVAL_INCREMENTAL; then
+        cmd="$cmd --incremental --base-branch $EVAL_BASE_BRANCH"
+    fi
+
+    if $VERBOSE; then
+        cmd="$cmd --verbose"
+    fi
+
+    local start_time=$(date +%s)
+    local status="pass"
+    local output=""
+
+    print_section "Running: test-skill-eval-results.sh"
+
+    if output=$(eval "$cmd" 2>&1); then
+        status="pass"
+    else
+        status="fail"
+    fi
+
+    local end_time=$(date +%s)
+    local duration=$((end_time - start_time))
+
+    # Print output
+    echo "$output"
+
+    case "$status" in
+        pass)
+            echo ""
+            print_pass "(${duration}s)"
+            ;;
+        fail)
+            echo ""
+            print_fail "(${duration}s)"
+            ;;
+    esac
+
+    [ "$status" == "pass" ]
+}
+
+# =============================================================================
 # Main
 # =============================================================================
 
@@ -528,6 +653,12 @@ main() {
     esac
 
     local exit_code=0
+
+    # Handle --eval-results mode
+    if $RUN_EVAL_RESULTS; then
+        run_eval_results || exit_code=$?
+        exit $exit_code
+    fi
 
     if [[ -n "$SPECIFIC_TEST" ]]; then
         run_specific_test || exit_code=$?
