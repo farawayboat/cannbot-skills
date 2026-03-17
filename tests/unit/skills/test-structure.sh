@@ -7,8 +7,11 @@
 # - S-STR-01: YAML Front Matter format (---包裹)
 # - S-STR-02: name field exists
 # - S-STR-03: description field exists
-# - S-STR-04: All links point to existing files
-# - S-STR-05: references/ directory not empty (if exists)
+# - S-STR-04: references/ directory not empty (if exists)
+# - S-STR-05: name length 1-64 characters
+# - S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
+# - S-STR-07: description length 1-1024 characters
+# - S-STR-08: All links point to existing files
 # =============================================================================
 
 set -euo pipefail
@@ -24,8 +27,10 @@ echo ""
 
 # Counters
 total_skills=0
-pass_count=0
-fail_count=0
+structure_pass=0
+structure_fail=0
+link_pass=0
+link_fail=0
 
 # Get all skills dynamically
 ALL_SKILLS=$(get_all_skills)
@@ -37,7 +42,7 @@ echo ""
 # ============================================
 # Test 1: Skill Structure Validation
 # ============================================
-print_section_header "Test: Skill Structure (S-STR-01 to S-STR-05)"
+print_section_header "Test: Skill Structure (S-STR-01 to S-STR-07)"
 
 for skill in $ALL_SKILLS; do
     skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
@@ -48,9 +53,9 @@ for skill in $ALL_SKILLS; do
     fi
     
     if validate_skill_structure "$skill_file"; then
-        ((pass_count++)) || true
+        ((structure_pass++)) || true
     else
-        ((fail_count++)) || true
+        ((structure_fail++)) || true
     fi
 done
 
@@ -59,14 +64,14 @@ echo ""
 # ============================================
 # Test 2: Link Validity
 # ============================================
-print_section_header "Test: Link Validity (S-STR-04)"
+print_section_header "Test: Link Validity (S-STR-08)"
 
 for skill_path in "$SKILLS_DIR/skills"/*/SKILL.md; do
     if [ -f "$skill_path" ]; then
         if check_file_links "$skill_path" "skill"; then
-            ((pass_count++)) || true
+            ((link_pass++)) || true
         else
-            ((fail_count++)) || true
+            ((link_fail++)) || true
         fi
     fi
 done
@@ -81,11 +86,11 @@ echo -e " ${BOLD}Skill Structure Test Summary${NC}"
 echo "========================================"
 echo ""
 echo "  Total skills: $total_skills"
-echo -e "  ${GREEN}Passed:${NC}       $pass_count"
-echo -e "  ${RED}Failed:${NC}       $fail_count"
+echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
+echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
 echo ""
 
-if [ $fail_count -gt 0 ]; then
+if [ $((structure_fail + link_fail)) -gt 0 ]; then
     print_status_failed
     echo ""
     echo "Please fix the failed structure checks."

@@ -84,8 +84,11 @@ tests/
 | S-STR-01 | YAML格式正确（---包裹） | 必须 | test-structure.sh |
 | S-STR-02 | name字段存在 | 必须 | test-structure.sh |
 | S-STR-03 | description字段存在 | 必须 | test-structure.sh |
-| S-STR-04 | 链接有效 | 必须 | test-structure.sh |
-| S-STR-05 | references目录非空（如存在） | 条件 | test-structure.sh |
+| S-STR-04 | references目录非空（如存在） | 条件 | test-structure.sh |
+| S-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
+| S-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
+| S-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
+| S-STR-08 | 链接有效 | 必须 | test-structure.sh |
 | S-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | S-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | S-CON-03 | description包含触发条件 | 建议 | test-content.sh |
@@ -95,7 +98,7 @@ tests/
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、name/description/mode字段、链接有效性、Skill依赖 |
+| `test-structure.sh` | YAML格式、name/description/mode字段、skills依赖、name/description格式、链接有效性 |
 | `test-content.sh` | name一致性、description触发关键词、命名前缀、核心职责 |
 
 #### Agents 测试规则详情
@@ -105,8 +108,11 @@ tests/
 | A-STR-01 | YAML格式正确 | 必须 | test-structure.sh |
 | A-STR-02 | name/description/mode字段存在 | 必须 | test-structure.sh |
 | A-STR-03 | mode为primary或subagent | 必须 | test-structure.sh |
-| A-STR-04 | 链接有效 | 必须 | test-structure.sh |
-| A-STR-05 | skills依赖全部存在 | 必须 | test-structure.sh |
+| A-STR-04 | skills依赖全部存在 | 必须 | test-structure.sh |
+| A-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
+| A-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
+| A-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
+| A-STR-08 | 链接有效 | 必须 | test-structure.sh |
 | A-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | A-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | A-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
@@ -185,9 +191,9 @@ get_all_skills
 get_all_agents
 
 # 结构验证函数
-validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-05
+validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-08
 validate_skill_content "/path/to/SKILL.md"      # S-CON-01 to S-CON-04
-validate_agent_structure "/path/to/AGENT.md"    # A-STR-01 to A-STR-05
+validate_agent_structure "/path/to/AGENT.md"    # A-STR-01 to A-STR-08
 validate_agent_content "/path/to/AGENT.md"      # A-CON-01 to A-CON-04
 
 # Session 分析

@@ -604,7 +604,7 @@ AGENT_REQUIRED_SECTIONS="核心职责|概述|核心原则|核心工作流程|Cor
 AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
 
 # Validate skill STRUCTURE
-# Rules: S-STR-01 to S-STR-05
+# Rules: S-STR-01 to S-STR-07
 # Returns: 0 if valid, 1 if errors found
 validate_skill_structure() {
     local skill_file="$1"
@@ -629,16 +629,39 @@ validate_skill_structure() {
         errors+=("S-STR-03: Missing 'description' field")
     fi
     
-    # S-STR-04: Links validity (checked separately in test-structure.sh via check_file_links)
-    
-    # S-STR-05: references directory not empty (if exists)
+    # S-STR-04: references directory not empty (if exists)
     local ref_dir="$(dirname "$skill_file")/references"
     if [ -d "$ref_dir" ]; then
         local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
         if [ "$ref_count" -eq 0 ]; then
-            errors+=("S-STR-05: Empty references directory")
+            errors+=("S-STR-04: Empty references directory")
         fi
     fi
+    
+    # S-STR-05: name length 1-64 characters
+    local yaml_name=$(grep "^name:" "$skill_file" | head -1 | sed 's/^name:[[:space:]]*//' | tr -d '[:space:]')
+    if [ -n "$yaml_name" ]; then
+        local name_len=${#yaml_name}
+        if [ "$name_len" -lt 1 ] || [ "$name_len" -gt 64 ]; then
+            errors+=("S-STR-05: name length must be 1-64 chars (got $name_len)")
+        fi
+    fi
+    
+    # S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
+    if [ -n "$yaml_name" ] && ! echo "$yaml_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+        errors+=("S-STR-06: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name')")
+    fi
+    
+    # S-STR-07: description length 1-1024 characters
+    local description=$(grep "^description:" "$skill_file" | head -1 | sed 's/^description:[[:space:]]*//')
+    if [ -n "$description" ]; then
+        local desc_len=${#description}
+        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
+            errors+=("S-STR-07: description length must be 1-1024 chars (got $desc_len)")
+        fi
+    fi
+    
+    # Note: S-STR-08 (Link validity) is checked separately in test-structure.sh
     
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
@@ -699,7 +722,7 @@ validate_skill_content() {
 }
 
 # Validate agent STRUCTURE
-# Rules: A-STR-01 to A-STR-05
+# Rules: A-STR-01 to A-STR-07
 # Returns: 0 if valid, 1 if errors found
 validate_agent_structure() {
     local agent_file="$1"
@@ -727,16 +750,39 @@ validate_agent_structure() {
         errors+=("A-STR-03: Invalid mode '$mode' (must be: primary or subagent)")
     fi
     
-    # A-STR-04: Links validity (checked separately)
-    
-    # A-STR-05: skills dependencies exist
+    # A-STR-04: skills dependencies exist
     local skills=$(extract_agent_skills "$agent_file")
     for skill in $skills; do
         local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
         if [ ! -f "$skill_file" ]; then
-            errors+=("A-STR-05: Missing skill dependency: $skill")
+            errors+=("A-STR-04: Missing skill dependency: $skill")
         fi
     done
+    
+    # A-STR-05: name length 1-64 characters
+    local yaml_name=$(grep "^name:" "$agent_file" | head -1 | sed 's/^name:[[:space:]]*//' | tr -d '[:space:]')
+    if [ -n "$yaml_name" ]; then
+        local name_len=${#yaml_name}
+        if [ "$name_len" -lt 1 ] || [ "$name_len" -gt 64 ]; then
+            errors+=("A-STR-05: name length must be 1-64 chars (got $name_len)")
+        fi
+    fi
+    
+    # A-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
+    if [ -n "$yaml_name" ] && ! echo "$yaml_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+        errors+=("A-STR-06: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name')")
+    fi
+    
+    # A-STR-07: description length 1-1024 characters
+    local description=$(grep "^description:" "$agent_file" | head -1 | sed 's/^description:[[:space:]]*//')
+    if [ -n "$description" ]; then
+        local desc_len=${#description}
+        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
+            errors+=("A-STR-07: description length must be 1-1024 chars (got $desc_len)")
+        fi
+    fi
+    
+    # Note: A-STR-08 (Link validity) is checked separately in test-structure.sh
     
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
