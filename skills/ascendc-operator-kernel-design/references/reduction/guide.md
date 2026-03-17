@@ -89,6 +89,33 @@ AscendC::ReduceMax<T>(dstLocal, srcLocal, tmpLocal, count);
 | A0=1 | **AR 模板** | (A1, R) | 每行连续，归约为标量 |
 | A0>1 | **ARA 模板** | (A1, R, A0) | 每列不连续，归约为向量 |
 
+### ARA 模板下 Pattern::RA 的选择原因
+
+**多核切分方式**：
+- ARA 模板将 A0 维度切分为多个 `A0_inner`
+- 每个核处理部分 `(R, A0_inner)` 的数据
+
+**数据在 UB 中的布局**：
+```
+GM 中的数据: (A1, R, A0)
+                ↓ 取一个 tile 到 UB
+UB 中的数据: (R, A0_inner)
+  布局: [row0的全部A0_inner, row1的全部A0_inner, ..., row{R-1}的全部A0_inner]
+        └──────────────────────────────────────────────────────┘
+                              共 R 行，每行 A0_inner 个元素
+```
+
+**Pattern::RA 的含义**：
+- **R** = Reduce 维度（沿第一维归约）
+- **A** = Align 维度（保留第二维）
+- 输入 shape = `(R, alignedCols)`，输出 shape = `(alignedCols,)`
+- 对于每个 `a0` 位置，取 R 个值归约，输出 A0_inner 个结果
+
+**为什么必须用 Pattern::RA**：
+- Level 2 API `Reduce<T>(dst, src, tmp, count)` 只能处理连续的 count 个元素
+- ARA 模板的数据带 stride（间隔 A0_inner），必须用 Pattern API 处理
+- `Reduce<T, Pattern::RA>` 会正确处理 stride，对每列的 R 个值归约
+
 ---
 
 ## 分支速查
@@ -111,13 +138,13 @@ AscendC::ReduceMax<T>(dstLocal, srcLocal, tmpLocal, count);
     /    \
   YES    NO
    |      |
-AR 模板  ARA 模板
+ AR 模板  ARA 模板
    |      |
-R ≤ threshold?  R ≤ R_max?
- /    \         /    \
-YES   NO      YES    NO
- |     |       |      |
-全载  Col-Split 全载  Row-Split
+ R ≤ threshold?  R ≤ R_max?
+  /    \         /    \
+ YES   NO      YES    NO
+  |     |       |      |
+ 全载  Col-Split 全载  Row-Split
 ```
 
 ---

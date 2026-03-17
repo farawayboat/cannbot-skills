@@ -1,6 +1,11 @@
 # 算子设计与实施文档模板
 
-> 在阶段二（设计与计划）必须输出此文档，写入 `cannbot_generated/{算子名}/docs/design.md`
+> ⚠️ **SubAgent 生成此文档时必须替换以下占位符**：
+> - `{算子名}` → 实际算子名称（如 `softmax0309`）
+> - `{分支名}` → 实际分支名称（如 `ar_fullload`）
+> 
+> **输出路径**：`cannbot_generated/{算子名}/docs/design.md`（{算子名}需替换为实际名称）
+> **正确示例**：`cannbot_generated/softmax0309/docs/design.md`
 >
 > **改进说明**：将原来的"设计文档"和"计划文档"合并为一个文档，避免分裂和重复。一个文档包含设计方案和实施计划。
 
@@ -8,12 +13,23 @@
 
 ## 0. 概述
 
+### 0.0 需求类型判断
+
+**判断标准**：
+- **特定用例**：用户明确指定了具体的 shape 和 dtype（如："开发 softmax，shape=[1,1024], dtype=float16"）
+- **通用**：用户未明确指定 shape 和 dtype，或明确要求支持多种配置
+
+**影响范围**：
+- **特定用例模式**：Phase 2/3 测试时只验证用户指定的 shape/dtype，不泛化
+- **通用模式**：Phase 2/3 测试时覆盖多种 shape/dtype 组合
+
 ### 0.1 基本信息
 
 | 项目 | 内容 |
 |-----|------|
 | 算子名称 | |
 | 算子类别 | Reduction / Elementwise / Broadcast / Conversion / MatMul / Convolution / NN / ... |
+| 需求类型 | 特定用例（shape=[...], dtype=...） / 通用 |
 | 支持数据类型 | |
 | 支持服务器 | A2 / A3 |
 | 特殊约束 | |
@@ -276,11 +292,19 @@ AscendC::ReduceMax<T, AscendC::Pattern::Reduce::RA>(
 | 负载均衡方式 | |
 
 **核数计算规范** ⚠️：
+
+**核数获取 API 选择**：
+| 算子类型 | 使用的 API |
+|---------|-----------|
+| 纯向量计算 | `ACL_DEV_ATTR_VECTOR_CORE_NUM` |
+| 矩阵计算 | `ACL_DEV_ATTR_CUBE_CORE_NUM` |
+| 混合计算 | `ACL_DEV_ATTR_AICORE_CORE_NUM` |
+
 ```cpp
-// Host 侧（强制）
-uint32_t availableCoreNum = 8;
-aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum);
-uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : availableCoreNum;
+// Host 侧（强制）- 纯向量算子示例
+int64_t availableCoreNum = 8;  // 默认值
+aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_VECTOR_CORE_NUM, &availableCoreNum);
+uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : (uint32_t)availableCoreNum;
 
 // Kernel 侧（强制）
 blockIdx = AscendC::GetBlockIdx();

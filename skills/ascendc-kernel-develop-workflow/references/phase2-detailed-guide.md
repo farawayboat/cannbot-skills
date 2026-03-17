@@ -1,5 +1,12 @@
 # Phase 2 详细指南
 
+> ⚠️ **主 Agent 必须替换以下占位符后再调度 SubAgent**：
+> - `{算子名}` 或 `{operator_name}` → 实际算子名称（如 `softmax0309`）
+> - `{branch}` 或 `{分支名}` → 实际分支名称（如 `ar_fullload`）
+> 
+> **错误示例**：`cannbot_generated/{算子名}/docs/design.md`（未替换）
+> **正确示例**：`cannbot_generated/softmax0309/docs/design.md`（已替换）
+
 > **文档说明**：本文档说明主 Agent 如何调度 通用 Agent A 和 通用 Agent B 完成算子实现
 
 ---
@@ -95,8 +102,10 @@ for branch in branches:
 **准出条件**：
 - [ ] 步骤 6 审视代码已执行（报告必须包含"审视代码结果"）
 - [ ] 编译成功
-- [ ] 3 条基础用例通过（如果 NPU 可用）
-""",
+- [ ] 测试通过（根据需求类型）：
+  - **特定用例模式**：用户指定的 shape/dtype 测试通过（至少 1 个用例）
+  - **通用模式**：3 条基础用例通过（如果 NPU 可用）
+ """,
         subagent_type="general"
     )
     
@@ -131,7 +140,7 @@ for branch in branches:
 2. **测试用例结果**：3个基础用例是否都通过？复跑这3个用例验证
 3. **报告完整性**：是否包含所有必要信息？
 
-## 任务 2：代码审查（重点：设计文档一致性 + 功能完备性）
+## 任务 2：代码审查（重点：强制检查项 + 设计文档一致性）
 
 审查文件：
 - 代码：cannbot_generated/{operator_name}/{operator_name}_{branch}.h
@@ -141,9 +150,35 @@ for branch in branches:
 
 | 维度 | 分值 | 说明 |
 |-----|------|------|
-| 1. 设计文档一致性 | **4分** | 代码是否按照设计文档实现，Buffer规划、Tiling参数、分支逻辑是否一致 |
-| 2. 分支功能完备性 | **4分** | 是否支持设计中的所有数据类型、边界条件、非对齐情况 |
-| 3. 性能优化 | 2分 | Double Buffer、流水线优化、Buffer使用效率 |
+| 1. **强制检查项** ⚠️ **必须全部通过** | **4分** | Tiling计算位置（§0.1）、API调用顺序（§0.2.1）、动态核数（§0.2.1）、DataCopyPad（§1.1） |
+| 2. 设计文档一致性 | **3分** | 代码是否按照设计文档实现，Buffer规划、Tiling参数、分支逻辑是否一致 |
+| 3. 多核切分合理性 | **2分** | 数据量与核数是否匹配、无重复计算、无算力浪费 |
+| 4. 性能优化 | 1分 | Double Buffer、流水线优化、Buffer使用效率 |
+
+**⚠️ 强制检查项详细要求**：
+
+1. **Tiling计算位置**（code-review-checklist.md §0.1）：
+   - [ ] Tiling参数在Host侧计算（common.h或main函数）
+   - [ ] Kernel的Init()中只读取Tiling参数，不进行计算
+
+2. **Host侧API调用顺序**（code-review-checklist.md §0.2.1, api-host-runtime.md §1.1）：
+    - [ ] aclrtGetDeviceInfo在aclrtSetDevice之后调用
+    - [ ] 调用顺序：aclInit → aclrtSetDevice → aclrtGetDeviceInfo
+    - [ ] 禁止在aclInit之前调用aclrtGetDeviceInfo
+
+3. **动态核数计算**（code-review-checklist.md §0.2.1）：
+    - [ ] 根据算子类型选择正确的API（向量算子用ACL_DEV_ATTR_VECTOR_CORE_NUM）
+    - [ ] 使用aclrtGetDeviceInfo动态获取核数
+    - [ ] 禁止写死核数（如numBlocks=8, usedCoreNum=40）
+    - [ ] Kernel侧有越界检查：if (blockIdx >= usedCoreNum) return;
+
+4. **数据搬运API**（code-review-checklist.md §1.1）：
+   - [ ] GM↔UB使用DataCopyPad
+   - [ ] 禁止在GM-UB之间使用DataCopy
+
+**判定规则**：
+- ⛔️ 如果强制检查项有1项不通过 → **验收失败，评分 0/10**
+- ✅ 强制检查项全部通过 → 继续评分维度2-4
 
 ## 准出条件
 - 编译成功
@@ -165,12 +200,26 @@ for branch in branches:
 - 测试用例2：✅/❌
 - 测试用例3：✅/❌
 
-### 任务2：代码审查
-1. 设计文档一致性：X/4
-2. 分支功能完备性：X/4
-3. 性能优化：X/2
+### 任务2：强制检查项验证 ⚠️ **必须全部通过**
+1. Tiling计算位置（§0.1）：✅/❌ - {说明}
+2. Host侧API调用顺序（§0.2.1）：✅/❌ - {说明}
+3. 动态核数计算（§0.2.1）：✅/❌ - {说明}
+4. 数据搬运API（§1.1）：✅/❌ - {说明}
+
+**判定**：✅ 全部通过，继续评分 / ❌ 有不通过项，验收失败（评分 0/10）
+
+### 任务3：代码审查评分
+1. 设计文档一致性：X/3
+2. 多核切分合理性：X/2
+3. 性能优化：X/1
 
 总分：X/10
+
+### 多核切分合理性检查
+- 数据量与核数匹配：✅/❌
+- 无重复计算：✅/❌
+- 无算力浪费：✅/❌
+- 说明：{具体问题或通过说明}
 
 ### 问题列表
 必须修改：...
@@ -421,7 +470,59 @@ cmake .. && make
 
 ## 步骤 8：测试验证
 
-运行至少 3 个基础用例
+### 8.1 测试策略判断 ⚠️ 强制
+
+**根据设计文档 `design.md` 中的"需求类型"字段决定测试范围**：
+
+#### 特定用例模式
+
+如果需求类型为"特定用例"（用户明确指定了 shape 和 dtype）：
+
+**测试范围**：
+- ✅ **只测试用户明确指定的 shape 和 dtype**
+- ✅ 至少需要 1 个测试用例（用户指定的配置）
+- ❌ **不需要**测试其他 shape/dtype 组合
+- ❌ **不需要**泛化到其他配置
+
+**示例**：
+```
+用户需求："开发 softmax 算子，shape=[1,1024], dtype=float16"
+
+✅ 只测试：
+  - shape=[1,1024], dtype=float16
+
+❌ 不测试：
+  - shape=[2,2048], dtype=float16
+  - shape=[1,1024], dtype=float32
+  - 其他任何配置
+```
+
+**生成测试用例**：
+```bash
+# 只生成用户指定的配置
+python3 gen_golden.py "1,1024" -1 float16 test_specific_case
+```
+
+#### 通用模式
+
+如果需求类型为"通用"（用户未明确指定或要求支持多种配置）：
+
+**测试范围**：
+- ✅ Phase 2 至少需要 **3 个基础用例**（覆盖不同 shape/dtype）
+- ✅ Phase 3 执行 Level 0-4 全量测试
+- ✅ 需要泛化到多种 shape/dtype 组合
+
+**生成测试用例**：
+```bash
+# 生成 3 个基础用例（不同 shape/dtype）
+python3 gen_golden.py "8" -1 float32 test_case_1
+python3 gen_golden.py "1024" -1 float16 test_case_2
+python3 gen_golden.py "64,128" -1 float32 test_case_3
+```
+
+### 8.2 执行测试
+
+根据判断结果执行对应范围的测试
 
 ## 步骤 9：返回标准化报告（完整报告）
 

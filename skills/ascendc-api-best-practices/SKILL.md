@@ -1,6 +1,6 @@
 ---
 name: ascendc-api-best-practices
-description: Ascend C API 使用最佳实践。提供算术、归约、数据搬运、Buffer管理、精度转换等 API 的正确用法和最佳实践。触发：使用 AscendC API 时或遇到 API 相关问题时。
+description: Ascend C API 使用最佳实践。提供算术、归约、数据搬运、Buffer管理、精度转换等 API 的正确用法和限制说明。触发：用户询问具体 API 用法（如"DataCopy 怎么用"）、遇到 API 参数错误或限制报错（如 repeatTimes、对齐问题）、需要查看 API 最佳实践或避坑指南时。
 ---
 
 # Ascend C API 最佳实践
@@ -17,9 +17,10 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 | **Buffer 管理** | TBuf, TQue | [api-buffer.md](references/api-buffer.md) | Double Buffer、内存规划 |
 | **精度转换** | Cast | [api-precision.md](references/api-precision.md) | FP16/FP32 混合精度 |
 | **流水线同步** | EnQue, DeQue, SetFlag | [api-pipeline.md](references/api-pipeline.md) | 多级流水线、事件同步 |
+| **Compare 256B对齐** | Compare | [api-restrictions.md](references/api-restrictions.md#21-compare-api-256字节对齐约束) | Padding 策略 |
 | **repeatTime 限制** | repeatTimes ≤ 255 | [api-repeat-limits.md](references/api-repeat-limits.md) | 分批处理 |
 | **API 限制** | - | [api-restrictions.md](references/api-restrictions.md) | 禁用 API、编译期限制 |
-| **Host Runtime** | aclrtSetDevice, aclrtGetDeviceResLimit | [api-host-runtime.md](references/api-host-runtime.md) | 设备初始化、核数获取 |
+| **Host Runtime** | aclrtSetDevice, aclrtGetDeviceInfo | [api-host-runtime.md](references/api-host-runtime.md) | 设备初始化、核数获取 |
 
 ---
 
@@ -33,7 +34,7 @@ description: Ascend C API 使用最佳实践。提供算术、归约、数据搬
 | **非对齐数据** | [api-datacopy.md](references/api-datacopy.md) | DataCopyPad、32 字节对齐 |
 | **混合精度** | [api-precision.md](references/api-precision.md) | FP16 输入 FP32 计算 |
 | **流水线优化** | [api-pipeline.md](references/api-pipeline.md), [api-buffer.md](references/api-buffer.md) | Double Buffer、事件同步 |
-| **性能调优** | [api-vector.md](references/api-vector.md) | repeatTimes 优化、mask 模式 |
+| **性能调优** | [api-buffer.md](references/api-buffer.md), [api-repeat-limits.md](references/api-repeat-limits.md) | Double Buffer、repeatTimes 优化 |
 | **遇到 API 限制** | [api-restrictions.md](references/api-restrictions.md) | 替代方案、避坑指南 |
 
 ---

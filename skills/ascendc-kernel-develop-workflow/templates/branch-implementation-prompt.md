@@ -1,5 +1,12 @@
 # 阶段二分支实现 Prompt 模板
 
+> ⚠️ **主 Agent 必须替换以下占位符后再调度 SubAgent**：
+> - `{算子名}` → 实际算子名称（如 `softmax0309`）
+> - `{分支名}` → 实际分支名称（如 `ar_fullload`）
+> 
+> **错误示例**：`cat cannbot_generated/{算子名}/docs/environment.json`（未替换）
+> **正确示例**：`cat cannbot_generated/softmax0309/docs/environment.json`（已替换）
+
 **使用时机**：主 Agent 调度 通用 Agent A 实现每个分支时使用此模板。
 
 **⚠️ 重要修改**：
@@ -32,21 +39,6 @@
     ↓
 步骤 9：返回标准化报告
 ```
-
----
-
-### 步骤 0：读取环境检查报告 ⚠️ **强制首先执行**
-
-**通用 Agent 必须首先读取环境检查报告**，避免错误假设。
-
-**步骤**：
-```bash
-cat cannbot_generated/{算子名}/docs/environment.json
-```
-
-**根据环境信息决定测试策略**：
-- ✅ **NPU 可用**：运行算子测试并验证精度
-- ⚠️ **NPU 不可用**：只做编译验证，跳过运行测试
 
 ---
 

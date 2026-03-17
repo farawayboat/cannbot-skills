@@ -94,32 +94,64 @@
 
 | 序号 | 审视项 | 检查要点 | 参考文档 |
 |-----|--------|---------|---------|
-| 1 | **Tiling 计算位置** | Tiling 参数必须在 Host 侧计算，不能在 Kernel 中动态计算 | code-review-checklist.md |
-| 2 | **CMakeLists.txt 配置** | find_package(ASC)、add_executable、链接库、npu-arch | code-review-checklist.md |
-| 3 | **API 使用正确性** | API 参数类型、返回值、对齐要求 | ascendc-api-best-practices |
-| 4 | **数据类型匹配** | FP32/FP16 类型一致性、Cast 转换 | 设计文档 |
-| 5 | **Buffer 大小** | UB 容量检查、tmpBuf 大小计算 | 设计文档 |
-| 6 | **编码规范** | 命名规范、注释、代码风格 | coding-standards.md |
+| 1 | **Tiling 计算位置** ⚠️ **强制** | Tiling 参数必须在 Host 侧计算，不能在 Kernel 中动态计算 | code-review-checklist.md §0.1 |
+| 2 | **Host侧API调用顺序** ⚠️ **强制** | aclrtGetDeviceInfo 必须在 aclrtSetDevice 之后调用，禁止在 aclInit 之前调用 | code-review-checklist.md §0.2.1, api-host-runtime.md §1.1 |
+| 3 | **动态核数计算** ⚠️ **强制** | 根据算子类型选择正确API，向量算子用ACL_DEV_ATTR_VECTOR_CORE_NUM，禁止写死核数 | code-review-checklist.md §0.2.1 |
+| 4 | **多核切分合理性** | 数据量与核数匹配、无重复计算、无算力浪费、尾核处理正确 | code-review-checklist.md §0.3 |
+| 5 | **CMakeLists.txt 配置** | find_package(ASC)、add_executable、链接库、npu-arch | code-review-checklist.md |
+| 6 | **Kernel侧API使用** | API 参数类型、返回值、对齐要求 | ascendc-api-best-practices |
+| 7 | **数据搬运 API** ⚠️ **强制** | GM↔UB 必须使用 DataCopyPad，禁止使用 DataCopy | code-review-checklist.md §1.1 |
+| 8 | **数据类型匹配** | FP32/FP16 类型一致性、Cast 转换 | 设计文档 |
+| 9 | **Buffer 大小** | UB 容量检查、tmpBuf 大小计算 | 设计文档 |
+| 10 | **编码规范** | 命名规范、注释、代码风格 | coding-standards.md |
+
+**⚠️ 强制检查项（第1、2、3、7项）：如果违反，代码审查直接不通过，无需继续审查其他项。**
 
 ### 6.2 审视执行步骤
 
 ```bash
-# 1. 检查 Tiling 计算位置
-grep -n "Compute.*Tiling" *.h  # 确认 Tiling 在 common.h 中计算
+# 1. ⚠️ 强制检查：Tiling 计算位置
+grep -n "Compute.*Tiling" *.h  # 确认 Tiling 在 common.h 或 Host 侧计算
+# 如果在 Kernel 的 Init() 或 Process() 中发现计算逻辑 → 直接不通过
 
-# 2. 检查 CMakeLists.txt
+# 2. ⚠️ 强制检查：Host侧API调用顺序
+# 查找 aclrtGetDeviceInfo 的行号
+grep -n "aclrtGetDeviceInfo" *.asc
+# 查找 aclrtSetDevice 的行号
+grep -n "aclrtSetDevice" *.asc
+# 查找 aclInit 的行号
+grep -n "aclInit" *.asc
+# 验证顺序：aclInit → aclrtSetDevice → aclrtGetDeviceInfo
+# 如果 aclrtGetDeviceInfo 在 aclrtSetDevice 之前 → 直接不通过
+
+# 3. ⚠️ 强制检查：动态核数计算
+grep -n "numBlocks.*=.*[0-9]" *.asc *.cpp  # 检查是否写死核数
+grep -n "usedCoreNum.*=.*[0-9]" *.asc *.cpp
+# 如果发现 numBlocks=8 或 usedCoreNum=40 等写死的值 → 直接不通过
+# 正确：usedCoreNum 通过 aclrtGetDeviceInfo 获取
+
+# 4. 检查多核切分合理性
+# - 数据量与核数是否匹配
+# - 尾核处理是否正确（检查 rowsTail/elementsTail 逻辑）
+
+# 5. 检查 CMakeLists.txt
 cat CMakeLists.txt | grep -E "find_package|add_executable|target_link"
 
-# 3. 检查 API 使用
+# 6. ⚠️ 强制检查：GM-UB 数据搬运 API
+grep -n "DataCopy.*Gm\|DataCopy.*Local" *.asc *.cpp
+# 如果发现 DataCopy(xLocal, xGm, ...) 或 DataCopy(yGm, yLocal, ...)
+# 直接不通过，必须使用 DataCopyPad
+
+# 7. 检查 Kernel 侧 API 使用
 # - ReduceMax/ReduceSum 参数是否正确
 # - Exp/Sub/Div count 参数是否匹配
 # - Cast RoundMode 是否正确
 
-# 4. 检查数据类型
+# 8. 检查数据类型
 # - FP16 输入是否使用 FP32 中间计算
 # - Cast 转换方向是否正确
 
-# 5. 运行验证脚本（如有）
+# 9. 运行验证脚本（如有）
 python verify_cmake_config.py CMakeLists.txt
 ```
 
@@ -131,15 +163,32 @@ python verify_cmake_config.py CMakeLists.txt
 {
     "审视阶段": "步骤6：审视代码",
     "审视结果": {
-        "Tiling计算位置": "✅ 正确 - 在 common.h 中计算",
+        "Tiling计算位置": "✅ 正确 - 在 Host 侧计算 / ❌ 错误 - 在 Kernel 中计算",
+        "Host侧API调用顺序": "✅ 正确 - aclrtSetDevice 在 aclrtGetDeviceInfo 之前 / ❌ 错误 - 调用顺序错误",
+        "动态核数计算": "✅ 正确 - 根据算子类型动态获取核数 / ❌ 错误 - 写死核数",
+        "多核切分合理性": "✅ 正确 - 数据量与核数匹配 / ❌ 错误 - 核数浪费或重复计算",
         "CMake配置": "✅ 正确",
-        "API使用": "✅ 正确",
+        "数据搬运API": "✅ 正确 - 使用 DataCopyPad / ❌ 错误 - 使用 DataCopy",
+        "Kernel侧API使用": "✅ 正确",
         "数据类型": "✅ 正确",
         "Buffer大小": "✅ 正确"
     },
-    "发现问题": [],
-    "修复动作": [],
+    "发现问题": ["问题1：xxx", "问题2：xxx"],
+    "修复动作": ["修复1：xxx", "修复2：xxx"],
     "状态": "审视通过，可进入编译阶段"
+}
+```
+
+**⚠️ 如果发现 GM-UB 之间使用了 DataCopy，应输出**：
+```python
+{
+    "审视阶段": "步骤6：审视代码",
+    "审视结果": {
+        "数据搬运API": "❌ 错误 - 使用了 DataCopy，应使用 DataCopyPad"
+    },
+    "发现问题": ["发现 DataCopy(xLocal, xGm, ...) - 违反 GM-UB 数据搬运规范"],
+    "修复动作": ["将 DataCopy 替换为 DataCopyPad"],
+    "状态": "❌ 审视不通过 - 必须修复后重新审视"
 }
 ```
 

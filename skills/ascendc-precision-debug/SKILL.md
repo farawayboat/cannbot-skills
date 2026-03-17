@@ -1,6 +1,6 @@
 ---
 name: ascendc-precision-debug
-description: Ascend C 算子精度调试技能，提供系统化的精度问题诊断、分析和解决方法。当出现以下情况时使用：(1) 算子功能正确但精度不达标，(2) FP16 精度明显差于 FP32，(3) 特定数值范围出现大误差，(4) 验证脚本报告精度失败，(5) 任何涉及 AscendC API 修改的调试场景。
+description: Ascend C 算子精度调试技能，提供精度问题诊断和解决方法。触发：输出异常（全为0、随机值、未初始化）、精度验证失败（rtol/atol 不达标）、FP16 精度差于预期、Cast 后数据错误、需要排查流水线同步（EnQue/DeQue）或 DataCopy 对齐问题。
 ---
 
 # Ascend C 算子精度调试
@@ -15,9 +15,9 @@ description: Ascend C 算子精度调试技能，提供系统化的精度问题�
 
 ## 使用时机
 
-**适用**：精度不达标、FP16差于FP32、特定数值范围误差大、验证失败、Plan阶段评估精度
+**适用**：精度验证失败（rtol/atol 不达标）、输出全为0或随机值、FP16差于FP32、特定数值范围误差大、流水线同步问题、DataCopy对齐问题
 
-**不适用**（功能问题）：结果完全错误、编译/运行错误、逻辑异常
+**不适用**（功能问题）：编译错误、运行时错误、逻辑异常
 
 ---
 
@@ -69,7 +69,7 @@ mkdir -p build/input build/output
         │   │   ├─ 检查 DataCopy 是否 32 字节对齐
         │   │   │       └─ 非对齐 → 改用 DataCopyPad
         │   │   └─ 检查是否使用 GlobalTensor.SetValue
-        │   │           └─ 是 → 改用 LocalTensor + DataCopy
+        │   │           └─ 是 → 改用 LocalTensor.SetValue + DataCopyPad 搬出到 GM
         │   └─ 验证：用 "CopyIn → CopyOut" 测试搬运
         │
         ├─ [第二步] 对比分析
@@ -87,7 +87,7 @@ mkdir -p build/input build/output
 
 | 症状 | 可能原因 | 诊断方向 |
 |------|----------|----------|
-| **输出全为 0 或随机错误** | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、数据对齐、避免 GlobalTensor.SetValue ⭐⭐⭐ |
+| **输出全为 0 或随机错误** | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、数据对齐、改用 LocalTensor.SetValue + DataCopyPad ⭐⭐⭐ |
 | `sum=0, max_err=输入级别` | 输出没写出 | 检查输出队列类型（VECIN vs VECOUT） |
 | `sum=0, max_err≈0` | 输出全0/未初始化 | 检查 UB 溢出、buffer 分配 |
 | `核心超时/挂起` | Buffer 冲突/死锁 | 检查 Alloc/Free 配对 |
@@ -104,7 +104,7 @@ mkdir -p build/input build/output
 |-----|------|----------|
 | **流水线同步缺失** | 输出全0或随机错误 | DataCopy 后必须 EnQue/DeQue 同步 ⭐⭐⭐ |
 | **DataCopy 非对齐** | 小规模数据全0/异常 | 使用 DataCopyPad ⭐⭐⭐ |
-| **GlobalTensor.SetValue** | 输出全为0 | 改用 LocalTensor + DataCopy ⭐⭐⭐ |
+| **GlobalTensor.SetValue** | 输出全为0 | 改用 LocalTensor.SetValue + DataCopyPad 搬出到 GM ⭐⭐⭐ |
 | **Cast RoundMode** | Cast后数据混乱 | half→float用CAST_NONE，float→half用CAST_ROUND ⭐ |
 | FP16 精度不足 | 简单计算也有误差 | 关键中间值用 FP32 |
 | exp/log 溢出 | 出现 Inf 或 NaN | 先减最大值再计算 |
@@ -236,7 +236,7 @@ Compute(x);
 - [ ] 已检索 asc-devkit 确认 API 用法 ⭐
 - [ ] 已清理缓存和临时文件
 - [ ] **已排查流水线同步问题**（DataCopy 后是否 EnQue/DeQue）⭐⭐⭐
-- [ ] **已排查输出全为 0 问题**（DataCopy 对齐 / GlobalTensor.SetValue）⭐⭐⭐
+- [ ] **已排查输出全为 0 问题**（DataCopy 对齐 / GlobalTensor.SetValue → LocalTensor.SetValue + DataCopyPad）⭐⭐⭐
 - [ ] 对比官方示例与当前实现
 - [ ] 尝试次数 < 7
 - [ ] 达到阈值立即切换二分调试

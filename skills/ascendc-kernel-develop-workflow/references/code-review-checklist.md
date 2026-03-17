@@ -55,25 +55,37 @@ __aicore__ inline void Init(...) {
 
 ### 0.2.1 Host 侧核数计算要求
 
-- [ ] **通过 ACL 接口获取设备核数** ⚠️ **强制**
+- [ ] **根据算子类型选择正确的 API 获取设备核数** ⚠️ **强制**
 - [ ] **根据数据量计算实际使用核数** ⚠️ **强制**
 - [ ] **Tiling 参数包含核数信息** ⚠️ **强制**
-- [ ] **aclrtGetDeviceResLimit 在 aclrtSetDevice 后调用** ⚠️ **强制**
+- [ ] **aclrtGetDeviceInfo 在 aclrtSetDevice 后调用** ⚠️ **强制**
+
+**核数获取 API 选择** ⚠️ **关键**：
+
+| 算子类型 | 使用的 API | 说明 |
+|---------|-----------|------|
+| **纯向量计算**（Add/Mul/Div/Reduce等） | `ACL_DEV_ATTR_VECTOR_CORE_NUM` | 使用 Vector Core 数量 |
+| **矩阵计算**（MatMul/Conv等） | `ACL_DEV_ATTR_CUBE_CORE_NUM` | 使用 Cube Core 数量 |
+| **混合计算** | `ACL_DEV_ATTR_AICORE_CORE_NUM` | 使用 AI Core 数量 |
 
 **关键接口**：
 ```cpp
-// ⚠️ 重要：必须先 aclrtSetDevice，再调用 aclrtGetDeviceResLimit
+// ⚠️ 重要：必须先 aclrtSetDevice，再调用 aclrtGetDeviceInfo
 aclError ret = aclrtSetDevice(deviceId);  // 先设置设备
 if (ret != ACL_SUCCESS) {
     // 错误处理
 }
 
 // 获取设备核数（必须在 aclrtSetDevice 之后）
-uint32_t availableCoreNum = 8;
-aclrtGetDeviceResLimit(deviceId, ACL_RT_DEV_RES_VECTOR_CORE, &availableCoreNum);
+// 纯向量算子示例
+int64_t availableCoreNum = 8;  // 默认值
+aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_VECTOR_CORE_NUM, &availableCoreNum);
+
+// 矩阵算子使用：ACL_DEV_ATTR_CUBE_CORE_NUM
+// 混合算子使用：ACL_DEV_ATTR_AICORE_CORE_NUM
 
 // 计算使用核数
-uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : availableCoreNum;
+uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : (uint32_t)availableCoreNum;
 
 // Tiling 参数
 tiling.usedCoreNum = usedNumBlocks;
@@ -104,7 +116,8 @@ uint32_t rowsThisCore = (blockIdx == tiling.usedCoreNum - 1 && tiling.rowsTail !
 
 | 错误类型 | 错误示例 | 后果 |
 |---------|---------|------|
-| **调用顺序错误** | 未调用 `aclrtSetDevice` 就调用 `aclrtGetDeviceResLimit` | 获取核数失败或返回错误值 |
+| **调用顺序错误** | 未调用 `aclrtSetDevice` 就调用 `aclrtGetDeviceInfo` | 获取核数失败或返回错误值 |
+| **API 选择错误** | 纯向量算子用 `ACL_DEV_ATTR_AICORE_CORE_NUM` | 未充分利用 Vector Core |
 | 写死核数 | `uint32_t numBlocks = 8;` | 不同设备性能不匹配 |
 | 越界访问 | 未检查 `blockIdx >= usedCoreNum` | 空转或越界访问内存 |
 | 尾核错误 | 尾核未处理余数数据 | 最后一核数据错误 |
@@ -113,7 +126,124 @@ uint32_t rowsThisCore = (blockIdx == tiling.usedCoreNum - 1 && tiling.rowsTail !
 
 ---
 
-### 0.3. CMakeLists.txt 配置正确性 ⚠️ **强制检查**
+### 0.3 多核切分合理性 ⚠️ **强制检查**
+
+#### 0.3.1 核心问题
+
+**算力浪费场景**：多个核处理相同数据，或数据量不足以支撑多核并行，导致：
+- ❌ 核空转（部分核没有实际工作）
+- ❌ 重复计算（多个核处理相同数据）
+- ❌ 资源浪费（分配了多核但只用了一核的计算量）
+
+#### 0.3.2 检查清单
+
+**a. 数据量与核数匹配**
+- [ ] **数据量足以支撑多核** ⚠️ **强制**
+  - ✅ 正确：数据量 >= 核数时使用多核
+  - ❌ 错误：8核处理8个元素（每个核1个元素，7个核浪费）
+  - ❌ 错误：8核处理4个元素（4个核空转）
+
+**b. 无重复计算**
+- [ ] **各核处理不同数据段** ⚠️ **强制**
+  - ✅ 正确：每个核处理 `rowsPerCore` 行（互不重叠）
+  - ❌ 错误：每个核都处理全部数据（所有核计算相同结果）
+
+**c. 无算力浪费**
+- [ ] **核数 = min(数据量, 可用核数)** ⚠️ **强制**
+- [ ] **尾核数据量合理**（不小于单核数据量的 1/2，否则应减少核数）
+
+**d. 单核场景判断**
+- [ ] **数据量 <= 阈值时使用单核**（如：数据量 < 核数）
+- [ ] **单核模式代码有优化**（无双缓冲开销）
+
+#### 0.3.3 正确示例
+
+```cpp
+// ✅ 正确：动态计算核数，避免浪费 ⚠️ 重要：必须在 aclrtSetDevice 接口后调用
+// Host 侧 - 纯向量算子示例
+uint32_t totalRows = shape[0];
+int64_t availableCoreNum = 8;  // 默认值
+aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_VECTOR_CORE_NUM, &availableCoreNum);
+
+// 关键：数据量与核数匹配
+uint32_t usedNumBlocks = (totalRows < availableCoreNum) ? totalRows : (uint32_t)availableCoreNum;
+
+// 特殊情况：数据量极小时使用单核
+if (totalRows <= 8) {
+    usedNumBlocks = 1;  // 8个元素用1核处理，避免7核浪费
+}
+
+tiling.usedCoreNum = usedNumBlocks;
+tiling.rowsPerCore = totalRows / usedNumBlocks;
+tiling.rowsTail = totalRows % usedNumBlocks;
+
+// Kernel 侧
+blockIdx = AscendC::GetBlockIdx();
+if (blockIdx >= tiling.usedCoreNum) {
+    return;  // 越界检查
+}
+
+// 每个核处理不同数据段（startIdx 不同）
+uint32_t startIdx = blockIdx * tiling.rowsPerCore;
+uint32_t rowsThisCore = (blockIdx == tiling.usedCoreNum - 1 && tiling.rowsTail != 0) 
+                        ? tiling.rowsTail : tiling.rowsPerCore;
+```
+
+#### 0.3.4 错误示例
+
+| 场景 | 错误代码 | 后果 | 正确做法 |
+|------|---------|------|---------|
+| **数据量小，多核重复计算** | 8核处理8个元素，每个核都处理全部8个元素 | 7个核的计算浪费 | 1核处理，或每个核处理1个元素 |
+| **核数写死** | `numBlocks = 8;` 处理任意数据量 | 小数据量时空转 | `usedNumBlocks = min(totalRows, availableCoreNum)` |
+| **尾核数据量过小** | 8核处理9个元素，尾核只有1个元素 | 1核处理1元素效率低 | 使用7核，每核处理2-1-1-1-1-1-2个元素 |
+| **未判断单核场景** | 8核处理8个元素 | 每核1元素，7核浪费 | 数据量<=8时使用单核 |
+
+**错误示例代码**：
+```cpp
+// ❌ 错误：8核处理8个元素，每个核都处理全部数据
+uint32_t numBlocks = 8;  // 写死核数
+// ...
+for (uint32_t i = 0; i < totalRows; i++) {  // 每个核都处理所有行
+    // 所有核执行相同计算
+}
+// 后果：8个核计算相同结果，7个核的计算完全浪费
+```
+
+#### 0.3.5 判断逻辑
+
+```
+数据量判断：
+├─ 数据量 <= 8？
+│   └─→ 使用单核（避免多核开销）
+│
+├─ 数据量 < 可用核数？
+│   └─→ usedNumBlocks = 数据量（每个核至少处理1个数据）
+│
+└─ 数据量 >= 可用核数？
+    └─→ usedNumBlocks = 可用核数（充分利用并行）
+```
+
+#### 0.3.6 审查要点
+
+**审查时必须回答**：
+1. 数据量是多少？（totalRows, totalElements）
+2. 可用核数是多少？（availableCoreNum）
+3. 实际使用核数是多少？（usedNumBlocks）
+4. **usedNumBlocks 是否合理**？
+   - ✅ `usedNumBlocks = min(totalRows, availableCoreNum)`
+   - ❌ `usedNumBlocks = 8`（写死）
+5. **每个核处理的数据是否互不重叠**？
+   - ✅ `startIdx = blockIdx * rowsPerCore`（每个核不同）
+   - ❌ `startIdx = 0`（所有核相同）
+6. **尾核数据量是否合理**？
+   - ✅ 尾核数据量 >= rowsPerCore / 2
+   - ❌ 尾核数据量 = 1（其他核处理100+个）
+
+**违反此要求的代码将无法通过代码审查** ⛔️
+
+---
+
+### 0.4. CMakeLists.txt 配置正确性 ⚠️ **强制检查**
 
 ### 0.5.1 CMake 基础配置（3 分）
 
@@ -182,14 +312,16 @@ python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_con
 
 ## 1. API 使用正确性 ✅
 
-### 1.1 数据搬运 API ⚠️ **强制检查**
+### 1.1 数据搬运 API ⚠️ **强制检查 - 违反即不通过**
 
-- [ ] **GM↔UB 数据搬运使用 DataCopyPad** ⚠️ **强制**
+- [ ] **GM↔UB 数据搬运使用 DataCopyPad** ⚠️ **强制 - 违反即不通过**
   - ✅ 正确：GM → UB 使用 `DataCopyPad`
   - ✅ 正确：UB → GM 使用 `DataCopyPad`
-  - ❌ 错误：使用 `DataCopy`（无法处理非对齐数据）
+  - ❌ **错误：使用 `DataCopy`（无法处理非对齐数据）** ⛔️ **违反即不通过**
   - ❌ 错误：使用 `GlobalTensor::SetValue` / `GetValue`（效率极低，仅用于调试）
   - ❌ 错误：手动循环搬运（效率低）
+
+**⚠️ 重要：如果在 GM-UB 之间使用了 `DataCopy` 接口，代码审查直接不通过，无需继续审查其他项。**
 
 **示例**：
 
@@ -203,8 +335,8 @@ AscendC::DataCopyPad(xLocal, xGm[tiling.startIdx],
 AscendC::DataCopyPad(yGm[tiling.startIdx], yLocal,
     {rowsThisLoop, tiling.rLength, tiling.rLengthAlign, 0, 0});
 
-// ❌ 错误（使用 DataCopy，无法处理非对齐）
-AscendC::DataCopy(xLocal, xGm[...], rowsThisLoop * tiling.rLengthAlign);  // ⛔️
+// ❌ 错误（使用 DataCopy，无法处理非对齐）⛔️ 违反即不通过
+AscendC::DataCopy(xLocal, xGm[...], rowsThisLoop * tiling.rLengthAlign);  // ⛔️ 审查不通过
 
 // ❌ 错误（使用 GlobalTensor::SetValue/GetValue，效率极低）
 xGm.SetValue(idx, value);   // ⛔️ 仅用于调试，生产代码禁止使用
@@ -245,6 +377,16 @@ DataCopyPad(dst, src,
 
 **违反此要求的代码将无法通过代码审查** ⛔️
 
+**快速检查方法**：
+```bash
+# 检查是否使用了 DataCopy（GM-UB 搬运）
+grep -n "DataCopy.*Gm\|DataCopy.*Local" *.asc *.cpp
+
+# 如果发现类似以下代码，直接不通过：
+# DataCopy(xLocal, xGm, ...)  // ⛔️ 应使用 DataCopyPad
+# DataCopy(yGm, yLocal, ...)  // ⛔️ 应使用 DataCopyPad
+```
+
 ### 1.2 API 选择
 
 - [ ] **已查阅官方 API 文档**（`asc-devkit/docs/api/context/*.md`）
@@ -260,19 +402,17 @@ DataCopyPad(dst, src,
 
 ### 1.4 常见 API 陷阱
 
-| API 类别 | 常见错误 | 检查点 |
-|---------|---------|--------|
-| **数据搬运** | 使用 DataCopy 而非 DataCopyPad | GM↔UB 必须用 DataCopyPad |
-| **数据搬运** | 使用 GlobalTensor::SetValue/GetValue | 仅用于调试，生产代码禁止 |
-| **广播/复制** | `Broadcast` vs `Duplicate` | 标量复制用 `Duplicate` |
-| **Reduce** | Pattern 选择 | AR（列方向）vs RA（行方向） |
-| **类型转换** | 精度损失 | FP16→FP32→FP16 混合精度 |
+| API 类别 | 常见错误 | 检查点 | 严重程度 |
+|---------|---------|--------|---------|
+| **数据搬运** | 使用 DataCopy 而非 DataCopyPad | GM↔UB 必须用 DataCopyPad | ⛔️ **违反即不通过** |
+| **数据搬运** | 使用 GlobalTensor::SetValue/GetValue | 仅用于调试，生产代码禁止 | ⛔️ 违反即不通过 |
+| **广播/复制** | `Broadcast` vs `Duplicate` | 标量复制用 `Duplicate` | ⚠️ 需修正 |
+| **Reduce** | Pattern 选择 | AR（列方向）vs RA（行方向） | ⚠️ 需修正 |
+| **类型转换** | 精度损失 | FP16→FP32→FP16 混合精度 | ⚠️ 需验证 |
 
 ### 1.5 通用 API 语义验证 ⚠️ **强制检查（新增）**
 
 **参考文档**：[API 语义验证方法论（通用）](./api-semantic-verification.md)
-
-**快速参考**：[API 语义验证快速参考卡片](./api-quick-reference-card.md)
 
 **强制检查项（适用于所有 API）**：
 
@@ -302,12 +442,12 @@ e. **验证记录**
 
 **常见错误示例**：
 
-| 场景 | ❌ 错误 API | ✅ 正确 API | 错误原因 |
-|------|-----------|-----------|---------|
-| **Reduce（带 stride）** | `ReduceMax(dst, src, tmp, count)` | `ReduceMax<T, Pattern::RA>(...)` | Level 2 只能处理连续数据 |
-| **GM ↔ UB 搬运** | `DataCopy(dst, src, size)` | `DataCopyPad(dst, src, padParams)` | DataCopy 无法处理非对齐 |
-| **GM 单元素访问** | `xGm.SetValue/GetValue(idx, val)` | `DataCopyPad` 批量搬运 | SetValue/GetValue 效率极低 |
-| **标量广播** | `Duplicate + Sub` | `Adds(dst, src, -scalar, count)` | 性能低，浪费 buffer |
+| 场景 | ❌ 错误 API | ✅ 正确 API | 错误原因 | 严重程度 |
+|------|-----------|-----------|---------|---------|
+| **Reduce（带 stride）** | `ReduceMax(dst, src, tmp, count)` | `ReduceMax<T, Pattern::RA>(...)` | Level 2 只能处理连续数据 | ⚠️ 需修正 |
+| **GM ↔ UB 搬运** | `DataCopy(dst, src, size)` | `DataCopyPad(dst, src, padParams)` | DataCopy 无法处理非对齐 | ⛔️ **违反即不通过** |
+| **GM 单元素访问** | `xGm.SetValue/GetValue(idx, val)` | `DataCopyPad` 批量搬运 | SetValue/GetValue 效率极低 | ⛔️ 违反即不通过 |
+| **标量广播** | `Duplicate + Sub` | `Adds(dst, src, -scalar, count)` | 性能低，浪费 buffer | ⚠️ 需优化 |
 
 **违反此要求的代码将无法通过代码审查** ⛔️
 

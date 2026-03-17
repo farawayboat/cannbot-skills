@@ -130,6 +130,22 @@ Chunk 1, 2, ... (重复)
 UB → GM (A1, A0)
 ```
 
+**为什么选择 Pattern::RA**:
+
+多核切分后，每个核处理部分 `(R_chunk, A0_inner)` 的数据，在 UB 中布局为：
+```
+[row0的全部A0_inner, row1的全部A0_inner, ..., row{R_chunk-1}的全部A0_inner]
+```
+即 `(R_chunk, alignedCols)` 的 2D 矩阵。
+
+Pattern::RA 的含义：
+- **R** = Reduce 维度（沿第一维归约）
+- **A** = Align 维度（保留第二维）
+
+对于每个 `a0` 位置，取 R_chunk 个值归约，输出 A0_inner 个结果。
+
+**注意**：不能用 Level 2 API，因为它只能处理连续数据。
+
 ### 4.2 核心 API 调用
 
 #### ReduceMax 分载实现
