@@ -23,7 +23,7 @@
 Agent 生态架构（自底向上）
 ┌─────────────────────────────────────────┐
 │        Agent Teams（应用层）              │  编排多个 Agent 协同工作
-│    examples/ 目录下的配置示例             │
+│    teams/ 目录下的配置示例                │
 ├─────────────────────────────────────────┤
 │        Agents（角色层）                   │  定义做什么（职责范围）
 │    agents/ 目录下的 Agent 定义            │
@@ -71,8 +71,8 @@ skills/
 │   └── ascendc-*/     # 领域特定技能
 ├── agents/            # Agent 定义（Subagents 创建）
 │   └── *.md           # Agent 配置文件
-├── examples/          # Agent Teams 配置示例（Teams 协同）
-│   └── ascendc-ops-dev-team/  # 算子开发团队示例
+├── teams/             # Agent Teams 配置（Teams 协同）
+│   └── ascendc-ops-dev-team/  # 自定义算子开发团队
 ├── scripts/           # 开发工具脚本
 │   ├── init_project.py         # 初始化项目
 │   └── package_skill.py        # 打包技能
@@ -105,7 +105,7 @@ skills/
 ## 待办事项
 
 ### 高优先级
-- [ ] 确定 teams 目录结构（examples/ vs teams/）
+- [x] 确定 teams 目录结构（已选择 teams/）
 - [ ] 建立测试和评测体系
 - [ ] 细化 skill-creator 使用流程
 - [ ] 给 agent teams 增加短期 memory 机制

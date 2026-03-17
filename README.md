@@ -8,7 +8,7 @@ CANN Agent 开发平台项目，提供模块化的 Skills、Agents 和 Agent Tea
 |------|------|
 | `skills/` | 技能模块（15 个） |
 | `agents/` | Agent 定义（4 个） |
-| `examples/` | Agent Teams 配置示例（2 个） |
+| `teams/` | Agent Teams 配置（2 个） |
 | `docs/` | 项目规范文档 |
 | `scripts/` | 开发工具脚本 |
 
@@ -23,8 +23,8 @@ CANN Agent 开发平台项目，提供模块化的 Skills、Agents 和 Agent Tea
 快速原型验证、简单算子开发
 
 ```bash
-cd examples/kernel-develop-agents/
-# 参考 examples/kernel-develop-agents/quickstart.md
+cd teams/kernel-develop-agents/
+# 参考 teams/kernel-develop-agents/quickstart.md
 ```
 
 ### 方式二：端到端算子开发
@@ -32,8 +32,8 @@ cd examples/kernel-develop-agents/
 算子仓正式开发（ops-math/ops-nn/ops-cv/ops-transformer）
 
 ```bash
-cd examples/ascendc-ops-dev-team/
-# 参考 examples/kernel-develop-agents/quickstart.md
+cd teams/ascendc-ops-dev-team/
+# 参考 teams/ascendc-ops-dev-team/quickstart.md
 ```
 
 ---

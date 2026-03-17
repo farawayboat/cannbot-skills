@@ -61,7 +61,7 @@ opencode --version
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子仓开发示例目录
-cd skills/examples/ascendc-ops-dev-team
+cd skills/teams/ascendc-ops-dev-team
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project
@@ -76,7 +76,7 @@ bash init.sh project
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子仓开发示例目录
-cd skills/examples/ascendc-ops-dev-team
+cd skills/teams/ascendc-ops-dev-team
 
 # 3. 执行初始化脚本（用户级）
 bash init.sh user
@@ -98,7 +98,7 @@ init.sh 脚本会完成以下操作：
 
 **项目级安装**：
 ```
-skills/examples/ascendc-ops-dev-team/
+skills/teams/ascendc-ops-dev-team/
 ├── .opencode/
 │   ├── skills/           # 技能模块
 │   │   ├── ascendc-docs-search/
