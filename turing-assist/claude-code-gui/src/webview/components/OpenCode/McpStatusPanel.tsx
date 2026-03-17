@@ -253,9 +253,30 @@ export const McpStatusPanel = memo(function McpStatusPanel({
 
     const handleToggle = useCallback(
         (id: string) => {
+            // 获取服务器当前状态
+            const server = servers.find((s) => s.config.id === id);
+            if (!server) return;
+
+            // 计算新的启用状态（与当前状态相反）
+            const newEnabled = !server.config.enabled;
+
+            // 更新本地 store
             toggleServer(id);
+
+            // 发送消息到后端，持久化更改到配置文件
+            const vscodeApi = getVSCode();
+            vscodeApi.postMessage({
+                type: "opencode.updateMcpServer",
+                name: id,
+                config: {
+                    enabled: newEnabled,
+                },
+                target: server.config.source || "global",
+            });
+
+            console.log("[McpStatusPanel] 切换 MCP 服务器:", id, "enabled:", newEnabled);
         },
-        [toggleServer]
+        [toggleServer, servers]
     );
 
     const handleConfigure = useCallback(

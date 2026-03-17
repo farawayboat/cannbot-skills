@@ -912,6 +912,47 @@ const handleOpenCodeExecuteCommand = async (
 };
 
 /**
+ * 处理文件搜索
+ * 使用 OpenCode 的 find.files API 搜索项目中的文件
+ */
+const handleOpenCodeFindFiles = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { query } = message as unknown as { query: string };
+
+    if (!query) {
+        console.error("[OpenCodeHandler] Invalid findFiles request: missing query");
+        context.postMessage({
+            type: "opencode.filesFound",
+            files: [],
+            error: "缺少搜索查询",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 搜索文件:", query);
+
+    try {
+        ensureCwd(context);
+        const files = await context.openCodeService.findFiles(query);
+        context.postMessage({
+            type: "opencode.filesFound",
+            files,
+            query,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 文件搜索失败:", error);
+        context.postMessage({
+            type: "opencode.filesFound",
+            files: [],
+            query,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理获取skills列表
  */
 const handleOpenCodeGetSkills = async (
@@ -1202,6 +1243,53 @@ const handleOpenCodeForkSession = async (
         context.postMessage({
             type: "opencode.sessionForked",
             sessionId: currentSessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理释放项目实例（强制重新加载配置）
+ * 当 MCP 配置、Skills 等发生变化时调用
+ */
+const handleOpenCodeDisposeInstance = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 释放项目实例");
+
+    try {
+        await context.openCodeService.disposeInstance();
+        context.postMessage({
+            type: "opencode.instanceDisposed",
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 释放项目实例失败:", error);
+        context.postMessage({
+            type: "opencode.instanceDisposed",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理释放所有项目实例（全局重新加载）
+ */
+const handleOpenCodeDisposeAllInstances = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 释放所有项目实例");
+
+    try {
+        await context.openCodeService.disposeAllInstances();
+        context.postMessage({
+            type: "opencode.allInstancesDisposed",
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 释放所有项目实例失败:", error);
+        context.postMessage({
+            type: "opencode.allInstancesDisposed",
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -1693,10 +1781,13 @@ export const opencodeMessageHandlers = {
     "opencode.loadSkillFromPath": handleOpenCodeLoadSkillFromPath,
     "opencode.pickSkillFolder": handleOpenCodePickSkillFolder,
     "opencode.pickSkillZip": handleOpenCodePickSkillZip,
+    "opencode.findFiles": handleOpenCodeFindFiles,
     "opencode.compactSession": handleOpenCodeCompactSession,
     "opencode.undoSession": handleOpenCodeUndoSession,
     "opencode.redoSession": handleOpenCodeRedoSession,
     "opencode.forkSession": handleOpenCodeForkSession,
+    "opencode.disposeInstance": handleOpenCodeDisposeInstance,
+    "opencode.disposeAllInstances": handleOpenCodeDisposeAllInstances,
 
     // 翻译服务
     "opencode.translate": handleOpenCodeTranslate,

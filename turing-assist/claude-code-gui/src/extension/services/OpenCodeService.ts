@@ -1373,6 +1373,31 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 搜索项目中的文件
+     * 使用 OpenCode 的 /find/file 端点
+     */
+    async findFiles(query: string): Promise<string[]> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            console.log("[OpenCodeService] 搜索文件:", query, "工作目录:", this._cwd);
+            const result = await this._client.find.files({
+                query,
+                directory: this._cwd || undefined,
+            });
+            const data = (result.data ?? []) as string[];
+            console.log("[OpenCodeService] 文件搜索结果:", data.length, "个文件");
+            return data;
+        } catch (error) {
+            console.error("[OpenCodeService] 搜索文件失败:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
      * 执行命令
      * 服务器端命令如 /init、/review 或用户定义的命令
      */
@@ -2527,6 +2552,46 @@ export class OpenCodeService extends EventEmitter {
         } catch (error) {
             console.warn("[OpenCodeService] 翻译失败:", error);
             return text;
+        }
+    }
+
+    /**
+     * 释放当前项目实例（强制服务器重新读取配置）
+     * 当 MCP 配置、Skills 等发生变化时调用
+     */
+    async disposeInstance(): Promise<void> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            console.log("[OpenCodeService] 释放项目实例，强制重新加载配置");
+            await this._client.instance.dispose();
+            console.log("[OpenCodeService] 项目实例已释放");
+        } catch (error) {
+            console.error("[OpenCodeService] 释放项目实例失败:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 释放所有项目实例（全局重新加载）
+     * 强制服务器重新初始化所有项目实例
+     */
+    async disposeAllInstances(): Promise<void> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            console.log("[OpenCodeService] 释放所有项目实例，强制全局重新加载");
+            await this._client.global.dispose();
+            console.log("[OpenCodeService] 所有项目实例已释放");
+        } catch (error) {
+            console.error("[OpenCodeService] 释放所有项目实例失败:", error);
+            this.emit("error", error);
+            throw error;
         }
     }
 

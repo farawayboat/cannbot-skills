@@ -263,18 +263,28 @@ export function useAppCallbacks(deps: AppCallbackDeps): UseAppCallbacksReturn {
 
     const handleMcpToggleServer = useCallback(
         (id: string, _enabled: boolean) => {
-            toggleMcpServer(id);
             const server = mcpStoreServers.find((s) => s.config.id === id);
-            if (server) {
-                // The toggle already happened, so the new state is the opposite of what we received
-                const newEnabled = !server.config.enabled;
-                uiActions.showSuccess(
-                    "MCP Server Updated",
-                    `${server.config.name} is now ${newEnabled ? "enabled" : "disabled"}`,
-                );
-            }
+            if (!server) return;
+
+            // The toggle already happened in UI, so the new state is the opposite of what we received
+            const newEnabled = !server.config.enabled;
+
+            // Update local store
+            toggleMcpServer(id);
+
+            // Send message to backend to persist the change
+            postMessage({
+                type: "toggleMCPServer",
+                name: id,
+                enabled: newEnabled,
+            });
+
+            uiActions.showSuccess(
+                "MCP Server Updated",
+                `${server.config.name} is now ${newEnabled ? "enabled" : "disabled"}`,
+            );
         },
-        [toggleMcpServer, mcpStoreServers, uiActions],
+        [toggleMcpServer, mcpStoreServers, postMessage, uiActions],
     );
 
     const handlePermissionResponse = useCallback(

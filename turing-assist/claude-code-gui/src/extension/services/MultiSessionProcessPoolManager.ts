@@ -124,13 +124,27 @@ export class MultiSessionProcessPoolManager {
             clearInterval(this._cleanupTimer);
             this._cleanupTimer = null;
         }
-        
+
         for (const [sessionId, pool] of this._sessionPools) {
             pool.dispose();
         }
         this._sessionPools.clear();
         this._sessionLastActive.clear();
         console.log("[MultiSessionPool] All process pools disposed");
+    }
+
+    /**
+     * Clear all process pools to force creation of new processes with updated config
+     * This is useful when MCP configuration changes
+     */
+    public clearAllPools(): void {
+        console.log("[MultiSessionPool] Clearing all process pools for config update");
+        for (const [sessionId, pool] of this._sessionPools) {
+            pool.clearAllInstances();
+        }
+        this._sessionPools.clear();
+        this._sessionLastActive.clear();
+        console.log("[MultiSessionPool] All process pools cleared");
     }
 
     /**

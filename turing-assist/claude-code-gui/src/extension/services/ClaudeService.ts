@@ -1219,6 +1219,29 @@ export class ClaudeService implements vscode.Disposable {
     }
 
     /**
+     * Clear all process pools to force creation of new processes with updated config
+     * This is useful when MCP configuration changes
+     */
+    public clearProcessPools(): void {
+        console.log("[ClaudeService] Clearing all process pools for config update");
+
+        // Clear multi-session process pool manager
+        if (this._multiSessionPoolManager) {
+            this._multiSessionPoolManager.clearAllPools();
+        }
+
+        // Clear legacy process pool
+        if (this._processPool) {
+            this._processPool.clearAllInstances();
+        }
+
+        // Clear current process instance reference
+        this._currentProcessInstance = undefined;
+
+        console.log("[ClaudeService] All process pools cleared");
+    }
+
+    /**
      * Peek at a pending permission request by ID
      */
     public getPendingPermissionRequest(requestId: string):

@@ -95,13 +95,17 @@ const handleSendMessage = async (
 
     console.log("[MessageHandler] Attachments:", attachments?.length || 0);
 
+    // Get filtered MCP config path (only includes enabled servers)
+    const mcpConfigPath = await context.mcpService.getFilteredConfigPath();
+    console.log("[MessageHandler] MCP config path:", mcpConfigPath);
+
     // Send message to Claude with attachments
     await context.claudeService.sendMessage(actualMessage, {
         cwd,
         planMode,
         yoloMode,
         model: state.selectedModel || undefined,
-        mcpConfigPath: context.mcpService.getConfigPath(),
+        mcpConfigPath,
         attachments,
     });
 };
@@ -409,6 +413,9 @@ const handleSaveMCPServer = async (
     }
 
     await context.mcpService.saveServer(message.name as string, config);
+    // Regenerate filtered config and clear process pools
+    await context.mcpService.getFilteredConfigPath();
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 
@@ -417,6 +424,10 @@ const handleDeleteMCPServer = async (
     context: MessageHandlerContext,
 ): Promise<void> => {
     await context.mcpService.deleteServer(message.name as string);
+    // Regenerate filtered config to ensure deleted server is removed from enabled list
+    await context.mcpService.getFilteredConfigPath();
+    // Clear process pools to force creation of new processes with updated MCP config
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 
@@ -430,6 +441,10 @@ const handleToggleMCPServer = async (
         return;
     }
     await context.mcpService.updateServer(serverId, { enabled });
+    // Regenerate filtered config to ensure disabled servers are excluded
+    await context.mcpService.getFilteredConfigPath();
+    // Clear process pools to force creation of new processes with updated MCP config
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 

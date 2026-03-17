@@ -179,6 +179,11 @@ export class PanelProvider {
                 type: "opencode.sessionStatusChanged",
                 sessionInfo,
             });
+
+            // 更新 VSCode 标题栏按钮状态
+            // 当会话状态为 RUNNING 时禁用按钮，IDLE 时启用按钮
+            const isProcessing = sessionInfo?.status === "running";
+            this.updateProcessingContext(isProcessing);
         });
 
         this._openCodeService.on("permissionRequested", (data: any) => {

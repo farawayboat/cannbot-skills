@@ -12,7 +12,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart } from "../../../shared/types/session";
 import { useSessionRevert } from "../../hooks/useSessionRevert";
 import { useSessionDiff } from "../../hooks/useSessionDiff";
+import { useTheme } from "../../hooks/useTheme";
 import { useOpenCodeMCPStore } from "../../stores/opencodeMcpStore";
+import logoBlack from "../../assets/cann-assist-icon-black.png";
+import logoWhite from "../../assets/cann-assist-icon-white.png";
 import {
     useOpenCodeProviders,
     useOpenCodeSelectedModel,
@@ -141,6 +144,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const getPendingSession = useOpenCodeStore((state) => state.getPendingSession);
     const isCreatingNewChat = useOpenCodeStore((state) => state.isCreatingNewChat);
     const setIsCreatingNewChat = useOpenCodeStore((state) => state.setIsCreatingNewChat);
+
+    // 主题相关
+    const { theme } = useTheme();
+    const logoSrc = theme === "dark" ? logoWhite : logoBlack;
 
     // ========== Undo/Redo 功能 ==========
     const { isReverted, revertInfo, canUndo, canRedo, undo, redo, setRevertInfo } =
@@ -2509,27 +2516,19 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             >
                 {showEmpty && (
                     <div className="flex flex-col items-center justify-center h-full text-center p-8">
-                        <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mb-4">
-                            <svg
-                                className="w-8 h-8 text-muted-foreground"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
-                                />
-                            </svg>
-                        </div>
-                        <h3 className="text-lg font-semibold mb-2">OpenCode 聊天</h3>
-                        <p className="text-sm text-muted-foreground max-w-md">
-                            {connectionStatus === OpenCodeConnectionStatus.CONNECTED
-                                ? "与 OpenCode 对话。支持代码生成、文件操作等功能。"
-                                : "正在连接 OpenCode 服务器..."}
+                        <img
+                            src={logoSrc}
+                            alt="CANN-ASSIST"
+                            className="w-60 h-auto object-contain mb-6"
+                        />
+                        <p className="text-base text-muted-foreground mb-2">
+                            您好，我是您的智能编码助手
                         </p>
+                        {connectionStatus !== OpenCodeConnectionStatus.CONNECTED && (
+                            <p className="text-sm text-muted-foreground max-w-md">
+                                {isLoading ? "正在连接 OpenCode 服务器..." : "未连接到 OpenCode 服务器"}
+                            </p>
+                        )}
                         {connectionStatus !== OpenCodeConnectionStatus.CONNECTED && !isLoading && (
                             <div className="mt-4 text-xs text-muted-foreground">
                                 <p>如果长时间未连接，请确保已安装 OpenCode CLI：</p>
@@ -2630,7 +2629,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             currentMode="opencode"
                             disabled={
                                 isSwitching ||
-                                connectionStatus === OpenCodeConnectionStatus.CONNECTING
+                                connectionStatus === OpenCodeConnectionStatus.CONNECTING ||
+                                isGenerating ||
+                                isSessionRunning
                             }
                             className="mb-2"
                         />

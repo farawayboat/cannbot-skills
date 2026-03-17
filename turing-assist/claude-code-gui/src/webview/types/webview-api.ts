@@ -67,6 +67,9 @@ export type ExtensionToWebviewMessageType =
     | "opencode.mcpStatus"
     | "opencode.mcpAdded"
     | "opencode.mcpServerDeleted"
+    | "opencode.filesFound"
+    | "opencode.instanceDisposed"
+    | "opencode.allInstancesDisposed"
     | "sessionModeChanged";
 
 /**
@@ -110,6 +113,9 @@ export type ExtensionToWebviewMessage =
     | OpenCodeMcpStatusMessage
     | OpenCodeMcpAddedMessage
     | OpenCodeMcpServerDeletedMessage
+    | OpenCodeFilesFoundMessage
+    | OpenCodeInstanceDisposedMessage
+    | OpenCodeAllInstancesDisposedMessage
     | SessionModeChangedMessage;
 
 /**
@@ -592,6 +598,37 @@ export interface OpenCodeMcpServerDeletedMessage extends BaseExtensionMessage {
 }
 
 /**
+ * OpenCode files found message - sent when file search completes
+ */
+export interface OpenCodeFilesFoundMessage extends BaseExtensionMessage {
+    type: "opencode.filesFound";
+    /** Search query */
+    query: string;
+    /** Found file paths */
+    files: string[];
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode instance disposed message - sent when project instance is disposed
+ */
+export interface OpenCodeInstanceDisposedMessage extends BaseExtensionMessage {
+    type: "opencode.instanceDisposed";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode all instances disposed message - sent when all instances are disposed
+ */
+export interface OpenCodeAllInstancesDisposedMessage extends BaseExtensionMessage {
+    type: "opencode.allInstancesDisposed";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
  * Session mode changed message
  */
 export interface SessionModeChangedMessage extends BaseExtensionMessage {
@@ -652,6 +689,9 @@ export type WebviewToExtensionMessageType =
     | "opencode.loadMcpConfig"
     | "opencode.addMcp"
     | "opencode.deleteMcpServer"
+    | "opencode.findFiles"
+    | "opencode.disposeInstance"
+    | "opencode.disposeAllInstances"
     | "switchToCannAssist"
     | "switchToClaudeGui"
     | "switchToOpenCode"
@@ -698,6 +738,9 @@ export type WebviewToExtensionMessage =
     | OpenCodeGetSessionMessagesRequest
     | OpenCodeTranslateRequest
     | OpenCodeLoadMcpConfigRequest
+    | OpenCodeFindFilesRequest
+    | OpenCodeDisposeInstanceRequest
+    | OpenCodeDisposeAllInstancesRequest
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
@@ -1273,4 +1316,27 @@ export interface OpenCodeTranslateRequest extends BaseWebviewMessage {
  */
 export interface OpenCodeLoadMcpConfigRequest extends BaseWebviewMessage {
     type: "opencode.loadMcpConfig";
+}
+
+/**
+ * OpenCode find files request - search for files in the project
+ */
+export interface OpenCodeFindFilesRequest extends BaseWebviewMessage {
+    type: "opencode.findFiles";
+    /** Search query string */
+    query: string;
+}
+
+/**
+ * OpenCode dispose instance request - dispose current project instance
+ */
+export interface OpenCodeDisposeInstanceRequest extends BaseWebviewMessage {
+    type: "opencode.disposeInstance";
+}
+
+/**
+ * OpenCode dispose all instances request - dispose all project instances
+ */
+export interface OpenCodeDisposeAllInstancesRequest extends BaseWebviewMessage {
+    type: "opencode.disposeAllInstances";
 }
