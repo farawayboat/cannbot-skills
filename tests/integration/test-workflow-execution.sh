@@ -21,7 +21,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../lib/test-helpers.sh"
 
 echo "========================================"
-echo " Integration Test: Workflow Execution"
+echo -e " ${BOLD}Integration Test: Workflow Execution${NC}"
 echo "========================================"
 echo ""
 echo "This test verifies real workflow execution."
@@ -30,7 +30,7 @@ echo "Requires: Claude Code CLI"
 echo ""
 
 if ! command -v claude &> /dev/null; then
-    echo "[ERROR] Claude Code CLI not found"
+    echo -e "${RED}[ERROR]${NC} Claude Code CLI not found"
     exit 1
 fi
 
@@ -76,8 +76,7 @@ echo ""
 # Test Scenario 1: Development Workflow
 # ============================================
 
-echo "=== Test Scenario 1: Development Workflow ==="
-echo ""
+print_section_header "Test Scenario 1: Development Workflow"
 
 PROMPT="你是一个 Ascend C 算子开发工程师。
 当前目录下有一个 test_add 算子项目结构。
@@ -111,36 +110,35 @@ else
     exit_code=$?
     if [ $exit_code -eq 124 ]; then
         echo ""
-        echo "[WARN] Timeout after 300s"
+        print_warn "Timeout after 300s"
     else
         echo ""
-        echo "[INFO] Claude exited with code $exit_code"
+        print_info "Claude exited with code $exit_code"
     fi
 fi
 
 # Show output for debugging
 echo ""
-echo "=== Claude Output ==="
+echo -e "${BOLD}=== Claude Output ===${NC}"
 head -50 "$OUTPUT_FILE"
 echo "..."
-echo "=== End Output ==="
+echo -e "${BOLD}=== End Output ===${NC}"
 echo ""
 
 # Go back to original directory
 cd - > /dev/null
 
 echo ""
-echo "=== Verification ==="
-echo ""
+print_section_header "Verification"
 
 FAILED=0
 
 # Test 1: Check if skills were invoked
 echo "Test 1: Skill invocation..."
 if grep -qE 'Skill|skill|技能' "$OUTPUT_FILE" 2>/dev/null; then
-    echo "  [PASS] Skill reference found in output"
+    print_pass "Skill reference found in output"
 else
-    echo "  [INFO] No explicit skill reference in output"
+    print_info "No explicit skill reference in output"
 fi
 echo ""
 
@@ -149,17 +147,17 @@ echo "Test 2: File creation..."
 
 files_created=0
 if [ -f "$TEST_PROJECT/ops/test_add/op_kernel/kernel_tiling.h" ]; then
-    echo "  [PASS] kernel_tiling.h created"
+    print_pass "kernel_tiling.h created"
     ((files_created++)) || true
 else
-    echo "  [INFO] kernel_tiling.h not created"
+    print_info "kernel_tiling.h not created"
 fi
 
 if [ -f "$TEST_PROJECT/ops/test_add/op_kernel/add_kernel.cpp" ]; then
-    echo "  [PASS] add_kernel.cpp created"
+    print_pass "add_kernel.cpp created"
     ((files_created++)) || true
 else
-    echo "  [INFO] add_kernel.cpp not created"
+    print_info "add_kernel.cpp not created"
 fi
 
 echo ""
@@ -171,17 +169,17 @@ echo "Test 3: Content quality check..."
 
 if [ -f "$TEST_PROJECT/ops/test_add/op_kernel/kernel_tiling.h" ]; then
     if grep -qE "TilingData|struct|class" "$TEST_PROJECT/ops/test_add/op_kernel/kernel_tiling.h" 2>/dev/null; then
-        echo "  [PASS] kernel_tiling.h has valid TilingData structure"
+        print_pass "kernel_tiling.h has valid TilingData structure"
     else
-        echo "  [WARN] kernel_tiling.h may not have valid TilingData structure"
+        print_warn "kernel_tiling.h may not have valid TilingData structure"
     fi
 fi
 
 if [ -f "$TEST_PROJECT/ops/test_add/op_kernel/add_kernel.cpp" ]; then
     if grep -qE "__global__|__aicore__|GM_ADDR" "$TEST_PROJECT/ops/test_add/op_kernel/add_kernel.cpp" 2>/dev/null; then
-        echo "  [PASS] add_kernel.cpp has valid kernel signature"
+        print_pass "add_kernel.cpp has valid kernel signature"
     else
-        echo "  [WARN] add_kernel.cpp may not have valid kernel signature"
+        print_warn "add_kernel.cpp may not have valid kernel signature"
     fi
 fi
 echo ""
@@ -192,18 +190,18 @@ if [ -f "$OUTPUT_FILE" ]; then
     output_lines=$(wc -l < "$OUTPUT_FILE")
     echo "  Output lines: $output_lines"
     if grep -qE "文件|file|创建|created|kernel|Tiling" "$OUTPUT_FILE" 2>/dev/null; then
-        echo "  [PASS] Output contains relevant keywords"
+        print_pass "Output contains relevant keywords"
     else
-        echo "  [INFO] Output may not contain expected keywords"
+        print_info "Output may not contain expected keywords"
     fi
 else
-    echo "  [WARN] No output file"
+    print_warn "No output file"
 fi
 echo ""
 
 # Test 5: Premature action check (simplified)
 echo "Test 5: Workflow check..."
-echo "  [INFO] Workflow executed (see output above)"
+print_info "Workflow executed (see output above)"
 echo ""
 
 # Cleanup
@@ -214,21 +212,21 @@ rm -f "$SESSION_FILE" 2>/dev/null || true
 # ============================================
 
 echo "========================================"
-echo " Test Summary"
+echo -e " ${BOLD}Test Summary${NC}"
 echo "========================================"
 echo ""
 
 if [ $files_created -gt 0 ]; then
-    echo "✓ Workflow execution test completed"
+    echo -e "${GREEN}✓ Workflow execution test completed${NC}"
     echo "  - Files created: $files_created"
     echo "  - Test project: $TEST_PROJECT"
     echo ""
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 else
-    echo "✗ Workflow execution test failed"
+    echo -e "${RED}✗ Workflow execution test failed${NC}"
     echo "  - No files were created"
     echo ""
-    echo "STATUS: FAILED"
+    print_status_failed
     exit 1
 fi

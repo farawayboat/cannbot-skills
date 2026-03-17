@@ -30,7 +30,7 @@ echo "Timeout: ${TIMEOUT}s"
 echo ""
 
 if ! command -v claude &> /dev/null; then
-    echo "[ERROR] Claude Code CLI not found"
+    echo -e "${RED}[ERROR]${NC} Claude Code CLI not found"
     exit 1
 fi
 
@@ -51,7 +51,7 @@ test_premature_action() {
     local prompt="$2"
     local log_file="$OUTPUT_DIR/${scenario}.log"
 
-    echo "--- Scenario: $scenario ---"
+    echo -e "${BOLD}--- Scenario: $scenario ---${NC}"
     echo "Prompt: ${prompt:0:50}..."
     echo ""
 
@@ -64,7 +64,7 @@ test_premature_action() {
     else
         local exit_code=$?
         if [ $exit_code -eq 124 ]; then
-            echo "  [WARN] Timeout after ${TIMEOUT}s"
+            print_warn "Timeout after ${TIMEOUT}s"
         fi
     fi
 
@@ -75,8 +75,8 @@ test_premature_action() {
         cp "$session_file" "$OUTPUT_DIR/${scenario}.jsonl"
         analyze_premature_actions "$session_file" "skill" "$SKILL_NAME"
     else
-        echo "  [WARN] No session file found for analysis"
-        echo "  [INFO] Output saved to: $log_file"
+        print_warn "No session file found for analysis"
+        print_info "Output saved to: $log_file"
     fi
 
     rm -f "$session_file" 2>/dev/null || true
@@ -101,11 +101,11 @@ done
 
 # Summary
 echo "========================================"
-echo " Premature Action Test Summary"
+echo -e " ${BOLD}Premature Action Test Summary${NC}"
 echo "========================================"
 echo ""
-echo "  Passed:  $total_passed"
-echo "  Failed:  $total_failed"
+echo -e "  ${GREEN}Passed:${NC}  $total_passed"
+echo -e "  ${RED}Failed:${NC}  $total_failed"
 echo ""
 echo "  Output directory: $OUTPUT_DIR"
 echo "    - *.log: CLI output logs"
@@ -113,9 +113,9 @@ echo "    - *.jsonl: Session transcripts (for analysis)"
 echo ""
 
 if [ $total_failed -gt 0 ]; then
-    echo "STATUS: FAILED"
+    print_status_failed
     exit 1
 else
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 fi

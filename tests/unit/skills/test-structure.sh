@@ -34,14 +34,13 @@ echo ""
 # ============================================
 # Test 1: YAML Front Matter for ALL Skills
 # ============================================
-echo "=== Test 1: Skill YAML Front Matter ==="
-echo ""
+print_section_header "Test 1: Skill YAML Front Matter"
 
 for skill in $ALL_SKILLS; do
     skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
     
     if [ ! -f "$skill_file" ]; then
-        echo "  [SKIP] $skill: SKILL.md not found"
+        print_skip "$skill: SKILL.md not found"
         continue
     fi
     
@@ -50,32 +49,32 @@ for skill in $ALL_SKILLS; do
     
     # Check opening ---
     if ! head -1 "$skill_file" | grep -q "^---$"; then
-        echo "  [FAIL] $skill: Missing opening ---"
+        print_fail "$skill: Missing opening ---"
         has_error=true
     fi
     
     # Check closing ---
     if ! head -20 "$skill_file" | grep -q "^---$"; then
-        echo "  [FAIL] $skill: Missing closing ---"
+        print_fail "$skill: Missing closing ---"
         has_error=true
     fi
     
     # Check name field
     if ! grep -q "^name:" "$skill_file"; then
-        echo "  [FAIL] $skill: Missing 'name' field"
+        print_fail "$skill: Missing 'name' field"
         has_error=true
     fi
     
     # Check description field
     if ! grep -q "^description:" "$skill_file"; then
-        echo "  [FAIL] $skill: Missing 'description' field"
+        print_fail "$skill: Missing 'description' field"
         has_error=true
     fi
     
     if $has_error; then
         ((fail_count++)) || true
     else
-        echo "  [PASS] $skill: YAML format valid"
+        print_pass "$skill: YAML format valid"
         ((pass_count++)) || true
     fi
 done
@@ -85,8 +84,7 @@ echo ""
 # ============================================
 # Test 2: Link Validity for Skills
 # ============================================
-echo "=== Test 2: Skill Link Validity ==="
-echo ""
+print_section_header "Test 2: Skill Link Validity"
 
 for skill_path in "$SKILLS_DIR/skills"/*/SKILL.md; do
     if [ -f "$skill_path" ]; then
@@ -104,8 +102,7 @@ echo ""
 # ============================================
 # Test 3: Skill Description Keywords
 # ============================================
-echo "=== Test 3: Skill Description Keywords ==="
-echo ""
+print_section_header "Test 3: Skill Description Keywords"
 
 keywords="Ascend|算子|Kernel|Tiling|调试|debug|测试|test|性能|perf|精度|precision|NPU|开发|API"
 
@@ -121,16 +118,16 @@ for skill in $ALL_SKILLS; do
     description=$(grep "^description:" "$skill_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
 
     if [ -z "$description" ]; then
-        echo "  [FAIL] $skill: Missing description field"
+        print_fail "$skill: Missing description field"
         ((fail_count++)) || true
         continue
     fi
 
     if echo "$description" | grep -qiE "$keywords"; then
-        echo "  [PASS] $skill: Description has trigger keywords"
+        print_pass "$skill: Description has trigger keywords"
         ((pass_count++)) || true
     else
-        echo "  [FAIL] $skill: Description lacks trigger keywords (found: '${description:0:50}...')"
+        print_fail "$skill: Description lacks trigger keywords (found: '${description:0:50}...')"
         ((fail_count++)) || true
     fi
 done
@@ -140,8 +137,7 @@ echo ""
 # ============================================
 # Test 4: Reference Directory Check
 # ============================================
-echo "=== Test 4: Reference Directory Check ==="
-echo ""
+print_section_header "Test 4: Reference Directory Check"
 
 for skill in $ALL_SKILLS; do
     ref_dir="$SKILLS_DIR/skills/$skill/references"
@@ -155,10 +151,10 @@ for skill in $ALL_SKILLS; do
     ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
 
     if [ "$ref_count" -eq 0 ]; then
-        echo "  [FAIL] $skill: Empty references directory"
+        print_fail "$skill: Empty references directory"
         ((fail_count++)) || true
     else
-        echo "  [PASS] $skill: $ref_count reference file(s)"
+        print_pass "$skill: $ref_count reference file(s)"
         ((pass_count++)) || true
     fi
 done
@@ -169,20 +165,20 @@ echo ""
 # Summary
 # ============================================
 echo "========================================"
-echo " Skill Structure Test Summary"
+echo -e " ${BOLD}Skill Structure Test Summary${NC}"
 echo "========================================"
 echo ""
 echo "  Total checks: $total_checks"
-echo "  Passed:       $pass_count"
-echo "  Failed:       $fail_count"
+echo -e "  ${GREEN}Passed:${NC}       $pass_count"
+echo -e "  ${RED}Failed:${NC}       $fail_count"
 echo ""
 
 if [ $fail_count -gt 0 ]; then
-    echo "STATUS: FAILED"
+    print_status_failed
     echo ""
     echo "Please fix the failed checks before proceeding."
     exit 1
 else
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 fi

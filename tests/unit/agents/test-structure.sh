@@ -34,14 +34,13 @@ echo ""
 # ============================================
 # Test 1: YAML Front Matter for ALL Agents
 # ============================================
-echo "=== Test 1: Agent YAML Front Matter ==="
-echo ""
+print_section_header "Test 1: Agent YAML Front Matter"
 
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
 
     if [ ! -f "$agent_file" ]; then
-        echo "  [SKIP] $agent: AGENT.md not found"
+        print_skip "$agent: AGENT.md not found"
         continue
     fi
 
@@ -50,20 +49,20 @@ for agent in $ALL_AGENTS; do
 
     # Check opening ---
     if ! head -1 "$agent_file" | grep -q "^---$"; then
-        echo "  [FAIL] $agent: Missing opening ---"
+        print_fail "$agent: Missing opening ---"
         has_error=true
     fi
 
     # Check closing ---
     if ! head -20 "$agent_file" | grep -q "^---$"; then
-        echo "  [FAIL] $agent: Missing closing ---"
+        print_fail "$agent: Missing closing ---"
         has_error=true
     fi
 
     # Check required fields
     for field in name description mode; do
         if ! grep -q "^$field:" "$agent_file"; then
-            echo "  [FAIL] $agent: Missing '$field' field"
+            print_fail "$agent: Missing '$field' field"
             has_error=true
         fi
     done
@@ -71,7 +70,7 @@ for agent in $ALL_AGENTS; do
     if $has_error; then
         ((fail_count++)) || true
     else
-        echo "  [PASS] $agent: YAML format valid"
+        print_pass "$agent: YAML format valid"
         ((pass_count++)) || true
     fi
 done
@@ -81,8 +80,7 @@ echo ""
 # ============================================
 # Test 2: Link Validity for Agents
 # ============================================
-echo "=== Test 2: Agent Link Validity ==="
-echo ""
+print_section_header "Test 2: Agent Link Validity"
 
 for agent_path in "$SKILLS_DIR/agents"/*/AGENT.md; do
     if [ -f "$agent_path" ]; then
@@ -100,8 +98,7 @@ echo ""
 # ============================================
 # Test 3: Agent -> Skill Dependencies
 # ============================================
-echo "=== Test 3: Agent -> Skill Dependencies ==="
-echo ""
+print_section_header "Test 3: Agent -> Skill Dependencies"
 
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
@@ -127,13 +124,13 @@ for agent in $ALL_AGENTS; do
     done
 
     if [ ${#missing_skills[@]} -gt 0 ]; then
-        echo "  [FAIL] $agent: Missing skill dependencies: ${missing_skills[*]}"
+        print_fail "$agent: Missing skill dependencies: ${missing_skills[*]}"
         ((fail_count++)) || true
     elif [ ${#valid_skills[@]} -gt 0 ]; then
-        echo "  [PASS] $agent: All ${#valid_skills[@]} skill dependencies exist"
+        print_pass "$agent: All ${#valid_skills[@]} skill dependencies exist"
         ((pass_count++)) || true
     else
-        echo "  [INFO] $agent: No skill dependencies declared"
+        print_info "$agent: No skill dependencies declared"
         ((pass_count++)) || true
     fi
 done
@@ -143,8 +140,7 @@ echo ""
 # ============================================
 # Test 4: Agent Mode Validation
 # ============================================
-echo "=== Test 4: Agent Mode Validation ==="
-echo ""
+print_section_header "Test 4: Agent Mode Validation"
 
 valid_modes=("primary" "subagent")
 
@@ -160,10 +156,10 @@ for agent in $ALL_AGENTS; do
     mode=$(grep "^mode:" "$agent_file" | head -1 | cut -d: -f2 | tr -d ' ')
 
     if [[ " ${valid_modes[*]} " =~ " $mode " ]]; then
-        echo "  [PASS] $agent: Valid mode '$mode'"
+        print_pass "$agent: Valid mode '$mode'"
         ((pass_count++)) || true
     else
-        echo "  [FAIL] $agent: Invalid mode '$mode' (must be: primary or subagent)"
+        print_fail "$agent: Invalid mode '$mode' (must be: primary or subagent)"
         ((fail_count++)) || true
     fi
 done
@@ -174,20 +170,20 @@ echo ""
 # Summary
 # ============================================
 echo "========================================"
-echo " Agent Structure Test Summary"
+echo -e " ${BOLD}Agent Structure Test Summary${NC}"
 echo "========================================"
 echo ""
 echo "  Total checks: $total_checks"
-echo "  Passed:       $pass_count"
-echo "  Failed:       $fail_count"
+echo -e "  ${GREEN}Passed:${NC}       $pass_count"
+echo -e "  ${RED}Failed:${NC}       $fail_count"
 echo ""
 
 if [ $fail_count -gt 0 ]; then
-    echo "STATUS: FAILED"
+    print_status_failed
     echo ""
     echo "Please fix the failed checks before proceeding."
     exit 1
 else
-    echo "STATUS: PASSED"
+    print_status_passed
     exit 0
 fi

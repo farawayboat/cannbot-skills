@@ -114,6 +114,8 @@ list_tests() {
 }
 
 parse_args() {
+    local has_mode_flag=false
+    
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
@@ -121,14 +123,17 @@ parse_args() {
                 ;;
             --fast|-f)
                 RUN_FAST=true
+                has_mode_flag=true
                 shift
                 ;;
             --integration|-i)
                 RUN_INTEGRATION=true
+                has_mode_flag=true
                 shift
                 ;;
             --all)
                 RUN_ALL=true
+                has_mode_flag=true
                 shift
                 ;;
             --platform)
@@ -137,10 +142,12 @@ parse_args() {
                 ;;
             --test|-t)
                 SPECIFIC_TEST="$2"
+                has_mode_flag=true
                 shift 2
                 ;;
             --category|-c)
                 CATEGORY="$2"
+                has_mode_flag=true
                 shift 2
                 ;;
             --output)
@@ -167,13 +174,23 @@ parse_args() {
         esac
     done
 
+    # Default to --fast if no mode flag specified
+    if ! $has_mode_flag && [ -z "$SPECIFIC_TEST" ]; then
+        RUN_FAST=true
+    fi
+
+    # If category is integration, auto-enable RUN_INTEGRATION
+    if [ "$CATEGORY" == "integration" ]; then
+        RUN_INTEGRATION=true
+    fi
+
     if [[ "$PLATFORM" == "auto" ]]; then
         if is_platform_available "claude"; then
             PLATFORM="claude"
         elif is_platform_available "opencode"; then
             PLATFORM="opencode"
         else
-            echo "[WARN] No AI CLI found - will run fast tests only"
+            echo -e "${YELLOW}[WARN]${NC} No AI CLI found - will run fast tests only"
             RUN_FAST=true
             PLATFORM="none"
         fi
@@ -259,17 +276,17 @@ run_test_file() {
 
     case "$status" in
         pass)
-            echo "  [PASS] (${duration}s)"
+            print_pass "(${duration}s)"
             TEST_RESULTS+=("pass:$test_file:$duration:")
             record_test "pass" "$test_file" "$duration"
             ;;
         fail)
-            echo "  [FAIL] (${duration}s)"
+            print_fail "(${duration}s)"
             if [[ -n "$output" ]]; then
                 echo ""
-                echo "  --- Failure Details ---"
+                echo -e "  ${YELLOW}--- Failure Details ---${NC}"
                 echo "$output" | sed 's/^/    /'
-                echo "  --- End ---"
+                echo -e "  ${YELLOW}--- End ---${NC}"
                 echo ""
             else
                 echo "  (run with --verbose for more details)"
@@ -326,12 +343,12 @@ Platform: $PLATFORM"
         IFS=':' read -r test_file speed <<< "$test_entry"
 
         if [[ "$speed" == "slow" ]] && ! $RUN_INTEGRATION && ! $RUN_ALL; then
-            echo "  [SKIP] $test_file (slow test, use --integration)"
+            print_skip "$test_file (slow test, use --integration)"
             continue
         fi
 
         if [[ "$speed" != "fast" ]] && ($RUN_FAST || [[ "$PLATFORM" == "none" ]]); then
-            echo "  [SKIP] $test_file (requires CLI)"
+            print_skip "$test_file (requires CLI)"
             continue
         fi
 
@@ -395,13 +412,13 @@ print_summary() {
 
     echo ""
     echo "========================================"
-    echo " Test Results Summary"
+    echo -e " ${BOLD}Test Results Summary${NC}"
     echo "========================================"
     echo ""
     echo "  Tests run: $tests_run"
-    echo "  Passed:    $passed"
-    echo "  Failed:    $failed"
-    echo "  Skipped:   $skipped"
+    echo -e "  ${GREEN}Passed:${NC}    $passed"
+    echo -e "  ${RED}Failed:${NC}    $failed"
+    echo -e "  ${YELLOW}Skipped:${NC}   $skipped"
     echo "  Duration:  ${total_duration}s"
     echo ""
 
@@ -424,10 +441,10 @@ print_summary() {
     fi
 
     if [[ $failed -gt 0 ]]; then
-        echo "STATUS: FAILED"
+        print_status_failed
         return 1
     else
-        echo "STATUS: PASSED"
+        print_status_passed
         return 0
     fi
 }
