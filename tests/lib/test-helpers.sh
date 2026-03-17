@@ -593,6 +593,214 @@ get_all_agents() {
 }
 
 # =============================================================================
+# Structure & Content Validation Functions (Auto-scan)
+# =============================================================================
+
+# Skill description keywords (trigger keywords)
+SKILL_KEYWORDS="Ascend|算子|Kernel|Tiling|调试|debug|测试|test|性能|perf|精度|precision|NPU|开发|API|ACLNN|运行时|runtime"
+
+# Required sections for agents (regex patterns)
+AGENT_REQUIRED_SECTIONS="核心职责|概述|核心原则|核心工作流程|Core Responsibilities|Overview"
+AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
+
+# Validate skill STRUCTURE
+# Rules: S-STR-01 to S-STR-05
+# Returns: 0 if valid, 1 if errors found
+validate_skill_structure() {
+    local skill_file="$1"
+    local skill_name=$(basename $(dirname "$skill_file"))
+    local errors=()
+    
+    # S-STR-01: YAML format
+    if ! head -1 "$skill_file" | grep -q "^---$"; then
+        errors+=("S-STR-01: Missing opening ---")
+    fi
+    if ! head -20 "$skill_file" | grep -q "^---$"; then
+        errors+=("S-STR-01: Missing closing ---")
+    fi
+    
+    # S-STR-02: name field exists
+    if ! grep -q "^name:" "$skill_file"; then
+        errors+=("S-STR-02: Missing 'name' field")
+    fi
+    
+    # S-STR-03: description field exists
+    if ! grep -q "^description:" "$skill_file"; then
+        errors+=("S-STR-03: Missing 'description' field")
+    fi
+    
+    # S-STR-04: Links validity (checked separately in test-structure.sh via check_file_links)
+    
+    # S-STR-05: references directory not empty (if exists)
+    local ref_dir="$(dirname "$skill_file")/references"
+    if [ -d "$ref_dir" ]; then
+        local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
+        if [ "$ref_count" -eq 0 ]; then
+            errors+=("S-STR-05: Empty references directory")
+        fi
+    fi
+    
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$skill_name: ${#errors[@]} error(s)"
+        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        return 1
+    else
+        print_pass "$skill_name: Structure valid"
+        return 0
+    fi
+}
+
+# Validate skill CONTENT
+# Rules: S-CON-01 to S-CON-04
+# Returns: 0 if valid, 1 if errors found
+validate_skill_content() {
+    local skill_file="$1"
+    local skill_name=$(basename $(dirname "$skill_file"))
+    local errors=()
+    local warnings=()
+    
+    # S-CON-01: name matches directory name
+    local yaml_name=$(grep "^name:" "$skill_file" | head -1 | cut -d: -f2 | tr -d ' ')
+    if [ -n "$yaml_name" ] && [ "$yaml_name" != "$skill_name" ]; then
+        errors+=("S-CON-01: name '$yaml_name' != directory '$skill_name'")
+    fi
+    
+    # S-CON-02: description has trigger keywords
+    local description=$(grep "^description:" "$skill_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
+    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$SKILL_KEYWORDS"; then
+        errors+=("S-CON-02: Description lacks trigger keywords")
+    fi
+    
+    # S-CON-03: description has trigger conditions (recommended)
+    if [ -n "$description" ] && ! echo "$description" | grep -qiE "触发|Trigger|使用|场景|条件"; then
+        warnings+=("S-CON-03: Missing trigger conditions in description")
+    fi
+    
+    # S-CON-04: naming prefix convention
+    if ! echo "$skill_name" | grep -qE "^(cann-|ascendc-|[a-z]+-)"; then
+        errors+=("S-CON-04: Naming must have prefix (cann-, ascendc-, etc.)")
+    fi
+    
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$skill_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
+        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $skill_name: $warn"; done
+        return 1
+    elif [ ${#warnings[@]} -gt 0 ]; then
+        print_pass "$skill_name: Valid (${#warnings[@]} warning(s))"
+        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $skill_name: $warn"; done
+        return 0
+    else
+        print_pass "$skill_name: Content valid"
+        return 0
+    fi
+}
+
+# Validate agent STRUCTURE
+# Rules: A-STR-01 to A-STR-05
+# Returns: 0 if valid, 1 if errors found
+validate_agent_structure() {
+    local agent_file="$1"
+    local agent_name=$(basename $(dirname "$agent_file"))
+    local errors=()
+    
+    # A-STR-01: YAML format
+    if ! head -1 "$agent_file" | grep -q "^---$"; then
+        errors+=("A-STR-01: Missing opening ---")
+    fi
+    if ! head -20 "$agent_file" | grep -q "^---$"; then
+        errors+=("A-STR-01: Missing closing ---")
+    fi
+    
+    # A-STR-02: name/description/mode fields exist
+    for field in name description mode; do
+        if ! grep -q "^$field:" "$agent_file"; then
+            errors+=("A-STR-02: Missing '$field' field")
+        fi
+    done
+    
+    # A-STR-03: mode is primary or subagent
+    local mode=$(grep "^mode:" "$agent_file" | head -1 | cut -d: -f2 | tr -d ' ')
+    if [ -n "$mode" ] && [[ "$mode" != "primary" && "$mode" != "subagent" ]]; then
+        errors+=("A-STR-03: Invalid mode '$mode' (must be: primary or subagent)")
+    fi
+    
+    # A-STR-04: Links validity (checked separately)
+    
+    # A-STR-05: skills dependencies exist
+    local skills=$(extract_agent_skills "$agent_file")
+    for skill in $skills; do
+        local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
+        if [ ! -f "$skill_file" ]; then
+            errors+=("A-STR-05: Missing skill dependency: $skill")
+        fi
+    done
+    
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$agent_name: ${#errors[@]} error(s)"
+        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        return 1
+    else
+        print_pass "$agent_name: Structure valid"
+        return 0
+    fi
+}
+
+# Validate agent CONTENT
+# Rules: A-CON-01 to A-CON-05
+# Returns: 0 if valid, 1 if errors found
+validate_agent_content() {
+    local agent_file="$1"
+    local agent_name=$(basename $(dirname "$agent_file"))
+    local errors=()
+    local warnings=()
+    
+    # A-CON-01: name matches directory name
+    local yaml_name=$(grep "^name:" "$agent_file" | head -1 | cut -d: -f2 | tr -d ' ')
+    if [ -n "$yaml_name" ] && [ "$yaml_name" != "$agent_name" ]; then
+        errors+=("A-CON-01: name '$yaml_name' != directory '$agent_name'")
+    fi
+    
+    # A-CON-02: description has trigger keywords
+    local description=$(grep "^description:" "$agent_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
+    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$SKILL_KEYWORDS"; then
+        errors+=("A-CON-02: Description lacks trigger keywords")
+    fi
+    
+    # A-CON-03: naming prefix convention
+    if ! echo "$agent_name" | grep -qE "^(cann-|ascendc-|[a-z]+-)"; then
+        errors+=("A-CON-03: Naming must have prefix (cann-, ascendc-, etc.)")
+    fi
+    
+    # A-CON-04: core responsibilities section (required)
+    if ! grep -qE "^#+ *($AGENT_REQUIRED_SECTIONS)" "$agent_file"; then
+        errors+=("A-CON-04: Missing core responsibilities section")
+    fi
+    
+    # A-CON-05: removed per user request (was: responsibility boundary)
+    
+    # A-CON-07: workflow section (recommended, removed per user request)
+    
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$agent_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
+        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $agent_name: $warn"; done
+        return 1
+    elif [ ${#warnings[@]} -gt 0 ]; then
+        print_pass "$agent_name: Valid (${#warnings[@]} warning(s))"
+        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $agent_name: $warn"; done
+        return 0
+    else
+        print_pass "$agent_name: Content valid"
+        return 0
+    fi
+}
+
+# =============================================================================
 # Session Analysis
 # =============================================================================
 
@@ -991,6 +1199,10 @@ export -f run_behavior_test
 export -f analyze_premature_actions
 export -f get_all_skills
 export -f get_all_agents
+export -f validate_skill_structure
+export -f validate_skill_content
+export -f validate_agent_structure
+export -f validate_agent_content
 export -f find_recent_session
 export -f verify_skill_invoked
 export -f verify_agent_dispatched
