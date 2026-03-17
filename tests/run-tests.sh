@@ -1,0 +1,502 @@
+#!/usr/bin/env bash
+# =============================================================================
+# CANN Skills Test Runner v0.1
+# =============================================================================
+# Unified test runner supporting Claude Code and OpenCode platforms.
+#
+# Usage:
+#   ./run-tests.sh                    # Run all fast tests
+#   ./run-tests.sh --integration      # Run integration tests
+#   ./run-tests.sh --platform claude  # Run only Claude tests
+#   ./run-tests.sh --test test-name   # Run specific test
+#   ./run-tests.sh --output json      # JSON output for CI
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+SKILLS_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# Source libraries
+source "$SCRIPT_DIR/lib/test-helpers.sh"
+
+# =============================================================================
+# Configuration
+# =============================================================================
+
+RUN_INTEGRATION=false
+RUN_FAST=false
+RUN_ALL=false
+PLATFORM="opencode"
+OUTPUT_FORMAT="text"
+VERBOSE=false
+TIMEOUT=300
+SPECIFIC_TEST=""
+CATEGORY=""
+TEST_RESULTS=()
+
+# =============================================================================
+# Argument Parsing
+# =============================================================================
+
+show_help() {
+    cat <<EOF
+CANN Skills Test Runner v0.1
+
+Usage: $0 [OPTIONS]
+
+Options:
+  -h, --help           Show this help message
+  --fast               Run only fast tests (no CLI required)
+  --integration        Run integration tests (may take several minutes)
+  --all                Run all tests including integration
+  --platform PLATFORM  Specify platform: claude, opencode (default: opencode)
+  --test TEST          Run specific test file
+  --category CAT       Run tests in specific category
+  --output FORMAT      Output format: text, json (default: text)
+  --timeout SECONDS    Test timeout (default: 300)
+  --verbose            Enable verbose output
+  --list               List available tests
+
+Test Categories:
+  unit          - Unit tests (structure, dependencies, content)
+  behavior      - Behavior tests (requires CLI)
+  integration   - End-to-end integration tests (use --integration)
+  all           - Run all test categories
+
+Examples:
+  $0                              # Run unit tests (L1)
+  $0 --fast                       # Unit tests only (no CLI needed)
+  $0 --integration                # Run all tests including L3
+  $0 --category behavior          # Run behavior tests
+  $0 --test unit/skills/test-structure.sh
+  $0 --output json                # JSON output
+
+EOF
+    exit 0
+}
+
+list_tests() {
+    echo "========================================"
+    echo " Available Tests"
+    echo "========================================"
+    echo ""
+    
+    echo "L1 Unit Tests - Skills:"
+    for f in "$SCRIPT_DIR"/unit/skills/test-*.sh; do
+        [ -f "$f" ] && echo "  unit/skills/$(basename "$f")"
+    done
+    echo ""
+    
+    echo "L1 Unit Tests - Agents:"
+    for f in "$SCRIPT_DIR"/unit/agents/test-*.sh; do
+        [ -f "$f" ] && echo "  unit/agents/$(basename "$f")"
+    done
+    echo ""
+    
+    echo "L2 Behavior Tests - Skills:"
+    for f in "$SCRIPT_DIR"/behavior/skills/test-*.sh; do
+        [ -f "$f" ] && echo "  behavior/skills/$(basename "$f")"
+    done
+    echo ""
+    
+    echo "L2 Behavior Tests - Agents:"
+    for f in "$SCRIPT_DIR"/behavior/agents/test-*.sh; do
+        [ -f "$f" ] && echo "  behavior/agents/$(basename "$f")"
+    done
+    echo ""
+    
+    echo "L3 Integration Tests:"
+    for f in "$SCRIPT_DIR"/integration/test-*.sh; do
+        [ -f "$f" ] && echo "  integration/$(basename "$f")"
+    done
+    echo ""
+}
+
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            -h|--help)
+                show_help
+                ;;
+            --fast|-f)
+                RUN_FAST=true
+                shift
+                ;;
+            --integration|-i)
+                RUN_INTEGRATION=true
+                shift
+                ;;
+            --all)
+                RUN_ALL=true
+                shift
+                ;;
+            --platform)
+                PLATFORM="$2"
+                shift 2
+                ;;
+            --test|-t)
+                SPECIFIC_TEST="$2"
+                shift 2
+                ;;
+            --category|-c)
+                CATEGORY="$2"
+                shift 2
+                ;;
+            --output)
+                OUTPUT_FORMAT="$2"
+                shift 2
+                ;;
+            --timeout)
+                TIMEOUT="$2"
+                shift 2
+                ;;
+            --verbose|-v)
+                VERBOSE=true
+                shift
+                ;;
+            --list|-l)
+                list_tests
+                exit 0
+                ;;
+            *)
+                echo "Unknown option: $1"
+                echo "Use --help for usage information"
+                exit 1
+                ;;
+        esac
+    done
+
+    if [[ "$PLATFORM" == "auto" ]]; then
+        if is_platform_available "claude"; then
+            PLATFORM="claude"
+        elif is_platform_available "opencode"; then
+            PLATFORM="opencode"
+        else
+            echo "[WARN] No AI CLI found - will run fast tests only"
+            RUN_FAST=true
+            PLATFORM="none"
+        fi
+    fi
+}
+
+# =============================================================================
+# Test Definitions
+# =============================================================================
+
+get_tests_for_category() {
+    local cat="$1"
+
+    case "$cat" in
+        unit)
+            echo "unit/skills/test-structure.sh:fast"
+            echo "unit/skills/test-content.sh:fast"
+            echo "unit/agents/test-structure.sh:fast"
+            echo "unit/agents/test-content.sh:fast"
+            ;;
+        behavior)
+            echo "behavior/skills/test-trigger-correctness.sh:medium"
+            echo "behavior/skills/test-premature-action.sh:medium"
+            echo "behavior/agents/test-trigger-correctness.sh:medium"
+            echo "behavior/agents/test-premature-action.sh:medium"
+            ;;
+        integration)
+            for f in "$SCRIPT_DIR"/integration/test-*.sh; do
+                [ -f "$f" ] && echo "integration/$(basename "$f"):slow"
+            done
+            ;;
+        all)
+            get_tests_for_category "unit"
+            if ! $RUN_FAST; then
+                get_tests_for_category "behavior"
+            fi
+            if $RUN_INTEGRATION || $RUN_ALL; then
+                get_tests_for_category "integration"
+            fi
+            ;;
+        *)
+            get_tests_for_category "all"
+            ;;
+    esac
+}
+
+# =============================================================================
+# Test Execution
+# =============================================================================
+
+run_test_file() {
+    local test_file="$1"
+    local speed="$2"
+    local test_path="$SCRIPT_DIR/$test_file"
+    local start_time=$(date +%s)
+    local status="pass"
+    local output=""
+
+    if [[ ! -f "$test_path" ]]; then
+        echo "  [SKIP] Test file not found: $test_file"
+        TEST_RESULTS+=("skip:$test_file:0:File not found")
+        return 0
+    fi
+
+    print_section "Running: $test_file"
+
+    if $VERBOSE; then
+        if timeout $TIMEOUT bash "$test_path"; then
+            status="pass"
+        else
+            status="fail"
+        fi
+    else
+        if output=$(timeout $TIMEOUT bash "$test_path" 2>&1); then
+            status="pass"
+        else
+            status="fail"
+        fi
+    fi
+
+    local end_time=$(date +%s)
+    local duration=$((end_time - start_time))
+
+    case "$status" in
+        pass)
+            echo "  [PASS] (${duration}s)"
+            TEST_RESULTS+=("pass:$test_file:$duration:")
+            record_test "pass" "$test_file" "$duration"
+            ;;
+        fail)
+            echo "  [FAIL] (${duration}s)"
+            if [[ -n "$output" ]]; then
+                echo ""
+                echo "  --- Failure Details ---"
+                echo "$output" | sed 's/^/    /'
+                echo "  --- End ---"
+                echo ""
+            else
+                echo "  (run with --verbose for more details)"
+            fi
+            TEST_RESULTS+=("fail:$test_file:$duration:$output")
+            record_test "fail" "$test_file" "$duration"
+            ;;
+    esac
+
+    [ "$status" == "pass" ]
+}
+
+run_all_tests() {
+    local total_failed=0
+    local tests_run=0
+
+    print_test_banner "CANN Skills Test Suite v0.1" "
+Repository: $SKILLS_DIR
+Test time: $(date '+%Y-%m-%d %H:%M:%S')
+Platform: $PLATFORM"
+
+    echo ""
+    echo "Platform versions:"
+    case "$PLATFORM" in
+        claude)
+            echo "  Claude Code: $(get_platform_version claude)"
+            ;;
+        opencode)
+            echo "  OpenCode: $(get_platform_version opencode)"
+            ;;
+        none)
+            echo "  (no CLI - fast tests only)"
+            ;;
+    esac
+    echo ""
+
+    local tests
+    if [[ -n "$CATEGORY" ]]; then
+        tests=$(get_tests_for_category "$CATEGORY")
+    else
+        tests=$(get_tests_for_category "all")
+    fi
+
+    local test_count=$(echo "$tests" | grep -c ':' || echo "0")
+    echo "Tests to run: $test_count"
+    echo ""
+
+    local test_array=()
+    while IFS=':' read -r test_file speed; do
+        [[ -n "$test_file" ]] && test_array+=("$test_file:$speed")
+    done <<< "$tests"
+
+    for test_entry in "${test_array[@]}"; do
+        IFS=':' read -r test_file speed <<< "$test_entry"
+
+        if [[ "$speed" == "slow" ]] && ! $RUN_INTEGRATION && ! $RUN_ALL; then
+            echo "  [SKIP] $test_file (slow test, use --integration)"
+            continue
+        fi
+
+        if [[ "$speed" != "fast" ]] && ($RUN_FAST || [[ "$PLATFORM" == "none" ]]); then
+            echo "  [SKIP] $test_file (requires CLI)"
+            continue
+        fi
+
+        tests_run=$((tests_run + 1))
+        if ! run_test_file "$test_file" "$speed"; then
+            total_failed=$((total_failed + 1))
+        fi
+    done
+
+    print_summary $tests_run
+    return $total_failed
+}
+
+run_specific_test() {
+    local test_name="$SPECIFIC_TEST"
+    local test_path=""
+
+    if [[ "$test_name" != */* ]]; then
+        for dir in unit behavior integration; do
+            if [[ -f "$SCRIPT_DIR/$dir/$test_name" ]]; then
+                test_path="$dir/$test_name"
+                break
+            fi
+        done
+        if [[ -z "$test_path" ]] && [[ -f "$SCRIPT_DIR/$test_name" ]]; then
+            test_path="$test_name"
+        fi
+    else
+        test_path="$test_name"
+    fi
+
+    if [[ -z "$test_path" ]]; then
+        echo "[ERROR] Test not found: $test_name"
+        exit 1
+    fi
+
+    print_test_banner "Single Test: $test_path" "
+Platform: $PLATFORM
+Repository: $SKILLS_DIR
+"
+
+    run_test_file "$test_path" "medium"
+}
+
+print_summary() {
+    local tests_run="${1:-0}"
+    local passed=0
+    local failed=0
+    local skipped=0
+    local total_duration=0
+
+    for result in "${TEST_RESULTS[@]}"; do
+        IFS=':' read -r status file duration _ <<< "$result"
+        case "$status" in
+            pass) ((passed++)) || true ;;
+            fail) ((failed++)) || true ;;
+            skip) ((skipped++)) || true ;;
+        esac
+        total_duration=$((total_duration + duration))
+    done
+
+    echo ""
+    echo "========================================"
+    echo " Test Results Summary"
+    echo "========================================"
+    echo ""
+    echo "  Tests run: $tests_run"
+    echo "  Passed:    $passed"
+    echo "  Failed:    $failed"
+    echo "  Skipped:   $skipped"
+    echo "  Duration:  ${total_duration}s"
+    echo ""
+
+    if $RUN_FAST; then
+        echo "Note: Only fast tests were run (--fast flag)."
+        echo ""
+    fi
+
+    if ! $RUN_INTEGRATION && ! $RUN_ALL && [ -d "$SCRIPT_DIR/integration" ]; then
+        local integration_count=$(find "$SCRIPT_DIR/integration" -name "test-*.sh" -type f 2>/dev/null | wc -l)
+        if [ "$integration_count" -gt 0 ]; then
+            echo "Note: Integration tests were not run."
+            echo "Use --integration flag to run them."
+            echo ""
+        fi
+    fi
+
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        output_json "$passed" "$failed" "$skipped" "$total_duration"
+    fi
+
+    if [[ $failed -gt 0 ]]; then
+        echo "STATUS: FAILED"
+        return 1
+    else
+        echo "STATUS: PASSED"
+        return 0
+    fi
+}
+
+output_json() {
+    local passed="$1"
+    local failed="$2"
+    local skipped="$3"
+    local duration="$4"
+
+    local test_json="["
+    local first=true
+    for result in "${TEST_RESULTS[@]}"; do
+        IFS=':' read -r status file duration _ <<< "$result"
+        if $first; then
+            first=false
+        else
+            test_json+=","
+        fi
+        test_json+="{"\"name\"": "\"$file\"", "\"status\"": "\"$status\"", "\"duration\"": $duration}"
+    done
+    test_json+="]"
+
+    cat <<EOF
+{
+  "status": "$([ "$failed" -gt 0 ] && echo "failed" || echo "passed")",
+  "passed": $passed,
+  "failed": $failed,
+  "skipped": $skipped,
+  "duration": $duration,
+  "timestamp": "$(date -Iseconds)",
+  "platform": "$PLATFORM",
+  "tests": $test_json
+}
+EOF
+}
+
+# =============================================================================
+# Main
+# =============================================================================
+
+main() {
+    parse_args "$@"
+    init_test_tracking
+
+    case "$PLATFORM" in
+        claude)
+            if ! is_platform_available "claude"; then
+                echo "[ERROR] Claude Code CLI not found"
+                exit 1
+            fi
+            ;;
+        opencode)
+            if ! is_platform_available "opencode"; then
+                echo "[ERROR] OpenCode CLI not found"
+                exit 1
+            fi
+            ;;
+    esac
+
+    local exit_code=0
+
+    if [[ -n "$SPECIFIC_TEST" ]]; then
+        run_specific_test || exit_code=$?
+    else
+        run_all_tests || exit_code=$?
+    fi
+
+    exit $exit_code
+}
+
+main "$@"
