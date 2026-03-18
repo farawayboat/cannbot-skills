@@ -14,74 +14,87 @@
 #include "tiling_case_executor.h"
 #include "add_example_tiling_data.h"
 
+namespace AddExampleUT {
 using namespace std;
 using namespace ge;
+using namespace gert;
+static const std::string OP_NAME = "AddExample";
+struct AddExampleTestParam {
+    std::string caseName;
+    std::initializer_list<int64_t> x1Shape;
+    ge::DataType x1Dtype;
+    ge::Format x1Format;
+    std::initializer_list<int64_t> x2Shape;
+    ge::DataType x2Dtype;
+    ge::Format x2Format;
+    std::initializer_list<int64_t> yShape;
+    ge::DataType yDtype;
+    ge::Format yFormat;
+    std::string socVersion;
+    ge::graphStatus status;
+    uint64_t expectTilingKey;
+    std::string expectTilingData;
+    std::vector<size_t> expectWorkspaces;
+    uint64_t maxAIVNum;
+    uint64_t ubSize;
+    uint64_t tilingDataMaxSize;
+};
 
-class AddExampleTiling : public testing::Test {
+static AddExampleTestParam testCases[] = {
+    {"add_example_0", {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, "Ascend910B", ge::GRAPH_SUCCESS, 256UL, "2048 32 10912 ", {0}, 64, 262144, 4096},
+    {"add_example_1", {32, 4, 4, 4}, ge::DT_INT32, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_INT32, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_INT32, ge::FORMAT_ND, "Ascend910B", ge::GRAPH_SUCCESS, 259UL, "2048 32 10912 ", {0}, 64, 262144, 4096},
+};
+
+class AddExampleTilingTest : public testing::TestWithParam<AddExampleTestParam> {
 protected:
     static void SetUpTestCase()
     {
-        std::cout << "AddExampleTiling SetUp" << std::endl;
+        std::cout << "AddExampleTilingTest SetUp." << std::endl;
     }
 
     static void TearDownTestCase()
     {
-        std::cout << "AddExampleTiling TearDown" << std::endl;
+        std::cout << "AddExampleTilingTest TearDown." << std::endl;
     }
 };
 
-std::map<std::string, std::string> soc_version_infos = {{"Short_SoC_version", "Ascend910B"}};
+struct AddExampleCompileInfo {
+} compileInfo;
 
-TEST_F(AddExampleTiling, add_example_0)
+static void TestOneParamCase(const AddExampleTestParam &param)
 {
-    struct AddExampleCompileInfo {
-    } compileInfo;
+    std::cout << "[TEST_CASE] " << param.caseName << std::endl;
+    gert::StorageShape x1Shape = {param.x1Shape, param.x1Shape};
+    gert::StorageShape x2Shape = {param.x2Shape, param.x2Shape};
+    gert::StorageShape yShape = {param.yShape, param.yShape};
+    std::vector<gert::TilingContextPara::TensorDescription> inputTensorDesc_(
+        {{x1Shape, param.x1Dtype, param.x1Format},
+         {x2Shape, param.x2Dtype, param.x2Format}});
+    std::vector<gert::TilingContextPara::TensorDescription> outputTensorDesc_(
+        {{yShape, param.yDtype, param.yFormat}});
+    std::vector<gert::TilingContextPara::OpAttr> attrs_;
     gert::TilingContextPara tilingContextPara(
-        "AddExample",
-        {
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_FLOAT, ge::FORMAT_ND}, // input tensor1
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_FLOAT, ge::FORMAT_ND}, // input tensor2
-        },
-        {
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_FLOAT, ge::FORMAT_ND}, // output tensor
-        },
-        {
-            /* attrs */
-        },
+        OP_NAME,
+        inputTensorDesc_,
+        outputTensorDesc_,
+        attrs_,
         &compileInfo,
-        64,     // number of cores obtained in the tiling phase
-        262144, // the ubsize obtained in the tiling phase, but the actual obtained value is 256 bytes less than the
-                // specified value
-        4096);  // specifies the maximum size of the tiling data in the tiling phase
-    // TilingKey 由 ASCENDC_TPL_SEL_PARAM 自动编码
-    // DT_FLOAT=0, BUFFER_MODE=0 → TilingKey=256
-    uint64_t expectTilingKey = 256;
-    string expectTilingData = "2048 32 10912 ";
-    std::vector<size_t> expectWorkspaces = {0};
-    ExecuteTestCase(tilingContextPara, ge::GRAPH_SUCCESS, expectTilingKey, expectTilingData, expectWorkspaces);
+        param.maxAIVNum,
+        param.ubSize,
+        param.tilingDataMaxSize);
+    ExecuteTestCase(tilingContextPara, param.status, param.expectTilingKey,
+                    param.expectTilingData, param.expectWorkspaces);
 }
 
-TEST_F(AddExampleTiling, add_example_1)
+TEST_P(AddExampleTilingTest, tiling_test)
 {
-    struct AddExampleCompileInfo {
-    } compileInfo;
-    gert::TilingContextPara tilingContextPara(
-        "AddExample",
-        {
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_INT32, ge::FORMAT_ND}, // input tensor1
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_INT32, ge::FORMAT_ND}, // input tensor2
-        },
-        {
-            {{{32, 4, 4, 4}, {32, 4, 4, 4}}, ge::DT_INT32, ge::FORMAT_ND}, // output tensor
-        },
-        {
-            /* attrs */
-        },
-        &compileInfo);
-    // TilingKey 由 ASCENDC_TPL_SEL_PARAM 自动编码
-    // DT_INT32=3, BUFFER_MODE=0 → TilingKey=259
-    uint64_t expectTilingKey = 259;
-    string expectTilingData = "2048 32 10912 ";
-    std::vector<size_t> expectWorkspaces = {0};
-    ExecuteTestCase(tilingContextPara, ge::GRAPH_SUCCESS, expectTilingKey, expectTilingData, expectWorkspaces);
+    const AddExampleTestParam &param = GetParam();
+    TestOneParamCase(param);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AddExampleTilingTests,
+    AddExampleTilingTest,
+    testing::ValuesIn(testCases));
+
 }
