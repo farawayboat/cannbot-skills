@@ -115,6 +115,12 @@ list_tests() {
     done
     echo ""
     
+    echo "L1 Unit Tests - Teams:"
+    for f in "$SCRIPT_DIR"/unit/teams/test-*.sh; do
+        [ -f "$f" ] && echo "  unit/teams/$(basename "$f")"
+    done
+    echo ""
+    
     echo "L2 Behavior Tests - Skills:"
     for f in "$SCRIPT_DIR"/behavior/skills/test-*.sh; do
         [ -f "$f" ] && echo "  behavior/skills/$(basename "$f")"
@@ -260,6 +266,8 @@ get_tests_for_category() {
             echo "unit/skills/test-content.sh:fast"
             echo "unit/agents/test-structure.sh:fast"
             echo "unit/agents/test-content.sh:fast"
+            echo "unit/teams/test-structure.sh:fast"
+            echo "unit/teams/test-content.sh:fast"
             ;;
         behavior)
             echo "behavior/skills/test-trigger-correctness.sh:medium"

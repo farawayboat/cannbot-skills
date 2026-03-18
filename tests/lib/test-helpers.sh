@@ -80,6 +80,10 @@ print_warn() {
     echo -e "  ${YELLOW}[WARN]${NC} $*"
 }
 
+print_error() {
+    echo -e "  ${RED}[ERROR]${NC} $*"
+}
+
 print_section_header() {
     local name="$1"
     echo ""
@@ -592,6 +596,11 @@ get_all_agents() {
     find "$SKILLS_DIR/agents" -maxdepth 2 -name "AGENT.md" -exec dirname {} \; 2>/dev/null | xargs -I{} basename {} | sort
 }
 
+# Get list of all teams
+get_all_teams() {
+    find "$SKILLS_DIR/teams" -maxdepth 2 -name "AGENTS.md" -exec dirname {} \; 2>/dev/null | xargs -I{} basename {} | sort
+}
+
 # =============================================================================
 # Structure & Content Validation Functions (Auto-scan)
 # =============================================================================
@@ -666,7 +675,7 @@ validate_skill_structure() {
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
         print_fail "$skill_name: ${#errors[@]} error(s)"
-        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for err in "${errors[@]}"; do print_error "$err"; done
         return 1
     else
         print_pass "$skill_name: Structure valid"
@@ -708,7 +717,7 @@ validate_skill_content() {
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
         print_fail "$skill_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
-        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for err in "${errors[@]}"; do print_error "$err"; done
         for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $skill_name: $warn"; done
         return 1
     elif [ ${#warnings[@]} -gt 0 ]; then
@@ -787,7 +796,7 @@ validate_agent_structure() {
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
         print_fail "$agent_name: ${#errors[@]} error(s)"
-        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for err in "${errors[@]}"; do print_error "$err"; done
         return 1
     else
         print_pass "$agent_name: Structure valid"
@@ -833,7 +842,7 @@ validate_agent_content() {
     # Output
     if [ ${#errors[@]} -gt 0 ]; then
         print_fail "$agent_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
-        for err in "${errors[@]}"; do echo "    [ERROR] $err"; done
+        for err in "${errors[@]}"; do print_error "$err"; done
         for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $agent_name: $warn"; done
         return 1
     elif [ ${#warnings[@]} -gt 0 ]; then
@@ -842,6 +851,170 @@ validate_agent_content() {
         return 0
     else
         print_pass "$agent_name: Content valid"
+        return 0
+    fi
+}
+
+# =============================================================================
+# Team Structure & Content Validation Functions
+# =============================================================================
+
+# Team description keywords (trigger keywords)
+TEAM_KEYWORDS="团队|Team|协同|编排|流程|开发|Agent|多Agent"
+
+# Extract skills list from team YAML front matter
+# Usage: extract_team_skills "/path/to/AGENTS.md"
+# Returns: space-separated list of skill names
+extract_team_skills() {
+    local team_file="$1"
+    local skills=()
+    local in_skills=false
+
+    while IFS= read -r line; do
+        if [[ "$line" == "skills:" ]]; then
+            in_skills=true
+            continue
+        fi
+
+        if $in_skills; then
+            if [[ "$line" =~ ^[[:space:]]+-[[:space:]]+(.+)$ ]]; then
+                skills+=("${BASH_REMATCH[1]}")
+            elif [[ ! "$line" =~ ^[[:space:]] ]] && [[ -n "$line" ]] && [[ "$line" != "---" ]]; then
+                break
+            fi
+        fi
+    done < "$team_file"
+
+    echo "${skills[@]}"
+}
+
+# Validate team STRUCTURE
+# Rules: T-STR-01 to T-STR-07
+# Returns: 0 if valid, 1 if errors found
+validate_team_structure() {
+    local team_file="$1"
+    local team_name=$(basename $(dirname "$team_file"))
+    local errors=()
+
+    # T-STR-01: YAML format
+    if ! head -1 "$team_file" | grep -q "^---$"; then
+        errors+=("T-STR-01: Missing opening ---")
+    fi
+    if ! head -20 "$team_file" | grep -q "^---$"; then
+        errors+=("T-STR-01: Missing closing ---")
+    fi
+
+    # T-STR-02: description field exists
+    if ! grep -q "^description:" "$team_file"; then
+        errors+=("T-STR-02: Missing 'description' field")
+    fi
+
+    # T-STR-03: mode field exists and is "primary"
+    local mode=$(grep "^mode:" "$team_file" | head -1 | cut -d: -f2 | tr -d ' ')
+    if [ -z "$mode" ]; then
+        errors+=("T-STR-03: Missing 'mode' field")
+    elif [ "$mode" != "primary" ]; then
+        errors+=("T-STR-03: Invalid mode '$mode' (must be: primary)")
+    fi
+
+    # T-STR-04: skills field exists
+    if ! grep -q "^skills:" "$team_file"; then
+        errors+=("T-STR-04: Missing 'skills' field")
+    fi
+
+    # T-STR-05: skills dependencies exist
+    local skills=$(extract_team_skills "$team_file")
+    for skill in $skills; do
+        local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
+        if [ ! -f "$skill_file" ]; then
+            errors+=("T-STR-05: Missing skill dependency: $skill")
+        fi
+    done
+
+    # T-STR-06: description length 1-1024 characters
+    local description=$(grep "^description:" "$team_file" | head -1 | sed 's/^description:[[:space:]]*//')
+    if [ -n "$description" ]; then
+        local desc_len=${#description}
+        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
+            errors+=("T-STR-06: description length must be 1-1024 chars (got $desc_len)")
+        fi
+    fi
+
+    # T-STR-07: references directory not empty (if exists)
+    local ref_dir="$(dirname "$team_file")/references"
+    if [ -d "$ref_dir" ]; then
+        local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
+        if [ "$ref_count" -eq 0 ]; then
+            errors+=("T-STR-07: Empty references directory")
+        fi
+    fi
+
+    # Note: T-STR-08 (Link validity) is checked separately in test-structure.sh
+
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$team_name: ${#errors[@]} error(s)"
+        for err in "${errors[@]}"; do print_error "$err"; done
+        return 1
+    else
+        print_pass "$team_name: Structure valid"
+        return 0
+    fi
+}
+
+# Validate team CONTENT
+# Rules: T-CON-01 to T-CON-05
+# Returns: 0 if valid, 1 if errors found
+validate_team_content() {
+    local team_file="$1"
+    local team_name=$(basename $(dirname "$team_file"))
+    local errors=()
+    local warnings=()
+    local infos=()
+
+    # T-CON-01: directory naming format
+    if ! echo "$team_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+        errors+=("T-CON-01: Directory name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$team_name')")
+    fi
+
+    # T-CON-02: description has trigger keywords
+    local description=$(grep "^description:" "$team_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
+    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$TEAM_KEYWORDS"; then
+        errors+=("T-CON-02: Description lacks trigger keywords")
+    fi
+
+    # T-CON-03: core principles section (required)
+    if ! grep -qE "^#+ *(核心原则|Core Principles)" "$team_file"; then
+        errors+=("T-CON-03: Missing core principles section")
+    fi
+
+    # T-CON-04: init.sh exists (optional)
+    local init_script="$(dirname "$team_file")/init.sh"
+    if [ ! -f "$init_script" ]; then
+        infos+=("T-CON-04: No init.sh script found")
+    fi
+
+    # T-CON-05: quickstart.md exists (optional)
+    local quickstart="$(dirname "$team_file")/quickstart.md"
+    if [ ! -f "$quickstart" ]; then
+        infos+=("T-CON-05: No quickstart.md found")
+    fi
+
+    # Output
+    if [ ${#errors[@]} -gt 0 ]; then
+        print_fail "$team_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
+        for err in "${errors[@]}"; do print_error "$err"; done
+        for warn in "${warnings[@]}"; do print_warn "$warn"; done
+        for info in "${infos[@]}"; do print_info "$info"; done
+        return 1
+    elif [ ${#warnings[@]} -gt 0 ]; then
+        print_pass "$team_name: Valid (${#warnings[@]} warning(s))"
+        for warn in "${warnings[@]}"; do print_warn "$warn"; done
+        for info in "${infos[@]}"; do print_info "$info"; done
+        return 0
+    else
+        print_pass "$team_name: Content valid"
+        for info in "${infos[@]}"; do print_info "$info"; done
         return 0
     fi
 }
@@ -1245,10 +1418,14 @@ export -f run_behavior_test
 export -f analyze_premature_actions
 export -f get_all_skills
 export -f get_all_agents
+export -f get_all_teams
 export -f validate_skill_structure
 export -f validate_skill_content
 export -f validate_agent_structure
 export -f validate_agent_content
+export -f extract_team_skills
+export -f validate_team_structure
+export -f validate_team_content
 export -f find_recent_session
 export -f verify_skill_invoked
 export -f verify_agent_dispatched
@@ -1273,6 +1450,7 @@ export -f print_fail
 export -f print_skip
 export -f print_info
 export -f print_warn
+export -f print_error
 export -f print_section_header
 export -f print_status_passed
 export -f print_status_failed

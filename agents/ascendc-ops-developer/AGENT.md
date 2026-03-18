@@ -7,7 +7,7 @@ skills:
   - ascendc-ut-develop
   - ascendc-runtime-debug
   - ascendc-precision-debug
-  - ascendc-perf-analysis
+  - ascendc-performance-analysis
   - ascendc-custom-op-enhance
 permission:
   external_directory: allow
@@ -327,7 +327,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 <details>
 <summary>🔧 性能问题处理</summary>
 
-**启用技能**：`ascendc-perf-analysis`
+**启用技能**：`ascendc-performance-analysis`
 
 **常见问题**：
 - 内存访问模式不合理
@@ -364,7 +364,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 | `ascendc-ut-develop` | 调用 | UT 用例设计与开发 |
 | `ascendc-runtime-debug` | 调用 | 编译和运行时错误调试 |
 | `ascendc-precision-debug` | 调用 | 精度问题调试 |
-| `ascendc-perf-analysis` | 调用 | 性能问题调优 |
+| `ascendc-performance-analysis` | 调用 | 性能问题调优 |
 
 ---
 
