@@ -70,7 +70,8 @@ export type ExtensionToWebviewMessageType =
     | "opencode.filesFound"
     | "opencode.instanceDisposed"
     | "opencode.allInstancesDisposed"
-    | "sessionModeChanged";
+    | "sessionModeChanged"
+    | "claudeCliSkills";
 
 /**
  * Union type of all extension to webview messages
@@ -116,7 +117,8 @@ export type ExtensionToWebviewMessage =
     | OpenCodeFilesFoundMessage
     | OpenCodeInstanceDisposedMessage
     | OpenCodeAllInstancesDisposedMessage
-    | SessionModeChangedMessage;
+    | SessionModeChangedMessage
+    | ClaudeCliSkillsMessage;
 
 /**
  * Base interface for extension to webview messages
@@ -562,11 +564,22 @@ export interface OpenCodeMcpConfigLoadedMessage extends BaseExtensionMessage {
 export interface OpenCodeMcpStatusMessage extends BaseExtensionMessage {
     type: "opencode.mcpStatus";
     /** MCP server status by name */
-    status?: Record<string, {
-        status: "connected" | "disconnected" | "connecting" | "error" | "disabled" | "ready" | "starting" | "failed";
-        error?: string;
-        tools?: string[];
-    }>;
+    status?: Record<
+        string,
+        {
+            status:
+                | "connected"
+                | "disconnected"
+                | "connecting"
+                | "error"
+                | "disabled"
+                | "ready"
+                | "starting"
+                | "failed";
+            error?: string;
+            tools?: string[];
+        }
+    >;
     /** Error message if failed */
     error?: string;
 }
@@ -637,6 +650,17 @@ export interface SessionModeChangedMessage extends BaseExtensionMessage {
     mode: "claude-code" | "opencode";
 }
 
+/**
+ * Claude CLI skills message - response with available skills from Claude CLI
+ */
+export interface ClaudeCliSkillsMessage extends BaseExtensionMessage {
+    type: "claudeCliSkills";
+    /** Skills list */
+    skills: Array<{ name: string; description: string }>;
+    /** Error message if any */
+    error?: string;
+}
+
 // ============================================================================
 // Webview to Extension Messages
 // ============================================================================
@@ -698,7 +722,8 @@ export type WebviewToExtensionMessageType =
     | "switchToCannAssist"
     | "switchToClaudeGui"
     | "switchToOpenCode"
-    | "updateProcessingContext";
+    | "updateProcessingContext"
+    | "fetchClaudeCliSkills";
 
 /**
  * Union type of all webview to extension messages
@@ -754,7 +779,8 @@ export type WebviewToExtensionMessage =
     | SwitchToCannAssistRequest
     | SwitchToClaudeGuiRequest
     | SwitchToOpenCodeRequest
-    | UpdateProcessingContextRequest;
+    | UpdateProcessingContextRequest
+    | FetchClaudeCliSkillsRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -1245,6 +1271,13 @@ export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
     type: "updateProcessingContext";
     /** Whether processing is in progress */
     isProcessing: boolean;
+}
+
+/**
+ * Fetch Claude CLI skills request - gets available skills from Claude CLI
+ */
+export interface FetchClaudeCliSkillsRequest extends BaseWebviewMessage {
+    type: "fetchClaudeCliSkills";
 }
 
 /**

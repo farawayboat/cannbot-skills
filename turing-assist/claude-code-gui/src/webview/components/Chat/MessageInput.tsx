@@ -1,21 +1,17 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
+    AlertTriangle,
+    Brain,
+    FileCode,
+    Paperclip,
     Send,
     Square,
-    Brain,
-    ChevronDown,
-    FileCode,
-    Sparkles,
-    AlertTriangle,
-    Wrench,
-    Paperclip,
-    File,
-    Image,
-    X,
+    Wrench
 } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useFileMention } from "../../hooks/useFileMention";
+import { useSkillList } from "../../hooks/useSkillList";
 import { FileMentionDropdown } from "./FileMentionDropdown";
-import { ModeSwitcher } from "../shared/ModeSwitcher";
+import { SkillDropdown, SkillItem } from "./SkillDropdown";
 
 /** Attachment interface for files and images */
 export interface Attachment {
@@ -112,6 +108,37 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         handleFocus: handleMentionFocus,
         handleBlur: handleMentionBlur,
     } = useFileMention(content, handleInsertText);
+
+    // Skill dropdown state
+    const [isSkillDropdownOpen, setIsSkillDropdownOpen] = useState(false);
+    const [skillSelectedIndex, setSkillSelectedIndex] = useState(0);
+    const { skills, isLoading: isSkillsLoading, refetch: refetchSkills } = useSkillList();
+
+    const handleSelectSkill = useCallback((skill: SkillItem) => {
+        const skillText = `/${skill.name} `;
+        setContent(skillText);
+        setIsSkillDropdownOpen(false);
+        setSkillSelectedIndex(0);
+        setTimeout(() => {
+            if (textareaRef.current) {
+                textareaRef.current.focus();
+                textareaRef.current.setSelectionRange(skillText.length, skillText.length);
+            }
+        }, 0);
+    }, []);
+
+    const handleContentChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        const newContent = e.target.value;
+        setContent(newContent);
+
+        // Check if user typed "/" at the start of input
+        if (newContent === "/") {
+            setIsSkillDropdownOpen(true);
+            setSkillSelectedIndex(0);
+        } else if (!newContent.startsWith("/")) {
+            setIsSkillDropdownOpen(false);
+        }
+    }, []);
 
     const [showModelSelector, setShowModelSelector] = useState(false);
     const [showThinkingSelector, setShowThinkingSelector] = useState(false);
@@ -249,12 +276,21 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                 }
             }
 
+            // If skill dropdown is open, let it handle navigation keys
+            if (isSkillDropdownOpen) {
+                if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    return;
+                }
+            }
+
             if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 handleSubmit();
             }
         },
-        [handleSubmit, isMentionActive],
+        [handleSubmit, isMentionActive, isSkillDropdownOpen],
     );
 
     const handleModelSelect = useCallback(
@@ -501,13 +537,13 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     <textarea
                         ref={textareaRef}
                         value={content}
-                        onChange={(e) => setContent(e.target.value)}
+                        onChange={handleContentChange}
                         onKeyDown={handleKeyDown}
                         onPaste={handlePaste}
                         onFocus={handleMentionFocus}
                         onBlur={handleMentionBlur}
                         disabled={disabled}
-                        placeholder="有什么可以帮助你的？输入@选择项目文件"
+                        placeholder="有什么可以帮助你的？输入@选择项目文件，输入/选择技能"
                         className="w-full bg-transparent border-none !outline-none !focus:ring-0 !focus:outline-none resize-none text-white text-base placeholder-white/30 min-h-[50px] max-h-[200px] leading-relaxed selection:bg-orange-500/30 selection:text-white"
                         rows={1}
                     />
@@ -520,6 +556,17 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     isLoading={isMentionLoading}
                     selectedIndex={mentionSelectedIndex}
                     onSelectedIndexChange={setMentionSelectedIndex}
+                />
+                <SkillDropdown
+                    isOpen={isSkillDropdownOpen}
+                    onClose={() => setIsSkillDropdownOpen(false)}
+                    onSelect={handleSelectSkill}
+                    skills={skills}
+                    isLoading={isSkillsLoading}
+                    selectedIndex={skillSelectedIndex}
+                    onSelectedIndexChange={setSkillSelectedIndex}
+                    query={content.startsWith("/") ? content.slice(1) : ""}
+                    onRefresh={refetchSkills}
                 />
             </div>
 

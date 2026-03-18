@@ -128,7 +128,10 @@
           "type": "string",
           "default": "cann-assist",
           "description": "Currently active GUI type (cann-assist / claude)",
-          "enum": ["cann-assist", "claude"]
+          "enum": [
+            "cann-assist",
+            "claude"
+          ]
         },
         "claudeCodeGui.claude.executable": {
           "type": "string",
@@ -937,7 +940,7 @@
         }
       ]
     },
-"views": {
+    "views": {
       "cann-assist": [
         {
           "type": "webview",
@@ -1049,7 +1052,7 @@
     "@reduxjs/toolkit": "^1.9.3",
     "@types/node-fetch": "^2.6.11",
     "@types/uuid": "^9.0.8",
-    "@vscode/ripgrep": "^1.15.9",
+    "@vscode/ripgrep": "^1.17.1",
     "@vscode/test-electron": "^2.3.9",
     "axios": "^1.2.5",
     "chalk": "^5.3.0",

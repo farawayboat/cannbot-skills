@@ -1,8 +1,11 @@
-import * as fs from "fs/promises";
-import * as path from "path";
-import * as yaml from "js-yaml";
-import * as crypto from "crypto";
 import AdmZip from "adm-zip";
+import * as cp from "child_process";
+import * as crypto from "crypto";
+import * as fs from "fs/promises";
+import * as yaml from "js-yaml";
+import * as path from "path";
+import * as vscode from "vscode";
+import { DEFAULT_WSL_CONFIG } from "../../shared/constants";
 
 export interface SkillMetadata {
     id: string;
@@ -33,6 +36,7 @@ export interface SkillConfig {
     error?: string;
     fileSize?: number;
     uploadedAt?: number;
+    isBuiltIn?: boolean;
 }
 
 export interface SkillContent {
@@ -295,10 +299,13 @@ export class SkillsService {
         try {
             await this.initialize();
             const skills: SkillConfig[] = [];
+            const builtInSkillIds = new Set(Object.keys(BUILT_IN_SKILLS_URLS));
+            console.log("[SkillsService] loadSkills - builtInSkillIds:", Array.from(builtInSkillIds));
 
             const scanDirectory = async (dirPath: string, enabled: boolean): Promise<void> => {
                 try {
                     const entries = await fs.readdir(dirPath, { withFileTypes: true });
+                    console.log(`[SkillsService] scanDirectory ${dirPath} - found ${entries.length} entries`);
 
                     for (const entry of entries) {
                         if (!entry.isDirectory()) continue;
@@ -311,11 +318,14 @@ export class SkillsService {
                             const metadata = await this.parseSkillMarkdown(skillMdPath);
                             metadata.id = entry.name;
                             const stats = await fs.stat(skillPath);
+                            const isBuiltIn = builtInSkillIds.has(entry.name);
+                            console.log(`[SkillsService] Loading skill: ${entry.name}, isBuiltIn: ${isBuiltIn}`);
 
                             skills.push({
                                 metadata,
                                 enabled,
                                 uploadedAt: stats.mtimeMs,
+                                isBuiltIn,
                             });
                         } catch {
                             console.warn(`Invalid skill directory: ${entry.name}`);
@@ -329,7 +339,21 @@ export class SkillsService {
             await scanDirectory(this.skillsDir, true);
             await scanDirectory(this.skillsDisabledDir, false);
 
-            return skills;
+            // Filter out built-in skills that were deleted by user
+            const config = await this.loadBuiltInSkillsConfig();
+            const deletedBuiltInSkillIds = new Set(
+                config.skills
+                    .filter((s) => s.userDeleted)
+                    .map((s) => s.id)
+            );
+            console.log("[SkillsService] Deleted built-in skill IDs:", Array.from(deletedBuiltInSkillIds));
+            
+            const filteredSkills = skills.filter(
+                (skill) => !deletedBuiltInSkillIds.has(skill.metadata.id)
+            );
+
+            console.log("[SkillsService] loadSkills completed - total:", skills.length, "filtered:", filteredSkills.length, "built-in:", filteredSkills.filter(s => s.isBuiltIn).length);
+            return filteredSkills;
         } catch (error) {
             console.error("Failed to load skills:", error);
             return [];
@@ -774,6 +798,309 @@ ${content}`;
 
     getSkillsDir(): string {
         return this.skillsDir;
+    }
+
+    async fetchClaudeCliSkills(): Promise<Array<{ name: string; description: string }>> {
+        console.log("[SkillsService] fetchClaudeCliSkills called");
+        const prompt = `请列出当前所有可用的技能（skills）列表。
+
+要求：
+1. 必须以纯 JSON 数组格式输出，不要包含任何其他文字说明
+2. 每个技能对象必须包含以下字段：
+   - "name": 技能名称（字符串）
+   - "description": 技能描述（字符串）
+3. 输出格式示例：
+[
+  {
+    "name": "技能名称1",
+    "description": "技能描述1"
+  },
+  {
+    "name": "技能名称2",
+    "description": "技能描述2"
+  }
+]
+
+请直接输出 JSON 数组，不要使用 markdown 代码块。`;
+
+        const config = vscode.workspace.getConfiguration("claudeCodeGui");
+        const wslEnabled = config.get<boolean>("wsl.enabled", DEFAULT_WSL_CONFIG.ENABLED);
+        const wslDistro = config.get<string>("wsl.distro", DEFAULT_WSL_CONFIG.DISTRO);
+        const nodePath = config.get<string>("wsl.nodePath", DEFAULT_WSL_CONFIG.NODE_PATH);
+        const claudePath = config.get<string>("wsl.claudePath", DEFAULT_WSL_CONFIG.CLAUDE_PATH);
+
+        console.log("[SkillsService] WSL config:", { wslEnabled, wslDistro, nodePath, claudePath });
+
+        return new Promise((resolve, reject) => {
+            let claudeProcess: cp.ChildProcess;
+            const timeout = 180000; // 180 seconds (3 minutes) timeout for CLI skills fetch
+
+            const args = [
+                "--output-format", "stream-json",
+                "--input-format", "stream-json",
+                "--verbose",
+                "--dangerously-skip-permissions",
+                "--model", "claude-haiku-4-5-20251001",
+            ];
+
+            console.log("[SkillsService] Claude CLI args:", args.join(" "));
+
+            if (wslEnabled) {
+                const wslCommand = `"${nodePath}" --no-warnings --enable-source-maps "${claudePath}" ${args.join(" ")}`;
+                console.log("[SkillsService] WSL command:", wslCommand);
+                claudeProcess = cp.spawn("wsl", ["-d", wslDistro, "bash", "-ic", wslCommand], {
+                    cwd: this.workspaceRoot,
+                    stdio: ["pipe", "pipe", "pipe"],
+                    env: {
+                        ...process.env,
+                        FORCE_COLOR: "0",
+                        NO_COLOR: "1",
+                    },
+                });
+            } else {
+                console.log("[SkillsService] Spawning claude directly (non-WSL)");
+                claudeProcess = cp.spawn("claude", args, {
+                    shell: process.platform === "win32",
+                    cwd: this.workspaceRoot,
+                    stdio: ["pipe", "pipe", "pipe"],
+                    env: {
+                        ...process.env,
+                        FORCE_COLOR: "0",
+                        NO_COLOR: "1",
+                    },
+                });
+            }
+
+            let stdout = "";
+            let stderr = "";
+
+            const timeoutId = setTimeout(() => {
+                console.error("[SkillsService] Claude CLI timeout after", timeout, "ms");
+                claudeProcess.kill();
+                reject(new Error("Claude CLI timeout"));
+            }, timeout);
+
+            if (claudeProcess.stdin) {
+                const userMessage = {
+                    type: "user",
+                    session_id: "",
+                    message: {
+                        role: "user",
+                        content: [{ type: "text", text: prompt }],
+                    },
+                    parent_tool_use_id: null,
+                };
+                const messageStr = JSON.stringify(userMessage) + "\n";
+                console.log("[SkillsService] Sending to stdin:", messageStr.substring(0, 200));
+                claudeProcess.stdin.write(messageStr);
+                claudeProcess.stdin.end();
+            } else {
+                console.error("[SkillsService] stdin is not available!");
+            }
+
+            if (claudeProcess.stdout) {
+                claudeProcess.stdout.on("data", (data: Buffer) => {
+                    const chunk = data.toString();
+                    console.log("[SkillsService] stdout chunk:", chunk.substring(0, 200));
+                    stdout += chunk;
+                });
+            } else {
+                console.error("[SkillsService] stdout is not available!");
+            }
+
+            if (claudeProcess.stderr) {
+                claudeProcess.stderr.on("data", (data: Buffer) => {
+                    const chunk = data.toString();
+                    console.log("[SkillsService] stderr chunk:", chunk.substring(0, 200));
+                    stderr += chunk;
+                });
+            } else {
+                console.error("[SkillsService] stderr is not available!");
+            }
+
+            claudeProcess.on("close", (code: number) => {
+                console.log("[SkillsService] Process closed with code:", code);
+                console.log("[SkillsService] Total stdout length:", stdout.length);
+                console.log("[SkillsService] Total stderr length:", stderr.length);
+                clearTimeout(timeoutId);
+                
+                if (code !== 0 && stderr) {
+                    console.error("[SkillsService] Claude CLI error:", stderr);
+                    reject(new Error(`Claude CLI error: ${stderr}`));
+                    return;
+                }
+
+                try {
+                    // Parse stream-json format - each line is a JSON object
+                    // But result content may span multiple lines, so we need to handle it carefully
+                    const lines = stdout.split('\n');
+                    console.log("[SkillsService] Total lines from stdout:", lines.length);
+                    
+                    // Find the result line with type: "result"
+                    let resultContent: string | null = null;
+                    let resultLineIndex = -1;
+                    
+                    for (let i = 0; i < lines.length; i++) {
+                        const line = lines[i].trim();
+                        if (!line) continue;
+                        
+                        try {
+                            const parsed = JSON.parse(line);
+                            if (parsed.type === "result" && parsed.result !== undefined) {
+                                resultContent = parsed.result;
+                                resultLineIndex = i;
+                                console.log("[SkillsService] Found result line at index", i, "with content length:", parsed.result.length);
+                                break;
+                            }
+                        } catch {
+                            // Skip invalid JSON lines - these might be continuation of previous result
+                        }
+                    }
+
+                    if (!resultContent) {
+                        console.warn("[SkillsService] No result line found in Claude CLI output");
+                        console.warn("[SkillsService] Raw output preview:", stdout.substring(0, 1000));
+                        resolve([]);
+                        return;
+                    }
+
+                    // The result content might contain newlines that were split across lines
+                    // We need to reconstruct it if it was split
+                    if (resultLineIndex >= 0) {
+                        // Check if result content ends with unclosed markdown or JSON
+                        let openBrackets = 0;
+                        let inString = false;
+                        let escapeNext = false;
+                        
+                        for (const char of resultContent) {
+                            if (escapeNext) {
+                                escapeNext = false;
+                                continue;
+                            }
+                            if (char === '\\') {
+                                escapeNext = true;
+                                continue;
+                            }
+                            if (char === '"' && !inString) {
+                                inString = true;
+                            } else if (char === '"' && inString) {
+                                inString = false;
+                            } else if (!inString) {
+                                if (char === '[' || char === '{') openBrackets++;
+                                if (char === ']' || char === '}') openBrackets--;
+                            }
+                        }
+                        
+                        // If brackets are not balanced, try to find more content in subsequent lines
+                        if (openBrackets !== 0 && resultLineIndex < lines.length - 1) {
+                            console.log("[SkillsService] Result content seems incomplete, searching for continuation...");
+                            for (let i = resultLineIndex + 1; i < lines.length && openBrackets !== 0; i++) {
+                                const line = lines[i].trim();
+                                if (!line) continue;
+                                
+                                // Check if this line starts a new JSON object (not continuation)
+                                if (line.startsWith('{"type":')) {
+                                    break;
+                                }
+                                
+                                resultContent += '\n' + line;
+                                
+                                // Recalculate brackets
+                                openBrackets = 0;
+                                inString = false;
+                                escapeNext = false;
+                                for (const char of resultContent) {
+                                    if (escapeNext) {
+                                        escapeNext = false;
+                                        continue;
+                                    }
+                                    if (char === '\\') {
+                                        escapeNext = true;
+                                        continue;
+                                    }
+                                    if (char === '"' && !inString) {
+                                        inString = true;
+                                    } else if (char === '"' && inString) {
+                                        inString = false;
+                                    } else if (!inString) {
+                                        if (char === '[' || char === '{') openBrackets++;
+                                        if (char === ']' || char === '}') openBrackets--;
+                                    }
+                                }
+                            }
+                            console.log("[SkillsService] Reconstructed result content, new length:", resultContent.length);
+                        }
+                    }
+
+                    console.log("[SkillsService] Result content preview:", resultContent.substring(0, 500));
+
+                    // Extract JSON array from the result content (markdown code block or raw JSON)
+                    let jsonStr: string | null = null;
+                    
+                    // Try to find JSON array in markdown code block (```json or ```javascript)
+                    const jsonBlockMatch = resultContent.match(/```(?:json|javascript)?\s*([\s\S]*?)```/);
+                    if (jsonBlockMatch) {
+                        jsonStr = jsonBlockMatch[1].trim();
+                        console.log("[SkillsService] Found JSON in markdown code block");
+                    } else {
+                        // Try to find raw JSON array (from start of array to end)
+                        const arrayMatch = resultContent.match(/(\[[\s\S]*\])/);
+                        if (arrayMatch) {
+                            jsonStr = arrayMatch[1].trim();
+                            console.log("[SkillsService] Found raw JSON array");
+                        }
+                    }
+                    
+                    if (!jsonStr) {
+                        console.warn("[SkillsService] No JSON array found in result content");
+                        console.warn("[SkillsService] Full result content:", resultContent);
+                        resolve([]);
+                        return;
+                    }
+
+                    console.log("[SkillsService] JSON string preview:", jsonStr.substring(0, 500));
+
+                    let rawSkills: any[];
+                    try {
+                        rawSkills = JSON.parse(jsonStr);
+                    } catch (e) {
+                        console.error("[SkillsService] Failed to parse JSON:", e);
+                        console.error("[SkillsService] JSON string:", jsonStr);
+                        resolve([]);
+                        return;
+                    }
+                    
+                    if (!Array.isArray(rawSkills)) {
+                        console.warn("[SkillsService] Parsed result is not an array:", typeof rawSkills);
+                        resolve([]);
+                        return;
+                    }
+                    
+                    const skills = rawSkills
+                        .map((s: any) => {
+                            // Support both Chinese and English field names
+                            const name = s["技能名称"] || s["name"] || s["Name"] || "";
+                            const description = s["技能描述"] || s["description"] || s["Description"] || "";
+                            return { name, description };
+                        })
+                        .filter((s: { name: string; description: string }) => s.name);
+
+                    console.log("[SkillsService] Fetched skills from Claude CLI:", skills.length);
+                    console.log("[SkillsService] Skills:", skills.map((s: any) => s.name).join(", "));
+                    resolve(skills);
+                } catch (parseError) {
+                    console.error("[SkillsService] Failed to parse Claude CLI output:", parseError);
+                    console.error("[SkillsService] Raw output preview:", stdout.substring(0, 2000));
+                    reject(new Error("Failed to parse Claude CLI response"));
+                }
+            });
+
+            claudeProcess.on("error", (error: Error) => {
+                clearTimeout(timeoutId);
+                console.error("[SkillsService] Failed to spawn Claude CLI:", error);
+                reject(error);
+            });
+        });
     }
 
     // Note: No resources to dispose for this service

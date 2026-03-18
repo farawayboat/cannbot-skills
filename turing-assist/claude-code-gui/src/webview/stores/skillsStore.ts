@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 
 export type SkillStatus = "loaded" | "error";
 
@@ -20,6 +20,7 @@ export interface SkillConfig {
     error?: string;
     fileSize?: number;
     uploadedAt?: number;
+    isBuiltIn?: boolean;
 }
 
 export interface SkillsState {
@@ -70,9 +71,14 @@ export const useSkillsStore = create<SkillsStore>()(
                     );
                     if (existingIndex >= 0) {
                         const updatedSkills = [...state.skills];
+                        const existingSkill = state.skills[existingIndex];
+                        // Only preserve uploadedAt from existing skill
+                        // isBuiltIn should come from the new skill data (extension is source of truth)
                         updatedSkills[existingIndex] = {
                             ...skill,
-                            uploadedAt: skill.uploadedAt ?? state.skills[existingIndex].uploadedAt,
+                            uploadedAt: skill.uploadedAt ?? existingSkill.uploadedAt,
+                            // Explicitly use isBuiltIn from new skill if defined, otherwise keep existing
+                            isBuiltIn: skill.isBuiltIn !== undefined ? skill.isBuiltIn : existingSkill.isBuiltIn,
                         };
                         return { skills: updatedSkills };
                     }

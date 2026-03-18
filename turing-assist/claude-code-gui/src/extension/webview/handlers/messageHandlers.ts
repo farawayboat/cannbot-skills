@@ -615,6 +615,30 @@ const handleResetBuiltInSkills = async (
     }
 };
 
+const handleFetchClaudeCliSkills = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[MessageHandler] handleFetchClaudeCliSkills called");
+    try {
+        console.log("[MessageHandler] Calling skillsService.fetchClaudeCliSkills()...");
+        const skills = await context.skillsService.fetchClaudeCliSkills();
+        console.log("[MessageHandler] fetchClaudeCliSkills returned:", skills.length, "skills");
+        context.postMessage({
+            type: "claudeCliSkills",
+            skills,
+        });
+        console.log("[MessageHandler] Sent claudeCliSkills message to webview");
+    } catch (error) {
+        console.error("[MessageHandler] Failed to fetch Claude CLI skills:", error);
+        context.postMessage({
+            type: "claudeCliSkills",
+            skills: [],
+            error: error instanceof Error ? error.message : "Failed to fetch skills from Claude CLI",
+        });
+    }
+};
+
 // ============================================================================
 // Utility Handlers
 // ============================================================================
@@ -1065,6 +1089,7 @@ export const messageHandlers: MessageHandlerMap = {
     getSkillContent: handleGetSkillContent,
     updateSkill: handleUpdateSkill,
     resetBuiltInSkills: handleResetBuiltInSkills,
+    fetchClaudeCliSkills: handleFetchClaudeCliSkills,
 
     // Utility handlers
     copyToClipboard: handleCopyToClipboard,
