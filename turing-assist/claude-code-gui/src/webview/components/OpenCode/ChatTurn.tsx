@@ -16,6 +16,7 @@ import { DiffPart } from "./parts/DiffPart";
 import { FilePart } from "./parts/FilePart";
 import { ImagePart } from "./parts/ImagePart";
 import { ReasoningPart } from "./parts/ReasoningPart";
+import { SkillPart } from "./parts/SkillPart";
 import { TextPart } from "./parts/TextPart";
 import { ToolPart } from "./parts/ToolPart";
 
@@ -140,7 +141,7 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
     const isCompleted = !isUser && !isSystem && (message.status === 'completed' || message.status === 'stopped');
 
     // 检查AI消息是否有可显示的内容
-    // 只有当有 TEXT, REASONING, TOOL, FILE, IMAGE, DIFF 类型的内容时才显示
+    // 只有当有 TEXT, REASONING, TOOL, SKILL, FILE, IMAGE, DIFF 类型的内容时才显示
     // 注意：空数组 [] 或 parts 为 undefined/null 时，hasVisibleContent 为 false
     const hasVisibleContent = (() => {
         // 如果 parts 不是数组或为空，返回 false
@@ -158,6 +159,7 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                 p.type === OpenCodePartType.TEXT ||
                 p.type === OpenCodePartType.REASONING ||
                 p.type === OpenCodePartType.TOOL ||
+                p.type === OpenCodePartType.SKILL ||
                 p.type === OpenCodePartType.FILE ||
                 p.type === OpenCodePartType.IMAGE ||
                 p.type === OpenCodePartType.DIFF
@@ -345,6 +347,14 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                                             key={part.id || `tool-${index}`}
                                             part={part as any}
                                             onAnswerQuestion={onAnswerQuestion}
+                                            messageStatus={message.status}
+                                        />
+                                    );
+                                case OpenCodePartType.SKILL:
+                                    return (
+                                        <SkillPart
+                                            key={part.id || `skill-${index}`}
+                                            part={part as any}
                                             messageStatus={message.status}
                                         />
                                     );

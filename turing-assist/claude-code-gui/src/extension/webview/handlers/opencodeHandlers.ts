@@ -7,8 +7,8 @@
  */
 
 import * as vscode from "vscode";
-import type { MessageHandlerContext, WebviewMessage } from "./types";
 import type { OpenCodeConfig } from "../../services/OpenCodeConfigService";
+import type { MessageHandlerContext, WebviewMessage } from "./types";
 
 // ============================================================================
 // Helper Functions
@@ -979,7 +979,7 @@ const handleOpenCodeGetSkills = async (
 };
 
 /**
- * 处理从路径加载 skill
+ * 处理加载 skill
  */
 const handleOpenCodeLoadSkillFromPath = async (
     message: WebviewMessage,
@@ -987,7 +987,7 @@ const handleOpenCodeLoadSkillFromPath = async (
 ): Promise<void> => {
     const { skillPath } = message as unknown as { skillPath: string };
 
-    console.log("[OpenCodeHandler] 从路径加载 skill:", skillPath);
+    console.log("[OpenCodeHandler] 加载 skill:", skillPath);
 
     try {
         ensureCwd(context);
@@ -1088,6 +1088,63 @@ const handleOpenCodePickSkillZip = async (
             type: "opencode.skillPathPicked",
             path: null,
             error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理删除 skill
+ */
+const handleOpenCodeDeleteSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { skillName } = message as unknown as { skillName: string };
+
+    console.log("[OpenCodeHandler] 删除 skill:", skillName);
+
+    try {
+        ensureCwd(context);
+        const result = await context.openCodeService.deleteSkill(skillName);
+        context.postMessage({
+            type: "opencode.skillDeleted",
+            skillName,
+            ...result,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "opencode.skillDeleted",
+            skillName,
+            success: false,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理扫描目录批量加载 skills
+ */
+const handleOpenCodeScanSkillsDirectory = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { parentPath } = message as unknown as { parentPath: string };
+
+    console.log("[OpenCodeHandler] 扫描目录批量加载 skills:", parentPath);
+
+    try {
+        ensureCwd(context);
+        const result = await context.openCodeService.scanAndLoadSkills(parentPath);
+        context.postMessage({
+            type: "opencode.skillsScanned",
+            ...result,
+        });
+    } catch (error) {
+        context.postMessage({
+            type: "opencode.skillsScanned",
+            success: false,
+            loadedSkills: [],
+            errors: [error instanceof Error ? error.message : String(error)],
         });
     }
 };
@@ -1776,6 +1833,8 @@ export const opencodeMessageHandlers = {
     "opencode.loadSkillFromPath": handleOpenCodeLoadSkillFromPath,
     "opencode.pickSkillFolder": handleOpenCodePickSkillFolder,
     "opencode.pickSkillZip": handleOpenCodePickSkillZip,
+    "opencode.deleteSkill": handleOpenCodeDeleteSkill,
+    "opencode.scanSkillsDirectory": handleOpenCodeScanSkillsDirectory,
     "opencode.findFiles": handleOpenCodeFindFiles,
     "opencode.compactSession": handleOpenCodeCompactSession,
     "opencode.undoSession": handleOpenCodeUndoSession,

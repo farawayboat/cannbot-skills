@@ -50,6 +50,10 @@ export interface Skill {
     description: string;
     /** skills位置（文件路径） */
     location?: string;
+    /** 是否为符号链接 */
+    isSymlink?: boolean;
+    /** 符号链接目标路径 */
+    symlinkTarget?: string;
 }
 
 /**

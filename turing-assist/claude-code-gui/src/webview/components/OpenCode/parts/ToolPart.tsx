@@ -9,6 +9,7 @@
 
 import {
 	AlertTriangle,
+	BookOpen,
 	CheckCircle,
 	CheckSquare,
 	Code,
@@ -142,6 +143,27 @@ function extractFromRaw(state: ToolPartType["state"], ...fields: string[]): stri
 	return undefined;
 }
 
+/** 内置 slash command 列表（这些不是 skill） */
+const BUILT_IN_SLASH_COMMANDS = new Set([
+	"undo",
+	"redo",
+	"compact",
+	"fork",
+	"skills",
+	"clear",
+	"help",
+	"init",
+	"review"
+])
+
+/**
+ * 检查是否是 MCP 工具
+ * MCP 工具通常以 mcp__ 开头
+ */
+function isMcpTool(tool: string): boolean {
+	return tool.startsWith("mcp__") || tool.startsWith("mcp_")
+}
+
 /** 获取工具信息 */
 function getToolInfo(tool: string): { icon: typeof Wrench; title: string } {
 	switch (tool) {
@@ -172,6 +194,14 @@ function getToolInfo(tool: string): { icon: typeof Wrench; title: string } {
 		case "question":
 			return { icon: MessageCircleQuestion, title: "Question" };
 		default:
+			// 排除 MCP 工具
+			if (isMcpTool(tool)) {
+				return { icon: Wrench, title: tool };
+			}
+			// 反向检测：以 / 开头，但不是内置 slash command，则是 skill
+			if (tool.startsWith("/") && !BUILT_IN_SLASH_COMMANDS.has(tool.slice(1))) {
+				return { icon: BookOpen, title: tool.slice(1) };
+			}
 			return { icon: Wrench, title: tool };
 	}
 }

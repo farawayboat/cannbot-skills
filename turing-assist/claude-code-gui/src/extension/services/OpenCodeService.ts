@@ -1447,12 +1447,20 @@ export class OpenCodeService extends EventEmitter {
             name: string;
             description: string;
             location?: string;
+            isSymlink?: boolean;
+            symlinkTarget?: string;
         }>
     > {
         const fs = await import("fs/promises");
         const path = await import("path");
 
-        const allSkills: Map<string, { name: string; description: string; location?: string }> = new Map();
+        const allSkills: Map<string, {
+            name: string;
+            description: string;
+            location?: string;
+            isSymlink?: boolean;
+            symlinkTarget?: string;
+        }> = new Map();
 
         // 1. 从 OpenCode 服务器获取 skills
         if (this._client) {
@@ -1488,25 +1496,21 @@ export class OpenCodeService extends EventEmitter {
                         await fs.access(skillMdPath);
                         // 如果 SKILL.md 存在，这是一个有效的 skill
                         if (!allSkills.has(skillName)) {
-                            // 尝试从 SKILL.md 读取描述
-                            let description = "";
-                            try {
-                                const content = await fs.readFile(skillMdPath, "utf-8");
-                                // 尝试提取第一行作为描述（通常是标题）
-                                const firstLine = content.split("\n")[0];
-                                if (firstLine && firstLine.startsWith("#")) {
-                                    description = firstLine.replace(/^#+\s*/, "").trim();
-                                }
-                            } catch {
-                                // 忽略读取错误
-                            }
+                            // 解析 SKILL.md 获取元数据
+                            const metadata = await this._parseSkillMarkdown(skillMdPath, skillName);
+
+                            // 检测符号链接
+                            const symlinkInfo = await this._getSymlinkInfo(skillDir);
 
                             allSkills.set(skillName, {
-                                name: skillName,
-                                description,
+                                name: metadata.name,
+                                description: metadata.description || "",
                                 location: skillDir,
+                                isSymlink: symlinkInfo.isSymlink,
+                                symlinkTarget: symlinkInfo.target,
                             });
-                            console.log("[OpenCodeService] 从本地发现 skill:", skillName);
+                            console.log("[OpenCodeService] 从本地发现 skill:", skillName,
+                                symlinkInfo.isSymlink ? `-> ${symlinkInfo.target}` : "");
                         }
                     } catch {
                         // SKILL.md 不存在，跳过
@@ -1519,6 +1523,77 @@ export class OpenCodeService extends EventEmitter {
         }
 
         return Array.from(allSkills.values());
+    }
+
+    /**
+     * 解析 SKILL.md 文件，提取 frontmatter 元数据
+     */
+    private async _parseSkillMarkdown(
+        filePath: string,
+        defaultName: string
+    ): Promise<{ name: string; description?: string }> {
+        const fs = await import("fs/promises");
+        const yaml = await import("js-yaml");
+
+        try {
+            const content = await fs.readFile(filePath, "utf-8");
+            const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+
+            let metadata: { name: string; description?: string } = {
+                name: defaultName,
+            };
+
+            if (frontmatterMatch) {
+                try {
+                    const yamlContent = yaml.load(frontmatterMatch[1]) as Record<string, unknown>;
+                    metadata = {
+                        name: typeof yamlContent.name === "string" ? yamlContent.name : defaultName,
+                        description: typeof yamlContent.description === "string"
+                            ? yamlContent.description
+                            : undefined,
+                    };
+                } catch (error) {
+                    console.warn("[OpenCodeService] 解析 SKILL.md frontmatter 失败:", error);
+                }
+            }
+
+            // 如果没有描述，尝试从内容中提取第一段
+            if (!metadata.description) {
+                const contentWithoutFrontmatter = content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
+                const firstParagraph = contentWithoutFrontmatter.split(/\r?\n\r?\n/)[0];
+                if (firstParagraph && firstParagraph.trim()) {
+                    // 移除 markdown 标题标记
+                    const cleanText = firstParagraph.trim().replace(/^#+\s*/, "");
+                    metadata.description = cleanText.slice(0, 200) + (cleanText.length > 200 ? "..." : "");
+                }
+            }
+
+            return metadata;
+        } catch (error) {
+            console.warn("[OpenCodeService] 读取 SKILL.md 失败:", error);
+            return { name: defaultName };
+        }
+    }
+
+    /**
+     * 获取目录的符号链接信息
+     */
+    private async _getSymlinkInfo(
+        dirPath: string
+    ): Promise<{ isSymlink: boolean; target?: string }> {
+        const fs = await import("fs/promises");
+
+        try {
+            const stats = await fs.lstat(dirPath);
+            if (stats.isSymbolicLink()) {
+                const target = await fs.readlink(dirPath);
+                return { isSymlink: true, target };
+            }
+        } catch {
+            // 忽略错误
+        }
+
+        return { isSymlink: false };
     }
 
     /**
@@ -1541,7 +1616,7 @@ export class OpenCodeService extends EventEmitter {
                 ? path.join(os.homedir(), skillPath.slice(1))
                 : skillPath;
 
-            console.log("[OpenCodeService] 从路径加载 skill:", expandedPath);
+            console.log("[OpenCodeService] 加载 skill:", expandedPath);
 
             // 2. 验证路径存在
             let stat;
@@ -1569,7 +1644,7 @@ export class OpenCodeService extends EventEmitter {
             }
         } catch (error) {
             const errorMsg = error instanceof Error ? error.message : String(error);
-            console.error("[OpenCodeService] 从路径加载 skill 失败:", errorMsg);
+            console.error("[OpenCodeService] 加载 skill 失败:", errorMsg);
             return {
                 success: false,
                 error: errorMsg,
@@ -1720,6 +1795,213 @@ export class OpenCodeService extends EventEmitter {
             return {
                 success: false,
                 error: `zip 解压失败: ${errorMsg}`,
+            };
+        }
+    }
+
+    /**
+     * 删除指定的 skill
+     * 同时删除本地文件系统和 OpenCode 服务器上的 skill
+     */
+    async deleteSkill(skillName: string): Promise<{
+        success: boolean;
+        error?: string;
+    }> {
+        const fs = await import("fs/promises");
+        const path = await import("path");
+
+        try {
+            const cwd = this._cwd || process.cwd();
+            const skillPath = path.join(cwd, ".claude", "skills", skillName);
+            const disabledPath = path.join(cwd, ".claude", "skills-disabled", skillName);
+
+            let localDeleted = false;
+            let serverDeleted = false;
+            const errors: string[] = [];
+
+            // 1. 删除本地文件系统中的 skill
+            // 检查是否是符号链接
+            let isSymlink = false;
+            try {
+                const stat = await fs.lstat(skillPath);
+                isSymlink = stat.isSymbolicLink();
+            } catch {
+                // 不存在，检查 disabled 路径
+                try {
+                    const stat = await fs.lstat(disabledPath);
+                    isSymlink = stat.isSymbolicLink();
+                } catch {
+                    // 都不存在
+                }
+            }
+
+            // 尝试删除已启用的 skill
+            try {
+                await fs.access(skillPath);
+                if (isSymlink) {
+                    // 符号链接：只删除链接本身，不删除源文件
+                    await fs.unlink(skillPath);
+                    console.log("[OpenCodeService] 已删除符号链接:", skillPath);
+                } else {
+                    await fs.rm(skillPath, { recursive: true, force: true });
+                    console.log("[OpenCodeService] 已删除 skill:", skillPath);
+                }
+                localDeleted = true;
+            } catch {
+                // 不存在，继续
+            }
+
+            // 尝试删除已禁用的 skill
+            try {
+                await fs.access(disabledPath);
+                if (isSymlink) {
+                    await fs.unlink(disabledPath);
+                    console.log("[OpenCodeService] 已删除符号链接:", disabledPath);
+                } else {
+                    await fs.rm(disabledPath, { recursive: true, force: true });
+                    console.log("[OpenCodeService] 已删除 disabled skill:", disabledPath);
+                }
+                localDeleted = true;
+            } catch {
+                // 不存在，继续
+            }
+
+            // 2. 从 OpenCode 服务器删除 skill
+            if (this._client) {
+                try {
+                    // 尝试调用服务器 API 删除 skill
+                    // 注意：SDK 可能没有直接的 deleteSkill 方法，这里尝试使用通用方法
+                    const result = await this._client.app.skills();
+                    const serverSkills = (result.data ?? []) as any[];
+                    const serverSkill = serverSkills.find((s: any) => s.name === skillName);
+
+                    if (serverSkill) {
+                        // 如果服务器上有这个 skill，尝试删除
+                        // 由于 SDK 可能没有删除方法，这里先记录日志
+                        // TODO: 当 SDK 支持删除方法时，调用删除 API
+                        console.log("[OpenCodeService] 服务器上存在 skill:", skillName, "尝试删除");
+
+                        // 尝试使用可能的删除方法
+                        if (typeof (this._client.app as any).deleteSkill === "function") {
+                            await (this._client.app as any).deleteSkill({ name: skillName });
+                            serverDeleted = true;
+                            console.log("[OpenCodeService] 已从服务器删除 skill:", skillName);
+                        } else if (typeof (this._client.app as any).removeSkill === "function") {
+                            await (this._client.app as any).removeSkill({ name: skillName });
+                            serverDeleted = true;
+                            console.log("[OpenCodeService] 已从服务器删除 skill:", skillName);
+                        } else {
+                            // SDK 没有删除方法，标记为跳过
+                            console.log("[OpenCodeService] SDK 不支持删除 skill，跳过服务器删除");
+                        }
+                    } else {
+                        console.log("[OpenCodeService] 服务器上不存在 skill:", skillName);
+                    }
+                } catch (serverError) {
+                    const errorMsg = serverError instanceof Error ? serverError.message : String(serverError);
+                    console.error("[OpenCodeService] 从服务器删除 skill 失败:", errorMsg);
+                    errors.push(`服务器删除失败: ${errorMsg}`);
+                }
+            }
+
+            // 3. 判断结果
+            if (!localDeleted && !serverDeleted) {
+                return { success: false, error: `Skill "${skillName}" 不存在` };
+            }
+
+            if (errors.length > 0) {
+                return { success: true, error: `部分删除成功，但有警告: ${errors.join("; ")}` };
+            }
+
+            return { success: true };
+        } catch (error) {
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            console.error("[OpenCodeService] 删除 skill 失败:", errorMsg);
+            return {
+                success: false,
+                error: errorMsg,
+            };
+        }
+    }
+
+    /**
+     * 扫描父目录并批量加载 skills
+     * 扫描指定目录下的所有子目录，查找包含 SKILL.md 的目录并加载
+     */
+    async scanAndLoadSkills(parentPath: string): Promise<{
+        success: boolean;
+        loadedSkills: string[];
+        errors: string[];
+    }> {
+        const fs = await import("fs/promises");
+        const path = await import("path");
+        const os = await import("os");
+
+        const loadedSkills: string[] = [];
+        const errors: string[] = [];
+
+        try {
+            // 1. 解析路径（支持 ~ 扩展）
+            const expandedPath = parentPath.startsWith("~")
+                ? path.join(os.homedir(), parentPath.slice(1))
+                : parentPath;
+
+            console.log("[OpenCodeService] 扫描目录加载 skills:", expandedPath);
+
+            // 2. 验证路径存在且是目录
+            let stat;
+            try {
+                stat = await fs.stat(expandedPath);
+            } catch {
+                return { success: false, loadedSkills: [], errors: ["路径不存在"] };
+            }
+
+            if (!stat.isDirectory()) {
+                return { success: false, loadedSkills: [], errors: ["路径不是目录"] };
+            }
+
+            // 3. 读取目录内容
+            const entries = await fs.readdir(expandedPath, { withFileTypes: true });
+
+            // 4. 遍历子目录，查找 SKILL.md
+            for (const entry of entries) {
+                if (!entry.isDirectory()) continue;
+
+                const subDirPath = path.join(expandedPath, entry.name);
+                const skillMdPath = path.join(subDirPath, "SKILL.md");
+
+                try {
+                    // 检查 SKILL.md 是否存在
+                    await fs.access(skillMdPath);
+
+                    // 尝试加载这个 skill
+                    const result = await this.loadSkillFromPath(subDirPath);
+                    if (result.success && result.skillName) {
+                        loadedSkills.push(result.skillName);
+                        console.log(`[OpenCodeService] 成功加载 skill: ${result.skillName}`);
+                    } else {
+                        errors.push(`${entry.name}: ${result.error || "加载失败"}`);
+                    }
+                } catch {
+                    // SKILL.md 不存在，跳过
+                    console.log(`[OpenCodeService] 跳过目录 ${entry.name}，没有 SKILL.md`);
+                }
+            }
+
+            console.log(`[OpenCodeService] 批量加载完成: ${loadedSkills.length} 成功, ${errors.length} 失败`);
+
+            return {
+                success: true,
+                loadedSkills,
+                errors,
+            };
+        } catch (error) {
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            console.error("[OpenCodeService] 扫描目录失败:", errorMsg);
+            return {
+                success: false,
+                loadedSkills,
+                errors: [errorMsg],
             };
         }
     }

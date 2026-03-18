@@ -89,6 +89,8 @@ export enum OpenCodePartType {
     REASONING = 'reasoning',
     /** 工具调用 */
     TOOL = 'tool',
+    /** Skill 调用 */
+    SKILL = 'skill',
     /** 文件内容 */
     FILE = 'file',
     /** 图片内容 */
@@ -176,6 +178,23 @@ export interface OpenCodeToolPart extends OpenCodePart {
         preview?: string;
         loaded?: unknown;
     };
+}
+
+/**
+ * Skill 部件
+ */
+export interface OpenCodeSkillPart extends OpenCodePart {
+    type: OpenCodePartType.SKILL;
+    /** Skill 名称（不带斜杠前缀） */
+    skillName: string;
+    /** Skill 参数 */
+    args?: string;
+    /** Skill 状态 */
+    status: 'pending' | 'running' | 'completed' | 'failed';
+    /** Skill 描述 */
+    description?: string;
+    /** Skill 响应内容 */
+    content?: string;
 }
 
 /**

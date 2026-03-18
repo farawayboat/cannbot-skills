@@ -48,6 +48,19 @@ export interface ChatViewProps {
 // Helper Functions
 // ============================================================================
 
+/** 内置 slash command 列表（这些不是 skill） */
+const BUILT_IN_SLASH_COMMANDS = new Set([
+    "undo",
+    "redo",
+    "compact",
+    "fork",
+    "skills",
+    "clear",
+    "help",
+    "init",
+    "review",
+])
+
 /**
  * 提取项目名称
  */
@@ -422,10 +435,40 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     streamingMessage.id,
                     reason ? "stopped" : "completed",
                 );
-                // 如果有错误，状态设为 stopped，否则设为 completed
-                updateMessage(sessionId, streamingMessage.id, {
-                    status: reason ? "stopped" : "completed",
-                });
+
+                // 检查消息中是否有 skill part 需要更新
+                const skillPartIndex = streamingMessage.parts?.findIndex(
+                    (p) => p.type === OpenCodePartType.SKILL,
+                );
+
+                if (skillPartIndex !== undefined && skillPartIndex >= 0) {
+                    // 更新 skill part 的状态
+                    const skillPart = streamingMessage.parts[skillPartIndex] as any;
+                    const updatedSkillPart = {
+                        ...skillPart,
+                        status: reason ? "failed" : "completed",
+                    };
+
+                    // 如果有错误消息，添加到 skill part 的 content
+                    if (reason && errorMessage) {
+                        updatedSkillPart.content = (skillPart.content || "") + `\n\n错误: ${errorMessage}`;
+                    }
+
+                    // 更新 parts
+                    const updatedParts = [...streamingMessage.parts];
+                    updatedParts[skillPartIndex] = updatedSkillPart;
+
+                    updateMessage(sessionId, streamingMessage.id, {
+                        status: reason ? "stopped" : "completed",
+                        parts: updatedParts,
+                    });
+                    console.log("[ChatView] 🔄 skill 状态更新:", updatedSkillPart.status);
+                } else {
+                    // 如果有错误，状态设为 stopped，否则设为 completed
+                    updateMessage(sessionId, streamingMessage.id, {
+                        status: reason ? "stopped" : "completed",
+                    });
+                }
             }
 
             // 停止生成状态
@@ -609,17 +652,50 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 );
 
                 if (tempAssistantMessage) {
-                    // 使用 replaceMessage 替换临时 assistant 消息
-                    console.log("[ChatView] ✅ 替换临时 assistant 消息:", {
-                        from: tempAssistantMessage.id,
-                        to: partData.messageID,
-                        partType: partData.type,
-                        partId: partData.id,
-                    });
+                    // 检查临时消息中是否有 skill part
+                    const existingSkillPartIndex = tempAssistantMessage.parts.findIndex(
+                        (p) => p.type === OpenCodePartType.SKILL,
+                    );
+
+                    let updatedParts: any[];
+                    if (existingSkillPartIndex >= 0) {
+                        // 如果有 skill part，保留它并更新状态，然后添加新的 part
+                        const skillPart = tempAssistantMessage.parts[existingSkillPartIndex] as any;
+                        const updatedSkillPart = {
+                            ...skillPart,
+                            status: "completed",
+                        };
+
+                        // 过滤掉旧的 skill part，然后添加更新后的 skill part 和新的 part
+                        const otherParts = tempAssistantMessage.parts.filter(
+                            (p, idx) => idx !== existingSkillPartIndex,
+                        );
+                        updatedParts = [...otherParts, updatedSkillPart, { ...partData }];
+
+                        console.log("[ChatView] ✅ 替换临时 assistant 消息（保留 skill part）:", {
+                            from: tempAssistantMessage.id,
+                            to: partData.messageID,
+                            partType: partData.type,
+                            partId: partData.id,
+                            skillPartKept: true,
+                            totalParts: updatedParts.length,
+                        });
+                    } else {
+                        // 没有 skill part，直接使用新的 part
+                        updatedParts = [{ ...partData }];
+
+                        console.log("[ChatView] ✅ 替换临时 assistant 消息:", {
+                            from: tempAssistantMessage.id,
+                            to: partData.messageID,
+                            partType: partData.type,
+                            partId: partData.id,
+                        });
+                    }
+
                     const updatedMessage: OpenCodeMessage = {
                         ...tempAssistantMessage,
                         id: partData.messageID,
-                        parts: [{ ...partData }],
+                        parts: updatedParts,
                     };
                     replaceMessage(sessionId, tempAssistantMessage.id, updatedMessage);
                     // 记录当前回复的第一条消息 ID
@@ -810,6 +886,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         console.log("[ChatView] ⛔ 跳过没有 type 字段的 part:", partData);
                         return;
                     }
+
+                    // 检查消息中是否有 skill part 需要更新
+                    const skillPartIndex = targetMessage.parts.findIndex(
+                        (p) => p.type === OpenCodePartType.SKILL,
+                    );
+
                     // 对于 todowrite/todoread 工具，删除之前的旧 todo parts
                     // 因为每次 todowrite 调用都会覆盖整个任务列表
                     if (
@@ -828,6 +910,27 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         console.log(
                             "[ChatView] 🔄 替换旧的 todo parts，添加新的:",
                             partData.id,
+                            "总数:",
+                            updatedParts.length,
+                        );
+                    } else if (skillPartIndex >= 0) {
+                        // 如果消息中有 skill part，更新 skill part 状态为 completed
+                        // 并添加新的 part（skill 执行完成后会有新的 parts）
+                        const skillPart = targetMessage.parts[skillPartIndex] as any;
+                        const updatedSkillPart = {
+                            ...skillPart,
+                            status: "completed",
+                            content: skillPart.content || "", // 保持原有内容
+                        };
+
+                        // 过滤掉旧的 skill part，添加更新后的 skill part 和新 part
+                        const otherParts = targetMessage.parts.filter(
+                            (p, idx) => idx !== skillPartIndex,
+                        );
+                        updatedParts = [...otherParts, updatedSkillPart, { ...partData }];
+                        console.log(
+                            "[ChatView] 🔄 skill 执行完成，更新 skill part 并添加新 part:",
+                            partData.type,
                             "总数:",
                             updatedParts.length,
                         );
@@ -2271,13 +2374,49 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     return true;
 
                 default:
-                    // 服务器命令 - 通过 SDK 发送
+                    // 服务器命令 / skill 命令 - 通过 SDK 发送
                     // 注意：用户消息已在上方添加，这里只发送命令到后端
                     // 后端会通过 SSE 事件返回 AI 回复
                     console.log("[ChatView] 发送服务器命令:", cmdName, "args:", cmdArgs, "sessionId:", latestSessionId);
 
                     // 设置正在执行状态，显示"正在执行"指示器
                     setIsGenerating(true);
+
+                    // 检查是否是 skill 命令（非内置命令）
+                    // 为 skill 命令创建一个临时的 assistant 消息来显示 skill 调用的 UI
+                    const isSkillCommand = !BUILT_IN_SLASH_COMMANDS.has(cmdName.toLowerCase());
+                    if (isSkillCommand) {
+                        // 创建临时的 assistant 消息，包含一个 skill part
+                        const tempAssistantMessageId = `assistant-msg-${Date.now()}`;
+                        const skillPartId = `skill-part-${Date.now()}`;
+
+                        // 创建 skill part 用于显示 skill 调用状态
+                        const skillPart = {
+                            id: skillPartId,
+                            type: OpenCodePartType.SKILL,
+                            skillName: cmdName,
+                            args: cmdArgs || undefined,
+                            status: "running" as const,
+                            description: `正在执行 /${cmdName}`,
+                        };
+
+                        const assistantMessage: OpenCodeMessage = {
+                            id: tempAssistantMessageId,
+                            role: "assistant",
+                            parts: [skillPart as any],
+                            timestamp: Date.now(),
+                            sessionId: latestSessionId,
+                            status: "streaming",
+                        };
+
+                        console.log("[ChatView] skill 命令：添加临时 assistant 消息:", tempAssistantMessageId);
+                        addMessage(latestSessionId, assistantMessage);
+
+                        // 记录当前回复的消息 ID（用于后续更新）
+                        currentAssistantMessageIdRef.current = tempAssistantMessageId;
+
+                        scrollToBottom();
+                    }
 
                     if (typeof window !== "undefined" && (window as any).vscode) {
                         (window as any).vscode.postMessage({
@@ -2713,6 +2852,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         const commandText = `/${skillName}`;
                         setInputValue(commandText);
                         console.log("[ChatView] 技能已插入输入框:", commandText);
+                    }}
+                    onRefresh={() => {
+                        // 发送消息请求刷新 skills 列表
+                        console.log("[ChatView] 刷新 skills 列表");
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.getSkills",
+                        });
                     }}
                 />
 
