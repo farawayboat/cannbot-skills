@@ -77,19 +77,40 @@ tests/
 
 ### L1 单元测试
 
-#### Skills (unit/skills/)
+#### Skills 测试规则详情
 
-| 测试文件 | 验证项 |
-|---------|--------|
-| `test-structure.sh` | YAML 格式、链接有效性、描述关键词、Reference 目录 |
-| `test-content.sh` | 各 skill 包含预期关键词（知识库/调试/工具类） |
+| 规则ID | 测试项 | 级别 | 文件 |
+|--------|-------|------|------|
+| S-STR-01 | YAML格式正确（---包裹） | 必须 | test-structure.sh |
+| S-STR-02 | name字段存在 | 必须 | test-structure.sh |
+| S-STR-03 | description字段存在 | 必须 | test-structure.sh |
+| S-STR-04 | 链接有效 | 必须 | test-structure.sh |
+| S-STR-05 | references目录非空（如存在） | 条件 | test-structure.sh |
+| S-CON-01 | name与目录名一致 | 必须 | test-content.sh |
+| S-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
+| S-CON-03 | description包含触发条件 | 建议 | test-content.sh |
+| S-CON-04 | 命名符合前缀规范 | 必须 | test-content.sh |
 
 #### Agents (unit/agents/)
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML 格式、链接有效性、Skill 依赖、mode 验证 |
-| `test-content.sh` | 各 agent 包含预期场景定义 |
+| `test-structure.sh` | YAML格式、name/description/mode字段、链接有效性、Skill依赖 |
+| `test-content.sh` | name一致性、description触发关键词、命名前缀、核心职责 |
+
+#### Agents 测试规则详情
+
+| 规则ID | 测试项 | 级别 | 文件 |
+|--------|-------|------|------|
+| A-STR-01 | YAML格式正确 | 必须 | test-structure.sh |
+| A-STR-02 | name/description/mode字段存在 | 必须 | test-structure.sh |
+| A-STR-03 | mode为primary或subagent | 必须 | test-structure.sh |
+| A-STR-04 | 链接有效 | 必须 | test-structure.sh |
+| A-STR-05 | skills依赖全部存在 | 必须 | test-structure.sh |
+| A-CON-01 | name与目录名一致 | 必须 | test-content.sh |
+| A-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
+| A-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
+| A-CON-04 | 核心职责章节 | 必须 | test-content.sh |
 
 ### L2 行为测试
 
@@ -162,6 +183,12 @@ assert_file_exists "/path/to/file" "test name"
 # 查询函数
 get_all_skills
 get_all_agents
+
+# 结构验证函数
+validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-05
+validate_skill_content "/path/to/SKILL.md"      # S-CON-01 to S-CON-04
+validate_agent_structure "/path/to/AGENT.md"    # A-STR-01 to A-STR-05
+validate_agent_content "/path/to/AGENT.md"      # A-CON-01 to A-CON-04
 
 # Session 分析
 find_recent_session [minutes_old]

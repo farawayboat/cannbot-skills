@@ -248,10 +248,11 @@ run_test_file() {
     local start_time=$(date +%s)
     local status="pass"
     local output=""
+    local warning_count=0
 
     if [[ ! -f "$test_path" ]]; then
         echo "  [SKIP] Test file not found: $test_file"
-        TEST_RESULTS+=("skip:$test_file:0:File not found")
+        TEST_RESULTS+=("skip:$test_file:0:0")
         return 0
     fi
 
@@ -274,10 +275,23 @@ run_test_file() {
     local end_time=$(date +%s)
     local duration=$((end_time - start_time))
 
+    # Count warnings in output
+    if [[ -n "$output" ]]; then
+        warning_count=$(echo "$output" | grep -cE "\[WARN\]" 2>/dev/null || true)
+        # Ensure it's a valid number
+        [[ "$warning_count" =~ ^[0-9]+$ ]] || warning_count=0
+    fi
+
     case "$status" in
         pass)
             print_pass "(${duration}s)"
-            TEST_RESULTS+=("pass:$test_file:$duration:")
+            # Show warnings if present in output
+            if [[ "$warning_count" -gt 0 ]]; then
+                echo ""
+                echo "$output" | grep -E "\[WARN\]" | sed 's/^/    /'
+                echo ""
+            fi
+            TEST_RESULTS+=("pass:$test_file:$duration:$warning_count")
             record_test "pass" "$test_file" "$duration"
             ;;
         fail)
@@ -291,7 +305,7 @@ run_test_file() {
             else
                 echo "  (run with --verbose for more details)"
             fi
-            TEST_RESULTS+=("fail:$test_file:$duration:$output")
+            TEST_RESULTS+=("fail:$test_file:$duration:$warning_count")
             record_test "fail" "$test_file" "$duration"
             ;;
     esac
@@ -398,15 +412,20 @@ print_summary() {
     local passed=0
     local failed=0
     local skipped=0
+    local warnings=0
     local total_duration=0
 
     for result in "${TEST_RESULTS[@]}"; do
-        IFS=':' read -r status file duration _ <<< "$result"
+        IFS=':' read -r status file duration warn_count <<< "$result"
         case "$status" in
             pass) ((passed++)) || true ;;
             fail) ((failed++)) || true ;;
             skip) ((skipped++)) || true ;;
         esac
+        # Add warning count (field 4)
+        if [[ -n "$warn_count" ]] && [[ "$warn_count" =~ ^[0-9]+$ ]]; then
+            warnings=$((warnings + warn_count))
+        fi
         total_duration=$((total_duration + duration))
     done
 
@@ -419,6 +438,7 @@ print_summary() {
     echo -e "  ${GREEN}Passed:${NC}    $passed"
     echo -e "  ${RED}Failed:${NC}    $failed"
     echo -e "  ${YELLOW}Skipped:${NC}   $skipped"
+    echo -e "  ${YELLOW}Warnings:${NC} $warnings"
     echo "  Duration:  ${total_duration}s"
     echo ""
 
@@ -437,7 +457,7 @@ print_summary() {
     fi
 
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
-        output_json "$passed" "$failed" "$skipped" "$total_duration"
+        output_json "$passed" "$failed" "$skipped" "$warnings" "$total_duration"
     fi
 
     if [[ $failed -gt 0 ]]; then
@@ -453,18 +473,19 @@ output_json() {
     local passed="$1"
     local failed="$2"
     local skipped="$3"
-    local duration="$4"
+    local warnings="$4"
+    local duration="$5"
 
     local test_json="["
     local first=true
     for result in "${TEST_RESULTS[@]}"; do
-        IFS=':' read -r status file duration _ <<< "$result"
+        IFS=':' read -r status file dur warn_cnt <<< "$result"
         if $first; then
             first=false
         else
             test_json+=","
         fi
-        test_json+="{"\"name\"": "\"$file\"", "\"status\"": "\"$status\"", "\"duration\"": $duration}"
+        test_json+="{"\"name\"": "\"$file\"", "\"status\"": "\"$status\"", "\"duration\"": $dur, "\"warnings\"": ${warn_cnt:-0}}"
     done
     test_json+="]"
 
@@ -474,6 +495,7 @@ output_json() {
   "passed": $passed,
   "failed": $failed,
   "skipped": $skipped,
+  "warnings": $warnings,
   "duration": $duration,
   "timestamp": "$(date -Iseconds)",
   "platform": "$PLATFORM",

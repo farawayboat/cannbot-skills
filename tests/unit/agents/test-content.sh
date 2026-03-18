@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Test: Agent Content (Unified)
+# Test: Agent Content
 # =============================================================================
-# Tests specific content for all agents in one place.
-# Structure tests are in test-structure.sh
-#
-# Exit codes:
-#   0 - All checks passed
-#   1 - At least one check failed
+# Validates content quality for all agents.
+# Rules tested:
+# - A-CON-01: name matches directory name
+# - A-CON-02: description contains trigger keywords
+# - A-CON-03: naming follows prefix convention
+# - A-CON-04: has core responsibilities section
+# - A-CON-05: has responsibility boundary (recommended)
 # =============================================================================
 
 set -euo pipefail
@@ -15,196 +16,43 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
-echo "=== Test: Agent Content (Unified) ==="
+echo "=== Test: Agent Content ==="
 echo ""
-echo "This test verifies specific content for all agents."
-echo "Run time: ~30 seconds (no CLI needed)"
+echo "This test validates content quality for all agents."
+echo "Run time: ~10 seconds (no CLI needed)"
 echo ""
 
-# Counters for tracking results
+# Counters
+total_agents=0
 pass_count=0
 fail_count=0
 
-# ============================================
-# ascendc-ops-architect
-# ============================================
-echo -e "${BOLD}--- ascendc-ops-architect ---${NC}"
+# Get all agents dynamically
+ALL_AGENTS=$(get_all_agents)
+total_agents=$(echo "$ALL_AGENTS" | wc -l)
 
-agent_file="$SKILLS_DIR/agents/ascendc-ops-architect/AGENT.md"
-if [ -f "$agent_file" ]; then
-    # Check for requirement analysis scene
-    if grep -qE "场景.*需求|requirement.*analysis|需求分析" "$agent_file"; then
-        print_pass "Has requirement analysis scene"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing requirement analysis scene"
-        ((fail_count++)) || true
-    fi
-
-    # Check for design scene
-    if grep -qE "场景.*设计|design.*scene|方案设计" "$agent_file"; then
-        print_pass "Has design scene"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing design scene"
-        ((fail_count++)) || true
-    fi
-
-    # Check for core principles
-    if grep -qE "核心原则|Core Principles" "$agent_file"; then
-        print_pass "Has core principles section"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing core principles section"
-        ((fail_count++)) || true
-    fi
-
-    # Check for output definitions
-    if grep -qE "REQUIREMENT_ANALYSIS|需求分析.*文档|DETAILED_DESIGN|详细设计" "$agent_file"; then
-        print_pass "Has output definitions"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing output definitions"
-        ((fail_count++)) || true
-    fi
-
-    # Check for interview mode
-    if grep -qE "Interview|AskUserQuestion|提问|ask" "$agent_file"; then
-        print_pass "Has interview mode guidance"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing interview mode guidance"
-        ((fail_count++)) || true
-    fi
-else
-    print_skip "Agent file not found"
-fi
-
+echo "Found $total_agents agents"
 echo ""
 
 # ============================================
-# ascendc-ops-developer
+# Validate all agents content
 # ============================================
-echo -e "${BOLD}--- ascendc-ops-developer ---${NC}"
+print_section_header "Test: Agent Content (A-CON-01 to A-CON-05)"
 
-agent_file="$SKILLS_DIR/agents/ascendc-ops-developer/AGENT.md"
-if [ -f "$agent_file" ]; then
-    # Check for implementation scene
-    if grep -qE "场景.*实现|implementation.*scene|编码|开发" "$agent_file"; then
-        print_pass "Has implementation scene"
+for agent in $ALL_AGENTS; do
+    agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
+    
+    if [ ! -f "$agent_file" ]; then
+        print_skip "$agent: AGENT.md not found"
+        continue
+    fi
+    
+    if validate_agent_content "$agent_file"; then
         ((pass_count++)) || true
     else
-        print_fail "Missing implementation scene"
         ((fail_count++)) || true
     fi
-
-    # Check for workflow steps
-    if grep -qE "步骤|step|流程|workflow" "$agent_file"; then
-        print_pass "Has workflow steps"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing workflow steps"
-        ((fail_count++)) || true
-    fi
-
-    # Check for testing guidance
-    if grep -qE "测试|test|验证|verify" "$agent_file"; then
-        print_pass "Has testing guidance"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing testing guidance"
-        ((fail_count++)) || true
-    fi
-else
-    print_skip "Agent file not found"
-fi
-
-echo ""
-
-# ============================================
-# ascendc-ops-tester
-# ============================================
-echo -e "${BOLD}--- ascendc-ops-tester ---${NC}"
-
-agent_file="$SKILLS_DIR/agents/ascendc-ops-tester/AGENT.md"
-if [ -f "$agent_file" ]; then
-    # Check for test design scene
-    if grep -qE "场景.*测试|test.*scene|用例|case" "$agent_file"; then
-        print_pass "Has test design scene"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing test design scene"
-        ((fail_count++)) || true
-    fi
-
-    # Check for test types
-    if grep -qE "UT|ST|单元测试|集成测试|功能测试" "$agent_file"; then
-        print_pass "Covers multiple test types"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing test types coverage"
-        ((fail_count++)) || true
-    fi
-
-    # Check for coverage guidance
-    if grep -qE "覆盖|coverage|边界|boundary" "$agent_file"; then
-        print_pass "Has coverage guidance"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing coverage guidance"
-        ((fail_count++)) || true
-    fi
-
-    # Check for test report output
-    if grep -qE "报告|report|结果|result" "$agent_file"; then
-        print_pass "Has test report output"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing test report output"
-        ((fail_count++)) || true
-    fi
-else
-    print_skip "Agent file not found"
-fi
-
-echo ""
-
-# ============================================
-# ascendc-ops-reviewer
-# ============================================
-echo -e "${BOLD}--- ascendc-ops-reviewer ---${NC}"
-
-agent_file="$SKILLS_DIR/agents/ascendc-ops-reviewer/AGENT.md"
-if [ -f "$agent_file" ]; then
-    # Check for review criteria
-    if grep -qE "标准|criteria|检查|check|规范" "$agent_file"; then
-        print_pass "Has review criteria"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing review criteria"
-        ((fail_count++)) || true
-    fi
-
-    # Check for security review
-    if grep -qE "安全|security|漏洞|vulnerability" "$agent_file"; then
-        print_pass "Has security review guidance"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing security review guidance"
-        ((fail_count++)) || true
-    fi
-
-    # Check for review output format
-    if grep -qE "报告|report|输出|output|建议|suggestion" "$agent_file"; then
-        print_pass "Has review output format"
-        ((pass_count++)) || true
-    else
-        print_fail "Missing review output format"
-        ((fail_count++)) || true
-    fi
-else
-    print_skip "Agent file not found"
-fi
+done
 
 echo ""
 
@@ -215,14 +63,15 @@ echo "========================================"
 echo -e " ${BOLD}Agent Content Test Summary${NC}"
 echo "========================================"
 echo ""
-echo -e "  ${GREEN}Passed:${NC} $pass_count"
-echo -e "  ${RED}Failed:${NC} $fail_count"
+echo "  Total agents: $total_agents"
+echo -e "  ${GREEN}Passed:${NC}       $pass_count"
+echo -e "  ${RED}Failed:${NC}       $fail_count"
 echo ""
 
 if [ $fail_count -gt 0 ]; then
     print_status_failed
     echo ""
-    echo "Please fix the failed content checks above."
+    echo "Please fix the failed content checks."
     exit 1
 else
     print_status_passed
