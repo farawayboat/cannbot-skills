@@ -160,10 +160,9 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 读取 plan.md 串讲章节中 Architect 的回应，对标注 `❌ 保留原设计` 的分歧项：
 1. 查阅官方文档（`asc-devkit/docs/api/context/`）和示例（`asc-devkit/examples/`）
-2. 参考 CLAUDE.md 规范
-3. 做出裁决，写入 `docs/{算子名称}-plan.md ## 设计串讲仲裁`
-4. 裁决格式：`问题 X：采纳 Developer / 采纳 Architect + 理由`
-5. 如裁决需要修改设计 → 重新调用 Architect subagent 更新 design.md
+2. 做出裁决，写入 `docs/{算子名称}-plan.md ## 设计串讲仲裁`
+3. 裁决格式：`问题 X：采纳 Developer / 采纳 Architect + 理由`
+4. 如裁决需要修改设计 → 重新调用 Architect subagent 更新 design.md
 
 **收敛控制**：严格 1 轮串讲（Developer 提问 → Architect 回应 → Team-Lead 仲裁遗留），不做多轮往返。
 
@@ -214,15 +213,13 @@ Developer 完成后，调用 reviewer subagent，prompt 包含：
 **处理流程**：
 1. 读取 REVIEW.md 中的争议内容
 2. 查阅官方文档和示例
-3. 参考 CLAUDE.md 规范
-4. 做出裁决，将仲裁结果写入 `cannbot_generated/{算子名称}/REVIEW.md ## 仲裁记录`
-5. 根据裁决结果决定是否需要 developer 修复或 reviewer 重新审查
+3. 做出裁决，将仲裁结果写入 `cannbot_generated/{算子名称}/REVIEW.md ## 仲裁记录`
+4. 根据裁决结果决定是否需要 developer 修复或 reviewer 重新审查
 
 **裁决原则**（优先级从高到低）：
 1. 官方文档和示例
-2. CLAUDE.md 规范
-3. 精度问题参考 `/ascendc-precision-debug`
-4. 实际可行性
+2. 精度问题参考 `/ascendc-precision-debug`
+3. 实际可行性
 
 ---
 
