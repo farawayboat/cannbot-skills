@@ -70,7 +70,7 @@ task(
 ## 步骤概览
 1. 需求检查（算子名称、数学公式、输入输出规格、精度要求）
 2. 查询 NPU 架构（调用 /ascendc-npu-arch）
-3. 获取设计指导（调用 /ascendc-operator-kernel-design）
+3. 获取设计指导（调用 /ascendc-tiling-design）
 4. 确认 API 用法（调用 /ascendc-api-best-practices）
 5. API 可行性验证（查阅官方文档、填写映射表）
 6. 分支规划（判断简单/复杂算子、规划分支场景）

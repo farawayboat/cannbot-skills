@@ -89,7 +89,7 @@ permission:
 | Skill | 用途 | 触发时机 |
 |-------|------|---------|
 | `/ascendc-kernel-develop-workflow` | 完整开发工作流程 | **强制：所有算子开发任务** |
-| `/ascendc-operator-kernel-design` | Kernel 详细设计 | 设计阶段、Tiling 策略制定 |
+| `/ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |
 
 ### 开发辅助
 

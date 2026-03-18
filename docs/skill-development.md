@@ -38,7 +38,7 @@ Skills 按功能定位分为三大类，每类技能有明确的职责边界和�
 | 技能名称 | 用途 | 典型使用场景 |
 |---------|------|-------------|
 | ascendc-npu-arch | NPU 架构知识 | 查询芯片型号、架构特性、arch35 优化 |
-| ascendc-operator-kernel-design | 算子设计知识 | 查阅算子分类、Tiling 方法论、设计要素 |
+| ascendc-tiling-design | Tiling 设计指南 | 多核切分、UB切分、Buffer规划、分支覆盖 |
 | ascendc-api-best-practices | API 使用最佳实践 | 确认 API 正确用法、避免常见错误 |
 | ascendc-code-review | 编码规范 | 代码审查时的规范参考 |
 

@@ -5,7 +5,7 @@ mode: subagent
 skills:
   - ascendc-npu-arch
   - ascendc-env-check
-  - ascendc-operator-kernel-design
+  - ascendc-tiling-design
   - ascendc-custom-op-enhance
 permission:
   external_directory: allow
@@ -286,7 +286,7 @@ aclnnStatus aclnnXxx(
 
 #### Kernel 模板选择
 
-参考 ascendc-operator-kernel-design 技能，按算子类别选择对应模板。具体模板选择指引见该技能文档。
+参考 ascendc-tiling-design 技能，按算子类别选择对应模板。具体模板选择指引见该技能文档。
 
 #### Tiling 结构设计
 

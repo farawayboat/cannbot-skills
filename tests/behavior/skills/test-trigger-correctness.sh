@@ -50,7 +50,7 @@ run_behavior_test "ascendc-api-best-practices" \
     "搬运|copy|数据|传输" \
     "$TIMEOUT"
 
-run_behavior_test "ascendc-operator-kernel-design" \
+run_behavior_test "ascendc-tiling-design" \
     "Ascend C Kernel 的核函数签名需要哪些关键修饰符？" \
     "__global__|__aicore__" \
     "$TIMEOUT"
