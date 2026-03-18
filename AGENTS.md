@@ -119,6 +119,7 @@ skills/
 - [ ] 优化 teams 的体验，中断开发时能稳定进入子 agent 工作
 - [ ] 优化 operator agent teams 的工作效果，将开发日志和问题解决日志分开
 - [ ] 优化 operator agent teams，优化需求分析输出件格式，将算子设计和测试设计并行
+- [x] 编写算子生成工程手册（参考飞书文档）- 已完成 docs/CANNBot算子生成工程实践.md
 
 ### 中优先级
 - [ ] 定义具体的评测指标和方法
