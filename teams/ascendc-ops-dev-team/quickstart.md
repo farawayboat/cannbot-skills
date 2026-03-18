@@ -19,7 +19,7 @@ CANNBot 算子仓开发模式适用于**生产级自定义算子开发**场景�
 ### 前置条件
 
 - 本地已安装 Ascend Toolkit（建议版本 ≥ 8.0.RC3，当前测试版本：CANN 9.0.0）
-- 已配置 NPU 设备（支持 910B/910B3/910_93 等 Ascend 芯片）
+- 已配置 NPU 设备（支持 910B/910_93 等 Ascend 芯片）
 - 已安装 opencode CLI 工具
 - 已配置 Git 环境、可正常拉取代码
 
@@ -132,11 +132,11 @@ opencode
 在交互界面中输入算子开发需求，CANNBot 会自动加载工作流技能并指导开发：
 
 ```
-基于 AscendC 框架，在当前 ops-math 目录下开发 SoftmaxV3 算子，要求：
+基于 AscendC 框架，开发 AddCustom 算子，要求：
 1. 适配 Ascend 910B 芯片架构
 2. 支持 float16/float32 数据类型
 3. 包含完整的算子实现、单元测试用例、性能优化注解
-4. 代码目录结构、编码规范与 ops-math 仓现有算子保持一致
+4. 算子目录创建在 ops/add_custom/
 ```
 
 ### 核心工作流
@@ -157,36 +157,35 @@ CANNBot 采用分阶段开发工作流，确保算子开发质量：
 
 ### 产出物示例
 
-算子仓开发模式下，CANNBot 会在算子仓目录下生成符合规范的完整算子：
+算子仓开发模式下，CANNBot 会在指定目录下生成符合规范的完整算子：
 
 ```
-ops-math/math/
-└── softmax_v3/
-    ├── CMakeLists.txt              # 编译配置文件
-    ├── README.md                   # 算子使用说明
-    ├── docs/                       # 设计文档目录
-    │   ├── requirement_analysis.md # 需求分析文档
-    │   ├── detailed_design.md      # 详细设计文档
-    │   ├── test_design.md          # 测试设计文档
-    │   └── dev_log.md              # 开发日志
-    ├── op_api/                     # ACLNN 接口层
-    │   ├── softmax_v3.h
-    │   └── softmax_v3.cpp
-    ├── op_host/                    # Host 代码层
-    │   ├── softmax_v3_def.cpp      # 算子定义
-    │   └── arch35/                 # 芯片架构适配
-    ├── op_kernel/                  # Kernel 实现层
-    │   ├── softmax_v3.h
-    │   ├── softmax_v3_apt.cpp      # 算子核心实现
-    │   └── arch35/                 # 芯片架构适配
-    │       ├── softmax_v3_tiling_data.h
-    │       └── softmax_v3_tiling_key.h
-    └── tests/                      # 测试目录
-        ├── ut/                     # 单元测试
-        │   ├── op_host/
-        │   └── op_kernel/
-        └── st/                     # 系统测试
-            └── aclnnSoftmaxV3/
+ops/add_custom/
+├── CMakeLists.txt              # 编译配置文件
+├── README.md                   # 算子使用说明
+├── docs/                       # 设计文档目录
+│   ├── DEVELOPMENT_LOG.md      # 开发日志
+│   ├── REQUIREMENT_ANALYSIS.md # 需求分析文档
+│   ├── DETAILED_DESIGN.md      # 详细设计文档
+│   └── TEST_DESIGN.md          # 测试设计文档
+├── op_host/                    # Host 代码层
+│   ├── add_custom_def.cpp      # 算子定义
+│   ├── add_custom_infershape.cpp # Shape推导
+│   └── arch32/                 # 芯片架构适配 (Ascend910B)
+├── op_kernel/                  # Kernel 实现层
+│   ├── add_custom.h
+│   ├── add_custom_arch32.cpp   # Ascend910B Kernel实现
+│   └── arch32/                 # 芯片架构适配
+│       ├── add_custom_tiling_data.h
+│       └── add_custom_tiling_key.h
+└── tests/                      # 测试目录
+    ├── ut/                     # 单元测试
+    │   ├── op_host/
+    │   └── op_kernel/
+    └── st/                     # 系统测试
+        └── testcases/
+            ├── L0_test_cases.csv
+            └── L1_test_cases.csv
 ```
 
 ## 三、可用技能
