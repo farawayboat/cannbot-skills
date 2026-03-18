@@ -348,7 +348,7 @@ if (blockIdx >= tiling.usedCoreNum) return;  // 越界检查
 
 **算子类别**: ____________
 
-**查阅文档**: `ascendc-operator-kernel-design/references/{类别}-methodology.md`
+**查阅文档**: `ascendc-tiling-design/references/{类别}-methodology.md`
 
 #### 2.4.1 {分支1名称}
 
@@ -501,4 +501,4 @@ for (tile = 0; tile < totalTiles; tile++) {
 
 - 官方示例: `asc-devkit/examples/xxx/`
 - API 文档: `asc-devkit/docs/api/context/xxx.md`
-- 类别设计指南: `ascendc-operator-kernel-design/references/xxx.md`
+- 类别设计指南: `ascendc-tiling-design/references/xxx.md`

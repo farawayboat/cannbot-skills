@@ -143,7 +143,7 @@
 - [ ] 数学公式明确
 - [ ] 输入输出规格完整（Shape，数据类型）
 - [ ] 已通过 `/ascendc-npu-arch` 确认目标芯片架构
-- [ ] 已通过 `/ascendc-operator-kernel-design` 获取详细设计指导
+- [ ] 已通过 `/ascendc-tiling-design` 获取详细设计指导
 - [ ] 已通过 `/ascendc-api-best-practices` 确认 API 用法
 - [ ] **已完成 API 参数语义验证**（⚠️ 强制）
 - [ ] **已完成分支规划（简单/复杂算子判定）**

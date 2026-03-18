@@ -214,7 +214,7 @@ for each branch:
 - `verify_cmake_config.py` - CMake 配置验证
 
 ### 相关技能
-- `ascendc-operator-kernel-design` - 算子设计指南
+- `ascendc-tiling-design` - Tiling 设计指南
 - `ascendc-api-best-practices` - API 最佳实践
 - `ascendc-precision-debug` - 精度调试
 - `ascendc-runtime-debug` - 运行时调试

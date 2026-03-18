@@ -129,6 +129,6 @@ __global__ __aicore__ void {op_name}(
 
 ## 相关技能
 
-- `ascendc-operator-kernel-design` - 算子设计知识
+- `ascendc-tiling-design` - Tiling 设计指南
 - `ascendc-api-best-practices` - API使用最佳实践
 - `ascendc-npu-arch` - NPU架构知识

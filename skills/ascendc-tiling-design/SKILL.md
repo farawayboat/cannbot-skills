@@ -1,9 +1,9 @@
 ---
-name: ascendc-operator-kernel-design
-description: Ascend C 算子设计知识库。提供算子分类体系、通用设计要素（多核切分、UB切分、Buffer规划、分支覆盖）和各类别详细设计指南。触发：设计 Tiling 策略（多核切分/UB切分）、规划 Buffer 分配、查阅某类算子设计方法（如 Reduction、Index-Tracking）、需要了解算子设计要素时。
+name: ascendc-tiling-design
+description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 Tiling 核心要素（多核切分、UB切分、Buffer规划、分支覆盖）的详细设计方法。触发：算子设计阶段、设计 Tiling 策略（多核切分/UB切分）、规划 Buffer 分配、查阅某类算子的 Tiling 方法论时。
 ---
 
-# Ascend C 算子 Kernel 详细设计指南
+# Ascend C 算子 Tiling 设计指南
 
 ## 算子分类体系
 

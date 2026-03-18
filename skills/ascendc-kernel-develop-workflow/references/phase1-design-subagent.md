@@ -40,7 +40,7 @@
 
 ## 3. 获取详细设计指导
 
-**调用 `/ascendc-operator-kernel-design`**：
+**调用 `/ascendc-tiling-design`**：
 - 获取该类算子的详细设计方法论
 - 了解 Tiling 多核切分、UB 切分、内存管理策略
 - 获取流水线优化等性能优化指导
