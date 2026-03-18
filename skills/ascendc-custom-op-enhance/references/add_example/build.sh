@@ -30,16 +30,16 @@ usage() {
   echo ""
   echo "Options:"
   echo "  -h, --help              Print this help message"
+  echo "  --list-socs             List supported SoC versions"
   echo "  -j[n]                   Compile thread nums, default is ${CORE_NUMS}, eg: -j8"
   echo "  --soc=soc_version       Compile for specified Ascend SoC (ascend910b, ascend910_93, ascend950)"
-  echo "  --pkg                   Build run package with kernel bin (requires NPU environment)"
   echo "  --make_clean            Clean build artifacts"
   echo "  -u, --ut                Run UT (Unit Tests)"
   echo "  -s, --st                Run ST (System Tests)"
   echo "  -a, --all               Run all tests (UT + ST)"
   echo ""
   echo "Examples:"
-  echo "  bash build.sh --pkg --soc=ascend910b -j8"
+  echo "  bash build.sh --soc=ascend910b -j8"
   echo "  bash build.sh --make_clean"
   echo "  bash build.sh -u                # Run UT tests"
   echo "  bash build.sh -s                # Run ST tests (Mock mode)"
@@ -73,7 +73,6 @@ clean_build_out() {
 # Default values
 THREAD_NUM=${CORE_NUMS}
 COMPUTE_UNIT=""
-ENABLE_PACKAGE=FALSE
 ENABLE_CLEAN=FALSE
 RUN_UT=FALSE
 RUN_ST=FALSE
@@ -83,6 +82,13 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help)
       usage
+      exit 0
+      ;;
+    --list-socs)
+      echo "Supported SoC versions:"
+      for soc in "${SUPPORT_COMPUTE_UNITS[@]}"; do
+        echo "  - ${soc}"
+      done
       exit 0
       ;;
     -j*)
@@ -103,10 +109,6 @@ while [[ $# -gt 0 ]]; do
     -a|--all)
       RUN_UT=true
       RUN_ST=true
-      shift
-      ;;
-    --pkg)
-      ENABLE_PACKAGE=TRUE
       shift
       ;;
     --make_clean)
@@ -161,10 +163,6 @@ if [ -n "$COMPUTE_UNIT" ]; then
   CMAKE_ARGS="$CMAKE_ARGS -DASCEND_COMPUTE_UNIT=$COMPUTE_UNIT"
 fi
 
-if [ "$ENABLE_PACKAGE" = "TRUE" ]; then
-  CMAKE_ARGS="$CMAKE_ARGS -DENABLE_PACKAGE=TRUE"
-fi
-
 # Create build directory
 if [ ! -d "${BUILD_PATH}" ]; then
   mkdir -p "${BUILD_PATH}"
@@ -179,24 +177,29 @@ echo "[INFO] Configuring project..."
 echo "[INFO] CMAKE_ARGS: ${CMAKE_ARGS}"
 cd "${BUILD_PATH}" && cmake ${CMAKE_ARGS} ..
 
-# Build
+# Build (host + kernel binary + package)
 echo "----------------------------------------------------------------"
 echo "[INFO] Building project with ${THREAD_NUM} threads..."
-cmake --build . -- -j ${THREAD_NUM}
+cmake --build . --target all binary package -- -j ${THREAD_NUM}
 
-# Package (requires NPU for kernel compilation)
-if [ "$ENABLE_PACKAGE" = "TRUE" ]; then
-  echo "----------------------------------------------------------------"
-  echo "[INFO] Building kernel binaries (requires NPU for kernel compilation)..."
-  cmake --build . --target binary -- -j ${THREAD_NUM}
-  echo "----------------------------------------------------------------"
-  echo "[INFO] Building package..."
-  cmake --build . --target package -- -j ${THREAD_NUM}
-  echo "[INFO] Package built successfully: ${BUILD_PATH}/custom_opp_ubuntu_aarch64.run"
+# Check kernel binary
+KERNEL_O=$(find ${BUILD_PATH}/op_kernel/ascendc_kernels/binary/${COMPUTE_UNIT} -name "*.o" 2>/dev/null | head -1)
+if [ -z "$KERNEL_O" ]; then
+    echo "[ERROR] Kernel binary not found"
+    exit 1
+fi
+
+# Check package
+PKG_PATH="${BUILD_PATH}/custom_opp_ubuntu_aarch64.run"
+if [ ! -f "$PKG_PATH" ] || [ ! -s "$PKG_PATH" ]; then
+    echo "[ERROR] Package not found or empty"
+    exit 1
 fi
 
 echo "----------------------------------------------------------------"
 echo "[INFO] Build completed successfully!"
+echo "[INFO] Kernel binary: ${KERNEL_O}"
+echo "[INFO] Package: ${PKG_PATH}"
 
 # Run UT tests
 if [ "$RUN_UT" = true ]; then
