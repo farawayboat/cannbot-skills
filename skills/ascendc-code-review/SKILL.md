@@ -28,7 +28,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 **参数3：规范文件路径**（可选）
 - 指定具体的编码规范文件路径
-- 如果未指定，将根据检视规则描述查找对应的规范文件
+- 如果未指定，默认使用 `references/redline_coding_standards.md`
 
 ### 参数校验
 
@@ -39,14 +39,9 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 ### 规范文件引用
 
-当用户指定检视规则描述时，按以下规则匹配规范文件：
+- 规范文档路径：
+* 红线规范`references/redline_coding_standards.md`
 
-- `数值运算`、`溢出`、`除零` → references/01_numeric_operations.md
-- `内存`、`指针`、`越界` → references/02_memory_pointer_safety.md
-- `资源`、`泄漏` → references/03_resource_management.md
-- `输入`、`验证` → references/04_input_validation.md
-- `并发`、`线程` → references/05_concurrency_safety.md
-- 用户直接指定路径 → 使用指定路径
 
 ## 检视流程（假设检验驱动）
 
