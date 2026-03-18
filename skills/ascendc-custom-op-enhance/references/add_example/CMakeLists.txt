@@ -14,26 +14,12 @@ find_package(ASC REQUIRED)
 
 # =============================================================================
 # 架构代际配置
-# 参考: skills/ascendc-npu-arch/references/npu-arch-guide.md
-#
-# arch32 (通用架构): DAV_1001, DAV_2002, DAV_2201, DAV_3002
-#   - Ascend910, Ascend310P, Ascend910B, Ascend910_93, Ascend310B
-#   - 使用 add_example_arch32.cpp (标准 AscendC 实现)
-#
-# arch35 (Ascend950架构): DAV_3510
-#   - Ascend950DT, Ascend950PR
-#   - 使用 add_example_arch35.cpp (简化样例实现)
+# arch32: ascend910b, ascend910_93 -> add_example_arch32.cpp
+# arch35: ascend950            -> add_example_arch35.cpp
 # =============================================================================
 
-# Arch32 芯片组（使用标准 kernel）
-set(ARCH32_COMPUTE_UNITS
-    ascend910b
-)
-
-# Arch35 芯片组（Ascend950 系列，使用优化的 kernel）
-set(ARCH35_COMPUTE_UNITS
-    ascend950
-)
+set(ARCH32_COMPUTE_UNITS ascend910b ascend910_93)
+set(ARCH35_COMPUTE_UNITS ascend950)
 
 # 如果用户未指定，则编译所有支持的芯片
 if(NOT DEFINED ASCEND_COMPUTE_UNIT OR ASCEND_COMPUTE_UNIT STREQUAL "")
@@ -54,3 +40,11 @@ endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/op_kernel")
     add_subdirectory(op_kernel)
 endif()
+
+# =============================================================================
+# IMPORTANT: cmake's default 'all' target does NOT build 'binary'!
+# To build kernel binary, use one of:
+#   1. bash build.sh --soc=<soc>           (Recommended)
+#   2. cmake --build . --target all binary package
+# =============================================================================
+message(WARNING "cmake 'make' does NOT build kernel binary by default. Use: bash build.sh --soc=<soc>")
