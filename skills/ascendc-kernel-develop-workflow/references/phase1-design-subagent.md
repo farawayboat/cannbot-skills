@@ -159,8 +159,8 @@ grep -r "API名称" asc-devkit/examples/ --include="*.asc" -A 3 | head -20
 
 **简单算子**：
 ```
-{算子目录}/
-├── {算子名}.asc           # 主入口 + 所有实现
+ops/{operator_name}/
+├── {operator_name}.asc           # 主入口 + 所有实现
 ├── CMakeLists.txt
 ├── gen_golden.py
 └── run.sh
@@ -168,11 +168,11 @@ grep -r "API名称" asc-devkit/examples/ --include="*.asc" -A 3 | head -20
 
 **复杂算子**：
 ```
-{算子目录}/
-├── {算子名}.asc           # 主入口 + 分支判断框架
-├── {算子名}_common.h      # 公共定义（常量、工具函数）
-├── {算子名}_{分支1}.h     # 分支1（Tiling结构体 + 判断函数 + Kernel实现）
-├── {算子名}_{分支2}.h     # 分支2
+ops/{operator_name}/
+├── {operator_name}.asc           # 主入口 + 分支判断框架
+├── {operator_name}_common.h      # 公共定义（常量、工具函数）
+├── {operator_name}_{分支1}.h     # 分支1（Tiling结构体 + 判断函数 + Kernel实现）
+├── {operator_name}_{分支2}.h     # 分支2
 ├── CMakeLists.txt
 ├── gen_golden.py
 └── run.sh
@@ -184,18 +184,18 @@ grep -r "API名称" asc-devkit/examples/ --include="*.asc" -A 3 | head -20
 
 ```cpp
 // 1. Tiling 结构体（独立定义）
-struct {算子名}{分支}Tiling {
+struct {operator_name}{分支}Tiling {
     uint32_t param1;
     uint32_t param2;
 };
 
 // 2. 判断函数（判断是否应走此分支）
-__inline__ bool Is{算子名}{分支}Case(参数列表) {
+__inline__ bool Is{operator_name}{分支}Case(参数列表) {
     return 判断条件;
 }
 
 // 3. Kernel 实现
-class Kernel{算子名}{分支} {
+class Kernel{operator_name}{分支} {
 public:
     __aicore__ inline void Process(...);
 };
@@ -212,7 +212,7 @@ public:
 
 ## 7. 输出设计文档
 
-**必须输出设计文档**：`{算子目录}/docs/design.md`
+**必须输出设计文档**：`ops/{operator_name}/docs/design.md`
 
 **使用模板**：[design-template.md](../templates/design-template.md)
 

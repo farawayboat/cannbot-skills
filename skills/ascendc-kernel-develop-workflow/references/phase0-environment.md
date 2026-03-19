@@ -8,7 +8,7 @@
 
 ```bash
 # 初始化算子项目
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {算子名}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {operator_name}
 ```
 
 **示例**：
@@ -19,7 +19,7 @@ bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_proj
 ### 创建的目录结构
 
 ```
-cannbot_generated/{算子名}/
+ops/{operator_name}/
 ├── docs/           # 文档目录（环境检查、设计文档等）
 ├── build/          # 编译输出目录
 ├── test/           # 测试数据目录
@@ -66,11 +66,11 @@ export ASCEND_HOME=/home/developer/Ascend/cann
 
 ```bash
 # 验证环境并保存结果
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {算子名}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {operator_name}
 ```
 
 **参数说明**：
-- `{算子名}`：算子名称（必需）
+- `{operator_name}`：算子名称（必需）
 
 **示例**：
 ```bash
@@ -110,7 +110,7 @@ npu-smi info
 ### 文件位置
 
 ```
-cannbot_generated/{算子名}/docs/environment.json
+ops/{operator_name}/docs/environment.json
 ```
 
 ### 文件格式
@@ -132,7 +132,7 @@ cannbot_generated/{算子名}/docs/environment.json
 - [ ] 头文件存在（kernel_operator.h）
 - [ ] 库文件存在（libregister.so）
 - [ ] asc-devkit 目录存在
-- [ ] **环境检查结果已保存**（`cannbot_generated/{算子名}/docs/environment.json`）
+- [ ] **环境检查结果已保存**（`ops/{operator_name}/docs/environment.json`）
 
 ---
 
@@ -144,7 +144,7 @@ cannbot_generated/{算子名}/docs/environment.json
 | `bisheng` 命令不存在 | 检查 CANN 安装路径，添加到 PATH |
 | asc-devkit 不存在 | `git clone https://gitcode.com/cann/asc-devkit` |
 | NPU 不可用 | 检查驱动安装，运行 `npu-smi info` |
-| 环境检查结果未保存 | 添加 `--operator {算子名} --save` 参数 |
+| 环境检查结果未保存 | 添加 `--operator {operator_name} --save` 参数 |
 
 ---
 

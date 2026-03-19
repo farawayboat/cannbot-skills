@@ -117,13 +117,13 @@ is_close = np.allclose(output, golden, rtol=rtol, atol=atol)
 ### 测试执行
 
 ```bash
-cd {算子目录}
-python3 test_{operator}.py
+cd ops/{operator_name}
+python3 test_{operator_name}.py
 ```
 
 **检查测试覆盖率**：
 ```bash
-python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_test_coverage.py {算子目录}
+python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_test_coverage.py ops/{operator_name}
 ```
 
 ### 准出条件
@@ -206,7 +206,7 @@ python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_test_cove
 ### 文档结构建议
 
 ```markdown
-# {算子名称}
+# {operator_name}
 
 ## 概述
 - 功能描述

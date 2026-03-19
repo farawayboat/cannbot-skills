@@ -63,7 +63,7 @@
 task(
     description = "执行 softmax0312 算子设计",
     prompt = """
-你是 Ascend C 算子设计专家。请为 {算子名} 执行以下步骤：
+你是 Ascend C 算子设计专家。请为 {operator_name} 执行以下步骤：
 
 **详细步骤指导**：见 [phase1-design-subagent.md](phase1-design-subagent.md)
 
@@ -88,9 +88,9 @@ task(
 task(
     description = "评估 softmax0312 设计文档",
     prompt = """
-你是 Ascend C 算子设计文档评审专家。请评估 {算子名} 的设计文档。
+你是 Ascend C 算子设计文档评审专家。请评估 {operator_name} 的设计文档。
 
-**设计文档**：`cannbot_generated/{算子名}/docs/design.md`
+**设计文档**：`ops/{operator_name}/docs/design.md`
 
 **详细评估标准**：见 [phase1-evaluation-subagent.md](phase1-evaluation-subagent.md)
 

@@ -1,11 +1,11 @@
 # Phase 2 详细指南
 
 > ⚠️ **主 Agent 必须替换以下占位符后再调度 SubAgent**：
-> - `{算子名}` 或 `{operator_name}` → 实际算子名称（如 `softmax0309`）
+> - `{operator_name}` 或 `{operator_name}` → 实际算子名称（如 `softmax0309`）
 > - `{branch}` 或 `{分支名}` → 实际分支名称（如 `ar_fullload`）
 > 
-> **错误示例**：`cannbot_generated/{算子名}/docs/design.md`（未替换）
-> **正确示例**：`cannbot_generated/softmax0309/docs/design.md`（已替换）
+> **错误示例**：`ops/{operator_name}/docs/design.md`（未替换）
+> **正确示例**：`ops/softmax0309/docs/design.md`（已替换）
 
 > **文档说明**：本文档说明主 Agent 如何调度 通用 Agent A 和 通用 Agent B 完成算子实现
 
@@ -133,7 +133,7 @@ for branch in branches:
 
 ## 任务 1：验证 通用 Agent A 的报告
 
-通用 Agent A 返回的报告位于：cannbot_generated/{operator_name}/docs/impl_report_{branch}.json
+通用 Agent A 返回的报告位于：ops/{operator_name}/docs/impl_report_{branch}.json
 
 请验证以下内容：
 1. **编译结果**：编译是否成功？
@@ -143,8 +143,8 @@ for branch in branches:
 ## 任务 2：代码审查（重点：强制检查项 + 设计文档一致性）
 
 审查文件：
-- 代码：cannbot_generated/{operator_name}/{operator_name}_{branch}.h
-- 设计：cannbot_generated/{operator_name}/docs/design.md
+- 代码：ops/{operator_name}/{operator_name}_{branch}.h
+- 设计：ops/{operator_name}/docs/design.md
 
 **审查维度（10分制）**：
 
@@ -249,7 +249,7 @@ for branch in branches:
 你是一位 Ascend C 算子开发专家。请根据验收反馈修复代码。
 
 **⚠️ 重要**：
-- 先阅读设计文档：cannbot_generated/{operator_name}/docs/design.md
+- 先阅读设计文档：ops/{operator_name}/docs/design.md
 - 针对具体问题进行修复，不要盲目修改
 
 **审查评分**：{score}/10
@@ -322,13 +322,13 @@ def verify_report(result, branch_name):
             return False
     
     # 检查 2: 文件存在
-    branch_file = f"cannbot_generated/{算子名}/{算子名}_{branch_name}.h"
+    branch_file = f"ops/{operator_name}/{operator_name}_{branch_name}.h"
     if not os.path.exists(branch_file):
         print(f"❌ 文件不存在：{branch_file}")
         return False
     
     # 检查 3: 编译产物
-    binary = f"cannbot_generated/{算子名}/build/{算子名}_custom"
+    binary = f"ops/{operator_name}/build/{operator_name}_custom"
     if not os.path.exists(binary):
         print(f"❌ 编译产物不存在")
         return False
@@ -387,13 +387,13 @@ def verify_report(result, branch_name):
 ## 步骤 0：读取环境报告
 
 ```bash
-cat cannbot_generated/{算子名}/docs/environment.json
+cat ops/{operator_name}/docs/environment.json
 ```
 
 ## 步骤 1：读取设计文档
 
 ```bash
-cat cannbot_generated/{算子名}/docs/design.md
+cat ops/{operator_name}/docs/design.md
 ```
 
 ## 步骤 2：查阅参考文档
@@ -405,11 +405,11 @@ cat cannbot_generated/{算子名}/docs/design.md
 
 ## 步骤 3-4：检查/创建配置文件
 
-创建 CMakeLists.txt 和 {算子名}_common.h
+创建 CMakeLists.txt 和 {operator_name}_common.h
 
 ## 步骤 5：实现分支代码
 
-创建 {算子名}_{分支名}.h
+创建 {operator_name}_{分支名}.h
 
 ## 步骤 6：审视代码 ⚠️ 必须执行
 
@@ -463,7 +463,7 @@ python verify_cmake_config.py CMakeLists.txt
 ## 步骤 7：编译验证
 
 ```bash
-cd cannbot_generated/{算子名}
+cd ops/{operator_name}
 mkdir -p build && cd build
 cmake .. && make
 ```

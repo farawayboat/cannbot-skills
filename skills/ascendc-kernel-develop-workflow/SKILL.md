@@ -95,29 +95,34 @@ description: Ascend C 算子开发标准流程（Kernel 直调）。包含7个�
 ### Step 1: 初始化算子项目
 
 ```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {算子名}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {operator_name}
 ```
 
 **创建的目录结构**：
 ```
-cannbot_generated/{算子名}/
-├── docs/           # 文档目录
-├── build/          # 编译输出
-├── test/           # 测试数据
-└── README.md       # 项目说明
+ops/{operator_name}/
+├── docs/            # 设计、计划、环境、审查、串讲文档
+│   ├── design.md    # 技术设计
+│   ├── plan.md      # 开发计划
+│   ├── environment.json  # 环境信息
+│   ├── review.md    # 审查报告
+│   └── walkthrough.md    # 设计串讲
+├── build/           # 编译输出
+├── test/            # 测试数据
+└── README.md        # 项目说明
 ```
 
 ### Step 2: 验证环境并保存结果
 
 ```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {算子名}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {operator_name}
 ```
 
-**输出**：`cannbot_generated/{算子名}/docs/environment.json`
+**输出**：`ops/{operator_name}/docs/environment.json`
 
 ### CP-0 准出条件
 
-- [ ] 项目目录已创建（`cannbot_generated/{算子名}/`）
+- [ ] 项目目录已创建（`ops/{operator_name}/`）
 - [ ] 子目录已创建（docs/, build/, test/）
 - [ ] **environment.json 已保存**（包含 NPU 型号、CANN 版本等）
 

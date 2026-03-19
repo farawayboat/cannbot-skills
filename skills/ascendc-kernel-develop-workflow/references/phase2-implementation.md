@@ -271,7 +271,7 @@ else:
 你是一位 Ascend C 算子开发专家。请根据验收反馈修复代码。
 
 **⚠️ 重要**：
-- 先阅读设计文档：cannbot_generated/{算子名}/docs/design.md
+- 先阅读设计文档：ops/{operator_name}/docs/design.md
 - 针对具体问题进行修复，不要盲目修改
 
 **验收评分**：{review_result['总分']}/10

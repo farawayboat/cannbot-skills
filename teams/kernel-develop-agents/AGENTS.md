@@ -116,11 +116,14 @@ permission:
 
 ```
 skills/
-├── asc-devkit/       # 华为官方 Ascend C 开发工具包（必需）
-├── cannbot_generated/ # 算子存放目录（必需）
-│   └── {operator}/   # 每个算子独立目录
-├── docs/             # 开发计划文档
-└── AGENTS.md         # 本文件
+├── asc-devkit/              # 华为官方 Ascend C 开发工具包（必需）
+├── ops/                     # 算子存放目录（必需）
+│   └── {operator_name}/     # 每个算子独立目录
+│       ├── docs/            # 设计、计划、环境、审查、串讲文档
+│       ├── build/           # 编译输出
+│       ├── test/            # 测试数据
+│       └── ...              # 源码文件
+└── AGENTS.md                # 本文件
 ```
 
 ---

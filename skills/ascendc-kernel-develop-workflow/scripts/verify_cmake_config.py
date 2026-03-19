@@ -9,7 +9,7 @@ CMake 配置验证脚本
 4. 检查是否链接了必需的库
 
 用法：
-python verify_cmake_config.py cannbot_generated/{算子名}/CMakeLists.txt
+python verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
 
 返回：
 - 0: 验证通过
@@ -78,7 +78,7 @@ def verify_cmake(cmake_file):
 def main():
     if len(sys.argv) < 2:
         print("用法: python verify_cmake_config.py <CMakeLists.txt路径>")
-        print("示例: python verify_cmake_config.py cannbot_generated/softmax/CMakeLists.txt")
+        print("示例: python verify_cmake_config.py ops/softmax/CMakeLists.txt")
         sys.exit(1)
     
     cmake_file = sys.argv[1]

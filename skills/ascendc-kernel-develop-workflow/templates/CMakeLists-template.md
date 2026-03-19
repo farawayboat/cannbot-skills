@@ -1,6 +1,6 @@
 # CMakeLists.txt 模板
 
-> **使用方式**：复制此模板到 `{算子目录}/CMakeLists.txt`，修改 `{算子名}` 和 `{NPU架构}`
+> **使用方式**：复制此模板到 `{算子目录}/CMakeLists.txt`，修改 `{operator_name}` 和 `{NPU架构}`
 
 ---
 
@@ -11,17 +11,17 @@ cmake_minimum_required(VERSION 3.16)
 
 find_package(ASC REQUIRED)
 
-project({算子名}_custom LANGUAGES ASC CXX)
+project({operator_name}_custom LANGUAGES ASC CXX)
 
-add_executable({算子名}_custom
-    {算子名}.asc
+add_executable({operator_name}_custom
+    {operator_name}.asc
 )
 
-target_include_directories({算子名}_custom PRIVATE
+target_include_directories({operator_name}_custom PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries({算子名}_custom PRIVATE
+target_link_libraries({operator_name}_custom PRIVATE
     tiling_api
     register
     platform
@@ -31,7 +31,7 @@ target_link_libraries({算子名}_custom PRIVATE
     graph_base
 )
 
-target_compile_options({算子名}_custom PRIVATE
+target_compile_options({operator_name}_custom PRIVATE
     $<$<COMPILE_LANGUAGE:ASC>:--npu-arch={NPU架构}>
 )
 ```
@@ -42,7 +42,7 @@ target_compile_options({算子名}_custom PRIVATE
 
 | 字段 | 说明 | 示例 |
 |-----|------|------|
-| `{算子名}` | 算子名称（小写） | `softmax0309` |
+| `{operator_name}` | 算子名称（小写） | `softmax0309` |
 | `{NPU架构}` | NPU 架构代码 | `dav-2201` (A2/A3) / `dav-2002` (推理) |
 
 ---
@@ -154,7 +154,7 @@ target_include_directories(<operator_name> PRIVATE
 
 ```bash
 python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py \
-    cannbot_generated/{算子名}/CMakeLists.txt
+    ops/{operator_name}/CMakeLists.txt
 ```
 
 ---
@@ -227,7 +227,7 @@ target_compile_options(softmax0309_custom PRIVATE
 
 | 字段 | 说明 | 示例 |
 |-----|------|------|
-| `{算子名}` | 算子名称（小写） | `softmax0309` |
+| `{operator_name}` | 算子名称（小写） | `softmax0309` |
 | `{NPU架构}` | NPU 架构代码 | `dav-2201` (A2/A3) / `dav-2002` (推理) |
 
 ---
@@ -247,7 +247,7 @@ target_compile_options(softmax0309_custom PRIVATE
 
 ```bash
 python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py \
-    cannbot_generated/{算子名}/CMakeLists.txt
+    ops/{operator_name}/CMakeLists.txt
 ```
 
 ---
