@@ -1,0 +1,30 @@
+# {算子名称} 迭代执行计划
+
+## 迭代一穿刺列表
+
+> 单 dtype，默认 fp16
+
+| 任务类型 | TilingKey | Dtype | Buffer Mode |
+|---------|-----------|-------|-------------|
+| 主线 | TilingKey_0 | {dtype} | {buffer_mode} |
+| 穿刺1 | TilingKey_1 | {dtype} | {buffer_mode} |
+| 穿刺2 | TilingKey_2 | {dtype} | {buffer_mode} |
+| 穿刺3 | TilingKey_3 | {dtype} | {buffer_mode} |
+
+**并行要求**：主线 + 穿刺1 + 穿刺2 + 穿刺3 必须同一次响应发起
+
+## 迭代二整合目标
+
+TilingKey_0, TilingKey_1, TilingKey_2, TilingKey_3
+
+## 迭代三全覆盖目标
+
+TilingKey_4 (bfloat16) + 边界case
+
+## 穿刺结果判定
+
+| 状态 | 处理 |
+|------|------|
+| ✅ 成功 | 复用代码 |
+| ⚠️ 部分成功 | 参考逻辑 |
+| ❌ 失败 | 迭代二重做 |

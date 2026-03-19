@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+# coding=utf-8
+
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+import os
+import numpy as np
+
+
+def gen_golden_data():
+    """
+    生成测试输入数据和期望输出数据（golden data）
+    
+    TODO: 根据算子规格修改以下内容：
+    1. 输入数据的 shape
+    2. 数据类型
+    3. 数据生成方式
+    4. 计算期望输出的逻辑
+    """
+    
+    # TODO: 配置测试数据的 shape
+    # 示例：8 个 Core，每个 Core 处理 9 * 4096 个元素
+    num_blocks = {num_blocks}
+    elements_per_core = {elements_per_core}
+    total_elements = num_blocks * elements_per_core
+    
+    # TODO: 配置数据类型
+    # 支持的类型：np.float16, np.float32, np.int32 等
+    dtype = {numpy_dtype}
+    
+    # TODO: 生成输入数据
+    # 示例：随机生成输入数据
+    input_x = np.random.uniform(1, 100, [total_elements]).astype(dtype)
+    input_y = np.random.uniform(1, 100, [total_elements]).astype(dtype)
+    
+    # TODO: 计算期望输出（golden data）
+    # 示例：Add 算子的期望输出
+    golden = (input_x + input_y).astype(dtype)
+    
+    # 创建输出目录
+    os.makedirs("input", exist_ok=True)
+    os.makedirs("output", exist_ok=True)
+    
+    # 保存数据到二进制文件
+    # TODO: 根据实际输入输出修改文件名
+    input_x.tofile("./input/input_x.bin")
+    input_y.tofile("./input/input_y.bin")
+    golden.tofile("./output/golden.bin")
+    
+    print(f"Generated test data:")
+    print(f"  Input X: shape={input_x.shape}, dtype={input_x.dtype}, file=./input/input_x.bin")
+    print(f"  Input Y: shape={input_y.shape}, dtype={input_y.dtype}, file=./input/input_y.bin")
+    print(f"  Golden:  shape={golden.shape}, dtype={golden.dtype}, file=./output/golden.bin")
+
+
+if __name__ == "__main__":
+    gen_golden_data()

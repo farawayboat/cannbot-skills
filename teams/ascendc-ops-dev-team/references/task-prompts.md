@@ -4,21 +4,33 @@
 
 ## 任务恢复映射表
 
-| 中断阶段 | Subagent |
-|---------|----------|
-| 1.1 开发准备 | `general` |
-| 1.2 需求分析 | `ascendc-ops-architect` |
-| 1.3 方案设计 | `ascendc-ops-architect` (scene: design) |
-| 1.4 测试设计 | `ascendc-ops-tester` |
-| 2-轨道A1 代码开发 | `ascendc-ops-developer` |
-| 2-轨道A2 UT开发 | `ascendc-ops-developer` |
-| 2-轨道B ST用例 | `ascendc-ops-tester` |
-| 2-汇合验证 | `ascendc-ops-developer` |
-| 2-测试工程师验收 | `ascendc-ops-tester` |
-| 3.1 精度验收 | `ascendc-ops-tester` |
-| 3.2 性能验收 | `ascendc-ops-developer` |
-| 4.1 代码检视 | `ascendc-ops-reviewer` |
-| 4.2 开发总结 | `general` |
+| 中断阶段 | Subagent | 恢复说明 |
+|---------|----------|---------|
+| 1.1 开发准备 | `general` | 读取日志继续 |
+| 1.2 需求分析 | `ascendc-ops-architect` | 读取日志继续 |
+| 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
+| 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
+| 2-迭代一-轨道A1主线 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-轨道B | `ascendc-ops-tester` | 读取日志继续 |
+| 2-迭代二-代码整合 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-轨道B | `ascendc-ops-tester` | 读取日志继续 |
+| 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
+| 3.1 精度验收 | `ascendc-ops-tester` | 读取日志继续 |
+| 3.2 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
+| 4.1 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
+| 4.2 开发总结 | `general` | 读取日志继续 |
+
+**穿刺任务恢复机制**：
+
+当开发中断后恢复，主 Agent 执行：
+1. 读取 `probe/PROBE_SUMMARY.md`（如存在）
+2. 检查各穿刺任务状态（`probe/{task_name}/RESULT.md` 中的状态字段）
+3. 仅重新启动状态为"未完成"的穿刺任务
+4. 已完成的穿刺跳过，复用结果
 
 ## 开发日志记录原则
 
@@ -100,6 +112,36 @@ scene: design
 - 算子目录：ops/{operator_name}/
 
 【输出】
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+
+【验收标准】
+1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
+
+2. 迭代执行计划必须包含：
+   - 迭代一穿刺列表（主线 + 穿刺任务）
+     - 每个任务必须包含：TilingKey、Dtype、Buffer Mode
+     - 穿刺任务数 ≥ 2个
+   - 迭代二整合目标
+   - 迭代三全覆盖目标
+   - 穿刺结果判定规则
+  "
+}
+```
+Task 调用参数：
+{
+  "description": "方案设计",
+  "subagent_type": "ascendc-ops-architect",
+  "prompt": "
+scene: design
+
+执行方案设计任务。
+
+【输入】
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
+- 算子目录：ops/{operator_name}/
+
+【输出】
 - 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
 
 【验收标准】
@@ -139,7 +181,7 @@ scene: test-design
 }
 ```
 
-## 轨道A1：代码开发
+## 轨道A1主线：代码开发
 
 ```
 Task 调用参数：
@@ -160,6 +202,112 @@ Task 调用参数：
 - 自定义算子包编译通过
 - Kernel二进制成功生成
   "
+}
+```
+
+## 轨道A1穿刺任务（迭代一专用，⚠️ 强制并行）
+
+**⚠️ 核心约束**：所有穿刺Task + 主线Task 必须在同一次响应中同时发起
+
+**📌 参数来源**：直接从 `{operator_name}_ITERATION_PLAN.md` 的「迭代一穿刺列表」复制，主Agent无需自行判断或修改
+
+```
+Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
+
+{
+  "description": "穿刺验证 {TilingKey}",
+  "subagent_type": "general",
+  "prompt": "
+执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch skill）。
+
+【任务信息】
+- TilingKey: {tiling_key}
+- Dtype: {dtype}
+- Buffer Mode: {buffer_mode}
+- 算子名称: {operator_name}
+
+【输入】
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- Kernel 直调 Skill：ascendc-kernel-launch
+
+【输出目录】
+ops/{operator_name}/probe/{task_name}/
+├── {task_name}.asc        # Ascend C 算子实现 + Host 调用代码
+├── data_utils.h           # 数据读写工具
+├── CMakeLists.txt
+├── build/
+├── input/
+├── output/
+├── scripts/
+│   ├── gen_data.py
+│   └── verify_result.py
+└── RESULT.md              # 穿刺结果报告
+
+【实现要求】
+1. 使用 ascendc-kernel-launch skill 创建完整 Kernel 直调工程
+2. 实现核心计算逻辑（可简化边界处理）
+3. 生成测试数据并验证结果
+
+【验收标准】
+1. 编译通过
+2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+
+⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
+
+【RESULT.md 格式】
+## NPU 验证结果
+
+**状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
+
+**验证摘要**:
+- 编译: 通过 / 失败
+- NPU 运行: 通过 / 失败
+- 结果比对: 通过 / 失败
+- 测试用例数: X/Y 通过
+
+## 关键发现
+- （实现要点、问题、建议）
+
+## 复用建议
+- （整合时可复用的代码片段/逻辑）
+  "
+}
+```
+
+**⚠️ 并行调用示例**：从 ITERATION_PLAN.md 读取参数后同时发起
+
+```
+# 步骤1：读取 ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+# 步骤2：复制「迭代一穿刺列表」中的参数值到下方 Task
+# 步骤3：同一次响应发起所有 Task
+
+Task 1 (主线):
+{
+  "description": "主线开发 TilingKey=0",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "... (主线开发任务，不使用 ascendc-kernel-launch) ..."
+}
+
+Task 2 (穿刺1):
+{
+  "description": "穿刺验证 TilingKey=1",
+  "subagent_type": "general",
+  "prompt": "... TilingKey: 1, Dtype: float16, Buffer Mode: Single ..."  // 直接复制自 ITERATION_PLAN.md
+}
+
+Task 3 (穿刺2):
+{
+  "description": "穿刺验证 TilingKey=2", 
+  "subagent_type": "general",
+  "prompt": "... TilingKey: 2, Dtype: float16, Buffer Mode: Double ..."  // 直接复制自 ITERATION_PLAN.md
+}
+
+Task 4 (穿刺3):
+{
+  "description": "穿刺验证 TilingKey=3",
+  "subagent_type": "general", 
+  "prompt": "... TilingKey: 3, Dtype: float32, Buffer Mode: Double ..."  // 直接复制自 ITERATION_PLAN.md
 }
 ```
 
@@ -222,6 +370,47 @@ scene: test-development
 迭代三：
 1. 全dtype + 边界 + 广播用例已添加
 2. Mock编译+CPU Golden自测通过（全量）
+  "
+}
+```
+
+## 迭代二：代码整合
+
+```
+Task 调用参数：
+{
+  "description": "迭代二 代码整合",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "
+执行迭代二代码整合任务（基于穿刺结果）。
+
+【输入】
+- 骨架代码：ops/{operator_name}/op_kernel/（迭代一主线）
+- 穿刺目录：ops/{operator_name}/probe/
+- 穿刺汇总：ops/{operator_name}/probe/PROBE_SUMMARY.md
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+
+【整合策略】
+1. ✅ 成功的穿刺任务（状态=成功）：
+   - 复用 .asc 文件中的 Kernel 实现逻辑
+   - 适配主线工程结构（Tiling参数、Kernel类命名）
+   
+2. ⚠️ 部分成功的穿刺任务：
+   - 参考实现逻辑，修正边界处理
+   - 补充缺失的测试case
+
+3. ❌ 失败的穿刺任务：
+   - 基于设计文档重新实现
+   - 记录失败原因作为参考
+
+【输出】
+- 整合后的算子代码：ops/{operator_name}/op_kernel/
+- 整合报告：ops/{operator_name}/docs/INTEGRATION_REPORT.md
+
+【验收标准】
+- 自定义算子包编译通过
+- 多TilingKey代码整合完成
+- 无命名冲突
   "
 }
 ```

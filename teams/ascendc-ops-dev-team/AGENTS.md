@@ -3,6 +3,7 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
+  - ascendc-kernel-launch
 permission:
   external_directory: allow
 ---
@@ -102,48 +103,72 @@ graph TB
 </details>
 
 <details>
-<summary>📊 阶段二：开发阶段（核心）</summary>
+<summary>📊 阶段二：开发阶段（迭代一并行穿刺验证迭代二内容）</summary>
 
 ```mermaid
 graph TB
-    subgraph Parallel[双轨道并行开发]
-        subgraph TrackA[轨道A: 算子开发]
-            A1[A1: 代码开发<br/>编译通过+二进制生成]
-            A2[A2: UT开发<br/>UT验证通过]
+    subgraph Iter1[迭代一]
+        subgraph Wave1[第一波并行启动]
+            subgraph MainTrack[主线]
+                A1Main[A1-主线: 单TilingKey骨架]
+            end
+            subgraph Probe[并行穿刺]
+                P1[穿刺1: TilingKey_1]
+                P2[穿刺2: TilingKey_2]
+                Pn[穿刺N: TilingKey_n]
+            end
+            subgraph TrackB[轨道B: ST]
+                B1[L0标准用例]
+            end
         end
-        TrackB[轨道B: ST用例开发]
     end
     
-    A1 --> A2
+    A1Main -->|编译通过| A2[第二波: 轨道A2 核心路径UT]
+    P1 -.-> Result[穿刺结果]
+    P2 -.-> Result
+    Pn -.-> Result
     
-    A2 --> Verify[汇合验证<br/>UT + ST验证 真实NPU]
-    TrackB --> Verify
+    A2 --> Verify1[汇合验证]
+    B1 --> Verify1
     
-    Verify --> TestEngineer[测试工程师验收]
+    Result --> Iter2[迭代二: 整合穿刺结果]
+    Verify1 --> Iter2
     
-    TestEngineer --> Check{验收通过?}
-    Check -->|是| Next[进入下一迭代]
-    Check -->|否| Fix[问题修复]
-    Fix --> Verify
+    subgraph Iter2[迭代二]
+        A1Iter2[A1: 多TilingKey整合]
+        A2Iter2[A2: Tiling分支UT]
+        B2[B: 多shape用例]
+    end
+    
+    A1Iter2 --> A2Iter2
+    A2Iter2 --> Verify2
+    B2 --> Verify2
+    
+    style Wave1 fill:#f0f9ff
+    style Probe fill:#e1f5fe
+    style Result fill:#e1f5fe
 ```
 
-**迭代循环**（重复3次）：
+**迭代一并行穿刺**（⚠️ 强制并行：单次响应必须同时发起所有Task）：
+- **主线**：单TilingKey骨架开发
+- **穿刺**（**🚫 禁止串行启动**）：用 Kernel 直调工程验证其他 TilingKey 分支
+- **并行要求（第一波）**：主线 + 所有穿刺Task + 轨道B（ST用例）必须在**同一次响应**中同时发起
+- **串行启动（第二波）**：轨道A2（UT）需等待主线编译通过后单独启动
+- **禁止行为**：先主线后穿刺、逐个启动穿刺、只创建目录不启动Task
 
-| 迭代 | 目标 | A1 代码开发 | A2 UT开发 | 轨道B 交付物 | 验收标准 |
-|------|------|------------|----------|-------------|---------|
-| **迭代一**<br/>骨架搭建 | 可运行+可扩展 | 单TilingKey + 预埋骨架 | 核心路径用例 | L0标准用例（基础shape + 单dtype） | 编译通过 + UT通过 + ST基础通过 |
-| **迭代二**<br/>策略完善 | 支持多场景 | 多TilingKey实现 | Tiling分支覆盖 | 多shape用例（单dtype） | 编译通过 + UT分支覆盖 + ST多shape通过 |
-| **迭代三**<br/>规格完整 | 全量覆盖 | 全dtype + 边界处理 | 全覆盖用例 | 全dtype + 边界 + 广播用例 | 编译通过 + UT无回归 + ST全量通过 |
+**迭代循环**：
 
-**开发流程**：
-1. **双轨道并行**：
-   - 轨道A1→A2：开发者依次完成代码开发（编译通过）→ UT开发（UT通过）
-   - 轨道B：测试工程师负责ST用例
-2. **汇合验证**：UT和ST验证（真实NPU）
-3. **测试工程师验收**：核实ST用例完整性和测试结果
-4. **迭代循环**：通过后进入下一迭代，失败则让developer修复问题
+| 迭代 | 目标 | 主线开发 | 穿刺任务 | A2 UT开发 | 轨道B 交付物 | 验收标准 |
+|------|------|---------|---------|----------|-------------|---------|
+| **迭代一** | 骨架+穿刺 | 单TilingKey骨架 | N个Task并行验证其他TilingKey | 核心路径用例 | L0标准用例 | 编译通过 + 穿刺报告 + UT通过 + ST基础通过 |
+| **迭代二** | 策略整合 | 整合穿刺结果→多TilingKey | - | Tiling分支覆盖 | 多shape用例 | 编译通过 + UT分支覆盖 + ST多shape通过 |
+| **迭代三** | 全量覆盖 | 全dtype + 边界处理 | - | 全覆盖用例 | 全dtype + 边界 + 广播用例 | 编译通过 + UT无回归 + ST全量通过 |
 
-**说明**：轨道A内A1→A2为顺序执行，A2与轨道B可并行。
+**迭代一执行时序**：
+1. **第一波并行启动**：主线（A1） + 穿刺 + 轨道B（ST用例）
+2. **等待主线编译通过**
+3. **第二波启动**：轨道A2（UT开发）
+4. **汇合验证**：等待 UT + ST 均完成后执行
 
 </details>
 
@@ -236,7 +261,7 @@ graph TB
 - [ ] 测试设计文档已生成
 - [ ] 测试用例表已生成
 
-**⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计摘要，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
+**⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计 + **迭代执行计划**摘要，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
 
 ---
 
@@ -246,15 +271,85 @@ graph TB
 
 **进入条件**：CP2 用户确认通过
 
+**开发模式选择**（由 CP2 确定结果决定）：
+
+### 模式一：串行开发（标准）
+
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a1代码开发)
 
-**每个迭代验收标准**：
+**流程**：单TilingKey → 多TilingKey → 全覆盖（迭代一/二/三）
+
+**验收标准**：
 - 自定义算子包编译通过
 - Kernel二进制成功生成
 
-**主 Agent 验证项**（进入 A2 前必须确认）：
-- [ ] 编译日志存在且无错误
-- [ ] Kernel 二进制文件已生成（记录路径到开发日志）
+### 模式二：并行穿刺（迭代一并行验证迭代二内容）
+
+**核心思想**：迭代一开发单TilingKey骨架时，**同时**启动多个subagent用Kernel直调工程验证其他TilingKey分支
+
+**Skill**： [ascendc-kernel-launch](../../../../skills/ascendc-kernel-launch/SKILL.md)
+
+**穿刺目录结构**（每个subagent完全独立）：
+```
+ops/{operator_name}/probe/
+├── tilingkey_0/                       # 完整独立的 Kernel 直调工程
+│   ├── tilingkey_0.asc                # Ascend C 算子实现 + Host 调用代码
+│   ├── data_utils.h                   # 数据读写工具
+│   ├── CMakeLists.txt
+│   ├── build/
+│   ├── input/
+│   ├── output/
+│   ├── scripts/
+│   │   ├── gen_data.py
+│   │   └── verify_result.py
+│   └── RESULT.md
+├── tilingkey_1/
+├── tilingkey_n/
+└── PROBE_SUMMARY.md                   # 汇总报告（主Agent生成）
+```
+
+**执行步骤**：
+
+1. **读取迭代计划**（主Agent执行）：
+   - 读取 `ITERATION_PLAN.md` 的「迭代一穿刺列表」
+   - **直接复制参数**（TilingKey、Dtype、Buffer Mode），无需理解技术含义
+   - **禁止主Agent自行判断或修改参数**
+
+2. **并行启动**（**⚠️ 强制：单次响应同时发起所有Task**）：
+
+    **必须**：主线Task + 所有穿刺Task 在同一响应中发起
+   
+   **验收**：编译通过 + 精度验证通过
+
+3. **穿刺结果汇总**（主Agent执行）：
+   - 收集各 `tilingkey_*/RESULT.md`
+   - 生成 `PROBE_SUMMARY.md`
+   
+4. **并行启动验证**（主Agent自检）：
+   - 确认本次响应中已同时发起 ≥3 个Task（主线 + 2个以上穿刺）
+   - 如穿刺分支 <2 个，至少发起 2 个Task（主线 + 穿刺）
+
+**穿刺结果分类**：
+| 状态 | 含义 | 迭代二处理 |
+|------|------|----------|
+| ✅ 成功 | 编译+测试通过 | 直接复用代码 |
+| ⚠️ 部分成功 | 编译通过，边界case需调整 | 参考实现逻辑 |
+| ❌ 失败 | 实现方案有问题 | 重新设计该分支 |
+
+**穿刺恢复机制**：
+
+每个穿刺任务独立恢复：
+1. 读取 `ITERATION_PLAN.md` 获取穿刺任务参数
+2. 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
+3. 对未完成的任务：使用 `ITERATION_PLAN.md` 中的参数重新启动
+4. 已完成的穿刺：跳过，复用结果
+
+**主 Agent 验证项**（进入迭代二前必须确认）：
+- [ ] 主线编译日志存在且无错误
+- [ ] 主线 Kernel 二进制文件已生成
+- [ ] 穿刺汇总报告已生成
+- [ ] **每个穿刺 RESULT.md 确认 NPU 验证通过**（状态=成功或部分成功）
+- [ ] 穿刺成功率 ≥ 50%（否则需评估风险）
 
 ---
 
@@ -401,4 +496,5 @@ graph TB
 | **Task调用参数** | [references/task-prompts.md](references/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
 | **数据流说明** | [references/data-flow.md](references/data-flow.md) | 各阶段输入输出文件说明 |
 | **错误处理指南** | [references/error-handling.md](references/error-handling.md) | 各阶段错误类型、回退策略 |
+| **Kernel直调Skill** | `ascendc-kernel-launch` | Kernel直调工程模板，用于并行穿刺验证 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |

@@ -356,9 +356,11 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 1. 阅读模板了解文档结构：{file:./references/detailed-design-template.template}
 2. 按模板填写各章节内容
 
-**输出路径**：`docs/{算子名称}_DETAILED_DESIGN.md`
+**输出路径**：
+- 详细设计文档：`docs/{算子名称}_DETAILED_DESIGN.md`
+- **迭代执行计划**：`docs/{算子名称}_ITERATION_PLAN.md`
 
-**核心必填项**：
+**详细设计核心必填项**：
 1. 概述（算子功能、数学公式）
 2. 架构设计（4 视图）
 3. 实现方案（模板划分、TilingData、API 映射、数据流、内存管理）
@@ -366,6 +368,10 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 5. 风险评估
 6. 交付件清单
 7. 迭代规划
+
+**迭代执行计划**：
+- 模板：{file:./references/iteration-plan-template.template}
+- 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
 
 ### 设计要点
 
