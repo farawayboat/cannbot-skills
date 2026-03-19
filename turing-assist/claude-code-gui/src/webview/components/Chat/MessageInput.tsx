@@ -1,12 +1,4 @@
-import {
-    AlertTriangle,
-    Brain,
-    FileCode,
-    Paperclip,
-    Send,
-    Square,
-    Wrench
-} from "lucide-react";
+import { AlertTriangle, Brain, FileCode, Paperclip, Send, Square, Wrench } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useFileMention } from "../../hooks/useFileMention";
 import { useSkillList } from "../../hooks/useSkillList";
@@ -135,6 +127,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         if (newContent === "/") {
             setIsSkillDropdownOpen(true);
             setSkillSelectedIndex(0);
+            // Skills are already cached, no need to refetch every time
         } else if (!newContent.startsWith("/")) {
             setIsSkillDropdownOpen(false);
         }
@@ -278,7 +271,12 @@ export const MessageInput: React.FC<MessageInputProps> = ({
 
             // If skill dropdown is open, let it handle navigation keys
             if (isSkillDropdownOpen) {
-                if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowUp" || e.key === "ArrowDown") {
+                if (
+                    e.key === "Enter" ||
+                    e.key === "Escape" ||
+                    e.key === "ArrowUp" ||
+                    e.key === "ArrowDown"
+                ) {
                     e.preventDefault();
                     e.stopPropagation();
                     return;

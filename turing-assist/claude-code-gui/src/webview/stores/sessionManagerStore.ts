@@ -15,6 +15,8 @@ import { SessionMode } from "../../shared/types/session";
 // Types
 // ============================================================================
 
+const MIN_SWITCH_DURATION = 300;
+
 /**
  * 会话管理器状态
  */
@@ -68,8 +70,22 @@ export type SessionManagerStore = SessionManagerState & SessionManagerActions;
 // Initial State
 // ============================================================================
 
+function getInitialMode(): SessionMode {
+    if (typeof window !== "undefined") {
+        const targetMode = (window as any).__TARGET_MODE__;
+        if (targetMode === "opencode") {
+            console.log("[SessionManager] 检测到目标模式: OpenCode");
+            return SessionMode.OPENCODE;
+        } else if (targetMode === "claude") {
+            console.log("[SessionManager] 检测到目标模式: ClaudeCode");
+            return SessionMode.CLAUDE_CODE;
+        }
+    }
+    return SessionMode.CLAUDE_CODE;
+}
+
 const initialState: SessionManagerState = {
-    activeMode: SessionMode.CLAUDE_CODE,
+    activeMode: getInitialMode(),
     claudeCodeSessionId: null,
     openCodeSessionId: null,
     isSwitching: false,
@@ -101,6 +117,7 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
         }
 
         set({ isSwitching: true, previousMode: activeMode });
+        const switchStartTime = Date.now();
 
         try {
             // 清理当前模式的会话
@@ -118,7 +135,10 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
                 // 只有当 pendingSession 存在且没有发送过消息时才清除
                 // 如果已经发送过消息，会话已经在历史列表中，不需要清除
                 if (pendingSession) {
-                    console.log("[SessionManager] 清除未发送消息的临时会话:", pendingSession.sessionId);
+                    console.log(
+                        "[SessionManager] 清除未发送消息的临时会话:",
+                        pendingSession.sessionId,
+                    );
                     useOpenCodeStore.getState().setPendingSession(null);
                 }
                 // 通知扩展层停止 OpenCode 会话
@@ -131,6 +151,15 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
 
             // 切换到新模式
             set({ activeMode: mode });
+
+            // 如果切换到 ClaudeCode 模式，立即清除前端消息状态
+            // 这样可以避免短暂显示旧会话内容
+            if (mode === SessionMode.CLAUDE_CODE) {
+                const { useChatStore } = await import("./chatStore");
+                useChatStore.getState().clearMessages();
+                useChatStore.getState().setSessionId(null);
+                console.log("[SessionManager] 切换到 ClaudeCode 模式，已清除前端消息");
+            }
 
             // 如果切换到 OpenCode 模式，重置会话状态
             // 这样 ChatView 会尝试加载历史会话
@@ -151,22 +180,37 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
                 });
             }
         } finally {
-            set({ isSwitching: false });
+            // 确保骨架屏至少显示 MIN_SWITCH_DURATION 毫秒
+            const elapsed = Date.now() - switchStartTime;
+            const remainingTime = Math.max(0, MIN_SWITCH_DURATION - elapsed);
+
+            setTimeout(() => {
+                set({ isSwitching: false });
+            }, remainingTime);
         }
     },
 
     createNewSession: async (mode) => {
-        const { isSwitching } = get();
-
-        // 防止在切换过程中创建会话
-        if (isSwitching) {
-            return;
-        }
-
         // 如果当前模式与目标模式不同，先切换
         const { activeMode } = get();
         if (activeMode !== mode) {
             await get().switchMode(mode);
+            // 等待模式切换完成（isSwitching 变为 false）
+            await new Promise<void>((resolve) => {
+                const checkSwitching = () => {
+                    if (!get().isSwitching) {
+                        resolve();
+                    } else {
+                        setTimeout(checkSwitching, 50);
+                    }
+                };
+                // 初始检查可能已经完成
+                if (!get().isSwitching) {
+                    resolve();
+                } else {
+                    setTimeout(checkSwitching, 50);
+                }
+            });
         }
 
         // 对于 OpenCode 模式，创建空白新会话
@@ -182,6 +226,7 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
             // 不立即创建会话，由 handleSendMessage 在发送第一条消息时创建
         } else {
             // Claude Code 模式直接创建会话
+            console.log("[SessionManager] ClaudeCode 模式：创建新会话");
             if (typeof window !== "undefined" && (window as any).vscode) {
                 (window as any).vscode.postMessage({
                     type: "newSession",

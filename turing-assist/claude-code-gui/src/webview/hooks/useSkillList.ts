@@ -17,13 +17,20 @@ export function useSkillList(): UseSkillListResult {
     const [localSkills, setLocalSkills] = useState<SkillItem[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    
+
     const hasRequestedRef = useRef(false);
 
     // Fetch CLI skills (cached)
-    const fetchCliSkills = useCallback(() => {
-        console.log("[useSkillList] fetchCliSkills called, isFetching:", isFetchingCliSkills, "hasCache:", !!cliSkillsCache);
-        if (isFetchingCliSkills || cliSkillsCache) {
+    const fetchCliSkills = useCallback((forceRefresh: boolean = false) => {
+        console.log(
+            "[useSkillList] fetchCliSkills called, isFetching:",
+            isFetchingCliSkills,
+            "hasCache:",
+            !!cliSkillsCache,
+            "forceRefresh:",
+            forceRefresh,
+        );
+        if (!forceRefresh && (isFetchingCliSkills || cliSkillsCache)) {
             console.log("[useSkillList] Skipping CLI fetch - already fetching or cached");
             return;
         }
@@ -35,13 +42,14 @@ export function useSkillList(): UseSkillListResult {
         console.log("[useSkillList] Posting fetchClaudeCliSkills message to extension");
         (window as any).vscode?.postMessage({
             type: "fetchClaudeCliSkills",
+            forceRefresh,
         });
     }, []);
 
     // Fetch local skills (user + built-in) - always real-time
     const fetchLocalSkills = useCallback(() => {
         console.log("[useSkillList] fetchLocalSkills called - fetching real-time from extension");
-        
+
         (window as any).vscode?.postMessage({
             type: "loadSkills",
         });
@@ -50,13 +58,13 @@ export function useSkillList(): UseSkillListResult {
     // Initial fetch - CLI cached, local real-time
     useEffect(() => {
         console.log("[useSkillList] Initial fetch - CLI cached, local real-time");
-        
+
         // Fetch CLI skills (cached)
         if (!hasRequestedRef.current && !cliSkillsCache) {
             hasRequestedRef.current = true;
             fetchCliSkills();
         }
-        
+
         // Always fetch local skills in real-time
         fetchLocalSkills();
     }, [fetchCliSkills, fetchLocalSkills]);
@@ -66,12 +74,12 @@ export function useSkillList(): UseSkillListResult {
         const handleMessage = (event: MessageEvent) => {
             const message = event.data;
             console.log("[useSkillList] Received message type:", message?.type);
-            
+
             if (message?.type === "claudeCliSkills") {
                 console.log("[useSkillList] Received claudeCliSkills message:", message);
                 isFetchingCliSkills = false;
                 setIsLoading(false);
-                
+
                 if (message.error) {
                     console.error("[useSkillList] Error from extension:", message.error);
                     setError(message.error);
@@ -84,10 +92,13 @@ export function useSkillList(): UseSkillListResult {
                     cliSkillsCache = skills;
                     setCliSkills(skills);
                     setError(null);
-                    console.log("[useSkillList] CLI skills cached:", skills.map(s => s.name).join(", "));
+                    console.log(
+                        "[useSkillList] CLI skills cached:",
+                        skills.map((s) => s.name).join(", "),
+                    );
                 }
             }
-            
+
             // Listen for local skills data (real-time)
             // This is sent when:
             // - Initial load
@@ -95,19 +106,32 @@ export function useSkillList(): UseSkillListResult {
             // - Skill toggled (after _toggleSkill -> _loadSkills)
             // - Skill uploaded (after _uploadSkill -> _loadSkills)
             if (message?.type === "skillsData") {
-                console.log("[useSkillList] Received skillsData (local skills):", message.skills?.length || 0);
+                console.log(
+                    "[useSkillList] Received skillsData (local skills):",
+                    message.skills?.length || 0,
+                );
                 console.log("[useSkillList] skillsData content:", message.skills);
-                
+
                 if (message.skills && Array.isArray(message.skills)) {
-                    console.log("[useSkillList] All skills before filter:", message.skills.map((s: any) => ({ name: s.metadata?.name, enabled: s.enabled, isBuiltIn: s.isBuiltIn })));
+                    console.log(
+                        "[useSkillList] All skills before filter:",
+                        message.skills.map((s: any) => ({
+                            name: s.metadata?.name,
+                            enabled: s.enabled,
+                            isBuiltIn: s.isBuiltIn,
+                        })),
+                    );
                     const skills: SkillItem[] = message.skills
                         .filter((s: any) => s.enabled)
                         .map((s: any) => ({
                             name: s.metadata?.name || "",
                             description: s.metadata?.description || "",
                         }));
-                    
-                    console.log("[useSkillList] Filtered enabled skills:", skills.map(s => s.name).join(", "));
+
+                    console.log(
+                        "[useSkillList] Filtered enabled skills:",
+                        skills.map((s) => s.name).join(", "),
+                    );
                     setLocalSkills(skills);
                     console.log("[useSkillList] Local skills updated, count:", skills.length);
                 }
@@ -126,27 +150,34 @@ export function useSkillList(): UseSkillListResult {
         isFetchingCliSkills = false;
         setCliSkills([]);
         setError(null);
-        // Fetch both
-        fetchCliSkills();
+        // Fetch both (force refresh for CLI)
+        fetchCliSkills(true);
         fetchLocalSkills();
     }, [fetchCliSkills, fetchLocalSkills]);
 
     const mergedSkills = useMemo(() => {
         // Merge and deduplicate - local skills take priority over CLI skills
         const skillMap = new Map<string, SkillItem>();
-        
+
         // Add CLI skills first
-        cliSkills.forEach(skill => {
+        cliSkills.forEach((skill) => {
             skillMap.set(skill.name.toLowerCase(), skill);
         });
-        
+
         // Add local skills (will override CLI if same name)
-        localSkills.forEach(skill => {
+        localSkills.forEach((skill) => {
             skillMap.set(skill.name.toLowerCase(), skill);
         });
-        
+
         const allSkills = Array.from(skillMap.values());
-        console.log("[useSkillList] Merged skills - CLI:", cliSkills.length, "Local:", localSkills.length, "Total unique:", allSkills.length);
+        console.log(
+            "[useSkillList] Merged skills - CLI:",
+            cliSkills.length,
+            "Local:",
+            localSkills.length,
+            "Total unique:",
+            allSkills.length,
+        );
         return allSkills;
     }, [cliSkills, localSkills]);
 

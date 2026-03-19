@@ -16,3 +16,4 @@ export { CollapsibleSection } from "./CollapsibleSection";
 export type { CollapsibleSectionProps } from "./CollapsibleSection";
 export { ToolIcon, getToolIcon } from "./ToolIcon";
 export type { ToolIconProps } from "./ToolIcon";
+export { ChatSkeleton, OpenCodeSkeleton, ModeSwitchSkeleton } from "./ChatSkeleton";

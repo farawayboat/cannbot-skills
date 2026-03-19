@@ -21,15 +21,16 @@ interface SkillDropdownProps {
 function filterSkills(skills: SkillItem[], query: string): SkillItem[] {
     if (!query) return skills;
     const lowerQuery = query.toLowerCase();
-    return skills.filter(s => 
-        s.name.toLowerCase().includes(lowerQuery) ||
-        s.description.toLowerCase().includes(lowerQuery)
+    return skills.filter(
+        (s) =>
+            s.name.toLowerCase().includes(lowerQuery) ||
+            s.description.toLowerCase().includes(lowerQuery),
     );
 }
 
 function deduplicateSkills(skills: SkillItem[]): SkillItem[] {
     const seen = new Set<string>();
-    return skills.filter(skill => {
+    return skills.filter((skill) => {
         const key = skill.name.toLowerCase();
         if (seen.has(key)) {
             return false;
@@ -46,15 +47,15 @@ function useDebouncedRefresh(onRefresh: (() => void) | undefined, delay: number 
 
     const handleRefresh = useCallback(() => {
         if (!onRefresh || isRefreshing) return;
-        
+
         setIsRefreshing(true);
         onRefresh();
-        
+
         // Clear any existing timeout
         if (timeoutRef.current) {
             clearTimeout(timeoutRef.current);
         }
-        
+
         // Set new timeout to re-enable refresh button
         timeoutRef.current = setTimeout(() => {
             setIsRefreshing(false);
@@ -94,7 +95,7 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
     const handleKeyDown = useCallback(
         (e: KeyboardEvent) => {
             if (!isOpen) return;
-            
+
             switch (e.key) {
                 case "ArrowDown":
                     e.preventDefault();
@@ -120,7 +121,7 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                     break;
             }
         },
-        [isOpen, filteredSkills, selectedIndex, onSelectedIndexChange, onSelect, onClose]
+        [isOpen, filteredSkills, selectedIndex, onSelectedIndexChange, onSelect, onClose],
     );
 
     useEffect(() => {
@@ -132,7 +133,9 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
 
     useEffect(() => {
         if (listRef.current && filteredSkills.length > 0) {
-            const selectedElement = listRef.current.querySelector(`[data-index="${selectedIndex}"]`) as HTMLElement;
+            const selectedElement = listRef.current.querySelector(
+                `[data-index="${selectedIndex}"]`,
+            ) as HTMLElement;
             selectedElement?.scrollIntoView({ block: "nearest" });
         }
     }, [selectedIndex, filteredSkills.length]);
@@ -155,9 +158,10 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                             className={`
                                 flex items-center gap-1 px-2 py-1 rounded text-xs
                                 transition-colors
-                                ${isRefreshing
-                                    ? "text-white/30 cursor-not-allowed"
-                                    : "text-white/60 hover:text-white hover:bg-white/10"
+                                ${
+                                    isRefreshing
+                                        ? "text-white/30 cursor-not-allowed"
+                                        : "text-white/60 hover:text-white hover:bg-white/10"
                                 }
                             `}
                             title={isRefreshing ? "5秒内只能刷新一次" : "刷新技能列表"}
@@ -174,12 +178,8 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                     )}
                 </div>
             </div>
-            
-            <div
-                ref={listRef}
-                className="max-h-72 overflow-y-auto"
-                role="listbox"
-            >
+
+            <div ref={listRef} className="max-h-72 overflow-y-auto" role="listbox">
                 {isLoading && filteredSkills.length === 0 ? (
                     <div className="px-3 py-8 text-sm text-white/40 text-center flex flex-col items-center gap-2">
                         <Loader2 className="w-5 h-5 animate-spin text-orange-400" />
@@ -192,7 +192,7 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                 ) : (
                     filteredSkills.map((skill, index) => {
                         const isSelected = index === selectedIndex;
-                        
+
                         return (
                             <div
                                 key={skill.name}
@@ -210,24 +210,22 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                                 className={`
                                     flex items-start gap-2 px-3 py-2 cursor-pointer
                                     transition-colors border-b border-white/5 last:border-b-0
-                                    ${isSelected
-                                        ? "bg-orange-500/10 text-orange-400"
-                                        : "hover:bg-white/10 text-white/80"
+                                    ${
+                                        isSelected
+                                            ? "bg-orange-500/10 text-orange-400"
+                                            : "hover:bg-white/10 text-white/80"
                                     }
                                 `}
                             >
                                 <div className="flex-1 min-w-0">
                                     <div className="text-sm font-medium">/{skill.name}</div>
-                                    <div className="text-xs text-white/50 mt-0.5 line-clamp-2">
-                                        {skill.description}
-                                    </div>
                                 </div>
                             </div>
                         );
                     })
                 )}
             </div>
-            
+
             <div className="flex items-center gap-3 px-3 py-2 border-t border-white/5 text-xs text-white/40">
                 <span>
                     <kbd className="px-1 py-0.5 rounded bg-white/10">↑</kbd>

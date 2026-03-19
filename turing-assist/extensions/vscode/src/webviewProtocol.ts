@@ -65,33 +65,44 @@ export class VsCodeWebviewProtocol
           "cann-assist",
         );
         vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        // 创建新会话
+        setTimeout(() => {
+          vscode.commands.executeCommand("cann-assist.newSession");
+        }, 300);
         respond({ done: true, content: undefined, status: "success" });
         return;
       }
       if (msg.messageType === "switchToClaudeGui") {
+        // 先设置 targetMode，再聚焦 webview（避免 webview 加载时使用旧的 targetMode）
+        vscode.commands.executeCommand(
+          "claude-code-gui.setTargetMode",
+          "claude",
+        );
         vscode.commands.executeCommand(
           "setContext",
           "cann-assist.activeGUI",
           "claude-code",
         );
         vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        // 延迟调用新会话，等待 webview 就绪
+        setTimeout(() => {
+          vscode.commands.executeCommand("claude-code-gui.newSession");
+        }, 500);
         respond({ done: true, content: undefined, status: "success" });
         return;
       }
       if (msg.messageType === "opencode.connectAndCreateSession") {
-        // 切换到 Claude Code GUI
+        // 先设置 targetMode，再聚焦 webview
+        vscode.commands.executeCommand(
+          "claude-code-gui.setTargetMode",
+          "opencode",
+        );
         vscode.commands.executeCommand(
           "setContext",
           "cann-assist.activeGUI",
           "claude-code",
         );
         vscode.commands.executeCommand("claude-code-gui.chatView.focus");
-        // 等待 Claude Code GUI 加载完成后，触发 OpenCode 会话创建
-        // 使用更长的等待时间确保 webview 完全初始化
-        setTimeout(() => {
-          // 先切换到 OpenCode 模式，然后创建会话
-          vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
-        }, 1500);
         respond({ done: true, content: undefined, status: "success" });
         return;
       }

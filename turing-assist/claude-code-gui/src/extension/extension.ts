@@ -144,24 +144,62 @@ export function activate(context: vscode.ExtensionContext): void {
         claudeService.stopProcess();
     });
 
+    // Register command to set target mode (synchronous, called before focusing webview)
+    const setTargetModeCommand = vscode.commands.registerCommand(
+        "claude-code-gui.setTargetMode",
+        (mode: "claude" | "opencode") => {
+            panelProvider.setTargetMode(mode);
+        },
+    );
+
     // Register command to switch to OpenCode mode
     const switchToOpenCodeCommand = vscode.commands.registerCommand(
         "claude-code-gui.switchToOpenCode",
         async () => {
             console.log("Claude Code GUI switch to OpenCode command executed!");
 
-            // 等待 webview 就绪后再发送 switchMode 消息
-            const isReady = await panelProvider.waitForWebviewReady(5000);
-            if (!isReady) {
-                console.warn("[Extension] Webview not ready, resetting state and retrying...");
-                panelProvider.resetWebviewReadyState();
-            }
+            // 设置目标模式，用于 webview 重新加载时初始化
+            panelProvider.setTargetMode("opencode");
 
-            // 发送消息到 webview 切换到 OpenCode 模式
-            panelProvider.postMessage({
-                type: "switchMode",
-                mode: "opencode",
-            });
+            // 尝试等待 webview 就绪
+            const isReady = await panelProvider.waitForWebviewReady(2000);
+
+            if (isReady) {
+                // Webview 已就绪，直接发送消息切换模式
+                panelProvider.postMessage({
+                    type: "switchMode",
+                    mode: "opencode",
+                });
+            } else {
+                // Webview 未就绪，重新加载 webview 并设置目标模式
+                console.log("[Extension] Webview not ready, reloading with target mode...");
+                panelProvider.reloadWebviewWithMode("opencode");
+            }
+        },
+    );
+
+    // Register command to switch to ClaudeCode mode
+    const switchToClaudeCodeCommand = vscode.commands.registerCommand(
+        "claude-code-gui.switchToClaudeCode",
+        async () => {
+            console.log("Claude Code GUI switch to ClaudeCode command executed!");
+
+            // 设置目标模式为 claude，覆盖之前可能设置的 opencode
+            panelProvider.setTargetMode("claude");
+
+            // 尝试等待 webview 就绪
+            const isReady = await panelProvider.waitForWebviewReady(2000);
+
+            if (isReady) {
+                // Webview 已就绪，直接发送消息切换模式
+                panelProvider.postMessage({
+                    type: "switchToClaudeGui",
+                });
+            } else {
+                // Webview 未就绪，重新加载 webview 并设置目标模式
+                console.log("[Extension] Webview not ready, reloading with target mode...");
+                panelProvider.reloadWebviewWithMode("claude");
+            }
         },
     );
 
@@ -178,13 +216,10 @@ export function activate(context: vscode.ExtensionContext): void {
     );
 
     // Register command for VSCode title bar - New Session (for chatView)
-    const newChatCommand = vscode.commands.registerCommand(
-        "claude-code-gui.newChat",
-        () => {
-            console.log("[Extension] newChat command executed");
-            panelProvider.postMessage({ type: "newChat" });
-        },
-    );
+    const newChatCommand = vscode.commands.registerCommand("claude-code-gui.newChat", () => {
+        console.log("[Extension] newChat command executed");
+        panelProvider.postMessage({ type: "newChat" });
+    });
 
     // Register webview view provider for sidebar chat
     const webviewProviderRegistration = vscode.window.registerWebviewViewProvider(
@@ -221,7 +256,9 @@ export function activate(context: vscode.ExtensionContext): void {
         loadConversationCommand,
         newSessionCommand,
         stopRequestCommand,
+        setTargetModeCommand,
         switchToOpenCodeCommand,
+        switchToClaudeCodeCommand,
         viewHistoryCommand,
         newChatCommand,
         webviewProviderRegistration,

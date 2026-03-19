@@ -43,6 +43,9 @@ export class PanelProvider {
         this._webviewReadyResolve = resolve;
     });
 
+    // Target mode for webview initialization
+    private _targetMode: "claude" | "opencode" | undefined = undefined;
+
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
     private _openCodeConfigService: OpenCodeConfigService | undefined;
@@ -216,7 +219,12 @@ export class PanelProvider {
 
         // 监听 session diff 事件（参考 palot 项目）
         this._openCodeService.on("sessionDiff", (data: any) => {
-            console.log("[PanelProvider] OpenCode sessionDiff:", data.sessionId, "diffs:", data.diffs?.length);
+            console.log(
+                "[PanelProvider] OpenCode sessionDiff:",
+                data.sessionId,
+                "diffs:",
+                data.diffs?.length,
+            );
             this._postMessage({
                 type: "opencode.sessionDiff",
                 sessionId: data.sessionId,
@@ -569,6 +577,18 @@ export class PanelProvider {
         // Reset counters
         this._stateManager.resetSession();
 
+        // 通知前端清除消息列表，创建新会话视图
+        this._postMessage({
+            type: "restoreState",
+            state: {
+                messages: [],
+                sessionId: newSessionId,
+                isProcessing: false,
+                totalCost: 0,
+                totalTokens: { input: 0, output: 0 },
+            },
+        });
+
         console.log("[PanelProvider] Started new session with ID:", newSessionId);
     }
 
@@ -597,7 +617,7 @@ export class PanelProvider {
             const errorMessage = error instanceof Error ? error.message : String(error);
             console.error("[PanelProvider] Failed to connect OpenCode server:", errorMessage);
             vscode.window.showWarningMessage(
-                `OpenCode 服务启动失败: ${errorMessage}。OpenCode 功能可能不可用。`
+                `OpenCode 服务启动失败: ${errorMessage}。OpenCode 功能可能不可用。`,
             );
         }
     }
@@ -717,9 +737,7 @@ export class PanelProvider {
     /**
      * 同步 MCP 服务器到 OpenCode 后端
      */
-    private async _syncMcpServersToBackend(
-        mcpConfig: Record<string, any>,
-    ): Promise<void> {
+    private async _syncMcpServersToBackend(mcpConfig: Record<string, any>): Promise<void> {
         if (!this._openCodeService || this._openCodeService.connectionStatus !== "connected") {
             console.log("[PanelProvider] OpenCode 服务未连接，跳过 MCP 同步");
             return;
@@ -951,7 +969,35 @@ export class PanelProvider {
         if (!webview) {
             return "<html><body>Loading...</body></html>";
         }
-        return getHtml(webview, this._extensionUri);
+        return getHtml(webview, this._extensionUri, this._targetMode);
+    }
+
+    public setTargetMode(mode: "claude" | "opencode"): void {
+        this._targetMode = mode;
+    }
+
+    public reloadWebviewWithMode(mode: "claude" | "opencode"): void {
+        this._targetMode = mode;
+        const webview = this._panel?.webview || this._webview;
+        if (webview) {
+            this._webviewReady = false;
+            this._webviewReadyPromise = new Promise((resolve) => {
+                this._webviewReadyResolve = resolve;
+            });
+            webview.html = this._getHtmlForWebview();
+            this._setupWebviewMessageHandler(webview);
+            console.log(`[PanelProvider] 已重新加载 webview，目标模式: ${mode}`);
+        }
+    }
+
+    public switchToClaudeCode(): void {
+        this._targetMode = "claude";
+        const webview = this._panel?.webview || this._webview;
+        if (webview) {
+            webview.postMessage({
+                type: "switchToClaudeGui",
+            });
+        }
     }
 
     private async _handleWebviewMessage(message: WebviewMessage): Promise<void> {
@@ -1043,7 +1089,8 @@ export class PanelProvider {
 
             // Skills management
             loadSkills: () => this._loadSkills(),
-            uploadSkill: (fileName: string, fileData: string) => this._uploadSkill(fileName, fileData),
+            uploadSkill: (fileName: string, fileData: string) =>
+                this._uploadSkill(fileName, fileData),
             toggleSkill: (id: string, enabled: boolean) => this._toggleSkill(id, enabled),
             deleteSkill: (id: string) => this._deleteSkill(id),
             getSkillContent: (id: string) => this._getSkillContent(id),

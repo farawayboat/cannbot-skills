@@ -15,8 +15,8 @@ import { getSystemPrompt } from "../../shared/constants/system-prompt";
 import { convertToWSLPath } from "../utils";
 import { ClaudeProcessPool } from "./ClaudeProcessPool";
 import { ConversationMessage, ConversationService } from "./ConversationService";
-import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
 import type { MCPService } from "./MCPService";
+import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
 
 /**
  * Estimate token count for a given text
@@ -634,7 +634,8 @@ export class ClaudeService implements vscode.Disposable {
         }
 
         // Default model: claude-haiku-4-5-20251001
-        args.push("--model", "claude-haiku-4-5-20251001");
+        //args.push("--model", "claude-haiku-4-5-20251001");
+        args.push("--model", "opus");
 
         // Note: System prompt is now prepended to user messages instead of using --append-system-prompt
 

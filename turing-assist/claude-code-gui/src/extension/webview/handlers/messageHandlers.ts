@@ -616,11 +616,18 @@ const handleResetBuiltInSkills = async (
 };
 
 const handleFetchClaudeCliSkills = async (
-    _message: WebviewMessage,
+    message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
     console.log("[MessageHandler] handleFetchClaudeCliSkills called");
     try {
+        // Check if force refresh is requested
+        const forceRefresh = (message as any).forceRefresh === true;
+        if (forceRefresh) {
+            console.log("[MessageHandler] Force refresh requested, clearing cache...");
+            context.skillsService.clearCliSkillsCache();
+        }
+
         console.log("[MessageHandler] Calling skillsService.fetchClaudeCliSkills()...");
         const skills = await context.skillsService.fetchClaudeCliSkills();
         console.log("[MessageHandler] fetchClaudeCliSkills returned:", skills.length, "skills");
@@ -634,7 +641,8 @@ const handleFetchClaudeCliSkills = async (
         context.postMessage({
             type: "claudeCliSkills",
             skills: [],
-            error: error instanceof Error ? error.message : "Failed to fetch skills from Claude CLI",
+            error:
+                error instanceof Error ? error.message : "Failed to fetch skills from Claude CLI",
         });
     }
 };

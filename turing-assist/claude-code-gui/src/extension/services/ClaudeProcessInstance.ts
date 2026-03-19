@@ -8,17 +8,15 @@
  */
 
 import * as cp from "child_process";
-import * as vscode from "vscode";
 import { EventEmitter } from "events";
+import * as vscode from "vscode";
 import {
-    PermissionStatus,
-    PermissionDecision,
-    DEFAULT_WSL_CONFIG,
     getCommandPattern,
-    ToolName,
     isToolBlockedInPlanMode,
+    PermissionDecision,
+    PermissionStatus,
+    ToolName
 } from "../../shared/constants";
-import { convertToWSLPath } from "../utils";
 import { AdaptiveCacheManager } from "./AdaptiveCacheManager";
 
 /**
@@ -121,7 +119,8 @@ export class ClaudeProcessInstance {
         }
 
         // Default model: claude-haiku-4-5-20251001
-        args.push("--model", "claude-haiku-4-5-20251001");
+        //args.push("--model", "claude-haiku-4-5-20251001");
+        args.push("--model", "opus");
 
         // Add MCP config path if provided
         if (this._options.mcpConfigPath) {
