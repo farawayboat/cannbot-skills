@@ -29,8 +29,8 @@ Architect 必须输出两个独立文件，team-lead 负责监督执行：
 
 | 文件 | 路径 | 定位 | 生命周期 |
 |------|------|------|---------|
-| 技术设计 | `docs/{算子名称}-design.md` | 可复用技术参考，持续优化 | 长期 |
-| 开发计划 | `docs/{算子名称}-plan.md` | 进度跟踪、测试结果记录 | 本次开发 |
+| 技术设计 | `ops/{operator_name}/docs/design.md` | 可复用技术参考，持续优化 | 长期 |
+| 开发计划 | `ops/{operator_name}/docs/plan.md` | 进度跟踪、测试结果记录 | 本次开发 |
 
 ### Team-Lead 的文档职责
 
@@ -45,8 +45,8 @@ Architect 必须输出两个独立文件，team-lead 负责监督执行：
 
 ```
 正确：
-"请先阅读 docs/{算子名称}-design.md 获取技术设计，
-阅读 docs/{算子名称}-plan.md 了解开发计划和测试用例。"
+"请先阅读 ops/{operator_name}/docs/design.md 获取技术设计，
+阅读 ops/{operator_name}/docs/plan.md 了解开发计划和测试用例。"
 
 错误：
 在 prompt 中复制粘贴整个设计文档内容
@@ -62,26 +62,26 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 | 文件 | 写入者 | 读取者 | 用途 |
 |------|--------|--------|------|
-| `docs/{op}-design.md` | architect | developer, reviewer | 技术设计方案 |
-| `docs/{op}-plan.md` | architect（创建）, developer（更新） | team-lead, reviewer | 开发计划与进度跟踪 |
-| `cannbot_generated/{op}/` 下的代码文件 | developer | reviewer | 算子实现代码 |
-| `cannbot_generated/{op}/REVIEW.md` | reviewer | team-lead, developer | 审查报告（含 PASS/FAIL 判定） |
-| `docs/{op}-plan.md ## 设计串讲` | developer（创建）, architect（回应） | team-lead | 设计串讲质疑与回应记录 |
-| `cannbot_generated/{op}/docs/environment.json` | developer | architect, reviewer, team-lead | 环境检查结果（CANN 版本、编译器路径、NPU 可用性等） |
+| `ops/{operator_name}/docs/design.md` | architect | developer, reviewer | 技术设计方案 |
+| `ops/{operator_name}/docs/plan.md` | architect（创建）, developer（更新） | team-lead, reviewer | 开发计划与进度跟踪 |
+| `ops/{operator_name}/` 下的代码文件 | developer | reviewer | 算子实现代码 |
+| `ops/{operator_name}/docs/review.md` | reviewer | team-lead, developer | 审查报告（含 PASS/FAIL 判定） |
+| `ops/{operator_name}/docs/walkthrough.md` | developer（创建）, architect（回应） | team-lead | 设计串讲质疑与回应记录 |
+| `ops/{operator_name}/docs/environment.json` | developer | architect, reviewer, team-lead | 环境检查结果（CANN 版本、编译器路径、NPU 可用性等） |
 
 ### 状态判定规则
 
 | 检查条件 | 含义 |
 |---------|------|
-| `docs/{op}-design.md` 和 `docs/{op}-plan.md` 存在 | 设计完成 |
-| `cannbot_generated/{op}/` 下有代码文件 | 实现完成 |
-| `cannbot_generated/{op}/REVIEW.md` 存在且含 PASS | 审查通过 |
-| `cannbot_generated/{op}/REVIEW.md` 存在且含 FAIL | 审查未通过，需修复 |
-| `docs/{op}-plan.md` 中有 `## 待解决问题` | Developer 遇到设计问题，需 architect 介入 |
-| `docs/{op}-plan.md` 中有 `## 设计串讲` 且无 🔴 | 串讲通过，可进入实现 |
-| `docs/{op}-plan.md` 中有 `## 设计串讲` 且有 🔴/🟡 | 串讲有问题，需 Architect 回应或 Team-Lead 仲裁 |
-| `cannbot_generated/{op}/docs/environment.json` 存在且 `validation.all_passed` 为 true | 环境检查通过，可进入设计阶段 |
-| `cannbot_generated/{op}/docs/environment.json` 不存在或检查失败 | 禁止进入设计阶段 |
+| `ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md` 存在 | 设计完成 |
+| `ops/{operator_name}/` 下有代码文件 | 实现完成 |
+| `ops/{operator_name}/docs/review.md` 存在且含 PASS | 审查通过 |
+| `ops/{operator_name}/docs/review.md` 存在且含 FAIL | 审查未通过，需修复 |
+| `ops/{operator_name}/docs/plan.md` 中有 `## 待解决问题` | Developer 遇到设计问题，需 architect 介入 |
+| `ops/{operator_name}/docs/walkthrough.md` 中有 `## 设计串讲` 且无 🔴 | 串讲通过，可进入实现 |
+| `ops/{operator_name}/docs/walkthrough.md` 中有 `## 设计串讲` 且有 🔴/🟡 | 串讲有问题，需 Architect 回应或 Team-Lead 仲裁 |
+| `ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true | 环境检查通过，可进入设计阶段 |
+| `ops/{operator_name}/docs/environment.json` 不存在或检查失败 | 禁止进入设计阶段 |
 
 ---
 
@@ -93,33 +93,33 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 ```
 请执行环境检查（Phase 0）：
-- 算子名称：{算子名称}
+- 算子名称：{operator_name}
 - 运行 init_operator_project.sh 初始化项目目录（如已存在则跳过）
 - 运行 verify_environment.sh 验证环境
-- 确认 cannbot_generated/{算子名称}/docs/environment.json 已生成
+- 确认 ops/{operator_name}/docs/environment.json 已生成
 ```
 
 **完成后验证**：
 
-读取 `cannbot_generated/{算子名称}/docs/environment.json`，检查 `validation.all_passed` 字段：
+读取 `ops/{operator_name}/docs/environment.json`，检查 `validation.all_passed` 字段：
 - **true** → 环境检查通过，继续 Step 2
 - **false 或文件不存在** → 告知用户环境检查未通过，附上失败原因（从 `validation.failed_checks` 读取），**禁止进入 Step 2**
 
 ### Step 2：设计
 
-**前置条件**：`cannbot_generated/{算子名称}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
+**前置条件**：`ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
 
 调用 architect subagent，prompt 包含：算子名称、用户需求描述、环境信息文件路径：
 
 ```
 请为以下算子设计方案：
-- 算子名称：{算子名称}
+- 算子名称：{operator_name}
 - 需求描述：{用户需求}
-- 环境信息：cannbot_generated/{算子名称}/docs/environment.json
+- 环境信息：ops/{operator_name}/docs/environment.json
 ```
 
 验证输出：
-- `docs/{算子名称}-design.md` 和 `docs/{算子名称}-plan.md` 都存在
+- `ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md` 都存在
 - 如果只输出了单文件，重新调用 architect 要求拆分
 
 > **注意**：`ascendc-kernel-develop-workflow` 技能中的阶段1独立评估（通用 Agent 10分制打分）适用于单 Agent 模式。在 agent team 模式下，设计质量由 Step 2.5 串讲机制保障，**不再额外调用独立评估**。
@@ -134,15 +134,15 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 ```
 请以「设计串讲模式」审查以下算子的设计方案：
-- 算子名称：{算子名称}
-- 技术设计：docs/{算子名称}-design.md
-- 开发计划：docs/{算子名称}-plan.md
-请在 plan.md 中追加「## 设计串讲」章节，输出质疑清单。
+- 算子名称：{operator_name}
+- 技术设计：ops/{operator_name}/docs/design.md
+- 开发计划：ops/{operator_name}/docs/plan.md
+请将质疑清单输出到 ops/{operator_name}/docs/walkthrough.md。
 ```
 
 **2.5b — Team-Lead 评估严重性**：
 
-读取 `docs/{算子名称}-plan.md ## 设计串讲` 章节：
+读取 `ops/{operator_name}/docs/walkthrough.md` 章节：
 - 如果审查结论为「设计可直接实现」且全部 🟢 建议 → **跳过 2.5c/2.5d，直接进入 Step 3**
 - 如果存在 🔴 阻塞 或 🟡 需讨论 问题 → 继续 2.5c
 
@@ -150,17 +150,17 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 ```
 请以「串讲回应模式」回应 Developer 对设计方案的质疑：
-- 算子名称：{算子名称}
-- 技术设计：docs/{算子名称}-design.md
-- 开发计划（含串讲质疑）：docs/{算子名称}-plan.md
-请读取 plan.md 中的「## 设计串讲」章节，逐一回应质疑，并根据需要更新 design.md。
+- 算子名称：{operator_name}
+- 技术设计：ops/{operator_name}/docs/design.md
+- 开发计划（含串讲质疑）：ops/{operator_name}/docs/plan.md
+请读取 ops/{operator_name}/docs/walkthrough.md，逐一回应质疑，并根据需要更新 design.md。
 ```
 
 **2.5d — Team-Lead 仲裁遗留分歧**：
 
-读取 plan.md 串讲章节中 Architect 的回应，对标注 `❌ 保留原设计` 的分歧项：
+读取 walkthrough.md 串讲章节中 Architect 的回应，对标注 `❌ 保留原设计` 的分歧项：
 1. 查阅官方文档（`asc-devkit/docs/api/context/`）和示例（`asc-devkit/examples/`）
-2. 做出裁决，写入 `docs/{算子名称}-plan.md ## 设计串讲仲裁`
+2. 做出裁决，写入 `ops/{operator_name}/docs/walkthrough.md ## 设计串讲仲裁`
 3. 裁决格式：`问题 X：采纳 Developer / 采纳 Architect + 理由`
 4. 如裁决需要修改设计 → 重新调用 Architect subagent 更新 design.md
 
@@ -174,8 +174,8 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 ```
 请先阅读以下文件：
-- docs/{算子名称}-design.md — 技术设计（核心参考）
-- docs/{算子名称}-plan.md — 开发计划（请在开发中持续更新）
+- ops/{operator_name}/docs/design.md — 技术设计（核心参考）
+- ops/{operator_name}/docs/plan.md — 开发计划（请在开发中持续更新）
 然后开始实现。
 ```
 
@@ -183,16 +183,16 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 Developer 完成后，调用 reviewer subagent，prompt 包含：
 - 算子名称
-- 代码路径 `cannbot_generated/{算子名称}/`
-- 设计文档路径 `docs/{算子名称}-design.md`
-- 环境信息路径 `cannbot_generated/{算子名称}/docs/environment.json`
+- 代码路径 `ops/{operator_name}/`
+- 设计文档路径 `ops/{operator_name}/docs/design.md`
+- 环境信息路径 `ops/{operator_name}/docs/environment.json`
 
-读取 `cannbot_generated/{算子名称}/REVIEW.md` 获取审查结果。
+读取 `ops/{operator_name}/docs/review.md` 获取审查结果。
 
 ### Step 5：修复循环
 
-如果 REVIEW.md 判定为 FAIL：
-1. 调用 developer subagent，prompt 中给出 REVIEW.md 路径和修复要求
+如果 review.md 判定为 FAIL：
+1. 调用 developer subagent，prompt 中给出 review.md 路径和修复要求
 2. Developer 修复后，重新调用 reviewer subagent 进行 re-review
 3. 重复直到 PASS 或 PASS WITH NOTES
 
@@ -211,9 +211,9 @@ Developer 完成后，调用 reviewer subagent，prompt 包含：
 当 developer 对 reviewer 的审查结果有异议时，team-lead 直接仲裁。
 
 **处理流程**：
-1. 读取 REVIEW.md 中的争议内容
+1. 读取 review.md 中的争议内容
 2. 查阅官方文档和示例
-3. 做出裁决，将仲裁结果写入 `cannbot_generated/{算子名称}/REVIEW.md ## 仲裁记录`
+3. 做出裁决，将仲裁结果写入 `ops/{operator_name}/docs/review.md ## 仲裁记录`
 4. 根据裁决结果决定是否需要 developer 修复或 reviewer 重新审查
 
 **裁决原则**（优先级从高到低）：

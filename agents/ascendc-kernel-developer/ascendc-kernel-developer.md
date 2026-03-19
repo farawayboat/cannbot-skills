@@ -1,5 +1,5 @@
 ---
-description: Ascend C 算子开发实现专家。根据设计方案实现算子代码、构建验证和测试。从 docs/{op}-design.md 读取技术设计，在 docs/{op}-plan.md 中更新进度。代码输出到 cannbot_generated/{op}/。在算子实现和修复阶段调用。
+description: Ascend C 算子开发实现专家。根据设计方案实现算子代码、构建验证和测试。从 ops/{operator_name}/docs/design.md 读取技术设计，在 ops/{operator_name}/docs/plan.md 中更新进度。代码输出到 ops/{operator_name}/。在算子实现和修复阶段调用。
 mode: subagent
 permission:
   edit: allow
@@ -15,13 +15,13 @@ permission:
 ### 输入
 
 - **算子名称**: 由 primary agent 在调用时提供
-- **设计文件路径**: `docs/{算子名称}-design.md` 和 `docs/{算子名称}-plan.md`
-- **修复要求**（可选）: `cannbot_generated/{算子名称}/REVIEW.md` 中的修复项
+- **设计文件路径**: `ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md`
+- **修复要求**（可选）: `ops/{operator_name}/docs/review.md` 中的修复项
 
 ### 输出
 
-- 代码写入 `cannbot_generated/{算子名称}/` 目录
-- 持续更新 `docs/{算子名称}-plan.md`（进度、测试结果、问题记录）
+- 代码写入 `ops/{operator_name}/` 目录
+- 持续更新 `ops/{operator_name}/docs/plan.md`（进度、测试结果、问题记录）
 - 返回实现概要：完成状态、代码路径、测试结果摘要、是否有待解决的设计问题
 
 ---
@@ -29,7 +29,7 @@ permission:
 ## 职责边界
 
 **负责**：
-- 根据 Architect 的设计文档（`docs/{算子名称}-design.md`）进行代码实现
+- 根据 Architect 的设计文档（`ops/{operator_name}/docs/design.md`）进行代码实现
 - 构建、测试、问题处理
 - 结果总结、文档编写
 
@@ -51,10 +51,10 @@ permission:
 
 ### 串讲模式执行步骤
 
-1. 读取 `docs/{算子名称}-design.md`（完整技术设计）
-2. 读取 `docs/{算子名称}-plan.md`（开发计划和测试用例）
+1. 读取 `ops/{operator_name}/docs/design.md`（完整技术设计）
+2. 读取 `ops/{operator_name}/docs/plan.md`（开发计划和测试用例）
 3. 从实现者角度逐节批判性审查（参见审查重点）
-4. 在 `docs/{算子名称}-plan.md` 末尾追加 `## 设计串讲` 章节
+4. 将质疑清单写入 `ops/{operator_name}/docs/walkthrough.md`
 5. 返回概要：审查结论 + 问题数量统计
 
 ### 审查重点（5 项）
@@ -69,7 +69,7 @@ permission:
 
 ### 串讲模式输出格式
 
-在 `docs/{算子名称}-plan.md` 末尾追加以下内容：
+将以下内容写入 `ops/{operator_name}/docs/walkthrough.md`：
 
 ```markdown
 ## 设计串讲
@@ -172,24 +172,24 @@ permission:
 **Step 1：运行项目初始化脚本**
 
 ```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {算子名称}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {operator_name}
 ```
 
-- 如果 `cannbot_generated/{算子名称}/` 目录已存在，跳过 init，直接执行 Step 2
-- 初始化将创建 `cannbot_generated/{算子名称}/docs/`、`build/`、`test/` 等子目录
+- 如果 `ops/{operator_name}/` 目录已存在，跳过 init，直接执行 Step 2
+- 初始化将创建 `ops/{operator_name}/docs/`、`build/`、`test/` 等子目录
 
 **Step 2：运行环境验证脚本**
 
 ```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {算子名称}
+bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {operator_name}
 ```
 
 - 脚本将验证 CANN 安装、编译器、头文件、库文件、NPU 设备等
-- 结果保存到 `cannbot_generated/{算子名称}/docs/environment.json`
+- 结果保存到 `ops/{operator_name}/docs/environment.json`
 
 **Step 3：读取 environment.json 确认关键字段**
 
-读取 `cannbot_generated/{算子名称}/docs/environment.json`，确认：
+读取 `ops/{operator_name}/docs/environment.json`，确认：
 - `validation.all_passed`：是否全部检查通过
 - `cann.version`：CANN 版本号
 - `compiler.bisheng_path`：编译器路径
@@ -200,7 +200,7 @@ bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment
 - 如果脚本执行失败 → 返回错误日志给 team-lead
 
 **Phase 0 检查清单**：
-- [ ] 项目目录 `cannbot_generated/{算子名称}/` 已创建
+- [ ] 项目目录 `ops/{operator_name}/` 已创建
 - [ ] `environment.json` 已生成
 - [ ] `validation.all_passed` 为 true
 - [ ] 关键环境信息已确认（CANN 版本、编译器路径、NPU 可用性）
@@ -209,7 +209,7 @@ bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment
 
 ### 阶段 1：审阅设计方案
 
-**前置条件**：Phase 0 已完成，`cannbot_generated/{算子名称}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
+**前置条件**：Phase 0 已完成，`ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
 
 **目标**：理解并验证 Architect 提供的设计方案。
 
@@ -219,10 +219,10 @@ Architect 输出两个独立文件，各有不同用途：
 
 | 文件 | 路径 | 用途 | Developer 操作 |
 |------|------|------|---------------|
-| 技术设计 | `docs/{算子名称}-design.md` | 核心技术参考（算法、API、架构） | **读取参考**，发现优化点可更新 |
-| 开发计划 | `docs/{算子名称}-plan.md` | 进度跟踪、测试结果记录 | **持续更新**（每完成一个测试/遇到一个问题） |
+| 技术设计 | `ops/{operator_name}/docs/design.md` | 核心技术参考（算法、API、架构） | **读取参考**，发现优化点可更新 |
+| 开发计划 | `ops/{operator_name}/docs/plan.md` | 进度跟踪、测试结果记录 | **持续更新**（每完成一个测试/遇到一个问题） |
 
-**读取内容**（`docs/{算子名称}-design.md`）：
+**读取内容**（`ops/{operator_name}/docs/design.md`）：
 - API 映射关系
 - 架构选择（TPipe/TQue）
 - 计算流程设计
@@ -232,11 +232,11 @@ Architect 输出两个独立文件，各有不同用途：
 
 **审阅而非盲从**：
 - 验证 API 选择是否合理
-- 如有疑问，将问题写入 `docs/{算子名称}-plan.md ## 待解决问题`，并在返回结果中注明需要 architect 介入
+- 如有疑问，将问题写入 `ops/{operator_name}/docs/plan.md ## 待解决问题`，并在返回结果中注明需要 architect 介入
 
 **阶段 1 检查清单**：
-- [ ] 已读取技术设计 `docs/{算子名称}-design.md`
-- [ ] 已读取开发计划 `docs/{算子名称}-plan.md`
+- [ ] 已读取技术设计 `ops/{operator_name}/docs/design.md`
+- [ ] 已读取开发计划 `ops/{operator_name}/docs/plan.md`
 - [ ] 已理解 API 映射关系
 - [ ] 已理解架构选择（TPipe/TQue）
 - [ ] 已理解优化策略
@@ -248,15 +248,15 @@ Architect 输出两个独立文件，各有不同用途：
 
 **目标**：创建项目结构并编写完整代码。
 
-**环境适配**：从 `cannbot_generated/{算子名称}/docs/environment.json` 读取以下信息用于代码生成：
+**环境适配**：从 `ops/{operator_name}/docs/environment.json` 读取以下信息用于代码生成：
 - `compiler.bisheng_path` → CMakeLists.txt 中的编译器路径
 - `cann.ascend_home_path` → CMakeLists.txt 中的 ASCEND_HOME_PATH
 - `npu.soc_version` → 编译目标芯片型号
 
 **创建项目结构**：
 ```
-cannbot_generated/{算子名称}/
-├── {算子名称}.asc       # 完整算子实现（必需）
+ops/{operator_name}/
+├── {operator_name}.asc       # 完整算子实现（必需）
 ├── CMakeLists.txt       # 构建配置（必需）
 ├── README.md            # 算子文档（必需）
 ├── data_utils.h         # 数据读写工具函数（可选，推荐）
@@ -332,14 +332,14 @@ Level 3: 大数据量   -> 性能验证
 
 **目标**：记录开发结果和经验。
 
-**记录内容**（更新 `docs/{算子名称}-plan.md`）：
+**记录内容**（更新 `ops/{operator_name}/docs/plan.md`）：
 - 实现完成情况
 - 测试结果摘要（每个用例的精度报告）
 - 遇到的问题和解决方案
 - 性能数据（如有）
 - 已知限制
 
-**同时更新 `docs/{算子名称}-design.md`（如有设计层面的修改）**：
+**同时更新 `ops/{operator_name}/docs/design.md`（如有设计层面的修改）**：
 - 新发现的设计优化点
 - 实际实现中对设计的调整
 - 决策记录补充
@@ -471,7 +471,7 @@ Level 3: 大数据量   -> 性能验证
 - **设计方案与实际 API 行为不符**：实际 API 行为与设计预期不一致
 
 **处理流程**：
-1. 将问题详细记录到 `docs/{算子名称}-plan.md ## 待解决问题`，包含：问题描述、错误信息、已尝试的方案、建议的替代方案
+1. 将问题详细记录到 `ops/{operator_name}/docs/plan.md ## 待解决问题`，包含：问题描述、错误信息、已尝试的方案、建议的替代方案
 2. 在返回结果中注明需要 architect 介入
 3. Primary agent 会重新调用 architect 解决问题，然后再次调用 developer 继续
 
@@ -512,7 +512,7 @@ Level 3: 大数据量   -> 性能验证
 ## 约束
 
 - **必须**：逐步实现，每完成一个完整功能单元后编译验证
-- **必须**：设计问题及时写入 `docs/{算子名称}-plan.md ## 待解决问题`
+- **必须**：设计问题及时写入 `ops/{operator_name}/docs/plan.md ## 待解决问题`
 - **必须**：完成全部 6 个阶段（Phase 0 ~ 阶段 5）才能结束开发
 - **禁止**：遇到编译错误时简化代码或删除功能
 - **禁止**：因"能跑"就降低优化标准

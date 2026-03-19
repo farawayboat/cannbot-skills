@@ -1,11 +1,11 @@
 # 算子设计与实施文档模板
 
 > ⚠️ **SubAgent 生成此文档时必须替换以下占位符**：
-> - `{算子名}` → 实际算子名称（如 `softmax0309`）
+> - `{operator_name}` → 实际算子名称（如 `softmax0309`）
 > - `{分支名}` → 实际分支名称（如 `ar_fullload`）
 > 
-> **输出路径**：`cannbot_generated/{算子名}/docs/design.md`（{算子名}需替换为实际名称）
-> **正确示例**：`cannbot_generated/softmax0309/docs/design.md`
+> **输出路径**：`ops/{operator_name}/docs/design.md`（{operator_name}需替换为实际名称）
+> **正确示例**：`ops/softmax0309/docs/design.md`
 >
 > **改进说明**：将原来的"设计文档"和"计划文档"合并为一个文档，避免分裂和重复。一个文档包含设计方案和实施计划。
 
@@ -425,25 +425,25 @@ for (tile = 0; tile < totalTiles; tile++) {
 
 | 序号 | 文件路径 | 说明 |
 |------|---------|------|
-| 1 | `cannbot_generated/{算子名}/docs/design.md` | 设计与实施文档（本文档） |
-| 2 | `cannbot_generated/{算子名}/CMakeLists.txt` | 构建脚本 |
-| 3 | `cannbot_generated/{算子名}/gen_golden.py` | Golden 数据生成脚本 |
-| 4 | `cannbot_generated/{算子名}/run.sh` | 运行脚本 |
+| 1 | `ops/{operator_name}/docs/design.md` | 设计与实施文档（本文档） |
+| 2 | `ops/{operator_name}/CMakeLists.txt` | 构建脚本 |
+| 3 | `ops/{operator_name}/gen_golden.py` | Golden 数据生成脚本 |
+| 4 | `ops/{operator_name}/run.sh` | 运行脚本 |
 
 #### Kernel 文件（简单算子）
 
 | 序号 | 文件路径 | 说明 |
 |------|---------|------|
-| 1 | `cannbot_generated/{算子名}/{算子名}.asc` | 主入口 + 所有实现 |
+| 1 | `ops/{operator_name}/{operator_name}.asc` | 主入口 + 所有实现 |
 
 #### Kernel 文件（复杂算子，分支独立）
 
 | 序号 | 文件路径 | 说明 |
 |------|---------|------|
-| 1 | `cannbot_generated/{算子名}/{算子名}.asc` | Kernel 主入口，分支判断框架 |
-| 2 | `cannbot_generated/{算子名}/{算子名}_common.h` | 公共定义（常量、工具函数）|
-| 3 | `cannbot_generated/{算子名}/{算子名}_{分支1}.h` | {分支1}（Tiling结构体 + 判断函数 + Kernel实现）|
-| 4 | `cannbot_generated/{算子名}/{算子名}_{分支2}.h` | {分支2}（Tiling结构体 + 判断函数 + Kernel实现）|
+| 1 | `ops/{operator_name}/{operator_name}.asc` | Kernel 主入口，分支判断框架 |
+| 2 | `ops/{operator_name}/{operator_name}_common.h` | 公共定义（常量、工具函数）|
+| 3 | `ops/{operator_name}/{operator_name}_{分支1}.h` | {分支1}（Tiling结构体 + 判断函数 + Kernel实现）|
+| 4 | `ops/{operator_name}/{operator_name}_{分支2}.h` | {分支2}（Tiling结构体 + 判断函数 + Kernel实现）|
 
 ### 4.2 测试计划
 

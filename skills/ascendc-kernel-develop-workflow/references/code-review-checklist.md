@@ -292,7 +292,7 @@ target_compile_options(kernel_name PRIVATE
 **验证命令**：
 ```bash
 python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py \
-    cannbot_generated/{算子名}/CMakeLists.txt
+    ops/{operator_name}/CMakeLists.txt
 ```
 
 ### 0.5.5 常见错误

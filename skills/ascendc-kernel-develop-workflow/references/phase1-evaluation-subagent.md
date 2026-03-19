@@ -1,10 +1,10 @@
 # 阶段一：设计文档评估模板
 
 > ⚠️ **主 Agent 必须替换以下占位符后再调度 SubAgent**：
-> - `{算子名}` → 实际算子名称（如 `softmax0309`）
+> - `{operator_name}` → 实际算子名称（如 `softmax0309`）
 > 
-> **错误示例**：`cannbot_generated/{算子名}/docs/design.md`（未替换）
-> **正确示例**：`cannbot_generated/softmax0309/docs/design.md`（已替换）
+> **错误示例**：`ops/{operator_name}/docs/design.md`（未替换）
+> **正确示例**：`ops/softmax0309/docs/design.md`（已替换）
 
 > **目标读者**：通用 Agent（由主 Agent 通过 Task 工具调度）
 > 
@@ -24,9 +24,9 @@
 
 **评估 Prompt 模板**：
 ```
-你是 Ascend C 算子设计文档评审专家。请评估 {算子名} 的设计文档。
+你是 Ascend C 算子设计文档评审专家。请评估 {operator_name} 的设计文档。
 
-**设计文档**：`cannbot_generated/{算子名}/docs/design.md`
+**设计文档**：`ops/{operator_name}/docs/design.md`
 
 **评估维度（10分制）**：
 

@@ -1,11 +1,11 @@
 # 阶段二分支实现 Prompt 模板
 
 > ⚠️ **主 Agent 必须替换以下占位符后再调度 SubAgent**：
-> - `{算子名}` → 实际算子名称（如 `softmax0309`）
+> - `{operator_name}` → 实际算子名称（如 `softmax0309`）
 > - `{分支名}` → 实际分支名称（如 `ar_fullload`）
 > 
-> **错误示例**：`cat cannbot_generated/{算子名}/docs/environment.json`（未替换）
-> **正确示例**：`cat cannbot_generated/softmax0309/docs/environment.json`（已替换）
+> **错误示例**：`cat ops/{operator_name}/docs/environment.json`（未替换）
+> **正确示例**：`cat ops/softmax0309/docs/environment.json`（已替换）
 
 **使用时机**：主 Agent 调度 通用 Agent A 实现每个分支时使用此模板。
 
@@ -48,7 +48,7 @@
 
 **步骤**：
 ```bash
-cat cannbot_generated/{算子名}/docs/environment.json
+cat ops/{operator_name}/docs/environment.json
 ```
 
 **根据环境信息决定测试策略**：
@@ -59,7 +59,7 @@ cat cannbot_generated/{算子名}/docs/environment.json
 
 ### 步骤 1：读取设计文档
 
-**必须读取**：`cannbot_generated/{算子名}/docs/design.md`
+**必须读取**：`ops/{operator_name}/docs/design.md`
 
 **提取信息**：
 - 当前分支的核心流程伪代码
@@ -88,13 +88,13 @@ cat cannbot_generated/{算子名}/docs/environment.json
 
 ### 步骤 4：检查/创建公共头文件
 
-**如果是第一个分支**，创建 {算子名}_common.h（参考 `.opencode/skills/ascendc-kernel-develop-workflow/templates/common-header-template.md`）
+**如果是第一个分支**，创建 {operator_name}_common.h（参考 `.opencode/skills/ascendc-kernel-develop-workflow/templates/common-header-template.md`）
 
 ---
 
 ### 步骤 5：实现分支代码
 
-创建 {算子名}_{分支名}.h
+创建 {operator_name}_{分支名}.h
 
 **强制要求**：
 1. 严格遵循设计文档的伪代码
@@ -148,7 +148,7 @@ cat cannbot_generated/{算子名}/docs/environment.json
 ### 步骤 7：编译验证
 
 ```bash
-cd cannbot_generated/{算子名}
+cd ops/{operator_name}
 mkdir -p build && cd build
 cmake .. && make
 ```
@@ -205,14 +205,14 @@ cmake .. && make
     ],
     
     "文件清单": [
-        "cannbot_generated/{算子名}/CMakeLists.txt",
-        "cannbot_generated/{算子名}/{算子名}_common.h",
-        "cannbot_generated/{算子名}/{算子名}_{分支名}.h"
+        "ops/{operator_name}/CMakeLists.txt",
+        "ops/{operator_name}/{operator_name}_common.h",
+        "ops/{operator_name}/{operator_name}_{分支名}.h"
     ],
     
     "验证命令": {
-        "编译": "cd cannbot_generated/{算子名}/build && cmake .. && make",
-        "运行": "./build/{算子名}_custom",
+        "编译": "cd ops/{operator_name}/build && cmake .. && make",
+        "运行": "./build/{operator_name}_custom",
         "精度验证": "python verify_precision.py"
     },
     

@@ -14,7 +14,7 @@ if [ -z "$OPERATOR_NAME" ]; then
 fi
 
 # 设置项目根目录
-PROJECT_ROOT="cannbot_generated/${OPERATOR_NAME}"
+PROJECT_ROOT="ops/${OPERATOR_NAME}"
 
 echo "================================================================"
 echo "算子项目初始化"
@@ -63,7 +63,7 @@ cat > "${PROJECT_ROOT}/README.md" << README_EOF
 
 \`\`\`
 ${OPERATOR_NAME}/
-├── docs/           # 设计文档、环境检查等
+├── docs/           # 设计、计划、环境、审查、串讲文档
 ├── build/          # 编译输出
 ├── test/           # 测试数据
 ├── ${OPERATOR_NAME}.asc  # Kernel 实现（待创建）

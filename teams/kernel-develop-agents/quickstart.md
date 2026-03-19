@@ -146,10 +146,10 @@ CANNBot 采用强制工作流，确保算子开发质量：
 
 ### 产出物示例
 
-算子直调模式下，CANNBot 会在 `cannbot_generated/{operator}/` 目录下生成以下文件：
+算子直调模式下，CANNBot 会在 `ops/{operator_name}/` 目录下生成以下文件：
 
 ```
-cannbot_generated/add_custom/
+ops/add_custom/
 ├── CMakeLists.txt           # 编译配置
 ├── build.sh                 # 编译脚本
 ├── run.sh                   # 运行脚本

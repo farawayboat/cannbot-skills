@@ -1,6 +1,6 @@
 {
   "check_time": "2026-01-01T00:00:00+08:00",
-  "operator": "{算子名}",
+  "operator": "{operator_name}",
   "environment": {
     "ascend_home_path": "/home/developer/Ascend/cann-9.0.0",
     "ascend_home_path_valid": true,
