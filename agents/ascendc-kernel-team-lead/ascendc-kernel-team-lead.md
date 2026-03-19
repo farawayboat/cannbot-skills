@@ -78,8 +78,8 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 | `ops/{operator_name}/docs/review.md` 存在且含 PASS | 审查通过 |
 | `ops/{operator_name}/docs/review.md` 存在且含 FAIL | 审查未通过，需修复 |
 | `ops/{operator_name}/docs/plan.md` 中有 `## 待解决问题` | Developer 遇到设计问题，需 architect 介入 |
-| `ops/{operator_name}/docs/plan.md` 中有 `## 设计串讲` 且无 🔴 | 串讲通过，可进入实现 |
-| `ops/{operator_name}/docs/plan.md` 中有 `## 设计串讲` 且有 🔴/🟡 | 串讲有问题，需 Architect 回应或 Team-Lead 仲裁 |
+| `ops/{operator_name}/docs/walkthrough.md` 中有 `## 设计串讲` 且无 🔴 | 串讲通过，可进入实现 |
+| `ops/{operator_name}/docs/walkthrough.md` 中有 `## 设计串讲` 且有 🔴/🟡 | 串讲有问题，需 Architect 回应或 Team-Lead 仲裁 |
 | `ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true | 环境检查通过，可进入设计阶段 |
 | `ops/{operator_name}/docs/environment.json` 不存在或检查失败 | 禁止进入设计阶段 |
 
@@ -158,7 +158,7 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 
 **2.5d — Team-Lead 仲裁遗留分歧**：
 
-读取 plan.md 串讲章节中 Architect 的回应，对标注 `❌ 保留原设计` 的分歧项：
+读取 walkthrough.md 串讲章节中 Architect 的回应，对标注 `❌ 保留原设计` 的分歧项：
 1. 查阅官方文档（`asc-devkit/docs/api/context/`）和示例（`asc-devkit/examples/`）
 2. 做出裁决，写入 `ops/{operator_name}/docs/walkthrough.md ## 设计串讲仲裁`
 3. 裁决格式：`问题 X：采纳 Developer / 采纳 Architect + 理由`
@@ -191,8 +191,8 @@ Developer 完成后，调用 reviewer subagent，prompt 包含：
 
 ### Step 5：修复循环
 
-如果 REVIEW.md 判定为 FAIL：
-1. 调用 developer subagent，prompt 中给出 REVIEW.md 路径和修复要求
+如果 review.md 判定为 FAIL：
+1. 调用 developer subagent，prompt 中给出 review.md 路径和修复要求
 2. Developer 修复后，重新调用 reviewer subagent 进行 re-review
 3. 重复直到 PASS 或 PASS WITH NOTES
 
@@ -211,7 +211,7 @@ Developer 完成后，调用 reviewer subagent，prompt 包含：
 当 developer 对 reviewer 的审查结果有异议时，team-lead 直接仲裁。
 
 **处理流程**：
-1. 读取 REVIEW.md 中的争议内容
+1. 读取 review.md 中的争议内容
 2. 查阅官方文档和示例
 3. 做出裁决，将仲裁结果写入 `ops/{operator_name}/docs/review.md ## 仲裁记录`
 4. 根据裁决结果决定是否需要 developer 修复或 reviewer 重新审查
