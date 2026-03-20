@@ -1,4 +1,5 @@
 ---
+name: ascendc-kernel-developer
 description: Ascend C 算子开发实现专家。根据设计方案实现算子代码、构建验证和测试。从 ops/{operator_name}/docs/design.md 读取技术设计，在 ops/{operator_name}/docs/plan.md 中更新进度。代码输出到 ops/{operator_name}/。在算子实现和修复阶段调用。
 mode: subagent
 permission:
@@ -298,8 +299,14 @@ ops/{operator_name}/
 **目标**：编译并通过多级测试。
 
 **构建流程**：
-1. 执行编译
-2. 遇到错误**禁止**一遇到就全部推翻重写
+1. **CMake 配置验证**（编译前门禁）：
+   ```bash
+   python3 .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
+   ```
+   - 返回 0 → 配置正确，继续编译
+   - 返回 1 → 配置有误，根据输出的错误信息修复 CMakeLists.txt 后重新验证
+2. 执行编译
+3. 遇到错误**禁止**一遇到就全部推翻重写
 
 **渐进式测试**：
 ```
@@ -316,6 +323,7 @@ Level 3: 大数据量   -> 性能验证
 4. 边界值
 
 **阶段 3 检查清单**：
+- [ ] CMake 配置验证通过（`verify_cmake_config.py` 返回 0）
 - [ ] 编译通过，无错误
 - [ ] Level 0 测试通过（8-16 元素）
 - [ ] Level 1 测试通过（1K 元素）
