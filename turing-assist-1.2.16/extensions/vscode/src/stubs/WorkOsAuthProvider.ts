@@ -25,12 +25,12 @@ import {
   window,
 } from "vscode";
 
+import { Telemetry } from "../../../../core/util/posthog";
 import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
-import { Telemetry } from "../../../../core/util/posthog";
 import { UriEventHandler } from "./uriHandler";
 
-const AUTH_NAME = "GitCode";
+const AUTH_NAME = "CANNBOT";
 
 const controlPlaneEnv = getControlPlaneEnvSync(true ? "production" : "none");
 
@@ -84,7 +84,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   private _isRefreshing = false;
 
   private static EXPIRATION_TIME_MS = 1000 * 60 * 15; // 15 minutes
-  private static REFRESH_INTERVAL_MS = 1000 * 60 * 10; // 10 minutes
+  // private static REFRESH_INTERVAL_MS = 1000 * 60 * 10; // 10 minutes - 注释掉10分钟自动刷新登录状态
 
   private secretStorage: SecretStorage;
 
@@ -112,9 +112,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     void this.refreshSessions();
 
     // Set up a regular interval to refresh tokens
-    this._refreshInterval = setInterval(() => {
-      void this.refreshSessions();
-    }, WorkOsAuthProvider.REFRESH_INTERVAL_MS);
+    // 注释掉10分钟自动刷新登录状态的定时器，除非主动退出登录，否则一直是登录状态
+    // this._refreshInterval = setInterval(() => {
+    //   void this.refreshSessions();
+    // }, WorkOsAuthProvider.REFRESH_INTERVAL_MS);
   }
 
   private decodeJwt(jwt: string): Record<string, any> | null {
@@ -168,7 +169,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       if (!data) {
         return [];
       }
-
       const value = JSON.parse(data) as ContinueAuthenticationSession[];
       return value;
     } catch (e: any) {
@@ -256,6 +256,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     const finalSessions = [];
     for (const session of sessions) {
       try {
+        // Skip sessions without refreshToken
+        if (!session.refreshToken) {
+          console.warn(`Session ${session.id} has no refreshToken, skipping`);
+          continue;
+        }
+        
         const newSession = await this._refreshSessionWithRetry(
           session.refreshToken,
         );

@@ -691,6 +691,25 @@
         "command": "cann-assist.switchGUI",
         "title": "Switch GUI",
         "category": "CANN-ASSIST"
+      },
+            {
+        "command": "claude-code-gui.focusSidebar",
+        "title": "Focus Claude Code Sidebar",
+        "category": "Claude Code GUI"
+      },
+      {
+        "command": "claude-code-gui.viewHistory",
+        "title": "View History",
+        "category": "Claude Code GUI",
+        "icon": "$(history)",
+        "enablement": "!claude-code-gui.isProcessing"
+      },
+      {
+        "command": "claude-code-gui.newChat",
+        "title": "New Chat",
+        "category": "Claude Code GUI",
+        "icon": "$(add)",
+        "enablement": "!claude-code-gui.isProcessing"
       }
     ],
     "keybindings": [
@@ -996,6 +1015,16 @@
           "command": "cann-assist.clearConsole",
           "group": "navigation@1",
           "when": "view == cann-assist.cannAssistConsoleView"
+        },
+                {
+          "command": "claude-code-gui.viewHistory",
+          "group": "navigation@1",
+          "when": "view == claude-code-gui.chatView"
+        },
+        {
+          "command": "claude-code-gui.newChat",
+          "group": "navigation@2",
+          "when": "view == claude-code-gui.chatView"
         }
       ],
       "editor/title": [
@@ -1040,7 +1069,8 @@
           "id": "cann-assist.GUIView",
           "name": "CANN-ASSIST",
           "icon": "media/sidebar-icon.png",
-          "visibility": "visible"
+          "visibility": "visible",
+          "when": "cann-assist.activeGUI == 'cann-assist'"
         },
         {
           "type": "webview",
@@ -1104,6 +1134,7 @@
     "package-all": "node scripts/package-all.js",
     "package:pre-release": "node scripts/package.js --pre-release",
     "build:rust": "cargo-cp-artifact -ac sync sync.node -- cargo build --manifest-path ../../sync/Cargo.toml --message-format=json-render-diagnostics",
+    "build:claude-gui": "cd ../../claude-code-gui && npm install && npm run build",
     "build-debug:rust": "npm run build:rust --",
     "build-release:rust": "npm run build:rust -- --release",
     "e2e:compile": "tsc -p ./tsconfig.e2e.json",

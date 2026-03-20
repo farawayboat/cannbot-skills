@@ -249,6 +249,7 @@ export interface SiteIndexingConfig {
   faviconUrl?: string;
   useLocalCrawling?: boolean;
   sourceFile?: string;
+  isBuiltIn?: boolean;
 }
 
 export interface DocsIndexingDetails {
@@ -1404,6 +1405,7 @@ type BaseInternalMCPOptions = {
   timeout?: number;
   requestOptions?: RequestOptions;
   sourceFile?: string;
+  isBuiltIn?: boolean;
 };
 
 export type InternalStdioMcpOptions = BaseInternalMCPOptions & {

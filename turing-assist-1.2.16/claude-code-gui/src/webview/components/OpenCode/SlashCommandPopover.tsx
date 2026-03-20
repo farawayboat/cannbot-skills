@@ -19,6 +19,7 @@ import {
     Settings,
     Sparkles,
     Terminal,
+    Trash2,
     Undo2,
     Wrench,
 } from "lucide-react";
@@ -35,8 +36,10 @@ import React, {
 import {
     CLIENT_COMMANDS,
     SlashCommand,
+    SlashCommandAction,
 } from "../../../shared/types/slash-commands";
 import { cn } from "../../../shared/utils/cn";
+import { getVSCode } from "../../hooks/useVSCode";
 
 // ============================================================================
 // Types
@@ -94,6 +97,7 @@ const COMMAND_ICONS: Record<string, LucideIcon> = {
     compact: Sparkles,
     fork: GitFork,
     skills: BookOpen,
+    clear: Trash2,
     init: Settings,
     review: Code,
     feedback: MessageSquare,
@@ -122,15 +126,87 @@ function clientCommandToDisplay(cmd: SlashCommand): DisplayCommand {
 }
 
 /**
+ * 翻译缓存
+ */
+const translationCache = new Map<string, string>();
+
+/**
+ * 待翻译的队列（避免重复请求）
+ */
+const pendingTranslations = new Map<string, Promise<string>>();
+
+/**
+ * 调用后端翻译 API
+ * @param text 要翻译的文本
+ * @returns 翻译后的文本
+ */
+async function translateText(text: string): Promise<string> {
+    // 检查缓存
+    const cached = translationCache.get(text);
+    if (cached) return cached;
+
+    // 检查是否已有相同的请求在进行中
+    const pending = pendingTranslations.get(text);
+    if (pending) return pending;
+
+    // 创建新的翻译请求
+    const translationPromise = (async () => {
+        try {
+            const vscode = getVSCode();
+            if (vscode) {
+                return new Promise<string>((resolve) => {
+                    const handleMessage = (event: MessageEvent) => {
+                        const message = event.data;
+                        if (message.type === "opencode.translated" && message.original === text) {
+                            window.removeEventListener("message", handleMessage);
+                            const translated = message.translated || text;
+                            translationCache.set(text, translated);
+                            resolve(translated);
+                        }
+                    };
+                    window.addEventListener("message", handleMessage);
+
+                    // 设置超时
+                    setTimeout(() => {
+                        window.removeEventListener("message", handleMessage);
+                        resolve(text); // 超时返回原文
+                    }, 5000);
+
+                    vscode.postMessage({
+                        type: "opencode.translate",
+                        text,
+                    });
+                });
+            }
+            return text;
+        } catch {
+            return text;
+        } finally {
+            pendingTranslations.delete(text);
+        }
+    })();
+
+    pendingTranslations.set(text, translationPromise);
+    return translationPromise;
+}
+
+/**
  * 将服务器命令转换为显示格式
  */
 function serverCommandToDisplay(cmd: ServerCommand): DisplayCommand {
+    const rawDescription = cmd.description || `运行 /${cmd.name}`;
+
+    // 检查缓存中是否有翻译
+    const cachedTranslation = translationCache.get(rawDescription);
+
     return {
         name: cmd.name,
-        description: cmd.description || `运行 /${cmd.name}`,
+        description: cachedTranslation || rawDescription,
         source: "server",
         serverSource: cmd.source,
         Icon: getCommandIcon(cmd.name),
+        _needsTranslation: !cachedTranslation && rawDescription !== `运行 /${cmd.name}`,
+        _rawDescription: rawDescription,
     };
 }
 
@@ -142,9 +218,13 @@ interface DisplayCommand {
     description: string;
     source: "client" | "server";
     serverSource?: "command" | "mcp" | "skill";
-    action?: "skills" | "fork";
+    action?: SlashCommandAction;
     shortcut?: string;
     Icon: LucideIcon;
+    /** 是否需要翻译（内部使用） */
+    _needsTranslation?: boolean;
+    /** 原始描述（内部使用） */
+    _rawDescription?: string;
 }
 
 // ============================================================================
@@ -169,6 +249,9 @@ export const SlashCommandPopover = memo(
             const [activeIndex, setActiveIndex] = useState(0);
             const listRef = useRef<HTMLDivElement>(null);
 
+            // 翻译结果状态（用于触发重新渲染）
+            const [, forceUpdate] = useState(0);
+
             // 合并客户端和服务器命令
             const allCommands = useMemo<DisplayCommand[]>(() => {
                 const clientCmds = CLIENT_COMMANDS.map(clientCommandToDisplay);
@@ -178,6 +261,31 @@ export const SlashCommandPopover = memo(
                 // 服务器命令在前，客户端命令在后
                 return [...serverCmds, ...clientCmds];
             }, [serverCommands]);
+
+            // 触发翻译（异步更新描述）
+            useEffect(() => {
+                const commandsToTranslate = allCommands.filter(cmd => cmd._needsTranslation && cmd._rawDescription);
+                if (commandsToTranslate.length === 0) return;
+
+                // 批量翻译
+                let hasUpdates = false;
+                Promise.all(
+                    commandsToTranslate.map(async (cmd) => {
+                        if (!cmd._rawDescription) return;
+                        const translated = await translateText(cmd._rawDescription);
+                        if (translated !== cmd._rawDescription) {
+                            cmd.description = translated;
+                            cmd._needsTranslation = false;
+                            hasUpdates = true;
+                        }
+                    })
+                ).then(() => {
+                    // 翻译完成后触发重新渲染
+                    if (hasUpdates) {
+                        forceUpdate((n) => n + 1);
+                    }
+                });
+            }, [allCommands]);
 
             // 模糊搜索过滤
             const filteredCommands = useMemo<DisplayCommand[]>(() => {

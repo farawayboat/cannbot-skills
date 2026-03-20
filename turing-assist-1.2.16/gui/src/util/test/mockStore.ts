@@ -18,6 +18,9 @@ import {
 import sessionReducer, {
   INITIAL_SESSION_STATE,
 } from "../../redux/slices/sessionSlice";
+import skillsReducer, {
+  INITIAL_SKILLS_STATE,
+} from "../../redux/slices/skillsSlice";
 import tabsReducer, { INITIAL_TABS_STATE } from "../../redux/slices/tabsSlice";
 import uiReducer, { DEFAULT_UI_SLICE } from "../../redux/slices/uiSlice";
 import { RootState } from "../../redux/store";
@@ -31,6 +34,7 @@ export const getEmptyRootState: () => RootState = () => {
     indexing: INITIAL_INDEXING_STATE,
     profiles: INITIAL_PROFILES_STATE,
     tabs: INITIAL_TABS_STATE,
+    skills: INITIAL_SKILLS_STATE,
   };
   const { streamAborter, ...serializableSession } = INITIAL_SESSION_STATE;
   const sessionCopy = copyOf(serializableSession) as Omit<
@@ -69,6 +73,7 @@ export const createMockStore = (
       indexing: indexingReducer,
       tabs: tabsReducer,
       profiles: profilesReducer,
+      skills: skillsReducer,
     },
     preloadedState: {
       ...getEmptyRootState(),

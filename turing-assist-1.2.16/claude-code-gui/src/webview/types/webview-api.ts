@@ -10,13 +10,13 @@
  */
 
 import type {
-    ToolDefinition,
-    MCPServerInfo,
     AccountInfo,
-    TokenUsage,
-    ToolInput,
+    MCPServerInfo,
     PermissionDecision,
     PermissionSuggestion,
+    TokenUsage,
+    ToolDefinition,
+    ToolInput,
 } from "./claude-events";
 import type { SessionInitOptions, SettingsState } from "./state";
 
@@ -57,6 +57,12 @@ export type ExtensionToWebviewMessageType =
     | "opencode.sessionStopped"
     | "opencode.connected"
     | "opencode.error"
+    | "opencode.sessionStatuses"
+    | "opencode.sessionMessages"
+    | "opencode.sessionDeleted"
+    | "opencode.sessionRenamed"
+    | "opencode.sessionInfo"
+    | "opencode.sessionDiff"
     | "sessionModeChanged";
 
 /**
@@ -90,6 +96,12 @@ export type ExtensionToWebviewMessage =
     | OpenCodeSessionStoppedMessage
     | OpenCodeConnectedMessage
     | OpenCodeErrorMessage
+    | OpenCodeSessionStatusesMessage
+    | OpenCodeSessionMessagesMessage
+    | OpenCodeSessionDeletedMessage
+    | OpenCodeSessionRenamedMessage
+    | OpenCodeSessionInfoMessage
+    | OpenCodeSessionDiffMessage
     | SessionModeChangedMessage;
 
 /**
@@ -440,6 +452,80 @@ export interface OpenCodeErrorMessage extends BaseExtensionMessage {
 }
 
 /**
+ * OpenCode session statuses message - contains status for all sessions
+ */
+export interface OpenCodeSessionStatusesMessage extends BaseExtensionMessage {
+    type: "opencode.sessionStatuses";
+    /** Status map: sessionId -> status (running/idle/retry) */
+    statuses: Record<string, string>;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session messages message - contains messages for a session
+ */
+export interface OpenCodeSessionMessagesMessage extends BaseExtensionMessage {
+    type: "opencode.sessionMessages";
+    /** Session ID */
+    sessionId: string;
+    /** Messages array */
+    messages: any[];
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session deleted message - confirmation of session deletion
+ */
+export interface OpenCodeSessionDeletedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionDeleted";
+    /** Session ID that was deleted */
+    sessionId: string;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session renamed message - confirmation of session rename
+ */
+export interface OpenCodeSessionRenamedMessage extends BaseExtensionMessage {
+    type: "opencode.sessionRenamed";
+    /** Session ID that was renamed */
+    sessionId: string;
+    /** New title */
+    title: string;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session info message - contains session details
+ */
+export interface OpenCodeSessionInfoMessage extends BaseExtensionMessage {
+    type: "opencode.sessionInfo";
+    /** Session ID */
+    sessionId: string;
+    /** Session data */
+    session?: any;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode session diff message - contains file diffs for a session
+ */
+export interface OpenCodeSessionDiffMessage extends BaseExtensionMessage {
+    type: "opencode.sessionDiff";
+    /** Session ID */
+    sessionId: string;
+    /** File diffs */
+    diffs?: any[];
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
  * Session mode changed message
  */
 export interface SessionModeChangedMessage extends BaseExtensionMessage {
@@ -464,6 +550,7 @@ export type WebviewToExtensionMessageType =
     | "openMarkdownPreview"
     | "openFolder"
     | "copyToClipboard"
+    | "updateProcessingContext"
     | "saveSettings"
     | "getSettings"
     | "startSession"
@@ -493,6 +580,9 @@ export type WebviewToExtensionMessageType =
     | "fileContentRequest"
     | "opencode.saveConfig"
     | "opencode.testConnection"
+    | "opencode.getSessionStatuses"
+    | "opencode.getSessionMessages"
+    | "opencode.translate"
     | "opencode.connectAndCreateSession"
     | "switchToCannAssist"
     | "switchToClaudeGui"
@@ -511,6 +601,7 @@ export type WebviewToExtensionMessage =
     | OpenMarkdownPreviewRequest
     | OpenFolderRequest
     | CopyToClipboardRequest
+    | UpdateProcessingContextRequest
     | SaveSettingsRequest
     | GetSettingsRequest
     | StartSessionRequest
@@ -535,6 +626,9 @@ export type WebviewToExtensionMessage =
     | DeleteMCPServerRequest
     | OpenCodeSaveConfigRequest
     | OpenCodeTestConnectionRequest
+    | OpenCodeGetSessionStatusesRequest
+    | OpenCodeGetSessionMessagesRequest
+    | OpenCodeTranslateRequest
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
@@ -665,6 +759,15 @@ export interface CopyToClipboardRequest extends BaseWebviewMessage {
     type: "copyToClipboard";
     /** Text to copy */
     text: string;
+}
+
+/**
+ * Update processing context request - updates isProcessing state for title bar
+ */
+export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
+    type: "updateProcessingContext";
+    /** Whether Claude is currently processing */
+    isProcessing: boolean;
 }
 
 /**
@@ -1068,4 +1171,29 @@ export interface OpenCodeTestConnectionRequest extends BaseWebviewMessage {
     autoConnect?: boolean;
     /** Timeout in milliseconds */
     timeout?: number;
+}
+
+/**
+ * OpenCode get session statuses request - get status for all sessions
+ */
+export interface OpenCodeGetSessionStatusesRequest extends BaseWebviewMessage {
+    type: "opencode.getSessionStatuses";
+}
+
+/**
+ * OpenCode get session messages request - get messages for a specific session
+ */
+export interface OpenCodeGetSessionMessagesRequest extends BaseWebviewMessage {
+    type: "opencode.getSessionMessages";
+    /** Session ID to get messages for */
+    sessionId: string;
+}
+
+/**
+ * OpenCode translate request - translate text using Youdao API
+ */
+export interface OpenCodeTranslateRequest extends BaseWebviewMessage {
+    type: "opencode.translate";
+    /** Text to translate */
+    text: string;
 }

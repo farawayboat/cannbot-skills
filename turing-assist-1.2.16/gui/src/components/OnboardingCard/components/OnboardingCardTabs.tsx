@@ -69,6 +69,7 @@ export function OnboardingCardTabs({
   onTabClick,
 }: OnboardingCardTabsProps) {
   // Show Models Add-On (Credits) first as the primary option
+  /*
   const tabs = [
     OnboardingModes.MODELS_ADD_ON,
     OnboardingModes.API_KEY,
@@ -101,4 +102,6 @@ export function OnboardingCardTabs({
       </div>
     </div>
   );
-}
+  */
+  return null;
+ }

@@ -1,21 +1,21 @@
 import {
   ArrowLeftIcon,
-  BuildingOfficeIcon,
   CircleStackIcon,
   Cog6ToothIcon,
   CubeIcon,
   DocumentIcon,
   PencilIcon,
   QuestionMarkCircleIcon,
-  WrenchScrewdriverIcon,
+  SparklesIcon,
+  WrenchScrewdriverIcon
 } from "@heroicons/react/24/outline";
 import { ConfigSection } from "./components/ConfigSection";
 import { ConfigsSection } from "./sections/ConfigsSection";
 import { HelpSection } from "./sections/HelpSection";
 import { IndexingSettingsSection } from "./sections/IndexingSettingsSection";
 import { ModelsSection } from "./sections/ModelsSection";
-import { OrganizationsSection } from "./sections/OrganizationsSection";
 import { RulesSection } from "./sections/RulesSection";
+import { SkillsSection } from "./sections/SkillsSection";
 import { ToolsSection } from "./sections/ToolsSection";
 import { UserSettingsSection } from "./sections/UserSettingsSection";
 
@@ -98,16 +98,28 @@ export const topTabSections: TabSection[] = [
         ),
         icon: <DocumentIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />,
       },
+      // {
+      //   id: "organizations",
+      //   label: "Organizations",
+      //   component: (
+      //     <ConfigSection>
+      //       <OrganizationsSection />
+      //     </ConfigSection>
+      //   ),
+      //   icon: (
+      //     <BuildingOfficeIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
+      //   ),
+      // },
       {
-        id: "organizations",
-        label: "Organizations",
+        id: "skills",
+        label: "Skills",
         component: (
           <ConfigSection>
-            <OrganizationsSection />
+            <SkillsSection />
           </ConfigSection>
         ),
         icon: (
-          <BuildingOfficeIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
+          <SparklesIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
         ),
       },
     ],

@@ -141,7 +141,7 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
     );
 
     return (
-        <div className="glass rounded-xl border border-white/10 overflow-hidden shadow-sm transition-all hover:border-white/20">
+        <div className="w-full glass rounded-xl border border-white/10 overflow-hidden shadow-sm transition-all hover:border-white/20">
             <div
                 className={`flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors ${isActive ? "bg-orange-500/5" : "hover:bg-white/5"}`}
                 onClick={() => onTogglePlan(item.id, isPlanOpen)}
@@ -207,7 +207,7 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
 
             {isPlanOpen && (
                 <div
-                    className={`bg-black/10 border-t border-white/5 p-4 space-y-3 ${isLastSummary ? "overflow-visible" : "max-h-[500px] overflow-y-auto"}`}
+                    className={`bg-black/10 border-t border-white/5 px-4 py-4 space-y-3 ${isLastSummary ? "overflow-visible" : "max-h-[500px] overflow-y-auto"}`}
                 >
                     {assistantContentText && (
                         <div
@@ -233,7 +233,7 @@ export const PlanGroup: React.FC<PlanGroupProps> = ({
                         ))
                     ) : isActive ? (
                         <div className="text-center py-4 text-white/30 text-sm italic">
-                            Reasoning about the next step...
+                            AI is Reasoning...
                         </div>
                     ) : null}
                     {usageSummary && (

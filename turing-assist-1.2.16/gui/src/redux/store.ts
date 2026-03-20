@@ -20,6 +20,7 @@ import editModeStateReducer from "./slices/editState";
 import indexingReducer from "./slices/indexingSlice";
 import { profilesReducer } from "./slices/profilesSlice";
 import sessionReducer from "./slices/sessionSlice";
+import skillsReducer from "./slices/skillsSlice";
 import tabsReducer from "./slices/tabsSlice";
 import uiReducer from "./slices/uiSlice";
 
@@ -31,6 +32,7 @@ const rootReducer = combineReducers({
   indexing: indexingReducer,
   tabs: tabsReducer,
   profiles: profilesReducer,
+  skills: skillsReducer,
 });
 
 const saveSubsetFilters = [
@@ -66,6 +68,7 @@ const saveSubsetFilters = [
     "selectedOrganizationId",
     "organizations",
   ]),
+  createFilter("skills", []),
 ];
 
 const migrations: MigrationManifest = {

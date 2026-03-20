@@ -9,10 +9,14 @@ import {
   ModelRole,
   PackageIdentifier,
   RegistryClient,
-  unrollAssistant,
-  validateConfigYaml,
+  validateConfigYaml
 } from "@continuedev/config-yaml";
 import { dirname } from "node:path";
+import {
+  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  DEFAULT_CHAT_MODEL_CONFIGS,
+} from "../default";
+import { defaultConfigYaml } from "./default.js";
 
 import {
   ContinueConfig,
@@ -34,12 +38,12 @@ import { slashCommandFromPromptFile } from "../../commands/slash/promptFileSlash
 import { loadJsonMcpConfigs } from "../../context/mcp/json/loadJsonMcpConfigs";
 import { getControlPlaneEnvSync } from "../../control-plane/env";
 import { PolicySingleton } from "../../control-plane/PolicySingleton";
+import { llmFromDescription } from "../../llm/llms";
 import { getBaseToolDefinitions } from "../../tools";
 import { getCleanUriPath } from "../../util/uri";
 import { loadConfigContextProviders } from "../loadContextProviders";
 import { getAllDotContinueDefinitionFiles } from "../loadLocalAssistants";
 import { unrollLocalYamlBlocks } from "./loadLocalYamlBlocks";
-import { LocalPlatformClient } from "./LocalPlatformClient";
 import { llmsFromModelConfig } from "./models";
 import {
   convertYamlMcpConfigToInternalMcpOptions,
@@ -122,26 +126,23 @@ async function loadConfigYaml(options: {
       }
     }
   } else {
-    // This is how we allow use of blocks locally
-    const unrollResult = await unrollAssistant(
-      packageIdentifier,
-      await getRegistryClient(),
-      {
-        renderSecrets: true,
-        currentUserSlug: "",
-        onPremProxyUrl: null,
+    // Start with default config that includes built-in MCP servers
+    config = { ...defaultConfigYaml };
+    
+    if (localPackageIdentifiers.length > 0) {
+      const unrolledLocal = await unrollLocalYamlBlocks(
+        localPackageIdentifiers,
+        ide,
+        await getRegistryClient(),
         orgScopeId,
-        platformClient: new LocalPlatformClient(
-          orgScopeId,
-          controlPlaneClient,
-          ide,
-        ),
-        injectBlocks: localPackageIdentifiers,
-      },
-    );
-    config = unrollResult.config;
-    if (unrollResult.errors) {
-      errors.push(...unrollResult.errors);
+        controlPlaneClient,
+      );
+      if (unrolledLocal.errors) {
+        errors.push(...unrolledLocal.errors);
+      }
+      if (unrolledLocal.config) {
+        config = mergeUnrolledAssistants(config, unrolledLocal.config);
+      }
     }
   }
 
@@ -183,12 +184,13 @@ function nonNullifyConfigYaml(
 export async function configYamlToContinueConfig(options: {
   unrolledAssistant: AssistantUnrolled;
   ide: IDE;
+  ideSettings: IdeSettings;
   ideInfo: IdeInfo;
   uniqueId: string;
   llmLogger: ILLMLogger;
   workOsAccessToken: string | undefined;
 }): Promise<{ config: ContinueConfig; errors: ConfigValidationError[] }> {
-  let { unrolledAssistant, ide, ideInfo, uniqueId, llmLogger } = options;
+  let { unrolledAssistant, ide, ideSettings, ideInfo, uniqueId, llmLogger } = options;
 
   const localErrors: ConfigValidationError[] = [];
 
@@ -222,6 +224,61 @@ export async function configYamlToContinueConfig(options: {
   };
 
   const config = nonNullifyConfigYaml(unrolledAssistant);
+
+  // Add built-in models from OBS config
+  console.log(`[configYamlToContinueConfig] DEFAULT_CHAT_MODEL_CONFIGS:`, DEFAULT_CHAT_MODEL_CONFIGS);
+  console.log(`[configYamlToContinueConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG:`, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG);
+  
+  if (DEFAULT_CHAT_MODEL_CONFIGS.length > 0) {
+    console.log(`[configYamlToContinueConfig] 添加 ${DEFAULT_CHAT_MODEL_CONFIGS.length} 个内置 chat models`);
+    for (const desc of DEFAULT_CHAT_MODEL_CONFIGS) {
+      try {
+        const llm = await llmFromDescription(
+          desc,
+          ide.readFile.bind(ide),
+          (path: string) => Promise.resolve(undefined),
+          uniqueId,
+          ideSettings,
+          llmLogger,
+          undefined,
+        );
+        if (llm) {
+          continueConfig.modelsByRole.chat.push(llm);
+          continueConfig.modelsByRole.edit.push(llm);
+          continueConfig.modelsByRole.apply.push(llm);
+          continueConfig.modelsByRole.summarize.push(llm);
+        }
+      } catch (e) {
+        console.error(`[configYamlToContinueConfig] Failed to load built-in chat model:`, e);
+      }
+    }
+  } else {
+    console.log(`[configYamlToContinueConfig] DEFAULT_CHAT_MODEL_CONFIGS is empty, not adding built-in chat models`);
+  }
+  
+  if (DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length > 0) {
+    console.log(`[configYamlToContinueConfig] 添加 ${DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length} 个内置 autocomplete models`);
+    for (const desc of DEFAULT_AUTOCOMPLETE_MODEL_CONFIG) {
+      try {
+        const llm = await llmFromDescription(
+          desc,
+          ide.readFile.bind(ide),
+          (path: string) => Promise.resolve(undefined),
+          uniqueId,
+          ideSettings,
+          llmLogger,
+          undefined,
+        );
+        if (llm) {
+          continueConfig.modelsByRole.autocomplete.push(llm);
+        }
+      } catch (e) {
+        console.error(`[configYamlToContinueConfig] Failed to load built-in autocomplete model:`, e);
+      }
+    }
+  } else {
+    console.log(`[configYamlToContinueConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG is empty, not adding built-in autocomplete models`);
+  }
 
   for (const rule of config.rules ?? []) {
     const convertedRule = convertYamlRuleToContinueRule(rule);
@@ -412,7 +469,7 @@ export async function configYamlToContinueConfig(options: {
   } else {
     const mcpOptions: InternalMcpOptions[] = (config.mcpServers ?? []).map(
       (server) =>
-        convertYamlMcpConfigToInternalMcpOptions(server, config.requestOptions),
+        convertYamlMcpConfigToInternalMcpOptions(server, config.requestOptions, true),
     );
     const { errors: jsonMcpErrors, mcpServers } = await loadJsonMcpConfigs(
       ide,
@@ -473,6 +530,7 @@ export async function loadContinueConfigFromYaml(options: {
     await configYamlToContinueConfig({
       unrolledAssistant: configYamlResult.config,
       ide,
+      ideSettings,
       ideInfo,
       uniqueId,
       llmLogger,

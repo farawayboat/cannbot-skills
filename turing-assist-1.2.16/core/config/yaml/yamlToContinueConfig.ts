@@ -35,6 +35,7 @@ export function convertYamlRuleToContinueRule(rule: Rule): RuleWithSource {
 export function convertYamlMcpConfigToInternalMcpOptions(
   config: MCPServer,
   globalRequestOptions?: RequestOptions,
+  isBuiltIn: boolean = false,
 ): InternalMcpOptions {
   const { connectionTimeout, faviconUrl, name, sourceFile } = config;
   const shared = {
@@ -43,6 +44,7 @@ export function convertYamlMcpConfigToInternalMcpOptions(
     faviconUrl: faviconUrl,
     timeout: connectionTimeout,
     sourceFile,
+    isBuiltIn
   };
   // Stdio
   if ("command" in config) {

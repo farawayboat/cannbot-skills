@@ -134,6 +134,54 @@ const DEFAULT_MOCK_CORE_RESPONSE_HANDLERS: MockResponseHandlers = {
       displayValue: undefined,
     };
   },
+  "skills/list": async () => {
+    return {
+      skills: [
+        {
+          id: "code-formatter",
+          name: "code-formatter",
+          description: "Format and optimize code for better readability and performance",
+          path: ".continue/skills/code-formatter/SKILL.md",
+          files: [],
+          enabled: true,
+          status: "loaded" as const,
+          source: "workspace" as const,
+          metadata: {
+            author: "user",
+            version: "1.0.0",
+            license: "Apache-2.0",
+          },
+        },
+        {
+          id: "cn-check",
+          name: "cn-check",
+          description: "Install and run the Continue CLI (cn) to execute AI agent checks on local code changes",
+          path: ".claude/skills/cn-check/SKILL.md",
+          files: [],
+          enabled: true,
+          status: "loaded" as const,
+          source: "claude" as const,
+          metadata: {
+            author: "continuedev",
+            version: "1.0.0",
+            license: "Apache-2.0",
+          },
+        },
+      ],
+    };
+  },
+  "skills/setEnabled": async ({ id, enabled }) => {
+    console.log(`Skill ${id} ${enabled ? "enabled" : "disabled"}`);
+    return { success: true };
+  },
+  "skills/delete": async ({ id }) => {
+    console.log(`Skill ${id} deleted`);
+    return { success: true };
+  },
+  "skills/create": async ({ name, description }) => {
+    console.log(`Skill ${name} created with description: ${description}`);
+    return { success: true };
+  },
 };
 
 const DEFAULT_CHAT_RESPONSE: ChatMessage[] = [

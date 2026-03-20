@@ -50,8 +50,10 @@ import { getMetaKeyLabel } from "./util/util";
 import { openEditorAndRevealRange } from "./util/vscode";
 import { VsCodeIde } from "./VsCodeIde";
 
-import { HandleModeSet } from "./codeReview/setHandleMode";
+import { DEFAULT_DOC_GENERATE_MODEL_CONFIG } from "core/config/default";
+import { AgentManager } from "./agents/AgentManager";
 import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
+import { HandleModeSet } from "./codeReview/setHandleMode";
 import { WeCodeExs } from "./docCheck/utils/wecodeEx";
 import { DocCheck, MsgHandler } from "./docCheck/view";
 import { SecretStorageManager } from "./stubs/SecretStorage";
@@ -61,8 +63,6 @@ import { CultureUtil } from "./utGen/utils/cultureUtil";
 import { WeCodeEx } from "./utGen/utils/wecodeEx";
 import { filterSelectFolder } from "./utGen/utWorkflow/reviews/selectFolder";
 import { MsgHandlers, UtWorkflowView } from "./utGen/utWorkflow/view";
-import { DEFAULT_DOC_GENERATE_MODEL_CONFIG } from "core/config/default";
-import { AgentManager } from "./agents/AgentManager";
 import {
   FileReviewService,
   getFileContext,
@@ -855,6 +855,8 @@ const getCommandsMap: (
         {
           retainContextWhenHidden: true,
           enableScripts: true,
+          enableCommandUris: true,
+          localResourceRoots: [extensionContext.extensionUri],
         },
       );
       fullScreenPanel = panel;
@@ -1190,4 +1192,36 @@ export function registerAllCommands(
       vscode.commands.registerCommand(command, callback),
     );
   }
+
+  // 注册获取会话信息的命令，供 claude-code-gui 使用
+  vscode.commands.registerCommand("cann-assist.getSessionInfo", async () => {
+    const { getControlPlaneSessionInfo } = await import(
+      "./stubs/WorkOsAuthProvider"
+    );
+    const sessionInfo = await getControlPlaneSessionInfo(true, false);
+    return sessionInfo;
+  });
+
+  // 注册获取登录信息的命令，从 SharedStateManager 获取
+  vscode.commands.registerCommand("cann-assist.getLoginInfo", async () => {
+    try {
+      const { SharedStateManager } = await import("./claude/SharedStateManage");
+      const stateManager = SharedStateManager.getInstance();
+      return stateManager.getLoginInfo();
+    } catch (e) {
+      console.warn("[cann-assist.getLoginInfo] Failed to get login info:", e);
+      return undefined;
+    }
+  });
+
+  // 注册切换到 OpenCode 的命令
+  vscode.commands.registerCommand("cann-assist.switchToOpenCode", async () => {
+    // 切换到 Claude Code GUI
+    vscode.commands.executeCommand(
+      "setContext",
+      "cann-assist.activeGUI",
+      "claude-code",
+    );
+    vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+  });
 }

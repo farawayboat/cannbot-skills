@@ -56,7 +56,7 @@ export function OnboardingCard({ isDialog }: OnboardingCardProps) {
       testId="onboarding-card"
     >
       <OnboardingCardTabs activeTab={currentTab} onTabClick={setActiveTab} />
-      {renderTabContent()}
+      {null}    
     </ReusableCard>
   );
 }

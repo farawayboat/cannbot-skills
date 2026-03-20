@@ -50,6 +50,10 @@ export type { NewSessionModeModalProps } from "./NewSessionModeModal";
 export { OpenCodeConnectionModal } from "./OpenCodeConnectionModal";
 export type { OpenCodeConnectionModalProps, ConnectionConfig } from "./OpenCodeConnectionModal";
 
+// Session Details Modal
+export { SessionDetailsModal } from "./SessionDetailsModal";
+export type { SessionDetailsModalProps } from "./SessionDetailsModal";
+
 // Skills components
 export { SkillCard } from "./SkillCard";
 export type { SkillCardProps } from "./SkillCard";

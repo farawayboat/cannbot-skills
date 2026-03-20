@@ -1,9 +1,5 @@
 import { ModelDescription, Tool } from "core";
-import {
-  DEFAULT_AGENT_SYSTEM_MESSAGE,
-  DEFAULT_CHAT_SYSTEM_MESSAGE,
-  DEFAULT_PLAN_SYSTEM_MESSAGE,
-} from "core/llm/defaultSystemMessages";
+import { getSystemPrompt } from "core/util/prompt";
 
 export const NO_TOOL_WARNING =
   "\n\nTHE USER HAS NOT PROVIDED ANY TOOLS, DO NOT ATTEMPT TO USE ANY TOOLS. STOP AND LET THE USER KNOW THAT THERE ARE NO TOOLS AVAILABLE. The user can provide tools by enabling them in the Tool Policies section of the notch (wrench icon)";
@@ -15,12 +11,13 @@ export function getBaseSystemMessage(
 ): string {
   let baseMessage: string;
 
+  // Use the detailed system prompts from prompt.ts
   if (messageMode === "agent") {
-    baseMessage = model.baseAgentSystemMessage ?? DEFAULT_AGENT_SYSTEM_MESSAGE;
+    baseMessage = model.baseAgentSystemMessage ?? getSystemPrompt('agent');
   } else if (messageMode === "plan") {
-    baseMessage = model.basePlanSystemMessage ?? DEFAULT_PLAN_SYSTEM_MESSAGE;
+    baseMessage = model.basePlanSystemMessage ?? getSystemPrompt('plan');
   } else {
-    baseMessage = model.baseChatSystemMessage ?? DEFAULT_CHAT_SYSTEM_MESSAGE;
+    baseMessage = model.baseChatSystemMessage ?? getSystemPrompt('chat');
   }
 
   // Add no-tools warning for agent/plan modes when no tools are available

@@ -1,4 +1,5 @@
 import { ConfigYaml } from "@continuedev/config-yaml";
+import { ModelDescription as CoreModelDescription } from "..";
 
 export const defaultConfig: ConfigYaml = {
   name: "Local Config",
@@ -13,21 +14,9 @@ export interface ModelConfig {
   apiKey?: string;
 }
 
-export interface ModelDescription {
-  title?: string;
-  name?: string;
-  model?: string;
-  provider?: string;
-  apiBase?: string;
-  apiKey?: string;
-  contextLength?: number;
-  completionOptions?: any;
-  roles?: string[];
-}
+export const DEFAULT_CHAT_MODEL_CONFIGS: CoreModelDescription[] = [];
 
-export const DEFAULT_CHAT_MODEL_CONFIGS: ModelDescription[] = [];
-
-export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: ModelDescription[] = [];
+export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: CoreModelDescription[] = [];
 
 export const DEFAULT_CODE_REVIEW_MODEL_CONFIG: ModelConfig = {
   url: "",

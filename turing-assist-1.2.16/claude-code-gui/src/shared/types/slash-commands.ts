@@ -20,7 +20,7 @@ export type ServerCommandSource = "command" | "mcp" | "skill";
 /**
  * 特殊命令操作类型
  */
-export type SlashCommandAction = "skills" | "fork";
+export type SlashCommandAction = "skills" | "fork" | "clear";
 
 /**
  * Slash 命令定义
@@ -102,6 +102,12 @@ export const CLIENT_COMMANDS: SlashCommand[] = [
         source: "client",
         action: "skills",
     },
+    {
+        name: "clear",
+        description: "清空当前会话消息",
+        source: "client",
+        action: "clear",
+    },
 ];
 
 // ============================================================================
@@ -119,11 +125,14 @@ export function getCommandIconName(name: string): string {
         case "redo":
             return "redo-2";
         case "compact":
+        case "summarize":
             return "sparkles";
         case "fork":
             return "git-fork";
         case "skills":
             return "book-open";
+        case "clear":
+            return "trash-2";
         case "init":
             return "settings";
         case "review":

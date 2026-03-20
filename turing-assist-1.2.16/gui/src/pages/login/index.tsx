@@ -1,3 +1,4 @@
+import { getServerConfigJson } from "core/config/getServerConfigJson";
 import { useContext, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
@@ -23,6 +24,17 @@ export default function LoginPage() {
   };
 
   useEffect(() => {
+    const loadObsConfig = async () => {
+      try {
+        console.log("[LoginPage] 开始加载OBS配置");
+        await getServerConfigJson();
+        console.log("[LoginPage] OBS配置加载完成");
+      } catch (error) {
+        console.error("[LoginPage] OBS配置加载失败:", error);
+      }
+    };
+
+    loadObsConfig();
     checkAuthAndRedirect();
   }, []);
 

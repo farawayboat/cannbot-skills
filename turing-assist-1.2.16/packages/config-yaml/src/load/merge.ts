@@ -2,6 +2,10 @@ import { BLOCK_TYPES, RequestOptions } from "../browser.js";
 import { AssistantUnrolled, ConfigYaml } from "../schemas/index.js";
 import { BlockDuplicationDetector } from "./blockDuplicationDetector.js";
 
+const BUILTIN_MCP_SERVERS = [
+  "Sequential Thinking",
+];
+
 export function mergePackages(
   current: ConfigYaml,
   incoming: ConfigYaml,
@@ -38,20 +42,59 @@ export function mergeUnrolledAssistants(
 
   const duplicationDetector = new BlockDuplicationDetector();
   for (const blockType of BLOCK_TYPES) {
-    const allOfType = [
-      ...(incoming[blockType] ?? []),
-      ...(current[blockType] ?? []),
-    ];
-    const deduplicated: typeof allOfType = [];
-    for (const block of allOfType) {
-      if (block && !duplicationDetector.isDuplicated(block, blockType)) {
-        deduplicated.push(block);
+    if (blockType === "mcpServers") {
+      const userMcpServers = incoming[blockType] ?? [];
+      
+      const conflictingServers = userMcpServers.filter(
+        (server: any) => server && BUILTIN_MCP_SERVERS.includes(server.name)
+      );
+      
+      if (conflictingServers.length > 0) {
+        const conflictNames = conflictingServers
+          .map((server: any) => `"${server.name}"`)
+          .join(", ");
+        throw new Error(
+          `Configuration error: The following MCP server name(s) are reserved for built-in tools and cannot be used in user configuration: ${conflictNames}.\n\n` +
+          `Reserved names: ${BUILTIN_MCP_SERVERS.map((name) => `"${name}"`).join(", ")}\n\n` +
+          `Please use different names for your custom MCP servers.`
+        );
       }
-    }
-    if (deduplicated.length > 0) {
-      assistant[blockType] = deduplicated as any;
+      
+      const allOfType = [
+        ...(current[blockType] ?? []),
+        ...(incoming[blockType] ?? []),
+      ];
+      const deduplicated: typeof allOfType = [];
+      const builtinServers: typeof allOfType = [];
+      const userServers: typeof allOfType = [];
+      
+      for (const block of allOfType) {
+        if (block && !duplicationDetector.isDuplicated(block, blockType)) {
+          if (BUILTIN_MCP_SERVERS.includes(block.name)) {
+            builtinServers.push(block);
+          } else {
+            userServers.push(block);
+          }
+        }
+      }
+      
+      assistant[blockType] = [...builtinServers, ...userServers] as any;
     } else {
-      assistant[blockType] = undefined;
+      const allOfType = [
+        ...(incoming[blockType] ?? []),
+        ...(current[blockType] ?? []),
+      ];
+      const deduplicated: typeof allOfType = [];
+      for (const block of allOfType) {
+        if (block && !duplicationDetector.isDuplicated(block, blockType)) {
+          deduplicated.push(block);
+        }
+      }
+      if (deduplicated.length > 0) {
+        assistant[blockType] = deduplicated as any;
+      } else {
+        assistant[blockType] = undefined;
+      }
     }
   }
 

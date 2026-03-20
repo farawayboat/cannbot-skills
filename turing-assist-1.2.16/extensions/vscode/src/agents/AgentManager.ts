@@ -115,7 +115,7 @@ export class AgentManager {
       this.activeAgent = agentId;
 
       const stateManager = SharedStateManager.getInstance();
-      stateManager.setActiveGUI(agentId as "cann-assist" | "claude");
+      stateManager.setActiveGUI(agentId as "cann-assist" | "claude-code");
 
       await vscode.commands.executeCommand(
         "setContext",

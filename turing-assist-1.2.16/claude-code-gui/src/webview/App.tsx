@@ -1,4 +1,4 @@
-import React, { useEffect, Suspense, useCallback, useMemo } from "react";
+import React, { useEffect, Suspense, useCallback, useMemo, useRef } from "react";
 
 import { Header } from "./components/Header";
 import { ChatContainer } from "./components/Chat/ChatContainer";
@@ -13,6 +13,7 @@ import {
     // UsageModal,  // 禁用 API 速率限制功能
     ConversationInProgressModal,
     QuestionModal,
+    SessionDetailsModal,
 } from "./components/Modals";
 
 // OpenCode imports
@@ -36,7 +37,7 @@ import { useMessageHandlers } from "./hooks/useMessageHandlers";
 
 import type { TokenUsage } from "./types";
 import type { ConversationListItem } from "./types/history";
-import { SessionMode } from "../shared/types/session";
+import { SessionMode, OpenCodeConnectionStatus } from "../shared/types/session";
 
 function mapMessageToProps(m: ReturnType<typeof useChatStore.getState>["messages"][0]) {
     return {
@@ -108,32 +109,41 @@ export const App: React.FC = () => {
     const currentConversationList = React.useMemo(() => {
         if (activeMode === SessionMode.OPENCODE) {
             // OpenCode 模式：返回 OpenCode 会话列表
-            // 只显示有至少一条用户消息的会话
+            // 使用 session.title 作为标题，不依赖消息加载
             const list: ConversationListItem[] = [];
             opencodeSessions.forEach((session, sessionId) => {
                 const messages = opencodeMessages.get(sessionId) || [];
-                // 只处理有消息的会话
-                if (messages.length === 0) {
-                    return;
+
+                // 使用 session.title 作为标题（来自 listSessions API）
+                const title = session.title || "OpenCode Chat";
+
+                // 获取预览：优先从已加载的消息中获取，否则显示时间
+                let preview = "";
+                if (messages.length > 0) {
+                    const firstUserMessage = messages.find((m) => m.role === "user");
+                    if (firstUserMessage) {
+                        preview = (firstUserMessage.parts[0] as any)?.text?.substring(0, 100) || "";
+                    }
                 }
-                // 获取第一条用户消息作为标题
-                const firstUserMessage = messages.find((m) => m.role === "user");
-                const title = firstUserMessage
-                    ? (firstUserMessage.parts[0] as any)?.text?.substring(0, 50) || "OpenCode Chat"
-                    : "OpenCode Chat";
-                const preview = firstUserMessage
-                    ? (firstUserMessage.parts[0] as any)?.text?.substring(0, 100) || ""
-                    : "";
+                if (!preview) {
+                    // 如果没有消息，使用时间作为预览
+                    const date = new Date(session.updatedAt || session.createdAt);
+                    preview = `Last active: ${date.toLocaleString()}`;
+                }
 
                 list.push({
                     id: sessionId,
-                    title: title + (title.length >= 50 ? "..." : ""),
-                    preview: preview || "No messages yet",
-                    messageCount: 1,
-                    updatedAt: session.updatedAt,
+                    title: title.length > 50 ? title.substring(0, 50) + "..." : title,
+                    preview: preview || "OpenCode Chat",
+                    messageCount: messages.length,
+                    updatedAt: session.updatedAt || session.createdAt || Date.now(),
                     tags: [],
                 });
             });
+
+            // 按更新时间降序排序
+            list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
             return list;
         } else {
             // Claude Code 模式：返回 Claude Code 会话列表
@@ -144,6 +154,67 @@ export const App: React.FC = () => {
     // 当前活跃的会话 ID
     const currentActiveConversationId =
         activeMode === SessionMode.OPENCODE ? opencodeCurrentSessionId : local.activeConversationId;
+
+    // 追踪已请求消息的会话，避免重复请求
+    const loadedMessagesRef = useRef<Set<string>>(new Set());
+
+    // OpenCode 连接状态
+    const opencodeConnectionStatus = useOpenCodeStore((state) => state.connectionStatus);
+
+    // 后台加载会话消息数量（用于历史会话列表显示）
+    useEffect(() => {
+        if (activeMode !== SessionMode.OPENCODE) {
+            return;
+        }
+
+        // 必须已连接到 OpenCode 服务器才能加载消息
+        if (opencodeConnectionStatus !== OpenCodeConnectionStatus.CONNECTED) {
+            console.log("[App] OpenCode 未连接，跳过后台加载消息");
+            return;
+        }
+
+        // 找出需要加载消息的会话（没有消息数据且未请求过）
+        const sessionsToLoad: string[] = [];
+        opencodeSessions.forEach((_, sessionId) => {
+            const messages = opencodeMessages.get(sessionId);
+            if ((!messages || messages.length === 0) && !loadedMessagesRef.current.has(sessionId)) {
+                sessionsToLoad.push(sessionId);
+            }
+        });
+
+        if (sessionsToLoad.length === 0) {
+            return;
+        }
+
+        // 标记为已请求，避免重复请求
+        sessionsToLoad.forEach((id) => loadedMessagesRef.current.add(id));
+
+        // 并行请求所有会话的消息（限制并发数为 3）
+        console.log("[App] 后台加载会话消息数量:", sessionsToLoad.length, "个会话");
+
+        const loadBatch = async (sessionIds: string[]) => {
+            for (const sessionId of sessionIds) {
+                try {
+                    if (typeof window !== "undefined" && (window as any).vscode) {
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getSessionMessages",
+                            sessionId,
+                        });
+                        // 添加小延迟避免请求过快
+                        await new Promise((resolve) => setTimeout(resolve, 100));
+                    }
+                } catch (err) {
+                    console.warn("[App] 加载会话消息失败:", sessionId, err);
+                }
+            }
+        };
+
+        // 分批加载，每批 3 个
+        for (let i = 0; i < sessionsToLoad.length; i += 3) {
+            const batch = sessionsToLoad.slice(i, i + 3);
+            loadBatch(batch);
+        }
+    }, [activeMode, opencodeSessions, opencodeMessages, opencodeConnectionStatus]);
 
     const callbacks = useAppCallbacks({ state, vscode });
 
@@ -199,6 +270,16 @@ export const App: React.FC = () => {
         }
     }, [isVSCode, isHistoryOpen, postMessage, setIsHistoryLoading]);
 
+    // Sync isProcessing state to extension for title bar button state
+    useEffect(() => {
+        if (isVSCode) {
+            postMessage({ 
+                type: "updateProcessingContext", 
+                isProcessing: chat.isProcessing 
+            });
+        }
+    }, [chat.isProcessing, isVSCode, postMessage]);
+
     // Debug: 打印当前模式
     useEffect(() => {
         console.log("[App] ===== 模式状态 =====");
@@ -228,6 +309,43 @@ export const App: React.FC = () => {
         console.log("[App] ===================");
     }, [activeMode, isSwitching, chat.messages.length]);
 
+    // Handle mode selection - 移到 useEffect 之前，避免初始化顺序问题
+    const handleModeSelect = useCallback(async (mode: SessionMode) => {
+        await switchMode(mode);
+        // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
+        // Claude Code 模式：创建新会话
+        if (mode !== SessionMode.OPENCODE) {
+            await createNewSession(mode);
+        }
+        setShowModeSelector(false);
+    }, [switchMode, createNewSession, setShowModeSelector]);
+
+    // Handle new chat - 直接在当前模式创建新对话，移到 useEffect 之前
+    const handleNewChatWithMode = useCallback(async () => {
+        if (activeMode === SessionMode.CLAUDE_CODE) {
+            // 重置聊天状态（消息、tokens、costs等）
+            state.chatActions.resetChat();
+            // 清除当前活跃的对话 ID
+            local.setActiveConversationId(null);
+            // 重置请求计数
+            local.setRequestCount(0);
+            // 清除持续时间
+            local.setLastDurationMs(null);
+            // 清除待办事项
+            state.chatActions.clearTodos();
+            await createNewSession(activeMode);
+        } else {
+            // OpenCode 模式：立即创建新会话
+            console.log("[App] OpenCode 模式：创建新会话");
+            await createNewSession(activeMode);
+        }
+    }, [activeMode, state.chatActions, local, createNewSession]);
+
+    // Handle mode switch - 显示模式选择对话框
+    const handleSwitchMode = useCallback(() => {
+        setShowModeSelector(true);
+    }, [setShowModeSelector]);
+
     // Handle OpenCode error messages and extension commands
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
@@ -252,47 +370,43 @@ export const App: React.FC = () => {
                 console.log("[App] 收到切换到 Claude Code GUI 消息");
                 handleModeSelect(SessionMode.CLAUDE_CODE);
             }
+            // 处理来自 VSCode 标题栏的 toggleHistory 命令
+            if (message && message.type === "toggleHistory") {
+                console.log("[App] 收到 toggleHistory 命令");
+                callbacks.handleToggleHistory();
+            }
+            // 处理来自 VSCode 标题栏的 newChat 命令
+            if (message && message.type === "newChat") {
+                console.log("[App] 收到 newChat 命令");
+                handleNewChatWithMode();
+            }
         };
 
         window.addEventListener("message", handleMessage);
         return () => window.removeEventListener("message", handleMessage);
-    }, [state.uiActions]);
-
-    // Handle new chat - 直接在当前模式创建新对话
-    const handleNewChatWithMode = async () => {
-        if (activeMode === SessionMode.CLAUDE_CODE) {
-            // 重置聊天状态（消息、tokens、costs等）
-            state.chatActions.resetChat();
-            // 清除当前活跃的对话 ID
-            local.setActiveConversationId(null);
-            // 重置请求计数
-            local.setRequestCount(0);
-            // 清除持续时间
-            local.setLastDurationMs(null);
-            // 清除待办事项
-            state.chatActions.clearTodos();
-        }
-        await createNewSession(activeMode);
-    };
-
-    // Handle mode switch - 显示模式选择对话框
-    const handleSwitchMode = () => {
-        setShowModeSelector(true);
-    };
-
-    // Handle mode selection
-    const handleModeSelect = async (mode: SessionMode) => {
-        await switchMode(mode);
-        await createNewSession(mode);
-        setShowModeSelector(false);
-    };
+    }, [state.uiActions, callbacks, handleNewChatWithMode, handleModeSelect]);
 
     // Handle conversation load - 根据模式使用不同的逻辑
     const handleConversationLoad = useCallback(
         (id: string) => {
             if (activeMode === SessionMode.OPENCODE) {
-                // OpenCode 模式：直接切换会话
+                // OpenCode 模式：切换会话并加载历史消息
+                console.log("[App] OpenCode 切换到会话:", id);
+
+                // 获取该会话的当前消息
+                const messages = useOpenCodeStore.getState().messages.get(id) || [];
+
+                // 切换会话
                 useOpenCodeStore.getState().setCurrentSessionId(id);
+
+                // 如果没有消息，请求加载历史消息
+                if (messages.length === 0 && typeof window !== "undefined" && (window as any).vscode) {
+                    console.log("[App] 会话没有消息，请求加载历史消息:", id);
+                    (window as any).vscode.postMessage({
+                        type: "opencode.getSessionMessages",
+                        sessionId: id,
+                    });
+                }
             } else {
                 // Claude Code 模式：使用原有的逻辑
                 callbacks.handleConversationLoad(id);
@@ -305,7 +419,15 @@ export const App: React.FC = () => {
     const handleConversationDelete = useCallback(
         (id: string) => {
             if (activeMode === SessionMode.OPENCODE) {
-                // OpenCode 模式：删除会话
+                // OpenCode 模式：调用后端 API 删除会话
+                console.log("[App] 删除 OpenCode 会话:", id);
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.deleteSession",
+                        sessionId: id,
+                    });
+                }
+                // 同时从前端 store 中移除（后端删除成功后也会触发 sessionDeleted 消息）
                 useOpenCodeStore.getState().removeSession(id);
             } else {
                 // Claude Code 模式：使用原有的逻辑
@@ -314,6 +436,66 @@ export const App: React.FC = () => {
         },
         [activeMode, callbacks.handleConversationDelete],
     );
+
+    // Handle conversation rename - 根据模式使用不同的逻辑
+    const handleConversationRename = useCallback(
+        (id: string, newTitle: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                // OpenCode 模式：调用后端 API 重命名会话
+                console.log("[App] 重命名 OpenCode 会话:", id, "新标题:", newTitle);
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.renameSession",
+                        sessionId: id,
+                        title: newTitle,
+                    });
+                }
+                // 同时更新前端 store（后端重命名成功后也会触发 sessionRenamed 消息）
+                useOpenCodeStore.getState().updateSession(id, {
+                    title: newTitle,
+                    updatedAt: Date.now(),
+                });
+            } else {
+                // Claude Code 模式：暂不支持重命名
+                console.warn("[App] Claude Code 模式暂不支持重命名会话");
+            }
+        },
+        [activeMode],
+    );
+
+    // Session Details Modal state
+    const [sessionDetailsModal, setSessionDetailsModal] = React.useState<{
+        isOpen: boolean;
+        sessionId: string;
+        sessionTitle: string;
+    }>({ isOpen: false, sessionId: "", sessionTitle: "" });
+
+    // Handle conversation view details - OpenCode 模式专用
+    const handleConversationViewDetails = useCallback(
+        (id: string, title: string) => {
+            if (activeMode === SessionMode.OPENCODE) {
+                console.log("[App] 查看 OpenCode 会话详情:", id, title);
+                setSessionDetailsModal({
+                    isOpen: true,
+                    sessionId: id,
+                    sessionTitle: title,
+                });
+            }
+        },
+        [activeMode],
+    );
+
+    // Handle close history - 关闭历史时检查当前会话是否存在
+    const handleCloseHistory = useCallback(() => {
+        console.log("[App] handleCloseHistory 被调用");
+        local.setIsHistoryOpen(false);
+
+        // OpenCode 模式：不再自动创建会话
+        // 会话将在用户发送第一条消息时延迟创建（参照 Claude Code 模式）
+        if (activeMode === SessionMode.OPENCODE) {
+            console.log("[App] OpenCode 模式：关闭历史，不自动创建会话");
+        }
+    }, [activeMode, local]);
 
     const session = useChatStore.getState().currentSessionId
         ? {
@@ -329,7 +511,7 @@ export const App: React.FC = () => {
 
     return (
         <div
-            className={`flex flex-col h-screen bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#1e1e2e] via-[#09090b] to-[#000000] text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
+            className={`flex flex-col h-screen bg-background text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
         >
             {local.showWSLAlert && (
                 <WSLAlert
@@ -338,7 +520,8 @@ export const App: React.FC = () => {
                 />
             )}
 
-            <Header
+            {/* Header hidden - buttons moved to VSCode title bar */}
+            {/* <Header
                 session={session}
                 onNewChat={handleNewChatWithMode}
                 onSwitchMode={handleSwitchMode}
@@ -351,13 +534,15 @@ export const App: React.FC = () => {
                 onShowConversationInProgressModal={(actionType) =>
                     state.uiActions.openModal("conversation_in_progress", { actionType })
                 }
-            />
+            /> */}
 
             <ConversationHistory
                 isOpen={isHistoryOpen}
-                onClose={callbacks.handleCloseHistory}
+                onClose={handleCloseHistory}
                 onConversationLoad={handleConversationLoad}
                 onConversationDelete={handleConversationDelete}
+                onConversationRename={handleConversationRename}
+                onConversationViewDetails={handleConversationViewDetails}
                 conversations={currentConversationList}
                 isLoading={local.isHistoryLoading}
                 activeConversationId={currentActiveConversationId}
@@ -585,6 +770,14 @@ export const App: React.FC = () => {
                     }}
                 />
             )}
+
+            {/* Session Details Modal - OpenCode 模式专用 */}
+            <SessionDetailsModal
+                isOpen={sessionDetailsModal.isOpen}
+                onClose={() => setSessionDetailsModal({ isOpen: false, sessionId: "", sessionTitle: "" })}
+                sessionId={sessionDetailsModal.sessionId}
+                sessionTitle={sessionDetailsModal.sessionTitle}
+            />
         </div>
     );
 };

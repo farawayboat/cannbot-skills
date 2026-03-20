@@ -166,14 +166,24 @@ export async function createNewWorkspaceBlockFile(
     );
   }
 
-  const baseDirUri = joinPathsToUri(workspaceDirs[0], `.continue/${blockType}`);
+  // MCP servers are saved to global directory for availability across all workspaces
+  let baseDirUri: string;
+  let isGlobal = false;
+  
+  if (blockType === "mcpServers") {
+    const globalDir = localPathToUri(getContinueGlobalPath());
+    baseDirUri = joinPathsToUri(globalDir, "mcpServers");
+    isGlobal = true;
+  } else {
+    baseDirUri = joinPathsToUri(workspaceDirs[0], `.continue/${blockType}`);
+  }
 
   const fileUri = await findAvailableFilename(
     baseDirUri,
     blockType,
     ide.fileExists.bind(ide),
     undefined,
-    false,
+    isGlobal,
     baseFilename,
   );
 

@@ -25,6 +25,9 @@ export function getDefaultToolPolicies(
     { tool: "UploadArtifact", permission: "allow" },
   ];
 
+  // Built-in MCP servers are always allowed
+  policies.push({ tool: "mcp_Sequential Thinking", permission: "allow" });
+
   // MCP and Bash are ask in TUI mode, auto in headless
   if (isHeadless) {
     policies.push({ tool: "Bash", permission: "allow" });

@@ -205,4 +205,12 @@ export class SecretStorageManager {
     }
     await instance.secretStorage.delete(key);
   }
+
+  public static getSecretStorage(): SecretStorage {
+    const instance = SecretStorageManager.instance;
+    if (!instance) {
+      throw new Error('SecretStorageManager not initialized');
+    }
+    return instance.secretStorage;
+  }
 }

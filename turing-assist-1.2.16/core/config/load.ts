@@ -35,16 +35,21 @@ import {
 import { getLegacyBuiltInSlashCommandFromDescription } from "../commands/slash/built-in-legacy";
 import { convertCustomCommandToSlashCommand } from "../commands/slash/customSlashCommand";
 import { slashCommandFromPromptFile } from "../commands/slash/promptFileSlashCommand";
+import { loadJsonMcpConfigs } from "../context/mcp/json/loadJsonMcpConfigs";
 import { MCPManagerSingleton } from "../context/mcp/MCPManagerSingleton";
+import CustomContextProviderClass from "../context/providers/CustomContextProvider";
 import { useHub } from "../control-plane/env";
+import { PolicySingleton } from "../control-plane/PolicySingleton";
 import { BaseLLM } from "../llm";
 import { LLMClasses, llmFromDescription } from "../llm/llms";
 import CustomLLMClass from "../llm/llms/CustomLLM";
 import { LLMReranker } from "../llm/llms/llm";
 import TransformersJsEmbeddingsProvider from "../llm/llms/TransformersJsEmbeddingsProvider";
 import { getAllPromptFiles } from "../promptFiles/getPromptFiles";
+import { getBaseToolDefinitions, serializeTool } from "../tools";
 import { copyOf } from "../util";
 import { GlobalContext } from "../util/GlobalContext";
+import { resolveRelativePathInDir } from "../util/ideUtils";
 import mergeJson from "../util/merge";
 import {
   DEFAULT_CONFIG_TS_CONTENTS,
@@ -57,12 +62,10 @@ import {
   getEsbuildBinaryPath,
 } from "../util/paths";
 import { localPathToUri } from "../util/pathToUri";
-
-import { loadJsonMcpConfigs } from "../context/mcp/json/loadJsonMcpConfigs";
-import CustomContextProviderClass from "../context/providers/CustomContextProvider";
-import { PolicySingleton } from "../control-plane/PolicySingleton";
-import { getBaseToolDefinitions, serializeTool } from "../tools";
-import { resolveRelativePathInDir } from "../util/ideUtils";
+import {
+  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  DEFAULT_CHAT_MODEL_CONFIGS,
+} from "./default";
 import { getWorkspaceRcConfigs } from "./json/loadRcConfigs";
 import { loadConfigContextProviders } from "./loadContextProviders";
 import { modifyAnyConfigWithSharedConfig } from "./sharedConfig";
@@ -252,6 +255,7 @@ async function intermediateToFinalConfig({
   workOsAccessToken: string | undefined;
   loadPromptFiles?: boolean;
 }): Promise<{ config: ContinueConfig; errors: ConfigValidationError[] }> {
+  console.log(`[intermediateToFinalConfig] 函数开始执行`);
   const errors: ConfigValidationError[] = [];
   const workspaceDirs = await ide.getWorkspaceDirs();
   const getUriFromPath = (path: string) => {
@@ -259,6 +263,34 @@ async function intermediateToFinalConfig({
   };
   // Auto-detect models
   let models: BaseLLM[] = [];
+  
+  // Add built-in chat models from OBS config
+  console.log(`[loadConfig] DEFAULT_CHAT_MODEL_CONFIGS:`, DEFAULT_CHAT_MODEL_CONFIGS);
+  console.log(`[loadConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG:`, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG);
+  
+  if (DEFAULT_CHAT_MODEL_CONFIGS.length > 0) {
+    console.log(`[loadConfig] 添加 ${DEFAULT_CHAT_MODEL_CONFIGS.length} 个内置 chat models`);
+    config.models.push(...DEFAULT_CHAT_MODEL_CONFIGS);
+  } else {
+    console.log(`[loadConfig] DEFAULT_CHAT_MODEL_CONFIGS is empty, not adding built-in chat models`);
+  }
+  
+  // Add built-in autocomplete models from OBS config
+  if (DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length > 0) {
+    const currentAutocompleteModels = Array.isArray(config.tabAutocompleteModel)
+      ? config.tabAutocompleteModel
+      : config.tabAutocompleteModel
+        ? [config.tabAutocompleteModel]
+        : [];
+    
+    const mergedAutocompleteModels = [...currentAutocompleteModels, ...DEFAULT_AUTOCOMPLETE_MODEL_CONFIG];
+    config.tabAutocompleteModel = mergedAutocompleteModels;
+    
+    console.log(`[loadConfig] 添加 ${DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length} 个内置 autocomplete models，总共 ${mergedAutocompleteModels.length} 个`);
+  } else {
+    console.log(`[loadConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG is empty, not adding built-in autocomplete models`);
+  }
+  
   await Promise.all(
     config.models.map(async (desc) => {
       if ("title" in desc) {
@@ -914,6 +946,8 @@ async function loadContinueConfigFromJson(
     }
   }
 
+  console.log(`[loadContinueConfigFromJson] 准备调用 intermediateToFinalConfig`);
+  console.log(`[loadContinueConfigFromJson] intermediate:`, intermediate);
   // Convert to final config format
   const { config: finalConfig, errors: finalErrors } =
     await intermediateToFinalConfig({
@@ -935,5 +969,5 @@ async function loadContinueConfigFromJson(
 export {
   finalToBrowserConfig,
   loadContinueConfigFromJson,
-  type BrowserSerializedContinueConfig,
+  type BrowserSerializedContinueConfig
 };

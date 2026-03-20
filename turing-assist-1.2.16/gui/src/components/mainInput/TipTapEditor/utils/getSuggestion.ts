@@ -200,6 +200,7 @@ export function getSlashCommandDropdownOptions(
   ideMessenger: IIdeMessenger,
   dispatch: AppDispatch,
   inputId: string,
+  onSkillsOpen?: () => void,
 ) {
   const items = async ({ query }: { query: string }) => {
     const options = [...availableSlashCommandsRef.current];
@@ -237,6 +238,26 @@ export function getSlashCommandDropdownOptions(
         id: "",
         label: "",
         content: "",
+      });
+    }
+
+    if (query.length === 0) {
+      commandItems.push({
+        title: "skills",
+        description: "Browse and use skills",
+        type: "action" as ComboBoxItemType,
+        action: () => {
+          console.log("[getSuggestion] Skills action called");
+          // Directly call callback to open skills dialog
+          onSkillsOpen?.();
+          console.log("[getSuggestion] onSkillsOpen called");
+          onClose();
+          console.log("[getSuggestion] onClose called");
+        },
+        name: "skills",
+        id: "skills",
+        label: "skills",
+        content: "/skills",
       });
     }
 

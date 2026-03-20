@@ -41,6 +41,7 @@ export interface TipTapEditorProps {
   // TODO: This isn't actually used anywhere in this component, but it appears
   // to be pulled into some of our TipTap extensions.
   inputId: string;
+  onSkillsOpen?: () => void;
 }
 
 export const TIPPY_DIV_ID = "tippy-js-div";

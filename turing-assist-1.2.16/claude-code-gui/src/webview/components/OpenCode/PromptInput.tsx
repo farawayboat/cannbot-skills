@@ -9,14 +9,13 @@
  * @module components/OpenCode/PromptInput
  */
 
-import { CornerDownLeft, Loader2, Paperclip, Square } from "lucide-react";
+import { CornerDownLeft, Loader2, Square } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
 import type { OpenCodeFileAttachment, OpenCodeInputAttachment } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { useFileMention } from "../../hooks/useFileMention";
 import { getVSCode } from "../../hooks/useVSCode";
 import { FileMentionDropdown } from "../Chat/FileMentionDropdown";
-import { PromptAttachmentPreview } from "./PromptAttachmentPreview";
 import { SlashCommandPopover, type ServerCommand, type SlashCommandPopoverHandle } from "./SlashCommandPopover";
 
 // ============================================================================
@@ -672,22 +671,23 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 "focus-within:shadow-[0_0_15px_rgba(255,255,255,0.1)]",
                 "border-white/10 focus-within:border-white/30",
                 disabled && "opacity-50 cursor-not-allowed",
-                isDraggingOver && "ring-2 ring-orange-500/50",
+                // 暂时隐藏附件功能：isDraggingOver && "ring-2 ring-orange-500/50",
                 className
             )}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
+            // 暂时隐藏附件功能：拖放处理
+            // onDragOver={handleDragOver}
+            // onDragLeave={handleDragLeave}
+            // onDrop={handleDrop}
         >
-            {/* 隐藏的文件输入 */}
-            <input
+            {/* 隐藏的文件输入 - 暂时隐藏附件功能 */}
+            {/* <input
                 ref={fileInputRef}
                 type="file"
                 accept={ACCEPTED_FILE_TYPES}
                 multiple
                 onChange={handleFileChange}
                 className="hidden"
-            />
+            /> */}
 
             {/* 文件提及下拉框 */}
             <FileMentionDropdown
@@ -713,8 +713,8 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 onClose={() => setSlashOpen(false)}
             />
 
-            {/* 附件预览区域 */}
-            {attachments.length > 0 && (
+            {/* 附件预览区域 - 暂时隐藏附件功能 */}
+            {/* {attachments.length > 0 && (
                 <PromptAttachmentPreview
                     attachments={attachments}
                     onRemove={removeAttachment}
@@ -724,14 +724,14 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                     supportsCode={supportsCode}
                     className="border-b border-white/5"
                 />
-            )}
+            )} */}
 
-            {/* 拖放提示 */}
-            {isDraggingOver && (
+            {/* 拖放提示 - 暂时隐藏附件功能 */}
+            {/* {isDraggingOver && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/50 rounded-2xl pointer-events-none">
                     <span className="text-white/80 text-sm">释放文件以添加附件</span>
                 </div>
-            )}
+            )} */}
 
             {/* 输入区域 */}
             <div className="p-3">
@@ -740,7 +740,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                     value={value}
                     onChange={handleChange}
                     onKeyDown={handleKeyDown}
-                    onPaste={handlePaste}
+                    // 暂时隐藏附件功能：onPaste={handlePaste}
                     onCompositionStart={handleCompositionStart}
                     onCompositionEnd={handleCompositionEnd}
                     onFocus={handleMentionFocus}
@@ -768,15 +768,15 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             <div className="flex items-start justify-between gap-1 px-2 py-1.5 bg-black/10 border-t border-white/5 rounded-b-2xl backdrop-blur-sm">
                 {/* 左侧工具栏 */}
                 <div className="flex flex-1 min-w-0 flex-wrap items-center gap-0.5">
-                    {/* 附件按钮 */}
-                    <button
+                    {/* 附件按钮 - 暂时隐藏附件功能 */}
+                    {/* <button
                         type="button"
                         className={cn(
                             "btn-icon",
                             (disabled || sendDisabled || isReadingFiles) && "opacity-50 cursor-not-allowed"
                         )}
                         disabled={disabled || sendDisabled || isReadingFiles}
-                        title="添加附件（图片/PDF/文档/代码）"
+                        title="添加附件"
                         onClick={openFileDialog}
                     >
                         {isReadingFiles ? (
@@ -784,12 +784,12 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                         ) : (
                             <Paperclip className="w-4 h-4" />
                         )}
-                    </button>
+                    </button> */}
 
                     {/* 分隔符 - 仅在有 tools 时显示 */}
-                    {tools && (
+                    {/* {tools && (
                         <div className="w-px h-4 bg-white/10 mx-0.5" />
-                    )}
+                    )} */}
 
                     {/* 工具栏插槽（模型选择器等） */}
                     {tools}

@@ -376,6 +376,7 @@ export function createEditorConfig(options: {
           ideMessenger,
           dispatch,
           props.inputId,
+          props.onSkillsOpen,
         ),
       }),
       PromptBlock,

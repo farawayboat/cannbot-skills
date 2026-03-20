@@ -22,10 +22,18 @@ export const SlashCommand = Node.create<SlashCommandOptions>({
         pluginKey: new PluginKey(this.name),
         startOfLine: true,
         command: ({ editor, range, props }) => {
+          console.log("[SlashCommand] Command called with props:", props);
           // First delete the slash character and any text after it
           editor.chain().focus().deleteRange(range).run();
 
-          editor.commands.insertPrompt(props);
+          // Check if this is an action type (like skills)
+          if (props.type === "action" && props.action) {
+            console.log("[SlashCommand] Action type detected, calling action");
+            props.action();
+          } else {
+            console.log("[SlashCommand] Inserting prompt");
+            editor.commands.insertPrompt(props);
+          }
         },
       },
     };

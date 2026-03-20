@@ -336,9 +336,13 @@ const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
 
   const selectItem = (index: number) => {
     const item = allItems[index];
+    console.log("[AtMentionDropdown] selectItem called with index:", index, "item:", item);
 
     if (item.type === "action" && item.action) {
+      console.log("[AtMentionDropdown] Action type detected, calling action");
       item.action();
+      console.log("[AtMentionDropdown] Action completed, calling onClose");
+      props.onClose();
       return;
     }
 

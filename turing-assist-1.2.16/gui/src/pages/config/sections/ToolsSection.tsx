@@ -278,25 +278,27 @@ function MCPServerPreview({
                 </ListboxOption>
               )}
 
-              <ListboxOption
-                value="edit mcp"
-                className="justify-start gap-x-1.5"
-                onClick={() =>
-                  editBlock(
-                    serverFromYaml && "uses" in serverFromYaml
-                      ? serverFromYaml.uses
-                      : undefined,
-                    server.sourceFile,
-                  )
-                }
-              >
-                <PencilIcon
-                  className={
-                    "h-3.5 w-3.5 flex-shrink-0 cursor-pointer text-gray-400 text-inherit hover:brightness-125"
+              {!server.isBuiltIn && (
+                <ListboxOption
+                  value="edit mcp"
+                  className="justify-start gap-x-1.5"
+                  onClick={() =>
+                    editBlock(
+                      serverFromYaml && "uses" in serverFromYaml
+                        ? serverFromYaml.uses
+                        : undefined,
+                      server.sourceFile,
+                    )
                   }
-                />
-                Edit
-              </ListboxOption>
+                >
+                  <PencilIcon
+                    className={
+                      "h-3.5 w-3.5 flex-shrink-0 cursor-pointer text-gray-400 text-inherit hover:brightness-125"
+                    }
+                  />
+                  Edit
+                </ListboxOption>
+              )}
 
               {server.status === "connected" && (
                 <ListboxOption

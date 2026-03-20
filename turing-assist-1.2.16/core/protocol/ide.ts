@@ -95,6 +95,12 @@ export type ToIdeFromWebviewOrCoreProtocol = {
   logoutOfControlPlane: [undefined, void];
   reportError: [any, void];
   closeSidebar: [undefined, void];
+  // Skills
+  "skills/list": [undefined, { skills: any[] }];
+  "skills/setEnabled": [{ id: string; enabled: boolean }, { success: boolean }];
+  "skills/delete": [{ id: string; enabled: boolean }, { success: boolean }];
+  "skills/create": [{ name: string; description: string }, { success: boolean }];
+  "skills/uploadZip": [{ fileName: string; fileData: string }, { success: boolean; error?: string }];
 };
 
 export type ToWebviewOrCoreFromIdeProtocol = {

@@ -20,6 +20,8 @@ import {
   sanitizeShellArgument,
   validateGitHubRepoUrl,
 } from "core/util/sanitization";
+import * as fs from "fs";
+import * as path from "path";
 import * as vscode from "vscode";
 
 import { ApplyManager } from "../apply";
@@ -36,8 +38,6 @@ import { getExtensionUri } from "../util/vscode";
 import { VsCodeIde } from "../VsCodeIde";
 import { VsCodeWebviewProtocol } from "../webviewProtocol";
 
-import * as fs from "fs";
-import * as path from "path";
 import { encodeFullSlug } from "../../../../packages/config-yaml/dist";
 import { VsCodeExtension } from "./VsCodeExtension";
 
@@ -100,6 +100,58 @@ export class VsCodeMessenger {
       this.ide.openFile(msg.data.filepath);
     });
 
+    this.onWebview("cann-assist/openPrivacyPolicy", (msg) => {
+      console.log('[VsCodeMessenger] 收到打开隐私政策请求');
+      
+      if (!this.context) {
+        console.error('[VsCodeMessenger] Extension context 未提供');
+        vscode.window.showErrorMessage('扩展上下文未提供');
+        return;
+      }
+
+      // 直接读取 HTML 隐私政策文件
+      const privacyPolicyPath = path.join(
+        this.context.extensionPath,
+        'media',
+        'docs',
+        'privacy',
+        'privacy-policy.html'
+      );
+      
+      console.log('[VsCodeMessenger] 隐私政策文件路径:', privacyPolicyPath);
+      
+      if (fs.existsSync(privacyPolicyPath)) {
+        try {
+          const htmlContent = fs.readFileSync(privacyPolicyPath, 'utf-8');
+          
+          // 创建 Webview 面板来显示 HTML 内容
+          const panel = vscode.window.createWebviewPanel(
+            'privacyPolicy',
+            'CANN-ASSIST 隐私政策',
+            vscode.ViewColumn.Active,
+            {
+              enableScripts: true,
+              retainContextWhenHidden: true,
+              localResourceRoots: [
+                vscode.Uri.joinPath(this.context.extensionUri, 'docs', 'docs', 'privacy')
+              ]
+            }
+          );
+          
+          // 直接使用 HTML 文件内容
+          panel.webview.html = htmlContent;
+          console.log('[VsCodeMessenger] 隐私政策 HTML 已在 Webview 中打开');
+          
+        } catch (error) {
+          console.error('[VsCodeMessenger] 读取隐私政策文件失败:', error);
+          vscode.window.showErrorMessage(`读取隐私政策文件失败: ${error}`);
+        }
+      } else {
+        console.error('[VsCodeMessenger] 隐私政策文件未找到:', privacyPolicyPath);
+        vscode.window.showErrorMessage('隐私政策文件未找到');
+      }
+    });
+
     this.onWebview("vscode/openMoveRightMarkdown", (msg) => {
       vscode.commands.executeCommand(
         "markdown.showPreview",
@@ -112,7 +164,7 @@ export class VsCodeMessenger {
     });
 
     this.onWebview("toggleDevTools", (msg) => {
-      vscode.commands.executeCommand("cann-assist.viewLogs");
+      vscode.commands.executeCommand("continue.viewLogs");
     });
 
     this.onWebview("reloadWindow", (msg) => {
@@ -122,12 +174,12 @@ export class VsCodeMessenger {
       vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");
     });
     this.onWebview("toggleFullScreen", (msg) => {
-      vscode.commands.executeCommand("cann-assist.openInNewWindow");
+      vscode.commands.executeCommand("continue.openInNewWindow");
     });
 
     this.onWebview("acceptDiff", async ({ data: { filepath, streamId } }) => {
       await vscode.commands.executeCommand(
-        "cann-assist.acceptDiff",
+        "continue.acceptDiff",
         filepath,
         streamId,
       );
@@ -135,7 +187,7 @@ export class VsCodeMessenger {
 
     this.onWebview("rejectDiff", async ({ data: { filepath, streamId } }) => {
       await vscode.commands.executeCommand(
-        "cann-assist.rejectDiff",
+        "continue.rejectDiff",
         filepath,
         streamId,
       );
@@ -266,7 +318,7 @@ export class VsCodeMessenger {
 
     this.onWebview("session/share", async (msg) => {
       await vscode.commands.executeCommand(
-        "cann-assist.shareSession",
+        "continue.shareSession",
         msg.data.sessionId,
       );
     });
@@ -653,58 +705,6 @@ export class VsCodeMessenger {
       }
     });
 
-    this.onWebview("cann-assist/openPrivacyPolicy", (msg) => {
-      console.log('[VsCodeMessenger] 收到打开隐私政策请求');
-      
-      if (!this.context) {
-        console.error('[VsCodeMessenger] Extension context 未提供');
-        vscode.window.showErrorMessage('扩展上下文未提供');
-        return;
-      }
-
-      // 直接读取 HTML 隐私政策文件
-      const privacyPolicyPath = path.join(
-        this.context.extensionPath,
-        'media',
-        'docs',
-        'privacy',
-        'privacy-policy.html'
-      );
-      
-      console.log('[VsCodeMessenger] 隐私政策文件路径:', privacyPolicyPath);
-      
-      if (fs.existsSync(privacyPolicyPath)) {
-        try {
-          const htmlContent = fs.readFileSync(privacyPolicyPath, 'utf-8');
-          
-          // 创建 Webview 面板来显示 HTML 内容
-          const panel = vscode.window.createWebviewPanel(
-            'privacyPolicy',
-            'CANN-ASSIST 隐私政策',
-            vscode.ViewColumn.Active,
-            {
-              enableScripts: true,
-              retainContextWhenHidden: true,
-              localResourceRoots: [
-                vscode.Uri.joinPath(this.context.extensionUri, 'docs', 'docs', 'privacy')
-              ]
-            }
-          );
-          
-          // 直接使用 HTML 文件内容
-          panel.webview.html = htmlContent;
-          console.log('[VsCodeMessenger] 隐私政策 HTML 已在 Webview 中打开');
-          
-        } catch (error) {
-          console.error('[VsCodeMessenger] 读取隐私政策文件失败:', error);
-          vscode.window.showErrorMessage(`读取隐私政策文件失败: ${error}`);
-        }
-      } else {
-        console.error('[VsCodeMessenger] 隐私政策文件未找到:', privacyPolicyPath);
-        vscode.window.showErrorMessage('隐私政策文件未找到');
-      }
-    });
-
     /** PASS THROUGH FROM WEBVIEW TO CORE AND BACK **/
     WEBVIEW_TO_CORE_PASS_THROUGH.forEach((messageType) => {
       this.onWebview(messageType, async (msg) => {
@@ -821,7 +821,7 @@ export class VsCodeMessenger {
       );
       vscode.commands.executeCommand(
         "setContext",
-        "cann-assist.isSignedInToControlPlane",
+        "continue.isSignedInToControlPlane",
         false,
       );
     });
@@ -885,6 +885,312 @@ export class VsCodeMessenger {
 
     this.onWebviewOrCore("reportError", async (msg) => {
       await handleLLMError(msg.data);
+    });
+
+    /** SKILLS HANDLERS **/
+    this.onWebviewOrCore("skills/list", async (msg) => {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const vscode = await import("vscode");
+      
+      interface SkillInfo {
+        name: string;
+        description: string;
+        path: string;
+        files: string[];
+        enabled: boolean;
+      }
+      
+      // Load skills from both skills and skills-disabled directories
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      const allSkills: SkillInfo[] = [];
+      
+      for (const workspaceDir of workspaceDirs) {
+        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
+        
+        // Helper function to load skills from a directory
+        const loadSkillsFromDir = async (dirPath: string, enabled: boolean) => {
+          try {
+            const entries = await fs.readdir(dirPath, { withFileTypes: true });
+            
+            for (const entry of entries) {
+              if (entry.isDirectory()) {
+                const skillDir = path.join(dirPath, entry.name);
+                const skillMdPath = path.join(skillDir, "SKILL.md");
+                
+                try {
+                  const content = await fs.readFile(skillMdPath, "utf-8");
+                  const nameMatch = content.match(/^name:\s*(.+)$/m);
+                  const descMatch = content.match(/^description:\s*(.+)$/m);
+                  const name = nameMatch ? nameMatch[1].trim() : entry.name;
+                  const description = descMatch ? descMatch[1].trim() : "";
+                  
+                  allSkills.push({
+                    name,
+                    description,
+                    path: skillDir,
+                    files: ["SKILL.md"],
+                    enabled,
+                  });
+                } catch {
+                  // SKILL.md doesn't exist, skip
+                }
+              }
+            }
+          } catch (err) {
+            // Directory doesn't exist, skip
+          }
+        };
+        
+        // Load from .claude/skills (enabled)
+        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
+        await loadSkillsFromDir(claudeSkillsDir, true);
+        
+        // Load from .claude/skills-disabled (disabled)
+        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
+        await loadSkillsFromDir(claudeSkillsDisabledDir, false);
+        
+        // Load from .continue/skills (enabled)
+        const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
+        await loadSkillsFromDir(continueSkillsDir, true);
+        
+        // Load from .continue/skills-disabled (disabled)
+        const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
+        await loadSkillsFromDir(continueSkillsDisabledDir, false);
+      }
+      
+      return {
+        skills: allSkills.map((skill) => ({
+          id: skill.name,
+          name: skill.name,
+          description: skill.description,
+          path: skill.path,
+          files: skill.files,
+          enabled: skill.enabled,
+          status: "loaded" as const,
+          source: skill.path.includes(".claude")
+            ? "claude"
+            : skill.path.includes(".continue")
+              ? "workspace"
+              : "global",
+          metadata: {
+            author: "unknown",
+            version: "1.0.0",
+            license: undefined,
+          },
+        })),
+      };
+    });
+
+    this.onWebviewOrCore("skills/setEnabled", async (msg) => {
+      const { id, enabled } = msg.data;
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const vscode = await import("vscode");
+      
+      console.log(`[SkillsHandler] Setting skill ${id} to ${enabled ? "enabled" : "disabled"}`);
+      
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      for (const workspaceDir of workspaceDirs) {
+        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
+        
+        // Try .claude first (CANN ASSIST uses this)
+        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
+        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
+        
+        const skillSourcePath = enabled 
+          ? path.join(claudeSkillsDisabledDir, id)
+          : path.join(claudeSkillsDir, id);
+        
+        const skillTargetPath = enabled 
+          ? path.join(claudeSkillsDir, id)
+          : path.join(claudeSkillsDisabledDir, id);
+        
+        try {
+          // Create target directory if needed
+          const targetDir = path.dirname(skillTargetPath);
+          await fs.mkdir(targetDir, { recursive: true });
+          
+          // Move skill directory
+          await fs.rename(skillSourcePath, skillTargetPath);
+          
+          console.log(`[SkillsHandler] Moved skill ${id} to ${enabled ? claudeSkillsDir : claudeSkillsDisabledDir}`);
+          vscode.window.showInformationMessage(`Skill "${id}" ${enabled ? "enabled" : "disabled"} successfully`);
+          return { success: true };
+        } catch (claudeError) {
+          // Try .continue (fallback)
+          const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
+          const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
+          
+          const continueSkillSourcePath = enabled 
+            ? path.join(continueSkillsDisabledDir, id)
+            : path.join(continueSkillsDir, id);
+          
+          const continueSkillTargetPath = enabled 
+            ? path.join(continueSkillsDir, id)
+            : path.join(continueSkillsDisabledDir, id);
+          
+          try {
+            const continueTargetDir = path.dirname(continueSkillTargetPath);
+            await fs.mkdir(continueTargetDir, { recursive: true });
+            await fs.rename(continueSkillSourcePath, continueSkillTargetPath);
+            
+            console.log(`[SkillsHandler] Moved skill ${id} to ${enabled ? continueSkillsDir : continueSkillsDisabledDir}`);
+            vscode.window.showInformationMessage(`Skill "${id}" ${enabled ? "enabled" : "disabled"} successfully`);
+            return { success: true };
+          } catch (continueError) {
+            // Continue to next workspace
+            continue;
+          }
+        }
+      }
+      
+      console.error(`[SkillsHandler] Skill ${id} not found`);
+      vscode.window.showErrorMessage(`Skill "${id}" not found`);
+      return { success: false };
+    });
+
+    this.onWebviewOrCore("skills/delete", async (msg) => {
+      const { id, enabled } = msg.data;
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const vscode = await import("vscode");
+      
+      console.log(`[SkillsHandler] Deleting skill ${id}, enabled: ${enabled}`);
+      
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      for (const workspaceDir of workspaceDirs) {
+        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
+        
+        // Try .claude first (CANN ASSIST uses this)
+        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
+        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
+        
+        // Delete from the appropriate directory based on enabled state
+        const claudeSkillPath = enabled 
+          ? path.join(claudeSkillsDir, id)
+          : path.join(claudeSkillsDisabledDir, id);
+        
+        try {
+          await fs.rm(claudeSkillPath, { recursive: true, force: true });
+          console.log(`[SkillsHandler] Deleted skill ${id} from ${enabled ? claudeSkillsDir : claudeSkillsDisabledDir}`);
+          vscode.window.showInformationMessage(`Skill "${id}" deleted successfully`);
+          return { success: true };
+        } catch (claudeError) {
+          // Try .continue (fallback)
+          const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
+          const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
+          
+          const continueSkillPath = enabled 
+            ? path.join(continueSkillsDir, id)
+            : path.join(continueSkillsDisabledDir, id);
+          
+          try {
+            await fs.rm(continueSkillPath, { recursive: true, force: true });
+            console.log(`[SkillsHandler] Deleted skill ${id} from ${enabled ? continueSkillsDir : continueSkillsDisabledDir}`);
+            vscode.window.showInformationMessage(`Skill "${id}" deleted successfully`);
+            return { success: true };
+          } catch (continueError) {
+            // Continue to next workspace
+            continue;
+          }
+        }
+      }
+      
+      console.error(`[SkillsHandler] Skill ${id} not found`);
+      vscode.window.showErrorMessage(`Skill "${id}" not found`);
+      return { success: false };
+    });
+
+    this.onWebviewOrCore("skills/create", async (msg) => {
+      const { name, description } = msg.data;
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const vscode = await import("vscode");
+      
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      if (workspaceDirs.length === 0) {
+        vscode.window.showErrorMessage("No workspace open");
+        return { success: false };
+      }
+      
+      const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
+      const skillDir = path.join(workspaceDir, ".claude", "skills", name);
+      
+      await fs.mkdir(skillDir, { recursive: true });
+      
+      const skillContent = `---
+name: ${name}
+description: ${description}
+license: Apache-2.0
+metadata:
+  author: user
+  version: "1.0.0"
+---
+
+# ${name}
+
+${description}
+`;
+      
+      await fs.writeFile(path.join(skillDir, "SKILL.md"), skillContent);
+      
+      vscode.window.showInformationMessage(`Skill "${name}" created successfully`);
+      const skillFilePath = path.join(skillDir, "SKILL.md");
+      await this.ide.openFile(vscode.Uri.file(skillFilePath).toString());
+      
+      return { success: true };
+    });
+
+    this.onWebviewOrCore("skills/uploadZip", async (msg) => {
+      const { fileName, fileData } = msg.data;
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const vscode = await import("vscode");
+      const { exec } = await import("child_process");
+      const { promisify } = await import("util");
+      const execAsync = promisify(exec);
+      
+      console.log("[SkillsHandler] Uploading skill zip:", fileName);
+      
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      if (workspaceDirs.length === 0) {
+        return { success: false, error: "No workspace open" };
+      }
+      
+      const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
+      const skillsDir = path.join(workspaceDir, ".claude", "skills");
+      
+      try {
+        await fs.mkdir(skillsDir, { recursive: true });
+        
+        const tempZipPath = path.join(skillsDir, `temp_${Date.now()}_${fileName}`);
+        const buffer = Buffer.from(fileData, "base64");
+        await fs.writeFile(tempZipPath, buffer);
+        
+        console.log("[SkillsHandler] Extracting zip to:", skillsDir);
+        
+        // 使用系统解压命令
+        const platform = process.platform;
+        if (platform === "win32") {
+          // Windows: 使用PowerShell的Expand-Archive
+          await execAsync(`powershell -Command "Expand-Archive -Path '${tempZipPath}' -DestinationPath '${skillsDir}' -Force"`);
+        } else {
+          // Linux/Mac: 使用unzip命令
+          await execAsync(`unzip -o "${tempZipPath}" -d "${skillsDir}"`);
+        }
+        
+        await fs.unlink(tempZipPath);
+        
+        vscode.window.showInformationMessage(`Skill uploaded successfully from ${fileName}`);
+        console.log("[SkillsHandler] Skill uploaded successfully");
+        return { success: true };
+      } catch (error) {
+        console.error("[SkillsHandler] Error uploading skill:", error);
+        const errorMessage = error instanceof Error ? error.message : "Failed to upload skill";
+        vscode.window.showErrorMessage(`Failed to upload skill: ${errorMessage}`);
+        return { success: false, error: errorMessage };
+      }
     });
   }
 }

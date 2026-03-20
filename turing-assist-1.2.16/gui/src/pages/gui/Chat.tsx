@@ -21,6 +21,7 @@ import TimelineItem from "../../components/gui/TimelineItem";
 import { NewSessionButton } from "../../components/mainInput/belowMainInput/NewSessionButton";
 import ThinkingBlockPeek from "../../components/mainInput/belowMainInput/ThinkingBlockPeek";
 import ContinueInputBox from "../../components/mainInput/ContinueInputBox";
+import { useMainEditor } from "../../components/mainInput/TipTapEditor/MainEditorProvider";
 import { useOnboardingCard } from "../../components/OnboardingCard";
 import StepContainer from "../../components/StepContainer";
 import { TabBar } from "../../components/TabBar/TabBar";
@@ -48,6 +49,8 @@ import { useStore } from "react-redux";
 import { BackgroundModeView } from "../../components/BackgroundMode/BackgroundModeView";
 import { CliInstallBanner } from "../../components/CliInstallBanner";
 import FeedbackDialog from "../../components/dialogs/FeedbackDialog";
+import { SkillPickerDialog } from "../../components/dialogs/SkillPickerDialog";
+import { loadSkills } from "../../redux/thunks/skillsThunks";
 
 import { FatalErrorIndicator } from "../../components/config/FatalErrorNotice";
 import InlineErrorMessage from "../../components/mainInput/InlineErrorMessage";
@@ -110,12 +113,14 @@ export function Chat() {
   const ideMessenger = useContext(IdeMessengerContext);
   const reduxStore = useStore<RootState>();
   const onboardingCard = useOnboardingCard();
+  const mainEditorContext = useMainEditor();
   const showSessionTabs = useAppSelector(
     (store) => store.config.config.ui?.showSessionTabs,
   );
   const isStreaming = useAppSelector((state) => state.session.isStreaming);
   const [stepsOpen] = useState<(boolean | undefined)[]>([]);
   const [isCreatingAgent, setIsCreatingAgent] = useState(false);
+  const [skillsDialogOpen, setSkillsDialogOpen] = useState(false);
   const mainTextInputRef = useRef<HTMLInputElement>(null);
   const stepsDivRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -135,11 +140,18 @@ export function Chat() {
   );
   const mode = useAppSelector((state) => state.session.mode);
   const currentOrg = useAppSelector(selectCurrentOrg);
+  const skillsState = useAppSelector((state) => state.skills);
   const jetbrains = useMemo(() => {
     return isJetBrains();
   }, []);
 
   useAutoScroll(stepsDivRef, history);
+
+  // Load skills on component mount
+  useEffect(() => {
+    console.log("[Chat] Component mounted, loading skills");
+    dispatch(loadSkills());
+  }, [dispatch]);
 
   useEffect(() => {
     // Cmd + Backspace to delete current step
@@ -181,6 +193,23 @@ export function Chat() {
         stateSnapshot.config.config.selectedModelByRole;
       const currentMode = stateSnapshot.session.mode;
 
+      // Handle slash commands
+      const textContent = editorState.content?.[0]?.content?.[0]?.text || "";
+      const trimmedContent = textContent.trim();
+      if (trimmedContent.startsWith("/")) {
+        const spaceIndex = trimmedContent.indexOf(" ");
+        const cmdName = spaceIndex === -1 ? trimmedContent.slice(1) : trimmedContent.slice(1, spaceIndex);
+        
+        if (cmdName === "skills") {
+          // Open skills dialog
+          setSkillsDialogOpen(true);
+          if (editorToClearOnSend) {
+            editorToClearOnSend.commands.clearContent();
+          }
+          return;
+        }
+      }
+
       // Handle background mode specially
       if (currentMode === "background" && !isCurrentlyInEdit) {
         // Background mode triggers agent creation instead of chat
@@ -197,14 +226,25 @@ export function Chat() {
             const defaultContextProviders =
               stateSnapshot.config.config.experimental?.defaultContext ?? [];
 
-            const { selectedContextItems, selectedCode, content } =
+            // Merge skills into slash commands
+            const configSlashCommands = stateSnapshot.config.config.slashCommands;
+            const skillsAsSlashCommands = skillsState.skills
+              .filter(skill => skill.enabled)
+              .map(skill => ({
+                name: skill.name,
+                description: skill.description,
+                source: "json-custom-command" as const,
+                isLegacy: false,
+              }));
+            const availableSlashCommands = [...configSlashCommands, ...skillsAsSlashCommands];
+
+            const { selectedContextItems, selectedCode, content, legacyCommandWithInput } =
               await resolveEditorContent({
                 editorState,
                 modifiers,
                 ideMessenger,
                 defaultContextProviders,
-                availableSlashCommands:
-                  stateSnapshot.config.config.slashCommands,
+                availableSlashCommands,
                 dispatch,
                 getState: () => reduxStore.getState(),
               });
@@ -285,7 +325,7 @@ export function Chat() {
         setLocalStorage("mainTextEntryCounter", 1);
       }
     },
-    [dispatch, ideMessenger, reduxStore, setIsCreatingAgent],
+    [dispatch, ideMessenger, reduxStore, setIsCreatingAgent, setSkillsDialogOpen, skillsState],
   );
 
   useWebviewListener(
@@ -472,6 +512,7 @@ export function Chat() {
             sendInput(editorState, modifiers, undefined, editor)
           }
           inputId={MAIN_EDITOR_INPUT_ID}
+          onSkillsOpen={() => setSkillsDialogOpen(true)}
         />
 
         <CliInstallBanner
@@ -511,6 +552,26 @@ export function Chat() {
           )}
         </div>
       </div>
+      <SkillPickerDialog
+        open={skillsDialogOpen}
+        onOpenChange={setSkillsDialogOpen}
+        skills={skillsState.skills.filter(s => s.enabled).map(s => ({
+          name: s.name,
+          description: s.description
+        }))}
+        isLoading={skillsState.loading}
+        onSelect={(skillName) => {
+          // 将技能命令插入到编辑器中
+          // 格式为 `/skillName`（斜杠后直接跟技能名称）
+          const commandText = `/${skillName}`;
+          const editor = mainEditorContext.mainEditor;
+          if (editor) {
+            editor.commands.setContent(commandText);
+            editor.commands.focus("end");
+            console.log("[Chat] 技能已插入编辑器:", commandText);
+          }
+        }}
+      />
     </>
   );
 }

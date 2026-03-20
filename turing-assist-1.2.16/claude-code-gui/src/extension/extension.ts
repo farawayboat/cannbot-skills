@@ -147,13 +147,42 @@ export function activate(context: vscode.ExtensionContext): void {
     // Register command to switch to OpenCode mode
     const switchToOpenCodeCommand = vscode.commands.registerCommand(
         "claude-code-gui.switchToOpenCode",
-        () => {
+        async () => {
             console.log("Claude Code GUI switch to OpenCode command executed!");
+
+            // 等待 webview 就绪后再发送 switchMode 消息
+            const isReady = await panelProvider.waitForWebviewReady(5000);
+            if (!isReady) {
+                console.warn("[Extension] Webview not ready, resetting state and retrying...");
+                panelProvider.resetWebviewReadyState();
+            }
+
             // 发送消息到 webview 切换到 OpenCode 模式
             panelProvider.postMessage({
                 type: "switchMode",
                 mode: "opencode",
             });
+        },
+    );
+
+    // Initialize isProcessing context to false (buttons enabled by default)
+    vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", false);
+
+    // Register command for VSCode title bar - View History
+    const viewHistoryCommand = vscode.commands.registerCommand(
+        "claude-code-gui.viewHistory",
+        () => {
+            console.log("[Extension] viewHistory command executed");
+            panelProvider.postMessage({ type: "toggleHistory" });
+        },
+    );
+
+    // Register command for VSCode title bar - New Session (for chatView)
+    const newChatCommand = vscode.commands.registerCommand(
+        "claude-code-gui.newChat",
+        () => {
+            console.log("[Extension] newChat command executed");
+            panelProvider.postMessage({ type: "newChat" });
         },
     );
 
@@ -192,6 +221,9 @@ export function activate(context: vscode.ExtensionContext): void {
         loadConversationCommand,
         newSessionCommand,
         stopRequestCommand,
+        switchToOpenCodeCommand,
+        viewHistoryCommand,
+        newChatCommand,
         webviewProviderRegistration,
         diffProviderRegistration,
         configChangeDisposable,
@@ -224,6 +256,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
     // Show a notification so user knows extension is active
     vscode.window.showInformationMessage("CANNBot Claude CLI模式已启用");
+
+    // 异步启动 OpenCode 服务器（不阻塞插件激活）
+    panelProvider.connectOpenCode().catch((error) => {
+        console.error("[Extension] Failed to connect OpenCode server:", error);
+    });
 }
 
 // Global variables to store the getters provided by the main extension
