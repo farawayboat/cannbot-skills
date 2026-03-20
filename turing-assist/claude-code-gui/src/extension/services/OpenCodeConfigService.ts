@@ -22,6 +22,20 @@ import { existsSync, watch as fsWatch, type FSWatcher } from "fs";
 import * as os from "os";
 
 // ============================================================================
+// Constants
+// ============================================================================
+
+/**
+ * .opencode 子目录名称
+ */
+const OPENCODE_SUBDIRS = {
+    agents: "agents",
+    commands: "commands",
+    skills: "skills",
+    plugins: "plugins",
+} as const;
+
+// ============================================================================
 // Types
 // ============================================================================
 
@@ -53,6 +67,42 @@ export type OpenCodeMCPServerConfig =
     | OpenCodeMCPRemoteConfig;
 
 /**
+ * 权限决策类型
+ */
+export type PermissionAction = "allow" | "deny" | "ask";
+
+/**
+ * 权限规则（SDK 格式）
+ * 参考 palot 项目和 OpenCode SDK
+ */
+export interface PermissionRule {
+    /** 权限类型（工具名，如 "bash", "edit", "read" 或 "*" 表示所有） */
+    permission: string;
+    /** 匹配模式（如 "*" 表示所有，或具体命令如 "git *"） */
+    pattern: string;
+    /** 决策动作 */
+    action: PermissionAction;
+}
+
+/**
+ * 权限规则集（SDK 运行时格式）
+ * 用于创建会话时传递给 OpenCode SDK
+ */
+export type PermissionRuleset = PermissionRule[];
+
+/**
+ * OpenCode 配置文件中的权限格式
+ * 支持两种格式：
+ * 1. 简单映射：{ "bash": "allow", "edit": "ask" }
+ * 2. 带模式映射：{ "bash": { "git *": "allow", "rm *": "deny" } }
+ */
+export type PermissionConfigValue =
+    | PermissionAction
+    | Record<string, PermissionAction>;
+
+export type PermissionConfig = Record<string, PermissionConfigValue>;
+
+/**
  * OpenCode 配置文件结构
  */
 export interface OpenCodeConfig {
@@ -63,7 +113,12 @@ export interface OpenCodeConfig {
     instructions?: string[];
     autoupdate?: boolean;
     provider?: Record<string, unknown>;
-    permission?: Record<string, unknown>;
+    /** 权限配置 - 简化格式 { "bash": "allow", "edit": "ask" } */
+    permission?: PermissionConfig;
+    /** 代理配置 */
+    agents?: Record<string, unknown>;
+    /** 命令配置 */
+    commands?: Record<string, unknown>;
     [key: string]: unknown;
 }
 
@@ -137,6 +192,25 @@ function getGlobalConfigPath(): string {
  */
 function getProjectConfigPath(projectRoot: string): string {
     return path.join(projectRoot, ".opencode", "opencode.json");
+}
+
+/**
+ * 获取项目 .opencode 目录路径
+ */
+function getProjectOpenCodeDir(projectRoot: string): string {
+    return path.join(projectRoot, ".opencode");
+}
+
+/**
+ * .opencode 子目录结构（用于初始化）
+ */
+const PROJECT_OPENCODE_SUBDIRS = ["agents", "commands", "skills", "plugins"] as const;
+
+/**
+ * 获取子目录路径
+ */
+function getSubdirPath(projectRoot: string, subdir: keyof typeof OPENCODE_SUBDIRS): string {
+    return path.join(getProjectOpenCodeDir(projectRoot), OPENCODE_SUBDIRS[subdir]);
 }
 
 /**
@@ -347,6 +421,7 @@ function mergeConfigs(
 export class OpenCodeConfigService implements vscode.Disposable {
     private _globalConfigPath: string;
     private _projectConfigPath: string | undefined;
+    private _projectRoot: string | undefined;
     private _watchers: FSWatcher[] = [];
     private _onDidChangeConfig = new vscode.EventEmitter<MCPConfigChangeEvent>();
 
@@ -357,12 +432,13 @@ export class OpenCodeConfigService implements vscode.Disposable {
 
     constructor(
         private readonly _context: vscode.ExtensionContext,
-        private readonly _projectRoot?: string,
+        projectRoot?: string,
     ) {
         this._globalConfigPath = getGlobalConfigPath();
-        this._projectConfigPath = _projectRoot
-            ? getProjectConfigPath(_projectRoot)
-            : undefined;
+        if (projectRoot) {
+            this._projectRoot = projectRoot;
+            this._projectConfigPath = getProjectConfigPath(projectRoot);
+        }
 
         console.log("[OpenCodeConfigService] 全局配置路径:", this._globalConfigPath);
         if (this._projectConfigPath) {
@@ -375,7 +451,333 @@ export class OpenCodeConfigService implements vscode.Disposable {
      */
     public setProjectRoot(projectRoot: string): void {
         this._projectConfigPath = getProjectConfigPath(projectRoot);
+        this._projectRoot = projectRoot;
         console.log("[OpenCodeConfigService] 更新项目配置路径:", this._projectConfigPath);
+    }
+
+    /**
+     * 获取项目根目录
+     */
+    public getProjectRoot(): string | undefined {
+        return this._projectRoot;
+    }
+
+    /**
+     * 获取 .opencode 目录路径
+     */
+    public getOpenCodeDir(): string | undefined {
+        return this._projectRoot ? getProjectOpenCodeDir(this._projectRoot) : undefined;
+    }
+
+    /**
+     * 初始化项目 .opencode 目录结构
+     * 创建配置文件和子目录
+     */
+    public async initializeProjectConfig(): Promise<void> {
+        if (!this._projectRoot) {
+            console.log("[OpenCodeConfigService] 无项目根目录，跳过初始化");
+            return;
+        }
+
+        const openCodeDir = getProjectOpenCodeDir(this._projectRoot);
+        console.log("[OpenCodeConfigService] 初始化 .opencode 目录:", openCodeDir);
+
+        try {
+            // 1. 创建 .opencode 主目录
+            if (!existsSync(openCodeDir)) {
+                await fs.mkdir(openCodeDir, { recursive: true });
+                console.log("[OpenCodeConfigService] 已创建 .opencode 目录");
+            }
+
+            // 2. 创建子目录结构
+            for (const subdir of PROJECT_OPENCODE_SUBDIRS) {
+                const subdirPath = path.join(openCodeDir, subdir);
+                if (!existsSync(subdirPath)) {
+                    await fs.mkdir(subdirPath, { recursive: true });
+                    console.log(`[OpenCodeConfigService] 已创建子目录: ${subdir}`);
+                }
+            }
+
+            // 3. 创建或更新 opencode.json 配置文件
+            const configPath = this._projectConfigPath!;
+            let config: OpenCodeConfig = {};
+
+            if (existsSync(configPath)) {
+                // 读取现有配置
+                const existingConfig = await safeParseJsonFile<OpenCodeConfig>(configPath);
+                if (existingConfig) {
+                    config = existingConfig;
+                }
+            }
+
+            // 确保必要字段存在
+            if (!config.permission) {
+                config.permission = {};
+            }
+
+            // 写入配置文件（如果不存在或有更新）
+            await safeWriteJsonFile(configPath, config);
+            console.log("[OpenCodeConfigService] 配置文件已就绪:", configPath);
+
+            // 4. 创建 .gitignore（如果不存在）
+            await this.ensureGitignore();
+
+            console.log("[OpenCodeConfigService] .opencode 目录初始化完成");
+        } catch (error) {
+            console.error("[OpenCodeConfigService] 初始化 .opencode 目录失败:", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 确保 .gitignore 文件存在并包含 .opencode 相关条目
+     */
+    private async ensureGitignore(): Promise<void> {
+        if (!this._projectRoot) return;
+
+        const gitignorePath = path.join(this._projectRoot, ".gitignore");
+        const openCodeEntry = "\n# OpenCode 配置\n.opencode/\n";
+
+        try {
+            let content = "";
+            if (existsSync(gitignorePath)) {
+                content = await fs.readFile(gitignorePath, "utf-8");
+            }
+
+            // 检查是否已包含 .opencode 条目
+            if (!content.includes(".opencode/")) {
+                // 添加换行（如果文件不以换行结尾）
+                const newContent = content.endsWith("\n")
+                    ? content + openCodeEntry.trimStart()
+                    : content + openCodeEntry;
+                await fs.writeFile(gitignorePath, newContent, "utf-8");
+                console.log("[OpenCodeConfigService] 已更新 .gitignore");
+            }
+        } catch (error) {
+            // .gitignore 操作失败不应阻止主流程
+            console.warn("[OpenCodeConfigService] 更新 .gitignore 失败:", error);
+        }
+    }
+
+    /**
+     * 更新权限配置（简化格式）
+     * @param toolName 工具名称（如 "Bash", "Edit", "read"）
+     * @param action 决策动作
+     */
+    public async updatePermission(
+        toolName: string,
+        action: PermissionAction,
+    ): Promise<void> {
+        if (!this._projectConfigPath) {
+            throw new Error("项目配置路径未设置");
+        }
+
+        // 加载现有配置
+        let config = await safeParseJsonFile<OpenCodeConfig>(this._projectConfigPath);
+        if (!config) {
+            config = {};
+        }
+
+        // 确保 permission 对象存在
+        if (!config.permission) {
+            config.permission = {};
+        }
+
+        // 标准化工具名并保存
+        const normalizedTool = this.normalizeToolName(toolName);
+        config.permission[normalizedTool] = action;
+
+        console.log(`[OpenCodeConfigService] 更新权限: ${normalizedTool} -> ${action}`);
+
+        // 保存配置
+        await this.saveProjectConfig(config);
+    }
+
+    /**
+     * 简化更新权限（别名方法，保持向后兼容）
+     */
+    public async updatePermissionSimple(
+        toolName: string,
+        action: PermissionAction,
+    ): Promise<void> {
+        await this.updatePermission(toolName, action);
+    }
+
+    /**
+     * 批量更新权限配置
+     */
+    public async updatePermissions(permissions: PermissionConfig): Promise<void> {
+        if (!this._projectConfigPath) {
+            throw new Error("项目配置路径未设置");
+        }
+
+        // 加载现有配置
+        let config = await safeParseJsonFile<OpenCodeConfig>(this._projectConfigPath);
+        if (!config) {
+            config = {};
+        }
+
+        // 合并权限配置
+        config.permission = {
+            ...config.permission,
+            ...permissions,
+        };
+
+        console.log("[OpenCodeConfigService] 批量更新权限:", permissions);
+
+        // 保存配置
+        await this.saveProjectConfig(config);
+    }
+
+    /**
+     * 获取权限配置（简化格式）
+     */
+    public async getPermissionConfig(): Promise<PermissionConfig> {
+        const config = await this.loadProjectConfig();
+        return config?.permission || {};
+    }
+
+    /**
+     * 将简化权限配置转换为 SDK PermissionRuleset 格式
+     * { "bash": "allow" } => [{ permission: "bash", pattern: "*", action: "allow" }]
+     */
+    private convertToRuleset(config: PermissionConfig): PermissionRuleset {
+        const ruleset: PermissionRuleset = [];
+
+        for (const [toolName, value] of Object.entries(config)) {
+            if (typeof value === "string") {
+                // 简单格式: "bash": "allow"
+                ruleset.push({
+                    permission: toolName,
+                    pattern: "*",
+                    action: value,
+                });
+            } else if (typeof value === "object") {
+                // 带模式格式: "bash": { "git *": "allow", "rm *": "deny" }
+                for (const [pattern, action] of Object.entries(value)) {
+                    ruleset.push({
+                        permission: toolName,
+                        pattern,
+                        action,
+                    });
+                }
+            }
+        }
+
+        return ruleset;
+    }
+
+    /**
+     * 获取权限规则集（SDK 格式，用于创建会话）
+     */
+    public async getPermissionRuleset(): Promise<PermissionRuleset> {
+        const config = await this.getPermissionConfig();
+        return this.convertToRuleset(config);
+    }
+
+    /**
+     * 构建完整的 PermissionRuleset（包含默认规则 + 用户配置）
+     * 用于传递给 session.create
+     */
+    public async buildPermissionRuleset(): Promise<PermissionRuleset> {
+        // 基础规则：默认询问所有权限
+        const baseRules: PermissionRuleset = [
+            { permission: "*", pattern: "*", action: "ask" },
+        ];
+
+        // 获取用户配置的规则
+        const userRules = await this.getPermissionRuleset();
+
+        // 合并规则（用户规则在后面，会覆盖基础规则）
+        // SDK 使用 findLast 评估，所以后面的规则优先级更高
+        return [...baseRules, ...userRules];
+    }
+
+    /**
+     * 检查工具是否有权限
+     * @param permission 权限类型
+     * @param pattern 匹配模式
+     * @returns 权限决策，如果没有配置则返回 undefined
+     */
+    public async checkPermission(
+        permission: string,
+        pattern: string = "*",
+    ): Promise<PermissionAction | undefined> {
+        const ruleset = await this.getPermissionRuleset();
+
+        // 从后向前查找匹配的规则（后添加的规则优先级更高）
+        for (let i = ruleset.length - 1; i >= 0; i--) {
+            const rule = ruleset[i];
+            if (rule.permission === permission || rule.permission === "*") {
+                if (this.matchPattern(pattern, rule.pattern)) {
+                    return rule.action;
+                }
+            }
+        }
+
+        return undefined;
+    }
+
+    /**
+     * 匹配模式
+     * @param value 要匹配的值（如 "git status"）
+     * @param pattern 模式（如 "*" 或 "git *"）
+     */
+    private matchPattern(value: string, pattern: string): boolean {
+        if (pattern === "*") {
+            return true;
+        }
+
+        // 将通配符模式转换为正则表达式
+        const regexPattern = pattern
+            .replace(/[.+?^${}()|[\]\\]/g, "\\$&") // 转义特殊字符
+            .replace(/\*/g, ".*"); // * 匹配任意字符
+
+        const regex = new RegExp(`^${regexPattern}$`, "i");
+        return regex.test(value);
+    }
+
+    /**
+     * 标准化工具名称
+     * 将 Claude Code 风格的工具名转换为 OpenCode 风格
+     */
+    private normalizeToolName(toolName: string): string {
+        const toolNameMap: Record<string, string> = {
+            Bash: "bash",
+            Read: "read",
+            Write: "write",
+            Edit: "edit",
+            MultiEdit: "edit",
+            Glob: "glob",
+            Grep: "grep",
+            WebFetch: "webfetch",
+            WebSearch: "websearch",
+            Task: "task",
+            TodoRead: "todoread",
+            TodoWrite: "todowrite",
+            Skill: "skill",
+        };
+
+        // 检查是否在映射表中
+        if (toolNameMap[toolName]) {
+            return toolNameMap[toolName];
+        }
+
+        // MCP 工具名（如 mcp__server__tool）保持原样
+        if (toolName.startsWith("mcp__")) {
+            return toolName.toLowerCase();
+        }
+
+        // 默认转小写
+        return toolName.toLowerCase();
+    }
+
+    /**
+     * 获取权限配置（兼容旧接口）
+     * @deprecated 使用 getPermissionRuleset() 代替
+     */
+    public async getPermissions(): Promise<PermissionRuleset> {
+        return this.getPermissionRuleset();
     }
 
     /**

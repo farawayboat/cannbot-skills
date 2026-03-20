@@ -95,7 +95,20 @@ const handleOpenCodeCreateSession = async (
     const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
 
     try {
-        const sessionId = await context.openCodeService.createSession(directory);
+        // 初始化 .opencode 目录结构
+        if (context.openCodeConfigService) {
+            await context.openCodeConfigService.initializeProjectConfig();
+            console.log("[OpenCodeHandler] .opencode 目录初始化完成");
+        }
+
+        // 获取权限规则集
+        let permissionRuleset;
+        if (context.openCodeConfigService) {
+            permissionRuleset = await context.openCodeConfigService.buildPermissionRuleset();
+            console.log("[OpenCodeHandler] 应用权限规则集:", permissionRuleset);
+        }
+
+        const sessionId = await context.openCodeService.createSession(directory, permissionRuleset);
         context.openCodeService.setSessionId(sessionId);
 
         context.postMessage({
@@ -144,10 +157,11 @@ const handleOpenCodeRespondPermission = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId, permissionId, decision } = message as unknown as {
+    const { sessionId, permissionId, decision, toolName } = message as unknown as {
         sessionId: string;
         permissionId: string;
-        decision: "allow" | "deny" | "allow_session" | "allow_always";
+        decision: "once" | "always" | "reject";
+        toolName?: string; // 工具名称，用于持久化权限
     };
 
     if (!sessionId || !permissionId || !decision) {
@@ -155,22 +169,19 @@ const handleOpenCodeRespondPermission = async (
         return;
     }
 
-    // 映射前端决策类型到 SDK 期望的类型
-    // SDK 期望: "once" | "always" | "reject"
-    const decisionMap: Record<string, "once" | "always" | "reject"> = {
-        "allow": "once",
-        "allow_session": "once",
-        "allow_always": "always",
-        "deny": "reject",
-    };
-
-    const sdkDecision = decisionMap[decision] || "once";
-
+    // 前端直接发送 SDK 期望的类型: "once" | "always" | "reject"
     try {
+        // 如果是"始终允许"决策，保存到配置文件
+        // 注意：根据用户要求，"始终拒绝"不持久化
+        if (decision === "always" && toolName && context.openCodeConfigService) {
+            await context.openCodeConfigService.updatePermissionSimple(toolName, "allow");
+            console.log(`[OpenCodeHandler] 已保存始终允许权限: ${toolName}`);
+        }
+
         await context.openCodeService.respondToPermission(
             sessionId,
             permissionId,
-            sdkDecision,
+            decision,
         );
     } catch (error) {
         console.error("[OpenCodeHandler] Failed to respond to permission:", error);
@@ -256,7 +267,20 @@ const handleOpenCodeConnect = async (
     }
 
     try {
-        // connect 方法只接受 URL 字符串，        await context.openCodeService.connect(url);
+        // 初始化 .opencode 目录结构
+        console.log("[OpenCodeHandler] 开始初始化 .opencode 目录...");
+        console.log("[OpenCodeHandler] openCodeConfigService 存在:", !!context.openCodeConfigService);
+        if (context.openCodeConfigService) {
+            const projectRoot = context.openCodeConfigService.getProjectRoot();
+            console.log("[OpenCodeHandler] 项目根目录:", projectRoot);
+            await context.openCodeConfigService.initializeProjectConfig();
+            console.log("[OpenCodeHandler] .opencode 目录初始化完成");
+        } else {
+            console.warn("[OpenCodeHandler] openCodeConfigService 未定义，跳过 .opencode 目录初始化");
+        }
+
+        // connect 方法只接受 URL 字符串
+        await context.openCodeService.connect(url);
 
         context.postMessage({
             type: "opencode.connected",
@@ -281,6 +305,20 @@ const handleSessionModeChanged = async (
     const { mode } = message as unknown as { mode: string };
 
     console.log("[OpenCodeHandler] Session mode changed to:", mode);
+
+    // 当切换到 opencode 模式时，初始化 .opencode 目录结构
+    if (mode === "opencode" && context.openCodeConfigService) {
+        console.log("[OpenCodeHandler] 开始初始化 .opencode 目录...");
+        console.log("[OpenCodeHandler] openCodeConfigService 存在:", !!context.openCodeConfigService);
+        const projectRoot = context.openCodeConfigService.getProjectRoot();
+        console.log("[OpenCodeHandler] 项目根目录:", projectRoot);
+        try {
+            await context.openCodeConfigService.initializeProjectConfig();
+            console.log("[OpenCodeHandler] .opencode 目录初始化完成");
+        } catch (error) {
+            console.error("[OpenCodeHandler] .opencode 目录初始化失败:", error);
+        }
+    }
 
     // 不再自动创建会话，由前端 ChatView 组件挂载时主动请求
     // 这确保前端组件已准备好接收消息
@@ -379,9 +417,16 @@ const handleOpenCodeConnectAndCreateSession = async (
         await context.openCodeService.connect();
         console.log("[OpenCodeHandler] 步骤 1 完成: 服务器连接成功");
 
+        // 获取权限规则集
+        let permissionRuleset;
+        if (context.openCodeConfigService) {
+            permissionRuleset = await context.openCodeConfigService.buildPermissionRuleset();
+            console.log("[OpenCodeHandler] 应用权限规则集:", permissionRuleset);
+        }
+
         // 连接成功后创建会话
         console.log("[OpenCodeHandler] 步骤 2: 创建会话...");
-        const sessionId = await context.openCodeService.createSession(directory);
+        const sessionId = await context.openCodeService.createSession(directory, permissionRuleset);
         context.openCodeService.setSessionId(sessionId);
         console.log("[OpenCodeHandler] 步骤 2 完成: 会话 ID =", sessionId);
 

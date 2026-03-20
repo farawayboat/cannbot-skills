@@ -27,8 +27,10 @@ import {
 	Wrench,
 	Zap,
 } from "lucide-react";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useToolElapsedTime } from "../../../hooks/useToolElapsedTime";
 import { OpenCodeToolPart as ToolPartType } from "../../../../shared/types/session";
+import { getVSCode } from "../../../hooks/useVSCode";
 import { cn } from "../../../../shared/utils/cn";
 import {
 	CodeBlock,
@@ -112,6 +114,117 @@ function shortenPath(path: string | undefined): string | undefined {
 	const parts = path.split("/");
 	if (parts.length <= 2) return path;
 	return parts.slice(-2).join("/");
+}
+
+/** Hook: 读取文件内容并提取上下文行 */
+function useFileContext(
+	filePath: string | undefined,
+	targetString: string | undefined,
+	contextLines: number = 5
+): { contextBefore: string; contextAfter: string; startLine: number } | null {
+	const [context, setContext] = useState<{ contextBefore: string; contextAfter: string; startLine: number } | null>(null);
+	const cacheRef = useRef<Map<string, { contextBefore: string; contextAfter: string; startLine: number }>>(new Map());
+
+	useEffect(() => {
+		if (!filePath || !targetString) {
+			setContext(null);
+			return;
+		}
+
+		// 检查缓存
+		const cacheKey = `${filePath}:${targetString.slice(0, 100)}`;
+		const cached = cacheRef.current.get(cacheKey);
+		if (cached) {
+			setContext(cached);
+			return;
+		}
+
+		// 请求文件内容
+		const vscode = getVSCode();
+		if (!vscode) {
+			setContext(null);
+			return;
+		}
+
+		const handleMessage = (event: MessageEvent) => {
+			const message = event.data;
+			if (message.type === "fileContentResponse" && message.results?.[0]) {
+				window.removeEventListener("message", handleMessage);
+
+				const result = message.results[0];
+				if (result.error || !result.content) {
+					setContext(null);
+					return;
+				}
+
+				// 在文件内容中查找 targetString 的位置
+				const lines = result.content.split("\n");
+				const targetLines = targetString.split("\n");
+				const firstTargetLine = targetLines[0];
+
+				// 查找匹配的起始行
+				let startLineIndex = -1;
+				for (let i = 0; i <= lines.length - targetLines.length; i++) {
+					if (lines[i] === firstTargetLine) {
+						// 检查后续行是否匹配
+						let match = true;
+						for (let j = 1; j < targetLines.length; j++) {
+							if (lines[i + j] !== targetLines[j]) {
+								match = false;
+								break;
+							}
+						}
+						if (match) {
+							startLineIndex = i;
+							break;
+						}
+					}
+				}
+
+				if (startLineIndex === -1) {
+					setContext(null);
+					return;
+				}
+
+				// 提取上下文行
+				const contextBeforeStart = Math.max(0, startLineIndex - contextLines);
+				const contextAfterEnd = Math.min(lines.length, startLineIndex + targetLines.length + contextLines);
+
+				const contextBefore = lines.slice(contextBeforeStart, startLineIndex).join("\n");
+				const contextAfter = lines.slice(startLineIndex + targetLines.length, contextAfterEnd).join("\n");
+
+				const result_context = {
+					contextBefore: contextBefore ? contextBefore + "\n" : "",
+					contextAfter: contextAfter ? "\n" + contextAfter : "",
+					startLine: contextBeforeStart + 1, // 行号从 1 开始
+				};
+
+				cacheRef.current.set(cacheKey, result_context);
+				setContext(result_context);
+			}
+		};
+
+		window.addEventListener("message", handleMessage);
+
+		// 发送请求 - 使用 fileContentRequest 类型
+		vscode.postMessage({
+			type: "fileContentRequest",
+			filePaths: [filePath],
+		});
+
+		// 超时处理
+		const timeout = setTimeout(() => {
+			window.removeEventListener("message", handleMessage);
+			setContext(null);
+		}, 5000);
+
+		return () => {
+			clearTimeout(timeout);
+			window.removeEventListener("message", handleMessage);
+		};
+	}, [filePath, targetString, contextLines]);
+
+	return context;
 }
 
 /** 格式化输入参数 */
@@ -435,26 +548,62 @@ function EditContent({ part }: { part: ToolPartType }) {
 	const newString = part.state.input?.newString as string | undefined;
 	const error = part.state.status === "failed" ? part.state.error : undefined;
 
+	// 获取文件上下文（前后各 2 行）
+	// 获取文件上下文（前后各 5 行）
+	const fileContext = useFileContext(filePath, oldString, 5);
+
+	// 构建带上下文的 diff 内容
+	const diffContent = useMemo(() => {
+		if (!oldString || !newString) return null;
+
+		// 如果有上下文信息，构建带上下文的内容
+		if (fileContext) {
+			const oldWithContext = fileContext.contextBefore + oldString + fileContext.contextAfter;
+			const newWithContext = fileContext.contextBefore + newString + fileContext.contextAfter;
+			return {
+				oldContent: oldWithContext,
+				newContent: newWithContext,
+				startLine: fileContext.startLine,
+			};
+		}
+
+		// 没有上下文，直接返回原始内容
+		return {
+			oldContent: oldString,
+			newContent: newString,
+			startLine: 1,
+		};
+	}, [oldString, newString, fileContext]);
+
 	if (error) return <ErrorContent error={error} />;
 
 	// 如果有新旧字符串，显示差异
-	if (oldString != null && newString != null) {
+	if (diffContent) {
 		const fileName = filePath?.split("/").pop() ?? "file";
 		return (
-			<Diff
-				mode="files"
-				oldFile={{ name: fileName, content: oldString }}
-				newFile={{ name: fileName, content: newString }}
-				className="max-h-96 text-[11px] border-0 shadow-none rounded-none"
-			>
-				{/* 使用 overflow-x-scroll 确保横向滚动条始终显示 */}
-				<DiffContent
-					maxHeight={384}
-					showLineNumbers
-					hideFileHeader
-					className="overflow-x-scroll [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-muted/30"
-				/>
-			</Diff>
+			<div className="relative">
+				{/* 显示起始行号提示 */}
+				{fileContext && fileContext.startLine > 1 && (
+					<div className="absolute top-2 right-2 z-10">
+						<span className="text-[10px] text-muted-foreground bg-background/80 px-1.5 py-0.5 rounded">
+							从第 {fileContext.startLine} 行开始
+						</span>
+					</div>
+				)}
+				<Diff
+					mode="files"
+					oldFile={{ name: fileName, content: diffContent.oldContent }}
+					newFile={{ name: fileName, content: diffContent.newContent }}
+					className="max-h-96 text-[11px] border-0 shadow-none rounded-none"
+				>
+					<DiffContent
+						maxHeight={384}
+						showLineNumbers
+						hideFileHeader
+						className="overflow-x-scroll [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-muted/30"
+					/>
+				</Diff>
+			</div>
 		);
 	}
 
@@ -476,23 +625,44 @@ function WriteContent({ part }: { part: ToolPartType }) {
 	const filePath = (part.state.input?.filePath as string) ?? (part.state.input?.path as string);
 	const content = part.state.input?.content as string | undefined;
 	const error = part.state.status === "failed" ? part.state.error : undefined;
+	const isStreaming = part.state.status === "pending" || part.state.status === "running";
+
+	// 使用 useMemo 优化内容处理
+	const displayContent = useMemo(() => {
+		if (!content) return undefined;
+		// 流式状态下截断显示以保持响应速度
+		const maxLen = isStreaming ? 5000 : 50000;
+		const str = String(content);
+		if (str.length > maxLen) {
+			return str.slice(0, maxLen) + `\n\n... (已截断 ${str.length - maxLen} 字符)`;
+		}
+		return str;
+	}, [content, isStreaming]);
 
 	if (error) return <ErrorContent error={error} />;
 
 	const language = detectLanguage(filePath);
 
-	// 显示写入的代码内容（带语法高亮，不截断）
-	if (content) {
-		const displayContent = String(content);
+	// 显示写入的代码内容（带语法高亮）
+	if (displayContent) {
 		return (
-			<CodeBlock
-				code={displayContent}
-				language={language as any}
-				showLineNumbers
-				className="max-h-[600px] border-0 shadow-none rounded-none text-[11px]"
-			>
-				<CodeBlockContent code={displayContent} language={language as any} showLineNumbers />
-			</CodeBlock>
+			<div className="relative">
+				{isStreaming && (
+					<div className="absolute top-2 right-2 z-10">
+						<span className="text-[10px] text-muted-foreground bg-background/80 px-1.5 py-0.5 rounded">
+							流式写入中...
+						</span>
+					</div>
+				)}
+				<CodeBlock
+					code={displayContent}
+					language={language as any}
+					showLineNumbers
+					className="max-h-[600px] border-0 shadow-none rounded-none text-[11px]"
+				>
+					<CodeBlockContent code={displayContent} language={language as any} showLineNumbers />
+				</CodeBlock>
+			</div>
 		);
 	}
 
@@ -641,7 +811,100 @@ function getToolContent(
 // Main Component
 // ============================================================================
 
-export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, messageStatus }) => {
+/**
+ * 自定义比较函数 - 用于 React.memo
+ * 只有当有意义的变化时才重新渲染
+ *
+ * 参照 palot 的 areToolPartsEqual 函数
+ */
+function areToolPartsEqual(prevProps: ToolPartProps, nextProps: ToolPartProps): boolean {
+	const prevPart = prevProps.part;
+	const nextPart = nextProps.part;
+
+	// 引用相同，无需重新渲染
+	if (prevPart === nextPart) return true;
+
+	// ID 不同，需要重新渲染
+	if (prevPart.id !== nextPart.id) return false;
+
+	// 状态不同，需要重新渲染
+	if (prevPart.state.status !== nextPart.state.status) return false;
+
+	// messageStatus 变化，需要重新渲染
+	if (prevProps.messageStatus !== nextProps.messageStatus) return false;
+
+	const prevState = prevPart.state;
+	const nextState = nextPart.state;
+
+	// 在 pending 状态下，比较 raw 字段长度（用于流式参数更新）
+	if (prevState.status === "pending" && nextState.status === "pending") {
+		const prevRaw = prevState.raw ?? "";
+		const nextRaw = nextState.raw ?? "";
+		if (prevRaw.length !== nextRaw.length) return false;
+
+		// 对于 write/edit 工具，还需要比较 content 长度
+		if (prevPart.tool === "write" || prevPart.tool === "edit") {
+			const prevContent = prevState.input?.content as string | undefined;
+			const nextContent = nextState.input?.content as string | undefined;
+			// 使用阈值比较，避免每个字符变化都触发渲染
+			const prevLen = prevContent?.length ?? 0;
+			const nextLen = nextContent?.length ?? 0;
+			// 每 100 字符变化才触发渲染，减少重渲染频率
+			if (Math.abs(prevLen - nextLen) >= 100) return false;
+		}
+	}
+
+	// 在 running 状态下，比较 metadata.output 长度（用于流式输出）
+	if (prevState.status === "running" && nextState.status === "running") {
+		// 对于 bash 工具，检查 metadata 中的流式输出
+		if (prevPart.tool === "bash") {
+			const prevOutput = (prevState as any).metadata?.output as string | undefined;
+			const nextOutput = (nextState as any).metadata?.output as string | undefined;
+			if ((prevOutput?.length ?? 0) !== (nextOutput?.length ?? 0)) return false;
+		}
+
+		// 对于 write/edit 工具，比较 content 长度（使用阈值）
+		if (prevPart.tool === "write" || prevPart.tool === "edit") {
+			const prevContent = prevState.input?.content as string | undefined;
+			const nextContent = nextState.input?.content as string | undefined;
+			const prevLen = prevContent?.length ?? 0;
+			const nextLen = nextContent?.length ?? 0;
+			// 每 100 字符变化才触发渲染
+			if (Math.abs(prevLen - nextLen) >= 100) return false;
+		}
+	}
+
+	// 在 completed 状态下，比较 output 长度和结束时间
+	if (prevState.status === "completed" && nextState.status === "completed") {
+		const prevOutput = prevState.output;
+		const nextOutput = nextState.output;
+		if (typeof prevOutput === "string" && typeof nextOutput === "string") {
+			if (prevOutput.length !== nextOutput.length) return false;
+		}
+		if (prevState.time?.end !== nextState.time?.end) return false;
+	}
+
+	// 在 failed 状态下，比较错误信息
+	if (prevState.status === "failed" && nextState.status === "failed") {
+		if (prevState.error !== nextState.error) return false;
+	}
+
+	// 对于 edit 工具，比较 oldString 和 newString
+	if (prevPart.tool === "edit" && nextPart.tool === "edit") {
+		const prevOld = prevState.input?.oldString as string | undefined;
+		const nextOld = nextState.input?.oldString as string | undefined;
+		const prevNew = prevState.input?.newString as string | undefined;
+		const nextNew = nextState.input?.newString as string | undefined;
+		if (prevOld !== nextOld || prevNew !== nextNew) return false;
+	}
+
+	// 回调函数引用比较（通常不会变化）
+	if (prevProps.onAnswerQuestion !== nextProps.onAnswerQuestion) return false;
+
+	return true;
+}
+
+const ToolPartComponent: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, messageStatus }) => {
 	// Question 工具现在在输入区域显示，不在这里渲染 ToolCard
 	if (part.tool === "question") {
 		return null;
@@ -667,6 +930,9 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 	const subtitle = getToolSubtitle(part);
 	const status = part.state.status;
 	const category = getToolCategory(part.tool);
+
+	// 获取工具执行时间（running/pending 状态下实时更新）
+	const elapsedTime = useToolElapsedTime(part);
 
 	// 只有失败状态强制展开
 	const shouldForceOpen = status === "failed";
@@ -694,8 +960,9 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 
 		if (status === "running" || status === "pending") {
 			return (
-				<span className="flex items-center gap-1.5">
+				<span className="flex items-center gap-1.5 text-xs text-muted-foreground">
 					<Loader2 className="w-3 h-3 animate-spin text-muted-foreground/40" />
+					{elapsedTime && <span>{elapsedTime}</span>}
 				</span>
 			);
 		}
@@ -717,7 +984,7 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 		}
 
 		return undefined;
-	}, [status, diffStats, messageStatus]);
+	}, [status, diffStats, messageStatus, elapsedTime]);
 
 	// 处理问题回答
 	const handleAnswer = useCallback(
@@ -759,5 +1026,11 @@ export const ToolPart: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, mess
 		</ToolCard>
 	);
 };
+
+/**
+ * 使用 memo 包装的 ToolPart 组件
+ * 自定义比较函数避免不必要的重新渲染
+ */
+export const ToolPart = memo(ToolPartComponent, areToolPartsEqual);
 
 export default ToolPart;

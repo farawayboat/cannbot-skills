@@ -8,7 +8,7 @@
  */
 
 import { Check, Copy, GitFork, User } from "lucide-react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { OpenCodeMessage, OpenCodePartType } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { useUIStore } from "../../stores/uiStore";
@@ -82,10 +82,11 @@ const MessageHeader: React.FC<MessageHeaderProps> = ({ role, userLabel }) => {
     }
 
     // 用户消息和系统消息：显示图标和标签
+    // 用户消息：头像和用户名在气泡内部左对齐
     return (
         <div className={cn(
             "flex items-center gap-2 mb-2",
-            isUser && "justify-end"  // 用户消息右对齐
+            isUser ? "justify-start" : "justify-start"  // 都左对齐
         )}>
             {/* 图标和标签 */}
             <div
@@ -122,7 +123,11 @@ const MessageHeader: React.FC<MessageHeaderProps> = ({ role, userLabel }) => {
 // Main Component
 // ============================================================================
 
-export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQuestion, onFork }) => {
+/**
+ * ChatTurn 组件 - 使用 React.memo 优化性能
+ * 自定义比较函数避免不必要的重新渲染
+ */
+const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQuestion, onFork }) => {
     const [copied, setCopied] = useState(false);
     // 每个 reasoning part 单独管理展开状态，用 Set 存储 id
     const [expandedReasoningIds, setExpandedReasoningIds] = useState<Set<string>>(new Set());
@@ -168,19 +173,6 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
         });
     })();
 
-    // 调试日志 - 帮助追踪空消息问题
-    console.log('[ChatTurn] 渲染消息:', {
-        id: message.id,
-        role: message.role,
-        status: message.status,
-        partsCount: message.parts?.length || 0,
-        partsTypes: message.parts?.map(p => p?.type),
-        hasVisibleContent,
-        isUser,
-        isSystem,
-        willSkipRender: !isUser && !isSystem && !hasVisibleContent
-    });
-
     // 当消息从 streaming 变为 completed/stopped 时，自动收起所有思考过程
     // 注意：useEffect 必须在条件返回语句之前调用，以遵守 React Hooks 规则
     useEffect(() => {
@@ -190,30 +182,56 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
         prevStatusRef.current = message.status;
     }, [message.status, isCompleted]);
 
-    // 切换单个 reasoning part 的展开状态
-    // 注意：useCallback 必须在条件返回语句之前调用，以遵守 React Hooks 规则
-    const toggleReasoningExpand = useCallback((partId: string) => {
-        setExpandedReasoningIds(prev => {
-            const newSet = new Set(prev);
-            if (newSet.has(partId)) {
-                newSet.delete(partId);
-            } else {
-                newSet.add(partId);
-            }
-            return newSet;
-        });
-    }, []);
-
     // 检查某个 reasoning part 是否展开
-    // 在 streaming 过程中，默认展开；消息完成后，根据 Set 中的状态决定
+    // 在 streaming 过程中，默认展开，但用户可以手动折叠；消息完成后，根据 Set 中的状态决定
     const isReasoningExpanded = useCallback((partId: string) => {
-        // 如果消息还在 streaming，默认展开
+        // 检查用户是否手动操作过这个 reasoning part
+        const hasUserToggled = expandedReasoningIds.has(partId) || expandedReasoningIds.has(`collapsed-${partId}`);
+
         if (message.status === 'streaming') {
+            // 如果用户手动操作过，则按照用户的选择
+            if (hasUserToggled) {
+                return expandedReasoningIds.has(partId);
+            }
+            // 否则默认展开
             return true;
         }
         // 消息完成后，根据 Set 中的状态决定
         return expandedReasoningIds.has(partId);
     }, [expandedReasoningIds, message.status]);
+
+    // 切换单个 reasoning part 的展开状态（支持 streaming 过程中的手动操作）
+    // 注意：useCallback 必须在条件返回语句之前调用，以遵守 React Hooks 规则
+    const toggleReasoningExpand = useCallback((partId: string) => {
+        setExpandedReasoningIds(prev => {
+            const newSet = new Set(prev);
+
+            // 判断当前是否展开（使用与 isReasoningExpanded 相同的逻辑）
+            const hasUserToggled = prev.has(partId) || prev.has(`collapsed-${partId}`);
+            let isCurrentlyExpanded: boolean;
+
+            if (message.status === 'streaming') {
+                // streaming 过程中，如果用户操作过，按照用户的选择；否则默认展开
+                isCurrentlyExpanded = hasUserToggled ? prev.has(partId) : true;
+            } else {
+                // 消息完成后，根据 Set 中的状态决定
+                isCurrentlyExpanded = prev.has(partId);
+            }
+
+            if (isCurrentlyExpanded) {
+                // 当前展开，用户要折叠
+                newSet.delete(partId);
+                // 标记为用户手动折叠（用于 streaming 过程中记住用户的选择）
+                newSet.add(`collapsed-${partId}`);
+            } else {
+                // 当前折叠，用户要展开
+                newSet.add(partId);
+                // 移除折叠标记
+                newSet.delete(`collapsed-${partId}`);
+            }
+            return newSet;
+        });
+    }, [message.status]);
 
     // 处理复制
     const handleCopy = useCallback(() => {
@@ -234,7 +252,6 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
 
     // AI消息没有可显示内容但正在流式输出时：显示加载动画（无气泡）
     if (!isUser && !isSystem && !hasVisibleContent && isStreaming) {
-        console.log('[ChatTurn] AI消息无可见内容但正在流式输出，显示加载动画:', message.id);
         return (
             <div className="flex w-full items-start">
                 {/* 只显示加载动画，无气泡 */}
@@ -255,7 +272,6 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
     // 否则不渲染
     if (!isUser && !isSystem && !hasVisibleContent && !isStreaming) {
         if (isStopped) {
-            console.log('[ChatTurn] AI消息无可见内容但已停止，显示停止提示:', message.id);
             return (
                 <div className="flex w-full items-start">
                     <div className="text-xs text-muted-foreground italic">
@@ -264,7 +280,6 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                 </div>
             );
         }
-        console.log('[ChatTurn] AI消息无可见内容且非流式状态，跳过渲染:', message.id);
         return null;
     }
 
@@ -380,11 +395,9 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
                                         />
                                     );
                                 default:
-                                    console.log("[ChatTurn] 未知部件类型:", part.type, part);
                                     return null;
                             }
                         } catch (error) {
-                            console.error('[ChatTurn] 渲染 part 出错:', error, part);
                             return null;
                         }
                     })}
@@ -481,5 +494,59 @@ export const ChatTurn: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQue
         </div>
     );
 };
+
+/**
+ * 自定义比较函数 - 只有当关键 props 变化时才重新渲染
+ */
+const areEqual = (prevProps: ChatTurnProps, nextProps: ChatTurnProps): boolean => {
+    // 消息引用相同，无需重新渲染
+    if (prevProps.message === nextProps.message) {
+        return true;
+    }
+
+    // 检查消息 ID 和状态
+    if (prevProps.message.id !== nextProps.message.id) {
+        return false;
+    }
+
+    if (prevProps.message.status !== nextProps.message.status) {
+        return false;
+    }
+
+    // 检查 isLast
+    if (prevProps.isLast !== nextProps.isLast) {
+        return false;
+    }
+
+    // 检查 parts 引用或内容
+    if (prevProps.message.parts !== nextProps.message.parts) {
+        // parts 引用不同，检查长度
+        if (prevProps.message.parts.length !== nextProps.message.parts.length) {
+            return false;
+        }
+        // 检查最后一个 part 的内容（流式更新时通常只有最后一个 part 变化）
+        const prevLastPart = prevProps.message.parts[prevProps.message.parts.length - 1];
+        const nextLastPart = nextProps.message.parts[nextProps.message.parts.length - 1];
+        if (prevLastPart !== nextLastPart) {
+            return false;
+        }
+    }
+
+    // 检查回调函数引用
+    if (prevProps.onAnswerQuestion !== nextProps.onAnswerQuestion) {
+        return false;
+    }
+
+    if (prevProps.onFork !== nextProps.onFork) {
+        return false;
+    }
+
+    return true;
+};
+
+/**
+ * 使用 memo 包装的 ChatTurn 组件
+ */
+export const ChatTurn = memo(ChatTurnComponent, areEqual);
 
 export default ChatTurn;

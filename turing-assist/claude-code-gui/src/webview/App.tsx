@@ -281,35 +281,6 @@ export const App: React.FC = () => {
         }
     }, [chat.isProcessing, isVSCode, postMessage]);
 
-    // Debug: 打印当前模式
-    useEffect(() => {
-        console.log("[App] ===== 模式状态 =====");
-        console.log(
-            "[App] activeMode:",
-            activeMode,
-            "OPENCODE?",
-            activeMode === SessionMode.OPENCODE,
-        );
-        console.log("[App] isSwitching:", isSwitching);
-        console.log("[App] chatStore.messages.count:", chat.messages.length);
-        const opencodeState = useOpenCodeStore.getState();
-        console.log("[App] opencodeStore.currentSessionId:", opencodeState.currentSessionId);
-        console.log(
-            "[App] opencodeStore.sessions.count:",
-            opencodeState.sessions instanceof Map ? opencodeState.sessions.size : 0,
-        );
-        console.log(
-            "[App] opencodeStore.messages:",
-            opencodeState.messages instanceof Map
-                ? Array.from(opencodeState.messages.entries()).map(([sid, msgs]) => [
-                      sid,
-                      msgs.length,
-                  ])
-                : "not Map",
-        );
-        console.log("[App] ===================");
-    }, [activeMode, isSwitching, chat.messages.length]);
-
     // Handle mode selection - 移到 useEffect 之前，避免初始化顺序问题
     const handleModeSelect = useCallback(
         async (mode: SessionMode) => {
@@ -575,33 +546,16 @@ export const App: React.FC = () => {
                     />
                 }
             >
-                {(() => {
-                    console.log("[App] ===== 渲染聊天组件 =====");
-                    console.log(
-                        "[App] activeMode:",
-                        activeMode,
-                        "OPENCODE?",
-                        activeMode === SessionMode.OPENCODE,
-                    );
-                    console.log("[App] SessionMode.OPENCODE:", SessionMode.OPENCODE);
-                    console.log(
-                        "[App] 将渲染:",
-                        activeMode === SessionMode.OPENCODE ? "OpenCodeChatView" : "ChatContainer",
-                    );
-                    console.log("[App] ==========================");
-                    return null;
-                })()}
                 {activeMode === SessionMode.OPENCODE ? (
                     <OpenCodeChatView
                         directory={undefined}
                         onConnectionChange={(status) => {
-                            console.log("[App] OpenCodeChatView 连接状态变化:", status);
+                            // 连接状态变化回调
                         }}
                     />
                 ) : (
                     <ChatContainer
                         messages={chat.messages.map((msg) => {
-                            console.log("[App] ChatContainer 渲染消息:", msg.id, msg.type);
                             return mapMessageToProps(msg);
                         })}
                         isProcessing={chat.isProcessing}

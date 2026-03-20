@@ -61,6 +61,22 @@ export interface OpenCodeState {
         }>;
         toolCallId?: string;
     }>;
+    /** 待处理的权限请求列表 */
+    pendingPermissions: Array<{
+        id: string;
+        sessionId: string;
+        requestID: string;
+        /** 权限类型名称（如 "bash", "edit", "read"） */
+        permissionName?: string;
+        /** 工具调用引用（用于响应时定位） */
+        toolCallRef?: { messageID: string; callID: string };
+        /** 工具名称（从 metadata 提取） */
+        tool?: string;
+        path?: string;
+        command?: string;
+        message?: string;
+        suggestions?: Array<{ type: string; description: string }>;
+    }>;
 
     // ========== 新增：工具栏相关状态 ==========
     /** 当前选择的 Agent */
@@ -158,6 +174,40 @@ export interface OpenCodeActions {
     removePendingQuestion: (questionId: string) => void;
     /** 获取第一个待处理的问题 */
     getFirstPendingQuestion: () => { id: string; questions: Array<{ question: string; options?: Array<{ label: string; description?: string }>; multiple?: boolean; custom?: boolean }>; toolCallId?: string } | undefined;
+    /** 添加待处理的权限请求 */
+    addPendingPermission: (permission: {
+        id: string;
+        sessionId: string;
+        requestID: string;
+        /** 权限类型名称（如 "bash", "edit", "read"） */
+        permissionName?: string;
+        /** 工具调用引用（用于响应时定位） */
+        toolCallRef?: { messageID: string; callID: string };
+        /** 工具名称（从 metadata 提取） */
+        tool?: string;
+        path?: string;
+        command?: string;
+        message?: string;
+        suggestions?: Array<{ type: string; description: string }>;
+    }) => void;
+    /** 移除待处理的权限请求 */
+    removePendingPermission: (permissionId: string) => void;
+    /** 获取第一个待处理的权限请求 */
+    getFirstPendingPermission: () => {
+        id: string;
+        sessionId: string;
+        requestID: string;
+        /** 权限类型名称（如 "bash", "edit", "read"） */
+        permissionName?: string;
+        /** 工具调用引用（用于响应时定位） */
+        toolCallRef?: { messageID: string; callID: string };
+        /** 工具名称（从 metadata 提取） */
+        tool?: string;
+        path?: string;
+        command?: string;
+        message?: string;
+        suggestions?: Array<{ type: string; description: string }>;
+    } | undefined;
     /** 重置 OpenCode 状态 */
     reset: () => void;
 
@@ -230,6 +280,8 @@ const initialState: OpenCodeState = {
     questionRequestMap: new Map(),
     /** 待处理的问题请求列表 */
     pendingQuestions: [],
+    /** 待处理的权限请求列表 */
+    pendingPermissions: [],
 
     // 新增：工具栏相关状态
     selectedAgent: null,
@@ -537,6 +589,28 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
 
     getFirstPendingQuestion: () => {
         return get().pendingQuestions[0];
+    },
+
+    addPendingPermission: (permission) => {
+        console.log("[opencodeStore] addPendingPermission:", permission);
+        set((state) => {
+            // 避免重复添加
+            if (state.pendingPermissions.some((p) => p.id === permission.id)) {
+                return state;
+            }
+            return { pendingPermissions: [...state.pendingPermissions, permission] };
+        });
+    },
+
+    removePendingPermission: (permissionId) => {
+        console.log("[opencodeStore] removePendingPermission:", permissionId);
+        set((state) => ({
+            pendingPermissions: state.pendingPermissions.filter((p) => p.id !== permissionId),
+        }));
+    },
+
+    getFirstPendingPermission: () => {
+        return get().pendingPermissions[0];
     },
 
     // ====================================================================

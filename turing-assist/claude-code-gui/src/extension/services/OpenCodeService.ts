@@ -20,6 +20,22 @@ import {
     OpenCodeSessionStatus
 } from "../../shared/types/session";
 
+// ============================================================
+// Debug Logging - 仅在开发环境启用
+// ============================================================
+
+/** 是否启用调试日志 */
+const DEBUG = process.env.NODE_ENV === "development" || process.env.OPENCODE_DEBUG === "true";
+
+/**
+ * 条件性日志输出 - 仅在 DEBUG 模式下输出
+ */
+const log = {
+    info: DEBUG ? (...args: unknown[]) => console.log("[OpenCodeService]", ...args) : () => {},
+    warn: (...args: unknown[]) => console.warn("[OpenCodeService]", ...args),
+    error: (...args: unknown[]) => console.error("[OpenCodeService]", ...args),
+};
+
 /**
  * 检查端口是否被占用
  */
@@ -69,6 +85,17 @@ export class OpenCodeService extends EventEmitter {
     private _eventController: AbortController | null = null;
     private _cwd: string | null = null; // 当前工作目录
 
+    // Skills 缓存
+    private _skillsCache: Map<string, {
+        name: string;
+        description: string;
+        location?: string;
+        isSymlink?: boolean;
+        symlinkTarget?: string;
+    }> | null = null;
+    private _skillsCacheTime: number = 0;
+    private readonly _skillsCacheTTL = 30000; // 30 秒缓存
+
     // 服务器进程管理
     private _serverProcess: ChildProcess | null = null;
     private _serverPort: number = 3100; // 默认端口
@@ -84,13 +111,12 @@ export class OpenCodeService extends EventEmitter {
     // 标志：是否已停止生成（用于阻止后续事件处理）
     private _isGenerationStopped: boolean = false;
 
-    /**
-     * 构造函数
-     */
-    constructor() {
-        super();
-        this._setupErrorHandlers();
-    }
+    // 工具执行超时检测
+    private _runningTools: Map<string, { toolName: string; startTime: number; timeoutId: NodeJS.Timeout }> = new Map();
+    private _toolTimeoutMs: number = 120000; // 2 分钟超时
+
+    // 请求超时配置
+    private _promptTimeoutMs: number = 300000; // 5 分钟超时（流式请求可能需要较长时间）
 
     /**
      * 获取当前连接状态
@@ -328,7 +354,7 @@ export class OpenCodeService extends EventEmitter {
                 // 监听服务器输出
                 this._serverProcess.stdout?.on("data", (data) => {
                     const output = data.toString().trim();
-                    if (output) {
+                    if (output && DEBUG) {
                         console.log(`[OpenCode Server] ${output}`);
                     }
                 });
@@ -336,7 +362,7 @@ export class OpenCodeService extends EventEmitter {
                 this._serverProcess.stderr?.on("data", (data) => {
                     const output = data.toString().trim();
                     if (output) {
-                        console.error(`[OpenCode Server Error] ${output}`);
+                        log.error(`[OpenCode Server Error] ${output}`);
                     }
                 });
 
@@ -540,8 +566,17 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 创建新会话
+     * @param directory 工作目录
+     * @param permissionRuleset 可选的权限规则集，用于预设权限决策
      */
-    async createSession(directory: string): Promise<string> {
+    async createSession(
+        directory: string,
+        permissionRuleset?: Array<{
+            permission: string;
+            pattern: string;
+            action: "allow" | "deny" | "ask";
+        }>,
+    ): Promise<string> {
         // 确保已连接
         if (this._connectionStatus !== OpenCodeConnectionStatus.CONNECTED) {
             await this.connect();
@@ -555,11 +590,16 @@ export class OpenCodeService extends EventEmitter {
         this._cwd = directory;
         console.log("[OpenCodeService] 正在创建会话，目录:", directory);
 
+        if (permissionRuleset && permissionRuleset.length > 0) {
+            console.log("[OpenCodeService] 应用权限规则集:", permissionRuleset);
+        }
+
         try {
-            // 使用 SDK 创建会话，传递 directory 参数
+            // 使用 SDK 创建会话，传递 directory 和 permission 参数
             const result = await this._client.session.create({
                 directory: directory,
                 title: this._extractProjectName(directory),
+                permission: permissionRuleset,
             });
 
             console.log("[OpenCodeService] SDK 返回:", result);
@@ -786,8 +826,19 @@ export class OpenCodeService extends EventEmitter {
                 console.log("[OpenCodeService] 附加 parts 数量:", parts.length - 1);
             }
 
-            // 使用 SDK 发送消息
-            await this._client.session.promptAsync(promptParams);
+            // 使用 SDK 发送消息（带超时控制）
+            // 注意：流式请求通过 SSE 事件返回，promptAsync 只负责发起请求
+            // 超时主要防止网络问题导致的长时间等待
+            const timeoutPromise = new Promise<never>((_, reject) => {
+                setTimeout(() => {
+                    reject(new Error(`请求超时（${this._promptTimeoutMs / 1000}秒）- 请检查网络连接或后端服务状态`));
+                }, this._promptTimeoutMs);
+            });
+
+            await Promise.race([
+                this._client.session.promptAsync(promptParams),
+                timeoutPromise
+            ]);
 
             // 更新会话状态
             if (sessionInfo) {
@@ -1440,7 +1491,12 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 获取可用的skills列表
-     * 合并 OpenCode 服务器返回的 skills 和本地 .claude/skills/ 目录中的 skills
+     * 按优先级扫描多个目录（后扫描的覆盖先扫描的）：
+     * 1. ~/.agents/skills/ - 共享 skills（最低优先级，所有工具共享）
+     * 2. ~/.config/opencode/skills/ - 全局 OpenCode skills
+     * 3. .claude/skills/ - 项目级 Claude Code skills（兼容现有）
+     * 4. .opencode/skills/ - 项目级 OpenCode skills（最高优先级）
+     * 同时合并 OpenCode 服务器返回的 skills
      */
     async getSkills(): Promise<
         Array<{
@@ -1453,6 +1509,7 @@ export class OpenCodeService extends EventEmitter {
     > {
         const fs = await import("fs/promises");
         const path = await import("path");
+        const os = await import("os");
 
         const allSkills: Map<string, {
             name: string;
@@ -1474,54 +1531,95 @@ export class OpenCodeService extends EventEmitter {
                         location: skill.location,
                     });
                 }
+                console.log("[OpenCodeService] 从服务器获取 skills:", allSkills.size);
             } catch (error) {
                 console.error("[OpenCodeService] 从服务器获取skills列表失败:", error);
                 // 继续尝试从本地获取
             }
         }
 
-        // 2. 扫描本地 .claude/skills/ 目录
         const cwd = this._cwd || process.cwd();
-        const localSkillsDir = path.join(cwd, ".claude", "skills");
+        const homedir = os.homedir();
 
-        try {
-            const entries = await fs.readdir(localSkillsDir, { withFileTypes: true });
-            for (const entry of entries) {
-                if (entry.isDirectory()) {
+        // 定义扫描目录（按优先级从低到高排列）
+        // 优先级说明：后扫描的覆盖先扫描的
+        // 1. 共享 skills - 最低优先级，所有工具共享
+        // 2. 全局 OpenCode skills - OpenCode 全局配置
+        // 3. 项目级 Claude Code skills - 兼容现有 .claude/ 目录
+        // 4. 项目级 OpenCode skills - 最高优先级，项目特定配置
+        const skillDirectories = [
+            {
+                path: path.join(homedir, ".agents", "skills"),
+                label: "共享 ~/.agents/skills/",
+                priority: 1,
+            },
+            {
+                path: path.join(homedir, ".config", "opencode", "skills"),
+                label: "全局 ~/.config/opencode/skills/",
+                priority: 2,
+            },
+            {
+                path: path.join(cwd, ".claude", "skills"),
+                label: "项目 .claude/skills/",
+                priority: 3,
+            },
+            {
+                path: path.join(cwd, ".opencode", "skills"),
+                label: "项目 .opencode/skills/",
+                priority: 4,
+            },
+        ];
+
+        // 2. 按优先级扫描本地目录（后扫描的覆盖先扫描的）
+        for (const dirInfo of skillDirectories) {
+            try {
+                const entries = await fs.readdir(dirInfo.path, { withFileTypes: true });
+                let foundCount = 0;
+
+                for (const entry of entries) {
+                    if (!entry.isDirectory()) continue;
+
                     const skillName = entry.name;
-                    const skillDir = path.join(localSkillsDir, skillName);
+                    const skillDir = path.join(dirInfo.path, skillName);
                     const skillMdPath = path.join(skillDir, "SKILL.md");
 
                     try {
                         await fs.access(skillMdPath);
-                        // 如果 SKILL.md 存在，这是一个有效的 skill
-                        if (!allSkills.has(skillName)) {
-                            // 解析 SKILL.md 获取元数据
-                            const metadata = await this._parseSkillMarkdown(skillMdPath, skillName);
+                        // 解析 SKILL.md 获取元数据
+                        const metadata = await this._parseSkillMarkdown(skillMdPath, skillName);
 
-                            // 检测符号链接
-                            const symlinkInfo = await this._getSymlinkInfo(skillDir);
+                        // 检测符号链接
+                        const symlinkInfo = await this._getSymlinkInfo(skillDir);
 
-                            allSkills.set(skillName, {
-                                name: metadata.name,
-                                description: metadata.description || "",
-                                location: skillDir,
-                                isSymlink: symlinkInfo.isSymlink,
-                                symlinkTarget: symlinkInfo.target,
-                            });
-                            console.log("[OpenCodeService] 从本地发现 skill:", skillName,
-                                symlinkInfo.isSymlink ? `-> ${symlinkInfo.target}` : "");
+                        // 后扫描的覆盖先扫描的（优先级更高）
+                        const existing = allSkills.get(skillName);
+                        if (existing) {
+                            console.log(`[OpenCodeService] Skill "${skillName}" 被覆盖: ${existing.location} -> ${skillDir}`);
                         }
+
+                        allSkills.set(skillName, {
+                            name: metadata.name,
+                            description: metadata.description || "",
+                            location: skillDir,
+                            isSymlink: symlinkInfo.isSymlink,
+                            symlinkTarget: symlinkInfo.target,
+                        });
+                        foundCount++;
                     } catch {
                         // SKILL.md 不存在，跳过
                     }
                 }
+
+                if (foundCount > 0) {
+                    console.log(`[OpenCodeService] 从 ${dirInfo.label} 发现 ${foundCount} 个 skills`);
+                }
+            } catch (error) {
+                // 目录不存在或无法读取，忽略
+                console.log(`[OpenCodeService] ${dirInfo.label} 不存在或无法读取`);
             }
-        } catch (error) {
-            // 本地 skills 目录不存在或无法读取，忽略
-            console.log("[OpenCodeService] 本地 skills 目录不存在或无法读取:", error);
         }
 
+        console.log(`[OpenCodeService] 总共发现 ${allSkills.size} 个 skills`);
         return Array.from(allSkills.values());
     }
 
@@ -1599,7 +1697,7 @@ export class OpenCodeService extends EventEmitter {
     /**
      * 从指定路径加载 skill
      * 支持目录和 zip 包两种格式
-     * 将 skill 复制到项目的 .claude/skills/ 目录
+     * 将 skill 复制到项目的 .opencode/skills/ 目录
      */
     async loadSkillFromPath(skillPath: string): Promise<{
         success: boolean;
@@ -1674,9 +1772,9 @@ export class OpenCodeService extends EventEmitter {
         // 2. 获取 skill 名称
         const skillName = path.basename(expandedPath);
 
-        // 3. 确保目标目录存在
+        // 3. 确保目标目录存在 - OpenCode 模式使用 .opencode/skills/
         const cwd = this._cwd || process.cwd();
-        const targetDir = path.join(cwd, ".claude", "skills", skillName);
+        const targetDir = path.join(cwd, ".opencode", "skills", skillName);
         await fs.mkdir(path.dirname(targetDir), { recursive: true });
 
         // 4. 检查目标是否已存在
@@ -1768,7 +1866,7 @@ export class OpenCodeService extends EventEmitter {
 
             // 4. 确保目标目录存在
             const cwd = this._cwd || process.cwd();
-            const targetDir = path.join(cwd, ".claude", "skills", skillName);
+            const targetDir = path.join(cwd, ".opencode", "skills", skillName);
             await fs.mkdir(path.dirname(targetDir), { recursive: true });
 
             // 5. 检查目标是否已存在
@@ -1801,7 +1899,7 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 删除指定的 skill
-     * 同时删除本地文件系统和 OpenCode 服务器上的 skill
+     * 同时删除本地文件系统（.opencode/skills 和 .claude/skills）和 OpenCode 服务器上的 skill
      */
     async deleteSkill(skillName: string): Promise<{
         success: boolean;
@@ -1809,61 +1907,47 @@ export class OpenCodeService extends EventEmitter {
     }> {
         const fs = await import("fs/promises");
         const path = await import("path");
+        const os = await import("os");
 
         try {
             const cwd = this._cwd || process.cwd();
-            const skillPath = path.join(cwd, ".claude", "skills", skillName);
-            const disabledPath = path.join(cwd, ".claude", "skills-disabled", skillName);
+            const homedir = os.homedir();
+
+            // 定义所有可能的 skill 路径
+            const skillPaths = [
+                // .opencode/skills 目录（项目级别）
+                path.join(cwd, ".opencode", "skills", skillName),
+                path.join(cwd, ".opencode", "skills-disabled", skillName),
+                // .claude/skills 目录（项目级别）
+                path.join(cwd, ".claude", "skills", skillName),
+                // .claude/skills 目录（用户级别，全局）
+                path.join(homedir, ".claude", "skills", skillName),
+            ];
 
             let localDeleted = false;
             let serverDeleted = false;
             const errors: string[] = [];
+            const deletedPaths: string[] = [];
 
-            // 1. 删除本地文件系统中的 skill
-            // 检查是否是符号链接
-            let isSymlink = false;
-            try {
-                const stat = await fs.lstat(skillPath);
-                isSymlink = stat.isSymbolicLink();
-            } catch {
-                // 不存在，检查 disabled 路径
+            // 1. 删除本地文件系统中的 skill（遍历所有可能路径）
+            for (const skillPath of skillPaths) {
                 try {
-                    const stat = await fs.lstat(disabledPath);
-                    isSymlink = stat.isSymbolicLink();
+                    const stat = await fs.lstat(skillPath);
+                    const isSymlink = stat.isSymbolicLink();
+
+                    if (isSymlink) {
+                        // 符号链接：只删除链接本身，不删除源文件
+                        await fs.unlink(skillPath);
+                        console.log("[OpenCodeService] 已删除符号链接:", skillPath);
+                    } else {
+                        await fs.rm(skillPath, { recursive: true, force: true });
+                        console.log("[OpenCodeService] 已删除 skill:", skillPath);
+                    }
+                    localDeleted = true;
+                    deletedPaths.push(skillPath);
                 } catch {
-                    // 都不存在
+                    // 路径不存在，继续检查下一个
                 }
-            }
-
-            // 尝试删除已启用的 skill
-            try {
-                await fs.access(skillPath);
-                if (isSymlink) {
-                    // 符号链接：只删除链接本身，不删除源文件
-                    await fs.unlink(skillPath);
-                    console.log("[OpenCodeService] 已删除符号链接:", skillPath);
-                } else {
-                    await fs.rm(skillPath, { recursive: true, force: true });
-                    console.log("[OpenCodeService] 已删除 skill:", skillPath);
-                }
-                localDeleted = true;
-            } catch {
-                // 不存在，继续
-            }
-
-            // 尝试删除已禁用的 skill
-            try {
-                await fs.access(disabledPath);
-                if (isSymlink) {
-                    await fs.unlink(disabledPath);
-                    console.log("[OpenCodeService] 已删除符号链接:", disabledPath);
-                } else {
-                    await fs.rm(disabledPath, { recursive: true, force: true });
-                    console.log("[OpenCodeService] 已删除 disabled skill:", disabledPath);
-                }
-                localDeleted = true;
-            } catch {
-                // 不存在，继续
             }
 
             // 2. 从 OpenCode 服务器删除 skill
@@ -2396,6 +2480,14 @@ export class OpenCodeService extends EventEmitter {
             // 重置停止标志
             this._isGenerationStopped = false;
 
+            // 清理所有运行中的工具超时计时器
+            console.log("[OpenCodeService] 清理所有运行中的工具超时计时器，当前数量:", this._runningTools.size);
+            for (const [key, toolInfo] of this._runningTools.entries()) {
+                clearTimeout(toolInfo.timeoutId);
+                console.log(`[OpenCodeService] 清理工具计时器: ${toolInfo.toolName} (${key})`);
+            }
+            this._runningTools.clear();
+
             if (sessionId) {
                 // 更新会话状态为 IDLE
                 const sessionInfo = this._activeSessions.get(sessionId);
@@ -2529,7 +2621,8 @@ export class OpenCodeService extends EventEmitter {
                     // 检查是否是用户消息的 part
                     const messageRole = messageId ? this._messageRoles.get(messageId) : undefined;
                     if (messageRole === "user") {
-                        console.log("[OpenCodeService] 跳过用户消息的 part:", messageId);
+                        // 减少日志：用户消息的 part 只在 debug 模式下记录
+                        // console.log("[OpenCodeService] 跳过用户消息的 part:", messageId);
                         return;
                     }
 
@@ -2537,28 +2630,76 @@ export class OpenCodeService extends EventEmitter {
                     // 注意：如果 messageRole 未知（undefined），也设置 ID，因为用户消息已被过滤
                     if (messageId && (messageRole === "assistant" || messageRole === undefined)) {
                         this._activeAssistantMessageId = messageId;
-                        console.log(
-                            "[OpenCodeService] 设置活动助手消息 ID:",
-                            messageId,
-                            "messageRole:",
-                            messageRole,
-                        );
+                        // 减少日志：只在消息 ID 变化时记录
+                        // console.log("[OpenCodeService] 设置活动助手消息 ID:", messageId, "messageRole:", messageRole);
                     }
 
                     // 只发送助手消息的 part
-                    console.log("[OpenCodeService] message.part.updated:", {
-                        sessionId,
-                        partId: part.id,
-                        partType: part.type,
-                        messageID: part.messageID,
-                        hasContent: !!(part as any).text || !!(part as any).content,
-                        contentPreview: (
-                            (part as any).text ||
-                            (part as any).content ||
-                            ""
-                        )?.substring(0, 50),
-                    });
-                    this.emit("messageDelta", { sessionId, data: part });
+                    // 对于 tool 类型的 part，记录更详细的状态信息并添加超时检测
+                    if (part.type === "tool") {
+                        const toolState = part.state as any;
+                        const toolKey = `${sessionId}:${part.callID}`;
+
+                        // 减少日志：只在状态变化时记录
+                        // console.log("[OpenCodeService] 🔧 TOOL 状态更新:", {
+                        //     sessionId, partId: part.id, callID: part.callID, tool: part.tool, status: toolState?.status
+                        // });
+
+                        // 工具超时检测
+                        if (toolState?.status === "running") {
+                            // 清除之前的计时器（如果有）
+                            const existing = this._runningTools.get(toolKey);
+                            if (existing) {
+                                clearTimeout(existing.timeoutId);
+                            }
+
+                            // 启动新的超时计时器
+                            const timeoutId = setTimeout(() => {
+                                const toolInfo = this._runningTools.get(toolKey);
+                                if (toolInfo) {
+                                    const elapsed = Date.now() - toolInfo.startTime;
+                                    console.error(`[OpenCodeService] ⚠️ TOOL 执行超时警告:`, {
+                                        toolName: toolInfo.toolName,
+                                        callID: part.callID,
+                                        elapsed: `${Math.round(elapsed / 1000)}秒`,
+                                        message: `工具 ${toolInfo.toolName} 已执行 ${Math.round(elapsed / 1000)} 秒，可能已卡住`,
+                                    });
+
+                                    // 发出超时警告事件
+                                    this.emit("toolTimeout", {
+                                        sessionId,
+                                        toolName: toolInfo.toolName,
+                                        callID: part.callID,
+                                        elapsed,
+                                    });
+                                }
+                            }, this._toolTimeoutMs);
+
+                            this._runningTools.set(toolKey, {
+                                toolName: part.tool || "unknown",
+                                startTime: Date.now(),
+                                timeoutId,
+                            });
+
+                            console.log(`[OpenCodeService] 🔧 开始跟踪工具执行: ${part.tool} (${part.callID})`);
+                        } else if (toolState?.status === "completed" || toolState?.status === "error") {
+                            // 清除超时计时器
+                            const existing = this._runningTools.get(toolKey);
+                            if (existing) {
+                                const elapsed = Date.now() - existing.startTime;
+                                clearTimeout(existing.timeoutId);
+                                this._runningTools.delete(toolKey);
+                                console.log(`[OpenCodeService] 🔧 工具执行完成: ${existing.toolName} (${part.callID}), 耗时: ${Math.round(elapsed / 1000)}秒`);
+                            }
+                        }
+                        // tool 类型不节流，直接发送
+                        this.emit("messageDelta", { sessionId, data: part });
+                    } else {
+                        // 对于 reasoning/text 等流式更新类型，直接发送
+                        // 减少日志：流式更新不打印详细日志
+                        // console.log("[OpenCodeService] message.part.updated:", { sessionId, partId: part.id, partType: part.type });
+                        this.emit("messageDelta", { sessionId, data: part });
+                    }
                 }
                 break;
 
@@ -2566,15 +2707,16 @@ export class OpenCodeService extends EventEmitter {
                 // OpenCode 消息部分增量更新
                 // properties 包含: messageID, partID, field, delta, sessionID
                 if (sessionId && properties) {
-                    console.log("[OpenCodeService] message.part.delta:", {
+                    // 减少日志：增量事件不打印详细日志
+                    // console.log("[OpenCodeService] message.part.delta:", { sessionId, partID: properties.partID, field: properties.field });
+                    this.emit("messageDelta", {
                         sessionId,
-                        messageID: properties.messageID,
-                        partID: properties.partID,
-                        field: properties.field,
-                        deltaLength: properties.delta?.length,
-                        deltaPreview: properties.delta?.substring(0, 30),
+                        data: {
+                            id: properties.partID,
+                            type: "delta",
+                            ...properties,
+                        },
                     });
-                    this.emit("messageDelta", { sessionId, data: properties });
                 }
                 break;
 
@@ -2637,9 +2779,65 @@ export class OpenCodeService extends EventEmitter {
                 }
                 break;
 
+            case "permission.replied":
+                // 权限已响应 - 发出事件让前端移除待处理的权限请求
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] permission.replied 事件:", { sessionId, properties });
+                    this.emit("permissionReplied", { sessionId, data: properties });
+                }
+                break;
+
             case "question.asked":
                 if (sessionId && properties) {
                     this.emit("questionAsked", { sessionId, data: properties });
+                }
+                break;
+
+            case "question.replied":
+                // 问题已回答 - 发出事件让前端移除待处理的问题
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] question.replied 事件:", { sessionId, properties });
+                    this.emit("questionReplied", { sessionId, data: properties });
+                }
+                break;
+
+            case "question.rejected":
+                // 问题已拒绝 - 发出事件让前端移除待处理的问题
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] question.rejected 事件:", { sessionId, properties });
+                    this.emit("questionRejected", { sessionId, data: properties });
+                }
+                break;
+
+            case "server.connected":
+                // 服务器连接成功事件
+                console.log("[OpenCodeService] server.connected 事件:", properties);
+                this.emit("serverConnected", properties);
+                break;
+
+            case "session.deleted":
+                // 会话删除事件
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] session.deleted 事件:", { sessionId, properties });
+                    // 从活动会话中移除
+                    this._activeSessions.delete(sessionId);
+                    this.emit("sessionDeleted", { sessionId, data: properties });
+                }
+                break;
+
+            case "message.removed":
+                // 消息移除事件
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] message.removed 事件:", { sessionId, properties });
+                    this.emit("messageRemoved", { sessionId, data: properties });
+                }
+                break;
+
+            case "todo.updated":
+                // 待办事项更新事件
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] todo.updated 事件:", { sessionId, properties });
+                    this.emit("todoUpdated", { sessionId, data: properties });
                 }
                 break;
 

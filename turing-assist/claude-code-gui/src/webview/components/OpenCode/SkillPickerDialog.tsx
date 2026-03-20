@@ -78,6 +78,8 @@ interface DeleteConfirmDialogProps {
     skillName: string;
     onConfirm: () => void;
     isLoading: boolean;
+    error: string | null;
+    onClearError?: () => void;
 }
 
 // ============================================================================
@@ -161,8 +163,8 @@ const LoadPathDialog = memo(function LoadPathDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md gap-0 p-0" showCloseButton={false}>
-                <DialogHeader className="p-4 pb-0">
+            <DialogContent className="max-w-md max-h-[80vh] gap-0 p-0 overflow-hidden flex flex-col" showCloseButton={false}>
+                <DialogHeader className="p-4 pb-0 shrink-0">
                     <DialogTitle className="flex items-center gap-2 text-base">
                         <FolderPlus className="size-4" />
                         加载 Skill
@@ -174,9 +176,9 @@ const LoadPathDialog = memo(function LoadPathDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="p-4">
+                <form onSubmit={handleSubmit} className="p-4 flex flex-col overflow-hidden">
                     {/* 模式切换 */}
-                    <div className="mb-3 flex gap-1 rounded-lg bg-white/5 p-1">
+                    <div className="mb-3 flex gap-1 rounded-lg bg-white/5 p-1 shrink-0">
                         <button
                             type="button"
                             onClick={() => setMode("single")}
@@ -204,7 +206,7 @@ const LoadPathDialog = memo(function LoadPathDialog({
                     </div>
 
                     {/* 路径输入 */}
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 shrink-0">
                         <input
                             ref={inputRef}
                             value={path}
@@ -215,7 +217,7 @@ const LoadPathDialog = memo(function LoadPathDialog({
                                     : "例如: ~/.claude/skills"
                             }
                             className={cn(
-                                "flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm",
+                                "flex-1 min-w-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm",
                                 "text-white placeholder-white/30",
                                 "focus:border-orange-500/50 focus:outline-none focus:ring-1 focus:ring-orange-500/20"
                             )}
@@ -283,15 +285,15 @@ const LoadPathDialog = memo(function LoadPathDialog({
                         <p className="mt-2 text-xs text-red-400">{error}</p>
                     )}
 
-                    {/* 批量扫描结果 */}
+                    {/* 批量扫描结果 - 可滚动区域 */}
                     {mode === "batch" && scanResult && (
-                        <div className="mt-3 space-y-2">
+                        <div className="mt-3 flex-1 overflow-y-auto space-y-2 min-h-0">
                             {scanResult.loadedSkills.length > 0 && (
                                 <div className="rounded-md bg-green-500/10 p-2">
                                     <p className="text-xs text-green-400 font-medium">
                                         成功加载 {scanResult.loadedSkills.length} 个 skills:
                                     </p>
-                                    <p className="text-xs text-green-300/70 truncate">
+                                    <p className="text-xs text-green-300/70 break-all">
                                         {scanResult.loadedSkills.join(", ")}
                                     </p>
                                 </div>
@@ -314,7 +316,8 @@ const LoadPathDialog = memo(function LoadPathDialog({
                         </div>
                     )}
 
-                    <div className="mt-4 flex justify-end gap-2">
+                    {/* 底部按钮 - 固定不滚动 */}
+                    <div className="mt-4 flex justify-end gap-2 shrink-0">
                         <button
                             type="button"
                             onClick={() => onOpenChange(false)}
@@ -356,6 +359,8 @@ const DeleteConfirmDialog = memo(function DeleteConfirmDialog({
     skillName,
     onConfirm,
     isLoading,
+    error,
+    onClearError,
 }: DeleteConfirmDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -370,11 +375,28 @@ const DeleteConfirmDialog = memo(function DeleteConfirmDialog({
                     </DialogDescription>
                 </DialogHeader>
 
+                {/* 错误提示 */}
+                {error && (
+                    <div className="px-4 pb-0">
+                        <div className="rounded-md bg-red-500/10 p-2">
+                            <p className="text-xs text-red-400 font-medium">
+                                删除失败
+                            </p>
+                            <p className="text-xs text-red-300/70">
+                                {error}
+                            </p>
+                        </div>
+                    </div>
+                )}
+
                 <div className="p-4">
                     <div className="flex justify-end gap-2">
                         <button
                             type="button"
-                            onClick={() => onOpenChange(false)}
+                            onClick={() => {
+                                onOpenChange(false);
+                                onClearError?.();
+                            }}
                             disabled={isLoading}
                             className={cn(
                                 "rounded-md px-3 py-1.5 text-sm transition-colors",
@@ -551,6 +573,8 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [skillToDelete, setSkillToDelete] = useState<SkillWithMeta | null>(null);
     const [isDeleteLoading, setIsDeleteLoading] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const [shouldRestoreScroll, setShouldRestoreScroll] = useState(false); // 是否需要恢复滚动位置
 
     // 批量扫描相关状态
     const [isScanLoading, setIsScanLoading] = useState(false);
@@ -558,6 +582,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
 
     const searchInputRef = useRef<HTMLInputElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
+    const scrollPositionRef = useRef<number>(0); // 保存删除前的滚动位置
 
     // 使用 hook 获取 skills（如果外部没有传入）
     const {
@@ -684,6 +709,19 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
         return () => clearTimeout(timer);
     }, [highlightedSkill, skills]);
 
+    // 删除后恢复滚动位置
+    useEffect(() => {
+        if (!shouldRestoreScroll || !listRef.current) return;
+
+        // 使用 requestAnimationFrame 确保 DOM 更新完成后再恢复滚动位置
+        requestAnimationFrame(() => {
+            if (listRef.current) {
+                listRef.current.scrollTop = scrollPositionRef.current;
+            }
+            setShouldRestoreScroll(false);
+        });
+    }, [skills, shouldRestoreScroll]); // 监听 skills 变化和 shouldRestoreScroll 状态
+
     // 处理选择
     const handleSelect = useCallback(
         (skill: Skill) => {
@@ -774,10 +812,13 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                 if (msg.success) {
                     setShowDeleteDialog(false);
                     setSkillToDelete(null);
+                    setDeleteError(null);
+                    setShouldRestoreScroll(true); // 标记需要恢复滚动位置
                     refetch(); // 刷新列表
                 } else {
-                    // 显示错误提示（这里简单使用 alert）
-                    alert(msg.error || "删除失败");
+                    // 显示错误提示在弹窗中（不使用 alert，因为 sandboxed document 不支持）
+                    console.log("[SkillPickerDialog] Delete failed:", msg.error);
+                    setDeleteError(msg.error || "删除失败");
                 }
             }
             // 监听批量扫描结果
@@ -808,12 +849,18 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
     // 处理删除请求
     const handleDeleteRequest = useCallback((skill: SkillWithMeta) => {
         setSkillToDelete(skill);
+        setDeleteError(null); // 清除之前的错误状态
         setShowDeleteDialog(true);
     }, []);
 
     // 处理删除确认
     const handleDeleteConfirm = useCallback(() => {
         if (!skillToDelete) return;
+
+        // 保存当前滚动位置
+        if (listRef.current) {
+            scrollPositionRef.current = listRef.current.scrollTop;
+        }
 
         setIsDeleteLoading(true);
         (window as any).vscode?.postMessage({
@@ -1039,6 +1086,8 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                 skillName={skillToDelete?.name || ""}
                 onConfirm={handleDeleteConfirm}
                 isLoading={isDeleteLoading}
+                error={deleteError}
+                onClearError={() => setDeleteError(null)}
             />
         </>
     );

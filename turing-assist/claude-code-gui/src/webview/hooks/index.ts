@@ -163,3 +163,9 @@ export {
     useSessionRevert,
     type UseSessionRevertResult,
 } from "./useSessionRevert";
+
+// ============================================================================
+// Tool Elapsed Time
+// ============================================================================
+
+export { useToolElapsedTime } from "./useToolElapsedTime";

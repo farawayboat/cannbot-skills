@@ -159,7 +159,8 @@ export class PanelProvider {
     private _setupOpenCodeServiceHandlers(): void {
         // 监听 OpenCode 消息事件
         this._openCodeService.on("messageDelta", (data: any) => {
-            console.log("[PanelProvider] OpenCode messageDelta:", data);
+            // 减少日志：流式更新不打印详细日志
+            // console.log("[PanelProvider] OpenCode messageDelta:", data);
             this._postMessage({
                 type: "opencode.messageDelta",
                 sessionId: data.sessionId,
@@ -191,10 +192,44 @@ export class PanelProvider {
 
         this._openCodeService.on("permissionRequested", (data: any) => {
             console.log("[PanelProvider] OpenCode permissionRequested:", data);
+            // data 结构: { sessionId, data: PermissionRequest }
+            // PermissionRequest (SDK v2): {
+            //   id, sessionID, permission (权限类型名称),
+            //   patterns, metadata (包含 tool, command, path 等),
+            //   always, tool (工具调用引用 {messageID, callID})
+            // }
+            const permission = data.data;
             this._postMessage({
                 type: "opencode.permissionRequested",
                 sessionId: data.sessionId,
-                data: data.data,
+                permission: {
+                    id: permission?.id,
+                    sessionID: permission?.sessionID || data.sessionId,
+                    requestID: permission?.id, // SDK 使用 id 作为 requestID
+                    // 权限类型名称（如 "bash", "edit", "todowrite"）
+                    permission: permission?.permission,
+                    // 工具调用引用（用于响应时定位）
+                    tool: permission?.tool,
+                    // metadata 中包含详细信息
+                    metadata: permission?.metadata,
+                    // 兼容旧字段（部分信息可能在 metadata 中）
+                    path: permission?.path || permission?.metadata?.path,
+                    command: permission?.command || permission?.metadata?.command,
+                    message: permission?.message || permission?.metadata?.message,
+                    suggestions: permission?.suggestions || permission?.metadata?.suggestions,
+                },
+            });
+        });
+
+        this._openCodeService.on("permissionReplied", (data: any) => {
+            console.log("[PanelProvider] OpenCode permissionReplied:", data);
+            // data 结构: { sessionId, data: { requestID, reply } }
+            // 发送消息到 webview，使用 requestID 字段（与 SDK 事件属性一致）
+            this._postMessage({
+                type: "opencode.permissionReplied",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+                reply: data.data?.reply,
             });
         });
 
@@ -202,6 +237,65 @@ export class PanelProvider {
             console.log("[PanelProvider] OpenCode questionAsked:", data);
             this._postMessage({
                 type: "opencode.questionAsked",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("questionReplied", (data: any) => {
+            console.log("[PanelProvider] OpenCode questionReplied:", data);
+            // data 结构: { sessionId, data: { requestID, answers } }
+            this._postMessage({
+                type: "opencode.questionReplied",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+            });
+        });
+
+        this._openCodeService.on("questionRejected", (data: any) => {
+            console.log("[PanelProvider] OpenCode questionRejected:", data);
+            // data 结构: { sessionId, data: { requestID } }
+            this._postMessage({
+                type: "opencode.questionRejected",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+            });
+        });
+
+        // 监听服务器连接成功事件
+        this._openCodeService.on("serverConnected", (data: any) => {
+            console.log("[PanelProvider] OpenCode serverConnected:", data);
+            this._postMessage({
+                type: "opencode.serverConnected",
+                data: data,
+            });
+        });
+
+        // 监听会话删除事件
+        this._openCodeService.on("sessionDeleted", (data: any) => {
+            console.log("[PanelProvider] OpenCode sessionDeleted:", data);
+            this._postMessage({
+                type: "opencode.sessionDeleted",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        // 监听消息移除事件
+        this._openCodeService.on("messageRemoved", (data: any) => {
+            console.log("[PanelProvider] OpenCode messageRemoved:", data);
+            this._postMessage({
+                type: "opencode.messageRemoved",
+                sessionId: data.sessionId,
+                messageID: data.data?.messageID,
+            });
+        });
+
+        // 监听待办事项更新事件
+        this._openCodeService.on("todoUpdated", (data: any) => {
+            console.log("[PanelProvider] OpenCode todoUpdated:", data);
+            this._postMessage({
+                type: "opencode.todoUpdated",
                 sessionId: data.sessionId,
                 data: data.data,
             });
@@ -238,6 +332,18 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.error",
                 error: error.message || String(error),
+            });
+        });
+
+        // 监听工具执行超时事件
+        this._openCodeService.on("toolTimeout", (data: any) => {
+            console.log("[PanelProvider] OpenCode toolTimeout:", data);
+            this._postMessage({
+                type: "opencode.toolTimeout",
+                sessionId: data.sessionId,
+                toolName: data.toolName,
+                callID: data.callID,
+                elapsed: data.elapsed,
             });
         });
 

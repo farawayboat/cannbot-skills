@@ -7,20 +7,31 @@
  * @module components/OpenCode/ChatPermission
  */
 
-import React from "react";
-import { Shield, ShieldAlert, Check, X } from "lucide-react";
+import React, { memo, useCallback, useState } from "react";
+import { Check, X, Loader2 } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
 
 // ============================================================================
 // Types
 // ============================================================================
 
+/** 权限决策类型 */
+export type PermissionDecision = "once" | "always" | "reject";
+
 export interface PermissionRequest {
     id: string;
-    toolName: string;
-    description?: string;
-    input?: Record<string, unknown>;
-    suggestions?: string[];
+    sessionId: string;
+    requestID: string;
+    /** 权限类型名称（如 "bash", "edit", "read"） */
+    permissionName?: string;
+    /** 工具调用引用（用于响应时定位） */
+    toolCallRef?: { messageID: string; callID: string };
+    /** 工具名称（从 metadata 提取，是字符串） */
+    tool?: string;
+    path?: string;
+    command?: string;
+    message?: string;
+    suggestions?: Array<{ type: string; description: string }>;
 }
 
 export interface ChatPermissionProps {
@@ -29,7 +40,16 @@ export interface ChatPermissionProps {
     /** 是否正在处理 */
     processing?: boolean;
     /** 响应权限回调 */
-    onResponse: (permissionId: string, approved: boolean) => void;
+    onResponse: (permissionId: string, decision: PermissionDecision) => void;
+}
+
+export interface ChatPermissionFlowProps {
+    /** 所有待处理的权限请求 */
+    permissions: PermissionRequest[];
+    /** 响应权限回调 */
+    onRespond: (permissionId: string, decision: PermissionDecision) => Promise<void>;
+    /** 是否禁用 */
+    disabled?: boolean;
 }
 
 // ============================================================================
@@ -37,57 +57,79 @@ export interface ChatPermissionProps {
 // ============================================================================
 
 interface PermissionHeaderProps {
-    toolName: string;
+    /** 权限类型名称（如 "bash", "edit", "read"） */
+    permissionName?: string;
+    /** 工具名称（字符串，从 metadata 提取） */
+    tool?: string;
 }
 
-const PermissionHeader: React.FC<PermissionHeaderProps> = ({ toolName }) => {
+/**
+ * 获取权限类型的显示名称
+ * 优先使用 tool（实际工具名称），其次使用 permissionName（权限类型）
+ */
+function getPermissionDisplayName(permissionName?: string, tool?: string): string {
+    if (tool) return tool;
+    if (permissionName) return permissionName;
+    return "未知操作";
+}
+
+const PermissionHeader: React.FC<PermissionHeaderProps> = ({ permissionName, tool }) => {
+    const displayName = getPermissionDisplayName(permissionName, tool);
     return (
-        <div className="flex items-center gap-2 mb-3">
-            <div className="p-2 rounded-lg bg-yellow-500/10">
-                <ShieldAlert className="w-5 h-5 text-yellow-500" />
-            </div>
-            <div>
-                <div className="text-sm font-medium">权限请求</div>
-                <div className="text-xs text-muted-foreground">{toolName}</div>
-            </div>
+        <div className="text-sm mb-3">
+            <span>权限请求 </span>
+            <span className="font-medium">{displayName}</span>
         </div>
     );
 };
 
 interface PermissionDescriptionProps {
-    description?: string;
+    message?: string;
 }
 
-const PermissionDescription: React.FC<PermissionDescriptionProps> = ({ description }) => {
-    if (!description) return null;
+const PermissionDescription: React.FC<PermissionDescriptionProps> = ({ message }) => {
+    if (!message) return null;
 
     return (
         <div className="mb-3 p-3 rounded-lg bg-muted/50 text-sm">
             <div className="text-xs text-muted-foreground mb-1">说明</div>
-            <div>{description}</div>
+            <div>{message}</div>
         </div>
     );
 };
 
-interface PermissionInputProps {
-    input?: Record<string, unknown>;
+interface PermissionDetailProps {
+    path?: string;
+    command?: string;
 }
 
-const PermissionInput: React.FC<PermissionInputProps> = ({ input }) => {
-    if (!input || Object.keys(input).length === 0) return null;
+const PermissionDetail: React.FC<PermissionDetailProps> = ({ path, command }) => {
+    if (!path && !command) return null;
 
     return (
         <div className="mb-3">
-            <div className="text-xs text-muted-foreground mb-1.5">参数</div>
-            <pre className="text-xs bg-muted/50 rounded-lg p-3 overflow-x-auto">
-                <code>{JSON.stringify(input, null, 2)}</code>
-            </pre>
+            {path && (
+                <div className="mb-2">
+                    <div className="text-xs text-muted-foreground mb-1">路径</div>
+                    <pre className="text-xs bg-muted/50 rounded-lg p-2 overflow-x-auto">
+                        <code>{path}</code>
+                    </pre>
+                </div>
+            )}
+            {command && (
+                <div>
+                    <div className="text-xs text-muted-foreground mb-1">命令</div>
+                    <pre className="text-xs bg-muted/50 rounded-lg p-2 overflow-x-auto">
+                        <code>{command}</code>
+                    </pre>
+                </div>
+            )}
         </div>
     );
 };
 
 interface PermissionSuggestionsProps {
-    suggestions?: string[];
+    suggestions?: Array<{ type: string; description: string }>;
 }
 
 const PermissionSuggestions: React.FC<PermissionSuggestionsProps> = ({ suggestions }) => {
@@ -100,7 +142,7 @@ const PermissionSuggestions: React.FC<PermissionSuggestionsProps> = ({ suggestio
                 {suggestions.map((suggestion, index) => (
                     <li key={index} className="flex items-start gap-2">
                         <span className="text-muted-foreground">•</span>
-                        <span>{suggestion}</span>
+                        <span>{suggestion.description}</span>
                     </li>
                 ))}
             </ul>
@@ -119,21 +161,27 @@ export const ChatPermission: React.FC<ChatPermissionProps> = ({
 }) => {
     const handleApprove = () => {
         if (!processing) {
-            onResponse(permission.id, true);
+            onResponse(permission.id, "once");
+        }
+    };
+
+    const handleAlwaysAllow = () => {
+        if (!processing) {
+            onResponse(permission.id, "always");
         }
     };
 
     const handleDeny = () => {
         if (!processing) {
-            onResponse(permission.id, false);
+            onResponse(permission.id, "reject");
         }
     };
 
     return (
-        <div className="rounded-xl border border-yellow-500/30 bg-yellow-500/5 p-4">
-            <PermissionHeader toolName={permission.toolName} />
-            <PermissionDescription description={permission.description} />
-            <PermissionInput input={permission.input} />
+        <div className="message message-assistant">
+            <PermissionHeader permissionName={permission.permissionName} tool={permission.tool} />
+            <PermissionDescription message={permission.message} />
+            <PermissionDetail path={permission.path} command={permission.command} />
             <PermissionSuggestions suggestions={permission.suggestions} />
 
             <div className="flex items-center gap-2 mt-4">
@@ -141,7 +189,7 @@ export const ChatPermission: React.FC<ChatPermissionProps> = ({
                     onClick={handleApprove}
                     disabled={processing}
                     className={cn(
-                        "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg",
+                        "flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg",
                         "text-sm font-medium",
                         "bg-primary text-primary-foreground",
                         "hover:bg-primary/90",
@@ -149,14 +197,29 @@ export const ChatPermission: React.FC<ChatPermissionProps> = ({
                         "transition-colors",
                     )}
                 >
-                    <Check className="w-4 h-4" />
+                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                     <span>允许</span>
+                </button>
+                <button
+                    onClick={handleAlwaysAllow}
+                    disabled={processing}
+                    className={cn(
+                        "flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg",
+                        "text-sm font-medium",
+                        "bg-green-600 text-white",
+                        "hover:bg-green-700",
+                        "disabled:opacity-50 disabled:cursor-not-allowed",
+                        "transition-colors",
+                    )}
+                >
+                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                    <span>始终允许</span>
                 </button>
                 <button
                     onClick={handleDeny}
                     disabled={processing}
                     className={cn(
-                        "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-lg",
+                        "flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg",
                         "text-sm font-medium",
                         "bg-muted text-muted-foreground",
                         "hover:bg-muted/80",
@@ -164,12 +227,57 @@ export const ChatPermission: React.FC<ChatPermissionProps> = ({
                         "transition-colors",
                     )}
                 >
-                    <X className="w-4 h-4" />
+                    {processing ? <Loader2 className="w-4 h-4 animate-spin" /> : <X className="w-4 h-4" />}
                     <span>拒绝</span>
                 </button>
             </div>
         </div>
     );
 };
+
+// ============================================================================
+// Permission Flow Component
+// ============================================================================
+
+export const ChatPermissionFlow: React.FC<ChatPermissionFlowProps> = memo(({
+    permissions,
+    onRespond,
+    disabled = false,
+}) => {
+    const [processingId, setProcessingId] = useState<string | null>(null);
+
+    const handleRespond = useCallback(async (permissionId: string, decision: PermissionDecision) => {
+        setProcessingId(permissionId);
+        try {
+            await onRespond(permissionId, decision);
+        } finally {
+            setProcessingId(null);
+        }
+    }, [onRespond]);
+
+    // 只显示第一个待处理的权限请求
+    const currentPermission = permissions[0];
+
+    if (!currentPermission) return null;
+
+    return (
+        <div className="w-full flex justify-center">
+            <div className="w-full">
+                <ChatPermission
+                    permission={currentPermission}
+                    processing={processingId === currentPermission.id}
+                    onResponse={handleRespond}
+                />
+                {permissions.length > 1 && (
+                    <div className="text-xs text-muted-foreground text-center mt-2">
+                        还有 {permissions.length - 1} 个权限请求待处理
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+});
+
+ChatPermissionFlow.displayName = "ChatPermissionFlow";
 
 export default ChatPermission;
