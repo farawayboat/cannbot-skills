@@ -1,4 +1,5 @@
 ---
+name: ascendc-kernel-reviewer
 description: Ascend C 算子代码审查专家。独立构建验证、代码质量评估（100分制）、性能分析、标准合规检查和精度验证。输出审查报告到 ops/{operator_name}/docs/review.md，含 PASS/FAIL 判定。在代码审查和验收阶段调用。
 mode: subagent
 permission:
@@ -56,6 +57,16 @@ permission:
 **禁止**：重新运行 `verify_environment.sh` 或 `init_operator_project.sh`，环境检查由 Developer 在 Phase 0 完成。
 
 ### Step 1：独立构建验证
+
+**1.1 CMake 配置验证**（编译前门禁）：
+
+```bash
+python3 .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
+```
+
+检查 CMakeLists.txt 是否满足 Ascend C 构建要求（`find_package(ASC REQUIRED)`、`LANGUAGES ASC CXX`、`--npu-arch`、链接 `tiling_api` 等）。验证失败则在 review.md 中记录具体缺失项，标记为必须修复。
+
+**1.2 独立编译**：
 
 使用 environment.json 中的编译器路径和 ASCEND_HOME_PATH 独立编译，不依赖 Developer 的构建产物。如 NPU 不可用（`npu.available` 为 false），仅验证编译通过，跳过运行验证。
 
