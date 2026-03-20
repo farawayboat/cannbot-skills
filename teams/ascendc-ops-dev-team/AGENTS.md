@@ -103,7 +103,7 @@ graph TB
 </details>
 
 <details>
-<summary>📊 阶段二：开发阶段（迭代一并行穿刺验证迭代二内容）</summary>
+<summary>📊 阶段二：开发阶段（迭代一穿刺验证迭代二，迭代二穿刺验证迭代三）</summary>
 
 ```mermaid
 graph TB
@@ -135,18 +135,34 @@ graph TB
     Verify1 --> Iter2
     
     subgraph Iter2[迭代二]
-        A1Iter2[A1: 多TilingKey整合]
-        A2Iter2[A2: Tiling分支UT]
-        B2[B: 多shape用例]
+        subgraph Wave2[第一波并行启动]
+            subgraph MainTrack2[主线]
+                A1Iter2[A1: 多TilingKey整合]
+            end
+            subgraph Probe2[并行穿刺]
+                P2_1[穿刺1: 迭代三任务A]
+                P2_2[穿刺2: 迭代三任务B]
+            end
+            subgraph TrackB2[轨道B: ST]
+                B2[多shape用例]
+            end
+        end
     end
     
-    A1Iter2 --> A2Iter2
-    A2Iter2 --> Verify2
+    A1Iter2 -->|编译通过| A2Iter2[第二波: 轨道A2 Tiling分支UT]
+    P2_1 -.-> Result2[穿刺结果]
+    P2_2 -.-> Result2
+    
+    A2Iter2 --> Verify2[汇合验证]
     B2 --> Verify2
+    
+    Result2 --> Iter3[迭代三: 整合穿刺结果]
+    Verify2 --> Iter3
     
     style Wave1 fill:#f0f9ff
     style Probe fill:#e1f5fe
-    style Result fill:#e1f5fe
+    style Wave2 fill:#f0f9ff
+    style Probe2 fill:#e1f5fe
 ```
 
 **迭代一并行穿刺**（⚠️ 强制并行：单次响应必须同时发起所有Task）：
@@ -161,14 +177,17 @@ graph TB
 | 迭代 | 目标 | 主线开发 | 穿刺任务 | A2 UT开发 | 轨道B 交付物 | 验收标准 |
 |------|------|---------|---------|----------|-------------|---------|
 | **迭代一** | 骨架+穿刺 | 单TilingKey骨架 | N个Task并行验证其他TilingKey | 核心路径用例 | L0标准用例 | 编译通过 + 穿刺报告 + UT通过 + ST基础通过 |
-| **迭代二** | 策略整合 | 整合穿刺结果→多TilingKey | - | Tiling分支覆盖 | 多shape用例 | 编译通过 + UT分支覆盖 + ST多shape通过 |
-| **迭代三** | 全量覆盖 | 全dtype + 边界处理 | - | 全覆盖用例 | 全dtype + 边界 + 广播用例 | 编译通过 + UT无回归 + ST全量通过 |
+| **迭代二** | 策略整合+穿刺 | 整合迭代一穿刺结果→多TilingKey | M个Task并行验证迭代三任务 | Tiling分支覆盖 | 多shape用例 | 编译通过 + 穿刺报告 + UT分支覆盖 + ST多shape通过 |
+| **迭代三** | 全量覆盖 | 整合迭代二穿刺结果→全功能 | - | 全覆盖用例 | 全dtype + 边界 + 广播用例 | 编译通过 + UT无回归 + ST全量通过 |
 
-**迭代一执行时序**：
-1. **第一波并行启动**：主线（A1） + 穿刺 + 轨道B（ST用例）
-2. **等待主线编译通过**
-3. **第二波启动**：轨道A2（UT开发）
-4. **汇合验证**：等待 UT + ST 均完成后执行
+**迭代执行时序**（迭代一/迭代二通用模式）：
+
+| 阶段 | 迭代一 | 迭代二 |
+|------|--------|--------|
+| **第一波并行启动** | 主线（单TilingKey骨架） + 穿刺（验证其他TilingKey） + 轨道B（L0用例） | 主线（多TilingKey整合） + 穿刺（验证迭代三任务） + 轨道B（多shape用例） |
+| **第二波启动** | 轨道A2（核心路径UT）- 等待主线编译通过 | 轨道A2（Tiling分支UT）- 等待主线编译通过 |
+| **汇合验证** | UT + ST 均完成后执行 | UT + ST 均完成后执行 |
+| **穿刺结果用途** | 为迭代二提供实现参考 | 为迭代三提供实现参考 |
 
 </details>
 
@@ -283,9 +302,11 @@ graph TB
 - 自定义算子包编译通过
 - Kernel二进制成功生成
 
-### 模式二：并行穿刺（迭代一并行验证迭代二内容）
+### 模式二：并行穿刺（迭代一验证迭代二，迭代二验证迭代三）
 
-**核心思想**：迭代一开发单TilingKey骨架时，**同时**启动多个subagent用Kernel直调工程验证其他TilingKey分支
+**核心思想**：每个迭代开发主线时，**同时**启动多个subagent用Kernel直调工程验证下一迭代的内容
+- 迭代一：主线开发单TilingKey骨架，穿刺验证其他TilingKey分支（为迭代二做准备）
+- 迭代二：主线整合多TilingKey，穿刺验证迭代三任务（为迭代三做准备）
 
 **Skill**： [ascendc-kernel-launch](../../../../skills/ascendc-kernel-launch/SKILL.md)
 
@@ -311,7 +332,8 @@ ops/{operator_name}/probe/
 **执行步骤**：
 
 1. **读取迭代计划**（主Agent执行）：
-   - 读取 `ITERATION_PLAN.md` 的「迭代一穿刺列表」
+   - 迭代一：读取 `ITERATION_PLAN.md` 的「迭代一穿刺列表」
+   - 迭代二：读取 `ITERATION_PLAN.md` 的「迭代二穿刺列表」（如存在）或根据迭代三任务自动生成
    - **直接复制参数**（TilingKey、Dtype、Buffer Mode），无需理解技术含义
    - **禁止主Agent自行判断或修改参数**
 
@@ -330,11 +352,15 @@ ops/{operator_name}/probe/
    - 如穿刺分支 <2 个，至少发起 2 个Task（主线 + 穿刺）
 
 **穿刺结果分类**：
-| 状态 | 含义 | 迭代二处理 |
-|------|------|----------|
+| 状态 | 含义 | 下一迭代处理 |
+|------|------|------------|
 | ✅ 成功 | 编译+测试通过 | 直接复用代码 |
 | ⚠️ 部分成功 | 编译通过，边界case需调整 | 参考实现逻辑 |
 | ❌ 失败 | 实现方案有问题 | 重新设计该分支 |
+
+**说明**：
+- 迭代一穿刺结果 → 迭代二整合
+- 迭代二穿刺结果 → 迭代三整合
 
 **穿刺恢复机制**：
 
@@ -344,12 +370,66 @@ ops/{operator_name}/probe/
 3. 对未完成的任务：使用 `ITERATION_PLAN.md` 中的参数重新启动
 4. 已完成的穿刺：跳过，复用结果
 
-**主 Agent 验证项**（进入迭代二前必须确认）：
+**主 Agent 验证项**（进入下一迭代前必须确认）：
 - [ ] 主线编译日志存在且无错误
 - [ ] 主线 Kernel 二进制文件已生成
 - [ ] 穿刺汇总报告已生成
 - [ ] **每个穿刺 RESULT.md 确认 NPU 验证通过**（状态=成功或部分成功）
-- [ ] 穿刺成功率 ≥ 50%（否则需评估风险）
+- [ ] 穿刺成功率 = 100%（否则阻塞下一迭代）
+
+**迭代二特别说明**：
+- 穿刺任务来源：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
+- 穿刺目录：`ops/{operator_name}/probe_iter2/`（与迭代一穿刺目录分离）
+- 穿刺结果汇总：生成 `ops/{operator_name}/probe_iter2/PROBE_SUMMARY.md`
+
+---
+
+## 迭代二并行穿刺（迭代二专用，⚠️ 强制并行）
+
+**⚠️ 核心约束**：迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
+
+**📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
+
+**穿刺目录结构**（与迭代一穿刺分离）：
+```
+ops/{operator_name}/probe_iter2/
+├── task_1/
+│   ├── task_1.asc
+│   ├── ...
+│   └── RESULT.md
+├── task_2/
+└── PROBE_SUMMARY.md                  # 汇总报告（主Agent生成）
+```
+
+**执行步骤**：
+
+1. **读取迭代计划**（主Agent执行）：
+   - 读取 `ITERATION_PLAN.md` 的「迭代三详细计划」
+   - 提取相关任务参数
+   - **直接复制参数**，无需理解技术含义
+
+2. **并行启动**（**⚠️ 强制：单次响应同时发起所有Task**）：
+   - **必须**：迭代二主线Task + 所有穿刺Task 在同一响应中发起
+   - **验收**：编译通过 + 精度验证通过
+
+3. **穿刺结果汇总**（主Agent执行）：
+   - 收集各 `probe_iter2/*/RESULT.md`
+   - 生成 `probe_iter2/PROBE_SUMMARY.md`
+
+**穿刺恢复机制**：
+
+每个穿刺任务独立恢复：
+1. 读取 `ITERATION_PLAN.md` 获取迭代三任务参数
+2. 读取 `probe_iter2/PROBE_SUMMARY.md` 判断已完成状态
+3. 对未完成的任务：使用 `ITERATION_PLAN.md` 中的参数重新启动
+4. 已完成的穿刺：跳过，复用结果
+
+**主 Agent 验证项**（进入迭代三前必须确认）：
+- [ ] 迭代二主线编译日志存在且无错误
+- [ ] 迭代二主线 Kernel 二进制文件已生成
+- [ ] 迭代二穿刺汇总报告已生成
+- [ ] **每个穿刺 RESULT.md 确认 NPU 验证通过**（状态=成功或部分成功）
+- [ ] 穿刺成功率 = 100%（否则阻塞迭代三）
 
 ---
 

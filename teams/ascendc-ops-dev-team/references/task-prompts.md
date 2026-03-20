@@ -14,7 +14,8 @@
 | 2-迭代一-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-轨道B | `ascendc-ops-tester` | 读取日志继续 |
-| 2-迭代二-代码整合 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-轨道A1主线 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe_iter2/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-轨道B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
@@ -308,6 +309,107 @@ Task 4 (穿刺3):
   "description": "穿刺验证 TilingKey=3",
   "subagent_type": "general", 
   "prompt": "... TilingKey: 3, Dtype: float32, Buffer Mode: Double ..."  // 直接复制自 ITERATION_PLAN.md
+}
+```
+
+## 轨道A1穿刺任务（迭代二专用，⚠️ 强制并行）
+
+**⚠️ 核心约束**：迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
+
+**📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
+
+```
+Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
+
+{
+  "description": "迭代二穿刺验证 {任务名称}",
+  "subagent_type": "general",
+  "prompt": "
+执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch skill）。
+
+【任务信息】
+- 任务名称: {task_name}
+- TilingKey: {tiling_key}
+- Dtype: {dtype}
+- Buffer Mode: {buffer_mode}
+- 算子名称: {operator_name}
+
+【输入】
+- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- 迭代二主线代码：ops/{operator_name}/op_kernel/（已编译通过）
+- Kernel 直调 Skill：ascendc-kernel-launch
+
+【输出目录】
+ops/{operator_name}/probe_iter2/{task_name}/
+├── {task_name}.asc        # Ascend C 算子实现 + Host 调用代码
+├── data_utils.h           # 数据读写工具
+├── CMakeLists.txt
+├── build/
+├── input/
+├── output/
+├── scripts/
+│   ├── gen_data.py
+│   └── verify_result.py
+└── RESULT.md              # 穿刺结果报告
+
+【实现要求】
+1. 使用 ascendc-kernel-launch skill 创建完整 Kernel 直调工程
+2. 实现核心计算逻辑
+3. 生成测试数据并验证结果
+
+【验收标准】
+1. 编译通过
+2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+
+⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
+
+【RESULT.md 格式】
+## NPU 验证结果
+
+**状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
+
+**验证摘要**:
+- 编译: 通过 / 失败
+- NPU 运行: 通过 / 失败
+- 结果比对: 通过 / 失败
+- 测试用例数: X/Y 通过
+
+## 关键发现
+- （实现要点、问题、建议）
+
+## 复用建议
+- （整合时可复用的代码片段/逻辑）
+  "
+}
+```
+
+**⚠️ 并行调用示例**：从 ITERATION_PLAN.md 读取迭代三任务后同时发起
+
+```
+# 步骤1：读取 ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+# 步骤2：提取「迭代三详细计划」中的相关任务参数
+# 步骤3：同一次响应发起所有 Task
+
+Task 1 (迭代二主线):
+{
+  "description": "迭代二代码整合",
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "... (迭代二整合任务) ..."
+}
+
+Task 2 (穿刺1):
+{
+  "description": "迭代二穿刺验证 任务A",
+  "subagent_type": "general",
+  "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
+}
+
+Task 3 (穿刺2):
+{
+  "description": "迭代二穿刺验证 任务B",
+  "subagent_type": "general",
+  "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
 }
 ```
 
