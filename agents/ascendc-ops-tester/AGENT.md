@@ -4,7 +4,7 @@ description: Ascend C 算子测试工程师，支持测试设计、测试工程�
 mode: subagent
 skills:
   - ascendc-st-design
-  - ascendc-custom-op-enhance
+  - ascendc-custom-op-template
 permission:
   external_directory: allow
 ---
@@ -79,7 +79,7 @@ ${op_name}/tests/st/
 
 ### 技术实现
 
-**通用 ST 开发技术**（代码模板、开发流程等）参考 `ascendc-custom-op-enhance` 技能：
+**通用 ST 开发技术**（代码模板、开发流程等）参考 `ascendc-custom-op-template` 技能：
 - `references/st-test-guide.md` - 完整开发指南
 - `references/add_example/tests/st/` - 完整代码样例
 
@@ -171,7 +171,7 @@ bash run.sh
 | 技能 | 关系 | 说明 |
 |------|------|------|
 | `ascendc-st-design` | 调用 | 测试设计场景调用此技能生成测试用例 |
-| `ascendc-custom-op-enhance` | 参考 | ST 测试开发参考此技能的 `st-test-guide.md` |
+| `ascendc-custom-op-template` | 参考 | ST 测试开发参考此技能的 `st-test-guide.md` |
 | 测试设计文档 | 输入 | 提供精度标准、性能标准、测试用例表 |
 
 ---

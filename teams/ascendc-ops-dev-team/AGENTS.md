@@ -3,7 +3,7 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
-  - ascendc-kernel-launch
+  - ascendc-kernel-launch-template
 permission:
   external_directory: allow
 ---
@@ -290,10 +290,6 @@ graph TB
 
 **进入条件**：CP2 用户确认通过
 
-**开发模式选择**（由 CP2 确定结果决定）：
-
-### 模式一：串行开发（标准）
-
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a1代码开发)
 
 **流程**：单TilingKey → 多TilingKey → 全覆盖（迭代一/二/三）
@@ -301,86 +297,6 @@ graph TB
 **验收标准**：
 - 自定义算子包编译通过
 - Kernel二进制成功生成
-
-### 模式二：并行穿刺（迭代一验证迭代二，迭代二验证迭代三）
-
-**核心思想**：每个迭代开发主线时，**同时**启动多个subagent用Kernel直调工程验证下一迭代的内容
-- 迭代一：主线开发单TilingKey骨架，穿刺验证其他TilingKey分支（为迭代二做准备）
-- 迭代二：主线整合多TilingKey，穿刺验证迭代三任务（为迭代三做准备）
-
-**Skill**： [ascendc-kernel-launch](../../../../skills/ascendc-kernel-launch/SKILL.md)
-
-**穿刺目录结构**（每个subagent完全独立）：
-```
-ops/{operator_name}/probe/
-├── tilingkey_0/                       # 完整独立的 Kernel 直调工程
-│   ├── tilingkey_0.asc                # Ascend C 算子实现 + Host 调用代码
-│   ├── data_utils.h                   # 数据读写工具
-│   ├── CMakeLists.txt
-│   ├── build/
-│   ├── input/
-│   ├── output/
-│   ├── scripts/
-│   │   ├── gen_data.py
-│   │   └── verify_result.py
-│   └── RESULT.md
-├── tilingkey_1/
-├── tilingkey_n/
-└── PROBE_SUMMARY.md                   # 汇总报告（主Agent生成）
-```
-
-**执行步骤**：
-
-1. **读取迭代计划**（主Agent执行）：
-   - 迭代一：读取 `ITERATION_PLAN.md` 的「迭代一穿刺列表」
-   - 迭代二：读取 `ITERATION_PLAN.md` 的「迭代二穿刺列表」（如存在）或根据迭代三任务自动生成
-   - **直接复制参数**（TilingKey、Dtype、Buffer Mode），无需理解技术含义
-   - **禁止主Agent自行判断或修改参数**
-
-2. **并行启动**（**⚠️ 强制：单次响应同时发起所有Task**）：
-
-    **必须**：主线Task + 所有穿刺Task 在同一响应中发起
-   
-   **验收**：编译通过 + 精度验证通过
-
-3. **穿刺结果汇总**（主Agent执行）：
-   - 收集各 `tilingkey_*/RESULT.md`
-   - 生成 `PROBE_SUMMARY.md`
-   
-4. **并行启动验证**（主Agent自检）：
-   - 确认本次响应中已同时发起 ≥3 个Task（主线 + 2个以上穿刺）
-   - 如穿刺分支 <2 个，至少发起 2 个Task（主线 + 穿刺）
-
-**穿刺结果分类**：
-| 状态 | 含义 | 下一迭代处理 |
-|------|------|------------|
-| ✅ 成功 | 编译+测试通过 | 直接复用代码 |
-| ⚠️ 部分成功 | 编译通过，边界case需调整 | 参考实现逻辑 |
-| ❌ 失败 | 实现方案有问题 | 重新设计该分支 |
-
-**说明**：
-- 迭代一穿刺结果 → 迭代二整合
-- 迭代二穿刺结果 → 迭代三整合
-
-**穿刺恢复机制**：
-
-每个穿刺任务独立恢复：
-1. 读取 `ITERATION_PLAN.md` 获取穿刺任务参数
-2. 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
-3. 对未完成的任务：使用 `ITERATION_PLAN.md` 中的参数重新启动
-4. 已完成的穿刺：跳过，复用结果
-
-**主 Agent 验证项**（进入下一迭代前必须确认）：
-- [ ] 主线编译日志存在且无错误
-- [ ] 主线 Kernel 二进制文件已生成
-- [ ] 穿刺汇总报告已生成
-- [ ] **每个穿刺 RESULT.md 确认 NPU 验证通过**（状态=成功或部分成功）
-- [ ] 穿刺成功率 = 100%（否则阻塞下一迭代）
-
-**迭代二特别说明**：
-- 穿刺任务来源：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
-- 穿刺目录：`ops/{operator_name}/probe/`（与迭代一穿刺共用，子目录命名区分）
-- 穿刺结果汇总：更新 `ops/{operator_name}/probe/PROBE_SUMMARY.md`
 
 ---
 
@@ -390,18 +306,7 @@ ops/{operator_name}/probe/
 
 **📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
 
-**穿刺目录结构**（与迭代一穿刺共用 probe/ 目录）：
-```
-ops/{operator_name}/probe/
-├── tilingkey_0/                      # 迭代一穿刺
-├── tilingkey_1/
-├── iter2_task_1/                     # 迭代二穿刺
-│   ├── iter2_task_1.asc
-│   ├── ...
-│   └── RESULT.md
-├── iter2_task_2/
-└── PROBE_SUMMARY.md                  # 汇总报告（主Agent生成/更新）
-```
+**输出位置**：`ops/{operator_name}/probe/iter2_{task_name}/`（与迭代一穿刺共用 probe/ 目录）
 
 **执行步骤**：
 
@@ -593,5 +498,5 @@ ops/{operator_name}/probe/
 | **Task调用参数** | [references/task-prompts.md](references/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
 | **数据流说明** | [references/data-flow.md](references/data-flow.md) | 各阶段输入输出文件说明 |
 | **错误处理指南** | [references/error-handling.md](references/error-handling.md) | 各阶段错误类型、回退策略 |
-| **Kernel直调Skill** | `ascendc-kernel-launch` | Kernel直调工程模板，用于并行穿刺验证 |
+| **Kernel直调Skill** | `ascendc-kernel-launch-template` | Kernel直调工程模板，用于并行穿刺验证 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |

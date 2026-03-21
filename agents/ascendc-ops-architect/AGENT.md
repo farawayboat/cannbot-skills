@@ -6,7 +6,7 @@ skills:
   - ascendc-npu-arch
   - ascendc-env-check
   - ascendc-tiling-design
-  - ascendc-custom-op-enhance
+  - ascendc-custom-op-template
 permission:
   external_directory: allow
 ---
@@ -154,7 +154,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 #### 5. ACLNN API 接口定义
 
-**接口规范**：参考 `ascendc-custom-op-enhance` 技能的 `references/aclnn-programming-paradigm.template`
+**接口规范**：参考 `ascendc-custom-op-template` 技能的 `references/aclnn-programming-paradigm.template`
 
 **两段式接口模板**：
 ```cpp
@@ -268,7 +268,7 @@ aclnnStatus aclnnXxx(
 
 #### 参考资源
 
-查阅 `ascendc-custom-op-enhance` 技能的以下资源：
+查阅 `ascendc-custom-op-template` 技能的以下资源：
 - **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
 - **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
 - **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
@@ -377,7 +377,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 
 #### 参考样例
 
-查阅 `ascendc-custom-op-enhance` 技能的 **add_example** 示例，获取完整实现参考
+查阅 `ascendc-custom-op-template` 技能的 **add_example** 示例，获取完整实现参考
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型

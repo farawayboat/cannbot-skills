@@ -1,13 +1,8 @@
 ---
-name: ascendc-kernel-launch
+name: ascendc-kernel-launch-template
 description: |
-  创建 Ascend C Kernel 直调工程。当用户需要：
-  - 创建新的 Kernel 直调项目
-  - 开发 Ascend C 算子的 host 调用代码
-  - 设置算子的测试和验证流程
-  - 理解 Kernel 直调工程的目录结构
-  
-  即使用户没有明确说"Kernel 直调"或"Ascend C"，只要提到创建算子工程、编写 host 调用代码、设置测试流程等，也应该使用此 skill。
+  Kernel直调工程模板。提供工程结构、代码模板和最佳实践参考。
+  触发条件：用户明确提及"Kernel直调工程模板"、"Kernel直调工程样例"或者直接使用本skill名称
 ---
 
 # Ascend C Kernel 直调工程 Skill
@@ -154,8 +149,11 @@ int32_t main(int32_t argc, char *argv[]);
 ### 第四步：编译和运行
 
 ```bash
-# 1. 配置环境变量
-source /usr/local/Ascend/cann/set_env.sh
+# 1. 配置环境变量（根据实际安装路径调整）
+# 常见安装位置：
+#   - root 安装：/usr/local/Ascend/cann/set_env.sh
+#   - 用户安装：$HOME/Ascend/cann/set_env.sh
+source ${ASCEND_HOME_PATH}/set_env.sh
 
 # 2. 编译工程
 mkdir -p build && cd build
@@ -270,77 +268,17 @@ struct TilingData {
 };
 ```
 
-## 常见问题
-
-### Q1: 如何选择 NPU 架构参数？
-
-根据目标硬件选择：
-- **Atlas A2 系列**：`dav-2201`
-- **Atlas A3 系列**：`dav-3510`
-
-在 CMakeLists.txt 中配置：
-```cmake
-target_compile_options(<operator_name> PRIVATE
-    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
-)
-```
-
-### Q2: 如何确定使用的 Core 数量？
-
-- 通常使用 8 个 Core（`numBlocks = 8`）
-- 确保总数据量可以被 Core 数量整除
-- 每个 Core 处理的数据量 = 总数据量 / numBlocks
-
-### Q3: 如何调试算子？
-
-1. **使用打印日志**（仅 host 端）：
-```cpp
-std::cout << "Debug info: " << value << std::endl;
-```
-
-2. **检查中间结果**：
-   - 在 gen_data.py 中保存中间结果
-   - 分步骤验证计算正确性
-
-3. **使用 aclrtSynchronizeStream** 确保操作完成后再检查结果
-
-### Q4: 如何处理不同数据类型？
-
-修改模板参数和数据类型：
-
-```cpp
-// half 类型
-AscendC::GlobalTensor<half> xGm;
-AscendC::LocalTensor<half> xLocal;
-
-// int32 类型
-AscendC::GlobalTensor<int32_t> xGm;
-AscendC::LocalTensor<int32_t> xLocal;
-```
-
-在 Python 脚本中对应修改：
-```python
-# half 类型
-input_x = np.random.uniform(1, 100, shape).astype(np.float16)
-
-# int32 类型
-input_x = np.random.randint(1, 100, shape).astype(np.int32)
-```
-
 ## 参考资源
 
-- [Ascend C 编程指南](references/ascendc_programming_guide.md)
 - [Kernel 直调详细说明](references/kernel_launch_details.md)
 - [常见算子模板](templates/)
-- [官方示例代码](https://gitee.com/ascend/samples)
+- [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples) - 官方样例仓库，包含直调、调试、特性、类库、最佳实践等
 
 ## 辅助脚本
 
-本 Skill 提供以下辅助脚本（见 `scripts/` 目录）：
+本 Skill 提供辅助脚本（见 `scripts/` 目录）：
 
 - `init_project.py`：初始化 Kernel 直调工程
-- `validate_project.py`：验证工程结构和配置
-- `run_test.py`：自动化测试流程
 
 使用方法：
 ```bash

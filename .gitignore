@@ -1,6 +1,5 @@
-.logs/*
-*build*/
-*build*
+.logs/
+**/build/
 
 # Workspace directories (generated during development)
 skills/*-workspace/

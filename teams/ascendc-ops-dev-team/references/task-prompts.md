@@ -200,7 +200,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "description": "穿刺验证 {TilingKey}",
   "subagent_type": "general",
   "prompt": "
-执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch skill）。
+执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch-template skill）。
 
 【任务信息】
 - TilingKey: {tiling_key}
@@ -211,23 +211,13 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
-- Kernel 直调 Skill：ascendc-kernel-launch
+- Kernel 直调 Skill：ascendc-kernel-launch-template
 
-【输出目录】
-ops/{operator_name}/probe/{task_name}/
-├── {task_name}.asc        # Ascend C 算子实现 + Host 调用代码
-├── data_utils.h           # 数据读写工具
-├── CMakeLists.txt
-├── build/
-├── input/
-├── output/
-├── scripts/
-│   ├── gen_data.py
-│   └── verify_result.py
-└── RESULT.md              # 穿刺结果报告
+【输出目录】ops/{operator_name}/probe/{task_name}/
+（工程结构由 ascendc-kernel-launch-template skill 生成）
 
 【实现要求】
-1. 使用 ascendc-kernel-launch skill 创建完整 Kernel 直调工程
+1. 使用 ascendc-kernel-launch-template skill 创建完整 Kernel 直调工程
 2. 实现核心计算逻辑（可简化边界处理）
 3. 生成测试数据并验证结果
 
@@ -268,7 +258,7 @@ Task 1 (主线):
 {
   "description": "主线开发 TilingKey=0",
   "subagent_type": "ascendc-ops-developer",
-  "prompt": "... (主线开发任务，不使用 ascendc-kernel-launch) ..."
+  "prompt": "... (主线开发任务，不使用 ascendc-kernel-launch-template) ..."
 }
 
 Task 2 (穿刺1):
@@ -306,7 +296,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "description": "迭代二穿刺验证 {任务名称}",
   "subagent_type": "general",
   "prompt": "
-执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch skill）。
+执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch-template skill）。
 
 【任务信息】
 - 任务名称: {task_name}
@@ -319,23 +309,13 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
 - 迭代二主线代码：ops/{operator_name}/op_kernel/（已编译通过）
-- Kernel 直调 Skill：ascendc-kernel-launch
+- Kernel 直调 Skill：ascendc-kernel-launch-template
 
-【输出目录】
-ops/{operator_name}/probe/{task_name}/
-├── {task_name}.asc        # Ascend C 算子实现 + Host 调用代码
-├── data_utils.h           # 数据读写工具
-├── CMakeLists.txt
-├── build/
-├── input/
-├── output/
-├── scripts/
-│   ├── gen_data.py
-│   └── verify_result.py
-└── RESULT.md              # 穿刺结果报告
+【输出目录】ops/{operator_name}/probe/{task_name}/
+（工程结构由 ascendc-kernel-launch-template skill 生成）
 
 【实现要求】
-1. 使用 ascendc-kernel-launch skill 创建完整 Kernel 直调工程
+1. 使用 ascendc-kernel-launch-template skill 创建完整 Kernel 直调工程
 2. 实现核心计算逻辑
 3. 生成测试数据并验证结果
 
