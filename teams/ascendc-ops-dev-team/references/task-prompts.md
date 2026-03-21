@@ -10,14 +10,17 @@
 | 1.2 需求分析 | `ascendc-ops-architect` | 读取日志继续 |
 | 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
-| 2-迭代一-轨道A1-主线 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代一-轨道A1-穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
-| 2-迭代一-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代一-轨道B | `ascendc-ops-tester` | 读取日志继续 |
-| 2-迭代二-轨道A1-主线 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-轨道A1-穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
-| 2-迭代二-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-轨道B | `ascendc-ops-tester` | 读取日志继续 |
+| 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
+| 2-迭代二-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-A2 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-B | `ascendc-ops-tester` | 读取日志继续 |
+| 2-迭代三-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代三-A2 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代三-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
 | 3.1 精度验收 | `ascendc-ops-tester` | 读取日志继续 |
@@ -155,7 +158,7 @@ scene: test-design
 }
 ```
 
-## 轨道A1-主线代码开发
+## A1-Main主线代码开发
 
 ```
 Task 调用参数：
@@ -179,7 +182,7 @@ Task 调用参数：
 }
 ```
 
-## 轨道A1-穿刺任务迭代一专用强制并行
+## A1-P穿刺任务迭代一专用强制并行
 
 > ⚠️ **强制并行** - 所有穿刺Task + 主线Task 必须在同一次响应中同时发起
 
@@ -275,7 +278,7 @@ Task 4 (穿刺3):
 }
 ```
 
-## 轨道A1-穿刺任务迭代二专用强制并行
+## A1-P穿刺任务迭代二专用强制并行
 
 > ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
 
@@ -366,7 +369,7 @@ Task 3 (穿刺2):
 }
 ```
 
-## 轨道A2-UT开发
+## A2-UT开发
 
 ```
 Task 调用参数：
@@ -391,7 +394,7 @@ Task 调用参数：
 }
 ```
 
-## 轨道B-ST测试工程开发
+## B-ST测试工程开发
 
 ```
 Task 调用参数：

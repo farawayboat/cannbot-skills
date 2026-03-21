@@ -6,6 +6,8 @@
 
 ## 阶段表格
 
+**轨道代号**：A1-Main (主线代码) | A1-P (穿刺验证) | A2 (UT开发) | B (ST用例)
+
 | 大阶段 | 子阶段 | 轨道 | 主要任务 | 输入文件 | 输出文件 | 输出位置 |
 |--------|--------|------|----------|----------|----------|----------|
 | **第一阶段：设计** | 1.1 开发准备 | - | 创建开发日志 | 用户描述 | DEVELOPMENT_LOG.md | `ops/{operator_name}/docs/` |
@@ -14,8 +16,10 @@
 | | 1.4 测试设计 | - | 设计测试用例 | DETAILED_DESIGN.md | TEST_DESIGN.md | `ops/{operator_name}/docs/` |
 | | | | | | 测试用例.csv + 覆盖度报告 | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `ops/{operator_name}/` |
-| | Phase 1-3 | **轨道A** | 算子代码 + UT用例 | DETAILED_DESIGN.md + TEST_DESIGN.md | 算子代码 + UT测试代码 | `ops/{operator_name}/` |
-| | Phase 1-3 | **轨道B** | ST用例开发 | TEST_DESIGN.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
+| | Phase 1-3 | **A1-Main** | 主线代码开发 | DETAILED_DESIGN.md | 算子代码 | `ops/{operator_name}/` |
+| | Phase 1-2 | **A1-P** | 穿刺验证 | DETAILED_DESIGN.md | 穿刺工程 + RESULT.md | `ops/{operator_name}/probe/` |
+| | Phase 1-3 | **A2** | UT用例开发 | TEST_DESIGN.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
+| | Phase 1-3 | **B** | ST用例开发 | TEST_DESIGN.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}_integration_report.md | `ops/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}_acceptance_report.md | `ops/{operator_name}/tests/reports/` |
 | **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | final_precision_report.md | `ops/{operator_name}/docs/` |

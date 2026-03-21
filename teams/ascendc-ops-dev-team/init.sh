@@ -71,7 +71,7 @@ if [ -d "$SOURCE_SKILLS_DIR" ]; then
     for skill_dir in "$SOURCE_SKILLS_DIR"/*; do
         if [ -d "$skill_dir" ]; then
             skill_name=$(basename "$skill_dir")
-            if [[ "$skill_name" == ascendc-kernel-* ]]; then
+            if [[ "$skill_name" == "ascendc-kernel-develop-workflow" ]]; then
                 echo "  Skipping $skill_name (excluded)"
                 continue
             fi

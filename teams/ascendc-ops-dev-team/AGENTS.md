@@ -92,15 +92,24 @@ graph TB
 <details>
 <summary>📊 阶段二：开发阶段（迭代式开发，穿刺验证下一迭代）</summary>
 
+**轨道代号说明**：
+
+| 代号 | 含义 | Subagent |
+|------|------|----------|
+| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` |
+| **A1-P** | 穿刺验证（Kernel直调） | `general` |
+| **A2** | UT开发 | `ascendc-ops-developer` |
+| **B** | ST用例开发 | `ascendc-ops-tester` |
+
 **迭代总览**：
 
 | 迭代 | 目标 | 第一波（并行） | 第二波（串行） |
 |------|------|---------------|-------------------------------|
-| **迭代一** | 骨架搭建 | A1主线+穿刺+B用例 | A2核心路径UT |
-| **迭代二** | 策略整合 | A1主线+穿刺+B用例 | A2 Tiling分支UT |
-| **迭代三** | 全量覆盖 | A1主线+B用例 | A2全覆盖UT |
+| **迭代一** | 骨架搭建 | A1-Main + A1-P + B | A2：核心路径UT |
+| **迭代二** | 策略整合 | A1-Main + A1-P + B | A2：Tiling分支UT |
+| **迭代三** | 全量覆盖 | A1-Main + B | A2：全覆盖UT |
 
-**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波UT启动 → 汇合验证
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
 
 </details>
 
@@ -208,176 +217,259 @@ graph TB
 
 ---
 
-# 阶段二：开发阶段（并行双轨道）
-
-## 轨道A1-代码开发
+# 阶段二：开发阶段
 
 **进入条件**：CP2 用户确认通过
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a1-主线代码开发)
+**轨道代号说明**：
+
+| 代号 | 含义 | Subagent | 进入条件 |
+|------|------|----------|----------|
+| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP2 确认 |
+| **A1-P** | 穿刺验证（Kernel直调） | `general` | CP2 确认 |
+| **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
+| **B** | ST用例开发 | `ascendc-ops-tester` | CP2 确认 |
+
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1-Main编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
 
 ---
 
-### 迭代一：骨架搭建 + 穿刺验证
+## 迭代一：骨架搭建
 
 **目标**：单TilingKey骨架 + 验证其他TilingKey分支
 
+### 第一波并行启动
+
 **📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代一穿刺列表」中提取
 
-**第一波并行启动**（⚠️ 强制：同一次响应同时发起）：
-- **主线**：单TilingKey骨架开发 [详细调用参数](references/task-prompts.md#轨道a1-主线代码开发)
-- **穿刺**：N个Task并行验证其他TilingKey（🚫 禁止串行启动：先主线后穿刺、逐个启动穿刺、只创建目录不启动Task均违规）[详细调用参数](references/task-prompts.md#轨道a1-穿刺任务迭代一专用强制并行)
-- **轨道B**：L0标准用例开发 [详细调用参数](references/task-prompts.md#轨道b-st测试工程开发)
+**⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
-**第二波串行启动**（等待主线编译通过后）：
-- **轨道A2**：核心路径UT
+**任务列表**：
 
-**主Agent验证项**：
-- [ ] 主线编译日志存在且无错误
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `general` | [链接](references/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
+| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+
+**🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
+
+### 第二波串行启动
+
+**触发条件**：A1-Main 编译通过
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：核心路径UT通过
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
-- [ ] 每个穿刺 `probe/iter1_*/RESULT.md` 确认NPU验证通过
+- [ ] 每个A1-P `probe/iter1_*/RESULT.md` 确认NPU验证通过
 - [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新
 
-**验收标准**：编译通过 + 穿刺报告 + UT通过 + ST基础通过
+### 主Agent验证项（第二波）
 
-**穿刺恢复机制**：
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B ST测试工程文件已生成
+- [ ] B Mock编译+CPU Golden自测通过
+- [ ] B L0标准用例（基础shape + 单dtype）已实现
+
+### 汇合验证
+
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+
+**⚠️ 汇合验证通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter1_integration_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入测试工程师验收
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：汇合验证是开发联调，侧重"代码能否跑通"，报告放 `tests/reports/`
+
+### 测试工程师验收
+
+**触发条件**：汇合验证通过（`iter1_integration_report.md` 状态 = ✅通过）
+
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+
+**⚠️ 验收通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter1_acceptance_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入迭代二
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
+
+### A1-P 恢复机制
+
 - 读取 `ITERATION_PLAN.md` 获取迭代一穿刺参数
 - 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
 - 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
 ---
 
-### 迭代二：策略整合 + 穿刺验证
+## 迭代二：策略整合
 
 **目标**：多TilingKey整合 + 验证迭代三难点任务
 
+### 第一波并行启动
+
 **📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取
 
-**第一波并行启动**（⚠️ 强制：同一次响应同时发起）：
-- **主线**：整合迭代一穿刺结果 → 多TilingKey实现 [详细调用参数](references/task-prompts.md#迭代二-代码整合)
-- **穿刺**：M个Task并行验证迭代三任务（🚫 禁止串行启动：逐个启动穿刺、只创建目录不启动Task均违规）[详细调用参数](references/task-prompts.md#轨道a1-穿刺任务迭代二专用强制并行)
-- **轨道B**：多shape用例开发 [详细调用参数](references/task-prompts.md#轨道b-st测试工程开发)
+**⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
-**第二波串行启动**（等待主线编译通过后）：
-- **轨道A2**：Tiling分支UT覆盖
+**任务列表**：
 
-**主Agent验证项**：
-- [ ] 主线编译日志存在且无错误
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#迭代二代码整合) |
+| **A1-P** | M个Task并行验证迭代三任务 | `general` | [链接](references/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
+| **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+
+**🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
+
+### 第二波串行启动
+
+**触发条件**：A1-Main 编译通过
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：Tiling分支UT覆盖达标
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
-- [ ] 每个穿刺 `probe/iter2_*/RESULT.md` 确认NPU验证通过
+- [ ] 每个A1-P `probe/iter2_*/RESULT.md` 确认NPU验证通过
 - [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新
 - [ ] 穿刺成功率 = 100%（否则阻塞迭代三）
 
-**验收标准**：编译通过 + 穿刺报告 + UT分支覆盖 + ST多shape通过
+### 主Agent验证项（第二波）
 
-**穿刺恢复机制**：
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B 多shape用例已添加
+- [ ] B Mock编译+CPU Golden自测通过
+
+### 汇合验证
+
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+
+**⚠️ 汇合验证通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter2_integration_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入测试工程师验收
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：汇合验证是开发联调，侧重"代码能否跑通"，报告放 `tests/reports/`
+
+### 测试工程师验收
+
+**触发条件**：汇合验证通过（`iter2_integration_report.md` 状态 = ✅通过）
+
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+
+**⚠️ 验收通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter2_acceptance_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入迭代三
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
+
+### A1-P 恢复机制
+
 - 读取 `ITERATION_PLAN.md` 获取迭代三任务参数
 - 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
 - 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
 ---
 
-### 迭代三：全量覆盖
+## 迭代三：全量覆盖
 
 **目标**：整合迭代二穿刺结果 → 全功能实现
 
-**第一波并行启动**：
-- **主线**：全功能实现 [详细调用参数](references/task-prompts.md#轨道a1-主线代码开发)
-- **穿刺**：无
-- **轨道B**：全dtype + 边界 + 广播用例开发 [详细调用参数](references/task-prompts.md#轨道b-st测试工程开发)
+### 第一波并行启动
 
-**第二波串行启动**（等待主线编译通过后）：
-- **轨道A2**：全覆盖UT
+**⚠️ 强制要求**：A1-Main + B 必须在同一次响应中同时发起
 
-**主Agent验证项**：
-- [ ] 主线编译日志存在且无错误
+**任务列表**：
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
+| **A1-P** | - | - | - |
+| **B** | 全dtype + 边界 + 广播用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+
+### 第二波串行启动
+
+**触发条件**：A1-Main 编译通过
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | 全覆盖UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：UT全覆盖且无回归
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
 
-**验收标准**：编译通过 + UT无回归 + ST全量通过
+### 主Agent验证项（第二波）
 
----
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B 全dtype + 边界 + 广播用例已添加
+- [ ] B Mock编译+CPU Golden自测通过（全量）
 
-## 轨道A2-UT开发
+### 汇合验证
 
-**进入条件**：轨道A1 完成（编译通过）
-
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a2-ut开发)
-
-**每个迭代验收标准**：
-- 迭代一：核心路径UT通过
-- 迭代二：Tiling分支UT覆盖达标
-- 迭代三：UT全覆盖且无回归
-
-**主 Agent 验证项**（进入汇合验证前必须确认）：
-- [ ] UT 测试报告存在
-- [ ] UT 测试结果为通过
-
----
-
-## 轨道B-ST用例开发
-
-**进入条件**：CP2 用户确认通过
-
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#轨道b-st测试工程开发)
-
-**每个迭代交付物**：
-- 迭代一：L0标准用例（基础shape + 单dtype）
-- 迭代二：多shape用例（单dtype下验证多TilingKey）
-- 迭代三：全dtype + 边界 + 广播用例
-
-**主 Agent 验证项**（进入汇合验证前必须确认）：
-
-**迭代一**：
-- [ ] ST测试工程文件已生成（test_aclnn_xxx.cpp, CMakeLists.txt, run.sh）
-- [ ] Mock编译+CPU Golden自测通过
-- [ ] L0标准用例（基础shape + 单dtype）已实现
-
-**迭代二**：
-- [ ] 多shape用例已添加（单dtype下验证多TilingKey）
-- [ ] Mock编译+CPU Golden自测通过
-
-**迭代三**：
-- [ ] 全dtype + 边界 + 广播用例已添加
-- [ ] Mock编译+CPU Golden自测通过（全量）
-
----
-
-## 汇合验证
-
-**触发条件**（主 Agent 必须确认三者均满足）：
-- 轨道A1：编译通过 ✓ + 二进制生成 ✓
-- 轨道A2：UT 测试通过 ✓
-- 轨道B：迭代N用例开发完成 ✓
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**⚠️ 汇合验证通过判定**（主 Agent 必须执行，禁止跳过）：
-1. 读取 `ops/{operator_name}/tests/reports/iter{N}_integration_report.md`
+**⚠️ 汇合验证通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter3_integration_report.md`
 2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`
-4. 确认 ST 通过率 = 100%
-5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
    - **禁止**进入测试工程师验收
    - 列出失败用例，等待用户决定修复方案
 
 **说明**：汇合验证是开发联调，侧重"代码能否跑通"，报告放 `tests/reports/`
 
----
+### 测试工程师验收
 
-## 测试工程师验收
-
-**触发条件**：汇合验证通过（`iter{N}_integration_report.md` 状态 = ✅通过）
+**触发条件**：汇合验证通过（`iter3_integration_report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**⚠️ 迭代验收通过判定**（主 Agent 必须执行，禁止跳过）：
-1. 读取 `ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md`
+**⚠️ 验收通过判定**：
+1. 读取 `ops/{operator_name}/tests/reports/iter3_acceptance_report.md`
 2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`
-4. 确认 ST 通过率 = 100%
-5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **迭代一/二**：禁止进入下一迭代
-   - **迭代三**：禁止进入阶段三验收
+3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
+4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入阶段三验收
    - 列出失败用例，等待用户决定修复方案
 
 **说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
