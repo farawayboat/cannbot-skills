@@ -116,7 +116,7 @@ scene: design
 
 2. 迭代执行计划必须包含：
    - 迭代一穿刺列表（主线 + 穿刺任务）
-     - 每个任务必须包含：TilingKey、Dtype、Buffer Mode
+      - 每个任务必须包含：TilingKey、Dtype、Memory Strategy
      - 穿刺任务数 ≥ 2个
    - 迭代二整合目标
    - **迭代二穿刺列表（迭代三任务）**
@@ -193,52 +193,36 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 {
   "description": "穿刺验证 {TilingKey}",
-  "subagent_type": "general",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch-template skill）。
+穿刺验证
+
+执行 Kernel 直调穿刺验证任务。
 
 【任务信息】
+- Task Name: {task_name}
 - TilingKey: {tiling_key}
 - Dtype: {dtype}
-- Buffer Mode: {buffer_mode}
+- Memory Strategy: {memory_strategy}
 - 算子名称: {operator_name}
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
-- Kernel 直调 Skill：ascendc-kernel-launch-template
+- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
 
 【输出目录】ops/{operator_name}/probe/{task_name}/
-（工程结构由 ascendc-kernel-launch-template skill 生成）
-
-【实现要求】
-1. 使用 ascendc-kernel-launch-template skill 创建完整 Kernel 直调工程
-2. 实现核心计算逻辑（可简化边界处理）
-3. 生成测试数据并验证结果
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+3. 生成 RESULT.md，包含以下内容：
+   - **状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
+   - **验证摘要**: 编译/NPU运行/结果比对 结果
+   - **关键发现**: 实现要点、遇到的问题
 
 ⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
-
-【RESULT.md 格式】
-## NPU 验证结果
-
-**状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
-
-**验证摘要**:
-- 编译: 通过 / 失败
-- NPU 运行: 通过 / 失败
-- 结果比对: 通过 / 失败
-- 测试用例数: X/Y 通过
-
-## 关键发现
-- （实现要点、问题、建议）
-
-## 复用建议
-- （整合时可复用的代码片段/逻辑）
-  "
+"
 }
 ```
 
@@ -259,22 +243,22 @@ Task 1 (主线):
 Task 2 (穿刺1):
 {
   "description": "穿刺验证 TilingKey=1",
-  "subagent_type": "general",
-  "prompt": "... TilingKey: 1, Dtype: float16, Buffer Mode: Single ..."  // 直接复制自 ITERATION_PLAN.md
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "... TilingKey: 1, Dtype: float16, Memory Strategy: 双缓冲 ..."  // 直接复制自 ITERATION_PLAN.md
 }
 
 Task 3 (穿刺2):
 {
   "description": "穿刺验证 TilingKey=2", 
-  "subagent_type": "general",
-  "prompt": "... TilingKey: 2, Dtype: float16, Buffer Mode: Double ..."  // 直接复制自 ITERATION_PLAN.md
+  "subagent_type": "ascendc-ops-developer",
+  "prompt": "... TilingKey: 2, Dtype: float16, Memory Strategy: 单缓冲 ..."  // 直接复制自 ITERATION_PLAN.md
 }
 
 Task 4 (穿刺3):
 {
   "description": "穿刺验证 TilingKey=3",
-  "subagent_type": "general", 
-  "prompt": "... TilingKey: 3, Dtype: float32, Buffer Mode: Double ..."  // 直接复制自 ITERATION_PLAN.md
+  "subagent_type": "ascendc-ops-developer", 
+  "prompt": "... TilingKey: 3, Dtype: float32, Memory Strategy: 流水线深度3 ..."  // 直接复制自 ITERATION_PLAN.md
 }
 ```
 
@@ -289,54 +273,37 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 {
   "description": "迭代二穿刺验证 {任务名称}",
-  "subagent_type": "general",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行 Kernel 直调穿刺验证任务（使用 ascendc-kernel-launch-template skill）。
+穿刺验证
+
+执行迭代二穿刺验证任务（验证迭代三任务）。
 
 【任务信息】
-- 任务名称: {task_name}
+- Task Name: {task_name}
 - TilingKey: {tiling_key}
 - Dtype: {dtype}
-- Buffer Mode: {buffer_mode}
+- Memory Strategy: {memory_strategy}
 - 算子名称: {operator_name}
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md（含精度要求定义）
 - 迭代二主线代码：ops/{operator_name}/op_kernel/（已编译通过）
-- Kernel 直调 Skill：ascendc-kernel-launch-template
+- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
 
 【输出目录】ops/{operator_name}/probe/{task_name}/
-（工程结构由 ascendc-kernel-launch-template skill 生成）
-
-【实现要求】
-1. 使用 ascendc-kernel-launch-template skill 创建完整 Kernel 直调工程
-2. 实现核心计算逻辑
-3. 生成测试数据并验证结果
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
+3. 生成 RESULT.md，包含以下内容：
+   - **状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
+   - **验证摘要**: 编译/NPU运行/结果比对 结果
+   - **关键发现**: 实现要点、遇到的问题
 
 ⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
-
-【RESULT.md 格式】
-## NPU 验证结果
-
-**状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
-
-**验证摘要**:
-- 编译: 通过 / 失败
-- NPU 运行: 通过 / 失败
-- 结果比对: 通过 / 失败
-- 测试用例数: X/Y 通过
-
-## 关键发现
-- （实现要点、问题、建议）
-
-## 复用建议
-- （整合时可复用的代码片段/逻辑）
-  "
+"
 }
 ```
 
@@ -357,14 +324,14 @@ Task 1 (迭代二主线):
 Task 2 (穿刺1):
 {
   "description": "迭代二穿刺验证 任务A",
-  "subagent_type": "general",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
 }
 
 Task 3 (穿刺2):
 {
   "description": "迭代二穿刺验证 任务B",
-  "subagent_type": "general",
+  "subagent_type": "ascendc-ops-developer",
   "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
 }
 ```

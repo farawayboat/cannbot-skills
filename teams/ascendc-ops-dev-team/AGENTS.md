@@ -97,7 +97,7 @@ graph TB
 | 代号 | 含义 | Subagent |
 |------|------|----------|
 | **A1-Main** | 主线代码开发 | `ascendc-ops-developer` |
-| **A1-P** | 穿刺验证（Kernel直调） | `general` |
+| **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` |
 | **A2** | UT开发 | `ascendc-ops-developer` |
 | **B** | ST用例开发 | `ascendc-ops-tester` |
 
@@ -226,7 +226,7 @@ graph TB
 | 代号 | 含义 | Subagent | 进入条件 |
 |------|------|----------|----------|
 | **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP2 确认 |
-| **A1-P** | 穿刺验证（Kernel直调） | `general` | CP2 确认 |
+| **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` | CP2 确认 |
 | **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
 | **B** | ST用例开发 | `ascendc-ops-tester` | CP2 确认 |
 
@@ -249,7 +249,7 @@ graph TB
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
 | **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
-| **A1-P** | N个穿刺Task并行验证其他TilingKey | `general` | [链接](references/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
 | **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
@@ -334,7 +334,7 @@ graph TB
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
 | **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#迭代二代码整合) |
-| **A1-P** | M个Task并行验证迭代三任务 | `general` | [链接](references/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
+| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
 | **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：逐个启动A1-P、只创建目录不启动Task

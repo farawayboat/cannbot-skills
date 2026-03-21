@@ -4,12 +4,12 @@
 
 > 单 dtype，选择算子支持的主要 dtype（通常为 fp16）
 
-| 任务类型 | TilingKey | Dtype | Buffer Mode |
-|---------|-----------|-------|-------------|
-| 主线 | TilingKey_0 | {dtype} | {buffer_mode} |
-| 穿刺1 | TilingKey_1 | {dtype} | {buffer_mode} |
-| 穿刺2 | TilingKey_2 | {dtype} | {buffer_mode} |
-| 穿刺3 | TilingKey_3 | {dtype} | {buffer_mode} |
+| 任务类型 | TilingKey | Dtype | Memory Strategy |
+|---------|-----------|-------|-----------------|
+| 主线 | TilingKey_0 | {dtype} | {memory_strategy} |
+| 穿刺1 | TilingKey_1 | {dtype} | {memory_strategy} |
+| 穿刺2 | TilingKey_2 | {dtype} | {memory_strategy} |
+| 穿刺3 | TilingKey_3 | {dtype} | {memory_strategy} |
 
 **并行要求**：主线 + 穿刺1 + 穿刺2 + 穿刺3 必须同一次响应发起
 
