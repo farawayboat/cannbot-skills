@@ -1,5 +1,16 @@
 # Ascend C Kernel 直调详解
 
+## 目录
+
+- [什么是 Kernel 直调](#什么是-kernel-直调)
+- [核心概念](#核心概念)
+- [编程模型](#编程模型)
+- [性能优化](#性能优化)
+- [Host 端编程](#host-端编程)
+- [调试技巧](#调试技巧)
+- [常见问题](#常见问题)
+- [参考资源](#参考资源)
+
 ## 什么是 Kernel 直调
 
 Kernel 直调是一种简化的 Ascend C 算子开发方式，通过内核调用符 `<<<>>>` 直接在 host 代码中调用核函数，无需编写复杂的 host 端框架代码。
@@ -397,4 +408,4 @@ A: 考虑以下因素：
 
 - [Ascend C 编程指南](https://www.hiascend.com/document)
 - [CANN 开发文档](https://www.hiascend.com/document)
-- [示例代码](https://gitee.com/ascend/samples)
+- [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples)

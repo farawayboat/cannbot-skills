@@ -64,7 +64,7 @@ TEST_DESIGN.md
 **报告命名规则**：
 - `final_*_report.md` = 最终交付报告，放 `docs/`
 - `iter{N}_*_report.md` = 中间态报告，放 `tests/reports/`
-- `integration` = 开发联调（汇合验证），侧重"代码能否跑通"
+- `integration` = 开发联调（汇合验证），侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过
 - `acceptance` = 正式验收，侧重"功能是否达标"
 
 ---
