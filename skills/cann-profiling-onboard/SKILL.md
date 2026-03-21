@@ -1,6 +1,6 @@
 ---
-name: ascendc-msprof-onboard
-description: 上板性能采集与调优指南。使用 msprof op 在真实 NPU 上采集算子性能数据，解读 CSV 指标，判定性能是否达标，定位瓶颈并给出优化建议。当用户或 Agent 提到"上板性能"、"msprof op"、"性能采集"、"PipeUtilization"、"性能达标"、"性能指标"、"算子耗时"、"bank conflict"、"核间均衡"、"带宽利用率"、"L2 Cache 命中率"，只要上下文涉及上板环境，都应使用此技能。
+name: cann-profiling-onboard
+description: 上板性能采集与调优指南。使用 msprof op 在真实 NPU 上采集算子性能数据，解读 CSV 指标，判定性能是否达标，定位瓶颈并给出优化建议。当用户或 Agent 提到"上板性能"、"msprof op"、"性能采集"、"PipeUtilization"、"性能达标"、"性能指标"、"算子耗时"、"bank conflict"、"核间均衡"、"带宽利用率"、"L2 Cache 命中率"、"头开销"时触发。即使用户只说"跑一下性能看看"或"性能怎么样"，只要上下文涉及上板环境，都应使用此技能。
 ---
 
 # 上板性能采集与调优
@@ -27,13 +27,13 @@ Step 1: 构建算子
     ↓
 Step 2: msprof op 采集数据
     ↓
-Step 3: 运行 CSV 解析脚本生成报告
+Step 3: 归档数据 + 生成统计摘要
     ↓
-Step 4: 阅读报告，对照性能标准判定
+Step 4: 读摘要 → 对照性能标准判定（需要时读原始 CSV）
     ↓
 Step 5: 如不达标，查阅瓶颈优化速查表
     ↓
-Step 6: 修改代码 → 回到 Step 2 重新采集
+Step 6: 修改代码 → 回到 Step 2 重新采集（数据自动归档为新一轮）
 ```
 
 ### Step 1: 构建算子
@@ -74,18 +74,28 @@ msprof op --warm-up=10 --launch-count=5 --output=./msprof_output ./demo
 
 **输出**: 在指定目录或当前目录下生成 `OPPROF_{timestamp}_XXX/` 文件夹。
 
-### Step 3: 解析 CSV 数据
+### Step 3: 归档数据 + 生成统计摘要
 
-**自动化解析**（推荐）:
 ```bash
-python3 scripts/perf_msprof_csv.py <OPPROF_dir> [-o report.md]
-```
-脚本自动解析所有 CSV → 生成包含瓶颈判定、核间均衡、优化建议的 Markdown 报告。
+# 找到最新 OPPROF 目录
+OPPROF_DIR=$(ls -td <output_dir>/OPPROF_* | head -1)
 
-**手动解析**: 找到最新 OPPROF 目录：
-```bash
-ls -td OPPROF_* | head -1
+# 归档 CSV + 生成摘要（自动创建 docs/perf/round_NNN/）
+python3 {skill_path}/scripts/perf_summary.py $OPPROF_DIR ops/{op_name}
 ```
+
+脚本会自动：
+1. 在 `ops/{op_name}/docs/perf/round_NNN/` 创建归档目录（轮次自动递增）
+2. 复制所有 8 个 CSV 原始文件到归档目录
+3. 生成 `summary.txt` 统计摘要（所有指标的 min/avg/max，**不做判定**）
+
+**Agent 分析流程**：
+1. **先读 `summary.txt`** — 获取全局概览（约 30 行紧凑文本）
+2. **结合 `references/csv_fields_reference.md`** — 理解各指标含义和阈值
+3. **发现异常时读原始 CSV** — 如核间不均衡，Read `PipeUtilization.csv` 查看逐核数据
+4. **结合 `references/optimization_quickref.md`** — 定位瓶颈类型和优化方法
+
+> **重要**：`summary.txt` 只是统计聚合，不包含分析判定。所有瓶颈判定、优化建议由 Agent 结合 Step 4 和 Step 5 的标准自主完成。原始 CSV 文件完整保留在同目录下，随时可以 Read。
 
 ### Step 4: 性能标准判定
 
@@ -178,20 +188,30 @@ Atlas A2: float32 Vector 峰值算力约 11.06 TOPS
 
 ### Step 6: 验证优化效果
 
-每次优化后，重新运行 `msprof op` 采集，对比优化前后报告。
+每次优化后，重新运行 Step 2 + Step 3。数据自动归档为 `round_NNN+1`。
+
+**对比方法**：
+```bash
+# 对比两轮摘要
+diff ops/{op_name}/docs/perf/round_001/summary.txt ops/{op_name}/docs/perf/round_002/summary.txt
+
+# 或直接读两个 summary.txt 进行对比分析
+```
 
 **对比要点**:
 1. Task Duration 是否下降
 2. 瓶颈单元的 ratio 是否改善
-3. 核间均衡是否改善
+3. 核间均衡是否改善（aiv_time min/max 差距）
 4. 是否引入新的瓶颈
 
 ---
 
-## OPPROF 目录结构
+## 数据目录结构
+
+### msprof 输出（临时）
 
 ```
-OPPROF_{timestamp}_XXX/
+OPPROF_{timestamp}_XXX/         # msprof op 直接输出（临时目录）
 ├── dump/                       # 原始性能数据（无需关注）
 ├── OpBasicInfo.csv             # 算子基本信息（名称、核数、总耗时、频率）
 ├── PipeUtilization.csv         # 各流水线单元耗时和占比（最重要）
@@ -202,6 +222,26 @@ OPPROF_{timestamp}_XXX/
 ├── L2Cache.csv                 # L2 Cache 命中率
 ├── ResourceConflictRatio.csv   # Bank conflict 和资源冲突占比
 └── visualize_data.bin          # MindStudio Insight 可视化文件
+```
+
+### 归档目录（持久）
+
+```
+ops/{算子名}/docs/perf/
+├── round_001/                  # 第一轮采集（基线）
+│   ├── OpBasicInfo.csv         # 完整原始 CSV（从 OPPROF 复制）
+│   ├── PipeUtilization.csv
+│   ├── Memory.csv
+│   ├── ResourceConflictRatio.csv
+│   ├── L2Cache.csv
+│   ├── ArithmeticUtilization.csv
+│   ├── MemoryUB.csv
+│   ├── MemoryL0.csv
+│   └── summary.txt            # 统计摘要（min/avg/max，不含判定）
+├── round_002/                  # 第二轮（优化后对比）
+│   ├── *.csv
+│   └── summary.txt
+└── ...                         # 自动递增
 ```
 
 各 CSV 文件的完整字段说明 → `references/csv_fields_reference.md`
@@ -239,6 +279,6 @@ OPPROF_{timestamp}_XXX/
 
 | 文件 | 内容 | 何时查阅 |
 |------|------|---------|
-| `references/csv_fields_reference.md` | 8 个 CSV 文件的完整字段定义 | 需要理解具体字段含义时 |
-| `references/optimization_quickref.md` | 各瓶颈类型的具体优化方法 | Step 5 定位瓶颈后 |
-| `scripts/perf_msprof_csv.py` | 自动解析 CSV 生成报告 | Step 3 自动化分析 |
+| `references/csv_fields_reference.md` | 8 个 CSV 文件的完整字段定义和阈值 | Step 4 分析时，需要理解具体字段含义 |
+| `references/optimization_quickref.md` | 各瓶颈类型的具体优化方法和案例 | Step 5 定位瓶颈后，查找优化方法 |
+| `scripts/perf_summary.py` | 统计摘要生成 + CSV 归档 | Step 3 自动归档和生成摘要 |
