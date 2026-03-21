@@ -16,11 +16,11 @@ Options:
 Examples:
   init.sh              # Project-level installation
   init.sh project      # Project-level installation
-  init.sh global       # User-level installation
+  init.sh global       # Global-level installation
 
 Installation paths:
   Project: .opencode/skills/
-  User:    ~/.config/opencode/skills/
+  Global:    ~/.config/opencode/skills/
 EOF
 }
 
