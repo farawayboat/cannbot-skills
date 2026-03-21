@@ -1,0 +1,138 @@
+case_id,shape,dim,keepdim,dtype,nan_mode,expected_tiling_key,atol,rtol,description
+L1_S1_001,"(64,)",None,false,float32,random_50pct,0,1e-4,1e-4,1D全量归约 小规格
+L1_S1_002,"(512,)",None,false,float32,random_50pct,0,1e-4,1e-4,1D全量归约 中规格
+L1_S1_003,"(8, 128)",None,false,float32,random_50pct,0,1e-4,1e-4,2D全量归约
+L1_S1_004,"(8, 128)",None,true,float32,random_50pct,0,1e-4,1e-4,2D全量归约 keepdim
+L1_S1_005,"(2, 4, 8)",None,false,float32,random_50pct,0,1e-4,1e-4,3D全量归约
+L1_S1_006,"(2, 4, 8)",None,true,float32,random_50pct,0,1e-4,1e-4,3D全量归约 keepdim
+L1_S1_007,"(2, 3, 4, 5)",None,false,float32,random_50pct,0,1e-4,1e-4,4D全量归约
+L1_S1_008,"(2, 3, 4, 5)",None,true,float32,random_50pct,0,1e-4,1e-4,4D全量归约 keepdim
+L1_S1_009,"(16, 256)",[-1],false,float32,random_50pct,0,1e-4,1e-4,最后轴归约 2D
+L1_S1_010,"(16, 256)",[-1],true,float32,random_50pct,0,1e-4,1e-4,最后轴归约 keepdim
+L1_S1_011,"(4, 8, 32)",[-1],false,float32,random_50pct,0,1e-4,1e-4,最后轴归约 3D
+L1_S1_012,"(4, 8, 32)",[-1],true,float32,random_50pct,0,1e-4,1e-4,最后轴归约 3D keepdim
+L1_S1_013,"(32, 64)",[0],false,float32,random_50pct,2,1e-4,1e-4,第0轴归约 2D
+L1_S1_014,"(32, 64)",[0],true,float32,random_50pct,2,1e-4,1e-4,第0轴归约 keepdim
+L1_S1_015,"(4, 16, 32)",[1],false,float32,random_50pct,2,1e-4,1e-4,中间轴归约 3D
+L1_S1_016,"(4, 16, 32)",[1],true,float32,random_50pct,2,1e-4,1e-4,中间轴归约 keepdim
+L1_S1_017,"(2, 4, 8, 16)",[2],false,float32,random_50pct,2,1e-4,1e-4,4D中间轴归约
+L1_S1_018,"(2, 4, 8, 16)",[0],false,float32,random_50pct,2,1e-4,1e-4,4D第0轴归约
+L1_S2_001,"(4, 128)",[-1],false,float32,none,0,1e-4,1e-4,无NaN 2D
+L1_S2_002,"(4, 128)",[-1],false,float32,all,0,1e-4,1e-4,全NaN 2D 输出全0
+L1_S2_003,"(4, 128)",[-1],false,float32,first,0,1e-4,1e-4,首元素NaN 2D
+L1_S2_004,"(4, 128)",[-1],false,float32,last,0,1e-4,1e-4,末元素NaN 2D
+L1_S2_005,"(4, 128)",[-1],false,float32,random_10pct,0,1e-4,1e-4,10%随机NaN 2D
+L1_S2_006,"(4, 128)",[-1],false,float32,scattered,0,1e-4,1e-4,均匀分散NaN 2D
+L1_S2_007,"(32, 64)",[0],false,float32,none,2,1e-4,1e-4,无NaN ARA分支
+L1_S2_008,"(32, 64)",[0],false,float32,all,2,1e-4,1e-4,全NaN ARA分支 输出全0
+L1_S2_009,"(32, 64)",[0],false,float32,first,2,1e-4,1e-4,首元素NaN ARA分支
+L1_S2_010,"(32, 64)",[0],false,float32,last,2,1e-4,1e-4,末元素NaN ARA分支
+L1_S2_011,"(32, 64)",[0],false,float32,random_50pct,2,1e-4,1e-4,50%随机NaN ARA分支
+L1_S2_012,"(32, 64)",[0],false,float32,scattered,2,1e-4,1e-4,均匀分散NaN ARA分支
+L1_S2_013,"(2, 20000)",[-1],false,float32,none,1,1e-4,1e-4,无NaN AR-ColSplit
+L1_S2_014,"(2, 20000)",[-1],false,float32,all,1,1e-4,1e-4,全NaN AR-ColSplit
+L1_S2_015,"(2, 20000)",[-1],false,float32,random_50pct,1,1e-4,1e-4,50%NaN AR-ColSplit
+L1_S2_016,"(256, 64)",[0],false,float32,none,3,1e-4,1e-4,无NaN ARA-RowSplit
+L1_S2_017,"(256, 64)",[0],false,float32,all,3,1e-4,1e-4,全NaN ARA-RowSplit 输出全0
+L1_S2_018,"(256, 64)",[0],false,float32,random_50pct,3,1e-4,1e-4,50%NaN ARA-RowSplit
+L1_S3_001,"(64,)",None,false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 1D小规格
+L1_S3_002,"(2048,)",None,false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 1D中规格
+L1_S3_003,"(8, 512)",[-1],false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 2D R=512
+L1_S3_004,"(16, 1024)",[-1],false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 2D R=1024
+L1_S3_005,"(32, 256)",[-1],false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 多行
+L1_S3_006,"(2, 4, 512)",[-1],false,float32,random_50pct,0,1e-4,1e-4,AR-Fullload 3D
+L1_S3_007,"(4, 15000)",[-1],false,float32,random_50pct,1,1e-4,1e-4,AR-ColSplit 临界R
+L1_S3_008,"(8, 20000)",[-1],false,float32,random_50pct,1,1e-4,1e-4,AR-ColSplit 多行
+L1_S3_009,"(100000,)",None,false,float32,random_50pct,1,1e-4,1e-4,AR-ColSplit 1D大规格
+L1_S3_010,"(1, 100000)",[-1],false,float32,random_50pct,1,1e-4,1e-4,AR-ColSplit 单行大R
+L1_S3_011,"(2, 50000)",[-1],false,float32,random_50pct,1,1e-4,1e-4,AR-ColSplit 2行大R
+L1_S3_012,"(16, 32)",[0],false,float32,random_50pct,2,1e-4,1e-4,ARA-Fullload 小R
+L1_S3_013,"(64, 128)",[0],false,float32,random_50pct,2,1e-4,1e-4,ARA-Fullload 大A0
+L1_S3_014,"(4, 32, 64)",[1],false,float32,random_50pct,2,1e-4,1e-4,ARA-Fullload 3D中间轴
+L1_S3_015,"(3, 8, 128)",[1],false,float32,random_50pct,2,1e-4,1e-4,ARA-Fullload R=8 A0=128
+L1_S3_016,"(2, 48, 64)",[1],false,float32,random_50pct,2,1e-4,1e-4,ARA-Fullload R=48
+L1_S3_017,"(256, 64)",[0],false,float32,random_50pct,3,1e-4,1e-4,ARA-RowSplit R=256
+L1_S3_018,"(512, 32)",[0],false,float32,random_50pct,3,1e-4,1e-4,ARA-RowSplit R=512 小A0
+L1_S3_019,"(1000, 128)",[0],false,float32,random_50pct,3,1e-4,1e-4,ARA-RowSplit R=1000 大A0
+L1_S3_020,"(4, 200, 64)",[1],false,float32,random_50pct,3,1e-4,1e-4,ARA-RowSplit 3D中间轴 R=200
+L1_S3_021,"(2, 300, 32)",[1],false,float32,random_50pct,3,1e-4,1e-4,ARA-RowSplit R=300
+L1_S4_001,"(1,)",None,false,float32,none,0,1e-4,1e-4,单元素无NaN
+L1_S4_002,"(1,)",None,false,float32,all,0,1e-4,1e-4,单元素全NaN
+L1_S4_003,"(0,)",None,false,float32,none,0,1e-4,1e-4,空tensor 输出0
+L1_S4_004,"(3, 0, 4)",[1],false,float32,none,2,1e-4,1e-4,含0维度归约 输出0
+L1_S4_005,"(0, 5)",[-1],false,float32,none,0,1e-4,1e-4,首维度为0 空输入
+L1_S4_006,"(8, 33)",[-1],false,float32,random_50pct,0,1e-4,1e-4,非对齐R=33 AR
+L1_S4_007,"(8, 17)",[-1],false,float32,random_50pct,0,1e-4,1e-4,非对齐R=17 AR
+L1_S4_008,"(8, 65)",[-1],false,float32,random_50pct,0,1e-4,1e-4,非对齐R=65 AR
+L1_S4_009,"(16, 33)",[0],false,float32,random_50pct,2,1e-4,1e-4,非对齐A0=33 ARA
+L1_S4_010,"(16, 17)",[0],false,float32,random_50pct,2,1e-4,1e-4,非对齐A0=17 ARA
+L1_S4_011,"(16, 65)",[0],false,float32,random_50pct,2,1e-4,1e-4,非对齐A0=65 ARA
+L1_S4_012,"(8, 1, 16)",[1],false,float32,none,2,1e-4,1e-4,R=1退化为拷贝
+L1_S4_013,"(8, 1, 16)",[1],false,float32,random_50pct,2,1e-4,1e-4,R=1退化+NaN
+L1_S4_014,"(1, 1, 1)",None,false,float32,none,0,1e-4,1e-4,全1 shape
+L1_S4_015,"(1, 1, 1)",None,false,float32,all,0,1e-4,1e-4,全1 shape 全NaN
+L1_S4_016,"(2, 2, 2, 2, 2)",[-1],false,float32,random_50pct,0,1e-4,1e-4,5D输入
+L1_S4_017,"(2, 2, 2, 2, 2, 2)",[-1],false,float32,random_50pct,0,1e-4,1e-4,6D输入
+L1_S4_018,"(2, 2, 2, 2, 2, 2, 2)",[-1],false,float32,random_50pct,0,1e-4,1e-4,7D输入
+L1_S4_019,"(2, 2, 2, 2, 2, 2, 2, 2)",[-1],false,float32,random_50pct,0,1e-4,1e-4,8D最大维度
+L1_S4_020,"(2, 2, 2, 2, 2, 2, 2, 2)",None,false,float32,random_50pct,0,1e-4,1e-4,8D全量归约
+L1_S4_021,"(2, 2, 2, 2, 2, 2, 2, 2)",None,true,float32,none,0,1e-4,1e-4,8D全量归约 keepdim 输出全1 shape
+L1_S4_022,"(2, 2, 2, 2, 2, 2, 2, 2)",[3],false,float32,random_50pct,2,1e-4,1e-4,8D指定轴归约
+L1_S5_001,"(3, 4, 5)","[0, 2]",false,float32,random_50pct,2,1e-4,1e-4,非连续多轴 dim=[0 2]
+L1_S5_002,"(3, 4, 5)","[0, 2]",true,float32,random_50pct,2,1e-4,1e-4,非连续多轴 keepdim
+L1_S5_003,"(3, 4, 5)","[0, 1]",false,float32,random_50pct,0,1e-4,1e-4,连续多轴 dim=[0 1]
+L1_S5_004,"(3, 4, 5)","[0, 1]",true,float32,random_50pct,0,1e-4,1e-4,连续多轴 keepdim
+L1_S5_005,"(2, 3, 4, 5)","[1, 3]",false,float32,random_50pct,2,1e-4,1e-4,4D非连续多轴
+L1_S5_006,"(2, 3, 4, 5)","[1, 3]",true,float32,random_50pct,2,1e-4,1e-4,4D非连续多轴 keepdim
+L1_S5_007,"(2, 3, 4, 5)","[0, 1, 2, 3]",false,float32,random_50pct,0,1e-4,1e-4,全轴归约等价dim=None
+L1_S5_008,"(3, 4, 5)","[-1, -3]",false,float32,random_50pct,2,1e-4,1e-4,负索引多轴
+L1_S5_009,"(3, 4, 5)","[-1, -3]",true,float32,random_50pct,2,1e-4,1e-4,负索引多轴 keepdim
+L1_S5_010,"(4, 6, 8, 10)","[0, 2]",false,float32,random_50pct,2,1e-4,1e-4,4D非连续多轴 大shape
+L1_S5_011,"(4, 6, 8, 10)","[1, 2, 3]",false,float32,random_50pct,0,1e-4,1e-4,4D连续三轴
+L1_S6_001,"(8, 64)",[-1],false,float16,random_50pct,0,1e-3,1e-3,fp16 AR-Fullload 随机NaN
+L1_S6_002,"(8, 64)",[-1],false,float16,none,0,1e-3,1e-3,fp16 AR-Fullload 无NaN
+L1_S6_003,"(8, 64)",[-1],false,float16,all,0,1e-3,1e-3,fp16 AR-Fullload 全NaN
+L1_S6_004,"(8, 64)",[-1],false,float16,first,0,1e-3,1e-3,fp16 AR-Fullload 首NaN
+L1_S6_005,"(8, 64)",[-1],false,float16,last,0,1e-3,1e-3,fp16 AR-Fullload 末NaN
+L1_S6_006,"(4, 256)",[-1],false,float16,random_50pct,0,1e-3,1e-3,fp16 AR-Fullload 2D
+L1_S6_007,"(16, 1024)",[-1],false,float16,random_50pct,0,1e-3,1e-3,fp16 AR-Fullload 大R
+L1_S6_008,"(2, 20000)",[-1],false,float16,random_50pct,1,1e-3,1e-3,fp16 AR-ColSplit
+L1_S6_009,"(1, 50000)",[-1],false,float16,random_50pct,1,1e-3,1e-3,fp16 AR-ColSplit 大R
+L1_S6_010,"(2, 20000)",[-1],false,float16,none,1,1e-3,1e-3,fp16 AR-ColSplit 无NaN
+L1_S6_011,"(16, 32)",[0],false,float16,random_50pct,2,1e-3,1e-3,fp16 ARA-Fullload
+L1_S6_012,"(32, 64)",[0],false,float16,random_50pct,2,1e-3,1e-3,fp16 ARA-Fullload 大A0
+L1_S6_013,"(16, 32)",[0],false,float16,none,2,1e-3,1e-3,fp16 ARA-Fullload 无NaN
+L1_S6_014,"(16, 32)",[0],false,float16,all,2,1e-3,1e-3,fp16 ARA-Fullload 全NaN
+L1_S6_015,"(256, 64)",[0],false,float16,random_50pct,3,1e-3,1e-3,fp16 ARA-RowSplit
+L1_S6_016,"(512, 32)",[0],false,float16,random_50pct,3,1e-3,1e-3,fp16 ARA-RowSplit 小A0
+L1_S6_017,"(256, 64)",[0],false,float16,none,3,1e-3,1e-3,fp16 ARA-RowSplit 无NaN
+L1_S6_018,"(128,)",None,false,float16,random_50pct,0,1e-3,1e-3,fp16 全量归约
+L1_S6_019,"(128,)",None,true,float16,random_50pct,0,1e-3,1e-3,fp16 全量归约 keepdim
+L1_S6_020,"(4, 8, 16)",[1],false,float16,random_50pct,2,1e-3,1e-3,fp16 3D中间轴
+L1_S6_021,"(8, 64)",[-1],false,bfloat16,random_50pct,0,1e-2,1e-2,bf16 AR-Fullload 随机NaN
+L1_S6_022,"(8, 64)",[-1],false,bfloat16,none,0,1e-2,1e-2,bf16 AR-Fullload 无NaN
+L1_S6_023,"(8, 64)",[-1],false,bfloat16,all,0,1e-2,1e-2,bf16 AR-Fullload 全NaN
+L1_S6_024,"(8, 64)",[-1],false,bfloat16,first,0,1e-2,1e-2,bf16 AR-Fullload 首NaN
+L1_S6_025,"(8, 64)",[-1],false,bfloat16,last,0,1e-2,1e-2,bf16 AR-Fullload 末NaN
+L1_S6_026,"(4, 256)",[-1],false,bfloat16,random_50pct,0,1e-2,1e-2,bf16 AR-Fullload 2D
+L1_S6_027,"(2, 20000)",[-1],false,bfloat16,random_50pct,1,1e-2,1e-2,bf16 AR-ColSplit
+L1_S6_028,"(1, 50000)",[-1],false,bfloat16,random_50pct,1,1e-2,1e-2,bf16 AR-ColSplit 大R
+L1_S6_029,"(2, 20000)",[-1],false,bfloat16,none,1,1e-2,1e-2,bf16 AR-ColSplit 无NaN
+L1_S6_030,"(16, 32)",[0],false,bfloat16,random_50pct,2,1e-2,1e-2,bf16 ARA-Fullload
+L1_S6_031,"(32, 64)",[0],false,bfloat16,random_50pct,2,1e-2,1e-2,bf16 ARA-Fullload 大A0
+L1_S6_032,"(16, 32)",[0],false,bfloat16,none,2,1e-2,1e-2,bf16 ARA-Fullload 无NaN
+L1_S6_033,"(16, 32)",[0],false,bfloat16,all,2,1e-2,1e-2,bf16 ARA-Fullload 全NaN
+L1_S6_034,"(256, 64)",[0],false,bfloat16,random_50pct,3,1e-2,1e-2,bf16 ARA-RowSplit
+L1_S6_035,"(512, 32)",[0],false,bfloat16,random_50pct,3,1e-2,1e-2,bf16 ARA-RowSplit 小A0
+L1_S6_036,"(256, 64)",[0],false,bfloat16,none,3,1e-2,1e-2,bf16 ARA-RowSplit 无NaN
+L1_S6_037,"(128,)",None,false,bfloat16,random_50pct,0,1e-2,1e-2,bf16 全量归约
+L1_S6_038,"(128,)",None,true,bfloat16,random_50pct,0,1e-2,1e-2,bf16 全量归约 keepdim
+L1_S6_039,"(4, 8, 16)",[1],false,bfloat16,random_50pct,2,1e-2,1e-2,bf16 3D中间轴
+L1_S6_040,"(3, 4, 5)","[0, 2]",false,float16,random_50pct,2,1e-3,1e-3,fp16 多轴归约
+L1_S6_041,"(3, 4, 5)","[0, 2]",false,bfloat16,random_50pct,2,1e-2,1e-2,bf16 多轴归约
+L1_S6_042,"(1,)",None,false,float16,all,0,1e-3,1e-3,fp16 单元素全NaN
+L1_S6_043,"(1,)",None,false,bfloat16,all,0,1e-2,1e-2,bf16 单元素全NaN
+L1_S6_044,"(8, 33)",[-1],false,float16,random_50pct,0,1e-3,1e-3,fp16 非对齐R=33
+L1_S6_045,"(8, 33)",[-1],false,bfloat16,random_50pct,0,1e-2,1e-2,bf16 非对齐R=33
+L1_S6_046,"(16, 33)",[0],false,float16,random_50pct,2,1e-3,1e-3,fp16 非对齐A0=33 ARA
+L1_S6_047,"(16, 33)",[0],false,bfloat16,random_50pct,2,1e-2,1e-2,bf16 非对齐A0=33 ARA

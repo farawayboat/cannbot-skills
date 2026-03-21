@@ -1,0 +1,145 @@
+# L0 Coverage Report - ReduceNansum
+# Generated: 2026-03-18
+
+summary:
+  level: L0
+  total_cases: 36
+  purpose: "Gate/baseline test cases covering core functionality"
+
+dtype_coverage:
+  float32:
+    covered: true
+    case_count: 26
+    cases: ["L0_S1_001~L0_S1_008", "L0_S2_001~L0_S2_006", "L0_S3_001~L0_S3_009", "L0_S4_001~L0_S4_003", "L0_S5_001~L0_S5_002"]
+  float16:
+    covered: true
+    case_count: 6
+    cases: ["L0_S1_009", "L0_S6_001~L0_S6_003"]
+  bfloat16:
+    covered: true
+    case_count: 4
+    cases: ["L0_S1_010", "L0_S6_004~L0_S6_006"]
+
+tiling_key_coverage:
+  AR_Fullload_0:
+    covered: true
+    case_count: 18
+    cases: ["L0_S1_001~L0_S1_006", "L0_S1_009~L0_S1_010", "L0_S2_001~L0_S2_006", "L0_S3_001~L0_S3_003", "L0_S6_001~L0_S6_002", "L0_S6_004~L0_S6_005"]
+  AR_ColSplit_1:
+    covered: true
+    case_count: 2
+    cases: ["L0_S3_004", "L0_S3_005"]
+  ARA_Fullload_2:
+    covered: true
+    case_count: 10
+    cases: ["L0_S1_007~L0_S1_008", "L0_S3_006~L0_S3_007", "L0_S4_003", "L0_S5_001", "L0_S6_003", "L0_S6_006"]
+  ARA_RowSplit_3:
+    covered: true
+    case_count: 2
+    cases: ["L0_S3_008", "L0_S3_009"]
+
+nan_mode_coverage:
+  none:
+    covered: true
+    case_count: 6
+    cases: ["L0_S2_001", "L0_S2_006", "L0_S4_001", "L0_S6_001", "L0_S6_004"]
+  all:
+    covered: true
+    case_count: 5
+    cases: ["L0_S2_002", "L0_S2_005", "L0_S6_002", "L0_S6_005"]
+  first:
+    covered: true
+    case_count: 1
+    cases: ["L0_S2_003"]
+  last:
+    covered: true
+    case_count: 1
+    cases: ["L0_S2_004"]
+  random_50pct:
+    covered: true
+    case_count: 23
+    cases: ["L0_S1_001~L0_S1_010", "L0_S3_001~L0_S3_009", "L0_S4_002~L0_S4_003", "L0_S5_001~L0_S5_002", "L0_S6_003", "L0_S6_006"]
+
+dim_coverage:
+  dim_None:
+    covered: true
+    case_count: 8
+    cases: ["L0_S1_001~L0_S1_004", "L0_S2_005~L0_S2_006", "L0_S3_001", "L0_S4_001"]
+  dim_last_axis:
+    covered: true
+    case_count: 16
+    cases: ["L0_S1_005~L0_S1_006", "L0_S1_009~L0_S1_010", "L0_S2_001~L0_S2_004", "L0_S3_002~L0_S3_005", "L0_S4_002", "L0_S6_001~L0_S6_002", "L0_S6_004~L0_S6_005"]
+  dim_axis_0:
+    covered: true
+    case_count: 8
+    cases: ["L0_S1_007", "L0_S3_006", "L0_S3_008~L0_S3_009", "L0_S4_003", "L0_S6_003", "L0_S6_006"]
+  dim_middle_axis:
+    covered: true
+    case_count: 2
+    cases: ["L0_S1_008", "L0_S3_007"]
+  dim_multi_axis:
+    covered: true
+    case_count: 2
+    cases: ["L0_S5_001", "L0_S5_002"]
+
+keepdim_coverage:
+  false:
+    covered: true
+    case_count: 32
+  true:
+    covered: true
+    case_count: 4
+    cases: ["L0_S1_003", "L0_S1_006"]
+
+boundary_coverage:
+  single_element:
+    covered: true
+    cases: ["L0_S2_005", "L0_S2_006", "L0_S4_001"]
+  non_aligned_R:
+    covered: true
+    cases: ["L0_S4_002"]
+  non_aligned_A0:
+    covered: true
+    cases: ["L0_S4_003"]
+  empty_tensor:
+    covered: false
+    note: "Covered in L1 cases"
+  high_dimensional_8D:
+    covered: false
+    note: "Covered in L1 cases"
+
+precision_standards:
+  float32:
+    atol: 1e-4
+    rtol: 1e-4
+  float16:
+    atol: 1e-3
+    rtol: 1e-3
+  bfloat16:
+    atol: 1e-2
+    rtol: 1e-2
+
+requirement_traceability:
+  REQ-01_nansum_semantics: { covered: true, cases: 36 }
+  REQ-02_dim_None: { covered: true, cases: 8 }
+  REQ-03_axis_last: { covered: true, cases: 16 }
+  REQ-04_axis_non_last: { covered: true, cases: 10 }
+  REQ-05_keepdim: { covered: true, cases: 4 }
+  REQ-06_float32: { covered: true, cases: 26 }
+  REQ-07_float16: { covered: true, cases: 6 }
+  REQ-08_bfloat16: { covered: true, cases: 4 }
+  REQ-09_all_NaN_output_0: { covered: true, cases: 5 }
+  REQ-10_no_NaN_eq_reducesum: { covered: true, cases: 6 }
+  REQ-11_empty_tensor: { covered: false, note: "In L1" }
+  REQ-12_multi_axis: { covered: true, cases: 2 }
+  REQ-13_negative_index: { covered: true, cases: 16 }
+  DES-01_AR_Fullload: { covered: true, cases: 18 }
+  DES-02_AR_ColSplit: { covered: true, cases: 2 }
+  DES-03_ARA_Fullload: { covered: true, cases: 10 }
+  DES-04_ARA_RowSplit: { covered: true, cases: 2 }
+
+gaps:
+  - "Empty tensor (REQ-11) not covered in L0, covered in L1"
+  - "8D high-dimensional input (REQ-14) not covered in L0, covered in L1"
+  - "Extreme values (inf, near-zero) not covered in L0, covered in L1"
+  - "scattered nan_mode not covered in L0, covered in L1"
