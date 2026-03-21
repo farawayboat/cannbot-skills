@@ -10,12 +10,12 @@
 | 1.2 需求分析 | `ascendc-ops-architect` | 读取日志继续 |
 | 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
-| 2-迭代一-轨道A1主线 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代一-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-轨道A1-主线 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代一-轨道A1-穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-轨道B | `ascendc-ops-tester` | 读取日志继续 |
-| 2-迭代二-轨道A1主线 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-轨道A1-主线 | `ascendc-ops-developer` | 读取日志继续 |
+| 2-迭代二-轨道A1-穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-轨道B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
@@ -24,14 +24,6 @@
 | 3.2 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
 | 4.1 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
 | 4.2 开发总结 | `general` | 读取日志继续 |
-
-**穿刺任务恢复机制**：
-
-当开发中断后恢复，主 Agent 执行：
-1. 读取 `probe/PROBE_SUMMARY.md`（如存在）
-2. 检查各穿刺任务状态（`probe/{task_name}/RESULT.md` 中的状态字段）
-3. 仅重新启动状态为"未完成"的穿刺任务
-4. 已完成的穿刺跳过，复用结果
 
 ## 开发日志记录原则
 
@@ -163,7 +155,7 @@ scene: test-design
 }
 ```
 
-## 轨道A1主线：代码开发
+## 轨道A1-主线代码开发
 
 ```
 Task 调用参数：
@@ -187,9 +179,9 @@ Task 调用参数：
 }
 ```
 
-## 轨道A1穿刺任务（迭代一专用，⚠️ 强制并行）
+## 轨道A1-穿刺任务迭代一专用强制并行
 
-**⚠️ 核心约束**：所有穿刺Task + 主线Task 必须在同一次响应中同时发起
+> ⚠️ **强制并行** - 所有穿刺Task + 主线Task 必须在同一次响应中同时发起
 
 **📌 参数来源**：直接从 `{operator_name}_ITERATION_PLAN.md` 的「迭代一穿刺列表」复制，主Agent无需自行判断或修改
 
@@ -283,9 +275,9 @@ Task 4 (穿刺3):
 }
 ```
 
-## 轨道A1穿刺任务（迭代二专用，⚠️ 强制并行）
+## 轨道A1-穿刺任务迭代二专用强制并行
 
-**⚠️ 核心约束**：迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
+> ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
 
 **📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
 
@@ -374,7 +366,7 @@ Task 3 (穿刺2):
 }
 ```
 
-## 轨道A2：UT开发
+## 轨道A2-UT开发
 
 ```
 Task 调用参数：
@@ -399,7 +391,7 @@ Task 调用参数：
 }
 ```
 
-## 轨道B：ST测试工程开发
+## 轨道B-ST测试工程开发
 
 ```
 Task 调用参数：
@@ -437,7 +429,7 @@ scene: test-development
 }
 ```
 
-## 迭代二：代码整合
+## 迭代二-代码整合
 
 ```
 Task 调用参数：
