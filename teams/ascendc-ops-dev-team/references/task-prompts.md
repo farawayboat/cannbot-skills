@@ -15,7 +15,7 @@
 | 2-迭代一-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-轨道B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代二-轨道A1主线 | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe_iter2/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-轨道A1穿刺 | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-轨道A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-轨道B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
@@ -39,7 +39,7 @@
 - **只记结论**：状态变化、关键决策用 1-2 行摘要
 - **问题另存**：复杂问题解决过程写入 `./issues/issue_{YYYYMMDD}_{关键词}.md`，日志只放链接
 - **不放代码**：代码片段放 commit 或设计文档
-- **不放结果**：测试结果放 `./reports/` 目录
+- **不放结果**：测试结果放 `./tests/reports/` 目录
 
 ---
 
@@ -124,29 +124,10 @@ scene: design
      - 每个任务必须包含：TilingKey、Dtype、Buffer Mode
      - 穿刺任务数 ≥ 2个
    - 迭代二整合目标
+   - **迭代二穿刺列表（迭代三任务）**
+     - 从迭代三任务中提取可穿刺验证的任务
    - 迭代三全覆盖目标
    - 穿刺结果判定规则
-  "
-}
-```
-Task 调用参数：
-{
-  "description": "方案设计",
-  "subagent_type": "ascendc-ops-architect",
-  "prompt": "
-scene: design
-
-执行方案设计任务。
-
-【输入】
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
-- 算子目录：ops/{operator_name}/
-
-【输出】
-- 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
-
-【验收标准】
-文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略、迭代规划
   "
 }
 ```
@@ -341,7 +322,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 - Kernel 直调 Skill：ascendc-kernel-launch
 
 【输出目录】
-ops/{operator_name}/probe_iter2/{task_name}/
+ops/{operator_name}/probe/{task_name}/
 ├── {task_name}.asc        # Ascend C 算子实现 + Host 调用代码
 ├── data_utils.h           # 数据读写工具
 ├── CMakeLists.txt
@@ -532,12 +513,35 @@ Task 调用参数：
 - 迭代编号：{N}
 
 【输出】
-- 验证报告：记录UT和ST验证结果
+- 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}_integration_report.md
+
+【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
+## 汇合验证结果
+
+**状态**: ✅通过 / ❌失败
+
+**验证摘要**:
+| 验证项 | 结果 | 详情 |
+|-------|------|------|
+| UT验证 | 通过/失败 | 通过率: X% |
+| ST验证 | 通过/失败 | 通过率: X% |
+| 前序回归 | 通过/失败/不适用 | - |
+
+**失败用例**（如有）:
+- 列出失败的测试用例及原因
+
+**关键指标**:
+- UT 总用例数: X, 通过: Y, 失败: Z
+- ST 总用例数: X, 通过: Y, 失败: Z
+- ST 通过率: X%
 
 【验收标准】
 1. UT验证和ST验证通过（NPU结果与golden数据比对）
 2. 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
 3. 前序迭代用例无回归（仅迭代2/3需要）
+
+⚠️ 仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%
+⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
   "
 }
 ```
@@ -557,11 +561,32 @@ scene: test-execution
 【输入】
 - 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
-- 汇合验证结果：从 DEVELOPMENT_LOG.md 读取
+- 汇合验证结果：ops/{operator_name}/tests/reports/iter{N}_integration_report.md
 - 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
 
 【输出】
-- 验收报告：记录验收结果和问题（如有）
+- 迭代验收报告：ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md
+
+【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
+## 迭代验收结果
+
+**状态**: ✅通过 / ❌失败
+
+**验收摘要**:
+| 验收项 | 结果 | 详情 |
+|-------|------|------|
+| 用例覆盖 | 通过/失败 | 覆盖率: X% |
+| ST通过率 | 通过/失败 | 通过率: X% (Y/Z) |
+| 回归测试 | 通过/失败/不适用 | 通过率: X% |
+
+**关键指标**:
+- 总用例数: X
+- 通过数: Y
+- 失败数: Z
+- 通过率: X%
+
+**失败用例**（如有）:
+- 列出失败的测试用例及原因
 
 【验收标准】（按迭代区分）
 迭代一：
@@ -577,6 +602,8 @@ scene: test-execution
 迭代三：
 1. 全dtype + 边界 + 广播用例通过
 2. 累计通过率 = 100%（无回归）
+
+⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
   "
 }
 ```
@@ -597,10 +624,32 @@ scene: test-execution
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- 精度验收报告
+- 最终精度验收报告：ops/{operator_name}/docs/final_precision_report.md
+
+【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
+## 最终精度验收结果
+
+**状态**: ✅通过 / ❌失败
+
+**验收摘要**:
+| 验收项 | 结果 | 详情 |
+|-------|------|------|
+| NPU精度验证 | 通过/失败 | 通过率: X% |
+| dtype覆盖 | 通过/失败 | fp16/fp32/bf16/int/uint |
+
+**关键指标**:
+- 总用例数: X
+- 通过数: Y
+- 失败数: Z
+- 通过率: X%
+
+**失败用例**（如有）:
+- 列出失败的测试用例及原因
 
 【验收标准】
 使用完整ST测试用例执行精度验收，NPU结果比对通过（真实NPU）
+
+⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
   "
 }
 ```
@@ -620,10 +669,30 @@ Task 调用参数：
 - 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 
 【输出】
-- 性能验收报告
+- 最终性能验收报告：ops/{operator_name}/docs/final_performance_report.md
+
+【报告格式要求】（必须严格遵循）
+## 最终性能验收结果
+
+**状态**: ✅通过 / ❌失败
+
+**性能摘要**:
+| 指标 | 目标值 | 实际值 | 达标 |
+|------|-------|-------|------|
+| 吞吐量 | X GFLOPS | Y GFLOPS | 是/否 |
+| 延迟 | X ms | Y ms | 是/否 |
+
+**性能分析**:
+- 理论算力利用率: X%
+- 内存带宽利用率: X%
+
+**优化建议**（如有）:
+- 列出可优化的方向
 
 【验收标准】
 性能符合预期或达到对标水平
+
+⚠️ 如未达到性能指标，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
   "
 }
 ```
@@ -643,7 +712,7 @@ Task 调用参数：
 - 设计文档：ops/{operator_name}/docs/
 
 【输出】
-- 代码检视报告
+- 代码检视报告：ops/{operator_name}/docs/final_code_review_report.md
 
 【验收标准】
 检查代码规范、与设计文档一致性、潜在问题和风险点

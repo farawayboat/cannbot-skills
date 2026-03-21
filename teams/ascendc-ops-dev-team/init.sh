@@ -123,4 +123,17 @@ else
 fi
 
 echo ""
+echo "Downloading asc-devkit repository..."
+REFERENCES_DIR="$ASCEND_AGENT_ROOT/references"
+ASC_DEVKIT_DIR="$REFERENCES_DIR/asc-devkit"
+
+if [ -d "$ASC_DEVKIT_DIR" ]; then
+    echo "  asc-devkit already exists, skipping download"
+else
+    mkdir -p "$REFERENCES_DIR"
+    git clone https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR"
+    echo "  Downloaded: asc-devkit"
+fi
+
+echo ""
 echo "Installation complete!"

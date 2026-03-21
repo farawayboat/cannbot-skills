@@ -4,3 +4,6 @@
 
 # Workspace directories (generated during development)
 skills/*-workspace/
+
+# Downloaded repositories
+asc-devkit/

@@ -358,7 +358,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 
 **输出路径**：
 - 详细设计文档：`docs/{算子名称}_DETAILED_DESIGN.md`
-- **迭代执行计划**：`docs/{算子名称}_ITERATION_PLAN.md`
+- 迭代执行计划：`docs/{算子名称}_ITERATION_PLAN.md`
 
 **详细设计核心必填项**：
 1. 概述（算子功能、数学公式）

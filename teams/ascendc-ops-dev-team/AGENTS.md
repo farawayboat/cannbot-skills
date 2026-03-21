@@ -34,13 +34,13 @@ Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程�
 ## 主 Agent 职责边界
 
 **本 Agent（primary）负责**：
-- 流程控制：阶段推进、并行调度、汇合验证
+- 流程控制：阶段推进、并行调度、验证结果判定
 - 用户交互：需求收集、确认点询问、进度汇报
-- 交付验收：检查交付物完整性、验证通过条件（需检查证据文件，如编译日志、测试报告）
 
 **Subagent 负责**：
-- 具体执行：需求分析、方案设计、代码开发、测试开发
+- 具体执行：需求分析、方案设计、代码开发、测试开发、验证执行
 - 自主决策：技术选型、实现细节、问题处理
+- 结果交付：按报告规范输出通过/失败状态
 
 **调用原则**：Task 调用时仅定义输入、输出、验收标准，**严禁**干涉实现细节
 
@@ -379,8 +379,8 @@ ops/{operator_name}/probe/
 
 **迭代二特别说明**：
 - 穿刺任务来源：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
-- 穿刺目录：`ops/{operator_name}/probe_iter2/`（与迭代一穿刺目录分离）
-- 穿刺结果汇总：生成 `ops/{operator_name}/probe_iter2/PROBE_SUMMARY.md`
+- 穿刺目录：`ops/{operator_name}/probe/`（与迭代一穿刺共用，子目录命名区分）
+- 穿刺结果汇总：更新 `ops/{operator_name}/probe/PROBE_SUMMARY.md`
 
 ---
 
@@ -390,15 +390,17 @@ ops/{operator_name}/probe/
 
 **📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
 
-**穿刺目录结构**（与迭代一穿刺分离）：
+**穿刺目录结构**（与迭代一穿刺共用 probe/ 目录）：
 ```
-ops/{operator_name}/probe_iter2/
-├── task_1/
-│   ├── task_1.asc
+ops/{operator_name}/probe/
+├── tilingkey_0/                      # 迭代一穿刺
+├── tilingkey_1/
+├── iter2_task_1/                     # 迭代二穿刺
+│   ├── iter2_task_1.asc
 │   ├── ...
 │   └── RESULT.md
-├── task_2/
-└── PROBE_SUMMARY.md                  # 汇总报告（主Agent生成）
+├── iter2_task_2/
+└── PROBE_SUMMARY.md                  # 汇总报告（主Agent生成/更新）
 ```
 
 **执行步骤**：
@@ -413,21 +415,21 @@ ops/{operator_name}/probe_iter2/
    - **验收**：编译通过 + 精度验证通过
 
 3. **穿刺结果汇总**（主Agent执行）：
-   - 收集各 `probe_iter2/*/RESULT.md`
-   - 生成 `probe_iter2/PROBE_SUMMARY.md`
+   - 收集各 `probe/iter2_*/RESULT.md`
+   - 更新 `probe/PROBE_SUMMARY.md`
 
 **穿刺恢复机制**：
 
 每个穿刺任务独立恢复：
 1. 读取 `ITERATION_PLAN.md` 获取迭代三任务参数
-2. 读取 `probe_iter2/PROBE_SUMMARY.md` 判断已完成状态
+2. 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
 3. 对未完成的任务：使用 `ITERATION_PLAN.md` 中的参数重新启动
 4. 已完成的穿刺：跳过，复用结果
 
 **主 Agent 验证项**（进入迭代三前必须确认）：
 - [ ] 迭代二主线编译日志存在且无错误
 - [ ] 迭代二主线 Kernel 二进制文件已生成
-- [ ] 迭代二穿刺汇总报告已生成
+- [ ] 迭代二穿刺汇总报告已更新
 - [ ] **每个穿刺 RESULT.md 确认 NPU 验证通过**（状态=成功或部分成功）
 - [ ] 穿刺成功率 = 100%（否则阻塞迭代三）
 
@@ -487,35 +489,36 @@ ops/{operator_name}/probe_iter2/
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**Checklist**：
-- [ ] UT验证通过
-- [ ] ST验证通过（真实NPU）
-- [ ] 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
-- [ ] 前序迭代用例无回归（仅迭代2/3需要）
+**⚠️ 汇合验证通过判定**（主 Agent 必须执行，禁止跳过）：
+1. 读取 `ops/{operator_name}/tests/reports/iter{N}_integration_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`
+4. 确认 ST 通过率 = 100%
+5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入测试工程师验收
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：汇合验证是开发联调，侧重"代码能否跑通"，报告放 `tests/reports/`
 
 ---
 
 ## 测试工程师验收
 
-**触发条件**：汇合验证完成
+**触发条件**：汇合验证通过（`iter{N}_integration_report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**Checklist**（按迭代区分）：
+**⚠️ 迭代验收通过判定**（主 Agent 必须执行，禁止跳过）：
+1. 读取 `ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`
+4. 确认 ST 通过率 = 100%
+5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **迭代一/二**：禁止进入下一迭代
+   - **迭代三**：禁止进入阶段三验收
+   - 列出失败用例，等待用户决定修复方案
 
-**迭代一**：
-- [ ] L0用例覆盖完整（基础shape + 单dtype）
-- [ ] ST通过率 = 100%
-- [ ] 累计用例数 = 本次通过数
-
-**迭代二**：
-- [ ] 多shape用例通过
-- [ ] TilingKey分支覆盖达标
-- [ ] 累计通过率 = 100%
-
-**迭代三**：
-- [ ] 全dtype + 边界 + 广播用例通过
-- [ ] 累计通过率 = 100%（无回归）
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
 ---
 
@@ -523,23 +526,38 @@ ops/{operator_name}/probe_iter2/
 
 ## 3.1 最终精度验收
 
-**进入条件**：迭代三 验证通过
+**进入条件**：迭代三验收通过（`iter3_acceptance_report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
-**Checklist**：
-- [ ] 精度验收通过
+**⚠️ 最终精度验收通过判定**（主 Agent 必须执行，禁止跳过）：
+1. 读取 `ops/{operator_name}/docs/final_precision_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`
+4. 确认 ST 通过率 = 100%
+5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
+   - **禁止**进入性能验收（即使用户要求继续）
+   - 列出失败用例，等待用户决定修复方案
+
+**说明**：最终精度验收是阶段三的正式验收，报告放 `docs/`（最终交付物）
 
 **⚪ CP3 用户确认**：向用户展示验收结果，询问是否继续性能验收
 
 ## 3.2 性能达标验收（可选）
 
-**进入条件**：3.1 精度验收通过，且需求文档包含性能指标
+**进入条件**：3.1 精度验收通过（`final_precision_report.md` 状态 = ✅通过），且需求文档包含性能指标
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
 
-**Checklist**：
-- [ ] 性能验收通过
+**⚠️ 性能验收通过判定**（主 Agent 必须执行）：
+1. 读取 `ops/{operator_name}/docs/final_performance_report.md`
+2. 检查报告头部 `**状态` 字段
+3. 确认状态 = `✅通过`
+4. 如状态 = `❌失败`：
+   - **禁止**进入上库阶段
+   - 列出未达标指标，等待用户决定优化方案
+
+**说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
 
 **⚪ CP4 用户确认**：向用户展示性能验收结果，询问是否进入上库阶段
 
@@ -553,8 +571,7 @@ ops/{operator_name}/probe_iter2/
 
 **Subagent**：`ascendc-ops-reviewer` - [详细调用参数](references/task-prompts.md#41-代码检视)
 
-**Checklist**：
-- [ ] 代码检视完成
+**说明**：代码检视报告放 `docs/`（最终交付物）
 
 **⚪ CP5 用户确认**：向用户展示检视报告，如有修改项需确认修改方案
 
