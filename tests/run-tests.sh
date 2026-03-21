@@ -638,6 +638,80 @@ Test time: $(date '+%Y-%m-%d %H:%M:%S')"
 }
 
 # =============================================================================
+# Platform Installation
+# =============================================================================
+
+install_opencode() {
+    echo "Installing OpenCode CLI..."
+
+    # 执行环境准备脚本
+    echo "Step 1: Running environment setup script..."
+    if ! curl -fsSL https://download.aicodemirror.com/env_deploy/env-install.sh | bash; then
+        echo "[ERROR] Failed to run environment setup script"
+        return 1
+    fi
+
+    # 加载nvm（如果存在）
+    if [ -z "${NVM_DIR:-}" ]; then
+        export NVM_DIR="$HOME/.nvm"
+    fi
+    if [ -s "$NVM_DIR/nvm.sh" ]; then
+        . "$NVM_DIR/nvm.sh" 2>/dev/null || true
+    fi
+
+    # 查找并加载npm（环境准备脚本安装后PATH可能未更新）
+    echo "Step 2: Finding npm command..."
+    if ! command -v npm &> /dev/null; then
+        # 常见的Node.js安装路径
+        for npm_path in \
+            "$HOME/.nvm/versions/node"/$(ls -t "$HOME/.nvm/versions/node" 2>/dev/null | head -1)/bin \
+            "/usr/local/bin" \
+            "/usr/bin" \
+            "/opt/node/bin"; do
+            if [ -x "$npm_path/npm" ]; then
+                export PATH="$npm_path:$PATH"
+                echo "Found npm at $npm_path"
+                break
+            fi
+        done
+    fi
+
+    if ! command -v npm &> /dev/null; then
+        echo "[ERROR] npm command not found after environment setup"
+        echo "Searched PATH: $PATH"
+        return 1
+    fi
+    echo "Using npm: $(which npm)"
+
+    # npm安装opencode
+    echo "Step 3: Installing opencode via npm..."
+    if ! npm install -g opencode-ai; then
+        echo "[ERROR] Failed to install opencode via npm"
+        return 1
+    fi
+
+    # 将npm全局bin路径添加到PATH
+    echo "Step 4: Updating PATH..."
+    local npm_prefix=$(npm config get prefix 2>/dev/null)
+    if [ -n "$npm_prefix" ] && [ -d "$npm_prefix/bin" ]; then
+        export PATH="$npm_prefix/bin:$PATH"
+        echo "Added $npm_prefix/bin to PATH"
+    fi
+
+    # 验证安装
+    echo "Step 5: Verifying installation..."
+    if command -v opencode &> /dev/null; then
+        echo "OpenCode CLI installed successfully: $(opencode --version 2>/dev/null || echo 'unknown')"
+        return 0
+    else
+        echo "[ERROR] OpenCode installation verification failed"
+        echo "PATH=$PATH"
+        which opencode 2>&1 || true
+        return 1
+    fi
+}
+
+# =============================================================================
 # Main
 # =============================================================================
 
@@ -654,8 +728,11 @@ main() {
             ;;
         opencode)
             if ! is_platform_available "opencode"; then
-                echo "[ERROR] OpenCode CLI not found"
-                exit 1
+                echo "[WARN] OpenCode CLI not found, attempting automatic installation..."
+                if ! install_opencode; then
+                    echo "[ERROR] Failed to install OpenCode CLI"
+                    exit 1
+                fi
             fi
             ;;
     esac
