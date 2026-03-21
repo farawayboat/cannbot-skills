@@ -638,6 +638,56 @@ Test time: $(date '+%Y-%m-%d %H:%M:%S')"
 }
 
 # =============================================================================
+# Platform Installation
+# =============================================================================
+
+install_opencode() {
+    echo "Installing OpenCode CLI..."
+
+    # 执行环境准备脚本
+    echo "Step 1: Running environment setup script..."
+    if ! curl -fsSL https://download.aicodemirror.com/env_deploy/env-install.sh | bash; then
+        echo "[ERROR] Failed to run environment setup script"
+        return 1
+    fi
+
+    # npm安装opencode
+    echo "Step 2: Installing opencode via npm..."
+    if ! npm install -g opencode-ai; then
+        echo "[ERROR] Failed to install opencode via npm"
+        return 1
+    fi
+
+    # 将npm全局bin路径添加到PATH（解决source ~/.bashrc不生效的问题）
+    echo "Step 3: Updating PATH..."
+    local npm_prefix=$(npm config get prefix 2>/dev/null)
+    if [ -n "$npm_prefix" ] && [ -d "$npm_prefix/bin" ]; then
+        export PATH="$npm_prefix/bin:$PATH"
+        echo "Added $npm_prefix/bin to PATH"
+    fi
+
+    # 对于nvm用户，还需要加载nvm
+    if [ -z "$NVM_DIR" ]; then
+        export NVM_DIR="$HOME/.nvm"
+    fi
+    if [ -s "$NVM_DIR/nvm.sh" ]; then
+        . "$NVM_DIR/nvm.sh" 2>/dev/null || true
+    fi
+
+    # 验证安装
+    echo "Step 4: Verifying installation..."
+    if command -v opencode &> /dev/null; then
+        echo "OpenCode CLI installed successfully: $(opencode --version 2>/dev/null || echo 'unknown')"
+        return 0
+    else
+        echo "[ERROR] OpenCode installation verification failed"
+        echo "PATH=$PATH"
+        which opencode 2>&1 || true
+        return 1
+    fi
+}
+
+# =============================================================================
 # Main
 # =============================================================================
 
@@ -654,8 +704,11 @@ main() {
             ;;
         opencode)
             if ! is_platform_available "opencode"; then
-                echo "[ERROR] OpenCode CLI not found"
-                exit 1
+                echo "[WARN] OpenCode CLI not found, attempting automatic installation..."
+                if ! install_opencode; then
+                    echo "[ERROR] Failed to install OpenCode CLI"
+                    exit 1
+                fi
             fi
             ;;
     esac
