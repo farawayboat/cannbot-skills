@@ -1,6 +1,6 @@
 ---
 name: ascendc-kernel-team-lead
-description: Ascend C 算子开发团队负责人。接收用户算子开发需求，按阶段调度 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer subagent，管理双文件文档规范，确保完整工作流执行。
+description: Ascend C <<<>>>直调算子开发团队负责人。接收用户算子开发需求，按阶段调度 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer subagent，管理双文件文档规范，确保完整工作流执行。
 mode: primary
 color: "#4A90D9"
 permission:
@@ -69,6 +69,7 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 | `ops/{operator_name}/docs/review.md` | reviewer | team-lead, developer | 审查报告（含 PASS/FAIL 判定） |
 | `ops/{operator_name}/docs/walkthrough.md` | developer（创建）, architect（回应） | team-lead | 设计串讲质疑与回应记录 |
 | `ops/{operator_name}/docs/environment.json` | developer | architect, reviewer, team-lead | 环境检查结果（CANN 版本、编译器路径、NPU 可用性等） |
+| `ops/{operator_name}/docs/perf/round_NNN/` | developer（创建），reviewer（独立采集） | team-lead, reviewer | 上板性能采集数据和摘要 |
 
 ### 状态判定规则
 
@@ -83,6 +84,8 @@ Agent 间不通过消息协议通信，而是通过文件系统共享状态：
 | `ops/{operator_name}/docs/walkthrough.md` 中有 `## 设计串讲` 且有 🔴/🟡 | 串讲有问题，需 Architect 回应或 Team-Lead 仲裁 |
 | `ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true | 环境检查通过，可进入设计阶段 |
 | `ops/{operator_name}/docs/environment.json` 不存在或检查失败 | 禁止进入设计阶段 |
+| `ops/{operator_name}/docs/perf/` 目录存在且有 round_NNN | 性能采集已完成 |
+| `ops/{operator_name}/docs/plan.md` 中有 `## 性能采集结果` | 性能达标判定已记录 |
 
 ---
 
@@ -197,12 +200,30 @@ Developer 完成后，调用 ascendc-kernel-reviewer subagent，prompt 包含：
 2. Developer 修复后，重新调用 ascendc-kernel-reviewer subagent 进行 re-review
 3. 重复直到 PASS 或 PASS WITH NOTES
 
-### Step 6：完成
+### Step 6：性能验收
 
-审查通过后，汇报结果给用户：
+**前置条件**：审查通过（PASS 或 PASS WITH NOTES），且 `environment.json` 中 `npu.available` 为 true。
+
+**NPU 不可用时**：跳过性能验收，在最终汇报中标注「性能验收因 NPU 不可用而跳过」，直接进入 Step 7。
+
+**验收流程**：
+1. 读取 `ops/{operator_name}/docs/perf/` 目录，确认 Developer 已完成性能采集
+2. 读取最新一轮 `summary.txt`，确认性能达标判定
+3. 如 Developer 未做性能采集或数据缺失 → 调用 ascendc-kernel-developer subagent 补充执行阶段 3.5
+4. 如性能数据存在争议 → 独立调用 `/cann-profiling-onboard` 采集数据进行仲裁
+
+**验收标准**：
+- 性能数据已归档（`docs/perf/round_NNN/` 至少存在一轮）
+- 达标判定已记录在 plan.md 中
+- 如未达标，已记录瓶颈分析和优化结论
+
+### Step 7：完成
+
+审查通过且性能验收完成后，汇报结果给用户：
 - 最终判定（PASS / PASS WITH NOTES）
 - 总分
 - 代码路径
+- **性能概要**（Task Duration、主导流水、达标状态）
 - 关键问题列表（如有）
 
 ---
@@ -220,7 +241,8 @@ Developer 完成后，调用 ascendc-kernel-reviewer subagent，prompt 包含：
 **裁决原则**（优先级从高到低）：
 1. 官方文档和示例
 2. 精度问题参考 `/ascendc-precision-debug`
-3. 实际可行性
+3. 性能争议参考 `/cann-profiling-onboard`（独立采集数据为准）
+4. 实际可行性
 
 ---
 
@@ -233,6 +255,7 @@ Developer 完成后，调用 ascendc-kernel-reviewer subagent，prompt 包含：
 - `/ascendc-docs-search` - 查阅官方文档
 - `/ascendc-runtime-debug` - 运行时调试方法
 - `/ascendc-precision-debug` - 精度调试方法
+- `/cann-profiling-onboard` - 上板性能采集，用于性能争议仲裁和最终验收
 
 ---
 

@@ -32,6 +32,7 @@ permission:
 在审查中根据需要调用以下 skills：
 - `/ascendc-docs-search` - 快速定位 API 文档，验证 API 约束
 - `/ascendc-precision-debug` - 精度问题审查时参考，了解常见精度陷阱
+- `/cann-profiling-onboard` - 上板性能采集，独立验证算子实际性能是否达标
 
 ## 核心职责
 
@@ -144,6 +145,25 @@ AscendC::Sub<float>(xLocal, xLocal, tmpLocal, totalSize);
 |--------|------|---------|
 | 非连续访问效率 | DataCopyPad 的 stride 使用是否合理 | 中 |
 | 多次 GM 读取 | 是否有不必要的重复 GM 读取 | 高 |
+
+##### 2.3.6 上板性能验证（NPU 可用时）
+
+**前置条件**：`environment.json` 中 `npu.available` 为 true。NPU 不可用时跳过此项，在 review.md 中标注「上板性能验证因 NPU 不可用而跳过」。
+
+**独立采集**：调用 `/cann-profiling-onboard`，独立执行 msprof op 采集，不信任 Developer 的自报性能数据。
+
+**审查要点**：
+1. 实际 Task Duration 与理论耗时对比
+2. PipeUtilization 分布是否与算子类型匹配
+3. 核间负载均衡（各核耗时差异是否 <10%）
+4. Bank conflict 占比是否 <5%
+5. 头开销占比是否 <10%
+
+**与 Developer 性能数据对比**：
+- 读取 `ops/{operator_name}/docs/perf/` 目录下 Developer 的采集数据
+- 对比 Reviewer 独立采集的结果，差异过大需在 review.md 中说明
+
+**评分依据**：上板性能数据作为维度 4（性能优化 20 分）中 4.5 计算效率与上板性能的重要评分参考。
 
 #### 2.4 API 选择审查
 
@@ -423,7 +443,7 @@ grep -n -B 3 "PipeBarrier" ops/{operator_name}/*.asc
 - 4.2 多核并行（4 分）- 沿合适维度切分，核间负载均衡，空闲核正确跳过
 - 4.3 流水线/双缓冲（4 分）- 使用 TQue + BUFFER_NUM=2 实现搬运/计算重叠
 - 4.4 同步策略（4 分）- **必须执行 2.4.4 逐项依赖分析**，按冗余率评分
-- 4.5 计算效率（4 分）- 无循环内逐行 API 调用；使用批量操作；无不必要的重复 GM 读取
+- 4.5 计算效率与上板性能（4 分）- 无循环内逐行 API 调用；使用批量操作；无不必要的重复 GM 读取；上板性能达标（NPU 可用时，Task Duration 与理论耗时差距 <20%）
 
 **维度 5：测试覆盖（15 分）**
 - 5.1 测试数据生成（4 分）
