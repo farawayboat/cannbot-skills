@@ -290,6 +290,8 @@ Task 调用参数：
   "description": "迭代 {N} UT开发",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
+UT开发
+
 执行 迭代 {N} UT开发任务。
 
 【输入】

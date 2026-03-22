@@ -61,6 +61,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 | **联调测试** | 主 Agent 提示"联调测试" OR (日志存在 + 当前阶段="第三阶段：验收") | → 跳过开发 → 执行验证 |
 | **问题修复** | 主 Agent 提示"问题修复" OR 关键词："修复"、"调试"、"问题" | → 定位问题类型 → 调用技能 |
 | **穿刺验证** | 主 Agent 提示"穿刺验证" | → Step P: 穿刺验证流程 |
+| **UT开发** | 主 Agent 提示"UT开发" | → Step U: UT开发流程 |
 
 **开发日志关键字段**：
 - `当前阶段`：判断大阶段
@@ -206,6 +207,48 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 **完成后**：更新开发日志 → 进入阶段三（验收）
 
 </details>
+
+---
+
+## Step U: UT开发流程
+
+**触发条件**：主 Agent prompt 包含"UT开发"关键词
+
+### 输入参数
+
+从主 Agent prompt 中获取：
+
+| 参数 | 说明 |
+|-----|------|
+| 算子目录 | ops/{operator_name}/ |
+| 详细设计文档 | 包含 TilingKey 定义、dtype 支持等 |
+| 验收标准 | 从 prompt【验收标准】字段读取（如"核心路径UT通过"、"Tiling分支UT覆盖达标"） |
+
+### 执行步骤
+
+1. **信息收集** - 检测层级支持（op_host/op_api）
+2. **op_host UT**（P0）- Tiling 测试、InferShape 测试
+3. **op_api UT**（P1，按需）- 参数校验测试
+4. **覆盖率验证** - 行/函数覆盖率 ≥ 80%
+
+查阅 `ascendc-ut-develop` 技能：
+- **ut-generator-workflow.md** - UT 生成完整流程
+- **op-host-ut-generator.md** - op_host UT 详细指南
+- **op-api-ut-generator.md** - op_api UT 详细指南
+
+查阅 `ascendc-custom-op-template` 技能：
+- **add_example/tests/ut/** - 完整 UT 示例
+
+### 完成标准
+
+- [ ] UT 目录结构完整（CMakeLists.txt、test_*.cpp、common/）
+- [ ] 编译通过
+- [ ] 测试用例执行通过
+- [ ] 覆盖率达标
+
+### 输出
+
+- UT 用例：`ops/{operator_name}/tests/ut/`
 
 ---
 
