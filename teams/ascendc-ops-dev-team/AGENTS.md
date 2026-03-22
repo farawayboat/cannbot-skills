@@ -284,15 +284,9 @@ graph TB
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**⚠️ 汇合验证通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter1_integration_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入测试工程师验收
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
-**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过，报告放 `tests/reports/`
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
 ### 测试工程师验收
 
@@ -300,13 +294,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**⚠️ 验收通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter1_acceptance_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入迭代二
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代二**，汇报用户决策（可能存在任务偏差）
 
 **说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
@@ -367,15 +355,9 @@ graph TB
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**⚠️ 汇合验证通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter2_integration_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入测试工程师验收
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
-**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过，报告放 `tests/reports/`
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
 ### 测试工程师验收
 
@@ -383,21 +365,11 @@ graph TB
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**⚠️ 验收通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter2_acceptance_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入迭代三
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代三**，汇报用户决策（可能存在任务偏差）
 
 **说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
 ### A1-P 恢复机制
-
-- 读取 `ITERATION_PLAN.md` 获取迭代三任务参数
-- 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
-- 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
 ---
 
@@ -445,15 +417,9 @@ graph TB
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**⚠️ 汇合验证通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter3_integration_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入测试工程师验收
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
-**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过，报告放 `tests/reports/`
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
 ### 测试工程师验收
 
@@ -461,13 +427,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**⚠️ 验收通过判定**：
-1. 读取 `ops/{operator_name}/tests/reports/iter3_acceptance_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`，且 ST 通过率 = 100%
-4. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入阶段三验收
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入阶段三验收**，汇报用户决策（可能存在任务偏差）
 
 **说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
@@ -481,14 +441,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
-**⚠️ 最终精度验收通过判定**（主 Agent 必须执行，禁止跳过）：
-1. 读取 `ops/{operator_name}/docs/final_precision_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`
-4. 确认 ST 通过率 = 100%
-5. 如状态 = `❌失败` 或 ST 通过率 < 100%：
-   - **禁止**进入性能验收（即使用户要求继续）
-   - 列出失败用例，等待用户决定修复方案
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#31-最终精度验收）。**失败处理**：如状态 = `❌失败`，**禁止进入性能验收（即使用户要求继续）**，汇报用户决策（可能存在任务偏差）
 
 **说明**：最终精度验收是阶段三的正式验收，报告放 `docs/`（最终交付物）
 
@@ -500,13 +453,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
 
-**⚠️ 性能验收通过判定**（主 Agent 必须执行）：
-1. 读取 `ops/{operator_name}/docs/final_performance_report.md`
-2. 检查报告头部 `**状态` 字段
-3. 确认状态 = `✅通过`
-4. 如状态 = `❌失败`：
-   - **禁止**进入上库阶段
-   - 列出未达标指标，等待用户决定优化方案
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#32-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
 
 **说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
 

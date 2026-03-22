@@ -36,6 +36,32 @@
 - **不放代码**：代码片段放 commit 或设计文档
 - **不放结果**：测试结果放 `./tests/reports/` 目录
 
+## 报告格式通用规范
+
+所有验收报告必须包含以下字段，供主 Agent 解析判断：
+
+```markdown
+**状态**: ✅通过 / ❌失败
+
+**验证摘要**:
+| 验证项 | 结果 | 详情 |
+|-------|------|------|
+| ... | 通过/失败 | ... |
+
+**关键指标**:
+- 总用例数: X
+- 通过数: Y
+- 失败数: Z
+- 通过率: X%
+
+**失败用例**（如有）:
+- 列出失败的测试用例及原因
+```
+
+**⚠️ 重要约束**：
+- 如有失败用例，状态必须标记为 `❌失败`，禁止标记为 `✅通过`
+- 仅编译通过不等于验证通过，必须实际运行测试
+
 ---
 
 ## 1.1 开发准备
@@ -59,9 +85,7 @@ Task 调用参数：
 【验收标准】
 - 开发日志文件已创建
 - 用户原始需求已完整记录
-- 环境检查已执行，使用 ascendc-env-check skill
-- 芯片号、CANN包版本、路径、NPU设备信息等已记录到开发日志
-- 基本信息已填写完整
+- 环境检查已执行（使用 ascendc-env-check skill，芯片号、CANN包版本、路径、NPU设备信息等已记录）
   "
 }
 ```
@@ -113,16 +137,7 @@ scene: design
 
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
-
-2. 迭代执行计划必须包含：
-   - 迭代一穿刺列表（主线 + 穿刺任务）
-      - 每个任务必须包含：TilingKey、Dtype、Memory Strategy
-     - 穿刺任务数 ≥ 2个
-   - 迭代二整合目标
-   - **迭代二穿刺列表（迭代三任务）**
-     - 从迭代三任务中提取可穿刺验证的任务
-   - 迭代三全覆盖目标
-   - 穿刺结果判定规则
+2. 迭代执行计划包含：迭代一穿刺列表、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定规则
   "
 }
 ```
@@ -146,9 +161,7 @@ scene: test-design
 
 【输出】
 - 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
-- 测试用例（L0）：ops/{operator_name}/tests/st/testcases/L0_test_cases.csv
-- 测试用例（L1）：ops/{operator_name}/tests/st/testcases/L1_test_cases.csv
-- 覆盖度报告：ops/{operator_name}/tests/st/testcases/L0_coverage_report.yaml, L1_coverage_report.yaml
+- 测试用例：ops/{operator_name}/tests/st/testcases/
 
 【验收标准】
 - 测试场景覆盖正常/边界
@@ -208,57 +221,20 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 - 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
 
-【输出目录】ops/{operator_name}/probe/{task_name}/
+【输出】
+- 输出目录：ops/{operator_name}/probe/{task_name}/
+- 验证结果：ops/{operator_name}/probe/{task_name}/RESULT.md
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
-3. 生成 RESULT.md，包含以下内容：
-   - **状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
-   - **验证摘要**: 编译/NPU运行/结果比对 结果
-   - **关键发现**: 实现要点、遇到的问题
+3. RESULT.md 已生成，包含状态和验证摘要
 
-⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
-"
-}
-```
-
-**⚠️ 并行调用示例**：从 ITERATION_PLAN.md 读取参数后同时发起
-
-```
-# 步骤1：读取 ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
-# 步骤2：复制「迭代一穿刺列表」中的参数值到下方 Task
-# 步骤3：同一次响应发起所有 Task
-
-Task 1 (主线):
-{
-  "description": "主线开发 TilingKey=0",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... (主线开发任务，不使用 ascendc-kernel-launch-template) ..."
-}
-
-Task 2 (穿刺1):
-{
-  "description": "穿刺验证 TilingKey=1",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... TilingKey: 1, Dtype: float16, Memory Strategy: 双缓冲 ..."  // 直接复制自 ITERATION_PLAN.md
-}
-
-Task 3 (穿刺2):
-{
-  "description": "穿刺验证 TilingKey=2", 
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... TilingKey: 2, Dtype: float16, Memory Strategy: 单缓冲 ..."  // 直接复制自 ITERATION_PLAN.md
-}
-
-Task 4 (穿刺3):
-{
-  "description": "穿刺验证 TilingKey=3",
-  "subagent_type": "ascendc-ops-developer", 
-  "prompt": "... TilingKey: 3, Dtype: float32, Memory Strategy: 流水线深度3 ..."  // 直接复制自 ITERATION_PLAN.md
+⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
+  "
 }
 ```
 
@@ -288,51 +264,21 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md（含精度要求定义）
+- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 - 迭代二主线代码：ops/{operator_name}/op_kernel/（已编译通过）
 - 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
 
-【输出目录】ops/{operator_name}/probe/{task_name}/
+【输出】
+- 输出目录：ops/{operator_name}/probe/{task_name}/
+- 验证结果：ops/{operator_name}/probe/{task_name}/RESULT.md
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
-3. 生成 RESULT.md，包含以下内容：
-   - **状态**: ✅ 成功 / ⚠️ 部分成功 / ❌ 失败
-   - **验证摘要**: 编译/NPU运行/结果比对 结果
-   - **关键发现**: 实现要点、遇到的问题
+3. RESULT.md 已生成，包含状态和验证摘要
 
-⚠️ 仅完成编译不算通过，必须在 NPU 上实际运行并验证
-"
-}
-```
-
-**⚠️ 并行调用示例**：从 ITERATION_PLAN.md 读取迭代三任务后同时发起
-
-```
-# 步骤1：读取 ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
-# 步骤2：提取「迭代三详细计划」中的相关任务参数
-# 步骤3：同一次响应发起所有 Task
-
-Task 1 (迭代二主线):
-{
-  "description": "迭代二代码整合",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... (迭代二整合任务) ..."
-}
-
-Task 2 (穿刺1):
-{
-  "description": "迭代二穿刺验证 任务A",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
-}
-
-Task 3 (穿刺2):
-{
-  "description": "迭代二穿刺验证 任务B",
-  "subagent_type": "ascendc-ops-developer",
-  "prompt": "... (从ITERATION_PLAN.md复制参数) ..."
+⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
+  "
 }
 ```
 
@@ -376,25 +322,16 @@ scene: test-development
 【输入】
 - 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
 - 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
-- 测试用例CSV：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
+- 测试用例：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- ST测试工程：ops/{operator_name}/tests/st/（用例硬编码到cpp文件）
+- ST测试工程：ops/{operator_name}/tests/st/
 
-【验收标准】（按迭代区分）
-迭代一：
-1. ST测试工程文件已生成（test_aclnn_xxx.cpp, CMakeLists.txt, run.sh）
-2. Mock编译+CPU Golden自测通过
-3. L0标准用例（基础shape + 单dtype）已实现
-
-迭代二：
-1. 多shape用例已添加（单dtype下验证多TilingKey）
-2. Mock编译+CPU Golden自测通过
-
-迭代三：
-1. 全dtype + 边界 + 广播用例已添加
-2. Mock编译+CPU Golden自测通过（全量）
+【验收标准】
+- 迭代一：L0标准用例（基础shape + 单dtype）已实现，Mock编译+CPU Golden自测通过
+- 迭代二：多shape用例已添加，Mock编译+CPU Golden自测通过
+- 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过
   "
 }
 ```
@@ -457,9 +394,8 @@ Task 调用参数：
 【输出】
 - 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}_integration_report.md
 
-【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
-## 汇合验证结果
-
+【报告格式】（必须包含以下字段）
+```
 **状态**: ✅通过 / ❌失败
 
 **验证摘要**:
@@ -469,21 +405,18 @@ Task 调用参数：
 | ST验证 | 通过/失败 | 通过率: X% |
 | 前序回归 | 通过/失败/不适用 | - |
 
-**失败用例**（如有）:
-- 列出失败的测试用例及原因
-
 **关键指标**:
 - UT 总用例数: X, 通过: Y, 失败: Z
 - ST 总用例数: X, 通过: Y, 失败: Z
 - ST 通过率: X%
+```
 
 【验收标准】
 1. UT验证和ST验证通过（NPU结果与golden数据比对）
 2. 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
 3. 前序迭代用例无回归（仅迭代2/3需要）
 
-⚠️ 仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%
-⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
+⚠️ **仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%**
   "
 }
 ```
@@ -509,9 +442,8 @@ scene: test-execution
 【输出】
 - 迭代验收报告：ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md
 
-【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
-## 迭代验收结果
-
+【报告格式】（必须包含以下字段）
+```
 **状态**: ✅通过 / ❌失败
 
 **验收摘要**:
@@ -526,26 +458,12 @@ scene: test-execution
 - 通过数: Y
 - 失败数: Z
 - 通过率: X%
+```
 
-**失败用例**（如有）:
-- 列出失败的测试用例及原因
-
-【验收标准】（按迭代区分）
-迭代一：
-1. L0用例覆盖完整（基础shape + 单dtype）
-2. ST通过率 = 100%
-3. 累计用例数 = 本次通过数
-
-迭代二：
-1. 多shape用例通过
-2. TilingKey分支覆盖达标
-3. 累计通过率 = 100%
-
-迭代三：
-1. 全dtype + 边界 + 广播用例通过
-2. 累计通过率 = 100%（无回归）
-
-⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
+【验收标准】
+- 迭代一：L0用例覆盖完整，ST通过率 = 100%
+- 迭代二：多shape用例通过，TilingKey分支覆盖达标，累计通过率 = 100%
+- 迭代三：全dtype + 边界 + 广播用例通过，累计通过率 = 100%（无回归）
   "
 }
 ```
@@ -568,9 +486,8 @@ scene: test-execution
 【输出】
 - 最终精度验收报告：ops/{operator_name}/docs/final_precision_report.md
 
-【报告格式要求】（必须严格遵循，主 Agent 依赖此格式判断通过/失败）
-## 最终精度验收结果
-
+【报告格式】（必须包含以下字段）
+```
 **状态**: ✅通过 / ❌失败
 
 **验收摘要**:
@@ -584,14 +501,12 @@ scene: test-execution
 - 通过数: Y
 - 失败数: Z
 - 通过率: X%
-
-**失败用例**（如有）:
-- 列出失败的测试用例及原因
+```
 
 【验收标准】
-使用完整ST测试用例执行精度验收，NPU结果比对通过（真实NPU）
-
-⚠️ 如有失败用例，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
+- 使用完整ST测试用例执行精度验收
+- NPU结果比对通过（真实NPU）
+- 通过率 = 100%
   "
 }
 ```
@@ -613,9 +528,8 @@ Task 调用参数：
 【输出】
 - 最终性能验收报告：ops/{operator_name}/docs/final_performance_report.md
 
-【报告格式要求】（必须严格遵循）
-## 最终性能验收结果
-
+【报告格式】（必须包含以下字段）
+```
 **状态**: ✅通过 / ❌失败
 
 **性能摘要**:
@@ -627,14 +541,10 @@ Task 调用参数：
 **性能分析**:
 - 理论算力利用率: X%
 - 内存带宽利用率: X%
-
-**优化建议**（如有）:
-- 列出可优化的方向
+```
 
 【验收标准】
-性能符合预期或达到对标水平
-
-⚠️ 如未达到性能指标，报告状态必须标记为 ❌失败，禁止标记为 ✅通过
+- 性能符合预期或达到对标水平
   "
 }
 ```
@@ -657,7 +567,7 @@ Task 调用参数：
 - 代码检视报告：ops/{operator_name}/docs/final_code_review_report.md
 
 【验收标准】
-检查代码规范、与设计文档一致性、潜在问题和风险点
+- 检查代码规范、与设计文档一致性、潜在问题和风险点
   "
 }
 ```
@@ -680,7 +590,8 @@ Task 调用参数：
 - README.md
 
 【验收标准】
-开发日志刷新完整，README.md 编写完成
+- 开发日志刷新完整
+- README.md 编写完成
   "
 }
 ```
