@@ -71,7 +71,7 @@ if [ -d "$SOURCE_SKILLS_DIR" ]; then
     for skill_dir in "$SOURCE_SKILLS_DIR"/*; do
         if [ -d "$skill_dir" ]; then
             skill_name=$(basename "$skill_dir")
-            if [[ "$skill_name" == ascendc-kernel-* ]]; then
+            if [[ "$skill_name" == "ascendc-kernel-develop-workflow" ]]; then
                 echo "  Skipping $skill_name (excluded)"
                 continue
             fi
@@ -120,6 +120,19 @@ if [ -d "$SOURCE_AGENTS_DIR" ]; then
     echo "Agents installation complete!"
 else
     echo "  Warning: $SOURCE_AGENTS_DIR not found, skipping agents installation"
+fi
+
+echo ""
+echo "Downloading asc-devkit repository..."
+REFERENCES_DIR="$ASCEND_AGENT_ROOT/references"
+ASC_DEVKIT_DIR="$REFERENCES_DIR/asc-devkit"
+
+if [ -d "$ASC_DEVKIT_DIR" ]; then
+    echo "  asc-devkit already exists, skipping download"
+else
+    mkdir -p "$REFERENCES_DIR"
+    git clone https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR"
+    echo "  Downloaded: asc-devkit"
 fi
 
 echo ""

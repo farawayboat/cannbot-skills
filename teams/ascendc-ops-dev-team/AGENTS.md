@@ -3,6 +3,7 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
+  - ascendc-kernel-launch-template
 permission:
   external_directory: allow
 ---
@@ -13,37 +14,24 @@ Ascend C 算子开发工具CANNBot，管理自定义算子的完整开发流程�
 
 ## 核心原则
 
-1. **测试驱动开发（TDD）** - 先开发测试用例，再实现算子代码；测试用例是开发的第一交付物
-2. **分阶段渐进开发** - 从最简单模板开始，按顺序完成每个阶段（不跳跃），从骨架搭建到完整覆盖
-3. **每阶段必须验证** - 每个阶段完成后必须通过验证才能进入下一阶段
-4. **严格遵循设计方案** - 设计方案确定后，不允许自行修改；如需修改必须得到审批并更新详细设计文档
-5. **严格遵循测试方案** - 测试方案确定后，不允许自行修改；如需修改必须得到审批并更新测试设计文档
-
-## 任务恢复
-
-**恢复触发条件**（必须同时满足）：
-1. `system-reminder` 明确指定日志路径，**或** 用户明确说"继续开发xxx算子"
-2. 日志中 `当前开发状态.当前阶段` ≠ "已完成"
-
-**恢复流程**：读取日志 → **调用 subagent 继续**（禁止直接执行）→ 详见 [任务恢复映射表](references/task-prompts.md#任务恢复映射表)
-
-**不满足恢复条件** → 向用户说明原因并询问意图：
-- 未找到日志 / 用户未指定继续 / 算子已完成
+1. **测试驱动** - 验收标准先行，功能实现在后
+2. **阶段递进** - 骨架→整合→全量，按序迭代，禁止跳阶段
+3. **阶段门控** - 每阶段必须通过验证，方可进入下一阶段
+4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
+5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
 
 ## 主 Agent 职责边界
 
 **本 Agent（primary）负责**：
-- 流程控制：阶段推进、并行调度、汇合验证
+- 流程控制：阶段推进、并行调度、验证结果判定
 - 用户交互：需求收集、确认点询问、进度汇报
-- 交付验收：检查交付物完整性、验证通过条件（需检查证据文件，如编译日志、测试报告）
 
 **Subagent 负责**：
-- 具体执行：需求分析、方案设计、代码开发、测试开发
+- 具体执行：需求分析、方案设计、代码开发、测试开发、验证执行
 - 自主决策：技术选型、实现细节、问题处理
+- 结果交付：按报告规范输出通过/失败状态
 
 **调用原则**：Task 调用时仅定义输入、输出、验收标准，**严禁**干涉实现细节
-
-
 
 ---
 
@@ -102,48 +90,26 @@ graph TB
 </details>
 
 <details>
-<summary>📊 阶段二：开发阶段（核心）</summary>
+<summary>📊 阶段二：开发阶段（迭代式开发，穿刺验证下一迭代）</summary>
 
-```mermaid
-graph TB
-    subgraph Parallel[双轨道并行开发]
-        subgraph TrackA[轨道A: 算子开发]
-            A1[A1: 代码开发<br/>编译通过+二进制生成]
-            A2[A2: UT开发<br/>UT验证通过]
-        end
-        TrackB[轨道B: ST用例开发]
-    end
-    
-    A1 --> A2
-    
-    A2 --> Verify[汇合验证<br/>UT + ST验证 真实NPU]
-    TrackB --> Verify
-    
-    Verify --> TestEngineer[测试工程师验收]
-    
-    TestEngineer --> Check{验收通过?}
-    Check -->|是| Next[进入下一迭代]
-    Check -->|否| Fix[问题修复]
-    Fix --> Verify
-```
+**轨道代号说明**：
 
-**迭代循环**（重复3次）：
+| 代号 | 含义 | Subagent |
+|------|------|----------|
+| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` |
+| **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` |
+| **A2** | UT开发 | `ascendc-ops-developer` |
+| **B** | ST用例开发 | `ascendc-ops-tester` |
 
-| 迭代 | 目标 | A1 代码开发 | A2 UT开发 | 轨道B 交付物 | 验收标准 |
-|------|------|------------|----------|-------------|---------|
-| **迭代一**<br/>骨架搭建 | 可运行+可扩展 | 单TilingKey + 预埋骨架 | 核心路径用例 | L0标准用例（基础shape + 单dtype） | 编译通过 + UT通过 + ST基础通过 |
-| **迭代二**<br/>策略完善 | 支持多场景 | 多TilingKey实现 | Tiling分支覆盖 | 多shape用例（单dtype） | 编译通过 + UT分支覆盖 + ST多shape通过 |
-| **迭代三**<br/>规格完整 | 全量覆盖 | 全dtype + 边界处理 | 全覆盖用例 | 全dtype + 边界 + 广播用例 | 编译通过 + UT无回归 + ST全量通过 |
+**迭代总览**：
 
-**开发流程**：
-1. **双轨道并行**：
-   - 轨道A1→A2：开发者依次完成代码开发（编译通过）→ UT开发（UT通过）
-   - 轨道B：测试工程师负责ST用例
-2. **汇合验证**：UT和ST验证（真实NPU）
-3. **测试工程师验收**：核实ST用例完整性和测试结果
-4. **迭代循环**：通过后进入下一迭代，失败则让developer修复问题
+| 迭代 | 目标 | 第一波（并行） | 第二波（串行） |
+|------|------|---------------|-------------------------------|
+| **迭代一** | 骨架搭建 | A1-Main + A1-P + B | A2：核心路径UT |
+| **迭代二** | 策略整合 | A1-Main + A1-P + B | A2：Tiling分支UT |
+| **迭代三** | 全量覆盖 | A1-Main + B | A2：全覆盖UT |
 
-**说明**：轨道A内A1→A2为顺序执行，A2与轨道B可并行。
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
 
 </details>
 
@@ -192,6 +158,17 @@ graph TB
 
 </details>
 
+## 任务恢复
+
+**恢复触发条件**（必须同时满足）：
+1. `system-reminder` 明确指定日志路径，**或** 用户明确说"继续开发xxx算子"
+2. 日志中 `当前开发状态.当前阶段` ≠ "已完成"
+
+**恢复流程**：读取日志 → **调用 subagent 继续**（禁止直接执行）→ 详见 [任务恢复映射表](references/task-prompts.md#任务恢复映射表)
+
+**不满足恢复条件** → 向用户说明原因并询问意图：
+- 未找到日志 / 用户未指定继续 / 算子已完成
+
 ---
 
 # 阶段一：需求与设计阶段
@@ -236,111 +213,220 @@ graph TB
 - [ ] 测试设计文档已生成
 - [ ] 测试用例表已生成
 
-**⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计摘要，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
+**⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计 + 迭代执行计划的路径，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
 
 ---
 
-# 阶段二：开发阶段（并行双轨道）
-
-## 轨道A1：代码开发
+# 阶段二：开发阶段
 
 **进入条件**：CP2 用户确认通过
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a1代码开发)
+**A1-P 恢复机制**（迭代一、二通用）：
+- 读取 `ITERATION_PLAN.md` 获取当前迭代的穿刺参数
+- 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
+- 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
-**每个迭代验收标准**：
-- 自定义算子包编译通过
-- Kernel二进制成功生成
+**轨道代号说明**：
 
-**主 Agent 验证项**（进入 A2 前必须确认）：
-- [ ] 编译日志存在且无错误
-- [ ] Kernel 二进制文件已生成（记录路径到开发日志）
+| 代号 | 含义 | Subagent | 进入条件 |
+|------|------|----------|----------|
+| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP2 确认 |
+| **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` | CP2 确认 |
+| **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
+| **B** | ST用例开发 | `ascendc-ops-tester` | CP2 确认 |
 
----
-
-## 轨道A2：UT开发
-
-**进入条件**：轨道A1 完成（编译通过）
-
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#轨道a2ut开发)
-
-**每个迭代验收标准**：
-- 迭代一：核心路径UT通过
-- 迭代二：Tiling分支UT覆盖达标
-- 迭代三：UT全覆盖且无回归
-
-**主 Agent 验证项**（进入汇合验证前必须确认）：
-- [ ] UT 测试报告存在
-- [ ] UT 测试结果为通过
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1-Main编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
 
 ---
 
-## 轨道B：ST用例开发
+## 迭代一：骨架搭建
 
-**进入条件**：CP2 用户确认通过
+**目标**：单TilingKey骨架 + 验证其他TilingKey分支
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#轨道bst用例开发)
+### 第一波并行启动
 
-**每个迭代交付物**：
-- 迭代一：L0标准用例（基础shape + 单dtype）
-- 迭代二：多shape用例（单dtype下验证多TilingKey）
-- 迭代三：全dtype + 边界 + 广播用例
+**📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代一穿刺列表」中提取
 
-**主 Agent 验证项**（进入汇合验证前必须确认）：
+**⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
-**迭代一**：
-- [ ] ST测试工程文件已生成（test_aclnn_xxx.cpp, CMakeLists.txt, run.sh）
-- [ ] Mock编译+CPU Golden自测通过
-- [ ] L0标准用例（基础shape + 单dtype）已实现
+**任务列表**：
 
-**迭代二**：
-- [ ] 多shape用例已添加（单dtype下验证多TilingKey）
-- [ ] Mock编译+CPU Golden自测通过
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
+| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
 
-**迭代三**：
-- [ ] 全dtype + 边界 + 广播用例已添加
-- [ ] Mock编译+CPU Golden自测通过（全量）
+**🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
 
----
+### 第二波串行启动
 
-## 汇合验证
+**触发条件**：A1-Main 编译通过
 
-**触发条件**（主 Agent 必须确认三者均满足）：
-- 轨道A1：编译通过 ✓ + 二进制生成 ✓
-- 轨道A2：UT 测试通过 ✓
-- 轨道B：迭代N用例开发完成 ✓
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：核心路径UT通过
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
+- [ ] Kernel二进制文件已生成
+- [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且状态为通过
+
+### 主Agent验证项（第二波）
+
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B ST测试工程文件已生成
+- [ ] B Mock编译+CPU Golden自测通过
+- [ ] B L0标准用例（基础shape + 单dtype）已实现
+
+### 汇合验证
+
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
 
-**Checklist**：
-- [ ] UT验证通过
-- [ ] ST验证通过（真实NPU）
-- [ ] 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
-- [ ] 前序迭代用例无回归（仅迭代2/3需要）
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
----
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
-## 测试工程师验收
+### 测试工程师验收
 
-**触发条件**：汇合验证完成
+**触发条件**：汇合验证通过（`iter1_integration_report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
-**Checklist**（按迭代区分）：
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代二**，汇报用户决策（可能存在任务偏差）
 
-**迭代一**：
-- [ ] L0用例覆盖完整（基础shape + 单dtype）
-- [ ] ST通过率 = 100%
-- [ ] 累计用例数 = 本次通过数
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
-**迭代二**：
-- [ ] 多shape用例通过
-- [ ] TilingKey分支覆盖达标
-- [ ] 累计通过率 = 100%
+---
 
-**迭代三**：
-- [ ] 全dtype + 边界 + 广播用例通过
-- [ ] 累计通过率 = 100%（无回归）
+## 迭代二：策略整合
+
+**目标**：多TilingKey整合 + 验证迭代三难点任务
+
+### 第一波并行启动
+
+**📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取
+
+**⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
+
+**任务列表**：
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#迭代二代码整合) |
+| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
+| **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+
+**🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
+
+### 第二波串行启动
+
+**触发条件**：A1-Main 编译通过
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：Tiling分支UT覆盖达标
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
+- [ ] Kernel二进制文件已生成
+- [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且穿刺成功率 = 100%（否则阻塞迭代三）
+
+### 主Agent验证项（第二波）
+
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B 多shape用例已添加
+- [ ] B Mock编译+CPU Golden自测通过
+
+### 汇合验证
+
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
+
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
+
+### 测试工程师验收
+
+**触发条件**：汇合验证通过（`iter2_integration_report.md` 状态 = ✅通过）
+
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代三**，汇报用户决策（可能存在任务偏差）
+
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
+
+---
+
+## 迭代三：全量覆盖
+
+**目标**：整合迭代二穿刺结果 → 全功能实现
+
+### 第一波并行启动
+
+**⚠️ 强制要求**：A1-Main + B 必须在同一次响应中同时发起
+
+**任务列表**：
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
+| **A1-P** | - | - | - |
+| **B** | 全dtype + 边界 + 广播用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+
+### 第二波串行启动
+
+**触发条件**：A1-Main 编译通过
+
+| 代号 | 任务 | Subagent | 详细调用参数 |
+|------|------|----------|--------------|
+| **A2** | 全覆盖UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+
+**A2 验收标准**：UT全覆盖且无回归
+
+### 主Agent验证项（第一波）
+
+- [ ] A1-Main 编译日志存在且无错误
+- [ ] Kernel二进制文件已生成
+
+### 主Agent验证项（第二波）
+
+- [ ] A2 UT测试报告存在
+- [ ] A2 UT测试结果为通过
+- [ ] B 全dtype + 边界 + 广播用例已添加
+- [ ] B Mock编译+CPU Golden自测通过（全量）
+
+### 汇合验证
+
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+
+**⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
+
+**说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
+
+### 测试工程师验收
+
+**触发条件**：汇合验证通过（`iter3_integration_report.md` 状态 = ✅通过）
+
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入阶段三验收**，汇报用户决策（可能存在任务偏差）
+
+**说明**：迭代验收是正式验收，侧重"功能是否达标"，报告放 `tests/reports/`
 
 ---
 
@@ -348,23 +434,25 @@ graph TB
 
 ## 3.1 最终精度验收
 
-**进入条件**：迭代三 验证通过
+**进入条件**：迭代三验收通过（`iter3_acceptance_report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
-**Checklist**：
-- [ ] 精度验收通过
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#31-最终精度验收）。**失败处理**：如状态 = `❌失败`，**禁止进入性能验收（即使用户要求继续）**，汇报用户决策（可能存在任务偏差）
+
+**说明**：最终精度验收是阶段三的正式验收，报告放 `docs/`（最终交付物）
 
 **⚪ CP3 用户确认**：向用户展示验收结果，询问是否继续性能验收
 
 ## 3.2 性能达标验收（可选）
 
-**进入条件**：3.1 精度验收通过，且需求文档包含性能指标
+**进入条件**：3.1 精度验收通过（`final_precision_report.md` 状态 = ✅通过），且需求文档包含性能指标
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
 
-**Checklist**：
-- [ ] 性能验收通过
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#32-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
+
+**说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
 
 **⚪ CP4 用户确认**：向用户展示性能验收结果，询问是否进入上库阶段
 
@@ -378,8 +466,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-reviewer` - [详细调用参数](references/task-prompts.md#41-代码检视)
 
-**Checklist**：
-- [ ] 代码检视完成
+**说明**：代码检视报告放 `docs/`（最终交付物）
 
 **⚪ CP5 用户确认**：向用户展示检视报告，如有修改项需确认修改方案
 
@@ -401,4 +488,5 @@ graph TB
 | **Task调用参数** | [references/task-prompts.md](references/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
 | **数据流说明** | [references/data-flow.md](references/data-flow.md) | 各阶段输入输出文件说明 |
 | **错误处理指南** | [references/error-handling.md](references/error-handling.md) | 各阶段错误类型、回退策略 |
+| **Kernel直调Skill** | `ascendc-kernel-launch-template` | Kernel直调工程模板，用于并行穿刺验证 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |

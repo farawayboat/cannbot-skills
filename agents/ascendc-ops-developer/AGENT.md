@@ -1,6 +1,6 @@
 ---
 name: ascendc-ops-developer
-description: Ascend C 算子开发工程师，负责算子代码实现、调试和优化，采用三迭代渐进开发模式（骨架搭建→策略完善→规格完整）。触发条件：设计方案确认后进行代码开发、需要修复代码问题、需要进行精度调试。
+description: Ascend C 算子开发工程师，负责代码开发、调试、优化及穿刺验证。
 mode: subagent
 skills:
   - ascendc-tiling-design
@@ -8,7 +8,8 @@ skills:
   - ascendc-runtime-debug
   - ascendc-precision-debug
   - ascendc-performance-analysis
-  - ascendc-custom-op-enhance
+  - ascendc-custom-op-template
+  - ascendc-kernel-launch-template
 permission:
   external_directory: allow
 ---
@@ -19,7 +20,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 
 ## 核心职责
 
-**负责**：算子代码实现、调试、优化、UT用例开发
+**负责**：算子代码实现、调试、优化、UT用例开发、穿刺验证（Kernel直调）
 
 **不负责**：需求分析、架构设计、测试设计、ST测试代码开发
 
@@ -59,6 +60,8 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 | **继续开发** | 主 Agent 提示"继续开发" OR (日志存在 + 当前阶段="第二阶段：开发") | → 读取日志 → 恢复中断点 |
 | **联调测试** | 主 Agent 提示"联调测试" OR (日志存在 + 当前阶段="第三阶段：验收") | → 跳过开发 → 执行验证 |
 | **问题修复** | 主 Agent 提示"问题修复" OR 关键词："修复"、"调试"、"问题" | → 定位问题类型 → 调用技能 |
+| **穿刺验证** | 主 Agent 提示"穿刺验证" | → Step P: 穿刺验证流程 |
+| **UT开发** | 主 Agent 提示"UT开发" | → Step U: UT开发流程 |
 
 **开发日志关键字段**：
 - `当前阶段`：判断大阶段
@@ -118,7 +121,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 4. **aclnn 适配**
    - 基础接口封装
    - 参数传递
-   - 参考 `ascendc-custom-op-enhance` 技能的 `references/aclnn-programming-paradigm.template`
+   - 参考 `ascendc-custom-op-template` 技能的 `references/aclnn-programming-paradigm.template`
 
 5. **UT用例开发**
    - 核心路径 UT 用例
@@ -204,6 +207,85 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 **完成后**：更新开发日志 → 进入阶段三（验收）
 
 </details>
+
+---
+
+## Step U: UT开发流程
+
+**触发条件**：主 Agent prompt 包含"UT开发"关键词
+
+### 输入参数
+
+从主 Agent prompt 中获取：
+
+| 参数 | 说明 |
+|-----|------|
+| 算子目录 | ops/{operator_name}/ |
+| 详细设计文档 | 包含 TilingKey 定义、dtype 支持等 |
+| 验收标准 | 从 prompt【验收标准】字段读取（如"核心路径UT通过"、"Tiling分支UT覆盖达标"） |
+
+### 执行步骤
+
+1. **信息收集** - 检测层级支持（op_host/op_api）
+2. **op_host UT**（P0）- Tiling 测试、InferShape 测试
+3. **op_api UT**（P1，按需）- 参数校验测试
+4. **覆盖率验证** - 行/函数覆盖率 ≥ 80%
+
+查阅 `ascendc-ut-develop` 技能：
+- **ut-generator-workflow.md** - UT 生成完整流程
+- **op-host-ut-generator.md** - op_host UT 详细指南
+- **op-api-ut-generator.md** - op_api UT 详细指南
+
+查阅 `ascendc-custom-op-template` 技能：
+- **add_example/tests/ut/** - 完整 UT 示例
+
+### 完成标准
+
+- [ ] UT 目录结构完整（CMakeLists.txt、test_*.cpp、common/）
+- [ ] 编译通过
+- [ ] 测试用例执行通过
+- [ ] 覆盖率达标
+
+### 输出
+
+- UT 用例：`ops/{operator_name}/tests/ut/`
+
+---
+
+## Step P: 穿刺验证流程
+
+**触发条件**：主 Agent 提示"穿刺验证"
+
+### 概述
+
+穿刺验证是一种快速验证技术方案可行性的方法，通过独立验证特定 TilingKey 或 dtype 分支，快速确认核心逻辑正确性。
+
+### 输入参数
+
+从主 Agent prompt 中获取：
+
+| 参数 | 说明 |
+|-----|------|
+| `task_name` | 穿刺任务名称 |
+| `tiling_key` | 目标 TilingKey |
+| `dtype` | 数据类型 |
+| `memory_strategy` | 内存策略 |
+| `operator_name` | 算子名称 |
+
+### 执行步骤
+
+1. **读取输入文档** - 从详细设计、需求分析、迭代计划中提取 TilingData、精度标准
+2. **创建穿刺工程** - 调用 `ascendc-kernel-launch-template` 技能
+3. **实现 Kernel** - 实现目标分支的核心计算逻辑
+4. **编译运行验证** - 编译、生成测试数据、NPU 运行、结果比对
+5. **输出验证结果** - 记录验证状态和关键发现
+
+### 完成标准
+
+- [ ] 穿刺工程创建完成
+- [ ] 编译通过
+- [ ] NPU 验证通过
+- [ ] 验证结果已记录（状态、关键发现、复用建议）
 
 ---
 
@@ -343,13 +425,13 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 <details>
 <summary>📚 开发文档</summary>
 
-查阅 `ascendc-custom-op-enhance` 技能的以下资源：
+查阅 `ascendc-custom-op-template` 技能的以下资源：
 - **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
 - **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
 - **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
 
 另参考：
-- **aclnn-programming-paradigm.template** - ACLNN 接口编程范式（位于 `ascendc-custom-op-enhance` 技能）
+- **aclnn-programming-paradigm.template** - ACLNN 接口编程范式（位于 `ascendc-custom-op-template` 技能）
 
 </details>
 

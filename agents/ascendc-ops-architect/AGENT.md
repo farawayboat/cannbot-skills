@@ -6,7 +6,7 @@ skills:
   - ascendc-npu-arch
   - ascendc-env-check
   - ascendc-tiling-design
-  - ascendc-custom-op-enhance
+  - ascendc-custom-op-template
 permission:
   external_directory: allow
 ---
@@ -154,7 +154,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 #### 5. ACLNN API 接口定义
 
-**接口规范**：参考 `ascendc-custom-op-enhance` 技能的 `references/aclnn-programming-paradigm.template`
+**接口规范**：参考 `ascendc-custom-op-template` 技能的 `references/aclnn-programming-paradigm.template`
 
 **两段式接口模板**：
 ```cpp
@@ -268,7 +268,7 @@ aclnnStatus aclnnXxx(
 
 #### 参考资源
 
-查阅 `ascendc-custom-op-enhance` 技能的以下资源：
+查阅 `ascendc-custom-op-template` 技能的以下资源：
 - **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
 - **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
 - **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
@@ -356,9 +356,11 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 1. 阅读模板了解文档结构：{file:./references/detailed-design-template.template}
 2. 按模板填写各章节内容
 
-**输出路径**：`docs/{算子名称}_DETAILED_DESIGN.md`
+**输出路径**：
+- 详细设计文档：`docs/{算子名称}_DETAILED_DESIGN.md`
+- 迭代执行计划：`docs/{算子名称}_ITERATION_PLAN.md`
 
-**核心必填项**：
+**详细设计核心必填项**：
 1. 概述（算子功能、数学公式）
 2. 架构设计（4 视图）
 3. 实现方案（模板划分、TilingData、API 映射、数据流、内存管理）
@@ -367,11 +369,15 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 6. 交付件清单
 7. 迭代规划
 
+**迭代执行计划**：
+- 模板：{file:./references/iteration-plan-template.template}
+- 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
+
 ### 设计要点
 
 #### 参考样例
 
-查阅 `ascendc-custom-op-enhance` 技能的 **add_example** 示例，获取完整实现参考
+查阅 `ascendc-custom-op-template` 技能的 **add_example** 示例，获取完整实现参考
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型

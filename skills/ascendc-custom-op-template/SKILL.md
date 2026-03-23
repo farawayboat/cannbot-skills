@@ -1,6 +1,8 @@
 ---
-name: ascendc-custom-op-enhance
-description: 提供自定义算子开发的完整示例参考和高级实现技术。触发条件：需要参考完整的、独立的算子实现示例（含ascend910b/ascend910_93/ascend910_95等多芯片架构支持、UT测试、ST测试)。
+name: ascendc-custom-op-template
+description: |
+  完整自定义算子工程模板。提供工程结构、代码模板、UT/ST、多芯片架构示例参考。
+  触发条件：用户明确提及"自定义算子工程样例"、"自定义算子工程模板"或者直接使用本skill名称
 ---
 
 # Ascend C 自定义算子增强
