@@ -31,7 +31,6 @@ permission:
 
 在审查中根据需要调用以下 skills：
 - `/ascendc-docs-search` - 快速定位 API 文档，验证 API 约束
-- `/ascendc-precision-debug` - 精度问题审查时参考，了解常见精度陷阱
 - `/cann-profiling-onboard` - 上板性能采集，独立验证算子实际性能是否达标
 
 ## 核心职责
