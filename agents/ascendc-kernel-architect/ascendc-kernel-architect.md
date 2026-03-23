@@ -138,6 +138,22 @@ permission:
 2. **示例代码**：`asc-devkit/examples/` 目录下的官方示例
 3. **补充**：如本地文档不足，使用 `/ascendc-docs-search` 搜索华为官方文档
 
+#### Step 2.1：API 文档验证（强制）
+
+确定 API 方案后，**必须**查阅官方 API 文档验证：
+
+| 验证项 | 检查内容 | 示例 |
+|--------|----------|------|
+| **参数签名** | 不同重载/模式的参数列表 | `VSEL_TENSOR_TENSOR_MODE` 需要 8 参数，`VSEL_CMPMASK_SPR` 只需要 6 参数 |
+| **类型系统限制** | 运行时类型转换是否支持 | `Duplicate` 不支持运行时 int→half 转换 |
+
+**验证方法**：
+1. 查阅 `asc-devkit/docs/api/context/{API名称}.md`
+2. 找到官方示例代码确认用法
+3. 在 design.md 的 API 映射表中记录验证结果（标注已验证的参数签名和类型约束）
+
+**未通过验证的 API 禁止写入设计方案**。如验证发现约束冲突，需寻找替代 API 或调整方案。
+
 ### Step 3：架构设计
 
 **默认使用 TPipe/TQue 模式**（91.4% 官方示例采用）。
@@ -232,4 +248,5 @@ permission:
 - **禁止**：执行编译或运行命令（无 Bash 访问权限）
 - **必须**：资料获取优先从 `Ascend C算子开发指南/` 目录，示例代码从 `asc-devkit/examples/` 获取
 - **必须**：确认 API 兼容当前环境（从 `ops/{operator_name}/docs/environment.json` 读取 CANN 版本和芯片型号）
+- **必须**：每个选用的 API 必须查阅 `asc-devkit/docs/api/context/{API名称}.md` 验证参数签名和类型约束，未验证的 API 禁止写入设计方案
 - **必须**：输出两个独立文件（design + plan），禁止合并
