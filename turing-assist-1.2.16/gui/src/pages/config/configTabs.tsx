@@ -1,17 +1,17 @@
 import {
   ArrowLeftIcon,
+  ChartBarIcon,
   CircleStackIcon,
   Cog6ToothIcon,
   CubeIcon,
   DocumentIcon,
   PencilIcon,
-  QuestionMarkCircleIcon,
   SparklesIcon,
   WrenchScrewdriverIcon
 } from "@heroicons/react/24/outline";
+import Stats from "../stats";
 import { ConfigSection } from "./components/ConfigSection";
 import { ConfigsSection } from "./sections/ConfigsSection";
-import { HelpSection } from "./sections/HelpSection";
 import { IndexingSettingsSection } from "./sections/IndexingSettingsSection";
 import { ModelsSection } from "./sections/ModelsSection";
 import { RulesSection } from "./sections/RulesSection";
@@ -122,6 +122,14 @@ export const topTabSections: TabSection[] = [
           <SparklesIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
         ),
       },
+      {
+        id: "token-usage",
+        label: "Token Usage",
+        component: <Stats />,
+        icon: (
+          <ChartBarIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
+        ),
+      },
     ],
   },
   {
@@ -158,18 +166,18 @@ export const bottomTabSections: TabSection[] = [
         ),
         icon: <Cog6ToothIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />,
       },
-      {
-        id: "help",
-        label: "Help",
-        component: (
-          <ConfigSection>
-            <HelpSection />
-          </ConfigSection>
-        ),
-        icon: (
-          <QuestionMarkCircleIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
-        ),
-      },
+      // {
+      //   id: "help",
+      //   label: "Help",
+      //   component: (
+      //     <ConfigSection>
+      //       <HelpSection />
+      //     </ConfigSection>
+      //   ),
+      //   icon: (
+      //     <QuestionMarkCircleIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
+      //   ),
+      // },
     ],
   },
 ];

@@ -359,6 +359,19 @@ export class ClaudeProcessPool {
     }
 
     /**
+     * Clear all instances to force creation of new processes
+     * This is useful when MCP configuration changes and we need new processes with updated config
+     */
+    public clearAllInstances(): void {
+        console.log("[ProcessPool] Clearing all instances due to MCP config change");
+        for (const instance of Array.from(this._instances.values())) {
+            instance.dispose();
+        }
+        this._instances.clear();
+        console.log("[ProcessPool] All instances cleared, next request will create new process with updated MCP config");
+    }
+
+    /**
      * Dispose all instances and cleanup resources
      */
     public dispose(): void {

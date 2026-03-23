@@ -1192,5 +1192,38 @@ ${description}
         return { success: false, error: errorMessage };
       }
     });
+
+    this.onWebview("gui/switchToCannAssist", async (msg) => {
+      console.log("[VsCodeMessenger] 切换到 CANN-ASSIST");
+      const { AgentManager } = await import("../agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      await agentManager.switchAgent("cann-assist");
+    });
+
+    this.onWebview("gui/switchToClaudeCode", async (msg) => {
+      console.log("[VsCodeMessenger] 切换到 Claude Code");
+      const { AgentManager } = await import("../agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      const currentAgent = agentManager.getActiveAgent();
+      
+      if (currentAgent.id !== "claude-code") {
+        await agentManager.switchAgent("claude-code");
+      }
+      
+      await vscode.commands.executeCommand("claude-code-gui.switchToClaudeCode");
+    });
+
+    this.onWebview("gui/switchToOpenCode", async (msg) => {
+      console.log("[VsCodeMessenger] 切换到 OpenCode");
+      const { AgentManager } = await import("../agents/AgentManager");
+      const agentManager = AgentManager.getInstance();
+      const currentAgent = agentManager.getActiveAgent();
+      
+      if (currentAgent.id !== "claude-code") {
+        await agentManager.switchAgent("claude-code");
+      }
+      
+      await vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
+    });
   }
 }

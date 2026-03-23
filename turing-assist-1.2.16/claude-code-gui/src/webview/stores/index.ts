@@ -183,6 +183,32 @@ export type {
 } from "./opencodeStore";
 
 // ============================================================================
+// OpenCode MCP Store (OpenCode 模式专用，与 Claude Code 模式隔离)
+// ============================================================================
+export {
+    useOpenCodeMCPStore,
+    selectOpenCodeServers,
+    selectOpenCodeEnabledServers,
+    selectOpenCodeConnectedServers,
+    selectOpenCodeSelectedServer,
+    selectOpenCodeServerById,
+    selectOpenCodeAllTools,
+    selectOpenCodeServerCount,
+    selectOpenCodeServersWithErrors,
+} from "./opencodeMcpStore";
+export type {
+    OpenCodeMCPServerType,
+    OpenCodeMCPLocalConfig,
+    OpenCodeMCPRemoteConfig,
+    OpenCodeMCPServerConfig,
+    OpenCodeMCPServerUIConfig,
+    OpenCodeMCPServerState,
+    OpenCodeMCPState,
+    OpenCodeMCPActions,
+    OpenCodeMCPStore,
+} from "./opencodeMcpStore";
+
+// ============================================================================
 // Combined Store Hook
 // ============================================================================
 

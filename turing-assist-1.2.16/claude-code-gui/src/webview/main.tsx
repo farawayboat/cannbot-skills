@@ -98,7 +98,7 @@ if (typeof window.acquireVsCodeApi === "function" && !window.vscode) {
 // This is a safety measure to prevent "s is not a function" errors
 try {
     const keysToRemove = ["session-manager-store", "opencode-store"];
-    keysToRemove.forEach(key => {
+    keysToRemove.forEach((key) => {
         localStorage.removeItem(key);
     });
     console.log("[Webview] Cleared old persist state for session-manager and opencode stores");
@@ -110,6 +110,27 @@ try {
 // ============================================================================
 // App Mount
 // ============================================================================
+
+const MIN_SKELETON_DISPLAY_TIME = 500;
+const skeletonStartTime = Date.now();
+
+const hideSkeleton = () => {
+    const elapsed = Date.now() - skeletonStartTime;
+    const remainingTime = Math.max(0, MIN_SKELETON_DISPLAY_TIME - elapsed);
+
+    setTimeout(() => {
+        if ((window as any).skeletonTimeout) {
+            clearTimeout((window as any).skeletonTimeout);
+        }
+        const skeleton = document.getElementById("skeleton");
+        if (skeleton) {
+            skeleton.classList.add("fade-out");
+            setTimeout(() => {
+                skeleton.style.display = "none";
+            }, 300);
+        }
+    }, remainingTime);
+};
 
 console.log("[Webview] Looking for root element...");
 const container = document.getElementById("root");
@@ -135,9 +156,17 @@ try {
         </React.StrictMode>,
     );
 
+    // 隐藏骨架屏 - 使用双重 requestAnimationFrame 确保 React 渲染完成
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            hideSkeleton();
+        });
+    });
+
     console.log("[Webview] App render initiated");
 } catch (error) {
     console.error("[Webview] Failed to render React app:", error);
+    hideSkeleton();
     container.innerHTML = `
     <div style="padding: 20px; color: red;">
       <h3>Failed to render application</h3>

@@ -221,8 +221,8 @@ export function HelpSection() {
           <Card className="!p-0">
             <div className="flex flex-col">
               <ConfigRow
-                title="Token usage"
-                description="Daily token usage across models"
+                title="View usage statistics"
+                description="View token usage statistics by day and model"
                 icon={TableCellsIcon}
                 onClick={() => navigate(ROUTES.STATS)}
               />

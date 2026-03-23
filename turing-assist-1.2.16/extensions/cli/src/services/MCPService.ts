@@ -288,9 +288,7 @@ export class MCPService
 
     const existingConnection = this.connections.get(serverName);
     if (existingConnection) {
-      if (existingConnection.status === "connected") {
-        await this.shutdownConnection(existingConnection);
-      }
+      await this.shutdownConnection(existingConnection);
       this.connections.delete(serverName);
     }
     await this.connectServer(serverConfig);

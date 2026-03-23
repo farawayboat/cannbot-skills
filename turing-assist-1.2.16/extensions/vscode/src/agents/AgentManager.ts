@@ -104,8 +104,7 @@ export class AgentManager {
     }
 
     if (this.activeAgent === agentId) {
-      console.log(`Already on agent ${agentId}, creating new session`);
-      await this.createNewSessionForAgent(agentId);
+      console.log(`Already on agent ${agentId}, skipping session creation`);
       return true;
     }
 
@@ -184,14 +183,6 @@ export class AgentManager {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     await this.focusView(agent.viewId);
-
-    vscode.window
-      .showInformationMessage(`Switched to ${agent.name}`, "Switch Again")
-      .then((selection) => {
-        if (selection === "Switch Again") {
-          this.showQuickPick();
-        }
-      });
   }
 
   private async focusView(viewId: string): Promise<void> {
@@ -234,14 +225,8 @@ export class AgentManager {
     if (selected) {
       if (selected.id !== currentAgent.id) {
         const success = await this.switchAgent(selected.id);
-        if (success) {
-          vscode.window.showInformationMessage(`已切换到 ${selected.label}`);
-        }
       } else {
         await this.createNewSessionForAgent(selected.id);
-        vscode.window.showInformationMessage(
-          `已为 ${selected.label} 创建新会话`,
-        );
       }
     }
   }

@@ -101,6 +101,12 @@ export type ToIdeFromWebviewOrCoreProtocol = {
   "skills/delete": [{ id: string; enabled: boolean }, { success: boolean }];
   "skills/create": [{ name: string; description: string }, { success: boolean }];
   "skills/uploadZip": [{ fileName: string; fileData: string }, { success: boolean; error?: string }];
+  // Token Usage and Quota Management
+  "stats/getTokenUsage": [undefined, any];
+  "stats/resetTokenUsage": [undefined, { success: boolean }];
+  "stats/addTokenUsage": [{ tokens: number; model?: string; provider?: string }, { success: boolean }];
+  "stats/getTokensPerDay": [undefined, { day: string; promptTokens: number; generatedTokens: number }[]];
+  "stats/getTokensPerModel": [undefined, { model: string; promptTokens: number; generatedTokens: number }[]];
 };
 
 export type ToWebviewOrCoreFromIdeProtocol = {

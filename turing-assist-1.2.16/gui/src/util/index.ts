@@ -2,6 +2,8 @@ import { ProfileDescription } from "core/config/ProfileLifecycleManager";
 import { KeyboardEvent as ReactKeyboardEvent } from "react";
 import { getLocalStorage } from "./localStorage";
 
+export const DEFAULT_TOKEN_QUOTA = Number(import.meta.env.VITE_DEFAULT_TOKEN_QUOTA) || 1000000;
+
 export type Platform = "mac" | "linux" | "windows" | "unknown";
 
 export function getPlatform(): Platform {

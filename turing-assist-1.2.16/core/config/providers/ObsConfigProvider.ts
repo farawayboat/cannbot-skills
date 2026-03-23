@@ -16,6 +16,7 @@ export interface ObsConfigResponse {
     defaultAutoCompleteOpt: any[];
     defaultLanguageBanned: any[];
     utWorkFlowUrl: string;
+    quota?: number;
 }
 
 export class ObsConfigProvider {
@@ -123,6 +124,10 @@ export class ObsConfigProvider {
         if (config.utWorkFlowUrl) {
             setUtVal(config.utWorkFlowUrl);
             console.log('[ObsConfigProvider] 已更新UT工作流URL');
+        }
+
+        if (config.quota) {
+            console.log(`[ObsConfigProvider] 已设置每日token配额: ${config.quota}`);
         }
 
         console.log('[ObsConfigProvider] 配置应用完成');

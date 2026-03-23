@@ -14,6 +14,7 @@ import {
     useUsageStore,
 } from "../stores";
 import { useOpenCodeStore } from "../stores/opencodeStore";
+import { useOpenCodeMCPStore } from "../stores/opencodeMcpStore";
 import { OpenCodeSessionStatus } from "../../shared/types/session";
 import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
 import type { ConversationListItem } from "../types/history";
@@ -603,6 +604,142 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 // 使用 setSessions 方法批量更新会话
                 useOpenCodeStore.getState().setSessions(sessionInfos);
                 console.log("[useMessageHandlers] 会话列表已更新到 store");
+            },
+
+            "opencode.mcpConfigLoaded": (msg: unknown) => {
+                const data = msg as {
+                    config?: {
+                        global?: { config: { mcp?: Record<string, any> }; path: string };
+                        project?: { config: { mcp?: Record<string, any> }; path: string };
+                        merged?: { mcp?: Record<string, any> };
+                    };
+                    error?: string;
+                    source?: "global" | "project";
+                };
+
+                console.log("[useMessageHandlers] 收到 MCP 配置加载结果");
+                if (data.error) {
+                    console.error("[useMessageHandlers] MCP 配置加载错误:", data.error);
+                    return;
+                }
+
+                if (!data.config) {
+                    console.warn("[useMessageHandlers] MCP 配置为空");
+                    return;
+                }
+
+                const { importFromConfig } = useOpenCodeMCPStore.getState();
+                const source = data.source || "project";
+
+                // 根据变更来源，导入对应来源的配置
+                // importFromConfig 会保留其他来源的服务器
+                if (source === "global" && data.config.global?.config?.mcp) {
+                    console.log("[useMessageHandlers] 导入全局 MCP 服务器:", Object.keys(data.config.global.config.mcp));
+                    importFromConfig({ mcp: data.config.global.config.mcp }, "global");
+                }
+                if (source === "project" && data.config.project?.config?.mcp) {
+                    console.log("[useMessageHandlers] 导入项目 MCP 服务器:", Object.keys(data.config.project.config.mcp));
+                    importFromConfig({ mcp: data.config.project.config.mcp }, "project");
+                }
+
+                // 如果是首次加载（没有 source），则导入合并后的配置
+                if (!data.source && data.config.merged?.mcp) {
+                    console.log("[useMessageHandlers] 首次加载，导入合并后的 MCP 服务器:", Object.keys(data.config.merged.mcp));
+                    importFromConfig({ mcp: data.config.merged.mcp }, "project");
+                }
+
+                console.log("[useMessageHandlers] MCP 服务器导入完成");
+            },
+
+            "opencode.mcpStatus": (msg: unknown) => {
+                const data = msg as {
+                    status?: Record<string, {
+                        status: string;
+                        error?: string;
+                        tools?: string[];
+                    }>;
+                    error?: string;
+                };
+
+                console.log("[useMessageHandlers] 收到 MCP 状态更新");
+                if (data.error) {
+                    console.error("[useMessageHandlers] MCP 状态错误:", data.error);
+                    return;
+                }
+
+                if (!data.status) {
+                    console.warn("[useMessageHandlers] MCP 状态为空");
+                    return;
+                }
+
+                const { setServerStatus, importServers } = useOpenCodeMCPStore.getState();
+
+                // 首先导入服务器配置
+                const configs = Object.entries(data.status).map(([name, statusInfo]) => ({
+                    id: name,
+                    name,
+                    enabled: statusInfo.status !== "disabled",
+                    description: statusInfo.error || undefined,
+                }));
+                importServers(configs);
+
+                // 然后更新每个服务器的连接状态
+                Object.entries(data.status).forEach(([name, statusInfo]) => {
+                    let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
+                    const backendStatus = statusInfo.status;
+
+                    if (backendStatus === "connected" || backendStatus === "ready") {
+                        status = "connected";
+                    } else if (backendStatus === "connecting" || backendStatus === "starting") {
+                        status = "connecting";
+                    } else if (backendStatus === "error" || backendStatus === "failed") {
+                        status = "error";
+                    } else if (backendStatus === "disabled") {
+                        status = "disabled";
+                    } else {
+                        status = "disconnected";
+                    }
+
+                    console.log(`[useMessageHandlers] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
+                    setServerStatus(name, status, statusInfo.error);
+                });
+
+                console.log("[useMessageHandlers] MCP 状态更新完成");
+            },
+
+            "opencode.mcpAdded": (msg: unknown) => {
+                const data = msg as {
+                    name: string;
+                    target?: "global" | "project";
+                    error?: string;
+                };
+
+                console.log("[useMessageHandlers] 收到 MCP 添加结果:", data.name);
+                if (data.error) {
+                    console.error("[useMessageHandlers] MCP 添加失败:", data.error);
+                    return;
+                }
+
+                console.log(`[useMessageHandlers] MCP 服务器 ${data.name} 已添加到 ${data.target || "global"} 配置`);
+                // 添加成功后，重新加载 MCP 配置以获取最新状态
+                // 前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
+            },
+
+            "opencode.mcpServerDeleted": (msg: unknown) => {
+                const data = msg as {
+                    name: string;
+                    target?: "global" | "project";
+                    error?: string;
+                };
+
+                console.log("[useMessageHandlers] 收到 MCP 删除结果:", data.name);
+                if (data.error) {
+                    console.error("[useMessageHandlers] MCP 删除失败:", data.error);
+                    return;
+                }
+
+                console.log(`[useMessageHandlers] MCP 服务器 ${data.name} 已从 ${data.target || "global"} 配置中删除`);
+                // 删除成功后，前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
             },
         };
 

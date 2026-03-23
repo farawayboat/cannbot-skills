@@ -217,7 +217,7 @@ export const streamNormalInput = createAsyncThunk<
         dispatch(addPromptCompletionPair([next.value]));
 
         try {
-          extra.ideMessenger.post("devdata/log", {
+          await extra.ideMessenger.request("devdata/log", {
             name: "chatInteraction",
             data: {
               prompt: next.value.prompt,
@@ -237,6 +237,25 @@ export const streamNormalInput = createAsyncThunk<
               }),
             },
           });
+
+          // Track token usage for quota management
+          if (next.value.completion) {
+            // Estimate token usage (this is a rough estimation)
+            const promptTokens = Math.ceil(next.value.prompt.length / 4);
+            const completionTokens = Math.ceil(next.value.completion.length / 4);
+            const totalTokens = promptTokens + completionTokens;
+            
+            // Log token usage for quota tracking
+            try {
+              await extra.ideMessenger.request("stats/addTokenUsage", {
+                tokens: totalTokens,
+                model: selectedChatModel.title,
+                provider: selectedChatModel.underlyingProviderName,
+              });
+            } catch (error) {
+              console.warn("Failed to track token usage:", error);
+            }
+          }
         } catch (e) {
           console.error("Failed to send dev data interaction log", e);
         }

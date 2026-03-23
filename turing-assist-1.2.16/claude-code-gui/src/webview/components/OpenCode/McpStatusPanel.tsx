@@ -1,15 +1,20 @@
 /**
- * MCP Status Panel
+ * OpenCode MCP Status Panel
  *
- * 显示已配置的 MCP 服务器列表及其状态
- * 支持启用/禁用服务器，点击打开配置对话框
+ * OpenCode 模式专用的 MCP 服务器状态面板
+ * 使用独立的 `useOpenCodeMCPStore`，与 Claude Code 模式完全隔离
+ *
+ * 功能：
+ * - 显示已配置的 MCP 服务器列表及其状态
+ * - 支持启用/禁用服务器
+ * - 点击打开配置对话框
+ * - 手动刷新配置
  *
  * @module components/OpenCode/McpStatusPanel
  */
 
-import React, { memo, useCallback } from "react";
+import React, { memo, useCallback, useState } from "react";
 import {
-    Server,
     CheckCircle2,
     XCircle,
     AlertCircle,
@@ -18,13 +23,28 @@ import {
     Settings,
     Plus,
     Wrench,
+    Globe,
+    Terminal,
+    RefreshCw,
+    Trash2,
 } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
 import {
-    useMCPStore,
-    type MCPServerState,
-    type MCPServerStatus,
-} from "../../stores/mcpStore";
+    useOpenCodeMCPStore,
+    type OpenCodeMCPServerState,
+    type OpenCodeMCPServerStatus,
+} from "../../stores/opencodeMcpStore";
+import { getVSCode } from "../../hooks/useVSCode";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+    DialogFooter,
+    DialogClose,
+} from "../../ui/dialog";
+import { Button } from "../../ui/button";
 
 // ============================================================================
 // Types
@@ -46,7 +66,7 @@ interface McpStatusPanelProps {
 /**
  * 获取状态图标和颜色
  */
-function getStatusInfo(status: MCPServerStatus): {
+function getStatusInfo(status: OpenCodeMCPServerStatus): {
     icon: React.ReactNode;
     color: string;
     text: string;
@@ -89,7 +109,7 @@ function getStatusInfo(status: MCPServerStatus): {
 /**
  * 获取服务器图标
  */
-function getServerIcon(server: MCPServerState): React.ReactNode {
+function getServerIcon(server: OpenCodeMCPServerState): React.ReactNode {
     if (server.config.icon) {
         // 如果是 emoji，直接显示
         if (server.config.icon.length <= 2) {
@@ -104,8 +124,11 @@ function getServerIcon(server: MCPServerState): React.ReactNode {
             />
         );
     }
-    // 默认图标
-    return <Server className="size-4" />;
+    // 根据服务器类型返回不同图标
+    if (server.config.type === "remote") {
+        return <Globe className="size-4" />;
+    }
+    return <Terminal className="size-4" />;
 }
 
 // ============================================================================
@@ -113,15 +136,17 @@ function getServerIcon(server: MCPServerState): React.ReactNode {
 // ============================================================================
 
 interface ServerItemProps {
-    server: MCPServerState;
+    server: OpenCodeMCPServerState;
     onToggle: () => void;
     onConfigure: () => void;
+    onDelete: () => void;
 }
 
 const ServerItem = memo(function ServerItem({
     server,
     onToggle,
     onConfigure,
+    onDelete,
 }: ServerItemProps) {
     const statusInfo = getStatusInfo(server.status);
     const toolCount = server.tools.length;
@@ -185,6 +210,16 @@ const ServerItem = memo(function ServerItem({
                 >
                     <Settings className="size-3.5" />
                 </button>
+
+                {/* 删除 */}
+                <button
+                    type="button"
+                    onClick={onDelete}
+                    className="p-1.5 rounded-md text-white/50 hover:text-red-400 hover:bg-red-400/10 transition-colors"
+                    title="删除服务器"
+                >
+                    <Trash2 className="size-3.5" />
+                </button>
             </div>
         </div>
     );
@@ -199,15 +234,52 @@ export const McpStatusPanel = memo(function McpStatusPanel({
     onOpenConfig,
     onClose,
 }: McpStatusPanelProps) {
-    const servers = useMCPStore((state) => state.servers);
-    const toggleServer = useMCPStore((state) => state.toggleServer);
-    const setSelectedServer = useMCPStore((state) => state.setSelectedServer);
+    const servers = useOpenCodeMCPStore((state) => state.servers);
+    const toggleServer = useOpenCodeMCPStore((state) => state.toggleServer);
+    const deleteServer = useOpenCodeMCPStore((state) => state.deleteServer);
+    const setSelectedServer = useOpenCodeMCPStore((state) => state.setSelectedServer);
+    const [isRefreshing, setIsRefreshing] = useState(false);
+
+    // 删除确认对话框状态
+    const [deleteConfirm, setDeleteConfirm] = useState<{
+        open: boolean;
+        serverId: string | null;
+        serverName: string;
+    }>({
+        open: false,
+        serverId: null,
+        serverName: "",
+    });
 
     const handleToggle = useCallback(
         (id: string) => {
+            // 获取服务器当前状态
+            const server = servers.find((s) => s.config.id === id);
+            if (!server) return;
+
+            // 计算新的启用状态（与当前状态相反）
+            const newEnabled = !server.config.enabled;
+
+            // 更新本地 store
             toggleServer(id);
+
+            // 发送消息到后端，持久化更改到配置文件
+            const vscodeApi = getVSCode();
+            if (vscodeApi) {
+                vscodeApi.postMessage({
+                    type: "opencode.updateMcpServer",
+                    name: id,
+                    config: {
+                        type: server.config.type,
+                        enabled: newEnabled,
+                    },
+                    target: server.config.source || "global",
+                });
+            }
+
+            console.log("[McpStatusPanel] 切换 MCP 服务器:", id, "enabled:", newEnabled);
         },
-        [toggleServer]
+        [toggleServer, servers]
     );
 
     const handleConfigure = useCallback(
@@ -218,10 +290,78 @@ export const McpStatusPanel = memo(function McpStatusPanel({
         [setSelectedServer, onOpenConfig]
     );
 
+    // 点击删除按钮 - 显示确认对话框
+    const handleDeleteClick = useCallback(
+        (serverId: string) => {
+            const server = servers.find((s) => s.config.id === serverId);
+            if (!server) return;
+
+            setDeleteConfirm({
+                open: true,
+                serverId,
+                serverName: server.config.name,
+            });
+        },
+        [servers]
+    );
+
+    // 确认删除
+    const handleConfirmDelete = useCallback(() => {
+        if (!deleteConfirm.serverId) return;
+
+        const server = servers.find((s) => s.config.id === deleteConfirm.serverId);
+        if (!server) {
+            setDeleteConfirm({ open: false, serverId: null, serverName: "" });
+            return;
+        }
+
+        console.log("[McpStatusPanel] 删除 MCP 服务器:", deleteConfirm.serverId);
+
+        // 从本地 store 删除
+        deleteServer(deleteConfirm.serverId);
+
+        // 发送消息到后端，从配置文件和 OpenCode API 中删除
+        const vscodeApi = getVSCode();
+        if (vscodeApi) {
+            vscodeApi.postMessage({
+                type: "opencode.deleteMcpServer",
+                name: deleteConfirm.serverId,
+                target: server.config.source || "global",
+            });
+        }
+
+        // 关闭确认对话框
+        setDeleteConfirm({ open: false, serverId: null, serverName: "" });
+    }, [deleteConfirm.serverId, servers, deleteServer]);
+
+    // 取消删除
+    const handleCancelDelete = useCallback(() => {
+        setDeleteConfirm({ open: false, serverId: null, serverName: "" });
+    }, []);
+
     const handleAddNew = useCallback(() => {
         setSelectedServer(null);
         onOpenConfig();
     }, [setSelectedServer, onOpenConfig]);
+
+    // 刷新 MCP 配置
+    const handleRefresh = useCallback(() => {
+        setIsRefreshing(true);
+        console.log("[McpStatusPanel] 刷新 MCP 配置...");
+
+        // 发送消息到后端重新加载配置
+        const vscodeApi = getVSCode();
+        if (vscodeApi) {
+            vscodeApi.postMessage({
+                type: "opencode.loadMcpConfig",
+            });
+        }
+
+        // 设置一个短超时来重置刷新状态
+        setTimeout(() => {
+            setIsRefreshing(false);
+        }, 1000);
+    }, []);
 
     if (!open) return null;
 
@@ -231,7 +371,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
     return (
         <div
             role="dialog"
-            className="absolute inset-x-0 bottom-full z-50 mb-2 origin-bottom-left overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl"
+            className="fixed bottom-16 left-2 right-2 z-[100] origin-bottom-left overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl"
             onMouseDown={(e) => e.preventDefault()}
         >
             {/* 头部 */}
@@ -243,14 +383,33 @@ export const McpStatusPanel = memo(function McpStatusPanel({
                         {connectedCount}/{enabledCount} 已连接
                     </span>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleAddNew}
-                    className="flex items-center gap-1 px-2 py-1 text-xs text-orange-400 hover:bg-orange-400/10 rounded-md transition-colors"
-                >
-                    <Plus className="size-3" />
-                    添加
-                </button>
+                <div className="flex items-center gap-1">
+                    {/* 刷新按钮 */}
+                    <button
+                        type="button"
+                        onClick={handleRefresh}
+                        disabled={isRefreshing}
+                        className={cn(
+                            "flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors",
+                            isRefreshing
+                                ? "text-white/30 cursor-not-allowed"
+                                : "text-blue-400 hover:bg-blue-400/10"
+                        )}
+                        title="从配置文件重新加载"
+                    >
+                        <RefreshCw className={cn("size-3", isRefreshing && "animate-spin")} />
+                        刷新
+                    </button>
+                    {/* 添加按钮 */}
+                    <button
+                        type="button"
+                        onClick={handleAddNew}
+                        className="flex items-center gap-1 px-2 py-1 text-xs text-orange-400 hover:bg-orange-400/10 rounded-md transition-colors"
+                    >
+                        <Plus className="size-3" />
+                        添加
+                    </button>
+                </div>
             </div>
 
             {/* 服务器列表 */}
@@ -273,6 +432,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
                             server={server}
                             onToggle={() => handleToggle(server.config.id)}
                             onConfigure={() => handleConfigure(server.config.id)}
+                            onDelete={() => handleDeleteClick(server.config.id)}
                         />
                     ))
                 )}
@@ -282,6 +442,36 @@ export const McpStatusPanel = memo(function McpStatusPanel({
             <div className="px-3 py-2 border-t border-white/5 text-xs text-white/40">
                 MCP 服务器提供额外的工具和能力
             </div>
+
+            {/* 删除确认对话框 */}
+            <Dialog open={deleteConfirm.open} onOpenChange={(open) => !open && handleCancelDelete()}>
+                <DialogContent className="sm:max-w-md" showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle className="text-red-400">确认删除</DialogTitle>
+                        <DialogDescription>
+                            确定要删除 MCP 服务器 <strong>"{deleteConfirm.serverName}"</strong> 吗？
+                            <br />
+                            <span className="text-white/50 text-xs mt-2 block">
+                                此操作将从配置文件中删除该服务器，且无法撤销。
+                            </span>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <DialogClose render={<Button variant="outline" size="sm" />}>
+                            取消
+                        </DialogClose>
+                        <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={handleConfirmDelete}
+                            className="bg-red-500 hover:bg-red-600 text-white"
+                        >
+                            <Trash2 className="size-3.5 mr-1" />
+                            删除
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 });

@@ -6,9 +6,10 @@ import * as vscode from "vscode";
 import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
+import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
 import { OpenCodeService } from "../services/OpenCodeService";
-import { SkillsService, SkillConfig, SkillContent } from "../services/SkillsService";
 import { PermissionService } from "../services/PermissionService";
+import { SkillConfig, SkillContent, SkillsService } from "../services/SkillsService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import type { ClaudeMessage } from "../../shared/types";
 import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
@@ -42,8 +43,12 @@ export class PanelProvider {
         this._webviewReadyResolve = resolve;
     });
 
+    // Target mode for webview initialization
+    private _targetMode: "claude" | "opencode" | undefined = undefined;
+
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
+    private _openCodeConfigService: OpenCodeConfigService | undefined;
 
     // Skills service
     private _skillsService: SkillsService | undefined;
@@ -64,6 +69,14 @@ export class PanelProvider {
     ) {
         // Initialize OpenCode service
         this._openCodeService = new OpenCodeService();
+
+        // Initialize OpenCode config service (will be set up when workspace is available)
+        const workspaceFolders = vscode.workspace.workspaceFolders;
+        const projectRoot = workspaceFolders?.[0]?.uri?.fsPath;
+        this._openCodeConfigService = new OpenCodeConfigService(_context, projectRoot);
+
+        // Setup config file watcher for real-time updates
+        this._setupConfigWatcher();
 
         // Initialize managers
         this._stateManager = new SessionStateManager();
@@ -146,7 +159,8 @@ export class PanelProvider {
     private _setupOpenCodeServiceHandlers(): void {
         // 监听 OpenCode 消息事件
         this._openCodeService.on("messageDelta", (data: any) => {
-            console.log("[PanelProvider] OpenCode messageDelta:", data);
+            // 减少日志：流式更新不打印详细日志
+            // console.log("[PanelProvider] OpenCode messageDelta:", data);
             this._postMessage({
                 type: "opencode.messageDelta",
                 sessionId: data.sessionId,
@@ -169,14 +183,53 @@ export class PanelProvider {
                 type: "opencode.sessionStatusChanged",
                 sessionInfo,
             });
+
+            // 更新 VSCode 标题栏按钮状态
+            // 当会话状态为 RUNNING 时禁用按钮，IDLE 时启用按钮
+            const isProcessing = sessionInfo?.status === "running";
+            this.updateProcessingContext(isProcessing);
         });
 
         this._openCodeService.on("permissionRequested", (data: any) => {
             console.log("[PanelProvider] OpenCode permissionRequested:", data);
+            // data 结构: { sessionId, data: PermissionRequest }
+            // PermissionRequest (SDK v2): {
+            //   id, sessionID, permission (权限类型名称),
+            //   patterns, metadata (包含 tool, command, path 等),
+            //   always, tool (工具调用引用 {messageID, callID})
+            // }
+            const permission = data.data;
             this._postMessage({
                 type: "opencode.permissionRequested",
                 sessionId: data.sessionId,
-                data: data.data,
+                permission: {
+                    id: permission?.id,
+                    sessionID: permission?.sessionID || data.sessionId,
+                    requestID: permission?.id, // SDK 使用 id 作为 requestID
+                    // 权限类型名称（如 "bash", "edit", "todowrite"）
+                    permission: permission?.permission,
+                    // 工具调用引用（用于响应时定位）
+                    tool: permission?.tool,
+                    // metadata 中包含详细信息
+                    metadata: permission?.metadata,
+                    // 兼容旧字段（部分信息可能在 metadata 中）
+                    path: permission?.path || permission?.metadata?.path,
+                    command: permission?.command || permission?.metadata?.command,
+                    message: permission?.message || permission?.metadata?.message,
+                    suggestions: permission?.suggestions || permission?.metadata?.suggestions,
+                },
+            });
+        });
+
+        this._openCodeService.on("permissionReplied", (data: any) => {
+            console.log("[PanelProvider] OpenCode permissionReplied:", data);
+            // data 结构: { sessionId, data: { requestID, reply } }
+            // 发送消息到 webview，使用 requestID 字段（与 SDK 事件属性一致）
+            this._postMessage({
+                type: "opencode.permissionReplied",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+                reply: data.data?.reply,
             });
         });
 
@@ -184,6 +237,65 @@ export class PanelProvider {
             console.log("[PanelProvider] OpenCode questionAsked:", data);
             this._postMessage({
                 type: "opencode.questionAsked",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        this._openCodeService.on("questionReplied", (data: any) => {
+            console.log("[PanelProvider] OpenCode questionReplied:", data);
+            // data 结构: { sessionId, data: { requestID, answers } }
+            this._postMessage({
+                type: "opencode.questionReplied",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+            });
+        });
+
+        this._openCodeService.on("questionRejected", (data: any) => {
+            console.log("[PanelProvider] OpenCode questionRejected:", data);
+            // data 结构: { sessionId, data: { requestID } }
+            this._postMessage({
+                type: "opencode.questionRejected",
+                sessionId: data.sessionId,
+                requestID: data.data?.requestID,
+            });
+        });
+
+        // 监听服务器连接成功事件
+        this._openCodeService.on("serverConnected", (data: any) => {
+            console.log("[PanelProvider] OpenCode serverConnected:", data);
+            this._postMessage({
+                type: "opencode.serverConnected",
+                data: data,
+            });
+        });
+
+        // 监听会话删除事件
+        this._openCodeService.on("sessionDeleted", (data: any) => {
+            console.log("[PanelProvider] OpenCode sessionDeleted:", data);
+            this._postMessage({
+                type: "opencode.sessionDeleted",
+                sessionId: data.sessionId,
+                data: data.data,
+            });
+        });
+
+        // 监听消息移除事件
+        this._openCodeService.on("messageRemoved", (data: any) => {
+            console.log("[PanelProvider] OpenCode messageRemoved:", data);
+            this._postMessage({
+                type: "opencode.messageRemoved",
+                sessionId: data.sessionId,
+                messageID: data.data?.messageID,
+            });
+        });
+
+        // 监听待办事项更新事件
+        this._openCodeService.on("todoUpdated", (data: any) => {
+            console.log("[PanelProvider] OpenCode todoUpdated:", data);
+            this._postMessage({
+                type: "opencode.todoUpdated",
                 sessionId: data.sessionId,
                 data: data.data,
             });
@@ -201,7 +313,12 @@ export class PanelProvider {
 
         // 监听 session diff 事件（参考 palot 项目）
         this._openCodeService.on("sessionDiff", (data: any) => {
-            console.log("[PanelProvider] OpenCode sessionDiff:", data.sessionId, "diffs:", data.diffs?.length);
+            console.log(
+                "[PanelProvider] OpenCode sessionDiff:",
+                data.sessionId,
+                "diffs:",
+                data.diffs?.length,
+            );
             this._postMessage({
                 type: "opencode.sessionDiff",
                 sessionId: data.sessionId,
@@ -215,6 +332,18 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.error",
                 error: error.message || String(error),
+            });
+        });
+
+        // 监听工具执行超时事件
+        this._openCodeService.on("toolTimeout", (data: any) => {
+            console.log("[PanelProvider] OpenCode toolTimeout:", data);
+            this._postMessage({
+                type: "opencode.toolTimeout",
+                sessionId: data.sessionId,
+                toolName: data.toolName,
+                callID: data.callID,
+                elapsed: data.elapsed,
             });
         });
 
@@ -554,6 +683,18 @@ export class PanelProvider {
         // Reset counters
         this._stateManager.resetSession();
 
+        // 通知前端清除消息列表，创建新会话视图
+        this._postMessage({
+            type: "restoreState",
+            state: {
+                messages: [],
+                sessionId: newSessionId,
+                isProcessing: false,
+                totalCost: 0,
+                totalTokens: { input: 0, output: 0 },
+            },
+        });
+
         console.log("[PanelProvider] Started new session with ID:", newSessionId);
     }
 
@@ -565,7 +706,7 @@ export class PanelProvider {
         this.newSession();
 
         vscode.window.showInformationMessage(
-            "WSL configuration changed. Started a new CANN-ASSIST session.",
+            "WSL configuration changed. Started a new CANNBOT session.",
             "OK",
         );
     }
@@ -582,7 +723,7 @@ export class PanelProvider {
             const errorMessage = error instanceof Error ? error.message : String(error);
             console.error("[PanelProvider] Failed to connect OpenCode server:", errorMessage);
             vscode.window.showWarningMessage(
-                `OpenCode 服务启动失败: ${errorMessage}。OpenCode 功能可能不可用。`
+                `OpenCode 服务启动失败: ${errorMessage}。OpenCode 功能可能不可用。`,
             );
         }
     }
@@ -635,6 +776,11 @@ export class PanelProvider {
         // Dispose OpenCode service
         this._openCodeService.dispose();
 
+        // Dispose OpenCode config service
+        if (this._openCodeConfigService) {
+            this._openCodeConfigService.dispose();
+        }
+
         // Dispose Skills service (if created)
         // Note: SkillsService doesn't require explicit disposal
 
@@ -652,6 +798,73 @@ export class PanelProvider {
     }
 
     // ==================== Private Methods ====================
+
+    /**
+     * 设置配置文件监听器
+     * 当配置文件变更时，自动重新加载并发送更新到前端
+     */
+    private _setupConfigWatcher(): void {
+        if (!this._openCodeConfigService) {
+            return;
+        }
+
+        // 开始监听配置文件变更
+        this._openCodeConfigService.startWatching();
+
+        // 订阅配置变更事件
+        const disposable = this._openCodeConfigService.onDidChangeConfig(async (event) => {
+            console.log(`[PanelProvider] 配置文件已变更 (${event.source}):`, event.path);
+
+            try {
+                // 重新加载合并后的配置
+                const result = await this._openCodeConfigService!.loadConfigs();
+
+                // 发送更新到前端，包含变更来源
+                this._postMessage({
+                    type: "opencode.mcpConfigLoaded",
+                    config: result,
+                    source: event.source, // 添加变更来源
+                });
+
+                console.log("[PanelProvider] 已发送 MCP 配置更新到前端，来源:", event.source);
+
+                // 同步到 OpenCode 后端
+                if (result.merged.mcp) {
+                    await this._syncMcpServersToBackend(result.merged.mcp);
+                }
+            } catch (error) {
+                console.error("[PanelProvider] 处理配置变更失败:", error);
+            }
+        });
+
+        this._globalDisposables.push(disposable);
+    }
+
+    /**
+     * 同步 MCP 服务器到 OpenCode 后端
+     */
+    private async _syncMcpServersToBackend(mcpConfig: Record<string, any>): Promise<void> {
+        if (!this._openCodeService || this._openCodeService.connectionStatus !== "connected") {
+            console.log("[PanelProvider] OpenCode 服务未连接，跳过 MCP 同步");
+            return;
+        }
+
+        console.log("[PanelProvider] 同步 MCP 服务器到后端:", Object.keys(mcpConfig));
+
+        for (const [name, config] of Object.entries(mcpConfig)) {
+            try {
+                if (config && typeof config === "object") {
+                    const enabled = (config as any).enabled !== false;
+                    if (enabled) {
+                        await this._openCodeService.addMcpServer(name, config as any);
+                        console.log(`[PanelProvider] 已添加 MCP 服务器: ${name}`);
+                    }
+                }
+            } catch (error) {
+                console.error(`[PanelProvider] 添加 MCP 服务器 ${name} 失败:`, error);
+            }
+        }
+    }
 
     private _closeSidebar(): void {
         if (this._webviewView) {
@@ -862,7 +1075,35 @@ export class PanelProvider {
         if (!webview) {
             return "<html><body>Loading...</body></html>";
         }
-        return getHtml(webview, this._extensionUri);
+        return getHtml(webview, this._extensionUri, this._targetMode);
+    }
+
+    public setTargetMode(mode: "claude" | "opencode"): void {
+        this._targetMode = mode;
+    }
+
+    public reloadWebviewWithMode(mode: "claude" | "opencode"): void {
+        this._targetMode = mode;
+        const webview = this._panel?.webview || this._webview;
+        if (webview) {
+            this._webviewReady = false;
+            this._webviewReadyPromise = new Promise((resolve) => {
+                this._webviewReadyResolve = resolve;
+            });
+            webview.html = this._getHtmlForWebview();
+            this._setupWebviewMessageHandler(webview);
+            console.log(`[PanelProvider] 已重新加载 webview，目标模式: ${mode}`);
+        }
+    }
+
+    public switchToClaudeCode(): void {
+        this._targetMode = "claude";
+        const webview = this._panel?.webview || this._webview;
+        if (webview) {
+            webview.postMessage({
+                type: "switchToClaudeGui",
+            });
+        }
     }
 
     private async _handleWebviewMessage(message: WebviewMessage): Promise<void> {
@@ -904,6 +1145,7 @@ export class PanelProvider {
             permissionService: this._permissionService,
             mcpService: this._mcpService,
             openCodeService: this._openCodeService,
+            openCodeConfigService: this._openCodeConfigService,
             skillsService: this._getSkillsService(),
             // usageService: this._usageService,  // 禁用 API 速率限制功能
 
@@ -953,7 +1195,8 @@ export class PanelProvider {
 
             // Skills management
             loadSkills: () => this._loadSkills(),
-            uploadSkill: (fileName: string, fileData: string) => this._uploadSkill(fileName, fileData),
+            uploadSkill: (fileName: string, fileData: string) =>
+                this._uploadSkill(fileName, fileData),
             toggleSkill: (id: string, enabled: boolean) => this._toggleSkill(id, enabled),
             deleteSkill: (id: string) => this._deleteSkill(id),
             getSkillContent: (id: string) => this._getSkillContent(id),
@@ -1334,7 +1577,7 @@ export class PanelProvider {
         }
 
         vscode.window
-            .showWarningMessage(`CANNBot需要权限使用：${toolName}`, "Review")
+            .showWarningMessage(`CANNBot需要使用权限：${toolName}`, "Review")
             .then((selection) => {
                 if (selection === "Review") {
                     this.show();

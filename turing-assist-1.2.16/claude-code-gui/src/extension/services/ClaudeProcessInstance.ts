@@ -8,17 +8,15 @@
  */
 
 import * as cp from "child_process";
-import * as vscode from "vscode";
 import { EventEmitter } from "events";
+import * as vscode from "vscode";
 import {
-    PermissionStatus,
-    PermissionDecision,
-    DEFAULT_WSL_CONFIG,
     getCommandPattern,
-    ToolName,
     isToolBlockedInPlanMode,
+    PermissionDecision,
+    PermissionStatus,
+    ToolName
 } from "../../shared/constants";
-import { convertToWSLPath } from "../utils";
 import { AdaptiveCacheManager } from "./AdaptiveCacheManager";
 
 /**
@@ -121,7 +119,14 @@ export class ClaudeProcessInstance {
         }
 
         // Default model: claude-haiku-4-5-20251001
-        args.push("--model", "claude-haiku-4-5-20251001");
+        //args.push("--model", "claude-haiku-4-5-20251001");
+        args.push("--model", "opus");
+
+        // Add MCP config path if provided
+        if (this._options.mcpConfigPath) {
+            args.push("--mcp-config", this._options.mcpConfigPath);
+            console.log("[ProcessInstance] MCP config path:", this._options.mcpConfigPath);
+        }
 
         // Note: System prompt is now prepended to user messages in ClaudeService
         // instead of using --append-system-prompt to ensure it's always applied
@@ -679,6 +684,28 @@ export class ClaudeProcessInstance {
                 },
             };
         } else {
+            // Check if this is a WebSearch denial
+            const isWebSearchDenial = pendingRequest.toolName === ToolName.WebSearch;
+            // Check if this is an MCP tool denial (any MCP tool)
+            const isMcpToolDenial = pendingRequest.toolName.startsWith("mcp__");
+
+            let denialMessage = "User denied permission";
+            let shouldInterrupt = true;
+
+            if (isWebSearchDenial) {
+                // For WebSearch denial, suggest MCP tools as an alternative
+                // This allows Claude to try alternative tools (e.g., MCP servers)
+                denialMessage = "Permission denied for WebSearch. You can try using MCP tools instead (tools with names starting with 'mcp__').";
+                shouldInterrupt = false;
+                console.log("[ProcessInstance] WebSearch denied, allowing Claude to try MCP tools");
+            } else if (isMcpToolDenial) {
+                // For any MCP tool denial, suggest other alternatives
+                const mcpServerName = this._extractMcpServerName(pendingRequest.toolName);
+                denialMessage = `Permission denied for MCP tool (${mcpServerName}). You can try using other MCP tools or built-in tools as an alternative.`;
+                shouldInterrupt = false;
+                console.log("[ProcessInstance] MCP tool denied:", pendingRequest.toolName);
+            }
+
             response = {
                 type: "control_response",
                 response: {
@@ -686,8 +713,8 @@ export class ClaudeProcessInstance {
                     request_id: requestId,
                     response: {
                         behavior: PermissionDecision.Deny,
-                        message: "User denied permission",
-                        interrupt: true,
+                        message: denialMessage,
+                        interrupt: shouldInterrupt,
                         toolUseID: pendingRequest.toolUseId,
                     },
                 },
@@ -872,6 +899,21 @@ export class ClaudeProcessInstance {
             instanceId: this.getId(),
             timestamp: Date.now(),
         });
+    }
+
+    // ==================== MCP Tool Helper Methods ====================
+
+    /**
+     * Extract the MCP server name from a tool name
+     * For example: mcp__zhipu-web-search__search -> zhipu-web-search
+     */
+    private _extractMcpServerName(toolName: string): string | null {
+        if (!toolName.startsWith("mcp__")) {
+            return null;
+        }
+
+        const parts = toolName.split("__");
+        return parts.length >= 2 ? parts[1] : null;
     }
 
     /**

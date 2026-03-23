@@ -256,6 +256,30 @@ export const providers: Partial<Record<string, ProviderInfo>> = {
       ...completionParamsInputsConfigs,
     ],
   },
+  dashscope: {
+    title: "Alibaba DashScope",
+    provider: "openai",
+    description: "Use Alibaba DashScope (Bailian) API for LLMs",
+    longDescription: `Alibaba DashScope provides access to powerful AI models including GLM series. To get started, visit [DashScope Console](https://dashscope.console.aliyun.com/) to obtain your API key.`,
+    icon: "aliyun.png",
+    tags: [ModelProviderTags.RequiresApiKey],
+    refPage: "dashscope",
+    apiKeyUrl: "https://dashscope.console.aliyun.com/apiKey",
+    params: {
+      apiBase: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    },
+    collectInputFor: [
+      {
+        inputType: "text",
+        key: "apiKey",
+        label: "API Key",
+        placeholder: "Enter your DashScope API key",
+        required: true,
+      },
+      ...completionParamsInputsConfigs,
+    ],
+    packages: [models.glm5],
+  },
   "function-network": {
     title: "Function Network",
     provider: "function-network",

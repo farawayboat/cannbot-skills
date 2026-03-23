@@ -21,6 +21,7 @@ export type ToolCategory =
 	| "plan"
 	| "ask"
 	| "fetch"
+	| "skill"
 	| "other"
 
 export const TOOL_CATEGORY_COLORS: Record<ToolCategory, string> = {
@@ -31,7 +32,29 @@ export const TOOL_CATEGORY_COLORS: Record<ToolCategory, string> = {
 	plan: "border-l-emerald-500/60",
 	ask: "border-l-cyan-500/60",
 	fetch: "border-l-sky-500/60",
+	skill: "border-l-orange-500/60",
 	other: "border-l-muted-foreground/20",
+}
+
+// 内置 slash command 列表（这些不是 skill）
+const BUILT_IN_SLASH_COMMANDS = new Set([
+	"undo",
+	"redo",
+	"compact",
+	"fork",
+	"skills",
+	"clear",
+	"help",
+	"init",
+	"review",
+])
+
+/**
+ * 检查是否是 MCP 工具
+ * MCP 工具通常以 mcp__ 开头
+ */
+function isMcpTool(tool: string): boolean {
+	return tool.startsWith("mcp__") || tool.startsWith("mcp_")
 }
 
 export function getToolCategory(tool: string): ToolCategory {
@@ -57,6 +80,14 @@ export function getToolCategory(tool: string): ToolCategory {
 		case "webfetch":
 			return "fetch"
 		default:
+			// 排除 MCP 工具
+			if (isMcpTool(tool)) {
+				return "other"
+			}
+			// 反向检测：以 / 开头，但不是内置 slash command，则是 skill
+			if (tool.startsWith("/") && !BUILT_IN_SLASH_COMMANDS.has(tool.slice(1))) {
+				return "skill"
+			}
 			return "other"
 	}
 }

@@ -43,6 +43,7 @@ export async function unrollLocalYamlBlocks(
     const config =
       "config" in unrollResult ? unrollResult.config : unrollResult;
     const errors = "errors" in unrollResult ? unrollResult.errors : [];
+
     return {
       config,
       errors,

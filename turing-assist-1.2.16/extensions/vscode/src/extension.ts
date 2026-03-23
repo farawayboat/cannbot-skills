@@ -5,8 +5,8 @@
 import { setupCa } from "core/util/ca";
 import { extractMinimalStackTraceInfo } from "core/util/extractMinimalStackTraceInfo";
 import { Telemetry } from "core/util/posthog";
-import * as vscode from "vscode";
 import * as path from 'path';
+import * as vscode from "vscode";
 
 import { SentryLogger } from "core/util/sentry/SentryLogger";
 import { AgentManager } from "./agents/AgentManager";
@@ -103,31 +103,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
   SharedStateManager.init(context);
   const agentManager = AgentManager.getInstance();
-
-  context.subscriptions.push(
-    vscode.commands.registerCommand("cann-assist.switchGUI", async () => {
-      await agentManager.showQuickPick();
-    })
-  );
-
-  const agentStatusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 99);
-  agentStatusBar.text = "$(sync) AI Assistant";
-  agentStatusBar.tooltip = "点击切换AI助手";
-  agentStatusBar.command = "cann-assist.switchGUI";
-  agentStatusBar.show();
-  context.subscriptions.push(agentStatusBar);
-
-  agentManager.onDidChangeAgent((agentId) => {
-    const agent = agentManager.getAgentById(agentId);
-    if (agent) {
-      agentStatusBar.text = `$(sync) ${agent.name}`;
-      agentStatusBar.tooltip = `当前AI助手: ${agent.name} (点击切换)`;
-    }
-  });
-
-  const currentAgent = agentManager.getActiveAgent();
-  agentStatusBar.text = `$(sync) ${currentAgent.name}`;
-  agentStatusBar.tooltip = `当前AI助手: ${currentAgent.name} (点击切换)`;
 
   return dynamicImportAndActivate(context).catch((e) => {
     console.log("Error activating extension: ", e);

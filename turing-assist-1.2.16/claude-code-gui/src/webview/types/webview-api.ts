@@ -63,7 +63,15 @@ export type ExtensionToWebviewMessageType =
     | "opencode.sessionRenamed"
     | "opencode.sessionInfo"
     | "opencode.sessionDiff"
-    | "sessionModeChanged";
+    | "opencode.mcpConfigLoaded"
+    | "opencode.mcpStatus"
+    | "opencode.mcpAdded"
+    | "opencode.mcpServerDeleted"
+    | "opencode.filesFound"
+    | "opencode.instanceDisposed"
+    | "opencode.allInstancesDisposed"
+    | "sessionModeChanged"
+    | "claudeCliSkills";
 
 /**
  * Union type of all extension to webview messages
@@ -102,7 +110,15 @@ export type ExtensionToWebviewMessage =
     | OpenCodeSessionRenamedMessage
     | OpenCodeSessionInfoMessage
     | OpenCodeSessionDiffMessage
-    | SessionModeChangedMessage;
+    | OpenCodeMcpConfigLoadedMessage
+    | OpenCodeMcpStatusMessage
+    | OpenCodeMcpAddedMessage
+    | OpenCodeMcpServerDeletedMessage
+    | OpenCodeFilesFoundMessage
+    | OpenCodeInstanceDisposedMessage
+    | OpenCodeAllInstancesDisposedMessage
+    | SessionModeChangedMessage
+    | ClaudeCliSkillsMessage;
 
 /**
  * Base interface for extension to webview messages
@@ -526,12 +542,123 @@ export interface OpenCodeSessionDiffMessage extends BaseExtensionMessage {
 }
 
 /**
+ * OpenCode MCP config loaded message - sent when MCP configuration is loaded from config files
+ */
+export interface OpenCodeMcpConfigLoadedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpConfigLoaded";
+    /** Config result */
+    config?: {
+        global?: { config: { mcp?: Record<string, any> }; path: string };
+        project?: { config: { mcp?: Record<string, any> }; path: string };
+        merged?: { mcp?: Record<string, any> };
+    };
+    /** Error message if loading failed */
+    error?: string;
+    /** Source of the config change */
+    source?: "global" | "project";
+}
+
+/**
+ * OpenCode MCP status message - sent when MCP server connection status changes
+ */
+export interface OpenCodeMcpStatusMessage extends BaseExtensionMessage {
+    type: "opencode.mcpStatus";
+    /** MCP server status by name */
+    status?: Record<
+        string,
+        {
+            status:
+                | "connected"
+                | "disconnected"
+                | "connecting"
+                | "error"
+                | "disabled"
+                | "ready"
+                | "starting"
+                | "failed";
+            error?: string;
+            tools?: string[];
+        }
+    >;
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode MCP added message - sent when MCP server is added successfully
+ */
+export interface OpenCodeMcpAddedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpAdded";
+    /** Server name */
+    name: string;
+    /** Target config file (global or project) */
+    target?: "global" | "project";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode MCP server deleted message - sent when MCP server is deleted
+ */
+export interface OpenCodeMcpServerDeletedMessage extends BaseExtensionMessage {
+    type: "opencode.mcpServerDeleted";
+    /** Server name */
+    name: string;
+    /** Target config file (global or project) */
+    target?: "global" | "project";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode files found message - sent when file search completes
+ */
+export interface OpenCodeFilesFoundMessage extends BaseExtensionMessage {
+    type: "opencode.filesFound";
+    /** Search query */
+    query: string;
+    /** Found file paths */
+    files: string[];
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode instance disposed message - sent when project instance is disposed
+ */
+export interface OpenCodeInstanceDisposedMessage extends BaseExtensionMessage {
+    type: "opencode.instanceDisposed";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
+ * OpenCode all instances disposed message - sent when all instances are disposed
+ */
+export interface OpenCodeAllInstancesDisposedMessage extends BaseExtensionMessage {
+    type: "opencode.allInstancesDisposed";
+    /** Error message if failed */
+    error?: string;
+}
+
+/**
  * Session mode changed message
  */
 export interface SessionModeChangedMessage extends BaseExtensionMessage {
     type: "sessionModeChanged";
     /** New mode */
     mode: "claude-code" | "opencode";
+}
+
+/**
+ * Claude CLI skills message - response with available skills from Claude CLI
+ */
+export interface ClaudeCliSkillsMessage extends BaseExtensionMessage {
+    type: "claudeCliSkills";
+    /** Skills list */
+    skills: Array<{ name: string; description: string }>;
+    /** Error message if any */
+    error?: string;
 }
 
 // ============================================================================
@@ -550,7 +677,6 @@ export type WebviewToExtensionMessageType =
     | "openMarkdownPreview"
     | "openFolder"
     | "copyToClipboard"
-    | "updateProcessingContext"
     | "saveSettings"
     | "getSettings"
     | "startSession"
@@ -584,9 +710,20 @@ export type WebviewToExtensionMessageType =
     | "opencode.getSessionMessages"
     | "opencode.translate"
     | "opencode.connectAndCreateSession"
+    | "opencode.loadMcpConfig"
+    | "opencode.addMcp"
+    | "opencode.deleteMcpServer"
+    | "opencode.findFiles"
+    | "opencode.disposeInstance"
+    | "opencode.disposeAllInstances"
+    | "opencode.updateMcpServer"
+    | "opencode.deleteMcpServer"
+    | "toggleMCPServer"
     | "switchToCannAssist"
     | "switchToClaudeGui"
-    | "switchToOpenCode";
+    | "switchToOpenCode"
+    | "updateProcessingContext"
+    | "fetchClaudeCliSkills";
 
 /**
  * Union type of all webview to extension messages
@@ -601,7 +738,6 @@ export type WebviewToExtensionMessage =
     | OpenMarkdownPreviewRequest
     | OpenFolderRequest
     | CopyToClipboardRequest
-    | UpdateProcessingContextRequest
     | SaveSettingsRequest
     | GetSettingsRequest
     | StartSessionRequest
@@ -629,13 +765,22 @@ export type WebviewToExtensionMessage =
     | OpenCodeGetSessionStatusesRequest
     | OpenCodeGetSessionMessagesRequest
     | OpenCodeTranslateRequest
+    | OpenCodeLoadMcpConfigRequest
+    | OpenCodeFindFilesRequest
+    | OpenCodeDisposeInstanceRequest
+    | OpenCodeDisposeAllInstancesRequest
+    | OpenCodeUpdateMcpServerRequest
+    | OpenCodeDeleteMcpServerRequest
+    | ToggleMCPServerRequest
     | RevertFileRequest
     | FileListRequest
     | FileMentionRequest
     | FileContentRequest
     | SwitchToCannAssistRequest
     | SwitchToClaudeGuiRequest
-    | SwitchToOpenCodeRequest;
+    | SwitchToOpenCodeRequest
+    | UpdateProcessingContextRequest
+    | FetchClaudeCliSkillsRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -759,15 +904,6 @@ export interface CopyToClipboardRequest extends BaseWebviewMessage {
     type: "copyToClipboard";
     /** Text to copy */
     text: string;
-}
-
-/**
- * Update processing context request - updates isProcessing state for title bar
- */
-export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
-    type: "updateProcessingContext";
-    /** Whether Claude is currently processing */
-    isProcessing: boolean;
 }
 
 /**
@@ -1129,6 +1265,22 @@ export interface SwitchToOpenCodeRequest extends BaseWebviewMessage {
 }
 
 /**
+ * Update processing context request - syncs processing state to extension
+ */
+export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
+    type: "updateProcessingContext";
+    /** Whether processing is in progress */
+    isProcessing: boolean;
+}
+
+/**
+ * Fetch Claude CLI skills request - gets available skills from Claude CLI
+ */
+export interface FetchClaudeCliSkillsRequest extends BaseWebviewMessage {
+    type: "fetchClaudeCliSkills";
+}
+
+/**
  * File content response - result of reading files
  */
 export interface FileContentResponse {
@@ -1196,4 +1348,76 @@ export interface OpenCodeTranslateRequest extends BaseWebviewMessage {
     type: "opencode.translate";
     /** Text to translate */
     text: string;
+}
+
+/**
+ * OpenCode load MCP config request - reload MCP configuration from config files
+ */
+export interface OpenCodeLoadMcpConfigRequest extends BaseWebviewMessage {
+    type: "opencode.loadMcpConfig";
+}
+
+/**
+ * OpenCode find files request - search for files in the project
+ */
+export interface OpenCodeFindFilesRequest extends BaseWebviewMessage {
+    type: "opencode.findFiles";
+    /** Search query string */
+    query: string;
+}
+
+/**
+ * OpenCode dispose instance request - dispose current project instance
+ */
+export interface OpenCodeDisposeInstanceRequest extends BaseWebviewMessage {
+    type: "opencode.disposeInstance";
+}
+
+/**
+ * OpenCode dispose all instances request - dispose all project instances
+ */
+export interface OpenCodeDisposeAllInstancesRequest extends BaseWebviewMessage {
+    type: "opencode.disposeAllInstances";
+}
+
+/**
+ * OpenCode update MCP server request - update a single MCP server configuration
+ */
+export interface OpenCodeUpdateMcpServerRequest extends BaseWebviewMessage {
+    type: "opencode.updateMcpServer";
+    /** Server name */
+    name: string;
+    /** Server configuration */
+    config: {
+        type: "local" | "remote";
+        command?: string[];
+        environment?: Record<string, string>;
+        url?: string;
+        headers?: Record<string, string>;
+        enabled?: boolean;
+    } | null;
+    /** Target config file */
+    target: "global" | "project";
+}
+
+/**
+ * OpenCode delete MCP server request - delete an MCP server
+ */
+export interface OpenCodeDeleteMcpServerRequest extends BaseWebviewMessage {
+    type: "opencode.deleteMcpServer";
+    /** Server name */
+    name: string;
+    /** Target config file */
+    target: "global" | "project";
+}
+
+/**
+ * Toggle MCP server request - toggle MCP server enabled state
+ */
+export interface ToggleMCPServerRequest extends BaseWebviewMessage {
+    type: "toggleMCPServer";
+    /** Server name */
+    name: string;
+    /** Enabled state */
+    enabled: boolean;
 }

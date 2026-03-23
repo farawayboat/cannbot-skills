@@ -10,7 +10,7 @@ export interface SkillCardProps {
 }
 
 export const SkillCard: React.FC<SkillCardProps> = ({ skill, onToggle, onDelete, onEdit }) => {
-    const { metadata, enabled, error } = skill;
+    const { metadata, enabled, error, isBuiltIn } = skill;
 
     return (
         <div
@@ -55,22 +55,23 @@ export const SkillCard: React.FC<SkillCardProps> = ({ skill, onToggle, onDelete,
                             <input
                                 type="checkbox"
                                 checked={enabled}
-                                onChange={() => onToggle(metadata.id)}
+                                onChange={() => !isBuiltIn && onToggle(metadata.id)}
+                                disabled={isBuiltIn}
                                 className="sr-only peer"
                             />
                             <div
                                 className={`
                                     w-7 h-4 rounded-full transition-all duration-200
                                     peer-checked:bg-blue-500/80
-                                bg-white/10
-                                after:content-[''] after:absolute after:top-0.5 after:left-0.5
+                                    ${isBuiltIn ? "opacity-40 cursor-not-allowed" : "bg-white/10"}
+                                    after:content-[''] after:absolute after:top-0.5 after:left-0.5
                                     after:bg-white after:rounded-full after:h-3 after:w-3
                                     after:transition-all after:duration-200
                                     peer-checked:after:translate-x-3
                             `}
                             />
                         </label>
-                        {onEdit && (
+                        {onEdit && !isBuiltIn && (
                             <button
                                 onClick={() => onEdit(metadata.id)}
                                 className="p-1 rounded text-blue-400 hover:text-blue-300 hover:bg-blue-500/10 transition-colors"
@@ -79,13 +80,15 @@ export const SkillCard: React.FC<SkillCardProps> = ({ skill, onToggle, onDelete,
                                 <Edit className="w-3.5 h-3.5" />
                             </button>
                         )}
-                        <button
-                            onClick={() => onDelete(metadata.id)}
-                            className="p-1 rounded text-red-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                            title="删除skills"
-                        >
-                            <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {!isBuiltIn && (
+                            <button
+                                onClick={() => onDelete(metadata.id)}
+                                className="p-1 rounded text-red-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                title="删除skills"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
                     </div>
                 </div>
 

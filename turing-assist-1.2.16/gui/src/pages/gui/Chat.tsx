@@ -1,6 +1,5 @@
 import {
-  ArrowLeftIcon,
-  ChatBubbleOvalLeftIcon,
+  ArrowLeftIcon
 } from "@heroicons/react/24/outline";
 import { Editor, JSONContent } from "@tiptap/react";
 import { ChatHistoryItem, InputModifiers } from "core";
@@ -16,14 +15,13 @@ import {
 import { ErrorBoundary } from "react-error-boundary";
 import styled from "styled-components";
 import { Button, lightGray, vscBackground } from "../../components";
+import { ChatTurn } from "../../components/chat";
 import { useFindWidget } from "../../components/find/FindWidget";
-import TimelineItem from "../../components/gui/TimelineItem";
 import { NewSessionButton } from "../../components/mainInput/belowMainInput/NewSessionButton";
 import ThinkingBlockPeek from "../../components/mainInput/belowMainInput/ThinkingBlockPeek";
 import ContinueInputBox from "../../components/mainInput/ContinueInputBox";
 import { useMainEditor } from "../../components/mainInput/TipTapEditor/MainEditorProvider";
 import { useOnboardingCard } from "../../components/OnboardingCard";
-import StepContainer from "../../components/StepContainer";
 import { TabBar } from "../../components/TabBar/TabBar";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 import { useWebviewListener } from "../../hooks/useWebviewListener";
@@ -39,6 +37,7 @@ import {
   newSession,
   updateToolCallOutput,
 } from "../../redux/slices/sessionSlice";
+import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 import { streamEditThunk } from "../../redux/thunks/edit";
 import { loadLastSession } from "../../redux/thunks/session";
 import { streamResponseThunk } from "../../redux/thunks/streamResponse";
@@ -55,7 +54,6 @@ import { loadSkills } from "../../redux/thunks/skillsThunks";
 import { FatalErrorIndicator } from "../../components/config/FatalErrorNotice";
 import InlineErrorMessage from "../../components/mainInput/InlineErrorMessage";
 import { resolveEditorContent } from "../../components/mainInput/TipTapEditor/utils/resolveEditorContent";
-import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 import { RootState } from "../../redux/store";
 import { cancelStream } from "../../redux/thunks/cancelStream";
 import { getLocalStorage, setLocalStorage } from "../../util/localStorage";
@@ -281,6 +279,8 @@ export function Chat() {
       });
 
       // Reject all pending apply states
+
+      // Reject all pending apply states
       latestPendingApplyStates.forEach((applyState) => {
         if (applyState.status !== "closed") {
           ideMessenger.post("rejectDiff", applyState);
@@ -378,16 +378,13 @@ export function Chat() {
 
       if (message.role === "user") {
         return (
-          <ContinueInputBox
-            onEnter={(editorState, modifiers) =>
-              sendInput(editorState, modifiers, index)
-            }
-            isLastUserInput={isLastUserInput(index)}
-            isMainInput={false}
-            editorState={editorState ?? item.message.content}
-            contextItems={contextItems}
-            appliedRules={appliedRules}
-            inputId={message.id}
+          <ChatTurn
+            key={item.message.id}
+            item={item}
+            index={index}
+            isLast={index === history.length - 1}
+            onResend={(editorState) => sendInput(editorState, { useCodebase: false, noContext: false }, index)}
+            mode={mode}
           />
         );
       }
@@ -399,29 +396,13 @@ export function Chat() {
       if (message.role === "assistant") {
         return (
           <>
-            {/* Always render assistant content through normal path */}
-            <div className="thread-message">
-              <TimelineItem
-                item={item}
-                iconElement={
-                  <ChatBubbleOvalLeftIcon width="16px" height="16px" />
-                }
-                open={
-                  typeof stepsOpen[index] === "undefined"
-                    ? true
-                    : stepsOpen[index]!
-                }
-                onToggle={() => {}}
-              >
-                <StepContainer
-                  index={index}
-                  isLast={index === history.length - 1}
-                  item={item}
-                  latestSummaryIndex={latestSummaryIndex}
-                />
-              </TimelineItem>
-            </div>
-
+            <ChatTurn
+              key={item.message.id}
+              item={item}
+              index={index}
+              isLast={index === history.length - 1}
+              mode={mode}
+            />
             {toolCallStates && (
               <ToolCallDiv
                 toolCallStates={toolCallStates}
@@ -447,40 +428,21 @@ export function Chat() {
         );
       }
 
-      // Default case - regular assistant message
-      return (
-        <div className="thread-message">
-          <TimelineItem
-            item={item}
-            iconElement={<ChatBubbleOvalLeftIcon width="16px" height="16px" />}
-            open={
-              typeof stepsOpen[index] === "undefined" ? true : stepsOpen[index]!
-            }
-            onToggle={() => {}}
-          >
-            <StepContainer
-              index={index}
-              isLast={index === history.length - 1}
-              item={item}
-              latestSummaryIndex={latestSummaryIndex}
-            />
-          </TimelineItem>
-        </div>
-      );
+      return null;
     },
-    [sendInput, isLastUserInput, history, stepsOpen, isStreaming],
+    [sendInput, history, isStreaming],
   );
 
   const showScrollbar = showChatScrollbar ?? window.innerHeight > 5000;
 
   return (
-    <>
+    <div className="flex flex-1 flex-col overflow-hidden">
       {!!showSessionTabs && !isInEdit && <TabBar ref={tabsRef} />}
       {widget}
 
       <StepsDiv
         ref={stepsDivRef}
-        className={`overflow-y-scroll pt-[8px] ${showScrollbar ? "thin-scrollbar" : "no-scrollbar"} ${history.length > 0 ? "flex-1" : ""}`}
+        className={`overflow-y-scroll pt-[8px] ${showScrollbar ? "thin-scrollbar" : "no-scrollbar"} flex-1`}
       >
         {highlights}
         {history
@@ -503,53 +465,55 @@ export function Chat() {
               {index === history.length - 1 && <InlineErrorMessage />}
             </div>
           ))}
+        {history.length === 0 && mode !== "background" && (
+          <EmptyChatBody showOnboardingCard={onboardingCard.show} />
+        )}
       </StepsDiv>
-      <div className={"relative"}>
-        <ContinueInputBox
-          isMainInput
-          isLastUserInput={false}
-          onEnter={(editorState, modifiers, editor) =>
-            sendInput(editorState, modifiers, undefined, editor)
-          }
-          inputId={MAIN_EDITOR_INPUT_ID}
-          onSkillsOpen={() => setSkillsDialogOpen(true)}
-        />
+      
+      <div className="flex-shrink-0">
+        <div className={"relative"}>
+          <ContinueInputBox
+            isMainInput
+            isLastUserInput={false}
+            onEnter={(editorState, modifiers, editor) =>
+              sendInput(editorState, modifiers, undefined, editor)
+            }
+            inputId={MAIN_EDITOR_INPUT_ID}
+            onSkillsOpen={() => setSkillsDialogOpen(true)}
+          />
 
-        <CliInstallBanner
-          sessionCount={allSessionMetadata.length}
-          sessionThreshold={3}
-          permanentDismissal={true}
-        />
+          <CliInstallBanner
+            sessionCount={allSessionMetadata.length}
+            sessionThreshold={3}
+            permanentDismissal={true}
+          />
 
-        <div
-          style={{
-            pointerEvents: isStreaming ? "none" : "auto",
-          }}
-        >
-          <div className="flex flex-row items-center justify-between pb-1 pl-0.5 pr-2">
-            <div className="xs:inline hidden">
-              {history.length === 0 && lastSessionId && !isInEdit && (
-                <NewSessionButton
-                  onClick={async () => {
-                    await dispatch(loadLastSession());
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <ArrowLeftIcon className="h-3 w-3" />
-                  <span className="text-xs">Last Session</span>
-                </NewSessionButton>
-              )}
+          <div
+            style={{
+              pointerEvents: isStreaming ? "none" : "auto",
+            }}
+          >
+            <div className="flex flex-row items-center justify-between pb-1 pl-0.5 pr-2">
+              <div className="xs:inline hidden">
+                {history.length === 0 && lastSessionId && !isInEdit && (
+                  <NewSessionButton
+                    onClick={async () => {
+                      await dispatch(loadLastSession());
+                    }}
+                    className="flex items-center gap-2"
+                  >
+                    <ArrowLeftIcon className="h-3 w-3" />
+                    <span className="text-xs">Last Session</span>
+                  </NewSessionButton>
+                )}
+              </div>
             </div>
+            <FatalErrorIndicator />
+            {!hasDismissedExploreDialog && <ExploreDialogWatcher />}
+            {mode === "background" && (
+              <BackgroundModeView isCreatingAgent={isCreatingAgent} />
+            )}
           </div>
-          <FatalErrorIndicator />
-          {!hasDismissedExploreDialog && <ExploreDialogWatcher />}
-          {mode === "background" ? (
-            <BackgroundModeView isCreatingAgent={isCreatingAgent} />
-          ) : (
-            history.length === 0 && (
-              <EmptyChatBody showOnboardingCard={onboardingCard.show} />
-            )
-          )}
         </div>
       </div>
       <SkillPickerDialog
@@ -572,6 +536,6 @@ export function Chat() {
           }
         }}
       />
-    </>
+    </div>
   );
 }

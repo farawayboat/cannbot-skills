@@ -85,6 +85,9 @@ export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
     },
     void,
   ];
+  "gui/switchToCannAssist": [undefined, void];
+  "gui/switchToClaudeCode": [undefined, void];
+  "gui/switchToOpenCode": [undefined, void];
 };
 
 export type ToWebviewFromIdeProtocol = ToWebviewFromIdeOrCoreProtocol & {

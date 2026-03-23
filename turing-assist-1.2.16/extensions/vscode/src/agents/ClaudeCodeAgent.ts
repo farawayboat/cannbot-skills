@@ -78,12 +78,6 @@ export class ClaudeCodeAgent implements Agent {
       ? `${this.name} 已激活并准备就绪 ✅`
       : `${this.name} 未激活 ❌`;
 
-    vscode.window
-      .showInformationMessage(message, "切换代理")
-      .then((selection) => {
-        if (selection === "切换代理") {
-          vscode.commands.executeCommand("cann-assist.switchGUI");
-        }
-      });
+    vscode.window.showInformationMessage(message);
   }
 }

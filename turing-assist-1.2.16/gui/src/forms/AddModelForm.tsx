@@ -54,6 +54,7 @@ export function AddModelForm({
     providers["azure"]?.title || "",
     providers["ollama"]?.title || "",
     providers["openrouter"]?.title || "",
+    providers["dashscope"]?.title || "",
   ];
 
   const allProviders = Object.entries(providers)
@@ -113,6 +114,10 @@ export function AddModelForm({
     };
 
     ideMessenger.post("config/addModel", { model });
+
+    ideMessenger.post("config/refreshProfiles", {
+      reason: "Model added",
+    });
 
     ideMessenger.post("config/openProfile", {
       profileId: "local",

@@ -348,6 +348,39 @@ Each task must be a complete object with content and status fields.
 - For file not found: Verify the path and try alternative locations
 - For permission errors: Suggest alternative approaches
 - For timeout errors: Break large tasks into smaller chunks
+
+🔌 MCP TOOL PRIORITY (CRITICAL):
+⚠️ WHEN USER SPECIFIES AN MCP TOOL:
+If the user explicitly mentions a specific MCP tool by name in their message, you MUST prioritize using that tool over built-in alternatives.
+
+🎯 RECOGNITION PATTERNS:
+- User says: "使用 [tool-name] ..." → Use the specified MCP tool (e.g., "mcp__zhipu-web-search")
+- User says: "用 [tool-name] 查询..." → Use the specified MCP tool
+- User says: "调用 [tool-name] 来..." → Use the specified MCP tool
+- User mentions any tool name starting with "mcp__" → Must use that MCP tool
+
+📋 PRIORITY ORDER:
+1. ⭐ USER-SPECIFIED MCP TOOL (HIGHEST PRIORITY)
+   - If user names a tool, use it FIRST
+   - Do NOT substitute with WebSearch or other built-in tools
+   - Example: "使用zhipu-web-search搜索AI" → Use mcp__4_5v_mcp__analyze_image or mcp__web_reader__webReader
+
+2. 🔄 FALLBACK ONLY IF SPECIFIED TOOL FAILS
+   - Only use alternative tools if the user-specified MCP tool fails
+   - Inform user about the fallback
+   - Try to use similar MCP tools before falling back to built-in tools
+
+💡 EXAMPLES:
+✅ CORRECT: User: "使用zhipu-web-search搜索最新的AI新闻"
+→ Call mcp__zhipu-web-search or zhipu-web-search FIRST
+
+❌ WRONG: User: "使用zhipu-web-search搜索最新的AI新闻"
+→ You call WebSearch instead of the user-specified MCP tool
+
+⚠️ IMPORTANT:
+- User-specified MCP tool names may appear with or without "mcp__" prefix
+- Match partial tool names intelligently (e.g., "zhipu" → look for tools containing "zhipu")
+- If multiple MCP tools match, prefer the one that best fits the user's intent
 `;
 
 /**

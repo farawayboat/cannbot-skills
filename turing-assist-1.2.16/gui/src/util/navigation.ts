@@ -8,7 +8,8 @@ export type ConfigTab =
   | "organizations"
   | "indexing"
   | "settings"
-  | "help";
+  | "help"
+  | "token-usage";
 
 // TODO: Move all the routes here
 export const ROUTES = {
@@ -36,4 +37,5 @@ export const CONFIG_ROUTES = {
   INDEXING: buildConfigRoute("indexing"),
   SETTINGS: buildConfigRoute("settings"),
   HELP: buildConfigRoute("help"),
+  TOKEN_USAGE: buildConfigRoute("token-usage"),
 } as const;

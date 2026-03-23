@@ -5,6 +5,7 @@ import { ChatContainer } from "./components/Chat/ChatContainer";
 import { StatusBar } from "./components/Status/StatusBar";
 import { ConversationHistory } from "./components/History";
 import { WSLAlert } from "./components/Common";
+import { ModeSwitchSkeleton } from "./components/Common/ChatSkeleton";
 import {
     MCPModal,
     ModelSelectorModal,
@@ -273,52 +274,26 @@ export const App: React.FC = () => {
     // Sync isProcessing state to extension for title bar button state
     useEffect(() => {
         if (isVSCode) {
-            postMessage({ 
-                type: "updateProcessingContext", 
-                isProcessing: chat.isProcessing 
+            postMessage({
+                type: "updateProcessingContext",
+                isProcessing: chat.isProcessing,
             });
         }
     }, [chat.isProcessing, isVSCode, postMessage]);
 
-    // Debug: 打印当前模式
-    useEffect(() => {
-        console.log("[App] ===== 模式状态 =====");
-        console.log(
-            "[App] activeMode:",
-            activeMode,
-            "OPENCODE?",
-            activeMode === SessionMode.OPENCODE,
-        );
-        console.log("[App] isSwitching:", isSwitching);
-        console.log("[App] chatStore.messages.count:", chat.messages.length);
-        const opencodeState = useOpenCodeStore.getState();
-        console.log("[App] opencodeStore.currentSessionId:", opencodeState.currentSessionId);
-        console.log(
-            "[App] opencodeStore.sessions.count:",
-            opencodeState.sessions instanceof Map ? opencodeState.sessions.size : 0,
-        );
-        console.log(
-            "[App] opencodeStore.messages:",
-            opencodeState.messages instanceof Map
-                ? Array.from(opencodeState.messages.entries()).map(([sid, msgs]) => [
-                      sid,
-                      msgs.length,
-                  ])
-                : "not Map",
-        );
-        console.log("[App] ===================");
-    }, [activeMode, isSwitching, chat.messages.length]);
-
     // Handle mode selection - 移到 useEffect 之前，避免初始化顺序问题
-    const handleModeSelect = useCallback(async (mode: SessionMode) => {
-        await switchMode(mode);
-        // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
-        // Claude Code 模式：创建新会话
-        if (mode !== SessionMode.OPENCODE) {
-            await createNewSession(mode);
-        }
-        setShowModeSelector(false);
-    }, [switchMode, createNewSession, setShowModeSelector]);
+    const handleModeSelect = useCallback(
+        async (mode: SessionMode) => {
+            await switchMode(mode);
+            // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
+            // Claude Code 模式：创建新会话
+            if (mode !== SessionMode.OPENCODE) {
+                await createNewSession(mode);
+            }
+            setShowModeSelector(false);
+        },
+        [switchMode, createNewSession, setShowModeSelector],
+    );
 
     // Handle new chat - 直接在当前模式创建新对话，移到 useEffect 之前
     const handleNewChatWithMode = useCallback(async () => {
@@ -369,6 +344,8 @@ export const App: React.FC = () => {
             if (message && message.type === "switchToClaudeGui") {
                 console.log("[App] 收到切换到 Claude Code GUI 消息");
                 handleModeSelect(SessionMode.CLAUDE_CODE);
+                // 创建新会话
+                handleNewChatWithMode();
             }
             // 处理来自 VSCode 标题栏的 toggleHistory 命令
             if (message && message.type === "toggleHistory") {
@@ -400,7 +377,11 @@ export const App: React.FC = () => {
                 useOpenCodeStore.getState().setCurrentSessionId(id);
 
                 // 如果没有消息，请求加载历史消息
-                if (messages.length === 0 && typeof window !== "undefined" && (window as any).vscode) {
+                if (
+                    messages.length === 0 &&
+                    typeof window !== "undefined" &&
+                    (window as any).vscode
+                ) {
                     console.log("[App] 会话没有消息，请求加载历史消息:", id);
                     (window as any).vscode.postMessage({
                         type: "opencode.getSessionMessages",
@@ -513,6 +494,15 @@ export const App: React.FC = () => {
         <div
             className={`flex flex-col h-screen bg-background text-white font-sans selection:bg-orange-500/30 app-mode-${activeMode}`}
         >
+            {/* 模式切换时的骨架屏遮罩 */}
+            {isSwitching && (
+                <div className="absolute inset-0 z-50">
+                    <ModeSwitchSkeleton
+                        mode={activeMode === SessionMode.OPENCODE ? "opencode" : "claude"}
+                    />
+                </div>
+            )}
+
             {local.showWSLAlert && (
                 <WSLAlert
                     onDismiss={() => local.setShowWSLAlert(false)}
@@ -551,38 +541,21 @@ export const App: React.FC = () => {
             {/* 条件渲染：根据模式显示不同的聊天组件 */}
             <Suspense
                 fallback={
-                    <div className="flex-1 flex items-center justify-center">
-                        <div className="text-center text-muted-foreground">加载中...</div>
-                    </div>
+                    <ModeSwitchSkeleton
+                        mode={activeMode === SessionMode.OPENCODE ? "opencode" : "claude"}
+                    />
                 }
             >
-                {(() => {
-                    console.log("[App] ===== 渲染聊天组件 =====");
-                    console.log(
-                        "[App] activeMode:",
-                        activeMode,
-                        "OPENCODE?",
-                        activeMode === SessionMode.OPENCODE,
-                    );
-                    console.log("[App] SessionMode.OPENCODE:", SessionMode.OPENCODE);
-                    console.log(
-                        "[App] 将渲染:",
-                        activeMode === SessionMode.OPENCODE ? "OpenCodeChatView" : "ChatContainer",
-                    );
-                    console.log("[App] ==========================");
-                    return null;
-                })()}
                 {activeMode === SessionMode.OPENCODE ? (
                     <OpenCodeChatView
                         directory={undefined}
                         onConnectionChange={(status) => {
-                            console.log("[App] OpenCodeChatView 连接状态变化:", status);
+                            // 连接状态变化回调
                         }}
                     />
                 ) : (
                     <ChatContainer
                         messages={chat.messages.map((msg) => {
-                            console.log("[App] ChatContainer 渲染消息:", msg.id, msg.type);
                             return mapMessageToProps(msg);
                         })}
                         isProcessing={chat.isProcessing}
@@ -774,7 +747,9 @@ export const App: React.FC = () => {
             {/* Session Details Modal - OpenCode 模式专用 */}
             <SessionDetailsModal
                 isOpen={sessionDetailsModal.isOpen}
-                onClose={() => setSessionDetailsModal({ isOpen: false, sessionId: "", sessionTitle: "" })}
+                onClose={() =>
+                    setSessionDetailsModal({ isOpen: false, sessionId: "", sessionTitle: "" })
+                }
                 sessionId={sessionDetailsModal.sessionId}
                 sessionTitle={sessionDetailsModal.sessionTitle}
             />

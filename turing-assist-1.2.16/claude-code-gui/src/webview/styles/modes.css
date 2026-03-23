@@ -182,14 +182,146 @@
 
 .app-mode-claude-code,
 .app-mode-opencode {
-    /* 模式切换时的过渡效果 */
-    transition: background-color 0.3s ease, color 0.3s ease;
+    transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        opacity 0.3s ease;
 }
 
 .app-mode-claude-code *,
 .app-mode-opencode * {
-    /* 确保子元素也继承过渡效果 */
-    transition-property: background-color, color, border-color;
+    transition-property: background-color, color, border-color, opacity;
     transition-duration: 0.2s;
     transition-timing-function: ease;
+}
+
+/* Performance optimization - GPU acceleration */
+.app-mode-claude-code,
+.app-mode-opencode {
+    will-change: opacity, transform;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+}
+
+/* Mode switching animation */
+@keyframes modeSwitchFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes modeSwitchSlideIn {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+/* Apply animation to chat container on mode switch */
+.app-mode-claude-code .chat-container,
+.app-mode-opencode .chat-container {
+    animation: modeSwitchFadeIn 0.3s ease-out;
+}
+
+/* Apply animation to messages */
+.app-mode-claude-code .message-bubble,
+.app-mode-opencode .message-bubble {
+    animation: modeSwitchSlideIn 0.25s ease-out;
+    animation-fill-mode: both;
+}
+
+/* Stagger message animations */
+.app-mode-claude-code .message-bubble:nth-child(1),
+.app-mode-opencode .message-bubble:nth-child(1) {
+    animation-delay: 0.05s;
+}
+
+.app-mode-claude-code .message-bubble:nth-child(2),
+.app-mode-opencode .message-bubble:nth-child(2) {
+    animation-delay: 0.1s;
+}
+
+.app-mode-claude-code .message-bubble:nth-child(3),
+.app-mode-opencode .message-bubble:nth-child(3) {
+    animation-delay: 0.15s;
+}
+
+.app-mode-claude-code .message-bubble:nth-child(4),
+.app-mode-opencode .message-bubble:nth-child(4) {
+    animation-delay: 0.2s;
+}
+
+.app-mode-claude-code .message-bubble:nth-child(5),
+.app-mode-opencode .message-bubble:nth-child(5) {
+    animation-delay: 0.25s;
+}
+
+/* Shimmer animation for loading states */
+@keyframes shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.skeleton-shimmer {
+    background: linear-gradient(
+        90deg,
+        var(--bg-tertiary, #282828) 25%,
+        var(--bg-secondary, #212121) 50%,
+        var(--bg-tertiary, #282828) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+}
+
+/* Smooth opacity transitions for dynamic content */
+.fade-enter {
+    opacity: 0;
+}
+
+.fade-enter-active {
+    opacity: 1;
+    transition: opacity 0.3s ease-in;
+}
+
+.fade-exit {
+    opacity: 1;
+}
+
+.fade-exit-active {
+    opacity: 0;
+    transition: opacity 0.3s ease-out;
+}
+
+/* Loading overlay for async operations */
+.loading-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(24, 24, 24, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+}
+
+.loading-overlay.visible {
+    opacity: 1;
+    pointer-events: auto;
 }

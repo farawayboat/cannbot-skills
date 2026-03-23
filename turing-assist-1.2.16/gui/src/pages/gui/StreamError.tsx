@@ -5,12 +5,10 @@ import {
   Cog6ToothIcon,
   KeyIcon,
 } from "@heroicons/react/24/outline";
-import { DISCUSSIONS_LINK } from "core/util/constants";
 import { useContext, useMemo } from "react";
 import { GhostButton, SecondaryButton } from "../../components";
 import { useEditModel } from "../../components/mainInput/Lump/useEditBlock";
 import { useMainEditor } from "../../components/mainInput/TipTapEditor";
-import { GithubIcon } from "../../components/svg/GithubIcon";
 import ToggleDiv from "../../components/ToggleDiv";
 import { useAuth } from "../../context/Auth";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
@@ -283,45 +281,6 @@ const StreamErrorDialog = ({ error }: StreamErrorProps) => {
         </div>
       )}
 
-      <div>
-        <span className="text-base font-medium">Report this error</span>
-        <div className="mt-2 flex flex-row flex-wrap items-center gap-2">
-          <GhostButton
-            className="flex flex-row items-center gap-2 rounded px-3 py-1.5"
-            onClick={() => {
-              const issueTitle = `Error: ${selectedModel?.title || "Model"} - ${statusCode || "Unknown error"}`;
-              const issueBody = `**Error Details**
-
-Model: ${selectedModel?.title || "Unknown"}
-Provider: ${selectedModel ? `${selectedModel.underlyingProviderName}${selectedModel.provider === "continue-proxy" ? " (continue-proxy)" : ""}` : "Unknown"}
-Status Code: ${statusCode || "N/A"}
-
-**Error Output**
-\`\`\`
-${parsedError}
-\`\`\`
-
-**Additional Context**
-Please add any additional context about the error here
-`;
-              const url = `https://github.com/continuedev/continue/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}`;
-              ideMessenger.post("openUrl", url);
-            }}
-          >
-            <GithubIcon className="h-5 w-5" />
-            <span className="xs:flex hidden">Open GitHub issue</span>
-          </GhostButton>
-          <GhostButton
-            className="flex flex-row items-center gap-2 rounded px-3 py-1.5"
-            onClick={() => {
-              ideMessenger.post("openUrl", DISCUSSIONS_LINK);
-            }}
-          >
-            <GithubIcon className="h-5 w-5" />
-            <span className="xs:flex hidden">Discussions</span>
-          </GhostButton>
-        </div>
-      </div>
     </div>
   );
 };

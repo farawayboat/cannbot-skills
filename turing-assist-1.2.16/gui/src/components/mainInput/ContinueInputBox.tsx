@@ -5,7 +5,7 @@ import {
   RuleMetadata,
   SlashCommandSource,
 } from "core";
-import { memo, useMemo } from "react";
+import { memo, useMemo, useState } from "react";
 import { defaultBorderRadius, vscBackground } from "..";
 import { useAppSelector } from "../../redux/hooks";
 import { selectSlashCommandComboBoxInputs } from "../../redux/selectors";
@@ -15,6 +15,7 @@ import { GradientBorder } from "./GradientBorder";
 import { ToolbarOptions } from "./InputToolbar";
 import { Lump } from "./Lump";
 import { TipTapEditor } from "./TipTapEditor";
+import { ModeSwitcher, ModeType } from "../chat";
 
 interface ContinueInputBoxProps {
   isLastUserInput: boolean;
@@ -63,6 +64,7 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
   );
   const isInEdit = useAppSelector((store) => store.session.isInEdit);
   const editModeState = useAppSelector((state) => state.editModeState);
+  const [currentMode, setCurrentMode] = useState<ModeType>("default");
 
   const filteredSlashCommands = useMemo(() => {
     if (isInEdit) {
@@ -89,7 +91,7 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
   }, [availableContextProviders, isInEdit]);
 
   const historyKey = isInEdit ? "edit" : "chat";
-  const placeholder = isInEdit ? "Edit selected code" : undefined;
+  const placeholder = isInEdit ? "Edit selected code" : "有什么可以帮你的？输入 @ 选择项目文件，输入 / 选择技能";
 
   const toolbarOptions: ToolbarOptions = useMemo(() => {
     if (isInEdit) {
@@ -102,17 +104,36 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
           editModeState.applyState.status === "done" ? "Retry" : "Edit",
       } as ToolbarOptions;
     }
-    // Stable empty object to avoid re-renders from identity changes
-    return {} as ToolbarOptions;
+    return {
+      hideAddContext: false,
+      hideImageUpload: false,
+      hideUseCodebase: false,
+      hideSelectModel: false,
+      enterText: "发送",
+    } as ToolbarOptions;
   }, [isInEdit, editModeState.applyState.status]);
 
   const { appliedRules = [], contextItems = [] } = props;
+
+  const handleModeChange = (mode: ModeType) => {
+    setCurrentMode(mode);
+    console.log("[ContinueInputBox] 模式切换:", mode);
+  };
 
   return (
     <div
       className={`${props.hidden ? "hidden" : ""}`}
       data-testid={`continue-input-box-${props.inputId}`}
     >
+      {props.isMainInput && (
+        <div className="mb-2">
+          <ModeSwitcher
+            currentMode={currentMode}
+            disabled={isStreaming}
+            onModeChange={handleModeChange}
+          />
+        </div>
+      )}
       <div className={`relative flex flex-col px-2`}>
         {props.isMainInput && <Lump />}
         <GradientBorder

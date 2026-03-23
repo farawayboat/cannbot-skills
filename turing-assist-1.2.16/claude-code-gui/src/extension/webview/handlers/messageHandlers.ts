@@ -95,13 +95,17 @@ const handleSendMessage = async (
 
     console.log("[MessageHandler] Attachments:", attachments?.length || 0);
 
+    // Get filtered MCP config path (only includes enabled servers)
+    const mcpConfigPath = await context.mcpService.getFilteredConfigPath();
+    console.log("[MessageHandler] MCP config path:", mcpConfigPath);
+
     // Send message to Claude with attachments
     await context.claudeService.sendMessage(actualMessage, {
         cwd,
         planMode,
         yoloMode,
         model: state.selectedModel || undefined,
-        mcpConfigPath: context.mcpService.getConfigPath(),
+        mcpConfigPath,
         attachments,
     });
 };
@@ -409,6 +413,9 @@ const handleSaveMCPServer = async (
     }
 
     await context.mcpService.saveServer(message.name as string, config);
+    // Regenerate filtered config and clear process pools
+    await context.mcpService.getFilteredConfigPath();
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 
@@ -417,6 +424,10 @@ const handleDeleteMCPServer = async (
     context: MessageHandlerContext,
 ): Promise<void> => {
     await context.mcpService.deleteServer(message.name as string);
+    // Regenerate filtered config to ensure deleted server is removed from enabled list
+    await context.mcpService.getFilteredConfigPath();
+    // Clear process pools to force creation of new processes with updated MCP config
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 
@@ -430,6 +441,10 @@ const handleToggleMCPServer = async (
         return;
     }
     await context.mcpService.updateServer(serverId, { enabled });
+    // Regenerate filtered config to ensure disabled servers are excluded
+    await context.mcpService.getFilteredConfigPath();
+    // Clear process pools to force creation of new processes with updated MCP config
+    context.claudeService.clearProcessPools();
     await context.loadMCPServers();
 };
 
@@ -596,6 +611,38 @@ const handleResetBuiltInSkills = async (
         context.postMessage({
             type: "skillError",
             error: error instanceof Error ? error.message : "Failed to reset built-in skills",
+        });
+    }
+};
+
+const handleFetchClaudeCliSkills = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[MessageHandler] handleFetchClaudeCliSkills called");
+    try {
+        // Check if force refresh is requested
+        const forceRefresh = (message as any).forceRefresh === true;
+        if (forceRefresh) {
+            console.log("[MessageHandler] Force refresh requested, clearing cache...");
+            context.skillsService.clearCliSkillsCache();
+        }
+
+        console.log("[MessageHandler] Calling skillsService.fetchClaudeCliSkills()...");
+        const skills = await context.skillsService.fetchClaudeCliSkills();
+        console.log("[MessageHandler] fetchClaudeCliSkills returned:", skills.length, "skills");
+        context.postMessage({
+            type: "claudeCliSkills",
+            skills,
+        });
+        console.log("[MessageHandler] Sent claudeCliSkills message to webview");
+    } catch (error) {
+        console.error("[MessageHandler] Failed to fetch Claude CLI skills:", error);
+        context.postMessage({
+            type: "claudeCliSkills",
+            skills: [],
+            error:
+                error instanceof Error ? error.message : "Failed to fetch skills from Claude CLI",
         });
     }
 };
@@ -899,10 +946,10 @@ const handleSwitchToCannAssist = async (
     try {
         await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "cann-assist");
         await vscode.commands.executeCommand("cann-assist.GUIView.focus");
-        console.log("[MessageHandler] Switched to CANN-ASSIST view");
+        console.log("[MessageHandler] Switched to CANNBOT view");
     } catch (error) {
-        console.error("[MessageHandler] Failed to switch to CANN-ASSIST:", error);
-        vscode.window.showErrorMessage("切换到 CANN-ASSIST 失败");
+        console.error("[MessageHandler] Failed to switch to CANNBOT:", error);
+        vscode.window.showErrorMessage("切换到 CANNBOT 失败");
     }
 };
 
@@ -999,7 +1046,7 @@ export const messageHandlers: MessageHandlerMap = {
     // Conversation handlers
     getConversationList: requireLogin(handleGetConversationList),
     loadConversation: requireLogin(handleLoadConversation),
-    deleteConversation: handleDeleteConversation,
+    deleteConversation: requireLogin(handleDeleteConversation),
 
     // New conversation API handlers for unified storage
     loadConversationApi: handleLoadConversationApi,
@@ -1050,6 +1097,7 @@ export const messageHandlers: MessageHandlerMap = {
     getSkillContent: handleGetSkillContent,
     updateSkill: handleUpdateSkill,
     resetBuiltInSkills: handleResetBuiltInSkills,
+    fetchClaudeCliSkills: handleFetchClaudeCliSkills,
 
     // Utility handlers
     copyToClipboard: handleCopyToClipboard,

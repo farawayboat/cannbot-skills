@@ -15,8 +15,8 @@ import { getSystemPrompt } from "../../shared/constants/system-prompt";
 import { convertToWSLPath } from "../utils";
 import { ClaudeProcessPool } from "./ClaudeProcessPool";
 import { ConversationMessage, ConversationService } from "./ConversationService";
-import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
 import type { MCPService } from "./MCPService";
+import { MultiSessionProcessPoolManager } from "./MultiSessionProcessPoolManager";
 
 /**
  * Estimate token count for a given text
@@ -634,7 +634,8 @@ export class ClaudeService implements vscode.Disposable {
         }
 
         // Default model: claude-haiku-4-5-20251001
-        args.push("--model", "claude-haiku-4-5-20251001");
+        //args.push("--model", "claude-haiku-4-5-20251001");
+        args.push("--model", "opus");
 
         // Note: System prompt is now prepended to user messages instead of using --append-system-prompt
 
@@ -1216,6 +1217,29 @@ export class ClaudeService implements vscode.Disposable {
             this._processPool.dispose();
             this._processPool = undefined;
         }
+    }
+
+    /**
+     * Clear all process pools to force creation of new processes with updated config
+     * This is useful when MCP configuration changes
+     */
+    public clearProcessPools(): void {
+        console.log("[ClaudeService] Clearing all process pools for config update");
+
+        // Clear multi-session process pool manager
+        if (this._multiSessionPoolManager) {
+            this._multiSessionPoolManager.clearAllPools();
+        }
+
+        // Clear legacy process pool
+        if (this._processPool) {
+            this._processPool.clearAllInstances();
+        }
+
+        // Clear current process instance reference
+        this._currentProcessInstance = undefined;
+
+        console.log("[ClaudeService] All process pools cleared");
     }
 
     /**

@@ -9,6 +9,7 @@ import {
   ModelRole,
   PackageIdentifier,
   RegistryClient,
+  unrollAssistantFromContent,
   validateConfigYaml
 } from "@continuedev/config-yaml";
 import { dirname } from "node:path";
@@ -44,6 +45,7 @@ import { getCleanUriPath } from "../../util/uri";
 import { loadConfigContextProviders } from "../loadContextProviders";
 import { getAllDotContinueDefinitionFiles } from "../loadLocalAssistants";
 import { unrollLocalYamlBlocks } from "./loadLocalYamlBlocks";
+import { LocalPlatformClient } from "./LocalPlatformClient";
 import { llmsFromModelConfig } from "./models";
 import {
   convertYamlMcpConfigToInternalMcpOptions,
@@ -126,23 +128,43 @@ async function loadConfigYaml(options: {
       }
     }
   } else {
-    // Start with default config that includes built-in MCP servers
-    config = { ...defaultConfigYaml };
-    
-    if (localPackageIdentifiers.length > 0) {
-      const unrolledLocal = await unrollLocalYamlBlocks(
-        localPackageIdentifiers,
-        ide,
-        await getRegistryClient(),
-        orgScopeId,
-        controlPlaneClient,
+    // Read main config file using packageIdentifier
+    try {
+      const registryClient = await getRegistryClient();
+      const configContent = await registryClient.getContent(packageIdentifier);
+      
+      // Unroll the config to process any injected blocks
+      const unrollResult = await unrollAssistantFromContent(
+        packageIdentifier,
+        configContent,
+        registryClient,
+        {
+          currentUserSlug: "",
+          onPremProxyUrl: null,
+          orgScopeId,
+          platformClient: new LocalPlatformClient(
+            orgScopeId,
+            controlPlaneClient,
+            ide,
+          ),
+          renderSecrets: true,
+          injectBlocks: localPackageIdentifiers,
+        },
       );
-      if (unrolledLocal.errors) {
-        errors.push(...unrolledLocal.errors);
+      
+      if (unrollResult.errors) {
+        errors.push(...unrollResult.errors);
       }
-      if (unrolledLocal.config) {
-        config = mergeUnrolledAssistants(config, unrolledLocal.config);
+      
+      if (unrollResult.config) {
+        config = unrollResult.config;
+      } else {
+        // Fallback to default config if unrolling failed
+        config = { ...defaultConfigYaml };
       }
+    } catch (error) {
+      // Fallback to default config
+      config = { ...defaultConfigYaml };
     }
   }
 
@@ -169,7 +191,7 @@ async function loadConfigYaml(options: {
 function nonNullifyConfigYaml(
   unrolledAssistant: AssistantUnrolled,
 ): AssistantUnrolledNonNullable {
-  return {
+  const result = {
     ...unrolledAssistant,
     data: unrolledAssistant.data?.filter((k) => !!k),
     context: unrolledAssistant.context?.filter((k) => !!k),
@@ -179,6 +201,7 @@ function nonNullifyConfigYaml(
     prompts: unrolledAssistant.prompts?.filter((k) => !!k),
     rules: unrolledAssistant.rules?.filter((k) => !!k).map((k) => k!),
   };
+  return result;
 }
 
 export async function configYamlToContinueConfig(options: {
@@ -226,9 +249,6 @@ export async function configYamlToContinueConfig(options: {
   const config = nonNullifyConfigYaml(unrolledAssistant);
 
   // Add built-in models from OBS config
-  console.log(`[configYamlToContinueConfig] DEFAULT_CHAT_MODEL_CONFIGS:`, DEFAULT_CHAT_MODEL_CONFIGS);
-  console.log(`[configYamlToContinueConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG:`, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG);
-  
   if (DEFAULT_CHAT_MODEL_CONFIGS.length > 0) {
     console.log(`[configYamlToContinueConfig] 添加 ${DEFAULT_CHAT_MODEL_CONFIGS.length} 个内置 chat models`);
     for (const desc of DEFAULT_CHAT_MODEL_CONFIGS) {
@@ -249,11 +269,9 @@ export async function configYamlToContinueConfig(options: {
           continueConfig.modelsByRole.summarize.push(llm);
         }
       } catch (e) {
-        console.error(`[configYamlToContinueConfig] Failed to load built-in chat model:`, e);
+        console.error(`Failed to load built-in chat model:`, e);
       }
     }
-  } else {
-    console.log(`[configYamlToContinueConfig] DEFAULT_CHAT_MODEL_CONFIGS is empty, not adding built-in chat models`);
   }
   
   if (DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length > 0) {
@@ -273,11 +291,9 @@ export async function configYamlToContinueConfig(options: {
           continueConfig.modelsByRole.autocomplete.push(llm);
         }
       } catch (e) {
-        console.error(`[configYamlToContinueConfig] Failed to load built-in autocomplete model:`, e);
+        console.error(`Failed to load built-in autocomplete model:`, e);
       }
     }
-  } else {
-    console.log(`[configYamlToContinueConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG is empty, not adding built-in autocomplete models`);
   }
 
   for (const rule of config.rules ?? []) {

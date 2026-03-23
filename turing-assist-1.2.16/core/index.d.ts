@@ -1866,6 +1866,7 @@ export interface BrowserSerializedContinueConfig {
   tabAutocompleteOptions?: Partial<TabAutocompleteOptions>;
   modelsByRole: Record<ModelRole, ModelDescription[]>;
   selectedModelByRole: Record<ModelRole, ModelDescription | null>;
+  quota?: number;
 }
 
 // DOCS SUGGESTIONS AND PACKAGE INFO

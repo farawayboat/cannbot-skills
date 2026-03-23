@@ -34,19 +34,35 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ initialSkills }) => {
             const message = event.data;
             switch (message.type) {
                 case "skillsData":
+                    console.log("[SkillsTab] Received skillsData from extension:", message.skills.map((s: any) => ({ id: s.metadata.id, isBuiltIn: s.isBuiltIn })));
                     const currentState = useSkillsStore.getState();
                     const currentIds = new Set(currentState.skills.map(s => s.metadata.id));
                     const newIds = new Set(message.skills.map((s: any) => s.metadata.id));
 
+                    // First, delete skills that are no longer present
                     currentIds.forEach(id => {
                         if (!newIds.has(id)) {
                             currentState.deleteSkill(id);
                         }
                     });
 
+                    // Then, upsert all skills from extension (extension is the source of truth)
                     message.skills.forEach((skill: any) => {
-                        upsertSkill(skill);
+                        console.log("[SkillsTab] Upserting skill:", skill.metadata.id, "isBuiltIn:", skill.isBuiltIn, "enabled:", skill.enabled);
+                        // Ensure isBuiltIn is explicitly set from extension data
+                        const skillWithExplicitBuiltIn = {
+                            ...skill,
+                            isBuiltIn: skill.isBuiltIn === true, // Force boolean
+                        };
+                        upsertSkill(skillWithExplicitBuiltIn);
                     });
+                    
+                    // Verify store state after upsert
+                    setTimeout(() => {
+                        const verifyState = useSkillsStore.getState();
+                        console.log("[SkillsTab] Store state after upsert:", verifyState.skills.map(s => ({ id: s.metadata.id, isBuiltIn: s.isBuiltIn })));
+                    }, 0);
+                    
                     setLoading(false);
                     break;
                 case "skillUploaded":
@@ -225,6 +241,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ initialSkills }) => {
                         上传skills
                     </button>
 
+                    {/* 
                     <button
                         onClick={() => vscode.postMessage({ type: "resetBuiltInSkills" })}
                         className="w-full py-2 text-xs font-medium rounded-lg
@@ -233,6 +250,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({ initialSkills }) => {
                     >
                         重置内置skills
                     </button>
+                    */}
                 </>
             )}
 

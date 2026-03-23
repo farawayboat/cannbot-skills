@@ -496,6 +496,19 @@ export const models: { [key: string]: ModelPackage } = {
     providerOptions: ["moonshot"],
     isOpenSource: false,
   },
+  glm5: {
+    title: "GLM-5",
+    description: "Alibaba's advanced large language model for chat and code generation",
+    refUrl: "https://dashscope.aliyun.com/",
+    params: {
+      title: "GLM-5",
+      model: "glm-5",
+      contextLength: 128000,
+    },
+    icon: "aliyun.png",
+    providerOptions: ["dashscope"],
+    isOpenSource: false,
+  },
   mistralOs: {
     title: "Mistral",
     description:

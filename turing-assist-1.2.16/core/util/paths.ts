@@ -11,6 +11,7 @@ import dotenv from "dotenv";
 import { IdeType, SerializedContinueConfig } from "../";
 import { defaultConfig } from "../config/default";
 import Types from "../config/types";
+import { defaultConfigYaml } from "../config/yaml/default";
 
 dotenv.config();
 
@@ -119,13 +120,19 @@ export function getConfigJsonPath(): string {
 export function getConfigYamlPath(ideType?: IdeType): string {
   const p = path.join(getContinueGlobalPath(), "config.yaml");
   if (!fs.existsSync(p) && !fs.existsSync(getConfigJsonPath())) {
+    // Merge defaultConfig with builtin MCP servers from defaultConfigYaml
+    const mergedConfig = {
+      ...defaultConfig,
+      mcpServers: defaultConfigYaml.mcpServers,
+    };
+    
     if (ideType === "jetbrains") {
       // https://github.com/continuedev/continue/pull/7224
       // This was here because we had different context provider support between jetbrains and vs code
       // Leaving so we could differentiate later but for now configs are the same between IDEs
-      fs.writeFileSync(p, YAML.stringify(defaultConfig));
+      fs.writeFileSync(p, YAML.stringify(mergedConfig));
     } else {
-      fs.writeFileSync(p, YAML.stringify(defaultConfig));
+      fs.writeFileSync(p, YAML.stringify(mergedConfig));
     }
     setConfigFilePermissions(p);
   }

@@ -73,7 +73,9 @@ export const Diff = ({ className, children, ...props }: DiffProps) => {
 		<DiffContext.Provider value={contextValue}>
 			<div
 				className={cn(
-					"flex flex-col overflow-hidden rounded-lg border bg-background shadow-sm",
+					"flex flex-col overflow-hidden rounded-lg border shadow-sm",
+					// 使用 VSCode 主题背景色 - 优先使用 --vscode-editor-background，回退到 --background
+					"bg-[var(--vscode-editor-background,var(--background))]",
 					className,
 				)}
 			>

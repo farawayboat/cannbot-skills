@@ -1,8 +1,13 @@
 /**
- * MCP Configuration Dialog
+ * OpenCode MCP Configuration Dialog
  *
- * 对话框组件，用于添加/编辑 MCP 服务器配置
- * 支持三种服务器类型：stdio、http、sse
+ * OpenCode 模式专用的 MCP 配置对话框
+ * 使用独立的 `useOpenCodeMCPStore`，与 Claude Code 模式完全隔离
+ * 支持从 OpenCode 配置文件 (opencode.json) 读取和保存配置
+ *
+ * 服务器类型：
+ * - local: 本地进程 (stdio)
+ * - remote: 远程服务器 (HTTP/SSE)
  *
  * @module components/OpenCode/McpConfigDialog
  */
@@ -12,9 +17,11 @@ import {
     Server,
     Globe,
     Terminal,
-    Trash2,
     Plus,
     Info,
+    Folder,
+    Settings,
+    FolderOpen,
 } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
 import {
@@ -28,10 +35,10 @@ import {
 } from "../../ui/dialog";
 import { Button } from "../../ui/button";
 import {
-    useMCPStore,
-    type MCPServerConfig,
-    type MCPServerType,
-} from "../../stores/mcpStore";
+    useOpenCodeMCPStore,
+    type OpenCodeMCPServerUIConfig,
+    type OpenCodeMCPServerType,
+} from "../../stores/opencodeMcpStore";
 
 // ============================================================================
 // Types
@@ -46,9 +53,12 @@ interface McpConfigDialogProps {
     serverId?: string;
 }
 
+/** 保存位置类型 */
+type ConfigTarget = "global" | "project";
+
 interface FormData {
     name: string;
-    type: MCPServerType;
+    type: OpenCodeMCPServerType;
     command: string;
     args: string;
     env: string;
@@ -58,11 +68,12 @@ interface FormData {
     enabled: boolean;
     description: string;
     icon: string;
+    target: ConfigTarget;
 }
 
 const initialFormData: FormData = {
     name: "",
-    type: "stdio",
+    type: "local",
     command: "",
     args: "",
     env: "",
@@ -72,6 +83,7 @@ const initialFormData: FormData = {
     enabled: true,
     description: "",
     icon: "",
+    target: "global",
 };
 
 // ============================================================================
@@ -187,10 +199,9 @@ export const McpConfigDialog = memo(function McpConfigDialog({
     onClose,
     serverId,
 }: McpConfigDialogProps) {
-    const servers = useMCPStore((state) => state.servers);
-    const addServer = useMCPStore((state) => state.addServer);
-    const updateServer = useMCPStore((state) => state.updateServer);
-    const deleteServer = useMCPStore((state) => state.deleteServer);
+    const servers = useOpenCodeMCPStore((state) => state.servers);
+    const addServer = useOpenCodeMCPStore((state) => state.addServer);
+    const updateServer = useOpenCodeMCPStore((state) => state.updateServer);
 
     const isEditing = !!serverId;
     const existingServer = servers.find((s) => s.config.id === serverId)?.config;
@@ -204,7 +215,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
             if (existingServer) {
                 setFormData({
                     name: existingServer.name || "",
-                    type: existingServer.type || "stdio",
+                    type: existingServer.type || "local",
                     command: existingServer.command || "",
                     args: argsToString(existingServer.args),
                     env: envToString(existingServer.env),
@@ -214,6 +225,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                     enabled: existingServer.enabled ?? true,
                     description: existingServer.description || "",
                     icon: existingServer.icon || "",
+                    target: (existingServer.source as ConfigTarget) || "global",
                 });
             } else {
                 setFormData(initialFormData);
@@ -242,7 +254,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
             newErrors.name = "名称不能为空";
         }
 
-        if (formData.type === "stdio") {
+        if (formData.type === "local") {
             if (!formData.command.trim()) {
                 newErrors.command = "命令不能为空";
             }
@@ -264,7 +276,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
     const handleSave = useCallback(() => {
         if (!validate()) return;
 
-        const config: MCPServerConfig = {
+        const config: OpenCodeMCPServerUIConfig = {
             id: serverId || `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
             name: formData.name.trim(),
             type: formData.type,
@@ -273,7 +285,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
             icon: formData.icon.trim() || undefined,
         };
 
-        if (formData.type === "stdio") {
+        if (formData.type === "local") {
             config.command = formData.command.trim();
             config.args = parseArgsString(formData.args);
             config.env = parseEnvString(formData.env);
@@ -292,7 +304,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
 
         // 同步到后端
         if (typeof window !== "undefined" && (window as any).vscode) {
-            const backendConfig = formData.type === "stdio"
+            const backendConfig = formData.type === "local"
                 ? {
                       type: "local" as const,
                       command: formData.command.trim().split(/\s+/).filter(Boolean),
@@ -310,21 +322,15 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                 type: "opencode.addMcp",
                 name: formData.name.trim(),
                 config: backendConfig,
+                target: formData.target,
             });
         }
 
         onClose();
     }, [formData, serverId, isEditing, validate, updateServer, addServer, onClose]);
 
-    const handleDelete = useCallback(() => {
-        if (serverId && window.confirm("确定要删除此 MCP 服务器吗？")) {
-            deleteServer(serverId);
-            onClose();
-        }
-    }, [serverId, deleteServer, onClose]);
-
     const renderTypeFields = () => {
-        if (formData.type === "stdio") {
+        if (formData.type === "local") {
             return (
                 <>
                     {/* 命令 */}
@@ -470,14 +476,13 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         <label className="text-xs font-medium text-white/70">服务器类型</label>
                         <div className="flex gap-2">
                             {[
-                                { value: "stdio", label: "STDIO", icon: Terminal },
-                                { value: "sse", label: "SSE", icon: Globe },
-                                { value: "http", label: "HTTP", icon: Globe },
+                                { value: "local", label: "本地", icon: Terminal },
+                                { value: "remote", label: "远程", icon: Globe },
                             ].map(({ value, label, icon: Icon }) => (
                                 <button
                                     key={value}
                                     type="button"
-                                    onClick={() => updateField("type", value as MCPServerType)}
+                                    onClick={() => updateField("type", value as OpenCodeMCPServerType)}
                                     className={cn(
                                         "flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border text-sm transition-colors",
                                         formData.type === value
@@ -534,6 +539,47 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         </div>
                     </div>
 
+                    {/* 保存位置 - 仅在新增模式下显示 */}
+                    {!isEditing && (
+                        <div className="space-y-1.5">
+                            <label className="text-xs font-medium text-white/70">保存位置</label>
+                            <div className="flex gap-2">
+                                {[
+                                    {
+                                        value: "global" as ConfigTarget,
+                                        label: "全局配置",
+                                        icon: Settings,
+                                        desc: "所有项目可用",
+                                    },
+                                    {
+                                        value: "project" as ConfigTarget,
+                                        label: "项目配置",
+                                        icon: FolderOpen,
+                                        desc: "仅当前项目",
+                                    },
+                                ].map(({ value, label, icon: Icon, desc }) => (
+                                    <button
+                                        key={value}
+                                        type="button"
+                                        onClick={() => updateField("target", value)}
+                                        className={cn(
+                                            "flex-1 flex flex-col items-center gap-1 px-3 py-2 rounded-md border text-sm transition-colors",
+                                            formData.target === value
+                                                ? "border-orange-500/50 bg-orange-500/10 text-orange-400"
+                                                : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <Icon className="size-3.5" />
+                                            {label}
+                                        </div>
+                                        <span className="text-xs text-white/50">{desc}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
                     {/* 启用状态 */}
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -558,20 +604,7 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                     </div>
                 </div>
 
-                <DialogFooter className="flex justify-between">
-                    <div>
-                        {isEditing && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleDelete}
-                                className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
-                            >
-                                <Trash2 className="size-3.5 mr-1" />
-                                删除
-                            </Button>
-                        )}
-                    </div>
+                <DialogFooter>
                     <div className="flex gap-2">
                         <DialogClose render={<Button variant="outline" size="sm" />}>
                             取消

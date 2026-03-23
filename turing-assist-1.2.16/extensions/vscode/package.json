@@ -687,11 +687,6 @@
         "title": "Open in new window",
         "group": "CANN-ASSIST"
       },
-      {
-        "command": "cann-assist.switchGUI",
-        "title": "Switch GUI",
-        "category": "CANN-ASSIST"
-      },
             {
         "command": "claude-code-gui.focusSidebar",
         "title": "Focus Claude Code Sidebar",

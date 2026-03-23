@@ -1,13 +1,14 @@
 /**
  * useOpenCodeSkills Hook
  *
- * 封装 OpenCode Skills 获取和缓存逻辑
+ * 封装 OpenCode Skills 获取逻辑，使用 @tanstack/react-query
  * 提供 30 秒缓存和手动刷新功能
  *
  * @module webview/hooks/useOpenCodeSkills
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useRef } from "react";
 import type { Skill } from "@shared/types/slash-commands";
 
 // ============================================================================
@@ -24,12 +25,93 @@ interface UseOpenCodeSkillsOptions {
 interface UseOpenCodeSkillsResult {
     /** skills 列表 */
     skills: Skill[];
-    /** 是否正在加载 */
+    /** 是否正在加载（首次） */
     isLoading: boolean;
+    /** 是否正在重新获取（后台刷新） */
+    isRefetching: boolean;
     /** 错误信息 */
     error: string | null;
     /** 手动刷新 */
     refetch: () => void;
+}
+
+// ============================================================================
+// Message Promise Manager
+// ============================================================================
+
+/**
+ * 管理消息请求的 Promise resolve/reject
+ * 使用单例模式确保全局只有一个管理器
+ */
+class SkillsMessageManager {
+    private static instance: SkillsMessageManager;
+    private resolveRef: ((value: Skill[]) => void) | null = null;
+    private rejectRef: ((error: Error) => void) | null = null;
+    private listenerAttached = false;
+
+    private constructor() {
+        this.setupListener();
+    }
+
+    static getInstance(): SkillsMessageManager {
+        if (!SkillsMessageManager.instance) {
+            SkillsMessageManager.instance = new SkillsMessageManager();
+        }
+        return SkillsMessageManager.instance;
+    }
+
+    private setupListener(): void {
+        if (this.listenerAttached || typeof window === "undefined") {
+            return;
+        }
+
+        const handler = (event: MessageEvent) => {
+            const msg = event.data;
+            if (msg?.type === "opencode.skills") {
+                if (msg.error) {
+                    this.rejectRef?.(new Error(msg.error));
+                } else {
+                    this.resolveRef?.(msg.skills || []);
+                }
+                this.resolveRef = null;
+                this.rejectRef = null;
+            }
+        };
+
+        window.addEventListener("message", handler);
+        this.listenerAttached = true;
+    }
+
+    /**
+     * 创建一个新的 Promise 并返回其 resolve/reject
+     * 同时发送消息请求 skills
+     */
+    createRequest(): {
+        promise: Promise<Skill[]>;
+        send: () => void;
+    } {
+        const promise = new Promise<Skill[]>((resolve, reject) => {
+            this.resolveRef = resolve;
+            this.rejectRef = reject;
+        });
+
+        const send = () => {
+            console.log("[useOpenCodeSkills] Sending opencode.getSkills message");
+            (window as any).vscode?.postMessage({
+                type: "opencode.getSkills",
+            });
+        };
+
+        return { promise, send };
+    }
+
+    /**
+     * 清理当前的 Promise（用于取消请求）
+     */
+    cleanup(): void {
+        this.resolveRef = null;
+        this.rejectRef = null;
+    }
 }
 
 // ============================================================================
@@ -39,6 +121,8 @@ interface UseOpenCodeSkillsResult {
 /**
  * OpenCode Skills 获取 Hook
  *
+ * 使用 react-query 管理缓存和状态
+ *
  * @param options 配置选项
  * @returns skills 列表和操作方法
  */
@@ -47,102 +131,55 @@ export function useOpenCodeSkills(
 ): UseOpenCodeSkillsResult {
     const { enabled = true, staleTime = 30_000 } = options;
 
-    const [skills, setSkills] = useState<Skill[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    // 使用 ref 存储 message manager 单例
+    const managerRef = useRef<SkillsMessageManager | null>(null);
+    if (!managerRef.current) {
+        managerRef.current = SkillsMessageManager.getInstance();
+    }
 
-    // 使用 ref 追踪上次获取时间和请求状态
-    const lastFetchTimeRef = useRef<number>(0);
-    const fetchInProgressRef = useRef(false);
-    const mountedRef = useRef(true);
+    const { data, isLoading, isRefetching, error, refetch } = useQuery({
+        queryKey: ["opencode", "skills"],
+        queryFn: async () => {
+            const manager = managerRef.current!;
+            const { promise, send } = manager.createRequest();
 
-    // 发送获取请求的函数
-    const fetchSkills = useCallback(() => {
-        if (fetchInProgressRef.current) {
-            console.log("[useOpenCodeSkills] fetchSkills: already in progress, skipping");
-            return;
-        }
+            // 发送消息请求
+            send();
 
-        console.log("[useOpenCodeSkills] fetchSkills: sending opencode.getSkills message");
-        fetchInProgressRef.current = true;
-        setIsLoading(true);
-        setError(null);
+            // 等待响应，设置超时
+            const timeout = 30_000;
+            const result = await Promise.race([
+                promise,
+                new Promise<Skill[]>((_, reject) =>
+                    setTimeout(() => reject(new Error("请求超时")), timeout)
+                ),
+            ]);
 
-        // 发送消息到后端获取 skills
-        (window as any).vscode?.postMessage({
-            type: "opencode.getSkills",
-        });
-    }, []);
+            console.log("[useOpenCodeSkills] Received skills:", result.length);
+            return result;
+        },
+        enabled,
+        staleTime,
+        gcTime: 5 * 60 * 1000, // 缓存保留 5 分钟
+        retry: 1,
+        retryDelay: 1000,
+        refetchOnWindowFocus: false,
+    });
 
-    // 强制刷新（立即触发获取）
-    const refetch = useCallback(() => {
-        console.log("[useOpenCodeSkills] refetch called, triggering immediate fetch");
-        lastFetchTimeRef.current = 0;
-        fetchSkills();
-    }, [fetchSkills]);
+    // 包装 refetch 以便清理旧请求
+    const handleRefetch = useCallback(() => {
+        console.log("[useOpenCodeSkills] Manual refetch triggered");
+        managerRef.current?.cleanup();
+        refetch();
+    }, [refetch]);
 
-    // 请求获取 skills（带缓存检查）
-    useEffect(() => {
-        if (!enabled) return;
-
-        const checkAndFetch = () => {
-            const now = Date.now();
-            const shouldFetch = now - lastFetchTimeRef.current > staleTime;
-
-            console.log("[useOpenCodeSkills] checkAndFetch:", {
-                shouldFetch,
-                fetchInProgress: fetchInProgressRef.current,
-                timeSinceLastFetch: now - lastFetchTimeRef.current,
-                staleTime,
-            });
-
-            if (shouldFetch && !fetchInProgressRef.current) {
-                fetchSkills();
-            }
-        };
-
-        // 立即检查
-        checkAndFetch();
-
-        // 设置定时器定期检查（每秒检查一次是否需要刷新）
-        const intervalId = setInterval(checkAndFetch, 1000);
-
-        return () => {
-            clearInterval(intervalId);
-        };
-    }, [enabled, staleTime, fetchSkills]);
-
-    // 监听后端返回的 skills
-    useEffect(() => {
-        mountedRef.current = true;
-
-        const handler = (event: MessageEvent) => {
-            const msg = event.data;
-            if (msg?.type === "opencode.skills") {
-                if (!mountedRef.current) return;
-
-                console.log("[useOpenCodeSkills] Received skills:", msg.skills?.length || 0);
-                fetchInProgressRef.current = false;
-                setIsLoading(false);
-
-                if (msg.error) {
-                    setError(msg.error);
-                } else {
-                    setSkills(msg.skills || []);
-                    lastFetchTimeRef.current = Date.now();
-                    setError(null);
-                }
-            }
-        };
-
-        window.addEventListener("message", handler);
-        return () => {
-            mountedRef.current = false;
-            window.removeEventListener("message", handler);
-        };
-    }, []);
-
-    return { skills, isLoading, error, refetch };
+    return {
+        skills: data ?? [],
+        isLoading,
+        isRefetching,
+        error: error?.message ?? null,
+        refetch: handleRefetch,
+    };
 }
 
 export default useOpenCodeSkills;

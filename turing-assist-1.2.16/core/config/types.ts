@@ -1158,6 +1158,7 @@ declare global {
     analytics?: AnalyticsConfig;
     docs?: SiteIndexingConfig[];
     utGenMaxTokens?: number;
+    quota?: number;
   }
   
   export type ConfigMergeType = "merge" | "overwrite";
@@ -1233,6 +1234,7 @@ declare global {
     analytics?: AnalyticsConfig;
     docs?: SiteIndexingConfig[];
     tools: Tool[];
+    quota?: number;
   }
   
   export interface BrowserSerializedContinueConfig {
@@ -1253,6 +1255,7 @@ declare global {
     analytics?: AnalyticsConfig;
     docs?: SiteIndexingConfig[];
     tools: Tool[];
+    quota?: number;
   }
   
   // DOCS SUGGESTIONS AND PACKAGE INFO
