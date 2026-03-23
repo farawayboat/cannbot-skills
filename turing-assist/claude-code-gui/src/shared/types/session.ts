@@ -317,6 +317,11 @@ export interface OpenCodeModel {
 }
 
 /**
+ * Provider 认证来源类型
+ */
+export type OpenCodeProviderSource = "env" | "api" | "oauth" | "custom" | "config";
+
+/**
  * OpenCode Provider 信息
  */
 export interface OpenCodeProvider {
@@ -326,6 +331,8 @@ export interface OpenCodeProvider {
     name: string;
     /** Provider 下的模型列表 */
     models: Record<string, OpenCodeModel>;
+    /** 认证来源（仅在已连接时有值） */
+    source?: OpenCodeProviderSource;
 }
 
 /**

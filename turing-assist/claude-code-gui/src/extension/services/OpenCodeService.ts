@@ -436,6 +436,7 @@ export class OpenCodeService extends EventEmitter {
                 console.log(
                     `[OpenCodeService] 健康检查响应: ${response.status} (尝试 ${i + 1}/${maxAttempts})`,
                 );
+
                 return;
             } catch (error) {
                 // 继续等待
@@ -562,6 +563,30 @@ export class OpenCodeService extends EventEmitter {
         if (this._isManagedServer) {
             await this.stopServer();
         }
+    }
+
+    /**
+     * 重启 OpenCode 服务器
+     * 用于强制重新加载配置文件（如 provider 配置）
+     * @returns 服务器 URL
+     */
+    async restartServer(): Promise<string> {
+        console.log("[OpenCodeService] 重启服务器以重新加载配置...");
+
+        // 断开连接
+        await this.disconnect();
+
+        // 如果是我们管理的服务器，停止它
+        if (this._isManagedServer) {
+            await this.stopServer();
+        }
+
+        // 重新启动并连接
+        const url = await this.startServer();
+        await this.connect(url);
+
+        console.log("[OpenCodeService] 服务器已重启，新 URL:", url);
+        return url;
     }
 
     /**
@@ -967,17 +992,24 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 获取会话的消息列表（用于加载历史消息）
+     * @param sessionId 会话 ID
+     * @param limit 可选，限制返回的消息数量（用于分页加载）
      */
-    async getSessionMessages(sessionId: string): Promise<any[]> {
+    async getSessionMessages(sessionId: string, limit?: number): Promise<any[]> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
         try {
-            const result = await this._client.session.messages({
+            const params: any = {
                 sessionID: sessionId,
                 directory: this._cwd || undefined,
-            });
+            };
+            if (limit) {
+                params.limit = limit;
+            }
+
+            const result = await this._client.session.messages(params);
 
             if (result.error) {
                 throw new Error(`获取会话消息失败: ${result.error}`);
@@ -1188,12 +1220,14 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 获取可用的模型 providers 列表
+     * 包含 source 字段表示认证来源
      */
     async getProviders(): Promise<{
         providers: Array<{
             id: string;
             name: string;
             models: Record<string, { name: string; capabilities?: { reasoning?: boolean } }>;
+            source?: "env" | "api" | "oauth" | "custom" | "config";
         }>;
         defaults: Record<string, string>;
     }> {
@@ -1204,10 +1238,160 @@ export class OpenCodeService extends EventEmitter {
         try {
             const result = await this._client.config.providers({ directory: this._cwd || undefined });
             const data = result.data as any;
+            if (!data) {
+                console.warn("[OpenCodeService] getProviders: result.data is undefined");
+                return { providers: [], defaults: {} };
+            }
             return {
                 providers: data.providers ?? [],
                 defaults: data.default ?? {},
             };
+        } catch (error) {
+            console.error("[OpenCodeService] getProviders error:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 获取所有 provider 的认证方法
+     */
+    async getProviderAuthMethods(): Promise<Record<string, Array<{ type: "oauth" | "api"; label: string }>>> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            const result = await this._client.provider.auth({ directory: this._cwd || undefined });
+            return result.data as Record<string, Array<{ type: "oauth" | "api"; label: string }>>;
+        } catch (error) {
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 更新 provider 的配置（用于多字段配置）
+     * 包括 API key 认证和配置选项（如 baseURL, region 等）
+     * @param providerId Provider ID
+     * @param config 配置对象，包含 auth（可选）和 options（可选）
+     */
+    async updateProviderConfig(
+        providerId: string,
+        config: {
+            /** API key 或认证信息 */
+            auth?: { type: "api"; key: string };
+            /** 配置选项，如 baseURL, region, profile 等 */
+            options?: Record<string, string>;
+        }
+    ): Promise<boolean> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            console.log("[OpenCodeService] 更新 provider 配置:", providerId, config);
+
+            // 1. 设置认证信息（如果有）
+            if (config.auth) {
+                await this._client.auth.set({
+                    path: { id: providerId },
+                    body: { type: config.auth.type, key: config.auth.key },
+                    query: { directory: this._cwd || undefined },
+                } as any);
+                console.log("[OpenCodeService] 已设置 provider 认证:", providerId);
+            }
+
+            // 2. 设置配置选项（如果有）
+            if (config.options && Object.keys(config.options).length > 0) {
+                await this._client.global.config.update({
+                    config: {
+                        provider: {
+                            [providerId]: { options: config.options },
+                        },
+                    },
+                });
+                console.log("[OpenCodeService] 已设置 provider 配置选项:", providerId, config.options);
+            }
+
+            // 3. 强制服务器重新加载配置
+            await this._client.global.dispose();
+            console.log("[OpenCodeService] 已刷新服务器配置");
+
+            return true;
+        } catch (error) {
+            console.error("[OpenCodeService] 更新 provider 配置失败:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 设置 provider 的 API key 认证
+     */
+    async setProviderApiKey(providerId: string, apiKey: string): Promise<boolean> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            const result = await this._client.auth.set({
+                path: { id: providerId },
+                body: { type: "api", key: apiKey },
+                query: { directory: this._cwd || undefined },
+            } as any);
+            return result.data as boolean;
+        } catch (error) {
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 启动 provider 的 OAuth 授权流程
+     * 返回授权 URL 供前端打开浏览器
+     */
+    async startProviderOAuth(providerId: string, methodIndex: number = 0): Promise<{
+        authorizationUrl: string;
+        instructions: string;
+    }> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            const result = await this._client.provider.oauth.authorize({
+                path: { id: providerId },
+                body: { method: methodIndex },
+                query: { directory: this._cwd || undefined },
+            } as any);
+            const data = result.data as { url: string; method: string; instructions: string };
+            return {
+                authorizationUrl: data.url || "",
+                instructions: data.instructions || "",
+            };
+        } catch (error) {
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 完成 OAuth 授权流程（使用授权码回调）
+     */
+    async completeProviderOAuth(providerId: string, methodIndex: number = 0, code?: string): Promise<boolean> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            // 使用 callback 方法完成 OAuth 流程
+            const result = await this._client.provider.oauth.callback({
+                path: { id: providerId },
+                body: { method: methodIndex, code },
+                query: { directory: this._cwd || undefined },
+            } as any);
+            return result.data as boolean;
         } catch (error) {
             this.emit("error", error);
             throw error;
@@ -1357,17 +1541,14 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            // 构建 API 参数 - 只在有 cwd 时才传递 directory
-            // 不传递 directory 会返回所有项目的会话
+            // 构建 API 参数
+            // 注意：不传递 directory 参数，这样会返回所有项目的会话
             const params: any = {
                 limit: options?.limit,
                 roots: options?.roots,
                 search: options?.search,
+                // 不传递 directory，获取所有项目的会话
             };
-            // 只有当 _cwd 有效时才传递 directory 参数
-            if (this._cwd) {
-                params.directory = this._cwd;
-            }
 
             console.log("[OpenCodeService] 正在获取会话列表:", params);
             const result = await this._client.session.list(params);
@@ -1450,12 +1631,20 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 执行命令
-     * 服务器端命令如 /init、/review 或用户定义的命令
+     * 服务器端命令如 /init、/review 或用户定义的 skill 命令
+     *
+     * @param sessionId 会话 ID
+     * @param command 命令名称（不含 / 前缀）
+     * @param args 命令参数
+     * @param isSkill 是否为 skill 命令（skill 命令会添加系统提示词）
+     * @param promptMode 提示词模式（仅当 isSkill 为 true 时有效）
      */
     async executeCommand(
         sessionId: string,
         command: string,
         args: string = "",
+        isSkill: boolean = false,
+        promptMode?: OpenCodePromptMode,
     ): Promise<void> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
@@ -1475,13 +1664,45 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
-            await this._client.session.command({
-                sessionID: sessionId,
-                command,
-                arguments: args,
-                directory,
-            });
+            // 如果是 skill 命令，使用 promptAsync 发送消息（支持系统提示词）
+            if (isSkill) {
+                const effectivePromptMode = promptMode || DEFAULT_OPENCODE_PROMPT_MODE;
+                const systemPrompt = getOpenCodeSystemPrompt(effectivePromptMode);
+
+                // 构建消息内容：/command args
+                const messageContent = args ? `/${command} ${args}` : `/${command}`;
+
+                console.log(`[OpenCodeService] 执行 skill 命令（带系统提示词）: /${command}`, args, "directory:", directory);
+                console.log("[OpenCodeService] 系统提示词模式:", effectivePromptMode);
+
+                const promptParams: any = {
+                    sessionID: sessionId,
+                    directory,
+                    parts: [{ type: "text", text: messageContent }],
+                    system: systemPrompt,
+                };
+
+                // 使用 SDK 发送消息（带超时控制）
+                const timeoutPromise = new Promise<never>((_, reject) => {
+                    setTimeout(() => {
+                        reject(new Error(`请求超时（${this._promptTimeoutMs / 1000}秒）- 请检查网络连接或后端服务状态`));
+                    }, this._promptTimeoutMs);
+                });
+
+                await Promise.race([
+                    this._client.session.promptAsync(promptParams),
+                    timeoutPromise
+                ]);
+            } else {
+                // 非 skill 命令，使用 command API（不支持系统提示词）
+                console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
+                await this._client.session.command({
+                    sessionID: sessionId,
+                    command,
+                    arguments: args,
+                    directory,
+                });
+            }
         } catch (error) {
             console.error("[OpenCodeService] 执行命令失败:", error);
             this.emit("error", error);
@@ -2334,8 +2555,8 @@ export class OpenCodeService extends EventEmitter {
 
             console.log("[OpenCodeService] Fork 会话已注册:", sessionInfo);
 
-            // 发出会话创建事件
-            this.emit("sessionCreated", sessionInfo);
+            // 发出会话创建事件（带 isFork 标记，用于前端识别 fork 会话）
+            this.emit("sessionCreated", { ...sessionInfo, isFork: true });
 
             return session;
         } catch (error) {
@@ -2741,15 +2962,32 @@ export class OpenCodeService extends EventEmitter {
 
             case "session.created":
                 // OpenCode 会话创建事件
-                if (sessionId && properties) {
+                // 参考 palot: event.properties.info 包含会话信息
+                if (properties) {
+                    const info = properties.info as any;
                     console.log("[OpenCodeService] session.created 事件:", {
-                        sessionId,
+                        sessionId: info?.id,
                         properties,
                     });
-                    // 会话已经创建，更新本地状态
-                    const sessionInfo = this._activeSessions.get(sessionId);
-                    if (sessionInfo) {
+
+                    if (info && info.id) {
+                        // 创建会话信息
+                        const sessionInfo: OpenCodeSessionInfo = {
+                            sessionId: info.id,
+                            status: this._mapSessionStatus(info.status || "idle"),
+                            directory: info.directory || "",
+                            projectName: info.directory ? this._extractProjectName(info.directory) : "",
+                            title: info.title || "OpenCode Chat",
+                            createdAt: info.time?.created || Date.now(),
+                            updatedAt: info.time?.updated || Date.now(),
+                        };
+
+                        // 保存到活动会话
+                        this._activeSessions.set(info.id, sessionInfo);
+
+                        // 发出事件通知前端
                         this.emit("sessionCreated", sessionInfo);
+                        console.log("[OpenCodeService] sessionCreated 事件已发送:", sessionInfo);
                     }
                 }
                 break;
@@ -3053,6 +3291,19 @@ export class OpenCodeService extends EventEmitter {
             this.emit("error", error);
             throw error;
         }
+    }
+
+    /**
+     * 检查是否有正在运行的会话
+     * @returns 是否有正在运行的会话
+     */
+    hasRunningSession(): boolean {
+        for (const session of this._activeSessions.values()) {
+            if (session.status === OpenCodeSessionStatus.RUNNING) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -572,15 +572,18 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     }>;
                     error?: string;
                     forStartup?: boolean;
+                    append?: boolean;  // 是否为追加模式（加载更多）
                 };
 
                 if (data.error) {
                     console.error("[useMessageHandlers] 加载会话列表失败:", data.error);
+                    // 重置加载状态
+                    useOpenCodeStore.getState().setIsLoadingMoreSessions(false);
                     return;
                 }
 
                 const sessions = data.sessions || [];
-                console.log("[useMessageHandlers] 收到 OpenCode 会话列表:", sessions.length, "个会话", "forStartup:", data.forStartup);
+                console.log("[useMessageHandlers] 收到 OpenCode 会话列表:", sessions.length, "个会话", "forStartup:", data.forStartup, "append:", data.append);
 
                 // 将 OpenCode 会话格式转换为 OpenCodeSessionInfo 格式
                 const sessionInfos = sessions.map((s) => ({
@@ -601,9 +604,93 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     updatedAt: s.time?.updated || Date.now(),
                 }));
 
-                // 使用 setSessions 方法批量更新会话
-                useOpenCodeStore.getState().setSessions(sessionInfos);
-                console.log("[useMessageHandlers] 会话列表已更新到 store");
+                const store = useOpenCodeStore.getState();
+
+                // forStartup 请求只用于恢复当前会话，不更新会话列表
+                if (data.forStartup) {
+                    console.log("[useMessageHandlers] forStartup 请求，只恢复当前会话，不更新会话列表");
+                    // 如果有会话且当前没有选中的会话，选择最近的会话
+                    if (sessionInfos.length > 0 && !store.currentSessionId) {
+                        const recentSession = sessionInfos[0];
+                        store.setCurrentSessionId(recentSession.sessionId);
+                        console.log("[useMessageHandlers] 自动选择最近会话:", recentSession.sessionId);
+                    }
+                    return;
+                }
+
+                // 根据 append 标志决定使用哪个方法
+                if (data.append) {
+                    // 追加模式：加载更多会话
+                    store.appendSessions(sessionInfos);
+                    console.log("[useMessageHandlers] 会话已追加到 store");
+                } else {
+                    // 非追加模式：替换现有会话列表
+                    store.setSessions(sessionInfos);
+                    console.log("[useMessageHandlers] 会话列表已更新到 store");
+                }
+            },
+
+            // 处理 SSE 会话创建事件（新增会话同步到列表）
+            "opencode.sessionCreatedFromSSE": (msg: unknown) => {
+                const data = msg as {
+                    session?: {
+                        id: string;
+                        title: string;
+                        directory: string;
+                        status?: string;
+                        isFork?: boolean; // fork 会话标记
+                        time?: {
+                            created: number;
+                            updated: number;
+                        };
+                    };
+                };
+
+                if (!data.session) {
+                    console.warn("[useMessageHandlers] sessionCreatedFromSSE 没有会话数据");
+                    return;
+                }
+
+                const s = data.session;
+                console.log("[useMessageHandlers] SSE 会话创建事件:", s.id, s.title, "isFork:", s.isFork);
+
+                // 将会话信息转换为 OpenCodeSessionInfo 格式
+                const sessionInfo: {
+                    sessionId: string;
+                    status: typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus];
+                    title: string;
+                    directory: string;
+                    createdAt: number;
+                    updatedAt: number;
+                } = {
+                    sessionId: s.id,
+                    status: (() => {
+                        const statusMap: Record<string, typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus]> = {
+                            "idle": OpenCodeSessionStatus.IDLE,
+                            "running": OpenCodeSessionStatus.RUNNING,
+                            "waiting": OpenCodeSessionStatus.WAITING,
+                            "completed": OpenCodeSessionStatus.COMPLETED,
+                            "error": OpenCodeSessionStatus.ERROR,
+                        };
+                        return statusMap[s.status || "idle"] || OpenCodeSessionStatus.IDLE;
+                    })(),
+                    title: s.title || "OpenCode Chat",
+                    directory: s.directory || "",
+                    createdAt: s.time?.created || Date.now(),
+                    updatedAt: s.time?.updated || Date.now(),
+                };
+
+                // 使用 addSession 方法将会话添加到列表
+                const store = useOpenCodeStore.getState();
+                store.addSession(sessionInfo);
+                console.log("[useMessageHandlers] SSE 会话已添加到 store:", sessionInfo.sessionId);
+
+                // 检查是否是 fork 会话（通过 isFork 标记识别）
+                // fork 会话不需要自动加载历史消息，因为前端会在 sessionForked 事件中处理
+                if (s.isFork) {
+                    console.log("[useMessageHandlers] 检测到 fork 会话（isFork 标记），添加到跳过自动加载列表:", s.id);
+                    store.addSkipAutoLoad(s.id);
+                }
             },
 
             "opencode.mcpConfigLoaded": (msg: unknown) => {

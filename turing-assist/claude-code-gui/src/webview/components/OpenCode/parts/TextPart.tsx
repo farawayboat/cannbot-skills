@@ -6,7 +6,7 @@
  * @module components/OpenCode/parts/TextPart
  */
 
-import React, { memo, useMemo } from "react";
+import React, { memo, useMemo, useCallback } from "react";
 import { OpenCodeTextPart as TextPartType } from "../../../../shared/types/session";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -21,6 +21,7 @@ import {
 	CodeBlockContent,
 } from "../../../ui/ai-elements/code-block";
 import type { BundledLanguage } from "shiki";
+import { useVSCode } from "../../../hooks/useVSCode";
 
 // ============================================================================
 // Types
@@ -34,8 +35,64 @@ export interface TextPartProps {
 }
 
 // ============================================================================
+// Utility Functions
+// ============================================================================
+
+/**
+ * Check if a string is an absolute file path
+ * Supports Windows (C:\, D:\, etc.) and Unix (/) paths
+ */
+const isAbsolutePath = (str: string): boolean => {
+    // Windows absolute path: C:\, D:\, etc. (case-insensitive)
+    if (/^[A-Za-z]:[\\/]/.test(str)) return true;
+    // Unix absolute path: starts with /
+    if (/^\/[^\s]/.test(str)) return true;
+    return false;
+};
+
+// ============================================================================
 // Sub-Components
 // ============================================================================
+
+/**
+ * Inline code component with file path detection
+ * Renders absolute paths as clickable links
+ */
+interface InlineCodeProps {
+    content: string;
+}
+
+const InlineCode: React.FC<InlineCodeProps> = ({ content }) => {
+    const { postMessage } = useVSCode();
+
+    const handleClick = useCallback((e: React.MouseEvent) => {
+        e.preventDefault();
+        postMessage({
+            type: "openFile",
+            filePath: content,
+        });
+    }, [content, postMessage]);
+
+    // Check if content is an absolute file path
+    if (isAbsolutePath(content)) {
+        return (
+            <code
+                className="font-mono text-sm text-primary hover:underline cursor-pointer"
+                onClick={handleClick}
+                title={`Ctrl+Click to open: ${content}`}
+            >
+                {content}
+            </code>
+        );
+    }
+
+    // Regular inline code - just monospace font
+    return (
+        <code className="font-mono text-sm">
+            {content}
+        </code>
+    );
+};
 
 /**
  * 代码块组件 - 带语法高亮和复制按钮
@@ -95,14 +152,8 @@ const TextPartComponent: React.FC<TextPartProps> = ({ part, isUser }) => {
             const isInline = inline === true || (inline === undefined && !language && !content.includes('\n'));
 
             if (isInline) {
-                return (
-                    <code
-                        className="px-1.5 py-0.5 mx-0.5 rounded-md bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-gray-100 font-mono text-sm"
-                        {...props}
-                    >
-                        {content}
-                    </code>
-                );
+                // Use InlineCode component for path detection and styling
+                return <InlineCode content={content} />;
             }
 
             // 三个反引号包围的代码块 - 使用代码高亮组件

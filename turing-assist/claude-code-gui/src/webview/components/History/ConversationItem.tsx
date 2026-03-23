@@ -237,8 +237,8 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                     </div>
                 ) : isEditing ? null : (
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        {/* View Details button */}
-                        {onViewDetails && (
+                        {/* View Details button - 暂时隐藏 */}
+                        {/* {onViewDetails && (
                             <button
                                 onClick={handleViewDetailsClick}
                                 className="p-1 text-zinc-400 hover:text-blue-400 transition-colors"
@@ -246,7 +246,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                             >
                                 <Info size={14} />
                             </button>
-                        )}
+                        )} */}
                         {/* Rename button */}
                         {onRename && (
                             <button

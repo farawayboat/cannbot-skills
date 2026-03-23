@@ -506,6 +506,41 @@ const handleOpenCodeGetProviders = async (
 };
 
 /**
+ * 处理刷新 providers 列表（手动刷新按钮触发）
+ * 重启 OpenCode 服务器以重新加载配置文件
+ */
+const handleOpenCodeRefreshProviders = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 刷新 providers 列表");
+
+    try {
+        // 重启服务器以强制重新加载配置文件
+        // 注意：provider 配置在服务器启动时从配置文件读取，需要重启服务器
+        console.log("[OpenCodeHandler] 正在重启 OpenCode 服务器...");
+        await context.openCodeService.restartServer();
+
+        // 重新获取 providers
+        const result = await context.openCodeService.getProviders();
+
+        console.log("[OpenCodeHandler] 刷新完成，providers 数量:", result.providers.length);
+
+        context.postMessage({
+            type: "opencode.providers",
+            providers: result.providers,
+            defaults: result.defaults,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 刷新 providers 失败:", error);
+        context.postMessage({
+            type: "opencode.providers",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理获取配置数据
  */
 const handleOpenCodeGetConfig = async (
@@ -608,14 +643,16 @@ const handleOpenCodeListSessions = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { limit, roots, search, forStartup } = message as unknown as {
+    const { limit, roots, search, forStartup, append, isLoadMore } = message as unknown as {
         limit?: number;
         roots?: boolean;
         search?: string;
         forStartup?: boolean;
+        append?: boolean;  // 是否为追加模式（旧逻辑，保留兼容性）
+        isLoadMore?: boolean;  // 是否为加载更多（新逻辑，参考 palot）
     };
 
-    console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search, forStartup });
+    console.log("[OpenCodeHandler] 获取会话列表:", { limit, roots, search, forStartup, append, isLoadMore });
 
     try {
         // 如果 OpenCodeService 没有设置工作目录，先设置它
@@ -631,6 +668,8 @@ const handleOpenCodeListSessions = async (
             type: "opencode.sessions",
             sessions: result,
             forStartup,  // 传递 forStartup 标记，前端用于判断是否是启动时的请求
+            append,  // 传递 append 标记，前端用于判断是否是追加模式（旧逻辑）
+            isLoadMore,  // 传递 isLoadMore 标记，前端用于判断是否是加载更多（新逻辑）
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 获取会话列表失败:", error);
@@ -638,6 +677,8 @@ const handleOpenCodeListSessions = async (
             type: "opencode.sessions",
             error: error instanceof Error ? error.message : String(error),
             forStartup,
+            append,
+            isLoadMore,
         });
     }
 }
@@ -674,8 +715,10 @@ const handleOpenCodeGetSessionMessages = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId } = message as unknown as {
+    const { sessionId, limit, prepend } = message as unknown as {
         sessionId: string;
+        limit?: number;  // 限制返回的消息数量
+        prepend?: boolean;  // 是否为加载更早消息（追加到前面）
     };
 
     if (!sessionId) {
@@ -683,14 +726,15 @@ const handleOpenCodeGetSessionMessages = async (
         return;
     }
 
-    console.log("[OpenCodeHandler] 获取会话消息:", sessionId);
+    console.log("[OpenCodeHandler] 获取会话消息:", sessionId, "limit:", limit, "prepend:", prepend);
 
     try {
-        const result = await context.openCodeService.getSessionMessages(sessionId);
+        const result = await context.openCodeService.getSessionMessages(sessionId, limit);
         context.postMessage({
             type: "opencode.sessionMessages",
             sessionId,
             messages: result,
+            prepend,  // 传递 prepend 标记，前端用于判断是否是加载更早消息
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 获取会话消息失败:", error);
@@ -698,6 +742,7 @@ const handleOpenCodeGetSessionMessages = async (
             type: "opencode.sessionMessages",
             sessionId,
             error: error instanceof Error ? error.message : String(error),
+            prepend,
         });
     }
 };
@@ -922,16 +967,21 @@ const handleOpenCodeGetCommands = async (
 
 /**
  * 处理执行命令
- * 服务器端命令如 /init、/review 或用户定义的命令
+ * 服务器端命令如 /init、/review 或用户定义的 skill 命令
+ *
+ * @param isSkill - 是否为 skill 命令（skill 命令会添加系统提示词）
+ * @param promptMode - 提示词模式（仅当 isSkill 为 true 时有效，可选 "build" | "plan"）
  */
 const handleOpenCodeExecuteCommand = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId, command, args } = message as unknown as {
+    const { sessionId, command, args, isSkill, promptMode } = message as unknown as {
         sessionId: string;
         command: string;
         args?: string;
+        isSkill?: boolean;
+        promptMode?: "build" | "plan";
     };
 
     if (!sessionId || !command) {
@@ -939,10 +989,16 @@ const handleOpenCodeExecuteCommand = async (
         return;
     }
 
-    console.log("[OpenCodeHandler] 执行命令:", { sessionId, command, args });
+    console.log("[OpenCodeHandler] 执行命令:", { sessionId, command, args, isSkill, promptMode });
 
     try {
-        await context.openCodeService.executeCommand(sessionId, command, args || "");
+        await context.openCodeService.executeCommand(
+            sessionId,
+            command,
+            args || "",
+            isSkill ?? false,
+            promptMode,
+        );
         context.postMessage({
             type: "opencode.commandExecuted",
             command,
@@ -1843,6 +1899,227 @@ const handleOpenCodeDeleteMcpServer = async (
     }
 };
 
+// ============================================================================
+// Provider 认证相关处理器
+// ============================================================================
+
+/**
+ * 处理获取 provider 认证方法
+ */
+const handleOpenCodeGetProviderAuthMethods = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 获取 provider 认证方法");
+
+    try {
+        ensureCwd(context);
+        const authMethods = await context.openCodeService.getProviderAuthMethods();
+        context.postMessage({
+            type: "opencode.providerAuthMethods",
+            authMethods,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取 provider 认证方法失败:", error);
+        context.postMessage({
+            type: "opencode.providerAuthMethods",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理设置 provider API key
+ */
+const handleOpenCodeSetProviderApiKey = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { providerId, apiKey } = message as unknown as {
+        providerId: string;
+        apiKey: string;
+    };
+
+    if (!providerId || !apiKey) {
+        console.error("[OpenCodeHandler] Invalid setProviderApiKey request:", message);
+        context.postMessage({
+            type: "opencode.providerAuthSet",
+            providerId,
+            error: "缺少 providerId 或 apiKey",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 设置 provider API key:", providerId);
+
+    try {
+        ensureCwd(context);
+        const success = await context.openCodeService.setProviderApiKey(providerId, apiKey);
+        context.postMessage({
+            type: "opencode.providerAuthSet",
+            providerId,
+            success,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 设置 provider API key 失败:", error);
+        context.postMessage({
+            type: "opencode.providerAuthSet",
+            providerId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理启动 provider OAuth 授权流程
+ */
+const handleOpenCodeStartProviderOAuth = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { providerId, methodIndex } = message as unknown as {
+        providerId: string;
+        methodIndex?: number;
+    };
+
+    if (!providerId) {
+        console.error("[OpenCodeHandler] Invalid startProviderOAuth request:", message);
+        context.postMessage({
+            type: "opencode.providerOAuthStarted",
+            providerId,
+            error: "缺少 providerId",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 启动 provider OAuth:", providerId);
+
+    try {
+        ensureCwd(context);
+        const result = await context.openCodeService.startProviderOAuth(providerId, methodIndex ?? 0);
+
+        // 打开浏览器进行授权
+        if (result.authorizationUrl) {
+            await vscode.env.openExternal(vscode.Uri.parse(result.authorizationUrl));
+        }
+
+        context.postMessage({
+            type: "opencode.providerOAuthStarted",
+            providerId,
+            authorizationUrl: result.authorizationUrl,
+            instructions: result.instructions,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 启动 provider OAuth 失败:", error);
+        context.postMessage({
+            type: "opencode.providerOAuthStarted",
+            providerId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理完成 provider OAuth 授权流程
+ */
+const handleOpenCodeCompleteProviderOAuth = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { providerId, methodIndex } = message as unknown as {
+        providerId: string;
+        methodIndex?: number;
+    };
+
+    if (!providerId) {
+        console.error("[OpenCodeHandler] Invalid completeProviderOAuth request:", message);
+        context.postMessage({
+            type: "opencode.providerOAuthCompleted",
+            providerId,
+            error: "缺少 providerId",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 完成 provider OAuth:", providerId);
+
+    try {
+        ensureCwd(context);
+        const success = await context.openCodeService.completeProviderOAuth(providerId, methodIndex ?? 0);
+        context.postMessage({
+            type: "opencode.providerOAuthCompleted",
+            providerId,
+            success,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 完成 provider OAuth 失败:", error);
+        context.postMessage({
+            type: "opencode.providerOAuthCompleted",
+            providerId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理更新 provider 配置（多字段配置）
+ * 支持 Azure、Amazon Bedrock 等需要多个配置字段的 provider
+ */
+const handleOpenCodeUpdateProviderConfig = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { providerId, config } = message as unknown as {
+        providerId: string;
+        config: {
+            auth?: { type: "api"; key: string };
+            options?: Record<string, string>;
+        };
+    };
+
+    if (!providerId) {
+        console.error("[OpenCodeHandler] Invalid updateProviderConfig request:", message);
+        context.postMessage({
+            type: "opencode.providerConfigUpdated",
+            providerId,
+            error: "缺少 providerId",
+        });
+        return;
+    }
+
+    if (!config || (!config.auth && !config.options)) {
+        console.error("[OpenCodeHandler] Invalid updateProviderConfig config:", config);
+        context.postMessage({
+            type: "opencode.providerConfigUpdated",
+            providerId,
+            error: "缺少配置内容",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 更新 provider 配置:", providerId, {
+        hasAuth: !!config.auth,
+        optionsKeys: config.options ? Object.keys(config.options) : [],
+    });
+
+    try {
+        ensureCwd(context);
+        const success = await context.openCodeService.updateProviderConfig(providerId, config);
+        context.postMessage({
+            type: "opencode.providerConfigUpdated",
+            providerId,
+            success,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 更新 provider 配置失败:", error);
+        context.postMessage({
+            type: "opencode.providerConfigUpdated",
+            providerId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
 export const opencodeMessageHandlers = {
     // OpenCode 特定处理器
     "opencode.sendMessage": handleOpenCodeSendMessage,
@@ -1857,6 +2134,7 @@ export const opencodeMessageHandlers = {
     "opencode.reconnect": handleOpenCodeReconnect,
     "opencode.getConnectionStatus": handleOpenCodeGetConnectionStatus,
     "opencode.getProviders": handleOpenCodeGetProviders,
+    "opencode.refreshProviders": handleOpenCodeRefreshProviders,
     "opencode.getConfig": handleOpenCodeGetConfig,
     "opencode.getVcsInfo": handleOpenCodeGetVcsInfo,
     "opencode.getAgents": handleOpenCodeGetAgents,
@@ -1902,6 +2180,13 @@ export const opencodeMessageHandlers = {
     "opencode.saveMcpConfig": handleOpenCodeSaveMcpConfig,
     "opencode.updateMcpServer": handleOpenCodeUpdateMcpServer,
     "opencode.deleteMcpServer": handleOpenCodeDeleteMcpServer,
+
+    // Provider 认证相关
+    "opencode.getProviderAuthMethods": handleOpenCodeGetProviderAuthMethods,
+    "opencode.setProviderApiKey": handleOpenCodeSetProviderApiKey,
+    "opencode.startProviderOAuth": handleOpenCodeStartProviderOAuth,
+    "opencode.completeProviderOAuth": handleOpenCodeCompleteProviderOAuth,
+    "opencode.updateProviderConfig": handleOpenCodeUpdateProviderConfig,
 
     // 会话模式切换
     "sessionModeChanged": handleSessionModeChanged,

@@ -8,7 +8,7 @@
  */
 
 import React, { useState, useCallback, useMemo } from "react";
-import { X } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { ConversationSearch } from "./ConversationSearch";
 import { ConversationItem } from "./ConversationItem";
 import type { ConversationListItem } from "../../types/history";
@@ -32,6 +32,12 @@ export interface ConversationHistoryProps {
     onConversationRename?: (id: string, newTitle: string) => void;
     /** Callback to view conversation details */
     onConversationViewDetails?: (id: string, title: string) => void;
+    /** Whether there are more conversations to load (for pagination) */
+    hasMore?: boolean;
+    /** Whether more conversations are being loaded */
+    isLoadingMore?: boolean;
+    /** Callback to load more conversations */
+    onLoadMore?: () => void;
 }
 
 export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
@@ -44,6 +50,9 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
     onConversationDelete,
     onConversationRename,
     onConversationViewDetails,
+    hasMore = false,
+    isLoadingMore = false,
+    onLoadMore,
 }) => {
     const [searchQuery, setSearchQuery] = useState("");
 
@@ -161,6 +170,25 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
                                     cost={conversation.totalCost}
                                 />
                             ))}
+                            {/* Load More Button */}
+                            {hasMore && !searchQuery && (
+                                <div className="px-3 py-2">
+                                    <button
+                                        onClick={onLoadMore}
+                                        disabled={isLoadingMore}
+                                        className="w-full py-2 px-4 text-sm text-white/60 hover:text-white hover:bg-white/5 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isLoadingMore ? (
+                                            <>
+                                                <Loader2 className="w-4 h-4 animate-spin" />
+                                                <span>加载中...</span>
+                                            </>
+                                        ) : (
+                                            <span>加载更多会话</span>
+                                        )}
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </div>

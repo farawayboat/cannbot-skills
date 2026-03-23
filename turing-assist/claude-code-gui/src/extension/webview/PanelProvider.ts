@@ -73,6 +73,14 @@ export class PanelProvider {
         // Initialize OpenCode config service (will be set up when workspace is available)
         const workspaceFolders = vscode.workspace.workspaceFolders;
         const projectRoot = workspaceFolders?.[0]?.uri?.fsPath;
+
+        // 重要：设置 OpenCodeService 的工作目录
+        // 这样服务器启动时会在正确的工作目录中运行，能够找到正确的会话数据
+        if (projectRoot) {
+            this._openCodeService.setCwd(projectRoot);
+            console.log("[PanelProvider] 设置 OpenCodeService 工作目录:", projectRoot);
+        }
+
         this._openCodeConfigService = new OpenCodeConfigService(_context, projectRoot);
 
         // Setup config file watcher for real-time updates
@@ -268,6 +276,25 @@ export class PanelProvider {
             this._postMessage({
                 type: "opencode.serverConnected",
                 data: data,
+            });
+        });
+
+        // 监听会话创建事件（SSE session.created）
+        this._openCodeService.on("sessionCreated", (sessionInfo: any) => {
+            console.log("[PanelProvider] OpenCode sessionCreated (SSE):", sessionInfo);
+            this._postMessage({
+                type: "opencode.sessionCreatedFromSSE",
+                session: {
+                    id: sessionInfo.sessionId,
+                    title: sessionInfo.title || "OpenCode Chat",
+                    directory: sessionInfo.directory || "",
+                    status: sessionInfo.status,
+                    isFork: sessionInfo.isFork || false, // 传递 isFork 标记
+                    time: {
+                        created: sessionInfo.createdAt,
+                        updated: sessionInfo.updatedAt,
+                    },
+                },
             });
         });
 
@@ -831,6 +858,34 @@ export class PanelProvider {
                 // 同步到 OpenCode 后端
                 if (result.merged.mcp) {
                     await this._syncMcpServersToBackend(result.merged.mcp);
+                }
+
+                // 新增：刷新 providers（配置变更时热更新模型列表）
+                if (this._openCodeService.connectionStatus === "connected") {
+                    try {
+                        // 检查是否有正在运行的会话，如果有则跳过 disposeAllInstances
+                        // 避免中断正在进行的 AI 响应
+                        if (this._openCodeService.hasRunningSession()) {
+                            console.log("[PanelProvider] 有正在运行的会话，跳过 disposeAllInstances，稍后会自动刷新");
+                        } else {
+                            // 释放所有实例强制重新加载全局配置
+                            // 注意：provider 配置通常在全局配置文件中，需要调用 global.dispose()
+                            await this._openCodeService.disposeAllInstances();
+
+                            // 重新获取 providers
+                            const providers = await this._openCodeService.getProviders();
+
+                            // 发送到前端
+                            this._postMessage({
+                                type: "opencode.providers",
+                                providers: providers.providers,
+                                defaults: providers.defaults,
+                            });
+                            console.log("[PanelProvider] 配置变更后已刷新 providers 列表");
+                        }
+                    } catch (error) {
+                        console.error("[PanelProvider] 刷新 providers 失败:", error);
+                    }
                 }
             } catch (error) {
                 console.error("[PanelProvider] 处理配置变更失败:", error);

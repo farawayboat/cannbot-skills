@@ -126,7 +126,7 @@ function SearchableListPopoverContent({
                 <PopoverPrimitive.Popup
                     data-slot="searchable-list-popover-content"
                     className={cn(
-                        "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 origin-(--transform-origin) overflow-hidden rounded-md border p-0 shadow-md outline-hidden",
+                        "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 z-50 origin-(--transform-origin) overflow-hidden rounded-md shadow-md ring-1 outline-hidden",
                         width,
                         className,
                     )}
@@ -165,15 +165,15 @@ function SearchableListPopoverSearch({
     }, [open])
 
     return (
-        <div className={cn("flex items-center border-b px-3 py-2", className)}>
-            {icon && <span className="mr-2 flex shrink-0 text-muted-foreground">{icon}</span>}
+        <div className={cn("flex items-center gap-2 border-b bg-muted/30 px-2 py-1.5", className)}>
+            {icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
             <input
                 ref={inputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={placeholder}
-                className="h-6 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                className="h-6 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground/50 focus:outline-none"
             />
         </div>
     )
@@ -216,19 +216,26 @@ interface SearchableListPopoverGroupProps {
     label: React.ReactNode
     children: ReactNode
     className?: string
+    /** 是否显示顶部分割线 */
+    showDivider?: boolean
 }
 
 function SearchableListPopoverGroup({
     label,
     children,
     className,
+    showDivider = false,
 }: SearchableListPopoverGroupProps) {
     return (
-        <div className={className}>
-            <div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-popover px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
+        <div className={cn("scroll-my-1", showDivider && "border-t", className)}>
+            {/* Provider 标题行 - 深色背景 */}
+            <div className="bg-muted/50 text-muted-foreground flex items-center gap-2 border-b px-2 py-1.5 text-xs font-medium">
                 {label}
             </div>
-            {children}
+            {/* 模型列表区域 - 浅色背景 */}
+            <div className="p-1">
+                {children}
+            </div>
         </div>
     )
 }
@@ -255,7 +262,7 @@ function SearchableListPopoverItem({
             type="button"
             onClick={onSelect}
             className={cn(
-                "flex w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-muted",
+                "hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm relative flex w-full cursor-default items-center text-left outline-hidden select-none transition-colors",
                 isActive && "bg-accent text-accent-foreground",
                 className,
             )}

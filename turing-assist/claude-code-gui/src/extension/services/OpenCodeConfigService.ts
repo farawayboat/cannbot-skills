@@ -26,6 +26,11 @@ import * as os from "os";
 // ============================================================================
 
 /**
+ * OpenCode 配置 JSON Schema URL
+ */
+const OPENCODE_CONFIG_SCHEMA = "https://opencode.ai/config.json";
+
+/**
  * .opencode 子目录名称
  */
 const OPENCODE_SUBDIRS = {
@@ -103,9 +108,23 @@ export type PermissionConfigValue =
 export type PermissionConfig = Record<string, PermissionConfigValue>;
 
 /**
+ * 压缩配置
+ * 参考 @opencode-ai/sdk Config.compaction
+ */
+export interface CompactionConfig {
+    /** 是否自动压缩（默认 true） */
+    auto?: boolean;
+    /** 保留的 token 缓冲区大小（默认 20000） */
+    reserved?: number;
+}
+
+/**
  * OpenCode 配置文件结构
+ * 参考 @opencode-ai/sdk Config 类型
  */
 export interface OpenCodeConfig {
+    /** JSON Schema 验证 URL */
+    $schema?: string;
     mcp?: Record<string, OpenCodeMCPServerConfig>;
     model?: string;
     small_model?: string;
@@ -115,6 +134,8 @@ export interface OpenCodeConfig {
     provider?: Record<string, unknown>;
     /** 权限配置 - 简化格式 { "bash": "allow", "edit": "ask" } */
     permission?: PermissionConfig;
+    /** 压缩配置 */
+    compaction?: CompactionConfig;
     /** 代理配置 */
     agents?: Record<string, unknown>;
     /** 命令配置 */
@@ -511,13 +532,32 @@ export class OpenCodeConfigService implements vscode.Disposable {
             }
 
             // 确保必要字段存在
+            let configUpdated = false;
+
+            // 添加 $schema（如果不存在）
+            if (!config.$schema) {
+                config.$schema = OPENCODE_CONFIG_SCHEMA;
+                configUpdated = true;
+            }
+
+            // 添加 permission（如果不存在）
             if (!config.permission) {
                 config.permission = {};
+                configUpdated = true;
+            }
+
+            // 添加 compaction（如果不存在）
+            if (!config.compaction) {
+                config.compaction = {
+                    auto: true,
+                    reserved: 20000,
+                };
+                configUpdated = true;
             }
 
             // 写入配置文件（如果不存在或有更新）
             await safeWriteJsonFile(configPath, config);
-            console.log("[OpenCodeConfigService] 配置文件已就绪:", configPath);
+            console.log("[OpenCodeConfigService] 配置文件已就绪:", configPath, configUpdated ? "(已更新)" : "(已存在)");
 
             // 4. 创建 .gitignore（如果不存在）
             await this.ensureGitignore();

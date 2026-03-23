@@ -176,9 +176,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       env.uriScheme === "vscode" ||
       env.uriScheme === "code-oss"
     ) {
-      // We redirect to a page that says "you can close this page", and that page finishes the redirect
       const url = new URL(controlPlaneEnv.APP_URL);
       url.pathname = `oauth/callback`;
+      return url.toString();
+    } else if (env.uriScheme === "codearts") {
+      const url = new URL(controlPlaneEnv.APP_URL);
+      url.pathname = `codearts/callback`;
       return url.toString();
     }
     const publisher = this.context.extension.packageJSON.publisher;

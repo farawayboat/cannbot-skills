@@ -20,7 +20,7 @@ export type ServerCommandSource = "command" | "mcp" | "skill";
 /**
  * 特殊命令操作类型
  */
-export type SlashCommandAction = "skills" | "fork" | "clear";
+export type SlashCommandAction = "skills" | "fork" | "clear" | "connect";
 
 /**
  * Slash 命令定义
@@ -112,6 +112,13 @@ export const CLIENT_COMMANDS: SlashCommand[] = [
         source: "client",
         action: "clear",
     },
+    // /connect 命令暂时隐藏
+    // {
+    //     name: "connect",
+    //     description: "连接 AI Provider 并配置认证",
+    //     source: "client",
+    //     action: "connect",
+    // },
 ];
 
 // ============================================================================
@@ -145,6 +152,8 @@ export function getCommandIconName(name: string): string {
             return "message-square";
         case "mcp":
             return "wrench";
+        case "connect":
+            return "cloud";
         default:
             return "terminal";
     }

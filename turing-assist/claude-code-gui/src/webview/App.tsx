@@ -105,6 +105,11 @@ export const App: React.FC = () => {
     const opencodeSessions = useOpenCodeStore((state) => state.sessions);
     const opencodeMessages = useOpenCodeStore((state) => state.messages);
     const opencodeCurrentSessionId = useOpenCodeStore((state) => state.currentSessionId);
+    // OpenCode 分页状态
+    const opencodeHasMoreSessions = useOpenCodeStore((state) => state.hasMoreSessions);
+    const opencodeIsLoadingMoreSessions = useOpenCodeStore((state) => state.isLoadingMoreSessions);
+    const opencodeSessionsLimit = useOpenCodeStore((state) => state.sessionsLimit);
+    const opencodeSetIsLoadingMoreSessions = useOpenCodeStore((state) => state.setIsLoadingMoreSessions);
 
     // 根据 activeMode 获取当前会话列表
     const currentConversationList = React.useMemo(() => {
@@ -162,6 +167,9 @@ export const App: React.FC = () => {
     // OpenCode 连接状态
     const opencodeConnectionStatus = useOpenCodeStore((state) => state.connectionStatus);
 
+    // 不需要自动加载消息的会话集合（fork 后的新会话）
+    const skipAutoLoadMessages = useOpenCodeStore((state) => state.skipAutoLoadMessages);
+
     // 后台加载会话消息数量（用于历史会话列表显示）
     useEffect(() => {
         if (activeMode !== SessionMode.OPENCODE) {
@@ -174,9 +182,13 @@ export const App: React.FC = () => {
             return;
         }
 
-        // 找出需要加载消息的会话（没有消息数据且未请求过）
+        // 找出需要加载消息的会话（没有消息数据且未请求过，且不在跳过列表中）
         const sessionsToLoad: string[] = [];
         opencodeSessions.forEach((_, sessionId) => {
+            // 跳过 fork 后的新会话（不需要自动加载消息）
+            if (skipAutoLoadMessages.has(sessionId)) {
+                return;
+            }
             const messages = opencodeMessages.get(sessionId);
             if ((!messages || messages.length === 0) && !loadedMessagesRef.current.has(sessionId)) {
                 sessionsToLoad.push(sessionId);
@@ -215,7 +227,7 @@ export const App: React.FC = () => {
             const batch = sessionsToLoad.slice(i, i + 3);
             loadBatch(batch);
         }
-    }, [activeMode, opencodeSessions, opencodeMessages, opencodeConnectionStatus]);
+    }, [activeMode, opencodeSessions, opencodeMessages, opencodeConnectionStatus, skipAutoLoadMessages]);
 
     const callbacks = useAppCallbacks({ state, vscode });
 
@@ -265,11 +277,13 @@ export const App: React.FC = () => {
     }, [isVSCode, postMessage]);
 
     useEffect(() => {
-        if (isVSCode && isHistoryOpen) {
+        // 只在 Claude Code 模式下请求会话列表
+        // OpenCode 模式的会话列表由 opencodeStore 管理，不需要额外请求
+        if (isVSCode && isHistoryOpen && activeMode !== SessionMode.OPENCODE) {
             setIsHistoryLoading(true);
             postMessage({ type: "getConversationList" });
         }
-    }, [isVSCode, isHistoryOpen, postMessage, setIsHistoryLoading]);
+    }, [isVSCode, isHistoryOpen, postMessage, setIsHistoryLoading, activeMode]);
 
     // Sync isProcessing state to extension for title bar button state
     useEffect(() => {
@@ -466,6 +480,26 @@ export const App: React.FC = () => {
         [activeMode],
     );
 
+    // Handle load more sessions - OpenCode 模式分页加载
+    // 参考 palot 实现：每次增加 limit，然后请求所有会话（替换而非追加）
+    const handleLoadMoreSessions = useCallback(() => {
+        if (activeMode === SessionMode.OPENCODE && opencodeHasMoreSessions && !opencodeIsLoadingMoreSessions) {
+            // 计算新的 limit（当前 limit + 每页大小 5）
+            const nextLimit = opencodeSessionsLimit + 5;
+            console.log("[App] 加载更多 OpenCode 会话, 当前 limit:", opencodeSessionsLimit, "下一个 limit:", nextLimit);
+            opencodeSetIsLoadingMoreSessions(true);
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                (window as any).vscode.postMessage({
+                    type: "opencode.listSessions",
+                    limit: nextLimit,  // 使用递增后的 limit
+                    roots: true,
+                    append: false,  // 不使用追加模式，直接替换
+                    isLoadMore: true,  // 标记为加载更多（用于更新 limit）
+                });
+            }
+        }
+    }, [activeMode, opencodeHasMoreSessions, opencodeIsLoadingMoreSessions, opencodeSessionsLimit, opencodeSetIsLoadingMoreSessions]);
+
     // Handle close history - 关闭历史时检查当前会话是否存在
     const handleCloseHistory = useCallback(() => {
         console.log("[App] handleCloseHistory 被调用");
@@ -536,6 +570,9 @@ export const App: React.FC = () => {
                 conversations={currentConversationList}
                 isLoading={local.isHistoryLoading}
                 activeConversationId={currentActiveConversationId}
+                hasMore={activeMode === SessionMode.OPENCODE ? opencodeHasMoreSessions : false}
+                isLoadingMore={activeMode === SessionMode.OPENCODE ? opencodeIsLoadingMoreSessions : false}
+                onLoadMore={handleLoadMoreSessions}
             />
 
             {/* 条件渲染：根据模式显示不同的聊天组件 */}
