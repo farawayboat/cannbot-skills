@@ -235,6 +235,11 @@ Architect 输出两个独立文件，各有不同用途：
 
 **审阅而非盲从**：
 - 验证 API 选择是否合理
+- **API 文档验证（强制）**：对设计中每个关键 API，查阅 `asc-devkit/docs/api/context/{API名称}.md` 验证：
+  - **参数签名**：不同重载/模式的参数列表是否与设计一致（如 `VSEL_TENSOR_TENSOR_MODE` 需要 8 参数，`VSEL_CMPMASK_SPR` 只需要 6 参数）
+  - **类型系统限制**：运行时类型转换是否支持（如 `Duplicate` 不支持运行时 int→half 转换）
+  - 找到官方示例代码确认用法
+  - 验证不通过的 API，将问题写入 plan.md 待解决问题
 - 如有疑问，将问题写入 `ops/{operator_name}/docs/plan.md ## 待解决问题`，并在返回结果中注明需要 architect 介入
 
 **阶段 1 检查清单**：
@@ -556,5 +561,6 @@ Level 3: 大数据量   -> 性能验证
 - **禁止**：遇到编译错误时简化代码或删除功能
 - **禁止**：因"能跑"就降低优化标准
 - **禁止**：猜测 API 用法，必须查阅文档和示例
+- **必须**：使用 API 前查阅 `asc-devkit/docs/api/context/{API名称}.md` 验证参数签名和类型约束
 - **禁止**：使用高阶封装 API（Softmax/LayerNorm 等）
 - **禁止**：写死硬件参数（blockDim/blockIdx/UB 大小）
