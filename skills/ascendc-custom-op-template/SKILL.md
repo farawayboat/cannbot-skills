@@ -11,7 +11,7 @@ description: |
 
 ## 核心能力
 
-- **完整示例参考** - 提供完整的、独立自包含的 AddExample 算子实现（ascend910b/ascend910_93/ascend910_95等多芯片架构支持、UT/ST完整测试用例）
+- **完整示例参考** - 提供完整的、独立自包含的 AddExample 算子实现（ascend910b/ascend910_93/ascend950等多芯片架构支持、UT/ST完整测试用例）
 - **高级开发技巧** - Tiling模板编程、多架构隔离
 - **开发指南精要** - 从基础到进阶的开发流程和最佳实践
 
@@ -23,6 +23,7 @@ description: |
 | 实现复杂算子 | `references/advanced-guide.md` |
 | 多架构适配 | `references/advanced-guide.md` → 代际隔离章节 |
 | Tiling模板编程 | `references/advanced-guide.md` → Tiling模板编程章节 |
+| 编译部署 | `references/build-deploy-guide.md` |
 | 编写UT测试 | `references/basic-guide.md` → UT验证章节 |
 | 编写ST测试 | `references/st-test-guide.md` + `references/add_example/tests/st/` |
 | 查阅完整代码 | `references/add_example/` |
@@ -35,21 +36,22 @@ description: |
 
 ```
 add_example/
-├── op_host/           # Host侧实现
+├── build.sh            # 构建脚本
+├── CMakeLists.txt      # CMake配置
+├── op_host/            # Host侧实现
 │   ├── add_example_def.cpp       # 算子定义
 │   ├── add_example_infershape.cpp # Shape推导
 │   ├── arch32/                    # Ascend910B Tiling
 │   └── arch35/                    # Ascend950 Tiling
-├── op_kernel/         # Kernel侧实现
+├── op_kernel/          # Kernel侧实现
 │   ├── add_example_arch32.cpp    # Ascend910B Kernel
 │   ├── add_example_arch35.cpp    # Ascend950 Kernel
 │   ├── arch32/                    # Ascend910B 实现头文件
 │   └── arch35/                    # Ascend950 实现头文件
-├── op_graph/          # 图模式适配
-├── tests/             # UT/ST测试
-│   ├── ut/            # 单元测试
-│   └── st/            # 系统测试
-└── CMakeLists.txt     # 构建配置
+├── op_graph/           # 图模式适配
+└── tests/              # UT/ST测试
+    ├── ut/             # 单元测试
+    └── st/             # 系统测试
 ```
 
 ### references/basic-guide.md
@@ -73,6 +75,15 @@ add_example/
 - 图模式适配
 - aclnn接口配置
 - 常见问题与约束条件
+
+### references/build-deploy-guide.md
+
+编译部署指南，包含：
+- build.sh 脚本使用
+- CMakeLists.txt 配置
+- 构建产物说明
+- 安装/卸载/升级流程
+- 常见问题
 
 ### references/st-test-guide.md
 

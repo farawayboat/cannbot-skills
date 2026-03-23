@@ -201,22 +201,15 @@ __global__ __aicore__ void {op_name}(
 
 ## 编译部署
 
-### build.sh 参数
-
-| 参数 | 说明 |
-|------|------|
-| `--soc=<version>` | 目标芯片（必填）：ascend910b/ascend910_93/ascend950 |
-| `--pkg` | 打包 run 包 |
-| `-j[n]` | 编译线程数，默认 8 |
-| `-u` / `-s` / `-a` | 运行 UT / ST / 全部测试 |
-| `--make_clean` | 清理构建目录 |
+> 详细指南见 `references/build-deploy-guide.md`
 
 ### 常用命令
 
 ```bash
-bash build.sh --pkg --soc=ascend910b -j8   # 编译打包
-bash build.sh -u                            # 运行 UT
-bash build.sh --make_clean                  # 清理
+bash build.sh --soc=ascend910b -j8   # 编译指定芯片
+bash build.sh -u --soc=ascend910b    # 编译 + UT测试
+bash build.sh -s --soc=ascend910b    # 编译 + ST测试
+bash build.sh --make_clean           # 清理构建目录
 ```
 
 ### 安装

@@ -42,7 +42,7 @@ usage() {
   echo "  bash build.sh --soc=ascend910b -j8"
   echo "  bash build.sh --make_clean"
   echo "  bash build.sh -u                # Run UT tests"
-  echo "  bash build.sh -s                # Run ST tests (Mock mode)"
+  echo "  bash build.sh -s                # Run ST tests (Real mode, requires NPU)"
   echo "  bash build.sh -a                # Run all tests (UT + ST)"
 }
 
