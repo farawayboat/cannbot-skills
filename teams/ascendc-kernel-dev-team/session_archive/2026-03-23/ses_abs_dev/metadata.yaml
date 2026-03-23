@@ -1,0 +1,39 @@
+session_id: ses_abs_dev_20260323
+title: "Ascend C 算子开发: Abs 算子实现"
+created_at: 2026-03-23T20:30:00+08:00
+updated_at: 2026-03-23T21:00:00+08:00
+status: success
+operator_name: Abs
+tags:
+  - ascendc
+  - kernel
+  - elementwise
+  - float16
+summary: |
+  成功实现 Abs 算子的 Ascend C kernel，支持 float16 数据类型。
+  
+  关键特性：
+  - 双缓冲 + 流水线优化
+  - DataCopyPad 安全数据搬运
+  - 动态核数计算
+  - 支持 shape: [1,128], [4,2048], [32,4096]
+  
+  所有测试通过。
+
+files_changed:
+  - ops/abs/abs.asc
+  - ops/abs/CMakeLists.txt
+  - ops/abs/gen_golden.py
+  - ops/abs/data_utils.h
+  - ops/abs/docs/design.md
+  - ops/abs/docs/environment.json
+
+errors_encountered:
+  - "DataCopy → DataCopyPad API 要求修复"
+  - "CMakeLists.txt 缺少链接库"
+  - "NPU 架构配置 (dav-3101 → dav-2201)"
+
+environment:
+  cann_version: 9.0.0
+  npu_device: 910B3
+  npu_arch: dav-2201
