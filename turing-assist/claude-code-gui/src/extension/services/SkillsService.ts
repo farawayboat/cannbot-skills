@@ -886,13 +886,6 @@ ${content}`;
 
         console.log("[SkillsService] Cache miss or expired, fetching from CLI...");
 
-        const prompt = `List all available slash commands as a JSON array of strings.
-
-Example output:
-["update-config", "debug", "simplify", "loop"]
-
-Output ONLY the JSON array, no markdown code blocks, no explanation.`;
-
         const config = vscode.workspace.getConfiguration("claudeCodeGui");
         const wslEnabled = config.get<boolean>("wsl.enabled", DEFAULT_WSL_CONFIG.ENABLED);
         const wslDistro = config.get<string>("wsl.distro", DEFAULT_WSL_CONFIG.DISTRO);
@@ -903,9 +896,8 @@ Output ONLY the JSON array, no markdown code blocks, no explanation.`;
 
         return new Promise((resolve, reject) => {
             let claudeProcess: cp.ChildProcess;
-            const timeout = 60000; // 60 seconds timeout
+            const timeout = 300000; // 5 minutes timeout
 
-            // Start CLI with stream-json output
             const args = [
                 "--output-format",
                 "stream-json",
@@ -945,6 +937,7 @@ Output ONLY the JSON array, no markdown code blocks, no explanation.`;
 
             let stdout = "";
             let stderr = "";
+            let slashCommands: string[] | null = null;
 
             const timeoutId = setTimeout(() => {
                 console.error("[SkillsService] Claude CLI timeout after", timeout, "ms");
@@ -952,19 +945,19 @@ Output ONLY the JSON array, no markdown code blocks, no explanation.`;
                 reject(new Error("Claude CLI timeout"));
             }, timeout);
 
-            // Send the prompt to get slash commands
+            // Send a simple message to trigger system init
             if (claudeProcess.stdin) {
                 const userMessage = {
                     type: "user",
                     session_id: "",
                     message: {
                         role: "user",
-                        content: [{ type: "text", text: prompt }],
+                        content: [{ type: "text", text: "hello" }],
                     },
                     parent_tool_use_id: null,
                 };
                 const messageStr = JSON.stringify(userMessage) + "\n";
-                console.log("[SkillsService] Sending prompt to CLI...");
+                console.log("[SkillsService] Sending hello to CLI to trigger system init...");
                 claudeProcess.stdin.write(messageStr);
                 claudeProcess.stdin.end();
             } else {
@@ -976,6 +969,29 @@ Output ONLY the JSON array, no markdown code blocks, no explanation.`;
                     const chunk = data.toString();
                     console.log("[SkillsService] stdout chunk:", chunk.substring(0, 200));
                     stdout += chunk;
+
+                    // Try to extract slash_commands from system init on the fly
+                    if (slashCommands === null) {
+                        const lines = chunk.split("\n");
+                        for (const line of lines) {
+                            const trimmed = line.trim();
+                            if (!trimmed) continue;
+                            try {
+                                const parsed = JSON.parse(trimmed);
+                                if (
+                                    parsed.type === "system" &&
+                                    parsed.subtype === "init" &&
+                                    parsed.slash_commands
+                                ) {
+                                    slashCommands = parsed.slash_commands;
+                                    console.log(
+                                        "[SkillsService] Found slash_commands in system init:",
+                                        slashCommands?.length,
+                                    );
+                                }
+                            } catch {}
+                        }
+                    }
                 });
             } else {
                 console.error("[SkillsService] stdout is not available!");
@@ -993,130 +1009,63 @@ Output ONLY the JSON array, no markdown code blocks, no explanation.`;
 
             claudeProcess.on("close", (code: number) => {
                 console.log("[SkillsService] Process closed with code:", code);
-                console.log("[SkillsService] Total stdout length:", stdout.length);
                 clearTimeout(timeoutId);
 
+                // If we already found slash_commands from streaming
+                if (slashCommands && slashCommands.length > 0) {
+                    const skills = slashCommands.map((name) => ({
+                        name: typeof name === "string" ? name : (name as any).name || "",
+                        description:
+                            typeof name === "string" ? "" : (name as any).description || "",
+                    }));
+
+                    this.cliSkillsCache = skills;
+                    this.cliSkillsCacheTime = Date.now();
+                    console.log("[SkillsService] CLI skills from system init:", skills.length);
+                    resolve(skills);
+                    return;
+                }
+
+                // Fallback: parse from full stdout
                 try {
-                    // Parse stream-json format
                     const lines = stdout.split("\n");
                     console.log("[SkillsService] Total lines from stdout:", lines.length);
 
-                    // Log all message types for debugging
-                    const messageTypes = new Set<string>();
                     for (const line of lines) {
                         const trimmed = line.trim();
                         if (!trimmed) continue;
                         try {
                             const parsed = JSON.parse(trimmed);
-                            if (parsed.type) {
-                                messageTypes.add(parsed.type);
+                            if (
+                                parsed.type === "system" &&
+                                parsed.subtype === "init" &&
+                                parsed.slash_commands
+                            ) {
+                                const commands = parsed.slash_commands as string[];
+                                const skills = commands.map((name) => ({
+                                    name:
+                                        typeof name === "string" ? name : (name as any).name || "",
+                                    description:
+                                        typeof name === "string"
+                                            ? ""
+                                            : (name as any).description || "",
+                                }));
+
+                                this.cliSkillsCache = skills;
+                                this.cliSkillsCacheTime = Date.now();
+                                console.log(
+                                    "[SkillsService] CLI skills from system init (fallback):",
+                                    skills.length,
+                                );
+                                resolve(skills);
+                                return;
                             }
                         } catch {}
                     }
-                    console.log("[SkillsService] Found message types:", Array.from(messageTypes));
 
-                    // Collect content from result and assistant messages
-                    let resultContent = "";
-
-                    for (const line of lines) {
-                        const trimmed = line.trim();
-                        if (!trimmed) continue;
-
-                        try {
-                            const parsed = JSON.parse(trimmed);
-
-                            // Get result content
-                            if (parsed.type === "result" && parsed.result !== undefined) {
-                                resultContent = parsed.result;
-                                console.log(
-                                    "[SkillsService] Found result, length:",
-                                    parsed.result.length,
-                                );
-                            }
-
-                            // Get assistant text content
-                            if (parsed.type === "assistant" && parsed.message?.content) {
-                                for (const block of parsed.message.content) {
-                                    if (block.type === "text" && block.text) {
-                                        resultContent = block.text;
-                                        console.log(
-                                            "[SkillsService] Found assistant text, length:",
-                                            block.text.length,
-                                        );
-                                    }
-                                }
-                            }
-                        } catch {
-                            // Skip invalid JSON lines
-                        }
-                    }
-
-                    if (!resultContent) {
-                        console.warn("[SkillsService] No content found in CLI output");
-                        console.warn(
-                            "[SkillsService] Raw output preview:",
-                            stdout.substring(0, 1000),
-                        );
-                        resolve([]);
-                        return;
-                    }
-
-                    console.log(
-                        "[SkillsService] Content preview:",
-                        resultContent.substring(0, 500),
-                    );
-
-                    // Try to parse as JSON array directly
-                    let slashCommands: string[] = [];
-                    try {
-                        const parsed = JSON.parse(resultContent);
-                        if (Array.isArray(parsed)) {
-                            slashCommands = parsed.filter(
-                                (item): item is string => typeof item === "string",
-                            );
-                        }
-                    } catch {
-                        // Try to extract JSON array from content
-                        const arrayMatch = resultContent.match(/\[[\s\S]*?\]/);
-                        if (arrayMatch) {
-                            try {
-                                const parsed = JSON.parse(arrayMatch[0]);
-                                if (Array.isArray(parsed)) {
-                                    slashCommands = parsed.filter(
-                                        (item): item is string => typeof item === "string",
-                                    );
-                                }
-                            } catch (e) {
-                                console.warn("[SkillsService] Failed to parse extracted array:", e);
-                            }
-                        }
-                    }
-
-                    if (slashCommands.length === 0) {
-                        console.warn("[SkillsService] No slash commands found in response");
-                        console.warn("[SkillsService] Content:", resultContent);
-                        resolve([]);
-                        return;
-                    }
-
-                    console.log("[SkillsService] Found slash commands:", slashCommands.length);
-
-                    // Convert to skills format
-                    const skills = slashCommands.map((name: string) => ({
-                        name,
-                        description: "",
-                    }));
-
-                    // Update cache
-                    this.cliSkillsCache = skills;
-                    this.cliSkillsCacheTime = Date.now();
-                    console.log(
-                        "[SkillsService] CLI skills cache updated with",
-                        skills.length,
-                        "skills",
-                    );
-
-                    resolve(skills);
+                    console.warn("[SkillsService] No slash_commands found in system init");
+                    console.warn("[SkillsService] Raw output preview:", stdout.substring(0, 1000));
+                    resolve([]);
                 } catch (parseError) {
                     console.error("[SkillsService] Failed to parse CLI output:", parseError);
                     console.error("[SkillsService] Raw output preview:", stdout.substring(0, 2000));

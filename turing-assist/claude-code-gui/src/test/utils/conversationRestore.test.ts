@@ -93,6 +93,60 @@ describe("conversationRestore utils", () => {
             expect(result[0].content).toBe("Hello world");
         });
 
+        it("should build assistant message from user type with local-command-stdout marker", () => {
+            const messages: StoredConversationMessage[] = [
+                {
+                    type: "user",
+                    message: { content: "[local-command-stdout] Compacted successfully" },
+                    timestamp: "2024-01-15T10:00:00Z",
+                },
+            ];
+            const result = buildChatMessages(messages);
+            expect(result.length).toBe(1);
+            expect(result[0].type).toBe(MessageType.Assistant);
+            expect(result[0].content).toBe("Compacted successfully");
+        });
+
+        it("should build assistant message from user type with content field and local-command-stdout marker", () => {
+            const messages: StoredConversationMessage[] = [
+                {
+                    type: "user",
+                    content: "[local-command-stdout] Direct content",
+                    timestamp: "2024-01-15T10:00:00Z",
+                },
+            ];
+            const result = buildChatMessages(messages);
+            expect(result.length).toBe(1);
+            expect(result[0].type).toBe(MessageType.Assistant);
+            expect(result[0].content).toBe("Direct content");
+        });
+
+        it("should build user message from user type without local-command-stdout marker", () => {
+            const messages: StoredConversationMessage[] = [
+                {
+                    type: "user",
+                    message: { content: "Normal user message" },
+                    timestamp: "2024-01-15T10:00:00Z",
+                },
+            ];
+            const result = buildChatMessages(messages);
+            expect(result.length).toBe(1);
+            expect(result[0].type).toBe(MessageType.User);
+            expect(result[0].content).toBe("Normal user message");
+        });
+
+        it("should skip user message with empty content", () => {
+            const messages: StoredConversationMessage[] = [
+                {
+                    type: "user",
+                    message: { content: "" },
+                    timestamp: "2024-01-15T10:00:00Z",
+                },
+            ];
+            const result = buildChatMessages(messages);
+            expect(result.length).toBe(0);
+        });
+
         it("should build assistant message from output", () => {
             const messages: StoredConversationMessage[] = [
                 {

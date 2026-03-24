@@ -32,6 +32,8 @@ export interface ConversationHistoryProps {
     onConversationRename?: (id: string, newTitle: string) => void;
     /** Callback to view conversation details */
     onConversationViewDetails?: (id: string, title: string) => void;
+    /** Current mode - affects UI display */
+    mode?: "claude" | "opencode";
     /** Whether there are more conversations to load (for pagination) */
     hasMore?: boolean;
     /** Whether more conversations are being loaded */
@@ -50,11 +52,19 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
     onConversationDelete,
     onConversationRename,
     onConversationViewDetails,
+    mode = "opencode",
     hasMore = false,
     isLoadingMore = false,
     onLoadMore,
 }) => {
     const [searchQuery, setSearchQuery] = useState("");
+
+    // Determine UI settings based on mode
+    const isClaudeMode = mode === "claude";
+    const showMessageCount = !isClaudeMode;
+    const showCostBar = !isClaudeMode;
+    const showViewDetails = !isClaudeMode;
+    const timeFormat = isClaudeMode ? "absolute" : "relative";
 
     // Filter conversations based on search query
     const filteredConversations = useMemo(() => {
@@ -168,6 +178,10 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
                                     onRename={handleConversationRename}
                                     onViewDetails={handleConversationViewDetails}
                                     cost={conversation.totalCost}
+                                    showMessageCount={showMessageCount}
+                                    showCostBar={showCostBar}
+                                    showViewDetails={showViewDetails}
+                                    timeFormat={timeFormat}
                                 />
                             ))}
                             {/* Load More Button */}

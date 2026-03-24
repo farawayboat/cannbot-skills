@@ -104,10 +104,16 @@ export const MessageInput: React.FC<MessageInputProps> = ({
     // Skill dropdown state
     const [isSkillDropdownOpen, setIsSkillDropdownOpen] = useState(false);
     const [skillSelectedIndex, setSkillSelectedIndex] = useState(0);
-    const { skills, isLoading: isSkillsLoading, refetch: refetchSkills } = useSkillList();
+    const {
+        skills,
+        isLoading: isSkillsLoading,
+        refetch: refetchSkills,
+        fetchCliSkills,
+    } = useSkillList();
 
     const handleSelectSkill = useCallback((skill: SkillItem) => {
-        const skillText = `/${skill.name} `;
+        // Add two spaces after slash command for separation from user context
+        const skillText = `/${skill.name}  `;
         setContent(skillText);
         setIsSkillDropdownOpen(false);
         setSkillSelectedIndex(0);
@@ -119,19 +125,23 @@ export const MessageInput: React.FC<MessageInputProps> = ({
         }, 0);
     }, []);
 
-    const handleContentChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        const newContent = e.target.value;
-        setContent(newContent);
+    const handleContentChange = useCallback(
+        (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+            const newContent = e.target.value;
+            setContent(newContent);
 
-        // Check if user typed "/" at the start of input
-        if (newContent === "/") {
-            setIsSkillDropdownOpen(true);
-            setSkillSelectedIndex(0);
-            // Skills are already cached, no need to refetch every time
-        } else if (!newContent.startsWith("/")) {
-            setIsSkillDropdownOpen(false);
-        }
-    }, []);
+            // Check if user typed "/" at the start of input
+            if (newContent === "/") {
+                setIsSkillDropdownOpen(true);
+                setSkillSelectedIndex(0);
+                // Fetch CLI skills if not cached
+                fetchCliSkills();
+            } else if (!newContent.startsWith("/")) {
+                setIsSkillDropdownOpen(false);
+            }
+        },
+        [fetchCliSkills],
+    );
 
     const [showModelSelector, setShowModelSelector] = useState(false);
     const [showThinkingSelector, setShowThinkingSelector] = useState(false);

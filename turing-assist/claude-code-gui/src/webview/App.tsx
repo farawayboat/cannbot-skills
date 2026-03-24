@@ -109,7 +109,9 @@ export const App: React.FC = () => {
     const opencodeHasMoreSessions = useOpenCodeStore((state) => state.hasMoreSessions);
     const opencodeIsLoadingMoreSessions = useOpenCodeStore((state) => state.isLoadingMoreSessions);
     const opencodeSessionsLimit = useOpenCodeStore((state) => state.sessionsLimit);
-    const opencodeSetIsLoadingMoreSessions = useOpenCodeStore((state) => state.setIsLoadingMoreSessions);
+    const opencodeSetIsLoadingMoreSessions = useOpenCodeStore(
+        (state) => state.setIsLoadingMoreSessions,
+    );
 
     // 根据 activeMode 获取当前会话列表
     const currentConversationList = React.useMemo(() => {
@@ -227,7 +229,13 @@ export const App: React.FC = () => {
             const batch = sessionsToLoad.slice(i, i + 3);
             loadBatch(batch);
         }
-    }, [activeMode, opencodeSessions, opencodeMessages, opencodeConnectionStatus, skipAutoLoadMessages]);
+    }, [
+        activeMode,
+        opencodeSessions,
+        opencodeMessages,
+        opencodeConnectionStatus,
+        skipAutoLoadMessages,
+    ]);
 
     const callbacks = useAppCallbacks({ state, vscode });
 
@@ -451,8 +459,15 @@ export const App: React.FC = () => {
                     updatedAt: Date.now(),
                 });
             } else {
-                // Claude Code 模式：暂不支持重命名
-                console.warn("[App] Claude Code 模式暂不支持重命名会话");
+                // Claude Code 模式：调用后端 API 重命名会话
+                console.log("[App] 重命名 ClaudeCode 会话:", id, "新标题:", newTitle);
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "renameConversation",
+                        sessionId: id,
+                        newTitle: newTitle,
+                    });
+                }
             }
         },
         [activeMode],
@@ -483,22 +498,37 @@ export const App: React.FC = () => {
     // Handle load more sessions - OpenCode 模式分页加载
     // 参考 palot 实现：每次增加 limit，然后请求所有会话（替换而非追加）
     const handleLoadMoreSessions = useCallback(() => {
-        if (activeMode === SessionMode.OPENCODE && opencodeHasMoreSessions && !opencodeIsLoadingMoreSessions) {
+        if (
+            activeMode === SessionMode.OPENCODE &&
+            opencodeHasMoreSessions &&
+            !opencodeIsLoadingMoreSessions
+        ) {
             // 计算新的 limit（当前 limit + 每页大小 5）
             const nextLimit = opencodeSessionsLimit + 5;
-            console.log("[App] 加载更多 OpenCode 会话, 当前 limit:", opencodeSessionsLimit, "下一个 limit:", nextLimit);
+            console.log(
+                "[App] 加载更多 OpenCode 会话, 当前 limit:",
+                opencodeSessionsLimit,
+                "下一个 limit:",
+                nextLimit,
+            );
             opencodeSetIsLoadingMoreSessions(true);
             if (typeof window !== "undefined" && (window as any).vscode) {
                 (window as any).vscode.postMessage({
                     type: "opencode.listSessions",
-                    limit: nextLimit,  // 使用递增后的 limit
+                    limit: nextLimit, // 使用递增后的 limit
                     roots: true,
-                    append: false,  // 不使用追加模式，直接替换
-                    isLoadMore: true,  // 标记为加载更多（用于更新 limit）
+                    append: false, // 不使用追加模式，直接替换
+                    isLoadMore: true, // 标记为加载更多（用于更新 limit）
                 });
             }
         }
-    }, [activeMode, opencodeHasMoreSessions, opencodeIsLoadingMoreSessions, opencodeSessionsLimit, opencodeSetIsLoadingMoreSessions]);
+    }, [
+        activeMode,
+        opencodeHasMoreSessions,
+        opencodeIsLoadingMoreSessions,
+        opencodeSessionsLimit,
+        opencodeSetIsLoadingMoreSessions,
+    ]);
 
     // Handle close history - 关闭历史时检查当前会话是否存在
     const handleCloseHistory = useCallback(() => {
@@ -570,8 +600,11 @@ export const App: React.FC = () => {
                 conversations={currentConversationList}
                 isLoading={local.isHistoryLoading}
                 activeConversationId={currentActiveConversationId}
+                mode={activeMode === SessionMode.OPENCODE ? "opencode" : "claude"}
                 hasMore={activeMode === SessionMode.OPENCODE ? opencodeHasMoreSessions : false}
-                isLoadingMore={activeMode === SessionMode.OPENCODE ? opencodeIsLoadingMoreSessions : false}
+                isLoadingMore={
+                    activeMode === SessionMode.OPENCODE ? opencodeIsLoadingMoreSessions : false
+                }
                 onLoadMore={handleLoadMoreSessions}
             />
 

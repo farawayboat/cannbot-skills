@@ -24,13 +24,13 @@ export { getDiffContent, storeDiffContent };
  */
 export function activate(context: vscode.ExtensionContext): void {
     // Create output channel FIRST and show it immediately
-    const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
-    outputChannel.show(true); // Show to output channel immediately
-    outputChannel.appendLine("╔══════════════════════════════════════════╗");
-    outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
-    outputChannel.appendLine("╚══════════════════════════════════════════╝");
-    outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
-    outputChannel.appendLine("");
+    // const outputChannel = vscode.window.createOutputChannel("Claude Code GUI");
+    // outputChannel.show(true); // Show to output channel immediately
+    // outputChannel.appendLine("╔══════════════════════════════════════════╗");
+    // outputChannel.appendLine("║   CLAUDE CODE GUI EXTENSION ACTIVATED      ║");
+    // outputChannel.appendLine("╚══════════════════════════════════════════╝");
+    // outputChannel.appendLine(`Timestamp: ${new Date().toISOString()}`);
+    // outputChannel.appendLine("");
 
     console.log("=== CLAUDE CODE GUI EXTENSION ACTIVATING ===");
     console.log("[Extension] Timestamp:", new Date().toISOString());
@@ -63,14 +63,14 @@ export function activate(context: vscode.ExtensionContext): void {
     console.log("[Extension] Session Sync Enabled:", sessionSyncEnabled);
     console.log("[Extension] ================================================");
 
-    outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
-    outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
-    outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
-    outputChannel.appendLine(
-        `[Extension] Context Compression Enabled: ${enableContextCompression}`,
-    );
-    outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
-    outputChannel.appendLine("[Extension] ================================================");
+    // outputChannel.appendLine("[Extension] ========== PERFORMANCE CONFIGURATION ==========");
+    // outputChannel.appendLine(`[Extension] Process Pool Enabled: ${enableProcessPool}`);
+    // outputChannel.appendLine(`[Extension] Process Pool Size: ${processPoolSize}`);
+    // outputChannel.appendLine(
+    //     `[Extension] Context Compression Enabled: ${enableContextCompression}`,
+    // );
+    // outputChannel.appendLine(`[Extension] Session Sync Enabled: ${sessionSyncEnabled}`);
+    // outputChannel.appendLine("[Extension] ================================================");
 
     // Initialize services
     // outputChannel.appendLine("[Extension] Initializing ConversationService...");
@@ -290,9 +290,6 @@ export function activate(context: vscode.ExtensionContext): void {
 
     // // Register status bar item for disposal
     // context.subscriptions.push(statusBar);
-
-    // Show a notification so user knows extension is active
-    vscode.window.showInformationMessage("CANNBot Claude CLI模式已启用");
 
     // 异步启动 OpenCode 服务器（不阻塞插件激活）
     panelProvider.connectOpenCode().catch((error) => {

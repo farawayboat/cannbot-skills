@@ -434,21 +434,38 @@ export class PanelProvider {
                 input: request.input,
             });
 
-            // Check if the tool is pre-approved
-            const isPreApproved = await this._permissionService.isToolPreApproved(
-                request.toolName,
-                request.input,
-            );
+            // Check if YOLO mode is enabled
+            const isYoloMode = this._settingsManager.isYoloModeEnabled();
+            console.log(`[PanelProvider] YOLO mode enabled: ${isYoloMode}`);
 
-            console.log(`[PanelProvider] Pre-approved check result: ${isPreApproved}`);
-
-            if (isPreApproved) {
-                console.log(
-                    `[PanelProvider] Tool ${request.toolName} is pre-approved, auto-approving`,
-                );
-                // Auto-approve the request without showing dialog
+            // YOLO mode: auto-approve all permissions except AskUserQuestion
+            if (isYoloMode && request.toolName !== "AskUserQuestion") {
+                console.log(`[PanelProvider] YOLO mode - auto-approving ${request.toolName}`);
                 this._claudeService.sendPermissionResponse(request.requestId, true, false);
                 return;
+            }
+
+            // AskUserQuestion: always show dialog to user (even in YOLO mode)
+            if (request.toolName === "AskUserQuestion") {
+                console.log(`[PanelProvider] AskUserQuestion - showing dialog to user`);
+                // Fall through to show the question dialog
+            } else {
+                // Non-YOLO mode: check if the tool is pre-approved
+                const isPreApproved = await this._permissionService.isToolPreApproved(
+                    request.toolName,
+                    request.input,
+                );
+
+                console.log(`[PanelProvider] Pre-approved check result: ${isPreApproved}`);
+
+                if (isPreApproved) {
+                    console.log(
+                        `[PanelProvider] Tool ${request.toolName} is pre-approved, auto-approving`,
+                    );
+                    // Auto-approve the request without showing dialog
+                    this._claudeService.sendPermissionResponse(request.requestId, true, false);
+                    return;
+                }
             }
 
             // Show permission notification
@@ -1075,6 +1092,7 @@ export class PanelProvider {
     }
 
     private _sendAndSaveMessage(message: ConversationMessage): void {
+        console.log("[PanelProvider] _sendAndSaveMessage - type:", message.type);
         this._postMessage(message);
         this._conversationService.addMessage(message);
     }
@@ -1292,6 +1310,7 @@ export class PanelProvider {
             messageCount: entry.messageCount,
             sessionId: entry.sessionId,
             totalCost: entry.totalCost,
+            title: entry.title,
         }));
         this._postMessage({
             type: "conversationList",

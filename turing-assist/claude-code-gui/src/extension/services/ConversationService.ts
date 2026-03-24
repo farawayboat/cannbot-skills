@@ -30,7 +30,7 @@ export interface Conversation {
     };
     messages: ConversationMessage[];
     filename: string;
-    contextLevel?: 'full' | 'summary' | 'keyinfo';
+    contextLevel?: "full" | "summary" | "keyinfo";
     tokenCount?: number;
 }
 
@@ -46,8 +46,9 @@ export interface ConversationIndexEntry {
     totalCost: number;
     firstUserMessage: string;
     lastUserMessage: string;
-    contextLevel?: 'full' | 'summary' | 'keyinfo';
+    contextLevel?: "full" | "summary" | "keyinfo";
     tokenCount?: number;
+    title?: string;
 }
 
 /**
@@ -77,12 +78,12 @@ export class ConversationService implements vscode.Disposable {
     constructor(private readonly _context: vscode.ExtensionContext) {
         this._initializeConversations();
         this._conversationIndex = this._context.workspaceState.get("claude.conversationIndex", []);
-        
+
         // Initialize context compressor with config
         const config = vscode.workspace.getConfiguration("claudeCodeGui");
         const maxContextTokens = config.get<number>("performance.maxContextTokens", 2000);
         this._contextCompressor = new ContextCompressor({
-            maxContextTokens
+            maxContextTokens,
         });
     }
 
@@ -153,10 +154,15 @@ export class ConversationService implements vscode.Disposable {
      * Add a message to the current conversation
      */
     public addMessage(message: ConversationMessage): void {
+        console.log(
+            `[ConversationService] addMessage - type: ${message.type}, _currentSessionId: ${this._currentSessionId}`,
+        );
         if (!this._currentSessionId) {
             // If no current session ID, generate a new one
             this._currentSessionId = `session-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-            console.log(`[ConversationService] Generated temporary session ID: ${this._currentSessionId}`);
+            console.log(
+                `[ConversationService] Generated temporary session ID: ${this._currentSessionId}`,
+            );
         }
 
         const timestamp = new Date().toISOString();
@@ -166,6 +172,9 @@ export class ConversationService implements vscode.Disposable {
             timestamp,
         });
         this._sessions.set(this._currentSessionId, sessionMessages);
+        console.log(
+            `[ConversationService] addMessage - total messages for session ${this._currentSessionId}: ${sessionMessages.length}`,
+        );
 
         if (!this._sessionStartTimes.get(this._currentSessionId)) {
             this._sessionStartTimes.set(this._currentSessionId, timestamp);
@@ -196,29 +205,51 @@ export class ConversationService implements vscode.Disposable {
      * Save the current conversation to disk
      */
     public async saveCurrentConversation(options: SaveConversationOptions): Promise<void> {
+        console.log(
+            `[ConversationService] saveCurrentConversation - _currentSessionId: ${this._currentSessionId}, options.sessionId: ${options.sessionId}`,
+        );
         if (!this._conversationsPath || !this._currentSessionId) {
+            console.log(
+                "[ConversationService] saveCurrentConversation - no conversationsPath or _currentSessionId",
+            );
             return;
         }
 
         const sessionMessages = this._sessions.get(this._currentSessionId);
+        console.log(
+            `[ConversationService] saveCurrentConversation - messages count: ${sessionMessages?.length || 0}`,
+        );
         if (!sessionMessages || sessionMessages.length === 0) {
+            console.log("[ConversationService] saveCurrentConversation - no messages to save");
             return;
         }
 
+        // Log message types being saved
+        console.log(
+            `[ConversationService] saveCurrentConversation - message types: ${sessionMessages.map((m) => m.type).join(", ")}`,
+        );
+
         try {
             const config = vscode.workspace.getConfiguration("claudeCodeGui");
-            const enableContextCompression = config.get<boolean>("performance.enableContextCompression", false);
-            
+            const enableContextCompression = config.get<boolean>(
+                "performance.enableContextCompression",
+                false,
+            );
+
             const endTime = new Date().toISOString();
             const filename = `conversation-${endTime.replace(/[:.]/g, "-")}.json`;
 
             let conversation: Conversation;
-            
+
             if (enableContextCompression) {
                 // Apply context compression with sessionId
                 const totalTokenCount = options.totalTokens.input + options.totalTokens.output;
-                const compressedContext = this._contextCompressor.compress(sessionMessages, totalTokenCount, options.sessionId);
-                
+                const compressedContext = this._contextCompressor.compress(
+                    sessionMessages,
+                    totalTokenCount,
+                    options.sessionId,
+                );
+
                 conversation = {
                     sessionId: options.sessionId,
                     startTime: this._sessionStartTimes.get(this._currentSessionId),
@@ -229,7 +260,7 @@ export class ConversationService implements vscode.Disposable {
                     messages: sessionMessages,
                     filename,
                     contextLevel: compressedContext.level,
-                    tokenCount: compressedContext.tokenCount
+                    tokenCount: compressedContext.tokenCount,
                 };
             } else {
                 conversation = {
@@ -255,11 +286,15 @@ export class ConversationService implements vscode.Disposable {
             const lastUserMessage = this._findLastUserMessage();
 
             let indexEntry: ConversationIndexEntry;
-            
+
             if (enableContextCompression) {
                 const totalTokenCount = options.totalTokens.input + options.totalTokens.output;
-                const compressedContext = this._contextCompressor.compress(sessionMessages, totalTokenCount, options.sessionId);
-                
+                const compressedContext = this._contextCompressor.compress(
+                    sessionMessages,
+                    totalTokenCount,
+                    options.sessionId,
+                );
+
                 indexEntry = {
                     filename,
                     sessionId: options.sessionId,
@@ -270,7 +305,7 @@ export class ConversationService implements vscode.Disposable {
                     firstUserMessage,
                     lastUserMessage,
                     contextLevel: compressedContext.level,
-                    tokenCount: compressedContext.tokenCount
+                    tokenCount: compressedContext.tokenCount,
                 };
             } else {
                 indexEntry = {
@@ -289,6 +324,13 @@ export class ConversationService implements vscode.Disposable {
             const existingIndex = this._conversationIndex.findIndex(
                 (entry) => entry.sessionId === options.sessionId,
             );
+
+            // Preserve existing title if it exists
+            const existingTitle =
+                existingIndex >= 0 ? this._conversationIndex[existingIndex].title : undefined;
+            if (existingTitle) {
+                indexEntry.title = existingTitle;
+            }
 
             if (existingIndex >= 0) {
                 this._conversationIndex[existingIndex] = indexEntry;
@@ -333,6 +375,49 @@ export class ConversationService implements vscode.Disposable {
             return true;
         } catch (error) {
             console.error("Error deleting conversation:", error);
+            return false;
+        }
+    }
+
+    /**
+     * Rename a conversation by sessionId or filename
+     * @param idOrFilename The session ID or filename to rename
+     * @param newTitle The new title for the conversation
+     * @returns True if renamed successfully, false otherwise
+     */
+    public async renameConversation(idOrFilename: string, newTitle: string): Promise<boolean> {
+        try {
+            // Find the conversation in the index by sessionId or filename
+            const entryIndex = this._conversationIndex.findIndex(
+                (entry) => entry.sessionId === idOrFilename || entry.filename === idOrFilename,
+            );
+
+            if (entryIndex < 0) {
+                console.error("[ConversationService] Conversation not found:", idOrFilename);
+                return false;
+            }
+
+            // Update the title
+            this._conversationIndex[entryIndex] = {
+                ...this._conversationIndex[entryIndex],
+                title: newTitle,
+            };
+
+            // Save the updated index to workspace state
+            await this._context.workspaceState.update(
+                "claude.conversationIndex",
+                this._conversationIndex,
+            );
+
+            console.log(
+                "[ConversationService] Renamed conversation:",
+                idOrFilename,
+                "to:",
+                newTitle,
+            );
+            return true;
+        } catch (error) {
+            console.error("[ConversationService] Error renaming conversation:", error);
             return false;
         }
     }

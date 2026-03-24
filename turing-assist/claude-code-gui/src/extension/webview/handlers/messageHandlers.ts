@@ -185,6 +185,26 @@ const handleDeleteConversation = async (
     }
 };
 
+const handleRenameConversation = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const sessionId = message.sessionId as string | undefined;
+    const newTitle = message.newTitle as string | undefined;
+
+    if (sessionId && newTitle) {
+        const renamed = await context.conversationService.renameConversation(sessionId, newTitle);
+        if (renamed) {
+            context.postMessage({
+                type: "conversationRenamed",
+                sessionId,
+                newTitle,
+            });
+            context.sendConversationList();
+        }
+    }
+};
+
 // ============================================================================
 // Settings Handlers
 // ============================================================================
@@ -1047,6 +1067,7 @@ export const messageHandlers: MessageHandlerMap = {
     getConversationList: requireLogin(handleGetConversationList),
     loadConversation: requireLogin(handleLoadConversation),
     deleteConversation: handleDeleteConversation,
+    renameConversation: handleRenameConversation,
 
     // New conversation API handlers for unified storage
     loadConversationApi: handleLoadConversationApi,

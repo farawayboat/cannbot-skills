@@ -119,9 +119,10 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     const currentMsg = useChatStore
                         .getState()
                         .messages.find((m) => m.id === streamingMessageId);
-                    const currentContent = currentMsg && "content" in currentMsg
-                        ? (currentMsg as { content: string }).content
-                        : "";
+                    const currentContent =
+                        currentMsg && "content" in currentMsg
+                            ? (currentMsg as { content: string }).content
+                            : "";
                     useChatStore.getState().updateMessage(streamingMessageId, {
                         content: currentContent + data.text,
                     });
@@ -336,7 +337,14 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // Handle AskUserQuestion tool specially - open question modal instead
                 if (data.toolName === "AskUserQuestion") {
-                    const input = data.input as { questions?: Array<{ header: string; question: string; options: Array<{ label: string; description?: string }>; multiSelect?: boolean }> };
+                    const input = data.input as {
+                        questions?: Array<{
+                            header: string;
+                            question: string;
+                            options: Array<{ label: string; description?: string }>;
+                            multiSelect?: boolean;
+                        }>;
+                    };
                     const questions = input.questions || [];
                     openModal("question", { questions, requestId: data.requestId });
                     return;
@@ -362,30 +370,26 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 if (data.isProcessing) {
                     startRequestTiming();
                     didUpdateTodosRef.current = false;
-                    // Clear todos from previous prompt when starting a new one
                     clearTodos();
                 } else {
                     stopRequestTiming();
                 }
-                                if (!data.isProcessing) {
+                if (!data.isProcessing) {
                     setStreamingMessageId(null);
-                    
-                    // Fix: Ensure all in_progress tasks are marked as completed when processing ends
-                    // This prevents the bug where the last task appears stuck in "in_progress" state
+
                     const currentTodos = useChatStore.getState().todos;
                     const hasInProgress = currentTodos.some((t) => t.status === "in_progress");
-                    
+
                     if (hasInProgress) {
                         const updatedTodos = currentTodos.map((todo) =>
                             todo.status === "in_progress"
                                 ? { ...todo, status: "completed" as const }
-                                : todo
+                                : todo,
                         );
                         setTodos(updatedTodos);
-                        // Mark that we've updated todos to prevent clearTodos from removing them
                         didUpdateTodosRef.current = true;
                     }
-                    
+
                     if (!didUpdateTodosRef.current) {
                         clearTodos();
                     }
@@ -398,6 +402,34 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
             },
 
             clearLoading: () => {},
+
+            user: (msg: unknown) => {
+                const data = msg as {
+                    message?: {
+                        content?: string | Array<{ type: string; text?: string }>;
+                    };
+                };
+
+                let content = "";
+                if (typeof data.message?.content === "string") {
+                    content = data.message.content;
+                } else if (Array.isArray(data.message?.content)) {
+                    content = data.message.content
+                        .filter((block) => block.type === "text")
+                        .map((block) => block.text || "")
+                        .join("\n");
+                }
+
+                if (content.trim()) {
+                    const commandMessage = {
+                        id: `cmd-${Date.now()}`,
+                        type: MessageType.System,
+                        content: content.trim(),
+                        timestamp: Date.now(),
+                    };
+                    addMessage(commandMessage as ChatMessage);
+                }
+            },
 
             error: (msg: unknown) => {
                 const data = msg as { message: string; code?: string; recoverable?: boolean };
@@ -446,6 +478,15 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 if (activeConversationId === data.filename) {
                     setActiveConversationId(null);
                 }
+            },
+
+            conversationRenamed: (msg: unknown) => {
+                const data = msg as { sessionId: string; newTitle: string };
+                setConversationList((prev) =>
+                    prev.map((item) =>
+                        item.id === data.sessionId ? { ...item, title: data.newTitle } : item,
+                    ),
+                );
             },
 
             themeUpdate: () => {},
@@ -572,7 +613,7 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     }>;
                     error?: string;
                     forStartup?: boolean;
-                    append?: boolean;  // 是否为追加模式（加载更多）
+                    append?: boolean; // 是否为追加模式（加载更多）
                 };
 
                 if (data.error) {
@@ -583,18 +624,29 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 }
 
                 const sessions = data.sessions || [];
-                console.log("[useMessageHandlers] 收到 OpenCode 会话列表:", sessions.length, "个会话", "forStartup:", data.forStartup, "append:", data.append);
+                console.log(
+                    "[useMessageHandlers] 收到 OpenCode 会话列表:",
+                    sessions.length,
+                    "个会话",
+                    "forStartup:",
+                    data.forStartup,
+                    "append:",
+                    data.append,
+                );
 
                 // 将 OpenCode 会话格式转换为 OpenCodeSessionInfo 格式
                 const sessionInfos = sessions.map((s) => ({
                     sessionId: s.id,
                     status: (() => {
-                        const statusMap: Record<string, typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus]> = {
-                            "idle": OpenCodeSessionStatus.IDLE,
-                            "running": OpenCodeSessionStatus.RUNNING,
-                            "waiting": OpenCodeSessionStatus.WAITING,
-                            "completed": OpenCodeSessionStatus.COMPLETED,
-                            "error": OpenCodeSessionStatus.ERROR,
+                        const statusMap: Record<
+                            string,
+                            (typeof OpenCodeSessionStatus)[keyof typeof OpenCodeSessionStatus]
+                        > = {
+                            idle: OpenCodeSessionStatus.IDLE,
+                            running: OpenCodeSessionStatus.RUNNING,
+                            waiting: OpenCodeSessionStatus.WAITING,
+                            completed: OpenCodeSessionStatus.COMPLETED,
+                            error: OpenCodeSessionStatus.ERROR,
                         };
                         return statusMap[s.status || "idle"] || OpenCodeSessionStatus.IDLE;
                     })(),
@@ -608,12 +660,17 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // forStartup 请求只用于恢复当前会话，不更新会话列表
                 if (data.forStartup) {
-                    console.log("[useMessageHandlers] forStartup 请求，只恢复当前会话，不更新会话列表");
+                    console.log(
+                        "[useMessageHandlers] forStartup 请求，只恢复当前会话，不更新会话列表",
+                    );
                     // 如果有会话且当前没有选中的会话，选择最近的会话
                     if (sessionInfos.length > 0 && !store.currentSessionId) {
                         const recentSession = sessionInfos[0];
                         store.setCurrentSessionId(recentSession.sessionId);
-                        console.log("[useMessageHandlers] 自动选择最近会话:", recentSession.sessionId);
+                        console.log(
+                            "[useMessageHandlers] 自动选择最近会话:",
+                            recentSession.sessionId,
+                        );
                     }
                     return;
                 }
@@ -652,12 +709,18 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 }
 
                 const s = data.session;
-                console.log("[useMessageHandlers] SSE 会话创建事件:", s.id, s.title, "isFork:", s.isFork);
+                console.log(
+                    "[useMessageHandlers] SSE 会话创建事件:",
+                    s.id,
+                    s.title,
+                    "isFork:",
+                    s.isFork,
+                );
 
                 // 将会话信息转换为 OpenCodeSessionInfo 格式
                 const sessionInfo: {
                     sessionId: string;
-                    status: typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus];
+                    status: (typeof OpenCodeSessionStatus)[keyof typeof OpenCodeSessionStatus];
                     title: string;
                     directory: string;
                     createdAt: number;
@@ -665,12 +728,15 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 } = {
                     sessionId: s.id,
                     status: (() => {
-                        const statusMap: Record<string, typeof OpenCodeSessionStatus[keyof typeof OpenCodeSessionStatus]> = {
-                            "idle": OpenCodeSessionStatus.IDLE,
-                            "running": OpenCodeSessionStatus.RUNNING,
-                            "waiting": OpenCodeSessionStatus.WAITING,
-                            "completed": OpenCodeSessionStatus.COMPLETED,
-                            "error": OpenCodeSessionStatus.ERROR,
+                        const statusMap: Record<
+                            string,
+                            (typeof OpenCodeSessionStatus)[keyof typeof OpenCodeSessionStatus]
+                        > = {
+                            idle: OpenCodeSessionStatus.IDLE,
+                            running: OpenCodeSessionStatus.RUNNING,
+                            waiting: OpenCodeSessionStatus.WAITING,
+                            completed: OpenCodeSessionStatus.COMPLETED,
+                            error: OpenCodeSessionStatus.ERROR,
                         };
                         return statusMap[s.status || "idle"] || OpenCodeSessionStatus.IDLE;
                     })(),
@@ -688,7 +754,10 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 // 检查是否是 fork 会话（通过 isFork 标记识别）
                 // fork 会话不需要自动加载历史消息，因为前端会在 sessionForked 事件中处理
                 if (s.isFork) {
-                    console.log("[useMessageHandlers] 检测到 fork 会话（isFork 标记），添加到跳过自动加载列表:", s.id);
+                    console.log(
+                        "[useMessageHandlers] 检测到 fork 会话（isFork 标记），添加到跳过自动加载列表:",
+                        s.id,
+                    );
                     store.addSkipAutoLoad(s.id);
                 }
             },
@@ -721,17 +790,26 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 // 根据变更来源，导入对应来源的配置
                 // importFromConfig 会保留其他来源的服务器
                 if (source === "global" && data.config.global?.config?.mcp) {
-                    console.log("[useMessageHandlers] 导入全局 MCP 服务器:", Object.keys(data.config.global.config.mcp));
+                    console.log(
+                        "[useMessageHandlers] 导入全局 MCP 服务器:",
+                        Object.keys(data.config.global.config.mcp),
+                    );
                     importFromConfig({ mcp: data.config.global.config.mcp }, "global");
                 }
                 if (source === "project" && data.config.project?.config?.mcp) {
-                    console.log("[useMessageHandlers] 导入项目 MCP 服务器:", Object.keys(data.config.project.config.mcp));
+                    console.log(
+                        "[useMessageHandlers] 导入项目 MCP 服务器:",
+                        Object.keys(data.config.project.config.mcp),
+                    );
                     importFromConfig({ mcp: data.config.project.config.mcp }, "project");
                 }
 
                 // 如果是首次加载（没有 source），则导入合并后的配置
                 if (!data.source && data.config.merged?.mcp) {
-                    console.log("[useMessageHandlers] 首次加载，导入合并后的 MCP 服务器:", Object.keys(data.config.merged.mcp));
+                    console.log(
+                        "[useMessageHandlers] 首次加载，导入合并后的 MCP 服务器:",
+                        Object.keys(data.config.merged.mcp),
+                    );
                     importFromConfig({ mcp: data.config.merged.mcp }, "project");
                 }
 
@@ -740,11 +818,14 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
             "opencode.mcpStatus": (msg: unknown) => {
                 const data = msg as {
-                    status?: Record<string, {
-                        status: string;
-                        error?: string;
-                        tools?: string[];
-                    }>;
+                    status?: Record<
+                        string,
+                        {
+                            status: string;
+                            error?: string;
+                            tools?: string[];
+                        }
+                    >;
                     error?: string;
                 };
 
@@ -772,7 +853,8 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
 
                 // 然后更新每个服务器的连接状态
                 Object.entries(data.status).forEach(([name, statusInfo]) => {
-                    let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
+                    let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" =
+                        "disconnected";
                     const backendStatus = statusInfo.status;
 
                     if (backendStatus === "connected" || backendStatus === "ready") {
@@ -787,7 +869,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                         status = "disconnected";
                     }
 
-                    console.log(`[useMessageHandlers] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
+                    console.log(
+                        `[useMessageHandlers] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`,
+                    );
                     setServerStatus(name, status, statusInfo.error);
                 });
 
@@ -807,7 +891,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     return;
                 }
 
-                console.log(`[useMessageHandlers] MCP 服务器 ${data.name} 已添加到 ${data.target || "global"} 配置`);
+                console.log(
+                    `[useMessageHandlers] MCP 服务器 ${data.name} 已添加到 ${data.target || "global"} 配置`,
+                );
                 // 添加成功后，重新加载 MCP 配置以获取最新状态
                 // 前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
             },
@@ -825,7 +911,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     return;
                 }
 
-                console.log(`[useMessageHandlers] MCP 服务器 ${data.name} 已从 ${data.target || "global"} 配置中删除`);
+                console.log(
+                    `[useMessageHandlers] MCP 服务器 ${data.name} 已从 ${data.target || "global"} 配置中删除`,
+                );
                 // 删除成功后，前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
             },
         };
