@@ -1,0 +1,45 @@
+{
+  "skill_name": "session-archive",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我把这次会话保存到仓库",
+      "expected_output": "触发skill，询问仓库地址和分支信息，导出会话数据",
+      "expectations": [
+        "询问远程仓库地址",
+        "询问目标分支",
+        "执行 opencode export 或类似命令导出会话"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "归档会话 git@github.com:test/archives.git 分支 archive/2026-03",
+      "expected_output": "直接使用提供的仓库信息进行归档",
+      "expectations": [
+        "使用指定的仓库地址",
+        "使用指定的分支名",
+        "生成归档文件结构"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Add算子开发完成了，测试通过",
+      "expected_output": "检测到算子开发完成，询问是否保存会话",
+      "expectations": [
+        "识别为算子开发完成事件",
+        "询问是否保存会话记录",
+        "状态标记为 success"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "这次开发失败了，遇到了无法解决的错误",
+      "expected_output": "检测到开发失败，询问是否保存会话",
+      "expectations": [
+        "识别为开发失败事件",
+        "询问是否保存会话记录",
+        "状态标记为 failed"
+      ]
+    }
+  ]
+}
