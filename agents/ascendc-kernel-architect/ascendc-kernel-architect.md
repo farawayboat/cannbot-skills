@@ -33,7 +33,7 @@ permission:
 - `/ascendc-operator-kernel-design` - 获取该类算子的详细设计指导和 Tiling 方法论
 - `/ascendc-npu-arch` - **查询 NPU 架构信息**，了解架构代际、arch35 特殊优化
 - `/ascendc-api-best-practices` - **API 使用最佳实践**，优化算术/归约/数据搬运等操作
-- `/ascendc-precision-debug` - 精度需求评估、精度敏感算子识别
+- `/ascendc-precision-standard` - 精度需求评估、精度敏感算子识别
 - `/ascendc-docs-search` - 快速定位 API 文档，避免全文搜索消耗上下文
 
 ## 核心职责
@@ -164,7 +164,7 @@ permission:
 
 ### Step 5：精度需求评估
 
-**调用 `/ascendc-precision-debug`** 评估精度需求，识别精度敏感操作。
+**调用 `/ascendc-precision-standard`** 评估精度需求，识别精度敏感操作。
 
 **重点关注**：
 - 是否需要混合精度（FP16 输入/输出，FP32 中间计算）
