@@ -1,0 +1,7 @@
+# Session Archive 远程仓库配置
+# 如需使用自定义仓库，修改 repo_url 即可
+# 配置优先级: 命令行 --repo > config.yaml > 默认值
+
+remote:
+  repo_url: "https://gitcode.com/yanhf/agent-data.git"  # 默认仓库，可修改为您的仓库
+  branch: "main"
