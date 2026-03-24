@@ -181,7 +181,7 @@ graph TB
 
 **Checklist**：
 - [ ] 算子目录已创建(snake_case风格)`ops/{operator_name}`
-- [ ] 开发日志`ops/{operator_name}/docs/DEVELOPMENT_LOG.md`已创建并记录需求
+- [ ] 开发日志`ops/{operator_name}/docs/LOG.md`已创建并记录需求
 
 ## 1.2 需求分析
 
@@ -222,7 +222,7 @@ graph TB
 **进入条件**：CP2 用户确认通过
 
 **A1-P 恢复机制**（迭代一、二通用）：
-- 读取 `ITERATION_PLAN.md` 获取当前迭代的穿刺参数
+- 读取 `PLAN.md` 获取当前迭代的穿刺参数
 - 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
 - 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
@@ -245,7 +245,7 @@ graph TB
 
 ### 第一波并行启动
 
-**📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代一穿刺列表」中提取
+**📌 参数来源**：从 `PLAN.md` 的「迭代一穿刺列表」中提取
 
 **⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
@@ -295,7 +295,7 @@ graph TB
 
 ### 测试工程师验收
 
-**触发条件**：汇合验证通过（`iter1_integration_report.md` 状态 = ✅通过）
+**触发条件**：汇合验证通过（`iter1-integration-report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
@@ -311,7 +311,7 @@ graph TB
 
 ### 第一波并行启动
 
-**📌 参数来源**：从 `ITERATION_PLAN.md` 的「迭代三任务」中提取
+**📌 参数来源**：从 `PLAN.md` 的「迭代三任务」中提取
 
 **⚠️ 强制要求**：A1-Main + A1-P + B 必须在同一次响应中同时发起
 
@@ -360,7 +360,7 @@ graph TB
 
 ### 测试工程师验收
 
-**触发条件**：汇合验证通过（`iter2_integration_report.md` 状态 = ✅通过）
+**触发条件**：汇合验证通过（`iter2-integration-report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
@@ -420,7 +420,7 @@ graph TB
 
 ### 测试工程师验收
 
-**触发条件**：汇合验证通过（`iter3_integration_report.md` 状态 = ✅通过）
+**触发条件**：汇合验证通过（`iter3-integration-report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
 
@@ -434,7 +434,7 @@ graph TB
 
 ## 3.1 最终精度验收
 
-**进入条件**：迭代三验收通过（`iter3_acceptance_report.md` 状态 = ✅通过）
+**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过）
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
 
@@ -446,7 +446,7 @@ graph TB
 
 ## 3.2 性能达标验收（可选）
 
-**进入条件**：3.1 精度验收通过（`final_precision_report.md` 状态 = ✅通过），且需求文档包含性能指标
+**进入条件**：3.1 精度验收通过（`precision-report.md` 状态 = ✅通过），且需求文档包含性能指标
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
 

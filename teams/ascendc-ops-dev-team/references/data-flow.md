@@ -10,29 +10,29 @@
 
 | 大阶段 | 子阶段 | 轨道 | 主要任务 | 输入文件 | 输出文件 | 输出位置 |
 |--------|--------|------|----------|----------|----------|----------|
-| **第一阶段：设计** | 1.1 开发准备 | - | 创建开发日志 | 用户描述 | DEVELOPMENT_LOG.md | `ops/{operator_name}/docs/` |
-| | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENT_ANALYSIS.md | `ops/{operator_name}/docs/` |
-| | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENT_ANALYSIS.md | DETAILED_DESIGN.md | `ops/{operator_name}/docs/` |
-| | 1.4 测试设计 | - | 设计测试用例 | DETAILED_DESIGN.md | TEST_DESIGN.md | `ops/{operator_name}/docs/` |
+| **第一阶段：设计** | 1.1 开发准备 | - | 创建开发日志 | 用户描述 | LOG.md | `ops/{operator_name}/docs/` |
+| | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENTS.md | `ops/{operator_name}/docs/` |
+| | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `ops/{operator_name}/docs/` |
+| | 1.4 测试设计 | - | 设计测试用例 | DESIGN.md | TEST.md | `ops/{operator_name}/docs/` |
 | | | | | | 测试用例.csv + 覆盖度报告 | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `ops/{operator_name}/` |
-| | Phase 1-3 | **A1-Main** | 主线代码开发 | DETAILED_DESIGN.md | 算子代码 | `ops/{operator_name}/` |
-| | Phase 1-2 | **A1-P** | 穿刺验证 | DETAILED_DESIGN.md | 穿刺工程 + RESULT.md | `ops/{operator_name}/probe/` |
-| | Phase 1-3 | **A2** | UT用例开发 | TEST_DESIGN.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | ST用例开发 | TEST_DESIGN.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
-| **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}_integration_report.md | `ops/{operator_name}/tests/reports/` |
-| | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}_acceptance_report.md | `ops/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | final_precision_report.md | `ops/{operator_name}/docs/` |
-| | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | final_performance_report.md | `ops/{operator_name}/docs/` |
-| **第四阶段：上库** | 4.1 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | final_code_review_report.md | `ops/{operator_name}/docs/` |
-| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md + DEVELOPMENT_LOG.md | `ops/{operator_name}/` |
+| | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `ops/{operator_name}/` |
+| | Phase 1-2 | **A1-P** | 穿刺验证 | DESIGN.md | 穿刺工程 + RESULT.md | `ops/{operator_name}/probe/` |
+| | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
+| | Phase 1-3 | **B** | ST用例开发 | TEST.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
+| **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `ops/{operator_name}/tests/reports/` |
+| | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `ops/{operator_name}/tests/reports/` |
+| **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
+| | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `ops/{operator_name}/docs/` |
+| **第四阶段：上库** | 4.1 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `ops/{operator_name}/docs/` |
+| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md + LOG.md | `ops/{operator_name}/` |
 
 ---
 
 ## 测试用例分发
 
 ```
-TEST_DESIGN.md
+TEST.md
     │
     ├─→ L0 级别（门槛用例，≤50个）→ ST（核心功能直通）
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
@@ -47,23 +47,23 @@ TEST_DESIGN.md
 
 | 阶段 | 文件类型 | 路径 |
 |------|---------|------|
-| **第一阶段** | 开发日志 | `ops/{operator_name}/docs/DEVELOPMENT_LOG.md` |
-| | 需求文档 | `ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md` |
-| | 设计文档 | `ops/{operator_name}/docs/DETAILED_DESIGN.md` |
-| | 测试设计文档 | `ops/{operator_name}/docs/TEST_DESIGN.md` |
+| **第一阶段** | 开发日志 | `ops/{operator_name}/docs/LOG.md` |
+| | 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` |
+| | 设计文档 | `ops/{operator_name}/docs/DESIGN.md` |
+| | 测试设计文档 | `ops/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段** | 算子代码 | `ops/{operator_name}/` |
-| | UT测试报告 | `ops/{operator_name}/tests/ut/test_report.md` |
-| | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}_integration_report.md` |
-| | 迭代验收报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md` |
-| **第三阶段** | 最终精度验收报告 | `ops/{operator_name}/docs/final_precision_report.md` |
-| | 最终性能验收报告 | `ops/{operator_name}/docs/final_performance_report.md` |
-| **第四阶段** | 代码检视报告 | `ops/{operator_name}/docs/final_code_review_report.md` |
+| | UT测试报告 | `ops/{operator_name}/tests/ut/test-report.md` |
+| | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-integration-report.md` |
+| | 迭代验收报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
+| **第三阶段** | 最终精度验收报告 | `ops/{operator_name}/docs/precision-report.md` |
+| | 最终性能验收报告 | `ops/{operator_name}/docs/performance-report.md` |
+| **第四阶段** | 代码检视报告 | `ops/{operator_name}/docs/review-report.md` |
 | | README文档 | `ops/{operator_name}/README.md` |
 
 **报告命名规则**：
-- `final_*_report.md` = 最终交付报告，放 `docs/`
-- `iter{N}_*_report.md` = 中间态报告，放 `tests/reports/`
+- `*-report.md` (小写+连字符) = 最终交付报告，放 `docs/`
+- `iter{N}-*-report.md` = 中间态报告，放 `tests/reports/`
 - `integration` = 开发联调（汇合验证），侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过
 - `acceptance` = 正式验收，侧重"功能是否达标"
 
@@ -90,20 +90,22 @@ TEST_DESIGN.md
 │   │       ├── L0_test_cases.csv
 │   │       ├── L1_test_cases.csv
 │   │       └── L*_coverage_report.yaml
-│   └── reports/                           # 中间态报告
-│       ├── iter1_integration_report.md    # 迭代一联调
-│       ├── iter1_acceptance_report.md     # 迭代一验收
-│       ├── iter2_integration_report.md
-│       ├── iter2_acceptance_report.md
-│       └── iter3_integration_report.md
-│       └── iter3_acceptance_report.md
+ │   └── reports/                           # 中间态报告
+│       ├── iter1-integration-report.md    # 迭代一联调
+│       ├── iter1-acceptance-report.md     # 迭代一验收
+│       ├── iter2-integration-report.md
+│       ├── iter2-acceptance-report.md
+│       └── iter3-integration-report.md
+│       └── iter3-acceptance-report.md
 └── docs/
-    ├── {operator_name}_REQUIREMENT_ANALYSIS.md
-    ├── {operator_name}_DETAILED_DESIGN.md
-    ├── {operator_name}_TEST_DESIGN.md
-    ├── final_precision_report.md          # 最终精度验收
-    ├── final_performance_report.md        # 最终性能验收（可选）
-    └── final_code_review_report.md        # 代码检视报告
+    ├── LOG.md                             # 开发日志
+    ├── REQUIREMENTS.md                    # 需求分析
+    ├── DESIGN.md                          # 详细设计
+    ├── TEST.md                            # 测试设计
+    ├── PLAN.md                            # 迭代计划
+    ├── precision-report.md                # 最终精度验收
+    ├── performance-report.md              # 最终性能验收（可选）
+    └── review-report.md                   # 代码检视报告
 ```
 
 ---
@@ -116,5 +118,3 @@ TEST_DESIGN.md
 | fp32 | 0.0001 | 0.0001 |
 | bf16 | 0.004 | 0.004 |
 | int/uint | 0 | 0 |
-
-
