@@ -41,8 +41,11 @@ Step 6  主 Claude 生成 pytest
 
 用户明确说"用默认值"或不想选时，使用默认值。
 
-确认平台后声明核数：ascend910b = 48 核 (AIV)，ascend950 = 64 核 (AIV)。
-核数写入 dimensions.json 的 `platform_cores` 字段。
+确认平台后声明平台参数：
+- ascend910b：48 核 (AIV)，192 KB UB
+- ascend950：64 核 (AIV)，240 KB UB
+
+用户可自定义修改。写入 dimensions.json：`platform_cores` + `platform_ub_kb`。
 
 ## Step 2: 源码分析
 
