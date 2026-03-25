@@ -1,6 +1,17 @@
 #!/bin/bash
 set -e
 
+if [[ "$OSTYPE" == "msys" || "$OSTYPE" == "win32" || "$OSTYPE" == "cygwin" ]]; then
+    echo "Detected Windows environment."
+    echo "Please use PowerShell script instead:"
+    echo "  .\init.ps1 [project|user]"
+    echo ""
+    echo "Example:"
+    echo "  .\init.ps1              # Project-level installation"
+    echo "  .\init.ps1 user         # User-level installation"
+    exit 1
+fi
+
 show_help() {
     cat << 'EOF'
 Ascend C Operator Development Environment Installer
@@ -21,6 +32,9 @@ Examples:
 Installation paths:
   Project: .opencode/skills/
   User:    ~/.config/opencode/skills/
+
+Windows Users:
+  Use init.ps1 instead: .\init.ps1 [project|user]
 EOF
 }
 
