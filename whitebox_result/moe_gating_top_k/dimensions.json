@@ -29,14 +29,14 @@
           "thresholds": [
             {"value": 64, "type": "branch_split", "source": "coreNum=64 (ascend950), perCoreRows=CeilDiv(rows,64) (_arch35.cpp:445)"}
           ],
-          "min": 1, "max": 256, "random_count": 2,
+          "min": 1, "max": 8192, "random_count": 5,
           "axis_role": "core_split"
         },
         "expertCount": {
           "thresholds": [
             {"value": 32, "type": "alignment", "source": "ONE_REPEAT_SORT_NUM=32, expertCount % 32 决定是否需要 mask 填充 (arch35/common.h:23, _regbase.h:180-189)"}
           ],
-          "min": 1, "max": 2048, "random_count": 2,
+          "min": 1, "max": 2048, "random_count": 3,
           "axis_role": "instruction_align"
         },
         "k": {
@@ -59,9 +59,25 @@
         {"requires": {"group_select_mode": 0}},
         "expertCount % groupCount == 0 (_arch35.cpp:204)",
         "expertCount / groupCount <= 32 (使 CeilAlign(perGroupExpertCount,32)==32)",
-        "kGroup < groupCount && groupCount != expertCount (进入完整分组路径)",
-        "k <= kGroup * (expertCount / groupCount) (_arch35.cpp:218)",
-        "groupCount * 32 <= 2048 即 groupCount <= 64 (_arch35.cpp:222-227)"
+
+        {"if": {"expertCount": [128]}, "then": {"group_count": [4, 8, 16]}},
+        {"if": {"expertCount": [256]}, "then": {"group_count": [8, 16]}},
+
+        {"if": {"group_count": [2]}, "then": {"k_group": [1]}},
+        {"if": {"group_count": [4]}, "then": {"k_group": [1, 2]}},
+        {"if": {"group_count": [8]}, "then": {"k_group": [1, 2, 4]}},
+        {"if": {"group_count": [16]}, "then": {"k_group": [1, 2, 4, 8]}},
+
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4]}},
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [2]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [4]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [64], "group_count": [8], "k_group": [1]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [64], "group_count": [8], "k_group": [2]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [64], "group_count": [4], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [128], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [128], "group_count": [16], "k_group": [2]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [128], "group_count": [8], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [256], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}}
       ],
       "low_configs": [
         {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 256, "group_count": 8, "k_group": 4, "k": 8, "norm_type": 1, "add_bias": true, "out_flag": false, "group_select_mode": 0, "note": "DeepSeek-V3 (E=256,gc=8,pge=32)"}
@@ -75,7 +91,7 @@
           "thresholds": [
             {"value": 64, "type": "branch_split", "source": "coreNum=64"}
           ],
-          "min": 1, "max": 256, "random_count": 2,
+          "min": 1, "max": 8192, "random_count": 5,
           "axis_role": "core_split"
         },
         "expertCount": [64, 128, 256],
@@ -95,9 +111,13 @@
         {"requires": {"group_select_mode": 0}},
         "expertCount % groupCount == 0",
         "expertCount / groupCount > 32",
-        "kGroup < groupCount && groupCount != expertCount",
-        "k <= kGroup * (expertCount / groupCount)",
-        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048"
+        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048",
+
+        {"if": {"expertCount": [128]}, "then": {"group_count": [2]}},
+        {"if": {"expertCount": [192]}, "then": {"group_count": [2, 4]}},
+
+        {"if": {"group_count": [2]}, "then": {"k_group": [1]}},
+        {"if": {"group_count": [4]}, "then": {"k_group": [1, 2]}}
       ],
       "low_configs": [
         {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 160, "group_count": 2, "k_group": 1, "k": 6, "norm_type": 0, "add_bias": false, "out_flag": false, "group_select_mode": 0, "note": "DeepSeek-V2 style (E=160,gc=2,pge=80)"}
@@ -111,7 +131,7 @@
           "thresholds": [
             {"value": 64, "type": "branch_split", "source": "coreNum=64"}
           ],
-          "min": 1, "max": 256, "random_count": 2,
+          "min": 1, "max": 8192, "random_count": 5,
           "axis_role": "core_split"
         },
         "expertCount": [128, 192, 256, 512],
@@ -131,9 +151,26 @@
         {"requires": {"group_select_mode": 1}},
         "expertCount % groupCount == 0",
         "expertCount / groupCount >= 2 (SUM 模式要求)",
-        "kGroup < groupCount && groupCount != expertCount",
-        "k <= kGroup * (expertCount / groupCount)",
-        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048"
+        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048",
+
+        {"if": {"expertCount": [128]}, "then": {"group_count": [4, 8, 16]}},
+        {"if": {"expertCount": [256]}, "then": {"group_count": [8, 16]}},
+
+        {"if": {"group_count": [2]}, "then": {"k_group": [1]}},
+        {"if": {"group_count": [4]}, "then": {"k_group": [1, 2]}},
+        {"if": {"group_count": [8]}, "then": {"k_group": [1, 2, 4]}},
+        {"if": {"group_count": [16]}, "then": {"k_group": [1, 2, 4, 8]}},
+
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4]}},
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [2]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [64], "group_count": [16], "k_group": [4]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [64], "group_count": [8], "k_group": [1]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [64], "group_count": [8], "k_group": [2]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [64], "group_count": [4], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [128], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4, 8]}},
+        {"if": {"expertCount": [128], "group_count": [16], "k_group": [2]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [128], "group_count": [8], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}},
+        {"if": {"expertCount": [256], "group_count": [16], "k_group": [1]}, "then": {"k": [1, 2, 4, 8, 16]}}
       ],
       "low_configs": [
         {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 256, "group_count": 8, "k_group": 4, "k": 8, "norm_type": 1, "add_bias": true, "out_flag": false, "group_select_mode": 1, "note": "DeepSeek-V3 with SUM mode"}
@@ -147,7 +184,7 @@
           "thresholds": [
             {"value": 64, "type": "branch_split", "source": "coreNum=64"}
           ],
-          "min": 1, "max": 256, "random_count": 2,
+          "min": 1, "max": 8192, "random_count": 5,
           "axis_role": "core_split"
         },
         "expertCount": [64, 128, 256],
