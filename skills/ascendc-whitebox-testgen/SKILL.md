@@ -5,14 +5,7 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 
 ## 概述
 
-AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
-
-1. **Step 1**: 用户输入（算子路径、平台、覆盖档位）
-2. **Step 2**: 并行分析源码 → `dimensions.json` + `test_design.md`
-3. **Step 3**: 交叉验证 → `verification_report.json`
-4. **Step 4**: 枚举参数组合 → `params.json`
-5. **Step 5**: 审查参数组合 → `review_report.json`
-6. **Step 6**: 生成 `test_{op_name}.py`
+分析算子源码，自动生成可直接 `pytest` 执行的白盒测试文件。
 
 详细执行流程参考：[`references/workflow.md`](references/workflow.md)
 
@@ -24,7 +17,7 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 |------|----------|--------|------|
 | 算子源码路径 | 必选 | 无 | |
 | 目标平台 | 可选 | ascend950 | ascend910b（48核, 192KB UB）/ ascend950（64核, 240KB UB），用户可自定义核数和 UB |
-| 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30 组）；**medium**：Pairwise + 常见网络 shape（~100-300 组）；**high**：全笛卡尔积 + 常见网络 shape（~1000+ 组） |
+| 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30）；**medium**：Pairwise + 常见网络 shape（~100-300）；**high**：全笛卡尔积 + 常见网络 shape（~1000+） |
 | 输出目录 | 可选 | `./whitebox_result/{op_name}/` | |
 
 ## 最终产物
