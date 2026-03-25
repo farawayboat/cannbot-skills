@@ -38,10 +38,10 @@ Step 6  主 Claude 生成 pytest
   - low：常见网络 shape，~10-30 组合，快速冒烟
   - medium：Pairwise 组合 + 常见网络 shape，~100-300 组合，日常回归
   - high：全笛卡尔积 + 常见网络 shape，~1000+ 组合，全量覆盖
-- **输出目录**（可选，默认 `./whitebox_whitebox_result/{op_name}/`）
+- **输出目录**（可选，默认 `./whitebox_result/{op_name}/`）
 
 用户明确说"用默认值"或不想选时，使用默认值。
-向用户声明输出目录："结果将输出到 `./whitebox_whitebox_result/{op_name}/`，如需修改请告知。"
+向用户声明输出目录："结果将输出到 `./whitebox_result/{op_name}/`，如需修改请告知。"
 
 确认平台后声明平台参数：
 - ascend910b：48 核 (AIV)，192 KB UB

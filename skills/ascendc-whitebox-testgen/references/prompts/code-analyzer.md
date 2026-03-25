@@ -65,6 +65,10 @@
       "id": "static_quant_int32",
       "description": "静态量化 + int32 输入的约束组合",
       "based_on": ["quant_mode=static 要求 x=int32", "static 路径要求 quant_scale"],
+      "low_configs": [
+        {"dst_type": 2, "bias_dtype": "none", "x_last": 11008, "inDimx": 1, "note": "LLaMA-7B FFN 单 token"},
+        {"dst_type": 36, "bias_dtype": "float32", "x_last": 13824, "inDimx": 128, "note": "LLaMA-13B FFN batch"}
+      ],
       "dimensions": {
         "dst_type": [2, 34, 35, 36, 40, 41],
         "round_mode": ["rint", "round", "floor", "ceil", "trunc"],
@@ -75,6 +79,8 @@
     }
   ],
   "platform": "ascend950",
+  "platform_cores": 64,
+  "platform_ub_kb": 240,
   "coverage": "medium"
 }
 ```
@@ -288,7 +294,7 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 
 ### 覆盖策略
 
-- **分核层**：将 `platform_cores`（如 64）作为分核轴的 `branch_split` 阈值。引擎展开为 63/64/65，自动覆盖三种分核模式。
+- **分核层**：`platform_cores`（如 64）是重要参考常量。如果源码中分核逻辑直接用 `CeilDiv(dim, coreNum)` 形式，可以将 coreNum 作为该轴的 `branch_split` 阈值；如果是多轴联合分核或派生量比较，需要根据实际 tiling 逻辑判断合适的阈值。
 - **UB 层**：不需要精确计算 UbFactor。确保 UB 切分轴的 max 足够大（使得部分组合必然触发多轮 UB loop），min 足够小（使得部分组合一次装完）。
 - **指令层**：提取源码中的向量处理宽度（BLOCK_ELEM 系列、VL_FP32 等），作为 alignment 阈值。引擎展开的 k*v-1 值自然覆盖非对齐场景。
 

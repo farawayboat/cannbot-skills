@@ -43,7 +43,7 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 声明方式："目标平台 ascend950，将使用 64 核 (AIV)、240KB UB。如果实际环境不同请告知。"
 
 用户可以自定义修改核数和 UB 大小。参数写入 dimensions.json：
-- `"platform_cores": 64` — 作为分核轴的 branch_split 阈值
+- `"platform_cores": 64` — 分核相关的重要参考常量。只有源码中直接以 coreNum 作为比较边界时，才作为 branch_split 阈值；多轴联合分核等复杂场景需要 Claude 根据实际 tiling 逻辑判断
 - `"platform_ub_kb": 240` — 供分析时判断 UB 切分行为
 
 ### 覆盖档位说明
