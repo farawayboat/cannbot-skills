@@ -51,9 +51,11 @@ Step 6  主 Claude 生成 pytest
 派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json 和 test_design.md 的正确性。
 
 **输入**：dimensions.json + test_design.md + 源码路径
-**输出**：`verification_report.json`（status: pass/fail）
+**输出**：`verification_report.json`（status: pass / fail / pass_with_warnings）
 
-status 为 fail 时回 Step 2 修正，最多 3 轮。
+- pass → 继续 Step 4
+- pass_with_warnings → 继续 Step 4，但 warnings 记录在案供后续审查
+- fail → 回 Step 2 修正，最多 3 轮
 
 参考提示词：`references/prompts/test-design-checker.md`
 

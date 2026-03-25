@@ -10,7 +10,13 @@
 NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
 ```
 
-生成 test_{op_name}.py 后，必须运行 `pytest --collect-only test_{op_name}.py` 确认能正常收集用例。收集失败 = 文件无效。
+生成 test_{op_name}.py 后，按以下顺序验证：
+
+1. `python -m py_compile test_{op_name}.py` — 语法检查。失败 = 文件有语法错误，必须修复。
+2. `pytest --collect-only test_{op_name}.py` — 收集检查。失败时区分原因：
+   - **SyntaxError / NameError** → 文件有问题，修复后重试
+   - **ModuleNotFoundError（torch_npu 等）** → 环境缺依赖，不是文件问题，可以继续
+   - **其他** → 具体分析
 
 ## 输入
 

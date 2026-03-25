@@ -113,21 +113,29 @@ dimensions.json 中的维度有两种格式（引擎消费的）：
 
 纯文本字符串也可以放在 constraints 中作为文档，引擎会跳过文本，只执行结构化约束。
 
+优先使用结构化格式（引擎能执行），无法结构化的再用文本（引擎跳过，人工审查）：
+
 ```json
 {
-  "id": "nhwc_pooling",
-  "description": "NHWC 格式的池化路径",
-  "based_on": ["format==NHWC 走独立 tiling"],
+  "id": "static_quant_constrained",
+  "description": "静态量化路径的约束组合",
+  "based_on": ["quant_mode=static 要求 x=int32", "round_mode 受 dst_type 限制"],
   "constraints": [
-    "cos_shape[i] == x_shape[i] || cos_shape[i] == 1",
-    "outDimy = x_last / 2（派生变量，参与 fullload 判断）",
-    "kernel_d * kernel_h * kernel_w < KERNEL_SIZE_LIMIT（多维度乘积约束）"
+    {"requires": {"x_dtype": "int32", "quant_mode": "static"}},
+    {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}},
+    {"if": {"dst_type": [34]}, "then": {"round_mode": ["round"]}},
+    "outDimy = x_last / 2（派生变量，引擎无法执行，仅文档）",
+    "kernel_d * kernel_h * kernel_w < KERNEL_SIZE_LIMIT（多维度乘积，引擎无法执行）"
   ],
-  "dimensions": { ... }
+  "dimensions": {
+    "dst_type": [2, 34, 35, 36, 40, 41],
+    "round_mode": ["rint", "round", "floor", "ceil", "trunc"],
+    "has_bias": [false, true]
+  }
 }
 ```
 
-**不是所有事实都必须映射为维度。** 枚举属性、布尔分支直接用列表；数值边界用阈值定义；关系约束、派生变量约束、多维度乘积约束放在 `constraints` 中。不要强行把关系约束压成阈值。
+**不是所有事实都必须映射为维度。** 枚举属性用列表，数值边界用阈值，参数间联动用结构化 constraints（if/then, requires）。只有实在无法结构化的关系才用文本字符串。
 
 ### 阈值格式参考
 
