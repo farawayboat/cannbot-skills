@@ -224,13 +224,70 @@ def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Constraint filtering
+# ---------------------------------------------------------------------------
+
+def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
+    """Filter cases by constraint rules.
+
+    Supported constraint formats::
+
+        {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+
+    An ``if/then`` constraint means: when *all* ``if`` conditions match,
+    *at least one* ``then`` condition must also match.  A ``requires``
+    constraint means: when any key in the dict is present in the case,
+    all values must match exactly.
+    """
+    if not constraints:
+        return cases
+
+    def _matches_condition(case: dict, cond: dict) -> bool:
+        for key, expected in cond.items():
+            val = case.get(key)
+            if val is None:
+                continue
+            if isinstance(expected, list):
+                if val not in expected:
+                    return False
+            else:
+                if val != expected:
+                    return False
+        return True
+
+    def _passes(case: dict) -> bool:
+        for c in constraints:
+            if not isinstance(c, dict):
+                continue  # skip text constraints
+
+            if "if" in c and "then" in c:
+                if _matches_condition(case, c["if"]):
+                    if not _matches_condition(case, c["then"]):
+                        return False
+
+            elif "requires" in c:
+                req = c["requires"]
+                # Check if any key in requires is present in case
+                relevant = any(k in case for k in req)
+                if relevant and not _matches_condition(case, req):
+                    return False
+
+        return True
+
+    return [c for c in cases if _passes(c)]
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
 def _expand_and_combine(
-    dims: dict, cov: str, seed: int, group_id: str | None = None,
+    dims: dict, cov: str, seed: int,
+    group_id: str | None = None,
+    constraints: list | None = None,
 ) -> list[dict]:
-    """Expand dimensions and combine into parameter dicts."""
+    """Expand dimensions, combine into parameter dicts, apply constraints."""
     dim_names: list[str] = list(dims.keys())
     dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
 
@@ -246,6 +303,11 @@ def _expand_and_combine(
     if group_id is not None:
         for c in cases:
             c["_group"] = group_id
+
+    # Apply constraint filtering
+    if constraints:
+        cases = _apply_constraints(cases, constraints)
+
     return cases
 
 
@@ -265,12 +327,21 @@ def enumerate_params(
     **Grouped** (per-group dimension sets, each group is a test focus area)::
 
         {"groups": [
-            {"id": "path_a", "dimensions": {...}},
-            {"id": "path_b", "dimensions": {...}},
+            {"id": "group_a", "dimensions": {...}, "constraints": [...]},
+            {"id": "group_b", "dimensions": {...}},
         ], "coverage": "medium"}
 
-    Each group is expanded independently, then results are merged.
+    Each group is expanded independently, constraints are applied per-group,
+    then results are merged.
     A ``_group`` field is added to each result dict to identify its source group.
+
+    Constraint formats supported in the ``constraints`` list::
+
+        {"if": {"dst_type": [2, 35]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+
+    Text-only constraints (plain strings) are preserved for documentation
+    but skipped during filtering.
     """
     cov = coverage or spec.get("coverage", "low")
 
@@ -280,17 +351,20 @@ def enumerate_params(
         for group in spec["groups"]:
             gid = group.get("id", f"group_{len(all_cases)}")
             dims = group.get("dimensions", {})
+            constraints = group.get("constraints", [])
             if not dims:
                 continue
-            cases = _expand_and_combine(dims, cov, seed, group_id=gid)
+            cases = _expand_and_combine(dims, cov, seed, group_id=gid,
+                                         constraints=constraints)
             all_cases.extend(cases)
         return all_cases
 
     # Flat format (backward compatible)
     dims = spec.get("dimensions", {})
+    constraints = spec.get("constraints", [])
     if not dims:
         return []
-    return _expand_and_combine(dims, cov, seed)
+    return _expand_and_combine(dims, cov, seed, constraints=constraints)
 
 
 def enumerate_params_from_file(

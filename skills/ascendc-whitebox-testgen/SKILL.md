@@ -10,9 +10,9 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 1. **Step 1**: 用户输入（算子路径、平台、覆盖档位）
 2. **Step 2**: 并行分析源码 → `dimensions.json` + `test_design.md`
 3. **Step 3**: 交叉验证 → `verification_report.json`
-4. **Step 4**: 枚举参数组合 → `params.json`
-5. **Step 5**: 生成完整可执行 `test_{op_name}.py`
-6. **Step 6**: 最终审查 → `review_report.json`
+4. **Step 4**: 枚举参数组合（含 constraints 过滤）→ `params.json`
+5. **Step 5**: 审查参数组合 → `review_report.json`
+6. **Step 6**: 生成 `test_{op_name}.py`
 
 详细流程参考：[`references/workflow.md`](references/workflow.md)
 
@@ -22,7 +22,7 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 
 派多个子 agent 并行分析算子源码（tiling 代码、kernel 代码、torch 接口等），先提取源码事实，再归纳测试维度。
 
-输出：`dimensions.json` + `test_design.md`
+输出：`dimensions.json`（含 constraints）+ `test_design.md`
 
 参考提示词：`references/prompts/source-analyzer.md`
 
@@ -40,6 +40,8 @@ fail 时回 Step 2 修正，最多 3 轮。
 
 ## Step 4：枚举参数组合
 
+引擎读取 dimensions + constraints，展开后自动过滤不合法组合。
+
 ```bash
 python scripts/run.py \
   --dimensions <path>/dimensions.json \
@@ -49,55 +51,52 @@ python scripts/run.py \
 
 ---
 
-## Step 5：生成 pytest
+## Step 5：审查参数组合
 
-读取 params.json + dimensions.json（constraints）+ reference + 接口信息，生成 `test_{op_name}.py`。
+派独立的 reviewer 子 agent，审查 params.json 是否合法、完整。
 
-参考提示词：`references/prompts/pytest-generator.md`
-
----
-
-## Step 6：最终审查
-
-派独立的 reviewer 子 agent 审查 pytest 文件。
+fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 参考提示词：`references/prompts/reviewer.md`
 
 ---
 
+## Step 6：生成 pytest
+
+读取 params.json（已经过 constraints 过滤 + reviewer 审查）+ reference + 接口信息，生成 `test_{op_name}.py`。
+
+参考提示词：`references/prompts/pytest-generator.md`
+
+---
+
 ## dimensions.json 格式
 
-每个 group 代表一个测试关注点，维度有两种格式：
+每个 group 代表一个测试关注点，支持两种维度格式和结构化 constraints：
 
-**枚举列表**（离散值）：
 ```json
 {
   "id": "static_quant_int32",
   "description": "静态量化 + int32 输入的约束组合",
   "based_on": ["quant_mode=static 要求 x=int32"],
+  "constraints": [
+    {"requires": {"x_dtype": "int32", "quant_mode": "static"}},
+    {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}},
+    {"if": {"dst_type": [34]}, "then": {"round_mode": ["round"]}}
+  ],
   "dimensions": {
     "dst_type": [2, 34, 35, 36, 40, 41],
-    "bias_dtype": ["none", "int32", "float32"],
-    "has_activation_scale": [false, true]
-  }
-}
-```
-
-**阈值/范围定义**（数值边界）：
-```json
-{
-  "id": "fullload_boundary",
-  "description": "fullload vs not-fullload 边界测试",
-  "based_on": ["outDimy <= 5120 决定 fullload"],
-  "constraints": ["outDimy = x_last / 2"],
-  "dimensions": {
-    "x_dtype": ["float16", "bfloat16"],
+    "round_mode": ["rint", "round", "floor", "ceil", "trunc"],
     "D": {"thresholds": [{"value": 5120, "type": "branch_split"}], "min": 2, "max": 65536}
   }
 }
 ```
 
-阈值类型：`branch_split`（v-1,v,v+1）、`alignment`（k*v-1,k*v）、`divisor`（k*v,k*v+1）
+**维度格式**：枚举列表 `[...]` 或阈值定义 `{"thresholds": [...], "min", "max"}`
+
+**constraints 格式**（引擎自动过滤）：
+- `{"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}}` — 条件约束
+- `{"requires": {"x_dtype": "int32", "quant_mode": "static"}}` — 必须同时满足
+- 纯文本字符串 — 仅文档用途，引擎跳过
 
 ---
 
@@ -108,8 +107,8 @@ python scripts/run.py \
 | `references/workflow.md` | 6 步流程说明 |
 | `references/prompts/source-analyzer.md` | Step 2 分析提示词 |
 | `references/prompts/verifier.md` | Step 3 验证提示词 |
-| `references/prompts/pytest-generator.md` | Step 5 pytest 生成提示词 |
-| `references/prompts/reviewer.md` | Step 6 审查提示词 |
+| `references/prompts/reviewer.md` | Step 5 审查提示词 |
+| `references/prompts/pytest-generator.md` | Step 6 pytest 生成提示词 |
 | `scripts/run.py` | Step 4 CLI 入口 |
 | `scripts/engine/enumerator.py` | 参数枚举器 |
 

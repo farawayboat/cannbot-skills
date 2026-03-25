@@ -273,3 +273,76 @@ class TestEnumerateParamsGrouped:
         pairs_ab = {(p["a"], p["b"]) for p in params}
         assert (1, 3) in pairs_ab
         assert (2, 4) in pairs_ab
+
+
+class TestConstraintFiltering:
+    """Tests for constraint-based filtering."""
+
+    def test_if_then_constraint(self):
+        spec = {
+            "dimensions": {"dst_type": [2, 34, 40], "round_mode": ["rint", "round", "floor"]},
+            "constraints": [
+                {"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}},
+                {"if": {"dst_type": [34]}, "then": {"round_mode": ["round"]}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            if p["dst_type"] == 2:
+                assert p["round_mode"] == "rint"
+            if p["dst_type"] == 34:
+                assert p["round_mode"] == "round"
+        # dst_type=40 has no constraint, all round_modes valid
+        modes_40 = {p["round_mode"] for p in params if p["dst_type"] == 40}
+        assert modes_40 == {"rint", "round", "floor"}
+
+    def test_requires_constraint(self):
+        spec = {
+            "dimensions": {"x_dtype": ["int32", "fp16"], "quant_mode": ["static", "dynamic"]},
+            "constraints": [
+                {"requires": {"x_dtype": "int32", "quant_mode": "static"}},
+                {"requires": {"x_dtype": "fp16", "quant_mode": "dynamic"}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            if p["x_dtype"] == "int32":
+                assert p["quant_mode"] == "static"
+            if p["x_dtype"] == "fp16":
+                assert p["quant_mode"] == "dynamic"
+
+    def test_text_constraints_ignored(self):
+        """Text-only constraints should be skipped, not cause errors."""
+        spec = {
+            "dimensions": {"a": [1, 2]},
+            "constraints": [
+                "outDimy = x_last / 2",
+                "this is just documentation",
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        assert len(params) == 2
+
+    def test_grouped_constraints(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "dimensions": {"dst_type": [2, 40], "round_mode": ["rint", "floor"]},
+                    "constraints": [{"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}}],
+                }
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            if p["dst_type"] == 2:
+                assert p["round_mode"] == "rint"
+
+    def test_no_constraints_passes_all(self):
+        spec = {"dimensions": {"a": [1, 2], "b": [3, 4]}, "coverage": "high"}
+        params = enumerate_params(spec)
+        assert len(params) == 4

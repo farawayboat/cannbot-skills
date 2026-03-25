@@ -34,23 +34,14 @@ PARAMS = [
 # 3. 常量映射
 DTYPE_MAP = {"float16": torch.float16, ...}
 
-# 4. 约束过滤函数
-def is_valid_combo(p):
-    """根据 dimensions.json 中的 constraints 和源码约束过滤非法组合。"""
-    # 实现所有约束检查
-    ...
-    return True
-
-VALID_PARAMS = [p for p in PARAMS if is_valid_combo(p)]
-
-# 5. Reference 实现
+# 4. Reference 实现
 def reference_{op_name}(...):
     """CPU 参考实现。"""
     ...
 
-# 6. 测试函数
-@pytest.mark.parametrize("p", VALID_PARAMS,
-    ids=[f"简明标识" for p in VALID_PARAMS])
+# 5. 测试函数
+@pytest.mark.parametrize("p", PARAMS,
+    ids=[f"简明标识" for p in PARAMS])
 def test_{op_name}(p):
     # a. 构造输入 tensor
     # b. 调用算子（NPU）
@@ -61,14 +52,9 @@ def test_{op_name}(p):
 
 ## 关键规则
 
-### is_valid_combo 必须实现所有约束
+### params.json 已经是干净的
 
-从 dimensions.json 的 `constraints` 字段和源码分析中收集所有约束，在 `is_valid_combo()` 中实现。常见约束类型：
-
-- **dtype 联动**：如 `x=int32 时 quant_mode 必须是 static`
-- **属性互斥**：如 `dst_type=2 时 round_mode 只能是 rint`
-- **shape 合法性**：如 `dst_type 为 fp4 时 output_last 必须为偶数`
-- **可选输入依赖**：如 `quant_mode=dynamic 时不能有 quant_offset`
+params.json 经过引擎的 constraints 过滤和 reviewer 审查，**不包含非法组合**。不需要在 pytest 代码中再做 `is_valid_combo()` 过滤。直接使用全部 PARAMS。
 
 ### 输入 tensor 构造
 
@@ -88,12 +74,12 @@ def test_{op_name}(p):
 
 使用简明的参数标识，方便定位失败用例：
 ```python
-ids=[f"D{p['D']}_{p['x_dtype']}_dst{p['dst_type']}" for p in VALID_PARAMS]
+ids=[f"D{p['D']}_{p['x_dtype']}_dst{p['dst_type']}" for p in PARAMS]
 ```
 
 ## 严格禁止
 
 1. 禁止手动编写参数组合——必须使用 params.json 中的全部内容
-2. 禁止跳过 constraints 过滤——VALID_PARAMS 必须经过 is_valid_combo
+2. 禁止再做 is_valid_combo 过滤——params.json 已经是干净的
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止在测试函数中硬编码具体参数值
