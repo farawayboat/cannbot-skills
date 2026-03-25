@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "White-box extra_rules schema (code-path-centric)",
+  "description": "Schema for the extra_rules JSON consumed by the coverage-driven whitebox engine. code_paths are first-class citizens; each groups branches sharing the same tiling+kernel execution path.",
+  "type": "object",
+
+  "required": ["code_paths", "shape_propagation", "registered_keys"],
+
+  "properties": {
+
+    "global_config": {
+      "type": "object",
+      "description": "Global coverage defaults.",
+      "properties": {
+        "default_coverage_level": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "interior_random_per_code_path": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of interior (non-boundary) random shapes per code_path (not per branch)."
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "shape_constraints": {
+      "type": "object",
+      "properties": {
+        "ndim": {
+          "type": "object",
+          "properties": {
+            "min": {"type": "integer", "minimum": 1},
+            "max": {"type": "integer", "minimum": 1}
+          }
+        },
+        "last_dim": {
+          "type": "object",
+          "properties": {
+            "min": {"type": "integer", "minimum": 0},
+            "max": {"type": "integer", "minimum": 1},
+            "alignment": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+
+    "code_paths": {
+      "type": "array",
+      "description": "REQUIRED. One entry per distinct code execution path. Groups branches sharing the same tiling+kernel logic.",
+      "items": {
+        "type": "object",
+        "required": ["id", "thresholds", "param_space", "branches"],
+        "properties": {
+
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for this code path."
+          },
+
+          "description": {
+            "type": "string",
+            "description": "Human-readable description of what this code path does."
+          },
+
+          "source_ref": {
+            "type": "string",
+            "description": "Source file and line range for tiling+kernel code of this path."
+          },
+
+          "thresholds": {
+            "type": "array",
+            "description": "REQUIRED. Shared thresholds for all branches in this code path. Engine auto-expands into boundary values.",
+            "items": {
+              "type": "object",
+              "required": ["dim", "value", "type"],
+              "properties": {
+                "dim": {"type": "string"},
+                "value": {"type": "integer"},
+                "type": {"type": "string", "enum": ["branch_split", "divisor", "alignment"]},
+                "layer": {"type": "string"},
+                "source": {"type": "string"},
+                "max_multiplier": {"type": "integer", "minimum": 1},
+                "dim_semantics": {
+                  "type": "string",
+                  "enum": ["raw", "derived.output_last", "derived.activate_half"],
+                  "description": "Semantic dimension for the threshold value. 'raw' (default): value applies to raw input dimension. 'derived.output_last': value is on output last dim, needs inverse projection."
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+
+          "param_space": {
+            "type": "object",
+            "description": "REQUIRED. Unified parameter space for this code path. Each key is a dimension name, value is a list of discrete values or 'ref:global' to reference global data_ranges.",
+            "additionalProperties": true
+          },
+
+          "branches": {
+            "type": "array",
+            "description": "REQUIRED. Lightweight branch definitions — each maps a tiling key to an optional-input condition.",
+            "items": {
+              "type": "object",
+              "required": ["key", "condition"],
+              "properties": {
+                "key": {"type": "integer", "description": "Tiling key value."},
+                "condition": {
+                  "type": "object",
+                  "description": "Optional input presence/dtype condition. has_X: bool or X_dtype: string.",
+                  "minProperties": 1
+                },
+                "remark": {"type": "string"}
+              },
+              "additionalProperties": false
+            }
+          },
+
+          "fixed_attrs": {
+            "type": "object",
+            "description": "Constant attributes shared by all cases in this code path (e.g., quant_mode, activate_dim). Merged into every case's attrs before param_space attrs.",
+            "additionalProperties": true
+          },
+
+          "shape_constraints_override": {
+            "type": "object",
+            "description": "Per-code-path overrides for shape_constraints dimensions (e.g., larger min for not-fullload paths).",
+            "additionalProperties": true
+          },
+
+          "coverage_level_override": {
+            "oneOf": [
+              {"type": "string", "enum": ["low", "medium", "high"]},
+              {"type": "null"}
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "shape_propagation": {
+      "type": "object",
+      "description": "REQUIRED. Per-input shape derivation rules.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["rule"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "x_last", "last_dim",
+              "x_last_half", "last_dim_half",
+              "x_last_double", "last_dim_double",
+              "batch_product", "batch_dims",
+              "scalar",
+              "groupnum", "literal",
+              "same_as", "same_as_x"
+            ]
+          },
+          "variants": {"type": "array", "items": {"type": "string"}},
+          "ref": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "output_shape_rules": {
+      "type": "object",
+      "description": "Per-output shape derivation rules.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["rule"],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": ["same_as_x", "x_last_half", "x_drop_last", "scalar", "halve_axis", "x_last_double", "drop_last_halve_axis"]
+          },
+          "axis": {
+            "type": "object",
+            "description": "Axis reference for halve_axis rule.",
+            "properties": {
+              "kind": {"type": "string", "enum": ["attr", "const"]},
+              "name": {"type": "string"},
+              "value": {"type": "integer"}
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "registered_keys": {
+      "type": "array",
+      "description": "REQUIRED. Whitelist of valid tiling keys.",
+      "items": {"type": "integer"},
+      "minItems": 1
+    },
+
+    "registered_keys_by_file": {
+      "type": "object",
+      "description": "Registered keys grouped by source file for traceability.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {"type": "integer"}
+      }
+    },
+
+    "routing_tree": {
+      "type": "object",
+      "description": "Independent routing decision tree for case validation. Parallel to code_paths.",
+      "properties": {
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "priority"],
+            "properties": {
+              "id": {"type": "string"},
+              "priority": {"type": "integer"},
+              "capability": {},
+              "splits": {"type": "array"}
+            }
+          }
+        }
+      }
+    },
+
+    "axis_constraints": {
+      "type": "array",
+      "description": "Per-axis legality constraints. May be unconditional or conditional (with 'when' predicate).",
+      "items": {
+        "type": "object",
+        "required": ["axis"],
+        "properties": {
+          "when": {"description": "Predicate; constraint only applies when true"},
+          "axis": {"description": "Axis reference: string shorthand or {kind, name} ref"},
+          "parity": {"type": "string", "enum": ["even", "odd"]},
+          "alignment": {"type": "integer", "minimum": 1},
+          "min": {"type": "integer"},
+          "max": {"type": "integer"}
+        }
+      }
+    },
+
+    "attr_constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["when"],
+        "properties": {
+          "when": {"type": "object"},
+          "then": {"type": "object"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "dtype_constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["when"],
+        "properties": {
+          "when": {"type": "object"},
+          "require_optional": {"type": "array", "items": {"type": "string"}},
+          "forbid_optional": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "data_ranges": {
+      "type": "array",
+      "description": "Global data range patterns. Referenced by code_paths via 'ref:global' in param_space.",
+      "items": {
+        "type": "object",
+        "required": ["range", "label"],
+        "properties": {
+          "range": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+          "label": {"type": "string"},
+          "desc": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+
+    "negative_triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "field", "mutation", "reason"],
+        "properties": {
+          "id": {"type": "string"},
+          "field": {"type": "string"},
+          "mutation": {
+            "type": "string",
+            "enum": ["reduce_dims", "zero_dim", "exceed_max", "break_alignment",
+                     "wrong_dtype", "forbidden_combo", "missing_required_optional"]
+          },
+          "value": {},
+          "reason": {"type": "string"},
+          "operations": {
+            "type": "array",
+            "description": "Declarative mutation operations (new format, preferred over mutation/field/value).",
+            "items": {
+              "type": "object",
+              "required": ["op"],
+              "properties": {
+                "op": {"type": "string", "enum": ["set_attr", "set_input_dtype", "set_optional_presence", "set_shape_dim", "reduce_ndim", "set_dim_zero"]}
+              }
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+
+  "additionalProperties": false
+}
