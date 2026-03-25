@@ -1,0 +1,292 @@
+"""Parameter enumerator: threshold expansion + pairwise/cartesian combination."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import random
+from typing import Any
+
+
+# ---------------------------------------------------------------------------
+# Threshold expansion
+# ---------------------------------------------------------------------------
+
+def _expand_thresholds(thresholds: list[dict]) -> list[int]:
+    """Expand threshold definitions into boundary values."""
+    values: list[int] = []
+    for th in thresholds:
+        t = th["type"]
+        v = th["value"]
+        if t == "branch_split":
+            values.extend([v - 1, v, v + 1])
+        elif t == "alignment":
+            for k in range(1, 4):
+                values.extend([k * v - 1, k * v])
+        elif t == "divisor":
+            for k in range(1, 4):
+                values.extend([k * v, k * v + 1])
+        else:
+            raise ValueError(f"Unknown threshold type: {t}")
+    return values
+
+
+def expand_dimension(dim_def: Any, seed: int = 42) -> list:
+    """Expand a dimension definition into concrete values.
+
+    *dim_def* is either a plain list (returned as-is) or a dict with
+    ``thresholds``, ``min``, ``max``, and optional ``alignment`` /
+    ``random_count`` fields.
+    """
+    if isinstance(dim_def, list):
+        return dim_def
+
+    thresholds = dim_def.get("thresholds", [])
+    lo = dim_def.get("min", 1)
+    hi = dim_def.get("max", 2**31)
+    align = dim_def.get("alignment")
+    random_count = dim_def.get("random_count", 0)
+
+    values = _expand_thresholds(thresholds)
+
+    # Filter by min/max
+    values = [v for v in values if lo <= v <= hi]
+
+    # Filter by alignment
+    if align:
+        values = [v for v in values if v % align == 0]
+
+    # Deduplicate while preserving order
+    seen: set[int] = set()
+    unique: list[int] = []
+    for v in values:
+        if v not in seen:
+            seen.add(v)
+            unique.append(v)
+    values = unique
+
+    # Add random interior values
+    if random_count > 0:
+        rng = random.Random(seed)
+        candidates = list(range(lo, hi + 1))
+        if align:
+            candidates = [c for c in candidates if c % align == 0]
+        candidates = [c for c in candidates if c not in seen]
+        count = min(random_count, len(candidates))
+        randoms = rng.sample(candidates, count)
+        values.extend(sorted(randoms))
+
+    return values
+
+
+# ---------------------------------------------------------------------------
+# Combination strategies
+# ---------------------------------------------------------------------------
+
+def _make_hashable(v: Any) -> Any:
+    """Make a value hashable for set operations."""
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, sort_keys=True)
+    return v
+
+
+def _one_at_a_time(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """Low coverage: vary each dimension independently, others at first value."""
+    if not dim_names:
+        return [{}]
+
+    defaults = {name: vals[0] for name, vals in zip(dim_names, dim_values)}
+    seen_tuples: set[tuple] = set()
+    cases: list[dict] = []
+
+    for i, name in enumerate(dim_names):
+        for val in dim_values[i]:
+            row = dict(defaults)
+            row[name] = val
+            key = tuple(row[n] if not isinstance(row[n], (dict, list))
+                        else json.dumps(row[n], sort_keys=True)
+                        for n in dim_names)
+            if key not in seen_tuples:
+                seen_tuples.add(key)
+                cases.append(row)
+
+    return cases
+
+
+def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """Medium coverage: greedy In-Parameter-Order pairwise algorithm."""
+    if not dim_names:
+        return [{}]
+    if len(dim_names) == 1:
+        return [{dim_names[0]: v} for v in dim_values[0]]
+
+    # Seed: full cross of first 2 dimensions
+    rows: list[list] = []
+    for a, b in itertools.product(dim_values[0], dim_values[1]):
+        rows.append([a, b])
+
+    for dim_idx in range(2, len(dim_names)):
+        new_vals = dim_values[dim_idx]
+
+        # Collect all uncovered pairs between new dim and each prior dim
+        def _uncovered_pairs() -> set[tuple]:
+            pairs: set[tuple] = set()
+            for prior in range(dim_idx):
+                for pv in dim_values[prior]:
+                    for nv in new_vals:
+                        pairs.add((prior, _make_hashable(pv), _make_hashable(nv)))
+            return pairs
+
+        uncovered = _uncovered_pairs()
+
+        # Remove pairs already covered
+        def _remove_covered(row: list, uncov: set[tuple]):
+            nv_h = _make_hashable(row[dim_idx]) if dim_idx < len(row) else None
+            if nv_h is None:
+                return
+            for prior in range(dim_idx):
+                key = (prior, _make_hashable(row[prior]), nv_h)
+                uncov.discard(key)
+
+        # Horizontal extension: add best new-dim value to each existing row
+        for row in rows:
+            best_val = new_vals[0]
+            best_count = -1
+            for nv in new_vals:
+                count = 0
+                nv_h = _make_hashable(nv)
+                for prior in range(dim_idx):
+                    key = (prior, _make_hashable(row[prior]), nv_h)
+                    if key in uncovered:
+                        count += 1
+                if count > best_count:
+                    best_count = count
+                    best_val = nv
+            row.append(best_val)
+            _remove_covered(row, uncovered)
+
+        # Vertical extension: add new rows for remaining uncovered pairs
+        while uncovered:
+            # Pick an uncovered pair
+            prior_idx, pv_h, nv_h = next(iter(uncovered))
+            new_row = [None] * (dim_idx + 1)
+            # Set the two constrained values
+            # Deserialize if needed
+            for v in dim_values[prior_idx]:
+                if _make_hashable(v) == pv_h:
+                    new_row[prior_idx] = v
+                    break
+            for v in new_vals:
+                if _make_hashable(v) == nv_h:
+                    new_row[dim_idx] = v
+                    break
+            # Fill remaining with values that cover the most pairs
+            for col in range(dim_idx + 1):
+                if new_row[col] is not None:
+                    continue
+                best_val = dim_values[col][0]
+                best_count = -1
+                for cv in dim_values[col]:
+                    count = 0
+                    cv_h = _make_hashable(cv)
+                    # Check pairs with new dim
+                    key_new = (col, cv_h, _make_hashable(new_row[dim_idx]))
+                    if key_new in uncovered:
+                        count += 1
+                    if count > best_count:
+                        best_count = count
+                        best_val = cv
+                new_row[col] = best_val
+            rows.append(new_row)
+            _remove_covered(new_row, uncovered)
+
+    return [{dim_names[i]: row[i] for i in range(len(dim_names))} for row in rows]
+
+
+def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """High coverage: full cartesian product."""
+    if not dim_names:
+        return [{}]
+    combos = itertools.product(*dim_values)
+    return [{dim_names[i]: vals[i] for i in range(len(dim_names))} for vals in combos]
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def _expand_and_combine(
+    dims: dict, cov: str, seed: int, group_id: str | None = None,
+) -> list[dict]:
+    """Expand dimensions and combine into parameter dicts."""
+    dim_names: list[str] = list(dims.keys())
+    dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
+
+    if cov == "low":
+        cases = _one_at_a_time(dim_names, dim_values)
+    elif cov == "medium":
+        cases = _pairwise_ipo(dim_names, dim_values)
+    elif cov == "high":
+        cases = _cartesian(dim_names, dim_values)
+    else:
+        raise ValueError(f"Unknown coverage level: {cov}")
+
+    if group_id is not None:
+        for c in cases:
+            c["_group"] = group_id
+    return cases
+
+
+def enumerate_params(
+    spec: dict,
+    seed: int = 42,
+    coverage: str | None = None,
+) -> list[dict]:
+    """Generate parameter combinations from a dimensions spec.
+
+    Supports two formats:
+
+    **Flat** (single dimension set)::
+
+        {"dimensions": {"name": values_or_def, ...}, "coverage": "medium"}
+
+    **Grouped** (per-code-path dimension sets)::
+
+        {"groups": [
+            {"id": "path_a", "dimensions": {...}},
+            {"id": "path_b", "dimensions": {...}},
+        ], "coverage": "medium"}
+
+    Each group is expanded independently, then results are merged.
+    A ``_group`` field is added to each result dict to identify its source group.
+    """
+    cov = coverage or spec.get("coverage", "low")
+
+    # Grouped format
+    if "groups" in spec:
+        all_cases: list[dict] = []
+        for group in spec["groups"]:
+            gid = group.get("id", f"group_{len(all_cases)}")
+            dims = group.get("dimensions", {})
+            if not dims:
+                continue
+            cases = _expand_and_combine(dims, cov, seed, group_id=gid)
+            all_cases.extend(cases)
+        return all_cases
+
+    # Flat format (backward compatible)
+    dims = spec.get("dimensions", {})
+    if not dims:
+        return []
+    return _expand_and_combine(dims, cov, seed)
+
+
+def enumerate_params_from_file(
+    path: str,
+    coverage: str | None = None,
+    seed: int = 42,
+) -> list[dict]:
+    """Load a JSON spec file and enumerate parameters."""
+    with open(path) as f:
+        spec = json.load(f)
+    return enumerate_params(spec, seed=seed, coverage=coverage)
