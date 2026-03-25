@@ -1,0 +1,43 @@
+{
+  "skill_name": "ascendc-whitebox-testgen",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "为 /mnt/workspace/code/ops-nn/quant/dequant_swiglu_quant 算子生成 pytest 白盒测试用例，ascend950 平台，medium 覆盖档位",
+      "expected_output": "应该产出 dimensions.json（含 groups 和 constraints）、test_design.md、params.json、test_dequant_swiglu_quant.py",
+      "should_trigger": true,
+      "assertions": [
+        "输出包含 dimensions.json",
+        "dimensions.json 中有 groups 字段",
+        "每个 group 有 id、description、dimensions",
+        "输出包含 test_design.md",
+        "test_design.md 中有事实摘要和未确认项",
+        "调用了 enumerator 生成 params.json",
+        "最终生成了 test_*.py 文件"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "帮我分析一下 softmax 算子的 tiling 代码有什么分支",
+      "expected_output": "不应该触发 whitebox-testgen skill，这只是代码分析请求，不是测试生成请求",
+      "should_trigger": false,
+      "assertions": [
+        "不应该生成 dimensions.json",
+        "不应该调用 enumerator",
+        "应该作为普通代码分析回答"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "generate whitebox test cases for partial_rotary_mul_dynamic_mx_quant operator, ascend950, low coverage",
+      "expected_output": "应该触发 skill 并走 6 步流程，英文输入也能识别",
+      "should_trigger": true,
+      "assertions": [
+        "识别出算子名称 partial_rotary_mul_dynamic_mx_quant",
+        "识别出平台 ascend950",
+        "识别出覆盖档位 low",
+        "走 6 步流程（分析→验证→枚举→审查→生成）"
+      ]
+    }
+  ]
+}

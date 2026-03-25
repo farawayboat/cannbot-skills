@@ -100,17 +100,19 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 ---
 
-## 资源文件
+## 资源文件加载指引
 
-| 文件 | 用途 |
-|------|------|
-| `references/workflow.md` | 6 步流程说明 |
-| `references/prompts/code-analyzer.md` | Step 2 分析提示词 |
-| `references/prompts/test-design-checker.md` | Step 3 验证提示词 |
-| `references/prompts/result-checker.md` | Step 5 审查提示词 |
-| `references/prompts/pytest-generator.md` | Step 6 pytest 生成提示词 |
-| `scripts/run.py` | Step 4 CLI 入口 |
-| `scripts/engine/enumerator.py` | 参数枚举器 |
+以下文件按需加载，不要一次全部读入。每个 Step 只读对应的 prompt：
+
+| 文件 | 何时加载 | 用途 |
+|------|----------|------|
+| `references/workflow.md` | 首次使用 skill 时 | 6 步流程全景 |
+| `references/prompts/code-analyzer.md` | Step 2 开始前 | 源码分析提示词 |
+| `references/prompts/test-design-checker.md` | Step 3 开始前 | 验证提示词 |
+| `references/prompts/result-checker.md` | Step 5 开始前 | 审查提示词 |
+| `references/prompts/pytest-generator.md` | Step 6 开始前 | pytest 生成提示词 |
+| `scripts/run.py` | Step 4 执行时 | CLI 入口 |
+| `scripts/engine/enumerator.py` | 不需要手动读 | 由 run.py 调用 |
 
 ---
 
