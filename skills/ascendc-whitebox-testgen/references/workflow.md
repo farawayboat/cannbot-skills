@@ -13,14 +13,14 @@ Step 2  子 agent 并行分析源码
            ├─→ dimensions.json    （维度定义 + constraints，引擎消费）
            └─→ test_design.md     （人可读设计文档）
            │
-Step 3  dimensions-checker 子 agent 交叉验证
+Step 3  test-design-checker 子 agent 交叉验证
            └─→ verification_report.json
            │    fail → 回 Step 2 修正，最多 3 轮
            │
 Step 4  run.py 调用 enumerator（消费 dimensions + constraints）
            └─→ params.json        （过滤后的参数组合列表）
            │
-Step 5  params-checker 子 agent 审查 params.json
+Step 5  result-checker 子 agent 审查 params.json
            └─→ review_report.json
            │    fail → 检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正
            │
@@ -44,18 +44,18 @@ Step 6  主 Claude 生成 pytest
 - `dimensions.json` — 维度定义 + constraints（引擎消费）
 - `test_design.md` — 人可读的测试设计文档
 
-参考提示词：`references/prompts/source-analyzer.md`
+参考提示词：`references/prompts/code-analyzer.md`
 
 ## Step 3: 交叉验证
 
-派独立的 dimensions-checker 子 agent，对照源码验证 dimensions.json 和 test_design.md 的正确性。
+派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json 和 test_design.md 的正确性。
 
 **输入**：dimensions.json + test_design.md + 源码路径
 **输出**：`verification_report.json`（status: pass/fail）
 
 status 为 fail 时回 Step 2 修正，最多 3 轮。
 
-参考提示词：`references/prompts/dimensions-checker.md`
+参考提示词：`references/prompts/test-design-checker.md`
 
 ## Step 4: 参数枚举
 
@@ -74,12 +74,12 @@ python scripts/run.py \
 
 ## Step 5: 组合审查
 
-派独立的 params-checker 子 agent，审查 params.json 中的参数组合是否合法、完整。
+派独立的 result-checker 子 agent，审查 params.json 中的参数组合是否合法、完整。
 
 **输入**：params.json + dimensions.json + 源码路径
 **输出**：`review_report.json`
 
-参考提示词：`references/prompts/params-checker.md`
+参考提示词：`references/prompts/result-checker.md`
 
 ## Step 6: Pytest 生成
 

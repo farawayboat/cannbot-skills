@@ -24,17 +24,17 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 
 输出：`dimensions.json`（含 constraints）+ `test_design.md`
 
-参考提示词：`references/prompts/source-analyzer.md`
+参考提示词：`references/prompts/code-analyzer.md`
 
 ---
 
 ## Step 3：交叉验证
 
-派独立的 dimensions-checker 子 agent，对照源码验证 dimensions.json。
+派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json。
 
 fail 时回 Step 2 修正，最多 3 轮。
 
-参考提示词：`references/prompts/dimensions-checker.md`
+参考提示词：`references/prompts/test-design-checker.md`
 
 ---
 
@@ -53,11 +53,11 @@ python scripts/run.py \
 
 ## Step 5：审查参数组合
 
-派独立的 params-checker 子 agent，审查 params.json 是否合法、完整。
+派独立的 result-checker 子 agent，审查 params.json 是否合法、完整。
 
 fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
-参考提示词：`references/prompts/params-checker.md`
+参考提示词：`references/prompts/result-checker.md`
 
 ---
 
@@ -105,9 +105,9 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 | 文件 | 用途 |
 |------|------|
 | `references/workflow.md` | 6 步流程说明 |
-| `references/prompts/source-analyzer.md` | Step 2 分析提示词 |
-| `references/prompts/dimensions-checker.md` | Step 3 验证提示词 |
-| `references/prompts/params-checker.md` | Step 5 审查提示词 |
+| `references/prompts/code-analyzer.md` | Step 2 分析提示词 |
+| `references/prompts/test-design-checker.md` | Step 3 验证提示词 |
+| `references/prompts/result-checker.md` | Step 5 审查提示词 |
 | `references/prompts/pytest-generator.md` | Step 6 pytest 生成提示词 |
 | `scripts/run.py` | Step 4 CLI 入口 |
 | `scripts/engine/enumerator.py` | 参数枚举器 |
