@@ -56,9 +56,13 @@ ELSE:
 
 ## Step 2：并行分析源码
 
-派多个子 agent 并行分析算子源码（tiling 代码、kernel 代码、torch 接口等），先提取源码事实，再归纳测试维度。
+**执行方式**：派 2-3 个子 agent 并行（用 Agent tool），每个 agent 读一类源码文件，返回结构化分析结果。主 Claude 合并结果生成最终产物。
 
-输出：`dimensions.json`（含 constraints）+ `test_design.md`
+- Agent A：读 tiling 代码 → 阈值、分支、key 编码
+- Agent B：读 kernel 代码 → 内部分支、dtype 处理
+- Agent C：读 torch 接口或 _def → dtype 组合、属性、shape
+
+**主 Claude 合并后输出**：`dimensions.json`（含 constraints）+ `test_design.md`
 
 参考提示词：`references/prompts/code-analyzer.md`
 
@@ -66,9 +70,9 @@ ELSE:
 
 ## Step 3：交叉验证
 
-派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json。
+**执行方式**：派 1 个独立子 agent（不复用 Step 2 的 agent，确保独立视角）。将 dimensions.json + test_design.md + 源码路径传给子 agent。
 
-fail 时回 Step 2 修正，最多 3 轮。
+子 agent 输出 `verification_report.json`。fail 时回 Step 2 修正，最多 3 轮。
 
 参考提示词：`references/prompts/test-design-checker.md`
 
@@ -76,7 +80,7 @@ fail 时回 Step 2 修正，最多 3 轮。
 
 ## Step 4：枚举参数组合
 
-引擎读取 dimensions + constraints，展开后自动过滤不合法组合。
+**执行方式**：主 Claude 直接调用 Bash 运行脚本。
 
 ```bash
 python scripts/run.py \
@@ -89,9 +93,9 @@ python scripts/run.py \
 
 ## Step 5：审查参数组合
 
-派独立的 result-checker 子 agent，审查 params.json 是否合法、完整。
+**执行方式**：派 1 个独立子 agent。将 params.json + dimensions.json + 源码路径传给子 agent。
 
-fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
+子 agent 输出 `review_report.json`。fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 参考提示词：`references/prompts/result-checker.md`
 
@@ -99,7 +103,9 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 ## Step 6：生成 pytest
 
-读取 params.json（已经过 constraints 过滤 + reviewer 审查）+ reference + 接口信息，生成 `test_{op_name}.py`。
+**执行方式**：主 Claude 直接执行（需要完整上下文来写代码，不适合子 agent）。
+
+读取 params.json + reference + 接口信息，生成 `test_{op_name}.py`。生成后验证：先 `py_compile` 再 `pytest --collect-only`。
 
 参考提示词：`references/prompts/pytest-generator.md`
 
