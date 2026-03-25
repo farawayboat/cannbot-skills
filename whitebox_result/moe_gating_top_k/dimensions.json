@@ -36,7 +36,7 @@
           "thresholds": [
             {"value": 32, "type": "alignment", "source": "ONE_REPEAT_SORT_NUM=32, expertCount % 32 决定是否需要 mask 填充 (arch35/common.h:23, _regbase.h:180-189)"}
           ],
-          "min": 2, "max": 2048, "random_count": 2,
+          "min": 1, "max": 2048, "random_count": 2,
           "axis_role": "instruction_align"
         },
         "k": {
@@ -79,8 +79,8 @@
           "axis_role": "core_split"
         },
         "expertCount": [64, 128, 256],
-        "group_count": [2, 4, 8],
-        "k_group": [1, 2, 4],
+        "group_count": [2, 4, 8, 16],
+        "k_group": [1, 2, 4, 8],
         "k": [1, 2, 4, 8, 16, 32]
       }
     },
@@ -151,8 +151,8 @@
           "axis_role": "core_split"
         },
         "expertCount": [64, 128, 256],
-        "group_count": [2, 4, 8],
-        "k_group": [1, 2, 4],
+        "group_count": [2, 4, 8, 16],
+        "k_group": [1, 2, 4, 8],
         "k": [1, 2, 4, 8, 16, 32]
       }
     }

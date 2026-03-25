@@ -233,6 +233,22 @@
 | 核数 | 64 AIV | 分核边界 |
 | UB 大小 | 240 KB | 每行独立处理, expertCount<=2048 确保 fit |
 
-## 8. 验证结论（Step 3 后填写）
+## 8. 验证结论
 
-（待 Step 3 完成后更新）
+| 检查项 | 状态 | 处理决定 |
+|--------|------|---------|
+| thresholds_traceable | pass | 无需处理 |
+| groups_coverage | warn | 已修正：group_max_sort32 和 group_sum 增加 group_count=16, k_group=8 覆盖 vmsCount>0 |
+| dimension_values_complete | warn | 已修正：fast_path expertCount min 改为 1 |
+| constraints_correct | pass | 无需处理 |
+| numeric_ranges_match | warn | 已修正：expertCount min=1；rows max=256 为合理人为限制，low_configs 已覆盖大 rows |
+| platform_consistency | pass | 无需处理 |
+| low_configs_present | pass | 无需处理 |
+| kernel_coverage | warn | 已修正：rows 阈值 branch_split@64 引擎展开包含 64（无尾核）；增加 k_group>4 覆盖归并排序 |
+
+**需要修正的 warn/fail**：
+- group_max_sort32 和 group_sum 的 group_count 增加 16，k_group 增加 8，覆盖 vmsCount>0 归并排序路径
+- fast_path expertCount min 从 2 改为 1
+
+**接受的 warn（不修正）**：
+- rows max=256 为人为限制（原因：medium 档位不需要超大 rows，low_configs 中已包含 rows=2048/4096）

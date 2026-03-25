@@ -9,11 +9,13 @@ Step 2  子 agent 并行分析源码（A: tiling, B: kernel, C: 接口, D: 网�
            ├─→ dimensions.json    （维度定义 + constraints + low_configs）
            └─→ test_design.md     （人可读设计文档）
            │
+        ──── 如有未确认项，向用户提问（一次性问完）────
+           │
 Step 3  test-design-checker 子 agent 交叉验证
            └─→ verification_report.json
            │    fail → 回 Step 2 修正，最多 3 轮
            │
-        ──── 用户确认 test_design.md（groups + 未确认项 + 验证结论）────
+        ──── 向用户展示 test_design.md 摘要，确认后继续 ────
            │
 Step 4  run.py 调用 enumerator（消费 dimensions + constraints + low_configs）
            └─→ params.json

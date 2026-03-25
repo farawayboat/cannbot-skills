@@ -85,6 +85,21 @@ ELSE:
 
 **主 Claude 合并后输出**：`dimensions.json`（含 constraints + low_configs）+ `test_design.md`
 
+**如果分析中有未确认项，在这一步向用户提问**（准备好所有问题一次性问完）：
+
+> "源码分析完成，生成了 {N} 个测试 group，预估 ~{M} 组参数。
+>
+> 以下 {K} 个问题需要您确认：
+> 1. {问题1}——建议：{忽略/需要补充}
+> 2. {问题2}——建议：{忽略/需要补充}
+>
+> 请逐条回复，或回复"全部忽略"继续。"
+
+用户回复后：
+- 如果用户补充了信息 → 调整 dimensions.json 和 test_design.md
+- 如果用户同意忽略 → 在 test_design.md 未确认项中标注"用户确认忽略"
+- 然后进入 Step 3
+
 参考提示词：`references/prompts/code-analyzer.md`
 
 ---
@@ -100,25 +115,9 @@ ELSE:
 2. **warn 项**：逐条判断是否需要修正，将结论写入 test_design.md 的"验证结论"节
 3. **pass 项**：无需处理
 
+验证通过后，向用户展示 test_design.md 摘要（groups + 验证状态），确认后进入 Step 4。
+
 参考提示词：`references/prompts/test-design-checker.md`
-
----
-
-## Step 2+3 完成后：用户确认
-
-将验证结论更新到 test_design.md 后，**停下来展示 test_design.md 给用户确认**：
-
-- 第 4 节（测试关注点）的 group 摘要和 shape 范围
-- 第 5 节（未确认项）——逐条询问用户是否同意忽略，或提供补充信息
-- 第 7 节（验证结论）——哪些 warn 已修正，哪些接受
-
-> "源码分析和交叉验证已完成，请检视 test_design.md：
-> - {N} 个 group，预估 ~{M} 组参数
-> - {K} 个未确认项需要您决定
-> - 验证状态：{status}
-> 确认后继续 Step 4。"
-
-**用户确认后才能进入 Step 4。** 如果用户对未确认项有意见或要调整 group，按用户意见修改 dimensions.json 后重新展示。
 
 ---
 
