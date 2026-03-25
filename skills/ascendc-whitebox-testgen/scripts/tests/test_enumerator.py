@@ -460,3 +460,84 @@ class TestLowConfigs:
         }
         params = enumerate_params(spec)
         assert params[0].get("note") == "LLaMA-7B"
+
+
+class TestFormulaConstraint:
+    """Tests for formula-based constraint filtering."""
+
+    def test_simple_inequality(self):
+        spec = {
+            "dimensions": {"k": [1, 2, 4, 8, 16], "expertCount": [8, 16]},
+            "constraints": [{"formula": "k <= expertCount"}],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            assert p["k"] <= p["expertCount"], f"violated: {p}"
+
+    def test_multi_variable_formula(self):
+        spec = {
+            "dimensions": {
+                "k": [1, 2, 4, 8],
+                "k_group": [1, 2],
+                "expertCount": [16],
+                "group_count": [4],
+            },
+            "constraints": [
+                {"formula": "k <= k_group * (expertCount / group_count)"},
+                {"formula": "k_group < group_count"},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            pge = p["expertCount"] / p["group_count"]  # 4
+            assert p["k"] <= p["k_group"] * pge, f"k constraint violated: {p}"
+            assert p["k_group"] < p["group_count"], f"kg constraint violated: {p}"
+
+    def test_modulo_formula(self):
+        spec = {
+            "dimensions": {"expertCount": [64, 128, 256], "group_count": [3, 4, 8]},
+            "constraints": [{"formula": "expertCount % group_count == 0"}],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            assert p["expertCount"] % p["group_count"] == 0, f"mod violated: {p}"
+        # 64%3!=0, 128%3!=0, 256%3!=0 should all be filtered
+        assert not any(p["group_count"] == 3 for p in params)
+
+    def test_formula_skips_missing_vars(self):
+        """If a variable in the formula is not in the case, skip (don't filter)."""
+        spec = {
+            "dimensions": {"a": [1, 2]},
+            "constraints": [{"formula": "a <= b"}],  # b not in dimensions
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        assert len(params) == 2  # not filtered because b is missing
+
+    def test_formula_with_if_then_combined(self):
+        spec = {
+            "dimensions": {"k": [1, 2, 4], "expertCount": [4], "dst_type": [2, 40]},
+            "constraints": [
+                {"formula": "k <= expertCount"},
+                {"if": {"dst_type": [2]}, "then": {"k": [1, 2]}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            assert p["k"] <= p["expertCount"]
+            if p["dst_type"] == 2:
+                assert p["k"] in [1, 2]
+
+    def test_division_by_zero_safe(self):
+        spec = {
+            "dimensions": {"a": [10], "b": [0, 1]},
+            "constraints": [{"formula": "a / b > 5"}],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        # b=0 should not crash, just skip that constraint
+        assert len(params) >= 1

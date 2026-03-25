@@ -227,6 +227,35 @@ def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
 # Constraint filtering
 # ---------------------------------------------------------------------------
 
+def _eval_formula(formula: str, case: dict) -> bool:
+    """Evaluate a formula constraint against a case dict.
+
+    Supports arithmetic (+, -, *, /, //, %), comparisons (<=, >=, <, >, ==, !=),
+    and logical (and, or, not). Variable names are looked up in the case dict.
+    Returns True if the formula holds, False if it doesn't.
+    Skips (returns True) if any referenced variable is missing from the case.
+    """
+    # Build a safe namespace from case values (only numeric)
+    ns = {}
+    for k, v in case.items():
+        if k.startswith("_"):
+            continue
+        if isinstance(v, (int, float)):
+            ns[k] = v
+    # Check if all variables in formula are available
+    import re
+    var_names = set(re.findall(r'\b([a-zA-Z_]\w*)\b', formula))
+    keywords = {'and', 'or', 'not', 'True', 'False', 'in'}
+    needed = var_names - keywords - set(dir(__builtins__) if isinstance(__builtins__, dict) else dir(__builtins__))
+    for name in needed:
+        if name not in ns:
+            return True  # skip if variable not in case
+    try:
+        return bool(eval(formula, {"__builtins__": {}}, ns))
+    except (ZeroDivisionError, TypeError, NameError):
+        return True  # skip on eval errors
+
+
 def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
     """Filter cases by constraint rules.
 
@@ -234,11 +263,13 @@ def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
 
         {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}}
         {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+        {"formula": "k <= k_group * (expertCount / group_count)"}
 
     An ``if/then`` constraint means: when *all* ``if`` conditions match,
     *at least one* ``then`` condition must also match.  A ``requires``
     constraint means: when any key in the dict is present in the case,
-    all values must match exactly.
+    all values must match exactly.  A ``formula`` constraint is a Python
+    expression evaluated against the case's numeric fields.
     """
     if not constraints:
         return cases
@@ -261,14 +292,17 @@ def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
             if not isinstance(c, dict):
                 continue  # skip text constraints
 
-            if "if" in c and "then" in c:
+            if "formula" in c:
+                if not _eval_formula(c["formula"], case):
+                    return False
+
+            elif "if" in c and "then" in c:
                 if _matches_condition(case, c["if"]):
                     if not _matches_condition(case, c["then"]):
                         return False
 
             elif "requires" in c:
                 req = c["requires"]
-                # Check if any key in requires is present in case
                 relevant = any(k in case for k in req)
                 if relevant and not _matches_condition(case, req):
                     return False
