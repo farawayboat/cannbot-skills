@@ -429,3 +429,34 @@ class TestLowConfigs:
         params = enumerate_params(spec)
         assert len(params) == 5  # 4 cartesian + 1 low_config
         assert any(p.get("a") == 99 for p in params)
+
+    def test_low_configs_dedup_with_medium(self):
+        """If a low_config matches a pairwise combo, should not duplicate."""
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [{"a": 1, "b": 3}],
+                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                }
+            ],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        # {a:1, b:3} exists in pairwise already, should not appear twice
+        matches = [p for p in params if p.get("a") == 1 and p.get("b") == 3]
+        assert len(matches) == 1
+
+    def test_low_configs_note_field_preserved(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [{"x_last": 8192, "note": "LLaMA-7B"}],
+                    "dimensions": {"x_last": [100]},
+                }
+            ],
+            "coverage": "low",
+        }
+        params = enumerate_params(spec)
+        assert params[0].get("note") == "LLaMA-7B"

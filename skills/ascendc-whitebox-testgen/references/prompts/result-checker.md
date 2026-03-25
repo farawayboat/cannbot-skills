@@ -38,7 +38,11 @@
 - 是否有某个 group 的组合数异常偏多或偏少
 - 随机值是否在合法范围内
 
-### 4. 源码交叉验证（source_cross_check）
+### 4. 常见网络 shape 包含（low_configs_included）
+- dimensions.json 中每个 group 的 low_configs 是否都出现在 params.json 中
+- 对照 dimensions.json 的 low_configs 和 params.json，确认没有遗漏
+
+### 5. 源码交叉验证（source_cross_check）
 - 抽查几组参数，对照源码确认这些组合确实会走到不同的执行路径
 - 确认没有产出源码中明确禁止的参数值
 

@@ -27,7 +27,7 @@
 ## Gate Function
 
 ```
-7 项检查必须全部通过才能整体 pass。
+8 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -66,7 +66,12 @@
 - dtype 组合是否属于该平台的 binary 注册
 - 阈值常量是否为目标平台的值
 
-### 7. Kernel 覆盖（kernel_coverage）
+### 7. 常见网络 shape（low_configs_present）
+- 每个 group 是否包含 `low_configs` 字段
+- low_configs 中的 shape 是否与该 group 的路由条件一致（如 fullload group 的 x_last 不应超过 10240）
+- low_configs 中的 note 是否标注了网络来源（如 LLaMA-7B、Mixtral 等）
+
+### 8. Kernel 覆盖（kernel_coverage）
 - 每个 group 是否有"kernel 覆盖策略"表，说明 shape 维度如何覆盖分核/UB/指令分支
 - 分核轴是否有 `platform_cores` 值作为 `branch_split` 阈值
 - 分核轴的范围是否覆盖 < coreNum、= coreNum、> coreNum
