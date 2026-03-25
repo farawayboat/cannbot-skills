@@ -1,0 +1,55 @@
+{
+  "status": "pass_with_warnings",
+  "checks": [
+    {
+      "id": "thresholds_traceable",
+      "status": "warn",
+      "detail": "三个核心阈值在源码中可追溯：\n(1) expertCount 阈值 32：ONE_REPEAT_SORT_NUM=32 确认位于 common.h:23；CeilAlign(n,32) 位于 tiling_arch35.cpp:198。引用真实存在。\n(2) rows 阈值 64：platform_cores=64，CeilDiv(rows, numBlocks) 位于 tiling_arch35.cpp:445。引用真实存在。\n(3) k 阈值 64：VL_FLOAT_SIZE = VECTOR_REG_WIDTH / sizeof(float) 位于 regbase.h:32；分支判断 k_ <= VL_FLOAT_SIZE 位于 regbase.h:425 和 433。WARNING：VL_FLOAT_SIZE 的实际数值依赖编译期常量 VECTOR_REG_WIDTH，源码中未显式写死为 64。test_design.md 的"未确认项 #1"已标注此问题，按 256B/4B=64 估算，但未经编译验证。\n(4) kGroup 阈值 4：MRGSORT_SIZE=4 位于 tiling_arch35.cpp:52，vmsCount 计算逻辑位于 tiling_arch35.cpp:457-464。引用真实存在。\n\n问题：kGroup 的 threshold type 被标注为 'alignment'，但源码中 kGroup 与 MRGSORT_SIZE 的关系是分支（vmsCount 决定归并轮数），应为 'branch_split' 类型，不是对齐类型。"
+    },
+    {
+      "id": "groups_coverage",
+      "status": "pass",
+      "detail": "arch35 路径（key=10000，MoeGatingTopKRegbase）中的主要分支均被覆盖：\n(1) without_group：对应 regbase.h:1098 中 kGroup_==groupCount_ 或 groupCount_==expertCount_ 时走 TopKCompute 简化路径。\n(2) with_group：对应 regbase.h:1114 的完整 SortInGroup + SelectTopKGroupIndex + FinalSortByKGroup + FinalSortAfterKGroup + SelectTopKExpertScore 路径。\n(3) expert_alignment_boundary：对应 regbase.h:180-188 的 -inf padding 逻辑和 regbase.h:846-849、876-879 的 expert_idx 修正逻辑。\n\n注：moe_gating_top_k_tiling.cpp:500-518 中存在 TILING_KEY_EXPERTNUM_GROUPNUM_ALIGN_HIGH_PERF（key=0）和 TILING_KEY_WITHOUT_GROUP（key=1）、TILING_KEY_GENERALIZED（key=2）等路径，但这些均属于 MoeGatingTopKTilingBase（注册优先级 2000），ascend950 实际走 MoeGatingTopKTilingRegbase（注册优先级 1000，key=10000）。dimensions.json 针对 arch35 平台，分组覆盖正确。"
+    },
+    {
+      "id": "dimension_values_complete",
+      "status": "pass",
+      "detail": "各维度枚举值与源码一致：\n(1) x_dtype: [float16, float32, bfloat16] — def.cpp 中 DT_FLOAT16/DT_FLOAT/DT_BF16 三选一，完整。\n(2) normType: [0, 1] — tiling_arch35.cpp:232-235 确认仅支持 NORM_TYPE_SOFTMAX=0 和 NORM_TYPE_SIGMOID=1。\n(3) groupSelectMode: [0, 1] — tiling_arch35.cpp:216-219 确认仅支持 GROUP_SELECT_MODE_MAX=0 和 GROUP_SELECT_MODE_SUM=1。\n(4) groupCount: [2, 4, 8, 16] — 源码无固定枚举，仅要求 groupCount>0 且 expertCount%groupCount==0。取离散代表值合理。\n(5) addBias / outFlag: 布尔值，无遗漏。\n(6) renorm: 未出现在 dimensions 中（arch35 强制 =0），符合 tiling_arch35.cpp:228-230 的限制。"
+    },
+    {
+      "id": "constraints_correct",
+      "status": "warn",
+      "detail": "主要约束与源码一致，但存在以下问题：\n\n(1) without_group 组缺少 renorm 维度声明：arch35 在 tiling_arch35.cpp:228-230 强制 renorm=0（RENORM_NO），但 dimensions.json 的 without_group 和 with_group 组均未将 renorm 列为维度或显式固定约束。虽然 test_design.md 标注了此限制，但 dimensions.json 中无对应字段。建议在 group 顶层加 renorm=0 固定约束。\n\n(2) expert_alignment_boundary 组的 low_config[1] 包含 groupCount=8 和 kGroup=3，但该组的 dimensions 表中未声明 groupCount 和 kGroup 维度。这意味着该 low_config 实际走 with_group 路径，但 group 的 dimensions 仅声明了 without_group 相关维度（无 groupCount/kGroup），存在不一致。\n\n(3) with_group 约束列表同时包含 'kGroup < groupCount' 和 'kGroup <= groupCount'，前者是 with_group 路由条件（严格小于），后者是基础合法性约束（允许等于时会被归一化）。两条并存易混淆，但不影响正确性。\n\n(4) 所有约束均有源码依据：expertCount%groupCount==0 来自 tiling_arch35.cpp:178-180；k<=expertCount 来自 tiling_arch35.cpp:164-167；k<=kGroup*(expertCount/groupCount) 来自 tiling_arch35.cpp:207-211；groupCount*CeilAlign(expertCount/groupCount,32)<=2048 来自 tiling_arch35.cpp:202-205。"
+    },
+    {
+      "id": "numeric_ranges_match",
+      "status": "warn",
+      "detail": "阈值与对齐约束总体正确，但范围边界存在以下问题：\n\n(1) without_group 的 expertCount min=8：源码未规定最小值 8，仅要求 k<=expertCount>0。min=8 是合理的代表值（实际最小为 1，但 k>=1，所以 expertCount>=1 即可），不是源码约束。\n\n(2) with_group 的 expertCount min=32：源码中仅要求 expertCount>0 且 expertCount%groupCount==0。当 groupCount=2 时，expertCount=2 是合法的（perGroupExpert=1，CeilAlign(1,32)=32，2*32=64<=2048）。min=32 过于保守，源码实际上允许更小值（如 expertCount=2 with groupCount=2）。但作为测试边界取 32 是合理的工程选择。\n\n(3) k 的 max=256：源码仅约束 k<=expertCount<=2048，k 理论最大值可达 2048。max=256 是人为截断，未覆盖大 k（如 k=512, k=1024）场景。这意味着 largeK 路径（k>64）的大值测试不充分。\n\n(4) expertCount alignment=1（非 32）：dimensions.json 中 expertCount 的 alignment 字段设为 1（即不限制对齐），正确——源码仅对 perGroupExpertCountAlign 取 32 对齐，expertCount 本身可以是任意正整数（不整除 32 时会 padding）。"
+    },
+    {
+      "id": "platform_consistency",
+      "status": "pass",
+      "detail": "dimensions.json 顶层声明 platform='ascend950'，platform_cores=64，platform_ub_kb=240。\n\n源码验证：\n(1) def.cpp:66 明确为 ascend950 注册 regbaseCfg（arch35 路径）。\n(2) tiling_arch35.cpp:379 通过 ascendcPlatform.GetCoreNumAiv() 获取核数，ascend950 平台为 64。\n(3) tiling_arch35.cpp:382 通过 GetCoreMemSize(UB) 获取 UB 大小，ascend950 为 240KB。\n(4) 所有维度值和阈值均来自 arch35 路径源码，与平台声明一致。"
+    },
+    {
+      "id": "low_configs_present",
+      "status": "warn",
+      "detail": "三个 group 均包含 low_configs，数量满足（5+3+2=10 条）。内容合理性验证：\n\n(1) without_group 的 5 条 low_configs 均满足 groupCount=1（隐式）约束，k<=expertCount，expertCount<=2048，normType=0，renorm=0。\n\n(2) with_group 的 3 条 low_configs：\n  - config[0]: expertCount=160, groupCount=8 → 160%8=0，perGroupExpert=20，20*8=160 → CeilAlign(20,32)=32，8*32=256<=2048。kGroup=3<groupCount=8。满足约束。\n  - config[1]: expertCount=256, groupCount=8 → kGroup=4，k=8<=4*(256/8)=128。normType=1(sigmoid)。满足约束。\n  - config[2] 注明'假设型'：expertCount=128, groupCount=4 → kGroup=2<4，groupSelectMode=1(SUM), perGroupExpert=32>=2。k=4<=2*32=64。满足约束。\n\n(3) expert_alignment_boundary 的 low_config[1] 包含 groupCount=8 和 kGroup=3，但该 group 的 dimensions 表不含这两个维度，说明 low_config 实际走 with_group 路径，与 group 描述的"all paths"意图有出入，但不构成错误。\n\n问题：with_group 中 low_config 缺乏 kGroup>4（多轮归并）路径的真实网络覆盖，现有配置 kGroup 最大为 4（单轮归并边界）。"
+    },
+    {
+      "id": "kernel_coverage",
+      "status": "warn",
+      "detail": "test_design.md 中各 group 均有 kernel 覆盖策略表，核心分支覆盖情况：\n\n(1) rows 分核轴：覆盖 rows<64（未开满核）、rows>64 且 rows%64!=0（有尾核）、rows%64==0（无尾核）三种情况。与源码 tiling_arch35.cpp:443-465 一致。\n\n(2) k 的 smallK/largeK 分支：覆盖 k<=VL_FLOAT_SIZE 和 k>VL_FLOAT_SIZE 两条路径。与 regbase.h:425,433 一致。\n\n(3) expertCount 对齐边界：%32==0 和 %32!=0 均有覆盖，与 regbase.h:180-188 的 mask+Duplicate -inf 逻辑对应。\n\n问题一：kGroup 的 threshold type 标注为 'alignment'（dimensions.json with_group.kGroup），但源码中 kGroup 与 MRGSORT_SIZE=4 的关系是分支判断（kGroup>4 则启动多轮归并），应为 'branch_split'。这会误导测试用例生成器，可能不会自动在 kGroup=4 处生成边界用例。\n\n问题二：test_design.md with_group 的 kernel 覆盖表标注"groupCount Sort32 对齐 | groupCount%32==0 | groupCount | — (枚举值中无 32)"，说明 groupCount=32 的 Sort32 对齐分支（regbase.h:458 的 groupCountNumAlign 计算）在当前枚举 [2,4,8,16] 中无法触发。这是一个覆盖盲点。\n\n问题三：expert_alignment_boundary group 的 dimensions 不含 groupCount 和 kGroup，但 low_configs 中有 groupCount=8 的用例，导致测试矩阵与 low_configs 不对齐。"
+    }
+  ],
+  "issues": [
+    "[warn][thresholds_traceable] kGroup threshold type 标注为 'alignment' 不准确，源码（tiling_arch35.cpp:457-464）中 kGroup 与 MRGSORT_SIZE=4 的关系是分支判断（决定归并轮数 vmsCount），应为 'branch_split'。",
+    "[warn][thresholds_traceable] k 阈值 VL_FLOAT_SIZE=64 依赖编译期常量 VECTOR_REG_WIDTH，源码中未显式写死。test_design.md 未确认项 #1 已标注，但 dimensions.json 未作任何说明。建议在 source 字段补充"需编译验证"说明。",
+    "[warn][constraints_correct] dimensions.json 三个 group 均未将 renorm=0 作为显式固定约束字段声明，仅在 based_on 中文字说明。arch35 路径（tiling_arch35.cpp:228-230）强制 renorm=0，建议在各 group constraints 中增加 renorm=0 的明确声明。",
+    "[warn][constraints_correct] expert_alignment_boundary 的 low_config[1]（DeepSeek-V2, groupCount=8, kGroup=3）实际走 with_group 路径，但该 group 的 dimensions 表不含 groupCount/kGroup，导致 low_config 与 dimensions 不对齐。",
+    "[warn][numeric_ranges_match] k 的 max=256 是人为截断，源码允许 k 最大到 expertCount（<=2048）。当 k>256 时 largeK 路径缺乏覆盖，尤其是 k=512/1024 等大 k 场景。",
+    "[warn][numeric_ranges_match] with_group 的 expertCount min=32 比源码约束（expertCount>=groupCount）更保守，当 groupCount=2 时 expertCount=2 理论合法，但未影响现有测试的有效性。",
+    "[warn][kernel_coverage] with_group 的 groupCount 枚举 [2,4,8,16] 中不含 32，导致 groupCount%32==0 的 Sort32 对齐路径（regbase.h SelectTopKGroupIndex 的 groupCountNumAlign 计算）无法覆盖。",
+    "[warn][kernel_coverage] expert_alignment_boundary group 的 dimensions 表不含 groupCount/kGroup 维度，导致分组路径的 -inf padding 和 idx 修正逻辑（regbase.h:846-849）在该 group 的随机组合中无法系统覆盖（仅靠 low_config 覆盖）。"
+  ]
+}

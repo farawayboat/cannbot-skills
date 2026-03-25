@@ -65,16 +65,28 @@ def expand_dimension(dim_def: Any, seed: int = 42) -> list:
             unique.append(v)
     values = unique
 
-    # Add random interior values
+    # Add random interior values (without materializing full range)
     if random_count > 0:
         rng = random.Random(seed)
-        candidates = list(range(lo, hi + 1))
-        if align:
-            candidates = [c for c in candidates if c % align == 0]
-        candidates = [c for c in candidates if c not in seen]
-        count = min(random_count, len(candidates))
-        randoms = rng.sample(candidates, count)
-        values.extend(sorted(randoms))
+        generated = set()
+        attempts = 0
+        max_attempts = random_count * 20
+        while len(generated) < random_count and attempts < max_attempts:
+            if align:
+                # Generate aligned random value directly
+                lo_aligned = lo + (align - lo % align) % align
+                hi_aligned = hi - hi % align
+                if lo_aligned <= hi_aligned:
+                    k = rng.randint(lo_aligned // align, hi_aligned // align)
+                    v = k * align
+                else:
+                    break
+            else:
+                v = rng.randint(lo, hi)
+            if v not in seen and v not in generated:
+                generated.add(v)
+            attempts += 1
+        values.extend(sorted(generated))
 
     return values
 
@@ -212,13 +224,104 @@ def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Constraint filtering
+# ---------------------------------------------------------------------------
+
+def _eval_formula(formula: str, case: dict) -> bool:
+    """Evaluate a formula constraint against a case dict.
+
+    Supports arithmetic (+, -, *, /, //, %), comparisons (<=, >=, <, >, ==, !=),
+    and logical (and, or, not). Variable names are looked up in the case dict.
+    Returns True if the formula holds, False if it doesn't.
+    Skips (returns True) if any referenced variable is missing from the case.
+    """
+    # Build a safe namespace from case values (only numeric)
+    ns = {}
+    for k, v in case.items():
+        if k.startswith("_"):
+            continue
+        if isinstance(v, (int, float)):
+            ns[k] = v
+    # Check if all variables in formula are available
+    import re
+    var_names = set(re.findall(r'\b([a-zA-Z_]\w*)\b', formula))
+    keywords = {'and', 'or', 'not', 'True', 'False', 'in'}
+    needed = var_names - keywords - set(dir(__builtins__) if isinstance(__builtins__, dict) else dir(__builtins__))
+    for name in needed:
+        if name not in ns:
+            return True  # skip if variable not in case
+    try:
+        return bool(eval(formula, {"__builtins__": {}}, ns))
+    except (ZeroDivisionError, TypeError, NameError):
+        return True  # skip on eval errors
+
+
+def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
+    """Filter cases by constraint rules.
+
+    Supported constraint formats::
+
+        {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+        {"formula": "k <= k_group * (expertCount / group_count)"}
+
+    An ``if/then`` constraint means: when *all* ``if`` conditions match,
+    *at least one* ``then`` condition must also match.  A ``requires``
+    constraint means: when any key in the dict is present in the case,
+    all values must match exactly.  A ``formula`` constraint is a Python
+    expression evaluated against the case's numeric fields.
+    """
+    if not constraints:
+        return cases
+
+    def _matches_condition(case: dict, cond: dict) -> bool:
+        for key, expected in cond.items():
+            val = case.get(key)
+            if val is None:
+                continue
+            if isinstance(expected, list):
+                if val not in expected:
+                    return False
+            else:
+                if val != expected:
+                    return False
+        return True
+
+    def _passes(case: dict) -> bool:
+        for c in constraints:
+            if not isinstance(c, dict):
+                continue  # skip text constraints
+
+            if "formula" in c:
+                if not _eval_formula(c["formula"], case):
+                    return False
+
+            elif "if" in c and "then" in c:
+                if _matches_condition(case, c["if"]):
+                    if not _matches_condition(case, c["then"]):
+                        return False
+
+            elif "requires" in c:
+                req = c["requires"]
+                relevant = any(k in case for k in req)
+                if relevant and not _matches_condition(case, req):
+                    return False
+
+        return True
+
+    return [c for c in cases if _passes(c)]
+
+
+# ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
 def _expand_and_combine(
-    dims: dict, cov: str, seed: int, group_id: str | None = None,
+    dims: dict, cov: str, seed: int,
+    group_id: str | None = None,
+    constraints: list | None = None,
 ) -> list[dict]:
-    """Expand dimensions and combine into parameter dicts."""
+    """Expand dimensions, combine into parameter dicts, apply constraints."""
     dim_names: list[str] = list(dims.keys())
     dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
 
@@ -234,6 +337,11 @@ def _expand_and_combine(
     if group_id is not None:
         for c in cases:
             c["_group"] = group_id
+
+    # Apply constraint filtering
+    if constraints:
+        cases = _apply_constraints(cases, constraints)
+
     return cases
 
 
@@ -250,15 +358,24 @@ def enumerate_params(
 
         {"dimensions": {"name": values_or_def, ...}, "coverage": "medium"}
 
-    **Grouped** (per-code-path dimension sets)::
+    **Grouped** (per-group dimension sets, each group is a test focus area)::
 
         {"groups": [
-            {"id": "path_a", "dimensions": {...}},
-            {"id": "path_b", "dimensions": {...}},
+            {"id": "group_a", "dimensions": {...}, "constraints": [...]},
+            {"id": "group_b", "dimensions": {...}},
         ], "coverage": "medium"}
 
-    Each group is expanded independently, then results are merged.
+    Each group is expanded independently, constraints are applied per-group,
+    then results are merged.
     A ``_group`` field is added to each result dict to identify its source group.
+
+    Constraint formats supported in the ``constraints`` list::
+
+        {"if": {"dst_type": [2, 35]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+
+    Text-only constraints (plain strings) are preserved for documentation
+    but skipped during filtering.
     """
     cov = coverage or spec.get("coverage", "low")
 
@@ -267,18 +384,45 @@ def enumerate_params(
         all_cases: list[dict] = []
         for group in spec["groups"]:
             gid = group.get("id", f"group_{len(all_cases)}")
-            dims = group.get("dimensions", {})
-            if not dims:
+            network_configs = group.get("low_configs", [])
+
+            # low coverage: only network common shapes
+            if cov == "low" and network_configs:
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    all_cases.append(case)
                 continue
-            cases = _expand_and_combine(dims, cov, seed, group_id=gid)
+
+            # medium/high: combinatorial expansion + network common shapes
+            dims = group.get("dimensions", {})
+            constraints = group.get("constraints", [])
+            if not dims and not network_configs:
+                continue
+            cases = []
+            if dims:
+                cases = _expand_and_combine(dims, cov, seed, group_id=gid,
+                                             constraints=constraints)
+            # Append network configs (dedup by content)
+            if network_configs:
+                existing = {json.dumps(c, sort_keys=True, default=str) for c in cases}
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    key = json.dumps(case, sort_keys=True, default=str)
+                    if key not in existing:
+                        cases.append(case)
+                        existing.add(key)
+
             all_cases.extend(cases)
         return all_cases
 
     # Flat format (backward compatible)
     dims = spec.get("dimensions", {})
+    constraints = spec.get("constraints", [])
     if not dims:
         return []
-    return _expand_and_combine(dims, cov, seed)
+    return _expand_and_combine(dims, cov, seed, constraints=constraints)
 
 
 def enumerate_params_from_file(

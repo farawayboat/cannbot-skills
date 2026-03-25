@@ -1,0 +1,150 @@
+{
+  "status": "fail",
+  "reviewed_at": "2026-03-25",
+  "platform": "ascend950 (arch35, key=10000)",
+  "checks": [
+    {
+      "id": "constraint_compliance",
+      "status": "fail",
+      "detail": "共发现 5 类约束违规，累计 122 条（含重叠）。\n(1) k > expertCount：51 条违规（without_group 29 条、with_group 22 条）。源码 moe_gating_top_k_tiling_arch35.cpp:165-167 明确检查 k_ > expertCount_ 时报 LOGE 并返回错误。\n(2) with_group: expertCount % groupCount != 0：30 条违规。源码 tiling_arch35.cpp:178-180 检查不整除时报 LOGE。例如 idx=63 expertCount=63, groupCount=4。\n(3) with_group: kGroup >= groupCount（违反 kGroup < groupCount）：23 条违规。当 kGroup==groupCount 时 tiling_arch35.cpp:191-194 会将 groupCount 归一化为 1 切换到 without_group 路径，但参数集仍标注 _group=with_group，路径错误；当 kGroup>groupCount 时 tiling.cpp:183-184 会直接报错。例如 idx=62 kGroup=3, groupCount=2。\n(4) with_group: k > kGroup * (expertCount/groupCount)：17 条违规（仅统计 expertCount 可整除 groupCount 的情况）。源码 tiling.cpp:218-219 检查 k_ > kGroup_ * perGroupExpertCount_ 时报 LOGE。\n(5) with_group: groupCount == expertCount：1 条违规（idx=103, expertCount=32, groupCount=32）。该情形在 tiling_arch35.cpp:191 被归一化为 without_group 路径，不属于 with_group。"
+    },
+    {
+      "id": "coverage_completeness",
+      "status": "warn",
+      "detail": "大多数维度覆盖良好，但存在以下缺失：\n(1) without_group 和 with_group 的 rows 最小值（min=1）均未出现，缺乏极端小输入覆盖。\n(2) without_group 中 expertCount 阈值上方（33=32+1）未出现；只有 33 以下的组合缺少恰好在 32 上方的情况，影响对 Sort32 对齐分支的覆盖。\n(3) with_group 中 expertCount 的阈值边界值（31=32-1 和 33=32+1）均未出现，缺少 perGroupExpertCountAlign 触发边界。\n(4) with_group 中 k 最小值（min=1）未出现，缺少 k=1 的极端 case。\n(5) expert_alignment_boundary 组所有枚举维度均完整覆盖（12 个 expertCount 值 × 5 个 rows 值 × 4 个 k 值 × 2 dtype），覆盖质量高。\n(6) low_configs 全部在 params.json 中出现（3 个 group 共 11 条 low_config 全部命中）。"
+    },
+    {
+      "id": "combination_reasonableness",
+      "status": "pass",
+      "detail": "总数量 184 与 medium 档位预期一致（medium 通常 100-300 条）。三个 group 分布均匀：without_group=62, with_group=60, expert_alignment_boundary=62。expert_alignment_boundary 专项组以枚举为主，逐值覆盖，合理。without_group 和 with_group 采用阈值周边 + 随机搭配策略，结构合理。但实际有效用例数大幅低于 184（大量 with_group 参数因约束违规实际会在 tiling 阶段 LOGE 失败）。"
+    },
+    {
+      "id": "low_configs_included",
+      "status": "pass",
+      "detail": "所有 3 个 group 的 low_configs 均完整出现在 params.json 中，共 11 条全部命中。without_group: Mixtral-8x7B/Switch Transformer/Qwen3-30B-A3B/Qwen1.5-MoE/DeepSeek-V2-Lite 全部存在。with_group: DeepSeek-V2/DeepSeek-V3/假设型 4组SUM/假设型 kGroup>4 全部存在。expert_alignment_boundary: Qwen-MoE E=60/E=160 全部存在。"
+    },
+    {
+      "id": "source_cross_check",
+      "status": "fail",
+      "detail": "抽查 5 个参数集：\n(1) Mixtral-8x7B (rows=2048, expertCount=8, k=2, without_group): k<=expertCount OK, expertCount<=2048 OK，源码合法。\n(2) Switch Transformer (rows=1024, expertCount=128, k=1, without_group): 全部约束满足，源码合法。\n(3) DeepSeek-V2 (expertCount=160, k=6, groupCount=8, kGroup=3, with_group): expertCount%groupCount=0, kGroup<groupCount, k<=kGroup*20=60, cap=256<=2048，源码合法。\n(4) DeepSeek-V3 (expertCount=256, k=8, groupCount=8, kGroup=4, with_group): 全部约束满足，源码合法。\n(5) expert_alignment_boundary[0] (expertCount=31, k=1): k<=expertCount OK，源码合法。\n结论：低配代表性样本合法，但 with_group 随机生成样本存在大量约束违规。源码层面不存在比 dimensions.json 更严格的隐性限制（dtype 仅支持 float16/float32/bfloat16，normType=0/1，已覆盖）。"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "without_group 中 29 个参数集 k > expertCount，tiling 阶段会直接返回错误",
+      "count": 29,
+      "examples": [
+        {"idx": 0, "expertCount": 31, "k": 63, "rows": 63},
+        {"idx": 1, "expertCount": 32, "k": 64, "rows": 64},
+        {"idx": 4, "expertCount": 95, "k": 115, "rows": 229}
+      ],
+      "fix": "所有 without_group 参数集须满足 k <= expertCount"
+    },
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "with_group 中 22 个参数集 k > expertCount",
+      "count": 22,
+      "examples": [
+        {"idx": 62, "expertCount": 32, "k": 63, "groupCount": 2, "kGroup": 3},
+        {"idx": 66, "expertCount": 96, "k": 115, "groupCount": 32, "kGroup": 9}
+      ],
+      "fix": "所有参数集须满足 k <= expertCount"
+    },
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "with_group 中 30 个参数集 expertCount % groupCount != 0，违反整除约束",
+      "count": 30,
+      "examples": [
+        {"idx": 63, "expertCount": 63, "groupCount": 4},
+        {"idx": 65, "expertCount": 95, "groupCount": 16},
+        {"idx": 67, "expertCount": 83, "groupCount": 2}
+      ],
+      "fix": "with_group 参数须保证 expertCount % groupCount == 0。建议从 {expertCount: 32, 64, 96, 128, 160, 192, 256, 1024, 1344} × {groupCount: 2, 4, 8, 16, 32} 的笛卡尔积中选取整除对"
+    },
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "with_group 中 23 个参数集 kGroup >= groupCount，违反 kGroup < groupCount 约束",
+      "count": 23,
+      "examples": [
+        {"idx": 62, "kGroup": 3, "groupCount": 2},
+        {"idx": 63, "kGroup": 4, "groupCount": 4},
+        {"idx": 67, "kGroup": 4, "groupCount": 2}
+      ],
+      "fix": "with_group 参数须保证 kGroup < groupCount（kGroup == groupCount 时 tiling 归一化为 without_group 路径）"
+    },
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "with_group 中 17 个参数集 k > kGroup * (expertCount/groupCount)，违反最大可选专家数约束",
+      "count": 17,
+      "examples": [
+        {"idx": 69, "expertCount": 32, "k": 26, "groupCount": 8, "kGroup": 3, "kGroup_x_perGroup": 12},
+        {"idx": 73, "expertCount": 96, "k": 63, "groupCount": 16, "kGroup": 5, "kGroup_x_perGroup": 30}
+      ],
+      "fix": "须保证 k <= kGroup * (expertCount / groupCount)"
+    },
+    {
+      "severity": "critical",
+      "category": "constraint_compliance",
+      "description": "with_group 中 1 个参数集 groupCount == expertCount，该情形被 tiling 归一化为 without_group 路径，不应出现在 with_group group",
+      "count": 1,
+      "examples": [
+        {"idx": 103, "expertCount": 32, "groupCount": 32}
+      ],
+      "fix": "须保证 groupCount != expertCount"
+    },
+    {
+      "severity": "warn",
+      "category": "coverage_completeness",
+      "description": "without_group 和 with_group 均缺少 rows=1（最小值）的测试案例",
+      "fix": "各增加 1 条 rows=1 的参数集"
+    },
+    {
+      "severity": "warn",
+      "category": "coverage_completeness",
+      "description": "without_group 缺少 expertCount=33（对齐阈值32的上边界 +1）",
+      "fix": "增加 expertCount=33 的参数集"
+    },
+    {
+      "severity": "warn",
+      "category": "coverage_completeness",
+      "description": "with_group 缺少 expertCount 阈值边界值 31（32-1）和 33（32+1），且缺少 k=1（最小值）",
+      "fix": "增加 expertCount=31 或 33（需满足整除约束，例如 groupCount=1）及 k=1 的参数集"
+    }
+  ],
+  "stats": {
+    "total_params": 184,
+    "by_group": {
+      "without_group": 62,
+      "with_group": 60,
+      "expert_alignment_boundary": 62
+    },
+    "valid_params_estimate": {
+      "without_group": 33,
+      "with_group": 4,
+      "expert_alignment_boundary": 62,
+      "total": 99,
+      "note": "去除 k>expertCount、整除违规、kGroup>=groupCount 等约束违规后估算有效用例数"
+    },
+    "constraint_violations_summary": {
+      "k_gt_expertCount": 51,
+      "with_group_divisibility": 30,
+      "with_group_kGroup_ge_groupCount": 23,
+      "with_group_k_gt_kGroup_perGroup": 17,
+      "with_group_groupCount_eq_expertCount": 1
+    },
+    "coverage_gaps": [
+      "without_group: rows=1 missing",
+      "without_group: expertCount=33 missing",
+      "with_group: rows=1 missing",
+      "with_group: k=1 missing",
+      "with_group: expertCount boundary 31 and 33 missing"
+    ],
+    "low_configs_present": "11/11 (100%)"
+  }
+}

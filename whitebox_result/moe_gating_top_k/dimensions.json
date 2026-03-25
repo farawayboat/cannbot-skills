@@ -1,0 +1,144 @@
+{
+  "platform": "ascend950",
+  "platform_cores": 64,
+  "platform_ub_kb": 240,
+  "coverage": "medium",
+  "groups": [
+    {
+      "id": "without_group",
+      "description": "无分组路径：groupCount=1（含 kGroup==groupCount 和 groupCount==expertCount 被归一化的情况），arch35 key=10000 的 simplified 分支",
+      "based_on": [
+        "arch35 tiling 当 kGroup==groupCount 或 groupCount==expertCount 时将两者归一化为 1 @moe_gating_top_k_tiling_arch35.cpp:191-194",
+        "kernel regbase 中 kGroup_==groupCount_ 或 groupCount_==expertCount_ 走简化 TopKCompute 路径",
+        "renorm 在 arch35 上仅支持 0(NO) @moe_gating_top_k_tiling_arch35.cpp:228-230"
+      ],
+      "low_configs": [
+        {"x_dtype": "float16", "rows": 2048, "expertCount": 8, "k": 2, "normType": 0, "addBias": false, "outFlag": false, "note": "Mixtral-8x7B flat top-2 softmax"},
+        {"x_dtype": "bfloat16", "rows": 1024, "expertCount": 128, "k": 1, "normType": 0, "addBias": false, "outFlag": false, "note": "Switch Transformer top-1"},
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 128, "k": 8, "normType": 0, "addBias": false, "outFlag": false, "note": "Qwen3-30B-A3B top-8"},
+        {"x_dtype": "float16", "rows": 1024, "expertCount": 60, "k": 4, "normType": 0, "addBias": false, "outFlag": false, "note": "Qwen1.5-MoE-A2.7B top-4"},
+        {"x_dtype": "bfloat16", "rows": 2048, "expertCount": 64, "k": 6, "normType": 0, "addBias": false, "outFlag": false, "note": "DeepSeek-V2-Lite flat top-6"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "platform_cores=64, CeilDiv(rows, numBlocks) @moe_gating_top_k_tiling_arch35.cpp:443-465"}
+          ],
+          "min": 1, "max": 1024, "random_count": 3,
+          "axis_role": "core_split"
+        },
+        "expertCount": {
+          "thresholds": [
+            {"value": 32, "type": "alignment", "source": "ONE_REPEAT_SORT_NUM=32, Sort32 处理宽度 @arch35/common.h:23; perGroupExpertCountAlign=CeilAlign(n,32) @moe_gating_top_k_tiling_arch35.cpp:198"}
+          ],
+          "min": 8, "max": 2048, "alignment": 1, "random_count": 3,
+          "axis_role": "instruction_align"
+        },
+        "k": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "k_ <= VL_FLOAT_SIZE 决定 smallK vs largeK @arch35/moe_gating_top_k_regbase.h:425,433"}
+          ],
+          "min": 1, "max": 512, "random_count": 3
+        },
+        "normType": [0, 1],
+        "addBias": [false, true],
+        "outFlag": [false, true]
+      },
+      "constraints": [
+        "renorm = 0（arch35 强制限制 @moe_gating_top_k_tiling_arch35.cpp:228-230）",
+        "k <= expertCount（属性约束 @moe_gating_top_k_tiling_arch35.cpp:165-167）",
+        "expertCount <= 2048（MAX_EXPERT_COUNT @moe_gating_top_k_tiling_arch35.cpp:40）"
+      ]
+    },
+    {
+      "id": "with_group",
+      "description": "分组路径：groupCount > 1 且 kGroup < groupCount 且 groupCount != expertCount，arch35 key=10000 的 full group selection 分支",
+      "based_on": [
+        "kernel regbase 中 kGroup_ != groupCount_ 且 groupCount_ != expertCount_ 走完整 SortInGroup + SelectTopKGroupIndex + FinalSort 流程",
+        "groupSelectMode=0(MAX) 取每组最大值，=1(SUM) 取前两名之和 @arch35/moe_gating_top_k_regbase.h:460-509",
+        "perGroupExpertCount >= 2 when groupSelectMode=SUM @moe_gating_top_k_tiling.cpp:212-217"
+      ],
+      "low_configs": [
+        {"x_dtype": "bfloat16", "rows": 1024, "expertCount": 160, "k": 6, "groupCount": 8, "kGroup": 3, "normType": 0, "groupSelectMode": 0, "addBias": false, "outFlag": false, "note": "DeepSeek-V2 group-limited greedy"},
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 256, "k": 8, "groupCount": 8, "kGroup": 4, "normType": 1, "groupSelectMode": 0, "addBias": false, "outFlag": false, "note": "DeepSeek-V3 sigmoid group routing"},
+        {"x_dtype": "float16", "rows": 2048, "expertCount": 128, "k": 4, "groupCount": 4, "kGroup": 2, "normType": 0, "groupSelectMode": 1, "addBias": true, "outFlag": true, "note": "假设型：4组SUM选择+bias+outFlag"},
+        {"x_dtype": "bfloat16", "rows": 512, "expertCount": 192, "k": 6, "groupCount": 16, "kGroup": 6, "normType": 1, "groupSelectMode": 0, "addBias": false, "outFlag": false, "note": "假设型：kGroup=6>4 多轮归并路径"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "platform_cores=64 @moe_gating_top_k_tiling_arch35.cpp:443-465"}
+          ],
+          "min": 1, "max": 1024, "random_count": 3,
+          "axis_role": "core_split"
+        },
+        "expertCount": {
+          "thresholds": [
+            {"value": 32, "type": "alignment", "source": "perGroupExpertCountAlign=CeilAlign(n,32) @moe_gating_top_k_tiling_arch35.cpp:198"}
+          ],
+          "min": 32, "max": 2048, "alignment": 1, "random_count": 3,
+          "axis_role": "instruction_align"
+        },
+        "k": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "k_ <= VL_FLOAT_SIZE @arch35/moe_gating_top_k_regbase.h:425,433"}
+          ],
+          "min": 1, "max": 512, "random_count": 3
+        },
+        "groupCount": [2, 4, 8, 16, 32],
+        "kGroup": {
+          "thresholds": [
+            {"value": 4, "type": "branch_split", "source": "MRGSORT_SIZE=4, kGroup>4 启动多轮归并 @arch35/common.h; vmsCount 由 kGroup 决定 @moe_gating_top_k_tiling_arch35.cpp:457-464"}
+          ],
+          "min": 1, "max": 16, "random_count": 2
+        },
+        "normType": [0, 1],
+        "groupSelectMode": [0, 1],
+        "addBias": [false, true],
+        "outFlag": [false, true]
+      },
+      "constraints": [
+        "renorm = 0（arch35 强制限制 @moe_gating_top_k_tiling_arch35.cpp:228-230）",
+        {"requires": {"groupSelectMode_1_min_perGroup": "perGroupExpertCount >= 2 when groupSelectMode=1"}},
+        "expertCount % groupCount == 0（整除约束 @moe_gating_top_k_tiling_arch35.cpp:178-180）",
+        "kGroup < groupCount（否则被归一化到 without_group 路径 @moe_gating_top_k_tiling_arch35.cpp:191-194）",
+        "kGroup > 0 @moe_gating_top_k_tiling_arch35.cpp:180-181",
+        "kGroup <= groupCount @moe_gating_top_k_tiling.cpp:183-185",
+        "k <= kGroup * (expertCount / groupCount)（属性约束 @moe_gating_top_k_tiling.cpp:218-220）",
+        "k > 0 @moe_gating_top_k_tiling.cpp:178",
+        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048（容量约束 @moe_gating_top_k_tiling_arch35.cpp:202-205）",
+        "expertCount <= 2048（MAX_EXPERT_COUNT @moe_gating_top_k_tiling_arch35.cpp:40）",
+        "groupCount != expertCount（否则归一化 @moe_gating_top_k_tiling_arch35.cpp:191-194）"
+      ]
+    },
+    {
+      "id": "expert_alignment_boundary",
+      "description": "expertCount 对齐边界测试：expertCount % 32 == 0 vs != 0 影响 padding 逻辑（-inf 填充）和排序正确性",
+      "based_on": [
+        "expertCount % ONE_REPEAT_SORT_NUM(32) != 0 时用 mask + Duplicate 填充 -inf @arch35/moe_gating_top_k_regbase.h:180-188",
+        "perGroupExpertCount != perGroupExpertCountAlign 时 expert_idx 需还原修正 @arch35/moe_gating_top_k_regbase.h:846-849,876-879",
+        "bias DataCopyPad 跨组 stride 与 perGroupExpertCountAlign 相关 @arch35/moe_gating_top_k_regbase.h:229-234,258-263"
+      ],
+      "low_configs": [
+        {"x_dtype": "float16", "rows": 128, "expertCount": 60, "k": 4, "groupCount": 1, "normType": 0, "addBias": true, "outFlag": true, "note": "Qwen-MoE E=60 不对齐32"},
+        {"x_dtype": "bfloat16", "rows": 64, "expertCount": 160, "k": 6, "normType": 0, "addBias": false, "outFlag": false, "note": "E=160 不对齐32, perGroupExpert=20 when grouped"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "bfloat16"],
+        "rows": [1, 32, 64, 65, 128],
+        "expertCount": [31, 32, 33, 60, 63, 64, 65, 96, 128, 160, 255, 256],
+        "k": [1, 2, 4, 8],
+        "normType": [0, 1],
+        "addBias": [false, true],
+        "outFlag": [false, true]
+      },
+      "constraints": [
+        "renorm = 0（arch35 强制限制 @moe_gating_top_k_tiling_arch35.cpp:228-230）",
+        "k <= expertCount",
+        "expertCount <= 2048"
+      ]
+    }
+  ]
+}
