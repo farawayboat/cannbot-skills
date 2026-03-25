@@ -1,1 +1,1 @@
-# Coverage-driven white-box test generation engine
+# Ascend C operator whitebox pytest test generation — parameter enumerator
