@@ -78,6 +78,7 @@ ELSE:
 - Agent A：读 tiling 代码 → 阈值、分支、key 编码
 - Agent B：读 kernel 代码 → 内部分支、dtype 处理
 - Agent C：读 torch 接口或 _def → dtype 组合、属性、shape
+- Agent D：用 WebSearch 搜索该算子常见的网络使用场景和 shape 配置 → low_configs。搜不到则由主 Claude 根据算子语义自行推断
 
 **主 Claude 合并后输出**：`dimensions.json`（含 constraints）+ `test_design.md`
 

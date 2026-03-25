@@ -109,9 +109,10 @@
 每个 group 应包含 `low_configs` 字段——一组代表真实网络场景的参数配置。所有覆盖档位都会包含这些用例（low 只跑这些，medium/high 在此基础上叠加组合展开）。
 
 **收集方式**：
-1. 根据算子语义判断它常用于哪类网络（如 SwiGLU → LLM 的 FFN 层）
-2. **用 WebSearch 搜索**常见模型的参数配置（如 "LLaMA hidden size"、"Mixtral FFN dim"）
-3. 结合搜索结果和算子理解，列出 3-6 组代表性配置
+1. 派一个子 agent 用 WebSearch 搜索该算子常见的网络使用场景（如 "LLaMA FFN hidden size"、"Mixtral intermediate dim"）
+2. 子 agent 返回搜索到的模型名 + shape 参数
+3. 如果搜不到（算子太新或太特化），由主 Claude 根据算子语义自行推断合理的 shape
+4. 最终列出 3-6 组代表性配置
 
 ```json
 "low_configs": [
