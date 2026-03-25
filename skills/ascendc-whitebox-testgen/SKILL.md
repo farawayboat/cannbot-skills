@@ -51,14 +51,9 @@ python scripts/run.py \
 
 ## Step 5：生成 pytest
 
-读取 params.json + reference + 接口信息，生成 `test_{op_name}.py`。
+读取 params.json + dimensions.json（constraints）+ reference + 接口信息，生成 `test_{op_name}.py`。
 
-要求：
-- 可直接 `pytest` 执行（需 NPU + torch_npu）
-- PARAMS 列表内嵌
-- 包含 reference 实现
-- 使用 `torch.testing.assert_close` 精度对比
-- 使用 `is_valid_combo()` 过滤不合法的参数组合
+参考提示词：`references/prompts/pytest-generator.md`
 
 ---
 
@@ -113,6 +108,7 @@ python scripts/run.py \
 | `references/workflow.md` | 6 步流程说明 |
 | `references/prompts/source-analyzer.md` | Step 2 分析提示词 |
 | `references/prompts/verifier.md` | Step 3 验证提示词 |
+| `references/prompts/pytest-generator.md` | Step 5 pytest 生成提示词 |
 | `references/prompts/reviewer.md` | Step 6 审查提示词 |
 | `scripts/run.py` | Step 4 CLI 入口 |
 | `scripts/engine/enumerator.py` | 参数枚举器 |

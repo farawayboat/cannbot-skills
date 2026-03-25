@@ -1,0 +1,275 @@
+"""Tests for engine.enumerator module."""
+
+import itertools
+import json
+import os
+import tempfile
+
+import pytest
+
+from engine.enumerator import expand_dimension, enumerate_params, enumerate_params_from_file
+
+
+# ---------------------------------------------------------------------------
+# expand_dimension tests
+# ---------------------------------------------------------------------------
+
+class TestExpandDimension:
+    def test_branch_split(self):
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 10}],
+            "min": 1,
+            "max": 100,
+        }
+        result = expand_dimension(dim_def)
+        assert 9 in result   # v-1
+        assert 10 in result  # v
+        assert 11 in result  # v+1
+
+    def test_alignment(self):
+        dim_def = {
+            "thresholds": [{"type": "alignment", "value": 32}],
+            "min": 1,
+            "max": 200,
+        }
+        result = expand_dimension(dim_def)
+        # k*v-1, k*v for k=1..3 → 31,32, 63,64, 95,96
+        assert 31 in result
+        assert 32 in result
+        assert 63 in result
+        assert 64 in result
+        assert 95 in result
+        assert 96 in result
+
+    def test_divisor(self):
+        dim_def = {
+            "thresholds": [{"type": "divisor", "value": 16}],
+            "min": 1,
+            "max": 100,
+        }
+        result = expand_dimension(dim_def)
+        # k*v, k*v+1 for k=1..3 → 16,17, 32,33, 48,49
+        assert 16 in result
+        assert 17 in result
+        assert 32 in result
+        assert 33 in result
+        assert 48 in result
+        assert 49 in result
+
+    def test_min_max_filtering(self):
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 5}],
+            "min": 5,
+            "max": 10,
+        }
+        result = expand_dimension(dim_def)
+        # v-1=4 should be filtered out (below min)
+        assert 4 not in result
+        assert 5 in result
+        assert 6 in result
+
+    def test_alignment_filtering(self):
+        """Values filtered by alignment constraint."""
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 16}],
+            "min": 1,
+            "max": 100,
+            "alignment": 8,
+        }
+        result = expand_dimension(dim_def)
+        for v in result:
+            assert v % 8 == 0, f"{v} is not aligned to 8"
+
+    def test_random_count(self):
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 50}],
+            "min": 1,
+            "max": 100,
+            "random_count": 5,
+        }
+        result = expand_dimension(dim_def, seed=42)
+        # Should have boundary values + up to 5 random interior values
+        assert len(result) >= 3  # at least the boundary values
+        # All values within range
+        for v in result:
+            assert 1 <= v <= 100
+
+    def test_plain_list_passthrough(self):
+        values = ["float16", "bfloat16", "float32"]
+        result = expand_dimension(values)
+        assert result == values
+
+
+# ---------------------------------------------------------------------------
+# enumerate_params tests
+# ---------------------------------------------------------------------------
+
+class TestEnumerateParams:
+    def test_low_one_at_a_time(self):
+        spec = {
+            "dimensions": {
+                "dtype": ["float16", "bfloat16"],
+                "size": [10, 20, 30],
+            },
+            "coverage": "low",
+        }
+        cases = enumerate_params(spec)
+        # Every value of every dimension must appear at least once
+        dtypes_seen = {c["dtype"] for c in cases}
+        sizes_seen = {c["size"] for c in cases}
+        assert dtypes_seen == {"float16", "bfloat16"}
+        assert sizes_seen == {10, 20, 30}
+
+    def test_medium_pairwise(self):
+        spec = {
+            "dimensions": {
+                "a": [1, 2],
+                "b": [3, 4],
+                "c": [5, 6],
+            },
+            "coverage": "medium",
+        }
+        cases = enumerate_params(spec)
+        # Every pair of values from any two dimensions must appear
+        dim_names = list(spec["dimensions"].keys())
+        for i, j in itertools.combinations(range(len(dim_names)), 2):
+            di, dj = dim_names[i], dim_names[j]
+            required_pairs = set(
+                itertools.product(spec["dimensions"][di], spec["dimensions"][dj])
+            )
+            covered_pairs = {(c[di], c[dj]) for c in cases}
+            assert required_pairs <= covered_pairs, (
+                f"Missing pairs for ({di},{dj}): {required_pairs - covered_pairs}"
+            )
+
+    def test_high_cartesian(self):
+        spec = {
+            "dimensions": {
+                "a": [1, 2],
+                "b": [3, 4],
+                "c": [5, 6],
+            },
+            "coverage": "high",
+        }
+        cases = enumerate_params(spec)
+        assert len(cases) == 2 * 2 * 2
+
+    def test_with_threshold_dimension(self):
+        spec = {
+            "dimensions": {
+                "dtype": ["float16", "float32"],
+                "size": {
+                    "thresholds": [{"type": "branch_split", "value": 10}],
+                    "min": 1,
+                    "max": 100,
+                },
+            },
+            "coverage": "low",
+        }
+        cases = enumerate_params(spec)
+        sizes_seen = {c["size"] for c in cases}
+        # Should include boundary values from threshold expansion
+        assert 9 in sizes_seen
+        assert 10 in sizes_seen
+        assert 11 in sizes_seen
+
+    def test_empty_dimensions(self):
+        spec = {"dimensions": {}, "coverage": "low"}
+        cases = enumerate_params(spec)
+        # Empty dimensions → one empty case or no cases
+        assert cases == [{}] or cases == []
+
+    def test_single_dimension(self):
+        spec = {
+            "dimensions": {"x": [1, 2, 3]},
+            "coverage": "low",
+        }
+        cases = enumerate_params(spec)
+        values_seen = {c["x"] for c in cases}
+        assert values_seen == {1, 2, 3}
+
+    def test_coverage_override(self):
+        """coverage kwarg overrides spec's coverage."""
+        spec = {
+            "dimensions": {
+                "a": [1, 2],
+                "b": [3, 4],
+            },
+            "coverage": "low",
+        }
+        cases = enumerate_params(spec, coverage="high")
+        assert len(cases) == 4  # full cartesian
+
+
+class TestEnumerateParamsFromFile:
+    def test_loads_json(self, tmp_path):
+        spec = {
+            "dimensions": {"x": [1, 2]},
+            "coverage": "low",
+        }
+        path = tmp_path / "spec.json"
+        path.write_text(json.dumps(spec))
+        cases = enumerate_params_from_file(str(path))
+        assert {c["x"] for c in cases} == {1, 2}
+
+
+class TestEnumerateParamsGrouped:
+    """Tests for grouped (per-code-path) dimensions."""
+
+    def test_grouped_basic(self):
+        spec = {
+            "groups": [
+                {"id": "path_a", "dimensions": {"x": [1, 2], "y": ["a", "b"]}},
+                {"id": "path_b", "dimensions": {"x": [3, 4], "z": [True, False]}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        path_a = [p for p in params if p.get("_group") == "path_a"]
+        path_b = [p for p in params if p.get("_group") == "path_b"]
+        assert len(path_a) == 4  # 2x2 cartesian
+        assert len(path_b) == 4  # 2x2 cartesian
+        assert len(params) == 8
+
+    def test_grouped_has_group_field(self):
+        spec = {
+            "groups": [
+                {"id": "grp1", "dimensions": {"a": [1]}},
+            ],
+            "coverage": "low",
+        }
+        params = enumerate_params(spec)
+        assert all(p["_group"] == "grp1" for p in params)
+
+    def test_grouped_independent_dimensions(self):
+        """Each group can have completely different dimension names."""
+        spec = {
+            "groups": [
+                {"id": "static", "dimensions": {"x_dtype": ["int32"], "bias": [True, False]}},
+                {"id": "dynamic", "dimensions": {"x_dtype": ["fp16", "bf16"], "qscale": [True, False]}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        static = [p for p in params if p["_group"] == "static"]
+        dynamic = [p for p in params if p["_group"] == "dynamic"]
+        assert len(static) == 2  # 1 x 2
+        assert len(dynamic) == 4  # 2 x 2
+        # static cases don't have qscale, dynamic don't have bias
+        assert "bias" in static[0]
+        assert "qscale" not in static[0]
+        assert "qscale" in dynamic[0]
+        assert "bias" not in dynamic[0]
+
+    def test_grouped_pairwise(self):
+        spec = {
+            "groups": [
+                {"id": "g1", "dimensions": {"a": [1, 2], "b": [3, 4], "c": [5, 6]}},
+            ],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        # Pairwise should cover all pairs
+        pairs_ab = {(p["a"], p["b"]) for p in params}
+        assert (1, 3) in pairs_ab
+        assert (2, 4) in pairs_ab

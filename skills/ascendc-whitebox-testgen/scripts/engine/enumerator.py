@@ -262,7 +262,7 @@ def enumerate_params(
 
         {"dimensions": {"name": values_or_def, ...}, "coverage": "medium"}
 
-    **Grouped** (per-code-path dimension sets)::
+    **Grouped** (per-group dimension sets, each group is a test focus area)::
 
         {"groups": [
             {"id": "path_a", "dimensions": {...}},

@@ -1,0 +1,79 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import pytest
+
+CWD = os.path.join(os.path.dirname(__file__), "..")
+
+SAMPLE_FLAT = {
+    "dimensions": {"a": [1, 2], "b": ["x", "y"]},
+    "coverage": "medium",
+}
+
+SAMPLE_GROUPED = {
+    "groups": [
+        {"id": "g1", "dimensions": {"a": [1, 2], "b": ["x", "y"]}},
+        {"id": "g2", "dimensions": {"c": [True, False]}},
+    ],
+    "coverage": "high",
+}
+
+
+def _run(dims_dict, extra_args=None):
+    tmp = tempfile.mkdtemp()
+    dims_path = os.path.join(tmp, "dimensions.json")
+    with open(dims_path, "w") as f:
+        json.dump(dims_dict, f)
+    cmd = [sys.executable, "run.py",
+           "--dimensions", dims_path,
+           "--output_dir", tmp,
+           "--seed", "42"]
+    if extra_args:
+        cmd.extend(extra_args)
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=CWD)
+    params_path = os.path.join(tmp, "params.json")
+    params = None
+    if os.path.exists(params_path):
+        with open(params_path) as f:
+            params = json.load(f)
+    return result.returncode, params, result.stdout
+
+
+def test_run_flat():
+    rc, params, _ = _run(SAMPLE_FLAT)
+    assert rc == 0
+    assert params is not None
+    assert len(params) > 0
+
+
+def test_run_grouped():
+    rc, params, _ = _run(SAMPLE_GROUPED)
+    assert rc == 0
+    assert len(params) > 0
+    groups = {p["_group"] for p in params}
+    assert "g1" in groups
+    assert "g2" in groups
+
+
+def test_run_coverage_override():
+    rc, params, _ = _run(SAMPLE_FLAT, ["--coverage", "high"])
+    assert rc == 0
+    assert len(params) == 4  # 2x2 cartesian
+
+
+def test_run_prints_summary():
+    rc, _, stdout = _run(SAMPLE_FLAT)
+    assert rc == 0
+    assert "combinations" in stdout.lower() or "parameter" in stdout.lower()
+
+
+def test_run_invalid_json():
+    tmp = tempfile.mkdtemp()
+    bad_path = os.path.join(tmp, "dimensions.json")
+    with open(bad_path, "w") as f:
+        f.write("not json")
+    cmd = [sys.executable, "run.py", "--dimensions", bad_path, "--output_dir", tmp]
+    result = subprocess.run(cmd, capture_output=True, text=True, cwd=CWD)
+    assert result.returncode != 0
