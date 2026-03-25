@@ -41,6 +41,9 @@ Step 6  主 Claude 生成 pytest
 
 用户明确说"用默认值"或不想选时，使用默认值。
 
+确认平台后声明核数：ascend910b = 48 核 (AIV)，ascend950 = 64 核 (AIV)。
+核数写入 dimensions.json 的 `platform_cores` 字段。
+
 ## Step 2: 源码分析
 
 派多个子 agent 并行读取算子源码（tiling 代码、kernel 代码、torch 接口等），提取源码事实后归纳测试维度。

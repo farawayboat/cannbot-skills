@@ -27,7 +27,7 @@
 ## Gate Function
 
 ```
-6 项检查必须全部通过才能整体 pass。
+7 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -61,10 +61,18 @@
 - 注意维度换算关系（如阈值作用于派生变量而非输入维度）是否正确
 
 ### 6. 平台一致性（platform_consistency）
-- dimensions.json 是否声明了 `platform` 字段
-- 所有维度值是否来自该平台的源码（如 config/{platform}/、对应的 arch 目录）
-- dtype 组合是否属于该平台的 binary 注册（不同平台支持的 dtype 可能不同）
-- 阈值常量（如 UB 大小、核心数）是否为目标平台的值
+- dimensions.json 是否声明了 `platform` 和 `platform_cores` 字段
+- 所有维度值是否来自该平台的源码
+- dtype 组合是否属于该平台的 binary 注册
+- 阈值常量是否为目标平台的值
+
+### 7. 执行模式覆盖（execution_mode_coverage）
+- test_design.md 中是否有"执行模式分析"节，包含轴映射表
+- 分核轴是否有 `platform_cores` 值作为 `branch_split` 阈值
+- 分核轴的范围是否覆盖 < coreNum、= coreNum、> coreNum
+- UB 切分轴是否有足够大的 max（能触发多轮 UB loop）
+- 指令对齐轴是否有向量宽度（BLOCK_ELEM / VL）作为 alignment 阈值
+- `axis_role` 标注是否与源码的实际分核/UB/指令逻辑一致
 
 ## ✅/❌ 判断示例
 

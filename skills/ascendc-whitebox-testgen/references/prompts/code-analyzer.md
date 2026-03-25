@@ -213,6 +213,67 @@ res = elewiseBaseTiling.DoTiling<SiluMulDag<T>::OpDag>(...);
 
 不要预设哪些维度重要——根据实际源码中出现的约束来决定。
 
+## 执行模式分析
+
+Ascend C 算子的 kernel 执行有三个层级，每个层级都会产生分支（整块 vs 尾块）。分析源码时需要识别**每个层级映射到哪个 shape 轴**——这因算子而异。
+
+### 三层执行模型
+
+**层级 1：分核** — 总工作量如何分配到多个核心
+- 未开满核：totalWork < coreNum
+- 开满核无尾核：totalWork % coreNum == 0
+- 开满核有尾核：totalWork % coreNum != 0
+
+**层级 2：切 UB** — 每个核心的工作量如何切分到 UB 缓冲区
+- 无 UB loop：数据一次装入 UB
+- 有 UB loop 无尾块：数据整除 UbFactor
+- 有 UB loop 有尾块：数据不整除 UbFactor
+
+**层级 3：指令级** — 每次 UB 操作内的向量指令执行
+- 对齐：数据量是向量宽度的整数倍
+- 非对齐：需要 mask / tail 处理
+- 指令有循环（repeat > 1）vs 单次执行
+
+### 轴映射识别
+
+分析 tiling 代码时，需要确定每个层级对应的 shape 轴。常见但不固定的映射：
+
+| 层级 | 常见映射轴 | 但也可能是 |
+|------|----------|-----------|
+| 分核 | batch 轴 | 多轴联合分核（如 N×C）、last_dim 轴 |
+| UB 切分 | batch 轴（fullload）或 last_dim 轴（not-fullload） | 任意非分核轴 |
+| 指令对齐 | last_dim 轴 | UB 切分轴的 tile 大小 |
+
+**不要假设映射关系**——从 tiling 源码中的 `CeilDiv(dim, blockDim)`（分核）、`ubAvailable / denominator`（UB 切分）、`CeilAlign(dim, BLOCK_SIZE)`（指令对齐）来判断。
+
+### shape 维度标注
+
+在 dimensions.json 中，每个 shape 维度用 `axis_role` 标注它在三层模型中的角色（引擎忽略此字段，供检视和 checker 使用）：
+
+```json
+"inDimx": {
+  "thresholds": [
+    {"value": 64, "type": "branch_split", "source": "coreNum=64 (ascend950), 分核边界"}
+  ],
+  "min": 1, "max": 512, "random_count": 3,
+  "axis_role": "core_split"
+},
+"x_last": {
+  "thresholds": [
+    {"value": 32, "type": "alignment", "source": "BLOCK_ELEM_B16=16, outDimy 对齐"},
+    {"value": 128, "type": "alignment", "source": "VL_FP32=64, VF 循环边界"}
+  ],
+  "min": 2, "max": 10240, "alignment": 2, "random_count": 3,
+  "axis_role": "ub_tile + instruction_align"
+}
+```
+
+### 覆盖策略
+
+- **分核层**：将 `platform_cores`（如 64）作为分核轴的 `branch_split` 阈值。引擎展开为 63/64/65，自动覆盖三种分核模式。
+- **UB 层**：不需要精确计算 UbFactor。确保 UB 切分轴的 max 足够大（使得部分组合必然触发多轮 UB loop），min 足够小（使得部分组合一次装完）。
+- **指令层**：提取源码中的向量处理宽度（BLOCK_ELEM 系列、VL_FP32 等），作为 alignment 阈值。引擎展开的 k*v-1 值自然覆盖非对齐场景。
+
 ## 铁律
 
 ```
@@ -283,12 +344,40 @@ dimensions.json 中的每一个维度值、每一个阈值、每一条 constrain
 |------|------|--------|--------------|------|
 
 ## 4. 测试关注点（groups）
-| 组 ID | 关注点 | 依据的事实 | 维度数 | 预估组合数 |
-|-------|--------|-----------|--------|-----------|
 
-## 5. 维度来源
-| 维度 | 值或边界 | 来源 | 类型 |
-|------|---------|------|------|
+每个 group 自包含：路由条件 + 约束 + 维度表 + 预估组合数。
+
+### 4.N {group_id}
+**路由条件**：{什么条件进入此路径}
+**约束**：{此路径下的参数限制}
+
+| 维度 | 值或边界 | 轴角色 | 来源 |
+|------|---------|--------|------|
+| {dim_name} | {values or thresholds} | {core_split / ub_tile / instruction_align / attr} | {source:line} |
+
+**预估组合数**：估算 ~{N}
+
+（重复 4.1, 4.2, ... 每个 group）
+
+## 5. 执行模式分析
+
+### 轴映射
+| 执行层级 | 映射轴 | 控制变量 | 来源 |
+|---------|--------|---------|------|
+| 分核 | {axis_name} | {CeilDiv(dim, coreNum)} | {source} |
+| UB 切分 | {axis_name} | {UbFactor 公式} | {source} |
+| 指令对齐 | {axis_name} | {BLOCK_ELEM / VL 常量} | {source} |
+
+### 三层覆盖策略
+| 层级 | 模式 | 触发条件 | 对应维度取值 |
+|------|------|---------|-------------|
+| 分核 | 未开满核 | dim < coreNum | {dim}=1 |
+| 分核 | 开满核无尾核 | dim % coreNum == 0 | {dim}={coreNum} |
+| 分核 | 开满核有尾核 | dim % coreNum != 0 | {dim}={coreNum+1} |
+| UB | 单 pass | 数据量 <= UbFactor | {dim} 取小值 |
+| UB | 多 pass + 尾块 | 数据量 > UbFactor 且不整除 | {dim} 取大值 |
+| 指令 | 对齐 | dim % vectorWidth == 0 | {dim}={aligned_value} |
+| 指令 | 非对齐 | dim % vectorWidth != 0 | {dim}={k*v-1 展开值} |
 
 ## 6. 未确认项
 | 问题 | 原因 |
