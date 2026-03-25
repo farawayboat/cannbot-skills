@@ -164,7 +164,7 @@ graph TB
 1. `system-reminder` 明确指定日志路径，**或** 用户明确说"继续开发xxx算子"
 2. 日志中 `当前开发状态.当前阶段` ≠ "已完成"
 
-**恢复流程**：读取日志 → **调用 subagent 继续**（禁止直接执行）→ 详见 [任务恢复映射表](references/task-prompts.md#任务恢复映射表)
+**恢复流程**：读取日志 → **调用 subagent 继续**（禁止直接执行）→ 详见 [任务恢复映射表](workflows/task-prompts.md#任务恢复映射表)
 
 **不满足恢复条件** → 向用户说明原因并询问意图：
 - 未找到日志 / 用户未指定继续 / 算子已完成
@@ -177,7 +177,7 @@ graph TB
 
 **进入条件**：用户发起开发请求
 
-**Subagent**：`general` - [**必读**详细调用参数](references/task-prompts.md#11-开发准备)
+**Subagent**：`general` - [**必读**详细调用参数](workflows/task-prompts.md#11-开发准备)
 
 **Checklist**：
 - [ ] 算子目录已创建(snake_case风格)`ops/{operator_name}`
@@ -187,7 +187,7 @@ graph TB
 
 **进入条件**：1.1 开发准备 Checklist 完成
 
-**Subagent**：`ascendc-ops-architect` - [详细调用参数](references/task-prompts.md#12-需求分析)
+**Subagent**：`ascendc-ops-architect` - [详细调用参数](workflows/task-prompts.md#12-需求分析)
 
 **Checklist**：
 - [ ] 需求分析文档已生成
@@ -198,7 +198,7 @@ graph TB
 
 **进入条件**：CP1 用户确认通过
 
-**Subagent**：`ascendc-ops-architect` (scene: design) - [详细调用参数](references/task-prompts.md#13-方案设计)
+**Subagent**：`ascendc-ops-architect` (scene: design) - [详细调用参数](workflows/task-prompts.md#13-方案设计)
 
 **Checklist**：
 - [ ] 详细设计文档已生成
@@ -207,7 +207,7 @@ graph TB
 
 **进入条件**：1.3 方案设计完成
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#14-测试设计)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](workflows/task-prompts.md#14-测试设计)
 
 **Checklist**：
 - [ ] 测试设计文档已生成
@@ -253,9 +253,9 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
-| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
-| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-main主线代码开发) |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
+| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
 
@@ -265,7 +265,7 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
 **A2 验收标准**：核心路径UT通过
 
@@ -287,7 +287,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
@@ -297,7 +297,7 @@ graph TB
 
 **触发条件**：汇合验证通过（`iter1-integration-report.md` 状态 = ✅通过）
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](workflows/task-prompts.md#测试工程师验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代二**，汇报用户决策（可能存在任务偏差）
 
@@ -319,9 +319,9 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#迭代二代码整合) |
-| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
-| **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#迭代二代码整合) |
+| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
+| **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
 
@@ -331,7 +331,7 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
 **A2 验收标准**：Tiling分支UT覆盖达标
 
@@ -352,7 +352,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
@@ -362,7 +362,7 @@ graph TB
 
 **触发条件**：汇合验证通过（`iter2-integration-report.md` 状态 = ✅通过）
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](workflows/task-prompts.md#测试工程师验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入迭代三**，汇报用户决策（可能存在任务偏差）
 
@@ -382,9 +382,9 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](references/task-prompts.md#a1-main主线代码开发) |
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-main主线代码开发) |
 | **A1-P** | - | - | - |
-| **B** | 全dtype + 边界 + 广播用例开发 | `ascendc-ops-tester` | [链接](references/task-prompts.md#b-st测试工程开发) |
+| **B** | 全dtype + 边界 + 广播用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
 ### 第二波串行启动
 
@@ -392,7 +392,7 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A2** | 全覆盖UT | `ascendc-ops-developer` | [链接](references/task-prompts.md#a2-ut开发) |
+| **A2** | 全覆盖UT | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
 **A2 验收标准**：UT全覆盖且无回归
 
@@ -412,7 +412,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
@@ -422,7 +422,7 @@ graph TB
 
 **触发条件**：汇合验证通过（`iter3-integration-report.md` 状态 = ✅通过）
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#测试工程师验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](workflows/task-prompts.md#测试工程师验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入阶段三验收**，汇报用户决策（可能存在任务偏差）
 
@@ -436,7 +436,7 @@ graph TB
 
 **进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过）
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](references/task-prompts.md#31-最终精度验收)
+**Subagent**：`ascendc-ops-tester` - [详细调用参数](workflows/task-prompts.md#31-最终精度验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#31-最终精度验收）。**失败处理**：如状态 = `❌失败`，**禁止进入性能验收（即使用户要求继续）**，汇报用户决策（可能存在任务偏差）
 
@@ -448,7 +448,7 @@ graph TB
 
 **进入条件**：3.1 精度验收通过（`precision-report.md` 状态 = ✅通过），且需求文档包含性能指标
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](references/task-prompts.md#32-性能达标验收)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#32-性能达标验收)
 
 **⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#32-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
 
@@ -464,7 +464,7 @@ graph TB
 
 **进入条件**：阶段三验收通过
 
-**Subagent**：`ascendc-ops-reviewer` - [详细调用参数](references/task-prompts.md#41-代码检视)
+**Subagent**：`ascendc-ops-reviewer` - [详细调用参数](workflows/task-prompts.md#41-代码检视)
 
 **说明**：代码检视报告放 `docs/`（最终交付物）
 
@@ -474,7 +474,7 @@ graph TB
 
 **进入条件**：4.1 代码检视通过
 
-**Subagent**：`general` - [详细调用参数](references/task-prompts.md#42-开发总结)
+**Subagent**：`general` - [详细调用参数](workflows/task-prompts.md#42-开发总结)
 
 **Checklist**：
 - [ ] 开发总结完成
@@ -485,8 +485,8 @@ graph TB
 
 | 资源 | 路径 | 说明 |
 |-----|------|------|
-| **Task调用参数** | [references/task-prompts.md](references/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
-| **数据流说明** | [references/data-flow.md](references/data-flow.md) | 各阶段输入输出文件说明 |
-| **错误处理指南** | [references/error-handling.md](references/error-handling.md) | 各阶段错误类型、回退策略 |
+| **Task调用参数** | [workflows/task-prompts.md](workflows/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
+| **数据流说明** | [workflows/data-flow.md](workflows/data-flow.md) | 各阶段输入输出文件说明 |
+| **错误处理指南** | [workflows/error-handling.md](workflows/error-handling.md) | 各阶段错误类型、回退策略 |
 | **Kernel直调Skill** | `ascendc-kernel-launch-template` | Kernel直调工程模板，用于并行穿刺验证 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |

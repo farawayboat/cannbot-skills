@@ -111,7 +111,7 @@ skills/teams/ascendc-ops-dev-team/
 │   └── AGENTS.md         # Agent 配置
 ├── init.sh               # 初始化脚本
 ├── quickstart.md         # 本文档
-└── references/           # 参考文档
+└── workflows/           # 流程配置
     ├── task-prompts.md
     ├── data-flow.md
     └── error-handling.md
@@ -203,9 +203,9 @@ ops/add_custom/
 
 | 资源类型 | 路径 | 说明 |
 |---------|------|------|
-| Task 调用参数 | `references/task-prompts.md` | 各阶段 Subagent 详细调用参数 |
-| 数据流说明 | `references/data-flow.md` | 各阶段输入输出文件说明 |
-| 错误处理指南 | `references/error-handling.md` | 各阶段错误类型、回退策略 |
+| Task 调用参数 | `workflows/task-prompts.md` | 各阶段 Subagent 详细调用参数 |
+| 数据流说明 | `workflows/data-flow.md` | 各阶段输入输出文件说明 |
+| 错误处理指南 | `workflows/error-handling.md` | 各阶段错误类型、回退策略 |
 
 ## 五、常见问题
 

@@ -193,7 +193,7 @@ AI 算子开发的六大方法论支柱。**Harness Engineering 是整体范式*
 
 ### 算子开发 Skills 分类
 
-Skills 按功能定位分为三大类（详见 [Skills 开发规范](skill-development.md#skills-分类体系)）：
+Skills 按功能定位分为三大类（详见 [Skills 开发规范](STANDARDS.md#skills-分类体系)）：
 
 | 分类 | 定位 | 典型技能 |
 |-----|------|---------|
@@ -639,11 +639,7 @@ CANNBot 实践揭示了系统化方法论对 AI 编程的重要性：
 |-----|------|
 | [开发流程详细指南](../skills/ascendc-kernel-develop-workflow/SKILL.md) | 完整流程指南 |
 | [算子开发 Team 配置](../teams/ascendc-ops-dev-team/AGENTS.md) | Team 配置详解（四阶段五确认点） |
-| [Skills 开发规范](skill-development.md) | Skills 分类体系与开发规范 |
-| [Agent 开发规范](agent-development.md) | Agent 定义规范 |
-| [Teams 配置](teams.md) | Agent Teams 配置方法 |
-| [评测体系](evaluation.md) | 效果评测指标与方法 |
-| [核心原则规范](core-principles.md) | 信息可信、渐进披露、简洁精炼 |
+| [开发规范总集](STANDARDS.md) | 核心原则、Skills/Agents/Teams 规范、代码规范、评测体系 |
 
 ---
 
