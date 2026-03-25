@@ -27,6 +27,9 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 | **算子源码路径** | 必选 | "请提供算子源码路径" | 无（必须提供） |
 | **目标平台** | 可选 | "目标平台是？（如 ascend950）" | ascend950 |
 | **覆盖档位** | 可选 | "覆盖档位选哪个？low / medium / high" | medium |
+| **输出目录** | 可选 | — | `./whitebox_result/{op_name}/` |
+
+输出目录默认在用户当前工作目录下创建 `whitebox_result/{op_name}/`。声明方式："结果将输出到 `./whitebox_result/{op_name}/`，如需修改请告知。"
 
 ### 平台参数
 
