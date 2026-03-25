@@ -1,0 +1,164 @@
+{
+  "groups": [
+    {
+      "id": "fast_path",
+      "description": "TopKCompute 快速路径：无分组或分组被归一化（groupCount=1）",
+      "based_on": [
+        "regbase CheckAttr: kGroup==groupCount || groupCount==expertCount -> kGroup=1,groupCount=1 (_arch35.cpp:191-194)",
+        "regbase Process: kGroup_==groupCount_ -> TopKCompute 快速路径 (_regbase.h:1098)",
+        "TopKCompute 内部: k<=VL_FLOAT_SIZE(128) -> smallK; k>128 -> largeK (_regbase.h:425-441)"
+      ],
+      "constraints": [
+        {"requires": {"group_count": 1}},
+        "k <= expertCount (_tiling.cpp:165)",
+        "expertCount <= 2048 (_tiling.cpp:173)"
+      ],
+      "low_configs": [
+        {"x_dtype": "float16", "rows": 2048, "expertCount": 8, "k": 2, "norm_type": 0, "add_bias": false, "out_flag": false, "note": "Mixtral-8x7B"},
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 64, "k": 8, "norm_type": 0, "add_bias": false, "out_flag": false, "note": "Qwen2-57B-A14B"},
+        {"x_dtype": "bfloat16", "rows": 2048, "expertCount": 128, "k": 8, "norm_type": 0, "add_bias": false, "out_flag": false, "note": "Qwen3-30B-A3B"},
+        {"x_dtype": "float16", "rows": 1, "expertCount": 8, "k": 1, "norm_type": 0, "add_bias": false, "out_flag": false, "note": "Switch Transformer single token"},
+        {"x_dtype": "bfloat16", "rows": 2048, "expertCount": 60, "k": 4, "norm_type": 0, "add_bias": false, "out_flag": false, "note": "Qwen1.5-MoE-A2.7B"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "norm_type": [0, 1],
+        "add_bias": [true, false],
+        "out_flag": [true, false],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "coreNum=64 (ascend950), perCoreRows=CeilDiv(rows,64) (_arch35.cpp:445)"}
+          ],
+          "min": 1, "max": 256, "random_count": 2,
+          "axis_role": "core_split"
+        },
+        "expertCount": {
+          "thresholds": [
+            {"value": 32, "type": "alignment", "source": "ONE_REPEAT_SORT_NUM=32, expertCount % 32 决定是否需要 mask 填充 (arch35/common.h:23, _regbase.h:180-189)"}
+          ],
+          "min": 2, "max": 2048, "random_count": 2,
+          "axis_role": "instruction_align"
+        },
+        "k": {
+          "thresholds": [
+            {"value": 128, "type": "branch_split", "source": "VL_FLOAT_SIZE=VECTOR_REG_WIDTH/sizeof(float)=128, k<=128 走 smallK 否则 largeK (_regbase.h:425-441)"}
+          ],
+          "min": 1, "max": 2048, "random_count": 2
+        }
+      }
+    },
+    {
+      "id": "group_max_sort32",
+      "description": "分组路径 + MAX 选组 + perGroupExpertCountAlign==32 (Sort32 多 repeat)",
+      "based_on": [
+        "SortInGroup: perGroupExpertCountAlign_==32 -> Sort32 多 repeat (_regbase.h:397-398)",
+        "SelectTopKGroupIndex: groupSelectMode_!=1 -> top1 max (_regbase.h:486)",
+        "Process: kGroup_!=groupCount_ && groupCount_!=expertCount_ -> 完整分组路径 (_regbase.h:1114-1133)"
+      ],
+      "constraints": [
+        {"requires": {"group_select_mode": 0}},
+        "expertCount % groupCount == 0 (_arch35.cpp:204)",
+        "expertCount / groupCount <= 32 (使 CeilAlign(perGroupExpertCount,32)==32)",
+        "kGroup < groupCount && groupCount != expertCount (进入完整分组路径)",
+        "k <= kGroup * (expertCount / groupCount) (_arch35.cpp:218)",
+        "groupCount * 32 <= 2048 即 groupCount <= 64 (_arch35.cpp:222-227)"
+      ],
+      "low_configs": [
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 256, "group_count": 8, "k_group": 4, "k": 8, "norm_type": 1, "add_bias": true, "out_flag": false, "group_select_mode": 0, "note": "DeepSeek-V3 (E=256,gc=8,pge=32)"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "norm_type": [0, 1],
+        "add_bias": [true, false],
+        "out_flag": [true, false],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "coreNum=64"}
+          ],
+          "min": 1, "max": 256, "random_count": 2,
+          "axis_role": "core_split"
+        },
+        "expertCount": [64, 128, 256],
+        "group_count": [2, 4, 8],
+        "k_group": [1, 2, 4],
+        "k": [1, 2, 4, 8, 16, 32]
+      }
+    },
+    {
+      "id": "group_max_sort_large",
+      "description": "分组路径 + MAX 选组 + perGroupExpertCountAlign>32 (Sort<float,true> 按组循环)",
+      "based_on": [
+        "SortInGroup: perGroupExpertCountAlign_>32 -> Sort<float,true> 按组循环 (_regbase.h:400-404)",
+        "SelectTopKGroupIndex: groupSelectMode_!=1 -> top1 max (_regbase.h:486)"
+      ],
+      "constraints": [
+        {"requires": {"group_select_mode": 0}},
+        "expertCount % groupCount == 0",
+        "expertCount / groupCount > 32",
+        "kGroup < groupCount && groupCount != expertCount",
+        "k <= kGroup * (expertCount / groupCount)",
+        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048"
+      ],
+      "low_configs": [
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 160, "group_count": 2, "k_group": 1, "k": 6, "norm_type": 0, "add_bias": false, "out_flag": false, "group_select_mode": 0, "note": "DeepSeek-V2 style (E=160,gc=2,pge=80)"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "norm_type": [0, 1],
+        "add_bias": [true, false],
+        "out_flag": [true, false],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "coreNum=64"}
+          ],
+          "min": 1, "max": 256, "random_count": 2,
+          "axis_role": "core_split"
+        },
+        "expertCount": [128, 192, 256, 512],
+        "group_count": [2, 4],
+        "k_group": [1, 2],
+        "k": [1, 2, 4, 8, 16]
+      }
+    },
+    {
+      "id": "group_sum",
+      "description": "分组路径 + SUM 选组（top2 求和排序 group）",
+      "based_on": [
+        "SelectTopKGroupIndex: groupSelectMode_==1 -> top2 sum (_regbase.h:460)",
+        "CheckAttr: groupSelectMode_==SUM 要求 perGroupExpertCount >= 2 (_arch35.cpp:212-213)"
+      ],
+      "constraints": [
+        {"requires": {"group_select_mode": 1}},
+        "expertCount % groupCount == 0",
+        "expertCount / groupCount >= 2 (SUM 模式要求)",
+        "kGroup < groupCount && groupCount != expertCount",
+        "k <= kGroup * (expertCount / groupCount)",
+        "groupCount * CeilAlign(expertCount/groupCount, 32) <= 2048"
+      ],
+      "low_configs": [
+        {"x_dtype": "bfloat16", "rows": 4096, "expertCount": 256, "group_count": 8, "k_group": 4, "k": 8, "norm_type": 1, "add_bias": true, "out_flag": false, "group_select_mode": 1, "note": "DeepSeek-V3 with SUM mode"}
+      ],
+      "dimensions": {
+        "x_dtype": ["float16", "float32", "bfloat16"],
+        "norm_type": [0, 1],
+        "add_bias": [true, false],
+        "out_flag": [true, false],
+        "rows": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "source": "coreNum=64"}
+          ],
+          "min": 1, "max": 256, "random_count": 2,
+          "axis_role": "core_split"
+        },
+        "expertCount": [64, 128, 256],
+        "group_count": [2, 4, 8],
+        "k_group": [1, 2, 4],
+        "k": [1, 2, 4, 8, 16, 32]
+      }
+    }
+  ],
+  "platform": "ascend950",
+  "platform_cores": 64,
+  "platform_ub_kb": 240,
+  "coverage": "medium"
+}

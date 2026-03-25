@@ -85,17 +85,11 @@ ELSE:
 
 **主 Claude 合并后输出**：`dimensions.json`（含 constraints + low_configs）+ `test_design.md`
 
-**输出后向用户展示 test_design.md**，特别是：
-- 第 4 节（测试关注点）的 group 摘要和 shape 范围
-- 第 5 节（未确认项）——逐条询问用户是否同意忽略，或提供补充信息
-
-用户确认后才进入 Step 3。如果用户对未确认项有意见，按用户意见调整 dimensions.json 后重新展示。
-
 参考提示词：`references/prompts/code-analyzer.md`
 
 ---
 
-## Step 3：交叉验证 + 用户确认
+## Step 3：交叉验证
 
 **执行方式**：派 1 个独立子 agent（不复用 Step 2 的 agent，确保独立视角）。将 dimensions.json + test_design.md + 源码路径传给子 agent。
 
@@ -106,15 +100,25 @@ ELSE:
 2. **warn 项**：逐条判断是否需要修正，将结论写入 test_design.md 的"验证结论"节
 3. **pass 项**：无需处理
 
-**修正完成后，将 verification_report 的摘要和处理决定更新到 test_design.md，然后停下来等用户确认**：
-
-> "Step 3 验证完成。verification_report 状态为 {status}。
-> - {N} 项 pass，{M} 项 warn（已处理），{K} 项 fail（已修正）。
-> 请检视 test_design.md 和 dimensions.json，确认后继续 Step 4。"
-
-**用户确认后才能进入 Step 4。**
-
 参考提示词：`references/prompts/test-design-checker.md`
+
+---
+
+## Step 2+3 完成后：用户确认
+
+将验证结论更新到 test_design.md 后，**停下来展示 test_design.md 给用户确认**：
+
+- 第 4 节（测试关注点）的 group 摘要和 shape 范围
+- 第 5 节（未确认项）——逐条询问用户是否同意忽略，或提供补充信息
+- 第 7 节（验证结论）——哪些 warn 已修正，哪些接受
+
+> "源码分析和交叉验证已完成，请检视 test_design.md：
+> - {N} 个 group，预估 ~{M} 组参数
+> - {K} 个未确认项需要您决定
+> - 验证状态：{status}
+> 确认后继续 Step 4。"
+
+**用户确认后才能进入 Step 4。** 如果用户对未确认项有意见或要调整 group，按用户意见修改 dimensions.json 后重新展示。
 
 ---
 

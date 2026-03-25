@@ -49,7 +49,7 @@ Step 6  主 Claude 生成 pytest
 
 用户可自定义修改。写入 dimensions.json：`platform_cores` + `platform_ub_kb`。
 
-## Step 2: 源码分析 + 用户确认
+## Step 2: 源码分析
 
 派多个子 agent 并行读取算子源码（tiling 代码、kernel 代码、torch 接口等），提取源码事实后归纳测试维度。
 
@@ -58,15 +58,9 @@ Step 6  主 Claude 生成 pytest
 - `dimensions.json` — 维度定义 + constraints + low_configs（引擎消费）
 - `test_design.md` — 人可读的测试设计文档
 
-**输出后向用户展示 test_design.md**，重点确认：
-1. 第 4 节 group 摘要和 shape 范围是否合理
-2. 第 5 节未确认项——用户逐条决定：忽略/补充信息/需要额外测试
-
-用户确认后才进入 Step 3。
-
 参考提示词：`references/prompts/code-analyzer.md`
 
-## Step 3: 交叉验证 + 用户确认
+## Step 3: 交叉验证
 
 派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json 和 test_design.md 的正确性。
 
@@ -77,8 +71,15 @@ Step 6  主 Claude 生成 pytest
 1. fail 项 → 必须修正，回 Step 2，最多 3 轮
 2. warn 项 → 逐条判断是否修正，将结论写入 test_design.md 的"验证结论"节
 3. 将 verification_report 摘要更新到 test_design.md
-4. **停下来等用户确认 test_design.md 和 dimensions.json**
-5. 用户确认后才能进入 Step 4
+
+## Step 2+3 完成后：用户确认
+
+展示 test_design.md 给用户，重点确认：
+1. 第 4 节 group 摘要和 shape 范围
+2. 第 5 节未确认项——用户逐条决定：忽略/补充信息/需要额外测试
+3. 第 7 节验证结论
+
+用户确认后才进入 Step 4。如果用户要调整，修改后重新展示。
 
 参考提示词：`references/prompts/test-design-checker.md`
 
