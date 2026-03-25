@@ -1,0 +1,408 @@
+{
+  "op_name": "MoeGatingTopK",
+  "platform": "ascend950",
+  "dimensions_json": "whitebox_result/moe_gating_top_k/dimensions.json",
+  "test_design_md": "whitebox_result/moe_gating_top_k/test_design.md",
+  "verification_date": "2026-03-25",
+
+  "checks": {
+    "thresholds_traceable": {
+      "status": "PASS",
+      "details": [
+        {
+          "threshold": "rows branch_split@64",
+          "source_claim": "coreNum=64 (ascend950), perCoreRows=CeilDiv(rows,64) (_arch35.cpp:445)",
+          "verified": true,
+          "evidence": "_arch35.cpp:445 确认 perCoreRows = CeilDiv(rows_, aicoreParams_.numBlocks), numBlocks 从 ascendcPlatform.GetCoreNumAiv() 获取; ascend950 有 64 AIV 核"
+        },
+        {
+          "threshold": "expertCount alignment@32",
+          "source_claim": "ONE_REPEAT_SORT_NUM=32, expertCount % 32 决定是否需要 mask 填充 (arch35/common.h:23, _regbase.h:180-189)",
+          "verified": true,
+          "evidence": "arch35/common.h:23 定义 ONE_REPEAT_SORT_NUM=32; _regbase.h:180-189 用 perGroupExpertCount_ % ONE_REPEAT_SORT_NUM 判断是否 pad MIN_FP32; _arch35.cpp:198 CeilAlign(groupExpertCount, 32L)"
+        },
+        {
+          "threshold": "k branch_split@128 (VL_FLOAT_SIZE)",
+          "source_claim": "VL_FLOAT_SIZE=VECTOR_REG_WIDTH/sizeof(float)=128, k<=128 走 smallK 否则 largeK (_regbase.h:425-441)",
+          "verified": true,
+          "evidence": "_regbase.h:32 定义 VL_FLOAT_SIZE = VECTOR_REG_WIDTH / sizeof(float); _regbase.h:425 判断 k_ <= VL_FLOAT_SIZE 选择 smallK/largeK 分支; ascend950 VECTOR_REG_WIDTH=512 字节 -> VL_FLOAT_SIZE=128 (推断值, 源码中为平台宏)"
+        }
+      ]
+    },
+
+    "groups_coverage": {
+      "status": "WARN",
+      "details": [
+        {
+          "source_branch": "Process: kGroup_==groupCount_ || groupCount_==expertCount_ -> TopKCompute 快速路径 (_regbase.h:1098)",
+          "covered_by": "fast_path",
+          "verified": true
+        },
+        {
+          "source_branch": "Process: else -> SortInGroup+SelectTopKGroupIndex+FinalSort 完整分组路径 (_regbase.h:1114-1133)",
+          "covered_by": "group_max_sort32, group_max_sort_large, group_sum",
+          "verified": true
+        },
+        {
+          "source_branch": "SortInGroup: perGroupExpertCountAlign_==32 -> Sort32 (_regbase.h:397-398)",
+          "covered_by": "group_max_sort32",
+          "verified": true
+        },
+        {
+          "source_branch": "SortInGroup: perGroupExpertCountAlign_>32 -> Sort<float,true> 按组循环 (_regbase.h:400-404)",
+          "covered_by": "group_max_sort_large",
+          "verified": true
+        },
+        {
+          "source_branch": "SelectTopKGroupIndex: groupSelectMode_==1 -> SUM (top2 PairReduceSum) (_regbase.h:460)",
+          "covered_by": "group_sum",
+          "verified": true
+        },
+        {
+          "source_branch": "SelectTopKGroupIndex: groupSelectMode_!=1 -> MAX (top1) (_regbase.h:486-508)",
+          "covered_by": "group_max_sort32, group_max_sort_large",
+          "verified": true
+        },
+        {
+          "source_branch": "TopKCompute: k<=VL_FLOAT_SIZE -> smallK; k>VL_FLOAT_SIZE -> largeK (_regbase.h:425-441)",
+          "covered_by": "fast_path (k 阈值 128)",
+          "verified": true
+        },
+        {
+          "source_branch": "TopKCompute: expertIdxPad!=0 (NotAlignEVF) vs expertIdxPad==0 (AlignEVF) (_regbase.h:424-441)",
+          "covered_by": "fast_path expertCount alignment@32 覆盖对齐与非对齐",
+          "verified": true
+        },
+        {
+          "source_branch": "vmsCount>0 (kGroup>4) 归并排序路径 (_arch35.cpp:457-463, FinalSortByKGroup 中 MrgSort4)",
+          "covered_by": "未覆盖",
+          "verified": false,
+          "issue": "所有分组 group 的 k_group 枚举值上限为 4, vmsCount 始终为 0。源码中 kGroup>4 时 vmsCount>=1, 会触发 FinalSortAfterKGroup 中额外的归并排序循环。建议在 group_max_sort32 或 group_sum 中增加 k_group=5 或 8 的取值 (需 groupCount>=6 或 9)"
+        },
+        {
+          "source_branch": "group_sum 内部 Sort32 vs Sort循环 子分支",
+          "covered_by": "group_sum 合并覆盖 (expertCount=[64,128,256], gc=[2,4,8], 既有 pge<=32 也有 pge>32)",
+          "verified": true,
+          "note": "group_sum 的 expertCount/group_count 组合覆盖了两种 Sort 子路径, 虽然没有拆成两个子 group, 但组合空间足够"
+        }
+      ]
+    },
+
+    "dimension_values_complete": {
+      "status": "WARN",
+      "details": [
+        {
+          "dimension": "x_dtype",
+          "json_values": ["float16", "float32", "bfloat16"],
+          "source_values": ["DT_FLOAT16", "DT_FLOAT", "DT_BF16"],
+          "match": true
+        },
+        {
+          "dimension": "norm_type",
+          "json_values": [0, 1],
+          "source_values": [0, 1],
+          "match": true,
+          "evidence": "_arch35.cpp:232-235 只允许 SOFTMAX(0) 和 SIGMOID(1)"
+        },
+        {
+          "dimension": "group_select_mode",
+          "json_values": [0, 1],
+          "source_values": [0, 1],
+          "match": true,
+          "evidence": "_arch35.cpp:216-219 只允许 MAX(0) 和 SUM(1)"
+        },
+        {
+          "dimension": "add_bias",
+          "json_values": [true, false],
+          "source_values": ["bias!=nullptr", "bias==nullptr"],
+          "match": true
+        },
+        {
+          "dimension": "out_flag",
+          "json_values": [true, false],
+          "source_values": [true, false],
+          "match": true
+        },
+        {
+          "dimension": "expertCount (fast_path)",
+          "json_min": 2,
+          "source_min": 1,
+          "issue": "源码未禁止 expertCount=1 (只要 k<=expertCount 即 k=1)。min=2 偏保守, 遗漏 expertCount=1 边界。影响较小。"
+        },
+        {
+          "dimension": "renorm",
+          "json_values": "未列为维度 (固定为 0)",
+          "source_values": "ascend950 只支持 renorm=0 (_arch35.cpp:228-229)",
+          "match": true,
+          "note": "正确排除"
+        }
+      ]
+    },
+
+    "constraints_correct": {
+      "status": "PASS",
+      "details": [
+        {
+          "group": "fast_path",
+          "constraint": "group_count=1",
+          "verified": true,
+          "evidence": "tiling _arch35.cpp:191-194 将 kGroup==groupCount||groupCount==expertCount 归一化为 kGroup=1,groupCount=1"
+        },
+        {
+          "group": "fast_path",
+          "constraint": "k <= expertCount",
+          "verified": true,
+          "evidence": "_arch35.cpp:164-168 CheckInputShape 校验 k_ > expertCount_ -> FAIL"
+        },
+        {
+          "group": "fast_path",
+          "constraint": "expertCount <= 2048",
+          "verified": true,
+          "evidence": "_arch35.cpp:146-148 & line 40: MAX_EXPERT_COUNT=2048"
+        },
+        {
+          "group": "group_max_sort32",
+          "constraint": "expertCount % groupCount == 0",
+          "verified": true,
+          "evidence": "_arch35.cpp:178-180"
+        },
+        {
+          "group": "group_max_sort32",
+          "constraint": "expertCount / groupCount <= 32 (使 CeilAlign(pge,32)==32)",
+          "verified": true,
+          "evidence": "CeilAlign(pge, 32)==32 当且仅当 pge<=32"
+        },
+        {
+          "group": "group_max_sort32",
+          "constraint": "kGroup < groupCount && groupCount != expertCount",
+          "verified": true,
+          "evidence": "若 kGroup>=groupCount, tiling 会归一化为 fast_path (_arch35.cpp:191-194)"
+        },
+        {
+          "group": "group_max_sort32",
+          "constraint": "k <= kGroup * (expertCount / groupCount)",
+          "verified": true,
+          "evidence": "_arch35.cpp:207-211"
+        },
+        {
+          "group": "group_max_sort32",
+          "constraint": "groupCount * 32 <= 2048",
+          "verified": true,
+          "evidence": "_arch35.cpp:202-205, 当 perGroupExpertCountAlign==32 时等价于 groupCount*32<=2048"
+        },
+        {
+          "group": "group_max_sort_large",
+          "constraints_verified": true,
+          "note": "与 group_max_sort32 类似, 但 pge>32, groupCount*CeilAlign(pge,32)<=2048"
+        },
+        {
+          "group": "group_sum",
+          "constraint": "expertCount / groupCount >= 2 (SUM 模式)",
+          "verified": true,
+          "evidence": "_arch35.cpp:220-226: groupSelectMode_==SUM && groupExpertCount < 2 -> FAIL"
+        },
+        {
+          "group": "group_sum",
+          "constraint_missing": "group_sum 的 expertCount/group_count 组合既包含 pge<=32 也包含 pge>32, 虽然没有拆分约束, 但实际 SortInGroup 内部会走不同分支。作为单个 group 合并处理可接受。",
+          "severity": "info"
+        }
+      ]
+    },
+
+    "numeric_ranges_match": {
+      "status": "WARN",
+      "details": [
+        {
+          "dimension": "rows",
+          "json_range": {"min": 1, "max": 256},
+          "source_range": "rows >= 1 (隐含, xShape dim[0]), 无上限约束",
+          "issue": "max=256 较低, 源码无 rows 上限。对于分核覆盖, rows=256 足够覆盖 > coreNum(64) 场景, 但真实网络 rows 可达 4096+。low_configs 中已包含 rows=4096, 部分弥补。这是 pairwise 展开范围的人为限制, 可接受。"
+        },
+        {
+          "dimension": "expertCount (fast_path)",
+          "json_range": {"min": 2, "max": 2048},
+          "source_range": "expertCount >= 1, expertCount <= 2048",
+          "issue": "min=2 vs 源码允许 1, 见 dimension_values_complete"
+        },
+        {
+          "dimension": "k (fast_path)",
+          "json_range": {"min": 1, "max": 2048},
+          "source_range": "k >= 1 (_arch35.cpp:173), k <= expertCount (<=2048)",
+          "match": true
+        },
+        {
+          "dimension": "alignment expertCount@32",
+          "verified": true,
+          "evidence": "ONE_REPEAT_SORT_NUM=32 (arch35/common.h:23), CeilAlign(pge, 32) (tiling _arch35.cpp:198)"
+        }
+      ]
+    },
+
+    "platform_consistency": {
+      "status": "PASS",
+      "details": [
+        {
+          "field": "platform",
+          "json_value": "ascend950",
+          "verified": true,
+          "evidence": "_def.cpp:66 AddConfig(\"ascend950\", regbaseCfg)"
+        },
+        {
+          "field": "platform_cores",
+          "json_value": 64,
+          "verified": true,
+          "evidence": "ascend950 64 AIV 核, _arch35.cpp:379 GetCoreNumAiv()"
+        },
+        {
+          "field": "platform_ub_kb",
+          "json_value": 240,
+          "verified": true,
+          "evidence": "ascend950 UB=240KB"
+        },
+        {
+          "field": "dtype_binary_registration",
+          "verified": true,
+          "evidence": "binary.json 注册了 float32, float16, bfloat16 三种 dtype, 与 dimensions.json x_dtype 一致"
+        },
+        {
+          "field": "tiling_key",
+          "verified": true,
+          "evidence": "TilingKey=10000, priority=1000 (_arch35.cpp:25,523), IsRegbaseSocVersion 决定 ascend950 走此路径"
+        }
+      ]
+    },
+
+    "low_configs_present": {
+      "status": "PASS",
+      "details": [
+        {
+          "group": "fast_path",
+          "has_low_configs": true,
+          "count": 5,
+          "configs_valid": true,
+          "notes": [
+            "Mixtral-8x7B (E=8,k=2): 满足 group_count=1, k<=E, E<=2048",
+            "Qwen2-57B-A14B (E=64,k=8): 满足约束",
+            "Qwen3-30B-A3B (E=128,k=8): 满足约束",
+            "Switch Transformer (E=8,k=1): 满足约束",
+            "Qwen1.5-MoE-A2.7B (E=60,k=4): 满足约束, E%32!=0 覆盖非对齐路径"
+          ]
+        },
+        {
+          "group": "group_max_sort32",
+          "has_low_configs": true,
+          "count": 1,
+          "configs_valid": true,
+          "notes": [
+            "DeepSeek-V3 (E=256,gc=8,k_group=4,k=8,pge=32): 满足 group_select_mode=0, E%gc==0, pge<=32, kGroup<gc, k<=kGroup*pge=128, gc*32=256<=2048"
+          ]
+        },
+        {
+          "group": "group_max_sort_large",
+          "has_low_configs": true,
+          "count": 1,
+          "configs_valid": true,
+          "notes": [
+            "DeepSeek-V2 style (E=160,gc=2,k_group=1,k=6,pge=80): 满足 group_select_mode=0, pge>32, k<=kGroup*pge=80, gc*CeilAlign(80,32)=2*96=192<=2048"
+          ]
+        },
+        {
+          "group": "group_sum",
+          "has_low_configs": true,
+          "count": 1,
+          "configs_valid": true,
+          "notes": [
+            "DeepSeek-V3 with SUM (E=256,gc=8,k_group=4,k=8): 满足 group_select_mode=1, pge=32>=2, 其他约束同 group_max_sort32"
+          ]
+        }
+      ]
+    },
+
+    "kernel_coverage": {
+      "status": "WARN",
+      "details": [
+        {
+          "group": "fast_path",
+          "has_kernel_coverage_table": true,
+          "core_split_axis": {
+            "axis": "rows",
+            "platform_cores_threshold": 64,
+            "covers_lt_cores": true,
+            "covers_eq_cores": true,
+            "covers_gt_cores": true,
+            "evidence": "rows取值: 1,32 (<64), 64,128,256 (>=64), 65,100 (>64有尾核)"
+          },
+          "ub_split_axis": {
+            "note": "该算子按行独立处理, 每行 expertCount<=2048 个 float (最多 8KB), 远小于 240KB UB, 无 UB 切分轴"
+          },
+          "instruction_align_axis": {
+            "axis": "expertCount",
+            "alignment_value": 32,
+            "covers_aligned": true,
+            "covers_unaligned": true,
+            "evidence": "expertCount 取值: 32,64,128,256 (对齐) 和 8,31,33,60 (非对齐)"
+          },
+          "verified": true
+        },
+        {
+          "group": "group_max_sort32",
+          "has_kernel_coverage_table": true,
+          "core_split_axis": {
+            "covers_lt_cores": true,
+            "covers_gt_cores": true,
+            "note": "rows=1 (<64), rows=65 (>64), 但缺少 rows=64 或 rows%64==0 的纯开满核无尾核 case"
+          },
+          "verified": true,
+          "issue_minor": "缺少 rows%64==0 且 rows>=64 的取值 (如 rows=64 或 128)"
+        },
+        {
+          "group": "group_max_sort_large",
+          "has_kernel_coverage_table": true,
+          "verified": true,
+          "note": "覆盖了 Sort 按组循环分支, pge 对齐与非对齐"
+        },
+        {
+          "group": "group_sum",
+          "has_kernel_coverage_table": true,
+          "verified": true,
+          "note": "覆盖了 SUM 选组分支, pge<=32 和 pge>32 子分支"
+        },
+        {
+          "overall_gap": "vmsCount>0 路径未被任何 group 的 kernel 覆盖策略覆盖。FinalSortAfterKGroup 中的归并排序循环 (kGroup>4) 从未被测试。"
+        }
+      ]
+    }
+  },
+
+  "summary": {
+    "total_checks": 8,
+    "pass": 5,
+    "warn": 3,
+    "fail": 0,
+    "overall_status": "CONDITIONAL_PASS",
+    "critical_issues": [],
+    "notable_issues": [
+      {
+        "id": "ISSUE-1",
+        "severity": "medium",
+        "category": "groups_coverage + kernel_coverage",
+        "description": "vmsCount>0 (kGroup>4) 归并排序路径未覆盖。源码 _arch35.cpp:457-463 当 kGroup>MRGSORT_SIZE(4) 时计算 vmsCount>=1, FinalSortAfterKGroup 会执行额外归并排序循环。当前所有分组 group 的 k_group 最大值为 4, vmsCount 始终为 0。",
+        "recommendation": "在 group_max_sort32 或 group_sum 中增加 k_group>=5 的取值 (需配合 groupCount>=6). 例如 k_group=8, groupCount=16, expertCount=256 (pge=16<=32)."
+      },
+      {
+        "id": "ISSUE-2",
+        "severity": "low",
+        "category": "dimension_values_complete",
+        "description": "fast_path 的 expertCount min=2, 但源码允许 expertCount=1 (k=1 时). 遗漏边界值。",
+        "recommendation": "将 fast_path expertCount min 改为 1, 或在 low_configs 中补充 expertCount=1, k=1 的边界 case."
+      },
+      {
+        "id": "ISSUE-3",
+        "severity": "low",
+        "category": "kernel_coverage",
+        "description": "group_max_sort32 的 rows 取值 [1, 65] 缺少 rows>=64 且 rows%64==0 的无尾核场景。",
+        "recommendation": "补充 rows=64 或 rows=128 到 group_max_sort32 的 kernel 覆盖策略中。"
+      }
+    ]
+  }
+}
