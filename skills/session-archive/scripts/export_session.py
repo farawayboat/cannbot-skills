@@ -82,7 +82,11 @@ def format_time_diff(timestamp_ms: int) -> str:
 def get_current_session() -> dict:
     """获取当前最新的会话信息"""
     output = run_cmd(["opencode", "session", "list", "--format", "json", "-n", "1"])
-    sessions = json.loads(output)
+    # 过滤日志行
+    lines = output.strip().split("\n")
+    json_lines = [l for l in lines if not (l.strip().startswith("[") and "]" in l[:50])]
+    clean_output = "\n".join(json_lines)
+    sessions = json.loads(clean_output)
     if not sessions:
         print("No sessions found", file=sys.stderr)
         sys.exit(1)
@@ -94,7 +98,11 @@ def select_session(max_count: int = 5) -> dict:
     output = run_cmd(
         ["opencode", "session", "list", "--format", "json", "-n", str(max_count)]
     )
-    sessions = json.loads(output)
+    # 过滤日志行
+    lines = output.strip().split("\n")
+    json_lines = [l for l in lines if not (l.strip().startswith("[") and "]" in l[:50])]
+    clean_output = "\n".join(json_lines)
+    sessions = json.loads(clean_output)
 
     if not sessions:
         print("No sessions found", file=sys.stderr)
@@ -157,12 +165,45 @@ def export_session(session_id: str) -> dict:
         print(f"导出完成: {file_size / 1024 / 1024:.1f}MB")
 
         with open(temp_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            lines = f.readlines()
 
-    except json.JSONDecodeError as e:
-        print(f"JSON 解析失败: {e}", file=sys.stderr)
-        print(f"可能是会话数据过大或格式异常", file=sys.stderr)
-        sys.exit(1)
+        # 过滤掉日志行（以 [ 开头的行）
+        json_lines = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped.startswith("[") and "]" in stripped[:50]:
+                # 这是日志行，跳过
+                continue
+            json_lines.append(line)
+
+        content = "".join(json_lines)
+
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as e:
+            print(f"JSON 解析失败: {e}", file=sys.stderr)
+            # 尝试其他方法：找到 { 和 } 的配对
+            json_start = content.find("{")
+            if json_start >= 0:
+                # 尝试找到最后一个 }
+                brace_count = 0
+                json_end = -1
+                for i, c in enumerate(content[json_start:]):
+                    if c == "{":
+                        brace_count += 1
+                    elif c == "}":
+                        brace_count -= 1
+                        if brace_count == 0:
+                            json_end = json_start + i + 1
+                            break
+                if json_end > 0:
+                    try:
+                        return json.loads(content[json_start:json_end])
+                    except json.JSONDecodeError:
+                        pass
+            print(f"可能是会话数据过大或格式异常", file=sys.stderr)
+            sys.exit(1)
+
     finally:
         Path(temp_path).unlink(missing_ok=True)
 
@@ -213,7 +254,7 @@ def extract_metadata(session_data: dict) -> dict:
 
 
 def extract_parts_content(parts: list) -> str:
-    """从 parts 中提取文本内容"""
+    """从 parts 中提取文本内容（完整保留，不截断）"""
     texts = []
     for part in parts:
         if isinstance(part, dict):
@@ -222,19 +263,17 @@ def extract_parts_content(parts: list) -> str:
                 texts.append(text)
         elif isinstance(part, str):
             texts.append(part)
-    return "\n".join(texts)[:3000]
+    return "\n".join(texts)
 
 
 def format_diffs_summary(diffs: list) -> str:
-    """格式化文件变更摘要"""
+    """格式化文件变更摘要（完整保留所有文件）"""
     lines = ["### 文件变更"]
-    for diff in diffs[:15]:
+    for diff in diffs:
         file_path = diff.get("file", "unknown")
         additions = diff.get("additions", 0)
         deletions = diff.get("deletions", 0)
         lines.append(f"- `{file_path}` (+{additions}/-{deletions})")
-    if len(diffs) > 15:
-        lines.append(f"- ... 还有 {len(diffs) - 15} 个文件")
     return "\n".join(lines)
 
 

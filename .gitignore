@@ -1,8 +1,8 @@
 .logs/
 **/build/
-
-# Workspace directories (generated during development)
-skills/*-workspace/
+*workspace*
+*opencode*
+*ruff_cache*
 
 # Downloaded repositories
 asc-devkit/
