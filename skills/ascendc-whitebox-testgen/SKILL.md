@@ -83,11 +83,24 @@ ELSE:
 
 ---
 
-## Step 3：交叉验证
+## Step 3：交叉验证 + 用户确认
 
 **执行方式**：派 1 个独立子 agent（不复用 Step 2 的 agent，确保独立视角）。将 dimensions.json + test_design.md + 源码路径传给子 agent。
 
-子 agent 输出 `verification_report.json`。fail 时回 Step 2 修正，最多 3 轮。
+子 agent 输出 `verification_report.json`。
+
+**处理验证结果**：
+1. **fail 项**：必须修正，回 Step 2 重新分析，最多 3 轮
+2. **warn 项**：逐条判断是否需要修正，将结论写入 test_design.md 的"验证结论"节
+3. **pass 项**：无需处理
+
+**修正完成后，将 verification_report 的摘要和处理决定更新到 test_design.md，然后停下来等用户确认**：
+
+> "Step 3 验证完成。verification_report 状态为 {status}。
+> - {N} 项 pass，{M} 项 warn（已处理），{K} 项 fail（已修正）。
+> 请检视 test_design.md 和 dimensions.json，确认后继续 Step 4。"
+
+**用户确认后才能进入 Step 4。**
 
 参考提示词：`references/prompts/test-design-checker.md`
 

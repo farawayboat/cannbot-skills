@@ -386,6 +386,22 @@ dimensions.json 中的每一个维度值、每一个阈值、每一条 constrain
 ## 7. 设计估算
 | 项目 | 值 | 说明 |
 |------|----|------|
+
+## 8. 验证结论（Step 3 后填写）
+
+Step 3 交叉验证完成后，将 verification_report 的结果更新到此节：
+
+| 检查项 | 状态 | 处理决定 |
+|--------|------|---------|
+| thresholds_traceable | pass/fail/warn | 无需处理 / 已修正 / 接受风险(原因) |
+| groups_coverage | ... | ... |
+| ... | ... | ... |
+
+**需要修正的 warn/fail**：
+- {具体修正内容}
+
+**接受的 warn（不修正）**：
+- {原因}
 ```
 
 ## Quick Reference

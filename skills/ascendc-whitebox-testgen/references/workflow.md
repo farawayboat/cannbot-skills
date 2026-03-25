@@ -58,16 +58,19 @@ Step 6  主 Claude 生成 pytest
 
 参考提示词：`references/prompts/code-analyzer.md`
 
-## Step 3: 交叉验证
+## Step 3: 交叉验证 + 用户确认
 
 派独立的 test-design-checker 子 agent，对照源码验证 dimensions.json 和 test_design.md 的正确性。
 
 **输入**：dimensions.json + test_design.md + 源码路径
 **输出**：`verification_report.json`（status: pass / fail / pass_with_warnings）
 
-- pass → 继续 Step 4
-- pass_with_warnings → 继续 Step 4，但 warnings 记录在案供后续审查
-- fail → 回 Step 2 修正，最多 3 轮
+**处理流程**：
+1. fail 项 → 必须修正，回 Step 2，最多 3 轮
+2. warn 项 → 逐条判断是否修正，将结论写入 test_design.md 的"验证结论"节
+3. 将 verification_report 摘要更新到 test_design.md
+4. **停下来等用户确认 test_design.md 和 dimensions.json**
+5. 用户确认后才能进入 Step 4
 
 参考提示词：`references/prompts/test-design-checker.md`
 
