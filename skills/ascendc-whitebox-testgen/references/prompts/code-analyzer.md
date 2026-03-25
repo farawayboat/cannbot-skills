@@ -104,6 +104,26 @@
 }
 ```
 
+### low_configs：常见网络 shape
+
+每个 group 应包含 `low_configs` 字段——一组代表真实网络场景的参数配置。所有覆盖档位都会包含这些用例（low 只跑这些，medium/high 在此基础上叠加组合展开）。
+
+**收集方式**：
+1. 根据算子语义判断它常用于哪类网络（如 SwiGLU → LLM 的 FFN 层）
+2. **用 WebSearch 搜索**常见模型的参数配置（如 "LLaMA hidden size"、"Mixtral FFN dim"）
+3. 结合搜索结果和算子理解，列出 3-6 组代表性配置
+
+```json
+"low_configs": [
+  {"x_dtype": "bfloat16", "dst_type": 2, "x_last": 11008, "inDimx": 1, "note": "LLaMA-7B FFN 单 token"},
+  {"x_dtype": "bfloat16", "dst_type": 36, "x_last": 13824, "inDimx": 128, "note": "LLaMA-13B FFN batch"},
+  {"x_dtype": "float16", "dst_type": 2, "x_last": 28672, "inDimx": 1, "note": "LLaMA-70B FFN 单 token"},
+  {"x_dtype": "bfloat16", "dst_type": 2, "x_last": 14336, "inDimx": 64, "note": "Mixtral-8x7B FFN"}
+]
+```
+
+### 维度格式
+
 dimensions.json 中的维度有两种格式（引擎消费的）：
 - **枚举列表**：`["a", "b", "c"]` — 适用于 dtype、属性值、布尔分支、离散白名单等
 - **阈值/范围定义**：`{"thresholds": [...], "min": N, "max": N}` — 适用于有数值边界的连续维度
