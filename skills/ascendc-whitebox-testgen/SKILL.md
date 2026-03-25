@@ -5,105 +5,57 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 
 ## 概述
 
-AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
+分析算子源码，自动生成可直接 `pytest` 执行的白盒测试文件。
 
-1. **Step 1**: 用户输入（算子路径、平台、覆盖档位）
-2. **Step 2**: 子 agent 并行分析源码 → `dimensions.json` + `test_design.md`
-3. **Step 3**: verifier 子 agent 交叉验证 → `verification_report.json`
-4. **Step 4**: enumerator 枚举参数组合 → `params.json`
-5. **Step 5**: 生成完整可执行 `test_{op_name}.py`
-6. **Step 6**: reviewer 子 agent 最终审查 → `review_report.json`
+详细执行流程参考：[`references/workflow.md`](references/workflow.md)
 
----
+## 输入
 
-## Step 2：并行分析源码
+缺失项主动询问，一次性问完。
 
-派 2-3 个子 agent 并行（Agent tool, subagent_type="general-purpose"）：
+| 输入 | 必选/可选 | 默认值 | 说明 |
+|------|----------|--------|------|
+| 算子源码路径 | 必选 | 无 | |
+| 目标平台 | 可选 | ascend950 | |
+| 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30）；**medium**：Pairwise + 常见网络 shape（~100-300）；**high**：全笛卡尔积 + 常见网络 shape（~1000+） |
+| 输出目录 | 可选 | `./whitebox_result/{op_name}/` | |
 
-- **Agent A（tiling）**: op_host/*_tiling*.cpp, config/*.ini → 阈值、分支条件、key 编码
-- **Agent B（kernel）**: op_kernel/arch35/*.h → 内部分支、dtype 处理
-- **Agent C（接口）**: _def.cpp 或 torch_ops_extension/csrc/ → dtype 组合、属性、shape 规则
+用户输入后，展示即将执行的完整参数并等待确认：
 
-合并输出：`dimensions.json` + `test_design.md`
+> "即将为 {op_name} 生成白盒测试：
+> - 平台：ascend950（64 核, 240KB UB）
+> - 覆盖档位：medium
+> - 输出目录：./whitebox_result/{op_name}/
+>
+> 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
-参考提示词：`references/prompts/source-analyzer.md`
+平台参数默认值：ascend910b（48核, 192KB UB）/ ascend950（64核, 240KB UB）。用户可自定义。
 
----
+## 最终产物
 
-## Step 3：交叉验证
-
-派 1 个 verifier 子 agent（独立视角）。
-
-参考提示词：`references/prompts/verifier.md`
-
-fail 时回 Step 2 修正，最多 3 轮。
-
----
-
-## Step 4：枚举参数组合
-
-```bash
-python scripts/run.py \
-  --dimensions result/{op}/dimensions.json \
-  --output_dir result/{op}/ \
-  --coverage medium --seed 42
 ```
-
----
-
-## Step 5：生成 pytest
-
-主 Claude 读取 params.json + reference + 接口信息，生成 `test_{op_name}.py`。
-
-要求：
-- 可直接 `pytest` 执行（需 NPU + torch_npu）
-- PARAMS 列表内嵌
-- 包含 reference 实现
-- `torch.testing.assert_close` 精度对比
-
----
-
-## Step 6：最终审查
-
-派 1 个 reviewer 子 agent。参考提示词：`references/prompts/reviewer.md`
-
----
-
-## dimensions.json 格式
-
-```json
-{
-  "groups": [
-    {"id": "path_a", "dimensions": {"x_dtype": ["fp16"], "D": {"thresholds": [...], "min": 2, "max": 10240}}},
-    {"id": "path_b", "dimensions": {"x_dtype": ["int32"], "D": {"thresholds": [...], "min": 10242, "max": 65536}}}
-  ],
-  "coverage": "medium"
-}
+whitebox_result/{op_name}/
+├── dimensions.json          # Step 2
+├── test_design.md           # Step 2 + Step 3 验证结论（用户检视文档）
+├── verification_report.json # Step 3
+├── params.json              # Step 4
+├── review_report.json       # Step 5
+└── test_{op_name}.py        # Step 6
 ```
-
-维度值两种写法：
-- 枚举列表：`["float16", "bfloat16"]`
-- 阈值/范围：`{"thresholds": [...], "min": N, "max": N, "alignment": N}`
-
-阈值类型：`branch_split`（v-1,v,v+1）、`alignment`（k*v-1,k*v）、`divisor`（k*v,k*v+1）
-
----
 
 ## 资源文件
 
-| 文件 | 用途 |
-|------|------|
-| `references/prompts/source-analyzer.md` | Step 2 分析提示词 |
-| `references/prompts/verifier.md` | Step 3 验证提示词 |
-| `references/prompts/reviewer.md` | Step 6 审查提示词 |
-| `references/workflow.md` | 流程说明 |
-| `scripts/run.py` | Step 4 CLI 入口 |
-| `scripts/engine/enumerator.py` | 参数枚举器（~270 行） |
-
----
+| 文件 | 何时加载 | 用途 |
+|------|----------|------|
+| `references/workflow.md` | 首次使用 | 详细执行流程 |
+| `references/prompts/code-analyzer.md` | Step 2 | 源码分析提示词 |
+| `references/prompts/test-design-checker.md` | Step 3 | 验证提示词 |
+| `references/prompts/result-checker.md` | Step 5 | 审查提示词 |
+| `references/prompts/pytest-generator.md` | Step 6 | pytest 生成提示词 |
+| `scripts/run.py` | Step 4 | CLI 入口 |
 
 ## 运行前提
 
 - Python 3.10+
-- 算子源码（op_host/ + op_kernel/ 或 torch_ops_extension/）
+- 算子源码（tiling 代码 + kernel 代码，或 torch 接口）
 - 无额外 pip 依赖（仅 stdlib）
