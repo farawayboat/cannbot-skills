@@ -43,12 +43,12 @@ add_example/
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 
 # 2. 编译算子
-bash build.sh --pkg --soc=ascend910b -j8
+bash build.sh --soc=ascend910b -j8
 
-# 3. 运行 UT 测试
+# 3. 运行 UT 测试（编译后自动运行）
 bash build.sh -u --soc=ascend910b
 
-# 4. 运行 ST 测试（Mock 模式，无需 NPU）
+# 4. 运行 ST 测试（Real 模式，需 NPU；Mock 模式需进入 tests/st 目录运行）
 bash build.sh -s --soc=ascend910b
 ```
 

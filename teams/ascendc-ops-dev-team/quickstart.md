@@ -164,10 +164,10 @@ ops/add_custom/
 ├── CMakeLists.txt              # 编译配置文件
 ├── README.md                   # 算子使用说明
 ├── docs/                       # 设计文档目录
-│   ├── DEVELOPMENT_LOG.md      # 开发日志
-│   ├── REQUIREMENT_ANALYSIS.md # 需求分析文档
-│   ├── DETAILED_DESIGN.md      # 详细设计文档
-│   └── TEST_DESIGN.md          # 测试设计文档
+│   ├── LOG.md                  # 开发日志
+│   ├── REQUIREMENTS.md         # 需求分析文档
+│   ├── DESIGN.md               # 详细设计文档
+│   └── TEST.md                 # 测试设计文档
 ├── op_host/                    # Host 代码层
 │   ├── add_custom_def.cpp      # 算子定义
 │   ├── add_custom_infershape.cpp # Shape推导

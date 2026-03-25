@@ -30,7 +30,7 @@
 
 ## 开发日志记录原则
 
-所有 Subagent 更新 DEVELOPMENT_LOG.md 时遵循：
+所有 Subagent 更新 LOG.md 时遵循：
 - **只记结论**：状态变化、关键决策用 1-2 行摘要
 - **问题另存**：复杂问题解决过程写入 `./issues/issue_{YYYYMMDD}_{关键词}.md`，日志只放链接
 - **不放代码**：代码片段放 commit 或设计文档
@@ -80,7 +80,7 @@ Task 调用参数：
 - 环境检查指南：使用 ascendc-env-check skill
 
 【输出】
-- 开发日志：ops/{operator_name}/docs/DEVELOPMENT_LOG.md
+- 开发日志：ops/{operator_name}/docs/LOG.md
 
 【验收标准】
 - 开发日志文件已创建
@@ -103,11 +103,11 @@ scene: requirement-analysis
 执行需求分析任务。
 
 【输入】
-- 用户原始需求：从开发日志 ops/{operator_name}/docs/DEVELOPMENT_LOG.md 读取
+- 用户原始需求：从开发日志 ops/{operator_name}/docs/LOG.md 读取
 - 算子名称：{operator_name}
 
 【输出】
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 
 【验收标准】
 文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
@@ -128,12 +128,12 @@ scene: design
 执行方案设计任务。
 
 【输入】
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
+- 迭代执行计划：ops/{operator_name}/docs/PLAN.md
 
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
@@ -155,12 +155,12 @@ scene: test-design
 执行测试设计任务。
 
 【输入】
-- 需求分析文档：ops/{operator_name}/docs/REQUIREMENT_ANALYSIS.md
-- 详细设计文档：ops/{operator_name}/docs/DETAILED_DESIGN.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子文档：{operator_name}.md
 
 【输出】
-- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 测试设计文档：ops/{operator_name}/docs/TEST.md
 - 测试用例：ops/{operator_name}/tests/st/testcases/
 
 【验收标准】
@@ -182,7 +182,7 @@ Task 调用参数：
 执行 迭代 {N} 代码开发任务。
 
 【输入】
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子目录：ops/{operator_name}/
 
 【输出】
@@ -199,7 +199,7 @@ Task 调用参数：
 
 > ⚠️ **强制并行** - 所有穿刺Task + 主线Task 必须在同一次响应中同时发起
 
-**📌 参数来源**：直接从 `{operator_name}_ITERATION_PLAN.md` 的「迭代一穿刺列表」复制，主Agent无需自行判断或修改
+**📌 参数来源**：直接从 `PLAN.md` 的「迭代一穿刺列表」复制，主Agent无需自行判断或修改
 
 ```
 Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
@@ -220,9 +220,9 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 - 算子名称: {operator_name}
 
 【输入】
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
-- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
+- 迭代执行计划：ops/{operator_name}/docs/PLAN.md
 
 【输出】
 - 输出目录：ops/{operator_name}/probe/{task_name}/
@@ -242,7 +242,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 > ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
 
-**📌 参数来源**：从 `{operator_name}_ITERATION_PLAN.md` 的「迭代三任务」中提取相关任务
+**📌 参数来源**：从 `PLAN.md` 的「迭代三任务」中提取相关任务
 
 ```
 Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
@@ -263,10 +263,10 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 - 算子名称: {operator_name}
 
 【输入】
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
-- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - 迭代二主线代码：ops/{operator_name}/op_kernel/（已编译通过）
-- 迭代执行计划：ops/{operator_name}/docs/{operator_name}_ITERATION_PLAN.md
+- 迭代执行计划：ops/{operator_name}/docs/PLAN.md
 
 【输出】
 - 输出目录：ops/{operator_name}/probe/{task_name}/
@@ -295,7 +295,7 @@ UT开发
 执行 迭代 {N} UT开发任务。
 
 【输入】
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子目录：ops/{operator_name}/（已编译通过）
 
 【输出】
@@ -322,8 +322,8 @@ scene: test-development
 执行 迭代 {N} ST测试工程开发任务。
 
 【输入】
-- 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
-- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/REQUIREMENTS.md
+- 测试设计文档：ops/{operator_name}/docs/TEST.md
 - 测试用例：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
 - 算子目录：ops/{operator_name}/
 
@@ -352,7 +352,7 @@ Task 调用参数：
 - 骨架代码：ops/{operator_name}/op_kernel/（迭代一主线）
 - 穿刺目录：ops/{operator_name}/probe/
 - 穿刺汇总：ops/{operator_name}/probe/PROBE_SUMMARY.md
-- 详细设计文档：ops/{operator_name}/docs/{operator_name}_DETAILED_DESIGN.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 
 【整合策略】
 1. ✅ 成功的穿刺任务（状态=成功）：
@@ -394,7 +394,7 @@ Task 调用参数：
 - 迭代编号：{N}
 
 【输出】
-- 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}_integration_report.md
+- 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}-integration-report.md
 
 【报告格式】（必须包含以下字段）
 ```
@@ -438,11 +438,11 @@ scene: test-execution
 【输入】
 - 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
-- 汇合验证结果：ops/{operator_name}/tests/reports/iter{N}_integration_report.md
-- 测试设计文档：ops/{operator_name}/docs/{operator_name}_TEST_DESIGN.md
+- 汇合验证结果：ops/{operator_name}/tests/reports/iter{N}-integration-report.md
+- 测试设计文档：ops/{operator_name}/docs/TEST.md
 
 【输出】
-- 迭代验收报告：ops/{operator_name}/tests/reports/iter{N}_acceptance_report.md
+- 迭代验收报告：ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md
 
 【报告格式】（必须包含以下字段）
 ```
@@ -486,7 +486,7 @@ scene: test-execution
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- 最终精度验收报告：ops/{operator_name}/docs/final_precision_report.md
+- 最终精度验收报告：ops/{operator_name}/docs/precision-report.md
 
 【报告格式】（必须包含以下字段）
 ```
@@ -525,10 +525,10 @@ Task 调用参数：
 
 【输入】
 - 算子目录：ops/{operator_name}/
-- 需求分析文档：ops/{operator_name}/docs/{operator_name}_REQUIREMENT_ANALYSIS.md
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 
 【输出】
-- 最终性能验收报告：ops/{operator_name}/docs/final_performance_report.md
+- 最终性能验收报告：ops/{operator_name}/docs/performance-report.md
 
 【报告格式】（必须包含以下字段）
 ```
@@ -566,7 +566,7 @@ Task 调用参数：
 - 设计文档：ops/{operator_name}/docs/
 
 【输出】
-- 代码检视报告：ops/{operator_name}/docs/final_code_review_report.md
+- 代码检视报告：ops/{operator_name}/docs/review-report.md
 
 【验收标准】
 - 检查代码规范、与设计文档一致性、潜在问题和风险点
@@ -588,7 +588,7 @@ Task 调用参数：
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- 更新后的 DEVELOPMENT_LOG.md
+- 更新后的 LOG.md
 - README.md
 
 【验收标准】
