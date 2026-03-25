@@ -10,18 +10,16 @@ OP_HOST UT 包含两种测试类型：
 
 ## 前置准备
 
-编写测试前需要完成两项准备工作：检测 CompileInfo 类型和确认 NodeAttrs 配置。
-
 ### 1. 检测 CompileInfo 类型
 
-不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前检测类型可避免编译错误。
+不同算子的 CompileInfo 类型和命名空间不同，编写 Tiling 测试前必须检测类型。
 
 **检测方法**：
 
 ```bash
 # 在 tiling 实现文件中查找 TilingParse<TYPE>
-# 注意：文件可能在 arch32/ 或 arch35/ 目录下，根据芯片架构确定
 find op_host -name "*_tiling*.cpp" -exec grep -l "TilingParse" {} \;
+grep -n "TilingParse" op_host/<arch>/<op>_tiling_<arch>.cpp
 ```
 
 **典型代码行**：
@@ -51,18 +49,15 @@ optiling::AddCompileInfo compileInfo = {64, 245760};
 **常见错误**：
 
 | 错误信息 | 原因 | 解决方案 |
-|----------|------|----------|
+|---------|------|---------|
 | `'BroadcastCompileInfo' is not a member of 'optiling'` | 命名空间错误 | 使用 `Ops::Base::` |
 | `no matching function for call to 'TilingParse<...>'` | 类型不匹配 | 检测正确的 TYPE |
 
-**检测流程**：
-```
-grep TilingParse → 确定 TYPE → 查上表确定命名空间 → 添加正确 include
-```
+---
 
 ### 2. 确认 NodeAttrs 配置
 
-**这是 op_host UT 编写中最常见的错误来源。大部分"测试运行返回 GRAPH_FAILED"问题都与此相关。**
+> **这是 op_host UT 编写中最常见的错误来源。大部分"测试运行返回 GRAPH_FAILED"问题都与此相关。**
 
 #### 问题表现
 - 测试编译通过，但运行失败
@@ -74,7 +69,7 @@ grep TilingParse → 确定 TYPE → 查上表确定命名空间 → 添加正�
 
 #### 解决方案
 
-**InferShape 测试必须包含 NodeAttrs：**
+**InferShape 测试必须包含 NodeAttrs**：
 
 ```cpp
 auto holder = gert::InferShapeContextFaker()
@@ -83,11 +78,11 @@ auto holder = gert::InferShapeContextFaker()
                   .InputShapes({&x1_shape, &x2_shape})
                   .OutputShapes({&output_shape})
                   .NodeAttrs({{"adj_x1", Ops::NN::AnyValue::CreateFrom<bool>(false)},
-                              {"adj_x2", Ops::NN::AnyValue::CreateFrom<bool>(false)}})  // ← 必须！
+                              {"adj_x2", Ops::NN::AnyValue::CreateFrom<bool>(false)}})
                   .Build();
 ```
 
-**Tiling 测试需要 NodeAttrs + NodeInputTd：**
+**Tiling 测试需要 NodeAttrs + NodeInputTd**：
 
 ```cpp
 auto holder = gert::TilingContextFaker()
@@ -96,23 +91,23 @@ auto holder = gert::TilingContextFaker()
                   .IrInstanceNum({1, 1})
                   .InputShapes({&x1_shape, &x2_shape})
                   .OutputShapes(output_shapes_ref)
-                  .NodeAttrs({{"adj_x1", Ops::NN::AnyValue::CreateFrom<bool>(false)},    // ← 必须！
+                  .NodeAttrs({{"adj_x1", Ops::NN::AnyValue::CreateFrom<bool>(false)},
                               {"adj_x2", Ops::NN::AnyValue::CreateFrom<bool>(false)},
                               {"offset_x", Ops::NN::AnyValue::CreateFrom<int64_t>(0)},
                               {"opImplMode", Ops::NN::AnyValue::CreateFrom<int64_t>(0)}})
-                  .NodeInputTd(0, param.input_dtype, param.x1_ori_format, param.x1_format)  // ← 必须！
+                  .NodeInputTd(0, param.input_dtype, param.x1_ori_format, param.x1_format)
                   .NodeInputTd(1, param.input_dtype, param.x2_ori_format, param.x2_format)
                   .NodeOutputTd(0, param.y_dtype, param.y_ori_format, param.y_format)
                   .Build();
 ```
 
-**如何确定需要哪些属性：**
+**如何确定需要哪些属性**：
 
 1. 查看算子源码中的 `INFER_SHAPE_FUNC` 或 `TILING_FUNC` 宏
 2. 搜索 `context->GetAttr()` 或 `GetAttrValue()` 调用
-3. 参考同算子仓中类似算子的测试文件（如 `mat_mul_v3/tests/ut/`）
+3. 参考同算子仓中类似算子的测试文件
 
-**常见算子属性对照表：**
+**常见算子属性对照表**：
 
 | 算子类型 | 常见属性 | 命名空间 |
 |---------|---------|---------|
@@ -128,8 +123,8 @@ auto holder = gert::TilingContextFaker()
 ```
 <repo>/<category>/<op>/tests/ut/op_host/
 ├── CMakeLists.txt
-├── test_<op>_infershape.cpp    # Shape推导测试
-├── test_<op>_tiling.cpp        # Tiling测试（或放在arch35/下）
+├── test_<op>_infershape.cpp
+├── test_<op>_tiling.cpp
 └── arch35/                     # 芯片架构目录（如需要）
     └── test_<op>_tiling.cpp
 ```
@@ -146,8 +141,6 @@ auto holder = gert::TilingContextFaker()
 
 // 1. CompileInfo（必须先检测类型）
 optiling::AddCompileInfo compileInfo = {64, 245760};
-// 或
-Ops::Base::BroadcastCompileInfo compileInfo = {64, 245760};
 
 // 2. TilingContextPara
 gert::TilingContextPara tilingContextPara("Add",
@@ -206,43 +199,42 @@ ExecuteTestCase(infershapeContextPara, ge::GRAPH_SUCCESS, expectOutputShape);
 ### 测试用例示例
 
 ```cpp
-TEST_F(AbsInfershape, abs_infershape_basic) {
+// 成功场景
+TEST_F(AbsInferShapeTest, test_infershape_fp16) {
     gert::InfershapeContextPara infershapeContextPara("Abs",
-        {{{{4, 3, 4}, {4, 3, 4}}, ge::DT_FLOAT16, ge::FORMAT_ND}},
-        {{{{}, {}}, ge::DT_FLOAT16, ge::FORMAT_ND}});
+        { {{{4, 3, 4}, {4, 3, 4}}, ge::DT_FLOAT16, ge::FORMAT_ND} },
+        { {{{}, {}}, ge::DT_FLOAT16, ge::FORMAT_ND} });
     std::vector<std::vector<int64_t>> expectOutputShape = {{4, 3, 4}};
     ExecuteTestCase(infershapeContextPara, ge::GRAPH_SUCCESS, expectOutputShape);
 }
-```
 
-### 带属性的InferShape
-
-```cpp
-gert::InfershapeContextPara infershapeContextPara("SortWithIndex",
-    { /* inputs */ },
-    { /* outputs */ },
-    {
-        {"axis", Ops::Math::AnyValue::CreateFrom<int64_t>(-1)},
-        {"descending", Ops::Math::AnyValue::CreateFrom<bool>(true)},
-    });
+// 失败场景：不支持的dtype
+TEST_F(AbsInferShapeTest, test_infershape_failed_dtype) {
+    gert::InfershapeContextPara infershapeContextPara("Abs",
+        { {{{4, 3, 4}, {4, 3, 4}}, ge::DT_DOUBLE, ge::FORMAT_ND} },
+        { {{{}, {}}, ge::DT_DOUBLE, ge::FORMAT_ND} });
+    ExecuteTestCase(infershapeContextPara, ge::GRAPH_FAILED, {});
+}
 ```
 
 ---
 
-## CMakeLists.txt
+## 编译命令
 
-```cmake
-if(UT_TEST_ALL OR OP_HOST_UT)
-    add_modules_ut_sources(UT_NAME ${OP_INFERSHAPE_MODULE_NAME} MODE PRIVATE DIR ${CMAKE_CURRENT_SOURCE_DIR})
-    add_modules_ut_sources(UT_NAME ${OP_TILING_MODULE_NAME} MODE PRIVATE DIR ${CMAKE_CURRENT_SOURCE_DIR})
-endif()
+```bash
+# 编译 op_host UT
+bash build.sh -u --ophost --ops='<op_name>' --soc='<soc_version>'
 
-# 子目录（如arch35）
-file(GLOB CURRENT_DIRS RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/*)
-foreach(SUB_DIR ${CURRENT_DIRS})
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${SUB_DIR}/CMakeLists.txt")
-        add_subdirectory(${SUB_DIR})
-    endif()
-endforeach()
+# 编译并生成覆盖率
+bash build.sh -u --ophost --ops='<op_name>' --soc='<soc_version>' --cov
 ```
 
+---
+
+## 常见问题
+
+| 问题 | 原因 | 解决方案 |
+|------|------|---------|
+| 测试运行返回 GRAPH_FAILED | 未配置 NodeAttrs | 查看源码中的 GetAttr 调用，添加必需属性 |
+| CompileInfo 类型错误 | 命名空间不匹配 | 检测正确的 TYPE 和命名空间 |
+| 编译找不到头文件 | include 路径不正确 | 使用相对路径或检查 CMakeLists.txt |
