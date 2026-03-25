@@ -66,13 +66,13 @@
 - dtype 组合是否属于该平台的 binary 注册
 - 阈值常量是否为目标平台的值
 
-### 7. 执行模式覆盖（execution_mode_coverage）
-- test_design.md 中是否有"执行模式分析"节，包含轴映射表
+### 7. Kernel 覆盖（kernel_coverage）
+- 每个 group 是否有"kernel 覆盖策略"表，说明 shape 维度如何覆盖分核/UB/指令分支
 - 分核轴是否有 `platform_cores` 值作为 `branch_split` 阈值
 - 分核轴的范围是否覆盖 < coreNum、= coreNum、> coreNum
 - UB 切分轴是否有足够大的 max（能触发多轮 UB loop）
 - 指令对齐轴是否有向量宽度（BLOCK_ELEM / VL）作为 alignment 阈值
-- `axis_role` 标注是否与源码的实际分核/UB/指令逻辑一致
+- 轴映射是否与源码的实际 tiling 逻辑一致
 
 ## ✅/❌ 判断示例
 
