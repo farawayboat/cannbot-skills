@@ -1494,6 +1494,72 @@ export class ClaudeService implements vscode.Disposable {
     }
 
     /**
+     * Check if Claude CLI is installed
+     * Executes 'claude --version' to verify installation
+     * Supports both native and WSL environments
+     * @returns Promise with installation status, version, and error info
+     */
+    public async checkClaudeCliInstalled(): Promise<{
+        installed: boolean;
+        version?: string;
+        error?: string;
+    }> {
+        const platform = process.platform;
+        const config = vscode.workspace.getConfiguration("claudeCodeGui");
+        const wslEnabled = config.get<boolean>("wsl.enabled", DEFAULT_WSL_CONFIG.ENABLED);
+
+        try {
+            const { execSync } = await import("child_process");
+            let output: string;
+
+            if (wslEnabled) {
+                const wslDistro = config.get<string>("wsl.distro", DEFAULT_WSL_CONFIG.DISTRO);
+                console.log(`[ClaudeService] Checking Claude CLI in WSL (${wslDistro})...`);
+                output = execSync(`wsl -d ${wslDistro} -- claude --version`, {
+                    encoding: "utf-8",
+                    timeout: 15000,
+                });
+            } else if (platform === "win32") {
+                console.log("[ClaudeService] Checking Claude CLI on Windows...");
+                output = execSync("claude --version", {
+                    encoding: "utf-8",
+                    timeout: 15000,
+                    shell: "cmd.exe",
+                });
+            } else {
+                console.log("[ClaudeService] Checking Claude CLI on Unix...");
+                output = execSync("claude --version", {
+                    encoding: "utf-8",
+                    timeout: 15000,
+                });
+            }
+
+            const versionMatch = output.match(/(\d+\.\d+\.\d+)/);
+            if (versionMatch) {
+                const version = versionMatch[1];
+                console.log("[ClaudeService] Claude CLI version:", version);
+                return { installed: true, version };
+            } else {
+                // 输出不包含版本号，可能是错误消息
+                console.warn(
+                    "[ClaudeService] Claude CLI output does not match version pattern:",
+                    output,
+                );
+                return {
+                    installed: false,
+                    error: "Claude CLI 未安装或不在 PATH 中",
+                };
+            }
+        } catch (error: any) {
+            console.error("[ClaudeService] Claude CLI check failed:", error.message);
+            return {
+                installed: false,
+                error: "Claude CLI 未安装或不在 PATH 中",
+            };
+        }
+    }
+
+    /**
      * Dispose of resources
      */
     public dispose(): void {

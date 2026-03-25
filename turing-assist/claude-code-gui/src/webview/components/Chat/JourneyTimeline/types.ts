@@ -51,6 +51,11 @@ export interface JourneyTimelineProps {
     isProcessing: boolean;
     showEmptyState?: boolean;
     onAction?: (prompt: string) => void;
+    claudeCliStatus?: {
+        installed: boolean | null;
+        checking: boolean;
+    };
+    onRecheckCli?: () => void;
 }
 
 /**

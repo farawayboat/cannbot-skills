@@ -195,6 +195,8 @@ export const JourneyTimeline: React.FC<JourneyTimelineProps> = ({
     isProcessing,
     showEmptyState = true,
     onAction,
+    claudeCliStatus,
+    onRecheckCli,
 }) => {
     const [collapsedPlans, setCollapsedPlans] = useState<Record<string, boolean>>({});
     const [collapsedSteps, setCollapsedSteps] = useState<Record<string, boolean>>({});
@@ -332,7 +334,13 @@ export const JourneyTimeline: React.FC<JourneyTimelineProps> = ({
     );
 
     if (items.length === 0 && showEmptyState) {
-        return <EmptyState onAction={onAction} />;
+        return (
+            <EmptyState
+                onAction={onAction}
+                claudeCliStatus={claudeCliStatus}
+                onRecheckCli={onRecheckCli}
+            />
+        );
     }
 
     // Build a map of non-user message indices for continuous timeline
@@ -341,7 +349,7 @@ export const JourneyTimeline: React.FC<JourneyTimelineProps> = ({
         .filter(({ item }) => item.kind !== "message")
         .map(({ index }) => index);
 
-return (
+    return (
         <div className="px-4 md:px-6 pr-2 md:pr-3 pb-4">
             {/* Timeline Container */}
             <div className="w-full">

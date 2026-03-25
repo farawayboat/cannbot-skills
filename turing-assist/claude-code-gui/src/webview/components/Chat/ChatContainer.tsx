@@ -6,7 +6,6 @@ import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
 import { MessageInput } from "./MessageInput";
 
-
 interface ChatContainerProps {
     messages: Message[];
     isProcessing: boolean;
@@ -28,6 +27,12 @@ interface ChatContainerProps {
     onThinkingModeToggle: () => void;
     onYoloModeToggle: () => void;
     onMcpAction: () => void;
+    // Claude CLI 状态
+    claudeCliStatus?: {
+        installed: boolean | null;
+        checking: boolean;
+    };
+    onRecheckCli?: () => void;
 }
 
 export const ChatContainer: React.FC<ChatContainerProps> = ({
@@ -50,6 +55,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     totalTokens = 0,
     // sessionCostUsd = 0,  // 隐藏成本显示
     lastDurationMs,
+    claudeCliStatus,
+    onRecheckCli,
 }) => {
     const showEmptyState = messages.length === 0;
 
@@ -119,6 +126,19 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
     const showStats =
         !isProcessing && messages.length > 0 && (displayDurationMs || totalTokens > 0); // sessionCostUsd 隐藏
 
+    // CLI 状态判断
+    const { installed, checking } = claudeCliStatus || { installed: null, checking: false };
+
+    // 输入框禁用条件：处理中 或 CLI 检测中 或 CLI 未安装
+    const inputDisabled = isProcessing || checking || installed === false;
+
+    // 禁用时的 placeholder 提示
+    const disabledPlaceholder = checking
+        ? "正在检测 Claude CLI..."
+        : installed === false
+          ? "请先安装 Claude CLI"
+          : undefined;
+
     return (
         <div className="flex flex-col flex-1 overflow-hidden">
             <div className="flex-1 overflow-y-auto scroll-smooth">
@@ -127,6 +147,8 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                     isProcessing={isProcessing}
                     showEmptyState={showEmptyState}
                     onAction={onSendMessage}
+                    claudeCliStatus={claudeCliStatus}
+                    onRecheckCli={onRecheckCli}
                 />
             </div>
 
@@ -140,7 +162,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                 <div className="flex flex-col gap-2">
                     <ModeSwitcher currentMode="claude" disabled={isProcessing} />
                     <MessageInput
-                        disabled={isProcessing}
+                        disabled={inputDisabled}
+                        disabledPlaceholder={disabledPlaceholder}
+                        isProcessing={isProcessing}
                         currentModel={currentModel}
                         planMode={planMode}
                         thinkingMode={thinkingMode}

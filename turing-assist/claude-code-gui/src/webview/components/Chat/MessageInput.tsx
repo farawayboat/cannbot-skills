@@ -17,6 +17,8 @@ export interface Attachment {
 
 interface MessageInputProps {
     disabled: boolean;
+    disabledPlaceholder?: string;
+    isProcessing?: boolean;
     currentModel: string;
     planMode: boolean;
     thinkingMode: boolean;
@@ -51,6 +53,8 @@ const MODELS = [
 
 export const MessageInput: React.FC<MessageInputProps> = ({
     disabled,
+    disabledPlaceholder,
+    isProcessing = false,
     currentModel,
     planMode,
     thinkingMode,
@@ -531,8 +535,8 @@ export const MessageInput: React.FC<MessageInputProps> = ({
 
             {/* Input Area */}
             <div className="p-3">
-                {disabled ? (
-                    /* Processing indicator inside input when disabled */
+                {isProcessing ? (
+                    /* Processing indicator when processing */
                     <div className="flex items-center gap-2 text-base text-white/50 min-h-[50px]">
                         <div className="flex gap-0.5 items-center">
                             <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce [animation-delay:-0.3s]" />
@@ -551,7 +555,11 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                         onFocus={handleMentionFocus}
                         onBlur={handleMentionBlur}
                         disabled={disabled}
-                        placeholder="有什么可以帮助你的？输入@选择项目文件，输入/选择技能"
+                        placeholder={
+                            disabled && disabledPlaceholder
+                                ? disabledPlaceholder
+                                : "有什么可以帮助你的？输入@选择项目文件，输入/选择技能"
+                        }
                         className="w-full bg-transparent border-none !outline-none !focus:ring-0 !focus:outline-none resize-none text-white text-base placeholder-white/30 min-h-[50px] max-h-[200px] leading-relaxed selection:bg-orange-500/30 selection:text-white"
                         rows={1}
                     />
@@ -841,7 +849,7 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     >
                         <Wrench className="w-4 h-4" />
                     </button>
-                    {disabled ? (
+                    {isProcessing ? (
                         <button
                             onClick={onStop}
                             aria-label="Stop processing"
@@ -853,11 +861,11 @@ export const MessageInput: React.FC<MessageInputProps> = ({
                     ) : (
                         <button
                             onClick={handleSubmit}
-                            disabled={!content.trim() && attachments.length === 0}
+                            disabled={disabled || (!content.trim() && attachments.length === 0)}
                             aria-label="Send message"
                             className={`flex items-center justify-center p-2 rounded-lg transition-all duration-300
                         ${
-                            !content.trim() && attachments.length === 0
+                            disabled || (!content.trim() && attachments.length === 0)
                                 ? "opacity-50 cursor-not-allowed bg-white/5 text-white/30"
                                 : "bg-gradient-to-br from-orange-500 to-red-600 text-white shadow-lg shadow-orange-500/30 hover:scale-110 active:scale-95 hover:shadow-orange-500/50"
                         }

@@ -71,7 +71,8 @@ export type ExtensionToWebviewMessageType =
     | "opencode.instanceDisposed"
     | "opencode.allInstancesDisposed"
     | "sessionModeChanged"
-    | "claudeCliSkills";
+    | "claudeCliSkills"
+    | "claudeCliStatus";
 
 /**
  * Union type of all extension to webview messages
@@ -118,7 +119,8 @@ export type ExtensionToWebviewMessage =
     | OpenCodeInstanceDisposedMessage
     | OpenCodeAllInstancesDisposedMessage
     | SessionModeChangedMessage
-    | ClaudeCliSkillsMessage;
+    | ClaudeCliSkillsMessage
+    | ClaudeCliStatusMessage;
 
 /**
  * Base interface for extension to webview messages
@@ -661,6 +663,19 @@ export interface ClaudeCliSkillsMessage extends BaseExtensionMessage {
     error?: string;
 }
 
+/**
+ * Claude CLI status message - response to checkClaudeCli request
+ */
+export interface ClaudeCliStatusMessage extends BaseExtensionMessage {
+    type: "claudeCliStatus";
+    /** Whether Claude CLI is installed */
+    installed: boolean;
+    /** Version string if installed */
+    version?: string;
+    /** Error message if not installed */
+    error?: string;
+}
+
 // ============================================================================
 // Webview to Extension Messages
 // ============================================================================
@@ -723,7 +738,8 @@ export type WebviewToExtensionMessageType =
     | "switchToClaudeGui"
     | "switchToOpenCode"
     | "updateProcessingContext"
-    | "fetchClaudeCliSkills";
+    | "fetchClaudeCliSkills"
+    | "checkClaudeCli";
 
 /**
  * Union type of all webview to extension messages
@@ -780,7 +796,8 @@ export type WebviewToExtensionMessage =
     | SwitchToClaudeGuiRequest
     | SwitchToOpenCodeRequest
     | UpdateProcessingContextRequest
-    | FetchClaudeCliSkillsRequest;
+    | FetchClaudeCliSkillsRequest
+    | CheckClaudeCliRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -1278,6 +1295,13 @@ export interface UpdateProcessingContextRequest extends BaseWebviewMessage {
  */
 export interface FetchClaudeCliSkillsRequest extends BaseWebviewMessage {
     type: "fetchClaudeCliSkills";
+}
+
+/**
+ * Check Claude CLI request - checks if Claude CLI is installed
+ */
+export interface CheckClaudeCliRequest extends BaseWebviewMessage {
+    type: "checkClaudeCli";
 }
 
 /**

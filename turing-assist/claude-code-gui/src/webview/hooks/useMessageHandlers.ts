@@ -916,6 +916,26 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 );
                 // 删除成功后，前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
             },
+
+            claudeCliStatus: (msg: unknown) => {
+                console.log("[useMessageHandlers] 收到 claudeCliStatus 消息:", msg);
+                const data = msg as { installed: boolean; version?: string; error?: string };
+                const { setClaudeCliStatus } = useSettingsStore.getState();
+                console.log(
+                    "[useMessageHandlers] 调用 setClaudeCliStatus:",
+                    data.installed,
+                    data.version,
+                );
+                setClaudeCliStatus(data.installed, data.version);
+                if (!data.installed) {
+                    console.warn("[useMessageHandlers] Claude CLI not installed:", data.error);
+                } else {
+                    console.log(
+                        "[useMessageHandlers] Claude CLI installed, version:",
+                        data.version,
+                    );
+                }
+            },
         };
 
         return handlerMap as Record<string, (msg: unknown) => void>;

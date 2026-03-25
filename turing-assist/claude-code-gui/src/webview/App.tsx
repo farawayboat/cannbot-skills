@@ -22,7 +22,7 @@ import OpenCodeChatView from "./components/OpenCode/ChatView";
 import { NewSessionModeModal } from "./components/Modals/NewSessionModeModal";
 import { OpenCodeConnectionModal } from "./components/Modals/OpenCodeConnectionModal";
 
-import { useChatStore } from "./stores";
+import { useChatStore, useSettingsStore } from "./stores";
 import { useOpenCodeStore } from "./stores/opencodeStore";
 import {
     useSessionManagerStore,
@@ -184,6 +184,13 @@ export const App: React.FC = () => {
             return;
         }
 
+        // 【关键修复】如果正在创建新会话，不后台加载历史消息
+        const isCreatingNewChat = useOpenCodeStore.getState().isCreatingNewChat;
+        if (isCreatingNewChat) {
+            console.log("[App] 正在创建新会话，跳过后台加载历史消息");
+            return;
+        }
+
         // 找出需要加载消息的会话（没有消息数据且未请求过，且不在跳过列表中）
         const sessionsToLoad: string[] = [];
         opencodeSessions.forEach((_, sessionId) => {
@@ -265,6 +272,54 @@ export const App: React.FC = () => {
         local.setShowWSLAlert(false);
     }, [local]);
 
+    // Claude CLI 检测状态
+    const claudeCliInstalled = useSettingsStore((s) => s.claudeCliInstalled);
+    const claudeCliChecking = useSettingsStore((s) => s.claudeCliChecking);
+    const setClaudeCliChecking = useSettingsStore((s) => s.setClaudeCliChecking);
+
+    // 调试日志：打印当前状态
+    useEffect(() => {
+        console.log("[App] Claude CLI 状态:", {
+            activeMode,
+            claudeCliInstalled,
+            claudeCliChecking,
+            isClaudeCode: activeMode === SessionMode.CLAUDE_CODE,
+        });
+    }, [activeMode, claudeCliInstalled, claudeCliChecking]);
+
+    // 模式切换时检测 Claude CLI（延迟检测，让视图先加载）
+    useEffect(() => {
+        console.log("[App] Claude CLI 检测 useEffect 触发:", {
+            activeMode,
+            isClaudeCode: activeMode === SessionMode.CLAUDE_CODE,
+            claudeCliInstalled,
+            claudeCliChecking,
+            shouldCheck:
+                activeMode === SessionMode.CLAUDE_CODE &&
+                claudeCliInstalled === null &&
+                !claudeCliChecking,
+        });
+
+        if (activeMode === SessionMode.CLAUDE_CODE) {
+            if (claudeCliInstalled === null && !claudeCliChecking) {
+                // 延迟 500ms 让视图先渲染完成
+                const timer = setTimeout(() => {
+                    console.log("[App] ClaudeCode 视图加载完成，开始检测 Claude CLI...");
+                    setClaudeCliChecking(true);
+                    postMessage({ type: "checkClaudeCli" });
+                }, 500);
+                return () => clearTimeout(timer);
+            }
+        }
+    }, [activeMode, claudeCliInstalled, claudeCliChecking, setClaudeCliChecking, postMessage]);
+
+    // 重新检测 Claude CLI
+    const handleRecheckCli = useCallback(() => {
+        console.log("[App] 重新检测 Claude CLI...");
+        setClaudeCliChecking(true);
+        postMessage({ type: "checkClaudeCli" });
+    }, [setClaudeCliChecking, postMessage]);
+
     useEffect(() => {
         if (isVSCode) {
             postMessage({ type: "requestState" });
@@ -306,12 +361,27 @@ export const App: React.FC = () => {
     // Handle mode selection - 移到 useEffect 之前，避免初始化顺序问题
     const handleModeSelect = useCallback(
         async (mode: SessionMode) => {
-            await switchMode(mode);
-            // OpenCode 模式：不创建新会话，让 ChatView 加载历史会话
-            // Claude Code 模式：创建新会话
-            if (mode !== SessionMode.OPENCODE) {
-                await createNewSession(mode);
+            console.log("[App:handleModeSelect] 🔵 开始执行，目标模式:", mode);
+            const timestamp = Date.now();
+
+            // 对于 OpenCode 模式，先设置 isCreatingNewChat 标志，防止 ChatView 加载历史会话
+            if (mode === SessionMode.OPENCODE) {
+                const { useOpenCodeStore } = await import("./stores/opencodeStore");
+                const beforeValue = useOpenCodeStore.getState().isCreatingNewChat;
+                useOpenCodeStore.getState().setIsCreatingNewChat(true);
+                const afterValue = useOpenCodeStore.getState().isCreatingNewChat;
+                console.log("[App:handleModeSelect] 🟢 isCreatingNewChat 变更:", {
+                    timestamp,
+                    before: beforeValue,
+                    after: afterValue,
+                });
             }
+
+            console.log("[App:handleModeSelect] 🟡 准备调用 switchMode");
+            await switchMode(mode);
+            console.log("[App:handleModeSelect] 🟡 switchMode 完成，准备调用 createNewSession");
+            await createNewSession(mode);
+            console.log("[App:handleModeSelect] 🟢 createNewSession 完成");
             setShowModeSelector(false);
         },
         [switchMode, createNewSession, setShowModeSelector],
@@ -646,6 +716,11 @@ export const App: React.FC = () => {
                         onThinkingModeToggle={callbacks.handleThinkingModeToggle}
                         onYoloModeToggle={callbacks.handleYoloModeToggle}
                         onMcpAction={callbacks.handleMcpAction}
+                        claudeCliStatus={{
+                            installed: claudeCliInstalled,
+                            checking: claudeCliChecking,
+                        }}
+                        onRecheckCli={handleRecheckCli}
                     />
                 )}
             </Suspense>

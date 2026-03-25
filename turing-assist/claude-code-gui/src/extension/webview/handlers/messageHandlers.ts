@@ -1043,6 +1043,27 @@ const handleUpdateProcessingContext = (
     vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", isProcessing);
 };
 
+/**
+ * Handle check Claude CLI installation request
+ * Executes claude --version to verify installation
+ */
+const handleCheckClaudeCli = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[MessageHandler] handleCheckClaudeCli 开始执行...");
+    const result = await context.claudeService.checkClaudeCliInstalled();
+    console.log("[MessageHandler] Claude CLI 检测结果:", result);
+    const responseMessage = {
+        type: "claudeCliStatus",
+        installed: result.installed,
+        version: result.version,
+        error: result.error,
+    };
+    console.log("[MessageHandler] 发送 claudeCliStatus 消息到前端:", responseMessage);
+    context.postMessage(responseMessage);
+};
+
 // ============================================================================
 
 // ============================================================================
@@ -1136,6 +1157,7 @@ export const messageHandlers: MessageHandlerMap = {
 
     // State sync handlers
     updateProcessingContext: handleUpdateProcessingContext,
+    checkClaudeCli: handleCheckClaudeCli,
 
     // OpenCode handlers
     ...opencodeMessageHandlers,
