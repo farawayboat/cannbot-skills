@@ -83,7 +83,13 @@ ELSE:
 - Agent C：读 torch 接口或 _def → dtype 组合、属性、shape
 - Agent D：用 WebSearch 搜索该算子常见的网络使用场景和 shape 配置 → low_configs。搜不到则由主 Claude 根据算子语义自行推断
 
-**主 Claude 合并后输出**：`dimensions.json`（含 constraints）+ `test_design.md`
+**主 Claude 合并后输出**：`dimensions.json`（含 constraints + low_configs）+ `test_design.md`
+
+**输出后向用户展示 test_design.md**，特别是：
+- 第 4 节（测试关注点）的 group 摘要和 shape 范围
+- 第 5 节（未确认项）——逐条询问用户是否同意忽略，或提供补充信息
+
+用户确认后才进入 Step 3。如果用户对未确认项有意见，按用户意见调整 dimensions.json 后重新展示。
 
 参考提示词：`references/prompts/code-analyzer.md`
 
