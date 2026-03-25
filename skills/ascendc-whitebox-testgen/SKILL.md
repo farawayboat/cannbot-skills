@@ -27,7 +27,7 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 > - 覆盖档位：medium
 > - 输出目录：./whitebox_result/{op_name}/
 >
-> 核数和 UB 大小如需修改请告知，确认后开始分析。"
+> 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
 平台参数默认值：ascend910b（48核, 192KB UB）/ ascend950（64核, 240KB UB）。用户可自定义。
 
