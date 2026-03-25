@@ -8,23 +8,21 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 
 1. **Step 1**: 用户输入（算子路径、平台、覆盖档位）
-2. **Step 2**: 子 agent 并行分析源码 → `dimensions.json` + `test_design.md`
-3. **Step 3**: verifier 子 agent 交叉验证 → `verification_report.json`
-4. **Step 4**: enumerator 枚举参数组合 → `params.json`
+2. **Step 2**: 并行分析源码 → `dimensions.json` + `test_design.md`
+3. **Step 3**: 交叉验证 → `verification_report.json`
+4. **Step 4**: 枚举参数组合 → `params.json`
 5. **Step 5**: 生成完整可执行 `test_{op_name}.py`
-6. **Step 6**: reviewer 子 agent 最终审查 → `review_report.json`
+6. **Step 6**: 最终审查 → `review_report.json`
+
+详细流程参考：[`references/workflow.md`](references/workflow.md)
 
 ---
 
 ## Step 2：并行分析源码
 
-派 2-3 个子 agent 并行（Agent tool, subagent_type="general-purpose"）：
+派多个子 agent 并行分析算子源码（tiling 代码、kernel 代码、torch 接口等），先提取源码事实，再归纳测试维度。
 
-- **Agent A（tiling）**: op_host/*_tiling*.cpp, config/*.ini → 阈值、分支条件、key 编码
-- **Agent B（kernel）**: op_kernel/arch35/*.h → 内部分支、dtype 处理
-- **Agent C（接口）**: _def.cpp 或 torch_ops_extension/csrc/ → dtype 组合、属性、shape 规则
-
-合并输出：`dimensions.json` + `test_design.md`
+输出：`dimensions.json` + `test_design.md`
 
 参考提示词：`references/prompts/source-analyzer.md`
 
@@ -32,11 +30,11 @@ AI 驱动的白盒 Pytest 用例生成系统，6 步工作流程：
 
 ## Step 3：交叉验证
 
-派 1 个 verifier 子 agent（独立视角）。
-
-参考提示词：`references/prompts/verifier.md`
+派独立的 verifier 子 agent，对照源码验证 dimensions.json。
 
 fail 时回 Step 2 修正，最多 3 轮。
+
+参考提示词：`references/prompts/verifier.md`
 
 ---
 
@@ -44,8 +42,8 @@ fail 时回 Step 2 修正，最多 3 轮。
 
 ```bash
 python scripts/run.py \
-  --dimensions result/{op}/dimensions.json \
-  --output_dir result/{op}/ \
+  --dimensions <path>/dimensions.json \
+  --output_dir <path>/ \
   --coverage medium --seed 42
 ```
 
@@ -53,37 +51,56 @@ python scripts/run.py \
 
 ## Step 5：生成 pytest
 
-主 Claude 读取 params.json + reference + 接口信息，生成 `test_{op_name}.py`。
+读取 params.json + reference + 接口信息，生成 `test_{op_name}.py`。
 
 要求：
 - 可直接 `pytest` 执行（需 NPU + torch_npu）
 - PARAMS 列表内嵌
 - 包含 reference 实现
-- `torch.testing.assert_close` 精度对比
+- 使用 `torch.testing.assert_close` 精度对比
+- 使用 `is_valid_combo()` 过滤不合法的参数组合
 
 ---
 
 ## Step 6：最终审查
 
-派 1 个 reviewer 子 agent。参考提示词：`references/prompts/reviewer.md`
+派独立的 reviewer 子 agent 审查 pytest 文件。
+
+参考提示词：`references/prompts/reviewer.md`
 
 ---
 
 ## dimensions.json 格式
 
+每个 group 代表一个测试关注点，维度有两种格式：
+
+**枚举列表**（离散值）：
 ```json
 {
-  "groups": [
-    {"id": "path_a", "dimensions": {"x_dtype": ["fp16"], "D": {"thresholds": [...], "min": 2, "max": 10240}}},
-    {"id": "path_b", "dimensions": {"x_dtype": ["int32"], "D": {"thresholds": [...], "min": 10242, "max": 65536}}}
-  ],
-  "coverage": "medium"
+  "id": "static_quant_int32",
+  "description": "静态量化 + int32 输入的约束组合",
+  "based_on": ["quant_mode=static 要求 x=int32"],
+  "dimensions": {
+    "dst_type": [2, 34, 35, 36, 40, 41],
+    "bias_dtype": ["none", "int32", "float32"],
+    "has_activation_scale": [false, true]
+  }
 }
 ```
 
-维度值两种写法：
-- 枚举列表：`["float16", "bfloat16"]`
-- 阈值/范围：`{"thresholds": [...], "min": N, "max": N, "alignment": N}`
+**阈值/范围定义**（数值边界）：
+```json
+{
+  "id": "fullload_boundary",
+  "description": "fullload vs not-fullload 边界测试",
+  "based_on": ["outDimy <= 5120 决定 fullload"],
+  "constraints": ["outDimy = x_last / 2"],
+  "dimensions": {
+    "x_dtype": ["float16", "bfloat16"],
+    "D": {"thresholds": [{"value": 5120, "type": "branch_split"}], "min": 2, "max": 65536}
+  }
+}
+```
 
 阈值类型：`branch_split`（v-1,v,v+1）、`alignment`（k*v-1,k*v）、`divisor`（k*v,k*v+1）
 
@@ -93,17 +110,17 @@ python scripts/run.py \
 
 | 文件 | 用途 |
 |------|------|
+| `references/workflow.md` | 6 步流程说明 |
 | `references/prompts/source-analyzer.md` | Step 2 分析提示词 |
 | `references/prompts/verifier.md` | Step 3 验证提示词 |
 | `references/prompts/reviewer.md` | Step 6 审查提示词 |
-| `references/workflow.md` | 流程说明 |
 | `scripts/run.py` | Step 4 CLI 入口 |
-| `scripts/engine/enumerator.py` | 参数枚举器（~270 行） |
+| `scripts/engine/enumerator.py` | 参数枚举器 |
 
 ---
 
 ## 运行前提
 
 - Python 3.10+
-- 算子源码（op_host/ + op_kernel/ 或 torch_ops_extension/）
+- 算子源码（tiling 代码 + kernel 代码，或 torch 接口）
 - 无额外 pip 依赖（仅 stdlib）

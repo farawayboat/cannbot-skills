@@ -65,16 +65,28 @@ def expand_dimension(dim_def: Any, seed: int = 42) -> list:
             unique.append(v)
     values = unique
 
-    # Add random interior values
+    # Add random interior values (without materializing full range)
     if random_count > 0:
         rng = random.Random(seed)
-        candidates = list(range(lo, hi + 1))
-        if align:
-            candidates = [c for c in candidates if c % align == 0]
-        candidates = [c for c in candidates if c not in seen]
-        count = min(random_count, len(candidates))
-        randoms = rng.sample(candidates, count)
-        values.extend(sorted(randoms))
+        generated = set()
+        attempts = 0
+        max_attempts = random_count * 20
+        while len(generated) < random_count and attempts < max_attempts:
+            if align:
+                # Generate aligned random value directly
+                lo_aligned = lo + (align - lo % align) % align
+                hi_aligned = hi - hi % align
+                if lo_aligned <= hi_aligned:
+                    k = rng.randint(lo_aligned // align, hi_aligned // align)
+                    v = k * align
+                else:
+                    break
+            else:
+                v = rng.randint(lo, hi)
+            if v not in seen and v not in generated:
+                generated.add(v)
+            attempts += 1
+        values.extend(sorted(generated))
 
     return values
 

@@ -13,26 +13,29 @@
 ## 检查清单
 
 ### 1. 阈值可追溯性（thresholds_traceable）
-- 每个 threshold 的 value 和 type 能否在源码中找到对应的 if/CeilDiv/RoundUp
-- 如果 threshold 标注了 source，验证该行号是否真的包含该阈值
+- 对 dimensions.json 中使用了阈值定义的维度：每个 threshold 的 value 和 type 能否在源码中找到对应的比较、对齐或整除逻辑
+- 如果 threshold 标注了 source，验证该引用是否真实存在
+- 非阈值维度（枚举列表）不在此项检查范围内
 
-### 2. 代码路径完整性（code_paths_complete）
-- 读取 config/{platform}/*_simplified_key.ini，统计注册的 tiling key 数量
-- dimensions.json 的 groups 是否覆盖了所有 key 的路由分支
-- 是否有源码中的 if 分支没有被任何 group 覆盖
+### 2. 测试关注点覆盖（groups_coverage）
+- 源码中是否存在重要的分支/路由点没有被任何 group 覆盖
+- 检查方法：读源码中的主要 if/switch/策略选择逻辑，看 dimensions.json 的 groups 是否覆盖了这些分支的关键条件
+- 不要求每个 group 必须对应一条代码路径，但主要的风险场景应被覆盖
 
 ### 3. 维度值完整性（dimension_values_complete）
 - 枚举列表中的值是否与源码的有效值范围一致
-- 例如：dst_type 是否包含了所有注册的输出类型
-- 例如：mode 是否包含了所有有效的 mode 值
+- 是否有源码中的有效值被遗漏
+- 离散白名单是否完整
 
 ### 4. 约束正确性（constraints_correct）
 - 每个 group 的维度组合是否都是合法的（不包含源码禁止的组合）
-- 例如：static 组是否正确限定了 x_dtype=int32
+- 如果 group 有 constraints 字段，检查这些约束是否与源码一致
+- 跨 group 的约束有无矛盾
 
-### 5. shape 约束匹配（shape_constraints_match）
-- min/max 是否反映源码中的实际限制
-- alignment 是否与源码的对齐要求一致
+### 5. 数值范围匹配（numeric_ranges_match）
+- 阈值定义中的 min/max 是否反映源码中的实际限制
+- alignment 约束是否与源码的对齐要求一致
+- 注意维度换算关系（如阈值作用于派生变量而非输入维度）是否正确
 
 ## 输出
 
