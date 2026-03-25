@@ -51,8 +51,4 @@ python scripts/init_dev.py
 
 ## 详细文档
 
-- [快速开始](quickstart.md)
-- [Skills 开发规范](docs/skill-development.md)
-- [Agent 开发规范](docs/agent-development.md)
-- [Teams 配置](docs/teams.md)
-- [评测体系](docs/evaluation.md)
+- [开发规范总集](docs/STANDARDS.md)

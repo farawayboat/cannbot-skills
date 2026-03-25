@@ -368,8 +368,7 @@ def main():
             print("  1. 查看开发工具: ls .opencode/skills/")
             print("  2. 阅读工具文档: cat .opencode/skills/*/SKILL.md")
             print("  3. 创建新技能: 在 opencode 中使用 skill-creator")
-            print("  4. 开发文档: docs/skill-development.md")
-            print("  5. Agent 开发指南: docs/agent-development.md")
+            print("  4. 开发规范: docs/STANDARDS.md")
             
         except Exception as e:
             print_error(f"初始化失败: {e}")
