@@ -77,3 +77,34 @@ def test_run_invalid_json():
     cmd = [sys.executable, "run.py", "--dimensions", bad_path, "--output_dir", tmp]
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=CWD)
     assert result.returncode != 0
+
+
+def test_run_with_constraints():
+    """E2E: constraints should filter invalid combos through CLI."""
+    spec = {
+        "groups": [
+            {
+                "id": "constrained",
+                "dimensions": {
+                    "dst_type": [2, 34, 40],
+                    "round_mode": ["rint", "round", "floor"],
+                },
+                "constraints": [
+                    {"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}},
+                    {"if": {"dst_type": [34]}, "then": {"round_mode": ["round"]}},
+                ],
+            }
+        ],
+        "coverage": "high",
+    }
+    rc, params, _ = _run(spec)
+    assert rc == 0
+    assert params is not None
+    for p in params:
+        if p["dst_type"] == 2:
+            assert p["round_mode"] == "rint", f"constraint violated: {p}"
+        if p["dst_type"] == 34:
+            assert p["round_mode"] == "round", f"constraint violated: {p}"
+    # dst_type=40 has no constraint, all modes valid
+    modes_40 = {p["round_mode"] for p in params if p["dst_type"] == 40}
+    assert modes_40 == {"rint", "round", "floor"}

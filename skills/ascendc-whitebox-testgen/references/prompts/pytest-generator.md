@@ -7,7 +7,7 @@
 ## 输入
 
 1. `params.json` — enumerator 产出的参数组合列表
-2. `dimensions.json` — 维度定义（包含 constraints 字段，需要在 pytest 中实现过滤）
+2. `dimensions.json` — 维度定义（用于理解参数含义和构造 tensor，不需要再做过滤）
 3. 算子接口信息 — 函数签名、输入输出 tensor 定义、调用方式
 4. Reference 实现 — 已有的 CPU 参考实现（如果有），或需要自行编写
 

@@ -106,10 +106,12 @@ dimensions.json 中的维度有两种格式（引擎消费的）：
 - **枚举列表**：`["a", "b", "c"]` — 适用于 dtype、属性值、布尔分支、离散白名单等
 - **阈值/范围定义**：`{"thresholds": [...], "min": N, "max": N}` — 适用于有数值边界的连续维度
 
-此外，group 级别可以添加 `constraints` 字段记录无法映射为单一维度的约束。**引擎不消费此字段**——它的消费方是：
-- **Step 5 的 pytest 代码**：在 `is_valid_combo()` 函数中实现约束过滤，跳过不合法的参数组合
-- **Step 3 verifier**：验证约束是否与源码一致
-- **人工评审**：理解测试覆盖的边界条件
+此外，group 级别可以添加 `constraints` 字段。引擎支持两种结构化约束格式，会在枚举后自动过滤不合法的组合：
+
+- `{"if": {"dst_type": [2, 35]}, "then": {"round_mode": ["rint"]}}` — 条件约束
+- `{"requires": {"x_dtype": "int32", "quant_mode": "static"}}` — 必须同时满足
+
+纯文本字符串也可以放在 constraints 中作为文档，引擎会跳过文本，只执行结构化约束。
 
 ```json
 {
