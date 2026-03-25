@@ -346,3 +346,86 @@ class TestConstraintFiltering:
         spec = {"dimensions": {"a": [1, 2], "b": [3, 4]}, "coverage": "high"}
         params = enumerate_params(spec)
         assert len(params) == 4
+
+
+class TestLowConfigs:
+    """Tests for low coverage with low_configs (network common shapes)."""
+
+    def test_low_uses_low_configs(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [
+                        {"x_dtype": "bf16", "x_last": 8192, "note": "LLaMA-7B"},
+                        {"x_dtype": "bf16", "x_last": 10240, "note": "LLaMA-13B"},
+                    ],
+                    "dimensions": {"x_dtype": ["bf16", "fp16"], "x_last": [100, 200]},
+                }
+            ],
+            "coverage": "low",
+        }
+        params = enumerate_params(spec)
+        assert len(params) == 2
+        assert params[0]["x_last"] == 8192
+        assert params[1]["x_last"] == 10240
+        assert all(p["_group"] == "g1" for p in params)
+
+    def test_medium_includes_low_configs_too(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [{"x_last": 8192}],
+                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                }
+            ],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        # medium uses dimensions AND low_configs
+        assert any("a" in p for p in params)
+        assert any(p.get("x_last") == 8192 for p in params)
+
+    def test_low_fallback_without_low_configs(self):
+        spec = {
+            "groups": [
+                {"id": "g1", "dimensions": {"a": [1, 2, 3]}},
+            ],
+            "coverage": "low",
+        }
+        params = enumerate_params(spec)
+        # Falls back to one-at-a-time
+        assert len(params) == 3
+
+    def test_medium_includes_low_configs(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [{"a": 99, "b": 99, "note": "LLaMA"}],
+                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                }
+            ],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        # Should include both pairwise combos AND the low_config
+        assert any(p.get("a") == 99 and p.get("b") == 99 for p in params)
+        # Also has regular combos
+        assert any(p.get("a") == 1 for p in params)
+
+    def test_high_includes_low_configs(self):
+        spec = {
+            "groups": [
+                {
+                    "id": "g1",
+                    "low_configs": [{"a": 99, "b": 99}],
+                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                }
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        assert len(params) == 5  # 4 cartesian + 1 low_config
+        assert any(p.get("a") == 99 for p in params)

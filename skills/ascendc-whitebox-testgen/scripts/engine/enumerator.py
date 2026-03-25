@@ -350,12 +350,36 @@ def enumerate_params(
         all_cases: list[dict] = []
         for group in spec["groups"]:
             gid = group.get("id", f"group_{len(all_cases)}")
+            network_configs = group.get("low_configs", [])
+
+            # low coverage: only network common shapes
+            if cov == "low" and network_configs:
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    all_cases.append(case)
+                continue
+
+            # medium/high: combinatorial expansion + network common shapes
             dims = group.get("dimensions", {})
             constraints = group.get("constraints", [])
-            if not dims:
+            if not dims and not network_configs:
                 continue
-            cases = _expand_and_combine(dims, cov, seed, group_id=gid,
-                                         constraints=constraints)
+            cases = []
+            if dims:
+                cases = _expand_and_combine(dims, cov, seed, group_id=gid,
+                                             constraints=constraints)
+            # Append network configs (dedup by content)
+            if network_configs:
+                existing = {json.dumps(c, sort_keys=True, default=str) for c in cases}
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    key = json.dumps(case, sort_keys=True, default=str)
+                    if key not in existing:
+                        cases.append(case)
+                        existing.add(key)
+
             all_cases.extend(cases)
         return all_cases
 
