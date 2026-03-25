@@ -34,25 +34,47 @@
 
 ### 第二步：归纳测试维度 → dimensions.json
 
-基于提取的事实归纳测试维度。每个 group 代表一个**测试关注点**——可能对应一条代码路径，也可能对应一组约束组合、一种 dtype 特化、或一类边界场景。从"要测什么风险"出发，而不是从"有几条路径"出发。
+基于提取的事实归纳测试维度。每个 group 代表一个**测试关注点**——一组约束组合、一种 dtype 特化、一类边界场景、或其他你认为需要独立覆盖的风险。从"要测什么风险"出发。
 
 ## 输出
 
 ### dimensions.json
 
+示例 1——纯枚举维度（dtype 特化、属性组合）：
 ```json
 {
   "groups": [
     {
-      "id": "group_name",
-      "description": "测试关注点描述",
-      "based_on": ["约束/分支事实的简要引用"],
+      "id": "static_quant_int32",
+      "description": "静态量化 + int32 输入的约束组合",
+      "based_on": ["quant_mode=static 要求 x=int32", "static 路径要求 quant_scale"],
       "dimensions": {
-        "attr_mode": ["mode_a", "mode_b"],
+        "dst_type": [2, 34, 35, 36, 40, 41],
+        "round_mode": ["rint", "round", "floor", "ceil", "trunc"],
+        "bias_dtype": ["none", "int32", "float32", "float16", "bfloat16"],
+        "has_activation_scale": [false, true],
+        "has_group_index": [false, true]
+      }
+    }
+  ],
+  "coverage": "medium"
+}
+```
+
+示例 2——含数值边界维度（UB 容量、对齐）：
+```json
+{
+  "groups": [
+    {
+      "id": "fullload_boundary",
+      "description": "fullload vs not-fullload 边界测试",
+      "based_on": ["outDimy <= 5120 决定 fullload", "outDimy 需对齐到 32"],
+      "dimensions": {
         "x_dtype": ["float16", "bfloat16"],
         "D": {
           "thresholds": [
-            {"value": 5120, "type": "branch_split", "source": "outDimy <= 5120 @tiling.cpp:858"}
+            {"value": 5120, "type": "branch_split", "source": "outDimy <= 5120 @tiling.cpp:858"},
+            {"value": 32, "type": "alignment", "source": "BLOCK_SIZE=32 @tiling.cpp:803"}
           ],
           "min": 2, "max": 65536, "alignment": 2, "random_count": 3
         }
@@ -116,7 +138,7 @@ if (rows * cols * elemSize > UB_LIMIT) { ... }
 1. **不局限于函数名** — `(x+a-1)/a*a` 和 `CeilAlign(x,a)` 是等价的
 2. **关注常量定义** — `constexpr`、`#define`、`static const` 中的数值往往是边界来源
 3. **关注平台参数** — `ubSize`、`blockDim`、`BLOCK_SIZE` 从运行时获取
-4. **注意维度换算** — 阈值可能作用于派生变量（如 outDimy=x_last/2），需换算到输入维度
+4. **注意维度换算** — 阈值可能作用于派生变量（如 outDimy=x_last/2）。若换算关系明确且不会丢失语义，可补充换算到输入维度；否则保留为派生变量约束
 5. **看完整个 tiling 文件** — 阈值可能分散在多个函数中
 6. **如果无法确定边界值** — 写"未发现明确数值边界"，不要伪造
 
