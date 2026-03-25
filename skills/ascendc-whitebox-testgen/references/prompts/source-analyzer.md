@@ -6,24 +6,10 @@
 
 ## 输入
 
-1. **torch 接口**（如有）
-   - 函数签名（输入/输出 tensor 列表、属性）
-   - dtype 组合
-   - shape 推导逻辑（输出 shape 如何从输入 shape 计算）
-
-2. **tiling 代码**
-   - Tiling 阈值和分支条件
-   - Tiling key 编码公式
-   - shape 约束（ndim、维度范围、对齐要求）
-   - 属性约束（有效值、dtype 与属性的联动）
-
-3. **kernel 代码**
-   - 内部分支条件
-   - UB 容量相关的隐式约束
-   - dtype 特化处理
-
-4. **已有测试**（如果有）
-   - 用于复用 reference 实现
+1. **torch 接口**（如有）— 函数签名、dtype 组合、shape 推导逻辑
+2. **tiling 代码** — 阈值、分支条件、tiling key 编码、shape/属性约束
+3. **kernel 代码** — 内部分支、UB 容量约束、dtype 特化
+4. **已有测试**（如果有）— 复用 reference 实现
 
 ## 输出
 
@@ -54,57 +40,127 @@
 
 每个 group 对应一条代码路径，有独立的维度集。
 
-## 阈值提取规则
+## 阈值提取
 
-### 基础模式（3 种）
+阈值只有 3 种类型，但源码中的表现形式很多样。引擎对每种类型的展开方式是固定的：
 
-| 模式 | 阈值类型 | 展开值 |
-|------|----------|--------|
-| `if (x <= V)` / `if (x > V)` / `switch` / 三元运算符 | `branch_split` | v-1, v, v+1 |
-| `CeilDiv(x, V)` / `(x + V - 1) / V` / `x / V` | `divisor` | k*v, k*v+1 |
-| `RoundUp(x, V)` / `AlignUp(x, V)` / `CeilAlign(x, V)` / `(x + V-1) / V * V` / `x & ~(V-1)` | `alignment` | k*v-1, k*v |
+- **branch_split** → v-1, v, v+1
+- **alignment** → k*v-1, k*v（k=1..3）
+- **divisor** → k*v, k*v+1（k=1..3）
 
-### 进阶模式（需额外关注）
+你的任务是从源码中找到所有影响执行路径的边界值，判断它属于哪种类型，填入 dimensions.json。下面是真实算子中遇到的各种写法，帮你理解如何识别：
 
-**UB 容量阈值**：形如 `computed_ub_need <= ubSize` 的判断，决定 fullload vs not-fullload 路径。提取关键常量（如 `Y_LAST_DIM_FULL_LOAD_MAX_VALUE = 5120`）作为 `branch_split`。
+### 示例：代码路径分叉 → branch_split
 
-**UB 预算公式**：形如 `ubFactor = (ubSize - reserved) / perElementCost`。不直接提取为阈值，但需要理解其含义——它决定了 UB 能装下多少数据，影响 tiling 策略的切换点。
+最直接的形式是 if 判断：
+```cpp
+// DequantSwigluQuant: outDimy 超过 5120 就走 not-fullload 路径
+if (outDimy_ > Y_LAST_DIM_FULL_LOAD_MAX_VALUE) {
+    return DoOpTilingNotFull();  // Y_LAST_DIM_FULL_LOAD_MAX_VALUE = 5120
+}
+```
+但也可能是 UB 容量计算的结果：
+```cpp
+// AddSoftmax: 算出来 UB 装不下就走非 fullload
+uint64_t neededUB = numColAlign * sizeof(float) * 4 + RESERVED_UB;
+bool isFullLoad = (neededUB <= ubSize);
+tilingKey = isFullLoad ? 201 : 101;
+```
+还可能是 switch、三元运算符、字符串比较：
+```cpp
+// SmoothL1LossV2: 字符串属性决定路由
+if (reduction == "none") reductionMode = 0;
+else if (reduction == "sum") reductionMode = 1;
+else if (reduction == "mean") reductionMode = 2;
 
-**多约束 min**：形如 `tileFactor = min(limit1, limit2, limit3)`。每个 limit 来自不同的硬件或容量约束，取最严格的。关注每个 limit 背后的常量。
+// 模板优先级链: 每个模板有独立的 IsCapable() 条件
+// Softmax: priority 100 的模板要求 r_ <= 16384
+OP_CHECK_IF(r_ > R_MAX_VALUE, ..., return false);  // R_MAX_VALUE = 16384
+```
+**关键**：找到常量值（5120、16384 等）和它作用的维度，填为 branch_split。
 
-**UB 安全裕量**：形如 `total <= ubSize * 95 / 100`。实际可用 UB 不是满的，有 5-10% 的安全裕量。
+### 示例：对齐边界 → alignment
 
-**指数倍增探测**：形如 `while (fits(tileSize)) tileSize *= 2; tileSize /= 2;`。用来找最大能放入 UB 的 tile 大小，不产生固定阈值但影响实际分块。
+标准写法和等价变体：
+```cpp
+// 标准 CeilAlign / AlignUp / RoundUp
+int64_t aligned = CeilAlign(outDimy_, BLOCK_ELEM_B16);    // BLOCK_ELEM_B16 = 16
+int64_t aligned = ((x + V - 1) / V) * V;                   // 手写等价形式
+int64_t aligned = (x + mask) & ~mask;                       // 位运算等价形式
 
-**取模分支**：形如 `x % V == 0` / `x % V != 0`。控制对齐/不对齐路径、大核/小核分配。提取 V 作为 `alignment` 类型。
+// GLU: 向下对齐到 8
+maxTileElements = (maxTileElements / 8) * 8;
 
-**多维度容量检查**：形如 `rows * cols * elemSize > UB_LIMIT`。涉及多个维度的乘积，不是单维度阈值。需要理解哪些维度参与计算。
+// LCM 对齐: tile 必须同时满足多个对齐约束
+int64_t lcm = Lcm(blockSize_, Lcm(blockSize_ / xSize, blockSize_ / ySize));
+int64_t ubFactor = (ubFactorTmp / lcm) * lcm;
+```
+**关键**：找到对齐粒度（16、32、8、lcm 值等），填为 alignment。
 
-**LCM 对齐**：形如 `ubFactor = (tmp / lcm) * lcm`，tile 大小必须同时满足多个对齐约束的最小公倍数。
+### 示例：整除边界 → divisor
 
-**dtype 条件分支**：形如 `switch (byteSize) { case 1: N=25; case 2: N=13; case 4: N=7; }`。不同 dtype 的元素大小导致不同的 UB buffer 数量。
+CeilDiv 及其等价：
+```cpp
+// 标准 CeilDiv
+int64_t blocks = CeilDiv(outDimy_, BLOCK_SIZE);  // BLOCK_SIZE = 32
 
-**字符串属性路由**：形如 `if (attr == "none") mode=0; else if (attr == "sum") mode=1;`。提取所有有效字符串值作为枚举列表。
+// 手写等价
+int64_t blocks = (x + V - 1) / V;
 
-**优先级模板链**：多个 tiling 模板按优先级注册（`REGISTER_OPS_TILING_TEMPLATE`），每个有独立的 `IsCapable()` 条件。提取每个模板的能力条件作为代码路径的路由条件。
+// 取模判断是否整除
+if (b_ % blockDim == 0) { /* 整除路径 */ }
+else { /* 非整除路径 */ }
 
-**算术 tiling key 编码**：形如 `key = base + field1 * F1 + field2 * F2 + ...`。分析每个 field 的值域，推导出所有合法 key。
+// 大核/小核分配
+uint32_t big_core_num = totalWork % coreNum;
+uint32_t small_tile = totalWork / coreNum;
+uint32_t big_tile = small_tile + 1;
+```
+**关键**：找到除数（32、blockDim 等），填为 divisor。
 
-**层级维度切分**：形如"先切 batch，不够再切 height，还不够再切 width"。表示维度有优先级，测试应覆盖各层级的切分场景。
+### 示例：更多你可能遇到的模式
+
+这些不直接产生阈值，但帮助你理解维度约束：
+
+```cpp
+// UB 预算公式 — 理解什么值决定了 tile 大小上限
+ubFactor = (ubSize - reserved) / perElementCost;
+
+// 指数倍增探测 — 找最大能放入 UB 的 tile
+while (FitsUB(tileSize) && tileSize < max) tileSize *= 2;
+tileSize /= 2;  // 回退一步
+
+// 多约束取 min — 关注每个 limit 背后的常量
+tileFactor = min(dimSize, ubCapacity, hardwareLimit);
+
+// 多维度乘积 — 不是单维度阈值，但影响是否能 fullload
+if (rows * cols * elemSize > UB_LIMIT) { /* 走分块路径 */ }
+
+// 层级切分 — 先切 batch，不够再切 height
+if (batchCores >= coreNum) return;
+hFactor = CeilDiv(H, neededHCores);
+
+// dtype 影响 buffer 数量
+switch (byteSize) { case 2: buffers = 13; case 4: buffers = 7; }
+
+// 算术 tiling key — 分析每个 field 的值域
+tilingKey = hasXInt * 10000 + biasDtype * 1000 + hasAScale * 100 + hasQScale * 10;
+```
 
 ### 提取原则
 
-1. **不要只看函数名**——很多算子自定义了 AlignUp/CeilDiv 的等价实现（直接写 `(x+a-1)/a*a`），也要识别
-2. **关注 while 循环**——倍增探测、迭代求解等模式隐藏在循环中
-3. **关注平台常量**——`ubSize`、`blockDim`、`BLOCK_SIZE` 等从平台获取的值影响所有阈值
-4. **注意 x_last vs outDimy 的转换关系**——有些阈值作用于输出维度（如 SwiGLU 的 outDimy = x_last/2），需要换算到输入维度再填 dimensions.json
+1. **不局限于函数名** — 很多算子直接写 `(x+a-1)/a*a` 而不调 AlignUp，一样要识别
+2. **关注常量定义** — `constexpr`、`#define`、`static const` 中的数值往往是阈值的来源
+3. **关注平台参数** — `ubSize`、`blockDim`、`BLOCK_SIZE` 从平台获取，影响所有计算
+4. **注意维度换算** — 阈值可能作用于输出维度（如 outDimy=x_last/2），需要换算到输入维度填入 dimensions.json
+5. **看完整个 tiling 文件** — 不要只看一个函数，阈值可能分散在 IsCapable()、DoOpTiling()、ComputeUbFactor() 等多个函数中
 
 ## 属性值提取
 
 - 从算子注册代码获取函数签名和默认值
 - 从 tiling 代码获取有效值范围（if/switch/map 分支）
 - 从 binary.json 获取 dtype 组合
-- 注意 string 属性的所有有效值（如 `"static"`/`"dynamic"`、`"rint"`/`"round"` 等）
+- 注意 string 属性的所有有效值（如 `"static"`/`"dynamic"`）
 
 ## shape 维度提取
 
