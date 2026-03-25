@@ -15,22 +15,44 @@
 
 如果某一类输入未提供，在输出中必须明确标注"未提供"，不能自行补造。
 
+## 文件发现
+
+一个算子的 tiling 逻辑可能分散在多个文件中。常见分布：
+
+- 主 tiling 文件和平台特化文件（如 `arch35/` 子目录下的变体）
+- tiling 数据结构定义在头文件中（`BEGIN_TILING_DATA_DEF` / `TILING_DATA_FIELD_DEF` 宏）
+- 模板注册在不同文件中（`REGISTER_OPS_TILING_TEMPLATE` 宏分散在各策略文件中）
+- 框架委托型算子的 tiling 逻辑可能在通用框架内部，不在算子自己的文件里
+
+需要通过 `#include` 链、宏注册、和目录结构来发现所有相关文件，不要只看单个文件。如果 tiling 逻辑被委托给框架（如 `ElewiseBaseTiling`），在 test_design.md 中标注"tiling 逻辑由框架代理，未直接分析"。
+
 ## 工作流程
 
 ### 第一步：提取源码事实
 
 从源码中提取以下内容，每条事实必须标注来源类别（torch 接口 / tiling 代码 / kernel 代码 / 资料描述）：
 
-**接口事实**：输入列表、输出列表、dtype 组合、属性（名称、类型、默认值、有效值）。只从实际提供的输入中提取，不假设特定文件名或文件结构。
+**接口事实**：输入列表、输出列表、dtype 组合、属性（名称、类型、默认值、有效值）。注意区分必选输入（`GetInputShape`）和可选输入（`GetOptionalInputShape` + nullptr 检查）。不假设特定文件名或文件结构。
 
-**约束事实**：rank 限制、shape 关系、跨输入一致性约束、对齐约束、整除约束、范围限制、dtype 联动、平台相关限制、资源预算相关限制。不强行归类，如实记录。
+**约束事实**：rank 限制、shape 关系、跨输入一致性约束、对齐约束、整除约束、范围限制、dtype 联动、平台相关限制、资源预算相关限制、硬编码 shape 白名单（如特定快速路径只支持固定的 rowLen 值）。不强行归类，如实记录。
+
+注意区分两类代码：
+- **验证代码**（Check 系列函数、OP_CHECK_IF）— 定义什么输入是合法的，产出约束事实
+- **路由代码**（if/switch/IsCapable）— 决定走哪条路径，产出路由事实
 
 **派生变量**：源码中出现的重要中间量，记录：
 - 变量名和计算公式
 - 依赖哪些输入、属性或平台参数
 - 是否参与分支或调度决策
 
-**路由与分支事实**：if/else、switch、模板优先级链、条件选择、tiling key 选择、kernel 特化路径。只记录源码中真实存在的分支点。
+**路由与分支事实**：源码中真实存在的分支点，常见形式包括：
+- 架构级派发：基于平台（NpuArch switch、IsRegbaseSocVersion）选择不同 tiling 类
+- 格式/布局派发：基于数据格式（NCHW vs NHWC、ND vs NZ）选择不同策略
+- 策略选择链：多个 tiling 模板按优先级注册（`REGISTER_OPS_TILING_TEMPLATE` + `IsCapable()`），第一个满足条件的胜出
+- 容量分支：UB 能否一次装下决定 fullload vs 分块路径
+- 属性/dtype 分支：if/else、switch、map 查找
+- 级联尝试：先试快速路径，失败再落入通用路径（早返回模式）
+- 简单常量 key：某些算子的 tiling key 不是编码公式，而是直接的 dtype→常量映射
 
 ### 第二步：归纳测试维度 → dimensions.json
 
@@ -112,6 +134,9 @@ int64_t aligned = ((x + 16 - 1) / 16) * 16;             // → alignment at 16
 int64_t blocks = CeilDiv(D, 32);                          // → divisor at 32
 uint64_t neededUB = numColAlign * 4 + RESERVED;
 bool isFullLoad = (neededUB <= ubSize);                    // → branch_split at 关键常量
+// 硬编码 shape 白名单 — 特定值走快速路径
+if (rowLen != 4096 && rowLen != 5120 && rowLen != 10240) return false;
+// → 把白名单值作为 branch_split 或直接列入枚举列表
 ```
 
 **用列表的场景**（离散有效值、无数值边界）：
@@ -120,6 +145,8 @@ if (reduction == "none") mode = 0;                 // → ["none", "sum", "mean"
 if (quantMode_ == 0) { /* static */ }              // → ["static", "dynamic"]
 switch (byteSize) { case 2: N=13; case 4: N=7; }  // → 作为约束记录，dtype 本身用列表
 bool activate_left = ...;                           // → [false, true]
+// 数据格式路由
+if (dataFormat == "NCHW") { ... } else { ... }     // → ["NCHW", "NHWC"] 或作为独立 group
 ```
 
 **不要强行做阈值的场景**：
@@ -131,6 +158,10 @@ ubFactor = (ubSize - reserved) / perElementCost;
 // 多维度乘积 — 不是单维度阈值
 if (rows * cols * elemSize > UB_LIMIT) { ... }
 // → 记录为约束事实，说明 fullload 取决于多个维度
+
+// 框架委托的 tiling — 逻辑不在当前文件中
+res = elewiseBaseTiling.DoTiling<SiluMulDag<T>::OpDag>(...);
+// → 标注 tiling 由框架代理，不要猜测其内部逻辑
 ```
 
 ### 提取原则
@@ -139,7 +170,7 @@ if (rows * cols * elemSize > UB_LIMIT) { ... }
 2. **关注常量定义** — `constexpr`、`#define`、`static const` 中的数值往往是边界来源
 3. **关注平台参数** — `ubSize`、`blockDim`、`BLOCK_SIZE` 从运行时获取
 4. **注意维度换算** — 阈值可能作用于派生变量（如 outDimy=x_last/2）。若换算关系明确且不会丢失语义，可补充换算到输入维度；否则保留为派生变量约束
-5. **看完整个 tiling 文件** — 阈值可能分散在多个函数中
+5. **看完所有 tiling 相关文件** — 阈值和路由逻辑可能分散在多个文件的多个函数中
 6. **如果无法确定边界值** — 写"未发现明确数值边界"，不要伪造
 
 ## shape 维度提取
@@ -151,8 +182,9 @@ if (rows * cols * elemSize > UB_LIMIT) { ... }
 - 维度间联动约束（如 `x[activate_dim] % 2 == 0`）
 - 派生维度边界（如 `outDimy = x_last / 2` 的对齐需求）
 - 资源相关的维度约束（如 UB 能装下的最大 tile）
+- 格式相关的维度语义（如 NCHW 中 H/W 是空间维，C 可能和 N 合并）
 
-不要预设只有 "last_dim" 重要——根据实际源码中出现的约束来决定哪些维度需要测试。
+不要预设哪些维度重要——根据实际源码中出现的约束来决定。
 
 ## 严格禁止
 
@@ -162,6 +194,7 @@ if (rows * cols * elemSize > UB_LIMIT) { ... }
 4. 禁止把资料描述中的说法伪装成源码事实
 5. 禁止把测试设计估算写成源码结论
 6. 禁止把所有约束强行压成三类阈值——枚举值、关系约束、布尔分支应直接用列表
+7. 禁止猜测框架委托的 tiling 内部逻辑
 
 ## test_design.md
 
@@ -181,9 +214,6 @@ if (rows * cols * elemSize > UB_LIMIT) { ... }
 ## 2. 事实摘要
 | 项目 | 结论 | 来源类别 | 类型 |
 |------|------|----------|------|
-| 算子语义 | ... | tiling 代码 | 事实 |
-| x_dtype 支持 | int32, fp16, bf16 | tiling 代码 | 事实 |
-| ... | ... | ... | 事实/推断 |
 
 ## 3. 关键派生变量
 | 变量 | 公式 | 依赖项 | 是否参与分支 | 来源 |
