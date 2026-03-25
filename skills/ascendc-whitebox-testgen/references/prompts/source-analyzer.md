@@ -17,14 +17,9 @@
 
 ## 文件发现
 
-一个算子的 tiling 逻辑可能分散在多个文件中。常见分布：
+一个算子的 tiling 逻辑可能分散在多个文件中。不要假设只有一个 tiling 文件，需要通过 `#include` 链、宏引用、和目录结构来发现所有相关文件。
 
-- 主 tiling 文件和平台特化文件（如 `arch35/` 子目录下的变体）
-- tiling 数据结构定义在头文件中（`BEGIN_TILING_DATA_DEF` / `TILING_DATA_FIELD_DEF` 宏）
-- 模板注册在不同文件中（`REGISTER_OPS_TILING_TEMPLATE` 宏分散在各策略文件中）
-- 框架委托型算子的 tiling 逻辑可能在通用框架内部，不在算子自己的文件里
-
-需要通过 `#include` 链、宏注册、和目录结构来发现所有相关文件，不要只看单个文件。如果 tiling 逻辑被委托给框架（如 `ElewiseBaseTiling`），在 test_design.md 中标注"tiling 逻辑由框架代理，未直接分析"。
+如果 tiling 逻辑被委托给通用框架（自身文件中只有一行调用），在 test_design.md 中标注"tiling 逻辑由框架代理，未直接分析"，不要猜测框架内部行为。
 
 ## 工作流程
 
@@ -107,11 +102,27 @@
 }
 ```
 
-dimensions.json 中的维度有两种格式：
-- **枚举列表**：`["a", "b", "c"]` — 适用于 dtype、属性值、布尔分支等离散值
+dimensions.json 中的维度有两种格式（引擎消费的）：
+- **枚举列表**：`["a", "b", "c"]` — 适用于 dtype、属性值、布尔分支、离散白名单等
 - **阈值/范围定义**：`{"thresholds": [...], "min": N, "max": N}` — 适用于有数值边界的连续维度
 
-**不是所有事实都必须映射为阈值。** 枚举属性、布尔分支、dtype 选择等直接用列表表达，不要硬塞成阈值。只有源码中存在明确数值边界（比较、对齐、整除）的维度才使用阈值定义。如果某个约束无法安全映射为单一维度，在 test_design.md 中记录为"未确认项"。
+此外，group 级别可以添加 `constraints` 字段记录无法映射为单一维度的约束（引擎会忽略此字段，但 verifier 和人工评审会读取）：
+
+```json
+{
+  "id": "nhwc_pooling",
+  "description": "NHWC 格式的池化路径",
+  "based_on": ["format==NHWC 走独立 tiling"],
+  "constraints": [
+    "cos_shape[i] == x_shape[i] || cos_shape[i] == 1",
+    "outDimy = x_last / 2（派生变量，参与 fullload 判断）",
+    "kernel_d * kernel_h * kernel_w < KERNEL_SIZE_LIMIT（多维度乘积约束）"
+  ],
+  "dimensions": { ... }
+}
+```
+
+**不是所有事实都必须映射为维度。** 枚举属性、布尔分支直接用列表；数值边界用阈值定义；关系约束、派生变量约束、多维度乘积约束放在 `constraints` 中。不要强行把关系约束压成阈值。
 
 ### 阈值格式参考
 
@@ -134,9 +145,10 @@ int64_t aligned = ((x + 16 - 1) / 16) * 16;             // → alignment at 16
 int64_t blocks = CeilDiv(D, 32);                          // → divisor at 32
 uint64_t neededUB = numColAlign * 4 + RESERVED;
 bool isFullLoad = (neededUB <= ubSize);                    // → branch_split at 关键常量
-// 硬编码 shape 白名单 — 特定值走快速路径
+// 硬编码 shape 白名单 — 离散的一组特定值走快速路径
 if (rowLen != 4096 && rowLen != 5120 && rowLen != 10240) return false;
-// → 把白名单值作为 branch_split 或直接列入枚举列表
+// → 离散白名单用枚举列表：[4096, 5120, 10240]
+// → 只有当这些值同时也是连续区间的边界时，才额外作为 branch_split
 ```
 
 **用列表的场景**（离散有效值、无数值边界）：
