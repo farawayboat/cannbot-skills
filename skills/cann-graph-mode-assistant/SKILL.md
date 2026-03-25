@@ -1,5 +1,5 @@
 ---
-name: npu-graph-mode
+name: cann-graph-mode-assistant
 description: "帮助用户使用 PyTorch 昇腾 NPU 图模式（torch.compile）。涵盖图模式选择与推荐、npugraph_ex（aclgraph）模式、max-autotune（Ascend IR）模式、CompilerConfig 配置、自定义算子入图、编译缓存、多流并行、算子融合、性能优化、图模式调试定位等场景。当用户提及 torch.compile + NPU/昇腾、torchair、aclgraph、npugraph_ex、reduce-overhead、Ascend IR、GE 图引擎、图模式推理、入图、Converter 等关键词时触发本 skill。"
 ---
 
@@ -295,8 +295,8 @@ TorchAir 提供两种图执行模式：
 
 匹配到模式后，读取对应子 Skill 文件并按其指引执行：
 
-- **npugraph_ex 模式** → `~/.claude/skills/npu-graph-mode/modes/npugraph-ex.md`
-- **max-autotune 模式** → `~/.claude/skills/npu-graph-mode/modes/max-autotune.md`
+- **npugraph_ex 模式** → `~/.claude/skills/cann-graph-mode-assistant/modes/npugraph-ex.md`
+- **max-autotune 模式** → `~/.claude/skills/cann-graph-mode-assistant/modes/max-autotune.md`
 
 ## 公共文档映射表
 
