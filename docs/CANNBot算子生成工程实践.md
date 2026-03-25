@@ -639,7 +639,7 @@ CANNBot 实践揭示了系统化方法论对 AI 编程的重要性：
 |-----|------|
 | [开发流程详细指南](../skills/ascendc-kernel-develop-workflow/SKILL.md) | 完整流程指南 |
 | [算子开发 Team 配置](../teams/ascendc-ops-dev-team/AGENTS.md) | Team 配置详解（四阶段五确认点） |
-| [开发规范总集](STANDARDS.md) | 核心原则、Skills/Agent/Teams 规范、代码规范、评测体系 |
+| [开发规范总集](STANDARDS.md) | 核心原则、Skills/Agents/Teams 规范、代码规范、评测体系 |
 
 ---
 
