@@ -27,7 +27,7 @@
 ## Gate Function
 
 ```
-5 项检查必须全部通过才能整体 pass。
+6 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -59,6 +59,12 @@
 - 阈值定义中的 min/max 是否反映源码中的实际限制
 - alignment 约束是否与源码的对齐要求一致
 - 注意维度换算关系（如阈值作用于派生变量而非输入维度）是否正确
+
+### 6. 平台一致性（platform_consistency）
+- dimensions.json 是否声明了 `platform` 字段
+- 所有维度值是否来自该平台的源码（如 config/{platform}/、对应的 arch 目录）
+- dtype 组合是否属于该平台的 binary 注册（不同平台支持的 dtype 可能不同）
+- 阈值常量（如 UB 大小、核心数）是否为目标平台的值
 
 ## ✅/❌ 判断示例
 

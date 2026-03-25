@@ -74,6 +74,7 @@
       }
     }
   ],
+  "platform": "ascend950",
   "coverage": "medium"
 }
 ```
@@ -98,6 +99,7 @@
       }
     }
   ],
+  "platform": "ascend950",
   "coverage": "medium"
 }
 ```
@@ -216,6 +218,8 @@ res = elewiseBaseTiling.DoTiling<SiluMulDag<T>::OpDag>(...);
 ```
 NO DIMENSIONS WITHOUT SOURCE CODE EVIDENCE
 ```
+
+dimensions.json 必须包含顶层 `"platform"` 字段，标注目标平台。所有维度值、阈值、约束必须来自该平台对应的源码（如平台特化的 config 文件、arch 目录、binary.json）。不同平台的 dtype 支持、UB 大小、tiling 模板可能完全不同。
 
 dimensions.json 中的每一个维度值、每一个阈值、每一条 constraint 都必须能在源码中找到依据。找不到依据的内容写进 test_design.md 的"未确认项"，不写进 dimensions.json。
 
