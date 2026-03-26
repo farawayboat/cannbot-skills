@@ -2,7 +2,7 @@
 description: Ascend C 算子代码检视团队，根据代码类型智能选择检视文档，并行执行多维度代码检视，确保规范全覆盖。
 mode: primary
 skills:
-  - ascendc-review-team
+  - ascendc-code-review
 permission:
   external_directory: allow
 ---
