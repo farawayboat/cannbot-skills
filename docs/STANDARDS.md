@@ -136,6 +136,7 @@ description: 技能描述（包含触发条件）
 ```markdown
 # agents/{agent-name}/AGENT.md
 ---
+name: agent-name
 description: Agent 的简短描述
 mode: subagent
 skills:
