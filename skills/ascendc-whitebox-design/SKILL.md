@@ -11,7 +11,7 @@ description: Ascend C 算子白盒测试用例生成系统。分析算子源码�
 Ascend C 算子白盒测试用例生成系统。
 
 请提供以下信息：
-- 算子源码路径（必选）
+- 算子名称（operator_name）（必选）
 - 目标平台（默认 ascend950）
 - 覆盖档位（默认 medium）：
   · low —— 常见网络 shape，~10-30 个，快速冒烟
@@ -27,24 +27,24 @@ Ascend C 算子白盒测试用例生成系统。
 
 | 输入 | 必选/可选 | 默认值 | 说明 |
 |------|----------|--------|------|
-| 算子源码路径 | 必选 | 无 | |
+| 算子名称（operator_name） | 必选 | 无 | |
 | 目标平台 | 可选 | ascend950 | |
 | 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30 个）；**medium**：Pairwise + 常见网络 shape（~100-300 个）；**high**：全笛卡尔积 + 常见网络 shape（~1000+ 个） |
-| 输出目录 | 可选 | `{算子源码路径}/tests/whitebox/` | |
+| 输出目录 | 可选 | `{operator_name}/tests/whitebox/` | |
 
 用户输入后，展示即将执行的完整参数并等待确认：
 
 > "即将为 {op_name} 生成白盒测试用例：
 > - 平台：ascend950（64 核, 240KB UB）
 > - 覆盖档位：medium（Pairwise + 常见网络 shape，~100-300 个）
-> - 输出目录：{算子源码路径}/tests/whitebox/
+> - 输出目录：{operator_name}/tests/whitebox/
 >
 > 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
 ## 最终产物
 
 ```
-{算子源码路径}/tests/whitebox/
+{operator_name}/tests/whitebox/
 ├── path_list.json           # Step 2 (Agent A + Agent D)
 ├── param_def.json          # Step 2
 ├── test_design.md           # Step 2 + Step 3 验证结论（用户检视文档）
@@ -69,6 +69,6 @@ Ascend C 算子白盒测试用例生成系统。
 
 ## 运行前提
 
-- Python 3.10+
+- Python 3.7+
 - 算子源码（tiling 代码 + kernel 代码，或 torch 接口）
 - 无额外 pip 依赖（仅 stdlib）
