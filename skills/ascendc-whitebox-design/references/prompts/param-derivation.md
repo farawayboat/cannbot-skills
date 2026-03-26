@@ -37,11 +37,35 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 
 分组策略由你自主决定，不强制"第一级分支 = group"。一个 group 可以覆盖多条有不同子条件的路径。
 
+### Step 2.5：参数建模规则
+
+接口的每个参数必须显式出现在 param_def.json 中（mapped）或给出排除理由（excluded）。参数的建模方式取决于其类型和取值空间：
+
+| 参数类型 | 取值空间 | 建模方式 | 示例 |
+|---------|---------|---------|------|
+| 可选输入 tensor | 有/无 | bool | `has_bias: [true, false]` |
+| dtype | 有限枚举 | 枚举列表 | `dtype: ["float16", "bfloat16"]` |
+| int 属性（小范围枚举） | 几个离散值 | 枚举列表 | `dst_type: [2, 3, 34, 40]` |
+| int 属性（连续范围） | min~max | 阈值/范围 | `D: {"min": 1, "max": 20480, "thresholds": [...]}` |
+| float 属性 | 连续 | 枚举关键值 + 特殊值 | `eps: [1e-5, 1e-6, 0.0, -1.0, "inf", "nan"]` |
+| string 属性 | 有限枚举 | 枚举列表 | `mode: ["static", "dynamic"]` |
+| shape 维度 | 连续范围 | 阈值/范围 | `N: {"min": 1, "max": 4096, "thresholds": [...]}` |
+| 组合 mask | 多个 bool 的笛卡尔积 | 枚举列表 | `output_mask: ["TT", "TF", "FT", "FF"]` |
+
+**float 属性特殊值规则**：float 类型属性必须包含以下特殊值（除非源码约束明确排除）：
+- `0.0`（零值边界）
+- 负值（如 `-1.0`，如果源码允许）
+- `"inf"`（正无穷，测试溢出处理）
+- `"nan"`（测试 nan 传播）
+- 极小正数（如 `1e-7`，测试精度边界）
+
+**禁止用 group 隐式表达参数取值**。Group 只用于区分代码路径（如 fullload vs notfull），不用于编码参数组合（如可选输入的有无）。可选输入的 present/absent 必须作为显式 bool 参数放在 group 内。
+
 ### Step 3：从路径反推维度
 
 对每条 reachable 路径：
 
-1. 路径的 `input_variables` → 候选维度
+1. 路径的 `input_variables` → 按上述建模规则确定参数类型和取值方式
 2. 在 `path_list.json` 的 `source_constraints` 中查找每个变量的合法范围（min/max）
 3. 路径 `conditions` 中的阈值 → threshold 定义
 
