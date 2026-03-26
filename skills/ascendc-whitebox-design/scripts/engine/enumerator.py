@@ -136,33 +136,43 @@ def _one_at_a_time(dim_names: list[str], dim_values: list[list]) -> list[dict]:
     return cases
 
 
-def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
-    """Medium coverage: greedy In-Parameter-Order pairwise algorithm."""
+def _pairwise_ipo(dim_names: list[str], dim_values: list[list],
+                   seed: int = 42) -> list[dict]:
+    """Medium coverage: randomized In-Parameter-Order pairwise algorithm.
+
+    Improvements over classic IPO:
+    - (A) Tie-breaking uses random selection instead of always picking first value
+    - (B) Dimension order is randomized (different dims get full cross-product seed)
+    - (C) Post-pairwise balance pass adds cases for under-represented values
+    """
     if not dim_names:
         return [{}]
     if len(dim_names) == 1:
         return [{dim_names[0]: v} for v in dim_values[0]]
 
-    # Seed: full cross of first 2 params
+    rng = random.Random(seed)
+
+    # (B) Randomize dimension order for seed phase diversity
+    indices = list(range(len(dim_names)))
+    rng.shuffle(indices)
+    shuffled_names = [dim_names[i] for i in indices]
+    shuffled_values = [dim_values[i] for i in indices]
+
+    # Seed: full cross of first 2 (randomized) params
     rows: list[list] = []
-    for a, b in itertools.product(dim_values[0], dim_values[1]):
+    for a, b in itertools.product(shuffled_values[0], shuffled_values[1]):
         rows.append([a, b])
 
-    for dim_idx in range(2, len(dim_names)):
-        new_vals = dim_values[dim_idx]
+    for dim_idx in range(2, len(shuffled_names)):
+        new_vals = shuffled_values[dim_idx]
 
         # Collect all uncovered pairs between new dim and each prior dim
-        def _uncovered_pairs() -> set[tuple]:
-            pairs: set[tuple] = set()
-            for prior in range(dim_idx):
-                for pv in dim_values[prior]:
-                    for nv in new_vals:
-                        pairs.add((prior, _make_hashable(pv), _make_hashable(nv)))
-            return pairs
+        uncovered: set[tuple] = set()
+        for prior in range(dim_idx):
+            for pv in shuffled_values[prior]:
+                for nv in new_vals:
+                    uncovered.add((prior, _make_hashable(pv), _make_hashable(nv)))
 
-        uncovered = _uncovered_pairs()
-
-        # Remove pairs already covered
         def _remove_covered(row: list, uncov: set[tuple]):
             nv_h = _make_hashable(row[dim_idx]) if dim_idx < len(row) else None
             if nv_h is None:
@@ -172,9 +182,10 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
                 uncov.discard(key)
 
         # Horizontal extension: add best new-dim value to each existing row
+        # (A) Tie-breaking: collect all best candidates, pick randomly
         for row in rows:
-            best_val = new_vals[0]
             best_count = -1
+            candidates = []
             for nv in new_vals:
                 count = 0
                 nv_h = _make_hashable(nv)
@@ -184,18 +195,17 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
                         count += 1
                 if count > best_count:
                     best_count = count
-                    best_val = nv
-            row.append(best_val)
+                    candidates = [nv]
+                elif count == best_count:
+                    candidates.append(nv)
+            row.append(rng.choice(candidates))
             _remove_covered(row, uncovered)
 
         # Vertical extension: add new rows for remaining uncovered pairs
         while uncovered:
-            # Pick an uncovered pair
             prior_idx, pv_h, nv_h = next(iter(uncovered))
             new_row = [None] * (dim_idx + 1)
-            # Set the two constrained values
-            # Deserialize if needed
-            for v in dim_values[prior_idx]:
+            for v in shuffled_values[prior_idx]:
                 if _make_hashable(v) == pv_h:
                     new_row[prior_idx] = v
                     break
@@ -203,27 +213,54 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
                 if _make_hashable(v) == nv_h:
                     new_row[dim_idx] = v
                     break
-            # Fill remaining with values that cover the most pairs
+            # Fill remaining: collect tied candidates, pick randomly
             for col in range(dim_idx + 1):
                 if new_row[col] is not None:
                     continue
-                best_val = dim_values[col][0]
                 best_count = -1
-                for cv in dim_values[col]:
+                candidates = []
+                for cv in shuffled_values[col]:
                     count = 0
                     cv_h = _make_hashable(cv)
-                    # Check pairs with new dim
                     key_new = (col, cv_h, _make_hashable(new_row[dim_idx]))
                     if key_new in uncovered:
                         count += 1
                     if count > best_count:
                         best_count = count
-                        best_val = cv
-                new_row[col] = best_val
+                        candidates = [cv]
+                    elif count == best_count:
+                        candidates.append(cv)
+                new_row[col] = rng.choice(candidates)
             rows.append(new_row)
             _remove_covered(new_row, uncovered)
 
-    return [{dim_names[i]: row[i] for i in range(len(dim_names))} for row in rows]
+    # Un-shuffle: map back to original dimension order
+    reverse_map = [0] * len(indices)
+    for new_pos, orig_pos in enumerate(indices):
+        reverse_map[orig_pos] = new_pos
+    cases = [{dim_names[i]: row[reverse_map[i]] for i in range(len(dim_names))} for row in rows]
+
+    # (C) Balance pass: ensure each value of each dimension appears at least
+    #     ceil(total / num_values) * 0.5 times (minimum representation)
+    from collections import Counter
+    total = len(cases)
+    for di, name in enumerate(dim_names):
+        vals = dim_values[di]
+        if len(vals) <= 1:
+            continue
+        counts = Counter(c[name] for c in cases)
+        min_target = max(1, total // (len(vals) * 2))
+        for v in vals:
+            deficit = min_target - counts.get(v, 0)
+            for _ in range(deficit):
+                # Create a new case with this value, other dims random
+                new_case = {name: v}
+                for dj, other_name in enumerate(dim_names):
+                    if dj != di:
+                        new_case[other_name] = rng.choice(dim_values[dj])
+                cases.append(new_case)
+
+    return cases
 
 
 def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
@@ -339,7 +376,7 @@ def _expand_and_combine(
     if cov == "low":
         cases = _one_at_a_time(dim_names, dim_values)
     elif cov == "medium":
-        cases = _pairwise_ipo(dim_names, dim_values)
+        cases = _pairwise_ipo(dim_names, dim_values, seed=seed)
     elif cov == "high":
         cases = _cartesian(dim_names, dim_values)
     else:
