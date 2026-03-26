@@ -221,6 +221,34 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 | "这个分支跟主干差不多" | 只要 conditions 不同就是不同路径，必须分开报告 |
 | "已经报告够多路径了" | 数量不是你的判断标准，完整性才是 |
 
+## 完整性自查（结构化输出）
+
+输出分支树和路径清单后，必须输出 `completeness_checklist` 字段（写入 path_list.json），逐项检查以下常见遗漏模式：
+
+```json
+{
+  "completeness_checklist": {
+    "api_variants": {"status": "covered|missing|na", "evidence": ["P1: Tensor API", "P5: Scalar API"]},
+    "format_variants": {"status": "covered|missing|na", "evidence": []},
+    "mode_variants": {"status": "covered|missing|na", "evidence": []},
+    "quant_variants": {"status": "covered|missing|na", "evidence": []},
+    "optional_input_combos": {"status": "covered|missing|na", "evidence": []}
+  }
+}
+```
+
+| 检查项 | 说明 |
+|--------|------|
+| api_variants | 算子是否有多种调用方式（Tensor vs Scalar、inplace vs outplace）？每种都有路径吗？ |
+| format_variants | 是否支持多种数据格式（NCHW/NHWC/ND/5D）？每种都有路径吗？ |
+| mode_variants | 是否有 static/dynamic、training/inference、recompute/normal 等模式切换？ |
+| quant_variants | 如果涉及量化，是否覆盖了所有量化类型（per-tensor/per-channel/per-token）？ |
+| optional_input_combos | 每个可选输入的 present/absent 是否都在某条路径中出现？ |
+
+- `covered`：已在路径清单中覆盖，evidence 列出对应路径 ID
+- `missing`：发现存在但未在路径清单中体现，evidence 说明发现了什么
+- `na`：该算子不涉及此项
+
 ## 严格禁止
 
 1. 禁止编造路径——代码中不存在的分支不能报告

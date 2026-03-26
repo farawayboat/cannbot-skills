@@ -28,7 +28,7 @@
 ## Gate Function
 
 ```
-9 项检查必须全部通过才能整体 pass。
+11 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -100,6 +100,27 @@
 - 约束比源码约束更严（排除了源码允许的值）→ **fail**，列出具体差异
 - 约束比源码约束更松（放过了源码禁止的值）→ **fail**，列出具体差异
 - 完全一致 → **pass**
+
+### 10. completeness_check
+
+读取 `path_list.json` 的 `completeness_checklist` 字段：
+
+- 逐项检查 api_variants、format_variants、mode_variants、quant_variants、optional_input_combos
+- 对每个 status=missing 的项，检查 `param_def.json` 中是否有对应的 group 或参数处理了该缺失
+
+**判定**：
+- status=missing 且 param_def.json 未对应处理 → **fail**，列出缺失项和 evidence
+- 所有项 status=covered 或 na，或 missing 已被 param_def.json 处理 → **pass**
+
+### 11. attribute_coverage
+
+读取参数推导阶段输出的 `attribute_diff` 列表：
+
+- 检查是否存在 status=missing 的属性
+
+**判定**：
+- 任何属性 status=missing → **fail**，列出缺失的属性名
+- 所有属性 status=mapped 或 excluded（有理由）→ **pass**
 
 ## ✅/❌ 判断示例
 

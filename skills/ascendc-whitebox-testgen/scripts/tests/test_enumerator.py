@@ -241,7 +241,7 @@ class TestEnumerateParamsGrouped:
         params = enumerate_params(spec)
         assert all(p["_group"] == "grp1" for p in params)
 
-    def test_grouped params(self):
+    def test_grouped_independent_params(self):
         """Each group can have completely different dimension names."""
         spec = {
             "groups": [

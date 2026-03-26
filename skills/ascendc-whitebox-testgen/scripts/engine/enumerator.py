@@ -22,7 +22,7 @@ def _expand_thresholds(thresholds: list[dict]) -> list[int]:
             values.extend([v - 1, v, v + 1])
         elif t == "alignment":
             for k in range(1, 4):
-                values.extend([k * v - 1, k * v])
+                values.extend([k * v - 1, k * v, k * v + 1])
         elif t == "divisor":
             for k in range(1, 4):
                 values.extend([k * v, k * v + 1])
@@ -55,6 +55,15 @@ def expand_dimension(dim_def: Any, seed: int = 42) -> list:
     # Filter by alignment
     if align:
         values = [v for v in values if v % align == 0]
+
+    # Inject min and source_max as guaranteed boundary values
+    # (respecting alignment if set)
+    source_max = dim_def.get("source_max")
+    if lo not in values and (not align or lo % align == 0):
+        values.append(lo)
+    if source_max is not None and source_max not in values and lo <= source_max <= hi:
+        if not align or source_max % align == 0:
+            values.append(source_max)
 
     # Deduplicate while preserving order
     seen: set[int] = set()

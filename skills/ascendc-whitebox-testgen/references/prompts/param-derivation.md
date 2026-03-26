@@ -47,9 +47,15 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 
 **核心原则**：维度的取值范围必须从源码约束表推导，不能从网络 shape 推导。
 
+**范围来源规则**：
+- min 值：源码约束表中的下界（如 `k >= 1` → min=1），无下界则 min=1
+- source_max 值：源码约束表中的显式上界（如 `k <= 2048` → source_max=2048）。引擎会自动注入此值作为边界测试点
+- max 值（测试上界）：source_max 的 2-5 倍，用于随机采样范围。无显式上界时标注"无显式上界"
+- 禁止从 low_configs 的网络 shape 推导 min/max
+
 维度值两种写法：
 - **枚举列表**：`["float16", "bfloat16"]`
-- **阈值/范围**：`{"thresholds": [...], "min": N, "max": N, "alignment": N}`
+- **阈值/范围**：`{"thresholds": [...], "min": N, "max": N, "source_max": N, "alignment": N}`
 
 阈值类型：
 - `branch_split`（比较边界）：生成 v-1, v, v+1
@@ -147,6 +153,24 @@ diff(路径.input_variables, 对应 group 的 params.keys)
 - 每条 path 的 `group` 必须在顶层 `groups` 列表中存在
 - 每个 `groups` 中的 group 至少有一条 path 指向它
 - `input_variables` 中的变量名必须与接口分析中的参数名一致
+
+## 属性完整性检查
+
+将接口分析结果中的属性列表与最终 param_def.json 的参数列表做 diff，输出 `attribute_diff` 列表：
+
+```json
+[
+  {"attr": "dim", "status": "mapped", "param": "dim"},
+  {"attr": "eps", "status": "excluded", "reason": "目标平台固定为 1e-6"},
+  {"attr": "mode", "status": "missing"}
+]
+```
+
+- `mapped`：已映射为 param_def.json 中的参数
+- `excluded`：有明确理由不纳入（如平台固定值、框架内部属性）
+- `missing`：接口有但 param_def 中无对应，且无排除理由 → 必须补充为参数
+
+任何 status=missing 的属性都是遗漏，必须补充后再输出最终结果。
 
 ## 关键规则
 
