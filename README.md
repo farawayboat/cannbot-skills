@@ -22,7 +22,8 @@ CANN Skills 为 CANN 社区提供可复用的 Agent 技能模块。目前已实�
 ```bash
 git clone https://gitcode.com/cann/skills.git
 cd skills/teams/ascendc-kernel-dev-team
-bash init.sh
+bash init.sh project opencode   # OpenCode 用户（默认）
+bash init.sh project claude     # Claude Code 用户
 ```
 
 详细说明见 [teams/ascendc-kernel-dev-team/quickstart.md](teams/ascendc-kernel-dev-team/quickstart.md)。
@@ -34,10 +35,12 @@ bash init.sh
 ```bash
 git clone https://gitcode.com/cann/skills.git
 cd skills
+# OpenCode 用户
 mkdir -p .opencode/{skills,agents} && cp -r skills/* .opencode/skills/ && cp -r agents/* .opencode/agents/
+# Claude 用户：将 .opencode 替换为 .claude
 ```
 
-> 如需全局安装，将 `.opencode` 替换为 `~/.config/opencode` 即可。
+> 如需全局安装，OpenCode 用户将 `.opencode` 替换为 `~/.config/opencode`，Claude 用户替换为 `~/.claude`。
 
 ### 启动 CLI
 
