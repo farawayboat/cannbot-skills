@@ -45,9 +45,16 @@ Step 6  主 Claude 生成 pytest（验证 py_compile + collect-only）
   - high——全笛卡尔积 + 常见网络 shape，~1000+ 个，全量覆盖
 - **输出目录**（默认 `{算子源码路径}/tests/whitebox/`）
 
+平台参数默认值：
+
+| 平台 | 核数 | UB 大小 |
+|------|------|---------|
+| ascend910b | 48 | 192KB |
+| ascend950 | 64 | 240KB |
+
 确认平台后声明：
 
-> "目标平台 ascend950，将使用 64 核 (AIV)、240KB UB。结果输出到 {算子源码路径}/tests/whitebox/。如需修改请告知。"
+> "目标平台 {platform}，将使用 {核数} 核、{UB}KB UB。结果输出到 {算子源码路径}/tests/whitebox/。如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
 ```
 IF 用户消息中包含算子路径 + 平台 + 档位:
