@@ -141,7 +141,8 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 
 **分核**：总工作量如何分配到多个核心
 - 未开满核：totalWork < coreNum
-- 开满核无尾核：totalWork % coreNum == 0
+- 开满核无尾核（单倍）：totalWork == coreNum
+- 开满核无尾核（多倍）：totalWork == 2×coreNum, 4×coreNum（每核处理更多数据）
 - 开满核有尾核：totalWork % coreNum != 0
 
 **UB 切分**：每个核心的工作量如何切分到 UB 缓冲区
@@ -170,7 +171,7 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 ```json
 "inDimx": {
   "thresholds": [
-    {"value": 64, "type": "branch_split", "source": "coreNum=64 (ascend950), 分核边界"}
+    {"value": 64, "type": "branch_split", "multiples": [2, 4], "source": "coreNum=64 (ascend950), 分核边界"}
   ],
   "min": 1, "max": 512, "random_count": 3,
   "axis_role": "core_split"
@@ -187,7 +188,7 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 
 ### 覆盖策略
 
-- **分核层**：`platform_cores`（如 64）是重要参考常量。如果源码中分核逻辑直接用 `CeilDiv(dim, coreNum)` 形式，可以将 coreNum 作为该轴的 `branch_split` 阈值；如果是多轴联合分核或派生量比较，需要根据实际 tiling 逻辑判断合适的阈值。
+- **分核层**：`platform_cores`（如 64）是重要参考常量。如果源码中分核逻辑直接用 `CeilDiv(dim, coreNum)` 形式，可以将 coreNum 作为该轴的 `branch_split` 阈值，并加 `"multiples": [2, 4]` 覆盖多核满载场景（128=2×64, 256=4×64）；如果是多轴联合分核或派生量比较，需要根据实际 tiling 逻辑判断合适的阈值。
 - **UB 层**：不需要精确计算 UbFactor。确保 UB 切分轴的 max 足够大（使得部分组合必然触发多轮 UB loop），min 足够小（使得部分组合一次装完）。
 - **指令层**：提取源码中的向量处理宽度（BLOCK_ELEM 系列、VL_FP32 等），作为 alignment 阈值。引擎展开的 k*v-1 值自然覆盖非对齐场景。
 

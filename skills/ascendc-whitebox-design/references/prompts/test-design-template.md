@@ -71,7 +71,8 @@
 | 层级 | 模式 | 触发条件 | 对应维度取值 |
 |------|------|---------|-------------|
 | 分核 | 未开满核 | dim < coreNum | {dim}=1 |
-| 分核 | 开满核无尾核 | dim % coreNum == 0 | {dim}={coreNum} |
+| 分核 | 开满核无尾核（单倍） | dim == coreNum | {dim}={coreNum} |
+| 分核 | 开满核无尾核（多倍） | dim == k*coreNum | {dim}=2*coreNum, 4*coreNum |
 | 分核 | 开满核有尾核 | dim % coreNum != 0 | {dim}={coreNum+1} |
 | UB | 单 pass | 数据量 <= UbFactor | {dim} 取小值 |
 | UB | 多 pass + 尾块 | 数据量 > UbFactor 且不整除 | {dim} 取大值 |

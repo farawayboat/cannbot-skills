@@ -20,6 +20,8 @@ def _expand_thresholds(thresholds: list[dict]) -> list[int]:
         v = th["value"]
         if t == "branch_split":
             values.extend([v - 1, v, v + 1])
+            for m in th.get("multiples", []):
+                values.append(m * v)
         elif t == "alignment":
             for k in range(1, 4):
                 values.extend([k * v - 1, k * v, k * v + 1])

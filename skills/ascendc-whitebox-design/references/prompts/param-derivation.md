@@ -82,8 +82,8 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 - **阈值/范围**：`{"thresholds": [...], "min": N, "max": N, "source_max": N, "alignment": N}`
 
 阈值类型：
-- `branch_split`（比较边界）：生成 v-1, v, v+1
-- `alignment`（对齐边界）：生成 k*v-1, k*v
+- `branch_split`（比较边界）：生成 v-1, v, v+1。可选 `"multiples": [2, 4]` 额外生成 2v, 4v（用于分核轴覆盖多核满载场景）
+- `alignment`（对齐边界）：生成 k*v-1, k*v, k*v+1
 - `divisor`（整除边界）：生成 k*v, k*v+1
 
 ### Step 4：路径变量 vs 维度一致性检查
