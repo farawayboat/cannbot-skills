@@ -3,6 +3,7 @@ import {
   modifyAnyConfigWithSharedConfig,
 } from "core/config/sharedConfig";
 import { useContext } from "react";
+import { useTranslation } from "react-i18next";
 import Alert from "../../../components/gui/Alert";
 import { Card, Divider } from "../../../components/ui";
 import { IdeMessengerContext } from "../../../context/IdeMessenger";
@@ -15,19 +16,20 @@ import IndexingProgress from "../features/indexing";
 import { DocsSection } from "./DocsSection";
 
 function CodebaseSubSection() {
+  const { t } = useTranslation();
   const config = useAppSelector((state) => state.config.config);
 
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="mb-0 text-sm font-semibold">@codebase index</h3>
+        <h3 className="mb-0 text-sm font-semibold">{t("indexing.codebaseIndex")}</h3>
       </div>
 
       <Card>
         <div className="py-2">
           {config.disableIndexing ? (
             <div className="p-1">
-              <p className="text-center font-semibold">Indexing is disabled</p>
+              <p className="text-center font-semibold">{t("indexing.indexingDisabled")}</p>
             </div>
           ) : (
             <IndexingProgress />
@@ -39,6 +41,7 @@ function CodebaseSubSection() {
 }
 
 function EnableIndexingSetting() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const config = useAppSelector((state) => state.config.config);
@@ -57,16 +60,11 @@ function EnableIndexingSetting() {
   return (
     <div className="flex flex-col gap-4">
       <UserSetting
-        title="Enable indexing"
+        title={t("indexing.enableIndexing")}
         type="toggle"
         description={
           <div className="text-foreground">
-            Allows indexing of your codebase for search and context
-            understanding.
-            <br />
-            <br />
-            Note that indexing can consume significant system resources,
-            especially on larger codebases.
+            {t("indexing.enableIndexingDescription")}
           </div>
         }
         value={!disableIndexing}
@@ -78,28 +76,29 @@ function EnableIndexingSetting() {
 }
 
 export function IndexingSettingsSection() {
+  const { t } = useTranslation();
   const config = useAppSelector((state) => state.config.config);
   const disableIndexing = config.disableIndexing ?? false;
 
   return (
     <>
-      <ConfigHeader title="Indexing" />
+      <ConfigHeader title={t("indexing.title")} />
 
       <Alert type="warning" className="mb-6">
         <div className="space-y-4">
           <div>
             <div className="-mt-0.5 text-sm font-medium">
-              Indexing has been deprecated
+              {t("indexing.indexingDeprecated")}
             </div>
             <div className="mt-1 text-xs">
-              Learn how to{" "}
+              {t("indexing.learnHow")}{" "}
               <a
                 href="https://docs.continue.dev/guides/codebase-documentation-awareness"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-inherit underline hover:brightness-125"
               >
-                make your agent aware of your codebase and documentation
+                {t("indexing.codebaseDocumentation")}
               </a>
             </div>
           </div>

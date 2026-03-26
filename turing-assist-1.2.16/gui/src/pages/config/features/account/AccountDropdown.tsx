@@ -5,6 +5,7 @@ import {
 import { UserCircleIcon as UserCircleIconSolid } from "@heroicons/react/24/solid";
 import { isOnPremSession } from "core/control-plane/AuthTypes";
 import { useContext } from "react";
+import { useTranslation } from "react-i18next";
 import { ToolTip } from "../../../../components/gui/Tooltip";
 import {
   Button,
@@ -18,6 +19,7 @@ import { useAuth } from "../../../../context/Auth";
 import { IdeMessengerContext } from "../../../../context/IdeMessenger";
 
 export function AccountDropdown() {
+  const { t } = useTranslation();
   const { session, logout, login } = useAuth();
   const ideMessenger = useContext(IdeMessengerContext);
 
@@ -27,7 +29,7 @@ export function AccountDropdown() {
 
   if (!session) {
     return (
-      <ToolTip content="Log in" className="text-xs md:!hidden">
+      <ToolTip content={t("account.login")} className="text-xs md:!hidden">
         <Button
           variant="ghost"
           className="text-description flex w-full flex-row items-center gap-2 px-2 py-1.5"
@@ -35,7 +37,7 @@ export function AccountDropdown() {
         >
           <UserCircleIconOutline className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
           <span className="text-description hidden text-xs md:block">
-            Log in
+            {t("account.login")}
           </span>
         </Button>
       </ToolTip>
@@ -94,7 +96,7 @@ export function AccountDropdown() {
               <ListboxOption onClick={logout} value="logout">
                 <div className="flex items-center gap-2 py-0.5">
                   <ArrowRightStartOnRectangleIcon className="h-3.5 w-3.5" />
-                  <span>Log out</span>
+                  <span>{t("account.logout")}</span>
                 </div>
               </ListboxOption>
             </ListboxOptions>

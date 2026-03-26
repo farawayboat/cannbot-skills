@@ -8,6 +8,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useContext, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Alert from "../../../components/gui/Alert";
 import { ToolTip } from "../../../components/gui/Tooltip";
 import {
@@ -22,10 +23,9 @@ import {
 import { IdeMessengerContext } from "../../../context/IdeMessenger";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import {
-  createSkill,
   deleteSkill,
   loadSkills,
-  toggleSkill,
+  toggleSkill
 } from "../../../redux/thunks/skillsThunks";
 import { SkillStatus } from "../../../types/skills";
 import { ConfigHeader } from "../components/ConfigHeader";
@@ -38,6 +38,7 @@ interface SkillPreviewProps {
 }
 
 function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) {
+  const { t } = useTranslation();
   const statusColor = {
     loaded: "bg-success",
     error: "bg-error",
@@ -45,9 +46,9 @@ function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) 
   };
 
   const statusTooltip = {
-    loaded: "Active",
-    error: "Error loading skill",
-    disabled: "Disabled",
+    loaded: t("skills.active"),
+    error: t("skills.errorLoadingSkill"),
+    disabled: t("skills.disabled"),
   };
 
   // Truncate description if too long
@@ -106,7 +107,7 @@ function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) 
               onClick={() => onDelete(skill.id)}
             >
               <TrashIcon className="h-4 w-4" />
-              Delete
+              {t("common.delete")}
             </ListboxOption>
           </ListboxOptions>
         </Listbox>
@@ -116,6 +117,7 @@ function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) 
 }
 
 export function SkillsSection() {
+  const { t } = useTranslation();
   console.log("[SkillsSection] Component rendering");
   const dispatch = useAppDispatch();
   const skillsState = useAppSelector((state) => state.skills);
@@ -225,8 +227,8 @@ export function SkillsSection() {
   return (
     <>
       <ConfigHeader
-        title="Skills"
-        subtext="Manage custom AI skills for specific tasks"
+        title={t("skills.title")}
+        subtext={t("skills.manageCustomSkills")}
         className="mb-2"
       />
 
@@ -239,17 +241,17 @@ export function SkillsSection() {
       <div className="mb-4">
         <ConfigHeader
           className="pr-2"
-          title="Available Skills"
+          title={t("skills.availableSkills")}
           variant="sm"
           onAddClick={() => setShowUploadDialog(true)}
-          addButtonTooltip="Upload skill from zip file"
+          addButtonTooltip={t("skills.uploadSkillFromZip")}
         />
       </div>
 
       {showUploadDialog && (
         <Card className="mb-4 p-4">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="mb-0 text-sm font-medium">Upload Skill from Zip File</h3>
+            <h3 className="mb-0 text-sm font-medium">{t("skills.uploadSkillFromZipFile")}</h3>
             <Button
               variant="ghost"
               size="sm"
@@ -264,7 +266,7 @@ export function SkillsSection() {
           </div>
           
           <p className="mb-4 text-sm text-gray-600">
-            Select a zip file containing a skill to upload.
+            {t("skills.selectZipFileDescription")}
           </p>
           
           {uploadError && (
@@ -282,7 +284,7 @@ export function SkillsSection() {
                 setUploadError(null);
               }}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               size="sm"
@@ -293,12 +295,12 @@ export function SkillsSection() {
               {isUploading ? (
                 <>
                   <span className="animate-spin h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
-                  Uploading...
+                  {t("skills.uploading")}
                 </>
               ) : (
                 <>
                   <DocumentArrowDownIcon className="h-4 w-4" />
-                  Select Zip File
+                  {t("skills.selectZipFile")}
                 </>
               )}
             </Button>
@@ -308,9 +310,9 @@ export function SkillsSection() {
 
       {showDeleteDialog && (
         <Card className="mb-4 p-4">
-          <h3 className="mb-4 text-sm font-medium">Delete Skill</h3>
+          <h3 className="mb-4 text-sm font-medium">{t("skills.deleteSkill")}</h3>
           <p className="mb-4 text-sm text-gray-600">
-            Are you sure you want to delete this skill? This action cannot be undone.
+            {t("skills.deleteSkillConfirmation")}
           </p>
           <div className="flex justify-end gap-2">
             <Button
@@ -318,7 +320,7 @@ export function SkillsSection() {
               size="sm"
               onClick={cancelDeleteSkill}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant="outline"
@@ -326,7 +328,7 @@ export function SkillsSection() {
               onClick={confirmDeleteSkill}
               className="text-error border-error hover:bg-error/10"
             >
-              Delete
+              {t("common.delete")}
             </Button>
           </div>
         </Card>
@@ -334,7 +336,7 @@ export function SkillsSection() {
 
       {loading ? (
         <Card>
-          <EmptyState message="Loading skills..." />
+          <EmptyState message={t("skills.loading")} />
         </Card>
       ) : skills.length > 0 ? (
         <Card>
@@ -350,7 +352,7 @@ export function SkillsSection() {
         </Card>
       ) : (
         <Card>
-          <EmptyState message="No skills found." />
+          <EmptyState message={t("skills.noSkillsFound")} />
         </Card>
       )}
     </>

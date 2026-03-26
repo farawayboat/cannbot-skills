@@ -6,6 +6,7 @@ interface UseSkillListResult {
     isLoading: boolean;
     error: string | null;
     refetch: () => void;
+    fetchCliSkills: () => void;
 }
 
 // Only CLI skills are cached
@@ -55,19 +56,13 @@ export function useSkillList(): UseSkillListResult {
         });
     }, []);
 
-    // Initial fetch - CLI cached, local real-time
+    // Initial fetch - only local skills, CLI skills fetched on demand
     useEffect(() => {
-        console.log("[useSkillList] Initial fetch - CLI cached, local real-time");
-
-        // Fetch CLI skills (cached)
-        if (!hasRequestedRef.current && !cliSkillsCache) {
-            hasRequestedRef.current = true;
-            fetchCliSkills();
-        }
+        console.log("[useSkillList] Initial fetch - local skills only");
 
         // Always fetch local skills in real-time
         fetchLocalSkills();
-    }, [fetchCliSkills, fetchLocalSkills]);
+    }, [fetchLocalSkills]);
 
     // Listen for CLI skills response
     useEffect(() => {
@@ -85,10 +80,13 @@ export function useSkillList(): UseSkillListResult {
                     setError(message.error);
                 } else if (message.skills) {
                     console.log("[useSkillList] Received CLI skills count:", message.skills.length);
-                    const skills: SkillItem[] = message.skills.map((s: any) => ({
-                        name: s.name || s["技能名称"] || "",
-                        description: s.description || s["技能描述"] || "",
-                    }));
+                    const skills: SkillItem[] = message.skills.map((s: any) => {
+                        const rawName = s.name || s["技能名称"] || "";
+                        return {
+                            name: rawName.startsWith("/") ? rawName.slice(1) : rawName,
+                            description: s.description || s["技能描述"] || "",
+                        };
+                    });
                     cliSkillsCache = skills;
                     setCliSkills(skills);
                     setError(null);
@@ -186,6 +184,7 @@ export function useSkillList(): UseSkillListResult {
         isLoading,
         error,
         refetch,
+        fetchCliSkills: () => fetchCliSkills(false),
     };
 }
 

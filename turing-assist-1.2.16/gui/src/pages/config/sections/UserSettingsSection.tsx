@@ -5,7 +5,9 @@ import {
 import { HubSessionInfo } from "core/control-plane/AuthTypes";
 import { isContinueTeamMember } from "core/util/isContinueTeamMember";
 import { useContext, useEffect, useState } from "react";
-import { Card, Toggle, useFontSize } from "../../../components/ui";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "../../../components/LanguageSwitcher";
+import { Card, useFontSize } from "../../../components/ui";
 import { useAuth } from "../../../context/Auth";
 import { IdeMessengerContext } from "../../../context/IdeMessenger";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
@@ -13,11 +15,11 @@ import { updateConfig } from "../../../redux/slices/configSlice";
 import { selectCurrentOrg } from "../../../redux/slices/profilesSlice";
 import { getLocalStorage, setLocalStorage } from "../../../util/localStorage";
 import { ConfigHeader } from "../components/ConfigHeader";
-import { ContinueFeaturesMenu } from "../components/ContinueFeaturesMenu";
 import { UserSetting } from "../components/UserSetting";
 
 export function UserSettingsSection() {
   /////// User settings section //////
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const config = useAppSelector((state) => state.config.config);
@@ -115,31 +117,31 @@ export function UserSettingsSection() {
   return (
     <div>
       <div className="flex flex-col">
-        <ConfigHeader title="User Settings" />
+        <ConfigHeader title={t("settings.title")} />
         <div className="space-y-6">
           {/* Chat Interface Settings */}
           <div>
-            <ConfigHeader title="Chat" variant="sm" />
+            <ConfigHeader title={t("settings.chat")} variant="sm" />
             <Card>
               <div className="flex flex-col gap-4">
                 <UserSetting
                   type="toggle"
-                  title="Show Session Tabs"
-                  description="Displays tabs above the chat as an alternative way to organize and access your sessions."
+                  title={t("settings.showSessionTabs")}
+                  description={t("settings.showSessionTabsDescription")}
                   value={showSessionTabs}
                   onChange={(value) => handleUpdate({ showSessionTabs: value })}
                 />
                 <UserSetting
                   type="toggle"
-                  title="Wrap Codeblocks"
-                  description="Wraps long lines in code blocks instead of showing horizontal scroll."
+                  title={t("settings.wrapCodeblocks")}
+                  description={t("settings.wrapCodeblocksDescription")}
                   value={codeWrap}
                   onChange={(value) => handleUpdate({ codeWrap: value })}
                 />
                 <UserSetting
                   type="toggle"
-                  title="Show Chat Scrollbar"
-                  description="Enables a scrollbar in the chat window."
+                  title={t("settings.showChatScrollbar")}
+                  description={t("settings.showChatScrollbarDescription")}
                   value={showChatScrollbar}
                   onChange={(value) =>
                     handleUpdate({ showChatScrollbar: value })
@@ -147,15 +149,15 @@ export function UserSettingsSection() {
                 />
                 <UserSetting
                   type="toggle"
-                  title="Text-to-Speech Output"
-                  description="Reads LLM responses aloud with TTS."
+                  title={t("settings.textToSpeech")}
+                  description={t("settings.textToSpeechDescription")}
                   value={readResponseTTS}
                   onChange={(value) => handleUpdate({ readResponseTTS: value })}
                 />
                 <UserSetting
                   type="toggle"
-                  title="Enable Session Titles"
-                  description="Generates summary titles for each chat session after the first message, using the current Chat model."
+                  title={t("settings.enableSessionTitles")}
+                  description={t("settings.enableSessionTitlesDescription")}
                   value={!disableSessionTitles}
                   onChange={(value) =>
                     handleUpdate({ disableSessionTitles: !value })
@@ -163,8 +165,8 @@ export function UserSettingsSection() {
                 />
                 <UserSetting
                   type="toggle"
-                  title="Format Markdown"
-                  description="If off, shows responses as raw text."
+                  title={t("settings.formatMarkdown")}
+                  description={t("settings.formatMarkdownDescription")}
                   value={!displayRawMarkdown}
                   onChange={(value) =>
                     handleUpdate({ displayRawMarkdown: !value })
@@ -176,13 +178,13 @@ export function UserSettingsSection() {
 
           {/* Telemetry Settings */}
           <div>
-            <ConfigHeader title="Telemetry" variant="sm" />
+            <ConfigHeader title={t("settings.telemetry")} variant="sm" />
             <Card>
               <div className="flex flex-col gap-4">
                 <UserSetting
                   type="toggle"
-                  title="Allow Anonymous Telemetry"
-                  description="Allows Continue to send anonymous telemetry."
+                  title={t("settings.allowAnonymousTelemetry")}
+                  description={t("settings.allowAnonymousTelemetryDescription")}
                   value={allowAnonymousTelemetry}
                   disabled={disableTelemetryToggle}
                   onChange={(value) =>
@@ -195,13 +197,13 @@ export function UserSettingsSection() {
 
           {/* Privacy Settings*/}
           <div>
-            <ConfigHeader title="Privacy" variant="sm" />
+            <ConfigHeader title={t("settings.privacy")} variant="sm" />
             <Card>
               <div className="flex flex-col gap-4">
                 <UserSetting
                   type="toggle"
-                  title="Accept Privacy Policy"
-                  description="Accept the privacy policy to use the service."
+                  title={t("settings.acceptPrivacyPolicy")}
+                  description={t("settings.acceptPrivacyPolicyDescription")}
                   value={privacyPolicyAccepted}
                   onChange={handlePrivacyPolicyToggle}
                 />
@@ -211,13 +213,13 @@ export function UserSettingsSection() {
 
           {/* Appearance Settings */}
           <div>
-            <ConfigHeader title="Appearance" variant="sm" />
+            <ConfigHeader title={t("settings.appearance")} variant="sm" />
             <Card>
               <div className="flex flex-col gap-4">
                 <UserSetting
                   type="number"
-                  title="Font Size"
-                  description="Specifies base font size for UI elements."
+                  title={t("settings.fontSize")}
+                  description={t("settings.fontSizeDescription")}
                   value={fontSize}
                   onChange={(val) => {
                     setLocalStorage("fontSize", val);
@@ -226,19 +228,28 @@ export function UserSettingsSection() {
                   min={7}
                   max={50}
                 />
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="text-sm font-medium">{t("settings.language")}</div>
+                    <div className="text-xs text-gray-500">
+                      {t("settings.selectPreferredLanguage")}
+                    </div>
+                  </div>
+                  <LanguageSwitcher />
+                </div>
               </div>
             </Card>
           </div>
 
           {/* Autocomplete Settings */}
           <div>
-            <ConfigHeader title="Autocomplete" variant="sm" />
+            <ConfigHeader title={t("settings.autocomplete")} variant="sm" />
             <Card>
               <div className="flex flex-col gap-4">
                 <UserSetting
                   type="select"
-                  title="Multiline Autocompletions"
-                  description="Controls multiline completions for autocomplete."
+                  title={t("settings.multilineCompletions")}
+                  description={t("settings.multilineCompletionsDescription")}
                   value={useAutocompleteMultilineCompletions}
                   onChange={(value) =>
                     handleUpdate({
@@ -256,8 +267,8 @@ export function UserSettingsSection() {
                 />
                 <UserSetting
                   type="number"
-                  title="Autocomplete Timeout (ms)"
-                  description="Maximum time in milliseconds for autocomplete request/retrieval."
+                  title={t("settings.autocompleteTimeout")}
+                  description={t("settings.autocompleteTimeout")}
                   value={modelTimeout}
                   onChange={(val) => handleUpdate({ modelTimeout: val })}
                   min={100}
@@ -265,8 +276,8 @@ export function UserSettingsSection() {
                 />
                 <UserSetting
                   type="number"
-                  title="Autocomplete Debounce (ms)"
-                  description="Minimum time in milliseconds to trigger an autocomplete request after a change."
+                  title={t("settings.debounceDelay")}
+                  description={t("settings.debounceDelay")}
                   value={debounceDelay}
                   onChange={(val) => handleUpdate({ debounceDelay: val })}
                   min={0}
@@ -291,19 +302,20 @@ export function UserSettingsSection() {
           </div>
 
           {/* Experimental Settings */}
+          {/*
           <div>
-            <ConfigHeader title="Experimental" variant="sm" />
+            <ConfigHeader title={t("experimental.title")} variant="sm" />
             <Card>
               <Toggle
                 isOpen={showExperimental}
                 onToggle={() => setShowExperimental(!showExperimental)}
-                title="Show Experimental Settings"
+                title={t("experimental.showExperimentalSettings")}
               >
                 <div className="flex flex-col gap-x-1 gap-y-4">
                   <UserSetting
                     type="toggle"
-                    title="Add Current File by Default"
-                    description=" the currently open file is added as context in every new conversation."
+                    title={t("experimental.addCurrentFileByDefault")}
+                    description={t("experimental.addCurrentFileByDefaultDescription")}
                     value={useCurrentFileAsContext}
                     onChange={(value) =>
                       handleUpdate({ useCurrentFileAsContext: value })
@@ -311,8 +323,8 @@ export function UserSettingsSection() {
                   />
                   <UserSetting
                     type="toggle"
-                    title="Enable experimental tools"
-                    description=" enables access to experimental tools that are still in development."
+                    title={t("experimental.enableExperimentalTools")}
+                    description={t("experimental.enableExperimentalToolsDescription")}
                     value={enableExperimentalTools}
                     onChange={(value) =>
                       handleUpdate({ enableExperimentalTools: value })
@@ -320,8 +332,8 @@ export function UserSettingsSection() {
                   />
                   <UserSetting
                     type="toggle"
-                    title="Only use system message tools"
-                    description=" Continue will not attempt to use native tool calling and will only use system message tools."
+                    title={t("experimental.onlyUseSystemMessageTools")}
+                    description={t("experimental.onlyUseSystemMessageToolsDescription")}
                     value={onlyUseSystemMessageTools}
                     onChange={(value) =>
                       handleUpdate({ onlyUseSystemMessageTools: value })
@@ -329,8 +341,8 @@ export function UserSettingsSection() {
                   />
                   <UserSetting
                     type="toggle"
-                    title="@Codebase: use tool calling only"
-                    description=" @codebase context provider will only use tool calling for code retrieval."
+                    title={t("experimental.codebaseUseToolCallingOnly")}
+                    description={t("experimental.codebaseUseToolCallingOnlyDescription")}
                     value={codebaseToolCallingOnly}
                     onChange={(value) =>
                       handleUpdate({ codebaseToolCallingOnly: value })
@@ -338,8 +350,8 @@ export function UserSettingsSection() {
                   />
                   <UserSetting
                     type="toggle"
-                    title="Stream after tool rejection"
-                    description=" streaming will continue after the tool call is rejected."
+                    title={t("experimental.streamAfterToolRejection")}
+                    description={t("experimental.streamAfterToolRejectionDescription")}
                     value={continueAfterToolRejection}
                     onChange={(value) =>
                       handleUpdate({ continueAfterToolRejection: value })
@@ -360,6 +372,7 @@ export function UserSettingsSection() {
               </Toggle>
             </Card>
           </div>
+          */}
         </div>
       </div>
     </div>

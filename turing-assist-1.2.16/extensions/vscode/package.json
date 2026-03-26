@@ -514,7 +514,7 @@
       {
         "command": "cann-assist.openConfigPage",
         "category": "CANN-ASSIST",
-        "title": "Open Settings",
+        "title": "设置",
         "icon": "$(gear)",
         "group": "CANN-ASSIST"
       },
@@ -538,7 +538,7 @@
       {
         "command": "cann-assist.newSession",
         "category": "CANN-ASSIST",
-        "title": "New Session",
+        "title": "新建会话",
         "icon": "$(add)",
         "group": "CANN-ASSIST"
       },
@@ -551,7 +551,7 @@
       {
         "command": "cann-assist.viewHistory",
         "category": "CANN-ASSIST",
-        "title": "View History",
+        "title": "会话历史",
         "icon": "$(history)",
         "group": "CANN-ASSIST"
       },
@@ -1241,7 +1241,8 @@
     "vue": "^2.6.14",
     "ws": "^8.19.0",
     "xlsx": "^0.18.5",
-    "yarn": "^1.22.21"
+    "yarn": "^1.22.21",
+    "esdk-obs-nodejs": "^3.2.2"
   },
   "overrides": {
     "vitest": {

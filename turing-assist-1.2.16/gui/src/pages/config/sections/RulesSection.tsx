@@ -20,6 +20,7 @@ import {
 } from "core/llm/defaultSystemMessages";
 import { getRuleDisplayName } from "core/llm/rules/rules-utils";
 import { useContext, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { DropdownButton } from "../../../components/DropdownButton";
 import AddRuleDialog from "../../../components/dialogs/AddRuleDialog";
 import ConfirmationDialog from "../../../components/dialogs/ConfirmationDialog";
@@ -133,6 +134,7 @@ interface RuleCardProps {
 }
 
 const RuleCard: React.FC<RuleCardProps> = ({ rule }) => {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const policy = useAppSelector((state) =>
@@ -173,9 +175,9 @@ const RuleCard: React.FC<RuleCardProps> = ({ rule }) => {
     dispatch(
       setDialogMessage(
         <ConfirmationDialog
-          title="Delete Rule"
+          title={t("rules.title")}
           text="Are you sure you want to delete this rule file?"
-          confirmText="Delete"
+          confirmText={t("common.delete")}
           onConfirm={async () => {
             try {
               await ideMessenger.request("config/deleteRule", {
@@ -237,13 +239,13 @@ const RuleCard: React.FC<RuleCardProps> = ({ rule }) => {
               ) : (
                 <HeaderButtonWithToolTip
                   onClick={() => openRule(rule)}
-                  text="Edit"
+                  text={t("common.edit")}
                 >
                   <PencilIcon className="h-3 w-3 text-gray-400" />
                 </HeaderButtonWithToolTip>
               )}
               {canDeleteRule && (
-                <HeaderButtonWithToolTip onClick={handleDelete} text="Delete">
+                <HeaderButtonWithToolTip onClick={handleDelete} text={t("common.delete")}>
                   <TrashIcon className="h-3 w-3 text-gray-400" />
                 </HeaderButtonWithToolTip>
               )}
@@ -283,6 +285,7 @@ const RuleCard: React.FC<RuleCardProps> = ({ rule }) => {
  * Section that displays all available prompts with bookmarking functionality
  */
 function PromptsSubSection() {
+  const { t } = useTranslation();
   const { selectedProfile } = useAuth();
   const { isCommandBookmarked, toggleBookmark } = useBookmarkedSlashCommands();
   const ideMessenger = useContext(IdeMessengerContext);
@@ -426,6 +429,7 @@ const globalRulesOptions = [
 ];
 
 function RulesSubSection() {
+  const { t } = useTranslation();
   const { selectedProfile } = useAuth();
   const config = useAppSelector((store) => store.config.config);
   const mode = useAppSelector((store) => store.session.mode);
@@ -503,18 +507,18 @@ function RulesSubSection() {
     <div>
       {isLocal ? (
         <DropdownButton
-          title="Rules"
+          title={t("rules.title")}
           variant="sm"
           options={globalRulesOptions}
           onOptionClick={handleOptionClick}
-          addButtonTooltip="Add rules"
+          addButtonTooltip={t("rules.addRule")}
         />
       ) : (
         <ConfigHeader
-          title="Rules"
+          title={t("rules.title")}
           variant="sm"
           onAddClick={() => handleAddRule()}
-          addButtonTooltip="Add rules"
+          addButtonTooltip={t("rules.addRule")}
         />
       )}
 
@@ -539,9 +543,10 @@ function RulesSubSection() {
 }
 
 export function RulesSection() {
+  const { t } = useTranslation();
   return (
     <>
-      <ConfigHeader title="Rules" />
+      <ConfigHeader title={t("rules.title")} />
 
       <div className="space-y-6">
         <RulesSubSection />

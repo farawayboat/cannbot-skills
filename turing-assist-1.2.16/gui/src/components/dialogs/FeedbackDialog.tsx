@@ -1,9 +1,11 @@
 import { usePostHog } from "posthog-js/react";
+import { useTranslation } from "react-i18next";
 import { Button, Input, SecondaryButton } from "..";
 import { useAppDispatch } from "../../redux/hooks";
 import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 
 export default function FeedbackDialog() {
+  const { t } = useTranslation();
   const posthog = usePostHog();
   const dispatch = useAppDispatch();
 
@@ -11,13 +13,11 @@ export default function FeedbackDialog() {
     <div className="mx-auto flex max-w-md flex-col p-6 pt-8">
       <div className="flex items-center gap-2 text-lg font-medium">
         <span>👋</span>
-        <span>Help us improve Continue</span>
+        <span>{t("dialogs.feedback.title")}</span>
       </div>
 
       <p className="text-foreground text-sm leading-relaxed">
-        We're always working to make Continue better and would love to hear from
-        you. If you're interested in sharing your experience, please enter your
-        details below.
+        {t("dialogs.feedback.alwaysWorking")} {t("dialogs.feedback.interestedInSharing")}
       </p>
 
       <form
@@ -30,9 +30,9 @@ export default function FeedbackDialog() {
           dispatch(
             setDialogMessage(
               <div className="p-6 text-center">
-                <div className="mb-2 text-lg">✓ Thank you!</div>
+                <div className="mb-2 text-lg">✓ {t("dialogs.feedback.thankYou")}</div>
                 <p className="text-foreground text-sm">
-                  We'll be in touch soon.
+                  {t("dialogs.feedback.wellBeInTouch")}
                 </p>
               </div>,
             ),
@@ -46,8 +46,8 @@ export default function FeedbackDialog() {
         }}
         className="flex flex-col gap-3"
       >
-        <Input type="text" name="name" placeholder="Name" required />
-        <Input type="email" name="email" placeholder="Email" required />
+        <Input type="text" name="name" placeholder={t("dialogs.feedback.name")} required />
+        <Input type="email" name="email" placeholder={t("dialogs.feedback.email")} required />
         <div className="mt-2 flex justify-between gap-2">
           <SecondaryButton
             className="flex-1"
@@ -57,16 +57,16 @@ export default function FeedbackDialog() {
               dispatch(setDialogMessage(undefined));
             }}
           >
-            Not now
+            {t("dialogs.feedback.notNow")}
           </SecondaryButton>
           <Button className="flex-1" type="submit">
-            Submit
+            {t("dialogs.feedback.submit")}
           </Button>
         </div>
       </form>
 
       <p className="text-description-muted text-xs">
-        We'll only use this information to reach out for feedback.
+        {t("dialogs.feedback.wellOnlyUseToReachOut")}
       </p>
     </div>
   );

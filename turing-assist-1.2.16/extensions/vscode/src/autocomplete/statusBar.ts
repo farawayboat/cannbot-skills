@@ -48,29 +48,29 @@ const statusBarItemText = (
   error?: boolean,
 ) => {
   if (error) {
-    return "$(alert) CANNBOT (config err)";
+    return "$(alert) CANNBot (config err)";
   }
 
   let text: string;
   switch (status) {
     case undefined:
       if (loading) {
-        text = "$(loading~spin) CANNBOT";
+        text = "$(loading~spin) CANNBot";
       } else {
-        text = "CANNBOT";
+        text = "CANNBot";
       }
       break;
     case StatusBarStatus.Disabled:
-      text = "$(circle-slash) CANNBOT";
+      text = "$(circle-slash) CANNBot";
       break;
     case StatusBarStatus.Enabled:
-      text = "$(check) CANNBOT";
+      text = "$(check) CANNBot";
       break;
     case StatusBarStatus.Paused:
-      text = "$(debug-pause) CANNBOT";
+      text = "$(debug-pause) CANNBot";
       break;
     default:
-      text = "CANNBOT";
+      text = "CANNBot";
   }
 
   // Append Next Edit indicator if enabled.

@@ -2,6 +2,8 @@ import { fetchwithRequestOptions } from "@continuedev/fetch";
 import * as URI from "uri-js";
 import { v4 as uuidv4 } from "uuid";
 
+import * as fs from "fs";
+import * as path from "path";
 import { CompletionProvider } from "./autocomplete/CompletionProvider";
 import {
   openedFilesLruCache,
@@ -16,6 +18,7 @@ import { DataLogger } from "./data/log";
 import { CodebaseIndexer } from "./indexing/CodebaseIndexer";
 import DocsService from "./indexing/docs/DocsService";
 import { countTokens } from "./llm/countTokens";
+import { llmFromDescription } from "./llm/llms";
 import Lemonade from "./llm/llms/Lemonade";
 import Ollama from "./llm/llms/Ollama";
 import { EditAggregator } from "./nextEdit/context/aggregateEdits";
@@ -25,7 +28,7 @@ import { ChatDescriber } from "./util/chatDescriber";
 import { compactConversation } from "./util/conversationCompaction";
 import { GlobalContext } from "./util/GlobalContext";
 import historyManager from "./util/history";
-import { editConfigFile, migrateV1DevDataFiles } from "./util/paths";
+import { editConfigFile, getContinueGlobalPath, migrateV1DevDataFiles } from "./util/paths";
 import { Telemetry } from "./util/posthog";
 import {
   isProcessBackgrounded,
@@ -386,6 +389,66 @@ export class Core {
       );
     });
 
+    on("config/testModelConnection", async (msg) => {
+      const { model } = msg.data;
+      try {
+        const ideSettings = await this.ide.getIdeSettings();
+        const uniqueId = await this.ide.getUniqueId();
+        const workspaceDirs = await this.ide.getWorkspaceDirs();
+        
+        const getUriFromPath = async (path: string) => {
+          const relativePath = path;
+          const workspaceDir = workspaceDirs[0];
+          if (workspaceDir && !path.startsWith(workspaceDir)) {
+            return `file://${workspaceDir}/${relativePath}`;
+          }
+          return `file://${path}`;
+        };
+
+        const llm = await llmFromDescription(
+          model,
+          this.ide.readFile.bind(this.ide),
+          getUriFromPath,
+          uniqueId,
+          ideSettings,
+          this.llmLogger,
+        );
+
+        if (!llm) {
+          return {
+            success: false,
+            error: `Failed to create LLM instance for provider: ${model.provider}`,
+          };
+        }
+
+        const abortController = new AbortController();
+        const timeout = setTimeout(() => {
+          abortController.abort();
+        }, 30000);
+
+        try {
+          await llm.complete(
+            "Hi",
+            abortController.signal,
+            {},
+          );
+          clearTimeout(timeout);
+          return { success: true };
+        } catch (error) {
+          clearTimeout(timeout);
+          return {
+            success: false,
+            error: error instanceof Error ? error.message : "Unknown error",
+          };
+        }
+      } catch (error) {
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : "Unknown error",
+        };
+      }
+    });
+
     on("config/deleteModel", (msg) => {
       deleteModel(msg.data.title);
       void this.configHandler.reloadConfig(
@@ -526,6 +589,10 @@ export class Core {
       const { id, enabled } = msg.data;
       await MCPManagerSingleton.getInstance().setEnabled(id, enabled);
     });
+    on("mcp/testConnection", async (msg) => {
+      const { config } = msg.data;
+      return await MCPManagerSingleton.getInstance().testConnection(config);
+    });
     on("mcp/getPrompt", async (msg) => {
       const { serverName, promptName, args } = msg.data;
       const prompt = await MCPManagerSingleton.getInstance().getPrompt(
@@ -561,6 +628,35 @@ export class Core {
       await MCPManagerSingleton.getInstance().refreshConnection(
         msg.data.serverId,
       );
+    });
+    on("mcp/addServer", async (msg) => {
+      const { name, config } = msg.data;
+      
+      const globalDir = getContinueGlobalPath();
+      const mcpServersDir = path.join(globalDir, "mcpServers");
+      
+      try {
+        await fs.promises.access(mcpServersDir);
+      } catch {
+        await fs.promises.mkdir(mcpServersDir, { recursive: true });
+      }
+      
+      const filename = `${name.replace(/[^a-zA-Z0-9-_]/g, '-')}.json`;
+      const filepath = path.join(mcpServersDir, filename);
+      
+      const serverConfig = {
+        mcpServers: {
+          [name]: config,
+        },
+      };
+      
+      await fs.promises.writeFile(filepath, JSON.stringify(serverConfig, null, 2));
+      
+      await this.configHandler.loadConfig();
+      
+      // Trigger MCP connection refresh to connect the newly added server
+      const mcpManager = MCPManagerSingleton.getInstance();
+      await mcpManager.refreshConnections(true);
     });
 
     // Context providers

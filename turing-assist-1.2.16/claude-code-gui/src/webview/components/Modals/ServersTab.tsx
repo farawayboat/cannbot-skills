@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from "react";
-import { Trash2, Terminal, Plus, X } from "lucide-react";
+import { Plus, Terminal, Trash2, X } from "lucide-react";
+import React, { useCallback, useState } from "react";
 
 export type MCPServerType = "http" | "sse" | "stdio";
 
@@ -24,22 +24,6 @@ export interface PopularServer {
 
 const POPULAR_SERVERS: PopularServer[] = [
     {
-        name: "Chrome",
-        icon: "🌐",
-        description: "浏览器调试与自动化",
-        config: {
-            type: "stdio",
-            command: "npx",
-            args: ["-y", "chrome-devtools-mcp"],
-        },
-    },
-    {
-        name: "Context7",
-        icon: "📚",
-        description: "获取最新的代码文档",
-        config: { type: "http", url: "https://context7.liam.sh/mcp" },
-    },
-    {
         name: "Sequential Thinking",
         icon: "🔗",
         description: "逐步推理能力",
@@ -47,46 +31,6 @@ const POPULAR_SERVERS: PopularServer[] = [
             type: "stdio",
             command: "npx",
             args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
-        },
-    },
-    {
-        name: "Memory",
-        icon: "🧠",
-        description: "知识图谱存储",
-        config: {
-            type: "stdio",
-            command: "npx",
-            args: ["-y", "@modelcontextprotocol/server-memory"],
-        },
-    },
-    {
-        name: "Puppeteer",
-        icon: "🎭",
-        description: "浏览器自动化",
-        config: {
-            type: "stdio",
-            command: "npx",
-            args: ["-y", "@modelcontextprotocol/server-puppeteer"],
-        },
-    },
-    {
-        name: "Fetch",
-        icon: "📡",
-        description: "HTTP请求与网页抓取",
-        config: {
-            type: "stdio",
-            command: "npx",
-            args: ["-y", "mcp-server-fetch-typescript"],
-        },
-    },
-    {
-        name: "Filesystem",
-        icon: "📁",
-        description: "文件操作与管理",
-        config: {
-            type: "stdio",
-            command: "npx",
-            args: ["-y", "@modelcontextprotocol/server-filesystem"],
         },
     },
     {
@@ -247,9 +191,10 @@ export const ServersTab: React.FC<ServersTabProps> = ({
 
         if (formData.type === "stdio") {
             server.command = formData.command;
+            // 解析参数：支持换行分隔和空格分隔
             server.args = formData.args
                 .split("\n")
-                .map((s) => s.trim())
+                .flatMap((line) => line.trim().split(/\s+/))
                 .filter(Boolean);
             if (formData.env) {
                 server.env = parseKeyValue(formData.env);
@@ -381,7 +326,7 @@ export const ServersTab: React.FC<ServersTabProps> = ({
                                 </div>
                                 <div>
                                     <label className="block text-[10px] text-white/40 mb-1">
-                                        参数（每行一个）
+                                        参数（空格或换行分隔）
                                     </label>
                                     <textarea
                                         value={formData.args}
@@ -391,7 +336,8 @@ export const ServersTab: React.FC<ServersTabProps> = ({
                                                 args: e.target.value,
                                             }))
                                         }
-                                        placeholder="-y @package/name"
+                                        placeholder="-y
+                                        @package/name"
                                         rows={2}
                                         className="w-full px-2.5 py-1.5 text-xs rounded bg-white/[0.03] border border-white/5
                                             focus:border-white/20 focus:outline-none font-mono resize-none placeholder:text-white/20 text-white/80"

@@ -218,7 +218,9 @@ export const SkillDropdown: React.FC<SkillDropdownProps> = ({
                                 `}
                             >
                                 <div className="flex-1 min-w-0">
-                                    <div className="text-sm font-medium">/{skill.name}</div>
+                                    <div className="text-sm font-medium">
+                                        {skill.name.startsWith("/") ? skill.name : `/${skill.name}`}
+                                    </div>
                                 </div>
                             </div>
                         );

@@ -6,10 +6,10 @@ import * as vscode from "vscode";
 import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
-import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
 import { OpenCodeService } from "../services/OpenCodeService";
+import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
+import { SkillsService, SkillConfig, SkillContent } from "../services/SkillsService";
 import { PermissionService } from "../services/PermissionService";
-import { SkillConfig, SkillContent, SkillsService } from "../services/SkillsService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import type { ClaudeMessage } from "../../shared/types";
 import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
@@ -73,6 +73,14 @@ export class PanelProvider {
         // Initialize OpenCode config service (will be set up when workspace is available)
         const workspaceFolders = vscode.workspace.workspaceFolders;
         const projectRoot = workspaceFolders?.[0]?.uri?.fsPath;
+
+        // 重要：设置 OpenCodeService 的工作目录
+        // 这样服务器启动时会在正确的工作目录中运行，能够找到正确的会话数据
+        if (projectRoot) {
+            this._openCodeService.setCwd(projectRoot);
+            console.log("[PanelProvider] 设置 OpenCodeService 工作目录:", projectRoot);
+        }
+
         this._openCodeConfigService = new OpenCodeConfigService(_context, projectRoot);
 
         // Setup config file watcher for real-time updates
@@ -271,6 +279,25 @@ export class PanelProvider {
             });
         });
 
+        // 监听会话创建事件（SSE session.created）
+        this._openCodeService.on("sessionCreated", (sessionInfo: any) => {
+            console.log("[PanelProvider] OpenCode sessionCreated (SSE):", sessionInfo);
+            this._postMessage({
+                type: "opencode.sessionCreatedFromSSE",
+                session: {
+                    id: sessionInfo.sessionId,
+                    title: sessionInfo.title || "OpenCode Chat",
+                    directory: sessionInfo.directory || "",
+                    status: sessionInfo.status,
+                    isFork: sessionInfo.isFork || false, // 传递 isFork 标记
+                    time: {
+                        created: sessionInfo.createdAt,
+                        updated: sessionInfo.updatedAt,
+                    },
+                },
+            });
+        });
+
         // 监听会话删除事件
         this._openCodeService.on("sessionDeleted", (data: any) => {
             console.log("[PanelProvider] OpenCode sessionDeleted:", data);
@@ -363,7 +390,94 @@ export class PanelProvider {
                 type: "opencode.connected",
                 url: data.url,
             });
+
+            // OpenCode 连接成功后，自动加载 MCP 配置并连接 MCP 服务器
+            // 这样用户点击 MCP 按钮时，MCP 服务器已经在连接中或已连接
+            this._autoLoadAndConnectMcpServers();
         });
+    }
+
+    /**
+     * 自动加载 MCP 配置并连接 MCP 服务器
+     * 在 OpenCode 服务器连接成功后立即调用，提前完成 MCP 连接
+     */
+    private async _autoLoadAndConnectMcpServers(): Promise<void> {
+        if (!this._openCodeConfigService || !this._openCodeService) {
+            console.log("[PanelProvider] 服务未初始化，跳过自动连接 MCP");
+            return;
+        }
+
+        if (this._openCodeService.connectionStatus !== "connected") {
+            console.log("[PanelProvider] OpenCode 服务未连接，跳过自动连接 MCP");
+            return;
+        }
+
+        console.log("[PanelProvider] 自动加载 MCP 配置并连接服务器...");
+
+        try {
+            // 初始化项目配置（清理无效配置，将内置 MCP 写入全局配置）
+            await this._openCodeConfigService.initializeProjectConfig();
+
+            // 加载配置
+            const result = await this._openCodeConfigService.loadConfigs();
+
+            if (!result.merged.mcp || Object.keys(result.merged.mcp).length === 0) {
+                console.log("[PanelProvider] 没有 MCP 配置，跳过连接");
+                return;
+            }
+
+            console.log("[PanelProvider] 发现 MCP 配置:", Object.keys(result.merged.mcp));
+
+            // 发送配置到前端（让前端知道有哪些 MCP 服务器）
+            this._postMessage({
+                type: "opencode.mcpConfigLoaded",
+                config: result,
+            });
+
+            // 连接已启用的 MCP 服务器
+            const mcpConnectionResults: Record<string, { status: string; error?: string }> = {};
+
+            for (const [name, serverConfig] of Object.entries(result.merged.mcp)) {
+                const config = serverConfig as {
+                    type: "local" | "remote";
+                    enabled?: boolean;
+                    command?: string[];
+                    environment?: Record<string, string>;
+                    url?: string;
+                    headers?: Record<string, string>;
+                };
+
+                // 只连接已启用的服务器
+                if (config.enabled !== false) {
+                    try {
+                        console.log(`[PanelProvider] 自动连接 MCP 服务器: ${name}`);
+                        await this._openCodeService.addMcpServer(name, config);
+                        await this._openCodeService.connectMcpServer(name);
+                        console.log(`[PanelProvider] MCP 服务器 ${name} 已连接`);
+                        mcpConnectionResults[name] = { status: "connected" };
+                    } catch (error) {
+                        console.error(`[PanelProvider] 连接 MCP 服务器 ${name} 失败:`, error);
+                        mcpConnectionResults[name] = {
+                            status: "error",
+                            error: error instanceof Error ? error.message : String(error),
+                        };
+                    }
+                } else {
+                    mcpConnectionResults[name] = { status: "disabled" };
+                }
+            }
+
+            // 发送 MCP 状态更新到前端
+            if (Object.keys(mcpConnectionResults).length > 0) {
+                console.log("[PanelProvider] 自动连接 MCP 结果:", mcpConnectionResults);
+                this._postMessage({
+                    type: "opencode.mcpStatus",
+                    status: mcpConnectionResults,
+                });
+            }
+        } catch (error) {
+            console.error("[PanelProvider] 自动加载 MCP 配置失败:", error);
+        }
     }
 
     /**
@@ -407,21 +521,38 @@ export class PanelProvider {
                 input: request.input,
             });
 
-            // Check if the tool is pre-approved
-            const isPreApproved = await this._permissionService.isToolPreApproved(
-                request.toolName,
-                request.input,
-            );
+            // Check if YOLO mode is enabled
+            const isYoloMode = this._settingsManager.isYoloModeEnabled();
+            console.log(`[PanelProvider] YOLO mode enabled: ${isYoloMode}`);
 
-            console.log(`[PanelProvider] Pre-approved check result: ${isPreApproved}`);
-
-            if (isPreApproved) {
-                console.log(
-                    `[PanelProvider] Tool ${request.toolName} is pre-approved, auto-approving`,
-                );
-                // Auto-approve the request without showing dialog
+            // YOLO mode: auto-approve all permissions except AskUserQuestion
+            if (isYoloMode && request.toolName !== "AskUserQuestion") {
+                console.log(`[PanelProvider] YOLO mode - auto-approving ${request.toolName}`);
                 this._claudeService.sendPermissionResponse(request.requestId, true, false);
                 return;
+            }
+
+            // AskUserQuestion: always show dialog to user (even in YOLO mode)
+            if (request.toolName === "AskUserQuestion") {
+                console.log(`[PanelProvider] AskUserQuestion - showing dialog to user`);
+                // Fall through to show the question dialog
+            } else {
+                // Non-YOLO mode: check if the tool is pre-approved
+                const isPreApproved = await this._permissionService.isToolPreApproved(
+                    request.toolName,
+                    request.input,
+                );
+
+                console.log(`[PanelProvider] Pre-approved check result: ${isPreApproved}`);
+
+                if (isPreApproved) {
+                    console.log(
+                        `[PanelProvider] Tool ${request.toolName} is pre-approved, auto-approving`,
+                    );
+                    // Auto-approve the request without showing dialog
+                    this._claudeService.sendPermissionResponse(request.requestId, true, false);
+                    return;
+                }
             }
 
             // Show permission notification
@@ -706,7 +837,7 @@ export class PanelProvider {
         this.newSession();
 
         vscode.window.showInformationMessage(
-            "WSL configuration changed. Started a new CANNBOT session.",
+            "WSL configuration changed. Started a new CANN-ASSIST session.",
             "OK",
         );
     }
@@ -717,6 +848,18 @@ export class PanelProvider {
      */
     public async connectOpenCode(): Promise<void> {
         try {
+            // 先初始化项目配置（清理无效配置，将内置 MCP 写入全局配置）
+            // 这必须在服务器启动之前完成，因为服务器启动时会读取配置文件
+            if (this._openCodeConfigService) {
+                console.log("[PanelProvider] 初始化 OpenCode 配置...");
+                try {
+                    await this._openCodeConfigService.initializeProjectConfig();
+                    console.log("[PanelProvider] OpenCode 配置初始化完成");
+                } catch (initError) {
+                    console.warn("[PanelProvider] OpenCode 配置初始化失败（继续启动）:", initError);
+                }
+            }
+
             await this._openCodeService.connect();
             console.log("[PanelProvider] OpenCode server connected successfully during activation");
         } catch (error) {
@@ -831,6 +974,34 @@ export class PanelProvider {
                 // 同步到 OpenCode 后端
                 if (result.merged.mcp) {
                     await this._syncMcpServersToBackend(result.merged.mcp);
+                }
+
+                // 新增：刷新 providers（配置变更时热更新模型列表）
+                if (this._openCodeService.connectionStatus === "connected") {
+                    try {
+                        // 检查是否有正在运行的会话，如果有则跳过 disposeAllInstances
+                        // 避免中断正在进行的 AI 响应
+                        if (this._openCodeService.hasRunningSession()) {
+                            console.log("[PanelProvider] 有正在运行的会话，跳过 disposeAllInstances，稍后会自动刷新");
+                        } else {
+                            // 释放所有实例强制重新加载全局配置
+                            // 注意：provider 配置通常在全局配置文件中，需要调用 global.dispose()
+                            await this._openCodeService.disposeAllInstances();
+
+                            // 重新获取 providers
+                            const providers = await this._openCodeService.getProviders();
+
+                            // 发送到前端
+                            this._postMessage({
+                                type: "opencode.providers",
+                                providers: providers.providers,
+                                defaults: providers.defaults,
+                            });
+                            console.log("[PanelProvider] 配置变更后已刷新 providers 列表");
+                        }
+                    } catch (error) {
+                        console.error("[PanelProvider] 刷新 providers 失败:", error);
+                    }
                 }
             } catch (error) {
                 console.error("[PanelProvider] 处理配置变更失败:", error);
@@ -1020,6 +1191,7 @@ export class PanelProvider {
     }
 
     private _sendAndSaveMessage(message: ConversationMessage): void {
+        console.log("[PanelProvider] _sendAndSaveMessage - type:", message.type);
         this._postMessage(message);
         this._conversationService.addMessage(message);
     }
@@ -1237,6 +1409,7 @@ export class PanelProvider {
             messageCount: entry.messageCount,
             sessionId: entry.sessionId,
             totalCost: entry.totalCost,
+            title: entry.title,
         }));
         this._postMessage({
             type: "conversationList",

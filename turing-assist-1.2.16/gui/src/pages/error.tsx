@@ -1,10 +1,8 @@
 import { ArrowPathIcon, FlagIcon } from "@heroicons/react/24/outline";
-import { DISCUSSIONS_LINK, GITHUB_LINK } from "core/util/constants";
 import { useContext, useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
 import { useNavigate, useRouteError } from "react-router-dom";
-import { Button, SecondaryButton } from "../components";
-import { GithubIcon } from "../components/svg/GithubIcon";
+import { Button } from "../components";
 import { IdeMessengerContext } from "../context/IdeMessenger";
 import { newSession } from "../redux/slices/sessionSlice";
 
@@ -53,27 +51,8 @@ const ErrorPage: React.FC = () => {
         ) : (
           <ArrowPathIcon className="h-5 w-5" />
         )}
-        Continue
+        CANNBot
       </Button>
-
-      <p className="mb-0 mt-6 text-lg">
-        Report the issue on GitHub or Discussions:
-      </p>
-
-      <div className="mt-2 flex flex-row flex-wrap justify-center gap-2">
-        <SecondaryButton
-          onClick={() => openUrl(GITHUB_LINK)}
-          className="flex items-center justify-center space-x-2 rounded-lg px-4 py-2 text-base text-white"
-        >
-          <GithubIcon size={20} /> <span className="ml-2">GitHub Issues</span>
-        </SecondaryButton>
-        <SecondaryButton
-          onClick={() => openUrl(DISCUSSIONS_LINK)}
-          className="flex items-center justify-center rounded-lg text-base"
-        >
-          <GithubIcon size={20} /> <span className="ml-2">Discussions</span>
-        </SecondaryButton>
-      </div>
     </div>
   );
 };

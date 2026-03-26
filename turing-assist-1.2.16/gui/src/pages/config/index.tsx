@@ -1,24 +1,28 @@
 import { isOnPremSession } from "core/control-plane/AuthTypes";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AssistantAndOrgListbox } from "../../components/AssistantAndOrgListbox";
+import { CliInstallBanner } from "../../components/CliInstallBanner";
 import Alert from "../../components/gui/Alert";
 import { Divider } from "../../components/ui/Divider";
 import { TabGroup } from "../../components/ui/TabGroup";
 import { useAuth } from "../../context/Auth";
 import { useNavigationListener } from "../../hooks/useNavigationListener";
-import { bottomTabSections, getAllTabs, topTabSections } from "./configTabs";
-import { CliInstallBanner } from "../../components/CliInstallBanner";
+import { getAllTabs, getBottomTabSections, getTopTabSections } from "./configTabs";
 import { AccountDropdown } from "./features/account/AccountDropdown";
 
 function ConfigPage() {
   useNavigationListener();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "settings";
   const { session, organizations } = useAuth();
 
-  const allTabs = getAllTabs();
+  const topTabSections = getTopTabSections(t);
+  const bottomTabSections = getBottomTabSections(t);
+  const allTabs = getAllTabs(t);
   const shouldRenderOrgInfo =
     session && organizations.length > 1 && !isOnPremSession(session);
 

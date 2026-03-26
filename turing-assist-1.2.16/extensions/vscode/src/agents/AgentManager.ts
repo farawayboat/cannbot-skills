@@ -103,11 +103,6 @@ export class AgentManager {
       return false;
     }
 
-    if (this.activeAgent === agentId) {
-      console.log(`Already on agent ${agentId}, skipping session creation`);
-      return true;
-    }
-
     try {
       console.log(`[AgentManager] 开始切换到代理: ${agentId}`);
 

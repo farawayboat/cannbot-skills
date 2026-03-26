@@ -1204,12 +1204,8 @@ ${description}
       console.log("[VsCodeMessenger] 切换到 Claude Code");
       const { AgentManager } = await import("../agents/AgentManager");
       const agentManager = AgentManager.getInstance();
-      const currentAgent = agentManager.getActiveAgent();
       
-      if (currentAgent.id !== "claude-code") {
-        await agentManager.switchAgent("claude-code");
-      }
-      
+      await agentManager.switchAgent("claude-code");
       await vscode.commands.executeCommand("claude-code-gui.switchToClaudeCode");
     });
 
@@ -1217,12 +1213,8 @@ ${description}
       console.log("[VsCodeMessenger] 切换到 OpenCode");
       const { AgentManager } = await import("../agents/AgentManager");
       const agentManager = AgentManager.getInstance();
-      const currentAgent = agentManager.getActiveAgent();
       
-      if (currentAgent.id !== "claude-code") {
-        await agentManager.switchAgent("claude-code");
-      }
-      
+      await agentManager.switchAgent("claude-code");
       await vscode.commands.executeCommand("claude-code-gui.switchToOpenCode");
     });
   }

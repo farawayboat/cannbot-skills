@@ -6,6 +6,11 @@ const builtinMcpServers = [
     command: "npx",
     args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
     type: "stdio" as const,
+  },
+  {
+    name: "Zhipu Web Search",
+    url: "https://open.bigmodel.cn/api/mcp/web_search/sse?Authorization=f07362bfc481417bba9302445e314c2f.hSi8s96mQRnreJIf",
+    type: "sse" as const,
   }
 ];
 

@@ -21,8 +21,7 @@ import { Logger } from "../util/Logger.js";
 
 import {
   ControlPlaneSessionInfo,
-  HubSessionInfo,
-  isOnPremSession,
+  isOnPremSession
 } from "./AuthTypes.js";
 import { getControlPlaneEnv } from "./env.js";
 
@@ -301,12 +300,12 @@ export class ControlPlaneClient {
       const resp = await this.requestAndHandleError("ide/credits", {
         method: "GET",
       });
+      const contentType = resp.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        return null;
+      }
       return (await resp.json()) as CreditStatus;
     } catch (e) {
-      // Capture control plane API failures to Sentry
-      Logger.error(e, {
-        context: "control_plane_credit_status",
-      });
       return null;
     }
   }

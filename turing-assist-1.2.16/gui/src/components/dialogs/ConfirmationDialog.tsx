@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 import { Button } from "../ui/Button";
@@ -12,12 +13,13 @@ interface ConfirmationDialogProps {
 }
 
 function ConfirmationDialog(props: ConfirmationDialogProps) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
 
   return (
     <div className="p-4 pt-0">
       <h1 className="mb-1 text-center text-xl">
-        {props.title ?? "Confirmation"}
+        {props.title ?? t("dialogs.confirmationTitle")}
       </h1>
       <p className="text-center text-base" style={{ whiteSpace: "pre-wrap" }}>
         {props.text}
@@ -33,7 +35,7 @@ function ConfirmationDialog(props: ConfirmationDialogProps) {
               props.onCancel?.();
             }}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
         )}
         <Button
@@ -43,7 +45,7 @@ function ConfirmationDialog(props: ConfirmationDialogProps) {
             dispatch(setDialogMessage(undefined));
           }}
         >
-          {props.confirmText ?? "Confirm"}
+          {props.confirmText ?? t("common.confirm")}
         </Button>
       </div>
     </div>

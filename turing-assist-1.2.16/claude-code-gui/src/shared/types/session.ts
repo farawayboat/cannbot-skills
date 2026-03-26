@@ -1,7 +1,49 @@
 /**
  * 会话模式类型定义
  * 用于区分 Claude Code 和 OpenCode 两种会话模式
+ *
+ * 参考 palot/apps/desktop/src/renderer/lib/types.ts 实现
+ * 使用 @opencode-ai/sdk/v2/client 类型
  */
+
+// ============================================================================
+// SDK 类型重导出
+// ============================================================================
+
+/**
+ * 从 OpenCode SDK v2 重导出类型
+ * 参考：palot/apps/desktop/src/renderer/lib/types.ts
+ */
+export type {
+    Session,
+    Message,
+    Part,
+    TextPart,
+    ToolPart,
+    ToolState,
+    ReasoningPart,
+    FilePart,
+    FilePartInput,
+    PermissionRequest,
+    QuestionRequest,
+    QuestionOption,
+    QuestionInfo,
+    SessionStatus,
+    Event,
+    Todo,
+    AssistantMessage,
+    UserMessage,
+} from "@opencode-ai/sdk/v2/client"
+
+// 导入 SDK 类型用于本地类型定义
+import type {
+    PermissionRequest as SdkPermissionRequest,
+    QuestionRequest as SdkQuestionRequest,
+} from "@opencode-ai/sdk/v2/client"
+
+// ============================================================================
+// 会话模式枚举
+// ============================================================================
 
 /**
  * 会话模式枚举
@@ -77,6 +119,21 @@ export interface OpenCodeSessionInfo {
     updatedAt: number;
     /** Revert 状态（撤销信息） */
     revert?: OpenCodeRevertInfo;
+    /**
+     * 父会话 ID（用于子会话场景，如 Agent 任务）
+     * 参考 palot 的 parentID 字段实现树形权限冒泡
+     */
+    parentID?: string;
+    /**
+     * 待处理的权限请求列表（用于子会话权限检测）
+     * 参考 palot 的 Agent.permissions 字段
+     */
+    permissions?: SdkPermissionRequest[];
+    /**
+     * 待处理的问题请求列表（用于子会话问题检测）
+     * 参考 palot 的 Agent.questions 字段
+     */
+    questions?: SdkQuestionRequest[];
 }
 
 /**
@@ -113,6 +170,10 @@ export interface OpenCodePart {
     type: OpenCodePartType;
     /** 部件 ID */
     id: string;
+    /** 所属会话 ID（可选，用于子会话场景） */
+    sessionID?: string;
+    /** 所属消息 ID（可选） */
+    messageID?: string;
 }
 
 /**
@@ -177,6 +238,8 @@ export interface OpenCodeToolPart extends OpenCodePart {
         truncated?: boolean;
         preview?: string;
         loaded?: unknown;
+        /** 子会话 ID - 当 tool 为 "task" 时，包含子会话的 ID */
+        sessionId?: string;
     };
 }
 
@@ -317,6 +380,11 @@ export interface OpenCodeModel {
 }
 
 /**
+ * Provider 认证来源类型
+ */
+export type OpenCodeProviderSource = "env" | "api" | "oauth" | "custom" | "config";
+
+/**
  * OpenCode Provider 信息
  */
 export interface OpenCodeProvider {
@@ -326,6 +394,8 @@ export interface OpenCodeProvider {
     name: string;
     /** Provider 下的模型列表 */
     models: Record<string, OpenCodeModel>;
+    /** 认证来源（仅在已连接时有值） */
+    source?: OpenCodeProviderSource;
 }
 
 /**

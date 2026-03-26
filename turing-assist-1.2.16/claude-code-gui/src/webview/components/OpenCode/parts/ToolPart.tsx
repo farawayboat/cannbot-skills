@@ -32,6 +32,7 @@ import { useToolElapsedTime } from "../../../hooks/useToolElapsedTime";
 import { OpenCodeToolPart as ToolPartType } from "../../../../shared/types/session";
 import { getVSCode } from "../../../hooks/useVSCode";
 import { cn } from "../../../../shared/utils/cn";
+import { SubAgentCard } from "./SubAgentCard";
 import {
 	CodeBlock,
 	CodeBlockContent,
@@ -908,6 +909,17 @@ const ToolPartComponent: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, me
 	// Question 工具现在在输入区域显示，不在这里渲染 ToolCard
 	if (part.tool === "question") {
 		return null;
+	}
+
+	// Agent 工具使用 SubAgentCard 渲染
+	if (part.tool === "task") {
+		console.log("[ToolPart] 🤖 渲染 SubAgentCard:", {
+			partId: part.id,
+			callID: part.callID,
+			status: part.state?.status,
+			messageStatus,
+		});
+		return <SubAgentCard part={part} />;
 	}
 
 	// 判断是否是待办事项工具

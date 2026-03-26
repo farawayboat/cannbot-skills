@@ -204,6 +204,50 @@ function nonNullifyConfigYaml(
   return result;
 }
 
+function areMcpConfigsEqual(a: any, b: any): boolean {
+  return (
+    a.name === b.name &&
+    a.type === b.type &&
+    a.command === b.command &&
+    JSON.stringify(a.args || []) === JSON.stringify(b.args || []) &&
+    a.url === b.url
+  );
+}
+
+async function syncBuiltInMcpServers(
+  config: AssistantUnrolled,
+  ide: IDE,
+): Promise<void> {
+  const existingServers = config.mcpServers || [];
+  let needsUpdate = false;
+
+  const builtInServers = defaultConfigYaml.mcpServers || [];
+  const builtInNames = new Set(builtInServers.filter((s): s is NonNullable<typeof s> => s != null).map((s) => s.name));
+
+  for (const builtIn of builtInServers) {
+    if (!builtIn) continue;
+    
+    const existing = existingServers.find((s) => s != null && s.name === builtIn.name);
+
+    if (!existing) {
+      console.log(`[MCP] 添加内置服务器: ${builtIn.name}`);
+      existingServers.push({ ...builtIn });
+      needsUpdate = true;
+    } else if (!areMcpConfigsEqual(builtIn, existing)) {
+      console.log(`[MCP] 更新内置服务器: ${builtIn.name}`);
+      existingServers[existingServers.indexOf(existing)] = {
+        ...builtIn,
+      };
+      needsUpdate = true;
+    }
+  }
+
+  if (needsUpdate) {
+    config.mcpServers = existingServers;
+    console.log(`[MCP] 内置服务器同步完成，共 ${existingServers.length} 个服务器`);
+  }
+}
+
 export async function configYamlToContinueConfig(options: {
   unrolledAssistant: AssistantUnrolled;
   ide: IDE;
@@ -247,6 +291,9 @@ export async function configYamlToContinueConfig(options: {
   };
 
   const config = nonNullifyConfigYaml(unrolledAssistant);
+
+  // Sync built-in MCP servers with user config
+  await syncBuiltInMcpServers(config, ide);
 
   // Add built-in models from OBS config
   if (DEFAULT_CHAT_MODEL_CONFIGS.length > 0) {
@@ -483,6 +530,7 @@ export async function configYamlToContinueConfig(options: {
   if (orgPolicy?.policy?.allowMcpServers === false) {
     await mcpManager.shutdown();
   } else {
+    // Load all MCP servers (built-in + user-defined + JSON configs)
     const mcpOptions: InternalMcpOptions[] = (config.mcpServers ?? []).map(
       (server) =>
         convertYamlMcpConfigToInternalMcpOptions(server, config.requestOptions, true),

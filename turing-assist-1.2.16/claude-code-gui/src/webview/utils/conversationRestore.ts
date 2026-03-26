@@ -118,6 +118,42 @@ export const buildChatMessages = (messages: StoredConversationMessage[]): ChatMe
                 });
                 break;
             }
+            case "user": {
+                finalizeAssistant();
+                const msgObj =
+                    typeof message.message === "object" && message.message !== null
+                        ? (message.message as Record<string, unknown>)
+                        : null;
+                const userContent =
+                    msgObj && typeof msgObj.content === "string"
+                        ? msgObj.content
+                        : typeof message.content === "string"
+                          ? message.content
+                          : toStringContent(message.data);
+                if (userContent) {
+                    if (userContent.startsWith("[local-command-stdout]")) {
+                        const actualContent = userContent.replace(
+                            /^\[local-command-stdout\]\s*/,
+                            "",
+                        );
+                        chatMessages.push({
+                            id: `assistant-${timestamp}-${i}`,
+                            type: MessageType.Assistant,
+                            content: actualContent,
+                            timestamp,
+                            isStreaming: false,
+                        });
+                    } else {
+                        chatMessages.push({
+                            id: `user-${timestamp}-${i}`,
+                            type: MessageType.User,
+                            content: userContent,
+                            timestamp,
+                        });
+                    }
+                }
+                break;
+            }
             case "output": {
                 const text =
                     typeof message.text === "string"
@@ -504,9 +540,13 @@ export const mapConversationList = (items: unknown[]): ConversationListItem[] =>
                   ? entry.id
                   : sessionId || `conversation-${index}`;
 
+        // Use custom title if available, otherwise use preview
+        const customTitle = typeof entry.title === "string" ? entry.title : undefined;
+        const title = customTitle || preview;
+
         return {
             id,
-            title: preview,
+            title,
             preview,
             updatedAt: timestamp,
             messageCount,

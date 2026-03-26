@@ -15,7 +15,7 @@ import {
     isToolBlockedInPlanMode,
     PermissionDecision,
     PermissionStatus,
-    ToolName
+    ToolName,
 } from "../../shared/constants";
 import { AdaptiveCacheManager } from "./AdaptiveCacheManager";
 
@@ -102,20 +102,16 @@ export class ClaudeProcessInstance {
             }
         }
 
-        // YOLO mode and Plan mode are mutually exclusive
-        // YOLO: skip all permission checks (auto-approve everything)
+        // YOLO mode and Plan mode handling
+        // YOLO: GUI will auto-approve permissions (except AskUserQuestion)
         // Plan: only allow read operations (blocks writes)
-        if (this._options.yoloMode) {
-            args.push("--dangerously-skip-permissions");
-            console.log("[ProcessInstance] YOLO mode enabled, skipping all permissions");
-        } else {
-            args.push("--permission-prompt-tool", "stdio");
+        args.push("--permission-prompt-tool", "stdio");
 
-            // Apply plan mode when NOT in yolo mode
-            if (this._options.planMode) {
-                args.push("--permission-mode", "plan");
-                console.log("[ProcessInstance] Plan mode enabled");
-            }
+        if (this._options.yoloMode) {
+            console.log("[ProcessInstance] YOLO mode enabled - GUI will auto-approve permissions");
+        } else if (this._options.planMode) {
+            args.push("--permission-mode", "plan");
+            console.log("[ProcessInstance] Plan mode enabled");
         }
 
         // Default model: claude-haiku-4-5-20251001
@@ -135,7 +131,6 @@ export class ClaudeProcessInstance {
         console.log("[ProcessInstance] YOLO mode status for CLI:", {
             yoloMode: this._options.yoloMode,
             isYOLOEnabled: this._options.yoloMode === true,
-            hasDangerouslySkipPermissions: args.includes("--dangerously-skip-permissions"),
             hasPermissionPromptTool: args.includes("--permission-prompt-tool"),
         });
 
@@ -409,7 +404,10 @@ export class ClaudeProcessInstance {
                     input.todos = JSON.parse(input.todos);
                     console.log("[TodoWrite Debug] ✅ Parsed successfully:", input.todos);
                 } catch (e) {
-                    console.log("[TodoWrite Debug] ❌ Parse failed:", e instanceof Error ? e.message : e);
+                    console.log(
+                        "[TodoWrite Debug] ❌ Parse failed:",
+                        e instanceof Error ? e.message : e,
+                    );
                 }
             } else {
                 console.log("[TodoWrite Debug] todos is already array/object");
@@ -695,7 +693,8 @@ export class ClaudeProcessInstance {
             if (isWebSearchDenial) {
                 // For WebSearch denial, suggest MCP tools as an alternative
                 // This allows Claude to try alternative tools (e.g., MCP servers)
-                denialMessage = "Permission denied for WebSearch. You can try using MCP tools instead (tools with names starting with 'mcp__').";
+                denialMessage =
+                    "Permission denied for WebSearch. You can try using MCP tools instead (tools with names starting with 'mcp__').";
                 shouldInterrupt = false;
                 console.log("[ProcessInstance] WebSearch denied, allowing Claude to try MCP tools");
             } else if (isMcpToolDenial) {

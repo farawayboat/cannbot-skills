@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { table } from "table";
@@ -40,6 +41,7 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
   const navigate = useNavigate();
   const ideMessenger = useContext(IdeMessengerContext);
   const config = useAppSelector((store) => store.config.config);
+  const { t } = useTranslation();
 
   const [days, setDays] = useState<
     { day: string; promptTokens: number; generatedTokens: number }[]
@@ -47,6 +49,11 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
   const [models, setModels] = useState<
     { model: string; promptTokens: number; generatedTokens: number }[]
   >([]);
+
+  const getTodayData = () => {
+    const today = new Date().toISOString().split('T')[0];
+    return days.find((day) => day.day === today);
+  };
 
   useEffect(() => {
     ideMessenger.request("stats/getTokensPerDay", undefined).then((result) => {
@@ -68,42 +75,49 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
         backgroundColor: vscBackground,
       }}
     >
-      {showHeader && <PageHeader title="More" onTitleClick={() => navigate(-1)} showBorder />}
+      {showHeader && <PageHeader title={t('stats.title')} onTitleClick={() => navigate(-1)} showBorder />}
 
       <div className="p-2">
         {/* 简单配额显示 */}
         <div className="mb-6 p-4 bg-vsc-editor-background rounded-lg border border-gray-200">
-          <h2 className="text-lg font-semibold mb-4">Daily Token Quota</h2>
+          <h2 className="text-lg font-semibold mb-4">{t('stats.dailyTokenQuota')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">
                 {(config?.quota || DEFAULT_TOKEN_QUOTA).toLocaleString()}
               </div>
-              <div className="text-sm text-gray-500">Daily Quota</div>
+              <div className="text-sm text-gray-500">{t('stats.dailyQuota')}</div>
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600">
-                {days.reduce((sum, day) => sum + day.generatedTokens + day.promptTokens, 0).toLocaleString()}
+                {(() => {
+                  const todayData = getTodayData();
+                  return todayData ? (todayData.generatedTokens + todayData.promptTokens).toLocaleString() : '0';
+                })()}
               </div>
-              <div className="text-sm text-gray-500">Used Tokens</div>
+              <div className="text-sm text-gray-500">{t('stats.usedTokens')}</div>
             </div>
             <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">
-                {((config?.quota || DEFAULT_TOKEN_QUOTA) - days.reduce((sum, day) => sum + day.generatedTokens + day.promptTokens, 0)).toLocaleString()}
+                {(() => {
+                  const todayData = getTodayData();
+                  const usedTokens = todayData ? todayData.generatedTokens + todayData.promptTokens : 0;
+                  return ((config?.quota || DEFAULT_TOKEN_QUOTA) - usedTokens).toLocaleString();
+                })()}
               </div>
-              <div className="text-sm text-gray-500">Remaining Tokens</div>
+              <div className="text-sm text-gray-500">{t('stats.remainingTokens')}</div>
             </div>
           </div>
           <div className="text-xs text-gray-500">
-            Daily quota configured in settings. Token usage tracked by day and model.
+            {t('stats.quotaConfiguredInSettings')}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <h2 className="ml-2">Tokens per Day</h2>
+          <h2 className="ml-2">{t('stats.tokensPerDay')}</h2>
           <CopyIconButton
             text={generateTable(
-              ([["Day", "Generated Tokens", "Prompt Tokens"]] as any).concat(
+              ([[t('stats.day'), t('stats.generatedTokens'), t('stats.promptTokens')]] as any).concat(
                 days.map((day) => [
                   day.day,
                   day.generatedTokens,
@@ -116,9 +130,9 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
         <table className="w-full border-collapse">
           <thead>
             <Tr>
-              <Th>Day</Th>
-              <Th>Generated Tokens</Th>
-              <Th>Prompt Tokens</Th>
+              <Th>{t('stats.day')}</Th>
+              <Th>{t('stats.generatedTokens')}</Th>
+              <Th>{t('stats.promptTokens')}</Th>
             </Tr>
           </thead>
           <tbody>
@@ -133,10 +147,10 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
         </table>
 
         <div className="flex items-center gap-2">
-          <h2 className="ml-2">Tokens per Model</h2>
+          <h2 className="ml-2">{t('stats.tokensPerModel')}</h2>
           <CopyIconButton
             text={generateTable(
-              ([["Model", "Generated Tokens", "Prompt Tokens"]] as any).concat(
+              ([[t('stats.model'), t('stats.generatedTokens'), t('stats.promptTokens')]] as any).concat(
                 models.map((model) => [
                   model.model,
                   model.generatedTokens.toLocaleString(),
@@ -149,9 +163,9 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
         <table className="w-full border-collapse">
           <thead>
             <Tr>
-              <Th>Model</Th>
-              <Th>Generated Tokens</Th>
-              <Th>Prompt Tokens</Th>
+              <Th>{t('stats.model')}</Th>
+              <Th>{t('stats.generatedTokens')}</Th>
+              <Th>{t('stats.promptTokens')}</Th>
             </Tr>
           </thead>
           <tbody>

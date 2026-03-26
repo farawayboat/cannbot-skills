@@ -12,33 +12,33 @@
  * @module components/OpenCode/McpConfigDialog
  */
 
-import React, { memo, useCallback, useEffect, useState } from "react";
 import {
-    Server,
-    Globe,
-    Terminal,
-    Plus,
-    Info,
-    Folder,
-    Settings,
     FolderOpen,
+    Globe,
+    Info,
+    Plus,
+    Server,
+    Settings,
+    Terminal
 } from "lucide-react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { cn } from "../../../shared/utils/cn";
 import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-    DialogFooter,
-    DialogClose,
-} from "../../ui/dialog";
+    isBuiltInMCPName,
+    useOpenCodeMCPStore,
+    type OpenCodeMCPServerType,
+    type OpenCodeMCPServerUIConfig,
+} from "../../stores/opencodeMcpStore";
 import { Button } from "../../ui/button";
 import {
-    useOpenCodeMCPStore,
-    type OpenCodeMCPServerUIConfig,
-    type OpenCodeMCPServerType,
-} from "../../stores/opencodeMcpStore";
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../../ui/dialog";
 
 // ============================================================================
 // Types
@@ -206,6 +206,9 @@ export const McpConfigDialog = memo(function McpConfigDialog({
     const isEditing = !!serverId;
     const existingServer = servers.find((s) => s.config.id === serverId)?.config;
 
+    // 检测是否为内置 MCP（编辑模式下）
+    const isBuiltIn = isEditing && (existingServer?.isBuiltIn || isBuiltInMCPName(serverId || ""));
+
     const [formData, setFormData] = useState<FormData>(initialFormData);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -274,15 +277,43 @@ export const McpConfigDialog = memo(function McpConfigDialog({
     }, [formData]);
 
     const handleSave = useCallback(() => {
+        // 对于内置 MCP，只需要更新 enabled 状态
+        if (isBuiltIn) {
+            // 更新本地 store
+            if (serverId) {
+                updateServer(serverId, { enabled: formData.enabled });
+            }
+
+            // 同步到后端 - 只发送 enabled 状态
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                (window as any).vscode.postMessage({
+                    type: "opencode.updateMcpServer",
+                    name: serverId,
+                    config: {
+                        type: formData.type,
+                        enabled: formData.enabled,
+                    },
+                    target: "global",  // 内置 MCP 的状态保存到全局
+                });
+            }
+
+            onClose();
+            return;
+        }
+
         if (!validate()) return;
 
+        // 使用服务器名作为 ID，确保与后端配置一致
+        // 这样 importFromConfig 可以正确更新现有服务器，而不是创建重复
+        const serverName = formData.name.trim();
         const config: OpenCodeMCPServerUIConfig = {
-            id: serverId || `mcp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            name: formData.name.trim(),
+            id: serverId || serverName,  // 使用服务器名作为 ID
+            name: serverName,
             type: formData.type,
             enabled: formData.enabled,
             description: formData.description.trim() || undefined,
             icon: formData.icon.trim() || undefined,
+            source: isEditing ? existingServer?.source : formData.target,
         };
 
         if (formData.type === "local") {
@@ -304,10 +335,16 @@ export const McpConfigDialog = memo(function McpConfigDialog({
 
         // 同步到后端
         if (typeof window !== "undefined" && (window as any).vscode) {
+            // 构建后端期望的配置格式
+            // 注意：后端期望 command 是数组格式，包含可执行文件和所有参数
             const backendConfig = formData.type === "local"
                 ? {
                       type: "local" as const,
-                      command: formData.command.trim().split(/\s+/).filter(Boolean),
+                      // 将 command 和 args 合并为一个数组
+                      command: [
+                          formData.command.trim(),
+                          ...(parseArgsString(formData.args) || [])
+                      ].filter(Boolean),
                       environment: parseEnvString(formData.env),
                       enabled: formData.enabled,
                   }
@@ -318,16 +355,25 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                       enabled: formData.enabled,
                   };
 
+            // 在编辑模式下，使用现有服务器的 source 作为 target
+            // 在添加模式下，使用用户选择的 target
+            const target = isEditing
+                ? (existingServer?.source || "global") as "global" | "project"
+                : formData.target;
+
+            // 编辑模式使用 updateMcpServer，添加模式使用 addMcp
+            const messageType = isEditing ? "opencode.updateMcpServer" : "opencode.addMcp";
+
             (window as any).vscode.postMessage({
-                type: "opencode.addMcp",
+                type: messageType,
                 name: formData.name.trim(),
                 config: backendConfig,
-                target: formData.target,
+                target,
             });
         }
 
         onClose();
-    }, [formData, serverId, isEditing, validate, updateServer, addServer, onClose]);
+    }, [formData, serverId, isEditing, isBuiltIn, validate, updateServer, addServer, onClose, existingServer]);
 
     const renderTypeFields = () => {
         if (formData.type === "local") {
@@ -342,10 +388,12 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                             type="text"
                             value={formData.command}
                             onChange={(e) => updateField("command", e.target.value)}
-                            placeholder="例如：npx @modelcontextprotocol/server-filesystem"
+                            placeholder="例如：npx"
+                            disabled={isBuiltIn}
                             className={cn(
                                 "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors",
                                 "placeholder:text-white/30",
+                                isBuiltIn && "opacity-60 cursor-not-allowed",
                                 errors.command
                                     ? "border-red-500/50 focus:border-red-500"
                                     : "border-white/10 focus:border-orange-500/50"
@@ -363,8 +411,12 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                             type="text"
                             value={formData.args}
                             onChange={(e) => updateField("args", e.target.value)}
-                            placeholder="例如：/path/to/dir --option value"
-                            className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 focus:border-orange-500/50"
+                            placeholder="例如：-y @modelcontextprotocol/server-everything"
+                            disabled={isBuiltIn}
+                            className={cn(
+                                "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30",
+                                isBuiltIn && "opacity-60 cursor-not-allowed border-white/10"
+                            )}
                         />
                         <p className="text-xs text-white/40">空格分隔，支持引号包裹</p>
                     </div>
@@ -377,7 +429,11 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                             onChange={(e) => updateField("env", e.target.value)}
                             placeholder={"KEY=value\nANOTHER_KEY=value"}
                             rows={3}
-                            className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 focus:border-orange-500/50 font-mono"
+                            disabled={isBuiltIn}
+                            className={cn(
+                                "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 font-mono",
+                                isBuiltIn && "opacity-60 cursor-not-allowed border-white/10"
+                            )}
                         />
                     </div>
 
@@ -389,7 +445,11 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                             value={formData.cwd}
                             onChange={(e) => updateField("cwd", e.target.value)}
                             placeholder="可选"
-                            className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 focus:border-orange-500/50"
+                            disabled={isBuiltIn}
+                            className={cn(
+                                "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30",
+                                isBuiltIn && "opacity-60 cursor-not-allowed border-white/10"
+                            )}
                         />
                     </div>
                 </>
@@ -409,9 +469,11 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         value={formData.url}
                         onChange={(e) => updateField("url", e.target.value)}
                         placeholder="https://mcp.example.com/sse"
+                        disabled={isBuiltIn}
                         className={cn(
                             "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors",
                             "placeholder:text-white/30",
+                            isBuiltIn && "opacity-60 cursor-not-allowed",
                             errors.url
                                 ? "border-red-500/50 focus:border-red-500"
                                 : "border-white/10 focus:border-orange-500/50"
@@ -428,7 +490,11 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         onChange={(e) => updateField("headers", e.target.value)}
                         placeholder={'{"Authorization": "Bearer token"}'}
                         rows={3}
-                        className="w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 focus:border-orange-500/50 font-mono"
+                        disabled={isBuiltIn}
+                        className={cn(
+                            "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors placeholder:text-white/30 font-mono",
+                            isBuiltIn && "opacity-60 cursor-not-allowed border-white/10"
+                        )}
                     />
                     <p className="text-xs text-white/40">JSON 格式或 KEY=value 格式</p>
                 </div>
@@ -442,10 +508,12 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Server className="size-4 text-purple-400" />
-                        {isEditing ? "编辑 MCP 服务器" : "添加 MCP 服务器"}
+                        {isBuiltIn ? "查看内置 MCP 服务器" : isEditing ? "编辑 MCP 服务器" : "添加 MCP 服务器"}
                     </DialogTitle>
                     <DialogDescription>
-                        配置 MCP (Model Context Protocol) 服务器以扩展 AI 能力
+                        {isBuiltIn
+                            ? "内置 MCP 服务器不可修改核心配置，只能启用/禁用"
+                            : "配置 MCP (Model Context Protocol) 服务器以扩展 AI 能力"}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -455,19 +523,28 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         <label className="text-xs font-medium text-white/70">
                             名称 <span className="text-red-400">*</span>
                         </label>
-                        <input
-                            type="text"
-                            value={formData.name}
-                            onChange={(e) => updateField("name", e.target.value)}
-                            placeholder="我的 MCP 服务器"
-                            className={cn(
-                                "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors",
-                                "placeholder:text-white/30",
-                                errors.name
-                                    ? "border-red-500/50 focus:border-red-500"
-                                    : "border-white/10 focus:border-orange-500/50"
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                value={formData.name}
+                                onChange={(e) => updateField("name", e.target.value)}
+                                placeholder="我的 MCP 服务器"
+                                disabled={isBuiltIn}
+                                className={cn(
+                                    "w-full rounded-md border bg-white/5 px-3 py-2 text-sm text-white/90 outline-none transition-colors",
+                                    "placeholder:text-white/30",
+                                    isBuiltIn && "opacity-60 cursor-not-allowed",
+                                    errors.name
+                                        ? "border-red-500/50 focus:border-red-500"
+                                        : "border-white/10 focus:border-orange-500/50"
+                                )}
+                            />
+                            {isBuiltIn && (
+                                <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-1 rounded whitespace-nowrap">
+                                    内置
+                                </span>
                             )}
-                        />
+                        </div>
                         {errors.name && <p className="text-xs text-red-400">{errors.name}</p>}
                     </div>
 
@@ -482,12 +559,14 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                                 <button
                                     key={value}
                                     type="button"
-                                    onClick={() => updateField("type", value as OpenCodeMCPServerType)}
+                                    onClick={() => !isBuiltIn && updateField("type", value as OpenCodeMCPServerType)}
+                                    disabled={isBuiltIn}
                                     className={cn(
                                         "flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md border text-sm transition-colors",
                                         formData.type === value
                                             ? "border-orange-500/50 bg-orange-500/10 text-orange-400"
-                                            : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10"
+                                            : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10",
+                                        isBuiltIn && "opacity-60 cursor-not-allowed"
                                     )}
                                 >
                                     <Icon className="size-3.5" />
@@ -539,10 +618,47 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                         </div>
                     </div>
 
-                    {/* 保存位置 - 仅在新增模式下显示 */}
-                    {!isEditing && (
-                        <div className="space-y-1.5">
-                            <label className="text-xs font-medium text-white/70">保存位置</label>
+                    {/* 配置来源 / 保存位置 */}
+                    <div className="space-y-1.5">
+                        <label className="text-xs font-medium text-white/70">
+                            {isEditing ? "配置来源" : "保存位置"}
+                        </label>
+                        {isEditing ? (
+                            // 编辑模式：显示当前配置来源（只读）
+                            <div className="flex gap-2">
+                                {[
+                                    {
+                                        value: "global" as ConfigTarget,
+                                        label: "全局配置",
+                                        icon: Settings,
+                                        desc: "所有项目可用",
+                                    },
+                                    {
+                                        value: "project" as ConfigTarget,
+                                        label: "项目配置",
+                                        icon: FolderOpen,
+                                        desc: "仅当前项目",
+                                    },
+                                ].map(({ value, label, icon: Icon, desc }) => (
+                                    <div
+                                        key={value}
+                                        className={cn(
+                                            "flex-1 flex flex-col items-center gap-1 px-3 py-2 rounded-md border text-sm",
+                                            formData.target === value
+                                                ? "border-orange-500/50 bg-orange-500/10 text-orange-400"
+                                                : "border-white/10 bg-white/5 text-white/30"
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-1.5">
+                                            <Icon className="size-3.5" />
+                                            {label}
+                                        </div>
+                                        <span className="text-xs text-white/50">{desc}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            // 新增模式：可选择保存位置
                             <div className="flex gap-2">
                                 {[
                                     {
@@ -577,8 +693,8 @@ export const McpConfigDialog = memo(function McpConfigDialog({
                                     </button>
                                 ))}
                             </div>
-                        </div>
-                    )}
+                        )}
+                    </div>
 
                     {/* 启用状态 */}
                     <div className="flex items-center justify-between">

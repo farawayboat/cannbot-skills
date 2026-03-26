@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import styled from "styled-components";
 import {
@@ -159,6 +160,7 @@ const formatFileSize = (fileSize: number) => {
 };
 
 const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
 
   const ideMessenger = useContext(IdeMessengerContext);
@@ -285,7 +287,7 @@ const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
       });
     } else if (subMenuTitle === ".prompt files") {
       items.push({
-        title: "New .prompt file",
+        title: t("tabs.createNewPromptFile"),
         type: "action",
         action: () => {
           ideMessenger.post("config/newPromptFile", undefined);
@@ -299,11 +301,11 @@ const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
           }
           props.onClose(); // Escape the mention list after creating a new prompt file
         },
-        description: "Create a new .prompt file",
+        description: t("tabs.createNewPromptFile"),
       });
     } else if (subMenuTitle === "Mention rules files") {
       items.push({
-        title: "Add new rule",
+        title: t("tabs.addNewRule"),
         type: "action",
         action: () => {
           void ideMessenger.request("config/addLocalWorkspaceBlock", {
@@ -319,7 +321,7 @@ const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
           }
           props.onClose(); // Escape the mention list after creating a new rule
         },
-        description: "Creates a rule file",
+        description: t("tabs.createsRuleFile"),
       });
     }
     setLoadingSubmenuItem(items.find((item) => item.id === "loading"));

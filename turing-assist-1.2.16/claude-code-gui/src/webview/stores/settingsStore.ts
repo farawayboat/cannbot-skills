@@ -80,6 +80,12 @@ export interface SettingsState {
     includeWorkspaceInfo: boolean;
     /** Maximum context lines */
     maxContextLines: number;
+    /** Claude CLI installation status - null = not checked, true = installed, false = not installed */
+    claudeCliInstalled: boolean | null;
+    /** Claude CLI version string */
+    claudeCliVersion: string | null;
+    /** Whether Claude CLI check is in progress */
+    claudeCliChecking: boolean;
 }
 
 /**
@@ -130,6 +136,10 @@ export interface SettingsActions {
     resetToDefaults: () => void;
     /** Load settings from VSCode */
     loadFromVSCode: (settings: Partial<SettingsState>) => void;
+    /** Set Claude CLI installation status */
+    setClaudeCliStatus: (installed: boolean, version?: string) => void;
+    /** Set Claude CLI checking state */
+    setClaudeCliChecking: (checking: boolean) => void;
 }
 
 export type SettingsStore = SettingsState & SettingsActions;
@@ -162,6 +172,9 @@ const initialState: SettingsState = {
     includeFileContext: true,
     includeWorkspaceInfo: true,
     maxContextLines: DEFAULT_CHAT_SETTINGS.MAX_CONTEXT_LINES,
+    claudeCliInstalled: null,
+    claudeCliVersion: null,
+    claudeCliChecking: false,
 };
 
 // ============================================================================
@@ -190,35 +203,39 @@ export const useSettingsStore = create<SettingsStore>()(
             toggleShowThinkingProcess: () =>
                 set((state) => ({ showThinkingProcess: !state.showThinkingProcess })),
 
-            togglePlanMode: () => set((state) => {
-                const newPlanMode = !state.planMode;
-                // 当开启Plan模式时，强制关闭YOLO模式
-                // 当关闭Plan模式时，保留YOLO模式状态
-                return {
-                    planMode: newPlanMode,
-                    yoloMode: newPlanMode ? false : state.yoloMode
-                };
-            }),
+            togglePlanMode: () =>
+                set((state) => {
+                    const newPlanMode = !state.planMode;
+                    // 当开启Plan模式时，强制关闭YOLO模式
+                    // 当关闭Plan模式时，保留YOLO模式状态
+                    return {
+                        planMode: newPlanMode,
+                        yoloMode: newPlanMode ? false : state.yoloMode,
+                    };
+                }),
 
-            setPlanMode: (enabled) => set((state) => ({
-                planMode: enabled,
-                yoloMode: enabled ? false : state.yoloMode
-            })),
+            setPlanMode: (enabled) =>
+                set((state) => ({
+                    planMode: enabled,
+                    yoloMode: enabled ? false : state.yoloMode,
+                })),
 
-            toggleYoloMode: () => set((state) => {
-                const newYoloMode = !state.yoloMode;
-                // 当开启YOLO模式时，强制关闭Plan模式
-                // 当关闭YOLO模式时，保留Plan模式状态
-                return {
-                    yoloMode: newYoloMode,
-                    planMode: newYoloMode ? false : state.planMode
-                };
-            }),
+            toggleYoloMode: () =>
+                set((state) => {
+                    const newYoloMode = !state.yoloMode;
+                    // 当开启YOLO模式时，强制关闭Plan模式
+                    // 当关闭YOLO模式时，保留Plan模式状态
+                    return {
+                        yoloMode: newYoloMode,
+                        planMode: newYoloMode ? false : state.planMode,
+                    };
+                }),
 
-            setYoloMode: (enabled) => set((state) => ({
-                yoloMode: enabled,
-                planMode: enabled ? false : state.planMode
-            })),
+            setYoloMode: (enabled) =>
+                set((state) => ({
+                    yoloMode: enabled,
+                    planMode: enabled ? false : state.planMode,
+                })),
 
             addAutoApprovePattern: (pattern) =>
                 set((state) => ({
@@ -240,25 +257,51 @@ export const useSettingsStore = create<SettingsStore>()(
 
             resetToDefaults: () => set(initialState),
 
-            loadFromVSCode: (settings) => set((state) => {
-                const merged = { ...state, ...settings };
-                // Handle exception: both Plan and YOLO modes are enabled simultaneously
-                // This can happen when loading settings from VSCode with old/corrupted config
-                if (merged.planMode && merged.yoloMode) {
-                    // Prioritize Plan mode, disable YOLO mode
-                    merged.yoloMode = false;
-                }
-                return merged;
-            }),
+            loadFromVSCode: (settings) =>
+                set((state) => {
+                    const merged = { ...state, ...settings };
+                    // Handle exception: both Plan and YOLO modes are enabled simultaneously
+                    // This can happen when loading settings from VSCode with old/corrupted config
+                    if (merged.planMode && merged.yoloMode) {
+                        // Prioritize Plan mode, disable YOLO mode
+                        merged.yoloMode = false;
+                    }
+                    return merged;
+                }),
+
+            setClaudeCliStatus: (installed, version) => {
+                console.log("[SettingsStore] setClaudeCliStatus 被调用:", { installed, version });
+                set({
+                    claudeCliInstalled: installed,
+                    claudeCliVersion: version || null,
+                    claudeCliChecking: false,
+                });
+            },
+
+            setClaudeCliChecking: (checking) => {
+                console.log("[SettingsStore] setClaudeCliChecking:", checking);
+                set({ claudeCliChecking: checking });
+            },
         }),
         {
             name: "claude-flow-settings-store",
             storage: createJSONStorage(() => localStorage),
-            // Persist all settings
+            // 排除 CLI 检测状态，不持久化（每次都需要重新检测）
+            partialize: (state) => {
+                const { claudeCliInstalled, claudeCliVersion, claudeCliChecking, ...rest } = state;
+                return rest;
+            },
             // Merge function with mutual exclusion validation for Plan and YOLO modes
             merge: (persistedState: unknown, currentState: SettingsStore): SettingsStore => {
                 const persisted = persistedState as Partial<SettingsStore>;
-                const merged = { ...currentState, ...persisted };
+                // 排除 CLI 状态字段，不从 localStorage 恢复
+                const {
+                    claudeCliInstalled,
+                    claudeCliVersion,
+                    claudeCliChecking,
+                    ...restPersisted
+                } = persisted as any;
+                const merged = { ...currentState, ...restPersisted };
                 // Handle exception: both Plan and YOLO modes are enabled simultaneously
                 // This can happen when state is restored from localStorage with old config
                 if (merged.planMode && merged.yoloMode) {

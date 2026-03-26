@@ -1,6 +1,8 @@
-import { ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
+import type { ModelRole } from "@continuedev/config-yaml";
+import { ArrowTopRightOnSquareIcon, CheckCircleIcon, ExclamationTriangleIcon, XCircleIcon } from "@heroicons/react/24/outline";
 import { useContext, useEffect, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
+import { useTranslation } from "react-i18next";
 import { Button, Input, StyledActionButton } from "../components";
 import Alert from "../components/gui/Alert";
 import ModelSelectionListbox from "../components/modelSelection/ModelSelectionListbox";
@@ -19,6 +21,7 @@ import { updateSelectedModelByRole } from "../redux/thunks/updateSelectedModelBy
 interface AddModelFormProps {
   onDone: () => void;
   hideFreeTrialLimitMessage?: boolean;
+  showAdvancedOptions?: boolean;
 }
 
 const MODEL_PROVIDERS_URL =
@@ -29,7 +32,9 @@ const CONTINUE_SETUP_URL = "https://docs.continue.dev/setup/overview";
 export function AddModelForm({
   onDone,
   hideFreeTrialLimitMessage,
+  showAdvancedOptions = false,
 }: AddModelFormProps) {
+  const { t } = useTranslation();
   const [selectedProvider, setSelectedProvider] = useState<ProviderInfo>(
     providers["openai"]!,
   );
@@ -40,6 +45,15 @@ export function AddModelForm({
   );
   const formMethods = useForm();
   const ideMessenger = useContext(IdeMessengerContext);
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{
+    success: boolean;
+    error?: string;
+  } | null>(null);
+  const [isModelAdded, setIsModelAdded] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(showAdvancedOptions);
+  const [selectedRoles, setSelectedRoles] = useState<ModelRole[]>(["chat"]);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   // Initialize OpenRouter models from API on component mount
   useEffect(() => {
@@ -91,11 +105,62 @@ export function AddModelForm({
     return !required?.every((value) => value !== undefined && value.length > 0);
   }
 
+  function toggleRole(role: ModelRole) {
+    setSelectedRoles((prev) =>
+      prev.includes(role)
+        ? prev.filter((r) => r !== role)
+        : [...prev, role],
+    );
+  }
+
   useEffect(() => {
     setSelectedModel(selectedProvider.packages[0]);
   }, [selectedProvider]);
 
-  function onSubmit() {
+  function validateModelConfig(): boolean {
+    const errors: string[] = [];
+    const apiKey = formMethods.watch("apiKey");
+    const apiBase = formMethods.watch("apiBase");
+    const contextLength = formMethods.watch("contextLength");
+    const maxTokens = formMethods.watch("maxTokens");
+
+    if (selectedProvider.apiKeyUrl && (!apiKey || apiKey.trim() === "")) {
+      errors.push("API Key is required");
+    }
+
+    if (apiBase && !isValidUrl(apiBase)) {
+      errors.push("Invalid API Base URL");
+    }
+
+    if (contextLength && (contextLength < 1 || contextLength > 1000000)) {
+      errors.push("Context Length must be between 1 and 1000000");
+    }
+
+    if (maxTokens && (maxTokens < 1 || maxTokens > 1000000)) {
+      errors.push("Max Tokens must be between 1 and 1000000");
+    }
+
+    setValidationErrors(errors);
+    return errors.length === 0;
+  }
+
+  function isValidUrl(string: string): boolean {
+    try {
+      new URL(string);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async function testConnection() {
+    if (!validateModelConfig()) {
+      return;
+    }
+
+    setIsTestingConnection(true);
+    setConnectionTestResult(null);
+
     const apiKey = formMethods.watch("apiKey");
     const hasValidApiKey = apiKey !== undefined && apiKey !== "";
 
@@ -104,6 +169,10 @@ export function AddModelForm({
       reqInputFields[input.key] = formMethods.watch(input.key);
     }
 
+    const apiBase = formMethods.watch("apiBase");
+    const contextLength = formMethods.watch("contextLength");
+    const maxTokens = formMethods.watch("maxTokens");
+
     const model = {
       ...selectedProvider.params,
       ...selectedModel.params,
@@ -111,27 +180,131 @@ export function AddModelForm({
       provider: selectedProvider.provider,
       title: selectedModel.title,
       ...(hasValidApiKey ? { apiKey } : {}),
+      roles: selectedRoles,
+      ...(apiBase ? { apiBase } : {}),
+      ...(contextLength ? { contextLength: Number(contextLength) } : {}),
+      ...(maxTokens ? { maxTokens: Number(maxTokens) } : {}),
     };
 
-    ideMessenger.post("config/addModel", { model });
+    try {
+      const result = await ideMessenger.request("config/testModelConnection", {
+        model,
+      });
+      
+      if (result.status === "success") {
+        const { success, error } = result.content;
+        if (success) {
+          setConnectionTestResult({
+            success: true,
+          });
+        } else {
+          setConnectionTestResult({
+            success: false,
+            error,
+          });
+        }
+      } else {
+        setConnectionTestResult({
+          success: false,
+          error: result.error,
+        });
+      }
+    } catch (error) {
+      setConnectionTestResult({
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    } finally {
+      setIsTestingConnection(false);
+    }
+  }
 
-    ideMessenger.post("config/refreshProfiles", {
-      reason: "Model added",
-    });
+  async function onSubmit() {
+    if (!validateModelConfig()) {
+      return;
+    }
 
-    ideMessenger.post("config/openProfile", {
-      profileId: "local",
-    });
+    const apiKey = formMethods.watch("apiKey");
+    const hasValidApiKey = apiKey !== undefined && apiKey !== "";
 
-    void dispatch(
-      updateSelectedModelByRole({
-        selectedProfile,
-        role: "chat",
-        modelTitle: model.title,
-      }),
-    );
+    const reqInputFields: Record<string, any> = {};
+    for (let input of selectedProvider.collectInputFor ?? []) {
+      reqInputFields[input.key] = formMethods.watch(input.key);
+    }
 
-    onDone();
+    const apiBase = formMethods.watch("apiBase");
+    const contextLength = formMethods.watch("contextLength");
+    const maxTokens = formMethods.watch("maxTokens");
+
+    const model = {
+      ...selectedProvider.params,
+      ...selectedModel.params,
+      ...reqInputFields,
+      provider: selectedProvider.provider,
+      title: selectedModel.title,
+      ...(hasValidApiKey ? { apiKey } : {}),
+      roles: selectedRoles,
+      ...(apiBase ? { apiBase } : {}),
+      ...(contextLength ? { contextLength: Number(contextLength) } : {}),
+      ...(maxTokens ? { maxTokens: Number(maxTokens) } : {}),
+    };
+
+    setIsTestingConnection(true);
+    setConnectionTestResult(null);
+
+    try {
+      const result = await ideMessenger.request("config/testModelConnection", {
+        model,
+      });
+      
+      if (result.status === "success") {
+        const { success, error } = result.content;
+        if (!success) {
+          setConnectionTestResult({
+            success: false,
+            error,
+          });
+          return;
+        }
+
+        setConnectionTestResult({
+          success: true,
+        });
+      } else {
+        setConnectionTestResult({
+          success: false,
+          error: result.error,
+        });
+        return;
+      }
+
+      ideMessenger.post("config/addModel", { model });
+
+      ideMessenger.post("config/refreshProfiles", {
+        reason: "Model added",
+      });
+
+      void dispatch(
+        updateSelectedModelByRole({
+          selectedProfile,
+          role: "chat",
+          modelTitle: model.title,
+        }),
+      );
+
+      setIsModelAdded(true);
+      
+      setTimeout(() => {
+        onDone();
+      }, 1500);
+    } catch (error) {
+      setConnectionTestResult({
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+    } finally {
+      setIsTestingConnection(false);
+    }
   }
 
   function onClickDownloadProvider() {
@@ -143,11 +316,11 @@ export function AddModelForm({
     <FormProvider {...formMethods}>
       <form onSubmit={formMethods.handleSubmit(onSubmit)}>
         <div className="mx-auto max-w-md p-6">
-          <h1 className="mb-0 text-center text-2xl">Add Chat model</h1>
+          <h1 className="mb-0 text-center text-2xl">{t("addModel.title")}</h1>
 
           <div className="my-8 flex flex-col gap-6">
             <div>
-              <label className="block text-sm font-medium">Provider</label>
+              <label className="block text-sm font-medium">{t("addModel.provider")}</label>
               <ModelSelectionListbox
                 selectedProvider={selectedProvider}
                 setSelectedProvider={(val: DisplayInfo) => {
@@ -160,26 +333,15 @@ export function AddModelForm({
                 }}
                 topOptions={popularProviders}
                 otherOptions={otherProviders}
-                searchPlaceholder="Search providers..."
+                searchPlaceholder={t("addModel.searchProviders")}
               />
-              <span className="text-description-muted mt-1 block text-xs">
-                Don't see your provider?{" "}
-                <a
-                  className="cursor-pointer text-inherit underline hover:text-inherit"
-                  onClick={() =>
-                    ideMessenger.post("openUrl", MODEL_PROVIDERS_URL)
-                  }
-                >
-                  Click here
-                </a>{" "}
-                to view the full list
-              </span>
+
             </div>
 
             {selectedProvider.downloadUrl && (
               <div>
                 <label className="mb-1 block text-sm font-medium">
-                  Install provider
+                  {t("addModel.installProvider")}
                 </label>
                 <StyledActionButton onClick={onClickDownloadProvider}>
                   <p className="text-sm underline">
@@ -191,7 +353,7 @@ export function AddModelForm({
             )}
 
             <div>
-              <label className="block text-sm font-medium">Model</label>
+              <label className="block text-sm font-medium">{t("addModel.model")}</label>
               <ModelSelectionListbox
                 selectedProvider={selectedModel}
                 setSelectedProvider={(val: DisplayInfo) => {
@@ -219,10 +381,9 @@ export function AddModelForm({
             {selectedModel.params.model.startsWith("codestral") && (
               <div className="my-2">
                 <Alert>
-                  <p className="m-0 text-sm font-bold">Codestral API key</p>
+                  <p className="m-0 text-sm font-bold">{t("addModel.codestralApiKey")}</p>
                   <p className="m-0 mt-1">
-                    Note that codestral requires a different API key from other
-                    Mistral models
+                    {t("addModel.codestralNote")}
                   </p>
                 </Alert>
               </div>
@@ -232,32 +393,104 @@ export function AddModelForm({
               <div>
                 <>
                   <label className="mb-1 block text-sm font-medium">
-                    API key
+                    {t("addModel.apiKey")}
                   </label>
                   <Input
                     id="apiKey"
                     className="w-full"
                     type="password"
-                    placeholder={`Enter your ${selectedProvider.title} API key`}
+                    placeholder={`${t("addModel.enterApiKey")} ${selectedProvider.title} ${t("addModel.apiKeyFor")}`}
                     {...formMethods.register("apiKey")}
                   />
-                  <span className="text-description-muted mt-1 block text-xs">
-                    <a
-                      className="cursor-pointer text-inherit underline hover:text-inherit hover:brightness-125"
-                      onClick={() => {
-                        if (selectedProviderApiKeyUrl) {
-                          ideMessenger.post(
-                            "openUrl",
-                            selectedProviderApiKeyUrl,
-                          );
-                        }
-                      }}
-                    >
-                      Click here
-                    </a>{" "}
-                    to create a {selectedProvider.title} API key
-                  </span>
+
                 </>
+              </div>
+            )}
+
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="flex w-full items-center justify-between rounded border border-gray-300 hover:bg-gray-50 hover:bg-opacity-5 px-4 py-2 text-sm font-medium text-gray-700"
+              >
+                <span>{t("addModel.advancedOptions")}</span>
+                <span className="text-xs text-gray-500">
+                  {showAdvanced ? t("addModel.hide") : t("addModel.show")}
+                </span>
+              </button>
+            </div>
+
+            {showAdvanced && (
+              <div 
+                className="mt-4 space-y-4 rounded border border-gray-200 p-4"
+                style={{
+                  backgroundColor: 'var(--vscode-sideBar-background, var(--vscode-editor-background, #1e1e1e))',
+                  borderColor: 'var(--vscode-panel-border, #3c3c3c)'
+                }}
+              >
+                <div>
+                  <label className="mb-2 block text-sm font-medium">
+                    {t("addModel.modelRoles")}
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {["chat", "edit", "apply", "autocomplete", "embed", "rerank", "summarize", "subagent"].map((role) => (
+                      <label key={role} className="flex items-center space-x-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedRoles.includes(role as ModelRole)}
+                          onChange={() => toggleRole(role as ModelRole)}
+                          className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                        />
+                        <span className="text-sm capitalize">{t(`addModel.role${role.charAt(0).toUpperCase() + role.slice(1)}`)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium">
+                    {t("addModel.additionalConfiguration")}
+                  </label>
+                  <div className="space-y-2">
+                    <div>
+                      <label className="mb-1 block text-sm">
+                        {t("addModel.apiBaseOptional")}
+                      </label>
+                      <Input
+                        id="apiBase"
+                        className="w-full"
+                        placeholder="e.g. http://localhost:8080"
+                        {...formMethods.register("apiBase")}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-sm">
+                        {t("addModel.contextLengthOptional")}
+                      </label>
+                      <Input
+                        id="contextLength"
+                        type="number"
+                        className="w-full"
+                        placeholder="e.g. 8192"
+                        {...formMethods.register("contextLength")}
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-sm">
+                        {t("addModel.maxTokensOptional")}
+                      </label>
+                      <Input
+                        id="maxTokens"
+                        type="number"
+                        className="w-full"
+                        placeholder="e.g. 4096"
+                        {...formMethods.register("maxTokens")}
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -290,12 +523,71 @@ export function AddModelForm({
           </div>
 
           <div className="mt-4 w-full">
-            <Button type="submit" className="w-full" disabled={isDisabled()}>
-              Connect
+            {validationErrors.length > 0 && (
+              <Alert type="error" className="mb-4">
+                <div className="flex items-start gap-2">
+                  <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" />
+                  <div>
+                    <p className="font-bold">{t("addModel.validationErrors")}:</p>
+                    <ul className="mt-1 list-disc list-inside">
+                      {validationErrors.map((error, index) => (
+                        <li key={index}>{error}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </Alert>
+            )}
+
+            {connectionTestResult && (
+              <Alert
+                type={connectionTestResult.success ? "success" : "error"}
+                className="mb-4"
+              >
+                <div className="flex items-start gap-2">
+                  {connectionTestResult.success ? (
+                    <CheckCircleIcon className="h-5 w-5 flex-shrink-0" />
+                  ) : (
+                    <XCircleIcon className="h-5 w-5 flex-shrink-0" />
+                  )}
+                  <div className="flex-1">
+                    <p className="font-bold">
+                      {connectionTestResult.success
+                        ? t("addModel.connectionSuccessful")
+                        : t("addModel.connectionFailed")}
+                    </p>
+                    {connectionTestResult.error && (
+                      <p className="mt-1 text-sm break-all max-h-32 overflow-y-auto">
+                        {connectionTestResult.error.length > 200
+                          ? `${connectionTestResult.error.substring(0, 200)}...`
+                          : connectionTestResult.error}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </Alert>
+            )}
+
+            <Button 
+              type="submit" 
+              className="w-full" 
+              disabled={isDisabled() || isTestingConnection}
+            >
+              {isTestingConnection ? (
+                <span className="flex items-center gap-2">
+                  <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  {t("addModel.connecting")}
+                </span>
+              ) : (
+                t("addModel.connect")
+              )}
             </Button>
 
-            <span className="text-description-muted block w-full text-center text-xs">
-              This will update your{" "}
+            {/* <span className="text-description-muted block w-full text-center text-xs">
+              {t("addModel.thisWillUpdate")}{" "}
               <span
                 className="cursor-pointer underline hover:brightness-125"
                 onClick={() =>
@@ -304,9 +596,9 @@ export function AddModelForm({
                   })
                 }
               >
-                config file
+                {t("addModel.configFile")}
               </span>
-            </span>
+            </span> */}
           </div>
         </div>
       </form>

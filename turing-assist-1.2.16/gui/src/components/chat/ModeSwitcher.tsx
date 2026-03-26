@@ -1,6 +1,6 @@
 import React, { useContext } from "react";
 import styled from "styled-components";
-import { vscBackground, vscForeground, lightGray } from "..";
+import { lightGray, vscForeground } from "..";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 
 export type ModeType = "default" | "claude" | "opencode";
@@ -14,8 +14,8 @@ interface ModeSwitcherProps {
 
 const MODES: Array<{ id: ModeType; label: string }> = [
   { id: "default", label: "默认" },
-  { id: "opencode", label: "OpenCode CLI" },
-  { id: "claude", label: "Claude CLI" },
+  { id: "opencode", label: "OpenCode" },
+  { id: "claude", label: "ClaudeCode" },
 ];
 
 const SwitcherContainer = styled.div<{ disabled: boolean }>`

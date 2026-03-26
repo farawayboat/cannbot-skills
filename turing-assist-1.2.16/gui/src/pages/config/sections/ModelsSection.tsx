@@ -1,6 +1,7 @@
 import { ModelRole } from "@continuedev/config-yaml";
 import { ModelDescription } from "core";
 import { useContext, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Shortcut from "../../../components/gui/Shortcut";
 import { useEditModel } from "../../../components/mainInput/Lump/useEditBlock";
 import { Card, Divider, Toggle } from "../../../components/ui";
@@ -15,6 +16,7 @@ import { ConfigHeader } from "../components/ConfigHeader";
 import { ModelRoleRow } from "../components/ModelRoleRow";
 
 export function ModelsSection() {
+  const { t } = useTranslation();
   const { selectedProfile } = useAuth();
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
@@ -65,60 +67,34 @@ export function ModelsSection() {
   return (
     <div className="space-y-4">
       <ConfigHeader
-        title="Models"
+        title={t("config.models")}
         onAddClick={handleAddModel}
-        addButtonTooltip="Add model"
+        addButtonTooltip={t("model.addModel")}
       />
 
       <Card>
         <ModelRoleRow
           role="chat"
-          displayName="Chat"
+          displayName={t("model.chat")}
           shortcut={
             <span className="text-2xs text-description-muted">
               (<Shortcut>{`cmd ${jetbrains ? "J" : "L"}`}</Shortcut>)
             </span>
           }
-          description={
-            <span>
-              Used in Chat, Plan, Agent mode (
-              <a
-                href="https://docs.continue.dev/features/chat/quick-start"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-inherit underline hover:brightness-125"
-              >
-                Learn more
-              </a>
-              )
-            </span>
-          }
+          description={t("model.usedInModes")}
           models={config.modelsByRole.chat}
           selectedModel={config.selectedModelByRole.chat ?? undefined}
           onSelect={(model) => handleRoleUpdate("chat", model)}
           onConfigure={handleConfigureModel}
-          setupURL="https://docs.continue.dev/chat/model-setup"
+          setupURL={t("model.setupUrl")}
         />
 
         <Divider />
 
         <ModelRoleRow
           role="autocomplete"
-          displayName="Autocomplete"
-          description={
-            <span>
-              Used in inline code completions as you type (
-              <a
-                href="https://docs.continue.dev/features/autocomplete/quick-start"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-inherit underline hover:brightness-125"
-              >
-                Learn more
-              </a>
-              )
-            </span>
-          }
+          displayName={t("settings.autocomplete")}
+          description="Used in inline code completions as you type"
           models={config.modelsByRole.autocomplete}
           selectedModel={config.selectedModelByRole.autocomplete ?? undefined}
           onSelect={(model) => handleRoleUpdate("autocomplete", model)}
@@ -132,26 +108,13 @@ export function ModelsSection() {
             <Divider />
             <ModelRoleRow
               role="edit"
-              displayName="Edit"
+              displayName={t("common.edit")}
               shortcut={
                 <span className="text-2xs text-description-muted">
                   (<Shortcut>cmd I</Shortcut>)
                 </span>
               }
-              description={
-                <span>
-                  Used to transform a selected section of code (
-                  <a
-                    href="https://docs.continue.dev/features/edit/quick-start"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-inherit underline hover:brightness-125"
-                  >
-                    Learn more
-                  </a>
-                  )
-                </span>
-              }
+              description="Used to transform a selected section of code"
               models={config.modelsByRole.edit}
               selectedModel={config.selectedModelByRole.edit ?? undefined}
               onSelect={(model) => handleRoleUpdate("edit", model)}

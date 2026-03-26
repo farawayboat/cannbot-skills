@@ -43,6 +43,10 @@ export interface PromptToolbarProps {
     onSelectModel: (model: OpenCodeModelRef | null) => void;
     /** 最近使用的模型列表 */
     recentModels?: OpenCodeModelRef[];
+    /** 是否正在加载 providers */
+    isLoadingProviders?: boolean;
+    /** 刷新 providers 的回调 */
+    onRefreshProviders?: () => void;
 
     // ========== Variant 选择器 ==========
     /** 当前选中的变体 */
@@ -90,13 +94,15 @@ export const PromptToolbar: React.FC<PromptToolbarProps> = ({
     effectiveModel,
     onSelectModel,
     recentModels,
+    isLoadingProviders,
+    onRefreshProviders,
     selectedVariant,
     onSelectVariant,
     disabled,
 }) => {
     // 计算当前有效模型的变体列表
     const variants = useMemo(() => {
-        if (!effectiveModel || !providers) return [];
+        if (!effectiveModel || !providers?.providers) return [];
         return getModelVariants(effectiveModel.providerID, effectiveModel.modelID, providers.providers);
     }, [effectiveModel, providers]);
 
@@ -128,6 +134,8 @@ export const PromptToolbar: React.FC<PromptToolbarProps> = ({
                 onSelectModel={onSelectModel}
                 recentModels={recentModels}
                 disabled={disabled}
+                isLoadingProviders={isLoadingProviders}
+                onRefreshProviders={onRefreshProviders}
             />
 
             {/* 变体分隔符 */}

@@ -6,6 +6,7 @@ import {
   TableCellsIcon,
 } from "@heroicons/react/24/outline";
 import { useContext, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import Shortcut from "../../../components/gui/Shortcut";
 import { Card } from "../../../components/ui";
@@ -147,6 +148,7 @@ const jetbrainsShortcuts: Omit<KeyboardShortcutProps, "isEven">[] = [
 ];
 
 export function HelpSection() {
+  const { t } = useTranslation();
   const ideMessenger = useContext(IdeMessengerContext);
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -172,7 +174,7 @@ export function HelpSection() {
 
   return (
     <div className="flex flex-col">
-      <ConfigHeader title="Help Center" />
+      <ConfigHeader title={t("help.title")} />
       <div className="space-y-6">
         {/* Resources */}
         <div>
@@ -276,7 +278,7 @@ export function HelpSection() {
 
         {/* Keyboard Shortcuts */}
         <div>
-          <h3 className="mb-3 text-base font-medium">Keyboard Shortcuts</h3>
+          <h3 className="mb-3 text-base font-medium">{t("help.keyboardShortcuts")}</h3>
           <Card className="!p-0">
             <div className="overflow-hidden rounded-md border border-gray-600">
               {shortcuts.map((shortcut, i) => {

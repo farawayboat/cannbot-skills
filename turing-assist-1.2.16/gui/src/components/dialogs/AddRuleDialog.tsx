@@ -1,10 +1,12 @@
 import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { Input, SecondaryButton } from "..";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 
 function AddRuleDialog({ mode }: { mode: "workspace" | "global" }) {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const [name, setName] = useState("new-rule");
@@ -31,7 +33,7 @@ function AddRuleDialog({ mode }: { mode: "workspace" | "global" }) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Rule name is required");
+      setError(t("rules.ruleNameRequired"));
       return;
     }
     setError(undefined);
@@ -50,26 +52,26 @@ function AddRuleDialog({ mode }: { mode: "workspace" | "global" }) {
       closeDialog();
     } catch (err) {
       setIsSubmitting(false);
-      setError("Failed to create rule file");
+      setError(t("dialogs.failedToCreateRuleFile"));
     }
   };
 
-  const title = mode === "global" ? "Add global rule" : "Add workspace rule";
+  const title = mode === "global" ? t("rules.addGlobalRule") : t("rules.addWorkspaceRule");
 
   return (
     <div className="px-2 pt-4 sm:px-4">
       <div>
         <h1 className="mb-0">{title}</h1>
         <p className="m-0 mt-2 p-0 text-stone-500">
-          Choose a name for the new rule file.
+          {t("rules.chooseNameForNewRule")}
         </p>
         <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2">
           <label className="flex w-full flex-col gap-1">
-            <span>Rule name</span>
+            <span>{t("rules.ruleName")}</span>
             <Input
               ref={inputRef}
               type="text"
-              placeholder="ex: api-guidelines"
+              placeholder={t("rules.placeholder")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -81,14 +83,14 @@ function AddRuleDialog({ mode }: { mode: "workspace" | "global" }) {
               disabled={isSubmitting}
               type="submit"
             >
-              Create
+              {t("common.create")}
             </SecondaryButton>
             <SecondaryButton
               type="button"
               className="min-w-16"
               onClick={closeDialog}
             >
-              Cancel
+              {t("common.cancel")}
             </SecondaryButton>
           </div>
         </form>

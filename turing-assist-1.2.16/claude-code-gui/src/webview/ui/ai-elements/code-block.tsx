@@ -25,9 +25,9 @@ import type { BundledLanguage, BundledTheme, HighlighterGeneric, ThemedToken } f
 import { createHighlighter } from "shiki"
 
 // Shiki uses bitflags for font styles: 1=italic, 2=bold, 4=underline
-// eslint-disable-next-line no-bitwise -- shiki bitflag check
+ 
 const isItalic = (fontStyle: number | undefined) => fontStyle && fontStyle & 1
-// eslint-disable-next-line no-bitwise -- shiki bitflag check
+ 
 // oxlint-disable-next-line eslint(no-bitwise)
 const isBold = (fontStyle: number | undefined) => fontStyle && fontStyle & 2
 const isUnderline = (fontStyle: number | undefined) =>
@@ -53,24 +53,62 @@ const addKeysToTokens = (lines: ThemedToken[][]): KeyedLine[] =>
 		})),
 	}))
 
-// Token rendering component
-const TokenSpan = ({ token }: { token: ThemedToken }) => (
-	<span
-		className="dark:!bg-[var(--shiki-dark-bg)] dark:!text-[var(--shiki-dark)]"
-		style={
-			{
-				backgroundColor: token.bgColor,
-				color: token.color,
-				fontStyle: isItalic(token.fontStyle) ? "italic" : undefined,
-				fontWeight: isBold(token.fontStyle) ? "bold" : undefined,
-				textDecoration: isUnderline(token.fontStyle) ? "underline" : undefined,
-				...token.htmlStyle,
-			} as CSSProperties
+/**
+ * Helper to get color from themed token (supports dual-theme tokens)
+ * For dual-theme mode, we set CSS variables for dark mode on the token itself
+ */
+const getTokenColors = (
+	color: string | { light: string; dark: string } | undefined,
+	bgColor: string | { light: string; dark: string } | undefined,
+): { color?: string; bgColor?: string; darkColor?: string; darkBgColor?: string } => {
+	const result: { color?: string; bgColor?: string; darkColor?: string; darkBgColor?: string } = {};
+
+	if (color) {
+		if (typeof color === "string") {
+			result.color = color;
+		} else {
+			result.color = color.light;
+			result.darkColor = color.dark;
 		}
-	>
-		{token.content}
-	</span>
-)
+	}
+
+	if (bgColor) {
+		if (typeof bgColor === "string") {
+			result.bgColor = bgColor;
+		} else {
+			result.bgColor = bgColor.light;
+			result.darkBgColor = bgColor.dark;
+		}
+	}
+
+	return result;
+};
+
+// Token rendering component - uses CSS variables for theme switching
+const TokenSpan = ({ token }: { token: ThemedToken }) => {
+	const colors = getTokenColors(token.color, token.bgColor);
+
+	return (
+		<span
+			className="shiki-token"
+			style={
+				{
+					backgroundColor: colors.bgColor,
+					color: colors.color,
+					fontStyle: isItalic(token.fontStyle) ? "italic" : undefined,
+					fontWeight: isBold(token.fontStyle) ? "bold" : undefined,
+					textDecoration: isUnderline(token.fontStyle) ? "underline" : undefined,
+					// CSS variables for dark mode
+					"--shiki-dark": colors.darkColor,
+					"--shiki-dark-bg": colors.darkBgColor,
+					...token.htmlStyle,
+				} as CSSProperties
+			}
+		>
+			{token.content}
+		</span>
+	);
+}
 
 // Line rendering component
 const LineSpan = ({
@@ -94,10 +132,13 @@ type CodeBlockProps = HTMLAttributes<HTMLDivElement> & {
 	showLineNumbers?: boolean
 }
 
+/** Color value that can be either a single color or dual-theme colors */
+type ThemedColor = string | { light: string; dark: string };
+
 interface TokenizedCode {
 	tokens: ThemedToken[][]
-	fg: string
-	bg: string
+	fg: ThemedColor
+	bg: ThemedColor
 }
 
 interface CodeBlockContextType {
@@ -239,6 +280,24 @@ const LINE_NUMBER_CLASSES = cn(
 	"before:select-none",
 )
 
+/**
+ * Helper to get light color from themed color (for pre element background/foreground)
+ */
+const getLightColor = (color: ThemedColor | undefined): string | undefined => {
+	if (!color) return undefined;
+	if (typeof color === "string") return color;
+	return color.light;
+};
+
+/**
+ * Helper to get dark color from themed color
+ */
+const getDarkColor = (color: ThemedColor | undefined): string | undefined => {
+	if (!color) return undefined;
+	if (typeof color === "string") return undefined;
+	return color.dark;
+};
+
 const CodeBlockBody = memo(
 	({
 		tokenized,
@@ -252,11 +311,15 @@ const CodeBlockBody = memo(
 		startLine?: number
 		className?: string
 	}) => {
+		// Get background and foreground colors with CSS variables for dark mode
 		const preStyle = useMemo(
 			() => ({
-				backgroundColor: tokenized.bg,
-				color: tokenized.fg,
-			}),
+				backgroundColor: getLightColor(tokenized.bg) || "transparent",
+				color: getLightColor(tokenized.fg) || "inherit",
+				// CSS variables for dark mode
+				"--shiki-dark-bg": getDarkColor(tokenized.bg),
+				"--shiki-dark": getDarkColor(tokenized.fg),
+			} as CSSProperties),
 			[tokenized.bg, tokenized.fg],
 		)
 
@@ -269,7 +332,7 @@ const CodeBlockBody = memo(
 		return (
 			<pre
 				className={cn(
-					"dark:!bg-[var(--shiki-dark-bg)] dark:!text-[var(--shiki-dark)] m-0 p-4 text-sm",
+					"m-0 p-4 text-sm shiki-code-block",
 					className,
 				)}
 				style={preStyle}

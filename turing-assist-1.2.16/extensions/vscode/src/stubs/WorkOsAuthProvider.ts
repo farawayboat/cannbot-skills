@@ -30,7 +30,7 @@ import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
 import { UriEventHandler } from "./uriHandler";
 
-const AUTH_NAME = "CANNBOT";
+const AUTH_NAME = "CANNBot";
 
 const controlPlaneEnv = getControlPlaneEnvSync(true ? "production" : "none");
 

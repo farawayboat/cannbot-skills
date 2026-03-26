@@ -1,10 +1,12 @@
 import { useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { saveCurrentSession } from "../../redux/thunks/session";
 import { useCompactConversation } from "../../util/compactConversation";
 import { ToolTip } from "../gui/Tooltip";
 
 const ContextStatus = () => {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const contextPercentage = useAppSelector(
     (state) => state.session.contextPercentage,
@@ -82,7 +84,7 @@ const ContextStatus = () => {
                       );
                     }}
                   >
-                    Start a new session
+                    {t("tabs.startNewSession")}
                   </span>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { MagnifyingGlassIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { defaultBorderRadius, vscBackground, vscForeground } from "..";
 
@@ -170,6 +171,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
   isLoading = false,
   onSelect,
 }: SkillPickerDialogProps) {
+  const { t } = useTranslation();
   const [search, setSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -258,7 +260,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
         onKeyDown={handleKeyDown}
       >
         <DialogHeader>
-          <DialogTitle>Select a Skill</DialogTitle>
+          <DialogTitle>{t("dialogs.skills.title")}</DialogTitle>
           <CloseButton onClick={() => onOpenChange(false)}>
             <XMarkIcon className="h-5 w-5" />
           </CloseButton>
@@ -274,7 +276,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search skills..."
+              placeholder={t("dialogs.skills.searchSkills")}
             />
           </div>
         </SearchContainer>
@@ -284,7 +286,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
             <LoadingState>Loading skills...</LoadingState>
           ) : filteredSkills.length === 0 ? (
             <EmptyState>
-              {search ? "No skills found" : "No skills available"}
+              {search ? t("skills.noSkillsFound") : "No skills available"}
             </EmptyState>
           ) : (
             filteredSkills.map((skill, idx) => (

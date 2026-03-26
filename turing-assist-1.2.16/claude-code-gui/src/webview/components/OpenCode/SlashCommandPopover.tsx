@@ -10,6 +10,7 @@
 import fuzzysort from "fuzzysort";
 import {
     BookOpen,
+    Cloud,
     Code,
     GitFork,
     LucideIcon,
@@ -80,6 +81,8 @@ interface SlashCommandPopoverProps {
     onSelect: (command: string) => void;
     /** 打开skills选择器回调 */
     onSkillsOpen?: () => void;
+    /** 打开connect对话框回调 */
+    onConnectOpen?: () => void;
     /** 关闭回调 */
     onClose: () => void;
 }
@@ -102,6 +105,7 @@ const COMMAND_ICONS: Record<string, LucideIcon> = {
     review: Code,
     feedback: MessageSquare,
     mcp: Wrench,
+    connect: Cloud,
 };
 
 /**
@@ -242,6 +246,7 @@ export const SlashCommandPopover = memo(
                 serverCommands = [],
                 onSelect,
                 onSkillsOpen,
+                onConnectOpen,
                 onClose,
             },
             ref
@@ -319,12 +324,16 @@ export const SlashCommandPopover = memo(
                         // skills 命令直接打开skills选择器
                         onClose();
                         onSkillsOpen?.();
+                    } else if (cmd.action === "connect") {
+                        // connect 命令打开 provider 连接对话框
+                        onClose();
+                        onConnectOpen?.();
                     } else {
                         // 其他命令（包括 fork）将命令文本插入到输入框
                         onSelect(`/${cmd.name}`);
                     }
                 },
-                [onSelect, onClose, onSkillsOpen]
+                [onSelect, onClose, onSkillsOpen, onConnectOpen]
             );
 
             // 键盘事件处理

@@ -28,12 +28,12 @@ describe("MessageInput", () => {
         it("should render textarea", () => {
             render(<MessageInput {...defaultProps} />);
             expect(
-                screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件"),
+                screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能"),
             ).toBeInTheDocument();
         });
 
-        it("should show 'Working' indicator when disabled", () => {
-            render(<MessageInput {...defaultProps} disabled={true} />);
+        it("should show 'Working' indicator when processing", () => {
+            render(<MessageInput {...defaultProps} isProcessing={true} />);
             expect(screen.getByText("正在执行")).toBeInTheDocument();
         });
 
@@ -59,21 +59,21 @@ describe("MessageInput", () => {
 
         it("should render MCP button", () => {
             render(<MessageInput {...defaultProps} />);
-            expect(screen.getByTitle("MCP Tools")).toBeInTheDocument();
+            expect(screen.getByTitle("工具")).toBeInTheDocument();
         });
     });
 
     describe("textarea input", () => {
         it("should update content when typing", () => {
             render(<MessageInput {...defaultProps} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             expect(textarea).toHaveValue("Hello");
         });
 
-        it("should not render textarea when disabled", () => {
-            render(<MessageInput {...defaultProps} disabled={true} />);
-            const textarea = screen.queryByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+        it("should not render textarea when processing", () => {
+            render(<MessageInput {...defaultProps} isProcessing={true} />);
+            const textarea = screen.queryByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textarea).not.toBeInTheDocument();
         });
     });
@@ -82,7 +82,7 @@ describe("MessageInput", () => {
         it("should call onSendMessage with trimmed content on Enter", () => {
             const onSendMessage = vi.fn();
             render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "  Hello  " } });
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
             expect(onSendMessage).toHaveBeenCalledWith("Hello", undefined);
@@ -91,7 +91,7 @@ describe("MessageInput", () => {
         it("should not submit on Shift+Enter", () => {
             const onSendMessage = vi.fn();
             render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter", shiftKey: true });
             expect(onSendMessage).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("MessageInput", () => {
         it("should not submit empty content", () => {
             const onSendMessage = vi.fn();
             render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
             expect(onSendMessage).not.toHaveBeenCalled();
         });
@@ -116,7 +116,7 @@ describe("MessageInput", () => {
 
         it("should clear content after submission", () => {
             render(<MessageInput {...defaultProps} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
             expect(textarea).toHaveValue("");
@@ -261,7 +261,7 @@ describe("MessageInput", () => {
         it("should call onMcpAction when MCP button clicked", () => {
             const onMcpAction = vi.fn();
             render(<MessageInput {...defaultProps} onMcpAction={onMcpAction} />);
-            fireEvent.click(screen.getByTitle("MCP Tools"));
+            fireEvent.click(screen.getByTitle("工具"));
             expect(onMcpAction).toHaveBeenCalledTimes(1);
         });
     });
@@ -273,15 +273,15 @@ describe("MessageInput", () => {
             expect(sendButton).toBeDisabled();
         });
 
-        it("should show Stop button when disabled (processing)", () => {
-            render(<MessageInput {...defaultProps} disabled={true} />);
+        it("should show Stop button when processing", () => {
+            render(<MessageInput {...defaultProps} isProcessing={true} />);
             expect(screen.getByRole("button", { name: /stop/i })).toBeInTheDocument();
         });
 
         it("should call onSendMessage when clicked with content", () => {
             const onSendMessage = vi.fn();
             render(<MessageInput {...defaultProps} onSendMessage={onSendMessage} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             const sendButton = screen.getByRole("button", { name: /send/i });
             fireEvent.click(sendButton);
@@ -302,14 +302,14 @@ describe("MessageInput", () => {
     describe("draft persistence", () => {
         it("should save draft to localStorage when typing", () => {
             render(<MessageInput {...defaultProps} sessionId="test-session" />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             expect(localStorage.getItem("claude-code-gui-draft-test-session")).toBe("Hello");
         });
 
         it("should use global key when no sessionId provided", () => {
             render(<MessageInput {...defaultProps} sessionId={null} />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Hello" } });
             expect(localStorage.getItem("claude-code-gui-draft-global")).toBe("Hello");
         });
@@ -317,7 +317,7 @@ describe("MessageInput", () => {
         it("should restore draft from localStorage on mount", () => {
             localStorage.setItem("claude-code-gui-draft-test-session", "Restored draft");
             render(<MessageInput {...defaultProps} sessionId="test-session" />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textarea).toHaveValue("Restored draft");
         });
 
@@ -325,10 +325,10 @@ describe("MessageInput", () => {
             localStorage.setItem("claude-code-gui-draft-session1", "Draft 1");
             localStorage.setItem("claude-code-gui-draft-session2", "Draft 2");
             render(<MessageInput {...defaultProps} sessionId="session1" />);
-            let textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            let textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textareas[0]).toHaveValue("Draft 1");
             render(<MessageInput {...defaultProps} sessionId="session2" />);
-            textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textareas[1]).toHaveValue("Draft 2");
         });
 
@@ -342,7 +342,7 @@ describe("MessageInput", () => {
                     onSendMessage={onSendMessage}
                 />,
             );
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "New message" } });
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
             expect(localStorage.getItem("claude-code-gui-draft-test-session")).toBe(null);
@@ -351,7 +351,7 @@ describe("MessageInput", () => {
         it("should remove localStorage entry when content is cleared", () => {
             localStorage.setItem("claude-code-gui-draft-test-session", "Content to remove");
             render(<MessageInput {...defaultProps} sessionId="test-session" />);
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "" } });
             expect(localStorage.getItem("claude-code-gui-draft-test-session")).toBe(null);
         });
@@ -360,10 +360,10 @@ describe("MessageInput", () => {
             localStorage.setItem("claude-code-gui-draft-global", "Global draft");
             localStorage.setItem("claude-code-gui-draft-specific", "Specific draft");
             render(<MessageInput {...defaultProps} sessionId={null} />);
-            let textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            let textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textareas[0]).toHaveValue("Global draft");
             render(<MessageInput {...defaultProps} sessionId="specific" />);
-            textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            textareas = screen.getAllByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             expect(textareas[1]).toHaveValue("Specific draft");
         });
     });
@@ -398,7 +398,7 @@ describe("MessageInput", () => {
                     onSendMessage={onSendMessage}
                 />,
             );
-            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件");
+            const textarea = screen.getByPlaceholderText("有什么可以帮助你的？输入@选择项目文件，输入/选择技能");
             fireEvent.change(textarea, { target: { value: "Message with attachments" } });
             fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
             expect(localStorage.getItem("claude-code-gui-attachments-test-session")).toBe(null);

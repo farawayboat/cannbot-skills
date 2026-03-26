@@ -2,16 +2,18 @@ import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { IndexingStatus, SiteIndexingConfig } from "core";
 import { usePostHog } from "posthog-js/react";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import { Input, SecondaryButton } from "..";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
+import DocsIndexingPeeks from "../../pages/config/sections/docs/DocsIndexingPeeks";
 import { useAppSelector } from "../../redux/hooks";
 import { updateIndexingStatus } from "../../redux/slices/indexingSlice";
 import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 import { ToolTip } from "../gui/Tooltip";
-import DocsIndexingPeeks from "../../pages/config/sections/docs/DocsIndexingPeeks";
 
 function AddDocsDialog() {
+  const { t } = useTranslation();
   const posthog = usePostHog();
   const dispatch = useDispatch();
 
@@ -82,21 +84,21 @@ function AddDocsDialog() {
   return (
     <div className="px-2 pt-4 sm:px-4">
       <div className="">
-        <h1 className="mb-0 hidden sm:block">Add documentation</h1>
-        <h1 className="sm:hidden">Add docs</h1>
+        <h1 className="mb-0 hidden sm:block">{t("dialogs.addDocsTitle")}</h1>
+        <h1 className="sm:hidden">{t("dialogs.addDocs")}</h1>
         <p className="m-0 mt-2 p-0 text-stone-500">
-          Common documentation sites are cached for faster loading
+          {t("dialogs.addDocsDescription")}
         </p>
         <div className="mt-3">
           <form onSubmit={onSubmit} className="flex flex-col gap-1">
             <div className="flex flex-col gap-2">
               <label className="flex w-full flex-col gap-1">
                 <div className="flex flex-row items-center gap-1">
-                  <span>Title</span>
+                  <span>{t("common.title")}</span>
                   <div>
                     <ToolTip
                       place="top"
-                      content="The title that will be displayed to users in the `@docs` submenu"
+                      content={`${t("dialogs.titleThatWillBeDisplayed")} ${t("dialogs.inSubmenu")}`}
                     >
                       <InformationCircleIcon className="text-lightgray h-3.5 w-3.5 select-none" />
                     </ToolTip>
@@ -105,7 +107,7 @@ function AddDocsDialog() {
 
                 <Input
                   type="text"
-                  placeholder="Title"
+                  placeholder={t("common.title")}
                   value={title}
                   ref={titleRef}
                   onChange={(e) => setTitle(e.target.value)}
@@ -143,7 +145,7 @@ function AddDocsDialog() {
                 disabled={!isFormValid}
                 type="submit"
               >
-                Add
+                {t("common.add")}
               </SecondaryButton>
             </div>
           </form>

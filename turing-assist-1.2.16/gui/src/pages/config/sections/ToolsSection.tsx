@@ -14,6 +14,8 @@ import {
 import { MCPConnectionStatus, MCPServerStatus } from "core";
 import { BUILT_IN_GROUP_NAME } from "core/tools/builtIn";
 import { useContext, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import AddMcpServerDialog from "../../../components/dialogs/AddMcpServerDialog";
 import Alert from "../../../components/gui/Alert";
 import { ToolTip } from "../../../components/gui/Tooltip";
 import { useEditBlock } from "../../../components/mainInput/Lump/useEditBlock";
@@ -31,6 +33,7 @@ import { IdeMessengerContext } from "../../../context/IdeMessenger";
 import { useAppDispatch, useAppSelector } from "../../../redux/hooks";
 import { updateConfig } from "../../../redux/slices/configSlice";
 import { selectCurrentOrg } from "../../../redux/slices/profilesSlice";
+import { setDialogMessage, setShowDialog } from "../../../redux/slices/uiSlice";
 import { ConfigHeader } from "../components/ConfigHeader";
 import { ToolPoliciesGroup } from "../components/ToolPoliciesGroup";
 
@@ -42,12 +45,12 @@ interface MCPServerStatusProps {
 }
 
 const ServerStatusTooltip: Record<MCPConnectionStatus, string> = {
-  connected: "Active",
-  connecting: "Connecting",
-  "not-connected": "Inactive",
-  disabled: "Off",
-  authenticating: "Authenticating",
-  error: "Error",
+  connected: "tools.status.active",
+  connecting: "tools.status.connecting",
+  "not-connected": "tools.status.inactive",
+  disabled: "tools.status.off",
+  authenticating: "tools.status.authenticating",
+  error: "tools.status.error",
 };
 
 const ServerStatusColor: Record<MCPConnectionStatus, string> = {
@@ -65,6 +68,7 @@ function MCPServerPreview({
   allToolsOff,
   duplicateDetection,
 }: MCPServerStatusProps) {
+  const { t } = useTranslation();
   const [expandedSections, setExpandedSections] = useState<{
     [key: string]: boolean;
   }>({});
@@ -220,7 +224,7 @@ function MCPServerPreview({
           <div className="flex-1">
             <div className="flex items-center gap-3">
               <h3 className="my-0 text-sm font-medium">{server.name}</h3>
-              <ToolTip content={ServerStatusTooltip[server.status] ?? "Error"}>
+              <ToolTip content={t(ServerStatusTooltip[server.status] ?? "tools.status.error")}>
                 <div
                   className={`h-2 w-2 flex-shrink-0 rounded-full ${ServerStatusColor[server.status] ?? "bg-error"}`}
                 />
@@ -236,10 +240,10 @@ function MCPServerPreview({
               <ToolTip
                 content={
                   server.status === "error"
-                    ? "Authenticate"
+                    ? t("tools.authenticate")
                     : server.status === "authenticating"
-                      ? "Authenticating..."
-                      : "Remove authentication"
+                      ? t("tools.status.authenticating")
+                      : t("tools.removeAuth")
                 }
               >
                 <Button
@@ -408,6 +412,7 @@ function MCPServerPreview({
 }
 
 export function ToolsSection() {
+  const { t } = useTranslation();
   const availableTools = useAppSelector((state) => state.config.config.tools);
 
   const currentOrg = useAppSelector(selectCurrentOrg);
@@ -417,6 +422,7 @@ export function ToolsSection() {
   );
   const { selectedProfile } = useAuth();
   const ideMessenger = useContext(IdeMessengerContext);
+  const dispatch = useAppDispatch();
   const disableMcp = currentOrg?.policy?.allowMcpServers === false;
   const isLocal = selectedProfile?.profileType === "local";
 
@@ -457,9 +463,8 @@ export function ToolsSection() {
 
   const handleAddMcpServer = () => {
     if (isLocal) {
-      void ideMessenger.request("config/addLocalWorkspaceBlock", {
-        blockType: "mcpServers",
-      });
+      dispatch(setShowDialog(true));
+      dispatch(setDialogMessage(<AddMcpServerDialog />));
     } else {
       void ideMessenger.request("controlPlane/openUrl", {
         path: "?type=mcpServers",
@@ -482,8 +487,8 @@ export function ToolsSection() {
   return (
     <>
       <ConfigHeader
-        title="Tools"
-        subtext="Manage MCP servers and tool policies"
+        title={t("tools.title")}
+        subtext={t("tools.subtitle")}
         className="mb-2"
       />
       {!!availableToolsMessage && (
@@ -503,15 +508,15 @@ export function ToolsSection() {
         />
         <ConfigHeader
           className="pr-2"
-          title="MCP Servers"
+          title={t("tools.mcpServers")}
           variant="sm"
           onAddClick={handleAddMcpServer}
-          addButtonTooltip="Add MCP server"
+          addButtonTooltip={t("tools.addServer")}
           showAddButton={!disableMcp}
         />
         {disableMcp ? (
           <Card>
-            <EmptyState message="MCP servers are disabled in your organization" />
+            <EmptyState message={t("tools.serversDisabled")} />
           </Card>
         ) : (
           <>

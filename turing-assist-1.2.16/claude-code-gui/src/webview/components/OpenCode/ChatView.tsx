@@ -10,8 +10,9 @@
 import { AlertCircle, Code, Loader2, X } from "lucide-react";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart } from "../../../shared/types/session";
+import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart, SessionMode } from "../../../shared/types/session";
 import { useSessionRevert } from "../../hooks/useSessionRevert";
+import { computeContextUsage } from "../../lib/session-metrics";
 import { useSessionDiff } from "../../hooks/useSessionDiff";
 import { useTheme } from "../../hooks/useTheme";
 import { useOpenCodeMCPStore } from "../../stores/opencodeMcpStore";
@@ -33,6 +34,7 @@ import { PromptInput } from "./PromptInput";
 import { PromptToolbar } from "./PromptToolbar";
 import { ReviewPanel } from "./Review";
 import { SessionTaskList } from "./SessionTaskList";
+import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { SkillPickerDialog } from "./SkillPickerDialog";
 import { StatusBar } from "./StatusBar";
 // ============================================================================
@@ -61,6 +63,7 @@ const BUILT_IN_SLASH_COMMANDS = new Set([
     "help",
     "init",
     "review",
+    "connect",
 ])
 
 /**
@@ -145,15 +148,19 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         currentSessionId,
         sessions,
         messagesMap,
-        connectionStatus,
+        messagesPagination,
     } = useOpenCodeStore(
         useShallow((state) => ({
             currentSessionId: state.currentSessionId,
             sessions: state.sessions,
             messagesMap: state.messages,
-            connectionStatus: state.connectionStatus,
+            messagesPagination: state.messagesPagination,
         }))
     );
+
+    // 连接状态单独订阅，确保状态变化时能正确触发重新渲染
+    // 注意：不能放在 useShallow 中，否则可能导致状态更新后组件不重新渲染
+    const connectionStatus = useOpenCodeStore((state) => state.connectionStatus);
 
     // UI 相关状态
     const {
@@ -183,6 +190,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         hasRequestedSession,
         hasRequestedConnectAndCreateSession,
         isCreatingNewChat,
+        sessionsLimit,
+        hasMoreSessions,
+        isLoadingMoreSessions,
     } = useOpenCodeStore(
         useShallow((state) => ({
             pendingQuestions: state.pendingQuestions,
@@ -190,6 +200,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             hasRequestedSession: state.hasRequestedSession,
             hasRequestedConnectAndCreateSession: state.hasRequestedConnectAndCreateSession,
             isCreatingNewChat: state.isCreatingNewChat,
+            sessionsLimit: state.sessionsLimit,
+            hasMoreSessions: state.hasMoreSessions,
+            isLoadingMoreSessions: state.isLoadingMoreSessions,
         }))
     );
 
@@ -199,6 +212,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
 
     // 会话管理状态
     const isSwitching = useSessionManagerStore((state) => state.isSwitching);
+    const activeMode = useSessionManagerStore((state) => state.activeMode);
 
     // Actions - 从 store 获取（actions 不会触发重新渲染）
     const setCurrentSessionId = useOpenCodeStore((state) => state.setCurrentSessionId);
@@ -211,6 +225,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const deleteMessage = useOpenCodeStore((state) => state.deleteMessage);
     const setSessionMessages = useOpenCodeStore((state) => state.setSessionMessages);
     const clearSessionMessages = useOpenCodeStore((state) => state.clearSessionMessages);
+    const addSkipAutoLoad = useOpenCodeStore((state) => state.addSkipAutoLoad);
     const setConnectionStatus = useOpenCodeStore((state) => state.setConnectionStatus);
     const setProviders = useOpenCodeStore((state) => state.setProviders);
     const setPendingSession = useOpenCodeStore((state) => state.setPendingSession);
@@ -234,6 +249,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const addRecentModel = useOpenCodeStore((state) => state.addRecentModel);
     const setHasRequestedSession = useOpenCodeStore((state) => state.setHasRequestedSession);
     const setHasRequestedConnectAndCreateSession = useOpenCodeStore((state) => state.setHasRequestedConnectAndCreateSession);
+    // 分页相关 actions
+    const setIsLoadingMoreSessions = useOpenCodeStore((state) => state.setIsLoadingMoreSessions);
+    const setMessagesPagination = useOpenCodeStore((state) => state.setMessagesPagination);
+    const prependMessages = useOpenCodeStore((state) => state.prependMessages);
+
+    // Providers loading 状态
+    const isLoadingProviders = useOpenCodeStore((state) => state.isLoadingProviders);
+    const setIsLoadingProviders = useOpenCodeStore((state) => state.setIsLoadingProviders);
 
     // 主题相关
     const { theme } = useTheme();
@@ -245,7 +268,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
 
     // 计算当前模型的能力（用于附件功能）
     const modelCapabilities = useMemo(() => {
-        if (!providers || !selectedModel) {
+        if (!providers?.providers || !selectedModel) {
             return {
                 supportsImages: true,
                 supportsPdf: true,
@@ -297,6 +320,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     >([]);
     const [skillsDialogOpen, setSkillsDialogOpen] = useState(false);
 
+    // Connect Provider 对话框状态
+    const [connectDialogOpen, setConnectDialogOpen] = useState(false);
+    const [providerAuthMethods, setProviderAuthMethods] = useState<Record<string, Array<{ type: "oauth" | "api"; label: string }>>>({});
+
     // MCP 相关状态
     const [mcpPanelOpen, setMcpPanelOpen] = useState(false);
     const [mcpConfigOpen, setMcpConfigOpen] = useState(false);
@@ -317,8 +344,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 消息列表容器 ref，用于自动滚动
     const messagesContainerRef = useRef<HTMLDivElement>(null);
 
-    // 跟踪当前回复的第一条 assistant 消息 ID（用于合并多个 step 的 parts）
-    const currentAssistantMessageIdRef = useRef<string | null>(null);
+    // 跟踪每个会话当前回复的第一条 assistant 消息 ID（用于合并多个 step 的 parts）
+    // 使用 Map 支持多会话（父会话和子会话）
+    const currentAssistantMessageIdRef = useRef<Map<string, string>>(new Map());
 
     // Step 完成超时检测（双保证机制）
     // 当收到 step-finish 后，如果 500ms 内没有新的 step-start，认为所有 step 已完成
@@ -391,6 +419,15 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             });
         }, 0);
     }, []);
+
+    // 刷新 providers 列表（手动刷新按钮触发）
+    const handleRefreshProviders = useCallback(() => {
+        console.log("[ChatView] 刷新 providers 列表");
+        setIsLoadingProviders(true);
+        (window as any).vscode?.postMessage({
+            type: "opencode.refreshProviders",
+        });
+    }, [setIsLoadingProviders]);
 
     // 流式输出时自动滚动到底部
     // 当消息内容变化且用户在底部时，自动滚动
@@ -558,13 +595,88 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             setIsGenerating(false);
             setIsLoading(false);
 
-            // 清除消息 ID 引用
-            currentAssistantMessageIdRef.current = null;
+            // 清除消息 ID 引用（仅清除当前会话的）
+            currentAssistantMessageIdRef.current.delete(sessionId);
 
             // 智能滚动到底部（会话完成时滚动到底部显示最终内容)
             setTimeout(() => smartScrollToBottom(), 100);
+
+            // ========== 自动压缩检查 ==========
+            // 在 AI 回复完成后检查是否需要自动压缩
+            // 仅在正常完成时检查（不处理错误情况）
+            if (!reason) {
+                checkAndAutoCompact(sessionId, messages);
+            }
         },
         [updateMessage, smartScrollToBottom],
+    );
+
+    /**
+     * 检查并自动压缩会话
+     * 当上下文使用量达到阈值时自动触发压缩
+     */
+    const checkAndAutoCompact = useCallback(
+        (sessionId: string, messages: OpenCodeMessage[]) => {
+            // 获取配置数据
+            const config = useOpenCodeStore.getState().configData;
+            const providers = useOpenCodeStore.getState().providers;
+
+            // 检查自动压缩是否启用（默认启用）
+            if (config?.compaction?.auto === false) {
+                console.log("[ChatView] 自动压缩已禁用");
+                return;
+            }
+
+            // 获取当前选择的模型
+            const currentModel = useOpenCodeStore.getState().selectedModel;
+            if (!currentModel || !providers?.providers) {
+                return;
+            }
+
+            // 获取模型限制
+            const getModelLimit = (providerID: string, modelID: string) => {
+                const provider = providers.providers.find(p => p.id === providerID);
+                if (!provider) return undefined;
+                const model = provider.models[modelID];
+                if (!model?.limit) return undefined;
+                return {
+                    context: model.limit.context || 128000,
+                    output: model.limit.output || 4096,
+                };
+            };
+
+            // 计算上下文使用率
+            const usage = computeContextUsage(
+                messages,
+                getModelLimit,
+                config?.compaction ? { auto: config.compaction.auto, reserved: config.compaction.reserved } : undefined,
+            );
+
+            if (!usage) {
+                return;
+            }
+
+            console.log("[ChatView] 上下文使用率:", {
+                percentage: usage.percentage,
+                compactionPercentage: usage.compactionPercentage,
+                threshold: usage.compactionThreshold,
+            });
+
+            // 检查是否达到压缩阈值（compactionPercentage >= 100%）
+            if (usage.compactionPercentage != null && usage.compactionPercentage >= 100) {
+                console.log("[ChatView] 🔄 达到自动压缩阈值，触发压缩...");
+                // 发送压缩请求
+                (window as any).vscode?.postMessage({
+                    type: "opencode.compactSession",
+                    sessionId,
+                    model: {
+                        providerID: currentModel.providerID,
+                        modelID: currentModel.modelID,
+                    },
+                });
+            }
+        },
+        [],
     );
 
     // 处理 part 更新（来自 message.part.updated 或 message.part.delta 事件）
@@ -596,11 +708,28 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             // 减少日志：流式更新不打印详细日志
             // console.log("[ChatView] handlePartUpdate 收到:", { sessionId, isDeltaEvent, partId: partData.partID || partData.id, partType: partData.type });
 
-            // 检查是否是当前会话
-            if (sessionId !== latestSessionId) {
-                // console.log("[ChatView] Part 不属于当前会话，忽略");
-                return;
+            // 检查是否是当前会话或子会话
+            const isCurrentSession = sessionId === latestSessionId;
+            const state = useOpenCodeStore.getState();
+            const isSubSession = state.subSessions.has(sessionId);
+
+            if (!isCurrentSession && !isSubSession) {
+                // 既不是当前会话也不是已注册的子会话，需要注册子会话关系
+                // 尝试从 part 数据中推断父会话 ID
+                const metadata = (partData as any).metadata;
+                const parentSessionId = metadata?.parentSessionId || latestSessionId
+
+                if (parentSessionId && parentSessionId !== sessionId) {
+                    console.log("[ChatView] 📝 注册子会话:", { subSessionId: sessionId, parentSessionId })
+                    state.registerSubSession(sessionId, parentSessionId)
+                } else {
+                    // 无法确定父会话，暂时忽略
+                    console.log("[ChatView] ⚠️ 无法确定子会话的父会话，忽略:", { sessionId })
+                    return
+                }
             }
+
+            const isChildSession = isCurrentSession || isSubSession
 
             // 使用 getState() 获取最新的 messagesMap
             const latestMessagesMap = useOpenCodeStore.getState().messages;
@@ -776,8 +905,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         parts: updatedParts,
                     };
                     replaceMessage(sessionId, tempAssistantMessage.id, updatedMessage);
-                    // 记录当前回复的第一条消息 ID
-                    currentAssistantMessageIdRef.current = partData.messageID;
+                    // 记录当前会话回复的第一条消息 ID
+                    currentAssistantMessageIdRef.current.set(sessionId, partData.messageID);
                     return;
                 }
 
@@ -788,9 +917,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     targetMessage = recheckMessage;
                     // 继续到下面的更新逻辑
                 } else {
-                    // 检查是否有当前回复的第一条消息（用于合并多个 step）
-                    const firstAssistantMessage = currentAssistantMessageIdRef.current
-                        ? currentMessages.find((m) => m.id === currentAssistantMessageIdRef.current)
+                    // 检查是否有当前会话回复的第一条消息（用于合并多个 step）
+                    const currentSessionMessageId = currentAssistantMessageIdRef.current.get(sessionId);
+                    const firstAssistantMessage = currentSessionMessageId
+                        ? currentMessages.find((m) => m.id === currentSessionMessageId)
                         : null;
 
                     // 只合并到状态为 streaming 的消息（不合并已停止或完成的消息）
@@ -817,6 +947,46 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                     parts: updatedParts,
                                 });
                                 return;
+                            }
+                        }
+
+                        // 特殊处理 task 工具：检查是否有相同 description 但不同 callID 的 task part
+                        // 场景：AI 先用无效 agent 类型（如 general-purpose）失败，然后用有效类型重试
+                        if (partData.type === "tool" && partData.tool === "task") {
+                            const newDescription = (partData as any).state?.input?.description;
+                            const newCallID = (partData as any).callID;
+
+                            if (newDescription && newCallID) {
+                                const existingTaskIndex = firstAssistantMessage.parts.findIndex(
+                                    (p: any) => {
+                                        if (p.type !== "tool" || p.tool !== "task") return false;
+                                        const existingDescription = p.state?.input?.description;
+                                        const existingCallID = p.callID;
+                                        // 相同 description，不同 callID
+                                        return existingDescription === newDescription &&
+                                               existingCallID !== newCallID;
+                                    }
+                                );
+
+                                if (existingTaskIndex >= 0) {
+                                    console.log("[ChatView] 🔄 合并相同 description 的 task part:", {
+                                        newCallID,
+                                        newDescription,
+                                        newStatus: (partData as any).state?.status,
+                                    });
+                                    // 更新现有 task part 的内容（合并为一个卡片）
+                                    const updatedParts = [...firstAssistantMessage.parts];
+                                    updatedParts[existingTaskIndex] = {
+                                        ...updatedParts[existingTaskIndex],
+                                        ...partData,
+                                        // 保留原始 part.id 以保持 React key 稳定
+                                        id: updatedParts[existingTaskIndex].id,
+                                    };
+                                    updateMessage(sessionId, firstAssistantMessage.id, {
+                                        parts: updatedParts,
+                                    });
+                                    return;
+                                }
                             }
                         }
 
@@ -938,8 +1108,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     };
                     // console.log("[ChatView] ✅ 创建新 assistant 消息:", { id: newMessage.id, partType: partData.type, partId: partData.id });
                     addMessage(sessionId, newMessage);
-                    // 记录为当前回复的第一条消息
-                    currentAssistantMessageIdRef.current = partData.messageID;
+                    // 记录为当前会话回复的第一条消息
+                    currentAssistantMessageIdRef.current.set(sessionId, partData.messageID);
                     smartScrollToBottom();
                     return;
                 }
@@ -1023,6 +1193,45 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         updatedParts = [...otherParts, updatedSkillPart, { ...partData }];
                         // console.log("[ChatView] 🔄 skill 执行完成，更新 skill part 并添加新 part:", partData.type, "总数:", updatedParts.length);
                     } else {
+                        // 添加新 part 前，检查是否是 task 工具需要合并
+                        // 场景：AI 多次调用 task 工具（可能是重试或不同 agent 类型），应该合并为一个卡片
+                        if (partData.type === "tool" && partData.tool === "task") {
+                            const newDescription = (partData as any).state?.input?.description;
+                            const newCallID = (partData as any).callID;
+
+                            if (newDescription && newCallID) {
+                                // 查找是否有相同 description 的 task part
+                                const existingTaskIndex = targetMessage.parts.findIndex(
+                                    (p: any) => {
+                                        if (p.type !== "tool" || p.tool !== "task") return false;
+                                        const existingDescription = p.state?.input?.description;
+                                        // 相同 description 的 task part
+                                        return existingDescription === newDescription;
+                                    }
+                                );
+
+                                if (existingTaskIndex >= 0) {
+                                    const existingTask = targetMessage.parts[existingTaskIndex] as any;
+                                    console.log("[ChatView] 🔄 合并相同 description 的 task part（消息已存在）:", {
+                                        newCallID,
+                                        existingCallID: existingTask.callID,
+                                        newDescription,
+                                        newStatus: (partData as any).state?.status,
+                                    });
+
+                                    // 更新现有 task part（保留原始 part.id 以保持 React key 稳定）
+                                    updatedParts = [...targetMessage.parts];
+                                    updatedParts[existingTaskIndex] = {
+                                        ...existingTask,
+                                        ...partData,
+                                        id: existingTask.id, // 保留原始 ID
+                                    };
+                                    updateMessage(sessionId, targetMessage.id, { parts: updatedParts });
+                                    return;
+                                }
+                            }
+                        }
+
                         // 添加新 part，同时应用缓存的 delta
                         let newPart = { ...partData };
 
@@ -1162,8 +1371,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             isCreatingSessionRef.current = false;
             // 清除待发送消息
             pendingSendMessageRef.current = null;
-            // 清除消息 ID 引用
-            currentAssistantMessageIdRef.current = null;
+            // 清除所有会话的消息 ID 引用
+            currentAssistantMessageIdRef.current.clear();
             // 清除超时计时器
             if (stepFinishTimeoutRef.current) {
                 clearTimeout(stepFinishTimeoutRef.current);
@@ -1172,17 +1381,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         }
     }, [currentSessionId]);
 
-    // 组件挂载时初始化：从服务器加载最近会话（而不是自动创建）
+    // 组件挂载时初始化：先请求连接状态
     useLayoutEffect(() => {
         // 需要 vscode 环境
         if (typeof window === "undefined" || !(window as any).vscode) {
-            return;
-        }
-
-        // 如果已有会话，跳过初始化
-        if (currentSessionId) {
-            console.log("[ChatView] 已有会话，跳过初始化:", currentSessionId);
-            setIsLoading(false);
             return;
         }
 
@@ -1193,31 +1395,40 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             return;
         }
 
-        // 如果 sessions 中有会话，但 currentSessionId 为 null，说明是模式切换后重新挂载
-        // 应该自动选择最近的会话显示
+        // 如果 sessions 中有数据
         if (sessions.size > 0) {
-            console.log("[ChatView] sessions 已有数据，currentSessionId 为 null，选择最近会话");
-            // 获取按更新时间排序的第一个会话
-            const sortedSessions = Array.from(sessions.values()).sort(
-                (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
-            );
-            if (sortedSessions.length > 0) {
-                const recentSession = sortedSessions[0];
-                console.log("[ChatView] 自动选择最近会话:", recentSession.sessionId);
-                setCurrentSessionId(recentSession.sessionId);
+            // 如果 currentSessionId 存在且在 sessions 中，跳过初始化
+            if (currentSessionId && sessions.has(currentSessionId)) {
+                console.log("[ChatView] 已有会话且在 sessions 中，跳过初始化:", currentSessionId);
                 setIsLoading(false);
-
-                // 如果该会话没有消息，请求加载消息
-                const sessionMessages = messagesMap.get(recentSession.sessionId);
-                if (!sessionMessages || sessionMessages.length === 0) {
-                    console.log("[ChatView] 请求加载会话消息:", recentSession.sessionId);
-                    (window as any).vscode.postMessage({
-                        type: "opencode.getSessionMessages",
-                        sessionId: recentSession.sessionId,
-                    });
-                }
+                return;
             }
-            return;
+            // 如果 currentSessionId 为 null，选择最近的会话
+            if (!currentSessionId) {
+                console.log("[ChatView] sessions 已有数据，currentSessionId 为 null，选择最近会话");
+                const sortedSessions = Array.from(sessions.values()).sort(
+                    (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
+                );
+                if (sortedSessions.length > 0) {
+                    const recentSession = sortedSessions[0];
+                    console.log("[ChatView] 自动选择最近会话:", recentSession.sessionId);
+                    setCurrentSessionId(recentSession.sessionId);
+                    setIsLoading(false);
+
+                    // 如果该会话没有消息，请求加载消息
+                    const sessionMessages = messagesMap.get(recentSession.sessionId);
+                    if (!sessionMessages || sessionMessages.length === 0) {
+                        console.log("[ChatView] 请求加载会话消息:", recentSession.sessionId);
+                        (window as any).vscode.postMessage({
+                            type: "opencode.getSessionMessages",
+                            sessionId: recentSession.sessionId,
+                        });
+                    }
+                }
+                return;
+            }
+            // currentSessionId 存在但不在 sessions 中，需要重新加载会话列表
+            console.log("[ChatView] currentSessionId 存在但不在 sessions 中，重新加载:", currentSessionId);
         }
 
         // 如果已经请求过，避免重复请求
@@ -1225,29 +1436,88 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             return;
         }
 
-        console.log("[ChatView] 初始化：从服务器加载最近会话");
+        console.log("[ChatView] 初始化：请求连接状态");
         setHasRequestedSession(true);
         setIsLoading(true);
 
-        // 先请求连接状态
+        // 先请求连接状态（不在这里发送 listSessions，等连接成功后再发送）
         (window as any).vscode.postMessage({
             type: "opencode.getConnectionStatus",
         });
-
-        // 请求最近会话列表（limit: 1）
-        (window as any).vscode.postMessage({
-            type: "opencode.listSessions",
-            limit: 1,
-            roots: true,
-            forStartup: true,
-        });
     }, [currentSessionId, sessions, hasRequestedSession, setHasRequestedSession, messagesMap, isCreatingNewChat]);
+
+    // 当连接状态变为 CONNECTED 且还没有加载会话时，请求会话列表
+    const hasLoadedSessionsRef = useRef(false);
+    useEffect(() => {
+        // 需要 vscode 环境
+        if (typeof window === "undefined" || !(window as any).vscode) {
+            return;
+        }
+
+        // 只有在连接成功且还没有加载会话时才请求
+        if (connectionStatus === OpenCodeConnectionStatus.CONNECTED && !hasLoadedSessionsRef.current && sessions.size === 0) {
+            console.log("[ChatView] 连接成功，请求会话列表");
+            hasLoadedSessionsRef.current = true;
+
+            // 请求最近会话列表（limit: 1）
+            (window as any).vscode.postMessage({
+                type: "opencode.listSessions",
+                limit: 1,
+                roots: true,
+                forStartup: true,
+            });
+        }
+    }, [connectionStatus, sessions.size]);
 
     // 追踪是否已请求过工具栏数据
     const hasRequestedToolbarDataRef = useRef(false);
 
-    // 当连接成功或已有 session 时，请求工具栏相关数据
+    // 追踪是否已请求过历史消息
+    const hasRequestedHistoryRef = useRef(false);
+
+    // 记录上一次的模式，用于检测模式切换
+    const prevActiveModeRef = useRef(activeMode);
+
+    // 监听模式切换：当 activeMode 变为 OPENCODE 时，重置请求状态
     useEffect(() => {
+        const prevMode = prevActiveModeRef.current;
+
+        // 检测切换到 OpenCode 模式（从其他模式切换过来）
+        if (prevMode !== SessionMode.OPENCODE && activeMode === SessionMode.OPENCODE) {
+            console.log("[ChatView] 检测到切换到 OpenCode 模式，重置请求状态");
+            hasRequestedToolbarDataRef.current = false;
+            hasRequestedHistoryRef.current = false;
+            hasLoadedSessionsRef.current = false;  // 重置会话加载状态
+            // 同时重置 store 中的 hasRequestedSession
+            setHasRequestedSession(false);
+
+            // 延迟请求连接状态，确保消息监听器已注册
+            // 这解决了从 CANN-ASSIST 直接切换到 opencode 时的竞态条件
+            const timer = setTimeout(() => {
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    console.log("[ChatView] 模式切换后延迟请求连接状态");
+                    (window as any).vscode.postMessage({
+                        type: "opencode.getConnectionStatus",
+                    });
+                }
+            }, 100); // 100ms 延迟，确保监听器已注册
+
+            return () => clearTimeout(timer);
+        }
+
+        // 更新 ref（在检测之后）
+        prevActiveModeRef.current = activeMode;
+    }, [activeMode, setHasRequestedSession]);
+
+    // 当连接成功或已有 session 时，请求工具栏相关数据
+    // 注意：activeMode 用于检测模式切换，当切换到 OpenCode 模式时需要重新请求数据
+    useEffect(() => {
+        // 只在 OpenCode 模式下请求工具栏数据
+        if (activeMode !== SessionMode.OPENCODE) {
+            console.log("[ChatView] 非 OpenCode 模式，跳过工具栏数据请求");
+            return;
+        }
+
         // 只请求一次，且需要 vscode 环境
         if (
             hasRequestedToolbarDataRef.current ||
@@ -1264,7 +1534,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         // 条件: 必须连接成功才请求工具栏数据
         const isConnected = connectionStatus === OpenCodeConnectionStatus.CONNECTED;
 
-        console.log("[ChatView] 检查是否请求工具栏数据:", { isConnected, connectionStatus });
+        console.log("[ChatView] 检查是否请求工具栏数据:", { isConnected, connectionStatus, activeMode });
 
         if (isConnected) {
             hasRequestedToolbarDataRef.current = true;
@@ -1300,12 +1570,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             (window as any).vscode.postMessage({
                 type: "opencode.getVcsInfo",
             });
-            // 请求 MCP 状态
-            console.log("[ChatView] 发送 getMcpStatus 请求");
-            (window as any).vscode.postMessage({
-                type: "opencode.getMcpStatus",
-            });
             // 请求 MCP 配置文件（用于前端 UI 配置）
+            // 注意：loadMcpConfig 会在 MCP 服务器连接后自动发送 mcpStatus 更新
+            // 所以不需要单独调用 getMcpStatus，否则会在 MCP 服务器连接前返回空状态
             console.log("[ChatView] 发送 loadMcpConfig 请求");
             (window as any).vscode.postMessage({
                 type: "opencode.loadMcpConfig",
@@ -1316,17 +1583,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 type: "opencode.getSessionStatuses",
             });
             // 请求历史会话列表（用于 Chat History 显示）
-            console.log("[ChatView] 发送 listSessions 请求");
+            console.log("[ChatView] 发送 listSessions 请求, limit:", sessionsLimit);
             (window as any).vscode.postMessage({
                 type: "opencode.listSessions",
-                limit: 50,  // 加载最近 50 个会话
+                limit: sessionsLimit,  // 使用分页状态中的 limit
                 roots: true,  // 只加载根会话
             });
         }
-    }, [connectionStatus]);
-
-    // 追踪是否已请求过历史消息
-    const hasRequestedHistoryRef = useRef(false);
+    }, [connectionStatus, sessionsLimit, activeMode]);
 
     // 页面刷新恢复：当连接成功且有 sessionId 时，请求历史消息
     useEffect(() => {
@@ -1350,10 +1614,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             // 检查是否已有消息（避免重复请求）
             const existingMessages = messagesMap.get(currentSessionId) || [];
             if (existingMessages.length === 0) {
-                console.log("[ChatView] 发送 getSessionMessages 请求");
+                console.log("[ChatView] 发送 getSessionMessages 请求，limit: 30");
                 (window as any).vscode.postMessage({
                     type: "opencode.getSessionMessages",
                     sessionId: currentSessionId,
+                    limit: 30,  // 初始加载 30 条消息
                 });
             } else {
                 console.log("[ChatView] 已有消息，跳过历史消息请求");
@@ -1582,7 +1847,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 console.log("[ChatView] 处理 sessionMessages:", {
                     sessionId: message.sessionId,
                     messageCount: message.messages?.length || 0,
-                    error: message.error
+                    error: message.error,
+                    prepend: message.prepend
                 });
                 if (message.sessionId && message.messages && !message.error) {
                     // 打印前 3 条消息的结构用于调试
@@ -1651,13 +1917,35 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             if (messagesToMerge.length > 1) {
                                 // 合并消息：将所有 parts 合并到第一条消息
                                 // 排除 step-start 和 step-finish parts（它们是 step 边界标记，不需要显示）
+                                // 同时去重相同 description 的 task parts（一个类型的 agent 只显示一个卡片）
                                 const mergedParts: any[] = [];
+                                const taskPartDescriptions = new Map<string, number>(); // description -> index in mergedParts
                                 let totalTokens = currentMsg.tokens;
 
                                 for (const msg of messagesToMerge) {
                                     for (const part of msg.parts) {
                                         // 排除 step-start 和 step-finish
                                         if (part.type !== "step-start" && part.type !== "step-finish") {
+                                            // 对于 task 类型的 part，检查是否已存在相同 description
+                                            if (part.type === "tool" && part.tool === "task") {
+                                                const description = part.state?.input?.description;
+                                                if (description) {
+                                                    const existingIndex = taskPartDescriptions.get(description);
+                                                    if (existingIndex !== undefined) {
+                                                        // 已存在相同 description 的 task part，用新的替换旧的
+                                                        console.log("[ChatView] 🔄 去重 task part:", {
+                                                            description,
+                                                            oldPartId: mergedParts[existingIndex].id,
+                                                            newPartId: part.id,
+                                                        });
+                                                        mergedParts[existingIndex] = part;
+                                                        continue;
+                                                    } else {
+                                                        // 新的 task part，记录并添加
+                                                        taskPartDescriptions.set(description, mergedParts.length);
+                                                    }
+                                                }
+                                            }
                                             mergedParts.push(part);
                                         }
                                     }
@@ -1692,16 +1980,26 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         }
                     }
 
-                    setSessionMessages(message.sessionId, mergedMessages);
-                    console.log("[ChatView] 历史消息已加载:", mergedMessages.length, "条 (原始:", rawMessages.length, "条)");
+                    // 如果是 prepend 模式（加载更早消息），使用 prependMessages
+                    if (message.prepend) {
+                        prependMessages(message.sessionId, mergedMessages);
+                        console.log("[ChatView] 更早消息已加载并追加到前面:", mergedMessages.length, "条");
+                    } else {
+                        setSessionMessages(message.sessionId, mergedMessages);
+                        console.log("[ChatView] 历史消息已加载:", mergedMessages.length, "条 (原始:", rawMessages.length, "条)");
+                    }
                 } else if (message.error) {
                     console.warn("[ChatView] sessionMessages 错误:", message.error);
+                    // 如果是 prepend 模式，重置加载状态
+                    if (message.prepend && message.sessionId) {
+                        setMessagesPagination(message.sessionId, true, false);
+                    }
                 }
             }
 
             // 处理会话列表（来自 listSessions 请求）
             if (message && message.type === "opencode.sessions") {
-                console.log("[ChatView] 处理 sessions:", message.sessions?.length || 0, "个会话", "forStartup:", message.forStartup);
+                console.log("[ChatView] 处理 sessions:", message.sessions?.length || 0, "个会话", "forStartup:", message.forStartup, "append:", message.append, "isLoadMore:", message.isLoadMore);
                 if (message.sessions && !message.error) {
                     // 将会话列表转换为 OpenCodeSessionInfo 格式并更新到 store
                     const sessionInfos = message.sessions.map((s: any) => ({
@@ -1722,46 +2020,137 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         updatedAt: s.time?.updated || Date.now(),
                     }));
 
+                    // 如果是追加模式（旧逻辑，保留兼容性）
+                    if (message.append) {
+                        useOpenCodeStore.getState().appendSessions(sessionInfos);
+                        console.log("[ChatView] 追加会话到列表:", sessionInfos.length, "个");
+                        setIsLoadingMoreSessions(false);
+                    }
+                    // 如果是加载更多模式（参考 palot：替换会话列表并更新 limit）
+                    else if (message.isLoadMore) {
+                        const newLimit = message.sessions.length;
+                        const hasMore = sessionInfos.length >= newLimit;
+                        useOpenCodeStore.getState().setSessionsWithLimit(sessionInfos, newLimit, hasMore);
+                        console.log("[ChatView] 加载更多完成，更新会话列表:", sessionInfos.length, "个，新 limit:", newLimit, "hasMore:", hasMore);
+                        setIsLoadingMoreSessions(false);
+                    }
                     // 如果是启动时的请求（forStartup: true）且有会话
                     // 使用 getState() 获取最新的 currentSessionId，避免闭包问题
-                    const latestSessionId = useOpenCodeStore.getState().currentSessionId;
-                    if (message.forStartup && sessionInfos.length > 0 && !latestSessionId) {
-                        const recentSession = sessionInfos[0];
-                        console.log("[ChatView] 启动时找到最近会话，使用它:", recentSession.sessionId);
+                    else if (message.forStartup) {
+                        const latestSessionId = useOpenCodeStore.getState().currentSessionId;
+                        const currentSessions = useOpenCodeStore.getState().sessions;
 
-                        // 添加到历史列表
-                        addSession(recentSession);
-                        // 设置为当前会话
-                        setCurrentSessionId(recentSession.sessionId);
-                        setIsLoading(false);
-
-                        // 加载该会话的消息
-                        if (typeof window !== "undefined" && (window as any).vscode) {
-                            console.log("[ChatView] 请求加载最近会话的消息:", recentSession.sessionId);
-                            (window as any).vscode.postMessage({
-                                type: "opencode.getSessionMessages",
-                                sessionId: recentSession.sessionId,
-                            });
+                        // 无论是否有 currentSessionId，都要更新会话列表
+                        if (sessionInfos.length > 0) {
+                            // 添加到历史列表
+                            sessionInfos.forEach((s: OpenCodeSessionInfo) => addSession(s));
+                            console.log("[ChatView] 启动时加载会话列表:", sessionInfos.length, "个");
                         }
 
-                        // 检查是否有待发送的消息（用户在会话加载前发送的消息）
-                        // 如果有待发送消息，使用已加载的会话发送，不需要等待 connectAndCreateSession 响应
-                        if (pendingSendMessageRef.current) {
-                            console.log("[ChatView] 发现待发送消息，使用已加载的会话发送:", recentSession.sessionId);
-                            const { originalContent, processedContent, files } = pendingSendMessageRef.current;
-                            pendingSendMessageRef.current = null;
-                            isCreatingSessionRef.current = false;
-                            // 使用 setTimeout 确保状态更新完成后再发送
-                            setTimeout(() => {
-                                if (handleSendMessageRef.current) {
-                                    handleSendMessageRef.current(originalContent, processedContent, files);
+                        // 检查是否需要设置当前会话
+                        if (!latestSessionId) {
+                            // 没有 currentSessionId，使用最近的会话
+                            if (sessionInfos.length > 0) {
+                                const recentSession = sessionInfos[0];
+                                console.log("[ChatView] 启动时找到最近会话，使用它:", recentSession.sessionId);
+                                setCurrentSessionId(recentSession.sessionId);
+                                setIsLoading(false);
+
+                                // 加载该会话的消息
+                                if (typeof window !== "undefined" && (window as any).vscode) {
+                                    console.log("[ChatView] 请求加载最近会话的消息:", recentSession.sessionId);
+                                    (window as any).vscode.postMessage({
+                                        type: "opencode.getSessionMessages",
+                                        sessionId: recentSession.sessionId,
+                                    });
                                 }
-                            }, 100);
+
+                                // 检查是否有待发送的消息
+                                if (pendingSendMessageRef.current) {
+                                    console.log("[ChatView] 发现待发送消息，使用已加载的会话发送:", recentSession.sessionId);
+                                    const { originalContent, processedContent, files } = pendingSendMessageRef.current;
+                                    pendingSendMessageRef.current = null;
+                                    isCreatingSessionRef.current = false;
+                                    setTimeout(() => {
+                                        if (handleSendMessageRef.current) {
+                                            handleSendMessageRef.current(originalContent, processedContent, files);
+                                        }
+                                    }, 100);
+                                }
+                            } else {
+                                // 没有会话，可能是服务器还没加载完，尝试重试
+                                console.log("[ChatView] 启动时没有最近会话，等待后重试");
+
+                                // 重试获取会话列表
+                                // 允许重试 3 次，每次间隔 1 秒
+                                const startupRetryCountRef = (window as any).__startupRetryCountRef || { count: 0 };
+                                (window as any).__startupRetryCountRef = startupRetryCountRef;
+
+                                if (startupRetryCountRef.count < 3) {
+                                    startupRetryCountRef.count++;
+                                    console.log(`[ChatView] 启动时获取会话列表为空，重试 (${startupRetryCountRef.count}/3)`);
+
+                                    // 重置 hasLoadedSessionsRef，允许再次请求
+                                    hasLoadedSessionsRef.current = false;
+                                    setHasRequestedSession(false);
+
+                                    // 等待 1 秒后重试
+                                    setTimeout(() => {
+                                        if (typeof window !== "undefined" && (window as any).vscode) {
+                                            (window as any).vscode.postMessage({
+                                                type: "opencode.listSessions",
+                                                limit: 1,
+                                                roots: true,
+                                                forStartup: true,
+                                            });
+                                        }
+                                    }, 1000);
+                                } else {
+                                    // 重试次数用完，显示空状态
+                                    console.log("[ChatView] 启动时获取会话列表重试失败，显示空状态");
+                                    startupRetryCountRef.count = 0; // 重置计数器
+                                    setIsLoading(false);
+                                }
+                            }
+                        } else {
+                            // currentSessionId 存在，检查是否在 sessions 中
+                            const sessionExists = currentSessions.has(latestSessionId) ||
+                                sessionInfos.some((s: OpenCodeSessionInfo) => s.sessionId === latestSessionId);
+
+                            if (sessionExists) {
+                                console.log("[ChatView] currentSessionId 存在且在会话列表中:", latestSessionId);
+                                // 如果该会话没有消息，请求加载消息
+                                const sessionMessages = messagesMap.get(latestSessionId);
+                                if ((!sessionMessages || sessionMessages.length === 0) &&
+                                    typeof window !== "undefined" && (window as any).vscode) {
+                                    console.log("[ChatView] 请求加载会话消息:", latestSessionId);
+                                    (window as any).vscode.postMessage({
+                                        type: "opencode.getSessionMessages",
+                                        sessionId: latestSessionId,
+                                    });
+                                }
+                            } else {
+                                // currentSessionId 不在会话列表中，使用最近的会话
+                                if (sessionInfos.length > 0) {
+                                    const recentSession = sessionInfos[0];
+                                    console.log("[ChatView] currentSessionId 不在会话列表中，使用最近的会话:", recentSession.sessionId);
+                                    setCurrentSessionId(recentSession.sessionId);
+
+                                    // 加载该会话的消息
+                                    if (typeof window !== "undefined" && (window as any).vscode) {
+                                        (window as any).vscode.postMessage({
+                                            type: "opencode.getSessionMessages",
+                                            sessionId: recentSession.sessionId,
+                                        });
+                                    }
+                                } else {
+                                    // 没有会话，清空 currentSessionId
+                                    console.log("[ChatView] 没有会话，清空 currentSessionId");
+                                    setCurrentSessionId(null);
+                                }
+                            }
+                            setIsLoading(false);
                         }
-                    } else if (message.forStartup && sessionInfos.length === 0 && !latestSessionId) {
-                        // 启动时没有会话，不自动创建，显示空状态，只在用户发送第一条消息时才创建会话
-                        console.log("[ChatView] 启动时没有最近会话，显示空状态");
-                        setIsLoading(false);
                     } else {
                         // 非启动时的请求，正常更新会话列表
                         useOpenCodeStore.getState().setSessions(sessionInfos);
@@ -1773,6 +2162,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     if (message.forStartup) {
                         console.log("[ChatView] 启动时获取会话列表失败，显示空状态");
                         setIsLoading(false);
+                    }
+                    // 如果是加载更多或追加模式，重置加载状态
+                    if (message.append || message.isLoadMore) {
+                        setIsLoadingMoreSessions(false);
                     }
                 }
             }
@@ -1858,14 +2251,28 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 setConnectionStatus(message.status);
             }
 
+            // 处理模式切换确认（包含连接状态，解决竞态条件）
+            if (message && message.type === "sessionModeChanged") {
+                console.log("[ChatView] 处理 sessionModeChanged:", message.mode, "connectionStatus:", message.connectionStatus);
+                // 如果切换到 opencode 模式且携带了连接状态，直接设置
+                if (message.mode === "opencode" && message.connectionStatus !== undefined) {
+                    console.log("[ChatView] 从 sessionModeChanged 获取连接状态:", message.connectionStatus);
+                    setConnectionStatus(message.connectionStatus);
+                }
+            }
+
             // 处理 providers 列表
             if (message && message.type === "opencode.providers") {
-                console.log("[ChatView] 处理 providers:", message.providers);
+                // 清除 loading 状态
+                setIsLoadingProviders(false);
+
                 if (message.providers) {
                     setProviders({
                         providers: message.providers,
                         defaults: message.defaults || {},
                     });
+                } else if (message.error) {
+                    console.error("[ChatView] 获取 providers 失败:", message.error);
                 }
             }
 
@@ -1919,89 +2326,54 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 }
             }
 
+            // 处理 provider 认证方法
+            if (message && message.type === "opencode.providerAuthMethods") {
+                console.log("[ChatView] 处理 provider 认证方法:", message.authMethods);
+                if (message.authMethods) {
+                    setProviderAuthMethods(message.authMethods);
+                }
+            }
+
             // 处理 MCP 状态
             if (message && message.type === "opencode.mcpStatus") {
                 console.log("[ChatView] 处理 MCP 状态:", message.status);
                 if (message.status && !message.error) {
                     // 将后端 MCP 状态同步到本地 store
-                    const { importServers, setServerStatus } = useOpenCodeMCPStore.getState();
+                    const { setServerStatus } = useOpenCodeMCPStore.getState();
                     const statusData = message.status as Record<string, any>;
 
-                    // 首先导入服务器配置
-                    const configs = Object.entries(statusData).map(
-                        ([name, statusInfo]: [string, any]) => ({
-                            id: name,
-                            name,
-                            enabled: statusInfo.status !== "disabled",
-                            description: statusInfo.error || undefined,
-                        }),
-                    );
-                    importServers(configs);
+                    // 如果状态为空对象，跳过更新（服务器可能还在连接中）
+                    const statusEntries = Object.entries(statusData);
+                    if (statusEntries.length === 0) {
+                        console.log("[ChatView] MCP 状态为空对象，跳过更新（服务器可能还在连接中）");
+                    } else {
+                        // 只更新现有服务器的状态，不清空服务器
+                        statusEntries.forEach(([name, statusInfo]: [string, any]) => {
+                            // 将后端状态映射到前端状态
+                            let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
+                            const backendStatus = statusInfo.status as string;
 
-                    // 然后更新每个服务器的连接状态
-                    Object.entries(statusData).forEach(([name, statusInfo]: [string, any]) => {
-                        // 将后端状态映射到前端状态
-                        let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
-                        const backendStatus = statusInfo.status as string;
+                            if (backendStatus === "connected" || backendStatus === "ready") {
+                                status = "connected";
+                            } else if (backendStatus === "connecting" || backendStatus === "starting") {
+                                status = "connecting";
+                            } else if (backendStatus === "error" || backendStatus === "failed") {
+                                status = "error";
+                            } else if (backendStatus === "disabled") {
+                                status = "disabled";
+                            } else {
+                                status = "disconnected";
+                            }
 
-                        if (backendStatus === "connected" || backendStatus === "ready") {
-                            status = "connected";
-                        } else if (backendStatus === "connecting" || backendStatus === "starting") {
-                            status = "connecting";
-                        } else if (backendStatus === "error" || backendStatus === "failed") {
-                            status = "error";
-                        } else if (backendStatus === "disabled") {
-                            status = "disabled";
-                        } else {
-                            status = "disconnected";
-                        }
-
-                        console.log(`[ChatView] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
-                        setServerStatus(name, status, statusInfo.error);
-                    });
+                            console.log(`[ChatView] 设置 MCP 服务器 ${name} 状态: ${status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
+                            setServerStatus(name, status, statusInfo.error);
+                        });
+                    }
                 }
             }
 
-            // 处理 MCP 配置文件加载结果
-            if (message && message.type === "opencode.mcpConfigLoaded") {
-                console.log("[ChatView] 处理 MCP 配置加载结果:", message.config, "来源:", message.source);
-                if (message.error) {
-                    console.error("[ChatView] MCP 配置加载错误:", message.error);
-                } else if (message.config) {
-                    const config = message.config as {
-                        global?: { config: { mcp?: Record<string, any> }; path: string };
-                        project?: { config: { mcp?: Record<string, any> }; path: string };
-                        merged?: { mcp?: Record<string, any> };
-                    };
-                    const source = (message.source as "global" | "project") || "project";
-                    console.log("[ChatView] MCP 配置详情:");
-                    console.log("  - 是否有全局配置:", !!config.global);
-                    console.log("  - 是否有项目配置:", !!config.project);
-                    console.log("  - 合并后 MCP:", config.merged?.mcp);
-                    console.log("  - 变更来源:", source);
-
-                    const { importFromConfig } = useOpenCodeMCPStore.getState();
-
-                    // 根据变更来源，先导入对应来源的配置
-                    // importFromConfig 会保留其他来源的服务器
-                    if (source === "global" && config.global?.config?.mcp) {
-                        console.log("[ChatView] 导入全局 MCP 服务器:", Object.keys(config.global.config.mcp));
-                        importFromConfig({ mcp: config.global.config.mcp }, "global");
-                    }
-                    if (source === "project" && config.project?.config?.mcp) {
-                        console.log("[ChatView] 导入项目 MCP 服务器:", Object.keys(config.project.config.mcp));
-                        importFromConfig({ mcp: config.project.config.mcp }, "project");
-                    }
-
-                    // 如果是首次加载（没有 source），则导入合并后的配置
-                    if (!message.source && config.merged?.mcp) {
-                        console.log("[ChatView] 首次加载，导入合并后的 MCP 服务器:", Object.keys(config.merged.mcp));
-                        importFromConfig({ mcp: config.merged.mcp }, "project");
-                    }
-
-                    console.log("[ChatView] MCP 服务器导入完成");
-                }
-            }
+            // MCP 配置加载结果已在 useMessageHandlers.ts 中处理
+            // 这里不再重复处理，避免重复导入
 
             // 处理 sessionForked 事件
             if (message && message.type === "opencode.sessionForked") {
@@ -2022,6 +2394,15 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         updatedAt: serverSession.updatedAt || Date.now(),
                     };
                     addSession(newSession);
+
+                    // 将新会话添加到跳过自动加载列表，防止 App.tsx 中的 useEffect 自动加载历史消息
+                    // fork 后的新会话应该有 AI 记忆但 UI 不显示历史消息
+                    addSkipAutoLoad(message.newSessionId);
+
+                    // 为新会话初始化空消息数组
+                    setSessionMessages(message.newSessionId, []);
+
+                    // 然后切换会话 ID（这会触发 useEffect）
                     setCurrentSessionId(message.newSessionId);
 
                     // 重置生成状态，确保新会话不显示"正在生成"
@@ -2035,12 +2416,29 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         stepFinishTimeoutRef.current = null;
                     }
 
-                    // 清除旧会话的消息 ID 引用
-                    currentAssistantMessageIdRef.current = null;
+                    // 清除旧会话的消息 ID 引用（清除所有，因为 fork 后是新会话）
+                    currentAssistantMessageIdRef.current.clear();
 
-                    addSystemMessage(
-                        `✅ 会话已 fork 到新会话: ${message.newSessionId.slice(0, 12)}...`,
-                    );
+                    // 添加系统提示消息到旧会话（被 fork 的会话），告知用户 fork 成功
+                    const originalSessionId = message.sessionId; // 旧会话 ID
+                    const newSessionIdShort = message.newSessionId.slice(0, 16);
+                    const originalSystemMessageId = `system-msg-fork-${Date.now()}`;
+                    const originalSystemMessage: OpenCodeMessage = {
+                        id: originalSystemMessageId,
+                        sessionId: originalSessionId,
+                        role: "system",
+                        parts: [
+                            {
+                                id: `part-text-${originalSystemMessageId}`,
+                                type: OpenCodePartType.TEXT,
+                                text: `✅ 会话已 fork 到新会话: ${newSessionIdShort}...`,
+                            } as OpenCodeTextPart,
+                        ],
+                        timestamp: Date.now(),
+                        status: "completed",
+                    };
+                    addMessage(originalSessionId, originalSystemMessage);
+
                     console.log("[ChatView] 已切换到 fork 的新会话:", message.newSessionId);
                 }
                 if (message.error) {
@@ -2251,6 +2649,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 connectionStatus === OpenCodeConnectionStatus.ERROR
             )
         ) {
+            // 连接断开时，重置请求状态，以便重连后能重新请求数据
+            console.log("[ChatView] 连接断开，重置请求状态");
+            hasRequestedToolbarDataRef.current = false;
+            hasRequestedHistoryRef.current = false;
+
             if (reconnectAttemptsRef.current < maxReconnectAttempts) {
                 const delay = Math.pow(2, reconnectAttemptsRef.current) * 1000; // 指数退避: 1s, 2s, 4s
                 console.log(
@@ -2355,8 +2758,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 // 如果命令未被识别，继续作为普通消息发送
             }
 
-            // 清除之前的消息 ID 引用和超时计时器
-            currentAssistantMessageIdRef.current = null;
+            // 清除之前的消息 ID 引用和超时计时器（清除所有会话）
+            currentAssistantMessageIdRef.current.clear();
             if (stepFinishTimeoutRef.current) {
                 clearTimeout(stepFinishTimeoutRef.current);
                 stepFinishTimeoutRef.current = null;
@@ -2536,6 +2939,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     setSkillsDialogOpen(true);
                     return true;
 
+                case "connect":
+                    // connect命令打开provider连接对话框
+                    setConnectDialogOpen(true);
+                    return true;
+
                 case "fork":
                     // Fork 命令 - 从当前会话创建副本
                     // 支持可选的 messageId 参数：/fork 或 /fork <messageId>
@@ -2596,18 +3004,22 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         console.log("[ChatView] skill 命令：添加临时 assistant 消息:", tempAssistantMessageId);
                         addMessage(latestSessionId, assistantMessage);
 
-                        // 记录当前回复的消息 ID（用于后续更新）
-                        currentAssistantMessageIdRef.current = tempAssistantMessageId;
+                        // 记录当前会话回复的消息 ID（用于后续更新）
+                        currentAssistantMessageIdRef.current.set(latestSessionId, tempAssistantMessageId);
 
                         scrollToBottom();
                     }
 
                     if (typeof window !== "undefined" && (window as any).vscode) {
+                        // 根据 selectedAgent 推断 promptMode
+                        const effectivePromptMode = (selectedAgent || "").toLowerCase().includes("plan") ? "plan" : "build";
                         (window as any).vscode.postMessage({
                             type: "opencode.executeCommand",
                             sessionId: latestSessionId,
                             command: cmdName,
                             args: cmdArgs,
+                            isSkill: isSkillCommand, // 为 skill 命令添加系统提示词
+                            promptMode: effectivePromptMode, // 根据 agent 推断的 promptMode
                         });
                     }
                     return true;
@@ -2624,6 +3036,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             clearSessionMessages,
             setSkillsDialogOpen,
             selectedModel,
+            selectedAgent, // 用于推断 promptMode
         ],
     );
 
@@ -2700,8 +3113,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         setIsLoading(false);
         setIsStepActive(false);
 
-        // 清除消息 ID 引用，防止新消息的 parts 被合并到旧消息
-        currentAssistantMessageIdRef.current = null;
+        // 清除消息 ID 引用，防止新消息的 parts 被合并到旧消息（清除当前会话）
+        if (currentSessionId) {
+            currentAssistantMessageIdRef.current.delete(currentSessionId);
+        }
 
         // 通知后端停止会话
         if (typeof window !== "undefined" && (window as any).vscode) {
@@ -2793,6 +3208,21 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         [currentSessionId, getQuestionRequestId],
     );
 
+    // 处理 Fork 操作（从指定消息处创建会话分支）
+    const handleForkFromMessage = useCallback(
+        (messageId: string) => {
+            console.log("[ChatView] Fork from message:", messageId);
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                (window as any).vscode.postMessage({
+                    type: "opencode.forkSession",
+                    sessionId: currentSessionId,
+                    messageId: messageId,
+                });
+            }
+        },
+        [currentSessionId],
+    );
+
     // 注：showLoading, showError, showEmpty, hasSession, isSessionRunning 已在上方定义
 
     return (
@@ -2876,24 +3306,52 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 {/* 消息列表 */}
                 {!showEmpty && !showLoading && (
                     <div className="py-4 px-4 md:px-6 space-y-6">
+                        {/* 加载更早消息按钮 */}
+                        {(() => {
+                            const pagination = currentSessionId ? messagesPagination.get(currentSessionId) : null;
+                            const hasEarlier = pagination?.hasEarlier ?? false;
+                            const isLoadingEarlier = pagination?.isLoadingEarlier ?? false;
+
+                            if (hasEarlier && messages.length > 0) {
+                                return (
+                                    <div className="flex justify-center pb-2">
+                                        <button
+                                            onClick={() => {
+                                                if (currentSessionId && !isLoadingEarlier) {
+                                                    console.log("[ChatView] 加载更早消息");
+                                                    setMessagesPagination(currentSessionId, true, true);
+                                                    (window as any).vscode?.postMessage({
+                                                        type: "opencode.getSessionMessages",
+                                                        sessionId: currentSessionId,
+                                                        limit: 30,
+                                                        prepend: true,
+                                                    });
+                                                }
+                                            }}
+                                            disabled={isLoadingEarlier}
+                                            className="px-4 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-white/5 rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            {isLoadingEarlier ? (
+                                                <>
+                                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                                    <span>加载中...</span>
+                                                </>
+                                            ) : (
+                                                <span>↑ 加载更早消息</span>
+                                            )}
+                                        </button>
+                                    </div>
+                                );
+                            }
+                            return null;
+                        })()}
                         {messages.map((message, index) => (
                             <ChatTurn
                                 key={message.id}
                                 message={message}
                                 isLast={index === messages.length - 1}
                                 onAnswerQuestion={handleToolAnswerQuestion}
-                                onFork={(messageId) => {
-                                    // 从指定消息处 fork
-                                    console.log("[ChatView] Fork from message:", messageId);
-                                    if (typeof window !== "undefined" && (window as any).vscode) {
-                                        (window as any).vscode.postMessage({
-                                            type: "opencode.forkSession",
-                                            sessionId: currentSessionId,
-                                            messageId: messageId,
-                                        });
-                                    }
-                                    // addSystemMessage("✅ 正在从指定消息创建会话副本...");
-                                }}
+                                onFork={handleForkFromMessage}
                             />
                         ))}
                         {/* AI 正在执行但还没收到内容时，显示加载指示器 */}
@@ -2993,6 +3451,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             supportsDocuments={modelCapabilities.supportsDocuments}
                             supportsCode={modelCapabilities.supportsCode}
                             onSkillsOpen={() => setSkillsDialogOpen(true)}
+                            onConnectOpen={() => setConnectDialogOpen(true)}
                             serverCommands={serverCommands}
                             placeholder={
                                 connectionStatus !== OpenCodeConnectionStatus.CONNECTED
@@ -3030,6 +3489,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                             setSelectedVariant(variant);
                                         }}
                                         disabled={isGenerating || isSessionRunning}
+                                        isLoadingProviders={isLoadingProviders}
+                                        onRefreshProviders={handleRefreshProviders}
                                     />
                                 )
                             }
@@ -3060,6 +3521,66 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         console.log("[ChatView] 刷新 skills 列表");
                         (window as any).vscode?.postMessage({
                             type: "opencode.getSkills",
+                        });
+                    }}
+                />
+
+                {/* Provider 连接对话框 */}
+                <ConnectProviderDialog
+                    open={connectDialogOpen}
+                    onOpenChange={setConnectDialogOpen}
+                    providers={providers?.providers?.map((p) => ({
+                        id: p.id,
+                        name: p.name,
+                        source: p.source,
+                        models: Object.fromEntries(
+                            Object.entries(p.models || {}).map(([modelId, model]) => [
+                                modelId,
+                                { name: model.name, capabilities: model.capabilities },
+                            ])
+                        ),
+                    })) || []}
+                    authMethods={providerAuthMethods}
+                    isLoading={false}
+                    onRefresh={() => {
+                        // 发送消息请求刷新 providers 列表
+                        console.log("[ChatView] 刷新 providers 列表");
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.getProviders",
+                        });
+                    }}
+                    onGetAuthMethods={() => {
+                        // 请求获取认证方法
+                        console.log("[ChatView] 获取 provider 认证方法");
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.getProviderAuthMethods",
+                        });
+                    }}
+                    onSetApiKey={(providerId, apiKey) => {
+                        // 设置 API Key
+                        console.log("[ChatView] 设置 API Key for provider:", providerId);
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.setProviderApiKey",
+                            providerId,
+                            apiKey,
+                        });
+                    }}
+                    onStartOAuth={(providerId, methodIndex) => {
+                        // 启动 OAuth 授权
+                        console.log("[ChatView] 启动 OAuth for provider:", providerId);
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.startProviderOAuth",
+                            providerId,
+                            methodIndex,
+                        });
+                    }}
+                    onSetProviderConfig={(providerId, config) => {
+                        // 更新 provider 配置（多字段配置）
+                        console.log("[ChatView] 更新 provider 配置:", providerId, config);
+                        (window as any).vscode?.postMessage({
+                            type: "opencode.updateProviderConfig",
+                            providerId,
+                            config,
                         });
                     }}
                 />

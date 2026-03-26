@@ -162,14 +162,37 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
             }
 
             // 如果切换到 OpenCode 模式，重置会话状态
-            // 这样 ChatView 会尝试加载历史会话
+            // 但要检查是否正在创建新会话
             if (mode === SessionMode.OPENCODE) {
                 const { useOpenCodeStore } = await import("./opencodeStore");
-                // 清除当前会话 ID，确保从头加载
+                const isCreatingNewChat = useOpenCodeStore.getState().isCreatingNewChat;
+                const timestamp = Date.now();
+
+                console.log("[SessionManager:switchMode] 🔵 切换到 OpenCode 模式:", {
+                    timestamp,
+                    isCreatingNewChat,
+                });
+
+                // 清除当前会话 ID
+                const prevSessionId = useOpenCodeStore.getState().currentSessionId;
                 useOpenCodeStore.getState().setCurrentSessionId(null);
-                // 重置 hasRequestedSession，允许 ChatView 加载历史会话
-                useOpenCodeStore.getState().setHasRequestedSession(false);
-                console.log("[SessionManager] 切换到 OpenCode 模式，重置会话状态");
+                console.log("[SessionManager:switchMode] 🟡 清除 currentSessionId:", {
+                    timestamp,
+                    prevSessionId,
+                    newSessionId: useOpenCodeStore.getState().currentSessionId,
+                });
+
+                // 只有不是正在创建新会话时，才重置 hasRequestedSession
+                if (!isCreatingNewChat) {
+                    useOpenCodeStore.getState().setHasRequestedSession(false);
+                    console.log(
+                        "[SessionManager:switchMode] 🟠 isCreatingNewChat=false，重置 hasRequestedSession（将加载历史会话）",
+                    );
+                } else {
+                    console.log(
+                        "[SessionManager:switchMode] 🟢 isCreatingNewChat=true，不重置 hasRequestedSession（将创建新会话）",
+                    );
+                }
             }
 
             // 通知扩展层模式已切换
@@ -359,3 +382,32 @@ export const createNewClaudeCodeSession = () => {
 export const createNewOpenCodeSession = () => {
     return useSessionManagerStore.getState().createNewSession(SessionMode.OPENCODE);
 };
+
+// ============================================================================
+// 初始化逻辑：处理 webview 重新加载时的目标模式
+// ============================================================================
+
+/**
+ * 初始化目标模式
+ * 当 webview 被重新加载时（通过 reloadWebviewWithMode），__TARGET_MODE__ 会被设置
+ * 此时需要同步设置 isCreatingNewChat 标志，防止 ChatView 自动加载历史会话
+ */
+export async function initializeTargetMode(): Promise<void> {
+    if (typeof window !== "undefined") {
+        const targetMode = (window as any).__TARGET_MODE__;
+        if (targetMode === "opencode") {
+            console.log(
+                "[SessionManager:initializeTargetMode] 🔵 检测到目标模式 OpenCode，设置 isCreatingNewChat=true",
+            );
+            const { useOpenCodeStore } = await import("./opencodeStore");
+            useOpenCodeStore.getState().setIsCreatingNewChat(true);
+            // 清除标志，防止后续重复初始化
+            delete (window as any).__TARGET_MODE__;
+        }
+    }
+}
+
+// 自动执行初始化
+initializeTargetMode().catch((err) => {
+    console.error("[SessionManager:initializeTargetMode] 初始化失败:", err);
+});

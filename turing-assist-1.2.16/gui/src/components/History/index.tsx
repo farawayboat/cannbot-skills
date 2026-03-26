@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import Shortcut from "../gui/Shortcut";
 
 import { XMarkIcon } from "@heroicons/react/24/solid";
@@ -29,6 +30,7 @@ import { HistoryTableRow } from "./HistoryTableRow";
 import { groupSessionsByDate, parseDate } from "./util";
 
 export function History() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -127,8 +129,8 @@ export function History() {
     dispatch(
       setDialogMessage(
         <ConfirmationDialog
-          title={`Clear sessions`}
-          text={`Are you sure you want to permanently delete all chat sessions, including the current chat session?`}
+          title={t("history.clearSessionsTitle")}
+          text={t("history.clearSessionsText")}
           onConfirm={async () => {
             // optimistic update
             dispatch(setAllSessionMetadata([]));
@@ -156,7 +158,7 @@ export function History() {
         <input
           className="bg-vsc-input-background text-vsc-foreground flex-1 rounded-md border border-none py-1 pl-2 pr-8 text-sm outline-none focus:outline-none"
           ref={searchInputRef}
-          placeholder="Search past sessions"
+          placeholder={t("history.searchPlaceholder")}
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -178,11 +180,10 @@ export function History() {
         {filteredAndSortedSessions.length === 0 && (
           <div className="m-3 text-center">
             {isSessionMetadataLoading ? (
-              "Loading Sessions..."
+              t("history.loadingSessions")
             ) : (
               <>
-                No past sessions found. To start a new session, either click the
-                "+" button or use the keyboard shortcut:{" "}
+                {t("history.noSessionsFound")}
                 <Shortcut>meta L</Shortcut>
               </>
             )}
@@ -215,19 +216,8 @@ export function History() {
 
       <div className="border-border flex flex-col items-end justify-center border-0 border-t border-solid px-2 py-3 text-xs">
         <Button variant="secondary" size="sm" onClick={showClearSessionsDialog}>
-          Clear chats
+          {t("history.clearChats")}
         </Button>
-        <span
-          className="text-description text-2xs"
-          data-testid="history-sessions-note"
-        >
-          Chat history is saved to{" "}
-          <span className="italic">
-            {platform === "windows"
-              ? "%USERPROFILE%/.continue"
-              : "~/.continue/sessions"}
-          </span>
-        </span>
       </div>
     </div>
   );

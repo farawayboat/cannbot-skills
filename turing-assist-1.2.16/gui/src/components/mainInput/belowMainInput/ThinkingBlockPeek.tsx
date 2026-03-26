@@ -3,6 +3,7 @@ import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { ChevronUpIcon } from "@heroicons/react/24/solid";
 import { ChatHistoryItem } from "core";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 
 import { AnimatedEllipsis } from "../../AnimatedEllipsis";
@@ -33,6 +34,7 @@ function ThinkingBlockPeek({
   inProgress,
   tokens,
 }: ThinkingBlockPeekProps) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [startTime, setStartTime] = useState<number | null>(null);
   const [elapsedTime, setElapsedTime] = useState<string>("");
@@ -69,13 +71,13 @@ function ThinkingBlockPeek({
           >
             {inProgress ? (
               <span>
-                {redactedThinking ? "Redacted Thinking" : "Thinking"}
+                {redactedThinking ? t("chat.redactedThinking") : t("chat.thinking")}
                 <AnimatedEllipsis />
               </span>
             ) : redactedThinking ? (
-              "Redacted Thinking"
+              t("chat.redactedThinking")
             ) : (
-              "Thought" +
+              t("chat.thought") +
               (elapsedTime ? ` for ${elapsedTime}` : "") +
               (tokens ? ` (${tokens} tokens)` : "")
             )}

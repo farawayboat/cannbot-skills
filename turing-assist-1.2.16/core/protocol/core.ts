@@ -27,6 +27,7 @@ import {
   ExperimentalModelRoles,
   FileSymbolMap,
   IdeSettings,
+  InternalMcpOptions,
   LLMFullCompletionOptions,
   McpUiState,
   MessageOption,
@@ -91,6 +92,12 @@ export type ToCoreFromIdeOrWebviewProtocol = {
     },
     void,
   ];
+  "config/testModelConnection": [
+    {
+      model: SerializedContinueConfig["models"][number];
+    },
+    { success: boolean; error?: string },
+  ];
   "config/addLocalWorkspaceBlock": [
     { blockType: BlockType; baseFilename?: string },
     void,
@@ -149,6 +156,15 @@ export type ToCoreFromIdeOrWebviewProtocol = {
     void,
   ];
   "mcp/setServerEnabled": [{ id: string; enabled: boolean }, void];
+  "mcp/testConnection": [
+    {
+      config: InternalMcpOptions;
+    },
+    {
+      success: boolean;
+      error?: string;
+    },
+  ];
   "mcp/getPrompt": [
     {
       serverName: string;
@@ -171,6 +187,13 @@ export type ToCoreFromIdeOrWebviewProtocol = {
     {
       serverId: string;
       serverUrl: string;
+    },
+    void,
+  ];
+  "mcp/addServer": [
+    {
+      name: string;
+      config: InternalMcpOptions;
     },
     void,
   ];

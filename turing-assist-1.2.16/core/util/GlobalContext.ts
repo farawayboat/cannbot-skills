@@ -54,6 +54,9 @@ export type GlobalContextType = {
       codeVerifier?: string;
     };
   };
+  obsLastModified: {
+    [obsObjectKey: string]: string;
+  };
 };
 
 /**

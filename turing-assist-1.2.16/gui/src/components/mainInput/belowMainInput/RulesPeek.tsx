@@ -2,6 +2,7 @@ import { DocumentTextIcon, GlobeAltIcon } from "@heroicons/react/24/outline";
 import { RuleMetadata } from "core";
 import { getRuleSourceDisplayName } from "core/llm/rules/rules-utils";
 import { ComponentType, useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import ToggleDiv from "../../ToggleDiv";
 import { useOpenRule } from "../Lump/useEditBlock";
 
@@ -15,6 +16,7 @@ interface RulesPeekItemProps {
 }
 
 export function RulesPeekItem({ rule }: RulesPeekItemProps) {
+  const { t } = useTranslation();
   const isGlobal = rule.alwaysApply ?? !rule.globs;
   const openRule = useOpenRule();
 
@@ -33,12 +35,12 @@ export function RulesPeekItem({ rule }: RulesPeekItemProps) {
 
         <div className="flex min-w-0 flex-1 gap-2 text-xs">
           <div className="max-w-[50%] flex-shrink-0 truncate font-medium">
-            {rule.name || "Agent rule"}
+            {rule.name || t("chat.agentRule")}
           </div>
 
           <div className="min-w-0 flex-1 overflow-hidden truncate whitespace-nowrap text-xs text-gray-500">
             {isGlobal
-              ? "Always applied"
+              ? t("chat.alwaysApplied")
               : `Pattern: ${typeof rule.globs === "string" ? rule.globs : Array.isArray(rule.globs) ? rule.globs.join(", ") : ""}`}
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import React, { useCallback, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import styled from "styled-components";
 import { defaultBorderRadius } from "..";
@@ -128,6 +129,7 @@ const TabBarSpace = styled.div`
 `;
 
 export const TabBar = React.forwardRef<HTMLDivElement>((_, ref) => {
+  const { t } = useTranslation();
   const dispatch = useDispatch<AppDispatch>();
   const currentSessionId = useSelector((state: RootState) => state.session.id);
   const currentSessionTitle = useSelector(
@@ -168,7 +170,7 @@ export const TabBar = React.forwardRef<HTMLDivElement>((_, ref) => {
     dispatch(
       addTab({
         id: generateId(),
-        title: `Chat ${tabs.length + 1}`,
+        title: `${t("tabs.chat")} ${tabs.length + 1}`,
         isActive: true,
         sessionId: undefined,
       }),

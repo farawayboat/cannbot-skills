@@ -1,11 +1,13 @@
+import { useTranslation } from "react-i18next";
 import { useDispatch } from "react-redux";
 import AddDocsDialog from "../../../components/dialogs/AddDocsDialog";
-import { Card, Divider } from "../../../components/ui";
+import { Card } from "../../../components/ui";
 import { setDialogMessage, setShowDialog } from "../../../redux/slices/uiSlice";
 import { ConfigHeader } from "../components/ConfigHeader";
 import DocsIndexingStatuses from "./docs/DocsSection";
 
 export function DocsSection() {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
 
   function handleAddDocs() {
@@ -16,9 +18,9 @@ export function DocsSection() {
   return (
     <div>
       <ConfigHeader
-        title="Documentation"
+        title={t("docs.title")}
         onAddClick={handleAddDocs}
-        addButtonTooltip="Add documentation"
+        addButtonTooltip={t("docs.addDocumentation")}
         variant="sm"
       />
 

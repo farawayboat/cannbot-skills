@@ -73,6 +73,9 @@ const mockVscodeApi = {
 // Adding to global for webview tests
 (globalThis as Record<string, unknown>).acquireVsCodeApi = vi.fn(() => mockVscodeApi);
 
+// Mock global vscode object for webview components that use it directly
+(globalThis as Record<string, unknown>).vscode = mockVscodeApi;
+
 // Mock scrollIntoView for tests
 Element.prototype.scrollIntoView = vi.fn();
 

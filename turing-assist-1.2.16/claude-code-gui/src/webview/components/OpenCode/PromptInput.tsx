@@ -53,6 +53,8 @@ export interface PromptInputProps {
     supportsCode?: boolean;
     /** 打开skills选择器回调 */
     onSkillsOpen?: () => void;
+    /** 打开connect对话框回调 */
+    onConnectOpen?: () => void;
     /** 服务器命令列表 */
     serverCommands?: ServerCommand[];
 }
@@ -263,6 +265,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     supportsDocuments = true,
     supportsCode = true,
     onSkillsOpen,
+    onConnectOpen,
     serverCommands = [],
 }) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -710,6 +713,7 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 serverCommands={serverCommands}
                 onSelect={handleSlashSelect}
                 onSkillsOpen={onSkillsOpen}
+                onConnectOpen={onConnectOpen}
                 onClose={() => setSlashOpen(false)}
             />
 

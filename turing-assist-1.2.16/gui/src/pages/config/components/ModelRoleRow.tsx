@@ -1,9 +1,6 @@
 import { ModelRole } from "@continuedev/config-yaml";
-import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import { ModelDescription } from "core";
 import { ReactNode } from "react";
-import { ToolTip } from "../../../components/gui/Tooltip";
-import { Button } from "../../../components/ui";
 import ModelRoleSelector from "./ModelRoleSelector";
 
 interface ModelRoleRowProps {
@@ -50,18 +47,6 @@ export function ModelRoleRow({
             hideTitle={true}
           />
         </div>
-        {selectedModel && (
-          <ToolTip content="Configure">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onConfigure(selectedModel)}
-              className="text-description hover:enabled:text-foreground my-0 h-6 w-6 p-0"
-            >
-              <Cog6ToothIcon className="h-4 w-4 flex-shrink-0" />
-            </Button>
-          </ToolTip>
-        )}
       </div>
     </div>
   );

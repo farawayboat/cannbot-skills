@@ -185,6 +185,26 @@ const handleDeleteConversation = async (
     }
 };
 
+const handleRenameConversation = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const sessionId = message.sessionId as string | undefined;
+    const newTitle = message.newTitle as string | undefined;
+
+    if (sessionId && newTitle) {
+        const renamed = await context.conversationService.renameConversation(sessionId, newTitle);
+        if (renamed) {
+            context.postMessage({
+                type: "conversationRenamed",
+                sessionId,
+                newTitle,
+            });
+            context.sendConversationList();
+        }
+    }
+};
+
 // ============================================================================
 // Settings Handlers
 // ============================================================================
@@ -946,10 +966,10 @@ const handleSwitchToCannAssist = async (
     try {
         await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "cann-assist");
         await vscode.commands.executeCommand("cann-assist.GUIView.focus");
-        console.log("[MessageHandler] Switched to CANNBOT view");
+        console.log("[MessageHandler] Switched to CANN-ASSIST view");
     } catch (error) {
-        console.error("[MessageHandler] Failed to switch to CANNBOT:", error);
-        vscode.window.showErrorMessage("切换到 CANNBOT 失败");
+        console.error("[MessageHandler] Failed to switch to CANN-ASSIST:", error);
+        vscode.window.showErrorMessage("切换到 CANN-ASSIST 失败");
     }
 };
 
@@ -1023,6 +1043,27 @@ const handleUpdateProcessingContext = (
     vscode.commands.executeCommand("setContext", "claude-code-gui.isProcessing", isProcessing);
 };
 
+/**
+ * Handle check Claude CLI installation request
+ * Executes claude --version to verify installation
+ */
+const handleCheckClaudeCli = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[MessageHandler] handleCheckClaudeCli 开始执行...");
+    const result = await context.claudeService.checkClaudeCliInstalled();
+    console.log("[MessageHandler] Claude CLI 检测结果:", result);
+    const responseMessage = {
+        type: "claudeCliStatus",
+        installed: result.installed,
+        version: result.version,
+        error: result.error,
+    };
+    console.log("[MessageHandler] 发送 claudeCliStatus 消息到前端:", responseMessage);
+    context.postMessage(responseMessage);
+};
+
 // ============================================================================
 
 // ============================================================================
@@ -1046,7 +1087,8 @@ export const messageHandlers: MessageHandlerMap = {
     // Conversation handlers
     getConversationList: requireLogin(handleGetConversationList),
     loadConversation: requireLogin(handleLoadConversation),
-    deleteConversation: requireLogin(handleDeleteConversation),
+    deleteConversation: handleDeleteConversation,
+    renameConversation: handleRenameConversation,
 
     // New conversation API handlers for unified storage
     loadConversationApi: handleLoadConversationApi,
@@ -1115,6 +1157,7 @@ export const messageHandlers: MessageHandlerMap = {
 
     // State sync handlers
     updateProcessingContext: handleUpdateProcessingContext,
+    checkClaudeCli: handleCheckClaudeCli,
 
     // OpenCode handlers
     ...opencodeMessageHandlers,

@@ -1,5 +1,6 @@
 import { Cog6ToothIcon } from "@heroicons/react/24/outline";
 import { useContext } from "react";
+import { useTranslation } from "react-i18next";
 import { AssistantIcon } from "../../../components/AssistantAndOrgListbox/AssistantIcon";
 import { ToolTip } from "../../../components/gui/Tooltip";
 import { Button, Card, Divider, EmptyState } from "../../../components/ui";
@@ -9,6 +10,7 @@ import { useAppSelector } from "../../../redux/hooks";
 import { ConfigHeader } from "../components/ConfigHeader";
 
 export function ConfigsSection() {
+  const { t } = useTranslation();
   const { profiles, selectedProfile } = useAuth();
   const ideMessenger = useContext(IdeMessengerContext);
   const configError = useAppSelector((state) => state.config.configError);
@@ -24,9 +26,9 @@ export function ConfigsSection() {
   return (
     <>
       <ConfigHeader
-        title="Configs"
+        title={t("configs.title")}
         onAddClick={handleAddConfig}
-        addButtonTooltip="Add config"
+        addButtonTooltip={t("configs.addConfigTooltip")}
       />
 
       <Card>
@@ -98,7 +100,7 @@ export function ConfigsSection() {
             );
           })
         ) : (
-          <EmptyState message="No agents configured. Click the + button to add your first agent." />
+          <EmptyState message={t("configs.noAgentsConfigured")} />
         )}
       </Card>
     </>

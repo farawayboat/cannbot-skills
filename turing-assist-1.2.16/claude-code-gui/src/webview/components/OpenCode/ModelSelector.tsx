@@ -7,26 +7,26 @@
  * @module components/OpenCode/ModelSelector
  */
 
+import { Check, ChevronDown, RefreshCw, Sparkles } from "lucide-react"
 import React, { useCallback, useMemo, useState } from "react"
-import { ChevronDown, Check, Sparkles } from "lucide-react"
+import type {
+    OpenCodeModelRef,
+    OpenCodeProvider,
+    OpenCodeProvidersData,
+} from "../../../shared/types/session"
 import { cn } from "../../../shared/utils/cn"
 import {
     SearchableListPopover,
-    SearchableListPopoverTrigger,
     SearchableListPopoverContent,
-    SearchableListPopoverSearch,
-    SearchableListPopoverList,
+    SearchableListPopoverEmpty,
     SearchableListPopoverGroup,
     SearchableListPopoverItem,
-    SearchableListPopoverEmpty,
+    SearchableListPopoverList,
+    SearchableListPopoverSearch,
+    SearchableListPopoverTrigger,
     useSearchableListPopoverSearch,
 } from "../../ui/searchable-list-popover"
 import { ProviderIcon } from "./ProviderIcon"
-import type {
-    OpenCodeProvider,
-    OpenCodeModelRef,
-    OpenCodeProvidersData,
-} from "../../../shared/types/session"
 
 // ============================================================================
 // Shared toolbar trigger styles - 与 palot 完全一致
@@ -61,6 +61,10 @@ interface ModelSelectorProps {
     disabled?: boolean
     /** Recent models for "Last used" group */
     recentModels?: OpenCodeModelRef[]
+    /** Whether providers are being loaded */
+    isLoadingProviders?: boolean
+    /** Callback to refresh providers */
+    onRefreshProviders?: () => void
 }
 
 // ============================================================================
@@ -139,7 +143,7 @@ function ModelSelectorList({ models, lastUsedModels, activeValue, onSelect }: Mo
                 <>
                     {/* Last used group — 仅在非搜索时显示 */}
                     {!search && lastUsedModels && lastUsedModels.length > 0 && (
-                        <SearchableListPopoverGroup label="Last used">
+                        <SearchableListPopoverGroup label="最近使用">
                             {lastUsedModels.map((model) => (
                                 <SearchableListPopoverItem
                                     key={`recent-${model.value}`}
@@ -165,11 +169,14 @@ function ModelSelectorList({ models, lastUsedModels, activeValue, onSelect }: Mo
                     )}
 
                     {/* Provider-grouped models */}
-                    {Array.from(grouped.entries()).map(([providerName, providerModels]) => {
+                    {Array.from(grouped.entries()).map(([providerName, providerModels], index) => {
                         const providerId = providerModels[0]?.providerID
+                        // 第一个分组之后的都显示分割线（如果有 Last used 则从第一个就显示分割线）
+                        const showDivider = !search && lastUsedModels && lastUsedModels.length > 0 ? true : index > 0
                         return (
                             <SearchableListPopoverGroup
                                 key={providerName}
+                                showDivider={showDivider}
                                 label={
                                     <>
                                         {providerId && (
@@ -220,9 +227,11 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
     onSelectModel,
     disabled = false,
     recentModels,
+    isLoadingProviders = false,
+    onRefreshProviders,
 }) => {
     const models = useMemo(
-        () => (providers ? flattenModels(providers.providers) : []),
+        () => (providers?.providers ? flattenModels(providers.providers) : []),
         [providers],
     )
 
@@ -275,9 +284,14 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     TOOLBAR_TRIGGER_BASE_CN,
                     "hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50",
                 )}
-                disabled={disabled}
+                disabled={disabled || isLoadingProviders}
             >
-                {activeModel ? (
+                {isLoadingProviders ? (
+                    <>
+                        <RefreshCw className="size-3 animate-spin" />
+                        <span className="text-muted-foreground">Loading...</span>
+                    </>
+                ) : activeModel ? (
                     <>
                         <ProviderIcon
                             id={activeModel.providerID}
@@ -299,6 +313,27 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     activeValue={activeValue}
                     onSelect={handleSelect}
                 />
+                {/* 刷新按钮 */}
+                {onRefreshProviders && (
+                    <div className="border-t p-1">
+                        <button
+                            onClick={() => {
+                                onRefreshProviders();
+                                setOpen(false);
+                            }}
+                            disabled={isLoadingProviders}
+                            className="hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs text-muted-foreground outline-hidden transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <RefreshCw
+                                className={cn(
+                                    "size-3",
+                                    isLoadingProviders && "animate-spin",
+                                )}
+                            />
+                            <span>{isLoadingProviders ? "正在刷新..." : "重启服务器并刷新"}</span>
+                        </button>
+                    </div>
+                )}
             </SearchableListPopoverContent>
         </SearchableListPopover>
     )

@@ -100,7 +100,9 @@ class MCPConnection {
   async disconnect(disable = false) {
     this.abortController.abort();
     await this.client.close();
-    await this.transport.close();
+    if (typeof this.transport.close === "function") {
+      await this.transport.close();
+    }
     this.status = disable ? "disabled" : "not-connected";
   }
 

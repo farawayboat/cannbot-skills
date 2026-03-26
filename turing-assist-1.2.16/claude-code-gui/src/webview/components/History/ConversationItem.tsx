@@ -27,6 +27,14 @@ export interface ConversationItemProps {
     onViewDetails?: (id: string, title: string) => void;
     /** Optional cost information */
     cost?: number;
+    /** Whether to show message count badge (default: true) */
+    showMessageCount?: boolean;
+    /** Whether to show cost bar (default: true) */
+    showCostBar?: boolean;
+    /** Whether to show view details button (default: true) */
+    showViewDetails?: boolean;
+    /** Time format (default: 'relative') */
+    timeFormat?: "relative" | "absolute";
 }
 
 /**
@@ -47,6 +55,19 @@ const formatRelativeTime = (timestamp: number): string => {
     return "Just now";
 };
 
+/**
+ * Format timestamp as absolute time (yyyy-mm-dd HH:mm)
+ */
+const formatAbsoluteTime = (timestamp: number): string => {
+    const date = new Date(timestamp);
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
+};
+
 export const ConversationItem: React.FC<ConversationItemProps> = ({
     conversation,
     isActive = false,
@@ -55,11 +76,21 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     onRename,
     onViewDetails,
     cost,
+    showMessageCount = true,
+    showCostBar = true,
+    showViewDetails = true,
+    timeFormat = "relative",
 }) => {
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editTitle, setEditTitle] = useState(conversation.title);
     const inputRef = useRef<HTMLInputElement>(null);
+
+    // Format time based on timeFormat prop
+    const formattedTime =
+        timeFormat === "absolute"
+            ? formatAbsoluteTime(conversation.updatedAt)
+            : formatRelativeTime(conversation.updatedAt);
 
     // 当进入编辑模式时，聚焦输入框并选中文本
     useEffect(() => {
@@ -94,46 +125,61 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         setShowDeleteConfirm(false);
     }, []);
 
-    const handleViewDetailsClick = useCallback((event: React.MouseEvent) => {
-        event.stopPropagation();
-        onViewDetails?.(conversation.id, conversation.title);
-    }, [onViewDetails, conversation.id, conversation.title]);
+    const handleViewDetailsClick = useCallback(
+        (event: React.MouseEvent) => {
+            event.stopPropagation();
+            onViewDetails?.(conversation.id, conversation.title);
+        },
+        [onViewDetails, conversation.id, conversation.title],
+    );
 
-    const handleEditClick = useCallback((event: React.MouseEvent) => {
-        event.stopPropagation();
-        setEditTitle(conversation.title);
-        setIsEditing(true);
-        setShowDeleteConfirm(false);
-    }, [conversation.title]);
+    const handleEditClick = useCallback(
+        (event: React.MouseEvent) => {
+            event.stopPropagation();
+            setEditTitle(conversation.title);
+            setIsEditing(true);
+            setShowDeleteConfirm(false);
+        },
+        [conversation.title],
+    );
 
-    const handleSaveEdit = useCallback((event: React.MouseEvent) => {
-        event.stopPropagation();
-        const trimmedTitle = editTitle.trim();
-        if (trimmedTitle && trimmedTitle !== conversation.title && onRename) {
-            onRename(conversation.id, trimmedTitle);
-        }
-        setIsEditing(false);
-    }, [editTitle, conversation.id, conversation.title, onRename]);
-
-    const handleCancelEdit = useCallback((event: React.MouseEvent) => {
-        event.stopPropagation();
-        setEditTitle(conversation.title);
-        setIsEditing(false);
-    }, [conversation.title]);
-
-    const handleInputKeyDown = useCallback((event: React.KeyboardEvent) => {
-        event.stopPropagation();
-        if (event.key === "Enter") {
+    const handleSaveEdit = useCallback(
+        (event: React.MouseEvent) => {
+            event.stopPropagation();
             const trimmedTitle = editTitle.trim();
             if (trimmedTitle && trimmedTitle !== conversation.title && onRename) {
                 onRename(conversation.id, trimmedTitle);
             }
             setIsEditing(false);
-        } else if (event.key === "Escape") {
+        },
+        [editTitle, conversation.id, conversation.title, onRename],
+    );
+
+    const handleCancelEdit = useCallback(
+        (event: React.MouseEvent) => {
+            event.stopPropagation();
             setEditTitle(conversation.title);
             setIsEditing(false);
-        }
-    }, [editTitle, conversation.id, conversation.title, onRename]);
+        },
+        [conversation.title],
+    );
+
+    const handleInputKeyDown = useCallback(
+        (event: React.KeyboardEvent) => {
+            event.stopPropagation();
+            if (event.key === "Enter") {
+                const trimmedTitle = editTitle.trim();
+                if (trimmedTitle && trimmedTitle !== conversation.title && onRename) {
+                    onRename(conversation.id, trimmedTitle);
+                }
+                setIsEditing(false);
+            } else if (event.key === "Escape") {
+                setEditTitle(conversation.title);
+                setIsEditing(false);
+            }
+        },
+        [editTitle, conversation.id, conversation.title, onRename],
+    );
 
     const handleInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
         setEditTitle(event.target.value);
@@ -164,6 +210,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                             placeholder="输入新标题"
                         />
                         <button
+                            type="button"
                             onClick={handleSaveEdit}
                             className="p-1 text-green-400 hover:text-green-300"
                             title="保存"
@@ -171,6 +218,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                             <Check size={14} />
                         </button>
                         <button
+                            type="button"
                             onClick={handleCancelEdit}
                             className="p-1 text-zinc-400 hover:text-zinc-300"
                             title="取消"
@@ -195,19 +243,21 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             {/* Metadata Row */}
             <div className="flex items-center gap-3 mt-2 text-[11px]">
                 {/* Time */}
-                <span className="text-white/40">{formatRelativeTime(conversation.updatedAt)}</span>
+                <span className="text-white/40">{formattedTime}</span>
 
                 {/* Message Count Badge */}
-                <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 font-medium">
-                    {conversation.messageCount} msgs
-                </span>
+                {showMessageCount && (
+                    <span className="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 font-medium">
+                        {conversation.messageCount} msgs
+                    </span>
+                )}
 
                 {/* Usage/Cost Bar (Green Block) */}
-                {cost !== undefined && cost > 0 && (
+                {showCostBar && cost !== undefined && cost > 0 && (
                     <div className="h-1.5 w-8 bg-green-900/30 rounded-full overflow-hidden">
                         <div
                             className="h-full bg-green-500 rounded-full"
-                            style={{ width: `${Math.min(100, cost * 10)}%` }} // Rough viz
+                            style={{ width: `${Math.min(100, cost * 10)}%` }}
                         />
                     </div>
                 )}
@@ -221,6 +271,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button
+                            type="button"
                             onClick={handleConfirmDelete}
                             className="p-1 text-red-400 hover:text-red-300"
                             title="确认删除"
@@ -228,6 +279,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                             <Trash2 size={14} />
                         </button>
                         <button
+                            type="button"
                             onClick={handleCancelDelete}
                             className="p-1 text-zinc-400 hover:text-zinc-300"
                             title="取消"
@@ -238,8 +290,9 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                 ) : isEditing ? null : (
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                         {/* View Details button */}
-                        {onViewDetails && (
+                        {onViewDetails && showViewDetails && (
                             <button
+                                type="button"
                                 onClick={handleViewDetailsClick}
                                 className="p-1 text-zinc-400 hover:text-blue-400 transition-colors"
                                 title="查看详情"
@@ -250,6 +303,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                         {/* Rename button */}
                         {onRename && (
                             <button
+                                type="button"
                                 onClick={handleEditClick}
                                 className="p-1 text-zinc-400 hover:text-blue-400 transition-colors"
                                 title="重命名"
@@ -259,6 +313,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                         )}
                         {/* Delete button */}
                         <button
+                            type="button"
                             onClick={handleDeleteClick}
                             className="p-1 text-zinc-400 hover:text-red-400 transition-colors"
                             title="删除"

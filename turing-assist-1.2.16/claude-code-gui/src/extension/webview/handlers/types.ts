@@ -11,10 +11,10 @@ import * as vscode from "vscode";
 import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
 import { MCPService } from "../../services/MCPService";
-import { OpenCodeConfigService } from "../../services/OpenCodeConfigService";
 import { OpenCodeService } from "../../services/OpenCodeService";
+import { OpenCodeConfigService } from "../../services/OpenCodeConfigService";
+import { SkillsService, SkillConfig, SkillContent } from "../../services/SkillsService";
 import { PermissionService } from "../../services/PermissionService";
-import { SkillConfig, SkillContent, SkillsService } from "../../services/SkillsService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
 
 // ============================================================================
@@ -136,35 +136,9 @@ export function requireLogin(handler: MessageHandler): MessageHandler {
         const isLoggedIn = await context.claudeService.checkCannAssistLoginStatus();
         if (!isLoggedIn) {
             console.log("[RequireLogin] User not logged in, redirecting to login page");
-            
-            try {
-                // 获取当前活动的GUI模式
-                const activeGui = await vscode.commands.executeCommand("getContext", "cann-assist.activeGUI") as string | undefined;
-                console.log("[RequireLogin] Current active GUI mode:", activeGui);
-                
-                if (activeGui && activeGui !== "cann-assist") {
-                    // 如果在GUI模式下（claude-code 或 opencode），直接切换到登录模式
-                    console.log("[RequireLogin] Current mode is GUI:", activeGui, ", switching to login view");
-                    
-                    // 显示提示信息并直接切换到登录界面
-                    vscode.window.showInformationMessage("请先登录 CANNBOT 才能使用此功能");
-                    vscode.commands.executeCommand("switchToCannAssist");
-                    
-                } else {
-                    // 如果在侧边栏模式下，使用原有的逻辑
-                    console.log("[RequireLogin] Current mode is sidebar, using original redirect logic");
-                    await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
-                    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-                    vscode.window.showInformationMessage("请先登录 CANNBOT 才能使用此功能");
-                }
-            } catch (error) {
-                console.error("[RequireLogin] Error checking current mode:", error);
-                // 如果检测失败，使用默认的侧边栏逻辑
-                await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
-                await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-                vscode.window.showInformationMessage("请先登录 CANNBOT 才能使用此功能");
-            }
-            
+            await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
+            await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            vscode.window.showInformationMessage("请先登录 CANN-ASSIST 才能使用此功能");
             return;
         }
         return handler(message, context);

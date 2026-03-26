@@ -55,7 +55,6 @@
     "vitest": "^3.1.4"
   },
   "dependencies": {
-    "dayjs": "^1.11.13",
     "@anthropic-ai/sdk": "^0.62.0",
     "@aws-sdk/client-bedrock-runtime": "^3.931.0",
     "@aws-sdk/client-sagemaker-runtime": "^3.894.0",
@@ -81,9 +80,11 @@
     "cheerio": "^1.0.0-rc.12",
     "commander": "^12.0.0",
     "comment-json": "^4.2.3",
+    "dayjs": "^1.11.13",
     "dbinfoz": "^0.14.0",
     "diff": "^8.0.3",
     "dotenv": "^16.4.5",
+    "esdk-obs-nodejs": "^3.26.2",
     "fastest-levenshtein": "^1.0.16",
     "filtrex": "^3.1.0",
     "follow-redirects": "^1.15.5",

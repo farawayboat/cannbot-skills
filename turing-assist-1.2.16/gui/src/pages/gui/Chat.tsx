@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { ErrorBoundary } from "react-error-boundary";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { Button, lightGray, vscBackground } from "../../components";
 import { ChatTurn } from "../../components/chat";
@@ -107,6 +108,7 @@ function fallbackRender({ error, resetErrorBoundary }: any) {
 }
 
 export function Chat() {
+  const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const reduxStore = useStore<RootState>();
@@ -503,7 +505,7 @@ export function Chat() {
                     className="flex items-center gap-2"
                   >
                     <ArrowLeftIcon className="h-3 w-3" />
-                    <span className="text-xs">Last Session</span>
+                    <span className="text-xs">{t("tabs.lastSession")}</span>
                   </NewSessionButton>
                 )}
               </div>

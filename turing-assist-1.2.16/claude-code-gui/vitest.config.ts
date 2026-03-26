@@ -49,6 +49,7 @@ export default defineConfig({
             "@shared": resolve(__dirname, "src/shared"),
             "@components": resolve(__dirname, "src/webview/components"),
             "@hooks": resolve(__dirname, "src/webview/hooks"),
+            "@stores": resolve(__dirname, "src/webview/stores"),
             "@utils": resolve(__dirname, "src/shared/utils"),
             "@types": resolve(__dirname, "src/shared/types"),
         },

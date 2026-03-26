@@ -261,7 +261,7 @@ export const providers: Partial<Record<string, ProviderInfo>> = {
     provider: "openai",
     description: "Use Alibaba DashScope (Bailian) API for LLMs",
     longDescription: `Alibaba DashScope provides access to powerful AI models including GLM series. To get started, visit [DashScope Console](https://dashscope.console.aliyun.com/) to obtain your API key.`,
-    icon: "aliyun.png",
+    icon: "aliyun.svg",
     tags: [ModelProviderTags.RequiresApiKey],
     refPage: "dashscope",
     apiKeyUrl: "https://dashscope.console.aliyun.com/apiKey",

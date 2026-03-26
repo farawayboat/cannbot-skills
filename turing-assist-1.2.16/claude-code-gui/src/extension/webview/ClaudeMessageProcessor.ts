@@ -347,16 +347,58 @@ export class ClaudeMessageProcessor {
     }
 
     /**
-     * Handle user messages (tool results)
+     * Handle user messages (tool results and text content)
      */
     private async _handleUserMessage(message: ClaudeUserMessage): Promise<void> {
         if (!message.message?.content) {
             return;
         }
 
-        for (const content of message.message.content) {
-            if (content.type === "tool_result") {
-                await this._processToolResult(content);
+        const messageContent = message.message.content as
+            | string
+            | Array<{ type: string; text?: string }>;
+
+        // Handle string content (e.g., <local-command-stdout>)
+        if (typeof messageContent === "string") {
+            console.log("[ClaudeMessageProcessor] _handleUserMessage - string content type");
+            if (messageContent.includes("<local-command-stdout>")) {
+                const match = messageContent.match(
+                    /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/,
+                );
+                if (match && match[1].trim()) {
+                    console.log(
+                        "[ClaudeMessageProcessor] Found <local-command-stdout>, sending message",
+                    );
+                    this._messagePoster.sendAndSaveMessage({
+                        type: "user",
+                        message: {
+                            content: `[local-command-stdout] ${match[1].trim()}`,
+                        },
+                    });
+                }
+            }
+            return;
+        }
+
+        // Handle array content
+        for (const item of messageContent) {
+            if (item.type === "tool_result") {
+                await this._processToolResult(item as ToolResultContent);
+            } else if (item.type === "text" && item.text) {
+                // Handle text content in user messages
+                if (item.text.includes("<local-command-stdout>")) {
+                    const match = item.text.match(
+                        /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/,
+                    );
+                    if (match && match[1].trim()) {
+                        this._messagePoster.sendAndSaveMessage({
+                            type: "user",
+                            message: {
+                                content: `[local-command-stdout] ${match[1].trim()}`,
+                            },
+                        });
+                    }
+                }
             }
         }
     }
@@ -369,7 +411,7 @@ export class ClaudeMessageProcessor {
         content?: unknown;
         is_error?: boolean;
     }): Promise<void> {
-        let resultContent: string = content.content
+        const resultContent: string = content.content
             ? typeof content.content === "object"
                 ? JSON.stringify(content.content, null, 2)
                 : String(content.content)
@@ -460,7 +502,7 @@ export class ClaudeMessageProcessor {
             });
 
             this._messagePoster.postMessage({
-                type: "clearLoading"
+                type: "clearLoading",
             });
 
             this._stateManager.incrementRequestCount();
@@ -498,7 +540,7 @@ export class ClaudeMessageProcessor {
             });
 
             this._messagePoster.postMessage({
-                type: "clearLoading"
+                type: "clearLoading",
             });
 
             // Update cost and tokens if available
@@ -519,18 +561,21 @@ export class ClaudeMessageProcessor {
 
             // Check if this is a find command being blocked (auto-intercepted by system)
             // If so, don't show the "task interrupted" message since we'll send a correction
-            const isFindCommandBlocked = message.permission_denials?.some(d => {
+            const isFindCommandBlocked = message.permission_denials?.some((d) => {
                 if (d.tool_name !== "Bash") return false;
                 const command = (d.tool_input?.command as string)?.toLowerCase() || "";
-                return /^\s*find\b/.test(command) ||
+                return (
+                    /^\s*find\b/.test(command) ||
                     /\bfind\.exe\b/.test(command) ||
-                    /\bfind\s+-/.test(command);
+                    /\bfind\s+-/.test(command)
+                );
             });
 
             // Only show interruption message if it's NOT a find command being blocked
             if (!isFindCommandBlocked) {
                 // Send user-friendly message about the interruption
-                const deniedTools = message.permission_denials?.map(d => d.tool_name).join(", ") || "工具";
+                const deniedTools =
+                    message.permission_denials?.map((d) => d.tool_name).join(", ") || "工具";
                 const userMessage = `⚠️ **任务已中断**：${deniedTools} 调用被拒绝。您可以继续对话或重新开始。`;
 
                 this._messagePoster.sendAndSaveMessage({
@@ -540,7 +585,9 @@ export class ClaudeMessageProcessor {
                     isFinal: true,
                 });
             } else {
-                console.log("[ClaudeMessageProcessor] Find command blocked - skipping interruption message");
+                console.log(
+                    "[ClaudeMessageProcessor] Find command blocked - skipping interruption message",
+                );
             }
 
             this._callbacks.onProcessingComplete({
@@ -561,13 +608,14 @@ export class ClaudeMessageProcessor {
             });
 
             this._messagePoster.postMessage({
-                type: "clearLoading"
+                type: "clearLoading",
             });
 
             // Send error message to user
-            const errorMessage = (message as { error?: string; message?: string }).error 
-                || (message as { error?: string; message?: string }).message 
-                || "发生未知错误";
+            const errorMessage =
+                (message as { error?: string; message?: string }).error ||
+                (message as { error?: string; message?: string }).message ||
+                "发生未知错误";
             this._messagePoster.sendAndSaveMessage({
                 type: "output",
                 data: `❌ **错误**：${errorMessage}`,

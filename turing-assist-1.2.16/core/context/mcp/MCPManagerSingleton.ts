@@ -146,6 +146,14 @@ export class MCPManagerSingleton {
     if (!connection) {
       throw new Error(`MCP Connection ${serverId} not found`);
     }
+    
+    // Disconnect first to avoid "Already connected" error
+    try {
+      await connection.disconnect(false);
+    } catch (e) {
+      console.error(`Error disconnecting MCP server ${serverId}:`, e);
+    }
+    
     await connection.connectClient(true, this.abortController.signal);
     if (this.onConnectionsRefreshed) {
       this.onConnectionsRefreshed();
@@ -162,6 +170,18 @@ export class MCPManagerSingleton {
         });
       }),
       (async () => {
+        // Disconnect all connections first to avoid "Already connected" error
+        await Promise.all(
+          Array.from(this.connections.values()).map(async (connection) => {
+            try {
+              await connection.disconnect(false);
+            } catch (e) {
+              console.error(`Error disconnecting MCP server ${connection.options.id}:`, e);
+            }
+          }),
+        );
+        
+        // Then reconnect all connections
         await Promise.all(
           Array.from(this.connections.values()).map(async (connection) => {
             await connection.connectClient(force, this.abortController.signal);
@@ -200,5 +220,42 @@ export class MCPManagerSingleton {
       name: promptName,
       arguments: args,
     });
+  }
+
+  async testConnection(config: InternalMcpOptions): Promise<{ success: boolean; error?: string }> {
+    const testId = `test-${Date.now()}`;
+    const testConfig = {
+      ...config,
+      id: testId,
+    };
+    
+    const connection = new MCPConnection(testConfig);
+    const abortController = new AbortController();
+    
+    try {
+      await connection.connectClient(true, abortController.signal);
+      
+      if (connection.status !== "connected") {
+        return {
+          success: false,
+          error: connection.errors.length > 0 ? connection.errors.join("\n") : `连接失败: ${connection.status}`,
+        };
+      }
+      
+      return { success: true };
+    } catch (e) {
+      const errorMessage = e instanceof Error ? e.message : String(e);
+      return {
+        success: false,
+        error: errorMessage,
+      };
+    } finally {
+      try {
+        abortController.abort();
+        await connection.client.close();
+      } catch (e) {
+        console.error("Error closing test connection:", e);
+      }
+    }
   }
 }

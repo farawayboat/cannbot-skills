@@ -471,8 +471,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     </Tooltip>
                 )}
 
-                {/* Review Panel 按钮 */}
-                {onOpenReviewPanel && (
+                {/* Review Panel 按钮 - 暂时隐藏 */}
+                {/* {onOpenReviewPanel && (
                     <Tooltip>
                         <TooltipTrigger
                             render={
@@ -495,17 +495,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                             <p className="text-xs">查看代码更改 (Ctrl+Shift+D)</p>
                         </TooltipContent>
                     </Tooltip>
-                )}
+                )} */}
 
-                {/* 上下文使用率 */}
-                {sessionId && messages && (
+                {/* 上下文使用率 - 暂时隐藏 */}
+                {/* {sessionId && messages && (
                     <ContextUsageIndicator
                         messages={messages}
                         providers={providers}
                         compaction={compaction}
                         selectedModel={selectedModel}
                     />
-                )}
+                )} */}
 
                 {/* Git 分支 */}
                 {vcsData?.branch && (

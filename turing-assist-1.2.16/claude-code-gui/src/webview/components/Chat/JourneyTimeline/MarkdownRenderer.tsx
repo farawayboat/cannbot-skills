@@ -90,7 +90,7 @@ const customComponents = {
         if (inline) {
             return (
                 <code
-                    className="px-1 py-0.5 mx-0.5 rounded bg-white/5 text-white/90 font-mono text-sm border border-white/10"
+                    className="font-mono text-sm"
                     {...props}
                 >
                     {children}

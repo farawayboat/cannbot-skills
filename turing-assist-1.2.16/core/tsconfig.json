@@ -27,6 +27,6 @@
     // This improves issue grouping in Sentry.
     "sourceRoot": "/"
   },
-  "include": ["./**/*.ts", "./**/*.js", "./**/*.d.ts"],
+  "include": ["./**/*.ts", "./**/*.js", "./**/*.d.ts", "./types/**/*.d.ts"],
   "exclude": ["dist"]
 }
