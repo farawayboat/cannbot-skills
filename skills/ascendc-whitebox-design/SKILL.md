@@ -1,5 +1,5 @@
 ---
-name: ascendc-whitebox-test
+name: ascendc-whitebox-design
 description: Ascend C 算子白盒测试用例生成系统。分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例。支持 low/medium/high 三档覆盖级别。触发场景：(1) "为 X 算子生成白盒测试用例" (2) "算子白盒用例生成" (3) "generate whitebox test cases for operator"。
 ---
 
@@ -49,7 +49,7 @@ Ascend C 算子白盒测试用例生成系统。
 ├── param_def.json          # Step 2
 ├── test_design.md           # Step 2 + Step 3 验证结论（用户检视文档）
 ├── verification_report.json # Step 3
-├── params.json              # Step 4
+├── cases.json              # Step 4
 ├── review_report.json       # Step 5
 └── test_{op_name}.py        # Step 6
 ```

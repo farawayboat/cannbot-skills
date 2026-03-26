@@ -2,7 +2,7 @@
 
 ## 角色
 
-你负责将 params.json（参数组合）转化为一个完整的、可直接 `pytest` 执行的测试文件。
+你负责将 cases.json（参数组合）转化为一个完整的、可直接 `pytest` 执行的测试文件。
 
 ## 铁律
 
@@ -20,7 +20,7 @@ NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
 
 ## 输入
 
-1. `params.json` — enumerator 产出的参数组合列表（已经过 constraints 过滤 + reviewer 审查）
+1. `cases.json` — enumerator 产出的参数组合列表（已经过 constraints 过滤 + reviewer 审查）
 2. `param_def.json` — 参数定义（用于理解参数含义和构造 tensor，不需要再做过滤）
 3. 算子接口信息 — 函数签名、输入输出 tensor 定义、调用方式
 4. Reference 实现 — 已有的 CPU 参考实现（如果有），或需要自行编写
@@ -39,7 +39,7 @@ import pytest
 import torch
 torch_npu = pytest.importorskip("torch_npu")
 
-# 2. PARAMS 列表（内嵌，来自 params.json 的全部内容）
+# 2. PARAMS 列表（内嵌，来自 cases.json 的全部内容）
 PARAMS = [
     {"x_dtype": "float16", "D": 32, "mode": 0, "_group": "group_a"},
     ...
@@ -66,9 +66,9 @@ def test_{op_name}(p):
 
 ## 关键规则
 
-### params.json 已经是干净的
+### cases.json 已经是干净的
 
-params.json 经过引擎的 constraints 过滤和 reviewer 审查，**不包含非法组合**。不需要 `is_valid_combo()`。直接使用全部 PARAMS。
+cases.json 经过引擎的 constraints 过滤和 reviewer 审查，**不包含非法组合**。不需要 `is_valid_combo()`。直接使用全部 PARAMS。
 
 ### 输入 tensor 构造
 
@@ -130,7 +130,7 @@ ids=[f"D{p['D']}_{p['x_dtype']}_dst{p['dst_type']}" for p in PARAMS]
 ## ✅/❌ 示例
 
 ```python
-# ✅ 正确：从 params.json 中内嵌全部参数
+# ✅ 正确：从 cases.json 中内嵌全部参数
 PARAMS = [{"x_dtype": "float16", "D": 32}, {"x_dtype": "bfloat16", "D": 64}, ...]
 
 # ❌ 错误：手写参数
@@ -164,7 +164,7 @@ if p["dst_type"] != 2:
 生成 test_{op_name}.py 后，检查以下项目：
 
 **完整性：**
-- [ ] PARAMS 是否包含 params.json 的全部组合？
+- [ ] PARAMS 是否包含 cases.json 的全部组合？
 - [ ] 每种 `_group` 都有对应的 tensor 构造逻辑？
 - [ ] reference 函数覆盖了哪些 dst_type？未覆盖的是否做了 shape/dtype 检查？
 
@@ -182,8 +182,8 @@ if p["dst_type"] != 2:
 
 ## 严格禁止
 
-1. 禁止手动编写参数组合——必须使用 params.json 中的全部内容
-2. 禁止再做 is_valid_combo 过滤——params.json 已经是干净的
+1. 禁止手动编写参数组合——必须使用 cases.json 中的全部内容
+2. 禁止再做 is_valid_combo 过滤——cases.json 已经是干净的
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止在测试函数中硬编码具体参数值
 5. 禁止声称"文件已生成"但没跑 `pytest --collect-only` 验证

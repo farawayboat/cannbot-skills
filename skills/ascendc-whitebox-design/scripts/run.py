@@ -127,7 +127,7 @@ def main():
 
     # Write
     os.makedirs(args.output_dir, exist_ok=True)
-    out_path = os.path.join(args.output_dir, "params.json")
+    out_path = os.path.join(args.output_dir, "cases.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(params, f, indent=2, ensure_ascii=False)
 

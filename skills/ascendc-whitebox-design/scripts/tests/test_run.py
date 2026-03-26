@@ -33,7 +33,7 @@ def _run(dims_dict, extra_args=None):
     if extra_args:
         cmd.extend(extra_args)
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=CWD)
-    params_path = os.path.join(tmp, "params.json")
+    params_path = os.path.join(tmp, "cases.json")
     params = None
     if os.path.exists(params_path):
         with open(params_path) as f:

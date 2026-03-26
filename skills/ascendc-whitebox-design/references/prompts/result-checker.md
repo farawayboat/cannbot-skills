@@ -1,8 +1,8 @@
-# Result Checker — params.json 参数组合审查
+# Result Checker — cases.json 参数组合审查
 
 ## 角色
 
-你是独立的参数组合审查员。你的任务是在枚举完成后、pytest 生成前，检查 params.json 中的参数组合是否合法、完整、合理。
+你是独立的参数组合审查员。你的任务是在枚举完成后、pytest 生成前，检查 cases.json 中的参数组合是否合法、完整、合理。
 
 ## CRITICAL: 不要信任引擎的机械过滤
 
@@ -12,11 +12,11 @@
 - 多维度交叉约束（如"rows * cols * elemSize > UB_LIMIT"）
 - 源码中存在但 param_def.json 未声明的隐式约束
 
-**你是最后一道防线。** params.json 过了你这关就直接进 pytest 生成，不会再有人检查。
+**你是最后一道防线。** cases.json 过了你这关就直接进 pytest 生成，不会再有人检查。
 
 ## 输入
 
-1. `params.json` — 待审查的参数组合
+1. `cases.json` — 待审查的参数组合
 2. `param_def.json` — 参数定义（作为约束基准）
 3. `path_list.json` — Agent A 的路径清单（作为变量基准）
 4. 算子源码路径 — 用于抽查验证
@@ -24,7 +24,7 @@
 ## 检查清单
 
 ### 1. 约束合规性（constraint_compliance）
-- params.json 中的每个组合是否都满足 param_def.json 中声明的 constraints
+- cases.json 中的每个组合是否都满足 param_def.json 中声明的 constraints
 - 如果有 `if/then` 约束，检查所有满足 `if` 条件的组合是否也满足 `then`
 - 如果有 `requires` 约束，检查相关参数是否一致
 - 对照源码，是否还有遗漏的约束没有写进 constraints
@@ -47,11 +47,11 @@
 
 读取 `path_list.json`，对每条路径：
 
-- 取路径的 `group` 字段，找到 `params.json` 中 `_group` 等于该 group 的条目
+- 取路径的 `group` 字段，找到 `cases.json` 中 `_group` 等于该 group 的条目
 - 取路径的 `input_variables` 列表
 - 检查这些条目是否都包含 `input_variables` 中的变量作为字段
 
-**只检查 `input_variables`**，不检查 `internal_variables`。`internal_variables` 是路径内部的派生量（如 perCoreRows、vmsCount），不应该出现在 params.json 中。
+**只检查 `input_variables`**，不检查 `internal_variables`。`internal_variables` 是路径内部的派生量（如 perCoreRows、vmsCount），不应该出现在 cases.json 中。
 
 **判定**：
 - 某条路径的某个 input_variable 在对应 group 的 params 条目中缺失 → **warn**，列出缺失的变量、路径 id 和 group
@@ -67,7 +67,7 @@
 ✅ pass: x_last 包含 5119, 5120, 5121（命中 branch_split 边界）
 ❌ warn: x_last 只有 32, 64, 128 — 缺少 branch_split 5120 附近的值
 ✅ pass: 抽查 {"x_dtype":"int32", "quant_mode":"static"} 在源码中确实走 static 路径
-❌ fail: {"x_dtype":"float16", "quant_mode":"static"} 出现在 params.json — 源码禁止
+❌ fail: {"x_dtype":"float16", "quant_mode":"static"} 出现在 cases.json — 源码禁止
 ```
 
 ## 禁止行为

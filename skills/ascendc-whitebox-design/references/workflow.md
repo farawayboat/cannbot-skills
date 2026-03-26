@@ -21,9 +21,9 @@ Step 3  test-design-checker 子 agent 交叉验证
         ──── 向用户展示 test_design.md 摘要，确认后继续 ────
            │
 Step 4  run.py 调用 enumerator（消费 param_def + constraints + low_configs）
-           └─→ params.json
+           └─→ cases.json
            │
-Step 5  result-checker 子 agent 审查 params.json
+Step 5  result-checker 子 agent 审查 cases.json
            └─→ review_report.json
            │    fail → 回 Step 2 或 Step 4 修正
            │
@@ -147,7 +147,7 @@ python scripts/run.py \
 
 引擎读取 param_def + constraints + low_configs，展开后自动过滤不合法组合。
 
-输出：`params.json`
+输出：`cases.json`
 
 ---
 
@@ -155,7 +155,7 @@ python scripts/run.py \
 
 **执行方式**：派 1 个独立子 agent。
 
-输入：params.json + param_def.json + path_list.json + 源码路径
+输入：cases.json + param_def.json + path_list.json + 源码路径
 输出：`review_report.json`
 
 检查：约束合规性、覆盖完整性、low_configs 包含、源码交叉验证。
@@ -170,7 +170,7 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 **执行方式**：主 Claude 直接执行（需要完整上下文来写代码）。
 
-输入：params.json + reference 实现 + 接口信息
+输入：cases.json + reference 实现 + 接口信息
 输出：`test_{op_name}.py`
 
 生成后验证：
@@ -189,7 +189,7 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 ├── param_def.json          # Step 2
 ├── test_design.md           # Step 2 + Step 3 验证结论
 ├── verification_report.json # Step 3
-├── params.json              # Step 4
+├── cases.json              # Step 4
 ├── review_report.json       # Step 5
 └── test_{op_name}.py        # Step 6
 ```
