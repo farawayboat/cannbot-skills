@@ -139,9 +139,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 11. 在生命周期内使用局部变量指针，避免野指针
 12. 宏定义中临时变量命名不能和外部变量冲突
 13. 由dlopen，dlclose管理的so，禁止使用thread_local申明变量
-14. 属性的获取，要用ir原型对应的类型去获取，例如swiglu_mx_quant_def.cpp文件中activate_dim 是Int,activate_left是bool,clamp_limit是float,round_mode是string,那么获取activate_dim应该是auto *attrActivateDim = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_ACTIVATE_DIM),
-activate_left应该是auto *attrActivateLeft = attrs->GetAttrPointer<bool>(INDEX_ATTR_ACTIVATE_LEFT)，clamp_limit应该是auto *attrClampLimit = attrs->GetAttrPointer<float>(INDEX_ATTR_CLAMP_LIMIT)，
-round_mode应该是const char *attrRoundMode = attrs->GetAttrPointer<char>(INDEX_ATTR_ROUND_MODE), attrs->GetAttrPointer<int32_t>(INDEX_ATTR_ACTIVATE_DIM)就是错误的，和ir原型属性类型不符，attrs->GetAttrPointer<int>(INDEX_ATTR_ACTIVATE_LEFT)也是错误的
+14. 属性的获取，要用ir原型对应的类型去获取，例如swiglu_mx_quant_def.cpp文件中activate_dim 是Int,activate_left是bool,clamp_limit是float,round_mode是string,那么获取activate_dim应该是auto *attrActivateDim = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_ACTIVATE_DIM),activate_left应该是auto *attrActivateLeft = attrs->GetAttrPointer<bool>(INDEX_ATTR_ACTIVATE_LEFT)，clamp_limit应该是auto *attrClampLimit = attrs->GetAttrPointer<float>(INDEX_ATTR_CLAMP_LIMIT)，round_mode应该是const char *attrRoundMode = attrs->GetAttrPointer<char>(INDEX_ATTR_ROUND_MODE), attrs->GetAttrPointer<int32_t>(INDEX_ATTR_ACTIVATE_DIM)就是错误的，和ir原型属性类型不符，attrs->GetAttrPointer<int>(INDEX_ATTR_ACTIVATE_LEFT)也是错误的
 
 ## 输出规范
 
