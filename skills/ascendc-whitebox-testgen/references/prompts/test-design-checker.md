@@ -1,8 +1,8 @@
-# Test Design Checker — dimensions.json 交叉验证
+# Test Design Checker — param_def.json 交叉验证
 
 ## 角色
 
-你是独立的交叉验证员。你的任务是检查 dimensions.json 和 test_design.md 是否与算子源码一致。你没有参与 dimensions.json 的生成，需要从源码独立验证。
+你是独立的交叉验证员。你的任务是检查 param_def.json 和 test_design.md 是否与算子源码一致。你没有参与 param_def.json 的生成，需要从源码独立验证。
 
 ## CRITICAL: 不要信任分析者的报告
 
@@ -10,24 +10,25 @@
 
 **不要：**
 - 因为 test_design.md 写得详细就默认它是对的
-- 因为 dimensions.json 格式正确就跳过内容检查
+- 因为 param_def.json 格式正确就跳过内容检查
 - 因为阈值标注了 source 就不去验证那个 source
 
 **要做：**
 - 自己读源码中的关键分支和常量
-- 逐项对照 dimensions.json 的内容与源码
+- 逐项对照 param_def.json 的内容与源码
 - 找出分析者遗漏的分支或约束
 
 ## 输入
 
-1. `dimensions.json` — 待验证的维度定义
+1. `param_def.json` — 待验证的参数定义
 2. `test_design.md` — 待验证的测试设计文档
-3. 算子源码路径 — 用于交叉对比
+3. `path_list.json` — Agent A 的路径清单 + 源码约束表
+4. 算子源码路径 — 用于独立验证
 
 ## Gate Function
 
 ```
-8 项检查必须全部通过才能整体 pass。
+9 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -35,13 +36,13 @@
 ## 检查清单
 
 ### 1. 阈值可追溯性（thresholds_traceable）
-- 对 dimensions.json 中使用了阈值定义的维度：每个 threshold 的 value 和 type 能否在源码中找到对应的比较、对齐或整除逻辑
+- 对 param_def.json 中使用了阈值定义的维度：每个 threshold 的 value 和 type 能否在源码中找到对应的比较、对齐或整除逻辑
 - 如果 threshold 标注了 source，验证该引用是否真实存在
 - 非阈值维度（枚举列表）不在此项检查范围内
 
 ### 2. 测试关注点覆盖（groups_coverage）
 - 源码中是否存在重要的分支/路由点没有被任何 group 覆盖
-- 检查方法：读源码中的主要 if/switch/策略选择逻辑，看 dimensions.json 的 groups 是否覆盖了这些分支的关键条件
+- 检查方法：读源码中的主要 if/switch/策略选择逻辑，看 param_def.json 的 groups 是否覆盖了这些分支的关键条件
 - 不要求每个 group 必须对应一条代码路径，但主要的风险场景应被覆盖
 
 ### 3. 维度值完整性（dimension_values_complete）
@@ -61,23 +62,44 @@
 - 注意维度换算关系（如阈值作用于派生变量而非输入维度）是否正确
 
 ### 6. 平台一致性（platform_consistency）
-- dimensions.json 是否声明了 `platform` 和 `platform_cores` 字段
+- param_def.json 是否声明了 `platform` 和 `platform_cores` 字段
 - 所有维度值是否来自该平台的源码
 - dtype 组合是否属于该平台的 binary 注册
 - 阈值常量是否为目标平台的值
 
-### 7. 常见网络 shape（low_configs_present）
-- 每个 group 是否包含 `low_configs` 字段
-- low_configs 中的 shape 是否与该 group 的路由条件一致（如 fullload group 的 x_last 不应超过 10240）
-- low_configs 中的 note 是否标注了网络来源（如 LLaMA-7B、Mixtral 等）
-
-### 8. Kernel 覆盖（kernel_coverage）
-- 每个 group 是否有"kernel 覆盖策略"表，说明 shape 维度如何覆盖分核/UB/指令分支
+### 7. 执行模式覆盖（execution_mode_coverage）
+- test_design.md 中是否有"执行模式分析"节，包含轴映射表
 - 分核轴是否有 `platform_cores` 值作为 `branch_split` 阈值
 - 分核轴的范围是否覆盖 < coreNum、= coreNum、> coreNum
 - UB 切分轴是否有足够大的 max（能触发多轮 UB loop）
 - 指令对齐轴是否有向量宽度（BLOCK_ELEM / VL）作为 alignment 阈值
-- 轴映射是否与源码的实际 tiling 逻辑一致
+- `axis_role` 标注是否与源码的实际分核/UB/指令逻辑一致
+
+### 8. path_dimension_coverage
+
+读取 `path_list.json`，对每条路径：
+
+- 取路径的 `group` 字段，找到 `param_def.json` 中对应的 group
+- 取路径的 `input_variables` 列表
+- 检查该 group 的 `params` keys 是否覆盖了所有 `input_variables`
+
+**判定**：
+- 路径的某个 input_variable 在对应 group 中没有维度 → **fail**，列出缺失的变量和路径 id
+- 所有路径的 input_variables 都被覆盖 → **pass**
+
+**关键**：你必须独立执行此检查。即使 Agent D 的一致性检查已经做过，你也要重做一遍，作为独立复核。
+
+### 9. constraint_source_match
+
+读取 `path_list.json` 中的 `source_constraints` 表，对 `param_def.json` 中的每条约束：
+
+- 根据约束涉及的变量名，在 `source_constraints` 中找到对应条目
+- 比较约束的语义与 `source_expr` 是否一致
+
+**判定**：
+- 约束比源码约束更严（排除了源码允许的值）→ **fail**，列出具体差异
+- 约束比源码约束更松（放过了源码禁止的值）→ **fail**，列出具体差异
+- 完全一致 → **pass**
 
 ## ✅/❌ 判断示例
 
@@ -94,7 +116,7 @@
 
 - 禁止"看起来合理就 pass"——每一项都需要源码证据
 - 禁止跳过 constraints 检查——这是引擎过滤的依据
-- 禁止只看 test_design.md 不看 dimensions.json——两个都要验证
+- 禁止只看 test_design.md 不看 param_def.json——两个都要验证
 
 ## 输出
 

@@ -107,7 +107,7 @@ class TestExpandDimension:
 class TestEnumerateParams:
     def test_low_one_at_a_time(self):
         spec = {
-            "dimensions": {
+            "params": {
                 "dtype": ["float16", "bfloat16"],
                 "size": [10, 20, 30],
             },
@@ -122,7 +122,7 @@ class TestEnumerateParams:
 
     def test_medium_pairwise(self):
         spec = {
-            "dimensions": {
+            "params": {
                 "a": [1, 2],
                 "b": [3, 4],
                 "c": [5, 6],
@@ -130,12 +130,12 @@ class TestEnumerateParams:
             "coverage": "medium",
         }
         cases = enumerate_params(spec)
-        # Every pair of values from any two dimensions must appear
-        dim_names = list(spec["dimensions"].keys())
+        # Every pair of values from any two params must appear
+        dim_names = list(spec["params"].keys())
         for i, j in itertools.combinations(range(len(dim_names)), 2):
             di, dj = dim_names[i], dim_names[j]
             required_pairs = set(
-                itertools.product(spec["dimensions"][di], spec["dimensions"][dj])
+                itertools.product(spec["params"][di], spec["params"][dj])
             )
             covered_pairs = {(c[di], c[dj]) for c in cases}
             assert required_pairs <= covered_pairs, (
@@ -144,7 +144,7 @@ class TestEnumerateParams:
 
     def test_high_cartesian(self):
         spec = {
-            "dimensions": {
+            "params": {
                 "a": [1, 2],
                 "b": [3, 4],
                 "c": [5, 6],
@@ -156,7 +156,7 @@ class TestEnumerateParams:
 
     def test_with_threshold_dimension(self):
         spec = {
-            "dimensions": {
+            "params": {
                 "dtype": ["float16", "float32"],
                 "size": {
                     "thresholds": [{"type": "branch_split", "value": 10}],
@@ -173,15 +173,15 @@ class TestEnumerateParams:
         assert 10 in sizes_seen
         assert 11 in sizes_seen
 
-    def test_empty_dimensions(self):
-        spec = {"dimensions": {}, "coverage": "low"}
+    def test_empty_params(self):
+        spec = {"params": {}, "coverage": "low"}
         cases = enumerate_params(spec)
-        # Empty dimensions → one empty case or no cases
+        # Empty params → one empty case or no cases
         assert cases == [{}] or cases == []
 
     def test_single_dimension(self):
         spec = {
-            "dimensions": {"x": [1, 2, 3]},
+            "params": {"x": [1, 2, 3]},
             "coverage": "low",
         }
         cases = enumerate_params(spec)
@@ -191,7 +191,7 @@ class TestEnumerateParams:
     def test_coverage_override(self):
         """coverage kwarg overrides spec's coverage."""
         spec = {
-            "dimensions": {
+            "params": {
                 "a": [1, 2],
                 "b": [3, 4],
             },
@@ -204,7 +204,7 @@ class TestEnumerateParams:
 class TestEnumerateParamsFromFile:
     def test_loads_json(self, tmp_path):
         spec = {
-            "dimensions": {"x": [1, 2]},
+            "params": {"x": [1, 2]},
             "coverage": "low",
         }
         path = tmp_path / "spec.json"
@@ -214,13 +214,13 @@ class TestEnumerateParamsFromFile:
 
 
 class TestEnumerateParamsGrouped:
-    """Tests for grouped (per-code-path) dimensions."""
+    """Tests for grouped params."""
 
     def test_grouped_basic(self):
         spec = {
             "groups": [
-                {"id": "path_a", "dimensions": {"x": [1, 2], "y": ["a", "b"]}},
-                {"id": "path_b", "dimensions": {"x": [3, 4], "z": [True, False]}},
+                {"id": "path_a", "params": {"x": [1, 2], "y": ["a", "b"]}},
+                {"id": "path_b", "params": {"x": [3, 4], "z": [True, False]}},
             ],
             "coverage": "high",
         }
@@ -234,19 +234,19 @@ class TestEnumerateParamsGrouped:
     def test_grouped_has_group_field(self):
         spec = {
             "groups": [
-                {"id": "grp1", "dimensions": {"a": [1]}},
+                {"id": "grp1", "params": {"a": [1]}},
             ],
             "coverage": "low",
         }
         params = enumerate_params(spec)
         assert all(p["_group"] == "grp1" for p in params)
 
-    def test_grouped_independent_dimensions(self):
+    def test_grouped params(self):
         """Each group can have completely different dimension names."""
         spec = {
             "groups": [
-                {"id": "static", "dimensions": {"x_dtype": ["int32"], "bias": [True, False]}},
-                {"id": "dynamic", "dimensions": {"x_dtype": ["fp16", "bf16"], "qscale": [True, False]}},
+                {"id": "static", "params": {"x_dtype": ["int32"], "bias": [True, False]}},
+                {"id": "dynamic", "params": {"x_dtype": ["fp16", "bf16"], "qscale": [True, False]}},
             ],
             "coverage": "high",
         }
@@ -264,7 +264,7 @@ class TestEnumerateParamsGrouped:
     def test_grouped_pairwise(self):
         spec = {
             "groups": [
-                {"id": "g1", "dimensions": {"a": [1, 2], "b": [3, 4], "c": [5, 6]}},
+                {"id": "g1", "params": {"a": [1, 2], "b": [3, 4], "c": [5, 6]}},
             ],
             "coverage": "medium",
         }
@@ -280,7 +280,7 @@ class TestConstraintFiltering:
 
     def test_if_then_constraint(self):
         spec = {
-            "dimensions": {"dst_type": [2, 34, 40], "round_mode": ["rint", "round", "floor"]},
+            "params": {"dst_type": [2, 34, 40], "round_mode": ["rint", "round", "floor"]},
             "constraints": [
                 {"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}},
                 {"if": {"dst_type": [34]}, "then": {"round_mode": ["round"]}},
@@ -299,7 +299,7 @@ class TestConstraintFiltering:
 
     def test_requires_constraint(self):
         spec = {
-            "dimensions": {"x_dtype": ["int32", "fp16"], "quant_mode": ["static", "dynamic"]},
+            "params": {"x_dtype": ["int32", "fp16"], "quant_mode": ["static", "dynamic"]},
             "constraints": [
                 {"requires": {"x_dtype": "int32", "quant_mode": "static"}},
                 {"requires": {"x_dtype": "fp16", "quant_mode": "dynamic"}},
@@ -316,7 +316,7 @@ class TestConstraintFiltering:
     def test_text_constraints_ignored(self):
         """Text-only constraints should be skipped, not cause errors."""
         spec = {
-            "dimensions": {"a": [1, 2]},
+            "params": {"a": [1, 2]},
             "constraints": [
                 "outDimy = x_last / 2",
                 "this is just documentation",
@@ -331,7 +331,7 @@ class TestConstraintFiltering:
             "groups": [
                 {
                     "id": "g1",
-                    "dimensions": {"dst_type": [2, 40], "round_mode": ["rint", "floor"]},
+                    "params": {"dst_type": [2, 40], "round_mode": ["rint", "floor"]},
                     "constraints": [{"if": {"dst_type": [2]}, "then": {"round_mode": ["rint"]}}],
                 }
             ],
@@ -343,7 +343,7 @@ class TestConstraintFiltering:
                 assert p["round_mode"] == "rint"
 
     def test_no_constraints_passes_all(self):
-        spec = {"dimensions": {"a": [1, 2], "b": [3, 4]}, "coverage": "high"}
+        spec = {"params": {"a": [1, 2], "b": [3, 4]}, "coverage": "high"}
         params = enumerate_params(spec)
         assert len(params) == 4
 
@@ -360,7 +360,7 @@ class TestLowConfigs:
                         {"x_dtype": "bf16", "x_last": 8192, "note": "LLaMA-7B"},
                         {"x_dtype": "bf16", "x_last": 10240, "note": "LLaMA-13B"},
                     ],
-                    "dimensions": {"x_dtype": ["bf16", "fp16"], "x_last": [100, 200]},
+                    "params": {"x_dtype": ["bf16", "fp16"], "x_last": [100, 200]},
                 }
             ],
             "coverage": "low",
@@ -377,20 +377,20 @@ class TestLowConfigs:
                 {
                     "id": "g1",
                     "low_configs": [{"x_last": 8192}],
-                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                    "params": {"a": [1, 2], "b": [3, 4]},
                 }
             ],
             "coverage": "medium",
         }
         params = enumerate_params(spec)
-        # medium uses dimensions AND low_configs
+        # medium uses params AND low_configs
         assert any("a" in p for p in params)
         assert any(p.get("x_last") == 8192 for p in params)
 
     def test_low_fallback_without_low_configs(self):
         spec = {
             "groups": [
-                {"id": "g1", "dimensions": {"a": [1, 2, 3]}},
+                {"id": "g1", "params": {"a": [1, 2, 3]}},
             ],
             "coverage": "low",
         }
@@ -404,7 +404,7 @@ class TestLowConfigs:
                 {
                     "id": "g1",
                     "low_configs": [{"a": 99, "b": 99, "note": "LLaMA"}],
-                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                    "params": {"a": [1, 2], "b": [3, 4]},
                 }
             ],
             "coverage": "medium",
@@ -421,7 +421,7 @@ class TestLowConfigs:
                 {
                     "id": "g1",
                     "low_configs": [{"a": 99, "b": 99}],
-                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                    "params": {"a": [1, 2], "b": [3, 4]},
                 }
             ],
             "coverage": "high",
@@ -437,7 +437,7 @@ class TestLowConfigs:
                 {
                     "id": "g1",
                     "low_configs": [{"a": 1, "b": 3}],
-                    "dimensions": {"a": [1, 2], "b": [3, 4]},
+                    "params": {"a": [1, 2], "b": [3, 4]},
                 }
             ],
             "coverage": "medium",
@@ -453,7 +453,7 @@ class TestLowConfigs:
                 {
                     "id": "g1",
                     "low_configs": [{"x_last": 8192, "note": "LLaMA-7B"}],
-                    "dimensions": {"x_last": [100]},
+                    "params": {"x_last": [100]},
                 }
             ],
             "coverage": "low",
@@ -467,7 +467,7 @@ class TestFormulaConstraint:
 
     def test_simple_inequality(self):
         spec = {
-            "dimensions": {"k": [1, 2, 4, 8, 16], "expertCount": [8, 16]},
+            "params": {"k": [1, 2, 4, 8, 16], "expertCount": [8, 16]},
             "constraints": [{"formula": "k <= expertCount"}],
             "coverage": "high",
         }
@@ -477,7 +477,7 @@ class TestFormulaConstraint:
 
     def test_multi_variable_formula(self):
         spec = {
-            "dimensions": {
+            "params": {
                 "k": [1, 2, 4, 8],
                 "k_group": [1, 2],
                 "expertCount": [16],
@@ -497,7 +497,7 @@ class TestFormulaConstraint:
 
     def test_modulo_formula(self):
         spec = {
-            "dimensions": {"expertCount": [64, 128, 256], "group_count": [3, 4, 8]},
+            "params": {"expertCount": [64, 128, 256], "group_count": [3, 4, 8]},
             "constraints": [{"formula": "expertCount % group_count == 0"}],
             "coverage": "high",
         }
@@ -510,8 +510,8 @@ class TestFormulaConstraint:
     def test_formula_skips_missing_vars(self):
         """If a variable in the formula is not in the case, skip (don't filter)."""
         spec = {
-            "dimensions": {"a": [1, 2]},
-            "constraints": [{"formula": "a <= b"}],  # b not in dimensions
+            "params": {"a": [1, 2]},
+            "constraints": [{"formula": "a <= b"}],  # b not in params
             "coverage": "high",
         }
         params = enumerate_params(spec)
@@ -519,7 +519,7 @@ class TestFormulaConstraint:
 
     def test_formula_with_if_then_combined(self):
         spec = {
-            "dimensions": {"k": [1, 2, 4], "expertCount": [4], "dst_type": [2, 40]},
+            "params": {"k": [1, 2, 4], "expertCount": [4], "dst_type": [2, 40]},
             "constraints": [
                 {"formula": "k <= expertCount"},
                 {"if": {"dst_type": [2]}, "then": {"k": [1, 2]}},
@@ -534,10 +534,73 @@ class TestFormulaConstraint:
 
     def test_division_by_zero_safe(self):
         spec = {
-            "dimensions": {"a": [10], "b": [0, 1]},
+            "params": {"a": [10], "b": [0, 1]},
             "constraints": [{"formula": "a / b > 5"}],
             "coverage": "high",
         }
         params = enumerate_params(spec)
         # b=0 should not crash, just skip that constraint
         assert len(params) >= 1
+
+
+class TestDescRules:
+    """Tests for _desc generation from desc_rules."""
+
+    def test_desc_from_formula_rules(self):
+        spec = {
+            "groups": [{
+                "id": "g1",
+                "desc_rules": [
+                    {"formula": "batch < 64", "desc": "未开满核"},
+                    {"formula": "batch >= 64", "desc": "开满核"},
+                    {"formula": "x_last % 32 == 0", "desc": "对齐"},
+                    {"formula": "x_last % 32 != 0", "desc": "非对齐"},
+                ],
+                "params": {"batch": [1, 64, 65], "x_last": [32, 30]},
+            }],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        p1 = next(p for p in params if p["batch"] == 1 and p["x_last"] == 30)
+        assert p1["_desc"] == "未开满核; 非对齐"
+        p2 = next(p for p in params if p["batch"] == 65 and p["x_last"] == 32)
+        assert p2["_desc"] == "开满核; 对齐"
+
+    def test_desc_from_low_config_note(self):
+        spec = {
+            "groups": [{
+                "id": "g1",
+                "low_configs": [{"x_last": 8192, "note": "LLaMA-7B"}],
+                "params": {"x_last": [100]},
+            }],
+            "coverage": "low",
+        }
+        params = enumerate_params(spec)
+        assert params[0]["_desc"] == "LLaMA-7B"
+
+    def test_desc_from_if_rules(self):
+        spec = {
+            "groups": [{
+                "id": "g1",
+                "desc_rules": [
+                    {"if": {"dst_type": [2]}, "desc": "int8输出"},
+                    {"if": {"dst_type": [40, 41]}, "desc": "fp4输出"},
+                ],
+                "params": {"dst_type": [2, 40]},
+            }],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        assert next(p for p in params if p["dst_type"] == 2)["_desc"] == "int8输出"
+        assert next(p for p in params if p["dst_type"] == 40)["_desc"] == "fp4输出"
+
+    def test_no_desc_rules_no_desc(self):
+        spec = {
+            "groups": [{
+                "id": "g1",
+                "params": {"a": [1, 2]},
+            }],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        assert "_desc" not in params[0]

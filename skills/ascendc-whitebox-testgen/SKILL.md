@@ -1,11 +1,23 @@
 ---
 name: ascendc-whitebox-testgen
-description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源码提取参数维度，自动枚举参数组合，生成可直接 pytest 执行的测试文件。支持 low/medium/high 三档覆盖级别。触发场景：(1) "为 X 算子生成 pytest 用例" (2) "whitebox test generation" (3) "生成白盒测试"。
+description: Ascend C 算子白盒测试用例生成系统。分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例。支持 low/medium/high 三档覆盖级别。触发场景：(1) "为 X 算子生成白盒测试用例" (2) "算子白盒用例生成" (3) "generate whitebox test cases for operator"。
 ---
 
-## 概述
+## 当用户触发此 skill 时
 
-分析算子源码，自动生成可直接 `pytest` 执行的白盒测试文件。
+直接展示以下内容，不要展示内部步骤细节：
+
+```
+Ascend C 算子白盒测试用例生成系统。
+
+请提供以下信息：
+- 算子源码路径（必选）
+- 目标平台（默认 ascend950）
+- 覆盖档位（默认 medium）：
+  · low —— 常见网络 shape，~10-30 个，快速冒烟
+  · medium —— Pairwise 组合 + 常见网络 shape，~100-300 个，简单自测
+  · high —— 全笛卡尔积 + 常见网络 shape，~1000+ 个，全量覆盖
+```
 
 详细执行流程参考：[`references/workflow.md`](references/workflow.md)
 
@@ -17,15 +29,15 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 |------|----------|--------|------|
 | 算子源码路径 | 必选 | 无 | |
 | 目标平台 | 可选 | ascend950 | |
-| 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30）；**medium**：Pairwise + 常见网络 shape（~100-300）；**high**：全笛卡尔积 + 常见网络 shape（~1000+） |
-| 输出目录 | 可选 | `./whitebox_result/{op_name}/` | |
+| 覆盖档位 | 可选 | medium | **low**：常见网络 shape（~10-30 个）；**medium**：Pairwise + 常见网络 shape（~100-300 个）；**high**：全笛卡尔积 + 常见网络 shape（~1000+ 个） |
+| 输出目录 | 可选 | `{算子源码路径}/tests/whitebox/` | |
 
 用户输入后，展示即将执行的完整参数并等待确认：
 
-> "即将为 {op_name} 生成白盒测试：
+> "即将为 {op_name} 生成白盒测试用例：
 > - 平台：ascend950（64 核, 240KB UB）
-> - 覆盖档位：medium
-> - 输出目录：./whitebox_result/{op_name}/
+> - 覆盖档位：medium（Pairwise + 常见网络 shape，~100-300 个）
+> - 输出目录：{算子源码路径}/tests/whitebox/
 >
 > 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
@@ -34,8 +46,9 @@ description: Ascend C 算子白盒 Pytest 用例生成系统。分析算子源�
 ## 最终产物
 
 ```
-whitebox_result/{op_name}/
-├── dimensions.json          # Step 2
+{算子源码路径}/tests/whitebox/
+├── path_list.json           # Step 2 (Agent A + Agent D)
+├── param_def.json          # Step 2
 ├── test_design.md           # Step 2 + Step 3 验证结论（用户检视文档）
 ├── verification_report.json # Step 3
 ├── params.json              # Step 4
@@ -48,7 +61,9 @@ whitebox_result/{op_name}/
 | 文件 | 何时加载 | 用途 |
 |------|----------|------|
 | `references/workflow.md` | 首次使用 | 详细执行流程 |
-| `references/prompts/code-analyzer.md` | Step 2 | 源码分析提示词 |
+| `references/prompts/code-analyzer.md` | Step 2 Phase 1 | 源码分析提示词 (Agent A) |
+| `references/prompts/param-derivation.md` | Step 2 Phase 2 | 路径分析 + 参数推导提示词 (Agent D) |
+| `references/prompts/test-design-template.md` | Step 2 | test_design.md 模板 |
 | `references/prompts/test-design-checker.md` | Step 3 | 验证提示词 |
 | `references/prompts/result-checker.md` | Step 5 | 审查提示词 |
 | `references/prompts/pytest-generator.md` | Step 6 | pytest 生成提示词 |
