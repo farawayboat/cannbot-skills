@@ -1,0 +1,494 @@
+"""Parameter enumerator: threshold expansion + pairwise/cartesian combination."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import random
+from typing import Any
+
+
+# ---------------------------------------------------------------------------
+# Threshold expansion
+# ---------------------------------------------------------------------------
+
+def _expand_thresholds(thresholds: list[dict]) -> list[int]:
+    """Expand threshold definitions into boundary values."""
+    values: list[int] = []
+    for th in thresholds:
+        t = th["type"]
+        v = th["value"]
+        if t == "branch_split":
+            values.extend([v - 1, v, v + 1])
+        elif t == "alignment":
+            for k in range(1, 4):
+                values.extend([k * v - 1, k * v, k * v + 1])
+        elif t == "divisor":
+            for k in range(1, 4):
+                values.extend([k * v, k * v + 1])
+        else:
+            raise ValueError(f"Unknown threshold type: {t}")
+    return values
+
+
+def expand_dimension(dim_def: Any, seed: int = 42) -> list:
+    """Expand a dimension definition into concrete values.
+
+    *dim_def* is either a plain list (returned as-is) or a dict with
+    ``thresholds``, ``min``, ``max``, and optional ``alignment`` /
+    ``random_count`` fields.
+    """
+    if isinstance(dim_def, list):
+        return dim_def
+
+    thresholds = dim_def.get("thresholds", [])
+    lo = dim_def.get("min", 1)
+    hi = dim_def.get("max", 2**31)
+    align = dim_def.get("alignment")
+    random_count = dim_def.get("random_count", 0)
+
+    values = _expand_thresholds(thresholds)
+
+    # Filter by min/max
+    values = [v for v in values if lo <= v <= hi]
+
+    # Filter by alignment
+    if align:
+        values = [v for v in values if v % align == 0]
+
+    # Inject min and source_max as guaranteed boundary values
+    # (respecting alignment if set)
+    source_max = dim_def.get("source_max")
+    if lo not in values and (not align or lo % align == 0):
+        values.append(lo)
+    if source_max is not None and source_max not in values and lo <= source_max <= hi:
+        if not align or source_max % align == 0:
+            values.append(source_max)
+
+    # Deduplicate while preserving order
+    seen: set[int] = set()
+    unique: list[int] = []
+    for v in values:
+        if v not in seen:
+            seen.add(v)
+            unique.append(v)
+    values = unique
+
+    # Add random interior values (without materializing full range)
+    if random_count > 0:
+        rng = random.Random(seed)
+        generated = set()
+        attempts = 0
+        max_attempts = random_count * 20
+        while len(generated) < random_count and attempts < max_attempts:
+            if align:
+                # Generate aligned random value directly
+                lo_aligned = lo + (align - lo % align) % align
+                hi_aligned = hi - hi % align
+                if lo_aligned <= hi_aligned:
+                    k = rng.randint(lo_aligned // align, hi_aligned // align)
+                    v = k * align
+                else:
+                    break
+            else:
+                v = rng.randint(lo, hi)
+            if v not in seen and v not in generated:
+                generated.add(v)
+            attempts += 1
+        values.extend(sorted(generated))
+
+    return values
+
+
+# ---------------------------------------------------------------------------
+# Combination strategies
+# ---------------------------------------------------------------------------
+
+def _make_hashable(v: Any) -> Any:
+    """Make a value hashable for set operations."""
+    if isinstance(v, (dict, list)):
+        return json.dumps(v, sort_keys=True)
+    return v
+
+
+def _one_at_a_time(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """Low coverage: vary each dimension independently, others at first value."""
+    if not dim_names:
+        return [{}]
+
+    defaults = {name: vals[0] for name, vals in zip(dim_names, dim_values)}
+    seen_tuples: set[tuple] = set()
+    cases: list[dict] = []
+
+    for i, name in enumerate(dim_names):
+        for val in dim_values[i]:
+            row = dict(defaults)
+            row[name] = val
+            key = tuple(row[n] if not isinstance(row[n], (dict, list))
+                        else json.dumps(row[n], sort_keys=True)
+                        for n in dim_names)
+            if key not in seen_tuples:
+                seen_tuples.add(key)
+                cases.append(row)
+
+    return cases
+
+
+def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """Medium coverage: greedy In-Parameter-Order pairwise algorithm."""
+    if not dim_names:
+        return [{}]
+    if len(dim_names) == 1:
+        return [{dim_names[0]: v} for v in dim_values[0]]
+
+    # Seed: full cross of first 2 params
+    rows: list[list] = []
+    for a, b in itertools.product(dim_values[0], dim_values[1]):
+        rows.append([a, b])
+
+    for dim_idx in range(2, len(dim_names)):
+        new_vals = dim_values[dim_idx]
+
+        # Collect all uncovered pairs between new dim and each prior dim
+        def _uncovered_pairs() -> set[tuple]:
+            pairs: set[tuple] = set()
+            for prior in range(dim_idx):
+                for pv in dim_values[prior]:
+                    for nv in new_vals:
+                        pairs.add((prior, _make_hashable(pv), _make_hashable(nv)))
+            return pairs
+
+        uncovered = _uncovered_pairs()
+
+        # Remove pairs already covered
+        def _remove_covered(row: list, uncov: set[tuple]):
+            nv_h = _make_hashable(row[dim_idx]) if dim_idx < len(row) else None
+            if nv_h is None:
+                return
+            for prior in range(dim_idx):
+                key = (prior, _make_hashable(row[prior]), nv_h)
+                uncov.discard(key)
+
+        # Horizontal extension: add best new-dim value to each existing row
+        for row in rows:
+            best_val = new_vals[0]
+            best_count = -1
+            for nv in new_vals:
+                count = 0
+                nv_h = _make_hashable(nv)
+                for prior in range(dim_idx):
+                    key = (prior, _make_hashable(row[prior]), nv_h)
+                    if key in uncovered:
+                        count += 1
+                if count > best_count:
+                    best_count = count
+                    best_val = nv
+            row.append(best_val)
+            _remove_covered(row, uncovered)
+
+        # Vertical extension: add new rows for remaining uncovered pairs
+        while uncovered:
+            # Pick an uncovered pair
+            prior_idx, pv_h, nv_h = next(iter(uncovered))
+            new_row = [None] * (dim_idx + 1)
+            # Set the two constrained values
+            # Deserialize if needed
+            for v in dim_values[prior_idx]:
+                if _make_hashable(v) == pv_h:
+                    new_row[prior_idx] = v
+                    break
+            for v in new_vals:
+                if _make_hashable(v) == nv_h:
+                    new_row[dim_idx] = v
+                    break
+            # Fill remaining with values that cover the most pairs
+            for col in range(dim_idx + 1):
+                if new_row[col] is not None:
+                    continue
+                best_val = dim_values[col][0]
+                best_count = -1
+                for cv in dim_values[col]:
+                    count = 0
+                    cv_h = _make_hashable(cv)
+                    # Check pairs with new dim
+                    key_new = (col, cv_h, _make_hashable(new_row[dim_idx]))
+                    if key_new in uncovered:
+                        count += 1
+                    if count > best_count:
+                        best_count = count
+                        best_val = cv
+                new_row[col] = best_val
+            rows.append(new_row)
+            _remove_covered(new_row, uncovered)
+
+    return [{dim_names[i]: row[i] for i in range(len(dim_names))} for row in rows]
+
+
+def _cartesian(dim_names: list[str], dim_values: list[list]) -> list[dict]:
+    """High coverage: full cartesian product."""
+    if not dim_names:
+        return [{}]
+    combos = itertools.product(*dim_values)
+    return [{dim_names[i]: vals[i] for i in range(len(dim_names))} for vals in combos]
+
+
+# ---------------------------------------------------------------------------
+# Constraint filtering
+# ---------------------------------------------------------------------------
+
+def _eval_formula(formula: str, case: dict) -> bool:
+    """Evaluate a formula constraint against a case dict.
+
+    Supports arithmetic (+, -, *, /, //, %), comparisons (<=, >=, <, >, ==, !=),
+    and logical (and, or, not). Variable names are looked up in the case dict.
+    Returns True if the formula holds, False if it doesn't.
+    Skips (returns True) if any referenced variable is missing from the case.
+    """
+    # Build a safe namespace from case values (only numeric)
+    ns = {}
+    for k, v in case.items():
+        if k.startswith("_"):
+            continue
+        if isinstance(v, (int, float)):
+            ns[k] = v
+    # Check if all variables in formula are available
+    import re
+    var_names = set(re.findall(r'\b([a-zA-Z_]\w*)\b', formula))
+    keywords = {'and', 'or', 'not', 'True', 'False', 'in'}
+    needed = var_names - keywords - set(dir(__builtins__) if isinstance(__builtins__, dict) else dir(__builtins__))
+    for name in needed:
+        if name not in ns:
+            return True  # skip if variable not in case
+    try:
+        return bool(eval(formula, {"__builtins__": {}}, ns))
+    except (ZeroDivisionError, TypeError, NameError):
+        return True  # skip on eval errors
+
+
+def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
+    """Filter cases by constraint rules.
+
+    Supported constraint formats::
+
+        {"if": {"dst_type": [2, 35, 36]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+        {"formula": "k <= k_group * (expertCount / group_count)"}
+
+    An ``if/then`` constraint means: when *all* ``if`` conditions match,
+    *at least one* ``then`` condition must also match.  A ``requires``
+    constraint means: when any key in the dict is present in the case,
+    all values must match exactly.  A ``formula`` constraint is a Python
+    expression evaluated against the case's numeric fields.
+    """
+    if not constraints:
+        return cases
+
+    def _matches_condition(case: dict, cond: dict) -> bool:
+        for key, expected in cond.items():
+            val = case.get(key)
+            if val is None:
+                continue
+            if isinstance(expected, list):
+                if val not in expected:
+                    return False
+            else:
+                if val != expected:
+                    return False
+        return True
+
+    def _passes(case: dict) -> bool:
+        for c in constraints:
+            if not isinstance(c, dict):
+                continue  # skip text constraints
+
+            if "formula" in c:
+                if not _eval_formula(c["formula"], case):
+                    return False
+
+            elif "if" in c and "then" in c:
+                if _matches_condition(case, c["if"]):
+                    if not _matches_condition(case, c["then"]):
+                        return False
+
+            elif "requires" in c:
+                req = c["requires"]
+                relevant = any(k in case for k in req)
+                if relevant and not _matches_condition(case, req):
+                    return False
+
+        return True
+
+    return [c for c in cases if _passes(c)]
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+
+def _expand_and_combine(
+    dims: dict, cov: str, seed: int,
+    group_id: str | None = None,
+    constraints: list | None = None,
+) -> list[dict]:
+    """Expand params, combine into parameter dicts, apply constraints."""
+    dim_names: list[str] = list(dims.keys())
+    dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
+
+    if cov == "low":
+        cases = _one_at_a_time(dim_names, dim_values)
+    elif cov == "medium":
+        cases = _pairwise_ipo(dim_names, dim_values)
+    elif cov == "high":
+        cases = _cartesian(dim_names, dim_values)
+    else:
+        raise ValueError(f"Unknown coverage level: {cov}")
+
+    if group_id is not None:
+        for c in cases:
+            c["_group"] = group_id
+
+    # Apply constraint filtering
+    if constraints:
+        cases = _apply_constraints(cases, constraints)
+
+    return cases
+
+
+def _build_desc(case: dict, desc_rules: list) -> str | None:
+    """Build a description string for a case by matching desc_rules.
+
+    Each rule: {"formula": "expr", "desc": "text"} or {"if": {...}, "desc": "text"}.
+    All matching descriptions are joined with "; ".
+    For low_configs, the "note" field is used directly.
+    """
+    if "note" in case:
+        return case["note"]
+
+    if not desc_rules:
+        return None
+
+    parts = []
+    for rule in desc_rules:
+        if not isinstance(rule, dict) or "desc" not in rule:
+            continue
+        if "formula" in rule:
+            if _eval_formula(rule["formula"], case):
+                parts.append(rule["desc"])
+        elif "if" in rule:
+            matched = True
+            for k, expected in rule["if"].items():
+                val = case.get(k)
+                if isinstance(expected, list):
+                    if val not in expected:
+                        matched = False
+                        break
+                elif val != expected:
+                    matched = False
+                    break
+            if matched:
+                parts.append(rule["desc"])
+
+    return "; ".join(parts) if parts else None
+
+
+def enumerate_params(
+    spec: dict,
+    seed: int = 42,
+    coverage: str | None = None,
+) -> list[dict]:
+    """Generate parameter combinations from a param_def spec.
+
+    Supports two formats:
+
+    **Flat** (single dimension set)::
+
+        {"params": {"name": values_or_def, ...}, "coverage": "medium"}
+
+    **Grouped** (per-group dimension sets, each group is a test focus area)::
+
+        {"groups": [
+            {"id": "group_a", "params": {...}, "constraints": [...]},
+            {"id": "group_b", "params": {...}},
+        ], "coverage": "medium"}
+
+    Each group is expanded independently, constraints are applied per-group,
+    then results are merged.
+    A ``_group`` field is added to each result dict to identify its source group.
+
+    Constraint formats supported in the ``constraints`` list::
+
+        {"if": {"dst_type": [2, 35]}, "then": {"round_mode": ["rint"]}}
+        {"requires": {"x_dtype": "int32", "quant_mode": "static"}}
+
+    Text-only constraints (plain strings) are preserved for documentation
+    but skipped during filtering.
+    """
+    cov = coverage or spec.get("coverage", "low")
+
+    # Grouped format
+    if "groups" in spec:
+        all_cases: list[dict] = []
+        for group in spec["groups"]:
+            gid = group.get("id", f"group_{len(all_cases)}")
+            network_configs = group.get("low_configs", [])
+
+            # low coverage: only network common shapes
+            if cov == "low" and network_configs:
+                desc_rules = group.get("desc_rules", [])
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    desc = _build_desc(case, desc_rules)
+                    if desc:
+                        case["_desc"] = desc
+                    all_cases.append(case)
+                continue
+
+            # medium/high: combinatorial expansion + network common shapes
+            dims = group.get("params", {})
+            constraints = group.get("constraints", [])
+            if not dims and not network_configs:
+                continue
+            cases = []
+            if dims:
+                cases = _expand_and_combine(dims, cov, seed, group_id=gid,
+                                             constraints=constraints)
+            # Append network configs (dedup by content)
+            if network_configs:
+                existing = {json.dumps(c, sort_keys=True, default=str) for c in cases}
+                for cfg in network_configs:
+                    case = dict(cfg)
+                    case["_group"] = gid
+                    key = json.dumps(case, sort_keys=True, default=str)
+                    if key not in existing:
+                        cases.append(case)
+                        existing.add(key)
+
+            # Add descriptions
+            desc_rules = group.get("desc_rules", [])
+            if desc_rules or any("note" in c for c in cases):
+                for case in cases:
+                    desc = _build_desc(case, desc_rules)
+                    if desc:
+                        case["_desc"] = desc
+
+            all_cases.extend(cases)
+        return all_cases
+
+    # Flat format (backward compatible)
+    dims = spec.get("params", {})
+    constraints = spec.get("constraints", [])
+    if not dims:
+        return []
+    return _expand_and_combine(dims, cov, seed, constraints=constraints)
+
+
+def enumerate_params_from_file(
+    path: str,
+    coverage: str | None = None,
+    seed: int = 42,
+) -> list[dict]:
+    """Load a JSON spec file and enumerate parameters."""
+    with open(path) as f:
+        spec = json.load(f)
+    return enumerate_params(spec, seed=seed, coverage=coverage)
