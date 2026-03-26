@@ -186,7 +186,7 @@ export class ContextCompressor {
                 summary += `User: ${msg.data}\n\n`;
             } else if (msg.type === 'output') {
                 // Remove any markdown code block indicators for cleaner context
-                let assistantText = msg.text as string;
+                const assistantText = msg.text as string;
                 if (assistantText) {
                     // Keep the content clean but preserve structure
                     summary += `Assistant: ${assistantText}\n\n`;

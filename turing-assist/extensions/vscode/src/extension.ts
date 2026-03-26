@@ -228,9 +228,31 @@ async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
 
 export let reviewManager: ReviewCommentManager | null = null;
 
+/**
+ * 带超时的 Promise 包装器
+ */
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback?: T): Promise<T | undefined> {
+  return Promise.race([
+    promise,
+    new Promise<undefined>((resolve) =>
+      setTimeout(() => {
+        console.warn(`[activate] 操作超时 (${timeoutMs}ms)，继续启动...`);
+        resolve(fallback);
+      }, timeoutMs)
+    ),
+  ]);
+}
+
 export async function activate(context: vscode.ExtensionContext) {
   const extVersion = getExtensionVersion();
-  await getServerConfigJson(extVersion);
+
+  // 异步加载服务器配置，不阻塞激活（添加超时保护）
+  try {
+    await withTimeout(getServerConfigJson(extVersion), 10000);
+  } catch (error) {
+    console.error("[activate] 加载服务器配置失败:", error);
+    // 继续激活，不阻塞
+  }
 
   try {
     console.log("开始检查预设API Key迁移...")

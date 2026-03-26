@@ -165,22 +165,23 @@ describe("ConversationItem", () => {
         it("should show delete button", () => {
             render(<ConversationItem {...defaultProps} />);
 
-            expect(screen.getByTitle("Delete conversation")).toBeInTheDocument();
+            expect(screen.getByTitle("删除")).toBeInTheDocument();
         });
 
         it("should show confirm dialog when delete clicked", () => {
             render(<ConversationItem {...defaultProps} />);
 
-            fireEvent.click(screen.getByTitle("Delete conversation"));
+            fireEvent.click(screen.getByTitle("删除"));
 
-            expect(screen.getByText("Cancel")).toBeInTheDocument();
+            expect(screen.getByTitle("确认删除")).toBeInTheDocument();
+            expect(screen.getByTitle("取消")).toBeInTheDocument();
         });
 
         it("should not trigger onClick when delete clicked", () => {
             const onClick = vi.fn();
             render(<ConversationItem {...defaultProps} onClick={onClick} />);
 
-            fireEvent.click(screen.getByTitle("Delete conversation"));
+            fireEvent.click(screen.getByTitle("删除"));
 
             expect(onClick).not.toHaveBeenCalled();
         });
@@ -190,16 +191,10 @@ describe("ConversationItem", () => {
             render(<ConversationItem {...defaultProps} onDelete={onDelete} />);
 
             // Click delete to show confirm
-            fireEvent.click(screen.getByTitle("Delete conversation"));
+            fireEvent.click(screen.getByTitle("删除"));
 
-            // Click the confirm delete (Trash2 icon in confirm dialog)
-            const confirmButton = screen.getByRole("button", { name: "" }); // Trash icon button
-            const buttons = screen.getAllByRole("button");
-            // Find the confirm delete button (first button in the confirm dialog)
-            const confirmDeleteBtn = buttons.find((btn) => btn.classList.contains("text-red-400"));
-            if (confirmDeleteBtn) {
-                fireEvent.click(confirmDeleteBtn);
-            }
+            // Click the confirm delete button
+            fireEvent.click(screen.getByTitle("确认删除"));
 
             expect(onDelete).toHaveBeenCalledWith("conv-1");
         });
@@ -208,13 +203,13 @@ describe("ConversationItem", () => {
             render(<ConversationItem {...defaultProps} />);
 
             // Show confirm
-            fireEvent.click(screen.getByTitle("Delete conversation"));
-            expect(screen.getByText("Cancel")).toBeInTheDocument();
+            fireEvent.click(screen.getByTitle("删除"));
+            expect(screen.getByTitle("确认删除")).toBeInTheDocument();
 
             // Cancel
-            fireEvent.click(screen.getByText("Cancel"));
+            fireEvent.click(screen.getByTitle("取消"));
 
-            expect(screen.queryByText("Cancel")).not.toBeInTheDocument();
+            expect(screen.queryByTitle("确认删除")).not.toBeInTheDocument();
         });
     });
 

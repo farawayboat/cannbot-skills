@@ -20,6 +20,18 @@ import type { ToolDefinition } from "../types";
 // ============================================================================
 
 /**
+ * 内置 MCP 服务器名称列表
+ */
+export const BUILT_IN_MCP_NAMES = ["sequential-thinking", "zhipu-web-search"] as const;
+
+/**
+ * 检查是否为内置 MCP 服务器名称
+ */
+export function isBuiltInMCPName(name: string): boolean {
+    return BUILT_IN_MCP_NAMES.includes(name as any);
+}
+
+/**
  * OpenCode MCP 服务器状态
  */
 export type OpenCodeMCPServerStatus =
@@ -107,6 +119,8 @@ export interface OpenCodeMCPServerUIConfig {
     icon?: string;
     /** 配置来源 */
     source?: "global" | "project";
+    /** 是否为内置 MCP */
+    isBuiltIn?: boolean;
 }
 
 /**
@@ -185,7 +199,7 @@ export interface OpenCodeMCPActions {
     /** 重置所有服务器 */
     resetAllServers: () => void;
     /** 从配置导入服务器（用于从配置文件加载） */
-    importFromConfig: (config: OpenCodeConfig, source: "global" | "project") => void;
+    importFromConfig: (config: OpenCodeConfig, source: "global" | "project" | "merged") => void;
     /** 导入服务器列表（用于从后端状态同步） */
     importServers: (servers: Partial<OpenCodeMCPServerUIConfig>[]) => void;
     /** 导出为 OpenCode 配置格式（用于写入配置文件） */
@@ -222,12 +236,14 @@ const convertToUIConfig = (
     config: OpenCodeMCPServerConfig,
     source: "global" | "project",
 ): OpenCodeMCPServerUIConfig => {
+    const isBuiltIn = isBuiltInMCPName(name);
     const base: OpenCodeMCPServerUIConfig = {
         id: name,
         name,
         type: config.type,
         enabled: config.enabled !== false,
         source,
+        isBuiltIn,
     };
 
     if (config.type === "local") {
@@ -336,11 +352,19 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
         })),
 
     deleteServer: (id) =>
-        set((state) => ({
-            servers: state.servers.filter((server) => server.config.id !== id),
-            selectedServerId:
-                state.selectedServerId === id ? null : state.selectedServerId,
-        })),
+        set((state) => {
+            // 检查是否为内置 MCP
+            const server = state.servers.find((s) => s.config.id === id);
+            if (server?.config.isBuiltIn) {
+                console.warn(`[OpenCodeMCPStore] 不能删除内置 MCP: ${id}`);
+                return state; // 阻止删除，返回原状态
+            }
+            return {
+                servers: state.servers.filter((server) => server.config.id !== id),
+                selectedServerId:
+                    state.selectedServerId === id ? null : state.selectedServerId,
+            };
+        }),
 
     toggleServer: (id) =>
         set((state) => ({
@@ -361,11 +385,19 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
     // === 状态管理 ===
 
     setServerStatus: (id, status, error) =>
-        set((state) => ({
-            servers: state.servers.map((server) =>
-                server.config.id === id ? { ...server, status, error } : server,
-            ),
-        })),
+        set((state) => {
+            const server = state.servers.find((s) => s.config.id === id);
+            if (server) {
+                console.log(`[OpenCodeMCPStore] setServerStatus: ${id}, ${server.status} -> ${status}${error ? `, 错误: ${error}` : ""}`);
+            } else {
+                console.warn(`[OpenCodeMCPStore] setServerStatus: 服务器 ${id} 不存在`);
+            }
+            return {
+                servers: state.servers.map((server) =>
+                    server.config.id === id ? { ...server, status, error } : server,
+                ),
+            };
+        }),
 
     setServerTools: (id, tools) =>
         set((state) => ({
@@ -444,20 +476,10 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
             console.log("[OpenCodeMCPStore] MCP 配置条目:", Object.keys(mcp));
 
-            // 创建新服务器的 Map
+            // 创建新服务器的 Map，首先保留所有现有服务器（包括没有 source 的）
+            // 这样可以保留由 importServers 创建的服务器的运行时状态（如 connected）
             const newServersMap = new Map<string, OpenCodeMCPServerState>();
-
-            // 如果是项目配置，保留全局配置的服务器
-            if (source === "project") {
-                state.servers
-                    .filter((s) => s.config.source === "global")
-                    .forEach((s) => newServersMap.set(s.config.id, s));
-            } else {
-                // 全局配置：清空现有全局配置，保留项目配置
-                state.servers
-                    .filter((s) => s.config.source === "project")
-                    .forEach((s) => newServersMap.set(s.config.id, s));
-            }
+            state.servers.forEach((s) => newServersMap.set(s.config.id, s));
 
             // 添加/更新配置中的服务器
             Object.entries(mcp).forEach(([name, serverConfig]) => {
@@ -467,12 +489,16 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                 }
 
                 console.log(`[OpenCodeMCPStore] 处理 MCP 服务器: ${name}`, serverConfig);
-                const uiConfig = convertToUIConfig(name, serverConfig as OpenCodeMCPServerConfig, source);
-                const existingServer = state.servers.find((s) => s.config.id === name);
+                // 对于 merged 源，保留现有的 source 属性，不覆盖
+                const existingServer = newServersMap.get(name);
+                const actualSource = source === "merged" && existingServer?.config.source
+                    ? existingServer.config.source
+                    : (source === "merged" ? "global" : source);
+                const uiConfig = convertToUIConfig(name, serverConfig as OpenCodeMCPServerConfig, actualSource as "global" | "project");
 
                 if (existingServer) {
-                    // 更新现有服务器，保留运行时状态
-                    console.log(`[OpenCodeMCPStore] 更新现有服务器: ${name}`);
+                    // 更新现有服务器，保留运行时状态（包括 status, tools 等）
+                    console.log(`[OpenCodeMCPStore] 更新现有服务器: ${name}, 当前状态: ${existingServer.status}`);
                     newServersMap.set(name, {
                         ...existingServer,
                         config: uiConfig,
@@ -481,6 +507,33 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                     console.log(`[OpenCodeMCPStore] 创建新服务器: ${name}`);
                     newServersMap.set(name, createServerState(uiConfig));
                 }
+            });
+
+            // 移除不在配置中的服务器
+            // 对于 "merged" 源：移除所有不在 merged 配置中的服务器（完整同步）
+            // 对于其他源：只移除与当前 source 匹配但不在新配置中的服务器
+            const configServerNames = new Set(Object.keys(mcp));
+            const serversToRemove: string[] = [];
+
+            if (source === "merged") {
+                // 对于 merged 源，移除所有不在配置中的服务器
+                newServersMap.forEach((server, id) => {
+                    if (!configServerNames.has(id)) {
+                        serversToRemove.push(id);
+                    }
+                });
+            } else {
+                // 对于其他源，只移除与当前 source 相同但不在新配置中的服务器
+                newServersMap.forEach((server, id) => {
+                    if (server.config.source === source && !configServerNames.has(id)) {
+                        serversToRemove.push(id);
+                    }
+                });
+            }
+
+            serversToRemove.forEach((id) => {
+                console.log(`[OpenCodeMCPStore] 移除不在配置中的服务器: ${id}`);
+                newServersMap.delete(id);
             });
 
             const newServers = Array.from(newServersMap.values());
@@ -504,6 +557,7 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
     importServers: (serverConfigs) =>
         set((state) => {
+            console.log("[OpenCodeMCPStore] importServers 被调用, 服务器数量:", serverConfigs.length);
             const newServersMap = new Map<string, OpenCodeMCPServerState>();
 
             // 只保留传入的服务器配置中存在的现有服务器
@@ -512,6 +566,7 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
             state.servers.forEach((s) => {
                 // 只保留在传入配置中存在的服务器
                 if (incomingIds.has(s.config.id)) {
+                    console.log(`[OpenCodeMCPStore] importServers 保留现有服务器: ${s.config.id}, 状态: ${s.status}`);
                     newServersMap.set(s.config.id, s);
                 }
             });
@@ -523,6 +578,7 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                 const existing = newServersMap.get(config.id);
                 if (existing) {
                     // 更新现有服务器
+                    console.log(`[OpenCodeMCPStore] importServers 更新现有服务器: ${config.id}`);
                     newServersMap.set(config.id, {
                         ...existing,
                         config: {
@@ -531,18 +587,21 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                         },
                     });
                 } else {
-                    // 添加新服务器（仅使用传入的配置）
+                    // 添加新服务器（仅使用传入的配置，不设置 source 以便后续 importFromConfig 可以更新）
+                    console.log(`[OpenCodeMCPStore] importServers 创建新服务器: ${config.id}`);
                     const fullConfig: OpenCodeMCPServerUIConfig = {
                         id: config.id,
                         name: config.name || config.id,
                         type: config.type || "local",
                         enabled: config.enabled ?? true,
                         ...config,
+                        // 注意：不设置 source，这样 importFromConfig 可以更新配置但保留运行时状态
                     };
                     newServersMap.set(config.id, createServerState(fullConfig));
                 }
             });
 
+            console.log("[OpenCodeMCPStore] importServers 完成, 服务器数量:", newServersMap.size);
             return {
                 servers: Array.from(newServersMap.values()),
             };

@@ -18,6 +18,7 @@ import type {
     ToolDefinition,
     ToolInput,
 } from "./claude-events";
+import { OpenCodeConnectionStatus } from "../../shared/types/session";
 import type { SessionInitOptions, SettingsState } from "./state";
 
 // ============================================================================
@@ -650,6 +651,8 @@ export interface SessionModeChangedMessage extends BaseExtensionMessage {
     type: "sessionModeChanged";
     /** New mode */
     mode: "claude-code" | "opencode";
+    /** OpenCode connection status (only present when mode is 'opencode') */
+    connectionStatus?: OpenCodeConnectionStatus;
 }
 
 /**

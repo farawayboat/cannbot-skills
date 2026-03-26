@@ -362,7 +362,7 @@ export const ReviewPanel = memo(function ReviewPanel({
     const stats = useMemo(() => {
         let additions = 0;
         let deletions = 0;
-        let files = diffs.length;
+        const files = diffs.length;
         diffs.forEach((d) => {
             additions += d.additions;
             deletions += d.deletions;

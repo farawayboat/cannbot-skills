@@ -241,6 +241,26 @@ export interface MCPServerConfig {
 
 export const POPULAR_MCP_SERVERS: MCPServerConfig[] = [
     {
+        name: "sequential-thinking",
+        displayName: "Sequential Thinking",
+        description: "逐步推理能力，提供深度思考支持",
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
+        category: "tools",
+        recommended: true,
+        docsUrl: "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
+    },
+    {
+        name: "zhipu-web-search",
+        displayName: "Zhipu Web Search",
+        description: "智谱AI网络搜索，提供联网搜索能力",
+        command: "",
+        args: [],
+        category: "web",
+        recommended: true,
+        docsUrl: "https://open.bigmodel.cn/",
+    },
+    {
         name: "filesystem",
         displayName: "Filesystem",
         description: "Access to local filesystem with configurable allowed paths",

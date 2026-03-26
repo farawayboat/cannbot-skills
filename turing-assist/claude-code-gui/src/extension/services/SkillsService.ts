@@ -61,6 +61,8 @@ const BUILT_IN_SKILLS_URLS: Record<string, string> = {
         "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/skills/ascendc-operator-dev.zip",
     "operator-test":
         "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/skills/operator-test.zip",
+    "using-superpowers":
+        "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/skills/using-superpowers.zip",
 };
 
 export class SkillsService {

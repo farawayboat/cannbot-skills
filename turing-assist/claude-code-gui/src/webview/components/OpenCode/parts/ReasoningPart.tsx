@@ -43,23 +43,23 @@ export const ReasoningPart: React.FC<ReasoningPartProps> = ({ part, expanded = t
         : undefined;
 
     return (
-        <div className="glass-panel rounded-lg overflow-hidden transition-all duration-300 hover:border-white/20">
+        <div className="overflow-hidden rounded-lg border-l-2 border-l-violet-500/60 glass-panel">
             <button
                 onClick={onToggle}
                 className={cn(
-                    "w-full flex items-center gap-2 px-4 py-3",
-                    "text-left text-sm text-white/80",
+                    "flex w-full items-center gap-2.5",
+                    "bg-white/[0.02] px-3 py-2",
+                    "text-left text-sm transition-colors",
                     "hover:bg-white/5",
-                    "transition-colors group",
                 )}
             >
                 {expanded ? (
-                    <ChevronDown className="w-4 h-4 text-white/40 group-hover:text-white/60 flex-shrink-0" />
+                    <ChevronDown className="size-3 shrink-0 text-muted-foreground/50 transition-transform" />
                 ) : (
-                    <ChevronRight className="w-4 h-4 text-white/40 group-hover:text-white/60 flex-shrink-0" />
+                    <ChevronRight className="size-3 shrink-0 text-muted-foreground/50 transition-transform" />
                 )}
-                <Brain className="w-4 h-4 text-white/40 opacity-80 group-hover:opacity-100 flex-shrink-0" />
-                <span className="font-medium">
+                <Brain className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 truncate font-medium text-foreground/80">
                     {duration !== undefined && duration > 0
                         ? `思考过程 (${duration}秒)`
                         : "思考过程"}
@@ -67,8 +67,8 @@ export const ReasoningPart: React.FC<ReasoningPartProps> = ({ part, expanded = t
             </button>
 
             {expanded && (
-                <div className="px-4 pt-4 pb-4 border-t border-white/5 bg-black/10">
-                    <pre className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap font-mono">
+                <div className="border-t border-border/50 px-3.5 py-2.5">
+                    <pre className="text-sm text-foreground leading-relaxed whitespace-pre-wrap font-sans">
                         {reasoningText}
                     </pre>
                 </div>

@@ -629,9 +629,22 @@ export class OpenCodeService extends EventEmitter {
 
             console.log("[OpenCodeService] SDK 返回:", result);
 
-            const session = result.data as any;
-            const sessionId = session.id;
+            // 检查是否有错误
+            const error = (result as any).error;
+            if (error) {
+                const errorMsg = error instanceof Error
+                    ? error.message
+                    : (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                throw new Error(`创建会话失败: ${errorMsg}`);
+            }
 
+            // 检查返回数据
+            const session = result.data as any;
+            if (!session) {
+                throw new Error("创建会话失败：服务器未返回有效数据");
+            }
+
+            const sessionId = session.id;
             console.log("[OpenCodeService] 会话 ID:", sessionId);
 
             if (!sessionId) {
@@ -970,17 +983,26 @@ export class OpenCodeService extends EventEmitter {
                 directory: this._cwd || undefined,
             });
 
-            if (result.error) {
-                throw new Error(`获取会话状态失败: ${result.error}`);
+            // 检查是否有错误
+            const error = (result as any).error;
+            if (error) {
+                const errorMsg = error instanceof Error
+                    ? error.message
+                    : (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                throw new Error(`获取会话状态失败: ${errorMsg}`);
+            }
+
+            // 检查返回数据
+            if (!result.data) {
+                console.warn("[OpenCodeService] getSessionStatuses: result.data is undefined");
+                return {};
             }
 
             // 将 SessionStatus 对象转换为字符串
             const statuses = result.data as Record<string, { type: string }>;
             const resultStatuses: Record<string, string> = {};
-            if (statuses) {
-                for (const [sessionId, status] of Object.entries(statuses)) {
-                    resultStatuses[sessionId] = status?.type || "idle";
-                }
+            for (const [sessionId, status] of Object.entries(statuses)) {
+                resultStatuses[sessionId] = status?.type || "idle";
             }
             return resultStatuses;
         } catch (error) {
@@ -1413,6 +1435,22 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             const result = await this._client.config.get({ directory: this._cwd || undefined });
+
+            // 检查是否有错误
+            const error = (result as any).error;
+            if (error) {
+                const errorMsg = error instanceof Error
+                    ? error.message
+                    : (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                throw new Error(`获取配置失败: ${errorMsg}`);
+            }
+
+            // 检查返回数据
+            if (!result.data) {
+                console.warn("[OpenCodeService] getConfig: result.data is undefined");
+                return {};
+            }
+
             const data = result.data as any;
             return {
                 model: data.model,
@@ -1438,6 +1476,22 @@ export class OpenCodeService extends EventEmitter {
 
         try {
             const result = await this._client.vcs.get({ directory: this._cwd || undefined });
+
+            // 检查是否有错误
+            const error = (result as any).error;
+            if (error) {
+                const errorMsg = error instanceof Error
+                    ? error.message
+                    : (typeof error === 'object' ? JSON.stringify(error) : String(error));
+                throw new Error(`获取 VCS 信息失败: ${errorMsg}`);
+            }
+
+            // 检查返回数据
+            if (!result.data) {
+                console.warn("[OpenCodeService] getVcsInfo: result.data is undefined");
+                return { branch: "" };
+            }
+
             const data = result.data as any;
             return { branch: data.branch ?? "" };
         } catch (error) {
@@ -3187,7 +3241,7 @@ export class OpenCodeService extends EventEmitter {
         // 匹配文件名模式：单词.扩展名（如 AGENTS.md, config.json, index.ts）
         const filenamePattern = /\b([A-Za-z0-9_-]+\.[A-Za-z0-9]+)\b/g;
 
-        let textWithPlaceholders = text.replace(filenamePattern, (match) => {
+        const textWithPlaceholders = text.replace(filenamePattern, (match) => {
             filenames.push(match);
             return `__FILE_${filenames.length - 1}__`;
         });

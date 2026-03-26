@@ -784,33 +784,71 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     return;
                 }
 
-                const { importFromConfig } = useOpenCodeMCPStore.getState();
-                const source = data.source || "project";
+                const { importFromConfig, setServerStatus } = useOpenCodeMCPStore.getState();
 
-                // 根据变更来源，导入对应来源的配置
-                // importFromConfig 会保留其他来源的服务器
-                if (source === "global" && data.config.global?.config?.mcp) {
-                    console.log(
-                        "[useMessageHandlers] 导入全局 MCP 服务器:",
-                        Object.keys(data.config.global.config.mcp),
-                    );
-                    importFromConfig({ mcp: data.config.global.config.mcp }, "global");
-                }
-                if (source === "project" && data.config.project?.config?.mcp) {
-                    console.log(
-                        "[useMessageHandlers] 导入项目 MCP 服务器:",
-                        Object.keys(data.config.project.config.mcp),
-                    );
-                    importFromConfig({ mcp: data.config.project.config.mcp }, "project");
+                // 使用合并后的配置作为服务器列表的来源
+                // merged.mcp 包含了全局配置、项目配置和内置 MCP 的合并结果
+                const mergedMcp = data.config.merged?.mcp;
+
+                if (mergedMcp) {
+                    console.log("[useMessageHandlers] 使用合并配置导入 MCP 服务器:", Object.keys(mergedMcp));
+
+                    // 为每个 MCP 确定其正确的 source
+                    // 优先级：项目配置 > 全局配置 > 内置（标记为 global）
+                    const globalMcp = data.config.global?.config?.mcp || {};
+                    const projectMcp = data.config.project?.config?.mcp || {};
+
+                    // 构建带 source 信息的配置
+                    const mcpWithSource: Record<string, any> = {};
+                    for (const [name, config] of Object.entries(mergedMcp)) {
+                        // 确定 source：先检查项目配置，再检查全局配置
+                        let source: "global" | "project" = "global";
+                        if (projectMcp[name]) {
+                            source = "project";
+                        } else if (globalMcp[name]) {
+                            source = "global";
+                        }
+                        // 内置 MCP 会使用默认的 "global"
+
+                        mcpWithSource[name] = {
+                            ...config,
+                            _source: source,
+                        };
+                    }
+
+                    // 使用特殊方法导入，保留运行时状态但更新配置
+                    importFromConfig({ mcp: mergedMcp }, "merged");
+
+                    // 更新每个服务器的 source 属性
+                    const store = useOpenCodeMCPStore.getState();
+                    for (const [name, config] of Object.entries(mcpWithSource)) {
+                        const server = store.servers.find((s) => s.config.id === name);
+                        if (server && server.config.source !== config._source) {
+                            store.updateServer(name, { source: config._source });
+                        }
+                    }
                 }
 
-                // 如果是首次加载（没有 source），则导入合并后的配置
-                if (!data.source && data.config.merged?.mcp) {
-                    console.log(
-                        "[useMessageHandlers] 首次加载，导入合并后的 MCP 服务器:",
-                        Object.keys(data.config.merged.mcp),
-                    );
-                    importFromConfig({ mcp: data.config.merged.mcp }, "project");
+                // 立即将所有启用的 MCP 服务器状态设置为 "connecting"
+                // 但只对当前状态为 "disconnected" 的服务器设置
+                // 这样可以避免覆盖已经从 mcpStatus 获得的 "connected" 状态
+                const mcpConfig = mergedMcp;
+                if (mcpConfig) {
+                    const currentServers = useOpenCodeMCPStore.getState().servers;
+                    for (const [name, serverConfig] of Object.entries(mcpConfig)) {
+                        const config = serverConfig as { enabled?: boolean };
+                        // 只为启用的服务器设置 connecting 状态
+                        if (config.enabled !== false) {
+                            // 检查服务器当前状态，只有 disconnected 才设置为 connecting
+                            const existingServer = currentServers.find((s) => s.config.id === name);
+                            if (!existingServer || existingServer.status === "disconnected") {
+                                console.log(`[useMessageHandlers] 设置 MCP 服务器 ${name} 状态为 connecting`);
+                                setServerStatus(name, "connecting");
+                            } else {
+                                console.log(`[useMessageHandlers] MCP 服务器 ${name} 当前状态为 ${existingServer.status}，跳过设置 connecting`);
+                            }
+                        }
+                    }
                 }
 
                 console.log("[useMessageHandlers] MCP 服务器导入完成");
@@ -840,21 +878,19 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     return;
                 }
 
-                const { setServerStatus, importServers } = useOpenCodeMCPStore.getState();
+                const { setServerStatus } = useOpenCodeMCPStore.getState();
 
-                // 首先导入服务器配置
-                const configs = Object.entries(data.status).map(([name, statusInfo]) => ({
-                    id: name,
-                    name,
-                    enabled: statusInfo.status !== "disabled",
-                    description: statusInfo.error || undefined,
-                }));
-                importServers(configs);
+                // 只更新现有服务器的状态，不清空服务器
+                // 如果 status 为空对象，跳过更新（服务器可能还在连接中）
+                const statusEntries = Object.entries(data.status);
+                if (statusEntries.length === 0) {
+                    console.log("[useMessageHandlers] MCP 状态为空对象，跳过更新（服务器可能还在连接中）");
+                    return;
+                }
 
-                // 然后更新每个服务器的连接状态
-                Object.entries(data.status).forEach(([name, statusInfo]) => {
-                    let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" =
-                        "disconnected";
+                // 更新每个服务器的连接状态
+                statusEntries.forEach(([name, statusInfo]) => {
+                    let status: "connected" | "disconnected" | "connecting" | "error" | "disabled" = "disconnected";
                     const backendStatus = statusInfo.status;
 
                     if (backendStatus === "connected" || backendStatus === "ready") {

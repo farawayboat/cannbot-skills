@@ -411,7 +411,7 @@ export class ClaudeMessageProcessor {
         content?: unknown;
         is_error?: boolean;
     }): Promise<void> {
-        let resultContent: string = content.content
+        const resultContent: string = content.content
             ? typeof content.content === "object"
                 ? JSON.stringify(content.content, null, 2)
                 : String(content.content)

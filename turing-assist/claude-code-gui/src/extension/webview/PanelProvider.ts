@@ -390,7 +390,94 @@ export class PanelProvider {
                 type: "opencode.connected",
                 url: data.url,
             });
+
+            // OpenCode 连接成功后，自动加载 MCP 配置并连接 MCP 服务器
+            // 这样用户点击 MCP 按钮时，MCP 服务器已经在连接中或已连接
+            this._autoLoadAndConnectMcpServers();
         });
+    }
+
+    /**
+     * 自动加载 MCP 配置并连接 MCP 服务器
+     * 在 OpenCode 服务器连接成功后立即调用，提前完成 MCP 连接
+     */
+    private async _autoLoadAndConnectMcpServers(): Promise<void> {
+        if (!this._openCodeConfigService || !this._openCodeService) {
+            console.log("[PanelProvider] 服务未初始化，跳过自动连接 MCP");
+            return;
+        }
+
+        if (this._openCodeService.connectionStatus !== "connected") {
+            console.log("[PanelProvider] OpenCode 服务未连接，跳过自动连接 MCP");
+            return;
+        }
+
+        console.log("[PanelProvider] 自动加载 MCP 配置并连接服务器...");
+
+        try {
+            // 初始化项目配置（清理无效配置，将内置 MCP 写入全局配置）
+            await this._openCodeConfigService.initializeProjectConfig();
+
+            // 加载配置
+            const result = await this._openCodeConfigService.loadConfigs();
+
+            if (!result.merged.mcp || Object.keys(result.merged.mcp).length === 0) {
+                console.log("[PanelProvider] 没有 MCP 配置，跳过连接");
+                return;
+            }
+
+            console.log("[PanelProvider] 发现 MCP 配置:", Object.keys(result.merged.mcp));
+
+            // 发送配置到前端（让前端知道有哪些 MCP 服务器）
+            this._postMessage({
+                type: "opencode.mcpConfigLoaded",
+                config: result,
+            });
+
+            // 连接已启用的 MCP 服务器
+            const mcpConnectionResults: Record<string, { status: string; error?: string }> = {};
+
+            for (const [name, serverConfig] of Object.entries(result.merged.mcp)) {
+                const config = serverConfig as {
+                    type: "local" | "remote";
+                    enabled?: boolean;
+                    command?: string[];
+                    environment?: Record<string, string>;
+                    url?: string;
+                    headers?: Record<string, string>;
+                };
+
+                // 只连接已启用的服务器
+                if (config.enabled !== false) {
+                    try {
+                        console.log(`[PanelProvider] 自动连接 MCP 服务器: ${name}`);
+                        await this._openCodeService.addMcpServer(name, config);
+                        await this._openCodeService.connectMcpServer(name);
+                        console.log(`[PanelProvider] MCP 服务器 ${name} 已连接`);
+                        mcpConnectionResults[name] = { status: "connected" };
+                    } catch (error) {
+                        console.error(`[PanelProvider] 连接 MCP 服务器 ${name} 失败:`, error);
+                        mcpConnectionResults[name] = {
+                            status: "error",
+                            error: error instanceof Error ? error.message : String(error),
+                        };
+                    }
+                } else {
+                    mcpConnectionResults[name] = { status: "disabled" };
+                }
+            }
+
+            // 发送 MCP 状态更新到前端
+            if (Object.keys(mcpConnectionResults).length > 0) {
+                console.log("[PanelProvider] 自动连接 MCP 结果:", mcpConnectionResults);
+                this._postMessage({
+                    type: "opencode.mcpStatus",
+                    status: mcpConnectionResults,
+                });
+            }
+        } catch (error) {
+            console.error("[PanelProvider] 自动加载 MCP 配置失败:", error);
+        }
     }
 
     /**
@@ -761,6 +848,18 @@ export class PanelProvider {
      */
     public async connectOpenCode(): Promise<void> {
         try {
+            // 先初始化项目配置（清理无效配置，将内置 MCP 写入全局配置）
+            // 这必须在服务器启动之前完成，因为服务器启动时会读取配置文件
+            if (this._openCodeConfigService) {
+                console.log("[PanelProvider] 初始化 OpenCode 配置...");
+                try {
+                    await this._openCodeConfigService.initializeProjectConfig();
+                    console.log("[PanelProvider] OpenCode 配置初始化完成");
+                } catch (initError) {
+                    console.warn("[PanelProvider] OpenCode 配置初始化失败（继续启动）:", initError);
+                }
+            }
+
             await this._openCodeService.connect();
             console.log("[PanelProvider] OpenCode server connected successfully during activation");
         } catch (error) {

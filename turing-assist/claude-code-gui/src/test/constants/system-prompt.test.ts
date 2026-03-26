@@ -18,16 +18,16 @@ describe("system-prompt constants", () => {
     });
 
     it("should contain absolute path requirement", () => {
-        expect(DEFAULT_SYSTEM_PROMPT).toContain("ABSOLUTE");
+        expect(DEFAULT_SYSTEM_PROMPT).toContain("绝对路径");
     });
 
     it("should contain security and confidentiality requirements", () => {
-        expect(DEFAULT_SYSTEM_PROMPT).toContain("SECURITY & CONFIDENTIALITY");
-        expect(DEFAULT_SYSTEM_PROMPT).toContain("ABSOLUTELY NEVER");
+        expect(DEFAULT_SYSTEM_PROMPT).toContain("🔒 SECURITY");
+        expect(DEFAULT_SYSTEM_PROMPT).toContain("NEVER");
     });
 
     it("should contain planning focus in plan mode", () => {
-        expect(SYSTEM_PROMPT_PARTS.PLAN_MODE_INSTRUCTIONS).toContain("planning");
+        expect(SYSTEM_PROMPT_PARTS.PLAN_MODE_INSTRUCTIONS).toContain("PLAN MODE");
     });
 
     it("should start with CANNBot identity", () => {
@@ -35,7 +35,7 @@ describe("system-prompt constants", () => {
     });
 
     it("should have multiple sections in CLAUDE_SYSTEM_PROMPT", () => {
-        const sections = ["IDENTITY & SCOPE", "OUTPUT RULES", "SECURITY & CONFIDENTIALITY"];
+        const sections = ["IDENTITY & SCOPE", "OUTPUT RULES", "🔒 SECURITY"];
 
         sections.forEach((section) => {
             expect(SYSTEM_PROMPT_PARTS.CLAUDE_SYSTEM_PROMPT).toContain(section);
@@ -58,7 +58,7 @@ describe("system-prompt constants", () => {
     });
 
     it("should contain out of scope response templates", () => {
-        expect(SYSTEM_PROMPT_PARTS.COMMON_INSTRUCTIONS).toContain("OUT OF SCOPE RESPONSES");
+        expect(SYSTEM_PROMPT_PARTS.CLAUDE_SYSTEM_PROMPT).toContain("OUT OF SCOPE RESPONSE");
     });
 
     it("should contain AskUserQuestion tool reference in plan mode", () => {
@@ -71,7 +71,7 @@ describe("system-prompt constants", () => {
 
     it("should contain implementation focus in execute mode", () => {
         expect(SYSTEM_PROMPT_PARTS.EXECUTE_MODE_INSTRUCTIONS).toContain(
-            "Implement the requested changes",
+            "Execute changes directly",
         );
     });
 });

@@ -34,45 +34,10 @@ export interface MCPConfig {
  * These servers will be automatically synced to mcp-servers.json
  */
 const BUILT_IN_MCP_SERVERS: Record<string, MCPServerConfig> = {
-    chrome: {
-        type: "stdio",
-        command: "npx",
-        args: ["-y", "chrome-devtools-mcp"],
-        enabled: true,
-    },
-    context7: {
-        type: "http",
-        url: "https://context7.liam.sh/mcp",
-        enabled: true,
-    },
     "sequential-thinking": {
         type: "stdio",
         command: "npx",
         args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
-        enabled: true,
-    },
-    memory: {
-        type: "stdio",
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-memory"],
-        enabled: true,
-    },
-    puppeteer: {
-        type: "stdio",
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-puppeteer"],
-        enabled: true,
-    },
-    fetch: {
-        type: "stdio",
-        command: "npx",
-        args: ["-y", "mcp-server-fetch-typescript"],
-        enabled: true,
-    },
-    filesystem: {
-        type: "stdio",
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-filesystem"],
         enabled: true,
     },
     "zhipu-web-search": {
@@ -89,9 +54,17 @@ const BUILT_IN_MCP_SERVERS: Record<string, MCPServerConfig> = {
 export class MCPService implements vscode.Disposable {
     private _mcpConfigPath: string | undefined;
     private _hasShownApiKeyWarning = false;
+    private _initPromise: Promise<void>;
 
     constructor(private readonly _context: vscode.ExtensionContext) {
-        this.initializeConfig();
+        this._initPromise = this.initializeConfig();
+    }
+
+    /**
+     * Ensure initialization is complete before using config path
+     */
+    private async _ensureInitialized(): Promise<void> {
+        await this._initPromise;
     }
 
     /**
@@ -165,6 +138,7 @@ export class MCPService implements vscode.Disposable {
      * Load all MCP servers
      */
     public async loadServers(): Promise<Record<string, MCPServerConfig>> {
+        await this._ensureInitialized();
         try {
             if (!this._mcpConfigPath) {
                 return {};
@@ -198,6 +172,7 @@ export class MCPService implements vscode.Disposable {
      * Save an MCP server configuration
      */
     public async saveServer(name: string, config: MCPServerConfig): Promise<void> {
+        await this._ensureInitialized();
         try {
             if (!this._mcpConfigPath) {
                 throw new Error("Storage path not available");
@@ -218,6 +193,7 @@ export class MCPService implements vscode.Disposable {
      * Delete an MCP server configuration
      */
     public async deleteServer(name: string): Promise<void> {
+        await this._ensureInitialized();
         try {
             if (!this._mcpConfigPath) {
                 return;
@@ -238,6 +214,7 @@ export class MCPService implements vscode.Disposable {
      * Update an MCP server configuration
      */
     public async updateServer(name: string, config: Partial<MCPServerConfig>): Promise<void> {
+        await this._ensureInitialized();
         try {
             if (!this._mcpConfigPath) {
                 return;
@@ -318,6 +295,7 @@ export class MCPService implements vscode.Disposable {
      * This ensures that disabled servers are not passed to Claude CLI
      */
     public async getFilteredConfigPath(): Promise<string | undefined> {
+        await this._ensureInitialized();
         try {
             if (!this._mcpConfigPath) {
                 return undefined;

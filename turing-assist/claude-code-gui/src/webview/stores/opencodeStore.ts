@@ -182,6 +182,20 @@ export interface OpenCodeState {
     // ========== Fork 会话状态 ==========
     /** 不需要自动加载消息的会话集合（fork 后的新会话） */
     skipAutoLoadMessages: Set<string>;
+
+    // ========== 子会话状态 ==========
+    /** 子会话 -> 父会话映射（用于 Agent 实时流式输出） */
+    subSessions: Map<string, string>;
+    /** task 工具 callID -> 子会话 ID 映射（用于关联 Agent 和其子会话） */
+    taskToSubSession: Map<string, string>;
+
+    // ========== 流式缓冲状态 ==========
+    /**
+     * 每会话的流式版本计数器
+     * 用于触发组件重渲染（仅受影响的会话）
+     * 参考 palot 的 streamingVersionFamily 实现
+     */
+    streamingVersions: Map<string, number>;
 }
 
 /**
@@ -339,6 +353,28 @@ export interface OpenCodeActions {
     addSkipAutoLoad: (sessionId: string) => void;
     /** 从跳过自动加载列表移除 */
     removeSkipAutoLoad: (sessionId: string) => void;
+
+    // ========== 子会话 actions ==========
+    /** 注册子会话（用于 Agent 实时流式输出） */
+    registerSubSession: (subSessionId: string, parentSessionId: string) => void;
+    /** 注销子会话 */
+    unregisterSubSession: (subSessionId: string) => void;
+    /** 获取子会话的父会话 ID */
+    getParentSessionId: (subSessionId: string) => string | undefined;
+    /** 检查是否是当前会话的子会话 */
+    isSubSessionOfCurrent: (sessionId: string) => boolean;
+
+    // ========== 流式缓冲 actions ==========
+    /**
+     * 增加会话的流式版本计数器
+     * 用于触发订阅该会话的组件重渲染
+     */
+    incrementStreamingVersion: (sessionId: string) => void;
+    /**
+     * 获取会话的流式版本
+     * 用于组件订阅（useOpenCodeStore selector）
+     */
+    getStreamingVersion: (sessionId: string) => number;
 }
 
 /**
@@ -419,6 +455,15 @@ const initialState: OpenCodeState = {
 
     // Fork 会话状态：不需要自动加载消息的会话集合
     skipAutoLoadMessages: new Set(),
+
+    // 子会话 -> 父会话映射
+    subSessions: new Map(),
+
+    // task 工具 callID -> 子会话 ID 映射
+    taskToSubSession: new Map(),
+
+    // 流式版本计数器（每会话）
+    streamingVersions: new Map(),
 };
 
 // ============================================================================
@@ -686,6 +731,56 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
             newSkipSet.delete(sessionId);
             return { skipAutoLoadMessages: newSkipSet };
         });
+    },
+
+    // ========== 子会话 actions ==========
+
+    registerSubSession: (subSessionId, parentSessionId) => {
+        console.log("[opencodeStore] 注册子会话:", { subSessionId, parentSessionId });
+        set((state) => {
+            const newSubSessions = new Map(state.subSessions);
+            newSubSessions.set(subSessionId, parentSessionId);
+            return { subSessions: newSubSessions };
+        });
+    },
+
+    unregisterSubSession: (subSessionId) => {
+        console.log("[opencodeStore] 注销子会话:", subSessionId);
+        set((state) => {
+            const newSubSessions = new Map(state.subSessions);
+            newSubSessions.delete(subSessionId);
+            return { subSessions: newSubSessions };
+        });
+    },
+
+    getParentSessionId: (subSessionId) => {
+        return get().subSessions.get(subSessionId);
+    },
+
+    isSubSessionOfCurrent: (sessionId) => {
+        const state = get();
+        const currentSessionId = state.currentSessionId;
+        if (!currentSessionId) return false;
+        // 检查是否是当前会话本身
+        if (sessionId === currentSessionId) return true;
+        // 检查是否是当前会话的子会话
+        const parentSessionId = state.subSessions.get(sessionId);
+        return parentSessionId === currentSessionId;
+    },
+
+    // ========== 流式缓冲 actions ==========
+
+    incrementStreamingVersion: (sessionId) => {
+        set((state) => {
+            const newVersions = new Map(state.streamingVersions);
+            const currentVersion = newVersions.get(sessionId) ?? 0;
+            newVersions.set(sessionId, currentVersion + 1);
+            return { streamingVersions: newVersions };
+        });
+    },
+
+    getStreamingVersion: (sessionId) => {
+        return get().streamingVersions.get(sessionId) ?? 0;
     },
 
     addMessage: (sessionId, message) => {
@@ -1250,3 +1345,46 @@ export function logSelectorPerfStats(): void {
 
 // 导出 useShallow 供外部使用
 export { useShallow };
+
+// ============================================================================
+// 流式版本 Selectors
+// ============================================================================
+
+/**
+ * 订阅会话的流式版本
+ * 用于触发组件在流式数据更新时重渲染
+ *
+ * 使用示例：
+ * ```tsx
+ * const streamingVersion = useStreamingVersion(sessionId);
+ * // 在 useMemo 依赖中使用 streamingVersion 触发重新计算
+ * ```
+ */
+export const useStreamingVersion = (sessionId: string | null | undefined): number => {
+    return useOpenCodeStore((state) => {
+        if (!sessionId) return 0;
+        return state.streamingVersions.get(sessionId) ?? 0;
+    });
+};
+
+/**
+ * 获取子会话映射的 hook
+ * 用于树形权限冒泡
+ */
+export const useChildrenMap = () => {
+    return useOpenCodeStore(
+        useShallow((state) => {
+            const childrenMap = new Map<string, string[]>();
+            for (const [childId, parentId] of state.subSessions.entries()) {
+                const existing = childrenMap.get(parentId);
+                if (existing) {
+                    existing.push(childId);
+                } else {
+                    childrenMap.set(parentId, [childId]);
+                }
+            }
+            return childrenMap;
+        })
+    );
+};
+

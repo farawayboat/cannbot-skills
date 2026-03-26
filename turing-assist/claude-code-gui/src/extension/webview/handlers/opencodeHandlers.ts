@@ -267,20 +267,27 @@ const handleOpenCodeConnect = async (
     }
 
     try {
-        // 初始化 .opencode 目录结构
-        console.log("[OpenCodeHandler] 开始初始化 .opencode 目录...");
-        console.log("[OpenCodeHandler] openCodeConfigService 存在:", !!context.openCodeConfigService);
-        if (context.openCodeConfigService) {
-            const projectRoot = context.openCodeConfigService.getProjectRoot();
-            console.log("[OpenCodeHandler] 项目根目录:", projectRoot);
-            await context.openCodeConfigService.initializeProjectConfig();
-            console.log("[OpenCodeHandler] .opencode 目录初始化完成");
-        } else {
-            console.warn("[OpenCodeHandler] openCodeConfigService 未定义，跳过 .opencode 目录初始化");
-        }
+        // 并行执行：初始化配置目录 + 连接服务器
+        console.log("[OpenCodeHandler] 并行执行初始化和连接...");
 
-        // connect 方法只接受 URL 字符串
-        await context.openCodeService.connect(url);
+        const initPromise = context.openCodeConfigService
+            ? (async () => {
+                  console.log("[OpenCodeHandler] openCodeConfigService 存在: true");
+                  const projectRoot = context.openCodeConfigService!.getProjectRoot();
+                  console.log("[OpenCodeHandler] 项目根目录:", projectRoot);
+                  await context.openCodeConfigService!.initializeProjectConfig();
+                  console.log("[OpenCodeHandler] .opencode 目录初始化完成");
+              })()
+            : (async () => {
+                  console.warn("[OpenCodeHandler] openCodeConfigService 未定义，跳过 .opencode 目录初始化");
+              })();
+
+        await Promise.all([
+            initPromise,
+            context.openCodeService.connect(url).then(() => {
+                  console.log("[OpenCodeHandler] 服务器连接成功");
+              }),
+        ]);
 
         context.postMessage({
             type: "opencode.connected",
@@ -323,10 +330,13 @@ const handleSessionModeChanged = async (
     // 不再自动创建会话，由前端 ChatView 组件挂载时主动请求
     // 这确保前端组件已准备好接收消息
 
-    // 通知前端模式已切换
+    // 通知前端模式已切换（同时包含 OpenCode 连接状态，解决竞态条件）
+    const openCodeStatus = mode === "opencode" ? context.openCodeService.connectionStatus : undefined;
     context.postMessage({
         type: "sessionModeChanged",
         mode,
+        // 包含连接状态，避免前端消息监听器注册前的竞态条件
+        connectionStatus: openCodeStatus,
     });
 };
 
@@ -412,17 +422,22 @@ const handleOpenCodeConnectAndCreateSession = async (
             console.log("[OpenCodeHandler] 已更新 OpenCodeConfigService 项目路径:", directory);
         }
 
-        // 自动连接（如果需要会自动启动服务器）
-        console.log("[OpenCodeHandler] 步骤 1: 连接到 OpenCode 服务器...");
-        await context.openCodeService.connect();
-        console.log("[OpenCodeHandler] 步骤 1 完成: 服务器连接成功");
-
-        // 获取权限规则集
-        let permissionRuleset;
-        if (context.openCodeConfigService) {
-            permissionRuleset = await context.openCodeConfigService.buildPermissionRuleset();
-            console.log("[OpenCodeHandler] 应用权限规则集:", permissionRuleset);
-        }
+        // 并行执行：连接服务器 + 构建权限规则集
+        console.log("[OpenCodeHandler] 步骤 1: 并行执行连接和权限规则构建...");
+        const [, permissionRuleset] = await Promise.all([
+            // 连接到 OpenCode 服务器
+            context.openCodeService.connect().then(() => {
+                console.log("[OpenCodeHandler] 服务器连接成功");
+            }),
+            // 同时构建权限规则集（不依赖连接状态）
+            context.openCodeConfigService
+                ? context.openCodeConfigService.buildPermissionRuleset().then((ruleset) => {
+                      console.log("[OpenCodeHandler] 权限规则集构建完成:", ruleset?.length || 0, "条规则");
+                      return ruleset;
+                  })
+                : Promise.resolve(undefined),
+        ]);
+        console.log("[OpenCodeHandler] 步骤 1 完成: 并行任务全部完成");
 
         // 连接成功后创建会话
         console.log("[OpenCodeHandler] 步骤 2: 创建会话...");
@@ -1648,10 +1663,35 @@ const handleOpenCodeAddMcp = async (
         // 2. 调用 OpenCode API 添加服务器
         await context.openCodeService.addMcpServer(name, config);
 
+        // 3. 如果服务器已启用，尝试连接
+        let connectionStatus: { status: string; error?: string } = { status: "disconnected" };
+        if (config.enabled !== false) {
+            try {
+                console.log("[OpenCodeHandler] 连接新添加的 MCP 服务器:", name);
+                await context.openCodeService.connectMcpServer(name);
+                connectionStatus = { status: "connected" };
+                console.log("[OpenCodeHandler] MCP 服务器", name, "已连接");
+            } catch (connectError) {
+                console.error("[OpenCodeHandler] 连接 MCP 服务器", name, "失败:", connectError);
+                connectionStatus = {
+                    status: "error",
+                    error: connectError instanceof Error ? connectError.message : String(connectError),
+                };
+            }
+        } else {
+            connectionStatus = { status: "disabled" };
+        }
+
         context.postMessage({
             type: "opencode.mcpAdded",
             name,
             target: configTarget,
+        });
+
+        // 4. 发送连接状态到前端
+        context.postMessage({
+            type: "opencode.mcpStatus",
+            status: { [name]: connectionStatus },
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 添加 MCP 服务器失败:", error);
@@ -1678,6 +1718,15 @@ const handleOpenCodeLoadMcpConfig = async (
             throw new Error("OpenCodeConfigService 未初始化");
         }
 
+        // 先初始化项目配置（清理无效配置，将内置 MCP 写入全局配置）
+        console.log("[OpenCodeHandler] 先初始化项目配置...");
+        try {
+            await configService.initializeProjectConfig();
+            console.log("[OpenCodeHandler] 项目配置初始化完成");
+        } catch (initError) {
+            console.warn("[OpenCodeHandler] 项目配置初始化失败（继续加载）:", initError);
+        }
+
         const result = await configService.loadConfigs();
 
         // 详细日志
@@ -1691,10 +1740,15 @@ const handleOpenCodeLoadMcpConfig = async (
             console.log("  - MCP 服务器列表:", Object.keys(result.merged.mcp));
         }
 
-        // 自动连接已启用的 MCP 服务器
+        // 自动连接已启用的 MCP 服务器（并行连接）
         if (result.merged.mcp && context.openCodeService.connectionStatus === "connected") {
-            console.log("[OpenCodeHandler] 自动连接 MCP 服务器...");
-            for (const [name, serverConfig] of Object.entries(result.merged.mcp)) {
+            console.log("[OpenCodeHandler] 并行连接 MCP 服务器...");
+
+            // 收集连接结果
+            const mcpConnectionResults: Record<string, { status: string; error?: string }> = {};
+
+            // 并行连接所有已启用的 MCP 服务器
+            const connectionPromises = Object.entries(result.merged.mcp).map(async ([name, serverConfig]) => {
                 const config = serverConfig as {
                     type: "local" | "remote";
                     enabled?: boolean;
@@ -1711,26 +1765,39 @@ const handleOpenCodeLoadMcpConfig = async (
                         await context.openCodeService.addMcpServer(name, config);
                         await context.openCodeService.connectMcpServer(name);
                         console.log(`[OpenCodeHandler] MCP 服务器 ${name} 已连接`);
+                        return { name, status: { status: "connected" } as const };
                     } catch (error) {
                         console.error(`[OpenCodeHandler] 连接 MCP 服务器 ${name} 失败:`, error);
+                        return {
+                            name,
+                            status: {
+                                status: "error",
+                                error: error instanceof Error ? error.message : String(error),
+                            } as const,
+                        };
                     }
+                } else {
+                    // 已禁用
+                    return { name, status: { status: "disabled" } as const };
                 }
+            });
+
+            // 等待所有连接完成
+            const results = await Promise.all(connectionPromises);
+            for (const { name, status } of results) {
+                mcpConnectionResults[name] = status;
             }
 
-            // 连接完成后，获取并发送 MCP 状态更新到前端
-            try {
-                console.log("[OpenCodeHandler] 获取 MCP 状态更新...");
-                const mcpStatus = await context.openCodeService.getMcpStatus();
-                console.log("[OpenCodeHandler] MCP 状态结果:");
-                Object.entries(mcpStatus || {}).forEach(([serverName, statusInfo]: [string, any]) => {
+            // 发送 MCP 状态更新到前端（使用我们收集的连接结果）
+            if (Object.keys(mcpConnectionResults).length > 0) {
+                console.log("[OpenCodeHandler] MCP 连接结果:");
+                Object.entries(mcpConnectionResults).forEach(([serverName, statusInfo]) => {
                     console.log(`  - ${serverName}: ${statusInfo.status}${statusInfo.error ? ` (错误: ${statusInfo.error})` : ""}`);
                 });
                 context.postMessage({
                     type: "opencode.mcpStatus",
-                    status: mcpStatus,
+                    status: mcpConnectionResults,
                 });
-            } catch (error) {
-                console.error("[OpenCodeHandler] 获取 MCP 状态失败:", error);
             }
         } else if (result.merged.mcp) {
             // OpenCode 服务未连接，记录日志
@@ -1822,17 +1889,75 @@ const handleOpenCodeUpdateMcpServer = async (
             throw new Error("OpenCodeConfigService 未初始化");
         }
 
-        await configService.updateMCPServer(name, config as Parameters<typeof configService.updateMCPServer>[1], target);
+        // 导入内置 MCP 检测函数
+        const { isBuiltInMCP, BUILT_IN_MCP_SERVERS } = await import("../../services/OpenCodeConfigService");
 
-        // 同时更新 OpenCode 后端
-        if (config && config.enabled !== false) {
-            await context.openCodeService.addMcpServer(name, config as Parameters<typeof context.openCodeService.addMcpServer>[1]);
+        // 检查是否为内置 MCP 服务器
+        const isBuiltIn = isBuiltInMCP(name);
+
+        if (isBuiltIn && config) {
+            // 对于内置 MCP：
+            // 1. 不写入项目配置文件
+            // 2. 保存 enabled 状态到 workspace state（项目级持久化）
+            // 3. 完整配置（command/url）保留在全局配置中
+            console.log(`[OpenCodeHandler] 内置 MCP ${name}，保存 enabled 状态到 workspace state`);
+
+            // 保存 enabled 状态到 workspace state
+            await configService.setBuiltInMCPEnabled(name, config.enabled ?? true);
+
+            // 如果禁用内置 MCP，需要从 OpenCode 后端断开连接
+            if (config.enabled === false) {
+                try {
+                    await context.openCodeService.disconnectMcpServer(name);
+                    console.log(`[OpenCodeHandler] 已从 OpenCode 后端断开内置 MCP ${name}`);
+                } catch (disconnectError) {
+                    console.warn(`[OpenCodeHandler] 断开内置 MCP ${name} 失败:`, disconnectError);
+                }
+            }
+        } else {
+            // 非内置 MCP，正常保存到配置文件
+            await configService.updateMCPServer(name, config as Parameters<typeof configService.updateMCPServer>[1], target);
         }
 
+        // 同时更新 OpenCode 后端
+        let connectionStatus: { status: string; error?: string } = { status: "disconnected" };
+
+        if (config && config.enabled !== false) {
+            // 对于内置 MCP，使用完整配置（包含 command/url）
+            const fullConfig = isBuiltIn && BUILT_IN_MCP_SERVERS[name]
+                ? { ...BUILT_IN_MCP_SERVERS[name], enabled: config.enabled }
+                : config;
+            await context.openCodeService.addMcpServer(name, fullConfig as Parameters<typeof context.openCodeService.addMcpServer>[1]);
+
+            // 尝试连接 MCP 服务器
+            try {
+                console.log(`[OpenCodeHandler] 连接 MCP 服务器: ${name}`);
+                await context.openCodeService.connectMcpServer(name);
+                connectionStatus = { status: "connected" };
+                console.log(`[OpenCodeHandler] MCP 服务器 ${name} 已连接`);
+            } catch (connectError) {
+                console.error(`[OpenCodeHandler] 连接 MCP 服务器 ${name} 失败:`, connectError);
+                connectionStatus = {
+                    status: "error",
+                    error: connectError instanceof Error ? connectError.message : String(connectError),
+                };
+            }
+        } else {
+            // MCP 已禁用
+            connectionStatus = { status: "disabled" };
+        }
+
+        // 发送更新确认消息
         context.postMessage({
             type: "opencode.mcpServerUpdated",
             name,
-            target,
+            target: isBuiltIn ? "builtin" : target,  // 标记内置 MCP
+        });
+
+        // 发送连接状态到前端
+        context.postMessage({
+            type: "opencode.mcpStatus",
+            status: { [name]: connectionStatus },
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 更新 MCP 服务器失败:", error);
@@ -1860,6 +1985,21 @@ const handleOpenCodeDeleteMcpServer = async (
     console.log("[OpenCodeHandler] 删除 MCP 服务器:", name, target);
 
     try {
+        // 导入内置 MCP 检测函数
+        const { isBuiltInMCP } = await import("../../services/OpenCodeConfigService");
+
+        // 检查是否为内置 MCP 服务器，不允许删除
+        if (isBuiltInMCP(name)) {
+            console.warn("[OpenCodeHandler] 内置 MCP 服务器不允许删除:", name);
+            context.postMessage({
+                type: "opencode.mcpServerDeleted",
+                name,
+                target,
+                error: "内置 MCP 服务器不允许删除",
+            });
+            return;
+        }
+
         // 1. 从配置文件中删除
         const configService = context.openCodeConfigService;
         if (configService) {

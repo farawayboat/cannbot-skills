@@ -22,6 +22,8 @@ export type ToolCategory =
 	| "ask"
 	| "fetch"
 	| "skill"
+	| "search"
+	| "web"
 	| "other"
 
 export const TOOL_CATEGORY_COLORS: Record<ToolCategory, string> = {
@@ -33,6 +35,8 @@ export const TOOL_CATEGORY_COLORS: Record<ToolCategory, string> = {
 	ask: "border-l-cyan-500/60",
 	fetch: "border-l-sky-500/60",
 	skill: "border-l-orange-500/60",
+	search: "border-l-yellow-500/60",
+	web: "border-l-purple-500/60",
 	other: "border-l-muted-foreground/20",
 }
 
