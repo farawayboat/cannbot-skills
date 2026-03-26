@@ -1,5 +1,5 @@
 ---
-name: ascendc-whitebox-testgen
+name: ascendc-whitebox-test
 description: Ascend C 算子白盒测试用例生成系统。分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例。支持 low/medium/high 三档覆盖级别。触发场景：(1) "为 X 算子生成白盒测试用例" (2) "算子白盒用例生成" (3) "generate whitebox test cases for operator"。
 ---
 
