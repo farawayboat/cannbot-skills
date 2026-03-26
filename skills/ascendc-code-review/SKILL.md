@@ -116,6 +116,33 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 6. 返回检视结果时，必须仔细检查结果中风险代码行的行数是否正确
 7. 返回检视结果时，所有风险代码块都应该被引用，不能只展示一个行数
 
+## 红线问题
+1. 除法、求余操作，必须进行除零保护,算子kernel侧的Div操作无需检查, Simt的算子除法也无需检查。例如denom = Simt::Sqrt(-maxGradNormLocal / (beta2PowerLocal + (-1))) + epsilonLocal;这种kernel侧的除法不用校验除零保护
+2. 数组访问，必须进行越界保护
+3. 加法、乘法、减法操作，必须进行溢出和减翻保护
+4. 变量使用前，必行进行有效初始化，例如类成员变量需要初始化
+5. 指针操作，必须先赋值后访问，并进行指针保护,例如const bool* getLogtarget = attrs->GetAttrPointer<bool>(LOGTARGET_INDEX); this->logTarget_ =  *getLogtarget;此操作就没指针保护
+6. 申请资源，使用和释放必须匹配
+7. 需要避免数据竞争
+
+## TOPN问题
+1. 算子设计时必须考虑nan/inf/-inf/+0/-0等特殊值和边界值处理
+2. 融合规则、InferShape、Tiling的外部输入使用时必须进行合法性校验
+3. 涉及gm内存偏移或者大小必须用int64表示
+4. 新增tiling_id时，已有的tiling_id语义不能发生变化
+5. 必须校验函数返回值
+6. atomic累加指令需要src(ub)与dst(gm)做清零处理
+7. runtime2.0场景，属性需要从context获取，不允许使用CompileInfo传递算子属性值
+8. 可整数计算时不允许转浮点数计算，必要时转更高精度类型 
+9. 涉及到和通信算子融合时，多轮计算和集合通信之间需要增加核间同步
+10. 不要使用GetInputTensor获取Shape和Dtype,使用GetInputDesc获取的对象来获取Dtype，使用context获取对应的Shape
+11. 在生命周期内使用局部变量指针，避免野指针
+12. 宏定义中临时变量命名不能和外部变量冲突
+13. 由dlopen，dlclose管理的so，禁止使用thread_local申明变量
+14. 属性的获取，要用ir原型对应的类型去获取，例如swiglu_mx_quant_def.cpp文件中activate_dim 是Int,activate_left是bool,clamp_limit是float,round_mode是string,那么获取activate_dim应该是auto *attrActivateDim = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_ACTIVATE_DIM),
+activate_left应该是auto *attrActivateLeft = attrs->GetAttrPointer<bool>(INDEX_ATTR_ACTIVATE_LEFT)，clamp_limit应该是auto *attrClampLimit = attrs->GetAttrPointer<float>(INDEX_ATTR_CLAMP_LIMIT)，
+round_mode应该是const char *attrRoundMode = attrs->GetAttrPointer<char>(INDEX_ATTR_ROUND_MODE), attrs->GetAttrPointer<int32_t>(INDEX_ATTR_ACTIVATE_DIM)就是错误的，和ir原型属性类型不符，attrs->GetAttrPointer<int>(INDEX_ATTR_ACTIVATE_LEFT)也是错误的
+
 ## 输出规范
 
 ### 检视报告必需包含
