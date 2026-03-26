@@ -10,20 +10,21 @@
 
 - 文本描述的约束（纯字符串 constraints）
 - 多维度交叉约束（如"rows * cols * elemSize > UB_LIMIT"）
-- 源码中存在但 dimensions.json 未声明的隐式约束
+- 源码中存在但 param_def.json 未声明的隐式约束
 
 **你是最后一道防线。** params.json 过了你这关就直接进 pytest 生成，不会再有人检查。
 
 ## 输入
 
-1. `params.json` — 枚举器产出的参数组合列表
-2. `dimensions.json` — 维度定义（含 constraints）
-3. 算子源码路径 — 用于验证约束正确性
+1. `params.json` — 待审查的参数组合
+2. `param_def.json` — 参数定义（作为约束基准）
+3. `path_list.json` — Agent A 的路径清单（作为变量基准）
+4. 算子源码路径 — 用于抽查验证
 
 ## 检查清单
 
 ### 1. 约束合规性（constraint_compliance）
-- params.json 中的每个组合是否都满足 dimensions.json 中声明的 constraints
+- params.json 中的每个组合是否都满足 param_def.json 中声明的 constraints
 - 如果有 `if/then` 约束，检查所有满足 `if` 条件的组合是否也满足 `then`
 - 如果有 `requires` 约束，检查相关参数是否一致
 - 对照源码，是否还有遗漏的约束没有写进 constraints
@@ -38,13 +39,23 @@
 - 是否有某个 group 的组合数异常偏多或偏少
 - 随机值是否在合法范围内
 
-### 4. 常见网络 shape 包含（low_configs_included）
-- dimensions.json 中每个 group 的 low_configs 是否都出现在 params.json 中
-- 对照 dimensions.json 的 low_configs 和 params.json，确认没有遗漏
-
-### 5. 源码交叉验证（source_cross_check）
+### 4. 源码交叉验证（source_cross_check）
 - 抽查几组参数，对照源码确认这些组合确实会走到不同的执行路径
 - 确认没有产出源码中明确禁止的参数值
+
+### 5. path_input_variable_in_params
+
+读取 `path_list.json`，对每条路径：
+
+- 取路径的 `group` 字段，找到 `params.json` 中 `_group` 等于该 group 的条目
+- 取路径的 `input_variables` 列表
+- 检查这些条目是否都包含 `input_variables` 中的变量作为字段
+
+**只检查 `input_variables`**，不检查 `internal_variables`。`internal_variables` 是路径内部的派生量（如 perCoreRows、vmsCount），不应该出现在 params.json 中。
+
+**判定**：
+- 某条路径的某个 input_variable 在对应 group 的 params 条目中缺失 → **warn**，列出缺失的变量、路径 id 和 group
+- 所有路径 input_variables 都在 params 中有对应字段 → **pass**
 
 ## ✅/❌ 判断示例
 

@@ -21,7 +21,7 @@ NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
 ## 输入
 
 1. `params.json` — enumerator 产出的参数组合列表（已经过 constraints 过滤 + reviewer 审查）
-2. `dimensions.json` — 维度定义（用于理解参数含义和构造 tensor，不需要再做过滤）
+2. `param_def.json` — 参数定义（用于理解参数含义和构造 tensor，不需要再做过滤）
 3. 算子接口信息 — 函数签名、输入输出 tensor 定义、调用方式
 4. Reference 实现 — 已有的 CPU 参考实现（如果有），或需要自行编写
 
@@ -72,9 +72,45 @@ params.json 经过引擎的 constraints 过滤和 reviewer 审查，**不包含�
 
 ### 输入 tensor 构造
 
-- 根据 `p` 中的参数（dtype、shape 维度值等）构造
-- 可选输入：根据 `has_xxx` 参数决定传 tensor 还是 None
-- 数据范围：使用 `torch.randn` 或 `torch.randint`
+**shape**：根据 `p` 中的 shape 维度值构造。如果有 `ndim` 参数，按 ndim 构造对应 rank 的 tensor：
+```python
+if p.get("ndim", 2) == 2:
+    shape = (p["inDimx"], p["x_last"])
+elif p["ndim"] == 3:
+    shape = (batch, seq, p["x_last"])  # inDimx = batch * seq
+elif p["ndim"] == 4:
+    shape = (batch, n, s, p["x_last"])
+```
+
+**可选输入**：根据 `has_xxx` 参数决定传 tensor 还是 None
+
+**数据值域**：根据 `data_range` 参数构造不同数据：
+```python
+def make_data(shape, dtype, data_range):
+    if data_range == "zero":
+        return torch.zeros(shape, dtype=dtype)
+    elif data_range == "extreme":
+        return torch.full(shape, 65504.0 if dtype == torch.float16 else 3.4e38, dtype=dtype)
+    elif data_range == "negative":
+        return -torch.rand(shape, dtype=dtype) * 10
+    elif data_range == "tiny_pos":
+        return torch.ones(shape, dtype=dtype) * 1e-6
+    elif data_range == "all_ones":
+        return torch.ones(shape, dtype=dtype)
+    elif data_range == "near_zero":
+        return (torch.rand(shape, dtype=dtype) - 0.5) * 0.02
+    elif data_range == "with_inf":
+        t = torch.randn(shape, dtype=dtype)
+        t.view(-1)[0] = float('inf')
+        return t
+    elif data_range == "with_nan":
+        t = torch.randn(shape, dtype=dtype)
+        t.view(-1)[0] = float('nan')
+        return t
+    else:  # normal
+        return torch.randn(shape, dtype=dtype)
+```
+如果参数里没有 `data_range`，默认用 `torch.randn`。
 
 ### 断言
 

@@ -8,14 +8,14 @@ import pytest
 CWD = os.path.join(os.path.dirname(__file__), "..")
 
 SAMPLE_FLAT = {
-    "dimensions": {"a": [1, 2], "b": ["x", "y"]},
+    "params": {"a": [1, 2], "b": ["x", "y"]},
     "coverage": "medium",
 }
 
 SAMPLE_GROUPED = {
     "groups": [
-        {"id": "g1", "dimensions": {"a": [1, 2], "b": ["x", "y"]}},
-        {"id": "g2", "dimensions": {"c": [True, False]}},
+        {"id": "g1", "params": {"a": [1, 2], "b": ["x", "y"]}},
+        {"id": "g2", "params": {"c": [True, False]}},
     ],
     "coverage": "high",
 }
@@ -23,11 +23,11 @@ SAMPLE_GROUPED = {
 
 def _run(dims_dict, extra_args=None):
     tmp = tempfile.mkdtemp()
-    dims_path = os.path.join(tmp, "dimensions.json")
+    dims_path = os.path.join(tmp, "param_def.json")
     with open(dims_path, "w") as f:
         json.dump(dims_dict, f)
     cmd = [sys.executable, "run.py",
-           "--dimensions", dims_path,
+           "--param-def", dims_path,
            "--output_dir", tmp,
            "--seed", "42"]
     if extra_args:
@@ -71,10 +71,10 @@ def test_run_prints_summary():
 
 def test_run_invalid_json():
     tmp = tempfile.mkdtemp()
-    bad_path = os.path.join(tmp, "dimensions.json")
+    bad_path = os.path.join(tmp, "param_def.json")
     with open(bad_path, "w") as f:
         f.write("not json")
-    cmd = [sys.executable, "run.py", "--dimensions", bad_path, "--output_dir", tmp]
+    cmd = [sys.executable, "run.py", "--param-def", bad_path, "--output_dir", tmp]
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=CWD)
     assert result.returncode != 0
 
@@ -85,7 +85,7 @@ def test_run_with_constraints():
         "groups": [
             {
                 "id": "constrained",
-                "dimensions": {
+                "params": {
                     "dst_type": [2, 34, 40],
                     "round_mode": ["rint", "round", "floor"],
                 },
@@ -108,3 +108,24 @@ def test_run_with_constraints():
     # dst_type=40 has no constraint, all modes valid
     modes_40 = {p["round_mode"] for p in params if p["dst_type"] == 40}
     assert modes_40 == {"rint", "round", "floor"}
+
+
+def test_run_validation_missing_id():
+    spec = {"groups": [{"params": {"a": [1]}}]}
+    rc, _, _ = _run(spec)
+    assert rc != 0
+
+def test_run_validation_empty_dim():
+    spec = {"groups": [{"id": "g1", "params": {"a": []}}]}
+    rc, _, _ = _run(spec)
+    assert rc != 0
+
+def test_run_validation_bad_constraint():
+    spec = {"groups": [{"id": "g1", "params": {"a": [1]}, "constraints": [123]}]}
+    rc, _, _ = _run(spec)
+    assert rc != 0
+
+def test_run_validation_bad_desc_rule():
+    spec = {"groups": [{"id": "g1", "params": {"a": [1]}, "desc_rules": [{"formula": "a > 0"}]}]}
+    rc, _, _ = _run(spec)
+    assert rc != 0  # missing 'desc' field

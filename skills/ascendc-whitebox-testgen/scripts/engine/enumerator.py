@@ -132,7 +132,7 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list]) -> list[dict]:
     if len(dim_names) == 1:
         return [{dim_names[0]: v} for v in dim_values[0]]
 
-    # Seed: full cross of first 2 dimensions
+    # Seed: full cross of first 2 params
     rows: list[list] = []
     for a, b in itertools.product(dim_values[0], dim_values[1]):
         rows.append([a, b])
@@ -321,7 +321,7 @@ def _expand_and_combine(
     group_id: str | None = None,
     constraints: list | None = None,
 ) -> list[dict]:
-    """Expand dimensions, combine into parameter dicts, apply constraints."""
+    """Expand params, combine into parameter dicts, apply constraints."""
     dim_names: list[str] = list(dims.keys())
     dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
 
@@ -345,24 +345,61 @@ def _expand_and_combine(
     return cases
 
 
+def _build_desc(case: dict, desc_rules: list) -> str | None:
+    """Build a description string for a case by matching desc_rules.
+
+    Each rule: {"formula": "expr", "desc": "text"} or {"if": {...}, "desc": "text"}.
+    All matching descriptions are joined with "; ".
+    For low_configs, the "note" field is used directly.
+    """
+    if "note" in case:
+        return case["note"]
+
+    if not desc_rules:
+        return None
+
+    parts = []
+    for rule in desc_rules:
+        if not isinstance(rule, dict) or "desc" not in rule:
+            continue
+        if "formula" in rule:
+            if _eval_formula(rule["formula"], case):
+                parts.append(rule["desc"])
+        elif "if" in rule:
+            matched = True
+            for k, expected in rule["if"].items():
+                val = case.get(k)
+                if isinstance(expected, list):
+                    if val not in expected:
+                        matched = False
+                        break
+                elif val != expected:
+                    matched = False
+                    break
+            if matched:
+                parts.append(rule["desc"])
+
+    return "; ".join(parts) if parts else None
+
+
 def enumerate_params(
     spec: dict,
     seed: int = 42,
     coverage: str | None = None,
 ) -> list[dict]:
-    """Generate parameter combinations from a dimensions spec.
+    """Generate parameter combinations from a param_def spec.
 
     Supports two formats:
 
     **Flat** (single dimension set)::
 
-        {"dimensions": {"name": values_or_def, ...}, "coverage": "medium"}
+        {"params": {"name": values_or_def, ...}, "coverage": "medium"}
 
     **Grouped** (per-group dimension sets, each group is a test focus area)::
 
         {"groups": [
-            {"id": "group_a", "dimensions": {...}, "constraints": [...]},
-            {"id": "group_b", "dimensions": {...}},
+            {"id": "group_a", "params": {...}, "constraints": [...]},
+            {"id": "group_b", "params": {...}},
         ], "coverage": "medium"}
 
     Each group is expanded independently, constraints are applied per-group,
@@ -388,14 +425,18 @@ def enumerate_params(
 
             # low coverage: only network common shapes
             if cov == "low" and network_configs:
+                desc_rules = group.get("desc_rules", [])
                 for cfg in network_configs:
                     case = dict(cfg)
                     case["_group"] = gid
+                    desc = _build_desc(case, desc_rules)
+                    if desc:
+                        case["_desc"] = desc
                     all_cases.append(case)
                 continue
 
             # medium/high: combinatorial expansion + network common shapes
-            dims = group.get("dimensions", {})
+            dims = group.get("params", {})
             constraints = group.get("constraints", [])
             if not dims and not network_configs:
                 continue
@@ -414,11 +455,19 @@ def enumerate_params(
                         cases.append(case)
                         existing.add(key)
 
+            # Add descriptions
+            desc_rules = group.get("desc_rules", [])
+            if desc_rules or any("note" in c for c in cases):
+                for case in cases:
+                    desc = _build_desc(case, desc_rules)
+                    if desc:
+                        case["_desc"] = desc
+
             all_cases.extend(cases)
         return all_cases
 
     # Flat format (backward compatible)
-    dims = spec.get("dimensions", {})
+    dims = spec.get("params", {})
     constraints = spec.get("constraints", [])
     if not dims:
         return []
