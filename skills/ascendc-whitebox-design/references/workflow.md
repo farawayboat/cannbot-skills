@@ -147,7 +147,7 @@ python scripts/run.py \
 
 引擎读取 param_def + constraints + low_configs，展开后自动过滤不合法组合。
 
-输出：`cases.json`
+输出：`cases.json` + `coverage_report.json`（单因子和 pairwise 覆盖率报告）
 
 ---
 
@@ -155,7 +155,7 @@ python scripts/run.py \
 
 **执行方式**：派 1 个独立子 agent。
 
-输入：cases.json + param_def.json + path_list.json + 源码路径
+输入：cases.json + coverage_report.json + param_def.json + path_list.json + 源码路径
 输出：`review_report.json`
 
 检查：约束合规性、覆盖完整性、low_configs 包含、源码交叉验证。
@@ -189,7 +189,8 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 ├── param_def.json          # Step 2
 ├── test_design.md           # Step 2 + Step 3 验证结论
 ├── verification_report.json # Step 3
-├── cases.json              # Step 4
+├── cases.json               # Step 4
+├── coverage_report.json     # Step 4（覆盖率报告）
 ├── review_report.json       # Step 5
 └── test_{op_name}.py        # Step 6
 ```

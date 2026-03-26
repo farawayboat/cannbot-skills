@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from engine.enumerator import enumerate_params
+from engine.enumerator import enumerate_params, compute_coverage
 
 
 def validate_spec(spec: dict, path: str) -> list[str]:
@@ -131,8 +131,16 @@ def main():
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(params, f, indent=2, ensure_ascii=False)
 
+    # Coverage report
+    cov_report = compute_coverage(params, spec)
+    cov_path = os.path.join(args.output_dir, "coverage_report.json")
+    with open(cov_path, "w", encoding="utf-8") as f:
+        json.dump(cov_report, f, indent=2, ensure_ascii=False, default=str)
+
     # Summary
     print(f"Generated {len(params)} parameter combinations")
+    avg_pct = cov_report["summary"]["avg_pairwise_coverage_pct"]
+    print(f"Pairwise coverage: {avg_pct}%")
     if any("_group" in p for p in params):
         from collections import Counter
         by_group = Counter(p.get("_group", "flat") for p in params)

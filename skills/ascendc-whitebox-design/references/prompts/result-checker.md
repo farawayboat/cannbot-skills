@@ -17,9 +17,10 @@
 ## 输入
 
 1. `cases.json` — 待审查的参数组合
-2. `param_def.json` — 参数定义（作为约束基准）
-3. `path_list.json` — Agent A 的路径清单（作为变量基准）
-4. 算子源码路径 — 用于抽查验证
+2. `coverage_report.json` — 覆盖率报告（单因子 + pairwise 覆盖率，引擎自动生成）
+3. `param_def.json` — 参数定义（作为约束基准）
+4. `path_list.json` — Agent A 的路径清单（作为变量基准）
+5. 算子源码路径 — 用于抽查验证
 
 ## 检查清单
 
@@ -30,8 +31,12 @@
 - 对照源码，是否还有遗漏的约束没有写进 constraints
 
 ### 2. 覆盖完整性（coverage_completeness）
-- 每个 group 是否都有参数组合（`_group` 字段）
-- 每个维度的每个值是否至少出现一次
+
+读取 `coverage_report.json`，逐 group 检查：
+
+- **单因子覆盖**：每个维度的 `missing` 列表是否为空。非空 = 有值从未出现
+- **pairwise 覆盖**：每对维度的 `coverage_pct` 是否 >= 预期（medium 档位应 >= 95%，high 应 = 100%）
+- **缺失对**：`missing_pairs_sample` 中的缺失对是否合理（被约束排除的可以接受，其他不可以）
 - 关键边界值（阈值展开的 v-1, v, v+1）是否存在
 
 ### 3. 组合合理性（combination_reasonableness）

@@ -483,6 +483,118 @@ def enumerate_params(
     return _expand_and_combine(dims, cov, seed, constraints=constraints)
 
 
+def compute_coverage(cases: list[dict], spec: dict) -> dict:
+    """Compute single-factor and pairwise coverage metrics.
+
+    Returns a dict with:
+      - single_factor: per-dimension coverage (which values appear)
+      - pairwise: per-dimension-pair coverage (which value pairs appear)
+      - missing_pairs: list of uncovered (dim_a, val_a, dim_b, val_b) tuples
+    """
+    # Collect dimension names and their expected values per group
+    groups = spec.get("groups", [])
+    if not groups and "params" in spec:
+        groups = [{"id": "flat", "params": spec["params"]}]
+
+    report: dict = {"groups": {}}
+
+    for group in groups:
+        gid = group.get("id", "flat")
+        dims = group.get("params", {})
+        if not dims:
+            continue
+
+        # Get cases for this group
+        group_cases = [c for c in cases if c.get("_group", "flat") == gid]
+        if not group_cases:
+            continue
+
+        dim_names = [d for d in dims if not d.startswith("_")]
+
+        # Collect actual values per dimension from cases
+        actual_values: dict[str, set] = {d: set() for d in dim_names}
+        for case in group_cases:
+            for d in dim_names:
+                if d in case:
+                    actual_values[d].add(case[d])
+
+        # Expected values per dimension (expand if needed)
+        expected_values: dict[str, set] = {}
+        for d in dim_names:
+            v = dims[d]
+            if isinstance(v, list):
+                expected_values[d] = set(v)
+            else:
+                # Threshold-based: use actual values from cases as expected
+                expected_values[d] = actual_values[d]
+
+        # Single-factor coverage
+        single: dict = {}
+        for d in dim_names:
+            expected = expected_values[d]
+            covered = actual_values[d] & expected
+            single[d] = {
+                "expected": len(expected),
+                "covered": len(covered),
+                "missing": sorted(str(v) for v in expected - covered),
+            }
+
+        # Pairwise coverage
+        pairwise: dict = {}
+        missing_pairs: list = []
+        for i, d1 in enumerate(dim_names):
+            for d2 in dim_names[i + 1:]:
+                pair_key = f"{d1} × {d2}"
+                # Expected pairs
+                expected_pairs = set(
+                    itertools.product(expected_values[d1], expected_values[d2])
+                )
+                # Actual pairs
+                actual_pairs: set = set()
+                for case in group_cases:
+                    v1 = case.get(d1)
+                    v2 = case.get(d2)
+                    if v1 is not None and v2 is not None:
+                        actual_pairs.add((v1, v2))
+                covered_pairs = actual_pairs & expected_pairs
+                uncovered = expected_pairs - actual_pairs
+                pct = len(covered_pairs) / len(expected_pairs) * 100 if expected_pairs else 100
+                pairwise[pair_key] = {
+                    "expected": len(expected_pairs),
+                    "covered": len(covered_pairs),
+                    "coverage_pct": round(pct, 1),
+                }
+                if uncovered and len(uncovered) <= 20:
+                    for v1, v2 in sorted(uncovered, key=str):
+                        missing_pairs.append({
+                            "group": gid, "dim1": d1, "val1": v1,
+                            "dim2": d2, "val2": v2,
+                        })
+
+        report["groups"][gid] = {
+            "case_count": len(group_cases),
+            "single_factor": single,
+            "pairwise": pairwise,
+            "missing_pairs_sample": missing_pairs[:50],
+        }
+
+    # Overall stats
+    total_cases = len(cases)
+    all_pairwise = [
+        p for g in report["groups"].values()
+        for p in g["pairwise"].values()
+    ]
+    avg_pct = (
+        sum(p["coverage_pct"] for p in all_pairwise) / len(all_pairwise)
+        if all_pairwise else 100
+    )
+    report["summary"] = {
+        "total_cases": total_cases,
+        "avg_pairwise_coverage_pct": round(avg_pct, 1),
+    }
+    return report
+
+
 def enumerate_params_from_file(
     path: str,
     coverage: str | None = None,
