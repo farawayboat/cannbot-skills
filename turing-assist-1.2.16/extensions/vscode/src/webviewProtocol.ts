@@ -6,8 +6,8 @@ import { v4 as uuidv4 } from "uuid";
 import * as vscode from "vscode";
 
 import { IMessenger } from "../../../core/protocol/messenger";
-
 import { handleLLMError } from "./util/errorHandling";
+
 
 export class VsCodeWebviewProtocol
   implements IMessenger<FromWebviewProtocol, ToWebviewProtocol>
@@ -58,6 +58,68 @@ export class VsCodeWebviewProtocol
       const respond = (message: any) =>
         this.send(msg.messageType, message, msg.messageId);
 
+      if (msg.messageType === "switchToCannAssist") {
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "cann-assist",
+        );
+        vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        // 创建新会话
+        setTimeout(() => {
+          vscode.commands.executeCommand("cann-assist.newSession");
+        }, 300);
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "switchToClaudeGui") {
+        // 先设置 targetMode，再聚焦 webview（避免 webview 加载时使用旧的 targetMode）
+        vscode.commands.executeCommand(
+          "claude-code-gui.setTargetMode",
+          "claude",
+        );
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "claude-code",
+        );
+        vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        // 延迟调用新会话，等待 webview 就绪
+        setTimeout(() => {
+          vscode.commands.executeCommand("claude-code-gui.newSession");
+        }, 500);
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "opencode.connectAndCreateSession") {
+        // 先设置 targetMode，再聚焦 webview
+        vscode.commands.executeCommand(
+          "claude-code-gui.setTargetMode",
+          "opencode",
+        );
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "claude-code",
+        );
+        vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+      if (msg.messageType === "switchToOpenCode") {
+        vscode.commands.executeCommand(
+          "setContext",
+          "cann-assist.activeGUI",
+          "opencode",
+        );
+        vscode.commands.executeCommand(
+          "cann-assist.newSessionWithSpecificMode",
+          "opencode",
+        );
+        respond({ done: true, content: undefined, status: "success" });
+        return;
+      }
+
       const handlers =
         this.listeners.get(msg.messageType as keyof FromWebviewProtocol) || [];
       for (const handler of handlers) {
@@ -107,11 +169,11 @@ export class VsCodeWebviewProtocol
 
           if (e.cause) {
             if (e.cause.name === "ConnectTimeoutError") {
-              message = `Connection timed out. If you expect it to take a long time to connect, you can increase the timeout in your config by setting "requestOptions": { "timeout": 10000 }. You can find the full config reference here: https://docs.continue.dev/reference/config`;
+              message = `Connection timed out. If you expect it to take a long time to connect, you can increase the timeout in config.json by setting "requestOptions": { "timeout": 10000 }.`;
             } else if (e.cause.code === "ECONNREFUSED") {
-              message = `Connection was refused. This likely means that there is no server running at the specified URL. If you are running your own server you may need to set the "apiBase" parameter in config.json. For example, you can set up an OpenAI-compatible server like here: https://docs.continue.dev/reference/Model%20Providers/openai#openai-compatible-servers--apis`;
+              message = `Connection was refused. This likely means that there is no server running at the specified URL. If you are running your own server you may need to set the "apiBase" parameter in config.json.`;
             } else {
-              message = `The request failed with "${e.cause.name}": ${e.cause.message}. If you're having trouble setting up Continue, please see the troubleshooting guide for help.`;
+              message = `The request failed with "${e.cause.name}": ${e.cause.message}. If you're having trouble setting up CANN-ASSIST, please see the troubleshooting guide for help.`;
             }
           }
 
@@ -123,7 +185,7 @@ export class VsCodeWebviewProtocol
             } catch {}
             if (message?.includes("exceeded")) {
               message +=
-                " To keep using Continue, you can set up a local model or use your own API key.";
+                " To keep using CANN-ASSIST, you can set up a local model or use your own API key.";
             }
 
             vscode.window

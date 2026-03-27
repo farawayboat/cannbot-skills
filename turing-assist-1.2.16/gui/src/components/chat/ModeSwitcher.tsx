@@ -1,6 +1,5 @@
 import React, { useContext } from "react";
 import styled from "styled-components";
-import { lightGray, vscForeground } from "..";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
 
 export type ModeType = "default" | "claude" | "opencode";
@@ -12,43 +11,50 @@ interface ModeSwitcherProps {
   className?: string;
 }
 
-const MODES: Array<{ id: ModeType; label: string }> = [
+const MODES: Array<{
+  id: ModeType;
+  label: string;
+}> = [
   { id: "default", label: "默认" },
   { id: "opencode", label: "OpenCode" },
   { id: "claude", label: "ClaudeCode" },
 ];
 
-const SwitcherContainer = styled.div<{ disabled: boolean }>`
+const SwitcherContainer = styled.div<{ disabled?: boolean }>`
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px;
-  background-color: rgba(255, 255, 255, 0.05);
-  border-radius: 20px;
+  font-size: 12px;
   opacity: ${(props) => (props.disabled ? 0.5 : 1)};
   pointer-events: ${(props) => (props.disabled ? "none" : "auto")};
-  transition: opacity 0.2s ease;
 `;
 
-const ModeButton = styled.button<{ active: boolean }>`
-  padding: 6px 16px;
-  border-radius: 16px;
-  font-size: 12px;
-  font-weight: 500;
+const PillButton = styled.button<{ active: boolean }>`
+  padding: 4px 12px;
   border: none;
-  background-color: ${(props) =>
-    props.active ? "rgba(249, 115, 22, 0.15)" : "transparent"};
-  color: ${(props) => (props.active ? "#fb923c" : lightGray)};
+  border-radius: 9999px;
+  background: ${(props) =>
+    props.active ? "rgba(251, 146, 60, 0.15)" : "transparent"};
+  color: ${(props) =>
+    props.active ? "rgb(251, 146, 60)" : "rgba(255, 255, 255, 0.5)"};
   cursor: pointer;
   transition: all 0.2s ease;
+  outline: none;
+  box-shadow: none;
 
   &:hover:not(:disabled) {
-    background-color: ${(props) =>
-      props.active ? "rgba(249, 115, 22, 0.2)" : "rgba(255, 255, 255, 0.05)"};
-    color: ${(props) => (props.active ? "#fb923c" : vscForeground)};
+    color: ${(props) =>
+      props.active ? "rgb(251, 146, 60)" : "rgba(255, 255, 255, 0.8)"};
+    background: ${(props) =>
+      props.active ? "rgba(251, 146, 60, 0.15)" : "rgba(255, 255, 255, 0.05)"};
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 1px rgb(251, 146, 60);
   }
 
   &:disabled {
+    opacity: 0.5;
     cursor: not-allowed;
   }
 `;
@@ -57,30 +63,28 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
   currentMode,
   disabled = false,
   onModeChange,
-  className = "",
+  className,
 }) => {
   const ideMessenger = useContext(IdeMessengerContext);
 
-  const handleModeSwitch = async (mode: ModeType) => {
+  const handleModeSwitch = (mode: ModeType) => {
     if (disabled || mode === currentMode) return;
 
-    console.log("[ModeSwitcher] 切换模式:", mode);
-
     if (mode === "default") {
-      await ideMessenger.post("gui/switchToCannAssist", undefined);
+      ideMessenger.post("switchToCannAssist", undefined);
     } else if (mode === "claude") {
-      await ideMessenger.post("gui/switchToClaudeCode", undefined);
+      ideMessenger.post("switchToClaudeGui", undefined);
     } else if (mode === "opencode") {
-      await ideMessenger.post("gui/switchToOpenCode", undefined);
+      ideMessenger.post("opencode.connectAndCreateSession", undefined);
     }
 
     onModeChange?.(mode);
   };
 
   return (
-    <SwitcherContainer disabled={disabled} className={`mode-switcher ${className}`}>
+    <SwitcherContainer disabled={disabled} className={className}>
       {MODES.map((mode) => (
-        <ModeButton
+        <PillButton
           key={mode.id}
           active={currentMode === mode.id}
           onClick={() => handleModeSwitch(mode.id)}
@@ -88,7 +92,7 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
           title={disabled ? "切换中..." : `切换到 ${mode.label}`}
         >
           {mode.label}
-        </ModeButton>
+        </PillButton>
       ))}
     </SwitcherContainer>
   );

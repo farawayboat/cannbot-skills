@@ -209,6 +209,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       const url = new URL(controlPlaneEnv.APP_URL);
       url.pathname = `oauth/callback`;
       return url.toString();
+    } else if (env.uriScheme === "codearts") {
+      const url = new URL(controlPlaneEnv.APP_URL);
+      url.pathname = `codearts/callback`;
+      return url.toString();
     }
     const publisher = this.context.extension.packageJSON.publisher;
     const name = this.context.extension.packageJSON.name;
