@@ -19,7 +19,7 @@ Ascend C 算子白盒测试用例生成系统。
   · high —— 全笛卡尔积 + 常见网络 shape，~1000+ 个，全量覆盖
 ```
 
-详细执行流程参考：[`references/workflow.md`](references/workflow.md)
+确认信息后先读取工作流[`references/workflow.md`](references/workflow.md), 按照工作流进行执行
 
 ## 输入
 
