@@ -27,7 +27,7 @@ description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 T
 |------|-----------|----------------|
 | **输出** | 只返回值 | 值 + 索引/位置 |
 | **API** | ReduceMax/Sum | ReduceMax(calIndex=true) 或 Compare+Select |
-| **Buffer** | 较少（2-3个） | 更多（5-7个，需存储索引） |
+| **Buffer** | 较少（2-3个） | 更多（5-6个，需存储索引） |
 | **设计要素** | 基础 | 相同（多核切分、UB切分、Tiling完全一致） |
 
 **重要**：Index-Tracking 算子的**设计方法论与 Reduction 完全相同**，只是需要额外处理索引。

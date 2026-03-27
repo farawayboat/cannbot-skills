@@ -55,9 +55,9 @@ int tmpBufferSize = (iter2AlignStart + iter3AlignStart + iter3AlignEnd) * typeSi
 | tmpQueue | tmpBufSize×sizeof(T) | 中间计算 |
 
 ### 约束
-- ✅ 只支持**连续数据**
-- ✅ 索引范围：half ≤ 65535, float ≤ 2^32
-- ✅ 多个最大值返回**第一个**
+- 只支持**连续数据**
+- 索引范围：half <= 65535, float <= 2^32
+- 多个最大值返回**第一个**
 
 ---
 
@@ -68,136 +68,223 @@ int tmpBufferSize = (iter2AlignStart + iter3AlignStart + iter3AlignEnd) * typeSi
 - 输出：`(A1, A0)`，每个位置是**向量索引**
 - API：Compare + Select
 
-### 实现方案
+### API 约束（A2/A3）
+
+> 以下约束已在实际开发中验证（参考 ops/arg_max 算子），必须严格遵守。
+
+| 约束项 | 具体限制 | 文档来源 | 影响 |
+|--------|---------|---------|------|
+| **Select dst 类型** | A2/A3 仅支持 half/float，**不支持 int32** | Select.md 第 115-116 行 | 索引必须用 float 存储，输出前 Cast 为 int32 |
+| **Compare count 对齐** | count 个元素所占空间必须 **256 字节对齐**（float: 64 元素倍数） | Compare.md 第 114 行 | a0Aligned = ceil(A0/64)*64，非 32 字节对齐 |
+| **DataCopyPad rightPadding** | rightPadding 不超过 **32 字节**（最多 8 个 float） | DataCopyPad.md 第 167 行 | 大 padding 量不能用 rightPadding 处理 |
+| **Select 8K 预留** | 模式 1/2 需预留 8K UB 空间 | Select.md 第 176-177 行 | 框架可能自动管理，UB 充裕时通常不需手动预留 |
+| **float 索引精度** | float32 精确表示 [0, 2^24] 整数 | IEEE 754 | R <= 16M 时索引无精度损失 |
+
+### 推荐方案：LE 反转 + TENSOR_SCALAR
+
+> 经实测验证，比基础方案性能提升 **15-20%**。循环内 3 条指令/轮（vs 基础方案 4 条/轮），且少用 1 个 buffer。
+
+**核心技巧**：Compare 用 LE（而非 GT）反转 mask 极性，使 bit=1 表示"保留旧值"，从而用 `VSEL_TENSOR_SCALAR_MODE` 将当前行索引作为 scalar 传入 Select，省掉每轮的 `Duplicate` 操作。
+
+**算法逻辑**：
+
+```
+Compare(LE): xLocal[r] <= maxLocal
+  → bit=1: 当前行不大于旧最大值 → 保留旧值
+  → bit=0: 当前行大于旧最大值   → 更新新值
+
+Select(maxLocal, cmpLocal, maxLocal, xLocal[r], TENSOR_TENSOR):
+  → bit=1: 保留 maxLocal（旧最大值）
+  → bit=0: 取 xLocal[r]（新最大值）
+
+Select(idxLocal, cmpLocal, idxLocal, rowIdxFloat, TENSOR_SCALAR):
+  → bit=1: 保留 idxLocal（旧索引 tensor）
+  → bit=0: 取 rowIdxFloat（新索引 scalar）
+```
+
+**"首个最大值"语义保证**：当 `xLocal[r] == maxLocal` 时，LE 成立（bit=1），保留旧索引——与 numpy.argmax 行为一致。
+
+**参考实现**（来自 ops/arg_max/arg_max.asc，已实测验证）：
 
 ```cpp
-// 设计要素与 Reduction ARA模板完全相同
-// 参考 references/reduction/ara-fullload.md
+__aicore__ inline void Compute()
+{
+    AscendC::LocalTensor<float>   xLocal   = inQueueX.DeQue<float>();
+    AscendC::LocalTensor<int32_t> yLocal   = outQueueY.AllocTensor<int32_t>();
+    AscendC::LocalTensor<float>   maxLocal = maxBuf.Get<float>();
+    AscendC::LocalTensor<float>   idxLocal = idxBuf.Get<float>();      // 索引用 float 存储！
+    AscendC::LocalTensor<uint8_t> cmpLocal = cmpBuf.Get<uint8_t>();
 
-class KernelArgMax {
-public:
-    __aicore__ inline void Process() {
-        // 1. 初始化：第一行作为初始最大值，索引为0
-        AscendC::DataCopy(maxLocal, srcLocal[0], alignedCols);
-        AscendC::Duplicate(idxLocal, (int32_t)0, alignedCols);
-        
-        // 2. 逐行比较更新（r从1到R-1）
-        for (uint32_t r = 1; r < R; r++) {
-            uint32_t rowOffset = r * tiling.alignedCols;
-            
-            // 比较当前行 > 已知最大值
-            AscendC::Compare(cmpLocal, srcLocal[rowOffset], maxLocal, 
-                             AscendC::CMPMODE::GT, a0Count);
-            
-            // 生成当前行的索引值
-            AscendC::Duplicate(idxTempLocal, (int32_t)r, alignedCols);
-            
-            // 根据mask选择更新（关键：值和索引同步！）
-            AscendC::Select(maxLocal, cmpLocal, srcLocal[rowOffset], maxLocal, 
-                            AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Count);
-            AscendC::Select(idxLocal, cmpLocal, idxTempLocal, idxLocal, 
-                            AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Count);
-        }
-        
-        // 3. 输出索引
-        AscendC::DataCopy(dstLocal, idxLocal, a0Count);
+    // 初始化：第一行作为初始最大值，索引为 0.0f
+    AscendC::DataCopy(maxLocal, xLocal, a0Aligned);
+    AscendC::Duplicate<float>(idxLocal, 0.0f, a0Aligned);
+    AscendC::PipeBarrier<PIPE_ALL>();  // DataCopy(MTE) + Duplicate(V) 跨 pipe
+
+    // LE 反转 + TENSOR_SCALAR 优化循环
+    float rowIdxFloat = 1.0f;  // 用 float 累加器避免 aicore 中 uint→float cast
+    for (uint32_t r = 1; r < R; r++) {
+        // bit=1: row[r] <= maxLocal (保留旧值); bit=0: row[r] > maxLocal (更新)
+        AscendC::Compare(cmpLocal, xLocal[r * a0Aligned], maxLocal,
+                         AscendC::CMPMODE::LE, a0Aligned);
+        // bit=1 → 保留 maxLocal; bit=0 → 取 xLocal[r]
+        AscendC::Select(maxLocal, cmpLocal, maxLocal, xLocal[r * a0Aligned],
+                        AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Aligned);
+        // bit=1 → 保留 idxLocal(tensor); bit=0 → 取 rowIdxFloat(scalar)
+        AscendC::Select(idxLocal, cmpLocal, idxLocal, rowIdxFloat,
+                        AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, a0Aligned);
+        rowIdxFloat = rowIdxFloat + 1.0f;
     }
-};
+
+    // float 索引 → int32 输出
+    AscendC::Cast(yLocal, idxLocal, AscendC::RoundMode::CAST_ROUND, a0Aligned);
+    outQueueY.EnQue<int32_t>(yLocal);
+    inQueueX.FreeTensor(xLocal);
+}
 ```
 
-### Buffer规划（7个）
+**与基础方案的对比**：
 
-| Buffer | 大小 | 用途 |
-|--------|------|------|
-| inQueueX | R×alignedCols×sizeof(T) | 输入数据（Double Buffer=2） |
-| outQueueY | alignedCols×sizeof(int32) | 输出索引（Double Buffer=2） |
-| maxBuf | alignedCols×sizeof(T) | 当前最大值 |
-| idxBuf | alignedCols×sizeof(int32) | 当前索引 |
-| idxTempBuf | alignedCols×sizeof(int32) | 临时索引 |
-| cmpBuf | alignedCols/8 | 比较结果mask |
-| selectTmpBuf | 8192 | Select内部临时空间 |
+| 指标 | 基础方案（GT + Duplicate） | 推荐方案（LE + TENSOR_SCALAR） |
+|------|:------------------------:|:-----------------------------:|
+| 循环内指令 | 4 条/轮 | **3 条/轮** |
+| Buffer 数量 | 6 个 | **5 个** |
+| idxTempBuf | 需要（a0Aligned×4 字节） | **不需要** |
+| 实测耗时 (128,64,32) | 30.66 us | **24.32 us (-20.7%)** |
+| 实测耗时 (128,64,36) | 36.20 us | **29.72 us (-17.9%)** |
 
-### UB计算
+### 基础方案（参考）
 
-```
-UB = 2×(R×alignedCols×sizeof(T))     // inQueueX (depth=2)
-   + 2×(alignedCols×sizeof(int32))   // outQueueY (depth=2)
-   + alignedCols×sizeof(T)           // maxBuf
-   + alignedCols×sizeof(int32)       // idxBuf
-   + alignedCols×sizeof(int32)       // idxTempBuf
-   + alignedCols/8                    // cmpBuf
-   + 8192                             // selectTmpBuf
-```
-
-**示例**（FP32, R=127, A0=2479, alignedCols=128）：
-```
-UB = 2×(127×128×4) + 2×(128×4) + 128×4 + 128×4 + 128×4 + 128/8 + 8192
-   = 129024 + 1024 + 512 + 512 + 512 + 16 + 8192
-   = 140,792 Bytes ≈ 137KB < 192KB ✓
-```
-
-### 关键点
-
-1. **值和索引同步更新**：使用相同的 cmpLocal
-2. **mask类型**：Compare输出是 uint8_t
-3. **数据对齐**：alignedCols 需32字节对齐
-4. **API count**：用 a0Count（有效长度），不用 alignedCols
-
-### Compare API 256字节对齐约束
-
-**问题**：Compare API 要求 `count` 个元素所占空间必须 **256 字节对齐**。
-
-**解决方案**：数据对齐 Padding 策略
+> 性能较差，仅作为理解原理的参考。如需使用，注意修正索引类型为 float（不是 int32）。
 
 ```cpp
-// 1. 计算对齐后的元素数（float 类型：向上取整到 64 的倍数）
-constexpr uint32_t A0 = 32;                           // 原始大小
-constexpr uint32_t A0_ALIGN = (A0 + 63) / 64 * 64;    // = 64（256字节对齐）
-
-// 2. UB Buffer 使用对齐大小
-pipe.InitBuffer(inQueueX, 1, R * A0_ALIGN * sizeof(float));
-
-// 3. CopyIn 时用极值填充 padding 区域
-AscendC::Duplicate(xLocal, -FLT_MAX, R * A0_ALIGN);  // ArgMax用极小值
-// 然后拷贝实际数据到前 A0 个位置
-
-// 4. Compare/Select 使用对齐大小
-AscendC::Compare(cmpLocal, srcLocal[rowOffset], maxLocal, 
-                 AscendC::CMPMODE::GT, A0_ALIGN);  // 使用 A0_ALIGN
-
-// 5. CopyOut 只输出有效数据
-AscendC::DataCopy(dstLocal, idxLocal, A0);  // 只输出 A0 个
+// 注意：索引必须用 float 类型，Select 在 A2/A3 不支持 int32
+float rowIdxFloat = 1.0f;
+for (uint32_t r = 1; r < R; r++) {
+    AscendC::Compare(cmpLocal, xLocal[r * a0Aligned], maxLocal,
+                     AscendC::CMPMODE::GT, a0Aligned);
+    AscendC::Duplicate<float>(idxTempLocal, rowIdxFloat, a0Aligned);  // 每轮生成索引向量
+    AscendC::Select(maxLocal, cmpLocal, xLocal[r * a0Aligned], maxLocal,
+                    AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Aligned);
+    AscendC::Select(idxLocal, cmpLocal, idxTempLocal, idxLocal,
+                    AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Aligned);
+    rowIdxFloat = rowIdxFloat + 1.0f;
+}
 ```
 
-**极值选择**：
+### Buffer 规划（推荐方案：5 个）
 
-| 算子 | Padding 极值 | 原因 |
-|------|-------------|------|
-| ArgMax | `-FLT_MAX` 或 `-INFINITY` | padding 区域永不大于实际数据 |
-| ArgMin | `FLT_MAX` 或 `INFINITY` | padding 区域永不小于实际数据 |
+| Buffer | 类型 | 大小 | 用途 | Queue |
+|--------|------|------|------|-------|
+| inQueueX | float | R×a0Aligned×4 | 输入数据 | TQue VECIN, depth=2 |
+| outQueueY | int32 | a0Aligned×4 | 输出索引 | TQue VECOUT, depth=2 |
+| maxBuf | float | a0Aligned×4 | 当前最大值 | TBuf VECCALC |
+| idxBuf | float | a0Aligned×4 | 当前索引（float 存储） | TBuf VECCALC |
+| cmpBuf | uint8_t | max(a0Aligned/8, 32) | 比较结果 mask | TBuf VECCALC |
 
-**Buffer 大小变化**：
-- 原：`R × A0 × sizeof(T)`
-- 新：`R × A0_ALIGN × sizeof(T)`
-- 增加：`R × (A0_ALIGN - A0) × sizeof(T)`
+> 基础方案需额外增加 idxTempBuf（float, a0Aligned×4 字节），共 6 个 buffer。
 
-**适用场景**：
-- A0 × sizeof(T) 不满足 256 字节对齐时**必须使用**
-- 例：A0=32, float → 128字节 ❌，需对齐到 256字节（A0_ALIGN=64）
+### UB 计算
+
+```
+UB_USED = 2 × (R × a0Aligned × 4)       // inQueueX (depth=2)
+        + 2 × (a0Aligned × 4)           // outQueueY (depth=2)
+        + a0Aligned × 4                  // maxBuf
+        + a0Aligned × 4                  // idxBuf
+        + max(a0Aligned / 8, 32)         // cmpBuf（32 字节对齐）
+```
+
+**示例**（FP32, R=64, A0=32, a0Aligned=64）：
+```
+= 2×(64×64×4) + 2×(64×4) + 64×4 + 64×4 + 32
+= 32768 + 512 + 256 + 256 + 32
+= 33,824 字节 ≈ 33 KB << 192 KB  ✅ 全载
+```
+
+### Compare 256 字节对齐策略
+
+**对齐计算**（非 32 字节对齐）：
+
+```cpp
+// float 类型：向上取整到 64 的倍数（256 字节 / 4 字节 = 64 元素）
+uint32_t a0Aligned = ((A0 + 63) / 64) * 64;
+```
+
+| 原始 A0 | a0Aligned | Pad 量 |
+|---------|-----------|--------|
+| 32 | 64 | 32 |
+| 36 | 64 | 28 |
+| 64 | 64 | 0 |
+| 65 | 128 | 63 |
+
+**Pad 区域处理**：
+
+Pad 区域（a0Aligned - A0 个元素）包含未初始化数据，但**不影响最终输出**：
+- Compare/Select 操作覆盖整个 a0Aligned，pad 区域参与计算
+- CopyOut 只输出前 curA0Len 个有效元素，pad 区域结果不写回 GM
+
+因此**不需要**用 `Duplicate(-FLT_MAX)` 预填充 pad 区域。省掉预填充可减少一次大范围矢量写操作和一次 `PipeBarrier<PIPE_ALL>()`。
 
 ---
 
 ## ArgMin 实现
 
-与 ArgMax 唯一区别：比较模式 GT → LT
+与 ArgMax 的区别：Compare 模式 LE → GE
 
 ```cpp
-// ReduceMax → ReduceMin
-AscendC::ReduceMin<float>(dstVal, srcVal, sharedTmpBuffer, count, true);
+// 推荐方案（GE 反转 + TENSOR_SCALAR）
+// bit=1: row[r] >= minLocal (保留旧值); bit=0: row[r] < minLocal (更新)
+AscendC::Compare(cmpLocal, xLocal[r * a0Aligned], minLocal,
+                 AscendC::CMPMODE::GE, a0Aligned);
+AscendC::Select(minLocal, cmpLocal, minLocal, xLocal[r * a0Aligned],
+                AscendC::SELMODE::VSEL_TENSOR_TENSOR_MODE, a0Aligned);
+AscendC::Select(idxLocal, cmpLocal, idxLocal, rowIdxFloat,
+                AscendC::SELMODE::VSEL_TENSOR_SCALAR_MODE, a0Aligned);
 
-// Compare GT → LT
-AscendC::Compare(cmpLocal, srcLocal[rowOffset], minLocal, 
-                 AscendC::CMPMODE::LT, a0Count);  // GT → LT
+// 基础方案（LT + Duplicate）
+AscendC::Compare(cmpLocal, xLocal[r * a0Aligned], minLocal,
+                 AscendC::CMPMODE::LT, a0Aligned);
+```
+
+---
+
+## 性能优化技巧
+
+### 技巧1：LE/GE 反转 + TENSOR_SCALAR 模式
+
+**原理**：通过反转 Compare 的比较方向（GT→LE / LT→GE），使 mask 中 bit=1 表示"保留旧值"（多数位置），bit=0 表示"更新新值"（少数位置）。这样索引更新的 Select 可以用 `VSEL_TENSOR_SCALAR_MODE`：
+- bit=1 → 从 tensor（idxLocal）取值（保留旧索引）
+- bit=0 → 从 scalar（rowIdxFloat）取值（更新新索引）
+
+**收益**：
+- 省掉每轮循环的 `Duplicate(idxTempLocal, rowIdxFloat, count)` 操作
+- 省掉 idxTempBuf（一个 TBuf<VECCALC>）
+- 循环内从 4 条指令减为 3 条（-25%）
+
+**适用条件**：
+- ArgMax/ArgMin 的非最后一轴场景（Compare + Select 逐行迭代）
+- 需要 Select 的 TENSOR_SCALAR 模式在目标芯片上支持 float 类型
+
+### 技巧2：Pad 区域无需预填充
+
+**原理**：CopyOut 只输出 curA0Len 个有效元素到 GM，pad 区域的计算结果不会影响最终输出。因此不需要 `Duplicate(-FLT_MAX)` 预填充整个 buffer。
+
+**收益**：
+- 省掉一次 R×a0Aligned 个元素的 Duplicate 操作
+- 省掉一次 `PipeBarrier<PIPE_ALL>()`（Duplicate 和 DataCopyPad 的跨 pipe 同步）
+
+**注意**：仅当 CopyOut 能精确控制输出长度时适用。使用 DataCopyPad 的 blockLen 参数控制。
+
+### 技巧3：float 累加器替代 Cast
+
+aicore 中不支持 `static_cast<float>(uint32_t)`。用 float 变量逐步 +1.0f 替代：
+
+```cpp
+float rowIdxFloat = 1.0f;
+for (uint32_t r = 1; r < R; r++) {
+    // 使用 rowIdxFloat 而非 static_cast<float>(r)
+    ...
+    rowIdxFloat = rowIdxFloat + 1.0f;
+}
 ```
 
 ---
@@ -206,32 +293,53 @@ AscendC::Compare(cmpLocal, srcLocal[rowOffset], minLocal,
 
 | 约束 | 说明 |
 |------|------|
-| 索引范围 | half ≤ 65535, float/int32 ≤ 2^32-1 |
-| 多个最大值 | 返回**第一个**最大值的索引 |
-| 索引类型转换 | ReduceMax返回的索引按dst类型存储 |
-| **Compare 256字节对齐** | Compare API 要求 count 个元素占 256 字节对齐 |
-| Buffer数量 | 最后一轴3个，非最后一轴7个 |
+| **索引类型** | A2/A3 上 Select 不支持 int32，索引必须用 float 存储，最后 Cast 为 int32 |
+| **索引范围** | float32 精确表示 [0, 2^24] 整数；half <= 65535 |
+| **多个最大值** | 返回**第一个**最大值的索引（LE/GE 方案自动保证） |
+| **Compare 256 字节对齐** | count 个元素占 256 字节对齐（float: 64 元素倍数） |
+| **DataCopyPad rightPadding** | rightPadding <= 32 字节（最多 8 个 float），大 padding 量不能用此参数 |
+| **Pad 区域** | 不需要预填充，CopyOut 只输出有效元素 |
+| **Select 8K 预留** | A2/A3 上模式 1/2 需预留 8K UB，框架通常自动管理 |
+| **Buffer 数量** | 推荐方案 5 个，基础方案 6 个 |
 
 ---
 
 ## 设计检查清单
 
 ### 场景识别
-- [ ] 3D抽象计算 A1, R, A0
+- [ ] 3D 抽象计算 A1, R, A0
 - [ ] 判断模板类型（AR vs ARA）
 - [ ] 判断载入模式（全载 vs 分载）
 
-### API选择
+### API 选择
 - [ ] 最后一轴：ReduceMax(calIndex=true)
-- [ ] 非最后一轴：Compare+Select
-- [ ] 值和索引同步更新（Compare+Select）
+- [ ] 非最后一轴：Compare(LE) + Select(TT) + Select(TS)（推荐方案）
+- [ ] 确认 Select 类型约束：A2/A3 不支持 int32，索引用 float
 
-### Buffer规划
-- [ ] 最后一轴：3个buffer
-- [ ] 非最后一轴：7个buffer
-- [ ] tmpBuffer空间足够（calIndex=true）
+### Buffer 规划
+- [ ] 最后一轴：3 个 buffer
+- [ ] 非最后一轴（推荐）：5 个 buffer（inQueueX, outQueueY, maxBuf, idxBuf, cmpBuf）
+- [ ] 非最后一轴（基础）：6 个 buffer（+idxTempBuf）
 
-### 实现细节
-- [ ] 索引类型转换
-- [ ] 数据对齐处理
-- [ ] API count用有效长度
+### 对齐与同步
+- [ ] a0Aligned = ceil(A0/64)*64（256 字节对齐，非 32 字节）
+- [ ] cmpBuf >= 32 字节（LocalTensor 32 字节对齐要求）
+- [ ] PipeBarrier<PIPE_ALL>：仅用于跨 pipe 操作（如 DataCopy + Duplicate 之间）
+- [ ] 循环内同 pipe (V) 操作不需要 PipeBarrier
+
+### 输出
+- [ ] Cast<int32_t, float>(CAST_ROUND) 将 float 索引转为 int32
+- [ ] CopyOut 只输出 curA0Len 个有效元素
+
+---
+
+## 实测性能参考
+
+> 数据来源：ops/arg_max 算子，Ascend910B (A2/A3), CANN 9.0.0
+
+| Shape | DType | Axis | 方案 | Task Duration | vec_fops/core |
+|-------|-------|------|------|:------------:|:-------------:|
+| (128,64,32) | float32 | 1 | 基础（GT+Duplicate） | 30.66 us | 163,584 |
+| (128,64,32) | float32 | 1 | **推荐（LE+TS）** | **24.32 us** | **138,752** |
+| (128,64,36) | float32 | 1 | 基础（GT+Duplicate） | 36.20 us | 163,584 |
+| (128,64,36) | float32 | 1 | **推荐（LE+TS）** | **29.72 us** | **138,752** |
