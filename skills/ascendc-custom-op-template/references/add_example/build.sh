@@ -219,6 +219,19 @@ fi
 # Run ST tests
 if [ "$RUN_ST" = true ]; then
   echo "----------------------------------------------------------------"
+  echo "[INFO] Installing operator package for ST tests..."
+  if [ ! -f "$PKG_PATH" ]; then
+    echo "[ERROR] Package not found: ${PKG_PATH}"
+    exit 1
+  fi
+  ${PKG_PATH}
+  if [ $? -ne 0 ]; then
+    echo "[ERROR] Failed to install operator package"
+    exit 1
+  fi
+  echo "[INFO] Operator package installed successfully!"
+
+  echo "----------------------------------------------------------------"
   echo "[INFO] Running ST tests (Real mode)..."
   cd "${BASE_PATH}/tests/st"
   ./run.sh

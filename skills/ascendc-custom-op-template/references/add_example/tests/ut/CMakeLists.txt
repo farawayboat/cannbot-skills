@@ -93,3 +93,4 @@ message(STATUS "Build Type: ${CMAKE_BUILD_TYPE}")
 # Add Subdirectories
 # =============================================================================
 add_subdirectory(op_host)
+add_subdirectory(op_api)

@@ -37,12 +37,18 @@ ${op_name}/
 │       ├── {op}.h
 │       ├── {op}_tiling_data.h
 │       └── {op}_tiling_key.h
+├── op_api/                     # ACLNN接口
+│   ├── aclnn_{op}.cpp         # L2 API实现
+│   ├── aclnn_{op}.h           # L2 API头文件
+│   ├── {op}.cpp               # L0 API实现
+│   └── {op}.h                 # L0 API头文件
 ├── op_graph/                   # 图模式适配
 │   └── {op}_proto.h
 └── tests/                      # 测试代码
     ├── ut/                     # 单元测试
     │   ├── common/             # 公共测试工具
-    │   └── op_host/            # Host侧UT
+    │   ├── op_host/            # Host侧UT
+    │   └── op_api/             # API侧UT
     └── st/                     # 系统测试
 ```
 

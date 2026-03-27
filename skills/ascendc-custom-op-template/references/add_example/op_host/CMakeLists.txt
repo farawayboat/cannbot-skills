@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -50,7 +50,7 @@ set(host_ops_srcs
 )
 
 # =============================================================================
-# Generate ACLNN code and build libraries
+# Run autogen to set framework properties (but we use hand-written sources)
 # =============================================================================
 npu_op_code_gen(
     SRC ${host_ops_srcs}
@@ -79,16 +79,30 @@ target_include_directories(cust_optiling PRIVATE
 )
 
 # =============================================================================
-# ACLNN library (auto-generated)
+# ACLNN library (hand-written)
 # =============================================================================
-file(GLOB autogen_aclnn_src ${ASCEND_AUTOGEN_PATH}/aclnn_*.cpp)
-set_source_files_properties(${autogen_aclnn_src} PROPERTIES GENERATED TRUE)
+set(op_api_dir ${CMAKE_CURRENT_SOURCE_DIR}/../op_api)
+set(op_api_srcs
+    ${op_api_dir}/aclnn_add_example.cpp
+    ${op_api_dir}/add_example.cpp
+)
 npu_op_library(cust_opapi ACLNN
-    ${autogen_aclnn_src}
+    ${op_api_srcs}
+)
+
+target_include_directories(cust_opapi PRIVATE
+    ${op_api_dir}
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/include
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/include/aclnn
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/asc/include
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/op_common
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/base
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/aicpu
 )
 
 # =============================================================================
-# Graph proto library
+# Graph proto library (auto-generated)
 # =============================================================================
 file(GLOB proto_src ${ASCEND_AUTOGEN_PATH}/op_proto.cc)
 set_source_files_properties(${proto_src} PROPERTIES GENERATED TRUE)

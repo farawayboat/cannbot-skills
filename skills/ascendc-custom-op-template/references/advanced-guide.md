@@ -26,6 +26,8 @@
 | **Workspace** | Global Memory工作内存 | Tiling中设置 |
 | **核函数** | AI Core上执行的函数 | `op_kernel/{op}_arch32.cpp` |
 | **代际隔离** | 不同芯片架构的代码隔离 | `arch32/` `arch35/` |
+| **L0 API** | 算子内部实现接口 | `op_api/{op}.cpp` `op_api/{op}.h` |
+| **L2 API** | 对外暴露的ACLNN接口 | `op_api/aclnn_{op}.cpp` `op_api/aclnn_{op}.h` |
 
 ---
 

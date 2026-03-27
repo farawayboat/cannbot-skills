@@ -29,8 +29,15 @@ add_example/
 ├── op_kernel/                  # Kernel 侧代码
 │   ├── arch32/                 # arch32 架构实现
 │   └── arch35/                 # arch35 架构实现
+├── op_api/                     # ACLNN 接口
+│   ├── aclnn_add_example.cpp   # L2 API 实现
+│   ├── aclnn_add_example.h     # L2 API 头文件
+│   ├── add_example.cpp         # L0 API 实现
+│   └── add_example.h           # L0 API 头文件
 ├── tests/                      # 测试代码
 │   ├── ut/                     # 单元测试
+│   │   ├── op_host/            # Host 侧 UT
+│   │   └── op_api/             # API 侧 UT
 │   └── st/                     # 系统测试
 ├── CMakeLists.txt              # 构建配置
 └── build.sh                    # 构建脚本

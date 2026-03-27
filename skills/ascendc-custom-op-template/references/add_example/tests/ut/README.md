@@ -2,13 +2,15 @@
 
 ## 概述
 
-单元测试（UT）验证 Tiling 和 InferShape 逻辑，在 CPU 环境运行，无需 NPU。
+单元测试（UT）验证 Tiling、InferShape 和 op_api 逻辑，在 CPU 环境运行，无需 NPU。
 
 ## 快速开始
 
 ```bash
-./run.sh                    # 一键运行
-cd ../../ && ./build.sh -u  # 从根目录运行
+./run.sh                    # 一键运行所有测试（op_host + op_api）
+./run.sh --ophost           # 仅运行 op_host 测试
+./run.sh --opapi            # 仅运行 op_api 测试
+cd ../../ && bash build.sh --soc=ascend910b -u  # 从根目录运行
 ```
 
 ## 目录结构
@@ -16,47 +18,33 @@ cd ../../ && ./build.sh -u  # 从根目录运行
 ```
 tests/ut/
 ├── CMakeLists.txt              # CMake 构建配置
-├── run.sh                      # 测试脚本
+├── run.sh                      # 测试脚本（支持 op_host + op_api）
 ├── cmake/BuildGoogleTest.cmake # 自动编译 GTest
 ├── common/                     # 测试辅助代码
-└── op_host/                    # 测试用例
-    ├── test_add_example_tiling.cpp
-    └── test_add_example_infershape.cpp
+├── op_host/                    # op_host 测试用例
+│   ├── test_add_example_tiling.cpp
+│   └── test_add_example_infershape.cpp
+└── op_api/                     # op_api 测试用例
+    ├── test_add_example.cpp
+    ├── test_aclnn_add_example.cpp
+    └── test_utils.h
 ```
 
-## 运行方式
+## 测试覆盖
 
-```bash
-./run.sh [OPTIONS]
+### op_host 测试
+- Tiling 逻辑：基础 shape / 多维度 / 边界条件
+- InferShape 逻辑：广播规则 / shape 推导
 
-Options:
-  -c, --clean      清理构建目录（默认: true）
-  -v, --verbose    显示详细输出
-  -h, --help       显示帮助信息
-
-Examples:
-  ./run.sh                    # 默认模式（清理 + 编译 + 运行）
-  ./run.sh --clean false      # 增量编译
-  ./run.sh --verbose          # 详细输出
-```
+### op_api 测试
+- l0op::AddExample：正常场景 / 数据类型 / 边界场景 / 错误场景
+- aclnnAddExample：参数校验 / workspace 计算 / dtype 检查
 
 ## 添加新测试
 
-```cpp
-// Tiling 测试 - op_host/test_add_example_tiling.cpp
-TEST_F(AddExampleTilingTest, TestNewCase) {
-    auto context = ExecuteTilingCase({2, 3}, ge::DT_FLOAT);
-    EXPECT_EQ(context.GetTilingKey(), expected_key);
-}
-
-// InferShape 测试 - op_host/test_add_example_infershape.cpp
-TEST_F(AddExampleInferShapeTest, TestNewCase) {
-    auto context = ExecuteInferShapeCase({2, 3}, ge::DT_FLOAT);
-    EXPECT_EQ(context.GetOutputShape(0), expected_shape);
-}
-```
-
-编译运行：`./run.sh`
+参考现有测试代码：
+- op_host: `op_host/test_add_example_tiling.cpp`、`op_host/test_add_example_infershape.cpp`
+- op_api: `op_api/test_add_example.cpp`、`op_api/test_aclnn_add_example.cpp`
 
 ## 常见问题
 
@@ -64,7 +52,7 @@ TEST_F(AddExampleInferShapeTest, TestNewCase) {
 
 **错误**：`undefined reference to ...`
 
-**解决方案**：`./run.sh --clean`
+**解决方案**：`./run.sh -c`
 
 ### 2. 找不到 Google Test
 
@@ -85,7 +73,3 @@ TEST_F(AddExampleInferShapeTest, TestNewCase) {
 **Case Executor**：封装测试执行逻辑
 - `TilingCaseExecutor`：Tiling 测试执行器
 - `InferShapeCaseExecutor`：InferShape 测试执行器
-
-## 测试覆盖
-
-✅ 基础 shape / 多维度 / 边界条件 / FP32&INT32 / TilingKey 分支
