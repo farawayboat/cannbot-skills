@@ -1,5 +1,5 @@
 # ----------------------------------------------------------------------------------------------------------
-# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -102,10 +102,29 @@ target_include_directories(cust_opapi PRIVATE
 )
 
 # =============================================================================
+# Graph proto library (auto-generated)
+# =============================================================================
+file(GLOB proto_src ${ASCEND_AUTOGEN_PATH}/op_proto.cc)
+set_source_files_properties(${proto_src} PROPERTIES GENERATED TRUE)
+npu_op_library(cust_op_proto GRAPH
+    ${host_ops_srcs}
+    ${proto_src}
+)
+
+target_include_directories(cust_op_proto PRIVATE
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/include
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/asc/include/tiling
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/op_common
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/base
+)
+
+# =============================================================================
 # Add libraries to package
 # =============================================================================
 npu_op_package_add(${package_name}
     LIBRARY
         cust_optiling
         cust_opapi
+        cust_op_proto
 )

@@ -1,5 +1,5 @@
 #!/bin/bash
-# add_example 算子 UT 测试执行脚本（简化版）
+# add_example 算子 UT 测试执行脚本
 
 set -e
 
@@ -10,6 +10,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILD_DIR="${SCRIPT_DIR}/build"
 CLEAN_BUILD=true
 VERBOSE=""
+RUN_OP_HOST=true
+RUN_OP_API=true
 
 # ============================================================================
 # 帮助信息
@@ -17,22 +19,30 @@ VERBOSE=""
 show_help() {
     echo "Usage: $0 [OPTIONS]"
     echo ""
-    echo "UT 测试（单元测试）：测试 Tiling 逻辑、参数传递、异常拦截"
+    echo "UT 测试（单元测试）：测试 Tiling、InferShape、op_api 逻辑"
     echo ""
     echo "Options:"
     echo "  -c, --clean      清理构建目录（默认: true）"
     echo "  -v, --verbose    显示详细输出"
+    echo "  --ophost         仅运行 op_host 测试"
+    echo "  --opapi          仅运行 op_api 测试"
     echo "  -h, --help       显示帮助信息"
     echo ""
     echo "Examples:"
-    echo "  # 默认模式（清理 + 编译 + 运行）"
+    echo "  # 默认模式（清理 + 编译 + 运行所有测试）"
     echo "  $0"
     echo ""
+    echo "  # 仅运行 op_host 测试"
+    echo "  $0 --ophost"
+    echo ""
+    echo "  # 仅运行 op_api 测试"
+    echo "  $0 --opapi"
+    echo ""
     echo "  # 不清理构建目录（增量编译）"
-    echo "  $0 --clean false"
+    echo "  $0 -c false"
     echo ""
     echo "  # 详细输出"
-    echo "  $0 --verbose"
+    echo "  $0 -v"
 }
 
 # ============================================================================
@@ -51,6 +61,16 @@ while [[ $# -gt 0 ]]; do
             ;;
         -v|--verbose)
             VERBOSE="VERBOSE=1"
+            shift
+            ;;
+        --ophost)
+            RUN_OP_HOST=true
+            RUN_OP_API=false
+            shift
+            ;;
+        --opapi)
+            RUN_OP_HOST=false
+            RUN_OP_API=true
             shift
             ;;
         -h|--help)
@@ -73,6 +93,7 @@ echo "add_example 算子 UT 测试"
 echo "========================================"
 echo "清理构建: ${CLEAN_BUILD}"
 echo "工作目录: ${SCRIPT_DIR}"
+echo "测试范围: op_host=${RUN_OP_HOST}, op_api=${RUN_OP_API}"
 echo "========================================"
 echo ""
 
@@ -165,28 +186,82 @@ echo "========================================"
 echo "执行 UT 测试"
 echo "========================================"
 
-cd "${BUILD_DIR}/op_host"
+FAILED_TESTS=()
+PASSED_TESTS=()
 
-if [ ! -f "./add_example_op_host_ut" ]; then
-    echo "错误: UT 可执行文件不存在"
-    exit 1
+# 执行 op_host 测试
+if [ "$RUN_OP_HOST" = true ]; then
+    echo ""
+    echo ">>> 运行 op_host 测试 <<<"
+    echo ""
+    cd "${BUILD_DIR}/op_host"
+    
+    if [ ! -f "./add_example_op_host_ut" ]; then
+        echo "错误: op_host UT 可执行文件不存在"
+        FAILED_TESTS+=("op_host")
+    else
+        if ./add_example_op_host_ut; then
+            PASSED_TESTS+=("op_host")
+            echo "[PASS] op_host 测试通过"
+        else
+            FAILED_TESTS+=("op_host")
+            echo "[FAIL] op_host 测试失败"
+        fi
+    fi
 fi
 
-./add_example_op_host_ut
-
-TEST_RESULT=$?
+# 执行 op_api 测试
+if [ "$RUN_OP_API" = true ]; then
+    echo ""
+    echo ">>> 运行 op_api 测试 <<<"
+    echo ""
+    cd "${BUILD_DIR}/op_api"
+    
+    if [ ! -f "./add_example_op_api_ut" ]; then
+        echo "错误: op_api UT 可执行文件不存在"
+        FAILED_TESTS+=("op_api")
+    else
+        if ./add_example_op_api_ut; then
+            PASSED_TESTS+=("op_api")
+            echo "[PASS] op_api 测试通过"
+        else
+            FAILED_TESTS+=("op_api")
+            echo "[FAIL] op_api 测试失败"
+        fi
+    fi
+fi
 
 # ============================================================================
-# 输出结果
+# 输出结果汇总
 # ============================================================================
 echo ""
 echo "========================================"
-if [ $TEST_RESULT -eq 0 ]; then
-    echo "测试结果: PASS ✓"
-else
+echo "测试结果汇总"
+echo "========================================"
+echo ""
+
+if [ ${#PASSED_TESTS[@]} -gt 0 ]; then
+    echo "✓ 通过的测试:"
+    for test in "${PASSED_TESTS[@]}"; do
+        echo "  - ${test}"
+    done
+fi
+
+if [ ${#FAILED_TESTS[@]} -gt 0 ]; then
+    echo ""
+    echo "✗ 失败的测试:"
+    for test in "${FAILED_TESTS[@]}"; do
+        echo "  - ${test}"
+    done
+    echo ""
+    echo "========================================"
     echo "测试结果: FAIL ✗"
+    echo "========================================"
+    exit 1
+else
+    echo ""
+    echo "========================================"
+    echo "测试结果: PASS ✓"
+    echo "========================================"
+    exit 0
 fi
-echo "========================================"
-echo ""
-
-exit $TEST_RESULT

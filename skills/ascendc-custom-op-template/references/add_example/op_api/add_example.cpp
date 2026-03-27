@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,8 +8,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+/**
+ * @file add_example.cpp
+ * @brief ACLNN L0 API 实现 - 二元算子示例
+ *
+ * L0 API 职责：形状推导、Kernel 调度
+ * L2 API 职责：参数检查、Contiguous/ViewCopy 处理
+ */
+
 #include "add_example.h"
-#include "opdev/aicpu/aicpu_task.h"
 #include "opdev/op_log.h"
 #include "opdev/op_dfx.h"
 #include "opdev/shape_utils.h"
@@ -63,21 +70,15 @@ static const aclTensor* AddExampleAiCore(const aclTensor* x1, const aclTensor* x
     return out;
 }
 
-static const aclTensor* AddExampleAiCpu(const aclTensor* x1, const aclTensor* x2,
-                                         const aclTensor* out, aclOpExecutor* executor)
-{
-    L0_DFX(AddExampleAiCpu, x1, x2, out);
-
-    static internal::AicpuTaskSpace space("AddExample", ge::DEPEND_IN_SHAPE, true);
-    auto ret = ADD_TO_LAUNCHER_LIST_AICPU(AddExample,
-        OP_ATTR_NAMES(), OP_INPUT(x1, x2), OP_OUTPUT(out));
-    OP_CHECK(
-        ret == ACLNN_SUCCESS,
-        OP_LOGE(ACLNN_ERR_INNER_NULLPTR, "AddExampleAiCpu failed."),
-        return nullptr);
-    return out;
-}
-
+/**
+ * @brief L0 API 入口
+ *
+ * 流程：
+ * 1. InferShape      - 形状推导（广播规则）
+ * 2. IsAiCoreSupport - 判断执行路径
+ * 3. AllocTensor     - 分配输出 Tensor
+ * 4. {Op}AiCore      - 调用 Kernel
+ */
 const aclTensor* AddExample(const aclTensor* x1, const aclTensor* x2, aclOpExecutor* executor)
 {
     Shape outShape;
@@ -88,13 +89,17 @@ const aclTensor* AddExample(const aclTensor* x1, const aclTensor* x2, aclOpExecu
         return nullptr;
     }
 
+    if (!IsAiCoreSupport(x1, x2)) {
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "AddExample not supported: dtype x1=%d, x2=%d. "
+                "Supported dtypes: FLOAT, INT32 (all platforms), FLOAT16 (910B only).",
+                static_cast<int>(x1->GetDataType()), static_cast<int>(x2->GetDataType()));
+        return nullptr;
+    }
+
     out = executor->AllocTensor(outShape, x1->GetDataType());
 
-    if (IsAiCoreSupport(x1, x2)) {
-        return AddExampleAiCore(x1, x2, out, executor);
-    } else {
-        return AddExampleAiCpu(x1, x2, out, executor);
-    }
+    return AddExampleAiCore(x1, x2, out, executor);
 }
 
 } // namespace l0op

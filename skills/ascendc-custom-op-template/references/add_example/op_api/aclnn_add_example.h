@@ -1,11 +1,24 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/**
+ * @file aclnn_add_example.h
+ * @brief ACLNN L2 API 接口声明 - 二元算子示例
+ *
+ * ACLNN 接口采用两段式设计：
+ * - GetWorkspaceSize: 计算 workspace 大小，创建执行器
+ * - aclnn{Op}: 执行计算
+ *
+ * 文件命名规范：
+ * - L2 API: aclnn_{op}.h/cpp
+ * - L0 API: {op}.h/cpp
  */
 
 #ifndef ACLNN_ADD_EXAMPLE_H_

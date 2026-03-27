@@ -26,7 +26,20 @@ description: |
 | 编译部署 | `references/build-deploy-guide.md` |
 | 编写UT测试 | `references/basic-guide.md` → UT验证章节 |
 | 编写ST测试 | `references/st-test-guide.md` + `references/add_example/tests/st/` |
+| ACLNN 接口开发 | `references/add_example/op_api/`（代码注释自表达，见下方说明） |
 | 查阅完整代码 | `references/add_example/` |
+
+#### ACLNN 接口开发指南
+
+基于 `add_example/op_api/` 创建新算子：
+
+1. **文件命名**：`aclnn_{op}.h/cpp`（L2 API）、`{op}.h/cpp`（L0 API）
+2. **L2 API 核心流程**：CREATE_EXECUTOR → CheckParams → Contiguous → l0op::{Op} → ViewCopy → GetWorkspaceSize
+3. **L0 API 核心流程**：InferShape → IsAiCoreSupport → AllocTensor → {Op}AiCore
+4. **关键修改点**：
+   - 数据类型支持列表（根据算子需求调整）
+   - 形状推导规则（InferShape）
+   - Kernel 名称（ADD_TO_LAUNCHER_LIST_AICORE）
 
 ## 资源导航
 
@@ -48,9 +61,14 @@ add_example/
 │   ├── add_example_arch35.cpp    # Ascend950 Kernel
 │   ├── arch32/                    # Ascend910B 实现头文件
 │   └── arch35/                    # Ascend950 实现头文件
+├── op_api/             # ACLNN接口
+│   ├── aclnn_add_example.cpp/h   # L2 API（对外接口）
+│   └── add_example.cpp/h         # L0 API（内部实现）
 ├── op_graph/           # 图模式适配
 └── tests/              # UT/ST测试
     ├── ut/             # 单元测试
+    │   ├── op_host/    # Host侧UT
+    │   └── op_api/     # API侧UT
     └── st/             # 系统测试
 ```
 
@@ -95,16 +113,6 @@ ST 测试开发指南，包含：
 - 精度比对函数
 - 开发流程与完成标准
 
-### references/aclnn-programming-paradigm.template
-
-ACLNN 接口编程范式（精简版），包含：
-- 两段式接口标准模板
-- GetWorkspaceSize 实现模板
-- 参数检查模板
-- 常见计算流程（二元运算、规约运算、单目运算、转换运算）
-- 常用工具速查（Executor操作、L0算子、检查宏、数据类型）
-- 平台适配与性能优化要点
-
 ## 快速参考
 
 ### 算子开发流程
@@ -122,6 +130,8 @@ ACLNN 接口编程范式（精简版），包含：
 | TilingData | `{op}_tiling_data.h` | `op_kernel/arch{32,35}/` |
 | TilingKey | `{op}_tiling_key.h` | `op_kernel/arch{32,35}/` |
 | Kernel | `{op}.cpp` / `{op}_apt.cpp` | `op_kernel/` |
+| L0 API | `{op}.cpp` / `{op}.h` | `op_api/` |
+| L2 API | `aclnn_{op}.cpp` / `aclnn_{op}.h` | `op_api/` |
 | 图模式 | `{op}_proto.h` | `op_graph/` |
 | UT测试 | `test_{op}_*.cpp` | `tests/ut/` |
 

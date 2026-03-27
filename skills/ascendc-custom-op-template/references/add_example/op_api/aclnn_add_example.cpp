@@ -1,11 +1,24 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+/**
+ * @file aclnn_add_example.cpp
+ * @brief ACLNN L2 API 实现 - 二元算子示例
+ *
+ * ACLNN 接口采用两段式设计：
+ * 1. aclnn{Op}GetWorkspaceSize - 计算 workspace 大小，创建执行器
+ * 2. aclnn{Op} - 执行计算
+ *
+ * 文件组织：
+ * - aclnn_{op}.h/cpp  -> L2 API（本文件）：参数检查、Contiguous/ViewCopy 处理
+ * - {op}.h/cpp        -> L0 API（底层实现）：形状推导、Kernel 调度
  */
 
 #include "aclnn_add_example.h"
@@ -22,6 +35,23 @@
 using namespace op;
 
 #define ACLNN_MAX_SHAPE_RANK 8
+
+static const std::initializer_list<op::DataType> AICORE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_INT32
+};
+
+static const std::initializer_list<op::DataType> ASCEND910B_AICORE_DTYPE_SUPPORT_LIST = {
+    DataType::DT_FLOAT, DataType::DT_FLOAT16, DataType::DT_INT32
+};
+
+static bool IsDtypeSupported(DataType dtype)
+{
+    auto npuArch = GetCurrentPlatformInfo().GetCurNpuArch();
+    if (npuArch == NpuArch::DAV_2201) {
+        return CheckType(dtype, ASCEND910B_AICORE_DTYPE_SUPPORT_LIST);
+    }
+    return CheckType(dtype, AICORE_DTYPE_SUPPORT_LIST);
+}
 
 static bool HasEmptyTensor(const aclTensor* x1, const aclTensor* x2)
 {
@@ -40,6 +70,15 @@ static bool CheckDtypeValid(const aclTensor* x1, const aclTensor* x2, const aclT
 {
     OP_CHECK_DTYPE_NOT_MATCH(x1, x2->GetDataType(), return false);
     OP_CHECK_DTYPE_NOT_MATCH(out, x1->GetDataType(), return false);
+    
+    if (!IsDtypeSupported(x1->GetDataType())) {
+        auto npuArch = GetCurrentPlatformInfo().GetCurNpuArch();
+        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                "Dtype not supported: dtype=%d, npuArch=%d. "
+                "Supported: FLOAT, INT32 (all), FLOAT16 (910B only).",
+                static_cast<int>(x1->GetDataType()), static_cast<int>(npuArch));
+        return false;
+    }
     return true;
 }
 
@@ -49,11 +88,9 @@ static bool CheckFormat(const aclTensor* x1, const aclTensor* x2, const aclTenso
     auto format2 = x2->GetStorageFormat();
     auto formatOut = out->GetStorageFormat();
 
-    // 不强制要求格式一致，Contiguous操作会处理格式转换
-    // 只检查是否为私有格式
     if (IsPrivateFormat(format1) || IsPrivateFormat(format2) || IsPrivateFormat(formatOut)) {
         OP_LOGE(ACLNN_ERR_PARAM_INVALID,
-                "CheckFormat failed: private format not supported. x1=%d, x2=%d, out=%d",
+                "Private format not supported: x1=%d, x2=%d, out=%d",
                 static_cast<int>(format1), static_cast<int>(format2), static_cast<int>(formatOut));
         return false;
     }
@@ -95,6 +132,18 @@ static aclnnStatus CheckParams(const aclTensor* x1, const aclTensor* x2, const a
     return ACLNN_SUCCESS;
 }
 
+/**
+ * @brief 第一段接口：计算 workspace 大小
+ *
+ * 标准流程：
+ * 1. CREATE_EXECUTOR()         - 创建执行器
+ * 2. CheckParams()             - 参数检查
+ * 3. HasEmptyTensor()          - 空 Tensor 快速返回
+ * 4. Contiguous()              - 非连续 Tensor 转换（保证 Kernel 输入连续）
+ * 5. l0op::{Op}()              - 调用 L0 算子
+ * 6. ViewCopy()                - 输出非连续处理（支持用户 out tensor 任意 stride）
+ * 7. GetWorkspaceSize()        - 获取 workspace 大小
+ */
 extern "C" aclnnStatus aclnnAddExampleGetWorkspaceSize(
     const aclTensor* x1,
     const aclTensor* x2,
@@ -133,6 +182,9 @@ extern "C" aclnnStatus aclnnAddExampleGetWorkspaceSize(
     return ACLNN_SUCCESS;
 }
 
+/**
+ * @brief 第二段接口：执行计算
+ */
 extern "C" aclnnStatus aclnnAddExample(
     void* workspace,
     uint64_t workspaceSize,

@@ -267,7 +267,11 @@ graph TB
 |------|------|----------|--------------|
 | **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
-**A2 验收标准**：核心路径UT通过
+**A2 验收标准**：
+- ✅ op_host 核心路径UT通过（P0必须）
+- ⚪ op_api 基础UT通过（P1按需，如实现则必须通过）
+
+> 符号说明：✅ = 必须通过；⚪ = 按需实现，如实现则必须通过
 
 ### 主Agent验证项（第一波）
 
@@ -333,7 +337,11 @@ graph TB
 |------|------|----------|--------------|
 | **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
-**A2 验收标准**：Tiling分支UT覆盖达标
+**A2 验收标准**：
+- ✅ op_host Tiling分支UT覆盖达标（P0必须）
+- ⚪ op_api 参数校验UT覆盖（P1按需，如实现则必须通过）
+
+> 符号说明：✅ = 必须通过；⚪ = 按需实现，如实现则必须通过
 
 ### 主Agent验证项（第一波）
 
@@ -394,7 +402,11 @@ graph TB
 |------|------|----------|--------------|
 | **A2** | 全覆盖UT | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a2-ut开发) |
 
-**A2 验收标准**：UT全覆盖且无回归
+**A2 验收标准**：
+- ✅ op_host UT全覆盖且无回归（P0必须）
+- ⚪ op_api UT全覆盖（P1按需，如实现则必须通过）
+
+> 符号说明：✅ = 必须通过；⚪ = 按需实现，如实现则必须通过
 
 ### 主Agent验证项（第一波）
 
