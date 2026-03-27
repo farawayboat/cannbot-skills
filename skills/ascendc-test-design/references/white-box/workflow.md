@@ -3,7 +3,7 @@
 ## 流程全景
 
 ```
-Step 1  用户输入算子路径、平台、覆盖档位、输出目录
+Step 1  用户输入算子名称、算子源码路径、目标平台、覆盖档位、输出目录
            │
 Step 2  Phase 1: 子 agent 并行分析源码（A: tiling+kernel, B: 接口, C: 网络 shape）
            │
@@ -35,33 +35,35 @@ Step 6  主 Claude 生成 pytest（验证 py_compile + collect-only）
 
 ## Step 1：输入收集
 
-从用户消息中提取以下信息。缺失项**主动询问**（一次性问完）：
+从用户消息中提取以下信息。所有未在用户消息中显式提供的项，无论有无默认值，都要**一次性问完**；可选项展示默认值供确认：
 
+- **算子名称**（必选）
 - **算子源码路径**（必选）
-- **目标平台**（默认 ascend950）
-- **覆盖档位**（默认 medium——Pairwise + 常见网络 shape，~100-300 个）
+- **目标平台**（可选，默认 ascend950）
+  - ascend910b：48 核, 192KB UB
+  - ascend950：64 核, 240KB UB
+- **覆盖档位**（可选，默认 medium）
   - low——常见网络 shape，~10-30 个，快速冒烟
   - medium——Pairwise + 常见网络 shape，~100-300 个，简单自测
   - high——全笛卡尔积 + 常见网络 shape，~1000+ 个，全量覆盖
-- **输出目录**（默认 `{算子源码路径}/tests/whitebox/`）
+- **输出目录**（可选，默认 `{算子源码路径}/tests/whitebox/`）
 
-平台参数默认值：
+所有信息收集并确认后，先展示完整参数，再声明目标平台信息：
 
-| 平台 | 核数 | UB 大小 |
-|------|------|---------|
-| ascend910b | 48 | 192KB |
-| ascend950 | 64 | 240KB |
-
-确认平台后声明：
-
-> "目标平台 {platform}，将使用 {核数} 核、{UB}KB UB。结果输出到 {算子源码路径}/tests/whitebox/。如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
+> "即将为 {算子名称} 生成白盒测试用例：
+> - 算子名称：{算子名称}
+> - 算子源码路径：{算子源码路径}
+> - 目标平台：{platform}
+> - 覆盖档位：{coverage_level}（{描述}）
+> - 输出目录：{输出目录}
+>
+> 目标平台 {platform}，将使用 {核数} 核、{UB}KB UB。结果输出到 {输出目录}。如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
 ```
-IF 用户消息中包含算子路径 + 平台 + 档位:
-    直接进入 Step 2
-ELSE:
-    询问缺失项（一次性问完）
-    等用户回复后再进入 Step 2
+收集缺失项（一次性问完）
+  → 等用户回复
+  → 展示完整参数声明 + 目标平台信息声明
+  → 等用户确认后进入 Step 2
 ```
 
 ---
@@ -76,7 +78,7 @@ ELSE:
 
 Agent A 的路径清单持久化为 `path_list.json`。
 
-参考提示词（Agent A）：`references/prompts/code-analyzer.md`
+参考提示词（Agent A）：`references/white-box/prompts/code-analyzer.md`
 
 **Phase 1 完成后：检查 disputed 路径**
 
@@ -96,11 +98,11 @@ Agent A 的路径清单持久化为 `path_list.json`。
 
 - **Agent D（路径分析）**：路径清单（disputed 已解决）+ 接口合法输入空间 → 可达路径 + 路径分组 + 参数定义 + 约束 + 一致性检查
 
-参考提示词（Agent D）：`references/prompts/param-derivation.md`
+参考提示词（Agent D）：`references/white-box/prompts/param-derivation.md`
 
 **主 Claude 合并后输出**：`path_list.json` + `param_def.json` + `test_design.md`
 
-参考提示词（test_design.md 模板）：`references/prompts/test-design-template.md`
+参考提示词（test_design.md 模板）：`references/white-box/prompts/test-design-template.md`
 
 ---
 
@@ -116,7 +118,7 @@ Agent A 的路径清单持久化为 `path_list.json`。
 2. **warn 项**：逐条判断是否需要修正，将结论写入 test_design.md 的"验证结论"节
 3. **pass 项**：无需处理
 
-参考提示词：`references/prompts/test-design-checker.md`
+参考提示词：`references/white-box/prompts/test-design-checker.md`
 
 ### Step 2+3 完成后：停下来等用户确认
 
@@ -139,7 +141,7 @@ Agent A 的路径清单持久化为 `path_list.json`。
 **执行方式**：主 Claude 直接调用 Bash 运行脚本。
 
 ```bash
-python scripts/run.py \
+python scripts/white-box/run.py \
   --param-def <output_dir>/param_def.json \
   --output_dir <output_dir>/ \
   --coverage {用户选择的档位} --seed 42
@@ -162,7 +164,7 @@ python scripts/run.py \
 
 fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
-参考提示词：`references/prompts/result-checker.md`
+参考提示词：`references/white-box/prompts/result-checker.md`
 
 ---
 
@@ -177,7 +179,7 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 1. `python -m py_compile test_{op_name}.py` — 语法检查
 2. `pytest --collect-only test_{op_name}.py` — 收集检查（区分语法错误 vs 环境缺依赖）
 
-参考提示词：`references/prompts/pytest-generator.md`
+参考提示词：`references/white-box/prompts/pytest-generator.md`
 
 ---
 
@@ -199,9 +201,9 @@ fail 时检查 constraints 是否遗漏，回 Step 2 或 Step 4 修正。
 
 | Step | 提示词 | 执行方式 |
 |------|--------|---------|
-| 2 Phase 1 | `references/prompts/code-analyzer.md` | 子 agent 并行 (Agent A) |
-| 2 Phase 2 | `references/prompts/param-derivation.md` | 子 agent 串行 (Agent D) |
-| 2 模板 | `references/prompts/test-design-template.md` | 主 Claude 合并输出 |
-| 3 | `references/prompts/test-design-checker.md` | 独立子 agent |
-| 5 | `references/prompts/result-checker.md` | 独立子 agent |
-| 6 | `references/prompts/pytest-generator.md` | 主 Claude |
+| 2 Phase 1 | `references/white-box/prompts/code-analyzer.md` | 子 agent 并行 (Agent A) |
+| 2 Phase 2 | `references/white-box/prompts/param-derivation.md` | 子 agent 串行 (Agent D) |
+| 2 模板 | `references/white-box/prompts/test-design-template.md` | 主 Claude 合并输出 |
+| 3 | `references/white-box/prompts/test-design-checker.md` | 独立子 agent |
+| 5 | `references/white-box/prompts/result-checker.md` | 独立子 agent |
+| 6 | `references/white-box/prompts/pytest-generator.md` | 主 Claude |
