@@ -1765,6 +1765,8 @@ export interface SerializedContinueConfig {
   docs?: SiteIndexingConfig[];
   data?: DataDestination[];
   utGenMaxTokens?: number;
+  /** Daily token quota */
+  quota?: number;
 }
 
 export type ConfigMergeType = "merge" | "overwrite";
@@ -1819,6 +1821,8 @@ export interface Config {
   analytics?: AnalyticsConfig;
   docs?: SiteIndexingConfig[];
   data?: DataDestination[];
+  /** Daily token quota */
+  quota?: number;
 }
 
 // in the actual Continue source code
@@ -1843,6 +1847,8 @@ export interface ContinueConfig {
   modelsByRole: Record<ModelRole, ILLM[]>;
   selectedModelByRole: Record<ModelRole, ILLM | null>;
   data?: DataDestination[];
+  /** Daily token quota */
+  quota?: number;
 }
 
 export interface BrowserSerializedContinueConfig {

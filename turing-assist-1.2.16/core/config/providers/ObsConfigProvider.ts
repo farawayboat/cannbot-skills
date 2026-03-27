@@ -4,6 +4,7 @@ import {
     DEFAULT_CHAT_MODEL_CONFIGS,
     DEFAULT_CODE_REVIEW_MODEL_CONFIG,
     DEFAULT_DOC_GENERATE_MODEL_CONFIG,
+    setQuota,
     setUtVal
 } from "../default";
 
@@ -127,6 +128,7 @@ export class ObsConfigProvider {
         }
 
         if (config.quota) {
+            setQuota(config.quota);
             console.log(`[ObsConfigProvider] 已设置每日token配额: ${config.quota}`);
         }
 

@@ -1211,6 +1211,8 @@ declare global {
     experimental?: ExperimentalConfig;
     /** Analytics configuration */
     analytics?: AnalyticsConfig;
+    /** Daily token quota */
+    quota?: number;
   }
   
   // in the actual Continue source code

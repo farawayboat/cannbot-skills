@@ -65,6 +65,7 @@ import { localPathToUri } from "../util/pathToUri";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_QUOTA,
 } from "./default";
 import { getWorkspaceRcConfigs } from "./json/loadRcConfigs";
 import { loadConfigContextProviders } from "./loadContextProviders";
@@ -206,6 +207,7 @@ async function serializedToIntermediateConfig(
     ...initial,
     slashCommands,
     contextProviders: initial.contextProviders || [],
+    quota: initial.quota ?? DEFAULT_QUOTA,
   };
 
   return config;
@@ -559,6 +561,7 @@ async function intermediateToFinalConfig({
       subagent: null,
     },
     rules: [],
+    quota: config.quota ?? DEFAULT_QUOTA,
   };
 
   for (const cmd of config.slashCommands ?? []) {
@@ -721,6 +724,7 @@ async function finalToBrowserConfig(
         v ? llmToSerializedModelDescription(v) : null,
       ]),
     ) as Record<ModelRole, ModelDescription | null>, // TODO better types here
+    quota: final.quota,
     // data not included here because client doesn't need
   };
 }

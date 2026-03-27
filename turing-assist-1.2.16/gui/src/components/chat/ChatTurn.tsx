@@ -30,7 +30,7 @@ interface ChatTurnProps {
 }
 
 export const ChatTurn: React.FC<ChatTurnProps> = memo(
-  ({ item, index, isLast, userLabel, assistantLabel = "CANNBot AI", onResend, mode }) => {
+  ({ item, index, isLast, userLabel, assistantLabel = "CANNBot", onResend, mode }) => {
     const isUser = item.message?.role === "user";
     const isAssistant = item.message?.role === "assistant";
     const { session } = useAuth();

@@ -36,6 +36,12 @@ export function setUtVal(val: string): void {
   UTWORKFlOW_BASE_URL = val;
 }
 
+export let DEFAULT_QUOTA: number = 1000000;
+
+export function setQuota(val: number): void {
+  DEFAULT_QUOTA = val;
+}
+
 export function getFixedEncryptionKey(): Buffer {
   const FIXED_KEY_HEX = '14da1dd57d87f67c286b6eae8f6c841ae19370cc1c86b5bc6c3dd22dec777022';
   return Buffer.from(FIXED_KEY_HEX, 'hex');

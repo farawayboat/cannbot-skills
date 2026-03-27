@@ -3,7 +3,6 @@ import { LLMFullCompletionOptions, ModelDescription } from "core";
 import { getRuleId } from "core/llm/rules/getSystemMessageWithRules";
 import { ToCoreProtocol } from "core/protocol";
 import { BUILT_IN_GROUP_NAME } from "core/tools/builtIn";
-import { DEFAULT_TOKEN_QUOTA } from "../../util";
 import { selectActiveTools } from "../selectors/selectActiveTools";
 import { selectSelectedChatModel } from "../slices/configSlice";
 import {
@@ -160,40 +159,19 @@ export const streamNormalInput = createAsyncThunk<
     dispatch(setActive());
     dispatch(setInlineErrorMessage(undefined));
 
-    const tokenUsageRes = await extra.ideMessenger.request("stats/getTokensPerDay", undefined);
-    const config = state.config.config;
-    const dailyQuota = config?.quota || DEFAULT_TOKEN_QUOTA;
-    
-    if (tokenUsageRes.status === "success" && tokenUsageRes.content.length > 0) {
-      const todayUsage = tokenUsageRes.content[0];
-      const totalUsedTokens = todayUsage.promptTokens + todayUsage.generatedTokens;
-      
-      if (totalUsedTokens >= dailyQuota) {
-        dispatch(setInlineErrorMessage("token-quota-exceeded"));
-        dispatch(setInactive());
-        return;
-      }
-    }
-
     const precompiledRes = await extra.ideMessenger.request("llm/compileChat", {
       messages,
       options: completionOptions,
     });
 
     if (precompiledRes.status === "error") {
-      const errorMsg = precompiledRes.error.toLowerCase();
-      if (errorMsg.includes("not enough context")) {
+      if (precompiledRes.error.includes("Not enough context")) {
         dispatch(setInlineErrorMessage("out-of-context"));
-      } else if (
-        errorMsg.includes("quota") ||
-        errorMsg.includes("token") && errorMsg.includes("limit")
-      ) {
-        dispatch(setInlineErrorMessage("token-quota-exceeded"));
+        dispatch(setInactive());
+        return;
       } else {
-        dispatch(setInlineErrorMessage("stream-error"));
+        throw new Error(precompiledRes.error);
       }
-      dispatch(setInactive());
-      return;
     }
 
     const { compiledChatMessages, didPrune, contextPercentage } =
@@ -239,7 +217,7 @@ export const streamNormalInput = createAsyncThunk<
         dispatch(addPromptCompletionPair([next.value]));
 
         try {
-          await extra.ideMessenger.request("devdata/log", {
+          extra.ideMessenger.post("devdata/log", {
             name: "chatInteraction",
             data: {
               prompt: next.value.prompt,
@@ -259,25 +237,6 @@ export const streamNormalInput = createAsyncThunk<
               }),
             },
           });
-
-          // Track token usage for quota management
-          if (next.value.completion) {
-            // Estimate token usage (this is a rough estimation)
-            const promptTokens = Math.ceil(next.value.prompt.length / 4);
-            const completionTokens = Math.ceil(next.value.completion.length / 4);
-            const totalTokens = promptTokens + completionTokens;
-            
-            // Log token usage for quota tracking
-            try {
-              await extra.ideMessenger.request("stats/addTokenUsage", {
-                tokens: totalTokens,
-                model: selectedChatModel.title,
-                provider: selectedChatModel.underlyingProviderName,
-              });
-            } catch (error) {
-              console.warn("Failed to track token usage:", error);
-            }
-          }
         } catch (e) {
           console.error("Failed to send dev data interaction log", e);
         }
@@ -313,17 +272,15 @@ export const streamNormalInput = createAsyncThunk<
             }),
           );
         }
+      } else {
+        throw e;
       }
-      // 确保即使发生错误也停止生成状态
-      dispatch(setInactive());
-      throw e;
     }
 
     // Tool call sequence:
     // 1. Mark generating tool calls as generated
     const state1 = getState();
     if (streamAborter.signal.aborted || !state1.session.isStreaming) {
-      dispatch(setInactive());
       return;
     }
     const originalToolCalls = selectCurrentToolCalls(state1);
@@ -342,7 +299,6 @@ export const streamNormalInput = createAsyncThunk<
     // 2. Pre-process args to catch invalid args before checking policies
     const state2 = getState();
     if (streamAborter.signal.aborted || !state2.session.isStreaming) {
-      dispatch(setInactive());
       return;
     }
     const generatedCalls2 = selectPendingToolCalls(state2);
@@ -351,7 +307,6 @@ export const streamNormalInput = createAsyncThunk<
     // 3. Security check: evaluate updated policies based on args
     const state3 = getState();
     if (streamAborter.signal.aborted || !state3.session.isStreaming) {
-      dispatch(setInactive());
       return;
     }
     const generatedCalls3 = selectPendingToolCalls(state3);
@@ -383,7 +338,6 @@ export const streamNormalInput = createAsyncThunk<
       if (builtInReadonlyAutoApproved.length > 0) {
         const state4 = getState();
         if (streamAborter.signal.aborted || !state4.session.isStreaming) {
-          dispatch(setInactive());
           return;
         }
         await Promise.all(
@@ -434,10 +388,6 @@ export const streamNormalInput = createAsyncThunk<
             ),
           );
         }
-      }
-      // 确保所有路径都调用setInactive()，但避免重复调用
-      if (getState().session.isStreaming && !streamAborter.signal.aborted) {
-        dispatch(setInactive());
       }
     }
   },

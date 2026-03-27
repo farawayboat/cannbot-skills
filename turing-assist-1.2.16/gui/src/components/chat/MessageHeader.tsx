@@ -89,19 +89,7 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
         {label}
       </span>
 
-      {mode && !isUser && (
-        <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-400">
-          {getModeIcon()}
-          {getModeLabel()}
-        </span>
-      )}
 
-      {model && !isUser && (
-        <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-green-500/10 text-green-400">
-          <CommandLineIcon className="w-3 h-3" />
-          {model}
-        </span>
-      )}
 
       {showTimestamp && timestamp && !isUser && (
         <span className="text-xs" style={{ color: lightGray }}>

@@ -45,7 +45,7 @@ interface AssistantMessageProps {
 }
 
 export const AssistantMessage: React.FC<AssistantMessageProps> = memo(
-  ({ item, index, isLast, userLabel = "CANNBot AI", mode }) => {
+  ({ item, index, isLast, userLabel = "CANNBot", mode }) => {
     const timestamp = item.message?.timestamp;
     const selectedModel = useAppSelector(selectSelectedChatModel);
     const modelTitle = selectedModel?.title || selectedModel?.model || "";

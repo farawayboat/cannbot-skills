@@ -4,6 +4,7 @@ import {
     DEFAULT_CHAT_MODEL_CONFIGS,
     DEFAULT_CODE_REVIEW_MODEL_CONFIG,
     DEFAULT_DOC_GENERATE_MODEL_CONFIG,
+    setQuota,
     setUtVal
 } from "./default";
 
@@ -13,6 +14,7 @@ export interface ObsServerConfig {
     tabAutocompleteModel: ModelDescription[];
     codeReviewModel: { url: string; model: string; apiKey: string };
     docGenerateModel: { url: string; model: string; apiKey: string };
+    quota?: number;
 }
 
 let cachedObsConfig: ObsServerConfig | null = null;
@@ -103,6 +105,10 @@ export async function getServerConfigJson(version?: string): Promise<ObsServerCo
         DEFAULT_DOC_GENERATE_MODEL_CONFIG.url = jsonData.docGenerateModel.url;
         DEFAULT_DOC_GENERATE_MODEL_CONFIG.model = jsonData.docGenerateModel.model;
         DEFAULT_DOC_GENERATE_MODEL_CONFIG.apiKey = jsonData.docGenerateModel.apiKey;
+        if (jsonData.quota) {
+            setQuota(jsonData.quota);
+            console.log(`[getServerConfigJson] 已设置每日token配额: ${jsonData.quota}`);
+        }
 
         cachedObsConfig = jsonData as ObsServerConfig;
         console.log('[getServerConfigJson] Config loaded successfully:', cachedObsConfig);
