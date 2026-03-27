@@ -19,7 +19,7 @@ Ascend C 算子白盒测试用例生成系统。
   · high —— 全笛卡尔积 + 常见网络 shape，~1000+ 个，全量覆盖
 ```
 
-详细执行流程参考：[`references/workflow.md`](references/workflow.md)
+确认信息后先读取工作流[`references/workflow.md`](references/workflow.md), 按照工作流进行执行
 
 ## 输入
 
@@ -36,6 +36,7 @@ Ascend C 算子白盒测试用例生成系统。
 
 > "即将为 {op_name} 生成白盒测试用例：
 > - 平台：ascend950（64 核, 240KB UB）
+> - npuarch：DAV_3510
 > - 覆盖档位：medium（Pairwise + 常见网络 shape，~100-300 个）
 > - 输出目录：{operator_name}/tests/whitebox/
 >
@@ -72,3 +73,4 @@ Ascend C 算子白盒测试用例生成系统。
 - Python 3.7+
 - 算子源码（tiling 代码 + kernel 代码，或 torch 接口）
 - 无额外 pip 依赖（仅 stdlib）
+
