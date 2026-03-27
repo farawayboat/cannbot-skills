@@ -160,6 +160,8 @@ export enum OpenCodePartType {
     STEP_FAILED = 'step-failed',
     /** 代码差异 */
     DIFF = 'diff',
+    /** 会话压缩 */
+    COMPACTION = 'compaction',
 }
 
 /**
@@ -258,6 +260,18 @@ export interface OpenCodeSkillPart extends OpenCodePart {
     description?: string;
     /** Skill 响应内容 */
     content?: string;
+}
+
+/**
+ * 压缩部件
+ * 参考 @opencode-ai/sdk CompactionPart
+ */
+export interface OpenCodeCompactionPart extends OpenCodePart {
+    type: OpenCodePartType.COMPACTION;
+    /** 是否为自动压缩 */
+    auto: boolean;
+    /** 是否因上下文溢出触发 */
+    overflow?: boolean;
 }
 
 /**

@@ -9,7 +9,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Code, Monitor, Wifi, WifiOff, GitBranch, List, Maximize, Wrench } from "lucide-react";
+import { Code, Monitor, Wifi, WifiOff, GitBranch, List, Maximize, Wrench, BookOpen } from "lucide-react";
 import { cn } from "../../../shared/utils/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { useOpenCodeDisplayMode, useOpenCodeStore } from "../../stores/opencodeStore";
@@ -47,6 +47,10 @@ interface StatusBarProps {
     messages?: OpenCodeMessage[];
     /** 当前选择的模型 */
     selectedModel?: OpenCodeModelRef | null;
+    /** Skills 弹窗是否打开 */
+    skillsDialogOpen?: boolean;
+    /** 打开 Skills 弹窗的回调 */
+    onOpenSkillsDialog?: () => void;
     /** MCP 面板是否打开 */
     mcpPanelOpen?: boolean;
     /** 打开 MCP 面板的回调 */
@@ -290,9 +294,10 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
         [providers],
     );
 
-    const compactionOptions = compaction
-        ? { auto: compaction.auto, reserved: compaction.reserved }
-        : undefined;
+    const compactionOptions = useMemo(
+        () => (compaction ? { auto: compaction.auto, reserved: compaction.reserved } : undefined),
+        [compaction],
+    );
 
     const usage = computeContextUsage(messages, getModelLimit, compactionOptions);
 
@@ -307,18 +312,21 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
     }, [selectedModel, providers]);
 
     // 如果没有使用数据，显示 0%（会话刚开始时）
-    const displayUsage = usage ?? {
-        lastMessageTokens: 0,
-        contextLimit: selectedModelLimit,
-        percentage: 0,
-        providerID: selectedModel?.providerID ?? "",
-        modelID: selectedModel?.modelID ?? "",
-        compactionThreshold: null,
-        compactionPercentage: null,
-    };
+    const displayUsage = useMemo(
+        () => usage ?? {
+            lastMessageTokens: 0,
+            contextLimit: selectedModelLimit,
+            percentage: 0,
+            providerID: selectedModel?.providerID ?? "",
+            modelID: selectedModel?.modelID ?? "",
+            compactionThreshold: null,
+            compactionPercentage: null,
+        },
+        [usage, selectedModelLimit, selectedModel],
+    );
 
     const pct = displayUsage.percentage;
-    const color = pct >= 90 ? "text-red-400" : pct >= 70 ? "text-yellow-400" : "text-muted-foreground";
+    const color = pct >= 90 ? "text-red-400" : pct >= 70 ? "text-yellow-400" : "";
 
     const compPct = displayUsage.compactionPercentage;
     const compColor =
@@ -334,7 +342,7 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
                 render={
                     <span
                         className={cn(
-                            "inline-flex cursor-default items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 tabular-nums transition-colors hover:bg-white/10 hover:text-foreground",
+                            "inline-flex cursor-default items-center gap-1 tabular-nums transition-colors hover:text-foreground",
                             color,
                         )}
                     />
@@ -345,15 +353,15 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
             </TooltipTrigger>
             <TooltipContent side="top" align="end">
                 <div className="space-y-1.5 text-xs">
-                    <p className="font-medium">Context Window</p>
+                    <p className="font-medium">上下文窗口</p>
                     <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">
-                        <span>Usage</span>
+                        <span>使用率</span>
                         <span className="text-right tabular-nums">{formatPercentage(pct)}</span>
-                        <span>Tokens</span>
+                        <span>词元</span>
                         <span className="text-right tabular-nums">
                             {displayUsage.lastMessageTokens.toLocaleString()}
                         </span>
-                        <span>Limit</span>
+                        <span>限制</span>
                         <span className="text-right tabular-nums">
                             {displayUsage.contextLimit.toLocaleString()}
                         </span>
@@ -361,17 +369,17 @@ function ContextUsageIndicator({ messages, providers, compaction, selectedModel 
                     {displayUsage.compactionThreshold != null && compPct != null && (
                         <div className="border-t border-border/30 pt-1">
                             <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-muted-foreground">
-                                <span>Compaction</span>
+                                <span>压缩阈值</span>
                                 <span className={cn("text-right tabular-nums", compColor)}>
                                     {compPct >= 100
-                                        ? "now"
-                                        : `at ${displayUsage.compactionThreshold.toLocaleString()}`}
+                                        ? "立即"
+                                        : `${displayUsage.compactionThreshold.toLocaleString()} 词元`}
                                 </span>
-                                <span>Remaining</span>
+                                <span>剩余</span>
                                 <span className={cn("text-right tabular-nums", compColor)}>
                                     {compPct >= 100
-                                        ? "overflowed"
-                                        : `${(displayUsage.compactionThreshold - displayUsage.lastMessageTokens).toLocaleString()} tokens`}
+                                        ? "已溢出"
+                                        : `${(displayUsage.compactionThreshold - displayUsage.lastMessageTokens).toLocaleString()} 词元`}
                                 </span>
                             </div>
                         </div>
@@ -396,6 +404,8 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     compaction,
     messages,
     selectedModel,
+    skillsDialogOpen,
+    onOpenSkillsDialog,
     mcpPanelOpen,
     onOpenMcpPanel,
     reviewPanelOpen,
@@ -432,19 +442,45 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                         )}
                     >
                         <kbd className="rounded border border-border px-1 py-0.5 font-mono text-[10px] leading-none">
-                            esc
+                            Esc
                         </kbd>
                         <span>
                             {interruptCount && interruptCount > 0
-                                ? "press again to stop"
-                                : "interrupt"}
+                                ? "再按一次停止"
+                                : "中断"}
                         </span>
                     </div>
                 )}
             </div>
 
-            {/* 右侧 — MCP 状态 + 上下文使用率 + Git 分支 + 显示模式 */}
+            {/* 右侧 — Skills + MCP 状态 + 上下文使用率 + Git 分支 + 显示模式 */}
             <div className="ml-auto flex min-w-0 items-center gap-3 overflow-hidden">
+                {/* Skills 按钮 */}
+                {onOpenSkillsDialog && (
+                    <Tooltip>
+                        <TooltipTrigger
+                            render={
+                                <button
+                                    type="button"
+                                    onClick={onOpenSkillsDialog}
+                                    className={cn(
+                                        "inline-flex cursor-default items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors",
+                                        skillsDialogOpen
+                                            ? "bg-[var(--vscode-progressBar-background)]/20 text-[var(--vscode-progressBar-background)]"
+                                            : "bg-white/5 hover:bg-white/10 hover:text-foreground"
+                                    )}
+                                >
+                                    <BookOpen className="size-3" />
+                                    <span>Skills</span>
+                                </button>
+                            }
+                        />
+                        <TooltipContent side="top" align="end">
+                            <p className="text-xs">管理 Skills</p>
+                        </TooltipContent>
+                    </Tooltip>
+                )}
+
                 {/* MCP 服务器状态 */}
                 {onOpenMcpPanel && (
                     <Tooltip>
@@ -456,7 +492,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                                     className={cn(
                                         "inline-flex cursor-default items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors",
                                         mcpPanelOpen
-                                            ? "bg-purple-500/20 text-purple-400"
+                                            ? "bg-[var(--vscode-progressBar-background)]/20 text-[var(--vscode-progressBar-background)]"
                                             : "bg-white/5 hover:bg-white/10 hover:text-foreground"
                                     )}
                                 >
@@ -497,15 +533,15 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                     </Tooltip>
                 )} */}
 
-                {/* 上下文使用率 - 暂时隐藏 */}
-                {/* {sessionId && messages && (
+                {/* 上下文使用率 */}
+                {sessionId && messages && (
                     <ContextUsageIndicator
                         messages={messages}
                         providers={providers}
                         compaction={compaction}
                         selectedModel={selectedModel}
                     />
-                )} */}
+                )}
 
                 {/* Git 分支 */}
                 {vcsData?.branch && (

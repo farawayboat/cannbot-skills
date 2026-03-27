@@ -14,9 +14,9 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# lib/
 lib64/
-/parts/
+# /parts/
 sdist/
 var/
 wheels/
@@ -176,3 +176,7 @@ extensions/.cann-assist-debug/
 .idea
 .worktree/*
 .claude/
+# OpenCode 配置
+.opencode/
+
+package-lock.json

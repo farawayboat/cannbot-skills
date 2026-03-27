@@ -971,6 +971,31 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 静默删除会话（不触发 sessionDeleted 事件）
+     * 用于 clearSession 操作，避免前端重复处理
+     */
+    async deleteSessionSilent(sessionId: string): Promise<void> {
+        if (!this._client) {
+            return;
+        }
+
+        // 停止 SSE 监听
+        this._stopSSEListener();
+
+        // 获取会话信息以获取 directory
+        const sessionInfo = this._activeSessions.get(sessionId);
+        const directory = sessionInfo?.directory || this._cwd || undefined;
+
+        await this._client.session.delete({ sessionID: sessionId, directory });
+
+        // 清理内部状态，但不触发事件
+        this._activeSessions.delete(sessionId);
+        if (this._currentSessionId === sessionId) {
+            this._currentSessionId = null;
+        }
+    }
+
+    /**
      * 获取所有会话的状态（running/idle/retry）
      */
     async getSessionStatuses(): Promise<Record<string, string>> {
@@ -2781,6 +2806,18 @@ export class OpenCodeService extends EventEmitter {
             return;
         }
 
+        // 处理 session.compacted 事件 - 表示会话压缩完成
+        if (eventType === "session.compacted") {
+            console.log("[OpenCodeService] ✅ 收到 session.compacted 事件，会话压缩完成");
+            console.log("[OpenCodeService] sessionId:", sessionId);
+
+            if (sessionId) {
+                // 发出压缩完成事件
+                this.emit("compactionCompleted", { sessionId });
+            }
+            return;
+        }
+
         // 记录事件详情（用于调试）
         if (properties) {
             console.log(`[OpenCodeService] 处理事件: ${eventType}`, {
@@ -2969,6 +3006,23 @@ export class OpenCodeService extends EventEmitter {
                         }
                         // tool 类型不节流，直接发送
                         this.emit("messageDelta", { sessionId, data: part });
+                    } else if (part.type === "compaction") {
+                        // 处理会话压缩事件
+                        const isAuto = part.auto === true;
+                        const isOverflow = part.overflow === true;
+                        console.log("[OpenCodeService] 收到 compaction part:", {
+                            sessionId,
+                            partId: part.id,
+                            auto: isAuto,
+                            overflow: isOverflow,
+                        });
+
+                        // 发出压缩状态事件
+                        this.emit("compactionStarted", {
+                            sessionId,
+                            auto: isAuto,
+                            overflow: isOverflow,
+                        });
                     } else {
                         // 对于 reasoning/text 等流式更新类型，直接发送
                         // 减少日志：流式更新不打印详细日志

@@ -13,7 +13,7 @@
  * @module components/OpenCode/McpStatusPanel
  */
 
-import React, { memo, useCallback, useState } from "react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
     CheckCircle2,
     XCircle,
@@ -54,6 +54,8 @@ import { Button } from "../../ui/button";
 interface McpStatusPanelProps {
     /** 是否打开 */
     open: boolean;
+    /** 打开/关闭状态变化回调 */
+    onOpenChange?: (open: boolean) => void;
     /** 打开配置对话框回调 */
     onOpenConfig: (serverId?: string) => void;
     /** 关闭面板回调 */
@@ -241,6 +243,7 @@ const ServerItem = memo(function ServerItem({
 
 export const McpStatusPanel = memo(function McpStatusPanel({
     open,
+    onOpenChange,
     onOpenConfig,
     onClose,
 }: McpStatusPanelProps) {
@@ -249,6 +252,30 @@ export const McpStatusPanel = memo(function McpStatusPanel({
     const deleteServer = useOpenCodeMCPStore((state) => state.deleteServer);
     const setSelectedServer = useOpenCodeMCPStore((state) => state.setSelectedServer);
     const [isRefreshing, setIsRefreshing] = useState(false);
+
+    // 面板 ref，用于检测点击外部
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    // 点击外部关闭面板
+    useEffect(() => {
+        if (!open || !onOpenChange) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
+                onOpenChange(false);
+            }
+        };
+
+        // 延迟添加事件监听器，避免立即触发
+        const timeoutId = setTimeout(() => {
+            document.addEventListener("mousedown", handleClickOutside);
+        }, 0);
+
+        return () => {
+            clearTimeout(timeoutId);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [open, onOpenChange]);
 
     // 删除确认对话框状态
     const [deleteConfirm, setDeleteConfirm] = useState<{
@@ -439,9 +466,9 @@ export const McpStatusPanel = memo(function McpStatusPanel({
 
     return (
         <div
+            ref={panelRef}
             role="dialog"
             className="fixed bottom-16 left-2 right-2 z-[100] origin-bottom-left overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl"
-            onMouseDown={(e) => e.preventDefault()}
         >
             {/* 头部 */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-white/5">

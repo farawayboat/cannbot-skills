@@ -40,27 +40,11 @@ export interface ChatTurnProps {
 // ============================================================================
 
 /**
- * 格式化时间戳
+ * 格式化时间戳 - 显示精确时间（时:分:秒）
  */
 function formatTimestamp(timestamp: number): string {
     const date = new Date(timestamp);
-    const now = new Date();
-    const diff = now.getTime() - date.getTime();
-
-    // 小于1分钟
-    if (diff < 60000) {
-        return "刚刚";
-    }
-    // 小于1小时
-    if (diff < 3600000) {
-        return `${Math.floor(diff / 60000)} 分钟前`;
-    }
-    // 今天
-    if (date.toDateString() === now.toDateString()) {
-        return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
-    }
-    // 其他
-    return date.toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
+    return date.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 // ============================================================================

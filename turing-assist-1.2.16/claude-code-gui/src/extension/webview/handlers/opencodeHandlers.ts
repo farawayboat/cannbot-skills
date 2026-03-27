@@ -797,6 +797,63 @@ const handleOpenCodeDeleteSession = async (
 };
 
 /**
+ * 处理清空会话（删除当前会话并创建新会话）
+ * 使用 opencode/sdk 实现
+ */
+const handleOpenCodeClearSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId } = message as unknown as {
+        sessionId: string;
+    };
+
+    if (!sessionId) {
+        console.error("[OpenCodeHandler] 清空会话失败: 缺少 sessionId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 清空会话（删除并新建）:", sessionId);
+
+    try {
+        // 步骤 1: 静默删除当前会话（不触发 sessionDeleted 事件）
+        await context.openCodeService.deleteSessionSilent(sessionId);
+        console.log("[OpenCodeHandler] 旧会话已静默删除:", sessionId);
+
+        // 步骤 2: 获取工作目录
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+
+        // 步骤 3: 获取权限规则集
+        let permissionRuleset;
+        if (context.openCodeConfigService) {
+            permissionRuleset = await context.openCodeConfigService.buildPermissionRuleset();
+            console.log("[OpenCodeHandler] 应用权限规则集:", permissionRuleset);
+        }
+
+        // 步骤 4: 创建新会话
+        const newSessionId = await context.openCodeService.createSession(directory, permissionRuleset);
+        context.openCodeService.setSessionId(newSessionId);
+        console.log("[OpenCodeHandler] 新会话已创建:", newSessionId);
+
+        // 步骤 5: 通知前端
+        context.postMessage({
+            type: "opencode.sessionCleared",
+            oldSessionId: sessionId,
+            sessionId: newSessionId,
+            directory,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 清空会话失败:", error);
+        context.postMessage({
+            type: "opencode.sessionCleared",
+            oldSessionId: sessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
  * 处理重命名会话
  */
 const handleOpenCodeRenameSession = async (
@@ -2283,6 +2340,7 @@ export const opencodeMessageHandlers = {
     "opencode.getSessionStatuses": handleOpenCodeGetSessionStatuses,
     "opencode.getSessionMessages": handleOpenCodeGetSessionMessages,
     "opencode.deleteSession": handleOpenCodeDeleteSession,
+    "opencode.clearSession": handleOpenCodeClearSession,
     "opencode.renameSession": handleOpenCodeRenameSession,
     "opencode.getSession": handleOpenCodeGetSession,
     "opencode.getSessionDiff": handleOpenCodeGetSessionDiff,

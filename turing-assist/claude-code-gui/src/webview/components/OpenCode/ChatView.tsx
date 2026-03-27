@@ -183,6 +183,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         }))
     );
 
+    // 压缩相关状态
+    const { isCompacting, isAutoCompaction } = useOpenCodeStore(
+        useShallow((state) => ({
+            isCompacting: state.isCompacting,
+            isAutoCompaction: state.isAutoCompaction,
+        }))
+    );
+
     // 请求/问题相关状态
     const {
         pendingQuestions,
@@ -352,6 +360,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 当收到 step-finish 后，如果 500ms 内没有新的 step-start，认为所有 step 已完成
     const stepFinishTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const [isStepActive, setIsStepActive] = useState(false);
+
+    // ESC 中断会话相关状态
+    const [interruptCount, setInterruptCount] = useState(0);
+    const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // 待发送的消息（在没有会话时先保存，等会话创建后再发送）
     const pendingSendMessageRef = useRef<{
@@ -1388,10 +1400,21 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             return;
         }
 
-        // 如果正在创建新会话（用户点击了 New Chat），显示空白界面
+        // 如果正在创建新会话（用户点击了 New Chat），仍需请求连接状态，但不加载历史会话
         if (isCreatingNewChat) {
-            console.log("[ChatView] 正在创建新会话，显示空白界面");
+            console.log("[ChatView] 正在创建新会话，请求连接状态但不加载历史会话");
             setIsLoading(false);
+
+            // 【关键修复】仍需请求连接状态，确保前端知道后端已连接
+            // 延迟请求，确保消息监听器已注册
+            setTimeout(() => {
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    console.log("[ChatView] 发送 getConnectionStatus 请求（创建新会话模式）");
+                    (window as any).vscode.postMessage({
+                        type: "opencode.getConnectionStatus",
+                    });
+                }
+            }, 50);
             return;
         }
 
@@ -1440,10 +1463,16 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         setHasRequestedSession(true);
         setIsLoading(true);
 
-        // 先请求连接状态（不在这里发送 listSessions，等连接成功后再发送）
-        (window as any).vscode.postMessage({
-            type: "opencode.getConnectionStatus",
-        });
+        // 延迟请求连接状态，确保消息监听器已注册
+        // 这解决了从 CANN-ASSIST 直接切换到 opencode 时的竞态条件
+        setTimeout(() => {
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                console.log("[ChatView] 发送 getConnectionStatus 请求");
+                (window as any).vscode.postMessage({
+                    type: "opencode.getConnectionStatus",
+                });
+            }
+        }, 50); // 50ms 延迟，确保监听器已注册
     }, [currentSessionId, sessions, hasRequestedSession, setHasRequestedSession, messagesMap, isCreatingNewChat]);
 
     // 当连接状态变为 CONNECTED 且还没有加载会话时，请求会话列表
@@ -1476,33 +1505,28 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const hasRequestedHistoryRef = useRef(false);
 
     // 记录上一次的模式，用于检测模式切换
-    const prevActiveModeRef = useRef(activeMode);
+    const prevActiveModeRef = useRef<SessionMode | null>(null);
 
     // 监听模式切换：当 activeMode 变为 OPENCODE 时，重置请求状态
     useEffect(() => {
         const prevMode = prevActiveModeRef.current;
 
-        // 检测切换到 OpenCode 模式（从其他模式切换过来）
-        if (prevMode !== SessionMode.OPENCODE && activeMode === SessionMode.OPENCODE) {
-            console.log("[ChatView] 检测到切换到 OpenCode 模式，重置请求状态");
+        // 检测切换到 OpenCode 模式（从其他模式切换过来，或者是首次挂载时就是 OpenCode 模式）
+        const isInitialMountWithOpenCode = prevMode === null && activeMode === SessionMode.OPENCODE;
+        const isModeChangeToOpenCode = prevMode !== null && prevMode !== SessionMode.OPENCODE && activeMode === SessionMode.OPENCODE;
+
+        if (isInitialMountWithOpenCode || isModeChangeToOpenCode) {
+            console.log("[ChatView] 检测到 OpenCode 模式", {
+                isInitialMount: isInitialMountWithOpenCode,
+                isModeChange: isModeChangeToOpenCode,
+                prevMode,
+                activeMode
+            });
             hasRequestedToolbarDataRef.current = false;
             hasRequestedHistoryRef.current = false;
             hasLoadedSessionsRef.current = false;  // 重置会话加载状态
             // 同时重置 store 中的 hasRequestedSession
             setHasRequestedSession(false);
-
-            // 延迟请求连接状态，确保消息监听器已注册
-            // 这解决了从 CANN-ASSIST 直接切换到 opencode 时的竞态条件
-            const timer = setTimeout(() => {
-                if (typeof window !== "undefined" && (window as any).vscode) {
-                    console.log("[ChatView] 模式切换后延迟请求连接状态");
-                    (window as any).vscode.postMessage({
-                        type: "opencode.getConnectionStatus",
-                    });
-                }
-            }, 100); // 100ms 延迟，确保监听器已注册
-
-            return () => clearTimeout(timer);
         }
 
         // 更新 ref（在检测之后）
@@ -1772,6 +1796,20 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 if (message.sessionId) {
                     handleSessionIdle(message.sessionId, message.reason, message.message);
                 }
+            }
+
+            // 处理压缩开始事件
+            if (message && message.type === "opencode.compactionStarted") {
+                console.log("[ChatView] 处理 compactionStarted:", message);
+                const { setIsCompacting } = useOpenCodeStore.getState();
+                setIsCompacting(true, message.auto ?? false);
+            }
+
+            // 处理压缩完成事件
+            if (message && message.type === "opencode.compactionCompleted") {
+                console.log("[ChatView] 处理 compactionCompleted:", message);
+                const { setIsCompacting } = useOpenCodeStore.getState();
+                setIsCompacting(false, false);
             }
 
             // 处理工具执行超时事件
@@ -2182,6 +2220,48 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     }
                 } else if (message.error) {
                     console.warn("[ChatView] 删除会话失败:", message.error);
+                }
+            }
+
+            // 处理会话清空结果（删除旧会话并创建新会话）
+            if (message && message.type === "opencode.sessionCleared") {
+                console.log("[ChatView] 处理 sessionCleared:", message);
+                if (message.error) {
+                    // 清空失败，显示错误
+                    console.error("[ChatView] 清空会话失败:", message.error);
+                    addSystemMessage(`❌ 清空会话失败: ${message.error}`);
+                } else if (message.sessionId) {
+                    // 清空成功
+                    console.log("[ChatView] 会话清空成功，新会话 ID:", message.sessionId);
+
+                    // 1. 移除旧会话（如果存在）
+                    if (message.oldSessionId) {
+                        const currentSessions = useOpenCodeStore.getState().sessions;
+                        if (currentSessions.has(message.oldSessionId)) {
+                            useOpenCodeStore.getState().removeSession(message.oldSessionId);
+                        }
+                    }
+
+                    // 2. 创建新会话信息（与 sessionCreated 保持一致）
+                    const sessionInfo: OpenCodeSessionInfo = {
+                        sessionId: message.sessionId,
+                        status: OpenCodeSessionStatus.IDLE,
+                        directory: message.directory || "",
+                        projectName: message.directory ? extractProjectName(message.directory) : "",
+                        createdAt: Date.now(),
+                        updatedAt: Date.now(),
+                    };
+
+                    // 3. 使用 pendingSession 存储新会话（不添加到历史列表，与 sessionCreated 一致）
+                    console.log("[ChatView] 设置 pendingSession（不添加到历史）, sessionInfo:", sessionInfo);
+                    setPendingSession(sessionInfo);
+                    setCurrentSessionId(message.sessionId);
+
+                    // 4. 清空新会话的消息列表
+                    useOpenCodeStore.getState().clearSessionMessages(message.sessionId);
+
+                    // 5. 显示成功消息
+                    addSystemMessage("✅ 会话已清空，新会话已创建");
                 }
             }
 
@@ -2929,9 +3009,18 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     return true;
 
                 case "clear":
-                    // 清空会话消息 - 纯前端操作，服务器没有清空消息的 API
-                    clearSessionMessages(latestSessionId);
-                    addSystemMessage("✅ 会话消息已清空");
+                    // 清空会话：删除当前会话并创建新会话
+                    try {
+                        if (typeof window !== "undefined" && (window as any).vscode) {
+                            (window as any).vscode.postMessage({
+                                type: "opencode.clearSession",
+                                sessionId: latestSessionId,
+                            });
+                        }
+                        addSystemMessage("✅ 正在清空会话...");
+                    } catch (err) {
+                        addSystemMessage(`❌ 清空会话失败: ${err instanceof Error ? err.message : String(err)}`);
+                    }
                     return true;
 
                 case "skills":
@@ -3126,6 +3215,39 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             });
         }
     }, [currentSessionId, messagesMap, updateMessage]);
+
+    // ESC 中断会话处理（双击 ESC 在 3 秒内）
+    const isWorking = isGenerating || isSessionRunning;
+
+    const handleEscapeAbort = useCallback(() => {
+        if (!isWorking) return;
+
+        setInterruptCount((prev) => {
+            const next = prev + 1;
+            if (next >= 2) {
+                // 第二次按下 ESC，执行中断
+                handleStop();
+                if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
+                return 0;
+            }
+            // 第一次按下 ESC，设置 3 秒超时
+            if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
+            interruptTimerRef.current = setTimeout(() => setInterruptCount(0), 3000);
+            return next;
+        });
+    }, [isWorking, handleStop]);
+
+    // 全局键盘监听 ESC 中断
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") {
+                handleEscapeAbort();
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [handleEscapeAbort]);
 
     // 处理权限响应
     const handlePermissionResponse = useCallback(
@@ -3368,6 +3490,22 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                 </div>
                             </div>
                         )}
+
+                        {/* 压缩会话时显示提示 */}
+                        {isCompacting && (
+                            <div className="flex w-full items-start">
+                                <div className="flex items-center gap-2 text-blue-400 text-sm">
+                                    <span className="flex items-center gap-1">
+                                        <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                                        <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                                        <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                                    </span>
+                                    <span className="animate-pulse">
+                                        {isAutoCompaction ? "正在自动压缩会话..." : "正在压缩会话..."}
+                                    </span>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>
@@ -3601,6 +3739,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         {/* MCP 状态面板 - 显示在状态栏上方 */}
                         <McpStatusPanel
                             open={mcpPanelOpen}
+                            onOpenChange={(open) => setMcpPanelOpen(open)}
                             onOpenConfig={(serverId) => {
                                 setMcpConfigServerId(serverId);
                                 setMcpConfigOpen(true);
@@ -3612,11 +3751,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             vcsData={vcsData}
                             isConnected={connectionStatus === OpenCodeConnectionStatus.CONNECTED}
                             isWorking={isGenerating || isSessionRunning}
+                            interruptCount={interruptCount}
                             sessionId={currentSessionId || undefined}
                             providers={providers}
                             compaction={configData?.compaction}
                             messages={messages}
                             selectedModel={selectedModel}
+                            skillsDialogOpen={skillsDialogOpen}
+                            onOpenSkillsDialog={() => setSkillsDialogOpen((v) => !v)}
                             mcpPanelOpen={mcpPanelOpen}
                             onOpenMcpPanel={() => setMcpPanelOpen((v) => !v)}
                             onOpenReviewPanel={() => setReviewPanelOpen((v) => !v)}

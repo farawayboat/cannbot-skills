@@ -63,7 +63,9 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
     const isClaudeMode = mode === "claude";
     const showMessageCount = !isClaudeMode;
     const showCostBar = !isClaudeMode;
-    const showViewDetails = !isClaudeMode;
+    // OpenCode 模式隐藏会话详情按钮
+    // const showViewDetails = !isClaudeMode;
+    const showViewDetails = false;
     const timeFormat = isClaudeMode ? "absolute" : "relative";
 
     // Filter conversations based on search query

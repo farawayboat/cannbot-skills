@@ -77,18 +77,19 @@ export interface ServerCommand {
  * 这些命令在客户端本地处理，不需要发送到服务器
  */
 export const CLIENT_COMMANDS: SlashCommand[] = [
-    {
-        name: "undo",
-        description: "撤销上一个操作",
-        source: "client",
-        shortcut: "Ctrl+Z",
-    },
-    {
-        name: "redo",
-        description: "重做之前撤销的操作",
-        source: "client",
-        shortcut: "Ctrl+Shift+Z",
-    },
+    // 隐藏 undo 和 redo 命令入口
+    // {
+    //     name: "undo",
+    //     description: "撤销上一个操作",
+    //     source: "client",
+    //     shortcut: "Ctrl+Z",
+    // },
+    // {
+    //     name: "redo",
+    //     description: "重做之前撤销的操作",
+    //     source: "client",
+    //     shortcut: "Ctrl+Shift+Z",
+    // },
     {
         name: "compact",
         description: "压缩会话以节省上下文",

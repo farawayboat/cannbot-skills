@@ -174,3 +174,7 @@ extensions/.cann-assist-debug/
 .cann-assist
 .github
 .idea
+# OpenCode 配置
+.opencode/
+
+package-lock.json

@@ -162,6 +162,12 @@ export interface OpenCodeState {
     /** 是否正在加载 providers 列表 */
     isLoadingProviders: boolean;
 
+    // ========== 压缩状态 ==========
+    /** 是否正在压缩会话 */
+    isCompacting: boolean;
+    /** 压缩是否为自动触发 */
+    isAutoCompaction: boolean;
+
     // ========== 会话列表分页状态 ==========
     /** 当前加载的会话数量 */
     sessionsLimit: number;
@@ -332,6 +338,10 @@ export interface OpenCodeActions {
     /** 设置是否正在加载 providers 列表 */
     setIsLoadingProviders: (loading: boolean) => void;
 
+    // ========== 压缩状态 actions ==========
+    /** 设置压缩状态 */
+    setIsCompacting: (compacting: boolean, isAuto?: boolean) => void;
+
     // ========== 会话列表分页 actions ==========
     /** 设置会话列表分页状态 */
     setSessionsPagination: (limit: number, hasMore: boolean) => void;
@@ -444,6 +454,12 @@ const initialState: OpenCodeState = {
 
     // 是否正在加载 providers 列表
     isLoadingProviders: false,
+
+    // ========== 压缩状态 ==========
+    /** 是否正在压缩会话 */
+    isCompacting: false,
+    /** 压缩是否为自动触发 */
+    isAutoCompaction: false,
 
     // 会话列表分页状态
     sessionsLimit: 5,  // 初始加载5个会话
@@ -1043,6 +1059,15 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
         set({ isLoadingProviders: loading });
     },
 
+    // ========== 压缩状态 actions ==========
+    setIsCompacting: (isCompacting: boolean, isAuto?: boolean) => {
+        console.log("[opencodeStore] setIsCompacting:", isCompacting, "auto:", isAuto);
+        set({
+            isCompacting,
+            isAutoCompaction: isAuto ?? false,
+        });
+    },
+
     // ====================================================================
     // 重置
     // ====================================================================
@@ -1212,6 +1237,16 @@ export const useOpenCodeAgents = () => {
  */
 export const useOpenCodeRecentModels = () => {
     return useOpenCodeStore((state) => state.recentModels);
+};
+
+/**
+ * 选择压缩状态的订阅钩子
+ */
+export const useOpenCodeIsCompacting = () => {
+    return useOpenCodeStore((state) => ({
+        isCompacting: state.isCompacting,
+        isAutoCompaction: state.isAutoCompaction,
+    }));
 };
 
 // ============================================================================
