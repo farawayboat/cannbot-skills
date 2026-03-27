@@ -48,6 +48,9 @@ def expand_dimension(dim_def: Any, seed: int = 42) -> list:
     hi = dim_def.get("max", 2**31)
     align = dim_def.get("alignment")
     random_count = dim_def.get("random_count", 0)
+    # Auto random_count for large ranges when not specified
+    if random_count == 0 and "random_count" not in dim_def and hi - lo > 100:
+        random_count = min(15, max(3, (hi - lo) // 100))
 
     values = _expand_thresholds(thresholds)
 
@@ -248,10 +251,10 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list],
         vals = dim_values[di]
         if len(vals) <= 1:
             continue
-        counts = Counter(c[name] for c in cases)
+        counts = Counter(_make_hashable(c[name]) for c in cases)
         min_target = max(1, total // (len(vals) * 2))
         for v in vals:
-            deficit = min_target - counts.get(v, 0)
+            deficit = min_target - counts.get(_make_hashable(v), 0)
             for _ in range(deficit):
                 # Create a new case with this value, other dims random
                 new_case = {name: v}
@@ -427,7 +430,34 @@ def _build_desc(case: dict, desc_rules: list) -> str | None:
             if matched:
                 parts.append(rule["desc"])
 
-    return "; ".join(parts) if parts else None
+    desc = "; ".join(parts) if parts else ""
+
+    # Append key parameter values (shape, dtype, attributes, value_range)
+    # Skip: _group, _desc, note, bool has_xxx (already in desc_rules)
+    param_parts = []
+    for k, v in case.items():
+        if k.startswith("_") or k == "note":
+            continue
+        if isinstance(v, bool):
+            continue  # bool params (has_xxx) already covered by desc_rules
+        if isinstance(v, list) and len(v) == 2:
+            # value_range [low, high]
+            low, high = v
+            if low == high:
+                param_parts.append(f"{k}={low}")
+            else:
+                param_parts.append(f"{k}=[{low},{high}]")
+        else:
+            param_parts.append(f"{k}={v}")
+
+    if param_parts:
+        param_str = " ".join(param_parts)
+        if desc:
+            desc = f"{desc} | {param_str}"
+        else:
+            desc = param_str
+
+    return desc if desc else None
 
 
 def enumerate_params(
@@ -550,19 +580,19 @@ def compute_coverage(cases: list[dict], spec: dict) -> dict:
 
         dim_names = [d for d in dims if not d.startswith("_")]
 
-        # Collect actual values per dimension from cases
+        # Collect actual values per dimension from cases (use hashable keys)
         actual_values: dict[str, set] = {d: set() for d in dim_names}
         for case in group_cases:
             for d in dim_names:
                 if d in case:
-                    actual_values[d].add(case[d])
+                    actual_values[d].add(_make_hashable(case[d]))
 
         # Expected values per dimension (expand if needed)
         expected_values: dict[str, set] = {}
         for d in dim_names:
             v = dims[d]
             if isinstance(v, list):
-                expected_values[d] = set(v)
+                expected_values[d] = set(_make_hashable(x) for x in v)
             else:
                 # Threshold-based: use actual values from cases as expected
                 expected_values[d] = actual_values[d]
@@ -594,7 +624,7 @@ def compute_coverage(cases: list[dict], spec: dict) -> dict:
                     v1 = case.get(d1)
                     v2 = case.get(d2)
                     if v1 is not None and v2 is not None:
-                        actual_pairs.add((v1, v2))
+                        actual_pairs.add((_make_hashable(v1), _make_hashable(v2)))
                 covered_pairs = actual_pairs & expected_pairs
                 uncovered = expected_pairs - actual_pairs
                 pct = len(covered_pairs) / len(expected_pairs) * 100 if expected_pairs else 100

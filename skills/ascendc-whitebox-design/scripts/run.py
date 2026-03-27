@@ -51,6 +51,15 @@ def validate_spec(spec: dict, path: str) -> list[str]:
                 if isinstance(dim_def, list):
                     if len(dim_def) == 0:
                         errors.append(f"{prefix}.params.{dim_name}: empty list")
+                    # value_range format check: if name ends with _value_range,
+                    # each element must be a [low, high] pair
+                    if dim_name.endswith("_value_range"):
+                        for k, item in enumerate(dim_def):
+                            if not isinstance(item, list) or len(item) != 2:
+                                errors.append(
+                                    f"{prefix}.params.{dim_name}[{k}]: "
+                                    f"must be [low, high] pair, got {item}"
+                                )
                 elif isinstance(dim_def, dict):
                     if "min" not in dim_def and "thresholds" not in dim_def:
                         errors.append(f"{prefix}.params.{dim_name}: dict must have 'min' or 'thresholds'")

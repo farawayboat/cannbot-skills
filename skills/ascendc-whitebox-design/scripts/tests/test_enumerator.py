@@ -94,6 +94,59 @@ class TestExpandDimension:
         for v in result:
             assert 1 <= v <= 100
 
+    def test_auto_random_count_large_range(self):
+        """Large range without explicit random_count should auto-add random values."""
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 64}],
+            "min": 1,
+            "max": 8864,
+        }
+        result = expand_dimension(dim_def, seed=42)
+        # Should have boundary values (1, 63, 64, 65) + auto random values
+        assert 1 in result  # min injected
+        assert 63 in result and 64 in result and 65 in result  # branch_split
+        # Range 8863 → auto random_count = min(15, max(3, 8863//100)) = 15
+        assert len(result) >= 4 + 10  # at least 10 random values added
+        for v in result:
+            assert 1 <= v <= 8864
+
+    def test_auto_random_count_small_range(self):
+        """Small range should NOT auto-add random values."""
+        dim_def = {
+            "thresholds": [],
+            "min": 2,
+            "max": 8,
+        }
+        result = expand_dimension(dim_def, seed=42)
+        # Only min should be injected, no auto random
+        assert result == [2]
+
+    def test_auto_random_count_explicit_zero(self):
+        """Explicit random_count=0 should NOT auto-add."""
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 64}],
+            "min": 1,
+            "max": 8864,
+            "random_count": 0,
+        }
+        result = expand_dimension(dim_def, seed=42)
+        # Only boundary values, no random
+        assert len(result) == 4  # 1 (min), 63, 64, 65
+
+    def test_auto_random_count_deterministic(self):
+        """Auto random_count with same seed should produce same results."""
+        dim_def = {
+            "thresholds": [{"type": "branch_split", "value": 64}],
+            "min": 1,
+            "max": 8864,
+        }
+        r1 = expand_dimension(dim_def, seed=42)
+        r2 = expand_dimension(dim_def, seed=42)
+        assert r1 == r2
+        # Different seed → different random values
+        r3 = expand_dimension(dim_def, seed=123)
+        assert r1 != r3
+
     def test_plain_list_passthrough(self):
         values = ["float16", "bfloat16", "float32"]
         result = expand_dimension(values)
@@ -562,9 +615,9 @@ class TestDescRules:
         }
         params = enumerate_params(spec)
         p1 = next(p for p in params if p["batch"] == 1 and p["x_last"] == 30)
-        assert p1["_desc"] == "未开满核; 非对齐"
+        assert "未开满核; 非对齐" in p1["_desc"]
         p2 = next(p for p in params if p["batch"] == 65 and p["x_last"] == 32)
-        assert p2["_desc"] == "开满核; 对齐"
+        assert "开满核; 对齐" in p2["_desc"]
 
     def test_desc_from_low_config_note(self):
         spec = {
@@ -576,7 +629,7 @@ class TestDescRules:
             "coverage": "low",
         }
         params = enumerate_params(spec)
-        assert params[0]["_desc"] == "LLaMA-7B"
+        assert "LLaMA-7B" in params[0]["_desc"]
 
     def test_desc_from_if_rules(self):
         spec = {
@@ -591,8 +644,8 @@ class TestDescRules:
             "coverage": "high",
         }
         params = enumerate_params(spec)
-        assert next(p for p in params if p["dst_type"] == 2)["_desc"] == "int8输出"
-        assert next(p for p in params if p["dst_type"] == 40)["_desc"] == "fp4输出"
+        assert "int8输出" in next(p for p in params if p["dst_type"] == 2)["_desc"]
+        assert "fp4输出" in next(p for p in params if p["dst_type"] == 40)["_desc"]
 
     def test_no_desc_rules_no_desc(self):
         spec = {

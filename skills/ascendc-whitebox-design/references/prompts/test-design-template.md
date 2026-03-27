@@ -99,27 +99,18 @@ Step 2 完成后，将此表展示给用户，等用户逐条确认或补充后�
 
 ## 通用维度指引
 
-### data_range
+### per-input value_range
 
-每个 group 应包含 `data_range` 维度（除非算子有特殊限制），控制输入 tensor 的数据值域：
+每个输入 tensor 应有独立的 `{input_name}_value_range` 参数，值为 `[low, high]` 数值范围对的列表。Agent D 从 per-dtype 默认模板中选取适合该输入的子集。
 
+示例：
 ```json
-"data_range": ["normal", "zero", "extreme", "negative", "tiny_pos", "all_ones", "near_zero", "with_inf", "with_nan"]
+"x1_value_range": [[0, 0.001], [0.01, 1], [-1, 1], [0, 0], [65504, 65504], ["inf", "inf"], ["nan", "nan"]],
+"gamma_value_range": [[0.001, 1], [1, 100], [1, 1]],
+"epsilon": [1e-5, 1e-6, 1e-7, 1e-12]
 ```
 
-| 标签 | 含义 | 测什么 |
-|------|------|--------|
-| normal | torch.randn 正态随机 | 一般场景 |
-| zero | 全零 | 零值传播、除零保护 |
-| extreme | 接近 dtype 最大值 | 溢出、饱和 |
-| negative | 全负数 | sigmoid/silu 负值分支 |
-| tiny_pos | 极小正数（~1e-6） | 精度损失、scale 除零 |
-| all_ones | 全 1 | 恒等验证 |
-| near_zero | 接近零的正负混合 | 符号翻转、舍入 |
-| with_inf | 正常数据中混入 inf | inf 传播处理 |
-| with_nan | 正常数据中混入 nan | nan 传播处理 |
-
-不需要全部包含——根据算子语义选择有意义的。量化算子至少需要 normal/zero/extreme/negative。
+pytest 生成时用 `torch.uniform(low, high)` 或 `torch.full(shape, value)` 构造 tensor。
 
 ### ndim
 
