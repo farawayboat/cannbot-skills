@@ -50,7 +50,7 @@ set(host_ops_srcs
 )
 
 # =============================================================================
-# Generate ACLNN code and build libraries
+# Run autogen to set framework properties (but we use hand-written sources)
 # =============================================================================
 npu_op_code_gen(
     SRC ${host_ops_srcs}
@@ -79,30 +79,26 @@ target_include_directories(cust_optiling PRIVATE
 )
 
 # =============================================================================
-# ACLNN library (auto-generated)
+# ACLNN library (hand-written)
 # =============================================================================
-file(GLOB autogen_aclnn_src ${ASCEND_AUTOGEN_PATH}/aclnn_*.cpp)
-set_source_files_properties(${autogen_aclnn_src} PROPERTIES GENERATED TRUE)
+set(op_api_dir ${CMAKE_CURRENT_SOURCE_DIR}/../op_api)
+set(op_api_srcs
+    ${op_api_dir}/aclnn_add_example.cpp
+    ${op_api_dir}/add_example.cpp
+)
 npu_op_library(cust_opapi ACLNN
-    ${autogen_aclnn_src}
+    ${op_api_srcs}
 )
 
-# =============================================================================
-# Graph proto library
-# =============================================================================
-file(GLOB proto_src ${ASCEND_AUTOGEN_PATH}/op_proto.cc)
-set_source_files_properties(${proto_src} PROPERTIES GENERATED TRUE)
-npu_op_library(cust_op_proto GRAPH
-    ${host_ops_srcs}
-    ${proto_src}
-)
-
-target_include_directories(cust_op_proto PRIVATE
+target_include_directories(cust_opapi PRIVATE
+    ${op_api_dir}
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/include
-    $ENV{ASCEND_HOME_PATH}/aarch64-linux/asc/include/tiling
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/include/aclnn
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/asc/include
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/op_common
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/base
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/pkg_inc/aicpu
 )
 
 # =============================================================================
@@ -112,5 +108,4 @@ npu_op_package_add(${package_name}
     LIBRARY
         cust_optiling
         cust_opapi
-        cust_op_proto
 )
