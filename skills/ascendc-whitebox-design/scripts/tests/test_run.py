@@ -38,7 +38,7 @@ def _run(dims_dict, extra_args=None):
     if os.path.exists(params_path):
         with open(params_path) as f:
             params = json.load(f)
-    return result.returncode, params, result.stdout
+    return result.returncode, params, result.stdout + result.stderr
 
 
 def test_run_flat():
@@ -129,3 +129,17 @@ def test_run_validation_bad_desc_rule():
     spec = {"groups": [{"id": "g1", "params": {"a": [1]}, "desc_rules": [{"formula": "a > 0"}]}]}
     rc, _, _ = _run(spec)
     assert rc != 0  # missing 'desc' field
+
+def test_run_validation_bad_value_range():
+    """value_range params must be lists of [low, high] pairs."""
+    # String labels instead of [low, high] pairs
+    spec = {"groups": [{"id": "g1", "params": {"a": [1], "x1_value_range": ["normal", "zero"]}}]}
+    rc, _, stderr = _run(spec)
+    assert rc != 0
+    assert "must be [low, high] pair" in stderr
+
+def test_run_validation_good_value_range():
+    """Properly formatted value_range should pass validation."""
+    spec = {"groups": [{"id": "g1", "params": {"a": [1], "x1_value_range": [[0, 1], [-1, 1], ["inf", "inf"]]}}]}
+    rc, _, _ = _run(spec)
+    assert rc == 0
