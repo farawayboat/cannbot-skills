@@ -6,7 +6,7 @@ const { RIPGREP_VERSION, TARGET_TO_RIPGREP_RELEASE } = require("./targets");
 const AdmZip = require("adm-zip");
 const { ProxyAgent } = require("undici");
 
-const RIPGREP_BASE_URL = `https://github.com/BurntSushi/ripgrep/releases/download/${RIPGREP_VERSION}`;
+const RIPGREP_BASE_URL = `https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies`;
 
 /**
  * Downloads a file from a URL to a specified path
@@ -83,7 +83,7 @@ async function downloadRipgrep(target, targetDir) {
   }
 
   const platform = target.split("-")[0];
-  const downloadUrl = `${RIPGREP_BASE_URL}/${releaseFile}`;
+  const downloadUrl = `${RIPGREP_BASE_URL}/${target}/${releaseFile}`;
   const tempDir = path.join(targetDir, "temp");
 
   // Create temp directory

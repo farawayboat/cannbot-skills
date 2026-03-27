@@ -7,6 +7,17 @@ const { rimrafSync } = require("rimraf");
 
 const { execCmdSync } = require("../../../scripts/util");
 
+const continueDir = path.join(__dirname, "..", "..", "..");
+
+const SQLITE_DOWNLOAD_URLS = {
+  "darwin-arm64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/darwin-arm64/sqlite3-v5.1.7-napi-v6-darwin-arm64.tar.gz",
+  "darwin-x64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/darwin-x64/sqlite3-v5.1.7-napi-v6-darwin-x64.tar.gz",
+  "linux-arm64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/linux-arm64/sqlite3-v5.1.7-napi-v6-linux-arm64.tar.gz",
+  "linux-x64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/linux-x64/sqlite3-v5.1.7-napi-v6-linux-x64.tar.gz",
+  "win32-x64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/win32-x64/sqlite3-v5.1.7-napi-v6-win32-x64.tar.gz",
+  "win32-arm64": "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/dependencies/win32-arm64/node_sqlite3.tar.gz",
+};
+
 /**
  * download a file using fetch API
  * @param {string} url
@@ -38,28 +49,80 @@ async function downloadFile(url, outputPath) {
 }
 
 /**
- *
+ * Get download URL for specific target
+ * @param {string} target platform specific target
+ * @returns {string} download URL
+ */
+function getSqliteDownloadUrl(target) {
+  const url = SQLITE_DOWNLOAD_URLS[target];
+  if (!url) {
+    throw new Error(`Unsupported target: ${target}`);
+  }
+  return url;
+}
+
+/**
+ * Download sqlite3 binary to target directory
  * @param {string} target platform specific target
  * @param {string} targetDir the directory to download into
  */
 async function downloadSqlite(target, targetDir) {
-  const downloadUrl =
-    // node-sqlite3 doesn't have a pre-built binary for win32-arm64
-    target === "win32-arm64"
-      ? "https://continue-server-binaries.s3.us-west-1.amazonaws.com/win32-arm64/node_sqlite3.tar.gz"
-      : `https://github.com/TryGhost/node-sqlite3/releases/download/v5.1.7/sqlite3-v5.1.7-napi-v6-${
-          target
-        }.tar.gz`;
+  const downloadUrl = getSqliteDownloadUrl(target);
   await downloadFile(downloadUrl, targetDir);
 }
 
 async function installAndCopySqlite(target) {
-  // Replace the installed with pre-built
+  const sqliteDir = path.join(continueDir, "core/node_modules/sqlite3");
+  const buildPath = path.join(sqliteDir, "build");
+  const tarPath = path.join(sqliteDir, "build.tar.gz");
+
+  console.log(`[info] Checking sqlite3 binary for target: ${target}`);
+
+  // 1. Check if build directory exists and has content
+  if (fs.existsSync(buildPath) && fs.readdirSync(buildPath).length > 0) {
+    console.log("[info] Found existing sqlite3 build, skipping download");
+    return;
+  }
+
+  // 2. Clean up existing build directory if it exists but is empty
+  if (fs.existsSync(buildPath)) {
+    console.log("[info] Cleaning empty build directory");
+    rimrafSync(buildPath);
+  }
+
+  // 3. Download the binary
   console.log("[info] Downloading pre-built sqlite3 binary");
-  rimrafSync("../../core/node_modules/sqlite3/build");
-  await downloadSqlite(target, "../../core/node_modules/sqlite3/build.tar.gz");
-  execCmdSync("cd ../../core/node_modules/sqlite3 && tar -xvzf build.tar.gz");
-  fs.unlinkSync("../../core/node_modules/sqlite3/build.tar.gz");
+  
+  try {
+    await downloadSqlite(target, tarPath);
+    console.log("[info] Successfully downloaded sqlite3 binary");
+    
+    // 4. Extract the tar.gz file
+    execCmdSync(`cd "${sqliteDir}" && tar -xvzf build.tar.gz`);
+    console.log("[info] Successfully extracted sqlite3 binary");
+    
+    // 5. Clean up the tar file
+    fs.unlinkSync(tarPath);
+    
+    // 6. Verify the build directory exists and has content
+    if (!fs.existsSync(buildPath) || fs.readdirSync(buildPath).length === 0) {
+      throw new Error("Build directory is empty after extraction");
+    }
+    
+    console.log("[info] Sqlite3 binary installed successfully");
+  } catch (error) {
+    console.error("[error] Failed to download/install sqlite3 binary:", error.message);
+    
+    // Clean up partial downloads
+    if (fs.existsSync(tarPath)) {
+      fs.unlinkSync(tarPath);
+    }
+    if (fs.existsSync(buildPath) && fs.readdirSync(buildPath).length === 0) {
+      rimrafSync(buildPath);
+    }
+    
+    throw error;
+  }
 }
 
 async function installAndCopyEsbuild(target) {
