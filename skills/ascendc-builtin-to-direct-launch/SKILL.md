@@ -1,6 +1,8 @@
 ---
 name: ascendc-builtin-to-direct-launch
-description: 将华为 AscendC built-in/内置算子改造成 `<<<>>>` 直调方式的 skill。用户提到 built-in 算子、内置算子、`<<<>>>` 调用、直调改造、kernel 抽取、从原始工程中拆出并本地维护、补齐 tiling/host/kernel 适配时都应触发。即使用户没有明确说“builtin-to-direct-launch”，只要本质是在把华为内置算子从原有集成形态迁移为 `<<<>>>` 直调形态，也应使用此 skill。
+description: |
+  将 AscendC 算子改造成 `<<<>>>` 直调方式的 skill。触发场景：1) 用户明确要将 built-in/内置算子转直调形态；2) 用户要将自定义算子改造<<<>>>方式；3) 用户要抽取某个模板转换成<<<>>>方式。
+  注意：仅当用户明确表达”转直调”、”<<<>>>方式”、”kernel直调”等意图时才触发，不要仅因提到AscendC/算子开发就误触发。
 ---
 
 # AscendC built-in 算子转 `<<<>>>` 直调改造
