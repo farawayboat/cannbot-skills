@@ -10,6 +10,6 @@ Add 算子的 Kernel 直调实现示例。
 source ${ASCEND_HOME_PATH}/set_env.sh
 mkdir -p build && cd build && cmake .. && make -j
 cd .. && python3 scripts/gen_data.py
-cd build && ./add
+cd build && ./add_custom
 python3 ../scripts/verify_result.py output/output.bin output/golden.bin
 ```

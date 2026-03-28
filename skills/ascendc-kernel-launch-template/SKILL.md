@@ -11,8 +11,12 @@ description: |
 ## 使用方法
 
 1. **复制样例目录**：
+   **your_project_name**是你的算子名称
    ```bash
+   # 若算子目录<your_project_name>未创建
    cp -r references/add_kernel <your_project_name>
+   # 若算子目录<your_project_name>已存在
+   cp -r references/add_kernel/* <your_project_name>
    cd <your_project_name>
    ```
 
