@@ -19,7 +19,8 @@
     python get_gitcode_pr_diff.py --repo https://gitcode.com/cann/ops-math --pr 123 --stat
 
     # ops-nn 仓库
-    python get_gitcode_pr_diff.py --repo https://gitcode.com/cann/ops-nn --pr 456 --file-filter "*.asc" --output diff.txt
+    python get_gitcode_pr_diff.py --repo https://gitcode.com/cann/ops-nn --pr 456 \
+    --file-filter "*.asc" --output diff.txt
 
 与 ascendc-ops-reviewer 集成:
     python skills/ascendc-code-review/scripts/get_gitcode_pr_diff.py --repo <url> --pr <num>
@@ -27,6 +28,7 @@
 
 import argparse
 import fnmatch
+import logging
 import os
 import re
 import shutil
@@ -37,6 +39,12 @@ import tempfile
 # 常量定义
 ALLOWED_GITCODE_DOMAIN = "gitcode.com"
 TEMP_DIR_PREFIX = "gitcode_pr_"
+
+# 配置日志
+logging.basicConfig(
+    level=logging.INFO, format="%(levelname)s: %(message)s", stream=sys.stderr
+)
+logger = logging.getLogger(__name__)
 
 
 def parse_repo_url(url: str) -> tuple[str, str]:
@@ -103,10 +111,83 @@ def run_git_command(
         )
         return result
     except subprocess.CalledProcessError as e:
-        print(f"Git 命令失败: {' '.join(cmd)}", file=sys.stderr)
-        print(f"工作目录: {cwd or '当前目录'}", file=sys.stderr)
-        print(f"错误信息: {e.stderr}", file=sys.stderr)
+        logger.error(f"Git 命令失败: {' '.join(cmd)}")
+        logger.error(f"工作目录: {cwd or '当前目录'}")
+        logger.error(f"错误信息: {e.stderr}")
         raise
+
+
+def _extract_first_diff(diff_content: str) -> str:
+    """提取 git show -m 输出中的第一个 diff
+
+    git show -m 会为每个 parent 生成一个 diff，
+    merge commit 有两个 parent，我们只需要第一个。
+
+    Args:
+        diff_content: git show -m 的完整输出
+
+    Returns:
+        str: 第一个 diff 的内容
+    """
+    if not diff_content:
+        return diff_content
+
+    lines = diff_content.splitlines(keepends=True)
+    first_diff_lines: list[str] = []
+
+    for line in lines:
+        if line.startswith("commit ") and first_diff_lines:
+            break
+        first_diff_lines.append(line)
+
+    if len(first_diff_lines) < len(lines):
+        return "".join(first_diff_lines)
+
+    return diff_content
+
+
+def _apply_file_filter(diff_content: str, file_filter: str) -> str:
+    """应用文件路径过滤到 diff 内容
+
+    Args:
+        diff_content: diff 内容
+        file_filter: 文件路径过滤模式（通配符）
+
+    Returns:
+        str: 过滤后的 diff 内容
+    """
+    filtered_lines: list[str] = []
+    current_file: str | None = None
+    include_file = False
+
+    for line in diff_content.splitlines(keepends=True):
+        if line.startswith("diff --git"):
+            match = re.search(r"diff --git a/(.*?) b/(.*)", line)
+            if match:
+                current_file = match.group(2)
+                include_file = bool(
+                    current_file and fnmatch.fnmatch(current_file, file_filter)
+                )
+            else:
+                current_file = None
+                include_file = False
+
+        if include_file:
+            filtered_lines.append(line)
+
+    return "".join(filtered_lines)
+
+
+def _cleanup_temp_dir(temp_dir: str) -> None:
+    """清理临时目录
+
+    Args:
+        temp_dir: 临时目录路径
+    """
+    try:
+        shutil.rmtree(temp_dir)
+    except OSError as e:
+        logger.warning(f"清理临时目录失败: {e}")
 
 
 def get_pr_diff_git(
@@ -141,7 +222,7 @@ def get_pr_diff_git(
     repo_dir = os.path.join(temp_dir, "repo")
 
     try:
-        print("正在克隆仓库...", file=sys.stderr)
+        logger.info("正在克隆仓库...")
         run_git_command(
             [
                 "git",
@@ -153,7 +234,7 @@ def get_pr_diff_git(
         )
 
         # 获取 PR merge 引用（虚拟合并提交）
-        print(f"正在获取 PR #{pr_number} merge 引用...", file=sys.stderr)
+        logger.info(f"正在获取 PR #{pr_number} merge 引用...")
         merge_ref = f"mr_{pr_number}_merge"
         run_git_command(
             [
@@ -167,7 +248,7 @@ def get_pr_diff_git(
 
         # 使用 git show 获取 PR diff（显示 merge 提交的变更）
         # 这会自动显示 PR 分支相对于 target 分支的实际变更
-        print("正在生成 diff...", file=sys.stderr)
+        logger.info("正在生成 diff...")
 
         if stat_only:
             result = run_git_command(
@@ -182,62 +263,23 @@ def get_pr_diff_git(
 
         diff_content = result.stdout
 
-        # git show -m 会为每个 parent 生成一个 diff
-        # merge commit 有两个 parent：base 和 PR branch
-        # 第一个 diff 是 merge^ (base) → merge，这是 PR 的实际变更
-        # 第二个 diff 是 merge^2 (PR branch) → merge，这不是我们需要的
-        # 我们只需要第一个 diff 部分
-        if diff_content:
-            # 按空行分割，第一个块是第一个 commit 的完整信息
-            # 找到第二个 "commit " 开头的行，截断之前的内容
-            lines = diff_content.splitlines(keepends=True)
-            first_diff_lines: list[str] = []
+        diff_content = _extract_first_diff(diff_content)
 
-            for line in lines:
-                # 如果遇到第二个 commit 开头，停止
-                if line.startswith("commit ") and first_diff_lines:
-                    break
-                first_diff_lines.append(line)
-
-            if len(first_diff_lines) < len(lines):
-                diff_content = "".join(first_diff_lines)
-
-        # 应用文件过滤
         if file_filter and diff_content and not stat_only:
-            filtered_lines: list[str] = []
-            current_file: str | None = None
-            include_file = False
-
-            for line in diff_content.splitlines(keepends=True):
-                if line.startswith("diff --git"):
-                    # 新文件开始
-                    match = re.search(r"diff --git a/(.*?) b/(.*)", line)
-                    if match:
-                        current_file = match.group(2)
-                        include_file = bool(
-                            current_file and fnmatch.fnmatch(current_file, file_filter)
-                        )
-                    else:
-                        current_file = None
-                        include_file = False
-
-                if include_file:
-                    filtered_lines.append(line)
-
-            diff_content = "".join(filtered_lines)
+            diff_content = _apply_file_filter(diff_content, file_filter)
 
         return diff_content
 
     finally:
-        # 清理临时目录
-        try:
-            shutil.rmtree(temp_dir)
-        except OSError as e:
-            print(f"警告: 清理临时目录失败: {e}", file=sys.stderr)
+        _cleanup_temp_dir(temp_dir)
 
 
-def main() -> None:
-    """主函数 - 解析命令行参数并获取 PR diff"""
+def create_argument_parser() -> argparse.ArgumentParser:
+    """创建命令行参数解析器
+
+    Returns:
+        argparse.ArgumentParser: 配置好的参数解析器
+    """
     parser = argparse.ArgumentParser(
         description="获取 GitCode PR 的 diff 内容（无需 token）",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -257,7 +299,6 @@ def main() -> None:
   %(prog)s --repo https://gitcode.com/cann/ops-cv --pr 789 --stat --verbose
         """,
     )
-
     parser.add_argument(
         "--repo", required=True, help="仓库链接，如 https://gitcode.com/owner/repo"
     )
@@ -268,22 +309,66 @@ def main() -> None:
     )
     parser.add_argument("--stat", action="store_true", help="仅显示变更统计信息")
     parser.add_argument("--verbose", action="store_true", help="显示详细信息")
+    return parser
 
+
+def validate_and_get_repo_url(repo_url_str: str) -> tuple[str, str, str]:
+    """验证并构建仓库 URL
+
+    Args:
+        repo_url_str: 用户提供的仓库链接字符串
+
+    Returns:
+        tuple[str, str, str]: (owner, repo, 完整的 .git URL)
+
+    Raises:
+        ValueError: 当 URL 格式不正确时抛出
+    """
+    owner, repo = parse_repo_url(repo_url_str)
+    repo_url = f"https://{ALLOWED_GITCODE_DOMAIN}/{owner}/{repo}.git"
+    return owner, repo, repo_url
+
+
+def setup_logging(verbose: bool, owner: str, repo: str, pr_number: int) -> None:
+    """设置日志级别
+
+    Args:
+        verbose: 是否显示详细日志
+        owner: 仓库 owner
+        repo: 仓库名称
+        pr_number: PR 编号
+    """
+    if verbose:
+        logging.getLogger().setLevel(logging.DEBUG)
+        logger.debug(f"仓库: {owner}/{repo}")
+        logger.debug(f"PR: #{pr_number}")
+
+
+def write_output(diff_content: str, output_path: str | None, verbose: bool) -> None:
+    """输出 diff 结果
+
+    Args:
+        diff_content: diff 内容
+        output_path: 输出文件路径（None 表示输出到 stdout）
+        verbose: 是否显示详细日志
+    """
+    if output_path:
+        with open(output_path, "w", encoding="utf-8") as f:
+            f.write(diff_content)
+        if verbose:
+            logger.debug(f"已写入: {output_path}")
+    else:
+        print(diff_content)
+
+
+def main() -> None:
+    """主函数 - 解析命令行参数并获取 PR diff"""
+    parser = create_argument_parser()
     args = parser.parse_args()
 
-    # 解析仓库信息
-    try:
-        owner, repo = parse_repo_url(args.repo)
-        repo_url = f"https://{ALLOWED_GITCODE_DOMAIN}/{owner}/{repo}.git"
-    except ValueError as e:
-        print(f"错误: {e}", file=sys.stderr)
-        sys.exit(1)
+    owner, repo, repo_url = validate_and_get_repo_url(args.repo)
+    setup_logging(args.verbose, owner, repo, args.pr)
 
-    if args.verbose:
-        print(f"仓库: {owner}/{repo}", file=sys.stderr)
-        print(f"PR: #{args.pr}", file=sys.stderr)
-
-    # 获取 PR diff
     try:
         diff_content = get_pr_diff_git(
             repo_url=repo_url,
@@ -291,22 +376,13 @@ def main() -> None:
             file_filter=args.file_filter,
             stat_only=args.stat,
         )
-
         if not diff_content:
-            print("未找到变更或 diff 为空", file=sys.stderr)
+            logger.info("未找到变更或 diff 为空")
             sys.exit(0)
 
-        # 输出结果
-        if args.output:
-            with open(args.output, "w", encoding="utf-8") as f:
-                f.write(diff_content)
-            if args.verbose:
-                print(f"已写入: {args.output}", file=sys.stderr)
-        else:
-            print(diff_content)
-
+        write_output(diff_content, args.output, args.verbose)
     except Exception as e:
-        print(f"获取 diff 失败: {e}", file=sys.stderr)
+        logger.error(f"获取 diff 失败: {e}")
         sys.exit(1)
 
 
