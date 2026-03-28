@@ -55,6 +55,12 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
     return days.find((day) => day.day === today);
   };
 
+  // 从localStorage读取quota
+  const getQuota = (): number => {
+    const quotaStr = localStorage.getItem("daily_quota");
+    return quotaStr ? parseInt(quotaStr, 10) : DEFAULT_QUOTA;
+  };
+
   useEffect(() => {
     ideMessenger.request("stats/getTokensPerDay", undefined).then((result) => {
       result.status === "success" && setDays(result.content);
@@ -84,7 +90,7 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">
-                {(config?.quota || DEFAULT_QUOTA).toLocaleString()}
+                {getQuota().toLocaleString()}
               </div>
               <div className="text-sm text-gray-500">{t('stats.dailyQuota')}</div>
             </div>
@@ -102,7 +108,7 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
                 {(() => {
                   const todayData = getTodayData();
                   const usedTokens = todayData ? todayData.generatedTokens + todayData.promptTokens : 0;
-                  return ((config?.quota || DEFAULT_QUOTA) - usedTokens).toLocaleString();
+                  return (getQuota() - usedTokens).toLocaleString();
                 })()}
               </div>
               <div className="text-sm text-gray-500">{t('stats.remainingTokens')}</div>

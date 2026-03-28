@@ -3,6 +3,8 @@ import {
 } from "@heroicons/react/24/outline";
 import { Editor, JSONContent } from "@tiptap/react";
 import { ChatHistoryItem, InputModifiers } from "core";
+import { DEFAULT_QUOTA } from "core/config/default";
+import { getCachedObsConfig, getServerConfigJson } from "core/config/getServerConfigJson";
 import { renderChatMessage } from "core/util/messageContent";
 import {
   useCallback,
@@ -153,6 +155,23 @@ export function Chat() {
     dispatch(loadSkills());
   }, [dispatch]);
 
+  // 加载OBS配置并保存quota到localStorage
+  useEffect(() => {
+    const loadQuota = async () => {
+      try {
+        await getServerConfigJson();
+        const cached = getCachedObsConfig();
+        if (cached?.quota) {
+          localStorage.setItem("daily_quota", String(cached.quota));
+          console.log("[Chat] quota已保存到localStorage:", cached.quota);
+        }
+      } catch (error) {
+        console.error("[Chat] 加载quota失败:", error);
+      }
+    };
+    loadQuota();
+  }, []);
+
   useEffect(() => {
     // Cmd + Backspace to delete current step
     const listener = (e: KeyboardEvent) => {
@@ -178,13 +197,49 @@ export function Chat() {
   );
 
   const sendInput = useCallback(
-    (
+    async (
       editorState: JSONContent,
       modifiers: InputModifiers,
       index?: number,
       editorToClearOnSend?: Editor,
     ) => {
       const stateSnapshot = reduxStore.getState();
+
+      // 从localStorage读取quota
+      const quotaStr = localStorage.getItem("daily_quota");
+      const quota = quotaStr ? parseInt(quotaStr, 10) : DEFAULT_QUOTA;
+
+      if (quota > 0) {
+        try {
+          const result = await ideMessenger.request("stats/getTokensPerDay", undefined);
+          if (result.status === "success" && Array.isArray(result.content)) {
+            const today = new Date().toISOString().split('T')[0];
+            const todayData = result.content.find((day: any) => day.day === today);
+            const usedTokens = todayData
+              ? todayData.generatedTokens + todayData.promptTokens
+              : 0;
+
+            if (usedTokens >= quota) {
+              dispatch(setDialogMessage(
+                <div className="p-4 text-center">
+                  <p className="text-lg font-semibold mb-2">今日配额不足</p>
+                  <p className="text-sm text-gray-400">
+                    已使用 {usedTokens.toLocaleString()} / {quota.toLocaleString()} tokens
+                  </p>
+                  <p className="text-sm text-gray-400 mt-1">
+                    请明天再继续使用
+                  </p>
+                </div>
+              ));
+              dispatch(setShowDialog(true));
+              return;
+            }
+          }
+        } catch (e) {
+          console.error("配额检查失败:", e);
+        }
+      }
+
       const latestPendingToolCalls = selectPendingToolCalls(stateSnapshot);
       const latestPendingApplyStates = selectDoneApplyStates(stateSnapshot);
       const isCurrentlyInEdit = stateSnapshot.session.isInEdit;
