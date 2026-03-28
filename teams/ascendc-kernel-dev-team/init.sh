@@ -186,7 +186,7 @@ fi
 
 echo ""
 echo "Cleaning asc-devkit markdown files..."
-python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup
+python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet
 
 echo ""
 echo "Installation complete!"

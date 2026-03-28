@@ -285,7 +285,7 @@ def remove_other_html_tags(content: str) -> str:
     return content
 
 
-def clean_markdown_file(filepath: str, backup: bool = True) -> bool:
+def clean_markdown_file(filepath: str, backup: bool = True, quiet: bool = False) -> bool:
     """
     清理单个 Markdown 文件
 
@@ -330,7 +330,8 @@ def clean_markdown_file(filepath: str, backup: bool = True) -> bool:
 
         # 检查是否有变化
         if content == original_content:
-            print(f"  [跳过] {filepath} (无需清理)")
+            if not quiet:
+                print(f"  [跳过] {filepath} (无需清理)")
             return True
 
         # 创建备份
@@ -342,7 +343,8 @@ def clean_markdown_file(filepath: str, backup: bool = True) -> bool:
         with open(filepath, 'w', encoding='utf-8') as f:
             f.write(content)
 
-        print(f"  [完成] {filepath}")
+        if not quiet:
+            print(f"  [完成] {filepath}")
         return True
 
     except Exception as e:
@@ -350,7 +352,7 @@ def clean_markdown_file(filepath: str, backup: bool = True) -> bool:
         return False
 
 
-def clean_markdown_directory(dirpath: str, backup: bool = True, recursive: bool = True) -> tuple:
+def clean_markdown_directory(dirpath: str, backup: bool = True, recursive: bool = True, quiet: bool = False) -> tuple:
     """
     清理目录下的所有 Markdown 文件
 
@@ -375,14 +377,15 @@ def clean_markdown_directory(dirpath: str, backup: bool = True, recursive: bool 
     from glob import glob
     files = glob(pattern, recursive=recursive)
 
-    print(f"\n找到 {len(files)} 个 Markdown 文件")
+    if not quiet:
+        print(f"\n找到 {len(files)} 个 Markdown 文件")
 
     for filepath in sorted(files):
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 original = f.read()
 
-            result = clean_markdown_file(filepath, backup=backup)
+            result = clean_markdown_file(filepath, backup=backup, quiet=quiet)
 
             with open(filepath, 'r', encoding='utf-8') as f:
                 cleaned = f.read()
@@ -428,19 +431,24 @@ def main():
                         help='不创建备份文件（默认创建 .bak 备份）')
     parser.add_argument('--no-recursive', action='store_true',
                         help='不递归处理子目录（默认递归）')
+    parser.add_argument('--quiet', '-q', action='store_true',
+                        help='静默模式，只输出最终统计')
 
     args = parser.parse_args()
 
     backup = not args.no_backup
+    quiet = args.quiet
 
-    print("=" * 60)
-    print("Markdown 文件清理工具")
-    print("=" * 60)
+    if not quiet:
+        print("=" * 60)
+        print("Markdown 文件清理工具")
+        print("=" * 60)
 
     if args.file:
         # 清理单个文件
-        print(f"\n处理文件: {args.file}")
-        success = clean_markdown_file(args.file, backup=backup)
+        if not quiet:
+            print(f"\n处理文件: {args.file}")
+        success = clean_markdown_file(args.file, backup=backup, quiet=quiet)
         if success:
             print("\n清理完成!")
         else:
@@ -448,22 +456,22 @@ def main():
             return 1
     else:
         # 清理目录
-        print(f"\n处理目录: {args.dir}")
-        print(f"递归: {'是' if not args.no_recursive else '否'}")
-        print(f"备份: {'是' if backup else '否'}")
-        print("-" * 60)
+        if not quiet:
+            print(f"\n处理目录: {args.dir}")
+            print(f"递归: {'是' if not args.no_recursive else '否'}")
+            print(f"备份: {'是' if backup else '否'}")
+            print("-" * 60)
 
         success, fail, skip = clean_markdown_directory(
             args.dir,
             backup=backup,
-            recursive=not args.no_recursive
+            recursive=not args.no_recursive,
+            quiet=quiet
         )
 
-        print("-" * 60)
-        print(f"\n处理完成!")
-        print(f"  成功: {success}")
-        print(f"  失败: {fail}")
-        print(f"  跳过: {skip}")
+        if not quiet:
+            print("-" * 60)
+        print(f"\n处理完成! 成功: {success}, 失败: {fail}, 跳过: {skip}")
 
     return 0
 
