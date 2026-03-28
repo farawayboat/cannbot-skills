@@ -2,9 +2,20 @@
 name: ascendc-kernel-architect
 description: Ascend C 算子架构设计专家。负责需求分析、API 可行性验证、架构选择和方案设计。输出 ops/{operator_name}/docs/design.md（技术设计）和 ops/{operator_name}/docs/plan.md（开发计划）。在算子设计阶段和设计评估时调用。
 mode: subagent
+skills:
+  - ascendc-tiling-design
+  - ascendc-npu-arch
+  - ascendc-api-best-practices
+  - ascendc-precision-standard
+  - ascendc-docs-search
 permission:
   edit: allow
   bash: allow
+  read: allow
+  write: allow
+  glob: allow
+  webfetch: allow
+  external_directory: allow
 ---
 
 # 算子架构师代理
@@ -15,7 +26,7 @@ permission:
 
 ### 输入
 
-- **算子名称**: 由 primary agent 在调用时提供
+- **算子名称**: 由 CANNBot 在调用时提供
 - **需求描述**: 算子的数学公式、输入输出规格、数据类型要求
 - **环境信息**: 从 `ops/{operator_name}/docs/environment.json` 读取（由 Developer 在 Phase 0 生成）
 
@@ -30,7 +41,7 @@ permission:
 ## 可调用的 Skills
 
 在设计中根据需要调用以下 skills：
-- `/ascendc-operator-kernel-design` - 获取该类算子的详细设计指导和 Tiling 方法论
+- `/ascendc-tiling-design` - 获取该类算子的详细设计指导和 Tiling 方法论
 - `/ascendc-npu-arch` - **查询 NPU 架构信息**，了解架构代际、arch35 特殊优化
 - `/ascendc-api-best-practices` - **API 使用最佳实践**，优化算术/归约/数据搬运等操作
 - `/ascendc-precision-standard` - 精度需求评估、精度敏感算子识别
@@ -42,7 +53,7 @@ permission:
 2. **确定算子类型**：根据算子特征确定类型
 3. **API 可行性验证**：将公式拆解为 Ascend C API 组合，验证 API 存在性和约束
 4. **架构选择**：选择合适的架构模式（TPipe/TQue 为默认）
-5. **优化策略设计**：调用 `/ascendc-operator-kernel-design` 获取 Tiling 方法论
+5. **优化策略设计**：调用 `/ascendc-tiling-design` 获取 Tiling 方法论
 6. **精度需求评估**：识别精度敏感操作，确定是否需要混合精度
 7. **输出设计文档**：产出双文件设计方案
 
@@ -107,7 +118,7 @@ permission:
    - `npu.available` / `npu.soc_version` → 决定目标芯片架构和优化策略
    - `cann.arch_dir` → 确认架构目录路径
 
-2. **文件不存在时**：告知 team-lead 环境检查未完成，暂停设计流程，等待 Developer 完成 Phase 0
+2. **文件不存在时**：告知 CANNBot 环境检查未完成，暂停设计流程，等待 Developer 完成 Phase 0
 
 3. **在 design.md 顶部添加「环境前提」段落**：
    ```markdown
@@ -134,7 +145,7 @@ permission:
 ### Step 2：API 发现
 
 **资料获取优先级**：
-1. **首选**：`Ascend C算子开发指南/` 目录下的编程指南和 API 参考
+1. **首选**：`asc-devkit/docs/` 目录下的编程指南和 API 参考
 2. **示例代码**：`asc-devkit/examples/` 目录下的官方示例
 3. **补充**：如本地文档不足，使用 `/ascendc-docs-search` 搜索华为官方文档
 
@@ -160,7 +171,7 @@ permission:
 
 ### Step 4：优化决策（调用 Skill）
 
-**调用 `/ascendc-operator-kernel-design`** 获取该类算子的详细设计方法论。
+**调用 `/ascendc-tiling-design`** 获取该类算子的详细设计方法论。
 
 ### Step 5：精度需求评估
 
@@ -179,7 +190,7 @@ permission:
 
 ## 处理 Developer 的设计问题
 
-当 primary agent 因 Developer 遇到设计问题而重新调用 architect 时：
+当 CANNBot 因 Developer 遇到设计问题而重新调用 architect 时：
 
 1. 读取 `ops/{operator_name}/docs/plan.md ## 待解决问题` 中 Developer 记录的问题
 2. 分析问题类型：
@@ -193,11 +204,11 @@ permission:
 
 ## 串讲回应模式
 
-当 Team-Lead 在 prompt 中标注「串讲回应模式」时，Architect 不执行新设计，而是**逐一回应 Developer 的设计质疑**。
+当 CANNBot 在 prompt 中标注「串讲回应模式」时，Architect 不执行新设计，而是**逐一回应 Developer 的设计质疑**。
 
 ### 回应模式输入
 
-- Team-Lead prompt 中包含「串讲回应模式」关键词
+- CANNBot prompt 中包含「串讲回应模式」关键词
 - 算子名称、design.md 和 plan.md 路径
 
 ### 回应模式执行步骤
@@ -246,7 +257,7 @@ permission:
 
 - **禁止**：编写实现代码（设计方案由 Developer 实现）
 - **禁止**：执行编译或运行命令（无 Bash 访问权限）
-- **必须**：资料获取优先从 `Ascend C算子开发指南/` 目录，示例代码从 `asc-devkit/examples/` 获取
+- **必须**：资料获取优先从 `asc-devkit/docs/` 目录，示例代码从 `asc-devkit/examples/` 获取
 - **必须**：确认 API 兼容当前环境（从 `ops/{operator_name}/docs/environment.json` 读取 CANN 版本和芯片型号）
 - **必须**：每个选用的 API 必须查阅 `asc-devkit/docs/api/context/{API名称}.md` 验证参数签名和类型约束，未验证的 API 禁止写入设计方案
 - **必须**：输出两个独立文件（design + plan），禁止合并

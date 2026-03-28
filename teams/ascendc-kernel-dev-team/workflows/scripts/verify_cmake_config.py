@@ -59,7 +59,7 @@ def verify_cmake(cmake_file):
     
     # 检查7：必须设置 --npu-arch
     if '--npu-arch' not in content:
-        errors.append("❌ 必须设置 --npu-arch 参数（如 --npu-arch=dav-3101）")
+        errors.append("❌ 必须设置 --npu-arch 参数（如 --npu-arch=dav-2201）")
     
     # 检查8：必须使用 add_executable
     if 'add_executable' not in content:
@@ -109,13 +109,13 @@ def main():
         print("=" * 70)
         print()
         print("📖 请查阅 CMake 配置指南：")
-        print("   .opencode/skills/ascendc-kernel-develop-workflow/references/cmake-config.md")
+        print("   workflows/templates/CMakeLists-template.md")
         print()
         print("💡 常见问题：")
         print("   1. 缺少 ASC 语言：project(... LANGUAGES ASC CXX)")
         print("   2. 使用了错误函数：使用 add_executable 而非 asc_add_ops_executable")
         print("   3. 缺少库链接：target_link_libraries(... PRIVATE tiling_api register platform m dl)")
-        print("   4. 缺少 NPU 架构：target_compile_options(... PRIVATE $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-3101>)")
+        print("   4. 缺少 NPU 架构：target_compile_options(... PRIVATE $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>)")
         sys.exit(1)
     else:
         print("=" * 70)

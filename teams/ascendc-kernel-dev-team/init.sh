@@ -181,8 +181,12 @@ if [ -d "$ASC_DEVKIT_DIR" ]; then
     cd "$SCRIPT_DIR"
 else
     git clone https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR"
-    echo "  Cloned asc-devkit to $ASC_DEVKIT_DIR"   
+    echo "  Cloned asc-devkit to $ASC_DEVKIT_DIR"
 fi
+
+echo ""
+echo "Cleaning asc-devkit markdown files..."
+python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet
 
 echo ""
 echo "Installation complete!"
