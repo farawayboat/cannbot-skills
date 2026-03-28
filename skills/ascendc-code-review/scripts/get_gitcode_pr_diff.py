@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+#
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This file is a part of the CANN Open Software.
+# Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+#
 """获取 GitCode PR Diff（无 token）
 
 用法:
@@ -111,9 +120,9 @@ def run_git_command(
         )
         return result
     except subprocess.CalledProcessError as e:
-        logger.error(f"Git 命令失败: {' '.join(cmd)}")
-        logger.error(f"工作目录: {cwd or '当前目录'}")
-        logger.error(f"错误信息: {e.stderr}")
+        logger.error("Git 命令失败: %s", " ".join(cmd))
+        logger.error("工作目录: %s", cwd or "当前目录")
+        logger.error("错误信息: %s", e.stderr)
         raise
 
 
@@ -187,7 +196,7 @@ def _cleanup_temp_dir(temp_dir: str) -> None:
     try:
         shutil.rmtree(temp_dir)
     except OSError as e:
-        logger.warning(f"清理临时目录失败: {e}")
+        logger.warning("清理临时目录失败: %s", e)
 
 
 def get_pr_diff_git(
@@ -234,7 +243,7 @@ def get_pr_diff_git(
         )
 
         # 获取 PR merge 引用（虚拟合并提交）
-        logger.info(f"正在获取 PR #{pr_number} merge 引用...")
+        logger.info("正在获取 PR #%d merge 引用...", pr_number)
         merge_ref = f"mr_{pr_number}_merge"
         run_git_command(
             [
@@ -340,8 +349,8 @@ def setup_logging(verbose: bool, owner: str, repo: str, pr_number: int) -> None:
     """
     if verbose:
         logging.getLogger().setLevel(logging.DEBUG)
-        logger.debug(f"仓库: {owner}/{repo}")
-        logger.debug(f"PR: #{pr_number}")
+        logger.debug("仓库: %s/%s", owner, repo)
+        logger.debug("PR: #%d", pr_number)
 
 
 def write_output(diff_content: str, output_path: str | None, verbose: bool) -> None:
@@ -356,7 +365,7 @@ def write_output(diff_content: str, output_path: str | None, verbose: bool) -> N
         with open(output_path, "w", encoding="utf-8") as f:
             f.write(diff_content)
         if verbose:
-            logger.debug(f"已写入: {output_path}")
+            logger.debug("已写入: %s", output_path)
     else:
         print(diff_content)
 
@@ -382,7 +391,7 @@ def main() -> None:
 
         write_output(diff_content, args.output, args.verbose)
     except Exception as e:
-        logger.error(f"获取 diff 失败: {e}")
+        logger.error("获取 diff 失败: %s", e)
         sys.exit(1)
 
 
