@@ -27,11 +27,17 @@ echo ""
 # 检查目录是否已存在
 if [ -d "$PROJECT_ROOT" ]; then
     echo "⚠️  警告：项目目录已存在"
-    read -p "是否继续？（y/n）" -n 1 -r
-    echo
-    if [[ ! $REPLY =~ ^[Yy]$ ]]; then
-        echo "已取消"
-        exit 0
+    if [ -t 0 ]; then
+        # 交互模式：询问用户
+        read -p "是否继续？（y/n）" -n 1 -r
+        echo
+        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+            echo "已取消"
+            exit 0
+        fi
+    else
+        # 非交互模式（Agent 调用）：自动继续
+        echo "  非交互模式，自动继续..."
     fi
 fi
 
@@ -97,7 +103,7 @@ echo "✅ 项目初始化完成！"
 echo ""
 echo "下一步操作："
 echo "  1. 运行环境验证："
-echo "     bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh ${OPERATOR_NAME}"
+echo "     bash workflows/scripts/verify_environment.sh ${OPERATOR_NAME}"
 echo ""
 echo "  2. 开始设计阶段（Phase 1）"
 echo ""

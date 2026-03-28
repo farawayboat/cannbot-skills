@@ -60,7 +60,7 @@ opencode --version
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
-cd skills/teams/kernel-develop-agents
+cd skills/teams/ascendc-kernel-dev-team
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project
@@ -75,10 +75,10 @@ bash init.sh project
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
-cd skills/teams/kernel-develop-agents
+cd skills/teams/ascendc-kernel-dev-team
 
 # 3. 执行初始化脚本（用户级）
-bash init.sh user
+bash init.sh global
 ```
 
 ### 安装内容
@@ -98,16 +98,20 @@ init.sh 脚本会完成以下操作：
 
 **项目级安装**：
 ```
-skills/teams/kernel-develop-agents/
+skills/teams/ascendc-kernel-dev-team/
 ├── .opencode/
 │   ├── skills/           # 技能模块
-│   │   ├── ascendc-kernel-develop-workflow/
 │   │   ├── ascendc-docs-search/
 │   │   ├── ascendc-api-best-practices/
 │   │   └── ...
 │   ├── agents/           # 子代理
 │   ├── AGENTS.md         # Agent 配置
 │   └── opencode.json     # opencode 配置
+├── workflows/            # 工作流文档和工具
+│   ├── scripts/          # 环境检查、CMake 验证脚本
+│   ├── templates/        # 设计文档、CMake 模板
+│   ├── task-prompts.md   # Subagent 调用参数
+│   └── development-guide.md  # 开发指南
 ├── init.sh               # 初始化脚本
 └── quickstart.md         # 本文档
 ```
@@ -165,7 +169,6 @@ ops/add_custom/
 
 | Skill | 用途 | 触发时机 |
 |-------|------|---------|
-| `ascendc-kernel-develop-workflow` | 完整开发工作流程 | **强制：所有算子开发任务** |
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-api-best-practices` | API 使用最佳实践 | 调用任何 AscendC API 前 |
 | `ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |

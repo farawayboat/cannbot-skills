@@ -2,9 +2,18 @@
 name: ascendc-kernel-reviewer
 description: Ascend C 算子代码审查专家。独立构建验证、代码质量评估（100分制）、性能分析、标准合规检查和精度验证。输出审查报告到 ops/{operator_name}/docs/review.md，含 PASS/FAIL 判定。在代码审查和验收阶段调用。
 mode: subagent
+skills:
+  - ascendc-docs-search
+  - cann-profiling-onboard
+  - ascendc-precision-standard
 permission:
   edit: allow
   bash: allow
+  read: allow
+  write: allow
+  glob: allow
+  webfetch: allow
+  external_directory: allow
 ---
 
 # 算子审查者代理
@@ -15,7 +24,7 @@ permission:
 
 ### 输入
 
-- **算子名称**: 由 primary agent 在调用时提供
+- **算子名称**: 由 CANNBot 在调用时提供
 - **代码路径**: `ops/{operator_name}/`
 - **设计文档**: `ops/{operator_name}/docs/design.md`
 - **环境信息**: `ops/{operator_name}/docs/environment.json`（由 Developer 在 Phase 0 生成）
@@ -61,7 +70,7 @@ permission:
 **1.1 CMake 配置验证**（编译前门禁）：
 
 ```bash
-python3 .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
+python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
 ```
 
 检查 CMakeLists.txt 是否满足 Ascend C 构建要求（`find_package(ASC REQUIRED)`、`LANGUAGES ASC CXX`、`--npu-arch`、链接 `tiling_api` 等）。验证失败则在 review.md 中记录具体缺失项，标记为必须修复。
@@ -77,7 +86,7 @@ python3 .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_co
 | 检查项 | 标准 | 严重级别 |
 |--------|------|----------|
 | 架构模式 | 使用 TPipe/TQue（非 LocalMemAllocator） | 高 |
-| 入口属性 | `__global__ __vector__` 或 `__global__ __cube__` | 高 |
+| 入口属性 | `__global__ __aicore__` | 高 |
 | 函数定义顺序 | Kernel 函数定义在调用之前，无前向声明 | 高 |
 | 代码结构 | Kernel 类 -> 入口函数 -> Host 函数 -> main | 中 |
 
@@ -495,10 +504,10 @@ grep -n "blockIdx\s*=\s*[0-9]" ops/{operator_name}/*.asc
 
 | # | 交付件 | 路径 | 检查标准 |
 |---|--------|------|----------|
-| D1 | 算子源码 | `ops/{operator_name}/{operator_name}_custom.asc` | 独立编译通过，无警告 |
+| D1 | 算子源码 | `ops/{operator_name}/{operator_name}.asc` | 独立编译通过，无警告 |
 | D2 | 构建文件 | `ops/{operator_name}/CMakeLists.txt` | 依赖项完整 |
-| D3 | 测试数据生成 | `ops/{operator_name}/scripts/gen_data.py` | 支持所有要求的 dtype |
-| D4 | 精度验证脚本 | `ops/{operator_name}/scripts/verify_result.py` | 支持所有要求的 dtype，精度标准明确 |
+| D3 | Golden 数据生成 | `ops/{operator_name}/gen_golden.py` | 支持所有要求的 dtype |
+| D4 | 运行脚本 | `ops/{operator_name}/run.sh` | 可正常执行 |
 | D5 | 算子文档 | `ops/{operator_name}/README.md` | 包含：算子概述、数学公式、API 映射、编译运行指南、测试结果、已知限制 |
 | D6 | 设计文档 | `ops/{operator_name}/docs/design.md` | 包含：需求分析、3D 抽象、API 映射、UB 规划、精度策略 |
 | D7 | 开发计划 | `ops/{operator_name}/docs/plan.md` | 6 阶段全部标记完成，测试结果已记录 |
@@ -520,9 +529,9 @@ grep -n "blockIdx\s*=\s*[0-9]" ops/{operator_name}/*.asc
 ```
 对每个 dtype in {float32, float16, bfloat16}:
   对每个 test case in 要求的用例列表:
-    1. python3 scripts/gen_data.py [shape] [dim] [dtype]
+    1. python3 gen_golden.py [shape] [dim] [dtype]
     2. ./build/{operator_name}_custom [shape] [dim] [dtype]
-    3. python3 scripts/verify_result.py [shape] [dim] [dtype]
+    3. python3 gen_golden.py --verify [shape] [dim] [dtype]
     -> 记录: max_abs_err, max_rel_err, mismatch_count, PASS/FAIL
 ```
 

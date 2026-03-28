@@ -4,10 +4,6 @@
 > - `{operator_name}` → 实际算子名称（如 `softmax0309`）
 > - `{分支名}` → 实际分支名称（如 `ar_fullload`）
 > 
-> **输出路径**：`ops/{operator_name}/docs/design.md`（{operator_name}需替换为实际名称）
-> **正确示例**：`ops/softmax0309/docs/design.md`
->
-> **改进说明**：将原来的"设计文档"和"计划文档"合并为一个文档，避免分裂和重复。一个文档包含设计方案和实施计划。
 
 ---
 
@@ -79,7 +75,7 @@ y = f(x)
 
 **每个 API 调用前，必须填写验证表**。
 
-**详细方法论**：[API 语义验证方法论](../references/api-semantic-verification.md)
+**详细方法论**：参见 `workflows/development-guide.md` 第 3 节「API 语义验证方法论」
 
 **验证表格**（所有 API 必须填写）：
 
@@ -169,12 +165,12 @@ y = f(x)
  
 #### 1.6.1 数据布局与 API 匹配验证表
  
-| 模板 | 数据布局 | Reduce 鎟 | 输出类型 | ✅ 正确 API | ❌ 错误 API | 对齐要求 |
+| 模板 | 数据布局 | Reduce 维 | 输出类型 | ✅ 正确 API | ❌ 错误 API | 对齐要求 |
 |------|---------|-----------|----------|------------|-------------|-------------|
 | **AR** | (A1, R) | R 维（连续） | 标量(1 个值) | `ReduceMax(dst, src, tmp, count)` | Pattern API (过度设计) | 无 |
 | **ARA** | (A1, R, A0) | R 维(stride=A0) | 向量(A0 个值) | `ReduceMax<T, Pattern::RA>(dst, src, tmp, srcShape, true)` | `ReduceMax(dst, src, tmp, count)` | `srcShape[1]` 必须 32 字节对齐 |
  
-#### 1.6.2 娡板识别与 API 选择决策树
+#### 1.6.2 模板识别与 API 选择决策树
  
 ```
 Reduce 操作?
@@ -199,7 +195,7 @@ Reduce 操作?
               必须参考此决策树！
 ```
  
-#### 1.6.3 锸️ 强制验证步骤（适用于所有 Reduce API 调用)
+#### 1.6.3 强制验证步骤（适用于所有 Reduce API 调用)
  
 **必须执行以下验证**:
 1. [ ] **确认数据布局**
@@ -233,7 +229,7 @@ Reduce 操作?
 **⚠️ 违反此验证要求的代码将无法通过代码审查** ⛔️
 
  
-#### 1.6.4 巠️ 错误示例与正确做法
+#### 1.6.4 错误示例与正确做法
  
 **❌ 错误示例** (ARA 模板中使用 Level 2 API):
  

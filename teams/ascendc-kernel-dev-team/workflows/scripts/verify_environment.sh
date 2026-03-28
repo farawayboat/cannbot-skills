@@ -22,7 +22,7 @@ if [ ! -d "$SAVE_DIR" ]; then
     echo "❌ 错误：项目目录不存在"
     echo ""
     echo "请先运行项目初始化："
-    echo "  bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh ${OPERATOR_NAME}"
+    echo "  bash workflows/scripts/init_operator_project.sh ${OPERATOR_NAME}"
     exit 1
 fi
 

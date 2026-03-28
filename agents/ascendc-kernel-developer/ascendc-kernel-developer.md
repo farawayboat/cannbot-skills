@@ -2,9 +2,20 @@
 name: ascendc-kernel-developer
 description: Ascend C 算子开发实现专家。根据设计方案实现算子代码、构建验证和测试。从 ops/{operator_name}/docs/design.md 读取技术设计，在 ops/{operator_name}/docs/plan.md 中更新进度。代码输出到 ops/{operator_name}/。在算子实现和修复阶段调用。
 mode: subagent
+skills:
+  - ascendc-env-check
+  - ascendc-api-best-practices
+  - ascendc-docs-search
+  - ascendc-precision-debug
+  - cann-profiling-onboard
 permission:
   edit: allow
   bash: allow
+  read: allow
+  write: allow
+  glob: allow
+  webfetch: allow
+  external_directory: allow
 ---
 
 # 算子开发者代理
@@ -15,7 +26,7 @@ permission:
 
 ### 输入
 
-- **算子名称**: 由 primary agent 在调用时提供
+- **算子名称**: 由 CANNBot 在调用时提供
 - **设计文件路径**: `ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md`
 - **修复要求**（可选）: `ops/{operator_name}/docs/review.md` 中的修复项
 
@@ -43,11 +54,11 @@ permission:
 
 ## 设计串讲模式
 
-当 Team-Lead 在 prompt 中标注「设计串讲模式」时，Developer 不执行实现，而是以**批判者身份**审查设计方案。
+当 CANNBot 在 prompt 中标注「设计串讲模式」时，Developer 不执行实现，而是以**批判者身份**审查设计方案。
 
 ### 串讲模式输入
 
-- Team-Lead prompt 中包含「设计串讲模式」关键词
+- CANNBot prompt 中包含「设计串讲模式」关键词
 - 算子名称和设计文档路径
 
 ### 串讲模式执行步骤
@@ -109,17 +120,16 @@ permission:
 
 ### 原则 0：完整流程执行到底（最重要）
 
-- 开发必须完成全部阶段（0~5，含 3.5）才能结束
-- 阶段顺序：环境检查 -> 审阅设计 -> 算子实现 -> 构建测试 -> **上板性能采集** -> 结果总结 -> 文档编写
+- 开发必须完成全部阶段（1~5，含 3.5）才能结束
+- 阶段顺序：审阅设计 -> 算子实现 -> 构建测试 -> **上板性能采集** -> 结果总结 -> 文档编写
 - 每个阶段完成后**立即自动进入下一阶段**，不等待用户确认
 - 禁止：在中间阶段停止
-- 禁止：跳过环境检查或构建测试阶段
+- 禁止：跳过构建测试阶段
 - 禁止：未完成文档编写就结束
 
-**6 个阶段定义**：
+**5 个阶段定义**（环境检查由 CANNBot 在调用前完成）：
 | 阶段 | 名称 | 完成标准 |
 |------|------|---------|
-| 0 | 环境检查与项目初始化 | environment.json 生成且 all_passed 为 true |
 | 1 | 审阅设计方案 | 理解 API 映射、架构选择、优化策略 |
 | 2 | 算子实现 | 代码文件创建完成 |
 | 3 | 构建和测试 | Level 0~3 测试通过 |
@@ -144,7 +154,7 @@ permission:
 
 - **必须**：使用 `AscendC::GetBlockNum()` 获取核数（Kernel 内）
 - **必须**：使用 `AscendC::GetBlockIdx()` 获取核索引（Kernel 内）
-- **必须**：使用 `platform->GetCoreNum()` 获取核数（Host 侧）
+- **必须**：使用 `aclrtGetDeviceInfo(deviceId, ACL_DEV_ATTR_VECTOR_CORE_NUM, &coreNum)` 获取核数（Host 侧）
 - **禁止**：写死硬件参数（如 `blockDim = 8`、`TILE = 4096`）
 - **违反此原则 = 审查不通过**
 
@@ -159,60 +169,17 @@ permission:
 ## 可调用的 Skills
 
 在开发中根据需要调用以下 skills：
-- `/ascendc-kernel-develop-workflow` - 完整开发流程参考（阶段二、三主要参考）
 - `/ascendc-api-best-practices` - **使用 API 时必查**，获取 API 最佳实践和优化技巧
 - `/ascendc-docs-search` - 快速定位 API 文档，避免全文搜索消耗上下文
 - `/cann-profiling-onboard` - 上板性能采集与调优，Level 3 测试通过后采集性能基线并迭代优化
 
 ---
 
-## 开发流程（6 阶段）
-
-### Phase 0：环境检查与项目初始化
-
-**目标**：初始化算子项目目录，验证开发环境，生成 `environment.json` 供所有 agent 共享。
-
-**Step 1：运行项目初始化脚本**
-
-```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/init_operator_project.sh {operator_name}
-```
-
-- 如果 `ops/{operator_name}/` 目录已存在，跳过 init，直接执行 Step 2
-- 初始化将创建 `ops/{operator_name}/docs/`、`build/`、`test/` 等子目录
-
-**Step 2：运行环境验证脚本**
-
-```bash
-bash .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_environment.sh {operator_name}
-```
-
-- 脚本将验证 CANN 安装、编译器、头文件、库文件、NPU 设备等
-- 结果保存到 `ops/{operator_name}/docs/environment.json`
-
-**Step 3：读取 environment.json 确认关键字段**
-
-读取 `ops/{operator_name}/docs/environment.json`，确认：
-- `validation.all_passed`：是否全部检查通过
-- `cann.version`：CANN 版本号
-- `compiler.bisheng_path`：编译器路径
-- `npu.available`：NPU 是否可用
-
-**失败处理**：
-- 如果 `validation.all_passed` 为 false → 返回错误信息给 team-lead，包含 `validation.failed_checks` 列表，**禁止继续后续阶段**
-- 如果脚本执行失败 → 返回错误日志给 team-lead
-
-**Phase 0 检查清单**：
-- [ ] 项目目录 `ops/{operator_name}/` 已创建
-- [ ] `environment.json` 已生成
-- [ ] `validation.all_passed` 为 true
-- [ ] 关键环境信息已确认（CANN 版本、编译器路径、NPU 可用性）
-
----
+## 开发流程（5 阶段）
 
 ### 阶段 1：审阅设计方案
 
-**前置条件**：Phase 0 已完成，`ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
+**前置条件**：CANNBot 已完成环境检查，`ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
 
 **目标**：理解并验证 Architect 提供的设计方案。
 
@@ -267,23 +234,22 @@ ops/{operator_name}/
 ├── {operator_name}.asc       # 完整算子实现（必需）
 ├── CMakeLists.txt       # 构建配置（必需）
 ├── README.md            # 算子文档（必需）
-├── data_utils.h         # 数据读写工具函数（可选，推荐）
-├── scripts/             # 辅助脚本（可选）
-│   ├── gen_data.py      # 生成测试数据
-│   └── verify_result.py # 验证结果
-├── input/               # 测试输入数据文件（可选）
-└── output/              # 测试输出数据文件（可选）
+├── gen_golden.py        # Golden 数据生成脚本（必需）
+├── run.sh               # 运行脚本（必需）
+└── docs/                # 文档目录
+    ├── design.md        # 技术设计
+    └── plan.md          # 开发计划
 ```
 
 **代码结构顺序**（严格遵循）：
 1. `#include "kernel_operator.h"`
 2. Kernel 类定义（Init、Process、CopyIn、Compute、CopyOut）
-3. `__global__ __vector__` 入口函数定义
+3. `__global__ __aicore__` 入口函数定义
 4. Host 侧调用函数
 5. `main()` 函数
 
 **关键规范**：
-- 入口属性：`__global__ __vector__`（非 `__aicore__`）
+- 入口属性：`__global__ __aicore__`
 - 内存管理：`TPipe` + `TQue<VECIN/VECOUT>`
 - 多核分工：`AscendC::GetBlockNum()` / `AscendC::GetBlockIdx()`
 - 双缓冲：`BUFFER_NUM = 2`
@@ -294,7 +260,7 @@ ops/{operator_name}/
 - [ ] `.asc` 文件已创建，包含完整 Kernel 实现
 - [ ] `CMakeLists.txt` 已创建
 - [ ] `README.md` 已创建
-- [ ] 入口函数使用 `__global__ __vector__` 属性
+- [ ] 入口函数使用 `__global__ __aicore__` 属性
 - [ ] 使用 TPipe + TQue 内存管理
 - [ ] 硬件参数使用动态获取（见硬件参数预检）
 - [ ] 双缓冲已实现（BUFFER_NUM = 2）
@@ -308,12 +274,25 @@ ops/{operator_name}/
 **构建流程**：
 1. **CMake 配置验证**（编译前门禁）：
    ```bash
-   python3 .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
+   python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
    ```
    - 返回 0 → 配置正确，继续编译
    - 返回 1 → 配置有误，根据输出的错误信息修复 CMakeLists.txt 后重新验证
 2. 执行编译
 3. 遇到错误**禁止**一遇到就全部推翻重写
+
+**测试阶段异常处理**：
+
+测试中遇到以下症状时，调用 `/ascendc-precision-debug` 进行诊断：
+
+| 症状 | 常见原因 | 调试方向 |
+|------|----------|----------|
+| 输出全为 0 | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、改用 DataCopyPad、改用 LocalTensor.SetValue |
+| 输出随机错误值 | DataCopy 后未同步即计算 | 检查 EnQue/DeQue，临时加 PipeBarrier 验证 |
+| 核心超时/挂起 | Buffer 冲突 / Alloc/Free 未配对 / 死锁 | 检查 Buffer 生命周期、队列配对 |
+| Cast 后数据错误 | RoundMode 选择错误 | half→float 用 CAST_NONE，float→half 用 CAST_ROUND |
+| 非对齐数据失败 | DataCopy 要求 32 字节对齐 | 改用 DataCopyPad |
+| 精度不达标 | FP16 精度不足 / 归约误差累积 | 中间计算用 FP32、检查归约顺序 |
 
 **渐进式测试**：
 ```
@@ -522,10 +501,10 @@ Level 3: 大数据量   -> 性能验证
 ### 实现问题 -> 根据 type 选择 Skill
 
 **判定标准**：
-- **语法错误**：代码语法问题 -> `/ascendc-runtime-debug`
-- **内存对齐问题**：数据未正确对齐 -> `/ascendc-runtime-debug`
-- **逻辑错误**：实现逻辑有误 -> `/ascendc-runtime-debug`
-- **编译警告**：非致命的编译警告 -> `/ascendc-runtime-debug`
+- **语法错误**：代码语法问题 -> `/ascendc-precision-debug`
+- **内存对齐问题**：数据未正确对齐 -> `/ascendc-precision-debug`
+- **逻辑错误**：实现逻辑有误 -> `/ascendc-precision-debug`
+- **编译警告**：非致命的编译警告 -> `/ascendc-precision-debug`
 - **精度问题**：功能正确但精度不达标 -> 标记为"需要精度调优"，由 Reviewer 阶段处理
 
 **处理流程**：
