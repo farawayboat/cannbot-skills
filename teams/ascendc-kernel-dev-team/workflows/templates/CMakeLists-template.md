@@ -153,7 +153,7 @@ target_include_directories(<operator_name> PRIVATE
 ## 验证命令
 
 ```bash
-python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py \
+python workflows/scripts/verify_cmake_config.py \
     ops/{operator_name}/CMakeLists.txt
 ```
 
@@ -221,67 +221,3 @@ target_compile_options(softmax0309_custom PRIVATE
 )
 ```
 
----
-
-## 需要修改的字段
-
-| 字段 | 说明 | 示例 |
-|-----|------|------|
-| `{operator_name}` | 算子名称（小写） | `softmax0309` |
-| `{NPU架构}` | NPU 架构代码 | `dav-2201` (A2/A3) / `dav-2002` (推理) |
-
----
-
-## NPU 架构对照表
-
-| NPU 型号 | `--npu-arch` |
-|---------|-------------|
-| Atlas A3 系列 (910B3) | `dav-2201` |
-| Atlas A2 系列 | `dav-2201` |
-| Atlas 推理系列 | `dav-2002` |
-| Atlas 训练系列 (910A) | `dav-1001` |
-
----
-
-## 验证命令
-
-```bash
-python .opencode/skills/ascendc-kernel-develop-workflow/scripts/verify_cmake_config.py \
-    ops/{operator_name}/CMakeLists.txt
-```
-
----
-
-## 示例
-
-**softmax0309 算子（A3 服务器）**：
-
-```cmake
-cmake_minimum_required(VERSION 3.16)
-
-find_package(ASC REQUIRED)
-
-project(softmax0309_custom LANGUAGES ASC CXX)
-
-add_executable(softmax0309_custom
-    softmax0309.asc
-)
-
-target_include_directories(softmax0309_custom PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-target_link_libraries(softmax0309_custom PRIVATE
-    tiling_api
-    register
-    platform
-    unified_dlog
-    dl
-    m
-    graph_base
-)
-
-target_compile_options(softmax0309_custom PRIVATE
-    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
-)
-```
