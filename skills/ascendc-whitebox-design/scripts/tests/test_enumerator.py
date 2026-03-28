@@ -7,7 +7,10 @@ import tempfile
 
 import pytest
 
-from engine.enumerator import expand_dimension, enumerate_params, enumerate_params_from_file
+from engine.enumerator import (
+    expand_dimension, enumerate_params, enumerate_params_from_file,
+    _extract_bounds_from_formulas, _apply_bounds_to_dims,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -105,8 +108,9 @@ class TestExpandDimension:
         # Should have boundary values (1, 63, 64, 65) + auto random values
         assert 1 in result  # min injected
         assert 63 in result and 64 in result and 65 in result  # branch_split
-        # Range 8863 → auto random_count = min(15, max(3, 8863//100)) = 15
-        assert len(result) >= 4 + 10  # at least 10 random values added
+        # Range 8863 → auto random_count = min(5, max(2, 8863//500)) = 5
+        assert len(result) >= 4 + 2  # at least some random values added
+        assert len(result) <= 4 + 5 + 2  # capped at 5 random + margin
         for v in result:
             assert 1 <= v <= 8864
 
@@ -657,3 +661,179 @@ class TestDescRules:
         }
         params = enumerate_params(spec)
         assert "_desc" not in params[0]
+
+
+# ---------------------------------------------------------------------------
+# Constraint pre-filtering (bounds extraction) tests
+# ---------------------------------------------------------------------------
+
+class TestBoundsExtraction:
+    """Tests for _extract_bounds_from_formulas and _apply_bounds_to_dims."""
+
+    def test_greater_than(self):
+        constraints = [{"formula": "numCol > 16384"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["numCol"])
+        assert bounds == {"numCol": {"min": 16385}}
+
+    def test_greater_equal(self):
+        constraints = [{"formula": "x >= 10"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["x"])
+        assert bounds == {"x": {"min": 10}}
+
+    def test_less_than(self):
+        constraints = [{"formula": "x < 100"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["x"])
+        assert bounds == {"x": {"max": 99}}
+
+    def test_less_equal(self):
+        constraints = [{"formula": "numCol <= 16384"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["numCol"])
+        assert bounds == {"numCol": {"max": 16384}}
+
+    def test_equal(self):
+        constraints = [{"formula": "x == 5"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["x"])
+        assert bounds == {"x": {"min": 5, "max": 5}}
+
+    def test_reverse_order(self):
+        """N op var pattern."""
+        constraints = [{"formula": "16384 < numCol"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["numCol"])
+        assert bounds == {"numCol": {"min": 16385}}
+
+    def test_and_combined(self):
+        constraints = [{"formula": "x >= 10 and x <= 100"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["x"])
+        assert bounds == {"x": {"min": 10, "max": 100}}
+
+    def test_multi_variable_formula_ignored(self):
+        """Multi-variable formulas cannot be pre-filtered."""
+        constraints = [{"formula": "k <= expertCount"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["k", "expertCount"])
+        assert bounds == {}
+
+    def test_unknown_dim_ignored(self):
+        constraints = [{"formula": "z > 10"}]
+        bounds = _extract_bounds_from_formulas(constraints, ["x", "y"])
+        assert bounds == {}
+
+    def test_non_formula_constraints_ignored(self):
+        constraints = [
+            {"if": {"a": [1]}, "then": {"b": [2]}},
+            {"requires": {"c": "d"}},
+            "text constraint",
+        ]
+        bounds = _extract_bounds_from_formulas(constraints, ["a", "b", "c"])
+        assert bounds == {}
+
+    def test_tightest_bound_wins(self):
+        constraints = [
+            {"formula": "x > 10"},
+            {"formula": "x > 20"},
+        ]
+        bounds = _extract_bounds_from_formulas(constraints, ["x"])
+        assert bounds == {"x": {"min": 21}}
+
+    def test_apply_bounds_to_dict_dim(self):
+        dims = {"numCol": {"thresholds": [], "min": 1, "max": 65536}}
+        bounds = {"numCol": {"min": 16385}}
+        result = _apply_bounds_to_dims(dims, bounds)
+        assert result["numCol"]["min"] == 16385
+        assert result["numCol"]["max"] == 65536
+
+    def test_apply_bounds_to_list_dim(self):
+        dims = {"x": [1, 5, 10, 20, 50]}
+        bounds = {"x": {"min": 8, "max": 30}}
+        result = _apply_bounds_to_dims(dims, bounds)
+        assert result["x"] == [10, 20]
+
+    def test_apply_bounds_list_non_numeric_passthrough(self):
+        """Non-numeric list values (e.g. value_range pairs) are kept."""
+        dims = {"vr": [[0, 1], [1, 10], ["inf", "inf"]]}
+        bounds = {"vr": {"min": 5}}  # can't apply to list pairs
+        result = _apply_bounds_to_dims(dims, bounds)
+        # All kept because they're lists/non-numeric
+        assert result["vr"] == [[0, 1], [1, 10], ["inf", "inf"]]
+
+    def test_apply_bounds_no_matching_dim(self):
+        dims = {"a": [1, 2], "b": {"thresholds": [], "min": 1, "max": 100}}
+        bounds = {"c": {"min": 50}}
+        result = _apply_bounds_to_dims(dims, bounds)
+        assert result == dims
+
+    def test_apply_bounds_empty_list_fallback(self):
+        """If all list values are filtered, keep original to avoid empty dim."""
+        dims = {"x": [1, 2, 3]}
+        bounds = {"x": {"min": 100}}
+        result = _apply_bounds_to_dims(dims, bounds)
+        assert result["x"] == [1, 2, 3]
+
+
+class TestConstraintPreFilter:
+    """Integration tests: formula bounds pre-filter improves pairwise coverage."""
+
+    def test_splitd_prefilter_generates_valid_values(self):
+        """Constraint numCol > 16384 should produce only valid numCol values."""
+        spec = {
+            "groups": [{
+                "id": "splitd",
+                "params": {
+                    "numRow": {"thresholds": [{"value": 64, "type": "branch_split"}],
+                               "min": 1, "max": 65536},
+                    "numCol": {"thresholds": [{"value": 256, "type": "alignment"},
+                                               {"value": 512, "type": "branch_split"}],
+                               "min": 1, "max": 65536, "random_count": 3},
+                },
+                "constraints": [{"formula": "numCol > 16384"}],
+            }],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            assert p["numCol"] > 16384, f"constraint violated: numCol={p['numCol']}"
+        # Should generate meaningful number of cases (not collapsed to near-zero)
+        assert len(params) >= 10
+
+    def test_prefilter_preserves_pairwise_coverage(self):
+        """With pre-filtering, pairwise should cover pairs much better."""
+        spec = {
+            "groups": [{
+                "id": "g1",
+                "params": {
+                    "a": {"thresholds": [{"value": 10, "type": "branch_split"}],
+                           "min": 1, "max": 100},
+                    "b": [1, 2, 3],
+                    "c": [4, 5, 6],
+                },
+                "constraints": [{"formula": "a > 50"}],
+            }],
+            "coverage": "medium",
+        }
+        params = enumerate_params(spec)
+        # All a values should be > 50
+        for p in params:
+            assert p["a"] > 50
+        # Pairwise coverage for b × c should be complete
+        bc_pairs = {(p["b"], p["c"]) for p in params}
+        expected = set(itertools.product([1, 2, 3], [4, 5, 6]))
+        assert expected <= bc_pairs
+
+    def test_prefilter_with_non_formula_constraints(self):
+        """Pre-filter only applies to formulas; if/then still works as post-filter."""
+        spec = {
+            "params": {
+                "x": {"thresholds": [{"value": 10, "type": "branch_split"}],
+                       "min": 1, "max": 100},
+                "mode": ["a", "b"],
+            },
+            "constraints": [
+                {"formula": "x > 50"},
+                {"if": {"mode": ["a"]}, "then": {"x": [51]}},
+            ],
+            "coverage": "high",
+        }
+        params = enumerate_params(spec)
+        for p in params:
+            assert p["x"] > 50
+            if p["mode"] == "a":
+                assert p["x"] == 51
