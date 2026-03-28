@@ -228,9 +228,9 @@ aclnnStatus aclnnXxx(
 
 ### 需求分析输出交付物
 
-需求文档保存至：`docs/{算子名称}_REQUIREMENT_ANALYSIS.md`
+需求文档保存至：`ops/{operator_name}/docs/REQUIREMENTS.md`
 
-**文档模板**：参考 {file:./templates/requirement-analysis.md.template}
+**文档模板**：参考 `ascendc-doc-writer` 技能的 **requirement-analysis-template.md**
 
 ---
 
@@ -238,7 +238,7 @@ aclnnStatus aclnnXxx(
 
 ### 进入条件判断
 
-**必需前置输入**：需求分析文档（`{算子名称}_REQUIREMENT_ANALYSIS.md`）
+**必需前置输入**：需求分析文档（`ops/{operator_name}/docs/REQUIREMENTS.md`）
 
 **强制约束**（必须遵守）：
 - 详细设计必须严格遵循需求分析文档中的所有规格：
@@ -353,12 +353,12 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 方案设计输出文档
 
 **步骤**：
-1. 阅读模板了解文档结构：{file:./templates/detailed-design-template.template}
+1. 阅读模板了解文档结构：参考 `ascendc-doc-writer` 技能的 **detailed-design-template.md**
 2. 按模板填写各章节内容
 
 **输出路径**：
-- 详细设计文档：`docs/{算子名称}_DETAILED_DESIGN.md`
-- 迭代执行计划：`docs/{算子名称}_ITERATION_PLAN.md`
+- 详细设计文档：`ops/{operator_name}/docs/DESIGN.md`
+- 迭代执行计划：`ops/{operator_name}/docs/PLAN.md`
 
 **详细设计核心必填项**：
 1. 概述（算子功能、数学公式）
@@ -370,7 +370,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 7. 迭代规划
 
 **迭代执行计划**：
-- 模板：{file:./templates/iteration-plan-template.template}
+- 模板：参考 `ascendc-doc-writer` 技能的 **iteration-plan-template.md**
 - 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
 
 ### 设计要点
