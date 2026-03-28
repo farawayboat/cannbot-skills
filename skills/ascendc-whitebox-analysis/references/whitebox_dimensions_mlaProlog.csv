@@ -1,0 +1,5 @@
+﻿参数名,含义,可能的取值
+cache_mode,cache_mode取值,"PA_BSND, PA_NZ"
+x_dtype,token_x的dType取值,"bf16, float8_e4m3fn"
+out_q_dtype,输出qn的取值,"bf16, float8_e4m3fn"
+kv_cache_dtype,输出kv_cache的取值,"bf16, float8_e4m3fn"
