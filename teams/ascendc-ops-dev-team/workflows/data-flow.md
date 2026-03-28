@@ -12,6 +12,8 @@
 |--------|--------|------|----------|----------|----------|----------|
 | **第一阶段：设计** | 1.1 开发准备 | - | 创建开发日志 | 用户描述 | LOG.md | `ops/{operator_name}/docs/` |
 | | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENTS.md | `ops/{operator_name}/docs/` |
+| | | | | | aclnn{OperatorName}.md | `ops/{operator_name}/docs/` |
+| | | | | | README.md | `ops/{operator_name}/` |
 | | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `ops/{operator_name}/docs/` |
 | | 1.4 测试设计 | - | 设计测试用例 | DESIGN.md | TEST.md | `ops/{operator_name}/docs/` |
 | | | | | | 测试用例.csv + 覆盖度报告 | `ops/{operator_name}/tests/st/testcases/` |
@@ -25,7 +27,7 @@
 | **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
 | | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `ops/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `ops/{operator_name}/docs/` |
-| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md + LOG.md | `ops/{operator_name}/` |
+| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md（更新） + aclnn{OperatorName}.md（更新） + LOG.md | `ops/{operator_name}/` |
 
 ---
 
@@ -49,6 +51,8 @@ TEST.md
 |------|---------|------|
 | **第一阶段** | 开发日志 | `ops/{operator_name}/docs/LOG.md` |
 | | 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` |
+| | aclnnAPI 接口文档 | `ops/{operator_name}/docs/aclnn{OperatorName}.md` |
+| | 算子 README | `ops/{operator_name}/README.md` |
 | | 设计文档 | `ops/{operator_name}/docs/DESIGN.md` |
 | | 测试设计文档 | `ops/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `ops/{operator_name}/tests/st/testcases/` |
@@ -100,6 +104,7 @@ TEST.md
 └── docs/
     ├── LOG.md                             # 开发日志
     ├── REQUIREMENTS.md                    # 需求分析
+    ├── aclnn{OperatorName}.md             # aclnnAPI 接口文档
     ├── DESIGN.md                          # 详细设计
     ├── TEST.md                            # 测试设计
     ├── PLAN.md                            # 迭代计划

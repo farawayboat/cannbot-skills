@@ -7,6 +7,7 @@ skills:
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-custom-op-template
+  - ascendc-docs-write
 permission:
   external_directory: allow
 ---
@@ -228,9 +229,41 @@ aclnnStatus aclnnXxx(
 
 ### 需求分析输出交付物
 
-需求文档保存至：`ops/{operator_name}/docs/REQUIREMENTS.md`
+需求分析阶段同步输出以下三个文档：
 
-**文档模板**：参考 `ascendc-doc-writer` 技能的 **requirement-analysis-template.md**
+| 交付物 | 保存路径 | 模板参考 |
+|--------|---------|---------|
+| 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` | `ascendc-docs-write` 技能的 **requirement-analysis-template.md** |
+| aclnnAPI 接口文档 | `ops/{operator_name}/docs/aclnn{OperatorName}.md` | `ascendc-docs-write` 技能的 **aclnn-api-doc-template.md** |
+| 算子 README | `ops/{operator_name}/README.md` | `ascendc-docs-write` 技能的 **operator-readme-template.md** |
+
+### 文档生成流程
+
+```
+需求分析完成
+  |
+  +-> REQUIREMENTS.md（需求文档）
+  |     完整的需求分析内容
+  |
+  +-> aclnn{OperatorName}.md（aclnnAPI 接口文档）
+  |     数据来源：
+  |     - 产品支持情况 <- 运行环境（需求文档第2节）
+  |     - 功能说明 + 计算公式 <- 算子规格（需求文档第4节）
+  |     - 函数原型 <- ACLNN API 接口定义（需求文档第5节）
+  |     - 参数说明 <- ACLNN API 参数说明（需求文档第5.2节）
+  |     - 约束说明 <- 约束与要求（需求文档第8节）
+  |     - 调用示例 <- 占位，待开发阶段补充
+  |
+  +-> README.md（算子 README）
+        数据来源：
+        - 产品支持情况 <- 运行环境（需求文档第2节）
+        - 功能说明 <- 算子规格（需求文档第4节）
+        - 参数说明 <- 算子规格 + 输入输出规格（需求文档第4节）
+        - 约束说明 <- 约束与要求（需求文档第8节）
+        - 调用说明 <- 调用方式（需求文档第3节），链接占位
+```
+
+> **注意**：aclnnAPI 接口文档和算子 README 中的「调用示例」和「样例代码链接」在需求分析阶段为占位状态，待开发阶段代码完成后补充。
 
 ---
 
@@ -353,7 +386,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 方案设计输出文档
 
 **步骤**：
-1. 阅读模板了解文档结构：参考 `ascendc-doc-writer` 技能的 **detailed-design-template.md**
+1. 阅读模板了解文档结构：参考 `ascendc-docs-write` 技能的 **detailed-design-template.md**
 2. 按模板填写各章节内容
 
 **输出路径**：
@@ -370,7 +403,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 7. 迭代规划
 
 **迭代执行计划**：
-- 模板：参考 `ascendc-doc-writer` 技能的 **iteration-plan-template.md**
+- 模板：参考 `ascendc-docs-write` 技能的 **iteration-plan-template.md**
 - 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
 
 ### 设计要点
