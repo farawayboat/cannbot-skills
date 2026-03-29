@@ -327,7 +327,7 @@ scene: test-development
 【输入】
 - 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/REQUIREMENTS.md
 - 测试设计文档：ops/{operator_name}/docs/TEST.md
-- 测试用例：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
+- 测试用例：ops/{operator_name}/tests/st/testcases/（L0_test_cases.csv、L1_test_cases.csv）
 - 算子目录：ops/{operator_name}/
 
 【输出】
