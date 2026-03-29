@@ -27,6 +27,7 @@ description: |
 | 编写UT测试 | `references/basic-guide.md` → UT验证章节 |
 | 编写ST测试 | `references/st-test-guide.md` + `references/add_example/tests/st/` |
 | ACLNN 接口开发 | `references/add_example/op_api/`（代码注释自表达，见下方说明） |
+| 算子调用示例 | `references/example-guide.md` + `references/add_example/examples/` |
 | 查阅完整代码 | `references/add_example/` |
 
 #### ACLNN 接口开发指南
@@ -65,6 +66,9 @@ add_example/
 │   ├── aclnn_add_example.cpp/h   # L2 API（对外接口）
 │   └── add_example.cpp/h         # L0 API（内部实现）
 ├── op_graph/           # 图模式适配
+├── examples/           # 用户调用示例
+│   ├── test_aclnn_add_example.cpp  # aclnn两段式调用示例
+│   └── test_geir_add_example.cpp   # 图模式(GE IR)调用示例
 └── tests/              # UT/ST测试
     ├── ut/             # 单元测试
     │   ├── op_host/    # Host侧UT
@@ -133,6 +137,7 @@ ST 测试开发指南，包含：
 | L0 API | `{op}.cpp` / `{op}.h` | `op_api/` |
 | L2 API | `aclnn_{op}.cpp` / `aclnn_{op}.h` | `op_api/` |
 | 图模式 | `{op}_proto.h` | `op_graph/` |
+| 调用示例 | `test_aclnn_{op}.cpp` / `test_geir_{op}.cpp` | `examples/` |
 | UT测试 | `test_{op}_*.cpp` | `tests/ut/` |
 
 ### 芯片架构映射
