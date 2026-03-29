@@ -137,11 +137,11 @@ y = f(x)
 | {操作2} | {方式1} | {方式2} |
  
 **关键设计要点**:
-1. **Buffer 使用**: `xLocal`/`yLocal`(输入/输出), `tmpLocal`(临时)
-2. **API 选择**: Level 2 vs Pattern 接口、 Adds/Muls 优化
-3. **参数含义**: `rLength`(有效)vs `rLengthAlign`(对齐)
-4. **优化技巧**: `Adds(-scalar)`、`src1RepStride=0`
- 
+1. **Buffer 使用**: 输入/输出/中间 Buffer 的用途和复用关系
+2. **API 选择**: 同一功能可能有多个 API 变体，需根据数据布局选择正确版本（查阅 `/ascendc-tiling-design` 对应类别文档）
+3. **参数含义**: 区分有效数据长度与对齐后长度的使用场景
+4. **优化技巧**: 标量广播优化、流水线编排等
+
 **参数使用规则**:
 | 参数位置 | 用有效长度 | 用对齐长度 |
 |---------|-----------|-----------|
@@ -159,121 +159,6 @@ y = f(x)
  
 **总 UB 使用量**: ___ KB
  
-### 1.6 Reduce API 语义验证** ⚠️ **最高优先级(新增)**
- 
-**对于归约类算子，必须验证以下内容**:
- 
-#### 1.6.1 数据布局与 API 匹配验证表
- 
-| 模板 | 数据布局 | Reduce 维 | 输出类型 | ✅ 正确 API | ❌ 错误 API | 对齐要求 |
-|------|---------|-----------|----------|------------|-------------|-------------|
-| **AR** | (A1, R) | R 维（连续） | 标量(1 个值) | `ReduceMax(dst, src, tmp, count)` | Pattern API (过度设计) | 无 |
-| **ARA** | (A1, R, A0) | R 维(stride=A0) | 向量(A0 个值) | `ReduceMax<T, Pattern::RA>(dst, src, tmp, srcShape, true)` | `ReduceMax(dst, src, tmp, count)` | `srcShape[1]` 必须 32 字节对齐 |
- 
-#### 1.6.2 模板识别与 API 选择决策树
- 
-```
-Reduce 操作?
-    │
-    ├─ 数据布局？
-    │    ├─ AR 模板 (A0=1, 每行 R 个连续元素)
-    │    │    └─→ ✅ Level 2 API (推荐)
-    │    │             ReduceMax(dst, src, tmp, count)
-    │    │             - 无对齐要求
-    │    │             - 输出: 标量(1 个值)
-    │    │             - 性能最优
-    │    │
-    │    └─ ARA 模板 (A0>1, R×A0 数据, 归约 R 维需 stride)
-    │         └─→ ⚠️ Pattern API (必须)
-    │              ReduceMax<T, Pattern::RA>(dst, src, tmp, srcShape, true)
-    │              - srcShape[1] 必须 32 字节对齐
-    │              - 输出: 向量(A0 个值)
-    │              - ⚠️ **禁止使用 Level 2 API**
-    │                 （Level 2 无法处理 stride，会导致错误）
-    │
-    └─ ❌ 禁止凭直觉选择 API
-              必须参考此决策树！
-```
- 
-#### 1.6.3 强制验证步骤（适用于所有 Reduce API 调用)
- 
-**必须执行以下验证**:
-1. [ ] **确认数据布局**
-   - [ ] 数据在内存中如何排列?
-   - [ ] 输入输出 Shape 是什么?
-   - [ ] 需要执行什么操作?
-   - [ ] 确定模板类型 (AR: A0=1 / ARA: A0>1)
-   
-2. [ ] **查阅官方 API 文档**
-   - [ ] 已查阅 `asc-devkit/docs/api/context/ReduceMax.md` (或 ReduceSum.md)
-   - [ ] 知道 Level 2 vs Pattern API 的区别
-   - [ ] 了解 Pattern::RA vs Pattern::AR 的语义
-   
-3. [ ] **选择正确的 API** (根据决策树)
-   - [ ] AR 模板 → Level 2 API
-   - [ ] ARA 模板 → Pattern API (Pattern::RA)
-   
-4. [ ] **验证对齐要求** (如适用)
-   - [ ] Pattern API: srcShape[1] 是否 32 字节对齐?
-   - [ ] Level 2 API: 无对齐要求
-   
-5. [ ] **确认输出类型**
-   - [ ] AR 模板: 标量 (1 个值)
-   - [ ] ARA 模板: 向量 (A0 个值)
-   
-6. [ ] **记录验证结果**
-   - [ ] 在设计文档中记录 API 选择原因
-   - [ ] 记录查阅的官方文档链接
-   - [ ] 记录数据布局和 API 参数对应关系
- 
-**⚠️ 违反此验证要求的代码将无法通过代码审查** ⛔️
-
- 
-#### 1.6.4 错误示例与正确做法
- 
-**❌ 错误示例** (ARA 模板中使用 Level 2 API):
- 
-```cpp
-// ❌ 错误: ARA 模板 (R×A0 数据， 归约 R 维
-// 数据布局: [r0的全部A0, r1的全部A0, ..., r{R-1}的全部A0]
-// 归约需求| 对每个 a0 位置，取 R 个值的 max
-// 输出| A0 个最大值
- 
-// ⚠️ 错误: 使用 Level 2 API (无法处理 stride)
-ReduceMax<T>(scalarLocal, xLocal[rowOffset], tmpLocal, rLength, false);
-// 问题:
-// - Level 2 API 只能处理连续的 count 个元素
-// - 无法处理带 stride 的归约 (间隔 A0 个元素)
-// - 导致: 数值错误、精度问题、崩溃
-```
- 
-**✅ 正确做法** (ARA 模板使用 Pattern API):
- 
-```cpp
-// ✅ 正确: ARA 模板 (R×A0 数据)
-// 数据布局| [r0的全部A0, r1的全部A0, ..., r{R-1}的全部A0]
-// 归约需求| 对每个 a0 位置,取 R 个值的 max
-// 输出| A0 个最大值
- 
-// ✅ 使用 Pattern API (可以处理 stride)
-uint32_t alignedA0 = ((a0Count * sizeof(T) + 31) / 32) * 32 / sizeof(T);
-uint32_t srcShape[] = {rLength, alignedA0};  // ⚠️ srcShape[1] 必须 32 字节对齐
-AscendC::LocalTensor<T> maxLocal = maxSumBuf.Get<T>();
-AscendC::LocalTensor<T> tmpLocal = tmpBuf.Get<T>();
- 
-// ✅ Pattern::RA - 沿第一维(R 维)归约
-AscendC::ReduceMax<T, AscendC::Pattern::Reduce::RA>(
-    maxLocal,           // 输出: A0 个最大值
-    xLocal,             // 输入: R×A0 数据
-    tmpLocal,           // 临时 buffer
-    srcShape,            // {rLength, alignedA0}
-    true                // srcInnerPad = true (有填充)
-);
-// 输出: A0 个最大值
-```
- 
-**⚠️ 混淆 Level 2 和 Pattern API 将导致严重错误** ⛔️
-
 ---
 
 ## 2. 架构设计
@@ -341,6 +226,11 @@ if (blockIdx >= tiling.usedCoreNum) return;  // 越界检查
 > - ✅ 正确：在 2.4.1/2.4.2 中直接编写完整的伪代码
 > - ❌ 错误：**核心流程伪代码**：见 [1.4.1 AR 模板核心流程](#ref)
 > - 原因：实现者需要在一个地方看到完整的设计，避免跳转
+>
+> **⚠️ 写伪代码前必须回查 §1.2 API 映射表**：
+> - 确认伪代码中每个 API 调用与 §1.2 中验证过的 API 一致
+> - 如果涉及分场景（如不同数据布局用不同 API 变体），回查 `/ascendc-tiling-design` 对应类别文档确认正确变体
+> - 伪代码中的 API 选择错误会直接误导 Developer 实现
 
 **算子类别**: ____________
 
@@ -417,31 +307,35 @@ for (tile = 0; tile < totalTiles; tile++) {
 
 ### 4.1 文件清单
 
-#### 通用文件
+**Kernel 直调工程结构参考**：
 
-| 序号 | 文件路径 | 说明 |
-|------|---------|------|
-| 1 | `ops/{operator_name}/docs/design.md` | 设计与实施文档（本文档） |
-| 2 | `ops/{operator_name}/CMakeLists.txt` | 构建脚本 |
-| 3 | `ops/{operator_name}/gen_golden.py` | Golden 数据生成脚本 |
-| 4 | `ops/{operator_name}/run.sh` | 运行脚本 |
+```
+ops/{operator_name}/
+├── {operator_name}.asc        # Kernel 主入口（单文件：Kernel 类 + Host 代码 + main）
+├── data_utils.h               # 数据读写工具
+├── CMakeLists.txt             # 构建脚本
+├── scripts/gen_golden.py      # Golden 数据生成
+├── scripts/verify_result.py   # 精度验证
+├── run.sh                     # 运行脚本
+└── docs/
+    ├── design.md              # 技术设计文档（本文档）
+    └── plan.md                # 开发计划文档
+```
 
-#### Kernel 文件（简单算子）
+复杂算子可增加 `.h` 文件实现不同分支：
 
-| 序号 | 文件路径 | 说明 |
-|------|---------|------|
-| 1 | `ops/{operator_name}/{operator_name}.asc` | 主入口 + 所有实现 |
-
-#### Kernel 文件（复杂算子，分支独立）
-
-| 序号 | 文件路径 | 说明 |
-|------|---------|------|
-| 1 | `ops/{operator_name}/{operator_name}.asc` | Kernel 主入口，分支判断框架 |
-| 2 | `ops/{operator_name}/{operator_name}_common.h` | 公共定义（常量、工具函数）|
-| 3 | `ops/{operator_name}/{operator_name}_{分支1}.h` | {分支1}（Tiling结构体 + 判断函数 + Kernel实现）|
-| 4 | `ops/{operator_name}/{operator_name}_{分支2}.h` | {分支2}（Tiling结构体 + 判断函数 + Kernel实现）|
+```
+├── {operator_name}.asc                # Kernel 主入口，分支判断框架
+├── {operator_name}_common.h           # 公共定义（常量、工具函数）
+├── {operator_name}_{分支1}.h          # 分支1 实现
+├── {operator_name}_{分支2}.h          # 分支2 实现
+```
 
 ### 4.2 测试计划
+
+> **⚠️ 测试范围由需求类型决定**（见 §0.0）：
+> - **特定用例**：只测用户指定的 shape/dtype/axis，不添加其他 shape 变体
+> - **通用**：覆盖多种 shape/dtype 组合，包括边界和对齐场景
 
 #### 功能测试矩阵
 

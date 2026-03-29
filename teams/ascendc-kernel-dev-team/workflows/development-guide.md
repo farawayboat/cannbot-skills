@@ -6,6 +6,10 @@
 
 ## 1. 编码规范
 
+### 1.0 文件扩展名
+
+⚠️ **Kernel 代码文件扩展名必须为 `.asc`**（不是 `.cpp`、`.cc`）。ASC 编译器只识别 `.asc` 后缀的文件，使用其他扩展名会导致编译链路异常。三角括号 `<<<>>>` Kernel 启动语法也仅在 `.asc` 文件中有效。
+
 ### 1.1 三条黄金法则
 
 **1. 理解官方示例原理后实现**
@@ -35,28 +39,16 @@
 
 ### 1.3 代码结构
 
-```cpp
-// 1. Kernel 类定义
-class Kernel{Operator} {
-public:
-    __aicore__ inline void Process(GM_ADDR x, GM_ADDR y);
-private:
-    TPipe pipe;
-    TQue<TPosition::VECIN, 1> inQueueX;
-    TQue<TPosition::VECOUT, 1> outQueueY;
-};
+参考 `/ascendc-kernel-launch-template` 的 `add_kernel/add.asc`，标准结构包含：
 
-// 2. Kernel 入口函数（必须在调用之前定义）
-__global__ __aicore__ void {operator_name}_custom(GM_ADDR x, GM_ADDR y) {
-    Kernel{Operator} op;
-    op.Process(x, y);
-}
-
-// 3. Host 侧调用
-extern "C" void {operator_name}_custom_do(...) {
-    Kernel{Operator}<<<blockDim, l2ctrl>>>();
-}
 ```
+1. Kernel 类定义（__aicore__ 成员函数：Init / Process / CopyIn / Compute / CopyOut）
+2. 核函数入口（extern "C" __global__ __vector__ void xxx_custom(GM_ADDR x, GM_ADDR y, GM_ADDR tiling)）
+3. Host 端 KernelCall 封装（ACL 内存管理 + <<<>>> 调用）
+4. main 函数（ACL 初始化 + Tiling 计算 + KernelCall + ACL 清理）
+```
+
+> 实现时加载 `/ascendc-kernel-launch-template`，基于 add.asc 模板修改，不要从零编写。
 
 ### 1.4 API 黑名单
 
@@ -154,9 +146,26 @@ if (blockIdx >= tiling.usedCoreNum) return;  // 越界检查
 python workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.txt
 ```
 
-#### 2.0.6 流水线同步
+#### 2.0.6 Host 侧禁止计算型操作
+
+- [ ] **Host 侧代码仅包含**：Tiling 参数计算、内存分配/释放、Kernel 启动（`<<<>>>`）、结果验证
+- [ ] **Host 侧不存在数据变换操作**
+  - ❌ Host 侧 Transpose（CPU 三重循环交换维度）
+  - ❌ Host 侧 Reshape/Pad（CPU 循环重排数据）
+  - ❌ Host 侧任何对输入/输出 tensor 的计算型循环
+  - ✅ 所有数据变换在 Kernel 侧完成
+
+**原因**：算子在实际部署时由框架调度，输入/输出在 Device 上，无法搬回 Host 做变换。
+
+#### 2.0.7 流水线同步
 
 - [ ] **DataCopy 后必须使用 EnQue/DeQue 同步**
+
+#### 2.0.8 VECIN → VECOUT 数据流
+
+- [ ] **最终计算结果写入 VECOUT buffer（outQueue），不能留在 VECIN buffer（inQueue）中**
+  - ❌ 在 inQueue 的 xLocal 上原地计算完 → FreeTensor(xLocal) → AllocTensor(yLocal) → EnQue(yLocal)（yLocal 是空的）
+  - ✅ 最后一步计算直接写入 yLocal，或 DataCopy(yLocal, xLocal) 后再 EnQue
 
 ### 2.1 API 使用正确性
 
@@ -209,6 +218,9 @@ python workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.t
 - ✅ 总体勾选率 ≥ 90%
 - ✅ 无明显的性能问题
 - ✅ 无潜在的内存安全问题
+- ✅ 自检发现的问题已当场修复（不得标记为"已知问题"跳过）
+
+**Reviewer 提出修复建议时**，如涉及具体 API 调用，必须查阅 API 文档确认函数签名和语义，在建议中附上文档来源。禁止凭记忆推荐 API。
 
 ---
 
@@ -337,6 +349,5 @@ python workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.t
 | 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线 |
 | 各类示例 | `asc-devkit/examples/00_introduction/` | 加法、减法、多输入等 |
 | 调试示例 | `asc-devkit/examples/01_utilities/00_printf/printf.asc` | printf 调试方法 |
-| 设计模板 | `workflows/templates/design-template.md` | 设计文档模板 |
-| CMake 模板 | `workflows/templates/CMakeLists-template.md` | CMakeLists.txt 模板 |
-| 公共头文件模板 | `workflows/templates/common-header-template.md` | 公共头文件模板 |
+| 设计模板 | `workflows/templates/design-template.md` | 设计文档模板（Architect 用） |
+| 工程模板 | `/ascendc-kernel-launch-template` skill | Kernel 直调工程模板（Developer 用） |

@@ -2,6 +2,7 @@
 description: Ascend C 算子开发工具 CANNBot，管理 Kernel 直调算子的完整开发流程（环境→设计→实现→审查→验收）。
 mode: primary
 skills:
+  - ascendc-kernel-launch-template
   - ascendc-docs-search
   - ascendc-api-best-practices
   - ascendc-npu-arch
@@ -56,6 +57,12 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 - 结果交付：按报告规范输出通过/失败状态
 
 **调用原则**：Task 调用时仅定义输入、输出、验收标准，**严禁**干涉实现细节。Subagent prompt 中**只给文件路径**，不内联设计内容。
+
+**⚠️ Subagent 调用强制规则**：
+- 调用任何 Subagent 时，**必须先读取** `workflows/task-prompts.md` 中对应 Step 的完整 prompt 模板
+- ✅ 允许：替换模板中的 `{operator_name}` 等占位符
+- ❌ **禁止**：自行编写、删减、改写 prompt 内容
+- ❌ **禁止**：凭记忆或根据 AGENTS.md 概述自行构造 prompt
 
 ---
 
@@ -113,7 +120,7 @@ Step 7: 完成汇报
 ### Step 2：设计
 
 **触发条件**：environment.json 存在且 `validation.all_passed` 为 true
-**调用模板**：[Step 2](workflows/task-prompts.md#step-2设计)
+**调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
 **完成判定**：`ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
 
 > **注意**：设计质量由 Step 2.5 串讲机制保障。
@@ -122,7 +129,7 @@ Step 7: 完成汇报
 
 **目的**：在实现之前，由 Developer 从实现角度批判性审查设计，前移问题发现时间。
 
-**调用模板**：[Step 2.5](workflows/task-prompts.md#step-25设计串讲)
+**调用模板**：[Step 2.5](workflows/task-prompts.md#step-25设计串讲) — 读取此链接的完整内容作为 prompt
 
 **子步骤与决策逻辑**：
 - **2.5a** — 调用 Developer Subagent（串讲模式），输出 `walkthrough.md`
@@ -134,16 +141,16 @@ Step 7: 完成汇报
 
 ### Step 3：实现
 
-> ⚠️ prompt 中只给文件路径引用，禁止内联设计内容。
+> ⚠️ **必须从 task-prompts.md 读取完整 prompt 模板后调用，禁止自行编写 prompt。**
 
 **触发条件**：设计完成（Step 2 + 2.5 通过）
-**调用模板**：[Step 3](workflows/task-prompts.md#step-3实现)
+**调用模板**：[Step 3](workflows/task-prompts.md#step-3实现) — 读取此链接的完整内容作为 prompt
 **完成判定**：Developer 返回实现概要，代码文件存在于 `ops/{operator_name}/`
 
 ### Step 4：审查
 
 **触发条件**：Developer 完成实现
-**调用模板**：[Step 4](workflows/task-prompts.md#step-4审查)
+**调用模板**：[Step 4](workflows/task-prompts.md#step-4审查) — 读取此链接的完整内容作为 prompt
 **完成判定**：读取 `ops/{operator_name}/docs/review.md` 获取审查结果（PASS/FAIL/PASS WITH NOTES）
 
 ### Step 5：修复循环
@@ -151,14 +158,14 @@ Step 7: 完成汇报
 > ⚠️ CANNBot 禁止自行修改代码，即使修复看起来只有一行。必须调用 Developer Subagent。
 
 **触发条件**：review.md 判定为 FAIL
-**调用模板**：[Step 5](workflows/task-prompts.md#step-5修复循环)
+**调用模板**：[Step 5](workflows/task-prompts.md#step-5修复循环) — 读取此链接的完整内容作为 prompt
 **完成判定**：re-review 结果为 PASS 或 PASS WITH NOTES
 **收敛控制**：最多 3 轮修复循环；仍未 PASS → 暂停，上报用户；review 指出设计层面问题 → 回退 Step 2 调用 Architect
 
 ### Step 6：性能验收
 
 **触发条件**：审查通过（PASS 或 PASS WITH NOTES），且 `environment.json` 中 `npu.available` 为 true
-**调用模板**：[Step 6](workflows/task-prompts.md#step-6性能验收)
+**调用模板**：[Step 6](workflows/task-prompts.md#step-6性能验收) — 读取此链接的完整内容作为 prompt
 **完成判定**：性能数据已归档（`docs/perf/round_NNN/` 至少存在一轮），达标判定已记录在 plan.md 中
 **NPU 不可用时**：跳过性能验收，在最终汇报中标注「性能验收因 NPU 不可用而跳过」，直接进入 Step 7
 
@@ -297,5 +304,5 @@ skills/teams/ascendc-kernel-dev-team/
 |-----|------|------|
 | **Task 调用参数** | [workflows/task-prompts.md](workflows/task-prompts.md) | 各阶段 Subagent 详细调用参数 |
 | **开发指南** | [workflows/development-guide.md](workflows/development-guide.md) | 编码规范、审查清单、测试标准 |
-| **设计模板** | [workflows/templates/design-template.md](workflows/templates/design-template.md) | 设计文档模板 |
-| **CMake 模板** | [workflows/templates/CMakeLists-template.md](workflows/templates/CMakeLists-template.md) | CMakeLists.txt 模板 |
+| **设计模板** | [workflows/templates/design-template.md](workflows/templates/design-template.md) | 设计文档模板（Architect 用） |
+| **工程模板** | /ascendc-kernel-launch-template skill | Kernel 直调工程模板（Developer 用） |
