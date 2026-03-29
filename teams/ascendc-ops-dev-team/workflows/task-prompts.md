@@ -108,9 +108,13 @@ scene: requirement-analysis
 
 【输出】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
+- aclnnAPI 接口文档：ops/{operator_name}/docs/aclnn{OperatorName}.md
+- 算子 README：ops/{operator_name}/README.md
 
 【验收标准】
-文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
+- 需求文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
+- aclnnAPI 接口文档包含：产品支持情况、功能说明、函数原型、参数说明、返回值、约束说明（调用示例占位）
+- 算子 README 包含：产品支持情况、功能说明、参数说明、约束说明、调用说明（样例链接占位）
   "
 }
 ```
@@ -589,11 +593,13 @@ Task 调用参数：
 
 【输出】
 - 更新后的 LOG.md
-- README.md
+- 更新后的 README.md（补充调用示例链接等开发阶段产出内容）
+- 更新后的 aclnnAPI 接口文档（补充调用示例代码）
 
 【验收标准】
 - 开发日志刷新完整
-- README.md 编写完成
+- README.md 调用说明中的样例链接已补充完整
+- aclnnAPI 接口文档中的调用示例已补充完整
   "
 }
 ```
