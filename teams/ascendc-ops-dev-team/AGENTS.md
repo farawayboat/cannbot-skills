@@ -492,6 +492,7 @@ graph TB
 
 **Checklist**：
 - [ ] 开发总结完成
+- [ ] 调用示例代码已生成（examples/目录）
 
 ---
 

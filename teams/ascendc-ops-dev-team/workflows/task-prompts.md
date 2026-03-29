@@ -595,11 +595,15 @@ Task 调用参数：
 - 更新后的 LOG.md
 - 更新后的 README.md（补充调用示例链接等开发阶段产出内容）
 - 更新后的 aclnnAPI 接口文档（补充调用示例代码）
+- 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
+- 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
 
 【验收标准】
 - 开发日志刷新完整
-- README.md 调用说明中的样例链接已补充完整
+- README.md 调用说明中的样例链接已补充完整，指向 examples/ 下的文件
 - aclnnAPI 接口文档中的调用示例已补充完整
+- examples/test_aclnn_{operator_name}.cpp 已生成，能正确编译并运行通过
+- examples/test_geir_{operator_name}.cpp 已生成，能正确编译并运行通过
   "
 }
 ```

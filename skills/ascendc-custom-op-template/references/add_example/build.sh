@@ -36,6 +36,9 @@ usage() {
   echo "  --make_clean            Clean build artifacts"
   echo "  -u, --ut                Run UT (Unit Tests)"
   echo "  -s, --st                Run ST (System Tests)"
+  echo "  -e, --example           Run examples (requires NPU)"
+  echo "      --eager             Run aclnn example (default for -e)"
+  echo "      --graph             Run graph mode (GE IR) example"
   echo "  -a, --all               Run all tests (UT + ST)"
   echo ""
   echo "Examples:"
@@ -43,6 +46,8 @@ usage() {
   echo "  bash build.sh --make_clean"
   echo "  bash build.sh -u                # Run UT tests"
   echo "  bash build.sh -s                # Run ST tests (Real mode, requires NPU)"
+  echo "  bash build.sh -e                # Run aclnn example (requires NPU)"
+  echo "  bash build.sh -e --graph        # Run graph mode example (requires NPU)"
   echo "  bash build.sh -a                # Run all tests (UT + ST)"
 }
 
@@ -76,6 +81,8 @@ COMPUTE_UNIT=""
 ENABLE_CLEAN=FALSE
 RUN_UT=FALSE
 RUN_ST=FALSE
+RUN_EXAMPLE=FALSE
+EXAMPLE_MODE="eager"
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -109,6 +116,18 @@ while [[ $# -gt 0 ]]; do
     -a|--all)
       RUN_UT=true
       RUN_ST=true
+      shift
+      ;;
+    -e|--example)
+      RUN_EXAMPLE=true
+      shift
+      ;;
+    --eager)
+      EXAMPLE_MODE="eager"
+      shift
+      ;;
+    --graph)
+      EXAMPLE_MODE="graph"
       shift
       ;;
     --make_clean)
@@ -244,7 +263,35 @@ if [ "$RUN_ST" = true ]; then
   echo "[INFO] ST tests completed successfully!"
 fi
 
-if [ "$RUN_UT" = true ] || [ "$RUN_ST" = true ]; then
+# Run examples
+if [ "$RUN_EXAMPLE" = true ]; then
+  echo "----------------------------------------------------------------"
+  echo "[INFO] Installing operator package for examples..."
+  if [ ! -f "$PKG_PATH" ]; then
+    echo "[ERROR] Package not found: ${PKG_PATH}"
+    exit 1
+  fi
+  ${PKG_PATH}
+  if [ $? -ne 0 ]; then
+    echo "[ERROR] Failed to install operator package"
+    exit 1
+  fi
+  echo "[INFO] Operator package installed successfully!"
+
+  echo "----------------------------------------------------------------"
+  echo "[INFO] Running examples (${EXAMPLE_MODE} mode)..."
+  cd "${BASE_PATH}/examples"
+  ./run.sh --${EXAMPLE_MODE}
+  EXAMPLE_RESULT=$?
+  cd - > /dev/null
+  if [ $EXAMPLE_RESULT -ne 0 ]; then
+    echo "[ERROR] Example execution failed"
+    exit 1
+  fi
+  echo "[INFO] Example completed successfully!"
+fi
+
+if [ "$RUN_UT" = true ] || [ "$RUN_ST" = true ] || [ "$RUN_EXAMPLE" = true ]; then
   echo "----------------------------------------------------------------"
   echo "[INFO] All tests completed successfully!"
 fi

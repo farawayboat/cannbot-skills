@@ -27,7 +27,7 @@
 | **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
 | | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `ops/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `ops/{operator_name}/docs/` |
-| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md（更新） + aclnn{OperatorName}.md（更新） + LOG.md | `ops/{operator_name}/` |
+| | 4.2 开发总结 | - | 总结输出文档 | 所有文档 | README.md（更新） + aclnn{OperatorName}.md（更新） + LOG.md + examples/ | `ops/{operator_name}/` |
 
 ---
 
@@ -63,6 +63,7 @@ TEST.md
 | **第三阶段** | 最终精度验收报告 | `ops/{operator_name}/docs/precision-report.md` |
 | | 最终性能验收报告 | `ops/{operator_name}/docs/performance-report.md` |
 | **第四阶段** | 代码检视报告 | `ops/{operator_name}/docs/review-report.md` |
+| | 调用示例 | `ops/{operator_name}/examples/` |
 | | README文档 | `ops/{operator_name}/README.md` |
 
 **报告命名规则**：
@@ -79,6 +80,9 @@ TEST.md
 {operator_name}/
 ├── CMakeLists.txt
 ├── README.md
+├── examples/                            # 调用示例
+│   ├── test_aclnn_{operator_name}.cpp   # aclnn调用示例
+│   └── test_geir_{operator_name}.cpp    # 图模式调用示例
 ├── op_host/
 │   ├── {operator_name}_def.cpp
 │   ├── {operator_name}_infershape.cpp
