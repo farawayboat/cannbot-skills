@@ -25,8 +25,9 @@
 | 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
 | 3.1 精度验收 | `ascendc-ops-tester` | 读取日志继续 |
 | 3.2 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
-| 4.1 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
-| 4.2 开发总结 | `general` | 读取日志继续 |
+| 4.1 文档与示例 | `general` | 读取日志继续 |
+| 4.2 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
+| 4.3 开发总结 | `general` | 读取日志继续 |
 
 ## 开发日志记录原则
 
@@ -109,12 +110,10 @@ scene: requirement-analysis
 【输出】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - aclnnAPI 接口文档：ops/{operator_name}/docs/aclnn{OperatorName}.md
-- 算子 README：ops/{operator_name}/README.md
 
 【验收标准】
 - 需求文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
 - aclnnAPI 接口文档包含：产品支持情况、功能说明、函数原型、参数说明、返回值、约束说明（调用示例占位）
-- 算子 README 包含：产品支持情况、功能说明、参数说明、约束说明、调用说明（样例链接占位）
   "
 }
 ```
@@ -555,7 +554,36 @@ Task 调用参数：
 }
 ```
 
-## 4.1 代码检视
+## 4.1 文档与示例
+
+```
+Task 调用参数：
+{
+  "description": "文档与示例生成",
+  "subagent_type": "general",
+  "prompt": "
+执行文档与示例生成任务。
+
+【输入】
+- 算子目录：ops/{operator_name}/
+- 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
+- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
+- aclnnAPI 接口文档：ops/{operator_name}/docs/aclnn{OperatorName}.md
+
+【输出】
+- 算子 README：ops/{operator_name}/README.md
+- 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
+- 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
+
+【验收标准】
+- README.md 包含：产品支持情况、功能说明、参数说明、约束说明、调用说明（样例链接指向 examples/）
+- examples/test_aclnn_{operator_name}.cpp 已生成，能正确编译并运行通过
+- examples/test_geir_{operator_name}.cpp 已生成，能正确编译并运行通过
+  "
+}
+```
+
+## 4.2 代码检视
 
 ```
 Task 调用参数：
@@ -578,7 +606,7 @@ Task 调用参数：
 }
 ```
 
-## 4.2 开发总结
+## 4.3 开发总结
 
 ```
 Task 调用参数：
@@ -593,17 +621,11 @@ Task 调用参数：
 
 【输出】
 - 更新后的 LOG.md
-- 更新后的 README.md（补充调用示例链接等开发阶段产出内容）
 - 更新后的 aclnnAPI 接口文档（补充调用示例代码）
-- 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
-- 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
 
 【验收标准】
 - 开发日志刷新完整
-- README.md 调用说明中的样例链接已补充完整，指向 examples/ 下的文件
 - aclnnAPI 接口文档中的调用示例已补充完整
-- examples/test_aclnn_{operator_name}.cpp 已生成，能正确编译并运行通过
-- examples/test_geir_{operator_name}.cpp 已生成，能正确编译并运行通过
   "
 }
 ```
