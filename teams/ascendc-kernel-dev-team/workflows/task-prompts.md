@@ -18,6 +18,12 @@
 - 需求描述：{用户需求}
 - 环境信息：ops/{operator_name}/docs/environment.json
 
+【⚠️ 强制执行顺序】
+Step 0: 确定算子类型 — 读取需求，判断算子类别（Reduction / Elementwise / Broadcast / ...）
+Step 1: 立即加载 /ascendc-tiling-design — 在 SKILL.md 的分类表中找到对应类别的入口文档，按链接读取场景路由和详细设计参考。tiling-design 中已包含该类型的核心 API 映射、Buffer 规划、数据流模式，直接复用，不要自行搜索已有内容。
+Step 2: 补充查询 — 仅对 tiling-design 未覆盖的 API 或特殊需求，使用 /ascendc-api-best-practices 或 /ascendc-docs-search 补充查询。
+Step 3: 完成设计文档 — 基于模板输出 design.md 和 plan.md。
+
 【参考文档】
 - 设计文档模板：workflows/templates/design-template.md
 
@@ -26,9 +32,9 @@
 - 开发计划：ops/{operator_name}/docs/plan.md
 
 【推荐 Skill】
-- /ascendc-tiling-design — 设计 Tiling 方案时必用（多核切分、UB 切分、Buffer 规划）
+- /ascendc-tiling-design — ⚠️ Step 1 强制加载。在 SKILL.md 分类表中找到对应类别入口，读取场景路由和详细文档获取核心 API 和 Buffer 规划。
 - /ascendc-npu-arch — 确定目标芯片特性、架构条件编译时使用
-- /ascendc-api-best-practices — 验证 API 映射方案、确认 API 参数约束时使用
+- /ascendc-api-best-practices — Step 2 补充查询：验证 tiling-design 未覆盖的 API 参数约束
 - /ascendc-precision-standard — 确定精度策略、识别精度敏感操作时使用
 - /ascendc-docs-search — 本地 API 文档不足时兜底检索
 
@@ -61,8 +67,7 @@ CANNBot 检查：
 ## Step 2.5：设计串讲
 
 ### 2.5a — Developer 串讲审查
-
-```
+``` 
 {
   "description": "设计串讲",
   "subagent_type": "ascendc-kernel-developer",
@@ -71,6 +76,9 @@ CANNBot 检查：
 - 算子名称：{operator_name}
 - 技术设计：ops/{operator_name}/docs/design.md
 - 开发计划：ops/{operator_name}/docs/plan.md
+
+【重点审查章节】design.md 中重点读 §1（算子设计：API 映射、数据流）和 §2.4（伪代码），审查设计逻辑和可实现性。§0（概述）、§4（实施计划）、§5（确认清单）可跳过。
+
 请将质疑清单输出到 ops/{operator_name}/docs/walkthrough.md。
 
 【输出】
@@ -79,6 +87,12 @@ CANNBot 检查：
 【推荐 Skill】
 - /ascendc-api-best-practices — 质疑 API 选择时查阅确认可行性
 - /ascendc-docs-search — 需要官方文档支撑质疑时使用
+
+【⚠️ API 验证强制规则】
+验证 API 是否存在时，禁止只读单个文件（如 ReduceMax.md）就下结论。
+必须用通配符搜索所有变体：
+  ls asc-devkit/docs/api/context/ | grep -i "^{APIName}"
+同一 API 可能有多个文件（如 ReduceMax.md / ReduceMax-35.md / ReduceMax-92.md），功能不同。
 
 【验收标准】
 - 质疑清单按严重性分级（🔴 阻塞 / 🟡 需讨论 / 🟢 建议）
@@ -107,6 +121,12 @@ CANNBot 检查：
 【推荐 Skill】
 - /ascendc-api-best-practices — 回应 API 可行性质疑时查阅
 - /ascendc-docs-search — 需要官方文档支撑回应时使用
+
+【⚠️ API 验证强制规则】
+验证 API 是否存在时，禁止只读单个文件（如 ReduceMax.md）就下结论。
+必须用通配符搜索所有变体：
+  ls asc-devkit/docs/api/context/ | grep -i "^{APIName}"
+同一 API 可能有多个文件（如 ReduceMax.md / ReduceMax-35.md / ReduceMax-92.md），功能不同。
 
 【验收标准】
 - 每个质疑都有回应（✅ 采纳 / ❌ 保留原设计 + 理由）
@@ -139,13 +159,25 @@ CANNBot 检查：
   "subagent_type": "ascendc-kernel-developer",
   "prompt": "
 请先阅读以下文件：
-- ops/{operator_name}/docs/design.md — 技术设计（核心参考）
+- ops/{operator_name}/docs/design.md — 技术设计（重点读 §1.2 API 映射、§1.5 Buffer 规划、§2.4 伪代码）
 - ops/{operator_name}/docs/plan.md — 开发计划（请在开发中持续更新）
 然后开始实现。
 
+【⚠️ 强制第一步：基于模板搭建工程骨架】
+加载 /ascendc-kernel-launch-template，基于验证过的工程模板创建项目文件（CMakeLists.txt、.asc 文件、头文件）。
+禁止从零创建工程文件。搭建骨架后先编译通过（空 Kernel），再逐步添加算子逻辑。
+
+【渐进式实现策略】
+Step A: 基于模板创建工程骨架 → 编译通过（空 Kernel）
+Step B: 添加 Tiling 结构体和 Host 侧 Tiling 计算 → 编译通过
+Step C: 添加 Kernel 核心计算逻辑 → 编译通过
+Step D: 添加测试用例和精度验证 → 运行通过
+每步必须编译通过后再进入下一步。
+
+注意：design.md 中的代码模板是伪代码，展示计算逻辑和 API 选择，不能直接编译。
+实际代码结构以 /ascendc-kernel-launch-template 的工程模板为准。
+
 【参考文档】
-- CMake 模板：workflows/templates/CMakeLists-template.md
-- 公共头文件模板：workflows/templates/common-header-template.md
 - 编码规范与审查清单：workflows/development-guide.md
 
 【输出】
@@ -153,9 +185,9 @@ CANNBot 检查：
 - 更新进度：ops/{operator_name}/docs/plan.md
 
 【推荐 Skill】
+- /ascendc-kernel-launch-template — ⚠️ 强制：搭建工程骨架的第一步，禁止从零创建文件
 - /ascendc-api-best-practices — 使用任何 AscendC API 前必查
 - /ascendc-docs-search — 查找 API 文档、示例代码
-- /ascendc-kernel-launch-template — 搭建项目结构时参考
 - /ascendc-precision-debug — 测试阶段遇到以下症状时使用：输出全为0、输出随机错误值、核心超时/挂起、Cast后数据错误、非对齐数据失败、精度不达标
 
 【验收标准】
@@ -170,9 +202,9 @@ CANNBot 检查：
 
 | Skill | 用途 | 使用时机 |
 |-------|------|---------|
+| `/ascendc-kernel-launch-template` | Kernel 直调工程模板 | ⚠️ **强制第一步**：搭建工程骨架 |
 | `/ascendc-api-best-practices` | API 使用最佳实践 | **使用任何 AscendC API 前必查** |
 | `/ascendc-docs-search` | 文档资源索引 | 查找 API 文档、示例代码 |
-| `/ascendc-kernel-launch-template` | Kernel 直调工程模板 | 搭建项目结构时参考 |
 | `/ascendc-precision-debug` | 数据异常与精度调试 | 输出全为0、随机错误值、核心超时/挂起、Cast后数据错误、非对齐数据失败、精度不达标 |
 
 ### 完成验证
