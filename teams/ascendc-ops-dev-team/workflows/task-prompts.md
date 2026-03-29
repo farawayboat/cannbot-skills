@@ -159,7 +159,6 @@ scene: test-design
 
 【输入】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
-- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子文档：{operator_name}.md
 
 【输出】

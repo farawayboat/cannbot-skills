@@ -14,7 +14,7 @@
 | | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENTS.md | `ops/{operator_name}/docs/` |
 | | | | | | aclnn{OperatorName}.md | `ops/{operator_name}/docs/` |
 | | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `ops/{operator_name}/docs/` |
-| | 1.4 测试设计 | - | 设计测试用例 | DESIGN.md | TEST.md | `ops/{operator_name}/docs/` |
+| | 1.4 测试设计 | - | 设计测试用例（与1.3并行） | REQUIREMENTS.md | TEST.md | `ops/{operator_name}/docs/` |
 | | | | | | 测试用例.csv + 覆盖度报告 | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `ops/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `ops/{operator_name}/` |
