@@ -227,7 +227,7 @@ aclnnStatus aclnnXxx(
 
 需求文档保存至：`docs/{算子名称}_REQUIREMENT_ANALYSIS.md`
 
-**文档模板**：参考 {file:./references/requirement-analysis.md.template}
+**文档模板**：参考 {file:./templates/requirement-analysis.md.template}
 
 ---
 
@@ -343,7 +343,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 方案设计输出文档
 
 **步骤**：
-1. 阅读模板了解文档结构：{file:./references/detailed-design-template.template}
+1. 阅读模板了解文档结构：{file:./templates/detailed-design-template.template}
 2. 按模板填写各章节内容
 
 **输出路径**：`docs/{算子名称}_DETAILED_DESIGN.md`
