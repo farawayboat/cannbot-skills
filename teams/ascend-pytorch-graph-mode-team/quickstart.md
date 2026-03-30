@@ -27,7 +27,10 @@ git clone https://gitcode.com/cann/skills.git
 cd skills/teams/ascend-pytorch-graph-mode-team
 
 # 3. 执行初始化脚本（项目级），当前默认按照 opencode 格式进行安装
+# 可选传入 `namespace` 参数，默认使用当前脚本目录名作为 namespace
 bash init.sh project
+# 或指定命名空间（示例）
+bash init.sh project ascend-pytorch-graph-node-team
 ```
 
 #### 方式二：用户级安装
@@ -42,30 +45,40 @@ git clone https://gitcode.com/cann/skills.git
 cd skills/teams/ascend-pytorch-graph-mode-team
 
 # 3. 执行初始化脚本（用户级），当前默认按照 opencode 格式进行安装
+# 可选传入 `namespace` 参数，默认使用当前脚本目录名作为 namespace
 bash init.sh user
+# 或指定命名空间（示例）
+bash init.sh user ascend-pytorch-graph-node-team
 ```
 
 ### 安装内容
 
-init.sh 脚本会完成以下操作：
 
 | 内容 | 项目级路径 | 用户级路径 |
 |------|-----------|-----------|
 | Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` |
 | AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` |
+init.sh 脚本会完成以下操作（安装到 namespace 子目录以避免冲突）：
+
+| 内容 | 项目级路径 | 用户级路径 |
+|------|-----------|-----------|
+| Skills 技能模块 | `.opencode/skills/<namespace>/` | `~/.config/opencode/skills/<namespace>/` |
+| AGENTS.md | `.opencode/<namespace>/AGENTS.md` | `~/.config/opencode/<namespace>/AGENTS.md` |
 
 ### 环境校验
 
 执行完上述步骤后，检查目录结构是否符合以下规范：
 
-**项目级安装**：
+**项目级安装（示例，namespace = "ascend-pytorch-graph-node-team"）**：
 ```
 skills/teams/ascend-pytorch-graph-mode-team/
 ├── .opencode/
 │   ├── skills/
-│   │   ├── ascend-pytorch-npugraph-ex/
-│   │   └── ascend-pytorch-max-autotune/
-│   └── AGENTS.md
+│   │   └── ascend-pytorch-graph-node-team/
+│   │       ├── ascend-pytorch-npugraph-ex/
+│   │       └── ascend-pytorch-max-autotune/
+│   └── ascend-pytorch-graph-node-team/
+│       └── AGENTS.md
 ├── init.sh
 ├── quickstart.md
 └── AGENTS.md
@@ -125,6 +138,10 @@ bash init.sh --help
 ### Q: 如何更新技能模块？
 
 重新执行 init.sh 即可，脚本会自动覆盖旧版本。
+
+### Q: 安装后如何保证 opencode 能发现技能？
+
+脚本会把内容安装到 `.opencode/<namespace>/skills/...`，同时为兼容性在 `.opencode/skills/` 下创建指向各 skill 的符号链接，并在 `.opencode/AGENTS.md` 创建到命名空间 AGENTS.md 的符号链接，确保现有 opencode 扫描逻辑可正常工作。
 
 ### Q: 两种图模式如何选择？
 
