@@ -1,8 +1,6 @@
 ---
-name: ops-transformer-mc2
-description: ops-transformer 项目 mc2 类算子编译安装与测试技能。自动探测 Ascend CANN 环境信息，执行 mc2 算子编译（build.sh --pkg）、安装（run包）、配置环境变量、mc2_test 测试（精度/性能）。默认针对 Ascend 950（ascend950)。当用户需要编译 mc2 算子、安装算子包、部署算子、运行算子测试时触发。即使用户只是说"编译算子"、"跑一下算子"也应触发。
-不要处理 examples 或 experimental 目录下的算子，仅处理 mc2 目录。
-算子。
+name: ascendc-mc2
+description: 昇腾NPU上MC2融合算子编译安装与测试技能。自动探测CANN环境，执行mc2算子编译（build.sh --pkg）、安装、环境配置、mc2_test测试（精度/性能），默认针对Ascend 950。触发：编译mc2算子、安装算子包、部署算子、运行算子测试。仅处理mc2目录，不涉及examples/experimental。
 ---
 
 # ops-transformer mc2 算子编译安装与测试
