@@ -98,7 +98,7 @@ Task(
   prompt="""
 执行环境探测，获取 CANN 编译所需的全部环境信息。
 
-⛔ 异常处理：如果探测过程中遇到不确定情况或错误（如 ASCEND_HOME_PATH 未设置、
+异常处理：如果探测过程中遇到不确定情况或错误（如 ASCEND_HOME_PATH 未设置、
 npu-smi 不可用、SoC 版本无法判定、npu_count 为 0），不要自行假设或猜测，
 必须返回异常报告交由用户决策。
 
@@ -193,7 +193,7 @@ Task(
 读取文档 references/build_and_install.md（相对于 ascendc-mc2 技能目录），
 然后按照该文档的指引依次完成以下任务：
 
-⛔ 异常处理：如果编译或安装过程中遇到错误（如编译失败、依赖缺失、安装权限不足、
+异常处理：如果编译或安装过程中遇到错误（如编译失败、依赖缺失、安装权限不足、
 产物校验不通过），不要自行猜测原因或反复重试，必须返回异常报告交由用户决策。
 
 任务：
@@ -261,11 +261,11 @@ Task(
 读取 skill 路径 ../mc2-test/SKILL.md，
 然后按照该 skill 的指引执行 mc2 测试。
 
-⛔ 异常处理：如果测试过程中遇到不确定情况或错误（如 xlsx 文件找不到、
+异常处理：如果测试过程中遇到不确定情况或错误（如 xlsx 文件找不到、
 world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等），
 不要自行猜测原因或跳过，必须返回异常报告交由用户决策。
 
-⛔ 执行测试前必须完成以下前置校验（按顺序）：
+执行测试前必须完成以下前置校验（按顺序）：
 
 前置校验步骤：
 
@@ -283,7 +283,7 @@ world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等）�
 4. 校验和修正完成后，执行测试命令。
 
 执行测试（根据用户需求选择场景）：
-   ⛔ 所有命令的 --world_size 必须使用 ${npu_count}，禁止使用其他值。
+   所有命令的 --world_size 必须使用 ${npu_count}，禁止使用其他值。
 
    - 单算子精度测试：
      python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene npu --world_size ${npu_count}
@@ -303,7 +303,7 @@ world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等）�
 - xlsx 路径: ${xlsx_path}
 - 测试场景: ${test_scene}（npu / one_hccl_npu / performance）
 - 用例编号: ${test_num}
-- world_size: ${npu_count}（⛔ 必须使用此值，来自步骤1环境探测的NPU卡数）
+- world_size: ${npu_count}（必须使用此值，来自步骤1环境探测的NPU卡数）
 """
 )
 
