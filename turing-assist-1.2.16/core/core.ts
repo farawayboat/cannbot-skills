@@ -944,6 +944,27 @@ export class Core {
       return rows;
     });
 
+    on("stats/getTokensPerDayByModelType", async (msg) => {
+      const { getBuiltInModels } = await import("./config/default");
+      const builtInModels = getBuiltInModels();
+      const rows = await DevDataSqliteDb.getTokensPerDayByModelType(builtInModels);
+      return rows;
+    });
+
+    on("stats/getTodayBuiltInTokens", async (msg) => {
+      const { getBuiltInModels } = await import("./config/default");
+      const builtInModels = getBuiltInModels();
+      const tokens = await DevDataSqliteDb.getTodayBuiltInTokens(builtInModels);
+      return tokens;
+    });
+
+    on("stats/getTokensPerModelWithBuiltInFlag", async (msg) => {
+      const { getBuiltInModels } = await import("./config/default");
+      const builtInModels = getBuiltInModels();
+      const rows = await DevDataSqliteDb.getTokensPerModelWithBuiltInFlag(builtInModels);
+      return rows;
+    });
+
     on("index/forceReIndex", async ({ data }) => {
       const { config } = await this.configHandler.loadConfig();
       if (!config || config.disableIndexing) {

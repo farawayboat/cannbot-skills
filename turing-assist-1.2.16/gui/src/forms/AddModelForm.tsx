@@ -15,7 +15,7 @@ import {
   ProviderInfo,
   providers,
 } from "../pages/AddNewModel/configs/providers";
-import { useAppDispatch } from "../redux/hooks";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { updateSelectedModelByRole } from "../redux/thunks/updateSelectedModelByRole";
 
 interface AddModelFormProps {
@@ -46,16 +46,26 @@ export function AddModelForm({
   const formMethods = useForm();
   const ideMessenger = useContext(IdeMessengerContext);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const [connectionTestResult, setConnectionTestResult] = useState<{
-    success: boolean;
-    error?: string;
-  } | null>(null);
+  const [connectionTestResult, setConnectionTestResult] = useState<{ success: boolean; error?: string; } | null>(null);
   const [isModelAdded, setIsModelAdded] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(showAdvancedOptions);
   const [selectedRoles, setSelectedRoles] = useState<ModelRole[]>(
     ["chat", "edit", "apply", "autocomplete", "embed", "rerank", "summarize", "subagent"]
   );
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  
+  // Get all existing model titles for uniqueness validation
+  const config = useAppSelector((state: any) => state.config.config);
+  const existingModelTitles = config?.modelsByRole ? [
+    ...(config.modelsByRole.chat || []),
+    ...(config.modelsByRole.edit || []),
+    ...(config.modelsByRole.autocomplete || []),
+    ...(config.modelsByRole.embed || []),
+    ...(config.modelsByRole.rerank || []),
+    ...(config.modelsByRole.apply || []),
+    ...(config.modelsByRole.summarize || []),
+    ...(config.modelsByRole.subagent || [])
+  ].map((model: any) => model.title) : [];
 
   // Initialize OpenRouter models from API on component mount
   useEffect(() => {
@@ -144,6 +154,7 @@ export function AddModelForm({
     const apiBase = formMethods.watch("apiBase");
     const contextLength = formMethods.watch("contextLength");
     const maxTokens = formMethods.watch("maxTokens");
+    const modelAlias = formMethods.watch("modelAlias");
 
     if (selectedProvider.apiKeyUrl && (!apiKey || apiKey.trim() === "")) {
       errors.push("API Key is required");
@@ -154,11 +165,23 @@ export function AddModelForm({
     }
 
     if (contextLength && (contextLength < 1 || contextLength > 1000000)) {
-      errors.push("Context Length must be between 1 and 1000000");
+      errors.push(t("addModel.contextLengthError") || "Context Length must be between 1 and 1000000");
     }
 
     if (maxTokens && (maxTokens < 1 || maxTokens > 1000000)) {
-      errors.push("Max Tokens must be between 1 and 1000000");
+      errors.push(t("addModel.maxTokensError") || "Max Tokens must be between 1 and 1000000");
+    }
+    
+    if (!modelAlias || modelAlias.trim() === "") {
+      errors.push(t("addModel.modelAliasRequired") || "Model alias is required");
+    } else if (existingModelTitles.includes(modelAlias.trim())) {
+      // Check if current language is Chinese and show appropriate message
+      const currentLanguage = localStorage.getItem('i18nextLng') || 'en';
+      if (currentLanguage.startsWith('zh')) {
+        errors.push(t("addModel.modelDuplicateNameError") || "已有重复名称，请重新输入别的名称");
+      } else {
+        errors.push(t("addModel.modelAliasUniqueError", { alias: modelAlias.trim() }) || `A model with the title '${modelAlias.trim()}' already exists. Please choose a unique alias.`);
+      }
     }
 
     setValidationErrors(errors);
@@ -194,12 +217,14 @@ export function AddModelForm({
     const contextLength = formMethods.watch("contextLength");
     const maxTokens = formMethods.watch("maxTokens");
 
+    const modelAlias = formMethods.watch("modelAlias");
+    
     const model = {
       ...selectedProvider.params,
       ...selectedModel.params,
       ...reqInputFields,
       provider: selectedProvider.provider,
-      title: selectedModel.title,
+      title: modelAlias || selectedModel.title,
       ...(hasValidApiKey ? { apiKey } : {}),
       roles: selectedRoles,
       apiBase: apiBase || undefined,
@@ -260,12 +285,14 @@ export function AddModelForm({
     const contextLength = formMethods.watch("contextLength");
     const maxTokens = formMethods.watch("maxTokens");
 
+    const modelAlias = formMethods.watch("modelAlias");
+    
     const model = {
       ...selectedProvider.params,
       ...selectedModel.params,
       ...reqInputFields,
       provider: selectedProvider.provider,
-      title: selectedModel.title,
+      title: modelAlias || selectedModel.title,
       ...(hasValidApiKey ? { apiKey } : {}),
       roles: selectedRoles,
       apiBase: apiBase || undefined,
@@ -433,6 +460,35 @@ export function AddModelForm({
                 </>
               </div>
             )}
+
+            <div>
+              <label className="mb-1 block text-sm font-medium">
+                {t("addModel.modelAlias")}
+              </label>
+              <Input
+                id="modelAlias"
+                className="w-full"
+                type="text"
+                placeholder={t("addModel.enterModelAlias") || "Enter a unique alias for this model"}
+                {...formMethods.register("modelAlias", {
+                  validate: (value) => {
+                    if (!value || value.trim() === "") {
+                      return t("addModel.modelAliasRequired") || "Model alias is required";
+                    }
+                    if (existingModelTitles.includes(value.trim())) {
+                      // Check if current language is Chinese and show appropriate message
+                      const currentLanguage = localStorage.getItem('i18nextLng') || 'en';
+                      if (currentLanguage.startsWith('zh')) {
+                        return t("addModel.modelDuplicateNameError") || "已有重复名称，请重新输入别的名称";
+                      }
+                      return t("addModel.modelAliasUniqueError", { alias: value.trim() }) || `A model with the title '${value.trim()}' already exists. Please choose a unique alias.`;
+                    }
+                    return true;
+                  }
+                })}
+              />
+              <p className="text-xs text-gray-500 mt-1">{t("addModel.modelAliasDescription") || "This alias will be used to identify the model in the model selection dropdown. Must be unique."}</p>
+            </div>
 
             <div className="mt-4">
               <button

@@ -506,7 +506,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   ) {
     const isWebEnvironment = this.context.extension.extensionKind === 2;
 
-    if (isWebEnvironment) {
+    if (isWebEnvironment && this.ideType === "codearts") {
       return await this.loginInWebview(codeChallenge, hubEnv, scopes);
     }
 
@@ -641,6 +641,16 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   private getOAuthWebviewHtml(oauthUrl: string): string {
+    // 验证并清理URL以确保安全性
+    let sanitizedUrl: string;
+    try {
+      const uri = Uri.parse(oauthUrl);
+      sanitizedUrl = uri.toString();
+    } catch (error) {
+      console.error('Invalid URL for webview:', error);
+      sanitizedUrl = '';
+    }
+    
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -653,7 +663,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   </style>
 </head>
 <body>
-  <iframe src="${oauthUrl}" id="oauth-frame"></iframe>
+  <iframe src="${sanitizedUrl}" id="oauth-frame"></iframe>
   <script>
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");

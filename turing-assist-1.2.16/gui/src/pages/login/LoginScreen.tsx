@@ -54,7 +54,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
                 }}
                 className="login-privacy-link"
               >
-                CANN-ASSIST隐私声明
+                CANNBot隐私声明
               </a>
             </span>
           </label>

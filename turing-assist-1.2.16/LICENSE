@@ -1,4 +1,4 @@
-# CANN-ASSIST SOFTWARE LICENSE AGREEMENT
+# CANNBot SOFTWARE LICENSE AGREEMENT
 # Version 1.0, 2026-03-01
 # Copyright (c) Huawei Technologies Co., Ltd. All rights reserved.
 # 
@@ -6,7 +6,7 @@
 # IN CASE OF ANY INCONSISTENCY OR AMBIGUITY BETWEEN THE ENGLISH AND CHINESE VERSIONS,
 # THE CHINESE VERSION (LICENSE-zh_CN) SHALL PREVAIL.
 #
-# Licensed under the CANN-ASSIST Software License Agreement (the "Agreement");
+# Licensed under the CANNBot Software License Agreement (the "Agreement");
 # you may not use this file except in compliance with the Agreement.
 # You may obtain a copy of the Agreement at
 #
@@ -19,14 +19,14 @@
 # limitations under the Agreement.
 
 ## 1. Definitions
-### 1.1 "CANN-ASSIST"
+### 1.1 "CANNBot"
 means an AI-assistant tool led by Huawei, built exclusively for the CANN community, which provides comprehensive intelligent Q&A, code completion and other AI services.
 
 ### 1.2 "CANN"
 means Compute Architecture for Neural Networks, a device-cloud consistent heterogeneous computing architecture launched by Huawei for AI.
 
 ### 1.3 "User"
-means an individual or entity that enters into this Agreement with Huawei, logs into CANN-ASSIST and uses CANN-ASSIST.
+means an individual or entity that enters into this Agreement with Huawei, logs into CANNBot and uses CANNBot.
 
 ### 1.4 "Object Code"
 means computer-executable program code in binary form.
@@ -35,7 +35,7 @@ means computer-executable program code in binary form.
 means uncompiled, human-readable software code written in accordance with programming language specifications.
 
 ### 1.6 "Open-Source Software"
-means any source code or object code subject to an "open-source license". Software distributed non-publicly in source-code form as part of CANN-ASSIST is not Open-Source Software. An open-source license means a software license agreement that allows users to freely use, study, modify and share (copy and redistribute) the software and its source code, subject to specific conditions set forth in such license.
+means any source code or object code subject to an "open-source license". Software distributed non-publicly in source-code form as part of CANNBot is not Open-Source Software. An open-source license means a software license agreement that allows users to freely use, study, modify and share (copy and redistribute) the software and its source code, subject to specific conditions set forth in such license.
 
 ### 1.7 "Huawei"
 means Huawei Technologies Co., Ltd. and its affiliates.
@@ -45,7 +45,7 @@ means you and the entity you are authorized to represent, collectively.
 
 ## 2. Grant of License
 ### 2.1 Scope of License
-Subject to Your full compliance with all terms of this Agreement, Huawei grants You a limited, non-exclusive, non-transferable, non-sublicensable, revocable, terminable and term-based license within the mainland of the People's Republic of China, solely for the lawful downloading, installation, use, display and running of CANN-ASSIST.
+Subject to Your full compliance with all terms of this Agreement, Huawei grants You a limited, non-exclusive, non-transferable, non-sublicensable, revocable, terminable and term-based license within the mainland of the People's Republic of China, solely for the lawful downloading, installation, use, display and running of CANNBot.
 
 ### 2.2 Reserved Rights
 All other rights not expressly authorized under this Agreement are reserved by Huawei. Unless otherwise provided by applicable laws and regulations, You shall obtain Huawei's prior written permission before exercising such rights. No failure by Huawei to exercise any of the foregoing rights shall constitute a waiver of such right.
@@ -53,59 +53,59 @@ All other rights not expressly authorized under this Agreement are reserved by H
 ## 3. Restrictions on Use
 You shall not:
 ### 3.1 General Restrictions
-(1) Download, install, use, display or run CANN-ASSIST beyond the scope specified in Section 2.1;
-(2) Use, copy, disclose, distribute or publicly display CANN-ASSIST;
-(3) Share, publish, rent or lease CANN-ASSIST to any third party;
-(4) Assign Your rights and obligations under this Agreement or transfer CANN-ASSIST;
-(5) Modify, adapt or translate CANN-ASSIST, in whole or in part;
-(6) Reverse engineer, decompile or disassemble CANN-ASSIST, or attempt to derive the source code of CANN-ASSIST by other means;
-(7) Circumvent or crack any technical restrictions in CANN-ASSIST;
-(8) Remove, minimize, block or modify any notices of Huawei in CANN-ASSIST materials;
-(9) Integrate CANN-ASSIST into any malicious, fraudulent or illegal scheme or product, or use CANN-ASSIST in any unlawful manner;
-(10) Modify, create derivative works, link, integrate or distribute CANN-ASSIST such that any part thereof becomes Open-Source Software;
-(11) Use CANN-ASSIST obtained under this Agreement for intellectual property infringement analysis or evidence-gathering against Huawei or Huawei's customers;
-(12) Test CANN-ASSIST using performance evaluation or testing tools or publicly disclose test data without Huawei's prior written consent;
-(13) Download CANN-ASSIST using batch download tools, crawlers or similar tools;
-(14) Remove, conceal, modify or replace proprietary rights notices, links and other information contained in CANN-ASSIST, CANN-ASSIST-related interfaces or content generated by CANN-ASSIST.
+(1) Download, install, use, display or run CANNBot beyond the scope specified in Section 2.1;
+(2) Use, copy, disclose, distribute or publicly display CANNBot;
+(3) Share, publish, rent or lease CANNBot to any third party;
+(4) Assign Your rights and obligations under this Agreement or transfer CANNBot;
+(5) Modify, adapt or translate CANNBot, in whole or in part;
+(6) Reverse engineer, decompile or disassemble CANNBot, or attempt to derive the source code of CANNBot by other means;
+(7) Circumvent or crack any technical restrictions in CANNBot;
+(8) Remove, minimize, block or modify any notices of Huawei in CANNBot materials;
+(9) Integrate CANNBot into any malicious, fraudulent or illegal scheme or product, or use CANNBot in any unlawful manner;
+(10) Modify, create derivative works, link, integrate or distribute CANNBot such that any part thereof becomes Open-Source Software;
+(11) Use CANNBot obtained under this Agreement for intellectual property infringement analysis or evidence-gathering against Huawei or Huawei's customers;
+(12) Test CANNBot using performance evaluation or testing tools or publicly disclose test data without Huawei's prior written consent;
+(13) Download CANNBot using batch download tools, crawlers or similar tools;
+(14) Remove, conceal, modify or replace proprietary rights notices, links and other information contained in CANNBot, CANNBot-related interfaces or content generated by CANNBot.
 
 ### 3.2 Brand and Liability Restrictions
-(1) You shall not use CANN-ASSIST or Huawei's brand to provide quality warranties for software You develop or services You provide.
+(1) You shall not use CANNBot or Huawei's brand to provide quality warranties for software You develop or services You provide.
 (2) You shall be solely responsible to Your customers for any updates, support obligations or other liabilities arising from the distribution of Your products or services.
 (3) You shall defend, indemnify and hold harmless Huawei from any claims, lawsuits or expenses (if any) arising from disputes or litigation caused by software You develop or services You provide.
 
 ### 3.3 Transfer Restrictions
 (1) The rights granted to You under this Agreement are non-transferable unless with Huawei's prior written consent.
-(2) You may assign CANN-ASSIST and Your rights under this Agreement to an Assignee only in connection with a change of ownership, merger, acquisition, sale or transfer of all or substantially all of Your business or assets, provided that:
+(2) You may assign CANNBot and Your rights under this Agreement to an Assignee only in connection with a change of ownership, merger, acquisition, sale or transfer of all or substantially all of Your business or assets, provided that:
    (i) You send a written notice to Huawei identifying the Assignee and Your legal entity;
-   (ii) You identify the CANN-ASSIST to be assigned;
-   (iii) You certify that You retain no copies of CANN-ASSIST or any part thereof;
+   (ii) You identify the CANNBot to be assigned;
+   (iii) You certify that You retain no copies of CANNBot or any part thereof;
    (iv) You certify that the Assignee has agreed in writing to be bound by all terms of this Agreement.
 
 ### 3.4 AI-Generated Content Restrictions
-(1) AI-generated content in CANN-ASSIST is produced by large language model technology, does not represent Huawei's position, and is provided solely for Your personal study and reference.
-(2) In professional fields (legal, medical, financial, etc.), CANN-ASSIST is not a substitute for professional advice.
+(1) AI-generated content in CANNBot is produced by large language model technology, does not represent Huawei's position, and is provided solely for Your personal study and reference.
+(2) In professional fields (legal, medical, financial, etc.), CANNBot is not a substitute for professional advice.
 (3) You are solely responsible for judgments or actions based on AI-generated content and shall not use it for illegal, high-risk or discriminatory purposes.
 
 ## 4. Updates to Materials
-Huawei may update CANN-ASSIST at any time. Unless such updates include separate license terms, such updates shall be deemed part of CANN-ASSIST under this Agreement. You agree that Huawei is not required to notify You in advance of updates to CANN-ASSIST. Huawei does not guarantee full compatibility between versions of CANN-ASSIST.
+Huawei may update CANNBot at any time. Unless such updates include separate license terms, such updates shall be deemed part of CANNBot under this Agreement. You agree that Huawei is not required to notify You in advance of updates to CANNBot. Huawei does not guarantee full compatibility between versions of CANNBot.
 
 ## 5. Ownership
-(1) Huawei owns all title and ownership of CANN-ASSIST and all copies thereof. CANN-ASSIST is protected by intellectual property rights, including without limitation copyright laws and international treaties.
+(1) Huawei owns all title and ownership of CANNBot and all copies thereof. CANNBot is protected by intellectual property rights, including without limitation copyright laws and international treaties.
 (2) You shall not remove any copyright or other proprietary notices from the materials.
-(3) You agree not to copy CANN-ASSIST without authorization.
+(3) You agree not to copy CANNBot without authorization.
 (4) This Agreement does not grant You any intellectual property rights (patents, copyrights, trademarks, trade secrets) of Huawei except for the express rights set forth herein.
 
 ## 6. Feedback
-(1) Any Feedback (materials, information, comments, suggestions) You provide to Huawei in connection with CANN-ASSIST shall grant Huawei a perpetual, irrevocable, non-exclusive, royalty-free copyright license to use such Feedback for any commercial or non-commercial purposes.
+(1) Any Feedback (materials, information, comments, suggestions) You provide to Huawei in connection with CANNBot shall grant Huawei a perpetual, irrevocable, non-exclusive, royalty-free copyright license to use such Feedback for any commercial or non-commercial purposes.
 (2) If Feedback relates to technical features or functions, You grant Huawei a perpetual, irrevocable, non-exclusive, royalty-free patent license and sublicense right.
 
 ## 7. Confidentiality Obligations
-(1) If no separate confidentiality agreement exists, CANN-ASSIST is Huawei's confidential information and shall be used solely for the purposes permitted under this Agreement.
+(1) If no separate confidentiality agreement exists, CANNBot is Huawei's confidential information and shall be used solely for the purposes permitted under this Agreement.
 (2) You shall protect Huawei's confidential information with at least the same degree of care as You protect Your own confidential information (no less than a reasonable degree of care).
 (3) You shall disclose confidential information only to employees who have a need to know and agree to comply with confidentiality provisions, and You shall be liable for any breach by such employees.
 
 ## 8. User Code of Conduct
-When using CANN-ASSIST, You shall comply with applicable laws and regulations, and shall not create (including by prompting AI to output), copy, publish, disseminate information or engage in conduct containing:
+When using CANNBot, You shall comply with applicable laws and regulations, and shall not create (including by prompting AI to output), copy, publish, disseminate information or engage in conduct containing:
 (1) Content opposing the basic principles established by the Constitution;
 (2) Content endangering national security, disclosing state secrets, subverting state power, or undermining national unity;
 (3) Content harming national honor and interests;
@@ -131,26 +131,26 @@ When using CANN-ASSIST, You shall comply with applicable laws and regulations, a
 
 ## 9. Intellectual Property Rights
 ### 9.1 User Content
-The intellectual property rights in content You upload or provide when using CANN-ASSIST shall be owned by You or the rightful owners thereof. Your use of CANN-ASSIST shall not affect the ownership of such content.
+The intellectual property rights in content You upload or provide when using CANNBot shall be owned by You or the rightful owners thereof. Your use of CANNBot shall not affect the ownership of such content.
 
 ### 9.2 AI-Generated Content
-Unless otherwise stated on CANN-ASSIST interfaces or agreed between You and Huawei, intellectual property rights in AI-generated content shall be owned by You or the rightful owners thereof.
+Unless otherwise stated on CANNBot interfaces or agreed between You and Huawei, intellectual property rights in AI-generated content shall be owned by You or the rightful owners thereof.
 
 ### 9.3 Liability for Generated Content
 You shall independently maintain and exercise judgment when using AI-generated content. Huawei shall not be liable for any losses incurred from the creation or use of such content, and reserves the right to claim compensation from You for any losses caused to Huawei.
 
 ## 10. Disclaimer of Warranties
 ### 10.1 AS-IS Provision
-CANN-ASSIST is provided by Huawei "AS IS" and "AS AVAILABLE", without warranties of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, accuracy, completeness, reliability, freedom from viruses, errors or uninterrupted service, or non-infringement.
+CANNBot is provided by Huawei "AS IS" and "AS AVAILABLE", without warranties of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, accuracy, completeness, reliability, freedom from viruses, errors or uninterrupted service, or non-infringement.
 
 ### 10.2 No Performance Commitment
-Huawei makes no commitment to the performance, stability, compatibility or any results of use of CANN-ASSIST. You use CANN-ASSIST at Your own discretion and risk.
+Huawei makes no commitment to the performance, stability, compatibility or any results of use of CANNBot. You use CANNBot at Your own discretion and risk.
 
 ### 10.3 Third-Party Components
-CANN-ASSIST may contain third-party open-source components, for which the relevant warranties and liabilities are solely undertaken by the original providers. Huawei shall not be liable for the legality, security or functionality of such components.
+CANNBot may contain third-party open-source components, for which the relevant warranties and liabilities are solely undertaken by the original providers. Huawei shall not be liable for the legality, security or functionality of such components.
 
 ## 11. Limitation and Exclusion of Liability
-Under no circumstances shall Huawei be liable for any direct, indirect, incidental, consequential, special or other losses or damages arising out of or in connection with Your use of CANN-ASSIST, including but not limited to:
+Under no circumstances shall Huawei be liable for any direct, indirect, incidental, consequential, special or other losses or damages arising out of or in connection with Your use of CANNBot, including but not limited to:
 (i) Loss of revenue;
 (ii) Loss of actual or anticipated profits;
 (iii) Loss of use of funds;
@@ -164,9 +164,9 @@ Under no circumstances shall Huawei be liable for any direct, indirect, incident
 (xi) Any other indirect, incidental, special or consequential damages.
 
 ## 12. No Additional Warranties
-(1) Unless otherwise required by applicable laws, Huawei does not warrant that CANN-ASSIST is error-free or operates uninterruptedly.
-(2) Huawei will provide mitigation measures or patches for material software vulnerabilities affecting product use during the lifecycle of CANN-ASSIST, but does not warrant that all errors will be tested or corrected.
-(3) Huawei does not warrant that CANN-ASSIST or any devices, systems or networks using CANN-ASSIST will be free from intrusion or attacks.
+(1) Unless otherwise required by applicable laws, Huawei does not warrant that CANNBot is error-free or operates uninterruptedly.
+(2) Huawei will provide mitigation measures or patches for material software vulnerabilities affecting product use during the lifecycle of CANNBot, but does not warrant that all errors will be tested or corrected.
+(3) Huawei does not warrant that CANNBot or any devices, systems or networks using CANNBot will be free from intrusion or attacks.
 
 ## 13. Term and Termination
 ### 13.1 Effective Date and Termination for Breach
@@ -174,13 +174,13 @@ Under no circumstances shall Huawei be liable for any direct, indirect, incident
 (2) If You breach any term of this Agreement and such breach is not cured within thirty (30) days following Huawei's written notice, Huawei may terminate this Agreement immediately, and You shall be liable for any losses caused to Huawei (including litigation fees and attorney fees).
 
 ### 13.2 Automatic Termination
-If You initiate a lawsuit against Huawei or file a lawsuit against CANN-ASSIST used by a third party during the term of this Agreement, this Agreement shall terminate automatically on the date You initiate such lawsuit.
+If You initiate a lawsuit against Huawei or file a lawsuit against CANNBot used by a third party during the term of this Agreement, this Agreement shall terminate automatically on the date You initiate such lawsuit.
 
 ### 13.3 Remedies
 Huawei shall be entitled to seek injunctive relief for breaches of this Agreement, in addition to claiming losses caused by such breaches.
 
 ### 13.4 Post-Termination Obligations
-Upon termination of this Agreement, You shall immediately return or destroy CANN-ASSIST and all copies thereof.
+Upon termination of this Agreement, You shall immediately return or destroy CANNBot and all copies thereof.
 
 ### 13.5 Survival
 Sections 1 (Definitions), 3 (Restrictions on Use), 4 (Updates to Materials), 5 (Ownership), 6 (Feedback), 7 (Confidentiality Obligations), 8 (User Code of Conduct), 9 (Intellectual Property Rights), 10 (Disclaimer of Warranties), 11 (Limitation and Exclusion of Liability), 12 (No Additional Warranties) shall survive the expiration or termination of this Agreement.

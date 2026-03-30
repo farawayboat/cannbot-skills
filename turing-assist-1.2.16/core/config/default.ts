@@ -48,3 +48,12 @@ export function getFixedEncryptionKey(): Buffer {
   const FIXED_KEY_HEX = '14da1dd57d87f67c286b6eae8f6c841ae19370cc1c86b5bc6c3dd22dec777022';
   return Buffer.from(FIXED_KEY_HEX, 'hex');
 }
+
+export function getBuiltInModels(): string[] {
+  return [
+    ...DEFAULT_CHAT_MODEL_CONFIGS,
+    ...DEFAULT_AUTOCOMPLETE_MODEL_CONFIG
+  ]
+    .filter(model => model.isBuiltIn && model.title)
+    .map(model => model.title);
+}

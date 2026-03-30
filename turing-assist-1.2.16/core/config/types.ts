@@ -1159,6 +1159,7 @@ declare global {
     docs?: SiteIndexingConfig[];
     utGenMaxTokens?: number;
     quota?: number;
+    builtInModels?: string[];
   }
   
   export type ConfigMergeType = "merge" | "overwrite";

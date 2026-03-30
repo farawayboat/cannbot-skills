@@ -107,6 +107,9 @@ export type ToIdeFromWebviewOrCoreProtocol = {
   "stats/addTokenUsage": [{ tokens: number; model?: string; provider?: string }, { success: boolean }];
   "stats/getTokensPerDay": [undefined, { day: string; promptTokens: number; generatedTokens: number }[]];
   "stats/getTokensPerModel": [undefined, { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number }[]];
+  "stats/getTokensPerDayByModelType": [undefined, { day: string; builtInTokens: number; personalTokens: number; promptTokens: number; generatedTokens: number }[]];
+  "stats/getTodayBuiltInTokens": [undefined, number];
+  "stats/getTokensPerModelWithBuiltInFlag": [undefined, { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[]];
 };
 
 export type ToWebviewOrCoreFromIdeProtocol = {
