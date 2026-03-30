@@ -15,7 +15,7 @@ import {
 import { ErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import { Button, lightGray, vscBackground } from "../../components";
+import { Button, lightGray } from "../../components";
 import { useFindWidget } from "../../components/find/FindWidget";
 import TimelineItem from "../../components/gui/TimelineItem";
 import ThinkingBlockPeek from "../../components/mainInput/belowMainInput/ThinkingBlockPeek";
@@ -91,7 +91,7 @@ function fallbackRender({ error, resetErrorBoundary }: any) {
     <div
       role="alert"
       className="px-2"
-      style={{ backgroundColor: vscBackground }}
+      style={{ backgroundColor: "var(--vscode-editor-background, var(--vscode-panel-background, #ffffff))" }}
     >
       <p>Something went wrong:</p>
       <pre style={{ color: "red" }}>{error.message}</pre>

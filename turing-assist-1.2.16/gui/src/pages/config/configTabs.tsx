@@ -1,20 +1,16 @@
 import {
   ArrowLeftIcon,
   ChartBarIcon,
-  CircleStackIcon,
   Cog6ToothIcon,
   CubeIcon,
   DocumentIcon,
-  PencilIcon,
   SparklesIcon,
   WrenchScrewdriverIcon
 } from "@heroicons/react/24/outline";
 import Stats from "../stats";
 import { ConfigSection } from "./components/ConfigSection";
 import { ConfigsSection } from "./sections/ConfigsSection";
-import { IndexingSettingsSection } from "./sections/IndexingSettingsSection";
 import { ModelsSection } from "./sections/ModelsSection";
-import { RulesSection } from "./sections/RulesSection";
 import { SkillsSection } from "./sections/SkillsSection";
 import { ToolsSection } from "./sections/ToolsSection";
 import { UserSettingsSection } from "./sections/UserSettingsSection";
@@ -60,16 +56,17 @@ export const getTopTabSections = (t: (key: string) => string): TabSection[] => [
         ),
         icon: <CubeIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />,
       },
-      {
-        id: "rules",
-        label: t("tabs.rules"),
-        component: (
-          <ConfigSection>
-            <RulesSection />
-          </ConfigSection>
-        ),
-        icon: <PencilIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />,
-      },
+      // Hidden rules tab
+      // {
+      //   id: "rules",
+      //   label: t("tabs.rules"),
+      //   component: (
+      //     <ConfigSection>
+      //       <RulesSection />
+      //     </ConfigSection>
+      //   ),
+      //   icon: <PencilIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />,
+      // },
       {
         id: "tools",
         label: t("tabs.tools"),
@@ -132,24 +129,26 @@ export const getTopTabSections = (t: (key: string) => string): TabSection[] => [
       },
     ],
   },
-  {
-    id: "indexing",
-    showTopDivider: true,
-    tabs: [
-      {
-        id: "indexing",
-        label: t("tabs.indexing"),
-        component: (
-          <ConfigSection>
-            <IndexingSettingsSection />
-          </ConfigSection>
-        ),
-        icon: (
-          <CircleStackIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
-        ),
-      },
-    ],
-  },
+  // Hidden indexing section
+  // {
+  //   id: "indexing",
+  //   showTopDivider: true,
+  //   tabs: [
+  //     {
+  //       id: "indexing",
+  //       label: t("tabs.indexing"),
+  //       component: (
+  //         <ConfigSection>
+  //           <IndexingSettingsSection />
+  //         </ConfigSection>
+  //       ),
+  //       icon: (
+  //         <CircleStackIcon className="xs:h-4 xs:w-4 h-3 w-3 flex-shrink-0" />
+  //       ),
+  //     },
+  //   ],
+  // },
+
 ];
 
 export const getBottomTabSections = (t: (key: string) => string): TabSection[] => [

@@ -266,7 +266,24 @@ const AtMentionDropdown = forwardRef((props: AtMentionDropdownProps, ref) => {
   }
 
   useEffect(() => {
-    const items = [...props.items];
+    let items = [...props.items];
+    // Filter out Rule-related items
+    items = items.filter(item => {
+      // Hide rule-related context providers
+      if (item.title.toLowerCase().includes('rule')) {
+        return false;
+      }
+      // Hide items with rule-related descriptions
+      if (item.description && item.description.toLowerCase().includes('rule')) {
+        return false;
+      }
+      // Hide submenu with rule-related titles
+      if (subMenuTitle && subMenuTitle.toLowerCase().includes('rule')) {
+        return false;
+      }
+      return true;
+    });
+    
     if (subMenuTitle === "Type to search docs") {
       items.push({
         title: "Add Docs",

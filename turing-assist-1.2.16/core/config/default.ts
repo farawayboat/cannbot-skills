@@ -51,9 +51,14 @@ export function getFixedEncryptionKey(): Buffer {
 
 export function getBuiltInModels(): string[] {
   return [
-    ...DEFAULT_CHAT_MODEL_CONFIGS,
-    ...DEFAULT_AUTOCOMPLETE_MODEL_CONFIG
-  ]
-    .filter(model => model.isBuiltIn && model.title)
-    .map(model => model.title);
+    'Qwen3-VL-Rerank',
+    'seed-coder-8b',
+    'aixcoder_7b_base',
+    'Qwen3-Coder-480B-A35B-Instruct',
+    'MiniMax-M2.5',
+    'Kimi-K2.5',
+    'DeepSeek-V3.2',
+    'Qwen3-Max',
+    'GLM-5'
+  ];
 }

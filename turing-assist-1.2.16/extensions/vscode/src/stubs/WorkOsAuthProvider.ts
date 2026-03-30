@@ -205,11 +205,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     if (
       env.uriScheme === "vscode-insiders" ||
       env.uriScheme === "vscode" ||
-      env.uriScheme === "code-oss"
+      env.uriScheme === "code-oss" ||
+      env.uriScheme === "codearts"
     ) {
       return `${baseUrl}oauth/callback`;
-    } else if (env.uriScheme === "codearts") {
-      return `${baseUrl}codearts/callback`;
     }
     const publisher = this.context.extension.packageJSON.publisher;
     const name = this.context.extension.packageJSON.name;
@@ -641,14 +640,14 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   private getOAuthWebviewHtml(oauthUrl: string): string {
-    // 验证并清理URL以确保安全性
-    let sanitizedUrl: string;
+    // 验证URL的有效性但保持原始格式
+    let validatedUrl: string;
     try {
-      const uri = Uri.parse(oauthUrl);
-      sanitizedUrl = uri.toString();
+      new URL(oauthUrl); // 验证URL是否有效
+      validatedUrl = oauthUrl; // 直接使用原始URL，不做额外处理
     } catch (error) {
       console.error('Invalid URL for webview:', error);
-      sanitizedUrl = '';
+      validatedUrl = '';
     }
     
     return `<!DOCTYPE html>
@@ -663,7 +662,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   </style>
 </head>
 <body>
-  <iframe src="${sanitizedUrl}" id="oauth-frame"></iframe>
+  <iframe src="${validatedUrl}" id="oauth-frame"></iframe>
   <script>
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
