@@ -61,6 +61,98 @@ skills/
 └── tests/                       # 自动化测试框架
 ```
 
+### 逻辑架构视图
+
+项目遵循三层架构：Teams 编排 Agents，Agents 绑定 Skills。以下视图展示各层组件及其关联关系。
+
+> 标注 ⬆ 的组件即将随 MR !12 上线
+
+```
+TEAMS（应用编排层）
+┌───────────────────────────────────────────────────────────────────────────┐
+│  ascendc-kernel-dev-team (CANNBot)                                       │
+└──────┬──────────────────────────┬──────────────────────────┬─────────────┘
+       │                          │                          │
+       ▼                          ▼                          ▼
+AGENTS（角色执行层）
+┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐
+│ architect │  │ developer │  │ reviewer  │  │ tester    │
+└───────────┘  └───────────┘  └───────────┘  └───────────┘
+       │
+       ▼
+SKILLS（知识能力层）
+  14 Skills · 5 大类
+  ┌─ 知识库类 ─────────┐  ┌─ 工程模板类 ──────────┐  ┌─ 调试与测试类 ────────┐
+  │ npu-arch            │  │ custom-op-to-kernel-  │  │ precision-debug       │
+  │ tiling-design       │  │   launch              │  │ runtime-debug         │
+  │ api-best-practices  │  └───────────────────────┘  │ op-profiling ⬆       │
+  │ docs-search         │                              └───────────────────────┘
+  └─────────────────────┘
+  ┌─ 测试开发类 ────────┐  ┌─ 工具辅助类 ──────────┐
+  │ st-design           │  │ env-check             │
+  │ ut-develop          │  │ task-focus             │
+  │ code-review         │  └───────────────────────┘
+  │ whitebox-design     │
+  └─────────────────────┘
+```
+
+#### Teams
+
+| Team | 说明 | 子 Agents |
+|------|------|-----------|
+| ascendc-kernel-dev-team | Kernel 直调算子开发全流程 | kernel-architect ⬆, kernel-developer ⬆, kernel-reviewer ⬆ |
+
+#### Agents
+
+| Agent | 所属 Team | 说明 | 绑定 Skills | 状态 |
+|-------|----------|------|------------|------|
+| ascendc-kernel-architect | kernel-dev-team | 需求分析与架构设计 | tiling-design, npu-arch, api-best-practices, precision-standard, docs-search | ⬆ MR !12 |
+| ascendc-kernel-developer | kernel-dev-team | 算子代码实现与测试 | env-check, api-best-practices, docs-search, precision-debug, op-profiling ⬆ | ⬆ MR !12 |
+| ascendc-kernel-reviewer | kernel-dev-team | 独立构建验证与代码审查 | docs-search, op-profiling ⬆, precision-standard | ⬆ MR !12 |
+| ascendc-ops-architect | — | 算子架构师（需求分析 / 方案设计） | npu-arch, env-check, tiling-design | 已上线 |
+| ascendc-ops-reviewer | — | 代码检视专家 | code-review | 已上线 |
+
+#### Skills 分类
+
+**知识库类** — 提供领域知识与参考资料
+
+| Skill | 说明 | 引用者 |
+|-------|------|--------|
+| ascendc-npu-arch | NPU 架构知识、芯片型号映射 | kernel-architect ⬆, ops-architect, kernel-dev-team |
+| ascendc-tiling-design | Tiling 设计方法论 | kernel-architect ⬆, ops-architect, kernel-dev-team |
+| ascendc-api-best-practices | API 使用最佳实践 | kernel-architect ⬆, kernel-developer ⬆, kernel-dev-team |
+| ascendc-docs-search | API 文档索引 + 在线搜索 | kernel-architect ⬆, kernel-developer ⬆, kernel-reviewer ⬆, kernel-dev-team |
+
+**工程模板类** — 工程脚手架与模板
+
+| Skill | 说明 | 引用者 |
+|-------|------|--------|
+| ascendc-custom-op-to-kernel-launch | 内置算子直调改造模板 | kernel-dev-team |
+
+**调试与测试类** — 问题诊断与性能分析
+
+| Skill | 说明 | 引用者 |
+|-------|------|--------|
+| ascendc-precision-debug | 精度调试、症状-原因速查 | kernel-developer ⬆, kernel-dev-team |
+| ascendc-runtime-debug | 运行时错误调试、错误码解析 | kernel-dev-team |
+| ascendc-op-profiling ⬆ | 上板性能采集与调优（msprof op） | kernel-developer ⬆, kernel-reviewer ⬆ |
+
+**测试开发类** — 测试设计与代码检视
+
+| Skill | 说明 | 引用者 |
+|-------|------|--------|
+| ascendc-st-design | ST 测试用例设计 | — |
+| ascendc-ut-develop | UT 开发与覆盖率增强 | — |
+| ascendc-code-review | 代码检视方法论 | ops-reviewer |
+| ascendc-whitebox-design | 白盒测试设计 | — |
+
+**工具辅助类** — 环境检查与任务管理
+
+| Skill | 说明 | 引用者 |
+|-------|------|--------|
+| ascendc-env-check | NPU 设备查询、CANN 环境验证 | kernel-developer ⬆, ops-architect, kernel-dev-team |
+| ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 | — |
+
 ## Skills 技能库
 
 | Skill | 功能 |
