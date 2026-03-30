@@ -1,5 +1,6 @@
 ---
-description: Ascend C 算子开发工具 CANNBot，管理 Kernel 直调算子的完整开发流程（环境→设计→实现→审查→验收）。
+description: Ascend C 算子开发工具 CANNBot，阶段调度 Subagent（Architect/Developer/Reviewer），管理完整开发流程：1) 环境检查；2) 架构设计；3) 设计串讲；4) 
+  代码实现；5) 代码审查与修复；6) 性能验收。
 mode: primary
 skills:
   - ascendc-kernel-launch-template
@@ -121,7 +122,7 @@ Step 7: 完成汇报
 
 **触发条件**：environment.json 存在且 `validation.all_passed` 为 true
 **调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
-**完成判定**：`ops/{operator_name}/docs/design.md` 和 `ops/{operator_name}/docs/plan.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
+**完成判定**：`ops/{operator_name}/docs/DESIGN.md` 和 `ops/{operator_name}/docs/PLAN.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
 
 > **注意**：设计质量由 Step 2.5 串讲机制保障。
 
@@ -132,10 +133,10 @@ Step 7: 完成汇报
 **调用模板**：[Step 2.5](workflows/task-prompts.md#step-25设计串讲) — 读取此链接的完整内容作为 prompt
 
 **子步骤与决策逻辑**：
-- **2.5a** — 调用 Developer Subagent（串讲模式），输出 `walkthrough.md`
+- **2.5a** — 调用 Developer Subagent（串讲模式），输出 `WALKTHROUGH.md`
 - **2.5b** — 评估严重性：全部 🟢 → 直接进入 Step 3；存在 🔴/🟡 → 继续 2.5c
 - **2.5c** — 调用 Architect Subagent（串讲回应模式），逐一回应质疑
-- **2.5d** — 仲裁遗留分歧：查阅官方文档，做出裁决，写入 `walkthrough.md ## 设计串讲仲裁`
+- **2.5d** — 仲裁遗留分歧：查阅官方文档，做出裁决，写入 `WALKTHROUGH.md ## 设计串讲仲裁`
 
 **收敛控制**：严格 1 轮串讲，不做多轮往返。
 
@@ -151,13 +152,13 @@ Step 7: 完成汇报
 
 **触发条件**：Developer 完成实现
 **调用模板**：[Step 4](workflows/task-prompts.md#step-4审查) — 读取此链接的完整内容作为 prompt
-**完成判定**：读取 `ops/{operator_name}/docs/review.md` 获取审查结果（PASS/FAIL/PASS WITH NOTES）
+**完成判定**：读取 `ops/{operator_name}/docs/REVIEW.md` 获取审查结果（PASS/FAIL/PASS WITH NOTES）
 
 ### Step 5：修复循环
 
 > ⚠️ CANNBot 禁止自行修改代码，即使修复看起来只有一行。必须调用 Developer Subagent。
 
-**触发条件**：review.md 判定为 FAIL
+**触发条件**：REVIEW.md 判定为 FAIL
 **调用模板**：[Step 5](workflows/task-prompts.md#step-5修复循环) — 读取此链接的完整内容作为 prompt
 **完成判定**：re-review 结果为 PASS 或 PASS WITH NOTES
 **收敛控制**：最多 3 轮修复循环；仍未 PASS → 暂停，上报用户；review 指出设计层面问题 → 回退 Step 2 调用 Architect
@@ -166,7 +167,7 @@ Step 7: 完成汇报
 
 **触发条件**：审查通过（PASS 或 PASS WITH NOTES），且 `environment.json` 中 `npu.available` 为 true
 **调用模板**：[Step 6](workflows/task-prompts.md#step-6性能验收) — 读取此链接的完整内容作为 prompt
-**完成判定**：性能数据已归档（`docs/perf/round_NNN/` 至少存在一轮），达标判定已记录在 plan.md 中
+**完成判定**：性能数据已归档（`docs/perf/round_NNN/` 至少存在一轮），达标判定已记录在 PLAN.md 中
 **NPU 不可用时**：跳过性能验收，在最终汇报中标注「性能验收因 NPU 不可用而跳过」，直接进入 Step 7
 
 ### Step 7：完成
@@ -186,8 +187,8 @@ Architect 必须输出两个独立文件：
 
 | 文件 | 路径 | 定位 | 生命周期 |
 |------|------|------|---------|
-| 技术设计 | `ops/{operator_name}/docs/design.md` | 可复用技术参考 | 长期 |
-| 开发计划 | `ops/{operator_name}/docs/plan.md` | 进度跟踪、测试结果记录 | 本次开发 |
+| 技术设计 | `ops/{operator_name}/docs/DESIGN.md` | 可复用技术参考 | 长期 |
+| 开发计划 | `ops/{operator_name}/docs/PLAN.md` | 进度跟踪、测试结果记录 | 本次开发 |
 
 **CANNBot 的文档职责**：
 1. **启动时检查**：Architect 完成设计后，验证两个文件都已创建
@@ -202,10 +203,10 @@ Agent 间通过文件系统共享状态：
 
 | 文件 | 写入者 | 读取者 | 用途 |
 |------|--------|--------|------|
-| `docs/design.md` | architect | developer, reviewer | 技术设计方案 |
-| `docs/plan.md` | architect（创建）, developer（更新） | CANNBot, reviewer | 开发计划与进度 |
-| `docs/review.md` | reviewer | CANNBot, developer | 审查报告（含 PASS/FAIL） |
-| `docs/walkthrough.md` | developer（创建）, architect（回应） | CANNBot | 设计串讲记录 |
+| `docs/DESIGN.md` | architect | developer, reviewer | 技术设计方案 |
+| `docs/PLAN.md` | architect（创建）, developer（更新） | CANNBot, reviewer | 开发计划与进度 |
+| `docs/REVIEW.md` | reviewer | CANNBot, developer | 审查报告（含 PASS/FAIL） |
+| `docs/WALKTHROUGH.md` | developer（创建）, architect（回应） | CANNBot | 设计串讲记录 |
 | `docs/environment.json` | developer | architect, reviewer, CANNBot | 环境检查结果 |
 | `docs/perf/round_NNN/` | developer（创建）, reviewer（独立采集） | CANNBot | 性能数据 |
 
@@ -213,13 +214,13 @@ Agent 间通过文件系统共享状态：
 
 | 检查条件 | 含义 |
 |---------|------|
-| `design.md` 和 `plan.md` 存在 | 设计完成 |
+| `DESIGN.md` 和 `PLAN.md` 存在 | 设计完成 |
 | 代码文件存在 | 实现完成 |
-| `review.md` 含 PASS | 审查通过 |
-| `review.md` 含 FAIL | 需修复 |
-| `plan.md` 中有 `## 待解决问题` | Developer 遇到设计问题 |
-| `walkthrough.md` 全部 🟢 | 串讲通过，可进入实现 |
-| `walkthrough.md` 有 🔴/🟡 | 需 Architect 回应或仲裁 |
+| `REVIEW.md` 含 PASS | 审查通过 |
+| `REVIEW.md` 含 FAIL | 需修复 |
+| `PLAN.md` 中有 `## 待解决问题` | Developer 遇到设计问题 |
+| `WALKTHROUGH.md` 全部 🟢 | 串讲通过，可进入实现 |
+| `WALKTHROUGH.md` 有 🔴/🟡 | 需 Architect 回应或仲裁 |
 | `environment.json` 存在且 `all_passed` 为 true | 环境检查通过 |
 
 ---
@@ -229,15 +230,15 @@ Agent 间通过文件系统共享状态：
 当 Developer 对 Reviewer 的审查结果有异议时，CANNBot 直接仲裁。
 
 **处理流程**：
-1. 读取 review.md 中的争议内容
+1. 读取 REVIEW.md 中的争议内容
 2. 查阅官方文档和示例
-3. 做出裁决，写入 `review.md ## 仲裁记录`
+3. 做出裁决，写入 `REVIEW.md ## 仲裁记录`
 4. 根据裁决决定是否需要修复或重新审查
 
 **裁决原则（优先级从高到低）**：
 1. 官方文档和示例
-2. 精度问题参考 `/ascendc-precision-debug`
-3. 性能争议参考 `/cann-profiling-onboard`（独立采集数据为准）
+2. 精度问题参考 `ascendc-precision-debug`
+3. 性能争议参考 `cann-profiling-onboard`（独立采集数据为准）
 4. 实际可行性
 
 ---
@@ -305,4 +306,3 @@ skills/teams/ascendc-kernel-dev-team/
 | **Task 调用参数** | [workflows/task-prompts.md](workflows/task-prompts.md) | 各阶段 Subagent 详细调用参数 |
 | **开发指南** | [workflows/development-guide.md](workflows/development-guide.md) | 编码规范、审查清单、测试标准 |
 | **设计模板** | [workflows/templates/design-template.md](workflows/templates/design-template.md) | 设计文档模板（Architect 用） |
-| **工程模板** | /ascendc-kernel-launch-template skill | Kernel 直调工程模板（Developer 用） |
