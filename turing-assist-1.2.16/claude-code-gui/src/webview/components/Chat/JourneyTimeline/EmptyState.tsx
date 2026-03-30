@@ -7,8 +7,8 @@
  * @module components/Chat/JourneyTimeline/EmptyState
  */
 
-import React, { useState } from "react";
 import { AlertTriangle, Check, Copy, Loader2 } from "lucide-react";
+import React, { useState } from "react";
 import logoBlack from "../../../assets/cann-assist-icon-black.png";
 import logoWhite from "../../../assets/cann-assist-icon-white.png";
 import { useTheme } from "../../../hooks/useTheme";
@@ -42,7 +42,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({ claudeCliStatus, onReche
     return (
         <div className="empty-state-container">
             <div className="empty-state-content">
-                <img src={logoSrc} alt="CANN-ASSIST" className="empty-state-icon" />
+                <img src={logoSrc} alt="CANNBot" className="empty-state-icon" />
                 <p className="empty-state-title">您好，我是您的智能编码助手</p>
 
                 {/* 检测中 */}

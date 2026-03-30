@@ -3,7 +3,6 @@ import {
   EllipsisVerticalIcon,
   EyeIcon,
   EyeSlashIcon,
-  PencilIcon,
   TrashIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
@@ -34,10 +33,9 @@ interface SkillPreviewProps {
   skill: SkillStatus;
   onToggle: (id: string, enabled: boolean) => void;
   onDelete: (id: string) => void;
-  onEdit: (id: string) => void;
 }
 
-function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) {
+function SkillPreview({ skill, onToggle, onDelete }: SkillPreviewProps) {
   const { t } = useTranslation();
   const statusColor = {
     loaded: "bg-success",
@@ -76,14 +74,6 @@ function SkillPreview({ skill, onToggle, onDelete, onEdit }: SkillPreviewProps) 
       </div>
 
       <div className="flex items-center gap-1">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => onEdit(skill.id)}
-          className="h-8 w-8 p-0"
-        >
-          <PencilIcon className="h-4 w-4" />
-        </Button>
         <Button
           variant="ghost"
           size="sm"
@@ -162,23 +152,6 @@ export function SkillsSection() {
   const cancelDeleteSkill = () => {
     setShowDeleteDialog(false);
     setSkillToDelete(null);
-  };
-
-  const handleEditSkill = async (id: string) => {
-    const skill = skills.find((s) => s.id === id);
-    if (skill !== undefined) {
-      // skill.path already contains the correct directory path (skills or skills-disabled)
-      // based on the skill's enabled state
-      const skillMdPath = skill.path.endsWith('/') 
-        ? skill.path + 'SKILL.md' 
-        : skill.path + '/SKILL.md';
-      
-      // Convert Windows path to URI format
-      const uriPath = skillMdPath.replace(/\\/g, '/');
-      const fileUri = uriPath.startsWith('file://') ? uriPath : `file:///${uriPath}`;
-      
-      void ideMessenger.ide.openFile(fileUri);
-    }
   };
 
   const handleUploadSkill = async () => {
@@ -346,7 +319,6 @@ export function SkillsSection() {
               skill={skill}
               onToggle={handleToggleSkill}
               onDelete={handleDeleteSkill}
-              onEdit={handleEditSkill}
             />
           ))}
         </Card>

@@ -15,7 +15,7 @@
   "homepage": "",
   "qna": "",
   "license": "Apache-2.0",
-  "displayName": "CANN-ASSIST-BETA",
+  "displayName": "CANNBot",
   "pricing": "Free",
   "description": "AI assistant for CANN based on continue tag v1.2.16-vscode",
   "publisher": "CANN-PUB",
@@ -81,19 +81,19 @@
       }
     ],
     "configuration": {
-      "title": "CANN-ASSIST",
+      "title": "CANNBot",
       "properties": {
         "cann-assist.telemetryEnabled": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "CANN-ASSIST collects anonymous usage data, cleaned of PII, to help us improve the product for our users.",
+          "markdownDescription": "CANNBot collects anonymous usage data, cleaned of PII, to help us improve the product for our users.",
           "markdownDeprecationMessage": "This setting is deprecated and will be removed in a later version. Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page.",
           "deprecationMessage": "Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page."
         },
         "cann-assist.showInlineTip": {
           "type": "boolean",
           "default": true,
-          "description": "Show inline suggestion to use the CANN-ASSIST keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
+          "description": "Show inline suggestion to use the CANNBot keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
         },
         "cann-assist.disableQuickFix": {
           "type": "boolean",
@@ -108,22 +108,22 @@
         "cann-assist.enableTabAutocomplete": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Enable CANN-ASSIST's tab autocomplete feature."
+          "markdownDescription": "Enable CANNBot's tab autocomplete feature."
         },
         "cann-assist.enableNextEdit": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Enable CANN-ASSIST's next edit feature."
+          "markdownDescription": "Enable CANNBot's next edit feature."
         },
         "cann-assist.pauseTabAutocompleteOnBattery": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pause CANN-ASSIST's tab autocomplete feature when your battery is low."
+          "markdownDescription": "Pause CANNBot's tab autocomplete feature when your battery is low."
         },
         "cann-assist.pauseCodebaseIndexOnStart": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pause CANN-ASSIST's codebase index on start."
+          "markdownDescription": "Pause CANNBot's codebase index on start."
         },
         "cann-assist.enableConsole": {
           "type": "boolean",
@@ -464,228 +464,228 @@
       },
       {
         "command": "cann-assist.applyCodeFromChat",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Apply code from chat",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.acceptDiff",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Accept Diff",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.rejectDiff",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Reject Diff",
-        "group": "CANN-ASSIST",
+        "group": "CANNBot",
         "icon": "$(stop)"
       },
       {
         "command": "cann-assist.acceptVerticalDiffBlock",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Accept Vertical Diff Block",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.rejectVerticalDiffBlock",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Reject Vertical Diff Block",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.focusEdit",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Add to Edit",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.debugTerminal",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Debug Terminal",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.exitEditMode",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Exit Edit Mode",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.openConfigPage",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "设置",
         "icon": "$(gear)",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.toggleTabAutocompleteEnabled",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Toggle Autocomplete Enabled",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.forceAutocomplete",
-        "title": "CANN-ASSIST: Force Autocomplete",
-        "category": "CANN-ASSIST"
+        "title": "CANNBot: Force Autocomplete",
+        "category": "CANNBot"
       },
       {
         "command": "cann-assist.selectFilesAsContext",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Select Files as Context",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.newSession",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "新建会话",
         "icon": "$(add)",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.shareSession",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Share Current Chat Session as Markdown",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.viewHistory",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "会话历史",
         "icon": "$(history)",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.viewLogs",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "View Logs",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.clearConsole",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Clear Console",
         "icon": "$(clear-all)",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.navigateTo",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Navigate to a path",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.writeCommentsForCode",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Write Comments for this Code",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.writeDocstringForCode",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Write a Docstring for this Code",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.fixCode",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Fix this Code",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.optimizeCode",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Optimize this Code",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.fixGrammar",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Fix Grammar / Spelling",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.codebaseForceReIndex",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Codebase Force Re-Index",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.rebuildCodebaseIndex",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Rebuild codebase index",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.docsIndex",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Docs Index",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.docsReIndex",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Docs Force Re-Index",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.focusCANNASSISTInput",
-        "category": "CANN-ASSIST",
-        "title": "Focus CANN-ASSIST Chat",
-        "group": "CANN-ASSIST"
+        "category": "CANNBot",
+        "title": "Focus CANNBot Chat",
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.focusCANNASSISTInputWithoutClear",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Add to Chat",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.enterEnterpriseLicenseKey",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Enter Enterprise License Key",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.toggleNextEditEnabled",
-        "title": "CANN-ASSIST: Toggle Next Edit"
+        "title": "CANNBot: Toggle Next Edit"
       },
       {
         "command": "cann-assist.nextEditWindow.hideNextEditSuggestion",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Hide Next Edit Suggestion"
       },
       {
         "command": "cann-assist.nextEditWindow.acceptNextEditSuggestion",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Accept Next Edit Suggestion"
       },
       {
         "command": "cann-assist.forceNextEdit",
-        "category": "CANN-ASSIST",
-        "title": "CANN-ASSIST: Force Next Edit"
+        "category": "CANNBot",
+        "title": "CANNBot: Force Next Edit"
       },
       {
         "command": "cann-assist.acceptJump",
-        "category": "CANN-ASSIST",
-        "title": "CANN-ASSIST: Accept Jump Suggestion"
+        "category": "CANNBot",
+        "title": "CANNBot: Accept Jump Suggestion"
       },
       {
         "command": "cann-assist.rejectJump",
-        "category": "CANN-ASSIST",
-        "title": "CANN-ASSIST: Reject Jump Suggestion"
+        "category": "CANNBot",
+        "title": "CANNBot: Reject Jump Suggestion"
       },
       {
         "command": "cann-assist.generateRule",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Generate Rule",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
       {
         "command": "cann-assist.openInNewWindow",
-        "category": "CANN-ASSIST",
+        "category": "CANNBot",
         "title": "Open in new window",
-        "group": "CANN-ASSIST"
+        "group": "CANNBot"
       },
             {
         "command": "claude-code-gui.focusSidebar",
@@ -828,7 +828,7 @@
     "submenus": [
       {
         "id": "cann-assist.cannAssistSubMenu",
-        "label": "CANN-ASSIST"
+        "label": "CANNBot"
       },
       {
         "id": "OptixChat.operator",
@@ -852,7 +852,7 @@
       },
       {
         "id": "cann-assist.cannSubMenu",
-        "label": "CANN-ASSIST"
+        "label": "CANNBot"
       }
     ],
     "menus": {
@@ -919,51 +919,51 @@
       "editor/title/run": [
         {
           "command": "cann-assist.rejectDiff",
-          "group": "CANN-ASSIST",
+          "group": "CANNBot",
           "when": "cann-assist.streamingDiff"
         }
       ],
       "cann-assist.cannAssistSubMenu": [
         {
           "command": "cann-assist.focusCANNASSISTInputWithoutClear",
-          "group": "CANN-ASSIST"
+          "group": "CANNBot"
         },
         {
           "command": "cann-assist.focusEdit",
-          "group": "CANN-ASSIST",
+          "group": "CANNBot",
           "when": "!editorReadonly"
         },
         {
           "submenu": "cann-assist.codeAssist",
-          "group": "CANN-ASSIST_ai@1"
+          "group": "CANNBot_ai@1"
         },
         {
           "submenu": "cann-assist.docAssist",
-          "group": "CANN-ASSIST_ai@2"
+          "group": "CANNBot_ai@2"
         },
         {
           "submenu": "OptixChat.utWorkflow",
-          "group": "CANN-ASSIST_ai@3"
+          "group": "CANNBot_ai@3"
         }
       ],
       "cann-assist.codeAssist": [
         {
           "command": "cann-assist.codeReview",
-          "group": "CANN-ASSIST_ai@1"
+          "group": "CANNBot_ai@1"
         },
         {
           "command": "cann-assist.showReviewComments",
-          "group": "CANN-ASSIST_ai@2"
+          "group": "CANNBot_ai@2"
         }
       ],
       "cann-assist.docAssist": [
         {
           "command": "cann-assist.docGenerate",
-          "group": "CANN-ASSIST_ai@1"
+          "group": "CANNBot_ai@1"
         },
         {
           "submenu": "OptixChat.docChecks",
-          "group": "CANN-ASSIST_ai@2"
+          "group": "CANNBot_ai@2"
         }
       ],
       "explorer/context": [
@@ -979,15 +979,15 @@
       "cann-assist.cannSubMenu": [
         {
           "submenu": "cann-assist.codeAssist",
-          "group": "CANN-ASSIST_ai@1"
+          "group": "CANNBot_ai@1"
         },
         {
           "submenu": "cann-assist.docAssist",
-          "group": "CANN-ASSIST_ai@2"
+          "group": "CANNBot_ai@2"
         },
         {
           "command": "OptixChat.utWorkflow",
-          "group": "CANN-ASSIST_ai@3"
+          "group": "CANNBot_ai@3"
         }
       ],
       "view/title": [
@@ -1045,14 +1045,14 @@
       "activitybar": [
         {
           "id": "cann-assist",
-          "title": "CANN-ASSIST",
+          "title": "CANNBot",
           "icon": "media/sidebar-icon.png"
         }
       ],
       "panel": [
         {
           "id": "cann-assistConsole",
-          "title": "CANN-ASSIST Console",
+          "title": "CANNBot Console",
           "icon": "$(window)"
         }
       ]
@@ -1062,7 +1062,7 @@
         {
           "type": "webview",
           "id": "cann-assist.GUIView",
-          "name": "CANN-ASSIST",
+          "name": "CANNBot",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible",
           "when": "cann-assist.activeGUI == 'cann-assist'"
@@ -1080,7 +1080,7 @@
         {
           "type": "webview",
           "id": "cann-assist.cannAssistConsoleView",
-          "name": "CANN-ASSIST Console",
+          "name": "CANNBot Console",
           "icon": "$(window)",
           "visibility": "visible",
           "when": "config.cann-assist.enableConsole"
@@ -1103,8 +1103,8 @@
     ],
     "authentication": [
       {
-        "id": "CANN-ASSIST",
-        "label": "CANN-ASSIST"
+        "id": "CANNBot",
+        "label": "CANNBot"
       }
     ]
   },

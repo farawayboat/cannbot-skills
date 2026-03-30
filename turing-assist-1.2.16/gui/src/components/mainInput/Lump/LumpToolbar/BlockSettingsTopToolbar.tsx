@@ -23,7 +23,7 @@ import { useCreditStatus } from "../../../../hooks/useCredits";
 import { CONFIG_ROUTES } from "../../../../util/navigation";
 import { AssistantAndOrgListbox } from "../../../AssistantAndOrgListbox";
 
-export function BlockSettingsTopToolbar() {
+export function BlockSettingsTopToolbar({ hideConfigButtons }: { hideConfigButtons?: boolean }) {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { selectedProfile } = useAuth();
@@ -99,7 +99,7 @@ export function BlockSettingsTopToolbar() {
           </ToolTip>
         )}
 
-        {!hasActiveContent && (
+        {!hasActiveContent && !hideConfigButtons && (
           <div className="flex items-center gap-1.5">
             {isUsingFreeTrial && (
               <ToolTip content="View remaining starter credits">
@@ -135,11 +135,13 @@ export function BlockSettingsTopToolbar() {
         )}
       </div>
 
-      <ToolTip place="top" content="Select Config">
-        <div>
-          <AssistantAndOrgListbox variant="lump" />
-        </div>
-      </ToolTip>
+      {!hideConfigButtons && (
+        <ToolTip place="top" content="Select Config">
+          <div>
+            <AssistantAndOrgListbox variant="lump" />
+          </div>
+        </ToolTip>
+      )}
     </div>
   );
 }

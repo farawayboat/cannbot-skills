@@ -12,6 +12,11 @@ import {
 } from "../";
 import { GlobalContext } from "../util/GlobalContext";
 import { editConfigFile } from "../util/paths";
+import {
+  DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+  DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_RERANK_MODEL_CONFIG,
+} from "./default";
 
 function stringify(obj: any, indentation?: number): string {
   return JSON.stringify(
@@ -27,8 +32,49 @@ export function addModel(
   model: JSONModelDescription,
   role?: keyof ExperimentalModelRoles,
 ) {
+  // 检查是否与内置模型名称重复，如果重复则自动添加数字后缀
+  const allBuiltInModels = [
+    ...DEFAULT_CHAT_MODEL_CONFIGS,
+    ...DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
+    ...DEFAULT_RERANK_MODEL_CONFIG,
+  ];
+
+  // 辅助函数：获取基础名称（去掉数字后缀）
+  const getBaseName = (title: string) => title.replace(/\s*\(\d+\)\s*$/, '').trim();
+
   editConfigFile(
     (config) => {
+      // 获取用户已添加的所有模型的基础名称
+      const existingTitles = new Set<string>();
+      config.models?.forEach((m: any) => {
+        existingTitles.add(getBaseName(m.title));
+        existingTitles.add(m.title);
+      });
+
+      // 检查模型名称是否与内置模型重复
+      const baseName = getBaseName(model.title);
+      const isBuiltIn = allBuiltInModels.some(
+        (m) => m.title === baseName || m.title === model.title || m.model === baseName || m.model === model.title,
+      );
+
+      if (isBuiltIn) {
+        console.warn(
+          `[addModel] 模型名称 "${model.title}" 与内置模型重复，自动添加后缀`,
+        );
+        // 找到下一个可用的后缀
+        let suffix = 1;
+        let newTitle = `${baseName} (${suffix})`;
+        while (
+          allBuiltInModels.some((m) => m.title === newTitle) ||
+          existingTitles.has(newTitle)
+        ) {
+          suffix++;
+          newTitle = `${baseName} (${suffix})`;
+        }
+        model.title = newTitle;
+        existingTitles.add(newTitle); // 添加到已存在集合中
+      }
+
       if (config.models?.some((m) => stringify(m) === stringify(model))) {
         return config;
       }
@@ -70,7 +116,7 @@ export function addModel(
         config.models = [];
       }
 
-      const desc: ModelConfig = {
+      const desc = {
         name: model.title,
         provider: model.provider,
         model: model.model,
@@ -78,7 +124,9 @@ export function addModel(
         apiBase: model.apiBase,
         maxStopWords: model.maxStopWords,
         defaultCompletionOptions: model.completionOptions,
-      };
+        contextLength: model.contextLength,
+        roles: model.roles,
+      } as ModelConfig;
       config.models.push(desc);
       return config;
     },

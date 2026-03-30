@@ -117,7 +117,7 @@ export async function activate(context: vscode.ExtensionContext) {
     );
     vscode.window
       .showWarningMessage(
-        "Error activating the CANN-ASSIST extension.",
+        "Error activating the CANNBot extension.",
         "View Logs",
         "Retry",
       )

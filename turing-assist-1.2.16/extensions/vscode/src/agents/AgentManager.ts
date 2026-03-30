@@ -27,7 +27,7 @@ export class AgentManager {
   private readonly agentConfigs: AgentConfig[] = [
     {
       id: "cann-assist",
-      name: "CANN-ASSIST",
+      name: "CANNBot",
       icon: "$(rocket)",
       description: "AI assistant for CANN development",
       viewId: "cann-assist.GUIView",
@@ -149,7 +149,7 @@ export class AgentManager {
         try {
           await vscode.commands.executeCommand("cann-assist.newSession");
         } catch (error) {
-          console.warn("[AgentManager] CANN-ASSIST newSession命令失败:", error);
+          console.warn("[AgentManager] CANNBot newSession命令失败:", error);
         }
       }
 

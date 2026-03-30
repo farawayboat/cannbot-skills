@@ -66,6 +66,7 @@ import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
   DEFAULT_QUOTA,
+  DEFAULT_RERANK_MODEL_CONFIG,
 } from "./default";
 import { getWorkspaceRcConfigs } from "./json/loadRcConfigs";
 import { loadConfigContextProviders } from "./loadContextProviders";
@@ -265,11 +266,8 @@ async function intermediateToFinalConfig({
   };
   // Auto-detect models
   let models: BaseLLM[] = [];
-  
+
   // Add built-in chat models from OBS config
-  console.log(`[loadConfig] DEFAULT_CHAT_MODEL_CONFIGS:`, DEFAULT_CHAT_MODEL_CONFIGS);
-  console.log(`[loadConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG:`, DEFAULT_AUTOCOMPLETE_MODEL_CONFIG);
-  
   if (DEFAULT_CHAT_MODEL_CONFIGS.length > 0) {
     console.log(`[loadConfig] 添加 ${DEFAULT_CHAT_MODEL_CONFIGS.length} 个内置 chat models`);
     config.models.push(...DEFAULT_CHAT_MODEL_CONFIGS);
@@ -291,6 +289,15 @@ async function intermediateToFinalConfig({
     console.log(`[loadConfig] 添加 ${DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.length} 个内置 autocomplete models，总共 ${mergedAutocompleteModels.length} 个`);
   } else {
     console.log(`[loadConfig] DEFAULT_AUTOCOMPLETE_MODEL_CONFIG is empty, not adding built-in autocomplete models`);
+  }
+
+  // 合并 rerank 模型
+  let rerankModels: any[] = [];
+  if (DEFAULT_RERANK_MODEL_CONFIG.length > 0) {
+    console.log(`[loadConfig] 添加 ${DEFAULT_RERANK_MODEL_CONFIG.length} 个内置 rerank models:`, DEFAULT_RERANK_MODEL_CONFIG.map(m => m.title));
+    rerankModels = [...DEFAULT_RERANK_MODEL_CONFIG];
+  } else {
+    console.log(`[loadConfig] DEFAULT_RERANK_MODEL_CONFIG 为空，未添加内置 rerank models`);
   }
   
   await Promise.all(
@@ -547,7 +554,7 @@ async function intermediateToFinalConfig({
       summarize: models,
       autocomplete: [...tabAutocompleteModels],
       embed: newEmbedder ? [newEmbedder] : [],
-      rerank: newReranker ? [newReranker] : [],
+      rerank: rerankModels.length > 0 ? rerankModels : (newReranker ? [newReranker] : []),
       subagent: [],
     },
     selectedModelByRole: {
@@ -686,6 +693,7 @@ function llmToSerializedModelDescription(llm: ILLM): ModelDescription {
     envSecretLocations: llm.envSecretLocations,
     sourceFile: llm.sourceFile,
     isFromAutoDetect: llm.isFromAutoDetect,
+    isBuiltIn: (llm as any).isBuiltIn ?? false,
   };
 }
 
@@ -866,6 +874,7 @@ async function loadContinueConfigFromJson(
   workOsAccessToken: string | undefined,
   overrideConfigJson: SerializedContinueConfig | undefined,
 ): Promise<ConfigResult<ContinueConfig>> {
+  console.log("[LOADCONFIG_JSON] ===== loadContinueConfigFromJson 开始 =====");
   const workspaceConfigs = await getWorkspaceRcConfigs(ide);
   // Serialized config
   let {

@@ -1,5 +1,6 @@
 import { BuiltInToolNames } from "core/tools/builtIn";
 import { useContext, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { IdeMessengerContext } from "../../../../context/IdeMessenger";
 import { useAppDispatch, useAppSelector } from "../../../../redux/hooks";
 import {
@@ -46,7 +47,7 @@ const isTerminalCommand = (toolCallState: any) => {
   );
 };
 
-export function LumpToolbar() {
+export function LumpToolbar({ hideConfigButtons }: { hideConfigButtons?: boolean }) {
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   const ttsActive = useAppSelector((state) => state.ui.ttsActive);
@@ -73,6 +74,7 @@ export function LumpToolbar() {
   );
   const runningTerminalCalls = runningToolCalls.filter(isTerminalCommand);
   const hasRunningTerminalCommand = runningTerminalCalls.length > 0;
+  const { t } = useTranslation();
 
   // Simple handler: stop ALL running terminal commands
   const handleStopAllTerminalCommands = async () => {
@@ -187,7 +189,9 @@ export function LumpToolbar() {
   // Only show terminal streaming for actual terminal commands
   if (hasRunningTerminalCommand) {
     const count = runningTerminalCalls.length;
-    const stopText = `Stop Terminal${count > 1 ? ` (${count})` : ""}`;
+    const stopText = count > 1 
+      ? t("toolbar.stopTerminalCount", { count })
+      : t("toolbar.stopTerminal");
     return (
       <StreamingToolbar onStop={handleStopAction} displayText={stopText} />
     );
@@ -208,5 +212,5 @@ export function LumpToolbar() {
     );
   }
 
-  return <BlockSettingsTopToolbar />;
+  return <BlockSettingsTopToolbar hideConfigButtons={hideConfigButtons} />;
 }

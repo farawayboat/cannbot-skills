@@ -11,10 +11,10 @@ import * as vscode from "vscode";
 import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
 import { MCPService } from "../../services/MCPService";
-import { OpenCodeService } from "../../services/OpenCodeService";
 import { OpenCodeConfigService } from "../../services/OpenCodeConfigService";
-import { SkillsService, SkillConfig, SkillContent } from "../../services/SkillsService";
+import { OpenCodeService } from "../../services/OpenCodeService";
 import { PermissionService } from "../../services/PermissionService";
+import { SkillConfig, SkillContent, SkillsService } from "../../services/SkillsService";
 // import { UsageService } from "../../services/UsageService";  // 禁用 API 速率限制功能
 
 // ============================================================================
@@ -138,7 +138,7 @@ export function requireLogin(handler: MessageHandler): MessageHandler {
             console.log("[RequireLogin] User not logged in, redirecting to login page");
             await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
             await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-            vscode.window.showInformationMessage("请先登录 CANN-ASSIST 才能使用此功能");
+            vscode.window.showInformationMessage("请先登录 CANNBot 才能使用此功能");
             return;
         }
         return handler(message, context);

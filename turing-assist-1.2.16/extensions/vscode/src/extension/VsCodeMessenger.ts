@@ -127,7 +127,7 @@ export class VsCodeMessenger {
           // 创建 Webview 面板来显示 HTML 内容
           const panel = vscode.window.createWebviewPanel(
             'privacyPolicy',
-            'CANN-ASSIST 隐私政策',
+            'CANNBot 隐私政策',
             vscode.ViewColumn.Active,
             {
               enableScripts: true,
@@ -951,11 +951,11 @@ export class VsCodeMessenger {
         await loadSkillsFromDir(claudeSkillsDisabledDir, false);
         
         // Load from .continue/skills (enabled)
-        const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
+        const continueSkillsDir = path.join(workspacePath, ".CANNBot", "skills");
         await loadSkillsFromDir(continueSkillsDir, true);
         
         // Load from .continue/skills-disabled (disabled)
-        const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
+        const continueSkillsDisabledDir = path.join(workspacePath, ".CANNBot", "skills-disabled");
         await loadSkillsFromDir(continueSkillsDisabledDir, false);
       }
       

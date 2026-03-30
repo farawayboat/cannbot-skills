@@ -20,7 +20,7 @@ export function isOnPremSession(
 }
 
 export enum AuthType {
-  WorkOsProd = "CANN-ASSIST",
+  WorkOsProd = "CANNBot",
   WorkOsStaging = "continue-staging",
   OnPrem = "on-prem",
 }

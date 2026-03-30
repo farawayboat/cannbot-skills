@@ -7,17 +7,17 @@
  * @module components/OpenCode/ChatView
  */
 
-import { AlertCircle, Code, Loader2, X } from "lucide-react";
+import { AlertCircle, Loader2, X } from "lucide-react";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { OpenCodeConnectionStatus, OpenCodeFileAttachment, OpenCodeMessage, OpenCodePartType, OpenCodeSessionInfo, OpenCodeSessionStatus, OpenCodeTextPart, SessionMode } from "../../../shared/types/session";
-import { useSessionRevert } from "../../hooks/useSessionRevert";
-import { computeContextUsage } from "../../lib/session-metrics";
-import { useSessionDiff } from "../../hooks/useSessionDiff";
-import { useTheme } from "../../hooks/useTheme";
-import { useOpenCodeMCPStore } from "../../stores/opencodeMcpStore";
 import logoBlack from "../../assets/cann-assist-icon-black.png";
 import logoWhite from "../../assets/cann-assist-icon-white.png";
+import { useSessionDiff } from "../../hooks/useSessionDiff";
+import { useSessionRevert } from "../../hooks/useSessionRevert";
+import { useTheme } from "../../hooks/useTheme";
+import { computeContextUsage } from "../../lib/session-metrics";
+import { useOpenCodeMCPStore } from "../../stores/opencodeMcpStore";
 import {
     useOpenCodeProviders,
     useOpenCodeSelectedModel,
@@ -25,16 +25,16 @@ import {
 } from "../../stores/opencodeStore";
 import { useSessionManagerStore } from "../../stores/sessionManagerStore";
 import { ModeSwitcher } from "../shared/ModeSwitcher";
-import { ChatQuestionFlow } from "./ChatQuestion";
 import { ChatPermissionFlow } from "./ChatPermission";
+import { ChatQuestionFlow } from "./ChatQuestion";
 import { ChatTurn } from "./ChatTurn";
+import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { McpConfigDialog } from "./McpConfigDialog";
 import { McpStatusPanel } from "./McpStatusPanel";
 import { PromptInput } from "./PromptInput";
 import { PromptToolbar } from "./PromptToolbar";
 import { ReviewPanel } from "./Review";
 import { SessionTaskList } from "./SessionTaskList";
-import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { SkillPickerDialog } from "./SkillPickerDialog";
 import { StatusBar } from "./StatusBar";
 // ============================================================================
@@ -1464,7 +1464,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         setIsLoading(true);
 
         // 延迟请求连接状态，确保消息监听器已注册
-        // 这解决了从 CANN-ASSIST 直接切换到 opencode 时的竞态条件
+        // 这解决了从 CANNBot 直接切换到 opencode 时的竞态条件
         setTimeout(() => {
             if (typeof window !== "undefined" && (window as any).vscode) {
                 console.log("[ChatView] 发送 getConnectionStatus 请求");
@@ -3394,7 +3394,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     <div className="flex flex-col items-center justify-center h-full text-center p-8">
                         <img
                             src={logoSrc}
-                            alt="CANN-ASSIST"
+                            alt="CANNBot"
                             className="w-60 h-auto object-contain mb-6"
                         />
                         <p className="text-base text-muted-foreground mb-2">

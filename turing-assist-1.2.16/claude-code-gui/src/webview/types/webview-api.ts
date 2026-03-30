@@ -9,6 +9,7 @@
  * @module webview-api
  */
 
+import { OpenCodeConnectionStatus } from "../../shared/types/session";
 import type {
     AccountInfo,
     MCPServerInfo,
@@ -18,7 +19,6 @@ import type {
     ToolDefinition,
     ToolInput,
 } from "./claude-events";
-import { OpenCodeConnectionStatus } from "../../shared/types/session";
 import type { SessionInitOptions, SettingsState } from "./state";
 
 // ============================================================================
@@ -1270,7 +1270,7 @@ export interface FileContentRequest extends BaseWebviewMessage {
 }
 
 /**
- * Switch to CANN-ASSIST request - switches to CANN-ASSIST view
+ * Switch to CANNBot request - switches to CANNBot view
  */
 export interface SwitchToCannAssistRequest extends BaseWebviewMessage {
     type: "switchToCannAssist";

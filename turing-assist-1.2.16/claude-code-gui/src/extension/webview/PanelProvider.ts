@@ -6,10 +6,10 @@ import * as vscode from "vscode";
 import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
-import { OpenCodeService } from "../services/OpenCodeService";
 import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
-import { SkillsService, SkillConfig, SkillContent } from "../services/SkillsService";
+import { OpenCodeService } from "../services/OpenCodeService";
 import { PermissionService } from "../services/PermissionService";
+import { SkillConfig, SkillContent, SkillsService } from "../services/SkillsService";
 // import { UsageService } from "../services/UsageService";  // 禁用 API 速率限制功能
 import type { ClaudeMessage } from "../../shared/types";
 import { ClaudeMessageProcessor, type MessagePoster } from "./ClaudeMessageProcessor";
@@ -837,7 +837,7 @@ export class PanelProvider {
         this.newSession();
 
         vscode.window.showInformationMessage(
-            "WSL configuration changed. Started a new CANN-ASSIST session.",
+            "WSL configuration changed. Started a new CANNBot session.",
             "OK",
         );
     }

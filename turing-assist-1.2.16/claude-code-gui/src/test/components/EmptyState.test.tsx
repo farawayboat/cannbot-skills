@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { EmptyState } from "../../webview/components/Chat/JourneyTimeline/EmptyState";
 
 describe("EmptyState", () => {
@@ -14,7 +14,7 @@ describe("EmptyState", () => {
             render(<EmptyState />);
 
             // The component renders an image with alt text
-            const img = screen.getByAltText("CANN-ASSIST");
+            const img = screen.getByAltText("CANNBot");
             expect(img).toBeInTheDocument();
             expect(img).toHaveClass("empty-state-icon");
         });

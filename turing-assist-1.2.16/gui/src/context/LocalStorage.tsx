@@ -6,7 +6,7 @@ interface LocalStorageType {
 }
 
 const DEFAULT_LOCAL_STORAGE: LocalStorageType = {
-  fontSize: 14,
+  fontSize: 12,
 };
 
 const LocalStorageContext = createContext<LocalStorageType>(
@@ -21,7 +21,7 @@ export const LocalStorageProvider: React.FC<{ children: React.ReactNode }> = ({
   // Helper function to sync state with localStorage
   const syncWithLocalStorage = () => {
     const isJetbrains = getLocalStorage("ide") === "jetbrains";
-    const fontSize = getLocalStorage("fontSize") ?? (isJetbrains ? 15 : 14);
+    const fontSize = getLocalStorage("fontSize") ?? (isJetbrains ? 15 : 12);
 
     setValues((prev) => ({
       ...prev,

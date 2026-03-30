@@ -3,7 +3,6 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AssistantAndOrgListbox } from "../../components/AssistantAndOrgListbox";
-import { CliInstallBanner } from "../../components/CliInstallBanner";
 import Alert from "../../components/gui/Alert";
 import { Divider } from "../../components/ui/Divider";
 import { TabGroup } from "../../components/ui/TabGroup";
@@ -98,7 +97,7 @@ function ConfigPage() {
           <div className="space-y-6 px-4 py-4">
             {allTabs.find((tab) => tab.id === activeTab)?.component}
           </div>
-          <CliInstallBanner permanentDismissal={true} />
+          {/* <CliInstallBanner permanentDismissal={true} /> */}
         </div>
       </div>
     </div>

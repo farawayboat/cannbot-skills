@@ -32,6 +32,7 @@ export interface ToolbarOptions {
   hideAddContext?: boolean;
   enterText?: string;
   hideSelectModel?: boolean;
+  hideUseActiveFile?: boolean;
 }
 
 interface InputToolbarProps {
@@ -175,7 +176,7 @@ function InputToolbar(props: InputToolbarProps) {
           }}
         >
           {!isInEdit && <ContextStatus />}
-          {!props.toolbarOptions?.hideUseCodebase && !isInEdit && (
+          {!props.toolbarOptions?.hideUseCodebase && !props.toolbarOptions?.hideUseActiveFile && !isInEdit && (
             <div className="hidden transition-colors duration-200 hover:underline md:flex">
               <HoverItem
                 className={

@@ -14,16 +14,16 @@
 
 <p></p>
 
-<h1 align="center">CANN-ASSIST</h1> 
+<h1 align="center">CANNBot</h1> 
 
 <div align="center">
 
 <div align="left">
 
 ## 介绍
-CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continuedev/continue)进行二次开发，是一款专为CANN社区开发人员打造的AI辅助工具，旨在显著提升开发效率与代码质量。
+CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/continue)进行二次开发，是一款专为CANN社区开发人员打造的AI辅助工具，旨在显著提升开发效率与代码质量。
 
-开发者在日常开发中，CANN-ASSIST能快速辅助完成代码续写、对话问答等功能，提高工作效率与代码质量。
+开发者在日常开发中，CANNBot能快速辅助完成代码续写、对话问答等功能，提高工作效率与代码质量。
 
 ## 软件架构
 1. 软件由前端交互层，与后端服务层组成。
@@ -47,7 +47,7 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 
 ### 2. 插件配置
 
-* 点击右上⻆⼩⻮轮后，选中打开 CANN-ASSIST 的配置⽂件。
+* 点击右上⻆⼩⻮轮后，选中打开 CANNBot 的配置⽂件。
 
     <img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_config_step1.png" alt="" width="45%">
 
@@ -58,7 +58,7 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 
 ### 1.  模型选择、快捷键
 
-* 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 CANN-ASSIST 中选择指定的模型。
+* 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 CANNBot 中选择指定的模型。
 
     <img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_usage_step1.png" alt="" width="45%">
 
@@ -73,7 +73,7 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 
 ### 2.  智能问答
 
-* 在CANN-ASSIST的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
+* 在CANNBot的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
 
     <img src="https://gitee.com/songchengxin7/cann-assist-media/raw/master/media/tutorial_usage_step3.png" alt="" width="50%">
 
@@ -215,4 +215,4 @@ CANN-ASSIST代码助手基于开源项目[Continue](https://github.com/continued
 
 ## License
 
-[Apache 2.0 © 2025 CANN-ASSIST Dev, Inc.](https://gitee.com/ascend/ai_assistant/blob/cann/turing-assist/LICENSE)
+[Apache 2.0 © 2025 CANNBot Dev, Inc.](https://gitee.com/ascend/ai_assistant/blob/cann/turing-assist/LICENSE)

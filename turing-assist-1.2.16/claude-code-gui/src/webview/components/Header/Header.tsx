@@ -1,20 +1,18 @@
-import React, { useCallback } from "react";
-import type { SessionInfo } from "../App";
 import {
-    MessageSquarePlus,
-    History,
-    X,
-    Loader2,
-    ChevronDown,
+    ArrowRightLeft,
     Bot,
     Cpu,
-    ArrowRightLeft,
+    History,
+    MessageSquarePlus,
+    X
 } from "lucide-react";
+import React, { useCallback } from "react";
+import type { SessionInfo } from "../App";
 // import { useUsageStore } from "../../stores/usageStore";  // 禁用 API 速率限制功能
-import { useChatStore } from "../../stores/chatStore";
-import { useActiveMode } from "../../stores/sessionManagerStore";
 import { SessionMode } from "../../../shared/types/session";
 import { useTranslation } from "../../hooks/useTranslation";
+import { useChatStore } from "../../stores/chatStore";
+import { useActiveMode } from "../../stores/sessionManagerStore";
 
 // ============================================================================
 // Constants
@@ -157,11 +155,11 @@ export const Header: React.FC<HeaderProps> = ({
 
                     <div className="h-6 w-px bg-white/10 mx-1" />
 
-                    {/* Switch Back to CANN-ASSIST Button */}
+                    {/* Switch Back to CANNBot Button */}
                     <button
                         onClick={onSwitchToCannAssist}
                         className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
-                        title="Switch back to CANN-ASSIST"
+                        title="Switch back to CANNBot"
                         disabled={isProcessing}
                     >
                         <Cpu className={ICON_SIZE} />

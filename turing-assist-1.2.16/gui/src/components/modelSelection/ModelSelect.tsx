@@ -6,13 +6,14 @@ import {
   PlusIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/Auth";
 import { AddModelForm } from "../../forms/AddModelForm";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { setDialogMessage, setShowDialog } from "../../redux/slices/uiSlice";
 import { updateSelectedModelByRole } from "../../redux/thunks/updateSelectedModelByRole";
-import { getMetaKeyLabel, isMetaEquivalentKeyPressed } from "../../util";
+import { isMetaEquivalentKeyPressed } from "../../util";
 import { CONFIG_ROUTES } from "../../util/navigation";
 import {
   Button,
@@ -37,17 +38,28 @@ interface Option {
   apiKey?: string;
   sourceFile?: string;
   isAutoDetected?: boolean;
+  isBuiltIn?: boolean;
 }
 
-function modelSelectTitle(model: any): string {
-  if (model?.title) return model?.title;
-  if (model?.model !== undefined && model?.model.trim() !== "") {
+function modelSelectTitle(model: any, t: (key: string) => string): string {
+  let title = "";
+  if (model?.title) {
+    title = model?.title;
+  } else if (model?.model !== undefined && model?.model.trim() !== "") {
     if (model?.class_name) {
-      return `${model?.class_name} - ${model?.model}`;
+      title = `${model?.class_name} - ${model?.model}`;
+    } else {
+      title = model?.model;
     }
-    return model?.model;
+  } else {
+    title = model?.class_name;
   }
-  return model?.class_name;
+  
+  if (model?.isBuiltIn) {
+    title += `（${t("common.builtIn")}）`;
+  }
+  
+  return title;
 }
 
 /**makeshift way to close the headlessui listbox due to absence of open state on the listbox */
@@ -120,6 +132,7 @@ function ModelOption({
 function ModelSelect() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const { t } = useTranslation();
 
   const isInEdit = useAppSelector((store) => store.session.isInEdit);
   const config = useAppSelector((state) => state.config.config);
@@ -127,6 +140,7 @@ function ModelSelect() {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [options, setOptions] = useState<Option[]>([]);
   const [sortedOptions, setSortedOptions] = useState<Option[]>([]);
+  const [formKey, setFormKey] = useState(0);
   const { selectedProfile } = useAuth();
   const tinyFont = useFontSize(-4);
 
@@ -156,13 +170,14 @@ function ModelSelect() {
 
   useEffect(() => {
     setOptions(
-      allModels.map((model) => {
+      allModels.map((model: any) => {
         return {
           value: model.title,
-          title: modelSelectTitle(model),
+          title: modelSelectTitle(model, t),
           apiKey: model.apiKey,
           sourceFile: model.sourceFile,
           isAutoDetected: model.isFromAutoDetect,
+          isBuiltIn: model.isBuiltIn,
         };
       }),
     );
@@ -209,10 +224,12 @@ function ModelSelect() {
 
     closeDropDown(buttonRef.current);
 
+    setFormKey((k) => k + 1);
     dispatch(setShowDialog(true));
     dispatch(
       setDialogMessage(
         <AddModelForm
+          key={formKey}
           onDone={() => {
             dispatch(setShowDialog(false));
           }}
@@ -252,7 +269,7 @@ function ModelSelect() {
           className="text-description h-[18px] gap-1 border-none"
         >
           <span className="line-clamp-1 break-all hover:brightness-110">
-            {modelSelectTitle(selectedModel) || "Select model"}
+            {modelSelectTitle(selectedModel, t) || "Select model"}
           </span>
           <ChevronDownIcon
             className="hidden h-2 w-2 flex-shrink-0 hover:brightness-110 min-[200px]:flex"
@@ -314,18 +331,18 @@ function ModelSelect() {
                   >
                     <span className="text-description text-2xs flex flex-row items-center">
                       <PlusIcon className="mr-1.5 h-3.5 w-3.5" />
-                      Add Chat model
+                      Add model
                     </span>
                   </ListboxOption>
                 </>
               )}
 
-              <Divider className="!my-0" />
+              {/* <Divider className="!my-0" />
               <div className="text-description flex items-center justify-start p-2">
                 <span className="block" style={{ fontSize: tinyFont }}>
                   <code>{getMetaKeyLabel()}'</code> to toggle model
                 </span>
-              </div>
+              </div> */}
             </>
           )}
         </ListboxOptions>

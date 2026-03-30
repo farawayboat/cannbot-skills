@@ -58,7 +58,7 @@ function getSuggestion(
             showOnCreate: true,
             interactive: true,
             trigger: "manual",
-            placement: "bottom-start",
+            placement: "top-start",
             maxWidth: `${window.innerWidth - 24}px`,
           });
 
@@ -163,17 +163,18 @@ export function getContextProviderDropdownOptions(
         .sort((c, _) => (c.id === "file" ? -1 : 1)) || [];
 
     if (contextProviderMatches.length) {
-      contextProviderMatches.push({
-        title: "Add more context providers",
-        type: "action",
-        action: () => {
-          ideMessenger.post(
-            "openUrl",
-            "https://docs.continue.dev/customization/context-providers#built-in-context-providers",
-          );
-        },
-        description: "",
-      });
+      // Temporarily hidden: "Add more context providers" link
+      // contextProviderMatches.push({
+      //   title: "Add more context providers",
+      //   type: "action",
+      //   action: () => {
+      //     ideMessenger.post(
+      //       "openUrl",
+      //       "https://docs.continue.dev/customization/context-providers#built-in-context-providers",
+      //     );
+      //   },
+      //   description: "",
+      // });
       return contextProviderMatches;
     }
 

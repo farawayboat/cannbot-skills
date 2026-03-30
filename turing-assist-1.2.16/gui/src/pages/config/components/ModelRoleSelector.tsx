@@ -70,11 +70,11 @@ const ModelRoleSelector = ({
         <div className="relative">
           {models.length === 0 ? (
             <ListboxButton
-              onClick={() => ideMessenger.post("openUrl", setupURL)}
-              className="bg-input border-command-border hover:bg-list-active hover:text-list-active-foreground text-description w-full justify-between rounded border px-2 py-1.5 underline hover:underline"
+              disabled={true}
+              className="bg-input border-command-border text-description w-full justify-between rounded border px-2 py-1.5"
             >
               <span className="line-clamp-1" style={{ fontSize: fontSize(-1) }}>
-                Setup {displayName} model
+                No models available
               </span>
             </ListboxButton>
           ) : (

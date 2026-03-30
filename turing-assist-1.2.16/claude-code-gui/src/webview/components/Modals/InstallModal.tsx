@@ -103,7 +103,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
                                 id="install-modal-title"
                                 className="text-lg font-semibold text-[var(--vscode-foreground)]"
                             >
-                                Install CANN-ASSIST
+                                Install CANNBot
                             </h2>
                             <p className="text-sm text-[var(--vscode-descriptionForeground)] mt-1">
                                 The CLI is required to use this extension
@@ -136,7 +136,7 @@ export const InstallModal: React.FC<InstallModalProps> = ({
 
                         <div>
                             <p className="text-sm font-medium text-[var(--vscode-foreground)]">
-                                Installing CANN-ASSIST...
+                                Installing CANNBot...
                             </p>
                             <p className="text-xs text-[var(--vscode-descriptionForeground)] mt-1">
                                 This may take a minute

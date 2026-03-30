@@ -6,16 +6,16 @@ import {
   SlashCommandSource,
 } from "core";
 import { memo, useMemo, useState } from "react";
-import { defaultBorderRadius, vscBackground } from "..";
+import { defaultBorderRadius } from "..";
 import { useAppSelector } from "../../redux/hooks";
 import { selectSlashCommandComboBoxInputs } from "../../redux/selectors";
+import { ModeSwitcher, ModeType } from "../chat";
 import { ContextItemsPeek } from "./belowMainInput/ContextItemsPeek";
 import { RulesPeek } from "./belowMainInput/RulesPeek";
 import { GradientBorder } from "./GradientBorder";
 import { ToolbarOptions } from "./InputToolbar";
 import { Lump } from "./Lump";
 import { TipTapEditor } from "./TipTapEditor";
-import { ModeSwitcher, ModeType } from "../chat";
 
 interface ContinueInputBoxProps {
   isLastUserInput: boolean;
@@ -29,8 +29,9 @@ interface ContinueInputBoxProps {
   contextItems?: ContextItemWithId[];
   appliedRules?: RuleMetadata[];
   hidden?: boolean;
-  inputId: string; // used to keep track of things per input in redux
+  inputId: string;
   onSkillsOpen?: () => void;
+  hideConfigButtons?: boolean;
 }
 
 const EDIT_DISALLOWED_CONTEXT_PROVIDERS = [
@@ -109,6 +110,7 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
       hideImageUpload: false,
       hideUseCodebase: false,
       hideSelectModel: false,
+      hideUseActiveFile: true,
       enterText: "发送",
     } as ToolbarOptions;
   }, [isInEdit, editModeState.applyState.status]);
@@ -135,14 +137,9 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
         </div>
       )}
       <div className={`relative flex flex-col px-2`}>
-        {props.isMainInput && <Lump />}
+        {props.isMainInput && <Lump hideConfigButtons={props.hideConfigButtons} />}
         <GradientBorder
           loading={isStreaming && (props.isLastUserInput || isInEdit) ? 1 : 0}
-          borderColor={
-            isStreaming && (props.isLastUserInput || isInEdit)
-              ? undefined
-              : vscBackground
-          }
           borderRadius={defaultBorderRadius}
         >
           <TipTapEditor

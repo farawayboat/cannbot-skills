@@ -16,6 +16,7 @@ export class DevDataSqliteDb {
       `CREATE TABLE IF NOT EXISTS tokens_generated (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             model TEXT NOT NULL,
+            model_title TEXT,
             provider TEXT NOT NULL,
             tokens_generated INTEGER NOT NULL,
             tokens_prompt INTEGER NOT NULL DEFAULT 0,
@@ -23,14 +24,24 @@ export class DevDataSqliteDb {
         )`,
     );
 
-    // Add tokens_prompt column if it doesn't exist
+    // Add model_title column if it doesn't exist
     const columnCheckResult = await db.all(
       "PRAGMA table_info(tokens_generated);",
     );
-    const columnExists = columnCheckResult.some(
+    const titleColumnExists = columnCheckResult.some(
+      (col: any) => col.name === "model_title",
+    );
+    if (!titleColumnExists) {
+      await db.exec(
+        "ALTER TABLE tokens_generated ADD COLUMN model_title TEXT;",
+      );
+    }
+
+    // Add tokens_prompt column if it doesn't exist
+    const promptColumnExists = columnCheckResult.some(
       (col: any) => col.name === "tokens_prompt",
     );
-    if (!columnExists) {
+    if (!promptColumnExists) {
       await db.exec(
         "ALTER TABLE tokens_generated ADD COLUMN tokens_prompt INTEGER NOT NULL DEFAULT 0;",
       );
@@ -42,18 +53,18 @@ export class DevDataSqliteDb {
     provider: string,
     promptTokens: number,
     generatedTokens: number,
+    modelTitle?: string,
   ) {
     const db = await DevDataSqliteDb.get();
     await db?.run(
-      "INSERT INTO tokens_generated (model, provider, tokens_prompt, tokens_generated) VALUES (?, ?, ?, ?)",
-      [model, provider, promptTokens, generatedTokens],
+      "INSERT INTO tokens_generated (model, model_title, provider, tokens_prompt, tokens_generated) VALUES (?, ?, ?, ?, ?)",
+      [model, modelTitle || null, provider, promptTokens, generatedTokens],
     );
   }
 
   public static async getTokensPerDay() {
     const db = await DevDataSqliteDb.get();
     const result = await db?.all(
-      // Return a sum of tokens_generated and tokens_prompt columns aggregated by day
       `SELECT date(timestamp) as day, sum(tokens_prompt) as promptTokens, sum(tokens_generated) as generatedTokens
         FROM tokens_generated
         GROUP BY date(timestamp)`,
@@ -64,10 +75,11 @@ export class DevDataSqliteDb {
   public static async getTokensPerModel() {
     const db = await DevDataSqliteDb.get();
     const result = await db?.all(
-      // Return a sum of tokens_generated and tokens_prompt columns aggregated by model
-      `SELECT model, sum(tokens_prompt) as promptTokens, sum(tokens_generated) as generatedTokens
+      `SELECT COALESCE(model_title, model) as modelTitle, model as modelName, provider,
+              sum(tokens_prompt) as promptTokens, sum(tokens_generated) as generatedTokens
         FROM tokens_generated
-        GROUP BY model`,
+        GROUP BY COALESCE(model_title, model), model, provider
+        ORDER BY modelTitle, provider`,
     );
     return result ?? [];
   }

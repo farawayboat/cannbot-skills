@@ -106,7 +106,7 @@ export type ToIdeFromWebviewOrCoreProtocol = {
   "stats/resetTokenUsage": [undefined, { success: boolean }];
   "stats/addTokenUsage": [{ tokens: number; model?: string; provider?: string }, { success: boolean }];
   "stats/getTokensPerDay": [undefined, { day: string; promptTokens: number; generatedTokens: number }[]];
-  "stats/getTokensPerModel": [undefined, { model: string; promptTokens: number; generatedTokens: number }[]];
+  "stats/getTokensPerModel": [undefined, { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number }[]];
 };
 
 export type ToWebviewOrCoreFromIdeProtocol = {

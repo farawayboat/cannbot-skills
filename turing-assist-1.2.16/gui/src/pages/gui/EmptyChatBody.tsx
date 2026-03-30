@@ -8,10 +8,10 @@ export interface EmptyChatBodyProps {
 }
 
 export function EmptyChatBody({ showOnboardingCard }: EmptyChatBodyProps) {
-  const { theme } = useVscTheme().theme;
+  const { themeMode } = useVscTheme();
   const ideMessenger = useContext(IdeMessengerContext);
 
-  const iconName = theme === "dark" ? "cann-assist-icon-white.png" : "cann-assist-icon-black.png";
+  const iconName = themeMode === "dark" ? "cann-assist-icon-white.png" : "cann-assist-icon-black.png";
   const iconSrc = window.vscMediaUrl
     ? `${window.vscMediaUrl}/cann-assist-logos/${iconName}`
     : `/cann-assist-logos/${iconName}`;

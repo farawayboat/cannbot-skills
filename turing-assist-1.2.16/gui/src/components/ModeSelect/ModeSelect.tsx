@@ -11,7 +11,7 @@ import { useAuth } from "../../context/Auth";
 import { useAppDispatch, useAppSelector } from "../../redux/hooks";
 import { selectSelectedChatModel } from "../../redux/slices/configSlice";
 import { setMode } from "../../redux/slices/sessionSlice";
-import { getFontSize, getMetaKeyLabel } from "../../util";
+import { getMetaKeyLabel } from "../../util";
 import { ToolTip } from "../gui/Tooltip";
 import { useMainEditor } from "../mainInput/TipTapEditor";
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "../ui";
@@ -140,11 +140,13 @@ export function ModeSelect() {
                   className="h-2.5 w-2.5 flex-shrink-0"
                 />
               </ToolTip>
+              {/* Chat模式后面的CtrlL已隐藏
               <span
                 className={`text-description-muted text-[${getFontSize() - 3}px] mr-auto`}
               >
                 {getMetaKeyLabel()}L
               </span>
+              */}
             </div>
             {mode === "chat" && <CheckIcon className="ml-auto h-3 w-3" />}
           </ListboxOption>
@@ -186,8 +188,8 @@ export function ModeSelect() {
             />
           </ListboxOption>
 
-          <ListboxOption
-            value="background"
+          {/* Background选项已隐藏
+          <ListboxOption value="background"
             className={"gap-1"}
             disabled={isLocalAgent}
           >
@@ -210,10 +212,13 @@ export function ModeSelect() {
               className={`ml-auto h-3 w-3 ${mode === "background" ? "" : "opacity-0"}`}
             />
           </ListboxOption>
+          */}
 
+          {/* Ctrl. for next mode选项已隐藏
           <div className="text-description-muted px-2 py-1">
             {`${metaKeyLabel} . for next mode`}
           </div>
+          */}
         </ListboxOptions>
       </div>
     </Listbox>

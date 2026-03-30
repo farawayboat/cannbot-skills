@@ -148,7 +148,7 @@ async function runVerification() {
     console.log('2. 在调试面板中选择 "Launch Extension"');
     console.log('3. 点击运行按钮 (F5)');
     console.log('4. 在新的 VS Code 窗口中，打开输出面板 (View → Output)');
-    console.log('5. 选择 "CANN-ASSIST-BETA" 输出通道');
+    console.log('5. 选择 "CANNBot-BETA" 输出通道');
     console.log('6. 查看解密日志消息:');
     console.log('   - "尝试解密模型 X 的API Key..."');
     console.log('   - "已解密并存储模型API Key: X"');

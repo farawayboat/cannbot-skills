@@ -22,6 +22,7 @@ import {
   ExtensionContext,
   ProgressLocation,
   Uri,
+  ViewColumn,
   window,
 } from "vscode";
 
@@ -30,7 +31,7 @@ import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
 import { UriEventHandler } from "./uriHandler";
 
-const AUTH_NAME = "CANNBot";
+const AUTH_NAME = "GitCode";
 
 const controlPlaneEnv = getControlPlaneEnvSync(true ? "production" : "none");
 
@@ -200,19 +201,15 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   get ideRedirectUri() {
+    const baseUrl = controlPlaneEnv.APP_URL;
     if (
       env.uriScheme === "vscode-insiders" ||
       env.uriScheme === "vscode" ||
       env.uriScheme === "code-oss"
     ) {
-      // We redirect to a page that says "you can close this page", and that page finishes the redirect
-      const url = new URL(controlPlaneEnv.APP_URL);
-      url.pathname = `oauth/callback`;
-      return url.toString();
+      return `${baseUrl}oauth/callback`;
     } else if (env.uriScheme === "codearts") {
-      const url = new URL(controlPlaneEnv.APP_URL);
-      url.pathname = `codearts/callback`;
-      return url.toString();
+      return `${baseUrl}codearts/callback`;
     }
     const publisher = this.context.extension.packageJSON.publisher;
     const name = this.context.extension.packageJSON.name;
@@ -222,6 +219,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   public static useOnboardingUri: boolean = false;
   get redirectUri() {
     return this.ideRedirectUri;
+  }
+
+  get ideType() {
+    return env.uriScheme;
   }
 
   public static hasAttemptedRefresh: Promise<void>;
@@ -503,6 +504,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     hubEnv: HubEnv,
     scopes: string[] = [],
   ) {
+    const isWebEnvironment = this.context.extension.extensionKind === 2;
+
+    if (isWebEnvironment) {
+      return await this.loginInWebview(codeChallenge, hubEnv, scopes);
+    }
+
     return await window.withProgress<string>(
       {
         location: ProgressLocation.Notification,
@@ -522,6 +529,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
           client_id: hubEnv.WORKOS_CLIENT_ID,
           redirect_uri: this.redirectUri,
           state: stateId,
+          ide_type: this.ideType,
         };
 
         Object.keys(params).forEach((key) =>
@@ -567,6 +575,104 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         }
       },
     );
+  }
+
+  private async loginInWebview(
+    codeChallenge: string,
+    hubEnv: HubEnv,
+    scopes: string[],
+  ): Promise<string> {
+    const stateId = uuidv4();
+    this._pendingStates.push(stateId);
+
+    const scopeString = scopes.join(" ");
+    const url = new URL("https://gitcode.com/oauth/authorize");
+    const params = {
+      response_type: "code",
+      client_id: hubEnv.WORKOS_CLIENT_ID,
+      redirect_uri: this.redirectUri,
+      state: stateId,
+      ide_type: this.ideType,
+    };
+
+    Object.keys(params).forEach((key) =>
+      url.searchParams.append(key, params[key as keyof typeof params]),
+    );
+
+    const oauthUrl = url.toString();
+
+    const panel = window.createWebviewPanel(
+      "gitcode-oauth-login",
+      "GitCode 登录",
+      ViewColumn.One,
+      { enableScripts: true, retainContextWhenHidden: true },
+    );
+
+    panel.webview.html = this.getOAuthWebviewHtml(oauthUrl);
+
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        panel.dispose();
+        reject(new Error("OAuth timeout"));
+      }, 10 * 60 * 1000);
+
+      panel.webview.onDidReceiveMessage((message) => {
+        clearTimeout(timeout);
+        if (message.type === "oauth-callback") {
+          if (message.code) {
+            this._pendingStates = this._pendingStates.filter((n) => n !== stateId);
+            resolve(message.code);
+          } else {
+            reject(new Error(message.error || "OAuth failed"));
+          }
+          panel.dispose();
+        }
+      });
+
+      panel.onDidDispose(() => {
+        clearTimeout(timeout);
+        if (!this._pendingStates.includes(stateId)) {
+          // Already resolved
+        } else {
+          reject(new Error("User cancelled"));
+        }
+      });
+    });
+  }
+
+  private getOAuthWebviewHtml(oauthUrl: string): string {
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitCode 登录</title>
+  <style>
+    body { margin: 0; padding: 0; }
+    iframe { width: 100vw; height: 100vh; border: none; }
+  </style>
+</head>
+<body>
+  <iframe src="${oauthUrl}" id="oauth-frame"></iframe>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const state = params.get("state");
+    const error = params.get("error");
+
+    if (code || error) {
+      window.parent.postMessage({ type: "oauth-callback", code, state, error }, "*");
+    }
+
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (data && (data.type === "oauth-callback" || data.type === "authorization_code")) {
+        window.parent.postMessage({ type: "oauth-callback", code: data.code, state: data.state }, "*");
+      }
+    });
+  </script>
+</body>
+</html>`;
   }
 
   /**

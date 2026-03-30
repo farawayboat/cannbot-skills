@@ -1,5 +1,6 @@
 import { ChatBubbleLeftRightIcon, CommandLineIcon, SparklesIcon, UserIcon } from "@heroicons/react/24/outline";
 import React from "react";
+import { useTranslation } from "react-i18next";
 import { lightGray, vscForeground } from "..";
 
 export type MessageRole = "user" | "assistant" | "system";
@@ -55,11 +56,12 @@ export const MessageHeader: React.FC<MessageHeaderProps> = ({
   };
 
   const getModeLabel = () => {
+    const { t } = useTranslation();
     switch (mode) {
       case "agent":
         return "Agent";
       case "chat":
-        return "Chat";
+        return t("chat.chat");
       case "plan":
         return "Plan";
       default:

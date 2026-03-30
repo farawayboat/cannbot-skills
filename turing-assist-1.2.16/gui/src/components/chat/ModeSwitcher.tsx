@@ -1,6 +1,7 @@
 import React, { useContext } from "react";
 import styled from "styled-components";
 import { IdeMessengerContext } from "../../context/IdeMessenger";
+import { vscBackground, vscForeground } from "../index";
 
 export type ModeType = "default" | "claude" | "opencode";
 
@@ -34,9 +35,9 @@ const PillButton = styled.button<{ active: boolean }>`
   border: none;
   border-radius: 9999px;
   background: ${(props) =>
-    props.active ? "rgba(251, 146, 60, 0.15)" : "transparent"};
+    props.active ? "rgba(249, 115, 22, 0.15)" : vscBackground};
   color: ${(props) =>
-    props.active ? "rgb(251, 146, 60)" : "rgba(255, 255, 255, 0.5)"};
+    props.active ? "rgb(249, 115, 22)" : vscForeground};
   cursor: pointer;
   transition: all 0.2s ease;
   outline: none;
@@ -44,13 +45,13 @@ const PillButton = styled.button<{ active: boolean }>`
 
   &:hover:not(:disabled) {
     color: ${(props) =>
-      props.active ? "rgb(251, 146, 60)" : "rgba(255, 255, 255, 0.8)"};
+      props.active ? "rgb(249, 115, 22)" : vscForeground};
     background: ${(props) =>
-      props.active ? "rgba(251, 146, 60, 0.15)" : "rgba(255, 255, 255, 0.05)"};
+      props.active ? "rgba(249, 115, 22, 0.15)" : "transparent"};
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 1px rgb(251, 146, 60);
+    box-shadow: 0 0 0 1px rgb(249, 115, 22);
   }
 
   &:disabled {

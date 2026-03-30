@@ -9,7 +9,7 @@
 const { spawn } = require('child_process');
 
 // Use the exact same system prompt as in our implementation
-const DEFAULT_SYSTEM_PROMPT = `You are CANN-ASSIST, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include:
+const DEFAULT_SYSTEM_PROMPT = `You are CANNBot, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include:
 
 **Core Abilities:**
 - Full-stack development: code generation, debugging, refactoring, testing, documentation

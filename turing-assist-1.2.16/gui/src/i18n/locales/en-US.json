@@ -15,6 +15,7 @@
     "back": "Back",
     "next": "Next",
     "previous": "Previous",
+    "builtIn": "Built-in",
     "retry": "Retry",
     "create": "Create",
     "name": "Name",
@@ -60,6 +61,7 @@
     "promptTokens": "Prompt Tokens",
     "tokensPerModel": "Tokens per Model",
     "model": "Model",
+    "modelTitle": "Model Name",
     "quotaConfiguredInSettings": "Daily quota configured in settings. Token usage tracked by day and model."
   },
   "configs": {
@@ -73,8 +75,6 @@
     "addRule": "Add rule",
     "addGlobalRule": "Add global rule",
     "addWorkspaceRule": "Add workspace rule",
-    "edit": "Edit",
-    "delete": "Delete",
     "bookmark": "Bookmark",
     "alwaysApplied": "Always applied",
     "builtInTools": "Built-in Tools",
@@ -188,13 +188,21 @@
     "tools": "Tools",
     "configs": "Configs",
     "skills": "Skills",
-    "tokenUsage": "Token Usage",
+    "tokenUsage": "Token",
     "indexing": "Indexing",
     "settings": "Settings",
     "startNewSession": "Start a new session",
+    "lastSession": "Last session",
     "addNewRule": "Add new rule",
     "createNewPromptFile": "Create a new .prompt file",
     "createsRuleFile": "Creates a rule file"
+  },
+  "toolbar": {
+    "generating": "Generating",
+    "stop": "Stop",
+    "dangerousCommand": "Potentially dangerous command",
+    "stopTerminal": "Stop Terminal",
+    "stopTerminalCount": "Stop Terminal ({{count}})"
   },
   "tools": {
     "title": "Tools",
@@ -233,9 +241,19 @@
     "agent": "Agent",
     "usedInModes": "Used in Chat, Plan, Agent mode",
     "configure": "Configure",
-    "setupUrl": "https://docs.continue.dev/chat/model-setup"
+    "setupUrl": "https://docs.continue.dev/chat/model-setup",
+    "additionalModelRoles": "Additional model roles",
+    "applyEmbedRerank": "Apply, Embed, Rerank",
+    "roleApply": "Apply",
+    "roleApplyDesc": "Used to apply generated codeblocks to files",
+    "roleEmbed": "Embed",
+    "roleEmbedDesc": "Used to generate and query embeddings for the @codebase and @docs context providers",
+    "roleRerank": "Rerank",
+    "roleRerankDesc": "Used for reranking results from the @codebase and @docs context providers"
   },
   "chat": {
+    "chat": "Chat",
+    "plan": "Plan",
     "empty": "Start a new conversation",
     "sendMessage": "Send message",
     "thinking": "Thinking",
@@ -256,7 +274,11 @@
     "noSessionsFound": "No past sessions found. To start a new session, either click on \"+\" button or use the keyboard shortcut: ",
     "clearSessionsTitle": "Clear sessions",
     "clearSessionsText": "Are you sure you want to permanently delete all chat sessions, including current chat session?",
-    "clearChats": "Clear chats"
+    "clearChats": "Clear chats",
+    "today": "Today",
+    "thisWeek": "This Week",
+    "thisMonth": "This Month",
+    "older": "Older"
   },
   "settings": {
     "title": "User Settings",
@@ -275,6 +297,7 @@
     "showChatScrollbarDescription": "Enables a scrollbar in the chat window",
     "textToSpeech": "Text-to-Speech Output",
     "textToSpeechDescription": "Reads LLM responses aloud with TTS",
+    "stopTts": "Stop TTS",
     "enableSessionTitles": "Enable Session Titles",
     "enableSessionTitlesDescription": "Generates summary titles for each chat session after the first message, using the current Chat model",
     "formatMarkdown": "Format Markdown",
@@ -307,32 +330,18 @@
     "codebaseUseToolCallingOnly": "@Codebase: use tool calling only",
     "codebaseUseToolCallingOnlyDescription": "@codebase context provider will only use tool calling for code retrieval.",
     "streamAfterToolRejection": "Stream after tool rejection",
-    "streamAfterToolRejectionDescription": "Streaming will continue after the tool call is rejected."
+    "streamAfterToolRejectionDescription": "Streaming will continue after the tool call is rejected.",
+    "disableAutocompleteInFiles": "Disable autocomplete in files",
+    "disableAutocompleteInFilesDesc": "List of comma-separated glob pattern to disable autocomplete in matching files."
   },
-  "tabs": {
-    "back": "Back",
-    "models": "Models",
-    "rules": "Rules",
-    "tools": "Tools",
-    "configs": "Configs",
-    "skills": "Skills",
-    "tokenUsage": "Token Usage",
-    "indexing": "Indexing",
-    "settings": "Settings",
-    "startNewSession": "Start a new session",
-    "addNewRule": "Add new rule",
-    "createNewPromptFile": "Create a new .prompt file",
-    "createsRuleFile": "Creates a rule file",
-    "chat": "Chat",
-    "lastSession": "Last Session"
-  },
+
   "layout": {
     "newSession": "New Session",
     "viewHistory": "View History",
     "openSettings": "Open Settings"
   },
   "addModel": {
-    "title": "Add Chat model",
+    "title": "Add model",
     "provider": "Provider",
     "model": "Model",
     "installProvider": "Install provider",

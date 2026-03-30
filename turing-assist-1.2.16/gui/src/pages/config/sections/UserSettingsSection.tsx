@@ -285,8 +285,8 @@ export function UserSettingsSection() {
                 />
                 <UserSetting
                   type="input"
-                  title="Disable autocomplete in files"
-                  description="List of comma-separated glob pattern to disable autocomplete in matching files."
+                  title={t("experimental.disableAutocompleteInFiles")}
+                  description={t("experimental.disableAutocompleteInFilesDesc")}
                   placeholder="**/*.(txt,md)"
                   value={formDisableAutocomplete}
                   onChange={setFormDisableAutocomplete}

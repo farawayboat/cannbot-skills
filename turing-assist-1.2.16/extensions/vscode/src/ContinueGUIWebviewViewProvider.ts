@@ -136,7 +136,7 @@ export class ContinueGUIWebviewViewProvider
         <script>const vscode = acquireVsCodeApi();</script>
         <link href="${styleMainUri}" rel="stylesheet">
 
-        <title>CANN-ASSIST</title>
+        <title>CANNBot</title>
         <style>
           :root {
             --skel-bg: #181818;

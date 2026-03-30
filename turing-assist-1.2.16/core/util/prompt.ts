@@ -57,6 +57,12 @@ const EXECUTE_MODE_INSTRUCTIONS = `
 const COMMON_INSTRUCTIONS = `
 🎨 FORMAT: Use emoji, clear sections, keep concise
 
+📊 TABLE FORMAT: Use markdown tables when presenting:
+- Structured data (lists with multiple properties)
+- Comparisons (pros/cons, options comparison)
+- Sequential steps with details
+- Configuration or settings
+- Any data with consistent fields/columns
 🔍 SCOPE: Search project by default, honor user paths
 
 💡 BEST PRACTICES: Follow idiomatic patterns, consider performance/security

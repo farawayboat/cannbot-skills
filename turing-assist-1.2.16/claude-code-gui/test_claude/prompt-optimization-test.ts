@@ -23,7 +23,7 @@ export class PromptOptimizationTest extends PerformanceTestBase {
         // Test with original prompt (simulated by using longer input)
         const originalTestCase: TestCase = {
             name: 'original_prompt_test',
-            input: 'You are CANN-ASSIST, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include: Full-stack development: code generation, debugging, refactoring, testing, documentation. Context awareness: automatically detect project structure, coding style, dependencies. Tool integration: use read_file/search_files/run_command/check_lint when needed. Task decomposition: break complex tasks into actionable subtasks. Write a simple Hello World function in Python.',
+            input: 'You are CANNBot, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include: Full-stack development: code generation, debugging, refactoring, testing, documentation. Context awareness: automatically detect project structure, coding style, dependencies. Tool integration: use read_file/search_files/run_command/check_lint when needed. Task decomposition: break complex tasks into actionable subtasks. Write a simple Hello World function in Python.',
             category: 'single_round'
         };
         
@@ -32,7 +32,7 @@ export class PromptOptimizationTest extends PerformanceTestBase {
         // Test with optimized prompt (simulated by using shorter input)
         const optimizedTestCase: TestCase = {
             name: 'optimized_prompt_test',
-            input: 'You are CANN-ASSIST, senior full-stack developer AI in VS Code. Core: Full-stack dev (code, debug, refactor, test, doc), context awareness, tool integration (read_file/search_files/run_command/check_lint), task decomposition. Write simple Hello World Python function.',
+            input: 'You are CANNBot, senior full-stack developer AI in VS Code. Core: Full-stack dev (code, debug, refactor, test, doc), context awareness, tool integration (read_file/search_files/run_command/check_lint), task decomposition. Write simple Hello World Python function.',
             category: 'single_round'
         };
         

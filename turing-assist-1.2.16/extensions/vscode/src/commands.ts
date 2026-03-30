@@ -850,7 +850,7 @@ const getCommandsMap: (
       // Create the full screen panel
       let panel = vscode.window.createWebviewPanel(
         "cann-assist.GUIView",
-        "CANN-ASSIST",
+        "CANNBot",
         vscode.ViewColumn.One,
         {
           retainContextWhenHidden: true,

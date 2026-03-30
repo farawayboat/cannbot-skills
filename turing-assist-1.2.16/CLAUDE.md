@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# CANN-ASSIST - AI Development Assistant for Huawei CANN Framework
+# CANNBot - AI Development Assistant for Huawei CANN Framework
 
 ## Project Overview
 
-CANN-ASSIST is a VS Code extension that provides an AI-powered development assistant specifically designed for Huawei's CANN (Compute Architecture for Neural Networks) ecosystem. It integrates AI capabilities for code generation, editing, autocompletion, code review, and documentation generation tailored for CANN development workflows.
+CANNBot is a VS Code extension that provides an AI-powered development assistant specifically designed for Huawei's CANN (Compute Architecture for Neural Networks) ecosystem. It integrates AI capabilities for code generation, editing, autocompletion, code review, and documentation generation tailored for CANN development workflows.
 
 ## Architecture
 
@@ -129,7 +129,7 @@ turing-assist/
 - `cann-assist.docGenerate` - Generate documentation
 - `OptixChat.utWorkflow` - UT task management
 - `cann-assist.focusEdit` - Edit code with natural language (Ctrl+I)
-- `cann-assist.focusCANNASSISTInput` - Focus CANN-ASSIST input (Ctrl+L)
+- `cann-assist.focusCANNASSISTInput` - Focus CANNBot input (Ctrl+L)
 
 ## Security & API Key Management
 

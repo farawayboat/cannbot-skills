@@ -293,7 +293,7 @@ export type ToCoreFromIdeOrWebviewProtocol = {
   ];
   "stats/getTokensPerModel": [
     undefined,
-    { model: string; promptTokens: number; generatedTokens: number }[],
+    { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number }[],
   ];
   "tts/kill": [undefined, void];
 

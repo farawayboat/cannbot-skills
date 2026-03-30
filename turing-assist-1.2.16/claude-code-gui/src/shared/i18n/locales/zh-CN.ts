@@ -280,7 +280,7 @@ export const zhCN = {
         // Notifications
         NOTIFICATIONS: {
             EXTENSION_ACTIVATED: "CANNBot Claude CLI模式已启用",
-            WSL_CONFIG_CHANGED: "WSL 配置已更改。已启动新的 CANN-ASSIST 会话。",
+            WSL_CONFIG_CHANGED: "WSL 配置已更改。已启动新的 CANNBot 会话。",
             YOLO_MODE_ENABLED: "AUTO模式已启用！所有权限将被自动批准。",
             PROCESSING_COMPLETE: "CANNBot已处理完成您的请求",
             NEEDS_PERMISSION: "CANNBot需求权限使用：{toolName}",

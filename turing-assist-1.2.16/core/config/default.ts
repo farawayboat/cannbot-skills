@@ -18,6 +18,8 @@ export const DEFAULT_CHAT_MODEL_CONFIGS: CoreModelDescription[] = [];
 
 export const DEFAULT_AUTOCOMPLETE_MODEL_CONFIG: CoreModelDescription[] = [];
 
+export const DEFAULT_RERANK_MODEL_CONFIG: CoreModelDescription[] = [];
+
 export const DEFAULT_CODE_REVIEW_MODEL_CONFIG: ModelConfig = {
   url: "",
   model: "",

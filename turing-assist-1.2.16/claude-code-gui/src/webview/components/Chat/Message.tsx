@@ -50,7 +50,7 @@ export const Message: React.FC<MessageProps> = memo(({ message, showPreview = fa
             case MessageRole.User:
                 return userLabel || "You";
             case MessageRole.Assistant:
-                return "CANN-ASSIST";
+                return "CANNBot";
             case MessageRole.Tool:
                 return message.toolName || "Tool";
             case MessageRole.Error:

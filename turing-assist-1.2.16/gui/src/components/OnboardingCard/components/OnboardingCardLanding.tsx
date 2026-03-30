@@ -31,7 +31,7 @@ export function OnboardingCardLanding({
         void dispatch(selectFirstHubProfile());
 
         ideMessenger.post("showTutorial", undefined);
-        ideMessenger.post("showToast", ["info", "🎉 Welcome to Continue!"]);
+        ideMessenger.post("showToast", ["info", "🎉 Welcome to CANNBot!"]);
       }
     });
   }
@@ -51,7 +51,7 @@ export function OnboardingCardLanding({
       </div>
 
       <p className="mb-5 mt-0 w-full text-sm">
-        Log in to Continue Hub to get started with AI-powered coding
+        Log in to CANNBot Hub to get started with AI-powered coding
       </p>
 
       <Button

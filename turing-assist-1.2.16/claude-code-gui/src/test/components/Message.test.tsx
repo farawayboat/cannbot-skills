@@ -7,9 +7,9 @@
  * @module test/components/Message
  */
 
+import { fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Message } from "../../webview/components/Chat/Message";
 
 // Mock child components
@@ -99,12 +99,12 @@ describe("Message Component", () => {
             it("should render user message", () => {
                 const message = createMockMessage({
                     role: "user",
-                    content: "Hello, CANN-ASSIST!",
+                    content: "Hello, CANNBot!",
                 });
 
                 render(<Message message={message} />);
 
-                expect(screen.getByText("Hello, CANN-ASSIST!")).toBeInTheDocument();
+                expect(screen.getByText("Hello, CANNBot!")).toBeInTheDocument();
                 // User messages show "You" label
                 expect(screen.getByText("You")).toBeInTheDocument();
             });
@@ -140,15 +140,15 @@ describe("Message Component", () => {
                 render(<Message message={message} />);
 
                 expect(screen.getByText("Hello! How can I help you?")).toBeInTheDocument();
-                expect(screen.getByText("CANN-ASSIST")).toBeInTheDocument();
+                expect(screen.getByText("CANNBot")).toBeInTheDocument();
             });
 
-            it("should display CANN-ASSIST label", () => {
+            it("should display CANNBot label", () => {
                 const message = createMockMessage({ role: "assistant" });
 
                 render(<Message message={message} />);
 
-                expect(screen.getByText("CANN-ASSIST")).toBeInTheDocument();
+                expect(screen.getByText("CANNBot")).toBeInTheDocument();
             });
         });
 
@@ -256,10 +256,10 @@ describe("Message Component", () => {
             expect(screen.getByText("You")).toBeInTheDocument();
         });
 
-        it('should display "CANN-ASSIST" for assistant role', () => {
+        it('should display "CANNBot" for assistant role', () => {
             const message = createMockMessage({ role: "assistant" });
             render(<Message message={message} />);
-            expect(screen.getByText("CANN-ASSIST")).toBeInTheDocument();
+            expect(screen.getByText("CANNBot")).toBeInTheDocument();
         });
 
         it("should display tool name for tool role", () => {
@@ -942,20 +942,20 @@ describe("Message Component", () => {
 
             render(<Message message={message} />);
 
-            expect(screen.getByText("CANN-ASSIST")).toBeInTheDocument();
+            expect(screen.getByText("CANNBot")).toBeInTheDocument();
             expect(screen.getByText(/Tokens:/)).toBeInTheDocument();
         });
 
         it("should render complete user message with all features", () => {
             const message = createMockMessage({
                 role: "user",
-                content: "Hello, CANN-ASSIST!",
+                content: "Hello, CANNBot!",
             });
 
             render(<Message message={message} />);
 
             // User messages no longer show role label
-            expect(screen.getByText("Hello, CANN-ASSIST!")).toBeInTheDocument();
+            expect(screen.getByText("Hello, CANNBot!")).toBeInTheDocument();
         });
     });
 });

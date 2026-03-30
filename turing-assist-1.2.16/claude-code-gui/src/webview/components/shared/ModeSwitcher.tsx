@@ -2,7 +2,7 @@
  * Mode Switcher Component
  *
  * Floating pill style switcher for switching between:
- * - Default (CANN-ASSIST)
+ * - Default (CANNBot)
  * - Claude CLI (Claude Code GUI)
  * - OpenCode CLI (OpenCode View)
  *
@@ -10,10 +10,10 @@
  */
 
 import React from "react";
+import { SessionMode } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { getVSCode } from "../../hooks/useVSCode";
 import { useSessionManagerStore } from "../../stores/sessionManagerStore";
-import { SessionMode } from "../../../shared/types/session";
 
 export type ModeType = "default" | "claude" | "opencode";
 

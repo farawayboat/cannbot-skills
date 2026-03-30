@@ -1257,6 +1257,7 @@ export interface ModelDescription {
 
   sourceFile?: string;
   isFromAutoDetect?: boolean;
+  isBuiltIn?: boolean;
 }
 
 export interface JSONEmbedOptions {
@@ -1739,6 +1740,8 @@ export interface JSONModelDescription {
   useLegacyCompletionsEndpoint?: boolean;
   deploymentId?: string;
   isFromAutoDetect?: boolean;
+  isBuiltIn?: boolean;
+  roles?: ("chat" | "autocomplete" | "embed" | "rerank" | "edit" | "apply" | "summarize" | "subagent")[];
 }
 
 // config.json

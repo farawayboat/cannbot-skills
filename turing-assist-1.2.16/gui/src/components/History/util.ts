@@ -1,5 +1,10 @@
 import { BaseSessionMetadata } from "core";
 import type { RemoteSessionMetadata } from "core/control-plane/client";
+import i18n from "../../i18n/config";
+
+function t(key: string): string {
+  return i18n.t(key);
+}
 
 export const parseDate = (date: string): Date => {
   let dateObj = new Date(date);
@@ -39,13 +44,14 @@ export const groupSessionsByDate = (
   );
 
   if (todaySessions.length > 0)
-    groups.push({ label: "Today", sessions: todaySessions });
+    groups.push({ label: t("history.today"), sessions: todaySessions });
   if (weekSessions.length > 0)
-    groups.push({ label: "This Week", sessions: weekSessions });
+    groups.push({ label: t("history.thisWeek"), sessions: weekSessions });
   if (monthSessions.length > 0)
-    groups.push({ label: "This Month", sessions: monthSessions });
+    groups.push({ label: t("history.thisMonth"), sessions: monthSessions });
+  if (groups.length === 0) return groups;
   if (olderSessions.length > 0)
-    groups.push({ label: "Older", sessions: olderSessions });
+    groups.push({ label: t("history.older"), sessions: olderSessions });
 
   return groups;
 };

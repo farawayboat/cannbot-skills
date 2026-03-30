@@ -1,6 +1,18 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { useWebviewListener } from "../hooks/useWebviewListener";
 import { parseHexColor } from "../styles/utils";
+
+function detectThemeMode(): "light" | "dark" {
+  try {
+    const styles = getComputedStyle(document.body);
+    const backgroundColor = styles.getPropertyValue("--vscode-editor-background");
+    const { r, g, b } = parseHexColor(backgroundColor);
+    const avg = (r + g + b) / 3;
+    return avg >= 128 ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
 
 const hljsToTextMate: Record<string, string[]> = {
   ".hljs-comment": ["comment"],
@@ -151,10 +163,12 @@ function fallbackTheme() {
 
 interface VscThemeContextType {
   theme: Record<string, string>;
+  themeMode: "light" | "dark";
 }
 
 const initialVscThemeContext: VscThemeContextType = {
   theme: constructTheme(window.fullColorTheme || {}),
+  themeMode: detectThemeMode(),
 };
 export const VscThemeContext = createContext<VscThemeContextType>(
   initialVscThemeContext,
@@ -168,14 +182,34 @@ export const VscThemeProvider = ({
   const [theme, setTheme] = useState<Record<string, string>>(
     initialVscThemeContext.theme,
   );
+  const [themeMode, setThemeMode] = useState<"light" | "dark">(
+    initialVscThemeContext.themeMode,
+  );
+
+  useEffect(() => {
+    const handleThemeChange = () => {
+      setThemeMode(detectThemeMode());
+    };
+    window.addEventListener("themechange", handleThemeChange);
+    const observer = new MutationObserver(handleThemeChange);
+    observer.observe(document.body, { 
+      attributes: true, 
+      attributeFilter: ["class"] 
+    });
+    return () => {
+      window.removeEventListener("themechange", handleThemeChange);
+      observer.disconnect();
+    };
+  }, []);
 
   useWebviewListener("setTheme", async (data) => {
     window.fullColorTheme = data.theme;
     setTheme(constructTheme(data.theme));
+    setThemeMode(detectThemeMode());
   });
 
   return (
-    <VscThemeContext.Provider value={{ theme }}>
+    <VscThemeContext.Provider value={{ theme, themeMode }}>
       {children}
     </VscThemeContext.Provider>
   );

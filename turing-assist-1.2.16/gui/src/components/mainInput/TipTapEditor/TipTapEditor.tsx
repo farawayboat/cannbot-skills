@@ -267,7 +267,7 @@ function TipTapEditorInner(props: TipTapEditorProps) {
     >
       <div className="px-2.5 pb-1 pt-2">
         <EditorContent
-          className={`scroll-container overflow-y-scroll ${props.isMainInput ? "max-h-[70vh]" : ""}`}
+          className={`scroll-container overflow-y-scroll ${props.isMainInput ? "min-h-[50px] max-h-[200px]" : ""}`}
           spellCheck={false}
           editor={editor}
           onClick={(event) => {

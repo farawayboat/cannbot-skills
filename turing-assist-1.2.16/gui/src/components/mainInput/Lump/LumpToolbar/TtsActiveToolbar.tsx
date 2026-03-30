@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { IdeMessengerContext } from "../../../../context/IdeMessenger";
 import { getFontSize } from "../../../../util";
@@ -19,6 +20,7 @@ const StopButton = styled.div`
 `;
 
 export function TtsActiveToolbar() {
+  const { t } = useTranslation();
   const ideMessenger = useContext(IdeMessengerContext);
 
   return (
@@ -30,7 +32,7 @@ export function TtsActiveToolbar() {
           ideMessenger.post("tts/kill", undefined);
         }}
       >
-        ■ Stop TTS
+        ■ {t("toolbar.stopTts")}
       </StopButton>
     </Container>
   );

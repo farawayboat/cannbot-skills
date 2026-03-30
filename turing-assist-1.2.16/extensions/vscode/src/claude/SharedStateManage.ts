@@ -67,13 +67,13 @@ export class SharedStateManager {
       "当前激活的 GUI:",
       this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI),
     );
-    // 始终默认返回 CANN-ASSIST
+    // 始终默认返回 CANNBot
     return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) === "claude-code"
       ? "claude-code"
       : "cann-assist";
   }
 
-  // 重置为默认的 CANN-ASSIST GUI
+  // 重置为默认的 CANNBot GUI
   public resetToDefault(): void {
     this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, "cann-assist");
   }

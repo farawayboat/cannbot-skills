@@ -47,7 +47,7 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
     { day: string; promptTokens: number; generatedTokens: number }[]
   >([]);
   const [models, setModels] = useState<
-    { model: string; promptTokens: number; generatedTokens: number }[]
+    { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number }[]
   >([]);
 
   const getTodayData = () => {
@@ -156,9 +156,11 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
           <h2 className="ml-2">{t('stats.tokensPerModel')}</h2>
           <CopyIconButton
             text={generateTable(
-              ([[t('stats.model'), t('stats.generatedTokens'), t('stats.promptTokens')]] as any).concat(
+              ([[t('stats.modelTitle'), t('stats.model'), 'Provider', t('stats.generatedTokens'), t('stats.promptTokens')]] as any).concat(
                 models.map((model) => [
-                  model.model,
+                  model.modelTitle,
+                  model.modelName,
+                  model.provider,
                   model.generatedTokens.toLocaleString(),
                   model.promptTokens.toLocaleString(),
                 ]),
@@ -169,15 +171,19 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
         <table className="w-full border-collapse">
           <thead>
             <Tr>
+              <Th>{t('stats.modelTitle')}</Th>
               <Th>{t('stats.model')}</Th>
+              <Th>Provider</Th>
               <Th>{t('stats.generatedTokens')}</Th>
               <Th>{t('stats.promptTokens')}</Th>
             </Tr>
           </thead>
           <tbody>
             {models.map((model) => (
-              <Tr key={model.model} className="">
-                <Td>{model.model}</Td>
+              <Tr key={`${model.modelTitle}-${model.modelName}-${model.provider}`} className="">
+                <Td>{model.modelTitle}</Td>
+                <Td>{model.modelName}</Td>
+                <Td>{model.provider}</Td>
                 <Td>{model.generatedTokens.toLocaleString()}</Td>
                 <Td>{model.promptTokens.toLocaleString()}</Td>
               </Tr>

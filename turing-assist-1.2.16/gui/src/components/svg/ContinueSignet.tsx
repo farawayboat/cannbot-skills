@@ -8,7 +8,7 @@ interface ContinueSignetProps {
 }
 
 /**
- * The Continue signet/logo symbol without text
+ * The CANNBot signet/logo symbol without text
  */
 export default function ContinueSignet({
   height = 103,

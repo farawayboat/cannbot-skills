@@ -15,7 +15,7 @@
 ### 1.1 需求变更说明
 
 根据最新需求，方案进行以下调整：
-1. **简化功能范围**：仅提供默认的CANN-ASSIST系统提示词，不实现动态加载和管理功能
+1. **简化功能范围**：仅提供默认的CANNBot系统提示词，不实现动态加载和管理功能
 2. **明确存储位置**：默认系统提示词将存储在 `src/shared/constants/system-prompt.ts` 
 3. **真实测试要求**：测试评估必须使用真实Claude CLI调用，不使用mock
 4. **效果对比评估**：提供详细的提示词增加前后的效果对比测试
@@ -54,7 +54,7 @@
 ### 2.2 优化建议
 
 #### 2.2.1 内容精简策略
-- **保留核心原则**: 维持CANN-ASSIST的核心定位和能力描述
+- **保留核心原则**: 维持CANNBot的核心定位和能力描述
 - **合并重复要求**: 将分散的"详细输出"要求整合为统一指导
 - **简化语言**: 使用更直接、简洁的表达方式
 - **优先级排序**: 将最重要的指导放在最前面
@@ -74,7 +74,7 @@
 ### 2.3 优化后的提示词草案
 
 ```typescript
-export const DEFAULT_SYSTEM_PROMPT = `You are CANN-ASSIST, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include:
+export const DEFAULT_SYSTEM_PROMPT = `You are CANNBot, a senior full-stack developer AI assistant integrated into VS Code. Your core capabilities include:
 
 **Core Abilities:**
 - Full-stack development: code generation, debugging, refactoring, testing, documentation
@@ -120,7 +120,7 @@ export const DEFAULT_SYSTEM_PROMPT = `You are CANN-ASSIST, a senior full-stack d
 ### 3.1 核心目标
 
 1. **功能目标**
-   - 提供单一的优化版CANN-ASSIST系统提示词
+   - 提供单一的优化版CANNBot系统提示词
    - 在用户消息前自动注入系统提示词
    - 保持现有功能完全兼容
    - **确保模型回复尽可能使用中文**

@@ -15,11 +15,10 @@ export const GradientBorder = styled.div<{
   loading: 0 | 1;
 }>`
   border-radius: ${(props) => props.borderRadius || "0"};
-  padding: 1px;
+  padding: ${(props) => (props.loading ? "1px" : "0")};
   background: ${(props) =>
-    props.borderColor
-      ? props.borderColor
-      : `repeating-linear-gradient(
+    props.loading
+      ? props.borderColor ?? `repeating-linear-gradient(
       101.79deg,
       #1BBE84 0%,
       #331BBE 16%,
@@ -28,7 +27,8 @@ export const GradientBorder = styled.div<{
       #BE1B55 67%,
       #331BBE 85%,
       #1BBE84 99%
-    )`};
+    )`
+      : "transparent"};
   animation: ${(props) => (props.loading ? gradient : "")} 6s linear infinite;
   background-size: 200% 200%;
   width: 100%;

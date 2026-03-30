@@ -52,13 +52,34 @@ export function AddModelForm({
   } | null>(null);
   const [isModelAdded, setIsModelAdded] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(showAdvancedOptions);
-  const [selectedRoles, setSelectedRoles] = useState<ModelRole[]>(["chat"]);
+  const [selectedRoles, setSelectedRoles] = useState<ModelRole[]>(
+    ["chat", "edit", "apply", "autocomplete", "embed", "rerank", "summarize", "subagent"]
+  );
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   // Initialize OpenRouter models from API on component mount
   useEffect(() => {
     void initializeOpenRouterModels();
+    formMethods.reset({});
+    setSelectedProvider(providers["openai"]!);
+    setSelectedRoles(["chat", "edit", "apply", "autocomplete", "embed", "rerank", "summarize", "subagent"]);
+    setShowAdvanced(showAdvancedOptions);
+    setConnectionTestResult(null);
+    setIsModelAdded(false);
+    setValidationErrors([]);
   }, []);
+
+  useEffect(() => {
+    if (selectedModel) {
+      const defaultApiBase = selectedProvider.params?.apiBase || "";
+      const defaultContextLength = selectedModel.params?.contextLength || "";
+      const defaultMaxTokens = selectedModel.params?.completionOptions?.maxTokens || "";
+      
+      formMethods.setValue("apiBase", defaultApiBase);
+      formMethods.setValue("contextLength", defaultContextLength);
+      formMethods.setValue("maxTokens", defaultMaxTokens);
+    }
+  }, [selectedModel, selectedProvider, formMethods]);
 
   const popularProviderTitles = [
     providers["openai"]?.title || "",
@@ -181,9 +202,12 @@ export function AddModelForm({
       title: selectedModel.title,
       ...(hasValidApiKey ? { apiKey } : {}),
       roles: selectedRoles,
-      ...(apiBase ? { apiBase } : {}),
-      ...(contextLength ? { contextLength: Number(contextLength) } : {}),
-      ...(maxTokens ? { maxTokens: Number(maxTokens) } : {}),
+      apiBase: apiBase || undefined,
+      contextLength: contextLength ? Number(contextLength) : selectedModel.params?.contextLength,
+      completionOptions: {
+        ...selectedModel.params?.completionOptions,
+        maxTokens: maxTokens ? Number(maxTokens) : selectedModel.params?.completionOptions?.maxTokens,
+      },
     };
 
     try {
@@ -244,9 +268,12 @@ export function AddModelForm({
       title: selectedModel.title,
       ...(hasValidApiKey ? { apiKey } : {}),
       roles: selectedRoles,
-      ...(apiBase ? { apiBase } : {}),
-      ...(contextLength ? { contextLength: Number(contextLength) } : {}),
-      ...(maxTokens ? { maxTokens: Number(maxTokens) } : {}),
+      apiBase: apiBase || undefined,
+      contextLength: contextLength ? Number(contextLength) : selectedModel.params?.contextLength,
+      completionOptions: {
+        ...selectedModel.params?.completionOptions,
+        maxTokens: maxTokens ? Number(maxTokens) : selectedModel.params?.completionOptions?.maxTokens,
+      },
     };
 
     setIsTestingConnection(true);
@@ -574,7 +601,7 @@ export function AddModelForm({
               disabled={isDisabled() || isTestingConnection}
             >
               {isTestingConnection ? (
-                <span className="flex items-center gap-2">
+                <span className="flex items-center justify-center gap-2">
                   <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>

@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallModal } from "../../webview/components/Modals/InstallModal";
 
 describe("InstallModal", () => {
@@ -30,7 +30,7 @@ describe("InstallModal", () => {
         it("should display title in initial state", () => {
             render(<InstallModal {...defaultProps} />);
 
-            expect(screen.getByText("Install CANN-ASSIST")).toBeInTheDocument();
+            expect(screen.getByText("Install CANNBot")).toBeInTheDocument();
         });
 
         it("should display description in initial state", () => {
@@ -86,7 +86,7 @@ describe("InstallModal", () => {
         it("should show loading message", () => {
             render(<InstallModal {...defaultProps} installState="installing" />);
 
-            expect(screen.getByText("Installing CANN-ASSIST...")).toBeInTheDocument();
+            expect(screen.getByText("Installing CANNBot...")).toBeInTheDocument();
         });
 
         it("should show time message", () => {
@@ -270,7 +270,7 @@ describe("InstallModal", () => {
 
             const title = document.getElementById("install-modal-title");
             expect(title).toBeInTheDocument();
-            expect(title?.textContent).toBe("Install CANN-ASSIST");
+            expect(title?.textContent).toBe("Install CANNBot");
         });
     });
 });

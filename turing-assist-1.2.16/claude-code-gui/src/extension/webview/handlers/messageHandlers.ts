@@ -966,10 +966,10 @@ const handleSwitchToCannAssist = async (
     try {
         await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "cann-assist");
         await vscode.commands.executeCommand("cann-assist.GUIView.focus");
-        console.log("[MessageHandler] Switched to CANN-ASSIST view");
+        console.log("[MessageHandler] Switched to CANNBot view");
     } catch (error) {
-        console.error("[MessageHandler] Failed to switch to CANN-ASSIST:", error);
-        vscode.window.showErrorMessage("切换到 CANN-ASSIST 失败");
+        console.error("[MessageHandler] Failed to switch to CANNBot:", error);
+        vscode.window.showErrorMessage("切换到 CANNBot 失败");
     }
 };
 

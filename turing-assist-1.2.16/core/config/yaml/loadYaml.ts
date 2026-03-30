@@ -16,6 +16,7 @@ import { dirname } from "node:path";
 import {
   DEFAULT_AUTOCOMPLETE_MODEL_CONFIG,
   DEFAULT_CHAT_MODEL_CONFIGS,
+  DEFAULT_RERANK_MODEL_CONFIG,
 } from "../default";
 import { defaultConfigYaml } from "./default.js";
 
@@ -310,6 +311,8 @@ export async function configYamlToContinueConfig(options: {
           undefined,
         );
         if (llm) {
+          // 为 LLM 对象添加 isBuiltIn 属性
+          (llm as any).isBuiltIn = desc.isBuiltIn ?? false;
           continueConfig.modelsByRole.chat.push(llm);
           continueConfig.modelsByRole.edit.push(llm);
           continueConfig.modelsByRole.apply.push(llm);
@@ -339,6 +342,31 @@ export async function configYamlToContinueConfig(options: {
         }
       } catch (e) {
         console.error(`Failed to load built-in autocomplete model:`, e);
+      }
+    }
+  }
+
+  // 添加内置 rerank 模型
+  if (DEFAULT_RERANK_MODEL_CONFIG.length > 0) {
+    console.log(`[configYamlToContinueConfig] 添加 ${DEFAULT_RERANK_MODEL_CONFIG.length} 个内置 rerank models:`, DEFAULT_RERANK_MODEL_CONFIG.map(m => m.title));
+    for (const desc of DEFAULT_RERANK_MODEL_CONFIG) {
+      try {
+        const llm = await llmFromDescription(
+          desc,
+          ide.readFile.bind(ide),
+          (path: string) => Promise.resolve(undefined),
+          uniqueId,
+          ideSettings,
+          llmLogger,
+          undefined,
+        );
+        if (llm) {
+          // 为 LLM 对象添加 isBuiltIn 属性
+          (llm as any).isBuiltIn = true;
+          continueConfig.modelsByRole.rerank.push(llm);
+        }
+      } catch (e) {
+        console.error(`Failed to load built-in rerank model:`, e);
       }
     }
   }

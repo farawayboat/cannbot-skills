@@ -4,6 +4,7 @@ import {
     DEFAULT_CHAT_MODEL_CONFIGS,
     DEFAULT_CODE_REVIEW_MODEL_CONFIG,
     DEFAULT_DOC_GENERATE_MODEL_CONFIG,
+    DEFAULT_RERANK_MODEL_CONFIG,
     setQuota,
     setUtVal
 } from "./default";
@@ -97,8 +98,44 @@ export async function getServerConfigJson(version?: string): Promise<ObsServerCo
         }
 
         setUtVal(jsonData.utWorkFlowUrl);
-        DEFAULT_CHAT_MODEL_CONFIGS.push(...jsonData.models as ModelDescription[]);
-        DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...jsonData.tabAutocompleteModel as ModelDescription[]);
+        // 过滤模型：聊天模型排除rerank/embed，rerank模型单独处理
+        const allModels = jsonData.models as ModelDescription[];
+        const chatModels = allModels.filter((model: any) => {
+            const roles = model.roles || [];
+            return roles.includes('chat') || (!roles.includes('rerank') && !roles.includes('embed'));
+        });
+        const rerankModels = allModels.filter((model: any) => {
+            const roles = model.roles || [];
+            return roles.includes('rerank');
+        });
+        
+        console.log(`[getServerConfigJson] 原始模型数量: ${allModels.length}, 聊天模型: ${chatModels.length}, 排序模型: ${rerankModels.length}`);
+        
+        // 为模型添加isBuiltIn标记
+        const builtInChatModels = chatModels.map((model: any) => ({
+            ...model,
+            isBuiltIn: true
+        }));
+        const builtInRerankModels = rerankModels.map((model: any) => ({
+            ...model,
+            isBuiltIn: true
+        }));
+        
+        DEFAULT_CHAT_MODEL_CONFIGS.push(...builtInChatModels);
+        DEFAULT_RERANK_MODEL_CONFIG.push(...builtInRerankModels);
+        
+        console.log(`[getServerConfigJson] 已添加 ${builtInChatModels.length} 个内置聊天模型, ${builtInRerankModels.length} 个内置排序模型`);
+        
+        // 处理 autocomplete 模型
+        if (jsonData.tabAutocompleteModel && Array.isArray(jsonData.tabAutocompleteModel)) {
+            const builtInAutocompleteModels = jsonData.tabAutocompleteModel.map((model: any) => ({
+                ...model,
+                isBuiltIn: true
+            }));
+            DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...builtInAutocompleteModels);
+            console.log(`[getServerConfigJson] 已添加 ${builtInAutocompleteModels.length} 个内置自动完成模型`);
+        }
+        
         DEFAULT_CODE_REVIEW_MODEL_CONFIG.url = jsonData.codeReviewModel.url;
         DEFAULT_CODE_REVIEW_MODEL_CONFIG.model = jsonData.codeReviewModel.model;
         DEFAULT_CODE_REVIEW_MODEL_CONFIG.apiKey = jsonData.codeReviewModel.apiKey;

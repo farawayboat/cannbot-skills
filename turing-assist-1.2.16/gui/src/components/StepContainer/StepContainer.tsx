@@ -67,7 +67,7 @@ export default function StepContainer(props: StepContainerProps) {
       {
         messageType: "userInput",
         data: {
-          input: "Continue your response exactly where you left off:",
+          input: "CANNBot your response exactly where you left off:",
         },
       },
       "*",

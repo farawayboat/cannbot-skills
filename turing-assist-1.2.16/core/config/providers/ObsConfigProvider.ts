@@ -99,13 +99,21 @@ export class ObsConfigProvider {
         console.log('[ObsConfigProvider] 应用配置到内存...');
 
         if (config.models && Array.isArray(config.models)) {
-            DEFAULT_CHAT_MODEL_CONFIGS.push(...config.models);
-            console.log(`[ObsConfigProvider] 已添加 ${config.models.length} 个聊天模型`);
+            const builtInModels = config.models.map((model: any) => ({
+                ...model,
+                isBuiltIn: true
+            }));
+            DEFAULT_CHAT_MODEL_CONFIGS.push(...builtInModels);
+            console.log(`[ObsConfigProvider] 已添加 ${config.models.length} 个内置聊天模型`);
         }
 
         if (config.tabAutocompleteModel && Array.isArray(config.tabAutocompleteModel)) {
-            DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...config.tabAutocompleteModel);
-            console.log(`[ObsConfigProvider] 已添加 ${config.tabAutocompleteModel.length} 个自动完成模型`);
+            const builtInAutocompleteModels = config.tabAutocompleteModel.map((model: any) => ({
+                ...model,
+                isBuiltIn: true
+            }));
+            DEFAULT_AUTOCOMPLETE_MODEL_CONFIG.push(...builtInAutocompleteModels);
+            console.log(`[ObsConfigProvider] 已添加 ${config.tabAutocompleteModel.length} 个内置自动完成模型`);
         }
 
         if (config.codeReviewModel) {
