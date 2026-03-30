@@ -63,8 +63,8 @@ mc2/
 
 ```
 步骤1: 环境探测 ← Task(subagent_type="general")
-  │  调用 ascendc-env-check skill 的脚本
-  │  输出结构化 JSON（ASCEND_HOME_PATH、SoC版本、vendors状态等）
+  │  运行 scripts/detect_env.sh（输出结构化 JSON）
+  │  备选：ascendc-env-check/scripts/check_env.sh（人类可读）
   │
   ▼
 步骤2: 编译安装 ← Task(subagent_type="general")
@@ -90,23 +90,36 @@ Task(
   description="mc2环境探测",
   subagent_type="general",
   prompt="""
-读取以下 skill 文件，然后执行环境探测：
-- 路径: ../ascendc-env-check/SKILL.md
+执行环境探测，获取 CANN 编译所需的全部环境信息。
 
-执行步骤：
-1. 读取并理解 ascendc-env-check skill 的内容
-2. 运行该 skill 中的环境检查脚本：bash ../ascendc-env-check/scripts/check_env.sh
-3. 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
-4. 如果当前环境未 source set_env.sh，先尝试 source（常见路径见下方）
-5. 作为备选，运行 bash ../ascendc-mc2/scripts/detect_env.sh
+执行步骤（按顺序）：
+
+1. 运行本技能自带的结构化探测脚本：
+   bash scripts/detect_env.sh（相对于 ascendc-mc2 技能目录）
+   该脚本直接输出 JSON，包含所有需要的字段。
+
+2. 如果 detect_env.sh 执行失败，手动采集以下信息：
+   - echo $ASCEND_HOME_PATH
+   - echo $ASCEND_OPP_PATH
+   - 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
+   - ls ${ASCEND_HOME_PATH:-/dummy}/opp/vendors/ 获取已安装的 vendor 目录
+   - 按下方 JSON 格式组装结果
+
+3. （可选）运行 ascendc-env-check skill 的可读检查作为辅助：
+   bash ../ascendc-env-check/scripts/check_env.sh
+   该脚本输出人类可读的环境状态，不用于 JSON 组装。
 
 最终仅返回如下结构化 JSON（不要返回其他内容）：
 {
   "ascend_home_path": "<CANN安装路径>",
   "set_env_path": "<set_env.sh完整路径>",
   "soc_version": "<从npu-smi推断的SoC版本，不可用时为ascend950>",
+  "soc_source": "<npu-smi或default>",
   "opp_path": "<CANN opp路径>",
   "vendors": ["<已安装的vendor目录名列表>"],
+  "vendor_name": "custom",
+  "vendor_transformer": "custom_transformer",
+  "ld_library_configured": true或false,
   "env_ok": true或false,
   "errors": ["<错误信息列表>"],
   "warnings": ["<警告信息列表>"]
@@ -127,14 +140,20 @@ SoC 版本映射:
 
 ### 检测输出字段说明
 
-- `ASCEND_HOME_PATH`：CANN Toolkit 路径
-- `ASCEND_OPP_PATH`：CANN Ops 路径
-- `set_env_path`：set_env.sh 路径
-- `soc_version`：从 npu-smi 推断的 SoC 版本，不可用时为 ascend950
-- `opp_path`：CANN opp 路径
-- `vendors`：已安装的 vendor 目录名列表
-- `env_ok`：总体是否就绪
-- `errors`/`warnings`：错误和警告列表
+| 字段 | 说明 |
+|------|------|
+| `ascend_home_path` | CANN Toolkit 安装路径（`$ASCEND_HOME_PATH`） |
+| `set_env_path` | set_env.sh 完整路径 |
+| `soc_version` | SoC 版本（ascend950/ascend910b/ascend910_93） |
+| `soc_source` | SoC 来源（`npu-smi` 或 `default`） |
+| `opp_path` | CANN opp 路径 |
+| `vendors` | 已安装的 vendor 目录名列表 |
+| `vendor_name` | 算子包 vendor 名称（默认 `custom`） |
+| `vendor_transformer` | mc2 算子包 vendor 目录名（默认 `custom_transformer`） |
+| `ld_library_configured` | LD_LIBRARY_PATH 是否已包含 vendor lib 路径 |
+| `env_ok` | 总体环境是否就绪 |
+| `errors` | 错误信息列表 |
+| `warnings` | 警告信息列表 |
 
 ### 环境不可用时的处理
 
@@ -154,7 +173,7 @@ Task(
   description="mc2编译安装-{op_name}",
   subagent_type="general",
   prompt="""
-读取文档 ../ops-transformer-build/references/build_and_install.md，
+读取文档 references/build_and_install.md（相对于 ascendc-mc2 技能目录），
 然后按照该文档的指引依次完成以下任务：
 
 1. 环境准备

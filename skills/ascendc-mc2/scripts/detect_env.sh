@@ -7,6 +7,21 @@ set -euo pipefail
 
 DEFAULT_SOC="ascend950"
 
+json_escape() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    echo "$s"
+}
+
+join_array() {
+    local IFS=','
+    echo "[$*]"
+}
+
 detect_soc_from_npu_smi() {
     if ! command -v npu-smi &>/dev/null; then
         return 1
@@ -68,10 +83,9 @@ find_set_env() {
 
 collect_vendors() {
     local opp_path="${1:-}"
-    local vendors="[]"
 
     if [ -z "$opp_path" ] || [ ! -d "$opp_path/vendors" ]; then
-        echo "$vendors"
+        echo "[]"
         return 0
     fi
 
@@ -80,7 +94,7 @@ collect_vendors() {
         [ -d "$d" ] || continue
         local name
         name=$(basename "$d")
-        entries+=("\"$name\"")
+        entries+=("\"$(json_escape "$name")\"")
     done
 
     if [ ${#entries[@]} -eq 0 ]; then
@@ -88,14 +102,10 @@ collect_vendors() {
         return 0
     fi
 
-    local joined
-    joined=$(IFS=,; echo "${entries[*]}")
-    echo "[$joined]"
+    join_array "${entries[@]}"
 }
 
 main() {
-    local errors="[]"
-    local warnings="[]"
     local err_items=()
     local warn_items=()
 
@@ -160,26 +170,26 @@ main() {
     if [ ${#err_items[@]} -eq 0 ]; then
         errors_json="[]"
     else
-        errors_json=$(IFS=,; echo "[${err_items[*]}]")
+        errors_json=$(join_array "${err_items[@]}")
     fi
 
     local warnings_json
     if [ ${#warn_items[@]} -eq 0 ]; then
         warnings_json="[]"
     else
-        warnings_json=$(IFS=,; echo "[${warn_items[*]}]")
+        warnings_json=$(join_array "${warn_items[@]}")
     fi
 
     cat <<EOF
 {
-  "ascend_home_path": "${ascend_home_path}",
-  "set_env_path": "${set_env_path}",
-  "soc_version": "${soc_version}",
-  "soc_source": "${soc_source}",
-  "opp_path": "${opp_path}",
+  "ascend_home_path": "$(json_escape "${ascend_home_path}")",
+  "set_env_path": "$(json_escape "${set_env_path}")",
+  "soc_version": "$(json_escape "${soc_version}")",
+  "soc_source": "$(json_escape "${soc_source}")",
+  "opp_path": "$(json_escape "${opp_path}")",
   "vendors": ${vendors},
-  "vendor_name": "${vendor_name}",
-  "vendor_transformer": "${vendor_transformer}",
+  "vendor_name": "$(json_escape "${vendor_name}")",
+  "vendor_transformer": "$(json_escape "${vendor_transformer}")",
   "ld_library_configured": ${ld_library_configured},
   "env_ok": ${env_ok},
   "errors": ${errors_json},
