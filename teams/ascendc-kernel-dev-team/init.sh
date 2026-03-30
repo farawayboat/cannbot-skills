@@ -20,10 +20,10 @@ Examples:
   init.sh global claude        # Global-level, Claude Code
   init.sh project claude       # Project-level, Claude Code
 
-Installation paths:
-  OpenCode project: .opencode/skills/
+Installation paths (project paths are relative to current working directory):
+  OpenCode project: $PWD/.opencode/skills/
   OpenCode global:  ~/.config/opencode/skills/
-  Claude project:   .claude/skills/
+  Claude project:   $PWD/.claude/skills/
   Claude global:    ~/.claude/skills/
 EOF
 }
@@ -32,7 +32,7 @@ LEVEL="${1:-project}"
 TOOL="${2:-opencode}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$SCRIPT_DIR"
+CALLER_DIR="$(pwd)"
 ASCEND_AGENT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 if [ "$LEVEL" = "--help" ]; then
@@ -60,11 +60,11 @@ if [ "$LEVEL" = "global" ]; then
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
-        SKILLS_ROOT_DIR="$PROJECT_ROOT/.opencode/skills"
-        OPENCODE_CONFIG_DIR="$PROJECT_ROOT/.opencode"
+        SKILLS_ROOT_DIR="$CALLER_DIR/.opencode/skills"
+        OPENCODE_CONFIG_DIR="$CALLER_DIR/.opencode"
     else
-        SKILLS_ROOT_DIR="$PROJECT_ROOT/.claude/skills"
-        OPENCODE_CONFIG_DIR="$PROJECT_ROOT/.claude"
+        SKILLS_ROOT_DIR="$CALLER_DIR/.claude/skills"
+        OPENCODE_CONFIG_DIR="$CALLER_DIR/.claude"
     fi
 fi
 
@@ -76,7 +76,7 @@ echo "  Config: $OPENCODE_CONFIG_DIR"
 echo ""
 
 echo "Removing conflicting skill: ascendc-custom-op-template..."
-for skill_root in "$PROJECT_ROOT/.opencode/skills" "$PROJECT_ROOT/.claude/skills" "$HOME/.config/opencode/skills" "$HOME/.claude/skills"; do
+for skill_root in "$CALLER_DIR/.opencode/skills" "$CALLER_DIR/.claude/skills" "$HOME/.config/opencode/skills" "$HOME/.claude/skills"; do
     conflicting_skill="$skill_root/ascendc-custom-op-template"
     if [ -e "$conflicting_skill" ]; then
         rm -rf "$conflicting_skill"
@@ -118,12 +118,12 @@ mkdir -p "$OPENCODE_CONFIG_DIR"
 
 if [ "$TOOL" = "opencode" ]; then
     echo "Installing AGENTS.md..."
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
-    echo "  Linked: AGENTS.md -> $OPENCODE_CONFIG_DIR/AGENTS.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
+    echo "  Linked: $SCRIPT_DIR/AGENTS.md -> $OPENCODE_CONFIG_DIR/AGENTS.md"
 else
     echo "Installing CLAUDE.md..."
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$OPENCODE_CONFIG_DIR/CLAUDE.md"
-    echo "  Linked: CLAUDE.md -> $OPENCODE_CONFIG_DIR/CLAUDE.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$OPENCODE_CONFIG_DIR/CLAUDE.md"
+    echo "  Linked: $SCRIPT_DIR/AGENTS.md -> $OPENCODE_CONFIG_DIR/CLAUDE.md"
 fi
 
 echo ""
