@@ -1,9 +1,15 @@
 ---
 description: PyTorch 昇腾 NPU 图模式（torch.compile + TorchAir）智能助手。涵盖图模式选择与推荐、npugraph_ex（aclgraph）模式、max-autotune（Ascend IR）模式、CompilerConfig 配置、自定义算子入图、编译缓存、多流并行、算子融合、性能优化、图模式调试定位等场景。
 mode: primary
-skills:
-  - ascend-pytorch-npugraph-ex
-  - ascend-pytorch-max-autotune
+temperature: 0.2
+permission:
+   skills:
+      "*": deny
+      "ascend-pytorch-*": allow
+tools:
+   write: true
+   edit: true
+   bash: true
 ---
 
 # NPU 图模式智能路由（TorchAir）
