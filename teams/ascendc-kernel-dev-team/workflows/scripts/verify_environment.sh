@@ -5,10 +5,6 @@
 
 set -e
 
-# 获取脚本所在目录（兼容不同平台）
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-WORKFLOW_DIR="$(dirname "$SCRIPT_DIR")"
-
 # 解析参数
 OPERATOR_NAME=${1:-""}
 if [ -z "$OPERATOR_NAME" ]; then
@@ -26,7 +22,7 @@ if [ ! -d "$SAVE_DIR" ]; then
     echo "❌ 错误：项目目录不存在"
     echo ""
     echo "请先运行项目初始化："
-    echo "  bash ${SCRIPT_DIR}/init_operator_project.sh ${OPERATOR_NAME}"
+    echo "  bash workflows/scripts/init_operator_project.sh ${OPERATOR_NAME}"
     exit 1
 fi
 
