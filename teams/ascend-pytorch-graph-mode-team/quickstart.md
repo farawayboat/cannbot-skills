@@ -45,6 +45,18 @@ cd skills/teams/ascend-pytorch-graph-mode-team
 bash init.sh user
 ```
 
+> 提示：不必一定在 skills/teams/ascend-pytorch-graph-mode-team/ 目录下执行安装脚本。
+> 脚本支持从任意位置运行——在“项目级”模式下，安装会把技能部署到你当前的工作目录（即 `$(pwd)`）。例如：
+
+```bash
+# 从任意目录运行（示例）
+bash /path/to/skills/teams/ascend-pytorch-graph-mode-team/init.sh project
+
+# 或者当你在项目根目录时（等同于上例的 project 模式）
+cd /path/to/your/project
+bash /path/to/skills/teams/ascend-pytorch-graph-mode-team/init.sh project
+```
+
 ### 安装内容
 
 
