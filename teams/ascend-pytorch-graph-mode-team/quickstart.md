@@ -1,82 +1,151 @@
-# ascend-pytorch-graph-mode-team 快速安装说明
+# PyTorch NPU 图模式（TorchAir）快速入门指南
 
-## 目标
+## 概述
 
-本说明用于在 `teams/ascend-pytorch-graph-mode-team` 目录下初始化 opencode 结构，以便在本地或用户目录中启用该团队技能。
+本助手帮助用户使用 PyTorch 昇腾 NPU 图模式（torch.compile + TorchAir），涵盖两种图执行模式：
 
-## 前提条件
+| 对比维度 | npugraph_ex 模式 | max-autotune 模式 |
+|---------|------------------|-------------------|
+| 原理 | Capture & Replay，任务下沉 Device | FX → Ascend IR → GE 编译执行 |
+| 适用场景 | 在线推理、低延迟 | 推理、算子融合/图优化 |
+| 动态 shape | 不支持 | 支持（分档执行） |
+| 成熟度 | 试验特性 | beta 特性（默认模式） |
 
-- Linux/MacOS 终端（支持 Bash）
-- git 已安装
-- python3 + pip3 可用
-- 建议已安装 `torch_npu` / `torchair`（可选，本脚本不自动安装）
+## 一、环境搭建
 
-## 安装步骤
+### 操作步骤
 
-1. 克隆仓库并进入路径（如尚未完成）：
+#### 方式一：项目级安装（推荐）
 
-```bash
-git clone <your-repo-url>
-cd cann_skills/teams/ascend-pytorch-graph-mode-team
-```
-
-2. 执行安装脚本：
+在项目目录下安装，配置仅对当前项目生效。
 
 ```bash
+# 1. 克隆 CANN Skills 仓库
+git clone https://gitcode.com/cann/skills.git
+
+# 2. 进入图模式助手目录
+cd skills/teams/ascend-pytorch-graph-mode-team
+
+# 3. 执行初始化脚本（项目级），当前默认按照 opencode 格式进行安装
 bash init.sh project
 ```
 
-3. 使用用户空间安装（可选）：
+#### 方式二：用户级安装
+
+在用户目录下安装，配置对所有项目生效。
 
 ```bash
+# 1. 克隆 CANN Skills 仓库
+git clone https://gitcode.com/cann/skills.git
+
+# 2. 进入图模式助手目录
+cd skills/teams/ascend-pytorch-graph-mode-team
+
+# 3. 执行初始化脚本（用户级），当前默认按照 opencode 格式进行安装
 bash init.sh user
 ```
 
-4. 验证安装成果：
+### 安装内容
 
-```bash
-# project 模式
-ls -R .opencode
-cat .opencode/AGENTS.md
-cat .opencode/opencode.json
+init.sh 脚本会完成以下操作：
 
-# user 模式
-ls -R ~/.config/opencode
-cat ~/.config/opencode/AGENTS.md
-cat ~/.config/opencode/opencode.json
+| 内容 | 项目级路径 | 用户级路径 |
+|------|-----------|-----------|
+| Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` |
+| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` |
+
+### 环境校验
+
+执行完上述步骤后，检查目录结构是否符合以下规范：
+
+**项目级安装**：
+```
+skills/teams/ascend-pytorch-graph-mode-team/
+├── .opencode/
+│   ├── skills/
+│   │   ├── ascend-pytorch-npugraph-ex/
+│   │   └── ascend-pytorch-max-autotune/
+│   └── AGENTS.md
+├── init.sh
+├── quickstart.md
+└── AGENTS.md
 ```
 
-5. 通过 opencode CLI 验证（如果可用）：
+## 二、快速上手
+
+### 启动
+
+在初始化完成的目录下执行：
 
 ```bash
-opencode status
-opencode list
+opencode
 ```
 
-## 解读
+### 交互示例
 
-- `project` 模式：生成 `.opencode` 目录，适合当前项目使用。
-- `user` 模式：生成 `~/.config/opencode` 目录，适合用户全局使用。
+在交互界面中输入图模式相关问题，助手会自动路由到对应技能：
 
-## 扩展
+```
+帮我用 npugraph_ex 模式优化推理，模型是 ResNet50
+```
 
-- 检查依赖：
+```
+我想用 torch.compile 加速推理，不确定选哪种模式
+```
+
+```
+自定义算子如何入图？
+```
+
+### 交互模式
+
+- **快速模式**：意图明确时（已指定模式、贴了报错信息）→ 直接路由到对应技能
+- **引导模式**：意图模糊时（"怎么用图模式"）→ 逐步引导选择
+
+## 三、可用技能
+
+| Skill | 用途 | 触发时机 |
+|-------|------|---------|
+| `ascend-pytorch-npugraph-ex` | npugraph_ex（aclgraph）模式 | 用户指定 npugraph_ex / 低延迟推理 / Capture & Replay |
+| `ascend-pytorch-max-autotune` | max-autotune（Ascend IR）模式 | 用户指定 max-autotune / GE 优化 / Converter 开发 |
+
+## 四、常见问题
+
+### Q: 如何查看帮助信息？
 
 ```bash
-bash init.sh --check-deps
+bash init.sh --help
 ```
 
-- 预演（不改动文件）
+### Q: 项目级和用户级安装如何选择？
 
-```bash
-bash init.sh project --dry-run
-```
+- **项目级**：适合多项目开发，每个项目可以有不同配置
+- **用户级**：适合单一项目，全局生效
 
-## 常见问题
+### Q: 如何更新技能模块？
 
-- `Error: source AGENTS.md not found`：请确保当前路径含 `AGENTS.md`。
-- 权限错误：请检查目标目录写权限，必要时使用 `sudo`（但通常不推荐）。
+重新执行 init.sh 即可，脚本会自动覆盖旧版本。
+
+### Q: 两种图模式如何选择？
+
+| 场景 | 推荐模式 |
+|------|---------|
+| 在线推理、追求最低延迟 | npugraph_ex |
+| 需要算子融合、动态 shape | max-autotune |
+| 不确定 | max-autotune（默认模式） |
+
+### Q: 使用前需要注意什么？
+
+- 脚本中必须先 `import torch_npu`，再 `import torchair`
+- 每个进程只支持 1 张 NPU 卡
+- 建议先确保模型在 Eager 模式下正确执行
+- TorchAir 目前主要专注于推理场景
 
 ---
 
-本安装脚本不自动拉取其他仓库（例如 `asc-devkit`），如需这些内容请按团队规范另行获取。
+## 总结
+
+1. 环境搭建核心两步：克隆仓库 → 执行 init.sh
+2. `opencode` 是核心交互指令
+3. 助手会根据用户意图自动路由到 npugraph_ex 或 max-autotune 技能
+4. 意图不明确时会通过引导问答帮助选择合适的模式
