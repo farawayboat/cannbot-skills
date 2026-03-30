@@ -18,6 +18,17 @@ metadata:
 ## 阶段目标
 基于 `references/skeleton/new_op` 模板创建新算子目录，完成文件重命名和占位符替换，实现 `op_host` 层的 `def` 和 `infershape`。
 
+## 阶段关注点
+
+- 先确认模板是否匹配算子场景
+- 先确认目录结构和命名映射，再做文件生成
+- 若涉及图模式或架构分支，先明确是否保留对应目录
+
+## 建议调用能力
+
+- `ascendc-docs-search`：查找目录规范、算子定义示例、模板骨架用法
+- `ascendc-task-focus`：记录待确认事项、阶段遗留问题、目录清理清单
+
 ## 必须输入
 | 字段 | 必填 | 示例 |
 |------|------|------|
@@ -159,3 +170,12 @@ rm -f mc2/<op_name>/op_api/<op_name>_util.cpp
 - ⏸️ op_kernel: Stage 4
 - ⏸️ 编译验证: Stage 5
 ```
+
+## 阶段检查清单
+
+- [ ] 是否确认模板适配性
+- [ ] 是否确认目录和命名映射
+- [ ] 是否明确 need_graph / need_arch_split
+- [ ] 是否产出 def.cpp
+- [ ] 是否产出 infershape 框架或明确删除
+- [ ] 是否记录需保留的可选文件

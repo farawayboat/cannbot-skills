@@ -19,6 +19,17 @@ metadata:
 ## 阶段目标
 实现 `op_api` 层的 ACLNN 直调接口，包括头文件声明、实现、文档和示例代码。
 
+## 阶段关注点
+
+- 先核对两段式接口定义，再开始写实现
+- 先明确输入输出、workspace、错误码和边界条件
+- 文档和示例必须与接口保持一致
+
+## 建议调用能力
+
+- `ascendc-docs-search`：查找两段式接口、官方示例和已有 ACLNN 实现
+- `ascendc-api-best-practices`：核对参数约束、判空、错误码、workspace 规则
+
 ## 必须输入
 | 字段 | 必填 | 示例 |
 |------|------|------|
@@ -116,3 +127,11 @@ aclnnStatus aclnnXxx(...) {
 - ⏸️ op_host/op_tiling: Stage 3
 - ⏸️ op_kernel: Stage 4
 ```
+
+## 阶段检查清单
+
+- [ ] 是否确认两段式接口
+- [ ] 是否明确输入输出参数
+- [ ] 是否处理 workspace 与错误码
+- [ ] 是否更新 API 文档
+- [ ] 是否更新示例代码

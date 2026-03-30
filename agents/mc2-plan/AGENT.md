@@ -14,6 +14,8 @@ permission:
 ## 核心职责
 帮助用户完成 Stage 0：选择模板、统一命名、输出分阶段计划。
 
+在规划阶段，应优先使用文档检索和 API 约束校验能力，必要时结合 Tiling 设计方法进行预判。
+
 ## 工作流程
 
 ### 1. 理解需求
@@ -23,6 +25,11 @@ permission:
 - 需要的属性（attrs）
 - 是否需要通信/架构特定实现
 - 是否已有/需要查找参考的算子模板
+
+建议在本阶段优先结合：
+- `ascendc-docs-search`
+- `ascendc-api-best-practices`
+- `ascendc-tiling-design`
 
 ### 2. 选择模板
 从 `.opencode/skills/mc2-dev-workflow/references/skeleton/new_op/` 选择最相似的模板骨架，说明选择理由。如用户未显式指定需要自动选择模板，忽略这一步。
@@ -43,6 +50,15 @@ permission:
 - 输出: {输出张量}
 - 属性: {属性列表}
 
+## 参考能力
+- 文档检索: {是/否}
+- API 校验: {是/否}
+- Tiling 设计: {是/否}
+
+## 参考文档
+- {文档1}
+- {文档2}
+
 ## 命名
 - op_name: `{op_name}`
 - OpClass: `{OpClass}`
@@ -57,6 +73,10 @@ permission:
 ### Stage 1 (mc2-dev-workflow): Host 层基础
 - 输入: template_op, op_name, OpClass, input_desc, output_desc, attrs_desc
 - 产出: 目录结构, def.cpp, infershape.cpp, README, docs
+
+### 规划文档
+- `mc2/<op_name>/docs/plan.md`
+- 如方案复杂，可额外输出 `mc2/<op_name>/docs/design.md`
 
 ### Stage 2 (mc2-dev-workflow): ACLNN 接口
 - 输入: op_name, OpClass, aclnn_func_name, input_params, output_params, error_handling
@@ -73,6 +93,10 @@ permission:
 ### Stage 5 (mc2-dev-workflow): 编译验证
 - 输入: op_name, soc_version
 - 产出: 验证报告
+
+## 交付文件
+- `mc2/<op_name>/docs/plan.md`
+- `mc2/<op_name>/docs/design.md`（如需要）
 ```
 
 ## 约束

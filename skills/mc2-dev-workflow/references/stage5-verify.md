@@ -17,7 +17,10 @@ metadata:
 > - 官方文档：`docs/zh/invocation/quick_op_invocation.md`（算子调用指南）
 
 ## 阶段目标
-编译验证算子代码合法性，输出验证报告。
+Stage 5 分为两个部分：编译验证与运行验证。
+
+- 编译验证：确认代码能够通过构建，仅关注编译结果
+- 运行验证：在可运行环境下确认行为正确，并结合 runtime / precision 能力定位问题
 
 ## 阶段定位
 ```
@@ -29,13 +32,13 @@ Stage 1 → Stage 2 → Stage 3 → Stage 4 → Stage 5 (验证) ✅
 |------|------|------|
 | `op_name` | 是 | `moe_distribute_dispatch_v2` |
 | `soc_version` | 否 | `ascend910_93`（默认） |
-| `verify_level` | 否 | `full`（默认）/ `host` |
+| `verify_type` | 否 | `compile`（默认）/ `run` |
 
-## 验证级别
-| 级别 | 范围 | 命令 |
+## 验证类型
+| 类型 | 范围 | 说明 |
 |------|------|------|
-| `host` | op_host + op_api + tiling | `--ophost` |
-| `full` | 完整（含 kernel） | `--pkg` |
+| `compile` | 仅编译 | 适用于只能编译、不能运行的环境 |
+| `run` | 编译 + 运行 | 适用于可实际执行算子的环境 |
 
 ## 执行步骤
 ```bash
@@ -62,7 +65,7 @@ bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8
 
 ## 输出格式
 
-### 验证通过
+### 编译验证通过
 ```markdown
 ## ✅ 编译验证通过
 
@@ -71,10 +74,10 @@ bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8
 - 耗时: <duration>
 - 错误: 0
 - 警告: <warning_count>
-- 产物: build_out/*.run
+- 产物: <build_artifacts>
 ```
 
-### 验证失败
+### 编译验证失败
 ```markdown
 ## ❌ 编译验证失败
 
@@ -87,5 +90,34 @@ bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8
    信息: <error_message>
 
 ### 修复建议
+<具体建议>
+```
+
+### 运行验证通过
+```markdown
+## ✅ 运行验证通过
+
+- 算子: <op_name>
+- SOC: <soc_version>
+- 输入用例: <case_desc>
+- 输出结果: 通过
+- 误差: <error_metric>
+- 运行时长: <duration>
+```
+
+### 运行验证失败
+```markdown
+## ❌ 运行验证失败
+
+- 算子: <op_name>
+- SOC: <soc_version>
+
+### 问题类型
+- runtime / precision / other
+
+### 现象
+- <symptom>
+
+### 定位建议
 <具体建议>
 ```

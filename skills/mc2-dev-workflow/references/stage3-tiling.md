@@ -18,6 +18,18 @@ metadata:
 ## 阶段目标
 实现 `op_host/op_tiling` 层的 tiling 逻辑，严格遵循固化规则。
 
+## 阶段关注点
+
+- 先完成切分策略，再补充 TilingData 字段
+- 先确认 workspace、block dim、tiling key 的设计，再写代码
+- 先区分通用算子与通信类算子，再决定字段布局
+
+## 建议调用能力
+
+- `ascendc-tiling-design`：多核切分、UB 切分、Buffer 规划、分支设计
+- `ascendc-docs-search`：查找 Tiling 示例、算子实现参考和注册方式
+- `ascendc-api-best-practices`：核对数据搬运、对齐、repeatTimes 等约束
+
 ## 必须输入
 | 字段 | 必填 | 示例 |
 |------|------|------|
@@ -177,3 +189,11 @@ ASCENDC_TPL_ARGS_DECL(MyOp,
 ### 待实现（后续 Stage）
 - ⏸️ op_kernel: Stage 4
 ```
+
+## 阶段检查清单
+
+- [ ] 是否明确切分策略
+- [ ] 是否明确 workspace 规则
+- [ ] 是否定义 TilingData
+- [ ] 是否完成 TilingFunc
+- [ ] 是否完成注册写法
