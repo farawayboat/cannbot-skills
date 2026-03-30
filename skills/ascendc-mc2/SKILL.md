@@ -288,7 +288,7 @@ world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等）�
    - 单算子精度测试：
      python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene npu --world_size ${npu_count}
    - 多用例批跑精度和性能：
-     python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <start> <end> --scene one_hccl_npu --world_size ${npu_count}
+     python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <start> <end> --scene one_hccl --world_size ${npu_count}
    - 单算子性能测试：
      python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene performance --world_size ${npu_count}
 
@@ -301,7 +301,7 @@ world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等）�
 参数:
 - 算子名: ${op_name}
 - xlsx 路径: ${xlsx_path}
-- 测试场景: ${test_scene}（npu / one_hccl_npu / performance）
+- 测试场景: ${test_scene}（npu / one_hccl / performance）
 - 用例编号: ${test_num}
 - world_size: ${npu_count}（必须使用此值，来自步骤1环境探测的NPU卡数）
 """
