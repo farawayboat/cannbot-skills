@@ -22,6 +22,7 @@ mc2 是标准算子类别，编译时不需要 `--experimental` 标志。
 3. **必须**将前一步的输出（如环境探测 JSON）作为参数传递给下一步的 subagent
 4. **禁止**主 Agent 直接运行 bash 命令（如 `bash build.sh`、`python mc2_test.py`）
 5. **禁止**跳过任何步骤
+6. **必须**在遇到不确定情况或问题时暂停，向用户展示问题摘要和 3 个可选解决方案，等待用户选择后再继续。禁止自行假设或猜测解决方案
 
 ### 主 Agent 自检表
 
@@ -63,19 +64,22 @@ mc2/
 
 ```
 步骤1: 环境探测 ← Task(subagent_type="general")
-  │  运行 scripts/detect_env.sh（输出结构化 JSON）
-  │  备选：ascendc-env-check/scripts/check_env.sh（人类可读）
-  │
-  ▼
+   │  运行 scripts/detect_env.sh（输出结构化 JSON）
+   │  备选：ascendc-env-check/scripts/check_env.sh（人类可读）
+   │  ⚠ 遇异常 → 暂停，向用户提供 3 个方案
+   │
+   ▼
 步骤2: 编译安装 ← Task(subagent_type="general")
-  │  读取 references/build_and_install.md
-  │  依次执行：环境准备 → 编译 → 安装
-  │
-  ▼
+   │  读取 references/build_and_install.md
+   │  依次执行：环境准备 → 编译 → 安装
+   │  ⚠ 遇异常 → 暂停，向用户提供 3 个方案
+   │
+   ▼
 步骤3: mc2_test 测试 ← Task(subagent_type="general")
    │  调用 mc2-test skill
    │  ⛔ 强制项A: --world_size 使用步骤1的 npu_count
    │  ⛔ 强制项B: 校验并修正 xlsx 中 world_size 为 npu_count
+   │  ⚠ 遇异常 → 暂停，向用户提供 3 个方案
    │  执行精度测试 / 性能测试 / 批跑
 ```
 
@@ -93,6 +97,10 @@ Task(
   subagent_type="general",
   prompt="""
 执行环境探测，获取 CANN 编译所需的全部环境信息。
+
+⛔ 异常处理：如果探测过程中遇到不确定情况或错误（如 ASCEND_HOME_PATH 未设置、
+npu-smi 不可用、SoC 版本无法判定、npu_count 为 0），不要自行假设或猜测，
+必须返回异常报告交由用户决策。
 
 执行步骤（按顺序）：
 
@@ -185,6 +193,11 @@ Task(
 读取文档 references/build_and_install.md（相对于 ascendc-mc2 技能目录），
 然后按照该文档的指引依次完成以下任务：
 
+⛔ 异常处理：如果编译或安装过程中遇到错误（如编译失败、依赖缺失、安装权限不足、
+产物校验不通过），不要自行猜测原因或反复重试，必须返回异常报告交由用户决策。
+
+任务：
+
 1. 环境准备
    - source set_env.sh（路径: ${set_env_path}）
    - 确认 ops-transformer 项目路径（应有 build.sh）
@@ -247,6 +260,10 @@ Task(
   prompt="""
 读取 skill 路径 ../mc2-test/SKILL.md，
 然后按照该 skill 的指引执行 mc2 测试。
+
+⛔ 异常处理：如果测试过程中遇到不确定情况或错误（如 xlsx 文件找不到、
+world_size 列不存在、用例全部 FAIL、HCCL 超时、精度异常等），
+不要自行猜测原因或跳过，必须返回异常报告交由用户决策。
 
 ⛔ 执行测试前必须完成以下前置校验（按顺序）：
 
