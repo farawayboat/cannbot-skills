@@ -55,10 +55,9 @@ else
     OPENCODE_CONFIG_DIR="$PROJECT_ROOT/.opencode"
 fi
 
-# install namespace root to avoid collisions (namespace root contains skills/ and AGENTS.md)
-BASE_NAMESPACE_DIR="$OPENCODE_CONFIG_DIR/$NAMESPACE"
-SKILLS_NAMESPACE_DIR="$BASE_NAMESPACE_DIR/skills"
-OPENCODE_NAMESPACE_DIR="$BASE_NAMESPACE_DIR"
+# install directly into the root skills dir (no namespace)
+SKILLS_NAMESPACE_DIR="$SKILLS_ROOT_DIR"
+OPENCODE_NAMESPACE_DIR="$OPENCODE_CONFIG_DIR"
 
 echo "Installing PyTorch NPU Graph Mode (TorchAir) Environment..."
 echo "  Level: $LEVEL"
@@ -79,20 +78,20 @@ echo "Installing skills from $SOURCE_SKILLS_DIR..."
 if [ -d "$SOURCE_SKILLS_DIR" ]; then
     for skill_name in "${TEAM_SKILLS[@]}"; do
         skill_dir="$SOURCE_SKILLS_DIR/$skill_name"
-        target_dir="$SKILLS_NAMESPACE_DIR/$skill_name"
+        target_dir="$SKILLS_ROOT_DIR/$skill_name"
 
         if [ ! -d "$skill_dir" ]; then
             echo "  Warning: $skill_name not found at $skill_dir, skipping"
             continue
         fi
 
+        mkdir -p "$SKILLS_ROOT_DIR"
         if [ -e "$target_dir" ]; then
             rm -rf "$target_dir"
             echo "  Removed existing: $skill_name"
         fi
-        mkdir -p "$SKILLS_NAMESPACE_DIR"
         cp -r "$(realpath "$skill_dir")" "$target_dir"
-        echo "  Copied: $skill_name"
+        echo "  Installed: $skill_name -> $target_dir"
     done
     echo ""
     echo "Skills installation complete!"
@@ -103,33 +102,35 @@ fi
 # --- AGENTS.md Installation ---
 
 echo ""
-echo "Installing AGENTS.md..."
-mkdir -p "$OPENCODE_NAMESPACE_DIR"
-cp "$SCRIPT_DIR/AGENTS.md" "$OPENCODE_NAMESPACE_DIR/AGENTS.md"
-echo "  Copied: AGENTS.md -> $OPENCODE_NAMESPACE_DIR/AGENTS.md"
-
-# --- Compatibility symlinks ---
-# Ensure top-level skills index exists and symlink each installed skill into it so opencode can discover
-mkdir -p "$SKILLS_ROOT_DIR"
-for skill_name in "${TEAM_SKILLS[@]}"; do
-    src="$SKILLS_NAMESPACE_DIR/$skill_name"
-    link="$SKILLS_ROOT_DIR/$skill_name"
-    if [ -e "$link" ]; then
-        rm -rf "$link"
-    fi
-    if [ -e "$src" ]; then
-        ln -sfn "$src" "$link"
-        echo "  Symlinked: $link -> $src"
-    fi
-done
-
-# Ensure root AGENTS.md points to namespaced AGENTS.md for compatibility
+echo "Appending AGENTS.md to $OPENCODE_CONFIG_DIR/AGENTS.md (idempotent)..."
+mkdir -p "$OPENCODE_CONFIG_DIR"
 ROOT_AGENTS_MD="$OPENCODE_CONFIG_DIR/AGENTS.md"
-if [ -e "$ROOT_AGENTS_MD" ]; then
-    rm -f "$ROOT_AGENTS_MD"
+
+# Create root AGENTS.md if it doesn't exist
+if [ ! -f "$ROOT_AGENTS_MD" ]; then
+    echo "# Aggregated AGENTS" > "$ROOT_AGENTS_MD"
+    echo "" >> "$ROOT_AGENTS_MD"
 fi
-ln -sfn "$OPENCODE_NAMESPACE_DIR/AGENTS.md" "$ROOT_AGENTS_MD"
-echo "  Symlinked: $ROOT_AGENTS_MD -> $OPENCODE_NAMESPACE_DIR/AGENTS.md"
+
+# Use markers to avoid duplicate appends: if BEGIN marker exists, replace the block; otherwise append
+BEGIN_MARKER="# --- BEGIN: ascend-pytorch-graph-mode-team AGENTS.md (appended) ---"
+END_MARKER="# --- END: ascend-pytorch-graph-mode-team AGENTS.md ---"
+
+if grep -q "$BEGIN_MARKER" "$ROOT_AGENTS_MD" 2>/dev/null; then
+    # replace existing block
+    awk -v beg="$BEGIN_MARKER" -v end="$END_MARKER" 'BEGIN{inside=0} {if(index($0,beg)){inside=1; print; next} if(index($0,end)){inside=0; print; next} if(!inside) print}' "$ROOT_AGENTS_MD" > "$ROOT_AGENTS_MD.tmp"
+    mv "$ROOT_AGENTS_MD.tmp" "$ROOT_AGENTS_MD"
+fi
+
+{
+    echo "";
+    echo "$BEGIN_MARKER";
+    cat "$SCRIPT_DIR/AGENTS.md";
+    echo "$END_MARKER";
+    echo "";
+} >> "$ROOT_AGENTS_MD"
+
+echo "  Appended: AGENTS.md -> $ROOT_AGENTS_MD"
 
 # --- Summary ---
 

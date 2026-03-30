@@ -27,10 +27,7 @@ git clone https://gitcode.com/cann/skills.git
 cd skills/teams/ascend-pytorch-graph-mode-team
 
 # 3. 执行初始化脚本（项目级），当前默认按照 opencode 格式进行安装
-# 可选传入 `namespace` 参数，默认使用当前脚本目录名作为 namespace
 bash init.sh project
-# 或指定命名空间（示例）
-bash init.sh project ascend-pytorch-graph-node-team
 ```
 
 #### 方式二：用户级安装
@@ -45,10 +42,7 @@ git clone https://gitcode.com/cann/skills.git
 cd skills/teams/ascend-pytorch-graph-mode-team
 
 # 3. 执行初始化脚本（用户级），当前默认按照 opencode 格式进行安装
-# 可选传入 `namespace` 参数，默认使用当前脚本目录名作为 namespace
 bash init.sh user
-# 或指定命名空间（示例）
-bash init.sh user ascend-pytorch-graph-node-team
 ```
 
 ### 安装内容
@@ -58,12 +52,12 @@ bash init.sh user ascend-pytorch-graph-node-team
 |------|-----------|-----------|
 | Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` |
 | AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` |
-init.sh 脚本会完成以下操作（安装到 namespace 子目录以避免冲突）：
+init.sh 脚本会完成以下操作：
 
-| 内容 | 项目级路径 | 用户级路径 |
+| 内容 | 项目级路径 | 用户級路径 |
 |------|-----------|-----------|
-| Skills 技能模块 | `.opencode/skills/<namespace>/` | `~/.config/opencode/skills/<namespace>/` |
-| AGENTS.md | `.opencode/<namespace>/AGENTS.md` | `~/.config/opencode/<namespace>/AGENTS.md` |
+| Skills 技能模块 | `.opencode/skills/<skill>/` | `~/.config/opencode/skills/<skill>/` |
+| AGENTS.md | `.opencode/AGENTS.md` (appended) | `~/.config/opencode/AGENTS.md` (appended) |
 
 ### 环境校验
 
