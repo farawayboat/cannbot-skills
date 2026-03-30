@@ -63,16 +63,14 @@ init.sh 脚本会完成以下操作：
 
 执行完上述步骤后，检查目录结构是否符合以下规范：
 
-**项目级安装（示例，namespace = "ascend-pytorch-graph-node-team"）**：
+**项目级安装（示例）**：
 ```
 skills/teams/ascend-pytorch-graph-mode-team/
 ├── .opencode/
 │   ├── skills/
-│   │   └── ascend-pytorch-graph-node-team/
-│   │       ├── ascend-pytorch-npugraph-ex/
-│   │       └── ascend-pytorch-max-autotune/
-│   └── ascend-pytorch-graph-node-team/
-│       └── AGENTS.md
+	│   ├── ascend-pytorch-npugraph-ex/
+	│   └── ascend-pytorch-max-autotune/
+│   └── AGENTS.md
 ├── init.sh
 ├── quickstart.md
 └── AGENTS.md
@@ -135,7 +133,7 @@ bash init.sh --help
 
 ### Q: 安装后如何保证 opencode 能发现技能？
 
-脚本会把内容安装到 `.opencode/<namespace>/skills/...`，同时为兼容性在 `.opencode/skills/` 下创建指向各 skill 的符号链接，并在 `.opencode/AGENTS.md` 创建到命名空间 AGENTS.md 的符号链接，确保现有 opencode 扫描逻辑可正常工作。
+`init.sh` 会把 skill 直接安装到 `.opencode/skills/<skill>/`（或用户模式下 `~/.config/opencode/skills/<skill>/`），并把本团队的 `AGENTS.md` 以带标记的方式追加到根路径下的 `AGENTS.md`（`$OPENCODE_CONFIG_DIR/AGENTS.md`），以避免覆盖原有内容。脚本的追加是幂等的（通过 BEGIN/END 标记避免重复追加），因此不会影响已有配置。
 
 ### Q: 两种图模式如何选择？
 
