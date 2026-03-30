@@ -68,10 +68,10 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 ### 目录结构
 
 ```
-${op_name}/tests/st/
+ops/{operator_name}/tests/st/
 ├── CMakeLists.txt              # CMake 构建配置
 ├── run.sh                      # 编译并执行测试脚本
-├── test_aclnn_${op_name}.cpp   # 测试主程序
+├── test_aclnn_{operator_name}.cpp   # 测试主程序
 └── README.md                   # 说明文档（可选）
 ```
 
@@ -98,7 +98,7 @@ ${op_name}/tests/st/
 
 #### 完成标准
 
-- [ ] `test_aclnn_${op_name}.cpp` 开发完成（含 CPU golden、精度比对、测试用例）
+- [ ] `test_aclnn_{operator_name}.cpp` 开发完成（含 CPU golden、精度比对、测试用例）
 - [ ] `CMakeLists.txt` 配置完成（支持 Mock/Real 模式）
 - [ ] `run.sh` 脚本完成
 - [ ] Mock 模式编译通过
@@ -111,13 +111,13 @@ ${op_name}/tests/st/
 ========================================
 测试代码开发完成（Mock 模式）
 ========================================
-✓ test_aclnn_${op_name}.cpp 开发完成
+✓ test_aclnn_{operator_name}.cpp 开发完成
 ✓ CMakeLists.txt 开发完成
 ✓ run.sh 脚本开发完成
 ✓ Mock 编译通过
 ✓ CPU Golden 自测通过
 
-测试代码位置：${op_name}/tests/st/
+测试代码位置：ops/{operator_name}/tests/st/
 
 下一步：等待算子代码就绪后，进入"场景三：测试执行"
 ========================================
@@ -135,23 +135,20 @@ ${op_name}/tests/st/
 3. 进行精度验收和性能验收
 4. 输出验收报告
 
-### 1. 环境准备
+### 1. 编译与安装
 
-```bash
-# 安装算子包（在 ops-{仓} 目录下执行）
-./build_out/*.run --install-path=XXX
-```
+在算子工程目录 `ops/{operator_name}/` 下，通过 `bash build.sh --help` 查看编译安装命令，完成算子包编译和安装。
 
 ### 2. 执行测试
 
 ```bash
-cd ops-{仓}/category/${op_name}/tests/st
+cd ops/{operator_name}/tests/st
 bash run.sh
 ```
 
 ### 3. 验收确认
 
-**验收标准来源**：测试设计文档（`{算子名称}_TEST_DESIGN.md`）
+**验收标准来源**：测试设计文档（`ops/{operator_name}/docs/TEST.md`）
 
 | 通过条件 | 来源 |
 |---------|------|

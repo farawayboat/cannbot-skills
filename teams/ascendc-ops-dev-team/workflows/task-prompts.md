@@ -159,7 +159,6 @@ scene: test-design
 
 【输入】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
-- 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子文档：{operator_name}.md
 
 【输出】
@@ -327,7 +326,7 @@ scene: test-development
 【输入】
 - 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/REQUIREMENTS.md
 - 测试设计文档：ops/{operator_name}/docs/TEST.md
-- 测试用例：ops/{operator_name}/tests/st/testcases/L{N-1}_test_cases.csv
+- 测试用例：ops/{operator_name}/tests/st/testcases/（L0_test_cases.csv、L1_test_cases.csv）
 - 算子目录：ops/{operator_name}/
 
 【输出】

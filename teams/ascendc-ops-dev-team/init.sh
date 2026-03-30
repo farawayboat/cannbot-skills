@@ -170,17 +170,23 @@ else
 fi
 
 echo ""
-echo "Downloading asc-devkit repository..."
-REFERENCES_DIR="$ASCEND_AGENT_ROOT/references"
-ASC_DEVKIT_DIR="$REFERENCES_DIR/asc-devkit"
+echo "Cloning asc-devkit..."
+ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
-    echo "  asc-devkit already exists, skipping download"
+    echo "  asc-devkit already exists, pulling latest changes..."
+    cd "$ASC_DEVKIT_DIR"
+    git checkout . 2>/dev/null || true
+    git pull
+    cd "$SCRIPT_DIR"
 else
-    mkdir -p "$REFERENCES_DIR"
     git clone https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR"
-    echo "  Downloaded: asc-devkit"
+    echo "  Cloned asc-devkit to $ASC_DEVKIT_DIR"
 fi
+
+echo ""
+echo "Cleaning asc-devkit markdown files..."
+python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet
 
 echo ""
 echo "Installation complete!"
