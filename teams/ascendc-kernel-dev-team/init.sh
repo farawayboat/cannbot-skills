@@ -177,6 +177,7 @@ ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
 if [ -d "$ASC_DEVKIT_DIR" ]; then
     echo "  asc-devkit already exists, pulling latest changes..."
     cd "$ASC_DEVKIT_DIR"
+    git checkout .
     git pull
     cd "$SCRIPT_DIR"
 else
