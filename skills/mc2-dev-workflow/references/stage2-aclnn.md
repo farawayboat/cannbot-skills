@@ -1,0 +1,118 @@
+---
+name: mc2-stage2-aclnn
+description: MC2 新算子 Stage2：实现 op_api/aclnn 直调接口
+license: MIT
+compatibility: opencode
+metadata:
+  audience: developers
+  workflow: mc2-operator-stage2
+  stage: 2
+---
+
+# Stage 2: ACLNN 接口实现
+
+> **参考**:
+> - 内部规范：`references/REFERENCE.md`（命名规范、目录结构）
+> - 官方文档：`docs/zh/context/两段式接口.md`（aclnn 两段式接口说明）
+> - 官方文档：`docs/zh/develop/aicore_develop_guide.md` 的「aclnn适配」章节
+
+## 阶段目标
+实现 `op_api` 层的 ACLNN 直调接口，包括头文件声明、实现、文档和示例代码。
+
+## 必须输入
+| 字段 | 必填 | 示例 |
+|------|------|------|
+| `op_name` | 是 | `my_new_operator` |
+| `OpClass` | 是 | `MyNewOperator` |
+| `aclnn_func_name` | 是 | `aclnnMyNewOperator` |
+| `input_params` | 是 | `aclTensor* input, const float scale` |
+| `output_params` | 是 | `aclTensor* output` |
+| `error_handling` | 是 | `return ACLNN_ERR_PARAM` |
+
+## 允许修改范围
+- `mc2/<op_name>/op_api/` - ACLNN 接口实现
+- `mc2/<op_name>/tests/examples/` - 示例代码
+- `mc2/<op_name>/docs/` - API 文档
+- `mc2/<op_name>/README.md` - 使用说明
+
+## 禁止事项
+- ❌ 禁止修改 op_host/op_tiling/kernel
+- ❌ 禁止修改其他算子目录
+
+## 必须产出
+1. `op_api/aclnn_<op_name>.h` - 接口声明
+2. `op_api/aclnn_<op_name>.cpp` - 接口实现
+3. `docs/aclnn<OpClass>.md` - API 文档
+4. `tests/examples/test_aclnn_<op_name>.cpp` - 示例代码
+
+## 执行步骤
+1. 实现 `aclnn_<op_name>.h`（两段式接口：GetWorkspaceSize + 执行函数）
+2. 实现 `aclnn_<op_name>.cpp`（参数校验 + 调用逻辑）
+3. 更新 `docs/aclnn<OpClass>.md`
+4. 更新 `tests/examples/test_aclnn_<op_name>.cpp`
+
+## 接口实现风格规范
+- 推荐包含头文件：
+  - 算子主声明（aclnn_xxx.h）
+  - CANN 基础（acl/acl.h）、常用安全/类型/日志依赖（securec.h、op_mc2.h、op_mc2_def.h、aclnn_kernels/common/op_error_check.h、opdev/common_types.h、opdev/op_log.h）
+  - 如分布式/量化需求增加 hccl_util.h、matmul_util.h 等
+- 标准内容结构：
+```
+/**
+ * 版权与 License 头部
+ */
+/*!
+ * \file aclnn_xxx.cpp
+ * \brief 算子接口实现简述
+ */
+#include "aclnn_xxx.h"
+#include "acl/acl.h"
+#include "op_mc2.h"
+#include "op_mc2_def.h"
+#include "aclnn_kernels/common/op_error_check.h"
+#include "opdev/common_types.h"
+#include "opdev/op_log.h"
+// #include "securec.h" // 量化/字符串安全需求
+// #include "hccl_util.h" // 通信需求
+using namespace op;
+#ifdef __cplusplus
+extern "C" {
+#endif
+// 可选: 匿名namespace - 静态dtype列表等
+extern aclnnStatus aclnnInnerXxxGetWorkspaceSize(...);
+extern aclnnStatus aclnnInnerXxx(...);
+aclnnStatus aclnnXxxGetWorkspaceSize(...) {
+    OP_CHECK_NULL(..., return ACLNN_ERR_PARAM_NULLPTR);
+    // ...参数判空
+    return aclnnInnerXxxGetWorkspaceSize(...);
+}
+aclnnStatus aclnnXxx(...) {
+    OP_CHECK_NULL(..., return ACLNN_ERR_PARAM_NULLPTR);
+    // ...参数判空
+    return aclnnInnerXxx(...);
+}
+#ifdef __cplusplus
+}
+#endif
+```
+- 规范要点：
+  - 所有导出接口均做参数判空（建议用 OP_CHECK_NULL 宏）、必要时日志
+  - 只负责参数整合与分层调度，实际功能由 inner 层完成
+  - 接口全部包裹于 extern "C"，C++/C 完美兼容
+  - 头文件分层排列，选用覆盖主流需求；个性化代码结构（如辅助类型/静态支持表），统一放在 using namespace 后匿名空间
+  - 文件风格及注释，完全对齐现有主流算子最佳实践便于后续较验和自动化生成
+
+## 完成清单格式
+```markdown
+## Stage 2 完成
+
+### 修改文件
+- mc2/<op_name>/op_api/aclnn_<op_name>.h ✅
+- mc2/<op_name>/op_api/aclnn_<op_name>.cpp ✅
+- mc2/<op_name>/docs/aclnn<OpClass>.md ✅
+- mc2/<op_name>/tests/examples/test_aclnn_<op_name>.cpp ✅
+
+### 待实现（后续 Stage）
+- ⏸️ op_host/op_tiling: Stage 3
+- ⏸️ op_kernel: Stage 4
+```
