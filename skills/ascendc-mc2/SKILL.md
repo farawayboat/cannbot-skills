@@ -13,6 +13,24 @@ mc2 是标准算子类别，编译时不需要 `--experimental` 标志。
 
 **本技能仅处理 mc2 目录下的算子，不涉及 examples、experimental 目录。**
 
+## ⛔️ 强制执行规则
+
+> **每个步骤必须通过 Task 工具调度 subagent 执行，主 Agent 禁止直接执行 bash 命令。**
+
+1. **必须**使用 Task 工具，`subagent_type="general"`，将每步的具体操作委托给 subagent
+2. **必须**按步骤顺序执行：步骤1 → 步骤2 → 步骤3，上一步完成后再执行下一步
+3. **必须**将前一步的输出（如环境探测 JSON）作为参数传递给下一步的 subagent
+4. **禁止**主 Agent 直接运行 bash 命令（如 `bash build.sh`、`python mc2_test.py`）
+5. **禁止**跳过任何步骤
+
+### 主 Agent 自检表
+
+每执行一步前，主 Agent 必须确认：
+
+- [ ] 我准备使用 Task 工具调度 general Agent（不是自己直接执行命令）
+- [ ] 我已经将前一步的输出注入到当前步骤的 prompt 中
+- [ ] 我的 prompt 中包含完整的 subagent 指令（不是简单一句话）
+
 ## mc2 目录下的算子列表
 
 ```
@@ -44,17 +62,17 @@ mc2/
 ## 工作流程总览
 
 ```
-步骤1: 环境探测（spawn subagent)
+步骤1: 环境探测 ← Task(subagent_type="general")
   │  调用 ascendc-env-check skill 的脚本
   │  输出结构化 JSON（ASCEND_HOME_PATH、SoC版本、vendors状态等）
   │
   ▼
-步骤2: 编译安装（spawn subagent)
+步骤2: 编译安装 ← Task(subagent_type="general")
   │  读取 references/build_and_install.md
   │  依次执行：环境准备 → 编译 → 安装
   │
   ▼
-步骤3: mc2_test 测试（spawn subagent)
+步骤3: mc2_test 测试 ← Task(subagent_type="general")
   │  调用 mc2-test skill
   │  执行精度测试 / 性能测试 / 批跑
 ```
@@ -63,51 +81,37 @@ mc2/
 
 ## 步骤 1：环境探测
 
-### 执行方式
+### ⛔️ 强制：必须使用 Task 工具调度 subagent
 
-spawn 一个 subagent，让它读取 `ascendc-env-check` skill 后执行环境探测。
-
-如果不想用 subagent，可以直接运行本 skill 附带的探测脚本：
-
-```bash
-bash scripts/detect_env.sh
-```
-
-输出结构化 JSON。
-
-参考 `ascendc-env-check` skill 的 `references/env_config_guide.md` 了解环境配置详情。
-
-检测脚本输出中包含：
-- `ASCEND_HOME_PATH`：CANN Toolkit 路径
-- `ASCEND_OPP_PATH`：CANN Ops 路径
-- `set_env_path`：set_env.sh 路径
-- `soc_version`：从 npu-smi 推断的 SoC 版本，不可用时为 ascend950
-- `opp_path`：CANN opp 路径
-- `vendors`：已安装的 vendor 目录名列表
-- `env_ok`：总体是否就绪
-- `errors`/`warnings`：错误和警告列表
-
-**subagent 指令模板：**
+主 Agent **必须**使用如下方式调度 subagent 执行环境探测：
 
 ```
-读取 skill 路径 ../ascendc-env-check/SKILL.md，
-然后执行该 skill 中提到的环境检查脚本：
+Task(
+  description="mc2环境探测",
+  subagent_type="general",
+  prompt="""
+读取以下 skill 文件，然后执行环境探测：
+- 路径: ../ascendc-env-check/SKILL.md
 
-1. 运行 bash ../ascendc-env-check/scripts/check_env.sh
-2. 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
-3. 如果当前环境未 source set_env.sh,先尝试 source（常见路径见下方）
-4. 运行 bash ../ops-transformer-build/scripts/detect_env.sh 作为备选探测方式
-最终返回如下结构化 JSON 信息（不要返回其他内容）：
+执行步骤：
+1. 读取并理解 ascendc-env-check skill 的内容
+2. 运行该 skill 中的环境检查脚本：bash ../ascendc-env-check/scripts/check_env.sh
+3. 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
+4. 如果当前环境未 source set_env.sh，先尝试 source（常见路径见下方）
+5. 作为备选，运行 bash ../ascendc-mc2/scripts/detect_env.sh
+
+最终仅返回如下结构化 JSON（不要返回其他内容）：
 {
-  "ascend_home_path": "CANN 安装路径,来自 $ASCEND_HOME_PATH",
-  "set_env_path": "set_env.sh 的完整路径",
-  "soc_version": "从 npu-smi 推断的 SoC 版本,不可用时为 ascend950",
-  "opp_path": "CANN opp 路径",
-  "vendors": ["已安装的 vendor 目录名列表"],
-  "env_ok": true/false,
-  "errors": ["错误信息列表"],
-  "warnings": ["警告信息列表"]
+  "ascend_home_path": "<CANN安装路径>",
+  "set_env_path": "<set_env.sh完整路径>",
+  "soc_version": "<从npu-smi推断的SoC版本，不可用时为ascend950>",
+  "opp_path": "<CANN opp路径>",
+  "vendors": ["<已安装的vendor目录名列表>"],
+  "env_ok": true或false,
+  "errors": ["<错误信息列表>"],
+  "warnings": ["<警告信息列表>"]
 }
+
 set_env.sh 常见路径:
 - /usr/local/Ascend/cann/set_env.sh（root 默认）
 - $HOME/Ascend/cann/set_env.sh（非 root 默认）
@@ -117,34 +121,49 @@ SoC 版本映射:
 - 设备名含 "910" 且 "93" → ascend910_93
 - 设备名含 "950" 或 "950PR" 或 "950DT" → ascend950
 - npu-smi 不可用 → 默认 ascend950
+"""
+)
 ```
+
+### 检测输出字段说明
+
+- `ASCEND_HOME_PATH`：CANN Toolkit 路径
+- `ASCEND_OPP_PATH`：CANN Ops 路径
+- `set_env_path`：set_env.sh 路径
+- `soc_version`：从 npu-smi 推断的 SoC 版本，不可用时为 ascend950
+- `opp_path`：CANN opp 路径
+- `vendors`：已安装的 vendor 目录名列表
+- `env_ok`：总体是否就绪
+- `errors`/`warnings`：错误和警告列表
 
 ### 环境不可用时的处理
 
-- `ASCEND_HOME_PATH` 未设置且 `set_env.sh` 找不到 → 停止，提示用户安装 CANN 并 source
+- `ASCEND_HOME_PATH` 未设置且 `set_env_path` 找不到 → 停止，提示用户安装 CANN 并 source
 - `env_ok` 为 false → 列出 errors，让用户修复后重试
 
 ---
 
 ## 步骤 2：编译安装
 
-### 执行方式
+### ⛔️ 强制：必须使用 Task 工具调度 subagent
 
-spawn 一个 subagent，让它读取 `references/build_and_install.md` 后依次执行环境准备、编译和安装。
-
-**subagent 指令模板：**
+主 Agent **必须**使用如下方式调度 subagent 执行编译安装。注意 prompt 中需替换 `${...}` 占位符（来自步骤1的输出）：
 
 ```
+Task(
+  description="mc2编译安装-{op_name}",
+  subagent_type="general",
+  prompt="""
 读取文档 ../ops-transformer-build/references/build_and_install.md，
 然后按照该文档的指引依次完成以下任务：
 
 1. 环境准备
-   - source set_env.sh（使用环境探测返回的 set_env_path）
+   - source set_env.sh（路径: ${set_env_path}）
    - 确认 ops-transformer 项目路径（应有 build.sh）
-   - 确认 mc2/{op_name}/ 目录存在
+   - 确认 mc2/${op_name}/ 目录存在
 
 2. 编译算子包
-   - bash build.sh --pkg --soc=<soc_version> --ops=${op_name} -j16
+   - bash build.sh --pkg --soc=${soc_version} --ops=${op_name} -j16
    - 确认编译成功（检查 "successfully created" 字样）
 
 3. 安装算子包
@@ -157,42 +176,52 @@ spawn 一个 subagent，让它读取 `references/build_and_install.md` 后依次
 - 安装是否成功（vendor 目录状态）
 - 遇到错误时的关键日志和排查建议
 
-算子名: ${op_name}
-SoC 版本: ${soc_version}
-项目路径: ${ops_transformer_path}
+参数:
+- 算子名: ${op_name}
+- SoC 版本: ${soc_version}
+- CANN 路径: ${ascend_home_path}
+- set_env.sh 路径: ${set_env_path}
+"""
+)
 ```
 
 ---
 
 ## 步骤 3：mc2_test 测试
 
-### 执行方式
+### ⛔️ 强制：必须使用 Task 工具调度 subagent
 
-编译安装完成后，spawn 一个 subagent 调用 `mc2-test` skill 执行精度和性能测试。
-
-**subagent 指令模板：**
+编译安装成功后，主 Agent **必须**使用如下方式调度 subagent 执行测试：
 
 ```
+Task(
+  description="mc2测试-{op_name}",
+  subagent_type="general",
+  prompt="""
 读取 skill 路径 ../mc2-test/SKILL.md，
 然后按照该 skill 的指引执行 mc2 测试：
 
 1. 确认 mc2_test 项目路径并进入（通常与 ops-transformer 同级或在仓库内）
-2. 根据算子名找到对应的 xlsx 文件，算子映射见 mc2-test skill 的 references/operators.md。
+2. 根据算子名找到对应的 xlsx 文件，算子映射见 mc2-test skill 的 references/operators.md
 3. 执行测试命令（根据用户需求选择场景）：
    - 单算子精度测试：
-     python mc2_test.py \
-         --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene npu
+     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene npu --world_size 8
    - 多用例批跑精度：
-     python mc2_test.py \
-         --xlsx <xlsx_path> --sheet Sheet1 --num <start> <end> \
-         --scene one_hccl_npu --world_size 8
+     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <start> <end> --scene one_hccl_npu --world_size 8
    - 单算子性能测试：
-     python mc2_test.py \
-         --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene performance
+     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene performance --world_size 8
 4. 返回测试结果摘要：
    - 精度测试：result.csv 中 PASS/FAIL 统计
    - 性能测试：performance_result.csv 中 prof_rate（>1 说明融合算子更快）
    - 遇到错误时的关键日志
+
+参数:
+- 算子名: ${op_name}
+- 测试场景: ${test_scene}（npu / one_hccl_npu / performance）
+- 用例编号: ${test_num}
+- world_size: ${world_size}
+"""
+)
 ```
 
 ---

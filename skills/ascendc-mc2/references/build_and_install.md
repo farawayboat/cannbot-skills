@@ -105,7 +105,7 @@ mc2/
 
 ```bash
 cd /path/to/ops-transformer
-bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j16
+bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j64
 ```
 
 注意：mc2 目录下的算子不需要加 `--experimental`。
@@ -119,7 +119,7 @@ bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j16
 | | `ascend910_93` | Atlas A3 (910_93) |
 | `--ops` | 算子名（小写下划线） | 如 `matmul_all_reduce` |
 | `--vendor_name` | `custom`（默认） | 生成的算子包名 |
-| `-j` | `16` | 并行编译数 |
+| `-j` | `64` | 并行编译数 |
 
 ### 成功标志
 
@@ -186,7 +186,7 @@ cd /path/to/ops-transformer
 # 1. source 环境
 source /usr/local/Ascend/cann/set_env.sh
 # 2. 编译（mc2 不需要 --experimental）
-bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j16
+bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j64
 # 3. 安装
 ./build_out/cann-ops-transformer-custom-linux.*.run
 # 4. 配置环境变量
