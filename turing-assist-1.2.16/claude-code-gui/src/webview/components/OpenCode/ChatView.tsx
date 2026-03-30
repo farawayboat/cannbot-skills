@@ -392,21 +392,18 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // key: `${messageID}:${partID}:${field}`, value: accumulated delta
     const pendingDeltasRef = useRef<Map<string, string>>(new Map());
 
+    // 历史会话加载后滚动到底部的标记
+    // 用于区分"打开历史会话"和"用户主动滚动"两种场景
+    const initialScrollDoneRef = useRef(false);
+    // 加载更早消息前的滚动位置（用于加载后恢复滚动位置）
+    const scrollPositionBeforePrependRef = useRef<number | null>(null);
+
     // 智能滚动：跟踪用户是否在底部
     const [isAtBottom, setIsAtBottom] = useState(true);
     const isAtBottomRef = useRef(true); // 用于在滚动事件中访问最新值
 
-    // 滚动事件处理
-    const handleScroll = useCallback(() => {
-        if (!messagesContainerRef.current) return;
-
-        const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
-        // 距离底部 100px 以内视为"在底部"
-        const atBottom = scrollHeight - scrollTop - clientHeight < 100;
-
-        isAtBottomRef.current = atBottom;
-        setIsAtBottom(atBottom);
-    }, []);
+    // 滚动事件处理 - 将在分批渲染状态定义之后定义
+    // handleScroll 需要依赖 hasMoreMessages 和 loadMoreMessages
 
     // 智能滚动到底部：只有用户在底部时才滚动
     // 使用双重 requestAnimationFrame + setTimeout 确保 DOM 更新后再滚动
@@ -466,6 +463,52 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             return () => clearTimeout(timeoutId);
         }
     }, [messagesMap, currentSessionId]); // 依赖 messagesMap，当消息内容变化时触发
+
+    // Phase 1: 历史会话加载完成后滚动到底部
+    // 当用户打开一个历史会话时，页面应自动滚动到最底部（即最新消息的位置）
+    // 使用 useLayoutEffect 确保在 DOM 更新前同步滚动，避免闪烁
+    useLayoutEffect(() => {
+        if (!currentSessionId || initialScrollDoneRef.current) return;
+
+        // 检查消息是否已加载
+        const msgs = messagesMap.get(currentSessionId);
+        if (msgs && msgs.length > 0) {
+            initialScrollDoneRef.current = true;
+            console.log("[ChatView] 历史会话消息已加载，准备滚动到底部，消息数:", msgs.length);
+            // 使用 requestAnimationFrame 确保 DOM 已更新但浏览器还未绘制
+            requestAnimationFrame(() => {
+                if (messagesContainerRef.current) {
+                    messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+                    console.log("[ChatView] 历史会话滚动到底部完成");
+                }
+            });
+        }
+    }, [currentSessionId, messagesMap]);
+
+    // 会话切换时重置滚动标记
+    useEffect(() => {
+        initialScrollDoneRef.current = false;
+        scrollPositionBeforePrependRef.current = null;
+        console.log("[ChatView] 会话切换，重置滚动标记");
+    }, [currentSessionId]);
+
+    // Phase 2: 加载更早消息后恢复滚动位置
+    // 当 prependMessages 被调用后，需要调整 scrollTop 以保持在相同的视觉位置
+    useEffect(() => {
+        if (scrollPositionBeforePrependRef.current && messagesContainerRef.current) {
+            const newScrollHeight = messagesContainerRef.current.scrollHeight;
+            const prevScrollHeight = scrollPositionBeforePrependRef.current;
+            // 调整 scrollTop：新内容高度 - 旧内容高度 + 当前 scrollTop
+            // 这样用户看到的视觉位置保持不变
+            messagesContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
+            scrollPositionBeforePrependRef.current = null;
+            console.log("[ChatView] 加载更早消息后恢复滚动位置:", {
+                prevScrollHeight,
+                newScrollHeight,
+                newScrollTop: newScrollHeight - prevScrollHeight,
+            });
+        }
+    }, [messagesMap]); // 依赖 messagesMap，当消息变化时检查是否需要恢复位置
 
     // 处理 step-start 事件
     const handleStepStart = useCallback((sessionId: string, partData: any) => {
@@ -1426,8 +1469,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 setIsLoading(false);
                 return;
             }
-            // 如果 currentSessionId 为 null，选择最近的会话
+            // 如果 currentSessionId 为 null，选择最近的会话（但创建新会话时跳过）
             if (!currentSessionId) {
+                if (isCreatingNewChat) {
+                    console.log("[ChatView] isCreatingNewChat=true，跳过自动选择最近会话");
+                    setIsLoading(false);
+                    return;
+                }
                 console.log("[ChatView] sessions 已有数据，currentSessionId 为 null，选择最近会话");
                 const sortedSessions = Array.from(sessions.values()).sort(
                     (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)
@@ -1527,11 +1575,33 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             hasLoadedSessionsRef.current = false;  // 重置会话加载状态
             // 同时重置 store 中的 hasRequestedSession
             setHasRequestedSession(false);
+
+            // 从其他模式切换到 OpenCode 模式时，直接创建新会话，不加载历史会话
+            if (isModeChangeToOpenCode) {
+                console.log("[ChatView] 从其他模式切换到 OpenCode 模式，设置 isCreatingNewChat=true（创建新会话）");
+                setIsCreatingNewChat(true);
+            }
         }
 
         // 更新 ref（在检测之后）
         prevActiveModeRef.current = activeMode;
-    }, [activeMode, setHasRequestedSession]);
+    }, [activeMode, setHasRequestedSession, setIsCreatingNewChat]);
+
+    // 当 selectedModel 变化时，保存到后端 globalState（以便在 webview 重新加载时恢复）
+    useEffect(() => {
+        // 只在 OpenCode 模式下保存
+        if (activeMode !== SessionMode.OPENCODE) {
+            return;
+        }
+
+        if (selectedModel && typeof window !== "undefined" && (window as any).vscode) {
+            console.log("[ChatView] 保存 selectedModel 到后端:", selectedModel);
+            (window as any).vscode.postMessage({
+                type: "opencode.setSelectedModel",
+                model: selectedModel,
+            });
+        }
+    }, [selectedModel, activeMode]);
 
     // 当连接成功或已有 session 时，请求工具栏相关数据
     // 注意：activeMode 用于检测模式切换，当切换到 OpenCode 模式时需要重新请求数据
@@ -1627,6 +1697,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             return;
         }
 
+        // 【关键】如果是创建新会话模式，不请求历史消息
+        if (isCreatingNewChat) {
+            console.log("[ChatView] isCreatingNewChat=true，跳过历史消息请求");
+            return;
+        }
+
         // 条件: 必须连接成功且有 sessionId
         const isConnected = connectionStatus === OpenCodeConnectionStatus.CONNECTED;
         const hasSession = !!currentSessionId;
@@ -1648,7 +1724,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 console.log("[ChatView] 已有消息，跳过历史消息请求");
             }
         }
-    }, [connectionStatus, currentSessionId, messagesMap]);
+    }, [connectionStatus, currentSessionId, messagesMap, isCreatingNewChat]);
 
     // 添加系统消息的辅助函数
     const addSystemMessage = useCallback(
@@ -1678,7 +1754,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     );
 
     // 使用 ref 存储消息处理器回调，避免依赖变化导致监听器重新注册
-    const handleMessageRef = useRef<((event: MessageEvent) => void) | null>(null);
+    // 初始化为一个空函数，确保永远不为 null
+    const handleMessageRef = useRef<((event: MessageEvent) => void)>((event: MessageEvent) => {
+        console.log("[ChatView] 消息处理器尚未初始化，消息将被忽略:", event.data?.type);
+    });
 
     // 更新消息处理器回调（当依赖变化时更新 ref，但不重新注册监听器）
     useEffect(() => {
@@ -2087,8 +2166,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
 
                         // 检查是否需要设置当前会话
                         if (!latestSessionId) {
+                            // 【关键】如果是创建新会话模式，不自动选择历史会话
+                            const isCreatingNew = useOpenCodeStore.getState().isCreatingNewChat;
+                            if (isCreatingNew) {
+                                console.log("[ChatView] 启动时 isCreatingNewChat=true，跳过自动选择最近会话");
+                                setIsLoading(false);
+                            }
                             // 没有 currentSessionId，使用最近的会话
-                            if (sessionInfos.length > 0) {
+                            else if (sessionInfos.length > 0) {
                                 const recentSession = sessionInfos[0];
                                 console.log("[ChatView] 启动时找到最近会话，使用它:", recentSession.sessionId);
                                 setCurrentSessionId(recentSession.sessionId);
@@ -2321,7 +2406,16 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             // 处理通用错误
             if (message && message.type === "opencode.error") {
                 console.log("[ChatView] 处理 opencode.error:", message.error);
-                setConnectionError(message.error);
+                // 确保错误消息是字符串，避免 React 渲染错误
+                let errorMessage: string;
+                if (typeof message.error === "string") {
+                    errorMessage = message.error;
+                } else if (message.error && typeof message.error === "object") {
+                    errorMessage = (message.error as any).message || JSON.stringify(message.error);
+                } else {
+                    errorMessage = String(message.error || "未知错误");
+                }
+                setConnectionError(errorMessage);
                 setIsLoading(false);
             }
 
@@ -2346,11 +2440,30 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 // 清除 loading 状态
                 setIsLoadingProviders(false);
 
+                // Debug: 打印完整消息内容
+                console.log("[ChatView] 收到 opencode.providers 消息，完整内容:", JSON.stringify(message));
+                console.log("[ChatView] savedSelectedModel 值:", message.savedSelectedModel, "类型:", typeof message.savedSelectedModel);
+                console.log("[ChatView] savedSelectedModel 是否为真:", !!message.savedSelectedModel);
+                if (message.savedSelectedModel) {
+                    console.log("[ChatView] savedSelectedModel 详细内容:", JSON.stringify(message.savedSelectedModel));
+                }
+
                 if (message.providers) {
                     setProviders({
                         providers: message.providers,
                         defaults: message.defaults || {},
                     });
+
+                    // 如果后端返回了保存的 selectedModel，则恢复它
+                    // 无论当前是否有 selectedModel，都使用后端保存的值（因为 localStorage 可能不可靠）
+                    if (message.savedSelectedModel) {
+                        console.log("[ChatView] 从后端恢复 selectedModel:", message.savedSelectedModel);
+                        setSelectedModel(message.savedSelectedModel);
+                    } else {
+                        // 使用 getState() 获取最新的 selectedModel，避免闭包问题
+                        const currentSelectedModel = useOpenCodeStore.getState().selectedModel;
+                        console.log("[ChatView] 后端未返回 savedSelectedModel，当前 store selectedModel:", currentSelectedModel);
+                    }
                 } else if (message.error) {
                     console.error("[ChatView] 获取 providers 失败:", message.error);
                 }
@@ -2657,14 +2770,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         connectionStatus,
         sessions,
         messagesMap,
+        setSelectedModel,
     ]);
 
     // 只在组件挂载时注册一次消息监听器（使用 ref 获取最新的处理器）
     useEffect(() => {
         const handleWindowMessage = (event: MessageEvent) => {
-            if (handleMessageRef.current) {
-                handleMessageRef.current(event);
-            }
+            // handleMessageRef 永远不为 null（初始化时已设置默认函数）
+            handleMessageRef.current(event);
         };
 
         console.log("[ChatView] 注册消息监听器 (stable - 只注册一次)");
@@ -2693,6 +2806,97 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         currentSessionId && messagesMap instanceof Map
             ? messagesMap.get(currentSessionId) || []
             : [];
+
+    // ========== 分批渲染状态 ==========
+    // 可见消息数量（从最新消息开始，逐步增加）
+    const [visibleCount, setVisibleCount] = useState(10);
+    // 上一次的会话ID，用于检测会话切换
+    const lastSessionIdRef = useRef<string | null>(null);
+    // 是否正在进行初始滚动
+    const isInitialScrollingRef = useRef(false);
+
+    // 计算初始可见消息数量（基于视口高度）
+    const calculateInitialVisibleCount = useCallback(() => {
+        const container = messagesContainerRef.current;
+        if (!container) return 10;
+
+        const containerHeight = container.clientHeight;
+        const averageMessageHeight = 80; // 平均消息高度估计
+        const count = Math.ceil(containerHeight / averageMessageHeight) + 2; // 额外加2条确保填满
+
+        return Math.max(count, 5); // 最少5条
+    }, []);
+
+    // 会话切换时重置可见数量
+    useEffect(() => {
+        if (currentSessionId !== lastSessionIdRef.current) {
+            lastSessionIdRef.current = currentSessionId;
+            // 重置为初始数量
+            const initialCount = calculateInitialVisibleCount();
+            setVisibleCount(initialCount);
+            isInitialScrollingRef.current = true;
+            console.log("[ChatView] 会话切换，重置可见数量:", initialCount);
+        }
+    }, [currentSessionId, calculateInitialVisibleCount]);
+
+    // 获取当前可见的消息（取最后 visibleCount 条）
+    const visibleMessages = useMemo(() => {
+        if (messages.length <= visibleCount) {
+            return messages;
+        }
+        return messages.slice(-visibleCount);
+    }, [messages, visibleCount]);
+
+    // 是否还有更多旧消息可加载
+    const hasMoreMessages = messages.length > visibleCount;
+
+    // 加载更多旧消息
+    const loadMoreMessages = useCallback(() => {
+        if (!hasMoreMessages) return;
+        setVisibleCount(prev => Math.min(prev + 10, messages.length));
+        console.log("[ChatView] 加载更多旧消息，当前可见:", Math.min(visibleCount + 10, messages.length));
+    }, [hasMoreMessages, messages.length, visibleCount]);
+
+    // 滚动事件处理
+    // 分批渲染：检测向上滚动到顶部时加载更多消息
+    const handleScroll = useCallback(() => {
+        if (!messagesContainerRef.current) return;
+
+        const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
+        // 距离底部 100px 以内视为"在底部"
+        const atBottom = scrollHeight - scrollTop - clientHeight < 100;
+
+        isAtBottomRef.current = atBottom;
+        setIsAtBottom(atBottom);
+
+        // 分批渲染：滚动到顶部时加载更多本地消息
+        if (scrollTop < 50 && hasMoreMessages) {
+            console.log("[ChatView] 滚动到顶部，加载更多本地消息");
+            // 保存当前滚动位置（用于加载后恢复）
+            scrollPositionBeforePrependRef.current = scrollHeight;
+            loadMoreMessages();
+        }
+
+        // Phase 2: 顶部检测 - 从后端加载更早消息（如果本地消息已经全部显示）
+        const pagination = currentSessionId ? messagesPagination.get(currentSessionId) : null;
+        const hasEarlier = pagination?.hasEarlier ?? false;
+        const isLoadingEarlier = pagination?.isLoadingEarlier ?? false;
+
+        if (scrollTop < 50 && !hasMoreMessages && hasEarlier && !isLoadingEarlier && currentSessionId) {
+            console.log("[ChatView] 本地消息已全部显示，从后端加载更早消息");
+            // 保存当前滚动位置（用于加载后恢复）
+            scrollPositionBeforePrependRef.current = scrollHeight;
+
+            // 触发后端加载
+            setMessagesPagination(currentSessionId, true, true);
+            (window as any).vscode?.postMessage({
+                type: "opencode.getSessionMessages",
+                sessionId: currentSessionId,
+                limit: 30,
+                prepend: true,
+            });
+        }
+    }, [currentSessionId, messagesPagination, setMessagesPagination, hasMoreMessages, loadMoreMessages]);
 
     // 检查会话状态
     const showLoading =
@@ -3467,18 +3671,19 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             }
                             return null;
                         })()}
-                        {messages.map((message, index) => (
+                        {/* 消息列表渲染 - 使用 visibleMessages 实现分批渲染 */}
+                        {visibleMessages.map((message, index) => (
                             <ChatTurn
                                 key={message.id}
                                 message={message}
-                                isLast={index === messages.length - 1}
+                                isLast={index === visibleMessages.length - 1}
                                 onAnswerQuestion={handleToolAnswerQuestion}
                                 onFork={handleForkFromMessage}
                             />
                         ))}
                         {/* AI 正在执行但还没收到内容时，显示加载指示器 */}
                         {(isGenerating || isSessionRunning) &&
-                         !messages.some(m => m.role === 'assistant' && m.status === 'streaming') && (
+                         !visibleMessages.some(m => m.role === 'assistant' && m.status === 'streaming') && (
                             <div className="flex w-full items-start">
                                 <div className="flex items-center gap-2 text-orange-400 text-sm">
                                     <span className="flex items-center gap-1">
@@ -3618,6 +3823,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                                 setSelectedModel(model);
                                                 // 添加到最近使用列表
                                                 addRecentModel(model);
+                                                // 注意：保存到后端的逻辑已移到 useEffect 中处理
                                             }
                                         }}
                                         recentModels={recentModels}
@@ -3645,21 +3851,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     open={skillsDialogOpen}
                     onOpenChange={setSkillsDialogOpen}
                     directory={directory || null}
-                    skills={skills}
-                    isLoading={false}
                     onSelect={(skillName) => {
                         // 将技能命令插入到输入框，而不是自动发送
                         // 格式为 `/skillName`（斜杠后直接跟技能名）
                         const commandText = `/${skillName}`;
                         setInputValue(commandText);
                         console.log("[ChatView] 技能已插入输入框:", commandText);
-                    }}
-                    onRefresh={() => {
-                        // 发送消息请求刷新 skills 列表
-                        console.log("[ChatView] 刷新 skills 列表");
-                        (window as any).vscode?.postMessage({
-                            type: "opencode.getSkills",
-                        });
                     }}
                 />
 
@@ -3758,9 +3955,29 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             messages={messages}
                             selectedModel={selectedModel}
                             skillsDialogOpen={skillsDialogOpen}
-                            onOpenSkillsDialog={() => setSkillsDialogOpen((v) => !v)}
+                            onOpenSkillsDialog={() => {
+                                // 如果 MCP 面板是打开的，关闭它并打开 Skill 弹窗
+                                if (mcpPanelOpen) {
+                                    setMcpPanelOpen(false);
+                                    setSkillsDialogOpen(true);
+                                    return;
+                                }
+                                setSkillsDialogOpen((v) => !v);
+                            }}
                             mcpPanelOpen={mcpPanelOpen}
-                            onOpenMcpPanel={() => setMcpPanelOpen((v) => !v)}
+                            onOpenMcpPanel={() => {
+                                // 如果 Skill 弹窗是打开的，关闭它并在下一帧打开 MCP 面板
+                                // 这是因为 Dialog 的 backdrop 会捕获点击事件，
+                                // 需要先让 Dialog 完全关闭后再打开 MCP 面板
+                                if (skillsDialogOpen) {
+                                    setSkillsDialogOpen(false);
+                                    requestAnimationFrame(() => {
+                                        setMcpPanelOpen(true);
+                                    });
+                                    return;
+                                }
+                                setMcpPanelOpen((v) => !v);
+                            }}
                             onOpenReviewPanel={() => setReviewPanelOpen((v) => !v)}
                             reviewPanelOpen={reviewPanelOpen}
                         />

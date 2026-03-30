@@ -162,37 +162,31 @@ export const useSessionManagerStore = create<SessionManagerStore>((set, get) => 
             }
 
             // 如果切换到 OpenCode 模式，重置会话状态
-            // 但要检查是否正在创建新会话
             if (mode === SessionMode.OPENCODE) {
                 const { useOpenCodeStore } = await import("./opencodeStore");
-                const isCreatingNewChat = useOpenCodeStore.getState().isCreatingNewChat;
                 const timestamp = Date.now();
 
                 console.log("[SessionManager:switchMode] 🔵 切换到 OpenCode 模式:", {
                     timestamp,
-                    isCreatingNewChat,
                 });
 
                 // 清除当前会话 ID
-                const prevSessionId = useOpenCodeStore.getState().currentSessionId;
                 useOpenCodeStore.getState().setCurrentSessionId(null);
-                console.log("[SessionManager:switchMode] 🟡 清除 currentSessionId:", {
-                    timestamp,
-                    prevSessionId,
-                    newSessionId: useOpenCodeStore.getState().currentSessionId,
+
+                // 【关键】从其他模式切换到 OpenCode 模式时，直接创建新会话，不加载历史会话
+                // 设置 isCreatingNewChat = true，阻止 ChatView 自动加载历史会话
+                useOpenCodeStore.getState().setIsCreatingNewChat(true);
+                // 重置 hasRequestedSession
+                useOpenCodeStore.getState().setHasRequestedSession(false);
+                // 直接清空 sessions 和 messages 数据，防止旧数据被使用
+                useOpenCodeStore.setState({
+                    sessions: new Map(),
+                    messages: new Map(),
                 });
 
-                // 只有不是正在创建新会话时，才重置 hasRequestedSession
-                if (!isCreatingNewChat) {
-                    useOpenCodeStore.getState().setHasRequestedSession(false);
-                    console.log(
-                        "[SessionManager:switchMode] 🟠 isCreatingNewChat=false，重置 hasRequestedSession（将加载历史会话）",
-                    );
-                } else {
-                    console.log(
-                        "[SessionManager:switchMode] 🟢 isCreatingNewChat=true，不重置 hasRequestedSession（将创建新会话）",
-                    );
-                }
+                console.log(
+                    "[SessionManager:switchMode] 🟢 从其他模式切换到 OpenCode，设置 isCreatingNewChat=true，清除 sessions 和 messagesMap",
+                );
             }
 
             // 通知扩展层模式已切换

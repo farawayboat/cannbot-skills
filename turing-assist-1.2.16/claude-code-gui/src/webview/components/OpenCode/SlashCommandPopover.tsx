@@ -253,6 +253,7 @@ export const SlashCommandPopover = memo(
         ) {
             const [activeIndex, setActiveIndex] = useState(0);
             const listRef = useRef<HTMLDivElement>(null);
+            const popoverRef = useRef<HTMLDivElement>(null);
 
             // 翻译结果状态（用于触发重新渲染）
             const [, forceUpdate] = useState(0);
@@ -317,6 +318,28 @@ export const SlashCommandPopover = memo(
                 }
             }, [activeIndex]);
 
+            // 点击外部关闭
+            useEffect(() => {
+                if (!open) return;
+
+                const handleClickOutside = (event: MouseEvent) => {
+                    const popover = popoverRef.current;
+                    if (popover && !popover.contains(event.target as Node)) {
+                        onClose();
+                    }
+                };
+
+                // 延迟添加事件监听器，避免立即触发
+                const timeoutId = setTimeout(() => {
+                    document.addEventListener("mousedown", handleClickOutside);
+                }, 0);
+
+                return () => {
+                    clearTimeout(timeoutId);
+                    document.removeEventListener("mousedown", handleClickOutside);
+                };
+            }, [open, onClose]);
+
             // 处理命令选择
             const handleSelect = useCallback(
                 (cmd: DisplayCommand) => {
@@ -339,7 +362,18 @@ export const SlashCommandPopover = memo(
             // 键盘事件处理
             const handleKeyDown = useCallback(
                 (e: React.KeyboardEvent): boolean => {
-                    if (!open || filteredCommands.length === 0) return false;
+                    // 弹窗未打开时不处理
+                    if (!open) return false;
+
+                    // Escape 键总是关闭弹窗
+                    if (e.key === "Escape") {
+                        e.preventDefault();
+                        onClose();
+                        return true;
+                    }
+
+                    // 没有命令时不处理其他键
+                    if (filteredCommands.length === 0) return false;
 
                     switch (e.key) {
                         case "ArrowDown": {
@@ -365,11 +399,6 @@ export const SlashCommandPopover = memo(
                             if (selected) handleSelect(selected);
                             return true;
                         }
-                        case "Escape": {
-                            e.preventDefault();
-                            onClose();
-                            return true;
-                        }
                         default:
                             return false;
                     }
@@ -384,6 +413,7 @@ export const SlashCommandPopover = memo(
 
             return (
                 <div
+                    ref={popoverRef}
                     role="listbox"
                     className="absolute inset-x-0 bottom-full z-50 mb-2 origin-bottom-left overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl"
                     onMouseDown={(e) => e.preventDefault()}

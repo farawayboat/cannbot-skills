@@ -365,7 +365,7 @@ export const CodeBlockContainer = ({
 }: HTMLAttributes<HTMLDivElement> & { language: string }) => (
 	<div
 		className={cn(
-			"group relative flex w-full flex-col overflow-hidden rounded-md border bg-background text-foreground",
+			"group relative flex w-full flex-col overflow-hidden rounded-md border border-border bg-background text-foreground",
 			className,
 		)}
 		data-language={language}

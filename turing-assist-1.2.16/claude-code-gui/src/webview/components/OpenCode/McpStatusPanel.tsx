@@ -468,8 +468,17 @@ export const McpStatusPanel = memo(function McpStatusPanel({
         <div
             ref={panelRef}
             role="dialog"
-            className="fixed bottom-16 left-2 right-2 z-[100] origin-bottom-left overflow-hidden rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl"
+            aria-modal="false"
+            className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
         >
+            <div
+                className={cn(
+                    "pointer-events-auto",
+                    "w-full max-w-lg max-h-[80vh]",
+                    "rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl",
+                    "flex flex-col overflow-hidden"
+                )}
+            >
             {/* 头部 */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-white/5">
                 <div className="flex items-center gap-2">
@@ -568,6 +577,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+            </div>
         </div>
     );
 });

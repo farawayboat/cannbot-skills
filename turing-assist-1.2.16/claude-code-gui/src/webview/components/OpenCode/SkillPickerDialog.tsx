@@ -4,6 +4,8 @@
  * skills选择器对话框，通过 /skills 命令打开
  * 支持模糊搜索、键盘导航、手动加载和刷新
  *
+ * 注意：所有面板都使用 fixed 定位，无 backdrop，不会阻挡其他按钮
+ *
  * @module components/OpenCode/SkillPickerDialog
  */
 
@@ -20,6 +22,7 @@ import {
     RefreshCw,
     Search,
     Trash2,
+    X,
 } from "lucide-react";
 import React, {
     memo,
@@ -33,13 +36,6 @@ import React, {
 import type { Skill } from "../../../shared/types/slash-commands";
 import { cn } from "../../../shared/utils/cn";
 import { useOpenCodeSkills } from "../../hooks/useOpenCodeSkills";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from "../../ui/dialog";
 
 // ============================================================================
 // Types
@@ -102,6 +98,7 @@ const LoadPathDialog = memo(function LoadPathDialog({
     const [isBrowsingFolder, setIsBrowsingFolder] = useState(false);
     const [isBrowsingZip, setIsBrowsingZip] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
 
     // 打开时聚焦输入框
     useEffect(() => {
@@ -113,6 +110,40 @@ const LoadPathDialog = memo(function LoadPathDialog({
             });
         }
     }, [open]);
+
+    // 点击外部关闭
+    useEffect(() => {
+        if (!open) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
+                onOpenChange(false);
+            }
+        };
+
+        const timeoutId = setTimeout(() => {
+            document.addEventListener("mousedown", handleClickOutside);
+        }, 0);
+
+        return () => {
+            clearTimeout(timeoutId);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [open, onOpenChange]);
+
+    // ESC 键关闭
+    useEffect(() => {
+        if (!open) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                onOpenChange(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [open, onOpenChange]);
 
     // 监听浏览结果
     useEffect(() => {
@@ -161,20 +192,43 @@ const LoadPathDialog = memo(function LoadPathDialog({
 
     const isBrowsing = isBrowsingFolder || isBrowsingZip;
 
+    if (!open) return null;
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md max-h-[80vh] gap-0 p-0 overflow-hidden flex flex-col" showCloseButton={false}>
-                <DialogHeader className="p-4 pb-0 shrink-0">
-                    <DialogTitle className="flex items-center gap-2 text-base">
-                        <FolderPlus className="size-4" />
-                        加载 Skill
-                    </DialogTitle>
-                    <DialogDescription>
-                        {mode === "single"
-                            ? "加载单个 skill 目录或 Zip 包"
-                            : "扫描父目录，批量加载所有包含 SKILL.md 的子目录"}
-                    </DialogDescription>
-                </DialogHeader>
+        <div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="false"
+            className="fixed inset-0 z-[110] flex items-center justify-center pointer-events-none"
+        >
+            <div
+                className={cn(
+                    "pointer-events-auto",
+                    "w-full max-w-md max-h-[80vh]",
+                    "rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl",
+                    "flex flex-col overflow-hidden"
+                )}
+            >
+                {/* 头部 */}
+                <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                    <div className="flex items-center gap-2">
+                        <FolderPlus className="size-4 text-orange-400" />
+                        <span className="text-sm font-medium text-white/90">加载 Skill</span>
+                        <span className="text-xs text-white/40">
+                            {mode === "single"
+                                ? "加载单个 skill 目录或 Zip 包"
+                                : "扫描父目录，批量加载"}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => onOpenChange(false)}
+                        className="p-1.5 rounded-md text-white/50 hover:text-white/80 hover:bg-white/10 transition-colors"
+                        title="关闭"
+                    >
+                        <X className="size-4" />
+                    </button>
+                </div>
 
                 <form onSubmit={handleSubmit} className="p-4 flex flex-col overflow-hidden">
                     {/* 模式切换 */}
@@ -213,8 +267,8 @@ const LoadPathDialog = memo(function LoadPathDialog({
                             onChange={(e) => setPath(e.target.value)}
                             placeholder={
                                 mode === "single"
-                                    ? "例如: ~/.claude/skills/my-skill"
-                                    : "例如: ~/.claude/skills"
+                                    ? "例如: ~/.opencode/skills/my-skill"
+                                    : "例如: ~/.opencode/skills"
                             }
                             className={cn(
                                 "flex-1 min-w-0 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm",
@@ -344,8 +398,8 @@ const LoadPathDialog = memo(function LoadPathDialog({
                         </button>
                     </div>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </div>
+        </div>
     );
 });
 
@@ -362,22 +416,88 @@ const DeleteConfirmDialog = memo(function DeleteConfirmDialog({
     error,
     onClearError,
 }: DeleteConfirmDialogProps) {
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    // 点击外部关闭
+    useEffect(() => {
+        if (!open) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
+                onOpenChange(false);
+            }
+        };
+
+        const timeoutId = setTimeout(() => {
+            document.addEventListener("mousedown", handleClickOutside);
+        }, 0);
+
+        return () => {
+            clearTimeout(timeoutId);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [open, onOpenChange]);
+
+    // ESC 键关闭
+    useEffect(() => {
+        if (!open) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                onOpenChange(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [open, onOpenChange]);
+
+    if (!open) return null;
+
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-sm gap-0 p-0" showCloseButton={false}>
-                <DialogHeader className="p-4 pb-0">
-                    <DialogTitle className="flex items-center gap-2 text-base text-red-400">
-                        <Trash2 className="size-4" />
-                        确认删除
-                    </DialogTitle>
-                    <DialogDescription>
-                        确定要删除 skill "{skillName}" 吗？此操作不可撤销。
-                    </DialogDescription>
-                </DialogHeader>
+        <div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="false"
+            className="fixed inset-0 z-[110] flex items-center justify-center pointer-events-none"
+        >
+            <div
+                className={cn(
+                    "pointer-events-auto",
+                    "w-full max-w-sm",
+                    "rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl",
+                    "flex flex-col overflow-hidden"
+                )}
+            >
+                {/* 头部 */}
+                <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                    <div className="flex items-center gap-2">
+                        <Trash2 className="size-4 text-red-400" />
+                        <span className="text-sm font-medium text-red-400">确认删除</span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            onOpenChange(false);
+                            onClearError?.();
+                        }}
+                        className="p-1.5 rounded-md text-white/50 hover:text-white/80 hover:bg-white/10 transition-colors"
+                        title="关闭"
+                    >
+                        <X className="size-4" />
+                    </button>
+                </div>
+
+                {/* 内容 */}
+                <div className="p-4">
+                    <p className="text-sm text-white/70">
+                        确定要删除 skill <strong className="text-white">"{skillName}"</strong> 吗？此操作不可撤销。
+                    </p>
+                </div>
 
                 {/* 错误提示 */}
                 {error && (
-                    <div className="px-4 pb-0">
+                    <div className="px-4 pb-2">
                         <div className="rounded-md bg-red-500/10 p-2">
                             <p className="text-xs text-red-400 font-medium">
                                 删除失败
@@ -389,7 +509,8 @@ const DeleteConfirmDialog = memo(function DeleteConfirmDialog({
                     </div>
                 )}
 
-                <div className="p-4">
+                {/* 底部按钮 */}
+                <div className="p-4 pt-0">
                     <div className="flex justify-end gap-2">
                         <button
                             type="button"
@@ -423,8 +544,8 @@ const DeleteConfirmDialog = memo(function DeleteConfirmDialog({
                         </button>
                     </div>
                 </div>
-            </DialogContent>
-        </Dialog>
+            </div>
+        </div>
     );
 });
 
@@ -440,7 +561,7 @@ type SortOption = "name" | "source";
 type GroupOption = "none" | "source";
 
 interface SkillWithMeta extends Skill {
-    _source: "local" | "server";
+    _source: "local" | "server" | "builtin";
     _sortKey: string;
 }
 
@@ -469,8 +590,9 @@ const SkillItem = memo(function SkillItem({
 }: SkillItemProps) {
     const isHighlighted = skill.name === highlightedSkill;
     const isActive = idx === activeIndex;
-    // 所有 skill 都可以删除（会同时删除本地和服务器）
-    const canDelete = true;
+    const isBuiltIn = skill._source === "builtin";
+    // 内置 skills 不允许删除
+    const canDelete = !isBuiltIn;
 
     const handleDeleteClick = useCallback(
         (e: React.MouseEvent) => {
@@ -485,7 +607,7 @@ const SkillItem = memo(function SkillItem({
             data-active={isActive}
             data-skill-name={skill.name}
             className={cn(
-                "group relative flex w-full flex-col gap-0.5 rounded-md px-3 py-2 text-left transition-colors",
+                "group relative flex w-full items-start gap-2 rounded-md px-3 py-2 text-left transition-colors",
                 isHighlighted
                     ? "bg-green-500/20 text-green-400 ring-1 ring-green-500/50"
                     : isActive
@@ -495,43 +617,53 @@ const SkillItem = memo(function SkillItem({
             onClick={() => onSelect(skill)}
             onMouseEnter={() => onHover(idx)}
         >
-            <span className="flex items-center gap-1.5 text-sm font-medium">
-                {skill._source === "local" ? (
-                    <Folder className="size-3 text-white/40" />
-                ) : (
-                    <Cloud className="size-3 text-white/40" />
-                )}
-                {skill.name}
-                {isHighlighted && (
-                    <span className="rounded bg-green-500/30 px-1.5 py-0.5 text-[10px] text-green-300">
-                        新加载
+            {/* 左侧内容区域 */}
+            <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+                    {skill._source === "builtin" ? (
+                        <BookOpen className="size-3 text-blue-400 shrink-0" />
+                    ) : skill._source === "local" ? (
+                        <Folder className="size-3 text-white/40 shrink-0" />
+                    ) : (
+                        <Cloud className="size-3 text-white/40 shrink-0" />
+                    )}
+                    <span className="truncate">{skill.name}</span>
+                    {isBuiltIn && (
+                        <span className="rounded bg-blue-500/20 px-1.5 py-0.5 text-[10px] text-blue-400">
+                            内置
+                        </span>
+                    )}
+                    {isHighlighted && (
+                        <span className="rounded bg-green-500/30 px-1.5 py-0.5 text-[10px] text-green-300">
+                            新加载
+                        </span>
+                    )}
+                    {skill.isSymlink && (
+                        <span className="rounded bg-blue-500/30 px-1.5 py-0.5 text-[10px] text-blue-300 flex items-center gap-1" title={`符号链接 -> ${skill.symlinkTarget}`}>
+                            <FolderOpen className="size-3" />
+                            符号链接
+                        </span>
+                    )}
+                </span>
+                {skill.description && (
+                    <span className="line-clamp-2 text-xs text-white/50">
+                        {skill.description}
                     </span>
                 )}
-                {skill.isSymlink && (
-                    <span className="rounded bg-blue-500/30 px-1.5 py-0.5 text-[10px] text-blue-300 flex items-center gap-1" title={`符号链接 -> ${skill.symlinkTarget}`}>
-                        <FolderOpen className="size-3" />
-                        符号链接
+                {skill.location && (
+                    <span className="mt-0.5 truncate text-xs text-white/30" title={skill.location}>
+                        {skill.location}
                     </span>
                 )}
-            </span>
-            {skill.description && (
-                <span className="line-clamp-2 text-xs text-white/50">
-                    {skill.description}
-                </span>
-            )}
-            {skill.location && (
-                <span className="mt-0.5 truncate text-xs text-white/30" title={skill.location}>
-                    {skill.location}
-                </span>
-            )}
-            {/* 删除按钮 */}
+            </div>
+            {/* 右侧删除按钮 */}
             {canDelete && (
                 <button
                     type="button"
                     onClick={handleDeleteClick}
                     title="删除 skill"
                     className={cn(
-                        "absolute right-2 top-1/2 -translate-y-1/2",
+                        "shrink-0 self-center",
                         "flex items-center justify-center rounded p-1",
                         "text-white/30 hover:bg-red-500/20 hover:text-red-400",
                         "opacity-0 transition-opacity group-hover:opacity-100"
@@ -599,11 +731,18 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
     // 为 skills 添加元数据（来源信息）
     const skillsWithMeta = useMemo<SkillWithMeta[]>(() => {
         return skills.map((skill) => {
-            // 判断来源：本地路径包含 .claude/skills/
-            const isLocal = skill.location?.includes(".claude/skills/") ?? false;
+            // 判断来源：内置 skill（标记 isBuiltIn）或本地路径
+            let source: "local" | "server" | "builtin" = "server";
+            if (skill.isBuiltIn) {
+                source = "builtin";
+            } else if (skill.location?.includes(".opencode/skills/") ||
+                       skill.location?.includes(".agents/skills/") ||
+                       skill.location?.includes(".config/opencode/skills/")) {
+                source = "local";
+            }
             return {
                 ...skill,
-                _source: isLocal ? "local" : ("server" as const),
+                _source: source,
                 _sortKey: skill.name.toLowerCase(),
             };
         });
@@ -643,7 +782,14 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
         }
         const groups: Record<string, SkillWithMeta[]> = {};
         for (const skill of filteredSkills) {
-            const groupKey = skill._source === "local" ? "本地 Skills" : "服务器 Skills";
+            let groupKey: string;
+            if (skill._source === "builtin") {
+                groupKey = "内置 Skills";
+            } else if (skill._source === "local") {
+                groupKey = "本地 Skills";
+            } else {
+                groupKey = "服务器 Skills";
+            }
             if (!groups[groupKey]) {
                 groups[groupKey] = [];
             }
@@ -663,13 +809,19 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
             "externalSkills:", externalSkills?.length);
     }, [skills, highlightedSkill, externalSkills]);
 
-    // 重置状态
+    // 重置状态 + 刷新内置 skills
     useEffect(() => {
         if (open) {
             setSearch("");
             setActiveIndex(0);
             setLoadError(null);
             setHighlightedSkill(null);
+
+            // 刷新内置 skills（每次打开面板时）
+            (window as any).vscode?.postMessage({
+                type: "opencode.refreshBuiltInSkills",
+            });
+
             // 聚焦搜索输入框
             requestAnimationFrame(() => {
                 searchInputRef.current?.focus();
@@ -840,6 +992,17 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                     });
                 }
             }
+            // 监听内置 skills 刷新结果
+            if (msg?.type === "opencode.builtInSkillsRefreshed") {
+                console.log("[SkillPickerDialog] builtInSkillsRefreshed message received:", msg);
+                if (msg.usedCache && msg.error) {
+                    // 使用缓存且有错误，显示提示
+                    console.warn("[SkillPickerDialog] 内置 skills 刷新失败，使用缓存:", msg.error);
+                    // 可以显示 toast 提示（如果有的话）
+                }
+                // 刷新 skills 列表
+                refetch();
+            }
         };
 
         window.addEventListener("message", handler);
@@ -898,17 +1061,87 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
         return formatted;
     }, []);
 
+    // 面板 ref，用于检测点击外部
+    const panelRef = useRef<HTMLDivElement>(null);
+
+    // 点击外部关闭面板
+    useEffect(() => {
+        if (!open || !onOpenChange) return;
+
+        const handleClickOutside = (event: MouseEvent) => {
+            // 如果子面板（加载、删除确认）打开，不关闭主面板
+            if (showLoadDialog || showDeleteDialog) {
+                return;
+            }
+            if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
+                onOpenChange(false);
+            }
+        };
+
+        // 延迟添加事件监听器，避免立即触发
+        const timeoutId = setTimeout(() => {
+            document.addEventListener("mousedown", handleClickOutside);
+        }, 0);
+
+        return () => {
+            clearTimeout(timeoutId);
+            document.removeEventListener("mousedown", handleClickOutside);
+        };
+    }, [open, onOpenChange, showLoadDialog, showDeleteDialog]);
+
+    // ESC 键关闭面板
+    useEffect(() => {
+        if (!open || !onOpenChange) return;
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            // 如果子面板打开，ESC 键由子面板处理，不关闭主面板
+            if (showLoadDialog || showDeleteDialog) {
+                return;
+            }
+            if (event.key === "Escape") {
+                onOpenChange(false);
+            }
+        };
+
+        document.addEventListener("keydown", handleKeyDown);
+        return () => document.removeEventListener("keydown", handleKeyDown);
+    }, [open, onOpenChange, showLoadDialog, showDeleteDialog]);
+
+    if (!open) return null;
+
     return (
         <>
-            <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className="max-w-lg gap-0 p-0" showCloseButton={false}>
-                    <DialogHeader className="p-4 pb-0">
-                        <DialogTitle className="flex items-center gap-2 text-base">
-                            <BookOpen className="size-4" />
-                            Skills
-                        </DialogTitle>
-                        <DialogDescription>选择要使用的 skills</DialogDescription>
-                    </DialogHeader>
+            {/* Skills 面板 - 居中显示，无 backdrop */}
+            <div
+                ref={panelRef}
+                role="dialog"
+                aria-modal="false"
+                className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none"
+            >
+                <div
+                    className={cn(
+                        "pointer-events-auto",
+                        "w-full max-w-lg max-h-[80vh]",
+                        "rounded-xl border border-white/10 bg-[#1a1a1a] shadow-2xl backdrop-blur-xl",
+                        "flex flex-col overflow-hidden"
+                    )}
+                >
+                    {/* 头部 */}
+                    <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
+                        <div className="flex items-center gap-2">
+                            <BookOpen className="size-4 text-orange-400" />
+                            <span className="text-sm font-medium text-white/90">Skills</span>
+                            <span className="text-xs text-white/40">选择要使用的 skills</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => onOpenChange?.(false)}
+                            className="p-1.5 rounded-md text-white/50 hover:text-white/80 hover:bg-white/10 transition-colors"
+                            title="关闭"
+                        >
+                            <X className="size-4" />
+                        </button>
+                    </div>
 
                     {/* 搜索输入框 */}
                     <div className="relative px-4 pt-3">
@@ -930,7 +1163,7 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                     {/* skills列表 */}
                     <div
                         ref={listRef}
-                        className="max-h-72 overflow-y-auto px-2 py-2"
+                        className="flex-1 min-h-0 max-h-72 overflow-y-auto px-2 py-2"
                     >
                         {isLoading && (
                             <div className="flex items-center justify-center gap-2 py-8 text-sm text-white/50">
@@ -972,7 +1205,9 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                                 Object.entries(groupedSkills).map(([groupName, groupSkills]) => (
                                     <div key={groupName} className="mb-2">
                                         <div className="flex items-center gap-2 px-2 py-1 text-xs font-medium text-white/40">
-                                            {groupName === "本地 Skills" ? (
+                                            {groupName === "内置 Skills" ? (
+                                                <BookOpen className="size-3 text-blue-400" />
+                                            ) : groupName === "本地 Skills" ? (
                                                 <Folder className="size-3" />
                                             ) : (
                                                 <Cloud className="size-3" />
@@ -1062,8 +1297,8 @@ export const SkillPickerDialog = memo(function SkillPickerDialog({
                             </button>
                         </div>
                     </div>
-                </DialogContent>
-            </Dialog>
+                </div>
+            </div>
 
             {/* 加载对话框 */}
             <LoadPathDialog

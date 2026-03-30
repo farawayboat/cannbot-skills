@@ -506,11 +506,27 @@ const handleOpenCodeGetProviders = async (
     try {
         const result = await context.openCodeService.getProviders();
         console.log("[OpenCodeHandler] providers 列表:", result);
-        context.postMessage({
+
+        // 从 globalState 恢复 selectedModel
+        const savedSelectedModel = context.extensionContext.globalState.get<{
+            providerID: string;
+            modelID: string;
+            variant?: string;
+        }>("opencode.selectedModel");
+
+        console.log("[OpenCodeHandler] globalState.get('opencode.selectedModel') 结果:", savedSelectedModel);
+
+        const messageToSend = {
             type: "opencode.providers",
             providers: result.providers,
             defaults: result.defaults,
-        });
+            // 包含保存的 selectedModel，前端可以用来恢复状态
+            savedSelectedModel: savedSelectedModel || null,
+        };
+        console.log("[OpenCodeHandler] 准备发送消息，savedSelectedModel:", messageToSend.savedSelectedModel);
+
+        context.postMessage(messageToSend);
+        console.log("[OpenCodeHandler] 消息已发送");
     } catch (error) {
         console.error("[OpenCodeHandler] 获取 providers 失败:", error);
         context.postMessage({
@@ -541,10 +557,18 @@ const handleOpenCodeRefreshProviders = async (
 
         console.log("[OpenCodeHandler] 刷新完成，providers 数量:", result.providers.length);
 
+        // 从 globalState 恢复 selectedModel
+        const savedSelectedModel = context.extensionContext.globalState.get<{
+            providerID: string;
+            modelID: string;
+            variant?: string;
+        }>("opencode.selectedModel");
+
         context.postMessage({
             type: "opencode.providers",
             providers: result.providers,
             defaults: result.defaults,
+            savedSelectedModel: savedSelectedModel || null,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 刷新 providers 失败:", error);
@@ -965,7 +989,7 @@ const handleOpenCodeGetSessionDiff = async (
  */
 const handleOpenCodeSetSelectedModel = async (
     message: WebviewMessage,
-    _context: MessageHandlerContext,
+    context: MessageHandlerContext,
 ): Promise<void> => {
     const { model } = message as unknown as {
         model?: { providerID: string; modelID: string; variant?: string };
@@ -976,9 +1000,22 @@ const handleOpenCodeSetSelectedModel = async (
         return;
     }
 
-    console.log("[OpenCodeHandler] 设置选中模型:", model);
-    // 模型选择是前端状态，不需要同步到后端
-    // 这里只是记录日志，实际状态管理在前端 store
+    console.log("[OpenCodeHandler] 设置选中模型:", JSON.stringify(model));
+
+    // 保存到 globalState，以便在 webview 重新加载时恢复
+    try {
+        await context.extensionContext.globalState.update(
+            "opencode.selectedModel",
+            model
+        );
+        console.log("[OpenCodeHandler] 已保存 selectedModel 到 globalState");
+
+        // 验证保存是否成功
+        const saved = context.extensionContext.globalState.get("opencode.selectedModel");
+        console.log("[OpenCodeHandler] 验证保存结果:", JSON.stringify(saved));
+    } catch (error) {
+        console.error("[OpenCodeHandler] 保存 selectedModel 失败:", error);
+    }
 };
 
 /**
@@ -1137,15 +1174,71 @@ const handleOpenCodeGetSkills = async (
 
     try {
         ensureCwd(context);
-        const result = await context.openCodeService.getSkills();
+
+        // 获取 SDK skills（SDK 会自动读取 ~/.config/opencode/skills/ 目录）
+        const serverSkills = await context.openCodeService.getSkills();
+
+        // 标记内置 skills（通过检查 .builtin 标记文件）
+        const allSkills = serverSkills.map((skill: { name: string; description: string; location?: string }) => {
+            const isBuiltIn = context.openCodeBuiltInSkillsService?.isBuiltInSkill(skill.location || "") || false;
+            return {
+                ...skill,
+                isBuiltIn,
+            };
+        });
+
+        const builtInCount = allSkills.filter((s: { isBuiltIn?: boolean }) => s.isBuiltIn).length;
+        console.log("[OpenCodeHandler] 返回 skills 总数:", allSkills.length, "(内置:", builtInCount, ")");
+
         context.postMessage({
             type: "opencode.skills",
-            skills: result,
+            skills: allSkills,
         });
     } catch (error) {
         console.error("[OpenCodeHandler] 获取skills列表失败:", error);
         context.postMessage({
             type: "opencode.skills",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理刷新内置 skills
+ */
+const handleOpenCodeRefreshBuiltInSkills = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 刷新内置 skills");
+
+    try {
+        if (!context.openCodeBuiltInSkillsService) {
+            console.warn("[OpenCodeHandler] OpenCodeBuiltInSkillsService 未初始化");
+            context.postMessage({
+                type: "opencode.builtInSkillsRefreshed",
+                skills: [],
+                usedCache: false,
+                error: "内置 skills 服务未初始化",
+            });
+            return;
+        }
+
+        const result = await context.openCodeBuiltInSkillsService.syncBuiltInSkills();
+        console.log("[OpenCodeHandler] 内置 skills 同步完成:", result.skills.length, "usedCache:", result.usedCache);
+
+        context.postMessage({
+            type: "opencode.builtInSkillsRefreshed",
+            skills: result.skills,
+            usedCache: result.usedCache,
+            error: result.error,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 刷新内置 skills 失败:", error);
+        context.postMessage({
+            type: "opencode.builtInSkillsRefreshed",
+            skills: [],
+            usedCache: false,
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -1279,6 +1372,17 @@ const handleOpenCodeDeleteSkill = async (
     try {
         ensureCwd(context);
         const result = await context.openCodeService.deleteSkill(skillName);
+
+        // 删除成功后释放实例，强制 SDK 重新加载 skills 列表
+        if (result.success) {
+            try {
+                await context.openCodeService.disposeInstance();
+                console.log("[OpenCodeHandler] 已释放实例，强制刷新 skills 缓存");
+            } catch (disposeError) {
+                console.warn("[OpenCodeHandler] 释放实例失败（不影响删除结果）:", disposeError);
+            }
+        }
+
         context.postMessage({
             type: "opencode.skillDeleted",
             skillName,
@@ -2351,6 +2455,7 @@ export const opencodeMessageHandlers = {
     "opencode.getCommands": handleOpenCodeGetCommands,
     "opencode.executeCommand": handleOpenCodeExecuteCommand,
     "opencode.getSkills": handleOpenCodeGetSkills,
+    "opencode.refreshBuiltInSkills": handleOpenCodeRefreshBuiltInSkills,
     "opencode.loadSkillFromPath": handleOpenCodeLoadSkillFromPath,
     "opencode.pickSkillFolder": handleOpenCodePickSkillFolder,
     "opencode.pickSkillZip": handleOpenCodePickSkillZip,

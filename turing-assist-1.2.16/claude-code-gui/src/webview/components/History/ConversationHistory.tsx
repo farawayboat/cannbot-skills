@@ -61,7 +61,7 @@ export const ConversationHistory: React.FC<ConversationHistoryProps> = ({
 
     // Determine UI settings based on mode
     const isClaudeMode = mode === "claude";
-    const showMessageCount = !isClaudeMode;
+    const showMessageCount = false;
     const showCostBar = !isClaudeMode;
     // OpenCode 模式隐藏会话详情按钮
     // const showViewDetails = !isClaudeMode;

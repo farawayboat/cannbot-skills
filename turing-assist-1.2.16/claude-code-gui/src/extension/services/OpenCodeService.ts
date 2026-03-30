@@ -331,7 +331,7 @@ export class OpenCodeService extends EventEmitter {
                 console.log(`[OpenCodeService] 启动命令: ${command} ${processedArgs.join(" ")}`);
 
                 // 启动 OpenCode 服务器进程
-                // 设置 cwd 为工作目录，确保服务器能正确发现 .claude/skills/ 等目录
+                // 设置 cwd 为工作目录，确保服务器能正确发现 .opencode/skills/ 等目录
                 const spawnOptions = {
                     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
                     env: {
@@ -1715,7 +1715,7 @@ export class OpenCodeService extends EventEmitter {
      * @param sessionId 会话 ID
      * @param command 命令名称（不含 / 前缀）
      * @param args 命令参数
-     * @param isSkill 是否为 skill 命令（skill 命令会添加系统提示词）
+     * @param isSkill 是否为 skill 命令（用于验证 skill 是否存在并注入 skill 内容）
      * @param promptMode 提示词模式（仅当 isSkill 为 true 时有效）
      */
     async executeCommand(
@@ -1727,6 +1727,17 @@ export class OpenCodeService extends EventEmitter {
     ): Promise<void> {
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        // 如果是 skill 命令，检查是否来自有效的 skills 目录
+        let skillLocation: string | undefined;
+        if (isSkill) {
+            const validSkills = await this.getSkills();
+            const skill = validSkills.find(s => s.name === command);
+            if (!skill) {
+                throw new Error(`Skill "${command}" 不存在或不属于 opencode 模式。请使用 opencode 模式的 skills。`);
+            }
+            skillLocation = skill.location;
         }
 
         // 重置停止标志，允许新的生成
@@ -1743,22 +1754,33 @@ export class OpenCodeService extends EventEmitter {
         }
 
         try {
-            // 如果是 skill 命令，使用 promptAsync 发送消息（支持系统提示词）
             if (isSkill) {
+                // Skill 命令：使用 promptAsync 发送消息（支持系统提示词 + skill 内容）
                 const effectivePromptMode = promptMode || DEFAULT_OPENCODE_PROMPT_MODE;
-                const systemPrompt = getOpenCodeSystemPrompt(effectivePromptMode);
+                const baseSystemPrompt = getOpenCodeSystemPrompt(effectivePromptMode);
+
+                // 读取 skill 的 SKILL.md 内容
+                let skillContent = "";
+                if (skillLocation) {
+                    skillContent = await this._readSkillContent(skillLocation, command);
+                }
+
+                // 构建完整的系统提示词：基础提示词 + skill 内容
+                const fullSystemPrompt = skillContent
+                    ? `${baseSystemPrompt}\n\n${skillContent}`
+                    : baseSystemPrompt;
 
                 // 构建消息内容：/command args
                 const messageContent = args ? `/${command} ${args}` : `/${command}`;
 
-                console.log(`[OpenCodeService] 执行 skill 命令（带系统提示词）: /${command}`, args, "directory:", directory);
-                console.log("[OpenCodeService] 系统提示词模式:", effectivePromptMode);
+                console.log(`[OpenCodeService] 执行 skill 命令: /${command}`, args, "directory:", directory);
+                console.log("[OpenCodeService] 系统提示词模式:", effectivePromptMode, "skill 内容长度:", skillContent.length);
 
                 const promptParams: any = {
                     sessionID: sessionId,
                     directory,
                     parts: [{ type: "text", text: messageContent }],
-                    system: systemPrompt,
+                    system: fullSystemPrompt,
                 };
 
                 // 使用 SDK 发送消息（带超时控制）
@@ -1773,7 +1795,7 @@ export class OpenCodeService extends EventEmitter {
                     timeoutPromise
                 ]);
             } else {
-                // 非 skill 命令，使用 command API（不支持系统提示词）
+                // 非 skill 命令：使用 command API
                 console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
                 await this._client.session.command({
                     sessionID: sessionId,
@@ -1790,12 +1812,47 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 读取 skill 的 SKILL.md 内容
+     * @param skillLocation skill 所在目录
+     * @param skillName skill 名称
+     * @returns SKILL.md 的内容（不含 frontmatter）
+     */
+    private async _readSkillContent(skillLocation: string, skillName: string): Promise<string> {
+        const fs = await import("fs/promises");
+        const path = await import("path");
+
+        const skillMdPath = path.join(skillLocation, "SKILL.md");
+
+        try {
+            const content = await fs.readFile(skillMdPath, "utf-8");
+
+            // 移除 YAML frontmatter（如果存在）
+            let skillContent = content;
+            if (skillContent.startsWith("---")) {
+                const secondDashIndex = skillContent.indexOf("---", 3);
+                if (secondDashIndex !== -1) {
+                    skillContent = skillContent.slice(secondDashIndex + 3).trim();
+                }
+            }
+
+            // 包装为 skill 上下文
+            return `═══════════════════════════════════════════════════════════════
+📋 SKILL: ${skillName}
+═══════════════════════════════════════════════════════════════
+
+${skillContent}`;
+        } catch (error) {
+            console.warn(`[OpenCodeService] 读取 skill 内容失败: ${skillMdPath}`, error);
+            return "";
+        }
+    }
+
+    /**
      * 获取可用的skills列表
      * 按优先级扫描多个目录（后扫描的覆盖先扫描的）：
      * 1. ~/.agents/skills/ - 共享 skills（最低优先级，所有工具共享）
      * 2. ~/.config/opencode/skills/ - 全局 OpenCode skills
-     * 3. .claude/skills/ - 项目级 Claude Code skills（兼容现有）
-     * 4. .opencode/skills/ - 项目级 OpenCode skills（最高优先级）
+     * 3. .opencode/skills/ - 项目级 OpenCode skills（最高优先级）
      * 同时合并 OpenCode 服务器返回的 skills
      */
     async getSkills(): Promise<
@@ -1820,11 +1877,18 @@ export class OpenCodeService extends EventEmitter {
         }> = new Map();
 
         // 1. 从 OpenCode 服务器获取 skills
+        // 注意：过滤掉 .claude/skills 目录中的 skills，这些是 claude code 模式的 skills
         if (this._client) {
             try {
                 const result = await this._client.app.skills();
                 const data = (result.data ?? []) as any[];
                 for (const skill of data) {
+                    // 过滤掉 .claude/skills 目录中的 skills
+                    const location = skill.location || "";
+                    if (location.includes(".claude") || location.includes(".claude\\skills") || location.includes("/.claude/skills")) {
+                        console.log(`[OpenCodeService] 跳过 .claude/skills 中的 skill: ${skill.name} (${location})`);
+                        continue;
+                    }
                     allSkills.set(skill.name, {
                         name: skill.name,
                         description: skill.description || "",
@@ -1845,8 +1909,7 @@ export class OpenCodeService extends EventEmitter {
         // 优先级说明：后扫描的覆盖先扫描的
         // 1. 共享 skills - 最低优先级，所有工具共享
         // 2. 全局 OpenCode skills - OpenCode 全局配置
-        // 3. 项目级 Claude Code skills - 兼容现有 .claude/ 目录
-        // 4. 项目级 OpenCode skills - 最高优先级，项目特定配置
+        // 3. 项目级 OpenCode skills - 最高优先级，项目特定配置
         const skillDirectories = [
             {
                 path: path.join(homedir, ".agents", "skills"),
@@ -1859,14 +1922,9 @@ export class OpenCodeService extends EventEmitter {
                 priority: 2,
             },
             {
-                path: path.join(cwd, ".claude", "skills"),
-                label: "项目 .claude/skills/",
-                priority: 3,
-            },
-            {
                 path: path.join(cwd, ".opencode", "skills"),
                 label: "项目 .opencode/skills/",
-                priority: 4,
+                priority: 3,
             },
         ];
 
@@ -2199,7 +2257,7 @@ export class OpenCodeService extends EventEmitter {
 
     /**
      * 删除指定的 skill
-     * 同时删除本地文件系统（.opencode/skills 和 .claude/skills）和 OpenCode 服务器上的 skill
+     * 同时删除本地文件系统（.opencode/skills）和 OpenCode 服务器上的 skill
      */
     async deleteSkill(skillName: string): Promise<{
         success: boolean;
@@ -2218,10 +2276,9 @@ export class OpenCodeService extends EventEmitter {
                 // .opencode/skills 目录（项目级别）
                 path.join(cwd, ".opencode", "skills", skillName),
                 path.join(cwd, ".opencode", "skills-disabled", skillName),
-                // .claude/skills 目录（项目级别）
-                path.join(cwd, ".claude", "skills", skillName),
-                // .claude/skills 目录（用户级别，全局）
-                path.join(homedir, ".claude", "skills", skillName),
+                // 全局共享 skills 目录
+                path.join(homedir, ".agents", "skills", skillName),
+                path.join(homedir, ".config", "opencode", "skills", skillName),
             ];
 
             let localDeleted = false;
@@ -3184,6 +3241,36 @@ export class OpenCodeService extends EventEmitter {
                 if (sessionId && properties) {
                     console.log("[OpenCodeService] todo.updated 事件:", { sessionId, properties });
                     this.emit("todoUpdated", { sessionId, data: properties });
+                }
+                break;
+
+            case "session.error":
+                // 会话错误事件
+                if (sessionId) {
+                    console.log("[OpenCodeService] session.error 事件:", { sessionId, properties });
+                    // 提取错误消息，确保是字符串
+                    let errorMessage: string;
+                    const errorValue = properties?.error || properties?.message;
+                    if (typeof errorValue === "string") {
+                        errorMessage = errorValue;
+                    } else if (errorValue && typeof errorValue === "object") {
+                        // 如果错误对象有 message 属性，使用它；否则尝试 JSON 序列化
+                        errorMessage = (errorValue as any).message || JSON.stringify(errorValue);
+                    } else {
+                        errorMessage = "会话发生错误";
+                    }
+                    console.log("[OpenCodeService] 会话错误:", errorMessage);
+
+                    // 发出错误事件
+                    this.emit("error", { message: errorMessage, type: "session.error", sessionId });
+
+                    // 发出 sessionIdle 事件以结束前端的"思考中"状态
+                    console.log("[OpenCodeService] 发出 sessionIdle 事件（session.error）");
+                    this.emit("sessionIdle", {
+                        sessionId,
+                        reason: "error",
+                        message: errorMessage, // errorMessage 现在已经是字符串
+                    });
                 }
                 break;
 

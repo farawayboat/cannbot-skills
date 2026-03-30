@@ -301,7 +301,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                         <span>{activeModel.displayName}</span>
                     </>
                 ) : (
-                    <span className="text-muted-foreground">Select model...</span>
+                    <span className="text-muted-foreground">选择模型...</span>
                 )}
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground pointer-events-none" />
             </SearchableListPopoverTrigger>

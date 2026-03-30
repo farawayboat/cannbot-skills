@@ -54,6 +54,8 @@ export interface Skill {
     isSymlink?: boolean;
     /** 符号链接目标路径 */
     symlinkTarget?: string;
+    /** 是否为内置 skill（从 OBS 下载，不允许编辑删除） */
+    isBuiltIn?: boolean;
 }
 
 /**

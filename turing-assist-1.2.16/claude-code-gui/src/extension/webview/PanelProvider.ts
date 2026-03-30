@@ -7,6 +7,7 @@ import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
 import { MCPService } from "../services/MCPService";
 import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
+import { OpenCodeBuiltInSkillsService } from "../services/OpenCodeBuiltInSkillsService";
 import { OpenCodeService } from "../services/OpenCodeService";
 import { PermissionService } from "../services/PermissionService";
 import { SkillConfig, SkillContent, SkillsService } from "../services/SkillsService";
@@ -49,6 +50,7 @@ export class PanelProvider {
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
     private _openCodeConfigService: OpenCodeConfigService | undefined;
+    private _openCodeBuiltInSkillsService: OpenCodeBuiltInSkillsService | undefined;
 
     // Skills service
     private _skillsService: SkillsService | undefined;
@@ -82,6 +84,9 @@ export class PanelProvider {
         }
 
         this._openCodeConfigService = new OpenCodeConfigService(_context, projectRoot);
+
+        // Initialize OpenCode built-in skills service
+        this._openCodeBuiltInSkillsService = new OpenCodeBuiltInSkillsService();
 
         // Setup config file watcher for real-time updates
         this._setupConfigWatcher();
@@ -356,9 +361,23 @@ export class PanelProvider {
         // 监听 OpenCode 错误事件
         this._openCodeService.on("error", (error: any) => {
             console.log("[PanelProvider] OpenCode error:", error);
+            // 确保错误消息是字符串
+            let errorMessage: string;
+            if (typeof error === "string") {
+                errorMessage = error;
+            } else if (error?.message) {
+                // 如果 message 是对象，需要进一步处理
+                if (typeof error.message === "string") {
+                    errorMessage = error.message;
+                } else {
+                    errorMessage = JSON.stringify(error.message);
+                }
+            } else {
+                errorMessage = String(error);
+            }
             this._postMessage({
                 type: "opencode.error",
-                error: error.message || String(error),
+                error: errorMessage,
             });
         });
 
@@ -991,11 +1010,19 @@ export class PanelProvider {
                             // 重新获取 providers
                             const providers = await this._openCodeService.getProviders();
 
-                            // 发送到前端
+                            // 从 globalState 恢复 selectedModel
+                            const savedSelectedModel = this._context.globalState.get<{
+                                providerID: string;
+                                modelID: string;
+                                variant?: string;
+                            }>("opencode.selectedModel");
+
+                            // 发送到前端（包含 savedSelectedModel）
                             this._postMessage({
                                 type: "opencode.providers",
                                 providers: providers.providers,
                                 defaults: providers.defaults,
+                                savedSelectedModel: savedSelectedModel || null,
                             });
                             console.log("[PanelProvider] 配置变更后已刷新 providers 列表");
                         }
@@ -1318,6 +1345,7 @@ export class PanelProvider {
             mcpService: this._mcpService,
             openCodeService: this._openCodeService,
             openCodeConfigService: this._openCodeConfigService,
+            openCodeBuiltInSkillsService: this._openCodeBuiltInSkillsService,
             skillsService: this._getSkillsService(),
             // usageService: this._usageService,  // 禁用 API 速率限制功能
 
