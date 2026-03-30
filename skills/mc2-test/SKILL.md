@@ -52,15 +52,6 @@ mc2_test.py 是昇腾NPU上MC2（Matmul + Communication融合）系列算子的�
 | `--ep` | 0 | EP通信域大小，双通信域场景需要 |
 | `--tp` | 0 | TP通信域大小，双通信域场景需要 |
 
-### torchrun 启动方式
-
-所有场景通过 `torchrun` 启动多进程，`--nproc_per_node` 应等于参与测试的NPU卡数：
-
-```bash
-torchrun --nproc_per_node=<卡数> mc2_test.py \
-    --xlsx <xlsx_path> --sheet <sheet> --num <num> --scene <scene> [options]
-```
-
 ### 输出文件
 
 | 文件 | 说明 |
@@ -84,7 +75,7 @@ torchrun --nproc_per_node=<卡数> mc2_test.py \
 ### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <用例编号> \
@@ -96,7 +87,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 测试 aclnnMatmulAllReduce 第3个用例：
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 3 \
@@ -106,7 +97,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 测试 aclnnWeightQuantMatmulAllReduce 第5个用例，各卡权重一致：
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnWeightQuantMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 5 \
@@ -131,7 +122,7 @@ cat aclnnMatmulAllReduce_result.csv
 ### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <用例编号> \
@@ -141,7 +132,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 ### 示例
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 3 \
@@ -161,7 +152,7 @@ CPU模式不需要torch_npu和HCCL，用gloo后端完成进程间通信。精度
 ### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <用例编号> \
@@ -171,7 +162,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 ### 示例
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 3 \
@@ -208,7 +199,7 @@ prof_rate 越大说明MC2融合算子相对小算子级联的性能优势越明�
 ### 共同规则
 
 - `--num` 必须传两个值指定范围，如 `--num 1 50` 表示第1到第50个用例
-- `--world_size` 必须显式指定，通常等于 `--nproc_per_node` 的值
+- `--world_size` 必须显式指定
 - 工作目录下不能有残留的 `case_name.csv`，否则会追加
 
 ### 4.1 批跑 NPU 精度（one_hccl_npu）
@@ -218,7 +209,7 @@ prof_rate 越大说明MC2融合算子相对小算子级联的性能优势越明�
 #### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <起始> <结束> \
@@ -231,7 +222,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 跑 aclnnMatmulAllReduce 第1到第20个用例：
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 1 20 \
@@ -246,7 +237,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 #### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <起始> <结束> \
@@ -257,7 +248,7 @@ torchrun --nproc_per_node=8 mc2_test.py \
 #### 示例
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 1 20 \
@@ -274,7 +265,7 @@ CPU批跑不需要NPU设备，用gloo后端。适合在无卡环境或需要快�
 #### 命令模板
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/<算子名>.xlsx \
     --sheet Sheet1 \
     --num <起始> <结束> \
@@ -285,27 +276,12 @@ torchrun --nproc_per_node=8 mc2_test.py \
 #### 示例
 
 ```bash
-torchrun --nproc_per_node=8 mc2_test.py \
+python mc2_test.py \
     --xlsx david_excel/aclnnMatmulAllReduce.xlsx \
     --sheet Sheet1 \
     --num 1 20 \
     --scene one_hccl \
     --world_size 8
-```
-
-### 双通信域（EP+TP）扩展
-
-部分算子（如 aclnnGroupedMatMulAlltoAllv、aclnnAlltoAllvGroupedMatMul）需要EP+TP双通信域。此时需要指定 `--ep` 和 `--tp` 参数，且 `--nproc_per_node` 应等于 `ep * tp`：
-
-```bash
-torchrun --nproc_per_node=16 mc2_test.py \
-    --xlsx david_excel/aclnnGroupedMatMulAlltoAllv.xlsx \
-    --sheet Sheet1 \
-    --num 1 10 \
-    --scene one_hccl_npu \
-    --world_size 16 \
-    --ep 8 \
-    --tp 2
 ```
 
 ---
@@ -335,7 +311,7 @@ torchrun --nproc_per_node=16 mc2_test.py \
 A: Excel文件名必须与注册的算子名一致。检查 `--xlsx` 路径是否正确，框架从文件名提取 op_name。
 
 **Q: HCCL 初始化超时**
-A: 检查 `--nproc_per_node` 是否等于实际可用卡数。用 `npu-smi info` 确认可用卡数。
+A: 检查 `--world_size` 是否等于实际可用卡数。用 `npu-smi info` 确认可用卡数。
 
 **Q: --num 传了两个值但 scene 不是 one_hccl**
 A: 范围用例编号（`--num 1 10`）仅支持 one_hccl 系列场景。单用例场景请传单个数字。
