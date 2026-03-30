@@ -2,6 +2,14 @@
 
 本目录保存 MC2 算子开发所需的参考文档、阶段说明和骨架模板。
 
+## 开发总原则
+
+- 先用 `references/skeleton/new_op/` 定框架
+- 先用对应 `stage*.md` 定步骤
+- 只参考已有算子的写法，不借其重构框架
+- 默认不改骨架的目录结构与 `CMakeLists.txt`
+- 仅在有明确说明时才调整骨架内容
+
 ## 内容说明
 
 - `REFERENCE.md`：MC2 开发总规范，作为唯一参考入口
@@ -30,17 +38,29 @@
 - `ascendc-api-best-practices`：用于核对 API 语义、参数约束和常见坑位
 - `ascendc-tiling-design`：用于规划多核切分、UB 切分、Buffer 规划和分支设计
 
+## 本地优先原则
+
+MC2 相关内容优先引用本地 `asc-devkit/docs/api/context/`、`asc-devkit/docs/quick_start.md` 和项目内 `docs/zh/` 文档；仅在本地资料不足时再考虑外部链接。
+
+## skeleton 使用原则
+
+- 代码生成优先参考 `references/skeleton/new_op/`
+- 先复制骨架，再按 stage 文档补齐内容
+- 不要直接从空目录手写完整结构
+- 默认不改变 skeleton 已定义的目录框架和 `CMakeLists.txt`
+- 仅在有明确说明时，才调整骨架结构或构建文件
+
 ## 阶段调用映射
 
 | 阶段 | 优先调用 | 说明 |
 |------|----------|------|
-| Stage 0 | `ascendc-docs-search`、`ascendc-api-best-practices` | 先定需求与约束，再出规划 |
-| Stage 1 | `ascendc-docs-search`、`ascendc-task-focus` | 先定模板、目录和保留项 |
-| Stage 2 | `ascendc-docs-search`、`ascendc-api-best-practices` | 先定接口语义、参数和错误码 |
-| Stage 3 | `ascendc-tiling-design`、`ascendc-docs-search` | 先定切分，再落实现 |
-| Stage 4 | `ascendc-docs-search`、`ascendc-api-best-practices` | 先定计算链路，再补分支 |
-| Stage 5-编译 | 编译验证相关能力 | 只处理构建问题 |
-| Stage 5-运行 | `ascendc-runtime-debug`、`ascendc-precision-debug` | 只处理运行与精度问题 |
+| Stage 0 | `stage0-plan.md`、`mc2-plan` | 先产出规划，再补充必要知识 |
+| Stage 1 | `stage1-host.md` | 先套模板，再补目录与命名细节 |
+| Stage 2 | `stage2-aclnn.md` | 先套模板，再补接口语义与边界 |
+| Stage 3 | `stage3-tiling.md` | 先套模板，再补切分与 TilingData |
+| Stage 4 | `stage4-kernel.md` | 先套模板，再补计算链路和分支 |
+| Stage 5-编译 | `stage5-verify.md`（编译部分） | 只处理构建问题 |
+| Stage 5-运行 | `stage5-verify.md`（运行部分） | 只处理运行与精度问题 |
 
 后续可继续增强的能力：
 

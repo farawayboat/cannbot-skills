@@ -13,16 +13,31 @@ metadata:
 
 > **参考**:
 > - 内部规范：`references/REFERENCE.md`（目录结构、命名规范）
-> - 官方文档：`docs/zh/develop/aicore_develop_guide.md` 的「Kernel实现」章节（完整示例代码、Init/Process 流程）
+> - 本地文档：`asc-devkit/docs/api/context/基础数据搬运.md`、`asc-devkit/docs/api/context/同步控制简介.md`（搬运与同步约束）
+> - 本地文档：`asc-devkit/docs/api/context/printf.md`、`asc-devkit/docs/api/context/assert.md`（调试与断言）
+> - 本地文档：`asc-devkit/docs/api/context/README.md`（API 文档索引）
+> - 项目文档：`docs/zh/develop/aicore_develop_guide.md`（Kernel 实现）
 
 ## 阶段目标
-实现 `op_kernel` 层的计算逻辑，包括必要的架构特定实现（arch32/arch35）。
+实现 `op_kernel` 层的计算逻辑，包括必要的架构特定实现（arch32/arch35）。本阶段不重新设计 `TilingKey`，仅根据 Stage 3 已定义的 `TilingKey` 实现不同执行路径。
+
+## 框架参考
+
+- 优先参考 `references/skeleton/new_op/` 中的 `op_kernel/` 骨架
+- 再按照本文件要求补齐 kernel 类、主实现，并基于 Stage 3 的 `TilingKey` 设计实现分支
+- 默认保持 skeleton 的目录框架和 `CMakeLists.txt` 不变
 
 ## 阶段关注点
 
 - 先确认 Kernel 计算链路，再补充架构特定分支
 - 先确认数据搬运、计算顺序和同步点，再处理性能优化
 - 如涉及精度敏感操作，提前标记后续运行验证重点
+
+## 阶段开始确认
+
+- 是否按 Stage 3 已定义的 TilingKey 分支实现？
+- 是否有额外的 arch32/arch35 分支要求？
+- 是否有精度或同步方面的特别约束？
 
 ## 建议调用能力
 
@@ -53,13 +68,12 @@ metadata:
 ## 必须产出
 1. `op_kernel/<op_name>.h` - Kernel 类定义
 2. `op_kernel/<op_name>.cpp` - Kernel 主实现
-3. `op_kernel/<op_name>_tiling_key.h` - Tiling Key
-4. 可选：`op_kernel/arch32/<op_name>_arch32.cpp`
-5. 可选：`op_kernel/arch35/<op_name>_arch35.cpp`
+3. 可选：`op_kernel/arch32/<op_name>_arch32.cpp`
+4. 可选：`op_kernel/arch35/<op_name>_arch35.cpp`
 
 ## 执行步骤
 1. 实现 `<op_name>.h` 和 `<op_name>.cpp`
-2. 实现 `<op_name>_tiling_key.h`
+2. 基于 Stage 3 的 `TilingKey` 实现不同分支逻辑
 3. 如需架构特定实现：创建 `arch32/` 和 `arch35/` 目录及文件
 4. 更新文档和测试
 

@@ -17,6 +17,11 @@ Stage 0 的目标是形成可交接、可追踪的规划结果，并为 Stage 1~
 - 阶段拆分说明
 - 关键约束与风险点
 
+## 框架参考
+
+- 优先参考 `references/skeleton/new_op/` 的目录骨架，先确定产物框架
+- 再补充 `plan.md` / `design.md` 的具体内容
+
 ## 交接要求
 
 - `mc2-plan` 输出后，应将规划结果整理为 Markdown 文档

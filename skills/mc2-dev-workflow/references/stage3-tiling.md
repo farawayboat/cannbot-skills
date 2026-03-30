@@ -13,16 +13,37 @@ metadata:
 
 > **参考**:
 > - 内部规范：`references/REFERENCE.md` 第 4 节（Tiling 固化规则、标准流程、注册写法）
-> - 官方文档：`docs/zh/develop/aicore_develop_guide.md` 的「Tiling实现」章节（完整示例代码）
+> - 本地文档：`asc-devkit/docs/api/context/Tiling模板编程.md`（Tiling 模板编程）
+> - 本地文档：`asc-devkit/docs/api/context/Tiling调测.md`（Tiling 调测）
+> - 本地文档：`asc-devkit/docs/api/context/GET_TPL_TILING_KEY.md`、`asc-devkit/docs/api/context/GET_TILING_DATA.md`、`asc-devkit/docs/api/context/GET_TILING_DATA_WITH_STRUCT.md`（Tiling Key 与 TilingData 获取）
+> - 项目文档：`docs/zh/develop/aicore_develop_guide.md`（Tiling 实现）
 
 ## 阶段目标
 实现 `op_host/op_tiling` 层的 tiling 逻辑，严格遵循固化规则。
+
+## 框架参考
+
+- 优先参考 `references/skeleton/new_op/` 中的 `op_host/op_tiling/`、`op_kernel/` 相关骨架
+- 再按照本文件要求补齐 tiling 结构体、函数和注册逻辑
+- 默认保持 skeleton 的目录框架和 `CMakeLists.txt` 不变
+
+## TilingKey 职责
+
+- `TilingKey` 的设计、枚举和分支空间划分在本阶段完成
+- `op_kernel/<op_name>_tiling_key.h` 作为本阶段产物输出
+- Stage 4 只消费这里定义的 `TilingKey`，不再重新设计
 
 ## 阶段关注点
 
 - 先完成切分策略，再补充 TilingData 字段
 - 先确认 workspace、block dim、tiling key 的设计，再写代码
 - 先区分通用算子与通信类算子，再决定字段布局
+
+## 阶段开始确认
+
+- 是否按 skeleton 的默认 Tiling 目录框架执行？
+- 是否需要按通信/非通信算子分别处理 `TilingData`？
+- 是否有额外的切分策略或 TilingKey 分支约束？
 
 ## 建议调用能力
 
@@ -50,6 +71,7 @@ metadata:
 ## 必须产出
 1. `op_kernel/<op_name>_tiling.h` - `<OpClass>TilingData` 结构体
 2. `op_host/op_tiling/<op_name>_tiling.cpp` - 完整 tiling 函数
+3. `op_kernel/<op_name>_tiling_key.h` - TilingKey / 模板分支定义
 
 ## 执行步骤
 1. 实现 `<op_name>_tiling.h`（定义 TilingData 结构体）
@@ -88,10 +110,7 @@ struct NewOpTilingData {
 
 ### tiling_key.h 编写规范
 
-权威说明链接：[CANN官方文档 Tiling Key 模板编程说明](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/opdevg/Ascendcopdevg/atlas_ascendc_10_00025.html)，[CANN官方文档 Tiling Key 模板参数定义](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/900beta1/API/ascendcopapi/atlasascendc_api_07_00011.html)
-
-
-> agent 和人工开发者如需查全量参数声明法/规范/宏宏用法，建议随时访问上述网址获取最新版、权威示例。
+> 详细参数声明与模板组合，请优先查阅本地文档 `asc-devkit/docs/api/context/Tiling模板编程.md` 与 `asc-devkit/docs/api/context/模板参数定义.md`。
 
 
 MC2 各算子的 `*_tiling_key.h` 文件用于模板参数的标准声明、自动参数空间分支和 Kernel 匹配。主要规范如下：
@@ -195,5 +214,6 @@ ASCENDC_TPL_ARGS_DECL(MyOp,
 - [ ] 是否明确切分策略
 - [ ] 是否明确 workspace 规则
 - [ ] 是否定义 TilingData
+- [ ] 是否完成 TilingKey 输出
 - [ ] 是否完成 TilingFunc
 - [ ] 是否完成注册写法

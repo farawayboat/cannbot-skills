@@ -13,16 +13,30 @@ metadata:
 
 > **参考**:
 > - 内部规范：`references/REFERENCE.md`（命名规范、目录结构、Skeleton 使用）
-> - 官方文档：`docs/zh/develop/aicore_develop_guide.md` 的「工程创建」和「算子定义」章节
+> - 本地文档：`asc-devkit/docs/api/context/README.md`（API 文档索引）
+> - 本地文档：`asc-devkit/docs/api/context/构造及析构函数.md`、`asc-devkit/docs/api/context/PlatformAscendC简介.md`（平台信息与 Host 侧 Tiling 相关能力）
+> - 项目文档：`docs/zh/develop/aicore_develop_guide.md`（工程创建、算子定义）
 
 ## 阶段目标
 基于 `references/skeleton/new_op` 模板创建新算子目录，完成文件重命名和占位符替换，实现 `op_host` 层的 `def` 和 `infershape`。
+
+## 框架参考
+
+- 优先按 `references/skeleton/new_op/` 的目录结构和文件骨架生成代码框架
+- 再按照本文件的阶段要求补齐命名、删除项和 Host 层实现
+- 默认保持 skeleton 的目录框架和 `CMakeLists.txt` 不变，除非用户明确要求调整
 
 ## 阶段关注点
 
 - 先确认模板是否匹配算子场景
 - 先确认目录结构和命名映射，再做文件生成
 - 若涉及图模式或架构分支，先明确是否保留对应目录
+
+## 阶段开始确认
+
+- 是否按 skeleton 的默认目录框架执行？
+- 是否允许保留图模式或架构分支相关目录？
+- 是否有其他特殊约束需要优先处理？
 
 ## 建议调用能力
 
@@ -53,16 +67,15 @@ metadata:
 ## 必须产出
 1. 目录结构（复制 skeleton 并重命名，按需删除）
 2. `op_host/<op_name>_def.cpp` - 算子定义完成
-3. `op_host/<op_name>_infershape.cpp` - shape 推导框架完成
-4. `README.md` - 基本信息填充
-5. `docs/aclnn<OpClass>.md` - API 文档骨架
+3. `README.md` - 基本信息填充
+4. `docs/aclnn<OpClass>.md` - API 文档骨架
 
 ## 可选文件（根据输入决定保留）
 
 ### 图模式相关（`need_graph=true` 时保留）
 ```
-op_host/<op_name>_infershape.cpp   # 图模式必需
-op_graph/                          # 整个目录
+op_host/<op_name>_infershape.cpp
+op_graph/
 ├── <op_name>_proto.h
 ├── <op_name>_gen_task.cpp
 └── fallback_<op_name>.cpp

@@ -13,11 +13,25 @@ metadata:
 
 > **参考**:
 > - 内部规范：`references/REFERENCE.md` 第 6 节（构建命令、SOC 版本）
-> - 官方文档：`docs/zh/context/build.md`（build.sh 所有参数详解）
-> - 官方文档：`docs/zh/invocation/quick_op_invocation.md`（算子调用指南）
+> - 本地文档：`asc-devkit/docs/quick_start.md`（编译安装与 UT 验证）
+> - 本地文档：`asc-devkit/docs/api/context/ICPU_RUN_KF.md`（CPU 侧验证调用方式）
+> - 本地文档：`asc-devkit/docs/api/context/CPU孪生调试.md`、`asc-devkit/docs/api/context/printf.md`、`asc-devkit/docs/api/context/assert.md`（运行验证与调试）
+> - 项目文档：`docs/zh/context/build.md`、`docs/zh/invocation/quick_op_invocation.md`（构建与调用）
 
 ## 阶段目标
 Stage 5 分为两个部分：编译验证与运行验证。
+
+## 阶段开始确认
+
+- 本次只做编译验证还是也要做运行验证？
+- 是否有只能编译不能运行的环境限制？
+- 是否有需要优先关注的验证风险点？
+
+## 框架参考
+
+- 优先参考 `references/skeleton/new_op/` 中的 `tests/`、`docs/`、`README.md` 骨架
+- 再按照本文件要求补齐编译验证或运行验证输出
+- 默认保持 skeleton 的目录框架和 `CMakeLists.txt` 不变
 
 - 编译验证：确认代码能够通过构建，仅关注编译结果
 - 运行验证：在可运行环境下确认行为正确，并结合 runtime / precision 能力定位问题

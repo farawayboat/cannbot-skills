@@ -34,6 +34,7 @@ Stage 0 (规划) → [确认] → Stage 1 (Host) → [确认] → Stage 2 (Aclnn
 ## 执行规则
 
 - 用户可以从任一阶段直接开始
+- 每个阶段开始前，先向用户确认本阶段如何完成、是否有额外指示、是否允许默认实现方式
 - 阶段之间必须等待用户确认
 - 每一阶段结束后输出阶段总结、变更清单和下一步建议
 - 不得自动进入下一阶段
@@ -43,12 +44,14 @@ Stage 0 (规划) → [确认] → Stage 1 (Host) → [确认] → Stage 2 (Aclnn
 
 - `references/REFERENCE.md`：总规范
 - `references/stage0-plan.md`：Stage 0 规划说明
-- `references/stage1-host.md`：Stage 1 说明
-- `references/stage2-aclnn.md`：Stage 2 说明
-- `references/stage3-tiling.md`：Stage 3 说明
-- `references/stage4-kernel.md`：Stage 4 说明
-- `references/stage5-verify.md`：Stage 5 说明
+- `references/stage1-host.md`：Stage 1 说明（优先，作为模板主入口）
+- `references/stage2-aclnn.md`：Stage 2 说明（优先，作为模板主入口）
+- `references/stage3-tiling.md`：Stage 3 说明（优先，作为模板主入口）
+- `references/stage4-kernel.md`：Stage 4 说明（优先，作为模板主入口）
+- `references/stage5-verify.md`：Stage 5 说明（优先，作为模板主入口）
 - `references/skeleton/`：算子骨架模板
+
+代码生成时，优先参考 `references/skeleton/` 中的目录结构和文件骨架，再结合对应 `stage*.md` 填充内容。
 
 ## 协同能力
 
@@ -62,23 +65,23 @@ MC2 开发过程中，应有意识地结合现有 AscendC 能力：
 
 | 阶段 | 优先能力 | 目的 |
 |------|----------|------|
-| Stage 0 | `ascendc-docs-search` + `ascendc-api-best-practices` | 明确需求、模板、约束 |
-| Stage 1 | `ascendc-docs-search` + `ascendc-task-focus` | 确认目录、命名、保留项 |
-| Stage 2 | `ascendc-docs-search` + `ascendc-api-best-practices` | 核对接口语义、错误码、workspace |
-| Stage 3 | `ascendc-tiling-design` + `ascendc-docs-search` | 设计切分、Buffer、TilingData |
-| Stage 4 | `ascendc-docs-search` + `ascendc-api-best-practices` | 统一计算链路和架构分支 |
+| Stage 0 | `mc2-plan` + `stage0-plan` | 先产出规划，再补充必要知识 |
+| Stage 1 | `references/stage1-host.md` + `ascendc-docs-search` | 先套模板，再补目录与命名细节 |
+| Stage 2 | `references/stage2-aclnn.md` + `ascendc-docs-search` | 先套模板，再补接口语义与边界 |
+| Stage 3 | `references/stage3-tiling.md` + `ascendc-tiling-design` | 先套模板，再补切分、TilingData 与 TilingKey |
+| Stage 4 | `references/stage4-kernel.md` + `ascendc-docs-search` | 先套模板，再补基于 Stage 3 TilingKey 的计算链路和分支 |
 | Stage 5-编译 | 仅编译验证相关能力 | 只看构建结果 |
 | Stage 5-运行 | `ascendc-runtime-debug` + `ascendc-precision-debug` | 定位运行与精度问题 |
 
 ## 阶段触发细化
 
-- Stage 0：优先触发 `ascendc-docs-search`，随后使用 `ascendc-api-best-practices` 做约束校验
-- Stage 1：优先触发 `ascendc-docs-search`，确认目录结构与模板骨架
-- Stage 2：优先触发 `ascendc-docs-search` + `ascendc-api-best-practices`，确认接口语义和边界
-- Stage 3：优先触发 `ascendc-tiling-design`，完成切分、Buffer 与分支规划
-- Stage 4：如实现细节不明确，回查 `ascendc-docs-search` 和 `ascendc-api-best-practices`
-- Stage 5-编译：仅进行编译验证，不依赖 runtime / precision 调试
-- Stage 5-运行：如验证异常，优先结合 `ascendc-runtime-debug` 和 `ascendc-precision-debug`
+- Stage 0：先进入 `mc2-plan`，按 `stage0-plan` 形成规划；仅在信息不足时再补充文档检索
+- Stage 1：先读 `references/stage1-host.md`，按模板化步骤执行；再按需补充文档检索
+- Stage 2：先读 `references/stage2-aclnn.md`，按模板化步骤执行；再按需补充文档检索
+- Stage 3：先读 `references/stage3-tiling.md`，按模板化步骤执行；再按需补充 Tiling 设计知识，TilingKey 也在此阶段完成
+- Stage 4：先读 `references/stage4-kernel.md`，按模板化步骤执行；如 Stage 3 的 TilingKey 有多个，设计不同分支
+- Stage 5-编译：先读 `references/stage5-verify.md` 的编译部分，按模板化步骤执行
+- Stage 5-运行：先读 `references/stage5-verify.md` 的运行部分，按模板化步骤执行；验证异常时再用 runtime / precision 调试
 
 ## 阶段输入约束
 
@@ -93,10 +96,16 @@ MC2 开发过程中，应有意识地结合现有 AscendC 能力：
 - Stage 0：是否输出 plan.md；是否补充 design.md；是否列出参考文档
 - Stage 1：是否确认模板；是否确认目录和命名；是否明确保留/删除项
 - Stage 2：是否确认两段式接口；是否明确参数校验；是否明确 workspace 与错误码
-- Stage 3：是否明确切分策略；是否明确 TilingData；是否明确注册写法
-- Stage 4：是否明确计算流程；是否明确同步点；是否明确 arch 分支
+- Stage 3：是否明确切分策略；是否明确 TilingData；是否明确 TilingKey；是否明确注册写法
+- Stage 4：是否明确基于 Stage 3 TilingKey 的计算流程；是否明确同步点；是否明确 arch 分支
 - Stage 5-编译：是否仅做编译验证；是否记录构建产物与错误信息
 - Stage 5-运行：是否记录用例、误差和运行现象；是否区分 runtime / precision 问题
+
+## 阶段启动规则
+
+- 每个阶段启动前，必须先列出需要用户确认的事项
+- 若存在不确定项，必须整理成问题清单，而不是自行推断
+- 只有在用户确认后，才进入本阶段的具体执行
 
 ## 调用建议
 

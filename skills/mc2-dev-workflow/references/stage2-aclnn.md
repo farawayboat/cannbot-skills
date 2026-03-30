@@ -13,17 +13,31 @@ metadata:
 
 > **参考**:
 > - 内部规范：`references/REFERENCE.md`（命名规范、目录结构）
-> - 官方文档：`docs/zh/context/两段式接口.md`（aclnn 两段式接口说明）
-> - 官方文档：`docs/zh/develop/aicore_develop_guide.md` 的「aclnn适配」章节
+> - 本地文档：`asc-devkit/docs/api/context/assert.md`（单算子 API 调用场景）
+> - 本地文档：`asc-devkit/docs/api/context/ICPU_RUN_KF.md`（算子核函数调用样例）
+> - 本地文档：`asc-devkit/docs/api/context/README.md`（API 文档索引）
+> - 项目文档：`docs/zh/develop/aicore_develop_guide.md`（aclnn 适配）
 
 ## 阶段目标
 实现 `op_api` 层的 ACLNN 直调接口，包括头文件声明、实现、文档和示例代码。
+
+## 框架参考
+
+- 优先参考 `references/skeleton/new_op/` 中的 `op_api/`、`docs/`、`examples/` 骨架
+- 再按照本文件要求补齐接口声明、实现和示例
+- 默认保持 skeleton 的构建框架不变，不主动修改 `CMakeLists.txt`
 
 ## 阶段关注点
 
 - 先核对两段式接口定义，再开始写实现
 - 先明确输入输出、workspace、错误码和边界条件
 - 文档和示例必须与接口保持一致
+
+## 阶段开始确认
+
+- 是否按 skeleton 的默认 `op_api/docs/examples` 框架执行？
+- 是否有额外的接口参数、错误码或示例要求？
+- 是否有需要优先处理的边界条件？
 
 ## 建议调用能力
 
