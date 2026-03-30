@@ -1,10 +1,11 @@
 ---
+name: mc2-dev
 description: MC2 算子开发助手
 mode: subagent
 permission:
   edit: allow
   bash: ask
-  webfetch: deny
+  webfetch: allow
 ---
 
 # MC2 算子开发助手

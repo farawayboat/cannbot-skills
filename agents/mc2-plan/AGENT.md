@@ -1,10 +1,11 @@
 ---
+name: mc2-plan
 description: MC2 只读规划助手
 mode: subagent
 permission:
   edit: deny
   bash: deny
-  webfetch: deny
+  webfetch: allow
 ---
 
 # MC2 只读规划助手
