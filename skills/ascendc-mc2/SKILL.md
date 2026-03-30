@@ -73,8 +73,10 @@ mc2/
   │
   ▼
 步骤3: mc2_test 测试 ← Task(subagent_type="general")
-  │  调用 mc2-test skill
-  │  执行精度测试 / 性能测试 / 批跑
+   │  调用 mc2-test skill
+   │  ⛔ 强制项A: --world_size 使用步骤1的 npu_count
+   │  ⛔ 强制项B: 校验并修正 xlsx 中 world_size 为 npu_count
+   │  执行精度测试 / 性能测试 / 批跑
 ```
 
 ---
@@ -99,11 +101,12 @@ Task(
    该脚本直接输出 JSON，包含所有需要的字段。
 
 2. 如果 detect_env.sh 执行失败，手动采集以下信息：
-   - echo $ASCEND_HOME_PATH
-   - echo $ASCEND_OPP_PATH
-   - 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
-   - ls ${ASCEND_HOME_PATH:-/dummy}/opp/vendors/ 获取已安装的 vendor 目录
-   - 按下方 JSON 格式组装结果
+    - echo $ASCEND_HOME_PATH
+    - echo $ASCEND_OPP_PATH
+    - 如果 npu-smi 可用，运行 npu-smi info 获取设备型号
+    - 如果 npu-smi 可用，统计 npu-smi info 输出中 NPU 设备数量（即卡数）
+    - ls ${ASCEND_HOME_PATH:-/dummy}/opp/vendors/ 获取已安装的 vendor 目录
+    - 按下方 JSON 格式组装结果
 
 3. （可选）运行 ascendc-env-check skill 的可读检查作为辅助：
    bash ../ascendc-env-check/scripts/check_env.sh
@@ -119,6 +122,7 @@ Task(
   "vendors": ["<已安装的vendor目录名列表>"],
   "vendor_name": "custom",
   "vendor_transformer": "custom_transformer",
+  "npu_count": <NPU卡数，npu-smi不可用时为1>,
   "ld_library_configured": true或false,
   "env_ok": true或false,
   "errors": ["<错误信息列表>"],
@@ -134,6 +138,10 @@ SoC 版本映射:
 - 设备名含 "910" 且 "93" → ascend910_93
 - 设备名含 "950" 或 "950PR" 或 "950DT" → ascend950
 - npu-smi 不可用 → 默认 ascend950
+
+NPU 卡数获取:
+- npu-smi 可用时：统计 npu-smi info 输出中 NPU 设备条目数
+- npu-smi 不可用时：默认 1
 """
 )
 ```
@@ -150,6 +158,7 @@ SoC 版本映射:
 | `vendors` | 已安装的 vendor 目录名列表 |
 | `vendor_name` | 算子包 vendor 名称（默认 `custom`） |
 | `vendor_transformer` | mc2 算子包 vendor 目录名（默认 `custom_transformer`） |
+| `npu_count` | 当前环境可用 NPU 卡数（步骤3 测试时 world_size 必须等于此值） |
 | `ld_library_configured` | LD_LIBRARY_PATH 是否已包含 vendor lib 路径 |
 | `env_ok` | 总体环境是否就绪 |
 | `errors` | 错误信息列表 |
@@ -182,7 +191,7 @@ Task(
    - 确认 mc2/${op_name}/ 目录存在
 
 2. 编译算子包
-   - bash build.sh --pkg --soc=${soc_version} --ops=${op_name} -j16
+   - bash build.sh --pkg --soc=${soc_version} --ops=${op_name} -j64
    - 确认编译成功（检查 "successfully created" 字样）
 
 3. 安装算子包
@@ -208,9 +217,28 @@ Task(
 
 ## 步骤 3：mc2_test 测试
 
-### ⛔️ 强制：必须使用 Task 工具调度 subagent
+### ⛔ 强制：必须使用 Task 工具调度 subagent
 
-编译安装成功后，主 Agent **必须**使用如下方式调度 subagent 执行测试：
+编译安装成功后，主 Agent **必须**使用如下方式调度 subagent 执行测试。
+
+### ⛔ 强制项 A：world_size 必须使用步骤 1 返回的 npu_count
+
+执行测试命令时，`--world_size` 参数**一律使用步骤 1 环境探测返回的 `npu_count` 值**，禁止使用用户指定的其他值或硬编码值。
+
+mc2 算子涉及多卡 HCCL 通信，world_size 与实际卡数不一致会导致 HCCL 初始化超时或通信失败。
+
+### ⛔ 强制项 B：执行前校验并修正 xlsx 中的 world_size
+
+执行测试命令前，subagent **必须**先读取 xlsx 用例文件，检查用例中的 world_size 列值是否与 `npu_count` 一致。如果存在不一致的用例，自动将该用例的 world_size 修改为 `npu_count`，并输出修正日志。
+
+具体校验流程：
+1. 使用 Python（openpyxl 或 pandas）读取 xlsx 文件
+2. 找到 world_size 所在列（列名可能为 `world_size` 或 `WORLD_SIZE`）
+3. 对即将执行的用例编号（`--num` 范围），逐行检查 world_size 值
+4. 如果值与 `npu_count` 不一致，将其修改为 `npu_count` 并保存 xlsx
+5. 输出修正日志：哪些用例编号被修正、原值→新值
+
+### subagent 调度模板
 
 ```
 Task(
@@ -218,30 +246,49 @@ Task(
   subagent_type="general",
   prompt="""
 读取 skill 路径 ../mc2-test/SKILL.md，
-然后按照该 skill 的指引执行 mc2 测试：
+然后按照该 skill 的指引执行 mc2 测试。
 
-1. 确认 mc2_test 项目路径并进入（通常与 ops-transformer 同级或在仓库内）
-2. 根据算子名找到对应的 xlsx 文件，算子映射见 mc2-test skill 的 references/operators.md
-3. 执行测试命令（根据用户需求选择场景）：
+⛔ 执行测试前必须完成以下前置校验（按顺序）：
+
+前置校验步骤：
+
+1. 使用 Python 读取 xlsx 用例文件（路径: ${xlsx_path}），
+   找到 world_size 列（列名可能为 world_size 或 WORLD_SIZE）。
+
+2. 检查即将执行的用例编号范围（${test_num}）中每行的 world_size 值，
+   是否等于 ${npu_count}（步骤1环境探测返回的NPU卡数）。
+
+3. 如果存在 world_size != ${npu_count} 的用例：
+   - 将这些用例的 world_size 修改为 ${npu_count}
+   - 保存 xlsx 文件
+   - 输出修正日志，格式：用例编号 X: world_size 原值 Y → ${npu_count}
+
+4. 校验和修正完成后，执行测试命令。
+
+执行测试（根据用户需求选择场景）：
+   ⛔ 所有命令的 --world_size 必须使用 ${npu_count}，禁止使用其他值。
+
    - 单算子精度测试：
-     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene npu --world_size 8
-   - 多用例批跑精度：
-     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <start> <end> --scene one_hccl_npu --world_size 8
+     python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene npu --world_size ${npu_count}
+   - 多用例批跑精度和性能：
+     python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <start> <end> --scene one_hccl_npu --world_size ${npu_count}
    - 单算子性能测试：
-     python mc2_test.py --xlsx <xlsx_path> --sheet Sheet1 --num <num> --scene performance --world_size 8
-4. 返回测试结果摘要：
+     python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene performance --world_size ${npu_count}
+
+5. 返回测试结果摘要：
+   - 前置校验修正了哪些用例（如有）
    - 精度测试：result.csv 中 PASS/FAIL 统计
    - 性能测试：performance_result.csv 中 prof_rate（>1 说明融合算子更快）
    - 遇到错误时的关键日志
 
 参数:
 - 算子名: ${op_name}
+- xlsx 路径: ${xlsx_path}
 - 测试场景: ${test_scene}（npu / one_hccl_npu / performance）
 - 用例编号: ${test_num}
-- world_size: ${world_size}
+- world_size: ${npu_count}（⛔ 必须使用此值，来自步骤1环境探测的NPU卡数）
 """
 )
-```
 
 ---
 
@@ -256,42 +303,8 @@ Task(
 | 运行时找不到算子 | LD_LIBRARY_PATH 缺失 | export LD_LIBRARY_PATH=... |
 | 编译内存不足 | -j 并行数过大 | 改用 `-j4` |
 | mc2_test "op func is None" | xlsx 文件名与算子名不一致 | 检查 --xlsx 路径 |
-| mc2_test HCCL 超时 | world_size 不等于可用卡数 | 检查实际卡数 |
+| mc2_test HCCL 超时 | world_size 不等于可用卡数 | 步骤3已自动校验修正xlsx中world_size为npu_count |
 | mc2_test 全部 FAIL | 残留 bin_path 数据 | `rm -rf bin_path/` |
-
----
-
-### 性能采集
-
-使用 mc2_test 框架的性能测试场景采集 mc2 算子性能数据：
-
-```bash
-python mc2_test.py \
-    --xlsx david_excel/<算子名>.xlsx \
-    --sheet Sheet1 \
-    --num <num> \
-    --scene performance
-```
-
-性能结果输出：
-- `{op_name}_performance_result.csv`：含 mc2 内存/耗时、golden 内存/耗时、prof_rate
-- `mc2_{op_name}_pro_result.csv`：MC2 融合算子 profiling 中间数据
-- `hccl_mm_{op_name}_pro_result.csv`：小算子级联 profiling 中间数据
-
-`prof_rate` = golden_prof / mc2_prof，>1 说明融合算子更快。
-
-### 通信类算子的特殊处理
-
-mc2 算子涉及多卡间通信（如 AllReduce、AllGather、ReduceScatter 等），编译和安装需要确保 HCCL 通信域正确配置。测试需要在多卡环境下进行：
-
-```bash
-python mc2_test.py \
-    --xlsx david_excel/<算子名>.xlsx \
-    --sheet Sheet1 \
-    --num <num> --scene npu
-```
-
-如果单卡验证通过但多卡失败，检查 HCCL 配置和通信域设置。
 
 ---
 

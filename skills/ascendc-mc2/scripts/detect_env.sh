@@ -44,6 +44,29 @@ detect_soc_from_npu_smi() {
     fi
 }
 
+detect_npu_count() {
+    if ! command -v npu-smi &>/dev/null; then
+        echo 1
+        return 0
+    fi
+
+    local info
+    info=$(npu-smi info 2>/dev/null || true)
+    if [ -z "$info" ]; then
+        echo 1
+        return 0
+    fi
+
+    local count
+    count=$(echo "$info" | grep -cE "NPU\s+[0-9]+" || true)
+    if [ "$count" -gt 0 ] 2>/dev/null; then
+        echo "$count"
+    else
+        echo 1
+    fi
+    return 0
+}
+
 detect_soc() {
     local soc
     soc=$(detect_soc_from_npu_smi) && echo "$soc" && return 0
@@ -163,6 +186,9 @@ main() {
         fi
     fi
 
+    local npu_count
+    npu_count=$(detect_npu_count)
+
     local vendors
     vendors=$(collect_vendors "$opp_path")
 
@@ -191,6 +217,7 @@ main() {
   "vendor_name": "$(json_escape "${vendor_name}")",
   "vendor_transformer": "$(json_escape "${vendor_transformer}")",
   "ld_library_configured": ${ld_library_configured},
+  "npu_count": ${npu_count},
   "env_ok": ${env_ok},
   "errors": ${errors_json},
   "warnings": ${warnings_json}
