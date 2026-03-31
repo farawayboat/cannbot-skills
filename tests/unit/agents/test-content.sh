@@ -8,7 +8,7 @@
 # - A-CON-02: description contains trigger keywords
 # - A-CON-03: naming follows prefix convention
 # - A-CON-04: has core responsibilities section
-# - A-CON-05: has responsibility boundary (recommended)
+# - A-CON-05: content length warning (recommended < 500 lines)
 # =============================================================================
 
 set -euo pipefail
@@ -41,13 +41,13 @@ print_section_header "Test: Agent Content (A-CON-01 to A-CON-05)"
 
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
-    
+
     if [ ! -f "$agent_file" ]; then
         print_skip "$agent: AGENT.md not found"
         continue
     fi
-    
-    if validate_agent_content "$agent_file"; then
+
+    if validate_entity_content "$agent_file" "agent" "A-CON" "$agent"; then
         ((pass_count++)) || true
     else
         ((fail_count++)) || true
