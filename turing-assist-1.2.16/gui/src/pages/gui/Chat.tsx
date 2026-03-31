@@ -72,6 +72,10 @@ function findLatestSummaryIndex(history: ChatHistoryItem[]): number {
 const StepsDiv = styled.div`
   position: relative;
   background-color: transparent;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 
   & > * {
     position: relative;
@@ -79,6 +83,14 @@ const StepsDiv = styled.div`
 
   .thread-message {
     margin: 0 0 0 1px;
+  }
+
+  .login-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
   }
 `;
 
@@ -204,32 +216,38 @@ export function Chat() {
 
       if (quota > 0) {
         try {
-          const result = await ideMessenger.request("stats/getTokensPerDay", undefined);
+          console.log("[Chat] Requesting stats/getTokensPerDayBuiltIn for quota check");
+          const result = await ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined);
+          console.log("[Chat] stats/getTokensPerDayBuiltIn result:", result);
           if (result.status === "success" && Array.isArray(result.content)) {
             const today = new Date().toISOString().split('T')[0];
             const todayData = result.content.find((day: any) => day.day === today);
             const usedTokens = todayData
               ? todayData.generatedTokens + todayData.promptTokens
               : 0;
+            console.log("[Chat] Today's built-in model tokens:", usedTokens);
 
             if (usedTokens >= quota) {
               dispatch(setDialogMessage(
                 <div className="p-4 text-center">
                   <p className="text-lg font-semibold mb-2">今日配额不足</p>
                   <p className="text-sm text-gray-400">
-                    已使用 {usedTokens.toLocaleString()} / {quota.toLocaleString()} tokens
+                    内置模型已使用 {usedTokens.toLocaleString()} / {quota.toLocaleString()} tokens
                   </p>
                   <p className="text-sm text-gray-400 mt-1">
-                    请明天再继续使用
+                    请明天再继续使用，或使用个人模型
                   </p>
                 </div>
               ));
               dispatch(setShowDialog(true));
               return;
             }
+          } else {
+            console.error("[Chat] stats/getTokensPerDayBuiltIn returned unexpected result:", result);
           }
         } catch (e) {
-          console.error("配额检查失败:", e);
+          console.error("[Chat] 配额检查失败:", e);
+          console.warn("[Chat] 配额检查失败，跳过配额验证继续发送");
         }
       }
 
@@ -530,7 +548,7 @@ export function Chat() {
 
       <StepsDiv
         ref={stepsDivRef}
-        className={`overflow-y-scroll pt-[8px] ${showScrollbar ? "thin-scrollbar" : "no-scrollbar"} ${history.length > 0 ? "flex-1" : ""}`}
+        className={`pt-[8px] ${history.length > 0 ? `overflow-y-scroll ${showScrollbar ? "thin-scrollbar" : "no-scrollbar"}` : "overflow-hidden"}`}
       >
         {highlights}
         {history

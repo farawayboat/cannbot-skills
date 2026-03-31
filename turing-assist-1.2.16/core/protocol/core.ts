@@ -290,11 +290,15 @@ export type ToCoreFromIdeOrWebviewProtocol = {
   "stats/getTokensPerDay": [
     undefined,
     { day: string; promptTokens: number; generatedTokens: number }[],
-  ];
+  ],
+  "stats/getTokensPerDayBuiltIn": [
+    undefined,
+    { day: string; promptTokens: number; generatedTokens: number }[],
+  ],
   "stats/getTokensPerModel": [
     undefined,
-    { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number }[],
-  ];
+    { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[],
+  ],
   "stats/getTodayBuiltInTokens": [undefined, number];
   "stats/getTokensPerDayByModelType": [undefined, { day: string; builtInTokens: number; personalTokens: number; promptTokens: number; generatedTokens: number }[]];
   "stats/getTokensPerModelWithBuiltInFlag": [undefined, { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[]];

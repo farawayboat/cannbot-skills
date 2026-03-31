@@ -9,7 +9,6 @@ import { CopyIconButton } from "../components/gui/CopyIconButton";
 import { PageHeader } from "../components/PageHeader";
 import { IdeMessengerContext } from "../context/IdeMessenger";
 import { useNavigationListener } from "../hooks/useNavigationListener";
-import { useAppSelector } from "../redux/hooks";
 
 const Th = styled.th`
   padding: 0.5rem;
@@ -40,20 +39,17 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
   useNavigationListener();
   const navigate = useNavigate();
   const ideMessenger = useContext(IdeMessengerContext);
-  const config = useAppSelector((store) => store.config.config);
   const { t } = useTranslation();
 
   const [days, setDays] = useState<
     { day: string; builtInTokens: number; personalTokens: number; promptTokens: number; generatedTokens: number }[]
   >([]);
+  const [builtInDays, setBuiltInDays] = useState<
+    { day: string; promptTokens: number; generatedTokens: number }[]
+  >([]);
   const [models, setModels] = useState<
     { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[]
   >([]);
-
-  const getTodayData = () => {
-    const today = new Date().toISOString().split('T')[0];
-    return days.find((day) => day.day === today);
-  };
 
   // 从localStorage读取quota
   const getQuota = (): number => {
@@ -68,6 +64,11 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
       result.status === "success" && setDays(result.content);
     }).catch((err) => {
       console.error("[GUI] getTokensPerDayByModelType error:", err);
+    });
+    console.log("[stats] Requesting stats/getTokensPerDayBuiltIn");
+    ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined).then((result) => {
+      console.log("[stats] getTokensPerDayBuiltIn result:", result);
+      result.status === "success" && setBuiltInDays(result.content);
     });
   }, []);
 
@@ -105,26 +106,19 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
             <div className="text-center">
               <div className="text-2xl font-bold text-green-600">
                 {(() => {
-                  const todayData = getTodayData();
-                  return todayData ? todayData.builtInTokens.toLocaleString() : '0';
+                  const today = new Date().toISOString().split('T')[0];
+                  const todayData = builtInDays.find((day) => day.day === today);
+                  return todayData ? (todayData.promptTokens + todayData.generatedTokens).toLocaleString() : '0';
                 })()}
               </div>
               <div className="text-sm text-gray-500">内置模型已使用</div>
             </div>
             <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">
-                {(() => {
-                  const todayData = getTodayData();
-                  return todayData ? todayData.personalTokens.toLocaleString() : '0';
-                })()}
-              </div>
-              <div className="text-sm text-gray-500">个人模型已使用</div>
-            </div>
-            <div className="text-center">
               <div className="text-2xl font-bold text-blue-600">
                 {(() => {
-                  const todayData = getTodayData();
-                  const usedTokens = todayData ? todayData.builtInTokens : 0;
+                  const today = new Date().toISOString().split('T')[0];
+                  const todayData = builtInDays.find((day) => day.day === today);
+                  const usedTokens = todayData ? todayData.promptTokens + todayData.generatedTokens : 0;
                   return (getQuota() - usedTokens).toLocaleString();
                 })()}
               </div>
@@ -141,13 +135,18 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
           <CopyIconButton
             text={generateTable(
               ([[t('stats.day'), '内置模型Token', '个人模型Token', t('stats.generatedTokens'), t('stats.promptTokens')]] as any).concat(
-                days.map((day) => [
-                  day.day,
-                  day.builtInTokens,
-                  day.personalTokens,
-                  day.generatedTokens,
-                  day.promptTokens,
-                ]),
+                days.map((day) => {
+                  const builtInDay = builtInDays.find(bd => bd.day === day.day);
+                  const builtInTokens = builtInDay ? builtInDay.promptTokens + builtInDay.generatedTokens : 0;
+                  const personalTokens = (day.promptTokens + day.generatedTokens) - builtInTokens;
+                  return [
+                    day.day,
+                    builtInTokens,
+                    personalTokens,
+                    day.generatedTokens,
+                    day.promptTokens,
+                  ];
+                }),
               ),
             )}
           />
@@ -163,15 +162,21 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
             </Tr>
           </thead>
           <tbody>
-            {days.map((day) => (
-              <Tr key={day.day} className="">
-                <Td>{day.day}</Td>
-                <Td>{day.builtInTokens.toLocaleString()}</Td>
-                <Td>{day.personalTokens.toLocaleString()}</Td>
-                <Td>{day.generatedTokens.toLocaleString()}</Td>
-                <Td>{day.promptTokens.toLocaleString()}</Td>
-              </Tr>
-            ))}
+            {days.map((day) => {
+              const builtInDay = builtInDays.find(bd => bd.day === day.day);
+              const builtInTokens = builtInDay ? builtInDay.promptTokens + builtInDay.generatedTokens : 0;
+              const personalTokens = (day.promptTokens + day.generatedTokens) - builtInTokens;
+              console.log(`[stats] Day ${day.day}: builtInTokens=${builtInTokens}, personalTokens=${personalTokens}, total=${day.promptTokens + day.generatedTokens}`);
+              return (
+                <Tr key={day.day} className="">
+                  <Td>{day.day}</Td>
+                  <Td>{builtInTokens.toLocaleString()}</Td>
+                  <Td>{personalTokens.toLocaleString()}</Td>
+                  <Td>{day.generatedTokens.toLocaleString()}</Td>
+                  <Td>{day.promptTokens.toLocaleString()}</Td>
+                </Tr>
+              );
+            })}
           </tbody>
         </table>
 

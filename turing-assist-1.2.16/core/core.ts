@@ -1,7 +1,6 @@
 import { fetchwithRequestOptions } from "@continuedev/fetch";
 import * as URI from "uri-js";
 import { v4 as uuidv4 } from "uuid";
-import { getBuiltInModels } from "./config/default";
 
 import * as fs from "fs";
 import * as path from "path";
@@ -940,37 +939,13 @@ export class Core {
       const rows = await DevDataSqliteDb.getTokensPerDay();
       return rows;
     });
-    on("stats/getTokensPerModel", async (msg) => {
-      const rows = await DevDataSqliteDb.getTokensPerModel();
+    on("stats/getTokensPerDayBuiltIn", async (msg) => {
+      const rows = await DevDataSqliteDb.getTokensPerDay(true);
       return rows;
     });
 
-    on("stats/getTokensPerDayByModelType", async (msg) => {
-      console.log("[CORE] >>> getTokensPerDayByModelType handler called");
-      console.log("[CORE] >>> getBuiltInModels function:", getBuiltInModels);
-      const builtInModels = getBuiltInModels();
-      console.log("[CORE] >>> builtInModels type:", typeof builtInModels);
-      console.log("[CORE] >>> builtInModels length:", builtInModels?.length);
-      console.log("[CORE] >>> builtInModels:", JSON.stringify(builtInModels));
-      try {
-        const rows = await DevDataSqliteDb.getTokensPerDayByModelType(builtInModels);
-        console.log("[CORE] >>> getTokensPerDayByModelType result:", rows?.length, "rows");
-        return rows;
-      } catch (e) {
-        console.error("[CORE] >>> getTokensPerDayByModelType ERROR:", e);
-        return [];
-      }
-    });
-
-    on("stats/getTodayBuiltInTokens", async (msg) => {
-      const builtInModels = getBuiltInModels();
-      const tokens = await DevDataSqliteDb.getTodayBuiltInTokens(builtInModels);
-      return tokens;
-    });
-
-    on("stats/getTokensPerModelWithBuiltInFlag", async (msg) => {
-      const builtInModels = getBuiltInModels();
-      const rows = await DevDataSqliteDb.getTokensPerModelWithBuiltInFlag(builtInModels);
+    on("stats/getTokensPerModel", async (msg) => {
+      const rows = await DevDataSqliteDb.getTokensPerModel();
       return rows;
     });
 

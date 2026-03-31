@@ -210,6 +210,9 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     ) {
       return `${baseUrl}oauth/callback`;
     }
+    if (env.uriScheme === "codearts") {
+      return `${baseUrl}oauth/callback-codearts`;
+    }
     const publisher = this.context.extension.packageJSON.publisher;
     const name = this.context.extension.packageJSON.name;
     return `${env.uriScheme}://${publisher}.${name}`;
@@ -528,7 +531,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
           client_id: hubEnv.WORKOS_CLIENT_ID,
           redirect_uri: this.redirectUri,
           state: stateId,
-          ide_type: this.ideType,
         };
 
         Object.keys(params).forEach((key) =>
@@ -591,7 +593,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       client_id: hubEnv.WORKOS_CLIENT_ID,
       redirect_uri: this.redirectUri,
       state: stateId,
-      ide_type: this.ideType,
     };
 
     Object.keys(params).forEach((key) =>
@@ -640,14 +641,213 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   private getOAuthWebviewHtml(oauthUrl: string): string {
-    // 验证URL的有效性但保持原始格式
-    let validatedUrl: string;
-    try {
-      new URL(oauthUrl); // 验证URL是否有效
-      validatedUrl = oauthUrl; // 直接使用原始URL，不做额外处理
-    } catch (error) {
-      console.error('Invalid URL for webview:', error);
-      validatedUrl = '';
+    const isWebIDE = this.ideType === "codearts";
+    
+    if (isWebIDE) {
+      return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GitCode 登录</title>
+  <style>
+    body { 
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+    .container {
+      text-align: center;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 40px;
+      border-radius: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+      max-width: 500px;
+    }
+    h1 { margin: 0 0 20px 0; font-size: 28px; }
+    p { margin: 0 0 30px 0; line-height: 1.6; opacity: 0.9; }
+    .btn {
+      background: white;
+      color: #667eea;
+      border: none;
+      padding: 14px 32px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-decoration: none;
+      display: inline-block;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+    .info {
+      margin-top: 30px;
+      padding: 15px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 8px;
+      font-size: 14px;
+      text-align: left;
+    }
+    .info h3 { margin: 0 0 10px 0; font-size: 16px; }
+    .info p { margin: 5px 0; font-size: 13px; }
+    .status {
+      margin-top: 20px;
+      padding: 10px;
+      background: rgba(0, 255, 0, 0.2);
+      border-radius: 6px;
+      display: none;
+    }
+    .status.success { display: block; background: rgba(0, 255, 0, 0.2); }
+    .status.error { display: block; background: rgba(255, 0, 0, 0.2); }
+    .status.waiting { display: block; background: rgba(255, 255, 0, 0.2); }
+    .spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 1s ease-in-out infinite;
+      margin-right: 10px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 GitCode 登录</h1>
+    <p>点击下方按钮在浏览器中完成 GitCode 授权，授权完成后将自动返回 WebIDE。</p>
+    <button id="authBtn" class="btn" onclick="openOAuthWindow()">打开浏览器授权</button>
+    
+    <div class="info">
+      <h3>📋 登录流程说明：</h3>
+      <p>1. 点击上方按钮打开浏览器</p>
+      <p>2. 在浏览器中完成 GitCode 账号授权</p>
+      <p>3. 授权成功后会自动跳转回 WebIDE</p>
+      <p>4. 等待登录完成即可</p>
+    </div>
+    
+    <div id="status" class="status"></div>
+  </div>
+  
+  <script>
+    const vscode = acquireVsCodeApi();
+    const oauthUrl = '${oauthUrl}';
+    let eventSource = null;
+    
+    function openOAuthWindow() {
+      console.log('[WebIDE] Opening OAuth URL:', oauthUrl);
+      
+      const statusDiv = document.getElementById('status');
+      const authBtn = document.getElementById('authBtn');
+      
+      authBtn.disabled = true;
+      statusDiv.innerHTML = '<span class="spinner"></span>正在打开浏览器，请在浏览器中完成授权...';
+      statusDiv.className = 'status waiting';
+      
+      window.open(oauthUrl, '_blank');
+      
+      statusDiv.innerHTML = '<span class="spinner"></span>浏览器已打开，正在等待授权完成...';
+      statusDiv.className = 'status waiting';
+      
+      startSSEConnection();
+    }
+    
+    function startSSEConnection() {
+      const state = new URLSearchParams(oauthUrl).get('state');
+      const sseUrl = '${this.redirectUri.replace('/oauth/callback', '/oauth/sse')}?state=' + state;
+      
+      console.log('[WebIDE] Starting SSE connection:', sseUrl);
+      
+      const statusDiv = document.getElementById('status');
+      
+      eventSource = new EventSource(sseUrl);
+      
+      eventSource.onopen = function(event) {
+        console.log('[WebIDE] SSE connection opened');
+        statusDiv.innerHTML = '<span class="spinner"></span>已连接到服务器，正在等待授权...';
+      };
+      
+      eventSource.onmessage = function(event) {
+        console.log('[WebIDE] SSE message:', event.data);
+      };
+      
+      eventSource.addEventListener('success', function(event) {
+        console.log('[WebIDE] SSE success event:', event.data);
+        
+        const data = JSON.parse(event.data);
+        
+        if (data.code) {
+          statusDiv.textContent = '授权成功！正在登录...';
+          statusDiv.className = 'status success';
+          
+          eventSource.close();
+          
+          window.parent.postMessage({ type: "oauth-callback", code: data.code, state: data.state }, "*");
+        }
+      });
+      
+      eventSource.addEventListener('error', function(event) {
+        console.error('[WebIDE] SSE error event:', event.data);
+        
+        const data = JSON.parse(event.data);
+        statusDiv.textContent = '授权失败：' + data.message;
+        statusDiv.className = 'status error';
+        
+        eventSource.close();
+        
+        window.parent.postMessage({ type: "oauth-callback", error: data.message }, "*");
+      });
+      
+      eventSource.addEventListener('timeout', function(event) {
+        console.error('[WebIDE] SSE timeout event');
+        
+        statusDiv.textContent = '授权超时，请重试';
+        statusDiv.className = 'status error';
+        
+        eventSource.close();
+        
+        window.parent.postMessage({ type: "oauth-callback", error: "Authorization timeout" }, "*");
+      });
+      
+      eventSource.addEventListener('heartbeat', function(event) {
+        console.log('[WebIDE] SSE heartbeat');
+      });
+      
+      eventSource.onerror = function(error) {
+        console.error('[WebIDE] SSE connection error:', error);
+        
+        statusDiv.textContent = '连接服务器失败，请重试';
+        statusDiv.className = 'status error';
+        
+        eventSource.close();
+        
+        setTimeout(function() {
+          if (eventSource === null || eventSource.readyState === EventSource.CLOSED) {
+            startSSEConnection();
+          }
+        }, 5000);
+      };
+    }
+    
+    console.log('[WebIDE] OAuth URL:', oauthUrl);
+    console.log('[WebIDE] Waiting for user to click button...');
+  </script>
+</body>
+</html>`;
     }
     
     return `<!DOCTYPE html>
@@ -662,7 +862,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   </style>
 </head>
 <body>
-  <iframe src="${validatedUrl}" id="oauth-frame"></iframe>
+  <iframe src="${oauthUrl}" id="oauth-frame"></iframe>
   <script>
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");

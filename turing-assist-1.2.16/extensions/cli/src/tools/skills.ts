@@ -54,9 +54,12 @@ ${skills.map((skill) => `\nname: ${skill.name}\ndescription: ${skill.description
 
       logger.debug("skill args", { args, context });
 
-      const skill = skills.find((s) => s.name === skill_name);
+      // Re-load skills each time to ensure we pick up any newly added skills
+      const { skills: currentSkills } = await loadMarkdownSkills();
+
+      const skill = currentSkills.find((s) => s.name === skill_name);
       if (!skill) {
-        const availableSkills = skills.map((s) => s.name).join(", ");
+        const availableSkills = currentSkills.map((s) => s.name).join(", ");
         throw new ContinueError(
           ContinueErrorReason.SkillNotFound,
           `Skill "${skill_name}" not found. Available skills: ${availableSkills || "none"}`,

@@ -103,11 +103,21 @@ export function useSkillList(): UseSkillListResult {
             // - Skill deleted (after _deleteSkill -> _loadSkills)
             // - Skill toggled (after _toggleSkill -> _loadSkills)
             // - Skill uploaded (after _uploadSkill -> _loadSkills)
+            // Clear CLI cache when local skills are updated to ensure new skills appear immediately
             if (message?.type === "skillsData") {
                 console.log(
                     "[useSkillList] Received skillsData (local skills):",
                     message.skills?.length || 0,
                 );
+                // Clear CLI cache when local skills are updated
+                if (cliSkillsCache !== null) {
+                    console.log("[useSkillList] Clearing CLI cache due to local skills update");
+                    cliSkillsCache = null;
+                    setCliSkills([]);
+                    // Auto-refetch CLI skills after clearing cache
+                    isFetchingCliSkills = false;
+                    fetchCliSkills(true);
+                }
                 console.log("[useSkillList] skillsData content:", message.skills);
 
                 if (message.skills && Array.isArray(message.skills)) {

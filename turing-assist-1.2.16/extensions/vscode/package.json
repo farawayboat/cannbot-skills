@@ -1070,7 +1070,7 @@
         {
           "type": "webview",
           "id": "claude-code-gui.chatView",
-          "name": "Claude Code",
+          "name": "CANNBot",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible",
           "when": "cann-assist.activeGUI == 'claude-code'"
