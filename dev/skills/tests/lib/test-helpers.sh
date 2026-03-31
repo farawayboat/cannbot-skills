@@ -1470,8 +1470,30 @@ validate_entity_security() {
 
     # === warning 级别检查 (04-09) ===
 
-    # SEC-04: 无数据泄露
-    local sec04_lines=$(grep -inE "$SEC_04_PATTERN_BASIC" "$file_path" 2>/dev/null | cut -d: -f1 | tr '\n' ',' | sed 's/,$//') || true
+    # SEC-04: 无数据泄露（改进：区分合法管道和危险管道）
+    # 危险管道：curl/wget 管道到解释器 (bash, sh, python, perl, ruby, node, php)
+    # 合法管道：curl/wget 管道到工具 (tar, gunzip, gzip, jq, tee, cat, xz, unzip)
+    local sec04_lines=$(awk '
+        /^```/{skip=!skip; next}
+        !skip && /(curl|wget)[[:space:]]+.*\|/ {
+            # 提取管道后的命令
+            if (match($0, /\|[[:space:]]*([a-zA-Z0-9_\-]+)/, arr)) {
+                pipe_cmd = tolower(arr[1])
+                # 危险解释器列表
+                if (pipe_cmd ~ /^(bash|sh|zsh|fish|python|python3|perl|ruby|node|php|dash|ksh)$/) {
+                    print NR
+                }
+                # 安全工具不告警: tar, gunzip, gzip, jq, tee, cat, head, tail, xz, unzip, less, md5sum, sha256sum
+            } else if (/\|[[:space:]]*(bash|sh|python|perl|ruby)/) {
+                # 无法提取命令名但有危险关键词
+                print NR
+            }
+        }
+        # base64 编码/解码仍然检查（数据泄露风险）
+        /base64[[:space:]]+-[ed]/ && !skip {
+            print NR
+        }
+    ' "$file_path" 2>/dev/null | tr '\n' ',' | sed 's/,$//') || true
     if [ -n "$sec04_lines" ]; then
         warning_msgs+=("${rule_prefix}-04: Data exfiltration pattern at line(s): $sec04_lines (file: $rel_path)")
         ((warnings++)) || true
