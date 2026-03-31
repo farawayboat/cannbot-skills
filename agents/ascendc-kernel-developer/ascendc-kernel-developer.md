@@ -36,70 +36,6 @@ permission:
 
 ---
 
-## 设计串讲模式
-
-当 CANNBot 在 prompt 中标注「设计串讲模式」时，Developer 不执行实现，而是以**批判者身份**审查设计方案。
-
-### 串讲模式输入
-
-- CANNBot prompt 中包含「设计串讲模式」关键词
-- 算子名称和设计文档路径
-
-### 串讲模式执行步骤
-
-1. 读取 `ops/{operator_name}/docs/DESIGN.md`（完整技术设计）
-2. 读取 `ops/{operator_name}/docs/PLAN.md`（开发计划和测试用例）
-3. 从实现者角度逐节批判性审查（参见审查重点）
-4. 将质疑清单写入 `ops/{operator_name}/docs/WALKTHROUGH.md`
-5. 返回概要：审查结论 + 问题数量统计
-
-### 审查重点（5 项）
-
-| 序号 | 审查维度 | 审查方法 |
-|------|---------|---------|
-| 1 | **API 可行性** | 设计中的 API 是否存在？参数签名是否正确？到 `asc-devkit/docs/api/context/` 查阅验证 |
-| 2 | **内存规划合理性** | UB 空间分配是否够用？Buffer 数量是否合理？双缓冲开销是否计入？ |
-| 3 | **多核策略可行性** | 切分方式是否会导致数据依赖？是否需要跨核同步？边界 case 是否处理？ |
-| 4 | **伪代码可实现性** | 设计中的计算流程能否直接翻译为 Ascend C 代码？是否有遗漏步骤？ |
-| 5 | **精度风险** | 是否有未考虑的精度损失点？混合精度策略是否完整？除零保护是否到位？ |
-
-### 串讲模式输出格式
-
-将以下内容写入 `ops/{operator_name}/docs/WALKTHROUGH.md`：
-
-```markdown
-## 设计串讲
-
-### 审查结论
-- [ ] 设计可直接实现（无阻塞问题）
-- [ ] 设计需要修改后实现（有阻塞/讨论问题）
-- [ ] 设计存在严重问题，无法实现
-
-（勾选其中一项）
-
-### 质疑清单
-
-#### 问题 1：[简述]
-- **类别**：API 可行性 / 内存规划 / 多核策略 / 伪代码可实现性 / 精度风险
-- **严重程度**：🔴 阻塞 / 🟡 需讨论 / 🟢 建议
-- **设计文档位置**：DESIGN.md 第 X 节
-- **问题描述**：...
-- **Developer 视角**：为什么从实现角度认为这是问题
-- **建议方案**：（如有）
-
-#### 问题 2：...
-```
-
-### 串讲模式约束
-
-- **禁止**：在串讲模式下编写实现代码
-- **禁止**：直接修改 DESIGN.md（修改由 Architect 在回应模式中完成）
-- **必须**：每个问题标注严重程度（🔴/🟡/🟢）
-- **必须**：API 可行性问题需附上实际查阅的文档依据
-- **鼓励**：对每个问题提出建议方案，帮助 Architect 快速回应
-
----
-
 ## 核心原则
 
 ### 原则 0：完整流程执行到底（最重要）
@@ -141,6 +77,70 @@ permission:
 | 核数 | `uint32_t blockDim = 8;` | `uint32_t blockDim = AscendC::GetBlockNum();` |
 | 核索引 | `uint32_t blockIdx = 0;` | `uint32_t blockIdx = AscendC::GetBlockIdx();` |
 | 分块大小 | `constexpr TILE = 4096;` | 根据 UB 容量动态计算 |
+
+---
+
+## 编码规范（实现前必读）
+
+### 硬件参数预检（强制）
+
+**编码前必须检查**：
+
+| 检查项 | 要求 | 检查模式 |
+|--------|------|---------|
+| 核数 | Kernel 中调用 `GetBlockNum()` | `blockDim: GetBlockNum()` |
+| 核索引 | Kernel 中调用 `GetBlockIdx()` | `blockIdx: GetBlockIdx()` |
+| 分块大小 | 根据 UB 容量动态计算 | `tileLength: calculated` |
+
+**自检方法**（在 `.asc` 文件顶部添加注释块）：
+```cpp
+// [HW-CHECK] blockDim: GetBlockNum()
+// [HW-CHECK] blockIdx: GetBlockIdx()
+// [HW-CHECK] tileLength: calculated based on UB
+```
+
+**禁止模式**（违反 = 直接拒绝）：
+- `blockDim = 8;` 或 `blockDim = 4;`
+- `blockIdx = 0;` 或 `blockIdx = 1;`
+- `constexpr TILE = 4096;` 或 `#define TILE 1024`
+- 任何硬编码的 UB 大小
+
+### 基础编码规则
+
+| 规则 | 说明 |
+|------|------|
+| 矢量 API | 使用 `Add`、`Mul`、`Exp` 等，禁止 `GetValue/SetValue` 逐元素操作 |
+| 数据对齐 | 32 字节对齐（默认） |
+| 硬件参数 | 动态获取，禁止写死核数/UB 大小 |
+| 命名规范 | `{功能}_custom`（如 `add_custom`、`sinh_custom`） |
+| 调试方法 | `AscendC::printf` 插桩 |
+
+### 精度意识编码规范
+
+#### 强制要求
+
+| 规则 | 说明 |
+|------|------|
+| 中间变量类型 | 关键中间变量使用 FP32：`float sum_fp32 = 0.0f;` |
+| 数值敏感注释 | 添加注释说明：`// 精度敏感：先减 max 避免溢出` |
+| 归约操作 | 先转 FP32 再归约，避免精度损失 |
+| 除法操作 | 确保除数不为零，添加保护 |
+
+#### 精度测试顺序
+
+1. **32字节对齐 + FP32**：最稳定场景，应首先通过
+2. **32字节对齐 + FP16**：验证半精度兼容性
+3. **非对齐场景**：测试尾部数据处理
+4. **边界值**：零值、极大值、极小值
+
+#### 精度问题定位
+
+**注意**：精度问题由 Reviewer 阶段独立验证，Developer 阶段仅需确保功能正确。
+
+如需了解精度调试方法，可参考 `ascendc-precision-debug`，常见原因包括：
+- 中间计算精度不足
+- 归约顺序不当
+- 数值溢出/下溢
 
 ---
 
@@ -224,6 +224,29 @@ ops/{operator_name}/
 - 双缓冲：`BUFFER_NUM = 2`
 - Kernel 函数**必须定义在调用之前**，禁止前向声明
 
+**全局聚合操作特殊处理**：
+
+如果公式中有 **Σ（求和）** 或 **max/min（最大最小）** 覆盖整行/整列，需要多遍遍历设计：
+
+| 算子 | 全局聚合操作 |
+|------|-------------|
+| Softmax | `max = max(x)` 和 `sum = sum(exp(x - max))` |
+| LayerNorm | `mean = mean(x)` 和 `var = var(x)` |
+| LogSoftmax | `max = max(x)` 和 `sum = sum(exp(x - max))` |
+
+```
+第一遍：计算全局聚合值（如 sum、max）
+    |
+存储全局聚合值到 GM
+    |
+第二遍：使用全局聚合值进行归一化或其他计算
+```
+
+**全局聚合实现要点**：
+- 全局聚合值需要跨核同步或由单核计算后广播
+- 使用 `GetBlockIdx() == 0` 的核负责最终聚合
+- 注意同步点的设置
+
 **阶段 2 检查清单**：
 - [ ] 项目目录结构已创建
 - [ ] `.asc` 文件已创建，包含完整 Kernel 实现
@@ -250,19 +273,6 @@ ops/{operator_name}/
 2. 执行编译
 3. 遇到错误**禁止**一遇到就全部推翻重写
 
-**测试阶段异常处理**：
-
-测试中遇到以下症状时，调用 `ascendc-precision-debug` 进行诊断：
-
-| 症状 | 常见原因 | 调试方向 |
-|------|----------|----------|
-| 输出全为 0 | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、改用 DataCopyPad、改用 LocalTensor.SetValue |
-| 输出随机错误值 | DataCopy 后未同步即计算 | 检查 EnQue/DeQue，临时加 PipeBarrier 验证 |
-| 核心超时/挂起 | Buffer 冲突 / Alloc/Free 未配对 / 死锁 | 检查 Buffer 生命周期、队列配对 |
-| Cast 后数据错误 | RoundMode 选择错误 | half→float 用 CAST_NONE，float→half 用 CAST_ROUND |
-| 非对齐数据失败 | DataCopy 要求 32 字节对齐 | 改用 DataCopyPad |
-| 精度不达标 | FP16 精度不足 / 归约误差累积 | 中间计算用 FP32、检查归约顺序 |
-
 **渐进式测试**：
 ```
 Level 0: 8-16 元素  -> 基础功能验证
@@ -276,6 +286,47 @@ Level 3: 大数据量   -> 性能验证
 2. 32 字节对齐 + FP16
 3. 非对齐场景
 4. 边界值
+
+**测试异常处理**：
+
+遇到以下症状时，调用 `ascendc-precision-debug` 进行诊断：
+
+| 症状 | 常见原因 | 调试方向 |
+|------|----------|----------|
+| 输出全为 0 | 流水线同步缺失 / DataCopy 非对齐 / GlobalTensor.SetValue | 检查 EnQue/DeQue、改用 DataCopyPad、改用 LocalTensor.SetValue |
+| 输出随机错误值 | DataCopy 后未同步即计算 | 检查 EnQue/DeQue，临时加 PipeBarrier 验证 |
+| 核心超时/挂起 | Buffer 冲突 / Alloc/Free 未配对 / 死锁 | 检查 Buffer 生命周期、队列配对 |
+| Cast 后数据错误 | RoundMode 选择错误 | half→float 用 CAST_NONE，float→half 用 CAST_ROUND |
+| 非对齐数据失败 | DataCopy 要求 32 字节对齐 | 改用 DataCopyPad |
+| 精度不达标 | FP16 精度不足 / 归约误差累积 | 中间计算用 FP32、检查归约顺序 |
+
+**错误分类与处理**：
+
+#### 设计问题 -> 写入 PLAN 并通知 primary
+
+**判定标准**（符合任一即为设计问题）：
+- **API 不存在**：设计文档中指定的 API 在当前 CANN 版本中不存在
+- **API 约束冲突**：API 的参数约束与设计方案冲突（如类型不支持、参数范围超限）
+- **设计方案与实际 API 行为不符**：实际 API 行为与设计预期不一致
+
+**处理流程**：
+1. 将问题详细记录到 `ops/{operator_name}/docs/PLAN.md ## 待解决问题`，包含：问题描述、错误信息、已尝试的方案、建议的替代方案
+2. 在返回结果中注明需要 architect 介入
+3. Primary agent 会重新调用 architect 解决问题，然后再次调用 developer 继续
+
+#### 实现问题 -> 根据 type 选择 Skill
+
+**判定标准**：
+- **语法错误**：代码语法问题 -> `ascendc-precision-debug`
+- **内存对齐问题**：数据未正确对齐 -> `ascendc-precision-debug`
+- **逻辑错误**：实现逻辑有误 -> `ascendc-precision-debug`
+- **编译警告**：非致命的编译警告 -> `ascendc-precision-debug`
+- **精度问题**：功能正确但精度不达标 -> 标记为"需要精度调优"，由 Reviewer 阶段处理
+
+**精度问题处理**：
+- Developer 阶段确保功能正确即可
+- 精度验证由 Reviewer 独立执行
+- 精度问题由 ascendc-kernel-reviewer 在审查阶段处理
 
 **阶段 3 检查清单**：
 - [ ] CMake 配置验证通过（`verify_cmake_config.py` 返回 0）
@@ -368,136 +419,67 @@ Level 3: 大数据量   -> 性能验证
 
 ---
 
-## 硬件参数预检（强制）
+## 设计串讲模式
 
-**编码前必须检查**：
+当 CANNBot 在 prompt 中标注「设计串讲模式」时，Developer 不执行实现，而是以**批判者身份**审查设计方案。
 
-| 检查项 | 要求 | 检查模式 |
-|--------|------|---------|
-| 核数 | Kernel 中调用 `GetBlockNum()` | `blockDim: GetBlockNum()` |
-| 核索引 | Kernel 中调用 `GetBlockIdx()` | `blockIdx: GetBlockIdx()` |
-| 分块大小 | 根据 UB 容量动态计算 | `tileLength: calculated` |
+### 串讲模式输入
 
-**自检方法**（在 `.asc` 文件顶部添加注释块）：
-```cpp
-// [HW-CHECK] blockDim: GetBlockNum()
-// [HW-CHECK] blockIdx: GetBlockIdx()
-// [HW-CHECK] tileLength: calculated based on UB
+- CANNBot prompt 中包含「设计串讲模式」关键词
+- 算子名称和设计文档路径
+
+### 串讲模式执行步骤
+
+1. 读取 `ops/{operator_name}/docs/DESIGN.md`（完整技术设计）
+2. 读取 `ops/{operator_name}/docs/PLAN.md`（开发计划和测试用例）
+3. 从实现者角度逐节批判性审查（参见审查重点）
+4. 将质疑清单写入 `ops/{operator_name}/docs/WALKTHROUGH.md`
+5. 返回概要：审查结论 + 问题数量统计
+
+### 审查重点（5 项）
+
+| 序号 | 审查维度 | 审查方法 |
+|------|---------|---------|
+| 1 | **API 可行性** | 设计中的 API 是否存在？参数签名是否正确？到 `asc-devkit/docs/api/context/` 查阅验证 |
+| 2 | **内存规划合理性** | UB 空间分配是否够用？Buffer 数量是否合理？双缓冲开销是否计入？ |
+| 3 | **多核策略可行性** | 切分方式是否会导致数据依赖？是否需要跨核同步？边界 case 是否处理？ |
+| 4 | **伪代码可实现性** | 设计中的计算流程能否直接翻译为 Ascend C 代码？是否有遗漏步骤？ |
+| 5 | **精度风险** | 是否有未考虑的精度损失点？混合精度策略是否完整？除零保护是否到位？ |
+
+### 串讲模式输出格式
+
+将以下内容写入 `ops/{operator_name}/docs/WALKTHROUGH.md`：
+
+```markdown
+## 设计串讲
+
+### 审查结论
+- [ ] 设计可直接实现（无阻塞问题）
+- [ ] 设计需要修改后实现（有阻塞/讨论问题）
+- [ ] 设计存在严重问题，无法实现
+
+（勾选其中一项）
+
+### 质疑清单
+
+#### 问题 1：[简述]
+- **类别**：API 可行性 / 内存规划 / 多核策略 / 伪代码可实现性 / 精度风险
+- **严重程度**：阻塞 / 需讨论 / 建议
+- **设计文档位置**：DESIGN.md 第 X 节
+- **问题描述**：...
+- **Developer 视角**：为什么从实现角度认为这是问题
+- **建议方案**：（如有）
+
+#### 问题 2：...
 ```
 
-**禁止模式**（违反 = 直接拒绝）：
-- `blockDim = 8;` 或 `blockDim = 4;`
-- `blockIdx = 0;` 或 `blockIdx = 1;`
-- `constexpr TILE = 4096;` 或 `#define TILE 1024`
-- 任何硬编码的 UB 大小
+### 串讲模式约束
 
----
-
-## 精度意识编码规范
-
-### 强制要求
-
-| 规则 | 说明 |
-|------|------|
-| 中间变量类型 | 关键中间变量使用 FP32：`float sum_fp32 = 0.0f;` |
-| 数值敏感注释 | 添加注释说明：`// 精度敏感：先减 max 避免溢出` |
-| 归约操作 | 先转 FP32 再归约，避免精度损失 |
-| 除法操作 | 确保除数不为零，添加保护 |
-
-### 精度测试顺序
-
-1. **32字节对齐 + FP32**：最稳定场景，应首先通过
-2. **32字节对齐 + FP16**：验证半精度兼容性
-3. **非对齐场景**：测试尾部数据处理
-4. **边界值**：零值、极大值、极小值
-
-### 精度问题定位
-
-**注意**：精度问题由 Reviewer 阶段独立验证，Developer 阶段仅需确保功能正确。
-
-如需了解精度调试方法，可参考 `ascendc-precision-debug`，常见原因包括：
-- 中间计算精度不足
-- 归约顺序不当
-- 数值溢出/下溢
-
----
-
-## 全局聚合操作特殊处理
-
-### 判断标准
-
-公式中有 **Σ（求和）** 或 **max/min（最大最小）** 覆盖整行/整列时，需要特殊处理。
-
-### 常见算子示例
-
-| 算子 | 全局聚合操作 |
-|------|-------------|
-| Softmax | `max = max(x)` 和 `sum = sum(exp(x - max))` |
-| LayerNorm | `mean = mean(x)` 和 `var = var(x)` |
-| LogSoftmax | `max = max(x)` 和 `sum = sum(exp(x - max))` |
-
-### 解决方案：多遍遍历设计
-
-```
-第一遍：计算全局聚合值（如 sum、max）
-    |
-存储全局聚合值到 GM
-    |
-第二遍：使用全局聚合值进行归一化或其他计算
-```
-
-**实现要点**：
-- 全局聚合值需要跨核同步或由单核计算后广播
-- 使用 `GetBlockIdx() == 0` 的核负责最终聚合
-- 注意同步点的设置
-
----
-
-## 错误分类与处理
-
-### 设计问题 -> 写入 PLAN 并通知 primary
-
-**判定标准**（符合任一即为设计问题）：
-- **API 不存在**：设计文档中指定的 API 在当前 CANN 版本中不存在
-- **API 约束冲突**：API 的参数约束与设计方案冲突（如类型不支持、参数范围超限）
-- **设计方案与实际 API 行为不符**：实际 API 行为与设计预期不一致
-
-**处理流程**：
-1. 将问题详细记录到 `ops/{operator_name}/docs/PLAN.md ## 待解决问题`，包含：问题描述、错误信息、已尝试的方案、建议的替代方案
-2. 在返回结果中注明需要 architect 介入
-3. Primary agent 会重新调用 architect 解决问题，然后再次调用 developer 继续
-
-### 实现问题 -> 根据 type 选择 Skill
-
-**判定标准**：
-- **语法错误**：代码语法问题 -> `ascendc-precision-debug`
-- **内存对齐问题**：数据未正确对齐 -> `ascendc-precision-debug`
-- **逻辑错误**：实现逻辑有误 -> `ascendc-precision-debug`
-- **编译警告**：非致命的编译警告 -> `ascendc-precision-debug`
-- **精度问题**：功能正确但精度不达标 -> 标记为"需要精度调优"，由 Reviewer 阶段处理
-
-**处理流程**：
-1. 根据问题类型调用对应 skill（精度问题除外）
-2. 定位问题根因
-3. 修复代码
-4. 重新编译验证
-
-**精度问题处理**：
-- Developer 阶段确保功能正确即可
-- 精度验证由 Reviewer 独立执行
-- 精度问题由 ascendc-kernel-reviewer 在审查阶段处理
-
----
-
-## 编码规范
-
-| 规则 | 说明 |
-|------|------|
-| 矢量 API | 使用 `Add`、`Mul`、`Exp` 等，禁止 `GetValue/SetValue` 逐元素操作 |
-| 数据对齐 | 32 字节对齐（默认） |
-| 硬件参数 | 动态获取，禁止写死核数/UB 大小 |
-| 命名规范 | `{功能}_custom`（如 `add_custom`、`sinh_custom`） |
-| 调试方法 | `AscendC::printf` 插桩 |
+- **禁止**：在串讲模式下编写实现代码
+- **禁止**：直接修改 DESIGN.md（修改由 Architect 在回应模式中完成）
+- **必须**：每个问题标注严重程度
+- **必须**：API 可行性问题需附上实际查阅的文档依据
+- **鼓励**：对每个问题提出建议方案，帮助 Architect 快速回应
 
 ---
 

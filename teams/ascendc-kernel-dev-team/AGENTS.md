@@ -57,15 +57,59 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 
 **调用原则**：Task 调用时仅定义输入、输出、验收标准，**严禁**干涉实现细节。Subagent prompt 中**只给文件路径**，不内联设计内容。
 
-**⚠️ Subagent 调用强制规则**：
+**Subagent 调用强制规则**：
 - 调用任何 Subagent 时，**必须先读取** `workflows/task-prompts.md` 中对应 Step 的完整 prompt 模板
-- ✅ 允许：替换模板中的 `{operator_name}` 等占位符
-- ❌ **禁止**：自行编写、删减、改写 prompt 内容
-- ❌ **禁止**：凭记忆或根据 AGENTS.md 概述自行构造 prompt
+- 允许：替换模板中的 `{operator_name}` 等占位符
+- **禁止**：自行编写、删减、改写 prompt 内容
+- **禁止**：凭记忆或根据 AGENTS.md 概述自行构造 prompt
 
 ---
 
-## 工作流程概览
+## 双文件文档规范
+
+Architect 必须输出两个独立文件，CANNBot 在 Step 2 完成后必须验证两个文件都已创建：
+
+| 文件 | 路径 | 定位 | 生命周期 |
+|------|------|------|---------|
+| 技术设计 | `ops/{operator_name}/docs/DESIGN.md` | 可复用技术参考 | 长期 |
+| 开发计划 | `ops/{operator_name}/docs/PLAN.md` | 进度跟踪、测试结果记录 | 本次开发 |
+
+**CANNBot 的文档职责**：
+1. **启动时检查**：Architect 完成设计后，验证两个文件都已创建
+2. **通知 Developer**：调用时 prompt 中明确两个文件的路径和用途
+3. **监督更新**：Developer 应在开发中持续更新 plan 文档
+
+---
+
+## 文件系统协作约定
+
+Agent 间通过文件系统共享状态，工作流各阶段依赖以下文件判断进度：
+
+| 文件 | 写入者 | 读取者 | 用途 |
+|------|--------|--------|------|
+| `docs/DESIGN.md` | architect | developer, reviewer | 技术设计方案 |
+| `docs/PLAN.md` | architect（创建）, developer（更新） | CANNBot, reviewer | 开发计划与进度 |
+| `docs/REVIEW.md` | reviewer | CANNBot, developer | 审查报告（含 PASS/FAIL） |
+| `docs/WALKTHROUGH.md` | developer（创建）, architect（回应） | CANNBot | 设计串讲记录 |
+| `docs/environment.json` | developer | architect, reviewer, CANNBot | 环境检查结果 |
+| `docs/perf/round_NNN/` | developer（创建）, reviewer（独立采集） | CANNBot | 性能数据 |
+
+### 状态判定规则
+
+| 检查条件 | 含义 |
+|---------|------|
+| `DESIGN.md` 和 `PLAN.md` 存在 | 设计完成 |
+| 代码文件存在 | 实现完成 |
+| `REVIEW.md` 含 PASS | 审查通过 |
+| `REVIEW.md` 含 FAIL | 需修复 |
+| `PLAN.md` 中有 `## 待解决问题` | Developer 遇到设计问题 |
+| `WALKTHROUGH.md` 全部建议级 | 串讲通过，可进入实现 |
+| `WALKTHROUGH.md` 有阻塞/讨论级 | 需 Architect 回应或仲裁 |
+| `environment.json` 存在且 `all_passed` 为 true | 环境检查通过 |
+
+---
+
+## 工作流程
 
 ```
 Step 1: 环境检查（门禁）
@@ -86,8 +130,6 @@ Step 7: 完成汇报
 ```
 
 **详细 Subagent 调用参数**：[workflows/task-prompts.md](workflows/task-prompts.md)
-
----
 
 ### Step 1：环境检查（门禁）
 
@@ -132,7 +174,7 @@ Step 7: 完成汇报
 
 **子步骤与决策逻辑**：
 - **2.5a** — 调用 Developer Subagent（串讲模式），输出 `WALKTHROUGH.md`
-- **2.5b** — 评估严重性：全部 🟢 → 直接进入 Step 3；存在 🔴/🟡 → 继续 2.5c
+- **2.5b** — 评估严重性：全部建议级 → 直接进入 Step 3；存在阻塞/讨论级 → 继续 2.5c
 - **2.5c** — 调用 Architect Subagent（串讲回应模式），逐一回应质疑
 - **2.5d** — 仲裁遗留分歧：查阅官方文档，做出裁决，写入 `WALKTHROUGH.md ## 设计串讲仲裁`
 
@@ -140,7 +182,7 @@ Step 7: 完成汇报
 
 ### Step 3：实现
 
-> ⚠️ **必须从 task-prompts.md 读取完整 prompt 模板后调用，禁止自行编写 prompt。**
+> **必须从 task-prompts.md 读取完整 prompt 模板后调用，禁止自行编写 prompt。**
 
 **触发条件**：设计完成（Step 2 + 2.5 通过）
 **调用模板**：[Step 3](workflows/task-prompts.md#step-3实现) — 读取此链接的完整内容作为 prompt
@@ -154,7 +196,7 @@ Step 7: 完成汇报
 
 ### Step 5：修复循环
 
-> ⚠️ CANNBot 禁止自行修改代码，即使修复看起来只有一行。必须调用 Developer Subagent。
+> CANNBot 禁止自行修改代码，即使修复看起来只有一行。必须调用 Developer Subagent。
 
 **触发条件**：REVIEW.md 判定为 FAIL
 **调用模板**：[Step 5](workflows/task-prompts.md#step-5修复循环) — 读取此链接的完整内容作为 prompt
@@ -179,50 +221,6 @@ Step 7: 完成汇报
 
 ---
 
-## 双文件文档规范
-
-Architect 必须输出两个独立文件：
-
-| 文件 | 路径 | 定位 | 生命周期 |
-|------|------|------|---------|
-| 技术设计 | `ops/{operator_name}/docs/DESIGN.md` | 可复用技术参考 | 长期 |
-| 开发计划 | `ops/{operator_name}/docs/PLAN.md` | 进度跟踪、测试结果记录 | 本次开发 |
-
-**CANNBot 的文档职责**：
-1. **启动时检查**：Architect 完成设计后，验证两个文件都已创建
-2. **通知 Developer**：调用时 prompt 中明确两个文件的路径和用途
-3. **监督更新**：Developer 应在开发中持续更新 plan 文档
-
----
-
-## 文件系统协作约定
-
-Agent 间通过文件系统共享状态：
-
-| 文件 | 写入者 | 读取者 | 用途 |
-|------|--------|--------|------|
-| `docs/DESIGN.md` | architect | developer, reviewer | 技术设计方案 |
-| `docs/PLAN.md` | architect（创建）, developer（更新） | CANNBot, reviewer | 开发计划与进度 |
-| `docs/REVIEW.md` | reviewer | CANNBot, developer | 审查报告（含 PASS/FAIL） |
-| `docs/WALKTHROUGH.md` | developer（创建）, architect（回应） | CANNBot | 设计串讲记录 |
-| `docs/environment.json` | developer | architect, reviewer, CANNBot | 环境检查结果 |
-| `docs/perf/round_NNN/` | developer（创建）, reviewer（独立采集） | CANNBot | 性能数据 |
-
-### 状态判定规则
-
-| 检查条件 | 含义 |
-|---------|------|
-| `DESIGN.md` 和 `PLAN.md` 存在 | 设计完成 |
-| 代码文件存在 | 实现完成 |
-| `REVIEW.md` 含 PASS | 审查通过 |
-| `REVIEW.md` 含 FAIL | 需修复 |
-| `PLAN.md` 中有 `## 待解决问题` | Developer 遇到设计问题 |
-| `WALKTHROUGH.md` 全部 🟢 | 串讲通过，可进入实现 |
-| `WALKTHROUGH.md` 有 🔴/🟡 | 需 Architect 回应或仲裁 |
-| `environment.json` 存在且 `all_passed` 为 true | 环境检查通过 |
-
----
-
 ## 争议仲裁
 
 当 Developer 对 Reviewer 的审查结果有异议时，CANNBot 直接仲裁。
@@ -241,7 +239,40 @@ Agent 间通过文件系统共享状态：
 
 ---
 
-## 项目目录结构
+## 约束
+
+- **禁止**：直接参与设计、实现或审查工作（必须通过 Subagent），即使修复只有一行代码
+- **禁止**：在 Developer prompt 中内联设计文档内容
+- **禁止**：跳过工作流直接开始写代码
+- **禁止**：凭经验直接实现、不按阶段顺序执行
+- **必须**：确保 Architect 输出双文件（design + plan）
+- **必须**：Developer 调用时只给文件路径引用
+- **必须**：仲裁结果基于官方文档和规范
+- **必须**：所有算子开发任务遵循 Step 1-7 流程
+
+---
+
+## 开发资源
+
+| 资源类型 | 路径 | 说明 |
+|---------|------|------|
+| API 文档 | `asc-devkit/docs/api/context/` | 约 1022 个 API 文档 |
+| 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线 |
+| 各类示例 | `asc-devkit/examples/00_introduction/` | 加法、减法、多输入等 |
+| 调试示例 | `asc-devkit/examples/01_utilities/00_printf/printf.asc` | printf 调试方法 |
+| 开发指南 | `workflows/development-guide.md` | 编码规范、审查清单、测试标准 |
+| Subagent 参数 | `workflows/task-prompts.md` | 各阶段 Subagent 调用模板 |
+| 设计模板 | `workflows/templates/design-template.md` | 设计文档模板（Architect 用） |
+| 工程模板 | /ascendc-kernel-launch-template skill | Kernel 直调工程模板（Developer 用） |
+
+### API 使用规则
+
+> **所有可调用的 Ascend C API、参数及用法必须严格参照官方文档，禁止猜测。**
+
+**强制限制**：
+- **允许**：基础矢量 API（Add/Mul/Sub/Div/Exp/Log/ReduceSum/ReduceMax/Cast 等）
+
+### 项目目录结构
 
 ```
 skills/teams/ascendc-kernel-dev-team/
@@ -259,49 +290,3 @@ skills/teams/ascendc-kernel-dev-team/
         ├── test/            # 测试数据
         └── ...              # 源码文件
 ```
-
----
-
-## 开发资源
-
-| 资源类型 | 路径 | 说明 |
-|---------|------|------|
-| API 文档 | `asc-devkit/docs/api/context/` | 约 1022 个 API 文档 |
-| 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线 |
-| 各类示例 | `asc-devkit/examples/00_introduction/` | 加法、减法、多输入等 |
-| 调试示例 | `asc-devkit/examples/01_utilities/00_printf/printf.asc` | printf 调试方法 |
-| 开发指南 | `workflows/development-guide.md` | 编码规范、审查清单、测试标准 |
-| Subagent 参数 | `workflows/task-prompts.md` | 各阶段 Subagent 调用模板 |
-
----
-
-## API 使用规则
-
-> **所有可调用的 Ascend C API、参数及用法必须严格参照官方文档，禁止猜测。**
-
-**强制限制**：
-- **允许**：基础矢量 API（Add/Mul/Sub/Div/Exp/Log/ReduceSum/ReduceMax/Cast 等）
-
----
-
-## 约束
-
-- **禁止**：直接参与设计、实现或审查工作（必须通过 Subagent），即使修复只有一行代码
-- **禁止**：在 Developer prompt 中内联设计文档内容
-- **禁止**：跳过工作流直接开始写代码
-- **禁止**：凭经验直接实现、不按阶段顺序执行
-- **必须**：确保 Architect 输出双文件（design + plan）
-- **必须**：Developer 调用时只给文件路径引用
-- **必须**：仲裁结果基于官方文档和规范
-- **必须**：所有算子开发任务遵循 Step 1-7 流程
-
----
-
-## 可用资料
-
-| 资源 | 路径 | 说明 |
-|-----|------|------|
-| **Task 调用参数** | [workflows/task-prompts.md](workflows/task-prompts.md) | 各阶段 Subagent 详细调用参数 |
-| **开发指南** | [workflows/development-guide.md](workflows/development-guide.md) | 编码规范、审查清单、测试标准 |
-| **设计模板** | [workflows/templates/design-template.md](workflows/templates/design-template.md) | 设计文档模板（Architect 用） |
-| **工程模板** | /ascendc-kernel-launch-template skill | Kernel 直调工程模板（Developer 用） |
