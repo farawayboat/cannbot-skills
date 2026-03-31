@@ -1,5 +1,5 @@
 ---
-name: ascendc-mc2
+name: ascendc-mc2-debug
 description: 昇腾NPU上MC2融合算子编译安装与测试技能。自动探测CANN环境，执行mc2算子编译（build.sh --pkg）、安装、环境配置、mc2_test测试（精度/性能），默认针对Ascend 950。触发：编译mc2算子、安装算子包、部署算子、运行算子测试。仅处理mc2目录，不涉及examples/experimental。
 ---
 
