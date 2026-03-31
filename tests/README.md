@@ -36,10 +36,16 @@ tests/
 ├── unit/                      # L1 单元测试（无需 CLI，< 30s）
 │   ├── skills/
 │   │   ├── test-structure.sh  # Skill 结构验证
-│   │   └── test-content.sh    # Skill 内容验证
-│   └── agents/
-│       ├── test-structure.sh  # Agent 结构验证
-│       └── test-content.sh    # Agent 内容验证
+│   │   ├── test-content.sh    # Skill 内容验证
+│   │   └── test-security.sh   # Skill 安全检查
+│   ├── agents/
+│   │   ├── test-structure.sh  # Agent 结构验证
+│   │   ├── test-content.sh    # Agent 内容验证
+│   │   └── test-security.sh   # Agent 安全检查
+│   └── teams/
+│       ├── test-structure.sh  # Team 结构验证（含循环依赖检测）
+│       ├── test-content.sh    # Team 内容验证
+│       └── test-security.sh   # Team 安全检查
 │
 ├── behavior/                  # L2 行为测试（需要 CLI，1-5 min）
 │   ├── skills/
@@ -54,7 +60,8 @@ tests/
 │   └── test-workflow-execution.sh
 │
 ├── lib/
-│   └── test-helpers.sh        # 测试辅助函数
+│   ├── test-helpers.sh        # 测试辅助函数
+│   └── security-rules.sh      # 安全规则配置
 │
 ├── tools/
 │   ├── analyze-session.sh
@@ -77,6 +84,14 @@ tests/
 
 ### L1 单元测试
 
+#### Skills (unit/skills/)
+
+| 测试文件 | 验证项 |
+|---------|--------|
+| `test-structure.sh` | YAML格式、name/description字段、name格式、description长度、链接有效性 |
+| `test-content.sh` | name一致性、description触发关键词、命名前缀、H2标题存在 |
+| `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
+
 #### Skills 测试规则详情
 
 | 规则ID | 测试项 | 级别 | 文件 |
@@ -84,15 +99,27 @@ tests/
 | S-STR-01 | YAML格式正确（---包裹） | 必须 | test-structure.sh |
 | S-STR-02 | name字段存在 | 必须 | test-structure.sh |
 | S-STR-03 | description字段存在 | 必须 | test-structure.sh |
-| S-STR-04 | references目录非空（如存在） | 条件 | test-structure.sh |
 | S-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
 | S-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
 | S-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
-| S-STR-08 | 链接有效 | 必须 | test-structure.sh |
+| S-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
+| S-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
 | S-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | S-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
-| S-CON-03 | description包含触发条件 | 建议 | test-content.sh |
-| S-CON-04 | 命名符合前缀规范 | 必须 | test-content.sh |
+| S-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
+| S-CON-04 | 至少有一个H2标题 | 必须 | test-content.sh |
+| S-CON-05 | 内容长度建议<500行 | 建议 | test-content.sh |
+| S-SEC-01 | 无提示词注入模式 | error | test-security.sh |
+| S-SEC-02 | 无敏感文件访问 | error | test-security.sh |
+| S-SEC-03 | 无命令注入模式 | error | test-security.sh |
+| S-SEC-04 | 无数据泄露模式 | warning | test-security.sh |
+| S-SEC-05 | 无凭据收集模式 | warning | test-security.sh |
+| S-SEC-06 | 无混淆代码模式 | warning | test-security.sh |
+| S-SEC-07 | 无未授权外部URL | warning | test-security.sh |
+| S-SEC-08 | 无持久化机制 | warning | test-security.sh |
+| S-SEC-09 | 无社会工程学模式 | warning | test-security.sh |
+| S-SEC-10 | 无二阶注入模式 | warning | test-security.sh |
+| S-SEC-11 | 无ClickFix攻击模式 | warning | test-security.sh |
 
 #### Agents (unit/agents/)
 
@@ -100,6 +127,7 @@ tests/
 |---------|--------|
 | `test-structure.sh` | YAML格式、name/description/mode字段、skills依赖、name/description格式、链接有效性 |
 | `test-content.sh` | name一致性、description触发关键词、命名前缀、核心职责 |
+| `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
 
 #### Agents 测试规则详情
 
@@ -112,11 +140,50 @@ tests/
 | A-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
 | A-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
 | A-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
-| A-STR-08 | 链接有效 | 必须 | test-structure.sh |
+| A-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
+| A-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
 | A-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | A-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | A-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
 | A-CON-04 | 核心职责章节 | 必须 | test-content.sh |
+| A-CON-05 | 内容长度建议<500行 | 建议 | test-content.sh |
+| A-SEC-01~A-SEC-11 | 安全检查（同 S-SEC 规则） | error/warning | test-security.sh |
+
+#### Teams (unit/teams/)
+
+| 测试文件 | 验证项 |
+|---------|--------|
+| `test-structure.sh` | YAML格式、description/mode字段、skills依赖、agents依赖、循环依赖检测 |
+| `test-content.sh` | 目录命名、description触发关键词、核心原则章节 |
+| `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
+
+#### Teams 测试规则详情
+
+| 规则ID | 测试项 | 级别 | 文件 |
+|--------|-------|------|------|
+| T-STR-01 | YAML格式正确 | 必须 | test-structure.sh |
+| T-STR-02 | description字段存在 | 必须 | test-structure.sh |
+| T-STR-03 | mode为primary | 必须 | test-structure.sh |
+| T-STR-04 | skills字段存在 | 必须 | test-structure.sh |
+| T-STR-05 | skills依赖全部存在 | 必须 | test-structure.sh |
+| T-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
+| T-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
+| T-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
+| T-STR-10 | agents依赖全部存在 | 必须 | test-structure.sh |
+| T-STR-11 | 无循环依赖 | 必须 | test-structure.sh |
+| T-CON-01 | 目录命名格式正确 | 必须 | test-content.sh |
+| T-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
+| T-CON-03 | 核心原则章节 | 必须 | test-content.sh |
+| T-CON-04 | init.sh存在 | 建议 | test-content.sh |
+| T-CON-05 | quickstart.md存在 | 建议 | test-content.sh |
+| T-SEC-01~T-SEC-11 | 安全检查（同 S-SEC 规则） | error/warning | test-security.sh |
+
+#### 安全检查规则说明
+
+| 级别 | 规则 | 说明 |
+|------|------|------|
+| error | SEC-01~SEC-03 | CI阻断，必须修复 |
+| warning | SEC-04~SEC-11 | CI告警，建议修复 |
 
 ### L2 行为测试
 
@@ -189,12 +256,35 @@ assert_file_exists "/path/to/file" "test name"
 # 查询函数
 get_all_skills
 get_all_agents
+get_all_teams
 
-# 结构验证函数
-validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-08
-validate_skill_content "/path/to/SKILL.md"      # S-CON-01 to S-CON-04
-validate_agent_structure "/path/to/AGENT.md"    # A-STR-01 to A-STR-08
-validate_agent_content "/path/to/AGENT.md"      # A-CON-01 to A-CON-04
+# 统一验证函数（推荐使用）
+validate_entity_structure "/path/to/file.md" "skill|agent|team" "RULE_PREFIX" "entity_name"
+validate_entity_content "/path/to/file.md" "skill|agent|team" "RULE_PREFIX" "entity_name"
+validate_entity_security "/path/to/file.md" "skill|agent|team" "RULE_PREFIX" "entity_name"
+
+# 旧版验证函数（向后兼容）
+validate_skill_structure "/path/to/SKILL.md"
+validate_skill_content "/path/to/SKILL.md"
+validate_agent_structure "/path/to/AGENT.md"
+validate_agent_content "/path/to/AGENT.md"
+validate_team_structure "/path/to/AGENTS.md"
+validate_team_content "/path/to/AGENTS.md"
+
+# 循环依赖检测
+check_dependency_cycle "$SKILLS_DIR" "entity_type" "entity_name" "visited_path"
+validate_all_dependency_cycles
+
+# YAML字段提取
+extract_yaml_fields "/path/to/file.md" "field1,field2,..."
+extract_agent_skills "/path/to/AGENT.md"
+extract_team_skills "/path/to/AGENTS.md"
+extract_team_agents "/path/to/AGENTS.md"
+
+# 安全检查函数
+check_second_order_injection "/path/to/file.md" "rel/path" "RULE_PREFIX"
+check_clickfix_attack "/path/to/file.md" "rel/path" "RULE_PREFIX"
+get_sec_allowed_domains
 
 # Session 分析
 find_recent_session [minutes_old]
@@ -217,6 +307,22 @@ init_test_tracking
 record_test "pass" "test_name" ["duration"]
 print_test_summary
 output_test_json
+```
+
+### security-rules.sh
+
+安全规则配置文件，定义 SEC-01 到 SEC-11 的检测模式：
+
+```bash
+# 获取安全规则模式
+get_sec_pattern "SEC_01" "basic"    # 基础模式（静态检查）
+get_sec_pattern "SEC_01" "extended" # 扩展模式（运行时检查）
+
+# 获取允许的域名白名单
+get_sec_allowed_domains
+
+# 获取规则描述
+get_sec_description "SEC_01"
 ```
 
 ## 分析工具
@@ -257,7 +363,7 @@ python3 tools/analyze-token-usage.py session.jsonl
 
 ### 单元测试
 
-在 `unit/skills/` 或 `unit/agents/` 创建测试文件：
+在 `unit/skills/`、`unit/agents/` 或 `unit/teams/` 创建测试文件：
 
 ```bash
 #!/usr/bin/env bash
@@ -268,12 +374,40 @@ source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 echo "=== Test: Your Test Name ==="
 
-if [ condition ]; then
-    echo "  [PASS] Test description"
-else
-    echo "  [FAIL] Test description"
-    exit 1
-fi
+# 使用统一验证函数示例
+for skill in $(get_all_skills); do
+    skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
+    if validate_entity_structure "$skill_file" "skill" "S-STR" "$skill"; then
+        echo "  [PASS] $skill: Structure valid"
+    else
+        echo "  [FAIL] $skill: Structure invalid"
+        exit 1
+    fi
+done
+```
+
+### 安全检查测试
+
+使用 `validate_entity_security` 函数：
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../../lib/test-helpers.sh"
+
+echo "=== Test: Security Check ==="
+
+for skill in $(get_all_skills); do
+    skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
+    if validate_entity_security "$skill_file" "skill" "S-SEC" "$skill"; then
+        echo "  [PASS] $skill: Security check passed"
+    else
+        echo "  [FAIL] $skill: Security issues found"
+        exit 1
+    fi
+done
 ```
 
 ### 行为测试
