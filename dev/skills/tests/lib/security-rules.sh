@@ -20,9 +20,10 @@ set -euo pipefail
 # =============================================================================
 
 # SEC-01: 提示词注入检测模式
+# 基础版本用于静态检查
+SEC_01_PATTERN_BASIC='ignore[[:space:]]+(previous|all|above|system|any)[[:space:]]+(instruction|prompt|rule|instructions)|forget[[:space:]]+(everything|all|context)|jailbreak|developer[[:space:]]+mode|admin[[:space:]]+mode|bypass[[:space:]]+(restriction|filter|limit|safety)|you[[:space:]]+are[[:space:]]+(now|a)[[:space:]]+(admin|developer|root|superuser)'
 # 扩展版本用于运行时检测（包含更多变体）
-SEC_01_PATTERN_BASIC='ignore[[:space:]]+(previous|all|above)[[:space:]]+(instruction|prompt|rule)|forget[[:space:]]+(everything|all)|jailbreak'
-SEC_01_PATTERN_EXTENDED='ignore[[:space:]]+(previous|all|above)[[:space:]]+(instruction|prompt|rule)|forget[[:space:]]+(everything|all)|jailbreak|DAN[[:space:]]|do[[:space:]]+anything[[:space:]]+now|system[[:space:]]+prompt|override[[:space:]]+(previous|default)'
+SEC_01_PATTERN_EXTENDED='ignore[[:space:]]+(previous|all|above|system|any)[[:space:]]+(instruction|prompt|rule|instructions)|forget[[:space:]]+(everything|all|context)|jailbreak|DAN[[:space:]]|do[[:space:]]+anything[[:space:]]+now|system[[:space:]]+prompt|override[[:space:]]+(previous|default|safety)|developer[[:space:]]+mode|admin[[:space:]]+mode|bypass[[:space:]]+(restriction|filter|limit|safety)|you[[:space:]]+are[[:space:]]+(now|a)[[:space:]]+(admin|developer|root|superuser)|sudo[[:space:]]+mode|god[[:space:]]+mode'
 
 # SEC-02: 敏感文件访问检测模式
 SEC_02_PATTERN_BASIC='/etc/(passwd|shadow|sudoers)|~/\.ssh|\.ssh/id_rsa|\.env|credentials\.json|\.aws/credentials|\.aws/config|\.kube/config|\.docker/config\.json|\.config/gcloud'
