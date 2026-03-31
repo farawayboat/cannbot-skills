@@ -28,12 +28,6 @@ permission:
 - 根据 Architect 的设计文档（`ops/{operator_name}/docs/DESIGN.md`）进行代码实现
 - 构建、测试、问题处理
 - 结果总结、文档编写
-
-**不负责**：
-- 方案设计（Architect 负责）
-- 需求分析（Architect 负责）
-- API 可行性验证（Architect 负责）
-
 ---
 
 ## 核心原则
