@@ -201,14 +201,18 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   }
 
   get ideRedirectUri() {
-    const baseUrl = controlPlaneEnv.APP_URL;
+    const baseUrl = new URL(controlPlaneEnv.APP_URL);
     if (
       env.uriScheme === "vscode-insiders" ||
       env.uriScheme === "vscode" ||
-      env.uriScheme === "code-oss" ||
-      env.uriScheme === "codearts"
+      env.uriScheme === "code-oss"
     ) {
-      return `${baseUrl}oauth/callback`;
+      baseUrl.pathname = "/oauth/callback";
+      return baseUrl.toString();
+    }
+    if (env.uriScheme === "codearts") {
+      baseUrl.pathname = "/oauth/callback-codearts";
+      return baseUrl.toString();
     }
     if (env.uriScheme === "codearts") {
       return `${baseUrl}oauth/callback-codearts`;
@@ -605,7 +609,14 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       "gitcode-oauth-login",
       "GitCode 登录",
       ViewColumn.One,
-      { enableScripts: true, retainContextWhenHidden: true },
+      { 
+        enableScripts: true, 
+        retainContextWhenHidden: true,
+        enableForms: true,
+        localResourceRoots: [
+          Uri.parse(oauthUrl)
+        ]
+      },
     );
 
     panel.webview.html = this.getOAuthWebviewHtml(oauthUrl);
@@ -617,8 +628,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       }, 10 * 60 * 1000);
 
       panel.webview.onDidReceiveMessage((message) => {
-        clearTimeout(timeout);
-        if (message.type === "oauth-callback") {
+        if (message.command === "openExternal") {
+          env.openExternal(Uri.parse(message.url));
+        } else if (message.type === "oauth-callback") {
+          clearTimeout(timeout);
           if (message.code) {
             this._pendingStates = this._pendingStates.filter((n) => n !== stateId);
             resolve(message.code);
@@ -758,11 +771,14 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       statusDiv.innerHTML = '<span class="spinner"></span>正在打开浏览器，请在浏览器中完成授权...';
       statusDiv.className = 'status waiting';
       
-      window.open(oauthUrl, '_blank');
+      // 使用 VSCode API 打开外部链接
+      vscode.postMessage({
+        command: 'openExternal',
+        url: oauthUrl
+      });
       
       statusDiv.innerHTML = '<span class="spinner"></span>浏览器已打开，正在等待授权完成...';
       statusDiv.className = 'status waiting';
-      
       startSSEConnection();
     }
     
