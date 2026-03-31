@@ -86,21 +86,72 @@ install_skills() {
   shopt -u nullglob
 }
 
+update_opencode_json() {
+  # dest_dir is the directory that should contain opencode.json
+  local dest_dir="$1"
+  mkdir -p "$dest_dir"
+  local file="$dest_dir/opencode.json"
+  local plugin_entry='superpowers@git+https://github.com/obra/superpowers.git'
+
+  if [ ! -f "$file" ]; then
+    cat > "$file" <<EOF
+{
+  "plugin": ["$plugin_entry"]
+}
+EOF
+    echo "Created $file with plugin entry"
+    return
+  fi
+
+  # Merge plugin entry if missing using Python for safe JSON handling
+  python3 - "$file" "$plugin_entry" <<'PY' || true
+import json,sys
+path=sys.argv[1]
+entry=sys.argv[2]
+try:
+    with open(path,'r',encoding='utf-8') as fh:
+        data=json.load(fh)
+except Exception:
+    data={}
+pl=data.get('plugin')
+if pl is None:
+    data['plugin']=[entry]
+else:
+    if entry not in pl:
+        pl.append(entry)
+        data['plugin']=pl
+    else:
+        # already present
+        pass
+with open(path,'w',encoding='utf-8') as fh:
+    json.dump(data,fh,indent=2,ensure_ascii=False)
+PY
+  echo "Updated $file (ensured plugin entry present)"
+}
+
 
 if [ "$SCOPE" = "project" ]; then
   PROJECT_AGENT_DIR="$TARGET_DIR/.opencode/agent"
   PROJECT_SKILLS_DIR="$TARGET_DIR/.opencode/skills"
+  PROJECT_CONFIG_DIR="$TARGET_DIR/.opencode"
   install_team "$PROJECT_AGENT_DIR"
   install_skills "$PROJECT_SKILLS_DIR"
+  # ensure opencode.json contains superpowers plugin
+  update_opencode_json "$PROJECT_CONFIG_DIR"
   echo "Installed to project target: $TARGET_DIR"
   echo "Project agent dir: $PROJECT_AGENT_DIR"
   echo "Project skills dir: $PROJECT_SKILLS_DIR"
+  echo "Project opencode.json: $PROJECT_CONFIG_DIR/opencode.json"
 elif [ "$SCOPE" = "user" ]; then
   install_team "$GLOBAL_AGENT_DIR"
   install_skills "$GLOBAL_SKILLS_DIR"
+  # user config dir
+  GLOBAL_CONFIG_DIR="$HOME/.config/opencode"
+  update_opencode_json "$GLOBAL_CONFIG_DIR"
   echo "Installed to user/global paths:"
   echo "Global agent dir: $GLOBAL_AGENT_DIR"
   echo "Global skills dir: $GLOBAL_SKILLS_DIR"
+  echo "Global opencode.json: $GLOBAL_CONFIG_DIR/opencode.json"
 fi
 
 echo "Installation complete."
