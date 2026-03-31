@@ -140,13 +140,53 @@ Step 7: 完成汇报
 
 **收敛控制**：严格 1 轮串讲，不做多轮往返。
 
-### Step 3：实现
+### Step 3：实现（渐进式，5 个原子子步骤）
 
-> ⚠️ **必须从 task-prompts.md 读取完整 prompt 模板后调用，禁止自行编写 prompt。**
+> ⚠️ **每个子步骤是独立的 Subagent 调用（全新上下文），验证通过后才进入下一步。**
+> ⚠️ **必须从 task-prompts.md 读取对应子步骤的完整 prompt 模板后调用，禁止自行编写 prompt。**
 
 **触发条件**：设计完成（Step 2 + 2.5 通过）
-**调用模板**：[Step 3](workflows/task-prompts.md#step-3实现) — 读取此链接的完整内容作为 prompt
-**完成判定**：Developer 返回实现概要，代码文件存在于 `ops/{operator_name}/`
+
+#### 子步骤调度逻辑
+
+**Step 3a: 工程骨架**
+- 调用模板：[Step 3a](workflows/task-prompts.md#step-3a工程骨架搭建)
+- CANNBot 验证（调用完成后）：
+  1. 文件存在：`ops/{operator_name}/{operator_name}.asc`、`ops/{operator_name}/CMakeLists.txt`
+  2. 读取 `plan.md`，确认 `## Step 3a 结果` 存在且包含"编译通过"
+- 失败处理：重新调用 Step 3a（最多重试 2 次）
+
+**Step 3b: Tiling + Host**
+- 前置条件：Step 3a 验证通过
+- 调用模板：[Step 3b](workflows/task-prompts.md#step-3btiling-结构体和-host-侧计算)
+- CANNBot 验证：读取 `plan.md`，确认 `## Step 3b 结果` 存在且包含"编译通过"
+- 失败处理：重新调用 Step 3b（最多重试 2 次）
+
+**Step 3c: Kernel 逻辑**
+- 前置条件：Step 3b 验证通过
+- 调用模板：[Step 3c](workflows/task-prompts.md#step-3ckernel-核心计算逻辑)
+- CANNBot 验证：读取 `plan.md`，确认 `## Step 3c 结果` 存在且包含 Level 0 测试通过
+- 失败处理：重新调用 Step 3c，提示读取 plan.md 中的失败信息（最多重试 2 次）
+
+**Step 3d: 全量测试**
+- 前置条件：Step 3c 验证通过
+- 调用模板：[Step 3d](workflows/task-prompts.md#step-3d全量测试level-1-3--精度验证)
+- CANNBot 验证：读取 `plan.md`，确认 `## Step 3d 结果` 存在且包含 Level 1~3 测试结果
+- 失败处理：重新调用 Step 3d（最多重试 2 次）；若仍有精度问题 → 标记为"待精度优化"，继续 Step 3e
+
+**Step 3e: 文档编写**
+- 前置条件：Step 3d 验证通过（或标记待精度优化）
+- 调用模板：[Step 3e](workflows/task-prompts.md#step-3e文档编写)
+- CANNBot 验证：`ops/{operator_name}/README.md` 存在且 `plan.md` 中存在 `## 实现总结`
+
+**Step 3 整体完成判定**：Step 3e 验证通过 → 继续 Step 4
+
+**重试上限**：每个子步骤最多重试 2 次（共 3 次机会）；3 次仍失败 → 暂停，上报用户当前卡点（包含 plan.md 中的错误信息）
+
+**⚠️ CANNBot 验证规则**：
+- 通过读取 `ops/{operator_name}/docs/plan.md` 的对应章节来判断子步骤是否成功
+- 禁止直接运行编译或测试命令（必须通过 Developer Subagent 执行）
+- plan.md 是子步骤间唯一的状态传递机制
 
 ### Step 4：审查
 
@@ -204,7 +244,7 @@ Agent 间通过文件系统共享状态：
 | 文件 | 写入者 | 读取者 | 用途 |
 |------|--------|--------|------|
 | `docs/DESIGN.md` | architect | developer, reviewer | 技术设计方案 |
-| `docs/PLAN.md` | architect（创建）, developer（更新） | CANNBot, reviewer | 开发计划与进度 |
+| `docs/PLAN.md` | architect（创建）, developer（每个 Step 3 子步骤更新） | CANNBot（子步骤间验证）, reviewer | 开发计划与进度，Step 3a~3e 子步骤状态传递 |
 | `docs/REVIEW.md` | reviewer | CANNBot, developer | 审查报告（含 PASS/FAIL） |
 | `docs/WALKTHROUGH.md` | developer（创建）, architect（回应） | CANNBot | 设计串讲记录 |
 | `docs/environment.json` | developer | architect, reviewer, CANNBot | 环境检查结果 |
@@ -215,7 +255,11 @@ Agent 间通过文件系统共享状态：
 | 检查条件 | 含义 |
 |---------|------|
 | `DESIGN.md` 和 `PLAN.md` 存在 | 设计完成 |
-| 代码文件存在 | 实现完成 |
+| `PLAN.md` 中有 `## Step 3a 结果` 含"编译通过" | Step 3a 骨架搭建完成 |
+| `PLAN.md` 中有 `## Step 3b 结果` 含"编译通过" | Step 3b Tiling 完成 |
+| `PLAN.md` 中有 `## Step 3c 结果` 含 Level 0 通过 | Step 3c Kernel 逻辑完成 |
+| `PLAN.md` 中有 `## Step 3d 结果` 含 Level 1~3 结果 | Step 3d 全量测试完成 |
+| `PLAN.md` 中有 `## 实现总结` | Step 3e 文档编写完成（实现整体完成） |
 | `REVIEW.md` 含 PASS | 审查通过 |
 | `REVIEW.md` 含 FAIL | 需修复 |
 | `PLAN.md` 中有 `## 待解决问题` | Developer 遇到设计问题 |
@@ -238,7 +282,7 @@ Agent 间通过文件系统共享状态：
 **裁决原则（优先级从高到低）**：
 1. 官方文档和示例
 2. 精度问题参考 `ascendc-precision-debug`
-3. 性能争议参考 `cann-profiling-onboard`（独立采集数据为准）
+3. 性能争议参考 `ascendc-op-profiling`（独立采集数据为准）
 4. 实际可行性
 
 ---

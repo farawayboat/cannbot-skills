@@ -1,6 +1,6 @@
 # 示例代码目录
 
-基于 `asc-devkit/examples/` 的完整示例代码索引，共 587 个代码文件。
+基于 `asc-devkit/examples/` 的完整示例代码索引，共 340+ 代码文件。
 
 ---
 
@@ -8,177 +8,109 @@
 
 ```
 examples/
-├── 00_introduction/      # 基础示例（入门必读）
-├── 01_utilities/         # 调试工具示例
-├── 02_features/          # 特性展示
-├── 03_libraries/         # API 类库使用
-└── 04_best_practices/    # 性能优化实践
+├── 01_simd_cpp_api/         # SIMD C++ API 示例（主力，内容最丰富）
+│   ├── 00_introduction/     # 基础入门示例
+│   ├── 01_utilities/        # 调试工具（printf/assert/dump/profiling）
+│   ├── 02_features/         # 编译/调用/框架/API 特性
+│   ├── 03_libraries/        # 高阶库（矩阵/激活/归一化/量化等）
+│   ├── 04_best_practices/   # 性能优化实践
+│   └── 05_compatibility_guide/  # 兼容性指南
+├── 02_simd_c_api/           # SIMD C API 示例
+│   ├── 00_introduction/     # C API 入门
+│   ├── 01_utilities/        # C API 调试工具
+│   └── 02_features/         # C API 特性
+└── 03_simt_api/             # SIMT API 示例
+    ├── 00_introduction/     # SIMT 入门
+    ├── 01_utilities/        # SIMT 调试工具
+    └── 02_features/         # SIMT 特性（资源管理等）
+```
+
+**编程模型选择**：大多数场景使用 `01_simd_cpp_api/`。C API（`02_simd_c_api/`）适合纯 C 风格开发，SIMT（`03_simt_api/`）适合线程级并行。
+
+---
+
+## 按场景快速定位
+
+| 我想要... | 推荐路径 | 搜索命令 |
+|-----------|---------|---------|
+| 快速入门 | `01_simd_cpp_api/00_introduction/00_quickstart/` | — |
+| 加法算子（入门） | `01_simd_cpp_api/00_introduction/01_add/` | — |
+| 矩阵乘法 | `01_simd_cpp_api/00_introduction/02_matrix/` | `grep -rl "Matmul\|MatMul" examples/ --include="*.asc"` |
+| 调试打印 | `01_simd_cpp_api/01_utilities/00_printf/` | `grep -rl "printf" examples/ --include="*.asc"` |
+| 断言调试 | `01_simd_cpp_api/01_utilities/01_assert/` | — |
+| Tensor 转储 | `01_simd_cpp_api/01_utilities/02_dump/` | `grep -rl "DumpTensor" examples/ --include="*.asc"` |
+| CPU 调试 | `01_simd_cpp_api/01_utilities/03_cpudebug/` | — |
+| 性能 Profiling | `01_simd_cpp_api/01_utilities/04_profiling/` | — |
+| 矢量计算优化 | `01_simd_cpp_api/04_best_practices/00_vector_compute_practices/` | — |
+| 寄存器矢量计算 | `01_simd_cpp_api/04_best_practices/02_reg_vector_compute_practices/` | — |
+| 融合计算优化 | `01_simd_cpp_api/04_best_practices/03_fusion_compute_practices/` | — |
+| 内存访问优化 | `01_simd_cpp_api/04_best_practices/04_memory_access_practices/` | — |
+| 激活函数（ReLU/Sigmoid） | `01_simd_cpp_api/03_libraries/01_activation/` | `grep -rl "Relu\|Sigmoid" examples/ --include="*.asc"` |
+| 归一化（LayerNorm 等） | `01_simd_cpp_api/03_libraries/02_normalization/` | `grep -rl "Norm" examples/ --include="*.asc"` |
+| 归约（ReduceSum 等） | `01_simd_cpp_api/03_libraries/04_reduce/` | `grep -rl "Reduce" examples/ --include="*.asc"` |
+| 排序 | `01_simd_cpp_api/03_libraries/05_sort/` | — |
+| 转置 | `01_simd_cpp_api/03_libraries/08_transpose/` | — |
+| 量化 | `01_simd_cpp_api/03_libraries/03_quantization/` | — |
+| 矩阵运算（高阶库）| `01_simd_cpp_api/03_libraries/00_matrix/` | — |
+| 数学函数 | `01_simd_cpp_api/03_libraries/12_math/` | — |
+| 随机数 | `01_simd_cpp_api/03_libraries/11_random/` | — |
+| 编译选项 | `01_simd_cpp_api/02_features/00_compilation/` | — |
+| 调用方式（aclnn 等） | `01_simd_cpp_api/02_features/01_invocation/` | — |
+| 框架集成 | `01_simd_cpp_api/02_features/02_framework/` | — |
+| Tensor API 特性 | `01_simd_cpp_api/02_features/05_tensor_api/` | — |
+| C API 编程 | `02_simd_c_api/00_introduction/` | — |
+| SIMT 线程编程 | `03_simt_api/00_introduction/` | — |
+
+---
+
+## 在示例代码中搜索
+
+当上述表格不能直接满足需求时，用 grep 搜索：
+
+```bash
+# 搜索某个 API 的用法
+grep -rn "DataCopy" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索流水线相关代码
+grep -rn "EnQue\|DeQue\|TPipe" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索双缓冲实现
+grep -rl "bufNum\|BUFFER_NUM" asc-devkit/examples/ --include="*.asc"
+
+# 搜索 Tiling 相关实现
+grep -rn "TilingData\|tiling" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索同步屏障
+grep -rn "SetFlag\|WaitFlag" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索内存分配
+grep -rn "TBuf\|TQue\|AllocTensor\|FreeTensor" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索特定数据类型的用法
+grep -rn "bfloat16\|half" asc-devkit/examples/ --include="*.asc" | head -10
 ```
 
 ---
 
-## 00_introduction - 基础示例
+## 学习路径建议
 
-入门级示例，适合初学者了解 Ascend C 编程基础。
+### 入门路径
+```
+00_quickstart → 01_add（基础加法） → 01_utilities/00_printf（调试方法）
+```
 
-| 示例名称 | 路径 | 用途 |
-|---------|------|------|
-| Hello World | `00_helloworld/` | CPU/NPU 版本入门示例 |
-| 加法算子 | `01_add/` | 各类加法实现 |
-| 矩阵乘法 | `02_matmul/` | 矩阵乘法基础实现 |
-| MatMul+LeakyReLU | `03_matmulleakyrelu/` | 组合算子示例 |
-| 简单算子 | `04_simple_operator/` | 多种简单算子 |
+### 进阶路径
+```
+04_best_practices/00_vector_compute_practices（矢量优化）
+→ 04_best_practices/04_memory_access_practices（内存优化）
+→ 03_libraries/（高阶库使用）
+```
 
-### 01_add - 加法算子详解
-
-| 子示例 | 路径 | 说明 |
-|-------|------|------|
-| 内存分配器加法 | `basic_api_memory_allocator_add/` | 基础 API + 内存分配器 |
-| TQueue 加法 | `basic_api_tque_add/` | 基础 API + TQueue |
-| C API 异步 | `c_api_async_add/` | C API 异步调用 |
-| C API 同步 | `c_api_sync_add/` | C API 同步调用 |
-| 微 API | `micro_api_add/` | 微 API 实现 |
-
-### 04_simple_operator - 简单算子集
-
-| 子示例 | 说明 |
-|-------|------|
-| `add_dynamic/` | 动态形状加法 |
-| `broadcast/` | 广播操作 |
-| `sub/` | 减法算子 |
-| `pure_simt_gather/` | SIMT gather 操作 |
-| `tmp_buffer/` | 临时缓冲区使用 |
-
----
-
-## 01_utilities - 调试工具
-
-| 示例名称 | 路径 | 用途 |
-|---------|------|------|
-| Printf | `00_printf/printf.asc` | 打印调试方法 |
-| Assert | `01_assert/assert.asc` | 断言使用示例 |
-| DumpTensor | `02_dumptensor/` | 张量转储调试 |
-| CPU Debug | `03_cpudebug/` | CPU 调试方法 |
-
-**重点**：`printf.asc` 是调试代码的必读参考。
-
----
-
-## 02_features - 特性展示
-
-展示 Ascend C 的各种高级特性。
-
-| 特性类别 | 路径 | 说明 |
-|---------|------|------|
-| 框架启动 | `00_framework_launch/` | ACLNN/ACLOP 调用 |
-| 三重尖括号 | `01_triple_chevron_notation/` | Kernel 启动语法 |
-| C API | `02_c_api/` | C API 使用 |
-| SIMT | `03_simt/` | SIMT 编程模型 |
-| 微 API | `04_micro_api/` | 微 API 特性 |
-| 静态张量 | `06_static_tensor_programming/` | 静态张量编程 |
-| 数据移动 | `07_data_movement/` | 高效数据搬运 |
-| **Tiling** | `08_tiling/` | Tiling 优化方法 |
-| 非对齐访问 | `09_unalign/` | 非对齐数据处理 |
-| 内存管理 | `10_memory_management/` | 内存池、分配器 |
-| 同步控制 | `11_synchronous_control/` | 多核同步 |
-| 系统变量 | `12_system_variable_access/` | 系统变量访问 |
-| 原子操作 | `13_atomic_operations/` | 原子操作使用 |
-| Cube 组 | `14_cube_group_management/` | Cube 单元管理 |
-| 工具函数 | `15_utility_function/` | 辅助工具 |
-| 标量计算 | `16_scalar_computation/` | 标量运算 |
-
-### 00_framework_launch - 框架启动
-
-| 子示例 | 说明 |
-|-------|------|
-| `aclnn_invocation/` | ACLNN 接口调用 |
-| `aclop_invocation/` | ACLOP 接口调用 |
-| `custom_op/` | 自定义算子 |
-| `tiling_sink_programming/` | Tiling 汇编编程 |
-| `tiling_template_programming/` | Tiling 模板编程 |
-
----
-
-## 03_libraries - API 类库
-
-封装好的高级 API 库，可直接调用。
-
-| 库名称 | 路径 | 说明 |
-|-------|------|------|
-| 数学库 | `00_math/` | 三角函数、位运算、类型转换等 |
-| 激活函数 | `01_activation/` | ReLU、Sigmoid、Softmax 等 |
-| 归一化 | `02_normalization/` | BatchNorm、LayerNorm 等 |
-| 池化 | `03_pooling/` | MaxPool、AvgPool 等 |
-| 卷积 | `04_convolution/` | Conv2D 等 |
-| 矩阵乘法 | `05_matmul/` | MatMul 高级实现 |
-| 归约 | `06_reduction/` | ReduceSum、ReduceMax 等 |
-| 排序 | `07_sort/` | 排序操作 |
-| 量化 | `08_quantization/` | 量化相关 |
-| 变换 | `09_transform/` | 数据变换 |
-
-### 00_math - 数学库详解
-
-三角函数：`acos`、`acosh`、`asin`、`atanh` 等
-位运算：`bitwiseand`、`bitwisenot`、`bitwiseor`、`bitwisexor`
-类型转换：`cast`
-复合运算：`addcdiv`、`addsub` 等
-
----
-
-## 04_best_practices - 性能优化实践
-
-**高性能算子开发必读**，包含双缓冲、流水线等核心优化技术。
-
-| 优化主题 | 路径 | 说明 |
-|---------|------|------|
-| **双缓冲加法** | `00_add_doublebuffer/` | **高性能模板**，双缓冲+流水线 |
-| 存储体冲突 | `01_bank_conflict/` | Bank 冲突优化 |
-| AI CPU Tiling | `02_aicpu_device_tiling/` | AI CPU 设备 Tiling |
-| L2 缓存旁路 | `03_l2_cache_bypass/` | L2 Cache 优化 |
-| 地址冲突 | `05_mata_address_conflict/` | 地址冲突优化 |
-| 分组矩阵乘法 | `06_grouped_matmul/` | Grouped MatMul |
-| 兼容性案例 | `10_compatibility_cases/` | 兼容性处理 |
-| 模式转换 | `11_pattern_transformation/` | 数据模式转换 |
-| 高性能 VF | `12_high_performance_vf/` | 矢量函数优化 |
-| 数据拷贝优化 | `13_optimize_datacopy/` | DataCopy 优化 |
-
-### 00_add_doublebuffer - 高性能模板
-
-**位置**：`asc-devkit/examples/04_best_practices/00_add_doublebuffer/`
-
-这是实现高性能算子的**核心参考模板**，展示：
-- 双缓冲技术
-- 流水线并行
-- 数据搬运与计算重叠
-- 内存分配器使用
-
----
-
-## 使用建议
-
-1. **学习路径**：
-   ```
-   00_introduction/01_add/  →  基础入门
-   01_utilities/00_printf/  →  调试方法
-   04_best_practices/00_add_doublebuffer/  →  高性能模板
-   ```
-
-2. **开发新算子时**：
-   - 第一步：参考 `00_add_doublebuffer/` 的高性能模板
-   - 第二步：查阅 `03_libraries/` 中是否有可直接使用的库函数
-   - 第三步：参考 `02_features/` 了解特定 API 的使用方法
-
-3. **遇到问题时**：
-   - 调试：使用 `01_utilities/00_printf/` 的方法
-   - 性能问题：参考 `04_best_practices/` 中的优化示例
-   - API 使用：查阅 `02_features/` 中的对应特性示例
-
----
-
-## 统计信息
-
-- 代码文件总数：587 个（.asc、.cpp、.c、.h、.hpp）
-- README 文件数：351 个
+### 开发新算子时
+1. 先在 `03_libraries/` 中找是否有可直接使用的高阶库
+2. 参考 `00_introduction/01_add/` 的基础结构
+3. 按需查看 `04_best_practices/` 的优化技巧
+4. 调试时参考 `01_utilities/`
 
 ---
 

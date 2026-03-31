@@ -470,7 +470,7 @@ Step 3e 验证通过 → 继续 Step 4（审查）
 
 【推荐 Skill】
 - /ascendc-docs-search — 验证 API 约束、查找官方示例对照
-- /cann-profiling-onboard — NPU 可用时，独立采集性能数据验证
+- /ascendc-op-profiling — NPU 可用时，独立采集性能数据验证
 - /ascendc-precision-standard — 精度验证阶段确认 atol/rtol 标准
 
 【验收标准】
@@ -487,7 +487,7 @@ Step 3e 验证通过 → 继续 Step 4（审查）
 | Skill | 用途 | 使用时机 |
 |-------|------|---------|
 | `/ascendc-docs-search` | 文档资源索引 | 验证 API 约束、查找官方示例对照 |
-| `/cann-profiling-onboard` | 上板性能独立采集 | NPU 可用时，独立采集性能数据验证 |
+| `/ascendc-op-profiling` | 上板性能独立采集 | NPU 可用时，独立采集性能数据验证 |
 | `/ascendc-precision-standard` | 精度标准参考 | 精度验证阶段确认 atol/rtol 标准 |
 
 ### 完成验证
@@ -582,7 +582,7 @@ CANNBot 读取 `ops/{operator_name}/docs/REVIEW.md`，获取：
 - 性能摘要：ops/{operator_name}/docs/perf/round_NNN/summary.txt
 
 【推荐 Skill】
-- /cann-profiling-onboard — msprof op 采集、CSV 指标解读、达标判定
+- /ascendc-op-profiling — msprof op 采集、CSV 指标解读、达标判定
 
 【验收标准】
 - 性能数据已归档
@@ -596,7 +596,7 @@ CANNBot 读取 `ops/{operator_name}/docs/REVIEW.md`，获取：
 
 | Skill | 用途 | 使用时机 |
 |-------|------|---------|
-| `/cann-profiling-onboard` | 上板性能采集与调优 | msprof op 采集、CSV 指标解读、达标判定 |
+| `/ascendc-op-profiling` | 上板性能采集与调优 | msprof op 采集、CSV 指标解读、达标判定 |
 
 ### 完成验证
 
@@ -605,7 +605,7 @@ CANNBot 检查：
 - `summary.txt` 中有达标判定
 - 性能结论已记录在 `PLAN.md` 中
 - 如 Developer 未做性能采集或数据缺失 → 调用 Developer Subagent 补充执行
-- 如性能数据存在争议 → 独立调用 `/cann-profiling-onboard` 采集数据进行仲裁
+- 如性能数据存在争议 → 独立调用 `/ascendc-op-profiling` 采集数据进行仲裁
 
 ### NPU 不可用时
 

@@ -93,8 +93,9 @@
 | 操作类型 | 对齐要求 |
 |---------|---------|
 | 大多数矢量操作 | 32 字节 |
-| DataCopy | **512 字节** |
-| 某些特殊 API | 64/128 字节 |
+| DataCopy（count 模式） | count*sizeof(T) 须 **32 字节**对齐 |
+| DataCopy（UB 起始地址） | **32 字节**对齐（C2 场景 64B，C2PIPE2GM 场景 128B） |
+| DataCopyPad | 无严格对齐（blockLen 单位为字节） |
 
 **查阅方法**：查看对应 API 文档的 **Restriction** 章节
 

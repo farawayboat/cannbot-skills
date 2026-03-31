@@ -7,7 +7,7 @@ skills:
   - ascendc-api-best-practices
   - ascendc-docs-search
   - ascendc-precision-debug
-  - cann-profiling-onboard
+  - ascendc-op-profiling
 permission:
   edit: allow
   bash: allow
@@ -302,11 +302,11 @@ Level 3: 大数据量   -> 性能验证
 
 **NPU 不可用时**：在 `ops/{operator_name}/docs/PLAN.md` 中记录「性能采集因 NPU 不可用而跳过」，直接进入阶段 4。
 
-**目标**：使用 `cann-profiling-onboard` 在真实 NPU 上采集性能数据，判定是否达标，如不达标则迭代优化。
+**目标**：使用 `ascendc-op-profiling` 在真实 NPU 上采集性能数据，判定是否达标，如不达标则迭代优化。
 
 **执行步骤**：
 
-1. 调用 `cann-profiling-onboard` 执行 Step 1~4（构建 → 采集 → 归档 → 判定）
+1. 调用 `ascendc-op-profiling` 执行 Step 1~4（构建 → 采集 → 归档 → 判定）
 2. 读取 `ops/{operator_name}/docs/perf/round_001/summary.txt` 分析性能
 3. **达标判定**（参考 skill 中 Step 4 标准）：
    - Task Duration 实际耗时与理论耗时差距 <20% → 达标，记录基线数据

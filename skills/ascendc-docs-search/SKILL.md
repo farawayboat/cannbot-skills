@@ -1,158 +1,164 @@
 ---
 name: ascendc-docs-search
-description: Ascend C 开发资源索引（本地+在线）。提供：(1) 本地 API 文档索引、示例代码映射，(2) 在线文档搜索功能，(3) 资源查找优先级，(4) Explore Agent 使用指南。优先使用本地资源，仅在本地检索不到时使用在线搜索。
+description: Ascend C 开发资源搜索与检索。在本地 2132 个 API 文档、340+ 示例代码中高效定位所需信息，找不到时通过在线搜索兜底。当用户询问 Ascend C API 用法、函数签名、参数含义、示例代码、数据类型支持、对齐要求，或需要查找某个功能"怎么实现"、"有没有现成的 API"时触发。即使用户只说"怎么搬数据"、"有没有 Softmax"、"Add 怎么用"，只要涉及 Ascend C 编程，都应使用此技能。
 ---
 
-# Ascend C 开发资源
+# Ascend C 开发资源搜索
 
-## 概述
+## 核心理念
 
-本技能提供"本地优先，在线兜底"的文档搜索能力：
-- **本地资源**：1022 个 API 文档、587 个示例代码、实现参考
-- **在线搜索**：华为昇腾社区文档搜索（仅在本地资源不足时使用）
+**先搜本地，再查在线。** 本地有 2132 个 API 文档和 340+ 示例代码，覆盖绝大多数开发场景。搜索的关键不是"有什么"，而是**怎么搜**——用正确的命令在正确的目录里找到答案。
 
-## 官方资源路径
+## 搜索决策树
 
-| 资源类型 | 路径 | 说明 |
-|---------|------|------|
-| API 文档 | `asc-devkit/docs/api/context/` | 1022 个 API 文档 |
-| 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线标准实现 |
-| 各类示例 | `asc-devkit/examples/00_introduction/` | 加法、减法、多输入等 |
-| 完整文档 | `asc-devkit/docs/` | 完整开发文档 |
-| Tiling 实现 | `asc-devkit/impl/adv_api/tiling/` | Tiling 参数配置参考 |
-| 矢量计算 | `asc-devkit/examples/00_introduction/11_vectoradd/` | 矢量 API 使用 |
-| 调试示例 | `asc-devkit/examples/01_utilities/00_printf/printf.asc` | printf 调试方法 |
-
-## 资料查找优先级
+拿到一个问题后，按此顺序检索：
 
 ```
-1. asc-devkit/docs/api/context/ (本地 API 文档 - 1022 个)
-         ↓ 找不到
-2. asc-devkit/examples/ (示例代码 - 587 个)
-         ↓ 找不到
-3. asc-devkit/impl/ (实现代码)
-         ↓ 找不到
-4. 在线搜索（华为昇腾社区）
-   使用 scripts/ 中的 Python 脚本
-   推荐版本：8.5.0（与当前环境一致）
+问题类型判断
+├── "某个 API 怎么用 / 参数是什么 / 支持什么类型"
+│   → 步骤 1：按名称搜 API 文档
+│     ls asc-devkit/docs/api/context/ | grep -i "APIName"
+│   → 步骤 2：必须检查变体（见下方"变体搜索"）
+│   → 步骤 3：读取匹配文件，关注"函数原型"和"参数说明"
+│
+├── "怎么实现某个功能 / 有没有现成 API"
+│   → 步骤 1：按功能关键词搜文档内容
+│     grep -rl "关键词" asc-devkit/docs/api/context/ | head -10
+│   → 步骤 2：在示例代码中搜索用法
+│     grep -rn "关键词" asc-devkit/examples/ --include="*.asc" | head -10
+│   → 步骤 3：找不到则查在线文档
+│
+├── "某个示例 / 最佳实践 / 怎么写双缓冲"
+│   → 直接查示例代码（见 references/example-catalog.md）
+│     grep -rl "关键词" asc-devkit/examples/ --include="*.asc" | head -10
+│
+└── 以上都找不到
+    → 在线搜索兜底（见下方"在线搜索"）
 ```
 
-## ⚠️ API 变体搜索指南（重要）
+## Quick Search Examples
 
-**问题**：Ascend C 存在 **240+ 个带数字后缀的 API 变体**（如 `Add-25.md`），同名 API 的不同变体功能可能完全不同。
+### 1. 查找某个 API 的所有文档
 
-**典型案例**：
-- `Add.md` - 基础版本
-- `Add-25.md` - 变体版本（支持更多功能）
+```bash
+# 查找 DataCopy 相关的所有 API 文档
+ls asc-devkit/docs/api/context/ | grep -i "DataCopy"
+# 结果可能有：DataCopy.md, DataCopy-25.md, DataCopy-77.md ...
+# 必须逐一查看，不同变体功能可能完全不同！
+```
 
-### 强制搜索步骤
+### 2. 按功能搜索（不知道 API 名字时）
+
+```bash
+# 搜索数据搬运相关 API
+grep -rl "数据搬运\|数据拷贝" asc-devkit/docs/api/context/ | head -10
+
+# 搜索类型转换相关 API
+grep -rl "类型转换\|Cast" asc-devkit/docs/api/context/ | head -10
+
+# 搜索同步相关 API
+grep -rl "同步\|Barrier\|Sync" asc-devkit/docs/api/context/ | head -10
+```
+
+### 3. 按硬件平台过滤
+
+```bash
+# 查找 A3 服务器（950PR）支持的 Add API
+grep -l "Ascend 950PR" asc-devkit/docs/api/context/Add*.md
+
+# 查找 A2 服务器支持的 API
+grep -l "Atlas A2" asc-devkit/docs/api/context/Gather*.md
+```
+
+### 4. 在示例中搜索某个 API 的用法
+
+```bash
+# 搜索 DataCopy 在示例中的实际用法
+grep -rn "DataCopy" asc-devkit/examples/ --include="*.asc" | head -10
+
+# 搜索双缓冲的实现示例
+grep -rl "bufNum\|DoubleBuffer\|double.*buffer" asc-devkit/examples/ --include="*.asc"
+
+# 搜索流水线相关示例
+grep -rn "EnQue\|DeQue\|TPipe" asc-devkit/examples/ --include="*.asc" | head -10
+```
+
+### 5. 查找某个数据类型支持哪些 API
+
+```bash
+# 查找支持 bfloat16 的 API
+grep -rl "bfloat16" asc-devkit/docs/api/context/ | head -20
+```
+
+### 6. 查找对齐要求
+
+```bash
+# 查找某个 API 的对齐约束
+grep -A 5 "对齐\|alignment\|Restriction" asc-devkit/docs/api/context/DataCopy.md
+```
+
+## API 变体搜索（强制步骤）
+
+Ascend C 有 **240+ 个带数字后缀的 API 变体**，同名 API 的不同变体功能可能完全不同。这是最容易出错的地方。
+
+**每次查找 API 时，必须执行以下步骤：**
 
 1. **列出所有变体**：
    ```bash
-   # 搜索某个 API 的所有变体（将 APIName 替换为实际 API 名称）
    ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
-
-   # 示例：
-   # APIName.md        ← 基础版本
-   # APIName-25.md     ← 变体版本
-   # APIName-91.md     ← 变体版本
    ```
 
-2. **逐一确认功能**：每个变体的函数签名、参数、功能可能完全不同
+2. **逐一确认功能**：读取每个变体的"功能说明"和"函数原型"，确认哪个是需要的
 
-### 变体命名规律
+3. **常见变体差异**：
+   - 不同重载形式（mask 模式 vs 连续模式）
+   - 不同输入类型组合
+   - 不同硬件平台支持
 
-| 后缀 | 含义 | 示例 |
-|------|------|------|
-| 无后缀 | 基础版本 | `Add.md` |
-| `-数字` | 变体版本（数字无语义，功能可能完全不同） | `Add-25.md` |
-
-### 变体检测命令
-
+**示例**：查找 Add 的所有变体
 ```bash
-# 查找某个 API 的所有变体（强制，将 APIName 替换为实际名称）
-ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
-
-# 在所有变体中搜索特定关键词
-grep -l "关键词" asc-devkit/docs/api/context/APIName*.md
+ls asc-devkit/docs/api/context/ | grep -iE "^Add"
+# 可能输出：Add.md, Add-25.md, Add-91.md ...
+# 每个文件对应不同的函数重载，必须逐一确认
 ```
 
-## 环境兼容性
+## 单个 API 文档的结构
 
-**当前环境**：A3 服务器，CANN 8.5.0
+每个 API 文档（`asc-devkit/docs/api/context/*.md`）遵循固定结构：
 
-查阅资料时必须确认 API/方法适用于当前环境。
-
-## Explore Agent 使用
-
-**何时使用**：
-1. 查找 API 文档或实现示例
-2. 了解某个技术点的实现方式
-3. 搜索类似算子的参考实现
-4. 遇到错误时查找相关解决方案
-5. 方案走通后探索更优实现
-
-**使用方式**：
 ```
-使用 Task 工具，subagent_type=Explore
-提供明确的搜索目标和范围
+1. 产品支持情况（表格：哪些型号支持此 API）
+2. 功能说明（一段话描述 API 做什么）
+3. 函数原型（C++ 模板函数签名，可能有多个重载）
+4. 参数说明（表格：模板参数 + 函数参数）
+5. 返回值（如有）
+6. 约束说明 / Restriction（对齐要求、数据类型限制等）
+7. 调用示例（代码片段）
 ```
 
-**示例提示词**：
-- "搜索 asc-devkit 中 Exp API 的使用示例"
-- "查找双缓冲的实现参考"
-- "搜索类似的三角函数算子实现"
-
-## 示例代码索引
-
-| 示例名称 | 路径 | 用途 |
-|---------|------|------|
-| 高性能模板 | `asc-devkit/examples/00_introduction/01_add/basic_api_memory_allocator_add/` | 双缓冲+流水线 |
-| 多输入加法 | `asc-devkit/examples/00_introduction/04_addn/addn.asc` | 多输入处理 |
-| 减法算子 | `asc-devkit/examples/00_introduction/07_sub/sub_custom.asc` | 减法实现 |
-| 调试打印 | `asc-devkit/examples/01_utilities/00_printf/printf.asc` | printf 调试 |
-| 断言使用 | `asc-devkit/examples/01_utilities/01_assert/assert.asc` | 断言示例 |
-| 库函数 | `asc-devkit/examples/03_libraries/00_addcdivcustom/addcdiv_custom.asc` | 库函数使用 |
-| 矢量计算 | `asc-devkit/examples/00_introduction/11_vectoradd/vector_add_custom.asc` | 矢量 API |
+**阅读建议**：快速定位时先看"功能说明"和"函数原型"，确认是否匹配需求后再看参数细节。
 
 ## 在线搜索
 
-**适用情况**：
-- 本地 context 目录检索不到相关 API
-- 需要更详细的官方说明或最新版本信息
-- 本地文档版本过旧或不完整
+仅在本地资源找不到时使用。
 
-**快速搜索**：
 ```bash
-# 基础搜索（推荐使用中文关键词）
+# 基础搜索（推荐中文关键词）
 python skills/ascendc-docs-search/scripts/ascend_search_client.py "Ascend C 临时内存申请" --max_results 5
 
-# 搜索 API 文档
-python skills/ascendc-docs-search/scripts/ascend_search_client.py "AscendC::Add 接口原型" --max_results 8
-
-# 带版本过滤（推荐使用 8.5.0）
+# 带版本过滤
 python skills/ascendc-docs-search/scripts/ascend_search_client.py "Ascend C API" --version "8.5.0"
-```
 
-**获取详细内容**：
-```bash
+# 获取搜索结果的详细内容
 python skills/ascendc-docs-search/scripts/ascend_content_fetcher.py <URL>
 ```
 
-**参数说明**：
-- `keyword`：搜索关键词（必需），建议使用中文
-- `--max_results`：返回结果数量（1-10，默认 10）
-- `--lang`：语言设置（zh/en，默认 zh）
-- `--version`：版本过滤字符串（如 "8.5.0"）
-- `--doc_type`：文档类型（DOC/API，默认 DOC）
-
-**依赖安装**：
-```bash
-pip install -r skills/ascendc-docs-search/requirements.txt
-```
+**依赖安装**：`pip install -r skills/ascendc-docs-search/requirements.txt`
 
 ## 参考资料
 
-- [API 文档索引](references/api-index.md)
-- [示例代码目录](references/example-catalog.md)
-- [环境兼容性表](references/compatibility.md)
+| 文件 | 内容 | 何时查阅 |
+|------|------|---------|
+| [API 文档索引](references/api-index.md) | API 分类总览 + 搜索策略 | 需要了解 API 全景或按分类搜索时 |
+| [示例代码目录](references/example-catalog.md) | 示例代码索引 + 按场景检索 | 需要找示例代码或最佳实践时 |
+| [环境兼容性表](references/compatibility.md) | 版本、硬件、对齐要求 | 确认 API 兼容性时 |
