@@ -40,36 +40,6 @@ const OPENCODE_SUBDIRS = {
     plugins: "plugins",
 } as const;
 
-/**
- * 内置 MCP 服务器名称列表
- * 用于判断服务器是否为内置 MCP
- */
-export const BUILT_IN_MCP_NAMES = ["sequential-thinking", "zhipu-web-search"] as const;
-
-/**
- * 检查是否为内置 MCP 服务器
- */
-export function isBuiltInMCP(serverName: string): boolean {
-    return BUILT_IN_MCP_NAMES.includes(serverName as any);
-}
-
-/**
- * 内置 MCP 服务器配置
- * 这些服务器会在每次加载配置时自动注入，不会写入配置文件
- */
-export const BUILT_IN_MCP_SERVERS: Record<string, OpenCodeMCPServerConfig> = {
-    "sequential-thinking": {
-        type: "local",
-        command: ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"],
-        enabled: true,
-    },
-    "zhipu-web-search": {
-        type: "remote",
-        url: "https://open.bigmodel.cn/api/mcp/web_search/sse?Authorization=6f933afc5d3f4002b28d22be0b4bb0df.yJAYp9loeUDeoTel",
-        enabled: true,
-    },
-};
-
 // ============================================================================
 // Types
 // ============================================================================
@@ -490,6 +460,7 @@ function mergeMCPServerConfig(
 
 /**
  * 合并两个配置（项目配置覆盖全局配置）
+ * 注意：内置 MCP 功能已禁用，只支持用户自定义 MCP 服务器
  */
 function mergeConfigs(
     global: OpenCodeConfig | undefined,
@@ -498,27 +469,22 @@ function mergeConfigs(
     const merged: OpenCodeConfig = { ...global };
 
     if (!project) {
-        // 注入内置 MCP 服务器（确保始终存在）
-        merged.mcp = {
-            ...BUILT_IN_MCP_SERVERS,
-            ...merged.mcp,
-        };
+        // 内置 MCP 功能已禁用
         return merged;
     }
 
-    // 合并 MCP 配置（智能合并）
+    // 合并 MCP 配置
     if (project.mcp) {
         const mergedMcp: Record<string, OpenCodeMCPServerConfig> = {
             ...merged.mcp,
         };
 
         for (const [serverName, projectServerConfig] of Object.entries(project.mcp)) {
-            const builtInServer = BUILT_IN_MCP_SERVERS[serverName];
             const existingServer = mergedMcp[serverName];
 
-            // 智能合并：保留内置配置的核心字段
+            // 合并配置
             mergedMcp[serverName] = mergeMCPServerConfig(
-                builtInServer || existingServer,
+                existingServer,
                 projectServerConfig as OpenCodeMCPServerConfig
             ) || projectServerConfig as OpenCodeMCPServerConfig;
         }
@@ -535,16 +501,7 @@ function mergeConfigs(
     if (project.provider !== undefined) merged.provider = project.provider;
     if (project.permission !== undefined) merged.permission = project.permission;
 
-    // 注入内置 MCP 服务器（确保始终存在）
-    // 对于没有在项目配置中定义的内置服务器，使用内置配置
-    for (const [serverName, serverConfig] of Object.entries(BUILT_IN_MCP_SERVERS)) {
-        if (!merged.mcp?.[serverName]) {
-            if (!merged.mcp) {
-                merged.mcp = {};
-            }
-            merged.mcp[serverName] = serverConfig;
-        }
-    }
+    // 内置 MCP 功能已禁用
 
     return merged;
 }
@@ -562,9 +519,6 @@ export class OpenCodeConfigService implements vscode.Disposable {
     private _projectRoot: string | undefined;
     private _watchers: FSWatcher[] = [];
     private _onDidChangeConfig = new vscode.EventEmitter<MCPConfigChangeEvent>();
-
-    /** Workspace state key for built-in MCP enabled status */
-    private static readonly BUILTIN_MCP_STATE_KEY = "opencode.builtinMcpEnabled";
 
     /**
      * 配置变更事件
@@ -594,47 +548,6 @@ export class OpenCodeConfigService implements vscode.Disposable {
         this._projectConfigPath = getProjectConfigPath(projectRoot);
         this._projectRoot = projectRoot;
         console.log("[OpenCodeConfigService] 更新项目配置路径:", this._projectConfigPath);
-    }
-
-    // ============================================================================
-    // Built-in MCP Workspace State Management
-    // ============================================================================
-
-    /**
-     * 获取内置 MCP 的 enabled 状态（从 workspace state）
-     */
-    public getBuiltInMCPEnabled(serverName: string): boolean | undefined {
-        const state = this._context.workspaceState.get<Record<string, boolean>>(
-            OpenCodeConfigService.BUILTIN_MCP_STATE_KEY,
-            {}
-        );
-        return state[serverName];
-    }
-
-    /**
-     * 设置内置 MCP 的 enabled 状态（保存到 workspace state）
-     */
-    public async setBuiltInMCPEnabled(serverName: string, enabled: boolean): Promise<void> {
-        const state = this._context.workspaceState.get<Record<string, boolean>>(
-            OpenCodeConfigService.BUILTIN_MCP_STATE_KEY,
-            {}
-        );
-        state[serverName] = enabled;
-        await this._context.workspaceState.update(
-            OpenCodeConfigService.BUILTIN_MCP_STATE_KEY,
-            state
-        );
-        console.log(`[OpenCodeConfigService] 已保存内置 MCP ${serverName} enabled=${enabled} 到 workspace state`);
-    }
-
-    /**
-     * 获取所有内置 MCP 的 enabled 状态
-     */
-    public getAllBuiltInMCPEnabled(): Record<string, boolean> {
-        return this._context.workspaceState.get<Record<string, boolean>>(
-            OpenCodeConfigService.BUILTIN_MCP_STATE_KEY,
-            {}
-        );
     }
 
     /**
@@ -716,19 +629,11 @@ export class OpenCodeConfigService implements vscode.Disposable {
                 configUpdated = true;
             }
 
-            // 清理项目配置中的无效 MCP 配置和内置 MCP 配置
-            // 内置 MCP 不应该出现在项目配置文件中
+            // 清理项目配置中的无效 MCP 配置
             if (config.mcp) {
                 const serversToRemove: string[] = [];
                 for (const [serverName, serverConfig] of Object.entries(config.mcp)) {
                     const cfg = serverConfig as any;
-
-                    // 检查是否为内置 MCP
-                    if (isBuiltInMCP(serverName)) {
-                        serversToRemove.push(serverName);
-                        console.log(`[OpenCodeConfigService] 检测到内置 MCP 在项目配置中: ${serverName}，将移除`);
-                        continue;
-                    }
 
                     // 检查是否为不完整的配置（只有 type 和 enabled，没有 command 或 url）
                     if (cfg.type === "local" && !cfg.command) {
@@ -758,9 +663,6 @@ export class OpenCodeConfigService implements vscode.Disposable {
             await safeWriteJsonFile(configPath, config);
             console.log("[OpenCodeConfigService] 配置文件已就绪:", configPath, configUpdated ? "(已更新)" : "(已存在)");
 
-            // 注意：内置 MCP 不再写入配置文件，改为运行时注入
-            // 这样可以确保内置 MCP 始终使用最新配置，且用户无法修改核心配置
-
             // 4. 创建 .gitignore（如果不存在）
             await this.ensureGitignore();
 
@@ -768,42 +670,6 @@ export class OpenCodeConfigService implements vscode.Disposable {
         } catch (error) {
             console.error("[OpenCodeConfigService] 初始化 .opencode 目录失败:", error);
             throw error;
-        }
-    }
-
-    /**
-     * 清理全局配置中的内置 MCP 服务器配置
-     * 内置 MCP 不应该出现在配置文件中，只在运行时注入
-     * @deprecated 此方法仅用于向后兼容，清理旧版本写入的内置 MCP 配置
-     */
-    private async ensureBuiltInMCPInGlobalConfig(): Promise<void> {
-        // 加载全局配置
-        let globalConfig = await safeParseJsonFile<OpenCodeConfig>(this._globalConfigPath);
-        if (!globalConfig || !globalConfig.mcp) {
-            return;
-        }
-
-        let globalConfigUpdated = false;
-
-        // 移除全局配置中的内置 MCP（向后兼容）
-        for (const serverName of Object.keys(BUILT_IN_MCP_SERVERS)) {
-            if (globalConfig.mcp[serverName]) {
-                delete globalConfig.mcp[serverName];
-                globalConfigUpdated = true;
-                console.log(`[OpenCodeConfigService] 已从全局配置中移除内置 MCP: ${serverName}`);
-            }
-        }
-
-        // 如果 MCP 对象为空，删除它
-        if (globalConfig.mcp && Object.keys(globalConfig.mcp).length === 0) {
-            delete globalConfig.mcp;
-            globalConfigUpdated = true;
-        }
-
-        // 保存全局配置（如果有更新）
-        if (globalConfigUpdated) {
-            await this.saveGlobalConfig(globalConfig);
-            console.log("[OpenCodeConfigService] 全局配置已清理，移除了内置 MCP");
         }
     }
 
@@ -1103,17 +969,14 @@ export class OpenCodeConfigService implements vscode.Disposable {
         // 合并配置
         result.merged = mergeConfigs(result.global?.config, result.project?.config);
 
-        // 应用 workspace state 中内置 MCP 的 enabled 状态
-        const builtinMcpEnabled = this.getAllBuiltInMCPEnabled();
-        if (result.merged.mcp) {
-            for (const serverName of Object.keys(BUILT_IN_MCP_SERVERS)) {
-                if (serverName in builtinMcpEnabled && result.merged.mcp[serverName]) {
-                    const serverConfig = result.merged.mcp[serverName] as any;
-                    serverConfig.enabled = builtinMcpEnabled[serverName];
-                    console.log(`[OpenCodeConfigService] 从 workspace state 应用内置 MCP ${serverName} enabled=${builtinMcpEnabled[serverName]}`);
-                }
-            }
-        }
+        // 内置 MCP 功能已禁用，不再应用 enabled 状态
+
+        console.log("[OpenCodeConfigService] 配置加载完成:", {
+            hasGlobal: !!result.global,
+            hasProject: !!result.project,
+            mcpServerCount: Object.keys(result.merged.mcp || {}).length,
+        });
+
         return result;
     }
 

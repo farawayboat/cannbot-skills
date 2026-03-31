@@ -31,23 +31,24 @@ const SwitcherContainer = styled.div<{ disabled?: boolean }>`
 `;
 
 const PillButton = styled.button<{ active: boolean }>`
-  padding: 4px 12px;
+  padding: 2px 8px;
   border: none;
-  border-radius: 9999px;
+  border-radius: 6px;
   background: ${(props) =>
-    props.active ? "rgba(249, 115, 22, 0.15)" : vscBackground};
+    props.active ? "rgba(249, 115, 22, 0.15)" : "transparent"};
   color: ${(props) =>
     props.active ? "rgb(249, 115, 22)" : vscForeground};
   cursor: pointer;
   transition: all 0.2s ease;
   outline: none;
   box-shadow: none;
+  font-size: 11px;
 
   &:hover:not(:disabled) {
     color: ${(props) =>
       props.active ? "rgb(249, 115, 22)" : vscForeground};
     background: ${(props) =>
-      props.active ? "rgba(249, 115, 22, 0.15)" : "transparent"};
+      props.active ? "rgba(249, 115, 22, 0.15)" : "rgba(255, 255, 255, 0.05)"};
   }
 
   &:focus-visible {

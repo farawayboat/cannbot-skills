@@ -402,6 +402,58 @@ export class PanelProvider {
             });
         });
 
+        // 监听 MCP 状态变化（包括工具列表更新）
+        this._openCodeService.on("mcpStatus", (data: any) => {
+            console.log("[PanelProvider] OpenCode mcpStatus:", data);
+            const message: Record<string, unknown> = {
+                type: "opencode.mcpStatus",
+                // 兼容新旧格式：新格式 {status, tools}，旧格式直接是 status
+                status: data.status || data,
+            };
+            // 如果有工具数据，一并转发
+            if (data.tools) {
+                message.tools = data.tools;
+            }
+            this._postMessage(message);
+        });
+
+        // 监听 MCP OAuth 浏览器打开失败事件
+        this._openCodeService.on("mcpBrowserOpenFailed", (data: any) => {
+            console.log("[PanelProvider] OpenCode mcpBrowserOpenFailed:", data);
+            this._postMessage({
+                type: "opencode.mcpBrowserOpenFailed",
+                mcpName: data.mcpName,
+                url: data.url,
+                message: data.message,
+            });
+        });
+
+        // 监听项目更新事件
+        this._openCodeService.on("projectUpdated", (data: any) => {
+            console.log("[PanelProvider] OpenCode projectUpdated:", data);
+            this._postMessage({
+                type: "opencode.projectUpdated",
+                data,
+            });
+        });
+
+        // 监听全局销毁事件
+        this._openCodeService.on("globalDisposed", () => {
+            console.log("[PanelProvider] OpenCode globalDisposed");
+            this._postMessage({
+                type: "opencode.globalDisposed",
+            });
+        });
+
+        // 监听服务器实例销毁事件
+        this._openCodeService.on("serverInstanceDisposed", (data: any) => {
+            console.log("[PanelProvider] OpenCode serverInstanceDisposed:", data);
+            this._postMessage({
+                type: "opencode.serverInstanceDisposed",
+                directory: data.directory,
+            });
+        });
+
         // 监听连接成功
         this._openCodeService.on("connected", (data: any) => {
             console.log("[PanelProvider] OpenCode connected:", data);
@@ -454,8 +506,6 @@ export class PanelProvider {
             });
 
             // 连接已启用的 MCP 服务器
-            const mcpConnectionResults: Record<string, { status: string; error?: string }> = {};
-
             for (const [name, serverConfig] of Object.entries(result.merged.mcp)) {
                 const config = serverConfig as {
                     type: "local" | "remote";
@@ -472,27 +522,47 @@ export class PanelProvider {
                         console.log(`[PanelProvider] 自动连接 MCP 服务器: ${name}`);
                         await this._openCodeService.addMcpServer(name, config);
                         await this._openCodeService.connectMcpServer(name);
-                        console.log(`[PanelProvider] MCP 服务器 ${name} 已连接`);
-                        mcpConnectionResults[name] = { status: "connected" };
+                        console.log(`[PanelProvider] MCP 服务器 ${name} 连接命令已发送`);
                     } catch (error) {
                         console.error(`[PanelProvider] 连接 MCP 服务器 ${name} 失败:`, error);
-                        mcpConnectionResults[name] = {
-                            status: "error",
-                            error: error instanceof Error ? error.message : String(error),
-                        };
                     }
-                } else {
-                    mcpConnectionResults[name] = { status: "disabled" };
                 }
             }
 
-            // 发送 MCP 状态更新到前端
-            if (Object.keys(mcpConnectionResults).length > 0) {
-                console.log("[PanelProvider] 自动连接 MCP 结果:", mcpConnectionResults);
-                this._postMessage({
-                    type: "opencode.mcpStatus",
-                    status: mcpConnectionResults,
-                });
+            // 【关键修复】连接命令完成后，获取真实状态（而不是硬编码 "connected"）
+            try {
+                const realStatus = await this._openCodeService.getMcpStatus();
+                console.log("[PanelProvider] 自动连接 MCP 真实状态:", realStatus);
+
+                // 同时获取工具列表
+                let toolsByServer: Record<string, string[]> = {};
+                try {
+                    const toolIds = await this._openCodeService.getMcpToolIds();
+                    // 按服务器分组工具 ID (格式: serverName__toolName)
+                    for (const toolId of toolIds) {
+                        const sep = toolId.indexOf("__");
+                        if (sep > 0) {
+                            const serverName = toolId.substring(0, sep);
+                            if (!toolsByServer[serverName]) {
+                                toolsByServer[serverName] = [];
+                            }
+                            toolsByServer[serverName].push(toolId);
+                        }
+                    }
+                    console.log("[PanelProvider] 工具按服务器分组:", toolsByServer);
+                } catch (toolError) {
+                    console.warn("[PanelProvider] 获取工具 ID 失败:", toolError);
+                }
+
+                if (Object.keys(realStatus || {}).length > 0) {
+                    this._postMessage({
+                        type: "opencode.mcpStatus",
+                        status: realStatus,
+                        tools: toolsByServer,
+                    });
+                }
+            } catch (statusError) {
+                console.error("[PanelProvider] 获取 MCP 真实状态失败:", statusError);
             }
         } catch (error) {
             console.error("[PanelProvider] 自动加载 MCP 配置失败:", error);
@@ -1056,6 +1126,15 @@ export class PanelProvider {
                     if (enabled) {
                         await this._openCodeService.addMcpServer(name, config as any);
                         console.log(`[PanelProvider] 已添加 MCP 服务器: ${name}`);
+                    } else {
+                        // 【修复】禁用的服务器需要断开连接
+                        try {
+                            console.log(`[PanelProvider] 断开禁用的 MCP 服务器: ${name}`);
+                            await this._openCodeService.disconnectMcpServer(name);
+                            console.log(`[PanelProvider] 已断开 MCP 服务器: ${name}`);
+                        } catch (disconnectError) {
+                            console.error(`[PanelProvider] 断开 MCP 服务器 ${name} 失败:`, disconnectError);
+                        }
                     }
                 }
             } catch (error) {

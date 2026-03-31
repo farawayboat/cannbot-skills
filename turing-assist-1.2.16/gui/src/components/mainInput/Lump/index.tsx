@@ -9,7 +9,10 @@ interface LumpProps {
  */
 export function Lump({ hideConfigButtons }: LumpProps) {
   return (
-    <div className="bg-input rounded-t-default border-command-border mx-1.5 border-l border-r border-t">
+    <div
+      className="rounded-t-default border-command-border mx-1.5 border-l border-r border-t"
+      style={{ backgroundColor: "var(--cannassist-input-bg)" }}
+    >
       <div className="xs:px-2 px-1 py-0.5">
         <LumpToolbar hideConfigButtons={hideConfigButtons} />
       </div>

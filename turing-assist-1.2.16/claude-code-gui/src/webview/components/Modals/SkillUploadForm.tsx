@@ -218,6 +218,26 @@ export const SkillUploadForm: React.FC<SkillUploadFormProps> = ({
         }
     }, [handleFileSelect]);
 
+    /**
+     * 将 Uint8Array 转换为 Base64 字符串
+     * 使用 FileReader API 避免大文件时的调用栈溢出
+     */
+    const uint8ArrayToBase64 = (bytes: Uint8Array): Promise<string> => {
+        return new Promise((resolve, reject) => {
+            // 使用 ArrayBuffer 避免类型问题
+            const blob = new Blob([new Uint8Array(bytes)]);
+            const reader = new FileReader();
+            reader.onload = () => {
+                const dataUrl = reader.result as string;
+                // 移除 data:application/octet-stream;base64, 前缀
+                const base64 = dataUrl.split(',')[1];
+                resolve(base64);
+            };
+            reader.onerror = () => reject(new Error('Failed to convert to base64'));
+            reader.readAsDataURL(blob);
+        });
+    };
+
     const handleUpload = useCallback(async () => {
         if (!selectedFile || !zipFiles || isUploading) return;
 
@@ -243,7 +263,8 @@ export const SkillUploadForm: React.FC<SkillUploadFormProps> = ({
             zip.file("SKILL.md", newSkillMdContent);
 
             const zipBlob = await zip.generateAsync({ type: "uint8array" });
-            const base64 = btoa(String.fromCharCode(...zipBlob));
+            // 使用 FileReader API 避免大文件时的调用栈溢出
+            const base64 = await uint8ArrayToBase64(zipBlob);
 
             (vscode as any).postMessage({
                 type: "uploadSkill",

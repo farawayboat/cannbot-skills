@@ -17,7 +17,7 @@ export const InputBoxDiv = styled.div<{}>`
   padding-bottom: 1px;
   margin: 0;
   height: auto;
-  background-color: ${vscInputBackground};
+  background-color: transparent;
   color: ${vscForeground};
 
   border: 1px solid ${vscCommandCenterInactiveBorder};

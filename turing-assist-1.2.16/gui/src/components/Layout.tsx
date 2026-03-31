@@ -31,6 +31,7 @@ const LayoutTopDiv = styled(CustomScrollbarDiv)`
   height: 100%;
   position: relative;
   overflow-x: hidden;
+  background-color: var(--cannassist-background, var(--vscode-editor-background));
 `;
 
 const GridDiv = styled.div`

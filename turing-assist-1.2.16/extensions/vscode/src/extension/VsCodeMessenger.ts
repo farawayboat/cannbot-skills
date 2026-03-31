@@ -1192,5 +1192,72 @@ ${description}
         return { success: false, error: errorMessage };
       }
     });
+
+    // 使用 VS Code 文件选择对话框选择并上传 skill zip（支持 Remote SSH）
+    this.onWebviewOrCore("skills/pickAndUploadZip", async () => {
+      const vscode = await import("vscode");
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      const { exec } = await import("child_process");
+      const { promisify } = await import("util");
+      const execAsync = promisify(exec);
+
+      console.log("[SkillsHandler] Opening file picker for skill zip...");
+
+      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      if (workspaceDirs.length === 0) {
+        vscode.window.showErrorMessage("No workspace open");
+        return { success: false, error: "No workspace open" };
+      }
+
+      try {
+        // 使用 VS Code 的文件选择对话框（在 Remote SSH 场景下会显示远程文件系统）
+        const result = await vscode.window.showOpenDialog({
+          canSelectFiles: true,
+          canSelectFolders: false,
+          canSelectMany: false,
+          filters: {
+            "Zip files": ["zip"],
+          },
+          title: "选择 Skill Zip 包",
+          openLabel: "选择",
+        });
+
+        if (!result || result.length === 0) {
+          console.log("[SkillsHandler] User cancelled file selection");
+          return { success: false, error: "User cancelled" };
+        }
+
+        const selectedFile = result[0];
+        const zipPath = selectedFile.fsPath;
+        const fileName = path.basename(zipPath);
+
+        console.log("[SkillsHandler] Selected file:", zipPath);
+
+        const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
+        const skillsDir = path.join(workspaceDir, ".claude", "skills");
+
+        await fs.mkdir(skillsDir, { recursive: true });
+
+        console.log("[SkillsHandler] Extracting zip to:", skillsDir);
+
+        // 使用系统解压命令
+        const platform = process.platform;
+        if (platform === "win32") {
+          await execAsync(`powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${skillsDir}' -Force"`);
+        } else {
+          await execAsync(`unzip -o "${zipPath}" -d "${skillsDir}"`);
+        }
+
+        vscode.window.showInformationMessage(`Skill uploaded successfully from ${fileName}`);
+        console.log("[SkillsHandler] Skill uploaded successfully");
+        return { success: true, skillName: fileName.replace(".zip", "") };
+      } catch (error) {
+        console.error("[SkillsHandler] Error picking/uploading skill:", error);
+        const errorMessage = error instanceof Error ? error.message : "Failed to upload skill";
+        vscode.window.showErrorMessage(`Failed to upload skill: ${errorMessage}`);
+        return { success: false, error: errorMessage };
+      }
+    });
   }
 }

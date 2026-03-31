@@ -16,7 +16,7 @@ import {
 import { useOpenCodeStore } from "../stores/opencodeStore";
 import { useOpenCodeMCPStore } from "../stores/opencodeMcpStore";
 import { OpenCodeSessionStatus } from "../../shared/types/session";
-import type { ChatMessage, PermissionRequest, TokenUsage } from "../types";
+import type { ChatMessage, PermissionRequest, TokenUsage, ToolDefinition } from "../types";
 import type { ConversationListItem } from "../types/history";
 import type { RestoreStatePayload } from "../utils";
 import {
@@ -861,9 +861,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                         {
                             status: string;
                             error?: string;
-                            tools?: string[];
                         }
                     >;
+                    tools?: Record<string, string[]>;
                     error?: string;
                 };
 
@@ -878,7 +878,7 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     return;
                 }
 
-                const { setServerStatus } = useOpenCodeMCPStore.getState();
+                const { setServerStatus, setServerTools } = useOpenCodeMCPStore.getState();
 
                 // 只更新现有服务器的状态，不清空服务器
                 // 如果 status 为空对象，跳过更新（服务器可能还在连接中）
@@ -911,7 +911,60 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                     setServerStatus(name, status, statusInfo.error);
                 });
 
+                // 更新工具列表
+                if (data.tools) {
+                    console.log("[useMessageHandlers] 收到 MCP 工具列表:", Object.keys(data.tools));
+                    for (const [serverName, toolIds] of Object.entries(data.tools)) {
+                        if (Array.isArray(toolIds) && toolIds.length > 0) {
+                            const toolDefs: ToolDefinition[] = toolIds.map((id: string) => {
+                                const sep = id.indexOf("__");
+                                const toolName = sep > 0 ? id.substring(sep + 2) : id;
+                                return { name: toolName };
+                            });
+                            console.log(
+                                `[useMessageHandlers] 设置 MCP 服务器 ${serverName} 工具: ${toolDefs.length} 个`,
+                            );
+                            setServerTools(serverName, toolDefs);
+                        }
+                    }
+                }
+
                 console.log("[useMessageHandlers] MCP 状态更新完成");
+            },
+
+            "opencode.mcpTools": (msg: unknown) => {
+                const data = msg as {
+                    tools?: Record<string, string[]>;
+                    error?: string;
+                };
+
+                console.log("[useMessageHandlers] 收到 MCP 工具更新");
+                if (data.error) {
+                    console.error("[useMessageHandlers] MCP 工具更新错误:", data.error);
+                    return;
+                }
+
+                if (!data.tools) {
+                    console.warn("[useMessageHandlers] MCP 工具列表为空");
+                    return;
+                }
+
+                const { setServerTools } = useOpenCodeMCPStore.getState();
+                console.log("[useMessageHandlers] MCP 工具列表:", Object.keys(data.tools));
+
+                for (const [serverName, toolIds] of Object.entries(data.tools)) {
+                    if (Array.isArray(toolIds) && toolIds.length > 0) {
+                        const toolDefs: ToolDefinition[] = toolIds.map((id: string) => {
+                            const sep = id.indexOf("__");
+                            const toolName = sep > 0 ? id.substring(sep + 2) : id;
+                            return { name: toolName };
+                        });
+                        console.log(
+                            `[useMessageHandlers] 设置 MCP 服务器 ${serverName} 工具: ${toolDefs.length} 个`,
+                        );
+                        setServerTools(serverName, toolDefs);
+                    }
+                }
             },
 
             "opencode.mcpAdded": (msg: unknown) => {

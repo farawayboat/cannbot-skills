@@ -101,6 +101,7 @@ export type ToIdeFromWebviewOrCoreProtocol = {
   "skills/delete": [{ id: string; enabled: boolean }, { success: boolean }];
   "skills/create": [{ name: string; description: string }, { success: boolean }];
   "skills/uploadZip": [{ fileName: string; fileData: string }, { success: boolean; error?: string }];
+  "skills/pickAndUploadZip": [undefined, { success: boolean; error?: string; skillName?: string }];
   // Token Usage and Quota Management
   "stats/getTokenUsage": [undefined, any];
   "stats/resetTokenUsage": [undefined, { success: boolean }];

@@ -128,7 +128,7 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
       data-testid={`continue-input-box-${props.inputId}`}
     >
       {props.isMainInput && (
-        <div className="mb-1">
+        <div className="mb-1 px-2" style={{ backgroundColor: "transparent" }}>
           <ModeSwitcher
             currentMode={currentMode}
             disabled={isStreaming}

@@ -40,6 +40,47 @@ body,
     sans-serif;
 }
 
+/* CANN-ASSIST 主题变量 - 与 opencode 保持一致但支持 VSCode 主题切换 */
+:root {
+  /* 暗色主题默认值 */
+  --cannassist-background: #181818;
+  --cannassist-foreground: #ffffff;
+  --cannassist-input-bg: #181818;
+  --cannassist-border: rgba(255, 255, 255, 0.1);
+}
+
+/* 跟随 VSCode 暗色主题 */
+body[data-vscode-theme-kind="vscode-dark"] {
+  --cannassist-background: #181818;
+  --cannassist-foreground: #ffffff;
+  --cannassist-input-bg: #181818;
+  --cannassist-border: rgba(255, 255, 255, 0.1);
+}
+
+/* 跟随 VSCode 亮色主题 */
+body[data-vscode-theme-kind="vscode-light"] {
+  --cannassist-background: #ffffff;
+  --cannassist-foreground: #0d0d0d;
+  --cannassist-input-bg: #ffffff;
+  --cannassist-border: rgba(0, 0, 0, 0.1);
+}
+
+/* 高对比度主题 */
+body[data-vscode-theme-kind="vscode-high-contrast"] {
+  --cannassist-background: #000000;
+  --cannassist-foreground: #ffffff;
+  --cannassist-input-bg: #000000;
+  --cannassist-border: rgba(255, 255, 255, 0.5);
+}
+
+/* 高对比度亮色主题 */
+body[data-vscode-theme-kind="vscode-high-contrast-light"] {
+  --cannassist-background: #ffffff;
+  --cannassist-foreground: #000000;
+  --cannassist-input-bg: #ffffff;
+  --cannassist-border: rgba(0, 0, 0, 0.5);
+}
+
 body {
   padding: 0;
   color: var(--vscode-editor-foreground);

@@ -155,46 +155,33 @@ export function SkillsSection() {
   };
 
   const handleUploadSkill = async () => {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".zip";
-    
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      
-      setIsUploading(true);
-      setUploadError(null);
-      
-      try {
-        console.log("[SkillsSection] Uploading skill zip:", file.name);
-        
-        const arrayBuffer = await file.arrayBuffer();
-        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-        
-        const result = await ideMessenger.request("skills/uploadZip", {
-          fileName: file.name,
-          fileData: base64,
-        });
-        
-        if (result.status === "success" && result.content?.success) {
-          console.log("[SkillsSection] Skill uploaded successfully:", result);
-          setShowUploadDialog(false);
-          await dispatch(loadSkills());
-        } else if (result.status === "error") {
+    setIsUploading(true);
+    setUploadError(null);
+
+    try {
+      console.log("[SkillsSection] Opening file picker for skill zip...");
+
+      // 使用 VS Code 的文件选择对话框（支持 Remote SSH 场景）
+      const result = await ideMessenger.request("skills/pickAndUploadZip", undefined);
+
+      if (result.status === "success" && result.content?.success) {
+        console.log("[SkillsSection] Skill uploaded successfully:", result);
+        setShowUploadDialog(false);
+        await dispatch(loadSkills());
+      } else if (result.status === "error") {
+        // 用户取消不算错误，不显示错误信息
+        if (result.error !== "User cancelled") {
           setUploadError(result.error || "Failed to upload skill");
-        } else {
-          setUploadError("Failed to upload skill");
         }
-      } catch (error) {
-        console.error("[SkillsSection] Error uploading skill:", error);
-        setUploadError(error instanceof Error ? error.message : "Failed to upload skill");
-      } finally {
-        setIsUploading(false);
+      } else {
+        setUploadError("Failed to upload skill");
       }
-    };
-    
-    input.click();
+    } catch (error) {
+      console.error("[SkillsSection] Error uploading skill:", error);
+      setUploadError(error instanceof Error ? error.message : "Failed to upload skill");
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   return (

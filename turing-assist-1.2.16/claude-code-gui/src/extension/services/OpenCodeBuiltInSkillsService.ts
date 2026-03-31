@@ -365,6 +365,21 @@ export class OpenCodeBuiltInSkillsService {
             for (const entry of contentEntries) {
                 const srcPath = path.join(actualContentDir, entry.name);
                 const dstPath = path.join(targetDir, entry.name);
+
+                // 检查目标是否已存在
+                if (existsSync(dstPath)) {
+                    // 目标已存在，先删除再移动
+                    // 注意：这里可能是用户手动创建的同名 skill，但为了保证内置 skills 的完整性，需要覆盖
+                    console.log("[OpenCodeBuiltInSkillsService] 目标已存在，先删除:", dstPath);
+                    try {
+                        await fs.rm(dstPath, { recursive: true, force: true });
+                    } catch (rmError) {
+                        console.warn("[OpenCodeBuiltInSkillsService] 删除已存在目录失败:", dstPath, rmError);
+                        // 如果删除失败，跳过这个 skill
+                        continue;
+                    }
+                }
+
                 await fs.rename(srcPath, dstPath);
 
                 // 为每个 skill 目录创建 .builtin 标记文件

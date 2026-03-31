@@ -71,14 +71,16 @@ function findLatestSummaryIndex(history: ChatHistoryItem[]): number {
 
 const StepsDiv = styled.div`
   position: relative;
-  background-color: transparent;
+  background-color: var(--cannassist-background, var(--vscode-editor-background));
   min-height: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 
   & > * {
     position: relative;
+    flex-shrink: 0;
   }
 
   .thread-message {
@@ -558,6 +560,7 @@ export function Chat() {
               key={item.message.id}
               style={{
                 minHeight: index === history.length - 1 ? "200px" : 0,
+                flexShrink: 0,
               }}
             >
               <ErrorBoundary

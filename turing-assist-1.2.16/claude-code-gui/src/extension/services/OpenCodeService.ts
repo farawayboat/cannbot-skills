@@ -2479,6 +2479,43 @@ ${skillContent}`;
     }
 
     /**
+     * 获取所有可用的 MCP 工具 ID
+     * 使用 SDK tool.ids() API，不需要 providerID/modelID 参数
+     */
+    async getMcpToolIds(): Promise<string[]> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        try {
+            const result = await this._client.tool.ids();
+            return (result.data ?? []) as string[];
+        } catch (error) {
+            console.error("[OpenCodeService] 获取工具 ID 失败:", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 将工具 ID 按服务器分组
+     * 工具 ID 格式: serverName__toolName (双下划线分隔)
+     */
+    private _groupToolsByServer(toolIds: string[]): Record<string, string[]> {
+        const grouped: Record<string, string[]> = {};
+        for (const toolId of toolIds) {
+            const sep = toolId.indexOf("__");
+            if (sep > 0) {
+                const serverName = toolId.substring(0, sep);
+                if (!grouped[serverName]) {
+                    grouped[serverName] = [];
+                }
+                grouped[serverName].push(toolId);
+            }
+        }
+        return grouped;
+    }
+
+    /**
      * 添加 MCP 服务器
      */
     async addMcpServer(
@@ -3278,9 +3315,136 @@ ${skillContent}`;
                 this.emit("error", properties);
                 break;
 
+            case "mcp.tools.changed":
+                // MCP 工具列表变化事件
+                console.log("[OpenCodeService] mcp.tools.changed 事件:", properties);
+                // 获取 MCP 状态并同步到前端
+                this._handleMcpToolsChanged(properties);
+                break;
+
+            case "mcp.browser.open.failed":
+                // MCP OAuth 浏览器打开失败事件
+                console.log("[OpenCodeService] mcp.browser.open.failed 事件:", properties);
+                // 发出事件通知前端显示错误
+                if (properties?.mcpName) {
+                    this.emit("mcpBrowserOpenFailed", {
+                        mcpName: properties.mcpName,
+                        url: properties.url,
+                        message: `无法打开 MCP 服务器 "${properties.mcpName}" 的 OAuth 认证页面`,
+                    });
+                }
+                break;
+
+            case "project.updated":
+                // 项目配置更新事件
+                console.log("[OpenCodeService] project.updated 事件:", properties);
+                // 项目更新时可能影响 MCP 配置，刷新 MCP 状态
+                this._handleProjectUpdated(properties);
+                break;
+
+            case "global.disposed":
+                // 全局销毁事件
+                console.log("[OpenCodeService] global.disposed 事件:", properties);
+                // 清理所有状态
+                this._handleGlobalDisposed();
+                break;
+
+            case "server.instance.disposed":
+                // 服务器实例销毁事件
+                console.log("[OpenCodeService] server.instance.disposed 事件:", properties);
+                // 服务器实例销毁时清理相关状态
+                if (properties?.directory) {
+                    this.emit("serverInstanceDisposed", { directory: properties.directory });
+                }
+                break;
+
             default:
                 console.log(`[OpenCodeService] 未处理的事件类型: ${eventType}`);
         }
+    }
+
+    /**
+     * 处理 MCP 工具列表变化事件
+     * 当 MCP 服务器的工具列表发生变化时调用
+     */
+    private async _handleMcpToolsChanged(properties: any): Promise<void> {
+        console.log("[OpenCodeService] _handleMcpToolsChanged:", properties);
+
+        // 从 properties 中获取服务器名称
+        const serverName = properties?.server;
+        if (serverName) {
+            console.log(`[OpenCodeService] MCP 服务器 ${serverName} 的工具列表已更新`);
+        }
+
+        // 获取最新的 MCP 状态（包括工具列表）
+        try {
+            const status = await this.getMcpStatus();
+            console.log("[OpenCodeService] 获取最新 MCP 状态:", status);
+
+            // 同时获取工具 ID 并按服务器分组
+            let toolsByServer: Record<string, string[]> = {};
+            try {
+                const toolIds = await this.getMcpToolIds();
+                toolsByServer = this._groupToolsByServer(toolIds);
+                console.log("[OpenCodeService] 工具按服务器分组:", toolsByServer);
+            } catch (toolError) {
+                console.warn("[OpenCodeService] 获取工具 ID 失败:", toolError);
+            }
+
+            // 发送 MCP 状态更新事件到前端（包含工具信息）
+            this.emit("mcpStatus", { status, tools: toolsByServer });
+        } catch (error) {
+            console.error("[OpenCodeService] 获取 MCP 状态失败:", error);
+        }
+    }
+
+    /**
+     * 处理项目更新事件
+     * 当项目配置发生变化时调用
+     */
+    private async _handleProjectUpdated(properties: any): Promise<void> {
+        console.log("[OpenCodeService] _handleProjectUpdated:", properties);
+
+        // 项目配置更新可能影响 MCP 配置，需要刷新 MCP 状态
+        try {
+            const status = await this.getMcpStatus();
+            console.log("[OpenCodeService] 项目更新后获取 MCP 状态:", status);
+
+            // 同时获取工具 ID 并按服务器分组
+            let toolsByServer: Record<string, string[]> = {};
+            try {
+                const toolIds = await this.getMcpToolIds();
+                toolsByServer = this._groupToolsByServer(toolIds);
+                console.log("[OpenCodeService] 项目更新后工具分组:", toolsByServer);
+            } catch (toolError) {
+                console.warn("[OpenCodeService] 获取工具 ID 失败:", toolError);
+            }
+
+            // 发送 MCP 状态更新事件到前端（包含工具信息）
+            this.emit("mcpStatus", { status, tools: toolsByServer });
+
+            // 同时发出项目更新事件
+            this.emit("projectUpdated", properties);
+        } catch (error) {
+            console.error("[OpenCodeService] 项目更新后获取 MCP 状态失败:", error);
+        }
+    }
+
+    /**
+     * 处理全局销毁事件
+     * 当服务器全局销毁时调用，清理所有状态
+     */
+    private _handleGlobalDisposed(): void {
+        console.log("[OpenCodeService] _handleGlobalDisposed: 清理所有状态");
+
+        // 清理活动会话
+        this._activeSessions.clear();
+
+        // 发出全局销毁事件
+        this.emit("globalDisposed");
+
+        // 同时发出 MCP 状态更新（空状态）
+        this.emit("mcpStatus", { servers: [] });
     }
 
     /**

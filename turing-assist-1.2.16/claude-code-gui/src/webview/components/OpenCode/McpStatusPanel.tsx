@@ -6,7 +6,6 @@
  *
  * 功能：
  * - 显示已配置的 MCP 服务器列表及其状态
- * - 支持启用/禁用服务器
  * - 点击打开配置对话框
  * - 手动刷新配置
  *
@@ -19,7 +18,6 @@ import {
     XCircle,
     AlertCircle,
     Loader2,
-    Power,
     Settings,
     Plus,
     Wrench,
@@ -33,7 +31,6 @@ import {
     useOpenCodeMCPStore,
     type OpenCodeMCPServerState,
     type OpenCodeMCPServerStatus,
-    isBuiltInMCPName,
 } from "../../stores/opencodeMcpStore";
 import { getVSCode } from "../../hooks/useVSCode";
 import {
@@ -140,20 +137,17 @@ function getServerIcon(server: OpenCodeMCPServerState): React.ReactNode {
 
 interface ServerItemProps {
     server: OpenCodeMCPServerState;
-    onToggle: () => void;
     onConfigure: () => void;
     onDelete: () => void;
 }
 
 const ServerItem = memo(function ServerItem({
     server,
-    onToggle,
     onConfigure,
     onDelete,
 }: ServerItemProps) {
     const statusInfo = getStatusInfo(server.status);
     const toolCount = server.tools.length;
-    const isBuiltIn = server.config.isBuiltIn || isBuiltInMCPName(server.config.id);
 
     return (
         <div className="flex items-center gap-3 px-3 py-2.5 hover:bg-white/5 transition-colors group">
@@ -168,12 +162,6 @@ const ServerItem = memo(function ServerItem({
                     <span className="text-sm font-medium text-white/90 truncate">
                         {server.config.name}
                     </span>
-                    {/* 内置标签 */}
-                    {isBuiltIn && (
-                        <span className="text-xs bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">
-                            内置
-                        </span>
-                    )}
                     {/* 状态徽章 */}
                     <span className={cn("flex items-center gap-1 text-xs", statusInfo.color)}>
                         {statusInfo.icon}
@@ -196,42 +184,25 @@ const ServerItem = memo(function ServerItem({
 
             {/* 操作按钮 */}
             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                {/* 启用/禁用 */}
-                <button
-                    type="button"
-                    onClick={onToggle}
-                    className={cn(
-                        "p-1.5 rounded-md transition-colors",
-                        server.config.enabled
-                            ? "text-green-400 hover:bg-green-400/10"
-                            : "text-white/30 hover:bg-white/10"
-                    )}
-                    title={server.config.enabled ? "禁用服务器" : "启用服务器"}
-                >
-                    <Power className="size-3.5" />
-                </button>
-
                 {/* 配置 */}
                 <button
                     type="button"
                     onClick={onConfigure}
                     className="p-1.5 rounded-md text-white/50 hover:text-white/80 hover:bg-white/10 transition-colors"
-                    title={isBuiltIn ? "查看配置" : "配置服务器"}
+                    title="配置服务器"
                 >
                     <Settings className="size-3.5" />
                 </button>
 
-                {/* 删除 - 内置 MCP 不显示删除按钮 */}
-                {!isBuiltIn && (
-                    <button
-                        type="button"
-                        onClick={onDelete}
-                        className="p-1.5 rounded-md text-white/50 hover:text-red-400 hover:bg-red-400/10 transition-colors"
-                        title="删除服务器"
-                    >
-                        <Trash2 className="size-3.5" />
-                    </button>
-                )}
+                {/* 删除 */}
+                <button
+                    type="button"
+                    onClick={onDelete}
+                    className="p-1.5 rounded-md text-white/50 hover:text-red-400 hover:bg-red-400/10 transition-colors"
+                    title="删除服务器"
+                >
+                    <Trash2 className="size-3.5" />
+                </button>
             </div>
         </div>
     );
@@ -248,17 +219,28 @@ export const McpStatusPanel = memo(function McpStatusPanel({
     onClose,
 }: McpStatusPanelProps) {
     const servers = useOpenCodeMCPStore((state) => state.servers);
-    const toggleServer = useOpenCodeMCPStore((state) => state.toggleServer);
     const deleteServer = useOpenCodeMCPStore((state) => state.deleteServer);
     const setSelectedServer = useOpenCodeMCPStore((state) => state.setSelectedServer);
     const [isRefreshing, setIsRefreshing] = useState(false);
+
+    // 删除确认对话框状态（必须在 useEffect 之前定义）
+    const [deleteConfirm, setDeleteConfirm] = useState<{
+        open: boolean;
+        serverId: string | null;
+        serverName: string;
+    }>({
+        open: false,
+        serverId: null,
+        serverName: "",
+    });
 
     // 面板 ref，用于检测点击外部
     const panelRef = useRef<HTMLDivElement>(null);
 
     // 点击外部关闭面板
     useEffect(() => {
-        if (!open || !onOpenChange) return;
+        // 当删除确认对话框打开时，不处理外部点击
+        if (!open || !onOpenChange || deleteConfirm.open) return;
 
         const handleClickOutside = (event: MouseEvent) => {
             if (panelRef.current && !panelRef.current.contains(event.target as Node)) {
@@ -275,101 +257,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
             clearTimeout(timeoutId);
             document.removeEventListener("mousedown", handleClickOutside);
         };
-    }, [open, onOpenChange]);
-
-    // 删除确认对话框状态
-    const [deleteConfirm, setDeleteConfirm] = useState<{
-        open: boolean;
-        serverId: string | null;
-        serverName: string;
-    }>({
-        open: false,
-        serverId: null,
-        serverName: "",
-    });
-
-    const handleToggle = useCallback(
-        (id: string) => {
-            // 获取服务器当前状态
-            const server = servers.find((s) => s.config.id === id);
-            if (!server) return;
-
-            // 计算新的启用状态（与当前状态相反）
-            const newEnabled = !server.config.enabled;
-
-            // 更新本地 store
-            toggleServer(id);
-
-            // 发送消息到后端，持久化更改到配置文件
-            const vscodeApi = getVSCode();
-            if (vscodeApi) {
-                const isBuiltIn = server.config.isBuiltIn || isBuiltInMCPName(id);
-                const { setServerStatus } = useOpenCodeMCPStore.getState();
-
-                // 如果是启用操作，先设置状态为 "connecting"
-                if (newEnabled) {
-                    setServerStatus(id, "connecting");
-                    console.log("[McpStatusPanel] 设置 MCP 服务器", id, "状态为 connecting");
-                }
-
-                // 对于内置 MCP，只发送 type 和 enabled，由后端处理配置合并
-                // 对于其他 MCP，发送完整配置（使用后端期望的格式）
-                const fullConfig: {
-                    type: "local" | "remote";
-                    enabled: boolean;
-                    command?: string[];
-                    environment?: Record<string, string>;
-                    url?: string;
-                    headers?: Record<string, string>;
-                } = {
-                    type: server.config.type,
-                    enabled: newEnabled,
-                };
-
-                if (!isBuiltIn) {
-                    // 非 built-in MCP，添加完整配置
-                    // 注意：后端期望 command 是数组格式
-                    if (server.config.type === "local") {
-                        // 将 command 和 args 合并为数组
-                        const commandArray: string[] = [];
-                        if (server.config.command) {
-                            commandArray.push(server.config.command);
-                        }
-                        if (server.config.args && server.config.args.length > 0) {
-                            commandArray.push(...server.config.args);
-                        }
-                        if (commandArray.length > 0) {
-                            fullConfig.command = commandArray;
-                        }
-                        if (server.config.env) {
-                            fullConfig.environment = server.config.env;
-                        }
-                    } else if (server.config.type === "remote") {
-                        if (server.config.url) {
-                            fullConfig.url = server.config.url;
-                        }
-                        if (server.config.headers) {
-                            fullConfig.headers = server.config.headers;
-                        }
-                    }
-                }
-
-                // 使用服务器的 source 属性，如果没有则默认为 "global"
-                // 注意：source 是在 importFromConfig 时根据配置来源设置的
-                const target = server.config.source || "global";
-
-                vscodeApi.postMessage({
-                    type: "opencode.updateMcpServer",
-                    name: id,
-                    config: fullConfig,
-                    target,
-                });
-
-                console.log("[McpStatusPanel] 切换 MCP 服务器:", id, "enabled:", newEnabled, "target:", target);
-            }
-        },
-        [toggleServer, servers]
-    );
+    }, [open, onOpenChange, deleteConfirm.open]);
 
     const handleConfigure = useCallback(
         (id: string) => {
@@ -384,13 +272,6 @@ export const McpStatusPanel = memo(function McpStatusPanel({
         (serverId: string) => {
             const server = servers.find((s) => s.config.id === serverId);
             if (!server) return;
-
-            // 内置 MCP 不允许删除
-            const isBuiltIn = server.config.isBuiltIn || isBuiltInMCPName(serverId);
-            if (isBuiltIn) {
-                console.warn("[McpStatusPanel] 内置 MCP 服务器不允许删除:", serverId);
-                return;
-            }
 
             setDeleteConfirm({
                 open: true,
@@ -535,7 +416,6 @@ export const McpStatusPanel = memo(function McpStatusPanel({
                         <ServerItem
                             key={server.config.id}
                             server={server}
-                            onToggle={() => handleToggle(server.config.id)}
                             onConfigure={() => handleConfigure(server.config.id)}
                             onDelete={() => handleDeleteClick(server.config.id)}
                         />

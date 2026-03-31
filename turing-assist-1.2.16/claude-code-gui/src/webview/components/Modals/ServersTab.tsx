@@ -117,17 +117,6 @@ const ServerCard: React.FC<{
                         </button>
                     </div>
                 </div>
-
-                {/* Details */}
-                <div className="mt-2 text-[11px] text-white/40 font-mono truncate">
-                    {isStdio ? (
-                        <span>
-                            {server.command} {server.args?.join(" ")}
-                        </span>
-                    ) : (
-                        <span>{server.url}</span>
-                    )}
-                </div>
             </div>
         </div>
     );

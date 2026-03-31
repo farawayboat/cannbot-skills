@@ -17,13 +17,24 @@
 }
 
 .tiptap p.is-editor-empty:first-child::before {
-  color: #646464; /* lightGray */
+  color: rgba(255, 255, 255, 0.3); /* 与opencode一致的白色半透明 */
   content: attr(data-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
   white-space: nowrap;
   width: 1px;
+}
+
+/* 亮色主题下的placeholder颜色 */
+body[data-vscode-theme-kind="vscode-light"] .tiptap p.is-editor-empty:first-child::before,
+body[data-vscode-theme-kind="vscode-high-contrast-light"] .tiptap p.is-editor-empty:first-child::before {
+  color: rgba(0, 0, 0, 0.5);
+}
+
+/* 高对比度主题下的placeholder颜色 */
+body[data-vscode-theme-kind="vscode-high-contrast"] .tiptap p.is-editor-empty:first-child::before {
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .gap-cursor {

@@ -6,8 +6,10 @@
  *
  * 配置来源：
  * - 全局配置：~/.config/opencode/opencode.json
- * - 项目配置：{projectRoot}/opencode.json
+ * - 项目配置：{projectRoot}/.opencode/opencode.json
  * - 合并策略：项目配置覆盖全局配置
+ *
+ * 注意：不支持内置 MCP 服务器，所有 MCP 配置都由用户手动添加。
  *
  * @module stores/opencodeMcpStore
  */
@@ -18,18 +20,6 @@ import type { ToolDefinition } from "../types";
 // ============================================================================
 // Types
 // ============================================================================
-
-/**
- * 内置 MCP 服务器名称列表
- */
-export const BUILT_IN_MCP_NAMES = ["sequential-thinking", "zhipu-web-search"] as const;
-
-/**
- * 检查是否为内置 MCP 服务器名称
- */
-export function isBuiltInMCPName(name: string): boolean {
-    return BUILT_IN_MCP_NAMES.includes(name as any);
-}
 
 /**
  * OpenCode MCP 服务器状态
@@ -119,8 +109,6 @@ export interface OpenCodeMCPServerUIConfig {
     icon?: string;
     /** 配置来源 */
     source?: "global" | "project";
-    /** 是否为内置 MCP */
-    isBuiltIn?: boolean;
 }
 
 /**
@@ -236,14 +224,12 @@ const convertToUIConfig = (
     config: OpenCodeMCPServerConfig,
     source: "global" | "project",
 ): OpenCodeMCPServerUIConfig => {
-    const isBuiltIn = isBuiltInMCPName(name);
     const base: OpenCodeMCPServerUIConfig = {
         id: name,
         name,
         type: config.type,
         enabled: config.enabled !== false,
         source,
-        isBuiltIn,
     };
 
     if (config.type === "local") {
@@ -353,12 +339,6 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
     deleteServer: (id) =>
         set((state) => {
-            // 检查是否为内置 MCP
-            const server = state.servers.find((s) => s.config.id === id);
-            if (server?.config.isBuiltIn) {
-                console.warn(`[OpenCodeMCPStore] 不能删除内置 MCP: ${id}`);
-                return state; // 阻止删除，返回原状态
-            }
             return {
                 servers: state.servers.filter((server) => server.config.id !== id),
                 selectedServerId:
@@ -498,10 +478,16 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
                 if (existingServer) {
                     // 更新现有服务器，保留运行时状态（包括 status, tools 等）
-                    console.log(`[OpenCodeMCPStore] 更新现有服务器: ${name}, 当前状态: ${existingServer.status}`);
+                    // 【修复】使用配置文件中的 enabled 状态，而不是总是保留本地状态
+                    // 原因：保留本地状态会导致禁用操作被覆盖（配置文件更新后触发重新加载，又会恢复旧状态）
+                    console.log(`[OpenCodeMCPStore] 更新现有服务器: ${name}, 当前状态: ${existingServer.status}, 本地enabled: ${existingServer.config.enabled}, 配置enabled: ${uiConfig.enabled}`);
                     newServersMap.set(name, {
                         ...existingServer,
-                        config: uiConfig,
+                        config: {
+                            ...uiConfig,
+                            // 使用配置文件中的 enabled 状态（修复自动启用/禁用问题）
+                            enabled: uiConfig.enabled,
+                        },
                     });
                 } else {
                     console.log(`[OpenCodeMCPStore] 创建新服务器: ${name}`);
