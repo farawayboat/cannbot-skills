@@ -4,14 +4,15 @@
 # =============================================================================
 # Validates structure correctness for all skills.
 # Rules tested:
-# - S-STR-01: YAML Front Matter format (---包裹)
+# - S-STR-01: YAML Front Matter format (---wrapped)
 # - S-STR-02: name field exists
 # - S-STR-03: description field exists
-# - S-STR-04: references/ directory not empty (if exists)
 # - S-STR-05: name length 1-64 characters
 # - S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - S-STR-07: description length 1-1024 characters
-# - S-STR-08: All links point to existing files
+# - S-STR-08: references quality check (warning)
+# - S-STR-09: No Windows-style paths (warning)
+# Note: S-STR-04 is N/A for skills (dependencies only for agents/teams)
 # =============================================================================
 
 set -euo pipefail
@@ -42,17 +43,17 @@ echo ""
 # ============================================
 # Test 1: Skill Structure Validation
 # ============================================
-print_section_header "Test: Skill Structure (S-STR-01 to S-STR-07)"
+print_section_header "Test: Skill Structure (S-STR-01 to S-STR-07, S-STR-08 to S-STR-09)"
 
 for skill in $ALL_SKILLS; do
     skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
-    
+
     if [ ! -f "$skill_file" ]; then
         print_skip "$skill: SKILL.md not found"
         continue
     fi
-    
-    if validate_skill_structure "$skill_file"; then
+
+    if validate_entity_structure "$skill_file" "skill" "S-STR" "$skill"; then
         ((structure_pass++)) || true
     else
         ((structure_fail++)) || true
@@ -64,7 +65,7 @@ echo ""
 # ============================================
 # Test 2: Link Validity
 # ============================================
-print_section_header "Test: Link Validity (S-STR-08)"
+print_section_header "Test: Link Validity"
 
 for skill_path in "$SKILLS_DIR/skills"/*/SKILL.md; do
     if [ -f "$skill_path" ]; then

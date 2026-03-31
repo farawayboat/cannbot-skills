@@ -32,7 +32,7 @@ LEVEL="${1:-project}"
 TOOL="${2:-opencode}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$SCRIPT_DIR"
+PROJECT_ROOT="$PWD"  # 使用当前工作目录，而非脚本所在目录
 ASCEND_AGENT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 if [ "$LEVEL" = "--help" ]; then
@@ -118,11 +118,11 @@ mkdir -p "$OPENCODE_CONFIG_DIR"
 
 if [ "$TOOL" = "opencode" ]; then
     echo "Installing AGENTS.md..."
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$OPENCODE_CONFIG_DIR/AGENTS.md"
     echo "  Linked: AGENTS.md -> $OPENCODE_CONFIG_DIR/AGENTS.md"
 else
     echo "Installing CLAUDE.md..."
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$OPENCODE_CONFIG_DIR/CLAUDE.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$OPENCODE_CONFIG_DIR/CLAUDE.md"
     echo "  Linked: CLAUDE.md -> $OPENCODE_CONFIG_DIR/CLAUDE.md"
 fi
 
