@@ -18,7 +18,7 @@ metadata:
 > - 项目文档：`docs/zh/develop/aicore_develop_guide.md`（工程创建、算子定义）
 
 ## 阶段目标
-基于 `references/skeleton/new_op` 模板创建新算子目录，完成文件重命名和占位符替换，实现 `op_host` 层的 `def` 和 `infershape`。
+基于 `references/skeleton/new_op` 模板创建新算子目录，完成文件重命名和占位符替换，实现 `op_host` 层的 `def`。`infershape` 仅在 `need_graph=true` 时保留并实现。
 
 ## 框架参考
 
@@ -113,7 +113,7 @@ op_api/<op_name>_util.cpp
 
 ### 4. 实现核心文件
 - 实现 `<op_name>_def.cpp`
-- 实现 `<op_name>_infershape.cpp`
+- 若 `need_graph=true`，实现 `<op_name>_infershape.cpp`
 - 更新 README.md 和文档
 
 ### 5. 清理不需要的文件
@@ -187,6 +187,7 @@ rm -f mc2/<op_name>/op_api/<op_name>_util.cpp
 ## 阶段检查清单
 
 - [ ] 是否确认模板适配性
+- [ ] 是否确认使用 `references/skeleton/new_op/` 作为唯一默认模板基线
 - [ ] 是否确认目录和命名映射
 - [ ] 是否明确 need_graph / need_arch_split
 - [ ] 是否产出 def.cpp

@@ -38,12 +38,41 @@ metadata:
 - 先完成切分策略，再补充 TilingData 字段
 - 先确认 workspace、block dim、tiling key 的设计，再写代码
 - 先区分通用算子与通信类算子，再决定字段布局
+- 头文件路径必须与同级 `mc2/` 正式算子风格一致，避免误引用 `experimental/` 下同名头文件
+
+## 简单算子反过度设计规则
+
+- 对 vector / elementwise / 简单通信融合算子，`TilingData` 默认只保留最小必要调度字段
+- 禁止默认展开每轮 offset 数组、每段区间数组等执行期可推导信息
+- 禁止默认将 staging buffer / double buffer 控制字段放入 `TilingData`
+- 只有用户明确要求，或 kernel 无法可靠自行推导时，才允许增加额外字段
+
+## Host 预计算与 Kernel 动态计算分工
+
+- 推荐在 Tiling 阶段预计算：
+  - 每核处理量
+  - 每 tile 处理量
+  - 总元素数 / 总工作量
+  - 轮次
+  - 尾块大小
+- 推荐保留到 Kernel 动态计算：
+  - 当前轮 offset
+  - 当前 tile offset
+  - 当前轮工作范围
+- 若 plan 阶段已经记录用户的 TilingData 设计偏好，必须优先遵守
+
+## 字段命名与注释要求
+
+- `TilingData` 字段名应直观表达其语义，例如 `per-rank`、`per-turn`、`per-core`、`total`、`tail`
+- 每个字段默认补充简洁注释，说明含义与用途
+- 对 MC2 Tiling 公共头文件，优先使用显式正式路径，如 `op_host/op_tiling/mc2_tiling_utils.h`，避免使用 `tiling/mc2_tiling_utils.h` 这类可能命中 `experimental/` 的写法
 
 ## 阶段开始确认
 
 - 是否按 skeleton 的默认 Tiling 目录框架执行？
 - 是否需要按通信/非通信算子分别处理 `TilingData`？
 - 是否有额外的切分策略或 TilingKey 分支约束？
+- 若 plan 阶段已给出 TilingData 设计偏好，是否直接按该偏好执行？
 
 ## 建议调用能力
 

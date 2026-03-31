@@ -34,7 +34,7 @@ Stage 0 (规划) → [确认] → Stage 1 (Host) → [确认] → Stage 2 (Aclnn
 ## 执行规则
 
 - 用户可以从任一阶段直接开始
-- 每个阶段开始前，先向用户确认本阶段如何完成、是否有额外指示、是否允许默认实现方式
+- 默认直接执行当前阶段；只有存在关键分叉、实现策略不明确、或文档无法裁决的问题时，才整理问题给用户确认
 - 阶段之间必须等待用户确认
 - 每一阶段结束后输出阶段总结、变更清单和下一步建议
 - 不得自动进入下一阶段
@@ -51,7 +51,7 @@ Stage 0 (规划) → [确认] → Stage 1 (Host) → [确认] → Stage 2 (Aclnn
 - `references/stage5-verify.md`：Stage 5 说明（优先，作为模板主入口）
 - `references/skeleton/`：算子骨架模板
 
-代码生成时，优先参考 `references/skeleton/` 中的目录结构和文件骨架，再结合对应 `stage*.md` 填充内容。
+代码生成时，默认必须从 `references/skeleton/new_op/` 复制生成目录结构和文件骨架，再结合对应 `stage*.md` 填充内容。除非用户明确指定其他模板，否则不得改用仓内其他 template 作为主基线。
 
 ## 协同能力
 
@@ -60,6 +60,19 @@ MC2 开发过程中，应有意识地结合现有 AscendC 能力：
 - `ascendc-docs-search`：用于查找官方文档、API 示例和参考实现
 - `ascendc-api-best-practices`：用于核对 API 语义、参数约束和常见坑位
 - `ascendc-tiling-design`：用于规划多核切分、UB 切分、Buffer 规划和分支设计
+
+## 头文件路径规则
+
+- 新算子生成后，必须检查头文件来源是否与同级 `mc2/` 正式算子一致，避免误引用 `experimental/` 下的同名头文件
+- 对于 MC2 公共头文件，优先使用显式、稳定的正式路径，例如：
+  - `common/utils/op_mc2.h`
+  - `common/utils/op_mc2_def.h`
+  - `op_host/op_tiling/mc2_tiling_utils.h`
+- 禁止使用可能解析到 `experimental/` 目录的歧义写法，例如：
+  - `op_mc2.h`
+  - `op_mc2_def.h`
+  - `tiling/mc2_tiling_utils.h`
+- 若仓内同级正式 MC2 算子已有统一 include 风格，应优先与其保持一致
 
 ## 决策表
 
@@ -87,8 +100,8 @@ MC2 开发过程中，应有意识地结合现有 AscendC 能力：
 
 - Stage 1：必须先确认模板、目录、命名和保留项
 - Stage 2：必须先确认两段式接口、参数约束和错误码
-- Stage 3：必须先确认切分、workspace 和 TilingData 设计
-- Stage 4：必须先确认计算流程、同步点和架构分支
+- Stage 3：必须先确认切分、workspace 和 TilingData 设计；若 plan 阶段已记录用户的 tilingData 偏好，必须优先遵守
+- Stage 4：必须先确认计算流程、同步点和架构分支；若 plan 阶段已记录用户的 kernel 计算逻辑偏好，必须优先遵守
 - Stage 5：必须区分编译验证与运行验证
 
 ## 阶段检查清单
@@ -98,7 +111,7 @@ MC2 开发过程中，应有意识地结合现有 AscendC 能力：
 - Stage 2：是否确认两段式接口；是否明确参数校验；是否明确 workspace 与错误码
 - Stage 3：是否明确切分策略；是否明确 TilingData；是否明确 TilingKey；是否明确注册写法
 - Stage 4：是否明确基于 Stage 3 TilingKey 的计算流程；是否明确同步点；是否明确 arch 分支
-- Stage 5-编译：是否仅做编译验证；是否记录构建产物与错误信息
+- Stage 5-编译：是否仅做编译验证；是否记录构建产物与错误信息；是否保存构建日志路径；是否区分代码错误/构建链错误/环境错误
 - Stage 5-运行：是否记录用例、误差和运行现象；是否区分 runtime / precision 问题
 
 ## 阶段启动规则

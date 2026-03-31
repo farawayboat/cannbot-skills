@@ -67,15 +67,23 @@ cd <project_root>
 # 3. 清理
 bash build.sh --make_clean
 
-# 4. 编译
-bash build.sh --ophost --soc=<soc_version> --ops=<op_name> -j8
-# 或
+# 4. 编译（默认使用 --pkg 做完整编译验证）
 bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8
+# 如需缩小范围，可按需补充 --ophost / --opapi / --opkernel 的定向检查
+
+# 5. 保存日志（推荐）
+bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8 2>&1 | tee output/logs/<op_name>_<verify_type>.log
 ```
 
 ## 禁止事项
-- ❌ 禁止修改任何代码
+- ❌ 禁止新增功能或偏离当前阶段目标
 - ❌ 禁止忽略错误
+
+## 允许的最小修复
+
+- 允许为通过编译/构建做最小必要收口修复
+- 修复必须记录：修改了什么、为什么需要修改、是否改变语义
+- 不得借编译修复之名继续扩展新功能
 
 ## 输出格式
 
@@ -97,11 +105,15 @@ bash build.sh --pkg --soc=<soc_version> --ops=<op_name> -j8
 
 - 算子: <op_name>
 - SOC: <soc_version>
+- 日志: output/logs/<op_name>_<verify_type>.log
 
 ### 错误详情
 1. 文件: <file>:<line>
    类型: <error_type>
    信息: <error_message>
+
+### 错误分类
+- 代码错误 / 构建链错误 / 环境错误
 
 ### 修复建议
 <具体建议>
