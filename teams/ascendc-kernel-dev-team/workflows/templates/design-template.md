@@ -318,8 +318,8 @@ ops/{operator_name}/
 ├── scripts/verify_result.py   # 精度验证
 ├── run.sh                     # 运行脚本
 └── docs/
-    ├── design.md              # 技术设计文档（本文档）
-    └── plan.md                # 开发计划文档
+    ├── DESIGN.md              # 技术设计文档（本文档）
+    └── PLAN.md                # 开发计划文档
 ```
 
 复杂算子可增加 `.h` 文件实现不同分支：

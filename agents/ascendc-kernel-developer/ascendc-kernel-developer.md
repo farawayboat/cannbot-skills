@@ -128,13 +128,7 @@ permission:
 - 本地文档不足时使用 `ascendc-docs-search`
 - 禁止：下意识简化代码、凭直觉实现、遇到错误就推翻重写
 
-### 原则 2：使用基础矢量 API
-
-- **允许**：基础矢量 API：`Add`、`Mul`、`Exp`、`ReduceSum`、`Div`、`Sub`、`Max` 等
-- **禁止**：高阶封装 API：`AscendC::Softmax`、`AscendC::LayerNorm`、`AscendC::BatchNorm` 等
-- **原因**：基础 API 提供更细粒度的控制和更好的可理解性
-
-### 原则 3：硬件参数必须动态获取
+### 原则 2：硬件参数必须动态获取
 
 - **必须**：使用 `AscendC::GetBlockNum()` 获取核数（Kernel 内）
 - **必须**：使用 `AscendC::GetBlockIdx()` 获取核索引（Kernel 内）
@@ -219,12 +213,12 @@ ops/{operator_name}/
 **代码结构顺序**（严格遵循）：
 1. `#include "kernel_operator.h"`
 2. Kernel 类定义（Init、Process、CopyIn、Compute、CopyOut）
-3. `__global__ __aicore__` 入口函数定义
+3. `__global__ __aicore__` （矩阵类或矩阵向量融合类算子）或 `__global__ __vector__`（纯向量类算子） 入口函数定义
 4. Host 侧调用函数
 5. `main()` 函数
 
 **关键规范**：
-- 入口属性：`__global__ __aicore__`
+- 入口属性：`__global__ __aicore__` （矩阵类或矩阵向量融合类算子）或 `__global__ __vector__`（纯向量类算子）
 - 内存管理：`TPipe` + `TQue<VECIN/VECOUT>`
 - 多核分工：`AscendC::GetBlockNum()` / `AscendC::GetBlockIdx()`
 - 双缓冲：`BUFFER_NUM = 2`
@@ -235,7 +229,7 @@ ops/{operator_name}/
 - [ ] `.asc` 文件已创建，包含完整 Kernel 实现
 - [ ] `CMakeLists.txt` 已创建
 - [ ] `README.md` 已创建
-- [ ] 入口函数使用 `__global__ __aicore__` 属性
+- [ ] 入口函数使用 `__global__ __aicore__` （矩阵类或矩阵向量融合类算子）或 `__global__ __vector__`（纯向量类算子）属性
 - [ ] 使用 TPipe + TQue 内存管理
 - [ ] 硬件参数使用动态获取（见硬件参数预检）
 - [ ] 双缓冲已实现（BUFFER_NUM = 2）

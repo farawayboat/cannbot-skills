@@ -73,7 +73,6 @@ AscendC::DataCopy(xLocal, xGm, dataLength);  // 危险！
 - ❌ 不要使用动态内存分配（`new`/`malloc`）
 - ❌ 不要使用递归调用
 - ❌ 不要使用未初始化的变量
-- ❌ 不要使用高阶封装 API（算子级封装）
 - ❌ 不要写死硬件参数（核数、UB大小、TILE_LENGTH）
 
 ---
@@ -179,7 +178,7 @@ python workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.t
 
 - [ ] 所有分支代码风格一致
 - [ ] 变量命名一致
-- [ ] 文件路径与 design.md 一致
+- [ ] 文件路径与 DESIGN.md 一致
 - [ ] 分支数量与设计一致
 
 ### 2.3 性能优化
