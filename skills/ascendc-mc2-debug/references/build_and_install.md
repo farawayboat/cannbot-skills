@@ -192,3 +192,14 @@ bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j64
 # 4. 配置环境变量
 export LD_LIBRARY_PATH=${ASCEND_HOME_PATH}/opp/vendors/custom_transformer/op_api/lib:${LD_LIBRARY_PATH}
 ```
+
+---
+
+## 5. 删除算子包
+
+自定义算子包不支持卸载，需要手动删除：
+
+```bash
+rm -rf ${ASCEND_HOME_PATH}/opp/vendors/custom_transformer
+# 编辑 ${ASCEND_HOME_PATH}/opp/vendors/config.ini，移除 load_priority 中 custom 对应的行
+```
