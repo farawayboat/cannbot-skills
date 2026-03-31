@@ -594,7 +594,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     const url = new URL("https://gitcode.com/oauth/authorize");
     const params = {
       response_type: "code",
-      client_id: hubEnv.WORKOS_CLIENT_ID,
+      client_id: "bd0cd1933a8a4241a05bb56c6a66edae",
       redirect_uri: this.redirectUri,
       state: stateId,
     };
@@ -784,7 +784,10 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     
     function startSSEConnection() {
       const state = new URLSearchParams(oauthUrl).get('state');
-      const sseUrl = '${this.redirectUri.replace('/oauth/callback', '/oauth/sse')}?state=' + state;
+      const redirectUri = '${this.redirectUri}';
+      const baseUrl = new URL(redirectUri);
+      baseUrl.pathname = '/oauth/sse';
+      const sseUrl = baseUrl.toString() + '&state=' + state;
       
       console.log('[WebIDE] Starting SSE connection:', sseUrl);
       
