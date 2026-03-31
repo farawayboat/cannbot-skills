@@ -787,7 +787,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       const redirectUri = '${this.redirectUri}';
       const baseUrl = new URL(redirectUri);
       baseUrl.pathname = '/oauth/sse';
-      const sseUrl = baseUrl.toString() + '&state=' + state;
+      const sseUrl = baseUrl.toString() + '?state=' + state;
       
       console.log('[WebIDE] Starting SSE connection:', sseUrl);
       
@@ -815,7 +815,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
           
           eventSource.close();
           
-          window.parent.postMessage({ type: "oauth-callback", code: data.code, state: data.state }, "*");
+          vscode.postMessage({ type: "oauth-callback", code: data.code, state: data.state });
         }
       });
       
@@ -828,7 +828,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         
         eventSource.close();
         
-        window.parent.postMessage({ type: "oauth-callback", error: data.message }, "*");
+        vscode.postMessage({ type: "oauth-callback", error: data.message });
       });
       
       eventSource.addEventListener('timeout', function(event) {
@@ -839,7 +839,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         
         eventSource.close();
         
-        window.parent.postMessage({ type: "oauth-callback", error: "Authorization timeout" }, "*");
+        vscode.postMessage({ type: "oauth-callback", error: "Authorization timeout" });
       });
       
       eventSource.addEventListener('heartbeat', function(event) {
@@ -883,19 +883,20 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
 <body>
   <iframe src="${oauthUrl}" id="oauth-frame"></iframe>
   <script>
+    const vscode = acquireVsCodeApi();
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");
     const state = params.get("state");
     const error = params.get("error");
 
     if (code || error) {
-      window.parent.postMessage({ type: "oauth-callback", code, state, error }, "*");
+      vscode.postMessage({ type: "oauth-callback", code, state, error });
     }
 
     window.addEventListener("message", (event) => {
       const data = event.data;
       if (data && (data.type === "oauth-callback" || data.type === "authorization_code")) {
-        window.parent.postMessage({ type: "oauth-callback", code: data.code, state: data.state }, "*");
+        vscode.postMessage({ type: "oauth-callback", code: data.code, state: data.state });
       }
     });
   </script>
