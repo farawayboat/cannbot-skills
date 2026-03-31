@@ -63,7 +63,7 @@ grep -rl "同步\|Barrier\|Sync" asc-devkit/docs/api/context/ | head -10
 ### 3. 按硬件平台过滤
 
 ```bash
-# 查找 A3 服务器（950PR）支持的 Add API
+# 查找 950PR 支持的 Add API
 grep -l "Ascend 950PR" asc-devkit/docs/api/context/Add*.md
 
 # 查找 A2 服务器支持的 API
