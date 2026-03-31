@@ -4,7 +4,7 @@
 >
 > **用途**：编译 mc2 算子包并安装到 CANN vendors 目录
 >
-> **前置条件**：步骤1环境探测已完成
+> **前置条件**：步骤0信息收集 + 步骤1环境探测已完成
 
 ---
 
@@ -18,6 +18,7 @@
 
 | 参数 | 来源 | 示例 |
 |------|------|------|
+| `${ops_transformer_path}` | 步骤0 `ops_transformer_path` | `/home/user/ops-transformer` |
 | `${op_name}` | 用户指定 | `matmul_all_reduce` |
 | `${soc_version}` | 步骤1 `soc_version` | `ascend950` |
 | `${ascend_home_path}` | 步骤1 `ascend_home_path` | `/usr/local/Ascend/cann` |
@@ -33,11 +34,19 @@
 source ${set_env_path}
 ```
 
-确认 ops-transformer 项目路径（应有 `build.sh`）和 `mc2/${op_name}/` 目录存在。
+验证 ops-transformer 项目路径（步骤0已收集）：
+
+```bash
+ls ${ops_transformer_path}/build.sh
+ls ${ops_transformer_path}/mc2/${op_name}/
+```
+
+路径不存在时返回异常报告，**禁止**自行搜索替代路径。
 
 ### 2. 编译算子包
 
 ```bash
+cd ${ops_transformer_path}
 bash build.sh --pkg --soc=${soc_version} --ops=${op_name} -j64
 ```
 
@@ -48,6 +57,7 @@ bash build.sh --pkg --soc=${soc_version} --ops=${op_name} -j64
 ### 3. 安装算子包
 
 ```bash
+cd ${ops_transformer_path}
 ./build_out/cann-ops-transformer-*linux*.run
 ```
 

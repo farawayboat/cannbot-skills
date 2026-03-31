@@ -39,13 +39,11 @@ echo $ASCEND_HOME_PATH
 
 ### 1.2 确认项目路径
 
-ops-transformer 项目根目录下应有 `build.sh`：
+使用步骤0收集的 `ops_transformer_path`，验证项目根目录下有 `build.sh`：
 
 ```bash
-ls /path/to/ops-transformer/build.sh
+ls ${ops_transformer_path}/build.sh
 ```
-
-如果用户未提供路径，询问或搜索常见位置。项目的典型布局：
 
 ```
 ops-transformer/
@@ -64,7 +62,7 @@ ops-transformer/
 mc2 算子位于 `mc2/{op_name}/`，编译时不需要 `--experimental` 标志。确认方法：
 
 ```bash
-ls /path/to/ops-transformer/mc2/{op_name}/ 2>/dev/null && echo "found"
+ls ${ops_transformer_path}/mc2/{op_name}/ 2>/dev/null && echo "found"
 ```
 
 如果算子不存在于 mc2 目录下，提示用户检查算子名是否正确。mc2 支持的算子列表：
@@ -104,7 +102,7 @@ mc2/
 ### 编译命令
 
 ```bash
-cd /path/to/ops-transformer
+cd ${ops_transformer_path}
 bash build.sh --pkg --soc=ascend950 --ops=${op_name} -j64
 ```
 
@@ -145,7 +143,7 @@ Self-extractable archive "cann-ops-transformer-custom_linux.${arch}.run" success
 ### 3.1 执行安装
 
 ```bash
-cd /path/to/ops-transformer
+cd ${ops_transformer_path}
 ./build_out/cann-ops-transformer-*linux*.run
 ```
 
@@ -182,7 +180,7 @@ echo 'export LD_LIBRARY_PATH=${ASCEND_HOME_PATH}/opp/vendors/custom_transformer/
 当需要一次性完成编译安装时，按以下顺序执行：
 
 ```bash
-cd /path/to/ops-transformer
+cd ${ops_transformer_path}
 # 1. source 环境
 source /usr/local/Ascend/cann/set_env.sh
 # 2. 编译（mc2 不需要 --experimental）

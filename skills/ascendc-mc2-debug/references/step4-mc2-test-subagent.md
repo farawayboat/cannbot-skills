@@ -4,7 +4,7 @@
 >
 > **用途**：执行 mc2 算子精度/性能测试
 >
-> **前置条件**：步骤1环境探测 + 步骤3编译安装已完成
+> **前置条件**：步骤0信息收集 + 步骤1环境探测 + 步骤3编译安装已完成
 
 ---
 
@@ -25,8 +25,9 @@
 
 | 参数 | 来源 | 说明 |
 |------|------|------|
-| `${op_name}` | 用户指定 | 算子名 |
-| `${xlsx_path}` | mc2/${op_name}/ 下 | 测试用例文件 |
+| `${op_name}` | 步骤0 `op_name` | 算子名 |
+| `${mc2_test_path}` | 步骤0 `mc2_test_path` | 测试框架目录（含 mc2_test.py） |
+| `${xlsx_dir}` | `${mc2_test_path}/david_excel/` | 测试用例 xlsx 文件所在目录 |
 | `${test_scene}` | 用户指定 | `npu` / `one_hccl` / `performance` |
 | `${test_num}` | 用户指定 | 用例编号或范围 |
 | `${npu_count}` | 步骤1 `npu_count` | **强制使用** |
@@ -37,7 +38,7 @@
 
 ### 1. 读取 xlsx 并检查 world_size
 
-使用 Python（openpyxl 或 pandas）读取 xlsx，找到 `world_size` 或 `WORLD_SIZE` 列。
+从 `${xlsx_dir}` 下定位算子对应的 xlsx 文件。使用 Python（openpyxl 或 pandas）读取 xlsx，找到 `world_size` 或 `WORLD_SIZE` 列。
 
 ### 2. 修正不一致的用例
 
@@ -52,7 +53,7 @@
 
 ## 执行测试
 
-加载 `../mc2-test/SKILL.md` 获取测试框架完整指引。
+加载 `${mc2_test_path}/SKILL.md` 获取测试框架完整指引。
 
 所有命令的 `--world_size` 必须使用 `${npu_count}`。
 
@@ -61,19 +62,19 @@
 **单算子精度测试**：
 
 ```bash
-python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene npu --world_size ${npu_count}
+python ${mc2_test_path}/mc2_test.py --xlsx ${xlsx_dir}/<xlsx_file> --sheet level0 --num <num> --scene npu --world_size ${npu_count}
 ```
 
 **多用例批跑精度和性能**：
 
 ```bash
-python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <start> <end> --scene one_hccl --world_size ${npu_count}
+python ${mc2_test_path}/mc2_test.py --xlsx ${xlsx_dir}/<xlsx_file> --sheet level0 --num <start> <end> --scene one_hccl --world_size ${npu_count}
 ```
 
 **单算子性能测试**：
 
 ```bash
-python mc2_test.py --xlsx <xlsx_path> --sheet level0 --num <num> --scene performance --world_size ${npu_count}
+python ${mc2_test_path}/mc2_test.py --xlsx ${xlsx_dir}/<xlsx_file> --sheet level0 --num <num> --scene performance --world_size ${npu_count}
 ```
 
 ---
