@@ -2,7 +2,7 @@
   "name": "cann-assist",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "0.0.6",
+  "version": "1.0.0",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/ascend/ai_assistant.git"
@@ -14,7 +14,7 @@
   "bugs": {},
   "homepage": "",
   "qna": "",
-  "license": "Apache-2.0",
+  "license": "CANNBot",
   "displayName": "CANNBot",
   "pricing": "Free",
   "description": "AI assistant for CANN based on continue tag v1.2.16-vscode",

@@ -15,11 +15,11 @@
  * @module services/OpenCodeConfigService
  */
 
-import * as vscode from "vscode";
-import * as path from "path";
-import * as fs from "fs/promises";
 import { existsSync, watch as fsWatch, type FSWatcher } from "fs";
+import * as fs from "fs/promises";
 import * as os from "os";
+import * as path from "path";
+import * as vscode from "vscode";
 
 // ============================================================================
 // Constants
@@ -1114,13 +1114,6 @@ export class OpenCodeConfigService implements vscode.Disposable {
                 }
             }
         }
-
-        console.log("[OpenCodeConfigService] 配置加载完成:", {
-            hasGlobal: !!result.global,
-            hasProject: !!result.project,
-            mcpServerCount: Object.keys(result.merged.mcp || {}).length,
-        });
-
         return result;
     }
 

@@ -27,6 +27,7 @@ import {
 } from "vscode";
 
 import { Telemetry } from "../../../../core/util/posthog";
+import { getOAuthSecret } from "../obsConfigDecryption";
 import { PromiseAdapter, promiseFromEvent } from "./promiseUtils";
 import { SecretStorage } from "./SecretStorage";
 import { UriEventHandler } from "./uriHandler";
@@ -425,10 +426,13 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         throw new Error(`CANN GitCode login failure`);
       }
 
+      const isWebEnvironment = this.context.extension.extensionKind === 2;
+      const isWebview = isWebEnvironment && this.ideType === "codearts";
       const userInfo = (await this.getUserInfo(
         token,
         codeVerifier,
         controlPlaneEnv,
+        isWebview,
       )) as any;
       const { expires_in, access_token, refresh_token } = userInfo;
 
@@ -944,17 +948,21 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     token: string,
     codeVerifier: string,
     hubEnv: HubEnv,
+    isWebview: boolean = false,
   ) {
+    const clientId = isWebview ? "bd0cd1933a8a4241a05bb56c6a66edae" : hubEnv.WORKOS_CLIENT_ID;
+    const platform = isWebview ? "codearts" : "vscode";
+    const clientSecret = getOAuthSecret(platform as 'vscode' | 'codearts') || "6d7d50b3162e465587b57c8f8eec0c23";
     const resp = await fetch(
-      `https://gitcode.com/oauth/token?grant_type=authorization_code&client_id=${hubEnv.WORKOS_CLIENT_ID
-      }&client_secret=6d7d50b3162e465587b57c8f8eec0c23&code=${token}`,
+      `https://gitcode.com/oauth/token?grant_type=authorization_code&client_id=${clientId
+      }&client_secret=${clientSecret}&code=${token}`,
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          client_secret:'6d7d50b3162e465587b57c8f8eec0c23'
+          client_secret: clientSecret
         }),
       },
     );

@@ -16,6 +16,13 @@ export interface ObsServerConfig {
     codeReviewModel: { url: string; model: string; apiKey: string };
     docGenerateModel: { url: string; model: string; apiKey: string };
     quota?: number;
+    oauth?: {
+        vscode: string;
+        codearts: string;
+    };
+    mcp?: {
+        zhipu: string;
+    };
 }
 
 let cachedObsConfig: ObsServerConfig | null = null;
@@ -28,8 +35,6 @@ export async function getServerConfigJson(version?: string): Promise<ObsServerCo
     const url = 'https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/config.encrypted.json';
     
     try {
-        console.log('[getServerConfigJson] Loading config from:', url);
-        
         let jsonData: any;
         
         if (isBrowser()) {
@@ -148,7 +153,6 @@ export async function getServerConfigJson(version?: string): Promise<ObsServerCo
         }
 
         cachedObsConfig = jsonData as ObsServerConfig;
-        console.log('[getServerConfigJson] Config loaded successfully:', cachedObsConfig);
         return cachedObsConfig;
     } catch (error: any) {
         console.error(`ERROR: ${error.message}`);

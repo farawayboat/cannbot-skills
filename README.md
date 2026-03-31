@@ -18,20 +18,20 @@
 
 #### 安装教程
 ##### 1.  注意事项
-* 互联网空间用户请先至vscode官网下载并安装蓝版vscode, 自带的红版vscode无法搜索到图ring-assist
+* 互联网空间用户请先至vscode官网下载并安装蓝版vscode, 自带的红版vscode无法搜索到CANNBot插件
 * 为避免冲突，如果之前已经安装了 Continue / Continue-ci 插件，请先卸载，卸载⽅法：
 ![输入图片说明](turing-assist/media/tTutorial_uninstall_continue.png)
 
 ##### 2.  插件安装
-点击VsCode插件市场，搜索“turing-assist”，并点击安装按钮
+点击VsCode插件市场，搜索“CANNBot”，并点击安装按钮
 ![输入图片说明](turing-assist/media/tutorial_install_continue-ci.png)
 
 ##### 3.  插件升级
-如果已经安装了 turing-assist 旧版本，希望手动升级，可参考如下步骤；
+如果已经安装了 CANNBot 旧版本，希望手动升级，可参考如下步骤；
 ![本示例演示如何更新⾄ v0.0.3](turing-assist/media/tutorial_update_continue-ci.png)
 
 ##### 4.  插件配置
-点击右下⻆⼩⻮轮，打开 Turing-assist 的配置⽂件
+点击右下⻆⼩⻮轮，打开 CANNBot 的配置⽂件
 
 ![输入图片说明](turing-assist/media/tutorial_config_continue-ci_step1.png)
 
@@ -41,7 +41,7 @@
 
 
 ##### 5.  用户名配置
-打开`config.json`文件后，将第二行的"user"字段，替换为自己的Gitee昵称。Gitee昵称查看：打开Gitee个⼈主⻚
+打开`config.json`文件后，将第二行的"user"字段，替换为自己的GitCode昵称。GitCode昵称查看：打开GitCode个⼈主⻚
 ![输入图片说明](turing-assist/media/tutorial_config_continue-ci_step3.png)
 
 完成用户名"user"字段替换后，按Ctrl+S保存，保存成功后，下图红色高亮处白点消失，此时生效配置。
@@ -50,7 +50,7 @@
 #### 使用说明
 
 ##### 1.  模型选择、快捷键
-* 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 Turing-assist 中选择指定的模型
+* 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 CANNBot 中选择指定的模型
 ![输入图片说明](turing-assist/media/tutorial_usage_step1.png)
 * 另外，用户也可自主选择续写、行内编辑（优化）模型
 ![输入图片说明](turing-assist/media/model_select.png)
@@ -59,7 +59,7 @@
 
 
 ##### 2.  智能问答
-* 在turing-assist的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
+* 在CANNBot的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
 ![输入图片说明](turing-assist/media/tutorial_usage_step3.png)
 * 问答是一个**连续**的过程，模型会根据对话上文进行回答：
 ![持续对话](turing-assist/media/continuous_dialogue_demo.gif)
@@ -107,36 +107,9 @@
 [具体使用方式可参考](https://zhuanlan.zhihu.com/p/23008145933)
 
 ##### 6.  昇腾算子UT用例生成（UTGEN）
-`打开c或者c++文件` -> `右键菜单turing-assist` -> `选择算子` -> `选择昇腾算子` -> `打开编辑UT用例页面` -> `选择算子` -> `导入算子或编辑算子` -> `分批生成UT代码` -> `预览代码` -> `插入代码`
+`打开c或者c++文件` -> `右键菜单CANNBot` -> `选择算子` -> `选择昇腾算子` -> `打开编辑UT用例页面` -> `选择算子` -> `导入算子或编辑算子` -> `分批生成UT代码` -> `预览代码` -> `插入代码`
 ![UTGen用例生成功能演示](turing-assist/media/UTGen_use_sample.gif)
 
-如果不使用UTGen相关功能，则只需在主机的vscode中安装Turing-assist插件即可，远程Linux/WSL环境中不需要安装插件。<br/>
+如果不使用UTGen相关功能，则只需在主机的vscode中安装CANNBot插件即可，远程Linux/WSL环境中不需要安装插件。<br/>
 如果需要在远程Linux/WSL环境中使用UTGen功能，则需要如下步骤：<br/>
-`主机安装Turing-assist`->`WSL环境安装Turing-assist`->`WSL环境中更新UTGen的user配置`
-
-#### Change Log
-2025-03-21: 新增config可视化配置，新增模型Think过程，同步开源continue插件特性
-
-2025-02-25: 接入DeepSeek-R1模型
-
-2025-02-12: 新增utGen访问模型IP可配能力
-
-2025-01-17: 修复UTGen能力在WSL的特定环境下无法正常使用的情况
-
-2025-01-06: 新增WSL环境下使用UTGen能力指导
-
-2024-12-26: 新增昇腾算子UT用例生成
-
-2024-12-11：更新使用教程，初版wiki教程搭建，后续教程在wiki端更新
-
-2024-12-11：更新 config.json 中user字段，以便提示输入gitee昵称
-
-2024-12-04: 更新 config.json 以⽀持多⾏续写
-
-2024-11-22：Turing-assist 插件升级为 v0.0.3 ,本次升级将统计⽤户使⽤信息
-
-2024-11-18: 更新后端服务器环境
-
-2024-11-16: 新增 Turing-assist 安装⽅法，可以⽤于收集模型性能，其余功能与Continue相同
-
-2024-10-31: 不再需要登录远程服务器，也不需要端⼝转发
+`主机安装CANNBot`->`WSL环境安装CANNBot`->`WSL环境中更新UTGen的user配置`
