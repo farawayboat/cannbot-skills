@@ -7,8 +7,8 @@
 # - T-CON-01: directory naming format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - T-CON-02: description contains trigger keywords
 # - T-CON-03: has core principles section
-# - T-CON-04: init.sh exists (optional)
-# - T-CON-05: quickstart.md exists (optional)
+# - T-CON-04: init.sh exists (info level, non-blocking)
+# - T-CON-05: quickstart.md exists (info level, non-blocking)
 # =============================================================================
 
 set -euo pipefail
@@ -41,13 +41,13 @@ print_section_header "Test: Team Content (T-CON-01 to T-CON-05)"
 
 for team in $ALL_TEAMS; do
     team_file="$SKILLS_DIR/teams/$team/AGENTS.md"
-    
+
     if [ ! -f "$team_file" ]; then
         print_skip "$team: AGENTS.md not found"
         continue
     fi
-    
-    if validate_team_content "$team_file"; then
+
+    if validate_entity_content "$team_file" "team" "T-CON" "$team"; then
         ((pass_count++)) || true
     else
         ((fail_count++)) || true
