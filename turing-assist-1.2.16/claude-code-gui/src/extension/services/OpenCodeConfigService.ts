@@ -968,15 +968,7 @@ export class OpenCodeConfigService implements vscode.Disposable {
 
         // 合并配置
         result.merged = mergeConfigs(result.global?.config, result.project?.config);
-
         // 内置 MCP 功能已禁用，不再应用 enabled 状态
-
-        console.log("[OpenCodeConfigService] 配置加载完成:", {
-            hasGlobal: !!result.global,
-            hasProject: !!result.project,
-            mcpServerCount: Object.keys(result.merged.mcp || {}).length,
-        });
-
         return result;
     }
 

@@ -58,29 +58,32 @@ function Stats({ showHeader = true }: { showHeader?: boolean }) {
   };
 
   useEffect(() => {
-    console.log("[GUI] Requesting stats/getTokensPerDayByModelType");
-    ideMessenger.request("stats/getTokensPerDayByModelType", undefined).then((result) => {
-      console.log("[GUI] getTokensPerDayByModelType result:", result);
-      result.status === "success" && setDays(result.content);
+    ideMessenger.request("stats/getTokensPerDay", undefined).then((result) => {
+      result.status === "success" && setDays(result.content.map((day: { day: string; promptTokens: number; generatedTokens: number }) => ({
+        ...day,
+        builtInTokens: 0,
+        personalTokens: 0,
+      })));
     }).catch((err) => {
-      console.error("[GUI] getTokensPerDayByModelType error:", err);
-    });
-    console.log("[stats] Requesting stats/getTokensPerDayBuiltIn");
-    ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined).then((result) => {
-      console.log("[stats] getTokensPerDayBuiltIn result:", result);
-      result.status === "success" && setBuiltInDays(result.content);
+      console.error("[GUI] getTokensPerDay error:", err);
     });
   }, []);
 
   useEffect(() => {
-    console.log("[GUI] Requesting stats/getTokensPerModelWithBuiltInFlag");
+    ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined).then((result) => {
+      result.status === "success" && setBuiltInDays(result.content);
+    }).catch((err) => {
+      console.error("[GUI] getTokensPerDayBuiltIn error:", err);
+    });
+  }, []);
+
+  useEffect(() => {
     ideMessenger
-      .request("stats/getTokensPerModelWithBuiltInFlag", undefined)
+      .request("stats/getTokensPerModel", undefined)
       .then((result) => {
-        console.log("[GUI] getTokensPerModelWithBuiltInFlag result:", result);
         result.status === "success" && setModels(result.content);
       }).catch((err) => {
-        console.error("[GUI] getTokensPerModelWithBuiltInFlag error:", err);
+        console.error("[GUI] getTokensPerModel error:", err);
       });
   }, []);
 

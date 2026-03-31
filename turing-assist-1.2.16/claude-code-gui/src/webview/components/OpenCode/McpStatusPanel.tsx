@@ -12,37 +12,38 @@
  * @module components/OpenCode/McpStatusPanel
  */
 
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
-    CheckCircle2,
-    XCircle,
     AlertCircle,
-    Loader2,
-    Settings,
-    Plus,
-    Wrench,
+    CheckCircle2,
     Globe,
-    Terminal,
+    Loader2,
+    Plus,
+    Power,
     RefreshCw,
+    Settings,
+    Terminal,
     Trash2,
+    Wrench,
+    XCircle,
 } from "lucide-react";
+import React, { memo, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../../../shared/utils/cn";
+import { getVSCode } from "../../hooks/useVSCode";
 import {
     useOpenCodeMCPStore,
     type OpenCodeMCPServerState,
     type OpenCodeMCPServerStatus,
 } from "../../stores/opencodeMcpStore";
-import { getVSCode } from "../../hooks/useVSCode";
+import { Button } from "../../ui/button";
 import {
     Dialog,
+    DialogClose,
     DialogContent,
-    DialogHeader,
-    DialogTitle,
     DialogDescription,
     DialogFooter,
-    DialogClose,
+    DialogHeader,
+    DialogTitle,
 } from "../../ui/dialog";
-import { Button } from "../../ui/button";
 
 // ============================================================================
 // Types

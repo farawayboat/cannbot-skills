@@ -935,15 +935,18 @@
         },
         {
           "submenu": "cann-assist.codeAssist",
-          "group": "CANNBot_ai@1"
+          "group": "CANNBot_ai@1",
+          "when": "false"
         },
         {
           "submenu": "cann-assist.docAssist",
-          "group": "CANNBot_ai@2"
+          "group": "CANNBot_ai@2",
+          "when": "false"
         },
         {
           "submenu": "OptixChat.utWorkflow",
-          "group": "CANNBot_ai@3"
+          "group": "CANNBot_ai@3",
+          "when": "false"
         }
       ],
       "cann-assist.codeAssist": [
@@ -979,15 +982,18 @@
       "cann-assist.cannSubMenu": [
         {
           "submenu": "cann-assist.codeAssist",
-          "group": "CANNBot_ai@1"
+          "group": "CANNBot_ai@1",
+          "when": "false"
         },
         {
           "submenu": "cann-assist.docAssist",
-          "group": "CANNBot_ai@2"
+          "group": "CANNBot_ai@2",
+          "when": "false"
         },
         {
           "command": "OptixChat.utWorkflow",
-          "group": "CANNBot_ai@3"
+          "group": "CANNBot_ai@3",
+          "when": "false"
         }
       ],
       "view/title": [

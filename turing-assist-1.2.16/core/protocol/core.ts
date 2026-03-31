@@ -299,9 +299,6 @@ export type ToCoreFromIdeOrWebviewProtocol = {
     undefined,
     { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[],
   ],
-  "stats/getTodayBuiltInTokens": [undefined, number];
-  "stats/getTokensPerDayByModelType": [undefined, { day: string; builtInTokens: number; personalTokens: number; promptTokens: number; generatedTokens: number }[]];
-  "stats/getTokensPerModelWithBuiltInFlag": [undefined, { modelTitle: string; modelName: string; provider: string; promptTokens: number; generatedTokens: number; isBuiltIn: number }[]];
   "tts/kill": [undefined, void];
 
   // Codebase indexing
