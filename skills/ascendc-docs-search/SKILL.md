@@ -1,6 +1,6 @@
 ---
 name: ascendc-docs-search
-description: Ascend C 开发资源搜索与检索。在本地 2132 个 API 文档、340+ 示例代码中高效定位所需信息，找不到时通过在线搜索兜底。当用户询问 Ascend C API 用法、函数签名、参数含义、示例代码、数据类型支持、对齐要求，或需要查找某个功能"怎么实现"、"有没有现成的 API"时触发。即使用户只说"怎么搬数据"、"有没有 Softmax"、"Add 怎么用"，只要涉及 Ascend C 编程，都应使用此技能。
+description: Ascend C API 文档与示例代码搜索。当用户询问 Ascend C API 用法、参数、示例、数据类型支持、对齐要求，或需要查找某个功能怎么实现时触发。
 ---
 
 # Ascend C 开发资源搜索
