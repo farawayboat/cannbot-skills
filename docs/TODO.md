@@ -10,6 +10,7 @@
   - [ ] 创建 release-review skill：发布前对比上一版本，检查兼容性和回归问题
   - [ ] 优化现有 skill 的 description 字段，明确触发条件和适用场景
   - [ ] 将机械性操作下沉到 scripts/，让模型专注于解读和判断
+  - [ ] 支持双语
 - [ ] 建立测试和评测体系
 - [ ] 细化 skill-creator 使用流程
 - [ ] 给 agent teams 增加短期 memory 机制
