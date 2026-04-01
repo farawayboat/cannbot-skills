@@ -1,9 +1,6 @@
 ---
 name: ascendc-kernel-launch-template
-description: |
-  Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。
-  当用户需要：创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、为算子创建独立测试工程，
-  或提及"Kernel直调"、"<<<>>>内核调用"、"单文件算子开发"时，使用本 skill。
+description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"时使用本 skill。
 ---
 
 # Ascend C Kernel 直调工程
