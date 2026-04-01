@@ -164,14 +164,14 @@ extensions/intellij/.idea/**
 **/.idea/shelf/
 
 extensions/intellij/bin
-extensions/.cann-assist-debug/
+extensions/.cannbot-debug/
 
 *.vsix
 
 .continuerules
 
 .changes
-.cann-assist
+.cannbot
 .github
 .idea
 # OpenCode 配置

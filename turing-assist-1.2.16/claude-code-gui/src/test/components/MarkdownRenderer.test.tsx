@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { MarkdownRenderer } from "../../webview/components/Chat/JourneyTimeline/MarkdownRenderer";
 
 // Mock react-markdown to simplify testing
@@ -100,9 +100,9 @@ describe("MarkdownRenderer", () => {
 让我验证修复是否正确：
 
 1. 项目结构：
-   - \`d:/project/cannbot/turing-assist/manual-testing-sandbox/\` (项目根目录)
-   - \`d:/project/cannbot/turing-assist/manual-testing-sandbox/backend/\` (Flask应用运行目录)
-   - \`d:/project/cannbot/turing-assist/manual-testing-sandbox/web-snake/public/\` (静态文件目录)
+   - \`d:/project/cann-assist/turing-assist-1.2.16/manual-testing-sandbox/\` (项目根目录)
+   - \`d:/project/cann-assist/turing-assist-1.2.16/manual-testing-sandbox/backend/\` (Flask应用运行目录)
+   - \`d:/project/cann-assist/turing-assist-1.2.16/manual-testing-sandbox/web-snake/public/\` (静态文件目录)
 
 2. 当Flask应用在backend目录中运行时，要访问web-snake/public目录，正确的相对路径是 \`../../web-snake/public\`
 

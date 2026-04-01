@@ -1,8 +1,6 @@
 <div align="center">
 
-<!-- ![CANN Logo](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/readme.png) -->
-
-<img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/readme.png" alt="CANN Logo" width="60%">
+<img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/readme.png" alt="CANN Logo" width="60%">
 
 **Your AI assistant for CANN**
 
@@ -38,18 +36,18 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 * 点击右上⻆小齿轮，点击登录按键，允许使用GitCode登录并打开外部网站。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_login_step1.png" alt="" width="100%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_login_step1.png" alt="" width="100%">
 
 
 * 跳转至外部网站进行GitCode账户授权，并重定向回VSCode完成登录。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_login_step3.png" alt="" width="100%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_login_step3.png" alt="" width="100%">
 
 ### 2. 插件配置
 
 * 点击右上⻆⼩⻮轮后，选中打开 CANNBot 的配置⽂件。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_config_step1.png" alt="" width="45%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_config_step1.png" alt="" width="45%">
 
 
 * 不同VsCode版本打开配置文件的小齿轮位置不同，若无法找到，可直接在VsCode顶端搜索框中搜索“config.json”。
@@ -60,22 +58,22 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 * 上述配置完成后，一般可自动识别模型类型。如未自动识别，可在 CANNBot 中选择指定的模型。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step1.png" alt="" width="45%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step1.png" alt="" width="45%">
 
 * 另外，用户也可自主选择续写、行内编辑（优化）模型。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/model_select.png" alt="" width="45%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/model_select.png" alt="" width="45%">
 
 * 快捷键查看。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step6.png" alt="" width="45%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step6.png" alt="" width="45%">
 
 
 ### 2.  智能问答
 
 * 在CANNBot的聊天框中，发送任意测试命令(如“hello”)，如果返回回答，则说明已经成功与后端服务器连接。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step3.png" alt="" width="50%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step3.png" alt="" width="50%">
 
 * 问答是一个**连续**的过程，模型会根据对话上文进行回答。
 
@@ -85,11 +83,11 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 * 打开编码⽂件，`回⻋`/`空格`/`停顿`自动触发行集续写（首次可能需要等待1-3秒）。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step4.png" alt="" width="75%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step4.png" alt="" width="75%">
 
 * 若模型建议的代码符合预期，可按 `Tab`键全接纳，代码由灰色变为正常颜色(如下图)；若不符合预期，可按`Esc`键拒绝。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step5.png" alt="" width="75%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step5.png" alt="" width="75%">
 
 * 如只想接纳部分，则可以选择按词（`ctrl + →`）或者按行接纳。
 
@@ -99,25 +97,25 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 * 示例1：代码解释，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step7.png" alt="" width="100%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step7.png" alt="" width="100%">
 
 * 示例2：代码注释，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答(也可直接使用右键添加注释)。
 
-    ![输入图片说明](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step8.png)
+    ![输入图片说明](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step8.png)
 
 * 示例3：C++转Python，将红色高亮代码片段发送至聊天框，输入蓝色高亮个性化需求，模型输出绿色高亮回答。
 
-    ![输入图片说明](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step9.png)
+    ![输入图片说明](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step9.png)
 
 * 更多示例：代码生成、代码检查与优化、对话问答等……
 
-    ![输入图片说明](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/tutorial_usage_step10.png)
+    ![输入图片说明](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/tutorial_usage_step10.png)
 
 ### 5.  多文件引用
 
 代码优化中可将单文件的部分代码加入对话框中，插件也支持多文件加入对话框中。多次选中目标代码，并`ctrl+I`即可加入对话中。
 
-![多文件加入对话框](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/multi_file_optimization.png)
+![多文件加入对话框](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/multi_file_optimization.png)
 
 ### 6. Codebase检索能力
 
@@ -125,92 +123,92 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
     注意：在使用此功能之前需要检查本地代码索引库是否完成，以保证索引效果。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/codebase_config.png" alt="" width="65%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/codebase_config.png" alt="" width="65%">
 
 * 使用时，在聊天框输入`@Codebase`即可。
 
-    ![Codebase使用演示](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/codebase_use_demo.png)
+    ![Codebase使用演示](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/codebase_use_demo.png)
 
 * 用户可以使用其他`@`功能，自由引入各种内容至对话框中。
 
 ### 7. 代码检视
 - 代码检视入口：右侧打开的文件任意位置、左侧资源管理列表的文件或文件。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/code_review_1.png" alt="" width="70%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/code_review_1.png" alt="" width="70%">
 
 - 点击：右键菜单-CANN_ASSIST-代码检视，即可创建代码检视任务。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/code_review_2.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/code_review_2.png)
 
 - 等待检视结果生成后，可查看代码检视意见。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/code_review_3.png)
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/code_review_4.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/code_review_3.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/code_review_4.png)
 
 ### 8. 文档生成
 
 - 仅有效支持算子文件夹，点击：右键菜单-CANN_ASSIST-文档生成，即可创建文档生成任务。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_1.png" alt="" width="70%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_1.png" alt="" width="70%">
 
 - 终端显示自动扫描出的算子列表。
 
-    <img src="https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_2.png" alt="" width="90%">
+    <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_2.png" alt="" width="90%">
 
 - IDE顶部可选择不同功能。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_3.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_3.png)
 
     - 生成指定算子文档。
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_4.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_4.png)
 
     - 生成算子文档结果。
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_5.png)
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_5_.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_5.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_5_.png)
 
     - 批量生成算子文档。
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_6.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_6.png)
 
     - 重新扫描算子，即可对所选文件夹进行算子扫描。
 
     - 配置管理：单击选项可手动配置模型参数、排除目录、文件扫描深度及提示词内容。
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_7.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_7.png)
 
         当前配置内容显示：
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_8.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_8.png)
 
     - 退出：单击选项即可退出文档生成功能。
 
-        ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/doc_gen_9.png)
+        ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_9.png)
 
 ### 9. 文档检查
 
 * 创建文档检查（左侧文件区操作创建文档流程，如果放在文件夹下面，则文件夹下面的内容开始创建文档检查）。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/createDocCheck.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/createDocCheck.png)
 
 * 上一步点击后，右侧会展示结果面板,在这里可以查看刚才文档检查的结果。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/docCheckResult.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/docCheckResult.png)
 
 ### 10. utWorkFlow
 
 * 创建utWorkFlow（在相应的算子名称上面按照图示点击）。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/createUtWorkFlow.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/createUtWorkFlow.png)
 
 * 右侧会弹出相应的创建请求页面。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/utWorkFlowOperatorPage.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/utWorkFlowOperatorPage.png)
 
 * 点击创建，即开始启动生成utWorkFlow任务，点击右侧查看ut任务，即可看到任务执行情况。
 
-    ![](https://gitee.com/songchengxin7/cannbot-media/raw/master/media/searchUtTask.png)
+    ![](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/searchUtTask.png)
 
 
 ## License
