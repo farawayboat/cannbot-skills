@@ -1,5 +1,5 @@
 name: Requirement|需求建议
-description: 您需要反馈或实现一个新需求时，请使用此模板。
+description: 当您需要一个新功能特性，需要向社区反馈，请使用此模板。
 title: "[Requirement|需求建议]: "
 labels: ["requirement"]
 body:
