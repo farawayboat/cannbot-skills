@@ -6,8 +6,8 @@
 
 <div align="center">
 
-<a target="_blank" href="https://opensource.org/licenses/Apache-2.0" style="background:none">
-    <img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" style="height: 22px;" />
+<a target="_blank" href="../../LICENSE" style="background:none">
+    <img src="https://img.shields.io/badge/License-CANNBot-blue.svg" style="height: 22px;" />
 </a>
 
 <p></p>
@@ -213,4 +213,4 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 ## License
 
-[Apache 2.0 © 2025 CANNBot Dev, Inc.](https://gitee.com/ascend/ai_assistant/blob/cann/turing-assist/LICENSE)
+[CANNBot LICENSE (EN) © 2026 Huawei Technologies Co., Ltd.](../../LICENSE) | [中文版](../../LICENSE-zh_CN)

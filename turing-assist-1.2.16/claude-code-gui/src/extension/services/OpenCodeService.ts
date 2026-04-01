@@ -843,7 +843,7 @@ export class OpenCodeService extends EventEmitter {
             // 确保 SSE 监听器正在运行（停止后重新发送消息时需要重新启动）
             if (!this._eventController) {
                 console.log("[OpenCodeService] 重新启动 SSE 监听器");
-                this._startSSEListener();
+                await this._startSSEListener();
             }
 
             // 获取系统提示词（根据 agent 模式自动推断）
@@ -1750,7 +1750,7 @@ export class OpenCodeService extends EventEmitter {
         // 确保 SSE 监听器正在运行（与 sendMessage 保持一致）
         if (!this._eventController) {
             console.log("[OpenCodeService] 执行命令前重新启动 SSE 监听器");
-            this._startSSEListener();
+            await this._startSSEListener();
         }
 
         try {
@@ -2740,62 +2740,91 @@ ${skillContent}`;
     }
 
     /**
-     * 开始 SSE 监听
+     * SSE 监听器是否已准备好的 Promise resolver
+     * 用于在 SSE 监听器真正准备好后才能继续发送消息
      */
-    private _startSSEListener(): void {
+    private _sseReadyResolver: (() => void) | null = null;
+
+    /**
+     * 开始 SSE 监听
+     * @returns Promise<void> - 当 SSE 监听器准备好时 resolve
+     */
+    private _startSSEListener(): Promise<void> {
         this._stopSSEListener();
 
         if (!this._client) {
-            return;
+            return Promise.resolve();
         }
 
-        // 不等待，在后台运行
-        (async () => {
-            try {
-                // 使用 SDK 的全局事件监听
-                const eventController = new AbortController();
-                this._eventController = eventController;
+        return new Promise<void>((resolve) => {
+            // 保存 resolver，在 SSE 监听器准备好后调用
+            this._sseReadyResolver = resolve;
 
-                const client = this._client;
-                if (!client) {
-                    console.warn("[OpenCodeService] 客户端不可用");
-                    return;
-                }
+            (async () => {
+                try {
+                    // 使用 SDK 的全局事件监听
+                    const eventController = new AbortController();
+                    this._eventController = eventController;
 
-                const result = await client.global.event();
-                if (!result || !result.stream) {
-                    console.warn("[OpenCodeService] 无法创建全局事件监听");
-                    return;
-                }
-
-                // result.stream 才是 async iterable
-                const eventStream = result.stream as AsyncIterable<any>;
-
-                console.log("[OpenCodeService] 开始监听 SSE 事件流");
-
-                // 监听事件
-                for await (const event of eventStream) {
-                    // 使用局部变量检查是否被中止，避免 null 访问错误
-                    if (eventController.signal.aborted) {
-                        break;
+                    const client = this._client;
+                    if (!client) {
+                        console.warn("[OpenCodeService] 客户端不可用");
+                        this._sseReadyResolver = null;
+                        resolve();
+                        return;
                     }
 
-                    this._handleSSEEvent(event);
+                    const result = await client.global.event();
+                    if (!result || !result.stream) {
+                        console.warn("[OpenCodeService] 无法创建全局事件监听");
+                        this._sseReadyResolver = null;
+                        resolve();
+                        return;
+                    }
+
+                    // result.stream 才是 async iterable
+                    const eventStream = result.stream as AsyncIterable<any>;
+
+                    console.log("[OpenCodeService] 开始监听 SSE 事件流");
+
+                    // SSE 监听器已准备好，通知调用者可以继续
+                    if (this._sseReadyResolver) {
+                        this._sseReadyResolver();
+                        this._sseReadyResolver = null;
+                    }
+
+                    // 监听事件
+                    for await (const event of eventStream) {
+                        // 使用局部变量检查是否被中止，避免 null 访问错误
+                        if (eventController.signal.aborted) {
+                            break;
+                        }
+
+                        this._handleSSEEvent(event);
+                    }
+                } catch (error) {
+                    if ((error as any).name === "AbortError") {
+                        console.log("[OpenCodeService] SSE 监听已停止");
+                    } else {
+                        console.error("[OpenCodeService] SSE 监听错误:", error);
+                    }
+                    // 发生错误时也需要 resolve，避免调用者一直等待
+                    if (this._sseReadyResolver) {
+                        this._sseReadyResolver();
+                        this._sseReadyResolver = null;
+                    }
                 }
-            } catch (error) {
-                if ((error as any).name === "AbortError") {
-                    console.log("[OpenCodeService] SSE 监听已停止");
-                } else {
-                    console.error("[OpenCodeService] SSE 监听错误:", error);
-                }
-            }
-        })();
+            })();
+        });
     }
 
     /**
      * 停止 SSE 监听
      */
     private _stopSSEListener(): void {
+        // 清理 ready resolver，防止内存泄漏
+        this._sseReadyResolver = null;
+
         if (this._eventController) {
             this._eventController.abort();
             this._eventController = null;

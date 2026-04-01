@@ -313,8 +313,8 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                     activeValue={activeValue}
                     onSelect={handleSelect}
                 />
-                {/* 刷新按钮 */}
-                {onRefreshProviders && (
+                {/* 刷新按钮 - 已注释 */}
+                {/* {onRefreshProviders && (
                     <div className="border-t p-1">
                         <button
                             onClick={() => {
@@ -333,7 +333,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
                             <span>{isLoadingProviders ? "正在刷新..." : "重启服务器并刷新"}</span>
                         </button>
                     </div>
-                )}
+                )} */}
             </SearchableListPopoverContent>
         </SearchableListPopover>
     )
