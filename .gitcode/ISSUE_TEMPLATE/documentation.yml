@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for sending an issue! Please fill in the following template to help quickly solve your problem.
+        Thanks for sending an issue! Please fill in the following template to help to solve your problem quickly.
   - type: textarea
     attributes:
       label:
