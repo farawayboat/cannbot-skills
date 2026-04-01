@@ -181,6 +181,32 @@ def check_design_vs_spec(op_name: str) -> list[str]:
                 f"but design.md does not mention it"
             )
 
+    # Check reference_operators are mentioned in design
+    ref_ops = spec.get("reference_operators", [])
+    for op in ref_ops:
+        if op not in content:
+            errors.append(
+                f"REFERENCE GAP: spec lists reference_operators '{op}' "
+                f"but design.md does not mention it"
+            )
+
+    # Check reference_algorithm_cards are loaded (design should mention each algorithm)
+    ref_algo_cards = spec.get("reference_algorithm_cards", [])
+    for card in ref_algo_cards:
+        if card not in content:
+            errors.append(
+                f"ALGORITHM CARD GAP: spec lists reference_algorithm_cards '{card}' "
+                f"but design.md does not mention it — designer may have skipped the card"
+            )
+
+    # Check reference_template_card is reflected in design
+    ref_tpl = spec.get("reference_template_card", "")
+    if ref_tpl and ref_tpl not in content:
+        errors.append(
+            f"TEMPLATE CARD GAP: spec lists reference_template_card '{ref_tpl}' "
+            f"but design.md does not mention it — designer may not have loaded the template"
+        )
+
     return errors
 
 
