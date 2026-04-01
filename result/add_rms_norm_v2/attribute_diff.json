@@ -1,0 +1,60 @@
+{
+  "attribute_diff": [
+    {
+      "id": "AD1",
+      "type": "dead_path",
+      "path_id": "P8",
+      "reason": "dtype is compile-time fixed as float16. The T==float branch in Init is unreachable.",
+      "action": "Marked P8 as dead in path_list.json, excluded from splitd group param enumeration."
+    },
+    {
+      "id": "AD2",
+      "type": "fixed_param_removal",
+      "param": "epsilon",
+      "reason": "SC22: epsilon = 1e-6f is hardcoded in tiling.h:122,163. Not a user-controllable parameter.",
+      "action": "Excluded epsilon from param_def.json input_variables. No test axis needed."
+    },
+    {
+      "id": "AD3",
+      "type": "fixed_param_removal",
+      "param": "dtype",
+      "reason": "dtype is compile-time fixed to float16. No dtype enumeration needed.",
+      "action": "Excluded dtype from param_def.json. Only fp16 value ranges used for tensor data."
+    },
+    {
+      "id": "AD4",
+      "type": "mode_split",
+      "param": "numCol",
+      "reason": "numCol determines mode selection (FullLoad vs SplitD) via rowFactor calculation. FullLoad has implicit upper bound ~16384 (SC3: binaryAddElemtMaxLen). SplitD has no explicit upper bound but requires large numCol for rowFactor < 1.",
+      "action": "Split into two groups with different numCol ranges: fullload max=16384, splitd max=65536."
+    },
+    {
+      "id": "AD5",
+      "type": "alignment_difference",
+      "param": "numCol",
+      "reason": "FullLoad uses numColAlign=ceil(numCol/16)*16 (SC4), SplitD uses numColAlign=ceil(numCol/256)*256 (SC5). Different alignment thresholds per group.",
+      "action": "fullload group has alignment threshold 16, splitd group has alignment threshold 256."
+    },
+    {
+      "id": "AD6",
+      "type": "threshold_derivation",
+      "param": "numCol",
+      "reason": "ReduceSum strategy thresholds 64, 128, 8192 (SC24) only apply in FullLoad mode. SplitD does its own UB tiling.",
+      "action": "branch_split thresholds for numCol only in fullload group."
+    },
+    {
+      "id": "AD7",
+      "type": "range_derivation",
+      "param": "numRow",
+      "reason": "numRow has no explicit upper limit in source. Max set to 65536 as practical large value covering typical LLM sequence lengths.",
+      "action": "numRow max = 65536 for both groups."
+    },
+    {
+      "id": "AD8",
+      "type": "range_derivation",
+      "param": "numCol (splitd)",
+      "reason": "SplitD numCol has no explicit upper limit. Max set to 65536 as practical large value.",
+      "action": "numCol max = 65536 for splitd group."
+    }
+  ]
+}

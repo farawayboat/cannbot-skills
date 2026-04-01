@@ -44,7 +44,6 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 | 参数类型 | 取值空间 | 建模方式 | 示例 |
 |---------|---------|---------|------|
 | 可选输入 tensor | 有/无 | bool | `has_bias: [true, false]` |
-| **输入 tensor 数值范围** | **per-input [low,high] 对列表** | **{name}_value_range** | **`x1_value_range: [[0, 0.001], [-1, 1], [65504, 65504], ["inf", "inf"]]`** |
 | dtype | 有限枚举 | 枚举列表 | `dtype: ["float16", "bfloat16"]` |
 | int 属性（小范围枚举） | 几个离散值 | 枚举列表 | `dst_type: [2, 3, 34, 40]` |
 | int 属性（连续范围） | min~max | 阈值/范围 | `D: {"min": 1, "max": 20480, "thresholds": [...]}` |
@@ -53,8 +52,6 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 | shape 维度 | 连续范围 | 阈值/范围 | `N: {"min": 1, "max": 4096, "thresholds": [...]}` |
 | 组合 mask | 多个 bool 的笛卡尔积 | 枚举列表 | `output_mask: ["TT", "TF", "FT", "FF"]` |
 
-**每个输入 tensor 必须有 `{name}_value_range` 参数**，值为 `[low, high]` 对的列表。这是必填项，不是可选项。
-
 **float 属性特殊值规则**：float 类型属性必须包含以下特殊值（除非源码约束明确排除）：
 - `0.0`（零值边界）
 - 负值（如 `-1.0`，如果源码允许）
@@ -62,51 +59,31 @@ disputed 路径列入输出的 disputed 列表，交由主流程向用户确认�
 - `"nan"`（测试 nan 传播）
 - 极小正数（如 `1e-7`，测试精度边界）
 
-**per-input 数值范围规则（必填）**：
+**per-input 数据值域规则**：每个输入 tensor 应有独立的 `{input_name}_data_range` 参数，控制该输入的数据值域。命名格式 `{input_name}_data_range`，取值从以下标签中选择（根据该输入的语义选择有意义的子集）：
 
-每个输入 tensor **必须**有 `{input_name}_value_range` 参数。值为 `[low, high]` 数值范围对的列表，**不是字符串标签**。引擎当作枚举值处理，pytest 用 `torch.uniform(low, high)` 生成 tensor。
+| 标签 | 含义 | 适用场景 |
+|------|------|---------|
+| normal | torch.randn 正态随机 | 所有输入 |
+| zero | 全零 | 测零值传播、加零、除零保护 |
+| extreme | 接近 dtype 最大值 | 测溢出、饱和 |
+| negative | 全负数 | 测 sigmoid/silu 负值分支 |
+| tiny_pos | 极小正数（~1e-6） | 测精度损失、scale 除零 |
+| all_ones | 全 1 | 测恒等验证 |
+| near_zero | 接近零正负混合 | 测符号翻转、舍入 |
+| with_inf | 混入 inf | 测 inf 传播 |
+| with_nan | 混入 nan | 测 nan 传播 |
 
-**默认模板（按输入 tensor 的 dtype 选择，默认全选）**：
-
-float16 默认模板（17 个范围）：
+示例（add_rms_norm_dynamic_quant）：
 ```json
-[[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 10], [10, 1000],
- [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-1000, -10],
- [-1, 1], [-0.01, 0.01], [0, 0], [1, 1],
- [65504, 65504], [-65504, -65504], ["inf", "inf"], ["nan", "nan"]]
-```
-
-float32 默认模板（14 个范围）：
-```json
-[[0, 0.001], [0.001, 1], [1, 1000], [1000, 1e6],
- [-0.001, 0], [-1, -0.001], [-1000, -1],
- [-1, 1], [0, 0], [1, 1],
- [3.4e38, 3.4e38], [-3.4e38, -3.4e38], ["inf", "inf"], ["nan", "nan"]]
-```
-
-**策略：默认全选，只删有源码约束明确排除的**。
-
-1. 每个输入 tensor 的 `_value_range` **默认使用对应 dtype 的完整模板**
-2. **只有当源码约束明确禁止某个范围时才删除**（如 epsilon > 0 → 删 [0,0]、负值、inf、nan）
-3. 没有源码约束排除的范围一律保留
-4. 可选：添加算子特有的范围（如 epsilon 加 [1e-12, 1e-12]）
-
-示例：
-```json
-// x1：无源码约束限制 → 使用完整 float16 模板（17 个范围全保留）
-"x1_value_range": [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 10], [10, 1000],
- [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-1000, -10],
- [-1, 1], [-0.01, 0.01], [0, 0], [1, 1],
- [65504, 65504], [-65504, -65504], ["inf", "inf"], ["nan", "nan"]],
-
-// epsilon：源码约束 C1 要求 > 0 → 不用模板，直接枚举正值
-"epsilon": [1e-5, 1e-6, 1e-7, 1e-12]
+"x1_data_range": ["normal", "zero", "extreme", "with_inf", "with_nan"],
+"x2_data_range": ["normal", "zero"],
+"gamma_data_range": ["normal", "extreme", "all_ones"]
 ```
 
 **选择原则**：
-- 每个输入至少包含一个正常范围（如 `[-1, 1]`）
-- 根据输入语义删减（权重类输入通常不需要 nan/inf；偏置类可以加 [0, 0]）
-- 可选输入（has_xxx=false 时不存在）的 value_range 参数仍然存在，pytest 生成时根据 has_xxx 决定是否使用
+- 每个输入至少包含 `normal`
+- 只选对该输入有测试意义的标签（如 gamma 不需要 `with_nan`，因为 gamma 是权重通常不含 nan）
+- 可选输入（has_xxx=false 时不存在）的 data_range 参数仍然存在，pytest 生成时根据 has_xxx 决定是否使用
 - 不需要对所有输入做全笛卡尔积——pairwise 会自动覆盖有意义的组合
 
 **禁止用 group 隐式表达参数取值**。Group 只用于区分代码路径（如 fullload vs notfull），不用于编码参数组合（如可选输入的有无）。可选输入的 present/absent 必须作为显式 bool 参数放在 group 内。

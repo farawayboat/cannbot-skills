@@ -50,7 +50,7 @@ run_behavior_test "ascendc-api-best-practices" \
     "搬运|copy|数据|传输" \
     "$TIMEOUT"
 
-run_behavior_test "ascendc-operator-kernel-design" \
+run_behavior_test "ascendc-tiling-design" \
     "Ascend C Kernel 的核函数签名需要哪些关键修饰符？" \
     "__global__|__aicore__" \
     "$TIMEOUT"
@@ -60,7 +60,7 @@ run_behavior_test "ascendc-code-review" \
     "对齐|align|越界|boundary|安全|风险|边界|类型检查|缓冲区" \
     "$TIMEOUT"
 
-run_behavior_test "ascendc-custom-op-enhance" \
+run_behavior_test "ascendc-custom-op-template" \
     "开发 Ascend C 自定义算子的基本步骤是什么？" \
     "设计|实现|测试|开发|编译|构建" \
     "$TIMEOUT"

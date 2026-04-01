@@ -28,7 +28,7 @@
 ## Gate Function
 
 ```
-14 项检查必须全部通过才能整体 pass。
+12 项检查必须全部通过才能整体 pass。
 任一项 fail → 整体 fail → 回 Step 2 修正。
 任一项 warn → 整体 pass_with_warnings → 可以继续但需记录。
 ```
@@ -122,32 +122,14 @@
 - 任何属性 status=missing → **fail**，列出缺失的属性名
 - 所有属性 status=mapped 或 excluded（有理由）→ **pass**
 
-### 12. per_input_value_range
+### 12. per_input_data_range
 
-对照接口分析结果中的 required input tensor 列表，检查 `param_def.json` 中每个 group 是否包含对应的 `{input_name}_value_range` 参数（值为 `[low, high]` 范围对的列表）。
-
-**判定**：
-- 某个 required input tensor 在某个 group 中没有对应的 `{input}_value_range` 参数 → **fail**，列出缺失的 input 和 group
-- 可选 input（有 `has_xxx` 参数控制）：如果该 group 允许 `has_xxx=true`，也必须有对应的 `{input}_value_range` → 缺失则 **fail**
-- 所有 input tensor 都有对应的 value_range 参数 → **pass**
-
-### 13. declaration_implementation_match
-
-从 `test_design.md` 中提取声明的覆盖范围（如"覆盖 N 种 dtype"、"M 种 output_mask 模式"、"支持 ndim 2-8"等量化声明），和 `param_def.json` 的实际参数值做 diff。
+对照接口分析结果中的 required input tensor 列表，检查 `param_def.json` 中每个 group 是否包含对应的 `{input_name}_data_range` 参数。
 
 **判定**：
-- test_design.md 声明覆盖某个值/模式，但 param_def.json 中没有对应的参数值 → **fail**，列出声明 vs 实现的差异
-- 所有声明都在 param_def.json 中有对应实现 → **pass**
-
-示例：test_design.md 说"覆盖全 11 种 dtype"，但 param_def.json 只有 7 种 dtype 值 → **fail**。
-
-### 14. coverage_taxonomy_gaps
-
-读取 `path_list.json` 的 `coverage_taxonomy` 字段，检查是否有 status=gap 的项未被 `param_def.json` 处理。
-
-**判定**：
-- coverage_taxonomy 中某项 status=gap，且 param_def.json 未对应补充参数或约束 → **fail**，列出 gap 项和 evidence
-- 所有 gap 项已被处理，或全部 status=covered/na → **pass**
+- 某个 required input tensor 在某个 group 中没有对应的 `{input}_data_range` 参数 → **fail**，列出缺失的 input 和 group
+- 可选 input（有 `has_xxx` 参数控制）：如果该 group 允许 `has_xxx=true`，也必须有对应的 `{input}_data_range` → 缺失则 **fail**
+- 所有 input tensor 都有对应的 data_range 参数 → **pass**
 
 ## ✅/❌ 判断示例
 

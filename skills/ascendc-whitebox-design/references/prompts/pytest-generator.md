@@ -84,32 +84,42 @@ elif p["ndim"] == 4:
 
 **可选输入**：根据 `has_xxx` 参数决定传 tensor 还是 None
 
-**数据值域**：每个输入 tensor 有独立的 `{input_name}_value_range` 参数，值为 `[low, high]` 数值范围对：
+**数据值域**：每个输入 tensor 有独立的 `{input_name}_data_range` 参数（如 `x1_data_range`、`gamma_data_range`），根据该参数构造对应输入的数据：
 
 ```python
-def make_data(shape, dtype, value_range):
-    """根据 [low, high] 范围对构造指定值域的 tensor"""
-    low, high = value_range
-    # 特殊值处理
-    if isinstance(low, str):
-        if low == "inf":
-            return torch.full(shape, float('inf'), dtype=dtype)
-        if low == "nan":
-            return torch.full(shape, float('nan'), dtype=dtype)
-    # 常量值（low == high）
-    if low == high:
-        return torch.full(shape, float(low), dtype=dtype)
-    # 范围采样
-    return torch.empty(shape, dtype=dtype).uniform_(float(low), float(high))
+def make_data(shape, dtype, data_range):
+    """根据 data_range 标签构造指定值域的 tensor"""
+    if data_range == "zero":
+        return torch.zeros(shape, dtype=dtype)
+    elif data_range == "extreme":
+        return torch.full(shape, 65504.0 if dtype == torch.float16 else 3.4e38, dtype=dtype)
+    elif data_range == "negative":
+        return -torch.rand(shape, dtype=dtype) * 10
+    elif data_range == "tiny_pos":
+        return torch.ones(shape, dtype=dtype) * 1e-6
+    elif data_range == "all_ones":
+        return torch.ones(shape, dtype=dtype)
+    elif data_range == "near_zero":
+        return (torch.rand(shape, dtype=dtype) - 0.5) * 0.02
+    elif data_range == "with_inf":
+        t = torch.randn(shape, dtype=dtype)
+        t.view(-1)[0] = float('inf')
+        return t
+    elif data_range == "with_nan":
+        t = torch.randn(shape, dtype=dtype)
+        t.view(-1)[0] = float('nan')
+        return t
+    else:  # normal
+        return torch.randn(shape, dtype=dtype)
 
-# 使用方式：每个输入 tensor 独立取自己的 value_range
-x1 = make_data(x1_shape, dtype, p.get("x1_value_range", [-1, 1]))
-x2 = make_data(x2_shape, dtype, p.get("x2_value_range", [-1, 1]))
-gamma = make_data(gamma_shape, dtype, p.get("gamma_value_range", [-1, 1]))
+# 使用方式：每个输入 tensor 独立取自己的 data_range
+x1 = make_data(x1_shape, dtype, p.get("x1_data_range", "normal"))
+x2 = make_data(x2_shape, dtype, p.get("x2_data_range", "normal"))
+gamma = make_data(gamma_shape, dtype, p.get("gamma_data_range", "normal"))
 if p.get("has_smooth1"):
-    smooth1 = make_data(gamma_shape, dtype, p.get("smooth_scale1_value_range", [-1, 1]))
+    smooth1 = make_data(gamma_shape, dtype, p.get("smooth_scale1_data_range", "normal"))
 ```
-如果参数里没有 `{input}_value_range` 字段，默认用 `[-1, 1]`。
+如果参数里没有对应的 `{input}_data_range` 字段，默认用 `"normal"`（torch.randn）。
 
 ### 断言
 

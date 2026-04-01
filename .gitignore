@@ -1,0 +1,18 @@
+.logs/
+**/build/
+*workspace*
+*opencode*
+*ruff_cache*
+
+# Downloaded repositories
+asc-devkit/
+
+# Fusion ops runtime artifacts
+output/
+config.yaml
+*.bin
+kernel_meta/
+reviews/
+.state/
+__pycache__/
+*.pyc

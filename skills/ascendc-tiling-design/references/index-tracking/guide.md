@@ -37,7 +37,7 @@
 | 算子类型 | Buffer数量 | 额外Buffer |
 |---------|-----------|-----------|
 | Reduction | 2-3个 | - |
-| **Index-Tracking** | **5-7个** | 索引buffer、临时索引、mask等 |
+| **Index-Tracking** | **5-6个** | 索引buffer、mask等（推荐方案省去临时索引buffer） |
 
 ### 3. 设计要素与Reduction相同
 
@@ -58,7 +58,7 @@
 | 场景 | API | 约束 |
 |------|-----|------|
 | 最后一轴 | ReduceMax(calIndex=true) | 数据连续 |
-| 非最后一轴 | Compare + Select | 需同步更新值和索引 |
+| 非最后一轴 | Compare(LE) + Select(TT+TS) | 推荐 LE 反转+TENSOR_SCALAR 方案，详见 argmax.md |
 
 ### Top-K
 
@@ -110,7 +110,8 @@
 | 陷阱 | 场景 | 解决方案 |
 |------|------|---------|
 | 索引类型转换 | ReduceMax/TopK读取 | reinterpret_cast |
-| 索引不同步 | ArgMax非最后一轴 | 同一次Select更新 |
+| 索引不同步 | ArgMax非最后一轴 | 同一个cmpLocal mask驱动值和索引的Select |
+| **索引类型错误** | **Select不支持int32 (A2/A3)** | **索引用float存储，输出前Cast为int32** |
 | mask类型 | Compare输出 | uint8_t，不是bool |
 | Buffer不足 | Index-Tracking多4-5个buffer | 重新规划UB |
 | API选错 | 不同算子场景不同 | 查阅对应详细文档 |

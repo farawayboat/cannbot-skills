@@ -1,0 +1,412 @@
+metadata:
+  operator: "aclnnAddRmsNormDynamicQuant"
+  version: "1.0"
+  description: "AddRmsNormDynamicQuant算子约束关系定义"
+
+factors:
+  # 输入Tensor: x1
+  x1.dtype: {type: dtype, param: x1, io_type: input}
+  x1.shape: {type: shape, param: x1, io_type: input}
+  x1.format: {type: format, param: x1, io_type: input}
+  x1.exist: {type: exist, param: x1, io_type: input}
+  x1.dimensions: {type: dimensions, param: x1, io_type: input}
+
+  # 输入Tensor: x2
+  x2.dtype: {type: dtype, param: x2, io_type: input}
+  x2.shape: {type: shape, param: x2, io_type: input}
+  x2.format: {type: format, param: x2, io_type: input}
+  x2.exist: {type: exist, param: x2, io_type: input}
+  x2.dimensions: {type: dimensions, param: x2, io_type: input}
+
+  # 输入Tensor: gamma
+  gamma.dtype: {type: dtype, param: gamma, io_type: input}
+  gamma.shape: {type: shape, param: gamma, io_type: input}
+  gamma.format: {type: format, param: gamma, io_type: input}
+  gamma.exist: {type: exist, param: gamma, io_type: input}
+  gamma.dimensions: {type: dimensions, param: gamma, io_type: input}
+
+  # 可选输入Tensor: smoothScale1Optional
+  smoothScale1Optional.dtype: {type: dtype, param: smoothScale1Optional, io_type: input}
+  smoothScale1Optional.shape: {type: shape, param: smoothScale1Optional, io_type: input}
+  smoothScale1Optional.format: {type: format, param: smoothScale1Optional, io_type: input}
+  smoothScale1Optional.exist: {type: exist, param: smoothScale1Optional, io_type: input}
+  smoothScale1Optional.dimensions: {type: dimensions, param: smoothScale1Optional, io_type: input}
+
+  # 可选输入Tensor: smoothScale2Optional
+  smoothScale2Optional.dtype: {type: dtype, param: smoothScale2Optional, io_type: input}
+  smoothScale2Optional.shape: {type: shape, param: smoothScale2Optional, io_type: input}
+  smoothScale2Optional.format: {type: format, param: smoothScale2Optional, io_type: input}
+  smoothScale2Optional.exist: {type: exist, param: smoothScale2Optional, io_type: input}
+  smoothScale2Optional.dimensions: {type: dimensions, param: smoothScale2Optional, io_type: input}
+
+  # 输入属性: epsilon
+  epsilon.dtype: {type: dtype, param: epsilon, io_type: input}
+  epsilon.exist: {type: exist, param: epsilon, io_type: input}
+
+  # 输出Tensor: y1Out
+  y1Out.dtype: {type: dtype, param: y1Out, io_type: output}
+  y1Out.shape: {type: shape, param: y1Out, io_type: output}
+  y1Out.format: {type: format, param: y1Out, io_type: output}
+  y1Out.exist: {type: exist, param: y1Out, io_type: output}
+  y1Out.dimensions: {type: dimensions, param: y1Out, io_type: output}
+
+  # 输出Tensor: y2Out
+  y2Out.dtype: {type: dtype, param: y2Out, io_type: output}
+  y2Out.shape: {type: shape, param: y2Out, io_type: output}
+  y2Out.format: {type: format, param: y2Out, io_type: output}
+  y2Out.exist: {type: exist, param: y2Out, io_type: output}
+  y2Out.dimensions: {type: dimensions, param: y2Out, io_type: output}
+
+  # 输出Tensor: xOut
+  xOut.dtype: {type: dtype, param: xOut, io_type: output}
+  xOut.shape: {type: shape, param: xOut, io_type: output}
+  xOut.format: {type: format, param: xOut, io_type: output}
+  xOut.exist: {type: exist, param: xOut, io_type: output}
+  xOut.dimensions: {type: dimensions, param: xOut, io_type: output}
+
+  # 输出Tensor: scale1Out
+  scale1Out.dtype: {type: dtype, param: scale1Out, io_type: output}
+  scale1Out.shape: {type: shape, param: scale1Out, io_type: output}
+  scale1Out.format: {type: format, param: scale1Out, io_type: output}
+  scale1Out.exist: {type: exist, param: scale1Out, io_type: output}
+  scale1Out.dimensions: {type: dimensions, param: scale1Out, io_type: output}
+
+  # 输出Tensor: scale2Out
+  scale2Out.dtype: {type: dtype, param: scale2Out, io_type: output}
+  scale2Out.shape: {type: shape, param: scale2Out, io_type: output}
+  scale2Out.format: {type: format, param: scale2Out, io_type: output}
+  scale2Out.exist: {type: exist, param: scale2Out, io_type: output}
+  scale2Out.dimensions: {type: dimensions, param: scale2Out, io_type: output}
+
+constraints:
+
+  # ========================================
+  # 隐式约束（自动生成）
+  # ========================================
+
+  - id: "IMPLICIT-SHAPE-x1"
+    type: calculate
+    sources: [x1.dimensions]
+    target: "x1.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成x1.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-x1"
+    type: calculate
+    sources: [x1.dtype]
+    target: "x1.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择x1.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-x2"
+    type: calculate
+    sources: [x2.dimensions]
+    target: "x2.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成x2.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-x2"
+    type: calculate
+    sources: [x2.dtype]
+    target: "x2.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择x2.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-gamma"
+    type: calculate
+    sources: [gamma.dimensions]
+    target: "gamma.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成gamma.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-gamma"
+    type: calculate
+    sources: [gamma.dtype]
+    target: "gamma.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择gamma.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-smoothScale1Optional"
+    type: calculate
+    sources: [smoothScale1Optional.dimensions]
+    target: "smoothScale1Optional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成smoothScale1Optional.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-smoothScale1Optional"
+    type: calculate
+    sources: [smoothScale1Optional.dtype]
+    target: "smoothScale1Optional.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择smoothScale1Optional.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-smoothScale2Optional"
+    type: calculate
+    sources: [smoothScale2Optional.dimensions]
+    target: "smoothScale2Optional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成smoothScale2Optional.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-smoothScale2Optional"
+    type: calculate
+    sources: [smoothScale2Optional.dtype]
+    target: "smoothScale2Optional.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择smoothScale2Optional.value_range"
+    implicit: True
+  - id: "IMPLICIT-RANGE-epsilon"
+    type: calculate
+    sources: [epsilon.dtype]
+    target: "epsilon.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择epsilon.value_range"
+    implicit: True
+  - id: "IMPLICIT-VALUE-epsilon"
+    type: calculate
+    sources: [epsilon.value_range]
+    target: "epsilon.value"
+    expression: "derive_value_from_range(sources[0])"
+    description: "根据value_range生成epsilon.value"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-y1Out"
+    type: calculate
+    sources: [y1Out.dimensions]
+    target: "y1Out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成y1Out.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-y2Out"
+    type: calculate
+    sources: [y2Out.dimensions]
+    target: "y2Out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成y2Out.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-xOut"
+    type: calculate
+    sources: [xOut.dimensions]
+    target: "xOut.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成xOut.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-scale1Out"
+    type: calculate
+    sources: [scale1Out.dimensions]
+    target: "scale1Out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成scale1Out.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-scale2Out"
+    type: calculate
+    sources: [scale2Out.dimensions]
+    target: "scale2Out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成scale2Out.shape"
+    implicit: True
+
+  # ========== 类型约束 ==========
+
+  # x2.dtype = x1.dtype
+  - id: "C-TYPE-001"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "x2.dtype"
+    expression: "sources[0]"
+    description: "x2数据类型必须与x1一致"
+
+  # gamma.dtype = x1.dtype
+  - id: "C-TYPE-002"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "gamma.dtype"
+    expression: "sources[0]"
+    description: "gamma数据类型必须与x1一致"
+
+  # smoothScale1Optional.dtype = gamma.dtype (即x1.dtype)
+  - id: "C-TYPE-003"
+    type: calculate
+    sources: ["gamma.dtype"]
+    target: "smoothScale1Optional.dtype"
+    expression: "sources[0]"
+    description: "smoothScale1Optional数据类型必须与gamma一致"
+
+  # smoothScale2Optional.dtype = gamma.dtype (即x1.dtype)
+  - id: "C-TYPE-004"
+    type: calculate
+    sources: ["gamma.dtype"]
+    target: "smoothScale2Optional.dtype"
+    expression: "sources[0]"
+    description: "smoothScale2Optional数据类型必须与gamma一致"
+
+  # xOut.dtype = x1.dtype
+  - id: "C-TYPE-005"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "xOut.dtype"
+    expression: "sources[0]"
+    description: "xOut数据类型必须与x1一致"
+
+  # y2Out.dtype = y1Out.dtype (同一类型组合)
+  - id: "C-TYPE-006"
+    type: calculate
+    sources: ["y1Out.dtype"]
+    target: "y2Out.dtype"
+    expression: "sources[0]"
+    description: "y2Out数据类型必须与y1Out一致"
+
+  # ========== 维度约束 ==========
+
+  # x2.dimensions = x1.dimensions
+  - id: "C-DIM-001"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "x2.dimensions"
+    expression: "sources[0]"
+    description: "x2维度数必须与x1一致"
+
+  # xOut.dimensions = x1.dimensions
+  - id: "C-DIM-002"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "xOut.dimensions"
+    expression: "sources[0]"
+    description: "xOut维度数必须与x1一致"
+
+  # y1Out.dimensions = x1.dimensions
+  - id: "C-DIM-003"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "y1Out.dimensions"
+    expression: "sources[0]"
+    description: "y1Out维度数必须与x1一致"
+
+  # y2Out.dimensions = y1Out.dimensions
+  - id: "C-DIM-004"
+    type: calculate
+    sources: ["y1Out.dimensions"]
+    target: "y2Out.dimensions"
+    expression: "sources[0]"
+    description: "y2Out维度数必须与y1Out一致"
+
+  # scale1Out.dimensions = x1.dimensions - 1 (去掉最后一维)
+  - id: "C-DIM-005"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "scale1Out.dimensions"
+    expression: "sources[0] - 1"
+    description: "scale1Out维度数等于x1维度数减1"
+
+  # scale2Out.dimensions = scale1Out.dimensions
+  - id: "C-DIM-006"
+    type: calculate
+    sources: ["scale1Out.dimensions"]
+    target: "scale2Out.dimensions"
+    expression: "sources[0]"
+    description: "scale2Out维度数必须与scale1Out一致"
+
+  # ========== 形状约束 ==========
+
+  # x2.shape = x1.shape
+  - id: "C-SHAPE-001"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "x2.shape"
+    expression: "sources[0]"
+    description: "x2 shape必须与x1一致"
+
+  # gamma.shape = [x1.shape[-1]]
+  - id: "C-SHAPE-002"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "gamma.shape"
+    expression: "[sources[0][-1]]"
+    description: "gamma shape等于x1最后一维"
+
+  # smoothScale1Optional.shape = gamma.shape
+  - id: "C-SHAPE-003"
+    type: calculate
+    sources: ["gamma.shape"]
+    target: "smoothScale1Optional.shape"
+    expression: "sources[0]"
+    description: "smoothScale1Optional shape必须与gamma一致"
+
+  # smoothScale2Optional.shape = gamma.shape
+  - id: "C-SHAPE-004"
+    type: calculate
+    sources: ["gamma.shape"]
+    target: "smoothScale2Optional.shape"
+    expression: "sources[0]"
+    description: "smoothScale2Optional shape必须与gamma一致"
+
+  # xOut.shape = x1.shape
+  - id: "C-SHAPE-005"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "xOut.shape"
+    expression: "sources[0]"
+    description: "xOut shape必须与x1一致"
+
+  # y1Out.shape = x1.shape
+  - id: "C-SHAPE-006"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "y1Out.shape"
+    expression: "sources[0]"
+    description: "y1Out shape必须与x1一致"
+
+  # y2Out.shape = y1Out.shape
+  - id: "C-SHAPE-007"
+    type: calculate
+    sources: ["y1Out.shape"]
+    target: "y2Out.shape"
+    expression: "sources[0]"
+    description: "y2Out shape必须与y1Out一致"
+
+  # scale1Out.shape = x1.shape去掉最后一维
+  - id: "C-SHAPE-008"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "scale1Out.shape"
+    expression: "sources[0][:-1]"
+    description: "scale1Out shape等于x1 shape去掉最后一维"
+
+  # scale2Out.shape = scale1Out.shape
+  - id: "C-SHAPE-009"
+    type: calculate
+    sources: ["scale1Out.shape"]
+    target: "scale2Out.shape"
+    expression: "sources[0]"
+    description: "scale2Out shape必须与scale1Out一致"
+
+  # ========== 存在性约束 ==========
+
+  # smoothScale2Optional存在时，smoothScale1Optional必须存在
+  - id: "C-EXIST-001"
+    type: existential
+    trigger: "smoothScale2Optional.exist"
+    trigger_value: true
+    effect:
+      target: "smoothScale1Optional.exist"
+      action: set_value
+      value: true
+    description: "smoothScale2Optional存在时，smoothScale1Optional必须存在"
+
+  # smoothScale1Optional不存在时，其属性设为NA
+  - id: "C-EXIST-002"
+    type: existential
+    trigger: "smoothScale1Optional.exist"
+    trigger_value: false
+    effect:
+      target: "smoothScale1Optional.dtype"
+      action: set_na
+    description: "smoothScale1Optional不存在时，dtype设为NA"
+
+  # smoothScale2Optional不存在时，其属性设为NA
+  - id: "C-EXIST-003"
+    type: existential
+    trigger: "smoothScale2Optional.exist"
+    trigger_value: false
+    effect:
+      target: "smoothScale2Optional.dtype"
+      action: set_na
+    description: "smoothScale2Optional不存在时，dtype设为NA"
