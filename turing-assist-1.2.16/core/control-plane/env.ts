@@ -9,7 +9,7 @@ import { getLicenseKeyData } from "./mdm/mdm";
 
 export const EXTENSION_NAME = "cann-assist";
 
-const WORKOS_CLIENT_ID_PRODUCTION = "4b0a676713a046559033a066fc504115";
+const WORKOS_CLIENT_ID_PRODUCTION = "a6eb52e3a8b24919b218194b49f93f41";
 const WORKOS_CLIENT_ID_STAGING = "client_01J0FW6XCPMJMQ3CG51RB4HBZQ";
 
 const PRODUCTION_HUB_ENV: ControlPlaneEnv = {
