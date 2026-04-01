@@ -6,7 +6,6 @@ import {
 } from "core/config/default";
 import { getCachedObsConfig } from "core/config/getServerConfigJson";
 import { isPlaintextApiKey } from "core/config/presetKeys";
-import { replaceMcpTokensFromObs } from "core/config/yaml/default";
 import { SecretStorage } from "./stubs/SecretStorage";
 
 let decryptedOAuthSecrets: { vscode: string; codearts: string } | null = null;
@@ -95,23 +94,11 @@ async function processMcpTokenDecryption(
 
         const mcpConfig = obsConfig.mcp;
         const decryptedMcpConfig: any = {};
-
-        if (mcpConfig.zhipu) {
-            try {
-                decryptedMcpConfig.zhipu = await secretStorage.decryptWithFixedKeyFromBase64(mcpConfig.zhipu);
-                console.log("解密Zhipu MCP token成功");
-            } catch (error: any) {
-                console.error("解密Zhipu MCP token失败:", error.message);
-                decryptedMcpConfig.zhipu = mcpConfig.zhipu;
-            }
-        }
-
         const obsConfigWithDecryptedMcp = {
             ...obsConfig,
             mcp: decryptedMcpConfig
         };
 
-        replaceMcpTokensFromObs(obsConfigWithDecryptedMcp);
         console.log("MCP token解密完成");
     } catch (error: any) {
         console.error("解密MCP token失败:", error);
