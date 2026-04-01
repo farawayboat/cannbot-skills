@@ -199,6 +199,10 @@ def _prompt_path(filename: str) -> str:
     return str(AGENT_DIR / "agents" / filename)
 
 
+def _guidelines_path(filename: str) -> str:
+    return str(AGENT_DIR / "teams" / "ascendc-fusion-ops-team" / "references" / "guidelines" / filename)
+
+
 def _output_path(op_name: str, filename: str) -> str:
     return str(AGENT_DIR / "output" / op_name / filename)
 
@@ -374,8 +378,8 @@ def _spec_prompt(
 ) -> str:
     verify = _verification_errors_section(verification_errors)
     km = _kernel_mode_section(kernel_mode)
-    return f"""{verify}你是算子需求分析师。请先读取你的系统指令：
-Read("{_prompt_path('requirements_analyst.md')}")
+    return f"""{verify}你是算子需求分析师。请先读取需求分析指南：
+Read("{_guidelines_path('spec-guidelines.md')}")
 
 ## 知识资源（请自行读取）
 - {AGENT_DIR / 'data' / 'operator_catalog.json'}（用 Grep 搜索"{op_name}"及相似算子，不要全文读取）
@@ -414,8 +418,8 @@ def _design_prompt(
 - 所有章节必须有实质性技术内容。如果某个设计决策尚未确定，直接给出你的最佳推荐方案
 - 违反以上任何一条，输出将被自动拒绝并消耗一次重试机会
 
-你是算子架构设计师。请先读取你的系统指令：
-Read("{_prompt_path('designer.md')}")
+你是算子架构设计师。请先读取设计指南：
+Read("{_guidelines_path('design-guidelines.md')}")
 
 ## 知识资源（请自行读取）
 - {_knowledge_path('ascendc_programming_guide.md', target_soc)}

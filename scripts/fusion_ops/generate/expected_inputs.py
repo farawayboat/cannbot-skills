@@ -34,11 +34,11 @@ class ExpectedInput:
 
 EXPECTED_INPUTS: dict[str, list[ExpectedInput]] = {
     "spec": [
-        ExpectedInput("requirements_analyst prompt", "requirements_analyst.md"),
+        ExpectedInput("spec guidelines", "spec-guidelines.md"),
         ExpectedInput("hardware_spec", "hardware_spec.md"),
     ],
     "design": [
-        ExpectedInput("designer prompt", "designer.md"),
+        ExpectedInput("design guidelines", "design-guidelines.md"),
         ExpectedInput("programming guide", "ascendc_programming_guide.md"),
         ExpectedInput("tiling strategies", "tiling_strategies.md"),
         ExpectedInput("hardware_spec", "hardware_spec.md"),
