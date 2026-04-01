@@ -12,7 +12,6 @@
 # - A-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - A-STR-07: description length 1-1024 characters
 # - A-STR-08: All links point to existing files
-# - A-STR-09: No Windows-style paths (warning)
 # =============================================================================
 
 set -euo pipefail
@@ -43,17 +42,17 @@ echo ""
 # ============================================
 # Test 1: Agent Structure Validation
 # ============================================
-print_section_header "Test: Agent Structure (A-STR-01 to A-STR-07, A-STR-09)"
+print_section_header "Test: Agent Structure (A-STR-01 to A-STR-07)"
 
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
-
+    
     if [ ! -f "$agent_file" ]; then
         print_skip "$agent: AGENT.md not found"
         continue
     fi
-
-    if validate_entity_structure "$agent_file" "agent" "A-STR" "$agent"; then
+    
+    if validate_agent_structure "$agent_file"; then
         ((structure_pass++)) || true
     else
         ((structure_fail++)) || true

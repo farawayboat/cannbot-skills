@@ -5,10 +5,9 @@
 # Validates content quality for all skills.
 # Rules tested:
 # - S-CON-01: name matches directory name
-# - S-CON-02: description contains domain keywords or trigger context
-# - S-CON-03: naming follows prefix convention
-# - S-CON-04: has at least one H2 heading
-# - S-CON-05: content length >= 500 lines (warning)
+# - S-CON-02: description contains trigger keywords
+# - S-CON-03: description contains trigger conditions (recommended)
+# - S-CON-04: naming follows prefix convention
 # =============================================================================
 
 set -euo pipefail
@@ -37,17 +36,17 @@ echo ""
 # ============================================
 # Validate all skills content
 # ============================================
-print_section_header "Test: Skill Content (S-CON-01 to S-CON-05)"
+print_section_header "Test: Skill Content (S-CON-01 to S-CON-04)"
 
 for skill in $ALL_SKILLS; do
     skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
-
+    
     if [ ! -f "$skill_file" ]; then
         print_skip "$skill: SKILL.md not found"
         continue
     fi
-
-    if validate_entity_content "$skill_file" "skill" "S-CON" "$skill"; then
+    
+    if validate_skill_content "$skill_file"; then
         ((pass_count++)) || true
     else
         ((fail_count++)) || true
