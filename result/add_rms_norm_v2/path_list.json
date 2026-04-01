@@ -1,0 +1,195 @@
+{
+  "op_name": "add_rms_norm_v2",
+  "platform": "ascend950",
+  "platform_cores": 64,
+  "ub_size_kb": 240,
+  "groups": ["fullload", "splitd"],
+  "paths": [
+    {
+      "id": "P1",
+      "name": "FullLoad + ReduceSumLessThanVL (numCol <= 64)",
+      "group": "fullload",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "mode", "op": "==", "value": 0},
+        {"expr": "rowFactor >= 1", "op": "==", "value": true},
+        {"var": "numCol", "op": "<=", "value": 64}
+      ],
+      "input_variables": ["numRow", "numCol"],
+      "internal_variables": ["rowFactor", "blockFactor", "numColAlign", "curRows"],
+      "key_instructions": ["ReduceSum<LessThanVL>"],
+      "source": "tiling.h:107-123, regbase.h:299-300"
+    },
+    {
+      "id": "P2",
+      "name": "FullLoad + ReduceSumLessThanTwoVL (65 <= numCol <= 128)",
+      "group": "fullload",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "mode", "op": "==", "value": 0},
+        {"expr": "rowFactor >= 1", "op": "==", "value": true},
+        {"var": "numCol", "op": ">=", "value": 65},
+        {"var": "numCol", "op": "<=", "value": 128}
+      ],
+      "input_variables": ["numRow", "numCol"],
+      "internal_variables": ["rowFactor", "blockFactor", "numColAlign", "curRows"],
+      "key_instructions": ["ReduceSum<LessThanTwoVL>"],
+      "source": "tiling.h:107-123, regbase.h:301-302"
+    },
+    {
+      "id": "P3",
+      "name": "FullLoad + ReduceSumCommon<1> (129 <= numCol <= 8192)",
+      "group": "fullload",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "mode", "op": "==", "value": 0},
+        {"expr": "rowFactor >= 1", "op": "==", "value": true},
+        {"var": "numCol", "op": ">=", "value": 129},
+        {"var": "numCol", "op": "<=", "value": 8192}
+      ],
+      "input_variables": ["numRow", "numCol"],
+      "internal_variables": ["rowFactor", "blockFactor", "numColAlign", "curRows"],
+      "key_instructions": ["ReduceSum<Common<1>>"],
+      "source": "tiling.h:107-123, regbase.h:303-304"
+    },
+    {
+      "id": "P4",
+      "name": "FullLoad + ReduceSumCommon<2> (8193 <= numCol, numColAlign <= 16384)",
+      "group": "fullload",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "mode", "op": "==", "value": 0},
+        {"expr": "rowFactor >= 1", "op": "==", "value": true},
+        {"var": "numCol", "op": ">=", "value": 8193},
+        {"expr": "numColAlign <= 16384", "op": "==", "value": true}
+      ],
+      "input_variables": ["numRow", "numCol"],
+      "internal_variables": ["rowFactor", "blockFactor", "numColAlign", "curRows"],
+      "key_instructions": ["ReduceSum<Common<2>>"],
+      "source": "tiling.h:107-123, regbase.h:305-307"
+    },
+    {
+      "id": "P5",
+      "name": "SplitD (rowFactor < 1, UB cannot hold 1 full row)",
+      "group": "splitd",
+      "reachability": "reachable",
+      "conditions": [
+        {"var": "mode", "op": "==", "value": 1},
+        {"expr": "rowFactor < 1", "op": "==", "value": true}
+      ],
+      "input_variables": ["numRow", "numCol"],
+      "internal_variables": ["rowFactor", "blockFactor", "numColAlign", "ubFactor"],
+      "key_instructions": ["Pass1: Add+ReduceSum+CopyOutX", "Pass2: Y=xadd*rstd*gamma"],
+      "source": "tiling.h:124-165, split_d.h"
+    }
+  ],
+  "dead_paths": [],
+  "source_constraints": [
+    {
+      "id": "SC-03",
+      "source_expr": "numColAlign(FullLoad) = ceil(numCol/16)*16",
+      "source_location": "tiling.h",
+      "variables": ["numCol"],
+      "semantics": "FullLoad column alignment to 16 elements (32 bytes for fp16)"
+    },
+    {
+      "id": "SC-04",
+      "source_expr": "numColAlign(SplitD) = ceil(numCol/256)*256",
+      "source_location": "tiling.h",
+      "variables": ["numCol"],
+      "semantics": "SplitD column alignment to 256 elements (512 bytes)"
+    },
+    {
+      "id": "SC-05",
+      "source_expr": "blockFactor = ceilDiv(numRow, 64)",
+      "source_location": "tiling.h",
+      "variables": ["numRow"],
+      "semantics": "Core split factor, coreNum=64"
+    },
+    {
+      "id": "SC-08",
+      "source_expr": "binaryAddElemtMaxLen = 16384",
+      "source_location": "tiling.h",
+      "variables": ["numCol"],
+      "semantics": "FullLoad numColAlign upper bound for binary add instruction"
+    },
+    {
+      "id": "SC-09",
+      "source_expr": "FullLoad: tmpSize > 0 AND numColAlign <= 16384 AND rowFactor >= 1",
+      "source_location": "tiling.h:107-123",
+      "variables": ["numRow", "numCol"],
+      "semantics": "FullLoad feasibility conditions"
+    },
+    {
+      "id": "SC-13",
+      "source_expr": "isNddma = (numCol >= 512) ? 0 : 1",
+      "source_location": "tiling.h",
+      "variables": ["numCol"],
+      "semantics": "DMA mode selection in SplitD path"
+    },
+    {
+      "id": "SC-16",
+      "source_expr": "VL_FP32 = 64",
+      "source_location": "regbase.h",
+      "variables": [],
+      "semantics": "Vector length for FP32 operations (64 elements)"
+    },
+    {
+      "id": "SC-19",
+      "source_expr": "ReduceSum LessThanVL: reduceNum <= 64",
+      "source_location": "regbase.h:299-300",
+      "variables": ["numCol"],
+      "semantics": "ReduceSum strategy: single vector length"
+    },
+    {
+      "id": "SC-20",
+      "source_expr": "ReduceSum LessThanTwoVL: reduceNum <= 128",
+      "source_location": "regbase.h:301-302",
+      "variables": ["numCol"],
+      "semantics": "ReduceSum strategy: double vector length"
+    },
+    {
+      "id": "SC-21",
+      "source_expr": "ReduceSum Common<1>: reduceNum <= 8192",
+      "source_location": "regbase.h:303-304",
+      "variables": ["numCol"],
+      "semantics": "ReduceSum strategy: common single pass"
+    },
+    {
+      "id": "SC-22",
+      "source_expr": "ReduceSum Common<2>: reduceNum > 8192",
+      "source_location": "regbase.h:305-307",
+      "variables": ["numCol"],
+      "semantics": "ReduceSum strategy: common double pass"
+    },
+    {
+      "id": "SC-24",
+      "source_expr": "SplitD rowFactor = 64 (FLOAT_PER_REPEAT)",
+      "source_location": "split_d.h",
+      "variables": [],
+      "semantics": "SplitD fixed row processing factor"
+    }
+  ],
+  "completeness_checklist": {
+    "api_variants": {"status": "na", "evidence": ["Single API: add_rms_norm_v2"]},
+    "format_variants": {"status": "na", "evidence": ["Only 2D [numRow, numCol] tensors, no format variants"]},
+    "mode_variants": {"status": "covered", "evidence": ["fullload: mode=0, FullLoad (P1-P4)", "splitd: mode=1, SplitD (P5)"]},
+    "dtype_variants": {"status": "na", "evidence": ["dtype fixed to float16 at compile time"]},
+    "quant_variants": {"status": "na", "evidence": ["Not a quantization operator"]},
+    "optional_input_combos": {"status": "na", "evidence": ["No optional inputs; x1, x2, gamma all required"]}
+  },
+  "group_to_path_mapping": {
+    "fullload": {
+      "paths": ["P1", "P2", "P3", "P4"],
+      "routing": "P1-P4 selected by numCol range: P1 (<=64), P2 (65-128), P3 (129-8192), P4 (8193-16384). ReduceSum strategy determined by numCol."
+    },
+    "splitd": {
+      "paths": ["P5"],
+      "routing": "P5 activated when UB cannot hold 1 full row (rowFactor < 1). Two-pass processing with column splitting."
+    }
+  },
+  "attribute_diff": [
+    {"attr": "epsilon", "status": "excluded", "reason": "固定为1e-6，不可配置"},
+    {"attr": "dtype", "status": "excluded", "reason": "固定为float16，demo代码不支持其他dtype"}
+  ]
+}

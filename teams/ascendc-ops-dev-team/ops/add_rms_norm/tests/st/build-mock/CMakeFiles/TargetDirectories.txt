@@ -1,0 +1,7 @@
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/install/strip.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/edit_cache.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/test_aclnn_add_rms_norm.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/list_install_components.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/install/local.dir
+/mnt/workspace/code/opencann-skills/teams/ascendc-ops-dev-team/ops/add_rms_norm/tests/st/build-mock/CMakeFiles/install.dir

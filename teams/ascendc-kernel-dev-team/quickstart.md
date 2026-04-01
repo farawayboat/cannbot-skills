@@ -16,6 +16,39 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ## 一、环境搭建
 
+### 前置条件
+
+- 本地已安装 Ascend Toolkit（建议版本 ≥ 8.0.RC3，当前测试版本：CANN 8.5.0）
+- 已配置 NPU 设备（支持 910B/910B3/910_93 等 Ascend 芯片）
+- 已安装 opencode CLI 工具
+
+> **版本验证命令**：
+> ```bash
+> # 查看 NPU-SMI 版本
+> npu-smi info
+>
+> # 查看 CANN 安装路径
+> cat ~/Ascend/ascend_cann_install.info
+>
+> # 查看 opencode 版本
+> opencode --version
+> ```
+
+### opencode 更新操作步骤（可选）
+
+> 如需更新 opencode 到最新版本，可参考以下操作步骤
+
+```bash
+# 1. 更新 opencode 到最新版本
+npm update -g opencode
+
+# 2. 清除 npm 缓存（可选，如遇更新问题）
+npm cache clean --force
+
+# 3. 验证 opencode 版本
+opencode --version
+```
+
 ### 操作步骤
 
 #### 方式一：项目级安装（推荐）
@@ -23,41 +56,41 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 在项目目录下安装，配置仅对当前项目生效。
 
 ```bash
-# 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+# 1. 克隆 CANNBot 仓库
+git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
 cd skills/teams/ascendc-kernel-dev-team
 
 # 3. 执行初始化脚本（项目级）
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
+bash init.sh project
 ```
 
-#### 方式二：全局安装
+#### 方式二：用户级安装
 
-在用户目录下安装，配置全局生效。
+在用户目录下安装，配置对所有项目生效。
 
 ```bash
-# 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+# 1. 克隆 CANNBot 仓库
+git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
 cd skills/teams/ascendc-kernel-dev-team
 
-# 3. 执行初始化脚本（全局）
-bash init.sh global opencode    # OpenCode 用户（默认）
-bash init.sh global claude      # Claude Code 用户
+# 3. 执行初始化脚本（用户级）
+bash init.sh global
 ```
 
 ### 安装内容
 
 init.sh 脚本会完成以下操作：
 
-| 内容 | OpenCode 项目级 | OpenCode 全局 | Claude 项目级 | Claude 全局 |
-|------|----------------|---------------|---------------|-------------|
-| Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` | `.claude/skills/` | `~/.claude/skills/` |
-| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
+| 内容 | 项目级路径 | 用户级路径 |
+|------|-----------|-----------|
+| Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` |
+| Agents 子代理 | `.opencode/agents/` | `~/.config/opencode/agents/` |
+| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` |
+| opencode.json | `.opencode/opencode.json` | `~/.config/opencode/opencode.json` |
 
 ### 环境校验
 
@@ -68,20 +101,24 @@ init.sh 脚本会完成以下操作：
 skills/teams/ascendc-kernel-dev-team/
 ├── .opencode/
 │   ├── skills/           # 技能模块
-│   │   ├── ascendc-kernel-develop-workflow/
 │   │   ├── ascendc-docs-search/
 │   │   ├── ascendc-api-best-practices/
 │   │   └── ...
 │   ├── agents/           # 子代理
 │   ├── AGENTS.md         # Agent 配置
 │   └── opencode.json     # opencode 配置
+├── workflows/            # 工作流文档和工具
+│   ├── scripts/          # 环境检查、CMake 验证脚本
+│   ├── templates/        # 设计文档、CMake 模板
+│   ├── task-prompts.md   # Subagent 调用参数
+│   └── development-guide.md  # 开发指南
 ├── init.sh               # 初始化脚本
 └── quickstart.md         # 本文档
 ```
 
 ## 二、快速上手
 
-### 启动
+### 启动 CANNBot
 
 在初始化完成的目录下执行：
 
@@ -91,15 +128,19 @@ opencode
 
 ### 开发算子示例
 
-在交互界面中输入算子开发需求，会自动加载工作流技能并指导开发：
+在交互界面中输入算子开发需求，CANNBot 会自动加载工作流技能并指导开发：
 
 ```
-帮我开发一个 abs 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]
+帮我开发一个 AddCustom 算子，要求：
+1. 适配 Ascend 910B 芯片架构
+2. 支持 float16/float32 数据类型
+3. 使用双缓冲优化
+4. 生成可直接编译运行的验证代码
 ```
 
 ### 核心工作流
 
-采用标准工作流，确保算子开发质量：
+CANNBot 采用强制工作流，确保算子开发质量：
 
 ```
 阶段0：环境检查 → 阶段1：需求与设计 → 阶段2：Kernel开发 → 阶段3：验证与优化
@@ -109,7 +150,7 @@ opencode
 
 ### 产出物示例
 
-算子直调模式下，CANNBot 会在 `ops/{operator}/` 目录下生成以下文件：
+算子直调模式下，CANNBot 会在 `ops/{operator_name}/` 目录下生成以下文件：
 
 ```
 ops/add_custom/
@@ -128,7 +169,6 @@ ops/add_custom/
 
 | Skill | 用途 | 触发时机 |
 |-------|------|---------|
-| `ascendc-kernel-develop-workflow` | 完整开发工作流程 | **强制：所有算子开发任务** |
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-api-best-practices` | API 使用最佳实践 | 调用任何 AscendC API 前 |
 | `ascendc-tiling-design` | Tiling 设计 | 多核切分、UB切分、Buffer规划 |
@@ -154,10 +194,10 @@ ops/add_custom/
 bash init.sh --help
 ```
 
-### Q: 项目级和全局安装如何选择？
+### Q: 项目级和用户级安装如何选择？
 
 - **项目级**：适合多项目开发，每个项目可以有不同配置
-- **全局**：适合单一项目，全局生效
+- **用户级**：适合单一项目，全局生效
 
 ### Q: 如何更新技能模块？
 

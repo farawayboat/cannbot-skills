@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/test_aclnn_add_rms_norm.dir/test_aclnn_add_rms_norm.cpp.o -o test_aclnn_add_rms_norm  -lm 

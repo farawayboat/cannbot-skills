@@ -6,6 +6,8 @@ skills:
   - ascendc-npu-arch
   - ascendc-env-check
   - ascendc-tiling-design
+  - ascendc-custom-op-template
+  - ascendc-docs-write
 permission:
   external_directory: allow
 ---
@@ -153,6 +155,8 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 
 #### 5. ACLNN API 接口定义
 
+**接口规范**：参考 `ascendc-custom-op-template` 技能的 `references/aclnn-programming-paradigm.template`
+
 **两段式接口模板**：
 ```cpp
 // 第一段：计算 workspace 大小
@@ -225,9 +229,32 @@ aclnnStatus aclnnXxx(
 
 ### 需求分析输出交付物
 
-需求文档保存至：`docs/{算子名称}_REQUIREMENT_ANALYSIS.md`
+需求分析同步输出以下文档：
 
-**文档模板**：参考 {file:./references/requirement-analysis.md.template}
+| 交付物 | 保存路径 | 模板参考 |
+|--------|---------|---------|
+| 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` | `ascendc-docs-write` 技能的 **requirement-analysis-template.md** |
+| aclnnAPI 接口文档 | `ops/{operator_name}/docs/aclnn{OperatorName}.md` | `ascendc-docs-write` 技能的 **aclnn-api-doc-template.md** |
+
+### 文档生成流程
+
+```
+需求分析完成
+  |
+  +-> REQUIREMENTS.md（需求文档）
+  |     完整的需求分析内容
+  |
+  +-> aclnn{OperatorName}.md（aclnnAPI 接口文档）
+        数据来源：
+        - 产品支持情况 <- 运行环境（需求文档第2节）
+        - 功能说明 + 计算公式 <- 算子规格（需求文档第4节）
+        - 函数原型 <- ACLNN API 接口定义（需求文档第5节）
+        - 参数说明 <- ACLNN API 参数说明（需求文档第5.2节）
+        - 约束说明 <- 约束与要求（需求文档第8节）
+        - 调用示例 <- 占位，待开发阶段补充
+```
+
+> **注意**：aclnnAPI 接口文档中的「调用示例」在需求分析阶段为占位状态，待开发阶段代码完成后补充。
 
 ---
 
@@ -235,7 +262,7 @@ aclnnStatus aclnnXxx(
 
 ### 进入条件判断
 
-**必需前置输入**：需求分析文档（`{算子名称}_REQUIREMENT_ANALYSIS.md`）
+**必需前置输入**：需求分析文档（`ops/{operator_name}/docs/REQUIREMENTS.md`）
 
 **强制约束**（必须遵守）：
 - 详细设计必须严格遵循需求分析文档中的所有规格：
@@ -262,6 +289,13 @@ aclnnStatus aclnnXxx(
 ```
 
 ### 调研准备
+
+#### 参考资源
+
+查阅 `ascendc-custom-op-template` 技能的以下资源：
+- **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
+- **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
+- **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
 
 ### 技术方案设计
 
@@ -343,12 +377,14 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 方案设计输出文档
 
 **步骤**：
-1. 阅读模板了解文档结构：{file:./references/detailed-design-template.template}
+1. 阅读模板了解文档结构：参考 `ascendc-docs-write` 技能的 **detailed-design-template.md**
 2. 按模板填写各章节内容
 
-**输出路径**：`docs/{算子名称}_DETAILED_DESIGN.md`
+**输出路径**：
+- 详细设计文档：`ops/{operator_name}/docs/DESIGN.md`
+- 迭代执行计划：`ops/{operator_name}/docs/PLAN.md`
 
-**核心必填项**：
+**详细设计核心必填项**：
 1. 概述（算子功能、数学公式）
 2. 架构设计（4 视图）
 3. 实现方案（模板划分、TilingData、API 映射、数据流、内存管理）
@@ -357,7 +393,15 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 6. 交付件清单
 7. 迭代规划
 
+**迭代执行计划**：
+- 模板：参考 `ascendc-docs-write` 技能的 **iteration-plan-template.md**
+- 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
+
 ### 设计要点
+
+#### 参考样例
+
+查阅 `ascendc-custom-op-template` 技能的 **add_example** 示例，获取完整实现参考
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型

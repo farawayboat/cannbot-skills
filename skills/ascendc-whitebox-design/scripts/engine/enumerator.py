@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
-import math
 import random
-import re
 from typing import Any
 
 
@@ -50,10 +48,6 @@ def expand_dimension(dim_def: Any, seed: int = 42) -> list:
     hi = dim_def.get("max", 2**31)
     align = dim_def.get("alignment")
     random_count = dim_def.get("random_count", 0)
-    # Auto random_count for large ranges when not specified.
-    # Keep it small (cap=5) so boundary values dominate pairwise coverage.
-    if random_count == 0 and "random_count" not in dim_def and hi - lo > 100:
-        random_count = min(5, max(2, (hi - lo) // 500))
 
     values = _expand_thresholds(thresholds)
 
@@ -254,10 +248,10 @@ def _pairwise_ipo(dim_names: list[str], dim_values: list[list],
         vals = dim_values[di]
         if len(vals) <= 1:
             continue
-        counts = Counter(_make_hashable(c[name]) for c in cases)
+        counts = Counter(c[name] for c in cases)
         min_target = max(1, total // (len(vals) * 2))
         for v in vals:
-            deficit = min_target - counts.get(_make_hashable(v), 0)
+            deficit = min_target - counts.get(v, 0)
             for _ in range(deficit):
                 # Create a new case with this value, other dims random
                 new_case = {name: v}
@@ -370,116 +364,6 @@ def _apply_constraints(cases: list[dict], constraints: list) -> list[dict]:
 # Public API
 # ---------------------------------------------------------------------------
 
-def _extract_bounds_from_formulas(
-    constraints: list, dim_names: list[str],
-) -> dict[str, dict]:
-    """Extract per-variable min/max bounds from single-variable formula constraints.
-
-    Parses simple inequalities like ``numCol > 16384``, ``x <= 100``,
-    ``1000 >= y``, and ``and``-joined combinations thereof.
-
-    Returns ``{var: {"min": N, "max": N}, ...}`` with tightened bounds.
-    Only single-variable, constant-comparison formulas are extracted;
-    multi-variable formulas are left for post-filter.
-    """
-    dim_set = set(dim_names)
-    bounds: dict[str, dict] = {}
-
-    _SIMPLE_RE = re.compile(
-        r'^([a-zA-Z_]\w*)\s*(>|>=|<|<=|==)\s*(-?\d+(?:\.\d+)?)$'
-    )
-    _REVERSE_RE = re.compile(
-        r'^(-?\d+(?:\.\d+)?)\s*(>|>=|<|<=|==)\s*([a-zA-Z_]\w*)$'
-    )
-
-    def _apply(var: str, op: str, val: float):
-        if var not in dim_set:
-            return
-        if var not in bounds:
-            bounds[var] = {}
-        b = bounds[var]
-        if op == '>':
-            b["min"] = max(b.get("min", -math.inf), val + 1)
-        elif op == '>=':
-            b["min"] = max(b.get("min", -math.inf), val)
-        elif op == '<':
-            b["max"] = min(b.get("max", math.inf), val - 1)
-        elif op == '<=':
-            b["max"] = min(b.get("max", math.inf), val)
-        elif op == '==':
-            b["min"] = max(b.get("min", -math.inf), val)
-            b["max"] = min(b.get("max", math.inf), val)
-
-    _FLIP = {'>': '<', '>=': '<=', '<': '>', '<=': '>=', '==': '=='}
-
-    for c in constraints:
-        if not isinstance(c, dict) or "formula" not in c:
-            continue
-        for part in re.split(r'\band\b', c["formula"]):
-            part = part.strip()
-            m = _SIMPLE_RE.match(part)
-            if m:
-                var, op, val_s = m.group(1), m.group(2), m.group(3)
-                _apply(var, op, float(val_s))
-                continue
-            m = _REVERSE_RE.match(part)
-            if m:
-                val_s, op, var = m.group(1), m.group(2), m.group(3)
-                _apply(var, _FLIP[op], float(val_s))
-
-    # Convert float bounds to int when they are whole numbers
-    for b in bounds.values():
-        for k in ("min", "max"):
-            if k in b and b[k] == int(b[k]) and math.isfinite(b[k]):
-                b[k] = int(b[k])
-
-    return bounds
-
-
-def _apply_bounds_to_dims(
-    dims: dict, bounds: dict[str, dict],
-) -> dict:
-    """Return a copy of *dims* with pre-filter bounds applied.
-
-    * Dict dimensions (threshold-based): tighten ``min`` / ``max``.
-    * List dimensions (enumerated values): filter numeric values by bounds.
-    """
-    if not bounds:
-        return dims
-
-    out: dict = {}
-    for name, dim_def in dims.items():
-        b = bounds.get(name)
-        if b is None:
-            out[name] = dim_def
-            continue
-
-        lo = b.get("min", -math.inf)
-        hi = b.get("max", math.inf)
-
-        if isinstance(dim_def, dict):
-            d = dict(dim_def)
-            if math.isfinite(lo):
-                d["min"] = max(d.get("min", 1), int(lo))
-            if math.isfinite(hi):
-                d["max"] = min(d.get("max", 2**31), int(hi))
-            out[name] = d
-        elif isinstance(dim_def, list):
-            filtered = []
-            for v in dim_def:
-                if isinstance(v, (int, float)):
-                    if v < lo or v > hi:
-                        continue
-                # Non-numeric values (lists, strings) pass through –
-                # they cannot be range-compared.
-                filtered.append(v)
-            out[name] = filtered if filtered else dim_def
-        else:
-            out[name] = dim_def
-
-    return out
-
-
 def _expand_and_combine(
     dims: dict, cov: str, seed: int,
     group_id: str | None = None,
@@ -487,13 +371,6 @@ def _expand_and_combine(
 ) -> list[dict]:
     """Expand params, combine into parameter dicts, apply constraints."""
     dim_names: list[str] = list(dims.keys())
-
-    # Pre-filter: tighten dimension bounds from simple formula constraints
-    # so pairwise/cartesian only generates valid combinations.
-    if constraints:
-        bounds = _extract_bounds_from_formulas(constraints, dim_names)
-        dims = _apply_bounds_to_dims(dims, bounds)
-
     dim_values: list[list] = [expand_dimension(dims[n], seed=seed) for n in dim_names]
 
     if cov == "low":
@@ -509,8 +386,7 @@ def _expand_and_combine(
         for c in cases:
             c["_group"] = group_id
 
-    # Post-filter: apply all constraints (multi-variable formulas, if/then,
-    # requires).  Pre-filtered bounds are redundant here but kept as safety net.
+    # Apply constraint filtering
     if constraints:
         cases = _apply_constraints(cases, constraints)
 
@@ -551,34 +427,7 @@ def _build_desc(case: dict, desc_rules: list) -> str | None:
             if matched:
                 parts.append(rule["desc"])
 
-    desc = "; ".join(parts) if parts else ""
-
-    # Append key parameter values (shape, dtype, attributes, value_range)
-    # Skip: _group, _desc, note, bool has_xxx (already in desc_rules)
-    param_parts = []
-    for k, v in case.items():
-        if k.startswith("_") or k == "note":
-            continue
-        if isinstance(v, bool):
-            continue  # bool params (has_xxx) already covered by desc_rules
-        if isinstance(v, list) and len(v) == 2:
-            # value_range [low, high]
-            low, high = v
-            if low == high:
-                param_parts.append(f"{k}={low}")
-            else:
-                param_parts.append(f"{k}=[{low},{high}]")
-        else:
-            param_parts.append(f"{k}={v}")
-
-    if param_parts:
-        param_str = " ".join(param_parts)
-        if desc:
-            desc = f"{desc} | {param_str}"
-        else:
-            desc = param_str
-
-    return desc if desc else None
+    return "; ".join(parts) if parts else None
 
 
 def enumerate_params(
@@ -701,19 +550,19 @@ def compute_coverage(cases: list[dict], spec: dict) -> dict:
 
         dim_names = [d for d in dims if not d.startswith("_")]
 
-        # Collect actual values per dimension from cases (use hashable keys)
+        # Collect actual values per dimension from cases
         actual_values: dict[str, set] = {d: set() for d in dim_names}
         for case in group_cases:
             for d in dim_names:
                 if d in case:
-                    actual_values[d].add(_make_hashable(case[d]))
+                    actual_values[d].add(case[d])
 
         # Expected values per dimension (expand if needed)
         expected_values: dict[str, set] = {}
         for d in dim_names:
             v = dims[d]
             if isinstance(v, list):
-                expected_values[d] = set(_make_hashable(x) for x in v)
+                expected_values[d] = set(v)
             else:
                 # Threshold-based: use actual values from cases as expected
                 expected_values[d] = actual_values[d]
@@ -745,7 +594,7 @@ def compute_coverage(cases: list[dict], spec: dict) -> dict:
                     v1 = case.get(d1)
                     v2 = case.get(d2)
                     if v1 is not None and v2 is not None:
-                        actual_pairs.add((_make_hashable(v1), _make_hashable(v2)))
+                        actual_pairs.add((v1, v2))
                 covered_pairs = actual_pairs & expected_pairs
                 uncovered = expected_pairs - actual_pairs
                 pct = len(covered_pairs) / len(expected_pairs) * 100 if expected_pairs else 100

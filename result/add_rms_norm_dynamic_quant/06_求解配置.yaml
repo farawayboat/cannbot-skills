@@ -1,0 +1,232 @@
+# 求解配置
+# 基于约束定义自动生成
+# 
+# 依赖关系分析：
+# - IMPLICIT-SHAPE-x1: x1.shape <- x1.dimensions
+# - IMPLICIT-RANGE-x1: x1.value_range <- x1.dtype
+# - IMPLICIT-SHAPE-x2: x2.shape <- x2.dimensions
+# - IMPLICIT-RANGE-x2: x2.value_range <- x2.dtype
+# - IMPLICIT-SHAPE-gamma: gamma.shape <- gamma.dimensions
+# - IMPLICIT-RANGE-gamma: gamma.value_range <- gamma.dtype
+# - IMPLICIT-SHAPE-smoothScale1Optional: smoothScale1Optional.shape <- smoothScale1Optional.dimensions
+# - IMPLICIT-RANGE-smoothScale1Optional: smoothScale1Optional.value_range <- smoothScale1Optional.dtype
+# - IMPLICIT-SHAPE-smoothScale2Optional: smoothScale2Optional.shape <- smoothScale2Optional.dimensions
+# - IMPLICIT-RANGE-smoothScale2Optional: smoothScale2Optional.value_range <- smoothScale2Optional.dtype
+# - IMPLICIT-RANGE-epsilon: epsilon.value_range <- epsilon.dtype
+# - IMPLICIT-VALUE-epsilon: epsilon.value <- epsilon.value_range
+# - IMPLICIT-SHAPE-y1Out: y1Out.shape <- y1Out.dimensions
+# - IMPLICIT-SHAPE-y2Out: y2Out.shape <- y2Out.dimensions
+# - IMPLICIT-SHAPE-xOut: xOut.shape <- xOut.dimensions
+# - IMPLICIT-SHAPE-scale1Out: scale1Out.shape <- scale1Out.dimensions
+# - IMPLICIT-SHAPE-scale2Out: scale2Out.shape <- scale2Out.dimensions
+# - C-TYPE-001: x2.dtype <- x1.dtype
+# - C-TYPE-002: gamma.dtype <- x1.dtype
+# - C-TYPE-003: smoothScale1Optional.dtype <- gamma.dtype
+# - C-TYPE-004: smoothScale2Optional.dtype <- gamma.dtype
+# - C-TYPE-005: xOut.dtype <- x1.dtype
+# - C-TYPE-006: y2Out.dtype <- y1Out.dtype
+# - C-DIM-001: x2.dimensions <- x1.dimensions
+# - C-DIM-002: xOut.dimensions <- x1.dimensions
+# - C-DIM-003: y1Out.dimensions <- x1.dimensions
+# - C-DIM-004: y2Out.dimensions <- y1Out.dimensions
+# - C-DIM-005: scale1Out.dimensions <- x1.dimensions
+# - C-DIM-006: scale2Out.dimensions <- scale1Out.dimensions
+# - C-SHAPE-001: x2.shape <- x1.shape
+# - C-SHAPE-002: gamma.shape <- x1.shape
+# - C-SHAPE-003: smoothScale1Optional.shape <- gamma.shape
+# - C-SHAPE-004: smoothScale2Optional.shape <- gamma.shape
+# - C-SHAPE-005: xOut.shape <- x1.shape
+# - C-SHAPE-006: y1Out.shape <- x1.shape
+# - C-SHAPE-007: y2Out.shape <- y1Out.shape
+# - C-SHAPE-008: scale1Out.shape <- x1.shape
+# - C-SHAPE-009: scale2Out.shape <- scale1Out.shape
+
+solver:
+  strategy: topological
+  
+  # ========== 锚点因子 ==========
+  # 定义：入度为0的因子，无依赖，可独立随机采样
+  anchors:
+    # 类型锚点
+    - epsilon.dtype
+    - scale1Out.dtype
+    - scale2Out.dtype
+    - x1.dtype
+    - y1Out.dtype
+    # 固定值因子（无依赖）
+    - epsilon.exist
+    - gamma.dimensions
+    - gamma.exist
+    - gamma.format
+    - scale1Out.exist
+    - scale1Out.format
+    - scale2Out.exist
+    - scale2Out.format
+    - smoothScale1Optional.dimensions
+    - smoothScale1Optional.exist
+    - smoothScale1Optional.format
+    - smoothScale2Optional.dimensions
+    - smoothScale2Optional.exist
+    - smoothScale2Optional.format
+    - x1.dimensions
+    - x1.exist
+    - x1.format
+    - x2.exist
+    - x2.format
+    - xOut.exist
+    - xOut.format
+    - y1Out.exist
+    - y1Out.format
+    - y2Out.exist
+    - y2Out.format
+  
+  # ========== 推导顺序 ==========
+  derivation_order:
+    # Level 0: 锚点因子（无依赖，可独立采样）
+    level_0:
+      - epsilon.dtype
+      - epsilon.exist
+      - gamma.dimensions
+      - gamma.exist
+      - gamma.format
+      - scale1Out.dtype
+      - scale1Out.exist
+      - scale1Out.format
+      - scale2Out.dtype
+      - scale2Out.exist
+      - scale2Out.format
+      - smoothScale1Optional.dimensions
+      - smoothScale1Optional.exist
+      - smoothScale1Optional.format
+      - smoothScale2Optional.dimensions
+      - smoothScale2Optional.exist
+      - smoothScale2Optional.format
+      - x1.dimensions
+      - x1.dtype
+      - x1.exist
+      - x1.format
+      - x2.exist
+      - x2.format
+      - xOut.exist
+      - xOut.format
+      - y1Out.dtype
+      - y1Out.exist
+      - y1Out.format
+      - y2Out.exist
+      - y2Out.format
+    # Level 1: 从前面层级推导
+    #   - epsilon.value_range <- [epsilon.dtype]
+    #   - gamma.dtype <- [x1.dtype]
+    #   - scale1Out.dimensions <- [x1.dimensions]
+    #   - x1.shape <- [x1.dimensions]
+    #   - x1.value_range <- [x1.dtype]
+    #   ... (+6 more)
+    level_1:
+      - epsilon.value_range
+      - gamma.dtype
+      - scale1Out.dimensions
+      - x1.shape
+      - x1.value_range
+      - x2.dimensions
+      - x2.dtype
+      - xOut.dimensions
+      - xOut.dtype
+      - y1Out.dimensions
+      - y2Out.dtype
+    # Level 2: 从前面层级推导
+    #   - epsilon.value <- [epsilon.value_range]
+    #   - gamma.shape <- [gamma.dimensions, x1.shape]
+    #   - gamma.value_range <- [gamma.dtype]
+    #   - scale1Out.shape <- [scale1Out.dimensions, x1.shape]
+    #   - scale2Out.dimensions <- [scale1Out.dimensions]
+    #   ... (+7 more)
+    level_2:
+      - epsilon.value
+      - gamma.shape
+      - gamma.value_range
+      - scale1Out.shape
+      - scale2Out.dimensions
+      - smoothScale1Optional.dtype
+      - smoothScale2Optional.dtype
+      - x2.shape
+      - x2.value_range
+      - xOut.shape
+      - y1Out.shape
+      - y2Out.dimensions
+    # Level 3: 从前面层级推导
+    #   - scale2Out.shape <- [scale1Out.shape, scale2Out.dimensions]
+    #   - smoothScale1Optional.shape <- [gamma.shape, smoothScale1Optional.dimensions]
+    #   - smoothScale1Optional.value_range <- [smoothScale1Optional.dtype]
+    #   - smoothScale2Optional.shape <- [gamma.shape, smoothScale2Optional.dimensions]
+    #   - smoothScale2Optional.value_range <- [smoothScale2Optional.dtype]
+    #   ... (+1 more)
+    level_3:
+      - scale2Out.shape
+      - smoothScale1Optional.shape
+      - smoothScale1Optional.value_range
+      - smoothScale2Optional.shape
+      - smoothScale2Optional.value_range
+      - y2Out.shape
+
+# ========== 依赖图说明 ==========
+# 
+# 类型依赖图：
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x1.value_range <- x1.dtype  (IMPLICIT-RANGE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   x2.value_range <- x2.dtype  (IMPLICIT-RANGE-x2)
+#   gamma.shape <- gamma.dimensions  (IMPLICIT-SHAPE-gamma)
+#   gamma.value_range <- gamma.dtype  (IMPLICIT-RANGE-gamma)
+#   smoothScale1Optional.shape <- smoothScale1Optional.dimensions  (IMPLICIT-SHAPE-smoothScale1Optional)
+#   smoothScale1Optional.value_range <- smoothScale1Optional.dtype  (IMPLICIT-RANGE-smoothScale1Optional)
+#   smoothScale2Optional.shape <- smoothScale2Optional.dimensions  (IMPLICIT-SHAPE-smoothScale2Optional)
+#   smoothScale2Optional.value_range <- smoothScale2Optional.dtype  (IMPLICIT-RANGE-smoothScale2Optional)
+#   epsilon.value_range <- epsilon.dtype  (IMPLICIT-RANGE-epsilon)
+#   epsilon.value <- epsilon.value_range  (IMPLICIT-VALUE-epsilon)
+#   y1Out.shape <- y1Out.dimensions  (IMPLICIT-SHAPE-y1Out)
+#   y2Out.shape <- y2Out.dimensions  (IMPLICIT-SHAPE-y2Out)
+#   xOut.shape <- xOut.dimensions  (IMPLICIT-SHAPE-xOut)
+#   scale1Out.shape <- scale1Out.dimensions  (IMPLICIT-SHAPE-scale1Out)
+#   scale2Out.shape <- scale2Out.dimensions  (IMPLICIT-SHAPE-scale2Out)
+#   x2.dtype <- x1.dtype  (C-TYPE-001)
+#   gamma.dtype <- x1.dtype  (C-TYPE-002)
+#   smoothScale1Optional.dtype <- gamma.dtype  (C-TYPE-003)
+#   smoothScale2Optional.dtype <- gamma.dtype  (C-TYPE-004)
+#   xOut.dtype <- x1.dtype  (C-TYPE-005)
+#   y2Out.dtype <- y1Out.dtype  (C-TYPE-006)
+#   x2.dimensions <- x1.dimensions  (C-DIM-001)
+#   xOut.dimensions <- x1.dimensions  (C-DIM-002)
+#   y1Out.dimensions <- x1.dimensions  (C-DIM-003)
+#   y2Out.dimensions <- y1Out.dimensions  (C-DIM-004)
+#   scale1Out.dimensions <- x1.dimensions  (C-DIM-005)
+#   scale2Out.dimensions <- scale1Out.dimensions  (C-DIM-006)
+#   x2.shape <- x1.shape  (C-SHAPE-001)
+#   gamma.shape <- x1.shape  (C-SHAPE-002)
+#   smoothScale1Optional.shape <- gamma.shape  (C-SHAPE-003)
+#   smoothScale2Optional.shape <- gamma.shape  (C-SHAPE-004)
+#   xOut.shape <- x1.shape  (C-SHAPE-005)
+#   y1Out.shape <- x1.shape  (C-SHAPE-006)
+#   y2Out.shape <- y1Out.shape  (C-SHAPE-007)
+#   scale1Out.shape <- x1.shape  (C-SHAPE-008)
+#   scale2Out.shape <- scale1Out.shape  (C-SHAPE-009)
+# 
+# 形状依赖图：
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   gamma.shape <- gamma.dimensions  (IMPLICIT-SHAPE-gamma)
+#   smoothScale1Optional.shape <- smoothScale1Optional.dimensions  (IMPLICIT-SHAPE-smoothScale1Optional)
+#   smoothScale2Optional.shape <- smoothScale2Optional.dimensions  (IMPLICIT-SHAPE-smoothScale2Optional)
+#   y1Out.shape <- y1Out.dimensions  (IMPLICIT-SHAPE-y1Out)
+#   y2Out.shape <- y2Out.dimensions  (IMPLICIT-SHAPE-y2Out)
+#   xOut.shape <- xOut.dimensions  (IMPLICIT-SHAPE-xOut)
+#   scale1Out.shape <- scale1Out.dimensions  (IMPLICIT-SHAPE-scale1Out)
+#   scale2Out.shape <- scale2Out.dimensions  (IMPLICIT-SHAPE-scale2Out)
+#   x2.shape <- x1.shape  (C-SHAPE-001)
+#   gamma.shape <- x1.shape  (C-SHAPE-002)
+#   smoothScale1Optional.shape <- gamma.shape  (C-SHAPE-003)
+#   smoothScale2Optional.shape <- gamma.shape  (C-SHAPE-004)
+#   xOut.shape <- x1.shape  (C-SHAPE-005)
+#   y1Out.shape <- x1.shape  (C-SHAPE-006)
+#   y2Out.shape <- y1Out.shape  (C-SHAPE-007)
+#   scale1Out.shape <- x1.shape  (C-SHAPE-008)
+#   scale2Out.shape <- scale1Out.shape  (C-SHAPE-009)

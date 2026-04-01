@@ -250,34 +250,6 @@ Ascend C 算子的 kernel 执行有三类关键分支，每类都可能产生整
 - `missing`：发现存在但未在路径清单中体现，evidence 说明发现了什么
 - `na`：该算子不涉及此项
 
-## 常见缺失 taxonomy（结构化输出）
-
-completeness_checklist 检查的是"模式族有没有"。本节检查"每个模式族内部的值是否全覆盖"。同样写入 path_list.json 的 `coverage_taxonomy` 字段。
-
-```json
-{
-  "coverage_taxonomy": {
-    "boundary_extremes": {"status": "covered|gap|na", "evidence": [...]},
-    "dtype_template_paths": {"status": "covered|gap|na", "evidence": [...]},
-    "special_float_values": {"status": "covered|gap|na", "evidence": [...]},
-    "large_scale_paths": {"status": "covered|gap|na", "evidence": [...]},
-    "attribute_full_range": {"status": "covered|gap|na", "evidence": [...]}
-  }
-}
-```
-
-| 检查项 | 说明 |
-|--------|------|
-| boundary_extremes | 每个数值型输入变量的最小合法值是否有路径覆盖？空输入、标量输入是否有路径？ |
-| dtype_template_paths | 平台注册表中的所有 dtype 组合是否都有对应路径（不只是"支持 fp16/bf16"，而是每种注册组合都有路径）？ |
-| special_float_values | float 类型的输入和属性中，inf/nan/-0.0 的处理逻辑是否在路径中体现？ |
-| large_scale_paths | 超过分核数的工作量、超过 UB 容量的数据量、多轮循环/归并逻辑是否有路径覆盖？ |
-| attribute_full_range | 每个属性的所有合法取值是否都出现在至少一条路径的 conditions 中？ |
-
-- `covered`：该类场景在路径清单中有充分覆盖
-- `gap`：发现覆盖缺口，evidence 说明缺了什么
-- `na`：该算子不涉及此类场景
-
 ## 严格禁止
 
 1. 禁止编造路径——代码中不存在的分支不能报告

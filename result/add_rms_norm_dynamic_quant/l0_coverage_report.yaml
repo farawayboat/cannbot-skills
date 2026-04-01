@@ -1,0 +1,768 @@
+summary:
+  level: L0
+  strategy: single_factor_coverage
+  total_factors: 48
+  total_factor_values: 259
+  covered_factor_values: 259
+  uncovered_factor_values: 0
+  coverage_rate: 100.00%
+  minimal_case_count: 259
+details:
+  x2.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    covered_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale1Out.dimensions:
+    target_values:
+    - '1'
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    covered_values:
+    - '1'
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  gamma.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale1Out.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale2Optional.exist:
+    target_values:
+    - 'False'
+    - 'True'
+    covered_values:
+    - 'False'
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale1Out.dtype:
+    target_values:
+    - float32
+    covered_values:
+    - float32
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale2Optional.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale1Out.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale2Optional.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale1Optional.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  xOut.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale2Out.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale2Optional.dimensions:
+    target_values:
+    - '1'
+    covered_values:
+    - '1'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y2Out.dtype:
+    target_values:
+    - float8_e4m3fn
+    - float8_e5m2
+    - hifloat8
+    - int8
+    covered_values:
+    - float8_e4m3fn
+    - float8_e5m2
+    - hifloat8
+    - int8
+    uncovered_values: []
+    coverage_rate: 100.00%
+  epsilon.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y2Out.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    covered_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale2Out.dimensions:
+    target_values:
+    - '1'
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    covered_values:
+    - '1'
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  gamma.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    covered_values:
+    - bfloat16
+    - float16
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale1Optional.exist:
+    target_values:
+    - 'False'
+    - 'True'
+    covered_values:
+    - 'False'
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale2Out.dtype:
+    target_values:
+    - float32
+    covered_values:
+    - float32
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale2Optional.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x1.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    covered_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  gamma.dimensions:
+    target_values:
+    - '1'
+    covered_values:
+    - '1'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y2Out.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  epsilon.dtype:
+    target_values:
+    - float64
+    covered_values:
+    - float64
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale1Optional.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[''inf'', ''inf'']'
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-10, -2]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.38e+38, 3.38e+38]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[0.01, 1]'
+    - '[1, 2]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    - '[6.103515625e-05, 6.103515625e-05]'
+    - '[65504.0, 65504.0]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale1Optional.dimensions:
+    target_values:
+    - '1'
+    covered_values:
+    - '1'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y1Out.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  gamma.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  gamma.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  xOut.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  scale2Out.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y2Out.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y1Out.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    covered_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  xOut.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  epsilon.value_range:
+    target_values:
+    - '[0.0001, 0.0001]'
+    - '[0.001, 0.001]'
+    - '[1e-05, 1e-05]'
+    - '[1e-06, 1e-06]'
+    - '[1e-07, 1e-07]'
+    - '[1e-08, 1e-08]'
+    covered_values:
+    - '[0.0001, 0.0001]'
+    - '[0.001, 0.001]'
+    - '[1e-05, 1e-05]'
+    - '[1e-06, 1e-06]'
+    - '[1e-07, 1e-07]'
+    - '[1e-08, 1e-08]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  x2.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  xOut.dimensions:
+    target_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    covered_values:
+    - '2'
+    - '3'
+    - '4'
+    - '5'
+    - '6'
+    - '7'
+    - '8'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  smoothScale1Optional.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y1Out.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  y1Out.dtype:
+    target_values:
+    - float8_e4m3fn
+    - float8_e5m2
+    - hifloat8
+    - int8
+    covered_values:
+    - float8_e4m3fn
+    - float8_e5m2
+    - hifloat8
+    - int8
+    uncovered_values: []
+    coverage_rate: 100.00%
