@@ -119,9 +119,7 @@ graph LR
 
 ```mermaid
 graph LR
-    RA["需求分析"] -- G1 --> DS["架构设计"]
-    DS -- G2 --> PW["计划编写"]
-    PW -- G3 --> IM["代码生成"]
+    MA_EXEC["MasterAgent<br/>spec + design + plan"] -- G3 --> IM["代码生成"]
     IM -- G4 --> SR["合规审查"]
     SR --> VL["结构验证"]
     VL -- G5 --> TS["精度测试"]
@@ -142,9 +140,9 @@ graph LR
     REPOS["目标仓库<br/>ops-math · ops-nn · ops-cv · ops-transformer"]
 ```
 
-**调度层**：MasterAgent 是唯一的用户入口，负责意图识别、模式路由、子 Agent 调度和流程控制。MasterAgent **不直接生成任何产物**（spec、design、代码），所有产物由子 Agent 生成。
+**调度层**：MasterAgent 是唯一的用户入口，负责意图识别、模式路由、子 Agent 调度和流程控制。MasterAgent **直接生成 spec.json、design.md 和 implementation_plan.md**（通过资料搜集子agent并行读取知识），之后调度子 Agent 完成实现和验证。
 
-**开发流水线**：按序执行的 7 个 Agent，每步产出经 Harness 门禁（🔒）校验后才能进入下一步。门禁是 `gate_check.py` 的确定性调用，不依赖 LLM 判断，失败即阻断。
+**开发流水线**：MasterAgent 完成前三阶段产物后，按序调度后续 Agent，每步产出经 Harness 门禁校验后才能进入下一步。门禁是 `gate_check.py` 的确定性调用，不依赖 LLM 判断，失败即阻断。
 
 **调试环路**：compile_debugger 和 precision_debugger 按需触发，分别处理编译失败和精度偏差，修复后回到对应的门禁重新校验。
 
@@ -267,19 +265,18 @@ digraph harness_flow {
 
 | # | Agent | 模型 | 职责 | 输入 | 输出 |
 |---|-------|------|------|------|------|
-| 1 | requirements_analyst | Sonnet | 需求分析、歧义检测 | 用户需求 + catalog | spec.json |
-| 2 | designer | **Opus** | 架构设计 | spec.json + 知识库 | design.md |
-| 2.5 | plan_writer | **Opus** | 实施计划编写 | design.md + spec.json | implementation_plan.md |
-| 3 | implementer | **Opus** | 代码生成（含 6 个子专家） | plan + design + 知识库 | 写入 ops-* 仓库 |
-| 4 | validator | Sonnet | 代码结构验证（5 阶段） | 算子代码 | validation_report.md |
-| 5 | tester | Sonnet | 测试用例生成 + TTK 执行 | 算子代码 + golden | precision_report.json |
-| 6 | compile_debugger | **Opus** | 编译错误诊断与修复 | 错误日志 + 代码 + 陷阱库 | debug_report.md |
-| 7 | precision_debugger | **Opus** | 精度错误定位与修复 | precision_report + 代码 | precision_fix_summary.json |
-| 2.7 | cross_reviewer | Sonnet | 产物-输入交叉审查 | spec+design+知识库 | cross_review_*.json |
-| 8 | spec_reviewer | Sonnet | Spec 合规 + 设计一致性审查 | spec + design + 代码 | spec_review.json |
-| 9 | architect | Sonnet | 系统变更审查 | 变更请求 + 受保护路径 | review_N.json |
+| 0 | MasterAgent | **Opus** | 需求分析 + 架构设计 + 计划编写（含资料搜集子agent并行读取知识） | 用户需求 + catalog + 知识库 | spec.json, design.md, implementation_plan.md |
+| 0.5 | 资料搜集子agent | Sonnet | 并行读取平台知识、API 参考、陷阱库等资料 | PLATFORM_DIR + 知识库路径 | 结构化知识摘要 |
+| 1 | implementer | **Opus** | 代码生成（含 6 个子专家） | plan + design + 知识库 | 写入 ops-* 仓库 |
+| 2 | validator | Sonnet | 代码结构验证（5 阶段） | 算子代码 | validation_report.md |
+| 3 | tester | Sonnet | 测试用例生成 + TTK 执行 | 算子代码 + golden | precision_report.json |
+| 4 | compile_debugger | **Opus** | 编译错误诊断与修复 | 错误日志 + 代码 + 陷阱库 | debug_report.md |
+| 5 | precision_debugger | **Opus** | 精度错误定位与修复 | precision_report + 代码 | precision_fix_summary.json |
+| 6 | cross_reviewer | Sonnet | 产物-输入交叉审查 | spec+design+知识库 | cross_review_*.json |
+| 7 | spec_reviewer | Sonnet | Spec 合规 + 设计一致性审查 | spec + design + 代码 | spec_review.json |
+| 8 | architect | Sonnet | 系统变更审查 | 变更请求 + 受保护路径 | review_N.json |
 
-**模型分层原则**：复杂推理（设计、实现、调试）使用 Opus；结构化检查（需求、验证、测试）使用 Sonnet。Opus 推理能力更强但成本更高，Sonnet 在模式匹配和规则执行上效率更高。
+**模型分层原则**：复杂推理（设计、实现、调试）使用 Opus；结构化检查（验证、测试、资料搜集）使用 Sonnet。Opus 推理能力更强但成本更高，Sonnet 在模式匹配和规则执行上效率更高。MasterAgent 直接完成需求分析、架构设计和计划编写，通过资料搜集子agent并行读取知识资料。
 
 ### 4.2 Agent 调用链
 
@@ -287,15 +284,13 @@ digraph harness_flow {
 
 ```mermaid
 graph LR
-    RA["1. requirements_analyst<br/>→ spec.json"] --> DS["2. designer<br/>→ design.md"]
-    DS --> CR_D["2.7 cross_reviewer<br/>(design_review)"]
-    CR_D --> PW["2.5. plan_writer<br/>→ implementation_plan.md"]
-    PW --> IM["3. implementer<br/>→ 算子代码"]
-    IM --> CR_C["2.7 cross_reviewer<br/>(code_review)"]
-    CR_C --> SR["3.5. spec_reviewer<br/>→ spec_review.json"]
-    SR --> VL["4.1. validator<br/>→ validation_report.md"]
-    VL --> COMPILE["4.2. 编译验证"]
-    COMPILE --> TS["4.5. tester<br/>→ precision_report.json"]
+    MA["0. MasterAgent<br/>→ spec.json + design.md + plan.md"] --> CR_D["1. cross_reviewer<br/>(design_review)"]
+    CR_D --> IM["2. implementer<br/>→ 算子代码"]
+    IM --> CR_C["3. cross_reviewer<br/>(code_review)"]
+    CR_C --> SR["4. spec_reviewer<br/>→ spec_review.json"]
+    SR --> VL["5. validator<br/>→ validation_report.md"]
+    VL --> COMPILE["6. 编译验证"]
+    COMPILE --> TS["7. tester<br/>→ precision_report.json"]
 
     COMPILE -.->|失败| CD["compile_debugger"]
     CD -.-> COMPILE
@@ -303,7 +298,7 @@ graph LR
     PD -.-> TS
 ```
 
-**不可跳步**：即使算子看起来很简单，也必须按顺序逐步调度，因为每个 Step 的产物是下一个 Step 的输入依赖（spec.json → design.md → implementation_plan.md → 代码）。
+**不可跳步**：即使算子看起来很简单，也必须按顺序逐步执行，因为每个 Step 的产物是下一个 Step 的输入依赖（spec.json → design.md → implementation_plan.md → 代码）。MasterAgent 直接生成前三个产物，之后调度 implementer 生成代码。
 
 ### 4.3 调度协议
 
@@ -395,9 +390,9 @@ graph LR
 
 | 文件 | 生成者 | 用途 |
 |------|--------|------|
-| `spec.json` | requirements_analyst | 算子需求规格（I/O、dtype、attrs、平台） |
-| `design.md` | designer | 架构设计（算法、数据流、文件清单、API 选择） |
-| `implementation_plan.md` | plan_writer | 分 Phase/Task 的实施计划 |
+| `spec.json` | MasterAgent | 算子需求规格（I/O、dtype、attrs、平台） |
+| `design.md` | MasterAgent | 架构设计（算法、数据流、文件清单、API 选择） |
+| `implementation_plan.md` | MasterAgent | 分 Phase/Task 的实施计划 |
 | `validation_report.md` | validator | 5 阶段静态检查结果 |
 | `precision_report.json` | tester | 精度测试结果（含各 dtype 通过率） |
 | `spec_review.json` | spec_reviewer | 8 项合规审查结果 |
@@ -531,7 +526,7 @@ ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。�
 
 ### 10.2流程约束
 
-- MasterAgent 禁止直接生成产物，所有 Step 必须调度子 Agent
+- MasterAgent 直接生成 spec.json、design.md、implementation_plan.md；代码生成及后续步骤必须调度子 Agent
 - 编译验证由 MasterAgent 执行（编译器的 exit code 不可被子 Agent 伪造）
 - MasterAgent 禁止直接修改代码，编译修复必须通过 dispatch 子 Agent 完成
 - 修改后必须验证，禁止未经验证就向用户汇报"已完成"
