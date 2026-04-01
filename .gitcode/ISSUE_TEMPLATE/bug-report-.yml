@@ -6,14 +6,15 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢您提交 issues！请填写如下模板的内部，以便更快地解决您的问题。
+        感谢您提交 issues ！请填写如下模板，提供尽可能多的信息，以便能更快、更好地解决您的问题。
   - type: textarea
     attributes:
       label:
-      description: 提供尽可能多的信息描述产生了什么问题
+      description: 
       value: |
         ####  一、问题描述 （必填）
         <!-- 可粘贴错误日志或描述截图 -->
+
 
 
         ####  二、环境信息 （可选）
