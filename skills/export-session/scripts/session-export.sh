@@ -76,6 +76,7 @@ COMPACT=false
 JSON_OUTPUT=false
 SUMMARY_ONLY=false
 SESSION_IDS=()
+OP_NAMES=()
 MERGE=false
 TRUNCATE_LEN=10000
 
@@ -109,6 +110,46 @@ USAGE
     exit 0
 }
 
+# --- Operator name detection ---
+is_uuid() {
+    [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]
+}
+
+is_operator_name() {
+    [[ "$1" =~ ^[a-z][a-z0-9_]{2,}$ ]] && ! is_uuid "$1"
+}
+
+find_sessions_for_op() {
+    local op="$1"
+    local matched=()
+    local seen=()
+    for jl in $(find "$CONFIG_DIR/projects" -maxdepth 2 -name '*.jsonl' -type f 2>/dev/null); do
+        local dir_name
+        dir_name=$(basename "$(dirname "$jl")")
+        # Skip subagent files
+        [[ "$dir_name" == "subagents" ]] && continue
+        local sid
+        sid=$(basename "$jl" .jsonl)
+        # Check first 50KB of JSONL for operator name
+        if head -c 51200 "$jl" 2>/dev/null | grep -q "$op"; then
+            matched+=("$sid")
+            continue
+        fi
+        # Check subagent meta files
+        local sa_dir="${jl%.jsonl}/subagents"
+        if [[ -d "$sa_dir" ]]; then
+            for m in "$sa_dir"/agent-*.meta.json; do
+                [[ -f "$m" ]] || continue
+                if grep -q "$op" "$m" 2>/dev/null; then
+                    matched+=("$sid")
+                    break
+                fi
+            done
+        fi
+    done
+    printf '%s\n' "${matched[@]}" | sort -u
+}
+
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
@@ -124,7 +165,11 @@ parse_args() {
             --summary-only) SUMMARY_ONLY=true; shift ;;
             -h|--help)      usage ;;
             -*)             err "Unknown option: $1"; usage ;;
-            *)              SESSION_IDS+=("$1"); MODE="specific"; shift ;;
+            *)              if is_operator_name "$1"; then
+                                OP_NAMES+=("$1"); MODE="specific"
+                            else
+                                SESSION_IDS+=("$1"); MODE="specific"
+                            fi; shift ;;
         esac
     done
 }
@@ -373,6 +418,19 @@ truncate_text() {
     fi
 }
 
+# Strip ANSI escape codes, control characters, and leaked JSON metadata
+sanitize_text() {
+    local text="$1"
+    # Use perl for reliable multi-pattern stripping (faster than chained sed)
+    text=$(printf '%s' "$text" | perl -pe '
+        s/\x1b\[[0-9;]*[a-zA-Z]//g;        # ESC [ ... letter
+        s/\[[\d;]*m//g;                      # bare [0;32m etc
+        s/<system-reminder>.*?<\/system-reminder>//gs;  # system reminders
+        s/"(?:parentUuid|isSidechain|promptId|agentId|sourceToolAssistantUUID|userType|entrypoint|sessionId|version|gitBranch|slug)":"[^"]*",?\s*//g;
+    ' 2>/dev/null || echo "$text")
+    echo "$text"
+}
+
 extract_conversation_md() {
     local jsonl="$1"
     local session_dir="${jsonl%.jsonl}"
@@ -415,6 +473,7 @@ extract_conversation_md() {
             if [[ "$content_type" == "string" ]]; then
                 local text
                 text=$(echo "$line" | jq -r '.message.content')
+                text=$(sanitize_text "$text")
                 # Skip system-reminder noise
                 if [[ "$text" != *"<system-reminder>"* ]]; then
                     echo "$text"
@@ -428,9 +487,11 @@ extract_conversation_md() {
                 echo "$line" | jq -r '.message.content[] |
                     if .type == "text" then .text
                     elif .type == "tool_result" then
-                        "> **Tool Result** (`\(.tool_use_id // "?")`): \(.content // .text // "[no content]" | tostring | .[0:500])"
+                        "> **Tool Result**: \(.content // .text // "[no content]" | tostring | .[0:300])"
                     else ""
-                    end | select(length > 0)' 2>/dev/null
+                    end | select(length > 0)' 2>/dev/null | while IFS= read -r chunk; do
+                    echo "$(sanitize_text "$chunk")"
+                done
             fi
             echo ""
 
@@ -466,7 +527,9 @@ extract_conversation_md() {
                         fi
                         ;;
                     text)
-                        echo "$block" | jq -r '.text // ""'
+                        local raw_text
+                        raw_text=$(echo "$block" | jq -r '.text // ""')
+                        echo "$(sanitize_text "$raw_text")"
                         echo ""
                         ;;
                     tool_use)
@@ -1067,6 +1130,30 @@ main() {
             exit 1
         fi
         SESSION_IDS=("$latest_sid")
+    fi
+
+    # Resolve operator names to session IDs
+    if (( ${#OP_NAMES[@]} > 0 )); then
+        for op in "${OP_NAMES[@]}"; do
+            log "Searching sessions for operator: $op"
+            local found_sids
+            found_sids=$(find_sessions_for_op "$op")
+            if [[ -z "$found_sids" ]]; then
+                warn "No sessions found for operator: $op"
+            else
+                while IFS= read -r sid; do
+                    # Deduplicate
+                    local dup=false
+                    for existing in "${SESSION_IDS[@]}"; do
+                        if [[ "$existing" == "$sid" ]]; then dup=true; break; fi
+                    done
+                    if [[ "$dup" == false ]]; then
+                        SESSION_IDS+=("$sid")
+                        log "  Found session: $sid"
+                    fi
+                done <<< "$found_sids"
+            fi
+        done
     fi
 
     if (( ${#SESSION_IDS[@]} == 0 )); then
