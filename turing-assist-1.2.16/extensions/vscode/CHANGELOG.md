@@ -2,6 +2,9 @@ CANNBOT插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [1.0.1] - 2065-04-01
+- 解决openvsx 和微软vscode插件市场兼容性检查，防止安装时提示不可用
+
 ## [1.0.0] - 2025-03-31
 
 **首个正式版本发布！CANNBot 是专为 CANN 社区开发人员打造的 AI 辅助工具，基于开源项目 Continue 进行二次开发。**
