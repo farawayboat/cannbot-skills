@@ -208,15 +208,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       env.uriScheme === "vscode" ||
       env.uriScheme === "code-oss"
     ) {
-      baseUrl.pathname = "/oauth/callback";
+      baseUrl.pathname = "/oauth/callback-vscode";
       return baseUrl.toString();
     }
     if (env.uriScheme === "codearts") {
       baseUrl.pathname = "/oauth/callback-codearts";
       return baseUrl.toString();
-    }
-    if (env.uriScheme === "codearts") {
-      return `${baseUrl}oauth/callback-codearts`;
     }
     const publisher = this.context.extension.packageJSON.publisher;
     const name = this.context.extension.packageJSON.name;

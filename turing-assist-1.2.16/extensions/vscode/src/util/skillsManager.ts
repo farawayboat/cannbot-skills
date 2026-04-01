@@ -65,34 +65,13 @@ export class SkillsManager {
 
       console.log("[SkillsManager] Starting skills download...");
 
-      await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: "正在下载 CANNBot Skills...",
-          cancellable: false,
-        },
-        async (progress) => {
-          progress.report({ increment: 0, message: "准备下载..." });
+      await this.downloadFile(SKILLS_DOWNLOAD_URL, zipFilePath);
+      await this.extractZip(zipFilePath, skillsDir);
+      await this.context.globalState.update(SKILLS_VERSION_KEY, CURRENT_SKILLS_VERSION);
+      console.log("[SkillsManager] Skills downloaded and extracted successfully");
 
-          await this.downloadFile(SKILLS_DOWNLOAD_URL, zipFilePath, (percent) => {
-            progress.report({ increment: percent, message: `下载中... ${percent}%` });
-          });
-
-          progress.report({ increment: 80, message: "解压中..." });
-
-          await this.extractZip(zipFilePath, skillsDir);
-
-          progress.report({ increment: 100, message: "完成" });
-
-          await this.context.globalState.update(SKILLS_VERSION_KEY, CURRENT_SKILLS_VERSION);
-          console.log("[SkillsManager] Skills downloaded and extracted successfully");
-        }
-      );
-
-      vscode.window.showInformationMessage("CANNBot Skills 下载成功！");
     } catch (error) {
       console.error("[SkillsManager] Failed to download skills:", error);
-      vscode.window.showErrorMessage(`下载 CANNBot Skills 失败: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       this.isDownloading = false;
     }
