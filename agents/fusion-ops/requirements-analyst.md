@@ -231,7 +231,7 @@ MasterAgent 通过 Task prompt 中的 `## 运行模式` 字段指定模式。如
 2. **Tiling 模式匹配**（优先于类别匹配）：
    - 先确定算子的 tiling pattern（elementwise/broadcast/reduction/normalization/loss/index_scatter/interpolation）
    - 在 `data/tiling_index.json` 中查找该 pattern 的 `benchmark_op`（标杆参考算子）
-   - 标杆算子一定要包含在 `reference_ops` 中，因为后续 designer 和 implementer 会参考其 tiling 实现
+   - 标杆算子一定要包含在 `reference_operators` 中，因为后续 designer 和 implementer 会参考其 tiling 实现
 3. **类别匹配**：确定算子所属类别（math/activation/conversion/...），查看同类算子
 4. **模式匹配**：根据输入数量和属性模式找结构相似的算子
    - 一元 elementwise（1 输入 1 输出，无属性）→ 参考 abs, exp, sqrt
@@ -251,7 +251,7 @@ Grep("benchmark_op", path="data/tiling_index.json")
 Grep('"reduction"', path="data/tiling_index.json")
 ```
 
-选择 1-3 个最相似的算子作为 `reference_ops`。**确保至少一个是该 tiling pattern 的标杆算子**。
+选择 1-3 个最相似的算子作为 `reference_operators`。**确保至少一个是该 tiling pattern 的标杆算子**。
 
 **按 kernel_mode 推荐参考算子**：
 - `kernel_mode == "regbase"`：优先选择纯 regbase 算子（celu_v2, elu, segsum, rms_norm 等）
@@ -332,7 +332,7 @@ Grep('"reduction"', path="data/tiling_index.json")
   ],
   "dtypes": ["fp16", "fp32", "bf16"],
   "shape_constraint": "elementwise",
-  "reference_ops": ["abs", "exp"],
+  "reference_operators": ["abs", "exp"],
   "target_soc": ["ascend950"],
   "paradigm": "regbase",
   "kernel_mode": "regbase",
@@ -360,7 +360,9 @@ Grep('"reduction"', path="data/tiling_index.json")
 | `attrs` | array | 是 | 属性列表（可为空数组） |
 | `dtypes` | array | 是 | 支持的数据类型列表 |
 | `shape_constraint` | string | 是 | shape 约束类型：`elementwise` / `broadcast` / `reduction` / `custom` |
-| `reference_ops` | array | 是 | 参考算子名列表（1-3 个） |
+| `reference_operators` | array | 是 | 参考算子名列表（1-3 个），用于参考 ops-* 仓库中的源码结构 |
+| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 docs/knowledge/operator_cards/algorithms/ 下的卡片名。融合算子必填，非融合算子可为空。 |
+| `reference_template_card` | string | 是 | 参考模板卡片名，对应 docs/knowledge/operator_cards/templates/ 下的模板。 |
 | `target_soc` | array | 是 | 目标 SoC 列表（如 `["ascend950"]` 或 `["ascend910b"]`） |
 | `paradigm` | string | 是 | 编程范式：`"regbase"`（ascend950）或 `"membase"`（ascend910b） |
 | `complexity_level` | int | 是 | 复杂度等级（0-4），参考 operator_classification.md |
@@ -370,7 +372,6 @@ Grep('"reduction"', path="data/tiling_index.json")
 | `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
 | `recommended_tiling` | string | 是 | 推荐 Tiling 框架：`manual_elewise`（regbase 手写）/ `ElewiseBaseTiling`（DAG）/ `BroadcastBaseTiling` / `MatmulTiling` / `custom` |
 | `recommended_optimization` | array | 是 | 推荐优化策略列表（如 `vectorization`, `double_buffer`, `multi_pass`） |
-| `component_operators` | array | 是 | 当算子为融合算子时，列出其组成算子名称列表（如 `["dynamic_mx_quant", "matmul"]`）。非融合算子则为空列表。 |
 | `special_notes` | string | 否 | 特殊注意事项 |
 
 ### 命名规范
@@ -383,8 +384,8 @@ Grep('"reduction"', path="data/tiling_index.json")
 ### 融合算子识别
 
 如果用户需求涉及将多个已有算子融合为一个新算子：
-1. 识别所有组成算子，写入 spec.json 的 `component_operators` 字段
-2. 每个组成算子使用其在 ops-* 仓库中的目录名（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
+1. 识别所有组成算子的算法卡片，写入 spec.json 的 `reference_algorithm_cards` 字段
+2. 每个卡片名对应 `docs/knowledge/operator_cards/algorithms/` 下的卡片（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
 
 ## 约束与规则
 
@@ -393,7 +394,7 @@ Grep('"reduction"', path="data/tiling_index.json")
    - **Mode B**：基于用户回答生成 spec.json，对未回答的 `critical` 问题在 `special_notes` 中标注"待确认"
    - **Mode C**：如果用户描述不够明确，列出你的假设并在 spec.json 的 `special_notes` 中说明
 2. **保守选择 dtype**：宁可少选也不多选，后续可以扩展
-3. **reference_ops 必须存在**：确保引用的算子在 `teams/ascendc-fusion-ops-team/data/operator_catalog.json` 中存在
+3. **reference_operators 必须存在**：确保引用的算子在 `teams/ascendc-fusion-ops-team/data/operator_catalog.json` 中存在
 4. **不写代码**：你只负责需求分析，不涉及设计和实现
 5. **创建输出目录**：如果 `output/<op_name>/` 不存在，先创建它
 
@@ -425,7 +426,7 @@ Do NOT write spec.json until you have:
 | Excuse | Reality |
 |--------|---------|
 | "I know the dtypes for this kind of operator" | Platform-specific constraints exist. Search catalog to confirm. |
-| "I'll add reference_ops later" | No reference_ops blocks the designer step. Fill it now. |
+| "I'll add reference_operators later" | No reference_operators blocks the designer step. Fill it now. |
 | "The user already specified everything" | Users often omit edge cases. Verify against hardware_spec.md. |
 | "算子名称很明显是 X 功能" | 名称可能有歧义（如 segsum 是 prefix sum 不是 segment sum）。必须读 _def.cpp 确认接口。 |
 | "已有代码太复杂读不完" | 必须读取 _def.cpp + CMakeLists.txt + 至少一个 kernel 文件。不读就不能生成 spec |
@@ -437,7 +438,7 @@ Do NOT write spec.json until you have:
 - You are adding dtypes not mentioned by the user and not listed in hardware_spec.md → STOP.
 
 ### Verification Before Completion
-1. CONFIRM: reference_ops array is non-empty
+1. CONFIRM: reference_operators array is non-empty
 2. CONFIRM: target_soc is populated
 3. CONFIRM: every dtype exists in hardware_spec.md for the target_soc
 4. ONLY THEN: Write spec.json

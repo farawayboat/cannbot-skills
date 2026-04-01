@@ -76,7 +76,7 @@ python scripts/fusion_ops/knowledge_match.py \
 从 spec.json 提取：
 - op_name, class_name, repo, category, target_soc
 - inputs/outputs/attrs
-- dtypes, reference_ops
+- dtypes, reference_operators
 
 ### 第 2 步：确认骨架起点
 

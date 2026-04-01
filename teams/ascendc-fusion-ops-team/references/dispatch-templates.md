@@ -140,13 +140,13 @@ Read("agents/fusion-ops/designer.md")
 - {workspace_root}/{repo}/{category}/{ref_op_2}/
 
 ## 融合算子前置
-如果 spec.json 中 component_operators 非空：
-对每个 op in component_operators:
-  Read("docs/knowledge/operator_cards/{op}.md")
+如果 spec.json 中 reference_algorithm_cards 非空：
+对每个 op in reference_algorithm_cards:
+  Read("docs/knowledge/operator_cards/algorithms/{op}.md")
   如果文件不存在:
     到 {workspace_root}/ops-*/  搜索 {op} 目录
     Read 源码并按 docs/knowledge/operator_cards/TEMPLATE.md 生成卡片
-    Write 卡片到 docs/knowledge/operator_cards/{op}.md
+    Write 卡片到 docs/knowledge/operator_cards/algorithms/algorithms/{op}.md
 
 ## 任务
 根据 spec.json 设计算子技术架构方案。

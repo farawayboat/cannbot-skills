@@ -264,7 +264,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 - inputs/outputs/attrs 定义
 - dtypes 列表
 - `target_soc`（目标平台：ascend910b / ascend950 / 双平台）
-- reference_ops（用于参考代码风格）
+- reference_operators（用于参考代码风格）
 
 从 design.md 提取：
 - 目标平台与 API 风格（membase / regbase）

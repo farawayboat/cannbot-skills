@@ -110,7 +110,7 @@ MasterAgent 读取 `questions.json`（~50 行），处理三种情况：
 ### Step 2.1：算子设计 — designer (Opus)
 
 **参考算子选择**（MasterAgent 在调度前确定）：
-- 从 spec.json 的 `reference_ops` 中选取 2 个参考算子
+- 从 spec.json 的 `reference_operators` 中选取 2 个参考算子
 - **membase（ascend910b）时**：优先选择 `op_kernel/` 根目录下有 `.h` 文件的算子（有 membase 实现）。如果参考算子只有 `arch35/` 下的 regbase 实现，对 membase 设计参考价值有限（buffer 管理模式完全不同），应降低优先级或补充其他有 membase 实现的同类算子
 - 快速检查方法：`ls {repo}/{category}/{ref_op}/op_kernel/*.h 2>/dev/null`，有结果说明有 membase 实现
 
