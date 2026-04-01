@@ -152,6 +152,13 @@ phase = 1
 - 性能参考（归约策略、批处理模式）：{perf_ref_path}
 注意：当两者冲突时，以性能参考和知识文档为准。参考算子用于学习架构模式，不是复制算法和性能模式。
 
+## 算法卡片（融合算子必读，非融合可跳过）
+{algorithm_cards_section}
+
+**硬约束：对于卡片中有完整代码的部分（Kernel 计算流程、TilingData 定义、CopyIn/CopyOut 模式、CalcElement 等），必须直接复制代码并改名适配当前算子，禁止"理解后重新实现"。**
+- 先 Read 卡片 → 找到对应代码段 → 复制到当前文件 → 改函数名/变量名/类型参数
+- 不确定的 API 用法：以卡片中的代码为准，不要自己猜
+
 ## 骨架文件（已由 generate_skeleton.py 自动生成，请勿覆盖）
 - CMakeLists.txt、{op}_def.cpp、{op}_infershape.cpp、binary.json、simplified_key.ini
 
@@ -384,6 +391,14 @@ phase = 2
 - 架构参考（文件结构、API 用法）：{workspace_root}/{repo}/{category}/{ref_op_1}/
 - 性能参考（归约策略、批处理模式）：{perf_ref_path}
 注意：当两者冲突时，以性能参考和知识文档为准。参考算子用于学习架构模式，不是复制算法和性能模式。
+
+## 算法卡片（融合算子必读，非融合可跳过）
+{algorithm_cards_section}
+
+**硬约束：对于卡片中有完整代码的部分（Kernel 计算流程、TilingData 定义、CopyIn/CopyOut 模式、CalcElement 等），必须直接复制代码并改名适配当前算子，禁止"理解后重新实现"。**
+- 先 Read 卡片 → 找到对应代码段 → 复制到当前文件 → 改函数名/变量名/类型参数
+- 位操作代码（指数提取、scale 计算等）尤其必须照抄，不要自己推导
+- 不确定的 API 用法：以卡片中的代码为准，不要自己猜
 
 ## 前置条件
 Phase 1 代码已编译通过。先 Read 已有的 kernel 骨架文件了解结构后再填充。
