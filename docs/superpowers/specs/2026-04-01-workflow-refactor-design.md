@@ -33,25 +33,33 @@
 | tester | 测试执行 |
 | architect | 系统变更审查 |
 
-### 子 agent 新角色：参考算子源码阅读（并行）
+### 子 agent 新角色：资料搜集（并行）
 
-读参考算子源码文件量大，需要提取关键代码摘要。dispatch 子 agent 做，多个参考算子并行。
+设计前置阶段需要读取大量文档，按功能分组 dispatch 子 agent 并行读取：
+- **参考算子源码阅读**（每个参考算子一个子 agent）：读 ops-* 仓库源码，返回关键代码摘要
+- **平台硬件与 API 约束**：读 hardware_spec + api_whitelist + api_reference，返回平台约束摘要
+- **Pitfalls 经验文档**：读 5 个 pitfalls_*.md，按当前算子特征筛选相关条目
+- **算子结构规范**：读 op_structure_guide + coding_conventions + repo_cmake_conventions
+- **Tiling 策略**：读 tiling_strategies + 匹配的 tiling_pattern_*（按算子类型选择）
 
 ## 并行化设计
 
 ### Step 2.1 设计前置 — 资料搜集
 
 ```
-主 agent 自己 Read（直接读，不 dispatch）:
-  - 算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md
-  - 模板卡片: docs/knowledge/operator_cards/templates/{name}.md
-  - 平台知识文件
+主 agent 直接 Read（卡片已是精炼摘要，不需要子 agent）:
+  - N 张算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md
+  - 1 张模板卡片: docs/knowledge/operator_cards/templates/{name}.md
 
-并行 dispatch 子 agent:
-  - 子 agent A → 读 reference_operators[0] 源码 → 返回关键代码摘要
-  - 子 agent B → 读 reference_operators[1] 源码 → 返回关键代码摘要
+并行 dispatch 子 agent（一条消息全部 dispatch）:
+  子 agent 1..M → 读参考算子源码（每个 reference_operators 一个子 agent）
+  子 agent P1  → 读平台硬件与 API 约束（hardware_spec + api_whitelist + api_reference）
+  子 agent P2  → 读 Pitfalls 经验文档（pitfalls_api/dtype/structure/tiling/runtime，按当前算子筛选相关条目）
+  子 agent P3  → 读算子结构规范（op_structure_guide + coding_conventions + repo_cmake_conventions）
+  子 agent P4  → 读 Tiling 策略（tiling_strategies + 匹配的 tiling_pattern_*，按算子类型选择）
 
-全部返回 → 主 agent 汇总 → 写 design.md
+总子 agent 数 = M（参考算子数）+ 4（固定知识组）
+全部返回 → 主 agent 汇总卡片 + 子 agent 摘要 → 写 design.md
 ```
 
 ### Step 3 审查 — 并行审查
@@ -153,7 +161,7 @@ Step 2.5: 主 agent Read("teams/.../references/guidelines/planning-guidelines.md
 
 ## 新增的 dispatch 模板
 
-### 参考算子源码阅读模板
+### 参考算子源码阅读模板（per reference_operator）
 
 ```
 Task: 阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
@@ -168,6 +176,72 @@ Task: 阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
 5. 特殊处理（数值稳定性、对齐、padding）
 
 只读代码，不做修改。
+```
+
+### 平台硬件与 API 约束阅读模板
+
+```
+Task: 阅读 {platform} 平台的硬件规格和 API 约束文档，提取与 {op_name} 算子设计相关的要点。
+
+文档路径:
+- docs/knowledge/{platform_dir}/hardware_spec.md
+- docs/knowledge/{platform_dir}/api_whitelist.md
+- docs/knowledge/{platform_dir}/api_reference_host.md
+- docs/knowledge/{platform_dir}/api_reference_sync.md
+
+要求返回:
+1. 硬件关键参数（UB 大小、核数、支持的 dtype）
+2. 与本算子相关的可用 API 列表
+3. API 限制和注意事项
+```
+
+### Pitfalls 经验文档阅读模板
+
+```
+Task: 阅读 Pitfalls 经验文档，筛选与 {op_name} 算子（{op_description}）相关的条目。
+
+文档路径:
+- docs/knowledge/{platform_dir}/pitfalls_api.md
+- docs/knowledge/{platform_dir}/pitfalls_dtype.md
+- docs/knowledge/{platform_dir}/pitfalls_structure.md
+- docs/knowledge/{platform_dir}/pitfalls_tiling.md
+- docs/knowledge/{platform_dir}/pitfalls_runtime.md
+
+要求返回: 仅列出与本算子相关的 pitfall 条目（编号 + 标题 + 要点），忽略不相关的。
+按相关度排序，最相关的排前面。
+```
+
+### 算子结构规范阅读模板
+
+```
+Task: 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
+
+文档路径:
+- docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md
+- docs/knowledge/{platform_dir}/coding_conventions.md
+- docs/knowledge/repo_cmake_conventions.md
+
+要求返回:
+1. 标准目录结构和文件命名
+2. 关键编码规范（命名、格式、必须遵守的规则）
+3. CMakeLists.txt 模板要点
+```
+
+### Tiling 策略阅读模板
+
+```
+Task: 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的 tiling 设计要点。
+
+文档路径:
+- docs/knowledge/{platform_dir}/tiling_strategies.md
+- docs/knowledge/{platform_dir}/tiling_pattern_{matched_pattern}.md（如有匹配的模式）
+- docs/knowledge/{platform_dir}/tiling_checklist.md
+
+要求返回:
+1. 推荐的 tiling 策略（full-load vs loop 判断）
+2. UB 内存预算计算方法
+3. 核间分配策略
+4. Tiling 检查清单中与本算子相关的检查项
 ```
 
 ## 流程对比
@@ -187,9 +261,11 @@ Step 3.x: 串行 dispatch cross_reviewer → spec_reviewer → validator
 ```
 Step 1: 主 agent Read spec-guidelines → 直接与用户对话 → spec.json
 Step 2.1:
-  主 agent Read 卡片 + 知识文件 + design-guidelines
-  并行 dispatch 子 agent 读参考算子源码
-  主 agent 汇总 → design.md
+  主 agent Read 算法卡片 + 模板卡片 + design-guidelines
+  并行 dispatch M+4 个子 agent:
+    M 个读参考算子源码
+    + 平台硬件与API + Pitfalls经验 + 算子结构规范 + Tiling策略
+  主 agent 汇总卡片 + 全部摘要 → design.md
 Step 2.5: 主 agent Read planning-guidelines → implementation_plan.md
 Step 3.x: 并行 dispatch cross_reviewer + spec_reviewer + validator
 ```

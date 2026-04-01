@@ -137,21 +137,21 @@ Replace dispatch designer with:
 
 #### 2.1a 资料搜集
 
-**主 agent 直接 Read（不 dispatch）：**
-- 算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md（每个 reference_algorithm_cards）
-- 模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
-- 平台知识文件（按 kernel_mode 选择）
+**主 agent 直接 Read（卡片已是精炼摘要）：**
+- N 张算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md（reference_algorithm_cards 有多少读多少）
+- 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
+- 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
-**无算法卡片时：** 主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片。
-
-**并行 dispatch 子 agent 读参考算子源码：**
-对 spec.json 中每个 reference_operators，并行 dispatch 一个子 agent：
-  读取 dispatch-templates.md § 参考算子源码阅读 模板
-  子 agent 返回关键代码摘要（不超过 200 行）
+**并行 dispatch M+4 个子 agent（一条消息全部 dispatch）：**
+- 子 agent 1..M → 读参考算子源码（每个 reference_operators 一个，用"参考算子源码阅读"模板）
+- 子 agent P1 → 读平台硬件与 API 约束（hardware_spec + api_whitelist + api_reference）
+- 子 agent P2 → 读 Pitfalls 经验文档（5 个 pitfalls_*.md，按当前算子筛选相关条目）
+- 子 agent P3 → 读算子结构规范（op_structure_guide + coding_conventions + cmake_conventions）
+- 子 agent P4 → 读 Tiling 策略（tiling_strategies + 匹配的 tiling_pattern_*）
 
 #### 2.1b 设计
 
-主 agent 汇总所有资料 → 写 design.md → output/{op_name}/design.md
+全部子 agent 返回后，主 agent 汇总卡片 + 全部摘要 → 写 design.md → output/{op_name}/design.md
 
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 展示设计摘要给用户确认。
@@ -256,30 +256,16 @@ Also remove any other sections that Read() the deleted agent files:
 - Lines referencing `Read("agents/fusion-ops/designer.md")`
 - Lines referencing `Read("agents/fusion-ops/plan-writer.md")`
 
-- [ ] **Step 3: Add "参考算子源码阅读" dispatch template**
+- [ ] **Step 3: Add 5 new dispatch templates for parallel resource reading**
 
-Add new section:
+Add these new template sections (exact content in spec § 新增的 dispatch 模板):
+1. **参考算子源码阅读模板**（per reference_operator）
+2. **平台硬件与 API 约束阅读模板**
+3. **Pitfalls 经验文档阅读模板**
+4. **算子结构规范阅读模板**
+5. **Tiling 策略阅读模板**
 
-```markdown
-## 参考算子源码阅读（并行 dispatch）
-
-对 spec.json 中每个 reference_operators 并行 dispatch 一个子 agent。
-
-Task prompt:
-```
-阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
-
-源码路径: {workspace_root}/{repo}/{category}/{ref_op}/
-
-要求返回（总计不超过 200 行）:
-1. 文件结构（列出所有文件及其职责）
-2. TilingData 关键字段
-3. Tiling 策略（UB 预算、核间分配、full-load/loop 判断）
-4. Kernel 计算流程（关键 API 调用序列）
-5. 特殊处理（数值稳定性、对齐、padding）
-
-只读代码，不做修改。
-```
+Each template specifies: which files to read, what to extract, return format.
 
 - [ ] **Step 4: Mark review templates as parallelizable**
 
