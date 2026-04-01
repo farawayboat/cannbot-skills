@@ -76,18 +76,18 @@ async function installAndCopySqlite(target) {
   const buildPath = path.join(sqliteDir, "build");
   const tarPath = path.join(sqliteDir, "build.tar.gz");
 
-  console.log(`[info] Checking sqlite3 binary for target: ${target}`);
+  console.log(`[info] Installing sqlite3 binary for target: ${target}`);
 
-  // 1. Check if build directory exists and has content
-  if (fs.existsSync(buildPath) && fs.readdirSync(buildPath).length > 0) {
-    console.log("[info] Found existing sqlite3 build, skipping download");
-    return;
+  // 1. Always clean up existing build directory
+  if (fs.existsSync(buildPath)) {
+    console.log("[info] Removing existing sqlite3 build directory");
+    rimrafSync(buildPath);
   }
 
-  // 2. Clean up existing build directory if it exists but is empty
-  if (fs.existsSync(buildPath)) {
-    console.log("[info] Cleaning empty build directory");
-    rimrafSync(buildPath);
+  // 2. Clean up existing tar file if it exists
+  if (fs.existsSync(tarPath)) {
+    console.log("[info] Removing existing tar file");
+    fs.unlinkSync(tarPath);
   }
 
   // 3. Download the binary

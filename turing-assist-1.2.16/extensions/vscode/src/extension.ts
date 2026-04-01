@@ -16,6 +16,7 @@ import { ReviewCommentManager } from "./codeReview/reviewCommentManager";
 import { ContextHandlers, WeCodeExs } from './docCheck/utils/wecodeEx';
 import { SecretStorageManager } from "./stubs/SecretStorage";
 import { ContextHandler, WeCodeEx } from "./utGen/utils/wecodeEx";
+import { getSkillsManager } from "./util/skillsManager";
 import { getExtensionVersion } from "./util/util";
 
 async function dynamicImportAndActivate(context: vscode.ExtensionContext) {
@@ -67,6 +68,12 @@ export async function activate(context: vscode.ExtensionContext) {
   } catch (error) {
     console.error("初始化 Claude Path Manager 失败:", error);
   }
+
+  const skillsManager = getSkillsManager(context);
+  console.log("初始化 Skills Manager...");
+  skillsManager.downloadAndExtractSkills().catch((error) => {
+    console.error("下载 Skills 失败:", error);
+  });
 
   WeCodeEx.InitWeCode(context);
   WeCodeExs.InitWeCode(context);
