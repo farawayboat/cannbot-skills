@@ -17,6 +17,8 @@
 - `.asc` 单文件结构：tiling struct + kernel class + kernel 入口 + host main
 - `CMakeLists.txt`：`find_package(ASC)` + `add_executable` + `--npu-arch=`
 
+> **注意**：参考 probe 目录中没有 `build.sh`，其编译通过直接运行 cmake 命令完成。本设计新增 `build.sh` 作为便利封装，统一编译/运行入口，便于 MasterAgent 自动化调用和 compile_debugger 复用。
+
 ---
 
 ## 1. 入口与模式路由
@@ -66,7 +68,18 @@
 | 4.6 精度调试 | precision_debugger 循环 | **复用** | 编译/测试命令替换，循环协议不变 |
 | 5 汇总 | summary | **复用** | 无变化 |
 
-### 2.2 核心变化点
+### 2.2 显式跳过的 Step
+
+以下现有 Step 在直调模式中 **不执行**：
+
+| Step | 现有用途 | 跳过原因 |
+|------|---------|---------|
+| 2.2 骨架生成（skeleton.py） | 生成 op_host/op_kernel 多文件结构 | 直调模式使用自己的模板系统生成单 .asc 骨架 |
+| 2.3 测试先行（golden.py, smoke_cases.py, unit_tests.py） | 生成 TTK 测试用例和 UT | 直调模式使用 gen_data.py + verify_result.py 替代 |
+
+`kernel_direct_invoke.md` 流程中不包含这两个 Step，MasterAgent 不应尝试运行 skeleton.py 或 golden.py。
+
+### 2.3 核心变化点
 
 仅 3 处需要新建/修改：
 
@@ -410,17 +423,34 @@ if __name__ == "__main__":
 
 直接复用 `ascendc-ops-dev-team/ops/add_rms_norm/probe/probe_bf16/data_utils.h`，包含 `ReadFile()` 和 `WriteFile()` 两个工具函数。无需模板化。
 
-### 3.9 骨架生成时机
+### 3.9 骨架生成机制
 
-MasterAgent 在 Step 2.5（实施计划）完成后、Step 3（implementer 调度）之前执行：
+**生成时机**：MasterAgent 在 Step 2.5（实施计划）完成后、Step 3（implementer 调度）之前执行。
 
-1. 根据 kernel_mode 选择对应 `.asc.tpl` 和 `CMakeLists.txt.tpl`
-2. 填充基础参数：`{{op_name}}`、`{{OpName}}`、`{{npu_arch}}`
-3. 复制 `data_utils.h`
-4. 生成 `build.sh` 从 `build.sh.tpl`
-5. 生成 `gen_data.py` 和 `verify_result.py` 的框架
-6. 创建 `input/` 和 `output/` 空目录
-7. 写入 `{output_dir}/{op_name}/`
+**生成方式**：MasterAgent 直接执行，不委托给 sub-agent。具体步骤：
+
+1. Read 对应的 `.tpl` 模板文件
+2. 对模板内容做字符串替换：`{{op_name}}` → 实际算子名（snake_case）、`{{OpName}}` → PascalCase 名、`{{npu_arch}}` → 平台对应的 arch 值
+3. 使用 Write 工具将替换后的内容写入目标目录
+4. 复制 `data_utils.h`（无需替换）
+
+**完整生成步骤**：
+
+1. 创建目标目录 `{output_dir}/{op_name}/` 及 `scripts/`、`input/`、`output/` 子目录
+2. 根据 kernel_mode 选择 `.asc.tpl`（`950_regbase` / `950_dag` / `910b_membase`）→ 替换后写入 `{op_name}.asc`
+3. 读取 `CMakeLists.txt.tpl` → 替换后写入 `CMakeLists.txt`
+4. 读取 `build.sh.tpl` → 替换后写入 `build.sh`，赋予执行权限
+5. 读取 `gen_data.py.tpl` → 替换后写入 `scripts/gen_data.py`
+6. 读取 `verify_result.py.tpl` → 替换后写入 `scripts/verify_result.py`
+7. 复制 `data_utils.h` → `data_utils.h`
+
+**npu_arch 映射**：
+
+| kernel_mode | npu_arch 值 |
+|-------------|------------|
+| regbase | `dav-3510` |
+| dag | `dav-3510` |
+| membase | `dav-2201` |
 
 ---
 
@@ -454,6 +484,27 @@ Task prompt 要点：
 - Section 5（KernelCall）已由模板生成，只需调整 kernel 调用的参数列表
 - 编写完成后自行运行 bash build.sh 验证编译
 ```
+
+**关键：dispatch template 必须包含以下覆盖指令**（避免 implementer 按默认多文件模式工作）：
+
+```
+【重要 - 直调模式】
+本次任务为 Kernel 直调模式（invoke_mode = "direct"）。
+与完整算子模式不同，你的全部工作在一个 .asc 文件中完成：
+  {output_dir}/{op_name}/{op_name}.asc
+
+该文件已由骨架模板生成，包含 6 个 Section（Includes / TilingData / Kernel Class /
+Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
+
+禁止：
+- 创建 op_host/、op_kernel/、op_api/ 等目录
+- 生成 _apt.cpp、_regbase.h、_def.cpp 等多文件结构
+- 调用 build.sh --pkg（直调模式无算子包）
+
+编译验证：bash build.sh（不是 build.sh --pkg --soc=xxx）
+```
+
+这段覆盖指令确保 implementer agent 不会按其默认 prompt 中的多文件假设工作，无需修改 agent prompt 文件本身。
 
 **模板：direct_invoke_tester**
 
@@ -516,15 +567,102 @@ Overall: PASSED/FAILED
 | 循环协议 | 最多 10 轮 | 最多 10 轮（不变） |
 | 产物 | precision_fix_summary.json | precision_fix_summary.json（不变） |
 
+**precision_debugger dispatch 适配**：在现有 precision_debugger dispatch template 基础上，当 `invoke_mode = "direct"` 时追加以下上下文：
+
+```
+【直调模式命令映射】
+- 编译：cd {output_dir}/{op_name} && bash build.sh
+- 运行：cd {output_dir}/{op_name} && bash build.sh --run
+- 精度验证：cd {output_dir}/{op_name} && python scripts/verify_result.py
+- 修改目标：{output_dir}/{op_name}/{op_name}.asc（单文件）
+- 禁止创建 op_host/op_kernel 等目录结构
+```
+
 ---
 
-## 6. 需要新增/修改的文件清单
+## 6. kernel_direct_invoke.md 工作流内容规格
 
-### 6.1 新增文件
+`references/workflows/kernel_direct_invoke.md` 是直调模式的完整工作流定义，MasterAgent 在判定为直调模式后 Read 该文件执行。它是一个 **独立的完整流程文件**（不是 new_operator.md 的 delta），但可引用 new_operator.md 的 Step 编号以便对照。
+
+### 6.1 文件结构大纲
+
+```markdown
+# Kernel 直调模式工作流
+
+## 适用条件
+模式 1 新建算子 → 用户选择 "Kernel 直调模式"
+
+## 前置变量
+- op_name, OpName (snake_case / PascalCase)
+- kernel_mode (regbase / dag / membase)
+- PLATFORM_DIR
+- invoke_mode = "direct"
+- output_dir（用户指定 / config.yaml）
+
+## Step 1：Spec 生成（复用 new_operator.md Step 1）
+与完整算子模式完全相同。引用：new_operator.md Step 1.1 ~ 1.5。
+产出：output/{op_name}/spec.json
+
+## Step 2：设计（复用 new_operator.md Step 2.1 ~ 2.1a）
+与完整算子模式完全相同。引用：new_operator.md Step 2.1 ~ 2.1a。
+产出：output/{op_name}/design.md
+
+## Step 2.5：实施计划（简化版）
+不分 Phase1/Phase2，生成单 Task 实施计划。
+产出：output/{op_name}/implementation_plan.md（单 Task 描述：填充 .asc + scripts）
+
+## Step 2.7：Cross Review（复用）
+与完整算子模式相同。
+
+## Step 3：骨架生成
+MasterAgent 自行执行（见本设计文档 §3.9 骨架生成机制）。
+产出：{output_dir}/{op_name}/ 完整骨架项目
+
+## Step 3.1：Implementer 调度
+使用 direct_invoke_implementer dispatch template。
+产出：已填充的 {op_name}.asc
+
+## Step 3.2：编译验证
+MasterAgent 运行 bash build.sh，检查退出码和二进制文件。
+失败 → 调度 compile_debugger（传入 invoke_mode = "direct"）。
+
+## Step 3.3：Tester 调度
+使用 direct_invoke_tester dispatch template。
+产出：已填充的 gen_data.py + verify_result.py
+
+## Step 4：精度测试
+MasterAgent 执行：
+  python scripts/gen_data.py
+  bash build.sh --run
+  python scripts/verify_result.py
+解析 verify_result.py 输出判断 PASSED/FAILED。
+
+## Step 4.6：精度调试循环（复用协议，替换命令）
+与 new_operator.md Step 4.6 循环协议相同。
+编译命令：bash build.sh
+测试命令：gen_data.py + build.sh --run + verify_result.py
+precision_debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
+最多 10 轮。
+
+## Step 5：汇总
+与完整算子模式相同。
+```
+
+### 6.2 关键设计原则
+
+- **独立完整**：MasterAgent Read 此文件后能独立执行全流程，不需要同时 Read new_operator.md
+- **引用而非复制**：对于复用的 Step（1、2、2.7），写明"与 new_operator.md Step X 相同"并引用 Step 编号，但给出足够的上下文让 MasterAgent 知道该做什么
+- **显式禁止**：在文件开头明确列出"本流程不执行的 Step"（2.2 skeleton.py、2.3 golden.py/smoke_cases.py/unit_tests.py）
+
+---
+
+## 7. 需要新增/修改的文件清单
+
+### 7.1 新增文件
 
 | 文件 | 说明 |
 |------|------|
-| `references/workflows/kernel_direct_invoke.md` | 直调模式完整工作流定义 |
+| `references/workflows/kernel_direct_invoke.md` | 直调模式完整工作流定义（内容见上方 §6） |
 | `references/templates/direct_invoke/CMakeLists.txt.tpl` | CMake 模板 |
 | `references/templates/direct_invoke/build.sh.tpl` | 构建脚本模板 |
 | `references/templates/direct_invoke/data_utils.h` | 文件 I/O 工具（从 probe 复制） |
@@ -534,7 +672,7 @@ Overall: PASSED/FAILED
 | `references/templates/direct_invoke/kernel_skeleton/950_dag.asc.tpl` | 950 DAG 骨架 |
 | `references/templates/direct_invoke/kernel_skeleton/910b_membase.asc.tpl` | 910b membase 骨架 |
 
-### 6.2 修改文件
+### 7.2 修改文件
 
 | 文件 | 变更内容 |
 |------|---------|
@@ -544,7 +682,7 @@ Overall: PASSED/FAILED
 | `references/workflows/new_operator.md` | 在 Step 1.1 平台确认后增加开发模式分支点 |
 | `config.yaml` | 新增 `direct_invoke.output_dir` 可选字段 |
 
-### 6.3 不需要修改的文件
+### 7.3 不需要修改的文件
 
 - Agent prompt 文件（`agents/fusion-ops/*`）：通过 dispatch template 的 `invoke_mode` 参数传递差异，Agent 自行适配
 - 知识文件（`docs/knowledge/`）：直调模式完全复用
@@ -553,7 +691,15 @@ Overall: PASSED/FAILED
 
 ---
 
-## 7. 设计决策记录
+### 7.4 agent.md 同步说明
+
+`agent.md` 是 CLAUDE.md 的 headless 适配版。本次 CLAUDE.md 变更需同步到 agent.md，保留以下 headless 差异：
+- 输出路径确定：无 AskUserQuestion，改为从 config.yaml 读取（必须预配置）；未配置时记录 warning 并使用默认路径 `./ops/`
+- 开发模式选择：headless 模式下不追问，通过 config.yaml 的 `direct_invoke.enabled: true` 字段控制，或在 driver prompt 中指定 `invoke_mode = "direct"`
+
+---
+
+## 8. 设计决策记录
 
 | 决策 | 选项 | 选择 | 理由 |
 |------|------|------|------|
