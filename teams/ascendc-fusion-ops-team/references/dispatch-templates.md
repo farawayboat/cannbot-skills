@@ -140,8 +140,8 @@ Read("agents/fusion-ops/designer.md")
 - {workspace_root}/{repo}/{category}/{ref_op_2}/
 
 ## 融合算子前置
-如果 spec.json 中 component_algorithms 非空：
-对每个 op in component_algorithms:
+如果 spec.json 中 component_operators 非空：
+对每个 op in component_operators:
   Read("docs/knowledge/operator_cards/{op}.md")
   如果文件不存在:
     到 {workspace_root}/ops-*/  搜索 {op} 目录

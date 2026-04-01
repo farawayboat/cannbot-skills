@@ -118,7 +118,7 @@ python scripts/fusion_ops/knowledge_match.py \
 
 ### 融合算子知识加载（设计前置步骤）
 
-当 spec.json 包含非空 `component_algorithms` 时，在开始设计之前，**必须**对每个组件算子执行：
+当 spec.json 包含非空 `component_operators` 时，在开始设计之前，**必须**对每个组件算子执行：
 
 1. 检查 `docs/knowledge/operator_cards/{op_name}.md` 是否存在
 2. **有卡片** → Read 卡片，重点关注「融合设计要点」章节
