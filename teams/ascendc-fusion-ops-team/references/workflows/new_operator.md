@@ -4,7 +4,36 @@
 > 执行到对应 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
 > **禁止凭记忆直接写 Task() prompt。**
 
+### 快速通道：完整需求直接进入设计
+
+如果用户的需求描述已包含以下 6 项关键信息，**跳过 Step 1.1-1.3**，直接调度 requirements_analyst（Mode B）生成 spec.json 后进入 Step 2.1：
+
+1. **平台 + kernel_mode**（ascend950/regbase、ascend950/dag、ascend910b/membase）
+2. **完整输入输出接口**（每个 tensor 的 name、dtype、shape）
+3. **计算公式或算法描述**（归一化范围、归约轴等）
+4. **量化参数**（如有：格式、block_size、scale 来源）
+5. **属性**（如有：epsilon、alpha 等及默认值）
+6. **UB 全载/非全载**
+
+判定标准：上述第 1-3 项齐全即可走快速通道，第 4-6 项缺失时用合理默认值。
+
+示例输入格式：
+```
+帮我实现 rms_norm_dynamic_mx_quant 融合算子，regbase 写法
+- 平台：ascend950，regbase
+- 输入：x[bf16] shape [M, K]，gamma[bf16] shape [K]
+- 输出：y[uint8/mxfp8_e4m3] shape [M, K]，scale[fp32] shape [M, ceil(K/32)]
+- 属性：epsilon Float 默认 1e-6
+- 归一化：沿最后一维逐行，y = x / sqrt(mean(x²) + eps) * gamma
+- 量化：mxfp8 E4M3，block_size=32，动态 scale
+- UB 非全载：不需要
+```
+
+---
+
 ### Step 1.1：需求收集 — MasterAgent
+
+> 仅在用户需求信息不完整时执行此步骤。完整需求走快速通道。
 
 向用户分两批收集 6 项信息（AskUserQuestion 每次最多 4 个）：
 
