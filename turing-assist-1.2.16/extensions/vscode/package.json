@@ -20,10 +20,8 @@
   "description": "AI assistant for CANN based on continue tag v1.2.16-vscode",
   "publisher": "CANN-PUB",
   "engines": {
-    "vscode": "^1.70.0",
-    "node": ">=20.19.0"
+    "vscode": "^1.70.0"
   },
-  "engine-strict": true,
   "galleryBanner": {
     "color": "#1E1E1E",
     "theme": "dark"
