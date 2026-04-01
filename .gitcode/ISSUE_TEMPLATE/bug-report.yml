@@ -6,6 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
+        感谢您提交 issues！请填写如下模板的内部，以便更快地解决您的问题。
+            |
         Thanks for sending an issue! Please fill in the following template to help quickly solve your problem.
   - type: textarea
     attributes:
