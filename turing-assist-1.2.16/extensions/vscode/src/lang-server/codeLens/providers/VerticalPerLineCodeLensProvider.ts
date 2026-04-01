@@ -43,12 +43,12 @@ export class VerticalDiffCodeLensProvider implements vscode.CodeLensProvider {
       codeLenses.push(
         new vscode.CodeLens(range, {
           title: `Accept`,
-          command: "cann-assist.acceptVerticalDiffBlock",
+          command: "cannbot.acceptVerticalDiffBlock",
           arguments: [uri, i],
         }),
         new vscode.CodeLens(range, {
           title: `Reject`,
-          command: "cann-assist.rejectVerticalDiffBlock",
+          command: "cannbot.rejectVerticalDiffBlock",
           arguments: [uri, i],
         }),
       );

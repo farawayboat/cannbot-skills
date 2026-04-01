@@ -741,7 +741,7 @@ export type WebviewToExtensionMessageType =
     | "opencode.updateMcpServer"
     | "opencode.deleteMcpServer"
     | "toggleMCPServer"
-    | "switchToCannAssist"
+    | "switchToCannbot"
     | "switchToClaudeGui"
     | "switchToOpenCode"
     | "updateProcessingContext"
@@ -799,7 +799,7 @@ export type WebviewToExtensionMessage =
     | FileListRequest
     | FileMentionRequest
     | FileContentRequest
-    | SwitchToCannAssistRequest
+    | SwitchToCannbotRequest
     | SwitchToClaudeGuiRequest
     | SwitchToOpenCodeRequest
     | UpdateProcessingContextRequest
@@ -1276,8 +1276,8 @@ export interface FileContentRequest extends BaseWebviewMessage {
 /**
  * Switch to CANNBot request - switches to CANNBot view
  */
-export interface SwitchToCannAssistRequest extends BaseWebviewMessage {
-    type: "switchToCannAssist";
+export interface SwitchToCannbotRequest extends BaseWebviewMessage {
+    type: "switchToCannbot";
 }
 
 export interface SwitchToClaudeGuiRequest extends BaseWebviewMessage {

@@ -73,7 +73,7 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
     if (disabled || mode === currentMode) return;
 
     if (mode === "default") {
-      ideMessenger.post("switchToCannAssist", undefined);
+      ideMessenger.post("switchToCannbot", undefined);
     } else if (mode === "claude") {
       ideMessenger.post("switchToClaudeGui", undefined);
     } else if (mode === "opencode") {

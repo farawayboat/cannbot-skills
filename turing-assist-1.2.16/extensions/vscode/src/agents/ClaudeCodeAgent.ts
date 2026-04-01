@@ -51,7 +51,7 @@ export class ClaudeCodeAgent implements Agent {
       )
       .then((selection) => {
         if (selection === "查看日志") {
-          vscode.commands.executeCommand("cann-assist.viewLogs");
+          vscode.commands.executeCommand("cannbot.viewLogs");
         } else if (selection === "重试") {
           // 重新尝试初始化
           this.initialize();

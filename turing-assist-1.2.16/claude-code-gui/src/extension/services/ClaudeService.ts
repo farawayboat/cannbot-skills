@@ -1473,13 +1473,13 @@ export class ClaudeService implements vscode.Disposable {
     }
 
     /**
-     * Check if user is logged in to cann-assist
+     * Check if user is logged in to cannbot
      * @returns Promise<boolean> true if logged in, false otherwise
      */
-    public async checkCannAssistLoginStatus(): Promise<boolean> {
+    public async checkCannbotLoginStatus(): Promise<boolean> {
         try {
             const sessionInfo = (await vscode.commands.executeCommand(
-                "cann-assist.getSessionInfo",
+                "cannbot.getSessionInfo",
             )) as any;
             const isLoggedIn = !!(
                 sessionInfo &&

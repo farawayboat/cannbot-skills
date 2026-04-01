@@ -1,5 +1,5 @@
 {
-  "name": "cann-assist",
+  "name": "cannbot",
   "icon": "media/icon.png",
   "author": "CANN",
   "version": "1.0.0",
@@ -83,74 +83,74 @@
     "configuration": {
       "title": "CANNBot",
       "properties": {
-        "cann-assist.telemetryEnabled": {
+        "cannbot.telemetryEnabled": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "CANNBot collects anonymous usage data, cleaned of PII, to help us improve the product for our users.",
           "markdownDeprecationMessage": "This setting is deprecated and will be removed in a later version. Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page.",
           "deprecationMessage": "Please use the _Telemetry > Allow Anonymous Telemetry_ setting in the extension's User Settings page."
         },
-        "cann-assist.showInlineTip": {
+        "cannbot.showInlineTip": {
           "type": "boolean",
           "default": true,
           "description": "Show inline suggestion to use the CANNBot keyboard shortcuts (e.g. \"Cmd/Ctrl L to select code, Cmd/Ctrl I to edit\")."
         },
-        "cann-assist.disableQuickFix": {
+        "cannbot.disableQuickFix": {
           "type": "boolean",
           "default": false,
           "description": "Disable the quick fix feature."
         },
-        "cann-assist.enableQuickActions": {
+        "cannbot.enableQuickActions": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "Enable the experimental Quick Actions feature."
         },
-        "cann-assist.enableTabAutocomplete": {
+        "cannbot.enableTabAutocomplete": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Enable CANNBot's tab autocomplete feature."
         },
-        "cann-assist.enableNextEdit": {
+        "cannbot.enableNextEdit": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Enable CANNBot's next edit feature."
         },
-        "cann-assist.pauseTabAutocompleteOnBattery": {
+        "cannbot.pauseTabAutocompleteOnBattery": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "Pause CANNBot's tab autocomplete feature when your battery is low."
         },
-        "cann-assist.pauseCodebaseIndexOnStart": {
+        "cannbot.pauseCodebaseIndexOnStart": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "Pause CANNBot's codebase index on start."
         },
-        "cann-assist.enableConsole": {
+        "cannbot.enableConsole": {
           "type": "boolean",
           "default": false,
           "markdownDescription": "Enable a console to log and explore model inputs and outputs. It can be found in the bottom panel."
         },
-        "cann-assist.remoteConfigServerUrl": {
+        "cannbot.remoteConfigServerUrl": {
           "type": "string",
           "default": null,
           "markdownDescription": "If your team is set up to use shared configuration, enter the server URL here and your user token below to enable automatic syncing."
         },
-        "cann-assist.userToken": {
+        "cannbot.userToken": {
           "type": "string",
           "default": null,
           "markdownDescription": "If your team is set up to use shared configuration, enter your user token here and your server URL above to enable automatic syncing."
         },
-        "cann-assist.remoteConfigSyncPeriod": {
+        "cannbot.remoteConfigSyncPeriod": {
           "type": "number",
           "default": 60,
           "description": "The period of time in minutes between automatic syncs."
         },
-        "cann-assist.activeGUI": {
+        "cannbot.activeGUI": {
           "type": "string",
-          "default": "cann-assist",
-          "description": "Currently active GUI type (cann-assist / claude-code)",
+          "default": "cannbot",
+          "description": "Currently active GUI type (cannbot / claude-code)",
           "enum": [
-            "cann-assist",
+            "cannbot",
             "claude-code"
           ]
         },
@@ -443,15 +443,15 @@
         "title": "查看UT任务"
       },
       {
-        "command": "cann-assist.codeReview",
+        "command": "cannbot.codeReview",
         "title": "执行代码检视"
       },
       {
-        "command": "cann-assist.showReviewComments",
+        "command": "cannbot.showReviewComments",
         "title": "显示检视意见"
       },
       {
-        "command": "cann-assist.docGenerate",
+        "command": "cannbot.docGenerate",
         "title": "文档生成"
       },
       {
@@ -463,226 +463,226 @@
         }
       },
       {
-        "command": "cann-assist.applyCodeFromChat",
+        "command": "cannbot.applyCodeFromChat",
         "category": "CANNBot",
         "title": "Apply code from chat",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.acceptDiff",
+        "command": "cannbot.acceptDiff",
         "category": "CANNBot",
         "title": "Accept Diff",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.rejectDiff",
+        "command": "cannbot.rejectDiff",
         "category": "CANNBot",
         "title": "Reject Diff",
         "group": "CANNBot",
         "icon": "$(stop)"
       },
       {
-        "command": "cann-assist.acceptVerticalDiffBlock",
+        "command": "cannbot.acceptVerticalDiffBlock",
         "category": "CANNBot",
         "title": "Accept Vertical Diff Block",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.rejectVerticalDiffBlock",
+        "command": "cannbot.rejectVerticalDiffBlock",
         "category": "CANNBot",
         "title": "Reject Vertical Diff Block",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.focusEdit",
+        "command": "cannbot.focusEdit",
         "category": "CANNBot",
         "title": "Add to Edit",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.debugTerminal",
+        "command": "cannbot.debugTerminal",
         "category": "CANNBot",
         "title": "Debug Terminal",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.exitEditMode",
+        "command": "cannbot.exitEditMode",
         "category": "CANNBot",
         "title": "Exit Edit Mode",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.openConfigPage",
+        "command": "cannbot.openConfigPage",
         "category": "CANNBot",
         "title": "设置",
         "icon": "$(gear)",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.toggleTabAutocompleteEnabled",
+        "command": "cannbot.toggleTabAutocompleteEnabled",
         "category": "CANNBot",
         "title": "Toggle Autocomplete Enabled",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.forceAutocomplete",
+        "command": "cannbot.forceAutocomplete",
         "title": "CANNBot: Force Autocomplete",
         "category": "CANNBot"
       },
       {
-        "command": "cann-assist.selectFilesAsContext",
+        "command": "cannbot.selectFilesAsContext",
         "category": "CANNBot",
         "title": "Select Files as Context",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.newSession",
+        "command": "cannbot.newSession",
         "category": "CANNBot",
         "title": "新建会话",
         "icon": "$(add)",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.shareSession",
+        "command": "cannbot.shareSession",
         "category": "CANNBot",
         "title": "Share Current Chat Session as Markdown",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.viewHistory",
+        "command": "cannbot.viewHistory",
         "category": "CANNBot",
         "title": "会话历史",
         "icon": "$(history)",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.viewLogs",
+        "command": "cannbot.viewLogs",
         "category": "CANNBot",
         "title": "View Logs",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.clearConsole",
+        "command": "cannbot.clearConsole",
         "category": "CANNBot",
         "title": "Clear Console",
         "icon": "$(clear-all)",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.navigateTo",
+        "command": "cannbot.navigateTo",
         "category": "CANNBot",
         "title": "Navigate to a path",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.writeCommentsForCode",
+        "command": "cannbot.writeCommentsForCode",
         "category": "CANNBot",
         "title": "Write Comments for this Code",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.writeDocstringForCode",
+        "command": "cannbot.writeDocstringForCode",
         "category": "CANNBot",
         "title": "Write a Docstring for this Code",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.fixCode",
+        "command": "cannbot.fixCode",
         "category": "CANNBot",
         "title": "Fix this Code",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.optimizeCode",
+        "command": "cannbot.optimizeCode",
         "category": "CANNBot",
         "title": "Optimize this Code",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.fixGrammar",
+        "command": "cannbot.fixGrammar",
         "category": "CANNBot",
         "title": "Fix Grammar / Spelling",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.codebaseForceReIndex",
+        "command": "cannbot.codebaseForceReIndex",
         "category": "CANNBot",
         "title": "Codebase Force Re-Index",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.rebuildCodebaseIndex",
+        "command": "cannbot.rebuildCodebaseIndex",
         "category": "CANNBot",
         "title": "Rebuild codebase index",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.docsIndex",
+        "command": "cannbot.docsIndex",
         "category": "CANNBot",
         "title": "Docs Index",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.docsReIndex",
+        "command": "cannbot.docsReIndex",
         "category": "CANNBot",
         "title": "Docs Force Re-Index",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.focusCANNASSISTInput",
+        "command": "cannbot.focusCANNASSISTInput",
         "category": "CANNBot",
         "title": "Focus CANNBot Chat",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+        "command": "cannbot.focusCANNASSISTInputWithoutClear",
         "category": "CANNBot",
         "title": "Add to Chat",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.enterEnterpriseLicenseKey",
+        "command": "cannbot.enterEnterpriseLicenseKey",
         "category": "CANNBot",
         "title": "Enter Enterprise License Key",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.toggleNextEditEnabled",
+        "command": "cannbot.toggleNextEditEnabled",
         "title": "CANNBot: Toggle Next Edit"
       },
       {
-        "command": "cann-assist.nextEditWindow.hideNextEditSuggestion",
+        "command": "cannbot.nextEditWindow.hideNextEditSuggestion",
         "category": "CANNBot",
         "title": "Hide Next Edit Suggestion"
       },
       {
-        "command": "cann-assist.nextEditWindow.acceptNextEditSuggestion",
+        "command": "cannbot.nextEditWindow.acceptNextEditSuggestion",
         "category": "CANNBot",
         "title": "Accept Next Edit Suggestion"
       },
       {
-        "command": "cann-assist.forceNextEdit",
+        "command": "cannbot.forceNextEdit",
         "category": "CANNBot",
         "title": "CANNBot: Force Next Edit"
       },
       {
-        "command": "cann-assist.acceptJump",
+        "command": "cannbot.acceptJump",
         "category": "CANNBot",
         "title": "CANNBot: Accept Jump Suggestion"
       },
       {
-        "command": "cann-assist.rejectJump",
+        "command": "cannbot.rejectJump",
         "category": "CANNBot",
         "title": "CANNBot: Reject Jump Suggestion"
       },
       {
-        "command": "cann-assist.generateRule",
+        "command": "cannbot.generateRule",
         "category": "CANNBot",
         "title": "Generate Rule",
         "group": "CANNBot"
       },
       {
-        "command": "cann-assist.openInNewWindow",
+        "command": "cannbot.openInNewWindow",
         "category": "CANNBot",
         "title": "Open in new window",
         "group": "CANNBot"
@@ -709,125 +709,125 @@
     ],
     "keybindings": [
       {
-        "command": "cann-assist.focusCANNASSISTInput",
+        "command": "cannbot.focusCANNASSISTInput",
         "mac": "cmd+l",
         "key": "ctrl+l"
       },
       {
-        "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+        "command": "cannbot.focusCANNASSISTInputWithoutClear",
         "mac": "cmd+shift+l",
         "key": "ctrl+shift+l"
       },
       {
-        "command": "cann-assist.acceptDiff",
+        "command": "cannbot.acceptDiff",
         "mac": "shift+cmd+enter",
         "key": "shift+ctrl+enter",
-        "when": "cann-assist.diffVisible"
+        "when": "cannbot.diffVisible"
       },
       {
-        "command": "cann-assist.rejectDiff",
+        "command": "cannbot.rejectDiff",
         "mac": "shift+cmd+backspace",
         "key": "shift+ctrl+backspace",
-        "when": "cann-assist.diffVisible"
+        "when": "cannbot.diffVisible"
       },
       {
-        "command": "cann-assist.rejectDiff",
+        "command": "cannbot.rejectDiff",
         "mac": "cmd+z",
         "key": "ctrl+z",
-        "when": "cann-assist.diffVisible"
+        "when": "cannbot.diffVisible"
       },
       {
-        "command": "cann-assist.quickEditHistoryUp",
+        "command": "cannbot.quickEditHistoryUp",
         "mac": "up",
         "key": "up",
-        "when": "false && cann-assist.quickEditHistoryFocused"
+        "when": "false && cannbot.quickEditHistoryFocused"
       },
       {
-        "command": "cann-assist.quickEditHistoryDown",
+        "command": "cannbot.quickEditHistoryDown",
         "mac": "down",
         "key": "down",
-        "when": "false && cann-assist.quickEditHistoryFocused"
+        "when": "false && cannbot.quickEditHistoryFocused"
       },
       {
-        "command": "cann-assist.acceptVerticalDiffBlock",
+        "command": "cannbot.acceptVerticalDiffBlock",
         "mac": "alt+cmd+y",
         "key": "alt+ctrl+y"
       },
       {
-        "command": "cann-assist.rejectVerticalDiffBlock",
+        "command": "cannbot.rejectVerticalDiffBlock",
         "mac": "alt+cmd+n",
         "key": "alt+ctrl+n"
       },
       {
-        "command": "cann-assist.focusEdit",
+        "command": "cannbot.focusEdit",
         "title": "Edit code with natural language",
         "mac": "cmd+i",
         "key": "ctrl+i"
       },
       {
-        "command": "cann-assist.exitEditMode",
+        "command": "cannbot.exitEditMode",
         "mac": "escape",
         "key": "escape",
-        "when": "cann-assist.inEditMode && editorFocus"
+        "when": "cannbot.inEditMode && editorFocus"
       },
       {
-        "command": "cann-assist.debugTerminal",
+        "command": "cannbot.debugTerminal",
         "mac": "cmd+shift+r",
         "key": "ctrl+shift+r"
       },
       {
-        "command": "cann-assist.openInNewWindow",
+        "command": "cannbot.openInNewWindow",
         "mac": "cmd+k cmd+m",
         "key": "ctrl+k ctrl+m",
         "when": "!terminalFocus"
       },
       {
-        "command": "cann-assist.toggleTabAutocompleteEnabled",
+        "command": "cannbot.toggleTabAutocompleteEnabled",
         "mac": "cmd+k cmd+a",
         "key": "ctrl+k ctrl+a",
         "when": "!terminalFocus"
       },
       {
-        "command": "cann-assist.forceAutocomplete",
+        "command": "cannbot.forceAutocomplete",
         "key": "ctrl+alt+space",
         "mac": "cmd+alt+space",
         "when": "editorTextFocus && !editorHasSelection && !editorReadOnly && !inSnippetMode"
       },
       {
-        "command": "cann-assist.applyCodeFromChat",
+        "command": "cannbot.applyCodeFromChat",
         "mac": "alt+a",
         "key": "alt+a"
       },
       {
-        "command": "cann-assist.toggleNextEditEnabled",
+        "command": "cannbot.toggleNextEditEnabled",
         "key": "ctrl+k ctrl+n",
         "mac": "cmd+k cmd+n",
         "when": "editorTextFocus"
       },
       {
-        "command": "cann-assist.nextEditWindow.hideNextEditSuggestion",
+        "command": "cannbot.nextEditWindow.hideNextEditSuggestion",
         "key": "escape",
-        "when": "editorTextFocus && nextEditWindowActive && !cann-assist.jumpDecorationVisible"
+        "when": "editorTextFocus && nextEditWindowActive && !cannbot.jumpDecorationVisible"
       },
       {
-        "command": "cann-assist.nextEditWindow.acceptNextEditSuggestion",
+        "command": "cannbot.nextEditWindow.acceptNextEditSuggestion",
         "key": "tab",
-        "when": "editorTextFocus && nextEditWindowActive && !cann-assist.jumpDecorationVisible"
+        "when": "editorTextFocus && nextEditWindowActive && !cannbot.jumpDecorationVisible"
       },
       {
-        "command": "cann-assist.acceptJump",
+        "command": "cannbot.acceptJump",
         "key": "tab",
-        "when": "editorTextFocus && cann-assist.jumpDecorationVisible"
+        "when": "editorTextFocus && cannbot.jumpDecorationVisible"
       },
       {
-        "command": "cann-assist.rejectJump",
+        "command": "cannbot.rejectJump",
         "key": "escape",
-        "when": "editorTextFocus && cann-assist.jumpDecorationVisible"
+        "when": "editorTextFocus && cannbot.jumpDecorationVisible"
       }
     ],
     "submenus": [
       {
-        "id": "cann-assist.cannAssistSubMenu",
+        "id": "cannbot.cannAssistSubMenu",
         "label": "CANNBot"
       },
       {
@@ -843,46 +843,46 @@
         "label": "UT生成"
       },
       {
-        "id": "cann-assist.codeAssist",
+        "id": "cannbot.codeAssist",
         "label": "代码检视"
       },
       {
-        "id": "cann-assist.docAssist",
+        "id": "cannbot.docAssist",
         "label": "文档辅助"
       },
       {
-        "id": "cann-assist.cannSubMenu",
+        "id": "cannbot.cannSubMenu",
         "label": "CANNBot"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "cann-assist.focusCANNASSISTInput"
+          "command": "cannbot.focusCANNASSISTInput"
         },
         {
-          "command": "cann-assist.focusCANNASSISTInputWithoutClear"
+          "command": "cannbot.focusCANNASSISTInputWithoutClear"
         },
         {
-          "command": "cann-assist.debugTerminal"
+          "command": "cannbot.debugTerminal"
         },
         {
-          "command": "cann-assist.newSession"
+          "command": "cannbot.newSession"
         },
         {
-          "command": "cann-assist.enterEnterpriseLicenseKey"
+          "command": "cannbot.enterEnterpriseLicenseKey"
         },
         {
-          "command": "cann-assist.generateRule"
+          "command": "cannbot.generateRule"
         },
         {
-          "command": "cann-assist.openInNewWindow"
+          "command": "cannbot.openInNewWindow"
         }
       ],
       "editor/context": [
         {
-          "submenu": "cann-assist.cannAssistSubMenu",
-          "group": "0_acann-assist"
+          "submenu": "cannbot.cannAssistSubMenu",
+          "group": "0_acannbot"
         }
       ],
       "OptixChat.operator": [
@@ -918,28 +918,28 @@
       ],
       "editor/title/run": [
         {
-          "command": "cann-assist.rejectDiff",
+          "command": "cannbot.rejectDiff",
           "group": "CANNBot",
-          "when": "cann-assist.streamingDiff"
+          "when": "cannbot.streamingDiff"
         }
       ],
-      "cann-assist.cannAssistSubMenu": [
+      "cannbot.cannAssistSubMenu": [
         {
-          "command": "cann-assist.focusCANNASSISTInputWithoutClear",
+          "command": "cannbot.focusCANNASSISTInputWithoutClear",
           "group": "CANNBot"
         },
         {
-          "command": "cann-assist.focusEdit",
+          "command": "cannbot.focusEdit",
           "group": "CANNBot",
           "when": "!editorReadonly"
         },
         {
-          "submenu": "cann-assist.codeAssist",
+          "submenu": "cannbot.codeAssist",
           "group": "CANNBot_ai@1",
           "when": "false"
         },
         {
-          "submenu": "cann-assist.docAssist",
+          "submenu": "cannbot.docAssist",
           "group": "CANNBot_ai@2",
           "when": "false"
         },
@@ -949,19 +949,19 @@
           "when": "false"
         }
       ],
-      "cann-assist.codeAssist": [
+      "cannbot.codeAssist": [
         {
-          "command": "cann-assist.codeReview",
+          "command": "cannbot.codeReview",
           "group": "CANNBot_ai@1"
         },
         {
-          "command": "cann-assist.showReviewComments",
+          "command": "cannbot.showReviewComments",
           "group": "CANNBot_ai@2"
         }
       ],
-      "cann-assist.docAssist": [
+      "cannbot.docAssist": [
         {
-          "command": "cann-assist.docGenerate",
+          "command": "cannbot.docGenerate",
           "group": "CANNBot_ai@1"
         },
         {
@@ -971,22 +971,22 @@
       ],
       "explorer/context": [
         {
-          "command": "cann-assist.selectFilesAsContext",
+          "command": "cannbot.selectFilesAsContext",
           "group": "1_debug@1"
         },
         {
-          "submenu": "cann-assist.cannSubMenu",
+          "submenu": "cannbot.cannSubMenu",
           "group": "1_debug@2"
         }
       ],
-      "cann-assist.cannSubMenu": [
+      "cannbot.cannSubMenu": [
         {
-          "submenu": "cann-assist.codeAssist",
+          "submenu": "cannbot.codeAssist",
           "group": "CANNBot_ai@1",
           "when": "false"
         },
         {
-          "submenu": "cann-assist.docAssist",
+          "submenu": "cannbot.docAssist",
           "group": "CANNBot_ai@2",
           "when": "false"
         },
@@ -998,24 +998,24 @@
       ],
       "view/title": [
         {
-          "command": "cann-assist.newSession",
+          "command": "cannbot.newSession",
           "group": "navigation@1",
-          "when": "view == cann-assist.GUIView"
+          "when": "view == cannbot.GUIView"
         },
         {
-          "command": "cann-assist.viewHistory",
+          "command": "cannbot.viewHistory",
           "group": "navigation@2",
-          "when": "view == cann-assist.GUIView"
+          "when": "view == cannbot.GUIView"
         },
         {
-          "command": "cann-assist.openConfigPage",
+          "command": "cannbot.openConfigPage",
           "group": "navigation@4",
-          "when": "view == cann-assist.GUIView"
+          "when": "view == cannbot.GUIView"
         },
         {
-          "command": "cann-assist.clearConsole",
+          "command": "cannbot.clearConsole",
           "group": "navigation@1",
-          "when": "view == cann-assist.cannAssistConsoleView"
+          "when": "view == cannbot.cannAssistConsoleView"
         },
                 {
           "command": "claude-code-gui.viewHistory",
@@ -1030,19 +1030,19 @@
       ],
       "editor/title": [
         {
-          "command": "cann-assist.newSession",
+          "command": "cannbot.newSession",
           "group": "navigation@1",
-          "when": "activeWebviewPanelId == cann-assist.GUIView"
+          "when": "activeWebviewPanelId == cannbot.GUIView"
         },
         {
-          "command": "cann-assist.viewHistory",
+          "command": "cannbot.viewHistory",
           "group": "navigation@2",
-          "when": "activeWebviewPanelId == cann-assist.GUIView"
+          "when": "activeWebviewPanelId == cannbot.GUIView"
         }
       ],
       "terminal/context": [
         {
-          "command": "cann-assist.debugTerminal",
+          "command": "cannbot.debugTerminal",
           "group": "navigation@top"
         }
       ]
@@ -1050,28 +1050,28 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "cann-assist",
+          "id": "cannbot",
           "title": "CANNBot",
           "icon": "media/sidebar-icon.png"
         }
       ],
       "panel": [
         {
-          "id": "cann-assistConsole",
+          "id": "cannbotConsole",
           "title": "CANNBot Console",
           "icon": "$(window)"
         }
       ]
     },
     "views": {
-      "cann-assist": [
+      "cannbot": [
         {
           "type": "webview",
-          "id": "cann-assist.GUIView",
+          "id": "cannbot.GUIView",
           "name": "CANNBot",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible",
-          "when": "cann-assist.activeGUI == 'cann-assist'"
+          "when": "cannbot.activeGUI == 'cannbot'"
         },
         {
           "type": "webview",
@@ -1079,23 +1079,23 @@
           "name": "CANNBot",
           "icon": "media/sidebar-icon.png",
           "visibility": "visible",
-          "when": "cann-assist.activeGUI == 'claude-code'"
+          "when": "cannbot.activeGUI == 'claude-code'"
         }
       ],
-      "cann-assistConsole": [
+      "cannbotConsole": [
         {
           "type": "webview",
-          "id": "cann-assist.cannAssistConsoleView",
+          "id": "cannbot.cannAssistConsoleView",
           "name": "CANNBot Console",
           "icon": "$(window)",
           "visibility": "visible",
-          "when": "config.cann-assist.enableConsole"
+          "when": "config.cannbot.enableConsole"
         }
       ]
     },
     "jsonValidation": [
       {
-        "fileMatch": "**/.cann-assist*/config.json",
+        "fileMatch": "**/.cannbot*/config.json",
         "url": "./config_schema.json"
       },
       {

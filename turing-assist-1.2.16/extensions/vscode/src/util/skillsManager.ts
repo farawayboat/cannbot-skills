@@ -14,7 +14,7 @@ const readdir = promisify(fs.readdir);
 const execAsync = promisify(exec);
 
 const SKILLS_DOWNLOAD_URL = "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/skills/cannbot/skills.zip";
-const SKILLS_VERSION_KEY = "cann-assist:skills-version";
+const SKILLS_VERSION_KEY = "cannbot:skills-version";
 const CURRENT_SKILLS_VERSION = "1.0.0";
 
 export class SkillsManager {

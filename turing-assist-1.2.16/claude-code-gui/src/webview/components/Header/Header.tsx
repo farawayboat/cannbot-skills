@@ -33,7 +33,7 @@ export interface HeaderProps {
     session: SessionInfo | null;
     onNewChat: ButtonClickHandler;
     onSwitchMode?: ButtonClickHandler;
-    onSwitchToCannAssist?: ButtonClickHandler;
+    onSwitchToCannbot?: ButtonClickHandler;
     onToggleHistory: ButtonClickHandler;
     isHistoryOpen?: boolean;
     onOpenUsage?: () => void;
@@ -44,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
     session: _session,
     onNewChat,
     onSwitchMode,
-    onSwitchToCannAssist,
+    onSwitchToCannbot,
     onToggleHistory,
     isHistoryOpen = false,
     onOpenUsage,
@@ -157,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
 
                     {/* Switch Back to CANNBot Button */}
                     <button
-                        onClick={onSwitchToCannAssist}
+                        onClick={onSwitchToCannbot}
                         className={`btn-icon ${isProcessing ? "opacity-50 cursor-not-allowed pointer-events-none" : ""}`}
                         title="Switch back to CANNBot"
                         disabled={isProcessing}

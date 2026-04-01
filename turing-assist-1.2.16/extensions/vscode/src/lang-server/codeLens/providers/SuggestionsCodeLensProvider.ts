@@ -22,12 +22,12 @@ export class SuggestionsCodeLensProvider implements vscode.CodeLensProvider {
       codeLenses.push(
         new vscode.CodeLens(range, {
           title: "Accept",
-          command: "cann-assist.acceptSuggestion",
+          command: "cannbot.acceptSuggestion",
           arguments: [suggestion],
         }),
         new vscode.CodeLens(range, {
           title: "Reject",
-          command: "cann-assist.rejectSuggestion",
+          command: "cannbot.rejectSuggestion",
           arguments: [suggestion],
         }),
       );

@@ -18,7 +18,7 @@ export async function getUserLabel(): Promise<string | undefined> {
     // 首先尝试从 session 获取
     try {
         const sessionInfo = (await vscode.commands.executeCommand(
-            "cann-assist.getSessionInfo",
+            "cannbot.getSessionInfo",
         )) as any;
 
         if (sessionInfo?.account?.label) {
@@ -33,7 +33,7 @@ export async function getUserLabel(): Promise<string | undefined> {
     if (!userLabel) {
         try {
             const loginInfo = (await vscode.commands.executeCommand(
-                "cann-assist.getLoginInfo",
+                "cannbot.getLoginInfo",
             )) as any;
             if (loginInfo?.username) {
                 userLabel = loginInfo.username;

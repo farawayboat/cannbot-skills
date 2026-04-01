@@ -52,7 +52,7 @@ export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
   "edit/addCurrentSelection": [undefined, void];
   "edit/clearDecorations": [undefined, void];
   "session/share": [{ sessionId: string }, void];
-  "cann-assist/openPrivacyPolicy": [undefined, void];
+  "cannbot/openPrivacyPolicy": [undefined, void];
   createBackgroundAgent: [
     {
       content: MessageContent;
@@ -86,7 +86,7 @@ export type ToIdeFromWebviewProtocol = ToIdeFromWebviewOrCoreProtocol & {
     void,
   ];
   "opencode.connectAndCreateSession": [undefined, void];
-  switchToCannAssist: [undefined, void];
+  switchToCannbot: [undefined, void];
   switchToClaudeGui: [undefined, void];
   switchToOpenCode: [undefined, void];
 };

@@ -117,11 +117,11 @@ export function activate(context: vscode.ExtensionContext): void {
         () => {
             console.log("Claude Code GUI focus sidebar command executed!");
             // 确保侧边栏是打开的
-            vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
+            vscode.commands.executeCommand("workbench.view.extension.cannbot", true);
             // 延迟一点时间让视图完全加载
             setTimeout(() => {
                 // 尝试执行focusSidebar命令来激活Claude Code视图
-                vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
+                vscode.commands.executeCommand("workbench.view.extension.cannbot", true);
             }, 500);
         },
     );

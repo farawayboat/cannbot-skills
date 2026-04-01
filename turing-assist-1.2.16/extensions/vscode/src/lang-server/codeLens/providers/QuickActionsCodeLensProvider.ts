@@ -69,12 +69,12 @@ export class QuickActionsCodeLensProvider implements vscode.CodeLensProvider {
       return sendToChat
         ? {
             title,
-            command: "cann-assist.customQuickActionSendToChat",
+            command: "cannbot.customQuickActionSendToChat",
             arguments: [prompt, range],
           }
         : {
             title,
-            command: "cann-assist.customQuickActionStreamInlineEdit",
+            command: "cannbot.customQuickActionStreamInlineEdit",
             arguments: [prompt, range],
           };
     });
@@ -82,7 +82,7 @@ export class QuickActionsCodeLensProvider implements vscode.CodeLensProvider {
 
   getDefaultCommand(range: vscode.Range): vscode.Command[] {
     const quickEdit: vscode.Command = {
-      command: "cann-assist.defaultQuickAction",
+      command: "cannbot.defaultQuickAction",
       title: "Continue",
       arguments: [{ range } as QuickEditShowParams],
     };

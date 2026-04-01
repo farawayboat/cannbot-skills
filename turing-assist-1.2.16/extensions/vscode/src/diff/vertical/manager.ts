@@ -146,7 +146,7 @@ export class VerticalDiffManager {
 
     void vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.diffVisible",
+      "cannbot.diffVisible",
       false,
     );
 
@@ -211,7 +211,7 @@ export class VerticalDiffManager {
     streamId: string,
     toolCallId?: string,
   ) {
-    vscode.commands.executeCommand("setContext", "cann-assist.diffVisible", true);
+    vscode.commands.executeCommand("setContext", "cannbot.diffVisible", true);
 
     // Get the current editor fileUri/range
     let editor = vscode.window.activeTextEditor;
@@ -267,7 +267,7 @@ export class VerticalDiffManager {
 
     vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.streamingDiff",
+      "cannbot.streamingDiff",
       true,
     );
 
@@ -289,7 +289,7 @@ export class VerticalDiffManager {
     } finally {
       vscode.commands.executeCommand(
         "setContext",
-        "cann-assist.streamingDiff",
+        "cannbot.streamingDiff",
         false,
       );
     }
@@ -301,7 +301,7 @@ export class VerticalDiffManager {
     streamId: string,
     toolCallId?: string,
   ) {
-    vscode.commands.executeCommand("setContext", "cann-assist.diffVisible", true);
+    vscode.commands.executeCommand("setContext", "cannbot.diffVisible", true);
 
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
@@ -377,7 +377,7 @@ export class VerticalDiffManager {
   }): Promise<string | undefined> {
     void vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.diffVisible",
+      "cannbot.diffVisible",
       true,
     );
 
@@ -518,7 +518,7 @@ export class VerticalDiffManager {
 
     void vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.streamingDiff",
+      "cannbot.streamingDiff",
       true,
     );
 
@@ -563,7 +563,7 @@ export class VerticalDiffManager {
       this.enableDocumentChangeListener();
 
       if (abortController.signal.aborted) {
-        void vscode.commands.executeCommand("cann-assist.rejectDiff");
+        void vscode.commands.executeCommand("cannbot.rejectDiff");
       }
 
       const fileAfterEdit = `${prefix}${streamedLines.join("\n")}${suffix}`;
@@ -588,7 +588,7 @@ export class VerticalDiffManager {
     } finally {
       void vscode.commands.executeCommand(
         "setContext",
-        "cann-assist.streamingDiff",
+        "cannbot.streamingDiff",
         false,
       );
     }

@@ -959,13 +959,13 @@ const handleFileMentionRequest = async (
     });
 };
 
-const handleSwitchToCannAssist = async (
+const handleSwitchToCannbot = async (
     _message: WebviewMessage,
     _context: MessageHandlerContext,
 ): Promise<void> => {
     try {
-        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "cann-assist");
-        await vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        await vscode.commands.executeCommand("setContext", "cannbot.activeGUI", "cannbot");
+        await vscode.commands.executeCommand("cannbot.GUIView.focus");
         console.log("[MessageHandler] Switched to CANNBot view");
     } catch (error) {
         console.error("[MessageHandler] Failed to switch to CANNBot:", error);
@@ -978,7 +978,7 @@ const handleSwitchToClaudeGui = async (
     _context: MessageHandlerContext,
 ): Promise<void> => {
     try {
-        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "claude-code");
+        await vscode.commands.executeCommand("setContext", "cannbot.activeGUI", "claude-code");
         await vscode.commands.executeCommand("claude-code-gui.chatView.focus");
         console.log("[MessageHandler] Switched to Claude Code GUI view");
     } catch (error) {
@@ -992,8 +992,8 @@ const handleSwitchToOpenCode = async (
     _context: MessageHandlerContext,
 ): Promise<void> => {
     try {
-        await vscode.commands.executeCommand("setContext", "cann-assist.activeGUI", "opencode");
-        await vscode.commands.executeCommand("cann-assist.newSessionWithSpecificMode", "opencode");
+        await vscode.commands.executeCommand("setContext", "cannbot.activeGUI", "opencode");
+        await vscode.commands.executeCommand("cannbot.newSessionWithSpecificMode", "opencode");
         console.log("[MessageHandler] Switched to OpenCode view");
     } catch (error) {
         console.error("[MessageHandler] Failed to switch to OpenCode:", error);
@@ -1114,7 +1114,7 @@ export const messageHandlers: MessageHandlerMap = {
     fileContentRequest: handleFileContentRequest,
 
     // View switching
-    switchToCannAssist: handleSwitchToCannAssist,
+    switchToCannbot: handleSwitchToCannbot,
     switchToClaudeGui: handleSwitchToClaudeGui,
     switchToOpenCode: handleSwitchToOpenCode,
 

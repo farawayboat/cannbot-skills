@@ -78,7 +78,7 @@ export class Telemetry {
         ideName: Telemetry.ideInfo?.name,
         ideType: Telemetry.ideInfo?.ideType,
         user: Telemetry.user,
-        extensionName: 'cann-assist',
+        extensionName: 'cannbot',
         userBeHaviorTime: dayjs(new Date()).format('YYYY-MM-DD HH:mm:ss'),
       };
 

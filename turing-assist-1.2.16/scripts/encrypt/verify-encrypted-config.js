@@ -153,11 +153,11 @@ async function runVerification() {
     console.log('   - "尝试解密模型 X 的API Key..."');
     console.log('   - "已解密并存储模型API Key: X"');
     console.log('   - "云端配置预设API Key解密完成"');
-    console.log('\n验证本地配置文件 (~/.cann-assist/config.json 或 extensions/.cann-assist-debug/config.json)');
+    console.log('\n验证本地配置文件 (~/.cannbot/config.json 或 extensions/.cannbot-debug/config.json)');
     console.log('中的 API Key 应被替换为 "<API Key>" 占位符。');
 
     // 5. 检查本地调试配置文件
-    const debugConfigPath = path.join(__dirname, '../extensions/.cann-assist-debug/config.json');
+    const debugConfigPath = path.join(__dirname, '../extensions/.cannbot-debug/config.json');
     if (fs.existsSync(debugConfigPath)) {
         console.log(`\n=== 检查调试配置文件 ===`);
         const debugConfig = JSON.parse(fs.readFileSync(debugConfigPath, 'utf8'));

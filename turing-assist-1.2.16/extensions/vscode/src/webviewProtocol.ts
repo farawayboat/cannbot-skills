@@ -61,13 +61,13 @@ export class VsCodeWebviewProtocol
       if (msg.messageType === "switchToCannAssist") {
         vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.activeGUI",
-          "cann-assist",
+          "cannbot.activeGUI",
+          "cannbot",
         );
-        vscode.commands.executeCommand("cann-assist.GUIView.focus");
+        vscode.commands.executeCommand("cannbot.GUIView.focus");
         // 创建新会话
         setTimeout(() => {
-          vscode.commands.executeCommand("cann-assist.newSession");
+          vscode.commands.executeCommand("cannbot.newSession");
         }, 300);
         respond({ done: true, content: undefined, status: "success" });
         return;
@@ -80,7 +80,7 @@ export class VsCodeWebviewProtocol
         );
         vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.activeGUI",
+          "cannbot.activeGUI",
           "claude-code",
         );
         vscode.commands.executeCommand("claude-code-gui.chatView.focus");
@@ -99,7 +99,7 @@ export class VsCodeWebviewProtocol
         );
         vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.activeGUI",
+          "cannbot.activeGUI",
           "claude-code",
         );
         vscode.commands.executeCommand("claude-code-gui.chatView.focus");
@@ -109,11 +109,11 @@ export class VsCodeWebviewProtocol
       if (msg.messageType === "switchToOpenCode") {
         vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.activeGUI",
+          "cannbot.activeGUI",
           "opencode",
         );
         vscode.commands.executeCommand(
-          "cann-assist.newSessionWithSpecificMode",
+          "cannbot.newSessionWithSpecificMode",
           "opencode",
         );
         respond({ done: true, content: undefined, status: "success" });

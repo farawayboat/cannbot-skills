@@ -17,7 +17,7 @@ const MAX_INTERACTIONS = 50;
 export class ContinueConsoleWebviewViewProvider
   implements vscode.WebviewViewProvider
 {
-  public static readonly viewType = "cann-assist.cannAssistConsoleView";
+  public static readonly viewType = "cannbot.cannAssistConsoleView";
 
   resolveWebviewView(
     webviewView: vscode.WebviewView,

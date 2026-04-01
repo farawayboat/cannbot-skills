@@ -649,8 +649,8 @@ export const App: React.FC = () => {
                 session={session}
                 onNewChat={handleNewChatWithMode}
                 onSwitchMode={handleSwitchMode}
-                onSwitchToCannAssist={() => {
-                    postMessage({ type: "switchToCannAssist" });
+                onSwitchToCannbot={() => {
+                    postMessage({ type: "switchToCannbot" });
                 }}
                 onToggleHistory={callbacks.handleToggleHistory}
                 isHistoryOpen={isHistoryOpen}

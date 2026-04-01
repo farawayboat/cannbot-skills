@@ -43,7 +43,7 @@ export const ModeSwitcher: React.FC<ModeSwitcherProps> = ({
         if (disabled || mode === currentMode) return;
 
         if (mode === "default") {
-            vscodeApi?.postMessage({ type: "switchToCannAssist" });
+            vscodeApi?.postMessage({ type: "switchToCannbot" });
         } else if (mode === "claude") {
             // createNewSession 内部会处理模式切换
             useSessionManagerStore.getState().createNewSession(SessionMode.CLAUDE_CODE);

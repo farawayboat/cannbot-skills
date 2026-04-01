@@ -9,9 +9,9 @@ export class SharedStateManager {
 
   // 状态存储键名（统一命名空间避免冲突）
   private static readonly KEYS = {
-    USER_LOGIN: "cann-assist:user-login",
-    CONFIG: "cann-assist:config",
-    ACTIVE_GUI: "cann-assist:active-gui", // 记录当前激活的GUI（cann-assist/claude-code）
+    USER_LOGIN: "cannbot:user-login",
+    CONFIG: "cannbot:config",
+    ACTIVE_GUI: "cannbot:active-gui", // 记录当前激活的GUI（cannbot/claude-code）
   };
 
   private constructor(context: ExtensionContext) {
@@ -53,16 +53,16 @@ export class SharedStateManager {
   }
 
   // ========== 激活的 GUI 状态 ==========
-  public setActiveGUI(guiType: "cann-assist" | "claude-code"): void {
+  public setActiveGUI(guiType: "cannbot" | "claude-code"): void {
     this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, guiType);
     Promise.resolve(
       workspace
-        .getConfiguration("cann-assist")
+        .getConfiguration("cannbot")
         .update("activeGUI", guiType, true),
     ).catch((err: unknown) => console.warn("写入 activeGUI 配置失败:", err));
   }
 
-  public getActiveGUI(): "cann-assist" | "claude-code" {
+  public getActiveGUI(): "cannbot" | "claude-code" {
     console.log(
       "当前激活的 GUI:",
       this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI),
@@ -70,11 +70,11 @@ export class SharedStateManager {
     // 始终默认返回 CANNBot
     return this.globalState.get(SharedStateManager.KEYS.ACTIVE_GUI) === "claude-code"
       ? "claude-code"
-      : "cann-assist";
+      : "cannbot";
   }
 
   // 重置为默认的 CANNBot GUI
   public resetToDefault(): void {
-    this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, "cann-assist");
+    this.globalState.update(SharedStateManager.KEYS.ACTIVE_GUI, "cannbot");
   }
 }

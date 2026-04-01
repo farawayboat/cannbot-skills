@@ -11,13 +11,13 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
   const ideMessenger = useContext(IdeMessengerContext);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
-  const iconName = themeMode === "dark" ? "cann-assist-icon-white.png" : "cann-assist-icon-black.png";
+  const iconName = themeMode === "dark" ? "cannbot-icon-white.png" : "cannbot-icon-black.png";
   const iconSrc = window.vscMediaUrl
-    ? `${window.vscMediaUrl}/cann-assist-logos/${iconName}`
-    : `/cann-assist-logos/${iconName}`;
+    ? `${window.vscMediaUrl}/cannbot-logos/${iconName}`
+    : `/cannbot-logos/${iconName}`;
 
   const handlePrivacyLinkClick = () => {
-    ideMessenger.post("cann-assist/openPrivacyPolicy", undefined);
+    ideMessenger.post("cannbot/openPrivacyPolicy", undefined);
   };
 
   const handleLoginClick = () => {

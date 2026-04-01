@@ -40,7 +40,7 @@ body,
     sans-serif;
 }
 
-/* CANN-ASSIST 主题变量 - 与 opencode 保持一致但支持 VSCode 主题切换 */
+/* CANNBOT 主题变量 - 与 opencode 保持一致但支持 VSCode 主题切换 */
 :root {
   /* 暗色主题默认值 */
   --cannassist-background: #181818;

@@ -20,17 +20,17 @@ export interface AgentConfig {
 export class AgentManager {
   private static instance: AgentManager;
   private agents: Map<string, Agent> = new Map();
-  private activeAgent: string = "cann-assist";
+  private activeAgent: string = "cannbot";
   private _onDidChangeAgent = new vscode.EventEmitter<string>();
   public readonly onDidChangeAgent = this._onDidChangeAgent.event;
 
   private readonly agentConfigs: AgentConfig[] = [
     {
-      id: "cann-assist",
+      id: "cannbot",
       name: "CANNBot",
       icon: "$(rocket)",
       description: "AI assistant for CANN development",
-      viewId: "cann-assist.GUIView",
+      viewId: "cannbot.GUIView",
     },
     {
       id: "claude-code",
@@ -71,13 +71,13 @@ export class AgentManager {
   }
 
   private loadActiveAgent(): void {
-    this.activeAgent = "cann-assist";
+    this.activeAgent = "cannbot";
     const stateManager = SharedStateManager.getInstance();
-    stateManager.setActiveGUI("cann-assist");
+    stateManager.setActiveGUI("cannbot");
     vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.activeGUI",
-      "cann-assist",
+      "cannbot.activeGUI",
+      "cannbot",
     );
   }
 
@@ -109,11 +109,11 @@ export class AgentManager {
       this.activeAgent = agentId;
 
       const stateManager = SharedStateManager.getInstance();
-      stateManager.setActiveGUI(agentId as "cann-assist" | "claude-code");
+      stateManager.setActiveGUI(agentId as "cannbot" | "claude-code");
 
       await vscode.commands.executeCommand(
         "setContext",
-        "cann-assist.activeGUI",
+        "cannbot.activeGUI",
         agentId,
       );
 
@@ -144,10 +144,10 @@ export class AgentManager {
 
       await this.focusView(agent.viewId);
 
-      if (agentId === "cann-assist") {
+      if (agentId === "cannbot") {
         await new Promise((resolve) => setTimeout(resolve, 300));
         try {
-          await vscode.commands.executeCommand("cann-assist.newSession");
+          await vscode.commands.executeCommand("cannbot.newSession");
         } catch (error) {
           console.warn("[AgentManager] CANNBot newSession命令失败:", error);
         }
@@ -171,7 +171,7 @@ export class AgentManager {
     console.log(`[AgentManager] 显示代理: ${agentId}`);
 
     await vscode.commands.executeCommand(
-      "workbench.view.extension.cann-assist",
+      "workbench.view.extension.cannbot",
       true,
     );
 

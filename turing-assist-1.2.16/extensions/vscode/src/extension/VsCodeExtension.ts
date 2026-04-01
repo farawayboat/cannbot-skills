@@ -142,7 +142,7 @@ export class VsCodeExtension {
             );
           } else if (selection === "Select different model") {
             vscode.commands.executeCommand(
-              "cann-assist.openTabAutocompleteConfigMenu",
+              "cannbot.openTabAutocompleteConfigMenu",
             );
           }
         });
@@ -265,7 +265,7 @@ export class VsCodeExtension {
     // Sidebar
     context.subscriptions.push(
       vscode.window.registerWebviewViewProvider(
-        "cann-assist.GUIView",
+        "cannbot.GUIView",
         this.sidebar,
         {
           webviewOptions: { retainContextWhenHidden: true },
@@ -414,7 +414,7 @@ export class VsCodeExtension {
 
     context.subscriptions.push(
       vscode.window.registerWebviewViewProvider(
-        "cann-assist.cannAssistConsoleView",
+        "cannbot.cannAssistConsoleView",
         this.consoleView,
       ),
     );
@@ -564,7 +564,7 @@ export class VsCodeExtension {
       if (e.provider.id === env.AUTH_TYPE) {
         void vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.isSignedInToControlPlane",
+          "cannbot.isSignedInToControlPlane",
           true,
         );
 
@@ -575,7 +575,7 @@ export class VsCodeExtension {
       } else {
         void vscode.commands.executeCommand(
           "setContext",
-          "cann-assist.isSignedInToControlPlane",
+          "cannbot.isSignedInToControlPlane",
           false,
         );
 

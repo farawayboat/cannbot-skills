@@ -108,7 +108,7 @@ export class SessionModeDialog {
      * 记住用户选择的模式
      */
     private rememberMode(modeId: string): void {
-        const context = vscode.workspace.getConfiguration('cann-assist');
+        const context = vscode.workspace.getConfiguration('cannbot');
         context.update('defaultSessionMode', modeId, true);
     }
     
@@ -116,7 +116,7 @@ export class SessionModeDialog {
      * 获取记住的模式
      */
     private getRememberedMode(): string | undefined {
-        const context = vscode.workspace.getConfiguration('cann-assist');
+        const context = vscode.workspace.getConfiguration('cannbot');
         return context.get<string>('defaultSessionMode');
     }
     
@@ -124,7 +124,7 @@ export class SessionModeDialog {
      * 重置记住的模式
      */
     public resetRememberedMode(): void {
-        const context = vscode.workspace.getConfiguration('cann-assist');
+        const context = vscode.workspace.getConfiguration('cannbot');
         context.update('defaultSessionMode', undefined, true);
     }
 }

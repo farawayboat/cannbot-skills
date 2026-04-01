@@ -77,7 +77,7 @@ let fullScreenPanel: vscode.WebviewPanel | undefined;
 function getFullScreenTab() {
   const tabs = vscode.window.tabGroups.all.flatMap((tabGroup) => tabGroup.tabs);
   return tabs.find((tab) =>
-    (tab.input as any)?.viewType?.endsWith("cann-assist.GUIView"),
+    (tab.input as any)?.viewType?.endsWith("cannbot.GUIView"),
   );
 }
 
@@ -100,7 +100,7 @@ function focusGUI() {
     fullScreenPanel?.reveal();
   } else {
     // focus sidebar
-    vscode.commands.executeCommand("cann-assist.GUIView.focus");
+    vscode.commands.executeCommand("cannbot.GUIView.focus");
     // vscode.commands.executeCommand("workbench.action.focusAuxiliaryBar");
   }
 }
@@ -205,7 +205,7 @@ const getCommandsMap: (
   }
 
   return {
-    "cann-assist.acceptDiff": async (newFileUri?: string, streamId?: string) => {
+    "cannbot.acceptDiff": async (newFileUri?: string, streamId?: string) => {
       captureCommandTelemetry("acceptDiff");
       void processDiff(
         "accept",
@@ -218,7 +218,7 @@ const getCommandsMap: (
       );
     },
 
-    "cann-assist.rejectDiff": async (newFileUri?: string, streamId?: string) => {
+    "cannbot.rejectDiff": async (newFileUri?: string, streamId?: string) => {
       captureCommandTelemetry("rejectDiff");
       void processDiff(
         "reject",
@@ -230,15 +230,15 @@ const getCommandsMap: (
         streamId,
       );
     },
-    "cann-assist.acceptVerticalDiffBlock": (fileUri?: string, index?: number) => {
+    "cannbot.acceptVerticalDiffBlock": (fileUri?: string, index?: number) => {
       captureCommandTelemetry("acceptVerticalDiffBlock");
       verticalDiffManager.acceptRejectVerticalDiffBlock(true, fileUri, index);
     },
-    "cann-assist.rejectVerticalDiffBlock": (fileUri?: string, index?: number) => {
+    "cannbot.rejectVerticalDiffBlock": (fileUri?: string, index?: number) => {
       captureCommandTelemetry("rejectVerticalDiffBlock");
       verticalDiffManager.acceptRejectVerticalDiffBlock(false, fileUri, index);
     },
-    "cann-assist.quickFix": async (
+    "cannbot.quickFix": async (
       range: vscode.Range,
       diagnosticMessage: string,
     ) => {
@@ -248,14 +248,14 @@ const getCommandsMap: (
 
       addCodeToContextFromRange(range, sidebar.webviewProtocol, prompt);
 
-      vscode.commands.executeCommand("cann-assist.GUIView.focus");
+      vscode.commands.executeCommand("cannbot.GUIView.focus");
     },
     // Passthrough for telemetry purposes
-    "cann-assist.defaultQuickAction": async (args: QuickEditShowParams) => {
+    "cannbot.defaultQuickAction": async (args: QuickEditShowParams) => {
       captureCommandTelemetry("defaultQuickAction");
-      vscode.commands.executeCommand("cann-assist.focusEdit", args);
+      vscode.commands.executeCommand("cannbot.focusEdit", args);
     },
-    "cann-assist.customQuickActionSendToChat": async (
+    "cannbot.customQuickActionSendToChat": async (
       prompt: string,
       range: vscode.Range,
     ) => {
@@ -263,9 +263,9 @@ const getCommandsMap: (
 
       addCodeToContextFromRange(range, sidebar.webviewProtocol, prompt);
 
-      vscode.commands.executeCommand("cann-assist.GUIView.focus");
+      vscode.commands.executeCommand("cannbot.GUIView.focus");
     },
-    "cann-assist.customQuickActionStreamInlineEdit": async (
+    "cannbot.customQuickActionStreamInlineEdit": async (
       prompt: string,
       range: vscode.Range,
     ) => {
@@ -273,19 +273,19 @@ const getCommandsMap: (
 
       streamInlineEdit("docstring", prompt, range);
     },
-    "cann-assist.codebaseForceReIndex": async () => {
+    "cannbot.codebaseForceReIndex": async () => {
       core.invoke("index/forceReIndex", undefined);
     },
-    "cann-assist.rebuildCodebaseIndex": async () => {
+    "cannbot.rebuildCodebaseIndex": async () => {
       core.invoke("index/forceReIndex", { shouldClearIndexes: true });
     },
-    "cann-assist.docsIndex": async () => {
+    "cannbot.docsIndex": async () => {
       core.invoke("context/indexDocs", { reIndex: false });
     },
-    "cann-assist.docsReIndex": async () => {
+    "cannbot.docsReIndex": async () => {
       core.invoke("context/indexDocs", { reIndex: true });
     },
-    "cann-assist.focusCANNASSISTInput": async () => {
+    "cannbot.focusCANNASSISTInput": async () => {
       const isContinueInputFocused = await sidebar.webviewProtocol.request(
         "isContinueInputFocused",
         undefined,
@@ -329,7 +329,7 @@ const getCommandsMap: (
         void addHighlightedCodeToContext(sidebar.webviewProtocol);
       }
     },
-    "cann-assist.focusCANNASSISTInputWithoutClear": async () => {
+    "cannbot.focusCANNASSISTInputWithoutClear": async () => {
       const isContinueInputFocused = await sidebar.webviewProtocol.request(
         "isContinueInputFocused",
         undefined,
@@ -362,22 +362,22 @@ const getCommandsMap: (
     },
     // QuickEditShowParams are passed from CodeLens, temp fix
     // until we update to new params specific to Edit
-    "cann-assist.focusEdit": async (args?: QuickEditShowParams) => {
+    "cannbot.focusEdit": async (args?: QuickEditShowParams) => {
       captureCommandTelemetry("focusEdit");
       focusGUI();
       sidebar.webviewProtocol?.request("focusEdit", undefined);
     },
-    "cann-assist.exitEditMode": async () => {
+    "cannbot.exitEditMode": async () => {
       captureCommandTelemetry("exitEditMode");
       editDecorationManager.clear();
       void sidebar.webviewProtocol?.request("exitEditMode", undefined);
     },
-    "cann-assist.generateRule": async () => {
+    "cannbot.generateRule": async () => {
       captureCommandTelemetry("generateRule");
       focusGUI();
       void sidebar.webviewProtocol?.request("generateRule", undefined);
     },
-    "cann-assist.writeCommentsForCode": async () => {
+    "cannbot.writeCommentsForCode": async () => {
       captureCommandTelemetry("writeCommentsForCode");
 
       streamInlineEdit(
@@ -385,7 +385,7 @@ const getCommandsMap: (
         "Write comments for this code. Do not change anything about the code itself.",
       );
     },
-    "cann-assist.writeDocstringForCode": async () => {
+    "cannbot.writeDocstringForCode": async () => {
       captureCommandTelemetry("writeDocstringForCode");
 
       void streamInlineEdit(
@@ -393,7 +393,7 @@ const getCommandsMap: (
         "Write a docstring for this code. Do not change anything about the code itself.",
       );
     },
-    "cann-assist.fixCode": async () => {
+    "cannbot.fixCode": async () => {
       captureCommandTelemetry("fixCode");
 
       streamInlineEdit(
@@ -401,53 +401,53 @@ const getCommandsMap: (
         "Fix this code. If it is already 100% correct, simply rewrite the code.",
       );
     },
-    "cann-assist.optimizeCode": async () => {
+    "cannbot.optimizeCode": async () => {
       captureCommandTelemetry("optimizeCode");
       streamInlineEdit("optimize", "Optimize this code");
     },
-    "cann-assist.fixGrammar": async () => {
+    "cannbot.fixGrammar": async () => {
       captureCommandTelemetry("fixGrammar");
       streamInlineEdit(
         "fixGrammar",
         "If there are any grammar or spelling mistakes in this writing, fix them. Do not make other large changes to the writing.",
       );
     },
-    "cann-assist.clearConsole": async () => {
+    "cannbot.clearConsole": async () => {
       consoleView.clearLog();
     },
-    "cann-assist.viewLogs": async () => {
+    "cannbot.viewLogs": async () => {
       captureCommandTelemetry("viewLogs");
       vscode.commands.executeCommand("workbench.action.toggleDevTools");
     },
-    "cann-assist.debugTerminal": async () => {
+    "cannbot.debugTerminal": async () => {
       captureCommandTelemetry("debugTerminal");
 
       const terminalContents = await ide.getTerminalContents();
 
-      vscode.commands.executeCommand("cann-assist.GUIView.focus");
+      vscode.commands.executeCommand("cannbot.GUIView.focus");
 
       sidebar.webviewProtocol?.request("userInput", {
         input: `I got the following error, can you please help explain how to fix it?\n\n${terminalContents.trim()}`,
       });
     },
-    "cann-assist.hideInlineTip": () => {
+    "cannbot.hideInlineTip": () => {
       vscode.workspace
         .getConfiguration(EXTENSION_NAME)
         .update("showInlineTip", false, vscode.ConfigurationTarget.Global);
     },
 
     // Commands without keyboard shortcuts
-    "cann-assist.addModel": () => {
+    "cannbot.addModel": () => {
       captureCommandTelemetry("addModel");
 
-      vscode.commands.executeCommand("cann-assist.GUIView.focus");
+      vscode.commands.executeCommand("cannbot.GUIView.focus");
       sidebar.webviewProtocol?.request("addModel", undefined);
     },
-    "cann-assist.newSession": () => {
+    "cannbot.newSession": () => {
       sidebar.webviewProtocol?.request("newSession", undefined);
     },
 
-    "cann-assist.shareSession": async (sessionId: string | undefined) => {
+    "cannbot.shareSession": async (sessionId: string | undefined) => {
       if (!sessionId) {
         sessionId = await sidebar.webviewProtocol?.request(
           "getCurrentSessionId",
@@ -483,10 +483,10 @@ const getCommandsMap: (
         void vscode.window.showErrorMessage(errorMessage);
       }
     },
-    "cann-assist.viewHistory": () => {
-      vscode.commands.executeCommand("cann-assist.navigateTo", "/history", true);
+    "cannbot.viewHistory": () => {
+      vscode.commands.executeCommand("cannbot.navigateTo", "/history", true);
     },
-    "cann-assist.focusCANNASSISTSessionId": async (
+    "cannbot.focusCANNASSISTSessionId": async (
       sessionId: string | undefined,
     ) => {
       if (!sessionId) {
@@ -498,13 +498,13 @@ const getCommandsMap: (
         sessionId,
       });
     },
-    "cann-assist.applyCodeFromChat": () => {
+    "cannbot.applyCodeFromChat": () => {
       void sidebar.webviewProtocol.request("applyCodeFromChat", undefined);
     },
-    "cann-assist.openConfigPage": () => {
-      vscode.commands.executeCommand("cann-assist.navigateTo", "/config", false);
+    "cannbot.openConfigPage": () => {
+      vscode.commands.executeCommand("cannbot.navigateTo", "/config", false);
     },
-    "cann-assist.selectFilesAsContext": async (
+    "cannbot.selectFilesAsContext": async (
       firstUri: vscode.Uri,
       uris: vscode.Uri[],
     ) => {
@@ -512,7 +512,7 @@ const getCommandsMap: (
         throw new Error("No files were selected");
       }
 
-      vscode.commands.executeCommand("cann-assist.GUIView.focus");
+      vscode.commands.executeCommand("cannbot.GUIView.focus");
 
       for (const uri of uris) {
         // If it's a folder, add the entire folder contents recursively by using walkDir (to ignore ignored files)
@@ -521,7 +521,7 @@ const getCommandsMap: (
           ?.then((stat) => stat.type === vscode.FileType.Directory);
         if (isDirectory) {
           for await (const fileUri of walkDirAsync(uri.toString(), ide, {
-            source: "vscode cann-assist.selectFilesAsContext command",
+            source: "vscode cannbot.selectFilesAsContext command",
           })) {
             await addEntireFileToContext(
               vscode.Uri.parse(fileUri),
@@ -538,25 +538,25 @@ const getCommandsMap: (
         }
       }
     },
-    "cann-assist.logAutocompleteOutcome": (
+    "cannbot.logAutocompleteOutcome": (
       completionId: string,
       completionProvider: CompletionProvider,
     ) => {
       completionProvider.accept(completionId);
     },
-    "cann-assist.logNextEditOutcomeAccept": (
+    "cannbot.logNextEditOutcomeAccept": (
       completionId: string,
       nextEditLoggingService: NextEditLoggingService,
     ) => {
       nextEditLoggingService.accept(completionId);
     },
-    "cann-assist.logNextEditOutcomeReject": (
+    "cannbot.logNextEditOutcomeReject": (
       completionId: string,
       nextEditLoggingService: NextEditLoggingService,
     ) => {
       nextEditLoggingService.reject(completionId);
     },
-    "cann-assist.toggleTabAutocompleteEnabled": () => {
+    "cannbot.toggleTabAutocompleteEnabled": () => {
       captureCommandTelemetry("toggleTabAutocompleteEnabled");
 
       const config = vscode.workspace.getConfiguration(EXTENSION_NAME);
@@ -592,7 +592,7 @@ const getCommandsMap: (
         }
       }
     },
-    "cann-assist.forceAutocomplete": async () => {
+    "cannbot.forceAutocomplete": async () => {
       captureCommandTelemetry("forceAutocomplete");
 
       // 1. Explicitly hide any existing suggestion. This clears VS Code's cache for the current position.
@@ -604,7 +604,7 @@ const getCommandsMap: (
       );
     },
 
-    "cann-assist.openTabAutocompleteConfigMenu": async () => {
+    "cannbot.openTabAutocompleteConfigMenu": async () => {
       captureCommandTelemetry("openTabAutocompleteConfigMenu");
 
       const config = vscode.workspace.getConfiguration(EXTENSION_NAME);
@@ -695,28 +695,28 @@ const getCommandsMap: (
             });
           }
         } else if (selectedOption === "$(comment) Open chat") {
-          vscode.commands.executeCommand("cann-assist.focusCANNASSISTInput");
+          vscode.commands.executeCommand("cannbot.focusCANNASSISTInput");
         } else if (selectedOption === "$(screen-full) Open full screen chat") {
-          vscode.commands.executeCommand("cann-assist.openInNewWindow");
+          vscode.commands.executeCommand("cannbot.openInNewWindow");
         } else if (selectedOption === "$(gear) Open settings") {
-          vscode.commands.executeCommand("cann-assist.navigateTo", "/config");
+          vscode.commands.executeCommand("cannbot.navigateTo", "/config");
         }
 
         quickPick.dispose();
       });
       quickPick.show();
     },
-    "cann-assist.navigateTo": (path: string, toggle: boolean) => {
+    "cannbot.navigateTo": (path: string, toggle: boolean) => {
       sidebar.webviewProtocol?.request("navigateTo", { path, toggle });
       focusGUI();
     },
-    "cann-assist.startLocalOllama": () => {
+    "cannbot.startLocalOllama": () => {
       startLocalOllama(ide);
     },
-    "cann-assist.startLocalLemonade": () => {
+    "cannbot.startLocalLemonade": () => {
       startLocalLemonade(ide);
     },
-    "cann-assist.installModel": async (
+    "cannbot.installModel": async (
       modelName: string,
       llmProvider: ILLM | undefined,
     ) => {
@@ -735,7 +735,7 @@ const getCommandsMap: (
         );
       }
     },
-    "cann-assist.convertConfigJsonToConfigYaml": async () => {
+    "cannbot.convertConfigJsonToConfigYaml": async () => {
       const configJson = fs.readFileSync(getConfigJsonPath(), "utf-8");
       const parsed = JSON.parse(configJson);
       const configYaml = convertJsonToYamlConfig(parsed);
@@ -765,7 +765,7 @@ const getCommandsMap: (
           }
         });
     },
-    "cann-assist.enterEnterpriseLicenseKey": async () => {
+    "cannbot.enterEnterpriseLicenseKey": async () => {
       captureCommandTelemetry("enterEnterpriseLicenseKey");
 
       const licenseKey = await vscode.window.showInputBox({
@@ -801,7 +801,7 @@ const getCommandsMap: (
         );
       }
     },
-    "cann-assist.toggleNextEditEnabled": async () => {
+    "cannbot.toggleNextEditEnabled": async () => {
       captureCommandTelemetry("toggleNextEditEnabled");
 
       const config = vscode.workspace.getConfiguration(EXTENSION_NAME);
@@ -825,7 +825,7 @@ const getCommandsMap: (
         vscode.ConfigurationTarget.Global,
       );
     },
-    "cann-assist.openInNewWindow": async () => {
+    "cannbot.openInNewWindow": async () => {
       focusGUI();
 
       const sessionId = await sidebar.webviewProtocol.request(
@@ -842,14 +842,14 @@ const getCommandsMap: (
       }
 
       // Clear the sidebar to prevent overwriting changes made in fullscreen
-      vscode.commands.executeCommand("cann-assist.newSession");
+      vscode.commands.executeCommand("cannbot.newSession");
 
       // Full screen not open - open it
       captureCommandTelemetry("openInNewWindow");
 
       // Create the full screen panel
       let panel = vscode.window.createWebviewPanel(
-        "cann-assist.GUIView",
+        "cannbot.GUIView",
         "CANNBot",
         vscode.ViewColumn.One,
         {
@@ -871,10 +871,10 @@ const getCommandsMap: (
       );
 
       const sessionLoader = panel.onDidChangeViewState(() => {
-        vscode.commands.executeCommand("cann-assist.newSession");
+        vscode.commands.executeCommand("cannbot.newSession");
         if (sessionId) {
           vscode.commands.executeCommand(
-            "cann-assist.focusCANNASSISTSessionId",
+            "cannbot.focusCANNASSISTSessionId",
             sessionId,
           );
         }
@@ -886,7 +886,7 @@ const getCommandsMap: (
       panel.onDidDispose(
         () => {
           sidebar.resetWebviewProtocolWebview();
-          vscode.commands.executeCommand("cann-assist.focusCANNASSISTInput");
+          vscode.commands.executeCommand("cannbot.focusCANNASSISTInput");
         },
         null,
         extensionContext.subscriptions,
@@ -895,7 +895,7 @@ const getCommandsMap: (
       vscode.commands.executeCommand("workbench.action.copyEditorToNewWindow");
       vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar");
     },
-    "cann-assist.forceNextEdit": async () => {
+    "cannbot.forceNextEdit": async () => {
       captureCommandTelemetry("forceNextEdit");
 
       // This is basically the same logic as forceAutocomplete.
@@ -1032,7 +1032,7 @@ const getCommandsMap: (
     },
 
     // ========== 代码检视相关命令 ==========
-    "cann-assist.codeReview": async (uri: vscode.Uri) => {
+    "cannbot.codeReview": async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
@@ -1046,7 +1046,7 @@ const getCommandsMap: (
       }
     },
 
-    "cann-assist.showReviewComments": async (uri: vscode.Uri) => {
+    "cannbot.showReviewComments": async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
@@ -1078,7 +1078,7 @@ const getCommandsMap: (
     },
 
     // ========== 文档生成相关命令 ==========
-    "cann-assist.docGenerate": async (uri: vscode.Uri) => {
+    "cannbot.docGenerate": async (uri: vscode.Uri) => {
       try {
         if (!requireLogin()) {
           return;
@@ -1107,15 +1107,15 @@ const getCommandsMap: (
         console.error("Documents Generation command error:", err);
       }
     },
-    "cann-assist.newSessionWithMode": async () => {
+    "cannbot.newSessionWithMode": async () => {
       const agentManager = AgentManager.getInstance();
       await agentManager.newSessionWithMode();
     },
-    "cann-assist.newSessionWithSpecificMode": async (mode: string) => {
+    "cannbot.newSessionWithSpecificMode": async (mode: string) => {
       const agentManager = AgentManager.getInstance();
       await agentManager.newSessionWithMode(mode);
     },
-    "cann-assist.resetSessionModeChoice": async () => {
+    "cannbot.resetSessionModeChoice": async () => {
       const agentManager = AgentManager.getInstance();
       await agentManager.resetSessionModeChoice();
     },
@@ -1194,7 +1194,7 @@ export function registerAllCommands(
   }
 
   // 注册获取会话信息的命令，供 claude-code-gui 使用
-  vscode.commands.registerCommand("cann-assist.getSessionInfo", async () => {
+  vscode.commands.registerCommand("cannbot.getSessionInfo", async () => {
     const { getControlPlaneSessionInfo } = await import(
       "./stubs/WorkOsAuthProvider"
     );
@@ -1203,23 +1203,23 @@ export function registerAllCommands(
   });
 
   // 注册获取登录信息的命令，从 SharedStateManager 获取
-  vscode.commands.registerCommand("cann-assist.getLoginInfo", async () => {
+  vscode.commands.registerCommand("cannbot.getLoginInfo", async () => {
     try {
       const { SharedStateManager } = await import("./claude/SharedStateManage");
       const stateManager = SharedStateManager.getInstance();
       return stateManager.getLoginInfo();
     } catch (e) {
-      console.warn("[cann-assist.getLoginInfo] Failed to get login info:", e);
+      console.warn("[cannbot.getLoginInfo] Failed to get login info:", e);
       return undefined;
     }
   });
 
   // 注册切换到 OpenCode 的命令
-  vscode.commands.registerCommand("cann-assist.switchToOpenCode", async () => {
+  vscode.commands.registerCommand("cannbot.switchToOpenCode", async () => {
     // 切换到 Claude Code GUI
     vscode.commands.executeCommand(
       "setContext",
-      "cann-assist.activeGUI",
+      "cannbot.activeGUI",
       "claude-code",
     );
     vscode.commands.executeCommand("claude-code-gui.chatView.focus");

@@ -135,10 +135,10 @@ export type MessageHandlerMap = Record<string, MessageHandler>;
  */
 export function requireLogin(handler: MessageHandler): MessageHandler {
     return async (message: WebviewMessage, context: MessageHandlerContext) => {
-        const isLoggedIn = await context.claudeService.checkCannAssistLoginStatus();
+        const isLoggedIn = await context.claudeService.checkCannbotLoginStatus();
         if (!isLoggedIn) {
             console.log("[RequireLogin] User not logged in, redirecting to login page");
-            await vscode.commands.executeCommand("workbench.view.extension.cann-assist");
+            await vscode.commands.executeCommand("workbench.view.extension.cannbot");
             await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
             vscode.window.showInformationMessage("请先登录 CANNBot 才能使用此功能");
             return;

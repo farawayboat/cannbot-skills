@@ -9,8 +9,8 @@
 
 import { AlertTriangle, Check, Copy, Loader2 } from "lucide-react";
 import React, { useState } from "react";
-import logoBlack from "../../../assets/cann-assist-icon-black.png";
-import logoWhite from "../../../assets/cann-assist-icon-white.png";
+import logoBlack from "../../../assets/cannbot-icon-black.png";
+import logoWhite from "../../../assets/cannbot-icon-white.png";
 import { useTheme } from "../../../hooks/useTheme";
 import "./EmptyState.css";
 

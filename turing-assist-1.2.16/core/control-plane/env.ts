@@ -7,7 +7,7 @@ import {
 import { AuthType, ControlPlaneEnv } from "./AuthTypes";
 import { getLicenseKeyData } from "./mdm/mdm";
 
-export const EXTENSION_NAME = "cann-assist";
+export const EXTENSION_NAME = "cannbot";
 
 const WORKOS_CLIENT_ID_PRODUCTION = "a6eb52e3a8b24919b218194b49f93f41";
 const WORKOS_CLIENT_ID_STAGING = "client_01J0FW6XCPMJMQ3CG51RB4HBZQ";

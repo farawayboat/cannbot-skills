@@ -130,7 +130,7 @@ export async function activate(context: vscode.ExtensionContext) {
       )
       .then((selection) => {
         if (selection === "View Logs") {
-          vscode.commands.executeCommand("cann-assist.viewLogs");
+          vscode.commands.executeCommand("cannbot.viewLogs");
         } else if (selection === "Retry") {
           vscode.commands.executeCommand("workbench.action.reloadWindow");
         }

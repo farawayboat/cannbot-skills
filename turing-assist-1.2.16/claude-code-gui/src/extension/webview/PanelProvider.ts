@@ -773,7 +773,7 @@ export class PanelProvider {
     public showInSidebar(): void {
         // 尝试通过命令激活侧边栏视图
         try {
-            vscode.commands.executeCommand("workbench.view.extension.cann-assist", true);
+            vscode.commands.executeCommand("workbench.view.extension.cannbot", true);
             vscode.commands.executeCommand("claude-code-gui.focusSidebar");
         } catch (error) {
             console.warn("[PanelProvider] 侧边栏视图激活失败，尝试创建面板", error);
@@ -1330,7 +1330,7 @@ export class PanelProvider {
         });
 
         this._sendCurrentSettings();
-        // 延迟获取用户标签，确保 cann-assist 扩展已初始化
+        // 延迟获取用户标签，确保 cannbot 扩展已初始化
         setTimeout(() => this._sendUserLabel(), 1000);
         // this._sendUsageData();  // 禁用 API 速率限制功能
 

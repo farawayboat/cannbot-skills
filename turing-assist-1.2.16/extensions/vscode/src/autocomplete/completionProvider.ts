@@ -595,7 +595,7 @@ export class ContinueCompletionProvider
         range,
         {
           title: "Log Autocomplete Outcome",
-          command: "cann-assist.logAutocompleteOutcome",
+          command: "cannbot.logAutocompleteOutcome",
           arguments: [completionId, this.completionProvider],
         },
       );
@@ -665,7 +665,7 @@ export class ContinueCompletionProvider
           ),
           {
             title: "Log Next Edit Outcome",
-            command: "cann-assist.logNextEditOutcomeAccept",
+            command: "cannbot.logNextEditOutcomeAccept",
             arguments: [completionId, this.nextEditLoggingService],
           },
         );

@@ -100,7 +100,7 @@ export class VsCodeMessenger {
       this.ide.openFile(msg.data.filepath);
     });
 
-    this.onWebview("cann-assist/openPrivacyPolicy", (msg) => {
+    this.onWebview("cannbot/openPrivacyPolicy", (msg) => {
       console.log('[VsCodeMessenger] 收到打开隐私政策请求');
       
       if (!this.context) {
