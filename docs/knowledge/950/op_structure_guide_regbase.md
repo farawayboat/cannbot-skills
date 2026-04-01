@@ -1,6 +1,6 @@
 <!-- @file: op_structure_guide_regbase.md
      @topic: structure, directory, file_layout, template, regbase
-     @agents: designer, implementer
+     @agents: master_agent, implementer
      @platform: ascend950 -->
 # 算子工程结构指南 (ascend950 regbase 模式)
 

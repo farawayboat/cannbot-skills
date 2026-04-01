@@ -1,6 +1,6 @@
 <!-- @file: kernel_code_patterns.md
      @topic: kernel, code patterns, error analysis, prevention
-     @agents: designer, implementer, compile_debugger
+     @agents: master_agent, implementer, compile_debugger
      @platform: ascend910b -->
 # Kernel Code Patterns and Error Analysis (ascend910b)
 

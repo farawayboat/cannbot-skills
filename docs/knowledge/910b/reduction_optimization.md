@@ -1,6 +1,6 @@
 <!-- @file: reduction_optimization.md
      @topic: reduction, ReduceMax, ReduceSum, Binary-Add, workspace
-     @agents: designer, implementer
+     @agents: master_agent, implementer
      @platform: ascend910b -->
 # 归约操作优化指南 (ascend910b)
 

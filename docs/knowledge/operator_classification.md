@@ -1,6 +1,6 @@
 <!-- @file: operator_classification.md
      @topic: classification, complexity, level
-     @agents: req_analyst, designer, ttk_tester
+     @agents: master_agent, ttk_tester
      @platform: all -->
 # 算子复杂度分类指南
 

@@ -1,6 +1,6 @@
 <!-- @file: kernel_code_patterns.md
      @topic: kernel, code patterns, DAG, regbase, error analysis
-     @agents: designer, implementer, compile_debugger
+     @agents: master_agent, implementer, compile_debugger
      @platform: ascend950 -->
 # Detailed Kernel Code Analysis: Working vs Failed Operators (ascend950)
 

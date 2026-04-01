@@ -1,6 +1,6 @@
 <!-- @file: tiling_pattern_reduction.md
      @topic: tiling, reduction, reduce_sum, reduce_max
-     @agents: designer
+     @agents: master_agent
      @platform: ascend950 -->
 # Tiling Pattern: Reduction (ascend950)
 

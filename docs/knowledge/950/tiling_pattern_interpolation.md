@@ -1,6 +1,6 @@
 <!-- @file: tiling_pattern_interpolation.md
      @topic: tiling, interpolation, bilinear, upsample
-     @agents: designer
+     @agents: master_agent
      @platform: ascend950 -->
 # Tiling Pattern: Interpolation (ascend950)
 

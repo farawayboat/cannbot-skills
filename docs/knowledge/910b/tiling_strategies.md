@@ -1,6 +1,6 @@
 <!-- @file: tiling_strategies.md
      @topic: tiling, elementwise, broadcast, framework
-     @agents: designer
+     @agents: master_agent
      @platform: ascend910b -->
 # Tiling 策略指南
 

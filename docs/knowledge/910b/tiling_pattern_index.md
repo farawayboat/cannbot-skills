@@ -1,6 +1,6 @@
 <!-- @file: tiling_pattern_index.md
      @topic: tiling, index, gather, scatter
-     @agents: designer
+     @agents: master_agent
      @platform: ascend910b -->
 # Tiling Pattern: Index/Scatter (ascend910b)
 

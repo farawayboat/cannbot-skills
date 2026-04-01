@@ -1,6 +1,6 @@
 <!-- @file: reduce_kernel_patterns.md
      @topic: reduce, ReduceSum, ReduceMax, kernel, normalization, softmax, vector_api, DMA
-     @agents: designer, implementer, compile_debugger, precision_debugger
+     @agents: master_agent, implementer, compile_debugger, precision_debugger
      @platform: ascend910b -->
 # 归约类算子 Kernel 实现模式 — ascend910b (membase)
 

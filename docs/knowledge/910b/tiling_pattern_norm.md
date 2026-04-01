@@ -1,6 +1,6 @@
 <!-- @file: tiling_pattern_norm.md
      @topic: tiling, normalization, rms_norm, layer_norm
-     @agents: designer
+     @agents: master_agent
      @platform: ascend910b -->
 # Tiling Pattern: Normalization (ascend910b)
 

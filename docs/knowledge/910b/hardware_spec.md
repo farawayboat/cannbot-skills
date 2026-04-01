@@ -1,6 +1,6 @@
 <!-- @file: hardware_spec.md
      @topic: hardware, soc, ub, alignment, pipeline, memory
-     @agents: req_analyst, designer, debugger, prec_debugger, ttk_tester
+     @agents: master_agent, debugger, prec_debugger, ttk_tester
      @platform: ascend910b -->
 # Ascend NPU 硬件规格参考 (Ascend910B)
 
