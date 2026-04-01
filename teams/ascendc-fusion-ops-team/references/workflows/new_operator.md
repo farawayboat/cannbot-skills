@@ -1,12 +1,16 @@
 # 交互式流程（新建算子）
 
-> **调度模板**：每个 Step 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
-> 执行到对应 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
+> **调度模板**：子 Agent 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
+> 执行到需要 dispatch 子 agent 的 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
 > **禁止凭记忆直接写 Task() prompt。**
 
-### 快速通道：完整需求直接进入设计
+### Step 1：需求分析 — MasterAgent 直接执行
 
-如果用户的需求描述已包含以下 6 项关键信息，**跳过 Step 1.1-1.3**，直接调度 requirements_analyst（Mode B）生成 spec.json 后进入 Step 2.1：
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+
+#### 快速通道：完整需求直接生成 spec
+
+如果用户的需求描述已包含以下 6 项关键信息，**跳过信息收集**，直接生成 spec.json 后进入 Step 2.1：
 
 1. **平台 + kernel_mode**（ascend950/regbase、ascend950/dag、ascend910b/membase）
 2. **完整输入输出接口**（每个 tensor 的 name、dtype、shape）
@@ -31,7 +35,7 @@
 
 ---
 
-### Step 1.1：需求收集 — MasterAgent
+#### Step 1.1：需求收集 — MasterAgent
 
 > 仅在用户需求信息不完整时执行此步骤。完整需求走快速通道。
 
@@ -74,65 +78,49 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ```
 有 FAIL → 停止流程，提示用户修复环境。全部 PASS → 进入 Step 1.2。
 
-### Step 1.2：歧义检测 — requirements_analyst (Sonnet)
+#### 标准流程
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 1.2 模板，调度 `requirements_analyst`（Mode A）。
-- 产出：`output/<op_name>/questions.json`
+如果用户需求信息不完整：
+1. 向用户分批收集关键信息（平台、接口、公式、量化参数、属性、UB 全载/非全载）
+2. 主 agent 直接生成 spec.json → output/{op_name}/spec.json
+3. 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}
+   - 通过 → 展示 spec 概要给用户确认
+   - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
-### Step 1.3：用户确认 — MasterAgent
+### Step 2.1：算子设计 — MasterAgent 直接执行
 
-MasterAgent 读取 `questions.json`（~50 行），处理三种情况：
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 
-1. **0 个问题**：跳过提问，直接进入 Step 1.4
-2. **有问题**：展示 `analysis_summary` 摘要，用 AskUserQuestion 展示 `critical` + `high` 问题
-   - `low` 严重性问题直接使用默认值
-3. **用户回复"使用默认"**：用 `default_if_skipped` 填充
-   - `critical` 问题无默认值时**必须追问**（上限 2 次）
+#### 2.1a 资料搜集
 
-**展示格式**：
-```
-**初步分析**：{analysis_summary.description}
-- 匹配：{catalog_match}（{catalog_matches 列表}）
-- 模式：{detected_pattern}，复杂度 Level {detected_complexity}
+**主 agent 直接 Read（卡片已是精炼摘要）：**
+- N 张算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md（reference_algorithm_cards 有多少读多少）
+- 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
+- 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
-需要确认 {N} 个问题：
-→ AskUserQuestion（critical + high 问题，按严重性排序）
-```
+**并行 dispatch M+4 个子 agent（一条消息全部 dispatch）：**
+读取 dispatch-templates.md 对应模板，填入变量后并行 dispatch：
+- 子 agent 1..M → 读参考算子源码（每个 reference_operators 一个）
+- 子 agent P1 → 读平台硬件与 API 约束
+- 子 agent P2 → 读 Pitfalls 经验文档
+- 子 agent P3 → 读算子结构规范
+- 子 agent P4 → 读 Tiling 策略
 
-### Step 1.4：规格生成 — requirements_analyst (Sonnet)
+#### 2.1b 设计
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 1.4 模板，调度 `requirements_analyst`（Mode B）。
-- 产出：`output/<op_name>/spec.json`
-- **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
-  - 通过 → 读取 spec.json（~70行），展示给用户确认
-  - 失败 → 根据输出的 SUGGESTED ACTION 修复后重新检查
-
-### Step 2.1：算子设计 — designer (Opus)
-
-**参考算子选择**（MasterAgent 在调度前确定）：
-- 从 spec.json 的 `reference_operators` 中选取 2 个参考算子
-- **membase（ascend910b）时**：优先选择 `op_kernel/` 根目录下有 `.h` 文件的算子（有 membase 实现）。如果参考算子只有 `arch35/` 下的 regbase 实现，对 membase 设计参考价值有限（buffer 管理模式完全不同），应降低优先级或补充其他有 membase 实现的同类算子
-- 快速检查方法：`ls {repo}/{category}/{ref_op}/op_kernel/*.h 2>/dev/null`，有结果说明有 membase 实现
-
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 2.1 模板，调度 `designer`。
-- 产出：`output/<op_name>/design.md`
-- **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
-  - 通过 → 进入设计审查
-  - 失败 → 重新调度 designer 修复后重新检查
-
-**设计审查（摘要模式）**（门禁通过后执行）：
-1. 读取 design.md **前 80 行** + 用 Grep 搜索文件清单章节（~30 行）
-2. 向用户展示摘要，告知完整文档路径
-3. 用户确认后进入下一步；有修改意见则重新调度 designer
+全部子 agent 返回后，主 agent 汇总卡片内容 + 全部子 agent 摘要 → 写 design.md
+产出：output/{op_name}/design.md
+门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
+展示设计摘要给用户确认。
 
 ### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
 
-gate_check post_design 通过后，在 plan_writer 前执行设计交叉审查。
+gate_check post_design 通过后，在实施计划编写前执行设计交叉审查。
 读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § cross_reviewer(design_review) 模板，调度 `cross_reviewer`。
 - 产出：`output/<op_name>/cross_review_design.json`
 - **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
   - **PASS** → 进入 Step 2.2
-  - **ISSUES_FOUND（含 error 或 warning）** → 调度 designer 修复 → 重新 gate_check + cross_reviewer（最多 3 轮）
+  - **ISSUES_FOUND（含 error 或 warning）** → 主 agent 修复设计 → 重新 gate_check + cross_reviewer（最多 3 轮）
 
 ### Step 2.2：骨架生成 — MasterAgent（脚本）
 
@@ -155,13 +143,12 @@ python scripts/fusion_ops/generate/unit_tests.py --spec output/{op_name}/spec.js
 
 产出：golden 自测脚本、TTK 冒烟 CSV、InferShape UT、Tiling UT。
 
-### Step 2.5：实施计划编写 — plan_writer (Opus)
+### Step 2.5：实施计划 — MasterAgent 直接执行
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 2.5 模板，调度 `plan_writer`。
-- 产出：`output/<op_name>/implementation_plan.md` + `output/<op_name>/plan_progress.json`
-- **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}`
-  - 通过 → 展示计划摘要给用户确认，进入 Step 3.1a
-  - 失败 → 根据输出的 SUGGESTED ACTION 修复后重新检查
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
+门禁检查：python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}
+展示计划摘要给用户确认。
 
 **计划审查（摘要模式）**（门禁通过后执行）：
 1. 读取 implementation_plan.md 的 Phase 1 部分（约前 50 行）+ Task 数量统计
@@ -207,7 +194,7 @@ for each Task in Phase 1:
        ★ **快速升级规则**（覆盖上述 10 轮机制）：
          - **API 不存在**：stderr 含 "undefined reference" 且 Grep api_whitelist.md 确认该 API 在当前平台不存在
            → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist)
-           → 回退 designer 修改设计中的 API 选择
+           → 主 agent 回退修改设计中的 API 选择
          - **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮 diff 摘要实质相同
            → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix)
            → MasterAgent 决策：合并 Task / 回退设计 / 标记跳过
@@ -265,32 +252,16 @@ Phase 2 全部 Task 完成后：
   - 通过 → 进入 Step 3.2
   - 失败 → 根据输出的 SUGGESTED ACTION 修复后重新检查（上限 10 次）
 
-### Step 3.1c：代码交叉审查 — cross_reviewer (Sonnet)
+### Step 3.1c + 3.2：代码审查 — 并行 dispatch
 
-Phase 2 代码编译通过后，在 spec_reviewer 前执行代码交叉审查。
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § cross_reviewer(code_review) 模板，调度 `cross_reviewer`。
-- 产出：`output/<op_name>/cross_review_code.json`
-- **检查点**：MasterAgent 读取 cross_review_code.json，按 verdict 分流：
-  - **PASS** → 进入 Step 3.2
-  - **ISSUES_FOUND（含 error 或 warning）** → 调度 implementer 修复 → 重新 cross_reviewer（最多 3 轮）
+代码编译通过后，并行 dispatch 三个审查子 agent（一条消息）：
+- cross_reviewer（设计一致性审查）
+- spec_reviewer（规格合规审查）
+- validator（静态检查）
 
-### Step 3.2：Spec 合规 + 设计一致性审查 — spec_reviewer (Sonnet)
-
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 3.5 模板，调度 `spec_reviewer`。
-执行 8 项审查：算法正确性、dtype 覆盖、TilingKey 一致性、文件清单、多做/少做、性能规格、**API 合规性**、**设计架构一致性**。
-- 产出：`output/<op_name>/spec_review.json`
-- **检查点**：MasterAgent 读取 spec_review.json，按 verdict 分流：
-  - **PASS** → 进入 Step 4.1
-  - **DEVIATION（含 critical）** → 按以下流程修复：
-    1. MasterAgent 从 spec_review.json 提取 `deviations` 数组
-    2. 按 severity 降序排列（critical 在前）
-    3. 序列化为 JSON 字符串 `{deviations_json}`
-    4. 读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 3.5-fix 模板，填入 `{deviations_json}` 后调度 `implementer`
-    5. implementer 产出 `spec_fix_report.json` + 修改代码
-    6. 重新调度 `spec_reviewer` 审查（聚焦上次 deviation 的 check_id）
-  - **DEVIATION（仅 warning）** → 展示给用户决定是否修复
-  - **API 合规 critical**（跨平台 API 混用）→ 必须修复，不可跳过
-- **修复上限**：10 次仍存在 → STOP，升级为架构讨论
+全部返回后，主 agent 汇总：
+  优先级：spec_reviewer critical > cross_reviewer error > validator warning
+  有问题 → dispatch implementer 修复 → 重新并行审查（最多 3 轮）
 
 ### Step 4.1：静态检查 — validator (Sonnet)
 
