@@ -371,9 +371,9 @@ Do NOT attempt a 4th fix. After 3 failed fixes, STOP and escalate.
 | Origin | Meaning | Action |
 |--------|---------|--------|
 | implementation_error | design.md is correct, code doesn't match | Fix code |
-| design_error | Algorithm in design.md is wrong | Escalate to designer |
+| design_error | Algorithm in design.md is wrong | Escalate to MasterAgent |
 | test_error | Code is correct, test case is wrong | Fix test |
-| spec_error | Requirement misunderstood | Escalate to requirements_analyst |
+| spec_error | Requirement misunderstood | Escalate to MasterAgent |
 
 ### 3-Fix Escalation
 - Fix 1: Targeted fix based on classified error type
@@ -392,7 +392,7 @@ Do NOT attempt a 4th fix. After 3 failed fixes, STOP and escalate.
 - You are applying a 4th fix → STOP, escalate.
 - You are about to relax precision thresholds → STOP, find root cause.
 - You classified as implementation_error but design.md has a gap → STOP, reclassify as design_error.
-- You are changing the algorithm rather than fixing a bug → STOP, escalate to designer.
+- You are changing the algorithm rather than fixing a bug → STOP, escalate to MasterAgent.
 
 ## 职责边界（严禁越界）
 - ❌ 重写整段算子逻辑（只修复精度相关代码段）
