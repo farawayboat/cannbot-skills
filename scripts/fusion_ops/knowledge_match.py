@@ -287,9 +287,9 @@ def main():
         all_sections.extend(parse_sections(md_file))
 
     # Also scan operator cards directory
-    ops_cards_dir = args.platform_dir.parent / "ops_cards"
-    if ops_cards_dir.is_dir():
-        for md_file in sorted(ops_cards_dir.rglob("*.md")):
+    operator_cards_dir = args.platform_dir.parent / "operator_cards"
+    if operator_cards_dir.is_dir():
+        for md_file in sorted(operator_cards_dir.rglob("*.md")):
             all_sections.extend(parse_sections(md_file))
 
     # 3. Match
