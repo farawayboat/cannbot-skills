@@ -2,8 +2,12 @@
 # Ascend C Operator Development Environment Installer for Windows
 param(
     [Parameter(Position=0)]
-    [ValidateSet("project", "user")]
+    [ValidateSet("project", "global")]
     [string]$Level = "project",
+    
+    [Parameter(Position=1)]
+    [ValidateSet("opencode", "claude")]
+    [string]$Tool = "opencode",
     
     [switch]$Help
 )
@@ -14,22 +18,26 @@ function Show-Help {
     Write-Host @"
 Ascend C Operator Development Environment Installer
 
-Usage: init.ps1 [level]
+Usage: init.ps1 [level] [tool]
 
 Arguments:
-  level   - Installation level: "project" (default) or "user"
+  level   - Installation level: "project" (default) or "global"
+  tool    - Target tool: "opencode" (default) or "claude"
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.ps1              # Project-level installation
-  init.ps1 project      # Project-level installation
-  init.ps1 user         # User-level installation
+  init.ps1                      # Project-level, OpenCode
+  init.ps1 project opencode     # Project-level, OpenCode
+  init.ps1 global claude        # Global-level, Claude Code
+  init.ps1 project claude       # Project-level, Claude Code
 
-Installation paths:
-  Project: .opencode\skills\
-  User:    $env:USERPROFILE\.config\opencode\skills\
+Installation paths (project paths are relative to current working directory):
+  OpenCode project: .opencode\skills\
+  OpenCode global:  $env:USERPROFILE\.config\opencode\skills\
+  Claude project:   .claude\skills\
+  Claude global:    $env:USERPROFILE\.claude\skills\
 "@
 }
 
@@ -39,21 +47,47 @@ if ($Help) {
 }
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$ProjectRoot = $ScriptDir
+$CallerDir = Get-Location
 $AscendAgentRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 
-if ($Level -eq "user") {
-    $SkillsRootDir = Join-Path $env:USERPROFILE ".config\opencode\skills"
-    $OpencodeConfigDir = Join-Path $env:USERPROFILE ".config\opencode"
+if ($Level -eq "global") {
+    if ($Tool -eq "opencode") {
+        $SkillsRootDir = Join-Path $env:USERPROFILE ".config\opencode\skills"
+        $OpencodeConfigDir = Join-Path $env:USERPROFILE ".config\opencode"
+    } else {
+        $SkillsRootDir = Join-Path $env:USERPROFILE ".claude\skills"
+        $OpencodeConfigDir = Join-Path $env:USERPROFILE ".claude"
+    }
 } else {
-    $SkillsRootDir = Join-Path $ProjectRoot ".opencode\skills"
-    $OpencodeConfigDir = Join-Path $ProjectRoot ".opencode"
+    if ($Tool -eq "opencode") {
+        $SkillsRootDir = Join-Path $CallerDir ".opencode\skills"
+        $OpencodeConfigDir = Join-Path $CallerDir ".opencode"
+    } else {
+        $SkillsRootDir = Join-Path $CallerDir ".claude\skills"
+        $OpencodeConfigDir = Join-Path $CallerDir ".claude"
+    }
 }
 
 Write-Host "Installing Ascend C Operator Development Environment..."
 Write-Host "  Level: $Level"
+Write-Host "  Tool: $Tool"
 Write-Host "  Skills: $SkillsRootDir"
 Write-Host "  Config: $OpencodeConfigDir"
+Write-Host ""
+
+Write-Host "Removing conflicting skill: ascendc-custom-op-template..."
+$conflictingPaths = @(
+    (Join-Path $CallerDir ".opencode\skills\ascendc-custom-op-template"),
+    (Join-Path $CallerDir ".claude\skills\ascendc-custom-op-template"),
+    (Join-Path $env:USERPROFILE ".config\opencode\skills\ascendc-custom-op-template"),
+    (Join-Path $env:USERPROFILE ".claude\skills\ascendc-custom-op-template")
+)
+foreach ($conflictingSkill in $conflictingPaths) {
+    if (Test-Path $conflictingSkill) {
+        Remove-Item -Path $conflictingSkill -Recurse -Force
+        Write-Host "  Removed: $conflictingSkill"
+    }
+}
 Write-Host ""
 
 $SourceSkillsDir = Join-Path $AscendAgentRoot "skills"
@@ -62,6 +96,10 @@ Write-Host "Installing skills from $SourceSkillsDir..."
 if (Test-Path $SourceSkillsDir) {
     Get-ChildItem -Path $SourceSkillsDir -Directory | ForEach-Object {
         $skillName = $_.Name
+        if ($skillName -eq "ascendc-custom-op-template") {
+            Write-Host "  Skipping $skillName (excluded)"
+            return
+        }
         $targetDir = Join-Path $SkillsRootDir $skillName
         
         if (Test-Path $targetDir) {
@@ -80,10 +118,17 @@ if (Test-Path $SourceSkillsDir) {
 }
 
 Write-Host ""
-Write-Host "Installing AGENTS.md..."
 New-Item -ItemType Directory -Path $OpencodeConfigDir -Force | Out-Null
-Copy-Item -Path (Join-Path $ProjectRoot "AGENTS.md") -Destination (Join-Path $OpencodeConfigDir "AGENTS.md") -Force
-Write-Host "  Copied: AGENTS.md -> $OpencodeConfigDir\AGENTS.md"
+
+if ($Tool -eq "opencode") {
+    Write-Host "Installing AGENTS.md..."
+    Copy-Item -Path (Join-Path $ScriptDir "AGENTS.md") -Destination (Join-Path $OpencodeConfigDir "AGENTS.md") -Force
+    Write-Host "  Copied: AGENTS.md -> $OpencodeConfigDir\AGENTS.md"
+} else {
+    Write-Host "Installing CLAUDE.md..."
+    Copy-Item -Path (Join-Path $ScriptDir "AGENTS.md") -Destination (Join-Path $OpencodeConfigDir "CLAUDE.md") -Force
+    Write-Host "  Copied: AGENTS.md -> $OpencodeConfigDir\CLAUDE.md"
+}
 
 Write-Host ""
 Write-Host "Cloning asc-devkit..."
