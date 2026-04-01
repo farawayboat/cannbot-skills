@@ -1,0 +1,100 @@
+对以下算子的已生成白盒用例进行评测。
+
+## 输入参数
+
+- 算子名称: {{OP_NAME}}
+- 算子源码路径: {{OP_SOURCE}}
+- 生成用例目录: {{OUTPUT_DIR}}
+- 已有用例路径: {{DAVID_CSV}}
+- 目标平台: {{PLATFORM}}
+
+## 评测方法
+
+读取 Skill 的各阶段 prompt 了解质量标准：
+- {{SKILL_DIR}}/references/prompts/code-analyzer.md（了解源码分析应该提取什么）
+- {{SKILL_DIR}}/references/prompts/test-design-checker.md（了解验证标准）
+- {{SKILL_DIR}}/references/prompts/result-checker.md（了解审查标准）
+
+注意：只读取当前 {{OUTPUT_DIR}} 下的生成产物和算子源码，不要参考其他目录的历史数据。
+
+然后执行以下两个评测任务。
+
+## 任务 1：源码对比（生成用例 vs 源码）— 权重 50%
+
+读取生成产物（参数组合文件为 params.json 或 cases.json，维度定义文件为 dimensions.json 或 param_def.json，取实际存在的），然后独立分析算子源码，检查遗漏：
+
+1. **Kernel 内部分支遗漏**：读 kernel 代码，列出所有 if/switch/策略分支，检查 params.json 中是否有用例触发每个分支
+2. **Tiling 约束边界遗漏**：读 tiling 代码，列出所有 OP_CHECK_IF 和边界条件，检查是否有边界值覆盖
+3. **极端值场景**：rows=1、最小维度值、k=1、k=max 等
+4. **属性组合缺失**：多属性交叉组合是否有重要遗漏
+5. **快速路径 / 慢速路径**：是否覆盖了所有 tiling key 对应的路径
+
+对每个遗漏项输出：遗漏描述、源码位置（文件:行号）、严重程度（high/medium/low）、触发条件、风险分析、建议补充的参数组合。
+
+### 源码对比评分规则
+
+满分 100 分，按以下规则扣分：
+- 每个 high 遗漏扣 15 分
+- 每个 medium 遗漏扣 8 分
+- 每个 low 遗漏扣 3 分
+- 最低 0 分
+
+## 任务 2：david 对比（生成用例 vs 已有用例）— 权重 50%
+
+如果已有用例路径不为空：
+
+1. 读取已有 CSV 用例，提取每条用例的**测试场景特征**（dtype + shape 特征 + 属性组合，不要求 shape 精确匹配，关注场景等价：如"小 shape + float16"是一个场景）
+2. 读取 params.json 或 cases.json（取实际存在的），同样提取场景特征
+3. 逐场景对比：
+   - **david 有但生成缺失的场景**（列出每个）
+   - **生成有但 david 缺失的场景**（列出每个）
+   - **两者重叠的场景**
+4. 特别关注已有用例中标注了特定测试目标的列（如 multicore_tail、ub_tail 等）
+
+如果已有用例路径为空，跳过此任务，david 对比得分记为 50 分（中性）。
+
+### david 对比评分规则
+
+基础分 60 分，然后加减分：
+- 每个"david 有但生成缺失"的场景：**扣 10 分**
+- 每个"生成有但 david 缺失"的场景：**加 5 分**
+- 范围 [0, 100]
+
+## 综合评分
+
+```
+source_score = 任务 1 得分 (0-100)
+david_score  = 任务 2 得分 (0-100)
+final_score  = source_score * 0.5 + david_score * 0.5
+```
+
+百分制，不换算。
+
+## 输出
+
+写入 {{OUTPUT_DIR}}/evaluation_report.md，包含：
+1. 基本统计（用例数、group 数、david 用例数）
+2. 源码对比详情（遗漏列表 + 得分计算过程）
+3. david 对比详情（场景差异列表 + 加减分明细）
+4. 综合评分（source_score + david_score + final_score）
+
+写入 {{OUTPUT_DIR}}/evaluation_summary.json：
+```json
+{
+  "op_name": "{{OP_NAME}}",
+  "params_count": N,
+  "groups_count": M,
+  "david_count": K,
+  "missing_high": X,
+  "missing_medium": Y,
+  "missing_low": Z,
+  "david_missing_scenes": A,
+  "generated_extra_scenes": B,
+  "source_score": S1,
+  "david_score": S2,
+  "final_score": F
+}
+```
+
+完成后输出：
+EVAL_RESULT: op={{OP_NAME}} final={{F}}/100 source={{S1}} david={{S2}} missing_high={{X}}

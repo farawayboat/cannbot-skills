@@ -21,10 +21,10 @@ Examples:
   init.sh project claude       # Project-level, Claude Code
 
 Installation paths:
-  OpenCode project: .opencode/skills/
-  OpenCode global:  ~/.config/opencode/skills/
-  Claude project:   .claude/skills/
-  Claude global:    ~/.claude/skills/
+  OpenCode project: .opencode/skills/ and .opencode/agents/
+  OpenCode global:  ~/.config/opencode/skills/ and ~/.config/opencode/agents/
+  Claude project:   .claude/skills/ and .claude/agents/
+  Claude global:    ~/.claude/skills/ and ~/.claude/agents/
 EOF
 }
 
@@ -53,17 +53,21 @@ fi
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         SKILLS_ROOT_DIR="$HOME/.config/opencode/skills"
+        AGENTS_ROOT_DIR="$HOME/.config/opencode/agents"
         OPENCODE_CONFIG_DIR="$HOME/.config/opencode"
     else
         SKILLS_ROOT_DIR="$HOME/.claude/skills"
+        AGENTS_ROOT_DIR="$HOME/.claude/agents"
         OPENCODE_CONFIG_DIR="$HOME/.claude"
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
         SKILLS_ROOT_DIR="$PROJECT_ROOT/.opencode/skills"
+        AGENTS_ROOT_DIR="$PROJECT_ROOT/.opencode/agents"
         OPENCODE_CONFIG_DIR="$PROJECT_ROOT/.opencode"
     else
         SKILLS_ROOT_DIR="$PROJECT_ROOT/.claude/skills"
+        AGENTS_ROOT_DIR="$PROJECT_ROOT/.claude/agents"
         OPENCODE_CONFIG_DIR="$PROJECT_ROOT/.claude"
     fi
 fi
@@ -72,6 +76,7 @@ echo "Installing Ascend C Operator Development Environment..."
 echo "  Level: $LEVEL"
 echo "  Tool: $TOOL"
 echo "  Skills: $SKILLS_ROOT_DIR"
+echo "  Agents: $AGENTS_ROOT_DIR"
 echo "  Config: $OPENCODE_CONFIG_DIR"
 echo ""
 
@@ -114,6 +119,45 @@ else
 fi
 
 echo ""
+SOURCE_AGENTS_DIR="$ASCEND_AGENT_ROOT/agents"
+echo "Installing agents from $SOURCE_AGENTS_DIR..."
+
+if [ -d "$SOURCE_AGENTS_DIR" ]; then
+    mkdir -p "$AGENTS_ROOT_DIR"
+    
+    # 清理目标目录中已存在的 ascendc-ops-* agents
+    for existing_ops_agent in "$AGENTS_ROOT_DIR"/ascendc-ops-*; do
+        if [ -d "$existing_ops_agent" ]; then
+            rm -rf "$existing_ops_agent"
+            echo "  Removed existing ops agent: $(basename "$existing_ops_agent")"
+        fi
+    done
+    
+    for agent_dir in "$SOURCE_AGENTS_DIR"/*; do
+        if [ -d "$agent_dir" ]; then
+            agent_name=$(basename "$agent_dir")
+            if [[ "$agent_name" == ascendc-ops-* ]]; then
+                echo "  Skipping $agent_name (excluded)"
+                continue
+            fi
+            target_dir="$AGENTS_ROOT_DIR/$agent_name"
+            
+            if [ -e "$target_dir" ]; then
+                rm -rf "$target_dir"
+                echo "  Removed existing: $agent_name"
+            fi
+            mkdir -p "$AGENTS_ROOT_DIR"
+            ln -s "$(realpath "$agent_dir")" "$target_dir"
+            echo "  Linked: $agent_name"
+        fi
+    done
+    echo ""
+    echo "Agents installation complete!"
+else
+    echo "  Warning: $SOURCE_AGENTS_DIR not found, skipping agents installation"
+fi
+
+echo ""
 mkdir -p "$OPENCODE_CONFIG_DIR"
 
 if [ "$TOOL" = "opencode" ]; then
@@ -133,12 +177,17 @@ ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
 if [ -d "$ASC_DEVKIT_DIR" ]; then
     echo "  asc-devkit already exists, pulling latest changes..."
     cd "$ASC_DEVKIT_DIR"
+    git checkout .
     git pull
     cd "$SCRIPT_DIR"
 else
     git clone https://gitcode.com/cann/asc-devkit.git "$ASC_DEVKIT_DIR"
     echo "  Cloned asc-devkit to $ASC_DEVKIT_DIR"
 fi
+
+echo ""
+echo "Cleaning asc-devkit markdown files..."
+python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet
 
 echo ""
 echo "Installation complete!"

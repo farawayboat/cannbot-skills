@@ -1,0 +1,212 @@
+metadata:
+  operator: "aclnnAddRmsNorm"
+  version: "1.0"
+  description: "AddRmsNorm算子约束关系定义"
+
+factors:
+  # 输入 Tensor - x1
+  x1.dtype: {type: dtype, param: x1, io_type: input}
+  x1.shape: {type: shape, param: x1, io_type: input}
+  x1.format: {type: format, param: x1, io_type: input}
+  x1.exist: {type: exist, param: x1, io_type: input}
+  x1.dimensions: {type: dimensions, param: x1, io_type: input}
+
+  # 输入 Tensor - x2
+  x2.dtype: {type: dtype, param: x2, io_type: input}
+  x2.shape: {type: shape, param: x2, io_type: input}
+  x2.format: {type: format, param: x2, io_type: input}
+  x2.exist: {type: exist, param: x2, io_type: input}
+  x2.dimensions: {type: dimensions, param: x2, io_type: input}
+
+  # 输入 Tensor - gamma
+  gamma.dtype: {type: dtype, param: gamma, io_type: input}
+  gamma.shape: {type: shape, param: gamma, io_type: input}
+  gamma.format: {type: format, param: gamma, io_type: input}
+  gamma.exist: {type: exist, param: gamma, io_type: input}
+  gamma.dimensions: {type: dimensions, param: gamma, io_type: input}
+
+  # 属性 - epsilon
+  epsilon.dtype: {type: dtype, param: epsilon, io_type: input}
+  epsilon.exist: {type: exist, param: epsilon, io_type: input}
+
+  # 输出 Tensor - y
+  y.dtype: {type: dtype, param: y, io_type: output}
+  y.shape: {type: shape, param: y, io_type: output}
+  y.format: {type: format, param: y, io_type: output}
+  y.exist: {type: exist, param: y, io_type: output}
+  y.dimensions: {type: dimensions, param: y, io_type: output}
+
+  # 输出 Tensor - x
+  x.dtype: {type: dtype, param: x, io_type: output}
+  x.shape: {type: shape, param: x, io_type: output}
+  x.format: {type: format, param: x, io_type: output}
+  x.exist: {type: exist, param: x, io_type: output}
+  x.dimensions: {type: dimensions, param: x, io_type: output}
+
+constraints:
+
+  # ========================================
+  # 隐式约束（自动生成）
+  # ========================================
+
+  - id: "IMPLICIT-SHAPE-x1"
+    type: calculate
+    sources: [x1.dimensions]
+    target: "x1.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成x1.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-x1"
+    type: calculate
+    sources: [x1.dtype]
+    target: "x1.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择x1.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-x2"
+    type: calculate
+    sources: [x2.dimensions]
+    target: "x2.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成x2.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-x2"
+    type: calculate
+    sources: [x2.dtype]
+    target: "x2.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择x2.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-gamma"
+    type: calculate
+    sources: [gamma.dimensions]
+    target: "gamma.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成gamma.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-gamma"
+    type: calculate
+    sources: [gamma.dtype]
+    target: "gamma.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择gamma.value_range"
+    implicit: True
+  - id: "IMPLICIT-RANGE-epsilon"
+    type: calculate
+    sources: [epsilon.dtype]
+    target: "epsilon.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择epsilon.value_range"
+    implicit: True
+  - id: "IMPLICIT-VALUE-epsilon"
+    type: calculate
+    sources: [epsilon.value_range]
+    target: "epsilon.value"
+    expression: "derive_value_from_range(sources[0])"
+    description: "根据value_range生成epsilon.value"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-y"
+    type: calculate
+    sources: [y.dimensions]
+    target: "y.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成y.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-x"
+    type: calculate
+    sources: [x.dimensions]
+    target: "x.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成x.shape"
+    implicit: True
+
+  # ========== 类型约束 ==========
+  # x2.dtype 必须等于 x1.dtype
+  - id: "C-TYPE-001"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "x2.dtype"
+    expression: "sources[0]"
+    description: "x2的dtype等于x1的dtype"
+
+  # gamma.dtype 必须等于 x1.dtype
+  - id: "C-TYPE-002"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "gamma.dtype"
+    expression: "sources[0]"
+    description: "gamma的dtype等于x1的dtype"
+
+  # y.dtype 等于 x1.dtype
+  - id: "C-TYPE-003"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "y.dtype"
+    expression: "sources[0]"
+    description: "输出y的dtype等于x1的dtype"
+
+  # x.dtype 等于 x1.dtype
+  - id: "C-TYPE-004"
+    type: calculate
+    sources: ["x1.dtype"]
+    target: "x.dtype"
+    expression: "sources[0]"
+    description: "输出x的dtype等于x1的dtype"
+
+  # ========== 形状约束 ==========
+  # x2.shape 必须等于 x1.shape（不支持广播）
+  - id: "C-SHAPE-001"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "x2.shape"
+    expression: "sources[0]"
+    description: "x2的shape等于x1的shape"
+
+  # y.shape 等于 x1.shape
+  - id: "C-SHAPE-002"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "y.shape"
+    expression: "sources[0]"
+    description: "输出y的shape等于x1的shape"
+
+  # x.shape 等于 x1.shape
+  - id: "C-SHAPE-003"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "x.shape"
+    expression: "sources[0]"
+    description: "输出x(残差和)的shape等于x1的shape"
+
+  # gamma.shape = [x1.shape[-1]] (hidden_size)
+  - id: "C-SHAPE-004"
+    type: calculate
+    sources: ["x1.shape"]
+    target: "gamma.shape"
+    expression: "[sources[0][-1]]"
+    description: "gamma的shape为x1最后一维[hidden_size]"
+
+  # ========== 维度约束 ==========
+  # x2.dimensions 等于 x1.dimensions
+  - id: "C-DIM-001"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "x2.dimensions"
+    expression: "sources[0]"
+    description: "x2的维度数等于x1的维度数"
+
+  # y.dimensions 等于 x1.dimensions
+  - id: "C-DIM-002"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "y.dimensions"
+    expression: "sources[0]"
+    description: "输出y的维度数等于x1的维度数"
+
+  # x.dimensions 等于 x1.dimensions
+  - id: "C-DIM-003"
+    type: calculate
+    sources: ["x1.dimensions"]
+    target: "x.dimensions"
+    expression: "sources[0]"
+    description: "输出x的维度数等于x1的维度数"

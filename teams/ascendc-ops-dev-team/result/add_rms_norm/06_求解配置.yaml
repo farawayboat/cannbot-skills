@@ -1,0 +1,138 @@
+# 求解配置
+# 基于约束定义自动生成
+# 
+# 依赖关系分析：
+# - IMPLICIT-SHAPE-x1: x1.shape <- x1.dimensions
+# - IMPLICIT-RANGE-x1: x1.value_range <- x1.dtype
+# - IMPLICIT-SHAPE-x2: x2.shape <- x2.dimensions
+# - IMPLICIT-RANGE-x2: x2.value_range <- x2.dtype
+# - IMPLICIT-SHAPE-gamma: gamma.shape <- gamma.dimensions
+# - IMPLICIT-RANGE-gamma: gamma.value_range <- gamma.dtype
+# - IMPLICIT-RANGE-epsilon: epsilon.value_range <- epsilon.dtype
+# - IMPLICIT-VALUE-epsilon: epsilon.value <- epsilon.value_range
+# - IMPLICIT-SHAPE-y: y.shape <- y.dimensions
+# - IMPLICIT-SHAPE-x: x.shape <- x.dimensions
+# - C-TYPE-001: x2.dtype <- x1.dtype
+# - C-TYPE-002: gamma.dtype <- x1.dtype
+# - C-TYPE-003: y.dtype <- x1.dtype
+# - C-TYPE-004: x.dtype <- x1.dtype
+# - C-SHAPE-001: x2.shape <- x1.shape
+# - C-SHAPE-002: y.shape <- x1.shape
+# - C-SHAPE-003: x.shape <- x1.shape
+# - C-SHAPE-004: gamma.shape <- x1.shape
+# - C-DIM-001: x2.dimensions <- x1.dimensions
+# - C-DIM-002: y.dimensions <- x1.dimensions
+# - C-DIM-003: x.dimensions <- x1.dimensions
+
+solver:
+  strategy: topological
+  
+  # ========== 锚点因子 ==========
+  # 定义：入度为0的因子，无依赖，可独立随机采样
+  anchors:
+    # 类型锚点
+    - epsilon.dtype
+    - x1.dtype
+    # 固定值因子（无依赖）
+    - epsilon.exist
+    - gamma.dimensions
+    - gamma.exist
+    - gamma.format
+    - x.exist
+    - x.format
+    - x1.dimensions
+    - x1.exist
+    - x1.format
+    - x2.exist
+    - x2.format
+    - y.exist
+    - y.format
+  
+  # ========== 推导顺序 ==========
+  derivation_order:
+    # Level 0: 锚点因子（无依赖，可独立采样）
+    level_0:
+      - epsilon.dtype
+      - epsilon.exist
+      - gamma.dimensions
+      - gamma.exist
+      - gamma.format
+      - x.exist
+      - x.format
+      - x1.dimensions
+      - x1.dtype
+      - x1.exist
+      - x1.format
+      - x2.exist
+      - x2.format
+      - y.exist
+      - y.format
+    # Level 1: 从前面层级推导
+    #   - epsilon.value_range <- [epsilon.dtype]
+    #   - gamma.dtype <- [x1.dtype]
+    #   - x.dimensions <- [x1.dimensions]
+    #   - x.dtype <- [x1.dtype]
+    #   - x1.shape <- [x1.dimensions]
+    #   ... (+5 more)
+    level_1:
+      - epsilon.value_range
+      - gamma.dtype
+      - x.dimensions
+      - x.dtype
+      - x1.shape
+      - x1.value_range
+      - x2.dimensions
+      - x2.dtype
+      - y.dimensions
+      - y.dtype
+    # Level 2: 从前面层级推导
+    #   - epsilon.value <- [epsilon.value_range]
+    #   - gamma.shape <- [gamma.dimensions, x1.shape]
+    #   - gamma.value_range <- [gamma.dtype]
+    #   - x.shape <- [x.dimensions, x1.shape]
+    #   - x2.shape <- [x1.shape, x2.dimensions]
+    #   ... (+2 more)
+    level_2:
+      - epsilon.value
+      - gamma.shape
+      - gamma.value_range
+      - x.shape
+      - x2.shape
+      - x2.value_range
+      - y.shape
+
+# ========== 依赖图说明 ==========
+# 
+# 类型依赖图：
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x1.value_range <- x1.dtype  (IMPLICIT-RANGE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   x2.value_range <- x2.dtype  (IMPLICIT-RANGE-x2)
+#   gamma.shape <- gamma.dimensions  (IMPLICIT-SHAPE-gamma)
+#   gamma.value_range <- gamma.dtype  (IMPLICIT-RANGE-gamma)
+#   epsilon.value_range <- epsilon.dtype  (IMPLICIT-RANGE-epsilon)
+#   epsilon.value <- epsilon.value_range  (IMPLICIT-VALUE-epsilon)
+#   y.shape <- y.dimensions  (IMPLICIT-SHAPE-y)
+#   x.shape <- x.dimensions  (IMPLICIT-SHAPE-x)
+#   x2.dtype <- x1.dtype  (C-TYPE-001)
+#   gamma.dtype <- x1.dtype  (C-TYPE-002)
+#   y.dtype <- x1.dtype  (C-TYPE-003)
+#   x.dtype <- x1.dtype  (C-TYPE-004)
+#   x2.shape <- x1.shape  (C-SHAPE-001)
+#   y.shape <- x1.shape  (C-SHAPE-002)
+#   x.shape <- x1.shape  (C-SHAPE-003)
+#   gamma.shape <- x1.shape  (C-SHAPE-004)
+#   x2.dimensions <- x1.dimensions  (C-DIM-001)
+#   y.dimensions <- x1.dimensions  (C-DIM-002)
+#   x.dimensions <- x1.dimensions  (C-DIM-003)
+# 
+# 形状依赖图：
+#   x1.shape <- x1.dimensions  (IMPLICIT-SHAPE-x1)
+#   x2.shape <- x2.dimensions  (IMPLICIT-SHAPE-x2)
+#   gamma.shape <- gamma.dimensions  (IMPLICIT-SHAPE-gamma)
+#   y.shape <- y.dimensions  (IMPLICIT-SHAPE-y)
+#   x.shape <- x.dimensions  (IMPLICIT-SHAPE-x)
+#   x2.shape <- x1.shape  (C-SHAPE-001)
+#   y.shape <- x1.shape  (C-SHAPE-002)
+#   x.shape <- x1.shape  (C-SHAPE-003)
+#   gamma.shape <- x1.shape  (C-SHAPE-004)

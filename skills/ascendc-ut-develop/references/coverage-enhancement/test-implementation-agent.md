@@ -32,7 +32,7 @@
 
 根据 AscendC UT 规范设计测试用例。
 
-**测试文件位置**：`{repo}/{category}/{operator_name}/tests/ut/op_host/{test_file}.cpp`
+**测试文件位置**：`{repo}/{category}/{op}/tests/ut/op_host/{test_file}.cpp`
 
 **测试用例模板**：
 

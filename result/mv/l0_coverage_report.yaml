@@ -1,0 +1,219 @@
+summary:
+  level: L0
+  strategy: single_factor_coverage
+  total_factors: 17
+  total_factor_values: 62
+  covered_factor_values: 62
+  uncovered_factor_values: 0
+  coverage_rate: 100.00%
+  minimal_case_count: 62
+details:
+  vec.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  vec.value_range:
+    target_values:
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.4028235e+38, -3.4028235e+38]'
+    - '[-65504.0, -65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    covered_values:
+    - '[''nan'', ''nan'']'
+    - '[-0.001, 0]'
+    - '[-0.0078125, 0.0078125]'
+    - '[-0.01, -0.001]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-1.1754943508e-38, -1.1754943508e-38]'
+    - '[-1000, -10]'
+    - '[-2, -1]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-3.3895313892515355e+38, -3.3895313892515355e+38]'
+    - '[-3.4028235e+38, -3.4028235e+38]'
+    - '[-65504.0, -65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.001, 0.01]'
+    - '[1, 2]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    - '[3.3895313892515355e+38, 3.3895313892515355e+38]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  cubeMathType.dtype:
+    target_values:
+    - int8
+    covered_values:
+    - int8
+    uncovered_values: []
+    coverage_rate: 100.00%
+  self.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    - float32
+    covered_values:
+    - bfloat16
+    - float16
+    - float32
+    uncovered_values: []
+    coverage_rate: 100.00%
+  self.dimensions:
+    target_values:
+    - '2'
+    covered_values:
+    - '2'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  vec.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    - float32
+    covered_values:
+    - bfloat16
+    - float16
+    - float32
+    uncovered_values: []
+    coverage_rate: 100.00%
+  self.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  cubeMathType.value:
+    target_values:
+    - '0'
+    - '1'
+    - '2'
+    - '3'
+    covered_values:
+    - '0'
+    - '1'
+    - '2'
+    - '3'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  out.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  self.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%
+  out.dimensions:
+    target_values:
+    - '1'
+    covered_values:
+    - '1'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  out.dtype:
+    target_values:
+    - bfloat16
+    - float16
+    - float32
+    covered_values:
+    - bfloat16
+    - float16
+    - float32
+    uncovered_values: []
+    coverage_rate: 100.00%
+  self.value_range:
+    target_values:
+    - '[''-inf'', ''-inf'']'
+    - '[-0.001, 0]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.01, 1]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    covered_values:
+    - '[''-inf'', ''-inf'']'
+    - '[-0.001, 0]'
+    - '[-0.01, 0.01]'
+    - '[-1, -0.01]'
+    - '[-1, 1]'
+    - '[-100, 100]'
+    - '[-1000, -10]'
+    - '[-3.0517578125e-05, 3.0517578125e-05]'
+    - '[-6.103515625e-05, -6.103515625e-05]'
+    - '[-65504.0, -65504.0]'
+    - '[-65504.0, 65504.0]'
+    - '[0, 0.001]'
+    - '[0, 0]'
+    - '[0.01, 1]'
+    - '[1.1754943508e-38, 1.1754943508e-38]'
+    - '[10, 1000]'
+    - '[2, 10]'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  out.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  vec.dimensions:
+    target_values:
+    - '1'
+    covered_values:
+    - '1'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  cubeMathType.exist:
+    target_values:
+    - 'True'
+    covered_values:
+    - 'True'
+    uncovered_values: []
+    coverage_rate: 100.00%
+  vec.format:
+    target_values:
+    - ND
+    covered_values:
+    - ND
+    uncovered_values: []
+    coverage_rate: 100.00%

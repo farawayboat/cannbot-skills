@@ -27,26 +27,10 @@ description: Ascend C 算子 Tiling 设计指南。提供算子分类体系和 T
 |------|-----------|----------------|
 | **输出** | 只返回值 | 值 + 索引/位置 |
 | **API** | ReduceMax/Sum | ReduceMax(calIndex=true) 或 Compare+Select |
-| **Buffer** | 较少（2-3个） | 更多（5-7个，需存储索引） |
+| **Buffer** | 较少（2-3个） | 更多（5-6个，需存储索引） |
 | **设计要素** | 基础 | 相同（多核切分、UB切分、Tiling完全一致） |
 
 **重要**：Index-Tracking 算子的**设计方法论与 Reduction 完全相同**，只是需要额外处理索引。
-
----
-
-## 使用场景
-
-本技能是**知识库型技能**，提供设计参考，不定义开发流程。
-
-**典型使用方式**：
-1. `ascendc-kernel-develop-workflow` 在设计阶段（阶段二）调用本技能
-2. 开发者查阅算子分类和通用设计要素
-3. 根据算子类别查阅对应的详细设计指南（references 文件）
-
-**相关技能**：
-- `ascendc-kernel-develop-workflow` - 完整开发流程和准出条件
-
----
 
 ## 通用设计要素（所有类别必须）
 

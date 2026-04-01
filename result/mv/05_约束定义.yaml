@@ -1,0 +1,109 @@
+metadata:
+  operator: "aclnnMv"
+  version: "1.0"
+  description: "Mv算子约束关系定义 - 矩阵向量乘法 out = self * vec"
+
+factors:
+  # 输入Tensor: self (二维矩阵 [n, m])
+  self.dtype: {type: dtype, param: self, io_type: input}
+  self.shape: {type: shape, param: self, io_type: input}
+  self.format: {type: format, param: self, io_type: input}
+  self.exist: {type: exist, param: self, io_type: input}
+  self.dimensions: {type: dimensions, param: self, io_type: input}
+
+  # 输入Tensor: vec (一维向量 [m])
+  vec.dtype: {type: dtype, param: vec, io_type: input}
+  vec.shape: {type: shape, param: vec, io_type: input}
+  vec.format: {type: format, param: vec, io_type: input}
+  vec.exist: {type: exist, param: vec, io_type: input}
+  vec.dimensions: {type: dimensions, param: vec, io_type: input}
+
+  # 输入属性: cubeMathType
+  cubeMathType.dtype: {type: dtype, param: cubeMathType, io_type: input}
+  cubeMathType.exist: {type: exist, param: cubeMathType, io_type: input}
+  cubeMathType.value: {type: value, param: cubeMathType, io_type: input}
+
+  # 输出Tensor: out (一维向量 [n])
+  out.dtype: {type: dtype, param: out, io_type: output}
+  out.shape: {type: shape, param: out, io_type: output}
+  out.format: {type: format, param: out, io_type: output}
+  out.exist: {type: exist, param: out, io_type: output}
+  out.dimensions: {type: dimensions, param: out, io_type: output}
+
+constraints:
+
+  # ========================================
+  # 隐式约束（自动生成）
+  # ========================================
+
+  - id: "IMPLICIT-SHAPE-self"
+    type: calculate
+    sources: [self.dimensions]
+    target: "self.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成self.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-self"
+    type: calculate
+    sources: [self.dtype]
+    target: "self.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择self.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-vec"
+    type: calculate
+    sources: [vec.dimensions]
+    target: "vec.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成vec.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-vec"
+    type: calculate
+    sources: [vec.dtype]
+    target: "vec.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择vec.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-out"
+    type: calculate
+    sources: [out.dimensions]
+    target: "out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成out.shape"
+    implicit: True
+
+  # ========== 类型约束 ==========
+
+  # vec.dtype = self.dtype
+  - id: "C-TYPE-001"
+    type: calculate
+    sources: ["self.dtype"]
+    target: "vec.dtype"
+    expression: "sources[0]"
+    description: "vec数据类型必须与self一致"
+
+  # out.dtype = self.dtype
+  - id: "C-TYPE-002"
+    type: calculate
+    sources: ["self.dtype"]
+    target: "out.dtype"
+    expression: "sources[0]"
+    description: "out数据类型必须与self一致"
+
+  # ========== 形状约束 ==========
+
+  # vec.shape = [self.shape[1]]，即vec长度等于矩阵列数m
+  - id: "C-SHAPE-001"
+    type: calculate
+    sources: ["self.shape"]
+    target: "vec.shape"
+    expression: "[sources[0][1]]"
+    description: "vec.shape = [self.shape[1]]，vec长度等于矩阵列数m"
+
+  # out.shape = [self.shape[0]]，即out长度等于矩阵行数n
+  - id: "C-SHAPE-002"
+    type: calculate
+    sources: ["self.shape"]
+    target: "out.shape"
+    expression: "[sources[0][0]]"
+    description: "out.shape = [self.shape[0]]，out长度等于矩阵行数n"

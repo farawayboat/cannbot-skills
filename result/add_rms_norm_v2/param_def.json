@@ -1,0 +1,183 @@
+{
+  "op_name": "add_rms_norm_v2",
+  "platform": "ascend950",
+  "platform_cores": 64,
+  "ub_size_kb": 240,
+  "coverage": "medium",
+  "groups": [
+    {
+      "id": "fullload",
+      "desc": "FullLoad mode (mode=0). Entire row(s) fit in UB. P1-P4 cover 4 ReduceSum sub-branches selected by numCol range.",
+      "params": {
+        "numRow": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "multiples": [2, 4], "source": "coreNum=64, blockFactor=ceilDiv(numRow,64), 分核边界"}
+          ],
+          "min": 1,
+          "max": 4096,
+          "random_count": 3,
+          "axis_role": "core_split"
+        },
+        "numCol": {
+          "thresholds": [
+            {"value": 16, "type": "alignment", "source": "numColAlign对齐到16, SC-03"},
+            {"value": 64, "type": "branch_split", "source": "ReduceSum LessThanVL边界, SC-19"},
+            {"value": 128, "type": "branch_split", "source": "ReduceSum LessThanTwoVL边界, SC-20"},
+            {"value": 8192, "type": "branch_split", "source": "ReduceSum Common<1>/<2>边界, SC-21/22"}
+          ],
+          "min": 1,
+          "max": 16384,
+          "random_count": 5,
+          "axis_role": "ub_tile + instruction_align"
+        },
+        "x1_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "subnormal_pos", "subnormal_neg",
+          "with_inf", "with_neg_inf", "with_nan",
+          "mixed_sign", "uniform_pos", "uniform_neg", "all_same"
+        ],
+        "x2_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "subnormal_pos", "subnormal_neg",
+          "with_inf", "with_neg_inf", "with_nan",
+          "mixed_sign", "uniform_pos", "uniform_neg", "all_same"
+        ],
+        "gamma_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "mixed_sign", "uniform_pos", "all_same"
+        ]
+      },
+      "constraints": [
+        {
+          "type": "mode_guard",
+          "desc": "FullLoad requires rowFactor >= 1 and numColAlign <= binaryAddElemtMaxLen(16384). numCol upper bound effectively 16384.",
+          "formula": "numCol <= 16384"
+        },
+        {
+          "type": "alignment",
+          "desc": "FullLoad numColAlign = ceil(numCol/16)*16, 对齐到16元素(32字节)",
+          "formula": "numColAlign = ceil(numCol / 16) * 16"
+        }
+      ],
+      "low_configs": [
+        {"note": "P3: hidden=768, seq=128", "numRow": 128, "numCol": 768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=768, seq=512", "numRow": 512, "numCol": 768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=768, seq=1024", "numRow": 1024, "numCol": 768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=768, seq=2048", "numRow": 2048, "numCol": 768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1024, seq=128", "numRow": 128, "numCol": 1024, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1024, seq=512", "numRow": 512, "numCol": 1024, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1024, seq=2048", "numRow": 2048, "numCol": 1024, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1280, seq=128", "numRow": 128, "numCol": 1280, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1280, seq=1024", "numRow": 1024, "numCol": 1280, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1600, seq=512", "numRow": 512, "numCol": 1600, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=1600, seq=2048", "numRow": 2048, "numCol": 1600, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=4096, seq=128", "numRow": 128, "numCol": 4096, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=4096, seq=512", "numRow": 512, "numCol": 4096, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=4096, seq=1024", "numRow": 1024, "numCol": 4096, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=4096, seq=2048", "numRow": 2048, "numCol": 4096, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=4096, seq=4096", "numRow": 4096, "numCol": 4096, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=5120, seq=128", "numRow": 128, "numCol": 5120, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=5120, seq=512", "numRow": 512, "numCol": 5120, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=5120, seq=1024", "numRow": 1024, "numCol": 5120, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=5120, seq=2048", "numRow": 2048, "numCol": 5120, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=8192, seq=128", "numRow": 128, "numCol": 8192, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=8192, seq=512", "numRow": 512, "numCol": 8192, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=8192, seq=1024", "numRow": 1024, "numCol": 8192, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=8192, seq=2048", "numRow": 2048, "numCol": 8192, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P3: hidden=8192, seq=4096", "numRow": 4096, "numCol": 8192, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"}
+      ],
+      "desc_rules": [
+        {"formula": "numRow == 1", "desc": "单行(单核)"},
+        {"formula": "numRow > 1 and numRow < 64", "desc": "未开满核"},
+        {"formula": "numRow == 64", "desc": "恰好开满核无尾核"},
+        {"formula": "numRow > 64 and numRow % 64 == 0", "desc": "开满核无尾核(多倍)"},
+        {"formula": "numRow > 64 and numRow % 64 != 0", "desc": "开满核有尾核"},
+        {"formula": "numCol <= 64", "desc": "ReduceSum_LessThanVL"},
+        {"formula": "numCol >= 65 and numCol <= 128", "desc": "ReduceSum_LessThanTwoVL"},
+        {"formula": "numCol >= 129 and numCol <= 8192", "desc": "ReduceSum_Common1"},
+        {"formula": "numCol >= 8193 and numCol <= 16384", "desc": "ReduceSum_Common2"},
+        {"formula": "numCol % 16 == 0", "desc": "numCol已对齐(16)"},
+        {"formula": "numCol % 16 != 0", "desc": "numCol未对齐(16)"}
+      ]
+    },
+    {
+      "id": "splitd",
+      "desc": "SplitD mode (mode=1). Single row does not fit in UB (rowFactor < 1). Two-pass column-split processing.",
+      "params": {
+        "numRow": {
+          "thresholds": [
+            {"value": 64, "type": "branch_split", "multiples": [2, 4], "source": "coreNum=64, blockFactor=ceilDiv(numRow,64), 分核边界"}
+          ],
+          "min": 1,
+          "max": 4096,
+          "random_count": 3,
+          "axis_role": "core_split"
+        },
+        "numCol": {
+          "thresholds": [
+            {"value": 256, "type": "alignment", "source": "numColAlign(SplitD)对齐到256, SC-04"},
+            {"value": 512, "type": "branch_split", "source": "isNddma边界, SC-13"}
+          ],
+          "min": 8193,
+          "max": 65536,
+          "random_count": 3,
+          "axis_role": "ub_tile",
+          "note": "SplitD与FullLoad的边界由UB容量动态决定，非简单numCol阈值。min设为8193确保触发SplitD路径。"
+        },
+        "x1_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "subnormal_pos", "subnormal_neg",
+          "with_inf", "with_neg_inf", "with_nan",
+          "mixed_sign", "uniform_pos", "uniform_neg", "all_same"
+        ],
+        "x2_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "subnormal_pos", "subnormal_neg",
+          "with_inf", "with_neg_inf", "with_nan",
+          "mixed_sign", "uniform_pos", "uniform_neg", "all_same"
+        ],
+        "gamma_data_range": [
+          "normal", "zero", "negative", "tiny_pos", "tiny_neg",
+          "large_pos", "large_neg", "near_overflow",
+          "mixed_sign", "uniform_pos", "all_same"
+        ]
+      },
+      "constraints": [
+        {
+          "type": "mode_guard",
+          "desc": "SplitD requires rowFactor < 1, meaning numCol is large enough that a single row doesn't fit in UB. Boundary is dynamic, depends on UB layout. Typically triggered when numCol > ~12000-16384.",
+          "formula": "rowFactor < 1 (tiling auto-selects)"
+        },
+        {
+          "type": "alignment",
+          "desc": "SplitD numColAlign = ceil(numCol/256)*256, 对齐到256元素(512字节)",
+          "formula": "numColAlign = ceil(numCol / 256) * 256"
+        }
+      ],
+      "low_configs": [
+        {"note": "P5: SplitD boundary region", "numRow": 2048, "numCol": 16384, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P5: very large col", "numRow": 512, "numCol": 32768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P5: large col single row", "numRow": 1, "numCol": 32768, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"},
+        {"note": "P5: large col small batch", "numRow": 4, "numCol": 65536, "x1_data_range": "normal", "x2_data_range": "normal", "gamma_data_range": "normal"}
+      ],
+      "desc_rules": [
+        {"formula": "numRow == 1", "desc": "单行(单核)_SplitD"},
+        {"formula": "numRow > 1 and numRow < 64", "desc": "未开满核_SplitD"},
+        {"formula": "numRow == 64", "desc": "恰好开满核无尾核_SplitD"},
+        {"formula": "numRow > 64 and numRow % 64 == 0", "desc": "开满核无尾核(多倍)_SplitD"},
+        {"formula": "numRow > 64 and numRow % 64 != 0", "desc": "开满核有尾核_SplitD"},
+        {"formula": "numCol % 256 == 0", "desc": "numCol已对齐(256)"},
+        {"formula": "numCol % 256 != 0", "desc": "numCol未对齐(256)"}
+      ]
+    }
+  ],
+  "attribute_diff": [
+    {"attr": "epsilon", "status": "excluded", "reason": "固定为1e-6，不可配置"},
+    {"attr": "dtype", "status": "excluded", "reason": "固定为float16，demo代码不支持其他dtype"}
+  ]
+}

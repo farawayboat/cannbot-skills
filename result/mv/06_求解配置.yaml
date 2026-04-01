@@ -1,0 +1,91 @@
+# 求解配置
+# 基于约束定义自动生成
+# 
+# 依赖关系分析：
+# - IMPLICIT-SHAPE-self: self.shape <- self.dimensions
+# - IMPLICIT-RANGE-self: self.value_range <- self.dtype
+# - IMPLICIT-SHAPE-vec: vec.shape <- vec.dimensions
+# - IMPLICIT-RANGE-vec: vec.value_range <- vec.dtype
+# - IMPLICIT-SHAPE-out: out.shape <- out.dimensions
+# - C-TYPE-001: vec.dtype <- self.dtype
+# - C-TYPE-002: out.dtype <- self.dtype
+# - C-SHAPE-001: vec.shape <- self.shape
+# - C-SHAPE-002: out.shape <- self.shape
+
+solver:
+  strategy: topological
+  
+  # ========== 锚点因子 ==========
+  # 定义：入度为0的因子，无依赖，可独立随机采样
+  anchors:
+    # 类型锚点
+    - cubeMathType.dtype
+    - cubeMathType.value
+    - self.dtype
+    # 固定值因子（无依赖）
+    - cubeMathType.exist
+    - out.dimensions
+    - out.exist
+    - out.format
+    - self.dimensions
+    - self.exist
+    - self.format
+    - vec.dimensions
+    - vec.exist
+    - vec.format
+  
+  # ========== 推导顺序 ==========
+  derivation_order:
+    # Level 0: 锚点因子（无依赖，可独立采样）
+    level_0:
+      - cubeMathType.dtype
+      - cubeMathType.exist
+      - cubeMathType.value
+      - out.dimensions
+      - out.exist
+      - out.format
+      - self.dimensions
+      - self.dtype
+      - self.exist
+      - self.format
+      - vec.dimensions
+      - vec.exist
+      - vec.format
+    # Level 1: 从前面层级推导
+    #   - out.dtype <- [self.dtype]
+    #   - self.shape <- [self.dimensions]
+    #   - self.value_range <- [self.dtype]
+    #   - vec.dtype <- [self.dtype]
+    level_1:
+      - out.dtype
+      - self.shape
+      - self.value_range
+      - vec.dtype
+    # Level 2: 从前面层级推导
+    #   - out.shape <- [out.dimensions, self.shape]
+    #   - vec.shape <- [self.shape, vec.dimensions]
+    #   - vec.value_range <- [vec.dtype]
+    level_2:
+      - out.shape
+      - vec.shape
+      - vec.value_range
+
+# ========== 依赖图说明 ==========
+# 
+# 类型依赖图：
+#   self.shape <- self.dimensions  (IMPLICIT-SHAPE-self)
+#   self.value_range <- self.dtype  (IMPLICIT-RANGE-self)
+#   vec.shape <- vec.dimensions  (IMPLICIT-SHAPE-vec)
+#   vec.value_range <- vec.dtype  (IMPLICIT-RANGE-vec)
+#   out.shape <- out.dimensions  (IMPLICIT-SHAPE-out)
+#   vec.dtype <- self.dtype  (C-TYPE-001)
+#   out.dtype <- self.dtype  (C-TYPE-002)
+#   vec.shape <- self.shape  (C-SHAPE-001)
+#   out.shape <- self.shape  (C-SHAPE-002)
+# 
+# 形状依赖图：
+#   self.shape <- self.dimensions  (IMPLICIT-SHAPE-self)
+#   vec.shape <- vec.dimensions  (IMPLICIT-SHAPE-vec)
+#   out.shape <- out.dimensions  (IMPLICIT-SHAPE-out)
+#   vec.shape <- self.shape  (C-SHAPE-001)
+#   out.shape <- self.shape  (C-SHAPE-002)

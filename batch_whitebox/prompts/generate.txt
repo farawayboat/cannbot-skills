@@ -1,0 +1,43 @@
+为以下算子生成白盒测试用例。
+
+## 输入参数
+
+- 算子源码路径: {{OP_SOURCE}}
+- 目标平台: {{PLATFORM}}
+- 覆盖档位: {{COVERAGE}}
+- 输出目录: {{OUTPUT_DIR}}
+
+## 执行方式
+
+1. 读取 {{SKILL_DIR}}/SKILL.md 了解 skill 定义
+2. 读取 {{SKILL_DIR}}/references/workflow.md 了解完整工作流
+3. 按照 workflow.md 从头到尾执行，所有产物输出到 {{OUTPUT_DIR}}/
+
+## 全自动模式
+
+本次是批跑，所有确认点自动通过，不等待人工确认：
+- 未确认项全部按建议处理
+- 摘要确认直接继续
+- fail 自动修正，最多 3 轮
+- 只从算子源码分析，不要读取或参考输出目录中已有的任何文件
+
+## 枚举脚本路径
+
+枚举参数组合时使用：
+```bash
+cd {{SKILL_DIR}} && python scripts/run.py \
+  --dimensions {{OUTPUT_DIR}}/dimensions.json \
+  --output_dir {{OUTPUT_DIR}}/ \
+  --coverage {{COVERAGE}} --seed 42
+```
+
+## 额外要求
+
+工作流全部完成后，额外生成 TTK 格式 CSV（25 列：testcase_name, dyn_inputs, stc_inputs, dyn_outputs, stc_outputs, stc_input_dtypes, output_dtypes, input_data_ranges, other_runtime_params, other_compilation_params, precision_standard, remark, reason, dyn_input_dtypes, dyn_input_formats, stc_input_formats, output_formats, const_input_indexes, output_inplace_indexes, dyn_input_as_list_distribution, stc_input_as_list_distribution, precision_tolerances），输出到 {{OUTPUT_DIR}}/。
+
+## 完成标记
+
+输出一行总结：
+BATCH_RESULT: op={{OP_NAME}} status=success params_count=N groups=M
+或
+BATCH_RESULT: op={{OP_NAME}} status=fail reason=...
