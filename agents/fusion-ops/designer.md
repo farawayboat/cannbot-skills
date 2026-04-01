@@ -118,13 +118,13 @@ python scripts/fusion_ops/knowledge_match.py \
 
 ### 融合算子知识加载（设计前置步骤）
 
-当 spec.json 包含非空 `component_operators` 时，在开始设计之前，**必须**对每个组件算子执行：
+当 spec.json 包含非空 `component_algorithms` 时，在开始设计之前，**必须**对每个组件算子执行：
 
-1. 检查 `docs/knowledge/operator_cards/{op_name}.md` 是否存在
+1. 检查 `docs/knowledge/ops_cards/{op_name}.md` 是否存在
 2. **有卡片** → Read 卡片，重点关注「融合设计要点」章节
-3. **无卡片** → 去 ops-* 仓库读取源码，按照 `docs/knowledge/operator_cards/TEMPLATE.md` 模板生成卡片并保存，然后 Read 生成的卡片
+3. **无卡片** → 去 ops-* 仓库读取源码，按照 `docs/knowledge/ops_cards/TEMPLATE.md` 模板生成算法卡片并保存，然后 Read 生成的卡片
 
-不允许跳过任何组件算子。即使是常见算子（如 matmul、add），在 Ascend C 上的实现细节（tiling、UB 分配、API 调用）与通用知识差异大，必须以卡片为准。
+不允许跳过任何组件算子。即使是常见算子（如 matmul、add），在 Ascend C 上的实现细节（tiling、UB 分配、API 调用）与通用知识差异大，必须以算法卡片为准。
 
 设计文档中必须包含「组件算子知识来源」章节，注明每个组件参考了哪张卡片。
 

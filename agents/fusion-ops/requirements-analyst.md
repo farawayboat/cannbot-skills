@@ -370,7 +370,7 @@ Grep('"reduction"', path="data/tiling_index.json")
 | `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
 | `recommended_tiling` | string | 是 | 推荐 Tiling 框架：`manual_elewise`（regbase 手写）/ `ElewiseBaseTiling`（DAG）/ `BroadcastBaseTiling` / `MatmulTiling` / `custom` |
 | `recommended_optimization` | array | 是 | 推荐优化策略列表（如 `vectorization`, `double_buffer`, `multi_pass`） |
-| `component_operators` | array | 是 | 当算子为融合算子时，列出其组成算子名称列表（如 `["dynamic_mx_quant", "matmul"]`）。非融合算子则为空列表。 |
+| `component_algorithms` | array | 是 | 当算子为融合算子时，列出其组成算子名称列表（如 `["dynamic_mx_quant", "matmul"]`）。非融合算子则为空列表。 |
 | `special_notes` | string | 否 | 特殊注意事项 |
 
 ### 命名规范
@@ -383,7 +383,7 @@ Grep('"reduction"', path="data/tiling_index.json")
 ### 融合算子识别
 
 如果用户需求涉及将多个已有算子融合为一个新算子：
-1. 识别所有组成算子，写入 spec.json 的 `component_operators` 字段
+1. 识别所有组成算子，写入 spec.json 的 `component_algorithms` 字段
 2. 每个组成算子使用其在 ops-* 仓库中的目录名（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
 
 ## 约束与规则
