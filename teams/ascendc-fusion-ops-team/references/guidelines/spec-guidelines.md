@@ -1,6 +1,6 @@
 # Spec 生成指南
 
-本文档是主 agent 生成 `spec.json` 时的参考指南，涵盖字段定义、验证规则、参考算子选择、融合算子识别、复杂度分级等规则。
+主 agent 生成 spec.json 时的参考指南。不再作为子 agent dispatch，由 MasterAgent 直接按本指南执行。
 
 ## spec.json 字段定义
 
@@ -17,41 +17,32 @@
 | `dtypes` | array | 是 | 支持的数据类型列表 |
 | `shape_constraint` | string | 是 | shape 约束类型：`elementwise` / `broadcast` / `reduction` / `custom` |
 | `reference_operators` | array | 是 | 参考算子名列表（1-3 个），用于参考 ops-* 仓库中的源码结构 |
-| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 `docs/knowledge/operator_cards/algorithms/` 下的卡片名。融合算子必填，非融合算子可为空 |
-| `reference_template_card` | string | 是 | 参考模板卡片名，对应 `docs/knowledge/operator_cards/templates/` 下的模板 |
+| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 docs/knowledge/operator_cards/algorithms/ 下的卡片名。融合算子必填，非融合算子可为空。 |
+| `reference_template_card` | string | 是 | 参考模板卡片名，对应 docs/knowledge/operator_cards/templates/ 下的模板。 |
 | `target_soc` | array | 是 | 目标 SoC 列表（如 `["ascend950"]` 或 `["ascend910b"]`） |
 | `paradigm` | string | 是 | 编程范式：`"regbase"`（ascend950）或 `"membase"`（ascend910b） |
+| `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
 | `complexity_level` | int | 是 | 复杂度等级（0-4），参考 operator_classification.md |
 | `complexity_type` | string | 是 | 复杂度类型：`simple` / `fusion` / `matrix` / `performance` / `complex_pattern` |
 | `multi_pass` | bool | 是 | 是否需要多遍遍历（Level 4 通常为 true） |
 | `global_aggregation` | bool | 是 | 是否包含全局聚合操作 |
-| `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
 | `recommended_tiling` | string | 是 | 推荐 Tiling 框架：`manual_elewise`（regbase 手写）/ `ElewiseBaseTiling`（DAG）/ `BroadcastBaseTiling` / `MatmulTiling` / `custom` |
 | `recommended_optimization` | array | 是 | 推荐优化策略列表（如 `vectorization`, `double_buffer`, `multi_pass`） |
 | `special_notes` | string | 否 | 特殊注意事项 |
 
-## 命名规范
-
-- `op_name`：全小写 + 下划线（如 `leaky_relu`、`batch_norm`）
-- `class_name`：PascalCase（如 `LeakyRelu`、`BatchNorm`）
-- 输入/输出 name：小写字母（如 `x`、`y`、`weight`、`bias`）
-- 属性 name：小写字母 + 下划线（如 `alpha`、`negative_slope`）
-
 ## dtype 验证规则
 
-根据算子特性确定 dtype 支持范围：
 - **数值计算类**（abs, exp, sin 等）：fp16, fp32, bf16（可选 int8/int16/int32/int64）
 - **激活函数类**（relu, gelu 等）：fp16, fp32, bf16
 - **整数操作类**（bitwise 等）：int8, int16, int32, int64
 - **混合精度**：某些算子输入输出 dtype 可能不同
-
-参考 `hardware_spec.md` 了解硬件支持的 dtype 范围。
-
-**保守选择 dtype**：宁可少选也不多选，后续可以扩展。不要添加用户未提到且 hardware_spec.md 中未列出的 dtype。
+- **保守选择 dtype**：宁可少选也不多选，后续可以扩展
+- 每个 dtype 必须存在于 `hardware_spec.md` 对应目标平台的支持列表中
+- 如果 Task prompt 提供了接口定义文件（_def.cpp），spec.json 的 inputs/outputs/attrs 必须与 _def.cpp 完全一致
 
 ## reference_operators 选择规则
 
-使用 Grep 在 `teams/ascendc-fusion-ops-team/data/operator_catalog.json` 中搜索，**必须确保引用的算子在该文件中存在**。
+使用 Grep 工具在 `teams/ascendc-fusion-ops-team/data/operator_catalog.json` 中搜索。
 
 **匹配策略（按优先级）**：
 1. **名称匹配**：搜索与用户描述相似的算子名
@@ -61,21 +52,21 @@
    - 标杆算子一定要包含在 `reference_operators` 中
 3. **类别匹配**：确定算子所属类别（math/activation/conversion/...），查看同类算子
 4. **模式匹配**：根据输入数量和属性模式找结构相似的算子
-   - 一元 elementwise（1 输入 1 输出，无属性） -> 参考 abs, exp, sqrt
-   - 一元带属性（1 输入 1 输出，有标量属性） -> 参考 leaky_relu, elu
-   - 二元 elementwise（2 输入 1 输出） -> 参考 add, sub, mul
-   - 归约操作 -> 参考 reduce_sum_v2, reduce_mean
-   - 归一化 -> 参考 rms_norm, layer_norm_v3
-   - 损失函数 -> 参考 smooth_l1_loss_v2, mse_loss_v2
-   - 索引/散射 -> 参考 gather_elements_v3, scatter_elements
-   - 插值/上采样 -> 参考 upsample_nearest3d, resize_bicubic_v2
+   - 一元 elementwise（1 输入 1 输出，无属性）：参考 abs, exp, sqrt
+   - 一元带属性（1 输入 1 输出，有标量属性）：参考 leaky_relu, elu
+   - 二元 elementwise（2 输入 1 输出）：参考 add, sub, mul
+   - 归约操作：参考 reduce_sum_v2, reduce_mean
+   - 归一化：参考 rms_norm, layer_norm_v3
+   - 损失函数：参考 smooth_l1_loss_v2, mse_loss_v2
+   - 索引/散射：参考 gather_elements_v3, scatter_elements
+   - 插值/上采样：参考 upsample_nearest3d, resize_bicubic_v2
 
 **按 kernel_mode 推荐参考算子**：
 - `kernel_mode == "regbase"`：优先选择纯 regbase 算子（celu_v2, elu, segsum, rms_norm 等）
 - `kernel_mode == "dag"`：优先选择 DAG 算子（abs, atan, neg 等）
 - `kernel_mode == "membase"`：优先选择 membase 算子
 
-选择 1-3 个最相似的算子作为 `reference_operators`，确保至少一个是该 tiling pattern 的标杆算子。
+**确保引用的算子在 operator_catalog.json 中存在**。选择 1-3 个最相似的算子，确保至少一个是该 tiling pattern 的标杆算子。
 
 ## 融合算子识别规则
 
@@ -92,19 +83,9 @@
 | ops-cv | image/, objdetect/ | 计算机视觉 |
 | ops-transformer | attention/, moe/, posembedding/ | Transformer/LLM |
 
-## 目标平台与 kernel_mode 映射
-
-| 目标平台 | kernel_mode | Kernel 风格 | 说明 |
-|---------|------------|------------|------|
-| ascend950（不使用 DAG） | `"regbase"` | `_apt.cpp` + `_regbase.h` | 纯 regbase 手写 kernel + 手写 tiling |
-| ascend950（使用 DAG） | `"dag"` | `_apt.cpp` + `_dag.h` | DAG 框架，ElewiseBaseTiling + OpDag |
-| ascend910b | `"membase"` | `<op>.cpp` + `<op>.h` | membase 范式 |
-
-如果目标平台未确认，在 spec.json 的 `special_notes` 中标注"目标平台未确认，需用户确认"。
-
 ## 复杂度分级规则
 
-参考 `docs/knowledge/operator_classification.md` 中的决策树，确定算子的复杂度等级（Level 0-4）：
+参考 `docs/knowledge/operator_classification.md` 中的决策树，确定算子的复杂度等级：
 
 | Level | 类型 | 判断依据 |
 |-------|------|----------|
@@ -116,6 +97,25 @@
 
 在 spec.json 中记录分类结果（`complexity_level`、`complexity_type`、`multi_pass`、`global_aggregation`、`recommended_tiling`、`recommended_optimization`）。
 
+## 目标平台确认
+
+平台决定后续所有设计决策：
+
+| 目标平台 | kernel_mode | Kernel 风格 | 说明 |
+|---------|------------|------------|------|
+| ascend950（不使用 DAG） | `"regbase"` | `_apt.cpp` + `_regbase.h` | 纯 regbase 手写 kernel + 手写 tiling |
+| ascend950（使用 DAG） | `"dag"` | `_apt.cpp` + `_dag.h` | DAG 框架，ElewiseBaseTiling + OpDag |
+| ascend910b | `"membase"` | `<op>.cpp` + `<op>.h` | membase 范式 |
+
+如果目标平台未传入，在 spec.json 的 `special_notes` 中标注"目标平台未确认，需用户确认"。
+
+## 命名规范
+
+- `op_name`：全小写 + 下划线（如 `leaky_relu`、`batch_norm`）
+- `class_name`：PascalCase（如 `LeakyRelu`、`BatchNorm`）
+- 输入/输出 name：小写字母（如 `x`、`y`、`weight`、`bias`）
+- 属性 name：小写字母 + 下划线（如 `alpha`、`negative_slope`）
+
 ## 验证规则
 
 生成 spec.json 前必须完成以下验证：
@@ -126,7 +126,7 @@
 5. 已在 `tiling_index.json` 中确认 benchmark_op
 6. 如果 Task prompt 提供了接口定义文件（`_def.cpp`）：spec.json 的 inputs/outputs/attrs 必须与 `_def.cpp` 完全一致
 
-## spec.json 示例
+## 完整 spec.json 示例
 
 ```json
 {
