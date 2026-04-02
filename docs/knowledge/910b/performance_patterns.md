@@ -1,6 +1,6 @@
 <!-- @file: performance_patterns.md
      @topic: performance, optimization, full-load, double-buffer, reduction
-     @agents: designer, implementer
+     @agents: master_agent, implementer
      @platform: ascend910b -->
 # 性能优化模式 (ascend910b)
 

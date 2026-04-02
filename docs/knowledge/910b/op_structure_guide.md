@@ -1,6 +1,6 @@
 <!-- @file: op_structure_guide.md
      @topic: structure, directory, file_layout, template
-     @agents: designer, implementer
+     @agents: master_agent, implementer
      @platform: ascend910b -->
 # 算子工程结构指南 (ascend910b membase)
 

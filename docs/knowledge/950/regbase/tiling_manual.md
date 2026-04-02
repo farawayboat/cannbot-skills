@@ -1,6 +1,6 @@
 <!-- @file: tiling_manual.md
      @topic: tiling, manual_tiling, regbase, hand_written
-     @agents: implementer, designer, plan_writer
+     @agents: implementer, master_agent
      @platform: ascend950 -->
 # 手写 Tiling 指南（regbase 模式，不使用 ElewiseBaseTiling）
 

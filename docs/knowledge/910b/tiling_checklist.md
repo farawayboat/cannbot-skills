@@ -1,6 +1,6 @@
 <!-- @file: tiling_checklist.md
      @topic: tiling, checklist, compile_error
-     @agents: designer, implementer
+     @agents: master_agent, implementer
      @platform: ascend910b -->
 # Tiling 机械错误检查清单
 

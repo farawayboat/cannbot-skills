@@ -1,6 +1,6 @@
 <!-- @file: ascendc_programming_guide.md
      @topic: programming_model, regbase, pipeline, spmd, dtype
-     @agents: designer
+     @agents: master_agent
      @platform: all -->
 # Ascend C 编程模型指南
 

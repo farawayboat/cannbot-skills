@@ -1,6 +1,6 @@
 <!-- @file: tiling_pattern_loss.md
      @topic: tiling, loss, smooth_l1, cross_entropy
-     @agents: designer
+     @agents: master_agent
      @platform: ascend950 -->
 # Tiling Pattern: Loss (ascend950)
 

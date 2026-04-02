@@ -1,4 +1,4 @@
-# DynamicMxQuant 知识卡片
+# DynamicMxQuant 算法卡片
 
 <!-- @keywords: ["dynamic_mx_quant", "dynamicmxquant", "mx_quant", "quant", "量化", "MX", "FP4", "FP8", "E2M1", "E1M2", "E4M3", "E5M2", "mxscale", "混合精度", "融合量化"] -->
 
