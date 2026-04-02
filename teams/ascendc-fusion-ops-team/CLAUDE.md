@@ -99,6 +99,7 @@
 | 10 | ascendc-fusion-ops-architect | Sonnet | 系统变更审查 | reviews/review_N.json |
 | 2.7 | ascendc-fusion-ops-cross-reviewer | **Opus** | 产物-输入一致性校验 + 已知陷阱审查 | cross_review_*.json |
 | 11 | ascendc-fusion-ops-spec-reviewer | Sonnet | Spec 合规审查 | spec_review.json |
+| 12 | ascendc-fusion-ops-knowledge | Sonnet | 知识库检索 | answers JSON |
 
 **调度规则**：Opus Agent 不指定 `model` 参数（默认），Sonnet Agent 指定 `model = "sonnet"`。
 
@@ -242,6 +243,12 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - 检查输出文件是否存在
 - 读取 verdict/status 判断通过与否
 - FAIL → 进入修复流程
+
+### 知识检索 Agent 调度时机
+- **设计前（Step 2.1）**：根据 spec.json 查 pitfalls、tiling 模式、编程约束，与 gather agents 并行 dispatch
+- **设计后（Step 2.3）**：根据 design 草稿查 API 白名单确认可用指令
+- **调试阶段**：根据错误信息查 pitfalls 找根因，在 dispatch debugger 前执行
+- **咨询模式（模式 3）**：回答用户具体技术问题时 dispatch
 
 ### 错误处理
 - 同一 Agent 同一任务最多重试 2 次

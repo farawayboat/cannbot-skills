@@ -7,7 +7,7 @@ Usage:
 import re
 from pathlib import Path
 
-TEAM_DIR = Path(__file__).resolve().parent.parent.parent / "teams" / "ascendc-ascendc-fusion-ops-team"
+TEAM_DIR = Path(__file__).resolve().parent.parent.parent / "teams" / "ascendc-fusion-ops-team"
 
 
 def generate():
