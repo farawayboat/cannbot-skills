@@ -1,8 +1,5 @@
 # 修改已有算子流程
 
-> **调度模板**：子 Agent 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
-> 执行到需要 dispatch 子 agent 的 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
-
 ## 适用场景
 
 用户要求在 ops-* 仓库中已存在的算子上做增量修改（加 dtype / 改算法 / 加平台 / 性能优化 / 加输入输出）。
@@ -68,7 +65,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ## Step 2.1：算子设计 — MasterAgent 直接执行
 
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
-并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同），汇总后直接写 design.md。
+并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a 的 5 个并行调度模板），汇总后直接写 design.md。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
@@ -77,7 +74,17 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   2. 向用户展示摘要，重点展示：变更点列表、不变点列表、性能策略
   3. 告知完整文档路径 `output/<op_name>/design.md`
   4. **等待用户确认**后进入下一步；有修改意见则主 agent 重新执行设计
-- **交叉审查**（用户确认后）：调度 cross_reviewer(design_review)（与模式 1 一致）
+- **交叉审查**（用户确认后）：
+
+  **调度**：fusion-ops-cross-reviewer
+  **传入**：
+  - review_mode: design_review
+  - spec: output/{op_name}/spec.json
+  - design: output/{op_name}/design.md
+  - op_issues: output/{op_name}/op_issues.json
+  - PLATFORM_DIR: {PLATFORM_DIR}
+  - knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+  **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
 
 ## Step 2.2：骨架生成 — 跳过
 
@@ -93,12 +100,31 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## Step 3：增量实现 — implementer (Opus)
 
-与模式 1 的 per-Task 循环相同，但 Task prompt 额外传入：
-- `workflow_mode=modification`
-- 当前 Task 的保护约束
-- Edit-only 协议：操作类型为 modify 的 Task 只用 Edit，禁止 Write 整文件覆盖
+与模式 1 的 per-Task 循环相同，但每个 Task 调度时额外传入修改约束：
 
-后续 cross_reviewer → spec_reviewer → validator 与模式 1 一致。
+**调度**：fusion-ops-implementer
+**传入**（除模式 1 标准参数外）：
+- workflow_mode: modification
+- task_text: {task_text}（含操作类型 modify/create/config + 保护约束 + 变更内容）
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+- knowledge_match_output: {knowledge_match_output}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
+- ${PLATFORM_DIR}/coding_conventions.md
+- agents/fusion-ops/implementer/950-regbase.md（regbase）
+**Edit-only 协议**（操作类型为 modify 时必须遵守）：
+- 修改前必须 Read 目标文件的完整内容，理解现有逻辑
+- 只用 Edit 工具做增量修改，禁止用 Write 覆盖整个文件
+- Edit 的 old_string 必须足够长以唯一定位
+- 严格遵守 Task 中的"保护约束"，不改动约束指定的内容
+**操作类型为 create 时**：可以用 Write 创建新文件
+**完成判定**：sub-agent 报告修改的文件列表 + 保护约束遵守情况
+
+后续 cross_reviewer → spec_reviewer → validator 与模式 1 一致（见 new_operator.md § Step 3.1c + 3.2）。
 
 ## Step 4：编译 + 测试
 

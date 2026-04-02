@@ -1,9 +1,5 @@
 # 交互式流程（新建算子）
 
-> **调度模板**：子 Agent 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
-> 执行到需要 dispatch 子 agent 的 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
-> **禁止凭记忆直接写 Task() prompt。**
-
 ### Step 1：需求分析 — MasterAgent 直接执行
 
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
@@ -99,12 +95,76 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
 **并行 dispatch M+4 个子 agent（一条消息全部 dispatch）：**
-读取 dispatch-templates.md 对应模板，填入变量后并行 dispatch：
-- 子 agent 1..M → 读参考算子源码（每个 reference_operators 一个）
-- 子 agent P1 → 读平台硬件与 API 约束
-- 子 agent P2 → 读 Pitfalls 经验文档
-- 子 agent P3 → 读算子结构规范
-- 子 agent P4 → 读 Tiling 策略
+
+**子 agent 1..M — 参考算子源码阅读**（每个 reference_operators 一个）：
+**调度**：fusion-ops-gatherer (sonnet)
+**传入**：
+- ref_op: {ref_op}
+- source_path: {workspace_root}/{repo}/{category}/{ref_op}/
+**Task prompt**：
+```
+阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
+源码路径: {workspace_root}/{repo}/{category}/{ref_op}/
+要求返回（总计不超过 200 行）:
+1. 文件结构（列出所有文件及其职责）
+2. TilingData 关键字段
+3. Tiling 策略（UB 预算、核间分配、full-load/loop 判断）
+4. Kernel 计算流程（关键 API 调用序列）
+5. 特殊处理（数值稳定性、对齐、padding）
+只读代码，不做修改。
+```
+
+**子 agent P1 — 平台硬件与 API 约束**：
+**调度**：fusion-ops-gatherer (sonnet)
+**传入**：
+- platform: {platform}
+- platform_dir: {PLATFORM_DIR}
+- op_name: {op_name}
+**Task prompt**：
+```
+阅读 {platform} 平台的硬件规格和 API 约束文档，提取与 {op_name} 算子设计相关的要点。
+文档路径: docs/knowledge/{platform_dir}/hardware_spec.md, api_whitelist.md, api_reference_host.md, api_reference_sync.md
+要求返回: 硬件关键参数、可用 API 列表、API 限制
+```
+
+**子 agent P2 — Pitfalls 经验文档**：
+**调度**：fusion-ops-gatherer (sonnet)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- op_name: {op_name}
+- op_description: {op_description}
+**Task prompt**：
+```
+阅读 Pitfalls 经验文档，筛选与 {op_name}（{op_description}）相关的条目。
+文档路径: docs/knowledge/{platform_dir}/pitfalls_api.md, pitfalls_dtype.md, pitfalls_structure.md, pitfalls_tiling.md, pitfalls_runtime.md
+要求返回: 仅列出相关条目（编号+标题+要点），按相关度排序。
+```
+
+**子 agent P3 — 算子结构规范**：
+**调度**：fusion-ops-gatherer (sonnet)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- kernel_mode: {kernel_mode}
+**Task prompt**：
+```
+阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
+文档路径: docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
+```
+
+**子 agent P4 — Tiling 策略**：
+**调度**：fusion-ops-gatherer (sonnet)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- op_pattern: {op_pattern}
+- op_description: {op_description}
+- matched_pattern: {matched_pattern}
+**Task prompt**：
+```
+阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
+文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
+```
 
 #### 2.1b 设计
 
@@ -116,7 +176,17 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
 
 gate_check post_design 通过后，在实施计划编写前执行设计交叉审查。
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § cross_reviewer(design_review) 模板，调度 `cross_reviewer`。
+
+**调度**：fusion-ops-cross-reviewer
+**传入**：
+- review_mode: design_review
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+- knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+**完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
+
 - 产出：`output/<op_name>/cross_review_design.json`
 - **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
   - **PASS** → 进入 Step 2.2
@@ -165,14 +235,46 @@ python scripts/fusion_ops/generate/unit_tests.py --spec output/{op_name}/spec.js
 
 ### Step 3.1a：Phase 1 实现（Host + Skeleton）— per-Task 调度循环
 
+**前置：知识匹配**（MasterAgent 执行）：
+```bash
+python scripts/fusion_ops/knowledge_match.py \
+  --spec output/{op_name}/spec.json \
+  --design output/{op_name}/design.md \
+  --platform-dir ${PLATFORM_DIR} \
+  --agent implementer --top 5 --format read_instructions
+```
+将输出追加到下方 Task prompt 的 `{knowledge_match_output}` 占位符处。
+
 MasterAgent 读取 `output/<op_name>/implementation_plan.md`，提取 Phase 1 的所有 Task。
 **对每个 Task 执行以下循环**（借鉴 superpowers:subagent-driven-development 模式）：
 
 ```
 for each Task in Phase 1:
-    1. 读取 teams/ascendc-fusion-ops-team/references/dispatch-templates.md § Step 3a-task 模板
-       填入当前 Task 的完整文本 + phase=1 上下文，调度 implementer
-       （每个 Task 一次独立调度，sub-agent 只写该 Task 的代码后返回）
+    1. 调度 implementer（每个 Task 一次独立调度，sub-agent 只写该 Task 的代码后返回）
+
+       **调度**：fusion-ops-implementer
+       **传入**：
+       - phase: 1
+       - task_text: {task_text}（从 implementation_plan.md 提取当前 Task 完整文本）
+       - spec: output/{op_name}/spec.json
+       - design: output/{op_name}/design.md（只看 Phase 1 章节）
+       - op_issues: output/{op_name}/op_issues.json
+       - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+       - ref_op_1: {workspace_root}/{repo}/{category}/{ref_op_1}/
+       - perf_ref_path: {perf_ref_path}
+       - algorithm_cards_section: {algorithm_cards_section}
+       - target_soc: {target_soc}
+       - category: {category}
+       - PLATFORM_DIR: {PLATFORM_DIR}
+       - knowledge_match_output: {knowledge_match_output}
+       **知识资源（sub-agent 自行 Read）**：
+       - ${PLATFORM_DIR}/coding_conventions.md
+       - ${PLATFORM_DIR}/api_reference_host.md
+       - ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
+       - ${PLATFORM_DIR}/regbase/pitfalls_structure.md + pitfalls_tiling.md
+       - agents/fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
+       **完成判定**：sub-agent 报告写入/修改的文件列表
+
     2. sub-agent 返回后，MasterAgent 自己执行编译验证：
        bash build.sh --pkg --soc=<target_soc> --ops=<op_name> -j16
     3. 编译失败 → 先判定失败类型：
@@ -180,15 +282,43 @@ for each Task in Phase 1:
          且该符号属于后续 Task 的实现范围 → 这不是代码 bug，而是任务拆分问题。
          处理方式：**合并当前 Task 与下一个 Task**：
          - 将下一个 Task 也标记为 in_progress
-         - 读取 teams/ascendc-fusion-ops-team/references/dispatch-templates.md 对应模板，将两个 Task 的文本合并后
-           dispatch implementer（一次调度完成合并后的工作）
+         - 将两个 Task 的文本合并后 dispatch fusion-ops-implementer（一次调度完成合并后的工作）
          - MasterAgent 再编译
          - 成功 → 两个 Task 都标记 completed
        ★ **代码 bug**（非结构性缺失）→ 两级修复（MasterAgent 禁止自己改代码）：
-         a. 第 1 次：读取 teams/ascendc-fusion-ops-team/references/dispatch-templates.md § Step 3-fix 模板，
-            dispatch implementer（传入 error log + 当前 Task 文本）修复
+         a. 第 1 次：dispatch fusion-ops-implementer（compile_fix 模式）修复
+
+            **调度**：fusion-ops-implementer
+            **传入**：
+            - task_type: compile_fix
+            - phase: 1
+            - task_text: {task_text}
+            - error_log: {error_log}
+            - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+            - design: output/{op_name}/design.md
+            - op_issues: output/{op_name}/op_issues.json
+            - PLATFORM_DIR: {PLATFORM_DIR}
+            **知识资源（sub-agent 自行 Read）**：
+            - ${PLATFORM_DIR}/coding_conventions.md
+            - ${PLATFORM_DIR}/regbase/pitfalls_structure.md + pitfalls_tiling.md
+            - ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
+            - agents/fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
+
             → MasterAgent 再编译
-         b. 第 2 次（仍失败）：dispatch compile_debugger（传入 error log + pitfalls + fix_state.md）
+         b. 第 2 次（仍失败）：dispatch fusion-ops-compile-debugger
+
+            **调度**：fusion-ops-compile-debugger
+            **传入**：
+            - phase: 1（只修 host/骨架代码，禁止写 kernel 计算逻辑）
+            - error_log: {error_log}
+            - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+            - design: output/{op_name}/design.md
+            - op_issues: output/{op_name}/op_issues.json
+            - fix_state: output/{op_name}/fix_state.md
+            - PLATFORM_DIR: {PLATFORM_DIR}
+            **知识资源（sub-agent 自行 Read）**：
+            - ${PLATFORM_DIR}/regbase/pitfalls_structure.md + pitfalls_tiling.md
+
             → MasterAgent 再编译
          c. 第 10 次仍失败 → 标记 Task failed，STOP
        ★ **快速升级规则**（覆盖上述 10 轮机制）：
@@ -210,7 +340,7 @@ for each Task in Phase 1:
 Phase 1 全部 Task 完成后：
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_compile --op {op_name} --repo-path {workspace_root}/{repo} --soc {target_soc}`
   - 通过 → 进入 Step 3.1a-review
-  - 失败 → 调度 `compile_debugger` 修复后重新检查（上限 10 次）
+  - 失败 → 调度 `fusion-ops-compile-debugger` 修复后重新检查（上限 10 次）
 
 **设计要点**：
 - 编译验证由 MasterAgent 执行（不是 sub-agent），编译器的 exit code 不可被 sub-agent 伪造
@@ -219,12 +349,22 @@ Phase 1 全部 Task 完成后：
 ### Step 3.1a-review：Phase 1 骨架审查 — spec_reviewer lite (Sonnet)
 
 Phase 1 编译通过后，在 Phase 2 开始前做轻量审查，确保骨架与 design.md 一致。
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 3a-review 模板，调度 `spec_reviewer`（review_mode=phase1_lite）。
 只执行 3 项检查：TilingKey 一致性、API 合规性、架构一致性（buffer/内存布局）。
+
+**调度**：fusion-ops-spec-reviewer (sonnet)
+**传入**：
+- review_mode: phase1_lite
+- design: output/{op_name}/design.md
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- PLATFORM_DIR: {PLATFORM_DIR}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/regbase/api_whitelist.md（ascend950）或 ${PLATFORM_DIR}/api_whitelist.md（ascend910b）
+**完成判定**：检查 output/{op_name}/spec_review_phase1.json 的 verdict 字段
+
 - 产出：`output/<op_name>/spec_review_phase1.json`
 - **检查点**：
   - **PASS** → 进入 Phase 2
-  - **DEVIATION** → 调度 implementer（phase=1）修复骨架 → 重新编译 → 重新审查
+  - **DEVIATION** → 调度 fusion-ops-implementer（phase=1）修复骨架 → 重新编译 → 重新审查
   - 修复上限 2 次（骨架问题不应反复出现），超过则 STOP
 
 ### Step 3.1b：Phase 2 实现（Kernel Implementation）— per-Task 调度循环
@@ -232,14 +372,45 @@ Phase 1 编译通过后，在 Phase 2 开始前做轻量审查，确保骨架与
 **前置检查**：MasterAgent 确认 Phase 1 所有 Task 已完成且最后一次编译通过。
 如果 Phase 1 有未完成的 Task，不调度 Phase 2，改为处理遗留问题。
 
+**前置：知识匹配**（MasterAgent 执行）：
+```bash
+python scripts/fusion_ops/knowledge_match.py \
+  --spec output/{op_name}/spec.json \
+  --design output/{op_name}/design.md \
+  --platform-dir ${PLATFORM_DIR} \
+  --agent implementer --top 5 --format read_instructions
+```
+
 MasterAgent 读取 implementation_plan.md，提取 Phase 2 的所有 Task。
 **对每个 Task 执行以下循环**（与 Phase 1 相同模式）：
 
 ```
 for each Task in Phase 2:
-    1. 读取 teams/ascendc-fusion-ops-team/references/dispatch-templates.md § Step 3b-task 模板
-       填入当前 Task 的完整文本 + phase=2 上下文，调度 implementer
-       （每个 Task 一次独立调度，sub-agent 只写该 Task 的代码后返回）
+    1. 调度 implementer（每个 Task 一次独立调度，sub-agent 只写该 Task 的代码后返回）
+
+       **调度**：fusion-ops-implementer
+       **传入**：
+       - phase: 2
+       - task_text: {task_text}（从 implementation_plan.md 提取当前 Task 完整文本）
+       - spec: output/{op_name}/spec.json
+       - design: output/{op_name}/design.md（只看 Phase 2 章节）
+       - op_issues: output/{op_name}/op_issues.json
+       - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+       - ref_op_1: {workspace_root}/{repo}/{category}/{ref_op_1}/
+       - perf_ref_path: {perf_ref_path}
+       - algorithm_cards_section: {algorithm_cards_section}
+       - target_soc: {target_soc}
+       - category: {category}
+       - PLATFORM_DIR: {PLATFORM_DIR}
+       - knowledge_match_output: {knowledge_match_output}
+       **知识资源（sub-agent 自行 Read）**：
+       - ${PLATFORM_DIR}/coding_conventions.md
+       - ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
+       - ${PLATFORM_DIR}/regbase/pitfalls_api.md + pitfalls_dtype.md + pitfalls_runtime.md
+       - agents/fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
+       **额外约束**：禁止修改 tiling 文件和 _struct.h
+       **完成判定**：sub-agent 报告写入/修改的文件列表
+
     2. sub-agent 返回后，MasterAgent 自己执行编译验证：
        bash build.sh --pkg --soc=<target_soc> --ops=<op_name> -j16
     3. 编译失败 → 与 Phase 1 相同逻辑（结构性缺失合并 / 代码 bug 两级修复 / 快速升级规则 / 重复修复检测）
@@ -255,17 +426,72 @@ Phase 2 全部 Task 完成后：
 ### Step 3.1c + 3.2：代码审查 — 并行 dispatch
 
 代码编译通过后，并行 dispatch 三个审查子 agent（一条消息）：
-- cross_reviewer（设计一致性审查）
-- spec_reviewer（规格合规审查）
-- validator（静态检查）
+
+**调度 1**：fusion-ops-cross-reviewer
+**传入**：
+- review_mode: code_review
+- design: output/{op_name}/design.md
+- spec: output/{op_name}/spec.json
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+- knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+**完成判定**：检查 output/{op_name}/cross_review_code.json
+
+**调度 2**：fusion-ops-spec-reviewer (sonnet)
+**传入**：
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/op_structure_guide_{kernel_mode}.md
+- ${PLATFORM_DIR}/pitfalls_*.md
+- ${PLATFORM_DIR}/regbase/api_whitelist.md（ascend950）或 ${PLATFORM_DIR}/api_whitelist.md（ascend910b）
+**完成判定**：检查 output/{op_name}/spec_review.json
+
+**调度 3**：fusion-ops-validator (sonnet)
+**传入**：
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- target_soc: {target_soc}
+- PLATFORM_DIR: {PLATFORM_DIR}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/pitfalls_*.md
+**完成判定**：检查 output/{op_name}/validation_report.md
 
 全部返回后，主 agent 汇总：
   优先级：spec_reviewer critical > cross_reviewer error > validator warning
-  有问题 → dispatch implementer 修复 → 重新并行审查（最多 3 轮）
+  有问题 → dispatch fusion-ops-implementer 修复 → 重新并行审查（最多 3 轮）
+
+**Spec 审查偏差修复**（如 spec_review.json verdict == "DEVIATION"）：
+
+**调度**：fusion-ops-implementer
+**传入**：
+- task_type: spec_review_fix
+- deviations_json: {deviations_json}（从 spec_review.json 的 deviations 数组提取）
+- design: output/{op_name}/design.md
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+- knowledge_match_output: {knowledge_match_output}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/regbase/api_whitelist.md（ascend950）或 ${PLATFORM_DIR}/api_whitelist.md（ascend910b）
+- ${PLATFORM_DIR}/pitfalls_*.md（按 deviation 涉及的主题选读）
+- ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
+**完成判定**：检查 output/{op_name}/spec_fix_report.json
 
 ### Step 4.1：静态检查 — validator (Sonnet)
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 4.1 模板，调度 `validator`。
+**调度**：fusion-ops-validator (sonnet)
+**传入**：
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- target_soc: {target_soc}
+- PLATFORM_DIR: {PLATFORM_DIR}
+**知识资源（sub-agent 自行 Read）**：
+- ${PLATFORM_DIR}/pitfalls_*.md
+**完成判定**：检查 output/{op_name}/validation_report.md
+
 - 执行结构验证（validate_op.py）+ 跨文件一致性检查，发现问题直接修改代码
 - **检查点**：读取 validation_report.md，展示给用户
 
@@ -297,11 +523,25 @@ Phase 2 全部 Task 完成后：
 
 ### Step 4.5：精度测试 — tester (Sonnet)
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § Step 6 模板，调度 `tester`。
+**调度**：fusion-ops-tester (sonnet)
+**传入**：
+- spec: output/{op_name}/spec.json
+- op_name: {op_name}
+- target_soc: {target_soc}
+- ttk_mode: {ttk_mode}
+- PLATFORM_DIR: {PLATFORM_DIR}
+**知识资源（sub-agent 自行 Read）**：
+- skills/ascendc-ttk/references/ttk_guide.md
+- ${PLATFORM_DIR}/hardware_spec.md
+- ${PLATFORM_DIR}/pitfalls_*.md
+- docs/knowledge/operator_classification.md
+**参考 TTK 预置用例**：{workspace_root}/opstest/tbetoolkits/examples/case_store/op/
+**完成判定**：检查 output/{op_name}/precision_report.json 的 success 字段
+
 - 产出：`output/<op_name>/precision_report.json`（含 preflight/postverify/provenance 字段）
 - **检查点**：读取 precision_report.json，展示通过率、各 dtype 精度、失败详情
 - **失败处理**：
-  - `failure_type == "compile_error"` → 调度 `compile_debugger`
+  - `failure_type == "compile_error"` → 调度 `fusion-ops-compile-debugger`
   - `failure_type == "env_error"` → 根据 preflight 检查结果修复环境
   - `failure_type == "precision_mismatch"` → 进入精度调试循环（Step 4.6）
 
@@ -311,8 +551,6 @@ Phase 2 全部 Task 完成后：
 
 精度测试失败（`failure_type == "precision_mismatch"`）时进入此循环。
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § 精度调试模板。
-
 **循环协议**（最多 10 轮）：
 
 ```
@@ -320,7 +558,18 @@ round = 0, max_rounds = 10
 
 while round < max_rounds:
   # 1. 调度 precision_debugger（Opus，隔离上下文）
-  读取 dispatch_templates.md § precision_debugger 模板，填入 round={round}
+
+  **调度**：fusion-ops-precision-debugger
+  **传入**：
+  - round: {round}
+  - precision_report: output/{op_name}/precision_report.json
+  - precision_fix_summary: output/{op_name}/precision_fix_summary.json（round > 0 时）
+  - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
+  - design: output/{op_name}/design.md
+  - spec: output/{op_name}/spec.json
+  - op_issues: output/{op_name}/op_issues.json
+  - PLATFORM_DIR: {PLATFORM_DIR}
+  **完成判定**：检查 output/{op_name}/precision_fix_summary.json 的 escalate 和 failure_origin 字段
   产出 → output/{op_name}/precision_fix_summary.json + precision_debug_report.md
 
   # 2. MasterAgent 只读轻量摘要（~20 行 JSON）
@@ -334,10 +583,27 @@ while round < max_rounds:
 
   # 4. MasterAgent 执行编译
   bash build.sh --pkg --soc={target_soc} --ops={op_name} -j16
-  编译失败 → 调度 compile_debugger → 重新编译
+  编译失败 → 调度 fusion-ops-compile-debugger → 重新编译
 
   # 5. 调度 tester 回归测试（Sonnet，隔离上下文）
-  读取 dispatch_templates.md § tester 回归测试模板
+
+  **调度**：fusion-ops-tester (sonnet)
+  **传入**：
+  - task_type: precision_regression
+  - spec: output/{op_name}/spec.json
+  - existing_csv: output/{op_name}/generated_testcases.csv
+  - op_name: {op_name}
+  - target_soc: {target_soc}
+  - cann_path: {cann_path}
+  - vendor: {vendor}
+  - repo_path: {workspace_root}/{repo}
+  - test_method_preference: {test_method_preference}
+  - PLATFORM_DIR: {PLATFORM_DIR}
+  **知识资源（sub-agent 自行 Read）**：
+  - skills/ascendc-ttk/references/ttk_guide.md
+  - ${PLATFORM_DIR}/hardware_spec.md
+  - ${PLATFORM_DIR}/pitfalls_*.md
+  **完成判定**：检查 output/{op_name}/precision_report.json（必须含 preflight/postverify/provenance 字段）
   产出 → output/{op_name}/precision_report.json
 
   # 6. MasterAgent 读 precision_report.json
