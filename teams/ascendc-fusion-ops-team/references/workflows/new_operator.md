@@ -574,7 +574,7 @@ Phase 2 全部 Task 完成后：
 - skills/ascendc-ttk/references/ttk_guide.md
 - ${PLATFORM_DIR}/hardware_spec.md
 - ${PLATFORM_DIR}/pitfalls_*.md
-- docs/knowledge/operator_classification.md
+- docs/knowledge/common/operator_classification.md
 **参考 TTK 预置用例**：{workspace_root}/opstest/tbetoolkits/examples/case_store/op/
 **完成判定**：检查 output/{op_name}/precision_report.json 的 success 字段
 

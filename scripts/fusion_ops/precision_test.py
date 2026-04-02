@@ -359,7 +359,7 @@ Read("{REPO_ROOT}/agents/ascendc-fusion-ops/tester.md")
 - {REPO_ROOT}/skills/ascendc-ttk/references/ttk_guide.md
 - {_knowledge_path('hardware_spec.md', soc)}
 - {_knowledge_path('common_pitfalls.md', soc)}
-- {REPO_ROOT}/docs/knowledge/operator_classification.md
+- {REPO_ROOT}/docs/knowledge/common/operator_classification.md
 
 ## 参考 TTK 预置用例（请浏览格式）
 - {ttk_examples}/op/  (op 模式示例)

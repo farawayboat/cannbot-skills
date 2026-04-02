@@ -219,7 +219,7 @@ Task: 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件�
 文档路径:
 - docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md
 - docs/knowledge/{platform_dir}/coding_conventions.md
-- docs/knowledge/repo_cmake_conventions.md
+- docs/knowledge/common/repo_cmake_conventions.md
 
 要求返回:
 1. 标准目录结构和文件命名

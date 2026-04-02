@@ -147,7 +147,7 @@
 | 实验评测 | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/experiment.md` | 判断为模式 4 后 |
 | 修改已有算子 | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md` | 判断为模式 5 后 |
 | 系统变更 | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/change_review.md` | 涉及受保护路径时 |
-| 过程恢复 | `docs/knowledge/process_cards.md` | 上下文压缩后 |
+| 过程恢复 | `docs/knowledge/common/process_cards.md` | 上下文压缩后 |
 | 会话恢复 | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/session_recovery.md` | 需要恢复历史时 |
 
 > 禁止凭记忆执行流程，每次都必须 Read 最新文件。
@@ -210,7 +210,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
 2. **Path-Only Dispatch（默认）**：MasterAgent 默认只传文件路径（包括 PLATFORM_DIR），不读取知识文件、参考代码、agent prompt 内容。**例外场景**——以下情况 MasterAgent 可主动加载知识文件辅助判断：
    - **精度问题定位**：调度 precision_debugger 前，MasterAgent 可读取 `${PLATFORM_DIR}/pitfalls_*.md`、`${PLATFORM_DIR}/hardware_spec.md` 等，理解平台约束以更准确地描述问题、判断 debugger 产出合理性
-   - **性能问题分析**：分析 cannsim/msprof 结果时，MasterAgent 可读取 `${PLATFORM_DIR}/hardware_spec.md`、`docs/knowledge/operator_classification.md` 等，理解硬件能力以判断瓶颈方向
+   - **性能问题分析**：分析 cannsim/msprof 结果时，MasterAgent 可读取 `${PLATFORM_DIR}/hardware_spec.md`、`docs/knowledge/common/operator_classification.md` 等，理解硬件能力以判断瓶颈方向
    - **调试循环决策**：多轮调试中判断是否需要切换策略、是否应终止循环时，MasterAgent 可读取相关知识文件辅助决策
    - **用户咨询回答**：模式 3（分析咨询）下，MasterAgent 需要直接回答用户问题时，可读取相关知识文件
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述

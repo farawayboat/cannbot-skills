@@ -85,7 +85,7 @@
 
 ## 复杂度分级规则
 
-参考 `docs/knowledge/operator_classification.md` 中的决策树，确定算子的复杂度等级：
+参考 `docs/knowledge/common/operator_classification.md` 中的决策树，确定算子的复杂度等级：
 
 | Level | 类型 | 判断依据 |
 |-------|------|----------|

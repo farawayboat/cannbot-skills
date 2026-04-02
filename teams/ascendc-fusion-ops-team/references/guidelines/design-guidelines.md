@@ -40,13 +40,13 @@
 
 1. `${PLATFORM_DIR}/op_structure_guide_regbase.md` 或 `op_structure_guide_dag.md`（按 kernel_mode 选择）
 2. `${PLATFORM_DIR}/hardware_spec.md` — 硬件参数
-3. `docs/knowledge/operator_classification.md` — 分类指南
+3. `docs/knowledge/common/operator_classification.md` — 分类指南
 4. `${PLATFORM_DIR}/tiling_strategies.md` — Tiling 策略细节
 5. `${PLATFORM_DIR}/pitfalls_api.md` + `pitfalls_structure.md` + `pitfalls_tiling.md` — 已知陷阱
 6. `${PLATFORM_DIR}/reduce_kernel_patterns.md` — 归约/归一化类必读
 7. `${PLATFORM_DIR}/api_reference.md` 或 `regbase/api_reference.md` — API 规范
 8. 参考算子代码 — 只读关键文件
-9. `docs/knowledge/ascendc_programming_guide.md` — 编程范式核心参考
+9. `docs/knowledge/common/ascendc_programming_guide.md` — 编程范式核心参考
 10. spec.json — 需求规格
 
 **regbase（ascend950）**：优先读取 `${PLATFORM_DIR}/regbase/*` 下的文件。

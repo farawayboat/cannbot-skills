@@ -637,7 +637,7 @@ for (uint64_t batch = 0; batch < mOuterCnt; batch++) {
 - `$CANN/opp/built-in/.../add_rms_norm_dynamic_quant/arch35/add_rms_norm_dynamic_quant_regbase_perf.h`
 - 关键函数：`CopyInXMutiMoveAlign`（多行搬运）、`Process`（batch 循环 + 多行 VF）
 
-通用原则另见 `docs/knowledge/performance_patterns_shared.md` §2。
+通用原则另见 `docs/knowledge/common/performance_patterns_shared.md` §2。
 
 **检测方法**：
 - @detection_type: structural

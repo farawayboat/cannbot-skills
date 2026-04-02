@@ -2,15 +2,17 @@
 
 > Agent 查询入口：根据目标平台到 `${PLATFORM_DIR}/` 下搜索，或按关键词定位。
 
-## 平台无关文件（docs/knowledge/ 根目录）
+## 平台无关文件（docs/knowledge/common/）
 
 | 文件 | 主题 | 消费者 Agent |
 |------|------|-------------|
-| operator_classification.md | 算子 5 级复杂度分类 | req_analyst, designer |
-| requirements_question_checklist.md | 需求提问检查清单 | req_analyst (Mode A) |
-| ascendc_programming_guide.md | 编程模型概述（regbase/membase） | designer |
-| process_cards.md | 过程恢复卡 | 所有 Agent（上下文压缩后） |
-| hook_interface.md | Hook 接口定义 | 系统级 |
+| common/operator_classification.md | 算子 5 级复杂度分类 | req_analyst, designer |
+| common/requirements_question_checklist.md | 需求提问检查清单 | req_analyst (Mode A) |
+| common/ascendc_programming_guide.md | 编程模型概述（regbase/membase） | designer |
+| common/process_cards.md | 过程恢复卡 | 所有 Agent（上下文压缩后） |
+| common/hook_interface.md | Hook 接口定义 | 系统级 |
+| common/repo_cmake_conventions.md | CMake 构建规范 | implementer |
+| common/performance_patterns_shared.md | 通用性能优化模式 | designer, implementer |
 
 ## ascend950 知识（docs/knowledge/950/）
 

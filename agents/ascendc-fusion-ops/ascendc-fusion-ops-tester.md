@@ -144,7 +144,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | cannsim 执行指南 | `skills/cannsim/SKILL.md` | 使用 cannsim 时 |
 | 硬件规格 | `${PLATFORM_DIR}/hardware_spec.md` | 估算 UB 容量时 |
 | 常见陷阱 | `${PLATFORM_DIR}/pitfalls_*.md` | 按需读取与测试相关的文件 |
-| 算子分类 | `docs/knowledge/operator_classification.md` | 判断算子类别时 |
+| 算子分类 | `docs/knowledge/common/operator_classification.md` | 判断算子类别时 |
 
 **知识检索协议**：
 
