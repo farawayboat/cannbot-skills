@@ -88,7 +88,7 @@ ${OPERATOR_NAME}/
 
 ## 参考资料
 
-- 设计文档：docs/design.md（待生成）
+- 设计文档：docs/DESIGN.md（待生成）
 - 环境检查：docs/environment.json（待生成）
 README_EOF
 
