@@ -10,6 +10,7 @@ This document covers kernel code patterns, common errors, and prevention strateg
 
 ---
 
+<!-- @keywords: regbase, membase, 范式混淆, TilingKey, simplified_key.ini, API签名, __VEC_SCOPE__, RegTensor, MaskReg -->
 ## Category 1: Common Error Patterns
 
 ### Pattern A: Paradigm Mixing
@@ -59,6 +60,7 @@ Do not use regbase API signatures in membase code. Specifically:
 
 ---
 
+<!-- @keywords: CopyIn, Compute, CopyOut, TPipe, TQue, Init, Process, AllocTensor, EnQue, DeQue, FreeTensor, 三级流水 -->
 ## Category 2: Correct membase Pattern
 
 ### Standard Operator Structure
@@ -145,6 +147,7 @@ __aicore__ inline void OpNameKernel<T>::CopyOut(uint32_t progress) {
 
 ---
 
+<!-- @keywords: simplified_key.ini, _def.cpp, CMakeLists.txt, AddConfig, SUPPORT_COMPUTE_UNIT, TILING_KEY_IS, binary配置 -->
 ## Category 3: Configuration File Patterns
 
 ### Working `simplified_key.ini`

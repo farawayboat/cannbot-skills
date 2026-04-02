@@ -7,6 +7,7 @@
 本文档说明 ascend910b 平台上 Ascend C 算子的完整工程结构、各文件职责和实现模板。
 ascend910b 使用 **membase 编程范式**（membase API），核心文件为 `<op>.cpp` + `<op>.h`，tiling 位于 `op_host/` 直接下或 `pipeline/` 子目录。
 
+<!-- @keywords: op_host, op_kernel, op_graph, framework, examples, CMakeLists.txt, _def.cpp, _infershape.cpp, _tiling.cpp, 目录布局 -->
 ## 1. 目录结构
 
 ### 1.1 ops-nn membase 目录布局（ascend910b 典型）
@@ -84,6 +85,7 @@ add_modules_sources(HOSTNAME ${OPHOST_NAME} MODE PRIVATE DIR ${CMAKE_CURRENT_SOU
 
 > **致命陷阱**：`add_all_modules_sources()` 是 ops-math 专用宏。在 ops-nn / ops-cv / ops-transformer 仓库中**严禁使用**此宏。混用会导致编译失败（CMake 找不到宏定义）。`validate_op.py` 已将此检测为 error 级别。
 
+<!-- @keywords: _def.cpp, _infershape.cpp, _tiling.h, _tiling.cpp, _tiling_data.h, .cpp, .h, BEGIN_TILING_DATA_DEF, GET_TILING_DATA, 算子定义, Shape推导, 核函数入口 -->
 ## 2. 各文件详解
 
 ### 2.1 op_host/<op_name>_def.cpp — 算子定义
@@ -341,6 +343,7 @@ int main() {
 }
 ```
 
+<!-- @keywords: elementwise, broadcast, 一元, 二元, 属性, InferShape4Elewise, 带属性算子 -->
 ## 3. 不同算子类型的文件差异
 
 ### 3.1 一元 elementwise（如 abs, relu, exp）
@@ -372,10 +375,12 @@ int main() {
 | _tiling_data.h | TilingData 增加自定义字段 |
 | .h | 从 TilingData 读取属性字段 |
 
+<!-- @keywords: 命名规范, coding_conventions.md -->
 ## 4. 命名规范
 
 命名规范详见 `coding_conventions.md`。
 
+<!-- @keywords: include, op_def_registry.h, op_impl_registry.h, kernel_operator.h, tilingdata_base.h, tiling_api.h -->
 ## 5. Include 路径惯例
 
 ```cpp
@@ -392,6 +397,7 @@ int main() {
 #include "<op_name>.h"                      // .cpp (kernel 类实现)
 ```
 
+<!-- @keywords: dependency_parser, OPTYPE, add_modules_sources, add_all_modules_sources, 注册, 可发现性, ops-nn, ops-math -->
 ## 6. 仓库级算子注册与 dependency_parser 可发现性
 
 **重要**：算子代码目录创建后，必须确保该算子能被仓库的构建系统发现。ops-nn / ops-transformer 等仓库使用 `scripts/util/dependency_parser.py` 解析算子依赖关系。
@@ -408,6 +414,7 @@ int main() {
    cd {workspace_root}/<repo> && python scripts/util/dependency_parser.py --ops <op_name>
    ```
 
+<!-- @keywords: operator_list.yaml, CI, build.sh, 注册, does not configed op, scripts/ci -->
 ## 7. CI 构建系统算子注册（operator_list.yaml）
 
 **重要**：新算子代码写入目标仓库后，还需注册到 CI 构建配置文件中。

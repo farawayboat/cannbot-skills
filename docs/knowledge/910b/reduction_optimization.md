@@ -9,6 +9,7 @@
 
 ---
 
+<!-- @keywords: Binary-Add, ReduceMax, ReduceSum, workBuf, 对齐, 8元素, 16元素, log2, 归约原理 -->
 ## 1. Binary-Add 归约原理
 
 ### 1.1 ReduceMax/ReduceSum 内部机制
@@ -56,6 +57,7 @@ int64_t countAlign = (actualCount + 7) / 8 * 8;  // fp32: align to 8
 
 ---
 
+<!-- @keywords: ReduceMax, ReduceSum, WholeReduceMax, WholeReduceSum, membase, workLocal, count, 签名 -->
 ## 2. membase API 签名 (ascend910b)
 
 membase 下归约 API 签名:
@@ -89,6 +91,7 @@ WholeReduceMax(dst, src, count);
 
 ---
 
+<!-- @keywords: segment, 跨段聚合, globalMax, globalSum, ubFactor, Exp, Adds, FLT_MAX, recipSum -->
 ## 3. 跨 Segment 归约聚合
 
 ### 3.1 场景说明
@@ -167,6 +170,7 @@ float recipSum = 1.0f / globalSum;
 
 ---
 
+<!-- @keywords: pad, Duplicate, FLT_MAX, countAlign, 动态长度, 非对齐, 填充 -->
 ## 4. 动态长度归约
 
 ### 4.1 问题场景
@@ -208,6 +212,7 @@ if (countAlign > actualCount) {
 
 ---
 
+<!-- @keywords: workBuf, UB预算, ubFactor, RESERVED, full-load, non-full-load, 复用, 最小大小, 32bytes -->
 ## 5. Work Buffer 分配模式
 
 ### 5.1 UB 预算分配

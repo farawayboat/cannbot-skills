@@ -10,6 +10,7 @@
 
 ---
 
+<!-- @keywords: PipeBarrier, PIPE_V, PIPE_MTE2, PIPE_MTE3, PIPE_MTE1, PIPE_M, PIPE_FIX, PIPE_ALL, 流水线屏障, 同步 -->
 ## §1 PipeBarrier [MR]
 
 ### 完整 PIPE 类型
@@ -60,6 +61,7 @@ PipeBarrier<PIPE_MTE1>();
 
 ---
 
+<!-- @keywords: HardEvent, V_MTE2, MTE2_V, V_MTE3, MTE3_V, V_S, S_V, M_MTE1, MTE1_M, SetFlag, WaitFlag, 硬件事件 -->
 ## §2 HardEvent 枚举 [MR]
 
 `HardEvent` 枚举定义了两个硬件单元之间的流水线依赖关系。命名规则为 `触发方_等待方`（即"A 写完数据，B 可以开始读"的语义）。
@@ -130,6 +132,7 @@ AscendC::WaitFlag<AscendC::HardEvent::M_FIX>(l0CEventID_ & 0x1);
 
 ---
 
+<!-- @keywords: GetTPipePtr, FetchEventID, AllocEventID, ReleaseEventID, event_t, 事件管理, 双缓冲, bufferIdx -->
 ## §3 GetTPipePtr() 事件管理 [M*]
 
 ### 三种方法
@@ -223,6 +226,7 @@ void MoePermuteProb::ReleaseEvent()
 
 ---
 
+<!-- @keywords: CrossCoreSetFlag, CrossCoreWaitFlag, SYNC_MODE0, SYNC_MODE2, SYNC_MODE4, AIC, AIV, 跨核同步, flagId -->
 ## §4 CrossCoreSetFlag / CrossCoreWaitFlag [MR]
 
 用于 AIC（Cube 核）和 AIV（Vector 核）之间的跨核同步。两个模板参数分别是同步模式和流水线类型。
@@ -328,6 +332,7 @@ CrossCoreSetFlag<SYNC_MODE4, PIPE_MTE1>(SYNC_AIV_AIC_FLAG);
 
 ---
 
+<!-- @keywords: DataCacheCleanAndInvalid, CacheLine, SINGLE_CACHE_LINE, ENTIRE_DATA_CACHE, DcciDst, CACHELINE_OUT, CACHELINE_ALL, SyncAll, L2 Cache, 原子操作 -->
 ## §5 DataCacheCleanAndInvalid [MR]
 
 用于刷新 L2 Cache，确保原子操作或 SetValue 写入的数据对所有核可见。常与 `SyncAll()` 配合使用实现真正的多核一致性。
@@ -419,6 +424,7 @@ DataCacheCleanAndInvalid<T, CacheLine::ENTIRE_DATA_CACHE>(totalWeightGm_);
 
 ---
 
+<!-- @keywords: AIC, AIV, 流水线, 双缓冲, 乒乓, AllReduce, SetAtomicAdd, SetAtomicMax, 多核归约 -->
 ## §6 典型跨核协同模式速查
 
 ### 模式 1：AIC（Cube）+ AIV（Vector）流水线

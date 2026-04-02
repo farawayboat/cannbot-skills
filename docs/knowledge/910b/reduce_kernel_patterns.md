@@ -9,6 +9,7 @@ API 签名和 work buffer 规则见 `reduction_optimization.md`，tiling 策略�
 
 ---
 
+<!-- @keywords: ReduceSum, ReduceMax, rsqrt, Sqrt, Div, Muls, Adds, Duplicate, 向量化, 标量禁止, Newton-Raphson -->
 ## 1. 归约后续计算：必须向量化
 
 ### 核心原则
@@ -81,6 +82,7 @@ float result = sqrtf(variance);
 
 ---
 
+<!-- @keywords: ReduceSumHalfInterval, 二分折叠, half-interval, WholeReduceSum, findPowerOfTwo, 小尺寸fallback, workBuf -->
 ## 2. 二分折叠归约实现（ReduceSumHalfInterval）
 
 ### 适用场景
@@ -133,6 +135,7 @@ if (count < 256) {
 
 ---
 
+<!-- @keywords: Duplicate, Mul, Muls, 广播, broadcast, GetValue, V_S, S_V, 标量广播乘 -->
 ## 3. 归约结果广播乘法
 
 归约后通常需要将标量结果广播到整行做 elementwise 乘法（如 x * rstd、x * (1/sum)）。
@@ -167,6 +170,7 @@ Muls 需要 V_S + S_V 同步（GetValue 是 vector→scalar 传输），有少�
 
 ---
 
+<!-- @keywords: DataCopy, 32字节, 对齐, blockFactor, MIN_BLOCK_FACTOR, 多核, DMA, 越界覆盖 -->
 ## 4. 多核归约输出的 DMA 对齐问题
 
 ### 问题描述
@@ -218,6 +222,7 @@ DataCopy(rstdGm[offset], rstdLocal, alignedCount);
 
 ---
 
+<!-- @keywords: non-full-load, split-d, 跨片累加, Add, Duplicate, colLoopNum, ELEM_PER_BLK_FP32 -->
 ## 5. Non-Full-Load 跨片归约累加
 
 ### 场景
@@ -258,6 +263,7 @@ sumBuf.SetValue(0, accum);  // S_V 同步
 
 ---
 
+<!-- @keywords: bm_add_rms_norm, bm_rms_norm, add_layer_norm, add_rms_norm_dynamic_quant, softmax_v2, 参考实现 -->
 ## 6. 参考实现索引
 
 | 算子 | 文件 | 关键函数/模式 | 要点 |

@@ -15,6 +15,7 @@
 
 本文档描述 Ascend C 算子中的 Tiling（数据分片）策略，帮助 AI 生成正确的 Tiling 代码。
 
+<!-- @keywords: tiling, UB, tile, 分片, coreNum, ubSize, blockDim, totalLength, tileNum, tileLength -->
 ## 1. Tiling 概述
 
 ### 1.1 为什么需要 Tiling
@@ -44,6 +45,7 @@
 | `tileNum` | 每个核处理的 tile 数 |
 | `tileLength` | 每个 tile 的元素数 |
 
+<!-- @keywords: elementwise, ElewiseBaseTiling, DoTiling, EleBaseTilingData, blockNum, TilingKey, BF16 -->
 ## 2. Elementwise Tiling
 
 ### 2.1 原理
@@ -115,6 +117,7 @@ ge::graphStatus SetTilingData() {
 }
 ```
 
+<!-- @keywords: broadcast, BroadcastBaseTiling, schMode, GET_TPL_TILING_KEY, mixed dtype, 广播 -->
 ## 3. Broadcast Tiling
 
 ### 3.1 原理
@@ -219,6 +222,7 @@ public:
 };
 ```
 
+<!-- @keywords: TilingPrepare, GetCompiledInfo, PlatformAscendC, GetCoreNumAiv, GetCoreMemSize, 编译期 -->
 ## 4. TilingPrepare 阶段
 
 所有算子都需要在编译期获取平台信息：
@@ -243,6 +247,7 @@ ge::graphStatus TilingPrepareForXxx(gert::TilingParseContext* context)
 }
 ```
 
+<!-- @keywords: workspace, GetWorkspaceSizes, 16MB, Device内存, 临时空间 -->
 ## 5. Workspace
 
 Workspace 是临时工作空间，通过 Device 内存分配：
@@ -263,6 +268,7 @@ ge::graphStatus SetTilingData() {
 - 简单 elementwise: 16MB (16777216)
 - 复杂算子: 根据实际需求计算
 
+<!-- @keywords: GetAttrs, GetAttrPointer, 属性, alpha, scale, TilingData, 属性传递 -->
 ## 6. 带属性的 Tiling
 
 ### 6.1 Host 端读取属性
@@ -309,6 +315,7 @@ float alpha = td.alpha;
 float scale = td.scale;
 ```
 
+<!-- @keywords: IsScalar, 标量输入, g_vec_1_shape, EnsureNotScalar, shape为空 -->
 ## 7. Scalar 输入处理
 
 某些算子的输入可能是标量（shape 为空）：
@@ -330,6 +337,7 @@ const gert::Shape& inputShape = EnsureNotScalar(
     inputStorageShape->GetStorageShape());
 ```
 
+<!-- @keywords: 流程图, TilingPrepare, Tiling, Kernel, SetBlockDim, SetTilingKey, baseTiling -->
 ## 8. 完整 Tiling 流程图
 
 ```

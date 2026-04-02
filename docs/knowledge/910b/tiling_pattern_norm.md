@@ -6,6 +6,7 @@
 
 > 910b implementation follows membase convention. Norm tiling on ascend910b uses the membase paradigm with hand-written tiling logic.
 
+<!-- @keywords: rms_norm, layer_norm, group_norm, batch_norm, add_layer_norm, add_rms_norm, normalization, 归一化 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -21,6 +22,7 @@ Level 4（复杂模式）：全局聚合（行级），多遍遍历（可能需�
 
 ---
 
+<!-- @keywords: 手写tiling, 无框架, 融合norm, membase -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -32,6 +34,7 @@ Level 4（复杂模式）：全局聚合（行级），多遍遍历（可能需�
 
 ---
 
+<!-- @keywords: full-load, split, numCol, numRow, ubFactor, colFoldFactor, epsilon, avgFactor, BEGIN_TILING_DATA_DEF -->
 ## 3. Tiling 算法
 
 ### 3.1 多遍模式选择决策树
@@ -101,6 +104,7 @@ constexpr uint32_t NORM_PIPELINE_SPLIT = 602;   // Split 模式
 
 ---
 
+<!-- @keywords: TilingForMyNorm, numRow, numCol, blockFactor, fullLoadCost, NORM_PIPELINE_NORMAL, NORM_PIPELINE_SPLIT -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 ascend910b — `_tiling.cpp`
@@ -197,6 +201,7 @@ float avgFactor = 1.0f / static_cast<float>(numCol);
 
 ---
 
+<!-- @keywords: rms_norm, add_rms_norm, layer_norm_v3, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：rms_norm
@@ -216,6 +221,7 @@ float avgFactor = 1.0f / static_cast<float>(numCol);
 
 ---
 
+<!-- @keywords: 跨核拆行禁止, numCol对齐, epsilon, full-load, colFoldFactor, set_ -->
 ## 6. 模式专属陷阱
 
 ### 6.1 不能跨核拆分一行（致命）

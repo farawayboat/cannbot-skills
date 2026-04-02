@@ -14,6 +14,7 @@
 
 ---
 
+<!-- @keywords: Sigmoid, Tanh, Gelu, SoftMax, LayerNorm, RmsNorm, Matmul, TopK, Sort, Ceil, Floor, Sin, Cos, CumSum, 高阶API -->
 ## §A+ 高阶计算 API -> api_reference_membase.md §5
 
 > 基于基础 API 封装的算法级 API，跨版本兼容，适用于常见计算模式。
@@ -45,6 +46,7 @@
 
 ---
 
+<!-- @keywords: DataCopy, DataCopyPad, TPipe, TQue, TBuf, LocalTensor, PipeBarrier, SetFlag, WaitFlag, CrossCoreSetFlag, SyncAll, DataCacheCleanAndInvalid -->
 ## §B 内存管理与同步 API -> api_reference_membase.md §4, api_reference_sync.md
 
 ### 数据传输 -> api_reference_membase.md §4
@@ -76,6 +78,7 @@
 
 ---
 
+<!-- @keywords: CreateMask, UpdateMask, GatherMask, MaskAnd, MaskOr, SetMaskCount, SetMaskNorm, SetVectorMask, ResetMask, MaskMode -->
 ## §C Mask 操作
 
 ### Mask 创建与修改
@@ -86,6 +89,7 @@
 
 ---
 
+<!-- @keywords: Vec::, Abs, Add, Cast, Compare, Div, Exp, Log, Mul, Sqrt, Select, ElemwiseUnaryOP, ElemwiseBinaryOP, DAG -->
 ## §D DAG Vec:: 白名单 -> api_reference_dag.md
 
 > 完整的 Vec:: 操作列表（46 个）、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板均已移至 `api_reference_dag.md`。
@@ -96,6 +100,7 @@
 
 ---
 
+<!-- @keywords: CMPMODE, RoundMode, CAST_NONE, CAST_RINT, SatMode, HardEvent, QuePosition, TPosition, MemType, MaskMode, PaddingMode -->
 ## §E 枚举与类型常量
 
 ### 比较模式（CMPMODE，无下划线）
@@ -127,6 +132,7 @@
 
 ---
 
+<!-- @keywords: BEGIN_TILING_DATA_DEF, REGISTER_TILING_DEFAULT, IMPL_OP_OPTILING, GET_TILING_DATA, TILING_KEY_IS, KERNEL_TASK_TYPE_DEFAULT, CeilDiv, GetBlockIdx -->
 ## §F Tiling 与 Kernel 基础设施 -> api_reference_host.md
 
 ### TilingData 定义宏
@@ -152,6 +158,7 @@
 
 ---
 
+<!-- @keywords: TilingContext, StorageShape, GetStorageShape, GetDim, GetDimNum, GetShapeSize, RuntimeAttrs, GetAttrPointer, PlatformAscendC, gert -->
 ## §G Host 侧 gert API 白名单 -> api_reference_host.md
 
 > **类型层次说明**：`context->GetInputShape(i)` 返回 `const gert::StorageShape*`（非 `gert::Shape*`）。
@@ -221,6 +228,7 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 
 ---
 
+<!-- @keywords: 幻觉, hallucination, SetWaitFlag, sqrtf, optiling, RegTensor, MaskReg, MicroAPI, SetVar, 禁止, 不存在 -->
 ## §H 不存在 API 与常见幻觉
 
 > 本节分为两类：(1) **禁止** — 确认不存在的 API，使用必定编译失败；(2) **不推荐** — 可编译但有更好替代。

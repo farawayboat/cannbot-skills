@@ -11,6 +11,7 @@
 
 ---
 
+<!-- @keywords: Ascend910B, Atlas A2, 220x, 分离模式, arch32, SoC, ascend910b -->
 ## 1. 芯片平台信息
 
 | SoC 版本 | 短版本名 | 产品系列 | 架构 | 核模式 | build.sh `--soc` |
@@ -27,6 +28,7 @@
 
 ---
 
+<!-- @keywords: AIC, AIV, coreNum, GetCoreNum, GetCoreNumAiv, GetCoreNumAic, blockDim, 48, 40, 24, 20 -->
 ## 2. 核数
 
 | 芯片 | AI Core (AIC) | Vector Core (AIV) | AIC:AIV 比 | `GetCoreNum()` 返回值 |
@@ -62,6 +64,7 @@ context->SetBlockDim(blockDim);
 
 ---
 
+<!-- @keywords: UB, 192KB, L1, 512KB, L0A, L0B, L0C, L2, Bank, GetCoreMemSize, GetCoreMemBw, 内存层次 -->
 ## 3. 内存层次与容量
 
 ### 3.1 内存大小（每核）
@@ -114,6 +117,7 @@ platform.GetCoreMemBw(platform_ascendc::CoreMemType::L2, bw);    // L2 带宽
 
 ---
 
+<!-- @keywords: 32B, 对齐, ONE_BLK_SIZE, DataCopy, Fractal, C0, 512B, 128B, alignment -->
 ## 4. 内存对齐要求
 
 | 存储单元 | 对齐要求 | 说明 |
@@ -138,6 +142,7 @@ platform.GetCoreMemBw(platform_ascendc::CoreMemType::L2, bw);    // L2 带宽
 
 ---
 
+<!-- @keywords: Scalar, Cube, Vector, MTE1, MTE2, MTE3, Fixpipe, AI Core, 计算单元, 搬运引擎, 数据流 -->
 ## 5. AI Core 内部架构
 
 ### 5.1 计算单元
@@ -187,6 +192,7 @@ GM --MTE2--> L1 --MTE1--> L0B -+
 
 ---
 
+<!-- @keywords: DataBlock, 256B, FP16, FP32, 128元素, 64元素, repeatTime, 向量计算 -->
 ## 6. Vector 计算规格
 
 - 每次执行处理 **8 个 DataBlock**（8 x 32B = 256B）
@@ -197,6 +203,7 @@ GM --MTE2--> L1 --MTE1--> L0B -+
 
 ---
 
+<!-- @keywords: SetFlag, WaitFlag, PipeBarrier, CrossCoreSetFlag, CrossCoreWaitFlag, flagId, 核内同步, 跨核同步 -->
 ## 7. 流水线同步
 
 ### 7.1 核内同步
@@ -221,6 +228,7 @@ AscendC::CrossCoreWaitFlag<flagId>(id);    // 等待跨核 flag
 
 ---
 
+<!-- @keywords: MKN, 16, Matmul, ubblock_size, 32 -->
 ## 8. Matmul 默认 MKN
 
 | 芯片 | 默认 MKN | 说明 |
@@ -231,6 +239,7 @@ ubblock_size 均为 32（字节），即 UB 最小访问粒度。
 
 ---
 
+<!-- @keywords: Bank冲突, ICache, 16KB, 搬运带宽, Scalar, 尾块, padding, 性能 -->
 ## 9. 性能注意事项
 
 1. **多核访问同地址 GM**：硬件串行化，性能下降 10~20%

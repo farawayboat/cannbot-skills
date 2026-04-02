@@ -10,6 +10,7 @@
 
 ---
 
+<!-- @keywords: include, 头文件, kernel_operator.h, tiling_api.h, platform_ascendc.h, tilingdata_base.h, op_def_registry.h, 编译错误 -->
 ## 1. Include 验证（失败占比 ~50%）
 
 每种文件类型有固定的必需头文件。缺失任何一个都会导致编译错误。
@@ -80,6 +81,7 @@ using namespace Ops::Base;
 
 ---
 
+<!-- @keywords: GetStorageShape, GetInputShape, GetDim, GetDimNum, ShapeHolder, OriginShape, 空指针, StorageShape -->
 ## 2. StorageShape API 正确用法（失败占比 ~16%）
 
 ### 正确用法
@@ -119,6 +121,7 @@ const auto& shape = context->GetInputShape(0)->GetOriginShape();  // X OriginSha
 
 ---
 
+<!-- @keywords: TilingKey, SetTilingKey, TILING_KEY_IS, binary.json, tilingKeyList, GET_TPL_TILING_KEY, 一致性 -->
 ## 3. TilingKey 一致性（失败占比 ~30%）
 
 TilingKey 必须在三处保持完全一致：
@@ -180,6 +183,7 @@ tilingContext->SetTilingKey(tilingKey);
 
 ---
 
+<!-- @keywords: namespace, ops, optiling, AscendC, using namespace, _struct.h, _def.cpp, 命名空间 -->
 ## 4. Namespace 规则（失败占比 ~10%）
 
 ### 各文件类型的 namespace 规则
@@ -202,6 +206,7 @@ tilingContext->SetTilingKey(tilingKey);
 
 ---
 
+<!-- @keywords: TilingPrepare, TilingParse, TilingContext, TilingParseContext, CompileInfo, 编译期, 运行期, GetPlatformInfo -->
 ## 5. TilingPrepare vs Tiling 阶段区分（失败占比 ~20%）
 
 ### 两阶段对比
@@ -267,6 +272,7 @@ IMPL_OP_OPTILING(MyOp, context) {
 
 ---
 
+<!-- @keywords: BEGIN_TILING_DATA_DEF, plain struct, op_host, op_kernel, 字段顺序, 序列化, ccec, set_ -->
 ## 6. BEGIN_TILING_DATA_DEF 宏使用规则
 
 ### Host 侧 vs Kernel 侧

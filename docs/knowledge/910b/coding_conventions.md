@@ -6,6 +6,7 @@
 
 本文档描述 Ascend C 算子代码的编码规范，供 AI 代码生成 Agent 参考以生成风格一致的代码。
 
+<!-- @keywords: snake_case, PascalCase, camelCase, _def.cpp, _apt.cpp, _struct.h, _tiling.cpp, 文件命名, 类名, 命名空间, ops, optiling -->
 ## 1. 命名规范
 
 ### 1.1 文件命名
@@ -91,6 +92,7 @@
 #define ABS_STRUCT_H
 ```
 
+<!-- @keywords: 版权声明, include顺序, using namespace, copyright, 头文件, 代码结构 -->
 ## 2. 代码结构规范
 
 ### 2.1 文件头部注释
@@ -144,6 +146,7 @@ using namespace XxxNs;
 // 在 .h 文件中避免 using namespace，或限定在命名空间内
 ```
 
+<!-- @keywords: OpDef, DataType, Format, ExtendCfgInfo, opFile.value, AddConfig, 一一对应, dtype组合 -->
 ## 3. OpDef 编码规范
 
 ### 3.1 DataType / Format 对应
@@ -182,6 +185,7 @@ this->Output("y").DataType({ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_INT32});
 // 必须与 op_kernel/ 下的实际文件名一致
 ```
 
+<!-- @keywords: OP_CHECK_NULL_WITH_CONTEXT, TilingKey, constexpr, 属性位置, ATTR_POS, 空指针检查 -->
 ## 4. Tiling 编码规范
 
 ### 4.1 错误处理
@@ -217,6 +221,7 @@ const int ATTR_SCALE_POS = 1;
 const int ATTR_INPUT_SCALE_POS = 2;
 ```
 
+<!-- @keywords: TilingData, DTYPE_X, DTYPE_Y, KernelXxx, TPipe, TQue, GlobalTensor, 属性传递, 模板 -->
 ## 5. Kernel 编码规范
 
 ### 5.1 属性传递
@@ -271,6 +276,7 @@ private:
 };
 ```
 
+<!-- @keywords: CMakeLists.txt, SUPPORT_COMPUTE_UNIT, SUPPORT_TILING_DIR, add_all_modules_sources, ACLNNTYPE, OPTYPE -->
 ## 6. CMakeLists.txt 规范
 
 ```cmake
@@ -288,6 +294,7 @@ add_all_modules_sources(
 )
 ```
 
+<!-- @keywords: 注释, comment, 单行注释, 中文注释 -->
 ## 7. 注释规范
 
 ```cpp
@@ -301,6 +308,7 @@ uint32_t blockIdx = GetBlockIdx();  // 当前核索引
 // 走新的模板tiling
 ```
 
+<!-- @keywords: GM, UB, MTE, AIV, AIC, APT, Brc, 缩写, Global Memory, Unified Buffer -->
 ## 8. 常用缩写对照
 
 | 缩写 | 全称 | 说明 |

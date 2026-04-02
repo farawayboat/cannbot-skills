@@ -4,6 +4,7 @@
      @platform: ascend910b -->
 # ops-math 仓编译指南 (Ascend910B)
 
+<!-- @keywords: ASCEND_HOME_PATH, CANN, 环境变量, ascend-toolkit, INCLUDE_PATH, lib64, compiler -->
 ## 1. 前置条件
 
 ### 1.1 CANN 环境
@@ -69,6 +70,7 @@ ops-math/
 
 ---
 
+<!-- @keywords: build.sh, --pkg, --soc, --ops, -j16, 编译, 单个算子, 多个算子 -->
 ## 2. 基本编译命令
 
 所有编译命令都在 `ops-math/` 根目录下执行。
@@ -104,6 +106,7 @@ ASCEND_HOME_PATH=/path/to/cann bash build.sh --pkg --soc=ascend910b -j16
 
 ---
 
+<!-- @keywords: ascend910b, membase, pipeline, SUPPORT_COMPUTE_UNIT, SUPPORT_TILING_DIR -->
 ## 3. SoC 平台信息
 
 本指南针对 **ascend910b** 平台：
@@ -140,6 +143,7 @@ set(SUPPORT_TILING_DIR   "pipeline")
 
 ---
 
+<!-- @keywords: --pkg, --ophost, --opkernel, -u, --run_example, ccec, build_binary, build_package, .run -->
 ## 4. 编译模式详解
 
 ### 4.1 `--pkg`（完整打包模式）
@@ -200,6 +204,7 @@ bash build.sh --run_example abs eager cust --vendor_name=custom
 
 ---
 
+<!-- @keywords: --vendor_name, --build-type, --experimental, --dump_cce, --tiling_key, --make_clean, Debug -->
 ## 5. 高级编译选项
 
 ### 5.1 `--vendor_name`（自定义包名）
@@ -262,6 +267,7 @@ bash build.sh --make_clean
 
 ---
 
+<!-- @keywords: .run, --install, --install-path, vendors, op_api, op_impl, libcust_opapi.so, 安装 -->
 ## 6. 安装 .run 包
 
 编译生成的 `.run` 文件是一个自解压安装包。
@@ -299,6 +305,7 @@ opp/vendors/custom_math/
 
 ---
 
+<!-- @keywords: 初次编译, 快速验证, 重新编译, Debug模式, 清理, 常见场景 -->
 ## 7. 常见场景速查
 
 ### 场景 1：新开发了一个算子，做初次编译验证
@@ -356,6 +363,7 @@ bash build.sh --pkg --soc=ascend910b --ops=my_op -j16
 
 ---
 
+<!-- @keywords: 找不到头文件, FATAL_ERROR, 算子未编译, ccec报错, .run不生效, 常见问题, FAQ -->
 ## 8. 常见问题
 
 ### Q1：编译报找不到 CANN 头文件或库
@@ -406,6 +414,7 @@ cat $ASCEND_HOME_PATH/opp/vendors/custom_math/op_impl/ai_core/tbe/config/aic-asc
 
 ---
 
+<!-- @keywords: 速查表, 命令, build.sh, --pkg, --ophost, --opkernel, -u, --make_clean -->
 ## 9. 一行命令速查表
 
 | 用途 | 命令 |

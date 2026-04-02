@@ -6,6 +6,7 @@
 
 > 910b implementation follows membase convention. This document covers the shared reduction tiling concepts applicable to ascend910b's membase paradigm.
 
+<!-- @keywords: reduce_sum, reduce_max, reduce_min, reduce_mean, reduce_prod, dot, l2_loss, reduction -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -21,6 +22,7 @@ Level 4（复杂模式）：全局聚合，可能需要多遍遍历
 
 ---
 
+<!-- @keywords: 手写tiling, membase, CopyIn, Compute, CopyOut, 三级流水 -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -33,6 +35,7 @@ Level 4（复杂模式）：全局聚合，可能需要多遍遍历
 
 ---
 
+<!-- @keywords: totalLength, blockFactor, lastBlockFactor, tileSize, ubSize, BEGIN_TILING_DATA_DEF, REDUCE_PIPELINE_NORMAL -->
 ## 3. Tiling 算法
 
 ### 3.1 数据分区策略
@@ -85,6 +88,7 @@ constexpr uint32_t REDUCE_PIPELINE_SPLIT = 102;
 
 ---
 
+<!-- @keywords: TilingForMyReduce, GetInputShape, GetShapeSize, set_totalLength, SetBlockDim, SetTilingKey -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 ascend910b — `_tiling.cpp`
@@ -147,6 +151,7 @@ IMPL_OP_OPTILING(MyReduceOp).Tiling(TilingForMyReduce);
 
 ---
 
+<!-- @keywords: reduce_sum_v2, l2_loss, ops-nn, ops-math, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：reduce_sum_v2（如有 910b 版本）
@@ -159,6 +164,7 @@ IMPL_OP_OPTILING(MyReduceOp).Tiling(TilingForMyReduce);
 
 ---
 
+<!-- @keywords: dtype分发, BF16, axes, 负数axis, reduce轴禁止切分, 跨tile累加, set_ -->
 ## 6. 模式专属陷阱
 
 ### 6.1 dtype 分发必须覆盖所有支持类型

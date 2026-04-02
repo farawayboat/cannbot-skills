@@ -15,6 +15,7 @@
 
 membase 是 ascend910b（及 ascend310p 等）的编程范式，使用 TQue/TBuf 管理 UB 内存，通过 DataCopy 在 GM<->UB 间搬运数据，Tensor 级 API 进行计算。
 
+<!-- @keywords: kernel_operator.h, extern "C", __global__, __aicore__, GM_ADDR, KERNEL_TASK_TYPE_DEFAULT, REGISTER_TILING_DEFAULT, GET_TILING_DATA, TILING_KEY_IS, 核函数入口 -->
 ## §1 核函数基础
 
 ```cpp
@@ -38,6 +39,7 @@ if (TILING_KEY_IS(101UL)) { /* 变体 A */ }
 else if (TILING_KEY_IS(102UL)) { /* 变体 B */ }
 ```
 
+<!-- @keywords: TPipe, TQue, TBuf, VECIN, VECOUT, VECCALC, InitBuffer, AllocTensor, EnQue, DeQue, FreeTensor, LocalTensor, double-buffer, 内存管理 -->
 ## §2 内存管理：TPipe / TQue / TBuf
 
 ```cpp
@@ -102,6 +104,7 @@ LocalTensor<float> tmp = tmpBuf.Get<float>();   // 直接获取，无需 Alloc/F
 参考实现：`bm_add_rms_norm` — 输入 x1/x2 用 `TQue inQueueX1/X2`，gamma 用 `TQue inQueueGamma`，中间 fp32 buffer 用 `TBuf xFp32Buff`。
 `add_layer_norm` — 同样模式，输入/输出用 TQue，中间计算用 TBuf。
 
+<!-- @keywords: GlobalTensor, LocalTensor, SetGlobalBuffer, GetValue, SetValue, GetBlockIdx, __gm__, GM -->
 ## §3 GlobalTensor / LocalTensor
 
 ```cpp
@@ -121,6 +124,7 @@ xLocal.SetValue(index, val);
 uint32_t blockIdx = GetBlockIdx();
 ```
 
+<!-- @keywords: DataCopy, DataCopyPad, DataCopyExtParams, DataCopyPadExtParams, DataCopyParams, blockCount, blockLen, srcStride, dstStride, 搬运, GM, UB -->
 ## §4 数据搬运
 
 ```cpp
@@ -153,6 +157,7 @@ copyParams.dstStride = dstStride;
 DataCopy(dst, src, copyParams);
 ```
 
+<!-- @keywords: Abs, Exp, Ln, Relu, Reciprocal, Sqrt, Rsqrt, Neg, Add, Sub, Mul, Div, Max, Min, Adds, Muls, Cast, Compare, Select, 向量计算, count, 32B对齐 -->
 ## §5 Tensor 级向量计算
 
 所有计算 API 的 `count` 参数为**元素数量**（非字节数），需 32B 对齐。
@@ -193,6 +198,7 @@ Compare(dst, src0, src1, CMPMODE::GT, count);  // GT/GE/LT/LE/EQ/NE
 Select(dst, sel, src0, src1, SELMODE::VSEL_TENSOR_TENSOR_MODE, count);
 ```
 
+<!-- @keywords: ReduceMax, ReduceMin, ReduceSum, WholeReduceSum, workBuf, 归约, reduce, ReduceSumHalfInterval, 二分折叠 -->
 ## §6 归约运算
 
 ### membase 归约 API
@@ -236,6 +242,7 @@ for (uint32_t i = 0; i < rowNum; i++) {
 }
 ```
 
+<!-- @keywords: PipeBarrier, PIPE_V, PIPE_MTE2, PIPE_MTE3, PIPE_ALL, SetFlag, WaitFlag, HardEvent, V_S, S_V, MTE2_V, FetchEventID, 同步 -->
 ## §7 同步与 membase 控制
 
 ```cpp
@@ -277,6 +284,7 @@ WaitFlag<HardEvent::MTE2_V>(evtMTE2V);
 
 > 完整 HardEvent 枚举见 `api_reference_sync.md`
 
+<!-- @keywords: PRINTF, DumpTensor, GetBlockIdx, ONE_BLK_SIZE, ELEM_PER_BLK_FP32, ELEM_PER_BLK_FP16, 对齐计算, 调试 -->
 ## §8 调试 API
 
 ```cpp
@@ -298,6 +306,7 @@ constexpr uint32_t ELEM_PER_BLK_FP16 = 16;      // half 每 block 元素数
 uint32_t aligned = (value + alignment - 1) / alignment * alignment;
 ```
 
+<!-- @keywords: InitSocState, matmul, KERNEL_TYPE_MIX_AIC_1_2, ascend950 -->
 ## §9 InitSocState
 
 ```cpp

@@ -6,6 +6,7 @@
 
 > 910b implementation follows membase convention. Interpolation tiling on ascend910b uses hand-written tiling with membase paradigm.
 
+<!-- @keywords: upsample, bilinear, bicubic, nearest, resize, grid_sample, interpolation, 上下采样 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -22,6 +23,7 @@ Level 3-4：空间维度 tiling + 坐标映射 + 邻域计算
 
 ---
 
+<!-- @keywords: 手写tiling, nearest, bilinear, bicubic, 邻域系数 -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -32,6 +34,7 @@ Level 3-4：空间维度 tiling + 坐标映射 + 邻域计算
 
 ---
 
+<!-- @keywords: 空间维度, H_out, W_out, FindBest2DTiling, ComputeScale, align_corners, scaleH, scaleW, BEGIN_TILING_DATA_DEF -->
 ## 3. Tiling 算法
 
 ### 3.1 空间维度分区策略
@@ -115,6 +118,7 @@ constexpr int64_t TILING_KEY_BICUBIC_NORMAL = 10001;
 
 ---
 
+<!-- @keywords: TilingForUpsample, GetInputShape, GetOutputShape, set_batchSize, set_scaleH, SetBlockDim -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 ascend910b — `_tiling.cpp`
@@ -201,6 +205,7 @@ ge::graphStatus TilingForUpsample(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: upsample_nearest3d, resize_bicubic_v2, grid_sample, ops-cv, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：upsample_nearest3d（membase 版本）
@@ -219,6 +224,7 @@ ge::graphStatus TilingForUpsample(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: 空间维度tiling, align_corners, NCHW, NHWC, grad, 原子加, set_ -->
 ## 6. 模式专属陷阱
 
 ### 6.1 空间维度 tiling，不是元素数 tiling（致命）

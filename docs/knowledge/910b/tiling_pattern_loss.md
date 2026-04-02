@@ -6,6 +6,7 @@
 
 > 910b implementation follows membase convention. Loss tiling on ascend910b uses hand-written tiling with membase paradigm. The dual-path (none vs reduce) pattern still applies.
 
+<!-- @keywords: smooth_l1_loss, l1_loss, mse_loss, cross_entropy, kl_div, binary_cross_entropy, reduction, 损失函数 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -22,6 +23,7 @@ smooth_l1_loss, l1_loss, mse_loss, cross_entropy_loss, kl_div, binary_cross_entr
 
 ---
 
+<!-- @keywords: reduction, none, sum, mean, 手写tiling, elementwise, reduce -->
 ## 2. 框架 vs 手写决策
 
 **关键决策**：Loss 算子的 tiling 策略由 `reduction` 属性决定。
@@ -36,6 +38,7 @@ ascend910b 上通常使用手写 tiling（不依赖 atvoss DAG 框架），通�
 
 ---
 
+<!-- @keywords: 双路径, reductionMode, BEGIN_TILING_DATA_DEF, meanFactor, blockFactor, TilingKey, DTYPE_2_INT_KEY -->
 ## 3. Tiling 算法
 
 ### 3.1 双路径架构
@@ -98,6 +101,7 @@ constexpr uint32_t LOSS_MEAN_FP32 = 220;
 
 ---
 
+<!-- @keywords: TilingForMyLoss, GetAttrs, reductionStr, set_totalLength, set_reductionMode, set_meanFactor -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 ascend910b — `_tiling.cpp`
@@ -180,6 +184,7 @@ IMPL_OP_OPTILING(MyLoss).Tiling(TilingForMyLoss);
 
 ---
 
+<!-- @keywords: smooth_l1_loss_v2, mse_loss_v2, l2_loss, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：smooth_l1_loss_v2（membase 版本）
@@ -198,6 +203,7 @@ IMPL_OP_OPTILING(MyLoss).Tiling(TilingForMyLoss);
 
 ---
 
+<!-- @keywords: reduction=none, 全轴reduce, TilingKey编码, workspace, meanFactor, set_, 跨tile累加 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 reduction="none" 时不能用 Reduce 逻辑（致命）

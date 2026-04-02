@@ -6,6 +6,7 @@
 
 > 910b implementation follows membase convention. Index/scatter tiling on ascend910b uses hand-written tiling with membase paradigm.
 
+<!-- @keywords: gather, scatter, index_put, gather_nd, scatter_nd, masked_scatter, index_select, 随机访问 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -21,6 +22,7 @@ Level 3-4：随机内存访问，性能敏感，需要精细的 UB 管理
 
 ---
 
+<!-- @keywords: 手写tiling, 非连续, random access -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -31,6 +33,7 @@ Level 3-4：随机内存访问，性能敏感，需要精细的 UB 管理
 
 ---
 
+<!-- @keywords: stride, CalcStride, MAX_DIM_LEN, perCoreNum, tailCoreNum, ubFactor, TilingKey, INT32, INT64, BEGIN_TILING_DATA_DEF -->
 ## 3. Tiling 算法
 
 ### 3.1 数据分区策略
@@ -107,6 +110,7 @@ static int64_t CalcTilingKey(int64_t dimNum, int64_t indexDtypeSize)
 
 ---
 
+<!-- @keywords: TilingForGatherElements, GetCoreNum, GetCoreMemSize, SetTilingKey, SetBlockDim, 16MB -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 ascend910b — `_tiling.cpp`
@@ -181,6 +185,7 @@ ge::graphStatus TilingForGatherElements(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: gather_elements_v3, scatter_elements, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：gather_elements_v3（membase 版本）
@@ -196,6 +201,7 @@ ge::graphStatus TilingForGatherElements(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: index dtype, INT32, INT64, axis归一化, shape填充, set_, ElewiseBaseTiling禁止 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 Index dtype 检查（致命）
