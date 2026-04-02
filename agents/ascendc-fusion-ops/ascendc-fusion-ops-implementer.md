@@ -588,19 +588,20 @@ int main()
 
 - [ ] **所有函数参数必须使用**：未使用的参数添加 `(void)param;`。特别注意 `TilingParse` 中的 `context` 参数。
 
-### 知识优先级规则
+### 知识分工规则
 
-当参考算子的实现模式与知识文档或 design.md 的性能策略不一致时，按以下优先级执行：
+参考算子代码和 design.md 各有分工：
 
-1. **知识文档为最高优先级**：`${PLATFORM_DIR}/performance_patterns.md`、`pitfalls_*.md`、`performance_patterns_shared.md` 中的模式是审查后的最佳实践
-2. **design.md 指定的性能参考实现为第二优先级**：MasterAgent 已选定的 perf 参考路径
-3. **架构参考算子为最低优先级**：仅用于学习文件结构和 API 用法，不复制其性能模式
+- **算什么**（算法逻辑、计算流程、tiling 策略）→ 以 **design.md** 为准
+- **怎么写**（硬件编程模式、API 用法、buffer 管理、同步模式）→ 以**参考算子代码**为准
 
-具体场景：
-- 架构参考算子用 `ReduceSumRstd`（powerSplit 多级 merge），但知识文档 §7 要求数据级二分折叠 → **按知识文档**
-- 架构参考算子逐行处理，但 design.md 要求多行批处理 → **按 design.md**
-- 架构参考算子用 Sqrt+Div 计算 rsqrt，但 design.md 指定 Newton-Raphson → **按 design.md**
-- 架构参考算子输出队列 depth=1，但知识文档要求 Double Buffer → **按知识文档**
+写代码时：**用参考算子的编程模式，实现 design.md 的算法逻辑**。
+
+具体规则：
+1. **编程模式从参考算子抄**：MicroAPI 用法（VEC_SCOPE、DataCopyCustom、LoadDist/StoreDist）、buffer 管理（TQue vs TBuf）、同步模式（SetFlag/WaitFlag）、dtype cast 方式 — 这些从参考算子代码中学习并复用
+2. **算法逻辑从 design.md 来**：计算什么、数据流、tiling 策略、Phase 拆分 — 以 design.md 为准
+3. **design.md 指定了具体 API 时必须使用**：design.md 中标注了"使用 XXX API（来源：api_whitelist §X.X）"的，严格按指定 API 实现
+4. **冲突时**：design.md 的算法逻辑 > 参考算子的算法逻辑；参考算子的编程模式 > 自行推理的编程模式；知识文档的 pitfalls > 参考算子的旧写法
 
 ### 约束与规则
 
