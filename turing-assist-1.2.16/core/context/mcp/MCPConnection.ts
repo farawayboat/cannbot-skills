@@ -30,6 +30,7 @@ import {
 } from "../..";
 import { resolveRelativePathInDir } from "../../util/ideUtils";
 import { getEnvPathFromUserShell } from "../../util/shellPath";
+import { getUserEnv } from "../../util/userEnv";
 import { getOauthToken } from "./MCPOauth";
 
 const DEFAULT_MCP_TIMEOUT = 45_000; // 45 seconds
@@ -550,14 +551,8 @@ Org-level secrets can only be used for MCP by Background Agents (https://docs.co
   private async constructStdioTransport(
     options: InternalStdioMcpOptions,
   ): Promise<StdioClientTransport> {
-    const commonEnvVars: Record<string, string> = Object.fromEntries(
-      COMMONS_ENV_VARS.filter((key) => process.env[key] !== undefined).map(
-        (key) => [key, process.env[key] as string],
-      ),
-    );
-
     const env = {
-      ...commonEnvVars,
+      ...getUserEnv(),
       ...(options.env ?? {}),
     };
 

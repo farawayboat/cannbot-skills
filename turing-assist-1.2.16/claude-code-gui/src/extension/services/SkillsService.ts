@@ -6,6 +6,7 @@ import * as yaml from "js-yaml";
 import * as path from "path";
 import * as vscode from "vscode";
 import { DEFAULT_WSL_CONFIG } from "../../shared/constants";
+import { getUserEnv } from "../utils/userEnv";
 
 export interface SkillMetadata {
     id: string;
@@ -911,6 +912,9 @@ ${content}`;
 
             console.log("[SkillsService] Claude CLI args:", args.join(" "));
 
+            // 获取实际用户的环境变量（如果在 sudo 环境中）
+            const userEnv = getUserEnv();
+
             if (wslEnabled) {
                 const wslCommand = `"${nodePath}" --no-warnings --enable-source-maps "${claudePath}" ${args.join(" ")}`;
                 console.log("[SkillsService] WSL command:", wslCommand);
@@ -918,7 +922,7 @@ ${content}`;
                     cwd: this.workspaceRoot,
                     stdio: ["pipe", "pipe", "pipe"],
                     env: {
-                        ...process.env,
+                        ...userEnv,
                         FORCE_COLOR: "0",
                         NO_COLOR: "1",
                     },
@@ -930,7 +934,7 @@ ${content}`;
                     cwd: this.workspaceRoot,
                     stdio: ["pipe", "pipe", "pipe"],
                     env: {
-                        ...process.env,
+                        ...userEnv,
                         FORCE_COLOR: "0",
                         NO_COLOR: "1",
                     },

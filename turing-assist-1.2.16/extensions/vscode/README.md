@@ -6,7 +6,7 @@
 
 <div align="center">
 
-<a target="_blank" href="../../LICENSE" style="background:none">
+<a target="_blank" href="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/LICENSE" style="background:none">
     <img src="https://img.shields.io/badge/License-CANNBot-blue.svg" style="height: 22px;" />
 </a>
 
@@ -147,7 +147,7 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 ### 8. 文档生成
 
-- 仅有效支持算子文件夹，点击：右键菜单-CANN_ASSIST-文档生成，即可创建文档生成任务。
+- 仅有效支持算子文件夹，点击：右键菜单-CANNBOT-文档生成，即可创建文档生成任务。
 
     <img src="https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/media/doc_gen_1.png" alt="" width="70%">
 
@@ -213,4 +213,4 @@ CANNBot代码助手基于开源项目[Continue](https://github.com/continuedev/c
 
 ## License
 
-[CANNBot LICENSE (EN) © 2026 Huawei Technologies Co., Ltd.](../../LICENSE) | [中文版](../../LICENSE-zh_CN)
+[CANNBot LICENSE (EN) © 2026 Huawei Technologies Co., Ltd.](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/LICENSE) | [中文版](https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/LICENSE-zh_CN)

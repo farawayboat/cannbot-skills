@@ -2,6 +2,7 @@ import iconv from "iconv-lite";
 import childProcess from "node:child_process";
 import os from "node:os";
 import { ContinueError, ContinueErrorReason } from "../../util/errors";
+import { getUserEnv } from "../../util/userEnv";
 // Automatically decode the buffer according to the platform to avoid garbled Chinese
 function getDecodedOutput(data: Buffer): string {
   if (process.platform === "win32") {
@@ -27,7 +28,8 @@ function getShellCommand(command: string): { shell: string; args: string[] } {
     };
   } else {
     // Unix/macOS: Use login shell to source .bashrc/.zshrc etc.
-    const userShell = process.env.SHELL || "/bin/bash";
+    const userEnv = getUserEnv();
+    const userShell = userEnv.SHELL || "/bin/bash";
     return { shell: userShell, args: ["-l", "-c", command] };
   }
 }
@@ -76,7 +78,8 @@ function resolveWorkingDirectory(workspaceDirs: string[]): string {
 
   // Default to user's home directory with fallbacks
   try {
-    return process.env.HOME || process.env.USERPROFILE || process.cwd();
+    const userEnv = getUserEnv();
+    return userEnv.HOME || userEnv.USERPROFILE || process.cwd();
   } catch {
     // Final fallback if even process.cwd() fails - use system temp directory
     return os.tmpdir();
@@ -84,14 +87,17 @@ function resolveWorkingDirectory(workspaceDirs: string[]): string {
 }
 
 // Add color-supporting environment variables
-const getColorEnv = () => ({
-  ...process.env,
-  FORCE_COLOR: "1",
-  COLORTERM: "truecolor",
-  TERM: "xterm-256color",
-  CLICOLOR: "1",
-  CLICOLOR_FORCE: "1",
-});
+const getColorEnv = () => {
+  const userEnv = getUserEnv();
+  return {
+    ...userEnv,
+    FORCE_COLOR: "1",
+    COLORTERM: "truecolor",
+    TERM: "xterm-256color",
+    CLICOLOR: "1",
+    CLICOLOR_FORCE: "1",
+  };
+};
 
 const ENABLED_FOR_REMOTES = [
   "",

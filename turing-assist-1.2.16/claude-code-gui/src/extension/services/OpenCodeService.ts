@@ -19,6 +19,7 @@ import {
     OpenCodeSessionInfo,
     OpenCodeSessionStatus
 } from "../../shared/types/session";
+import { getUserEnv } from "../utils/userEnv";
 
 // ============================================================
 // Debug Logging - 仅在开发环境启用
@@ -332,10 +333,11 @@ export class OpenCodeService extends EventEmitter {
 
                 // 启动 OpenCode 服务器进程
                 // 设置 cwd 为工作目录，确保服务器能正确发现 .opencode/skills/ 等目录
+                const userEnv = getUserEnv();
                 const spawnOptions = {
                     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
                     env: {
-                        ...process.env,
+                        ...userEnv,
                         OPENCODE_NO_UPDATE: "1",
                     },
                     cwd: this._cwd || undefined,

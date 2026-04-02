@@ -156,8 +156,8 @@ export function getMetaKeyName() {
 }
 
 export function getExtensionVersion(): string {
-  const extension = vscode.extensions.getExtension("CANN-PUB.cannbot");
-  return extension?.packageJSON.version || "0.1.0";
+  const extension = vscode.extensions.getExtension("CANN-PUB.cannbot-toolkit");
+  return extension?.packageJSON.version || "1.0.0";
 }
 
 export function getvsCodeUriScheme(): string {

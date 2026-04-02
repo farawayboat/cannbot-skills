@@ -1,5 +1,6 @@
 import { exec } from "child_process";
 import { promisify } from "util";
+import { getUserEnv } from "./userEnv";
 
 const execAsync = promisify(exec);
 export async function getEnvPathFromUserShell(
@@ -9,6 +10,13 @@ export async function getEnvPathFromUserShell(
     process.platform === "win32" && remoteName === "wsl";
   if (process.platform === "win32" && !isWindowsHostWithWslRemote) {
     return undefined;
+  }
+
+  // 获取实际用户的环境变量（如果在 sudo 环境中）
+  const userEnv = getUserEnv();
+  if (userEnv.PATH) {
+    console.log("[shellPath] 使用用户环境变量的 PATH");
+    return userEnv.PATH;
   }
 
   if (!process.env.SHELL) {

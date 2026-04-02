@@ -17,6 +17,7 @@ import {
     PermissionStatus,
     ToolName,
 } from "../../shared/constants";
+import { getUserEnv } from "../utils/userEnv";
 import { AdaptiveCacheManager } from "./AdaptiveCacheManager";
 
 /**
@@ -136,6 +137,9 @@ export class ClaudeProcessInstance {
 
         let claudeProcess: cp.ChildProcess;
 
+        // 获取实际用户的环境变量（如果在 sudo 环境中）
+        const userEnv = getUserEnv();
+
         if (this._options.wslEnabled) {
             console.log("[ProcessInstance] Using WSL mode");
             const wslCommand = `"${this._options.nodePath}" --no-warnings --enable-source-maps "${this._options.claudePath}" ${args.join(" ")}`;
@@ -147,7 +151,7 @@ export class ClaudeProcessInstance {
                     cwd: this._options.cwd,
                     stdio: ["pipe", "pipe", "pipe"],
                     env: {
-                        ...process.env,
+                        ...userEnv,
                         FORCE_COLOR: "0",
                         NO_COLOR: "1",
                     },
@@ -161,7 +165,7 @@ export class ClaudeProcessInstance {
                 cwd: this._options.cwd,
                 stdio: ["pipe", "pipe", "pipe"],
                 env: {
-                    ...process.env,
+                    ...userEnv,
                     FORCE_COLOR: "0",
                     NO_COLOR: "1",
                 },

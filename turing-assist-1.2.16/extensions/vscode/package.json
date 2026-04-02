@@ -1,8 +1,8 @@
 {
-  "name": "cannbot",
+  "name": "cannbot-toolkit",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/ascend/ai_assistant.git"
@@ -15,7 +15,7 @@
   "homepage": "",
   "qna": "",
   "license": "CANNBot",
-  "displayName": "CANNBot",
+  "displayName": "CANNBot Toolkit",
   "pricing": "Free",
   "description": "AI assistant for CANN based on continue tag v1.2.16-vscode",
   "publisher": "CANN-PUB",
@@ -1132,6 +1132,7 @@
     "package": "node scripts/package.js",
     "package-all": "node scripts/package-all.js",
     "package:pre-release": "node scripts/package.js --pre-release",
+    "publish:vscode": "node scripts/publish-extension.js",
     "build:rust": "cargo-cp-artifact -ac sync sync.node -- cargo build --manifest-path ../../sync/Cargo.toml --message-format=json-render-diagnostics",
     "build:claude-gui": "cd ../../claude-code-gui && npm install && npm run build",
     "build-debug:rust": "npm run build:rust --",

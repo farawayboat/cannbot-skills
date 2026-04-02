@@ -22,7 +22,7 @@ export function getNonce() {
 }
 
 export function getExtensionUri(): vscode.Uri {
-  return vscode.extensions.getExtension("CANN-PUB.cannbot")!.extensionUri;
+  return vscode.extensions.getExtension("CANN-PUB.cannbot-toolkit")!.extensionUri;
 }
 
 export function getViewColumnOfFile(

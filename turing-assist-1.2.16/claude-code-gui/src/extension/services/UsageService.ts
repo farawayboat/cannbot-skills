@@ -10,15 +10,16 @@
  * - When Claude CLI sessions end, trigger a refresh (since API was called anyway)
  * - Cache persists to ~/.claude/rate-limit-cache.json
  */
-import * as vscode from "vscode";
+import { ChildProcess, spawn } from "child_process";
 import { EventEmitter } from "events";
-import { spawn, ChildProcess } from "child_process";
+import * as vscode from "vscode";
 import { UsageData } from "../../shared/types/usage";
+import { getUserEnv } from "../utils/userEnv";
 import {
+    CachedRateLimits,
+    getCacheAgeMinutes,
     readRateLimitCache,
     writeRateLimitCache,
-    getCacheAgeMinutes,
-    CachedRateLimits,
 } from "./RateLimitCache";
 
 // ============================================================================
@@ -377,10 +378,11 @@ export class UsageService implements vscode.Disposable {
                 }
                 this._log(`🔍 Running command: claude ${args.join(" ")} (with ANTHROPIC_LOG=debug)`);
 
+                const userEnv = getUserEnv();
                 this._currentProcess = spawn("claude", args, {
                     stdio: ["ignore", "pipe", "pipe"],
                     env: {
-                        ...process.env,
+                        ...userEnv,
                         ANTHROPIC_LOG: "debug",
                     },
                 });

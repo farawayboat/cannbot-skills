@@ -67,4 +67,4 @@ echo "Installing binary dependencies..."
 pushd binary
 npm install
 npm run build
-popd
+#popd
