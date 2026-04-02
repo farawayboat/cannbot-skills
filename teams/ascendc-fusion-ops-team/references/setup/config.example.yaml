@@ -1,5 +1,5 @@
 # Ascend C Agent 环境配置
-# 复制为 config.yaml 后修改，或运行 ./configure.sh 自动生成
+# 复制为 config.yaml 后修改，或运行 ./references/setup/configure.sh 自动生成
 
 # 工作空间根目录（包含 ops-math, ops-nn 等仓库的父目录）
 workspace_root: /mnt/workspace/code

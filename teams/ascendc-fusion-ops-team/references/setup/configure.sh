@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ascend C Agent 环境配置脚本
-# 用法: ./configure.sh
+# 用法: ./references/setup/configure.sh
 #
 # 功能: 交互式收集环境路径，生成 config.yaml
 # 注意: 本脚本只生成配置文件，不修改任何源码
@@ -8,7 +8,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-CONFIG_FILE="$SCRIPT_DIR/config.yaml"
+TEAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+CONFIG_FILE="$TEAM_DIR/config.yaml"
 
 echo "========================================"
 echo " Ascend C Agent 环境配置"
@@ -18,7 +19,7 @@ echo ""
 # --- 1. 收集配置 ---
 
 # 工作空间根目录
-DEFAULT_WORKSPACE="$(dirname "$SCRIPT_DIR")"
+DEFAULT_WORKSPACE="$(dirname "$TEAM_DIR")"
 read -rp "工作空间根目录 (包含 ops-math 等仓库的父目录) [$DEFAULT_WORKSPACE]: " WORKSPACE_ROOT
 WORKSPACE_ROOT="${WORKSPACE_ROOT:-$DEFAULT_WORKSPACE}"
 
@@ -79,7 +80,7 @@ OPENCODE_BIN="${OPENCODE_BIN:-}"
 
 cat > "$CONFIG_FILE" << YAML
 # 自动生成 - $(date +%Y-%m-%d)
-# 重新运行 ./configure.sh 可更新
+# 重新运行 ./references/setup/configure.sh 可更新
 
 workspace_root: $WORKSPACE_ROOT
 
@@ -109,4 +110,4 @@ echo "  CANN 路径:    $CANN_HOME"
 echo ""
 echo "Python 脚本通过 scripts/fusion_ops/config.py 自动加载 config.yaml。"
 echo "Agent prompts 中的路径由 Claude 在运行时从 config.yaml 解析。"
-echo "如需修改配置，编辑 config.yaml 或重新运行 ./configure.sh"
+echo "如需修改配置，编辑 config.yaml 或重新运行 ./references/setup/configure.sh"

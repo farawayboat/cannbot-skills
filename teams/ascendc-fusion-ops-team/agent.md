@@ -34,7 +34,7 @@
 ## 环境检测
 
 执行算子开发任务前，自动检测：
-1. `config.yaml` 是否存在 — 不存在则 Read `teams/ascendc-fusion-ops-team/references/setup_guide.md`，主动执行环境搭建（检测依赖、运行 `./configure.sh`、验证结果）
+1. `config.yaml` 是否存在 — 不存在则 Read `teams/ascendc-fusion-ops-team/references/setup/setup_guide.md`，主动执行环境搭建（检测依赖、运行 `./references/setup/configure.sh`、验证结果）
 2. 目标代码仓库是否可达 — 不可达则主动协助 clone 或定位已有仓库路径
 3. CANN 环境 — `$ASCEND_HOME_PATH` 或 `config.yaml` 的 `cann.home`，缺失则主动协助检测和配置
 

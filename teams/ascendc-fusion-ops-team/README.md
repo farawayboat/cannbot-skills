@@ -52,14 +52,18 @@ opencann-skills/
 │   ├── AGENT.md                       # Agent 定义
 │   ├── ARCHITECTURE.md                # 架构说明
 │   ├── README.md                      # 本文件
-│   ├── data/
-│   │   └── operator_catalog.json      # 694 个算子的结构化元数据
-│   ├── references/
-│   │   ├── dispatch-templates.md      # 子 Agent 调度模板
-│   │   ├── guidelines/                # Agent 指南文件（spec/design/plan 等）
-│   │   └── workflows/                 # 工作流定义
-│   └── docs/
-│       └── setup_guide.md             # 环境配置指南
+│   └── references/
+│       ├── dispatch-templates.md      # 子 Agent 调度模板
+│       ├── operator_catalog.json      # 694 个算子的结构化元数据
+│       ├── quickstart.md              # 快速上手指南
+│       ├── guidelines/                # Agent 指南文件（spec/design/plan 等）
+│       ├── workflows/                 # 工作流定义
+│       └── setup/                     # 环境搭建
+│           ├── setup_guide.md         # 环境配置指南
+│           ├── configure.sh           # 交互式配置脚本
+│           ├── init.sh                # 自动检测初始化脚本
+│           ├── config.example.yaml    # 配置模板
+│           └── requirements.txt       # Python 依赖
 │
 ├── docs/
 │   ├── knowledge/                     # 领域知识文档
@@ -291,7 +295,7 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 | 算子仓库 | ops-math / ops-nn / ops-cv / ops-transformer，与本仓库同级 |
 | NPU（可选） | Ascend 910B / 950，无硬件可用 cannsim 仿真 |
 
-首次搭建环境请参考 **[环境配置指南](docs/setup_guide.md)**，包含 CANN 安装、算子仓库获取、项目配置的完整步骤。
+首次搭建环境请参考 **[环境配置指南](references/setup/setup_guide.md)**，包含 CANN 安装、算子仓库获取、项目配置的完整步骤。
 
 ---
 
@@ -304,17 +308,17 @@ git clone <repo-url> ascendc-agent
 cd ascendc-agent
 
 # 交互式配置（检测 CANN 路径、算子仓库位置等）
-./configure.sh
+./references/setup/configure.sh
 
 # 或手动配置
-cp config.example.yaml config.yaml
+cp references/setup/config.example.yaml config.yaml
 # 编辑 config.yaml 中的路径
 ```
 
 ### 2. 安装依赖
 
 ```bash
-pip install -r requirements.txt
+pip install -r references/setup/requirements.txt
 ```
 
 ### 3. 新建算子

@@ -128,13 +128,13 @@ git clone https://gitcode.com/cann-dev/ascendc-agent.git
 cd ascendc-agent
 
 # 安装 Python 依赖
-pip install -r requirements.txt
+pip install -r references/setup/requirements.txt
 
 # 交互式配置（自动检测 CANN 路径和算子仓库）
-./configure.sh
+./references/setup/configure.sh
 ```
 
-`configure.sh` 会：
+`references/setup/configure.sh` 会：
 1. 询问工作空间根目录（包含 ops-* 仓库的父目录）
 2. 自动检测 CANN 安装路径（优先使用 `$ASCEND_HOME_PATH`）
 3. 检测 4 个算子仓库是否存在
@@ -143,7 +143,7 @@ pip install -r requirements.txt
 也可以手动配置：
 
 ```bash
-cp config.example.yaml config.yaml
+cp references/setup/config.example.yaml config.yaml
 # 编辑 config.yaml，填入实际路径
 ```
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ascend C Fusion-Ops Team 环境初始化脚本
-# 用法: ./init.sh
+# 用法: ./references/setup/init.sh
 #
 # 功能: 自动检测环境，生成 config.yaml 到团队目录
 # 注意: 本脚本只生成配置文件，不修改任何源码
@@ -8,7 +8,8 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-CONFIG_FILE="$SCRIPT_DIR/config.yaml"
+TEAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+CONFIG_FILE="$TEAM_DIR/config.yaml"
 
 echo "========================================"
 echo " Ascend C Fusion-Ops Team 环境初始化"
@@ -18,7 +19,7 @@ echo ""
 # --- 1. 自动检测 ---
 
 # 工作空间根目录 (teams 的上两级)
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+WORKSPACE_ROOT="$(cd "$TEAM_DIR/../.." && pwd)"
 
 # 检测 ops 仓库
 echo "检测算子仓库..."
@@ -96,7 +97,7 @@ fi
 
 cat > "$CONFIG_FILE" << YAML
 # 自动生成 - $(date +%Y-%m-%d)
-# 重新运行 ./init.sh 可更新
+# 重新运行 ./references/setup/init.sh 可更新
 
 workspace_root: $WORKSPACE_ROOT
 
@@ -122,4 +123,4 @@ echo "  config.yaml:  $CONFIG_FILE"
 echo "  工作空间:     $WORKSPACE_ROOT"
 echo "  CANN 路径:    $CANN_HOME"
 echo ""
-echo "启动方式: cd $SCRIPT_DIR && claude"
+echo "启动方式: cd $TEAM_DIR && claude"
