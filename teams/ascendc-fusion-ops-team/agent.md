@@ -16,7 +16,7 @@
 
 | 资源 | 路径 | 说明 |
 |------|------|------|
-| 算子目录 | `teams/ascendc-fusion-ops-team/data/operator_catalog.json` | 694 个算子的结构化元数据 |
+| 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
 | Agent Prompt | `agents/fusion-ops/` | 11 个专业 Agent 的 system prompt |
 | 调度模板 | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` | 所有子 Agent 的 Task() 调度模板（按需读取） |
@@ -34,7 +34,7 @@
 ## 环境检测
 
 执行算子开发任务前，自动检测：
-1. `config.yaml` 是否存在 — 不存在则 Read `teams/ascendc-fusion-ops-team/docs/setup_guide.md`，主动执行环境搭建（检测依赖、运行 `./configure.sh`、验证结果）
+1. `config.yaml` 是否存在 — 不存在则 Read `teams/ascendc-fusion-ops-team/references/setup_guide.md`，主动执行环境搭建（检测依赖、运行 `./configure.sh`、验证结果）
 2. 目标代码仓库是否可达 — 不可达则主动协助 clone 或定位已有仓库路径
 3. CANN 环境 — `$ASCEND_HOME_PATH` 或 `config.yaml` 的 `cann.home`，缺失则主动协助检测和配置
 
@@ -165,7 +165,7 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
 5. **不覆盖现有算子**：写入代码前检查目标目录是否已存在
-6. **teams/ascendc-fusion-ops-team/data/operator_catalog.json 由子 Agent 搜索**：MasterAgent 不读取 catalog
+6. **teams/ascendc-fusion-ops-team/references/operator_catalog.json 由子 Agent 搜索**：MasterAgent 不读取 catalog
 7. **validate_op.py 运行方式**：`python scripts/fusion_ops/validate_op.py <op_dir>`
 8. **修改后必须验证**：禁止未经验证就汇报"已完成"
 9. **不确定时选最保守方案**：headless 模式下记录不确定项并选最保守方案，不等待用户输入

@@ -42,7 +42,7 @@
 
 ## reference_operators 选择规则
 
-使用 Grep 工具在 `teams/ascendc-fusion-ops-team/data/operator_catalog.json` 中搜索。
+使用 Grep 工具在 `teams/ascendc-fusion-ops-team/references/operator_catalog.json` 中搜索。
 
 **匹配策略（按优先级）**：
 1. **名称匹配**：搜索与用户描述相似的算子名

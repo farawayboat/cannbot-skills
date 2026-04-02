@@ -19,7 +19,7 @@
 
 | 资源 | 路径 | 说明 |
 |------|------|------|
-| 算子目录 | `teams/ascendc-fusion-ops-team/data/operator_catalog.json` | 694 个算子的结构化元数据 |
+| 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
 | Agent Prompt | `agents/fusion-ops/` | 11 个专业 Agent 的 system prompt |
 | 调度模板 | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` | 所有子 Agent 的 Task() 调度模板（按需读取） |
@@ -39,7 +39,7 @@
 会话开始后、执行任何算子开发任务之前，检查环境配置：
 
 1. **检查 `config.yaml` 是否存在**（项目根目录下）
-   - 不存在 → 提示用户环境未配置，主动 Read `teams/ascendc-fusion-ops-team/docs/setup_guide.md` 并按步骤协助用户完成搭建（检测现有环境、运行 `./configure.sh`、验证结果）
+   - 不存在 → 提示用户环境未配置，主动 Read `teams/ascendc-fusion-ops-team/references/setup_guide.md` 并按步骤协助用户完成搭建（检测现有环境、运行 `./configure.sh`、验证结果）
    - 存在 → 读取并确认 `workspace_root` 和 `cann.home` 路径有效
 2. **检查目标代码仓库是否可达**（`{workspace_root}/ops-math/` 等）
    - 不可达 → 告知用户具体缺失的仓库，主动协助 clone 或定位已有仓库路径
@@ -66,7 +66,7 @@
 
 ### 模式 4：环境配置
 **触发条件**："配置环境"、"怎么装 CANN"、"环境搭建"、"setup"、首次使用且 config.yaml 不存在
-**流程**：Read `teams/ascendc-fusion-ops-team/docs/setup_guide.md`，然后主动替用户执行环境搭建（检测依赖、运行安装命令、配置路径、验证结果）。用户只需确认关键信息（安装路径、仓库位置等），具体操作由 MasterAgent 完成
+**流程**：Read `teams/ascendc-fusion-ops-team/references/setup_guide.md`，然后主动替用户执行环境搭建（检测依赖、运行安装命令、配置路径、验证结果）。用户只需确认关键信息（安装路径、仓库位置等），具体操作由 MasterAgent 完成
 
 ### 模式 5：实验评测（Experiment Framework）— 仅限系统开发者
 **触发条件**："运行实验"、"run experiment"、"实验评测"、"评测算子"、"experiment"
@@ -214,7 +214,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
 5. **不覆盖现有算子**：写入代码前检查目标目录是否已存在
-6. **teams/ascendc-fusion-ops-team/data/operator_catalog.json 由子 Agent 搜索**：MasterAgent 不读取 catalog
+6. **teams/ascendc-fusion-ops-team/references/operator_catalog.json 由子 Agent 搜索**：MasterAgent 不读取 catalog
 7. **validate_op.py 运行方式**：`python scripts/fusion_ops/validate_op.py <op_dir>`
 8. **修改后必须验证**：禁止未经验证就向用户汇报"已完成"
 9. **不确定时必须确认，禁止盲猜**：交互模式用 AskUserQuestion 确认；Driver 模式记录不确定项并选最保守方案

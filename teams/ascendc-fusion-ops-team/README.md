@@ -261,7 +261,7 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 
 ### 算子目录
 
-`teams/ascendc-fusion-ops-team/data/operator_catalog.json` 包含 694 个算子的结构化元数据（输入输出定义、dtype、文件路径等），由 `scripts/fusion_ops/build_catalog.py` 从各仓库 `_def.cpp` 解析生成。
+`teams/ascendc-fusion-ops-team/references/operator_catalog.json` 包含 694 个算子的结构化元数据（输入输出定义、dtype、文件路径等），由 `scripts/fusion_ops/build_catalog.py` 从各仓库 `_def.cpp` 解析生成。
 
 ---
 
