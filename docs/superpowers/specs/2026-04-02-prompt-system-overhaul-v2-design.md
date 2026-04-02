@@ -4,29 +4,31 @@
 
 ## 概述
 
-对 Ascend C 算子开发多智能体系统的 prompt 体系进行全面重构。核心变化：**从 "Agent 自助加载" 模式切换到 "注册式 Agent 定义" 模式**——利用 Claude Code 原生的 `.claude/agents/` 机制，让每个子 Agent 拥有完整的、自包含的 system prompt，不再依赖运行时 Read()。
+对 Ascend C 算子开发多智能体系统的 prompt 体系进行全面重构。核心变化：**将 Agent prompt 做成自包含的完整 system prompt**，通过构建脚本从模块化源文件编译，消除运行时 Read() 依赖。同时支持 Claude Code 和 opencode 两个平台。
 
 ### 与 V1 的关键差异
 
 | 维度 | V1 设计 | V2 设计（本文档） |
 |------|---------|-----------------|
-| Agent 定义位置 | `agents/fusion-ops/*.md`，MasterAgent 手动读取 | `.claude/agents/fusion-ops-*.md`，Claude Code 原生加载 |
-| 共享内容分发 | `_shared/` 文件，子 Agent Read() 引用 | 构建脚本 inline 注入，子 Agent 无需 Read |
-| 行为约束执行 | 仅 prompt 层 | prompt 层 + disallowedTools 代码层 |
-| Dispatch 方式 | `Agent(prompt="Read agent prompt + 任务描述")` | `Agent(subagent_type="fusion-ops-implementer", prompt="任务描述")` |
+| Agent 定义 | 分散的 .md 文件，子 Agent Read() 加载 | 自包含 .md 文件，构建脚本 inline 注入共享内容 |
+| 共享内容分发 | `_shared/` 文件，运行时 Read() 引用 | 构建时注入，子 Agent 无需 Read |
+| 行为约束执行 | 仅 prompt 层 | prompt 层（基线，所有平台）+ disallowedTools（加固，仅 Claude Code） |
+| Dispatch 方式 | `Agent(prompt="Read agent prompt + 任务描述")` | 平台适配：Claude Code 用 subagent_type，opencode 用 inline prompt |
 | Dispatch templates | 889 行拆 7 个文件 | 融入 workflow 文件，取消独立 templates |
 | CLAUDE.md/agent.md 同步 | regex 替换脚本 | 标记注释 + 删除块 |
 | 验证机制 | 文字规则 | 结构化证据要求（对标 verification agent） |
+| 平台兼容 | 未考虑 | 同时支持 Claude Code 和 opencode |
 
 ---
 
 ## 设计原则
 
-1. **Agent 定义即 system prompt** — `.claude/agents/` 下的 .md 文件体就是子 Agent 的 system prompt，Claude Code 原生加载，无需额外 Read()
-2. **构建而非引用** — 共享内容通过构建脚本注入各 Agent 文件，不依赖运行时 Read() 的可靠性
-3. **代码层硬约束** — 利用 frontmatter `disallowedTools` 物理移除工具，不仅靠 prompt 约束
-4. **证据优于声明** — 对标 Claude Code verification agent，所有验证结论必须有命令输出证据
-5. **单一信息源** — 共享行为规则维护一份源文件，构建脚本同步到所有消费者
+1. **Agent prompt 自包含** — 每个 Agent 文件是完整的 system prompt，包含所有行为规则和纪律体系，不依赖运行时 Read()
+2. **构建而非引用** — 共享内容通过构建脚本注入各 Agent 文件，单一源文件维护
+3. **prompt 层为基线** — 所有行为约束必须在 prompt 中完整表达，确保任何平台都能正常工作
+4. **disallowedTools 为加固** — Claude Code 用户通过初始化脚本注册 Agent 后，自动获得代码层工具限制；opencode 用户靠 prompt 约束（基线已足够）
+5. **证据优于声明** — 对标 Claude Code verification agent，所有验证结论必须有命令输出证据
+6. **平台无关的 Agent 定义** — Agent 文件格式兼容 Claude Code 和 opencode，平台差异仅在调度层处理
 
 ---
 
@@ -77,23 +79,26 @@ agents/fusion-ops/
 │   ├── ... (每个 agent 一个子目录)
 │   └── meta.yaml                     # 各 Agent 的 frontmatter 配置
 │
+├── fusion-ops-implementer.md         # 构建输出（自动生成，git tracked）
+├── fusion-ops-validator.md           # ↑ 自包含的完整 Agent prompt
+├── fusion-ops-tester.md
+├── fusion-ops-compile-debugger.md
+├── fusion-ops-precision-debugger.md
+├── fusion-ops-cross-reviewer.md
+├── fusion-ops-spec-reviewer.md
+├── fusion-ops-architect.md
+│
 ├── implementer/                      # 保留现有条件模块（不变）
 │   ├── 910b.md
 │   ├── 950-regbase.md
 │   ├── 950-dag.md
 │   ├── dual-platform.md
 │   └── pattern-*.md
-│
-.claude/agents/                       # 构建输出（自动生成，git tracked）
-├── fusion-ops-implementer.md
-├── fusion-ops-validator.md
-├── fusion-ops-tester.md
-├── fusion-ops-compile-debugger.md
-├── fusion-ops-precision-debugger.md
-├── fusion-ops-cross-reviewer.md
-├── fusion-ops-spec-reviewer.md
-└── fusion-ops-architect.md
 ```
+
+> 构建输出直接放在 `agents/fusion-ops/` 目录下，与源文件 `_source/` 同级。
+> Claude Code 用户通过 `init.sh` 创建符号链接到 `.claude/agents/`。
+> opencode 用户直接引用 `agents/fusion-ops/fusion-ops-*.md` 文件。
 
 #### 1.2 Agent 定义文件格式
 
@@ -153,7 +158,7 @@ disallowedTools: []
 
 #### 1.4 MasterAgent 调度方式变化
 
-**当前方式（V1）**：
+**当前方式**：
 ```python
 Agent(prompt="""
 Read("agents/fusion-ops/implementer/main.md") 作为你的 system prompt。
@@ -164,7 +169,7 @@ PLATFORM_DIR=docs/knowledge/950/
 """, model="sonnet")
 ```
 
-**新方式（V2）**：
+**新方式 — Claude Code**（已通过 init.sh 注册 Agent）：
 ```python
 Agent(subagent_type="fusion-ops-implementer", prompt="""
 Task: 实现 {op_name} 的 Phase 1 骨架代码。
@@ -173,11 +178,21 @@ Task: 实现 {op_name} 的 Phase 1 骨架代码。
 - PLATFORM_DIR: docs/knowledge/950/
 - target_dir: {workspace_root}/ops-math/{category}/{op_name}/
 - phase: 1
-- task_detail: 见 output/{op_name}/implementation_plan.md Task 1.1-1.3
 """)
 ```
+子 Agent 的 system prompt 由 Claude Code 从 `.claude/agents/fusion-ops-implementer.md` 自动加载。
 
-子 Agent 的 system prompt 已由 Claude Code 从 `.claude/agents/fusion-ops-implementer.md` 自动加载。MasterAgent 只需传任务上下文，不需要传行为规则。
+**新方式 — opencode**（无 Agent 注册机制）：
+```bash
+opencode run -m model "$(cat agents/fusion-ops/fusion-ops-implementer.md)
+
+Task: 实现 {op_name} 的 Phase 1 骨架代码。
+- spec: output/{op_name}/spec.json
+..."
+```
+Agent prompt 内容通过 cat 内联到 task prompt 中，作为子 Agent 的系统指令。
+
+**核心不变量**：无论哪种调度方式，子 Agent 收到的 system prompt 内容完全一致——都是 `fusion-ops-implementer.md` 的完整内容。平台差异只在内容的传递方式上。
 
 ---
 
@@ -199,20 +214,20 @@ Claude Code 只有 ~5 个内置 Agent，每个 prompt 是手写的独立文件�
 
 ```python
 #!/usr/bin/env python3
-"""从 _source/ 目录构建 .claude/agents/ 下的 Agent 定义文件。
+"""从 _source/ 目录构建 Agent 定义文件。
 
 用法:
     python scripts/fusion_ops/build_agents.py
 
 源文件: agents/fusion-ops/_source/
-输出:   .claude/agents/fusion-ops-*.md
+输出:   agents/fusion-ops/fusion-ops-*.md
 """
 
 def build_agent(agent_name: str, meta: dict, shared: dict, source_dir: Path, output_dir: Path):
     """组装单个 Agent 的完整 .md 文件。"""
     sections = []
     
-    # Frontmatter
+    # Frontmatter（Claude Code 用于注册，opencode 忽略）
     sections.append(format_frontmatter(agent_name, meta))
     
     # S1: 角色与边界（agent 独有）
@@ -247,12 +262,39 @@ def build_agent(agent_name: str, meta: dict, shared: dict, source_dir: Path, out
 **执行方式**：
 - 手动：`python scripts/fusion_ops/build_agents.py`
 - 自动：修改 `_source/` 下任何文件后，pre-commit hook 触发重建
-- CI：PR 检查中验证 `.claude/agents/` 与 `_source/` 一致
+- CI：PR 检查中验证构建输出与 `_source/` 一致
 
-**关键约束**：`.claude/agents/fusion-ops-*.md` 文件 **必须 git tracked**，因为：
-1. Claude Code 从文件系统读取，不执行构建步骤
-2. 其他开发者 clone 后直接可用
+**关键约束**：`agents/fusion-ops/fusion-ops-*.md` 构建输出 **必须 git tracked**，因为：
+1. opencode 直接引用这些文件
+2. 其他开发者 clone 后直接可用，无需运行构建
 3. PR review 可以看到最终 prompt 变化
+
+#### 2.2 Claude Code 注册（init.sh）
+
+`init.sh` 新增 Agent 注册步骤，创建符号链接到 `.claude/agents/`：
+
+```bash
+# --- Agent 注册（Claude Code 专用）---
+PROJ_ROOT="$(cd "$TEAM_DIR/../.." && pwd)"
+CLAUDE_AGENTS_DIR="$PROJ_ROOT/.claude/agents"
+AGENT_SOURCE_DIR="$PROJ_ROOT/agents/fusion-ops"
+
+mkdir -p "$CLAUDE_AGENTS_DIR"
+
+echo "注册 Agent 到 .claude/agents/..."
+for agent_file in "$AGENT_SOURCE_DIR"/fusion-ops-*.md; do
+    [ -f "$agent_file" ] || continue
+    target="$CLAUDE_AGENTS_DIR/$(basename "$agent_file")"
+    ln -sf "$agent_file" "$target"
+    echo "  linked $(basename "$agent_file")"
+done
+```
+
+**效果**：
+- Claude Code 用户运行 `init.sh` 后，`.claude/agents/` 下出现符号链接
+- `Agent(subagent_type="fusion-ops-implementer")` 可直接使用
+- `disallowedTools` 等 frontmatter 字段生效
+- opencode 用户不运行此步骤，不影响基础功能
 
 ---
 
@@ -385,38 +427,42 @@ MasterAgent 在 Task prompt 中传入当前模型信息。根据自身模型应�
 
 ---
 
-## 模块 4：代码层硬约束（对标 disallowedTools）
+## 模块 4：代码层硬约束（对标 disallowedTools）— 仅 Claude Code
+
+### 双层约束模型
+
+行为约束采用 **prompt 层（基线）+ 代码层（加固）** 双层模型：
+
+| 层 | 适用平台 | 机制 | 可靠性 |
+|----|---------|------|--------|
+| **prompt 层（基线）** | 所有平台 | S1 职责边界（❌ 不做什么）+ S7 Agent 特有纪律 | 依赖模型遵从 |
+| **代码层（加固）** | 仅 Claude Code | frontmatter `disallowedTools`，物理移除工具 | 100% 可靠 |
+
+**关键原则**：所有约束必须在 prompt 层有完整表达。disallowedTools 是额外加固，不是替代 prompt。opencode 用户只有 prompt 层约束，但 prompt 层已足够约束行为。
 
 ### Claude Code 的做法
 
 ```typescript
 // verificationAgent.ts — 物理移除写工具
-disallowedTools: [
-    AGENT_TOOL_NAME,
-    FILE_EDIT_TOOL_NAME,
-    FILE_WRITE_TOOL_NAME,
-    NOTEBOOK_EDIT_TOOL_NAME,
-]
+disallowedTools: [AGENT_TOOL_NAME, FILE_EDIT_TOOL_NAME, FILE_WRITE_TOOL_NAME, ...]
 ```
-
-工具从 API 调用的 tool list 中移除，模型根本看不到这些工具的存在。
 
 ### 方案
 
-在 `meta.yaml` 中为每个 Agent 定义 `disallowedTools`：
+在 `meta.yaml` 中为只读 Agent 定义 `disallowedTools`：
 
-| Agent | disallowedTools | 理由 |
-|-------|----------------|------|
-| validator | `Edit, Write, NotebookEdit` | 只读验证，不修改代码 |
-| cross-reviewer | `Edit, Write, NotebookEdit` | 只读审查，不修改代码 |
-| spec-reviewer | `Edit, Write, NotebookEdit, Bash` | 只读审查，不执行命令 |
-| architect | `Edit, Write, NotebookEdit, Bash` | 只读审查，不执行命令 |
-| tester | — | 需要写测试用例和运行命令 |
-| implementer | — | 需要写代码 |
-| compile-debugger | — | 需要修改代码修复编译 |
-| precision-debugger | — | 需要修改代码修复精度 |
+| Agent | disallowedTools（Claude Code 加固） | prompt 层对应约束（所有平台基线） |
+|-------|--------------------------------------|--------------------------------|
+| validator | `Edit, Write, NotebookEdit` | S1: ❌ 不直接修改算子代码 |
+| cross-reviewer | `Edit, Write, NotebookEdit` | S1: ❌ 不修改任何文件 |
+| spec-reviewer | `Edit, Write, NotebookEdit, Bash` | S1: ❌ 不修改文件、不执行命令 |
+| architect | `Edit, Write, NotebookEdit, Bash` | S1: ❌ 不修改代码或系统配置 |
+| tester | — | — |
+| implementer | — | — |
+| compile-debugger | — | — |
+| precision-debugger | — | — |
 
-这些约束通过 frontmatter 的 `disallowedTools` 字段声明，Claude Code 在代码层面执行（`resolveAgentTools()` 从工具列表中物理移除）。
+Claude Code 用户通过 `init.sh` 注册 Agent 后，`disallowedTools` 在代码层面生效。opencode 用户靠 prompt 层的 S1/S7 约束。
 
 ---
 
@@ -540,7 +586,8 @@ def generate_agent_md(claude_md_path: Path, output_path: Path):
 - 确认输入产物（spec.json / design.md / 代码）存在且非空
 
 ### 调度时
-- 使用 subagent_type 调度：`Agent(subagent_type="fusion-ops-{name}", prompt="...")`
+- Claude Code：`Agent(subagent_type="fusion-ops-{name}", prompt="任务上下文")`
+- opencode：`opencode run -m model "$(cat agents/fusion-ops/fusion-ops-{name}.md)\n\n任务上下文"`
 - Task prompt 只传任务上下文（文件路径、变量值），不传行为规则
 - 每次调度前 Read 当前 Step 的 workflow 文件获取调度示例
 
@@ -608,7 +655,7 @@ architect:
 | `agents/fusion-ops/_source/{agent}/output.md` × 8 | 各 Agent 输出规范 |
 | `agents/fusion-ops/_source/{agent}/agent-discipline.md` × 8 | 各 Agent 特有纪律 |
 | `agents/fusion-ops/_source/meta.yaml` | frontmatter 配置 |
-| `.claude/agents/fusion-ops-*.md` × 8 | 构建输出（自动生成）|
+| `agents/fusion-ops/fusion-ops-*.md` × 8 | 构建输出（自动生成，git tracked）|
 | `scripts/fusion_ops/build_agents.py` | 构建脚本 |
 
 ### 修改文件
@@ -625,7 +672,7 @@ architect:
 | 路径 | 原因 |
 |------|------|
 | `references/dispatch-templates.md` | 调度指令融入 workflow 文件 |
-| `agents/fusion-ops/architect.md` | 迁移到 _source/ + .claude/agents/ |
+| `agents/fusion-ops/architect.md` | 被构建输出 `fusion-ops-architect.md` 替代 |
 | `agents/fusion-ops/compile-debugger.md` | 同上 |
 | `agents/fusion-ops/cross-reviewer.md` | 同上 |
 | `agents/fusion-ops/spec-reviewer.md` | 同上 |
@@ -648,37 +695,41 @@ architect:
 
 | 风险 | 影响 | 缓解 |
 |------|------|------|
-| `.claude/agents/` 目录被 .gitignore 忽略 | 其他开发者 clone 后 Agent 不可用 | 确认 .gitignore 不排除该路径；CI 检查文件存在 |
-| 构建步骤遗忘导致 .claude/agents/ 过时 | 子 Agent 行为不匹配最新源文件 | pre-commit hook 自动运行 build_agents.py；CI 校验一致性 |
-| Agent 文件过大（共享内容 ~250 行 + 特有内容）| token 消耗增加 | 共享内容控制在 250 行以内；比 V1 的"prompt + 3 次 Read()" 实际上更省 token |
-| disallowedTools 限制过严导致 Agent 无法完成任务 | 任务失败 | 先在 validator 和 architect 上试点，确认后推广 |
+| 构建步骤遗忘导致构建输出过时 | 子 Agent 行为不匹配最新源文件 | pre-commit hook 自动运行 build_agents.py；CI 校验一致性 |
+| Agent 文件过大（共享内容 ~250 行 + 特有内容）| token 消耗增加 | 共享内容控制在 250 行以内；比 V1 的"prompt + 3 次 Read()" 实际更省 token |
+| opencode 用户无 disallowedTools 保护 | 只读 Agent 可能意外修改文件 | prompt 层 S1/S7 已包含完整约束，disallowedTools 只是加固 |
+| init.sh 符号链接在 Windows 需管理员权限 | Windows 用户注册失败 | init.sh 检测平台，Windows 改为复制文件；或提示用户手动操作 |
 | subagent_type 注册的 Agent 名称与内置 Agent 冲突 | Agent 被覆盖 | 使用 `fusion-ops-` 前缀避免冲突 |
 | criticalSystemReminder 字段不被自定义 Agent 支持 | 关键约束无法每轮注入 | 退而在 Task prompt 末尾手动附 reminder |
 | 条件模块（910b.md 等）仍需 Read() | 与"零 Read"目标不完全一致 | 可接受：领域知识按需加载是合理的，区别于行为规则的加载 |
+| opencode 内联 agent prompt 导致 token 消耗高 | 每次调度都传完整 prompt | agent prompt 控制在 500 行以内；与 Claude Code 的 system prompt 开销持平 |
 
 ---
 
 ## 验证方案
 
 ### 1. 构建验证
-- `build_agents.py` 输出后，diff 每个 `.claude/agents/fusion-ops-*.md` 确认 S1-S7 结构完整
-- 验证 frontmatter 包含 name、description、disallowedTools
+- `build_agents.py` 输出后，diff 每个 `fusion-ops-*.md` 确认 S1-S8 结构完整
+- 验证 frontmatter 包含 name、description
 - 验证共享 section（S2-S4）内容在所有 Agent 间完全一致
 
-### 2. 注册验证
-- 在 Claude Code 中运行 `/agents` 或等效命令，确认 8 个 `fusion-ops-*` Agent 被正确加载
+### 2. Claude Code 注册验证
+- 运行 `init.sh`，确认 `.claude/agents/` 下有符号链接
+- 在 Claude Code 中确认 8 个 `fusion-ops-*` Agent 被正确加载
 - 测试 `Agent(subagent_type="fusion-ops-validator", prompt="test")` 能正常启动
+- 调度 validator 要求修改文件 → 预期 Edit/Write 工具不在列表中
 
-### 3. disallowedTools 验证
-- 调度 validator，在 Task prompt 中要求它修改一个文件
-- 预期：validator 无法调用 Edit/Write 工具（工具不在列表中）
+### 3. opencode 兼容验证
+- 不运行 init.sh，直接用 opencode 调度子 Agent
+- 验证 `opencode run -m model "$(cat agents/fusion-ops/fusion-ops-validator.md)\n\nTask: ..."` 能正常工作
+- 验证 validator 在 prompt 约束下不尝试修改文件
 
 ### 4. 端到端验证
-- 选一个算子（如 Abs），用新 prompt 体系走完 new_operator 全流程
+- 选一个算子（如 Abs），分别用 Claude Code 和 opencode 走完 new_operator 全流程
 - 重点关注：子 Agent 启动后是否立即能工作（不需要 Read 共享文件）
 - 对比输出质量：如实汇报率、结构化证据率、API 准确性
 
 ### 5. 渐进验证里程碑
-- **M1**：构建脚本 + validator（最简单的只读 Agent）— 验证注册 + disallowedTools
+- **M1**：构建脚本 + validator（最简单的只读 Agent）— 验证构建 + 双平台调度
 - **M2**：implementer（最复杂的 Agent）— 验证条件模块加载 + 全流程
-- **M3**：全部 8 个 Agent — 全量验证
+- **M3**：全部 8 个 Agent — 全量验证 + Claude Code disallowedTools 确认
