@@ -3,6 +3,7 @@
 > 本文件由 requirements_analyst Agent 在 Phase 1（ambiguity_detection 模式）加载。
 > 每条规则触发一个结构化问题，写入 `questions.json`。
 
+<!-- @keywords: 使用规则, 去重, 严重性, confirmed_facts, critical, high, low, AI补充, questions.json -->
 ## 使用规则
 
 1. **去重**：每条规则触发前，先检查 `confirmed_facts`（来自 Step 0 用户输入）。如果对应字段已有明确值，跳过该规则。
@@ -11,6 +12,7 @@
 
 ---
 
+<!-- @keywords: Always-Ask, 必问规则, dtypes, data_scale, dag_framework, AQ-1, AQ-2, AQ-3, 默认值, 跳过条件 -->
 ## Always-Ask 规则（除非 Step 0 已回答）
 
 ### AQ-1: 数据类型（dtypes）
@@ -48,6 +50,7 @@
 
 ---
 
+<!-- @keywords: Pattern-Triggered, 触发规则, 全局聚合, 反向算子, 近似计算, 归约轴, 广播, 混合精度, 量化, 插值, PT规则 -->
 ## Pattern-Triggered 规则（按关键词/分类触发）
 
 ### PT-1: 全局聚合确认
@@ -158,6 +161,7 @@
 
 ---
 
+<!-- @keywords: AI补充, ai:discovery, 额外问题, 约束, default_if_skipped, assumption_risk, 歧义检测 -->
 ## AI 补充规则
 
 Agent 在执行 Phase 1 分析过程中，如果发现本清单未覆盖但确实存在歧义的关键问题，可追加最多 **2 个**额外问题。

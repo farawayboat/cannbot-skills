@@ -3,6 +3,7 @@
 不同 ops-* 仓库使用不同的 CMakeLists.txt 格式。Implementer 和 Skeleton 生成器必须使用正确的仓库风格。
 
 <!-- @agents: impl,comp,val @topic: cmake @platform: all -->
+<!-- @keywords: CMakeLists, 仓库风格, ops-math, ops-nn, ops-transformer, ops-cv, add_all_modules_sources, add_subdirectory, 决策树 -->
 ## 1. 仓库风格决策树
 
 ```
@@ -17,6 +18,7 @@ spec.json.repo 是什么？
 - **ops-math**：在算子级 CMakeLists.txt 中直接调用 `add_all_modules_sources()` 宏，显式声明 OPTYPE/ACLNNTYPE/COMPUTE_UNIT/TILING_DIR
 - **ops-nn / ops-transformer / ops-cv**：在算子级 CMakeLists.txt 中用 `add_subdirectory()` 循环遍历子目录（op_host、op_kernel 等），op_host 子目录有自己的 CMakeLists 调用 `add_modules_sources()`
 
+<!-- @keywords: ops-math, add_all_modules_sources, OPTYPE, ACLNNTYPE, COMPUTE_UNIT, TILING_DIR, arch35, pipeline, 双平台, SUPPORT_COMPUTE_UNIT -->
 ## 2. ops-math 风格（add_all_modules_sources）
 
 ### 2.1 算子级 CMakeLists.txt 模板
@@ -66,6 +68,7 @@ add_all_modules_sources(
 | ascend950 | `arch35` | `op_host/arch35/` | `op_kernel/arch35/` |
 | ascend910b | `pipeline` | `op_host/pipeline/` | `op_kernel/` (根目录) |
 
+<!-- @keywords: ops-nn, ops-transformer, ops-cv, add_subdirectory, op_host, add_modules_sources, GLOB, CMakeLists子目录, 动态发现 -->
 ## 3. ops-nn / ops-transformer / ops-cv 风格（add_subdirectory）
 
 ### 3.1 算子级 CMakeLists.txt 模板
@@ -107,6 +110,7 @@ add_modules_sources(
 | 额外参数 | 无 | ops-nn 支持 `DIR`、`ACLNN_EXTRA_VERSION` |
 | op_host 是否有独立 CMakeLists | 通常没有 | 是，必须有 |
 
+<!-- @keywords: 常见错误, 错误用法, OPTYPE大小写, COMPUTE_UNIT缺失, CMakeLists被覆盖, generate_skeleton, 风格混用 -->
 ## 4. 常见错误
 
 ### 4.1 ops-nn 中误用 ops-math 风格
@@ -166,6 +170,7 @@ Skeleton 生成器 (`generate_skeleton.py`) 已经根据 spec.json 中的 repo �
 1. 修改 `_def.cpp` 和 `_binary.json` 来补全
 2. **不要**重写 CMakeLists.txt 的基本结构
 
+<!-- @keywords: 速查表, 添加平台, 添加OPTYPE, aclnn_exclude, DEPENDENCIES, 操作指南 -->
 ## 5. 速查表
 
 | 我要做什么？ | ops-math | ops-nn/transformer/cv |

@@ -6,6 +6,7 @@
 
 本文档为 AI 代码生成 Agent 提供 Ascend C 编程模型的核心概念参考。
 
+<!-- @keywords: Ascend C, 编程语言, AI处理器, C++扩展, SPMD, pipeline, 向量计算, 矩阵计算, 高性能算子, CANN -->
 ## 1. 概述
 
 Ascend C 是华为昇腾 AI 处理器的算子编程语言，基于 C/C++ 扩展，用于在 AI Core 上实现高性能算子。
@@ -17,6 +18,7 @@ Ascend C 是华为昇腾 AI 处理器的算子编程语言，基于 C/C++ 扩展
 - 流水线并行（Pipeline）执行
 - 向量（Vector）和矩阵（Cube）双计算单元
 
+<!-- @keywords: AI Core, 硬件架构, GlobalTensor, LocalTensor, UB, L1 Buffer, L0, MTE, Global Memory, 内存层次 -->
 ## 2. 硬件架构
 
 每个 AI Core 包含 Scalar/Vector/Cube 计算单元和 MTE 数据搬运引擎。完整的硬件规格（AI Core 结构图、各芯片内存容量、MTE 引擎详情）见 `hardware_spec.md`。
@@ -28,6 +30,7 @@ Ascend C 是华为昇腾 AI 处理器的算子编程语言，基于 C/C++ 扩展
 - **L1 Buffer**: 一级缓存，主要供 Cube 单元使用
 - **L0A/L0B/L0C**: Cube 单元内部的寄存器级缓存
 
+<!-- @keywords: SPMD, 并行模型, block索引, blockIdx, GetBlockIdx, 多核并行, 核函数签名, GM_ADDR, __global__, __aicore__, AIV, AIC, KERNEL_TYPE -->
 ## 3. SPMD 并行模型
 
 ### 3.1 多核并行
@@ -69,6 +72,7 @@ KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIC_ONLY);  // 仅使用 Cube 单元
 KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_MIX_AIC_AIV); // 混合模式
 ```
 
+<!-- @keywords: regbase, membase, VEC_SCOPE, RegTensor, MaskReg, DataCopy, LoadDist, StoreDist, Cast, MicroAPI, TQue, TBuf, CopyIn, CopyOut, pipeline范式 -->
 ## 4. 编程范式
 
 ### 4.1 regbase 范式（ascend950）
@@ -184,6 +188,7 @@ void KernelXxx<T>::Process() {
 | 适用场景 | ascend950 所有算子 | ascend910b 所有算子 |
 | 半精度处理 | LoadDist::DIST_UNPACK_B16 + CastTrait | Cast(fp16→fp32) 显式转换 |
 
+<!-- @keywords: kernel分发, TILING_KEY_IS, elementwise, broadcast, schMode, TilingKey, 分发策略, 二元广播, 一元算子 -->
 ## 5. Kernel 分发模式
 
 ### 5.1 Elementwise 分发（一元/多元逐元素）
@@ -213,6 +218,7 @@ __global__ __aicore__ void add(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, ...) {
 }
 ```
 
+<!-- @keywords: dtype, FP32, FP16, BF16, INT8, INT32, bfloat16_t, half, ge::DataType, 数据类型, 半精度, 混合精度, Cast, DIST_UNPACK_B16 -->
 ## 6. 数据类型
 
 ### 6.1 支持的数据类型
@@ -235,6 +241,7 @@ __global__ __aicore__ void add(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, ...) {
 - regbase：通过 `LoadDist::DIST_UNPACK_B16` 加载 + `Cast<float, T, CAST_B16_TO_B32>` 转换
 - membase：通过 `Cast(dst, src, RoundMode::CAST_NONE, count)` 显式转换
 
+<!-- @keywords: TilingData, TilingKey, REGISTER_TILING_DEFAULT, GET_TILING_DATA_WITH_STRUCT, TILING_KEY_IS, EleBaseTilingData, tiling参数, host端, kernel端 -->
 ## 7. Tiling 数据传递
 
 ### 7.1 TilingData 结构
@@ -279,6 +286,7 @@ if (TILING_KEY_IS(101UL)) {
 }
 ```
 
+<!-- @keywords: 宏, API, TPipe, GlobalTensor, LocalTensor, DTYPE_X, GetBlockIdx, KERNEL_TASK_TYPE_DEFAULT, GM_ADDR, TQue, TBuf, 常用API -->
 ## 8. 关键宏和 API 总览
 
 | 宏/API | 用途 |

@@ -6,6 +6,7 @@
 
 本文档提供 5 级算子复杂度分类体系，帮助需求分析和设计阶段快速判断算子类型，选择正确的实现策略。
 
+<!-- @keywords: 分类决策树, 算子分类, 复杂度, Level, 矢量API, 矩阵乘, 全局聚合, 归一化, 决策树 -->
 ## 1. 分类决策树
 
 ```
@@ -22,6 +23,7 @@
     └── Yes → Level 4: 复杂模式算子
 ```
 
+<!-- @keywords: 速查表, Level0, Level1, Level2, Level3, Level4, 简单算子, 融合算子, 矩阵运算, 性能敏感, 复杂模式 -->
 ## 2. 分类速查表
 
 | Level | 类型 | 判断依据 | 典型算子 | 核心技术 |
@@ -32,6 +34,7 @@
 | **3** | 性能敏感 | 数据量>8K 或需优化 | 大规模 elementwise、转换算子 | DoubleBuffer、Tiling、流水线编排 |
 | **4** | 复杂模式 | 全局聚合/归一化/注意力 | Softmax, LayerNorm, FlashAttention, ReduceSum | 多遍遍历、全局统计量、跨段计算 |
 
+<!-- @keywords: Level0, 简单算子, Add, Sub, Mul, Exp, Sin, Abs, Sqrt, 单步计算, ElewiseBaseTiling, regbase, pipeline -->
 ## 3. Level 0: 简单算子
 
 ### 判断依据
@@ -57,6 +60,7 @@
 - 推荐 `ElewiseBaseTiling`（自动均分到各核）
 - 小数据量可 full-load（一次加载全部数据）
 
+<!-- @keywords: Level1, 融合算子, GELU, SiLU, Swish, AddLayerNorm, 多步计算, 流水线, SIMD, UB中间结果 -->
 ## 4. Level 1: 融合算子
 
 ### 判断依据
@@ -83,6 +87,7 @@
 - 融合操作需要更多 UB 空间存放中间结果
 - 内存估算需考虑所有中间 buffer
 
+<!-- @keywords: Level2, 矩阵运算, MatMul, BatchMatMul, GroupedMatmul, Cube单元, 多核切分, NZ格式, Matmul高阶API -->
 ## 5. Level 2: 矩阵运算
 
 ### 判断依据
@@ -109,6 +114,7 @@
 - 多核切分：K轴切分、L2-Cache 切分
 - BatchMatmul 的 Batch 维切分
 
+<!-- @keywords: Level3, 性能敏感, Tiling分块, DoubleBuffer, Ping-Pong, 内存对齐, Bank冲突, 大数据量, 性能优化 -->
 ## 6. Level 3: 性能敏感算子
 
 ### 判断依据
@@ -146,6 +152,7 @@
 - 尾块 Tiling：处理不足一个 tile 的小块
 - 核间负载均衡
 
+<!-- @keywords: Level4, 复杂模式, 全局聚合, 归一化, 注意力, Softmax, LayerNorm, FlashAttention, ReduceSum, 多遍遍历, multi-pass -->
 ## 7. Level 4: 复杂模式算子
 
 ### 判断依据
@@ -208,6 +215,7 @@ Pass 3: output = weights @ V              （矩阵乘）
 - 归一化算子：按行/组为单位 tiling
 - 注意力算子：结合矩阵 Tiling 和向量 Tiling
 
+<!-- @keywords: spec.json, complexity_level, complexity_type, multi_pass, global_aggregation, recommended_tiling, 分类字段 -->
 ## 8. 分类与 spec.json 关联
 
 在 `spec.json` 中增加分类信息：
@@ -237,6 +245,7 @@ Level 3-4 的额外字段：
 }
 ```
 
+<!-- @keywords: 设计阶段, Tiling框架, Buffer策略, 性能优化, ElewiseBase, Matmul Tiling, 自定义Tiling, 设计复杂度 -->
 ## 9. 分类对设计阶段的影响
 
 | Level | Tiling 框架 | Buffer 策略 | 性能优化 | 设计复杂度 |

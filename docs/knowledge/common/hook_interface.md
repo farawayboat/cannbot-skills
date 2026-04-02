@@ -6,12 +6,14 @@
 
 ---
 
+<!-- @keywords: Claude Code hooks, 生命周期, session, PreToolUse, PostToolUse, SessionStart, PreCompact, Stop, stdin, 脚本 -->
 ## Overview
 
 Claude Code hooks are scripts that execute at specific lifecycle points in a conversation session. They receive metadata about the session and/or tool invocation via JSON on stdin and can perform actions like logging, validation, state management, or execution blocking.
 
 ---
 
+<!-- @keywords: hook类型, timing, stdin数据, blocking, exit code, 拦截, 生命周期事件 -->
 ## Hook Types & Timing
 
 | Hook | Timing | stdin Data | Can Block? | Use Case |
@@ -24,6 +26,7 @@ Claude Code hooks are scripts that execute at specific lifecycle points in a con
 
 ---
 
+<!-- @keywords: PreToolUse, 工具拦截, 验证, blocking, exit 2, tool_input, matcher, Bash, Read, Edit, Write -->
 ## 1. PreToolUse Hook
 
 **Execution**: Before a tool runs. Can inspect inputs and block execution.
@@ -120,6 +123,7 @@ sys.exit(0)  # Approve execution
 
 ---
 
+<!-- @keywords: PostToolUse, 频率控制, throttle, session_id, 非阻塞, 周期性保存, 无法过滤工具 -->
 ## 2. PostToolUse Hook
 
 **Execution**: After a tool completes. Receives minimal data for frequency-based actions.
@@ -182,6 +186,7 @@ sys.exit(0)
 
 ---
 
+<!-- @keywords: SessionStart, 会话开始, 状态恢复, restore_state, MEMORY.md, session_id -->
 ## 3. SessionStart Hook
 
 **Execution**: Once at session start.
@@ -220,6 +225,7 @@ sys.exit(0)
 
 ---
 
+<!-- @keywords: PreCompact, 上下文压缩, context compression, 快照, git diff, 状态保存 -->
 ## 4. PreCompact Hook
 
 **Execution**: Before Claude Code compresses conversation context.
@@ -262,6 +268,7 @@ sys.exit(0)
 
 ---
 
+<!-- @keywords: Stop, 会话结束, transcript, JSONL, transcript_path, 完整记录, tool calls解析 -->
 ## 5. Stop Hook
 
 **Execution**: Once at session end. Has access to full transcript.
@@ -333,6 +340,7 @@ sys.exit(0)
 
 ---
 
+<!-- @keywords: settings.json, 配置格式, hooks配置, command, timeout, matcher, CLAUDE_PROJECT_DIR, type -->
 ## Configuration Format
 
 **Location**: `.claude/settings.json`
@@ -383,6 +391,7 @@ sys.exit(0)
 
 ---
 
+<!-- @keywords: matcher, 工具过滤, Bash, Read, Edit, Write, Grep, Glob, 通配, PreToolUse过滤 -->
 ## Matcher Values
 
 Controls which tools trigger a hook (PreToolUse only):
@@ -401,6 +410,7 @@ Controls which tools trigger a hook (PreToolUse only):
 
 ---
 
+<!-- @keywords: stdin, JSON格式, json.loads, UTF-8, hook_data, 错误处理, 空stdin -->
 ## stdin Data Format
 
 All hooks receive data as JSON on stdin:
@@ -421,6 +431,7 @@ except (json.JSONDecodeError, IOError):
 
 ---
 
+<!-- @keywords: exit code, 退出码, 阻塞, blocking, exit 0, exit 2, 错误码, 执行控制 -->
 ## Exit Codes
 
 | Code | Meaning |
@@ -435,6 +446,7 @@ except (json.JSONDecodeError, IOError):
 
 ---
 
+<!-- @keywords: 文件访问追踪, Read tracking, log, 实际示例, PreToolUse实践, settings.json注册 -->
 ## Real-World Example: File Access Tracking
 
 To track all files Read() during a session:
@@ -487,6 +499,7 @@ Result: Every Read() call logs the file path to `/tmp/read_calls.log` in real-ti
 
 ---
 
+<!-- @keywords: 最佳实践, best practices, stderr logging, 快速响应, 错误处理, 安全降级, 本地测试 -->
 ## Best Practices
 
 1. **Always handle JSON errors gracefully**
@@ -531,6 +544,7 @@ Result: Every Read() call logs the file path to `/tmp/read_calls.log` in real-ti
 
 ---
 
+<!-- @keywords: 局限性, limitations, workarounds, PostToolUse不可见, 无法暂停, 替代方案, transcript解析 -->
 ## Limitations & Workarounds
 
 | Limitation | Issue | Workaround |
@@ -542,6 +556,7 @@ Result: Every Read() call logs the file path to `/tmp/read_calls.log` in real-ti
 
 ---
 
+<!-- @keywords: 实际实现, procedure_guard, periodic_save, restore_state, pre_compact, save_session, 参考实现 -->
 ## Real Working Implementations
 
 See `.claude/hooks/`:
@@ -573,6 +588,7 @@ See `.claude/hooks/`:
 
 ---
 
+<!-- @keywords: 环境变量, CLAUDE_PROJECT_DIR, HOME, PATH, USER, hook命令, 变量注入 -->
 ## Environment Variables
 
 Variables available in hook commands:
@@ -586,6 +602,7 @@ Variables available in hook commands:
 
 ---
 
+<!-- @keywords: 调试, debug, hook_debug.log, --debug hooks, 手动测试, 日志, 问题排查 -->
 ## Debugging Hooks
 
 Enable debug logging:
@@ -605,6 +622,7 @@ echo '{"session_id":"test"}' | python3 .claude/hooks/my_hook.py
 
 ---
 
+<!-- @keywords: 总结, summary, hook选择, PreToolUse门控, PostToolUse清理, Stop分析, 生命周期管理 -->
 ## Summary
 
 - **PreToolUse**: Real-time validation, can block, sees full inputs
