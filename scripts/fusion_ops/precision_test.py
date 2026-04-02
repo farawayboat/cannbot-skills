@@ -23,7 +23,7 @@ from typing import Optional
 
 # Project paths
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-TEAM_DIR = REPO_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
+TEAM_DIR = REPO_ROOT / "teams" / "ascendc-fusion-ops-team"
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.fusion_ops.config import cfg

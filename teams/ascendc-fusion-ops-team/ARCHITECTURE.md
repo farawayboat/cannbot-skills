@@ -306,7 +306,7 @@ graph LR
 
 **Path-Only Dispatch**：MasterAgent 只传文件路径，不读取知识文件、参考代码或 Agent prompt 内容。子 Agent 自行 Read() 所需资源。这是 In-process guard 的关键组成部分。
 
-**模板化调度**：所有 Agent 的 Task prompt 模板集中管理在 `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` 中。MasterAgent 执行到对应 Step 时读取模板、填入变量后调度，禁止凭记忆直接写 prompt。
+**模板化调度**：所有 Agent 的 Task prompt 模板集中管理在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。MasterAgent 执行到对应 Step 时读取模板、填入变量后调度，禁止凭记忆直接写 prompt。
 
 ### 4.4 平台路由
 
@@ -545,4 +545,4 @@ ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。�
 ---
 
 > 本文档最后更新：2026-03-17
-> 完整系统指令：`CLAUDE.md` | 工作流详情：`teams/ascendc-ascendc-fusion-ops-team/references/workflows/` | 调度模板：`teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+> 完整系统指令：`CLAUDE.md` | 工作流详情：`teams/ascendc-fusion-ops-team/references/workflows/` | 调度模板：`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`

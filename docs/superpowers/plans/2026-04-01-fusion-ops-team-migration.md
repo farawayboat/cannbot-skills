@@ -1,19 +1,19 @@
-# ascendc-ascendc-fusion-ops-team Migration Plan
+# ascendc-fusion-ops-team Migration Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Migrate all functionality from `ascendc-agent` into `opencann-skills` as `ascendc-ascendc-fusion-ops-team`, replacing the regbase-only subset.
+**Goal:** Migrate all functionality from `ascendc-agent` into `opencann-skills` as `ascendc-fusion-ops-team`, replacing the regbase-only subset.
 
-**Architecture:** Direct copy with path reference updates. Source repo at `/mnt/workspace/code/ascendc-agent`, target at `/mnt/workspace/code/opencann-skills` on branch `feat/ascendc-ascendc-fusion-ops-team`. All content copied as-is; only internal path references adjusted to match new directory layout.
+**Architecture:** Direct copy with path reference updates. Source repo at `/mnt/workspace/code/ascendc-agent`, target at `/mnt/workspace/code/opencann-skills` on branch `feat/ascendc-fusion-ops-team`. All content copied as-is; only internal path references adjusted to match new directory layout.
 
 **Tech Stack:** Bash (file operations), sed (path replacements), Python (scripts), Markdown (docs/agents)
 
 **Spec:** `docs/superpowers/specs/2026-04-01-ascendc-fusion-ops-team-migration-design.md`
 
 **Key design decisions:**
-- `config.yaml` lives in the **team directory** (`teams/ascendc-ascendc-fusion-ops-team/config.yaml`)
+- `config.yaml` lives in the **team directory** (`teams/ascendc-fusion-ops-team/config.yaml`)
 - `output/` lives at **repo root** (`output/`) — runtime artifact directory, gitignored
-- `REPO_ROOT` = opencann-skills repo root; `TEAM_DIR` = `REPO_ROOT/teams/ascendc-ascendc-fusion-ops-team`
+- `REPO_ROOT` = opencann-skills repo root; `TEAM_DIR` = `REPO_ROOT/teams/ascendc-fusion-ops-team`
 - `config.py` resolves `TEAM_DIR` for config/data, `REPO_ROOT` for everything else
 
 ---
@@ -81,29 +81,29 @@ git commit -m "chore: remove regbase-specific directories (replaced by fusion-op
 
 ### Task 2: Copy team core files
 
-Copy ascendc-agent root files into `teams/ascendc-ascendc-fusion-ops-team/`.
+Copy ascendc-agent root files into `teams/ascendc-fusion-ops-team/`.
 
 **Files:**
-- Create: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/agent.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/README.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/config.example.yaml`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/configure.sh`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/requirements.txt`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/quickstart.md` (new)
-- Create: `teams/ascendc-ascendc-fusion-ops-team/init.sh` (new)
-- Create: `teams/ascendc-ascendc-fusion-ops-team/docs/setup_guide.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/docs/_index.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/` (5 files)
+- Create: `teams/ascendc-fusion-ops-team/CLAUDE.md`
+- Create: `teams/ascendc-fusion-ops-team/agent.md`
+- Create: `teams/ascendc-fusion-ops-team/ARCHITECTURE.md`
+- Create: `teams/ascendc-fusion-ops-team/README.md`
+- Create: `teams/ascendc-fusion-ops-team/config.example.yaml`
+- Create: `teams/ascendc-fusion-ops-team/configure.sh`
+- Create: `teams/ascendc-fusion-ops-team/requirements.txt`
+- Create: `teams/ascendc-fusion-ops-team/quickstart.md` (new)
+- Create: `teams/ascendc-fusion-ops-team/init.sh` (new)
+- Create: `teams/ascendc-fusion-ops-team/docs/setup_guide.md`
+- Create: `teams/ascendc-fusion-ops-team/docs/_index.md`
+- Create: `teams/ascendc-fusion-ops-team/data/operator_catalog.json`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Create: `teams/ascendc-fusion-ops-team/references/workflows/` (5 files)
 
 - [ ] **Step 1: Create directory structure**
 
 ```bash
 SRC=/mnt/workspace/code/ascendc-agent
-DST=/mnt/workspace/code/opencann-skills/teams/ascendc-ascendc-fusion-ops-team
+DST=/mnt/workspace/code/opencann-skills/teams/ascendc-fusion-ops-team
 mkdir -p $DST/docs $DST/data $DST/references/workflows
 ```
 
@@ -133,7 +133,7 @@ cp $SRC/docs/workflows/*.md $DST/references/workflows/
 
 Write a new quickstart.md covering all 3 platforms (regbase/dag/membase) with the standard input template format. Reference `/tmp/regbase-quickstart-reference.md` for style. Include:
 - Minimal prerequisites (CANN 9.0+, ops-* repos, Python 3.8+)
-- Launch command only (`cd teams/ascendc-ascendc-fusion-ops-team && claude`)
+- Launch command only (`cd teams/ascendc-fusion-ops-team && claude`)
 - Standard input template with `kernel_mode` field supporting: `regbase`, `dag`, `membase`
 - Examples for each platform
 - Agent auto-handles all config
@@ -146,7 +146,7 @@ Adapt from `$SRC/configure.sh` — auto-detect environment, install dependencies
 
 ```bash
 cd /mnt/workspace/code/opencann-skills
-git add teams/ascendc-ascendc-fusion-ops-team/
+git add teams/ascendc-fusion-ops-team/
 git commit -m "feat(fusion-ops): add team core files from ascendc-agent"
 ```
 
@@ -426,7 +426,7 @@ _EXAMPLE_PATH = PROJECT_ROOT / "config.example.yaml"
 Change to:
 ```python
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent  # opencann-skills root
-TEAM_DIR = REPO_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
+TEAM_DIR = REPO_ROOT / "teams" / "ascendc-fusion-ops-team"
 PROJECT_ROOT = REPO_ROOT  # backward compat for scripts that use PROJECT_ROOT
 _CONFIG_PATH = TEAM_DIR / "config.yaml"
 _EXAMPLE_PATH = TEAM_DIR / "config.example.yaml"
@@ -451,7 +451,7 @@ sys.path.insert(0, str(AGENT_DIR))
 To:
 ```python
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-TEAM_DIR = REPO_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
+TEAM_DIR = REPO_ROOT / "teams" / "ascendc-fusion-ops-team"
 sys.path.insert(0, str(REPO_ROOT))
 ```
 
@@ -481,7 +481,7 @@ sys.path.insert(0, '.')
 # Simulate what config.py will do
 f = Path('scripts/fusion_ops/config.py').resolve()
 repo_root = f.parent.parent.parent
-team_dir = repo_root / 'teams' / 'ascendc-ascendc-fusion-ops-team'
+team_dir = repo_root / 'teams' / 'ascendc-fusion-ops-team'
 print(f'REPO_ROOT: {repo_root}')
 print(f'TEAM_DIR: {team_dir}')
 print(f'config.yaml at: {team_dir / \"config.yaml\"}')
@@ -492,7 +492,7 @@ print(f'knowledge at: {repo_root / \"docs/knowledge\"}')
 - [ ] **Step 7: Commit**
 
 ```bash
-git add scripts/fusion_ops/config.py scripts/fusion_ops/precision_test.py scripts/fusion_ops/benchmark_compare/cli.py teams/ascendc-ascendc-fusion-ops-team/configure.sh
+git add scripts/fusion_ops/config.py scripts/fusion_ops/precision_test.py scripts/fusion_ops/benchmark_compare/cli.py teams/ascendc-fusion-ops-team/configure.sh
 git commit -m "fix(fusion-ops): fix config.yaml resolution — reads from team directory"
 ```
 
@@ -528,11 +528,11 @@ Expected: no matches.
 ```bash
 cd /mnt/workspace/code/opencann-skills
 # docs/operator_catalog.json -> team-relative
-find scripts/fusion_ops -name "*.py" -exec sed -i 's|docs/operator_catalog\.json|teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json|g' {} +
+find scripts/fusion_ops -name "*.py" -exec sed -i 's|docs/operator_catalog\.json|teams/ascendc-fusion-ops-team/data/operator_catalog.json|g' {} +
 # docs/dispatch_templates.md -> team-relative
-find scripts/fusion_ops -name "*.py" -exec sed -i 's|docs/dispatch_templates\.md|teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md|g' {} +
+find scripts/fusion_ops -name "*.py" -exec sed -i 's|docs/dispatch_templates\.md|teams/ascendc-fusion-ops-team/references/dispatch-templates.md|g' {} +
 # scripts/data/operator_catalog.json -> team data (if any refs exist)
-find scripts/fusion_ops -name "*.py" -exec sed -i 's|scripts/data/operator_catalog\.json|teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json|g' {} +
+find scripts/fusion_ops -name "*.py" -exec sed -i 's|scripts/data/operator_catalog\.json|teams/ascendc-fusion-ops-team/data/operator_catalog.json|g' {} +
 ```
 
 - [ ] **Step 4: Scan for remaining hardcoded path strings that need manual fixing**
@@ -575,8 +575,8 @@ git commit -m "fix(fusion-ops): rewrite Python imports and path strings"
 ### Task 11: Update path references in CLAUDE.md and agent.md
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md`
+- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-fusion-ops-team/agent.md`
 
 - [ ] **Step 1: Read CLAUDE.md and identify all path references**
 
@@ -599,14 +599,14 @@ Full replacement table:
 | `agents/precision_debugger` | `agents/ascendc-fusion-ops/precision-debugger` |
 | `agents/cross_reviewer` | `agents/ascendc-fusion-ops/cross-reviewer` |
 | `agents/architect` | `agents/ascendc-fusion-ops/architect` |
-| `docs/dispatch_templates.md` | `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` |
-| `docs/workflows/new_operator.md` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md` |
-| `docs/workflows/modify_operator.md` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md` |
-| `docs/workflows/experiment.md` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/experiment.md` |
-| `docs/workflows/change_review.md` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/change_review.md` |
-| `docs/workflows/session_recovery.md` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/session_recovery.md` |
-| `docs/operator_catalog.json` | `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json` |
-| `docs/setup_guide.md` | `teams/ascendc-ascendc-fusion-ops-team/docs/setup_guide.md` |
+| `docs/dispatch_templates.md` | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` |
+| `docs/workflows/new_operator.md` | `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` |
+| `docs/workflows/modify_operator.md` | `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md` |
+| `docs/workflows/experiment.md` | `teams/ascendc-fusion-ops-team/references/workflows/experiment.md` |
+| `docs/workflows/change_review.md` | `teams/ascendc-fusion-ops-team/references/workflows/change_review.md` |
+| `docs/workflows/session_recovery.md` | `teams/ascendc-fusion-ops-team/references/workflows/session_recovery.md` |
+| `docs/operator_catalog.json` | `teams/ascendc-fusion-ops-team/data/operator_catalog.json` |
+| `docs/setup_guide.md` | `teams/ascendc-fusion-ops-team/docs/setup_guide.md` |
 | `scripts/config.py` | `scripts/fusion_ops/config.py` |
 | `scripts/knowledge_match.py` | `scripts/fusion_ops/knowledge_match.py` |
 | `scripts/validate_op.py` | `scripts/fusion_ops/validate_op.py` |
@@ -638,14 +638,14 @@ Note: `docs/knowledge/` stays unchanged. `output/` stays at repo root (unchanged
 
 ```bash
 cd /mnt/workspace/code/opencann-skills
-grep -nE "agents/(requirements_analyst|designer|plan_writer|validator|tester|spec_reviewer|compile_debugger|precision_debugger|cross_reviewer|architect)\.md|docs/dispatch_templates|docs/workflows/|docs/operator_catalog|docs/setup_guide|scripts/(config|knowledge_match|validate_op|precision_test|env_check)\.py|scripts/(gate|generate|experiment|benchmark_compare|log_analyzer|maintenance|common|hooks)/|\.claude/skills/" teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-ascendc-fusion-ops-team/agent.md
+grep -nE "agents/(requirements_analyst|designer|plan_writer|validator|tester|spec_reviewer|compile_debugger|precision_debugger|cross_reviewer|architect)\.md|docs/dispatch_templates|docs/workflows/|docs/operator_catalog|docs/setup_guide|scripts/(config|knowledge_match|validate_op|precision_test|env_check)\.py|scripts/(gate|generate|experiment|benchmark_compare|log_analyzer|maintenance|common|hooks)/|\.claude/skills/" teams/ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-fusion-ops-team/agent.md
 ```
 Expected: no matches.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-ascendc-fusion-ops-team/agent.md
+git add teams/ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-fusion-ops-team/agent.md
 git commit -m "fix(fusion-ops): update all path references in CLAUDE.md and agent.md"
 ```
 
@@ -654,7 +654,7 @@ git commit -m "fix(fusion-ops): update all path references in CLAUDE.md and agen
 ### Task 12: Update path references in dispatch-templates.md
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Modify: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 
 - [ ] **Step 1: Read and identify all path references**
 
@@ -671,13 +671,13 @@ Same mapping as Task 11 plus agent filename renames (snake_case → kebab-case i
 - [ ] **Step 3: Verify no old paths remain**
 
 ```bash
-grep -nE "agents/(requirements_analyst|designer|plan_writer|validator|tester|spec_reviewer|compile_debugger|precision_debugger|cross_reviewer|architect|implementer/(950_|dual_|pattern_))|scripts/(config|gate|generate|validate_op|precision_test|knowledge_match)\.py|scripts/(gate|generate)/|\.claude/skills/" teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
+grep -nE "agents/(requirements_analyst|designer|plan_writer|validator|tester|spec_reviewer|compile_debugger|precision_debugger|cross_reviewer|architect|implementer/(950_|dual_|pattern_))|scripts/(config|gate|generate|validate_op|precision_test|knowledge_match)\.py|scripts/(gate|generate)/|\.claude/skills/" teams/ascendc-fusion-ops-team/references/dispatch-templates.md
 ```
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
+git add teams/ascendc-fusion-ops-team/references/dispatch-templates.md
 git commit -m "fix(fusion-ops): update path references in dispatch-templates.md"
 ```
 
@@ -702,10 +702,10 @@ Same mapping as Task 11. Key patterns in agent prompts:
 - `scripts/gate/` → `scripts/fusion_ops/gate/`
 - `scripts/generate/` → `scripts/fusion_ops/generate/`
 - `scripts/knowledge_match.py` → `scripts/fusion_ops/knowledge_match.py`
-- `docs/dispatch_templates.md` → `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- `docs/dispatch_templates.md` → `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 - Cross-agent references: `agents/designer.md` → `agents/ascendc-fusion-ops/designer.md`
 - `.claude/skills/` → `skills/`
-- `docs/operator_catalog.json` → `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json`
+- `docs/operator_catalog.json` → `teams/ascendc-fusion-ops-team/data/operator_catalog.json`
 
 Note: `docs/knowledge/{PLATFORM_DIR}/` stays unchanged.
 
@@ -794,7 +794,7 @@ done
 grep -rn "scripts/\|docs/\|config\.yaml\|\.claude/" skills/cannsim/ skills/ascendc-ttk/ skills/ascendc-compile/ skills/gitcode/ --include="*.sh"
 ```
 
-Update any hardcoded paths. Key: `config.yaml` in compile skill should reference `teams/ascendc-ascendc-fusion-ops-team/config.yaml`.
+Update any hardcoded paths. Key: `config.yaml` in compile skill should reference `teams/ascendc-fusion-ops-team/config.yaml`.
 
 - [ ] **Step 5: Verify no old paths remain**
 
@@ -815,13 +815,13 @@ git commit -m "fix(fusion-ops): update path references in all skill files"
 ### Task 15: Update path references in workflow files and knowledge files
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/*.md` (5 files)
+- Modify: `teams/ascendc-fusion-ops-team/references/workflows/*.md` (5 files)
 - Modify: knowledge `.md` files with script path references
 
 - [ ] **Step 1: Update workflow files**
 
 ```bash
-grep -rn "agents/\|scripts/\|docs/\|\.claude/" teams/ascendc-ascendc-fusion-ops-team/references/workflows/
+grep -rn "agents/\|scripts/\|docs/\|\.claude/" teams/ascendc-fusion-ops-team/references/workflows/
 ```
 
 Apply same mapping as Task 11.
@@ -837,7 +837,7 @@ Update any `scripts/gate/`, `scripts/generate/` etc. to `scripts/fusion_ops/` eq
 - [ ] **Step 3: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/ docs/knowledge/
+git add teams/ascendc-fusion-ops-team/references/workflows/ docs/knowledge/
 git commit -m "fix(fusion-ops): update path references in workflows and knowledge files"
 ```
 
@@ -846,16 +846,16 @@ git commit -m "fix(fusion-ops): update path references in workflows and knowledg
 ### Task 16: Update ARCHITECTURE.md, setup_guide.md, and README.md
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/docs/setup_guide.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/README.md`
+- Modify: `teams/ascendc-fusion-ops-team/ARCHITECTURE.md`
+- Modify: `teams/ascendc-fusion-ops-team/docs/setup_guide.md`
+- Modify: `teams/ascendc-fusion-ops-team/README.md`
 
 - [ ] **Step 1: Update ARCHITECTURE.md**
 
 This file describes the system layout. Update all directory references to the new structure:
 - `agents/` → `agents/ascendc-fusion-ops/`
 - `scripts/` → `scripts/fusion_ops/`
-- `docs/dispatch_templates.md` → `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- `docs/dispatch_templates.md` → `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 - `.claude/skills/` → `skills/`
 - etc.
 
@@ -870,7 +870,7 @@ Update directory layout description and getting-started instructions.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/
+git add teams/ascendc-fusion-ops-team/
 git commit -m "fix(fusion-ops): update ARCHITECTURE.md, setup_guide.md, README.md"
 ```
 
@@ -884,7 +884,7 @@ git commit -m "fix(fusion-ops): update ARCHITECTURE.md, setup_guide.md, README.m
 
 - [ ] **Step 1: Update root AGENTS.md**
 
-Add `ascendc-ascendc-fusion-ops-team` to the team roster. Remove references to `ascendc-regbase-dev-team`.
+Add `ascendc-fusion-ops-team` to the team roster. Remove references to `ascendc-regbase-dev-team`.
 
 - [ ] **Step 2: Update root CLAUDE.md if it exists**
 
@@ -943,7 +943,7 @@ grep -rn "scripts/config\.py\|scripts/gate/\|scripts/generate/\|scripts/validate
 grep -rn "\.claude/skills/" --include="*.md" --include="*.py" . | grep -v "docs/superpowers/"
 
 # Old doc paths
-grep -rn "docs/dispatch_templates\.md\|docs/workflows/" --include="*.md" --include="*.py" . | grep -v "docs/superpowers/" | grep -v "teams/ascendc-ascendc-fusion-ops-team/"
+grep -rn "docs/dispatch_templates\.md\|docs/workflows/" --include="*.md" --include="*.py" . | grep -v "docs/superpowers/" | grep -v "teams/ascendc-fusion-ops-team/"
 
 # Stale regbase references
 grep -rn "regbase_harness\|ascendc-regbase-dev-team\|agents/regbase/" --include="*.md" --include="*.py" . | grep -v "docs/superpowers/"

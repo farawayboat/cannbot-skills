@@ -1,8 +1,8 @@
-# ascendc-ascendc-fusion-ops-team Migration Design
+# ascendc-fusion-ops-team Migration Design
 
 ## Overview
 
-Migrate ALL functionality from `ascendc-agent` repository into `opencann-skills` as a new `ascendc-ascendc-fusion-ops-team`, replacing the existing `ascendc-regbase-dev-team` (which was a regbase-only subset). The fusion team supports all three platforms: ascend950/regbase, ascend950/dag, ascend910b/membase.
+Migrate ALL functionality from `ascendc-agent` repository into `opencann-skills` as a new `ascendc-fusion-ops-team`, replacing the existing `ascendc-regbase-dev-team` (which was a regbase-only subset). The fusion team supports all three platforms: ascend950/regbase, ascend950/dag, ascend910b/membase.
 
 **Guiding principle**: Minimal changes — copy content as-is, only adjust path references to match the new directory layout.
 
@@ -12,18 +12,18 @@ Migrate ALL functionality from `ascendc-agent` repository into `opencann-skills`
 
 | Source (ascendc-agent) | Target (opencann-skills) |
 |---|---|
-| `CLAUDE.md` | `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` |
-| `agent.md` | `teams/ascendc-ascendc-fusion-ops-team/agent.md` |
-| `ARCHITECTURE.md` | `teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md` |
-| `config.example.yaml` | `teams/ascendc-ascendc-fusion-ops-team/config.example.yaml` |
-| `configure.sh` | `teams/ascendc-ascendc-fusion-ops-team/configure.sh` |
-| `requirements.txt` | `teams/ascendc-ascendc-fusion-ops-team/requirements.txt` |
-| `docs/setup_guide.md` | `teams/ascendc-ascendc-fusion-ops-team/docs/setup_guide.md` |
-| `docs/_index.md` | `teams/ascendc-ascendc-fusion-ops-team/docs/_index.md` |
-| `docs/operator_catalog.json` | `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json` |
-| `docs/dispatch_templates.md` | `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` |
-| `docs/workflows/*.md` (5 files) | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/` |
-| `README.md` | `teams/ascendc-ascendc-fusion-ops-team/README.md` |
+| `CLAUDE.md` | `teams/ascendc-fusion-ops-team/CLAUDE.md` |
+| `agent.md` | `teams/ascendc-fusion-ops-team/agent.md` |
+| `ARCHITECTURE.md` | `teams/ascendc-fusion-ops-team/ARCHITECTURE.md` |
+| `config.example.yaml` | `teams/ascendc-fusion-ops-team/config.example.yaml` |
+| `configure.sh` | `teams/ascendc-fusion-ops-team/configure.sh` |
+| `requirements.txt` | `teams/ascendc-fusion-ops-team/requirements.txt` |
+| `docs/setup_guide.md` | `teams/ascendc-fusion-ops-team/docs/setup_guide.md` |
+| `docs/_index.md` | `teams/ascendc-fusion-ops-team/docs/_index.md` |
+| `docs/operator_catalog.json` | `teams/ascendc-fusion-ops-team/data/operator_catalog.json` |
+| `docs/dispatch_templates.md` | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` |
+| `docs/workflows/*.md` (5 files) | `teams/ascendc-fusion-ops-team/references/workflows/` |
+| `README.md` | `teams/ascendc-fusion-ops-team/README.md` |
 
 ### Agents (20 prompt files)
 
@@ -102,7 +102,7 @@ Skills replaced by ascendc-agent equivalents (delete after migration): `cann-sim
 | `scripts/log_analyzer/` | `scripts/fusion_ops/log_analyzer/` |
 | `scripts/maintenance/` | `scripts/fusion_ops/maintenance/` |
 | `scripts/common/` | `scripts/fusion_ops/common/` |
-| `scripts/data/` | Not migrated (duplicate of `docs/operator_catalog.json`; use `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json` as authoritative) |
+| `scripts/data/` | Not migrated (duplicate of `docs/operator_catalog.json`; use `teams/ascendc-fusion-ops-team/data/operator_catalog.json` as authoritative) |
 
 ### Tests
 
@@ -114,7 +114,7 @@ Skills replaced by ascendc-agent equivalents (delete after migration): `cann-sim
 
 | Path | Reason |
 |---|---|
-| `teams/ascendc-regbase-dev-team/` | Replaced by `teams/ascendc-ascendc-fusion-ops-team/` |
+| `teams/ascendc-regbase-dev-team/` | Replaced by `teams/ascendc-fusion-ops-team/` |
 | `agents/regbase/` | Replaced by `agents/ascendc-fusion-ops/` |
 | `skills/ascendc-regbase-dev/` | Knowledge moved to `docs/knowledge/`, skill functions covered by fusion skills |
 | `scripts/regbase_harness/` | Replaced by `scripts/fusion_ops/` |
@@ -133,10 +133,10 @@ All files copied from ascendc-agent contain internal path references that must b
 | `agents/implementer/main.md` | `agents/ascendc-fusion-ops/implementer/main.md` |
 | `agents/*.md` (general) | `agents/ascendc-fusion-ops/*.md` |
 | `docs/knowledge/` | `docs/knowledge/` (unchanged) |
-| `docs/dispatch_templates.md` | `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` |
-| `docs/workflows/` | `teams/ascendc-ascendc-fusion-ops-team/references/workflows/` |
-| `docs/operator_catalog.json` | `teams/ascendc-ascendc-fusion-ops-team/data/operator_catalog.json` |
-| `docs/setup_guide.md` | `teams/ascendc-ascendc-fusion-ops-team/docs/setup_guide.md` |
+| `docs/dispatch_templates.md` | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` |
+| `docs/workflows/` | `teams/ascendc-fusion-ops-team/references/workflows/` |
+| `docs/operator_catalog.json` | `teams/ascendc-fusion-ops-team/data/operator_catalog.json` |
+| `docs/setup_guide.md` | `teams/ascendc-fusion-ops-team/docs/setup_guide.md` |
 | `scripts/config.py` | `scripts/fusion_ops/config.py` |
 | `scripts/knowledge_match.py` | `scripts/fusion_ops/knowledge_match.py` |
 | `scripts/validate_op.py` | `scripts/fusion_ops/validate_op.py` |

@@ -388,7 +388,7 @@ MasterAgent 在 Task prompt 中会传入 `model_tier` 参数（值为 `opus` 或
 #### 目录结构
 
 ```
-teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/
+teams/ascendc-fusion-ops-team/references/dispatch-templates/
 ├── README.md                  # 索引：哪个阶段用哪个文件
 ├── data-collection.md         # Step 2.1: 知识收集（5 个并行 gather 模板）
 ├── phase1-implement.md        # Step 3a: Phase 1 实现 + 编译 + gate
@@ -477,8 +477,8 @@ MasterAgent 按当前工作流 Step 读取对应模板文件。禁止一次性�
 | `agents/ascendc-fusion-ops/tester.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
 | `agents/ascendc-fusion-ops/validator.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
 | `agents/ascendc-fusion-ops/implementer/main.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 section，更新 dispatch 路径引用 |
-| `teams/ascendc-ascendc-fusion-ops-team/agent.md` | 由脚本自动生成 |
+| `teams/ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 section，更新 dispatch 路径引用 |
+| `teams/ascendc-fusion-ops-team/agent.md` | 由脚本自动生成 |
 
 ### 删除文件
 

@@ -79,10 +79,10 @@ class TestConfigInfrastructure:
 
     def test_setup_files_exist(self):
         """configure.sh + config.example.yaml must exist for new users."""
-        team_dir = PROJECT_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
-        assert (team_dir / "configure.sh").exists()
-        assert os.access(team_dir / "configure.sh", os.X_OK)
-        assert (team_dir / "config.example.yaml").exists()
+        setup_dir = PROJECT_ROOT / "teams" / "ascendc-fusion-ops-team" / "references" / "setup"
+        assert (setup_dir / "configure.sh").exists()
+        assert os.access(setup_dir / "configure.sh", os.X_OK)
+        assert (setup_dir / "config.example.yaml").exists()
 
     def test_config_yaml_gitignored(self):
         """config.yaml (user-specific) must not be tracked."""

@@ -119,7 +119,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 |------|------|
 | `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
 | `agents/` | Agent Prompts |
-| `teams/ascendc-ascendc-fusion-ops-team/` | Team 配置 |
+| `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
 | `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 

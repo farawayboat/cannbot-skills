@@ -2,7 +2,7 @@
 
 ### Step 1：需求分析 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
 
 #### 快速通道：完整需求直接生成 spec
 
@@ -85,7 +85,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ### Step 2.1：算子设计 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 
 #### 2.1a 资料搜集
 
@@ -263,7 +263,7 @@ python scripts/fusion_ops/generate/unit_tests.py --spec output/{op_name}/spec.js
 
 ### Step 2.5：实施计划 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
 直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}
 展示计划摘要给用户确认。

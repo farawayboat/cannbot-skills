@@ -21,7 +21,7 @@
 
 ### 前置修复（实施前必须完成）
 
-`scripts/fusion_ops/gen_agent_md.py` 第 10 行路径拼接为 `teams/ascendc-ascendc-fusion-ops-team`（双重前缀），实际目录为 `teams/ascendc-fusion-ops-team`。此 bug 导致 CLAUDE.md → agent.md 同步功能已失效。**实施本设计前必须先修复此路径**，否则 CLAUDE.md 的任何修改都无法同步到 agent.md。同样的路径问题可能存在于其他文件中，需全局审计 `ascendc-ascendc-` 出现位置。
+`scripts/fusion_ops/gen_agent_md.py` 第 10 行路径拼接为 `teams/ascendc-fusion-ops-team`（双重前缀），实际目录为 `teams/ascendc-fusion-ops-team`。此 bug 导致 CLAUDE.md → agent.md 同步功能已失效。**实施本设计前必须先修复此路径**，否则 CLAUDE.md 的任何修改都无法同步到 agent.md。同样的路径问题可能存在于其他文件中，需全局审计 `ascendc-ascendc-` 出现位置。
 
 ---
 

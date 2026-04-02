@@ -11,8 +11,8 @@
 **Key paths:**
 - Agent prompts: `agents/ascendc-fusion-ops/`
 - Shared components: `agents/ascendc-fusion-ops/_shared/` (new)
-- Dispatch templates: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` → `dispatch-templates/` (new dir)
-- MasterAgent: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
+- Dispatch templates: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` → `dispatch-templates/` (new dir)
+- MasterAgent: `teams/ascendc-fusion-ops-team/CLAUDE.md`
 
 ---
 
@@ -306,19 +306,19 @@ git commit -m "refactor(prompts): restructure implementer/main.md to standard te
 ### Task 11: Split `dispatch-templates.md` into per-phase files
 
 **Files:**
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/README.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/data-collection.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/phase1-implement.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/phase2-implement.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/review-chain.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/validation.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/testing.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/precision-debug-loop.md`
-- Reference: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (original, read first)
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/README.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/data-collection.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/phase1-implement.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/phase2-implement.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/review-chain.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/validation.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/testing.md`
+- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/precision-debug-loop.md`
+- Reference: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (original, read first)
 
 - [ ] **Step 1: Read original `dispatch-templates.md` in full**
 
-Read `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (889 lines). Map each section to the target file:
+Read `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (889 lines). Map each section to the target file:
 - 知识加载策略 → README.md
 - 资料搜集模板 (5 templates) → data-collection.md
 - Phase 1 单 Task 实现模板 + 编译验证 → phase1-implement.md
@@ -346,7 +346,7 @@ Concatenate all 7 template files + README.md knowledge strategy section. Compare
 - [ ] **Step 5: Commit (keep original file for now)**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/
+git add teams/ascendc-fusion-ops-team/references/dispatch-templates/
 git commit -m "feat(prompts): split dispatch-templates into per-phase files"
 ```
 
@@ -359,11 +359,11 @@ git commit -m "feat(prompts): split dispatch-templates into per-phase files"
 > **Dependency**: Task 13 (gen_agent_md.py) MUST be completed immediately after this task to keep agent.md in sync with CLAUDE.md. Do not commit other work between Task 12 and Task 13.
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
 
 - [ ] **Step 1: Read current CLAUDE.md**
 
-Read `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` in full.
+Read `teams/ascendc-fusion-ops-team/CLAUDE.md` in full.
 
 - [ ] **Step 2: Add 调度行为准则 section**
 
@@ -380,7 +380,7 @@ Change all references from `references/dispatch-templates.md` to `references/dis
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md
+git add teams/ascendc-fusion-ops-team/CLAUDE.md
 git commit -m "feat(prompts): add behavioral shaping and update dispatch refs in CLAUDE.md"
 ```
 
@@ -390,7 +390,7 @@ git commit -m "feat(prompts): add behavioral shaping and update dispatch refs in
 
 **Files:**
 - Create: `scripts/fusion_ops/gen_agent_md.py`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md` (regenerated)
+- Modify: `teams/ascendc-fusion-ops-team/agent.md` (regenerated)
 
 - [ ] **Step 1: Read current CLAUDE.md and agent.md, identify differences**
 
@@ -420,7 +420,7 @@ Diff the generated agent.md against the current agent.md. Verify the differences
 - [ ] **Step 4: Commit**
 
 ```bash
-git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-ascendc-fusion-ops-team/agent.md
+git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-fusion-ops-team/agent.md
 git commit -m "feat(prompts): add gen_agent_md.py for auto-generating agent.md"
 ```
 
@@ -429,7 +429,7 @@ git commit -m "feat(prompts): add gen_agent_md.py for auto-generating agent.md"
 ### Task 14: Delete original dispatch-templates.md and final verification
 
 **Files:**
-- Delete: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Delete: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 - Verify: all modified files
 
 - [ ] **Step 1: Verify all agent prompts have S1-S6 structure**
@@ -445,7 +445,7 @@ Read each of the 8 restructured agent prompts. For each, confirm:
 
 - [ ] **Step 2: Verify dispatch-templates/ completeness**
 
-Read `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/README.md`. Confirm all 7 template files are listed. Spot-check 2-3 template files to confirm variable placeholders are intact.
+Read `teams/ascendc-fusion-ops-team/references/dispatch-templates/README.md`. Confirm all 7 template files are listed. Spot-check 2-3 template files to confirm variable placeholders are intact.
 
 - [ ] **Step 3: Verify CLAUDE.md references are updated**
 
@@ -454,7 +454,7 @@ Grep CLAUDE.md for any remaining references to the old `dispatch-templates.md` (
 - [ ] **Step 4: Delete original dispatch-templates.md**
 
 ```bash
-git rm teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
+git rm teams/ascendc-fusion-ops-team/references/dispatch-templates.md
 ```
 
 - [ ] **Step 5: Final commit**

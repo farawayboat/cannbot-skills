@@ -350,8 +350,8 @@ CLAUDE.md 新增：
 
 | 路径 | 变化 |
 |------|------|
-| `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 + 标记注释 |
-| `teams/ascendc-ascendc-fusion-ops-team/agent.md` | 脚本生成 |
+| `teams/ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 + 标记注释 |
+| `teams/ascendc-fusion-ops-team/agent.md` | 脚本生成 |
 | `references/workflows/new_operator.md` | 内嵌调度指令 |
 | `references/workflows/modify_operator.md` | 同上 |
 | `references/setup/init.sh` | 新增 Agent 符号链接注册 |

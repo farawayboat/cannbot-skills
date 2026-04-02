@@ -83,7 +83,7 @@
 
 ### 方案
 
-**移动为执行指南**：从 `agents/ascendc-fusion-ops/` 移到 `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/`，不再作为 agent prompt dispatch，而是主 agent 执行对应步骤时 Read 的参考指南。
+**移动为执行指南**：从 `agents/ascendc-fusion-ops/` 移到 `teams/ascendc-fusion-ops-team/references/guidelines/`，不再作为 agent prompt dispatch，而是主 agent 执行对应步骤时 Read 的参考指南。
 
 ```
 agents/ascendc-fusion-ops/
@@ -91,7 +91,7 @@ agents/ascendc-fusion-ops/
   ├── requirements-analyst.md  → 删除
   └── plan-writer.md           → 删除
 
-teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
+teams/ascendc-fusion-ops-team/references/guidelines/
   ├── spec-guidelines.md       ← 从 requirements-analyst.md 提取 spec 字段定义和验证规则
   ├── design-guidelines.md     ← 从 designer.md 提取设计方法论和规则
   └── planning-guidelines.md   ← 从 plan-writer.md 提取计划拆分规则

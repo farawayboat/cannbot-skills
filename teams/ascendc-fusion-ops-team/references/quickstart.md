@@ -19,7 +19,7 @@
 进入团队目录，启动 Claude Code 或 opencode：
 
 ```bash
-cd teams/ascendc-ascendc-fusion-ops-team
+cd teams/ascendc-fusion-ops-team
 claude   # 或 opencode
 ```
 

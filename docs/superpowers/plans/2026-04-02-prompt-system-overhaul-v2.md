@@ -11,10 +11,10 @@
 **Key paths:**
 - Current agent prompts: `agents/ascendc-fusion-ops/*.md` (8 files, 98-1168 lines each)
 - New agent prompts: `agents/ascendc-fusion-ops/ascendc-fusion-ops-*.md` (8 self-contained files)
-- Dispatch templates: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (904 lines, to be deleted)
-- Workflows: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/`
-- MasterAgent: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` (226 lines)
-- Init script: `teams/ascendc-ascendc-fusion-ops-team/references/setup/init.sh` (126 lines)
+- Dispatch templates: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (904 lines, to be deleted)
+- Workflows: `teams/ascendc-fusion-ops-team/references/workflows/`
+- MasterAgent: `teams/ascendc-fusion-ops-team/CLAUDE.md` (226 lines)
+- Init script: `teams/ascendc-fusion-ops-team/references/setup/init.sh` (126 lines)
 - Tests: `tests/fusion_ops/`
 
 **Execution order:** Lint first (validates all subsequent work), then architect (smallest agent, sets pattern), then remaining agents in ascending size, then dispatch/workflow/CLAUDE.md updates last.
@@ -431,9 +431,9 @@ git commit -m "chore: remove old agent prompts replaced by ascendc-fusion-ops-*.
 ### Task 12: Merge dispatch-templates into workflow files
 
 **Files:**
-- Read: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (904 lines)
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md`
+- Read: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (904 lines)
+- Modify: `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
+- Modify: `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md`
 
 - [ ] **Step 1: Read dispatch-templates.md, map each template to workflow Step**
 
@@ -462,7 +462,7 @@ Keep template variable placeholders (`{op_name}`, `{PLATFORM_DIR}`, etc.) intact
 - [ ] **Step 4: Verify no remaining references to dispatch-templates.md**
 
 ```bash
-grep -r "dispatch-templates.md" teams/ascendc-ascendc-fusion-ops-team/
+grep -r "dispatch-templates.md" teams/ascendc-fusion-ops-team/
 ```
 
 Expected: no matches (except possibly this plan file).
@@ -470,7 +470,7 @@ Expected: no matches (except possibly this plan file).
 - [ ] **Step 5: Commit (keep dispatch-templates.md for now)**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/
+git add teams/ascendc-fusion-ops-team/references/workflows/
 git commit -m "refactor: embed dispatch info into workflow files"
 ```
 
@@ -479,7 +479,7 @@ git commit -m "refactor: embed dispatch info into workflow files"
 ### Task 13: Update CLAUDE.md — add dispatch behavior + interactive markers
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
 
 - [ ] **Step 1: Read current CLAUDE.md**
 
@@ -514,7 +514,7 @@ Agent(subagent_type="ascendc-fusion-ops-{name}", prompt="任务上下文")
 - [ ] **Step 6: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md
+git add teams/ascendc-fusion-ops-team/CLAUDE.md
 git commit -m "feat: add dispatch behavior rules and interactive markers to CLAUDE.md"
 ```
 
@@ -524,7 +524,7 @@ git commit -m "feat: add dispatch behavior rules and interactive markers to CLAU
 
 **Files:**
 - Create: `scripts/fusion_ops/gen_agent_md.py`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md` (regenerated)
+- Modify: `teams/ascendc-fusion-ops-team/agent.md` (regenerated)
 
 - [ ] **Step 1: Read CLAUDE.md and agent.md, catalog differences**
 
@@ -540,7 +540,7 @@ Identify every difference — these become the transformation rules:
 import re
 from pathlib import Path
 
-TEAM_DIR = Path(__file__).resolve().parent.parent.parent / "teams" / "ascendc-ascendc-fusion-ops-team"
+TEAM_DIR = Path(__file__).resolve().parent.parent.parent / "teams" / "ascendc-fusion-ops-team"
 
 def generate():
     source = (TEAM_DIR / "CLAUDE.md").read_text()
@@ -568,7 +568,7 @@ if __name__ == "__main__":
 
 ```bash
 python scripts/fusion_ops/gen_agent_md.py
-git diff teams/ascendc-ascendc-fusion-ops-team/agent.md
+git diff teams/ascendc-fusion-ops-team/agent.md
 ```
 
 Verify differences are only the expected transformations.
@@ -576,7 +576,7 @@ Verify differences are only the expected transformations.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-ascendc-fusion-ops-team/agent.md
+git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-fusion-ops-team/agent.md
 git commit -m "feat: add gen_agent_md.py for CLAUDE.md → agent.md sync"
 ```
 
@@ -585,7 +585,7 @@ git commit -m "feat: add gen_agent_md.py for CLAUDE.md → agent.md sync"
 ### Task 15: Update init.sh — add Agent registration
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/setup/init.sh`
+- Modify: `teams/ascendc-fusion-ops-team/references/setup/init.sh`
 
 - [ ] **Step 1: Read current init.sh**
 
@@ -613,7 +613,7 @@ echo "  $LINKED agents registered to .claude/agents/"
 - [ ] **Step 3: Test init.sh (dry run check)**
 
 ```bash
-bash -n teams/ascendc-ascendc-fusion-ops-team/references/setup/init.sh
+bash -n teams/ascendc-fusion-ops-team/references/setup/init.sh
 ```
 
 Expected: no syntax errors.
@@ -621,7 +621,7 @@ Expected: no syntax errors.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/setup/init.sh
+git add teams/ascendc-fusion-ops-team/references/setup/init.sh
 git commit -m "feat: add Agent registration to init.sh for Claude Code"
 ```
 
@@ -630,12 +630,12 @@ git commit -m "feat: add Agent registration to init.sh for Claude Code"
 ### Task 16: Delete dispatch-templates.md and final verification
 
 **Files:**
-- Delete: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Delete: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 
 - [ ] **Step 1: Verify no remaining references**
 
 ```bash
-grep -r "dispatch-templates" teams/ascendc-ascendc-fusion-ops-team/ agents/ --include="*.md" | grep -v "superpowers"
+grep -r "dispatch-templates" teams/ascendc-fusion-ops-team/ agents/ --include="*.md" | grep -v "superpowers"
 ```
 
 Expected: no matches.
@@ -643,7 +643,7 @@ Expected: no matches.
 - [ ] **Step 2: Delete**
 
 ```bash
-git rm teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
+git rm teams/ascendc-fusion-ops-team/references/dispatch-templates.md
 ```
 
 - [ ] **Step 3: Run full test suite**

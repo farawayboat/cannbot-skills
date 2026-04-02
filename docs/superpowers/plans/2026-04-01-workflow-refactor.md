@@ -20,9 +20,9 @@ Extract rules from the three agent prompts into new guidelines files. These beco
 - Read: `agents/ascendc-fusion-ops/requirements-analyst.md`
 - Read: `agents/ascendc-fusion-ops/designer.md`
 - Read: `agents/ascendc-fusion-ops/plan-writer.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`
-- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`
+- Create: `teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`
+- Create: `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`
+- Create: `teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`
 
 - [ ] **Step 1: Read requirements-analyst.md and create spec-guidelines.md**
 
@@ -35,7 +35,7 @@ Extract from requirements-analyst.md:
 - 算子目录匹配逻辑
 - 复杂度分级规则
 
-Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`. 开头说明：这是主 agent 生成 spec.json 时的参考指南。
+Write to `teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`. 开头说明：这是主 agent 生成 spec.json 时的参考指南。
 
 - [ ] **Step 2: Read designer.md and create design-guidelines.md**
 
@@ -49,7 +49,7 @@ Extract from designer.md:
 - 数值稳定性分析要求
 - 文件清单生成规则
 
-Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`.
+Write to `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`.
 
 - [ ] **Step 3: Read plan-writer.md and create planning-guidelines.md**
 
@@ -60,13 +60,13 @@ Extract from plan-writer.md:
 - 依赖关系标注规则
 - plan_progress.json 格式
 
-Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`.
+Write to `teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 cd /mnt/workspace/code/opensource_skill
-git add teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
+git add teams/ascendc-fusion-ops-team/references/guidelines/
 git commit -m "feat: create guidelines files extracted from agent prompts"
 ```
 
@@ -102,7 +102,7 @@ git commit -m "chore: remove agent prompts replaced by guidelines (designer, req
 The biggest change. Rewrite Steps 1, 2.1, 2.5 for MasterAgent direct execution, add parallel dispatch for source reading and reviews.
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md`
+- Modify: `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
 
 - [ ] **Step 1: Read current new_operator.md fully**
 
@@ -113,7 +113,7 @@ Replace Steps 1.1-1.4 (dispatch requirements_analyst twice) with:
 ```markdown
 ### Step 1：需求分析 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
 
 #### 快速通道
 （保留现有快速通道内容不变）
@@ -133,7 +133,7 @@ Replace dispatch designer with:
 ```markdown
 ### Step 2.1：算子设计 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 
 #### 2.1a 资料搜集
 
@@ -164,7 +164,7 @@ Replace dispatch plan_writer with:
 ```markdown
 ### Step 2.5：实施计划 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
 直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}
 展示计划摘要给用户确认。
@@ -190,7 +190,7 @@ Replace dispatch plan_writer with:
 - [ ] **Step 6: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md
+git add teams/ascendc-fusion-ops-team/references/workflows/new_operator.md
 git commit -m "refactor: rewrite new_operator workflow - MasterAgent direct execution + parallel dispatch"
 ```
 
@@ -199,8 +199,8 @@ git commit -m "refactor: rewrite new_operator workflow - MasterAgent direct exec
 ### Task 4: Update CLAUDE.md and agent.md
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md`
+- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-fusion-ops-team/agent.md`
 
 - [ ] **Step 1: Update CLAUDE.md agent role table**
 
@@ -230,7 +230,7 @@ Read agent.md, apply the same role table and rule changes.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-ascendc-fusion-ops-team/agent.md
+git add teams/ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-fusion-ops-team/agent.md
 git commit -m "refactor: update CLAUDE.md/agent.md - MasterAgent direct execution roles"
 ```
 
@@ -239,7 +239,7 @@ git commit -m "refactor: update CLAUDE.md/agent.md - MasterAgent direct executio
 ### Task 5: Update dispatch-templates.md
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Modify: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
 
 - [ ] **Step 1: Read dispatch-templates.md fully**
 
@@ -278,7 +278,7 @@ At the cross_reviewer, spec_reviewer, and validator dispatch template sections, 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
+git add teams/ascendc-fusion-ops-team/references/dispatch-templates.md
 git commit -m "refactor: update dispatch-templates - remove old agent templates, add source reader template"
 ```
 
@@ -287,7 +287,7 @@ git commit -m "refactor: update dispatch-templates - remove old agent templates,
 ### Task 6: Update modify_operator.md workflow
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md`
+- Modify: `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md`
 
 - [ ] **Step 1: Read modify_operator.md**
 
@@ -301,7 +301,7 @@ Same pattern as new_operator.md:
 - [ ] **Step 3: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md
+git add teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md
 git commit -m "refactor: update modify_operator workflow - MasterAgent direct execution"
 ```
 
@@ -392,8 +392,8 @@ git commit -m "refactor: update Python scripts - replace deleted agent reference
 ### Task 9: Update documentation files
 
 **Files:**
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md`
-- Modify: `teams/ascendc-ascendc-fusion-ops-team/README.md`
+- Modify: `teams/ascendc-fusion-ops-team/ARCHITECTURE.md`
+- Modify: `teams/ascendc-fusion-ops-team/README.md`
 
 - [ ] **Step 1: Update ARCHITECTURE.md**
 
@@ -410,7 +410,7 @@ git commit -m "refactor: update Python scripts - replace deleted agent reference
 - [ ] **Step 3: Commit**
 
 ```bash
-git add teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md teams/ascendc-ascendc-fusion-ops-team/README.md
+git add teams/ascendc-fusion-ops-team/ARCHITECTURE.md teams/ascendc-fusion-ops-team/README.md
 git commit -m "docs: update ARCHITECTURE.md and README.md for workflow refactor"
 ```
 
@@ -493,7 +493,7 @@ Expected: no matches (some general uses of "designer" as a word are OK, but no d
 - [ ] **Step 2: Verify guidelines files exist**
 
 ```bash
-ls -la teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
+ls -la teams/ascendc-fusion-ops-team/references/guidelines/
 ```
 Expected: spec-guidelines.md, design-guidelines.md, planning-guidelines.md
 
