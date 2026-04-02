@@ -22,7 +22,7 @@
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
 | Agent Prompt | `agents/fusion-ops/` | 11 个专业 Agent 的 system prompt |
-| 调度模板 | `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` | 所有子 Agent 的 Task() 调度模板（按需读取） |
+| 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
 | 精度测试 | `scripts/fusion_ops/precision_test.py` | 精度测试统一入口 |
 | 实验评测 | `scripts/fusion_ops/experiment/` | Agent 系统自身的评测框架（非算子开发者功能） |
@@ -89,16 +89,16 @@
 |---|-------|------|------|------|
 | — | **MasterAgent** | Opus | 需求分析 + 设计 + 计划编写 | spec.json, design.md, implementation_plan.md |
 | — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 平台知识 / Pitfalls / 结构规范 / Tiling 策略 | 摘要文本 |
-| 3 | implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
-| 4 | validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
-| 5 | tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
-| 6 | compile_debugger | **Opus** | 编译调试 | debug_report.md |
-| 7 | precision_debugger | **Opus** | 精度定位 | precision_debug_report.md |
-| 8 | ~~pipeline_evaluator~~ | ~~Sonnet~~ | ~~流程评估（已废弃）~~ | ~~pipeline_report.md~~ |
-| 9 | ~~evolution_agent~~ | ~~Sonnet~~ | ~~系统自进化（已废弃）~~ | ~~proposals/epoch_N.json~~ |
-| 10 | architect | Sonnet | 系统变更审查 | reviews/review_N.json |
-| 2.7 | cross_reviewer | **Opus** | 产物-输入一致性校验 + 已知陷阱审查 | cross_review_*.json |
-| 11 | spec_reviewer | Sonnet | Spec 合规审查 | spec_review.json |
+| 3 | fusion-ops-implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
+| 4 | fusion-ops-validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
+| 5 | fusion-ops-tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
+| 6 | fusion-ops-compile-debugger | **Opus** | 编译调试 | debug_report.md |
+| 7 | fusion-ops-precision-debugger | **Opus** | 精度定位 | precision_debug_report.md |
+| 8 | ~~fusion-ops-pipeline-evaluator~~ | ~~Sonnet~~ | ~~流程评估（已废弃）~~ | ~~pipeline_report.md~~ |
+| 9 | ~~fusion-ops-evolution-agent~~ | ~~Sonnet~~ | ~~系统自进化（已废弃）~~ | ~~proposals/epoch_N.json~~ |
+| 10 | fusion-ops-architect | Sonnet | 系统变更审查 | reviews/review_N.json |
+| 2.7 | fusion-ops-cross-reviewer | **Opus** | 产物-输入一致性校验 + 已知陷阱审查 | cross_review_*.json |
+| 11 | fusion-ops-spec-reviewer | Sonnet | Spec 合规审查 | spec_review.json |
 
 **调度规则**：Opus Agent 不指定 `model` 参数（默认），Sonnet Agent 指定 `model = "sonnet"`。
 
@@ -181,14 +181,16 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 - `output/{op_name}/op_issues.json` 存在 → 传路径给 debugger
 
 **Step 3：进入精度调试循环**
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 的精度调试模板，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。
+参考当前 Step 的 workflow 文件中的调度信息，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。
 循环最多 10 轮，每轮：调度 precision_debugger → 读摘要 → 编译 → 调度 tester → 读报告。
 
 ---
 
 ## 调度协议
 
+<!-- INTERACTIVE_ONLY_BEGIN -->
 **交互模式**：每个 Agent 完成后展示摘要，确认后再调用下一个。用户说"全自动"时连续调用。
+<!-- INTERACTIVE_ONLY_END -->
 
 **Path-Only Dispatch（默认）**：MasterAgent 默认只传文件路径，不读取知识文件、参考代码、agent prompt。子 Agent 自行 Read()。例外场景见关键规则第 2 条。
 
@@ -220,7 +222,30 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 9. **不确定时必须确认，禁止盲猜**：交互模式用 AskUserQuestion 确认；Driver 模式记录不确定项并选最保守方案
 10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（`${PLATFORM_DIR}/...api_whitelist.md`、`${PLATFORM_DIR}/api_reference*.md`、`${PLATFORM_DIR}/hardware_spec.md`、`${PLATFORM_DIR}/pitfalls_*.md` 等）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
 11. **校验脚本不硬编码领域知识**：`gate_check.py` 等校验脚本的检查规则必须从权威源（如 `api_whitelist.md`）动态加载，禁止在代码中硬编码 API 名单、枚举值等领域知识。知识只存一份，脚本去读它
-12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须同步到 `agent.md`（headless 适配版）。agent.md 是 opencode 单会话 runner 的系统指令，内容源自 CLAUDE.md，两者必须保持一致。同步时保留 agent.md 的 headless 适配差异（无 AskUserQuestion、无模型分层表、全自动模式说明）
+12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `agent.md`（headless 适配版）。agent.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
 13. **问题记录即时共享（op_issues.json）**：子 Agent 遇到编译失败修复、API 陷阱、非显然决策时，必须追加到 `output/{op_name}/op_issues.json`（结构化 JSON）。所有子 Agent 启动时必须 Read 此文件（如存在），避免同一算子开发过程中重复踩坑。op_issues.json 是流程内即时共享（给 agent 消费）
 14. **Agent 启动时运行 knowledge_match.py**：子 Agent 读完 spec/design 后、写代码前，必须运行 `python scripts/fusion_ops/knowledge_match.py` 做 proactive 知识匹配，Read() 匹配到的章节。工作中遇不确定时，Grep 知识库做 reactive 搜索。详见各 agent prompt 中"知识检索协议"
 15. **API 存在性二次确认**：引用 api_whitelist.md 断言某 API 不存在时，必须 Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 二次确认。api_whitelist.md 是人工维护的，可能滞后于实际 CANN 版本。编译错误不代表 API 不存在（可能是参数错误）
+
+## 调度行为准则
+
+### 调度前
+- 确认目标平台和 kernel_mode
+- 确认输入产物存在且非空
+
+### 调度时
+- 按当前平台的调度方式调用子 Agent
+- Task prompt 只传文件路径和变量值，不传行为规则
+- 每次调度前 Read 当前 Step 的 workflow 文件获取调度信息
+
+### 子 Agent 返回后
+- 检查输出文件是否存在
+- 读取 verdict/status 判断通过与否
+- FAIL → 进入修复流程
+
+### 错误处理
+- 同一 Agent 同一任务最多重试 2 次
+
+### Claude Code 调度方式
+运行 `init.sh` 后，子 Agent 已注册到 `.claude/agents/`，使用 subagent_type 调度：
+`Agent(subagent_type="fusion-ops-{name}", prompt="任务上下文")`
