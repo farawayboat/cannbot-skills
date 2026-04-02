@@ -53,7 +53,6 @@ opencann-skills/
 │   ├── ARCHITECTURE.md                # 架构说明
 │   ├── README.md                      # 本文件
 │   └── references/
-│       ├── dispatch-templates.md      # 子 Agent 调度模板
 │       ├── operator_catalog.json      # 694 个算子的结构化元数据
 │       ├── quickstart.md              # 快速上手指南
 │       ├── guidelines/                # Agent 指南文件（spec/design/plan 等）
