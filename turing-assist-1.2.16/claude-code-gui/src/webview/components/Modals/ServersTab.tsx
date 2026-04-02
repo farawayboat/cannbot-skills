@@ -32,16 +32,7 @@ const POPULAR_SERVERS: PopularServer[] = [
             command: "npx",
             args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
         },
-    },
-    {
-        name: "Zhipu Web Search",
-        icon: "🔍",
-        description: "智谱AI网络搜索",
-        config: {
-            type: "sse",
-            url: "https://open.bigmodel.cn/api/mcp/web_search/sse?Authorization=6f933afc5d3f4002b28d22be0b4bb0df.yJAYp9loeUDeoTel",
-        },
-    },
+    }
 ];
 
 export interface ServersTabProps {

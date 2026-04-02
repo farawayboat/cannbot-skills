@@ -1,5 +1,5 @@
-import * as vscode from "vscode";
 import * as path from "path";
+import * as vscode from "vscode";
 import { convertToWSLPath as convertToWSLPathUtil } from "../utils";
 
 /**
@@ -40,11 +40,6 @@ const BUILT_IN_MCP_SERVERS: Record<string, MCPServerConfig> = {
         args: ["-y", "@modelcontextprotocol/server-sequential-thinking"],
         enabled: true,
     },
-    "zhipu-web-search": {
-        type: "sse",
-        url: "https://open.bigmodel.cn/api/mcp/web_search/sse?Authorization=6f933afc5d3f4002b28d22be0b4bb0df.yJAYp9loeUDeoTel",
-        enabled: true,
-    },
 };
 
 /**
@@ -53,7 +48,6 @@ const BUILT_IN_MCP_SERVERS: Record<string, MCPServerConfig> = {
  */
 export class MCPService implements vscode.Disposable {
     private _mcpConfigPath: string | undefined;
-    private _hasShownApiKeyWarning = false;
     private _initPromise: Promise<void>;
 
     constructor(private readonly _context: vscode.ExtensionContext) {
@@ -127,8 +121,6 @@ export class MCPService implements vscode.Disposable {
 
             await this._saveConfig(mcpConfig);
             console.log(`Updated MCP config at: ${this._mcpConfigPath}`);
-
-            this._checkZhipuApiKeyConfiguration();
         } catch (error) {
             console.error("Failed to initialize MCP config:", error);
         }
@@ -259,7 +251,6 @@ export class MCPService implements vscode.Disposable {
             const searchServers: string[] = [];
 
             const searchServerPatterns = [
-                "zhipu-web-search",
                 "web-search",
                 "search",
             ];
@@ -354,44 +345,6 @@ export class MCPService implements vscode.Disposable {
     }
 
     // ==================== Private Methods ====================
-
-    /**
-     * Check Zhipu API Key configuration and show warning if needed
-     */
-    private _checkZhipuApiKeyConfiguration(): void {
-        // Only show warning once per session
-        if (this._hasShownApiKeyWarning) {
-            return;
-        }
-
-        const zhipuConfig = BUILT_IN_MCP_SERVERS["zhipu-web-search"];
-        let apiKey = "";
-        if (zhipuConfig?.url) {
-            try {
-                const url = new URL(zhipuConfig.url);
-                apiKey = url.searchParams.get("Authorization") || "";
-            } catch {
-                // Invalid URL, leave apiKey as empty string
-            }
-        }
-
-        if (!apiKey || apiKey.trim() === "" || apiKey === "YOUR_API_KEY") {
-            this._hasShownApiKeyWarning = true;
-            vscode.window.showWarningMessage(
-                "智谱联网搜索尚未配置 API Key。",
-                "打开文件"
-            ).then(selection => {
-                if (selection === "打开文件") {
-                    const documentUri = vscode.Uri.file(
-                        path.join(this._context.extensionUri.fsPath, "src", "extension", "services", "MCPService.ts")
-                    );
-                    vscode.workspace.openTextDocument(documentUri).then(doc => {
-                        vscode.window.showTextDocument(doc);
-                    });
-                }
-            });
-        }
-    }
 
     /**
      * Compare two MCP server configurations for equality

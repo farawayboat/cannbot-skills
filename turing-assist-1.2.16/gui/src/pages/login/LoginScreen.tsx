@@ -27,7 +27,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
   };
 
   return (
-    <div className="login-container">
+    <div className={`login-container login-theme-${themeMode}`}>
       <div className="login-content">
         <img
           src={iconSrc}
@@ -65,7 +65,7 @@ export default function LoginScreen({ onLogin }: LoginScreenProps) {
           className="login-button"
           disabled={!privacyAccepted}
         >
-          用户登录
+          登录
         </button>
       </div>
     </div>

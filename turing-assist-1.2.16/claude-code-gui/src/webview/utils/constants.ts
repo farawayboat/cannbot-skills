@@ -251,16 +251,6 @@ export const POPULAR_MCP_SERVERS: MCPServerConfig[] = [
         docsUrl: "https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking",
     },
     {
-        name: "zhipu-web-search",
-        displayName: "Zhipu Web Search",
-        description: "智谱AI网络搜索，提供联网搜索能力",
-        command: "",
-        args: [],
-        category: "web",
-        recommended: true,
-        docsUrl: "https://open.bigmodel.cn/",
-    },
-    {
         name: "filesystem",
         displayName: "Filesystem",
         description: "Access to local filesystem with configurable allowed paths",

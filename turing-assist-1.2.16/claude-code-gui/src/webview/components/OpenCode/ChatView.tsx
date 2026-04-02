@@ -74,6 +74,56 @@ function extractProjectName(directory: string): string {
     return parts[parts.length - 1] || directory;
 }
 
+/**
+ * 格式化错误消息
+ * 将 JSON 格式的错误转为 "ErrorName: message" 形式，纯格式化不做翻译
+ *
+ * 示例:
+ *   {"name":"MessageAbortedError","data":{"message":"The operation was aborted."}}
+ *   -> "MessageAbortedError: The operation was aborted."
+ */
+function formatErrorMessage(error: unknown): string {
+    if (error === null || error === undefined) return "Unknown error";
+
+    // 字符串：可能是纯文本或 JSON
+    if (typeof error === "string") {
+        const trimmed = error.trim();
+        if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+            try {
+                return formatErrorObject(JSON.parse(trimmed));
+            } catch {
+                return trimmed;
+            }
+        }
+        return trimmed;
+    }
+
+    // Error 实例
+    if (error instanceof Error) {
+        return `${error.name}: ${error.message}`;
+    }
+
+    // 普通对象
+    if (typeof error === "object") {
+        return formatErrorObject(error as Record<string, unknown>);
+    }
+
+    return String(error);
+}
+
+function formatErrorObject(obj: Record<string, unknown>): string {
+    const name = String(obj.name || "");
+    const data = obj.data as Record<string, unknown> | undefined;
+    const msg =
+        (typeof obj.message === "string" ? obj.message : "") ||
+        (typeof data?.message === "string" ? data.message : "");
+
+    if (name && msg) return `${name}: ${msg}`;
+    if (name) return name;
+    if (msg) return msg;
+    return JSON.stringify(obj);
+}
+
 // ============================================================================
 // Error Boundary
 // ============================================================================
@@ -2406,16 +2456,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             // 处理通用错误
             if (message && message.type === "opencode.error") {
                 console.log("[ChatView] 处理 opencode.error:", message.error);
-                // 确保错误消息是字符串，避免 React 渲染错误
-                let errorMessage: string;
-                if (typeof message.error === "string") {
-                    errorMessage = message.error;
-                } else if (message.error && typeof message.error === "object") {
-                    errorMessage = (message.error as any).message || JSON.stringify(message.error);
-                } else {
-                    errorMessage = String(message.error || "未知错误");
-                }
-                setConnectionError(errorMessage);
+                setConnectionError(formatErrorMessage(message.error));
                 setIsLoading(false);
             }
 

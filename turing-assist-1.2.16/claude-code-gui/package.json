@@ -1,6 +1,6 @@
 {
-    "name": "cannbot",
-    "displayName": "CANNBot",
+    "name": "cannbot-toolkit",
+    "displayName": "CANNBot Toolkit",
     "description": "CANNBot for Claude Code CLI",
     "version": "2.0.0",
     "publisher": "",

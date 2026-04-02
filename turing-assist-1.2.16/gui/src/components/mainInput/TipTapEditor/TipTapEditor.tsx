@@ -272,6 +272,7 @@ function TipTapEditorInner(props: TipTapEditorProps) {
           editor={editor}
           onClick={(event) => {
             event.stopPropagation();
+            editor?.commands.focus();
           }}
         />
         <InputToolbar

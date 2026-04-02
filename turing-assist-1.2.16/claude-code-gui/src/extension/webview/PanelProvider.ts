@@ -361,20 +361,7 @@ export class PanelProvider {
         // 监听 OpenCode 错误事件
         this._openCodeService.on("error", (error: any) => {
             console.log("[PanelProvider] OpenCode error:", error);
-            // 确保错误消息是字符串
-            let errorMessage: string;
-            if (typeof error === "string") {
-                errorMessage = error;
-            } else if (error?.message) {
-                // 如果 message 是对象，需要进一步处理
-                if (typeof error.message === "string") {
-                    errorMessage = error.message;
-                } else {
-                    errorMessage = JSON.stringify(error.message);
-                }
-            } else {
-                errorMessage = String(error);
-            }
+            const errorMessage = this._formatErrorMessage(error);
             this._postMessage({
                 type: "opencode.error",
                 error: errorMessage,
@@ -1240,6 +1227,43 @@ export class PanelProvider {
             null,
             this._disposables,
         );
+    }
+
+    /**
+     * 格式化错误消息
+     * 将 JSON 格式的错误如 {"name":"XxxError","data":{"message":"..."}} 转为 "XxxError: ..."
+     * 纯格式化，不做翻译
+     */
+    private _formatErrorMessage(error: any): string {
+        // 如果是字符串，尝试解析为 JSON
+        let parsed: any = error;
+        if (typeof error === "string") {
+            try {
+                parsed = JSON.parse(error);
+            } catch {
+                return error;
+            }
+        }
+
+        // 提取字段
+        const name = parsed?.name || "";
+        const data = parsed?.data || {};
+        const dataMessage = typeof data?.message === "string" ? data.message : "";
+        const message = parsed?.message || dataMessage || "";
+
+        // 有 name + message -> "Name: message"
+        if (name && message) {
+            return `${name}: ${message}`;
+        }
+        if (name) {
+            return String(name);
+        }
+        if (message) {
+            return String(message);
+        }
+
+        // 回退
+        return typeof error === "string" ? error : JSON.stringify(error);
     }
 
     private _postMessage(message: Record<string, unknown>): void {

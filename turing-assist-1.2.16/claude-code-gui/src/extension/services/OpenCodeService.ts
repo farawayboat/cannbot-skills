@@ -887,6 +887,28 @@ export class OpenCodeService extends EventEmitter {
                 this.emit("sessionStatusChanged", sessionInfo);
             }
         } catch (error) {
+            // 检查是否是中止错误（AbortError、MessageAbortedError 等）
+            // 中止错误通常是正常操作（如停止生成、切换会话等），不应显示错误弹窗
+            const errorName = (error as any)?.name || "";
+            const isAbortError =
+                errorName === "AbortError" ||
+                errorName === "MessageAbortedError" ||
+                errorName?.includes("Abort") ||
+                (error as any)?.message?.includes("aborted") ||
+                (error as any)?.message?.includes("timeout");
+
+            if (isAbortError) {
+                console.log("[OpenCodeService] sendMessage 请求被中止（这是正常操作）:", error);
+                // 中止错误不发送到前端，避免显示错误弹窗
+                // 但仍然需要更新会话状态
+                if (sessionInfo) {
+                    sessionInfo.status = OpenCodeSessionStatus.IDLE;
+                    sessionInfo.updatedAt = Date.now();
+                    this.emit("sessionStatusChanged", sessionInfo);
+                }
+                return;
+            }
+
             this.emit("error", error);
             throw error;
         }
@@ -2776,7 +2798,17 @@ ${skillContent}`;
                         return;
                     }
 
-                    const result = await client.global.event();
+                    const result = await client.global.event({
+                        signal: eventController.signal,
+                        // 添加 SSE 错误处理回调
+                        onSseError: (error) => {
+                            console.log("[OpenCodeService] SSE 连接错误:", error);
+                            // 不立即关闭，SDK 会自动重试
+                        },
+                        // 配置重试参数
+                        sseMaxRetryAttempts: 10,
+                        sseDefaultRetryDelay: 3000,
+                    });
                     if (!result || !result.stream) {
                         console.warn("[OpenCodeService] 无法创建全局事件监听");
                         this._sseReadyResolver = null;
@@ -2809,6 +2841,8 @@ ${skillContent}`;
                         console.log("[OpenCodeService] SSE 监听已停止");
                     } else {
                         console.error("[OpenCodeService] SSE 监听错误:", error);
+                        // SSE 错误后，清理 eventController 以便下次重新启动
+                        this._eventController = null;
                     }
                     // 发生错误时也需要 resolve，避免调用者一直等待
                     if (this._sseReadyResolver) {
@@ -3329,16 +3363,38 @@ ${skillContent}`;
                     }
                     console.log("[OpenCodeService] 会话错误:", errorMessage);
 
-                    // 发出错误事件
-                    this.emit("error", { message: errorMessage, type: "session.error", sessionId });
+                    // 检查是否是中止错误（AbortError、MessageAbortedError 等）
+                    // 这类错误通常是正常操作（如停止生成、资源限制等），不应显示给用户
+                    const errorName = (errorValue as any)?.name || "";
+                    const isAbortError =
+                        errorName === "AbortError" ||
+                        errorName === "MessageAbortedError" ||
+                        errorName?.includes("Abort") ||
+                        errorMessage?.toLowerCase().includes("aborted") ||
+                        errorMessage?.toLowerCase().includes("timeout");
 
-                    // 发出 sessionIdle 事件以结束前端的"思考中"状态
-                    console.log("[OpenCodeService] 发出 sessionIdle 事件（session.error）");
-                    this.emit("sessionIdle", {
-                        sessionId,
-                        reason: "error",
-                        message: errorMessage, // errorMessage 现在已经是字符串
-                    });
+                    if (isAbortError) {
+                        console.log("[OpenCodeService] 检测到中止错误，不显示错误弹窗:", errorMessage);
+                        // 仍然发出 sessionIdle 事件以结束前端的"思考中"状态
+                        // 但不发出 error 事件
+                        this.emit("sessionIdle", {
+                            sessionId,
+                            reason: "aborted",
+                            message: "操作已中止",
+                        });
+                    } else {
+                        // 非中止错误，正常处理
+                        // 发出错误事件
+                        this.emit("error", { message: errorMessage, type: "session.error", sessionId });
+
+                        // 发出 sessionIdle 事件以结束前端的"思考中"状态
+                        console.log("[OpenCodeService] 发出 sessionIdle 事件（session.error）");
+                        this.emit("sessionIdle", {
+                            sessionId,
+                            reason: "error",
+                            message: errorMessage, // errorMessage 现在已经是字符串
+                        });
+                    }
                 }
                 break;
 
