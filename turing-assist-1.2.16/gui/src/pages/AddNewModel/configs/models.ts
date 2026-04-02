@@ -512,13 +512,13 @@ export const models: { [key: string]: ModelPackage } = {
     providerOptions: ["dashscope"],
     isOpenSource: false,
   },
-  qwen3Coder480BA35B: {
-    title: "Qwen3-Coder-480B-A35B-Instruct",
-    description: "Alibaba's Qwen3 Coder 480B with A35B activation for advanced code generation",
+  qwen36Plus: {
+    title: "Qwen3.6-Plus",
+    description: "Native vision-language Plus model with superior performance and enhanced code/multimodal capabilities",
     refUrl: "https://dashscope.aliyun.com/",
     params: {
-      title: "Qwen3-Coder-480B-A35B-Instruct",
-      model: "qwen3-coder-480b-a35b-instruct",
+      title: "Qwen3.6-Plus",
+      model: "qwen3.6-plus",
       contextLength: 128000,
       completionOptions: {
         maxTokens: 8192,

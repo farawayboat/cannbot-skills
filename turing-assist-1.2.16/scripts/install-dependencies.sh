@@ -63,8 +63,8 @@ pushd docs
 npm install
 popd
 
-echo "Installing binary dependencies..."
-pushd binary
-npm install
-npm run build
+#echo "Installing binary dependencies..."
+#pushd binary
+#npm install
+#npm run build
 #popd

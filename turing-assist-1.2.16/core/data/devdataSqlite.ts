@@ -15,7 +15,7 @@ export class DevDataSqliteDb {
     'Qwen3-VL-Rerank',
     'seed-coder-8b',
     'aixcoder_7b_base',
-    'Qwen3-Coder-480B-A35B-Instruct',
+    'Qwen3.6-Plus',
     'MiniMax-M2.5',
     'Kimi-K2.5',
     'DeepSeek-V3.2',

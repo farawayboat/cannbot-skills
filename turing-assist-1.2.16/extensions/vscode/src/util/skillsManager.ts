@@ -58,11 +58,6 @@ export class SkillsManager {
       const installedVersion = this.context.globalState.get<string>(SKILLS_VERSION_KEY, "0.0.0");
       console.log(`[SkillsManager] Installed version: ${installedVersion}, Current version: ${CURRENT_SKILLS_VERSION}`);
 
-      if (installedVersion === CURRENT_SKILLS_VERSION && await this.skillsExist(skillsDir)) {
-        console.log("[SkillsManager] Skills already up to date, skipping download");
-        return;
-      }
-
       console.log("[SkillsManager] Starting skills download...");
 
       await this.downloadFile(SKILLS_DOWNLOAD_URL, zipFilePath);
@@ -74,19 +69,6 @@ export class SkillsManager {
       console.error("[SkillsManager] Failed to download skills:", error);
     } finally {
       this.isDownloading = false;
-    }
-  }
-
-  private async skillsExist(skillsDir: string): Promise<boolean> {
-    try {
-      const stats = await stat(skillsDir);
-      if (!stats.isDirectory()) {
-        return false;
-      }
-      const files = await readdir(skillsDir);
-      return files.length > 0;
-    } catch (error) {
-      return false;
     }
   }
 

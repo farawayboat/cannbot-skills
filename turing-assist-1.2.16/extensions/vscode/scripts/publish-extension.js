@@ -39,7 +39,7 @@ if (!AZURE_TOKEN) {
   process.exit(1);
 }
 
-const projectRoot = path.join(__dirname, '..', '..');
+const projectRoot = path.join(__dirname, '..', '..', '..');
 const vscodeDir = path.join(__dirname, '..');
 const buildDir = path.join(vscodeDir, 'build');
 

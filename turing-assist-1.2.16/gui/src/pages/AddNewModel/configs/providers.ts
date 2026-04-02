@@ -280,7 +280,7 @@ export const providers: Partial<Record<string, ProviderInfo>> = {
     ],
     packages: [
       models.glm5,
-      models.qwen3Coder480BA35B,
+      models.qwen36Plus,
       models.qwen3Max,
       models.deepseekV32,
       models.kimiK25,
