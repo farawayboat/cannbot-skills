@@ -1,0 +1,10 @@
+# Configuration
+pyyaml>=6.0
+
+# RAG system dependencies (optional)
+# chromadb>=0.4.0
+# sentence-transformers>=2.2.0
+# pymupdf>=1.24.0
+
+# Transitive dependencies
+numpy>=1.24.0

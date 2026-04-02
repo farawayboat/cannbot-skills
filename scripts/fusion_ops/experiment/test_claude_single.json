@@ -1,0 +1,39 @@
+{
+  "experiment_id": "test_claude_single",
+  "description": "单算子测试：验证 Claude 后端实验流程与正式交互一致",
+  "backend": "claude",
+  "cann": "/home/developer/Ascend/cann-9.0.0",
+  "target_soc": "ascend950",
+  "skip_compile": false,
+  "operators": [
+    {
+      "op_name": "leaky_relu",
+      "repo": "ops-nn",
+      "category": "activation",
+      "pattern": "elementwise",
+      "complexity": 1,
+      "kernel_mode": "regbase"
+    }
+  ],
+  "test_matrix": {
+    "shapes": [[1, 256], [4, 1024]],
+    "dtypes": ["fp16"]
+  },
+  "scoring": {
+    "milestones": {
+      "M0_spec": {"points": 5, "condition": "post_spec gate passed"},
+      "M1_design": {"points": 5, "condition": "post_design gate passed"},
+      "M2_code": {"points": 10, "condition": "post_implement gate passed"},
+      "M3_compile": {"points": 20, "condition": "post_compile gate passed, kernel .o exists"},
+      "M4_precision": {"points": 35, "condition": "worst cos_sim >= 0.999"},
+      "M5_perf_ok": {"points": 15, "condition": "avg cycle ratio < 1.50x"},
+      "M6_perf_good": {"points": 10, "condition": "avg cycle ratio < 1.05x"}
+    },
+    "max_score": 100
+  },
+  "thresholds": {
+    "experiment_pass": 60,
+    "operator_pass": 40,
+    "target_avg_score": 75
+  }
+}
