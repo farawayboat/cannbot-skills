@@ -94,7 +94,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
 - 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
-**并行 dispatch M+4 个子 agent（一条消息全部 dispatch）：**
+**并行 dispatch M+5 个子 agent（一条消息全部 dispatch）：**
 
 **子 agent 1..M — 参考算子源码阅读**（每个 reference_operators 一个）：
 **调度**：ascendc-fusion-ops-gatherer (sonnet)
@@ -170,6 +170,14 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
+
+**子 agent K1 — 知识检索（设计前风险排查）**：
+**调度**：ascendc-fusion-ops-knowledge (sonnet)
+**传入**：
+- query: "根据以下 spec，查找相关的 pitfalls、tiling 约束、编程模式限制：{op_name}，{op_description}，dtype={dtypes}，kernel_mode={kernel_mode}"
+- platform_dir: {PLATFORM_DIR}
+- context: output/{op_name}/spec.json
+**完成判定**：检查返回 JSON 的 answers 和 not_found 列表，将 answers 摘要传入后续设计步骤
 
 #### 2.1b 设计
 
