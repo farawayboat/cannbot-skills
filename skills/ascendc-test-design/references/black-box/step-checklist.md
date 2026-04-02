@@ -1,0 +1,100 @@
+# 主 agent 自检清单
+
+> 各 Step 完成后，主 agent **必须**逐项确认以下检查项，全部通过后才可进入下一个 Step。
+> 发现问题就修，修完再确认。
+
+---
+
+## Step 0：输入收集
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | 算子名称已确认（必选项） | 主 agent 确认 |
+| 2 | 描述文档已定位（aclnn md），且包含输入/输出/约束必要信息 | 读取文档确认三项必要信息齐全 |
+| 3 | 文档查找策略合规：严格匹配算子名，排除带额外前缀/后缀的变体 | 搜索结果目录名等于 snake_case 算子名 |
+| 4 | 目标平台已确认（默认 ascend950） | 主 agent 确认 |
+| 5 | 用例数上限已确认（默认 1000） | 主 agent 确认 |
+| 6 | 所有信息一次性问完并展示完整参数声明，用户已确认 | 主 agent 确认 |
+
+---
+
+## Step 1：参数定义
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | 参数完整性：s1 包含 def.cpp 中所有 INPUT/OUTPUT/ATTR（包括 aclnn 未暴露的参数） | 对比 def.cpp 注册的参数名与 s1 `parameters[].name` |
+| 2 | dtype 正确性：每个参数的 dtype 列表与目标平台的 aicoreConfig 匹配（含降级回退规则） | 对比 s1 `dtype_with_ranges[].dtype` 与 def.cpp 中目标平台对应的配置列 |
+| 3 | 列向量对齐：同一位置各参数 dtype 构成合法组合（def.cpp 多列配置按列对齐提取） | 检查 s1 中各参数的 dtype 数组长度一致，或确认 dtype 独立提取时有组合约束说明 |
+| 4 | Attribute 子类型正确：枚举属性 `is_enum: true` + 候选值列表；范围属性 `is_enum: false` + `value_range` | grep s1 YAML 中 `is_enum` 字段值与结构一致性 |
+| 5 | `validate_param_def.py` 校验通过（退出码 0，无 ERROR） | 执行脚本检查输出 |
+| 6 | 约束信息已收集：aclnn md 中的参数间约束信息已提取并记录，供 Step 2 使用 | 主 agent 确认（无遗漏的 shape/dtype/exist 约束） |
+| 7 | 产出物已写入输出目录（`s1_参数定义.yaml`） | 文件存在性检查 |
+
+---
+
+## Step 2：约束定义
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | Step 2.1 隐式约束脚本通过自检（self_check 通过），无 warnings | 脚本输出包含"自检通过"且无 WARN |
+| 2 | 子 agent prompt 是否为 S2 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
+| 3 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
+| 4 | 子 agent 返回的显式约束中，每条 C-SHAPE-* calculate 是否有对应 C-DIM-* | 统计 C-SHAPE calculate 数 vs C-DIM 数 |
+| 5 | 子 agent 返回的约束 sources/target 全部引用 s2 factors 中已定义的 key | `validate_constraints.py` 自动检查 |
+| 6 | 无自环约束（source == target 且 `implicit` 不为 true） | `validate_constraints.py` 自动检查 |
+| 7 | is_valid() 规则文档已保存到输出目录 | 文件存在性检查 |
+| 8 | `validate_constraints.py` 校验通过（退出码 0） | 执行脚本检查输出 |
+| 9 | 产出物 `s2_约束定义.yaml` 已写入输出目录 | 文件存在性检查 |
+
+---
+
+## Step 3：拓扑图构建
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | `build_topology.py` 执行成功，输出因子数、约束数、最大层级 | 脚本输出正常 |
+| 2 | `validate_topology.py` 6 项检查全部 PASS | 脚本输出包含"校验通过" |
+| 3 | s3 中 `max_cases` 值与用户指定一致（Step 0 的用例数上限） | grep s3 中 `max_cases` 值 |
+| 4 | s3 中所有 s1 参数的必要因子都存在于 s3 factors 中 | `validate_topology.py` 覆盖完整性检查 |
+| 5 | 产出物 `s3_参数关系拓扑图.yaml` 已写入输出目录 | 文件存在性检查 |
+
+---
+
+## Step 4：用例生成脚本编写
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | prompt 是否为 S4 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
+| 2 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
+| 3 | `py_compile` gen 脚本通过（退出码 0） | 执行命令检查 |
+| 4 | gen 脚本执行成功生成 `cases.json`（退出码 0，文件存在） | 执行命令 + 文件存在性检查 |
+| 5 | `cases.json` 中每个 Tensor 输入参数都包含 `value_range` 字段 | python 检查 cases.json |
+| 6 | `cases.json` 中每个 case 包含唯一 `case_id` 字段（`"case_0"` 格式顺序编号） | python 检查 cases.json |
+| 7 | `cases.json` 用例数 <= `max_cases` | python 检查 `len(cases)` |
+| 7.1 | `cases.json` 中所有 shape 的总元素数 ≤ 1,000,000（无超过 1M 的 tensor） | python 检查 cases.json 中每个 shape 的元素数 |
+| 8 | LEVEL_0_FACTORS 从 s3 动态提取（脚本中包含 `yaml.safe_load` 读取 s3） | grep gen 脚本 |
+| 9 | 产出物 `gen_{operator}_cases.py` 和 `cases.json` 已写入输出目录 | 文件存在性检查 |
+
+---
+
+## Step 5：pytest 脚本编写
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | prompt 是否为 S5 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
+| 2 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
+| 3 | `py_compile` pytest 脚本通过（退出码 0） | 执行命令检查 |
+| 4 | `pytest --collect-only` 能成功收集用例（退出码 0） | 执行命令检查 |
+| 5 | 收集到的测试类恰好 4 个（Basic/Precision/PrecisionNpu/Debug） | grep `--collect-only` 输出中 `<Class` 行 |
+| 6 | 测试方法名与 S5 模板一致（`test_basic`/`test_precision`/`test_precision_npu`/`test_debug`） | grep `--collect-only` 输出中 `<Function` 行 |
+| 7 | Debug 类收集数恰好为 3（通过 `pytest_generate_tests` 类名判断注入，非 fixture skip） | grep `--collect-only` 输出统计 |
+| 8 | 非 Debug 类各收集数 = `len(cases.json)` | grep `--collect-only` 输出统计 |
+| 9 | `_make_torch_data` 签名为 `(shape, seed=42)`，内部使用 `torch.randn` + `dtype=torch.float64` | grep pytest 脚本 |
+| 10 | golden reference 输入转 golden_dtype（fp16/bf16/fp32 输入用 float32 计算，模拟 NPU 内部精度），输出 dtype 由调用方从 case 声明显式传入 | grep pytest 脚本 |
+| 11 | golden reference 和 NPU 结果在相同 dtype 下直接比对（不额外转 float64） | grep pytest 脚本 |
+| 11 | `test_basic` 为单个方法（非多个拆分方法） | grep pytest 脚本中 `def test_basic` 数量 |
+| 12 | `pytest_generate_tests` 通过类名判断 Debug 类（`metafunc.cls.__name__`），不使用 autouse fixture skip | grep pytest 脚本 |
+| 13 | 需要标识用例的地方（parametrize ids、调试输出、失败信息等）均引用 `case["case_id"]` 字段 | grep pytest 脚本 |
+| 14 | `_compare_tensor` 辅助函数存在，返回 `True` 或描述字符串（非直接 assert） | grep pytest 脚本 |
+| 14 | 产出物 `test_{operator}.py` 已写入输出目录 | 文件存在性检查 |
+| 15 | 精度端到端验证：执行 `pytest -k TestAddRmsNormPrecisionNpu`，统计通过/失败数，失败用例记录 case id + 输出 tensor + diff 信息 + 根因分析。精确匹配单个用例排查用位置参数：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数） | 执行命令 + 检查输出 |
