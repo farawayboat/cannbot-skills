@@ -52,11 +52,11 @@ def test_keywords_flag_matches_section27():
 
 
 def test_agent_filter_excludes_irrelevant():
-    """§17 is tagged @agents: ttk — should not appear for designer."""
-    out = run_matcher(agent="designer",
+    """§17 is tagged @agents: ttk — should not appear for master_agent."""
+    out = run_matcher(agent="master_agent",
                       extra_keywords=["STC_OPERATOR_NOT_FOUND", "TTK"])
     sections = [m["section"] for m in out["matched"]]
-    assert "§17" not in sections, f"§17 should be filtered for designer"
+    assert "§17" not in sections, f"§17 should be filtered for master_agent"
 
 
 def test_top_limit():

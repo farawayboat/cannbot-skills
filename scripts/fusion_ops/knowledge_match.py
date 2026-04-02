@@ -33,12 +33,11 @@ STOP_WORDS = frozenset({
 # Map agent prompt names to @agents tag abbreviations
 AGENT_ABBREV = {
     "implementer": "impl",
-    "designer": "des",
+    "master_agent": "master",
     "validator": "val",
     "compile_debugger": "comp",
     "precision_debugger": "prec",
     "tester": "ttk",
-    "requirements_analyst": "req",
 }
 
 

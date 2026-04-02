@@ -1,7 +1,7 @@
 # 修改已有算子流程
 
-> **调度模板**：每个 Step 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
-> 执行到对应 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
+> **调度模板**：子 Agent 的 Task() 调度模板在 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` 中。
+> 执行到需要 dispatch 子 agent 的 Step 时，**必须先 Read(`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`) 获取完整模板**，填入变量后调度。
 
 ## 适用场景
 
@@ -56,18 +56,19 @@ git checkout -b modify_{op_name}_{date}
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
 
-## Step 1：需求分析（modification）— requirements_analyst (Sonnet)
+## Step 1：需求分析 — MasterAgent 直接执行
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § modification 需求分析模板，调度 `requirements_analyst`（Mode D）。
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+额外读取已有代码（_def.cpp, CMakeLists.txt, kernel 文件），理解现有接口后生成 spec.json（含 `modification_context` 字段）。
 - 产出：`output/<op_name>/spec.json`（含 `modification_context` 字段）
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
   - 通过 → 展示 spec.json 给用户确认
-  - 失败 → 修复后重新检查
+  - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
-## Step 2.1：算子设计 — designer (Opus)
+## Step 2.1：算子设计 — MasterAgent 直接执行
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § modification 设计模板，调度 `designer`。
-- Task prompt 额外传入：`workflow_mode=modification` + 已有代码目录路径
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同），汇总后直接写 design.md。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
@@ -75,17 +76,17 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   1. 读取 design.md 前 80 行 + Grep 搜索"变更说明"章节
   2. 向用户展示摘要，重点展示：变更点列表、不变点列表、性能策略
   3. 告知完整文档路径 `output/<op_name>/design.md`
-  4. **等待用户确认**后进入下一步；有修改意见则重新调度 designer
+  4. **等待用户确认**后进入下一步；有修改意见则主 agent 重新执行设计
 - **交叉审查**（用户确认后）：调度 cross_reviewer(design_review)（与模式 1 一致）
 
 ## Step 2.2：骨架生成 — 跳过
 
 已有代码即骨架，不调用 generate_skeleton.py。
 
-## Step 2.5：实施计划 — plan_writer (Opus)
+## Step 2.5：实施计划 — MasterAgent 直接执行
 
-读取 `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` § modification 计划模板，调度 `plan_writer`。
-- Task prompt 额外传入：`workflow_mode=modification` + Task 格式要求
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
 - 每个 Task 必须包含：操作类型（modify/create/config）+ 保护约束 + 变更内容
 - 产出：`output/<op_name>/implementation_plan.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}`

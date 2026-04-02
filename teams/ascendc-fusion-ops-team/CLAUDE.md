@@ -87,9 +87,8 @@
 
 | # | Agent | 模型 | 角色 | 输出 |
 |---|-------|------|------|------|
-| 1 | requirements_analyst | Sonnet | 需求分析 | spec.json |
-| 2 | designer | **Opus** | 架构设计 | design.md |
-| 2.5 | plan_writer | **Opus** | 实施计划编写 | implementation_plan.md |
+| — | **MasterAgent** | Opus | 需求分析 + 设计 + 计划编写 | spec.json, design.md, implementation_plan.md |
+| — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 平台知识 / Pitfalls / 结构规范 / Tiling 策略 | 摘要文本 |
 | 3 | implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
 | 4 | validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
 | 5 | tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
@@ -206,7 +205,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 
 ## 关键规则
 
-1. **MasterAgent 禁止直接生成产物，所有 Step 必须调度子 Agent**：spec.json 必须由 requirements_analyst 生成，design.md 必须由 designer 生成，算子代码必须由 implementer 生成，审查必须由 spec_reviewer 执行，验证必须由 validator 执行。MasterAgent 只做调度、流程控制和结果检查，不直接写 spec/design/代码。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步调度，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
+1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
 2. **Path-Only Dispatch（默认）**：MasterAgent 默认只传文件路径（包括 PLATFORM_DIR），不读取知识文件、参考代码、agent prompt 内容。**例外场景**——以下情况 MasterAgent 可主动加载知识文件辅助判断：
    - **精度问题定位**：调度 precision_debugger 前，MasterAgent 可读取 `${PLATFORM_DIR}/pitfalls_*.md`、`${PLATFORM_DIR}/hardware_spec.md` 等，理解平台约束以更准确地描述问题、判断 debugger 产出合理性
    - **性能问题分析**：分析 cannsim/msprof 结果时，MasterAgent 可读取 `${PLATFORM_DIR}/hardware_spec.md`、`docs/knowledge/operator_classification.md` 等，理解硬件能力以判断瓶颈方向

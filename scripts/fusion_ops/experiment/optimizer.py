@@ -271,8 +271,8 @@ def _build_optimizer_prompt(experiment, analysis_path: Path) -> str:
 
     # List relevant agent prompts — these are the actual files read by the session runner
     agent_prompts = [
-        f"- {PROJECT_ROOT / 'agents' / 'requirements_analyst.md'} — Spec agent prompt",
-        f"- {PROJECT_ROOT / 'agents' / 'designer.md'} — Design agent prompt",
+        f"- {PROJECT_ROOT / 'teams' / 'ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'spec-guidelines.md'} — Spec guidelines",
+        f"- {PROJECT_ROOT / 'teams' / 'ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'design-guidelines.md'} — Design guidelines",
         f"- {PROJECT_ROOT / 'agents' / 'implementer' / 'main.md'} — Implementer main prompt",
         f"- {PROJECT_ROOT / 'agents' / 'implementer' / '950.md'} — Implementer ascend950 prompt",
         f"- {PROJECT_ROOT / 'docs' / 'dispatch_templates.md'} — 调度模板（Task prompt 模板）",

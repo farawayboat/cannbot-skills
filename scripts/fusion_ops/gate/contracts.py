@@ -127,6 +127,46 @@ def validate_spec(path: str) -> tuple[bool, list[str]]:
         if not isinstance(target_soc, list) or len(target_soc) == 0:
             errors.append("'target_soc' must be a non-empty list")
 
+    # reference_operators validation
+    ref_ops = spec.get("reference_operators")
+    if ref_ops is not None:
+        if not isinstance(ref_ops, list):
+            errors.append("'reference_operators' must be a list")
+        elif len(ref_ops) == 0:
+            errors.append("'reference_operators' must not be empty — designer needs at least one reference operator")
+
+    # reference_algorithm_cards validation
+    ref_algo_cards = spec.get("reference_algorithm_cards")
+    if ref_algo_cards is not None:
+        if not isinstance(ref_algo_cards, list):
+            errors.append("'reference_algorithm_cards' must be a list")
+        # Check card files exist (only if non-empty)
+        if isinstance(ref_algo_cards, list):
+            from scripts.fusion_ops.config import cfg
+            cards_dir = cfg.project_root / "docs" / "knowledge" / "operator_cards" / "algorithms"
+            for card_name in ref_algo_cards:
+                card_path = cards_dir / f"{card_name}.md"
+                if not card_path.exists():
+                    errors.append(
+                        f"reference_algorithm_cards: '{card_name}.md' not found at {cards_dir}/ "
+                        f"— designer will need to generate it from source code"
+                    )
+
+    # reference_template_card validation
+    ref_tpl_card = spec.get("reference_template_card")
+    if ref_tpl_card is not None:
+        if not isinstance(ref_tpl_card, str) or len(ref_tpl_card) == 0:
+            errors.append("'reference_template_card' must be a non-empty string")
+        else:
+            from scripts.fusion_ops.config import cfg
+            tpl_dir = cfg.project_root / "docs" / "knowledge" / "operator_cards" / "templates"
+            tpl_path = tpl_dir / f"{ref_tpl_card}.md"
+            if not tpl_path.exists():
+                errors.append(
+                    f"reference_template_card: '{ref_tpl_card}.md' not found at {tpl_dir}/ "
+                    f"— need to create this template card before design"
+                )
+
     return len(errors) == 0, errors
 
 

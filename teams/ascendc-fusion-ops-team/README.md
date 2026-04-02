@@ -1,6 +1,6 @@
 # Ascend C 算子开发多智能体系统
 
-面向昇腾 NPU 的算子开发多 Agent 系统。通过 9 个专业 Agent + 12 个 Skill 的流水线协作，覆盖算子需求分析、架构设计、代码生成、编译调试、精度验证和性能调优的全流程。
+面向昇腾 NPU 的算子开发多 Agent 系统。通过 MasterAgent（直接完成需求分析、架构设计、计划编写）+ 专业子 Agent + 12 个 Skill 的流水线协作，覆盖算子需求分析、架构设计、代码生成、编译调试、精度验证和性能调优的全流程。
 
 ## 目录
 
@@ -26,10 +26,8 @@ opencann-skills/
 ├── CLAUDE.md                          # 平台级配置
 │
 ├── agents/
-│   └── fusion-ops/                    # 20 个专业 Agent 的 system prompt（kebab-case）
-│       ├── requirements-analyst.md    #   需求分析
-│       ├── designer.md                #   架构设计
-│       ├── plan-writer.md             #   计划编写
+│   └── fusion-ops/                    # 专业 Agent 的 system prompt（kebab-case）
+│       ├── implementer/               #   代码生成（含子专家）
 │       ├── spec-reviewer.md           #   Spec 合规审查
 │       ├── validator.md               #   代码验证
 │       ├── tester.md                  #   测试验证
@@ -58,6 +56,7 @@ opencann-skills/
 │   │   └── operator_catalog.json      # 694 个算子的结构化元数据
 │   ├── references/
 │   │   ├── dispatch-templates.md      # 子 Agent 调度模板
+│   │   ├── guidelines/                # Agent 指南文件（spec/design/plan 等）
 │   │   └── workflows/                 # 工作流定义
 │   └── docs/
 │       └── setup_guide.md             # 环境配置指南
@@ -115,15 +114,14 @@ opencann-skills/
 
 | # | Agent | 模型 | 角色 | 输出 |
 |---|-------|------|------|------|
-| 1 | requirements_analyst | Sonnet | 需求分析 + 歧义检测 | spec.json |
-| 2 | designer | **Opus** | 架构设计 | design.md |
-| 3 | implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
-| 4 | spec_reviewer | Sonnet | Spec 合规审查 | spec_review.json |
-| 5 | validator | Sonnet | 代码验证（结构 + 一致性） | validation_report.md |
-| 6 | tester | Sonnet | 用例生成 + 精度测试 | precision_report.json |
-| 7 | compile_debugger | **Opus** | 编译 / 运行时调试 | debug_report.md |
-| 8 | precision_debugger | **Opus** | 精度问题定位 | precision_debug_report.md |
-| 9 | architect | Sonnet | 系统变更审查 | reviews/review_N.json |
+| 0 | MasterAgent | **Opus** | 需求分析 + 架构设计 + 计划编写（含资料搜集子agent） | spec.json, design.md, implementation_plan.md |
+| 1 | implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
+| 2 | spec_reviewer | Sonnet | Spec 合规审查 | spec_review.json |
+| 3 | validator | Sonnet | 代码验证（结构 + 一致性） | validation_report.md |
+| 4 | tester | Sonnet | 用例生成 + 精度测试 | precision_report.json |
+| 5 | compile_debugger | **Opus** | 编译 / 运行时调试 | debug_report.md |
+| 6 | precision_debugger | **Opus** | 精度问题定位 | precision_debug_report.md |
+| 7 | architect | Sonnet | 系统变更审查 | reviews/review_N.json |
 
 **调度规则**：Opus Agent 使用默认模型，Sonnet Agent 指定 `model = "sonnet"`。
 
@@ -135,40 +133,37 @@ opencann-skills/
 用户请求："帮我在 ascend950 上实现一个 leaky_relu 算子"
   │
   ▼
-┌─ Step 1: 需求阶段 ─────────────────────────────────────────┐
+┌─ Step 1: 需求 + 设计 + 计划阶段（MasterAgent 直接完成）──────┐
 │                                                              │
 │  1.1 MasterAgent 收集需求（平台/dtype/规模/约束/CANN路径）    │
-│  1.2 requirements_analyst → 歧义检测 → questions.json        │
-│  1.3 MasterAgent 展示问题，用户确认                           │
-│  1.4 requirements_analyst → 规格生成 → spec.json             │
+│  1.2 MasterAgent 歧义检测，用户确认                           │
+│  1.3 MasterAgent → 规格生成 → spec.json                      │
 │      ◄── 用户确认 spec                                       │
-└──────────┬───────────────────────────────────────────────────┘
-           ▼
-┌─ Step 2: 设计阶段 ─────────────────────────────────────────┐
-│                                                              │
-│  2.1 designer → 架构设计 → design.md                         │
+│  1.4 资料搜集子agent 并行读取平台知识、API 参考、陷阱库       │
+│  1.5 MasterAgent → 架构设计 → design.md                      │
 │      ◄── 用户确认设计                                        │
-│  2.2 generate_skeleton.py → CMakeLists/_def/_infershape 骨架 │
-│  2.3 generate_golden/smoke/ut → 测试先行                     │
+│  1.6 MasterAgent → 实施计划 → implementation_plan.md         │
+│  1.7 generate_skeleton.py → CMakeLists/_def/_infershape 骨架 │
+│  1.8 generate_golden/smoke/ut → 测试先行                     │
 └──────────┬───────────────────────────────────────────────────┘
            ▼
-┌─ Step 3: 实现阶段 ─────────────────────────────────────────┐
+┌─ Step 2: 实现阶段 ─────────────────────────────────────────┐
 │                                                              │
-│  3.1 implementer → 代码生成（写入 ops-* 仓库）               │
-│  3.2 spec_reviewer → 合规审查                                │
+│  2.1 implementer → 代码生成（写入 ops-* 仓库）               │
+│  2.2 spec_reviewer → 合规审查                                │
 │      PASS → 继续 │ DEVIATION → 修复后重审（上限 3 次）        │
 └──────────┬───────────────────────────────────────────────────┘
            ▼
-┌─ Step 4: 验证阶段 ─────────────────────────────────────────┐
+┌─ Step 3: 验证阶段 ─────────────────────────────────────────┐
 │                                                              │
-│  4.1 validator → 结构验证 + 跨文件一致性检查                  │
-│  4.2 编译：build.sh → 失败则 compile_debugger 修复           │
-│  4.3 UT 测试：InferShape + Tiling 单元测试                   │
-│  4.4 冒烟测试：TTK → 失败则 precision_debugger 修复          │
-│  4.5 tester → 精度测试 → precision_report.json               │
+│  3.1 validator → 结构验证 + 跨文件一致性检查                  │
+│  3.2 编译：build.sh → 失败则 compile_debugger 修复           │
+│  3.3 UT 测试：InferShape + Tiling 单元测试                   │
+│  3.4 冒烟测试：TTK → 失败则 precision_debugger 修复          │
+│  3.5 tester → 精度测试 → precision_report.json               │
 └──────────┬───────────────────────────────────────────────────┘
            ▼
-┌─ Step 5: 汇总 ─────────────────────────────────────────────┐
+┌─ Step 4: 汇总 ─────────────────────────────────────────────┐
 │  文件清单 + 验证结果 + 精度报告 + 编译命令 + 后续建议         │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -328,7 +323,7 @@ pip install -r requirements.txt
 帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
 ```
 
-系统自动进入 5 阶段流水线，依次完成需求分析 → 设计 → 实现 → 验证 → 汇总。
+系统自动进入 4 阶段流水线：MasterAgent 完成需求分析+设计+计划 → 实现 → 验证 → 汇总。
 
 ### 4. 调试算子
 

@@ -64,7 +64,7 @@ python scripts/fusion_ops/knowledge_match.py \
 ## 4. design_review 模式
 
 ### 触发时机
-gate_check post_design 通过后、plan_writer 前。
+gate_check post_design 通过后、MasterAgent 完成计划后。
 
 ### DR-1：spec 语义约束覆盖
 
@@ -233,6 +233,6 @@ code_review 模式下，未 Read() 至少一个 kernel 文件前，不能标注 
 ## 约束
 
 1. **工具权限**：使用 Read、Grep、Glob、Bash（仅 knowledge_match.py）工具。**禁止**使用 Edit、Write（除最终输出 JSON）
-2. **不做代码修复**：只审查，不修改代码。修复由 MasterAgent 调度 implementer/designer
+2. **不做代码修复**：只审查，不修改代码。修复由 MasterAgent 调度 implementer
 3. **不做编译验证**：编译由 MasterAgent 执行
 4. **审查上限**：单次审查最多报告 10 个 ISSUE，超过时按 severity 排序取 top 10

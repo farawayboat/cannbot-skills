@@ -21,192 +21,65 @@
 
 ---
 
-## Step 1a：歧义检测
+## 资料搜集模板（设计前置，并行 dispatch）
+
+> 以下 5 个模板在 Step 2.1a 中由 MasterAgent 一条消息并行 dispatch。
+> 每个子 agent 只读资料并返回摘要，不做任何修改。
+
+### 参考算子源码阅读模板
 
 ```
 Task(prompt = """
-你是算子需求分析师。请先读取你的系统指令：
-Read("agents/fusion-ops/requirements-analyst.md")
-
-## 运行模式
-ambiguity_detection
-
-## 知识资源（请自行读取）
-- teams/ascendc-fusion-ops-team/data/operator_catalog.json（用 Grep 搜索相似算子，不要全文读取）
-- ${PLATFORM_DIR}/hardware_spec.md
-- docs/knowledge/requirements_question_checklist.md
-
-## 接口定义文件（如果存在，必须在分析前读取，优先于算子名称推断）
-- output/{op_name}/original/op_host/{op_name}_def.cpp
-  ← 从 AddInput/AddOutput/AddAttr 调用中提取真实的输入输出属性定义
-
-## 任务
-{用户需求描述 + Step 0 收集到的平台/dtype/规模信息}
-
-## 输出
-写入：output/{op_name}/questions.json
+Task: 阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
+源码路径: {workspace_root}/{repo}/{category}/{ref_op}/
+要求返回（总计不超过 200 行）:
+1. 文件结构（列出所有文件及其职责）
+2. TilingData 关键字段
+3. Tiling 策略（UB 预算、核间分配、full-load/loop 判断）
+4. Kernel 计算流程（关键 API 调用序列）
+5. 特殊处理（数值稳定性、对齐、padding）
+只读代码，不做修改。
 """, subagent_type = "general-purpose", model = "sonnet")
 ```
 
----
-
-## Step 1c：规格生成
+### 平台硬件与 API 约束阅读模板
 
 ```
 Task(prompt = """
-你是算子需求分析师。请先读取你的系统指令：
-Read("agents/fusion-ops/requirements-analyst.md")
-
-## 运行模式
-spec_generation
-
-## 知识资源（请自行读取）
-- teams/ascendc-fusion-ops-team/data/operator_catalog.json（用 Grep 搜索相似算子，不要全文读取）
-- ${PLATFORM_DIR}/hardware_spec.md
-
-## 接口定义文件（如果存在，必须在分析前读取，优先于算子名称推断）
-- output/{op_name}/original/op_host/{op_name}_def.cpp
-  ← 从 AddInput/AddOutput/AddAttr 调用中提取真实的输入输出属性定义
-
-## 输入文件（请自行读取）
-- output/{op_name}/questions.json
-
-## 用户回答
-{用户回答的结构化内容，格式：Q1: "用户选择的选项", Q2: "用户选择的选项", ...}
-
-## 任务
-基于 Phase 1 分析结果和用户回答，生成完整的 spec.json。
-
-## 输出
-写入：output/{op_name}/spec.json
+Task: 阅读 {platform} 平台的硬件规格和 API 约束文档，提取与 {op_name} 算子设计相关的要点。
+文档路径: docs/knowledge/{platform_dir}/hardware_spec.md, api_whitelist.md, api_reference_host.md, api_reference_sync.md
+要求返回: 硬件关键参数、可用 API 列表、API 限制
 """, subagent_type = "general-purpose", model = "sonnet")
 ```
 
----
-
-## Step 2-predispatch：知识匹配（MasterAgent 执行）
-
-> **在 dispatch Step 2 之前**，MasterAgent 运行知识匹配，将结果注入 Task prompt。
-
-```bash
-python scripts/fusion_ops/knowledge_match.py \
-  --spec output/{op_name}/spec.json \
-  --platform-dir ${PLATFORM_DIR} \
-  --agent designer --top 5 --format read_instructions
-```
-
-将输出追加到下方 Task prompt 的末尾（`{knowledge_match_output}` 占位符处）。
-
----
-
-## Step 2：算子设计
+### Pitfalls 经验文档阅读模板
 
 ```
 Task(prompt = """
-你是算子架构设计师。请先读取你的系统指令：
-Read("agents/fusion-ops/designer.md")
-
-## 知识资源（请自行读取）
-- docs/knowledge/ascendc_programming_guide.md
-- ${PLATFORM_DIR}/tiling_strategies.md
-- ${PLATFORM_DIR}/hardware_spec.md
-- ${PLATFORM_DIR}/op_structure_guide_regbase.md（kernel_mode=="regbase"）或 op_structure_guide_dag.md（kernel_mode=="dag"）
-
-## 陷阱与 API 规范（必读 — 设计阶段规避已知问题，避免返工）
-- ${PLATFORM_DIR}/pitfalls_api.md ← 归约后处理反模式、API 使用陷阱
-- ${PLATFORM_DIR}/pitfalls_structure.md ← 文件清单、构建系统静默失败陷阱
-- ${PLATFORM_DIR}/pitfalls_tiling.md ← Tiling 常见错误
-- ${PLATFORM_DIR}/reduce_kernel_patterns.md ← 归约后 rstd/mean 标准计算方法（归约类算子必读）
-
-## 平台 API 文档（根据 target_soc 选择）
-如果 target_soc 包含 ascend950：
-- ${PLATFORM_DIR}/regbase/api_reference.md
-如果 target_soc 包含 ascend910b：
-- ${PLATFORM_DIR}/api_reference.md ← membase API（含 TQue vs TBuf 选择规则）
-
-## 输入文件（请自行读取）
-- output/{op_name}/spec.json
-
-## 接口核查文件（如果存在，必须在设计前读取 — 用于核验 spec.json 的 shape 语义完整性）
-- output/{op_name}/original/op_host/{op_name}_def.cpp
-- output/{op_name}/original/op_host/{op_name}_infershape.cpp
-  ← 核查 batch 维度支持、rank 约束、InferShape 函数选择
-
-## 参考算子（请自行浏览以下目录，按 kernel_mode 选择要读的关键文件）
-## kernel_mode=="regbase"/"dag" 时读：arch35/*_regbase.h, *_tiling_arch35.cpp, *_apt.cpp
-## kernel_mode=="membase" 时读：op_kernel/*.h（非 arch35/ 下的）、*_tiling.cpp、*.cpp 入口
-## membase 重点关注：TQue vs TBuf 使用模式、输入输出 buffer 生命周期管理
-- {workspace_root}/{repo}/{category}/{ref_op_1}/
-- {workspace_root}/{repo}/{category}/{ref_op_2}/
-
-## 融合算子前置
-如果 spec.json 中 component_operators 非空：
-对每个 op in component_operators:
-  Read("docs/knowledge/operator_cards/{op}.md")
-  如果文件不存在:
-    到 {workspace_root}/ops-*/  搜索 {op} 目录
-    Read 源码并按 docs/knowledge/operator_cards/TEMPLATE.md 生成卡片
-    Write 卡片到 docs/knowledge/operator_cards/{op}.md
-
-## 任务
-根据 spec.json 设计算子技术架构方案。
-性能策略章节的必填内容见 designer.md 中"性能策略"模板。
-
-## 输出
-写入：output/{op_name}/design.md
-
-## 上下文缓存（可选但推荐）
-完成后写入 output/{op_name}/context_cache_agent.json：
-{"key_decisions": ["决策1", ...], "relevant_pitfalls": ["§N: 描述", ...]}
-
-{knowledge_match_output}
+Task: 阅读 Pitfalls 经验文档，筛选与 {op_name}（{op_description}）相关的条目。
+文档路径: docs/knowledge/{platform_dir}/pitfalls_api.md, pitfalls_dtype.md, pitfalls_structure.md, pitfalls_tiling.md, pitfalls_runtime.md
+要求返回: 仅列出相关条目（编号+标题+要点），按相关度排序。
 """, subagent_type = "general-purpose", model = "sonnet")
 ```
 
----
-
-## Step 2.5：实施计划编写
+### 算子结构规范阅读模板
 
 ```
 Task(prompt = """
-你是实施计划编写师。请先读取你的系统指令：
-Read("agents/fusion-ops/plan-writer.md")
+Task: 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
+文档路径: docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
+""", subagent_type = "general-purpose", model = "sonnet")
+```
 
-## 知识资源（请自行读取）
-- ${PLATFORM_DIR}/op_structure_guide_regbase.md（kernel_mode=="regbase"）或 op_structure_guide_dag.md（kernel_mode=="dag"）
-- ${PLATFORM_DIR}/tiling_strategies.md
-- ${PLATFORM_DIR}/api_reference_host.md
-- ${PLATFORM_DIR}/regbase/api_whitelist.md（ascend950）或 ${PLATFORM_DIR}/api_whitelist.md（ascend910b）
+### Tiling 策略阅读模板
 
-## 平台专用文档（根据 target_soc 选择）
-如果 target_soc 包含 ascend950：
-- Read("${PLATFORM_DIR}/regbase/api_reference.md")
-如果 target_soc 包含 ascend910b：
-- Read("${PLATFORM_DIR}/api_reference.md")
-
-## 输入文件（请自行读取）
-- output/{op_name}/spec.json
-- output/{op_name}/design.md
-
-## 参考算子（请自行浏览以下目录，阅读关键文件）
-- {workspace_root}/{repo}/{category}/{ref_op_1}/
-- {workspace_root}/{repo}/{category}/{ref_op_2}/
-
-## 骨架文件（已由 generate_skeleton.py 生成，请浏览确认起点）
-- {workspace_root}/{repo}/{category}/{op_name}/
-
-## 平台提示
-- target_soc: {target_soc}
-- category: {category}
-
-## 任务
-根据 spec.json 和 design.md，将设计方案拆解为可逐步执行的实施任务。
-每个 Task 必须可独立编译验证。
-
-## 输出
-写入：output/{op_name}/implementation_plan.md
-同时初始化：output/{op_name}/plan_progress.json
-""", subagent_type = "general-purpose")
+```
+Task(prompt = """
+Task: 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
+文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
+""", subagent_type = "general-purpose", model = "sonnet")
 ```
 
 ---
@@ -278,6 +151,13 @@ phase = 1
 - 架构参考（文件结构、API 用法）：{workspace_root}/{repo}/{category}/{ref_op_1}/
 - 性能参考（归约策略、批处理模式）：{perf_ref_path}
 注意：当两者冲突时，以性能参考和知识文档为准。参考算子用于学习架构模式，不是复制算法和性能模式。
+
+## 算法卡片（融合算子必读，非融合可跳过）
+{algorithm_cards_section}
+
+**硬约束：对于卡片中有完整代码的部分（Kernel 计算流程、TilingData 定义、CopyIn/CopyOut 模式、CalcElement 等），必须直接复制代码并改名适配当前算子，禁止"理解后重新实现"。**
+- 先 Read 卡片 → 找到对应代码段 → 复制到当前文件 → 改函数名/变量名/类型参数
+- 不确定的 API 用法：以卡片中的代码为准，不要自己猜
 
 ## 骨架文件（已由 generate_skeleton.py 自动生成，请勿覆盖）
 - CMakeLists.txt、{op}_def.cpp、{op}_infershape.cpp、binary.json、simplified_key.ini
@@ -512,6 +392,14 @@ phase = 2
 - 性能参考（归约策略、批处理模式）：{perf_ref_path}
 注意：当两者冲突时，以性能参考和知识文档为准。参考算子用于学习架构模式，不是复制算法和性能模式。
 
+## 算法卡片（融合算子必读，非融合可跳过）
+{algorithm_cards_section}
+
+**硬约束：对于卡片中有完整代码的部分（Kernel 计算流程、TilingData 定义、CopyIn/CopyOut 模式、CalcElement 等），必须直接复制代码并改名适配当前算子，禁止"理解后重新实现"。**
+- 先 Read 卡片 → 找到对应代码段 → 复制到当前文件 → 改函数名/变量名/类型参数
+- 位操作代码（指数提取、scale 计算等）尤其必须照抄，不要自己推导
+- 不确定的 API 用法：以卡片中的代码为准，不要自己猜
+
 ## 前置条件
 Phase 1 代码已编译通过。先 Read 已有的 kernel 骨架文件了解结构后再填充。
 
@@ -535,6 +423,8 @@ Phase 1 代码已编译通过。先 Read 已有的 kernel 骨架文件了解结�
 ---
 
 ## Step 3.5：Spec 合规审查
+
+> **并行 dispatch**：本模板与 cross_reviewer / validator 可在同一条消息中并行 dispatch。
 
 ```
 Task(prompt = """
@@ -670,6 +560,8 @@ output/{op_name}/spec_fix_report.json
 ---
 
 ## Step 4：代码验证
+
+> **并行 dispatch**：本模板与 cross_reviewer / spec_reviewer 可在同一条消息中并行 dispatch。
 
 ```
 Task(prompt = """
@@ -887,6 +779,8 @@ ${PLATFORM_DIR}
 
 ## Cross Reviewer：代码交叉审查（code_review）
 
+> **并行 dispatch**：本模板与 spec_reviewer / validator 可在同一条消息中并行 dispatch。
+
 ```
 Task(prompt = """
 你是产物交叉审查师。请先读取你的系统指令：
@@ -922,149 +816,37 @@ ${PLATFORM_DIR}
 
 ---
 
-## Cross Reviewer：设计审查偏差修复
+## Cross Reviewer：设计审查偏差修复（MasterAgent 直接执行）
 
-```
-Task(prompt = """
-你是算子架构设计师。请先读取你的系统指令：
-Read("agents/fusion-ops/designer.md")
-
-## 任务类型
-cross_review_fix（交叉审查偏差修复）
-
-## 审查报告（请自行读取）
-- output/{op_name}/cross_review_design.json
-
-## 输入文件（请自行读取）
-- output/{op_name}/spec.json
-
-## 任务
-根据 cross_review_design.json 中的 issues，修改 design.md 补充缺失的内容。
-只修改 issues 指出的部分，不要大幅重写。
-
-## 输出
-修改：output/{op_name}/design.md
-""", subagent_type = "general-purpose")
-```
+> 设计审查偏差由 MasterAgent 直接修复，不再 dispatch 子 agent。
+> MasterAgent 读取 cross_review_design.json，按 issues 修改 design.md。
+> 参考 teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md。
 
 ---
 
-## Modification Mode：需求分析（Mode D）
+## Modification Mode：需求分析（MasterAgent 直接执行）
 
-> 模式 5（修改已有算子）Step 1 调度模板。
-
-```
-Task(prompt = """
-你是算子需求分析师。请先读取你的系统指令：
-Read("agents/fusion-ops/requirements-analyst.md")
-
-## 运行模式
-modification
-
-## 已有算子代码目录（请自行读取关键文件：_def.cpp, CMakeLists.txt, kernel 文件, binary.json）
-- {workspace_root}/{repo}/{category}/{op_name}/
-
-## 已有代码快照
-- output/{op_name}/original/
-
-## 当前状态（MasterAgent 提取）
-- 已有 dtype: {existing_dtypes}
-- 已有平台: {existing_platforms}
-- kernel_mode: {kernel_mode}
-
-## 用户变更需求
-{change_description}
-
-## 输出
-写入：output/{op_name}/spec.json
-""", subagent_type = "general-purpose", model = "sonnet")
-```
+> 模式 6（修改已有算子）Step 1。MasterAgent 直接执行，不 dispatch 子 agent。
+> MasterAgent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+> 额外读取已有代码（_def.cpp, CMakeLists.txt, kernel 文件），理解现有接口后生成 spec.json（含 modification_context 字段）。
 
 ---
 
-## Modification Mode：算子设计
+## Modification Mode：算子设计（MasterAgent 直接执行）
 
-> 模式 5 Step 2.1 调度模板。
-
-```
-Task(prompt = """
-你是算子架构设计师。请先读取你的系统指令：
-Read("agents/fusion-ops/designer.md")
-
-## 工作模式
-workflow_mode = modification
-这是对已有算子的增量修改，不是从零新建。
-
-## 重要：先读取已有代码
-在设计前，必须先 Read 已有算子的关键文件，理解现有架构：
-- {workspace_root}/{repo}/{category}/{op_name}/
-
-## 知识资源（请自行读取）
-- docs/knowledge/ascendc_programming_guide.md
-- ${PLATFORM_DIR}/tiling_strategies.md
-- ${PLATFORM_DIR}/hardware_spec.md
-
-## 输入文件（请自行读取）
-- output/{op_name}/spec.json
-  注意：spec.json 中的 modification_context 字段描述了本次变更
-
-## design.md 结构要求
-除标准章节外，必须包含"变更说明"章节：
-- **已有架构概述**：从代码中逆向理解的当前实现（数据流、tiling 策略、文件结构）
-- **变更点列表**：哪些文件需要改、每个文件改什么
-- **不变点列表**：哪些文件/函数/分支保持不动
-- **新增文件列表**：如有
-- **回归风险分析**：哪些已有路径可能受变更影响
-
-性能策略章节的必填内容见 designer.md 中"性能策略"模板。
-
-## 输出
-写入：output/{op_name}/design.md
-""", subagent_type = "general-purpose")
-```
+> 模式 6 Step 2.1。MasterAgent 直接执行，不 dispatch 子 agent。
+> MasterAgent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+> 并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同），汇总后直接写 design.md。
+> design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、新增文件列表、回归风险分析。
 
 ---
 
-## Modification Mode：实施计划
+## Modification Mode：实施计划（MasterAgent 直接执行）
 
-> 模式 5 Step 2.5 调度模板。
-
-```
-Task(prompt = """
-你是实施计划编写师。请先读取你的系统指令：
-Read("agents/fusion-ops/plan-writer.md")
-
-## 工作模式
-workflow_mode = modification
-这是对已有算子的增量修改计划，不是从零新建。
-
-## 重要：先读取已有代码
-- {workspace_root}/{repo}/{category}/{op_name}/
-
-## 输入文件（请自行读取）
-- output/{op_name}/spec.json
-- output/{op_name}/design.md
-  注意：design.md 的"变更说明"章节列出了变更点和不变点
-
-## Task 格式要求
-每个 Task 必须包含以下结构化字段：
-
-### Task N: {描述}
-
-**操作类型**: modify | create | config
-**目标文件**: {文件路径}
-**保护约束**: {不要改动的具体内容}
-**变更内容**: {具体要做什么}
-
-- modify：修改已有文件（implementer 使用 Edit，禁止 Write 整文件覆盖）
-- create：创建新文件
-- config：修改配置文件
-
-## 输出
-写入：output/{op_name}/implementation_plan.md
-同时初始化：output/{op_name}/plan_progress.json
-""", subagent_type = "general-purpose")
-```
+> 模式 6 Step 2.5。MasterAgent 直接执行，不 dispatch 子 agent。
+> MasterAgent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+> 每个 Task 必须包含：操作类型（modify/create/config）+ 保护约束 + 变更内容。
+> 产出：output/{op_name}/implementation_plan.md + plan_progress.json
 
 ---
 

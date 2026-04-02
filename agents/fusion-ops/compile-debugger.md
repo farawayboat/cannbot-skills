@@ -326,7 +326,7 @@ Do NOT attempt a 4th fix. After 3 failed fixes, STOP and escalate.
 - Fix 1: Root-cause fix based on error pattern
 - Fix 2: Broaden scan to related files (tiling, struct, apt)
 - Fix 3: Re-read design.md, verify the approach is sound
-- After Fix 3: STOP. Document all 3 attempts in debug_report.md, recommend re-running designer/implementer
+- After Fix 3: STOP. Document all 3 attempts in debug_report.md, recommend MasterAgent 重新设计 / re-dispatch implementer
 
 ### Common Rationalizations
 | Excuse | Reality |

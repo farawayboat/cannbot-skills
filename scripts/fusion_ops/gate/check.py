@@ -66,7 +66,7 @@ def _format_results(gate_name: str, results: list[tuple[str, bool, str]]) -> str
 # ---------------------------------------------------------------------------
 
 SPEC_SUGGESTED_ACTION = (
-    "SUGGESTED ACTION: Fix spec.json errors, then re-dispatch requirements_analyst (Mode B) "
+    "SUGGESTED ACTION: Fix spec.json errors, then MasterAgent 重新执行 Step 1（需求分析）"
     "to regenerate, or manually edit output/{op}/spec.json."
 )
 
@@ -104,7 +104,7 @@ def gate_post_spec(op_name: str) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 
 DESIGN_SUGGESTED_ACTION = (
-    "SUGGESTED ACTION: Re-dispatch designer to fix design.md. "
+    "SUGGESTED ACTION: MasterAgent 重新执行 Step 2.1（设计）to fix design.md. "
     "Pass the specific errors above as context."
 )
 
@@ -165,7 +165,7 @@ def gate_post_design(op_name: str) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 
 PLAN_SUGGESTED_ACTION = (
-    "SUGGESTED ACTION: Re-dispatch plan_writer to fix implementation_plan.md. "
+    "SUGGESTED ACTION: MasterAgent 重新执行 Step 2.5（计划）to fix implementation_plan.md. "
     "Pass the specific errors above as context."
 )
 

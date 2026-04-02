@@ -264,7 +264,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 - inputs/outputs/attrs 定义
 - dtypes 列表
 - `target_soc`（目标平台：ascend910b / ascend950 / 双平台）
-- reference_ops（用于参考代码风格）
+- reference_operators（用于参考代码风格）
 
 从 design.md 提取：
 - 目标平台与 API 风格（membase / regbase）
@@ -628,7 +628,7 @@ No exceptions for "simple" operators.
 |--------|---------|
 | "I've seen this pattern, whitelist check is redundant" | Hallucinated APIs are the #1 compile failure cause. Check every time. |
 | "The skeleton generator made this file, I'll just modify it" | Skeleton files must NOT be overwritten. Read them, then write only kernel/tiling files. |
-| "design.md says X but I know a better approach" | Strictly follow design.md. Deviations require designer revision. |
+| "design.md says X but I know a better approach" | Strictly follow design.md. Deviations require 回退 MasterAgent 重新设计. |
 | "I'll fix consistency issues during validation" | Validation catches them but costs an extra round-trip. Get it right now. |
 
 ### Red Flags — STOP
@@ -672,7 +672,7 @@ No exceptions for "simple" operators.
 当参考算子的实现模式与知识文档或 design.md 的性能策略不一致时，按以下优先级执行：
 
 1. **知识文档为最高优先级**：`${PLATFORM_DIR}/performance_patterns.md`、`pitfalls_*.md`、`performance_patterns_shared.md` 中的模式是审查后的最佳实践
-2. **design.md 指定的性能参考实现为第二优先级**：designer 已选定的 perf 参考路径
+2. **design.md 指定的性能参考实现为第二优先级**：MasterAgent 已选定的 perf 参考路径
 3. **架构参考算子为最低优先级**：仅用于学习文件结构和 API 用法，不复制其性能模式
 
 具体场景：
