@@ -26,12 +26,13 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 3. **编译运行**：
    ```bash
-   source ${ASCEND_HOME_PATH}/set_env.sh
-   mkdir -p build && cd build && cmake .. && make -j
-   cd .. && python3 scripts/gen_data.py
-   cd build && ./<op_name>
-   python3 ../scripts/verify_result.py output/output.bin output/golden.bin
+   # 完整流程（含编译）
+   bash run.sh
+
+   # 仅运行测试，复用已有编译产物（代码审查阶段使用，避免重复编译）
+   bash run.sh --skip-build
    ```
+   > `run.sh` 在运行 kernel 前会自动删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新鲜输出。
 
 ## 文件说明
 
