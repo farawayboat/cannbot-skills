@@ -1,10 +1,10 @@
-# CANN Skills
+# CANNBot Skills
 
 ## 项目概述
 
 ### 项目定位
 
-CANN Skills 为 CANN 社区提供可复用的 Agent 技能模块。目前已实现 Ascend C 算子开发全流程覆盖（14 个 Skills），并成功应用于 Agent 实践 CANNBot。未来将拓展至 CANN 更多技术领域。
+**CANNBot** 是面向 CANN 开发的系列智能体，通过 AI Agent 技术提升开发效率。本仓库为其提供可复用的 Skills 和 Agents 能力模块，目前已实现 Ascend C 算子开发全流程覆盖（14 个 Skills），未来将拓展至 CANN 更多技术领域。
 
 ### 目标用户
 
@@ -152,9 +152,9 @@ skills/
 | **ascendc-ops-architect** | 算子架构师，支持需求分析和方案设计两种场景 |
 | **ascendc-ops-reviewer** | 代码检视专家，支持快速检视和全功能检视两种模式 |
 
-## CANNbot 智能助手（Teams）
+## CANNBot 智能助手（Teams）
 
-CANNbot 是基于 Teams 配置的主 Agent，整合 Skills 和 Agents，提供端到端的任务支持。当前已实现 **ascendc-kernel-dev-team**（算子开发场景）。
+CANNBot 通过 Teams 配置编排多个 Agent 协同工作，整合 Skills 和 Agents，提供端到端的任务支持。当前已实现 **ascendc-kernel-dev-team**（算子开发场景）。
 
 ## 测试框架
 
@@ -167,7 +167,7 @@ CANNbot 是基于 Teams 配置的主 Agent，整合 Skills 和 Agents，提供�
 
 ## 免责声明
 
-感谢您关注 CANN Skills 项目！我们希望这些技能和知识能帮助您更好地进行 CANN 开发。
+感谢您关注 CANNBot 项目！我们希望这些技能和知识能帮助您更好地进行 CANN 开发。
 
 在使用之前，有几点需要您了解：
 
