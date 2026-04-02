@@ -15,7 +15,7 @@ from pathlib import Path
 
 # 项目根目录（通过文件位置自动检测，不硬编码）
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent  # opencann-skills root
-TEAM_DIR = REPO_ROOT / "teams" / "ascendc-fusion-ops-team"
+TEAM_DIR = REPO_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
 PROJECT_ROOT = REPO_ROOT  # backward compat
 
 _CONFIG_PATH = TEAM_DIR / "config.yaml"

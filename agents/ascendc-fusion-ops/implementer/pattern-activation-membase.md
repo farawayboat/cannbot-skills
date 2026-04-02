@@ -1,7 +1,7 @@
 # Implementer Module: Activation membase 模式模板（ascend910b）
 
 > 条件加载模块。加载条件：ascend910b + activation/elementwise 类算子
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分和 implementer/910b.md。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分和 implementer/910b.md。
 
 ## Activation membase 模式模板（ascend910b）
 

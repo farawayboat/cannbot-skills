@@ -1,7 +1,7 @@
 # Implementer Module: Normalization 模式模板
 
 > 条件加载模块。加载条件：`category` 为 norm/layer_norm/rms_norm/group_norm/batch_norm
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分。
 
 ## Normalization 模式模板
 

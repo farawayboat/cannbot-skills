@@ -47,7 +47,7 @@ opencann-skills/
 │   ├── ascendc-whitebox-design/       #   /whitebox-design — 白盒测试
 │   └── skill-creator/                 #   /skill-creator — Skill 创建向导
 │
-├── teams/ascendc-fusion-ops-team/     # 团队配置
+├── teams/ascendc-ascendc-fusion-ops-team/     # 团队配置
 │   ├── CLAUDE.md                      # MasterAgent 编排逻辑（系统入口）
 │   ├── AGENT.md                       # Agent 定义
 │   ├── ARCHITECTURE.md                # 架构说明
@@ -264,7 +264,7 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 
 ### 算子目录
 
-`teams/ascendc-fusion-ops-team/references/operator_catalog.json` 包含 694 个算子的结构化元数据（输入输出定义、dtype、文件路径等），由 `scripts/fusion_ops/build_catalog.py` 从各仓库 `_def.cpp` 解析生成。
+`teams/ascendc-ascendc-fusion-ops-team/references/operator_catalog.json` 包含 694 个算子的结构化元数据（输入输出定义、dtype、文件路径等），由 `scripts/fusion_ops/build_catalog.py` 从各仓库 `_def.cpp` 解析生成。
 
 ---
 

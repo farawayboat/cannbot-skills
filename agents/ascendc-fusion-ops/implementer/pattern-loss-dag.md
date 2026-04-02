@@ -1,7 +1,7 @@
 # Implementer Module: Loss Functions 模式模板（DAG 模式）
 
 > 条件加载模块。加载条件：`category` 为 loss 类 **且** `kernel_mode == "dag"`
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分。
 > **本文件仅适用于 `kernel_mode == "dag"` 模式**。regbase 模式的 loss 算子直接使用 950_regbase.md 中的 Kernel 实现模式模板。
 
 ## Loss Functions 模式模板

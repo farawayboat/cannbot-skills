@@ -23,7 +23,7 @@ from typing import Optional
 
 # Project paths
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-TEAM_DIR = REPO_ROOT / "teams" / "ascendc-fusion-ops-team"
+TEAM_DIR = REPO_ROOT / "teams" / "ascendc-ascendc-fusion-ops-team"
 sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.fusion_ops.config import cfg
@@ -353,7 +353,7 @@ def _build_csv_gen_prompt(op_name: str, spec_json: str, output_csv: Path, soc: s
     """Build the prompt for TTK CSV generation (shared by Claude and GLM backends)."""
     ttk_examples = f"{TTK_DIR}/examples/case_store" if TTK_DIR else "(TTK 未配置)"
     return f"""你是算子测试用例生成师。请先读取你的系统指令：
-Read("{REPO_ROOT}/agents/fusion-ops/tester.md")
+Read("{REPO_ROOT}/agents/ascendc-fusion-ops/tester.md")
 
 ## 知识资源（请自行读取）
 - {REPO_ROOT}/skills/ascendc-ttk/references/ttk_guide.md

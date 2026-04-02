@@ -271,8 +271,8 @@ def _build_optimizer_prompt(experiment, analysis_path: Path) -> str:
 
     # List relevant agent prompts — these are the actual files read by the session runner
     agent_prompts = [
-        f"- {PROJECT_ROOT / 'teams' / 'ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'spec-guidelines.md'} — Spec guidelines",
-        f"- {PROJECT_ROOT / 'teams' / 'ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'design-guidelines.md'} — Design guidelines",
+        f"- {PROJECT_ROOT / 'teams' / 'ascendc-ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'spec-guidelines.md'} — Spec guidelines",
+        f"- {PROJECT_ROOT / 'teams' / 'ascendc-ascendc-fusion-ops-team' / 'references' / 'guidelines' / 'design-guidelines.md'} — Design guidelines",
         f"- {PROJECT_ROOT / 'agents' / 'implementer' / 'main.md'} — Implementer main prompt",
         f"- {PROJECT_ROOT / 'agents' / 'implementer' / '950.md'} — Implementer ascend950 prompt",
         f"- {PROJECT_ROOT / 'docs' / 'dispatch_templates.md'} — 调度模板（Task prompt 模板）",
@@ -316,7 +316,7 @@ Write your outputs to:
 - auto_apply items must be idempotent (safe to execute multiple times)
 - needs_review items must use old_text/new_text format (NOT unified diff)
 - Write valid JSON to optimization_plan.json
-- **CRITICAL**: Do NOT target scripts/generate/pipeline.py — it is the old runner and is NOT used by the current session-based flow. All prompt improvements must target agents/*.md or teams/ascendc-fusion-ops-team/references/dispatch-templates.md
+- **CRITICAL**: Do NOT target scripts/generate/pipeline.py — it is the old runner and is NOT used by the current session-based flow. All prompt improvements must target agents/*.md or teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
 """
 
 

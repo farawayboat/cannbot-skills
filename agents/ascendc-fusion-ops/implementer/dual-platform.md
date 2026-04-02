@@ -1,7 +1,7 @@
 # Implementer Module: 双平台实现指南
 
 > 条件加载模块。加载条件：`target_soc` 同时含 "ascend910b" 和 "ascend950"
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分、implementer/910b.md 和 implementer/950.md。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分、implementer/910b.md 和 implementer/950.md。
 
 ## 双平台实现指南
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Refactor fusion-ops-team workflow: MasterAgent directly handles requirements/design/planning, sub-agents only for execution (code, debug, review). Add parallel dispatch for source reading and reviews.
+**Goal:** Refactor ascendc-fusion-ops-team workflow: MasterAgent directly handles requirements/design/planning, sub-agents only for execution (code, debug, review). Add parallel dispatch for source reading and reviews.
 
 **Architecture:** Move agent prompt files to guidelines/, rewrite workflow steps, update all references across ~30 files. Pure markdown/python editing, no new functionality.
 
@@ -17,12 +17,12 @@
 Extract rules from the three agent prompts into new guidelines files. These become MasterAgent's reference docs.
 
 **Files:**
-- Read: `agents/fusion-ops/requirements-analyst.md`
-- Read: `agents/fusion-ops/designer.md`
-- Read: `agents/fusion-ops/plan-writer.md`
-- Create: `teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`
-- Create: `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`
-- Create: `teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`
+- Read: `agents/ascendc-fusion-ops/requirements-analyst.md`
+- Read: `agents/ascendc-fusion-ops/designer.md`
+- Read: `agents/ascendc-fusion-ops/plan-writer.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`
 
 - [ ] **Step 1: Read requirements-analyst.md and create spec-guidelines.md**
 
@@ -35,7 +35,7 @@ Extract from requirements-analyst.md:
 - 算子目录匹配逻辑
 - 复杂度分级规则
 
-Write to `teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`. 开头说明：这是主 agent 生成 spec.json 时的参考指南。
+Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`. 开头说明：这是主 agent 生成 spec.json 时的参考指南。
 
 - [ ] **Step 2: Read designer.md and create design-guidelines.md**
 
@@ -49,7 +49,7 @@ Extract from designer.md:
 - 数值稳定性分析要求
 - 文件清单生成规则
 
-Write to `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`.
+Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`.
 
 - [ ] **Step 3: Read plan-writer.md and create planning-guidelines.md**
 
@@ -60,13 +60,13 @@ Extract from plan-writer.md:
 - 依赖关系标注规则
 - plan_progress.json 格式
 
-Write to `teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`.
+Write to `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 cd /mnt/workspace/code/opensource_skill
-git add teams/ascendc-fusion-ops-team/references/guidelines/
+git add teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
 git commit -m "feat: create guidelines files extracted from agent prompts"
 ```
 
@@ -75,17 +75,17 @@ git commit -m "feat: create guidelines files extracted from agent prompts"
 ### Task 2: Delete old agent prompt files
 
 **Files:**
-- Delete: `agents/fusion-ops/requirements-analyst.md`
-- Delete: `agents/fusion-ops/designer.md`
-- Delete: `agents/fusion-ops/plan-writer.md`
+- Delete: `agents/ascendc-fusion-ops/requirements-analyst.md`
+- Delete: `agents/ascendc-fusion-ops/designer.md`
+- Delete: `agents/ascendc-fusion-ops/plan-writer.md`
 
 - [ ] **Step 1: Delete files**
 
 ```bash
 cd /mnt/workspace/code/opensource_skill
-rm agents/fusion-ops/requirements-analyst.md
-rm agents/fusion-ops/designer.md
-rm agents/fusion-ops/plan-writer.md
+rm agents/ascendc-fusion-ops/requirements-analyst.md
+rm agents/ascendc-fusion-ops/designer.md
+rm agents/ascendc-fusion-ops/plan-writer.md
 ```
 
 - [ ] **Step 2: Commit**
@@ -102,7 +102,7 @@ git commit -m "chore: remove agent prompts replaced by guidelines (designer, req
 The biggest change. Rewrite Steps 1, 2.1, 2.5 for MasterAgent direct execution, add parallel dispatch for source reading and reviews.
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md`
 
 - [ ] **Step 1: Read current new_operator.md fully**
 
@@ -113,7 +113,7 @@ Replace Steps 1.1-1.4 (dispatch requirements_analyst twice) with:
 ```markdown
 ### Step 1：需求分析 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
 
 #### 快速通道
 （保留现有快速通道内容不变）
@@ -133,7 +133,7 @@ Replace dispatch designer with:
 ```markdown
 ### Step 2.1：算子设计 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 
 #### 2.1a 资料搜集
 
@@ -164,7 +164,7 @@ Replace dispatch plan_writer with:
 ```markdown
 ### Step 2.5：实施计划 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
 直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_plan --op {op_name}
 展示计划摘要给用户确认。
@@ -190,7 +190,7 @@ Replace dispatch plan_writer with:
 - [ ] **Step 6: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/references/workflows/new_operator.md
+git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md
 git commit -m "refactor: rewrite new_operator workflow - MasterAgent direct execution + parallel dispatch"
 ```
 
@@ -199,8 +199,8 @@ git commit -m "refactor: rewrite new_operator workflow - MasterAgent direct exec
 ### Task 4: Update CLAUDE.md and agent.md
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
-- Modify: `teams/ascendc-fusion-ops-team/agent.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md`
 
 - [ ] **Step 1: Update CLAUDE.md agent role table**
 
@@ -230,7 +230,7 @@ Read agent.md, apply the same role table and rule changes.
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-fusion-ops-team/agent.md
+git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md teams/ascendc-ascendc-fusion-ops-team/agent.md
 git commit -m "refactor: update CLAUDE.md/agent.md - MasterAgent direct execution roles"
 ```
 
@@ -239,7 +239,7 @@ git commit -m "refactor: update CLAUDE.md/agent.md - MasterAgent direct executio
 ### Task 5: Update dispatch-templates.md
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
 
 - [ ] **Step 1: Read dispatch-templates.md fully**
 
@@ -252,9 +252,9 @@ Delete these template sections:
 - Step 2.5 (plan_writer - Implementation Planning): ~lines 168-210
 
 Also remove any other sections that Read() the deleted agent files:
-- Lines referencing `Read("agents/fusion-ops/requirements-analyst.md")`
-- Lines referencing `Read("agents/fusion-ops/designer.md")`
-- Lines referencing `Read("agents/fusion-ops/plan-writer.md")`
+- Lines referencing `Read("agents/ascendc-fusion-ops/requirements-analyst.md")`
+- Lines referencing `Read("agents/ascendc-fusion-ops/designer.md")`
+- Lines referencing `Read("agents/ascendc-fusion-ops/plan-writer.md")`
 
 - [ ] **Step 3: Add 5 new dispatch templates for parallel resource reading**
 
@@ -278,7 +278,7 @@ At the cross_reviewer, spec_reviewer, and validator dispatch template sections, 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/references/dispatch-templates.md
+git add teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
 git commit -m "refactor: update dispatch-templates - remove old agent templates, add source reader template"
 ```
 
@@ -287,7 +287,7 @@ git commit -m "refactor: update dispatch-templates - remove old agent templates,
 ### Task 6: Update modify_operator.md workflow
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md`
 
 - [ ] **Step 1: Read modify_operator.md**
 
@@ -301,7 +301,7 @@ Same pattern as new_operator.md:
 - [ ] **Step 3: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md
+git add teams/ascendc-ascendc-fusion-ops-team/references/workflows/modify_operator.md
 git commit -m "refactor: update modify_operator workflow - MasterAgent direct execution"
 ```
 
@@ -312,10 +312,10 @@ git commit -m "refactor: update modify_operator workflow - MasterAgent direct ex
 Fix references to deleted agents in the agent prompts that are kept.
 
 **Files:**
-- Modify: `agents/fusion-ops/cross-reviewer.md` (line 67, 236)
-- Modify: `agents/fusion-ops/implementer/main.md` (lines 631, 675)
-- Modify: `agents/fusion-ops/precision-debugger.md` (lines 374, 376, 395)
-- Modify: `agents/fusion-ops/compile-debugger.md` (line 329)
+- Modify: `agents/ascendc-fusion-ops/cross-reviewer.md` (line 67, 236)
+- Modify: `agents/ascendc-fusion-ops/implementer/main.md` (lines 631, 675)
+- Modify: `agents/ascendc-fusion-ops/precision-debugger.md` (lines 374, 376, 395)
+- Modify: `agents/ascendc-fusion-ops/compile-debugger.md` (line 329)
 
 - [ ] **Step 1: Update cross-reviewer.md**
 
@@ -339,7 +339,7 @@ Fix references to deleted agents in the agent prompts that are kept.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add agents/fusion-ops/
+git add agents/ascendc-fusion-ops/
 git commit -m "refactor: update agent prompts - replace designer/req_analyst/plan_writer refs with MasterAgent"
 ```
 
@@ -367,8 +367,8 @@ Change SUGGESTED ACTION messages:
 
 - [ ] **Step 3: Update generate/pipeline.py**
 
-- Line 378: Remove `Read("agents/fusion-ops/requirements-analyst.md")` call
-- Line 418: Remove `Read("agents/fusion-ops/designer.md")` call
+- Line 378: Remove `Read("agents/ascendc-fusion-ops/requirements-analyst.md")` call
+- Line 418: Remove `Read("agents/ascendc-fusion-ops/designer.md")` call
 
 Replace with reads to the new guidelines files if needed, or remove entirely.
 
@@ -392,8 +392,8 @@ git commit -m "refactor: update Python scripts - replace deleted agent reference
 ### Task 9: Update documentation files
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/ARCHITECTURE.md`
-- Modify: `teams/ascendc-fusion-ops-team/README.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/README.md`
 
 - [ ] **Step 1: Update ARCHITECTURE.md**
 
@@ -410,7 +410,7 @@ git commit -m "refactor: update Python scripts - replace deleted agent reference
 - [ ] **Step 3: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/ARCHITECTURE.md teams/ascendc-fusion-ops-team/README.md
+git add teams/ascendc-ascendc-fusion-ops-team/ARCHITECTURE.md teams/ascendc-ascendc-fusion-ops-team/README.md
 git commit -m "docs: update ARCHITECTURE.md and README.md for workflow refactor"
 ```
 
@@ -479,13 +479,13 @@ echo "=== requirements_analyst ==="
 grep -rn "requirements_analyst\|requirements-analyst" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/" | grep -v "output/" | grep -v "guidelines/"
 
 echo "=== designer (as agent dispatch) ==="
-grep -rn "dispatch.*designer\|Read.*designer\.md\|agents/fusion-ops/designer" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/" | grep -v "output/"
+grep -rn "dispatch.*designer\|Read.*designer\.md\|agents/ascendc-fusion-ops/designer" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/" | grep -v "output/"
 
 echo "=== plan_writer ==="
 grep -rn "plan_writer\|plan-writer\.md" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/" | grep -v "output/" | grep -v "guidelines/"
 
 echo "=== deleted file references ==="
-grep -rn "agents/fusion-ops/requirements-analyst\|agents/fusion-ops/designer\|agents/fusion-ops/plan-writer" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/"
+grep -rn "agents/ascendc-fusion-ops/requirements-analyst\|agents/ascendc-fusion-ops/designer\|agents/ascendc-fusion-ops/plan-writer" --include="*.md" --include="*.py" . | grep -v ".git/" | grep -v "docs/superpowers/"
 ```
 
 Expected: no matches (some general uses of "designer" as a word are OK, but no dispatch/Read references).
@@ -493,22 +493,22 @@ Expected: no matches (some general uses of "designer" as a word are OK, but no d
 - [ ] **Step 2: Verify guidelines files exist**
 
 ```bash
-ls -la teams/ascendc-fusion-ops-team/references/guidelines/
+ls -la teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
 ```
 Expected: spec-guidelines.md, design-guidelines.md, planning-guidelines.md
 
 - [ ] **Step 3: Verify deleted files are gone**
 
 ```bash
-ls agents/fusion-ops/designer.md agents/fusion-ops/requirements-analyst.md agents/fusion-ops/plan-writer.md 2>&1
+ls agents/ascendc-fusion-ops/designer.md agents/ascendc-fusion-ops/requirements-analyst.md agents/ascendc-fusion-ops/plan-writer.md 2>&1
 ```
 Expected: "No such file or directory" for all three.
 
 - [ ] **Step 4: Verify remaining agent files**
 
 ```bash
-ls agents/fusion-ops/
-ls agents/fusion-ops/implementer/
+ls agents/ascendc-fusion-ops/
+ls agents/ascendc-fusion-ops/implementer/
 ```
 Expected: architect.md, compile-debugger.md, cross-reviewer.md, implementer/, precision-debugger.md, spec-reviewer.md, tester.md, validator.md + implementer subdirectory.
 

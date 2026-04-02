@@ -118,12 +118,12 @@ YAML
 echo ""
 echo "注册 Agent..."
 CLAUDE_AGENTS_DIR="$WORKSPACE_ROOT/.claude/agents"
-AGENT_SOURCE_DIR="$WORKSPACE_ROOT/agents/fusion-ops"
+AGENT_SOURCE_DIR="$WORKSPACE_ROOT/agents/ascendc-fusion-ops"
 
 if [ -d "$AGENT_SOURCE_DIR" ]; then
     mkdir -p "$CLAUDE_AGENTS_DIR"
     LINKED=0
-    for agent_file in "$AGENT_SOURCE_DIR"/fusion-ops-*.md; do
+    for agent_file in "$AGENT_SOURCE_DIR"/ascendc-fusion-ops-*.md; do
         [ -f "$agent_file" ] || continue
         target="$CLAUDE_AGENTS_DIR/$(basename "$agent_file")"
         ln -sf "$agent_file" "$target"
@@ -132,7 +132,7 @@ if [ -d "$AGENT_SOURCE_DIR" ]; then
     done
     echo "  $LINKED agents registered to .claude/agents/"
 else
-    echo "  agents/fusion-ops/ not found, skipping agent registration"
+    echo "  agents/ascendc-fusion-ops/ not found, skipping agent registration"
 fi
 
 echo ""

@@ -44,10 +44,10 @@
 - 调用时机（谁在什么时候调你，输入什么产物）
 
 ## S2. 行为准则
-Read("agents/fusion-ops/_shared/behavior-and-discipline.md") 并严格遵循。
+Read("agents/ascendc-fusion-ops/_shared/behavior-and-discipline.md") 并严格遵循。
 
 ## S3. 输入与资源协议 + 知识检索协议
-Read("agents/fusion-ops/_shared/resource-and-knowledge.md") 并按其中步骤执行。
+Read("agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md") 并按其中步骤执行。
 以下为本 Agent 特有的补充：
 - 额外资源需求: {列出本 agent 额外需要读取的特有文件}
 - 额外 Reactive 触发条件: {列出本 agent 独有的 Grep 触发场景}
@@ -150,14 +150,14 @@ Read("agents/fusion-ops/_shared/resource-and-knowledge.md") 并按其中步骤�
 
 ### 方案
 
-新建 `agents/fusion-ops/_shared/` 目录，包含 2 个公共组件文件。Agent prompt 通过 `Read()` 引用这些文件，子 Agent 启动时自行加载。
+新建 `agents/ascendc-fusion-ops/_shared/` 目录，包含 2 个公共组件文件。Agent prompt 通过 `Read()` 引用这些文件，子 Agent 启动时自行加载。
 
 > **设计决策**：最初考虑拆为 4 个文件（behavior / resource-protocol / knowledge-protocol / discipline），但子 Agent 启动时需要依次 Read() 每个公共文件，过多的顺序 Read() 调用会增加延迟。合并为 2 个文件，将 Read() 次数从 4 次降为 2 次，同时保持内容的逻辑分组。
 
 ### 目录结构
 
 ```
-agents/fusion-ops/_shared/
+agents/ascendc-fusion-ops/_shared/
 ├── behavior-and-discipline.md   # 行为准则 + 通用纪律规则（模块 3 详述）
 └── resource-and-knowledge.md    # 输入资源协议 + 知识检索协议
 ```
@@ -208,7 +208,7 @@ Agent prompt 中通过以下方式引用公共组件：
 
 ```markdown
 ## S3. 输入与资源协议
-Read("agents/fusion-ops/_shared/resource-and-knowledge.md") 并按其中步骤执行。
+Read("agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md") 并按其中步骤执行。
 以下为本 Agent 特有的资源需求：
 - 额外需要读取: ${PLATFORM_DIR}/regbase/api_whitelist.md
 - 额外需要读取: 参考算子的测试文件
@@ -388,7 +388,7 @@ MasterAgent 在 Task prompt 中会传入 `model_tier` 参数（值为 `opus` 或
 #### 目录结构
 
 ```
-teams/ascendc-fusion-ops-team/references/dispatch-templates/
+teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/
 ├── README.md                  # 索引：哪个阶段用哪个文件
 ├── data-collection.md         # Step 2.1: 知识收集（5 个并行 gather 模板）
 ├── phase1-implement.md        # Step 3a: Phase 1 实现 + 编译 + gate
@@ -453,8 +453,8 @@ MasterAgent 按当前工作流 Step 读取对应模板文件。禁止一次性�
 
 | 文件路径 | 内容 |
 |---------|------|
-| `agents/fusion-ops/_shared/behavior-and-discipline.md` | 行为准则 + 通用纪律规则（~180 行）|
-| `agents/fusion-ops/_shared/resource-and-knowledge.md` | 输入资源协议 + 知识检索协议（~130 行）|
+| `agents/ascendc-fusion-ops/_shared/behavior-and-discipline.md` | 行为准则 + 通用纪律规则（~180 行）|
+| `agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md` | 输入资源协议 + 知识检索协议（~130 行）|
 | `references/dispatch-templates/README.md` | 索引文件（~30 行）|
 | `references/dispatch-templates/data-collection.md` | 数据收集模板 |
 | `references/dispatch-templates/phase1-implement.md` | Phase 1 模板 |
@@ -469,16 +469,16 @@ MasterAgent 按当前工作流 Step 读取对应模板文件。禁止一次性�
 
 | 文件路径 | 变化 |
 |---------|------|
-| `agents/fusion-ops/architect.md` | 按标准模板重构，补全 S2/S4/S7 |
-| `agents/fusion-ops/compile-debugger.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/cross-reviewer.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/spec-reviewer.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/precision-debugger.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/tester.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/validator.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `agents/fusion-ops/implementer/main.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
-| `teams/ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 section，更新 dispatch 路径引用 |
-| `teams/ascendc-fusion-ops-team/agent.md` | 由脚本自动生成 |
+| `agents/ascendc-fusion-ops/architect.md` | 按标准模板重构，补全 S2/S4/S7 |
+| `agents/ascendc-fusion-ops/compile-debugger.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/cross-reviewer.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/spec-reviewer.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/precision-debugger.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/tester.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/validator.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `agents/ascendc-fusion-ops/implementer/main.md` | 按标准模板重构，S2/S3/S4 引用公共组件 |
+| `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 section，更新 dispatch 路径引用 |
+| `teams/ascendc-ascendc-fusion-ops-team/agent.md` | 由脚本自动生成 |
 
 ### 删除文件
 
@@ -488,11 +488,11 @@ MasterAgent 按当前工作流 Step 读取对应模板文件。禁止一次性�
 
 ### 不改的文件
 
-- `agents/fusion-ops/implementer/910b.md` — 领域内容不变
-- `agents/fusion-ops/implementer/950-regbase.md` — 领域内容不变
-- `agents/fusion-ops/implementer/950-dag.md` — 领域内容不变
-- `agents/fusion-ops/implementer/dual-platform.md` — 领域内容不变
-- `agents/fusion-ops/implementer/pattern-*.md` — 领域内容不变
+- `agents/ascendc-fusion-ops/implementer/910b.md` — 领域内容不变
+- `agents/ascendc-fusion-ops/implementer/950-regbase.md` — 领域内容不变
+- `agents/ascendc-fusion-ops/implementer/950-dag.md` — 领域内容不变
+- `agents/ascendc-fusion-ops/implementer/dual-platform.md` — 领域内容不变
+- `agents/ascendc-fusion-ops/implementer/pattern-*.md` — 领域内容不变
 - `references/workflows/*.md` — 工作流程不变
 - `references/guidelines/*.md` — 指南不变
 - `docs/knowledge/**` — 知识文件不变

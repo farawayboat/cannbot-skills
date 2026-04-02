@@ -1,7 +1,7 @@
 # Implementer Module: ascend950 regbase（纯 regbase，无 DAG）
 
 > 条件加载模块。加载条件：`kernel_mode == "regbase"`
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分。
 
 ## ascend950 实现模板（regbase）
 

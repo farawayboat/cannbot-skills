@@ -23,8 +23,8 @@ CANN Agent 开发平台项目，提供模块化的 Skills、Agents 和 Agent Tea
 支持 ascend950(regbase/dag) + ascend910b(membase) 全平台算子开发
 
 ```bash
-cd teams/ascendc-fusion-ops-team/
-# 参考 teams/ascendc-fusion-ops-team/quickstart.md
+cd teams/ascendc-ascendc-fusion-ops-team/
+# 参考 teams/ascendc-ascendc-fusion-ops-team/quickstart.md
 ```
 
 ### 方式二：Kernel 直调开发
@@ -94,7 +94,7 @@ python scripts/init_dev.py
 
 | Team | 功能 |
 |------|------|
-| **ascendc-fusion-ops-team** | 全平台融合算子开发（MasterAgent 编排 11 个专业 Agent） |
+| **ascendc-ascendc-fusion-ops-team** | 全平台融合算子开发（MasterAgent 编排 11 个专业 Agent） |
 | **ascendc-kernel-dev-team** | Kernel 直调开发 |
 | **ascendc-ops-dev-team** | 端到端自定义算子工程开发 |
 | **ascendc-review-team** | 代码检视 |

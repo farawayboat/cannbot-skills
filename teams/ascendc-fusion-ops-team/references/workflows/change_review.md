@@ -8,7 +8,7 @@
 
 **流程**：
 1. 变更完成后，获取 staged files 的 git diff
-2. 调度 fusion-ops-architect，传入实际 diff
+2. 调度 ascendc-fusion-ops-architect，传入实际 diff
 3. Architect 从 5 个维度审查：过拟合、全局一致性、隐性回归、技术正确性、简洁性
 4. 按结果执行：APPROVE → 提交；ISSUES_FOUND → 修复后重新审查
 

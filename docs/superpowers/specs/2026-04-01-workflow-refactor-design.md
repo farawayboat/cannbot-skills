@@ -2,7 +2,7 @@
 
 ## 目标
 
-重构 fusion-ops-team 的新建算子工作流，将决策层工作从子 agent 收回主 agent，并对资料搜集进行并行化。
+重构 ascendc-fusion-ops-team 的新建算子工作流，将决策层工作从子 agent 收回主 agent，并对资料搜集进行并行化。
 
 ## 核心原则
 
@@ -83,15 +83,15 @@
 
 ### 方案
 
-**移动为执行指南**：从 `agents/fusion-ops/` 移到 `teams/ascendc-fusion-ops-team/references/guidelines/`，不再作为 agent prompt dispatch，而是主 agent 执行对应步骤时 Read 的参考指南。
+**移动为执行指南**：从 `agents/ascendc-fusion-ops/` 移到 `teams/ascendc-ascendc-fusion-ops-team/references/guidelines/`，不再作为 agent prompt dispatch，而是主 agent 执行对应步骤时 Read 的参考指南。
 
 ```
-agents/fusion-ops/
+agents/ascendc-fusion-ops/
   ├── designer.md              → 删除
   ├── requirements-analyst.md  → 删除
   └── plan-writer.md           → 删除
 
-teams/ascendc-fusion-ops-team/references/guidelines/
+teams/ascendc-ascendc-fusion-ops-team/references/guidelines/
   ├── spec-guidelines.md       ← 从 requirements-analyst.md 提取 spec 字段定义和验证规则
   ├── design-guidelines.md     ← 从 designer.md 提取设计方法论和规则
   └── planning-guidelines.md   ← 从 plan-writer.md 提取计划拆分规则
@@ -117,10 +117,10 @@ Step 2.5: 主 agent Read("teams/.../references/guidelines/planning-guidelines.md
 | `agent.md` | 同步 CLAUDE.md 变更 |
 | `ARCHITECTURE.md` | 更新 agent 表、mermaid 流程图、产物表 |
 | `README.md` | 更新 agent 表和流程描述 |
-| `agents/fusion-ops/cross-reviewer.md` | 删除对 plan_writer 的引用 |
-| `agents/fusion-ops/implementer/main.md` | "回退 designer"改为"回退主 agent 重新设计" |
-| `agents/fusion-ops/precision-debugger.md` | 升级目标从 "designer/requirements_analyst" 改为"主 agent" |
-| `agents/fusion-ops/compile-debugger.md` | "重新运行 designer"改为"主 agent 重新设计" |
+| `agents/ascendc-fusion-ops/cross-reviewer.md` | 删除对 plan_writer 的引用 |
+| `agents/ascendc-fusion-ops/implementer/main.md` | "回退 designer"改为"回退主 agent 重新设计" |
+| `agents/ascendc-fusion-ops/precision-debugger.md` | 升级目标从 "designer/requirements_analyst" 改为"主 agent" |
+| `agents/ascendc-fusion-ops/compile-debugger.md` | "重新运行 designer"改为"主 agent 重新设计" |
 | `scripts/fusion_ops/knowledge_match.py` | 删除 designer/requirements_analyst 的 agent 映射 |
 | `scripts/fusion_ops/gate/check.py` | SUGGESTED ACTION 消息从"re-dispatch X"改为"主 agent 重新执行 Step X" |
 | `scripts/fusion_ops/generate/pipeline.py` | 删除对 agent prompt 文件的 Read() 调用 |
@@ -140,22 +140,22 @@ Step 2.5: 主 agent Read("teams/.../references/guidelines/planning-guidelines.md
 
 | 文件 | 理由 |
 |------|------|
-| `agents/fusion-ops/designer.md` | 不再 dispatch，规则移至 guidelines |
-| `agents/fusion-ops/requirements-analyst.md` | 不再 dispatch，规则移至 guidelines |
-| `agents/fusion-ops/plan-writer.md` | 不再 dispatch，规则移至 guidelines |
+| `agents/ascendc-fusion-ops/designer.md` | 不再 dispatch，规则移至 guidelines |
+| `agents/ascendc-fusion-ops/requirements-analyst.md` | 不再 dispatch，规则移至 guidelines |
+| `agents/ascendc-fusion-ops/plan-writer.md` | 不再 dispatch，规则移至 guidelines |
 
 ### 不改的文件
 
 | 文件 | 理由 |
 |------|------|
-| `agents/fusion-ops/implementer/*` | 仍作为子 agent dispatch |
-| `agents/fusion-ops/compile-debugger.md` | 仍作为子 agent dispatch（内容需改，已列在修改列表） |
-| `agents/fusion-ops/precision-debugger.md` | 同上 |
-| `agents/fusion-ops/cross-reviewer.md` | 同上 |
-| `agents/fusion-ops/spec-reviewer.md` | 不变 |
-| `agents/fusion-ops/validator.md` | 不变 |
-| `agents/fusion-ops/tester.md` | 不变 |
-| `agents/fusion-ops/architect.md` | 不变 |
+| `agents/ascendc-fusion-ops/implementer/*` | 仍作为子 agent dispatch |
+| `agents/ascendc-fusion-ops/compile-debugger.md` | 仍作为子 agent dispatch（内容需改，已列在修改列表） |
+| `agents/ascendc-fusion-ops/precision-debugger.md` | 同上 |
+| `agents/ascendc-fusion-ops/cross-reviewer.md` | 同上 |
+| `agents/ascendc-fusion-ops/spec-reviewer.md` | 不变 |
+| `agents/ascendc-fusion-ops/validator.md` | 不变 |
+| `agents/ascendc-fusion-ops/tester.md` | 不变 |
+| `agents/ascendc-fusion-ops/architect.md` | 不变 |
 | `scripts/fusion_ops/gate/contracts.py` | 不变（校验字段名已更新） |
 | `scripts/fusion_ops/gate/cross_stage.py` | 不变 |
 

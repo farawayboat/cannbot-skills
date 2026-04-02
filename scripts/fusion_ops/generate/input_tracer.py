@@ -21,7 +21,7 @@ RELEVANT_PREFIXES = (
     "docs/knowledge/",
     "docs/knowledge/950/",
     "docs/knowledge/910b/",
-    "agents/fusion-ops/",
+    "agents/ascendc-fusion-ops/",
     str(cfg.workspace_root) + "/ops-",
 )
 

@@ -200,7 +200,7 @@ def _prompt_path(filename: str) -> str:
 
 
 def _guidelines_path(filename: str) -> str:
-    return str(AGENT_DIR / "teams" / "ascendc-fusion-ops-team" / "references" / "guidelines" / filename)
+    return str(AGENT_DIR / "teams" / "ascendc-ascendc-fusion-ops-team" / "references" / "guidelines" / filename)
 
 
 def _output_path(op_name: str, filename: str) -> str:

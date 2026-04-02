@@ -68,7 +68,7 @@ skills/
 │   └── *.md           # Agent 配置文件
 ├── teams/             # Agent Teams 配置（Teams 协同）
 │   ├── ascendc-ops-dev-team/        # 自定义算子开发团队
-│   └── ascendc-fusion-ops-team/     # 融合算子开发团队
+│   └── ascendc-ascendc-fusion-ops-team/     # 融合算子开发团队
 ├── scripts/           # 开发工具脚本
 │   └── init_dev.py             # 初始化开发环境
 └── docs/              # 项目规范文档

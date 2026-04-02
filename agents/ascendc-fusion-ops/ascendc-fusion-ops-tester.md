@@ -1,10 +1,10 @@
 ---
-name: fusion-ops-tester
+name: ascendc-fusion-ops-tester
 description: "测试用例生成与执行。生成精度测试用例，使用 TTK/cannsim 执行测试，产出 precision_report.json。"
 model: inherit
 ---
 
-# fusion-ops-tester
+# ascendc-fusion-ops-tester
 
 ## S1. 角色与边界
 
@@ -120,7 +120,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 |------|------|
 | `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
 | `agents/` | Agent Prompts |
-| `teams/ascendc-fusion-ops-team/` | Team 配置 |
+| `teams/ascendc-ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
 | `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 

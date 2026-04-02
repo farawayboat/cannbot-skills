@@ -31,15 +31,15 @@
 ### 目录结构
 
 ```
-agents/fusion-ops/
-├── fusion-ops-implementer.md       # 8 个自包含 Agent prompt
-├── fusion-ops-validator.md         # ↑ 手写，共享 section 通过 lint 保一致
-├── fusion-ops-tester.md
-├── fusion-ops-compile-debugger.md
-├── fusion-ops-precision-debugger.md
-├── fusion-ops-cross-reviewer.md
-├── fusion-ops-spec-reviewer.md
-├── fusion-ops-architect.md
+agents/ascendc-fusion-ops/
+├── ascendc-fusion-ops-implementer.md       # 8 个自包含 Agent prompt
+├── ascendc-fusion-ops-validator.md         # ↑ 手写，共享 section 通过 lint 保一致
+├── ascendc-fusion-ops-tester.md
+├── ascendc-fusion-ops-compile-debugger.md
+├── ascendc-fusion-ops-precision-debugger.md
+├── ascendc-fusion-ops-cross-reviewer.md
+├── ascendc-fusion-ops-spec-reviewer.md
+├── ascendc-fusion-ops-architect.md
 │
 ├── implementer/                    # 条件模块（不变，Agent 按需 Read）
 │   ├── 910b.md
@@ -49,13 +49,13 @@ agents/fusion-ops/
 │   └── pattern-*.md
 ```
 
-> 原有 `architect.md`、`compile-debugger.md` 等旧格式文件删除，被 `fusion-ops-*.md` 替代。
+> 原有 `architect.md`、`compile-debugger.md` 等旧格式文件删除，被 `ascendc-fusion-ops-*.md` 替代。
 
 ### Agent 文件格式
 
 ```markdown
 ---
-name: fusion-ops-implementer
+name: ascendc-fusion-ops-implementer
 description: "Ascend C 算子代码实现。MasterAgent 需要生成算子代码时调度此 Agent。"
 model: inherit
 ---
@@ -114,10 +114,10 @@ CLAUDE.md 中说明 Claude Code 的调度方式（init.sh 注册后可用 subage
 # --- Agent 注册（Claude Code 专用）---
 PROJ_ROOT="$(cd "$TEAM_DIR/../.." && pwd)"
 CLAUDE_AGENTS_DIR="$PROJ_ROOT/.claude/agents"
-AGENT_SOURCE_DIR="$PROJ_ROOT/agents/fusion-ops"
+AGENT_SOURCE_DIR="$PROJ_ROOT/agents/ascendc-fusion-ops"
 
 mkdir -p "$CLAUDE_AGENTS_DIR"
-for f in "$AGENT_SOURCE_DIR"/fusion-ops-*.md; do
+for f in "$AGENT_SOURCE_DIR"/ascendc-fusion-ops-*.md; do
     [ -f "$f" ] || continue
     ln -sf "$f" "$CLAUDE_AGENTS_DIR/$(basename "$f")"
 done
@@ -154,7 +154,7 @@ def extract_section(content: str, section_name: str) -> str:
 
 def test_shared_sections_consistent():
     """所有 Agent 的 S2、S3 内容必须完全一致。"""
-    agent_files = glob("agents/fusion-ops/fusion-ops-*.md")
+    agent_files = glob("agents/ascendc-fusion-ops/ascendc-fusion-ops-*.md")
     for section in SHARED_SECTIONS:
         contents = {f: extract_section(read(f), section) for f in agent_files}
         baseline = list(contents.values())[0]
@@ -281,7 +281,7 @@ workflow 中只描述调度意图，不写平台语法：
 ```markdown
 ### Step 3a: Phase 1 实现
 
-**调度**：fusion-ops-implementer
+**调度**：ascendc-fusion-ops-implementer
 **传入**：
 - spec: output/{op_name}/spec.json
 - design: output/{op_name}/design.md
@@ -342,7 +342,7 @@ CLAUDE.md 新增：
 
 | 路径 | 说明 |
 |------|------|
-| `agents/fusion-ops/fusion-ops-*.md` × 8 | 自包含 Agent prompt |
+| `agents/ascendc-fusion-ops/ascendc-fusion-ops-*.md` × 8 | 自包含 Agent prompt |
 | `tests/fusion_ops/test_agent_consistency.py` | 共享 section 一致性 lint |
 | `scripts/fusion_ops/gen_agent_md.py` | CLAUDE.md → agent.md 生成 |
 
@@ -350,8 +350,8 @@ CLAUDE.md 新增：
 
 | 路径 | 变化 |
 |------|------|
-| `teams/ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 + 标记注释 |
-| `teams/ascendc-fusion-ops-team/agent.md` | 脚本生成 |
+| `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` | 新增调度行为准则 + 标记注释 |
+| `teams/ascendc-ascendc-fusion-ops-team/agent.md` | 脚本生成 |
 | `references/workflows/new_operator.md` | 内嵌调度指令 |
 | `references/workflows/modify_operator.md` | 同上 |
 | `references/setup/init.sh` | 新增 Agent 符号链接注册 |
@@ -361,7 +361,7 @@ CLAUDE.md 新增：
 | 路径 | 原因 |
 |------|------|
 | `references/dispatch-templates.md` | 融入 workflow |
-| `agents/fusion-ops/architect.md` 等 8 个旧文件 | 被 `fusion-ops-*.md` 替代 |
+| `agents/ascendc-fusion-ops/architect.md` 等 8 个旧文件 | 被 `ascendc-fusion-ops-*.md` 替代 |
 
 ---
 

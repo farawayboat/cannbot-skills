@@ -1,10 +1,10 @@
 ---
-name: fusion-ops-spec-reviewer
+name: ascendc-fusion-ops-spec-reviewer
 description: "Spec 合规审查。审查 spec.json 的完整性、字段一致性和规范合规性。"
 disallowedTools: Edit, Write, NotebookEdit, Bash
 ---
 
-# fusion-ops-spec-reviewer
+# ascendc-fusion-ops-spec-reviewer
 
 ## S1. 角色与边界
 
@@ -122,7 +122,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 |------|------|
 | `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
 | `agents/` | Agent Prompts |
-| `teams/ascendc-fusion-ops-team/` | Team 配置 |
+| `teams/ascendc-ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
 | `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 

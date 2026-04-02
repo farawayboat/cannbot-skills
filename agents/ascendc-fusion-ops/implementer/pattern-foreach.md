@@ -1,7 +1,7 @@
 # Implementer Module: Foreach 模式模板
 
 > 条件加载模块。加载条件：`category` 为 foreach
-> 前提：已读取 agents/fusion-ops/implementer/main.md 核心部分。
+> 前提：已读取 agents/ascendc-fusion-ops/implementer/main.md 核心部分。
 
 ## Foreach 模式模板
 

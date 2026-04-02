@@ -2,7 +2,7 @@
 
 ## 概述
 
-在 ascendc-fusion-ops-team 的模式 1（新建算子）中新增 **Kernel 直调模式**子选项。该模式生成单 `.asc` 文件的自包含算子项目，支持 `<<<>>>` 语法直接编译运行，无需 aclnn 接口包装和算子包打包。
+在 ascendc-ascendc-fusion-ops-team 的模式 1（新建算子）中新增 **Kernel 直调模式**子选项。该模式生成单 `.asc` 文件的自包含算子项目，支持 `<<<>>>` 语法直接编译运行，无需 aclnn 接口包装和算子包打包。
 
 ### 目标
 
@@ -94,7 +94,7 @@
 ### 3.1 模板文件结构
 
 ```
-teams/ascendc-fusion-ops-team/references/templates/direct_invoke/
+teams/ascendc-ascendc-fusion-ops-team/references/templates/direct_invoke/
 ├── CMakeLists.txt.tpl              # 按平台参数化
 ├── data_utils.h                    # 直接复用，无需模板化
 ├── build.sh.tpl                    # cmake configure + build + run 封装
@@ -684,7 +684,7 @@ precision_debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
 
 ### 7.3 不需要修改的文件
 
-- Agent prompt 文件（`agents/fusion-ops/*`）：通过 dispatch template 的 `invoke_mode` 参数传递差异，Agent 自行适配
+- Agent prompt 文件（`agents/ascendc-fusion-ops/*`）：通过 dispatch template 的 `invoke_mode` 参数传递差异，Agent 自行适配
 - 知识文件（`docs/knowledge/`）：直调模式完全复用
 - gate 脚本（`scripts/fusion_ops/gate/`）：spec/design gate 不变；编译 gate 需要在 workflow 中用不同命令替代，不改脚本本身
 - spec-guidelines.md / design-guidelines.md：直调模式复用同样的 spec 和 design 规范

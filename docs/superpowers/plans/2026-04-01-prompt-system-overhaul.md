@@ -9,17 +9,17 @@
 **Spec:** `docs/superpowers/specs/2026-04-01-prompt-system-overhaul-design.md`
 
 **Key paths:**
-- Agent prompts: `agents/fusion-ops/`
-- Shared components: `agents/fusion-ops/_shared/` (new)
-- Dispatch templates: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` → `dispatch-templates/` (new dir)
-- MasterAgent: `teams/ascendc-fusion-ops-team/CLAUDE.md`
+- Agent prompts: `agents/ascendc-fusion-ops/`
+- Shared components: `agents/ascendc-fusion-ops/_shared/` (new)
+- Dispatch templates: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` → `dispatch-templates/` (new dir)
+- MasterAgent: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
 
 ---
 
 ### Task 1: Create shared component — `behavior-and-discipline.md`
 
 **Files:**
-- Create: `agents/fusion-ops/_shared/behavior-and-discipline.md`
+- Create: `agents/ascendc-fusion-ops/_shared/behavior-and-discipline.md`
 
 - [ ] **Step 1: Create `_shared/` directory and write `behavior-and-discipline.md`**
 
@@ -40,7 +40,7 @@ Read the created file and confirm:
 - [ ] **Step 3: Commit**
 
 ```bash
-git add agents/fusion-ops/_shared/behavior-and-discipline.md
+git add agents/ascendc-fusion-ops/_shared/behavior-and-discipline.md
 git commit -m "feat(prompts): add shared behavior and discipline component"
 ```
 
@@ -49,8 +49,8 @@ git commit -m "feat(prompts): add shared behavior and discipline component"
 ### Task 2: Create shared component — `resource-and-knowledge.md`
 
 **Files:**
-- Create: `agents/fusion-ops/_shared/resource-and-knowledge.md`
-- Reference: existing agent prompts for dedup (read `agents/fusion-ops/implementer/main.md` lines 17-82, `agents/fusion-ops/validator.md` lines 13-84, `agents/fusion-ops/cross-reviewer.md` lines 15-62)
+- Create: `agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md`
+- Reference: existing agent prompts for dedup (read `agents/ascendc-fusion-ops/implementer/main.md` lines 17-82, `agents/ascendc-fusion-ops/validator.md` lines 13-84, `agents/ascendc-fusion-ops/cross-reviewer.md` lines 15-62)
 
 - [ ] **Step 1: Read existing resource/knowledge sections from 3 agents**
 
@@ -71,7 +71,7 @@ Confirm the file covers all common elements that currently appear in ≥3 agent 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add agents/fusion-ops/_shared/resource-and-knowledge.md
+git add agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md
 git commit -m "feat(prompts): add shared resource and knowledge protocol component"
 ```
 
@@ -82,18 +82,18 @@ git commit -m "feat(prompts): add shared resource and knowledge protocol compone
 This is the first agent restructure, so it sets the pattern for all subsequent tasks.
 
 **Files:**
-- Modify: `agents/fusion-ops/architect.md`
+- Modify: `agents/ascendc-fusion-ops/architect.md`
 
 - [ ] **Step 1: Read current `architect.md`**
 
-Read `agents/fusion-ops/architect.md` in full. Note what exists and what's missing relative to the S1-S7 template.
+Read `agents/ascendc-fusion-ops/architect.md` in full. Note what exists and what's missing relative to the S1-S7 template.
 
 - [ ] **Step 2: Rewrite to standard template**
 
 Restructure to 7 sections:
 - **S1**: Extract role from current content. Add ❌ boundaries (不修改代码, 不修改 spec/design, 不执行编译/测试). Add 调用时机.
-- **S2**: Add `Read("agents/fusion-ops/_shared/behavior-and-discipline.md")` reference.
-- **S3**: Add `Read("agents/fusion-ops/_shared/resource-and-knowledge.md")` reference. Note: architect has minimal resource needs (no PLATFORM_DIR knowledge files needed for system change review).
+- **S2**: Add `Read("agents/ascendc-fusion-ops/_shared/behavior-and-discipline.md")` reference.
+- **S3**: Add `Read("agents/ascendc-fusion-ops/_shared/resource-and-knowledge.md")` reference. Note: architect has minimal resource needs (no PLATFORM_DIR knowledge files needed for system change review).
 - **S4**: Restructure current review dimensions and output format into workflow steps.
 - **S5**: Formalize output format (currently informal). Define JSON structure for `reviews/review_N.json`.
 - **S6**: Create full discipline section — HARD-GATE (must Read all changed files before reviewing), Red Flags (scope creep beyond change review), Rationalizations table (at least 3 entries).
@@ -106,7 +106,7 @@ Read the rewritten file. Confirm all 6 required sections exist with correct numb
 - [ ] **Step 4: Commit**
 
 ```bash
-git add agents/fusion-ops/architect.md
+git add agents/ascendc-fusion-ops/architect.md
 git commit -m "refactor(prompts): restructure architect.md to standard template"
 ```
 
@@ -115,11 +115,11 @@ git commit -m "refactor(prompts): restructure architect.md to standard template"
 ### Task 4: Restructure `compile-debugger.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/compile-debugger.md`
+- Modify: `agents/ascendc-fusion-ops/compile-debugger.md`
 
 - [ ] **Step 1: Read current file**
 
-Read `agents/fusion-ops/compile-debugger.md` in full.
+Read `agents/ascendc-fusion-ops/compile-debugger.md` in full.
 
 - [ ] **Step 2: Rewrite to standard template**
 
@@ -137,7 +137,7 @@ Diff the S4 workflow content against the original diagnostic protocol. Confirm n
 - [ ] **Step 4: Commit**
 
 ```bash
-git add agents/fusion-ops/compile-debugger.md
+git add agents/ascendc-fusion-ops/compile-debugger.md
 git commit -m "refactor(prompts): restructure compile-debugger.md to standard template"
 ```
 
@@ -146,11 +146,11 @@ git commit -m "refactor(prompts): restructure compile-debugger.md to standard te
 ### Task 5: Restructure `cross-reviewer.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/cross-reviewer.md`
+- Modify: `agents/ascendc-fusion-ops/cross-reviewer.md`
 
 - [ ] **Step 1: Read current file and rewrite to standard template**
 
-Read `agents/fusion-ops/cross-reviewer.md`. Restructure:
+Read `agents/ascendc-fusion-ops/cross-reviewer.md`. Restructure:
 - **S1**: Role + boundaries from sections 1.
 - **S2**: Shared behavior reference.
 - **S3**: Replace section 2 (自助资源协议) with shared reference. Keep agent-specific: knowledge_match.py `--agent cross_reviewer` parameter.
@@ -161,7 +161,7 @@ Read `agents/fusion-ops/cross-reviewer.md`. Restructure:
 - [ ] **Step 2: Commit**
 
 ```bash
-git add agents/fusion-ops/cross-reviewer.md
+git add agents/ascendc-fusion-ops/cross-reviewer.md
 git commit -m "refactor(prompts): restructure cross-reviewer.md to standard template"
 ```
 
@@ -170,11 +170,11 @@ git commit -m "refactor(prompts): restructure cross-reviewer.md to standard temp
 ### Task 6: Restructure `spec-reviewer.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/spec-reviewer.md`
+- Modify: `agents/ascendc-fusion-ops/spec-reviewer.md`
 
 - [ ] **Step 1: Read current file and rewrite to standard template**
 
-Read `agents/fusion-ops/spec-reviewer.md`. Restructure:
+Read `agents/ascendc-fusion-ops/spec-reviewer.md`. Restructure:
 - **S1**: Role + boundaries.
 - **S2**: Shared behavior reference.
 - **S3**: Replace resource/knowledge protocol with shared reference. Keep agent-specific file list (op_structure_guide, pitfalls_dtype, api_whitelist).
@@ -186,7 +186,7 @@ Read `agents/fusion-ops/spec-reviewer.md`. Restructure:
 - [ ] **Step 2: Commit**
 
 ```bash
-git add agents/fusion-ops/spec-reviewer.md
+git add agents/ascendc-fusion-ops/spec-reviewer.md
 git commit -m "refactor(prompts): restructure spec-reviewer.md to standard template"
 ```
 
@@ -195,11 +195,11 @@ git commit -m "refactor(prompts): restructure spec-reviewer.md to standard templ
 ### Task 7: Restructure `precision-debugger.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/precision-debugger.md`
+- Modify: `agents/ascendc-fusion-ops/precision-debugger.md`
 
 - [ ] **Step 1: Read current file and rewrite to standard template**
 
-Read `agents/fusion-ops/precision-debugger.md`. Restructure:
+Read `agents/ascendc-fusion-ops/precision-debugger.md`. Restructure:
 - **S1**: Role + boundaries.
 - **S2**: Shared behavior reference.
 - **S3**: Replace resource/knowledge protocol with shared reference. Keep agent-specific extras (precision_report.json, hardware_spec.md).
@@ -210,7 +210,7 @@ Read `agents/fusion-ops/precision-debugger.md`. Restructure:
 - [ ] **Step 2: Commit**
 
 ```bash
-git add agents/fusion-ops/precision-debugger.md
+git add agents/ascendc-fusion-ops/precision-debugger.md
 git commit -m "refactor(prompts): restructure precision-debugger.md to standard template"
 ```
 
@@ -219,11 +219,11 @@ git commit -m "refactor(prompts): restructure precision-debugger.md to standard 
 ### Task 8: Restructure `validator.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/validator.md`
+- Modify: `agents/ascendc-fusion-ops/validator.md`
 
 - [ ] **Step 1: Read current file and rewrite to standard template**
 
-Read `agents/fusion-ops/validator.md`. Restructure:
+Read `agents/ascendc-fusion-ops/validator.md`. Restructure:
 - **S1**: Role + boundaries (不直接修改算子代码, 不修改 spec/design).
 - **S2**: Shared behavior reference.
 - **S3**: Replace resource/knowledge protocol with shared reference. Keep agent-specific (pitfalls files list, api_whitelist path, 参考算子测试目录).
@@ -234,7 +234,7 @@ Read `agents/fusion-ops/validator.md`. Restructure:
 - [ ] **Step 2: Commit**
 
 ```bash
-git add agents/fusion-ops/validator.md
+git add agents/ascendc-fusion-ops/validator.md
 git commit -m "refactor(prompts): restructure validator.md to standard template"
 ```
 
@@ -243,11 +243,11 @@ git commit -m "refactor(prompts): restructure validator.md to standard template"
 ### Task 9: Restructure `tester.md` (largest file — 1168 lines)
 
 **Files:**
-- Modify: `agents/fusion-ops/tester.md`
+- Modify: `agents/ascendc-fusion-ops/tester.md`
 
 - [ ] **Step 1: Read current file in full**
 
-Read `agents/fusion-ops/tester.md` (1168 lines). This is the largest prompt — identify clearly which parts are: duplicated resource/knowledge protocol (to remove), core workflow (to keep in S4), and output format (to keep in S5).
+Read `agents/ascendc-fusion-ops/tester.md` (1168 lines). This is the largest prompt — identify clearly which parts are: duplicated resource/knowledge protocol (to remove), core workflow (to keep in S4), and output format (to keep in S5).
 
 - [ ] **Step 2: Rewrite to standard template**
 
@@ -265,7 +265,7 @@ The rewritten file should be significantly shorter than 1168 lines due to removi
 - [ ] **Step 4: Commit**
 
 ```bash
-git add agents/fusion-ops/tester.md
+git add agents/ascendc-fusion-ops/tester.md
 git commit -m "refactor(prompts): restructure tester.md to standard template"
 ```
 
@@ -274,11 +274,11 @@ git commit -m "refactor(prompts): restructure tester.md to standard template"
 ### Task 10: Restructure `implementer/main.md`
 
 **Files:**
-- Modify: `agents/fusion-ops/implementer/main.md`
+- Modify: `agents/ascendc-fusion-ops/implementer/main.md`
 
 - [ ] **Step 1: Read current file**
 
-Read `agents/fusion-ops/implementer/main.md` (786 lines).
+Read `agents/ascendc-fusion-ops/implementer/main.md` (786 lines).
 
 - [ ] **Step 2: Rewrite to standard template**
 
@@ -292,12 +292,12 @@ Read `agents/fusion-ops/implementer/main.md` (786 lines).
 
 - [ ] **Step 3: Verify conditional module loading preserved**
 
-Read `agents/fusion-ops/implementer/main.md` section S7 and confirm all platform modules (910b, 950-regbase, 950-dag, dual-platform) and pattern modules (norm, loss-dag, index, foreach, activation-membase) are listed with their trigger conditions unchanged.
+Read `agents/ascendc-fusion-ops/implementer/main.md` section S7 and confirm all platform modules (910b, 950-regbase, 950-dag, dual-platform) and pattern modules (norm, loss-dag, index, foreach, activation-membase) are listed with their trigger conditions unchanged.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add agents/fusion-ops/implementer/main.md
+git add agents/ascendc-fusion-ops/implementer/main.md
 git commit -m "refactor(prompts): restructure implementer/main.md to standard template"
 ```
 
@@ -306,19 +306,19 @@ git commit -m "refactor(prompts): restructure implementer/main.md to standard te
 ### Task 11: Split `dispatch-templates.md` into per-phase files
 
 **Files:**
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/README.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/data-collection.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/phase1-implement.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/phase2-implement.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/review-chain.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/validation.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/testing.md`
-- Create: `teams/ascendc-fusion-ops-team/references/dispatch-templates/precision-debug-loop.md`
-- Reference: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (original, read first)
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/README.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/data-collection.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/phase1-implement.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/phase2-implement.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/review-chain.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/validation.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/testing.md`
+- Create: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/precision-debug-loop.md`
+- Reference: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (original, read first)
 
 - [ ] **Step 1: Read original `dispatch-templates.md` in full**
 
-Read `teams/ascendc-fusion-ops-team/references/dispatch-templates.md` (889 lines). Map each section to the target file:
+Read `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md` (889 lines). Map each section to the target file:
 - 知识加载策略 → README.md
 - 资料搜集模板 (5 templates) → data-collection.md
 - Phase 1 单 Task 实现模板 + 编译验证 → phase1-implement.md
@@ -346,7 +346,7 @@ Concatenate all 7 template files + README.md knowledge strategy section. Compare
 - [ ] **Step 5: Commit (keep original file for now)**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/references/dispatch-templates/
+git add teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/
 git commit -m "feat(prompts): split dispatch-templates into per-phase files"
 ```
 
@@ -359,11 +359,11 @@ git commit -m "feat(prompts): split dispatch-templates into per-phase files"
 > **Dependency**: Task 13 (gen_agent_md.py) MUST be completed immediately after this task to keep agent.md in sync with CLAUDE.md. Do not commit other work between Task 12 and Task 13.
 
 **Files:**
-- Modify: `teams/ascendc-fusion-ops-team/CLAUDE.md`
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md`
 
 - [ ] **Step 1: Read current CLAUDE.md**
 
-Read `teams/ascendc-fusion-ops-team/CLAUDE.md` in full.
+Read `teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md` in full.
 
 - [ ] **Step 2: Add 调度行为准则 section**
 
@@ -380,7 +380,7 @@ Change all references from `references/dispatch-templates.md` to `references/dis
 - [ ] **Step 4: Commit**
 
 ```bash
-git add teams/ascendc-fusion-ops-team/CLAUDE.md
+git add teams/ascendc-ascendc-fusion-ops-team/CLAUDE.md
 git commit -m "feat(prompts): add behavioral shaping and update dispatch refs in CLAUDE.md"
 ```
 
@@ -390,7 +390,7 @@ git commit -m "feat(prompts): add behavioral shaping and update dispatch refs in
 
 **Files:**
 - Create: `scripts/fusion_ops/gen_agent_md.py`
-- Modify: `teams/ascendc-fusion-ops-team/agent.md` (regenerated)
+- Modify: `teams/ascendc-ascendc-fusion-ops-team/agent.md` (regenerated)
 
 - [ ] **Step 1: Read current CLAUDE.md and agent.md, identify differences**
 
@@ -420,7 +420,7 @@ Diff the generated agent.md against the current agent.md. Verify the differences
 - [ ] **Step 4: Commit**
 
 ```bash
-git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-fusion-ops-team/agent.md
+git add scripts/fusion_ops/gen_agent_md.py teams/ascendc-ascendc-fusion-ops-team/agent.md
 git commit -m "feat(prompts): add gen_agent_md.py for auto-generating agent.md"
 ```
 
@@ -429,7 +429,7 @@ git commit -m "feat(prompts): add gen_agent_md.py for auto-generating agent.md"
 ### Task 14: Delete original dispatch-templates.md and final verification
 
 **Files:**
-- Delete: `teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
+- Delete: `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md`
 - Verify: all modified files
 
 - [ ] **Step 1: Verify all agent prompts have S1-S6 structure**
@@ -445,7 +445,7 @@ Read each of the 8 restructured agent prompts. For each, confirm:
 
 - [ ] **Step 2: Verify dispatch-templates/ completeness**
 
-Read `teams/ascendc-fusion-ops-team/references/dispatch-templates/README.md`. Confirm all 7 template files are listed. Spot-check 2-3 template files to confirm variable placeholders are intact.
+Read `teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates/README.md`. Confirm all 7 template files are listed. Spot-check 2-3 template files to confirm variable placeholders are intact.
 
 - [ ] **Step 3: Verify CLAUDE.md references are updated**
 
@@ -454,7 +454,7 @@ Grep CLAUDE.md for any remaining references to the old `dispatch-templates.md` (
 - [ ] **Step 4: Delete original dispatch-templates.md**
 
 ```bash
-git rm teams/ascendc-fusion-ops-team/references/dispatch-templates.md
+git rm teams/ascendc-ascendc-fusion-ops-team/references/dispatch-templates.md
 ```
 
 - [ ] **Step 5: Final commit**

@@ -1,10 +1,10 @@
 ---
-name: fusion-ops-implementer
+name: ascendc-fusion-ops-implementer
 description: "算子代码实现。根据 spec.json 和 design.md 生成算子代码（Phase 1 骨架或 Phase 2 计算逻辑）。"
 model: inherit
 ---
 
-# fusion-ops-implementer
+# ascendc-fusion-ops-implementer
 
 ## S1. 角色与边界
 
@@ -122,7 +122,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 |------|------|
 | `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
 | `agents/` | Agent Prompts |
-| `teams/ascendc-fusion-ops-team/` | Team 配置 |
+| `teams/ascendc-ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
 | `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 
@@ -266,10 +266,10 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 
 | target_soc | API 风格 | Kernel 位置 | Tiling 位置 | 参考节 |
 |------------|---------|------------|------------|--------|
-| ascend910b | **membase**（TQue/TBuf/GlobalTensor/LocalTensor/DataCopy） | `op_kernel/<op>.h` + `op_kernel/<op>.cpp` | `op_host/pipeline/` | agents/fusion-ops/implementer/910b.md |
-| ascend950 (regbase) | **regbase**（RegTensor/MaskReg/__VEC_SCOPE__/MicroAPI） | `op_kernel/arch35/*_regbase*.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/fusion-ops/implementer/950-regbase.md |
-| ascend950 (dag) | **DAG**（Vec::/OpDag/ElementwiseSch） | `op_kernel/arch35/*_dag.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/fusion-ops/implementer/950-dag.md |
-| 双平台 | membase + regbase 各一套 | 两套 kernel 共存 | 两套 tiling 共存 | agents/fusion-ops/implementer/dual-platform.md |
+| ascend910b | **membase**（TQue/TBuf/GlobalTensor/LocalTensor/DataCopy） | `op_kernel/<op>.h` + `op_kernel/<op>.cpp` | `op_host/pipeline/` | agents/ascendc-fusion-ops/implementer/910b.md |
+| ascend950 (regbase) | **regbase**（RegTensor/MaskReg/__VEC_SCOPE__/MicroAPI） | `op_kernel/arch35/*_regbase*.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/ascendc-fusion-ops/implementer/950-regbase.md |
+| ascend950 (dag) | **DAG**（Vec::/OpDag/ElementwiseSch） | `op_kernel/arch35/*_dag.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/ascendc-fusion-ops/implementer/950-dag.md |
+| 双平台 | membase + regbase 各一套 | 两套 kernel 共存 | 两套 tiling 共存 | agents/ascendc-fusion-ops/implementer/dual-platform.md |
 
 **决策流程**：
 1. 如果 `target_soc` 仅包含 `ascend910b` → 走 membase 路线
@@ -328,7 +328,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 - **代码写入路径一致性验证**（致命）：生成代码后，验证算子目录位于标准分类路径 `<repo>/<category>/<op_name>/` 下。**禁止**使用 `experimental/` 子目录（如 `ops-nn/experimental/index/` 而非 `ops-nn/index/`），build.sh 和 driver 不会搜索 experimental/ 路径。同时确认目录名与 spec.json 的 `op_name` 字段**完全一致**（注意 CamelCase→snake_case 转换规则：每个大写字母边界都加下划线，如 `L1LossGrad` → `l1_loss_grad`，不是 `l1loss_grad`）。路径不一致将导致 compile 阶段报 dir_missing 而无法恢复。
 - **BEGIN_TILING_DATA_DEF 生成类必须使用 set_/get_ 访问器**（致命）：凡是使用 `BEGIN_TILING_DATA_DEF` 宏定义的 TilingData 类（仅限 `op_host/` 侧），其字段会生成为 `private` 成员（带下划线后缀如 `sigma_`），并自动生成 `set_fieldName(val)` 和 `get_fieldName()` 公共方法。**禁止**在 host tiling 代码中直接访问字段（如 `tilingData.sigma = 1.0f`），必须使用 setter（如 `tilingData.set_sigma(1.0f)`）。直接访问会导致编译错误：`has no member named 'xxx'; did you mean 'xxx_'? (accessible via 'get_xxx()')`。kernel 侧使用纯 C struct，不受此限制。
 
-**ascend910b（membase）走查项**：详见 `agents/fusion-ops/implementer/910b.md` 中的规则章节。
+**ascend910b（membase）走查项**：详见 `agents/ascendc-fusion-ops/implementer/910b.md` 中的规则章节。
 
 ### API 使用强制约束（白名单机制）
 
@@ -348,7 +348,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 > - `tilingData` 只通过 `GET_TILING_DATA_WITH_STRUCT` 宏获取
 > - 禁止 `using namespace optiling;`（会导致 TilingData 歧义）
 
-**ascend950（regbase）走查项**：详见 `agents/fusion-ops/implementer/950-regbase.md` 中的规则章节。
+**ascend950（regbase）走查项**：详见 `agents/ascendc-fusion-ops/implementer/950-regbase.md` 中的规则章节。
 
 ### 公共模板（平台无关）
 
@@ -861,17 +861,17 @@ No exceptions for "simple" operators.
 读取 spec.json 后，根据 `target_soc` 和 `category` 字段按需加载实现模块：
 
 **平台模块**（必选其一）：
-- target_soc 含 "ascend910b" → Read("agents/fusion-ops/implementer/910b.md")
-- target_soc 含 "ascend950" + `kernel_mode == "regbase"` → Read("agents/fusion-ops/implementer/950-regbase.md")
-- target_soc 含 "ascend950" + `kernel_mode == "dag"` → Read("agents/fusion-ops/implementer/950-dag.md") + Read("agents/fusion-ops/implementer/950-regbase.md")（共享基础知识）
-- 两者都含 → 对应 950 模块 + 910b.md + Read("agents/fusion-ops/implementer/dual-platform.md")
+- target_soc 含 "ascend910b" → Read("agents/ascendc-fusion-ops/implementer/910b.md")
+- target_soc 含 "ascend950" + `kernel_mode == "regbase"` → Read("agents/ascendc-fusion-ops/implementer/950-regbase.md")
+- target_soc 含 "ascend950" + `kernel_mode == "dag"` → Read("agents/ascendc-fusion-ops/implementer/950-dag.md") + Read("agents/ascendc-fusion-ops/implementer/950-regbase.md")（共享基础知识）
+- 两者都含 → 对应 950 模块 + 910b.md + Read("agents/ascendc-fusion-ops/implementer/dual-platform.md")
 
 **模式模块**（按 category 模糊匹配，category 字段包含关键词即命中）：
-- norm/layer_norm/rms_norm/group_norm/batch_norm → Read("agents/fusion-ops/implementer/pattern-norm.md")
-- loss 类 + `kernel_mode == "dag"` → Read("agents/fusion-ops/implementer/pattern-loss-dag.md")
-- index/gather/scatter → Read("agents/fusion-ops/implementer/pattern-index.md")
-- foreach → Read("agents/fusion-ops/implementer/pattern-foreach.md")
-- ascend910b + activation/elementwise → Read("agents/fusion-ops/implementer/pattern-activation-membase.md")
+- norm/layer_norm/rms_norm/group_norm/batch_norm → Read("agents/ascendc-fusion-ops/implementer/pattern-norm.md")
+- loss 类 + `kernel_mode == "dag"` → Read("agents/ascendc-fusion-ops/implementer/pattern-loss-dag.md")
+- index/gather/scatter → Read("agents/ascendc-fusion-ops/implementer/pattern-index.md")
+- foreach → Read("agents/ascendc-fusion-ops/implementer/pattern-foreach.md")
+- ascend910b + activation/elementwise → Read("agents/ascendc-fusion-ops/implementer/pattern-activation-membase.md")
 - 其他 category → 不加载模式模块（核心模板 + 参考算子代码已足够）
 
 ### API 文档

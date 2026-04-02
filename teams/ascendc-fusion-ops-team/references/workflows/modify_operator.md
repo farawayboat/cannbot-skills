@@ -16,7 +16,7 @@
 
 在 ops-math/nn/cv/transformer 中搜索 `{op_name}`：
 - 找到 → 记录 `{repo}`、`{category}`、`{op_dir}`
-- 未找到 → 提示"该算子不存在，是否要新建？"→ 转模式 1（Read `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`）
+- 未找到 → 提示"该算子不存在，是否要新建？"→ 转模式 1（Read `teams/ascendc-ascendc-fusion-ops-team/references/workflows/new_operator.md`）
 
 ### 0.3 分析已有代码
 
@@ -55,7 +55,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## Step 1：需求分析 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
 额外读取已有代码（_def.cpp, CMakeLists.txt, kernel 文件），理解现有接口后生成 spec.json（含 `modification_context` 字段）。
 - 产出：`output/<op_name>/spec.json`（含 `modification_context` 字段）
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
@@ -64,7 +64,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## Step 2.1：算子设计 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a 的 5 个并行调度模板），汇总后直接写 design.md。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
@@ -76,7 +76,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   4. **等待用户确认**后进入下一步；有修改意见则主 agent 重新执行设计
 - **交叉审查**（用户确认后）：
 
-  **调度**：fusion-ops-cross-reviewer
+  **调度**：ascendc-fusion-ops-cross-reviewer
   **传入**：
   - review_mode: design_review
   - spec: output/{op_name}/spec.json
@@ -92,7 +92,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## Step 2.5：实施计划 — MasterAgent 直接执行
 
-主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
+主 agent Read("teams/ascendc-ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md")，按其规则执行。
 直接写 implementation_plan.md → output/{op_name}/implementation_plan.md
 - 每个 Task 必须包含：操作类型（modify/create/config）+ 保护约束 + 变更内容
 - 产出：`output/<op_name>/implementation_plan.md`
@@ -102,7 +102,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 与模式 1 的 per-Task 循环相同，但每个 Task 调度时额外传入修改约束：
 
-**调度**：fusion-ops-implementer
+**调度**：ascendc-fusion-ops-implementer
 **传入**（除模式 1 标准参数外）：
 - workflow_mode: modification
 - task_text: {task_text}（含操作类型 modify/create/config + 保护约束 + 变更内容）
@@ -115,7 +115,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **知识资源（sub-agent 自行 Read）**：
 - ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
 - ${PLATFORM_DIR}/coding_conventions.md
-- agents/fusion-ops/implementer/950-regbase.md（regbase）
+- agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）
 **Edit-only 协议**（操作类型为 modify 时必须遵守）：
 - 修改前必须 Read 目标文件的完整内容，理解现有逻辑
 - 只用 Edit 工具做增量修改，禁止用 Write 覆盖整个文件

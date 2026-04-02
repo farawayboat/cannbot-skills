@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Consistency checks for shared sections across agent prompt files.
 
-Agent prompts in agents/fusion-ops/fusion-ops-*.md share identical sections
+Agent prompts in agents/ascendc-fusion-ops/ascendc-fusion-ops-*.md share identical sections
 S2 (行为准则) and S3 (通用纪律). S4 has a shared base part (before
 "### 本 Agent 补充"). This test ensures those shared sections stay in sync.
 """
@@ -16,7 +16,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-AGENTS_DIR = PROJECT_ROOT / "agents" / "fusion-ops"
+AGENTS_DIR = PROJECT_ROOT / "agents" / "ascendc-fusion-ops"
 
 # Sections that must be fully identical across all agent files.
 FULL_SECTIONS = ["S2", "S3"]
@@ -26,10 +26,10 @@ ALL_CHECKED_SECTIONS = FULL_SECTIONS + BASE_SECTIONS
 
 
 def _get_agent_files() -> list[Path]:
-    """Return sorted list of fusion-ops-*.md agent prompt files."""
+    """Return sorted list of ascendc-fusion-ops-*.md agent prompt files."""
     if not AGENTS_DIR.is_dir():
         return []
-    return sorted(AGENTS_DIR.glob("fusion-ops-*.md"))
+    return sorted(AGENTS_DIR.glob("ascendc-fusion-ops-*.md"))
 
 
 def _extract_section(text: str, section_id: str) -> str | None:
@@ -90,7 +90,7 @@ def test_shared_section_consistent(section_id: str):
     """Shared section must be identical across all agent prompt files."""
     if len(_agent_files) < 2:
         pytest.skip(
-            f"Need >= 2 fusion-ops-*.md files, found {len(_agent_files)}"
+            f"Need >= 2 ascendc-fusion-ops-*.md files, found {len(_agent_files)}"
         )
 
     sections = _collect_sections(_agent_files, section_id)
