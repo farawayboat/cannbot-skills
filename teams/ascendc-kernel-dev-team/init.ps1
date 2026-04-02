@@ -34,10 +34,10 @@ Examples:
   init.ps1 project claude       # Project-level, Claude Code
 
 Installation paths (project paths are relative to current working directory):
-  OpenCode project: .opencode\skills\
-  OpenCode global:  $env:USERPROFILE\.config\opencode\skills\
-  Claude project:   .claude\skills\
-  Claude global:    $env:USERPROFILE\.claude\skills\
+  OpenCode project: .opencode\skills\  .opencode\agents\
+  OpenCode global:  $env:USERPROFILE\.config\opencode\skills\  $env:USERPROFILE\.config\opencode\agents\
+  Claude project:   .claude\skills\  .claude\agents\
+  Claude global:    $env:USERPROFILE\.claude\skills\  $env:USERPROFILE\.claude\agents\
 "@
 }
 
@@ -101,12 +101,12 @@ if (Test-Path $SourceSkillsDir) {
             return
         }
         $targetDir = Join-Path $SkillsRootDir $skillName
-        
+
         if (Test-Path $targetDir) {
             Remove-Item -Path $targetDir -Recurse -Force
             Write-Host "  Removed existing: $skillName"
         }
-        
+
         New-Item -ItemType Directory -Path $SkillsRootDir -Force | Out-Null
         Copy-Item -Path $_.FullName -Destination $targetDir -Recurse -Force
         Write-Host "  Copied: $skillName"
@@ -115,6 +115,31 @@ if (Test-Path $SourceSkillsDir) {
     Write-Host "Skills installation complete!"
 } else {
     Write-Host "  Warning: $SourceSkillsDir not found, skipping skills installation"
+}
+
+$AgentsRootDir = Join-Path (Split-Path -Parent $SkillsRootDir) "agents"
+$SourceAgentsDir = Join-Path $AscendAgentRoot "agents"
+Write-Host ""
+Write-Host "Installing agents from $SourceAgentsDir..."
+
+if (Test-Path $SourceAgentsDir) {
+    Get-ChildItem -Path $SourceAgentsDir -Directory | ForEach-Object {
+        $agentName = $_.Name
+        $targetDir = Join-Path $AgentsRootDir $agentName
+
+        if (Test-Path $targetDir) {
+            Remove-Item -Path $targetDir -Recurse -Force
+            Write-Host "  Removed existing: $agentName"
+        }
+
+        New-Item -ItemType Directory -Path $AgentsRootDir -Force | Out-Null
+        Copy-Item -Path $_.FullName -Destination $targetDir -Recurse -Force
+        Write-Host "  Copied: $agentName"
+    }
+    Write-Host ""
+    Write-Host "Agents installation complete!"
+} else {
+    Write-Host "  Warning: $SourceAgentsDir not found, skipping agents installation"
 }
 
 Write-Host ""

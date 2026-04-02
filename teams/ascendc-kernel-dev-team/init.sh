@@ -32,10 +32,10 @@ Examples:
   init.sh project claude       # Project-level, Claude Code
 
 Installation paths (project paths are relative to current working directory):
-  OpenCode project: $PWD/.opencode/skills/
-  OpenCode global:  ~/.config/opencode/skills/
-  Claude project:   $PWD/.claude/skills/
-  Claude global:    ~/.claude/skills/
+  OpenCode project: $PWD/.opencode/skills/  $PWD/.opencode/agents/
+  OpenCode global:  ~/.config/opencode/skills/  ~/.config/opencode/agents/
+  Claude project:   $PWD/.claude/skills/  $PWD/.claude/agents/
+  Claude global:    ~/.claude/skills/  ~/.claude/agents/
 
 Windows Users:
   Use init.ps1 instead: .\init.ps1 [project|user]
@@ -111,7 +111,7 @@ if [ -d "$SOURCE_SKILLS_DIR" ]; then
                 continue
             fi
             target_dir="$SKILLS_ROOT_DIR/$skill_name"
-            
+
             if [ -e "$target_dir" ]; then
                 rm -rf "$target_dir"
                 echo "  Removed existing: $skill_name"
@@ -125,6 +125,32 @@ if [ -d "$SOURCE_SKILLS_DIR" ]; then
     echo "Skills installation complete!"
 else
     echo "  Warning: $SOURCE_SKILLS_DIR not found, skipping skills installation"
+fi
+
+AGENTS_ROOT_DIR="$(dirname "$SKILLS_ROOT_DIR")/agents"
+SOURCE_AGENTS_DIR="$ASCEND_AGENT_ROOT/agents"
+echo ""
+echo "Installing agents from $SOURCE_AGENTS_DIR..."
+
+if [ -d "$SOURCE_AGENTS_DIR" ]; then
+    for agent_dir in "$SOURCE_AGENTS_DIR"/*; do
+        if [ -d "$agent_dir" ]; then
+            agent_name=$(basename "$agent_dir")
+            target_dir="$AGENTS_ROOT_DIR/$agent_name"
+
+            if [ -e "$target_dir" ]; then
+                rm -rf "$target_dir"
+                echo "  Removed existing: $agent_name"
+            fi
+            mkdir -p "$AGENTS_ROOT_DIR"
+            ln -s "$(realpath "$agent_dir")" "$target_dir"
+            echo "  Linked: $agent_name"
+        fi
+    done
+    echo ""
+    echo "Agents installation complete!"
+else
+    echo "  Warning: $SOURCE_AGENTS_DIR not found, skipping agents installation"
 fi
 
 echo ""
