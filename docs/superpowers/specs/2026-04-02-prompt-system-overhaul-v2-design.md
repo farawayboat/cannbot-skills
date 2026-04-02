@@ -12,7 +12,7 @@
 |------|-----|-------------|
 | 共享内容 | `_shared/` 文件 + 运行时 Read() | 直接 inline，lint 检查一致性 |
 | 行为约束 | 仅 prompt 层 | prompt 层（基线）+ disallowedTools（Claude Code 加固） |
-| Dispatch | 200+ 行模板 + Read agent prompt | subagent_type（Claude Code）或 cat inline（opencode） |
+| Dispatch | 200+ 行模板 + Read agent prompt | workflow 内嵌调度信息，平台语法各自定义 |
 | Dispatch templates | 拆 7 个文件 | 融入 workflow 文件，取消独立 templates |
 | 验证 | 文字规则 | 结构化证据（必须附命令输出） |
 
@@ -102,26 +102,9 @@ model: inherit
 
 ### 调度方式
 
-**Claude Code**（已通过 init.sh 注册）：
-```python
-Agent(subagent_type="fusion-ops-implementer", prompt="""
-Task: 实现 {op_name} 的 Phase 1 骨架代码。
-- spec: output/{op_name}/spec.json
-- design: output/{op_name}/design.md
-- PLATFORM_DIR: docs/knowledge/950/
-- target_dir: {workspace_root}/ops-math/{category}/{op_name}/
-""")
-```
+调度的具体语法由各平台的 MasterAgent 入口文件（CLAUDE.md / agent.md）定义，workflow 文件只描述**调度哪个 Agent、传什么参数、怎么判定完成**，不涉及平台语法。
 
-**opencode**：
-```bash
-opencode run -m model "$(cat agents/fusion-ops/fusion-ops-implementer.md)
-
-Task: 实现 {op_name} 的 Phase 1 骨架代码。
-..."
-```
-
-两种方式下子 Agent 收到的 prompt 内容一致。
+CLAUDE.md 中说明 Claude Code 的调度方式（init.sh 注册后可用 subagent_type）。agent.md 中说明 opencode 的调度方式。
 
 ### Claude Code 注册（init.sh）
 
@@ -290,22 +273,26 @@ def test_shared_sections_consistent():
 references/
 ├── dispatch-templates.md      # 删除
 └── workflows/
-    └── new_operator.md        # 每个 Step 内嵌调度示例
+    └── new_operator.md        # 每个 Step 内嵌调度信息
 ```
 
-workflow 中的调度示例：
+workflow 中只描述调度意图，不写平台语法：
 
 ```markdown
 ### Step 3a: Phase 1 实现
 
-**Claude Code 调度**：
-Agent(subagent_type="fusion-ops-implementer", prompt="Task: ... spec: ... PLATFORM_DIR: ...")
-
-**opencode 调度**：
-opencode run -m model "$(cat agents/fusion-ops/fusion-ops-implementer.md)\n\nTask: ..."
-
+**调度**：fusion-ops-implementer
+**传入**：
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- plan: output/{op_name}/implementation_plan.md
+- PLATFORM_DIR: {PLATFORM_DIR}
+- target_dir: {workspace_root}/{repo}/{category}/{op_name}/
+- phase: 1
 **完成判定**：检查 output/{op_name}/implement_report.json 的 status 字段
 ```
+
+MasterAgent 根据自己所在平台（CLAUDE.md 或 agent.md 中的说明）决定具体的调度语法。
 
 ---
 
@@ -335,8 +322,7 @@ CLAUDE.md 新增：
 - 确认输入产物存在且非空
 
 ### 调度时
-- Claude Code：Agent(subagent_type="fusion-ops-{name}", prompt="任务上下文")
-- opencode：opencode run -m model "$(cat agent文件)\n\n任务上下文"
+- 按当前平台的调度方式调用（CLAUDE.md / agent.md 各自说明）
 - Task prompt 只传文件路径和变量值，不传行为规则
 
 ### 子 Agent 返回后
