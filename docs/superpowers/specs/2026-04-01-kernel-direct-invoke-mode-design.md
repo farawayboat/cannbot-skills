@@ -2,7 +2,7 @@
 
 ## 概述
 
-在 ascendc-ascendc-fusion-ops-team 的模式 1（新建算子）中新增 **Kernel 直调模式**子选项。该模式生成单 `.asc` 文件的自包含算子项目，支持 `<<<>>>` 语法直接编译运行，无需 aclnn 接口包装和算子包打包。
+在 ascendc-fusion-ops-team 的模式 1（新建算子）中新增 **Kernel 直调模式**子选项。该模式生成单 `.asc` 文件的自包含算子项目，支持 `<<<>>>` 语法直接编译运行，无需 aclnn 接口包装和算子包打包。
 
 ### 目标
 
@@ -60,8 +60,9 @@
 | 1.5 Gate post_spec | gate check | **复用** | 无变化 |
 | 2.1 设计 | 并行资料搜集 + design.md | **复用** | 无变化 |
 | 2.1a 资料搜集 | 5 个并行 sub-agent | **复用** | 无变化 |
+| 2.1 Step B API 查询 | 并行 API 签名确认 | **复用** | 无变化 |
+| 2.1.5 Design Cross Review | cross_reviewer | **复用** | 无变化 |
 | 2.5 实施计划 | implementation_plan.md | **裁剪** | 不分 Phase1/Phase2，单 Task 描述 |
-| 2.7 Cross Review | cross_reviewer | **复用** | 无变化 |
 | 3 代码生成 | implementer 逐 Task | **替换** | 骨架模板 + 2 次调度 |
 | 4.1-4.3 编译验证 | build.sh --pkg + validate_op.py | **替换** | cmake build 直接编译 |
 | 4.4 精度测试 | tester + TTK | **替换** | gen_data.py → run → verify_result.py |
@@ -94,7 +95,7 @@
 ### 3.1 模板文件结构
 
 ```
-teams/ascendc-ascendc-fusion-ops-team/references/templates/direct_invoke/
+teams/ascendc-fusion-ops-team/references/templates/direct_invoke/
 ├── CMakeLists.txt.tpl              # 按平台参数化
 ├── data_utils.h                    # 直接复用，无需模板化
 ├── build.sh.tpl                    # cmake configure + build + run 封装
@@ -462,14 +463,14 @@ if __name__ == "__main__":
 
 | 调度 | Agent | 模型 | 输入 | 输出 | 职责 |
 |------|-------|------|------|------|------|
-| 第一次 | implementer | Opus | spec.json + design.md + 骨架 .asc + PLATFORM_DIR | 完整 .asc 文件 | 填充 tiling struct、kernel class、main 中的 tiling 计算 |
-| 第二次 | tester | Sonnet | spec.json + 已填充 .asc | gen_data.py + verify_result.py | 填充数学 golden 逻辑和精度阈值 |
+| 第一次 | ascendc-fusion-ops-implementer | Opus | spec.json + design.md + 骨架 .asc + PLATFORM_DIR | 完整 .asc 文件 | 填充 tiling struct、kernel class、main 中的 tiling 计算 |
+| 第二次 | ascendc-fusion-ops-tester | Sonnet | spec.json + 已填充 .asc | gen_data.py + verify_result.py | 填充数学 golden 逻辑和精度阈值 |
 
-### 4.2 Dispatch Template（新增）
+### 4.2 Dispatch 信息（内嵌在 workflow 中）
 
-需在 `references/dispatch-templates.md` 中新增两个模板：
+调度信息内嵌在 `references/workflows/kernel_direct_invoke.md` 的对应 Step 中（与现有 workflow 的内嵌 dispatch 模式一致，不再使用已删除的 dispatch-templates.md）。
 
-**模板：direct_invoke_implementer**
+**Step 3.1 Dispatch：ascendc-fusion-ops-implementer**
 
 ```
 Task prompt 要点：
@@ -506,7 +507,7 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 
 这段覆盖指令确保 implementer agent 不会按其默认 prompt 中的多文件假设工作，无需修改 agent prompt 文件本身。
 
-**模板：direct_invoke_tester**
+**Step 3.3 Dispatch：ascendc-fusion-ops-tester**
 
 ```
 Task prompt 要点：
@@ -567,7 +568,7 @@ Overall: PASSED/FAILED
 | 循环协议 | 最多 10 轮 | 最多 10 轮（不变） |
 | 产物 | precision_fix_summary.json | precision_fix_summary.json（不变） |
 
-**precision_debugger dispatch 适配**：在现有 precision_debugger dispatch template 基础上，当 `invoke_mode = "direct"` 时追加以下上下文：
+**ascendc-fusion-ops-precision-debugger dispatch 适配**：在 `kernel_direct_invoke.md` Step 4.6 的内嵌 dispatch 中，当 `invoke_mode = "direct"` 时包含以下上下文：
 
 ```
 【直调模式命令映射】
@@ -603,31 +604,35 @@ Overall: PASSED/FAILED
 与完整算子模式完全相同。引用：new_operator.md Step 1.1 ~ 1.5。
 产出：output/{op_name}/spec.json
 
-## Step 2：设计（复用 new_operator.md Step 2.1 ~ 2.1a）
-与完整算子模式完全相同。引用：new_operator.md Step 2.1 ~ 2.1a。
+## Step 2：设计（复用 new_operator.md Step 2.1 ~ 2.1a + Step B）
+与完整算子模式完全相同，包括：
+- Step 2.1a 并行资料搜集（5 个 sub-agent）
+- Step B API 签名查询（并行，ascendc-fusion-ops-gatherer）
+- MasterAgent 综合生成 design.md
 产出：output/{op_name}/design.md
+
+## Step 2.1.5：Design Cross Review（复用）
+与完整算子模式相同。ascendc-fusion-ops-cross-reviewer 审查 design ↔ spec 一致性。
 
 ## Step 2.5：实施计划（简化版）
 不分 Phase1/Phase2，生成单 Task 实施计划。
 产出：output/{op_name}/implementation_plan.md（单 Task 描述：填充 .asc + scripts）
-
-## Step 2.7：Cross Review（复用）
-与完整算子模式相同。
 
 ## Step 3：骨架生成
 MasterAgent 自行执行（见本设计文档 §3.9 骨架生成机制）。
 产出：{output_dir}/{op_name}/ 完整骨架项目
 
 ## Step 3.1：Implementer 调度
-使用 direct_invoke_implementer dispatch template。
+Dispatch ascendc-fusion-ops-implementer（Opus），dispatch 信息内嵌在本 Step 中。
+包含直调模式覆盖指令（见本设计文档 §4.2）。
 产出：已填充的 {op_name}.asc
 
 ## Step 3.2：编译验证
 MasterAgent 运行 bash build.sh，检查退出码和二进制文件。
-失败 → 调度 compile_debugger（传入 invoke_mode = "direct"）。
+失败 → 调度 ascendc-fusion-ops-compile-debugger（传入 invoke_mode = "direct"）。
 
 ## Step 3.3：Tester 调度
-使用 direct_invoke_tester dispatch template。
+Dispatch ascendc-fusion-ops-tester（Sonnet），dispatch 信息内嵌在本 Step 中。
 产出：已填充的 gen_data.py + verify_result.py
 
 ## Step 4：精度测试
@@ -641,7 +646,7 @@ MasterAgent 执行：
 与 new_operator.md Step 4.6 循环协议相同。
 编译命令：bash build.sh
 测试命令：gen_data.py + build.sh --run + verify_result.py
-precision_debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
+ascendc-fusion-ops-precision-debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
 最多 10 轮。
 
 ## Step 5：汇总
@@ -651,8 +656,9 @@ precision_debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
 ### 6.2 关键设计原则
 
 - **独立完整**：MasterAgent Read 此文件后能独立执行全流程，不需要同时 Read new_operator.md
-- **引用而非复制**：对于复用的 Step（1、2、2.7），写明"与 new_operator.md Step X 相同"并引用 Step 编号，但给出足够的上下文让 MasterAgent 知道该做什么
+- **引用而非复制**：对于复用的 Step（1、2.1、2.1.5），写明"与 new_operator.md Step X 相同"并引用 Step 编号，但给出足够的上下文让 MasterAgent 知道该做什么
 - **显式禁止**：在文件开头明确列出"本流程不执行的 Step"（2.2 skeleton.py、2.3 golden.py/smoke_cases.py/unit_tests.py）
+- **内嵌 dispatch**：所有 sub-agent 调度信息直接写在对应 Step 中（与现有 workflow 的内嵌模式一致），不引用外部 dispatch-templates 文件
 
 ---
 
@@ -677,25 +683,27 @@ precision_debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
 | 文件 | 变更内容 |
 |------|---------|
 | `CLAUDE.md` | 模式 1 新增直调子选项路由 + `invoke_mode` 变量说明 |
-| `agent.md` | 同步 CLAUDE.md 变更（headless 适配） |
-| `references/dispatch-templates.md` | 新增 `direct_invoke_implementer` 和 `direct_invoke_tester` 模板 |
-| `references/workflows/new_operator.md` | 在 Step 1.1 平台确认后增加开发模式分支点 |
-| `config.yaml` | 新增 `direct_invoke.output_dir` 可选字段 |
+| `agent.md` | 通过 `python scripts/fusion_ops/gen_agent_md.py` 自动从 CLAUDE.md 重新生成（不手动编辑） |
+| `references/workflows/new_operator.md` | 在 Step 1.1 平台确认后增加开发模式分支点，引导至 `kernel_direct_invoke.md` |
+| `references/setup/config.example.yaml` | 新增 `direct_invoke.output_dir` 可选字段示例 |
+
+> **注意**：`dispatch-templates.md` 已在近期重构中删除，调度信息现在内嵌在各 workflow 文件中。直调模式的 dispatch 信息直接写在 `kernel_direct_invoke.md` 的对应 Step 中。
 
 ### 7.3 不需要修改的文件
 
-- Agent prompt 文件（`agents/ascendc-fusion-ops/*`）：通过 dispatch template 的 `invoke_mode` 参数传递差异，Agent 自行适配
+- Agent prompt 文件（`agents/ascendc-fusion-ops/ascendc-fusion-ops-*.md`）：通过 workflow 内嵌 dispatch 的 `invoke_mode` 参数传递差异，Agent 自行适配
 - 知识文件（`docs/knowledge/`）：直调模式完全复用
 - gate 脚本（`scripts/fusion_ops/gate/`）：spec/design gate 不变；编译 gate 需要在 workflow 中用不同命令替代，不改脚本本身
-- spec-guidelines.md / design-guidelines.md：直调模式复用同样的 spec 和 design 规范
-
----
+- `references/guidelines/`（spec-guidelines.md / design-guidelines.md / planning-guidelines.md）：直调模式复用同样的规范
+- `references/setup/init.sh`：agent 注册逻辑不受影响（新增的 workflow 文件不需要注册）
 
 ### 7.4 agent.md 同步说明
 
-`agent.md` 是 CLAUDE.md 的 headless 适配版。本次 CLAUDE.md 变更需同步到 agent.md，保留以下 headless 差异：
-- 输出路径确定：无 AskUserQuestion，改为从 config.yaml 读取（必须预配置）；未配置时记录 warning 并使用默认路径 `./ops/`
-- 开发模式选择：headless 模式下不追问，通过 config.yaml 的 `direct_invoke.enabled: true` 字段控制，或在 driver prompt 中指定 `invoke_mode = "direct"`
+`agent.md` 现在通过 `python scripts/fusion_ops/gen_agent_md.py` 从 CLAUDE.md 自动生成，**不再手动编辑**。修改 CLAUDE.md 后运行该脚本即可。
+
+脚本会自动处理 headless 适配差异：
+- 输出路径确定：无 AskUserQuestion，从 config.yaml 读取；未配置时使用默认路径
+- 开发模式选择：headless 模式下通过 config.yaml 的 `direct_invoke.enabled: true` 字段或 driver prompt 中 `invoke_mode = "direct"` 控制
 
 ---
 
