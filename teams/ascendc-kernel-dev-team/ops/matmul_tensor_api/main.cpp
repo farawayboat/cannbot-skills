@@ -10,7 +10,7 @@
 
 /*!
  * \file main.cpp
- * \brief FP16 Matrix Multiplication using Tensor API
+ * \brief FP32 Matrix Multiplication using Tensor API
  */
 
 #include <iostream>
@@ -239,19 +239,19 @@ int main(int argc, char* argv[])
     ret = aclrtCreateStream(&stream);
     CHECK_COND(ret == ACL_SUCCESS, "aclrtCreateStream failed.", return 1);
 
-    std::vector<half> hostInput(m * k, half(0));
-    std::vector<half> hostWeight(k * n, half(0));
-    std::vector<half> hostOutput(m * n, half(0));
-    std::vector<half> goldenOutput(m * n, half(0));
-    FillRandomData<half>(hostInput, half(-2.0f), half(2.0f));
-    FillRandomData<half>(hostWeight, half(-2.0f), half(2.0f));
+    std::vector<float> hostInput(m * k, 0.0f);
+    std::vector<float> hostWeight(k * n, 0.0f);
+    std::vector<float> hostOutput(m * n, 0.0f);
+    std::vector<float> goldenOutput(m * n, 0.0f);
+    FillRandomData<float>(hostInput, -2.0f, 2.0f);
+    FillRandomData<float>(hostWeight, -2.0f, 2.0f);
 
     GM_ADDR deviceInput = nullptr;
     GM_ADDR deviceWeight = nullptr;
     GM_ADDR deviceOutput = nullptr;
-    auto sizeInput = hostInput.size() * sizeof(half);
-    auto sizeWeight = hostWeight.size() * sizeof(half);
-    auto sizeOutput = hostOutput.size() * sizeof(half);
+    auto sizeInput = hostInput.size() * sizeof(float);
+    auto sizeWeight = hostWeight.size() * sizeof(float);
+    auto sizeOutput = hostOutput.size() * sizeof(float);
     std::unique_ptr<void, aclError (*)(void*)> deviceInputPtr(nullptr, aclrtFree);
     ret = aclrtMalloc((void**)&deviceInput, sizeInput, ACL_MEM_MALLOC_HUGE_FIRST);
     CHECK_COND(ret == ACL_SUCCESS, "aclrtMalloc deviceInput failed.", return 1);
@@ -276,7 +276,7 @@ int main(int argc, char* argv[])
     CHECK_COND(ascendcPlatform != nullptr, "get ascendcPlatform failed.", return 1);
     uint32_t numBlocks = ascendcPlatform->GetCoreNumAic();
 
-    matmul::MatmulKernel<half><<<numBlocks, nullptr, stream>>>(deviceInput, deviceWeight, deviceOutput, m, k, n);
+    matmul::MatmulKernel<float><<<numBlocks, nullptr, stream>>>(deviceInput, deviceWeight, deviceOutput, m, k, n);
 
     ret = aclrtSynchronizeStream(stream);
     CHECK_COND(ret == ACL_SUCCESS, "aclrtSynchronizeStream failed.", return 1);
@@ -284,14 +284,14 @@ int main(int argc, char* argv[])
     ret = aclrtMemcpy(hostOutput.data(), sizeOutput, deviceOutput, sizeOutput, ACL_MEMCPY_DEVICE_TO_HOST);
     CHECK_COND(ret == ACL_SUCCESS, "aclrtMemcpy deviceOutput failed.", return 1);
 
-    ComputeGolden<half>(m, k, n, hostInput, hostWeight, goldenOutput);
-    std::vector<uint64_t> errorIndices = Compare<half>(hostOutput, goldenOutput);
+    ComputeGolden<float>(m, k, n, hostInput, hostWeight, goldenOutput);
+    std::vector<uint64_t> errorIndices = Compare<float>(hostOutput, goldenOutput);
     if (errorIndices.size() == 0) {
         std::cout << "matmul run successfully!" << std::endl;
     } else {
         for (uint64_t i : errorIndices) {
-            std::cout << "error index: " << i << ", output: " << static_cast<float>(hostOutput[i])
-                      << ", golden: " << static_cast<float>(goldenOutput[i]) << std::endl;
+            std::cout << "error index: " << i << ", output: " << hostOutput[i]
+                      << ", golden: " << goldenOutput[i] << std::endl;
         }
         std::cout << "matmul run failed!" << std::endl;
     }
@@ -325,10 +325,6 @@ void FillRandomData(std::vector<T>& data, T min, T max)
         std::uniform_real_distribution<T> dist(min, max);
         for (auto& elem : data)
             elem = dist(gen);
-    } else {
-        std::uniform_real_distribution<float> dist(static_cast<float>(min), static_cast<float>(max));
-        for (auto& elem : data)
-            elem = static_cast<T>(dist(gen));
     }
 }
 
@@ -339,13 +335,13 @@ void ComputeGolden(
     for (uint32_t row = 0; row < m; ++row) {
         for (uint32_t col = 0; col < n; ++col) {
             size_t offsetGolden = row * n + col;
-            float sum = 0.0f;
+            T sum = T(0);
             for (uint32_t iter = 0; iter < k; ++iter) {
                 size_t offsetInput = row * k + iter;
                 size_t offsetWeight = iter * n + col;
-                sum += static_cast<float>(hostInput[offsetInput]) * static_cast<float>(hostWeight[offsetWeight]);
+                sum += hostInput[offsetInput] * hostWeight[offsetWeight];
             }
-            goldenOutput[offsetGolden] = static_cast<T>(sum);
+            goldenOutput[offsetGolden] = sum;
         }
     }
 }
@@ -354,12 +350,12 @@ template <typename T>
 std::vector<uint64_t> Compare(std::vector<T>& hostOutput, std::vector<T>& goldenOutput)
 {
     std::vector<uint64_t> errorIndices;
-    const float rtol = 1.0f / 256;
+    const float rtol = 1e-6f;
     for (uint64_t i = 0; i < hostOutput.size(); ++i) {
-        float actualValue = static_cast<float>(hostOutput[i]);
-        float expectValue = static_cast<float>(goldenOutput[i]);
-        float diff = std::fabs(actualValue - expectValue);
-        if (diff > rtol * std::max(1.0f, std::fabs(expectValue))) {
+        T actualValue = hostOutput[i];
+        T expectValue = goldenOutput[i];
+        T diff = std::fabs(actualValue - expectValue);
+        if (diff > rtol * std::max(T(1), std::fabs(expectValue))) {
             errorIndices.push_back(i);
         }
     }

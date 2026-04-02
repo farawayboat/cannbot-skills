@@ -1,13 +1,13 @@
-# Matmul Tensor API (FP16)
+# Matmul Tensor API (FP32)
 
 ## 描述
 
-本算子基于 cann-samples 的 Tensor API 写法实现 FP16 矩阵乘法，参考了 ops-nn 仓库中 aclnnBatchMatMul 的实现思路。
+本算子基于 cann-samples 的 Tensor API 写法实现 FP32 矩阵乘法，参考了 ops-nn 仓库中 aclnnBatchMatMul 的实现思路。
 
 ## 关键特性
 
 - **Tensor API**: 使用 AscendC::Te 命名空间下的 Tensor API
-- **FP16 支持**: 专门针对 FP16 数据类型优化
+- **FP32 支持**: 使用标准 FP32 数据类型
 - **多核并行**: 支持多核并行计算
 - **流水线优化**: 使用 MTE1/MTE2/FIX_M 硬件事件实现流水线
 - **内存层次**: GM → L1 → L0 三级内存层次优化
@@ -66,8 +66,8 @@ AscendC::WaitFlag<AscendC::HardEvent::MTE1_MTE2>(tool::ZERO_FLAG);
 ## Tiling 策略
 
 - **M/N 维度**: baseM = 256, baseN = 256
-- **K 维度**: baseK = 256 / sizeof(T) = 256 / 2 = 128 (FP16)
-- **L1 K 维度**: kL1 = 1024 / sizeof(T) = 1024 / 2 = 512 (FP16)
+- **K 维度**: baseK = 256 / sizeof(T) = 256 / 4 = 64 (FP32)
+- **L1 K 维度**: kL1 = 1024 / sizeof(T) = 1024 / 4 = 256 (FP32)
 
 ## 编译运行
 
