@@ -12,6 +12,7 @@
 
 ---
 
+<!-- @keywords: Abs, Exp, Log, Sqrt, Add, Sub, Mul, Div, Cast, ReduceMax, ReduceSum, Compare, Select, Duplicate, DataCopy, MaskMergeMode -->
 ## §A 基础计算 API（regbase/arch35 kernel 侧） -> api_reference_regbase.md
 
 > 这些函数在 `AscendC::` 命名空间下，regbase 代码中直接调用（无前缀）。
@@ -61,6 +62,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: Sigmoid, Tanh, Gelu, Silu, SoftMax, LayerNorm, RmsNorm, Matmul, TopK, Sort, CumSum, Sin, Cos -->
 ## §A+ 高阶计算 API -> api_reference_membase.md §5
 
 > 基于基础 API 封装的算法级 API，跨版本兼容，适用于常见计算模式。
@@ -92,6 +94,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: DataCopy, DataCopyPad, PipeBarrier, SetFlag, WaitFlag, CrossCoreSetFlag, SyncAll, DataCacheCleanAndInvalid, GetSubBlockIdx -->
 ## §B 内存管理与同步 API -> api_reference_membase.md §4, api_reference_sync.md
 
 ### 数据传输 -> api_reference_regbase.md §3
@@ -114,6 +117,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: CreateMask, UpdateMask, GatherMask, MaskAnd, MaskOr, SetMaskCount, SetVectorMask, ResetMask -->
 ## §C Mask 操作
 
 ### Mask 创建与修改
@@ -124,6 +128,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: Vec::, DAG, api_reference_dag.md, regbase不使用Vec -->
 ## §D DAG Vec:: 白名单（仅 kernel_mode == "dag" 时适用）
 
 > DAG Vec:: 操作的完整列表、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板见 `${PLATFORM_DIR}/dag/api_reference_dag.md`。
@@ -131,6 +136,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: CMPMODE, RoundMode, LoadDist, StoreDist, SatMode, MaskMergeMode, HardEvent, QuePosition, TPosition, MemType -->
 ## §E 枚举与类型常量
 
 ### 比较模式（CMPMODE，无下划线）
@@ -180,6 +186,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: BEGIN_TILING_DATA_DEF, REGISTER_TILING_DEFAULT, IMPL_OP_OPTILING, GET_TILING_DATA, TILING_KEY_IS, KERNEL_TASK_TYPE_DEFAULT, DTYPE_X, GetBlockIdx -->
 ## §F Tiling 与 Kernel 基础设施 -> api_reference_host.md
 
 ### TilingData 定义宏
@@ -208,6 +215,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
+<!-- @keywords: TilingContext, GetInputShape, GetOutputShape, GetAttrs, SetTilingKey, SetBlockDim, StorageShape, RuntimeAttrs, GetAttrPointer -->
 ## §G Host 侧 gert API 白名单 -> api_reference_host.md
 
 > **类型层次说明**：`context->GetInputShape(i)` 返回 `const gert::StorageShape*`（非 `gert::Shape*`）。
@@ -277,6 +285,7 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 
 ---
 
+<!-- @keywords: 幻觉API, MicroAPI::RoundMode, Neg不存在, SetWaitFlag不存在, sqrtf禁止, membase禁止, TPipe可用, 命名空间错误 -->
 ## §H 不存在 API 与常见幻觉
 
 > 本节分为两类：(1) **禁止** — 确认不存在的 API，使用必定编译失败；(2) **不推荐** — 可编译但有更好替代。

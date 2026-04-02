@@ -8,6 +8,7 @@
 
 ---
 
+<!-- @keywords: Full-Load, Non-Full-Load, UB容量, ubFactor, TilingKey, workspace, 单行驻留, 分段加载 -->
 ## 1. Full-Load vs Non-Full-Load 决策
 
 ### 1.1 决策流程
@@ -84,6 +85,7 @@ if (neededUB <= ubSize) {
 
 ---
 
+<!-- @keywords: ReduceMax, ReduceSum, workBuf, GetValue禁止, 标量归约禁止, 向量化, Binary-Add tree -->
 ## 2. 向量化归约（硬规则）
 
 ### 2.1 禁止标量归约
@@ -166,6 +168,7 @@ for (uint32_t seg = 0; seg < numSegments; seg++) {
 
 ---
 
+<!-- @keywords: Double-Buffer, Ping-Pong, 双缓冲, DataCopy, PipeBarrier, UB预算, 搬运掩盖 -->
 ## 3. Double-Buffer 实现模式
 
 ### 3.1 适用条件
@@ -231,6 +234,7 @@ doubleBufTotal = singleBufSize * 2 * numBuffers
 
 ---
 
+<!-- @keywords: MTE2, MTE3, Cache Line, 128B, 256B, 512B, 16KB, blockCount, DataCopyPad, GM对齐, 搬运效率 -->
 ## 3a. MTE 数据搬运效率
 
 ### 3a.1 Cache Line 与搬运粒度
@@ -280,6 +284,7 @@ DataCopyPad(ubLocal, gmSrc, params, padParams);
 
 ---
 
+<!-- @keywords: workspace, recompute, 256MB上限, GetWorkspaceSizes, wsBytesPerCore, 重计算, workspace分配 -->
 ## 4. Workspace vs Recompute 决策
 
 ### 4.1 决策矩阵
@@ -343,6 +348,7 @@ for (uint32_t seg = 0; seg < numSegments; seg++) {
 
 ---
 
+<!-- @keywords: 3-Pass, softmax, log_softmax, rms_norm, layer_norm, ReduceMax, ReduceSum, Exp, Cast, Full-Load, Non-Full-Load -->
 ## 5. 3-Pass 归约算子标准模板
 
 ### 5.1 适用算子

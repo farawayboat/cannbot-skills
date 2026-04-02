@@ -4,6 +4,7 @@
      @platform: ascend950 -->
 # Tiling Pattern: Index/Scatter (ascend950)
 
+<!-- @keywords: gather, scatter, index, index_put, gather_nd, scatter_nd, random access, 非连续内存 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -19,6 +20,7 @@ Level 3-4：随机内存访问，性能敏感，需要精细的 UB 管理
 
 ---
 
+<!-- @keywords: 手写tiling, 无框架, index算子 -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -29,6 +31,7 @@ Level 3-4：随机内存访问，性能敏感，需要精细的 UB 管理
 
 ---
 
+<!-- @keywords: index均分, stride计算, CalcStride, MAX_DIM_LEN, TilingKey, dimNum, INT32, INT64, UB预算 -->
 ## 3. Tiling 算法
 
 ### 3.1 数据分区策略
@@ -107,6 +110,7 @@ static int64_t CalcTilingKey(int64_t dimNum, int64_t indexDtypeSize)
 
 ---
 
+<!-- @keywords: arch35, _tiling_arch35.cpp, GetCoreNumAiv, GetCoreMemSize, SetTilingKey, SetBlockDim, workspace -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 arch35 (ascend950) — `_tiling_arch35.cpp`
@@ -196,6 +200,7 @@ ge::graphStatus TilingForGatherElements(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: gather_elements_v3, scatter_elements, index_put_v2, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：gather_elements_v3
@@ -215,6 +220,7 @@ ge::graphStatus TilingForGatherElements(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: index dtype, INT32, INT64, shape填充, axis归一化, workspace必需, ElewiseBaseTiling禁止 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 Index dtype 检查（致命）

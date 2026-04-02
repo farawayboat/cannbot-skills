@@ -7,6 +7,7 @@
 本指南适用于 `kernel_mode == "regbase"` 的算子。这类算子不使用 DAG 框架的 `ElewiseBaseTiling`，
 而是手写 tiling 逻辑，直接计算分片参数。
 
+<!-- @keywords: 手写tiling, regbase, ElewiseBaseTiling, kernel_mode, dag, 控制流, 多输入多输出, workspace -->
 ## 1. 何时使用手写 Tiling
 
 | 场景 | 使用手写 Tiling | 使用 ElewiseBaseTiling |
@@ -18,6 +19,7 @@
 | spec.json `kernel_mode: "regbase"` | ✓（强制） | |
 | spec.json `kernel_mode: "dag"` | | ✓（强制） |
 
+<!-- @keywords: BEGIN_TILING_DATA_DEF, TILING_DATA_FIELD_DEF, set_xxx, get_xxx, private成员, host侧, kernel侧 -->
 ## 2. TilingData 结构定义
 
 ### 2.1 Host 侧（_tiling_arch35.h/.cpp 中使用）
@@ -56,6 +58,7 @@ END_TILING_DATA_DEF;
 
 **错误**：在 host 侧直接写 `tiling->totalLength = 1024;`（编译错误：private 成员）
 
+<!-- @keywords: 均分模式, GetCoreNumAiv, GetCoreMemSize, 32字节对齐, SetTilingKey, SetBlockDim, perCoreLength, tileLength, loopCount, tailLength -->
 ## 3. Tiling 计算模板
 
 ### 3.1 基础均分模式
@@ -164,6 +167,7 @@ float alpha = alphaPtr ? *alphaPtr : 1.0f;  // OPTIONAL 属性可能为 nullptr
 tiling->set_alpha(alpha);
 ```
 
+<!-- @keywords: 均分尾块, 行模式, Full-Load, 快速路径, 二维数据 -->
 ## 4. 常见 Tiling 计算模式
 
 ### 4.1 均分 + 尾块
@@ -187,6 +191,7 @@ tiling->set_alpha(alpha);
 使用独立 TilingKey（如 5002UL）。
 ```
 
+<!-- @keywords: regbase vs DAG, BEGIN_TILING_DATA_DEF, EleBaseTilingData, elewise_sch.h, ElementwiseSch, 灵活性 -->
 ## 5. 与 DAG 模式的关键差异
 
 | 方面 | 手写 Tiling (regbase) | ElewiseBaseTiling (DAG) |

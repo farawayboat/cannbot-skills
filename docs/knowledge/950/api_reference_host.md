@@ -11,6 +11,7 @@
 
 ---
 
+<!-- @keywords: OpDef, Input, Output, Attr, AddConfig, OpAICoreConfig, OP_ADD, DataType, Format, 算子定义, ascend950 -->
 ## §1 算子定义
 
 ```cpp
@@ -45,6 +46,7 @@ this->AICore().AddConfig("ascend950", config);
 OP_ADD(ClassName);
 ```
 
+<!-- @keywords: InferShape, IMPL_OP_INFERSHAPE, InferShape4Elewise, InferShape4Broadcast, shape推导 -->
 ## §2 InferShape 注册
 
 ```cpp
@@ -58,6 +60,7 @@ IMPL_OP_INFERSHAPE(OpName).InferShape(InferShape4Broadcast);  // broadcast
 IMPL_OP_INFERSHAPE(OpName).InferShape(CustomInferShapeFunc);
 ```
 
+<!-- @keywords: TilingContext, GetInputShape, GetOutputShape, SetTilingKey, SetBlockDim, GetWorkspaceSizes, ElewiseBaseTiling, BroadcastBaseTiling, SetScalar, PlatformAscendC, GetCoreNumAiv, GetCoreMemSize -->
 ## §3 Tiling API
 
 ```cpp
@@ -123,6 +126,7 @@ IMPL_OP_OPTILING(OpName)
 REGISTER_OPS_TILING_TEMPLATE(OpName, TilingClass, priority);
 ```
 
+<!-- @keywords: BEGIN_TILING_DATA_DEF, END_TILING_DATA_DEF, TILING_DATA_FIELD_DEF, TILING_DATA_FIELD_DEF_ARR, REGISTER_TILING_DATA_CLASS, GET_TILING_DATA, GET_TILING_DATA_WITH_STRUCT, TilingData -->
 ## §4 TilingData 宏
 
 ```cpp
@@ -151,6 +155,7 @@ GET_TILING_DATA_WITH_STRUCT(Type, varName, tilingAddr);        // ops-math 裸 s
 GET_TILING_DATA_PTR_WITH_STRUCT(Type, varName, tilingAddr);    // 指针方式
 ```
 
+<!-- @keywords: OP_CHECK_NULL_WITH_CONTEXT, OP_CHECK_IF, OP_LOGE, OP_LOGD, OP_LOGI, OP_LOGW, 错误检查, 日志 -->
 ## §5 错误检查宏
 
 ```cpp
@@ -163,6 +168,7 @@ OP_LOGW(context, "warning");
 OP_LOGE(context, "error");
 ```
 
+<!-- @keywords: aclnn, aclnnGetWorkspaceSize, aclnnStatus, executor, stream, aclnn接口 -->
 ## §6 aclnn 接口（用户调用端）
 
 ```cpp
@@ -179,6 +185,7 @@ aclnnStatus ret = aclnn<OpName>(
 
 ---
 
+<!-- @keywords: GetCurrentPlatformInfo, SocVersion, NpuArch, IsRegBase, ASCEND910B, ASCEND950, op_api, 平台检测 -->
 ## §7 GetCurrentPlatformInfo() + SocVersion 枚举
 
 **用途**：在 `op_api/` 层（aclnn 接口实现侧）获取当前运行时平台信息，常用于按 SoC 版本选择不同实现路径。与 tiling 侧的 `context->GetPlatformInfo()` 不同，此函数无需 context 对象。
@@ -239,6 +246,7 @@ switch (socVersion) {
 
 ---
 
+<!-- @keywords: GetCoreNumAic, GetCoreNumAiv, GetCoreNumByType, PlatformAscendC, PlatformAscendCManager, 核数, coreNum -->
 ## §8 platform.GetCoreNumAic() / GetCoreNumAiv() / GetCoreNumByType()
 
 **用途**：从 `PlatformAscendC` 对象查询 AI Core（矩阵单元）或 AI Vector（向量单元）的物理核数，用于 tiling 分块计算。
@@ -284,6 +292,7 @@ rnnParams.sysAicCoreNum = context->GetPlatformInfo()->GetCoreNumByType("AiCore")
 
 ---
 
+<!-- @keywords: GetSocVersion, SocVersion, RESERVED_VERSION, PlatformAscendC, tiling侧, 平台版本 -->
 ## §9 platform.GetSocVersion()
 
 **用途**：在 tiling 函数内（`TilingContext` 或模板层）获取当前 SoC 版本，用于选择不同代码路径或写入 compileInfo 缓存。注意与 op_api 层的 `GetCurrentPlatformInfo().GetSocVersion()` 的使用场景区别：前者在 tiling 侧，后者在 aclnn 接口侧。
@@ -324,6 +333,7 @@ if (socVersion == platform_ascendc::SocVersion::ASCEND910B) {
 
 ---
 
+<!-- @keywords: CoreMemType, UB, L1, L2, L0_A, L0_B, L0_C, BT, FB, GetCoreMemSize, GetCoreMemBw, 内存层次 -->
 ## §10 CoreMemType 枚举完整列表
 
 **用途**：传给 `platform.GetCoreMemSize()` 查询各级片上存储的字节容量。ascend910b（membase）常用 UB/L1/L0；ascend950（regbase/arch35）额外使用 BT 和 FB。
@@ -362,6 +372,7 @@ ascendcPlatform.GetCoreMemBw(platform_ascendc::CoreMemType::L2, compileInfoPtr->
 
 ---
 
+<!-- @keywords: GetOptionalInputTensor, GetOptionalInputDesc, 可选输入, nullptr, gert::Tensor, OPTIONAL -->
 ## §11 context->GetOptionalInputTensor() / GetOptionalInputTensorSize()
 
 **用途**：获取可选输入张量的指针（若该输入未传入则返回 `nullptr`）。常用于有可选 mask/bias 输入的算子。`GetOptionalInputTensorSize()` 不是 TilingContext 的成员，而是各算子自行封装的工具函数。
@@ -406,6 +417,7 @@ if (attenMaskTensor != nullptr) {
 
 ---
 
+<!-- @keywords: GetCompiledInfo, GetCompileInfo, TilingParseContext, TilingContext, CompileInfo, 编译期, 运行期 -->
 ## §12 GetCompiledInfo() vs GetCompileInfo()
 
 **区别总结**：这是两个不同 context 上的同名近似方法，极易混淆。
@@ -450,6 +462,7 @@ ge::graphStatus TilingForMinimum(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: GetOptionalInputShape, ShapeAndRange, GetStorageShape, 可选输入shape, nullptr -->
 ## §13 GetOptionalInputShape() 返回类型
 
 **用途**：获取可选输入的 shape 描述指针，若可选输入未传入则返回 `nullptr`。返回类型为 `const gert::ShapeAndRange*`（指向 shape + range 联合描述对象）。
@@ -479,6 +492,7 @@ bool DynamicRNNV2Tiling::CheckInitParamsShape(gert::TilingContext* context) {
 
 ---
 
+<!-- @keywords: KERNEL_TYPE, KERNEL_TASK_TYPE_DEFAULT, AIV_ONLY, AIC_ONLY, MIX_AIV_1_0, MIX_AIC_1_2, 核调度 -->
 ## §14 KERNEL_TYPE 枚举完整列表
 
 **用途**：在 kernel 入口函数（`_apt.cpp` 或 `_regbase.h`）中通过 `KERNEL_TASK_TYPE_DEFAULT(type)` 宏声明本 kernel 的 AICore/AIV 使用模式，影响调度器的核分配方式。

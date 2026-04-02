@@ -9,6 +9,7 @@ ascend950 DAG 模式使用 **arch35 架构**，核心文件为 `_apt.cpp` + `_da
 
 > **注意**：共享的通用知识（_def.cpp, _infershape.cpp, CMakeLists, examples, CI 注册等）参见 `op_structure_guide_regbase.md`。
 
+<!-- @keywords: 目录布局, _apt.cpp, _dag.h, _struct.h, arch35, op_host, op_kernel, CMakeLists, DAG -->
 ## 1. 目录结构
 
 ### 1.1 ops-math DAG 目录布局（ascend950 典型）
@@ -52,6 +53,7 @@ ascend950 DAG 模式使用 **arch35 架构**，核心文件为 `_apt.cpp` + `_da
 | opFile.value | `"{op}_apt"` |
 | AddConfig SoC | `"ascend950"` |
 
+<!-- @keywords: ElewiseBaseTiling, EleBaseTilingData, ElementwiseSch, elewise_sch.h, DoTiling, CompileInfo, TilingPrepare, KERNEL_TASK_TYPE_DEFAULT, TILING_KEY_IS, graph/types.h禁止 -->
 ## 2. DAG 模式文件详解
 
 ### 2.1 op_host/arch35/<op_name>_tiling_arch35.h — Tiling 类声明
@@ -267,6 +269,7 @@ extern "C" __global__ __aicore__ void op_name(
 }
 ```
 
+<!-- @keywords: elementwise, broadcast, 带属性算子, BroadcastBaseTiling, ASCENDC_TPL_ARGS_DECL, schMode -->
 ## 3. 不同算子类型的文件差异
 
 ### 3.1 一元 elementwise（如 abs, relu, exp）
@@ -301,10 +304,12 @@ extern "C" __global__ __aicore__ void op_name(
 | _dag.h | 从 TilingData 读取属性字段在 DAG 计算中使用 |
 | _apt.cpp | 通过 TilingData 传入属性值 |
 
+<!-- @keywords: coding_conventions, 命名规范 -->
 ## 4. 命名规范
 
 命名规范详见 `coding_conventions.md`。
 
+<!-- @keywords: include, kernel_operator.h, register/op_def_registry.h, tiling_api.h, platform_ascendc.h, elewise_tiling.h, elewise_sch.h -->
 ## 5. Include 路径惯例
 
 ```cpp
@@ -327,6 +332,7 @@ extern "C" __global__ __aicore__ void op_name(
 #include "../../op_kernel/<op_name>_struct.h"            // _tiling.h 中引用
 ```
 
+<!-- @keywords: dependency_parser, OPTYPE, add_subdirectory, is not exists, 算子注册, 构建系统 -->
 ## 6. 仓库级算子注册与 dependency_parser 可发现性
 
 **重要**：算子代码目录创建后，必须确保该算子能被仓库的构建系统发现。ops-nn / ops-transformer 等仓库使用 `scripts/util/dependency_parser.py` 解析算子依赖关系。
@@ -343,6 +349,7 @@ extern "C" __global__ __aicore__ void op_name(
    cd {workspace_root}/<repo> && python scripts/util/dependency_parser.py --ops <op_name>
    ```
 
+<!-- @keywords: operator_list.yaml, CI, does not configed op, scripts/ci, 算子注册, build.sh -->
 ## 7. CI 构建系统算子注册（operator_list.yaml）
 
 **重要**：新算子代码写入目标仓库后，还需注册到 CI 构建配置文件中。

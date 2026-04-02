@@ -4,6 +4,7 @@
      @platform: ascend950 -->
 # Tiling Pattern: Reduction (ascend950)
 
+<!-- @keywords: reduction, reduce_sum, reduce_max, reduce_min, reduce_mean, reduce_prod, 聚合, axes -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -19,6 +20,7 @@ Level 4（复杂模式）：全局聚合，可能需要多遍遍历
 
 ---
 
+<!-- @keywords: atvoss/reduce, Tiling4ReduceOp, ReduceSumOp, ReduceMaxOp, ReduceMinOp, argmax, 手写 -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -31,6 +33,7 @@ Level 4（复杂模式）：全局聚合，可能需要多遍遍历
 
 ---
 
+<!-- @keywords: PatternID, loopARCount, loopInnerARCount, GET_TPL_TILING_KEY, reduce_base_struct.h, ASCENDC_TPL_ARGS_DECL -->
 ## 3. Tiling 算法
 
 ### 3.1 框架自动分区
@@ -73,6 +76,7 @@ context->SetTilingKey(tilingKey);
 
 ---
 
+<!-- @keywords: ReduceOpInputParam, ReduceOpTmpl, GetInputParam, ReduceTilingKey, ReduceOpCompileInfo, DAGSch, arch35 -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 arch35 (ascend950) — `_tiling_arch35.cpp`
@@ -193,6 +197,7 @@ ASCENDC_TPL_ARGS_DECL(MyReduceOp, REDUCE_TPL_KEY_DECL());
 
 ---
 
+<!-- @keywords: reduce_sum_v2, reduce_max_v2, ops-math, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：reduce_sum_v2
@@ -208,6 +213,7 @@ ASCENDC_TPL_ARGS_DECL(MyReduceOp, REDUCE_TPL_KEY_DECL());
 
 ---
 
+<!-- @keywords: dtype分发, bf16, fp16, axes处理, 负数axis, TilingKey不可硬编码, ReduceOpCompileInfo, blockDim禁止手动设置 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 dtype 分发必须覆盖所有支持类型

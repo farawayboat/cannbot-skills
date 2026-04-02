@@ -7,6 +7,7 @@
 本文档说明 ascend950 平台上 Ascend C 算子在 **regbase 编程模式** 下的完整工程结构、各文件职责和实现模板。
 ascend950 regbase 使用 **arch35 架构**，核心文件为 `_apt.cpp` + `_regbase.h`，tiling 位于 `arch35/` 子目录。
 
+<!-- @keywords: 目录布局, _apt.cpp, _regbase.h, _struct.h, arch35, op_host, op_kernel, CMakeLists, add_all_modules_sources, add_modules_sources -->
 ## 1. 目录结构
 
 ### 1.1 ops-math regbase 目录布局（ascend950 典型）
@@ -85,6 +86,7 @@ add_modules_sources(HOSTNAME ${OPHOST_NAME} MODE PRIVATE DIR ${CMAKE_CURRENT_SOU
     TILING_DIR ${SUPPORT_TILING_DIR} DISABLE_IN_OPP TRUE)
 ```
 
+<!-- @keywords: _def.cpp, _infershape.cpp, _tiling_arch35.cpp, _regbase.h, _apt.cpp, _struct.h, BEGIN_TILING_DATA_DEF, InferShape4Elewise, CompileInfo, TilingPrepare, graph/types.h禁止 -->
 ## 2. 各文件详解
 
 ### 2.1 op_host/<op_name>_def.cpp — 算子定义
@@ -422,6 +424,7 @@ int main() {
 }
 ```
 
+<!-- @keywords: elementwise, broadcast, 带属性算子, BroadcastBaseTiling, ASCENDC_TPL_ARGS_DECL, MicroAPI -->
 ## 3. 不同算子类型的文件差异
 
 ### 3.1 一元 elementwise（如 abs, relu, exp）
@@ -456,10 +459,12 @@ int main() {
 | _regbase.h | 从 TilingData 读取属性字段在 MicroAPI 计算中使用 |
 | _apt.cpp | 通过 TilingData 传入属性值 |
 
+<!-- @keywords: coding_conventions, 命名规范 -->
 ## 4. 命名规范
 
 命名规范详见 `coding_conventions.md`。
 
+<!-- @keywords: include, kernel_operator.h, register/op_def_registry.h, tiling_api.h, platform_ascendc.h, kernel_tiling.h -->
 ## 5. Include 路径惯例
 
 ```cpp
@@ -480,6 +485,7 @@ int main() {
 #include "../../op_kernel/<op_name>_struct.h"            // _tiling.h 中引用
 ```
 
+<!-- @keywords: dependency_parser, OPTYPE, add_subdirectory, is not exists, 算子注册, 构建系统 -->
 ## 6. 仓库级算子注册与 dependency_parser 可发现性
 
 **重要**：算子代码目录创建后，必须确保该算子能被仓库的构建系统发现。ops-nn / ops-transformer 等仓库使用 `scripts/util/dependency_parser.py` 解析算子依赖关系。
@@ -496,6 +502,7 @@ int main() {
    cd {workspace_root}/<repo> && python scripts/util/dependency_parser.py --ops <op_name>
    ```
 
+<!-- @keywords: operator_list.yaml, CI, does not configed op, scripts/ci, 算子注册, build.sh -->
 ## 7. CI 构建系统算子注册（operator_list.yaml）
 
 **重要**：新算子代码写入目标仓库后，还需注册到 CI 构建配置文件中。

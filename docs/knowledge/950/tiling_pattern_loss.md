@@ -4,6 +4,7 @@
      @platform: ascend950 -->
 # Tiling Pattern: Loss (ascend950)
 
+<!-- @keywords: loss, smooth_l1, cross_entropy, mse_loss, kl_div, reduction, elementwise, reduce -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -20,6 +21,7 @@ smooth_l1_loss, l1_loss, mse_loss, cross_entropy_loss, kl_div, binary_cross_entr
 
 ---
 
+<!-- @keywords: reduction, none, sum, mean, ElewiseBaseTiling, Tiling4ReduceOp, 双框架组合 -->
 ## 2. 框架 vs 手写决策
 
 **关键决策**：Loss 算子的 tiling 策略由 `reduction` 属性决定。
@@ -34,6 +36,7 @@ smooth_l1_loss, l1_loss, mse_loss, cross_entropy_loss, kl_div, binary_cross_entr
 
 ---
 
+<!-- @keywords: 双DAG, ElewiseOpDag, ReduceSumOp, ReduceMeanOp, GET_TPL_TILING_KEY, EleBaseTilingData, ReduceOpTilingData -->
 ## 3. Tiling 算法
 
 ### 3.1 双 DAG 架构
@@ -128,6 +131,7 @@ struct SmoothL1LossV2TilingKey {
 
 ---
 
+<!-- @keywords: TilingEle, TilingReduce, ReduceOpInputParam, ReduceOpTmpl, Tiling4ReduceOp, DTYPE_2_INT_KEY, arch35 -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 arch35 (ascend950) — 核心模式
@@ -237,6 +241,7 @@ private:
 
 ---
 
+<!-- @keywords: smooth_l1_loss_v2, mse_loss_v2, l2_loss, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：smooth_l1_loss_v2
@@ -257,6 +262,7 @@ private:
 
 ---
 
+<!-- @keywords: reduction=none禁止Reduce, 全轴reduce, TilingKey编码, workspace, mean除法, CompileInfo -->
 ## 6. 模式专属陷阱
 
 ### 6.1 reduction="none" 时不能用 Reduce 框架（致命）

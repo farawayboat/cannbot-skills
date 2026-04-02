@@ -9,6 +9,7 @@
 
 ---
 
+<!-- @keywords: Binary-Add Tree, ReduceMax, ReduceSum, work buffer, 对齐要求, log2(N), fp32, fp16 -->
 ## 1. Binary-Add 归约原理
 
 ### 1.1 ReduceMax/ReduceSum 内部机制
@@ -56,6 +57,7 @@ int64_t countAlign = (actualCount + 7) / 8 * 8;  // fp32: align to 8
 
 ---
 
+<!-- @keywords: ReduceMax, ReduceSum, ReduceMin, WholeReduceMax, WholeReduceSum, workBuf, LocalTensor, count, 归约API -->
 ## 2. regbase API 签名 (ascend950, arch35)
 
 regbase 归约 API 使用 work buffer, 需要显式传入 count:
@@ -118,6 +120,7 @@ WholeReduceMax(dst, src, count);
 
 ---
 
+<!-- @keywords: 跨段归约, non-full-load, globalMax, globalSum, Duplicate, padding, 段间聚合 -->
 ## 3. 跨 Segment 归约聚合
 
 ### 3.1 场景说明
@@ -196,6 +199,7 @@ float recipSum = 1.0f / globalSum;
 
 ---
 
+<!-- @keywords: 动态长度, pad, Duplicate, FLT_MAX, 对齐, countAlign, 未对齐count -->
 ## 4. 动态长度归约
 
 ### 4.1 问题场景
@@ -237,6 +241,7 @@ if (countAlign > actualCount) {
 
 ---
 
+<!-- @keywords: UB预算, work buffer, 复用, Full-Load, Non-Full-Load, ubFactor, 最小buffer, 248KB -->
 ## 5. Work Buffer 分配模式
 
 ### 5.1 UB 预算分配

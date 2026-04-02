@@ -4,6 +4,7 @@
      @platform: ascend950 -->
 # Tiling Pattern: Interpolation (ascend950)
 
+<!-- @keywords: interpolation, upsample, bilinear, bicubic, nearest, resize, grid_sample, 空间维度 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -20,6 +21,7 @@ Level 3-4：空间维度 tiling + 坐标映射 + 邻域计算
 
 ---
 
+<!-- @keywords: 手写tiling, nearest, bilinear, bicubic, 无框架 -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -30,6 +32,7 @@ Level 3-4：空间维度 tiling + 坐标映射 + 邻域计算
 
 ---
 
+<!-- @keywords: 空间维度分区, FindBest2DTiling, FindBest3DTiling, ComputeScale, align_corners, UB预算, 坐标映射, H_out, W_out -->
 ## 3. Tiling 算法
 
 ### 3.1 空间维度分区策略
@@ -117,6 +120,7 @@ constexpr int64_t TILING_KEY_BICUBIC_NORMAL = 10001;        // 2D bicubic 正常
 
 ---
 
+<!-- @keywords: arch35, _tiling_arch35.cpp, scaleH, scaleW, channels, batchSize, SetBlockDim, UpsampleTilingData -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 arch35 (ascend950) — `_tiling_arch35.cpp`
@@ -206,6 +210,7 @@ ge::graphStatus TilingForUpsample(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: upsample_nearest3d, resize_bicubic_v2, grid_sample, ops-cv, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：upsample_nearest3d
@@ -225,6 +230,7 @@ ge::graphStatus TilingForUpsample(gert::TilingContext* context)
 
 ---
 
+<!-- @keywords: 空间维度tiling, 输入重叠, align_corners, NCHW, NHWC, grad算子, 原子加 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 空间维度 tiling，不是元素数 tiling（致命）

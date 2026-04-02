@@ -4,6 +4,7 @@
      @platform: ascend950 -->
 # Tiling Pattern: Normalization (ascend950)
 
+<!-- @keywords: normalization, rms_norm, layer_norm, group_norm, batch_norm, add_layer_norm, 归一化, 统计量 -->
 ## 1. 适用范围
 
 ### 算子特征识别
@@ -19,6 +20,7 @@ Level 4（复杂模式）：全局聚合（行级），多遍遍历（可能需�
 
 ---
 
+<!-- @keywords: 手写tiling, 无框架, 融合norm, add_rms_norm -->
 ## 2. 框架 vs 手写决策
 
 | 场景 | 方案 | 说明 |
@@ -30,6 +32,7 @@ Level 4（复杂模式）：全局聚合（行级），多遍遍历（可能需�
 
 ---
 
+<!-- @keywords: Full-Load, Split, numCol, numRow, ubFactor, blockFactor, colFoldFactor, epsilon, avgFactor, UB预算 -->
 ## 3. Tiling 算法
 
 ### 3.1 多遍模式选择决策树
@@ -103,6 +106,7 @@ constexpr uint32_t RMSNORM_REGBASE_SPLIT_BF16 = 612;
 
 ---
 
+<!-- @keywords: arch35, _tiling_arch35.cpp, GetCoreNum, GetCoreMemSize, SetTilingKey, numColAlign, 二分累加, avgFactor -->
 ## 4. Host Tiling 实现模板
 
 ### 4.1 arch35 (ascend950) — 核心 tiling 逻辑
@@ -204,6 +208,7 @@ float avgFactor = 1.0f / static_cast<float>(numCol);
 
 ---
 
+<!-- @keywords: rms_norm, add_rms_norm, layer_norm_v3, ops-nn, 参考算子 -->
 ## 5. 标杆参考算子
 
 ### 主参考：rms_norm
@@ -223,6 +228,7 @@ float avgFactor = 1.0f / static_cast<float>(numCol);
 
 ---
 
+<!-- @keywords: 跨核拆行禁止, 32B对齐, epsilon传递, Full-Load行循环, colFoldFactor, 二分累加精度 -->
 ## 6. 模式专属陷阱
 
 ### 6.1 不能跨核拆分一行（致命）
