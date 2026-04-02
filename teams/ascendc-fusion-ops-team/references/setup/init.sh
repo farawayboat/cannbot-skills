@@ -117,7 +117,7 @@ YAML
 # --- 3. Agent 注册（Claude Code 专用）---
 echo ""
 echo "注册 Agent..."
-CLAUDE_AGENTS_DIR="$WORKSPACE_ROOT/.claude/agents"
+CLAUDE_AGENTS_DIR="$TEAM_DIR/.claude/agents"
 AGENT_SOURCE_DIR="$WORKSPACE_ROOT/agents/ascendc-fusion-ops"
 
 if [ -d "$AGENT_SOURCE_DIR" ]; then
