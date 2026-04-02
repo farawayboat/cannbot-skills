@@ -105,12 +105,17 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ```
 阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
 源码路径: {workspace_root}/{repo}/{category}/{ref_op}/
-要求返回（总计不超过 200 行）:
+要求返回（总计不超过 300 行）:
 1. 文件结构（列出所有文件及其职责）
 2. TilingData 关键字段
 3. Tiling 策略（UB 预算、核间分配、full-load/loop 判断）
 4. Kernel 计算流程（关键 API 调用序列）
 5. 特殊处理（数值稳定性、对齐、padding）
+6. **实际调用的 AscendC API 清单**（新增，重要）：
+   - 每个 API 的函数名 + 调用签名（模板参数、关键实参）
+   - 调用场景（用于什么计算步骤）
+   - 所在文件和行号
+   重点提取：dtype cast、reduce、数学运算、数据搬运的具体 API 用法
 只读代码，不做修改。
 ```
 
@@ -168,7 +173,42 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 #### 2.1b 设计
 
-全部子 agent 返回后，主 agent 汇总卡片内容 + 全部子 agent 摘要 → 写 design.md
+全部子 agent 返回后：
+
+**Step A：主 agent 写 design 草稿**
+汇总卡片内容 + 全部子 agent 摘要 → 写 design.md 草稿（计算流程确定，API 待确认）
+
+**Step B：并行执行**
+- **API 查询 agent**（后台 dispatch）：根据 design 草稿的计算流程，从 API 白名单中查找确认可用的硬件指令
+  **调度**：ascendc-fusion-ops-gatherer (sonnet)
+  **Task prompt**：
+  ```
+  根据以下计算需求，从 API 白名单中查找可用的硬件指令。
+  
+  计算需求（从 design 草稿提取）：
+  {列出 design 草稿中的每个计算步骤，如：bf16→fp32 cast、向量乘法、行内 reduce sum、rsqrt、fp32→fp8_e4m3 量化}
+  
+  查找范围：
+  - {PLATFORM_DIR}/api_whitelist.md
+  - {PLATFORM_DIR}/api_reference_sync.md
+  - {PLATFORM_DIR}/api_reference_host.md
+  
+  返回每个需求对应的：
+  - API 名称 + 完整函数签名（模板参数、关键实参）
+  - 支持的 dtype
+  - 注意事项（如有）
+  - 如果没找到对应 API，明确标注"无硬件指令，需软件实现"
+  ```
+- **主 agent 写 implementation_plan.md**（并行，不需要等 API 查询结果）
+
+**Step C：API 查询返回后**
+主 agent 把确认的 API 写入 design.md 定稿的计算流程中，格式如：
+```
+3. ReduceSum → 使用 WholeReduceSum（api_whitelist §X.X，签名：...）
+7. rsqrt → 使用 Rsqrt 指令（api_reference_sync.md，签名：...）
+```
+
+产出：output/{op_name}/design.md（定稿）
 产出：output/{op_name}/design.md
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 展示设计摘要给用户确认。
