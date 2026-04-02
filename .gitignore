@@ -16,3 +16,4 @@ reviews/
 .state/
 __pycache__/
 *.pyc
+.claude/agents/
