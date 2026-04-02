@@ -30,6 +30,87 @@ STOP_WORDS = frozenset({
     "value", "name", "mode", "num", "count", "index", "result",
 })
 
+# Synonym groups: canonical term → list of synonyms (including aliases,
+# Chinese translations, and related API names).
+SYNONYMS = {
+    "rsqrt": ["倒数平方根", "Newton-Raphson", "reciprocal_sqrt", "Rsqrt"],
+    "fp8": ["e4m3", "e5m2", "float8", "mxfp8", "fp8e4m3_t", "fp8_e4m3fn_t"],
+    "reduce": ["归约", "ReduceSum", "WholeReduceSum", "累加", "ReduceMax"],
+    "broadcast": ["广播", "BroadcastTo"],
+    "cast": ["类型转换", "Cast", "CAST_B16_TO_B32", "CAST_B32_TO_B16", "dtype转换"],
+    "tiling": ["切分", "分片", "TilingData", "tileLength", "TilingKey"],
+    "contiguous": ["连续", "IgnoreContiguous", "non_contiguous"],
+    "double_buffer": ["双缓冲", "TQue", "EnQue", "DeQue"],
+    "norm": ["归一化", "RmsNorm", "LayerNorm", "BatchNorm"],
+    "quant": ["量化", "Quantize", "MxQuant", "DynamicQuant"],
+    "softmax": ["SoftMax", "LogSoftmax", "safe_softmax"],
+    "mask": ["掩码", "MaskReg", "UpdateMask", "MASK_PLACEHOLDER"],
+    "sync": ["同步", "SetFlag", "WaitFlag", "PipeBarrier", "HardEvent"],
+    "workspace": ["工作空间", "Workspace", "GetWorkspace"],
+}
+
+# Build reverse index: every synonym (lowercased) → set of all terms in the group
+_REVERSE_SYNONYMS: dict[str, set[str]] = {}
+for _canonical, _aliases in SYNONYMS.items():
+    _all_terms = {_canonical} | set(_aliases)
+    for _term in _all_terms:
+        _REVERSE_SYNONYMS.setdefault(_term.lower(), set()).update(_all_terms)
+
+
+def expand_synonyms(keywords: set[str]) -> set[str]:
+    """Expand a keyword set with synonyms from the SYNONYMS table.
+
+    For each keyword, look up all synonym groups it belongs to (via reverse
+    index) and add every term in those groups to the result.
+    """
+    expanded = set(keywords)
+    for kw in keywords:
+        matches = _REVERSE_SYNONYMS.get(kw.lower(), set())
+        expanded.update(matches)
+    return expanded
+
+
+def _normalize_case(s: str) -> str:
+    """Convert CamelCase to snake_case for fuzzy comparison.
+
+    Example: 'IgnoreContiguous' → 'ignore_contiguous'
+    """
+    # Insert underscore before uppercase letters that follow lowercase letters
+    result = re.sub(r'([a-z0-9])([A-Z])', r'\1_\2', s)
+    return result.lower()
+
+
+def _fuzzy_match(kw: str, target: str) -> bool:
+    """Check if keyword *kw* fuzzy-matches *target*.
+
+    Matching strategies (any one succeeds):
+    1. Substring match (case-insensitive) — existing behaviour
+    2. Prefix match (case-insensitive, keyword length >= 3)
+    3. CamelCase ↔ snake_case normalised match
+    """
+    kw_lower = kw.lower()
+    target_lower = target.lower()
+
+    # 1. Substring match
+    if kw_lower in target_lower:
+        return True
+
+    # 2. Prefix match (keyword is a prefix of target, min 3 chars)
+    if len(kw_lower) >= 3 and target_lower.startswith(kw_lower):
+        return True
+
+    # 3. CamelCase ↔ snake_case normalised match
+    if _normalize_case(kw) == _normalize_case(target):
+        return True
+
+    # Also check substring on normalised forms
+    kw_norm = _normalize_case(kw)
+    target_norm = _normalize_case(target)
+    if kw_norm in target_norm:
+        return True
+
+    return False
+
 # Map agent prompt names to @agents tag abbreviations
 AGENT_ABBREV = {
     "implementer": "impl",
@@ -191,6 +272,9 @@ def match_sections(
     agent_abbrev = AGENT_ABBREV.get(agent, agent)
     results = []
 
+    # Expand keywords with synonyms before matching
+    keywords = expand_synonyms(keywords)
+
     for sec in sections:
         # Agent filter: if section has @agents, check if current agent matches
         if sec["agents"] and agent_abbrev not in sec["agents"]:
@@ -206,14 +290,14 @@ def match_sections(
             if kw_lower in STOP_WORDS:
                 continue
 
-            # Phase 1: @keywords match (highest weight)
-            if any(kw_lower in k.lower() for k in sec["keywords"]):
+            # Phase 1: @keywords match (highest weight) — fuzzy
+            if any(_fuzzy_match(kw, k) for k in sec["keywords"]):
                 score += 2
                 matched_kws.append(kw)
                 continue
 
-            # Phase 2: title match (medium weight)
-            if kw_lower in sec["title"].lower():
+            # Phase 2: title match (medium weight) — fuzzy
+            if _fuzzy_match(kw, sec["title"]):
                 score += 1
                 matched_kws.append(kw)
 

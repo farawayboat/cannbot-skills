@@ -118,6 +118,91 @@ def test_910b_platform():
     assert "§28" in sections, f"Expected §28 in 910b results: {sections}"
 
 
+def test_synonym_expansion():
+    """expand_synonyms should add all related terms for a known keyword."""
+    # Import directly
+    sys.path.insert(0, str(SCRIPT.parent))
+    from knowledge_match import expand_synonyms
+
+    result = expand_synonyms({"rsqrt"})
+    assert "Newton-Raphson" in result
+    assert "reciprocal_sqrt" in result
+    assert "Rsqrt" in result
+    assert "倒数平方根" in result
+    # Original keyword preserved
+    assert "rsqrt" in result
+
+    # Reverse lookup: synonym → canonical + siblings
+    result2 = expand_synonyms({"e4m3"})
+    assert "fp8" in result2
+    assert "e5m2" in result2
+    assert "mxfp8" in result2
+
+    # Unknown keyword passes through unchanged
+    result3 = expand_synonyms({"unknown_xyz"})
+    assert result3 == {"unknown_xyz"}
+
+
+def test_fuzzy_matching():
+    """_fuzzy_match should handle substring, prefix, and CamelCase ↔ snake_case."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from knowledge_match import _fuzzy_match, _normalize_case
+
+    # Substring match (existing behaviour)
+    assert _fuzzy_match("Contiguous", "IgnoreContiguous")
+    assert _fuzzy_match("fp8", "mxfp8_support")
+
+    # Prefix match (>= 3 chars)
+    assert _fuzzy_match("Reduce", "ReduceMax")
+    assert _fuzzy_match("Broad", "BroadcastTo")
+    assert not _fuzzy_match("Re", "Xyz_Ab")  # too short for prefix, no substring
+
+    # CamelCase ↔ snake_case
+    assert _normalize_case("IgnoreContiguous") == "ignore_contiguous"
+    assert _normalize_case("ReduceMax") == "reduce_max"
+    assert _fuzzy_match("ignore_contiguous", "IgnoreContiguous")
+    assert _fuzzy_match("IgnoreContiguous", "ignore_contiguous")
+
+    # No match
+    assert not _fuzzy_match("xyz_unrelated", "ReduceMax")
+
+
+def test_synonym_integration():
+    """End-to-end: 'rsqrt' keyword should match a section tagged with 'Newton-Raphson'."""
+    sys.path.insert(0, str(SCRIPT.parent))
+    from knowledge_match import match_sections, expand_synonyms
+
+    # Create a fake section with @keywords containing a synonym
+    sections = [{
+        "file": "test.md",
+        "section": "§99",
+        "line": 1,
+        "end_line": 50,
+        "title": "Reciprocal Square Root Pitfalls",
+        "agents": [],
+        "keywords": ["Newton-Raphson", "precision"],
+    }]
+
+    # Without synonym expansion, "rsqrt" would NOT match "Newton-Raphson"
+    # With expansion (integrated in match_sections), it should match
+    matched = match_sections(sections, {"rsqrt"}, agent="implementer", top=5)
+    assert len(matched) >= 1, "rsqrt should match via synonym Newton-Raphson"
+    assert matched[0]["section"] == "§99"
+
+    # Also verify fp8 → e4m3 synonym chain
+    sections2 = [{
+        "file": "test.md",
+        "section": "§FP8",
+        "line": 1,
+        "end_line": 50,
+        "title": "FP8 Data Types",
+        "agents": [],
+        "keywords": ["e4m3", "e5m2", "float8"],
+    }]
+    matched2 = match_sections(sections2, {"fp8"}, agent="implementer", top=5)
+    assert len(matched2) >= 1, "fp8 should match via synonym e4m3/e5m2"
+
+
 if __name__ == "__main__":
     import pytest
     sys.exit(pytest.main([__file__, "-v"]))
