@@ -39,3 +39,12 @@
 
 - [ ] 完善文档和示例
 - [ ] 建立持续集成流程
+
+## 外部资源
+
+- [OpenCode 文档](https://opencode.ai)
+- [Python PEP 8](https://peps.python.org/pep-0008/)
+- [Superpowers](https://github.com/obra/superpowers)
+- [Oh My Openagent](https://github.com/code-yeongyu/oh-my-openagent)
+- [Every Claude Code](https://github.com/affaan-m/everything-claude-code)
+- [OpenAI 官方博客：用 Skills 加速开源项目维护](https://mp.weixin.qq.com/s/xiGwSmmJiUK4C8FqPWkiXw) - Skills 加速项目维护的最佳实践

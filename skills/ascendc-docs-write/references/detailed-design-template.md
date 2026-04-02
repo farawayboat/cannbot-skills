@@ -64,7 +64,7 @@ ${op_name}/
 │   │   ├── ${op_name}_tiling_key.h
 │   │   └── ${op_name}_tiling_data.h
 │   └── arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)
-├── op_api/                     # ACLNN接口（可选，框架支持自动生成）
+├── op_api/                     # ACLNN接口
 │   ├── aclnn_${op_name}.h
 │   ├── aclnn_${op_name}.cpp
 │   ├── ${op_name}.h
@@ -337,7 +337,7 @@ if constexpr (std::is_same_v<D_T_X, half> && IS_SPLIT == 1) {
 
 **必需**：`op_host/`, `op_kernel/`, `tests/`, `CMakeLists.txt`
 
-**可选**：`op_api/`（框架可自动生成）, `op_graph/`（图模式需要）
+**可选**：`op_graph/`（图模式需要）
 
 ---
 
