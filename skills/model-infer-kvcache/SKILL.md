@@ -64,7 +64,7 @@ attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
 
 **改造边界**：只改 attention 计算（→FA）和 cache 存储（→scatter_update_）。上游（QKV projection、RoPE 等）保持不变，layout 不匹配时在接缝处 transpose/reshape 适配。
 
-**参考文件**：`cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py`（BSH）、`cann-recipes-infer/models/gpt-oss/models/modeling_gpt_oss.py`（TND）
+**参考文件**：`cann-recipes-infer/models/qwen3_moe/models/modeling_qwen3_moe.py`（BSH）、`cann-recipes-infer/models/gpt_oss/models/modeling_gpt_oss.py`（TND）
 
 ---
 
@@ -105,7 +105,7 @@ attn_output, _ = FA_OP(
 )
 ```
 
-**参考文件**：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`、`cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py`
+**参考文件**：`cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py`、`cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py`
 
 ---
 
@@ -134,7 +134,7 @@ attn_output, _ = FA_OP(
 - MLA query D 仅支持 512 或 128
 - MLA D=512 时仅支持 `sparse_mode` 为 0、3、4
 
-**参考文件**：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`（`forward_absorb()`）
+**参考文件**：`cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py`（`forward_absorb()`）
 
 ---
 
@@ -261,7 +261,7 @@ kv_len = kv_len + 1   # [513, 257], [514, 258], ...
 # 3. position_ids → RoPE 位置编码
 ```
 
-**kv_len 是 Runner 层变量，各层只读不写。** `kv_len` 作为参数传入所有 Transformer 层，`scatter_update_` 使用同一个 `kv_len` 写入每层各自的缓存。不应在 attention/cache 内部递增 kv_len——否则 Prefill 阶段各层写入位置逐层偏移，精度损坏。参考 `cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py`。
+**kv_len 是 Runner 层变量，各层只读不写。** `kv_len` 作为参数传入所有 Transformer 层，`scatter_update_` 使用同一个 `kv_len` 写入每层各自的缓存。不应在 attention/cache 内部递增 kv_len——否则 Prefill 阶段各层写入位置逐层偏移，精度损坏。参考 `cann-recipes-infer/models/qwen3_moe/models/modeling_qwen3_moe.py`。
 
 ### 3.6 数据流总览
 
@@ -359,7 +359,7 @@ else:           # Decode
     sparse_mode = 0
     atten_mask = None
 ```
-参考：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py` 的 Prefill/Decode 分支逻辑
+参考：`cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py` 的 Prefill/Decode 分支逻辑
 
 ### 高频错误速查
 
