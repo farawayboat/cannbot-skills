@@ -37,6 +37,21 @@
 - **不放代码**：代码片段放 commit 或设计文档
 - **不放结果**：测试结果放 `./tests/reports/` 目录
 
+## Subagent 日志摘要输出要求
+
+每个 Subagent 任务完成后，必须在输出末尾追加【日志摘要】段落，格式如下：
+
+```markdown
+---
+## 日志摘要（供主 Agent 写入 LOG.md）
+- **状态**: ✅完成 / ❌失败
+- **关键结论**: 1 行摘要
+- **新增文件**: 相对路径列表
+- **问题**: 如有，链接到 ./issues/issue_{YYYYMMDD}_{关键词}.md
+```
+
+**注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
+
 ## 报告格式通用规范
 
 所有验收报告必须包含以下字段，供主 Agent 解析判断：
@@ -110,10 +125,12 @@ scene: requirement-analysis
 【输出】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - aclnnAPI 接口文档：ops/{operator_name}/docs/aclnn{OperatorName}.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 需求文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
 - aclnnAPI 接口文档包含：产品支持情况、功能说明、函数原型、参数说明、返回值、约束说明（调用示例占位）
+- 日志摘要已输出
   "
 }
 ```
@@ -137,10 +154,12 @@ scene: design
 【输出】
 - 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 迭代执行计划：ops/{operator_name}/docs/PLAN.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
 2. 迭代执行计划包含：迭代一穿刺列表、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定规则
+3. 日志摘要已输出
   "
 }
 ```
@@ -164,11 +183,13 @@ scene: test-design
 【输出】
 - 测试设计文档：ops/{operator_name}/docs/TEST.md
 - 测试用例：ops/{operator_name}/tests/st/testcases/
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求")
 
 【验收标准】
 - 测试场景覆盖正常/边界
 - 用例分级完成（L0门槛/L1功能）
 - 精度标准已定义
+- 日志摘要已输出
   "
 }
 ```
@@ -189,10 +210,12 @@ Task 调用参数：
 
 【输出】
 - 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 自定义算子包编译通过
 - Kernel二进制成功生成
+- 日志摘要已输出
   "
 }
 ```
@@ -229,11 +252,13 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 【输出】
 - 输出目录：ops/{operator_name}/probe/{task_name}/
 - 验证结果：ops/{operator_name}/probe/{task_name}/RESULT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
 3. RESULT.md 已生成，包含状态和验证摘要
+4. 日志摘要已输出
 
 ⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
   "
@@ -273,11 +298,13 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 【输出】
 - 输出目录：ops/{operator_name}/probe/{task_name}/
 - 验证结果：ops/{operator_name}/probe/{task_name}/RESULT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 1. 编译通过
 2. NPU 运行结果比对通过（精度要求从需求分析文档获取）
 3. RESULT.md 已生成，包含状态和验证摘要
+4. 日志摘要已输出
 
 ⚠️ **仅完成编译不算通过，必须在 NPU 上实际运行并验证**
   "
@@ -302,11 +329,13 @@ UT开发
 
 【输出】
 - UT用例：ops/{operator_name}/tests/ut/
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 迭代一：核心路径UT通过
 - 迭代二：Tiling分支UT覆盖达标
 - 迭代三：UT全覆盖且无回归
+- 日志摘要已输出
   "
 }
 ```
@@ -331,11 +360,13 @@ scene: test-development
 
 【输出】
 - ST测试工程：ops/{operator_name}/tests/st/
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 迭代一：L0标准用例（基础shape + 单dtype）已实现，Mock编译+CPU Golden自测通过
 - 迭代二：多shape用例已添加，Mock编译+CPU Golden自测通过
 - 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过
+- 日志摘要已输出
   "
 }
 ```
@@ -372,11 +403,13 @@ Task 调用参数：
 【输出】
 - 整合后的算子代码：ops/{operator_name}/op_kernel/
 - 整合报告：ops/{operator_name}/docs/INTEGRATION_REPORT.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 自定义算子包编译通过
 - 多TilingKey代码整合完成
 - 无命名冲突
+- 日志摘要已输出
   "
 }
 ```
@@ -397,6 +430,7 @@ Task 调用参数：
 
 【输出】
 - 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}-integration-report.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
 ```
@@ -419,6 +453,7 @@ Task 调用参数：
 1. UT验证和ST验证通过（NPU结果与golden数据比对）
 2. 当前迭代用例通过（迭代1/2：增量用例；迭代3：全量）
 3. 前序迭代用例无回归（仅迭代2/3需要）
+4. 日志摘要已输出
 
 ⚠️ **仅编译通过不等于验证通过，必须实际运行测试并确认通过率 = 100%**
   "
@@ -445,6 +480,7 @@ scene: test-execution
 
 【输出】
 - 迭代验收报告：ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
 ```
@@ -468,6 +504,7 @@ scene: test-execution
 - 迭代一：L0用例覆盖完整，ST通过率 = 100%
 - 迭代二：多shape用例通过，TilingKey分支覆盖达标，累计通过率 = 100%
 - 迭代三：全dtype + 边界 + 广播用例通过，累计通过率 = 100%（无回归）
+- 日志摘要已输出
   "
 }
 ```
@@ -489,6 +526,7 @@ scene: test-execution
 
 【输出】
 - 最终精度验收报告：ops/{operator_name}/docs/precision-report.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
 ```
@@ -511,6 +549,7 @@ scene: test-execution
 - 使用完整ST测试用例执行精度验收
 - NPU结果比对通过（真实NPU）
 - 通过率 = 100%
+- 日志摘要已输出
   "
 }
 ```
@@ -531,6 +570,7 @@ Task 调用参数：
 
 【输出】
 - 最终性能验收报告：ops/{operator_name}/docs/performance-report.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
 ```
@@ -549,6 +589,7 @@ Task 调用参数：
 
 【验收标准】
 - 性能符合预期或达到对标水平
+- 日志摘要已输出
   "
 }
 ```
@@ -573,11 +614,13 @@ Task 调用参数：
 - 算子 README：ops/{operator_name}/README.md
 - 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
 - 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - README.md 包含：产品支持情况、功能说明、参数说明、约束说明、调用说明（样例链接指向 examples/）
 - examples/test_aclnn_{operator_name}.cpp 已生成，能正确编译并运行通过
 - examples/test_geir_{operator_name}.cpp 已生成，能正确编译并运行通过
+- 日志摘要已输出
   "
 }
 ```
@@ -598,9 +641,11 @@ Task 调用参数：
 
 【输出】
 - 代码检视报告：ops/{operator_name}/docs/review-report.md
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 检查代码规范、与设计文档一致性、潜在问题和风险点
+- 日志摘要已输出
   "
 }
 ```
@@ -621,10 +666,12 @@ Task 调用参数：
 【输出】
 - 更新后的 LOG.md
 - 更新后的 aclnnAPI 接口文档（补充调用示例代码）
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 开发日志刷新完整
 - aclnnAPI 接口文档中的调用示例已补充完整
+- 日志摘要已输出
   "
 }
 ```
