@@ -5,21 +5,20 @@ show_help() {
     cat << 'EOF'
 NPU Model Inference Optimization Environment Installer
 
-Usage: init.sh [level] [tool] [options]
+Usage: init.sh [level] [tool]
 
 Arguments:
   level   - Installation level: "project" (default) or "global"
   tool    - Target tool: "opencode" (default) or "claude"
 
 Options:
-  --full  - Also install AGENTS.md as CLAUDE.md/AGENTS.md (for dedicated optimization projects)
   --help  - Show this help message
 
 Examples:
-  init.sh                          # Project-level, OpenCode, skills + agents only
-  init.sh project claude           # Project-level, Claude Code, skills + agents only
-  init.sh project claude --full    # Same + install CLAUDE.md (dedicated optimization env)
-  init.sh global claude            # Global-level, Claude Code
+  init.sh                      # Project-level, OpenCode
+  init.sh project opencode     # Project-level, OpenCode
+  init.sh project claude       # Project-level, Claude Code
+  init.sh global claude        # Global-level, Claude Code
 
 Installation paths:
   OpenCode project: .opencode/skills/ + .opencode/agents/
@@ -31,20 +30,14 @@ EOF
 
 LEVEL="${1:-project}"
 TOOL="${2:-opencode}"
-FULL_MODE=false
-
-for arg in "$@"; do
-    if [ "$arg" = "--help" ]; then
-        show_help
-        exit 0
-    fi
-    if [ "$arg" = "--full" ]; then
-        FULL_MODE=true
-    fi
-done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+if [ "$LEVEL" = "--help" ]; then
+    show_help
+    exit 0
+fi
 
 if [ "$LEVEL" != "global" ] && [ "$LEVEL" != "project" ]; then
     echo "Error: Invalid level '$LEVEL'. Must be 'global' or 'project'."
@@ -80,7 +73,7 @@ echo "  Skills: $SKILLS_DIR"
 echo "  Agents: $AGENTS_DIR"
 echo ""
 
-# 1. Install skills (only model-infer-*)
+# 1. Install skills (model-infer-* only)
 SOURCE_SKILLS_DIR="$REPO_ROOT/skills"
 echo "Installing skills..."
 
@@ -91,6 +84,7 @@ if [ -d "$SOURCE_SKILLS_DIR" ]; then
             target_dir="$SKILLS_DIR/$skill_name"
             if [ -e "$target_dir" ]; then
                 rm -rf "$target_dir"
+                echo "  Removed existing: $skill_name"
             fi
             mkdir -p "$SKILLS_DIR"
             ln -s "$(realpath "$skill_dir")" "$target_dir"
@@ -101,7 +95,7 @@ else
     echo "  Warning: $SOURCE_SKILLS_DIR not found"
 fi
 
-# 2. Install agents (nested AGENT.md → flat {name}.md)
+# 2. Install agents (nested AGENT.md → flat {name}.md for platform compatibility)
 SOURCE_AGENTS_DIR="$REPO_ROOT/agents"
 echo ""
 echo "Installing agents..."
@@ -114,6 +108,7 @@ if [ -d "$SOURCE_AGENTS_DIR" ]; then
             target_file="$AGENTS_DIR/$agent_name.md"
             if [ -e "$target_file" ]; then
                 rm -f "$target_file"
+                echo "  Removed existing: $agent_name.md"
             fi
             ln -s "$(realpath "$agent_dir/AGENT.md")" "$target_file"
             echo "  Linked: $agent_name.md"
@@ -123,34 +118,38 @@ else
     echo "  Warning: $SOURCE_AGENTS_DIR not found"
 fi
 
-# 3. Optionally install AGENTS.md as CLAUDE.md
+# 3. Install AGENTS.md
 echo ""
-if [ "$FULL_MODE" = true ]; then
-    mkdir -p "$CONFIG_DIR"
-    if [ "$TOOL" = "opencode" ]; then
-        ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/AGENTS.md"
-        echo "Installed: AGENTS.md -> $CONFIG_DIR/AGENTS.md"
-    else
-        ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/CLAUDE.md"
-        echo "Installed: CLAUDE.md -> $CONFIG_DIR/CLAUDE.md"
-    fi
+mkdir -p "$CONFIG_DIR"
+if [ "$TOOL" = "opencode" ]; then
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/AGENTS.md"
+    echo "Installed: AGENTS.md -> $CONFIG_DIR/AGENTS.md"
 else
-    echo "Skipped CLAUDE.md installation (use --full to enable)"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/CLAUDE.md"
+    echo "Installed: CLAUDE.md -> $CONFIG_DIR/CLAUDE.md"
 fi
 
-# 4. Check reference repo
+# 4. Clone reference repo if not in cann-recipes-infer
 echo ""
 if [ -d "executor" ] && [ -d "models" ]; then
     echo "Detected cann-recipes-infer repo. Skill references will work directly."
 else
-    echo "Note: Not in cann-recipes-infer repo."
-    echo "  Skills with repo-specific references (e.g. model path examples) may need"
-    echo "  manual adaptation. Consider running from within the cann-recipes-infer repo."
+    REFERENCE_DIR="$SCRIPT_DIR/cann-recipes-infer"
+    echo "Not in cann-recipes-infer repo."
+    if [ -d "$REFERENCE_DIR" ]; then
+        echo "  Reference repo already exists, pulling latest..."
+        cd "$REFERENCE_DIR" && git pull --quiet && cd "$SCRIPT_DIR"
+    else
+        echo "  Cloning reference repo..."
+        git clone --depth 1 https://gitcode.com/cann/cann-recipes-infer.git "$REFERENCE_DIR"
+    fi
+    echo "  Reference: $REFERENCE_DIR"
+    echo "  Note: For best experience, run from within cann-recipes-infer repo"
 fi
 
 echo ""
 echo "Installation complete!"
 echo ""
 echo "Usage:"
-echo "  - Start optimization: invoke /model-infer-optimize skill"
+echo "  - Start optimization: invoke /model-infer-optimize"
 echo "  - Available skills: model-infer-kvcache, model-infer-fusion, model-infer-graph-mode, etc."
