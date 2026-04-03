@@ -66,7 +66,7 @@ skills/
 ├── agents/            # Agent 定义（Agents 创建）
 │   └── *.md           # Agent 配置文件
 ├── teams/             # Agent Teams 配置（Teams 协同）
-│   └── ascendc-ops-dev-team/  # 算子开发团队
+│   └── ops-registry-invoke/  # 算子开发团队
 └── docs/              # 项目规范文档
     └── STANDARDS.md           # 开发规范总集
  ```

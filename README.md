@@ -26,7 +26,7 @@ CANN Agent 开发平台项目，提供模块化的 Skills、Agents 和 Agent Tea
 ╠══════════════════════════════════════════════════════════════════════════════╣
 ║                                                                              ║
 ║  ┌─────────────────────────────┐        ┌─────────────────────────────┐      ║
-║  │  ascendc-ops-dev-team       │        │  其他 Teams ⬆              │      ║
+║  │  ops-registry-invoke       │        │  其他 Teams ⬆              │      ║
 ║  │  自定义算子开发流程           │        │                             │      ║
 ║  └──────┬──────┬──────┬────────┘        └──────┬──────┬──────┬────────┘      ║
 ║         │      │      │                        │      │      │               ║
@@ -99,8 +99,8 @@ cd teams/kernel-develop-agents/
 完整的自定义算子工程开发
 
 ```bash
-cd teams/ascendc-ops-dev-team/
-# 参考 teams/ascendc-ops-dev-team/quickstart.md
+cd teams/ops-registry-invoke/
+# 参考 teams/ops-registry-invoke/quickstart.md
 ```
 
 ---

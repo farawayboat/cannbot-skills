@@ -413,7 +413,7 @@ MCP（Model Context Protocol）是 Harness Engineering 的一部分——它提�
 └────────────┘                                             ⚪CP3/4          ⚪CP5
 ```
 
-完整配置详见 [算子开发 Team 配置](../teams/ascendc-ops-dev-team/AGENTS.md)。
+完整配置详见 [算子开发 Team 配置](../teams/ops-registry-invoke/AGENTS.md)。
 
 ### 关键原则
 
@@ -593,7 +593,7 @@ CANNBot 实践揭示了系统化方法论对 AI 编程的重要性：
 
 #### CANNBot 的实践
 
-在 `ascendc-ops-dev-team` 中，Session-Learning 通过**开发日志**实现：
+在 `ops-registry-invoke` 中，Session-Learning 通过**开发日志**实现：
 
 ```markdown
 # 开发日志结构
@@ -638,7 +638,7 @@ CANNBot 实践揭示了系统化方法论对 AI 编程的重要性：
 | 文档 | 说明 |
 |-----|------|
 | [开发流程详细指南](../skills/ascendc-kernel-develop-workflow/SKILL.md) | 完整流程指南 |
-| [算子开发 Team 配置](../teams/ascendc-ops-dev-team/AGENTS.md) | Team 配置详解（四阶段五确认点） |
+| [算子开发 Team 配置](../teams/ops-registry-invoke/AGENTS.md) | Team 配置详解（四阶段五确认点） |
 | [开发规范总集](STANDARDS.md) | 核心原则、Skills/Agents/Teams 规范、代码规范、评测体系 |
 
 ---
