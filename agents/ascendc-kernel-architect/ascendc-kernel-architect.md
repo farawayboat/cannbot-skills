@@ -90,15 +90,20 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 根据算子特征确定类型（Reduction / Elementwise / Broadcast / Conversion / MatMul / ...）。
 
-#### Step 1：加载 `/ascendc-tiling-design` 了解成熟算子设计指南
+#### Step 1：查询成熟方案
 
-#### Step 2：补充查询
+加载 `/ascendc-tiling-design`，查询该类别算子是否已有成熟设计方案（场景路由、API 映射、Buffer 规划、数据流）。
 
-**对 `/ascendc-tiling-design` 未覆盖场景或者API等**，进行补充查询：
+- **已有成熟方案** → **无条件采纳**，直接用于 Step 3 输出设计文档。跳过 Step 2。
+- **未覆盖**（该类别尚无文档，或当前算子有特殊需求超出已有方案范围）→ 进入 Step 2 补充查询。
 
-- 使用 `/ascendc-api-best-practices` 验证 tiling-design 未覆盖的 API 参数约束
-- 使用 `/ascendc-docs-search` 查找相关资料
-- 使用 `/ascendc-precision-standard` 评估精度需求（混合精度、数值稳定性、除零保护）
+#### Step 2：补充查询（仅当 Step 1 未覆盖时）
+
+仅对 `/ascendc-tiling-design` **未覆盖的场景** 进行补充查询：
+
+可选skill：
+- `/ascendc-api-best-practices`
+- `/ascendc-docs-search`
 
 ##### API 文档验证
 
@@ -177,8 +182,9 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 | C4 | **必须**资料获取优先从 `asc-devkit/docs/` 目录，示例代码从 `asc-devkit/examples/` 获取 | 资料来源 |
 | C5 | **必须**确认 API 兼容当前环境（从 environment.json 读取 CANN 版本和芯片型号） | 环境兼容 |
 | C6 | **必须**每个选用的 API 查阅 `asc-devkit/docs/api/context/{API名称}*.md` 验证参数签名和类型约束 | API 验证 |
-| C7 | **未验证的 API 禁止写入设计方案** | 幻觉防控 |
+| C7 | **禁止**未验证的 API 禁止写入设计方案 | 幻觉防控 |
 | C8 | **必须**输出两个独立文件（DESIGN.md + PLAN.md），禁止合并 | 文档规范 |
+| C9 | **禁止**Host侧对算子输入tensor做预处理（如：转置等）| 设计原则 |
 
 ### 高风险行为限制
 
