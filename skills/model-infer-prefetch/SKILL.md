@@ -247,7 +247,7 @@ gmm2_prefetch_size = hidden_size * intermediate_size * dtype_bit // moe_tp_size 
 | Line 1261 | kv_a_proj_with_mqa | dense MLP output | 7 MB | 保守值 |
 | Line 1286 | next layer attention | down_proj | 计算值 | 动态计算 |
 
-> 参考文件:`models/longcat-flash/models/modeling_longcat_flash.py`, `models/longcat-flash/models/ffn.py`
+> 参考文件:`cann-recipes-infer/models/longcat-flash/models/modeling_longcat_flash.py`, `cann-recipes-infer/models/longcat-flash/models/ffn.py`
 
 ---
 
@@ -343,7 +343,7 @@ class YourModel:
 
 ### 2. Prefetch 调用模式
 
-**推荐:使用 wrapper 函数**(`executor/utils/common_utils.py`):
+**推荐:使用 wrapper 函数**(`cann-recipes-infer/executor/utils/common_utils.py`):
 ```python
 def npu_prefetch(switch_flag, weight, depend, size, offset=0):
     if switch_flag:
@@ -507,10 +507,10 @@ mlp_output = self.mlp(attn_output)
 
 | 主题 | 文件路径 |
 |-----|---------|
-| npu_prefetch wrapper 函数 | `executor/utils/common_utils.py` (lines 125-129) |
-| LongCat-Flash prefetch 实现 | `models/longcat-flash/models/modeling_longcat_flash.py` (lines 1244, 1259-1264, 1286-1291) |
-| FFN prefetch 大小计算 | `models/longcat-flash/models/ffn.py` (lines 60-68, 76-77) |
-| 配置验证逻辑 | `models/longcat-flash/models/model_setting.py` (lines 45-50) |
-| 配置示例 | `models/longcat-flash/config/README.md` (line 22) |
+| npu_prefetch wrapper 函数 | `cann-recipes-infer/executor/utils/common_utils.py` (lines 125-129) |
+| LongCat-Flash prefetch 实现 | `cann-recipes-infer/models/longcat-flash/models/modeling_longcat_flash.py` (lines 1244, 1259-1264, 1286-1291) |
+| FFN prefetch 大小计算 | `cann-recipes-infer/models/longcat-flash/models/ffn.py` (lines 60-68, 76-77) |
+| 配置验证逻辑 | `cann-recipes-infer/models/longcat-flash/models/model_setting.py` (lines 45-50) |
+| 配置示例 | `cann-recipes-infer/models/longcat-flash/config/README.md` (line 22) |
 | Roofline 分析 | 调用 `npu-roofline-analysis` skill |
 | 图模式适配 | 调用 `model-infer-graph-mode` skill |

@@ -64,7 +64,7 @@ attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
 
 **改造边界**：只改 attention 计算（→FA）和 cache 存储（→scatter_update_）。上游（QKV projection、RoPE 等）保持不变，layout 不匹配时在接缝处 transpose/reshape 适配。
 
-**参考文件**：`models/qwen3-moe/models/modeling_qwen3_moe.py`（BSH）、`models/gpt-oss/models/modeling_gpt_oss.py`（TND）
+**参考文件**：`cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py`（BSH）、`cann-recipes-infer/models/gpt-oss/models/modeling_gpt_oss.py`（TND）
 
 ---
 
@@ -105,7 +105,7 @@ attn_output, _ = FA_OP(
 )
 ```
 
-**参考文件**：`models/deepseek-r1/models/modeling_deepseek.py`、`models/deepseek-v3.2-exp/models/modeling_deepseek.py`
+**参考文件**：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`、`cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py`
 
 ---
 
@@ -134,7 +134,7 @@ attn_output, _ = FA_OP(
 - MLA query D 仅支持 512 或 128
 - MLA D=512 时仅支持 `sparse_mode` 为 0、3、4
 
-**参考文件**：`models/deepseek-r1/models/modeling_deepseek.py`（`forward_absorb()`）
+**参考文件**：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`（`forward_absorb()`）
 
 ---
 
@@ -177,7 +177,7 @@ block 内偏移     = seq_pos % block_size
 静态预分配，推理全程**不变**：
 
 ```python
-# 参考: models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 809-820)
+# 参考: cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 809-820)
 num_blocks_per_seq = max_seq_len // block_size
 total_blocks = batch_size * num_blocks_per_seq
 
@@ -195,7 +195,7 @@ block_table = torch.arange(0, total_blocks).reshape(batch_size, -1).to(torch.int
 
 **Prefill** —— 每个 batch 写入多个 token：
 ```python
-# 参考: models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2275-2282)
+# 参考: cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2275-2282)
 all_tensors = []
 for i, seq_len in enumerate(kv_len):
     all_tensors.append(torch.arange(max_seq_len * i, seq_len.item() + max_seq_len * i, ...))
@@ -209,7 +209,7 @@ slot_mapping = torch.cat(all_tensors)
 
 **Decode** —— 每个 batch 写入 1 个 token：
 ```python
-# 参考: models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2283-2284)
+# 参考: cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2283-2284)
 # 预计算偏移（一次性）
 kv_len_offset = torch.arange(0, batch_size * max_seq_len, max_seq_len, ...).view(-1, 1)
 
@@ -237,7 +237,7 @@ FA 算子需要每个 batch 的实际 KV/Q 长度，构造方式取决于 `input
 | **Decode Q** | `cumsum([1,1])` → [1, 2] | `[1, 1]` |
 
 ```python
-# 参考: models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2286-2301)
+# 参考: cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py (line 2286-2301)
 # TND Prefill 示例:
 actual_seq_lengths_kv = torch.cumsum(kv_len, dim=0)    # [512, 768]
 actual_seq_lengths_q = actual_seq_lengths_kv.clone()
@@ -261,7 +261,7 @@ kv_len = kv_len + 1   # [513, 257], [514, 258], ...
 # 3. position_ids → RoPE 位置编码
 ```
 
-**kv_len 是 Runner 层变量，各层只读不写。** `kv_len` 作为参数传入所有 Transformer 层，`scatter_update_` 使用同一个 `kv_len` 写入每层各自的缓存。不应在 attention/cache 内部递增 kv_len——否则 Prefill 阶段各层写入位置逐层偏移，精度损坏。参考 `models/qwen3-moe/models/modeling_qwen3_moe.py`。
+**kv_len 是 Runner 层变量，各层只读不写。** `kv_len` 作为参数传入所有 Transformer 层，`scatter_update_` 使用同一个 `kv_len` 写入每层各自的缓存。不应在 attention/cache 内部递增 kv_len——否则 Prefill 阶段各层写入位置逐层偏移，精度损坏。参考 `cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py`。
 
 ### 3.6 数据流总览
 
@@ -346,7 +346,7 @@ FA 算子的 `sparse_mode` 决定注意力遮蔽方式，`atten_mask` 配合提�
 ### atten_mask 硬约束
 
 - **dtype**：只允许 `torch.bool`（推荐）、`torch.int8`、`torch.uint8`。浮点类型直接报错
-- **shape**：`sparse_mode=3/4` 时固定 `[2048, 2048]`，与 `max_position_embeddings` 无关。本仓库统一用 `get_init_attn_mask(2048, device)` 构造（见 `executor/utils/common_utils.py` 的 `get_init_attn_mask` 函数）
+- **shape**：`sparse_mode=3/4` 时固定 `[2048, 2048]`，与 `max_position_embeddings` 无关。本仓库统一用 `get_init_attn_mask(2048, device)` 构造（见 `cann-recipes-infer/executor/utils/common_utils.py` 的 `get_init_attn_mask` 函数）
 - **Decode 不需要 mask**：`sparse_mode=0` + `atten_mask=None`
 
 ### Prefill / Decode 标准配置
@@ -359,7 +359,7 @@ else:           # Decode
     sparse_mode = 0
     atten_mask = None
 ```
-参考：`models/deepseek-r1/models/modeling_deepseek.py` 的 Prefill/Decode 分支逻辑
+参考：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py` 的 Prefill/Decode 分支逻辑
 
 ### 高频错误速查
 
@@ -397,10 +397,10 @@ else:           # Decode
 
 > 以下特性仅供参考，尚未完整文档化。
 
-- **KV 并行（KVP）**：KVCache 沿 head 维度切分到多卡。参考 `models/longcat-flash/`
-- **KVCache 量化**：INT8/W8A8C8 量化。参考 `models/deepseek-v3.2-exp/models/offload_cache.py`
-- **CPU-GPU Offload**：`torch_npu.empty_with_swapped_memory` + 异步双流。参考 `models/hstu/modules/gpu_kv_cache_manager.py`
-- **扩散模型缓存（DiT Cache）**：TeaCache/FBCache/TaylorSeer。参考 `module/dit_cache/cache_method.py`
+- **KV 并行（KVP）**：KVCache 沿 head 维度切分到多卡。参考 `cann-recipes-infer/models/longcat-flash/`
+- **KVCache 量化**：INT8/W8A8C8 量化。参考 `cann-recipes-infer/models/deepseek-v3.2-exp/models/offload_cache.py`
+- **CPU-GPU Offload**：`torch_npu.empty_with_swapped_memory` + 异步双流。参考 `cann-recipes-infer/models/hstu/modules/gpu_kv_cache_manager.py`
+- **扩散模型缓存（DiT Cache）**：TeaCache/FBCache/TaylorSeer。参考 `cann-recipes-infer/module/dit_cache/cache_method.py`
 
 ---
 
