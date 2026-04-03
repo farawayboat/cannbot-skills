@@ -51,7 +51,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
-| ascendc-custom-op-to-kernel-launch | 内置算子直调改造模板 |
+| ascendc-registry-invoke-to-direct-invoke | 内置算子直调改造模板 |
 
 #### 调试与测试类
 
