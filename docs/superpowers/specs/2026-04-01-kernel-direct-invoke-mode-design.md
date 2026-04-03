@@ -19,9 +19,9 @@
 
 > **注意**：参考 probe 目录中没有 `build.sh`，其编译通过直接运行 cmake 命令完成。本设计新增 `build.sh` 作为便利封装，统一编译/运行入口，便于 MasterAgent 自动化调用和 compile_debugger 复用。
 
-### 前置修复（实施前必须完成）
+### 前置修复（已完成 ✓）
 
-`scripts/fusion_ops/gen_agent_md.py` 第 10 行路径拼接为 `teams/ascendc-fusion-ops-team`（双重前缀），实际目录为 `teams/ascendc-fusion-ops-team`。此 bug 导致 CLAUDE.md → agent.md 同步功能已失效。**实施本设计前必须先修复此路径**，否则 CLAUDE.md 的任何修改都无法同步到 agent.md。同样的路径问题可能存在于其他文件中，需全局审计 `ascendc-ascendc-` 出现位置。
+~~`scripts/fusion_ops/gen_agent_md.py` 路径双前缀 bug~~ — 已在 commit 6d775c7 修复（214 处 `ascendc-ascendc-` → `ascendc-`，涉及 33 个文件）。CLAUDE.md → agent.md 同步管线现已正常工作。
 
 ---
 
@@ -65,6 +65,7 @@
 | 2.1 设计 | 并行资料搜集 + design.md | **复用** | 无变化 |
 | 2.1a 资料搜集 | 5 个并行 sub-agent | **复用** | 无变化 |
 | 2.1 Step B API 查询 | 并行 API 签名确认 | **复用** | 无变化 |
+| 2.1b Knowledge Agent | ascendc-fusion-ops-knowledge 确认 API 可用性 | **复用** | 无变化 |
 | 2.1.5 Design Cross Review | cross_reviewer | **复用** | 无变化 |
 | 2.5 实施计划 | implementation_plan.md | **裁剪** | 不分 Phase1/Phase2，单 Task 描述 |
 | 3 代码生成 | implementer 逐 Task | **替换** | 骨架模板 + 2 次调度 |
@@ -641,10 +642,11 @@ Overall: PASSED/FAILED
 Gate: post_spec（保留执行）。
 产出：output/{op_name}/spec.json
 
-## D2：设计（= new_operator.md Step 2.1 ~ 2.1a + Step B）
+## D2：设计（= new_operator.md Step 2.1 ~ 2.1b）
 与完整算子模式完全相同，包括：
 - Step 2.1a 并行资料搜集（5 个 sub-agent）
 - Step B API 签名查询（并行，ascendc-fusion-ops-gatherer）
+- Step 2.1b Knowledge Agent API 确认（ascendc-fusion-ops-knowledge 检索知识库验证 API 可用性）
 - MasterAgent 综合生成 design.md
 Gate: post_design（保留执行）。
 产出：output/{op_name}/design.md
@@ -686,6 +688,7 @@ MasterAgent 执行：
 编译命令：bash build.sh
 测试命令：gen_data.py + build.sh --run + verify_result.py
 ascendc-fusion-ops-precision-debugger dispatch 追加 invoke_mode = "direct" 和命令映射。
+可调度 ascendc-fusion-ops-knowledge 查询 pitfalls 辅助定位（与完整模式一致）。
 最多 10 轮。
 
 ## D8：汇总（= new_operator.md Step 5）
@@ -725,7 +728,7 @@ ascendc-fusion-ops-precision-debugger dispatch 追加 invoke_mode = "direct" 和
 | `agent.md` | 通过 `python scripts/fusion_ops/gen_agent_md.py` 自动从 CLAUDE.md 重新生成（不手动编辑） |
 | `references/workflows/new_operator.md` | 在 Step 1.1 平台确认后增加开发模式分支点，引导至 `kernel_direct_invoke.md` |
 | `references/setup/config.example.yaml` | 新增 `direct_invoke` section 示例（见下方 §7.5） |
-| `scripts/fusion_ops/gen_agent_md.py` | 修复路径 bug（前置修复，见概述），并添加 headless 模式对 `invoke_mode` 路由的处理 |
+| `scripts/fusion_ops/gen_agent_md.py` | ~~路径 bug 已修复 (6d775c7)~~；添加 headless 模式对 `invoke_mode` 路由的处理 |
 
 > **注意**：`dispatch-templates.md` 已在近期重构中删除，调度信息现在内嵌在各 workflow 文件中。直调模式的 dispatch 信息直接写在 `kernel_direct_invoke.md` 的对应 Step 中。
 
