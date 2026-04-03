@@ -93,6 +93,12 @@ Navigation: W=zoom in, S=zoom out, A=left, D=right.
 
 **Simulation hangs or is very slow**: Check CPU/memory resources. Large operators with many tiles can take several minutes per core.
 
+**SIGSEGV crash during simulation**: **This is almost always an operator code bug, not a cannsim bug.** cannsim is cycle-accurate and will crash on illegal instruction sequences that real hardware might silently produce wrong results for. The most common cause is missing pipeline synchronization between DMA (MTE2/MTE3) and Vector operations. See SKILL.md "SIGSEGV 崩溃诊断" section for detailed diagnosis checklist and fix patterns. Key fixes:
+1. Add `PipeBarrier<PIPE_MTE2>()` after every GM→UB `DataCopyPad` before reading the buffer
+2. Add `PipeBarrier<PIPE_V>()` after Vector compute before UB→GM `DataCopyPad`
+3. Or use `TQue<VECIN/VECOUT>` with `EnQue/DeQue` for automatic synchronization
+4. Only suspect cannsim itself if the crash happens before `aclInit` (library loading stage)
+
 **"aclnnXxxGetWorkspaceSize failed" in direct run**: This is expected when running the binary directly without cannsim on non-matching hardware. The binary is still valid for simulation.
 
 **Output directory not created**: Ensure the user has write permission on the working directory.
