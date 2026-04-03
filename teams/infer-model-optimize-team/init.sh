@@ -150,11 +150,18 @@ else
     # Skills reference paths like models/deepseek-r1/... and executor/core/...
     echo "  Creating reference symlinks..."
     for dir in models executor module ops docs; do
-        if [ -d "$REFERENCE_DIR/$dir" ] && [ ! -e "$dir" ]; then
+        if [ ! -d "$REFERENCE_DIR/$dir" ]; then
+            continue
+        fi
+        if [ -L "$dir" ]; then
+            rm -f "$dir"
             ln -s "$(realpath "$REFERENCE_DIR/$dir")" "$dir"
-            echo "    Linked: $dir -> $REFERENCE_DIR/$dir"
+            echo "    Updated: $dir"
         elif [ -e "$dir" ]; then
-            echo "    Skipped: $dir (already exists)"
+            echo "    Skipped: $dir (real directory, not overwriting)"
+        else
+            ln -s "$(realpath "$REFERENCE_DIR/$dir")" "$dir"
+            echo "    Linked: $dir"
         fi
     done
     echo "  Reference paths ready."
