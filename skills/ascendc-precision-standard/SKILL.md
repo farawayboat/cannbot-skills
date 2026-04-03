@@ -3,64 +3,25 @@ name: ascendc-precision-standard
 description: 算子精度标准。描述 Ascend C 算子各种 dtype 输出对应的精度比对标准（atol/rtol）。当需要（1）评估算子精度是否达标，（2）编写 ST 测试验证精度，（3）处理 FP16/FP32/BF16 等不同数据类型精度问题，（4）确认算子精度验收标准时触发。
 ---
 
-# 算子精度标准
+# 选择精度标准
 
-## 基础概念
-
-### 绝对误差 (atol)
-期望值（标杆）Y 与算子输出值 y 的绝对误差不超过阈值 atol，即：|Y - y| ≤ atol
-
-### 相对误差 (rtol)
-期望值（标杆）Y 与算子输出值 y 的相对误差不超过阈值 rtol，即：|Y - y| / |Y| ≤ rtol
-同时，不满足绝对误差或相对误差的样本占比不超过 rtol
-
-### 精度判定规则
-在使用 `numpy.allclose` 进行精度比对时，标准调用格式为：
-```python
-numpy.allclose(expected, actual, rtol=rtol_val, atol=atol_val)
+```
+随机数生成算子？
+  ├─ 是 → 随机数生成类标准(reference/random_generation.md)
+  └─ 否 → 包含数值计算？
+           ├─ 否 → 非计算类标准(reference/non_compute.md)
+           └─ 是 → 检查输入输出dtype
+                    ├─ 均为整型 → 整数计算类标准(reference/integer_compute.md)
+                    ├─ 整型↔浮点 → 用户明确说明使用商用标准？
+                    │              ├─ 是 → 量化计算类标准 (reference/quantization.md)
+                    │              └─ 否 → 量化计算类社区标准(reference/quantization_community.md)
+                    └─ 均为浮点 → 用户明确说明使用商用标准？
+                                  ├─ 是 → 浮点计算类标准(reference/float_compute.md)
+                                  └─ 否 → 浮点计算类社区标准(reference/float_compute_community.md)
 ```
 
-## 搬移型算子
+## 辅助文档
 
-对于数据搬移类算子（无任何数学计算，如 Copy、Transpose、Reshape），不管输出 dtype，需要满足输出与期望值二进制一致：
-- atol = 0
-- rtol = 0
-
-## 计算型算子
-
-### float16 (FP16)
-- atol = 0.001
-- rtol = 0.001
-
-### float32 (FP32)
-- atol = 0.0001
-- rtol = 0.0001
-
-### bfloat16 (BF16)
-- atol = 0.001
-- rtol = 0.001
-
-### int8 / uint8
-- atol = 0
-- rtol = 0（需要二进制一致）
-
-### int32
-- atol = 0
-- rtol = 0（需要二进制一致）
-
-
-## 使用示例
-
-```python
-import numpy as np
-
-def check_precision(expected, actual, dtype):
-    if dtype == np.float16:
-        return np.allclose(expected, actual, rtol=0.001, atol=0.001)
-    elif dtype == np.float32:
-        return np.allclose(expected, actual, rtol=0.0001, atol=0.0001)
-    elif dtype == np.int32:
-        return np.allclose(expected, actual, rtol=0, atol=0)
-    else:
-        return False
-```
+- **[特殊场景处理](reference/special_cases.md)** - 小值域、INF/NAN、精度复检等特殊场景
+- **[标杆构造方法](reference/benchmark_construction.md)** - CPU Golden或三方芯片标杆构造
+- **[测试用例生成](reference/test_case_generation.md)** - 测试用例设计与边界覆盖
