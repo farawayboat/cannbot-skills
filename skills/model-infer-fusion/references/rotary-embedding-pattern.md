@@ -26,9 +26,9 @@
 
 ## 仓库成熟参考
 
-- `models/deepseek-v3.2-exp/models/modules.py` 与 `models/deepseek-v3.2-exp/models/modeling_deepseek.py`
+- `cann-recipes-infer/models/deepseek-v3.2-exp/models/modules.py` 与 `cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py`
   - 参考 `RotaryEmbedding` 类、`_init_rope()`、模型级统一取值
-- `models/deepseek-r1/models/modules.py` 与 `models/deepseek-r1/models/modeling_deepseek.py`
+- `cann-recipes-infer/models/deepseek-r1/models/modules.py` 与 `cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`
   - 参考 `Prefill / Decode`、`PA / 非PA`、`BNSD / TND` 等分支处理方式
 
 ## 最小样例

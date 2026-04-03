@@ -14,7 +14,7 @@
 ### 完整代码流程
 
 ```python
-# 来源：models/deepseek-v3.2-exp/models/modeling_deepseek.py
+# 来源：cann-recipes-infer/models/deepseek-v3.2-exp/models/modeling_deepseek.py
 
 # ===== Step 1: 门控 =====
 logits = F.linear(hidden_states.view(-1, h), self.gate.weight)
