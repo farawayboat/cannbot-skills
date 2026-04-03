@@ -335,7 +335,7 @@ if [ $ERRORS -eq 0 ]; then
     echo ""
     echo "后续步骤："
     echo "  1. 开始 Phase 1：需求分析与方案设计"
-    echo "  2. 生成设计文档：docs/design.md"
+    echo "  2. 生成设计文档：docs/DESIGN.md"
 else
     echo -e "${RED}✗ 环境验证失败${NC}"
     echo ""
