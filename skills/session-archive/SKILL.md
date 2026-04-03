@@ -1,7 +1,6 @@
 ---
 name: session-archive
-description: |
-  保存和归档 opencode 会话记录并自动推送到远程仓库。当用户说"保存会话"、"归档会话"、"导出会话"、"session archive"、会话结束、或算子开发完成时触发。支持通过 config.yaml 自定义远程仓库地址。
+description: 保存和归档 opencode 会话记录并自动推送到远程仓库。触发：当用户说"保存会话"、"归档会话"、"导出会话"、"session archive"、会话结束、或算子开发完成时。支持通过 config.yaml 自定义远程仓库地址。
 ---
 
 # Session Archive

@@ -1,9 +1,6 @@
 ---
 name: ascendc-kernel-launch-template
-description: |
-  Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。
-  当用户需要：创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、为算子创建独立测试工程，
-  或提及"Kernel直调"、"<<<>>>内核调用"、"单文件算子开发"时，使用本 skill。
+description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工程项目。提供经过验证的样例工程和清晰的修改指南。触发：当用户需要创建 Kernel 直调工程、学习 Ascend C 编程、快速原型验证、或提及"Kernel直调"、"<<<>>>内核调用"时使用本 skill。
 ---
 
 # Ascend C Kernel 直调工程
@@ -29,12 +26,13 @@ description: |
 
 3. **编译运行**：
    ```bash
-   source ${ASCEND_HOME_PATH}/set_env.sh
-   mkdir -p build && cd build && cmake .. && make -j
-   cd .. && python3 scripts/gen_data.py
-   cd build && ./<op_name>
-   python3 ../scripts/verify_result.py output/output.bin output/golden.bin
+   # 完整流程（含编译）
+   bash run.sh
+
+   # 仅运行测试，复用已有编译产物（代码审查阶段使用，避免重复编译）
+   bash run.sh --skip-build
    ```
+   > `run.sh` 在运行 kernel 前会自动删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新鲜输出。
 
 ## 文件说明
 
