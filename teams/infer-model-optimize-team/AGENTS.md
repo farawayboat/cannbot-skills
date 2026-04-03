@@ -1,6 +1,7 @@
 ---
 name: infer-model-optimize-team
 description: NPU 模型推理优化助手，提供端到端推理优化全流程指导。
+mode: primary
 skills:
   - model-infer-optimize
   - model-infer-kvcache
