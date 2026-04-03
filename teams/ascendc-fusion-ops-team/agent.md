@@ -254,5 +254,17 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - 同一 Agent 同一任务最多重试 2 次
 
 ### Claude Code 调度方式
-运行 `init.sh` 后，子 Agent 已注册到 `.claude/agents/`，使用 subagent_type 调度：
-`Agent(subagent_type="ascendc-fusion-ops-{name}", prompt="任务上下文")`
+
+**首选（已注册）**：运行 `init.sh` 后，子 Agent 已注册到 `.claude/agents/`，使用 subagent_type 调度：
+```
+Agent(subagent_type="ascendc-fusion-ops-{name}", prompt="任务上下文")
+```
+
+**回退（未注册）**：如果 subagent_type 调度报错 `Agent type not found`，改用通用 agent + Read prompt 文件方式：
+```
+Agent(prompt="""先 Read("agents/ascendc-fusion-ops/ascendc-fusion-ops-{name}.md") 作为你的系统指令。
+然后执行以下任务：
+{任务上下文}""")
+```
+
+> 提示：运行 `teams/ascendc-fusion-ops-team/references/setup/init.sh` 注册 Agent 后重启 Claude Code 会话即可使用 subagent_type 调度。

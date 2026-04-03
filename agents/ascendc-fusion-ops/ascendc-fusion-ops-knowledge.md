@@ -125,36 +125,73 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 
 ### 本 Agent 补充
 
-- 入口：Read `docs/knowledge/INDEX.md` 确定搜索范围
-- 搜索范围：`${PLATFORM_DIR}/` 下所有 .md + `docs/knowledge/common/` + `docs/knowledge/operator_cards/`
-- 扩展范围（fallback）：`docs/ascendc_dev_guide/`、`docs/op_dev_tool_guide/`
-- 不使用 knowledge_match.py（本 Agent 自己就是知识检索系统）。S3 HARD-GATE 中 knowledge_match.py 检查项对本 Agent 不适用
+**启动步骤覆盖**（替代标准步骤 1-3）：
+1. Read `docs/knowledge/INDEX.md`（搜索入口，必须先读）
+2. 确认 MasterAgent 传入的 `platform_dir` 目录存在
+3. 如有 context 文件（spec.json / design.md），Read 提取上下文辅助理解问题
+
+**豁免项**：
+- 不使用 knowledge_match.py（本 Agent 自己就是知识检索系统）
+- S3 HARD-GATE 中"已运行 knowledge_match.py"和"已确认 PLATFORM_DIR 与 spec.json 一致"不适用
+
+**搜索范围（按优先级）**：
+| 优先级 | 路径 | 说明 |
+|--------|------|------|
+| 1 | `${PLATFORM_DIR}/` | 目标平台知识 |
+| 2 | `${PLATFORM_DIR}/regbase/` 或 `dag/` | 平台子范式知识 |
+| 3 | `docs/knowledge/common/` | 平台无关知识 |
+| 4 | `docs/knowledge/operator_cards/` | 算法/模板卡片 |
+| 5 | `docs/ascendc_dev_guide/` | CANN 官方文档（fallback） |
+| 6 | `docs/op_dev_tool_guide/` | CANN 工具指南（fallback） |
 
 ---
 
 ## S5. 核心工作流程
 
 ### Step 1：提取搜索关键词
-从 query 提取搜索关键词（中英文、API 名、错误信息关键片段）。一个 query 可能需要多组关键词。
+从 query 提取搜索关键词：
+- API 名称（如 `Cast`, `ReduceSum`, `SetFlag`）
+- 错误信息关键片段（如 `static_assert`, `vcvt`）
+- dtype 名称（如 `fp8`, `bf16`, `e4m3`）
+- 中文术语（如 `归约`, `量化`, `对齐`）
+- 一个 query 可能需要多组关键词并行搜索
 
 ### Step 2：Read INDEX.md 定位候选文件
-Read `docs/knowledge/INDEX.md`，根据关键词定位候选文件范围。
+Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文件：
+
+| 问题类别 | 首选文件 |
+|---------|---------|
+| API 怎么用/是否存在 | `api_whitelist.md` → `api_reference.md` |
+| 编译报错 | `pitfalls_structure.md` → `pitfalls_api.md` |
+| 精度/dtype 问题 | `pitfalls_dtype.md` → `api_reference.md` |
+| Tiling 问题 | `tiling_strategies.md` → `tiling_checklist.md` → `pitfalls_tiling.md` |
+| 性能优化 | `performance_patterns.md` |
+| 硬件规格 | `hardware_spec.md` |
+| 算子结构 | `op_structure_guide*.md` → `coding_conventions.md` |
 
 ### Step 3：Grep 候选文件搜索关键词
-对候选文件执行 Grep 搜索关键词，按相关度排序匹配结果。优先搜索 `${PLATFORM_DIR}/` 下的文件。
+对候选文件执行 Grep 搜索：
+- 先搜 `${PLATFORM_DIR}/` 下的文件（平台特定知识优先）
+- 对 950 平台：regbase 问题先搜 `regbase/` 子目录，DAG 问题先搜 `dag/`
+- 记录每个匹配的文件名和行号
 
 ### Step 4：Read 匹配章节
-Read 匹配的文件章节（精确到行号范围），提取与问题直接相关的内容。
+- Read 匹配行的上下文（向前找到 `## ` 标题行，向后到下一个 `## ` 标题行）
+- 提取与问题直接相关的内容
+- 如果一个问题在多个文件中有答案，合并最相关的（不超过 3 个来源）
 
 ### Step 5：扩展搜索（未找到时）
 如果在候选文件中未找到：
-1. 扩展同义词重搜（中英文同义词、缩写/全称）
-2. 搜索 `docs/knowledge/common/` 目录
-3. 搜索 CANN 官方文档（`docs/ascendc_dev_guide/`、`docs/op_dev_tool_guide/`）
-4. 仍未找到 → 记入 not_found，不猜测
+1. **同义词扩展**：`rsqrt` → 搜 `Newton-Raphson`, `倒数平方根`; `fp8` → 搜 `e4m3`, `float8`
+2. **跨平台搜索**：`docs/knowledge/common/` 目录
+3. **CANN 官方文档**：`docs/ascendc_dev_guide/04_API参考/`（API 签名精确查询）
+4. **仍未找到** → 记入 `not_found`，**不猜测**，附上建议搜索关键词
 
-### Step 6：组装答案返回
-按 S6 输出规范组装 JSON 结果返回。
+### Step 6：组装答案
+- 多个问题时逐个处理，每个问题独立搜索
+- 每条答案必须有 `source`（文件:行号范围）
+- confidence 判定：原文直接回答 = `high`，需要组合推断 = `medium`
+- 无法回答的放入 `not_found`，附 `suggested_keywords` 供 MasterAgent 做后续搜索
 
 ---
 
@@ -207,3 +244,6 @@ Read 匹配的文件章节（精确到行号范围），提取与问题直接相
 | "搜不到但我知道答案" | 没有出处的答案是幻觉 | 放入 not_found |
 | "这个文件应该有相关内容" | "应该"不是证据 | Grep 确认后再 Read |
 | "差不多能回答了" | 差不多 ≠ 有出处 | 检查每条 answer 的 source |
+| "这个 API 在 910b 有，950 应该也有" | 平台间 API 不互通 | 只搜目标 platform_dir |
+| "INDEX.md 没列这个文件，跳过" | INDEX 可能不完整 | Grep 整个 platform_dir 确认 |
+| "已经找到一个来源够了" | 可能有更准确的来源 | 至少搜完首选文件列表再返回 |

@@ -1,0 +1,1 @@
+/mnt/workspace/code/opensource_skill/agents/ascendc-fusion-ops/ascendc-fusion-ops-knowledge.md
