@@ -3,6 +3,8 @@
 ## 高优先级
 
 - [x] 确定 teams 目录结构（已选择 teams/）
+- [ ] 集成白盒测试到开发流程
+- [ ] 给穿刺增加重试机制
 - [ ] 用 Skills 加速项目维护（参考 OpenAI 实践）
   - [ ] 创建 code-change-verification skill：代码变更时自动运行格式化、lint、类型检查、测试
   - [ ] 创建 docs-sync skill：审计文档与代码的一致性
@@ -22,6 +24,7 @@
 - [ ] 将开发日志中的进度记录和详细问题分离（PROGRESS.md + ISSUES.md）
 - [ ] 增加 git worktree 管理能力，支持多算子并行开发
 - [ ] 增加性能优化/功能拓展的开发流程（区别于全新算子开发）
+- [ ] 开发完成后修改方案或代码时，增加设计事项一致性检查
 
 ## 中优先级
 
@@ -40,11 +43,66 @@
 - [ ] 完善文档和示例
 - [ ] 建立持续集成流程
 
+## 基于 Claude Code 仓库分析的建设建议
+
+### 元数据驱动架构（P0）
+
+- [ ] 建立 metadata/ 目录统一管理 Skill/Agent/Team 元数据快照
+- [ ] 创建 skills_snapshot.json - 技能模块元数据
+- [ ] 创建 agents_snapshot.json - Agent 元数据
+- [ ] 创建 teams_snapshot.json - 团队配置元数据
+- [ ] 实现元数据加载与查询脚本（index.py）
+
+### 状态追踪（P0）
+
+- [ ] 为每个 Skill/Agent 增加 status 字段（experimental/active/deprecated）
+- [ ] 实现状态可视化和查询能力
+
+### 路由匹配（P1）
+
+- [ ] 实现 route_prompt() 功能 - 根据用户输入智能匹配最相关的 skills
+- [ ] 优化 Skill 触发条件和适用场景识别
+
+### 技能审计机制（P1）
+
+- [ ] 创建 skill_audit.py - 技能完整性审计
+- [ ] 创建 coverage_report.py - 覆盖率报告
+- [ ] 创建 quality_metrics.py - 质量指标统计
+
+### 查询引擎（P2）
+
+- [ ] 构建多维度知识查询系统（按领域/阶段/角色）
+- [ ] 实现摘要渲染能力
+
+### 插件扩展机制（P2）
+
+- [ ] 设计插件注册中心（registry.py）
+- [ ] 建立插件市场索引（marketplace.json）
+- [ ] 支持第三方 Skill 注册和加载
+
+### Agent 记忆系统（P3）
+
+- [ ] 实现会话记忆 - 跨任务上下文保持
+- [ ] 实现项目记忆 - 项目级知识积累
+- [ ] 实现用户偏好记忆 - 个性化工作流
+
+### 多模态 Agent 协作（P3）
+
+- [ ] 支持管道模式（Agent A → Agent B → Agent C）
+- [ ] 支持竞争模式（多 Agent 并行解决同一问题）
+- [ ] 支持审查模式（开发 Agent + 审查 Agent 协同）
+
+### 远程 Agent 网络（P3）
+
+- [ ] 支持跨机器 Agent 调度
+- [ ] 实现资源池化管理
+- [ ] 实现负载均衡
+
 ## 外部资源
 
 - [OpenCode 文档](https://opencode.ai)
 - [Python PEP 8](https://peps.python.org/pep-0008/)
 - [Superpowers](https://github.com/obra/superpowers)
 - [Oh My Openagent](https://github.com/code-yeongyu/oh-my-openagent)
-- [Every Claude Code](https://github.com/affaan-m/everything-claude-code)
+- [Everything Claude Code](https://github.com/affaan-m/everything-claude-code)
 - [OpenAI 官方博客：用 Skills 加速开源项目维护](https://mp.weixin.qq.com/s/xiGwSmmJiUK4C8FqPWkiXw) - Skills 加速项目维护的最佳实践
