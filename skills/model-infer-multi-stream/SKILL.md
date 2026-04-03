@@ -57,7 +57,7 @@ user-invocable: true
 当profiler agent存在时，可以通过profiler agent获取以下信息：
 - 提出模块拆解方案，向profiler agent获取模块内的算子序列及对应代码片段
 
-1. 先读取 [`references/report-template.md`](references/report-template.md)，在 `docs/common/multi-stream-analysis/<model_name>` 下创建或更新结果文件。
+1. 先读取 [`references/report-template.md`](references/report-template.md)，在 `cann-recipes-infer/docs/common/multi-stream-analysis/<model_name>` 下创建或更新结果文件。
 2. 按 [`references/module-decomposition-spec.md`](references/module-decomposition-spec.md) 完成整网模块拆解：
    - 确定分析阶段是 `prefill` 还是 `decode`
    - 产出整网模块清单、依赖清单、Mermaid 模块 DAG

@@ -7,7 +7,7 @@
 ### GPT-OSS（TND layout, FA v2, sliding window）
 
 ```python
-# 参考: models/gpt-oss/models/modeling_gpt_oss.py
+# 参考: cann-recipes-infer/models/gpt-oss/models/modeling_gpt_oss.py
 attn_output, _ = torch_npu.npu_fused_infer_attention_score_v2(
     query_states,
     past_key, past_value,
@@ -28,7 +28,7 @@ attn_output, _ = torch_npu.npu_fused_infer_attention_score_v2(
 ### Qwen3-MoE（BSH layout, FA v1, Prefill/Decode 分离）
 
 ```python
-# 参考: models/qwen3-moe/models/modeling_qwen3_moe.py
+# 参考: cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py
 # Decode
 attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
     query_states, past_key_states, past_value_states,
@@ -55,7 +55,7 @@ attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
 ### DeepSeek-R1（TND_NTD layout, FA v2, MLA absorb）
 
 ```python
-# 参考: models/deepseek-r1/models/modeling_deepseek.py
+# 参考: cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py
 attn_output, _ = self.fa_ops.npu_fused_infer_attention_score_v2(
     q_nope, k_nope, k_nope,
     query_rope=q_pe, key_rope=k_rope,
@@ -76,7 +76,7 @@ attn_output, _ = self.fa_ops.npu_fused_infer_attention_score_v2(
 ### Kimi-K2（TND_NTD, FA v1, Prefill/Decode 分离实例）
 
 ```python
-# 参考: models/kimi-k2-thinking/models/modeling_deepseek.py
+# 参考: cann-recipes-infer/models/kimi-k2-thinking/models/modeling_deepseek.py
 fa_input_kwargs = {
     "query": q_nope, "key": k_nope, "value": k_nope,
     "query_rope": q_pe, "key_rope": k_pe,
@@ -98,7 +98,7 @@ else:
 ### LongCat-Flash（BSND_NBSD, FA v1, KVP）
 
 ```python
-# 参考: models/longcat-flash/models/modeling_longcat_flash.py
+# 参考: cann-recipes-infer/models/longcat-flash/models/modeling_longcat_flash.py
 attn_partial, lse_partial = self.fa_ops.npu_fused_infer_attention_score(
     query_states[0], k_nope, k_nope,
     query_rope=query_states[1], key_rope=k_rope,
@@ -116,7 +116,7 @@ attn_partial, lse_partial = self.fa_ops.npu_fused_infer_attention_score(
 ## 缓存写入融合算子
 
 ```python
-# 参考: models/longcat-flash/models/modeling_longcat_flash.py
+# 参考: cann-recipes-infer/models/longcat-flash/models/modeling_longcat_flash.py
 _, _, k_rope, k_nope = torch_npu.npu_kv_rmsnorm_rope_cache(
     latent_cache, self.kv_a_layernorm.weight,
     cos, sin,
