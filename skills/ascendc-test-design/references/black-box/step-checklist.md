@@ -98,3 +98,20 @@
 | 14 | `_compare_tensor` 辅助函数存在，返回 `True` 或描述字符串（非直接 assert） | grep pytest 脚本 |
 | 14 | 产出物 `test_{operator}.py` 已写入输出目录 | 文件存在性检查 |
 | 15 | 精度端到端验证：执行 `pytest -k TestAddRmsNormPrecisionNpu`，统计通过/失败数，失败用例记录 case id + 输出 tensor + diff 信息 + 根因分析。精确匹配单个用例排查用位置参数：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数） | 执行命令 + 检查输出 |
+
+---
+
+## Step 6：多类别覆盖率校验
+
+| # | 自检项 | 验证方式 |
+|---|--------|---------|
+| 1 | prompt 是否为 S6 模板**原文**替换占位符后的完整内容 | 主 agent 确认 |
+| 2 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
+| 3 | cases_tool.py 5 个基础子命令均正常 | 逐一执行 summary/show/filter/diff/stats |
+| 4 | 报告中包含 Context 定义段：声明了 L0 参数枚举、context 锚点（含排序说明）、自由因子、被锁因子 | 读取报告确认 |
+| 5 | A 类：context 分组表完整（覆盖所有 context 组合），M_A/N_A 数值可由 filter 结果交叉验证 | 主 agent 抽查 2-3 个 context |
+| 6 | B 类：值域类别统计表完整（覆盖所有 param×dtype），类别分类正确（positive/negative/cross_zero/zero/point/inf/neg_inf/nan） | 主 agent 抽查 1-2 个 param×dtype |
+| 7 | C 类：Shape 规模统计表完整（覆盖所有 context），S/M/L 分类正确（S<1000, M<100000, L>100000） | 主 agent 抽查 2-3 个 context |
+| 8 | 综合判定正确：A≥95% PASS, B≥80% PASS, C≥80% PASS，全 PASS 才 ALL PASS | 读取报告确认 |
+| 9 | FAIL 类别已列出具体缺失项（A: 缺失组合, B: 缺失类别, C: 缺失规模） | 读取报告确认 |
+| 10 | 产出物 `s6_覆盖率报告.md` 已写入算子结果目录 | 文件存在性检查 |

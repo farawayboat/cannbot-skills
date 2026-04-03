@@ -20,9 +20,9 @@ Step 4  子 agent 编写用例生成脚本 (gen_{operator}_cases.py) → 输出 
             │
 Step 5  子 agent 编写独立 pytest 脚本 (test_{operator}.py)，读取 cases.json
             │
-Step 6  枚举因子组合覆盖率校验（子 agent 执行）→ 单指标覆盖率报告
-                ├─ PASS（>= 95%）→ 合格
-                └─ FAIL → 列出缺失组合 → 修补 s3 → 回到 Step 4
+Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告（A 参数组合 / B 值域 / C Shape 规模）
+                ├─ ALL PASS（A ≥ 95%, B ≥ 80%, C ≥ 80%）→ 合格
+                └─ 任一 FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
 ```
 
 ---
@@ -196,11 +196,23 @@ Step 3.4  运行校验脚本 validate_topology.py
 
 ---
 
-## Step 6：枚举因子组合覆盖率校验
+## Step 6：多类别覆盖率校验
 
 **子 agent prompt 模板**：参考 [S6_coverage_prompt.md](prompt/S6_coverage_prompt.md)
 
-**覆盖率公式**：`覆盖率 = M / N × 100%`（M=实际枚举因子取值组合数，N=理论有效组合数）
+**三类别覆盖率**：
+
+| 类别 | 测量什么 | 公式 | 阈值 |
+|------|---------|------|------|
+| A. 参数组合 | 枚举因子的有效取值组合是否被完整遍历 | M_A / N_A × 100% | ≥ 95% |
+| B. 值域覆盖 | s3 定义的 value_range 边界类别是否被采样 | M_B / N_B × 100% | ≥ 80% |
+| C. Shape 规模 | 小/中/大张量规模在每个 context 是否都有覆盖 | M_C / N_C × 100% | ≥ 80% |
+
+- A 类参与排列的因子：dtype、dimensions、exist、format、enum attribute（有限离散值）
+- B 类按值域类别分类：positive/negative/cross_zero/zero/point/inf/neg_inf/nan
+- C 类按 shape 总元素数分三级：S(<1000) / M(1000~100000) / L(>100000)
+
+**报告开头必须包含 Context 声明段**：列出 L0 输入参数枚举、context 锚点参数及其排序、自由因子、被锁因子。
 
 **主 agent 流程**：
 ```
@@ -208,20 +220,21 @@ Step 6.1  主 agent 准备子 agent prompt：
             - 替换 {s3_path}、{cases_path}、{operator}、{operator_dir}、{report_path} 占位符
             - subagent_type = "general"
 Step 6.2  子 agent 生成/验证 cases_tool.py → 读取 s3 → 分析因子结构
-            - 识别枚举因子（dtype/dimensions/exist/format/enum attribute）
+            - 识别枚举因子、L0/derive 分离
+            - 识别 context 锚点参数（支持多 L0 输入，按 s3 定义顺序排列）
+            - 输出 Context 声明段
             - 对每个 context 推导因子锁定状态和自由因子
-            - 计算 N（s3 结构直推）
-Step 6.3  子 agent 用 cases_tool.py filter 逐步获取 M
-            - 按 context 调用 filter → 提取自由因子快照 → 去重 → M_context
-            - 覆盖率不足时用更细的 filter 定位缺失组合
-Step 6.4  生成覆盖率报告（写入 {operator_dir}/s6_覆盖率报告.md），主 agent 判定结果：
-            ├─ 覆盖率 >= 95% → PASS → 合格
-            └─ 覆盖率 < 95% → FAIL → 列出缺失组合 → 修补 s3 → 回到 Step 4
+            - 计算 N_A（s3 约束直推）、N_B（value_range 类别统计）、N_C（context×3）
+Step 6.3  子 agent 获取实际覆盖数：
+            - A 类：cases_tool.py filter → 自由因子快照去重 → M_A
+            - B 类：一次性脚本读取 cases.json value_range 分类 → M_B
+            - C 类：一次性脚本读取 cases.json shape 规模分类 → M_C
+Step 6.4  生成综合报告（写入 {operator_dir}/s6_覆盖率报告.md），主 agent 判定结果：
+            ├─ A ≥ 95% 且 B ≥ 80% 且 C ≥ 80% → ALL PASS → 合格
+            └─ 任一类别不达标 → FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
 ```
 
-参与排列的因子：dtype、dimensions、exist、format、enum attribute（有限离散值）。不参与：shape、value、value_range（作为补充信息）。
-
-**产出物**：`s6_覆盖率报告.md`（覆盖率报告，写入算子结果目录）
+**产出物**：`s6_覆盖率报告.md`（综合覆盖率报告，写入算子结果目录）
 
 ---
 
@@ -260,7 +273,7 @@ validate_topology.py (已有) ◄─── 校验 s3
           │
           ▼
 Step 6: 子 agent 生成 cases_tool.py + 读取 s3 + cases.json
-        → 计算枚举因子组合覆盖率（单指标）
-        ├─ PASS（>= 95%）→ 合格
-        └─ FAIL → 列出缺失组合 → 修补 s3 → 回到 Step 4
+         → 计算多类别覆盖率（A 参数组合 + B 值域 + C Shape 规模）
+         ├─ ALL PASS（A ≥ 95%, B ≥ 80%, C ≥ 80%）→ 合格
+         └─ 任一 FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
 ```
