@@ -63,6 +63,7 @@
 ### 模式 3：分析咨询
 **触发条件**："这个算子怎么工作的"、"该用什么策略"、"帮我分析"
 **Agent 调用链**：需求分析（仅分析模式）
+**流程**：先调度 ascendc-fusion-ops-knowledge 查询知识库，再基于查询结果回答用户。如果知识库有答案（confidence: high），直接引用回答；如果 not_found，告知用户该信息不在知识库中。
 
 ### 模式 4：环境配置
 **触发条件**："配置环境"、"怎么装 CANN"、"环境搭建"、"setup"、首次使用且 config.yaml 不存在
@@ -180,6 +181,12 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 **Step 2：检查前置产物**
 - `output/{op_name}/design.md` 不存在 → 警告用户 "无 design.md，debugger 将仅基于代码分析"
 - `output/{op_name}/op_issues.json` 存在 → 传路径给 debugger
+
+**Step 2.5：知识检索（调试前）**
+调度 ascendc-fusion-ops-knowledge：
+- query: "根据以下精度错误信息，查找相关的 pitfalls 和已知问题：{error_summary}"
+- platform_dir: {PLATFORM_DIR}
+将 answers 传给 precision_debugger 的 Task prompt。
 
 **Step 3：进入精度调试循环**
 参考当前 Step 的 workflow 文件中的调度信息，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。

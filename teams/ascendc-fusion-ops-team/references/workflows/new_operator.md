@@ -207,6 +207,13 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   - 注意事项（如有）
   - 如果没找到对应 API，明确标注"无硬件指令，需软件实现"
   ```
+- **知识检索 agent（设计后 API 确认）**（与 API 查询 agent 并行 dispatch）：
+  **调度**：ascendc-fusion-ops-knowledge (sonnet)
+  **传入**：
+  - query: "确认以下 API 在 {platform} {kernel_mode} 上可用（从 design 草稿提取的计算步骤）：{列出 design 中使用的 API}"
+  - platform_dir: {PLATFORM_DIR}
+  - context: output/{op_name}/design.md
+  **完成判定**：检查 answers 中每个 API 的 confidence。not_found 的 API 需要在 design 中标注"软件实现"
 - **主 agent 写 implementation_plan.md**（并行，不需要等 API 查询结果）
 
 **Step C：API 查询返回后**
