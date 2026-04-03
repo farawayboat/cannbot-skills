@@ -1,0 +1,655 @@
+# Kernel 直调模式工作流
+
+## 适用条件
+
+模式 1 新建算子 → 用户选择 "Kernel 直调模式" → MasterAgent Read 本文件并按 D1-D8 顺序执行。
+
+本文件是 **独立的完整流程**，MasterAgent 不需要同时 Read `new_operator.md`。
+
+---
+
+## 不执行的 Step（显式禁止）
+
+以下 `new_operator.md` 中的 Step 在直调模式中 **不执行**：
+
+| 禁止 Step | 原用途 | 禁止原因 |
+|-----------|--------|---------|
+| Step 2.2（skeleton.py） | 生成 op_host/op_kernel 多文件骨架 | 直调模式使用自己的模板系统生成单 .asc 骨架 |
+| Step 2.3（golden.py / smoke_cases.py / unit_tests.py） | 生成 TTK 测试用例和 UT | 直调模式使用 gen_data.py + verify_result.py 替代 |
+
+以下 Gate 在直调模式中 **不执行**：
+
+| 禁止 Gate | 不兼容原因 | 直调模式替代 |
+|-----------|-----------|------------|
+| `post_plan` | 硬检查 `## Phase 1` / `## Phase 2` 标题 + `Task N.M` 编号，直调模式单 Task 无此结构 | 跳过 |
+| `post_implement` | 构造 `op_dir = WORKSPACE/repo/category/op_name` 并检查 `op_kernel/` 目录，直调模式无此结构 | 跳过 |
+| `post_compile` | 检查 `_binary.json`、kernel `.o`、`.run` 算子包，直调模式无此产物 | D5.1 直接检查二进制文件 |
+| `pre_test` | 检查 TTK / cannsim 环境，直调模式不使用 TTK | D7 直接运行 verify_result.py |
+
+**保留执行的 Gate**：`post_spec`、`post_design`。
+
+---
+
+## 前置变量
+
+进入本流程前，MasterAgent 必须已确定以下变量：
+
+| 变量 | 来源 | 说明 |
+|------|------|------|
+| `op_name` | 用户需求 | snake_case 算子名 |
+| `OpName` | 由 op_name 转换 | PascalCase 类名 |
+| `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
+| `PLATFORM_DIR` | 由 kernel_mode 决定 | regbase/dag → `docs/knowledge/950/`，membase → `docs/knowledge/910b/` |
+| `invoke_mode` | 固定 | `"direct"` |
+| `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
+
+---
+
+## D1：Spec 生成
+
+主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)，按其规则执行。
+
+### 快速通道
+
+如果用户的需求描述已包含以下 6 项关键信息，**跳过信息收集**，直接生成 spec.json 后进入 D2：
+
+1. **平台 + kernel_mode**（ascend950/regbase、ascend950/dag、ascend910b/membase）
+2. **完整输入输出接口**（每个 tensor 的 name、dtype、shape）
+3. **计算公式或算法描述**（归一化范围、归约轴等）
+4. **量化参数**（如有：格式、block_size、scale 来源）
+5. **属性**（如有：epsilon、alpha 等及默认值）
+6. **UB 全载/非全载**
+
+判定标准：上述第 1-3 项齐全即可走快速通道，第 4-6 项缺失时用合理默认值。
+
+### 标准流程（信息不完整时）
+
+向用户分两批收集 6 项信息（AskUserQuestion 每次最多 4 个）：
+
+**第一批（核心参数，4 个问题）**：
+1. **目标运行平台**（必须确认）：
+   - **ascend950（推荐）**：regbase 范式，arch35 指令集，MicroAPI 编程模型
+   - **ascend910b**：membase 范式，membase API 风格
+   - **两者都支持**：同时生成 ascend950 和 ascend910b 代码
+2. **DAG 框架选择**（仅 ascend950 时显示此问题，ascend910b 跳过）：
+   - **不使用 DAG（推荐）**：纯 regbase 手写 kernel + 手写 tiling，灵活度高
+   - **使用 DAG 框架**：使用 ElewiseBaseTiling + OpDag 声明式框架，适合简单 elementwise
+3. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
+4. **其他约束**：融合操作、精度要求、性能目标等
+
+**第二批（环境配置 + 补充，3 个问题）**：
+5. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？（可留空，默认不需要）
+6. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
+7. **推理后端**：Claude（推荐）还是 GLM
+
+**`kernel_mode` 路由规则**：
+
+| 平台 | DAG 选择 | `kernel_mode` |
+|------|---------|--------------|
+| ascend950 | 不使用 DAG | `"regbase"` |
+| ascend950 | 使用 DAG | `"dag"` |
+| ascend910b | — | `"membase"` |
+
+**环境预检**（信息收集完成后立即执行）：
+```bash
+python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
+```
+有 FAIL → 停止流程，提示用户修复环境。全部 PASS → 继续。
+
+### Spec 生成与门禁
+
+1. 主 agent 直接生成 `output/{op_name}/spec.json`
+2. 门禁检查：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
+   - 通过 → 展示 spec 概要给用户确认
+   - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
+
+**Gate: post_spec — 执行**
+
+产出：`output/{op_name}/spec.json`
+
+---
+
+## D2：设计
+
+主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
+
+### D2 Step A：资料搜集
+
+**主 agent 直接 Read（卡片已是精炼摘要）：**
+- N 张算法卡片：`docs/knowledge/operator_cards/algorithms/{name}.md`（reference_algorithm_cards 有多少读多少）
+- 1 张模板卡片：`docs/knowledge/operator_cards/templates/{reference_template_card}.md`
+- 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
+
+**并行 dispatch M+5 个子 agent（一条消息全部 dispatch）：**
+
+**子 agent 1..M — 参考算子源码阅读**（每个 reference_operators 一个）：
+**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**传入**：
+- ref_op: {ref_op}
+- source_path: {workspace_root}/{repo}/{category}/{ref_op}/
+**Task prompt**：
+```
+阅读参考算子 {ref_op} 的源码，提取关键设计摘要。
+源码路径: {workspace_root}/{repo}/{category}/{ref_op}/
+要求返回（总计不超过 300 行）:
+1. 文件结构（列出所有文件及其职责）
+2. TilingData 关键字段
+3. Tiling 策略（UB 预算、核间分配、full-load/loop 判断）
+4. Kernel 计算流程（关键 API 调用序列）
+5. 特殊处理（数值稳定性、对齐、padding）
+6. **实际调用的 AscendC API 清单**：
+   - 每个 API 的函数名 + 调用签名（模板参数、关键实参）
+   - 调用场景（用于什么计算步骤）
+   - 所在文件和行号
+   重点提取：dtype cast、reduce、数学运算、数据搬运的具体 API 用法
+只读代码，不做修改。
+```
+
+**子 agent P1 — 平台硬件与 API 约束**：
+**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**传入**：
+- platform: {platform}
+- platform_dir: {PLATFORM_DIR}
+- op_name: {op_name}
+**Task prompt**：
+```
+阅读 {platform} 平台的硬件规格和 API 约束文档，提取与 {op_name} 算子设计相关的要点。
+文档路径: docs/knowledge/{PLATFORM_DIR}/hardware_spec.md, api_whitelist.md, api_reference_host.md, api_reference_sync.md
+要求返回: 硬件关键参数、可用 API 列表、API 限制
+```
+
+**子 agent P2 — Pitfalls 经验文档**：
+**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- op_name: {op_name}
+- op_description: {op_description}
+**Task prompt**：
+```
+阅读 Pitfalls 经验文档，筛选与 {op_name}（{op_description}）相关的条目。
+文档路径: docs/knowledge/{PLATFORM_DIR}/pitfalls_api.md, pitfalls_dtype.md, pitfalls_structure.md, pitfalls_tiling.md, pitfalls_runtime.md
+要求返回: 仅列出相关条目（编号+标题+要点），按相关度排序。
+```
+
+**子 agent P3 — 算子结构规范**：
+**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- kernel_mode: {kernel_mode}
+**Task prompt**：
+```
+阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
+文档路径: docs/knowledge/{PLATFORM_DIR}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
+```
+
+**子 agent P4 — Tiling 策略**：
+**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**传入**：
+- platform_dir: {PLATFORM_DIR}
+- op_pattern: {op_pattern}
+- op_description: {op_description}
+- matched_pattern: {matched_pattern}
+**Task prompt**：
+```
+阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
+文档路径: docs/knowledge/{PLATFORM_DIR}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
+```
+
+**子 agent K1 — 知识检索（设计前风险排查）**：
+**调度**：ascendc-fusion-ops-knowledge (`model = "sonnet"`)
+**传入**：
+- query: "根据以下 spec，查找相关的 pitfalls、tiling 约束、编程模式限制：{op_name}，{op_description}，dtype={dtypes}，kernel_mode={kernel_mode}"
+- platform_dir: {PLATFORM_DIR}
+- context: output/{op_name}/spec.json
+**完成判定**：检查返回 JSON 的 answers 和 not_found 列表，将 answers 摘要传入后续设计步骤
+
+### D2 Step B：设计综合
+
+全部子 agent 返回后：
+
+**Step A：主 agent 写 design 草稿**
+汇总卡片内容 + 全部子 agent 摘要 → 写 design.md 草稿（计算流程确定，API 待确认）
+
+**Step B：并行执行**
+- **API 查询 agent**（后台 dispatch）：
+  **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+  **Task prompt**：
+  ```
+  根据以下计算需求，从 API 白名单中查找可用的硬件指令。
+
+  计算需求（从 design 草稿提取）：
+  {列出 design 草稿中的每个计算步骤}
+
+  查找范围：
+  - {PLATFORM_DIR}/api_whitelist.md
+  - {PLATFORM_DIR}/api_reference_sync.md
+  - {PLATFORM_DIR}/api_reference_host.md
+
+  返回每个需求对应的：
+  - API 名称 + 完整函数签名（模板参数、关键实参）
+  - 支持的 dtype
+  - 注意事项（如有）
+  - 如果没找到对应 API，明确标注"无硬件指令，需软件实现"
+  ```
+- **知识检索 agent（设计后 API 确认）**（与 API 查询 agent 并行 dispatch）：
+  **调度**：ascendc-fusion-ops-knowledge (`model = "sonnet"`)
+  **传入**：
+  - query: "确认以下 API 在 {platform} {kernel_mode} 上可用：{列出 design 中使用的 API}"
+  - platform_dir: {PLATFORM_DIR}
+  - context: output/{op_name}/design.md
+  **完成判定**：检查 answers 中每个 API 的 confidence。not_found 的 API 需要在 design 中标注"软件实现"
+
+**Step C：API 查询返回后**
+主 agent 把确认的 API 写入 design.md 定稿的计算流程中，格式如：
+```
+3. ReduceSum → 使用 WholeReduceSum（api_whitelist §X.X，签名：...）
+7. rsqrt → 使用 Rsqrt 指令（api_reference_sync.md，签名：...）
+```
+
+### 门禁
+
+`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
+- 通过 → 展示设计摘要给用户确认
+- 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
+
+**Gate: post_design — 执行**
+
+产出：`output/{op_name}/design.md`
+
+---
+
+## D2.5：Design Cross Review
+
+gate_check post_design 通过后，在实施计划编写前执行设计交叉审查。
+
+**调度**：ascendc-fusion-ops-cross-reviewer (`model = "sonnet"`)
+**传入**：
+- review_mode: design_review
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM_DIR: {PLATFORM_DIR}
+- knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+**完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
+
+产出：`output/{op_name}/cross_review_design.json`
+
+**检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
+- **PASS** → 进入 D3
+- **ISSUES_FOUND（含 error 或 warning）** → 主 agent 修复设计 → 重新 gate_check + cross_reviewer（最多 3 轮）
+
+---
+
+## D3：实施计划（简化版）
+
+主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`)，按其规则执行，但做以下简化：
+
+**简化要求**：
+- **不分 Phase 1 / Phase 2**：生成单 Task 实施计划
+- 单 Task 描述内容：填充 `.asc` 文件中所有 TODO 区域（Section 2 TilingData、Section 3 Kernel Class、Section 4 Kernel Entry、Section 6 main）+ 填充 `scripts/gen_data.py` 和 `scripts/verify_result.py`
+- 不需要 `Task N.M` 编号格式
+
+**Gate: post_plan — 跳过**（单 Task 无 Phase 结构，与 gate 的格式检查不兼容）
+
+产出：`output/{op_name}/implementation_plan.md`
+
+---
+
+## D4：骨架生成
+
+MasterAgent 自行执行（不委托给 sub-agent）。
+
+### 步骤
+
+1. **创建目录结构**：
+   ```bash
+   mkdir -p {output_dir}/{op_name}/scripts
+   mkdir -p {output_dir}/{op_name}/input
+   mkdir -p {output_dir}/{op_name}/output
+   ```
+
+2. **选择 .asc 模板**（按 kernel_mode）：
+
+   | kernel_mode | 模板文件 |
+   |-------------|---------|
+   | `regbase` | `references/templates/direct_invoke/kernel_skeleton/950_regbase.asc.tpl` |
+   | `dag` | `references/templates/direct_invoke/kernel_skeleton/950_dag.asc.tpl` |
+   | `membase` | `references/templates/direct_invoke/kernel_skeleton/910b_membase.asc.tpl` |
+
+3. **Read 模板，替换占位符，Write 到目标**：
+   - `{{op_name}}` → 实际算子名（snake_case）
+   - `{{OpName}}` → PascalCase 名
+   - `{{npu_arch}}` → 平台对应的 arch 值
+
+   **npu_arch 映射**：
+
+   | kernel_mode | npu_arch |
+   |-------------|----------|
+   | regbase | `dav-3510` |
+   | dag | `dav-3510` |
+   | membase | `dav-2201` |
+
+4. **生成文件列表**（按顺序）：
+
+   | 模板 | 输出路径 | 替换 | 备注 |
+   |------|---------|------|------|
+   | `kernel_skeleton/{mode}.asc.tpl` | `{output_dir}/{op_name}/{op_name}.asc` | `{{op_name}}`, `{{OpName}}`, `{{npu_arch}}` | |
+   | `CMakeLists.txt.tpl` | `{output_dir}/{op_name}/CMakeLists.txt` | `{{op_name}}`, `{{npu_arch}}` | |
+   | `build.sh.tpl` | `{output_dir}/{op_name}/build.sh` | `{{op_name}}` | 写入后 `chmod +x` |
+   | `scripts/gen_data.py.tpl` | `{output_dir}/{op_name}/scripts/gen_data.py` | `{{op_name}}`, `{{OpName}}` | |
+   | `scripts/verify_result.py.tpl` | `{output_dir}/{op_name}/scripts/verify_result.py` | `{{op_name}}`, `{{OpName}}` | |
+   | `data_utils.h` | `{output_dir}/{op_name}/data_utils.h` | 无（直接复制） | |
+
+模板目录：`teams/ascendc-fusion-ops-team/references/templates/direct_invoke/`
+
+---
+
+## D5：Implementer 调度
+
+**前置：知识匹配**（MasterAgent 执行）：
+```bash
+python scripts/fusion_ops/knowledge_match.py \
+  --spec output/{op_name}/spec.json \
+  --design output/{op_name}/design.md \
+  --platform-dir ${PLATFORM_DIR} \
+  --agent implementer --top 5 --format read_instructions
+```
+将输出追加到下方 Task prompt 的 `{knowledge_match_output}` 占位符处。
+
+**调度**：ascendc-fusion-ops-implementer（Opus，默认模型 — 不指定 `model` 参数）
+**传入**：
+- spec: `output/{op_name}/spec.json`
+- design: `output/{op_name}/design.md`
+- target: `{output_dir}/{op_name}/{op_name}.asc`
+- PLATFORM_DIR: `{PLATFORM_DIR}`
+- op_issues: `output/{op_name}/op_issues.json`（如存在）
+- knowledge_match_output: `{knowledge_match_output}`
+
+**Task prompt**：
+```
+请填充 Kernel 直调项目的 .asc 文件。
+
+Spec: output/{op_name}/spec.json
+Design: output/{op_name}/design.md
+目标文件: {output_dir}/{op_name}/{op_name}.asc
+PLATFORM_DIR: {PLATFORM_DIR}
+op_issues: output/{op_name}/op_issues.json
+
+{knowledge_match_output}
+
+【重要 - 直调模式】
+本次任务为 Kernel 直调模式（invoke_mode = "direct"）。
+与完整算子模式不同，你的全部工作在一个 .asc 文件中完成：
+  {output_dir}/{op_name}/{op_name}.asc
+
+该文件已由骨架模板生成，包含 6 个 Section（Includes / TilingData / Kernel Class /
+Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
+
+禁止：
+- 创建 op_host/、op_kernel/、op_api/ 等目录
+- 生成 _apt.cpp、_regbase.h、_def.cpp 等多文件结构
+- 调用 build.sh --pkg（直调模式无算子包）
+
+编译验证：bash build.sh（不是 build.sh --pkg --soc=xxx）
+
+填充内容：
+- Section 2（TilingData struct）：根据 design.md 的 tiling 策略定义字段
+- Section 3（Kernel Class）：Init 和 Process 的核心计算逻辑
+- Section 4（Kernel Entry）：tiling copy 和参数传递
+- Section 5（KernelCall）：调整 kernel 调用的参数列表（已由模板生成框架，只需适配参数）
+- Section 6（main）：shape 常量、tiling 计算、ArgInfo 定义
+
+编写完成后必须自行运行 bash build.sh 验证编译通过。
+```
+
+**知识资源（sub-agent 自行 Read）**：
+- `${PLATFORM_DIR}/coding_conventions.md`
+- `${PLATFORM_DIR}/api_reference_host.md`
+- `${PLATFORM_DIR}/regbase/api_reference.md`（ascend950）或 `${PLATFORM_DIR}/api_reference.md`（ascend910b）
+- `${PLATFORM_DIR}/regbase/pitfalls_structure.md` + `pitfalls_tiling.md`
+- `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
+
+**自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
+
+**完成判定**：sub-agent 报告修改的文件和编译结果
+
+产出：已填充的 `{output_dir}/{op_name}/{op_name}.asc`
+
+---
+
+## D5.1：编译验证
+
+MasterAgent 自行执行编译验证（不委托给 sub-agent）：
+
+```bash
+cd {output_dir}/{op_name} && bash build.sh
+```
+
+**验证条件**（两项都必须满足）：
+1. 退出码 == 0
+2. `build/{op_name}` 二进制文件存在且非空
+
+**Gate: post_compile — 跳过**，改用上述直接二进制检查。
+
+### 编译失败处理
+
+编译失败 → 两级修复（MasterAgent 禁止自己改代码）：
+
+**第 1 次**：dispatch ascendc-fusion-ops-implementer（compile_fix 模式）
+
+**调度**：ascendc-fusion-ops-implementer（Opus，默认模型）
+**传入**：
+- task_type: compile_fix
+- error_log: {error_log}
+- target: `{output_dir}/{op_name}/{op_name}.asc`
+- design: `output/{op_name}/design.md`
+- op_issues: `output/{op_name}/op_issues.json`
+- PLATFORM_DIR: `{PLATFORM_DIR}`
+- invoke_mode: "direct"
+
+→ MasterAgent 再编译
+
+**第 2 次（仍失败）**：dispatch ascendc-fusion-ops-compile-debugger
+
+**调度**：ascendc-fusion-ops-compile-debugger（Opus，默认模型）
+**传入**：
+- error_log: {error_log}
+- code_path: `{output_dir}/{op_name}/{op_name}.asc`
+- design: `output/{op_name}/design.md`
+- op_issues: `output/{op_name}/op_issues.json`
+- fix_state: `output/{op_name}/fix_state.md`
+- PLATFORM_DIR: `{PLATFORM_DIR}`
+- invoke_mode: "direct"
+
+**直调模式命令映射**（包含在 dispatch prompt 中）：
+```
+【直调模式命令映射】
+- 编译：cd {output_dir}/{op_name} && bash build.sh
+- 运行：cd {output_dir}/{op_name} && bash build.sh --run
+- 精度验证：cd {output_dir}/{op_name} && python scripts/verify_result.py
+- 修改目标：{output_dir}/{op_name}/{op_name}.asc（单文件）
+- 禁止创建 op_host/op_kernel 等目录结构
+```
+
+→ MasterAgent 再编译。第 10 次仍失败 → 标记失败，STOP。
+
+**快速升级规则**：
+- **API 不存在**：stderr 含 "undefined reference" 且 Grep api_whitelist.md 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
+- **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮实质相同 → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix) → MasterAgent 决策
+
+---
+
+## D6：Tester 调度
+
+**调度**：ascendc-fusion-ops-tester (`model = "sonnet"`)
+**传入**：
+- spec: `output/{op_name}/spec.json`
+- asc_file: `{output_dir}/{op_name}/{op_name}.asc`（读取 tiling struct 和测试 shape）
+- target_gen_data: `{output_dir}/{op_name}/scripts/gen_data.py`
+- target_verify: `{output_dir}/{op_name}/scripts/verify_result.py`
+- PLATFORM_DIR: `{PLATFORM_DIR}`
+
+**Task prompt**：
+```
+请填充 Kernel 直调项目的测试脚本。
+
+invoke_mode = "direct"
+Spec: output/{op_name}/spec.json
+.asc 文件: {output_dir}/{op_name}/{op_name}.asc
+目标文件:
+  - {output_dir}/{op_name}/scripts/gen_data.py
+  - {output_dir}/{op_name}/scripts/verify_result.py
+
+要求：
+1. Read spec.json 了解算子数学定义、输入输出 dtype
+2. Read 已填充的 .asc 文件了解 tiling struct 字段和测试 shape
+3. gen_data.py：生成随机输入 + 按算子数学公式计算 golden
+   （需匹配 kernel 的计算路径，包括 Cast 精度损失）
+4. verify_result.py：填充 CHECKS 列表，per-output 指定 dtype 和精度阈值
+
+精度阈值标准：
+  - fp16: atol=0.001, rtol=0.001
+  - fp32: atol=0.0001, rtol=0.0001
+  - bf16: atol=0.004, rtol=0.004
+  - int/uint: atol=0, rtol=0
+
+编写完成后必须自行运行 python scripts/gen_data.py 验证脚本能正常生成数据。
+```
+
+**知识资源（sub-agent 自行 Read）**：
+- `${PLATFORM_DIR}/hardware_spec.md`
+- `${PLATFORM_DIR}/pitfalls_*.md`
+
+**自验证**：Tester 完成后自行运行 `python scripts/gen_data.py` 验证脚本能正常生成数据。
+
+**完成判定**：sub-agent 报告写入的文件和 gen_data.py 运行结果
+
+产出：已填充的 `scripts/gen_data.py` + `scripts/verify_result.py`
+
+---
+
+## D7：精度测试
+
+MasterAgent 自行执行（不委托给 sub-agent）：
+
+```bash
+cd {output_dir}/{op_name}
+python scripts/gen_data.py              # 生成 input/ + output/golden_*.bin
+bash build.sh --run                     # 编译（如需）+ 运行二进制
+python scripts/verify_result.py         # 精度对比
+```
+
+**结果解析**：解析 `verify_result.py` 的标准化输出：
+```
+[output_name] Verification PASSED/FAILED
+  Elements: N, Max diff: x.xxxxxx, Mean diff: x.xxxxxx
+  strict (atol=x, rtol=x): pass_count/total (xx.x%)
+Overall: PASSED/FAILED
+```
+
+- `Overall: PASSED` → 进入 D8
+- `Overall: FAILED` → 进入 D7.1 精度调试循环
+
+---
+
+## D7.1：精度调试循环
+
+精度测试失败时进入此循环。最多 10 轮。
+
+### 循环协议
+
+```
+round = 0, max_rounds = 10
+
+while round < max_rounds:
+  # 1. 调度 precision_debugger（Opus，隔离上下文）
+
+  **调度**：ascendc-fusion-ops-precision-debugger（Opus，默认模型）
+  **传入**：
+  - round: {round}
+  - precision_report: verify_result.py 的输出（失败详情）
+  - precision_fix_summary: output/{op_name}/precision_fix_summary.json（round > 0 时）
+  - code_path: {output_dir}/{op_name}/{op_name}.asc
+  - design: output/{op_name}/design.md
+  - spec: output/{op_name}/spec.json
+  - op_issues: output/{op_name}/op_issues.json
+  - PLATFORM_DIR: {PLATFORM_DIR}
+  - invoke_mode: "direct"
+
+  **直调模式命令映射**（包含在 dispatch prompt 中）：
+  ```
+  【直调模式命令映射】
+  - 编译：cd {output_dir}/{op_name} && bash build.sh
+  - 运行：cd {output_dir}/{op_name} && bash build.sh --run
+  - 精度验证：cd {output_dir}/{op_name} && python scripts/verify_result.py
+  - 修改目标：{output_dir}/{op_name}/{op_name}.asc（单文件）
+  - 禁止创建 op_host/op_kernel 等目录结构
+  ```
+
+  **完成判定**：检查 output/{op_name}/precision_fix_summary.json 的 escalate 和 failure_origin 字段
+  产出 → output/{op_name}/precision_fix_summary.json + precision_debug_report.md
+
+  # 2. MasterAgent 只读轻量摘要（~20 行 JSON）
+  Read("output/{op_name}/precision_fix_summary.json")
+
+  # 3. 检查是否需要升级
+  if summary.escalate == true:
+    向用户报告：escalate_reason + 所有 history → STOP
+  if summary.failure_origin in [design_error, spec_error]:
+    向用户报告：需要上游修改 → STOP
+
+  # 4. MasterAgent 执行编译
+  cd {output_dir}/{op_name} && bash build.sh
+  编译失败 → 调度 ascendc-fusion-ops-compile-debugger（传入 invoke_mode = "direct" + 命令映射）→ 重新编译
+
+  # 5. MasterAgent 执行测试
+  cd {output_dir}/{op_name}
+  python scripts/gen_data.py
+  bash build.sh --run
+  python scripts/verify_result.py
+
+  # 6. 检查结果
+  if "Overall: PASSED":
+    向用户报告：精度修复成功 → 进入 D8
+
+  round++
+
+# 10 轮未解决
+向用户报告：10 轮修复未解决，展示 summary.history，建议架构讨论
+```
+
+**可选：知识辅助**
+精度调试循环中，MasterAgent 可按需调度 ascendc-fusion-ops-knowledge (`model = "sonnet"`) 查询 pitfalls 辅助定位问题：
+- query: "精度问题排查：{失败描述}，kernel_mode={kernel_mode}"
+- platform_dir: {PLATFORM_DIR}
+
+**关键约束**：
+- MasterAgent 不读 precision_debug_report.md（完整报告），只读 precision_fix_summary.json（摘要）
+- 每轮 precision_debugger 是独立上下文，通过 summary.history 了解历史
+
+---
+
+## D8：汇总
+
+向用户汇报以下信息：
+
+1. **生成文件列表**：列出 `{output_dir}/{op_name}/` 下所有生成的文件
+2. **流程回顾**：spec → design → implementation → test 各步骤状态
+3. **精度测试结果**：verify_result.py 的最终输出
+4. **使用命令**：
+   ```bash
+   # 编译
+   cd {output_dir}/{op_name} && bash build.sh
+
+   # 运行
+   cd {output_dir}/{op_name} && bash build.sh --run
+
+   # 精度验证（需先 gen_data.py 生成数据）
+   cd {output_dir}/{op_name}
+   python scripts/gen_data.py
+   bash build.sh --run
+   python scripts/verify_result.py
+   ```
+5. **下一步建议**：性能优化、扩展 dtype 支持、移植到完整算子模式等
