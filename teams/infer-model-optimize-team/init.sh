@@ -129,43 +129,18 @@ else
     echo "Installed: CLAUDE.md -> $CONFIG_DIR/CLAUDE.md"
 fi
 
-# 4. Reference repo and path adaptation
+# 4. Clone reference repo
 echo ""
-if [ -d "executor" ] && [ -d "models" ]; then
-    echo "Detected cann-recipes-infer repo. Skill references will work directly."
+echo "Setting up reference repo..."
+REFERENCE_DIR="$SCRIPT_DIR/cann-recipes-infer"
+if [ -d "$REFERENCE_DIR" ]; then
+    echo "  Reference repo exists, pulling latest..."
+    cd "$REFERENCE_DIR" && git pull --quiet && cd "$SCRIPT_DIR"
 else
-    REFERENCE_DIR="$SCRIPT_DIR/cann-recipes-infer"
-    echo "Not in cann-recipes-infer repo."
-
-    # Clone or update reference repo
-    if [ -d "$REFERENCE_DIR" ]; then
-        echo "  Reference repo exists, pulling latest..."
-        cd "$REFERENCE_DIR" && git pull --quiet && cd "$SCRIPT_DIR"
-    else
-        echo "  Cloning reference repo..."
-        git clone --depth 1 https://gitcode.com/cann/cann-recipes-infer.git "$REFERENCE_DIR"
-    fi
-
-    # Create root-level symlinks so skill reference paths resolve correctly
-    # Skills reference paths like models/deepseek-r1/... and executor/core/...
-    echo "  Creating reference symlinks..."
-    for dir in models executor module ops docs; do
-        if [ ! -d "$REFERENCE_DIR/$dir" ]; then
-            continue
-        fi
-        if [ -L "$dir" ]; then
-            rm -f "$dir"
-            ln -s "$(realpath "$REFERENCE_DIR/$dir")" "$dir"
-            echo "    Updated: $dir"
-        elif [ -e "$dir" ]; then
-            echo "    Skipped: $dir (real directory, not overwriting)"
-        else
-            ln -s "$(realpath "$REFERENCE_DIR/$dir")" "$dir"
-            echo "    Linked: $dir"
-        fi
-    done
-    echo "  Reference paths ready."
+    echo "  Cloning reference repo..."
+    git clone --depth 1 https://gitcode.com/cann/cann-recipes-infer.git "$REFERENCE_DIR"
 fi
+echo "  Reference: $REFERENCE_DIR"
 
 echo ""
 echo "Installation complete!"
