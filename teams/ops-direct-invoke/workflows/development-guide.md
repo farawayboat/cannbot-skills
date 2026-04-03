@@ -22,7 +22,7 @@ s# Ascend C Kernel 直调开发指南
 
 ### 1.2 代码结构
 
-参考 `/ascendc-kernel-launch-template` 的 `add_kernel/add.asc`，标准结构包含：
+参考 `/ascendc-direct-invoke-template` 的 `add_kernel/add.asc`，标准结构包含：
 
 **代码顺序**（严格遵循）：
 
@@ -34,7 +34,7 @@ s# Ascend C Kernel 直调开发指南
 5. main 函数（ACL 初始化 + Tiling 计算 + KernelCall + ACL 清理）
 ```
 
-> 实现时加载 `/ascendc-kernel-launch-template`，基于 add.asc 模板修改，不要从零编写。
+> 实现时加载 `/ascendc-direct-invoke-template`，基于 add.asc 模板修改，不要从零编写。
 
 **关键规范**：
 
@@ -292,4 +292,4 @@ python workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.t
 | 各类示例 | `find asc-devkit/examples/ -type d -name "00_introduction"` | 加法、减法、多输入等 |
 | 调试示例 | `find asc-devkit/examples/ -name "printf.asc"` | printf 调试方法 |
 | 设计模板 | `workflows/templates/design-template.md` | 设计文档模板（Architect 用） |
-| 工程模板 | `/ascendc-kernel-launch-template` skill | Kernel 直调工程模板（Developer 用） |
+| 工程模板 | `/ascendc-direct-invoke-template` skill | Kernel 直调工程模板（Developer 用） |

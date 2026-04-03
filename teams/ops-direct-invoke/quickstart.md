@@ -60,7 +60,7 @@ opencode --version
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
-cd skills/teams/ascendc-kernel-dev-team
+cd skills/teams/ops-direct-invoke
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project
@@ -75,7 +75,7 @@ bash init.sh project
 git clone https://gitcode.com/opencann/skills.git
 
 # 2. 进入算子直调示例目录
-cd skills/teams/ascendc-kernel-dev-team
+cd skills/teams/ops-direct-invoke
 
 # 3. 执行初始化脚本（用户级）
 bash init.sh global
@@ -98,7 +98,7 @@ init.sh 脚本会完成以下操作：
 
 **项目级安装**：
 ```
-skills/teams/ascendc-kernel-dev-team/
+skills/teams/ops-direct-invoke/
 ├── .opencode/
 │   ├── skills/           # 技能模块
 │   │   ├── ascendc-docs-search/

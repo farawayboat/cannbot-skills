@@ -3,7 +3,7 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
-  - ascendc-kernel-launch-template
+  - ascendc-direct-invoke-template
 permission:
   external_directory: allow
 ---
@@ -544,5 +544,5 @@ graph TB
 | **Task调用参数** | [workflows/task-prompts.md](workflows/task-prompts.md) | 各阶段Subagent详细调用参数（含环境检查、模板等引用） |
 | **数据流说明** | [workflows/data-flow.md](workflows/data-flow.md) | 各阶段输入输出文件说明 |
 | **错误处理指南** | [workflows/error-handling.md](workflows/error-handling.md) | 各阶段错误类型、回退策略 |
-| **Kernel直调Skill** | `ascendc-kernel-launch-template` | Kernel直调工程模板，用于并行穿刺验证 |
+| **Kernel直调Skill** | `ascendc-direct-invoke-template` | Kernel直调工程模板，用于并行穿刺验证 |
 | API 文档 | `asc-devkit/docs/api/context/` | Ascend C API |

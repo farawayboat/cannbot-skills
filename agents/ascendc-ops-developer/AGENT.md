@@ -9,7 +9,7 @@ skills:
   - ascendc-precision-debug
   - ascendc-performance-analysis
   - ascendc-custom-op-template
-  - ascendc-kernel-launch-template
+  - ascendc-direct-invoke-template
 permission:
   external_directory: allow
 ---
@@ -275,7 +275,7 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 ### 执行步骤
 
 1. **读取输入文档** - 从详细设计、需求分析、迭代计划中提取 TilingData、精度标准
-2. **创建穿刺工程** - 调用 `ascendc-kernel-launch-template` 技能
+2. **创建穿刺工程** - 调用 `ascendc-direct-invoke-template` 技能
 3. **实现 Kernel** - 实现目标分支的核心计算逻辑
 4. **编译运行验证** - 编译、生成测试数据、NPU 运行、结果比对
 5. **输出验证结果** - 记录验证状态和关键发现
