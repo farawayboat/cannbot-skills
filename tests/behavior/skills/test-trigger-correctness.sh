@@ -60,7 +60,7 @@ run_behavior_test "ascendc-code-review" \
     "对齐|align|越界|boundary|安全|风险|边界|类型检查|缓冲区" \
     "$TIMEOUT"
 
-run_behavior_test "ascendc-custom-op-template" \
+run_behavior_test "ascendc-registry-invoke-template" \
     "开发 Ascend C 自定义算子的基本步骤是什么？" \
     "设计|实现|测试|开发|编译|构建" \
     "$TIMEOUT"
