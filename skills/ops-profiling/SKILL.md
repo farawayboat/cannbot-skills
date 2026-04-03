@@ -1,5 +1,5 @@
 ---
-name: cann-profiling-onboard
+name: ops-profiling
 description: 上板性能采集与调优指南。使用 msprof op 在真实 NPU 上采集算子性能数据，解读 CSV 指标，判定性能是否达标，定位瓶颈并给出优化建议。当用户或 Agent 提到"上板性能"、"msprof op"、"性能采集"、"PipeUtilization"、"性能达标"、"性能指标"、"算子耗时"、"bank conflict"、"核间均衡"、"带宽利用率"、"L2 Cache 命中率"、"头开销"时触发。即使用户只说"跑一下性能看看"或"性能怎么样"，只要上下文涉及上板环境，都应使用此技能。
 ---
 
@@ -40,14 +40,14 @@ Step 6: 修改代码 → 回到 Step 2 重新采集（数据自动归档为新�
 
 **直调算子**:
 ```bash
-cd ops/{op_name} && mkdir -p build && cd build && cmake .. && make -j
+cd ops/{operator_name} && mkdir -p build && cd build && cmake .. && make -j
 ```
 
 **aclnn 算子**:
 ```bash
-bash build.sh --pkg --soc=ascend910b --ops={op_name} --vendor_name=custom -j16
+bash build.sh --pkg --soc=ascend910b --ops={operator_name} --vendor_name=custom -j16
 ./build_out/*.run --install-path=$CANN
-bash build.sh --run_example {op_name} eager cust --vendor_name=custom
+bash build.sh --run_example {operator_name} eager cust --vendor_name=custom
 ```
 
 ### Step 2: msprof op 采集
@@ -81,11 +81,11 @@ msprof op --warm-up=10 --launch-count=5 --output=./msprof_output ./demo
 OPPROF_DIR=$(ls -td <output_dir>/OPPROF_* | head -1)
 
 # 归档 CSV + 生成摘要（自动创建 docs/perf/round_NNN/）
-python3 {skill_path}/scripts/perf_summary.py $OPPROF_DIR ops/{op_name}
+python3 {skill_path}/scripts/perf_summary.py $OPPROF_DIR ops/{operator_name}
 ```
 
 脚本会自动：
-1. 在 `ops/{op_name}/docs/perf/round_NNN/` 创建归档目录（轮次自动递增）
+1. 在 `ops/{operator_name}/docs/perf/round_NNN/` 创建归档目录（轮次自动递增）
 2. 复制所有 8 个 CSV 原始文件到归档目录
 3. 生成 `summary.txt` 统计摘要（所有指标的 min/avg/max，**不做判定**）
 
@@ -193,7 +193,7 @@ Atlas A2: float32 Vector 峰值算力约 11.06 TOPS
 **对比方法**：
 ```bash
 # 对比两轮摘要
-diff ops/{op_name}/docs/perf/round_001/summary.txt ops/{op_name}/docs/perf/round_002/summary.txt
+diff ops/{operator_name}/docs/perf/round_001/summary.txt ops/{operator_name}/docs/perf/round_002/summary.txt
 
 # 或直接读两个 summary.txt 进行对比分析
 ```

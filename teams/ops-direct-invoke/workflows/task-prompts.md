@@ -227,8 +227,8 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 【推荐 Skill】
 - /ascendc-docs-search — 验证 API 约束、查找官方示例对照
-- /cann-profiling-onboard — NPU 可用时，独立采集性能数据验证
-- /ascendc-precision-standard — 精度验证阶段确认 atol/rtol 标准
+- /ops-profiling — NPU 可用时，独立采集性能数据验证
+- /ops-precision-standard — 精度验证阶段确认 atol/rtol 标准
 
 【验收标准】
 - 独立编译验证
@@ -293,7 +293,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 性能摘要：ops/{operator_name}/docs/perf/round_NNN/summary.txt
 
 【推荐 Skill】
-- /cann-profiling-onboard — msprof op 采集、CSV 指标解读、达标判定
+- /ops-profiling — msprof op 采集、CSV 指标解读、达标判定
 
 【验收标准】
 - 性能数据已归档

@@ -6,7 +6,7 @@ skills:
   - ascendc-tiling-design
   - ascendc-npu-arch
   - ascendc-api-best-practices
-  - ascendc-precision-standard
+  - ops-precision-standard
   - ascendc-docs-search
 permission:
   edit: allow
@@ -35,7 +35,7 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 - API 发现和文档验证
 - 算子设计（通过 `ascendc-tiling-design`）
-- 精度需求评估（通过 `ascendc-precision-standard`）
+- 精度需求评估（通过 `ops-precision-standard`）
 - 输出 DESIGN.md + PLAN.md 双文件
 - 回应 Developer 的设计串讲质疑
 
