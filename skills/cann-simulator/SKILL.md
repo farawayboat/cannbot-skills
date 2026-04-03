@@ -88,12 +88,12 @@ cannsim report -e cannsim_<timestamp>_<app> -o ./report -n 'all'
 
 ## 常见问题
 
-| 问题 | 可能原因 |
-|------|---------|
-| `ERROR: 161001` | kernel binary 未正确生成或安装 |
-| SEGV | 库版本不匹配，检查 CANN 路径一致性 |
-| `cannsim record` 报错 | 检查测试二进制是否能正常链接 |
-| 输出全零 | 算子未正确执行，检查日志中是否有 ERROR |
+| 问题 | 可能原因 | 详情 |
+|------|---------|------|
+| `ERROR: 161001` | kernel binary 未正确生成或安装 | |
+| `cannsim record` 报错 | 检查测试二进制是否能正常链接 | |
+| 输出全零 | 算子未正确执行，检查日志中是否有 ERROR | |
+| SIGSEGV / 输出乱码 | 算子 Kernel 缺少 DMA/Vector 同步 | [详细排查指南](references/cannsim_guide.md#sigsegv-崩溃与数据错误诊断) |
 
 ## 参考资源
 

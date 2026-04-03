@@ -93,6 +93,98 @@ Navigation: W=zoom in, S=zoom out, A=left, D=right.
 
 **Simulation hangs or is very slow**: Check CPU/memory resources. Large operators with many tiles can take several minutes per core.
 
+**SIGSEGV crash during simulation**: **This is almost always an operator code bug, not a cannsim bug.** See the detailed diagnosis section below.
+
+## SIGSEGV 崩溃与数据错误诊断
+
+**核心原则：cannsim 仿真中的 SIGSEGV 崩溃或输出数据错误，绝大多数是算子 Kernel 代码的 bug，不是 cannsim 本身的问题。** 必须先排查算子代码，修复后重新编译安装再测试，不要直接放弃 cannsim 验证。
+
+### 症状分类
+
+| 症状 | 说明 | 根因方向 |
+|------|------|---------|
+| **SIGSEGV 崩溃** | cannsim 进程异常终止，GDB 调用栈含 `post_tick` / `pem_aic_core` | Kernel 指令序列非法 |
+| **输出数据乱码** | 运行完成但结果与 golden 大量不匹配 | Kernel 缺少流水线同步 |
+| **输出全零** | 运行完成但 y/amax 全为 0 | op_api 层 tensor 传递错误 |
+| **库加载崩溃** | aclInit 之前就 SIGSEGV | LD_LIBRARY_PATH 或库版本不匹配 |
+
+### 崩溃调用栈特征
+
+| 调用栈关键词 | 根因 | 修复方向 |
+|-------------|------|---------|
+| `post_tick_all_post_observers` | Kernel 缺少 DMA/Vector 同步屏障 | 添加 PipeBarrier 或改用 TQue |
+| `pem_aic_core::work` | Kernel 指令序列非法（非对齐访问、越界等） | 检查 DataCopyPad 参数、buffer 对齐 |
+| `0x0000000000000000 in ??` | NULL 函数指针，通常由上述代码 bug 触发 | 同上 |
+| `libascendcl.so` / `dlopen` | 库路径错误 | 检查 LD_LIBRARY_PATH |
+
+### 最常见根因：缺少流水线同步
+
+cannsim 是 **cycle-accurate** 模拟器，严格模拟硬件时序。DMA（MTE2/MTE3）和 Vector 计算是**异步**的。缺少同步时：
+- cannsim 中 Vector 单元读到未初始化的 UB 数据
+- 产生非法指令序列或错误计算结果
+- 严重时触发 SIGSEGV，轻度时输出乱码
+- **真实硬件可能偶尔侥幸正确**，但 cannsim 严格暴露问题
+
+```
+❌ 错误代码（cannsim 会崩溃或输出乱码）：
+
+DataCopyPad(inBuf, gmX[offset], cp, pad);  // DMA 异步发射
+Cast(fp32Buf, inBuf, CAST_NONE, count);    // Vector 立即执行 → 读到未初始化数据！
+```
+
+```
+✅ 正确代码方案一（PipeBarrier 显式同步）：
+
+DataCopyPad(inBuf, gmX[offset], cp, pad);
+PipeBarrier<PIPE_MTE2>();                   // 等待 DMA 完成
+Cast(fp32Buf, inBuf, CAST_NONE, count);    // 安全读取
+...
+Cast(outBuf, fp32Buf, roundMode, count);
+PipeBarrier<PIPE_V>();                      // 等待 Vector 完成
+DataCopyPad(gmY[offset], outBuf, cp);      // 安全写回
+```
+
+```
+✅ 正确代码方案二（TQue 双缓冲，框架自动同步，推荐）：
+
+// CopyIn
+auto inLocal = inQueue_.AllocTensor<T>();
+DataCopyPad(inLocal, gmX[offset], cp, pad);
+inQueue_.EnQue(inLocal);                    // EnQue 隐式同步 DMA
+
+// Compute
+auto inLocal = inQueue_.DeQue<T>();         // DeQue 确保数据就绪
+Cast(fp32Buf, inLocal, CAST_NONE, count);
+...
+outQueue_.EnQue(outLocal);
+inQueue_.FreeTensor(inLocal);
+
+// CopyOut
+auto outLocal = outQueue_.DeQue<T_FP8>();   // DeQue 确保计算完成
+DataCopyPad(gmY[offset], outLocal, cp);
+outQueue_.FreeTensor(outLocal);
+```
+
+### cannsim 运行前排查清单
+
+**在运行 cannsim 之前**，逐项检查 Kernel 代码：
+
+- [ ] 每个 `DataCopyPad(UB←GM)` 之后、首次使用该 UB buffer 之前，有 `PipeBarrier<PIPE_MTE2>()` 或 TQue `EnQue/DeQue`
+- [ ] 每个 Vector 计算完成后、`DataCopyPad(GM←UB)` 之前，有 `PipeBarrier<PIPE_V>()` 或 TQue `EnQue/DeQue`
+- [ ] `ReduceMax` 等归约操作完成后、读取标量结果 (`GetValue`) 之前，有 `PipeBarrier<PIPE_V>()`
+- [ ] `DataCopyPad` 的 `blockLen` 参数不超过 `uint16_t` 上限 (65535)
+- [ ] UB buffer 地址 32B 对齐（TQue 自动保证，TBuf 手动分配需检查）
+- [ ] 跨核同步正确（`SyncAll()` 或 `AtomicCas` 在所有核的 workspace 写完成后）
+
+### 崩溃/数据错误排查流程
+
+1. **不要假设是 cannsim 的 bug** — 先排查算子代码
+2. 查看 `cannsim_*/cannsim.log` 确认崩溃阶段（aclInit 前 vs Kernel 执行中 vs 清理阶段）
+3. 如果是 Kernel 执行中崩溃/数据错误，对照上方排查清单逐项检查
+4. 修复后重新 `bash build.sh --soc=ascend950` + 安装算子包 + 重新运行 cannsim
+5. 如果修复同步后仍有问题，检查 buffer 对齐和 DataCopyPad 参数
+6. 仅当 aclInit 之前崩溃时，才排查 LD_LIBRARY_PATH 和库版本
+
 **"aclnnXxxGetWorkspaceSize failed" in direct run**: This is expected when running the binary directly without cannsim on non-matching hardware. The binary is still valid for simulation.
 
 **Output directory not created**: Ensure the user has write permission on the working directory.
