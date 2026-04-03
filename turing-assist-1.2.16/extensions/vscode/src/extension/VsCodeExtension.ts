@@ -8,10 +8,10 @@ import { Core } from "core/core";
 import { FromCoreProtocol, ToCoreProtocol } from "core/protocol";
 import { InProcessMessenger } from "core/protocol/messenger";
 import {
+  getCannbotGlobalPath,
   getConfigJsonPath,
   getConfigTsPath,
-  getConfigYamlPath,
-  getContinueGlobalPath,
+  getConfigYamlPath
 } from "core/util/paths";
 import { v4 as uuidv4 } from "uuid";
 import * as vscode from "vscode";
@@ -295,8 +295,6 @@ export class VsCodeExtension {
     this.configHandler = this.core.configHandler;
     resolveConfigHandler?.(this.configHandler);
 
-    void this.configHandler.loadConfig();
-
     this.verticalDiffManager = new VerticalDiffManager(
       this.sidebar.webviewProtocol,
       this.editDecorationManager,
@@ -323,30 +321,30 @@ export class VsCodeExtension {
 
       this.verticalDiffManager.refreshCodeLens =
         verticalDiffCodeLens.refresh.bind(verticalDiffCodeLens);
+
+      this.configHandler.onConfigUpdate(
+        async ({ config: newConfig, configLoadInterrupted }) => {
+          const shouldUseFullFileDiff = await getUsingFullFileDiff();
+          this.completionProvider.updateUsingFullFileDiff(shouldUseFullFileDiff);
+          selectionManager.updateUsingFullFileDiff(shouldUseFullFileDiff);
+
+          await this.updateNextEditState(context);
+
+          if (configLoadInterrupted) {
+            // Show error in status bar
+            setupStatusBar(undefined, undefined, true);
+          } else if (newConfig) {
+            setupStatusBar(undefined, undefined, false);
+
+            registerAllCodeLensProviders(
+              context,
+              this.verticalDiffManager.fileUriToCodeLens,
+              newConfig,
+            );
+          }
+        },
+      );
     });
-
-    this.configHandler.onConfigUpdate(
-      async ({ config: newConfig, configLoadInterrupted }) => {
-        const shouldUseFullFileDiff = await getUsingFullFileDiff();
-        this.completionProvider.updateUsingFullFileDiff(shouldUseFullFileDiff);
-        selectionManager.updateUsingFullFileDiff(shouldUseFullFileDiff);
-
-        await this.updateNextEditState(context);
-
-        if (configLoadInterrupted) {
-          // Show error in status bar
-          setupStatusBar(undefined, undefined, true);
-        } else if (newConfig) {
-          setupStatusBar(undefined, undefined, false);
-
-          registerAllCodeLensProviders(
-            context,
-            this.verticalDiffManager.fileUriToCodeLens,
-            newConfig,
-          );
-        }
-      },
-    );
 
     // Tab autocomplete
     const config = vscode.workspace.getConfiguration(EXTENSION_NAME);
@@ -469,7 +467,7 @@ export class VsCodeExtension {
     });
 
     // watch global rules directory for changes
-    const globalRulesDir = path.join(getContinueGlobalPath(), "rules");
+    const globalRulesDir = path.join(getCannbotGlobalPath(), "rules");
     if (fs.existsSync(globalRulesDir)) {
       fs.watch(globalRulesDir, { recursive: true }, (eventType, filename) => {
         if (filename && filename.endsWith(".md")) {

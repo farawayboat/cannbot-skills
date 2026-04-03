@@ -28,7 +28,7 @@ import { ChatDescriber } from "./util/chatDescriber";
 import { compactConversation } from "./util/conversationCompaction";
 import { GlobalContext } from "./util/GlobalContext";
 import historyManager from "./util/history";
-import { editConfigFile, getContinueGlobalPath, migrateV1DevDataFiles } from "./util/paths";
+import { editConfigFile, getCannbotGlobalPath, migrateV1DevDataFiles } from "./util/paths";
 import { Telemetry } from "./util/posthog";
 import {
   isProcessBackgrounded,
@@ -632,7 +632,7 @@ export class Core {
     on("mcp/addServer", async (msg) => {
       const { name, config } = msg.data;
       
-      const globalDir = getContinueGlobalPath();
+      const globalDir = getCannbotGlobalPath();
       const mcpServersDir = path.join(globalDir, "mcpServers");
       
       try {

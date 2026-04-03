@@ -12,10 +12,10 @@ import { computeDiffContext } from "./review/diffContext.js";
 import type { ReviewResult } from "./review/renderReport.js";
 import { renderReport } from "./review/renderReport.js";
 import { resolveReviews } from "./review/resolveReviews.js";
-import { ReviewProgress } from "./review/ReviewProgress.js";
 import type { ReviewState } from "./review/ReviewProgress.js";
+import { ReviewProgress } from "./review/ReviewProgress.js";
 import type { WorkerConfig, WorkerResult } from "./review/reviewWorker.js";
-import { createWorktree, cleanupWorktree } from "./review/worktree.js";
+import { cleanupWorktree, createWorktree } from "./review/worktree.js";
 
 export interface ReviewOptions extends ExtendedCommandOptions {
   base?: string;
@@ -301,7 +301,7 @@ export async function review(options: ReviewOptions = {}): Promise<void> {
     console.log(
       chalk.yellow("\nNo reviews found. To add reviews:\n") +
         chalk.dim(
-          "  1. Create .continue/agents/my-review.md with agent instructions\n",
+          "  1. Create .cannbot/agents/my-review.md with agent instructions\n",
         ) +
         chalk.dim(
           "  2. Or specify an agent: cn review --review-agents org/agent-name\n",

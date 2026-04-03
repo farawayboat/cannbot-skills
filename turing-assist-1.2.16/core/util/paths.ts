@@ -36,6 +36,17 @@ const CONTINUE_GLOBAL_DIR = (() => {
   return path.join(os.homedir(), ".continue");
 })();
 
+const CANNBOT_GLOBAL_DIR = (() => {
+  const configPath = process.env.CANNBOT_GLOBAL_DIR;
+  if (configPath) {
+    // Convert relative path to absolute paths based on current working directory
+    return path.isAbsolute(configPath)
+      ? configPath
+      : path.resolve(process.cwd(), configPath);
+  }
+  return path.join(os.homedir(), ".cannbot");
+})();
+
 // export const DEFAULT_CONFIG_TS_CONTENTS = `import { Config } from "./types"\n\nexport function modifyConfig(config: Config): Config {
 //   return config;
 // }`;
@@ -49,7 +60,7 @@ export function getChromiumPath(): string {
 }
 
 export function getContinueUtilsPath(): string {
-  const utilsPath = path.join(getContinueGlobalPath(), ".utils");
+  const utilsPath = path.join(getCannbotGlobalPath(), ".utils");
   if (!fs.existsSync(utilsPath)) {
     fs.mkdirSync(utilsPath);
   }
@@ -58,7 +69,7 @@ export function getContinueUtilsPath(): string {
 
 export function getGlobalContinueIgnorePath(): string {
   const continueIgnorePath = path.join(
-    getContinueGlobalPath(),
+    getCannbotGlobalPath(),
     ".continueignore",
   );
   if (!fs.existsSync(continueIgnorePath)) {
@@ -77,7 +88,7 @@ export function getContinueGlobalPath(): string {
 }
 
 export function getSessionsFolderPath(): string {
-  const sessionsPath = path.join(getContinueGlobalPath(), "sessions");
+  const sessionsPath = path.join(getCannbotGlobalPath(), "sessions");
   if (!fs.existsSync(sessionsPath)) {
     fs.mkdirSync(sessionsPath);
   }
@@ -85,7 +96,7 @@ export function getSessionsFolderPath(): string {
 }
 
 export function getIndexFolderPath(): string {
-  const indexPath = path.join(getContinueGlobalPath(), "index");
+  const indexPath = path.join(getCannbotGlobalPath(), "index");
   if (!fs.existsSync(indexPath)) {
     fs.mkdirSync(indexPath);
   }
@@ -97,7 +108,7 @@ export function getGlobalContextFilePath(): string {
 }
 
 export function getSharedConfigFilePath(): string {
-  return path.join(getContinueGlobalPath(), "sharedConfig.json");
+  return path.join(getCannbotGlobalPath(), "sharedConfig.json");
 }
 
 export function getSessionFilePath(sessionId: string): string {
@@ -113,12 +124,12 @@ export function getSessionsListPath(): string {
 }
 
 export function getConfigJsonPath(): string {
-  const p = path.join(getContinueGlobalPath(), "config.json");
+  const p = path.join(getCannbotGlobalPath(), "config.json");
   return p;
 }
 
 export function getConfigYamlPath(ideType?: IdeType): string {
-  const p = path.join(getContinueGlobalPath(), "config.yaml");
+  const p = path.join(getCannbotGlobalPath(), "config.yaml");
   if (!fs.existsSync(p) && !fs.existsSync(getConfigJsonPath())) {
     // Merge defaultConfig with builtin MCP servers from defaultConfigYaml
     const mergedConfig = {
@@ -148,12 +159,12 @@ export function getPrimaryConfigFilePath(): string {
 }
 
 export function getConfigTsPath(): string {
-  const p = path.join(getContinueGlobalPath(), "config.ts");
+  const p = path.join(getCannbotGlobalPath(), "config.ts");
   if (!fs.existsSync(p)) {
     fs.writeFileSync(p, DEFAULT_CONFIG_TS_CONTENTS);
   }
 
-  const typesPath = path.join(getContinueGlobalPath(), "types");
+  const typesPath = path.join(getCannbotGlobalPath(), "types");
   if (!fs.existsSync(typesPath)) {
     fs.mkdirSync(typesPath);
   }
@@ -161,7 +172,7 @@ export function getConfigTsPath(): string {
   if (!fs.existsSync(corePath)) {
     fs.mkdirSync(corePath);
   }
-  const packageJsonPath = path.join(getContinueGlobalPath(), "package.json");
+  const packageJsonPath = path.join(getCannbotGlobalPath(), "package.json");
   if (!fs.existsSync(packageJsonPath)) {
     fs.writeFileSync(
       packageJsonPath,
@@ -385,7 +396,7 @@ export function getConfigJsPathForRemote(
 }
 
 export function getContinueDotEnv(): { [key: string]: string } {
-  const filepath = path.join(getContinueGlobalPath(), ".env");
+  const filepath = path.join(getCannbotGlobalPath(), ".env");
   if (fs.existsSync(filepath)) {
     return dotenv.parse(fs.readFileSync(filepath));
   }
@@ -393,7 +404,7 @@ export function getContinueDotEnv(): { [key: string]: string } {
 }
 
 export function getLogsDirPath(): string {
-  const logsPath = path.join(getContinueGlobalPath(), "logs");
+  const logsPath = path.join(getCannbotGlobalPath(), "logs");
   if (!fs.existsSync(logsPath)) {
     fs.mkdirSync(logsPath);
   }
@@ -408,8 +419,16 @@ export function getPromptLogsPath(): string {
   return path.join(getLogsDirPath(), "prompt.log");
 }
 
+export function getCannbotGlobalPath(): string {
+  const cannbotPath = CANNBOT_GLOBAL_DIR;
+  if (!fs.existsSync(cannbotPath)) {
+    fs.mkdirSync(cannbotPath);
+  }
+  return cannbotPath;
+}
+
 export function getGlobalFolderWithName(name: string): string {
-  return path.join(getContinueGlobalPath(), name);
+  return path.join(getCannbotGlobalPath(), name);
 }
 
 export function getGlobalPromptsPath(): string {

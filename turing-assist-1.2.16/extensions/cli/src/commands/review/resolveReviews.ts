@@ -2,7 +2,7 @@ import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 
-import { loadAuthConfig, getAccessToken } from "../../auth/workos.js";
+import { getAccessToken, loadAuthConfig } from "../../auth/workos.js";
 import { env } from "../../env.js";
 import { logger } from "../../util/logger.js";
 
@@ -19,7 +19,7 @@ export interface ResolvedReview {
  * Determine which reviews to run, using three sources in order:
  * 1. CLI --agent flags (highest priority)
  * 2. Hub API (if logged in and no --agent flags)
- * 3. Local .continue/agents/*.md (fallback)
+ * 3. Local .cannbot/agents/*.md (fallback)
  */
 export async function resolveReviews(
   agentFlags?: string[],
@@ -107,10 +107,10 @@ async function resolveFromHub(): Promise<ResolvedReview[]> {
 }
 
 /**
- * Resolve reviews from local .continue/agents/*.md files.
+ * Resolve reviews from local .cannbot/agents/*.md files.
  */
 function resolveFromLocal(): ResolvedReview[] {
-  const agentsDir = path.join(process.cwd(), ".continue", "agents");
+  const agentsDir = path.join(process.cwd(), ".cannbot", "agents");
   if (!fs.existsSync(agentsDir)) {
     return [];
   }

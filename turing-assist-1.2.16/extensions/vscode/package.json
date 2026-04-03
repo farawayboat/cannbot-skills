@@ -2,7 +2,7 @@
   "name": "cannbot-toolkit",
   "icon": "media/icon.png",
   "author": "CANN",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/ascend/ai_assistant.git"

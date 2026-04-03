@@ -12,7 +12,7 @@ export interface PermissionSources {
     ask?: string[];
     exclude?: string[];
   };
-  /** ~/.continue/permissions.yaml - third precedence */
+  /** ~/.cannbot/permissions.yaml - third precedence */
   personalSettings?: boolean; // Whether to load from permissions.yaml
   /** Default policies - lowest precedence */
   isHeadless?: boolean;
@@ -21,11 +21,11 @@ export interface PermissionSources {
 
 /**
  * Resolves permission policies from all sources according to precedence rules.
- * This function implements the clean precedence logic from the specification:
+ * This function implements clean precedence logic from specification:
  *
- * 1. Command line flags (highest)
- * 2. Permissions in config.yaml (when implemented)
- * 3. Permissions in ~/.continue/permissions.yaml
+ * 1. Command line flags (highest precedence)
+ * 2. Workspace permissions.yaml
+ * 3. Permissions in ~/.cannbot/permissions.yaml
  * 4. Default policies (lowest)
  *
  * Earlier sources completely override later ones on a per-tool basis.

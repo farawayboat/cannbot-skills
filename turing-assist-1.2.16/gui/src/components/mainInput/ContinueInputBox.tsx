@@ -68,14 +68,15 @@ function ContinueInputBox(props: ContinueInputBoxProps) {
   const [currentMode, setCurrentMode] = useState<ModeType>("default");
 
   const filteredSlashCommands = useMemo(() => {
+    let commands = availableSlashCommands;
     if (isInEdit) {
-      return availableSlashCommands.filter((cmd) =>
+      commands = commands.filter((cmd) =>
         cmd.slashCommandSource
           ? EDIT_ALLOWED_SLASH_COMMAND_SOURCES.includes(cmd.slashCommandSource)
           : false,
       );
     }
-    return availableSlashCommands;
+    return commands.filter((cmd) => cmd.title !== "Init");
   }, [isInEdit, availableSlashCommands]);
 
   const filteredContextProviders = useMemo(() => {

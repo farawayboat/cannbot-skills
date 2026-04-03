@@ -2,6 +2,20 @@ CANNBOT插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [1.1.0] - 2026-04-03
+
+### 功能优化
+
+- 个人模型不会检查配额
+- System Prompt 精简
+- 优化 GUI 样式和布局
+
+### 问题修复
+
+- 解决重新激活插件时重新登录的问题
+- 解决新增 skills Chat 找不到 skill
+- 解决启动激活时偶尔发生 config err
+
 ## [1.0.0] - 2025-04-01
 
 **首个正式版本发布！CANNBot 是专为 CANN 社区开发人员打造的 AI 辅助工具，基于开源项目 Continue 进行二次开发。**

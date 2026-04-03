@@ -85,7 +85,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   private _refreshInterval: NodeJS.Timeout | null = null;
   private _isRefreshing = false;
 
-  private static EXPIRATION_TIME_MS = 1000 * 60 * 15; // 15 minutes
+  private static EXPIRATION_TIME_MS = 1000 * 60 * 60  * 24; // 1 days
   // private static REFRESH_INTERVAL_MS = 1000 * 60 * 10; // 10 minutes - 注释掉10分钟自动刷新登录状态
 
   private secretStorage: SecretStorage;

@@ -6,8 +6,8 @@ import z from "zod";
 import { IDE, Skill } from "../..";
 import { walkDir } from "../../indexing/walkDir";
 import { localPathToUri } from "../../util/pathToUri";
-import { getGlobalFolderWithName } from "../../util/paths";
-import { findUriInDirs, joinPathsToUri } from "../../util/uri";
+import { getCannbotGlobalPath } from "../../util/paths";
+import { findUriInDirs } from "../../util/uri";
 import { getAllDotContinueDefinitionFiles } from "../loadLocalAssistants";
 
 const skillFrontmatterSchema = z.object({
@@ -18,28 +18,20 @@ const skillFrontmatterSchema = z.object({
 const SKILLS_DIR = "skills";
 
 /**
- * Get skills from .claude/skills directory
+ * Get skills from ~/.cannbot/skills directory
  */
 async function getClaudeSkillsDir(ide: IDE) {
-  const fullDirs = (await ide.getWorkspaceDirs()).map((dir) =>
-    joinPathsToUri(dir, ".claude", SKILLS_DIR),
-  );
+  const cannbotPath = getCannbotGlobalPath();
+  const skillsPath = localPathToUri(cannbotPath + "/" + SKILLS_DIR);
 
-  fullDirs.push(localPathToUri(getGlobalFolderWithName(SKILLS_DIR)));
-
-  return (
-    await Promise.all(
-      fullDirs.map(async (dir) => {
-        const exists = await ide.fileExists(dir);
-        if (!exists) return [];
-        const uris = await walkDir(dir, ide, {
-          source: "get .claude skills files",
-        });
-        // filter markdown files only
-        return uris.filter((uri) => uri.endsWith(".md"));
-      }),
-    )
-  ).flat();
+  const exists = await ide.fileExists(skillsPath);
+  if (!exists) return [];
+  
+  const uris = await walkDir(skillsPath, ide, {
+    source: "get .cannbot skills files",
+  });
+  // filter markdown files only
+  return uris.filter((uri) => uri.endsWith(".md"));
 }
 
 export async function loadMarkdownSkills(ide: IDE) {

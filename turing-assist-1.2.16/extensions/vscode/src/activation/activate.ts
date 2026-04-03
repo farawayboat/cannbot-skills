@@ -10,9 +10,8 @@ import { VsCodeContinueApi } from "./api";
 import setupInlineTips from "./InlineTipManager";
 
 import { getServerConfigJson } from "core/config/getServerConfigJson";
-import { SecretStorage } from "../stubs/SecretStorage";
-import { SecretStorageManager } from "../stubs/SecretStorage";
 import { decryptServerConfigApiKeys } from "../obsConfigDecryption";
+import { SecretStorage, SecretStorageManager } from "../stubs/SecretStorage";
 
 export async function activateExtension(context: vscode.ExtensionContext) {
   const platformCheck = isUnsupportedPlatform();
@@ -87,7 +86,7 @@ export async function activateExtension(context: vscode.ExtensionContext) {
   }
 
   // Register config.yaml schema by removing old entries and adding new one (uri.fsPath changes with each version)
-  const yamlMatcher = ".continue/**/*.yaml";
+  const yamlMatcher = ".cannbot/**/*.yaml";
   const yamlConfig = vscode.workspace.getConfiguration("yaml");
   const yamlSchemas = yamlConfig.get<object>("schemas", {});
 

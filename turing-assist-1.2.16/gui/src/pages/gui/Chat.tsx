@@ -212,47 +212,6 @@ export function Chat() {
     ) => {
       const stateSnapshot = reduxStore.getState();
 
-      // 从localStorage读取quota
-      const quotaStr = localStorage.getItem("daily_quota");
-      const quota = quotaStr ? parseInt(quotaStr, 10) : DEFAULT_QUOTA;
-
-      if (quota > 0) {
-        try {
-          console.log("[Chat] Requesting stats/getTokensPerDayBuiltIn for quota check");
-          const result = await ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined);
-          console.log("[Chat] stats/getTokensPerDayBuiltIn result:", result);
-          if (result.status === "success" && Array.isArray(result.content)) {
-            const today = new Date().toISOString().split('T')[0];
-            const todayData = result.content.find((day: any) => day.day === today);
-            const usedTokens = todayData
-              ? todayData.generatedTokens + todayData.promptTokens
-              : 0;
-            console.log("[Chat] Today's built-in model tokens:", usedTokens);
-
-            if (usedTokens >= quota) {
-              dispatch(setDialogMessage(
-                <div className="p-4 text-center">
-                  <p className="text-lg font-semibold mb-2">今日配额不足</p>
-                  <p className="text-sm text-gray-400">
-                    内置模型已使用 {usedTokens.toLocaleString()} / {quota.toLocaleString()} tokens
-                  </p>
-                  <p className="text-sm text-gray-400 mt-1">
-                    请明天再继续使用，或使用个人模型
-                  </p>
-                </div>
-              ));
-              dispatch(setShowDialog(true));
-              return;
-            }
-          } else {
-            console.error("[Chat] stats/getTokensPerDayBuiltIn returned unexpected result:", result);
-          }
-        } catch (e) {
-          console.error("[Chat] 配额检查失败:", e);
-          console.warn("[Chat] 配额检查失败，跳过配额验证继续发送");
-        }
-      }
-
       const latestPendingToolCalls = selectPendingToolCalls(stateSnapshot);
       const latestPendingApplyStates = selectDoneApplyStates(stateSnapshot);
       const isCurrentlyInEdit = stateSnapshot.session.isInEdit;
@@ -260,6 +219,61 @@ export function Chat() {
       const selectedModelByRole =
         stateSnapshot.config.config.selectedModelByRole;
       const currentMode = stateSnapshot.session.mode;
+
+      const model = isCurrentlyInEdit
+        ? (selectedModelByRole.edit ?? selectedModelByRole.chat)
+        : selectedModelByRole.chat;
+
+      if (!model) {
+        return;
+      }
+
+      const isPersonalModel = !model.isBuiltIn;
+      console.log("[Chat] Current model:", model.title, "isBuiltIn:", model.isBuiltIn, "isPersonalModel:", isPersonalModel);
+
+      if (!isPersonalModel) {
+        const quotaStr = localStorage.getItem("daily_quota");
+        const quota = quotaStr ? parseInt(quotaStr, 10) : DEFAULT_QUOTA;
+
+        if (quota > 0) {
+          try {
+            console.log("[Chat] Requesting stats/getTokensPerDayBuiltIn for quota check");
+            const result = await ideMessenger.request("stats/getTokensPerDayBuiltIn", undefined);
+            console.log("[Chat] stats/getTokensPerDayBuiltIn result:", result);
+            if (result.status === "success" && Array.isArray(result.content)) {
+              const today = new Date().toISOString().split('T')[0];
+              const todayData = result.content.find((day: any) => day.day === today);
+              const usedTokens = todayData
+                ? todayData.generatedTokens + todayData.promptTokens
+                : 0;
+              console.log("[Chat] Today's built-in model tokens:", usedTokens);
+
+              if (usedTokens >= quota) {
+                dispatch(setDialogMessage(
+                  <div className="p-4 text-center">
+                    <p className="text-lg font-semibold mb-2">今日配额不足</p>
+                    <p className="text-sm text-gray-400">
+                      内置模型已使用 {usedTokens.toLocaleString()} / {quota.toLocaleString()} tokens
+                    </p>
+                    <p className="text-sm text-gray-400 mt-1">
+                      请明天再继续使用，或使用个人模型
+                    </p>
+                  </div>
+                ));
+                dispatch(setShowDialog(true));
+                return;
+              }
+            } else {
+              console.error("[Chat] stats/getTokensPerDayBuiltIn returned unexpected result:", result);
+            }
+          } catch (e) {
+            console.error("[Chat] 配额检查失败:", e);
+            console.warn("[Chat] 配额检查失败，跳过配额验证继续发送");
+          }
+        }
+      } else {
+        console.log("[Chat] Using personal model, skipping quota check");
+      }
 
       // Handle slash commands
       const textContent = editorState.content?.[0]?.content?.[0]?.text || "";
@@ -356,13 +370,6 @@ export function Chat() {
           ideMessenger.post("rejectDiff", applyState);
         }
       });
-      const model = isCurrentlyInEdit
-        ? (selectedModelByRole.edit ?? selectedModelByRole.chat)
-        : selectedModelByRole.chat;
-
-      if (!model) {
-        return;
-      }
 
       if (isCurrentlyInEdit && codeToEditSnapshot.length === 0) {
         return;

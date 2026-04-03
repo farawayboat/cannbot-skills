@@ -6,7 +6,7 @@ import path from "path";
 import { languageForFilepath } from "../autocomplete/constants/AutocompleteLanguageInfo.js";
 import { ChatMessage, IDE } from "../index.js";
 import { renderChatMessage } from "../util/messageContent.js";
-import { getContinueGlobalPath } from "../util/paths.js";
+import { getCannbotGlobalPath } from "./paths.js";
 
 // If useful elsewhere, helper funcs should move to core/util/index.ts or similar
 function getOffsetDatetime(date: Date): Date {
@@ -72,14 +72,14 @@ export async function shareSession(
   const now = new Date();
   const content = toMarkDown(history, now);
 
-  outputDir = outputDir ?? getContinueGlobalPath();
+  let resolvedOutputDir = outputDir ?? getCannbotGlobalPath();
 
-  if (outputDir.startsWith("~")) {
-    outputDir = outputDir.replace(/^~/, homedir);
+  if (resolvedOutputDir.startsWith("~")) {
+    resolvedOutputDir = resolvedOutputDir.replace(/^~/, homedir);
   } else if (
-    outputDir.startsWith("./") ||
-    outputDir.startsWith(".\\") ||
-    outputDir === "."
+    resolvedOutputDir.startsWith("./") ||
+    resolvedOutputDir.startsWith(".\\") ||
+    resolvedOutputDir === "."
   ) {
     const workspaceDirs = await ide.getWorkspaceDirs();
     // Although the most common situation is to have one directory open in a
@@ -88,15 +88,15 @@ export async function shareSession(
     // folders are included. We default to using the first item in the list, if
     // it exists.
     const workspaceDirectory = workspaceDirs?.[0] || "";
-    outputDir = outputDir.replace(/^./, fileURLToPath(workspaceDirectory));
+    resolvedOutputDir = resolvedOutputDir.replace(/^./, fileURLToPath(workspaceDirectory));
   }
 
-  if (!fs.existsSync(outputDir)) {
-    fs.mkdirSync(outputDir, { recursive: true });
+  if (!fs.existsSync(resolvedOutputDir)) {
+    fs.mkdirSync(resolvedOutputDir, { recursive: true });
   }
 
   const dtString = asBasicISOString(getOffsetDatetime(now));
-  const outPath = path.join(outputDir, `${dtString}_session.md`); //TODO: more flexible naming?
+  const outPath = path.join(resolvedOutputDir, `${dtString}_session.md`); //TODO: more flexible naming?
 
   const fileUrl = pathToFileURL(outPath).toString(); // TODO switch from path to URI above ^
   await ide.writeFile(fileUrl, content);

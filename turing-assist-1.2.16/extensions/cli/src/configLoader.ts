@@ -343,7 +343,7 @@ async function loadUserAssistantWithFallback(
 }
 
 /**
- * Loads default config.yaml from ~/.continue/config.yaml
+ * Loads default config.yaml from ~/.cannbot/config.yaml
  */
 async function loadLocalConfigYaml(
   accessToken: string | null,

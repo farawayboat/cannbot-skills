@@ -18,12 +18,20 @@ type LocalStorageTypes = {
   hasExitedFreeTrial: boolean;
   hasDismissedCliInstallBanner: boolean;
   privacyPolicyAccepted: boolean;
+  userInfo?: {
+    userId: string;
+    username: string;
+    email?: string;
+    isLoggedIn: boolean;
+    lastLoginTime: number;
+  };
 };
 
 export enum LocalStorageKey {
   IsExploreDialogOpen = "isExploreDialogOpen",
   HasDismissedExploreDialog = "hasDismissedExploreDialog",
   HasExitedFreeTrial = "hasExitedFreeTrial",
+  UserInfo = "userInfo",
 }
 
 export function getLocalStorage<T extends keyof LocalStorageTypes>(

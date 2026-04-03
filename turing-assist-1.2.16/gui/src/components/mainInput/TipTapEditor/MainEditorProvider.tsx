@@ -61,6 +61,7 @@ export const MainEditorProvider: React.FC<{ children: React.ReactNode }> = ({
     if (mainEditor && mainEditorContentTrigger) {
       queueMicrotask(() => {
         mainEditor.commands.setContent(mainEditorContentTrigger);
+        mainEditor.commands.focus();
       });
       // Clear the trigger after using it
       dispatch(setMainEditorContentTrigger(undefined));

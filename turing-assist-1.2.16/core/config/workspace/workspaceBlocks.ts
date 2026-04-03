@@ -7,7 +7,7 @@ import {
 } from "@continuedev/config-yaml";
 import * as YAML from "yaml";
 import { IDE } from "../..";
-import { getContinueGlobalPath } from "../../util/paths";
+import { getCannbotGlobalPath } from "../../util/paths";
 import { localPathToUri } from "../../util/pathToUri";
 import { joinPathsToUri } from "../../util/uri";
 
@@ -171,11 +171,11 @@ export async function createNewWorkspaceBlockFile(
   let isGlobal = false;
   
   if (blockType === "mcpServers") {
-    const globalDir = localPathToUri(getContinueGlobalPath());
+    const globalDir = localPathToUri(getCannbotGlobalPath());
     baseDirUri = joinPathsToUri(globalDir, "mcpServers");
     isGlobal = true;
   } else {
-    baseDirUri = joinPathsToUri(workspaceDirs[0], `.continue/${blockType}`);
+    baseDirUri = joinPathsToUri(workspaceDirs[0], `.cannbot/${blockType}`);
   }
 
   const fileUri = await findAvailableFilename(
@@ -198,7 +198,7 @@ export async function createNewGlobalRuleFile(
   baseFilename?: string,
 ): Promise<void> {
   try {
-    const globalDir = localPathToUri(getContinueGlobalPath());
+    const globalDir = localPathToUri(getCannbotGlobalPath());
 
     // Create the rules subdirectory within the global directory
     const rulesDir = joinPathsToUri(globalDir, "rules");

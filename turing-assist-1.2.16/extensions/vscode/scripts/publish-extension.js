@@ -114,7 +114,7 @@ function getPackageName(targetPlatform) {
   const packageJson = JSON.parse(fs.readFileSync(path.join(vscodeDir, 'package.json'), 'utf8'));
   const name = packageJson.name;
   const version = packageJson.version;
-  return `${name}-${version}-${targetPlatform}.vsix`;
+  return `${name}-${targetPlatform}-${version}.vsix`;
 }
 
 function publishToOpenVSX(packagePath) {
@@ -126,7 +126,7 @@ function publishToOpenVSX(packagePath) {
 
 function publishToAzure(packagePath) {
   console.log(`[INFO] Publishing to Azure Marketplace: ${packagePath}`);
-  const command = `npx vsce publish -p ${AZURE_TOKEN} "${packagePath}"`;
+  const command = `vsce publish -p ${AZURE_TOKEN} -i ${packagePath}`;
   execCommand(command, buildDir);
   console.log(`[SUCCESS] Published to Azure Marketplace: ${packagePath}`);
 }

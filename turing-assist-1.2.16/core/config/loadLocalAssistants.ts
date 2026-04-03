@@ -19,12 +19,12 @@ export function isContinueConfigRelatedUri(uri: string): boolean {
     uri.endsWith(".prompt") ||
     !!SUPPORTED_AGENT_FILES.find((file) => uri.endsWith(`/${file}`)) ||
     uri.endsWith(SYSTEM_PROMPT_DOT_FILE) ||
-    (uri.includes(".continue") &&
+    (uri.includes(".cannbot") &&
       (uri.endsWith(".yaml") ||
         uri.endsWith(".yml") ||
         uri.endsWith(".json"))) ||
     [...BLOCK_TYPES, "agents", "assistants"].some((blockType) =>
-      uri.includes(`.continue/${blockType}`),
+      uri.includes(`.cannbot/${blockType}`),
     )
   );
 }
@@ -37,8 +37,8 @@ export function isContinueAgentConfigFile(uri: string): boolean {
 
   const normalizedUri = URI.normalize(uri);
   return (
-    normalizedUri.includes(`/.continue/agents/`) ||
-    normalizedUri.includes(`/.continue/assistants/`)
+    normalizedUri.includes(`/.cannbot/agents/`) ||
+    normalizedUri.includes(`/.cannbot/assistants/`)
   );
 }
 
@@ -108,14 +108,14 @@ export function getDotContinueSubDirs(
 ): string[] {
   let fullDirs: string[] = [];
 
-  // Workspace .continue/<subDirName>
+  // Workspace .cannbot/<subDirName>
   if (options.includeWorkspace) {
     fullDirs = workspaceDirs.map((dir) =>
-      joinPathsToUri(dir, ".continue", subDirName),
+      joinPathsToUri(dir, ".cannbot", subDirName),
     );
   }
 
-  // ~/.continue/<subDirName>
+  // ~/.cannbot/<subDirName>
   if (options.includeGlobal) {
     fullDirs.push(localPathToUri(getGlobalFolderWithName(subDirName)));
   }
@@ -124,8 +124,8 @@ export function getDotContinueSubDirs(
 }
 
 /**
- * This method searches in both ~/.continue and workspace .continue
- * for all YAML/Markdown files in the specified subdirectory, for example .continue/assistants or .continue/prompts
+ * This method searches in both ~/.cannbot and workspace .cannbot
+ * for all YAML/Markdown files in the specified subdirectory, for example .cannbot/assistants or .cannbot/prompts
  */
 export async function getAllDotContinueDefinitionFiles(
   ide: IDE,

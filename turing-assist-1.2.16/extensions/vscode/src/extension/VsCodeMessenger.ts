@@ -892,6 +892,7 @@ export class VsCodeMessenger {
       const fs = await import("fs/promises");
       const path = await import("path");
       const vscode = await import("vscode");
+      const os = await import("os");
       
       interface SkillInfo {
         name: string;
@@ -901,63 +902,51 @@ export class VsCodeMessenger {
         enabled: boolean;
       }
       
-      // Load skills from both skills and skills-disabled directories
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
+      // Load skills from ~/.cannbot directory
       const allSkills: SkillInfo[] = [];
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
       
-      for (const workspaceDir of workspaceDirs) {
-        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
-        
-        // Helper function to load skills from a directory
-        const loadSkillsFromDir = async (dirPath: string, enabled: boolean) => {
-          try {
-            const entries = await fs.readdir(dirPath, { withFileTypes: true });
-            
-            for (const entry of entries) {
-              if (entry.isDirectory()) {
-                const skillDir = path.join(dirPath, entry.name);
-                const skillMdPath = path.join(skillDir, "SKILL.md");
+      // Helper function to load skills from a directory
+      const loadSkillsFromDir = async (dirPath: string, enabled: boolean) => {
+        try {
+          const entries = await fs.readdir(dirPath, { withFileTypes: true });
+          
+          for (const entry of entries) {
+            if (entry.isDirectory()) {
+              const skillDir = path.join(dirPath, entry.name);
+              const skillMdPath = path.join(skillDir, "SKILL.md");
+              
+              try {
+                const content = await fs.readFile(skillMdPath, "utf-8");
+                const nameMatch = content.match(/^name:\s*(.+)$/m);
+                const descMatch = content.match(/^description:\s*(.+)$/m);
+                const name = nameMatch ? nameMatch[1].trim() : entry.name;
+                const description = descMatch ? descMatch[1].trim() : "";
                 
-                try {
-                  const content = await fs.readFile(skillMdPath, "utf-8");
-                  const nameMatch = content.match(/^name:\s*(.+)$/m);
-                  const descMatch = content.match(/^description:\s*(.+)$/m);
-                  const name = nameMatch ? nameMatch[1].trim() : entry.name;
-                  const description = descMatch ? descMatch[1].trim() : "";
-                  
-                  allSkills.push({
-                    name,
-                    description,
-                    path: skillDir,
-                    files: ["SKILL.md"],
-                    enabled,
-                  });
-                } catch {
-                  // SKILL.md doesn't exist, skip
-                }
+                allSkills.push({
+                  name,
+                  description,
+                  path: skillDir,
+                  files: ["SKILL.md"],
+                  enabled,
+                });
+              } catch {
+                // SKILL.md doesn't exist, skip
               }
             }
-          } catch (err) {
-            // Directory doesn't exist, skip
           }
-        };
-        
-        // Load from .claude/skills (enabled)
-        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
-        await loadSkillsFromDir(claudeSkillsDir, true);
-        
-        // Load from .claude/skills-disabled (disabled)
-        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
-        await loadSkillsFromDir(claudeSkillsDisabledDir, false);
-        
-        // Load from .continue/skills (enabled)
-        const continueSkillsDir = path.join(workspacePath, ".CANNBot", "skills");
-        await loadSkillsFromDir(continueSkillsDir, true);
-        
-        // Load from .continue/skills-disabled (disabled)
-        const continueSkillsDisabledDir = path.join(workspacePath, ".CANNBot", "skills-disabled");
-        await loadSkillsFromDir(continueSkillsDisabledDir, false);
-      }
+        } catch (err) {
+          // Directory doesn't exist, skip
+        }
+      };
+      
+      // Load from ~/.cannbot/skills (enabled)
+      const cannbotSkillsDir = path.join(cannbotDir, "skills");
+      await loadSkillsFromDir(cannbotSkillsDir, true);
+      
+      // Load from ~/.cannbot/skills-disabled (disabled)
+      const cannbotSkillsDisabledDir = path.join(cannbotDir, "skills-disabled");
+      await loadSkillsFromDir(cannbotSkillsDisabledDir, false);
       
       return {
         skills: allSkills.map((skill) => ({
@@ -968,11 +957,7 @@ export class VsCodeMessenger {
           files: skill.files,
           enabled: skill.enabled,
           status: "loaded" as const,
-          source: skill.path.includes(".claude")
-            ? "claude"
-            : skill.path.includes(".continue")
-              ? "workspace"
-              : "global",
+          source: "global",
           metadata: {
             author: "unknown",
             version: "1.0.0",
@@ -987,67 +972,38 @@ export class VsCodeMessenger {
       const fs = await import("fs/promises");
       const path = await import("path");
       const vscode = await import("vscode");
+      const os = await import("os");
       
       console.log(`[SkillsHandler] Setting skill ${id} to ${enabled ? "enabled" : "disabled"}`);
       
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
-      for (const workspaceDir of workspaceDirs) {
-        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
-        
-        // Try .claude first (CANN ASSIST uses this)
-        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
-        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
-        
-        const skillSourcePath = enabled 
-          ? path.join(claudeSkillsDisabledDir, id)
-          : path.join(claudeSkillsDir, id);
-        
-        const skillTargetPath = enabled 
-          ? path.join(claudeSkillsDir, id)
-          : path.join(claudeSkillsDisabledDir, id);
-        
-        try {
-          // Create target directory if needed
-          const targetDir = path.dirname(skillTargetPath);
-          await fs.mkdir(targetDir, { recursive: true });
-          
-          // Move skill directory
-          await fs.rename(skillSourcePath, skillTargetPath);
-          
-          console.log(`[SkillsHandler] Moved skill ${id} to ${enabled ? claudeSkillsDir : claudeSkillsDisabledDir}`);
-          vscode.window.showInformationMessage(`Skill "${id}" ${enabled ? "enabled" : "disabled"} successfully`);
-          return { success: true };
-        } catch (claudeError) {
-          // Try .continue (fallback)
-          const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
-          const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
-          
-          const continueSkillSourcePath = enabled 
-            ? path.join(continueSkillsDisabledDir, id)
-            : path.join(continueSkillsDir, id);
-          
-          const continueSkillTargetPath = enabled 
-            ? path.join(continueSkillsDir, id)
-            : path.join(continueSkillsDisabledDir, id);
-          
-          try {
-            const continueTargetDir = path.dirname(continueSkillTargetPath);
-            await fs.mkdir(continueTargetDir, { recursive: true });
-            await fs.rename(continueSkillSourcePath, continueSkillTargetPath);
-            
-            console.log(`[SkillsHandler] Moved skill ${id} to ${enabled ? continueSkillsDir : continueSkillsDisabledDir}`);
-            vscode.window.showInformationMessage(`Skill "${id}" ${enabled ? "enabled" : "disabled"} successfully`);
-            return { success: true };
-          } catch (continueError) {
-            // Continue to next workspace
-            continue;
-          }
-        }
-      }
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
+      const cannbotSkillsDir = path.join(cannbotDir, "skills");
+      const cannbotSkillsDisabledDir = path.join(cannbotDir, "skills-disabled");
       
-      console.error(`[SkillsHandler] Skill ${id} not found`);
-      vscode.window.showErrorMessage(`Skill "${id}" not found`);
-      return { success: false };
+      const skillSourcePath = enabled 
+        ? path.join(cannbotSkillsDisabledDir, id)
+        : path.join(cannbotSkillsDir, id);
+      
+      const skillTargetPath = enabled 
+        ? path.join(cannbotSkillsDir, id)
+        : path.join(cannbotSkillsDisabledDir, id);
+      
+      try {
+        // Create target directory if needed
+        const targetDir = path.dirname(skillTargetPath);
+        await fs.mkdir(targetDir, { recursive: true });
+        
+        // Move skill directory
+        await fs.rename(skillSourcePath, skillTargetPath);
+        
+        console.log(`[SkillsHandler] Moved skill ${id} to ${enabled ? cannbotSkillsDir : cannbotSkillsDisabledDir}`);
+        vscode.window.showInformationMessage(`Skill "${id}" ${enabled ? "enabled" : "disabled"} successfully`);
+        return { success: true };
+      } catch (error) {
+        console.error(`[SkillsHandler] Failed to move skill ${id}:`, error);
+        vscode.window.showErrorMessage(`Failed to ${enabled ? "enable" : "disable"} skill "${id}"`);
+        return { success: false };
+      }
     });
 
     this.onWebviewOrCore("skills/delete", async (msg) => {
@@ -1055,51 +1011,29 @@ export class VsCodeMessenger {
       const fs = await import("fs/promises");
       const path = await import("path");
       const vscode = await import("vscode");
+      const os = await import("os");
       
       console.log(`[SkillsHandler] Deleting skill ${id}, enabled: ${enabled}`);
       
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
-      for (const workspaceDir of workspaceDirs) {
-        const workspacePath = vscode.Uri.parse(workspaceDir).fsPath;
-        
-        // Try .claude first (CANN ASSIST uses this)
-        const claudeSkillsDir = path.join(workspacePath, ".claude", "skills");
-        const claudeSkillsDisabledDir = path.join(workspacePath, ".claude", "skills-disabled");
-        
-        // Delete from the appropriate directory based on enabled state
-        const claudeSkillPath = enabled 
-          ? path.join(claudeSkillsDir, id)
-          : path.join(claudeSkillsDisabledDir, id);
-        
-        try {
-          await fs.rm(claudeSkillPath, { recursive: true, force: true });
-          console.log(`[SkillsHandler] Deleted skill ${id} from ${enabled ? claudeSkillsDir : claudeSkillsDisabledDir}`);
-          vscode.window.showInformationMessage(`Skill "${id}" deleted successfully`);
-          return { success: true };
-        } catch (claudeError) {
-          // Try .continue (fallback)
-          const continueSkillsDir = path.join(workspacePath, ".continue", "skills");
-          const continueSkillsDisabledDir = path.join(workspacePath, ".continue", "skills-disabled");
-          
-          const continueSkillPath = enabled 
-            ? path.join(continueSkillsDir, id)
-            : path.join(continueSkillsDisabledDir, id);
-          
-          try {
-            await fs.rm(continueSkillPath, { recursive: true, force: true });
-            console.log(`[SkillsHandler] Deleted skill ${id} from ${enabled ? continueSkillsDir : continueSkillsDisabledDir}`);
-            vscode.window.showInformationMessage(`Skill "${id}" deleted successfully`);
-            return { success: true };
-          } catch (continueError) {
-            // Continue to next workspace
-            continue;
-          }
-        }
-      }
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
+      const cannbotSkillsDir = path.join(cannbotDir, "skills");
+      const cannbotSkillsDisabledDir = path.join(cannbotDir, "skills-disabled");
       
-      console.error(`[SkillsHandler] Skill ${id} not found`);
-      vscode.window.showErrorMessage(`Skill "${id}" not found`);
-      return { success: false };
+      // Delete from the appropriate directory based on enabled state
+      const cannbotSkillPath = enabled 
+        ? path.join(cannbotSkillsDir, id)
+        : path.join(cannbotSkillsDisabledDir, id);
+      
+      try {
+        await fs.rm(cannbotSkillPath, { recursive: true, force: true });
+        console.log(`[SkillsHandler] Deleted skill ${id} from ${enabled ? cannbotSkillsDir : cannbotSkillsDisabledDir}`);
+        vscode.window.showInformationMessage(`Skill "${id}" deleted successfully`);
+        return { success: true };
+      } catch (error) {
+        console.error(`[SkillsHandler] Failed to delete skill ${id}:`, error);
+        vscode.window.showErrorMessage(`Skill "${id}" not found`);
+        return { success: false };
+      }
     });
 
     this.onWebviewOrCore("skills/create", async (msg) => {
@@ -1107,15 +1041,10 @@ export class VsCodeMessenger {
       const fs = await import("fs/promises");
       const path = await import("path");
       const vscode = await import("vscode");
+      const os = await import("os");
       
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
-      if (workspaceDirs.length === 0) {
-        vscode.window.showErrorMessage("No workspace open");
-        return { success: false };
-      }
-      
-      const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
-      const skillDir = path.join(workspaceDir, ".claude", "skills", name);
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
+      const skillDir = path.join(cannbotDir, "skills", name);
       
       await fs.mkdir(skillDir, { recursive: true });
       
@@ -1150,34 +1079,29 @@ ${description}
       const { exec } = await import("child_process");
       const { promisify } = await import("util");
       const execAsync = promisify(exec);
+      const os = await import("os");
       
       console.log("[SkillsHandler] Uploading skill zip:", fileName);
       
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
-      if (workspaceDirs.length === 0) {
-        return { success: false, error: "No workspace open" };
-      }
-      
-      const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
-      const skillsDir = path.join(workspaceDir, ".claude", "skills");
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
       
       try {
-        await fs.mkdir(skillsDir, { recursive: true });
+        await fs.mkdir(cannbotDir, { recursive: true });
         
-        const tempZipPath = path.join(skillsDir, `temp_${Date.now()}_${fileName}`);
+        const tempZipPath = path.join(cannbotDir, `temp_${Date.now()}_${fileName}`);
         const buffer = Buffer.from(fileData, "base64");
         await fs.writeFile(tempZipPath, buffer);
         
-        console.log("[SkillsHandler] Extracting zip to:", skillsDir);
+        console.log("[SkillsHandler] Extracting zip to:", cannbotDir);
         
-        // 使用系统解压命令
+        // 使用系统解压命令（zip 包内部已经是 skills/xxx 结构，解压到 ~/.cannbot 即可）
         const platform = process.platform;
         if (platform === "win32") {
           // Windows: 使用PowerShell的Expand-Archive
-          await execAsync(`powershell -Command "Expand-Archive -Path '${tempZipPath}' -DestinationPath '${skillsDir}' -Force"`);
+          await execAsync(`powershell -Command "Expand-Archive -Path '${tempZipPath}' -DestinationPath '${cannbotDir}' -Force"`);
         } else {
           // Linux/Mac: 使用unzip命令
-          await execAsync(`unzip -o "${tempZipPath}" -d "${skillsDir}"`);
+          await execAsync(`unzip -o "${tempZipPath}" -d "${cannbotDir}"`);
         }
         
         await fs.unlink(tempZipPath);
@@ -1201,14 +1125,9 @@ ${description}
       const { exec } = await import("child_process");
       const { promisify } = await import("util");
       const execAsync = promisify(exec);
+      const os = await import("os");
 
       console.log("[SkillsHandler] Opening file picker for skill zip...");
-
-      const workspaceDirs = await this.ide.getWorkspaceDirs();
-      if (workspaceDirs.length === 0) {
-        vscode.window.showErrorMessage("No workspace open");
-        return { success: false, error: "No workspace open" };
-      }
 
       try {
         // 使用 VS Code 的文件选择对话框（在 Remote SSH 场景下会显示远程文件系统）
@@ -1234,14 +1153,14 @@ ${description}
 
         console.log("[SkillsHandler] Selected file:", zipPath);
 
-        const workspaceDir = vscode.Uri.parse(workspaceDirs[0]).fsPath;
-        const skillsDir = path.join(workspaceDir, ".claude", "skills");
+        const cannbotDir = path.join(os.homedir(), ".cannbot");
+        const skillsDir = path.join(cannbotDir, "skills");
 
         await fs.mkdir(skillsDir, { recursive: true });
 
         console.log("[SkillsHandler] Extracting zip to:", skillsDir);
 
-        // 使用系统解压命令
+        // 使用系统解压命令（zip 包内部已经是 skills/xxx 结构，解压到 ~/.cannbot/skills 即可）
         const platform = process.platform;
         if (platform === "win32") {
           await execAsync(`powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${skillsDir}' -Force"`);

@@ -71,13 +71,29 @@ const Layout = () => {
 
   useEffect(() => {
     const checkAuth = async () => {
+      // 优先从localStorage读取username，有就直接使用
+      const cachedUserInfo = localStorage.getItem("userInfo");
+      if (cachedUserInfo) {
+        try {
+          const userInfo = JSON.parse(cachedUserInfo);
+          if (userInfo && userInfo.username) {
+            console.log("[Layout] Found cached username:", userInfo.username);
+            return; // 有username，不需要登录
+          }
+        } catch (e) {
+          console.warn("[Layout] Failed to parse cached userInfo:", e);
+        }
+      }
+
+      // localStorage中没有username，尝试从扩展获取
       const result = await ideMessenger.request("getControlPlaneSessionInfo", {
         silent: true,
         useOnboarding: false,
       });
       if (result.status === "success" && result.content) {
-
+        console.log("[Layout] Got session from extension");
       } else {
+        console.log("[Layout] No session found, navigating to login");
         if (location.pathname !== ROUTES.LOGIN) {
           navigate(ROUTES.LOGIN, { replace: true });
         }

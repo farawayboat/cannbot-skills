@@ -42,18 +42,11 @@ export class SkillsManager {
     this.isDownloading = true;
 
     try {
-      const workspaceFolders = vscode.workspace.workspaceFolders;
-      if (!workspaceFolders || workspaceFolders.length === 0) {
-        console.log("[SkillsManager] No workspace folder found, skipping skills download");
-        return;
-      }
+      const os = await import("os");
+      const cannbotDir = path.join(os.homedir(), ".cannbot");
+      const zipFilePath = path.join(cannbotDir, "skills.zip");
 
-      const workspacePath = workspaceFolders[0].uri.fsPath;
-      const skillsDir = path.join(workspacePath, ".claude");
-      const zipFilePath = path.join(workspacePath, ".claude", "skills.zip");
-
-      console.log(`[SkillsManager] Workspace path: ${workspacePath}`);
-      console.log(`[SkillsManager] Skills directory: ${skillsDir}`);
+      console.log(`[SkillsManager] CANNBot directory: ${cannbotDir}`);
 
       const installedVersion = this.context.globalState.get<string>(SKILLS_VERSION_KEY, "0.0.0");
       console.log(`[SkillsManager] Installed version: ${installedVersion}, Current version: ${CURRENT_SKILLS_VERSION}`);
@@ -61,7 +54,7 @@ export class SkillsManager {
       console.log("[SkillsManager] Starting skills download...");
 
       await this.downloadFile(SKILLS_DOWNLOAD_URL, zipFilePath);
-      await this.extractZip(zipFilePath, skillsDir);
+      await this.extractZip(zipFilePath, cannbotDir);
       await this.context.globalState.update(SKILLS_VERSION_KEY, CURRENT_SKILLS_VERSION);
       console.log("[SkillsManager] Skills downloaded and extracted successfully");
 

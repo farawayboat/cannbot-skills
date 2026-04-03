@@ -2,7 +2,7 @@ import {
   ProfileDescription,
   SerializedOrgWithProfiles,
 } from "core/config/ProfileLifecycleManager";
-import { ControlPlaneSessionInfo } from "core/control-plane/AuthTypes";
+import { ControlPlaneSessionInfo, isOnPremSession } from "core/control-plane/AuthTypes";
 import React, {
   createContext,
   useCallback,
@@ -19,7 +19,7 @@ import {
   setOrganizations,
   setSelectedOrgId,
 } from "../redux/slices/profilesSlice";
-import { getLocalStorage } from "../util/localStorage";
+import { getLocalStorage, setLocalStorage } from "../util/localStorage";
 import { IdeMessengerContext } from "./IdeMessenger";
 
 interface AuthContextType {
@@ -69,6 +69,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       console.log("[Auth] Login successful, session:", session);
       setSession(session);
 
+      if (session && !isOnPremSession(session) && session.account) {
+        const userInfo = {
+          userId: session.account.id,
+          username: session.account.label,
+          email: session.account.id,
+          isLoggedIn: true,
+          lastLoginTime: Date.now(),
+        };
+        setLocalStorage("userInfo", userInfo);
+        console.log("[Auth] User info cached:", userInfo);
+      }
+
       resolve(true);
     })
     .catch((error) => {
@@ -95,9 +107,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   
   useEffect(() => {
     const isPrivacyAccepted = getLocalStorage("privacyPolicyAccepted") ?? false;
+    const cachedUserInfo = getLocalStorage("userInfo");
+    
     console.log("[Auth] Auto session check - privacy accepted:", isPrivacyAccepted);
+    console.log("[Auth] Cached user info:", cachedUserInfo);
     
     if (isPrivacyAccepted) {
+      if (cachedUserInfo?.isLoggedIn) {
+        console.log("[Auth] Using cached user info");
+        setSession({
+          AUTH_TYPE: "CANNBot" as any,
+          accessToken: "",
+          account: {
+            id: cachedUserInfo.userId,
+            label: cachedUserInfo.username,
+          },
+        });
+      }
+      
       ideMessenger
       .request("getControlPlaneSessionInfo", {
         silent: true,
@@ -105,11 +132,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       })
       .then((result) => {
         if (result.status === "success") {
+          console.log("[Auth] Session validated successfully");
           setSession(result.content);
+          
+          if (result.content && !isOnPremSession(result.content) && result.content.account) {
+            const userInfo = {
+              userId: result.content.account.id,
+              username: result.content.account.label,
+              email: result.content.account.id,
+              isLoggedIn: true,
+              lastLoginTime: Date.now(),
+            };
+            setLocalStorage("userInfo", userInfo);
+            console.log("[Auth] User info cache updated:", userInfo);
+          }
+        } else {
+          console.log("[Auth] Session validation failed, clearing cache");
+          setLocalStorage("userInfo", undefined);
+          setSession(undefined);
         }
       })
       .catch((error) => {
         console.error("[Auth] Failed to get session info:", error);
+        if (cachedUserInfo?.isLoggedIn) {
+          console.log("[Auth] Keeping cached session due to network error");
+        }
       });
     }
   }, []);
@@ -119,6 +166,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     dispatch(setOrganizations(orgs.filter((org) => org.id === "personal")));
     dispatch(setSelectedOrgId("personal"));
     setSession(undefined);
+    setLocalStorage("userInfo", undefined);
+    console.log("[Auth] User logged out, cache cleared");
   };
 
   useEffect(() => {
@@ -137,7 +186,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   useWebviewListener(
     "sessionUpdate",
     async (data) => {
+      console.log("[Auth] Session update received:", data.sessionInfo);
       setSession(data.sessionInfo);
+      
+      if (data.sessionInfo && !isOnPremSession(data.sessionInfo) && data.sessionInfo.account) {
+        const userInfo = {
+          userId: data.sessionInfo.account.id,
+          username: data.sessionInfo.account.label,
+          email: data.sessionInfo.account.id,
+          isLoggedIn: true,
+          lastLoginTime: Date.now(),
+        };
+        setLocalStorage("userInfo", userInfo);
+        console.log("[Auth] User info cache updated from session update:", userInfo);
+      } else {
+        setLocalStorage("userInfo", undefined);
+        console.log("[Auth] User info cache cleared from session update");
+      }
     },
     [],
   );
