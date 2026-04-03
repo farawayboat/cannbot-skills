@@ -176,5 +176,6 @@ extensions/.cannbot-debug/
 .idea
 # OpenCode 配置
 .opencode/
+.claude/
 
 package-lock.json

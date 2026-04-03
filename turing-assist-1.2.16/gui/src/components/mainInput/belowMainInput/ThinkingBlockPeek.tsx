@@ -102,6 +102,7 @@ function ThinkingBlockPeek({
             <MarkdownWrapper>
               <StyledMarkdownPreview
                 isRenderingInStepContainer
+                useParentBackgroundColor
                 source={content}
                 itemIndex={index}
               />

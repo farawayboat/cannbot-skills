@@ -31,7 +31,7 @@ import { ChatTurn } from "./ChatTurn";
 import { ConnectProviderDialog } from "./ConnectProviderDialog";
 import { McpConfigDialog } from "./McpConfigDialog";
 import { McpStatusPanel } from "./McpStatusPanel";
-import { PromptInput } from "./PromptInput";
+import { PromptInput, type PromptInputHandle } from "./PromptInput";
 import { PromptToolbar } from "./PromptToolbar";
 import { ReviewPanel } from "./Review";
 import { SessionTaskList } from "./SessionTaskList";
@@ -304,6 +304,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const setMessagesPagination = useOpenCodeStore((state) => state.setMessagesPagination);
     const prependMessages = useOpenCodeStore((state) => state.prependMessages);
 
+    // 输入历史记录 actions
+    const addInputHistory = useOpenCodeStore((state) => state.addInputHistory);
+    const getInputHistory = useOpenCodeStore((state) => state.getInputHistory);
+
     // Providers loading 状态
     const isLoadingProviders = useOpenCodeStore((state) => state.isLoadingProviders);
     const setIsLoadingProviders = useOpenCodeStore((state) => state.setIsLoadingProviders);
@@ -391,6 +395,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 输入框状态（用于受控模式，支持从外部插入文本）
     const [inputValue, setInputValue] = useState("");
 
+    // PromptInput 的 ref，用于在选择 skill 后聚焦输入框
+    const promptInputRef = React.useRef<PromptInputHandle>(null);
+
     // 消息列表容器 ref，用于自动滚动
     const messagesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -402,6 +409,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 当收到 step-finish 后，如果 500ms 内没有新的 step-start，认为所有 step 已完成
     const stepFinishTimeoutRef = useRef<NodeJS.Timeout | null>(null);
     const [isStepActive, setIsStepActive] = useState(false);
+
+    // 全局生成超时检测（三保证机制）
+    // 当发送消息后，如果 2 分钟内没有收到 sessionIdle 事件，自动重置状态
+    // 这是为了处理后端异常（如数据库错误）导致没有发送 sessionIdle 事件的情况
+    const generationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+    const GENERATION_TIMEOUT_MS = 2 * 60 * 1000; // 2 分钟
 
     // 压缩相关状态
     const { isCompacting, isAutoCompaction } = useOpenCodeStore(
@@ -627,6 +640,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 stepFinishTimeoutRef.current = null;
             }
 
+            // 清除全局生成超时计时器
+            if (generationTimeoutRef.current) {
+                clearTimeout(generationTimeoutRef.current);
+                generationTimeoutRef.current = null;
+            }
+
             // 标记 step 不再活动
             setIsStepActive(false);
 
@@ -671,11 +690,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     const skillPart = streamingMessage.parts[skillPartIndex] as any;
                     const updatedSkillPart = {
                         ...skillPart,
-                        status: reason ? "failed" : "completed",
+                        // aborted 是用户主动取消，不算失败，使用 stopped 状态
+                        status: reason === "aborted" ? "stopped" : (reason ? "failed" : "completed"),
                     };
 
                     // 如果有错误消息，添加到 skill part 的 content
-                    if (reason && errorMessage) {
+                    // 注意：aborted 是用户主动取消，不显示错误消息
+                    if (reason && errorMessage && reason !== "aborted") {
                         updatedSkillPart.content = (skillPart.content || "") + `\n\n错误: ${errorMessage}`;
                     }
 
@@ -2835,6 +2856,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             if (stepFinishTimeoutRef.current) {
                 clearTimeout(stepFinishTimeoutRef.current);
             }
+            if (generationTimeoutRef.current) {
+                clearTimeout(generationTimeoutRef.current);
+            }
         };
     }, []);
 
@@ -3090,10 +3114,30 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 stepFinishTimeoutRef.current = null;
             }
 
+            // 清除之前的全局超时计时器
+            if (generationTimeoutRef.current) {
+                clearTimeout(generationTimeoutRef.current);
+                generationTimeoutRef.current = null;
+            }
+
             setIsLoading(true);
             setIsGenerating(true);
             setIsStepActive(false);
             setError(null);
+
+            // 设置全局超时计时器：如果 2 分钟内没有收到 sessionIdle 事件，自动重置状态
+            // 这是为了处理后端异常（如数据库错误）导致没有发送 sessionIdle 事件的情况
+            generationTimeoutRef.current = setTimeout(() => {
+                console.warn("[ChatView] ⚠️ 全局超时触发：2 分钟内未收到响应，自动重置生成状态");
+                const currentSId = useOpenCodeStore.getState().currentSessionId;
+                if (currentSId === latestSessionId) {
+                    setIsGenerating(false);
+                    setIsLoading(false);
+                    setIsStepActive(false);
+                    // 添加系统消息提示用户
+                    addSystemMessage("⚠️ 响应超时，可能是后端服务异常。已自动重置状态，请尝试重新发送消息。");
+                }
+            }, GENERATION_TIMEOUT_MS);
 
             // 生成临时的用户消息 ID
             const tempUserMessageId = `user-msg-${Date.now()}`;
@@ -3145,6 +3189,16 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             setTimeout(() => scrollToBottom(), 0);
 
             try {
+                // 使用 getState() 获取最新的模型、Agent 和变体，避免闭包问题
+                const state = useOpenCodeStore.getState();
+                const latestModel = state.selectedModel;
+                const latestAgent = state.selectedAgent;
+                const latestVariant = state.selectedVariant;
+
+                console.log("[ChatView] 发送消息时使用的模型:", latestModel);
+                console.log("[ChatView] 发送消息时使用的 Agent:", latestAgent);
+                console.log("[ChatView] 发送消息时使用的变体:", latestVariant);
+
                 // 通过 VSCode API 发送消息 - 使用处理后的内容和附件
                 if (typeof window !== "undefined" && (window as any).vscode) {
                     (window as any).vscode.postMessage({
@@ -3153,18 +3207,24 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         content: processedContent, // 使用处理后的内容发送给 AI
                         files: files, // 传递附件
                         tempMessageId: tempUserMessageId, // 发送临时 ID 用于后续匹配
-                        model: selectedModel, // 传递用户选择的模型
-                        agent: selectedAgent, // 传递用户选择的 Agent
-                        variant: selectedVariant, // 传递用户选择的变体
+                        model: latestModel, // 传递用户选择的模型（从 getState 获取最新值）
+                        agent: latestAgent, // 传递用户选择的 Agent（从 getState 获取最新值）
+                        variant: latestVariant, // 传递用户选择的变体（从 getState 获取最新值）
                     });
                 }
             } catch (err) {
+                // 发送失败时清除超时计时器并重置状态
+                if (generationTimeoutRef.current) {
+                    clearTimeout(generationTimeoutRef.current);
+                    generationTimeoutRef.current = null;
+                }
+                setIsGenerating(false);
                 setError(err instanceof Error ? err.message : String(err));
             } finally {
                 setIsLoading(false);
             }
         },
-        [isSwitching, addMessage, scrollToBottom, selectedModel, selectedAgent, selectedVariant, getPendingSession, setPendingSession],
+        [isSwitching, addMessage, scrollToBottom, getPendingSession, setPendingSession],
     );
 
     // 立即更新 handleSendMessageRef，确保 ref 始终指向最新的 handleSendMessage
@@ -3241,15 +3301,19 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
 
                 case "compact":
                     // 压缩会话 - 参照 palot 需要传递 providerID 和 modelID
-                    if (typeof window !== "undefined" && (window as any).vscode) {
-                        (window as any).vscode.postMessage({
-                            type: "opencode.compactSession",
-                            sessionId: latestSessionId,
-                            model: selectedModel ? {
-                                providerID: selectedModel.providerID,
-                                modelID: selectedModel.modelID,
-                            } : undefined,
-                        });
+                    // 使用 getState() 获取最新的 selectedModel，避免闭包问题
+                    {
+                        const compactModel = useOpenCodeStore.getState().selectedModel;
+                        if (typeof window !== "undefined" && (window as any).vscode) {
+                            (window as any).vscode.postMessage({
+                                type: "opencode.compactSession",
+                                sessionId: latestSessionId,
+                                model: compactModel ? {
+                                    providerID: compactModel.providerID,
+                                    modelID: compactModel.modelID,
+                                } : undefined,
+                            });
+                        }
                     }
                     return true;
 
@@ -3345,8 +3409,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     }
 
                     if (typeof window !== "undefined" && (window as any).vscode) {
+                        // 使用 getState() 获取最新的 selectedAgent，避免闭包问题
+                        const latestAgent = useOpenCodeStore.getState().selectedAgent;
                         // 根据 selectedAgent 推断 promptMode
-                        const effectivePromptMode = (selectedAgent || "").toLowerCase().includes("plan") ? "plan" : "build";
+                        const effectivePromptMode = (latestAgent || "").toLowerCase().includes("plan") ? "plan" : "build";
                         (window as any).vscode.postMessage({
                             type: "opencode.executeCommand",
                             sessionId: latestSessionId,
@@ -3369,8 +3435,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             redo,
             clearSessionMessages,
             setSkillsDialogOpen,
-            selectedModel,
-            selectedAgent, // 用于推断 promptMode
+            // 移除 selectedModel 和 selectedAgent，因为现在使用 getState() 获取最新值
         ],
     );
 
@@ -3463,7 +3528,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
 
     // 处理权限响应
     const handlePermissionResponse = useCallback(
-        async (permissionId: string, decision: "once" | "always" | "reject", toolName?: string) => {
+        async (permissionId: string, decision: "once" | "always" | "reject", toolName?: string, pattern?: string) => {
             if (!currentSessionId) return;
 
             try {
@@ -3474,6 +3539,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         permissionId,
                         decision,
                         toolName, // 传递工具名称，用于持久化"始终允许"决策
+                        pattern, // 传递模式（如文件路径或命令），用于会话级缓存
                     });
                 }
             } catch (err) {
@@ -3779,7 +3845,11 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                 // 这是要持久化到配置文件的值
                                 // 如果没有，再回退到 tool 字段
                                 const toolName = permission.permissionName || permission.tool;
-                                handlePermissionResponse(permissionId, decision, toolName);
+                                // 获取 pattern（用于会话级缓存）
+                                // 对于 Bash 权限，使用 command
+                                // 对于文件操作权限，使用 path
+                                const pattern = permission.command || permission.path;
+                                handlePermissionResponse(permissionId, decision, toolName, pattern);
                             }
                             removePendingPermission(permissionId);
                         }}
@@ -3819,6 +3889,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             className="mb-2"
                         />
                         <PromptInput
+                            ref={promptInputRef}
                             disabled={
                                 isSwitching ||
                                 isSessionRunning ||
@@ -3837,6 +3908,13 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             onSkillsOpen={() => setSkillsDialogOpen(true)}
                             onConnectOpen={() => setConnectDialogOpen(true)}
                             serverCommands={serverCommands}
+                            sessionId={currentSessionId}
+                            onAddInputHistory={(input) => {
+                                addInputHistory(input);
+                            }}
+                            getInputHistory={() => {
+                                return getInputHistory();
+                            }}
                             placeholder={
                                 connectionStatus !== OpenCodeConnectionStatus.CONNECTED
                                     ? "正在连接 OpenCode 服务器..."
@@ -3898,6 +3976,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                         const commandText = `/${skillName}`;
                         setInputValue(commandText);
                         console.log("[ChatView] 技能已插入输入框:", commandText);
+                        // 聚焦到输入框
+                        setTimeout(() => {
+                            promptInputRef.current?.focus();
+                        }, 100);
                     }}
                 />
 

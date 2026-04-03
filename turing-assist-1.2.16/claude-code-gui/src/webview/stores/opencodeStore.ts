@@ -195,6 +195,10 @@ export interface OpenCodeState {
     /** task 工具 callID -> 子会话 ID 映射（用于关联 Agent 和其子会话） */
     taskToSubSession: Map<string, string>;
 
+    // ========== 输入历史记录 ==========
+    /** 全局输入历史记录（最多保留 50 条，仅内存存储） */
+    inputHistory: string[];
+
     // ========== 流式缓冲状态 ==========
     /**
      * 每会话的流式版本计数器
@@ -385,6 +389,12 @@ export interface OpenCodeActions {
      * 用于组件订阅（useOpenCodeStore selector）
      */
     getStreamingVersion: (sessionId: string) => number;
+
+    // ========== 输入历史记录 actions ==========
+    /** 添加输入到历史记录 */
+    addInputHistory: (input: string) => void;
+    /** 获取输入历史记录 */
+    getInputHistory: () => string[];
 }
 
 /**
@@ -480,6 +490,9 @@ const initialState: OpenCodeState = {
 
     // 流式版本计数器（每会话）
     streamingVersions: new Map(),
+
+    // 全局输入历史记录（最多 50 条，仅内存存储）
+    inputHistory: [],
 };
 
 // ============================================================================
@@ -797,6 +810,29 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
 
     getStreamingVersion: (sessionId) => {
         return get().streamingVersions.get(sessionId) ?? 0;
+    },
+
+    // ========== 输入历史记录 actions ==========
+
+    addInputHistory: (input) => {
+        if (!input || !input.trim()) return; // 忽略空输入
+
+        set((state) => {
+            const history = state.inputHistory;
+
+            // 避免重复添加相同的输入（检查最后一条）
+            if (history.length > 0 && history[history.length - 1] === input) {
+                return state;
+            }
+
+            // 添加新输入，最多保留 50 条
+            const newHistory = [...history, input].slice(-50);
+            return { inputHistory: newHistory };
+        });
+    },
+
+    getInputHistory: () => {
+        return get().inputHistory;
     },
 
     addMessage: (sessionId, message) => {

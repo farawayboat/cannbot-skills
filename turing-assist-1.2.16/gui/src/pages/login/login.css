@@ -6,16 +6,7 @@
   width: 100%;
   color: var(--vscode-foreground, #cccccc);
   position: relative;
-}
-
-/* 深色主题 - 参照 OpenCode 消息显示区域 */
-.login-container.login-theme-dark {
-  background-color: #141414;
-}
-
-/* 浅色主题 */
-.login-container.login-theme-light {
-  background-color: #f4f4f4;
+  background-color: var(--cannassist-background);
 }
 
 .login-content {

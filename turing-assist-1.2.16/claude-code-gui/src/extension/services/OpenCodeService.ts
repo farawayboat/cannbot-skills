@@ -112,9 +112,17 @@ export class OpenCodeService extends EventEmitter {
     // 标志：是否已停止生成（用于阻止后续事件处理）
     private _isGenerationStopped: boolean = false;
 
+    // 标志：是否正在发送消息（用于区分第一次发送时的系统中止和用户中止）
+    // 当消息正在发送但还没有收到任何响应事件时，如果发生 abort，应该静默处理
+    private _isMessageSending: boolean = false;
+
     // 工具执行超时检测
     private _runningTools: Map<string, { toolName: string; startTime: number; timeoutId: NodeJS.Timeout }> = new Map();
     private _toolTimeoutMs: number = 120000; // 2 分钟超时
+
+    // 会话级别的"始终允许"权限缓存
+    // Key: `${sessionId}:${permissionName}:${pattern}` -> true
+    private _sessionAlwaysAllowedPermissions: Map<string, boolean> = new Map();
 
     // 请求超时配置
     private _promptTimeoutMs: number = 300000; // 5 分钟超时（流式请求可能需要较长时间）
@@ -705,6 +713,8 @@ export class OpenCodeService extends EventEmitter {
 
         // 重置停止标志，允许新的生成
         this._isGenerationStopped = false;
+        // 设置消息发送中标志（用于区分首次发送时的系统中止）
+        this._isMessageSending = true;
 
         // 获取会话信息，如果不存在则尝试从服务器获取
         let sessionInfo = this._activeSessions.get(sessionId);
@@ -880,6 +890,9 @@ export class OpenCodeService extends EventEmitter {
                 timeoutPromise
             ]);
 
+            // 消息发送成功，重置首次发送标志
+            this._isMessageSending = false;
+
             // 更新会话状态
             if (sessionInfo) {
                 sessionInfo.status = OpenCodeSessionStatus.RUNNING;
@@ -898,15 +911,42 @@ export class OpenCodeService extends EventEmitter {
                 (error as any)?.message?.includes("timeout");
 
             if (isAbortError) {
-                console.log("[OpenCodeService] sendMessage 请求被中止（这是正常操作）:", error);
-                // 中止错误不发送到前端，避免显示错误弹窗
-                // 但仍然需要更新会话状态
-                if (sessionInfo) {
-                    sessionInfo.status = OpenCodeSessionStatus.IDLE;
-                    sessionInfo.updatedAt = Date.now();
-                    this.emit("sessionStatusChanged", sessionInfo);
+                // 检查是否是用户主动中止
+                const isUserInitiated = this._isGenerationStopped;
+                // 检查是否是首次发送时的系统中止（消息正在发送中，还没有收到任何响应）
+                const isFirstMessageAbort = this._isMessageSending;
+                console.log("[OpenCodeService] sendMessage 中止错误，用户主动:", isUserInitiated, "首次发送中止:", isFirstMessageAbort);
+
+                if (isUserInitiated) {
+                    // 用户主动中止，不显示错误
+                    console.log("[OpenCodeService] sendMessage 用户主动中止，不显示错误弹窗");
+                    if (sessionInfo) {
+                        sessionInfo.status = OpenCodeSessionStatus.IDLE;
+                        sessionInfo.updatedAt = Date.now();
+                        this.emit("sessionStatusChanged", sessionInfo);
+                    }
+                    return;
                 }
-                return;
+
+                if (isFirstMessageAbort) {
+                    // 首次发送消息时的系统中止，静默处理（可能是会话创建后立即发送的竞争条件）
+                    console.log("[OpenCodeService] sendMessage 首次发送时系统中止，静默处理（不显示错误弹窗）");
+                    this._isMessageSending = false; // 重置标志
+                    if (sessionInfo) {
+                        sessionInfo.status = OpenCodeSessionStatus.IDLE;
+                        sessionInfo.updatedAt = Date.now();
+                        this.emit("sessionStatusChanged", sessionInfo);
+                    }
+                    // 发出 sessionIdle 事件，让前端重置状态
+                    this.emit("sessionIdle", {
+                        sessionId,
+                        reason: "aborted",
+                        message: "首次发送时连接中断，请重试",
+                    });
+                    return;
+                }
+                // 系统自动中止，继续抛出错误让外层处理
+                console.log("[OpenCodeService] sendMessage 系统自动中止，继续处理错误");
             }
 
             this.emit("error", error);
@@ -1207,17 +1247,28 @@ export class OpenCodeService extends EventEmitter {
      * @param permissionId 权限请求 ID（requestID）
      * @param decision 决策类型
      * @param message 可选的消息
+     * @param permissionName 权限名称（用于缓存"始终允许"决策）
+     * @param pattern 权限模式（用于缓存"始终允许"决策）
      */
     async respondToPermission(
         sessionId: string,
         permissionId: string,
         decision: "once" | "always" | "reject",
         message?: string,
+        permissionName?: string,
+        pattern?: string,
     ): Promise<void> {
-        console.log("[OpenCodeService] respondToPermission:", { sessionId, permissionId, decision, message });
+        console.log("[OpenCodeService] respondToPermission:", { sessionId, permissionId, decision, message, permissionName, pattern });
 
         if (!this._client) {
             throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        // 如果是"始终允许"决策，添加到缓存
+        if (decision === "always" && permissionName) {
+            const cacheKey = this._buildPermissionCacheKey(sessionId, permissionName, pattern || "*");
+            this._sessionAlwaysAllowedPermissions.set(cacheKey, true);
+            console.log("[OpenCodeService] 已缓存始终允许权限:", cacheKey);
         }
 
         // 获取会话信息以获取 directory
@@ -1243,6 +1294,50 @@ export class OpenCodeService extends EventEmitter {
             this.emit("error", error);
             throw error;
         }
+    }
+
+    /**
+     * 构建权限缓存键
+     */
+    private _buildPermissionCacheKey(sessionId: string, permissionName: string, pattern: string): string {
+        return `${sessionId}:${permissionName}:${pattern}`;
+    }
+
+    /**
+     * 检查权限是否已被"始终允许"
+     * @param sessionId 会话 ID
+     * @param permissionName 权限名称
+     * @param pattern 权限模式
+     * @returns 是否已允许
+     */
+    isPermissionAlwaysAllowed(sessionId: string, permissionName: string, pattern: string = "*"): boolean {
+        // 先检查精确匹配
+        const exactKey = this._buildPermissionCacheKey(sessionId, permissionName, pattern);
+        if (this._sessionAlwaysAllowedPermissions.get(exactKey)) {
+            return true;
+        }
+
+        // 再检查通配符匹配（pattern 为 "*" 的情况）
+        if (pattern !== "*") {
+            const wildcardKey = this._buildPermissionCacheKey(sessionId, permissionName, "*");
+            if (this._sessionAlwaysAllowedPermissions.get(wildcardKey)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 清除会话的权限缓存
+     */
+    clearSessionPermissionCache(sessionId: string): void {
+        for (const key of this._sessionAlwaysAllowedPermissions.keys()) {
+            if (key.startsWith(`${sessionId}:`)) {
+                this._sessionAlwaysAllowedPermissions.delete(key);
+            }
+        }
+        console.log("[OpenCodeService] 已清除会话权限缓存:", sessionId);
     }
 
     /**
@@ -1766,6 +1861,8 @@ export class OpenCodeService extends EventEmitter {
 
         // 重置停止标志，允许新的生成
         this._isGenerationStopped = false;
+        // 设置消息发送中标志（用于区分首次发送时的系统中止）
+        this._isMessageSending = true;
 
         // 获取会话信息以获取 directory
         const sessionInfo = this._activeSessions.get(sessionId);
@@ -1818,6 +1915,9 @@ export class OpenCodeService extends EventEmitter {
                     this._client.session.promptAsync(promptParams),
                     timeoutPromise
                 ]);
+
+                // 命令发送成功，重置首次发送标志
+                this._isMessageSending = false;
             } else {
                 // 非 skill 命令：使用 command API
                 console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
@@ -1827,8 +1927,33 @@ export class OpenCodeService extends EventEmitter {
                     arguments: args,
                     directory,
                 });
+
+                // 命令发送成功（command API），重置首次发送标志
+                this._isMessageSending = false;
             }
         } catch (error) {
+            // 检查是否是中止错误
+            const errorName = (error as any)?.name || "";
+            const isAbortError =
+                errorName === "AbortError" ||
+                errorName === "MessageAbortedError" ||
+                errorName?.includes("Abort") ||
+                (error as any)?.message?.includes("aborted") ||
+                (error as any)?.message?.includes("timeout");
+
+            if (isAbortError) {
+                const isUserInitiated = this._isGenerationStopped;
+                const isFirstMessageAbort = this._isMessageSending;
+                console.log("[OpenCodeService] executeCommand 中止错误，用户主动:", isUserInitiated, "首次发送中止:", isFirstMessageAbort);
+
+                if (isUserInitiated || isFirstMessageAbort) {
+                    // 用户主动中止或首次发送时的系统中止，静默处理
+                    console.log("[OpenCodeService] executeCommand 中止，静默处理");
+                    this._isMessageSending = false;
+                    return;
+                }
+            }
+
             console.error("[OpenCodeService] 执行命令失败:", error);
             this.emit("error", error);
             throw error;
@@ -3002,6 +3127,13 @@ ${skillContent}`;
                     const messageId = messageInfo.id;
                     const role = messageInfo.role;
 
+                    // 收到第一个消息事件，重置首次发送标志
+                    // 这表示消息已成功发送并开始接收响应
+                    if (this._isMessageSending) {
+                        console.log("[OpenCodeService] 收到第一个消息事件，重置首次发送标志");
+                        this._isMessageSending = false;
+                    }
+
                     // 详细日志：记录完整的消息结构
                     console.log("[OpenCodeService] message.updated 完整结构:", {
                         messageId,
@@ -3280,7 +3412,29 @@ ${skillContent}`;
 
             case "permission.asked":
                 if (sessionId && properties) {
-                    this.emit("permissionRequested", { sessionId, data: properties });
+                    // 检查是否已被"始终允许"
+                    const permissionName = properties.permission as string | undefined;
+                    const pattern = (properties.pattern || properties.metadata?.path || "*") as string;
+                    const requestID = properties.requestID as string;
+
+                    if (permissionName && this.isPermissionAlwaysAllowed(sessionId, permissionName, pattern)) {
+                        // 已缓存"始终允许"，自动响应
+                        console.log(`[OpenCodeService] 权限 ${permissionName}:${pattern} 已缓存为始终允许，自动响应`);
+                        // 异步响应，不阻塞事件处理
+                        this.respondToPermission(
+                            sessionId,
+                            requestID,
+                            "always",
+                            undefined,
+                            permissionName,
+                            pattern,
+                        ).catch((err) => {
+                            console.error("[OpenCodeService] 自动响应权限失败:", err);
+                        });
+                    } else {
+                        // 未缓存，发出事件让前端处理
+                        this.emit("permissionRequested", { sessionId, data: properties });
+                    }
                 }
                 break;
 
@@ -3374,14 +3528,28 @@ ${skillContent}`;
                         errorMessage?.toLowerCase().includes("timeout");
 
                     if (isAbortError) {
-                        console.log("[OpenCodeService] 检测到中止错误，不显示错误弹窗:", errorMessage);
-                        // 仍然发出 sessionIdle 事件以结束前端的"思考中"状态
-                        // 但不发出 error 事件
-                        this.emit("sessionIdle", {
-                            sessionId,
-                            reason: "aborted",
-                            message: "操作已中止",
-                        });
+                        // 检查是否是用户主动中止（通过 stopSession 设置标志）
+                        const isUserInitiated = this._isGenerationStopped;
+                        console.log("[OpenCodeService] 中止错误，用户主动:", isUserInitiated, "标志状态:", this._isGenerationStopped);
+
+                        if (isUserInitiated) {
+                            // 用户主动中止，不显示错误弹窗
+                            console.log("[OpenCodeService] 用户主动中止，不显示错误弹窗");
+                            this.emit("sessionIdle", {
+                                sessionId,
+                                reason: "aborted",
+                                message: "操作已中止",
+                            });
+                        } else {
+                            // 系统自动中止（可能是后端错误、API 问题等），需要显示错误
+                            console.log("[OpenCodeService] 系统自动中止，显示错误:", errorMessage);
+                            this.emit("error", { message: errorMessage, type: "session.error", sessionId });
+                            this.emit("sessionIdle", {
+                                sessionId,
+                                reason: "error",
+                                message: errorMessage,
+                            });
+                        }
                     } else {
                         // 非中止错误，正常处理
                         // 发出错误事件

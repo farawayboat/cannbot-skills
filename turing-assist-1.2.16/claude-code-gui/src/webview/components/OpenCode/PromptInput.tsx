@@ -10,7 +10,7 @@
  */
 
 import { CornerDownLeft, Loader2, Square } from "lucide-react";
-import React, { useCallback, useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type ReactNode } from "react";
 import type { OpenCodeFileAttachment, OpenCodeInputAttachment } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { useFileMention } from "../../hooks/useFileMention";
@@ -21,6 +21,14 @@ import { SlashCommandPopover, type ServerCommand, type SlashCommandPopoverHandle
 // ============================================================================
 // Types
 // ============================================================================
+
+/**
+ * PromptInput 暴露的方法
+ */
+export interface PromptInputHandle {
+    /** 聚焦到输入框 */
+    focus: () => void;
+}
 
 export interface PromptInputProps {
     /** 是否禁用 */
@@ -57,6 +65,12 @@ export interface PromptInputProps {
     onConnectOpen?: () => void;
     /** 服务器命令列表 */
     serverCommands?: ServerCommand[];
+    /** 当前会话 ID（用于输入历史记录） */
+    sessionId?: string | null;
+    /** 添加输入历史记录回调 */
+    onAddInputHistory?: (input: string) => void;
+    /** 获取输入历史记录回调 */
+    getInputHistory?: () => string[];
 }
 
 // ============================================================================
@@ -249,7 +263,7 @@ function validateFile(file: File): { valid: boolean; error?: string; category?: 
 // Main Component
 // ============================================================================
 
-export const PromptInput: React.FC<PromptInputProps> = ({
+export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
     disabled = false,
     sendDisabled = false,
     onSend,
@@ -267,7 +281,10 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     onSkillsOpen,
     onConnectOpen,
     serverCommands = [],
-}) => {
+    sessionId,
+    onAddInputHistory,
+    getInputHistory,
+}, ref) => {
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -281,6 +298,17 @@ export const PromptInput: React.FC<PromptInputProps> = ({
     const [slashOpen, setSlashOpen] = useState(false);
     const [slashQuery, setSlashQuery] = useState("");
     const vscodeApi = getVSCode();
+
+    // 输入历史记录导航状态
+    const [historyIndex, setHistoryIndex] = useState<number>(-1); // -1 表示不在导航历史
+    const [savedInputBeforeNav, setSavedInputBeforeNav] = useState<string>(""); // 保存导航前的输入
+
+    // 暴露 focus 方法给父组件
+    useImperativeHandle(ref, () => ({
+        focus: () => {
+            textareaRef.current?.focus();
+        },
+    }), []);
 
     // 受控/非受控模式
     const value = controlledValue !== undefined ? controlledValue : internalValue;
@@ -581,9 +609,18 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             // 传递原始内容、处理后的内容和附件
             await onSend(trimmed, processedContent, files.length > 0 ? files : undefined);
 
+            // 保存输入到历史记录（如果有文本内容且有回调）
+            if (trimmed && onAddInputHistory) {
+                onAddInputHistory(trimmed);
+            }
+
             setValue("");
             resetHeight();
             clearAttachments();
+
+            // 重置历史导航索引
+            setHistoryIndex(-1);
+            setSavedInputBeforeNav("");
         } finally {
             setIsSending(false);
             // 重新聚焦
@@ -610,13 +647,62 @@ export const PromptInput: React.FC<PromptInputProps> = ({
                 }
             }
 
+            // 处理上下键导航历史记录
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                // 只有在光标在第一行（上键）或最后一行（下键）时才触发历史导航
+                const textarea = textareaRef.current;
+                if (textarea) {
+                    const { selectionStart, selectionEnd, value } = textarea;
+                    const isAtStart = selectionStart === 0 && selectionEnd === 0;
+                    const isAtEnd = selectionStart === value.length && selectionEnd === value.length;
+
+                    // 检查光标是否在第一行或最后一行
+                    const lines = value.split("\n");
+                    const currentLineIndex = value.substring(0, selectionStart).split("\n").length - 1;
+                    const isFirstLine = currentLineIndex === 0;
+                    const isLastLine = currentLineIndex === lines.length - 1;
+
+                    if (e.key === "ArrowUp" && isFirstLine && getInputHistory) {
+                        const history = getInputHistory();
+                        if (history.length > 0) {
+                            e.preventDefault();
+                            // 如果刚开始导航，保存当前输入
+                            if (historyIndex === -1) {
+                                setSavedInputBeforeNav(value);
+                            }
+                            // 向上导航（更早的历史）
+                            const newIndex = Math.min(historyIndex + 1, history.length - 1);
+                            setHistoryIndex(newIndex);
+                            setValue(history[history.length - 1 - newIndex] || "");
+                            return;
+                        }
+                    }
+
+                    if (e.key === "ArrowDown" && isLastLine && historyIndex !== -1 && getInputHistory) {
+                        e.preventDefault();
+                        const history = getInputHistory();
+                        // 向下导航（更新的历史）
+                        const newIndex = historyIndex - 1;
+                        if (newIndex === -1) {
+                            // 回到当前输入
+                            setHistoryIndex(-1);
+                            setValue(savedInputBeforeNav);
+                        } else {
+                            setHistoryIndex(newIndex);
+                            setValue(history[history.length - 1 - newIndex] || "");
+                        }
+                        return;
+                    }
+                }
+            }
+
             // Enter 发送，Shift+Enter 换行
             if (e.key === KEYCODES.ENTER && !e.shiftKey && !isComposing) {
                 e.preventDefault();
                 void handleSend();
             }
         },
-        [handleSend, isComposing, isMentionActive],
+        [handleSend, isComposing, isMentionActive, historyIndex, savedInputBeforeNav, getInputHistory, setValue],
     );
 
     // 处理 slash 命令选择
@@ -834,6 +920,6 @@ export const PromptInput: React.FC<PromptInputProps> = ({
             </div>
         </div>
     );
-};
+});
 
 export default PromptInput;

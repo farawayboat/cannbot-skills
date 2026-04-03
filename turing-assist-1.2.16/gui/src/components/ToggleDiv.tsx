@@ -1,6 +1,5 @@
 import { ChevronDownIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { ComponentType, useState } from "react";
-import { vscBackground } from ".";
 
 interface ToggleProps {
   children: React.ReactNode;
@@ -21,12 +20,7 @@ function ToggleDiv({
   const [isHovered, setIsHovered] = useState(false);
 
   return (
-    <div
-      className={`pl-2`}
-      style={{
-        backgroundColor: vscBackground,
-      }}
-    >
+    <div className="pl-2">
       <div
         className="text-description flex cursor-pointer items-center justify-start text-xs hover:brightness-125"
         onClick={() => setOpen((prev) => !prev)}

@@ -157,11 +157,12 @@ const handleOpenCodeRespondPermission = async (
     message: WebviewMessage,
     context: MessageHandlerContext,
 ): Promise<void> => {
-    const { sessionId, permissionId, decision, toolName } = message as unknown as {
+    const { sessionId, permissionId, decision, toolName, pattern } = message as unknown as {
         sessionId: string;
         permissionId: string;
         decision: "once" | "always" | "reject";
         toolName?: string; // 工具名称，用于持久化权限
+        pattern?: string; // 权限模式（如文件路径或命令），用于会话级缓存
     };
 
     if (!sessionId || !permissionId || !decision) {
@@ -182,6 +183,9 @@ const handleOpenCodeRespondPermission = async (
             sessionId,
             permissionId,
             decision,
+            undefined, // message
+            toolName, // permissionName 用于缓存
+            pattern, // pattern 用于缓存
         );
     } catch (error) {
         console.error("[OpenCodeHandler] Failed to respond to permission:", error);

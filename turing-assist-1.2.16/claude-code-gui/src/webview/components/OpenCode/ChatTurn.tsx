@@ -8,7 +8,7 @@
  */
 
 import { Check, Copy, GitFork, User } from "lucide-react";
-import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import React, { memo, useCallback, useEffect, useState } from "react";
 import { OpenCodeMessage, OpenCodePartType } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
 import { useUIStore } from "../../stores/uiStore";
@@ -113,10 +113,10 @@ const MessageHeader: React.FC<MessageHeaderProps> = ({ role, userLabel }) => {
  */
 const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQuestion, onFork }) => {
     const [copied, setCopied] = useState(false);
-    // 每个 reasoning part 单独管理展开状态，用 Set 存储 id
-    const [expandedReasoningIds, setExpandedReasoningIds] = useState<Set<string>>(new Set());
-    // 记录之前的状态，用于检测状态变化
-    const prevStatusRef = useRef(message.status);
+    // 用户手动操作过的 reasoning part（存储用户主动设置的状态：展开或折叠）
+    const [userToggledReasoningIds, setUserToggledReasoningIds] = useState<Map<string, boolean>>(new Map());
+    // 自动折叠的 reasoning part id（由 time.end 触发）
+    const [autoCollapsedReasoningIds, setAutoCollapsedReasoningIds] = useState<Set<string>>(new Set());
 
     // 从 uiStore 获取用户名
     const userLabel = useUIStore((state) => state.userLabel);
@@ -157,65 +157,58 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
         });
     })();
 
-    // 当消息从 streaming 变为 completed/stopped 时，自动收起所有思考过程
-    // 注意：useEffect 必须在条件返回语句之前调用，以遵守 React Hooks 规则
+    // 当某个 reasoning part 的 time.end 有值时，自动折叠该思考块（保留用户选择）
     useEffect(() => {
-        if (prevStatusRef.current === 'streaming' && isCompleted) {
-            setExpandedReasoningIds(new Set()); // 清空所有展开状态
+        // 只在 streaming 状态下处理
+        if (message.status !== 'streaming') return;
+
+        // 遍历所有 reasoning parts，检查 time.end
+        const newAutoCollapsed = new Set<string>();
+        message.parts.forEach((part) => {
+            if (part.type === OpenCodePartType.REASONING) {
+                const reasoningPart = part as any;
+                const partId = part.id;
+
+                // 如果 time.end 有值，且用户没有手动操作过，则自动折叠
+                if (reasoningPart.time?.end && !userToggledReasoningIds.has(partId)) {
+                    newAutoCollapsed.add(partId);
+                }
+            }
+        });
+
+        // 更新自动折叠状态（只添加新的，不移除已有的）
+        if (newAutoCollapsed.size > 0) {
+            setAutoCollapsedReasoningIds(prev => {
+                const combined = new Set(prev);
+                newAutoCollapsed.forEach(id => combined.add(id));
+                return combined;
+            });
         }
-        prevStatusRef.current = message.status;
-    }, [message.status, isCompleted]);
+    }, [message.parts, message.status, userToggledReasoningIds]);
 
     // 检查某个 reasoning part 是否展开
-    // 在 streaming 过程中，默认展开，但用户可以手动折叠；消息完成后，根据 Set 中的状态决定
     const isReasoningExpanded = useCallback((partId: string) => {
-        // 检查用户是否手动操作过这个 reasoning part
-        const hasUserToggled = expandedReasoningIds.has(partId) || expandedReasoningIds.has(`collapsed-${partId}`);
-
-        if (message.status === 'streaming') {
-            // 如果用户手动操作过，则按照用户的选择
-            if (hasUserToggled) {
-                return expandedReasoningIds.has(partId);
-            }
-            // 否则默认展开
-            return true;
+        // 1. 如果用户手动操作过，按用户的选择
+        if (userToggledReasoningIds.has(partId)) {
+            return userToggledReasoningIds.get(partId) === true;
         }
-        // 消息完成后，根据 Set 中的状态决定
-        return expandedReasoningIds.has(partId);
-    }, [expandedReasoningIds, message.status]);
+        // 2. 如果自动折叠过，则折叠
+        if (autoCollapsedReasoningIds.has(partId)) {
+            return false;
+        }
+        // 3. 默认展开
+        return true;
+    }, [userToggledReasoningIds, autoCollapsedReasoningIds]);
 
-    // 切换单个 reasoning part 的展开状态（支持 streaming 过程中的手动操作）
-    // 注意：useCallback 必须在条件返回语句之前调用，以遵守 React Hooks 规则
+    // 切换单个 reasoning part 的展开状态
     const toggleReasoningExpand = useCallback((partId: string) => {
-        setExpandedReasoningIds(prev => {
-            const newSet = new Set(prev);
-
-            // 判断当前是否展开（使用与 isReasoningExpanded 相同的逻辑）
-            const hasUserToggled = prev.has(partId) || prev.has(`collapsed-${partId}`);
-            let isCurrentlyExpanded: boolean;
-
-            if (message.status === 'streaming') {
-                // streaming 过程中，如果用户操作过，按照用户的选择；否则默认展开
-                isCurrentlyExpanded = hasUserToggled ? prev.has(partId) : true;
-            } else {
-                // 消息完成后，根据 Set 中的状态决定
-                isCurrentlyExpanded = prev.has(partId);
-            }
-
-            if (isCurrentlyExpanded) {
-                // 当前展开，用户要折叠
-                newSet.delete(partId);
-                // 标记为用户手动折叠（用于 streaming 过程中记住用户的选择）
-                newSet.add(`collapsed-${partId}`);
-            } else {
-                // 当前折叠，用户要展开
-                newSet.add(partId);
-                // 移除折叠标记
-                newSet.delete(`collapsed-${partId}`);
-            }
-            return newSet;
+        setUserToggledReasoningIds(prev => {
+            const newMap = new Map(prev);
+            const currentExpanded = isReasoningExpanded(partId);
+            newMap.set(partId, !currentExpanded);
+            return newMap;
         });
-    }, [message.status]);
+    }, [isReasoningExpanded]);
 
     // 处理复制
     const handleCopy = useCallback(() => {
