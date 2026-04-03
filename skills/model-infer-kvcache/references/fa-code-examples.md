@@ -7,7 +7,7 @@
 ### GPT-OSS（TND layout, FA v2, sliding window）
 
 ```python
-# 参考: cann-recipes-infer/models/gpt-oss/models/modeling_gpt_oss.py
+# 参考: cann-recipes-infer/models/gpt_oss/models/modeling_gpt_oss.py
 attn_output, _ = torch_npu.npu_fused_infer_attention_score_v2(
     query_states,
     past_key, past_value,
@@ -28,7 +28,7 @@ attn_output, _ = torch_npu.npu_fused_infer_attention_score_v2(
 ### Qwen3-MoE（BSH layout, FA v1, Prefill/Decode 分离）
 
 ```python
-# 参考: cann-recipes-infer/models/qwen3-moe/models/modeling_qwen3_moe.py
+# 参考: cann-recipes-infer/models/qwen3_moe/models/modeling_qwen3_moe.py
 # Decode
 attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
     query_states, past_key_states, past_value_states,
@@ -55,7 +55,7 @@ attn_output, _ = torch.ops.npu.npu_fused_infer_attention_score(
 ### DeepSeek-R1（TND_NTD layout, FA v2, MLA absorb）
 
 ```python
-# 参考: cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py
+# 参考: cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py
 attn_output, _ = self.fa_ops.npu_fused_infer_attention_score_v2(
     q_nope, k_nope, k_nope,
     query_rope=q_pe, key_rope=k_rope,

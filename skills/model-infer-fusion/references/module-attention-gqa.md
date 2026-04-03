@@ -1,6 +1,6 @@
 # Attention 层：GQA / MHA 标准路径
 
-**参考模型**：`cann-recipes-infer/models/qwen3-moe/`（MoE）、`cann-recipes-infer/models/gpt-oss/`（Dense）
+**参考模型**：`cann-recipes-infer/models/qwen3_moe/`（MoE）、`cann-recipes-infer/models/gpt_oss/`（Dense）
 
 **核心特征**：标准多头 / 分组查询注意力，KV Cache 存完整的 K/V。**Prefill 和 Decode 走不同 FA 参数**。
 
