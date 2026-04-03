@@ -1,5 +1,5 @@
 ---
-name: ascendc-custom-op-template
+name: ascendc-registry-invoke-template
 description: 完整自定义算子工程模板。提供工程结构、代码模板、UT/ST、多芯片架构示例参考。触发条件：用户明确提及"自定义算子工程样例"、"自定义算子工程模板"或者直接使用本skill名称。
 ---
 
