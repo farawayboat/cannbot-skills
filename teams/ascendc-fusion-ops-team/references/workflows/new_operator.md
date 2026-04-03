@@ -35,9 +35,9 @@
 
 > 仅在用户需求信息不完整时执行此步骤。完整需求走快速通道。
 
-向用户分两批收集 6 项信息（AskUserQuestion 每次最多 4 个）：
+向用户分两批收集信息（AskUserQuestion 每次最多 4 个）：
 
-**第一批（核心参数，4 个问题）**：
+**第一批（核心参数，5 个问题）**：
 1. **目标运行平台**（必须确认），AskUserQuestion 必须提供以下选项（不可遗漏）：
    - **ascend950（推荐）**：regbase 范式，arch35 指令集，MicroAPI 编程模型
    - **ascend910b**：membase 范式，membase API 风格
@@ -45,13 +45,17 @@
 2. **DAG 框架选择**（仅 ascend950 时显示此问题，ascend910b 跳过）：
    - **不使用 DAG（推荐）**：纯 regbase 手写 kernel + 手写 tiling，灵活度高，适合大多数算子
    - **使用 DAG 框架**：使用 ElewiseBaseTiling + OpDag 声明式框架，适合简单 elementwise（1-3 个 Vec 操作）
-3. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
-4. **其他约束**：融合操作、精度要求、性能目标等
+3. **开发模式选择**（确认平台和 kernel_mode 后追问）：
+   - **完整算子模式（默认）**：生成 op_host + op_kernel + op_api 多文件结构，输出算子包
+   - **Kernel 直调模式**：生成单 .asc 文件，<<<>>> 直接编译运行，无需 aclnn 接口
+   - 选择 "Kernel 直调" → 设置 `invoke_mode = "direct"`，MasterAgent 转到 Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`，**后续 Step 不再执行本文件**
+4. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
+5. **其他约束**：融合操作、精度要求、性能目标等
 
 **第二批（环境配置 + 补充，3 个问题）**：
-5. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？即当单行数据超过 UB 容量时，需要对行内数据进行切分处理。（可留空，默认不需要）
-6. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
-7. **推理后端**：Claude（推荐）还是 GLM
+6. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？即当单行数据超过 UB 容量时，需要对行内数据进行切分处理。（可留空，默认不需要）
+7. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
+8. **推理后端**：Claude（推荐）还是 GLM
 
 平台必须确认，其他可选。如果用户未指定平台，**主动询问**。
 第一批回答收到后立即提问第二批，不要等用户主动说。
