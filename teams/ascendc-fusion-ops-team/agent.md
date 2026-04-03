@@ -8,6 +8,7 @@
 ## 术语约定
 
 - 三种 kernel_mode：`"regbase"`（ascend950 纯 regbase）、`"dag"`（ascend950 DAG 框架）、`"membase"`（ascend910b）
+- 两种 invoke_mode：`"full"`（完整算子，输出算子包）、`"direct"`（kernel 直调，单 .asc 文件）
 
 ## 路径约定
 
@@ -57,7 +58,10 @@
 
 ### 模式 1：新建算子
 **触发条件**："帮我实现 XXX 算子"、"开发一个 XXX 功能的算子"、"新建算子"
-**流程**：Read `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
+**子选项**：确认目标平台和 kernel_mode 后，追问开发模式：
+  - **完整算子模式**（默认）→ Read `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
+  - **Kernel 直调模式**（生成单 .asc 文件，<<<>>> 直接编译运行）→ Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`
+记录 `invoke_mode`：完整模式为 `"full"`，直调模式为 `"direct"`。
 
 ### 模式 2：调试修复
 **触发条件**："编译报错"、"精度不对"、"运行出错"、"帮我看看这个错误"
@@ -145,7 +149,8 @@
 
 | 模式 | 流程文件 | 何时读取 |
 |------|---------|---------|
-| 新建算子 | `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` | 判断为模式 1 后 |
+| 新建算子（完整） | `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` | 模式 1 中用户选择完整算子模式后 |
+| 新建算子（直调） | `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md` | 模式 1 中用户选择 Kernel 直调模式后 |
 | 实验评测 | `teams/ascendc-fusion-ops-team/references/workflows/experiment.md` | 判断为模式 4 后 |
 | 修改已有算子 | `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md` | 判断为模式 5 后 |
 | 系统变更 | `teams/ascendc-fusion-ops-team/references/workflows/change_review.md` | 涉及受保护路径时 |
