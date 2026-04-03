@@ -1,32 +1,25 @@
-cmake_minimum_required(VERSION 3.16.0)
-project(sample_permute_op_prj)
+cmake_minimum_required(VERSION 3.16)
+
 find_package(ASC REQUIRED)
 
-# =============================================================================
-# Architecture configuration
-# arch32: ascend910b -> sample_permute_arch32.cpp
-# =============================================================================
+project(sample_permute_custom LANGUAGES ASC CXX)
 
-set(ARCH32_COMPUTE_UNITS ascend910b)
+add_executable(sample_permute_custom sample_permute.asc)
 
-# Default: compile for all supported chips
-if(NOT DEFINED ASCEND_COMPUTE_UNIT OR ASCEND_COMPUTE_UNIT STREQUAL "")
-    set(ASCEND_COMPUTE_UNIT ${ARCH32_COMPUTE_UNITS})
-endif()
-set(package_name sample_permute_custom)
-
-npu_op_package(${package_name}
-    TYPE RUN
-    CONFIG
-        INSTALL_PATH ${CMAKE_BINARY_DIR}
+target_link_libraries(sample_permute_custom PRIVATE
+    tiling_api
+    register
+    platform
+    unified_dlog
+    dl
+    m
+    graph_base
 )
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/op_host")
-    add_subdirectory(op_host)
-endif()
+target_include_directories(sample_permute_custom PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/op_kernel")
-    add_subdirectory(op_kernel)
-endif()
-
-message(WARNING "cmake 'make' does NOT build kernel binary by default. Use: bash build.sh --soc=<soc>")
+target_compile_options(sample_permute_custom PRIVATE
+    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
+)
