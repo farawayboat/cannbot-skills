@@ -7,7 +7,7 @@
 
 ## 任务目标
 
-从算子仓的多个信息源中提取完整的参数信息，结构化为标准 YAML 格式（`s1_参数定义.yaml`），作为后续 Step 2~7 的基础输入。
+从算子仓的多个信息源中提取完整的参数信息，结构化为标准 YAML 格式（`s1_参数定义.yaml`），作为后续 Step 2~6 的基础输入。
 
 ---
 
@@ -156,4 +156,4 @@ def.cpp 中的三列配置：
 ## 参考资料
 
 - [parameter-definition.md](../parameter-definition.md) — s1 YAML 结构规范
-- `scripts/black-box/validate_param_def.py` — s1 校验脚本
+- `scripts/combinatorial-coverage/validate_param_def.py` — s1 校验脚本

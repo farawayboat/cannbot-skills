@@ -236,7 +236,7 @@ def is_valid_fast(self, level_0):
 
 ```python
 SCALE_NAMES = ['low', 'medium', 'high']
-VALUE_RANGES_PATH = Path(__file__).parent.parent.parent / "references" / "black-box" / "value-ranges.yaml"
+VALUE_RANGES_PATH = Path(__file__).parent.parent.parent / "references" / "combinatorial-coverage" / "value-ranges.yaml"
 
 def generate_all_cases(seed=42):
     ss = ShapeSampler(seed=seed)
@@ -581,5 +581,5 @@ Step 4.4  执行脚本 → 输出 cases.json
 | 占位符 | 替换为 | 来源 |
 |--------|--------|------|
 | `{s3_path}` | s3 拓扑图文件绝对路径 | Step 3 产出 |
-| `{value_ranges_path}` | value-ranges.yaml 绝对路径 | references/black-box/ |
+| `{value_ranges_path}` | value-ranges.yaml 绝对路径 | references/combinatorial-coverage/ |
 | `{operator}` | 算子名称（snake_case） | Step 0 收集 |

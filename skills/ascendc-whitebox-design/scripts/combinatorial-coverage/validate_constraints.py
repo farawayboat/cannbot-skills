@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""约束定义 YAML 校验脚本（黑盒模式 Step 2.4）
+"""约束定义 YAML 校验脚本（组合覆盖模式 Step 2.4）
 
 校验内容：
 1. YAML 结构正确性

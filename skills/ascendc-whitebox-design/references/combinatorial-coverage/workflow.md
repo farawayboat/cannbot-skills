@@ -1,10 +1,10 @@
-# Black-box Pytest Test Generation Workflow
+# Combinatorial Coverage Pytest Test Generation Workflow
 
 ## 流程全景
 
 ```
 Step 0  用户输入算子名称、描述文档路径（可选，默认算子仓自动查找）、目标平台（可选，默认 ascend950）、
-        输出目录（可选）、用例数上限（可选，默认 1000）
+        输出目录（可选）、用例数上限（可选，默认 2000）
             │
 Step 1  参数定义 (s1_参数定义.yaml)
             │
@@ -39,10 +39,10 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 - **目标平台**（可选，默认 ascend950）
   - ascend910b：48 核, 192KB UB
   - ascend950：64 核, 240KB UB
-- **输出目录**（可选，运行时由用户指定，所有产出物写入该目录，默认为该skill的目录下result/black-box/operator_name/目录下）
-- **用例数上限**（可选，默认 1000）
+- **输出目录**（可选，运行时由用户指定，所有产出物写入该目录，默认为该skill的目录下result/combinatorial-coverage/operator_name/目录下）
+- **用例数上限**（可选，默认 2000）
   - 控制笛卡尔积规模，超限时通过减少 Level 0 因子候选值来降低组合数
-  - 典型值：简单算子 500~1000，复杂算子（可选参数多）800~1000
+  - 典型值：简单算子 500~2000，复杂算子（可选参数多）800~2000
 - **其他算子描述文件**（可选）
   - 用户自定义的额外描述文件，用于补充或替代已知信息源（def.cpp / aclnn md / IR proto.h）
   - 可提取的信息范围：参数命名、dtype/format、约束条件等
@@ -72,7 +72,7 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 
 所有信息收集并确认后，展示完整参数：
 
-> "即将为 {算子名称} 生成黑盒测试用例：
+> "即将为 {算子名称} 生成组合覆盖测试用例：
 > - 算子名称：{算子名称}
 > - 描述文档：{文档路径}
 > - 目标平台：{platform}
@@ -98,7 +98,7 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 
 **规范**：参考 [parameter-definition.md](parameter-definition.md)
 
-**校验脚本**：`scripts/black-box/validate_param_def.py`
+**校验脚本**：`scripts/combinatorial-coverage/validate_param_def.py`
 
 **主 agent 自检清单**：参考 [step-checklist.md](step-checklist.md#step-1参数定义)
 
@@ -113,8 +113,8 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 **子 agent prompt 模板**：参考 [S2_explicit_constraints_prompt.md](prompt/S2_explicit_constraints_prompt.md)
 
 **脚本**：
-- `scripts/black-box/generate_implicit_constraints.py` — 生成隐式约束（Step 2.1）
-- `scripts/black-box/validate_constraints.py` — 校验 s2（Step 2.4）
+- `scripts/combinatorial-coverage/generate_implicit_constraints.py` — 生成隐式约束（Step 2.1）
+- `scripts/combinatorial-coverage/validate_constraints.py` — 校验 s2（Step 2.4）
 
 **子 agent 调用要点**：
 - 主 agent 将 [S2_explicit_constraints_prompt.md](prompt/S2_explicit_constraints_prompt.md) 中的占位符替换为实际路径后，通过 Task 工具（`subagent_type: "general"`）派发
@@ -143,8 +143,8 @@ Step 3.4  运行校验脚本 validate_topology.py
 **产出物**：`s3_参数关系拓扑图.yaml`
 
 **脚本**：
-- `scripts/black-box/build_topology.py` — s1+s2 → s3（Step 3.1-3.3）
-- `scripts/black-box/validate_topology.py` — 校验 s3（Step 3.4）
+- `scripts/combinatorial-coverage/build_topology.py` — s1+s2 → s3（Step 3.1-3.3）
+- `scripts/combinatorial-coverage/validate_topology.py` — 校验 s3（Step 3.4）
 
 **核心价值**：
 - s3 是整个管线的**单一事实来源**
@@ -164,7 +164,7 @@ Step 3.4  运行校验脚本 validate_topology.py
 **数据源**：仅 `s3_参数关系拓扑图.yaml`（不读 s1、aclnn md、doc/ 报告）
 
 **主 agent 流程**：
-- 读取 S4 prompt 模板原文（`references/black-box/prompt/S4_gen_script_prompt.md`）
+- 读取 S4 prompt 模板原文（`references/combinatorial-coverage/prompt/S4_gen_script_prompt.md`）
 - 仅替换模板中明确定义的占位符（`{s3_path}`, `{value_ranges_path}`, `{operator}`），**不得对模板内容进行转述、摘要或精简**
 - 将**完整的、替换后的模板原文**作为 Task 工具的 prompt 派发给子 agent（`subagent_type: "general"`）
 - **禁止**：主 agent 自行编写 prompt、选择性传递规则、省略模板中的示例/禁止项/检查清单
@@ -184,7 +184,7 @@ Step 3.4  运行校验脚本 validate_topology.py
 **数据源**：`cases.json` + 算子 aclnn md（用于 golden reference 公式）
 
 **主 agent 流程**：
-- 读取 S5 prompt 模板原文（`references/black-box/prompt/S5_test_script_prompt.md`）
+- 读取 S5 prompt 模板原文（`references/combinatorial-coverage/prompt/S5_test_script_prompt.md`）
 - 仅替换模板中明确定义的占位符（`{cases_json_path}`, `{aclnn_md_path}`, `{s2_path}`, `{operator}`），**不得对模板内容进行转述、摘要或精简**
 - 将**完整的、替换后的模板原文**作为 Task 工具的 prompt 派发给子 agent（`subagent_type: "general"`）
 - **禁止**：主 agent 自行编写 prompt、选择性传递规则、省略模板中的示例/禁止项/检查清单
@@ -248,7 +248,7 @@ generate_implicit_constraints.py (已有) ──→ s2_约束定义.yaml（基�
                                                    │
                                          Step 2.2  │ 子 agent 提取显式约束
                                                    │   （含 C-DIM dimensions 传递约束）
-                                                   │   （参考 S2_explicit_constraints_prompt.md）
+                                                     │   （参考 S2_explicit_constraints_prompt.md）
                                          Step 2.3  │ 主 agent 合并 + 审核
                                                    ▼
 validate_constraints.py (已有) ◄── s2_约束定义.yaml（完整版）

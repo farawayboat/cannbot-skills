@@ -1,6 +1,6 @@
-# 黑盒约束表达模型规范
+# 组合覆盖约束表达模型规范
 
-> 本文档定义黑盒模式下的约束表达模型，用于描述算子参数间的依赖关系，支持 DAG 构建和拓扑排序。
+> 本文档定义组合覆盖模式下的约束表达模型，用于描述算子参数间的依赖关系，支持 DAG 构建和拓扑排序。
 
 ## 设计原则
 
@@ -50,7 +50,7 @@
 | `C-TYPE` | 类型约束 | `C-TYPE-001` |
 | `C-SHAPE` | 形状约束 | `C-SHAPE-001` |
 | `C-DIM` | 维度约束 | `C-DIM-001` |
-| `C-EXIST` | 存在性约束 | `C-EXIST-001` |
+| `C-COND` | 条件/存在性约束 | `C-COND-001` |
 | `C-BCAST` | 广播约束 | `C-BCAST-001` |
 
 ---
@@ -443,12 +443,6 @@ constraints:
 
 ---
 
-### 8. 存在性约束 (existential) [已废弃]
-
-> **注意**：`existential` 类型已废弃，请使用 `conditional`（type=9）替代。保留速查表中的定义仅为向后兼容参考，完整字段说明已移除。
-
----
-
 ### 9. 条件约束 (conditional)
 
 **语义**：当条件满足时，应用特定的状态/验证动作。不产生推导值（值推导使用 `conditional_derive`）。
@@ -574,7 +568,6 @@ gen 脚本执行推导时，读取 `then` / `else` 子结构中的 `sources` 和
 | 类型兼容 | `convertible`, `inferable`, `inferable_filter` | 检查/推导类型兼容性 |
 | 条件验证 | `conditional` (require/ignore) | 纯验证规则，不产生值 |
 | 条件状态 | `conditional` (set_na) | 条件性设为不可用 |
-| 已废弃 | `existential` | 用 `conditional` 替代 |
 
 ## 约束类型速查表
 
@@ -587,9 +580,8 @@ gen 脚本执行推导时，读取 `then` / `else` 子结构中的 `sources` 和
 | 5 | `convertible` | 类型可转换 | `target_domain` (可选) | sources → target | 有效 |
 | 6 | `inferable` | 类型互推导 | `mode` (`tensor_tensor`/`tensor_scalar`) | sources → target | 有效 |
 | 7 | `inferable_filter` | 链式类型筛选 | `target_domain` (必填) | sources → target | 有效 |
-| 8 | `existential` | 可选参数存在性联动 | `trigger_value`, `action` | — | **已废弃**，用 conditional 替代 |
-| 9 | `conditional` | 条件分支 | `condition`, `then_action`, `else_action` | 视动作类型而定 | 有效 |
-| 10 | `conditional_derive` | 条件分支推导 | `condition`, `then`, `else` | sources → target | 有效 |
+| 8 | `conditional` | 条件分支 | `condition`, `then_action`, `else_action` | 视动作类型而定 | 有效 |
+| 9 | `conditional_derive` | 条件分支推导 | `condition`, `then`, `else` | sources → target | 有效 |
 
 > **DAG 边说明**：`build_dag()` 统一创建 `sources → target` 的有向边。速查表中标注的语义方向（如 convertible 的"target 需可转换为 sources"）由 gen 脚本在执行约束时自行处理，不影响 DAG 的物理边方向。
 

@@ -226,10 +226,13 @@ Context 定义
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 L0 输入参数枚举:
-  {param1}     (input tensor):  dtype ∈ {候选值}  dimensions ∈ {候选值}
+  {param1}     (input tensor):  dtype ∈ {候选值}  dimensions ∈ {候选值}  format ∈ {候选}  exist ∈ {候选}
   {param2}     (input tensor):  dtype derive←{param1}  dimensions ∈ {候选值}  format ∈ {候选}  exist ∈ {候选}
   {param3}     (input scalar):  dtype = {值}  exist ∈ {候选}
   ...
+
+每个参数列出其所有枚举因子（dtype/dimensions/format/exist 等），不论候选值是单个还是多个。
+derive 的因子标明来源（如 derive←{param1}），常量因子直接写值（如 = float64）。
 
 Context 锚点: ({param1}.dtype, {param1}.dimensions)
   — {param1} 是唯一一个 dtype 和 dimensions 均为 L0 独立枚举的输入 tensor

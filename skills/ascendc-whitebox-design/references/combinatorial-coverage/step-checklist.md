@@ -13,7 +13,7 @@
 | 2 | 描述文档已定位（aclnn md），且包含输入/输出/约束必要信息 | 读取文档确认三项必要信息齐全 |
 | 3 | 文档查找策略合规：严格匹配算子名，排除带额外前缀/后缀的变体 | 搜索结果目录名等于 snake_case 算子名 |
 | 4 | 目标平台已确认（默认 ascend950） | 主 agent 确认 |
-| 5 | 用例数上限已确认（默认 1000） | 主 agent 确认 |
+| 5 | 用例数上限已确认（默认 2000） | 主 agent 确认 |
 | 6 | 所有信息一次性问完并展示完整参数声明，用户已确认 | 主 agent 确认 |
 
 ---
@@ -92,12 +92,12 @@
 | 9 | `_make_torch_data` 签名为 `(shape, seed=42)`，内部使用 `torch.randn` + `dtype=torch.float64` | grep pytest 脚本 |
 | 10 | golden reference 输入转 golden_dtype（fp16/bf16/fp32 输入用 float32 计算，模拟 NPU 内部精度），输出 dtype 由调用方从 case 声明显式传入 | grep pytest 脚本 |
 | 11 | golden reference 和 NPU 结果在相同 dtype 下直接比对（不额外转 float64） | grep pytest 脚本 |
-| 11 | `test_basic` 为单个方法（非多个拆分方法） | grep pytest 脚本中 `def test_basic` 数量 |
-| 12 | `pytest_generate_tests` 通过类名判断 Debug 类（`metafunc.cls.__name__`），不使用 autouse fixture skip | grep pytest 脚本 |
-| 13 | 需要标识用例的地方（parametrize ids、调试输出、失败信息等）均引用 `case["case_id"]` 字段 | grep pytest 脚本 |
-| 14 | `_compare_tensor` 辅助函数存在，返回 `True` 或描述字符串（非直接 assert） | grep pytest 脚本 |
-| 14 | 产出物 `test_{operator}.py` 已写入输出目录 | 文件存在性检查 |
-| 15 | 精度端到端验证：执行 `pytest -k TestAddRmsNormPrecisionNpu`，统计通过/失败数，失败用例记录 case id + 输出 tensor + diff 信息 + 根因分析。精确匹配单个用例排查用位置参数：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数） | 执行命令 + 检查输出 |
+| 12 | `test_basic` 为单个方法（非多个拆分方法） | grep pytest 脚本中 `def test_basic` 数量 |
+| 13 | `pytest_generate_tests` 通过类名判断 Debug 类（`metafunc.cls.__name__`），不使用 autouse fixture skip | grep pytest 脚本 |
+| 14 | 需要标识用例的地方（parametrize ids、调试输出、失败信息等）均引用 `case["case_id"]` 字段 | grep pytest 脚本 |
+| 15 | `_compare_tensor` 辅助函数存在，返回 `True` 或描述字符串（非直接 assert） | grep pytest 脚本 |
+| 16 | 产出物 `test_{operator}.py` 已写入输出目录 | 文件存在性检查 |
+| 17 | 精度端到端验证：执行 `pytest -k TestAddRmsNormPrecisionNpu`，统计通过/失败数，失败用例记录 case id + 输出 tensor + diff 信息 + 根因分析。精确匹配单个用例排查用位置参数：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数） | 执行命令 + 检查输出 |
 
 ---
 

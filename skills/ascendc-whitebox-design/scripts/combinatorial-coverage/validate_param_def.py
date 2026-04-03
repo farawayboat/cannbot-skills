@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""参数定义 YAML 校验脚本（黑盒模式 Step 2.3）"""
+"""参数定义 YAML 校验脚本（组合覆盖模式 Step 1.3）"""
 
 import sys
 import yaml

@@ -141,7 +141,7 @@ def check_constraints(constraints, factors):
     errors = []
     valid_types = {
         'calculate', 'match', 'broadcast_dim', 'broadcast_shape',
-        'convertible', 'inferable', 'inferable_filter', 'existential', 'conditional',
+        'convertible', 'inferable', 'inferable_filter', 'conditional',
         'conditional_derive'
     }
     factor_keys = set(factors.keys())

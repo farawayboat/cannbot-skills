@@ -1,6 +1,6 @@
 ---
-name: ascendc-test-design
-description: Ascend C 算子测试用例生成系统，支持白盒和黑盒两种测试模式。触发场景：(1) "为 X 算子生成测试用例" (2) "算子白盒/黑盒用例生成" (3) "generate test cases for operator"。
+name: ascendc-whitebox-design
+description: Ascend C 算子测试用例生成系统，支持白盒和组合覆盖两种测试模式。触发场景：(1) "为 X 算子生成测试用例" (2) "算子白盒/组合覆盖用例生成" (3) "generate test cases for operator"。
 ---
 
 ## 当用户触发此 skill 时
@@ -9,7 +9,7 @@ CRITICAL: 必须使用 `question` 工具让用户选择测试模式，选择后�
 
 调用 `question` 工具，header 为"选择测试模式"，options 为：
 - white-box: 白盒测试用例生成（分析算子源码，枚举参数组合）
-- black-box: 黑盒测试用例生成（基于算子描述文档，生成约束感知的 pytest）
+- combinatorial-coverage: 组合覆盖测试用例生成（基于算子描述文档，生成约束感知的 pytest）
 
 ## 路由规则
 
@@ -17,4 +17,4 @@ CRITICAL: 必须使用 `question` 工具让用户选择测试模式，选择后�
 
 - **white-box**：
   读取 `references/white-box/workflow.md`，从 Step 1 开始完整执行。
-- **black-box**：读取 `references/black-box/workflow.md`，从 Step 0 开始完整执行。
+- **combinatorial-coverage**：读取 `references/combinatorial-coverage/workflow.md`，从 Step 0 开始完整执行。

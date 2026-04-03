@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""参数关系拓扑图构建脚本（黑盒模式 Step 2.2）
+"""参数关系拓扑图构建脚本（组合覆盖模式 Step 3）"""
 
 读取 s1_参数定义.yaml 和 s2_约束定义.yaml，构建 DAG 并进行拓扑排序，
 提取候选值，生成 s3_参数关系拓扑图.yaml。
@@ -314,7 +314,7 @@ def main():
             ('boundary_sizes', [0, 1]),
             ('alignment', None),
         ])),
-        ('max_cases', 10000),
+        ('max_cases', 2000),
     ])
 
     def _to_dict(obj):

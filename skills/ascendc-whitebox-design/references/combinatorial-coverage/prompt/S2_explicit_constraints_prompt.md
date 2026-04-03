@@ -1,19 +1,5 @@
-# Step 2.2 显式约束提取 — 子 Agent Prompt 模板
+# Step 2.2 显式约束提取 Prompt
 
-> 本文档是主 agent 调用子 agent 提取显式约束时的 prompt 模板。
-> 主 agent 应将 `{占位符}` 替换为实际内容后，通过 Task 工具派发给 `general` 子 agent。
-
----
-
-## 使用方法
-
-主 agent 在 Step 2.2 中，将以下 prompt 中的占位符替换为实际内容，通过 Task 工具派发给 `general` 类型子 agent。
-
----
-
-## Prompt 模板
-
-```
 你是一个算子约束提取专家。请从算子的描述文档中提取**显式约束**，追加到已有的 s2 约束定义 YAML 中。
 
 ## 输入文件
@@ -178,27 +164,6 @@
 6. **Attribute 参数约束**：Attribute 的 `value` 因子可以作为 calculate 约束的 source（如 `dst_type.value → y1.dtype`），不要遗漏
 7. **平台差异**：如文档提及不同平台支持不同 dtype（如 ascend910b vs ascend950），需在描述中注明
 8. **dimensions 传递约束是强制性的**：每条 C-SHAPE-* calculate 约束都必须有对应的 C-DIM-* 约束，不要遗漏
-```
-
----
-
-## 主 agent 使用流程
-
-```
-Step 2.1  脚本生成隐式约束 → s2_约束定义.yaml（基础版）
-           脚本内置 self_check 自动校验隐式约束完整性
-Step 2.2  主 agent 调用 Task 工具派发子 agent：
-            - 替换上述 prompt 中的占位符
-            - subagent_type = "general"
-            - 子 agent 返回显式约束 YAML 片段（含 C-TYPE/C-SHAPE/C-DIM/C-COND）+ is_valid() 规则
-Step 2.3  主 agent 将子 agent 返回的显式约束合并追加到 s2
-            - 逐条检查 C-SHAPE-* 是否有对应 C-DIM-*（dimensions 传递完整性）
-            - 如子 agent 遗漏 C-DIM-*，主 agent 补充
-            - 主 agent 审核合并结果的合理性
-Step 2.4  主 agent 运行 validate_constraints.py 校验
-            - 结构校验 + 语义完整性校验（含 dimensions 传递性自动检查）
-            - 如有错误，修正后重新校验
-```
 
 ---
 

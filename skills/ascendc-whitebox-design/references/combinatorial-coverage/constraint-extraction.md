@@ -1,6 +1,6 @@
 # 约束定义规范
 
-> 本文档定义黑盒模式 Step 2 的详细规则：从参数定义和描述文档中提取参数间依赖关系，生成约束定义 YAML。
+> 本文档定义组合覆盖模式 Step 2 的详细规则：从参数定义和描述文档中提取参数间依赖关系，生成约束定义 YAML。
 
 ## 职责划分
 
@@ -16,7 +16,7 @@
 **执行方式**：主 agent 调用 Bash 运行脚本。
 
 ```bash
-python skills/ascendc-test-design/scripts/black-box/generate_implicit_constraints.py \
+python skills/ascendc-whitebox-design/scripts/combinatorial-coverage/generate_implicit_constraints.py \
     {output_dir}/s1_参数定义.yaml \
     {output_dir}/s2_约束定义.yaml
 ```
@@ -161,7 +161,7 @@ constraints:
 **执行方式**：主 agent 调用 Bash 运行校验脚本。
 
 ```bash
-python skills/ascendc-test-design/scripts/black-box/validate_constraints.py \
+python skills/ascendc-whitebox-design/scripts/combinatorial-coverage/validate_constraints.py \
     {output_dir}/s2_约束定义.yaml
 ```
 

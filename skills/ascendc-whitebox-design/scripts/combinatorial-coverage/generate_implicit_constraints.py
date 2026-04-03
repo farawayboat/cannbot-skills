@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""通用隐式约束生成脚本（黑盒模式 Step 2.1）
+"""通用隐式约束生成脚本（组合覆盖模式 Step 2.1）
 
 从 s1_参数定义.yaml 中提取通用结构化规则，生成 s2_约束定义.yaml（基础版）。
 
@@ -224,7 +224,7 @@ def build_output(operator_name, factors, constraints):
 
 def main():
     parser = argparse.ArgumentParser(
-        description='从参数定义生成隐式约束（黑盒模式 Step 2.1）')
+        description='从参数定义生成隐式约束（组合覆盖模式 Step 2.1）')
     parser.add_argument('param_def_file', help='参数定义 YAML 文件（s1_参数定义.yaml）')
     parser.add_argument('output_file', help='输出约束定义 YAML 文件（s2_约束定义.yaml）')
     parser.add_argument('--verbose', '-v', action='store_true', help='详细输出模式')
