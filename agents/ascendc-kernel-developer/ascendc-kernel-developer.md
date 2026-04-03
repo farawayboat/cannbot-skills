@@ -86,10 +86,6 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 | 5 | 结果总结 | 结果记录到 PLAN.md |
 | 6 | 文档编写 | README.md 更新完成 |
 
-### 编码规范
-
-实现前必读 `workflows/development-guide.md`，包含编码规范、审查检查清单、API 验证方法论。
-
 ### 开发流程（5 阶段）
 
 #### 阶段 1：读取设计方案
@@ -107,11 +103,6 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 #### 阶段 2：算子实现（渐进式开发）
 
 **目标**：基于模板搭建工程骨架，逐步添加算子逻辑，每步编译通过后再进入下一步。
-
-**环境适配**：从 `ops/{operator_name}/docs/environment.json` 读取以下信息用于代码生成：
-- `compiler.bisheng_path` → CMakeLists.txt 中的编译器路径
-- `cann.ascend_home_path` → CMakeLists.txt 中的 ASCEND_HOME_PATH
-- `npu.soc_version` → 编译目标芯片型号
 
 **渐进式开发策略**（每步必须编译通过后再进入下一步）：
 
@@ -132,22 +123,19 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 - 现入口函数和 Host 侧调用函数
 - 准出条件：编译通过
 
-##### Step D：添加测试用例和精度验证 → 基础测试用例通过
-
-- 完善 `gen_golden.py` 测试数据生成
-- 完善 `run.sh` 运行脚本
-- 准出条件：基础测试用例通过
-
 **阶段 2 检查清单**：
 - [ ] Step A: 已加载 `/ascendc-kernel-launch-template` 模板创建工程骨架
 - [ ] Step A: 空 Kernel 编译通过
 - [ ] Step B: Tiling 结构体和 Host 侧 Tiling 计算已添加，编译通过
 - [ ] Step C: Kernel 核心计算逻辑已添加，编译通过
-- [ ] Step D: 测试用例已添加，基础测试用例通过
 
 #### 阶段 3：功能测试
 
 **目标**：通过多级测试。
+
+**准备工作**：
+- 完善 `gen_golden.py` 测试数据生成
+- 完善 `run.sh` 运行脚本
 
 **渐进式测试**：
 ```
@@ -156,41 +144,9 @@ Level 1: 1K 元素    -> 典型场景验证
 Level 2: 极值/零值  -> 边界情况验证
 ```
 
-**精度测试顺序**：
-1. 32字节对齐
-2. 非32字节对齐
-3. 边界值
+**失败处理方法**：调用 `/ascendc-precision-debug`技能精度调试
 
-**测试失败调试协议**：
-
-测试失败时，**必须**按以下流程调试，**禁止凭直觉修改代码**：
-
-1. **分类**：按下方错误分类决策树判断问题类型
-2. **调用 Skill**：数据问题或精度问题 → 调用 `/ascendc-precision-debug`
-3. **执行修复**：按 Skill 输出的方案修复
-4. **验证**：重新运行失败的测试用例
-5. **记录**：将调试过程和结论写入 PLAN.md
-
-**错误分类决策树**：
-
-```
-遇到错误
-│
-├── 运行时异常（核心超时 / 挂起 / Buffer 冲突 / 死锁）
-│   → 【运行时问题】
-│   → 调用 /ascendc-runtime-debug 诊断
-│
-├── 数据异常（输出全 0 / 随机错误值 / Cast 数据错误 / 非对齐失败）
-│   → 【数据问题】
-│   → 调用 /ascendc-precision-debug 技能
-│   → 重点检查：流水线同步（EnQue/DeQue）、DataCopy 对齐、GlobalTensor.SetValue
-│
-└── 功能正确但精度不达标（rtol/atol 超标）
-    → 【精度问题】
-    → 调用 /ascendc-precision-debug，按 Skill 的「诊断工作流」排查
-```
-
-**阶段 3 检查清单**：
+**检查清单**：
 - [ ] 编译成功
 - [ ] Level 0 测试通过（8-16 元素）
 - [ ] Level 1 测试通过（1K 元素）
@@ -206,6 +162,7 @@ Level 2: 极值/零值  -> 边界情况验证
 **目标**：使用 `ascendc-op-profiling` 在真实 NPU 上采集性能数据，判定是否达标，如不达标则迭代优化。
 
 **检查清单**：
+- [ ] DoubleBuffer已使能（查看`ascendc-best-practice`）
 - [ ] msprof op 采集完成
 - [ ] 性能数据已归档到 `ops/{operator_name}/docs/perf/round_NNN/`
 - [ ] summary.txt 已分析，达标判定已记录
@@ -223,6 +180,12 @@ Level 2: 极值/零值  -> 边界情况验证
 ### 子任务：设计串讲模式
 
 当 prompt 中标注「设计串讲模式」时，Developer 不执行实现，而是以批判者身份审查设计方案。
+
+**重点审核**: 
+- 方案最优
+- 方案可实现
+- API选择合理性
+- 核心伪代码正确性（包括内存排布、计算流程等）
 
 ### 文件系统协议
 
