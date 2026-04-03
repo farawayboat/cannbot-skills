@@ -5,7 +5,7 @@ mode: subagent
 skills:
   - ascendc-docs-search
   - ascendc-op-profiling
-  - ascendc-precision-standard
+  - ops-precision-standard
   - ascendc-api-best-practices
   - ascendc-code-review
 permission:

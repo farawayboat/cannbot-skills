@@ -229,7 +229,7 @@ Step 7: 完成汇报
 **裁决原则（优先级从高到低）**：
 1. 官方文档和示例
 2. 精度问题参考 `/ascendc-precision-debug`
-3. 性能争议参考 `/cann-profiling-onboard`（独立采集数据为准）
+3. 性能争议参考 `/ops-profiling`（独立采集数据为准）
 4. 实际可行性
 
 ---
@@ -262,4 +262,4 @@ Step 7: 完成汇报
 | API 文档 | `asc-devkit/docs/api/context/` | 仲裁 API 争议时查阅 |
 | 官方示例 | `asc-devkit/examples/` | 仲裁开发争议时参考 |
 | 精度调试 Skill | `/ascendc-precision-debug` | 仲裁精度争议时参考 |
-| 性能采集 Skill | `/cann-profiling-onboard` | 仲裁性能争议时参考 |
+| 性能采集 Skill | `/ops-profiling` | 仲裁性能争议时参考 |
