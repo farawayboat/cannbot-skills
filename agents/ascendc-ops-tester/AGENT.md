@@ -5,6 +5,7 @@ mode: subagent
 skills:
   - ascendc-st-design
   - ascendc-registry-invoke-template
+  - ops-precision-standard
 permission:
   external_directory: allow
 ---
@@ -37,6 +38,11 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 ## 场景一：测试设计
 
 **触发条件**：用户提供算子文档、需求分析文档或设计文档，需要生成测试用例
+
+**精度标准来源**：从需求分析文档（`REQUIREMENTS.md`）"精度要求"章节读取
+- 默认使用社区标准（降低开发门槛）
+- 如需求文档明确要求商用标准，则使用商用标准
+- 参考 `ops-precision-standard` 技能获取具体 atol/rtol 阈值
 
 **执行方式**：直接调用 `ascendc-st-design` 技能
 
