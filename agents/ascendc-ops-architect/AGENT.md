@@ -8,6 +8,7 @@ skills:
   - ascendc-tiling-design
   - ascendc-registry-invoke-template
   - ascendc-docs-write
+  - ops-precision-standard
 permission:
   external_directory: allow
 ---
@@ -151,7 +152,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 | 输入规格 | shape、dtype | `[batch, seq, hidden], float16` |
 | 输出规格 | shape、dtype | `[batch, seq, hidden], float16` |
 | 支持数据类型 | fp16/fp32/bf16/int8 | float16, float32 |
-| 精度要求 | 误差容忍度 | fp16: 双千分之一, fp32: 双万分之一 |
+| 精度要求 | 误差容忍度 | 从 `ops-precision-standard` 获取，根据数据类型匹配对应标准 |
 
 #### 5. ACLNN API 接口定义
 

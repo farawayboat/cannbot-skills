@@ -56,6 +56,7 @@ TEST.md
 | | 测试设计文档 | `ops/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段** | 算子代码 | `ops/{operator_name}/` |
+| | 问题记录 | `ops/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `ops/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
@@ -104,6 +105,9 @@ TEST.md
 │       ├── iter2-acceptance-report.md
 │       └── iter3-integration-report.md
 │       └── iter3-acceptance-report.md
+├── issues/                              # 问题解决记录
+│   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
+│   └── ...
 └── docs/
     ├── LOG.md                             # 开发日志
     ├── REQUIREMENTS.md                    # 需求分析
@@ -120,9 +124,7 @@ TEST.md
 
 ## 精度标准
 
-| 数据类型 | diff_thd | pct_thd |
-|----------|----------|---------|
-| fp16 | 0.001 | 0.001 |
-| fp32 | 0.0001 | 0.0001 |
-| bf16 | 0.004 | 0.004 |
-| int/uint | 0 | 0 |
+精度标准统一从 `ops-precision-standard` 技能获取，根据算子类型和数据类型自动匹配对应的精度比对标准。
+
+- 技能入口：`skills/ops-precision-standard/SKILL.md`
+- 根据算子计算类型（浮点/整数/量化/随机数/非计算）和数据类型（FP16/FP32/BF16/INT 等）选择对应标准文档
