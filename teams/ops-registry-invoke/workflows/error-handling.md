@@ -22,7 +22,7 @@
 2. **保留阶段版本** - 保留每个阶段的代码版本，便于回退和对比
 3. **先定位后修复** - 不要盲目修改代码，先定位问题根因
 4. **分层排查** - 按照 Host → Kernel → 环境的顺序排查
-5. **记录问题** - 在 LOG.md 中记录关键问题和解决方案
+5. **记录问题** - 复杂问题创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`，模板见 [issue-template.md](issue-template.md)），LOG.md 只放链接
 
 ### 重试阈值
 

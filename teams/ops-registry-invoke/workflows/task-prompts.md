@@ -33,7 +33,16 @@
 
 所有 Subagent 更新 LOG.md 时遵循：
 - **只记结论**：状态变化、关键决策用 1-2 行摘要
-- **问题另存**：复杂问题解决过程写入 `./issues/issue_{YYYYMMDD}_{关键词}.md`，日志只放链接
+- **问题另存**：满足以下任一条件时，**必须**创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`）：
+  - 排查过程超过 2 轮尝试
+  - 涉及底层 API 行为与文档不符
+  - 可能复现或需要后续跟进
+
+- **简单问题无需创建 issue**：
+  - 命令拼写错误、文档查看遗漏
+  - 1 次尝试即解决的环境配置问题
+  - 明显的代码笔误
+- **日志只放链接**：LOG.md 中只记录问题摘要 + issue 链接
 - **不放代码**：代码片段放 commit 或设计文档
 - **不放结果**：测试结果放 `./tests/reports/` 目录
 
@@ -47,10 +56,20 @@
 - **状态**: ✅完成 / ❌失败
 - **关键结论**: 1 行摘要
 - **新增文件**: 相对路径列表
-- **问题**: 如有，链接到 ./issues/issue_{YYYYMMDD}_{关键词}.md
+- **问题**:
+  - 简单问题（1 行可描述）：直接写解决方案
+  - 复杂问题：必须已创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`），此处只放链接
 ```
 
 **注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
+**强制**：如有复杂问题但 issue 文件不存在，主 Agent 必须拒绝该日志摘要并要求 Subagent 创建。
+
+**拒绝恢复流程**：
+1. 主 Agent 检查 Subagent 【日志摘要】中的问题链接
+2. 如 issue 文件不存在，通知 Subagent 创建
+3. Subagent 创建 issue 文件后重新输出日志摘要
+4. 主 Agent 确认 issue 文件存在后写入 LOG.md
+5. 最多重试 2 次，超过后主 Agent 使用 **Write 工具直接创建** issue 文件（基于日志摘要内容，调用 `general` subagent）
 
 ## 报告格式通用规范
 
@@ -97,9 +116,11 @@ Task 调用参数：
 
 【输出】
 - 开发日志：ops/{operator_name}/docs/LOG.md
+- 问题目录：ops/{operator_name}/issues/
 
 【验收标准】
 - 开发日志文件已创建
+- 问题目录已创建
 - 用户原始需求已完整记录
 - 环境检查已执行（使用 ascendc-env-check skill，芯片号、CANN包版本、路径、NPU设备信息等已记录）
   "

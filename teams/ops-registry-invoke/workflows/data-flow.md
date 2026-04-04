@@ -56,6 +56,7 @@ TEST.md
 | | 测试设计文档 | `ops/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段** | 算子代码 | `ops/{operator_name}/` |
+| | 问题记录 | `ops/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `ops/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
@@ -104,6 +105,9 @@ TEST.md
 │       ├── iter2-acceptance-report.md
 │       └── iter3-integration-report.md
 │       └── iter3-acceptance-report.md
+├── issues/                              # 问题解决记录
+│   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
+│   └── ...
 └── docs/
     ├── LOG.md                             # 开发日志
     ├── REQUIREMENTS.md                    # 需求分析
