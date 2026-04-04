@@ -407,9 +407,9 @@ export class ControlPlaneClient {
       );
     } catch (e) {
       // Log error but don't throw - remote sessions are optional
-      Logger.error(e, {
-        context: "control_plane_list_remote_sessions",
-      });
+      // Logger.error(e, {
+      //   context: "control_plane_list_remote_sessions",
+      // });
       return [];
     }
   }
