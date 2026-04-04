@@ -19,7 +19,7 @@ BRAND="cannbot"
 VERSION="1.0.0"
 
 # --- Team-specific filters ---
-EXCLUDED_SKILLS=("ascendc-kernel-develop-workflow" "ascendc-direct-invoke-template")
+EXCLUDED_SKILLS=()
 INCLUDED_AGENT_PATTERN="ascendc-ops-*"
 
 show_banner() {

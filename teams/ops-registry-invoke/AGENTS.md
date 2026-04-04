@@ -3,7 +3,6 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
-  - ascendc-direct-invoke-template
 permission:
   external_directory: allow
 ---
@@ -302,6 +301,7 @@ graph TB
 - [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
 - [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且状态为通过
+- [ ] **A1-P 日志摘要"运行环境" ≠ Mock**（禁止用 CPU Mock 冒充 NPU 验证）
 
 ### 主Agent验证项（第二波）
 
@@ -378,6 +378,7 @@ graph TB
 - [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
 - [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且穿刺成功率 = 100%（否则阻塞迭代三）
+- [ ] **A1-P 日志摘要"运行环境" ≠ Mock**（禁止用 CPU Mock 冒充 NPU 验证）
 
 ### 主Agent验证项（第二波）
 

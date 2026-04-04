@@ -61,6 +61,12 @@
   - 复杂问题：必须已创建 `./issues/issue_{YYYYMMDD}_{关键词}_序号.md`（如 `issue_20260403_opbuild-dt-float16_01.md`），此处只放链接
 ```
 
+**⚠️ A1-P 穿刺任务额外字段**：穿刺任务日志摘要必须包含 `**运行环境**` 字段：
+
+```markdown
+- **运行环境**: NPU / Mock  （必须如实标注，主 Agent 将校验此字段）
+```
+
 **注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
 **强制**：如有复杂问题但 issue 文件不存在，主 Agent 必须拒绝该日志摘要并要求 Subagent 创建。
 
