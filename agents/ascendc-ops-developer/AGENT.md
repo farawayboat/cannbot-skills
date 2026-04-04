@@ -119,9 +119,8 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
    - 预埋 TilingKey 分支框架
 
 4. **aclnn 适配**
-   - 基础接口封装
-   - 参数传递
-   - 参考 `ascendc-registry-invoke-template` 技能的 `references/aclnn-programming-paradigm.template`
+    - 基础接口封装
+    - 参数传递
 
 5. **UT用例开发**
    - 核心路径 UT 用例
@@ -429,9 +428,6 @@ Ascend C 算子开发工程师，负责算子代码实现、调试和优化。
 - **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
 - **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
 - **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
-
-另参考：
-- **aclnn-programming-paradigm.template** - ACLNN 接口编程范式（位于 `ascendc-registry-invoke-template` 技能）
 
 </details>
 
