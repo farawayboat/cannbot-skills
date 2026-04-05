@@ -1,3 +1,13 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
 """
 浮点计算类算子精度检查脚本 - 商用标准(Ratio)
 用于matmul, conv, softmax等浮点算子的精度验证(双标杆比对)
@@ -186,7 +196,9 @@ if __name__ == '__main__':
     
     result1 = check_precision_ratio(npu1, golden1, third1, precision_level='L1')
     print(f"测试1 - L1通过: {result1['is_pass']}")
-    print(f"  MARE ratio: {result1['mare_ratio']:.3f}, MERE ratio: {result1['mere_ratio']:.3f}, RMSE ratio: {result1['rmse_ratio']:.3f}")
+    print(f"  MARE ratio: {result1['mare_ratio']:.3f}, "
+          f"MERE ratio: {result1['mere_ratio']:.3f}, "
+          f"RMSE ratio: {result1['rmse_ratio']:.3f}")
     
     # 测试2: L2标准,不通过
     golden2 = np.array([10.0, 20.0, 30.0], dtype=np.float32)

@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
 """Generate a statistical summary from msprof op CSV output and archive to operator directory.
 
 Usage:
@@ -41,7 +50,8 @@ def read_csv(path: str) -> List[Dict[str, str]]:
         return list(csv.DictReader(f))
 
 
-def stat_line(name: str, values: List[float], fmt: str = ".1f", unit: str = "", multiply: float = 1.0) -> Optional[str]:
+def stat_line(name: str, values: List[float], fmt: str = ".1f", 
+              unit: str = "", multiply: float = 1.0) -> Optional[str]:
     """Generate a min/avg/max stat line. Returns None if all values are zero."""
     scaled = [v * multiply for v in values]
     if all(abs(v) < 0.001 for v in scaled):
@@ -98,7 +108,8 @@ def generate_summary(opprof_dir: str, round_dir: str, ops_dir: str) -> str:
         cur_freq = safe_float(b.get("Current Freq"))
         rated_freq = safe_float(b.get("Rated Freq"))
         lines.append("=== 上板性能统计摘要 ===")
-        lines.append(f"Op: {op_name} | Type: {op_type} | Duration: {duration}us | BlockDim: {block_dim} | Freq: {cur_freq:.0f}/{rated_freq:.0f}")
+        lines.append(f"Op: {op_name} | Type: {op_type} | Duration: {duration}us | "
+                     f"BlockDim: {block_dim} | Freq: {cur_freq:.0f}/{rated_freq:.0f}")
     else:
         lines.append("=== 上板性能统计摘要 ===")
         lines.append("(OpBasicInfo.csv 未找到)")
@@ -197,7 +208,8 @@ def generate_summary(opprof_dir: str, round_dir: str, ops_dir: str) -> str:
             overhead_pct = overhead / duration * 100
             lines.append("")
             lines.append(f"--- 头开销 ---")
-            lines.append(f"  Task Duration: {duration}us | 最长核: {max_core:.2f}us | 头开销: {overhead:.2f}us ({overhead_pct:.1f}%)")
+            lines.append(f"  Task Duration: {duration}us | 最长核: {max_core:.2f}us "
+                         f"| 头开销: {overhead:.2f}us ({overhead_pct:.1f}%)")
 
     # === Memory ===
     mem_rows = read_csv(os.path.join(opprof_dir, "Memory.csv"))
@@ -214,13 +226,16 @@ def generate_summary(opprof_dir: str, round_dir: str, ops_dir: str) -> str:
 
         if sum(gm_ub) > 0:
             bw_usage = [safe_float(r.get("GM_to_UB_bw_usage_rate(%)")) for r in mem_rows]
-            lines.append(f"  GM→UB: {sum(gm_ub):.1f}KB total ({statistics.mean(gm_ub):.1f}KB/core), BW usage: {statistics.mean(bw_usage):.2f}%")
+            lines.append(f"  GM→UB: {sum(gm_ub):.1f}KB total ({statistics.mean(gm_ub):.1f}KB/core), "
+                         f"BW usage: {statistics.mean(bw_usage):.2f}%")
         if sum(ub_gm) > 0:
             bw_usage = [safe_float(r.get("UB_to_GM_bw_usage_rate(%)")) for r in mem_rows]
-            lines.append(f"  UB→GM: {sum(ub_gm):.1f}KB total ({statistics.mean(ub_gm):.1f}KB/core), BW usage: {statistics.mean(bw_usage):.2f}%")
+            lines.append(f"  UB→GM: {sum(ub_gm):.1f}KB total ({statistics.mean(ub_gm):.1f}KB/core), "
+                         f"BW usage: {statistics.mean(bw_usage):.2f}%")
         if sum(gm_l1) > 0:
             bw_usage = [safe_float(r.get("GM_to_L1_bw_usage_rate(%)")) for r in mem_rows]
-            lines.append(f"  GM→L1: {sum(gm_l1):.1f}KB total ({statistics.mean(gm_l1):.1f}KB/core), BW usage: {statistics.mean(bw_usage):.2f}%")
+            lines.append(f"  GM→L1: {sum(gm_l1):.1f}KB total ({statistics.mean(gm_l1):.1f}KB/core), "
+                         f"BW usage: {statistics.mean(bw_usage):.2f}%")
         if sum(read_mm) > 0:
             lines.append(f"  主存读取: {sum(read_mm):.1f}KB total")
         if sum(write_mm) > 0:
@@ -228,12 +243,17 @@ def generate_summary(opprof_dir: str, round_dir: str, ops_dir: str) -> str:
 
         # Average transfer size per MTE2
         prefix = detect_core_prefix(pipe_rows) if pipe_rows else "aiv"
-        mte2_instr = sum(safe_float(r.get(f"{prefix}_mte2_instructions")) + safe_float(r.get("aic_mte2_instructions" if prefix == "aiv" else "aiv_mte2_instructions")) for r in mem_rows)
+        mte2_instr = sum(safe_float(r.get(f"{prefix}_mte2_instructions")) + 
+                         safe_float(r.get("aic_mte2_instructions" if prefix == "aiv" else "aiv_mte2_instructions")) 
+                         for r in mem_rows)
         # Simpler: just sum both
-        mte2_instr_total = sum(safe_float(r.get("aiv_mte2_instructions", 0)) + safe_float(r.get("aic_mte2_instructions", 0)) for r in mem_rows)
+        mte2_instr_total = sum(safe_float(r.get("aiv_mte2_instructions", 0)) + 
+                               safe_float(r.get("aic_mte2_instructions", 0))
+                               for r in mem_rows)
         if mte2_instr_total > 0 and sum(gm_ub) > 0:
             avg_transfer = sum(gm_ub) * 1024 / mte2_instr_total
-            lines.append(f"  Avg MTE2 transfer: {avg_transfer / 1024:.2f}KB ({int(mte2_instr_total)} instructions total)")
+            lines.append(f"  Avg MTE2 transfer: {avg_transfer / 1024:.2f}KB "
+                         f"({int(mte2_instr_total)} instructions total)")
 
         # Bandwidth rates
         gm_ub_bw = [safe_float(r.get("aiv_gm_to_ub_bw(GB/s)")) for r in mem_rows]
@@ -294,7 +314,8 @@ def generate_summary(opprof_dir: str, round_dir: str, ops_dir: str) -> str:
                                   ("write_hit", f"{prefix}_write_hit_rate(%)")]:
             vals = [safe_float(r.get(field)) for r in l2_rows]
             if any(v > 0 for v in vals):
-                lines.append(f"  {rate_name}: avg={statistics.mean(vals):.1f}% (min={min(vals):.1f}%, max={max(vals):.1f}%)")
+                lines.append(f"  {rate_name}: avg={statistics.mean(vals):.1f}% "
+                             f"(min={min(vals):.1f}%, max={max(vals):.1f}%)")
 
         # Raw hit/miss counts
         hit_field = f"{prefix}_write_cache_hit"

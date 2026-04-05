@@ -1,3 +1,13 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
 """
 量化计算类算子精度检查脚本
 用于quantize/dequantize等量化算子的精度验证
@@ -31,7 +41,7 @@ def check_quantization(npu_output, golden_output, third_party_output=None,
     """
     # 推断输入输出类型
     is_int_input = input_dtype is not None and 'int' in str(input_dtype).lower()
-    is_float_input = input_dtype is not None and ('float' in str(input_dtype).lower() or 'float' in str(input_dtype).lower())
+    is_float_input = input_dtype is not None and 'float' in str(input_dtype).lower()
     is_int_output = np.issubdtype(npu_output.dtype, np.integer)
     is_float_output = np.issubdtype(npu_output.dtype, np.floating)
     
@@ -235,7 +245,10 @@ if __name__ == '__main__':
     golden_int = np.array([10, 20, 30, 40], dtype=np.int8)
     npu_int = np.array([10, 20, 31, 40], dtype=np.int8)  # 误差=1
     result1 = check_quantization(npu_int, golden_int, input_dtype='float16', output_dtype='int8')
-    print(f"测试1 - 浮点输入+整型输出(量化): pass={result1['is_pass']}, max_abs_error={result1['max_abs_error']}, scenario={result1['scenario']}")
+    print(f"测试1 - 浮点输入+整型输出(量化): "
+          f"pass={result1['is_pass']}, "
+          f"max_abs_error={result1['max_abs_error']}, "
+          f"scenario={result1['scenario']}")
     
     # 测试2: 整型输入+浮点输出(反量化结果, 双标杆比对)
     golden_float = np.array([1.5, 2.5, 3.5, 4.5], dtype=np.float16)
@@ -249,7 +262,9 @@ if __name__ == '__main__':
         output_dtype='float16'
     )
     print(f"测试2 - 整型输入+浮点输出(反量化,L1): pass={result2['is_pass']}, "
-          f"mare_ratio={result2['mare_ratio']:.3f}, mere_ratio={result2['mere_ratio']:.3f}, scenario={result2['scenario']}")
+          f"mare_ratio={result2['mare_ratio']:.3f}, "
+          f"mere_ratio={result2['mere_ratio']:.3f}, "
+          f"scenario={result2['scenario']}")
     
     # 测试3: 浮点输出缺少三方标杆
     result3 = check_quantization(npu_float, golden_float)
@@ -259,7 +274,8 @@ if __name__ == '__main__':
     golden_int4 = np.array([10, 20, 30], dtype=np.int8)
     npu_int4 = np.array([10, 20, 30], dtype=np.int8)
     result4 = check_quantization(npu_int4, golden_int4, input_dtype='int8', output_dtype='int8')
-    print(f"测试4 - 整型输入+整型输出(N/A): pass={result4['is_pass']}, error={result4.get('error', 'None')}, scenario={result4.get('scenario', 'N/A')}")
+    print(f"测试4 - 整型输入+整型输出(N/A): pass={result4['is_pass']}, "
+          f"error={result4.get('error', 'None')}, scenario={result4.get('scenario', 'N/A')}")
     
     # 测试5: 浮点输入+浮点输出(双标杆比对)
     golden_float5 = np.array([1.0, 2.0, 3.0], dtype=np.float16)
