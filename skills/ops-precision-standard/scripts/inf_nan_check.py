@@ -1,3 +1,13 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
 """
 INF/NAN值通过标准检查脚本
 处理inf/-inf/nan等特殊值的精度验证
@@ -96,12 +106,14 @@ def check_inf_nan_consistency(npu_output, golden_output, benchmark_output=None, 
                 skipped_count += 1
             continue
 
-        benchmark_val = benchmark_output.flat[i] if benchmark_output is not None else None
-        is_benchmark_special = (np.isinf(benchmark_val) or np.isnan(benchmark_val)) if benchmark_val is not None else False
+        benchmark_val = benchmark_output.flat[i] if benchmark_output else None
+        is_benchmark_special = (np.isinf(benchmark_val) or np.isnan(benchmark_val)) if benchmark_val else False
 
         npu_matches_golden = (npu_val == golden_val) or (np.isnan(npu_val) and np.isnan(golden_val))
-        npu_matches_benchmark = (benchmark_val is not None) and ((npu_val == benchmark_val) or (np.isnan(npu_val) and np.isnan(benchmark_val)))
-        benchmark_matches_golden = (benchmark_val is not None) and ((benchmark_val == golden_val) or (np.isnan(benchmark_val) and np.isnan(golden_val)))
+        npu_matches_benchmark = (benchmark_val is not None) and (
+            (npu_val == benchmark_val) or (np.isnan(npu_val) and np.isnan(benchmark_val)))
+        benchmark_matches_golden = (benchmark_val is not None) and (
+            (benchmark_val == golden_val) or (np.isnan(benchmark_val) and np.isnan(golden_val)))
 
         if is_golden_special:
             if npu_matches_golden:

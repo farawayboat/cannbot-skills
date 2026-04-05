@@ -1,3 +1,13 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------
 """
 随机数生成算子分布检验脚本
 用于rand, randn, uniform等随机数生成算子的精度验证
@@ -69,19 +79,19 @@ def ks_test_distribution(npu_output, expected_distribution='uniform', params=Non
 
 
 def check_random_distribution_batch(outputs_list, expected_distribution='uniform', 
-                                     params=None, N=100, alpha=0.01):
+                                    params=None, n=100, alpha=0.01):
     """
     批量检查随机数生成算子的分布
     
     通过标准:
-    至少((1-α) + z×√(α(1-α)/N))×100%的测试用例满足p>α
+    至少((1-α) + z×√(α(1-α)/n))×100%的测试用例满足p>α
     z为正态分布99.9%截尾点=-3.0902
     
     Args:
         outputs_list: 多个随机数输出样本的列表
         expected_distribution: 期望分布
         params: 分布参数
-        N: 测试次数(默认100),与Golden标准中的N参数一致
+        n: 测试次数(默认100),与Golden标准中的n参数一致
         alpha: 显著性水平(默认0.01)
     
     Returns:
@@ -106,7 +116,7 @@ def check_random_distribution_batch(outputs_list, expected_distribution='uniform
     
     # 计算理论通过率阈值
     z = -3.0902  # 正态分布99.9%截尾点
-    theoretical_pass_rate = (1 - alpha) + z * np.sqrt(alpha * (1 - alpha) / N)
+    theoretical_pass_rate = (1 - alpha) + z * np.sqrt(alpha * (1 - alpha) / n)
     theoretical_pass_rate_percent = theoretical_pass_rate * 100
     
     # 实际通过率
@@ -127,7 +137,7 @@ def check_random_distribution_batch(outputs_list, expected_distribution='uniform
         'is_pass': is_pass,
         'expected_distribution': expected_distribution,
         'alpha': alpha,
-        'N': N,
+        'N': n,
         'p_value_mean': np.mean(p_values) if p_values else None,
         'p_value_std': np.std(p_values) if p_values else None,
         'detail_results': results
@@ -224,7 +234,7 @@ if __name__ == '__main__':
     
     # 测试4: 批量检查
     outputs_list = [np.random.uniform(0, 1, 100) for _ in range(100)]
-    summary4 = check_random_distribution_batch(outputs_list, 'uniform', {'low': 0, 'high': 1}, N=100)
+    summary4 = check_random_distribution_batch(outputs_list, 'uniform', {'low': 0, 'high': 1}, n=100)
     print(f"测试4 - 批量检查: pass={summary4['is_pass']}")
     print(f"  实际通过率: {summary4['actual_pass_rate_percent']:.2f}%")
     print(f"  理论阈值: {summary4['theoretical_pass_rate_percent']:.2f}%")
