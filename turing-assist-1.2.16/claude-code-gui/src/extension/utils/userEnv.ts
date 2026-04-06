@@ -88,14 +88,42 @@ export function getUserEnv(): Record<string, string> {
       if (fs.existsSync(userHome)) {
         env.HOME = userHome;
         env.USER = sudoUser;
-        // 更新 PATH 以包含用户的本地 bin 目录
-        const userPath = `${userHome}/.local/bin:${userHome}/bin`;
-        // 将用户路径放在 PATH 的前面
+        
+        // 构建用户路径，优先级从高到低
+        const userPaths = [
+          `${userHome}/.local/bin`,
+          `${userHome}/bin`,
+          `${userHome}/node_modules/.bin`,
+          `${userHome}/.npm-global/bin`,
+        ];
+        
+        // 将用户路径放在 PATH 的最前面
+        const userPath = userPaths.join(":");
         env.PATH = `${userPath}:${env.PATH}`;
+        
+        // 尝试读取用户的 Node.js 配置
+        const nvmDir = `${userHome}/.nvm`;
+        if (fs.existsSync(nvmDir)) {
+          // 如果用户使用 nvm，尝试获取当前使用的 Node.js 版本
+          try {
+            const defaultVersionFile = `${nvmDir}/alias/default`;
+            if (fs.existsSync(defaultVersionFile)) {
+              const defaultVersion = fs.readFileSync(defaultVersionFile, "utf-8").trim();
+              const nvmBin = `${nvmDir}/versions/node/${defaultVersion}/bin`;
+              if (fs.existsSync(nvmBin)) {
+                env.PATH = `${nvmBin}:${env.PATH}`;
+                console.log(`[getUserEnv] 添加 nvm Node.js 路径: ${nvmBin}`);
+              }
+            }
+          } catch (error) {
+            console.warn("[getUserEnv] 读取 nvm 配置失败:", error);
+          }
+        }
+        
         console.log("[getUserEnv] 已更新环境变量:", {
           HOME: env.HOME,
           USER: env.USER,
-          PATH: env.PATH?.split(":").slice(0, 3).join(":") + "..."
+          PATH: env.PATH?.split(":").slice(0, 4).join(":") + "..."
         });
       } else {
         console.warn(`[getUserEnv] 用户 HOME 目录不存在: ${userHome}`);
