@@ -6,9 +6,11 @@
 # Rules tested:
 # - A-CON-01: name matches directory name
 # - A-CON-02: description contains trigger keywords
-# - A-CON-03: naming follows prefix convention
 # - A-CON-04: has core responsibilities section
 # - A-CON-05: content length warning (recommended < 500 lines)
+# - A-CON-06: Has responsibility boundary (### 负责 / ### 不负责)
+# - A-CON-07: Agent belongs to defined category (architect/developer/tester/reviewer)
+# - A-CON-08: Declared skill dependencies are referenced in document (warning)
 # =============================================================================
 
 set -euo pipefail

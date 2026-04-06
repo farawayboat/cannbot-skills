@@ -6,9 +6,10 @@
 # Rules tested:
 # - S-CON-01: name matches directory name
 # - S-CON-02: description contains domain keywords or trigger context
-# - S-CON-03: naming follows prefix convention
-# - S-CON-04: has at least one H2 heading
+# - S-CON-04: has workflow section (## 工作流程 or ## Workflow)
 # - S-CON-05: content length >= 500 lines (warning)
+# - S-CON-06: Skill belongs to defined category (knowledge/template/debug/test/tool)
+# - S-CON-07: Has references section or references/ directory (warning)
 # =============================================================================
 
 set -euo pipefail

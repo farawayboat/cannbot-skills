@@ -11,8 +11,9 @@
 # - S-STR-05: All referenced files/links exist
 # - S-STR-06: name length 1-64 characters
 # - S-STR-07: name format ^[a-z0-9]+(-[a-z0-9]+)*$
-# - S-STR-08: description length 1-1024 characters
-# - S-STR-09: No Windows-style paths (warning)
+# - S-STR-08: Naming prefix convention (cann-/ascendc-/etc.)
+# - S-STR-09: Description length 1-1024 characters (warning)
+# - S-STR-10: No Windows-style paths (warning)
 # =============================================================================
 
 set -euo pipefail
