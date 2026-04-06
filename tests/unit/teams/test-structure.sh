@@ -22,31 +22,24 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
-echo "=== Test: Team Structure ==="
-echo ""
-echo "This test validates structure for all teams."
-echo "Run time: ~15 seconds (no CLI needed)"
-echo ""
+# Compact mode: suppress [PASS] lines, show only [WARN]/[FAIL]
+TEST_QUIET=1
 
 # Counters
-total_teams=0
 structure_pass=0
 structure_fail=0
 link_pass=0
 link_fail=0
+cycle_pass=0
+cycle_fail=0
 
 # Get all teams dynamically
 ALL_TEAMS=$(get_all_teams)
 total_teams=$(echo "$ALL_TEAMS" | wc -l)
 
-echo "Found $total_teams teams"
-echo ""
-
 # ============================================
 # Test 1: Team Structure Validation
 # ============================================
-print_section_header "Test: Team Structure (T-STR-01 to T-STR-11)"
-
 for team in $ALL_TEAMS; do
     team_file="$SKILLS_DIR/teams/$team/AGENTS.md"
 
@@ -62,13 +55,9 @@ for team in $ALL_TEAMS; do
     fi
 done
 
-echo ""
-
 # ============================================
 # Test 2: Link Validity
 # ============================================
-print_section_header "Test: Link Validity"
-
 for team_path in "$SKILLS_DIR/teams"/*/AGENTS.md; do
     if [ -f "$team_path" ]; then
         if check_file_links "$team_path" "team"; then
@@ -79,37 +68,24 @@ for team_path in "$SKILLS_DIR/teams"/*/AGENTS.md; do
     fi
 done
 
-echo ""
-
 # ============================================
 # Test 3: Circular Dependency Detection
 # ============================================
-print_section_header "Test: Circular Dependencies (T-STR-11)"
-
-cycle_fail=0
-if ! validate_all_dependency_cycles; then
+if validate_all_dependency_cycles; then
+    ((cycle_pass++)) || true
+else
     ((cycle_fail++)) || true
 fi
-
-echo ""
 
 # ============================================
 # Summary
 # ============================================
-echo "========================================"
-echo -e " ${BOLD}Team Structure Test Summary${NC}"
-echo "========================================"
-echo ""
-echo "  Total teams: $total_teams"
-echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
-echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
-echo -e "  Cycle tests:     ${GREEN}$((cycle_fail == 0 ? 1 : 0)) passed${NC}, ${RED}$cycle_fail failed${NC}"
-echo ""
+echo -e "  Structure: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
+echo -e "  Links:     ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+echo -e "  Cycles:    ${GREEN}$cycle_pass passed${NC}, ${RED}$cycle_fail failed${NC}"
 
 if [ $((structure_fail + link_fail + cycle_fail)) -gt 0 ]; then
     print_status_failed
-    echo ""
-    echo "Please fix the failed structure checks."
     exit 1
 else
     print_status_passed

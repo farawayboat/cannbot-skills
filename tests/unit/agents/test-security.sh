@@ -12,25 +12,16 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
-echo "=== Test: Agent Security ==="
-echo ""
-echo "This test validates security compliance for all agents."
-echo "Run time: ~10 seconds (no CLI needed)"
-echo ""
+# Compact mode: suppress [PASS] lines, show only [WARN]/[FAIL]
+TEST_QUIET=1
 
 # Counters
-total_agents=0
 error_count=0
 warning_count=0
 pass_count=0
 
 ALL_AGENTS=$(get_all_agents)
 total_agents=$(echo "$ALL_AGENTS" | wc -l)
-
-echo "Found $total_agents agents"
-echo ""
-
-print_section_header "Test: Agent Security (A-SEC-01 to A-SEC-11)"
 
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
@@ -40,10 +31,8 @@ for agent in $ALL_AGENTS; do
         continue
     fi
 
-    # 调用通用安全检查函数
     if validate_entity_security "$agent_file" "agent" "A-SEC" "$agent"; then
         ((pass_count++)) || true
-        # 读取 warning 计数（函数通过全局变量传递）
         ((warning_count += SECURITY_WARNING_COUNT)) || true
     else
         ((error_count++)) || true
@@ -51,21 +40,12 @@ for agent in $ALL_AGENTS; do
     fi
 done
 
-echo ""
-echo "========================================"
-echo -e " ${BOLD}Agent Security Test Summary${NC}"
-echo "========================================"
-echo ""
-echo "  Total agents: $total_agents"
-echo -e "  ${GREEN}Passed:${NC}       $pass_count"
-echo -e "  ${RED}Errors:${NC}       $error_count"
-echo -e "  ${YELLOW}Warnings:${NC}     $warning_count"
-echo ""
+echo -e "  Passed:   ${GREEN}$pass_count${NC}"
+echo -e "  Errors:   ${RED}$error_count${NC}"
+echo -e "  Warnings: ${YELLOW}$warning_count${NC} ($total_agents total)"
 
 if [ $error_count -gt 0 ]; then
     print_status_failed
-    echo ""
-    echo "Please fix the security issues before committing."
     exit 1
 else
     print_status_passed

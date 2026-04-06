@@ -16,14 +16,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
-echo "=== Test: Agent Content ==="
-echo ""
-echo "This test validates content quality for all agents."
-echo "Run time: ~10 seconds (no CLI needed)"
-echo ""
+# Compact mode: suppress [PASS] lines, show only [WARN]/[FAIL]
+TEST_QUIET=1
 
 # Counters
-total_agents=0
 pass_count=0
 fail_count=0
 
@@ -31,14 +27,9 @@ fail_count=0
 ALL_AGENTS=$(get_all_agents)
 total_agents=$(echo "$ALL_AGENTS" | wc -l)
 
-echo "Found $total_agents agents"
-echo ""
-
 # ============================================
 # Validate all agents content
 # ============================================
-print_section_header "Test: Agent Content (A-CON-01 to A-CON-05)"
-
 for agent in $ALL_AGENTS; do
     agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
 
@@ -54,24 +45,13 @@ for agent in $ALL_AGENTS; do
     fi
 done
 
-echo ""
-
 # ============================================
 # Summary
 # ============================================
-echo "========================================"
-echo -e " ${BOLD}Agent Content Test Summary${NC}"
-echo "========================================"
-echo ""
-echo "  Total agents: $total_agents"
-echo -e "  ${GREEN}Passed:${NC}       $pass_count"
-echo -e "  ${RED}Failed:${NC}       $fail_count"
-echo ""
+echo -e "  Passed: ${GREEN}$pass_count${NC}, Failed: ${RED}$fail_count${NC} ($total_agents total)"
 
 if [ $fail_count -gt 0 ]; then
     print_status_failed
-    echo ""
-    echo "Please fix the failed content checks."
     exit 1
 else
     print_status_passed

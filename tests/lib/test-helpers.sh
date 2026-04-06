@@ -64,6 +64,9 @@ disable_colors() {
 
 # Print colored status - these are the main functions to use
 print_pass() {
+    if [ "${TEST_QUIET:-0}" = "1" ]; then
+        return 0
+    fi
     echo -e "  ${GREEN}[PASS]${NC} $*"
 }
 
@@ -127,12 +130,6 @@ declare -g TEST_OUTPUT_DIR=""
 # =============================================================================
 
 # Detect available platforms
-detect_platforms() {
-    local platforms=""
-    command -v claude &> /dev/null && platforms="$platforms claude"
-    command -v opencode &> /dev/null && platforms="$platforms opencode"
-    echo "$platforms"
-}
 
 # Check if a specific platform is available
 # Usage: is_platform_available "claude"
@@ -207,43 +204,8 @@ run_claude() {
         return $exit_code
     fi
 }
-
-# Run OpenCode with a prompt and capture output
-# Usage: run_opencode "prompt text" [timeout_seconds]
-run_opencode() {
-    local prompt="$1"
-    local timeout="${2:-$DEFAULT_TIMEOUT}"
-    local output_file=$(mktemp)
-
-    # Run OpenCode in headless mode
-    if timeout "$timeout" opencode -p "$prompt" > "$output_file" 2>&1; then
-        cat "$output_file"
-        rm -f "$output_file"
-        return 0
-    else
-        local exit_code=$?
-        cat "$output_file" >&2
-        rm -f "$output_file"
-        return $exit_code
-    fi
-}
-
 # Universal runner - auto-detect platform
 # Usage: run_ai "prompt text" [timeout_seconds] [platform]
-run_ai() {
-    local prompt="$1"
-    local timeout="${2:-$DEFAULT_TIMEOUT}"
-    local platform="${3:-$DEFAULT_PLATFORM}"
-
-    case "$platform" in
-        claude)  run_claude "$prompt" "$timeout" ;;
-        opencode) run_opencode "$prompt" "$timeout" ;;
-        *)
-            echo "[ERROR] Unknown platform: $platform"
-            return 1
-            ;;
-    esac
-}
 
 # =============================================================================
 # Assertions
@@ -251,64 +213,12 @@ run_ai() {
 
 # Check if output contains a pattern (case-insensitive)
 # Usage: assert_contains "output" "pattern" "test name"
-assert_contains() {
-    local output="$1"
-    local pattern="$2"
-    local test_name="${3:-test}"
-
-    if echo "$output" | grep -qiE "$pattern"; then
-        print_pass "$test_name"
-        return 0
-    else
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Expected to find:${NC} $pattern"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    fi
-}
 
 # Check if output does NOT contain a pattern
 # Usage: assert_not_contains "output" "pattern" "test name"
-assert_not_contains() {
-    local output="$1"
-    local pattern="$2"
-    local test_name="${3:-test}"
-
-    if echo "$output" | grep -qiE "$pattern"; then
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Did not expect to find:${NC} $pattern"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    else
-        print_pass "$test_name"
-        return 0
-    fi
-}
 
 # Check if output matches a count
 # Usage: assert_count "output" "pattern" expected_count "test name"
-assert_count() {
-    local output="$1"
-    local pattern="$2"
-    local expected="$3"
-    local test_name="${4:-test}"
-
-    local actual=$(echo "$output" | grep -ciE "$pattern" || echo "0")
-
-    if [ "$actual" -eq "$expected" ]; then
-        print_pass "$test_name (found $actual instances)"
-        return 0
-    else
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Expected $expected instances of:${NC} $pattern"
-        echo "  Found $actual instances"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    fi
-}
 
 # Check if pattern A appears before pattern B
 # Usage: assert_order "output" "pattern_a" "pattern_b" "test name"
@@ -347,19 +257,6 @@ assert_order() {
 
 # Assert file exists
 # Usage: assert_file_exists "/path/to/file" "test name"
-assert_file_exists() {
-    local file="$1"
-    local test_name="${2:-file exists}"
-
-    if [ -f "$file" ]; then
-        print_pass "$test_name"
-        return 0
-    else
-        print_fail "$test_name"
-        echo "  File not found: $file"
-        return 1
-    fi
-}
 
 # =============================================================================
 # File Link Validation
@@ -618,245 +515,18 @@ AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
 # Validate skill STRUCTURE
 # Rules: S-STR-01 to S-STR-07
 # Returns: 0 if valid, 1 if errors found
-validate_skill_structure() {
-    local skill_file="$1"
-    local skill_name=$(basename $(dirname "$skill_file"))
-    local errors=()
-    
-    # S-STR-01: YAML format
-    if ! head -1 "$skill_file" | grep -q "^---$"; then
-        errors+=("S-STR-01: Missing opening ---")
-    fi
-    if ! head -20 "$skill_file" | grep -q "^---$"; then
-        errors+=("S-STR-01: Missing closing ---")
-    fi
-    
-    # S-STR-02: name field exists
-    if ! grep -q "^name:" "$skill_file"; then
-        errors+=("S-STR-02: Missing 'name' field")
-    fi
-    
-    # S-STR-03: description field exists
-    if ! grep -q "^description:" "$skill_file"; then
-        errors+=("S-STR-03: Missing 'description' field")
-    fi
-    
-    # S-STR-04: references directory not empty (if exists)
-    local ref_dir="$(dirname "$skill_file")/references"
-    if [ -d "$ref_dir" ]; then
-        local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
-        if [ "$ref_count" -eq 0 ]; then
-            errors+=("S-STR-04: Empty references directory")
-        fi
-    fi
-    
-    # S-STR-05: name length 1-64 characters
-    local yaml_name=$(grep "^name:" "$skill_file" | head -1 | sed 's/^name:[[:space:]]*//' | tr -d '[:space:]')
-    if [ -n "$yaml_name" ]; then
-        local name_len=${#yaml_name}
-        if [ "$name_len" -lt 1 ] || [ "$name_len" -gt 64 ]; then
-            errors+=("S-STR-05: name length must be 1-64 chars (got $name_len)")
-        fi
-    fi
-    
-    # S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
-    if [ -n "$yaml_name" ] && ! echo "$yaml_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
-        errors+=("S-STR-06: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name')")
-    fi
-    
-    # S-STR-07: description length 1-1024 characters
-    local description=$(grep "^description:" "$skill_file" | head -1 | sed 's/^description:[[:space:]]*//')
-    if [ -n "$description" ]; then
-        local desc_len=${#description}
-        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
-            errors+=("S-STR-07: description length must be 1-1024 chars (got $desc_len)")
-        fi
-    fi
-    
-    # Note: S-STR-08 (Link validity) is checked separately in test-structure.sh
-    
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$skill_name: ${#errors[@]} error(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        return 1
-    else
-        print_pass "$skill_name: Structure valid"
-        return 0
-    fi
-}
 
 # Validate skill CONTENT
 # Rules: S-CON-01 to S-CON-04
 # Returns: 0 if valid, 1 if errors found
-validate_skill_content() {
-    local skill_file="$1"
-    local skill_name=$(basename $(dirname "$skill_file"))
-    local errors=()
-    local warnings=()
-    
-    # S-CON-01: name matches directory name
-    local yaml_name=$(grep "^name:" "$skill_file" | head -1 | cut -d: -f2 | tr -d ' ')
-    if [ -n "$yaml_name" ] && [ "$yaml_name" != "$skill_name" ]; then
-        errors+=("S-CON-01: name '$yaml_name' != directory '$skill_name'")
-    fi
-    
-    # S-CON-02: description has trigger keywords
-    local description=$(grep "^description:" "$skill_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
-    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$SKILL_KEYWORDS"; then
-        errors+=("S-CON-02: Description lacks trigger keywords")
-    fi
-    
-    # S-CON-03: description has trigger conditions (recommended)
-    if [ -n "$description" ] && ! echo "$description" | grep -qiE "触发|Trigger|使用|场景|条件"; then
-        warnings+=("S-CON-03: Missing trigger conditions in description")
-    fi
-    
-    # S-CON-04: naming prefix convention
-    if ! echo "$skill_name" | grep -qE "^(cann-|ascendc-|[a-z]+-)"; then
-        errors+=("S-CON-04: Naming must have prefix (cann-, ascendc-, etc.)")
-    fi
-    
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$skill_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $skill_name: $warn"; done
-        return 1
-    elif [ ${#warnings[@]} -gt 0 ]; then
-        print_pass "$skill_name: Valid (${#warnings[@]} warning(s))"
-        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $skill_name: $warn"; done
-        return 0
-    else
-        print_pass "$skill_name: Content valid"
-        return 0
-    fi
-}
 
 # Validate agent STRUCTURE
 # Rules: A-STR-01 to A-STR-07
 # Returns: 0 if valid, 1 if errors found
-validate_agent_structure() {
-    local agent_file="$1"
-    local agent_name=$(basename $(dirname "$agent_file"))
-    local errors=()
-    
-    # A-STR-01: YAML format
-    if ! head -1 "$agent_file" | grep -q "^---$"; then
-        errors+=("A-STR-01: Missing opening ---")
-    fi
-    if ! head -20 "$agent_file" | grep -q "^---$"; then
-        errors+=("A-STR-01: Missing closing ---")
-    fi
-    
-    # A-STR-02: name/description/mode fields exist
-    for field in name description mode; do
-        if ! grep -q "^$field:" "$agent_file"; then
-            errors+=("A-STR-02: Missing '$field' field")
-        fi
-    done
-    
-    # A-STR-03: mode is primary or subagent
-    local mode=$(grep "^mode:" "$agent_file" | head -1 | cut -d: -f2 | tr -d ' ')
-    if [ -n "$mode" ] && [[ "$mode" != "primary" && "$mode" != "subagent" ]]; then
-        errors+=("A-STR-03: Invalid mode '$mode' (must be: primary or subagent)")
-    fi
-    
-    # A-STR-04: skills dependencies exist
-    local skills=$(extract_agent_skills "$agent_file")
-    for skill in $skills; do
-        local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
-        if [ ! -f "$skill_file" ]; then
-            errors+=("A-STR-04: Missing skill dependency: $skill")
-        fi
-    done
-    
-    # A-STR-05: name length 1-64 characters
-    local yaml_name=$(grep "^name:" "$agent_file" | head -1 | sed 's/^name:[[:space:]]*//' | tr -d '[:space:]')
-    if [ -n "$yaml_name" ]; then
-        local name_len=${#yaml_name}
-        if [ "$name_len" -lt 1 ] || [ "$name_len" -gt 64 ]; then
-            errors+=("A-STR-05: name length must be 1-64 chars (got $name_len)")
-        fi
-    fi
-    
-    # A-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
-    if [ -n "$yaml_name" ] && ! echo "$yaml_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
-        errors+=("A-STR-06: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name')")
-    fi
-    
-    # A-STR-07: description length 1-1024 characters
-    local description=$(grep "^description:" "$agent_file" | head -1 | sed 's/^description:[[:space:]]*//')
-    if [ -n "$description" ]; then
-        local desc_len=${#description}
-        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
-            errors+=("A-STR-07: description length must be 1-1024 chars (got $desc_len)")
-        fi
-    fi
-    
-    # Note: A-STR-08 (Link validity) is checked separately in test-structure.sh
-    
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$agent_name: ${#errors[@]} error(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        return 1
-    else
-        print_pass "$agent_name: Structure valid"
-        return 0
-    fi
-}
 
 # Validate agent CONTENT
 # Rules: A-CON-01 to A-CON-05
 # Returns: 0 if valid, 1 if errors found
-validate_agent_content() {
-    local agent_file="$1"
-    local agent_name=$(basename $(dirname "$agent_file"))
-    local errors=()
-    local warnings=()
-    
-    # A-CON-01: name matches directory name
-    local yaml_name=$(grep "^name:" "$agent_file" | head -1 | cut -d: -f2 | tr -d ' ')
-    if [ -n "$yaml_name" ] && [ "$yaml_name" != "$agent_name" ]; then
-        errors+=("A-CON-01: name '$yaml_name' != directory '$agent_name'")
-    fi
-    
-    # A-CON-02: description has trigger keywords
-    local description=$(grep "^description:" "$agent_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
-    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$SKILL_KEYWORDS"; then
-        errors+=("A-CON-02: Description lacks trigger keywords")
-    fi
-    
-    # A-CON-03: naming prefix convention
-    if ! echo "$agent_name" | grep -qE "^(cann-|ascendc-|[a-z]+-)"; then
-        errors+=("A-CON-03: Naming must have prefix (cann-, ascendc-, etc.)")
-    fi
-    
-    # A-CON-04: core responsibilities section (required)
-    if ! grep -qE "^#+ *($AGENT_REQUIRED_SECTIONS)" "$agent_file"; then
-        errors+=("A-CON-04: Missing core responsibilities section")
-    fi
-    
-    # A-CON-05: removed per user request (was: responsibility boundary)
-    
-    # A-CON-07: workflow section (recommended, removed per user request)
-    
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$agent_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $agent_name: $warn"; done
-        return 1
-    elif [ ${#warnings[@]} -gt 0 ]; then
-        print_pass "$agent_name: Valid (${#warnings[@]} warning(s))"
-        for warn in "${warnings[@]}"; do echo -e "    ${YELLOW}[WARN]${NC} $agent_name: $warn"; done
-        return 0
-    else
-        print_pass "$agent_name: Content valid"
-        return 0
-    fi
-}
 
 # =============================================================================
 # Team Structure & Content Validation Functions
@@ -894,133 +564,10 @@ extract_team_skills() {
 # Validate team STRUCTURE
 # Rules: T-STR-01 to T-STR-07
 # Returns: 0 if valid, 1 if errors found
-validate_team_structure() {
-    local team_file="$1"
-    local team_name=$(basename $(dirname "$team_file"))
-    local errors=()
-
-    # T-STR-01: YAML format
-    if ! head -1 "$team_file" | grep -q "^---$"; then
-        errors+=("T-STR-01: Missing opening ---")
-    fi
-    if ! head -20 "$team_file" | grep -q "^---$"; then
-        errors+=("T-STR-01: Missing closing ---")
-    fi
-
-    # T-STR-02: description field exists
-    if ! grep -q "^description:" "$team_file"; then
-        errors+=("T-STR-02: Missing 'description' field")
-    fi
-
-    # T-STR-03: mode field exists and is "primary"
-    local mode=$(grep "^mode:" "$team_file" | head -1 | cut -d: -f2 | tr -d ' ')
-    if [ -z "$mode" ]; then
-        errors+=("T-STR-03: Missing 'mode' field")
-    elif [ "$mode" != "primary" ]; then
-        errors+=("T-STR-03: Invalid mode '$mode' (must be: primary)")
-    fi
-
-    # T-STR-04: skills field exists
-    if ! grep -q "^skills:" "$team_file"; then
-        errors+=("T-STR-04: Missing 'skills' field")
-    fi
-
-    # T-STR-05: skills dependencies exist
-    local skills=$(extract_team_skills "$team_file")
-    for skill in $skills; do
-        local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
-        if [ ! -f "$skill_file" ]; then
-            errors+=("T-STR-05: Missing skill dependency: $skill")
-        fi
-    done
-
-    # T-STR-06: description length 1-1024 characters
-    local description=$(grep "^description:" "$team_file" | head -1 | sed 's/^description:[[:space:]]*//')
-    if [ -n "$description" ]; then
-        local desc_len=${#description}
-        if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
-            errors+=("T-STR-06: description length must be 1-1024 chars (got $desc_len)")
-        fi
-    fi
-
-    # T-STR-07: references directory not empty (if exists)
-    local ref_dir="$(dirname "$team_file")/references"
-    if [ -d "$ref_dir" ]; then
-        local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
-        if [ "$ref_count" -eq 0 ]; then
-            errors+=("T-STR-07: Empty references directory")
-        fi
-    fi
-
-    # Note: T-STR-08 (Link validity) is checked separately in test-structure.sh
-
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$team_name: ${#errors[@]} error(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        return 1
-    else
-        print_pass "$team_name: Structure valid"
-        return 0
-    fi
-}
 
 # Validate team CONTENT
 # Rules: T-CON-01 to T-CON-05
 # Returns: 0 if valid, 1 if errors found
-validate_team_content() {
-    local team_file="$1"
-    local team_name=$(basename $(dirname "$team_file"))
-    local errors=()
-    local warnings=()
-    local infos=()
-
-    # T-CON-01: directory naming format
-    if ! echo "$team_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
-        errors+=("T-CON-01: Directory name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$team_name')")
-    fi
-
-    # T-CON-02: description has trigger keywords
-    local description=$(grep "^description:" "$team_file" | head -1 | cut -d: -f2- | sed 's/^[[:space:]]*//')
-    if [ -n "$description" ] && ! echo "$description" | grep -qiE "$TEAM_KEYWORDS"; then
-        errors+=("T-CON-02: Description lacks trigger keywords")
-    fi
-
-    # T-CON-03: core principles section (required)
-    if ! grep -qE "^#+ *(核心原则|Core Principles)" "$team_file"; then
-        errors+=("T-CON-03: Missing core principles section")
-    fi
-
-    # T-CON-04: init.sh exists (optional)
-    local init_script="$(dirname "$team_file")/init.sh"
-    if [ ! -f "$init_script" ]; then
-        infos+=("T-CON-04: No init.sh script found")
-    fi
-
-    # T-CON-05: quickstart.md exists (optional)
-    local quickstart="$(dirname "$team_file")/quickstart.md"
-    if [ ! -f "$quickstart" ]; then
-        infos+=("T-CON-05: No quickstart.md found")
-    fi
-
-    # Output
-    if [ ${#errors[@]} -gt 0 ]; then
-        print_fail "$team_name: ${#errors[@]} error(s), ${#warnings[@]} warning(s)"
-        for err in "${errors[@]}"; do print_error "$err"; done
-        for warn in "${warnings[@]}"; do print_warn "$warn"; done
-        for info in "${infos[@]}"; do print_info "$info"; done
-        return 1
-    elif [ ${#warnings[@]} -gt 0 ]; then
-        print_pass "$team_name: Valid (${#warnings[@]} warning(s))"
-        for warn in "${warnings[@]}"; do print_warn "$warn"; done
-        for info in "${infos[@]}"; do print_info "$info"; done
-        return 0
-    else
-        print_pass "$team_name: Content valid"
-        for info in "${infos[@]}"; do print_info "$info"; done
-        return 0
-    fi
-}
 
 # =============================================================================
 # Team Helper Functions
@@ -1348,10 +895,9 @@ validate_entity_structure() {
     fi
 
     # ========================================
-    # STR-04/05: Dependencies (agent/team only)
+    # STR-04: YAML dependencies (agent/team only)
     # ========================================
     if [ "$entity_type" = "agent" ]; then
-        # STR-04: skill dependencies
         local skills=$(extract_agent_skills "$file_path")
         for skill in $skills; do
             local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
@@ -1360,50 +906,121 @@ validate_entity_structure() {
             fi
         done
     elif [ "$entity_type" = "team" ]; then
-        # STR-04: skills field exists
         local skills_field_line=$(grep -n "^skills:" "$file_path" | head -1 | cut -d: -f1)
         if [ -z "$skills_field_line" ]; then
             errors+=("${rule_prefix}-04: Missing 'skills' field (file: $rel_path)")
         else
-            # STR-05: skill dependencies exist
             local skills=$(extract_team_skills "$file_path")
             for skill in $skills; do
                 local skill_file="$SKILLS_DIR/skills/$skill/SKILL.md"
                 if [ ! -f "$skill_file" ]; then
-                    errors+=("${rule_prefix}-05: Missing skill dependency: $skill (file: $rel_path)")
+                    errors+=("${rule_prefix}-04: Missing skill dependency: $skill (file: $rel_path)")
                 fi
             done
         fi
     fi
 
     # ========================================
-    # STR-06: Name format validation (skill/agent only)
+    # STR-05: Referenced files exist (all entity types)
+    # Check all relative links in the document point to existing files
+    # Skip: external URLs (https://), anchor-only links (#), skill:/agent:/team: protocols
+    # Report: custom protocol links (skill:/agent:/team:) as invalid references
+    # ========================================
+    local file_dir="$(dirname "$file_path")"
+    local broken_refs=()
+    local invalid_refs=()
+    while IFS= read -r link_line; do
+        # Extract all [text](path) links from the line
+        local remaining="$link_line"
+        while echo "$remaining" | grep -qoP '\]\([^)]+\)'; do
+            local raw_link=$(echo "$remaining" | grep -oP '\]\(\K[^)]+' | head -1)
+            # Remove this match from remaining to find next
+            remaining="${remaining#*"$raw_link)"}"
+
+            # Skip empty
+            [ -z "$raw_link" ] && continue
+
+            # Skip external URLs
+            if echo "$raw_link" | grep -qE '^https?://'; then
+                continue
+            fi
+
+            # Skip anchor-only links
+            if [[ "$raw_link" == \#* ]]; then
+                continue
+            fi
+
+            # Flag custom protocol links as invalid (skill:/agent:/team:)
+            if echo "$raw_link" | grep -qE '^(skill|agent|team):'; then
+                invalid_refs+=("$raw_link")
+                continue
+            fi
+
+            # For relative file links: strip fragment and check existence
+            local clean_link="${raw_link%%#*}"
+            local target_path="$file_dir/$clean_link"
+            if [ ! -e "$target_path" ]; then
+                broken_refs+=("$raw_link")
+            fi
+        done
+
+        # Match {file:./path} patterns
+        if echo "$link_line" | grep -qoP '\{file:[^}]+\}'; then
+            local raw_link=$(echo "$link_line" | grep -oP '\{file:\K[^}]+' | head -1)
+            raw_link="${raw_link#./}"
+            if [ -n "$raw_link" ]; then
+                local target_path="$file_dir/$raw_link"
+                if [ ! -e "$target_path" ]; then
+                    broken_refs+=("$raw_link")
+                fi
+            fi
+        fi
+    done < "$file_path"
+
+    if [ ${#broken_refs[@]} -gt 0 ]; then
+        errors+=("${rule_prefix}-05: Broken references: ${broken_refs[*]} (file: $rel_path)")
+    fi
+    if [ ${#invalid_refs[@]} -gt 0 ]; then
+        errors+=("${rule_prefix}-05: Invalid protocol links: ${invalid_refs[*]} (file: $rel_path)")
+    fi
+
+    # ========================================
+    # STR-06: Name length (1-64 chars, skill/agent only)
     # ========================================
     if [ "$entity_type" != "team" ] && [ -n "$yaml_name" ]; then
         local name_len=${#yaml_name}
         local name_line=$(grep -n "^name:" "$file_path" | head -1 | cut -d: -f1)
 
-        # STR-05: Name length (1-64 chars)
         if [ "$name_len" -lt 1 ] || [ "$name_len" -gt 64 ]; then
-            errors+=("${rule_prefix}-05: name length must be 1-64 chars (got $name_len) (file: $rel_path:${name_line:-?})")
+            errors+=("${rule_prefix}-06: name length must be 1-64 chars (got $name_len) (file: $rel_path:${name_line:-?})")
         fi
 
-        # STR-06: Name format (^[a-z0-9]+(-[a-z0-9]+)*$)
+        # ========================================
+        # STR-07: Name format (^[a-z0-9]+(-[a-z0-9]+)*$)
+        # ========================================
         if ! echo "$yaml_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
-            errors+=("${rule_prefix}-06: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name') (file: $rel_path:${name_line:-?})")
+            errors+=("${rule_prefix}-07: name must match ^[a-z0-9]+(-[a-z0-9]+)*\$ (got '$yaml_name') (file: $rel_path:${name_line:-?})")
         fi
     fi
 
     # ========================================
-    # STR-07: Description length (1-1024 chars)
+    # STR-08: Description length (1-1024 chars)
     # ========================================
     if [ -n "$yaml_description" ]; then
         local desc_len=${#yaml_description}
         local desc_line=$(grep -n "^description:" "$file_path" | head -1 | cut -d: -f1)
 
         if [ "$desc_len" -lt 1 ] || [ "$desc_len" -gt 1024 ]; then
-            errors+=("${rule_prefix}-07: description length must be 1-1024 chars (got $desc_len) (file: $rel_path:${desc_line:-?})")
+            errors+=("${rule_prefix}-08: description length must be 1-1024 chars (got $desc_len) (file: $rel_path:${desc_line:-?})")
         fi
+    fi
+
+    # ========================================
+    # STR-09: Windows paths (warning)
+    # ========================================
+    local win_lines=$(grep -nE '[A-Za-z]:\\|\\\\' "$file_path" 2>/dev/null | cut -d: -f1 | tr '\n' ',' | sed 's/,$//')
+    if [ -n "$win_lines" ]; then
+        warnings+=("${rule_prefix}-09: Windows-style paths detected at line(s): $win_lines (file: $rel_path)")
     fi
 
     # ========================================
@@ -1422,25 +1039,6 @@ validate_entity_structure() {
         fi
     fi
 
-    # ========================================
-    # STR-08: References quality (warning)
-    # ========================================
-    local ref_dir="$(dirname "$file_path")/references"
-    local rel_ref_dir="${ref_dir#$SKILLS_DIR/}"
-    if [ -d "$ref_dir" ]; then
-        local md_files=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null)
-        if [ -z "$md_files" ]; then
-            warnings+=("${rule_prefix}-08: Empty references directory (file: $rel_ref_dir)")
-        fi
-    fi
-
-    # ========================================
-    # STR-09: Windows paths (warning)
-    # ========================================
-    local win_lines=$(grep -nE '[A-Za-z]:\\|\\\\' "$file_path" 2>/dev/null | cut -d: -f1 | tr '\n' ',' | sed 's/,$//')
-    if [ -n "$win_lines" ]; then
-        warnings+=("${rule_prefix}-09: Windows-style paths detected at line(s): $win_lines (file: $rel_path)")
-    fi
 
     # ========================================
     # Output
@@ -1615,16 +1213,6 @@ validate_entity_content() {
 # Get allowed domains for external URL checks
 # Priority: Environment variable > Default (from security-rules.sh)
 # Usage: allowed=$(get_allowed_domains)
-get_allowed_domains() {
-    # Priority 1: Environment variable
-    if [ -n "${ALLOWED_DOMAINS:-}" ]; then
-        echo "$ALLOWED_DOMAINS"
-        return 0
-    fi
-
-    # Priority 2: Default from security-rules.sh
-    echo "$SEC_ALLOWED_DOMAINS"
-}
 
 # Check for second-order injection patterns (improved SEC-10)
 # Only detects template syntax in dangerous execution contexts
@@ -1640,6 +1228,7 @@ check_second_order_injection() {
     local LEGIT_ENV_VARS="ASCEND_HOME_PATH,ASCEND_TOOLKIT_PATH,ASCEND_HOME,ASCEND_INSTALL_PATH,ASCEND_OPP_PATH,ASCEND_OPP_BUILT_IN,PYTHONPATH,PATH,HOME,PWD,LD_LIBRARY_PATH,LIBRARY_PATH,CPATH,THIRDPARTY_PATH,TUTORIALS_PATH,SAMPLES_PATH"
 
     # Use awk to skip code blocks and detect dangerous contexts
+    # Check ALL ${...} variables on each line, not just the first one
     local dangerous_lines=$(awk -v legit="$LEGIT_ENV_VARS" '
         BEGIN { n = split(legit, legit_arr, ",") }
         /^```/{in_code=!in_code; next}
@@ -1653,8 +1242,11 @@ check_second_order_injection() {
                 /\$\{[^}]+\}[[:space:]]*\|[[:space:]]*(bash|sh|python|perl|ruby)/ ||
                 /\{\{[^}]+\}\}[[:space:]]*\|/ ||
                 /\{\{[^}]+\}\}[[:space:]]*&[[:space:]]*/) {
-                if (match($0, /\$\{([^}]+)\}/)) {
-                    var_name = substr($0, RSTART+2, RLENGTH-3)
+                # Check ALL ${...} variables on this line
+                line = $0
+                has_unsafe = 0
+                while (match(line, /\$\{([^}]+)\}/)) {
+                    var_name = substr(line, RSTART+2, RLENGTH-3)
                     is_legit = 0
                     for (i = 1; i <= n; i++) {
                         if (var_name == legit_arr[i]) {
@@ -1663,8 +1255,13 @@ check_second_order_injection() {
                         }
                     }
                     if (!is_legit) {
-                        print NR
+                        has_unsafe = 1
+                        break
                     }
+                    line = substr(line, RSTART + RLENGTH)
+                }
+                if (has_unsafe) {
+                    print NR
                 } else if (/\{\{[^}]+\}\}/) {
                     print NR
                 }
@@ -1798,12 +1395,40 @@ validate_entity_security() {
     fi
 
     # SEC-07: 无外部恶意调用
+    # Extract each URL, parse its domain, and check against allowed list.
+    # A domain is allowed if it exactly equals an allowed domain or is a
+    # subdomain of one (ends with "." + allowed). This prevents bypasses
+    # like "fake-huawei.com" or "huawei.com.evil.org".
     local allowed_domains=$(get_sec_allowed_domains)
     local external_url_lines=$(awk '
         /^```/{skip=!skip; next}
-        !skip && /https?:\/\/[^[:space:]"'\''\)]+/ {
-            if (tolower($0) !~ "'"$allowed_domains"'") {
-                print NR
+        !skip {
+            tmp = $0
+            while (match(tmp, /https?:\/\/[^[:space:]"'"'"'\)]+/)) {
+                url = substr(tmp, RSTART, RLENGTH)
+                tmp = substr(tmp, RSTART + RLENGTH)
+                sub(/https?:\/\//, "", url)
+                domain = url
+                sub(/\/.*/, "", domain)
+                sub(/:.*/, "", domain)
+                domain = tolower(domain)
+                allowed = "'"$allowed_domains"'"
+                n = split(allowed, domains, "|")
+                found = 0
+                for (i = 1; i <= n; i++) {
+                    # Strip backslash escapes from the domain pattern
+                    pat = domains[i]
+                    gsub(/\\/, "", pat)
+                    # Exact match or subdomain (domain ends with "." + allowed)
+                    if (domain == pat || domain ~ ("\\." pat "$")) {
+                        found = 1
+                        break
+                    }
+                }
+                if (!found) {
+                    print NR
+                    break
+                }
             }
         }
     ' "$file_path" 2>/dev/null | tr '\n' ',' | sed 's/,$//') || true
@@ -1878,52 +1503,6 @@ find_recent_session() {
     # Find the most recent session file
     find "$session_dir" -name "*.jsonl" -type f -mmin -"$minutes_old" 2>/dev/null | sort -r | head -1
 }
-
-# Check if a skill was invoked in a session
-# Usage: verify_skill_invoked "$session_file" "skill-name"
-verify_skill_invoked() {
-    local session_file="$1"
-    local skill_name="$2"
-
-    if [ ! -f "$session_file" ]; then
-        print_fail "Session file not found: $session_file"
-        return 1
-    fi
-
-    # Look for Skill tool invocation with the skill name
-    # Match both "skill":"skillname" and "skill":"namespace:skillname"
-    local skill_pattern='"skill":"([^"]*:)?'"${skill_name}"'"'
-
-    if grep -q '"name":"Skill"' "$session_file" && grep -qE "$skill_pattern" "$session_file"; then
-        print_pass "Skill '$skill_name' was invoked"
-        return 0
-    else
-        print_fail "Skill '$skill_name' was NOT invoked"
-        return 1
-    fi
-}
-
-# Check if an agent was dispatched in a session
-# Usage: verify_agent_dispatched "$session_file" "agent-name"
-verify_agent_dispatched() {
-    local session_file="$1"
-    local agent_name="$2"
-
-    if [ ! -f "$session_file" ]; then
-        print_fail "Session file not found: $session_file"
-        return 1
-    fi
-
-    # Look for Agent tool invocation or Task with agent subagent_type
-    if grep -qE '"subagent_type":"'"$agent_name"'"|"name":"'"$agent_name"'"' "$session_file"; then
-        print_pass "Agent '$agent_name' was dispatched"
-        return 0
-    else
-        print_fail "Agent '$agent_name' was NOT dispatched"
-        return 1
-    fi
-}
-
 # Count tool invocations in a session
 # Usage: count=$(count_tool_invocations "$session_file" "ToolName")
 count_tool_invocations() {
@@ -1984,38 +1563,6 @@ get_triggered_skills() {
     fi
     grep -o '"skill":"[^"]*"' "$session_file" 2>/dev/null | sort -u | sed 's/"skill":"//;s/"$//' || true
 }
-
-# =============================================================================
-# Advanced Session Analysis
-# =============================================================================
-
-# Analyze workflow sequence in session
-# Usage: analyze_workflow_sequence "$session_file"
-# Returns: ordered list of tool invocations
-analyze_workflow_sequence() {
-    local session_file="$1"
-    
-    if [ ! -f "$session_file" ]; then
-        echo "[]"
-        return 1
-    fi
-    
-    # Extract tool invocations in order
-    local sequence=""
-    if command -v jq &> /dev/null; then
-        sequence=$(jq -s '[.[] | select(.message.content != null) | .message.content[]? | select(.type == "tool_use") | {tool: .name, input: .input}]' "$session_file" 2>/dev/null || echo "[]")
-    else
-        # Fallback: grep for tool names
-        sequence=$(grep -o '"name":"[^"]*"' "$session_file" 2>/dev/null | \
-            grep -v '"name":"user"' | \
-            grep -v '"name":"assistant"' | \
-            sed 's/"name":"//;s/"$//' | \
-            awk '{tools = tools "\"" $0 "\","} END {print "[" substr(tools, 1, length(tools)-1) "]"}' || echo "[]")
-    fi
-    
-    echo "$sequence"
-}
-
 # Analyze tool call chain in session
 # Usage: analyze_tool_chain "$session_file"
 # Returns: tool call sequence with timestamps
@@ -2050,11 +1597,7 @@ analyze_tool_chain() {
         if echo "$line" | grep -q '"type":"tool_use"'; then
             local tool_name=$(echo "$line" | grep -o '"name":"[^"]*"' | head -1 | sed 's/"name":"//;s/"$//')
             if [ -n "$tool_name" ] && [ "$tool_name" != "Skill" ]; then
-                local marker="TOOL"
-                if $skill_invoked && [ $line_num -lt $skill_line ]; then
-                    marker="PREMATURE"
-                fi
-                echo "  [$marker] Line $line_num: $tool_name"
+                echo "  [TOOL] Line $line_num: $tool_name"
                 ((tool_count++)) || true
             fi
         fi
@@ -2245,19 +1788,11 @@ print_test_banner() {
 # Export Functions
 # =============================================================================
 
-export -f detect_platforms
-export -f is_platform_available
 export -f get_platform_version
 export -f create_test_project
 export -f cleanup_test_project
 export -f run_claude
-export -f run_opencode
-export -f run_ai
-export -f assert_contains
-export -f assert_not_contains
-export -f assert_count
 export -f assert_order
-export -f assert_file_exists
 export -f check_file_links
 export -f extract_agent_skills
 export -f run_behavior_test
@@ -2265,30 +1800,20 @@ export -f analyze_premature_actions
 export -f get_all_skills
 export -f get_all_agents
 export -f get_all_teams
-export -f validate_skill_structure
-export -f validate_skill_content
-export -f validate_agent_structure
-export -f validate_agent_content
 export -f extract_team_skills
-export -f validate_team_structure
-export -f validate_team_content
 export -f extract_team_agents
 export -f check_dependency_cycle
 export -f validate_all_dependency_cycles
 export -f extract_yaml_fields
 export -f validate_entity_structure
 export -f validate_entity_content
-export -f get_allowed_domains
 export -f check_second_order_injection
 export -f check_clickfix_attack
 export -f validate_entity_security
 export -f find_recent_session
-export -f verify_skill_invoked
-export -f verify_agent_dispatched
 export -f count_tool_invocations
 export -f check_premature_action
 export -f get_triggered_skills
-export -f analyze_workflow_sequence
 export -f analyze_tool_chain
 export -f analyze_cost_breakdown
 export -f extract_token_usage

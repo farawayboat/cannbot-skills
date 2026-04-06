@@ -148,7 +148,7 @@ ACLNN_ERR_INNER_FIND_KERNEL_ERROR
 
 ##### 561107 - 环境变量缺失
 
-详细配置步骤及常见错误见 [ascendc-env-check skill](skill:ascendc-env-check)
+详细配置步骤及常见错误见 [ascendc-env-check skill](../ascendc-env-check/SKILL.md)
 
 ##### 561112 - 算子二进制包未加载
 
@@ -253,7 +253,7 @@ gdb <executable> <core_file>
 
 ### 流程4：环境检查
 
-使用 [ascendc-env-check skill](skill:ascendc-env-check) 进行环境检查
+使用 [ascendc-env-check skill](../ascendc-env-check/SKILL.md) 进行环境检查
 
 ## 调试工具速查
 
