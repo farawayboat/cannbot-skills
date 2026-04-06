@@ -1,9 +1,73 @@
 import * as fs from "fs";
+import * as path from "path";
+
+/**
+ * 从 shell 配置文件中解析环境变量
+ * 支持解析 export VAR=value 格式的环境变量定义
+ * 
+ * @param configPath 配置文件路径
+ * @returns 解析出的环境变量对象
+ */
+function parseEnvFromFile(configPath: string): Record<string, string> {
+  const envVars: Record<string, string> = {};
+  
+  try {
+    if (!fs.existsSync(configPath)) {
+      return envVars;
+    }
+
+    const content = fs.readFileSync(configPath, "utf-8");
+    const lines = content.split("\n");
+
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+      
+      // 跳过注释和空行
+      if (!trimmedLine || trimmedLine.startsWith("#")) {
+        continue;
+      }
+
+      // 匹配 export VAR=value 或 export VAR="value" 或 export VAR='value'
+      const exportMatch = trimmedLine.match(/^export\s+([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/);
+      if (exportMatch) {
+        const varName = exportMatch[1];
+        let varValue = exportMatch[2].trim();
+
+        // 处理引号
+        if ((varValue.startsWith('"') && varValue.endsWith('"')) || 
+            (varValue.startsWith("'") && varValue.endsWith("'"))) {
+          varValue = varValue.slice(1, -1);
+        }
+
+        // 处理变量替换 ${VAR} 和 $VAR
+        varValue = varValue.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, match) => {
+          return process.env[match] || envVars[match] || "";
+        });
+        varValue = varValue.replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, match) => {
+          return process.env[match] || envVars[match] || "";
+        });
+
+        envVars[varName] = varValue;
+        console.log(`[getUserEnv] 从配置文件读取环境变量: ${varName}=${varValue}`);
+      }
+    }
+  } catch (error) {
+    console.warn(`[getUserEnv] 解析配置文件失败 ${configPath}:`, error);
+  }
+
+  return envVars;
+}
 
 /**
  * 获取实际用户的环境变量
  * 在 sudo 环境中，进程以 root 运行，
  * 但实际用户是普通用户（如 developer），需要使用实际用户的环境变量
+ * 
+ * 该函数会：
+ * 1. 检测 sudo 环境，如果存在则切换到实际用户的 HOME 目录
+ * 2. 读取用户的 shell 配置文件（.bashrc、.profile、.zshrc）
+ * 3. 解析配置文件中的环境变量定义
+ * 4. 将这些环境变量合并到返回的环境变量对象中
  * 
  * @returns 包含实际用户环境变量的对象
  */
@@ -14,11 +78,13 @@ export function getUserEnv(): Record<string, string> {
 
   // 检查是否在 sudo 环境中（SUDO_USER 存在）
   const sudoUser = process.env.SUDO_USER;
+  let userHome = env.HOME;
+  
   if (sudoUser) {
     try {
       console.log(`[getUserEnv] 检测到 sudo 环境，实际用户: ${sudoUser}`);
       // 获取实际用户的 HOME 目录
-      const userHome = `/home/${sudoUser}`;
+      userHome = `/home/${sudoUser}`;
       if (fs.existsSync(userHome)) {
         env.HOME = userHome;
         env.USER = sudoUser;
@@ -36,6 +102,23 @@ export function getUserEnv(): Record<string, string> {
       }
     } catch (error) {
       console.warn("[getUserEnv] 获取用户环境变量失败:", error);
+    }
+  }
+
+  // 读取用户的 shell 配置文件中的环境变量
+  if (userHome) {
+    const configFiles = [
+      path.join(userHome, ".bashrc"),
+      path.join(userHome, ".profile"),
+      path.join(userHome, ".zshrc"),
+      path.join(userHome, ".bash_profile"),
+      path.join(userHome, ".zprofile"),
+    ];
+
+    for (const configFile of configFiles) {
+      const envVars = parseEnvFromFile(configFile);
+      // 合并环境变量，配置文件中的变量优先级高于当前环境
+      Object.assign(env, envVars);
     }
   }
 

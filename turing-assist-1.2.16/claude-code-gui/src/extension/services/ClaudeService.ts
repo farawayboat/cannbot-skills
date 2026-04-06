@@ -13,6 +13,7 @@ import {
 } from "../../shared/constants";
 import { getSystemPrompt } from "../../shared/constants/system-prompt";
 import { convertToWSLPath } from "../utils";
+import { getUserEnv } from "../utils/userEnv";
 import { ClaudeProcessPool } from "./ClaudeProcessPool";
 import { ConversationMessage, ConversationService } from "./ConversationService";
 import type { MCPService } from "./MCPService";
@@ -868,6 +869,9 @@ export class ClaudeService implements vscode.Disposable {
 
         let claudeProcess: cp.ChildProcess;
 
+        // 获取实际用户的环境变量（如果在 sudo 环境中）
+        const userEnv = getUserEnv();
+
         if (wslEnabled) {
             console.log("Using WSL configuration:", {
                 wslDistro,
@@ -885,7 +889,7 @@ export class ClaudeService implements vscode.Disposable {
                 cwd: options.cwd,
                 stdio: ["pipe", "pipe", "pipe"],
                 env: {
-                    ...process.env,
+                    ...userEnv,
                     FORCE_COLOR: "0",
                     NO_COLOR: "1",
                 },
@@ -900,7 +904,7 @@ export class ClaudeService implements vscode.Disposable {
                 cwd: options.cwd,
                 stdio: ["pipe", "pipe", "pipe"],
                 env: {
-                    ...process.env,
+                    ...userEnv,
                     FORCE_COLOR: "0",
                     NO_COLOR: "1",
                 },
