@@ -276,8 +276,8 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-main主线代码开发) |
-| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-p穿刺任务迭代一专用强制并行) |
+| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#新算子开发) |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#模板穿刺-迭代一) |
 | **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
@@ -315,7 +315,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#联调验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
@@ -353,8 +353,8 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#迭代二代码整合) |
-| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-p穿刺任务迭代二专用强制并行) |
+| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#算子迭代) |
+| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#模板穿刺-迭代二) |
 | **B** | 多shape用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
 **🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
@@ -391,7 +391,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#联调验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
@@ -427,7 +427,7 @@ graph TB
 
 | 代号 | 任务 | Subagent | 详细调用参数 |
 |------|------|----------|--------------|
-| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#a1-main主线代码开发) |
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](workflows/task-prompts.md#新算子开发) |
 | **A1-P** | - | - | - |
 | **B** | 全dtype + 边界 + 广播用例开发 | `ascendc-ops-tester` | [链接](workflows/task-prompts.md#b-st测试工程开发) |
 
@@ -461,7 +461,7 @@ graph TB
 
 **触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#汇合验证)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](workflows/task-prompts.md#联调验证)
 
 **⚠️ 汇合验证通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#汇合验证）。**失败处理**：如状态 = `❌失败`，**禁止进入测试工程师验收**，调用 developer 调试修复
 
