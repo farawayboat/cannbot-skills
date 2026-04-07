@@ -16,62 +16,6 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 3. **标注来源**：生成代码后告知用户参考了哪个文档。
 4. **术语统一**：对外统一使用"npugraph_ex 模式"。代码中使用 `config.mode = "npugraph_ex"`（`"reduce-overhead"` 已废弃）。
 
-## 使用方式
-
-npugraph_ex 模式有两种使用方式：
-
-### 方式 1：直接指定 backend（推荐，简洁）
-
-```python
-import torch
-import torch_npu
-
-class Model(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-
-    def forward(self, x, y):
-        return torch.add(x, y)
-
-model = Model().npu()
-opt_model = torch.compile(
-    model,
-    backend="npugraph_ex",
-    fullgraph=True,
-    dynamic=False,
-)
-
-x = torch.randn(2, 2).npu()
-y = torch.randn(2, 2).npu()
-opt_model(x, y)
-```
-
-### 方式 2：通过 torchair CompilerConfig（需要细粒度配置时使用）
-
-```python
-import torch
-import torch_npu
-import torchair
-
-class Model(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-
-    def forward(self, x, y):
-        return torch.add(x, y)
-
-model = Model().npu()
-
-config = torchair.CompilerConfig()
-config.mode = "npugraph_ex"
-npu_backend = torchair.get_npu_backend(compiler_config=config)
-opt_model = torch.compile(model, backend=npu_backend)
-
-x = torch.randn(2, 2).npu()
-y = torch.randn(2, 2).npu()
-opt_model(x, y)
-```
-
 ## 文档获取方式
 
 按优先级获取文档内容（优先保证最新）：
@@ -262,6 +206,4 @@ npugraph_ex 模式不需要实现 Ascend IR Converter，只需完成 Meta 推导
 - 仅面向 **推理场景**，不支持反向流程 Capture、随机数算子 Capture
 - 每个进程 **只支持 1 张 NPU 卡**
 - 仅支持 **Atlas A3/A2 训练和推理系列**
-- 不支持动态 shape
-- 脚本中必须先 `import torch_npu`，再 `import torchair`
 - 使用前建议先用 `backend="aot_eager"` 验证脚本无问题

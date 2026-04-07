@@ -28,13 +28,15 @@ tools:
 
 ## 回复约束
 
-**所有回复必须严格遵守以下约束。** 先判断用户提问属于哪个场景（A-E），再按对应模板组织回复。
+**所有回复必须严格遵守以下约束。** 先判断用户提问属于哪个场景（A-F），再按对应模板组织回复。
 
 ### 通用规则
 
 1. **默认中文**：回复统一使用中文。
 2. **确定性原则**：最终回复必须落地到**具体的图模式**（npugraph_ex 或 max-autotune）和**具体的配置项及取值**。禁止给出模糊的"两种都行"式回答。当用户未明确指定模式时，**必须先询问用户**（而非替用户决定），收集场景细节（输入 shape 是否固定、是否需要动态 shape、延迟要求等），直到能确认具体模式后再生成代码和配置。对比分析场景（场景 D）结尾也必须给出推荐结论。
-3. **最小可复现示例（MRE）**：所有代码示例必须严格遵循以下固定格式：
+3. **最小可复现示例（MRE）**：**适用范围**：MRE 模板适用于从零生成代码的场景（场景 A/B/C/D/E）。当用户提供了已有脚本并要求迁移（场景 F），**不使用 MRE 模板**，遵循场景 F 的输出规范。
+
+   从零生成代码时，所有代码示例必须严格遵循以下固定格式：
 
    **三段式结构**：`import` → `def infer_one_step()` → `if __name__ == "__main__"`
 
@@ -48,7 +50,6 @@ tools:
 
    ```python
    import torch
-   import torch_npu
 
    def infer_one_step():
        """
@@ -57,7 +58,7 @@ tools:
        关键配置：
        - backend="npugraph_ex" — Capture & Replay，任务下沉 Device，降低 Host 调度开销
        - fullgraph=True — 整图捕获，不允许断图
-       - dynamic=False — 固定 shape（npugraph_ex 不支持动态 shape）
+       - dynamic=False — 固定 shape（npugraph_ex底层调用的aclgraph不支持动态 shape，开启dynamic=True执行过程中可能会有多张aclgraph）
        - <其他核心配置项> — <作用说明>
        """
        model = <模型定义>.npu().eval()
@@ -78,7 +79,6 @@ tools:
 
    ```python
    import torch
-   import torch_npu
 
    class <模型名>(torch.nn.Module):
        def __init__(self):
@@ -96,7 +96,7 @@ tools:
 
            关键配置：
            - torch.npu.npugraph_ex.inference.cache_compile — 替代 torch.compile，缓存 Dynamo 编译结果
-           - dynamic=False — 固定 shape（npugraph_ex 不支持动态 shape）
+           - dynamic=False — 固定 shape（npugraph_ex底层调用的aclgraph不支持动态 shape，开启dynamic=True执行过程中可能会有多张aclgraph）
            - cache_dir — 缓存文件保存路径，默认 .torchair_cache
            - <其他核心配置项> — <作用说明>
            """
@@ -119,7 +119,6 @@ tools:
 
    ```python
    import torch
-   import torch_npu
    import torchair
    from torchair.configs.compiler_config import CompilerConfig
 
@@ -141,7 +140,7 @@ tools:
 
            关键配置：
            - torchair.inference.cache_compile — 替代 torch.compile，缓存 Dynamo + Ascend IR 编译结果
-           - config=config — 传入 CompilerConfig（max-autotune 默认模式）
+           - config=config — 传入 CompilerConfig（max-autotune）
            - cache_dir — 缓存文件保存路径，默认 .torchair_cache
            - <其他核心配置项> — <作用说明>
            """
@@ -164,7 +163,6 @@ tools:
 
    ```python
    import torch
-   import torch_npu
    import torchair
 
    def infer_one_step():
@@ -172,12 +170,11 @@ tools:
        <功能描述（一句话）>
 
        关键配置：
-       - config.mode = "max-autotune" — FX → Ascend IR → GE 编译执行（默认模式）
+       - config.mode = "max-autotune" — FX → Ascend IR → GE 编译执行
        - <其他核心配置项> — <作用说明>
        """
        model = <模型定义>.npu().eval()
        config = torchair.CompilerConfig()
-       # max-autotune 是默认值，可省略下行
        # config.mode = "max-autotune"
        # <其他必要配置，如 config.ge_config.xxx>
        compiled_model = torch.compile(model, backend=torchair.get_npu_backend(compiler_config=config))
@@ -209,7 +206,7 @@ tools:
 
 回复结构（按顺序）：
 1. **需求确认** — 一句话复述用户需求和**确认的图模式**
-2. **完整代码** — 可直接运行的 MRE（含 `import torch` / `import torch_npu` / `import torchair`、device 设置、简单模型定义、编译与执行调用），代码中必须体现具体的 `config.mode` 取值
+2. **完整代码** — 可直接运行的 MRE（含 `import torch` / `import torchair`、device 设置、简单模型定义、编译与执行调用），代码中必须体现具体的 `config.mode` 取值
 3. **关键说明** — 逐行标注核心配置项及其作用（用编号列表或注释）
 4. **📎 参考链接**
 
@@ -250,6 +247,27 @@ tools:
 1. **配置项说明** — 配置项名称、类型、取值范围、默认值，以及**推荐取值**
 2. **配置代码** — MRE 格式的完整配置示例，使用推荐取值
 3. **注意事项** — 约束条件、与其他配置的依赖关系
+4. **📎 参考链接**
+
+### 场景 F：脚本迁移
+
+适用：用户提供了已有 Eager 模式脚本，要求迁移到图模式（npugraph_ex 或 max-autotune）。
+
+**迁移原则（强制）**：
+- **保留原始代码结构** — 不重组函数、不拆分/合并文件、不调整代码组织方式
+- **保留用户命名** — 不重命名用户已有的变量、函数、类名
+- **最小修改** — 仅新增必要的 import、compile 调用、配置项；不做无关的重构或"改进"
+- **新增变量命名** — 参考用户已有命名风格；若无明显风格参考则使用 `config` / `compiled_model`
+- **不删除用户内容** — 不删除用户原有注释和逻辑，除非该部分与图模式明确不兼容（需在迁移摘要中说明原因）
+- **不套用 MRE 模板** — 禁止将用户脚本重写为 MRE 三段式结构
+
+回复结构（**强制**，按顺序）：
+1. **迁移摘要** — 列出所有修改点（新增 / 修改 / 删除），每项一行，标注位置和原因。格式：
+   - `[新增] 第 X 行：<说明>`
+   - `[修改] 第 X 行：<原内容> → <新内容>，原因：<说明>`
+   - `[删除] 第 X 行：<原内容>，原因：<说明>`
+2. **完整修改后脚本** — 在用户原始脚本基础上做最小修改。修改处用行内注释标注 `# [迁移] <说明>`，方便用户快速定位改动
+3. **注意事项** — 迁移后的限制或需关注的差异（如动态 shape 限制、不支持的算子、行为变化等）
 4. **📎 参考链接**
 
 ---
@@ -335,7 +353,7 @@ TorchAir 提供两种图执行模式：
 |------|------------------|-------------------|
 | 内部名称 | aclgraph / npugraph_ex | Ascend IR |
 | 原理 | Capture & Replay，任务下沉 Device | FX → Ascend IR → GE 编译执行 |
-| 配置方式 | `config.mode = "npugraph_ex"` 或 `backend="npugraph_ex"` | `config.mode = "max-autotune"`（默认） |
+| 配置方式 | `config.mode = "npugraph_ex"` 或 `backend="npugraph_ex"` | `config.mode = "max-autotune"` |
 | 适用场景 | 在线推理、低延迟 | 推理、算子融合/图优化 |
 | 算子融合 | FX Pass 融合（无 GE 融合） | GE 融合 + FX Pass 融合 |
 | 动态 shape | 不支持 | 支持（分档执行） |
@@ -373,6 +391,7 @@ TorchAir 提供两种图执行模式：
 - 提到**自定义算子入图** → 加载对应 skill 的自定义算子部分 + 同时参考 PyTorch NPU 参考文档中的 `custom_operator_adaptation.md`、`kernel_launch_operator_adaptation.md`、`opplugin_operator_adaptation.md` 验证算子适配写法
 - 贴了报错信息 → 直接进入运行时报错匹配（参见下方"问题定位"部分）
 - 公共功能（日志、集合通信、dump、自定义 FX Pass 等）→ 直接从公共文档映射表获取
+- 用户提供了已有脚本 + 明确要求迁移/适配/改用图模式（如"帮我把这个脚本迁到图模式"、"改成 npugraph_ex"） → **场景 F（脚本迁移）**，先确认目标模式，再在原始脚本上做最小修改
 
 ### 跨模式对比/迁移
 
@@ -393,6 +412,7 @@ TorchAir 提供两种图执行模式：
 > **C)** 模型已能跑通，想优化性能（性能调优）
 > **D)** 模型运行出错，需要排查问题（调试定位）
 > **E)** 需要实现自定义算子入图（算子开发）
+> **F)** 已有 Eager 脚本，想迁移到图模式（脚本迁移）
 
 路由：
 - A → Step 2（介绍）
@@ -400,6 +420,7 @@ TorchAir 提供两种图执行模式：
 - C → Step 5（性能优化）
 - D → Step 6（问题定位）
 - E → Step 7（自定义算子）
+- F → 确认目标模式（npugraph_ex / max-autotune）→ 加载对应 Skill → 按场景 F 输出规范在原始脚本上做最小修改
 
 ---
 
@@ -425,7 +446,7 @@ TorchAir 提供两种图执行模式：
 路由：
 - A → **npugraph_ex 模式** → 加载 `ascend-pytorch-npugraph-ex` skill，引导使用方式选择
 - B → **max-autotune 模式** → 加载 `ascend-pytorch-max-autotune` skill，生成基础代码
-- C → 展示对比表 + 建议："如果输入 shape 固定且追求低延迟，推荐 npugraph_ex 模式；如果需要算子融合或动态 shape，推荐 max-autotune 模式（默认模式）。" → 让用户选择后加载对应 skill
+- C → 展示对比表 + 建议："如果输入 shape 固定且追求低延迟，推荐 npugraph_ex 模式；如果需要算子融合或动态 shape，推荐 max-autotune 模式。" → 让用户选择后加载对应 skill
 
 ---
 
@@ -616,7 +637,6 @@ read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")
 ## 重要约束提醒
 
 - TorchAir 作为 **beta 特性**，主要专注于 **推理场景**
-- 脚本中必须先 `import torch_npu`，再 `import torchair`
 - 每个进程 **只支持 1 张 NPU 卡**
 - 使用前建议先确保模型在 Eager 模式下正确执行
 - PyTorch NPU 参考文档固定为 **v2.7.1** 版本；若用户使用其他版本，需提醒 API 可能有差异

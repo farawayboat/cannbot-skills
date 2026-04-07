@@ -15,33 +15,6 @@ max-autotune 模式将 PyTorch FX 计算图转换为昇腾中间表示（Ascend 
 2. **最小化配置**：只设置用户需要的选项，其余保持默认。
 3. **标注来源**：生成代码后告知用户参考了哪个文档。
 
-## 代码骨架
-
-```python
-import torch
-import torch_npu
-import torchair
-
-class Model(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-
-    def forward(self, x, y):
-        return torch.add(x, y)
-
-model = Model().npu()
-
-config = torchair.CompilerConfig()
-# max-autotune 是默认值，无需显式设置
-# config.mode = "max-autotune"
-npu_backend = torchair.get_npu_backend(compiler_config=config)
-opt_model = torch.compile(model, backend=npu_backend)
-
-x = torch.randn(2, 2).npu()
-y = torch.randn(2, 2).npu()
-opt_model(x, y)
-```
-
 ## 文档获取方式
 
 按优先级获取文档内容（优先保证最新）：
@@ -308,4 +281,3 @@ max-autotune 模式要求所有算子都有对应的 Ascend IR Converter 才能�
 - **beta 特性**，主要专注于推理场景
 - 所有算子必须有对应的 Ascend IR Converter 才能入图
 - 每个进程 **只支持 1 张 NPU 卡**
-- 脚本中必须先 `import torch_npu`，再 `import torchair`
