@@ -40,6 +40,8 @@
 | `OpName` | 由 op_name 转换 | PascalCase 类名 |
 | `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
 | `PLATFORM_DIR` | 由 kernel_mode 决定 | regbase/dag → `docs/knowledge/950/`，membase → `docs/knowledge/910b/` |
+| `COMPILED_DIR` | 固定 | `docs/knowledge/compiled` |
+| `PLATFORM_SUFFIX` | 由 kernel_mode 决定 | regbase → `950_regbase`，dag → `950_regbase`，membase → `910b_membase` |
 | `invoke_mode` | 固定 | `"direct"` |
 | `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
 
@@ -115,12 +117,17 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ### D2 Step A：资料搜集
 
-**主 agent 直接 Read（卡片已是精炼摘要）：**
-- N 张算法卡片：`docs/knowledge/operator_cards/algorithms/{name}.md`（reference_algorithm_cards 有多少读多少）
-- 1 张模板卡片：`docs/knowledge/operator_cards/templates/{reference_template_card}.md`
+**MasterAgent 直接 Read（知识注入）：**
+- 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
+- 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
+- API 速查表: `{COMPILED_DIR}/api_index_{PLATFORM_SUFFIX}.md`
+- N 张算法卡片: `docs/knowledge/operator_cards/algorithms/{name}.md`（reference_algorithm_cards 有多少读多少）
+- 1 张模板卡片: `docs/knowledge/operator_cards/templates/{reference_template_card}.md`
 - 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
-**并行 dispatch M+5 个子 agent（一条消息全部 dispatch）：**
+> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 D1 确定的 kernel_mode 决定）
+
+**并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
 **子 agent 1..M — 参考算子源码阅读**（每个 reference_operators 一个）：
 **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
@@ -145,32 +152,6 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 只读代码，不做修改。
 ```
 
-**子 agent P1 — 平台硬件与 API 约束**：
-**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
-**传入**：
-- platform: {platform}
-- platform_dir: {PLATFORM_DIR}
-- op_name: {op_name}
-**Task prompt**：
-```
-阅读 {platform} 平台的硬件规格和 API 约束文档，提取与 {op_name} 算子设计相关的要点。
-文档路径: docs/knowledge/{PLATFORM_DIR}/hardware_spec.md, api_whitelist.md, api_reference_host.md, api_reference_sync.md
-要求返回: 硬件关键参数、可用 API 列表、API 限制
-```
-
-**子 agent P2 — Pitfalls 经验文档**：
-**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
-**传入**：
-- platform_dir: {PLATFORM_DIR}
-- op_name: {op_name}
-- op_description: {op_description}
-**Task prompt**：
-```
-阅读 Pitfalls 经验文档，筛选与 {op_name}（{op_description}）相关的条目。
-文档路径: docs/knowledge/{PLATFORM_DIR}/pitfalls_api.md, pitfalls_dtype.md, pitfalls_structure.md, pitfalls_tiling.md, pitfalls_runtime.md
-要求返回: 仅列出相关条目（编号+标题+要点），按相关度排序。
-```
-
 **子 agent P3 — 算子结构规范**：
 **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
 **传入**：
@@ -179,7 +160,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径: docs/knowledge/{PLATFORM_DIR}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+文档路径: docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
@@ -193,17 +174,9 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **Task prompt**：
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
-文档路径: docs/knowledge/{PLATFORM_DIR}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
-
-**子 agent K1 — 知识检索（设计前风险排查）**：
-**调度**：ascendc-fusion-ops-knowledge (`model = "sonnet"`)
-**传入**：
-- query: "根据以下 spec，查找相关的 pitfalls、tiling 约束、编程模式限制：{op_name}，{op_description}，dtype={dtypes}，kernel_mode={kernel_mode}"
-- platform_dir: {PLATFORM_DIR}
-- context: output/{op_name}/spec.json
-**完成判定**：检查返回 JSON 的 answers 和 not_found 列表，将 answers 摘要传入后续设计步骤
 
 ### D2 Step B：设计综合
 
@@ -213,7 +186,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 汇总卡片内容 + 全部子 agent 摘要 → 写 design.md 草稿（计算流程确定，API 待确认）
 
 **Step B：并行执行**
-- **API 查询 agent**（后台 dispatch）：
+- **API 查询 agent**（后台 dispatch）：根据 design 草稿的计算流程，从 API 白名单中查找确认可用的硬件指令
   **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
   **Task prompt**：
   ```
@@ -222,10 +195,10 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   计算需求（从 design 草稿提取）：
   {列出 design 草稿中的每个计算步骤}
 
-  查找范围：
-  - {PLATFORM_DIR}/api_whitelist.md
-  - {PLATFORM_DIR}/api_reference_sync.md
-  - {PLATFORM_DIR}/api_reference_host.md
+  查找范围（按优先级）：
+  - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
+  - docs/knowledge/draft/{old_platform_dir}/api_reference_sync.md（补充签名细节）
+  - docs/knowledge/draft/{old_platform_dir}/api_reference_host.md（补充签名细节）
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -233,13 +206,6 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   - 注意事项（如有）
   - 如果没找到对应 API，明确标注"无硬件指令，需软件实现"
   ```
-- **知识检索 agent（设计后 API 确认）**（与 API 查询 agent 并行 dispatch）：
-  **调度**：ascendc-fusion-ops-knowledge (`model = "sonnet"`)
-  **传入**：
-  - query: "确认以下 API 在 {platform} {kernel_mode} 上可用：{列出 design 中使用的 API}"
-  - platform_dir: {PLATFORM_DIR}
-  - context: output/{op_name}/design.md
-  **完成判定**：检查 answers 中每个 API 的 confidence。not_found 的 API 需要在 design 中标注"软件实现"
 
 **Step C：API 查询返回后**
 主 agent 把确认的 API 写入 design.md 定稿的计算流程中，格式如：
@@ -271,7 +237,8 @@ gate_check post_design 通过后，在实施计划编写前执行设计交叉审
 - design: output/{op_name}/design.md
 - op_issues: output/{op_name}/op_issues.json
 - PLATFORM_DIR: {PLATFORM_DIR}
-- knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+- knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
+**知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
 
 产出：`output/{op_name}/cross_review_design.json`
@@ -348,15 +315,28 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
 ## D5：Implementer 调度
 
-**前置：知识匹配**（MasterAgent 执行）：
-```bash
-python scripts/fusion_ops/knowledge_match.py \
-  --spec output/{op_name}/spec.json \
-  --design output/{op_name}/design.md \
-  --platform-dir ${PLATFORM_DIR} \
-  --agent implementer --top 5 --format read_instructions
+**前置：知识注入准备**（MasterAgent 执行）：
+知识已由 MasterAgent 在 D2 Step A 直接 Read，无需运行 knowledge_match.py。
+MasterAgent 从已读的 compiled/ 文件中提取与当前实现相关的条目，直接写入 implementer 的 Task prompt。
+
+**知识注入（MasterAgent 在 dispatch implementer 前准备）：**
+MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 implementer 的 Task prompt：
+
 ```
-将输出追加到下方 Task prompt 的 `{knowledge_match_output}` 占位符处。
+## 已知硬件约束
+{从 compiled/hardware_{PLATFORM_SUFFIX}.md 提取的关键条目}
+{从 compiled/hardware_common.md 提取的通用约束}
+
+## 可用 API（已确认）
+{从 API 查询 agent 返回结果中提取当前 Task 用到的 API}
+{每个 API：签名 + 参数表}
+
+## 必读陷阱
+{从 compiled/pitfalls 中筛选与当前 Task 相关的条目}
+{筛选依据：Task 中涉及的 dtype、计算类型、API 名称}
+```
+
+注入量目标：~150-250 行。MasterAgent 做筛选，不全量注入。
 
 **调度**：ascendc-fusion-ops-implementer（Opus，默认模型 — 不指定 `model` 参数）
 **传入**：
@@ -365,7 +345,7 @@ python scripts/fusion_ops/knowledge_match.py \
 - target: `{output_dir}/{op_name}/{op_name}.asc`
 - PLATFORM_DIR: `{PLATFORM_DIR}`
 - op_issues: `output/{op_name}/op_issues.json`（如存在）
-- knowledge_match_output: `{knowledge_match_output}`
+- knowledge_injection: `{knowledge_injection}`
 
 **Task prompt**：
 ```
@@ -377,7 +357,7 @@ Design: output/{op_name}/design.md
 PLATFORM_DIR: {PLATFORM_DIR}
 op_issues: output/{op_name}/op_issues.json
 
-{knowledge_match_output}
+{knowledge_injection}
 
 【重要 - 直调模式】
 本次任务为 Kernel 直调模式（invoke_mode = "direct"）。
@@ -404,11 +384,11 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 编写完成后必须自行运行 bash build.sh 验证编译通过。
 ```
 
-**知识资源（sub-agent 自行 Read）**：
-- `${PLATFORM_DIR}/coding_conventions.md`
-- `${PLATFORM_DIR}/api_reference_host.md`
-- `${PLATFORM_DIR}/regbase/api_reference.md`（ascend950）或 `${PLATFORM_DIR}/api_reference.md`（ascend910b）
-- `${PLATFORM_DIR}/regbase/pitfalls_structure.md` + `pitfalls_tiling.md`
+**知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索 compiled/ 文件。
+sub-agent 可自行 Read 以下补充资料：
+- `docs/knowledge/draft/{old_platform_dir}/coding_conventions.md`
+- `docs/knowledge/draft/{old_platform_dir}/api_reference_host.md`
+- `docs/knowledge/draft/{old_platform_dir}/regbase/api_reference.md`（ascend950）或 `api_reference.md`（ascend910b）
 - `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
@@ -448,6 +428,7 @@ cd {output_dir}/{op_name} && bash build.sh
 - op_issues: `output/{op_name}/op_issues.json`
 - PLATFORM_DIR: `{PLATFORM_DIR}`
 - invoke_mode: "direct"
+- knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
 → MasterAgent 再编译
 
@@ -462,6 +443,7 @@ cd {output_dir}/{op_name} && bash build.sh
 - fix_state: `output/{op_name}/fix_state.md`
 - PLATFORM_DIR: `{PLATFORM_DIR}`
 - invoke_mode: "direct"
+- knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
 **直调模式命令映射**（包含在 dispatch prompt 中）：
 ```
@@ -476,7 +458,7 @@ cd {output_dir}/{op_name} && bash build.sh
 → MasterAgent 再编译。第 10 次仍失败 → 标记失败，STOP。
 
 **快速升级规则**：
-- **API 不存在**：stderr 含 "undefined reference" 且 Grep api_whitelist.md 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
+- **API 不存在**：stderr 含 "undefined reference" 且 Grep `{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md` 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
 - **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮实质相同 → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix) → MasterAgent 决策
 
 ---
@@ -518,9 +500,7 @@ Spec: output/{op_name}/spec.json
 编写完成后必须自行运行 python scripts/gen_data.py 验证脚本能正常生成数据。
 ```
 
-**知识资源（sub-agent 自行 Read）**：
-- `${PLATFORM_DIR}/hardware_spec.md`
-- `${PLATFORM_DIR}/pitfalls_*.md`
+**知识资源**：知识已由 MasterAgent 在 D2 Step A 读取。MasterAgent 在 dispatch tester 时注入相关硬件约束和陷阱条目。
 
 **自验证**：Tester 完成后自行运行 `python scripts/gen_data.py` 验证脚本能正常生成数据。
 
@@ -577,6 +557,7 @@ while round < max_rounds:
   - op_issues: output/{op_name}/op_issues.json
   - PLATFORM_DIR: {PLATFORM_DIR}
   - invoke_mode: "direct"
+  - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱相关条目）
 
   **直调模式命令映射**（包含在 dispatch prompt 中）：
   ```
@@ -621,9 +602,7 @@ while round < max_rounds:
 ```
 
 **可选：知识辅助**
-精度调试循环中，MasterAgent 可按需调度 ascendc-fusion-ops-knowledge (`model = "sonnet"`) 查询 pitfalls 辅助定位问题：
-- query: "精度问题排查：{失败描述}，kernel_mode={kernel_mode}"
-- platform_dir: {PLATFORM_DIR}
+精度调试循环中，MasterAgent 可直接查阅已读的 `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md` 辅助定位问题，并将相关条目注入 precision_debugger 的 Task prompt。
 
 **关键约束**：
 - MasterAgent 不读 precision_debug_report.md（完整报告），只读 precision_fix_summary.json（摘要）

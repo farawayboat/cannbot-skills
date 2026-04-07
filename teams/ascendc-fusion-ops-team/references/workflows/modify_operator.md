@@ -65,7 +65,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ## Step 2.1：算子设计 — MasterAgent 直接执行
 
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
-并行 dispatch 资料搜集子 agent（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a 的 5 个并行调度模板），汇总后直接写 design.md。
+MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a），并行 dispatch 资料搜集子 agent（参考算子源码 + 结构规范 + Tiling 策略），汇总后直接写 design.md。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
@@ -83,7 +83,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   - design: output/{op_name}/design.md
   - op_issues: output/{op_name}/op_issues.json
   - PLATFORM_DIR: {PLATFORM_DIR}
-  - knowledge_match: `python scripts/fusion_ops/knowledge_match.py --spec output/{op_name}/spec.json --design output/{op_name}/design.md --platform-dir ${PLATFORM_DIR} --agent cross_reviewer --top 5`
+  - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
+  **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
   **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
 
 ## Step 2.2：骨架生成 — 跳过
@@ -111,10 +112,10 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
 - PLATFORM_DIR: {PLATFORM_DIR}
-- knowledge_match_output: {knowledge_match_output}
+- knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见 new_operator.md Step 3.1a 知识注入模板）
 **知识资源（sub-agent 自行 Read）**：
-- ${PLATFORM_DIR}/regbase/api_reference.md（ascend950）或 ${PLATFORM_DIR}/api_reference.md（ascend910b）
-- ${PLATFORM_DIR}/coding_conventions.md
+- docs/knowledge/draft/{old_platform_dir}/api_reference.md 或 regbase/api_reference.md
+- docs/knowledge/draft/{old_platform_dir}/coding_conventions.md
 - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）
 **Edit-only 协议**（操作类型为 modify 时必须遵守）：
 - 修改前必须 Read 目标文件的完整内容，理解现有逻辑
