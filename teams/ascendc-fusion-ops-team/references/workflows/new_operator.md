@@ -325,7 +325,7 @@ for each Task in Phase 1:
          - MasterAgent 再编译
          - 成功 → 两个 Task 都标记 completed
        ★ **代码 bug**（非结构性缺失）→ 两级修复（MasterAgent 禁止自己改代码）：
-         a. 第 1 次：dispatch ascendc-fusion-ops-implementer（compile_fix 模式）修复
+         a. 第 1-2 次：dispatch ascendc-fusion-ops-implementer（compile_fix 模式）修复
 
             **调度**：ascendc-fusion-ops-implementer
             **传入**：
@@ -342,8 +342,8 @@ for each Task in Phase 1:
             **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
             - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
 
-            → MasterAgent 再编译
-         b. 第 2 次（仍失败）：dispatch ascendc-fusion-ops-compile-debugger
+            → MasterAgent 再编译（每次 implementer 修复后都重新编译验证，最多 2 轮）
+         b. 第 3 次（仍失败）：升级到 ascendc-fusion-ops-compile-debugger
 
             **调度**：ascendc-fusion-ops-compile-debugger
             **传入**：

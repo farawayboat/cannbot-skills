@@ -425,7 +425,7 @@ cd {output_dir}/{op_name} && bash build.sh
 
 编译失败 → 两级修复（MasterAgent 禁止自己改代码）：
 
-**第 1 次**：dispatch ascendc-fusion-ops-implementer（compile_fix 模式）
+**第 1-2 次**：dispatch ascendc-fusion-ops-implementer（compile_fix 模式，最多 2 轮）
 
 **调度**：ascendc-fusion-ops-implementer（Opus，默认模型）
 **传入**：
@@ -439,9 +439,9 @@ cd {output_dir}/{op_name} && bash build.sh
 - invoke_mode: "direct"
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
-→ MasterAgent 再编译
+→ MasterAgent 再编译（每次修复后重新编译验证）
 
-**第 2 次（仍失败）**：dispatch ascendc-fusion-ops-compile-debugger
+**第 3 次（仍失败）**：升级到 ascendc-fusion-ops-compile-debugger
 
 **调度**：ascendc-fusion-ops-compile-debugger（Opus，默认模型）
 **传入**：
