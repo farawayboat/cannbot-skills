@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Subs
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:492`
 - **验证状态**: confirmed (2026-04-07)
 

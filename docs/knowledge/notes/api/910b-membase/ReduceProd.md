@@ -6,8 +6,23 @@ sdk_source: "$INCLUDE_DIR/adv_api/reduce/reduce.h:267"
 verified_date: "2026-04-07"
 tags: [api, verified]
 ---
-
 # ReduceProd
+
+对多维向量按指定维度求乘积
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:267`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
+## 相关
+
+- [[ReduceMean]] -- 归约运算
+- [[Mul]] -- 乘法
+- [[Sum]] -- 求和

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Abs
 
+按元素取绝对值
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:174`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -40,3 +42,18 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 | src | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
+## 相关
+
+- [[Relu]] -- 类似的逐元素非线性
+- [[Sign]] -- 符号函数

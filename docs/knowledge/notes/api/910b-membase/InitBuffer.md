@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # InitBuffer
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:229`
 - **验证状态**: confirmed (2026-04-07)
 

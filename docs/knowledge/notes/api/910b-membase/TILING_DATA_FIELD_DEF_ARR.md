@@ -6,8 +6,9 @@ sdk_source: "$INCLUDE_DIR/adv_api/hccl/hccl_tilingdata.h:30"
 verified_date: "2026-04-07"
 tags: [api, verified]
 ---
-
 # TILING_DATA_FIELD_DEF_ARR
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/hccl/hccl_tilingdata.h:30`
 - **验证状态**: confirmed (2026-04-07)

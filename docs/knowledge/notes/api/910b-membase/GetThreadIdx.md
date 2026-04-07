@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # GetThreadIdx
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 

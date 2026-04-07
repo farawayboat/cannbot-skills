@@ -6,8 +6,9 @@ sdk_source: "$INCLUDE_DIR/adv_api/pad/pad.h:90"
 verified_date: "2026-04-07"
 tags: [api, verified]
 ---
-
 # UnPad
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/pad.h:90`
 - **验证状态**: confirmed (2026-04-07)

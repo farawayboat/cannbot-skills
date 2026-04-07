@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Copy
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:172`
 - **验证状态**: confirmed (2026-04-07)
 

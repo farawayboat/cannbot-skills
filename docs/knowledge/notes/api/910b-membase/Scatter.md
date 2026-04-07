@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Scatter
 
+根据索引将数据分发到目标tensor
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_scatter_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -42,3 +44,14 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | repeatTime | in | repeat times |
 | srcRepStride | in | src repeat stride |
 | count | in | element count |
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- dstOffset中的偏移地址不能有相同值，如果存在2个或者多个偏移重复的情况，行为是不可预期的。
+
+## 相关
+
+- [[Gather]] -- 数据收集
+- [[DataCopy]] -- 数据搬运

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # SetGlobalBuffer
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:241`
 - **验证状态**: confirmed (2026-04-07)
 

@@ -75,10 +75,6 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -104,10 +100,6 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 template <typename T>
 T Acos(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -160,9 +152,9 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、int16_t、int32_t、float
 
 ## 注意事项
 
@@ -186,10 +178,6 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -263,10 +251,6 @@ void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-
-
-
 
 ## 使用说明
 
@@ -347,10 +331,6 @@ template <typename T>
 T Asin(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -374,10 +354,6 @@ T Asin(T x);
 template <typename T>
 T Atan(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -425,10 +401,6 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 | scalarValue | in | input scalar number |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-
-
-
 
 ## 使用说明
 
@@ -555,10 +527,6 @@ template <typename T, typename U, RoundMode roundMode>
 U Cast(T valueIn);
 ```
 
-
-
-
-
 ## 注意事项
 
 - 操作数地址对齐要求请参见通用地址对齐约束。
@@ -594,10 +562,6 @@ template <typename T>
 T Ceil(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -631,10 +595,6 @@ T Ceil(T x);
 template <typename T = DefaultType, CMPMODE mode = CMPMODE::EQ, typename U>
 void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -722,10 +682,6 @@ template <typename T>
 T Cos(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -749,10 +705,6 @@ T Cos(T x);
 template <typename T>
 T Cosh(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -794,10 +746,6 @@ template <uint8_t modeId, pipe_t pipe>
 void CrossCoreSetFlag(uint16_t flagId);
 ```
 
-
-
-
-
 ## 注意事项
 
 - 使用该同步接口时，需要按照如下规则设置Kernel类型：
@@ -822,10 +770,6 @@ void CrossCoreSetFlag(uint16_t flagId);
 template <uint8_t modeId = 0, pipe_t pipe = PIPE_S>
 void CrossCoreWaitFlag(uint16_t flagId);
 ```
-
-
-
-
 
 ## 注意事项
 
@@ -1079,9 +1023,9 @@ void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
                            const LocalTensor<T>& src1, const int32_t& count);
 ```
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、float
 
 ## 注意事项
 
@@ -1168,9 +1112,9 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | count | in | number Number of data involved in calculation |
 | src | in | input LocalTensor |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：int16_t、uint16_t、half、bfloat16_t、int32_t、uint32_t、float
 
 ## 注意事项
 
@@ -1209,10 +1153,6 @@ template <typename T>
 T Erf(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -1248,10 +1188,6 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
 template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
 void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -1306,10 +1242,6 @@ GELU激活函数的快速近似实现
 template <typename T>
 T Floor(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -1410,12 +1342,9 @@ void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
-
-
-
-
 ## 使用说明
 
+- Atlas A2 支持的数据类型：half、float
 - 支持以下调用方式：
   - 高维切分计算接口样例-mask连续模式（half类型输入）uint64_t mask = 128;// repeatTime = 2，一次迭代计算128个数，共计算256个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::FusedMulAdd(dstLocal, src0Local, src1Local, mask, 2, { 1, 1, 1, 8, 8, 8 });
   - 高维切分计算接口样例-mask逐bit模式（half类型输入）uint64_t mask[2] = { UINT64_MAX, UINT64_MAX };// repeatTime = 2，一次迭代计算128个数，共计算256个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::FusedMulAdd(dstLocal, src0Local, src1Local, mask, 2, { 1, 1, 1, 8, 8, 8 });
@@ -1478,10 +1407,6 @@ void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepStride | in | dst repeat stride |
 | count | in | element count |
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：int16_t/uint16_t/int32_t/uint32_t/float/half/bfloat16_tAtlas200I/500A2推理产品，支持的数据类型为：uint8_t/int8_t/uint16_t/int16_t/half/uint32_t/int32_t/floatAtlas推理系列产品AICore，支持的数据类型为：int16_t/uint16_t/int32_t/uint32_t/float/half表4-236参数说明参数名称输入/输出含义dst输出目的操作数
@@ -1515,10 +1440,6 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
     const uint8_t src1Pattern, const bool reduceMode, const uint32_t mask, const GatherMaskParams& gatherMaskParams,
     uint64_t& rsvdCnt);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -1818,10 +1739,6 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -1872,10 +1789,6 @@ void LocalMemBar();
 template <typename T = DefaultType, auto mode = MaskMergeMode::ZEROING, typename U>
 void Log(U& dstReg, U& srcReg, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -1992,9 +1905,9 @@ void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、int16_t、int32_t、float
 
 ## 注意事项
 
@@ -2017,10 +1930,6 @@ void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void Maxs(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -2097,9 +2006,9 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、int16_t、int32_t、float
 
 ## 注意事项
 
@@ -2122,10 +2031,6 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void Mins(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -2176,9 +2081,9 @@ void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、int16_t、int32_t、float
 
 ## 注意事项
 
@@ -2202,10 +2107,6 @@ void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -2290,9 +2191,9 @@ void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：int16_t/uint16_tAtlasA3训练系列产品/AtlasA3推理系列产品，支持的数据类型为：int16_t/uint16_tAtlas200I/500A2推理产品，支持的数据类型为：int16_t/uint16_tisSetMask是否在接口内部设置mask
 
 ## 注意事项
 
@@ -2339,12 +2240,9 @@ void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
-
-
-
-
 ## 使用说明
 
+- Atlas A2 支持的数据类型：int16_t、uint16_t
 - 支持以下调用方式：
   - tensor高维切分计算样例-mask连续模式uint64_t mask = 128;// repeatTime = 4，一次迭代计算128个数，共计算512个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::And(dstLocal, src0Local, src1Local, mask, 4, { 1, 1, 1, 8, 8, 8 });
   - tensor高维切分计算样例-mask逐bit模式uint64_t mask[2] = { UINT64_MAX, UINT64_MAX };// repeatTime = 4，一次迭代计算128个数，共计算512个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::And(dstLocal, src0Local, src1Local, mask, 4, { 1, 1, 1, 8, 8, 8 });
@@ -2497,10 +2395,6 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t& count);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -2608,6 +2502,10 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:454`
 - **验证状态**: confirmed (2026-04-07)
 
+## 使用说明
+
+- Atlas A2 支持的数据类型：half/int32_t/floatAtlasA3训练系列产品/AtlasA3推理系列产品，支持的数据类型为：half/int32_t/floatAtlas200I/500A2推理产品，支持的数据类型为：half/int32_t/floatisSetMask是否在接口内部设置mask
+
 ## 注意事项
 
 - 操作数地址对齐要求请参见通用地址对齐约束。
@@ -2653,10 +2551,6 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 template <typename T>
 T Round(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -2725,10 +2619,6 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | srcRepStride | in | src repeat stride |
 | count | in | element count |
 
-
-
-
-
 ## 注意事项
 
 - 操作数地址对齐要求请参见通用地址对齐约束。
@@ -2749,10 +2639,6 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 ```cpp
 void Select(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 ```
-
-
-
-
 
 ## 注意事项
 
@@ -2983,10 +2869,6 @@ template <typename T>
 T Sin(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -3018,10 +2900,6 @@ T Sin(T x);
 template <typename T>
 T Sinh(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -3126,9 +3004,9 @@ template <typename T, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
 void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、float
 
 ## 注意事项
 
@@ -3194,9 +3072,9 @@ void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+## 使用说明
 
-
-
+- Atlas A2 支持的数据类型：half、int16_t、int32_t、float
 
 ## 注意事项
 
@@ -3320,10 +3198,6 @@ void SyncAll();
 | gmWorkspace | in | GlobalTensor to store core state |
 | ubWorkspce | in | LocalTensor for current core |
 
-
-
-
-
 ## 注意事项
 
 - gmWorkspace缓存申请的空间大小要求大于等于核数*32Bytes，并且缓存的值需要初始化为0。目前常见的有两种初始化方式：
@@ -3406,10 +3280,6 @@ template <typename T>
 T Tan(T x);
 ```
 
-
-
-
-
 ## 使用说明
 
 - Atlas A2 支持的数据类型：half、float
@@ -3433,10 +3303,6 @@ T Tan(T x);
 template <typename T>
 T Tanh(T x);
 ```
-
-
-
-
 
 ## 使用说明
 
@@ -3491,12 +3357,9 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 | dst | out | output LocalTensor |
 | src | in | input LocalTensor |
 
-
-
-
-
 ## 使用说明
 
+- Atlas A2 支持的数据类型：uint16_t/int16_t/halfAtlas200I/500A2推理产品，支持的数据类型为：uint16_t/int16_t/halfAtlas推理系列产品AICore，支持的数据类型为：uint16_t/int16_t/halfAtlas训练系列产品，支持的数据类型为：uint16_t/int16_t/half●增强转置:–transposeType为TRANSPOSE_ND2ND_B16：AtlasA3训练系列产品/AtlasA3推理系列产品，支持的数据类型为：uint16_tAtlasA2训练系列产品/AtlasA2推理系列产品，支持的数据类型为：uint16_tAtlas200I/500A2推理产品，支持的数据类型为：uint16_tAtlas推理系列产品AICore，支持的数据类型为：uint16_t–transposeType为TRANSPOSE_NCHW2NHWC或TRANSPOSE_NHWC2NCHW：AtlasA3训练系列产品/AtlasA3推理系列产品，支持的数据类型为：int8_t/uint8_t/int16_t/uint16_t/half/int32_t/uint32_t/floatAtlasA2训练系列产品/AtlasA2推理系列产品，支持的数据类型为：int8_t/uint8_t/int16_t/uint16_t/half/int32_t/uint32_t/floatAtlas推理系列产品AICore，支持的数据类型为：int8_t/uint8_t/int16_t/uint16_t/half/int32_t/uint32_t/float表4-205接口参数说明参数名称输入/输出含义dst输出目的操作数
 - 支持以下调用方式：
   - 普通接口调用示例，该示例对[16,16]的half类型矩阵进行转置。
   - 增强接口调用示例，完成half类型的[N,C,H,W]->[N,H,W,C]转置。
@@ -3523,10 +3386,6 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 template <typename T>
 T Trunc(T x);
 ```
-
-
-
-
 
 ## 使用说明
 

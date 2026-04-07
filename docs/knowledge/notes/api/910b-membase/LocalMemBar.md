@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # LocalMemBar
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 

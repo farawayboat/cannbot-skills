@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Sort
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_proposal_intf.h:53`
 - **验证状态**: confirmed (2026-04-07)
 

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Exp
 
+按元素取自然指数，用户可以选择是否使用泰勒展开公式进行计算
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:87`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -27,3 +29,16 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
 template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
 void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
+## 相关
+
+- [[Log]] -- 指数/对数互逆
+- [[Power]] -- 幂运算
