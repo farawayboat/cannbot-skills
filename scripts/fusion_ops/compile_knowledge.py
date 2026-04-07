@@ -198,9 +198,11 @@ def should_skip(path: Path) -> bool:
 
 
 def collect_notes(notes_dir: Path) -> list[tuple[Path, dict[str, str], str]]:
-    """Walk notes_dir, parse frontmatter, filter to verified notes.
+    """Walk notes_dir, parse frontmatter, collect notes for compilation.
 
-    Returns list of (path, fields, processed_body) for verified notes.
+    Returns list of (path, fields, processed_body).
+    knowledge_card and operator_card types are collected regardless of verified status.
+    Other types (api, pitfall, hardware) require verified: true.
     """
     results = []
     if not notes_dir.exists():
@@ -223,7 +225,11 @@ def collect_notes(notes_dir: Path) -> list[tuple[Path, dict[str, str], str]]:
             # No frontmatter — skip silently
             continue
 
-        if not is_verified(fields):
+        note_type = fields.get("type", "").strip().lower()
+
+        # knowledge_card / operator_card: compile regardless of verified status
+        # Other types (api, pitfall, hardware): require verified: true
+        if note_type not in ("knowledge_card", "operator_card") and not is_verified(fields):
             continue
 
         note_type = fields.get("type", "").strip().lower()

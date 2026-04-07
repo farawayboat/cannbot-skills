@@ -168,7 +168,7 @@ def test_knowledge_card_compile_end_to_end():
             ),
         )
 
-        # Card 3: unverified — should not appear in output
+        # Card 3: unverified — knowledge_cards compile regardless of verified status
         _make_note(
             tmpdir,
             "knowledge_cards/card_unverified.md",
@@ -181,13 +181,13 @@ def test_knowledge_card_compile_end_to_end():
 
         compile_notes(tmpdir, output_dir, dry_run=False)
 
-        # reduction file should contain both verified cards
+        # reduction file should contain ALL 3 cards (verified status ignored for knowledge_cards)
         reduction_file = output_dir / "knowledge_cards_reduction_950_regbase.md"
         assert reduction_file.exists(), f"Expected {reduction_file} to exist"
         reduction_content = reduction_file.read_text(encoding="utf-8")
         assert "Card both content." in reduction_content, "Card 1 missing from reduction"
         assert "Card reduction only content." in reduction_content, "Card 2 missing from reduction"
-        assert "Card unverified content." not in reduction_content, "Unverified card in reduction"
+        assert "Card unverified content." in reduction_content, "Card 3 (unverified) should be included"
 
         # double_buffer file should contain only card 1
         db_file = output_dir / "knowledge_cards_double_buffer_950_regbase.md"
@@ -195,7 +195,7 @@ def test_knowledge_card_compile_end_to_end():
         db_content = db_file.read_text(encoding="utf-8")
         assert "Card both content." in db_content, "Card 1 missing from double_buffer"
         assert "Card reduction only content." not in db_content, "Card 2 wrongly in double_buffer"
-        assert "Card unverified content." not in db_content, "Unverified card in double_buffer"
+        assert "Card unverified content." not in db_content, "Card 3 wrongly in double_buffer"
 
         # tiling file should NOT exist (no cards tagged with it)
         tiling_file = output_dir / "knowledge_cards_tiling_950_regbase.md"
