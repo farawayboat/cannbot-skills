@@ -6,8 +6,18 @@ sdk_source: "$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:3
 verified_date: "2026-04-07"
 tags: [api, verified]
 ---
-
 # Move
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, MaskMergeMode mode = MaskMergeMode::MERGING, typename U>
+void Move(U& dstReg, U& srcReg, MaskReg mask);
+
+// 重载 2
+template <typename T = DefaultType, typename U>
+void Move(U& dstReg, U& srcReg);
+```

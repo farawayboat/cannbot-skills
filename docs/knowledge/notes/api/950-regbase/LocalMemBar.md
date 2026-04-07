@@ -6,8 +6,14 @@ sdk_source: "$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h
 verified_date: "2026-04-07"
 tags: [api, verified]
 ---
-
 # LocalMemBar
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <MemType src, MemType dst>
+void LocalMemBar();
+```

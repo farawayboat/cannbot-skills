@@ -35,12 +35,49 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:174`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Abs(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Abs(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Abs(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
+
+// 重载 4
+template <typename T, typename U>
+void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Acos
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:68`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Acos(T x);
+```
 
 ---
 
@@ -49,12 +86,49 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Adds
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
+void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
+```
 
 ---
 
@@ -63,6 +137,21 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:53`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T> __aicore__ inline __sync_noalias__ LocalTensor<T> AllocTensor();
+template <typename T> __sync_noalias__ void AllocTensor(LocalTensor<T>& tensor);
+
+// 重载 2
+template <typename T> __aicore__ inline __sync_alias__ LocalTensor<T> AllocTensor();
+template <typename T> __sync_alias__ void AllocTensor(LocalTensor<T>& tensor);
+
+// 重载 3
+template <typename T> __aicore__ inline LocalTensor<T> DeQue();
+template <typename T> LocalTensor<T> AllocTensor();
+```
+
 ---
 
 # And
@@ -70,12 +159,56 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:356`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Ands
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:568`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void Ands(const U& dst, const S& src0, const V& src1, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+void Ands(const U& dst, const S& src0, const V& src1,
+    uint64_t mask, const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+void Ands(const U& dst, const S& src0, const V& src1, const int32_t& count);
+```
 
 ---
 
@@ -107,6 +240,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:65`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Asin(T x);
+```
+
 ---
 
 # Atan
@@ -114,12 +254,47 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Atan(T x);
+```
+
 ---
 
 # Axpy
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_ternary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, typename U, bool isSetMask = true>
+void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarValue,
+    uint64_t mask, const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, typename U, bool isSetMask = true>
+void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarValue,
+    uint64_t mask[], const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, typename U>
+void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarValue,
+    const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| scalarValue | in | input scalar number |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
 
 ---
 
@@ -205,6 +380,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_scalar_intf.h:59`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, typename U, RoundMode roundMode>
+U Cast(T valueIn);
+```
+
 ---
 
 # CastTrait
@@ -218,6 +400,13 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Ceil(T x);
+```
 
 ---
 
@@ -233,12 +422,39 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T = DefaultType, CMPMODE mode = CMPMODE::EQ, typename U>
+void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
+```
+
 ---
 
 # Copy
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:172`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+__inout_pipe__(V) void Copy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                              const uint64_t mask[], const uint8_t repeatTime,
+                                              const CopyRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+__inout_pipe__(V) void Copy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                              const uint64_t mask, const uint8_t repeatTime,
+                                              const CopyRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, bool isSetMask = true>
+__inout_pipe__(V) void Copy(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+    const uint32_t count);
+```
 
 ---
 
@@ -247,12 +463,24 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:71`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+bool CopyIn(int32_t progress);
+```
+
 ---
 
 # CopyOut
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:73`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+bool CopyOut(int32_t progress);
+```
 
 ---
 
@@ -261,12 +489,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Cos(T x);
+```
+
 ---
 
 # Cosh
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:54`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Cosh(T x);
+```
 
 ---
 
@@ -275,6 +517,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, MaskPattern mode = MaskPattern::ALL, const RegTrait& regTrait = RegTraitNumOne>
+MaskReg CreateMask();
+```
+
 ---
 
 # CrossCoreSetFlag
@@ -282,12 +531,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:88`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <uint8_t modeId, pipe_t pipe>
+void CrossCoreSetFlag(uint16_t flagId);
+```
+
 ---
 
 # CrossCoreWaitFlag
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:91`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <uint8_t modeId = 0, pipe_t pipe = PIPE_S>
+void CrossCoreWaitFlag(uint16_t flagId);
+```
 
 ---
 
@@ -303,12 +566,139 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_cache_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, CacheLine entireType, DcciDst dcciDst>
+void DataCacheCleanAndInvalid(const GlobalTensor<T>& dst);
+
+// 重载 2
+template <typename T, CacheLine entireType, DcciDst dcciDst>
+void DataCacheCleanAndInvalid(const LocalTensor<T>& dst);
+```
+
 ---
 
 # DataCopy
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool enableSmallC0 = false>
+__inout_pipe__(MTE2) void DataCopy(const LocalTensor<T>& dst, const GlobalTensor<T>& src,
+                                                     const Nd2NzParams& intriParams);
+
+// 重载 2
+template <typename T>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                     const Nd2NzParams& intriParams);
+
+// 重载 3
+template <typename T, bool enableSmallC0 = false>
+__inout_pipe__(MTE2) void DataCopy(const LocalTensor<T>& dst, const GlobalTensor<T>& src,
+    const Dn2NzParams& intriParams);
+
+// 重载 4
+template <typename T>
+__inout_pipe__(MTE3) void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<T>& src,
+                                                     const DataCopyParams& repeatParams);
+
+// 重载 5
+template <typename T>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                const DataCopyParams& repeatParams);
+
+// 重载 6
+template <typename T, typename U>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<U>& src,
+                                const DataCopyParams& repeatParams);
+
+// 重载 7
+template <typename T>
+__inout_pipe__(MTE2) void DataCopy(const LocalTensor<T>& dst, const GlobalTensor<T>& src,
+                                                     const SliceInfo dstSliceInfo[], const SliceInfo srcSliceInfo[],
+                                                     const uint32_t dimValue = 1);
+
+// 重载 8
+template <typename T>
+__inout_pipe__(MTE3) void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<T>& src,
+                                                     const SliceInfo dstSliceInfo[], const SliceInfo srcSliceInfo[],
+                                                     const uint32_t dimValue = 1);
+
+// 重载 9
+template <typename T>
+__inout_pipe__(MTE2) void DataCopy(const LocalTensor<T>& dst, const GlobalTensor<T>& src,
+                                                     const uint32_t count);
+
+// 重载 10
+template <typename T>
+__inout_pipe__(MTE3) void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<T>& src,
+                                                     const uint32_t count);
+
+// 重载 11
+template <typename T>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                const uint32_t count);
+
+// 重载 12
+template <typename T>
+__inout_pipe__(MTE3) void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<T>& src,
+                                                     const Nz2NdParamsFull& intriParams);
+
+// 重载 13
+template <typename T>
+__inout_pipe__(MTE2) void DataCopy(const LocalTensor<T>& dst, const GlobalTensor<T>& src,
+                                                     const DataCopyParams& intriParams,
+                                                     const DataCopyEnhancedParams& enhancedParams);
+
+// 重载 14
+template <typename T>
+__inout_pipe__(MTE3) void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<T>& src,
+                                                     const DataCopyParams& intriParams,
+                                                     const DataCopyEnhancedParams& enhancedParams);
+
+// 重载 15
+template <typename T>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                const DataCopyParams& intriParams, const DataCopyEnhancedParams& enhancedParams);
+
+// 重载 16
+template <typename T, typename U>
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<U>& src,
+                                const DataCopyCO12DstParams& intriParams);
+
+// 重载 17
+template <typename T, typename U>
+void DataCopy(const GlobalTensor<T>& dst, const LocalTensor<U>& src,
+                                const DataCopyCO12DstParams& intriParams);
+
+// 重载 18
+void DataCopy(const LocalTensor<T>& dst, const LocalTensor<U>& src,
+                                const DataCopyParams& intriParams, const DataCopyEnhancedParams& enhancedParams);
+
+// 重载 19
+__inout_pipe__(V) void DataCopy(const LocalTensor<T>& dst, const LocalTensor<U>& src,
+                                                  const DataCopyParams& intriParams,
+                                                  const DataCopyEnhancedParams& enhancedParams);
+
+// 重载 20
+template <typename T, uint8_t dim, const NdDmaConfig &config = kDefaultNdDmaConfig>
+void DataCopy(const LocalTensor<T> &dst, const GlobalTensor<T> &src,
+    const MultiCopyParams<T, dim> &params);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| SliceInfo | in | dstSliceInfo[] ub |
+| dimValue | in | dim value also for length for dstSliceInfo[] and srcSliceInfo[] |
+| count | in | Number of operands |
 
 ---
 
@@ -317,6 +707,51 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:359`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, PaddingMode mode = PaddingMode::Normal>
+__inout_pipe__(MTE2) void DataCopyPad(const LocalTensor<T>& dst,
+                                                        const GlobalTensor<T>& src,
+                                                        const DataCopyParams& dataCopyParams,
+                                                        const DataCopyPadParams& padParams);
+
+// 重载 2
+template <typename T, PaddingMode mode = PaddingMode::Normal>
+__inout_pipe__(MTE3) void DataCopyPad(const GlobalTensor<T>& dst,
+                                                        const LocalTensor<T>& src,
+                                                        const DataCopyParams& dataCopyParams);
+
+// 重载 3
+template <typename T>
+void DataCopyPad(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                        const DataCopyParams& dataCopyParams, const Nd2NzParams& nd2nzParams);
+
+// 重载 4
+template <typename T, PaddingMode mode = PaddingMode::Normal>
+__inout_pipe__(MTE2) void DataCopyPad(const LocalTensor<T>& dst,
+                                                        const GlobalTensor<T>& src,
+                                                        const DataCopyExtParams& dataCopyParams,
+                                                        const DataCopyPadExtParams<T>& padParams);
+
+// 重载 5
+__inout_pipe__(MTE2) void DataCopyPad(const LocalTensor<T>& dst,
+                                                        const GlobalTensor<T>& src,
+                                                        const DataCopyExtParams& dataCopyParams,
+                                                        const DataCopyPadExtParams<U>& padParams);
+
+// 重载 6
+template <typename T, PaddingMode mode = PaddingMode::Normal>
+__inout_pipe__(MTE3) void DataCopyPad(const GlobalTensor<T>& dst,
+                                                        const LocalTensor<T>& src,
+                                                        const DataCopyExtParams& dataCopyParams);
+
+// 重载 7
+template <typename T>
+void DataCopyPad(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+                                        const DataCopyExtParams& dataCopyParams, const Nd2NzParams& nd2nzParams);
+```
+
 ---
 
 # Div
@@ -324,12 +759,46 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:178`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true, const DivConfig& config = DEFAULT_DIV_CONFIG>
+void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true, const DivConfig& config = DEFAULT_DIV_CONFIG>
+void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, const DivConfig& config = DEFAULT_DIV_CONFIG>
+void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
 ---
 
 # Divs
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:530`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void Divs(const U& dst, const S& src0, const V& src1, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+void Divs(const U& dst, const S& src0, const V& src1,
+    uint64_t mask, const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+void Divs(const U& dst, const S& src0, const V& src1, const int32_t& count);
+```
 
 ---
 
@@ -345,6 +814,40 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Duplicate(const LocalTensor<T>& dst, const T& scalarValue, uint64_t mask,
+    const uint8_t repeatTime, const uint16_t dstBlockStride, const uint8_t dstRepeatStride);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Duplicate(const LocalTensor<T>& dst, const T& scalarValue, uint64_t mask[],
+    const uint8_t repeatTime, const uint16_t dstBlockStride, const uint8_t dstRepeatStride);
+
+// 重载 3
+template <typename T>
+void Duplicate(const LocalTensor<T>& dst, const T& scalarValue, const int32_t& count);
+
+// 重载 4
+template <typename T>
+void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| scalar | in | input scalar number |
+| repeatTime | in | repeat times |
+| dstBlockStride | in | dst block stride |
+| dstRepeatStride | in | dst repeat stride |
+| count | in | number Number of data involved in calculation |
+| src | in | input LocalTensor |
+
 ---
 
 # END_TILING_DATA_DEF
@@ -359,12 +862,36 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:329`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Erf(T x);
+```
+
 ---
 
 # Exp
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:87`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true, const ExpConfig& config = DEFAULT_EXP_CONFIG>
+void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true, const ExpConfig& config = DEFAULT_EXP_CONFIG>
+void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
+void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
+```
 
 ---
 
@@ -387,6 +914,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:27`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Floor(T x);
+```
+
 ---
 
 # Fmod
@@ -408,12 +942,48 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:59`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T> void FreeTensor(LocalTensor<T>& tensor);
+```
+
 ---
 
 # FusedMulAdd
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:560`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                                   const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                                   const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                                   const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                                   const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                                   const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
 
 ---
 
@@ -429,12 +999,60 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_intf.h:62`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& srcOffset, const uint32_t srcBaseAddr, const uint64_t mask,
+    const uint8_t repeatTime, const uint16_t dstRepStride);
+
+// 重载 2
+template <typename T>
+void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& srcOffset, const uint32_t srcBaseAddr, const uint64_t mask[],
+    const uint8_t repeatTime, const uint16_t dstRepStride);
+
+// 重载 3
+template <typename T>
+void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& srcOffset, const uint32_t srcBaseAddr, const uint32_t count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| srcOffset | in | input LocalTensor |
+| srcBaseAddr | in | base address of src |
+| mask | in | valid element count |
+| repeatTime | in | repeat times |
+| dstRepStride | in | dst repeat stride |
+| count | in | element count |
+
 ---
 
 # GatherMask
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_mask_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, typename U, GatherMaskMode mode = defaultGatherMaskMode>
+void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+    const LocalTensor<U>& src1Pattern, const bool reduceMode, const uint32_t mask,
+    const GatherMaskParams& gatherMaskParams, uint64_t& rsvdCnt);
+
+// 重载 2
+template <typename T, GatherMaskMode mode = defaultGatherMaskMode>
+void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+    const uint8_t src1Pattern, const bool reduceMode, const uint32_t mask, const GatherMaskParams& gatherMaskParams,
+    uint64_t& rsvdCnt);
+```
 
 ---
 
@@ -470,6 +1088,13 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <int8_t startBit, int8_t endBit>
+static int64_t GetCtrlSpr();
+```
 
 ---
 
@@ -524,12 +1149,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <int32_t dim = 0>
+int32_t GetThreadIdx();
+```
+
 ---
 
 # GetThreadNum
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <int32_t dim = 0>
+int32_t GetThreadNum();
+```
 
 ---
 
@@ -565,6 +1204,23 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:229`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <class T> bool InitBuffer(T& que, uint8_t num, uint32_t len);
+
+// 重载 2
+template <class T> __aicore__ inline bool InitBuffer(T& que, uint8_t num, uint32_t len);
+template <TPosition bufPos> bool InitBuffer(TBuf<bufPos>& buf, uint32_t len);
+
+// 重载 3
+template <class T, class U, class V, class... Addrs>
+bool InitBuffer(T& que, const Std::tuple<U, V>& addr0, const Addrs&... addrs);
+
+// 重载 4
+template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
+```
 
 ---
 
@@ -603,6 +1259,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
+void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
+```
+
 ---
 
 # LoadDist
@@ -617,12 +1280,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <MemType src, MemType dst>
+void LocalMemBar();
+```
+
 ---
 
 # Log
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_unary_intf.h:49`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, auto mode = MaskMergeMode::ZEROING, typename U>
+void Log(U& dstReg, U& srcReg, MaskReg& mask);
+```
 
 ---
 
@@ -673,12 +1350,49 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:276`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Maxs
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:36`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
+void Maxs(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
+```
 
 ---
 
@@ -694,12 +1408,49 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:316`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Mins
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:39`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
+void Mins(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
+```
 
 ---
 
@@ -708,12 +1459,49 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:137`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Muls
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
+void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
+```
 
 ---
 
@@ -752,6 +1540,32 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:350`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Or
@@ -759,12 +1573,56 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:396`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                          const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                          const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                          const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                          const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                          const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Ors
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:606`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void Ors(const U& dst, const S& src0, const V& src1, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+void Ors(const U& dst, const S& src0, const V& src1,
+    uint64_t mask, const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+void Ors(const U& dst, const S& src0, const V& src1, const int32_t& count);
+```
 
 ---
 
@@ -814,6 +1672,24 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:217`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true, const ReciprocalConfig& config = DEFAULT_RECIPROCAL_CONFIG>
+void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true, const ReciprocalConfig& config = DEFAULT_RECIPROCAL_CONFIG>
+void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, const ReciprocalConfig& config = DEFAULT_RECIPROCAL_CONFIG>
+void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const int32_t& count);
+```
 
 ---
 
@@ -887,6 +1763,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:21`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Round(T x);
+```
+
 ---
 
 # SAT
@@ -908,12 +1791,50 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_scatter_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& dstOffset, const uint32_t dstBaseAddr, const uint64_t mask,
+    const uint8_t repeatTime, const uint8_t srcRepStride);
+
+// 重载 2
+template <typename T>
+void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& dstOffset, const uint32_t dstBaseAddr, const uint64_t mask[],
+    const uint8_t repeatTime, const uint8_t srcRepStride);
+
+// 重载 3
+template <typename T>
+void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
+    const LocalTensor<uint32_t>& dstOffset, const uint32_t dstBaseAddr, const uint32_t count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+| dstOffset | in | input LocalTensor |
+| mask | in | valid element count |
+| repeatTime | in | repeat times |
+| srcRepStride | in | src repeat stride |
+| count | in | element count |
+
 ---
 
 # Select
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void Select(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
+```
 
 ---
 
@@ -922,6 +1843,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:73`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <int8_t startBit, int8_t endBit>
+static void SetCtrlSpr(int64_t value);
+```
+
 ---
 
 # SetFlag
@@ -929,12 +1857,31 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <HardEvent event>
+void SetFlag(int32_t eventID);
+
+// 重载 2
+void SetFlag(TEventID id);
+```
+
 ---
 
 # SetGlobalBuffer
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:241`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void SetGlobalBuffer(__gm__ PrimType* buffer, uint64_t bufferSize);
+
+// 重载 2
+void SetGlobalBuffer(__gm__ PrimType* buffer);
+```
 
 ---
 
@@ -956,6 +1903,20 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:149`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename U> __aicore__ inline LocalTensor<U> ReinterpretCast() const;
+template <typename S> __inout_pipe__(S) void SetValue(const uint32_t index, const S value) const;
+
+// 重载 2
+template <typename S> __aicore__ inline __inout_pipe__(S)
+void SetValue(const uint32_t index, const S value) const;
+
+// 重载 3
+void SetValue(const uint64_t offset, PrimType value);
+```
 
 ---
 
@@ -1006,12 +1967,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:79`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Sin(T x);
+```
+
 ---
 
 # Sinh
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:82`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Sinh(T x);
+```
 
 ---
 
@@ -1034,12 +2009,47 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_proposal_intf.h:53`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isFullSort>
+void Sort(const LocalTensor<T> &dst, const LocalTensor<T> &concat,
+    const LocalTensor<uint32_t> &index, LocalTensor<T> &tmp, const int32_t repeatTime);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| concat | in | input LocalTensor |
+| index | in | input LocalTensor |
+| tmp | in | tmp buffer |
+| repeatTime | in | repeat times |
+
 ---
 
 # Sqrt
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:307`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
+void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
+void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
+void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
+```
 
 ---
 
@@ -1062,12 +2072,56 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:97`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T, bool isSetMask = true>
+void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask[], const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 2
+template <typename T, bool isSetMask = true>
+void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, uint64_t mask, const uint8_t repeatTime,
+                           const BinaryRepeatParams& repeatParams);
+
+// 重载 3
+template <typename T>
+void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
+                           const LocalTensor<T>& src1, const int32_t& count);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src0 | in | input LocalTensor |
+| src1 | in | input LocalTensor |
+| repeatTime | in | repeat times |
+| count | in | number Number of data involved in calculation |
+
 ---
 
 # Subs
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:492`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+void Subs(const U& dst, const S& src0, const V& src1, uint64_t mask[],
+    const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 2
+void Subs(const U& dst, const S& src0, const V& src1,
+    uint64_t mask, const uint8_t repeatTime, const UnaryRepeatParams& repeatParams);
+
+// 重载 3
+void Subs(const U& dst, const S& src0, const V& src1, const int32_t& count);
+```
 
 ---
 
@@ -1096,6 +2150,25 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <bool isAIVOnly = true>
+void SyncAll(const GlobalTensor<int32_t>& gmWorkspace, const LocalTensor<int32_t>& ubWorkspace,
+                                 const int32_t usedCores = 0);
+
+// 重载 2
+template <bool isAIVOnly = true, const SyncAllConfig& config = DEFAULT_SYNC_ALL_CONFIG>
+void SyncAll();
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| gmWorkspace | in | GlobalTensor to store core state |
+| ubWorkspce | in | LocalTensor for current core |
 
 ---
 
@@ -1146,12 +2219,26 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:23`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T Tan(T x);
+```
+
 ---
 
 # Tanh
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:26`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Tanh(T x);
+```
 
 ---
 
@@ -1174,12 +2261,37 @@
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_transpose_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T> void Transpose(const LocalTensor<T>& dst, const LocalTensor<T>& src);
+
+// 重载 2
+template <typename T>
+void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+    const LocalTensor<uint8_t> &sharedTmpBuffer, const TransposeParamsExt &transposeParams);
+```
+
+## 参数
+
+| 参数 | 方向 | 说明 |
+|------|------|------|
+| dst | out | output LocalTensor |
+| src | in | input LocalTensor |
+
 ---
 
 # Trunc
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T>
+T Trunc(T x);
+```
 
 ---
 
@@ -1189,6 +2301,12 @@
 - **验证状态**: confirmed (2026-04-07)
 
 ## §E 枚举与类型常量
+
+## 签名
+
+```cpp
+void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
+```
 
 ---
 
@@ -1211,6 +2329,13 @@
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_math_intf.h:19`
 - **验证状态**: confirmed (2026-04-07)
 
+## 签名
+
+```cpp
+template <typename T>
+T UintDiv(T dividend, T magic, T shift);
+```
+
 ---
 
 # UnPad
@@ -1224,6 +2349,13 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <typename T, const RegTrait& regTrait = RegTraitNumOne>
+MaskReg UpdateMask(uint32_t& scalarValue);
+```
 
 ---
 
@@ -1266,3 +2398,13 @@
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:41`
 - **验证状态**: confirmed (2026-04-07)
+
+## 签名
+
+```cpp
+template <HardEvent event>
+void WaitFlag(int32_t eventID);
+
+// 重载 2
+void WaitFlag(TEventID id);
+```
