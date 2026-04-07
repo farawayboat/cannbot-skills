@@ -159,7 +159,7 @@ def validate_spec(path: str) -> tuple[bool, list[str]]:
             errors.append("'reference_template_card' must be a non-empty string")
         else:
             from scripts.fusion_ops.config import cfg
-            tpl_dir = cfg.project_root / "docs" / "knowledge" / "draft" / "operator_cards" / "templates"
+            tpl_dir = cfg.project_root / "docs" / "knowledge" / "notes" / "operator_cards"
             tpl_path = tpl_dir / f"{ref_tpl_card}.md"
             if not tpl_path.exists():
                 errors.append(
