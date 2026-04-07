@@ -9,20 +9,40 @@ description: Ascend NPU 架构知识库。包含架构代际划分（NpuArch/Soc
 
 | 概念 | 说明 |
 |-----|------|
-| **NpuArch** | 芯片架构，定义指令集和微架构 |
-| **SocVersion** | 片上系统版本，软件命名标识 |
+| **NpuArch** | 芯片架构号，定义指令集和微架构，运行时通过 `GetCurNpuArch()` 获取 |
+| **SocVersion** | 片上系统版本，软件命名标识，运行时通过 `GetSocVersion()` 获取 |
+| **__NPU_ARCH__** | Device 侧编译宏，四位数值，用于条件编译 |
 
-## 架构映射表
+## 完整映射表
 
-| NpuArch | __NPU_ARCH__ | 目录 | 芯片型号 |
-|---------|---------------|------|---------|
-| DAV_1001 | 1001 | arch32 | Ascend910 |
-| DAV_2002 | 2002 | arch32 | Ascend310P |
-| DAV_2201 | 2201 | arch32 | Ascend910B, Ascend910_93 |
-| DAV_3002 | 3002 | arch32 | Ascend310B |
-| DAV_3510 | 3510 | arch35 | Ascend950DT, Ascend950PR |
+| NpuArch | __NPU_ARCH__ | SocVersion | 产品系列 | 芯片型号 |
+|---------|-------------|------------|---------|---------|
+| DAV_1001 | 1001 | ASCEND910 | Atlas 训练系列 | Ascend910 |
+| DAV_2002 | 2002 | ASCEND310P | Atlas 推理系列 | Ascend310P1, Ascend310P3 |
+| DAV_2201 | 2201 | ASCEND910B | Atlas A2 训练/推理系列 | Ascend910B1~B4, Ascend910B2C |
+| DAV_2201 | 2201 | ASCEND910B | Atlas A3 推理系列 | Ascend910_93 |
+| DAV_3002 | 3002 | ASCEND310B | Atlas 200I/500 A2 推理产品 | Ascend310B1~B4 |
+| DAV_3510 | 3510 | ASCEND950 | Atlas A5 训练系列 | Ascend950DT (Decode) |
+| DAV_3510 | 3510 | ASCEND950 | Atlas A5 推理系列 | Ascend950PR (Prefill) |
 
-## Ascend950 (arch35) 独有特性
+> **注意**：`Ascend910_93` 的 SocVersion 字符串在运行时映射到 `SocVersion::ASCEND910B`（非独立枚举值），NpuArch 同为 DAV_2201。
+
+## 获取当前架构
+
+```cpp
+#include "platform/soc_spec.h"
+#include "utils/tiling/platform/platform_ascendc.h"
+
+auto platformInfo = context->GetPlatformInfo();
+auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
+NpuArch npuArch = ascendcPlatform.GetCurNpuArch();
+platform_ascendc::SocVersion socVer = ascendcPlatform.GetSocVersion();
+```
+
+- `GetCurNpuArch()` 返回 `NpuArch` 枚举，失败时返回 `NpuArch::DAV_RESV`
+- `GetSocVersion()` 返回 `SocVersion` 枚举，失败时返回 `SocVersion::RESERVED_VERSION`
+
+## Ascend950 (DAV_3510) 独有特性
 
 | 特性 | 说明 | 典型算子 |
 |-----|------|---------|
