@@ -32,6 +32,8 @@
 | 精度测试 | `scripts/fusion_ops/precision_test.py` | 精度测试统一入口 |
 | 实验评测 | `scripts/fusion_ops/experiment/` | Agent 系统自身的评测框架（非算子开发者功能） |
 | 工作输出 | `output/` | Agent 中间产物（spec.json、design.md 等） |
+| 知识卡片 | `docs/knowledge/notes/knowledge_cards/` | 可复用技术模式（按 pattern×platform 编译到 compiled/） |
+| 算子卡片 | `docs/knowledge/notes/operator_cards/` | 具体算子实现方案（按需单读，不编译） |
 
 目标代码仓库位于上级目录：
 - `{workspace_root}/ops-math/` — 数学算子
@@ -144,6 +146,9 @@
   - 已知陷阱：`{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
   - API 速查表：`{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
   - API 白名单（完整）：`{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md`（由 API 查询 agent 读取）
+  - 知识卡片：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（{PATTERN} 由算子计算模式决定，可多个）
+  - 知识卡片（通用）：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
+  - 算子卡片：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 compiled/）
 - 平台无关文件（operator_cards 等）仍在 `docs/knowledge/notes/` 或 `docs/knowledge/draft/`
 
 ---
