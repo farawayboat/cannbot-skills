@@ -9,6 +9,7 @@
 import * as vscode from "vscode";
 import type { OpenCodeConfig } from "../../services/OpenCodeConfigService";
 import type { MessageHandlerContext, WebviewMessage } from "./types";
+import { requireLogin } from "./types";
 
 // ============================================================================
 // Helper Functions
@@ -34,10 +35,10 @@ function ensureCwd(context: MessageHandlerContext): void {
 /**
  * 处理 OpenCode 发送消息
  */
-const handleOpenCodeSendMessage = async (
+const handleOpenCodeSendMessage = requireLogin(async (
     message: WebviewMessage,
     context: MessageHandlerContext,
-): Promise<void> => {
+) => {
     const { sessionId, content, files, model, agent, variant } = message as unknown as {
         sessionId: string;
         content?: string;
@@ -82,7 +83,7 @@ const handleOpenCodeSendMessage = async (
             error: error instanceof Error ? error.message : String(error),
         });
     }
-};
+});
 
 /**
  * 处理创建 OpenCode 会话

@@ -50,6 +50,17 @@ function generateRandomString(length: number): string {
   return randomString;
 }
 
+// Function to generate a random nonce for CSP
+function getNonce(): string {
+  let text = "";
+  const possible =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  for (let i = 0; i < 32; i++) {
+    text += possible.charAt(Math.floor(Math.random() * possible.length));
+  }
+  return text;
+}
+
 // Function to generate a code challenge from the code verifier
 
 async function generateCodeChallenge(verifier: string) {
@@ -402,6 +413,30 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     return  response.json();
   }
 
+  private async recordLoginInfo(userInfo: any) {
+    try {
+      const baseUrl = new URL(controlPlaneEnv.APP_URL);
+      baseUrl.pathname = "/api/v1/login-record";
+      const loginRecordUrl = baseUrl.toString();
+      
+      const response = await fetch(loginRecordUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(userInfo)
+      });
+      
+      if (!response.ok) {
+        console.error("Failed to record login info:", await response.text());
+      } else {
+        console.log("Login info recorded successfully");
+      }
+    } catch (error) {
+      console.error("Error recording login info:", error);
+    }
+  }
+
   /**
    * Create a new auth session
    * @param scopes
@@ -456,6 +491,8 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
         removed: [],
         changed: [],
       });
+
+      await this.recordLoginInfo(userProfile);
 
       return session;
     } catch (e) {
@@ -656,6 +693,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
 
   private getOAuthWebviewHtml(oauthUrl: string): string {
     const isWebIDE = this.ideType === "codearts";
+    const nonce = getNonce();
     
     if (isWebIDE) {
       return `<!DOCTYPE html>
@@ -663,8 +701,9 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}' 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src *;">
   <title>GitCode 登录</title>
-  <style>
+  <style nonce="${nonce}">
     body { 
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
       display: flex;
@@ -744,7 +783,7 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   <div class="container">
     <h1>🔐 GitCode 登录</h1>
     <p>点击下方按钮在浏览器中完成 GitCode 授权，授权完成后将自动返回 WebIDE。</p>
-    <button id="authBtn" class="btn" onclick="openOAuthWindow()">打开浏览器授权</button>
+    <button id="authBtn" class="btn">打开浏览器授权</button>
     
     <div class="info">
       <h3>📋 登录流程说明：</h3>
@@ -757,13 +796,12 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
     <div id="status" class="status"></div>
   </div>
   
-  <script>
+  <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const oauthUrl = '${oauthUrl}';
     let eventSource = null;
     
     function openOAuthWindow() {
-      console.log('[WebIDE] Opening OAuth URL:', oauthUrl);
       
       const statusDiv = document.getElementById('status');
       const authBtn = document.getElementById('authBtn');
@@ -790,8 +828,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       baseUrl.pathname = '/oauth/sse';
       const sseUrl = baseUrl.toString() + '?state=' + state;
       
-      console.log('[WebIDE] Starting SSE connection:', sseUrl);
-      
       const statusDiv = document.getElementById('status');
       
       eventSource = new EventSource(sseUrl);
@@ -802,11 +838,9 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       };
       
       eventSource.onmessage = function(event) {
-        console.log('[WebIDE] SSE message:', event.data);
       };
       
       eventSource.addEventListener('success', function(event) {
-        console.log('[WebIDE] SSE success event:', event.data);
         
         const data = JSON.parse(event.data);
         
@@ -821,7 +855,6 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       });
       
       eventSource.addEventListener('error', function(event) {
-        console.error('[WebIDE] SSE error event:', event.data);
         
         const data = JSON.parse(event.data);
         statusDiv.textContent = '授权失败：' + data.message;
@@ -863,8 +896,9 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
       };
     }
     
-    console.log('[WebIDE] OAuth URL:', oauthUrl);
     console.log('[WebIDE] Waiting for user to click button...');
+
+    document.getElementById('authBtn').addEventListener('click', openOAuthWindow);
   </script>
 </body>
 </html>`;
@@ -876,14 +910,14 @@ export class WorkOsAuthProvider implements AuthenticationProvider, Disposable {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GitCode 登录</title>
-  <style>
+  <style nonce="${nonce}">
     body { margin: 0; padding: 0; }
     iframe { width: 100vw; height: 100vh; border: none; }
   </style>
 </head>
 <body>
   <iframe src="${oauthUrl}" id="oauth-frame"></iframe>
-  <script>
+  <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
     const params = new URLSearchParams(window.location.search);
     const code = params.get("code");

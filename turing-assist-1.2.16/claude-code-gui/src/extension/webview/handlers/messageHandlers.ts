@@ -19,10 +19,10 @@ import { requireLogin } from "./types";
 // Session Handlers
 // ============================================================================
 
-const handleSendMessage = async (
+const handleSendMessage = requireLogin(async (
     message: WebviewMessage,
     context: MessageHandlerContext,
-): Promise<void> => {
+) => {
     const text = (message.message ?? message.text) as string | undefined;
     if (!text) {
         console.log("[MessageHandler] Empty message, returning");
@@ -108,7 +108,7 @@ const handleSendMessage = async (
         mcpConfigPath,
         attachments,
     });
-};
+});
 
 const handleNewSession = async (
     _message: WebviewMessage,

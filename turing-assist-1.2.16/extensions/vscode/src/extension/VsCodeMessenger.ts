@@ -1178,5 +1178,18 @@ ${description}
         return { success: false, error: errorMessage };
       }
     });
+
+    // 监听 WorkOsAuthProvider 会话变化，通知 Core 更新会话信息
+    // Core 会自动发送 sessionUpdate 消息到 GUI 前端
+    this.workOsAuthProvider.onDidChangeSessions(async (event) => {
+      try {
+        const sessionInfo = await getControlPlaneSessionInfo(true, false);
+        this.webviewProtocol.send("sessionUpdate", {
+          sessionInfo,
+        });
+      } catch (error) {
+        console.error("[VsCodeMessenger] Failed to notify session change:", error);
+      }
+    });
   }
 }

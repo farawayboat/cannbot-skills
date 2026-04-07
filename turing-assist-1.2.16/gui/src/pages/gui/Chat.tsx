@@ -44,6 +44,7 @@ import { isJetBrains, isMetaEquivalentKeyPressed } from "../../util";
 import { ToolCallDiv } from "./ToolCallDiv";
 
 import { useStore } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import { BackgroundModeView } from "../../components/BackgroundMode/BackgroundModeView";
 import FeedbackDialog from "../../components/dialogs/FeedbackDialog";
 import { loadSkills } from "../../redux/thunks/skillsThunks";
@@ -141,6 +142,7 @@ export function Chat() {
   const isInEdit = useAppSelector((store) => store.session.isInEdit);
 
   const lastSessionId = useAppSelector((state) => state.session.lastSessionId);
+  const navigate = useNavigate();
   const allSessionMetadata = useAppSelector(
     (state) => state.session.allSessionMetadata,
   );
@@ -210,6 +212,18 @@ export function Chat() {
       index?: number,
       editorToClearOnSend?: Editor,
     ) => {
+      // 检查localStorage中的userInfo是否有效
+      const userInfo = localStorage.getItem("userInfo");
+      
+      if (userInfo === undefined) {
+        console.log("[Chat] User not logged in, redirecting to login page");
+        navigate("/login", { replace: true });
+        return;
+      }
+      
+      // 已登录，继续发送消息
+      console.log("[Chat] User is logged in, continuing with message send");
+      
       const stateSnapshot = reduxStore.getState();
 
       const latestPendingToolCalls = selectPendingToolCalls(stateSnapshot);

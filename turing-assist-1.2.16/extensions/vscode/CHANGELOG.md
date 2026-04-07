@@ -2,7 +2,20 @@ CANNBOT插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
-## [1.1.0] - 2026-04-03
+## [1.0.2] - 2026-04-07
+
+### 功能优化
+
+- 增加登录信息埋点
+- OPENCODE增强会话级权限管理，新增消息删除功能，优化agent组件显示，优化diff组件样式
+
+### 问题修复
+
+- 解决登录状态不一致
+- 解决webide重复登录
+- 默认Agent去除内置算子skill
+
+## [1.0.1] - 2026-04-03
 
 ### 功能优化
 

@@ -134,15 +134,24 @@ export type MessageHandlerMap = Record<string, MessageHandler>;
  * @returns 包装后的处理器
  */
 export function requireLogin(handler: MessageHandler): MessageHandler {
-    return async (message: WebviewMessage, context: MessageHandlerContext) => {
+    return (async (message: WebviewMessage, context: MessageHandlerContext) => {
         const isLoggedIn = await context.claudeService.checkCannbotLoginStatus();
         if (!isLoggedIn) {
             console.log("[RequireLogin] User not logged in, redirecting to login page");
+            
+            // 跳转到登录页面
             await vscode.commands.executeCommand("workbench.view.extension.cannbot");
             await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+            
+            // 发送消息到webview，触发登录页面跳转
+            context.postMessage({
+                type: "navigateTo",
+                path: "/login"
+            });
+            
             vscode.window.showInformationMessage("请先登录 CANNBot 才能使用此功能");
             return;
         }
         return handler(message, context);
-    };
+    }) as MessageHandler;
 }

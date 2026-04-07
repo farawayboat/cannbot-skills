@@ -270,7 +270,7 @@ const Layout = () => {
 
   return (
     <LocalStorageProvider>
-      <AuthProvider>
+      <AuthProvider navigate={navigate}>
         <TelemetryProviders>
           <LayoutTopDiv>
             {showStagingIndicator && (

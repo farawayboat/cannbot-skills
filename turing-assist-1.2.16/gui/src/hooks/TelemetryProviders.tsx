@@ -7,8 +7,9 @@ import {
 import { SENTRY_DSN } from "core/util/sentry/constants";
 import posthog from "posthog-js";
 import { PostHogProvider } from "posthog-js/react";
-import { PropsWithChildren, useEffect } from "react";
-import { useAuth } from "../context/Auth";
+import { PropsWithChildren, useContext, useEffect } from "react";
+import type { AuthContextType } from "../context/Auth";
+import { AuthContext } from "../context/Auth";
 import { useAppSelector } from "../redux/hooks";
 import { isPrerelease } from "../util/index";
 import { isContinueTeamMember } from "../util/isContinueTeamMember";
@@ -21,7 +22,10 @@ const TelemetryProviders = ({ children }: PropsWithChildren) => {
   const allowAnonymousTelemetry = useAppSelector(
     (store) => store?.config?.config?.allowAnonymousTelemetry,
   );
-  const { session } = useAuth();
+  
+  // 安全地获取AuthContext，避免在未初始化时抛出错误
+  const authContext: AuthContextType | undefined = useContext(AuthContext);
+  const session = authContext?.session;
 
   // TODO: Remove Continue team member check once Sentry is ready for all users
   const hasContinueEmail = isContinueTeamMember(

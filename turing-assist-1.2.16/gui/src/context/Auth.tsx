@@ -22,7 +22,7 @@ import {
 import { getLocalStorage, setLocalStorage } from "../util/localStorage";
 import { IdeMessengerContext } from "./IdeMessenger";
 
-interface AuthContextType {
+export interface AuthContextType {
   session: ControlPlaneSessionInfo | undefined;
   logout: () => void;
   login: (useOnboarding: boolean) => Promise<boolean>;
@@ -32,11 +32,12 @@ interface AuthContextType {
   organizations: SerializedOrgWithProfiles[];
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+export const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
+export const AuthProvider: React.FC<{
+  children: React.ReactNode;
+  navigate?: (path: string, options?: any) => void;
+}> = ({ children, navigate }) => {
   const dispatch = useAppDispatch();
   const ideMessenger = useContext(IdeMessengerContext);
   // Session
@@ -52,13 +53,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const selectedProfile = useAppSelector(selectSelectedProfile);
 
   const continueLogin = (useOnboarding: boolean, resolve: (result: boolean) => void) => {
-    console.log("[Auth] CANN login with onboarding:", useOnboarding);
     ideMessenger.request("getControlPlaneSessionInfo", {
       silent: false,
       useOnboarding,
     })
     .then((result) => {
-      console.log("[Auth] Login result:", result);
       if (result.status === "error") {
         console.log("[Auth] Login failed:", result.error);
         resolve(false);
@@ -66,7 +65,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
 
       const session = result.content;
-      console.log("[Auth] Login successful, session:", session);
       setSession(session);
 
       if (session && !isOnPremSession(session) && session.account) {
@@ -80,8 +78,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         setLocalStorage("userInfo", userInfo);
         console.log("[Auth] User info cached:", userInfo);
       }
-
-      resolve(true);
+      
+      // 等待session状态更新后再resolve
+      setTimeout(() => {
+        console.log("[Auth] Session updated, resolving login promise");
+        resolve(true);
+      }, 100);
     })
     .catch((error) => {
       console.error("[Auth] Login error:", error);
@@ -101,6 +103,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       }
       
       console.log("[Auth] Continuing with login");
+      
+      // 先清除缓存的用户信息
+      setLocalStorage("userInfo", undefined);
+      setSession(undefined);
+      
       continueLogin(useOnboarding, resolve);
     });
   };
@@ -168,25 +175,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setSession(undefined);
     setLocalStorage("userInfo", undefined);
     console.log("[Auth] User logged out, cache cleared");
-  };
-
-  useEffect(() => {
-    async function init() {
-      const result = await ideMessenger.request("getControlPlaneSessionInfo", {
-        silent: true,
-        useOnboarding: false,
-      });
-      if (result.status === "success") {
-        setSession(result.content);
-      }
+    
+    // 使用navigate函数跳转到登录页面，避免跨域错误
+    if (navigate) {
+      navigate("/login", { replace: true });
     }
-    void init();
-  }, []);
+  };
 
   useWebviewListener(
     "sessionUpdate",
     async (data) => {
-      console.log("[Auth] Session update received:", data.sessionInfo);
       setSession(data.sessionInfo);
       
       if (data.sessionInfo && !isOnPremSession(data.sessionInfo) && data.sessionInfo.account) {
