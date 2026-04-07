@@ -15,12 +15,16 @@
 
 ### 概要
 
-本仓库提供一个轻量的安装脚本 `install_opencode.sh`，用于将本团队的 `AGENTS`/`SKILL` 等资源部署到：
+本仓库提供一个轻量的安装脚本 `install.sh`，用于将本团队资源部署到 Opencode 配置目录：
 
-- 全局（用户）配置： `~/.config/opencode/agent` 与 `~/.config/opencode/skills/`
-- 项目级（仓库内）： `.opencode/agent` 与 `.opencode/skills/`（位于本仓库根目录）
+- 全局（用户）配置：`~/.config/opencode/`
+- 项目级配置：`<target_dir>/.opencode/`
 
-脚本会把团队的 `ascend-pytorch-graph-mode-team.md` 以及以 `ascend-pytorch-` 开头的 skill 文件夹复制到上述路径（覆盖目标同名文件/目录）。
+脚本会执行以下动作：
+
+- 创建/更新 `opencode.json`（确保包含 superpowers plugin）
+- 复制 team 文件 `ascend-pytorch-graph-mode-team.md` 到 `agent/`
+- 复制所有 `ascend-pytorch-*` skill 目录到 `skills/`
 
 ### 推荐安装（运行示例）
 
@@ -28,54 +32,51 @@
 
 ```bash
 # 在当前工作目录进行项目级安装（默认目标为当前工作目录）
-chmod +x teams/ascend-pytorch-graph-mode-team/install_opencode.sh
-teams/ascend-pytorch-graph-mode-team/install_opencode.sh project
+chmod +x teams/ascend-pytorch-graph-mode-team/install.sh
+teams/ascend-pytorch-graph-mode-team/install.sh project
 
 # 在指定目录进行项目级安装（将资源安装到 /path/to/your/project/.opencode/）
-teams/ascend-pytorch-graph-mode-team/install_opencode.sh project /path/to/your/project
+teams/ascend-pytorch-graph-mode-team/install.sh project /path/to/your/project
 
 # 用户级（全局）安装
-teams/ascend-pytorch-graph-mode-team/install_opencode.sh user
+teams/ascend-pytorch-graph-mode-team/install.sh user
 ```
 
 注意：脚本只会按所选模式安装到对应目标（不会同时安装到 project 与 user）。
-
-### 在其他项目中安装
-
-
-如果希望把本团队技能安装到另一个项目（不是当前仓库），可以直接手动复制：
-
-```bash
-# 从本仓库复制到任意项目
-cp -a skills/ascend-pytorch-* /path/to/your/project/.opencode/skills/
-cp teams/ascend-pytorch-graph-mode-team/ascend-pytorch-graph-mode-team.md /path/to/your/project/.opencode/agent/
-```
 
 ### 安装内容一览
 
 | 内容 | 项目级路径 | 用户级路径 |
 |------|-----------|-----------|
-| Skills 技能模块 | `.opencode/skills/<skill>/` | `~/.config/opencode/skills/<skill>/` |
-| Team 描述文件 | `.opencode/agent/ascend-pytorch-graph-mode-team.md` | `~/.config/opencode/agent/ascend-pytorch-graph-mode-team.md` |
+| 配置文件 | `<target_dir>/.opencode/opencode.json` | `~/.config/opencode/opencode.json` |
+| Skills 技能模块 | `<target_dir>/.opencode/skills/<skill>/` | `~/.config/opencode/skills/<skill>/` |
+| Team 描述文件 | `<target_dir>/.opencode/agent/ascend-pytorch-graph-mode-team.md` | `~/.config/opencode/agent/ascend-pytorch-graph-mode-team.md` |
 
 ### 环境校验
 
 执行完安装后，检查目录结构（示例）：
 
 ```
-<repo-root>/
-├── .opencode/
-│   ├── skills/
-│   │   ├── ascend-pytorch-npugraph-ex/
-│   │   └── ascend-pytorch-max-autotune/
-│   └── agent/
-│       └── ascend-pytorch-graph-mode-team.md
-├── teams/
-│   └── ascend-pytorch-graph-mode-team/
-│       └── install_opencode.sh
+<target_dir>/
+└── .opencode/
+    ├── opencode.json
+    ├── agent/
+    │   └── ascend-pytorch-graph-mode-team.md
+    └── skills/
+        ├── ascend-pytorch-max-autotune/
+        └── ascend-pytorch-npugraph-ex/
+```
+
+用户级安装时，对应目录为：
+
+```
+~/.config/opencode/
+├── opencode.json
+├── agent/
+│   └── ascend-pytorch-graph-mode-team.md
 └── skills/
-    ├── ascend-pytorch-npugraph-ex/
-    └── ascend-pytorch-max-autotune/
+    ├── ascend-pytorch-max-autotune/
+    └── ascend-pytorch-npugraph-ex/
 ```
 
 ## 二、快速上手
@@ -121,7 +122,7 @@ opencode
 ### Q: 如何查看帮助信息？
 
 ```bash
-teams/ascend-pytorch-graph-mode-team/install_opencode.sh --help
+teams/ascend-pytorch-graph-mode-team/install.sh --help
 ```
 
 ### Q: 项目级和用户级安装如何选择？
@@ -131,11 +132,8 @@ teams/ascend-pytorch-graph-mode-team/install_opencode.sh --help
 
 ### Q: 如何更新技能模块？
 
-重新执行 `teams/ascend-pytorch-graph-mode-team/install_opencode.sh`（选择相同 scope）即可，脚本会覆盖旧版本。
+重新执行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择相同 scope）即可，脚本会覆盖旧版本。
 
-### Q: 安装后如何保证 opencode 能发现技能？
-
-`install_opencode.sh` 会把 skill 直接安装到 `.opencode/skills/<skill>/`（或用户模式下 `~/.config/opencode/skills/<skill>/`），并把本团队的 `AGENTS.md` 以带标记的方式追加到根路径下的 `AGENTS.md`（`$OPENCODE_CONFIG_DIR/AGENTS.md`），以避免覆盖原有内容。脚本的追加是幂等的（通过 BEGIN/END 标记避免重复追加），因此不会影响已有配置。
 
 ### Q: 两种图模式如何选择？
 
@@ -147,7 +145,6 @@ teams/ascend-pytorch-graph-mode-team/install_opencode.sh --help
 
 ### Q: 使用前需要注意什么？
 
-- 脚本中必须先 `import torch_npu`，再 `import torchair`
 - 每个进程只支持 1 张 NPU 卡
 - 建议先确保模型在 Eager 模式下正确执行
 - TorchAir 目前主要专注于推理场景
@@ -156,7 +153,7 @@ teams/ascend-pytorch-graph-mode-team/install_opencode.sh --help
 
 ## 总结
 
-1. 环境搭建核心两步：克隆仓库 → 运行 `teams/ascend-pytorch-graph-mode-team/install_opencode.sh`（选择 `project` 或 `user`）
+1. 环境搭建核心两步：克隆仓库 → 运行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择 `project` 或 `user`）
 2. `opencode` 是核心交互指令
 3. 助手会根据用户意图自动路由到 npugraph_ex 或 max-autotune 技能
 4. 意图不明确时会通过引导问答帮助选择合适的模式
