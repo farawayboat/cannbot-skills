@@ -9,8 +9,7 @@
 # - A-CON-04: has core responsibilities section
 # - A-CON-05: content length warning (recommended < 500 lines)
 # - A-CON-06: Has responsibility boundary (### 负责 / ### 不负责)
-# - A-CON-07: Agent belongs to defined category (architect/developer/tester/reviewer)
-# - A-CON-08: Declared skill dependencies are referenced in document (warning)
+# - A-CON-07: Declared skill dependencies are referenced in document (info)
 # =============================================================================
 
 set -euo pipefail
