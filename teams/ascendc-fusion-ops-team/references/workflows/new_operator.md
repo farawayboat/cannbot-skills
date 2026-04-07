@@ -101,7 +101,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
 - 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
 
-> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定）
+> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定），`PLATFORM_DRAFT_DIR`：regbase/dag → `docs/knowledge/draft/950`，membase → `docs/knowledge/draft/910b`
 
 **并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
@@ -131,26 +131,26 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **子 agent P3 — 算子结构规范**：
 **调度**：ascendc-fusion-ops-gatherer (sonnet)
 **传入**：
-- platform_dir: {PLATFORM_DIR}
+- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - kernel_mode: {kernel_mode}
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径: docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+文档路径: {PLATFORM_DRAFT_DIR}/op_structure_guide_{kernel_mode}.md, {PLATFORM_DRAFT_DIR}/coding_conventions.md, {PLATFORM_DRAFT_DIR}/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
 **子 agent P4 — Tiling 策略**：
 **调度**：ascendc-fusion-ops-gatherer (sonnet)
 **传入**：
-- platform_dir: {PLATFORM_DIR}
+- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - op_pattern: {op_pattern}
 - op_description: {op_description}
 - matched_pattern: {matched_pattern}
 **Task prompt**：
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
-文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+文档路径: {PLATFORM_DRAFT_DIR}/tiling_strategies.md, {PLATFORM_DRAFT_DIR}/tiling_pattern_{matched_pattern}.md, {PLATFORM_DRAFT_DIR}/tiling_checklist.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
 
@@ -173,8 +173,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   
   查找范围（按优先级）：
   - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
-  - docs/knowledge/draft/{old_platform_dir}/api_reference_sync.md（补充签名细节）
-  - docs/knowledge/draft/{old_platform_dir}/api_reference_host.md（补充签名细节）
+  - {PLATFORM_DRAFT_DIR}/api_reference_sync.md（补充签名细节）
+  - {PLATFORM_DRAFT_DIR}/api_reference_host.md（补充签名细节）
   
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -206,7 +206,8 @@ gate_check post_design 通过后，在实施计划编写前执行设计交叉审
 - spec: output/{op_name}/spec.json
 - design: output/{op_name}/design.md
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
@@ -302,7 +303,8 @@ for each Task in Phase 1:
        - algorithm_cards_section: {algorithm_cards_section}
        - target_soc: {target_soc}
        - category: {category}
-       - PLATFORM_DIR: {PLATFORM_DIR}
+       - COMPILED_DIR: docs/knowledge/compiled
+       - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
        - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见上方知识注入模板）
        **知识资源**：知识已由 MasterAgent 注入 Task prompt，无需自行检索。Sub-agent 仅需 Read：
        - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
@@ -330,7 +332,8 @@ for each Task in Phase 1:
             - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
             - design: output/{op_name}/design.md
             - op_issues: output/{op_name}/op_issues.json
-            - PLATFORM_DIR: {PLATFORM_DIR}
+            - COMPILED_DIR: docs/knowledge/compiled
+            - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
             - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
             **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
             - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
@@ -346,7 +349,8 @@ for each Task in Phase 1:
             - design: output/{op_name}/design.md
             - op_issues: output/{op_name}/op_issues.json
             - fix_state: output/{op_name}/fix_state.md
-            - PLATFORM_DIR: {PLATFORM_DIR}
+            - COMPILED_DIR: docs/knowledge/compiled
+            - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
             - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + 硬件约束）
             **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 
@@ -387,7 +391,8 @@ Phase 1 编译通过后，在 Phase 2 开始前做轻量审查，确保骨架与
 - review_mode: phase1_lite
 - design: output/{op_name}/design.md
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的 API 白名单相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/spec_review_phase1.json 的 verdict 字段
@@ -427,7 +432,8 @@ for each Task in Phase 2:
        - algorithm_cards_section: {algorithm_cards_section}
        - target_soc: {target_soc}
        - category: {category}
-       - PLATFORM_DIR: {PLATFORM_DIR}
+       - COMPILED_DIR: docs/knowledge/compiled
+       - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
        - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见 Step 3.1a 知识注入模板）
        **知识资源**：知识已由 MasterAgent 注入 Task prompt，无需自行检索。Sub-agent 仅需 Read：
        - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）或 950-dag.md（dag）
@@ -457,7 +463,8 @@ Phase 2 全部 Task 完成后：
 - spec: output/{op_name}/spec.json
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/cross_review_code.json
@@ -468,7 +475,8 @@ Phase 2 全部 Task 完成后：
 - design: output/{op_name}/design.md
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的结构规范 + 陷阱 + API 白名单条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/spec_review.json
@@ -477,7 +485,8 @@ Phase 2 全部 Task 完成后：
 **传入**：
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - target_soc: {target_soc}
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/validation_report.md
@@ -495,7 +504,8 @@ Phase 2 全部 Task 完成后：
 - design: output/{op_name}/design.md
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的 API 白名单 + 陷阱 + API 签名，按 deviation 涉及的主题筛选）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/spec_fix_report.json
@@ -506,7 +516,8 @@ Phase 2 全部 Task 完成后：
 **传入**：
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - target_soc: {target_soc}
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/validation_report.md
@@ -548,7 +559,8 @@ Phase 2 全部 Task 完成后：
 - op_name: {op_name}
 - target_soc: {target_soc}
 - ttk_mode: {ttk_mode}
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
 - skills/ascendc-ttk/references/ttk_guide.md
@@ -602,7 +614,8 @@ while round < max_rounds:
   - design: output/{op_name}/design.md
   - spec: output/{op_name}/spec.json
   - op_issues: output/{op_name}/op_issues.json
-  - PLATFORM_DIR: {PLATFORM_DIR}
+  - COMPILED_DIR: docs/knowledge/compiled
+  - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - knowledge_injection: {knowledge_injection}（MasterAgent 全量注入的陷阱 + 硬件约束 + API，见上方模板）
   **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
   **完成判定**：检查 output/{op_name}/precision_fix_summary.json 的 escalate 和 failure_origin 字段
@@ -634,7 +647,8 @@ while round < max_rounds:
   - vendor: {vendor}
   - repo_path: {workspace_root}/{repo}
   - test_method_preference: {test_method_preference}
-  - PLATFORM_DIR: {PLATFORM_DIR}
+  - COMPILED_DIR: docs/knowledge/compiled
+  - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱条目）
   **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
   - skills/ascendc-ttk/references/ttk_guide.md

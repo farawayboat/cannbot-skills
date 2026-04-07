@@ -82,7 +82,8 @@ MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 ne
   - spec: output/{op_name}/spec.json
   - design: output/{op_name}/design.md
   - op_issues: output/{op_name}/op_issues.json
-  - PLATFORM_DIR: {PLATFORM_DIR}
+  - COMPILED_DIR: docs/knowledge/compiled
+  - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
   **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
   **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
@@ -111,7 +112,8 @@ MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 ne
 - design: output/{op_name}/design.md
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见 new_operator.md Step 3.1a 知识注入模板）
 **知识资源（sub-agent 自行 Read）**：
 - docs/knowledge/draft/{old_platform_dir}/api_reference.md 或 regbase/api_reference.md
