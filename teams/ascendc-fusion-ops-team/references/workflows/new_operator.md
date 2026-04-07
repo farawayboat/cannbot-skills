@@ -552,7 +552,7 @@ Phase 2 全部 Task 完成后：
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
 - skills/ascendc-ttk/references/ttk_guide.md
-- docs/knowledge/common/operator_classification.md
+- docs/knowledge/draft/common/operator_classification.md
 **参考 TTK 预置用例**：{workspace_root}/opstest/tbetoolkits/examples/case_store/op/
 **完成判定**：检查 output/{op_name}/precision_report.json 的 success 字段
 

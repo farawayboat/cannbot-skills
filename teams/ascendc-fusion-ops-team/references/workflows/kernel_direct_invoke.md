@@ -39,7 +39,6 @@
 | `op_name` | 用户需求 | snake_case 算子名 |
 | `OpName` | 由 op_name 转换 | PascalCase 类名 |
 | `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
-| `PLATFORM_DIR` | 由 kernel_mode 决定 | regbase/dag → `docs/knowledge/950/`，membase → `docs/knowledge/910b/` |
 | `COMPILED_DIR` | 固定 | `docs/knowledge/compiled` |
 | `PLATFORM_SUFFIX` | 由 kernel_mode 决定 | regbase → `950_regbase`，dag → `950_regbase`，membase → `910b_membase` |
 | `invoke_mode` | 固定 | `"direct"` |
