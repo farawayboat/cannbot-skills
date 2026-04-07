@@ -1,0 +1,13 @@
+---
+type: api
+platform: 950-regbase
+verified: true
+sdk_source: "$INCLUDE_DIR/adv_api/activation/geglu.h:44"
+verified_date: "2026-04-07"
+tags: [api, verified]
+---
+
+# GeGLU
+
+- **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/geglu.h:44`
+- **验证状态**: confirmed (2026-04-07)
