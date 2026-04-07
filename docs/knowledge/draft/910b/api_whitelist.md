@@ -52,6 +52,16 @@
 ### 数据传输 -> api_reference_membase.md §4
 `DataCopy`（LocalTensor 之间、GM 与 LocalTensor 之间）, `DataCopyPad`（含 `PaddingMode::Compact` / `PaddingMode::Normal`）, `DataCopyCustom`, `DataCopyGather`, `DataCopyScatter`, `DataCopyUnAlign`, `DataCopyUnAlignPre`, `DataCopyUnAlignPost`
 
+### UB 内数据重排
+`Transpose(dst, src)` — UB 内 16×16 块转置（仅 uint16/int16/half）
+`Transpose(dst, src, sharedTmpBuffer, TransposeParamsExt)` — 增强转置，支持以下模式：
+- `TRANSPOSE_ND2ND_B16`: 16×16 二维矩阵转置（uint16）
+- `TRANSPOSE_NCHW2NHWC`: [N,C,H,W]→[N,H,W,C]，支持 int8/uint8/int16/uint16/half/int32/uint32/float。cSize∈[0,4095]，hSize*wSize∈[0,4095] 且 hSize*wSize*sizeof(T) 需 32B 对齐
+- `TRANSPOSE_NHWC2NCHW`: [N,H,W,C]→[N,C,H,W]，dtype 同上
+- sharedTmpBuffer 大小（NCHW2NHWC）: `(cSize + 2) * h0 * w0 * sizeof(T)`，其中 8bit: h0=32,w0=32; 16bit: h0=16,w0=16; 32bit: h0=16,w0=8
+`Gather(dst, src, srcOffset, srcBaseAddr, count)` — UB 内按索引 gather：dst[i] = src[srcOffset[i]]
+`Scatter(dst, src, dstOffset, dstBaseAddr, count)` — UB 内按索引 scatter：dst[dstOffset[i]] = src[i]
+
 ### membase 内存管理（membase 核心 API）
 `TPipe` — membase 管道管理器
 `TQue<QuePosition, DEPTH>` — 队列管理（VECIN/VECOUT/VECCALC）
