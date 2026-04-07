@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
+#
+# Copyright (c) 2025 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+#
 """
 Ascend C Host UT CSV 重构辅助脚本
 
@@ -14,6 +22,7 @@ import sys
 from typing import List, Dict, Tuple
 from dataclasses import dataclass
 
+
 @dataclass
 class TensorInfo:
     """Tensor 信息"""
@@ -22,6 +31,7 @@ class TensorInfo:
     data_types: List[str]
     formats: List[str]
 
+
 @dataclass
 class AttrInfo:
     """属性信息"""
@@ -29,6 +39,7 @@ class AttrInfo:
     attr_type: str  # REQUIRED, OPTIONAL
     cpp_type: str   # Int, Float, String, Bool
     default_value: str
+
 
 def parse_def_file(file_path: str) -> Tuple[List[TensorInfo], List[TensorInfo], List[AttrInfo]]:
     """
@@ -105,6 +116,7 @@ def parse_def_file(file_path: str) -> Tuple[List[TensorInfo], List[TensorInfo], 
     
     return inputs, outputs, attrs
 
+
 def generate_csv_headers(inputs: List[TensorInfo], outputs: List[TensorInfo], 
                          attrs: List[AttrInfo], test_type: str = "infershape") -> str:
     """
@@ -140,6 +152,7 @@ def generate_csv_headers(inputs: List[TensorInfo], outputs: List[TensorInfo],
     headers.append("case_annotation")
     
     return ",".join(headers)
+
 
 def generate_param_struct(inputs: List[TensorInfo], outputs: List[TensorInfo], 
                          attrs: List[AttrInfo], op_name: str) -> str:
@@ -184,6 +197,7 @@ def generate_param_struct(inputs: List[TensorInfo], outputs: List[TensorInfo],
         code += f"gert::TilingContextPara::TensorDescription {tensor.name} = TD_DEFAULT;  // {tensor.param_type}\n"
     
     return code
+
 
 def main():
     if len(sys.argv) < 2:
@@ -247,6 +261,7 @@ def main():
         f.write(param_struct + "\n")
     
     print(f"\n已保存到文件: {output_file}")
+
 
 if __name__ == "__main__":
     main()
