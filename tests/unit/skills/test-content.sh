@@ -8,8 +8,7 @@
 # - S-CON-02: description contains domain keywords or trigger context
 # - S-CON-04: has workflow section (## 工作流程 or ## Workflow)
 # - S-CON-05: content length >= 500 lines (warning)
-# - S-CON-06: Skill belongs to defined category (knowledge/template/debug/test/tool)
-# - S-CON-07: Has references section or references/ directory (warning)
+# - S-CON-06: Has references section or references/ directory (info)
 # =============================================================================
 
 set -euo pipefail

@@ -55,4 +55,4 @@ description: Ascend C 算子运行时错误调试技能。用于处理算子运�
 
 - **[debug_workflow.md](references/debug_workflow.md)**：详细调试流程（错误码处理、Kernel挂起、环境检查）
 - **[error_codes.md](references/error_codes.md)**：完整错误码表（基本状态码、内部异常状态码）
-- **[ascendc-env-check skill](../ascendc-env-check/SKILL.md)**：环境变量配置指南
+- **[ascendc-env-check skill](skill:ascendc-env-check)**：环境变量配置指南
