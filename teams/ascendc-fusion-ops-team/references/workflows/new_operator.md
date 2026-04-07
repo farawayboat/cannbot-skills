@@ -97,11 +97,11 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
 - 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
 - API 速查表: `{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
-- N 张算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md（reference_algorithm_cards 有多少读多少）
-- 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
-- 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片
+- 知识卡片（按算子计算模式）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（按需多个，{PATTERN} 由 spec 分析出的计算模式决定，如 reduction, transpose 等）
+- 知识卡片（通用）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
+- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读）
 
-> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定），`PLATFORM_DRAFT_DIR`：regbase/dag → `docs/knowledge/draft/950`，membase → `docs/knowledge/draft/910b`
+> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定）
 
 **并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
@@ -131,26 +131,26 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **子 agent P3 — 算子结构规范**：
 **调度**：ascendc-fusion-ops-gatherer (sonnet)
 **传入**：
-- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - kernel_mode: {kernel_mode}
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径: {PLATFORM_DRAFT_DIR}/op_structure_guide_{kernel_mode}.md, {PLATFORM_DRAFT_DIR}/coding_conventions.md, {PLATFORM_DRAFT_DIR}/repo_cmake_conventions.md
+文档路径（regbase/dag）: docs/knowledge/draft/950/op_structure_guide_{kernel_mode}.md, docs/knowledge/draft/950/coding_conventions.md, docs/knowledge/draft/common/repo_cmake_conventions.md
+文档路径（membase）: docs/knowledge/draft/910b/op_structure_guide_membase.md, docs/knowledge/draft/910b/coding_conventions.md, docs/knowledge/draft/common/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
 **子 agent P4 — Tiling 策略**：
 **调度**：ascendc-fusion-ops-gatherer (sonnet)
 **传入**：
-- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - op_pattern: {op_pattern}
 - op_description: {op_description}
 - matched_pattern: {matched_pattern}
 **Task prompt**：
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
-文档路径: {PLATFORM_DRAFT_DIR}/tiling_strategies.md, {PLATFORM_DRAFT_DIR}/tiling_pattern_{matched_pattern}.md, {PLATFORM_DRAFT_DIR}/tiling_checklist.md
+文档路径: {COMPILED_DIR}/knowledge_cards_tiling_{PLATFORM_SUFFIX}.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_{PLATFORM_SUFFIX}.md
+如有 common 版本也读: {COMPILED_DIR}/knowledge_cards_tiling_common.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_common.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
 
@@ -173,8 +173,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
   
   查找范围（按优先级）：
   - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
-  - {PLATFORM_DRAFT_DIR}/api_reference_sync.md（补充签名细节）
-  - {PLATFORM_DRAFT_DIR}/api_reference_host.md（补充签名细节）
+  - docs/knowledge/draft/950/api_reference_sync.md 或 docs/knowledge/draft/910b/api_reference_sync.md（补充签名细节，按平台选择）
+  - docs/knowledge/draft/950/api_reference_host.md 或 docs/knowledge/draft/910b/api_reference_host.md（补充签名细节，按平台选择）
   
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -279,6 +279,10 @@ MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 im
 ## 必读陷阱
 {从 compiled/pitfalls 中筛选与当前 Task 相关的条目}
 {筛选依据：Task 中涉及的 dtype、计算类型、API 名称}
+
+## 知识卡片参考
+{从 compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 提取的代码模板和已知陷阱}
+{从 compiled/knowledge_cards_{PATTERN}_common.md 提取的通用技巧（如存在）}
 ```
 
 注入量目标：~150-250 行。MasterAgent 做筛选，不全量注入。
@@ -593,6 +597,10 @@ Phase 2 全部 Task 完成后：
 
 ## 当前算子使用的 API
 {从 design.md 提取的 API 列表及签名}
+
+## 知识卡片（相关模式）
+{compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 全文}
+{compiled/knowledge_cards_{PATTERN}_common.md 全文（如存在）}
 ```
 
 调试阶段 pitfalls 全量注入（~300 行），不做筛选。
