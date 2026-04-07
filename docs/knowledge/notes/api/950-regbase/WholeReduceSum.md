@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # WholeReduceSum
 
+全局归约求和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:145`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -37,3 +39,8 @@ void WholeReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t mask, const int32_t repeatTime, const int32_t dstRepStride, const int32_t srcBlkStride,
     const int32_t srcRepStride);
 ```
+
+## 相关
+
+- [[ReduceSum]] — 维度归约版本
+- [[BlockReduceSum]] — 块级版本

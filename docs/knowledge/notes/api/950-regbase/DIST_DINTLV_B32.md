@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # DIST_DINTLV_B32
 
+数据搬运分布模式：去交织（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:221`
 - **验证状态**: confirmed (2026-04-07)

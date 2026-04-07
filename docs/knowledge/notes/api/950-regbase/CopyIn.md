@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # CopyIn
 
+输入数据搬入。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:71`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -16,3 +18,8 @@ tags: [api, verified]
 ```cpp
 bool CopyIn(int32_t progress);
 ```
+
+## 相关
+
+- [[CopyOut]] — 方向相反
+- [[DataCopy]] — 底层搬运

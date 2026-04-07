@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Compute
 
+执行计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:72`
 - **验证状态**: confirmed (2026-04-07)
 

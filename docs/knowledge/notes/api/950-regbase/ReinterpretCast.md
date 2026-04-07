@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # ReinterpretCast
 
+内存重解释类型转换。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:148`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Cast]] — 类型转换

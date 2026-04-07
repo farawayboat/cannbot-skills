@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # GetSubBlockNum
 
+获取子 Block 总数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[GetSubBlockIdx]] — 子块索引

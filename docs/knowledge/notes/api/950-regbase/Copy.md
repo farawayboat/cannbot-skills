@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Copy
 
+数据拷贝。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:172`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -32,3 +34,8 @@ template <typename T, bool isSetMask = true>
 __inout_pipe__(V) void Copy(const LocalTensor<T> &dst, const LocalTensor<T> &src,
     const uint32_t count);
 ```
+
+## 相关
+
+- [[DataCopy]] — 数据搬运
+- [[Move]] — 数据移动

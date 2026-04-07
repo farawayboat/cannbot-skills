@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # UnPack
 
+数据解包。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:63`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -17,3 +19,7 @@ tags: [api, verified]
 template <HighLowPart part = HighLowPart::LOWEST>
 void UnPack(MaskReg& dst, MaskReg& src);
 ```
+
+## 相关
+
+- [[Pack]] — 逆操作

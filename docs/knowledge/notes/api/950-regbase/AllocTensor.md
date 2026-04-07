@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # AllocTensor
 
+分配 Tensor 缓冲区。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:53`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -25,3 +27,8 @@ template <typename T> __sync_alias__ void AllocTensor(LocalTensor<T>& tensor);
 template <typename T> __aicore__ inline LocalTensor<T> DeQue();
 template <typename T> LocalTensor<T> AllocTensor();
 ```
+
+## 相关
+
+- [[FreeTensor]] — 逆操作
+- [[InitBuffer]] — 缓冲区初始化

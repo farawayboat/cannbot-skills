@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # And
 
+逐元素按位与。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:356`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -40,3 +42,9 @@ void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Or]] — 位运算
+- [[Xor]] — 位运算
+- [[Not]] — 位运算

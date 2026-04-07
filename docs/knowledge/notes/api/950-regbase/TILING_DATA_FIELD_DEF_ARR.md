@@ -9,5 +9,12 @@ tags: [api, verified]
 
 # TILING_DATA_FIELD_DEF_ARR
 
+定义 Tiling 数据数组字段。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/hccl/hccl_tilingdata.h:30`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[TILING_DATA_FIELD_DEF]] — 普通字段
+- [[TILING_DATA_FIELD_DEF_STRUCT]] — 结构体字段

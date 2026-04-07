@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # COUNTER
 
+计数器枚举常量。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:101`
 - **验证状态**: confirmed (2026-04-07)

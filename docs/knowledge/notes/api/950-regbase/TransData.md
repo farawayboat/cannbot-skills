@@ -9,5 +9,12 @@ tags: [api, verified]
 
 # TransData
 
+数据格式转换搬运。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/transpose/transdata.h:32`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Transpose]] — 转置
+- [[DataCopy]] — 数据搬运

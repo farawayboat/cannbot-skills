@@ -4,12 +4,16 @@
 
 # A1
 
+队列位置枚举（A1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:158`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # A2
+
+队列位置枚举（A2）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -18,6 +22,8 @@
 
 # ALL
 
+掩码常量（全选）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -25,12 +31,16 @@
 
 # ALLF
 
+掩码常量（全1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:200`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Abs
+
+逐元素取绝对值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:174`
 - **验证状态**: confirmed (2026-04-07)
@@ -69,6 +79,8 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 
 # Acos
 
+逐元素求反余弦。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:68`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -82,6 +94,8 @@ T Acos(T x);
 ---
 
 # Add
+
+逐元素相加。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
@@ -120,6 +134,8 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # AddRelu
 
+逐元素相加后 ReLU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:468`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -157,6 +173,8 @@ void AddRelu(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Adds
 
+Tensor 与标量相加。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -170,6 +188,8 @@ void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # AllocTensor
+
+分配 Tensor 缓冲区。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:53`
 - **验证状态**: confirmed (2026-04-07)
@@ -192,6 +212,8 @@ template <typename T> LocalTensor<T> AllocTensor();
 ---
 
 # And
+
+逐元素按位与。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:356`
 - **验证状态**: confirmed (2026-04-07)
@@ -230,6 +252,8 @@ void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Arange
 
+生成等差序列。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_arange_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -244,6 +268,8 @@ void Arange(S& dstReg, U scalarValue);
 
 # AscendAntiQuant
 
+反量化计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_antiquant.h:40`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -253,6 +279,8 @@ void Arange(S& dstReg, U scalarValue);
 
 # AscendDequant
 
+反量化计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_dequant_tiling.h:23`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -260,12 +288,16 @@ void Arange(S& dstReg, U scalarValue);
 
 # AscendQuant
 
+量化计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_quant.h:13`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Asin
+
+逐元素求反正弦。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:65`
 - **验证状态**: confirmed (2026-04-07)
@@ -281,6 +313,8 @@ T Asin(T x);
 
 # Atan
 
+逐元素求反正切。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -294,6 +328,8 @@ T Atan(T x);
 ---
 
 # Axpy
+
+逐元素标量乘加（dst = src0 + scalar * src1）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_ternary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
@@ -330,12 +366,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # B1
 
+队列位置枚举（B1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:287`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # B2
+
+队列位置枚举（B2）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_config.h:186`
 - **验证状态**: confirmed (2026-04-07)
@@ -344,6 +384,8 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # BEGIN_TILING_DATA_DEF
 
+开始 Tiling 数据结构定义。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:22`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -351,12 +393,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # BatchNorm
 
+批归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/batchnorm_tiling.h:17`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # BlockReduceMax
+
+块内归约求最大值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:63`
 - **验证状态**: confirmed (2026-04-07)
@@ -391,6 +437,8 @@ void BlockReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # BlockReduceMin
 
+块内归约求最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:79`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -423,6 +471,8 @@ void BlockReduceMin(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 ---
 
 # BlockReduceSum
+
+块内归约求和。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
@@ -457,6 +507,8 @@ void BlockReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # Brcb
 
+广播拷贝。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_brcb_intf.h:46`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -480,12 +532,16 @@ void Brcb(const LocalTensor<T>& dst, const LocalTensor<T>& src0, const uint8_t r
 
 # Broadcast
 
+广播数据。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/broadcast.h:43`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # CAST_NONE
+
+类型转换模式：无转换。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -494,12 +550,16 @@ void Brcb(const LocalTensor<T>& dst, const LocalTensor<T>& src0, const uint8_t r
 
 # CAST_RINT
 
+类型转换模式：四舍五入。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_quant_utils.h:50`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # CMPMODE
+
+比较模式枚举。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
@@ -508,12 +568,16 @@ void Brcb(const LocalTensor<T>& dst, const LocalTensor<T>& src0, const uint8_t r
 
 # CO1
 
+队列位置枚举（CO1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tiling_base.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # CO2
+
+队列位置枚举（CO2）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_tiling_base.h:108`
 - **验证状态**: confirmed (2026-04-07)
@@ -522,12 +586,16 @@ void Brcb(const LocalTensor<T>& dst, const LocalTensor<T>& src0, const uint8_t r
 
 # COUNTER
 
+计数器枚举常量。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:101`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Cast
+
+类型转换。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_scalar_intf.h:59`
 - **验证状态**: confirmed (2026-04-07)
@@ -543,12 +611,16 @@ U Cast(T valueIn);
 
 # CastTrait
 
+类型转换特性。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Ceil
+
+逐元素向上取整。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -564,12 +636,16 @@ T Ceil(T x);
 
 # CeilAlign
 
+向上对齐。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1530`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Compare
+
+逐元素比较。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -584,6 +660,8 @@ void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
 ---
 
 # CompareScalar
+
+Tensor 与标量比较。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_cmpsel_intf.h:124`
 - **验证状态**: confirmed (2026-04-07)
@@ -624,6 +702,8 @@ void CompareScalar(const T2& dst, const T3& src0, const T4& src1, CMPMODE cmpMod
 
 # Compares
 
+Tensor 与标量逐元素比较。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -638,6 +718,8 @@ void Compares(MaskReg& dst, U& srcReg, S scalarValue, MaskReg& mask);
 
 # Compute
 
+执行计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:72`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -650,6 +732,8 @@ bool Compute(int32_t progress);
 ---
 
 # Copy
+
+数据拷贝。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:172`
 - **验证状态**: confirmed (2026-04-07)
@@ -680,6 +764,8 @@ __inout_pipe__(V) void Copy(const LocalTensor<T> &dst, const LocalTensor<T> &src
 
 # CopyIn
 
+输入数据搬入。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:71`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -693,6 +779,8 @@ bool CopyIn(int32_t progress);
 
 # CopyOut
 
+输出数据搬出。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:73`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -705,6 +793,8 @@ bool CopyOut(int32_t progress);
 ---
 
 # Cos
+
+逐元素求余弦。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:51`
 - **验证状态**: confirmed (2026-04-07)
@@ -720,6 +810,8 @@ T Cos(T x);
 
 # Cosh
 
+逐元素求双曲余弦。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:54`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -734,6 +826,8 @@ T Cosh(T x);
 
 # CreateMask
 
+创建掩码。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -747,6 +841,8 @@ MaskReg CreateMask();
 ---
 
 # CreateVecIndex
+
+创建向量索引。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_createvecindex_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -773,6 +869,8 @@ __in_pipe__(S) __out_pipe__(V) void CreateVecIndex(LocalTensor<T> dst, const T &
 
 # CrossCoreSetFlag
 
+跨核设置同步标志。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:88`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -786,6 +884,8 @@ void CrossCoreSetFlag(uint16_t flagId);
 ---
 
 # CrossCoreWaitFlag
+
+跨核等待同步标志。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:91`
 - **验证状态**: confirmed (2026-04-07)
@@ -801,12 +901,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # CumSum
 
+逐元素累积求和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/cumsum.h:58`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_BLK
+
+数据搬运分布模式：块模式。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:217`
 - **验证状态**: confirmed (2026-04-07)
@@ -815,12 +919,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_BRC_B16
 
+数据搬运分布模式：广播（16bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:206`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_BRC_B32
+
+数据搬运分布模式：广播（32bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:207`
 - **验证状态**: confirmed (2026-04-07)
@@ -829,12 +937,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_BRC_B8
 
+数据搬运分布模式：广播（8bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:205`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_DINTLV_B16
+
+数据搬运分布模式：去交织（16bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:214`
 - **验证状态**: confirmed (2026-04-07)
@@ -843,12 +955,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_DINTLV_B32
 
+数据搬运分布模式：去交织（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:221`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_E2B_B16
+
+数据搬运分布模式：E2B（16bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:218`
 - **验证状态**: confirmed (2026-04-07)
@@ -857,12 +973,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_E2B_B32
 
+数据搬运分布模式：E2B（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:219`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_FIRST_ELEMENT_B16
+
+数据搬运分布模式：首元素（16bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:240`
 - **验证状态**: confirmed (2026-04-07)
@@ -871,12 +991,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_FIRST_ELEMENT_B32
 
+数据搬运分布模式：首元素（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:241`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_INTLV_B16
+
+数据搬运分布模式：交织（16bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:245`
 - **验证状态**: confirmed (2026-04-07)
@@ -885,12 +1009,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_INTLV_B32
 
+数据搬运分布模式：交织（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:247`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_NORM
+
+数据搬运分布模式：常规。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_datacopy_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -899,12 +1027,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_NORM_B16
 
+数据搬运分布模式：常规（16bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:237`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_NORM_B32
+
+数据搬运分布模式：常规（32bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:238`
 - **验证状态**: confirmed (2026-04-07)
@@ -913,12 +1045,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_NORM_B8
 
+数据搬运分布模式：常规（8bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:236`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_PACK4_B32
+
+数据搬运分布模式：四路打包（32bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:248`
 - **验证状态**: confirmed (2026-04-07)
@@ -927,12 +1063,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_PACK_B16
 
+数据搬运分布模式：打包（16bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:242`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_PACK_B32
+
+数据搬运分布模式：打包（32bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:243`
 - **验证状态**: confirmed (2026-04-07)
@@ -941,12 +1081,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_UNPACK4_B8
 
+数据搬运分布模式：四路解包（8bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:222`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DIST_UNPACK_B16
+
+数据搬运分布模式：解包（16bit）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:216`
 - **验证状态**: confirmed (2026-04-07)
@@ -955,6 +1099,8 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_UNPACK_B32
 
+数据搬运分布模式：解包（32bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:220`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -962,12 +1108,16 @@ void CrossCoreWaitFlag(uint16_t flagId);
 
 # DIST_UNPACK_B8
 
+数据搬运分布模式：解包（8bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:215`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # DataCacheCleanAndInvalid
+
+数据缓存清除与无效化。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_cache_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
@@ -986,6 +1136,8 @@ void DataCacheCleanAndInvalid(const LocalTensor<T>& dst);
 ---
 
 # DataCopy
+
+数据搬运。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
@@ -1110,6 +1262,8 @@ void DataCopy(const LocalTensor<T> &dst, const GlobalTensor<T> &src,
 
 # DataCopyPad
 
+带 Padding 的数据搬运。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:359`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1162,6 +1316,8 @@ void DataCopyPad(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # DeInterleave
 
+数据去交织。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:93`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1194,6 +1350,8 @@ void DeInterleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 
 # Div
 
+逐元素相除。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:178`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1221,6 +1379,8 @@ void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Divs
 
+Tensor 与标量相除。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:530`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1242,12 +1402,16 @@ void Divs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # DropOut
 
+逐元素随机丢弃（Dropout）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/filter/dropout.h:40`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Duplicate
+
+广播标量填充 Tensor。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
@@ -1290,12 +1454,16 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # END_TILING_DATA_DEF
 
+结束 Tiling 数据结构定义。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:89`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Erf
+
+逐元素求误差函数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:329`
 - **验证状态**: confirmed (2026-04-07)
@@ -1310,6 +1478,8 @@ T Erf(T x);
 ---
 
 # Exp
+
+逐元素求指数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:87`
 - **验证状态**: confirmed (2026-04-07)
@@ -1335,6 +1505,8 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 
 # FasterGelu
 
+逐元素快速 GELU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:79`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1342,12 +1514,16 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 
 # Fill
 
+填充 Tensor 为指定值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:54`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Floor
+
+逐元素向下取整。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:27`
 - **验证状态**: confirmed (2026-04-07)
@@ -1363,6 +1539,8 @@ T Floor(T x);
 
 # Fmod
 
+逐元素求浮点模。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/fmod_tiling.h:36`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1370,12 +1548,16 @@ T Floor(T x);
 
 # Frac
 
+逐元素取小数部分。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/frac_tiling.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # FreeTensor
+
+释放 Tensor 缓冲区。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:59`
 - **验证状态**: confirmed (2026-04-07)
@@ -1389,6 +1571,8 @@ template <typename T> void FreeTensor(LocalTensor<T>& tensor);
 ---
 
 # FusedAbsSub
+
+逐元素先相减再取绝对值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:720`
 - **验证状态**: confirmed (2026-04-07)
@@ -1404,6 +1588,8 @@ void FusedAbsSub(const LocalTensor<T> &dst, const LocalTensor<T> &src0,
 ---
 
 # FusedMulAdd
+
+逐元素乘加融合。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:560`
 - **验证状态**: confirmed (2026-04-07)
@@ -1442,12 +1628,16 @@ void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # GM
 
+全局内存标识。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/core_mng/roc/kernel_operator_cube_group_intf.h:135`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Gather
+
+按索引收集数据。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_intf.h:62`
 - **验证状态**: confirmed (2026-04-07)
@@ -1489,6 +1679,8 @@ void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # GatherMask
 
+按掩码收集数据。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_mask_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1511,12 +1703,16 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # GeGLU
 
+GeGLU 门控激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/geglu.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Gelu
+
+逐元素 GELU 激活。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:43`
 - **验证状态**: confirmed (2026-04-07)
@@ -1525,6 +1721,8 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # GetBlockIdx
 
+获取当前 Block 索引。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1532,12 +1730,16 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # GetBlockNum
 
+获取 Block 总数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetCtrlSpr
+
+读取控制特殊寄存器。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
@@ -1555,6 +1757,8 @@ static int64_t GetCtrlSpr();
 
 # GetDim
 
+获取 Tensor 指定维度大小。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_list_tensor_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1562,12 +1766,16 @@ static int64_t GetCtrlSpr();
 
 # GetPhyAddr
 
+获取 Tensor 物理地址。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:203`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetShapeSize
+
+获取 Tensor 形状总大小。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:116`
 - **验证状态**: confirmed (2026-04-07)
@@ -1578,12 +1786,16 @@ static int64_t GetCtrlSpr();
 
 # GetSubBlockIdx
 
+获取当前子 Block 索引。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:39`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetSubBlockNum
+
+获取子 Block 总数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
@@ -1592,12 +1804,16 @@ static int64_t GetCtrlSpr();
 
 # GetTPipePtr
 
+获取 TPipe 指针。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:78`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetThreadIdx
+
+获取当前线程索引。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -1613,6 +1829,8 @@ int32_t GetThreadIdx();
 
 # GetThreadNum
 
+获取线程总数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1627,6 +1845,8 @@ int32_t GetThreadNum();
 
 # GetValue
 
+获取 Tensor 指定位置的值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:159`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1634,12 +1854,16 @@ int32_t GetThreadNum();
 
 # GroupNorm
 
+组归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/groupnorm_tiling.h:23`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # HIGHEST
+
+精度模式枚举（最高精度）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:177`
 - **验证状态**: confirmed (2026-04-07)
@@ -1649,6 +1873,8 @@ int32_t GetThreadNum();
 ---
 
 # InitBuffer
+
+初始化缓冲区。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:229`
 - **验证状态**: confirmed (2026-04-07)
@@ -1673,6 +1899,8 @@ template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 ---
 
 # Interleave
+
+数据交织。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:77`
 - **验证状态**: confirmed (2026-04-07)
@@ -1699,6 +1927,8 @@ void Interleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 
 # KERNEL_LOG
 
+内核日志输出。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:134`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1708,12 +1938,16 @@ void Interleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 
 # L1
 
+队列位置枚举（L1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:286`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # LOWEST
+
+精度模式枚举（最低精度）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_duplicate_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
@@ -1722,12 +1956,16 @@ void Interleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 
 # LayerNorm
 
+层归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/deepnorm.h:13`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # LeakyRelu
+
+逐元素 Leaky ReLU 激活。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
@@ -1742,6 +1980,8 @@ void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # Ln
+
+逐元素求自然对数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:116`
 - **验证状态**: confirmed (2026-04-07)
@@ -1767,6 +2007,8 @@ void Ln(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& cou
 
 # LocalMemBar
 
+本地内存屏障。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1780,6 +2022,8 @@ void LocalMemBar();
 ---
 
 # Log
+
+逐元素求对数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_unary_intf.h:49`
 - **验证状态**: confirmed (2026-04-07)
@@ -1795,12 +2039,16 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # LogSoftMax
 
+Log-Softmax 归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/logsoftmax.h:47`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # MERGING
+
+掩码模式：合并。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
@@ -1809,12 +2057,16 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # MTE2_MTE3
 
+管道事件枚举（MTE2 到 MTE3）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:2113`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # MTE2_V
+
+管道事件枚举（MTE2 到 V）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1504`
 - **验证状态**: confirmed (2026-04-07)
@@ -1823,12 +2075,16 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # Matmul
 
+矩阵乘法。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/bmm_tiling.h:28`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Max
+
+逐元素取最大值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:276`
 - **验证状态**: confirmed (2026-04-07)
@@ -1867,6 +2123,8 @@ void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Maxs
 
+Tensor 与标量逐元素取最大值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:36`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1881,12 +2139,16 @@ void Maxs(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # Mean
 
+对所有输入元素求均值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/mean.h:54`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Min
+
+逐元素取最小值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:316`
 - **验证状态**: confirmed (2026-04-07)
@@ -1925,6 +2187,8 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Mins
 
+Tensor 与标量逐元素取最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:39`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1938,6 +2202,8 @@ void Mins(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # Move
+
+数据移动。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -1956,6 +2222,8 @@ void Move(U& dstReg, U& srcReg);
 ---
 
 # Mul
+
+逐元素相乘。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:137`
 - **验证状态**: confirmed (2026-04-07)
@@ -1994,6 +2262,8 @@ void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # MulAddDst
 
+逐元素乘加（dst = src0 * src1 + dst）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:236`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2031,6 +2301,8 @@ void MulAddDst(const LocalTensor<T>& dst, const LocalTensor<U>& src0,
 
 # Mull
 
+逐元素相乘（长精度输出）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:700`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2056,6 +2328,8 @@ void Mull(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 
 # Muls
 
+Tensor 与标量相乘。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2070,12 +2344,16 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # NONE
 
+枚举常量（无）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1083`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # NORMAL
+
+枚举常量（NORMAL）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:97`
 - **验证状态**: confirmed (2026-04-07)
@@ -2084,12 +2362,16 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # NO_SAT
 
+饱和模式：不饱和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:17`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Normal
+
+正态分布随机数生成。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:358`
 - **验证状态**: confirmed (2026-04-07)
@@ -2098,12 +2380,16 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # Normalize
 
+向量归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/normalize.h:52`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Not
+
+逐元素按位取反。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:350`
 - **验证状态**: confirmed (2026-04-07)
@@ -2137,6 +2423,8 @@ void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 ---
 
 # Or
+
+逐元素按位或。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:396`
 - **验证状态**: confirmed (2026-04-07)
@@ -2175,6 +2463,8 @@ void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Pack
 
+数据打包。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:60`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2189,12 +2479,16 @@ void Pack(MaskReg& dst, MaskReg& src);
 
 # Pad
 
+数据填充。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_mm_intf.h:141`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # PaddingMode
+
+填充模式枚举。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:358`
 - **验证状态**: confirmed (2026-04-07)
@@ -2203,12 +2497,16 @@ void Pack(MaskReg& dst, MaskReg& src);
 
 # PipeBarrier
 
+流水线屏障同步。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:262`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Power
+
+逐元素求幂。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/power.h:13`
 - **验证状态**: confirmed (2026-04-07)
@@ -2217,6 +2515,8 @@ void Pack(MaskReg& dst, MaskReg& src);
 
 # REGISTER_TILING_DATA_CLASS
 
+注册 Tiling 数据类。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:91`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2224,12 +2524,16 @@ void Pack(MaskReg& dst, MaskReg& src);
 
 # ReGlu
 
+ReGLU 门控激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/reglu_tiling.h:25`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Reciprocal
+
+逐元素求倒数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:217`
 - **验证状态**: confirmed (2026-04-07)
@@ -2256,6 +2560,8 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # ReduceAll
 
+对所有元素做逻辑与归约。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:369`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2263,12 +2569,16 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # ReduceAny
 
+对所有元素做逻辑或归约。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:318`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ReduceMax
+
+对指定维度求最大值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:221`
 - **验证状态**: confirmed (2026-04-07)
@@ -2309,12 +2619,16 @@ void ReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # ReduceMean
 
+对指定维度求均值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:62`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ReduceMin
+
+对指定维度求最小值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:237`
 - **验证状态**: confirmed (2026-04-07)
@@ -2355,12 +2669,16 @@ void ReduceMin(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # ReduceProd
 
+对指定维度求积。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:267`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ReduceSum
+
+对指定维度求和。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:252`
 - **验证状态**: confirmed (2026-04-07)
@@ -2398,12 +2716,16 @@ void ReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # RegTensor
 
+寄存器 Tensor 类型。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_struct_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ReinterpretCast
+
+内存重解释类型转换。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:148`
 - **验证状态**: confirmed (2026-04-07)
@@ -2412,12 +2734,16 @@ void ReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # Relu
 
+逐元素 ReLU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:454`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ResetMask
+
+重置向量掩码。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:117`
 - **验证状态**: confirmed (2026-04-07)
@@ -2428,12 +2754,16 @@ void ReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # RmsNorm
 
+RMS 归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/rmsnorm.h:46`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Round
+
+逐元素四舍五入。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:21`
 - **验证状态**: confirmed (2026-04-07)
@@ -2449,12 +2779,16 @@ T Round(T x);
 
 # RoundMode
 
+舍入模式枚举。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_scalar_intf.h:58`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Rsqrt
+
+逐元素求平方根倒数。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:263`
 - **验证状态**: confirmed (2026-04-07)
@@ -2480,6 +2814,8 @@ void Rsqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& 
 
 # SAT
 
+饱和模式：饱和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:145`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2487,12 +2823,16 @@ void Rsqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& 
 
 # SELMODE
 
+选择模式枚举。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_cmpsel_intf.h:187`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Select
+
+根据条件选择元素。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
@@ -2507,6 +2847,8 @@ void Select(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 
 # SetCtrlSpr
 
+写入控制特殊寄存器。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:73`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2520,6 +2862,8 @@ static void SetCtrlSpr(int64_t value);
 ---
 
 # SetFlag
+
+设置同步标志。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
@@ -2538,6 +2882,8 @@ void SetFlag(TEventID id);
 
 # SetGlobalBuffer
 
+设置全局缓冲区地址。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:241`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2554,6 +2900,8 @@ void SetGlobalBuffer(__gm__ PrimType* buffer);
 
 # SetMaskCount
 
+按计数设置向量掩码。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:169`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2561,12 +2909,16 @@ void SetGlobalBuffer(__gm__ PrimType* buffer);
 
 # SetMaskNorm
 
+按常规模式设置向量掩码。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:174`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # SetValue
+
+设置 Tensor 指定位置的值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:149`
 - **验证状态**: confirmed (2026-04-07)
@@ -2589,6 +2941,8 @@ void SetValue(const uint64_t offset, PrimType value);
 
 # SetVectorMask
 
+设置向量掩码。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:98`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2596,12 +2950,16 @@ void SetValue(const uint64_t offset, PrimType value);
 
 # Shape
 
+Tensor 形状类。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_conv2d_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ShiftLeft
+
+逐元素左移。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:430`
 - **验证状态**: confirmed (2026-04-07)
@@ -2627,6 +2985,8 @@ void ShiftLeft(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # ShiftLefts
 
+Tensor 与标量逐元素左移。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:42`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2640,6 +3000,8 @@ void ShiftLefts(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # ShiftRight
+
+逐元素右移。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:445`
 - **验证状态**: confirmed (2026-04-07)
@@ -2665,6 +3027,8 @@ void ShiftRight(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # ShiftRights
 
+Tensor 与标量逐元素右移。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2679,12 +3043,16 @@ void ShiftRights(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # Sigmoid
 
+逐元素 Sigmoid 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/sigmoid.h:13`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Sign
+
+逐元素取符号。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/sign.h:50`
 - **验证状态**: confirmed (2026-04-07)
@@ -2693,6 +3061,8 @@ void ShiftRights(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # Silu
 
+逐元素 SiLU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/silu.h:43`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2700,12 +3070,16 @@ void ShiftRights(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # SimpleSoftMax
 
+简化 Softmax 归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/simplesoftmax.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Sin
+
+逐元素求正弦。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:79`
 - **验证状态**: confirmed (2026-04-07)
@@ -2721,6 +3095,8 @@ T Sin(T x);
 
 # Sinh
 
+逐元素求双曲正弦。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:82`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2735,6 +3111,8 @@ T Sinh(T x);
 
 # SoftMax
 
+Softmax 归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/softmax.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2742,12 +3120,16 @@ T Sinh(T x);
 
 # SoftmaxGrad
 
+Softmax 反向梯度计算。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/softmaxgrad.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Sort
+
+排序。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_proposal_intf.h:53`
 - **验证状态**: confirmed (2026-04-07)
@@ -2774,6 +3156,8 @@ void Sort(const LocalTensor<T> &dst, const LocalTensor<T> &concat,
 
 # Sqrt
 
+逐元素求平方根。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:307`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2798,12 +3182,16 @@ void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& c
 
 # StorageShape
 
+Tensor 存储形状类。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/utils/context/context_builder_impl.h:84`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Sub
+
+逐元素相减。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:97`
 - **验证状态**: confirmed (2026-04-07)
@@ -2842,6 +3230,8 @@ void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # SubRelu
 
+逐元素相减后 ReLU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:657`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2878,6 +3268,8 @@ void SubRelu(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # Subs
 
+Tensor 与标量相减。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:492`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2899,12 +3291,16 @@ void Subs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # Sum
 
+对所有输入元素求和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # SwiGLU
+
+SwiGLU 门控激活。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/swiglu.h:46`
 - **验证状态**: confirmed (2026-04-07)
@@ -2913,12 +3309,16 @@ void Subs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # Swish
 
+逐元素 Swish 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/swish.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # SyncAll
+
+全局同步。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
@@ -2946,12 +3346,16 @@ void SyncAll();
 
 # TILING_DATA_FIELD_DEF
 
+定义 Tiling 数据字段。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:23`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # TILING_DATA_FIELD_DEF_ARR
+
+定义 Tiling 数据数组字段。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/hccl/hccl_tilingdata.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -2960,12 +3364,16 @@ void SyncAll();
 
 # TILING_DATA_FIELD_DEF_STRUCT
 
+定义 Tiling 数据结构体字段。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:94`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Tan
+
+逐元素求正切。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:23`
 - **验证状态**: confirmed (2026-04-07)
@@ -2981,6 +3389,8 @@ T Tan(T x);
 
 # Tanh
 
+逐元素求双曲正切。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:26`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2995,6 +3405,8 @@ T Tanh(T x);
 
 # TopK
 
+取前 K 个最大值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/sort/topk.h:83`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3002,12 +3414,16 @@ T Tanh(T x);
 
 # TransData
 
+数据格式转换搬运。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/transpose/transdata.h:32`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Transpose
+
+转置数据。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_transpose_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
@@ -3034,6 +3450,8 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 
 # Trunc
 
+逐元素截断取整。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3048,6 +3466,8 @@ T Trunc(T x);
 
 # Truncate
 
+逐元素截断取整。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:36`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3061,6 +3481,8 @@ void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
 
 # UB
 
+队列位置枚举（UB）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:261`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3068,12 +3490,16 @@ void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
 
 # UNKNOWN
 
+枚举常量（未知）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:135`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # UintDiv
+
+无符号整数除法。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_math_intf.h:19`
 - **验证状态**: confirmed (2026-04-07)
@@ -3089,6 +3515,8 @@ T UintDiv(T dividend, T magic, T shift);
 
 # UnPack
 
+数据解包。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:63`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3103,12 +3531,16 @@ void UnPack(MaskReg& dst, MaskReg& src);
 
 # UnPad
 
+去除数据填充。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/pad.h:90`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # UpdateMask
+
+更新掩码。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
@@ -3124,12 +3556,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # VECCALC
 
+向量计算管道标识。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:287`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # VEC_LOAD
+
+向量加载管道标识。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:257`
 - **验证状态**: confirmed (2026-04-07)
@@ -3138,12 +3574,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # VEC_STORE
 
+向量存储管道标识。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:256`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # VL1
+
+队列位置枚举（VL1）。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:187`
 - **验证状态**: confirmed (2026-04-07)
@@ -3152,12 +3592,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # V_MTE3
 
+管道事件枚举（V 到 MTE3）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1726`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # WaitFlag
+
+等待同步标志。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:41`
 - **验证状态**: confirmed (2026-04-07)
@@ -3175,6 +3619,8 @@ void WaitFlag(TEventID id);
 ---
 
 # WholeReduceMax
+
+全局归约求最大值。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:167`
 - **验证状态**: confirmed (2026-04-07)
@@ -3209,6 +3655,8 @@ void WholeReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # WholeReduceMin
 
+全局归约求最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:183`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3241,6 +3689,8 @@ void WholeReduceMin(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 ---
 
 # WholeReduceSum
+
+全局归约求和。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:145`
 - **验证状态**: confirmed (2026-04-07)
@@ -3276,6 +3726,8 @@ void WholeReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # Xor
 
+逐元素按位异或。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -3289,12 +3741,16 @@ void Xor(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 
 # ZERO
 
+枚举常量（零）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_fused_intf.h:28`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # ZEROING
+
+掩码模式：置零。 <!-- source: inferred -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_unary_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)

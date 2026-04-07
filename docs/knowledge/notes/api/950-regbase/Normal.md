@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # Normal
 
+正态分布随机数生成。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:358`
 - **验证状态**: confirmed (2026-04-07)

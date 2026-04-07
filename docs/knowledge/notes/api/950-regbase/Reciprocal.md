@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Reciprocal
 
+逐元素求倒数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:217`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -28,3 +30,8 @@ template <typename T, const ReciprocalConfig& config = DEFAULT_RECIPROCAL_CONFIG
 void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t& count);
 ```
+
+## 相关
+
+- [[Div]] — 除法相关
+- [[Rsqrt]] — 倒数相关

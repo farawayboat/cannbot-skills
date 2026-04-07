@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Duplicate
 
+广播标量填充 Tensor。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -44,3 +46,8 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepeatStride | in | dst repeat stride |
 | count | in | number Number of data involved in calculation |
 | src | in | input LocalTensor |
+
+## 相关
+
+- [[Fill]] — 类似操作
+- [[Broadcast]] — 广播

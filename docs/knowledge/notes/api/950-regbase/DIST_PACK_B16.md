@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # DIST_PACK_B16
 
+数据搬运分布模式：打包（16bit）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:242`
 - **验证状态**: confirmed (2026-04-07)

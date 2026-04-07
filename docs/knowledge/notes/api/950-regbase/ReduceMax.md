@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # ReduceMax
 
+对指定维度求最大值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:221`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -42,3 +44,9 @@ void ReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | srcRepStride | in | src repeat stride |
 | calIndex | in | Specify whether to get the index with the highest value |
 | count | in | Number of data involved in calculation |
+
+## 相关
+
+- [[ReduceMin]] — 对偶操作
+- [[WholeReduceMax]] — 全局版本
+- [[BlockReduceMax]] — 块级版本

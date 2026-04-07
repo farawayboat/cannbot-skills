@@ -9,5 +9,12 @@ tags: [api, verified]
 
 # VL1
 
+队列位置枚举（VL1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:187`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[L1]] — 另一缓存层级
+- [[UB]] — 另一缓存层级

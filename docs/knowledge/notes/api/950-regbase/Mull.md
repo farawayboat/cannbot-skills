@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Mull
 
+逐元素相乘（长精度输出）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:700`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -28,3 +30,7 @@ void Mull(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 | src0 | in | input LocalTensor |
 | src1 | in | input LocalTensor |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Mul]] — 常规精度版本

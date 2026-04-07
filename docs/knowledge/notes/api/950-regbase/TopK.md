@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # TopK
 
+取前 K 个最大值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/sort/topk.h:83`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Sort]] — 排序

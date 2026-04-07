@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # SetValue
 
+设置 Tensor 指定位置的值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:149`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -24,3 +26,7 @@ void SetValue(const uint32_t index, const S value) const;
 // 重载 3
 void SetValue(const uint64_t offset, PrimType value);
 ```
+
+## 相关
+
+- [[GetValue]] — 逆操作

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # CreateMask
 
+创建掩码。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -17,3 +19,8 @@ tags: [api, verified]
 template <typename T, MaskPattern mode = MaskPattern::ALL, const RegTrait& regTrait = RegTraitNumOne>
 MaskReg CreateMask();
 ```
+
+## 相关
+
+- [[SetMaskCount]] — 设置掩码
+- [[GatherMask]] — 掩码收集

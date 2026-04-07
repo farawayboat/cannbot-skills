@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # UnPad
 
+去除数据填充。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/pad.h:90`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Pad]] — 逆操作

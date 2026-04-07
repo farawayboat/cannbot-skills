@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # WholeReduceMin
 
+全局归约求最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:183`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -36,3 +38,8 @@ void WholeReduceMin(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepStride | in | dst repeat stride |
 | srcBlkStride | in | src block stride |
 | srcRepStride | in | src repeat stride |
+
+## 相关
+
+- [[ReduceMin]] — 维度归约版本
+- [[WholeReduceMax]] — 对偶操作

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # InitBuffer
 
+初始化缓冲区。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:229`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -27,3 +29,8 @@ bool InitBuffer(T& que, const Std::tuple<U, V>& addr0, const Addrs&... addrs);
 // 重载 4
 template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 ```
+
+## 相关
+
+- [[AllocTensor]] — 分配
+- [[FreeTensor]] — 释放

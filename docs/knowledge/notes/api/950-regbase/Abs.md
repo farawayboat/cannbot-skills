@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Abs
 
+逐元素取绝对值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:174`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -40,3 +42,8 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 | src | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Relu]] — 同为逐元素一元操作
+- [[Sign]] — 符号相关

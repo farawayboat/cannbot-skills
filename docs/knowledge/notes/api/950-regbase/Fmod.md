@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # Fmod
 
+逐元素求浮点模。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/fmod_tiling.h:36`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Div]] — 除法相关

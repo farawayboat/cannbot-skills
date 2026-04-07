@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # GetPhyAddr
 
+获取 Tensor 物理地址。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:203`
 - **验证状态**: confirmed (2026-04-07)

@@ -9,5 +9,11 @@ tags: [api, verified]
 
 # END_TILING_DATA_DEF
 
+结束 Tiling 数据结构定义。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:89`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[BEGIN_TILING_DATA_DEF]] — 配对使用

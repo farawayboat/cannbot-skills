@@ -9,5 +9,12 @@ tags: [api, verified]
 
 # ReduceMean
 
+对指定维度求均值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:62`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[Mean]] — 均值
+- [[ReduceSum]] — 求和归约

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # ReduceMin
 
+对指定维度求最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:237`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -42,3 +44,9 @@ void ReduceMin(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | srcRepStride | in | src repeat stride |
 | calIndex | in | Specify whether to get the index with the highest value |
 | count | in | Number of data involved in calculation |
+
+## 相关
+
+- [[ReduceMax]] — 对偶操作
+- [[WholeReduceMin]] — 全局版本
+- [[BlockReduceMin]] — 块级版本

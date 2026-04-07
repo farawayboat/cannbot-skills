@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # WaitFlag
 
+等待同步标志。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:41`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -20,3 +22,7 @@ void WaitFlag(int32_t eventID);
 // 重载 2
 void WaitFlag(TEventID id);
 ```
+
+## 相关
+
+- [[SetFlag]] — 配对使用

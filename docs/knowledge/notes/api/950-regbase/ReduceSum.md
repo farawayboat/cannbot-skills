@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # ReduceSum
 
+对指定维度求和。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:252`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -39,3 +41,9 @@ void ReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | repeat | in | repeat times |
 | srcRepStride | in | src repeat stride |
 | count | in | Number of data involved in calculation |
+
+## 相关
+
+- [[WholeReduceSum]] — 全局版本
+- [[BlockReduceSum]] — 块级版本
+- [[Sum]] — 求和

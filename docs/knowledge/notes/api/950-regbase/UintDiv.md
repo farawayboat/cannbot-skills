@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # UintDiv
 
+无符号整数除法。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_math_intf.h:19`
 - **验证状态**: confirmed (2026-04-07)
 

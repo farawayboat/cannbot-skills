@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # DataCopy
 
+数据搬运。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -126,3 +128,9 @@ void DataCopy(const LocalTensor<T> &dst, const GlobalTensor<T> &src,
 | SliceInfo | in | dstSliceInfo[] ub |
 | dimValue | in | dim value also for length for dstSliceInfo[] and srcSliceInfo[] |
 | count | in | Number of operands |
+
+## 相关
+
+- [[DataCopyPad]] — 带 Padding 版本
+- [[Move]] — 数据移动
+- [[Copy]] — 拷贝

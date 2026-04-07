@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # SyncAll
 
+全局同步。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -29,3 +31,7 @@ void SyncAll();
 |------|------|------|
 | gmWorkspace | in | GlobalTensor to store core state |
 | ubWorkspce | in | LocalTensor for current core |
+
+## 相关
+
+- [[PipeBarrier]] — 同步机制

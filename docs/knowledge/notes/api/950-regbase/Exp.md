@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Exp
 
+逐元素求指数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:87`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -27,3 +29,8 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
 template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
 void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
+
+## 相关
+
+- [[Ln]] — 互为反函数
+- [[Log]] — 对数运算

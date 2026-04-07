@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Gather
 
+按索引收集数据。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_intf.h:62`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -43,3 +45,8 @@ void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | repeatTime | in | repeat times |
 | dstRepStride | in | dst repeat stride |
 | count | in | element count |
+
+## 相关
+
+- [[GatherMask]] — 掩码版本
+- [[Select]] — 条件选择

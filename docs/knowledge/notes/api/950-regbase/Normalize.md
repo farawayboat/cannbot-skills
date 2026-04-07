@@ -9,5 +9,12 @@ tags: [api, verified]
 
 # Normalize
 
+向量归一化。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/normalize.h:52`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[LayerNorm]] — 归一化
+- [[RmsNorm]] — 归一化

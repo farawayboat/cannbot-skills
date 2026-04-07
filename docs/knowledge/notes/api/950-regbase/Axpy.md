@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Axpy
 
+逐元素标量乘加（dst = src0 + scalar * src1）。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_ternary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -38,3 +40,8 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 | scalarValue | in | input scalar number |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Add]] — 加法
+- [[Muls]] — 标量乘

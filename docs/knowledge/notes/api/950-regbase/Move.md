@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Move
 
+数据移动。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -21,3 +23,8 @@ void Move(U& dstReg, U& srcReg, MaskReg mask);
 template <typename T = DefaultType, typename U>
 void Move(U& dstReg, U& srcReg);
 ```
+
+## 相关
+
+- [[DataCopy]] — 数据搬运
+- [[Copy]] — 拷贝

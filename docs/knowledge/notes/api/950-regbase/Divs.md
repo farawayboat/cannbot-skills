@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Divs
 
+Tensor 与标量相除。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:530`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -24,3 +26,8 @@ void Divs(const U& dst, const S& src0, const V& src1,
 // 重载 3
 void Divs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 ```
+
+## 相关
+
+- [[Div]] — Tensor 版本
+- [[Muls]] — 标量乘法

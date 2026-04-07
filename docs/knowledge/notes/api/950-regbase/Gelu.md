@@ -9,5 +9,13 @@ tags: [api, verified]
 
 # Gelu
 
+逐元素 GELU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:43`
 - **验证状态**: confirmed (2026-04-07)
+
+## 相关
+
+- [[FasterGelu]] — 快速版本
+- [[Erf]] — 底层函数
+- [[Relu]] — 激活函数

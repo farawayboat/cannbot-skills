@@ -9,6 +9,8 @@ tags: [api, verified]
 
 # KERNEL_LOG
 
+内核日志输出。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:134`
 - **验证状态**: confirmed (2026-04-07)
 

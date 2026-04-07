@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # StorageShape
 
+Tensor 存储形状类。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/utils/context/context_builder_impl.h:84`
 - **验证状态**: confirmed (2026-04-07)

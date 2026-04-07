@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Cast
 
+类型转换。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_scalar_intf.h:59`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -17,3 +19,8 @@ tags: [api, verified]
 template <typename T, typename U, RoundMode roundMode>
 U Cast(T valueIn);
 ```
+
+## 相关
+
+- [[ReinterpretCast]] — 内存重解释
+- [[CastTrait]] — 转换特性

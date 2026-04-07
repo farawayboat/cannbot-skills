@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # AddRelu
 
+逐元素相加后 ReLU 激活。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:468`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -40,3 +42,9 @@ void AddRelu(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Add]] — 基础版本
+- [[Relu]] — 激活函数
+- [[SubRelu]] — 类似融合

@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # CreateVecIndex
 
+创建向量索引。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_createvecindex_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -28,3 +30,7 @@ template <typename T>
 __in_pipe__(S) __out_pipe__(V) void CreateVecIndex(LocalTensor<T> dst, const T &firstValue,
     uint32_t count);
 ```
+
+## 相关
+
+- [[Arange]] — 序列生成

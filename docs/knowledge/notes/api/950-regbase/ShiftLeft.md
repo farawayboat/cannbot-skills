@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # ShiftLeft
 
+逐元素左移。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:430`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -27,3 +29,8 @@ void ShiftLeft(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src0 | in | input LocalTensor |
 | src1 | in | input LocalTensor |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[ShiftRight]] — 方向相反
+- [[ShiftLefts]] — 标量版本

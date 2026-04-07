@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Arange
 
+生成等差序列。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_arange_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -17,3 +19,7 @@ tags: [api, verified]
 template <typename T = DefaultType, IndexOrder order = IndexOrder::INCREASE_ORDER, typename U, typename S>
 void Arange(S& dstReg, U scalarValue);
 ```
+
+## 相关
+
+- [[CreateVecIndex]] — 索引生成

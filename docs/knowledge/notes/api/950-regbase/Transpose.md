@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Transpose
 
+转置数据。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_transpose_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -28,3 +30,7 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 |------|------|------|
 | dst | out | output LocalTensor |
 | src | in | input LocalTensor |
+
+## 相关
+
+- [[TransData]] — 格式转换搬运

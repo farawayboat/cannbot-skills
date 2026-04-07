@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Rsqrt
 
+逐元素求平方根倒数。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:263`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -27,3 +29,8 @@ void Rsqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, uint64_t mask,
 template <typename T, const RsqrtConfig& config = DEFAULT_RSQRT_CONFIG>
 void Rsqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
+
+## 相关
+
+- [[Sqrt]] — 平方根相关
+- [[Reciprocal]] — 倒数相关

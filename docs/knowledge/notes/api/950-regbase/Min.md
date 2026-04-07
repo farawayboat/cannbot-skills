@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Min
 
+逐元素取最小值。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:316`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -40,3 +42,9 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[Max]] — 对偶操作
+- [[Mins]] — 标量版本
+- [[ReduceMin]] — 归约版本

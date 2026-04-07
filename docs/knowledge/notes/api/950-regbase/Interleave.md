@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Interleave
 
+数据交织。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:77`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -28,3 +30,7 @@ void Interleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 | src0 | in | input0 LocalTensor |
 | src1 | in | input1 LocalTensor |
 | count | count | number of data calculation, must be even number |
+
+## 相关
+
+- [[DeInterleave]] — 逆操作

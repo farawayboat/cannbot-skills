@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # GetCtrlSpr
 
+读取控制特殊寄存器。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -19,3 +21,7 @@ tags: [api, verified]
 template <int8_t startBit, int8_t endBit>
 static int64_t GetCtrlSpr();
 ```
+
+## 相关
+
+- [[SetCtrlSpr]] — 逆操作

@@ -9,5 +9,7 @@ tags: [api, verified]
 
 # VECCALC
 
+向量计算管道标识。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:287`
 - **验证状态**: confirmed (2026-04-07)

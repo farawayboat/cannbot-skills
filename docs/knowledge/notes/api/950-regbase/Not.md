@@ -8,6 +8,8 @@ tags: [api, verified]
 ---
 # Not
 
+逐元素按位取反。 <!-- source: inferred -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:350`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -36,3 +38,9 @@ void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 | src | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
+
+## 相关
+
+- [[And]] — 位运算
+- [[Or]] — 位运算
+- [[Xor]] — 位运算

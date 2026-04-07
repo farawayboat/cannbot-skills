@@ -4,12 +4,16 @@
 
 # A1
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:158`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # A2
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -18,6 +22,8 @@
 
 # ALL
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -25,12 +31,16 @@
 
 # ALLF
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:200`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Abs
+
+按元素取绝对值
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:174`
 - **验证状态**: confirmed (2026-04-07)
@@ -65,9 +75,25 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Acos
+
+按元素做反余弦函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:68`
 - **验证状态**: confirmed (2026-04-07)
@@ -79,9 +105,27 @@ template <typename T>
 T Acos(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 输入源数据需保持值域在[-1, 1]。若输入不在范围内，输出结果无效。
+- 不支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Add
+
+按元素求和
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
@@ -116,9 +160,22 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算接口进行符号重载时，运算量为目的LocalTensor的长度。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Adds
+
+矢量内每个元素与标量求和
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -130,9 +187,25 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、int16_t、float、int32_t
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # AllocTensor
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:53`
 - **验证状态**: confirmed (2026-04-07)
@@ -155,6 +228,8 @@ template <typename T> LocalTensor<T> AllocTensor();
 ---
 
 # And
+
+每对elements按位与运算，公式表达如下
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:356`
 - **验证状态**: confirmed (2026-04-07)
@@ -189,9 +264,28 @@ void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：int16_t、uint16_t
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算接口符号重载时，运算量为目的LocalTensor的总长度。
+- 特别地，针对uint32_t/int32_t类型的And操作，支持通过ReinterpretCast的方式来实现：使用Local Tensor的ReinterpretCast转换成uint16_t/int16_t后再调用And进行计算。直接传入uint32_t/int32_t类型的数据，在不同版本型号上表现会有所差异，考虑到算子在各个版本中的兼容性，不建议使用这种直接传入的方式：
+- –整个tensor参与计算和tensor前n个数据计算接口支持传入uint32_t/int32_t类型，但是tensor前n个数据计算的count需要设置为期望计算个数的2倍才能精
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Ands
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:568`
 - **验证状态**: confirmed (2026-04-07)
@@ -214,14 +308,16 @@ void Ands(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # AscendAntiQuant
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_antiquant.h:40`
 - **验证状态**: confirmed (2026-04-07)
-
-## §B 内存管理与同步 API
 
 ---
 
 # AscendDequant
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_dequant_tiling.h:23`
 - **验证状态**: confirmed (2026-04-07)
@@ -230,12 +326,16 @@ void Ands(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # AscendQuant
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_quant.h:13`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Asin
+
+按元素做反正弦函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:65`
 - **验证状态**: confirmed (2026-04-07)
@@ -247,9 +347,23 @@ template <typename T>
 T Asin(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Atan
+
+按元素做三角函数反正切运算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
@@ -261,9 +375,25 @@ template <typename T>
 T Atan(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 当前Log接口（包括Log2/Log10）不需要extraBuf。maxLiveNodeCount当前仅Log2接口src类型为half时需要。
+- 当extraBuf反推出的currentShapeSize * typeSize < 256B时，currentShapeSize按照256B/typeSize的值向上取整。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Axpy
+
+向量乘标量加法运算
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_ternary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
@@ -296,9 +426,23 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # B1
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:287`
 - **验证状态**: confirmed (2026-04-07)
@@ -307,12 +451,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # B2
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_config.h:186`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # BEGIN_TILING_DATA_DEF
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:22`
 - **验证状态**: confirmed (2026-04-07)
@@ -321,12 +469,18 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # BatchNorm
 
+批归一化
+
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/batchnorm_tiling.h:17`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Broadcast
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/broadcast.h:43`
 - **验证状态**: confirmed (2026-04-07)
@@ -335,12 +489,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # CAST_NONE
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # CAST_RINT
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/quantization/ascend_quant_utils.h:50`
 - **验证状态**: confirmed (2026-04-07)
@@ -349,12 +507,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # CMPMODE
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # CO1
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tiling_base.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -363,6 +525,8 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # CO2
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_tiling_base.h:108`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -370,12 +534,16 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 
 # COUNTER
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:101`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Cast
+
+数据类型转换
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_scalar_intf.h:59`
 - **验证状态**: confirmed (2026-04-07)
@@ -387,9 +555,25 @@ template <typename T, typename U, RoundMode roundMode>
 U Cast(T valueIn);
 ```
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。特别地，对于长度较小的数据类型转换为长度较大的数据类型时，地址重叠可能会导致结果错误。
+- 每个repeat能处理的数据量取决于数据精度、AI处理器型号，如float->half转换每次迭代操作64个源/目的元素。
+- 当源操作数和目的操作数位数不同时，计算输入参数以数据类型的字节较大的为准。例如，源操作数为half类型，目的操作数为int32_t类型时，为保证输出和输入是连续的，dstRepStride应设置为8，srcRepStride应设置为4。
+- 当dst或src为int4b_t时，由于一个int4b_t只占半个字节，故申请Tensor空间时，只需申请相同数量的int8_t数据空间的一半。host侧目前暂不支持int4b_t，故在申请int4b_t类型的tensor时，应先申请一个类型为int8_t的tensor，再用Reinterpretcast转化为int4b_t并调用Cast指令，详见调用示例。
+- 当dst或src为int4b_t时，tensor高维切分计算接口的连续模式的mask与tensor前n个数据计算接口的count必须为偶数；对于tensor高维切分计算接口的逐bit模式，对应同一字节的相邻两个比特位的数值必须一致，即0-1位数值一致，2-3位数值一致，4-5位数值一致，以此类推。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # CastTrait
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
@@ -397,6 +581,8 @@ U Cast(T valueIn);
 ---
 
 # Ceil
+
+获取大于或等于x的最小的整数值，即向正无穷取整操作
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -408,9 +594,24 @@ template <typename T>
 T Ceil(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 针对Atlas 推理系列产品AI Core，输入数据限制在[-2147483647.0,
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # CeilAlign
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1530`
 - **验证状态**: confirmed (2026-04-07)
@@ -418,6 +619,8 @@ T Ceil(T x);
 ---
 
 # Compare
+
+按元素比较两个tensor
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -429,9 +632,26 @@ template <typename T = DefaultType, CMPMODE mode = CMPMODE::EQ, typename U>
 void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half（所有CMPMODE都支持）、float（所有CMPMODE都支持）、int32_t（只支持CMPMODE::EQ）
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- dst按照小端顺序排序成二进制结果，对应src中相应位置的数据比较结果。
+- 使用整个tensor参与计算的运算符重载功能，src0和src1需满足256字节对齐；使用tensor前n个数据参与计算的接口，设置count时，需要保证count个元素所占空间256字节对齐。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Copy
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:172`
 - **验证状态**: confirmed (2026-04-07)
@@ -460,6 +680,8 @@ __inout_pipe__(V) void Copy(const LocalTensor<T> &dst, const LocalTensor<T> &src
 
 # CopyIn
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:71`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -472,6 +694,8 @@ bool CopyIn(int32_t progress);
 ---
 
 # CopyOut
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/op_frame/elemwise_frame.h:73`
 - **验证状态**: confirmed (2026-04-07)
@@ -486,6 +710,8 @@ bool CopyOut(int32_t progress);
 
 # Cos
 
+按元素做三角函数余弦运算
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -496,9 +722,23 @@ template <typename T>
 T Cos(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Cosh
+
+按元素做双曲余弦函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:54`
 - **验证状态**: confirmed (2026-04-07)
@@ -510,9 +750,23 @@ template <typename T>
 T Cosh(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # CreateMask
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -528,6 +782,8 @@ MaskReg CreateMask();
 
 # CrossCoreSetFlag
 
+跨核同步设置标志位
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:88`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -538,9 +794,24 @@ template <uint8_t modeId, pipe_t pipe>
 void CrossCoreSetFlag(uint16_t flagId);
 ```
 
+
+
+
+
+## 注意事项
+
+- 使用该同步接口时，需要按照如下规则设置Kernel类型：
+- –在纯Vector/Cube场景下，需设置Kernel类型为KERNEL_TYPE_MIX_AIV_1_0或KERNEL_TYPE_MIX_AIC_1_0。
+- –对于Vector和Cube混合场景，需根据实际情况灵活配置Kernel类型。
+- 因为Matmul高阶API内部实现中使用了本接口进行核间同步控制，所以不建议开发者同时使用该接口和Matmul高阶API，否则会有flagID冲突的风险。
+- 同一flagId的计数器最多设置15次。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # CrossCoreWaitFlag
+
+跨核同步等待标志位
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:91`
 - **验证状态**: confirmed (2026-04-07)
@@ -552,16 +823,39 @@ template <uint8_t modeId = 0, pipe_t pipe = PIPE_S>
 void CrossCoreWaitFlag(uint16_t flagId);
 ```
 
+
+
+
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # CumSum
 
+沿指定维度做累加求和
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/cumsum.h:58`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 输入input只支持二维结构。
+- cumSumInfo.inner * sizeof(T)必须是32字节的整数倍。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # DataCacheCleanAndInvalid
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_cache_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
@@ -580,6 +874,8 @@ void DataCacheCleanAndInvalid(const LocalTensor<T>& dst);
 ---
 
 # DataCopy
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
@@ -704,6 +1000,8 @@ void DataCopy(const LocalTensor<T> &dst, const GlobalTensor<T> &src,
 
 # DataCopyPad
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:359`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -756,6 +1054,8 @@ void DataCopyPad(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # Div
 
+按元素求商，公式表达如下
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:178`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -779,9 +1079,23 @@ void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
                            const LocalTensor<T>& src1, const int32_t& count);
 ```
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算接口符号重载时，运算量为目的LocalTensor的总长度。
+- 注意除零错误。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Divs
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:530`
 - **验证状态**: confirmed (2026-04-07)
@@ -804,12 +1118,18 @@ void Divs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # DropOut
 
+随机丢弃部分元素实现正则化
+
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/filter/dropout.h:40`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Duplicate
+
+将标量值复制填充到目标tensor
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_duplicate_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
@@ -848,9 +1168,27 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | count | in | number Number of data involved in calculation |
 | src | in | input LocalTensor |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 返回值说明无调用示例本示例仅展示Compute流程的部分代码。如需运行，请将代码段复制并粘贴到样例模板中的Compute函数对应位置。
+- tensor高维切分计算样例-mask连续模式uint64_t mask = 128;half scalar = 18.0;// repeatTime = 2, 128 elements one repeat, 256 elements total// dstBlkStride = 1, no gap between blocks in one repeat// dstRepStride = 8, no gap between repeatsAscendC::Duplicate(dstLocal, scalar, mask, 2, 1, 8 );
+- tensor高维切分计算样例-mask逐bit模式
+- uint64_t mask[2] = { UINT64_MAX, UINT64_MAX };half scalar = 18.0;// repeatTime = 2, 128 elements one repeat, 256 elements total// dstBlkStride = 1, no gap between blocks in one repeat// dstRepStride = 8, no gap between repeatsAscendC::Duplicate(dstLocal, scalar, mask, 2, 1, 8 );
+- tensor前n个数据计算样例，源操作数为标量half inputVal(18.0);AscendC::Duplicate<half>(dstLocal, inputVal, srcDataSize);结果示例如下：
+- scalar: 18.0dstLocal: [18.0 18.0 18.0 ... 18.0 18.0]更多样例您可以参考以下样例，了解如何使用Duplicate指令的tensor高维切分计算接口，进行更灵活的操作、实现更高级的功能。本示例仅展示Compute流程的部分代码。如需运行，请将代码段复制并粘贴到样例模板中的Compute函数对应位置。
+- 通过tensor高维切分计算接口中的mask连续模式，实现数据非连续计算。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # END_TILING_DATA_DEF
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:89`
 - **验证状态**: confirmed (2026-04-07)
@@ -858,6 +1196,8 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 ---
 
 # Erf
+
+按元素做误差函数计算（也称为高斯误差函数，error function or Gauss errorfunction）
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:329`
 - **验证状态**: confirmed (2026-04-07)
@@ -869,9 +1209,25 @@ template <typename T>
 T Erf(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 不支持源操作数与目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Exp
+
+按元素取自然指数，用户可以选择是否使用泰勒展开公式进行计算
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:87`
 - **验证状态**: confirmed (2026-04-07)
@@ -893,16 +1249,44 @@ template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
 void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # FasterGelu
 
+GELU激活函数的快速近似实现
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:79`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 源操作数和目的操作数的Tensor空间可以复用。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Fill
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:54`
 - **验证状态**: confirmed (2026-04-07)
@@ -910,6 +1294,8 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 ---
 
 # Floor
+
+获取小于或等于x的最小的整数值，即向负无穷取整操作
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:27`
 - **验证状态**: confirmed (2026-04-07)
@@ -921,23 +1307,60 @@ template <typename T>
 T Floor(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Fmod
 
+按元素计算两个浮点数a, b相除后的余数
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/fmod_tiling.h:36`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Frac
 
+按元素做取小数计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/frac_tiling.h:35`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 针对Atlas 推理系列产品AI Core，输入数据限制在[-2147483647.0,
+- 不支持源操作数与目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # FreeTensor
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:59`
 - **验证状态**: confirmed (2026-04-07)
@@ -951,6 +1374,8 @@ template <typename T> void FreeTensor(LocalTensor<T>& tensor);
 ---
 
 # FusedMulAdd
+
+融合乘加运算
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:560`
 - **验证状态**: confirmed (2026-04-07)
@@ -985,9 +1410,28 @@ void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 使用说明
+
+- 支持以下调用方式：
+  - 高维切分计算接口样例-mask连续模式（half类型输入）uint64_t mask = 128;// repeatTime = 2，一次迭代计算128个数，共计算256个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::FusedMulAdd(dstLocal, src0Local, src1Local, mask, 2, { 1, 1, 1, 8, 8, 8 });
+  - 高维切分计算接口样例-mask逐bit模式（half类型输入）uint64_t mask[2] = { UINT64_MAX, UINT64_MAX };// repeatTime = 2，一次迭代计算128个数，共计算256个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::FusedMulAdd(dstLocal, src0Local, src1Local, mask, 2, { 1, 1, 1, 8, 8, 8 });
+  - tensor前n个数据计算样例（half类型输入）AscendC::FusedMulAdd(dstLocal, src0Local, src1Local, 256);结果示例如下：
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # GM
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/core_mng/roc/kernel_operator_cube_group_intf.h:135`
 - **验证状态**: confirmed (2026-04-07)
@@ -995,6 +1439,8 @@ void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 ---
 
 # Gather
+
+根据索引从源tensor中收集数据
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_intf.h:62`
 - **验证状态**: confirmed (2026-04-07)
@@ -1032,9 +1478,25 @@ void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepStride | in | dst repeat stride |
 | count | in | element count |
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：int16_t/uint16_t/int32_t/uint32_t/float/half/bfloat16_tAtlas200I/500A2推理产品，支持的数据类型为：uint8_t/int8_t/uint16_t/int16_t/half/uint32_t/int32_t/floatAtlas推理系列产品AICore，支持的数据类型为：int16_t/uint16_t/int32_t/uint32_t/float/half表4-236参数说明参数名称输入/输出含义dst输出目的操作数
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # GatherMask
+
+带mask的数据收集操作
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_gather_mask_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
@@ -1054,23 +1516,71 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
     uint64_t& rsvdCnt);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half/bfloat16_t/uint16_t/int16_t/float/uint32_t/int32_tAtlas200I/500A2推理产品，支持的数据类型为：half/uint16_t/int16_t/float/uint32_t/int32_tAtlas推理系列产品AICore，支持的数据类型为：half/uint16_t/int16_t/float/uint32_t/int32_tU用户自定义模式下src1Pattern的数据类型
+- 支持以下调用方式：
+  - 用户自定义Tensor样例
+  - 内置固定模式
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 若调用该接口前为Counter模式，在调用该接口后需要显式设置回Counter模式（接口内部执行结束后会设置为Normal模式）。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # GeGLU
 
+GeGLU门控线性单元
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/geglu.h:44`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Gelu
 
+GELU激活函数，在激活中引入随机正则的思想
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:43`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 源操作数和目的操作数的Tensor空间可以复用。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 仅支持输入shape为ND格式。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # GetBlockIdx
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
@@ -1079,12 +1589,16 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 
 # GetBlockNum
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetCtrlSpr
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
@@ -1100,12 +1614,16 @@ static int64_t GetCtrlSpr();
 
 # GetDim
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_list_tensor_intf.h:47`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GetPhyAddr
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:203`
 - **验证状态**: confirmed (2026-04-07)
@@ -1114,14 +1632,16 @@ static int64_t GetCtrlSpr();
 
 # GetShapeSize
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:116`
 - **验证状态**: confirmed (2026-04-07)
-
-## §H 不存在 API 与常见幻觉
 
 ---
 
 # GetSubBlockIdx
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:39`
 - **验证状态**: confirmed (2026-04-07)
@@ -1130,21 +1650,29 @@ static int64_t GetCtrlSpr();
 
 # GetSubBlockNum
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
-
-## §C Mask 操作
 
 ---
 
 # GetTPipePtr
 
+获取TPipe指针
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:78`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
 ---
 
 # GetThreadIdx
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:34`
 - **验证状态**: confirmed (2026-04-07)
@@ -1160,6 +1688,8 @@ int32_t GetThreadIdx();
 
 # GetThreadNum
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_common_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1174,12 +1704,18 @@ int32_t GetThreadNum();
 
 # GetValue
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:159`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # GroupNorm
+
+分组归一化
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/groupnorm_tiling.h:23`
 - **验证状态**: confirmed (2026-04-07)
@@ -1188,6 +1724,8 @@ int32_t GetThreadNum();
 
 # HIGHEST
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:177`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1195,12 +1733,16 @@ int32_t GetThreadNum();
 
 # HighLowPart
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_duplicate_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # InitBuffer
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:229`
 - **验证状态**: confirmed (2026-04-07)
@@ -1226,14 +1768,16 @@ template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 
 # KERNEL_LOG
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:134`
 - **验证状态**: confirmed (2026-04-07)
-
-## §G Host 侧 gert API 白名单
 
 ---
 
 # L1
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:286`
 - **验证状态**: confirmed (2026-04-07)
@@ -1242,6 +1786,8 @@ template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 
 # LOWEST
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_duplicate_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1249,12 +1795,18 @@ template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 
 # LayerNorm
 
+层归一化
+
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/deepnorm.h:13`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # LeakyRelu
+
+带泄漏的ReLU激活函数
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:48`
 - **验证状态**: confirmed (2026-04-07)
@@ -1266,9 +1818,25 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # LoadDist
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_datacopy_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -1276,6 +1844,8 @@ void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # LocalMemBar
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30`
 - **验证状态**: confirmed (2026-04-07)
@@ -1291,6 +1861,8 @@ void LocalMemBar();
 
 # Log
 
+按元素以e、2、10为底做对数运算
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_unary_intf.h:49`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1301,16 +1873,44 @@ template <typename T = DefaultType, auto mode = MaskMergeMode::ZEROING, typename
 void Log(U& dstReg, U& srcReg, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 不支持源操作数与目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # LogSoftMax
 
+对输入tensor按行做LogSoftMax计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/logsoftmax.h:47`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 输入源数据需保持值域在[-2147483647.0, 2147483647.0]。若输入不在范围内，输出结果无效。
+- 不支持源操作数与目的操作数地址重叠。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # MTE2_MTE3
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:2113`
 - **验证状态**: confirmed (2026-04-07)
@@ -1319,12 +1919,16 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # MTE2_V
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1504`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # MaskPattern
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
@@ -1333,6 +1937,8 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # MaskReg
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_datacopy_intf.h:51`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1340,12 +1946,18 @@ void Log(U& dstReg, U& srcReg, MaskReg& mask);
 
 # Matmul
 
+矩阵乘法运算
+
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/bmm_tiling.h:28`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Max
+
+按元素求最大值，公式表达如下
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:276`
 - **验证状态**: confirmed (2026-04-07)
@@ -1380,9 +1992,21 @@ void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Maxs
+
+源操作数矢量内每个元素与标量相比，如果比标量大，则取源操作数值，比标量的值小，则取标量值
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:36`
 - **验证状态**: confirmed (2026-04-07)
@@ -1394,16 +2018,51 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Maxs(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、int16_t、float、int32_t
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Mean
 
+根据最后一轴的方向对各元素求平均值
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/mean.h:54`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+- 支持以下调用方式：
+  - kernel侧调用示例
+  - host侧tiling定义如下：
+  - host侧tiling实现如下：
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 对于mean，采用的方式为先求和再做除法，其求和时内部使用的底层相加方式与Sum、ReduceSum以及WholeReduceSum的内部的相加方式一致，采用二叉树方式，两两相加，可参考Sum。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Min
+
+按元素求最小值，公式表达如下
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:316`
 - **验证状态**: confirmed (2026-04-07)
@@ -1438,9 +2097,21 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Mins
+
+源操作数矢量内每个元素与标量相比，如果比标量大，则取标量值，比标量的值小，则取源操作数
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:39`
 - **验证状态**: confirmed (2026-04-07)
@@ -1452,9 +2123,25 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Mins(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、int16_t、float、int32_t
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Mul
+
+按元素求积，公式表达如下
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:137`
 - **验证状态**: confirmed (2026-04-07)
@@ -1489,9 +2176,22 @@ void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算接口符号重载时，运算量为目的LocalTensor的总长度。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Muls
+
+矢量内每个元素与标量求积
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_binary_scalar_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
@@ -1503,9 +2203,25 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half/int16_t/float/int32_tAtlasA3训练系列产品/AtlasA3推理系列产品，支持的数据类型为：half/int16_t/float/int32_tAtlas200I/500A2推理产品，支持的数据类型为：half/int16_t/float/int32_tUscalarValue数据类型
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # NORMAL
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:97`
 - **验证状态**: confirmed (2026-04-07)
@@ -1514,6 +2230,8 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # NO_SAT
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:17`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1521,14 +2239,18 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 
 # Normal
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:358`
 - **验证状态**: confirmed (2026-04-07)
-
-## §F Tiling 与 Kernel 基础设施
 
 ---
 
 # Normalize
+
+向量归一化
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/normalize.h:52`
 - **验证状态**: confirmed (2026-04-07)
@@ -1536,6 +2258,8 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ---
 
 # Not
+
+按元素做按位取反
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:350`
 - **验证状态**: confirmed (2026-04-07)
@@ -1566,9 +2290,21 @@ void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Or
+
+每对elements按位或运算
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:396`
 - **验证状态**: confirmed (2026-04-07)
@@ -1603,9 +2339,36 @@ void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 使用说明
+
+- 支持以下调用方式：
+  - tensor高维切分计算样例-mask连续模式uint64_t mask = 128;// repeatTime = 4，一次迭代计算128个数，共计算512个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::And(dstLocal, src0Local, src1Local, mask, 4, { 1, 1, 1, 8, 8, 8 });
+  - tensor高维切分计算样例-mask逐bit模式uint64_t mask[2] = { UINT64_MAX, UINT64_MAX };// repeatTime = 4，一次迭代计算128个数，共计算512个数// dstBlkStride, src0BlkStride, src1BlkStride = 1，单次迭代内数据连续读取和写入// dstRepStride, src0RepStride, src1RepStride = 8，相邻迭代间数据连续读取和写入AscendC::And(dstLocal, src0Local, src1Local, mask, 4, { 1, 1, 1, 8, 8, 8 });
+  - tensor前n个数据计算样例AscendC::And(dstLocal, src0Local, src1Local, 512);结果示例如下：
+  - 整个tensor参与计算dst = src0 | src1;
+  - tensor前n个数据计算
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算符号重载时，运算量为目的LocalTensor的总长度。
+- 特别的，针对uint32_t/int32_t类型的Or操作，支持通过ReinterpretCast的方式来实现：使用Local Tensor的ReinterpretCast转换成uint16_t/int16_t后再调用Or进行计算。直接传入uint32_t/int32_t类型的数据，在不同版本型号上表现会有所差异，考虑到算子在各个版本中的兼容性，不建议使用这种直接传入的方式：
+- –整个tensor参与计算和tensor前n个数据计算接口支持传入uint32_t/int32_t类型，但是tensor前n个数据计算的count需要设置为期望计算个数的2倍才能精度符合预期；tensor高维切分计算接口直接编译报错提示不支持该数据类型。上述说明适用于以下型号：
+- Atlas A2 训练系列产品/Atlas A2 推理系列产品
+- Atlas A3 训练系列产品/Atlas A3 推理系列产品
+- –编译报错提示不支持该数据类型。上述说明适用于以下型号：
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Ors
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:606`
 - **验证状态**: confirmed (2026-04-07)
@@ -1628,12 +2391,16 @@ void Ors(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # Pad
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_mm_intf.h:141`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # PaddingMode
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:358`
 - **验证状态**: confirmed (2026-04-07)
@@ -1642,19 +2409,42 @@ void Ors(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # PipeBarrier
 
+流水线屏障同步
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:262`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- SetFlag/WaitFlag必须成对出现。
+- 禁止用户在使用SetFlag和WaitFlag时，自行指定eventID，容易与框架同步事件冲突，导致卡死问题。eventID需要通过 AllocEventID或者 FetchEventID来获取。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
 ---
 
 # Power
 
+按元素求幂运算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/power.h:13`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float、int32_t
+
+## 注意事项
+
+- 不支持源操作数与目的操作数地址重叠。
+- 对于Atlas 推理系列产品AI Core，幂运算的指数必须小于231-1。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # REGISTER_TILING_DATA_CLASS
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:91`
 - **验证状态**: confirmed (2026-04-07)
@@ -1663,12 +2453,28 @@ void Ors(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # ReGlu
 
+ReGLU门控线性单元
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/reglu_tiling.h:25`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、bfloat16_t、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Reciprocal
+
+按元素取倒数
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:217`
 - **验证状态**: confirmed (2026-04-07)
@@ -1691,37 +2497,95 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t& count);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 如果src中的数值为0，可能会产生未知结果。
+- 使用Reciprocal时，half的算子结果对比误差不满足双千分之一的要求，float的算子结果对比误差不满足双万分之一的要求，如果需要高精度，建议使用Div替代实现。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # ReduceAll
 
+对所有元素做逻辑与归约
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:369`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：uint8_t、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # ReduceAny
 
+对所有元素做逻辑或归约
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:318`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：uint8_t、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # ReduceMean
 
+对多维向量按指定维度求平均值
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:62`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # ReduceProd
 
+对多维向量按指定维度求乘积
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:267`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # RegTensor
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_struct_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
@@ -1730,6 +2594,8 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # ReinterpretCast
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:148`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1737,21 +2603,37 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 
 # Relu
 
+按元素做线性整流Relu
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:454`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
 ---
 
 # ResetMask
 
+重置mask为默认值
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:117`
 - **验证状态**: confirmed (2026-04-07)
 
-## §D DAG Vec:: 白名单
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # RmsNorm
+
+均方根归一化
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/rmsnorm.h:46`
 - **验证状态**: confirmed (2026-04-07)
@@ -1759,6 +2641,8 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 ---
 
 # Round
+
+将输入的元素四舍五入到最接近的整数
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:21`
 - **验证状态**: confirmed (2026-04-07)
@@ -1770,9 +2654,23 @@ template <typename T>
 T Round(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # SAT
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:145`
 - **验证状态**: confirmed (2026-04-07)
@@ -1781,12 +2679,16 @@ T Round(T x);
 
 # SELMODE
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_cmpsel_intf.h:187`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Scatter
+
+根据索引将数据分发到目标tensor
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_scatter_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
@@ -1823,9 +2725,21 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | srcRepStride | in | src repeat stride |
 | count | in | element count |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- dstOffset中的偏移地址不能有相同值，如果存在2个或者多个偏移重复的情况，行为是不可预期的。
+
 ---
 
 # Select
+
+根据条件选择对应元素
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:57`
 - **验证状态**: confirmed (2026-04-07)
@@ -1836,9 +2750,24 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 void Select(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 ```
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 针对Atlas A2 训练系列产品/Atlas A2 推理系列产品，对于模式1和模式2，使用时需要预留8K的Unified Buffer空间，作为接口的临时数据存放区。
+- 针对Atlas A3 训练系列产品/Atlas A3 推理系列产品，对于模式1和模式2，使用时需要预留8K的Unified Buffer空间，作为接口的临时数据存放区。
+- 针对Atlas 推理系列产品AI Core，对于模式1和模式2，使用时需要预留8K的Unified Buffer空间，作为接口的临时数据存放区。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # SetCtrlSpr
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_common_intf.h:73`
 - **验证状态**: confirmed (2026-04-07)
@@ -1853,6 +2782,8 @@ static void SetCtrlSpr(int64_t value);
 ---
 
 # SetFlag
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:38`
 - **验证状态**: confirmed (2026-04-07)
@@ -1871,6 +2802,8 @@ void SetFlag(TEventID id);
 
 # SetGlobalBuffer
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:241`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -1887,19 +2820,33 @@ void SetGlobalBuffer(__gm__ PrimType* buffer);
 
 # SetMaskCount
 
+设置mask为连续模式
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:169`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SetMaskNorm
 
+设置mask为逐bit模式
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:174`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SetValue
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tensor.h:149`
 - **验证状态**: confirmed (2026-04-07)
@@ -1922,12 +2869,20 @@ void SetValue(const uint64_t offset, PrimType value);
 
 # SetVectorMask
 
+设置向量计算mask
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_common.h:98`
 - **验证状态**: confirmed (2026-04-07)
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
 ---
 
 # Shape
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_conv2d_intf.h:45`
 - **验证状态**: confirmed (2026-04-07)
@@ -1936,33 +2891,87 @@ void SetValue(const uint64_t offset, PrimType value);
 
 # Sigmoid
 
+按元素做逻辑回归Sigmoid计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/sigmoid.h:13`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
 ---
 
 # Sign
 
+按元素执行Sign操作，Sign是指返回输入数据的符号，如果为0则返回0，如果为正数则返回1，如果为负数则返回-1
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/sign.h:50`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 不支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Silu
 
+SiLU激活函数，计算x*Sigmoid(x)
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/silu.h:43`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址偏移对齐要求请参见4.2 通用说明和约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SimpleSoftMax
 
+对输入tensor按行做简化版SoftMax归一化计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/simplesoftmax.h:51`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- srcTensor和dstTensor的Tensor空间可以复用。
+- inSumTensor和inMaxTensor为输入，并且last轴长度必须固定32Byte。
+- inSumTensor和inMaxTensor的数据类型需要保持一致。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 当参数softmaxShapeInfo中srcM != oriSrcM 或者 srcK != oriSrcK时，开发者需要对GM上的原始输入(oriSrcM, oriSrcK)在M或K方向补齐数据到(srcM, srcK)，补齐的数据会参与部分运算，在输入输出复用的场景下，API的计算结果会覆盖srcTensor中补齐的原始数据，在输入输出不复用的场景下，API的计算结果会覆盖dstTensor中对应srcTensor补齐位置的数据。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Sin
+
+按元素做正弦函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:79`
 - **验证状态**: confirmed (2026-04-07)
@@ -1974,9 +2983,31 @@ template <typename T>
 T Sin(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 对于以下产品，输入源数据必须保持值域在[-65504.0, 65504.0]范围内。
+- –
+- Atlas A3 训练系列产品/Atlas A3 推理系列产品
+- –
+- Atlas A2 训练系列产品/Atlas A2 推理系列产品
+- –
+- Atlas 推理系列产品AI Core
+- 不支持源操作数与目的操作数地址重叠。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Sinh
+
+按元素做双曲正弦函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:82`
 - **验证状态**: confirmed (2026-04-07)
@@ -1988,23 +3019,65 @@ template <typename T>
 T Sinh(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # SoftMax
 
+对输入tensor按行做SoftMax归一化计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/softmax.h:51`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- src和dst的Tensor空间可以复用。
+- sumTensor和maxTensor为输出，并且last轴长度必须固定32Byte，非last轴大小需要和src以及dst保持一致。
+- sumTensor和maxTensor的数据类型需要保持一致。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SoftmaxGrad
 
+SoftMax的反向梯度计算
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/softmaxgrad.h:51`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- srcTensor和dstTensor的Tensor空间可以复用。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 当参数softmaxShapeInfo中srcM != oriSrcM 或者 srcK != oriSrcK时，开发者需要对GM上的原始输入(oriSrcM, oriSrcK)在M或K方向补齐数据到(srcM, srcK)，补齐的数据会参与部分运算，在输入输出复用的场景下，API的计算结果会覆盖srcTensor中补齐的原始数据，在输入输出不复用的场景下，API的计算结果会覆盖dstTensor中对应srcTensor补齐位置的数据。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Sort
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_proposal_intf.h:53`
 - **验证状态**: confirmed (2026-04-07)
@@ -2031,6 +3104,8 @@ void Sort(const LocalTensor<T> &dst, const LocalTensor<T> &concat,
 
 # Sqrt
 
+按元素做开方
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_unary_intf.h:307`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2051,9 +3126,22 @@ template <typename T, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
 void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 如果src中的数值为非正数，可能会产生未知结果。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # StorageShape
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/utils/context/context_builder_impl.h:84`
 - **验证状态**: confirmed (2026-04-07)
@@ -2062,12 +3150,16 @@ void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& c
 
 # StoreDist
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_datacopy_intf.h:50`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Sub
+
+按元素求差
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_intf.h:97`
 - **验证状态**: confirmed (2026-04-07)
@@ -2102,9 +3194,22 @@ void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
+
+
+
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 操作数地址重叠约束请参考通用地址重叠约束。
+- 使用整个tensor参与计算接口符号重载时，运算量为目的LocalTensor的总长度。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Subs
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:492`
 - **验证状态**: confirmed (2026-04-07)
@@ -2127,26 +3232,71 @@ void Subs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 
 # Sum
 
+获取最后一个维度的元素总和
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 一维输入的outter值填为1；二维输入按实际情况填写outter和n，inner计算请按如上公式计算，否则功能不正确。
+- srcTensor需要能够容纳内轴对齐后的数据占用空间大小，dstTensor需要能够容纳outter个结果对齐后的数据占用空间大小。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SwiGLU
 
+SwiGLU门控线性单元
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/swiglu.h:46`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # Swish
 
+Swish激活函数
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/swish.h:44`
 - **验证状态**: confirmed (2026-04-07)
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 操作数地址偏移对齐要求请参见4.2 通用说明和约束。
+- 不支持源操作数与目的操作数地址重叠。
+- 当前仅支持ND格式的输入，不支持其他格式。
+- 产品支持：Atlas A2、Atlas A3
 
 ---
 
 # SyncAll
+
+全局同步所有核
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:76`
 - **验证状态**: confirmed (2026-04-07)
@@ -2170,9 +3320,27 @@ void SyncAll();
 | gmWorkspace | in | GlobalTensor to store core state |
 | ubWorkspce | in | LocalTensor for current core |
 
+
+
+
+
+## 注意事项
+
+- gmWorkspace缓存申请的空间大小要求大于等于核数*32Bytes，并且缓存的值需要初始化为0。目前常见的有两种初始化方式：
+- –通过在host侧进行初始化操作，确保传入该接口时，gmWorkspace缓存已经初始化为0；
+- –在kernel侧初始化的时候对gmWorkspace缓存初始化，需要注意的是，每个核上都需要初始化全部的gmWorkspace缓存空间。
+- ubWorkspace申请的空间大小要求大于等于核数*32Bytes。
+- 使用该接口进行多核控制时，算子调用时指定的逻辑blockDim必须保证不大于实际运行该算子的AI处理器核数，否则框架进行多轮调度时会插入异常同步，导致Kernel“卡死”现象。
+- 在分离模式下，建议使用硬同步接口而非软同步接口。软同步接口仅适用于纯Vector场景，且性能较低。使用硬同步接口时，需根据场景设置Kernel类型：
+- –在纯Vector/Cube场景下，需设置Kernel类型为KERNEL_TYPE_MIX_AIV_1_0或KERNEL_TYPE_MIX_AIC_1_0。
+- –对于Vector和Cube混合场景，需根据实际情况灵活配置Kernel类型。
+- 产品支持：Atlas 训练系列
+
 ---
 
 # TILING_DATA_FIELD_DEF
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:23`
 - **验证状态**: confirmed (2026-04-07)
@@ -2181,12 +3349,16 @@ void SyncAll();
 
 # TILING_DATA_FIELD_DEF_ARR
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/hccl/hccl_tilingdata.h:30`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # TILING_DATA_FIELD_DEF_STRUCT
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:94`
 - **验证状态**: confirmed (2026-04-07)
@@ -2195,12 +3367,16 @@ void SyncAll();
 
 # TRANSPOSE_NCHW2NHWC
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:55`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # TRANSPOSE_ND2ND_B16
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:54`
 - **验证状态**: confirmed (2026-04-07)
@@ -2209,12 +3385,16 @@ void SyncAll();
 
 # TRANSPOSE_NHWC2NCHW
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:56`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Tan
+
+按元素做正切函数计算
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:23`
 - **验证状态**: confirmed (2026-04-07)
@@ -2226,9 +3406,23 @@ template <typename T>
 T Tan(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Tanh
+
+按元素做逻辑回归Tanh
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:26`
 - **验证状态**: confirmed (2026-04-07)
@@ -2240,9 +3434,23 @@ template <typename T>
 T Tanh(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # TopK
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/sort/topk.h:83`
 - **验证状态**: confirmed (2026-04-07)
@@ -2251,12 +3459,16 @@ T Tanh(T x);
 
 # TransData
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/transpose/transdata.h:32`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # Transpose
+
+数据转置
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_transpose_intf.h:44`
 - **验证状态**: confirmed (2026-04-07)
@@ -2279,9 +3491,28 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 | dst | out | output LocalTensor |
 | src | in | input LocalTensor |
 
+
+
+
+
+## 使用说明
+
+- 支持以下调用方式：
+  - 普通接口调用示例，该示例对[16,16]的half类型矩阵进行转置。
+  - 增强接口调用示例，完成half类型的[N,C,H,W]->[N,H,W,C]转置。
+
+## 注意事项
+
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 普通转置接口支持src和dst复用。
+- 增强转置接口，transposeType为TRANSPOSE_ND2ND_B16时支持src和dst复用，transposeType为TRANSPOSE_NCHW2NHWC、TRANSPOSE_NHWC2NCHW时不支持src和dst复用。
+- 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
+
 ---
 
 # Trunc
+
+按元素做浮点数截断，即向零取整操作
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:33`
 - **验证状态**: confirmed (2026-04-07)
@@ -2293,14 +3524,30 @@ template <typename T>
 T Trunc(T x);
 ```
 
+
+
+
+
+## 使用说明
+
+- Atlas A2 支持的数据类型：half、float
+
+## 注意事项
+
+- 针对Atlas 推理系列产品AI Core，输入数据限制在[-2147483647.0,
+- 支持源操作数与目的操作数地址重叠。
+- 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
+- 操作数地址对齐要求请参见通用地址对齐约束。
+- 产品支持：Atlas A2、Atlas A3
+
 ---
 
 # Truncate
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_vconv_intf.h:36`
 - **验证状态**: confirmed (2026-04-07)
-
-## §E 枚举与类型常量
 
 ## 签名
 
@@ -2312,6 +3559,8 @@ void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
 
 # UB
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:261`
 - **验证状态**: confirmed (2026-04-07)
 
@@ -2319,12 +3568,16 @@ void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
 
 # UNKNOWN
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:135`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # UintDiv
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/simt_api/cpp/kernel_simt_math_intf.h:19`
 - **验证状态**: confirmed (2026-04-07)
@@ -2340,12 +3593,16 @@ T UintDiv(T dividend, T magic, T shift);
 
 # UnPad
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/pad/pad.h:90`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # UpdateMask
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_maskreg_intf.h:31`
 - **验证状态**: confirmed (2026-04-07)
@@ -2361,12 +3618,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # VECCALC
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:287`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # VEC_LOAD
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:257`
 - **验证状态**: confirmed (2026-04-07)
@@ -2375,12 +3636,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # VEC_STORE
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:256`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # VL1
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:187`
 - **验证状态**: confirmed (2026-04-07)
@@ -2389,12 +3654,16 @@ MaskReg UpdateMask(uint32_t& scalarValue);
 
 # V_MTE3
 
+<!-- no CANN doc entry -->
+
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/matmul_client.h:1726`
 - **验证状态**: confirmed (2026-04-07)
 
 ---
 
 # WaitFlag
+
+<!-- no CANN doc entry -->
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:41`
 - **验证状态**: confirmed (2026-04-07)
