@@ -41,6 +41,7 @@
 | `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
 | `COMPILED_DIR` | 固定 | `docs/knowledge/compiled` |
 | `PLATFORM_SUFFIX` | 由 kernel_mode 决定 | regbase → `950_regbase`，dag → `950_regbase`，membase → `910b_membase` |
+| `PLATFORM_DRAFT_DIR` | 由 kernel_mode 决定 | regbase/dag → `docs/knowledge/draft/950`，membase → `docs/knowledge/draft/910b` |
 | `invoke_mode` | 固定 | `"direct"` |
 | `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
 
@@ -154,26 +155,26 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **子 agent P3 — 算子结构规范**：
 **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
 **传入**：
-- platform_dir: {PLATFORM_DIR}
+- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - kernel_mode: {kernel_mode}
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径: docs/knowledge/{platform_dir}/op_structure_guide_{kernel_mode}.md, coding_conventions.md, repo_cmake_conventions.md
+文档路径: {PLATFORM_DRAFT_DIR}/op_structure_guide_{kernel_mode}.md, {PLATFORM_DRAFT_DIR}/coding_conventions.md, {PLATFORM_DRAFT_DIR}/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
 **子 agent P4 — Tiling 策略**：
 **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
 **传入**：
-- platform_dir: {PLATFORM_DIR}
+- draft_platform_dir: {PLATFORM_DRAFT_DIR}
 - op_pattern: {op_pattern}
 - op_description: {op_description}
 - matched_pattern: {matched_pattern}
 **Task prompt**：
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
-文档路径: docs/knowledge/{platform_dir}/tiling_strategies.md, tiling_pattern_{matched_pattern}.md, tiling_checklist.md
+文档路径: {PLATFORM_DRAFT_DIR}/tiling_strategies.md, {PLATFORM_DRAFT_DIR}/tiling_pattern_{matched_pattern}.md, {PLATFORM_DRAFT_DIR}/tiling_checklist.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
 
@@ -196,8 +197,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
   查找范围（按优先级）：
   - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
-  - docs/knowledge/draft/{old_platform_dir}/api_reference_sync.md（补充签名细节）
-  - docs/knowledge/draft/{old_platform_dir}/api_reference_host.md（补充签名细节）
+  - {PLATFORM_DRAFT_DIR}/api_reference_sync.md（补充签名细节）
+  - {PLATFORM_DRAFT_DIR}/api_reference_host.md（补充签名细节）
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -235,7 +236,8 @@ gate_check post_design 通过后，在实施计划编写前执行设计交叉审
 - spec: output/{op_name}/spec.json
 - design: output/{op_name}/design.md
 - op_issues: output/{op_name}/op_issues.json
-- PLATFORM_DIR: {PLATFORM_DIR}
+- COMPILED_DIR: docs/knowledge/compiled
+- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
@@ -342,7 +344,8 @@ MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 im
 - spec: `output/{op_name}/spec.json`
 - design: `output/{op_name}/design.md`
 - target: `{output_dir}/{op_name}/{op_name}.asc`
-- PLATFORM_DIR: `{PLATFORM_DIR}`
+- COMPILED_DIR: `docs/knowledge/compiled`
+- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - op_issues: `output/{op_name}/op_issues.json`（如存在）
 - knowledge_injection: `{knowledge_injection}`
 
@@ -353,7 +356,8 @@ MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 im
 Spec: output/{op_name}/spec.json
 Design: output/{op_name}/design.md
 目标文件: {output_dir}/{op_name}/{op_name}.asc
-PLATFORM_DIR: {PLATFORM_DIR}
+COMPILED_DIR: docs/knowledge/compiled
+PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 op_issues: output/{op_name}/op_issues.json
 
 {knowledge_injection}
@@ -385,9 +389,9 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 
 **知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索 compiled/ 文件。
 sub-agent 可自行 Read 以下补充资料：
-- `docs/knowledge/draft/{old_platform_dir}/coding_conventions.md`
-- `docs/knowledge/draft/{old_platform_dir}/api_reference_host.md`
-- `docs/knowledge/draft/{old_platform_dir}/regbase/api_reference.md`（ascend950）或 `api_reference.md`（ascend910b）
+- `{PLATFORM_DRAFT_DIR}/coding_conventions.md`
+- `{PLATFORM_DRAFT_DIR}/api_reference_host.md`
+- `{PLATFORM_DRAFT_DIR}/regbase/api_reference.md`（ascend950）或 `{PLATFORM_DRAFT_DIR}/api_reference.md`（ascend910b）
 - `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
@@ -425,7 +429,8 @@ cd {output_dir}/{op_name} && bash build.sh
 - target: `{output_dir}/{op_name}/{op_name}.asc`
 - design: `output/{op_name}/design.md`
 - op_issues: `output/{op_name}/op_issues.json`
-- PLATFORM_DIR: `{PLATFORM_DIR}`
+- COMPILED_DIR: `docs/knowledge/compiled`
+- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - invoke_mode: "direct"
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
@@ -440,7 +445,8 @@ cd {output_dir}/{op_name} && bash build.sh
 - design: `output/{op_name}/design.md`
 - op_issues: `output/{op_name}/op_issues.json`
 - fix_state: `output/{op_name}/fix_state.md`
-- PLATFORM_DIR: `{PLATFORM_DIR}`
+- COMPILED_DIR: `docs/knowledge/compiled`
+- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - invoke_mode: "direct"
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
@@ -470,7 +476,8 @@ cd {output_dir}/{op_name} && bash build.sh
 - asc_file: `{output_dir}/{op_name}/{op_name}.asc`（读取 tiling struct 和测试 shape）
 - target_gen_data: `{output_dir}/{op_name}/scripts/gen_data.py`
 - target_verify: `{output_dir}/{op_name}/scripts/verify_result.py`
-- PLATFORM_DIR: `{PLATFORM_DIR}`
+- COMPILED_DIR: `docs/knowledge/compiled`
+- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 
 **Task prompt**：
 ```
@@ -554,7 +561,8 @@ while round < max_rounds:
   - design: output/{op_name}/design.md
   - spec: output/{op_name}/spec.json
   - op_issues: output/{op_name}/op_issues.json
-  - PLATFORM_DIR: {PLATFORM_DIR}
+  - COMPILED_DIR: docs/knowledge/compiled
+  - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - invoke_mode: "direct"
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱相关条目）
 
