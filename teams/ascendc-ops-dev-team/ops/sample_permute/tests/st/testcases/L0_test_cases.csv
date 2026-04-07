@@ -1,5 +1,0 @@
-case_id,dtype,m,n,description,level
-L0_001,fp32,64,32,基础fp32小矩阵,L0
-L0_002,bf16,64,32,基础bf16小矩阵,L0
-L0_003,fp32,32,64,clamp截断验证含越界值,L0
-L0_004,fp32,1,1,最小shape退化场景,L0

@@ -143,7 +143,7 @@ def validate_spec(path: str) -> tuple[bool, list[str]]:
         # Check card files exist (only if non-empty)
         if isinstance(ref_algo_cards, list):
             from scripts.fusion_ops.config import cfg
-            cards_dir = cfg.project_root / "docs" / "knowledge" / "operator_cards" / "algorithms"
+            cards_dir = cfg.project_root / "docs" / "knowledge" / "draft" / "operator_cards" / "algorithms"
             for card_name in ref_algo_cards:
                 card_path = cards_dir / f"{card_name}.md"
                 if not card_path.exists():
@@ -159,7 +159,7 @@ def validate_spec(path: str) -> tuple[bool, list[str]]:
             errors.append("'reference_template_card' must be a non-empty string")
         else:
             from scripts.fusion_ops.config import cfg
-            tpl_dir = cfg.project_root / "docs" / "knowledge" / "operator_cards" / "templates"
+            tpl_dir = cfg.project_root / "docs" / "knowledge" / "draft" / "operator_cards" / "templates"
             tpl_path = tpl_dir / f"{ref_tpl_card}.md"
             if not tpl_path.exists():
                 errors.append(
