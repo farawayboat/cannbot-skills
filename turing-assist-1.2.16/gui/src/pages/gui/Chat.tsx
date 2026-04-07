@@ -215,7 +215,7 @@ export function Chat() {
       // 检查localStorage中的userInfo是否有效
       const userInfo = localStorage.getItem("userInfo");
       
-      if (userInfo === undefined) {
+      if (userInfo === "undefined") {
         console.log("[Chat] User not logged in, redirecting to login page");
         navigate("/login", { replace: true });
         return;
