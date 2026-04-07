@@ -181,4 +181,19 @@ else
 fi
 
 echo ""
+echo "Linking asc-devkit to config directory..."
+ASC_DEVKIT_LINK="$OPENCODE_CONFIG_DIR/asc-devkit"
+
+if [ -L "$ASC_DEVKIT_LINK" ]; then
+    rm "$ASC_DEVKIT_LINK"
+    echo "  Removed existing symlink: $ASC_DEVKIT_LINK"
+fi
+if [ ! -e "$ASC_DEVKIT_LINK" ]; then
+    ln -s "$ASC_DEVKIT_DIR" "$ASC_DEVKIT_LINK"
+    echo "  Linked: $ASC_DEVKIT_DIR -> $ASC_DEVKIT_LINK"
+else
+    echo "  Warning: $ASC_DEVKIT_LINK already exists and is not a symlink, skipping."
+fi
+
+echo ""
 echo "Installation complete!"

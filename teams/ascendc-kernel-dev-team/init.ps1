@@ -170,4 +170,24 @@ if (Test-Path $AscDevkitDir) {
 }
 
 Write-Host ""
+Write-Host "Linking asc-devkit to config directory..."
+$AscDevkitLink = Join-Path $OpencodeConfigDir "asc-devkit"
+
+if (Test-Path $AscDevkitLink -PathType Any) {
+    $item = Get-Item $AscDevkitLink -Force
+    if ($item.LinkType -eq "SymbolicLink" -or $item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        Remove-Item -Path $AscDevkitLink -Force
+        Write-Host "  Removed existing junction/symlink: $AscDevkitLink"
+    } else {
+        Write-Host "  Warning: $AscDevkitLink already exists and is not a symlink, skipping."
+        $AscDevkitLink = $null
+    }
+}
+
+if ($AscDevkitLink) {
+    New-Item -ItemType Junction -Path $AscDevkitLink -Target $AscDevkitDir | Out-Null
+    Write-Host "  Linked: $AscDevkitDir -> $AscDevkitLink"
+}
+
+Write-Host ""
 Write-Host "Installation complete!"
