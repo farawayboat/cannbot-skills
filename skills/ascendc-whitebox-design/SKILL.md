@@ -16,8 +16,9 @@ CRITICAL: 必须使用 `question` 工具让用户选择测试模式，选择后�
 用户选择模式后，按以下规则处理：
 
 - **white-box**：
-  读取 `references/white-box/workflow.md`，从 Step 1 开始完整执行。
-- **combinatorial-coverage**：读取 `references/combinatorial-coverage/workflow.md`，从 Step 0 开始完整执行。
+  先展示「当用户选择白盒模式时」的内容，用户确认后再读取 `references/white-box/workflow.md`，从 Step 1 开始完整执行。
+- **combinatorial-coverage**：
+  先展示「当用户选择组合覆盖模式时」的内容，用户确认后再读取 `references/combinatorial-coverage/workflow.md`，从 Step 0 开始完整执行。
 
 ### 当用户选择白盒模式时
 
