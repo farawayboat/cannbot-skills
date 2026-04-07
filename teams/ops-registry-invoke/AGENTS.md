@@ -3,6 +3,12 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ascendc-docs-search
+agents:
+  - ascendc-ops-architect
+  - ascendc-ops-developer
+  - ascendc-ops-reviewer
+  - ascendc-ops-tester
+
 permission:
   external_directory: allow
 ---

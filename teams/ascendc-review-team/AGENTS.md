@@ -3,6 +3,9 @@ description: Ascend C 算子代码检视团队，根据代码类型智能选择�
 mode: primary
 skills:
   - ascendc-code-review
+agents:
+  - ascendc-ops-reviewer
+
 permission:
   external_directory: allow
 ---
