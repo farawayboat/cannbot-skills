@@ -22,6 +22,7 @@
 |------|------|------|
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
+| API 速查表 | `docs/knowledge/compiled/api_index_*.md` | API 名称分类索引（MasterAgent 设计时速查） |
 | Agent Prompt | `agents/ascendc-fusion-ops/` | 11 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
@@ -93,7 +94,7 @@
 | # | Agent | 模型 | 角色 | 输出 |
 |---|-------|------|------|------|
 | — | **MasterAgent** | Opus | 需求分析 + 设计 + 计划编写 | spec.json, design.md, implementation_plan.md |
-| — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 平台知识 / Pitfalls / 结构规范 / Tiling 策略 | 摘要文本 |
+| — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 结构规范 / Tiling 策略 | 摘要文本 |
 | 3 | ascendc-fusion-ops-implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
 | 4 | ascendc-fusion-ops-validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
 | 5 | ascendc-fusion-ops-tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
@@ -104,7 +105,7 @@
 | 10 | ascendc-fusion-ops-architect | Sonnet | 系统变更审查 | reviews/review_N.json |
 | 2.7 | ascendc-fusion-ops-cross-reviewer | **Opus** | 产物-输入一致性校验 + 已知陷阱审查 | cross_review_*.json |
 | 11 | ascendc-fusion-ops-spec-reviewer | Sonnet | Spec 合规审查 | spec_review.json |
-| 12 | ascendc-fusion-ops-knowledge | Sonnet | 知识库检索 | answers JSON |
+| 12 | ~~ascendc-fusion-ops-knowledge~~ | ~~Sonnet~~ | ~~知识库检索（已废弃 — MasterAgent 直读 compiled/）~~ | ~~answers JSON~~ |
 
 **调度规则**：Opus Agent 不指定 `model` 参数（默认），Sonnet Agent 指定 `model = "sonnet"`。
 
@@ -130,13 +131,17 @@
 - `ACLNNTYPE` 建议使用 `aclnn`（自动生成 aclnn 接口），不要用 `aclnn_exclude`（除非算子已在 CANN 内置）
 - **在流程开始前必须先确认目标平台和 kernel_mode**
 
-**PLATFORM_DIR 约定**：
-- MasterAgent 在确定目标平台后，设置 PLATFORM_DIR：
-  - ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-  - ascend910b: `docs/knowledge/910b/`
-- 所有子 Agent Task prompt 必须包含 PLATFORM_DIR
-- 子 Agent 使用 `${PLATFORM_DIR}/` 前缀读取知识文件，不再使用条件加载
-- 平台无关文件（`operator_classification.md` 等）仍在 `docs/knowledge/` 根目录
+**知识库路径约定**：
+- MasterAgent 在确定目标平台后，设置：
+  - `COMPILED_DIR = docs/knowledge/compiled`
+  - `PLATFORM_SUFFIX`：ascend950 → `950_regbase`，ascend910b → `910b_membase`
+- MasterAgent 直接读取 compiled/ 下的知识文件（不再通过子 Agent 间接读取）
+- 知识文件路径：`{COMPILED_DIR}/{type}_{PLATFORM_SUFFIX}.md`
+  - 硬件约束：`{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
+  - 已知陷阱：`{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
+  - API 速查表：`{COMPILED_DIR}/api_index_{PLATFORM_SUFFIX}.md`
+  - API 白名单（完整）：`{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md`（由 API 查询 agent 读取）
+- 平台无关文件（operator_cards 等）仍在 `docs/knowledge/notes/` 或 `docs/knowledge/draft/`
 
 ---
 
@@ -151,7 +156,7 @@
 | 实验评测 | `teams/ascendc-fusion-ops-team/references/workflows/experiment.md` | 判断为模式 4 后 |
 | 修改已有算子 | `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md` | 判断为模式 5 后 |
 | 系统变更 | `teams/ascendc-fusion-ops-team/references/workflows/change_review.md` | 涉及受保护路径时 |
-| 过程恢复 | `docs/knowledge/common/process_cards.md` | 上下文压缩后 |
+| 过程恢复 | `docs/knowledge/draft/common/process_cards.md` | 上下文压缩后 |
 | 会话恢复 | `teams/ascendc-fusion-ops-team/references/workflows/session_recovery.md` | 需要恢复历史时 |
 
 > 禁止凭记忆执行流程，每次都必须 Read 最新文件。
@@ -162,7 +167,7 @@
 
 ### 编译错误 / 运行时错误
 
-调度 `compile_debugger`。传入：错误信息 + 代码目录 + PLATFORM_DIR + fix_state.md 路径。
+调度 `compile_debugger`。传入：错误信息 + 代码目录 + fix_state.md 路径 + 注入知识（pitfalls 全文 + 硬件约束 + 算子 API 列表）。
 Agent 直接修改代码修复问题，产出 debug_report.md。
 修复后运行 `validate_op.py` 验证。
 
@@ -187,11 +192,12 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 - `output/{op_name}/design.md` 不存在 → 警告用户 "无 design.md，debugger 将仅基于代码分析"
 - `output/{op_name}/op_issues.json` 存在 → 传路径给 debugger
 
-**Step 2.5：知识检索（调试前）**
-调度 ascendc-fusion-ops-knowledge：
-- query: "根据以下精度错误信息，查找相关的 pitfalls 和已知问题：{error_summary}"
-- platform_dir: {PLATFORM_DIR}
-将 answers 传给 precision_debugger 的 Task prompt。
+**Step 2.5：知识注入（调试前）**
+MasterAgent Read 以下文件并注入 precision_debugger 的 Task prompt：
+- `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md`（全文）
+- `{COMPILED_DIR}/pitfalls_common.md`（全文）
+- `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md`（全文）
+- 当前算子使用的 API 信息（从 design.md 提取）
 
 **Step 3：进入精度调试循环**
 参考当前 Step 的 workflow 文件中的调度信息，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。
@@ -213,19 +219,14 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 ```
 GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt 内容不变。
 
-**PLATFORM_DIR 传递**：MasterAgent 在 Step 1 确定目标平台后，后续所有 Task prompt 中必须包含：
-`PLATFORM_DIR=docs/knowledge/950/` 或 `PLATFORM_DIR=docs/knowledge/910b/`
+**知识注入**：MasterAgent 在 Step 1 确定目标平台后，直接 Read compiled/ 知识文件，在后续 dispatch 时将相关内容注入子 agent prompt。详见 workflow 文件中每个 Step 的注入模板。
 
 ---
 
 ## 关键规则
 
 1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
-2. **Path-Only Dispatch（默认）**：MasterAgent 默认只传文件路径（包括 PLATFORM_DIR），不读取知识文件、参考代码、agent prompt 内容。**例外场景**——以下情况 MasterAgent 可主动加载知识文件辅助判断：
-   - **精度问题定位**：调度 precision_debugger 前，MasterAgent 可读取 `${PLATFORM_DIR}/pitfalls_*.md`、`${PLATFORM_DIR}/hardware_spec.md` 等，理解平台约束以更准确地描述问题、判断 debugger 产出合理性
-   - **性能问题分析**：分析 cannsim/msprof 结果时，MasterAgent 可读取 `${PLATFORM_DIR}/hardware_spec.md`、`docs/knowledge/common/operator_classification.md` 等，理解硬件能力以判断瓶颈方向
-   - **调试循环决策**：多轮调试中判断是否需要切换策略、是否应终止循环时，MasterAgent 可读取相关知识文件辅助决策
-   - **用户咨询回答**：模式 3（分析咨询）下，MasterAgent 需要直接回答用户问题时，可读取相关知识文件
+2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，直接 Read compiled/ 知识文件（pitfalls、hardware、api_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
 5. **不覆盖现有算子**：写入代码前检查目标目录是否已存在
@@ -233,11 +234,11 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 7. **validate_op.py 运行方式**：`python scripts/fusion_ops/validate_op.py <op_dir>`
 8. **修改后必须验证**：禁止未经验证就向用户汇报"已完成"
 9. **不确定时必须确认，禁止盲猜**：交互模式用 AskUserQuestion 确认；Driver 模式记录不确定项并选最保守方案
-10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（`${PLATFORM_DIR}/...api_whitelist.md`、`${PLATFORM_DIR}/api_reference*.md`、`${PLATFORM_DIR}/hardware_spec.md`、`${PLATFORM_DIR}/pitfalls_*.md` 等）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
+10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（`docs/knowledge/compiled/api_whitelist_*.md`、`docs/knowledge/compiled/hardware_*.md`、`docs/knowledge/compiled/pitfalls_*.md` 等）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
 11. **校验脚本不硬编码领域知识**：`gate_check.py` 等校验脚本的检查规则必须从权威源（如 `api_whitelist.md`）动态加载，禁止在代码中硬编码 API 名单、枚举值等领域知识。知识只存一份，脚本去读它
 12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `agent.md`（headless 适配版）。agent.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
 13. **问题记录即时共享（op_issues.json）**：子 Agent 遇到编译失败修复、API 陷阱、非显然决策时，必须追加到 `output/{op_name}/op_issues.json`（结构化 JSON）。所有子 Agent 启动时必须 Read 此文件（如存在），避免同一算子开发过程中重复踩坑。op_issues.json 是流程内即时共享（给 agent 消费）
-14. **Agent 启动时运行 knowledge_match.py**：子 Agent 读完 spec/design 后、写代码前，必须运行 `python scripts/fusion_ops/knowledge_match.py` 做 proactive 知识匹配，Read() 匹配到的章节。工作中遇不确定时，Grep 知识库做 reactive 搜索。详见各 agent prompt 中"知识检索协议"
+14. **知识已注入，子 Agent 不需要自行搜索**：MasterAgent 在 dispatch 时已将相关知识注入 Task prompt。子 Agent 不需要运行 knowledge_match.py 或自行 Read 知识文件。遇到不确定的 API 行为时，Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 确认。
 15. **API 存在性二次确认**：引用 api_whitelist.md 断言某 API 不存在时，必须 Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 二次确认。api_whitelist.md 是人工维护的，可能滞后于实际 CANN 版本。编译错误不代表 API 不存在（可能是参数错误）
 
 ## 调度行为准则
@@ -256,11 +257,11 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - 读取 verdict/status 判断通过与否
 - FAIL → 进入修复流程
 
-### 知识检索 Agent 调度时机
-- **设计前（Step 2.1）**：根据 spec.json 查 pitfalls、tiling 模式、编程约束，与 gather agents 并行 dispatch
-- **设计后（Step 2.3）**：根据 design 草稿查 API 白名单确认可用指令
-- **调试阶段**：根据错误信息查 pitfalls 找根因，在 dispatch debugger 前执行
-- **咨询模式（模式 3）**：回答用户具体技术问题时 dispatch
+### 知识注入时机
+- **设计阶段（Step 2.1）**：MasterAgent 直读 compiled/hardware_*, pitfalls_*, api_index_*，用于写 design 草稿
+- **实现阶段（Step 3）**：MasterAgent 从已读知识中筛选相关条目，注入 implementer 的 Task prompt
+- **调试阶段**：MasterAgent 将 pitfalls 全文 + hardware + API 信息注入 debugger 的 Task prompt
+- **咨询模式（模式 3）**：MasterAgent 直读 compiled/ 回答用户问题
 
 ### 错误处理
 - 同一 Agent 同一任务最多重试 2 次
