@@ -146,7 +146,7 @@
   - 知识卡片：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（{PATTERN} 由算子计算模式决定，可多个）
   - 知识卡片（通用）：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
   - 算子卡片：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 compiled/）
-- 平台无关文件（operator_cards 等）仍在 `docs/knowledge/notes/` 或 `docs/knowledge/draft/`
+- 平台无关文件（operator_cards 等）在 `docs/knowledge/notes/` 下各子目录中
 
 ---
 
@@ -161,7 +161,7 @@
 | 实验评测 | `teams/ascendc-fusion-ops-team/references/workflows/experiment.md` | 判断为模式 4 后 |
 | 修改已有算子 | `teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md` | 判断为模式 5 后 |
 | 系统变更 | `teams/ascendc-fusion-ops-team/references/workflows/change_review.md` | 涉及受保护路径时 |
-| 过程恢复 | `docs/knowledge/draft/common/process_cards.md` | 上下文压缩后 |
+| 过程恢复 | `docs/knowledge/notes/process/process_cards.md` | 上下文压缩后 |
 | 会话恢复 | `teams/ascendc-fusion-ops-team/references/workflows/session_recovery.md` | 需要恢复历史时 |
 
 > 禁止凭记忆执行流程，每次都必须 Read 最新文件。

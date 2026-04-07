@@ -158,8 +158,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径（regbase/dag）: docs/knowledge/draft/950/op_structure_guide_{kernel_mode}.md, docs/knowledge/draft/950/coding_conventions.md, docs/knowledge/draft/common/repo_cmake_conventions.md
-文档路径（membase）: docs/knowledge/draft/910b/op_structure_guide_membase.md, docs/knowledge/draft/910b/coding_conventions.md, docs/knowledge/draft/common/repo_cmake_conventions.md
+文档路径（regbase/dag）: docs/knowledge/notes/conventions/950/op_structure_guide_{kernel_mode}.md, docs/knowledge/notes/conventions/950/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
+文档路径（membase）: docs/knowledge/notes/conventions/910b/op_structure_guide.md, docs/knowledge/notes/conventions/910b/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
@@ -198,8 +198,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
   查找范围（按优先级）：
   - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
-  - docs/knowledge/draft/950/api_reference_sync.md（ascend950）或 docs/knowledge/draft/910b/api_reference_sync.md（ascend910b）（补充签名细节）
-  - docs/knowledge/draft/950/api_reference_host.md（ascend950）或 docs/knowledge/draft/910b/api_reference_host.md（ascend910b）（补充签名细节）
+  - docs/knowledge/notes/api_reference/950/api_reference_sync.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（ascend910b）（补充签名细节）
+  - docs/knowledge/notes/api_reference/950/api_reference_host.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（ascend910b）（补充签名细节）
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -394,9 +394,9 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 
 **知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索 compiled/ 文件。
 sub-agent 可自行 Read 以下补充资料：
-- `docs/knowledge/draft/950/coding_conventions.md`（ascend950）或 `docs/knowledge/draft/910b/coding_conventions.md`（ascend910b）
-- `docs/knowledge/draft/950/api_reference_host.md`（ascend950）或 `docs/knowledge/draft/910b/api_reference_host.md`（ascend910b）
-- `docs/knowledge/draft/950/regbase/api_reference.md`（ascend950 regbase）或 `docs/knowledge/draft/910b/api_reference.md`（ascend910b）
+- `docs/knowledge/notes/conventions/950/coding_conventions.md`（ascend950）或 `docs/knowledge/notes/conventions/910b/coding_conventions.md`（ascend910b）
+- `docs/knowledge/notes/api_reference/950/api_reference_host.md`（ascend950）或 `docs/knowledge/notes/api_reference/910b/api_reference_host.md`（ascend910b）
+- `docs/knowledge/notes/api_reference/950/api_reference_regbase.md`（ascend950 regbase）或 `docs/knowledge/notes/api_reference/910b/api_reference.md`（ascend910b）
 - `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
