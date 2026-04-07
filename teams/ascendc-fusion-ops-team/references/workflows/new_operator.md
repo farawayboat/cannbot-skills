@@ -96,7 +96,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **MasterAgent 直接 Read（知识注入）：**
 - 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
 - 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
-- API 速查表: `{COMPILED_DIR}/api_index_{PLATFORM_SUFFIX}.md`
+- API 速查表: `{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
 - N 张算法卡片: docs/knowledge/operator_cards/algorithms/{name}.md（reference_algorithm_cards 有多少读多少）
 - 1 张模板卡片: docs/knowledge/operator_cards/templates/{reference_template_card}.md
 - 无算法卡片时：主 agent 去 ops-* 读源码按 TEMPLATE.md 生成卡片

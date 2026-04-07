@@ -25,7 +25,7 @@
 |------|------|------|
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
-| API 速查表 | `docs/knowledge/compiled/api_index_*.md` | API 名称分类索引（MasterAgent 设计时速查） |
+| API 速查表 | `docs/knowledge/compiled/api_whitelist_index_*.md` | API 名称分类索引（MasterAgent 设计时速查） |
 | Agent Prompt | `agents/ascendc-fusion-ops/` | 11 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
@@ -142,7 +142,7 @@
 - 知识文件路径：`{COMPILED_DIR}/{type}_{PLATFORM_SUFFIX}.md`
   - 硬件约束：`{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
   - 已知陷阱：`{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
-  - API 速查表：`{COMPILED_DIR}/api_index_{PLATFORM_SUFFIX}.md`
+  - API 速查表：`{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
   - API 白名单（完整）：`{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md`（由 API 查询 agent 读取）
 - 平台无关文件（operator_cards 等）仍在 `docs/knowledge/notes/` 或 `docs/knowledge/draft/`
 
@@ -181,7 +181,7 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 **Step 0：确定算子和平台**
 - 从用户消息 / 当前会话上下文提取 op_name
   - 提取不到 → AskUserQuestion("请问是哪个算子？")
-- 确定目标平台 → 设置 PLATFORM_DIR
+- 确定目标平台 → 设置 COMPILED_DIR + PLATFORM_SUFFIX
   - 不确定 → AskUserQuestion("目标平台是 ascend950 还是 ascend910b？")
 - 定位代码目录（ops-math / ops-nn / ops-cv / ops-transformer）
 
@@ -226,7 +226,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 ## 关键规则
 
 1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
-2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，直接 Read compiled/ 知识文件（pitfalls、hardware、api_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
+2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，直接 Read compiled/ 知识文件（pitfalls、hardware、api_whitelist_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
 5. **不覆盖现有算子**：写入代码前检查目标目录是否已存在
@@ -258,7 +258,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - FAIL → 进入修复流程
 
 ### 知识注入时机
-- **设计阶段（Step 2.1）**：MasterAgent 直读 compiled/hardware_*, pitfalls_*, api_index_*，用于写 design 草稿
+- **设计阶段（Step 2.1）**：MasterAgent 直读 compiled/hardware_*, pitfalls_*, api_whitelist_index_*，用于写 design 草稿
 - **实现阶段（Step 3）**：MasterAgent 从已读知识中筛选相关条目，注入 implementer 的 Task prompt
 - **调试阶段**：MasterAgent 将 pitfalls 全文 + hardware + API 信息注入 debugger 的 Task prompt
 - **咨询模式（模式 3）**：MasterAgent 直读 compiled/ 回答用户问题
