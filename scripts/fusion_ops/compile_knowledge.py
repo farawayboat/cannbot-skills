@@ -12,11 +12,17 @@ Usage:
   python scripts/fusion_ops/compile_knowledge.py --dry-run
 
 Frontmatter fields (between --- markers):
-  type:      api | pitfall | hardware | ...
+  type:      api | pitfall | hardware | knowledge_card | operator_card | ...
   platform:  950-regbase | 910b-membase | 950 | 910b | common | ...
   verified:  true | false
+  patterns:  [reduction, double_buffer]  (for knowledge_card type only)
   sdk_source: (optional)
   source:    (optional)
+
+Note on special types:
+  knowledge_card — compiled into knowledge_cards_{pattern}_{platform}.md,
+                   one file per (pattern × platform) combination.
+  operator_card  — skipped entirely (not compiled).
 """
 
 import argparse
@@ -46,6 +52,71 @@ GROUP_TO_FILE: dict[tuple[str, str], str] = {
 # Frontmatter parsing
 # ---------------------------------------------------------------------------
 
+def parse_list_value(raw: str) -> list[str]:
+    """Parse a YAML-like list value from a frontmatter field.
+
+    Handles bracket syntax: "[a, b, c]" → ["a", "b", "c"]
+    Handles single scalar:  "reduction"  → ["reduction"]
+    Handles empty brackets: "[]"          → []
+    Handles quoted items:   '["a", "b"]' → ["a", "b"]
+    """
+    raw = raw.strip()
+    if raw.startswith("[") and raw.endswith("]"):
+        inner = raw[1:-1].strip()
+        if not inner:
+            return []
+        # Split by comma, strip whitespace and surrounding quotes from each item
+        items = []
+        for item in inner.split(","):
+            item = item.strip()
+            # Strip surrounding quotes (single or double)
+            if len(item) >= 2 and item[0] in ('"', "'") and item[-1] == item[0]:
+                item = item[1:-1]
+            if item:
+                items.append(item)
+        return items
+    else:
+        # Single scalar (not a list)
+        return [raw] if raw else []
+
+
+def load_patterns_vocab(notes_dir: Path) -> set[str]:
+    """Load the patterns vocabulary from knowledge_cards/_patterns.yaml.
+
+    Returns a set of valid pattern names. Returns empty set if file missing.
+    Uses simple line-by-line parsing (no PyYAML dependency).
+    """
+    vocab_path = notes_dir / "knowledge_cards" / "_patterns.yaml"
+    if not vocab_path.exists():
+        return set()
+
+    patterns: set[str] = set()
+    in_patterns_section = False
+    try:
+        for line in vocab_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            stripped = line.strip()
+            # Skip comments
+            if stripped.startswith("#"):
+                continue
+            if stripped == "patterns:":
+                in_patterns_section = True
+                continue
+            if in_patterns_section:
+                # List items start with "- "
+                if stripped.startswith("- "):
+                    # Take the part before any inline comment
+                    item = stripped[2:].split("#")[0].strip()
+                    if item:
+                        patterns.add(item)
+                elif stripped and not stripped.startswith("-"):
+                    # New top-level key — exit the patterns section
+                    in_patterns_section = False
+    except OSError:
+        return set()
+
+    return patterns
+
+
 def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
     """Parse YAML frontmatter from a markdown file.
 
@@ -64,15 +135,16 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], str]:
 
     fields: dict[str, str] = {}
     for line in raw_fm.splitlines():
-        # Match "key: value" lines (simple scalar values only)
+        # Match "key: value" lines (scalar or inline list values)
         kv = re.match(r"^(\w+)\s*:\s*(.*)$", line.strip())
         if kv:
             key = kv.group(1).strip()
             value = kv.group(2).strip()
-            # Strip surrounding quotes if present
-            if (value.startswith('"') and value.endswith('"')) or \
-               (value.startswith("'") and value.endswith("'")):
-                value = value[1:-1]
+            # Strip surrounding quotes if present (only for non-list scalars)
+            if not value.startswith("["):
+                if (value.startswith('"') and value.endswith('"')) or \
+                   (value.startswith("'") and value.endswith("'")):
+                    value = value[1:-1]
             fields[key] = value
 
     return fields, body
@@ -172,23 +244,69 @@ def collect_notes(notes_dir: Path) -> list[tuple[Path, dict[str, str], str]]:
 # ---------------------------------------------------------------------------
 
 def group_notes(
-    notes: list[tuple[Path, dict[str, str], str]]
-) -> dict[tuple[str, str], list[tuple[Path, str]]]:
-    """Group notes by (type, platform) → list of (path, body)."""
-    groups: dict[tuple[str, str], list[tuple[Path, str]]] = {}
+    notes: list[tuple[Path, dict[str, str], str]],
+    patterns_vocab: set[str] | None = None,
+) -> dict[tuple[str, ...], list[tuple[Path, str]]]:
+    """Group notes by key → list of (path, body).
+
+    For regular types (api, pitfall, hardware, ...):
+      key = (type, platform)
+
+    For knowledge_card:
+      key = ("knowledge_card", pattern, platform)  — one entry per pattern
+      Multiple patterns → note appears in multiple groups.
+      Unknown patterns are warned and skipped.
+
+    For operator_card:
+      Skipped entirely (not compiled).
+    """
+    groups: dict[tuple[str, ...], list[tuple[Path, str]]] = {}
     for path, fields, body in notes:
-        key = (fields["type"].lower(), fields["platform"].lower())
-        groups.setdefault(key, []).append((path, body))
+        note_type = fields["type"].lower()
+        platform = fields["platform"].lower()
+
+        if note_type == "operator_card":
+            # operator_card notes are never compiled
+            continue
+
+        if note_type == "knowledge_card":
+            raw_patterns = fields.get("patterns", "")
+            pattern_list = parse_list_value(raw_patterns)
+            if not pattern_list:
+                print(
+                    f"[WARN] knowledge_card has no patterns field: {path} — skipping",
+                    file=sys.stderr,
+                )
+                continue
+            for pattern in pattern_list:
+                if patterns_vocab is not None and patterns_vocab and pattern not in patterns_vocab:
+                    print(
+                        f"[WARN] Unknown pattern {pattern!r} in {path} — skipping this pattern",
+                        file=sys.stderr,
+                    )
+                    continue
+                key: tuple[str, ...] = ("knowledge_card", pattern, platform)
+                groups.setdefault(key, []).append((path, body))
+        else:
+            key = (note_type, platform)
+            groups.setdefault(key, []).append((path, body))
+
     return groups
 
 
-def build_compiled_content(group_key: tuple[str, str], entries: list[tuple[Path, str]]) -> str:
+def build_compiled_content(group_key: tuple[str, ...], entries: list[tuple[Path, str]]) -> str:
     """Build the full compiled file content for a group."""
-    note_type, platform = group_key
     lines = [AUTO_HEADER, ""]
 
     # Human-readable header comment
-    lines.append(f"<!-- type={note_type} platform={platform} notes={len(entries)} -->")
+    if len(group_key) == 3:
+        note_type, pattern, platform = group_key
+        lines.append(
+            f"<!-- type={note_type} pattern={pattern} platform={platform} notes={len(entries)} -->"
+        )
+    else:
+        note_type, platform = group_key
+        lines.append(f"<!-- type={note_type} platform={platform} notes={len(entries)} -->")
     lines.append("")
 
     for i, (path, body) in enumerate(entries):
@@ -200,6 +318,34 @@ def build_compiled_content(group_key: tuple[str, str], entries: list[tuple[Path,
 
     lines.append("")  # trailing newline
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Output filename resolution
+# ---------------------------------------------------------------------------
+
+# Platform suffix mapping for knowledge_card filenames
+_PLATFORM_TO_SUFFIX: dict[str, str] = {
+    "950-regbase":  "950_regbase",
+    "910b-membase": "910b_membase",
+    "common":       "common",
+}
+
+
+def get_output_filename(group_key: tuple[str, ...]) -> str | None:
+    """Return the output filename for a group key, or None if unknown.
+
+    For knowledge_card keys (3-tuple): generates knowledge_cards_{pattern}_{platform_suffix}.md
+    For other keys (2-tuple): delegates to GROUP_TO_FILE.
+    """
+    if len(group_key) == 3 and group_key[0] == "knowledge_card":
+        _, pattern, platform = group_key
+        suffix = _PLATFORM_TO_SUFFIX.get(platform, platform.replace("-", "_"))
+        return f"knowledge_cards_{pattern}_{suffix}.md"
+    # 2-tuple — delegate to static mapping
+    if len(group_key) == 2:
+        return GROUP_TO_FILE.get((group_key[0], group_key[1]))
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -305,20 +451,23 @@ def compile_notes(
     notes = collect_notes(notes_dir)
     print(f"Found {len(notes)} verified note(s) in {notes_dir}")
 
-    groups = group_notes(notes)
+    # Load patterns vocabulary for knowledge_card validation
+    patterns_vocab = load_patterns_vocab(notes_dir)
 
-    # Determine which output files should exist (based on known mapping)
+    groups = group_notes(notes, patterns_vocab=patterns_vocab)
+
+    # Determine which output files should exist
     expected_outputs: set[str] = set()
 
     written = 0
     skipped_unknown = 0
 
     for group_key, entries in sorted(groups.items()):
-        filename = GROUP_TO_FILE.get(group_key)
+        filename = get_output_filename(group_key)
         if filename is None:
-            note_type, platform = group_key
+            key_repr = " ".join(f"{k!r}" for k in group_key)
             print(
-                f"[WARN] No output mapping for type={note_type!r} platform={platform!r} "
+                f"[WARN] No output mapping for key=({key_repr}) "
                 f"({len(entries)} note(s)) — skipping"
             )
             skipped_unknown += 1
@@ -328,7 +477,6 @@ def compile_notes(
         output_path = output_dir / filename
         content = build_compiled_content(group_key, entries)
 
-        note_type, platform = group_key
         if dry_run:
             print(
                 f"[DRY-RUN] Would write {output_path} "
