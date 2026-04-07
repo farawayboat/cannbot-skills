@@ -16,7 +16,6 @@
 import {
 	ChevronDown,
 	ChevronRight,
-	ChevronUp,
 	Loader2,
 	MessageCircleQuestion,
 	ShieldAlert,
@@ -25,6 +24,7 @@ import {
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	OpenCodePartType,
+	OpenCodePart,
 	OpenCodeTextPart,
 	OpenCodeToolPart,
 	OpenCodeReasoningPart,
@@ -33,8 +33,11 @@ import { cn } from "../../../../shared/utils/cn";
 import { useSubSessionMessages } from "../../../hooks/useSubSessionMessages";
 import { useToolElapsedTime } from "../../../hooks/useToolElapsedTime";
 import { useOpenCodeStore, useStreamingVersion } from "../../../stores/opencodeStore";
-import { getToolCategory, TOOL_CATEGORY_COLORS } from "../../../ui/tool-card";
+import { TOOL_CATEGORY_COLORS } from "../../../ui/tool-card";
 import { getStreamingPartsForSession } from "../../../stores/streaming";
+import { ToolPart } from "./ToolPart";
+import { TextPart } from "./TextPart";
+import { ReasoningPart } from "./ReasoningPart";
 
 // ============================================================================
 // Types
@@ -69,67 +72,6 @@ function extractFirstLine(md: string): string | undefined {
 		if (line.length > 0) return line;
 	}
 	return undefined;
-}
-
-/**
- * 获取工具图标和标题
- */
-function getToolInfo(tool: string): { icon: typeof Zap; title: string } {
-	switch (tool) {
-		case "read":
-			return { icon: Zap, title: "Read" };
-		case "glob":
-		case "grep":
-		case "list":
-			return { icon: Zap, title: "Search" };
-		case "webfetch":
-			return { icon: Zap, title: "Fetch" };
-		case "bash":
-			return { icon: Zap, title: "Shell" };
-		case "edit":
-			return { icon: Zap, title: "Edit" };
-		case "write":
-			return { icon: Zap, title: "Write" };
-		case "apply_patch":
-			return { icon: Zap, title: "Patch" };
-		case "task":
-			return { icon: Zap, title: "Agent" };
-		case "todowrite":
-		case "todoread":
-			return { icon: Zap, title: "Todos" };
-		case "question":
-			return { icon: MessageCircleQuestion, title: "Question" };
-		default:
-			return { icon: Zap, title: tool };
-	}
-}
-
-/**
- * 获取工具副标题
- */
-function getToolSubtitle(part: OpenCodeToolPart): string | undefined {
-	const state = part.state;
-	const input = state.input;
-
-	switch (part.tool) {
-		case "read":
-			return (input.filePath as string) ?? (input.path as string);
-		case "glob":
-		case "grep":
-		case "list":
-			return (input.pattern as string) ?? (input.path as string);
-		case "bash":
-			return (input.command as string)?.slice(0, 60);
-		case "edit":
-		case "write":
-			return (input.filePath as string) ?? (input.path as string);
-		case "webfetch":
-			return (input.url as string);
-		case "task":
-			return (input.description as string);
-		default:
-			return undefined;
-	}
 }
 
 /**
@@ -329,9 +271,18 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 		setCollapseState("expanded");
 	}, []);
 
-	const handleShowLess = useCallback((e: React.MouseEvent) => {
-		e.stopPropagation();
-		setCollapseState("summary");
+	// ========== 子 agent 内 reasoning 部件展开状态 ==========
+	const [expandedReasoningIds, setExpandedReasoningIds] = useState<Set<string>>(new Set());
+	const toggleReasoning = useCallback((partId: string) => {
+		setExpandedReasoningIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(partId)) {
+				next.delete(partId);
+			} else {
+				next.add(partId);
+			}
+			return next;
+		});
 	}, []);
 
 	// ========== 耗时计算 ==========
@@ -349,17 +300,20 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 		return undefined;
 	}, [part.state.time]);
 
-	// ========== 从子会话消息提取活动和文本 ==========
-	const { latestToolParts, latestText, childStatus } = useMemo(() => {
+	// ========== 从子会话消息提取所有部件 ==========
+	const { allChildParts, latestText, childStatus } = useMemo(() => {
 		if (!childMessages || childMessages.length === 0) {
-			return { latestToolParts: [], latestText: undefined, childStatus: undefined };
+			return { allChildParts: [], latestText: undefined, childStatus: undefined };
 		}
 
-		const toolParts: OpenCodeToolPart[] = [];
+		const parts: Array<{ part: OpenCodePart; messageStatus?: string }> = [];
 		let latestText: string | undefined;
 		let lastStatus: string | undefined;
 
 		for (const msg of childMessages) {
+			// 跳过用户消息
+			if (msg.role === "user") continue;
+
 			// 获取该消息的流式覆盖
 			const overrides = streamingParts[msg.id];
 
@@ -367,34 +321,35 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 				// 应用流式覆盖
 				const p = overrides?.[bp.id] ?? bp;
 
+				// 收集工具部件
 				if (p.type === OpenCodePartType.TOOL) {
 					const toolPart = p as OpenCodeToolPart;
 					if (toolPart.tool !== "todoread") {
-						toolParts.push(toolPart);
+						parts.push({ part: toolPart, messageStatus: msg.status });
 					}
+					lastStatus = getStatusDescription(toolPart.tool);
 				}
 
-				// 跟踪最后的文本（向前遍历时覆盖）
+				// 收集文本部件
 				if (p.type === OpenCodePartType.TEXT) {
 					const textPart = p as OpenCodeTextPart;
 					if (textPart.text?.trim()) {
 						latestText = textPart.text.trim();
+						parts.push({ part: textPart });
 					}
+					lastStatus = "生成响应...";
 				}
 
-				// 跟踪状态
-				if (p.type === OpenCodePartType.TOOL) {
-					lastStatus = getStatusDescription((p as OpenCodeToolPart).tool);
-				} else if (p.type === OpenCodePartType.REASONING) {
+				// 收集推理部件
+				if (p.type === OpenCodePartType.REASONING) {
+					parts.push({ part: p as OpenCodePart });
 					lastStatus = "思考中...";
-				} else if (p.type === OpenCodePartType.TEXT) {
-					lastStatus = "生成响应...";
 				}
 			}
 		}
 
 		return {
-			latestToolParts: toolParts.slice(-3),
+			allChildParts: parts,
 			latestText,
 			childStatus: lastStatus ?? "工作中...",
 		};
@@ -503,82 +458,55 @@ const SubAgentCardComponent: React.FC<SubAgentCardProps> = ({ part: propPart }) 
 				</div>
 			)}
 
-			{/* 展开状态：完整内容 */}
+			{/* 展开状态：完整嵌套内容 */}
 			{showExpanded && (
 				<>
-					{/* 实时工具活动 */}
-					{latestToolParts.length > 0 && (
-						<div className="border-t border-border/30 px-3.5 py-2">
-							<div className="space-y-1">
-								{latestToolParts.map((tp) => {
-									const { icon: TpIcon, title } = getToolInfo(tp.tool);
-									const tpSubtitle = getToolSubtitle(tp);
-									const category = getToolCategory(tp.tool);
-									const borderColor = TOOL_CATEGORY_COLORS[category];
-									const tpRunning = tp.state.status === "running" || tp.state.status === "pending";
-									const tpError = tp.state.status === "failed";
-
-									return (
-										<div
-											key={tp.id}
-											className={cn(
-												"flex items-center gap-2 rounded border-l-2 px-2.5 py-1 text-[11px]",
-												borderColor,
-											)}
-										>
-											<TpIcon
-												className={cn(
-													"size-3 shrink-0",
-													tpError
-														? "text-red-400"
-														: tpRunning
-															? "text-muted-foreground animate-pulse"
-															: "text-muted-foreground/60",
-												)}
+					{/* 嵌套内容：完整渲染子会话的所有工具调用、文本和推理 */}
+					{allChildParts.length > 0 && (
+						<div className="max-h-[600px] overflow-y-auto border-t border-border/30">
+							<div className="space-y-1.5 px-2 py-2">
+								{allChildParts.map(({ part: childPart, messageStatus: msgStatus }) => {
+									// 渲染工具部件（使用完整的 ToolPart 组件，递归支持嵌套 agent）
+									if (childPart.type === OpenCodePartType.TOOL) {
+										return (
+											<ToolPart
+												key={childPart.id}
+												part={childPart as OpenCodeToolPart}
+												messageStatus={msgStatus as any}
 											/>
-											<span
-												className={cn(
-													"font-medium",
-													tpError ? "text-red-400" : "text-foreground/70",
-												)}
-											>
-												{title}
-											</span>
-											{tpSubtitle && (
-												<span className="min-w-0 truncate text-muted-foreground/50">
-													{tpSubtitle.length > 40 ? tpSubtitle.slice(0, 40) + "..." : tpSubtitle}
-												</span>
-											)}
-										</div>
-									);
+										);
+									}
+									// 渲染文本部件（完整 Markdown）
+									if (childPart.type === OpenCodePartType.TEXT) {
+										return (
+											<TextPart
+												key={childPart.id}
+												part={childPart as OpenCodeTextPart}
+											/>
+										);
+									}
+									// 渲染推理部件（默认折叠）
+									if (childPart.type === OpenCodePartType.REASONING) {
+										const reasoningPart = childPart as OpenCodeReasoningPart;
+										const hasContent = reasoningPart.text?.trim()?.replace("[REDACTED]", "").trim();
+										if (!hasContent) return null;
+										return (
+											<ReasoningPart
+												key={childPart.id}
+												part={reasoningPart}
+												expanded={expandedReasoningIds.has(childPart.id)}
+												onToggle={() => toggleReasoning(childPart.id)}
+											/>
+										);
+									}
+									return null;
 								})}
 							</div>
 						</div>
 					)}
 
-					{/* 完整响应内容 */}
-					{latestText && (
-						<div className="border-t border-border/30 px-3.5 py-2.5">
-							<div className="max-h-96 overflow-y-auto text-xs text-muted-foreground">
-								<pre className="whitespace-pre-wrap leading-relaxed font-sans">
-									{latestText}
-								</pre>
-							</div>
-							{hasMore && (
-								<button
-									type="button"
-									onClick={handleShowLess}
-									className="mt-2 inline-flex items-center gap-0.5 text-[10px] font-medium text-primary/70 transition-colors hover:text-primary"
-								>
-									收起
-									<ChevronUp className="size-3" />
-								</button>
-							)}
-						</div>
-					)}
-
-					{/* 完成 / 错误状态 */}
-					{isCompleted && !latestToolParts.length && !latestText && (
+					{/* 无子内容时显示完成状态 */}
+					{allChildParts.length === 0 && isCompleted && (
 						<div className="border-t border-border/30 px-3.5 py-2">
 							<span className="text-[11px] text-muted-foreground/50">已完成</span>
 						</div>

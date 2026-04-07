@@ -95,6 +95,12 @@ const handleOpenCodeCreateSession = async (
     const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
 
     try {
+        // 【关键修复】先设置项目路径，确保配置文件能被正确读取
+        if (context.openCodeConfigService) {
+            context.openCodeConfigService.setProjectRoot(directory);
+            console.log("[OpenCodeHandler] 已设置项目路径:", directory);
+        }
+
         // 初始化 .opencode 目录结构
         if (context.openCodeConfigService) {
             await context.openCodeConfigService.initializeProjectConfig();
@@ -852,19 +858,25 @@ const handleOpenCodeClearSession = async (
         const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
         const directory = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
 
-        // 步骤 3: 获取权限规则集
+        // 步骤 3: 【关键修复】先设置项目路径，确保配置文件能被正确读取
+        if (context.openCodeConfigService) {
+            context.openCodeConfigService.setProjectRoot(directory);
+            console.log("[OpenCodeHandler] 已设置项目路径:", directory);
+        }
+
+        // 步骤 4: 获取权限规则集
         let permissionRuleset;
         if (context.openCodeConfigService) {
             permissionRuleset = await context.openCodeConfigService.buildPermissionRuleset();
             console.log("[OpenCodeHandler] 应用权限规则集:", permissionRuleset);
         }
 
-        // 步骤 4: 创建新会话
+        // 步骤 5: 创建新会话
         const newSessionId = await context.openCodeService.createSession(directory, permissionRuleset);
         context.openCodeService.setSessionId(newSessionId);
         console.log("[OpenCodeHandler] 新会话已创建:", newSessionId);
 
-        // 步骤 5: 通知前端
+        // 步骤 6: 通知前端
         context.postMessage({
             type: "opencode.sessionCleared",
             oldSessionId: sessionId,
@@ -1582,6 +1594,74 @@ const handleOpenCodeForkSession = async (
         context.postMessage({
             type: "opencode.sessionForked",
             sessionId: currentSessionId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理删除消息
+ */
+const handleOpenCodeDeleteMessage = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId, messageId } = message as unknown as {
+        sessionId: string;
+        messageId: string;
+    };
+
+    if (!sessionId || !messageId) {
+        console.error("[OpenCodeHandler] 删除消息失败: 缺少 sessionId 或 messageId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 删除消息:", { sessionId, messageId });
+
+    try {
+        await context.openCodeService.deleteMessage(sessionId, messageId);
+        // 注意：不在这里发送确认消息，由 SSE 的 message.removed 事件触发
+    } catch (error) {
+        console.error("[OpenCodeHandler] 删除消息失败:", error);
+        context.postMessage({
+            type: "opencode.messageDeleted",
+            sessionId,
+            messageId,
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理删除消息部分
+ */
+const handleOpenCodeDeleteMessagePart = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { sessionId, messageId, partId } = message as unknown as {
+        sessionId: string;
+        messageId: string;
+        partId: string;
+    };
+
+    if (!sessionId || !messageId || !partId) {
+        console.error("[OpenCodeHandler] 删除消息部分失败: 缺少 sessionId、messageId 或 partId");
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 删除消息部分:", { sessionId, messageId, partId });
+
+    try {
+        await context.openCodeService.deleteMessagePart(sessionId, messageId, partId);
+        // 注意：不在这里发送确认消息，由 SSE 的 message.part.removed 事件触发
+    } catch (error) {
+        console.error("[OpenCodeHandler] 删除消息部分失败:", error);
+        context.postMessage({
+            type: "opencode.messagePartDeleted",
+            sessionId,
+            messageId,
+            partId,
             error: error instanceof Error ? error.message : String(error),
         });
     }
@@ -2511,6 +2591,8 @@ export const opencodeMessageHandlers = {
     "opencode.undoSession": handleOpenCodeUndoSession,
     "opencode.redoSession": handleOpenCodeRedoSession,
     "opencode.forkSession": handleOpenCodeForkSession,
+    "opencode.deleteMessage": handleOpenCodeDeleteMessage,
+    "opencode.deleteMessagePart": handleOpenCodeDeleteMessagePart,
     "opencode.disposeInstance": handleOpenCodeDisposeInstance,
     "opencode.disposeAllInstances": handleOpenCodeDisposeAllInstances,
 

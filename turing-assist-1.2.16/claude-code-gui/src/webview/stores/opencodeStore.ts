@@ -238,6 +238,12 @@ export interface OpenCodeActions {
     replaceMessage: (sessionId: string, oldMessageId: string, newMessage: OpenCodeMessage) => void;
     /** 删除消息 */
     deleteMessage: (sessionId: string, messageId: string) => void;
+    /** 删除消息中的某个部分 */
+    deleteMessagePart: (sessionId: string, messageId: string, partId: string) => void;
+    /** 恢复已删除的消息（用于错误回滚） */
+    restoreMessage: (sessionId: string, message: OpenCodeMessage, originalIndex?: number) => void;
+    /** 恢复已删除的消息部分（用于错误回滚） */
+    restoreMessagePart: (sessionId: string, messageId: string, part: any, originalIndex?: number) => void;
     /** 清空会话消息 */
     clearSessionMessages: (sessionId: string) => void;
     /** 设置连接状态 */
@@ -892,6 +898,93 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
             newMessages.set(sessionId, filteredMessages);
             return { messages: newMessages };
         });
+    },
+
+    deleteMessagePart: (sessionId, messageId, partId) => {
+        console.log("[opencodeStore] deleteMessagePart:", { sessionId, messageId, partId });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            const sessionMessages = newMessages.get(sessionId) || [];
+            const updatedMessages = sessionMessages.map((msg) => {
+                if (msg.id === messageId) {
+                    return {
+                        ...msg,
+                        parts: msg.parts.filter((part) => part.id !== partId),
+                    };
+                }
+                return msg;
+            });
+            newMessages.set(sessionId, updatedMessages);
+            return { messages: newMessages };
+        });
+        // 增加流式版本以触发重渲染
+        get().incrementStreamingVersion(sessionId);
+    },
+
+    restoreMessage: (sessionId, message, originalIndex) => {
+        console.log("[opencodeStore] restoreMessage:", { sessionId, messageId: message.id, originalIndex });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            const sessionMessages = newMessages.get(sessionId) || [];
+
+            // 检查消息是否已存在
+            if (sessionMessages.some((m) => m.id === message.id)) {
+                console.log("[opencodeStore] 消息已存在，跳过恢复");
+                return state;
+            }
+
+            // 在原始位置或末尾插入消息
+            let updatedMessages: OpenCodeMessage[];
+            if (originalIndex !== undefined && originalIndex >= 0 && originalIndex <= sessionMessages.length) {
+                updatedMessages = [
+                    ...sessionMessages.slice(0, originalIndex),
+                    message,
+                    ...sessionMessages.slice(originalIndex),
+                ];
+            } else {
+                // 如果没有指定位置，追加到末尾
+                updatedMessages = [...sessionMessages, message];
+            }
+
+            newMessages.set(sessionId, updatedMessages);
+            return { messages: newMessages };
+        });
+        get().incrementStreamingVersion(sessionId);
+    },
+
+    restoreMessagePart: (sessionId, messageId, part, originalIndex) => {
+        console.log("[opencodeStore] restoreMessagePart:", { sessionId, messageId, partId: part?.id, originalIndex });
+        set((state) => {
+            const newMessages = new Map(state.messages);
+            const sessionMessages = newMessages.get(sessionId) || [];
+            const updatedMessages = sessionMessages.map((msg) => {
+                if (msg.id === messageId) {
+                    // 检查部分是否已存在
+                    if (msg.parts.some((p) => p.id === part.id)) {
+                        console.log("[opencodeStore] 消息部分已存在，跳过恢复");
+                        return msg;
+                    }
+
+                    // 在原始位置或末尾插入部分
+                    let updatedParts: any[];
+                    if (originalIndex !== undefined && originalIndex >= 0 && originalIndex <= msg.parts.length) {
+                        updatedParts = [
+                            ...msg.parts.slice(0, originalIndex),
+                            part,
+                            ...msg.parts.slice(originalIndex),
+                        ];
+                    } else {
+                        updatedParts = [...msg.parts, part];
+                    }
+
+                    return { ...msg, parts: updatedParts };
+                }
+                return msg;
+            });
+            newMessages.set(sessionId, updatedMessages);
+            return { messages: newMessages };
+        });
+        get().incrementStreamingVersion(sessionId);
     },
 
     clearSessionMessages: (sessionId) => {

@@ -323,6 +323,17 @@ export class PanelProvider {
             });
         });
 
+        // 监听消息部分移除事件
+        this._openCodeService.on("messagePartRemoved", (data: any) => {
+            console.log("[PanelProvider] OpenCode messagePartRemoved:", data);
+            this._postMessage({
+                type: "opencode.messagePartRemoved",
+                sessionId: data.sessionId,
+                messageID: data.data?.messageID,
+                partID: data.data?.partID,
+            });
+        });
+
         // 监听待办事项更新事件
         this._openCodeService.on("todoUpdated", (data: any) => {
             console.log("[PanelProvider] OpenCode todoUpdated:", data);

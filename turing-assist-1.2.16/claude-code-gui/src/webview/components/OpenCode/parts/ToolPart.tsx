@@ -24,6 +24,7 @@ import {
 	Search,
 	Square,
 	Terminal as TerminalIcon,
+	Trash2,
 	Wrench,
 	Zap,
 } from "lucide-react";
@@ -58,6 +59,8 @@ export interface ToolPartProps {
 	onAnswerQuestion?: (toolCallId: string, answers: string[][]) => void;
 	/** 消息状态（用于判断会话是否正在进行中） */
 	messageStatus?: 'pending' | 'streaming' | 'completed' | 'failed' | 'stopped';
+	/** 删除回调 */
+	onDelete?: () => void;
 }
 
 // ============================================================================
@@ -601,7 +604,6 @@ function EditContent({ part }: { part: ToolPartType }) {
 						maxHeight={384}
 						showLineNumbers
 						hideFileHeader
-						className="overflow-x-scroll [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:bg-border [&::-webkit-scrollbar-track]:bg-muted/30"
 					/>
 				</Diff>
 			</div>
@@ -905,7 +907,7 @@ function areToolPartsEqual(prevProps: ToolPartProps, nextProps: ToolPartProps): 
 	return true;
 }
 
-const ToolPartComponent: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, messageStatus }) => {
+const ToolPartComponent: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, messageStatus, onDelete }) => {
 	// Question 工具现在在输入区域显示，不在这里渲染 ToolCard
 	if (part.tool === "question") {
 		return null;
@@ -1022,20 +1024,39 @@ const ToolPartComponent: React.FC<ToolPartProps> = ({ part, onAnswerQuestion, me
 		return false;
 	}, [part]);
 
+
+	// 是否可以删除（已完成或失败状态）
+	const canDelete = onDelete && (status === "completed" || status === "failed");
+
 	return (
-		<ToolCard
-			icon={<Icon className="size-3.5" />}
-			title={title}
-			subtitle={subtitle}
-			trailing={trailingElement}
-			category={category}
-			defaultOpen={shouldExpand}
-			forceOpen={shouldForceOpen}
-			hasContent={hasContent}
-			status={status}
-		>
-			{hasContent && getToolContent(part, handleAnswer)}
-		</ToolCard>
+		<div className="group/tool relative">
+			<ToolCard
+				icon={<Icon className="size-3.5" />}
+				title={title}
+				subtitle={subtitle}
+				trailing={trailingElement}
+				category={category}
+				defaultOpen={shouldExpand}
+				forceOpen={shouldForceOpen}
+				hasContent={hasContent}
+				status={status}
+			>
+				{hasContent && getToolContent(part, handleAnswer)}
+			</ToolCard>
+			{/* 删除按钮 */}
+			{canDelete && (
+				<button
+					onClick={(e) => {
+						e.stopPropagation();
+						onDelete();
+					}}
+					className="absolute -right-1 -top-1 z-10 flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground opacity-0 shadow-sm transition-opacity hover:bg-destructive hover:text-destructive-foreground group-hover/tool:opacity-100"
+					title="删除此工具调用"
+				>
+					<Trash2 className="size-2.5" />
+				</button>
+			)}
+		</div>
 	);
 };
 

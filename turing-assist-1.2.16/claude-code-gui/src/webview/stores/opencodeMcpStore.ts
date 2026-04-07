@@ -299,6 +299,59 @@ const createServerState = (
 });
 
 // ============================================================================
+// 连接超时管理
+// ============================================================================
+
+/**
+ * 连接超时定时器（在 store 外部管理，避免序列化问题）
+ */
+const connectingTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+
+/**
+ * 连接超时时间（毫秒）
+ */
+const CONNECTION_TIMEOUT_MS = 60 * 1000; // 60 秒
+
+/**
+ * 清理所有连接超时定时器
+ */
+export const clearAllConnectionTimeouts = () => {
+    connectingTimeouts.forEach((timeout) => clearTimeout(timeout));
+    connectingTimeouts.clear();
+};
+
+/**
+ * 清理指定服务器的连接超时定时器
+ */
+const clearConnectionTimeout = (serverId: string) => {
+    const timeout = connectingTimeouts.get(serverId);
+    if (timeout) {
+        clearTimeout(timeout);
+        connectingTimeouts.delete(serverId);
+    }
+};
+
+/**
+ * 启动连接超时定时器
+ */
+const startConnectionTimeout = (serverId: string, setServerStatus: (id: string, status: OpenCodeMCPServerStatus, error?: string) => void) => {
+    // 清除旧的超时定时器（如果存在）
+    clearConnectionTimeout(serverId);
+
+    // 设置新的超时定时器
+    const timeoutId = setTimeout(() => {
+        const store = useOpenCodeMCPStore.getState();
+        const server = store.servers.find((s) => s.config.id === serverId);
+        if (server && server.status === "connecting") {
+            console.log(`[OpenCodeMCPStore] MCP 服务器 ${serverId} 连接超时`);
+            setServerStatus(serverId, "error", "连接超时（60秒）");
+        }
+        connectingTimeouts.delete(serverId);
+    }, CONNECTION_TIMEOUT_MS);
+    connectingTimeouts.set(serverId, timeoutId);
+};
+
+// ============================================================================
 // Store
 // ============================================================================
 
@@ -337,14 +390,18 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
             ),
         })),
 
-    deleteServer: (id) =>
-        set((state) => {
+    deleteServer: (id) => {
+        // 清理超时定时器
+        clearConnectionTimeout(id);
+
+        return set((state) => {
             return {
                 servers: state.servers.filter((server) => server.config.id !== id),
                 selectedServerId:
                     state.selectedServerId === id ? null : state.selectedServerId,
             };
-        }),
+        });
+    },
 
     toggleServer: (id) =>
         set((state) => ({
@@ -364,8 +421,17 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
     // === 状态管理 ===
 
-    setServerStatus: (id, status, error) =>
-        set((state) => {
+    setServerStatus: (id, status, error) => {
+        // 处理连接超时定时器
+        if (status === "connecting") {
+            // 启动超时定时器
+            startConnectionTimeout(id, get().setServerStatus);
+        } else {
+            // 非 connecting 状态，清除超时定时器
+            clearConnectionTimeout(id);
+        }
+
+        return set((state) => {
             const server = state.servers.find((s) => s.config.id === id);
             if (server) {
                 console.log(`[OpenCodeMCPStore] setServerStatus: ${id}, ${server.status} -> ${status}${error ? `, 错误: ${error}` : ""}`);
@@ -377,7 +443,8 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                     server.config.id === id ? { ...server, status, error } : server,
                 ),
             };
-        }),
+        });
+    },
 
     setServerTools: (id, tools) =>
         set((state) => ({
@@ -434,8 +501,11 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
 
     // === 批量操作 ===
 
-    resetAllServers: () =>
-        set((state) => ({
+    resetAllServers: () => {
+        // 清理所有超时定时器
+        clearAllConnectionTimeouts();
+
+        return set((state) => ({
             servers: state.servers.map((server) => ({
                 ...server,
                 status: server.config.enabled ? "disconnected" : "disabled",
@@ -443,7 +513,8 @@ export const useOpenCodeMCPStore = create<OpenCodeMCPStore>()((set, get) => ({
                 tools: [],
                 retryCount: 0,
             })),
-        })),
+        }));
+    },
 
     importFromConfig: (config, source) =>
         set((state) => {

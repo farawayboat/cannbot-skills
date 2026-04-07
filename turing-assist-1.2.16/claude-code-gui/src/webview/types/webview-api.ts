@@ -735,6 +735,8 @@ export type WebviewToExtensionMessageType =
     | "opencode.loadMcpConfig"
     | "opencode.addMcp"
     | "opencode.deleteMcpServer"
+    | "opencode.connectMcp"
+    | "opencode.disconnectMcp"
     | "opencode.findFiles"
     | "opencode.disposeInstance"
     | "opencode.disposeAllInstances"
@@ -794,6 +796,8 @@ export type WebviewToExtensionMessage =
     | OpenCodeDisposeAllInstancesRequest
     | OpenCodeUpdateMcpServerRequest
     | OpenCodeDeleteMcpServerRequest
+    | OpenCodeConnectMcpRequest
+    | OpenCodeDisconnectMcpRequest
     | ToggleMCPServerRequest
     | RevertFileRequest
     | FileListRequest
@@ -1440,6 +1444,24 @@ export interface OpenCodeDeleteMcpServerRequest extends BaseWebviewMessage {
     name: string;
     /** Target config file */
     target: "global" | "project";
+}
+
+/**
+ * OpenCode connect MCP server request - connect to an MCP server
+ */
+export interface OpenCodeConnectMcpRequest extends BaseWebviewMessage {
+    type: "opencode.connectMcp";
+    /** Server name */
+    name: string;
+}
+
+/**
+ * OpenCode disconnect MCP server request - disconnect from an MCP server
+ */
+export interface OpenCodeDisconnectMcpRequest extends BaseWebviewMessage {
+    type: "opencode.disconnectMcp";
+    /** Server name */
+    name: string;
 }
 
 /**

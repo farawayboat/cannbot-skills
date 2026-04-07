@@ -124,6 +124,15 @@ export class OpenCodeService extends EventEmitter {
     // Key: `${sessionId}:${permissionName}:${pattern}` -> true
     private _sessionAlwaysAllowedPermissions: Map<string, boolean> = new Map();
 
+    // 会话级权限规则集（从 opencode.json 配置文件读取）
+    // Key: sessionId -> 权限规则数组
+    // 用于在 permission.asked 事件中自动评估权限，避免重复弹窗
+    private _sessionPermissionRulesets: Map<string, Array<{
+        permission: string;
+        pattern: string;
+        action: "allow" | "deny" | "ask";
+    }>> = new Map();
+
     // 请求超时配置
     private _promptTimeoutMs: number = 300000; // 5 分钟超时（流式请求可能需要较长时间）
 
@@ -625,8 +634,10 @@ export class OpenCodeService extends EventEmitter {
         this._cwd = directory;
         console.log("[OpenCodeService] 正在创建会话，目录:", directory);
 
-        if (permissionRuleset && permissionRuleset.length > 0) {
-            console.log("[OpenCodeService] 应用权限规则集:", permissionRuleset);
+        // 暂存权限规则集，等会话创建成功后再存储到 Map
+        const rulesetToStore = permissionRuleset && permissionRuleset.length > 0 ? permissionRuleset : null;
+        if (rulesetToStore) {
+            console.log("[OpenCodeService] 将应用权限规则集:", rulesetToStore);
         }
 
         try {
@@ -673,6 +684,12 @@ export class OpenCodeService extends EventEmitter {
 
             this._activeSessions.set(sessionId, sessionInfo);
             this._currentSessionId = sessionId;
+
+            // 存储权限规则集到会话级 Map
+            if (rulesetToStore) {
+                this._sessionPermissionRulesets.set(sessionId, rulesetToStore);
+                console.log("[OpenCodeService] 权限规则集已存储到会话:", sessionId);
+            }
 
             console.log("[OpenCodeService] 会话信息已保存:", sessionInfo);
 
@@ -1028,6 +1045,9 @@ export class OpenCodeService extends EventEmitter {
                 this._currentSessionId = null;
             }
 
+            // 清理会话的权限缓存
+            this.clearSessionPermissionCache(sessionId);
+
             this.emit("sessionDeleted", sessionId);
         } catch (error) {
             this.emit("error", error);
@@ -1057,6 +1077,9 @@ export class OpenCodeService extends EventEmitter {
         if (this._currentSessionId === sessionId) {
             this._currentSessionId = null;
         }
+
+        // 清理会话的权限缓存
+        this.clearSessionPermissionCache(sessionId);
     }
 
     /**
@@ -1202,6 +1225,70 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 删除消息
+     * @param sessionId 会话 ID
+     * @param messageId 消息 ID
+     */
+    async deleteMessage(sessionId: string, messageId: string): Promise<void> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        // 获取会话信息以获取 directory
+        const sessionInfo = this._activeSessions.get(sessionId);
+        const directory = sessionInfo?.directory || this._cwd || undefined;
+
+        try {
+            console.log("[OpenCodeService] 删除消息:", { sessionId, messageId });
+            await this._client.session.deleteMessage({
+                sessionID: sessionId,
+                messageID: messageId,
+                directory,
+            });
+
+            console.log("[OpenCodeService] 消息已删除:", messageId);
+            // 注意：不在这里发出事件，由 SSE 的 message.removed 事件触发
+        } catch (error) {
+            console.error("[OpenCodeService] 删除消息失败:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
+     * 删除消息中的某个部分
+     * @param sessionId 会话 ID
+     * @param messageId 消息 ID
+     * @param partId 部分 ID
+     */
+    async deleteMessagePart(sessionId: string, messageId: string, partId: string): Promise<void> {
+        if (!this._client) {
+            throw new Error("未连接到 OpenCode 服务器");
+        }
+
+        // 获取会话信息以获取 directory
+        const sessionInfo = this._activeSessions.get(sessionId);
+        const directory = sessionInfo?.directory || this._cwd || undefined;
+
+        try {
+            console.log("[OpenCodeService] 删除消息部分:", { sessionId, messageId, partId });
+            await this._client.part.delete({
+                sessionID: sessionId,
+                messageID: messageId,
+                partID: partId,
+                directory,
+            });
+
+            console.log("[OpenCodeService] 消息部分已删除:", partId);
+            // 注意：不在这里发出事件，由 SSE 的 message.part.removed 事件触发
+        } catch (error) {
+            console.error("[OpenCodeService] 删除消息部分失败:", error);
+            this.emit("error", error);
+            throw error;
+        }
+    }
+
+    /**
      * 获取会话的文件差异
      * @param sessionId 会话 ID
      * @returns 文件差异列表
@@ -1329,15 +1416,76 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
+     * 根据配置的权限规则集评估权限请求
+     * 使用 findLast 逻辑：从后向前查找，最后匹配的规则优先级最高
+     *
+     * @param sessionId 会话 ID（用于获取该会话的权限规则集）
+     * @param permissionName 权限名称（如 "Bash", "Edit", "Read"）
+     * @param pattern 匹配模式（如具体命令或文件路径）
+     * @returns 匹配到的 action ("allow" | "deny" | "ask")，如果没有规则匹配返回 undefined
+     */
+    private evaluatePermissionRuleset(
+        sessionId: string,
+        permissionName: string,
+        pattern: string = "*",
+    ): "allow" | "deny" | "ask" | undefined {
+        const ruleset = this._sessionPermissionRulesets.get(sessionId);
+        if (!ruleset || ruleset.length === 0) {
+            return undefined;
+        }
+
+        // 标准化权限名称（统一为小写进行比较）
+        const normalizedPermission = permissionName.toLowerCase();
+
+        // 使用 findLast 逻辑：从后向前遍历，最后匹配的规则优先级最高
+        for (let i = ruleset.length - 1; i >= 0; i--) {
+            const rule = ruleset[i];
+            const rulePermission = rule.permission.toLowerCase();
+
+            // 检查权限名称匹配（通配符 "*" 匹配所有权限）
+            if (rulePermission === "*" || rulePermission === normalizedPermission) {
+                // 检查模式匹配
+                if (this.matchPermissionPattern(pattern, rule.pattern)) {
+                    console.log(`[OpenCodeService] 权限规则匹配: ${rule.permission}:${rule.pattern} -> ${rule.action} (匹配 ${permissionName}:${pattern})`);
+                    return rule.action;
+                }
+            }
+        }
+
+        return undefined;
+    }
+
+    /**
+     * 匹配权限模式
+     * 支持通配符 "*" 匹配
+     */
+    private matchPermissionPattern(value: string, pattern: string): boolean {
+        if (pattern === "*") {
+            return true;
+        }
+
+        // 将通配符模式转换为正则表达式
+        const regexPattern = pattern
+            .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+            .replace(/\*/g, ".*");
+
+        const regex = new RegExp(`^${regexPattern}$`, "i");
+        return regex.test(value);
+    }
+
+    /**
      * 清除会话的权限缓存
      */
     clearSessionPermissionCache(sessionId: string): void {
+        // 清除运行时权限缓存
         for (const key of this._sessionAlwaysAllowedPermissions.keys()) {
             if (key.startsWith(`${sessionId}:`)) {
                 this._sessionAlwaysAllowedPermissions.delete(key);
             }
         }
-        console.log("[OpenCodeService] 已清除会话权限缓存:", sessionId);
+        // 清除权限规则集
+        this._sessionPermissionRulesets.delete(sessionId);
+        console.log("[OpenCodeService] 已清除会话权限缓存和规则集:", sessionId);
     }
 
     /**
@@ -3412,15 +3560,14 @@ ${skillContent}`;
 
             case "permission.asked":
                 if (sessionId && properties) {
-                    // 检查是否已被"始终允许"
                     const permissionName = properties.permission as string | undefined;
                     const pattern = (properties.pattern || properties.metadata?.path || "*") as string;
                     const requestID = properties.requestID as string;
 
+                    // 优先级 1：检查会话级运行时缓存（用户在当前会话中点击"始终允许"）
                     if (permissionName && this.isPermissionAlwaysAllowed(sessionId, permissionName, pattern)) {
                         // 已缓存"始终允许"，自动响应
                         console.log(`[OpenCodeService] 权限 ${permissionName}:${pattern} 已缓存为始终允许，自动响应`);
-                        // 异步响应，不阻塞事件处理
                         this.respondToPermission(
                             sessionId,
                             requestID,
@@ -3431,8 +3578,44 @@ ${skillContent}`;
                         ).catch((err) => {
                             console.error("[OpenCodeService] 自动响应权限失败:", err);
                         });
+                    }
+                    // 优先级 2：检查配置文件中的权限规则集（opencode.json 中的 permission 配置）
+                    else if (permissionName) {
+                        const rulesetAction = this.evaluatePermissionRuleset(sessionId, permissionName, pattern);
+                        if (rulesetAction === "allow") {
+                            // 配置中已设为 allow，自动响应并缓存到会话（后续同类请求直接命中缓存）
+                            console.log(`[OpenCodeService] 权限 ${permissionName}:${pattern} 在配置规则中为 allow，自动响应`);
+                            const cacheKey = this._buildPermissionCacheKey(sessionId, permissionName, pattern);
+                            this._sessionAlwaysAllowedPermissions.set(cacheKey, true);
+                            this.respondToPermission(
+                                sessionId,
+                                requestID,
+                                "always",
+                                undefined,
+                                permissionName,
+                                pattern,
+                            ).catch((err) => {
+                                console.error("[OpenCodeService] 自动响应权限失败:", err);
+                            });
+                        } else if (rulesetAction === "deny") {
+                            // 配置中已设为 deny，自动拒绝
+                            console.log(`[OpenCodeService] 权限 ${permissionName}:${pattern} 在配置规则中为 deny，自动拒绝`);
+                            this.respondToPermission(
+                                sessionId,
+                                requestID,
+                                "reject",
+                                undefined,
+                                permissionName,
+                                pattern,
+                            ).catch((err) => {
+                                console.error("[OpenCodeService] 自动拒绝权限失败:", err);
+                            });
+                        } else {
+                            // action 为 "ask" 或无匹配规则，发出事件让前端弹窗处理
+                            this.emit("permissionRequested", { sessionId, data: properties });
+                        }
                     } else {
-                        // 未缓存，发出事件让前端处理
+                        // 无 permissionName，发出事件让前端处理
                         this.emit("permissionRequested", { sessionId, data: properties });
                     }
                 }
@@ -3489,6 +3672,14 @@ ${skillContent}`;
                 if (sessionId && properties) {
                     console.log("[OpenCodeService] message.removed 事件:", { sessionId, properties });
                     this.emit("messageRemoved", { sessionId, data: properties });
+                }
+                break;
+
+            case "message.part.removed":
+                // 消息部分移除事件
+                if (sessionId && properties) {
+                    console.log("[OpenCodeService] message.part.removed 事件:", { sessionId, properties });
+                    this.emit("messagePartRemoved", { sessionId, data: properties });
                 }
                 break;
 

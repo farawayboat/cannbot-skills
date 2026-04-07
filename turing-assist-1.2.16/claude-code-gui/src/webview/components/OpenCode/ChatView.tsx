@@ -273,6 +273,9 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     const updateMessage = useOpenCodeStore((state) => state.updateMessage);
     const replaceMessage = useOpenCodeStore((state) => state.replaceMessage);
     const deleteMessage = useOpenCodeStore((state) => state.deleteMessage);
+    const deleteMessagePart = useOpenCodeStore((state) => state.deleteMessagePart);
+    const restoreMessage = useOpenCodeStore((state) => state.restoreMessage);
+    const restoreMessagePart = useOpenCodeStore((state) => state.restoreMessagePart);
     const setSessionMessages = useOpenCodeStore((state) => state.setSessionMessages);
     const clearSessionMessages = useOpenCodeStore((state) => state.clearSessionMessages);
     const addSkipAutoLoad = useOpenCodeStore((state) => state.addSkipAutoLoad);
@@ -464,6 +467,17 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 智能滚动：跟踪用户是否在底部
     const [isAtBottom, setIsAtBottom] = useState(true);
     const isAtBottomRef = useRef(true); // 用于在滚动事件中访问最新值
+
+    // 删除操作的备份缓存（用于错误回滚）
+    // key: `${sessionId}:${messageId}` 或 `${sessionId}:${messageId}:${partId}`
+    const deleteBackupRef = useRef<Map<string, {
+        type: "message" | "part";
+        sessionId: string;
+        messageId?: string;
+        data: any;
+        messageData?: any; // 对于 part 类型，存储完整消息
+        timestamp: number;
+    }>>(new Map());
 
     // 滚动事件处理 - 将在分批渲染状态定义之后定义
     // handleScroll 需要依赖 hasMoreMessages 和 loadMoreMessages
@@ -2324,10 +2338,29 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                     });
                                 }
                             } else {
-                                // currentSessionId 不在会话列表中，使用最近的会话
-                                if (sessionInfos.length > 0) {
+                                // currentSessionId 不在服务器返回的会话列表中
+                                // 但本地 store 中可能仍有该会话（比如删除所有消息后会话变为空但仍存在）
+                                // 检查两个地方：sessions Map 和 messagesMap（messagesMap 包含空会话）
+                                const localSessionExists = currentSessions.has(latestSessionId) ||
+                                    messagesMap.has(latestSessionId);
+
+                                if (localSessionExists) {
+                                    // 本地仍有该会话，保持在当前会话（不自动切换）
+                                    console.log("[ChatView] currentSessionId 不在服务器返回的列表中，但本地存在，保持当前会话:", latestSessionId);
+                                    // 如果该会话没有消息，可能是刚删除完所有消息，不请求加载历史
+                                    const sessionMessages = messagesMap.get(latestSessionId);
+                                    if (sessionMessages && sessionMessages.length > 0 &&
+                                        typeof window !== "undefined" && (window as any).vscode) {
+                                        console.log("[ChatView] 请求加载会话消息:", latestSessionId);
+                                        (window as any).vscode.postMessage({
+                                            type: "opencode.getSessionMessages",
+                                            sessionId: latestSessionId,
+                                        });
+                                    }
+                                } else if (sessionInfos.length > 0) {
+                                    // 本地也没有该会话，使用最近的会话
                                     const recentSession = sessionInfos[0];
-                                    console.log("[ChatView] currentSessionId 不在会话列表中，使用最近的会话:", recentSession.sessionId);
+                                    console.log("[ChatView] currentSessionId 本地和服务器都不存在，使用最近的会话:", recentSession.sessionId);
                                     setCurrentSessionId(recentSession.sessionId);
 
                                     // 加载该会话的消息
@@ -2794,6 +2827,52 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     });
                 }
             }
+
+            // 处理消息删除事件（SSE 服务器确认删除成功）
+            if (message && message.type === "opencode.messageRemoved") {
+                console.log("[ChatView] 处理 messageRemoved:", message);
+                const { sessionId, messageID } = message;
+                if (sessionId && messageID) {
+                    deleteMessage(sessionId, messageID);
+                    // 删除成功，清除备份
+                    deleteBackupRef.current.delete(`${sessionId}:${messageID}`);
+                }
+            }
+
+            // 处理消息删除失败事件（后端返回错误）
+            if (message && message.type === "opencode.messageDeleted" && (message as any).error) {
+                console.log("[ChatView] 处理 messageDeleted 错误:", message);
+                const { sessionId, messageId } = message as any;
+                const backup = deleteBackupRef.current.get(`${sessionId}:${messageId}`);
+                if (backup && backup.type === "message") {
+                    console.log("[ChatView] 恢复已删除的消息:", backup.data.id);
+                    restoreMessage(sessionId, backup.data);
+                    deleteBackupRef.current.delete(`${sessionId}:${messageId}`);
+                }
+            }
+
+            // 处理消息部分删除事件（SSE 服务器确认删除成功）
+            if (message && message.type === "opencode.messagePartRemoved") {
+                console.log("[ChatView] 处理 messagePartRemoved:", message);
+                const { sessionId, messageID, partID } = message;
+                if (sessionId && messageID && partID) {
+                    deleteMessagePart(sessionId, messageID, partID);
+                    // 删除成功，清除备份
+                    deleteBackupRef.current.delete(`${sessionId}:${messageID}:${partID}`);
+                }
+            }
+
+            // 处理消息部分删除失败事件（后端返回错误）
+            if (message && message.type === "opencode.messagePartDeleted" && (message as any).error) {
+                console.log("[ChatView] 处理 messagePartDeleted 错误:", message);
+                const { sessionId, messageId, partId } = message as any;
+                const backup = deleteBackupRef.current.get(`${sessionId}:${messageId}:${partId}`);
+                if (backup && backup.type === "part") {
+                    console.log("[ChatView] 恢复已删除的消息部分:", backup.data?.id);
+                    restoreMessagePart(sessionId, messageId, backup.data);
+                    deleteBackupRef.current.delete(`${sessionId}:${messageId}:${partId}`);
+                }
+            }
         };
     }, [
         directory,
@@ -2833,6 +2912,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         sessions,
         messagesMap,
         setSelectedModel,
+        deleteMessage,
+        deleteMessagePart,
+        restoreMessage,
+        restoreMessagePart,
     ]);
 
     // 只在组件挂载时注册一次消息监听器（使用 ref 获取最新的处理器）
@@ -3623,6 +3706,82 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         [currentSessionId],
     );
 
+    // 处理删除消息
+    const handleDeleteMessage = useCallback(
+        (messageId: string) => {
+            if (!currentSessionId) {
+                console.warn("[ChatView] Cannot delete message: no current session");
+                return;
+            }
+
+            // 获取要删除的消息备份（用于错误回滚）
+            const messageBackup = messagesMap.get(currentSessionId)?.find((m) => m.id === messageId);
+
+            console.log("[ChatView] Delete message:", messageId);
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                (window as any).vscode.postMessage({
+                    type: "opencode.deleteMessage",
+                    sessionId: currentSessionId,
+                    messageId: messageId,
+                });
+            }
+
+            // 乐观更新：立即从 store 中删除
+            deleteMessage(currentSessionId, messageId);
+
+            // 存储备份用于回滚（存储在 ref 中，避免状态更新）
+            if (messageBackup) {
+                deleteBackupRef.current.set(`${currentSessionId}:${messageId}`, {
+                    type: "message",
+                    sessionId: currentSessionId,
+                    data: messageBackup,
+                    timestamp: Date.now(),
+                });
+            }
+        },
+        [currentSessionId, deleteMessage, messagesMap],
+    );
+
+    // 处理删除消息部分
+    const handleDeleteMessagePart = useCallback(
+        (messageId: string, partId: string) => {
+            if (!currentSessionId) {
+                console.warn("[ChatView] Cannot delete message part: no current session");
+                return;
+            }
+
+            // 获取要删除的消息部分备份（用于错误回滚）
+            const message = messagesMap.get(currentSessionId)?.find((m) => m.id === messageId);
+            const partBackup = message?.parts.find((p) => p.id === partId);
+
+            console.log("[ChatView] Delete message part:", { messageId, partId });
+            if (typeof window !== "undefined" && (window as any).vscode) {
+                (window as any).vscode.postMessage({
+                    type: "opencode.deleteMessagePart",
+                    sessionId: currentSessionId,
+                    messageId: messageId,
+                    partId: partId,
+                });
+            }
+
+            // 乐观更新：立即从 store 中删除
+            deleteMessagePart(currentSessionId, messageId, partId);
+
+            // 存储备份用于回滚
+            if (partBackup && message) {
+                deleteBackupRef.current.set(`${currentSessionId}:${messageId}:${partId}`, {
+                    type: "part",
+                    sessionId: currentSessionId,
+                    messageId: messageId,
+                    data: partBackup,
+                    messageData: message, // 存储完整消息以便恢复时知道插入位置
+                    timestamp: Date.now(),
+                });
+            }
+        },
+        [currentSessionId, deleteMessagePart, messagesMap],
+    );
+
     // ESC 中断会话处理（双击 ESC 在 3 秒内）
     const isWorking = isGenerating || isSessionRunning;
 
@@ -3786,6 +3945,8 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                                 isLast={index === visibleMessages.length - 1}
                                 onAnswerQuestion={handleToolAnswerQuestion}
                                 onFork={handleForkFromMessage}
+                                onDeleteMessage={handleDeleteMessage}
+                                onDeletePart={handleDeleteMessagePart}
                             />
                         ))}
                         {/* AI 正在执行但还没收到内容时，显示加载指示器 */}

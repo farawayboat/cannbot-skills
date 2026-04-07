@@ -869,9 +869,6 @@ export class ClaudeService implements vscode.Disposable {
 
         let claudeProcess: cp.ChildProcess;
 
-        // 获取实际用户的环境变量（如果在 sudo 环境中）
-        const userEnv = getUserEnv();
-
         if (wslEnabled) {
             console.log("Using WSL configuration:", {
                 wslDistro,
@@ -883,6 +880,7 @@ export class ClaudeService implements vscode.Disposable {
             this._isWslProcess = true;
             this._wslDistro = wslDistro;
 
+            const userEnv = getUserEnv();
             claudeProcess = cp.spawn("wsl", ["-d", wslDistro, "bash", "-ic", wslCommand], {
                 signal: this._abortController.signal,
                 detached: process.platform !== "win32",
@@ -897,6 +895,7 @@ export class ClaudeService implements vscode.Disposable {
         } else {
             this._isWslProcess = false;
 
+            const userEnv = getUserEnv();
             claudeProcess = cp.spawn("claude", args, {
                 signal: this._abortController.signal,
                 shell: process.platform === "win32",

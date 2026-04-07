@@ -140,12 +140,14 @@ interface ServerItemProps {
     server: OpenCodeMCPServerState;
     onConfigure: () => void;
     onDelete: () => void;
+    onRetry: () => void;
 }
 
 const ServerItem = memo(function ServerItem({
     server,
     onConfigure,
     onDelete,
+    onRetry,
 }: ServerItemProps) {
     const statusInfo = getStatusInfo(server.status);
     const toolCount = server.tools.length;
@@ -185,6 +187,24 @@ const ServerItem = memo(function ServerItem({
 
             {/* 操作按钮 */}
             <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                {/* 重试连接 - 非 connected 状态时显示 */}
+                {server.status !== "connected" && (
+                    <button
+                        type="button"
+                        onClick={onRetry}
+                        disabled={server.status === "connecting"}
+                        className={cn(
+                            "p-1.5 rounded-md transition-colors",
+                            server.status === "connecting"
+                                ? "text-white/30 cursor-not-allowed"
+                                : "text-blue-400 hover:text-blue-300 hover:bg-blue-400/10"
+                        )}
+                        title={server.status === "connecting" ? "连接中..." : "重新连接"}
+                    >
+                        <RefreshCw className={cn("size-3.5", server.status === "connecting" && "animate-spin")} />
+                    </button>
+                )}
+
                 {/* 配置 */}
                 <button
                     type="button"
@@ -222,6 +242,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
     const servers = useOpenCodeMCPStore((state) => state.servers);
     const deleteServer = useOpenCodeMCPStore((state) => state.deleteServer);
     const setSelectedServer = useOpenCodeMCPStore((state) => state.setSelectedServer);
+    const setServerStatus = useOpenCodeMCPStore((state) => state.setServerStatus);
     const [isRefreshing, setIsRefreshing] = useState(false);
 
     // 删除确认对话框状态（必须在 useEffect 之前定义）
@@ -322,6 +343,36 @@ export const McpStatusPanel = memo(function McpStatusPanel({
         onOpenConfig();
     }, [setSelectedServer, onOpenConfig]);
 
+    // 重试连接 MCP 服务器
+    const handleRetry = useCallback((serverId: string) => {
+        const server = servers.find((s) => s.config.id === serverId);
+        if (!server) return;
+
+        console.log("[McpStatusPanel] 重试连接 MCP 服务器:", serverId);
+
+        // 设置状态为 connecting
+        setServerStatus(serverId, "connecting");
+
+        const vscodeApi = getVSCode();
+        if (vscodeApi) {
+            // 先断开再连接
+            vscodeApi.postMessage({
+                type: "opencode.disconnectMcp",
+                name: serverId,
+            });
+
+            // 延迟后发送连接请求
+            // 注意：disconnect 是异步操作，需要足够时间让后端完成清理
+            // 1500ms 是一个折中值，既不会让用户等待太久，也能确保大部分 disconnect 完成
+            setTimeout(() => {
+                vscodeApi.postMessage({
+                    type: "opencode.connectMcp",
+                    name: serverId,
+                });
+            }, 1500);
+        }
+    }, [servers, setServerStatus]);
+
     // 刷新 MCP 配置
     const handleRefresh = useCallback(() => {
         setIsRefreshing(true);
@@ -419,6 +470,7 @@ export const McpStatusPanel = memo(function McpStatusPanel({
                             server={server}
                             onConfigure={() => handleConfigure(server.config.id)}
                             onDelete={() => handleDeleteClick(server.config.id)}
+                            onRetry={() => handleRetry(server.config.id)}
                         />
                     ))
                 )}

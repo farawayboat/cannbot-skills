@@ -7,7 +7,7 @@
  * @module components/OpenCode/ChatTurn
  */
 
-import { Check, Copy, GitFork, User } from "lucide-react";
+import { Check, Copy, GitFork, Trash2, User } from "lucide-react";
 import React, { memo, useCallback, useEffect, useState } from "react";
 import { OpenCodeMessage, OpenCodePartType } from "../../../shared/types/session";
 import { cn } from "../../../shared/utils/cn";
@@ -33,6 +33,10 @@ export interface ChatTurnProps {
     onAnswerQuestion?: (toolCallId: string, answers: string[][]) => void;
     /** Fork 回调（从指定消息处创建分支） */
     onFork?: (messageId: string) => void;
+    /** 删除消息回调 */
+    onDeleteMessage?: (messageId: string) => void;
+    /** 删除消息部分回调 */
+    onDeletePart?: (messageId: string, partId: string) => void;
 }
 
 // ============================================================================
@@ -111,7 +115,7 @@ const MessageHeader: React.FC<MessageHeaderProps> = ({ role, userLabel }) => {
  * ChatTurn 组件 - 使用 React.memo 优化性能
  * 自定义比较函数避免不必要的重新渲染
  */
-const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQuestion, onFork }) => {
+const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQuestion, onFork, onDeleteMessage, onDeletePart }) => {
     const [copied, setCopied] = useState(false);
     // 用户手动操作过的 reasoning part（存储用户主动设置的状态：展开或折叠）
     const [userToggledReasoningIds, setUserToggledReasoningIds] = useState<Map<string, boolean>>(new Map());
@@ -340,6 +344,7 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
                                             part={part as any}
                                             onAnswerQuestion={onAnswerQuestion}
                                             messageStatus={message.status}
+                                            onDelete={onDeletePart ? () => onDeletePart(message.id, part.id) : undefined}
                                         />
                                     );
                                 case OpenCodePartType.SKILL:
@@ -362,6 +367,8 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
                                         <FilePart
                                             key={part.id || `file-${index}`}
                                             part={part as any}
+                                            showDelete={!!onDeletePart}
+                                            onDelete={onDeletePart ? () => onDeletePart(message.id, part.id) : undefined}
                                         />
                                     );
                                 case OpenCodePartType.IMAGE:
@@ -427,6 +434,16 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
                                 <GitFork className="w-3.5 h-3.5" />
                             </button>
                         )}
+                        {/* 删除消息按钮 */}
+                        {onDeleteMessage && (
+                            <button
+                                onClick={() => onDeleteMessage(message.id)}
+                                className="p-1 hover:bg-red-500/20 rounded transition-colors text-muted-foreground hover:text-red-500"
+                                title="删除此消息"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                        )}
                     </div>
                     {/* 时间标签 */}
                     <span className="text-[10px] text-muted-foreground/60">
@@ -459,6 +476,16 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
                                 title="从此处创建分支"
                             >
                                 <GitFork className="w-3.5 h-3.5" />
+                            </button>
+                        )}
+                        {/* 删除消息按钮 */}
+                        {onDeleteMessage && (
+                            <button
+                                onClick={() => onDeleteMessage(message.id)}
+                                className="p-1 hover:bg-red-500/20 rounded transition-colors text-muted-foreground hover:text-red-500"
+                                title="删除此消息"
+                            >
+                                <Trash2 className="w-3.5 h-3.5" />
                             </button>
                         )}
                     </div>

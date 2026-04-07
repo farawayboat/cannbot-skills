@@ -14,6 +14,7 @@ import {
 	useRef,
 	useState,
 } from "react"
+import { useTheme } from "../../hooks/useTheme"
 
 export type FileContents = {
 	name: string
@@ -279,6 +280,7 @@ export const DiffContent = ({
 	...props
 }: DiffContentProps) => {
 	const context = useDiffContext()
+	const { isDark } = useTheme()
 
 	const containerStyle = maxHeight
 		? {
@@ -286,16 +288,12 @@ export const DiffContent = ({
 			}
 		: undefined
 
-	const lightOptions: DiffOptions = {
-		theme: "one-light",
+	// 根据当前 VSCode 主题选择 diff 主题
+	const options: DiffOptions = useMemo(() => ({
+		theme: isDark ? "one-dark-pro" : "one-light",
 		disableLineNumbers: !showLineNumbers,
 		disableFileHeader: hideFileHeader,
-	}
-	const darkOptions: DiffOptions = {
-		theme: "one-dark-pro",
-		disableLineNumbers: !showLineNumbers,
-		disableFileHeader: hideFileHeader,
-	}
+	}), [isDark, showLineNumbers, hideFileHeader])
 
 	return (
 		<div
@@ -304,43 +302,19 @@ export const DiffContent = ({
 			{...props}
 		>
 			{context.mode === "files" ? (
-				<>
-					<div className="dark:hidden">
-						<MultiFileDiff
-							options={lightOptions}
-							newFile={{
-								name: context.newFile.name,
-								contents: context.newFile.content,
-							}}
-							oldFile={{
-								name: context.oldFile.name,
-								contents: context.oldFile.content,
-							}}
-						/>
-					</div>
-					<div className="hidden dark:block">
-						<MultiFileDiff
-							options={darkOptions}
-							newFile={{
-								name: context.newFile.name,
-								contents: context.newFile.content,
-							}}
-							oldFile={{
-								name: context.oldFile.name,
-								contents: context.oldFile.content,
-							}}
-						/>
-					</div>
-				</>
+				<MultiFileDiff
+					options={options}
+					newFile={{
+						name: context.newFile.name,
+						contents: context.newFile.content,
+					}}
+					oldFile={{
+						name: context.oldFile.name,
+						contents: context.oldFile.content,
+					}}
+				/>
 			) : (
-				<>
-					<div className="dark:hidden">
-						<PatchDiff options={lightOptions} patch={context.patch} />
-					</div>
-					<div className="hidden dark:block">
-						<PatchDiff options={darkOptions} patch={context.patch} />
-					</div>
-				</>
+				<PatchDiff options={options} patch={context.patch} />
 			)}
 		</div>
 	)
