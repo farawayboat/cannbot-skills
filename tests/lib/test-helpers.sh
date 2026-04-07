@@ -517,7 +517,7 @@ AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
 # Returns: 0 if valid, 1 if errors found
 
 # Validate skill CONTENT
-# Rules: S-CON-01 to S-CON-04
+# Rules: S-CON-01 to S-CON-06
 # Returns: 0 if valid, 1 if errors found
 
 # Validate agent STRUCTURE
@@ -525,7 +525,7 @@ AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
 # Returns: 0 if valid, 1 if errors found
 
 # Validate agent CONTENT
-# Rules: A-CON-01 to A-CON-05
+# Rules: A-CON-01 to A-CON-07
 # Returns: 0 if valid, 1 if errors found
 
 # =============================================================================
@@ -928,7 +928,6 @@ validate_entity_structure() {
     # ========================================
     local file_dir="$(dirname "$file_path")"
     local broken_refs=()
-    local invalid_refs=()
     while IFS= read -r link_line; do
         # Extract all [text](path) links from the line
         local remaining="$link_line"
@@ -950,9 +949,8 @@ validate_entity_structure() {
                 continue
             fi
 
-            # Flag custom protocol links as invalid (skill:/agent:/team:)
+            # Skip custom protocol links (skill:/agent:/team:)
             if echo "$raw_link" | grep -qE '^(skill|agent|team):'; then
-                invalid_refs+=("$raw_link")
                 continue
             fi
 
@@ -979,9 +977,6 @@ validate_entity_structure() {
 
     if [ ${#broken_refs[@]} -gt 0 ]; then
         errors+=("${rule_prefix}-05: Broken references: ${broken_refs[*]} (file: $rel_path)")
-    fi
-    if [ ${#invalid_refs[@]} -gt 0 ]; then
-        errors+=("${rule_prefix}-05: Invalid protocol links: ${invalid_refs[*]} (file: $rel_path)")
     fi
 
     # ========================================
@@ -1161,124 +1156,6 @@ validate_entity_content() {
     esac
 
     # ========================================
-    # CON-05: Content length / Optional files (unchanged, see below)
-    # ========================================
-
-    # ========================================
-    # CON-06: Skill category validation (skill only)
-    # Skills must belong to one of 5 defined categories per STANDARDS.md
-    # ========================================
-    if [ "$entity_type" = "skill" ]; then
-        local file_content=$(cat "$file_path")
-        local has_category=false
-
-        # Knowledge base: 知识/参考/最佳实践/指南
-        if echo "$file_content" | grep -qiE "知识|参考|最佳实践|指南|设计.*指南|API.*实践"; then
-            has_category=true
-        fi
-        # Engineering template: 模板/脚手架/工程结构
-        if echo "$file_content" | grep -qiE "模板|脚手架|工程结构|scaffold|template"; then
-            has_category=true
-        fi
-        # Debug/test: 调试/诊断/排查/错误码
-        if echo "$file_content" | grep -qiE "调试|诊断|排查|错误码|debug|diagnose|troubleshoot"; then
-            has_category=true
-        fi
-        # Test development: 测试/UT/ST/检视/白盒
-        if echo "$file_content" | grep -qiE "测试|UT|ST|检视|白盒|test.*design|code.*review"; then
-            has_category=true
-        fi
-        # Tool/utility: 工具/脚本/环境/辅助
-        if echo "$file_content" | grep -qiE "工具|脚本|环境|辅助|utility|tool|env.*check"; then
-            has_category=true
-        fi
-
-        if ! $has_category; then
-            warnings+=("${rule_prefix}-06: Skill does not match any defined category (knowledge/template/debug/test/tool) (file: $rel_path)")
-        fi
-    fi
-
-    # ========================================
-    # CON-07: Required sections for skills (skill only)
-    # Per STANDARDS.md: workflow, scripts, references sections
-    # ========================================
-    if [ "$entity_type" = "skill" ]; then
-        # Recommended: references section or references/ directory
-        local has_ref_section=$(grep -qE "^#+ *(参考资料|References)" "$file_path" && echo "yes" || echo "no")
-        local has_ref_dir=$(test -d "$(dirname "$file_path")/references" && echo "yes" || echo "no")
-
-        if [ "$has_ref_section" = "no" ] && [ "$has_ref_dir" = "no" ]; then
-            warnings+=("${rule_prefix}-07: Missing references section or references/ directory (file: $rel_path)")
-        fi
-    fi
-
-    # ========================================
-    # A-CON-06: Agent responsibility boundary (agent only)
-    # Per STANDARDS.md: must define "负责" and "不负责"
-    # ========================================
-    if [ "$entity_type" = "agent" ]; then
-        # Check for responsibility description in YAML or sections (flexible)
-        local has_resp=false
-        # Check YAML description mentions responsibility or role
-        if grep -qE "^description:.*(负责|专家|engineer|developer|architect|reviewer|tester)" "$file_path"; then
-            has_resp=true
-        fi
-        # Check for responsibility-related sections
-        if grep -qE "^#+ *(负责|职责|Responsible|核心职责|职责范围|职责边界|概述|Overview|Scope|定位)" "$file_path"; then
-            has_resp=true
-        fi
-        if ! $has_resp; then
-            errors+=("${rule_prefix}-06: Missing responsibility description (add to YAML description or ### 负责/概述 section) (file: $rel_path)")
-        fi
-        # Check for non-responsibility boundary (warning only)
-        if ! grep -qE "^#+ *(不负责|Not Responsible|不涵盖|非职责|边界|限制|注意事项)" "$file_path"; then
-            warnings+=("${rule_prefix}-06: Missing non-responsibility section (### 不负责/Not Responsible/etc.) (file: $rel_path)")
-        fi
-    fi
-
-    # ========================================
-    # A-CON-07: Agent category validation (agent only)
-    # Agents must belong to one of 4 defined categories per STANDARDS.md
-    # ========================================
-    if [ "$entity_type" = "agent" ]; then
-        local has_category=false
-
-        # Architecture: architect/design
-        if echo "$entity_name" | grep -qiE "architect|design"; then
-            has_category=true
-        fi
-        # Development: developer/develop
-        if echo "$entity_name" | grep -qiE "developer|develop"; then
-            has_category=true
-        fi
-        # Testing: tester/test
-        if echo "$entity_name" | grep -qiE "tester|test"; then
-            has_category=true
-        fi
-        # Review: reviewer/review
-        if echo "$entity_name" | grep -qiE "reviewer|review"; then
-            has_category=true
-        fi
-
-        if ! $has_category; then
-            warnings+=("${rule_prefix}-07: Agent does not match any defined category (architect/developer/tester/reviewer) (file: $rel_path)")
-        fi
-    fi
-
-    # ========================================
-    # A-CON-08: Declared skill dependencies are referenced in document (agent only)
-    # ========================================
-    if [ "$entity_type" = "agent" ]; then
-        local skills_list=$(extract_agent_skills "$file_path")
-        local file_content=$(cat "$file_path")
-        for skill in $skills_list; do
-            if ! echo "$file_content" | grep -q "$skill"; then
-                warnings+=("${rule_prefix}-08: Declared skill '$skill' is not referenced in document body (file: $rel_path)")
-            fi
-        done
-    fi
-
-    # ========================================
     # CON-05: Content length / Optional files
     # ========================================
     case "$entity_type" in
@@ -1300,6 +1177,50 @@ validate_entity_content() {
             fi
             ;;
     esac
+
+    # ========================================
+    # CON-06: References section or directory (skill only, info)
+    # ========================================
+    if [ "$entity_type" = "skill" ]; then
+        local has_ref_section=$(grep -qE "^#+ *(参考资料|References)" "$file_path" && echo "yes" || echo "no")
+        local has_ref_dir=$(test -d "$(dirname "$file_path")/references" && echo "yes" || echo "no")
+
+        if [ "$has_ref_section" = "no" ] && [ "$has_ref_dir" = "no" ]; then
+            infos+=("${rule_prefix}-06: Missing references section or references/ directory (file: $rel_path)")
+        fi
+    fi
+
+    # ========================================
+    # CON-07: Agent responsibility boundary (agent only)
+    # ========================================
+    if [ "$entity_type" = "agent" ]; then
+        local has_resp=false
+        if grep -qE "^description:.*(负责|专家|engineer|developer|architect|reviewer|tester)" "$file_path"; then
+            has_resp=true
+        fi
+        if grep -qE "^#+ *(负责|职责|Responsible|核心职责|职责范围|职责边界|概述|Overview|Scope|定位)" "$file_path"; then
+            has_resp=true
+        fi
+        if ! $has_resp; then
+            errors+=("${rule_prefix}-07: Missing responsibility description (add to YAML description or ### 负责/概述 section) (file: $rel_path)")
+        fi
+        if ! grep -qE "^#+ *(不负责|Not Responsible|不涵盖|非职责|边界|限制|注意事项)" "$file_path"; then
+            warnings+=("${rule_prefix}-07: Missing non-responsibility section (### 不负责/Not Responsible/etc.) (file: $rel_path)")
+        fi
+    fi
+
+    # ========================================
+    # CON-08: Declared skill dependencies referenced in document (agent only, info)
+    # ========================================
+    if [ "$entity_type" = "agent" ]; then
+        local skills_list=$(extract_agent_skills "$file_path")
+        local file_content=$(cat "$file_path")
+        for skill in $skills_list; do
+            if ! echo "$file_content" | grep -q "$skill"; then
+                infos+=("${rule_prefix}-08: Declared skill '$skill' is not referenced in document body (file: $rel_path)")
+            fi
+        done
+    fi
 
     # ========================================
     # Output

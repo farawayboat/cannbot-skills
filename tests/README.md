@@ -35,15 +35,15 @@
 tests/
 ├── unit/                      # L1 单元测试（无需 CLI，< 30s）
 │   ├── skills/
-│   │   ├── test-structure.sh  # Skill 结构验证
+│   │   ├── test-structure.sh  # Skill 结构验证 + 链接有效性检查
 │   │   ├── test-content.sh    # Skill 内容验证
 │   │   └── test-security.sh   # Skill 安全检查
 │   ├── agents/
-│   │   ├── test-structure.sh  # Agent 结构验证
+│   │   ├── test-structure.sh  # Agent 结构验证 + 链接有效性检查
 │   │   ├── test-content.sh    # Agent 内容验证
 │   │   └── test-security.sh   # Agent 安全检查
 │   └── teams/
-│       ├── test-structure.sh  # Team 结构验证（含循环依赖检测）
+│       ├── test-structure.sh  # Team 结构验证 + 链接有效性 + 循环依赖检测
 │       ├── test-content.sh    # Team 内容验证
 │       └── test-security.sh   # Team 安全检查
 │
@@ -88,8 +88,8 @@ tests/
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、name/description字段、name格式、description长度、链接有效性 |
-| `test-content.sh` | name一致性、description触发关键词、命名前缀、H2标题存在 |
+| `test-structure.sh` | YAML格式、name/description字段、YAML依赖存在性、引用文件/链接存在性、name长度/格式、命名前缀、description长度(warning)、Windows路径(warning)、链接有效性 |
+| `test-content.sh` | name一致性、description触发关键词、workflow章节存在、内容长度≥500行(warning)、references章节/目录(info) |
 | `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
 
 #### Skills 测试规则详情
@@ -99,16 +99,18 @@ tests/
 | S-STR-01 | YAML格式正确（---包裹） | 必须 | test-structure.sh |
 | S-STR-02 | name字段存在 | 必须 | test-structure.sh |
 | S-STR-03 | description字段存在 | 必须 | test-structure.sh |
-| S-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
-| S-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
-| S-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
-| S-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
-| S-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
+| S-STR-04 | YAML skill依赖存在（如声明） | 必须 | test-structure.sh |
+| S-STR-05 | 引用文件/链接全部存在 | 必须 | test-structure.sh |
+| S-STR-06 | name长度1-64字符 | 必须 | test-structure.sh |
+| S-STR-07 | name格式正则验证 ^[a-z0-9]+(-[a-z0-9]+)*$ | 必须 | test-structure.sh |
+| S-STR-08 | 命名符合前缀规范（cann-/ascendc-/etc.） | 必须 | test-structure.sh |
+| S-STR-09 | description长度1-1024字符 | warning | test-structure.sh |
+| S-STR-10 | 无Windows风格路径 | warning | test-structure.sh |
 | S-CON-01 | name与目录名一致 | 必须 | test-content.sh |
-| S-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
-| S-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
-| S-CON-04 | 至少有一个H2标题 | 必须 | test-content.sh |
-| S-CON-05 | 内容长度建议<500行 | 建议 | test-content.sh |
+| S-CON-02 | description包含触发关键词或上下文 | 必须 | test-content.sh |
+| S-CON-04 | 包含workflow章节（## 工作流程 或 ## Workflow） | 必须 | test-content.sh |
+| S-CON-05 | 内容长度≥500行触发warning | warning | test-content.sh |
+| S-CON-06 | 包含references章节或references/目录 | info | test-content.sh |
 | S-SEC-01 | 无提示词注入模式 | error | test-security.sh |
 | S-SEC-02 | 无敏感文件访问 | error | test-security.sh |
 | S-SEC-03 | 无命令注入模式 | error | test-security.sh |
@@ -125,8 +127,8 @@ tests/
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、name/description/mode字段、skills依赖、name/description格式、链接有效性 |
-| `test-content.sh` | name一致性、description触发关键词、命名前缀、核心职责 |
+| `test-structure.sh` | YAML格式、name/description/mode字段、YAML依赖存在性、引用文件/链接存在性、name长度/格式、description长度、Windows路径(warning)、链接有效性 |
+| `test-content.sh` | name一致性、description触发关键词、核心职责、内容长度<500行(warning)、职责边界声明、声明的skill依赖在文档中引用(info) |
 | `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
 
 #### Agents 测试规则详情
@@ -136,47 +138,50 @@ tests/
 | A-STR-01 | YAML格式正确 | 必须 | test-structure.sh |
 | A-STR-02 | name/description/mode字段存在 | 必须 | test-structure.sh |
 | A-STR-03 | mode为primary或subagent | 必须 | test-structure.sh |
-| A-STR-04 | skills依赖全部存在 | 必须 | test-structure.sh |
-| A-STR-05 | name长度1-64字符 | 必须 | test-structure.sh |
-| A-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
-| A-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
-| A-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
-| A-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
+| A-STR-04 | YAML skill依赖存在 | 必须 | test-structure.sh |
+| A-STR-05 | 引用文件/链接全部存在 | 必须 | test-structure.sh |
+| A-STR-06 | name长度1-64字符 | 必须 | test-structure.sh |
+| A-STR-07 | name格式正则验证 ^[a-z0-9]+(-[a-z0-9]+)*$ | 必须 | test-structure.sh |
+| A-STR-08 | description长度1-1024字符 | 必须 | test-structure.sh |
+| A-STR-09 | 无Windows风格路径 | warning | test-structure.sh |
 | A-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | A-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
-| A-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
 | A-CON-04 | 核心职责章节 | 必须 | test-content.sh |
-| A-CON-05 | 内容长度建议<500行 | 建议 | test-content.sh |
+| A-CON-05 | 内容长度建议<500行 | warning | test-content.sh |
+| A-CON-06 | 包含职责边界声明（### 负责 / ### 不负责） | 必须 | test-content.sh |
+| A-CON-07 | 声明的skill依赖在文档中被引用 | info | test-content.sh |
 | A-SEC-01~A-SEC-11 | 安全检查（同 S-SEC 规则） | error/warning | test-security.sh |
 
 #### Teams (unit/teams/)
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、description/mode字段、skills依赖、agents依赖、循环依赖检测 |
-| `test-content.sh` | 目录命名、description触发关键词、核心原则章节 |
+| `test-structure.sh` | YAML格式、description/mode字段、skills字段存在、skills依赖存在性、description长度、references质量(warning)、Windows路径(warning)、agents依赖存在性、循环依赖检测、链接有效性 |
+| `test-content.sh` | 目录命名、description触发关键词、核心原则章节、init.sh存在(info)、quickstart.md存在(info) |
 | `test-security.sh` | 提示词注入、敏感文件访问、命令注入、数据泄露等安全检查 |
 
 #### Teams 测试规则详情
 
 | 规则ID | 测试项 | 级别 | 文件 |
 |--------|-------|------|------|
-| T-STR-01 | YAML格式正确 | 必须 | test-structure.sh |
+| T-STR-01 | YAML格式正确（---包裹） | 必须 | test-structure.sh |
 | T-STR-02 | description字段存在 | 必须 | test-structure.sh |
 | T-STR-03 | mode为primary | 必须 | test-structure.sh |
 | T-STR-04 | skills字段存在 | 必须 | test-structure.sh |
 | T-STR-05 | skills依赖全部存在 | 必须 | test-structure.sh |
 | T-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
-| T-STR-08 | references目录质量检查 | 建议 | test-structure.sh |
-| T-STR-09 | 无Windows风格路径 | 建议 | test-structure.sh |
+| T-STR-08 | references目录质量检查 | warning | test-structure.sh |
+| T-STR-09 | 无Windows风格路径 | warning | test-structure.sh |
 | T-STR-10 | agents依赖全部存在 | 必须 | test-structure.sh |
 | T-STR-11 | 无循环依赖 | 必须 | test-structure.sh |
-| T-CON-01 | 目录命名格式正确 | 必须 | test-content.sh |
+| T-CON-01 | 目录命名格式正确 ^[a-z0-9]+(-[a-z0-9]+)*$ | 必须 | test-content.sh |
 | T-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | T-CON-03 | 核心原则章节 | 必须 | test-content.sh |
-| T-CON-04 | init.sh存在 | 建议 | test-content.sh |
-| T-CON-05 | quickstart.md存在 | 建议 | test-content.sh |
+| T-CON-04 | init.sh存在 | info | test-content.sh |
+| T-CON-05 | quickstart.md存在 | info | test-content.sh |
 | T-SEC-01~T-SEC-11 | 安全检查（同 S-SEC 规则） | error/warning | test-security.sh |
+
+> 注：T-STR-06 不适用于 teams（name 格式验证仅适用于 skill/agent）。
 
 #### 安全检查规则说明
 
