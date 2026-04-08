@@ -402,3 +402,54 @@ fp16/bf16 的复杂计算（exp、log、div 等）需提升到 fp32。BF16 通�
 - VF 函数必须展开说明：使用 `__simd_vf__` / `VF_CALL` 模式的函数，必须逐行解释内部逻辑
 - 新增特性不可改变已有默认行为：为算子添加新 Attr 时，默认值必须保持原有行为不变
 - 常量必须可追溯：每个十六进制常量都必须有标注说明其来源
+- **设计决策必须标注来源**：详见下方「设计决策溯源规则」
+
+## 设计决策溯源规则
+
+design.md 中每个非显然的技术决策必须标注来源，格式为行内 `[来源: xxx]`。
+
+### 来源格式
+
+| 来源类型 | 格式 | 示例 |
+|---------|------|------|
+| 已知陷阱 | `[来源: pitfalls_{platform} § {ID}]` | `[来源: pitfalls_950_regbase § P003]` |
+| 参考算子 | `[来源: {op_name}/{file}:{line}]` | `[来源: add_rms_norm/arch32/_regbase.h:45]` |
+| API 白名单 | `[来源: api_whitelist_{platform} § {API名}]` | `[来源: api_whitelist_950_regbase § ReduceSum]` |
+| 硬件规格 | `[来源: hardware_{platform} § {条目}]` | `[来源: hardware_950_regbase § UB容量248KB]` |
+| 算子卡片 | `[来源: operator_cards/{name} § {章节}]` | `[来源: operator_cards/dynamic_mx_quant § 量化算法]` |
+| 知识卡片 | `[来源: knowledge_cards_{pattern}_{platform} § {章节}]` | `[来源: knowledge_cards_memory_management_950_regbase § ELU示例]` |
+| CANN 文档 | `[来源: {doc_dir}/{file}]` | `[来源: ascendc_dev_guide/regbase_programming.md]` |
+| 用户指定 | `[来源: 用户模板]` | `[来源: 用户模板 § Tiling策略]` |
+| AI 推荐 | `[来源: AI 推荐]` | 无权威来源时标注，表示 AI 基于通用知识推断 |
+
+### 必须标来源的决策
+
+- 计算流程中每个 API 选择（为什么用这个 API）
+- 类型提升策略（为什么需要 cast）
+- Tiling 框架选择理由
+- TilingKey 编码方案
+- Buffer 分配策略（TQue depth、TBuf 用途）
+- 同步设计（为什么在这里加 PipeBarrier）
+- 数值格式常量（E4M3_MAX=448 等的推导来源）
+- 陷阱规避措施（如 ROUND_R、ReduceSum 传 actualK）
+- 性能策略选择（Full-Load vs Split 的判定依据）
+
+### 不需要标来源
+
+- 基本信息（直接来自 spec.json）
+- 标准数学推导（如 mean = sum / N）
+- 文件命名（已在 guidelines 中固定）
+- 代码骨架结构（已在 guidelines 中规定）
+
+### 示例
+
+```markdown
+5. Sqrt → 标量倒数方式计算 rsqrt（不用 Rsqrt 向量指令）
+   [来源: add_rms_norm/arch32/_regbase.h:112 — 参考实现使用 Sqrt+GetValue+标量除法]
+
+17. Cast fp32 → fp8_e4m3 使用 ROUND_R 模式
+   [来源: pitfalls_950_regbase § P003 — vcvt fp8 仅支持 ROUND_R，其他模式编译失败]
+
+UB 容量 248KB，K=4096 时占用 95KB，Full-Load 可行
+   [来源: hardware_950_regbase § UB容量 — ascend950 UB = 248KB]
+```
