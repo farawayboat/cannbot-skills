@@ -68,7 +68,7 @@ GM uint8 y[M, K]                     GM fp32 scale[M, ceil(K/32)]
 |------|------|------|
 | 输入 x | bf16 | 原始激活值 |
 | 输入 gamma | bf16 | RmsNorm 权重 |
-| Cast | fp32 | bf16->fp32 提升精度进行计算 |
+| Cast | fp32 | bf16->fp32 提升精度进行计算 [来源: add_rms_norm/add_rms_norm_apt.cpp:Cast] |
 | RmsNorm 计算 | fp32 | x^2, ReduceSum, sqrt, normalize, mul gamma |
 | MX 量化 | fp32->uint8 | 按 32 元素 block 量化到 fp8_e4m3 |
 | 输出 y | uint8 | fp8_e4m3 编码存储为 uint8 |
@@ -81,14 +81,14 @@ GM uint8 y[M, K]                     GM fp32 scale[M, ceil(K/32)]
 | 符号位 | 1 |
 | 指数位 | 4 |
 | 尾数位 | 3 |
-| 最大值 (fp8_e4m3_max) | 448.0 |
+| 最大值 (fp8_e4m3_max) | 448.0 [来源: operator_cards/dynamic_mx_quant § FP8规格] |
 | 最小正规数 | 2^-6 = 0.015625 |
 
 ## 5. Tiling 策略
 
 ### 多核分配
 
-- ascend950 有 64 个 vector core
+- ascend950 有 64 个 vector core [来源: hardware_950_regbase § 核心数量]
 - 按行分配：blockDim = min(64, M)
 - 每核处理 M/blockDim 行（连续），尾核处理余量
 - 一行必须由一个核完整处理（norm 需要行级统计量）
@@ -99,7 +99,7 @@ Full-Load 模式（假设 K 能装入 UB）：
 - 每核循环处理分配到的每一行
 - 每行：CopyIn -> Compute(RmsNorm + MxQuantize) -> CopyOut
 
-### UB 内存预算 (248KB = 253952 bytes)
+### UB 内存预算 (248KB = 253952 bytes) [来源: hardware_950_regbase § UB容量]
 
 详见 Section 11。
 
@@ -122,7 +122,7 @@ struct RmsNormDynamicMxQuantTilingData {
 
 ### Block 粒度
 
-MX FP8 量化使用 32 元素为一组的 block 粒度：
+MX FP8 量化使用 32 元素为一组的 block 粒度：[来源: operator_cards/dynamic_mx_quant § 量化算法]
 - 每个 block 独立计算一个 scale
 - scale = amax_in_block / fp8_e4m3_max (448.0)
 - 量化值 = round_to_nearest(x / scale)
@@ -136,7 +136,7 @@ scale[M, ceil(K/32)]，每行 ceil(K/32) 个 fp32 scale 值。
 ### 输入 (GM -> UB)
 
 x[M, K] bf16 按行连续存储。每行加载 K 个 bf16 元素。
-gamma[K] bf16 在 Init 阶段一次性加载到 UB（所有行共享）。
+gamma[K] bf16 在 Init 阶段一次性加载到 UB（所有行共享）。[来源: AI 推荐]
 
 ### 输出 (UB -> GM)
 
@@ -145,8 +145,8 @@ scale[M, ceil(K/32)] fp32 按行连续存储。每行写出 ceil(K/32) 个 fp32�
 
 ### 对齐处理
 
-- bf16 输入：K*2 bytes，需 32B 对齐 -> KAlign = ceil(K*2/32)*32/2
-- uint8 输出：K bytes，需 32B 对齐 -> 尾部不满 32B 时使用 DataCopyPad
+- bf16 输入：K*2 bytes，需 32B 对齐 -> KAlign = ceil(K*2/32)*32/2 [来源: hardware_950_regbase § 地址对齐]
+- uint8 输出：K bytes，需 32B 对齐 -> 尾部不满 32B 时使用 DataCopyPad [来源: add_rms_norm/add_rms_norm_apt.cpp:DataCopyPad]
 - fp32 scale 输出：ceil(K/32)*4 bytes
 
 ## 8. 同步设计
@@ -200,7 +200,7 @@ struct RmsNormDynamicMxQuantTilingData {
 
 ```cpp
 void TilingFunc(uint32_t M, uint32_t K, float epsilon, TilingData* td) {
-    constexpr uint32_t CORE_NUM = 64;  // ascend950 AIV cores
+    constexpr uint32_t CORE_NUM = 64;  // ascend950 AIV cores [来源: hardware_950_regbase § 核心数量]
     
     // 对齐：fp32 ReduceSum 要求 8 元素对齐
     uint32_t KAlign = (K + 7) / 8 * 8;
@@ -226,7 +226,7 @@ void TilingFunc(uint32_t M, uint32_t K, float epsilon, TilingData* td) {
 
 ### 11.3 UB Buffer Allocation (TPipe + TQue + TBuf)
 
-ascend950 regbase 使用 **TQue** 管理输入/输出 buffer（自动 MTE2/VEC/MTE3 同步 + depth=2 双缓冲），使用 **TBuf<VECCALC>** 管理中间计算 buffer。
+ascend950 regbase 使用 **TQue** 管理输入/输出 buffer（自动 MTE2/VEC/MTE3 同步 + depth=2 双缓冲）[来源: knowledge_cards_memory_management_950_regbase § TQue双缓冲]，使用 **TBuf<VECCALC>** 管理中间计算 buffer [来源: knowledge_cards_memory_management_950_regbase § TBuf用途]。
 
 **禁止 LocalMemAllocator。禁止 TBuf 用于输入输出。**
 
@@ -234,10 +234,10 @@ ascend950 regbase 使用 **TQue** 管理输入/输出 buffer（自动 MTE2/VEC/M
 
 ```cpp
 TPipe pipe_;
-TQue<QuePosition::VECIN, 2> inQue_;         // x 输入行，bf16，depth=2 双缓冲
+TQue<QuePosition::VECIN, 2> inQue_;         // x 输入行，bf16，depth=2 双缓冲 [来源: knowledge_cards_memory_management_950_regbase § TQue双缓冲]
 TQue<QuePosition::VECOUT, 2> yOutQue_;      // y 量化输出，uint8，depth=2
 TQue<QuePosition::VECOUT, 2> scaleOutQue_;  // scale 输出，fp32，depth=2
-TBuf<TPosition::VECCALC> gammaInBuf_;       // gamma（加载一次，全行共享）
+TBuf<TPosition::VECCALC> gammaInBuf_;       // gamma（加载一次，全行共享）[来源: knowledge_cards_memory_management_950_regbase § TBuf用途]
 TBuf<TPosition::VECCALC> fp32Buf_;          // x cast fp32
 TBuf<TPosition::VECCALC> gammaFp32Buf_;     // gamma cast fp32
 TBuf<TPosition::VECCALC> squareBuf_;        // x^2 + reduce
@@ -278,7 +278,7 @@ pipe_.InitBuffer(reduceTmpBuf_, KAlign * sizeof(float));          // KAlign * 4 
 | **合计** | | | | | **115,708** | **~113KB / 248KB** |
 
 ```
-UB 可用 = 248KB = 253952 bytes
+UB 可用 = 248KB = 253952 bytes [来源: hardware_950_regbase § UB容量]
 K=4096 总消耗 ≈ 113KB，远小于 248KB，可 Full-Load。
 
 公式（以 KAlign 记）：
@@ -405,7 +405,7 @@ __aicore__ inline void RmsNormDynamicMxQuant::CopyIn(uint32_t rowIdx) {
     // 1. AllocTensor：从 inQue_ 分配一个 slot
     LocalTensor<bfloat16_t> inLocal = inQue_.AllocTensor<bfloat16_t>();
 
-    // 2. DataCopyPad：GM -> UB，处理 32B 对齐
+    // 2. DataCopyPad：GM -> UB，处理 32B 对齐 [来源: add_rms_norm/add_rms_norm_apt.cpp:DataCopyPad]
     DataCopyPad(inLocal, inputGM_[rowIdx * K_], {1, static_cast<uint16_t>(K_ * sizeof(bfloat16_t)), 0, 0});
 
     // 3. EnQue：数据就绪，推入队列供 Compute 消费
@@ -534,7 +534,7 @@ PipeBarrier<PIPE_ALL>();
 // 随后 cast 到 fp32（调用 ComputeGammaCast）
 ```
 
-gamma 使用 `TBuf<VECCALC>` 而非 TQue，因为它不参与 per-row 的 Alloc/Free 循环，加载一次后常驻 UB。
+gamma 使用 `TBuf<VECCALC>` 而非 TQue，因为它不参与 per-row 的 Alloc/Free 循环，加载一次后常驻 UB。[来源: AI 推荐] [来源: knowledge_cards_memory_management_950_regbase § TBuf用途]
 
 ### 12.3 Compute -- RmsNorm
 
@@ -576,8 +576,8 @@ __aicore__ inline void ComputeRmsNorm(
     uint16_t loopNum = (KAlign + VL - 1) / VL;
     uint32_t sreg = KAlign;
 
-    // ---- Pass 1: Cast bf16 -> fp32 + compute x^2 ----
-    __VEC_SCOPE__ {
+    // ---- Pass 1: Cast bf16 -> fp32 + compute x^2 ---- [来源: add_rms_norm/add_rms_norm_apt.cpp:Cast]
+    __VEC_SCOPE__ {  // [来源: knowledge_cards_memory_management_950_regbase § ELU示例]
         RegTensor<float> vregIn;
         RegTensor<float> vregSquare;
         RegTensor<bfloat16_t> vregBf16;
@@ -617,11 +617,11 @@ __aicore__ inline void ComputeRmsNorm(
         Duplicate(squareLocal[K], 0.0f, KAlign - K);
     }
 
-    ReduceSum(reduceResult, squareLocal, workBuf, KAlign);
+    ReduceSum(reduceResult, squareLocal, workBuf, KAlign);  // [来源: add_rms_norm/add_rms_norm_apt.cpp:ReduceSum]
     float sumX2 = reduceResult.GetValue(0);
     float meanX2 = sumX2 * avgFactor;
     float rms = sqrtf(meanX2 + epsilon);
-    float rsqrtVal = 1.0f / rms;
+    float rsqrtVal = 1.0f / rms;  // [来源: add_rms_norm/add_rms_norm_apt.cpp:scalar_rsqrt]
 
     PipeBarrier<PIPE_ALL>();  // ensure ReduceSum complete before Pass 3
 
@@ -670,9 +670,9 @@ __aicore__ inline void ComputeMxQuantize(
     __ubuf__ float* reduceTmpAddr,
     uint32_t K, uint32_t numBlocks)
 {
-    constexpr float FP8_E4M3_MAX = 448.0f;
+    constexpr float FP8_E4M3_MAX = 448.0f;  // [来源: operator_cards/dynamic_mx_quant § FP8规格]
     constexpr float INV_FP8_MAX = 1.0f / 448.0f;
-    constexpr uint32_t BLOCK_SIZE = 32;
+    constexpr uint32_t BLOCK_SIZE = 32;  // [来源: operator_cards/dynamic_mx_quant § 量化算法]
 
     for (uint32_t blk = 0; blk < numBlocks; blk++) {
         uint32_t offset = blk * BLOCK_SIZE;
@@ -709,13 +709,13 @@ __aicore__ inline void ComputeMxQuantize(
         LocalTensor<float> workBuf;
         workBuf.SetAddr(reduceTmpAddr + countAlign + 8);
 
-        ReduceMax(maxResult, absLocal, workBuf, countAlign);
+        ReduceMax(maxResult, absLocal, workBuf, countAlign);  // [来源: operator_cards/dynamic_mx_quant § 量化算法]
         float amax = maxResult.GetValue(0);
 
         // scale = amax / fp8_e4m3_max, clamp to avoid division by zero
         float blockScale = (amax < 1e-12f) ? 1e-12f : amax;
         blockScale = blockScale * INV_FP8_MAX;
-        float invScale = 1.0f / blockScale;
+        float invScale = 1.0f / blockScale;  // [来源: AI 推荐] 预计算 invScale 避免每元素除法
         scaleAddr[blk] = blockScale;
 
         // --- Scale and Cast to FP8 E4M3 ---
@@ -734,7 +734,7 @@ __aicore__ inline void ComputeMxQuantize(
                 Muls(vregScaled, vregIn, invScale, mask);
                 Mins(vregScaled, vregScaled, FP8_E4M3_MAX, mask);
                 Maxs(vregScaled, vregScaled, -FP8_E4M3_MAX, mask);
-                Cast<uint8_t, float, CAST_FP8_E4M3>(vregFp8, vregScaled, mask);
+                Cast<uint8_t, float, CAST_FP8_E4M3>(vregFp8, vregScaled, mask);  // [来源: pitfalls_950_regbase § P003]
                 DataCopy<uint8_t, StoreDist::DIST_PACK_B32>(yAddr + offset + i * VL, vregFp8, mask);
                 sreg -= VL;
             }
@@ -790,7 +790,7 @@ __aicore__ inline void ComputeRmsNorm(
     uint32_t K, uint32_t KAlign, float epsilon, float avgFactor);
 ```
 
-- 3 个 pass：(1) __VEC_SCOPE__ cast+square, (2) ReduceSum+scalar rsqrt, (3) __VEC_SCOPE__ normalize+gamma
+- 3 个 pass：(1) __VEC_SCOPE__ cast+square [来源: knowledge_cards_memory_management_950_regbase § ELU示例], (2) ReduceSum+scalar rsqrt [来源: add_rms_norm/add_rms_norm_apt.cpp:scalar_rsqrt], (3) __VEC_SCOPE__ normalize+gamma
 - Pass 之间用 PipeBarrier<PIPE_ALL>() 隔离
 - 参数全部是 __ubuf__ 指针，由 Compute 方法从 TQue/TBuf 获取后传入
 
@@ -805,8 +805,8 @@ __aicore__ inline void ComputeMxQuantize(
     uint32_t K, uint32_t numBlocks);
 ```
 
-- 外层按 32 元素 block 循环
-- 每个 block：__VEC_SCOPE__ abs -> ReduceMax -> __VEC_SCOPE__ scale+cast
+- 外层按 32 元素 block 循环 [来源: operator_cards/dynamic_mx_quant § 量化算法]
+- 每个 block：__VEC_SCOPE__ abs -> ReduceMax [来源: operator_cards/dynamic_mx_quant § 量化算法] -> __VEC_SCOPE__ scale+cast [来源: pitfalls_950_regbase § P003]
 - 输出直接写入 TQue AllocTensor'd buffer 的物理地址
 
 ### 12.7 Boundary Conditions
