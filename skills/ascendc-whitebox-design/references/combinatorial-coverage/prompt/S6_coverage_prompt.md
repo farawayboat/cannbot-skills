@@ -119,53 +119,17 @@ M_C = 各 context 中实际出现的规模级别数之和
 
 ## 任务
 
-### Step 0：生成算子定制 cases_tool.py
+### Step 0：验证 cases_tool.py
 
-首先检查 `{operator_dir}/cases_tool.py` 是否已存在：
+使用通用静态脚本 `{cases_tool_path}`，逐一执行以下测试，确认全部正常：
 
-- **已存在** → 跳过生成
-- **不存在** → 按以下逻辑生成
+1. `python {cases_tool_path} {cases_path} summary --limit 5` — 确认能正常输出表格
+2. `python {cases_tool_path} {cases_path} show 0` — 确认能正常展示单个 case
+3. `python {cases_tool_path} {cases_path} filter --index=0-2` — 确认筛选功能正常
+4. `python {cases_tool_path} {cases_path} diff 0 1` — 确认差异对比正常
+5. `python {cases_tool_path} {cases_path} stats` — 确认统计功能正常
 
-不论哪种情况，生成或已存在的脚本都要逐一执行以下测试，确认全部正常：
-
-1. `python {operator_dir}/cases_tool.py {cases_path} summary --limit 5` — 确认能正常输出表格
-2. `python {operator_dir}/cases_tool.py {cases_path} show 0` — 确认能正常展示单个 case
-3. `python {operator_dir}/cases_tool.py {cases_path} filter --index=0-2` — 确认筛选功能正常
-4. `python {operator_dir}/cases_tool.py {cases_path} diff 0 1` — 确认差异对比正常
-5. `python {operator_dir}/cases_tool.py {cases_path} stats` — 确认统计功能正常
-
-任一子命令报错则修复脚本后重新测试。
-
-写一个临时 Python 脚本，读取 cases.json **第一个用例 cases[0]**（所有用例结构相同），自动分析用例结构，生成算子定制的 cases_tool.py 到 `{operator_dir}/cases_tool.py`。
-
-脚本逻辑：
-
-```python
-import json, math, argparse, sys
-from pathlib import Path
-
-cases_path = '{cases_path}'
-cases = json.load(open(cases_path))
-sample = cases[0]  # 只读第一个用例，所有用例结构相同
-
-params = list(sample.keys())
-param_fields = {p: list(sample[p].keys()) for p in params}
-```
-
-生成的 cases_tool.py 必须支持以下子命令：
-
-| 命令 | 功能 |
-|------|------|
-| `summary` | 一行一 case，显示关键变化字段（排除 exist/format 等常量字段） |
-| `show INDEX` | 查看第 INDEX 个 case 的完整内容 |
-| `filter --条件` | 按条件筛选 case |
-| `diff A B` | 对比两个 case 的差异字段 |
-| `stats` | 统计各字段分布、常量字段、派生字段 |
-
-关键要求：
-- summary 行字段自动适配当前算子参数名（从 cases[0] 提取）
-- filter 支持通用语法：`--参数名.字段名=值`（如 `--x1.dtype=float16`）和 `--index=0,5,10-20`
-- 生成的脚本可直接执行：`python {operator_dir}/cases_tool.py {cases_path} summary`
+任一子命令报错则排查 cases.json 结构问题后重试。
 
 ### Step 1：读取 s3，分析因子结构
 
@@ -268,32 +232,7 @@ Context 总数: {n_dtype1} × {n_rank1} × {n_dtype2} × {n_rank2} = {total} 组
 
 **第二轮：沿约束链传播锁定**
 
-遍历 s3 constraints，应用以下规则推导哪些因子被锁定：
-
-```
-规则 1 — calculate (expression == "sources[0]"):
-    source 已锁 → target 锁为相同值
-    target 已锁 → source 锁为相同值
-    注意: expression 为常量（如 "float32"）时不传播
-
-规则 2 — conditional (then_action == "require"):
-    condition.factor 已锁 且条件满足 → target 锁为 True
-
-规则 3 — conditional (then_action == "set_na"):
-    condition.factor 已锁 且条件满足 → target 标记为 NA（跳过）
-
-规则 4 — conditional_derive (then.expression == "sources[0]"):
-    condition.factor 已锁 且条件满足 且 then.sources[0] 已锁
-    → target 锁为 then.sources[0] 的值
-
-规则 5 — conditional_derive (else.expression 为常量如 "'2'"):
-    condition.factor 已锁 且条件不满足
-    → target 锁为该常量值
-
-规则 6 — conditional_derive (then.expression == "keep"):
-    condition.factor 已锁 且条件满足
-    → target 保持其自身的候选自由（不锁定）
-```
+遍历 s3 constraints，按「[约束传播规则](#约束传播规则用于-step-1d-锁定推导)」章节的规则推导哪些因子被锁定。
 
 重复应用以上规则直到无新的锁定产生（最多 20 轮）。
 
@@ -389,13 +328,13 @@ N_C = context 总数 × 3
 **按 context 筛选用例**
 
 ```
-python {operator_dir}/cases_tool.py {cases_path} filter --{context_param}.dtype={dtype} --{context_param}.dimensions={rank}
+python {cases_tool_path} {cases_path} filter --{context_param}.dtype={dtype} --{context_param}.dimensions={rank}
 ```
 
 多锚点参数时：
 
 ```
-python {operator_dir}/cases_tool.py {cases_path} filter --{param1}.dtype={dtype1} --{param1}.dimensions={rank1} --{param2}.dtype={dtype2} --{param2}.dimensions={rank2}
+python {cases_tool_path} {cases_path} filter --{param1}.dtype={dtype1} --{param1}.dimensions={rank1} --{param2}.dtype={dtype2} --{param2}.dimensions={rank2}
 ```
 
 如果 filter 无输出，说明 M_context = 0。
@@ -419,7 +358,7 @@ M_context = distinct tuple 数量
 用更细的 filter 条件逐个自由因子排查，定位具体缺失的组合。例如自由因子为 [rstd.exist, gamma.dimensions]：
 
 ```
-python {operator_dir}/cases_tool.py {cases_path} filter --{context_param}.dtype=X --{context_param}.dimensions=D --rstd.exist=True
+python {cases_tool_path} {cases_path} filter --{context_param}.dtype=X --{context_param}.dimensions=D --rstd.exist=True
 → 从输出中提取 gamma.dimensions 的取值集合
 ```
 
@@ -442,18 +381,7 @@ cases = json.load(open('{cases_path}'))
 
 ALL_CATS = {'positive', 'negative', 'cross_zero', 'zero', 'point', 'inf', 'neg_inf', 'nan'}
 
-def classify(lo, hi):
-    lo_s, hi_s = str(lo).lower(), str(hi).lower()
-    if 'nan' in lo_s or 'nan' in hi_s: return 'nan'
-    if 'inf' in lo_s and 'inf' in hi_s:
-        if '-' in lo_s and '-' not in hi_s: return 'full_range'
-        elif '-' not in lo_s: return 'inf'
-        else: return 'neg_inf'
-    lo_f, hi_f = float(lo), float(hi)
-    if lo_f == hi_f: return 'zero' if lo_f == 0 else 'point'
-    if lo_f < 0 and hi_f > 0: return 'cross_zero'
-    if lo_f < 0: return 'negative'
-    return 'positive'
+# classify() 函数定义见「核心概念 > B. 值域覆盖率」章节，此处直接使用
 
 # 对每个有 value_range 的参数，按 (param, dtype) 统计实际出现的类别
 results = {}
@@ -528,145 +456,9 @@ M_C = Σ 各 context 的实际规模级别数
 
 根据 Step 2 的 N_A/N_B/N_C 和 Step 3 的 M_A/M_B/M_C，按输出格式模板整理为结构化报告。
 
-**报告必须写入文件**：将完整报告写入 `{report_path}`。写入后打印文件路径确认。
-
 ## 输出格式
 
-### 完整报告模板
-
-```
-=== 测试覆盖率综合报告 ===
-
-算子: {operator}
-用例总数: {total_cases}
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Context 定义
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-L0 输入参数枚举:
-  {param1}     (input tensor):  dtype ∈ {候选}  dimensions ∈ {候选}
-  {param2}     (input tensor):  dtype derive←{param1}  dimensions ∈ {候选}  format ∈ {候选}  exist ∈ {候选}
-  {param3}     (input scalar):  dtype = {值}  exist ∈ {候选}
-  ...
-
-Context 锚点: ({param1}.dtype, {param1}.dimensions)
-  — {param1} 是唯一一个 dtype 和 dimensions 均为 L0 独立枚举的输入 tensor
-  — {param2} 的 dtype 由 {param1} derive，不贡献额外 context 维度
-
-Context 总数: {n_dtype} × {n_rank} = {total} 组
-
-自由因子（context 内独立取值）:
-  {factor1}  ∈ {候选}  （受 {constraint_id} 约束: {描述}）
-  {factor2}  ∈ {候选}
-
-被锁因子（derive/常量，不贡献自由度）:
-  {param}.dtype={val}  {param}.dimensions={val}  ...
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-A. 参数组合覆盖率（枚举因子取值组合完备性）
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-按 context 分组:
-  [float16, rank=1]    2/2    100.0%  PASS   自由: gamma.dim∈{1}, eps.exist∈{T,F}
-  [float16, rank=2]    4/4    100.0%  PASS   自由: gamma.dim∈{1,2}, eps.exist∈{T,F}
-  [float16, rank=3]    5/6     83.3%  FAIL
-    缺失 1: gamma.dimensions=3, epsilon.exist=False
-  ...
-  [bfloat16, rank=8]  16/16   100.0%  PASS
-
-A 总计: M={M_A}/N={N_A} = {pct_A:.1f}%
-A 判定: PASS (≥ 95%) / FAIL
-
-缺失组合: {N_A - M_A} 个（仅展示 FAIL context 的缺失，最多 20 个）
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-B. 值域覆盖率（边界值类别覆盖完备性）
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-按参数 × dtype 分组 (类别: positive/negative/cross_zero/zero/point/inf/neg_inf/nan):
-
-  {param1} [float16]:   8/8  100.0%  PASS  ■■■■■■■■
-  {param1} [float32]:   7/8   87.5%  PASS  ■■■■■■■□  miss: nan
-  {param1} [bfloat16]:  6/8   75.0%  FAIL ■■■■□□■■  miss: point, inf
-  {param2} [float16]:   ...
-  ...
-
-B 总计: M={M_B}/N={N_B} = {pct_B:.1f}%
-B 判定: PASS (≥ 80%) / FAIL
-
-值域类别图例:
-  positive: 正值区间 (如 [0.01, 1])    negative: 负值区间 (如 [-1, -0.01])
-  cross_zero: 跨零区间 (如 [-1, 1])    zero: 全零 ([0, 0])
-  point: 精度边界单点 (如 [1.175e-38, 1.175e-38])
-  inf: 正无穷    neg_inf: 负无穷    nan: NaN
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-C. Shape 规模覆盖率（张量规模分布完备性）
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-规模定义 (基于 {context_param} 总元素数):
-  S (<1000)  M (1000~100000)  L (>100000)
-
-按 context 分组:
-  [float16, rank=1]   S✓ M✓ L✓   3/3  PASS
-  [float16, rank=2]   S✓ M✓ L✗   2/3  FAIL  miss: L
-  ...
-  [bfloat16, rank=8]  S✓ M✓ L✓   3/3  PASS
-
-C 总计: M={M_C}/N={N_C} = {pct_C:.1f}%
-C 判定: PASS (≥ 80%) / FAIL
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-综合判定
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  A. 参数组合:  {pct_A}%  {PASS/FAIL}
-  B. 值域覆盖:  {pct_B}%  {PASS/FAIL}
-  C. Shape规模: {pct_C}%  {PASS/FAIL}
-
-综合: ALL PASS / 需改进
-```
-
-如果任一类别 FAIL，在"综合: 需改进"下方列出具体改进建议：
-
-```
-需改进:
-  → B 类不达标: 缺失 x1[bfloat16].point, x1[bfloat16].inf
-    建议在 gen 脚本中补充 bfloat16 下的精度边界点和正无穷值域采样
-  → C 类不达标: 缺失 [float32, rank=2] 的 L 级 shape
-    建议在 gen 脚本中确保 rank=2 时有元素数 >100000 的 shape
-```
-
-### 缺失组合展示格式（A 类）
-
-每个缺失组合展示为一行，只显示自由因子的取值：
-
-```
-  缺失 1: gamma.dimensions=3, epsilon.exist=False
-  缺失 2: gamma.dimensions=5, epsilon.exist=True
-  ...
-```
-
-### 缺失类别展示格式（B 类）
-
-每个缺失类别展示为一行：
-
-```
-  缺失 1: x1 [bfloat16] 缺少 point
-  缺失 2: x1 [bfloat16] 缺少 inf
-  ...
-```
-
-### 缺失规模展示格式（C 类）
-
-每个缺失规模展示为一行：
-
-```
-  缺失 1: [float32, rank=2] 缺少 L
-  缺失 2: [bfloat16, rank=5] 缺少 M
-  ...
-```
+按 [`templates/coverage-report.md`](../templates/coverage-report.md) 模板整理为结构化报告。**报告必须写入文件** `{report_path}`，写入后打印文件路径确认。
 
 ## 约束传播规则（用于 Step 1d 锁定推导）
 
@@ -707,7 +499,7 @@ cond_require 依赖: 如果存在约束 "A==val → B==req"，
 
 ## 严格禁止
 
-1. A 类计算禁止写临时 Python 脚本——通过 cases_tool.py 的 filter/stats 子命令完成
+1. A 类计算禁止写临时 Python 脚本——通过 cases_tool.py 的 filter/stats 子命令完成（脚本路径: {cases_tool_path}）
 2. B/C 类统计允许写一次性脚本读取 cases.json，但脚本只输出分类统计结果，禁止将 cases.json 逐条内容引入 LLM 上下文
 3. 禁止跳过约束传播——因子的锁定状态必须沿 s3 约束链逐步推导
 4. 禁止将连续值因子（shape/value/value_range）纳入 A 类组合计算
@@ -719,12 +511,11 @@ cond_require 依赖: 如果存在约束 "A==val → B==req"，
 
 ```
 Step 6.0  主 agent 准备子 agent prompt：
-            - 替换 {s3_path}、{cases_path}、{operator_dir}、{operator}、{report_path} 占位符
+            - 替换 {s3_path}、{cases_path}、{cases_tool_path}、{operator}、{report_path} 占位符
             - subagent_type = "general"
-Step 6.1  子 agent 生成/验证 cases_tool.py：
-            - 检查 {operator_dir}/cases_tool.py 是否已存在
-            - 不存在则读取 cases[0] 生成
-            - 逐一测试 5 个子命令
+Step 6.1  子 agent 验证 cases_tool.py：
+            - 使用通用脚本 {cases_tool_path}
+            - 逐一测试 5 个子命令（summary/show/filter/diff/stats）
 Step 6.2  子 agent 读取 s3 YAML → 分析因子结构：
             - 识别枚举因子、L0/derive 分离
             - 识别 context 锚点参数（支持多 L0 输入，按 s3 定义顺序排列）
@@ -748,6 +539,6 @@ Step 6.4  生成综合报告：
 |--------|--------|------|
 | `{s3_path}` | s3 拓扑图文件绝对路径 | Step 3 产出 |
 | `{cases_path}` | cases.json 绝对路径 | Step 4 产出 |
-| `{operator_dir}` | 算子结果目录绝对路径 | Step 4 产出 |
+| `{cases_tool_path}` | 通用 cases_tool.py 绝对路径 | 固定: `scripts/combinatorial-coverage/cases_tool.py` |
 | `{operator}` | 算子名称（snake_case） | Step 0 收集 |
 | `{report_path}` | 覆盖率报告输出路径（`{operator_dir}/s6_覆盖率报告.md`） | Step 6 产出 |

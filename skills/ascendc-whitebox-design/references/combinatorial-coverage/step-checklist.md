@@ -41,10 +41,11 @@
 | 3 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
 | 4 | 子 agent 返回的显式约束中，每条 C-SHAPE-* calculate 是否有对应 C-DIM-* | 统计 C-SHAPE calculate 数 vs C-DIM 数 |
 | 5 | 子 agent 返回的约束 sources/target 全部引用 s2 factors 中已定义的 key | `validate_constraints.py` 自动检查 |
-| 6 | 无自环约束（source == target 且 `implicit` 不为 true） | `validate_constraints.py` 自动检查 |
-| 7 | is_valid() 规则文档已保存到输出目录 | 文件存在性检查 |
-| 8 | `validate_constraints.py` 校验通过（退出码 0） | 执行脚本检查输出 |
-| 9 | 产出物 `s2_约束定义.yaml` 已写入输出目录 | 文件存在性检查 |
+| 6 | 无自环约束（source == target 且 `implicit` 不为 true） | `validate_constraints.py` 自动检查（环检测） |
+| 7 | DAG 无环（所有约束不构成循环依赖） | `validate_constraints.py` 自动检查（环检测） |
+| 8 | is_valid() 规则文档已保存到输出目录 | 文件存在性检查 |
+| 9 | `validate_constraints.py` 校验通过（退出码 0） | 执行脚本检查输出 |
+| 10 | 产出物 `s2_约束定义.yaml` 已写入输出目录 | 文件存在性检查 |
 
 ---
 
@@ -53,10 +54,9 @@
 | # | 自检项 | 验证方式 |
 |---|--------|---------|
 | 1 | `build_topology.py` 执行成功，输出因子数、约束数、最大层级 | 脚本输出正常 |
-| 2 | `validate_topology.py` 6 项检查全部 PASS | 脚本输出包含"校验通过" |
+| 2 | `validate_topology.py` 4 项检查全部 PASS（s3 因子字段 + 层级一致性 + 覆盖完整性 + 采样配置） | 脚本输出包含"校验通过" |
 | 3 | s3 中 `max_cases` 值与用户指定一致（Step 0 的用例数上限） | grep s3 中 `max_cases` 值 |
-| 4 | s3 中所有 s1 参数的必要因子都存在于 s3 factors 中 | `validate_topology.py` 覆盖完整性检查 |
-| 5 | 产出物 `s3_参数关系拓扑图.yaml` 已写入输出目录 | 文件存在性检查 |
+| 4 | 产出物 `s3_参数关系拓扑图.yaml` 已写入输出目录 | 文件存在性检查 |
 
 ---
 

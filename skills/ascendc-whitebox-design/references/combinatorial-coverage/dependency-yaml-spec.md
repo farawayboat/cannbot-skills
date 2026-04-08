@@ -443,7 +443,7 @@ constraints:
 
 ---
 
-### 9. 条件约束 (conditional)
+### 8. 条件约束 (conditional)
 
 **语义**：当条件满足时，应用特定的状态/验证动作。不产生推导值（值推导使用 `conditional_derive`）。
 
@@ -453,9 +453,9 @@ constraints:
 |------|------|---------|---------|
 | `set_na` | 条件满足时，目标因子值设为 NA（不可用） | **不创建** DAG 推导边 | 可选参数不存在时，其 dtype/shape 设为 NA |
 | `require` | 条件满足时，目标因子必须满足要求（纯验证规则） | **不创建** DAG 推导边 | rstd 存在时，x 必须存在 |
-| `ignore` | 条件不满足时，目标因子不受此约束影响 | 无 | rstd 不存在时，x 可存在也可不存在 |
+| `ignore` | 条件不满足时，目标因子不受此约束影响 | **不创建** DAG 推导边 | rstd 不存在时，x 可存在也可不存在 |
 
-> **重要**：`require` 和 `ignore` 是验证规则，不参与 DAG 拓扑排序的层级计算。只有 `set_na` 会影响实际用例生成（生成 NA 值）。
+> **重要**：`conditional` 的所有动作（set_na/require/ignore）都是验证或状态规则，不参与 DAG 拓扑排序的层级计算，不创建 DAG 推导边。
 
 **字段说明**：
 
@@ -494,7 +494,7 @@ constraints:
 
 ---
 
-### 10. 条件推导约束 (conditional_derive)
+### 9. 条件推导约束 (conditional_derive)
 
 **语义**：根据条件因子的值，选择不同的推导规则计算目标因子。gen 脚本在运行时评估条件，选择对应分支执行推导。
 
@@ -577,13 +577,16 @@ gen 脚本执行推导时，读取 `then` / `else` 子结构中的 `sources` 和
 | 2 | `match` | 源/目标特定维度相等 | `source_index`, `target_index` | sources → target | 有效 |
 | 3 | `broadcast_dim` | 单维度广播兼容 | `source_index`, `target_index` | sources → target | 有效 |
 | 4 | `broadcast_shape` | 整体形状广播兼容 | `mode` (`unidirectional`/`bidirectional`) | sources → target | 有效 |
-| 5 | `convertible` | 类型可转换 | `target_domain` (可选) | sources → target | 有效 |
+| 5 | `convertible` | 类型可转换 | `target_domain` (可选) | **不创建** | 有效 |
 | 6 | `inferable` | 类型互推导 | `mode` (`tensor_tensor`/`tensor_scalar`) | sources → target | 有效 |
 | 7 | `inferable_filter` | 链式类型筛选 | `target_domain` (必填) | sources → target | 有效 |
-| 8 | `conditional` | 条件分支 | `condition`, `then_action`, `else_action` | 视动作类型而定 | 有效 |
+| 8 | `conditional` | 条件分支（验证/状态） | `condition`, `then_action`, `else_action` | **不创建** | 有效 |
 | 9 | `conditional_derive` | 条件分支推导 | `condition`, `then`, `else` | sources → target | 有效 |
 
-> **DAG 边说明**：`build_dag()` 统一创建 `sources → target` 的有向边。速查表中标注的语义方向（如 convertible 的"target 需可转换为 sources"）由 gen 脚本在执行约束时自行处理，不影响 DAG 的物理边方向。
+> **DAG 边说明**：`build_dag()` 为值推导型约束（calculate、match、broadcast_dim、broadcast_shape、inferable、inferable_filter、conditional_derive）创建 `sources → target` 的有向边。以下约束类型**不创建** DAG 边，由 gen 脚本在 `is_valid()` / `is_valid_fast()` 中处理：
+> - `implicit: true`：隐式推导约束（维度→形状、类型→值域等）
+> - `conditional`：条件验证/状态规则（所有动作类型）
+> - `convertible`：类型兼容性检查
 
 ### 公共字段（所有约束共有）
 

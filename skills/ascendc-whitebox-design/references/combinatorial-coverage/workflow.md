@@ -39,7 +39,7 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 - **目标平台**（可选，默认 ascend950）
   - ascend910b：48 核, 192KB UB
   - ascend950：64 核, 240KB UB
-- **输出目录**（可选，运行时由用户指定，所有产出物写入该目录，默认为该skill的目录下result/combinatorial-coverage/operator_name/目录下）
+- **输出目录**（可选，运行时由用户指定，所有产出物写入该目录，默认为该skill目录下 result/combinatorial-coverage/operator_name/，即 .opencode/skills/ascendc-whitebox-design/result/combinatorial-coverage/{operator_name}/）
 - **用例数上限**（可选，默认 2000）
   - 控制笛卡尔积规模，超限时通过减少 Level 0 因子候选值来降低组合数
   - 典型值：简单算子 500~2000，复杂算子（可选参数多）800~2000
@@ -131,13 +131,16 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 Step 3.1  脚本解析 s1 + s2 → 构建有向无环图（DAG）
             - 节点 = factors 中的因子
             - 有向边 = 显式约束（implicit: true 的约束不创建边）
-            - conditional + require 不创建边
+            - conditional（所有动作类型）、convertible 不创建边
 Step 3.2  拓扑排序 → 分层
             - Level 0: 入度为 0（可独立采样的锚点因子）
             - Level N: 依赖 Level 0~N-1 的因子（需推导）
-            - 环检测 → 报错
 Step 3.3  从 s1 提取 candidates，生成 s3_参数关系拓扑图.yaml
 Step 3.4  运行校验脚本 validate_topology.py
+            - 仅校验 s3 新增字段（level, sampling, candidates, shape_spec）
+            - 校验 DAG 层级一致性（source level < target level）
+            - 校验采样配置（sampling_config）
+            - 不重复 Step 2.4 已校验的内容（YAML 结构、因子/约束基础字段、环检测等）
 ```
 
 **产出物**：`s3_参数关系拓扑图.yaml`
@@ -231,7 +234,9 @@ Step 6.3  子 agent 获取实际覆盖数：
             - C 类：一次性脚本读取 cases.json shape 规模分类 → M_C
 Step 6.4  生成综合报告（写入 {operator_dir}/s6_覆盖率报告.md），主 agent 判定结果：
             ├─ A ≥ 95% 且 B ≥ 80% 且 C ≥ 80% → ALL PASS → 合格
-            └─ 任一类别不达标 → FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
+             └─ 任一类别不达标 → FAIL → 列出各类别缺失项：
+                ├─ 缺失根因在 s3（如 value_range 候选不全、context 定义错误）→ 修补 s3 → 回到 Step 4
+                └─ 缺失根因在 s2（如约束遗漏导致非法组合未被过滤、C-DIM 缺失导致维度推导错误）→ 回退 Step 2 修正约束 → 重跑 Step 3 → Step 4 → Step 6
 ```
 
 **产出物**：`s6_覆盖率报告.md`（综合覆盖率报告，写入算子结果目录）
@@ -251,14 +256,17 @@ generate_implicit_constraints.py (已有) ──→ s2_约束定义.yaml（基�
                                                      │   （参考 S2_explicit_constraints_prompt.md）
                                          Step 2.3  │ 主 agent 合并 + 审核
                                                    ▼
-validate_constraints.py (已有) ◄── s2_约束定义.yaml（完整版）
-  (含 dimensions 传递性检查)
+validate_constraints.py ◄── s2_约束定义.yaml（完整版）
+  (含结构校验 + 因子类型值合法性 + 约束类型字段完整性
+   + DAG 环检测 + 隐式约束完整性 + dimensions 传递性检查)
           │
           ▼
 build_topology.py (已有) ──→ s3_参数关系拓扑图.yaml
          │
          ▼
-validate_topology.py (已有) ◄─── 校验 s3
+validate_topology.py ◄─── 校验 s3 拓扑特性
+  (仅校验 s3 新增字段: level/sampling/candidates/shape_spec
+   + DAG 层级一致性 + 覆盖完整性 + sampling_config)
          │
          ▼
 ┌───────────────────────────────────────────────┐

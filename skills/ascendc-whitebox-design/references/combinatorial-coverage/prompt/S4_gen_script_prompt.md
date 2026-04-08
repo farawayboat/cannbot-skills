@@ -135,10 +135,10 @@ class ShapeSampler:
 
 **a) 处理 sampling:random 的因子**
 
-对 Level 0 中 `sampling == 'random'` 的因子（通常是 range 类型 Attribute），从 s3 中该因子的 value_range candidates 获取范围，调用 random.uniform()：
+对 Level 0 中 `sampling == 'random'` 的因子（通常是 range 类型 Attribute），从 s3 中该因子的 value_range candidates 获取范围，调用 random.uniform()。注意：从 s3 YAML 读取的值可能是字符串（YAML 对科学记数法的解析行为），必须用 `float()` 转换：
 ```python
 rng = random.Random(seed)
-case['epsilon.value'] = rng.uniform(min_val, max_val)
+case['epsilon.value'] = rng.uniform(float(min_val), float(max_val))
 ```
 
 **b) 生成 shape 因子**
@@ -313,20 +313,17 @@ def _make_supplement_case(template, target_param, dtype, value_range):
 ```python
 def main():
     cases = generate_all_cases()
-    cases = _ensure_coverage(cases, vrs)
-    cases = _sanitize_for_json(cases)
+    cases = _ensure_coverage(cases)
     output_path = Path(__file__).parent / 'cases.json'
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, 'w', encoding='utf-8') as f:
-        f.write(_format_cases(cases))
-        f.write('\n')
+        json.dump(cases, f, indent=2, ensure_ascii=False)
     print(f"Generated {len(cases)} cases to {output_path}")
 ```
 
-gen 脚本内部 `solve()` 使用 flat dict（`case['x1.dtype']`），仅在输出时通过 `_nest_by_param()` 转为嵌套 dict。输出格式要求：
+gen 脚本全程使用嵌套 dict（`case['x1']['dtype']`），直接用 `json.dump()` 输出。输出格式要求：
 - 每个参数一行，内部字段按字母序排列
 - list 值保持单行紧凑格式
-- `_sanitize_for_json()` 将 `float('inf')`/`float('nan')` 转为合法 JSON 字符串
 
 **gen 脚本只负责生成 cases.json（纯数据），不包含任何 pytest 代码。**
 
@@ -534,7 +531,7 @@ for combo in itertools.product(*l0_values):
 - [ ] ShapeSampler._factorize() 是否包含特殊维度约束的硬编码逻辑？
 - [ ] ShapeSampler 是否遵循 SCALE_RANGES 对总元素数分档（low≤1000, medium≤100000, high≤1000000），而非每个维度独立随机选取？
 - [ ] 生成后的 cases.json 中所有 shape 的总元素数是否在对应 scale 上限内（无超过 1000000 的 shape）？
-- [ ] sampling:random 处理是否正确？
+- [ ] sampling:random 处理：对范围型 Attribute（如 epsilon），solve() 是否从 s3 因子的 value_range candidates 读取范围并用 random.uniform() 随机取值，而非硬编码固定值？
 - [ ] _ensure_coverage() 是否正确检查每个 Tensor 输入参数的覆盖？
 - [ ] _make_supplement_case() 是否正确联动修改所有受 C-TYPE 约束影响的参数？
 
