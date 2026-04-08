@@ -443,6 +443,231 @@ def cmd_status(args):
             print(f"  {op.op_name:12s}  [not evaluated]")
 
 
+def cmd_qualify(args):
+    """Pre-scan operators: compile check + performance baseline."""
+    from .manifest_builder import load_catalog, filter_catalog
+    from .qualifier import qualify_manifest
+    from .manifest import OpEntry, Experiment
+
+    cann_path = Path(args.cann) if args.cann else Path(
+        cfg.cann_home if hasattr(cfg, "cann_home") else "/usr/local/Ascend/ascend-toolkit/latest"
+    )
+
+    if args.manifest:
+        # Manifest mode: load experiment, use its operators
+        exp = Experiment.load(Path(args.manifest))
+        operators = exp.operators
+        platform = exp.target_soc
+    else:
+        # Filter mode: load catalog, filter, convert to OpEntry list
+        catalog = load_catalog()
+        complexity_range = None
+        if args.complexity:
+            parts = args.complexity.split("-")
+            if len(parts) == 2:
+                complexity_range = (int(parts[0]), int(parts[1]))
+            else:
+                complexity_range = (0, int(parts[0]))
+
+        patterns = args.pattern.split(",") if args.pattern else None
+        repos = args.repo.split(",") if args.repo else None
+        platform = args.platform or "ascend950"
+
+        filtered = filter_catalog(
+            catalog,
+            platform=platform,
+            patterns=patterns,
+            repos=repos,
+            complexity_range=complexity_range,
+        )
+        operators = [
+            OpEntry(
+                op_name=op["op_name"],
+                repo=op.get("repo", ""),
+                category=op.get("category", ""),
+                pattern=op.get("pattern_type", "elementwise"),
+                complexity=op.get("complexity", 0),
+            )
+            for op in filtered
+        ]
+
+    print(f"Qualifying {len(operators)} operator(s) on {platform}...")
+    result = qualify_manifest(operators, platform=platform, cann=cann_path)
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w") as f:
+        json.dump(result, f, indent=2, ensure_ascii=False, default=str)
+
+    total = result["total_scanned"]
+    qualified = result["qualified"]
+    print(f"Qualified: {qualified}/{total}")
+    print(f"Results saved to {out_path}")
+
+
+def cmd_history(args):
+    """List experiment run history."""
+    from .history import load_index
+
+    index = load_index()
+    runs = index.get("runs", [])
+
+    if args.experiment_id:
+        runs = [r for r in runs if r.get("experiment_id") == args.experiment_id]
+
+    if not runs:
+        print("No runs found.")
+        return
+
+    # Print table header
+    header = f"{'run_id':<40}  {'score':>6}  {'ops':>4}  {'commit':<10}  {'timestamp'}"
+    print(header)
+    print("-" * len(header))
+
+    for run in runs:
+        run_id = run.get("run_id", "?")
+        score = run.get("avg_score", "?")
+        score_str = f"{score:.1f}" if isinstance(score, (int, float)) else str(score)
+        ops = run.get("operator_count", "?")
+        commit = run.get("git_commit", "?") or "?"
+        timestamp = run.get("timestamp", "?")
+        print(f"{run_id:<40}  {score_str:>6}  {str(ops):>4}  {commit:<10}  {timestamp}")
+
+
+def cmd_compare(args):
+    """Compare two experiment runs."""
+    from .history import compare_runs, render_comparison_md
+
+    diff = compare_runs(args.run1, args.run2)
+    md = render_comparison_md(diff)
+
+    print(md)
+
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(md)
+        print(f"Comparison saved to {out_path}")
+
+
+def cmd_resume(args):
+    """Resume an interrupted experiment run."""
+    from .resume import Progress
+    from .manifest import Experiment
+    from .evaluator import evaluate_operator
+    from .report import write_operator_report, write_experiment_summary
+
+    run_dir = Path(args.run_dir)
+    if not run_dir.exists():
+        print(f"Run directory not found: {run_dir}")
+        sys.exit(1)
+
+    progress = Progress.load(run_dir)
+
+    if not progress.is_resumable:
+        print(f"Run {progress.run_id!r} has status {progress.status!r} and is not resumable.")
+        sys.exit(1)
+
+    print(f"Resuming run: {progress.run_id}")
+    print(f"  Phase: {progress.phase}")
+    print(f"  Completed: {len(progress.completed_ops)}")
+    print(f"  Failed: {len(progress.failed_ops)}")
+    print(f"  Pending: {len(progress.pending_ops)}")
+
+    remaining = progress.get_remaining(include_failed=args.retry_failed)
+    if not remaining:
+        print("No remaining operators to process.")
+        progress.finish()
+        return
+
+    # Load the experiment manifest
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.exists():
+        # Try args.manifest if provided
+        if args.manifest:
+            manifest_path = Path(args.manifest)
+        else:
+            print(f"No manifest.json in run dir {run_dir} and --manifest not provided.")
+            sys.exit(1)
+
+    exp = Experiment.load(manifest_path)
+    op_map = {op.op_name: op for op in exp.operators}
+
+    print(f"\nProcessing {len(remaining)} remaining operator(s)...")
+    all_results = []
+
+    for op_name in remaining:
+        op = op_map.get(op_name)
+        if op is None:
+            print(f"  [{op_name}] Not found in manifest, skipping.")
+            progress.mark_failed(op_name, "not found in manifest")
+            continue
+
+        progress.set_current(op_name)
+        print(f"  [{op_name}] Evaluating...")
+        try:
+            result = evaluate_operator(op, exp)
+            write_operator_report(result, OUTPUT_DIR / op_name)
+            all_results.append(result)
+            progress.mark_completed(op_name)
+            print(f"  [{op_name}] Done.")
+        except Exception as exc:
+            reason = str(exc)
+            progress.mark_failed(op_name, reason)
+            print(f"  [{op_name}] FAILED: {reason}")
+
+    if all_results:
+        write_experiment_summary(exp, all_results)
+
+    progress.finish()
+    print(f"\nRun {progress.run_id!r} completed.")
+    print(f"  Completed: {len(progress.completed_ops)}")
+    print(f"  Failed: {len(progress.failed_ops)}")
+
+
+def cmd_isolate(args):
+    """Manage sandbox isolation environments."""
+    from .sandbox import Sandbox
+
+    action = args.action
+    run_id = args.run_id
+    repos = args.repos.split(",") if args.repos else []
+
+    sandbox_root = Path(args.sandbox_root) if args.sandbox_root else None
+    sb = Sandbox(run_id=run_id, repos=repos, sandbox_root=sandbox_root)
+
+    if action == "create":
+        if not repos:
+            print("--repos is required for 'create' action.")
+            sys.exit(1)
+        path = sb.create()
+        print(f"Sandbox created at {path}")
+        for repo in repos:
+            print(f"  {repo} -> {sb.repo_path(repo)}")
+
+    elif action == "collect":
+        if not args.op_name or not args.repo or not args.category:
+            print("--op-name, --repo, and --category are required for 'collect' action.")
+            sys.exit(1)
+        sb.collect(args.op_name, args.repo, args.category)
+        print(f"Collected {args.op_name} from sandbox repo {args.repo}/{args.category}")
+
+    elif action == "cleanup":
+        # For cleanup, we need to reconstruct worktree list from sandbox_root
+        if sandbox_root and sandbox_root.exists():
+            # Reconstruct repos from existing dirs if not provided
+            if not repos:
+                repos = [d.name for d in sandbox_root.iterdir() if d.is_dir()]
+                sb.repos = repos
+                sb._worktrees = [(cfg.workspace_root / r, sandbox_root / r) for r in repos]
+        sb.cleanup()
+        print(f"Sandbox {run_id!r} cleaned up.")
+
+    else:
+        print(f"Unknown action: {action!r}. Use create, collect, or cleanup.")
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Experiment framework for operator benchmarking")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -489,6 +714,60 @@ def main():
     p_auto.add_argument("--skip-compile", action="store_true",
                         help="Skip compilation, use AI code review instead")
 
+    # qualify subcommand
+    p_qualify = sub.add_parser("qualify", help="Pre-scan operators: compile check + performance baseline")
+    p_qualify.add_argument("manifest", nargs="?", default=None,
+                           help="Path to experiment.json (manifest mode). "
+                                "Omit to use filter mode.")
+    p_qualify.add_argument("--platform", default=None,
+                           help="Target platform, e.g. ascend950 or ascend910b (filter mode)")
+    p_qualify.add_argument("--pattern", default=None,
+                           help="Comma-separated pattern types, e.g. elementwise,activation (filter mode)")
+    p_qualify.add_argument("--repo", default=None,
+                           help="Comma-separated repo names, e.g. ops-math,ops-nn (filter mode)")
+    p_qualify.add_argument("--complexity", default=None,
+                           help="Complexity range, e.g. 0-2 (filter mode)")
+    p_qualify.add_argument("--cann", default=None,
+                           help="Path to CANN installation root (default: from config or $ASCEND_HOME_PATH)")
+    p_qualify.add_argument("--out", default="qualified.json",
+                           help="Output path for qualified manifest JSON (default: qualified.json)")
+
+    # history subcommand
+    p_history = sub.add_parser("history", help="List experiment run history")
+    p_history.add_argument("--experiment-id", default=None,
+                           help="Filter by experiment ID")
+
+    # compare subcommand
+    p_compare = sub.add_parser("compare", help="Compare two experiment runs")
+    p_compare.add_argument("run1", help="First run ID")
+    p_compare.add_argument("run2", help="Second run ID")
+    p_compare.add_argument("--out", default=None,
+                           help="Save comparison Markdown to this file")
+
+    # resume subcommand
+    p_resume = sub.add_parser("resume", help="Resume an interrupted experiment run")
+    p_resume.add_argument("run_dir", help="Path to the run directory (contains progress.json)")
+    p_resume.add_argument("--manifest", default=None,
+                          help="Path to experiment.json (required if manifest.json not in run_dir)")
+    p_resume.add_argument("--retry-failed", action="store_true",
+                          help="Retry previously failed operators")
+
+    # isolate subcommand
+    p_isolate = sub.add_parser("isolate", help="Manage sandbox isolation environments")
+    p_isolate.add_argument("action", choices=["create", "collect", "cleanup"],
+                           help="Action to perform")
+    p_isolate.add_argument("run_id", help="Experiment run ID for the sandbox")
+    p_isolate.add_argument("--repos", default=None,
+                           help="Comma-separated repo names (required for create)")
+    p_isolate.add_argument("--sandbox-root", default=None,
+                           help="Override sandbox root directory (default: /tmp/experiment_{run_id})")
+    p_isolate.add_argument("--op-name", default=None,
+                           help="Operator name (required for collect)")
+    p_isolate.add_argument("--repo", default=None,
+                           help="Repo name for the operator (required for collect)")
+    p_isolate.add_argument("--category", default=None,
+                           help="Category subdirectory (required for collect)")
+
     args = parser.parse_args()
 
     dispatch = {
@@ -499,6 +778,11 @@ def main():
         "analyze": cmd_analyze,
         "optimize": cmd_optimize,
         "auto": cmd_auto,
+        "qualify": cmd_qualify,
+        "history": cmd_history,
+        "compare": cmd_compare,
+        "resume": cmd_resume,
+        "isolate": cmd_isolate,
     }
     dispatch[args.command](args)
 
