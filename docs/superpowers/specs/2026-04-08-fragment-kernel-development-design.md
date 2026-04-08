@@ -146,11 +146,18 @@ After all fragments pass verification, MasterAgent dispatches implementer with `
 - `output/{op_name}/fragments/*/` — each verified fragment's .asc
 - Skeleton code from Step 3.2 (in ops-* repo or output .asc)
 
-**Assembly work**:
-1. Read each fragment .asc, extract core function body (the Compute/CopyIn/CopyOut method internals)
-2. Fill function bodies into corresponding stub positions in the skeleton
-3. Merge TilingData — combine each fragment's minimal TilingData fields into the complete TilingData struct
-4. Compile the complete operator to verify integration
+**Assembly work** (governed by Assembly Contract — see guidelines):
+1. Read each fragment .asc, extract the stub method body (method signatures are fixed by skeleton)
+2. Fill method bodies into corresponding `// FRAGMENT_STUB: {name}` positions in the skeleton
+3. Adapt variable names: replace fragment `frag_` prefix variables with skeleton member variable names
+4. Verify TilingData completeness (skeleton already contains all fields — check only, do NOT modify)
+5. Compile the complete operator to verify integration
+
+**Assembly Contract** (defined in decomposition guidelines):
+- Method signatures fixed by skeleton — fragment implementations must match
+- Fragment code uses `frag_` prefix for local variables — assembly does text substitution
+- TilingData fields defined in design.md, generated in skeleton — assembly does not add/modify fields
+- Assembly only replaces FRAGMENT_STUB method bodies, does not touch Init/Process/member declarations
 
 **By invoke_mode**:
 

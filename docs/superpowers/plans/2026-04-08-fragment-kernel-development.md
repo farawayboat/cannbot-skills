@@ -325,8 +325,9 @@ private:
     AscendC::TBuf<AscendC::TPosition::VECCALC> inBuf, outBuf;
 };
 
-// Sections 4-6: identical boilerplate (kernel entry, KernelCall, main)
-// Same as 950_regbase.asc.tpl Sections 4-6 with {{fragment_name}} substituted
+// Sections 4-6: derive from existing 950_dag.asc.tpl, replacing {{op_name}} → {{fragment_name}}
+// Each platform template independently derives its own Sections 4-6 from
+// the corresponding full direct invoke template (kernel_skeleton/950_dag.asc.tpl)
 
 __global__ __vector__ void {{fragment_name}}_kernel(
     GM_ADDR tiling)
@@ -338,12 +339,12 @@ __global__ __vector__ void {{fragment_name}}_kernel(
     op.Process();
 }
 
-// Section 5: KernelCall — identical to 950_regbase fragment template
-// Section 6: main — identical to 950_regbase fragment template
-// (copy full boilerplate from Task 1, replacing {{op_name}} → {{fragment_name}})
+// Section 5: KernelCall — derive from kernel_skeleton/950_dag.asc.tpl Section 5
+// Section 6: main — derive from kernel_skeleton/950_dag.asc.tpl Section 6
+// Replace all {{op_name}}/{{OpName}} with {{fragment_name}}/{{FragmentName}}
 ```
 
-Note: Sections 5-6 (KernelCall + main) are identical across all three platform templates. Copy them verbatim from Task 1's regbase template.
+Each platform's fragment template derives Sections 4-6 independently from its own full direct invoke template (`kernel_skeleton/{platform}.asc.tpl`). Do not assume cross-platform Section 5-6 identity — kernel entry conventions and host-side parameters may differ.
 
 - [ ] **Step 2: Create membase fragment template**
 
@@ -426,8 +427,8 @@ private:
     AscendC::TQue<AscendC::QuePosition::VECOUT, 1> outQueue;
 };
 
-// Sections 4-6: identical boilerplate
-// Same as 950_regbase.asc.tpl Sections 4-6 with {{fragment_name}} substituted
+// Sections 4-6: derive from existing 910b_membase.asc.tpl
+// Each platform template independently derives from its own full direct invoke template
 
 __global__ __vector__ void {{fragment_name}}_kernel(
     GM_ADDR tiling)
@@ -662,6 +663,31 @@ MasterAgent 在编写 design.md 时，根据算子复杂度决定是否启用分
 
 **例外**：如果某个 fragment 的正确性依赖另一个 fragment 的特定输出格式（如特殊对齐、padding 模式），需标注依赖。
 
+## 组装契约（Assembly Contract）
+
+Fragment 代码必须遵循以下约定，确保 assembly 阶段可稳定组装：
+
+### 方法签名固定
+- 骨架中的 stub 方法签名即为最终签名，fragment 实现必须匹配
+- `data_move` 类型：`void CopyIn(int32_t idx)` 或 `void CopyOut(int32_t idx)`
+- `compute` 类型：`void Compute_{FragmentName}(int32_t idx)`
+- fragment .asc 中的同名方法签名必须一致（参数类型、返回值）
+
+### 变量命名规范
+- Fragment .asc 中的局部变量使用 `frag_` 前缀：`frag_inLocal`, `frag_outLocal`, `frag_tmpBuf`
+- assembly 时将 `frag_` 前缀替换为骨架中的实际成员变量名（纯文本替换，不做语义分析）
+- 骨架 skeleton 的成员变量命名在 design.md 的 Kernel Decomposition 章节中预定义
+
+### TilingData 字段前缀化
+- 每个 fragment 在 design.md 中声明自己需要的 TilingData 字段
+- skeleton 阶段已将所有字段合并到完整 TilingData struct 中
+- fragment .asc 的最小 TilingData 字段名必须与骨架一致（不需要前缀化——字段名在 design 阶段已统一）
+
+### assembly 只做 stub 填充
+- assembly agent 只替换 `// FRAGMENT_STUB: {fragment_name}` 标记的方法体
+- 不修改 Init()、Process()、成员变量声明、TilingData struct
+- 不修改 tiling 文件或 host 侧代码
+
 ## 示例
 
 ### ascend950 regbase — rms_norm 算子
@@ -829,24 +855,25 @@ __aicore__ inline void Compute_VfCast(int32_t idx)
 **执行步骤**：
 1. Read 骨架代码，定位所有 `// FRAGMENT_STUB: {fragment_name}` 标记
 2. 对每个 fragment：Read `output/{op_name}/fragments/{fragment_name}/{fragment_name}.asc`
-   - 提取 Section 3 中 `Compute()` 方法的核心代码（不含 CopyIn/CopyOut，因为骨架有自己的数据搬运流程）
-   - 对 `data_move` 类型 fragment：提取 `CopyIn()` 或 `CopyOut()` 方法体
+   - 提取 Section 3 中对应方法的核心代码（Compute_{FragmentName} 或 CopyIn/CopyOut 方法体）
+   - 不提取 fragment .asc 中自包含的辅助搬运代码（骨架有自己的数据搬运流程）
 3. 将提取的代码填入骨架中对应 stub 位置
-4. 合并 TilingData：将各 fragment 的最小 TilingData 字段合并到骨架的 TilingData struct 中
-5. 适配变量名：fragment 中的局部变量名可能与骨架不一致，需统一
+4. 变量名适配：将 fragment 代码中的 `frag_` 前缀变量替换为骨架成员变量名（纯文本替换）
+5. 验证 TilingData 完整性：确认骨架的 TilingData struct 已包含所有 fragment 需要的字段（skeleton 阶段已生成完整 struct，此处只检查不修改）
 6. 编译验证（由 MasterAgent 在 assembly agent 返回后执行，不是本 agent 的职责）
 
 **允许写的文件（invoke_mode="full"）**：
 - `op_kernel/arch35/<op>_regbase.h`（regbase）
 - `op_kernel/<op>.h` + `op_kernel/<op>.cpp`（membase）
-- `op_kernel/<op>_struct.h`（如需合并 TilingData 字段）
 
 **允许写的文件（invoke_mode="direct"）**：
 - `{output_dir}/{op_name}/{op_name}.asc`
 
 **硬性禁止**：
-- 禁止修改 fragment 的核心计算逻辑（只做搬运 + 适配）
+- 禁止修改 fragment 的核心计算逻辑（只做 stub 填充 + 变量名适配）
+- 禁止修改 TilingData struct（skeleton 阶段已定义完整）
 - 禁止修改 tiling 文件（`_tiling_arch35.*`、`_tiling_pipeline.*`）
+- 禁止修改 `_struct.h`
 ```
 
 - [ ] **Step 3: Update S1 description to mention new phases**
@@ -951,11 +978,22 @@ MasterAgent 从 design.md 的 Kernel Decomposition 章节提取 fragment 表，�
 - 从已读的 knowledge 中筛选与该 fragment 的 core APIs 相关的 pitfalls 和硬件约束
 - 从 API 查询结果中提取该 fragment 用到的 API 签名
 
-**并行调度**（一条消息内 dispatch 所有 fragment agent）：
+**调度策略**（依赖感知）：
+
+MasterAgent 读取 Kernel Decomposition 的"依赖关系"章节：
+- **无依赖**（默认）→ 一条消息内并行 dispatch 所有 fragment
+- **有依赖** → 按拓扑层次分批 dispatch：同一层内并行，层间串行。例如 fragment A 依赖 B，则先 dispatch B，B 通过后再 dispatch A
 
 ```
+# 无依赖时：一条消息并行 dispatch 全部
 for each fragment in design.md Kernel Decomposition Fragment Table:
     并行调度 ascendc-fusion-ops-implementer（每个 fragment 一个独立 Agent() 调用）
+
+# 有依赖时：按拓扑层次分批
+for each layer in topological_sort(fragments, dependencies):
+    并行调度该 layer 内的所有 fragment
+    等待全部返回
+    有 FAIL → 停止，不 dispatch 下一层
 
     **调度**：ascendc-fusion-ops-implementer
     **传入**：
@@ -972,9 +1010,7 @@ for each fragment in design.md Kernel Decomposition Fragment Table:
     - design: output/{op_name}/design.md
     - spec: output/{op_name}/spec.json
     - op_issues: output/{op_name}/op_issues.json
-    - COMPILED_DIR: docs/knowledge/compiled
-    - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
-    - knowledge_injection: {per-fragment knowledge injection}
+    - knowledge_injection: {per-fragment knowledge injection}（MasterAgent 已从 search_knowledge.py 结果中筛选）
 
     **Task prompt**：
     ```
@@ -1040,15 +1076,15 @@ invoke_mode: {invoke_mode}
 
 {knowledge_injection}
 
-【重要 — 组装规则】
+【重要 — 组装规则（遵循组装契约）】
 1. Read 骨架代码，定位所有 // FRAGMENT_STUB: {fragment_name} 标记
-2. 对每个 fragment：Read 其 .asc 文件，提取核心计算代码
-   - compute 类型：提取 Compute() 方法体
+2. 对每个 fragment：Read 其 .asc 文件，提取对应方法体
+   - compute 类型：提取 Compute_{FragmentName}() 方法体
    - data_move 类型：提取 CopyIn() 或 CopyOut() 方法体
-3. 填入骨架对应 stub 位置
-4. 合并 TilingData 字段
-5. 适配变量名（fragment 局部变量 → 骨架成员变量）
-6. 不修改 fragment 的核心计算逻辑
+3. 填入骨架对应 stub 位置（只替换 stub 标记的方法体，不改其他代码）
+4. 变量名适配：将 frag_ 前缀变量替换为骨架成员变量名
+5. 验证 TilingData 完整性（只检查，不修改 TilingData struct）
+6. 不修改 fragment 的核心计算逻辑，不修改 Init/Process/成员变量声明
 ```
 
 **编译验证**（MasterAgent 自行执行，assembly agent 返回后）：
@@ -1110,9 +1146,9 @@ Insert between D4 (skeleton generation) and D5 (implementer dispatch):
 
 ---
 
-### D4.5a：Skeleton 生成（分段模式）
+### D4.5a：Skeleton 填充（分段模式）
 
-D4 已生成 .asc 骨架，但此时 Section 3 的 TODO 区域尚未填充。
+**职责边界**：D4 负责从模板创建空项目结构（文件创建 + 占位符替换），D4.5a 负责将空项目填充为第一个可编译的骨架（TilingData 完整 + 方法签名 + stub）。D4 的产物是"模板实例化的空壳"，D4.5a 的产物是"编译通过的骨架"。
 
 **调度**：ascendc-fusion-ops-implementer
 **传入**：
@@ -1125,16 +1161,16 @@ D4 已生成 .asc 骨架，但此时 Section 3 的 TODO 区域尚未填充。
 
 **Task prompt**：
 ```
-请填充 Kernel 直调项目的 .asc 骨架（分段开发模式）。
+请将 D4 创建的空 .asc 项目填充为可编译骨架（分段开发模式）。
 
 phase: "skeleton"
-目标文件: {output_dir}/{op_name}/{op_name}.asc
+目标文件: {output_dir}/{op_name}/{op_name}.asc（D4 已从模板创建，所有 Section 含 TODO 标记）
 Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 
 {knowledge_injection}
 
 要求：
-1. 填充 Section 2（TilingData struct 完整字段）
+1. 填充 Section 2（TilingData struct 完整字段 — 包含所有 fragment 需要的字段，由 design.md 定义）
 2. 填充 Section 3（Kernel class）：Init() 完整实现，Process() 含完整调用序列
 3. 每个 fragment 对应的方法体写 stub：// FRAGMENT_STUB: {fragment_name}
 4. 填充 Section 4-6（kernel entry、KernelCall 参数、main shape 常量）
@@ -1213,7 +1249,9 @@ After the existing "### 知识注入时机" subsection, add:
    - 全部 PASS 后进入组装
 3. **Assembly**：dispatch implementer (phase="assembly") 将验证过的 fragment 填入骨架
 
-**并行调度要求**：Step 3.1b-fragment 中所有 fragment agent 必须在**同一条消息**中 dispatch（使用多个 Agent() 调用），实现真正并行。
+**调度策略**：
+- **无依赖**（默认）：所有 fragment agent 在**同一条消息**中 dispatch（多个 Agent() 调用），实现真正并行
+- **有依赖**：按 Kernel Decomposition 的依赖关系做拓扑排序，同层并行、层间串行
 
 **invoke_mode 适配**：
 - `"full"`（完整算子）：骨架在 ops-* 仓库的 kernel 文件中
@@ -1271,7 +1309,7 @@ git commit -m "chore: regenerate AGENT.md after CLAUDE.md fragment mode update"
 
 ---
 
-### Task 10: Verification — dry run the fragment workflow
+### Task 10: Verification — structural checks
 
 - [ ] **Step 1: Verify all new template files exist**
 
@@ -1308,6 +1346,108 @@ grep -c "分段开发模式" teams/ascendc-fusion-ops-team/CLAUDE.md
 
 Expected: >= 1
 
-- [ ] **Step 5: Commit verification results (no code changes expected)**
+- [ ] **Step 5: Commit structural verification**
 
 No commit needed if all checks pass. If issues found, fix and commit.
+
+---
+
+### Task 11: Smoke test — generate and build a minimal fragment project
+
+**Files:**
+- Create (temporary): `output/_fragment_smoke_test/copy_in/`
+
+This task validates the entire fragment template pipeline end-to-end with a trivial copy_in fragment.
+
+- [ ] **Step 1: Instantiate fragment template into a real project**
+
+Manually substitute placeholders in the regbase fragment template to create a real .asc file:
+
+```bash
+mkdir -p output/_fragment_smoke_test/copy_in/scripts
+
+# Substitute placeholders in the regbase template
+sed -e 's/{{op_name}}/smoke_test/g' \
+    -e 's/{{OpName}}/SmokeTest/g' \
+    -e 's/{{fragment_name}}/copy_in/g' \
+    -e 's/{{FragmentName}}/CopyIn/g' \
+    -e 's/{{fragment_type}}/data_move/g' \
+    teams/ascendc-fusion-ops-team/references/templates/direct_invoke/fragment/950_regbase.asc.tpl \
+    > output/_fragment_smoke_test/copy_in/copy_in.asc
+
+# Substitute CMakeLists and build.sh from existing direct invoke templates
+sed -e 's/{{op_name}}/copy_in/g' -e 's/{{npu_arch}}/dav-3510/g' \
+    teams/ascendc-fusion-ops-team/references/templates/direct_invoke/CMakeLists.txt.tpl \
+    > output/_fragment_smoke_test/copy_in/CMakeLists.txt
+
+sed -e 's/{{op_name}}/copy_in/g' \
+    teams/ascendc-fusion-ops-team/references/templates/direct_invoke/build.sh.tpl \
+    > output/_fragment_smoke_test/copy_in/build.sh
+chmod +x output/_fragment_smoke_test/copy_in/build.sh
+
+# Copy data_utils.h
+cp teams/ascendc-fusion-ops-team/references/templates/direct_invoke/data_utils.h \
+   output/_fragment_smoke_test/copy_in/
+```
+
+- [ ] **Step 2: Fill the .asc with a trivial copy_in implementation**
+
+Edit `output/_fragment_smoke_test/copy_in/copy_in.asc` to implement a minimal copy_in:
+- TilingData: `uint32_t totalLen;`
+- Kernel: DataCopyPad from GM to UB, then DataCopy from UB to GM output
+- main(): totalLen=256, blockDim=1, single input/output ArgInfo
+
+This is a manual edit to prove the template produces compilable code.
+
+- [ ] **Step 3: Attempt compilation (requires CANN environment)**
+
+```bash
+cd output/_fragment_smoke_test/copy_in && bash build.sh
+```
+
+Expected:
+- If CANN configured: exit 0, `build/copy_in` binary exists
+- If CANN not configured: build fails with missing toolchain (acceptable — confirms template structure is correct up to toolchain dependency)
+
+- [ ] **Step 4: Write gen_data.py and verify_result.py for the smoke test**
+
+```python
+# gen_data.py
+import numpy as np, os
+os.makedirs("input", exist_ok=True)
+os.makedirs("output", exist_ok=True)
+x = np.random.randn(256).astype(np.float16)
+x.tofile("input/input_x.bin")
+x.tofile("output/golden_y.bin")  # copy_in: output == input
+```
+
+```python
+# verify_result.py
+import numpy as np, sys
+output = np.fromfile("output/output_y.bin", dtype=np.float16)
+golden = np.fromfile("output/golden_y.bin", dtype=np.float16)
+passed = np.array_equal(output, golden)
+print(f"copy_in fragment: {'PASSED' if passed else 'FAILED'}")
+sys.exit(0 if passed else 1)
+```
+
+- [ ] **Step 5: Run end-to-end if CANN available**
+
+```bash
+cd output/_fragment_smoke_test/copy_in
+python scripts/gen_data.py
+bash build.sh --run
+python scripts/verify_result.py
+```
+
+Expected: "copy_in fragment: PASSED" (only if CANN environment available)
+
+- [ ] **Step 6: Clean up smoke test**
+
+```bash
+rm -rf output/_fragment_smoke_test
+```
+
+- [ ] **Step 7: Commit (no code changes — smoke test was temporary)**
+
+No commit needed. This task validates the template pipeline works end-to-end.
