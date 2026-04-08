@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-04-08T11:21:29Z",
+  "updated_at": "2026-04-08T12:06:50Z",
   "notes": {
     "api_A1": {
       "path": "notes/api/910b-membase/A1.md",
@@ -7625,5 +7625,546 @@
       "auto_extracted": true
     }
   },
-  "relations": []
+  "relations": [
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "kc_kernel_code_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: AllocTensor, DeQue, EnQue, FreeTensor"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "kc_operator_classification_common",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, ReduceMax, ReduceSum, tiling"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "kc_performance_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, DataCopy, ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "kc_reduce_kernel_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: kernel, membase, Adds, DataCopy, ReduceMax"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "kc_reduction_optimization_910b",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, DataCopy, ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "oc_elewise_membase_template",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, DataCopy"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "kc_operator_classification_common",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, Exp, tiling"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "kc_performance_patterns_950",
+      "type": "relevant_to",
+      "reason": "shared: regbase, Adds, Cast, DataCopy, Exp"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "kc_reduction_optimization_950",
+      "type": "relevant_to",
+      "reason": "shared: regbase, Adds, DataCopy, Exp"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "kc_tiling_pattern_loss_950",
+      "type": "relevant_to",
+      "reason": "shared: DAG, regbase, Cast, Vec::Cast, Vec::CopyIn"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "kc_tiling_pattern_reduction_950",
+      "type": "relevant_to",
+      "reason": "shared: regbase, Cast, Vec::Cast, Vec::CopyIn, Vec::CopyOut"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "oc_dynamic_mx_quant",
+      "type": "relevant_to",
+      "reason": "shared: Adds, Cast, DataCopy, MicroAPI, Muls"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "kc_performance_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, Exp, ReduceMax, ReduceSum, tiling"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "kc_performance_patterns_950",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, Exp, LayerNorm, ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "kc_reduce_kernel_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, LayerNorm, ReduceMax, ReduceSum, RmsNorm"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "kc_reduction_optimization_910b",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, Exp, ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "kc_reduction_optimization_950",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, Exp, ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "oc_dynamic_mx_quant",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, ReduceMax"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_operator_classification_common",
+      "to": "pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用",
+      "type": "relevant_to",
+      "reason": "shared: Abs, Exp, Sqrt"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "kc_performance_patterns_common",
+      "type": "relevant_to",
+      "reason": "shared: double_buffer, performance, DataCopy, double_buffer, tiling"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "kc_reduce_kernel_patterns_910b",
+      "type": "relevant_to",
+      "reason": "shared: membase, reduction, Adds, DataCopy, Muls"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "kc_reduction_optimization_910b",
+      "type": "relevant_to",
+      "reason": "shared: membase, reduction, Adds, DataCopy, Exp"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "oc_elewise_membase_template",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, Cast, DataCopy, Muls"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "kc_performance_patterns_common",
+      "type": "relevant_to",
+      "reason": "shared: double_buffer, performance, DataCopy, DataCopyExtParams, DataCopyPad"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "kc_reduction_optimization_950",
+      "type": "relevant_to",
+      "reason": "shared: reduction, regbase, Adds, DataCopy, Exp"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "kc_tiling_pattern_loss_950",
+      "type": "relevant_to",
+      "reason": "shared: reduction, regbase, Cast, tiling"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "kc_tiling_pattern_reduction_950",
+      "type": "relevant_to",
+      "reason": "shared: reduction, regbase, Cast, tiling"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "oc_dynamic_mx_quant",
+      "type": "relevant_to",
+      "reason": "shared: Adds, Cast, DataCopy, DataCopyExtParams, DataCopyPad"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用",
+      "type": "relevant_to",
+      "reason": "shared: Exp, Sqrt"
+    },
+    {
+      "from": "kc_performance_patterns_common",
+      "to": "oc_dynamic_mx_quant",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, DataCopyExtParams, DataCopyPad"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "kc_reduction_optimization_910b",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum, membase, reduction, Adds"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "oc_elewise_membase_template",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, DataCopy, GetBlockIdx, Muls"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "oc_elewise_membase_template",
+      "type": "relevant_to",
+      "reason": "shared: membase, Adds, DataCopy"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）",
+      "type": "relevant_to",
+      "reason": "shared: ReduceMax, ReduceSum"
+    },
+    {
+      "from": "kc_reduction_optimization_950",
+      "to": "oc_dynamic_mx_quant",
+      "type": "relevant_to",
+      "reason": "shared: Adds, DataCopy, ReduceMax"
+    },
+    {
+      "from": "kc_tiling_pattern_loss_910b",
+      "to": "kc_tiling_pattern_reduction_910b",
+      "type": "relevant_to",
+      "reason": "shared: membase, reduction, tiling, reduction, tiling"
+    },
+    {
+      "from": "kc_tiling_pattern_loss_950",
+      "to": "kc_tiling_pattern_reduction_950",
+      "type": "relevant_to",
+      "reason": "shared: reduction, regbase, tiling, Cast, ReduceSumOp"
+    },
+    {
+      "from": "kc_tiling_pattern_norm_910b",
+      "to": "oc_elewise_membase_template",
+      "type": "relevant_to",
+      "reason": "shared: membase, DataCopy"
+    },
+    {
+      "from": "oc_dynamic_mx_quant",
+      "to": "pit_p032-动态偏移写入的-ub-对齐陷阱-cannsim-不检测",
+      "type": "relevant_to",
+      "reason": "shared: DataCopy, DataCopyUnAlign"
+    },
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "api_AllocTensor",
+      "type": "encountered_in",
+      "reason": "related_apis references AllocTensor"
+    },
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "api_DataCopyPad",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopyPad"
+    },
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "api_FreeTensor",
+      "type": "encountered_in",
+      "reason": "related_apis references FreeTensor"
+    },
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "api_SetFlag",
+      "type": "encountered_in",
+      "reason": "related_apis references SetFlag"
+    },
+    {
+      "from": "kc_double_buffer_tque_910b",
+      "to": "api_WaitFlag",
+      "type": "encountered_in",
+      "reason": "related_apis references WaitFlag"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "api_Adds",
+      "type": "encountered_in",
+      "reason": "related_apis references Adds"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "api_AllocTensor",
+      "type": "encountered_in",
+      "reason": "related_apis references AllocTensor"
+    },
+    {
+      "from": "kc_kernel_code_patterns_910b",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_kernel_code_patterns_950",
+      "to": "api_Rsqrt",
+      "type": "encountered_in",
+      "reason": "related_apis references Rsqrt"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "api_Adds",
+      "type": "encountered_in",
+      "reason": "related_apis references Adds"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "api_Cast",
+      "type": "encountered_in",
+      "reason": "related_apis references Cast"
+    },
+    {
+      "from": "kc_performance_patterns_910b",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "api_ReduceMax",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceMax"
+    },
+    {
+      "from": "kc_performance_patterns_950",
+      "to": "api_ReduceSum",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceSum"
+    },
+    {
+      "from": "kc_performance_patterns_common",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_performance_patterns_common",
+      "to": "api_DataCopyPad",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopyPad"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "api_Adds",
+      "type": "encountered_in",
+      "reason": "related_apis references Adds"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "api_GetBlockIdx",
+      "type": "encountered_in",
+      "reason": "related_apis references GetBlockIdx"
+    },
+    {
+      "from": "kc_reduce_kernel_patterns_910b",
+      "to": "api_LayerNorm",
+      "type": "encountered_in",
+      "reason": "related_apis references LayerNorm"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "api_Adds",
+      "type": "encountered_in",
+      "reason": "related_apis references Adds"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "api_Exp",
+      "type": "encountered_in",
+      "reason": "related_apis references Exp"
+    },
+    {
+      "from": "kc_reduction_optimization_910b",
+      "to": "api_PipeBarrier",
+      "type": "encountered_in",
+      "reason": "related_apis references PipeBarrier"
+    },
+    {
+      "from": "kc_reduction_optimization_950",
+      "to": "api_ReduceMax",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceMax"
+    },
+    {
+      "from": "kc_reduction_optimization_950",
+      "to": "api_ReduceMin",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceMin"
+    },
+    {
+      "from": "kc_reduction_optimization_950",
+      "to": "api_ReduceSum",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceSum"
+    },
+    {
+      "from": "kc_tiling_pattern_norm_910b",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "kc_transpose_small_c_910b",
+      "to": "api_Cast",
+      "type": "encountered_in",
+      "reason": "related_apis references Cast"
+    },
+    {
+      "from": "kc_transpose_small_c_910b",
+      "to": "api_DataCopyPad",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopyPad"
+    },
+    {
+      "from": "oc_dynamic_mx_quant",
+      "to": "api_RoundMode",
+      "type": "encountered_in",
+      "reason": "related_apis references RoundMode"
+    },
+    {
+      "from": "oc_dynamic_mx_quant",
+      "to": "api_ReduceMax",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceMax"
+    },
+    {
+      "from": "oc_elewise_membase_template",
+      "to": "api_Adds",
+      "type": "encountered_in",
+      "reason": "related_apis references Adds"
+    },
+    {
+      "from": "oc_elewise_membase_template",
+      "to": "api_Cast",
+      "type": "encountered_in",
+      "reason": "related_apis references Cast"
+    },
+    {
+      "from": "oc_elewise_membase_template",
+      "to": "api_DataCopy",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopy"
+    },
+    {
+      "from": "oc_elewise_membase_template",
+      "to": "api_GetBlockIdx",
+      "type": "encountered_in",
+      "reason": "related_apis references GetBlockIdx"
+    },
+    {
+      "from": "oc_elewise_membase_template",
+      "to": "api_Muls",
+      "type": "encountered_in",
+      "reason": "related_apis references Muls"
+    },
+    {
+      "from": "pit_p026-ascendc_tpl_args_decl-全类型编译陷阱",
+      "to": "api_Abs",
+      "type": "encountered_in",
+      "reason": "related_apis references Abs"
+    },
+    {
+      "from": "pit_p027-membase-bf16-必须使用独立-cast-类",
+      "to": "api_Abs",
+      "type": "encountered_in",
+      "reason": "related_apis references Abs"
+    },
+    {
+      "from": "pit_p027-membase-bf16-必须使用独立-cast-类",
+      "to": "api_Floor",
+      "type": "encountered_in",
+      "reason": "related_apis references Floor"
+    },
+    {
+      "from": "pit_p027-membase-bf16-必须使用独立-cast-类",
+      "to": "api_Cast",
+      "type": "encountered_in",
+      "reason": "related_apis references Cast"
+    },
+    {
+      "from": "pit_p034-localtensor-非对齐偏移访问-未定义行为",
+      "to": "api_DataCopyPad",
+      "type": "encountered_in",
+      "reason": "related_apis references DataCopyPad"
+    },
+    {
+      "from": "pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用",
+      "to": "api_Abs",
+      "type": "encountered_in",
+      "reason": "related_apis references Abs"
+    },
+    {
+      "from": "pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用",
+      "to": "api_Exp",
+      "type": "encountered_in",
+      "reason": "related_apis references Exp"
+    },
+    {
+      "from": "pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用",
+      "to": "api_Sqrt",
+      "type": "encountered_in",
+      "reason": "related_apis references Sqrt"
+    },
+    {
+      "from": "pit_p014-binary-add-归约对小尺寸输入零次迭代",
+      "to": "api_ReduceSum",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceSum"
+    },
+    {
+      "from": "pit_p018-禁止为自定义算子手写-op_api-目录",
+      "to": "api_ReduceMax",
+      "type": "encountered_in",
+      "reason": "related_apis references ReduceMax"
+    }
+  ]
 }
