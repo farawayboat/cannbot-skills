@@ -2,6 +2,12 @@ CANNBOT插件版本变更说明
 
 [使用指导](https://gitee.com/ascend/ai_assistant/blob/master/README.md)
 
+## [1.0.3] - 2026-04-08
+
+### 问题修复
+
+- 解决web IDE侧 CLAUDE CODE 不可用的问题
+
 ## [1.0.2] - 2026-04-07
 
 ### 功能优化
