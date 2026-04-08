@@ -70,20 +70,27 @@
     - Tiling 函数的核心逻辑（多核分配、UB 切分、TilingKey 选择）
     - Kernel 骨架代码结构（Process/CopyIn/Compute/CopyOut 或 __VEC_SCOPE__ 结构）
     - **UB 队列与 Buffer 分配方案**：
-      - regbase：LocalMemAllocator 分配方案，每个 buffer 的偏移和大小
-      - membase：TQue（VECIN/VECOUT）和 TBuf（VECCALC）的分配，每个队列/buffer 的用途、深度、大小
-      - buffer 生命周期（何时分配、何时可复用）
+      - regbase：TPipe + TBuf<TPosition::VECCALC> 分配方案，每个 TBuf 的用途和大小（**禁止使用 LocalMemAllocator，那是直调简化模式的过时用法**）
+      - membase：TQue（VECIN/VECOUT, depth=2 双缓冲）和 TBuf（VECCALC）的分配，每个队列/buffer 的用途、深度、大小
+      - buffer 生命周期（何时 AllocTensor、何时 FreeTensor/可复用）
     - Phase 1 编译验证要点
 
 12. **Phase 2: Kernel Implementation** — 必须包含：
-    - **VF 函数设计**（regbase 必填）：
-      - 每个 `__simd_vf__` 函数的职责、输入输出、内部逻辑逐行说明
-      - VF 函数之间的调用关系（VF 不能调 VF，需用 `__simd_callee__` 辅助函数）
-      - `VF_CALL` 调用点和参数传递方式
+    - **`__VEC_SCOPE__` + MicroAPI 计算设计**（仅 regbase/ascend950 必填，ascend910b 不适用）：
+      - `__VEC_SCOPE__` 块内的 RegTensor 声明和 MicroAPI 调用序列
+      - DataCopy（LoadDist/StoreDist）的参数和 dtype 转换模式
+      - MaskReg 的使用（UpdateMask、Compare+Select 等）
+      - 循环结构（loopNum = CeilDiv(count, VL)，每次处理 VL 个元素）
+    - **VF 函数设计**（仅 regbase/ascend950，需要独立计算函数时必填；ascend910b 不需要 VF）：
+      - 每个计算函数的职责、输入输出参数（`__ubuf__` 修饰的 UB 指针）
+      - 如使用 `__simd_vf__`：不能调用其他 VF 函数，需用 `__simd_callee__` 辅助函数
+    - **membase 计算设计**（仅 membase/ascend910b 必填）：
+      - CopyIn/Compute/CopyOut 三阶段函数的 API 调用序列
+      - TQue 的 AllocTensor/EnQue/DeQue/FreeTensor 生命周期
+      - DataCopy 的搬运参数
     - **同步设计**：
-      - MTE（数据搬运）和 VEC（向量计算）之间的 PipeBarrier 位置
-      - LocalMemBar 的使用时机和模板参数（`MemType::VEC_STORE`, `MemType::VEC_LOAD`）
-      - 多阶段计算之间的 barrier 需求（如 Load → Compute → Store 各阶段的同步点）
+      - regbase：`__VEC_SCOPE__` 块自带 MTE/VEC 隔离；跨阶段使用 PipeBarrier<PIPE_ALL>
+      - membase：TQue 的 EnQue/DeQue 自动同步；多阶段计算之间的 PipeBarrier 需求
     - 计算逻辑的 API 调用序列（带函数签名）
     - 每个 API 调用的参数含义
     - 边界条件处理

@@ -126,46 +126,65 @@ Workspace 是否需要：
 <!-- 示例：DataCopy 要求源/目的地址 32 字节对齐，tileLength 需向上对齐到 32/sizeof(dtype) -->
 
 UB 队列与 Buffer 分配：
-<!-- 示例（regbase）：
-  使用 LocalMemAllocator 手动分配：
-  offset 0:     xBuf (bf16, K_aligned*2)
-  offset 8192:  xFp32Buf (fp32, K_aligned*4)
-  offset 24576: normBuf (fp32, K_aligned*4)
-  ...
-  buffer 生命周期：xBuf 在 Cast 后可复用给 yBuf
+<!-- 示例（regbase — 使用 TPipe + TBuf）：
+  TPipe pipe;
+  TBuf<TPosition::VECCALC> inBuf;     // 输入数据（MTE2 搬入后供 VEC 计算）
+  TBuf<TPosition::VECCALC> outBuf;    // 输出数据（VEC 计算后由 MTE3 搬出）
+  TBuf<TPosition::VECCALC> tmpBuf;    // 中间计算 buffer
+  
+  Init 中分配：
+  pipe.InitBuffer(inBuf, tileLength * sizeof(half));
+  pipe.InitBuffer(outBuf, tileLength * sizeof(half));
+  pipe.InitBuffer(tmpBuf, tileLength * sizeof(float));  // 类型提升中间结果
+  
+  注意：regbase 禁止使用 LocalMemAllocator（过时的简化模式）
 -->
-<!-- 示例（membase）：
-  TQue 分配：
-  - inQue_ (VECIN, depth=2)：输入数据搬入，Double Buffer
-  - outQue_ (VECOUT, depth=2)：输出数据搬出，Double Buffer
-  TBuf 分配：
-  - tmpBuf (VECCALC)：中间计算 buffer（vnchwconv 输出等）
-  buffer 生命周期：inQue_ AllocTensor → 计算 → FreeTensor；outQue_ AllocTensor → Store → FreeTensor
+<!-- 示例（membase — 使用 TPipe + TQue + TBuf）：
+  TPipe pipe;
+  TQue<QuePosition::VECIN, 2> inQue_;     // depth=2 双缓冲
+  TQue<QuePosition::VECOUT, 2> outQue_;   // depth=2 双缓冲
+  TBuf<TPosition::VECCALC> tmpBuf;        // 中间计算 buffer
+  
+  Init 中分配：
+  pipe.InitBuffer(inQue_, DOUBLE_BUFFER, tileLength * sizeof(half));
+  pipe.InitBuffer(outQue_, DOUBLE_BUFFER, tileLength * sizeof(uint8));
+  pipe.InitBuffer(tmpBuf, tileLength * 16 * sizeof(half));
+  
+  生命周期：inQue_.AllocTensor → 计算 → FreeTensor；outQue_ 同理
+-->
+
+__VEC_SCOPE__ 与 MicroAPI 设计：
+<!-- 示例（regbase — 核心计算模式）：
+  __VEC_SCOPE__ {
+      RegTensor<float> vregIn, vregOut, vregTmp;
+      RegTensor<half> vregHalf;
+      MaskReg mask;
+      
+      uint16_t loopNum = CeilDiv(count, VL);  // VL = VECTOR_REG_WIDTH / sizeof(float)
+      uint32_t sreg = count;
+      
+      for (uint16_t i = 0; i < loopNum; i++) {
+          mask = UpdateMask<float>(sreg);
+          DataCopy<half, LoadDist::DIST_UNPACK_B16>(vregHalf, inAddr + i*VL);
+          Cast<float, half, CAST_B16_TO_B32>(vregIn, vregHalf, mask);
+          // ... 计算 ...
+          Muls(vregOut, vregIn, scalar, mask);
+          Cast<half, float, CAST_B32_TO_B16>(vregHalf, vregOut, mask);
+          DataCopy<half, StoreDist::DIST_PACK_B32>(outAddr + i*VL, vregHalf, mask);
+          sreg -= VL;
+      }
+  }
 -->
 
 同步设计：
 <!-- 示例（regbase）：
-  DataCopyPad(GM→UB) → PipeBarrier<PIPE_MTE2>() → VF 计算 → PipeBarrier<PIPE_V>() → DataCopy(UB→GM)
-  LocalMemBar 在 buffer 复用前调用，参数：MemType::VEC_STORE + MemType::VEC_LOAD
+  regbase 使用 __VEC_SCOPE__ 块，块内自动隔离 MTE 和 VEC pipe。
+  跨阶段（如 Load 完成后的多步计算之间）使用 PipeBarrier<PIPE_ALL>()。
+  多核之间无需额外同步（每核独立处理自己的行）。
 -->
 <!-- 示例（membase）：
-  inQue_.EnQue() → PipeBarrier → Compute → outQue_.EnQue() → PipeBarrier → MTE3 搬出
-  TPipe 自动管理大部分同步，但多阶段计算间需手动插 PipeBarrier<PIPE_ALL>()
--->
-
-VF 函数设计：
-<!-- 示例（regbase，仅 regbase 需要）：
-  VF 函数 1: ComputeRmsNorm — 职责：对一行数据做 RmsNorm
-    输入：xFp32Buf, gammaFp32Buf, invRms
-    输出：normBuf
-    内部：Muls(x, invRms) → Mul(norm, gamma)
-  
-  VF 函数 2: ComputeMxQuant — 职责：对一行数据逐 block 量化
-    输入：normBuf
-    输出：yBuf, scaleBuf
-    内部：循环(Abs → ReduceMax → Muls → Cast)
-  
-  辅助函数用 __simd_callee__ 修饰（VF 不能调 VF）
+  TQue 的 EnQue/DeQue 自动同步 MTE2 → VEC → MTE3。
+  多阶段计算（如 Pass1 累加 → Pass2 归一化）之间需手动 PipeBarrier<PIPE_ALL>()。
 -->
 
 ---

@@ -2,7 +2,10 @@
  * {{OpName}} Kernel Direct Invoke — ascend950 regbase mode
  *
  * Platform: ascend950 (regbase)
- * Style: Manual UB allocation + SetFlag/WaitFlag pipeline sync + DataCopyPad
+ * Style: TPipe + TBuf + __VEC_SCOPE__ + MicroAPI (RegTensor)
+ *
+ * Buffer 分配使用 TPipe + TBuf<TPosition::VECCALC>（禁止 LocalMemAllocator）
+ * 计算使用 __VEC_SCOPE__ 块内的 RegTensor + MicroAPI
  */
 
 #include <cstdint>
@@ -25,7 +28,7 @@ constexpr int64_t CeilDiv(int64_t a, int64_t b) { return (a + b - 1) / b; }
 constexpr int64_t CeilAlign(int64_t a, int64_t align) { return CeilDiv(a, align) * align; }
 
 // ============================================================================
-// Section 3: Kernel Class — regbase (manual UB + SetFlag/WaitFlag sync)
+// Section 3: Kernel Class — regbase (TPipe + TBuf + __VEC_SCOPE__)
 // ============================================================================
 
 class Kernel{{OpName}} {
@@ -42,37 +45,86 @@ public:
         //   int32_t coreIdx = AscendC::GetBlockIdx();
         //   inputGlobal.SetGlobalBuffer((__gm__ half *)inputGm, totalLength);
         //   outputGlobal.SetGlobalBuffer((__gm__ half *)outputGm, totalLength);
+
+        // Buffer allocation via TPipe + TBuf
+        // Example:
+        //   pipe.InitBuffer(inBuf, TILE_LENGTH * sizeof(half));
+        //   pipe.InitBuffer(outBuf, TILE_LENGTH * sizeof(half));
+        //   pipe.InitBuffer(tmpBuf, TILE_LENGTH * sizeof(float));
     }
 
     __aicore__ inline void Process()
     {
-        // TODO: implementer fills computation logic
-        // Pattern: LocalMemAllocator for UB buffers, DataCopyPad for GM<->UB,
-        //          SetFlag/WaitFlag for pipeline synchronization.
+        // TODO: implementer fills main loop
+        // Pattern: DataCopyPad for GM<->UB, __VEC_SCOPE__ for computation
         //
-        // Example skeleton:
-        //   AscendC::LocalMemAllocator<AscendC::Hardware::UB> ubAlloc;
-        //   auto inBuf  = ubAlloc.Alloc<half, ALIGNED_SIZE>();
-        //   auto outBuf = ubAlloc.Alloc<half, ALIGNED_SIZE>();
-        //
-        //   AscendC::DataCopyParams cpIn{1, byteLen, 0, 0};
-        //   AscendC::DataCopyPadParams padIn{false, 0, 0, 0};
-        //   AscendC::DataCopyPad(inBuf, inputGlobal[offset], cpIn, padIn);
-        //   AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(EVENT_ID0);
-        //   AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(EVENT_ID0);
-        //
-        //   // ... vector compute ...
-        //
-        //   AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(EVENT_ID0);
-        //   AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(EVENT_ID0);
-        //   AscendC::DataCopyParams cpOut{1, byteLen, 0, 0};
-        //   AscendC::DataCopyPad(outputGlobal[offset], outBuf, cpOut);
-        //   AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
-        //   AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(EVENT_ID0);
+        // Example skeleton (per-tile loop):
+        //   for (int32_t i = 0; i < loopCount; i++) {
+        //       CopyIn(i);     // GM → UB via DataCopyPad
+        //       Compute(i);    // __VEC_SCOPE__ with MicroAPI
+        //       CopyOut(i);    // UB → GM via DataCopy
+        //   }
     }
 
 private:
-    // TODO: implementer fills GlobalTensor members and state variables
+    // TODO: implementer fills CopyIn/Compute/CopyOut
+
+    __aicore__ inline void CopyIn(int32_t idx)
+    {
+        // Example:
+        //   AscendC::LocalTensor<half> inLocal = inBuf.Get<half>();
+        //   AscendC::DataCopyParams cpIn{1, byteLen, 0, 0};
+        //   AscendC::DataCopyPadParams padIn{true, 0, 0, 0};  // isPad=true clears padding
+        //   AscendC::DataCopyPad(inLocal, inputGlobal[offset], cpIn, padIn);
+    }
+
+    __aicore__ inline void Compute(int32_t idx)
+    {
+        // Example:
+        //   AscendC::LocalTensor<half> inLocal = inBuf.Get<half>();
+        //   AscendC::LocalTensor<half> outLocal = outBuf.Get<half>();
+        //
+        //   __ubuf__ half *inAddr = (__ubuf__ half *)inLocal.GetPhyAddr();
+        //   __ubuf__ half *outAddr = (__ubuf__ half *)outLocal.GetPhyAddr();
+        //
+        //   constexpr uint32_t VL = AscendC::VECTOR_REG_WIDTH / sizeof(float);
+        //   uint16_t loopNum = (count + VL - 1) / VL;
+        //   uint32_t sreg = count;
+        //
+        //   __VEC_SCOPE__ {
+        //       RegTensor<float> vregIn, vregOut;
+        //       RegTensor<half> vregHalf;
+        //       MaskReg mask;
+        //
+        //       for (uint16_t i = 0; i < loopNum; i++) {
+        //           mask = UpdateMask<float>(sreg);
+        //           DataCopy<half, LoadDist::DIST_UNPACK_B16>(vregHalf, inAddr + i * VL);
+        //           Cast<float, half, CAST_B16_TO_B32>(vregIn, vregHalf, mask);
+        //
+        //           // ... computation using MicroAPI ...
+        //           // Mul, Add, Exp, ReduceSum, etc.
+        //
+        //           Cast<half, float, CAST_B32_TO_B16>(vregHalf, vregOut, mask);
+        //           DataCopy<half, StoreDist::DIST_PACK_B32>(outAddr + i * VL, vregHalf, mask);
+        //           sreg -= VL;
+        //       }
+        //   }
+    }
+
+    __aicore__ inline void CopyOut(int32_t idx)
+    {
+        // Example:
+        //   AscendC::LocalTensor<half> outLocal = outBuf.Get<half>();
+        //   AscendC::DataCopyParams cpOut{1, byteLen, 0, 0};
+        //   AscendC::DataCopyPad(outputGlobal[offset], outLocal, cpOut);
+    }
+
+    // TPipe + TBuf (NOT LocalMemAllocator)
+    AscendC::TPipe pipe;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> inBuf, outBuf, tmpBuf;
+
+    // GlobalTensors
+    // TODO: implementer fills GlobalTensor members
     // AscendC::GlobalTensor<half> inputGlobal, outputGlobal;
 };
 
