@@ -120,15 +120,44 @@ C) 跳过，AI 全量生成
 
 #### 2.1a 资料搜集
 
-**MasterAgent 直接 Read（知识注入）：**
-- 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
-- 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
-- API 速查表: `{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
-- 知识卡片（按算子计算模式）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（按需多个，{PATTERN} 由 spec 分析出的计算模式决定，如 reduction, transpose 等）
-- 知识卡片（通用）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
-- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读）
+**MasterAgent 知识检索（知识注入）：**
 
-> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定）
+<!-- NEW: 使用 search_knowledge.py 按需检索，替代直接 Read compiled/ -->
+```bash
+# 硬件约束 + 已知陷阱 + API 索引（设计阶段，budget 4000）
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "hardware constraints pitfalls api {op_name} {op_pattern}" \
+    --platform "{PLATFORM_SUFFIX}" \
+    --budget 4000 \
+    --index-path docs/knowledge/knowledge_index.json \
+    --notes-base docs/knowledge \
+    --sources-json output/{op_name}/knowledge/sources.json \
+    --agent master --stage step2_1 \
+    > output/{op_name}/knowledge/master_step2_1.md
+
+# 知识卡片（按算子计算模式，budget 3000）
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "{op_pattern} {op_description} tiling knowledge card" \
+    --platform "{PLATFORM_SUFFIX}" \
+    --budget 3000 \
+    --index-path docs/knowledge/knowledge_index.json \
+    --notes-base docs/knowledge \
+    --sources-json output/{op_name}/knowledge/sources.json \
+    --agent master --stage step2_1_cards \
+    >> output/{op_name}/knowledge/master_step2_1.md
+```
+MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计阶段。
+
+<!-- FALLBACK (Phase 1): 当 search_knowledge.py 不可用时，直接 Read 以下文件 -->
+<!-- - 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md` -->
+<!-- - 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md` -->
+<!-- - API 速查表: `{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md` -->
+<!-- - 知识卡片（按算子计算模式）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md` -->
+<!-- - 知识卡片（通用）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在） -->
+
+- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读，不通过 search_knowledge）
+
+> 变量说明：`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 Step 1 确定的 kernel_mode 决定），`COMPILED_DIR = docs/knowledge/compiled`（回退备用）
 
 **并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
@@ -176,6 +205,10 @@ C) 跳过，AI 全量生成
 **Task prompt**：
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
+
+<!-- NEW: 优先使用 search_knowledge.py 检索 Tiling 知识卡片 -->
+<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "tiling {op_pattern} {op_description}" --platform "{PLATFORM_SUFFIX}" --budget 3000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent gatherer --stage tiling > output/{op_name}/knowledge/gatherer_tiling.md -->
+<!-- FALLBACK (Phase 1): 直接 Read 以下文件 -->
 文档路径: {COMPILED_DIR}/knowledge_cards_tiling_{PLATFORM_SUFFIX}.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_{PLATFORM_SUFFIX}.md
 如有 common 版本也读: {COMPILED_DIR}/knowledge_cards_tiling_common.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_common.md
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
@@ -200,7 +233,10 @@ C) 跳过，AI 全量生成
   {列出 design 草稿中的每个计算步骤，如：bf16→fp32 cast、向量乘法、行内 reduce sum、rsqrt、fp32→fp8_e4m3 量化}
   
   查找范围（按优先级）：
-  - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
+  <!-- NEW: 优先通过 search_knowledge.py 检索 API 信息 -->
+  <!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{api_query}" --platform "{PLATFORM_SUFFIX}" --budget 4000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent gatherer --stage api_query > output/{op_name}/knowledge/gatherer_api_query.md -->
+  <!-- FALLBACK (Phase 1): 直接 Read 以下文件 -->
+  - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源，回退）
   - docs/knowledge/notes/api_reference/950/api_reference_sync.md 或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（补充签名细节，按平台选择）
   - docs/knowledge/notes/api_reference/950/api_reference_host.md 或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（补充签名细节，按平台选择）
   
@@ -289,28 +325,35 @@ python scripts/fusion_ops/generate/unit_tests.py --spec output/{op_name}/spec.js
 ### Step 3.1a：Phase 1 实现（Host + Skeleton）— per-Task 调度循环
 
 **前置：知识注入准备**（MasterAgent 执行）：
-知识已由 MasterAgent 在 Step 2.1a 直接 Read，无需运行 knowledge_match.py。
-MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 implementer 的 Task prompt。
+知识已由 MasterAgent 在 Step 2.1a 通过 search_knowledge.py 检索，结果存于 `output/{op_name}/knowledge/master_step2_1.md`，无需再次检索。
+MasterAgent 从该检索结果中筛选与当前 Task 相关的条目，直接写入 implementer 的 Task prompt。
 
 **知识注入（MasterAgent 在 dispatch implementer 前准备）：**
-MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 implementer 的 Task prompt：
+
+<!-- NEW: 从 search_knowledge.py 检索结果中筛选相关条目注入 implementer -->
+<!-- MasterAgent Read output/{op_name}/knowledge/master_step2_1.md，按 Task 内容筛选后注入 -->
+<!-- 如需补充检索（如 Task 涉及新 API），可追加运行：-->
+<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{task_specific_query}" --platform "{PLATFORM_SUFFIX}" --budget 2000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent implementer --stage phase1 >> output/{op_name}/knowledge/master_step2_1.md -->
+
+<!-- FALLBACK (Phase 1): search_knowledge.py 不可用时，从已读的 compiled/ 文件中提取 -->
+MasterAgent 按以下模板注入 implementer 的 Task prompt：
 
 ```
 ## 已知硬件约束
-{从 compiled/hardware_{PLATFORM_SUFFIX}.md 提取的关键条目}
-{从 compiled/hardware_common.md 提取的通用约束}
+{从 search_knowledge.py 结果（或 compiled/hardware_{PLATFORM_SUFFIX}.md）提取的关键条目}
+{从 search_knowledge.py 结果（或 compiled/hardware_common.md）提取的通用约束}
 
 ## 可用 API（已确认）
 {从 API 查询 agent 返回结果中提取当前 Task 用到的 API}
 {每个 API：签名 + 参数表}
 
 ## 必读陷阱
-{从 compiled/pitfalls 中筛选与当前 Task 相关的条目}
+{从 search_knowledge.py 结果（或 compiled/pitfalls）中筛选与当前 Task 相关的条目}
 {筛选依据：Task 中涉及的 dtype、计算类型、API 名称}
 
 ## 知识卡片参考
-{从 compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 提取的代码模板和已知陷阱}
-{从 compiled/knowledge_cards_{PATTERN}_common.md 提取的通用技巧（如存在）}
+{从 search_knowledge.py 结果（或 compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md）提取的代码模板和已知陷阱}
+{从 search_knowledge.py 结果（或 compiled/knowledge_cards_{PATTERN}_common.md）提取的通用技巧（如存在）}
 ```
 
 注入量目标：~150-250 行。MasterAgent 做筛选，不全量注入。
@@ -615,20 +658,36 @@ Phase 2 全部 Task 完成后：
 
 **知识注入（MasterAgent 在 dispatch debugger 前准备）：**
 
+<!-- NEW: 使用 search_knowledge.py 检索 pitfalls + hardware（调试阶段全量注入）-->
+```bash
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "precision pitfalls hardware constraints {op_name} {op_pattern}" \
+    --platform "{PLATFORM_SUFFIX}" \
+    --budget 8000 \
+    --index-path docs/knowledge/knowledge_index.json \
+    --notes-base docs/knowledge \
+    --sources-json output/{op_name}/knowledge/sources.json \
+    --agent precision_debugger --stage step4_6 \
+    > output/{op_name}/knowledge/precision_debugger_step4_6.md
+```
+MasterAgent Read `output/{op_name}/knowledge/precision_debugger_step4_6.md`，全量注入 precision_debugger 的 Task prompt。
+
+<!-- FALLBACK (Phase 1): search_knowledge.py 不可用时，直接 Read 以下文件并全量注入 -->
+
 ```
 ## 已知陷阱（全文）
-{compiled/pitfalls_{PLATFORM_SUFFIX}.md 全文}
-{compiled/pitfalls_common.md 全文}
+{compiled/pitfalls_{PLATFORM_SUFFIX}.md 全文}        <!-- FALLBACK -->
+{compiled/pitfalls_common.md 全文}                   <!-- FALLBACK -->
 
 ## 硬件约束
-{compiled/hardware_{PLATFORM_SUFFIX}.md 全文}
+{compiled/hardware_{PLATFORM_SUFFIX}.md 全文}        <!-- FALLBACK -->
 
 ## 当前算子使用的 API
 {从 design.md 提取的 API 列表及签名}
 
 ## 知识卡片（相关模式）
-{compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 全文}
-{compiled/knowledge_cards_{PATTERN}_common.md 全文（如存在）}
+{compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 全文}   <!-- FALLBACK -->
+{compiled/knowledge_cards_{PATTERN}_common.md 全文（如存在）}    <!-- FALLBACK -->
 ```
 
 调试阶段 pitfalls 全量注入（~300 行），不做筛选。

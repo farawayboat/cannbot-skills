@@ -136,17 +136,31 @@
 
 **知识库路径约定**：
 - MasterAgent 在确定目标平台后，设置：
-  - `COMPILED_DIR = docs/knowledge/compiled`
-  - `PLATFORM_SUFFIX`：ascend950 → `950_regbase`，ascend910b → `910b_membase`
-- MasterAgent 直接读取 compiled/ 下的知识文件（不再通过子 Agent 间接读取）
-- 知识文件路径：`{COMPILED_DIR}/{type}_{PLATFORM_SUFFIX}.md`
+  - `KNOWLEDGE_INDEX = docs/knowledge/knowledge_index.json`（search_knowledge.py 的索引入口）
+  - `NOTES_BASE = docs/knowledge`（笔记根目录）
+  - `PLATFORM_SUFFIX`：ascend950 → `950_regbase`，ascend910b → `910b_membase`（向后兼容，保留）
+  - `COMPILED_DIR = docs/knowledge/compiled`（Phase 1 回退备用，保留）
+- **知识检索方式（新）**：通过 `search_knowledge.py` 按需语义检索，替代直接 Read compiled/ 文件：
+  ```bash
+  python scripts/fusion_ops/knowledge/search_knowledge.py \
+      --query "{查询意图}" \
+      --platform "{PLATFORM_SUFFIX}" \
+      --budget {TOKEN_BUDGET} \
+      --index-path docs/knowledge/knowledge_index.json \
+      --notes-base docs/knowledge \
+      [--sources-json output/{op_name}/knowledge/sources.json] \
+      [--agent {agent_name}] \
+      [--stage {step_name}]
+  ```
+  检索结果写入 `output/{op_name}/knowledge/{agent}_{stage}.md`，由 MasterAgent 读取后注入子 Agent prompt。
+- **回退（Phase 1 兜底）**：search_knowledge.py 检索失败或结果不足时，仍可直接 Read compiled/ 文件：
   - 硬件约束：`{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
   - 已知陷阱：`{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
   - API 速查表：`{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
   - API 白名单（完整）：`{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md`（由 API 查询 agent 读取）
-  - 知识卡片：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（{PATTERN} 由算子计算模式决定，可多个）
+  - 知识卡片：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`
   - 知识卡片（通用）：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
-  - 算子卡片：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 compiled/）
+- 算子卡片：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 search_knowledge）
 - 平台无关文件（operator_cards 等）在 `docs/knowledge/notes/` 下各子目录中
 
 ---
@@ -199,7 +213,14 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 - `output/{op_name}/op_issues.json` 存在 → 传路径给 debugger
 
 **Step 2.5：知识注入（调试前）**
-MasterAgent Read 以下文件并注入 precision_debugger 的 Task prompt：
+MasterAgent 调用 search_knowledge.py 检索以下内容并注入 precision_debugger 的 Task prompt：
+```bash
+# 已知陷阱（全量）
+python scripts/fusion_ops/knowledge/search_knowledge.py --query "precision pitfalls {op_name}" --platform "{PLATFORM_SUFFIX}" --budget 6000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent precision_debugger --stage debug > output/{op_name}/knowledge/pitfalls_debug.md
+# 硬件约束
+python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constraints {platform}" --platform "{PLATFORM_SUFFIX}" --budget 3000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent precision_debugger --stage debug >> output/{op_name}/knowledge/pitfalls_debug.md
+```
+**回退（Phase 1）**：search_knowledge.py 不可用时，直接 Read：
 - `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md`（全文）
 - `{COMPILED_DIR}/pitfalls_common.md`（全文）
 - `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md`（全文）
@@ -225,7 +246,7 @@ MasterAgent Read 以下文件并注入 precision_debugger 的 Task prompt：
 ```
 GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt 内容不变。
 
-**知识注入**：MasterAgent 在 Step 1 确定目标平台后，直接 Read compiled/ 知识文件，在后续 dispatch 时将相关内容注入子 agent prompt。详见 workflow 文件中每个 Step 的注入模板。
+**知识注入**：MasterAgent 在 Step 1 确定目标平台后，调用 search_knowledge.py 检索相关知识，在后续 dispatch 时将检索结果注入子 agent prompt。search_knowledge.py 不可用时回退到直接 Read compiled/ 知识文件。详见 workflow 文件中每个 Step 的注入模板。
 
 ---
 
@@ -264,10 +285,10 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - FAIL → 进入修复流程
 
 ### 知识注入时机
-- **设计阶段（Step 2.1）**：MasterAgent 直读 compiled/hardware_*, pitfalls_*, api_whitelist_index_*，用于写 design 草稿
-- **实现阶段（Step 3）**：MasterAgent 从已读知识中筛选相关条目，注入 implementer 的 Task prompt
-- **调试阶段**：MasterAgent 将 pitfalls 全文 + hardware + API 信息注入 debugger 的 Task prompt
-- **咨询模式（模式 3）**：MasterAgent 直读 compiled/ 回答用户问题
+- **设计阶段（Step 2.1）**：MasterAgent 调用 search_knowledge.py（查询硬件约束、陷阱、API 索引），读取检索结果用于写 design 草稿；search_knowledge.py 失败时回退到直读 compiled/hardware_*, pitfalls_*, api_whitelist_index_*
+- **实现阶段（Step 3）**：MasterAgent 从 search_knowledge.py 检索结果中筛选相关条目，注入 implementer 的 Task prompt；回退时从已读的 compiled/ 文件中提取
+- **调试阶段**：MasterAgent 调用 search_knowledge.py（查询 pitfalls、hardware、API 信息）并全量注入 debugger 的 Task prompt；回退时直读 compiled/pitfalls_* + compiled/hardware_*
+- **咨询模式（模式 3）**：MasterAgent 调用 search_knowledge.py 检索后回答用户问题；回退时直读 compiled/
 
 ### 错误处理
 - 同一 Agent 同一任务最多重试 2 次
