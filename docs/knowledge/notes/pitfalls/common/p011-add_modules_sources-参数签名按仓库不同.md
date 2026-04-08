@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p011-add_modules_sources-参数签名按仓库不同
 ---
 
 # P011: add_modules_sources 参数签名按仓库不同

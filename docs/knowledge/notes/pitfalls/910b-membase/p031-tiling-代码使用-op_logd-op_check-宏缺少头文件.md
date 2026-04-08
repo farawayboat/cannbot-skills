@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p031-tiling-代码使用-op_logd-op_check-宏缺少头文件
 ---
 
 # P031: Tiling 代码使用 OP_LOGD/OP_CHECK 宏缺少头文件

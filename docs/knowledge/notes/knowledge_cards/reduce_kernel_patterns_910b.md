@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [reduction]
 tags: [reduction, ReduceSum, ReduceMax, kernel, rsqrt, membase]
+related_apis: [Adds, DataCopy, GetBlockIdx, LayerNorm, Muls, PipeBarrier, ReduceMax, ReduceSum, ReduceSumHalfInterval, RmsNorm, Sqrt]
+note_id: kc_reduce_kernel_patterns_910b
 ---
 # 归约类算子 Kernel 实现模式 — ascend910b (membase)
 

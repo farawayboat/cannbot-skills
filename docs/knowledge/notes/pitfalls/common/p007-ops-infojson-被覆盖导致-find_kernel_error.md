@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p007-ops-infojson-被覆盖导致-find_kernel_error
 ---
 
 # P007: ops-info.json 被覆盖导致 FIND_KERNEL_ERROR

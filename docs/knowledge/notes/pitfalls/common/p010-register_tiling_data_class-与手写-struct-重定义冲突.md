@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p010-register_tiling_data_class-与手写-struct-重定义冲突
 ---
 
 # P010: REGISTER_TILING_DATA_CLASS 与手写 struct 重定义冲突

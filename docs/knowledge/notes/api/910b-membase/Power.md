@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/math/power.h:13"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [Exp, Sqrt]
+note_id: api_Power
 ---
 # Power
 

@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p019-shape-和-hostdata-大小不匹配导致-driver-错误
 ---
 
 # P019: Shape 和 hostData 大小不匹配导致 driver 错误

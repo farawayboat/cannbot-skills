@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/simt_api/cpp/kernel_simt_cast_intf.h:21"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_Round
 ---
 # Round
 

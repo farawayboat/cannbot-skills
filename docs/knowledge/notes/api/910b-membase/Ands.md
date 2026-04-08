@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_vec_binary_scalar_intf.h:568"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_Ands
 ---
 # Ands
 

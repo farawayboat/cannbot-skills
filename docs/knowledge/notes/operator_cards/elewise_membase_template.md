@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: true
 knowledge_refs: []
 tags: [template, elementwise, membase]
+related_apis: [Adds, Cast, DataCopy, GetBlockIdx, Muls]
+note_id: oc_elewise_membase_template
 ---
 
 # Elementwise Membase 模板卡片

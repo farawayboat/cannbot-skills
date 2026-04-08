@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: false
 patterns: [reduction]
 tags: [reduction, ReduceMax, ReduceSum, Binary-Add, work_buffer, regbase]
+related_apis: [Adds, DataCopy, Exp, PipeBarrier, ReduceMax, ReduceMin, ReduceSum]
+note_id: kc_reduction_optimization_950
 ---
 # 归约操作优化指南 (ascend950)
 

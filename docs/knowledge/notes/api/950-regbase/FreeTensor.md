@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_tpipe.h:59"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [AllocTensor, FreeTensor]
+note_id: api_FreeTensor
 ---
 # FreeTensor
 

@@ -3,6 +3,8 @@ type: pitfall
 platform: 950-regbase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p017-localmembar-必须指定-memtype-模板参数
 ---
 
 # P017: LocalMemBar 必须指定 MemType 模板参数

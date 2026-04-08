@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_mm_intf.h:141"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [DataCopyPad]
+note_id: api_Pad
 ---
 
 # Pad

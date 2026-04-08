@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: false
 patterns: [tiling, memory_management]
 tags: [kernel, code_patterns, DAG, regbase, ElementwiseSch, MicroAPI]
+related_apis: [Adds, AscendC::MicroAPI, AscendC::VECTOR_REG_WIDTH, Cast, DataCopy, Exp, Muls, Rsqrt, Vec::Adds, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ElemwiseUnaryOP, Vec::Erf, Vec::Mul, Vec::Muls, Vec::Ops, Vec::Xxx]
+note_id: kc_kernel_code_patterns_950
 ---
 # Detailed Kernel Code Analysis: Working vs Failed Operators (ascend950)
 

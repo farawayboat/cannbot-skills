@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p002-ge-datatype-枚举值与-acl-枚举值不一致-fp8_e5m2-是-35-不是-37
 ---
 
 # P002: ge::DataType 枚举值与 ACL 枚举值不一致 -- FP8_E5M2 是 35 不是 37

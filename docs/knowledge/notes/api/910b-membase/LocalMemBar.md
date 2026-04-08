@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_membar_intf.h:30"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_LocalMemBar
 ---
 # LocalMemBar
 

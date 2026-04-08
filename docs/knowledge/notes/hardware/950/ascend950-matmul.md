@@ -4,6 +4,8 @@ platform: "950"
 verified: true
 source: "SDK / CANN docs"
 tags: [hardware, verified]
+related_apis: []
+note_id: hw_ascend950-matmul
 ---
 
 # Matmul

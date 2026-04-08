@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/core_mng/roc/kernel_operator_cube_group_intf.h:135"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_GM
 ---
 
 # GM

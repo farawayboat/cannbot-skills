@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: [ReduceMax, ReduceSum]
+note_id: pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）
 ---
 
 # P025: ReduceMax/ReduceSum 需要 4 参数形式（含 workBuf）

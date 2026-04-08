@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_sys_var_intf.h:35"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [GetBlockNum]
+note_id: api_GetBlockNum
 ---
 # GetBlockNum
 

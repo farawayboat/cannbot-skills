@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/quantization/ascend_quant.h:13"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_AscendQuant
 ---
 # AscendQuant
 

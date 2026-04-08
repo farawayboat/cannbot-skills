@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/matmul/matmul_tiling_base.h:108"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_CO2
 ---
 # CO2
 

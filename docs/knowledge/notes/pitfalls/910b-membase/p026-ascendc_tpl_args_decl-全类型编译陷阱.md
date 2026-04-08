@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: [Abs, AscendC::Abs]
+note_id: pit_p026-ascendc_tpl_args_decl-全类型编译陷阱
 ---
 
 # P026: ASCENDC_TPL_ARGS_DECL 全类型编译陷阱

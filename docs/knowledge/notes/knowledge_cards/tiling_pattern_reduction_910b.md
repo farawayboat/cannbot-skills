@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [reduction, tiling]
 tags: [reduction, reduce_sum, reduce_max, tiling, membase]
+related_apis: []
+note_id: kc_tiling_pattern_reduction_910b
 ---
 # Tiling Pattern: Reduction (ascend910b)
 

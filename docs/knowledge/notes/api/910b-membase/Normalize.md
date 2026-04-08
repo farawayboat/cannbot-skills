@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/normalization/normalize.h:52"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [LayerNorm, RmsNorm]
+note_id: api_Normalize
 ---
 # Normalize
 

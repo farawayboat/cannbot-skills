@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p008-禁止在-kernel-代码中-include-graph-typesh
 ---
 
 # P008: 禁止在 kernel 代码中 include graph/types.h

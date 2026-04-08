@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: false
 patterns: [tiling, double_buffer]
 tags: [performance, full_load, double_buffer, reduction, workspace, VEC_SCOPE, regbase]
+related_apis: [Adds, Cast, DataCopy, DataCopyExtParams, DataCopyPad, Exp, LayerNorm, Muls, PipeBarrier, ReduceMax, ReduceSum, RmsNorm, Sqrt]
+note_id: kc_performance_patterns_950
 ---
 # 性能优化模式 (ascend950)
 

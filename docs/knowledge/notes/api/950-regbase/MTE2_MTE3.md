@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/matmul/matmul_client.h:2113"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_MTE2_MTE3
 ---
 
 # MTE2_MTE3

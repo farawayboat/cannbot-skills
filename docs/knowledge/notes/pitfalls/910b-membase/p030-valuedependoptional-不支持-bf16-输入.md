@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p030-valuedependoptional-不支持-bf16-输入
 ---
 
 # P030: ValueDepend(OPTIONAL) 不支持 BF16 输入

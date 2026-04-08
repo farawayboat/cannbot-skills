@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: false
 patterns: [reduction, tiling]
 tags: [loss, smooth_l1, cross_entropy, reduction, tiling, regbase, DAG]
+related_apis: [Cast, ReduceSumOp, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ReduceSumOp]
+note_id: kc_tiling_pattern_loss_950
 ---
 # Tiling Pattern: Loss (ascend950)
 

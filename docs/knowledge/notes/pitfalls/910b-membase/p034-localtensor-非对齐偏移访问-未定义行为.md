@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: [DataCopyPad]
+note_id: pit_p034-localtensor-非对齐偏移访问-未定义行为
 ---
 
 # P034: LocalTensor 非对齐偏移访问 -- 未定义行为

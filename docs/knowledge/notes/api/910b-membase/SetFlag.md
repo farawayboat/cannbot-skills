@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:38"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [HardEvent, SetFlag]
+note_id: api_SetFlag
 ---
 # SetFlag
 

@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_utils.h:206"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_DIST_BRC_B16
 ---
 
 # DIST_BRC_B16

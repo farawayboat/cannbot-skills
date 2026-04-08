@@ -4,6 +4,8 @@ platform: common
 verified: false
 patterns: [tiling, double_buffer]
 tags: [performance, double_buffer, multi_row, MTE_efficiency]
+related_apis: [DataCopy, DataCopyExtParams, DataCopyPad]
+note_id: kc_performance_patterns_common
 ---
 # 跨平台性能模式（ascend950 + ascend910b 通用）
 

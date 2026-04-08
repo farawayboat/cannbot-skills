@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [reduction]
 tags: [reduction, ReduceMax, ReduceSum, Binary-Add, work_buffer, membase]
+related_apis: [Adds, DataCopy, Exp, PipeBarrier, ReduceMax, ReduceSum]
+note_id: kc_reduction_optimization_910b
 ---
 # 归约操作优化指南 (ascend910b)
 

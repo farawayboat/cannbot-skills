@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [tiling]
 tags: [tiling, elementwise, broadcast, ElewiseBaseTiling, BroadcastBaseTiling, membase]
+related_apis: []
+note_id: kc_tiling_strategies_910b
 ---
 # Tiling 策略指南
 

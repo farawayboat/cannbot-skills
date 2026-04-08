@@ -3,6 +3,8 @@ type: pitfall
 platform: 950-regbase
 verified: true
 tags: [pitfall, verified]
+related_apis: [DataCopy, DataCopyUnAlign]
+note_id: pit_p032-动态偏移写入的-ub-对齐陷阱-cannsim-不检测
 ---
 
 # P032: 动态偏移写入的 UB 对齐陷阱 -- cannsim 不检测

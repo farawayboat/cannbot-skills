@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: true
 patterns: [transpose]
 tags: [transpose, vnchwconv, NCHW2NHWC, Gather, small_channel, channel_interleave]
+related_apis: [Cast, DataCopyPad]
+note_id: kc_transpose_small_c_910b
 ---
 
 # 小通道 NCHW→NHWC 转置（C≤16）

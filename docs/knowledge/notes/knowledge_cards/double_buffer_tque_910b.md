@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: true
 patterns: [double_buffer]
 tags: [double_buffer, TQue, VECIN, VECOUT, pipeline, MTE2, MTE3, overlap]
+related_apis: [AllocTensor, DataCopyPad, DeQue, EnQue, FreeTensor, SetFlag, WaitFlag]
+note_id: kc_double_buffer_tque_910b
 ---
 
 # TQue 双缓冲流水

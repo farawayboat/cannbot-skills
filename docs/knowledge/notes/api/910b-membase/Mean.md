@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/reduce/mean.h:54"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [ReduceSum以及WholeReduceSum的内部的相加方式一致]
+note_id: api_Mean
 ---
 # Mean
 

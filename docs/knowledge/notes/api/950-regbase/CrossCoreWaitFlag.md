@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_block_sync_intf.h:91"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [WaitFlag]
+note_id: api_CrossCoreWaitFlag
 ---
 # CrossCoreWaitFlag
 

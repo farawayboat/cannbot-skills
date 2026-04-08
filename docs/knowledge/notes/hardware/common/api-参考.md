@@ -4,6 +4,8 @@ platform: "common"
 verified: true
 source: "SDK / CANN docs"
 tags: [hardware, verified]
+related_apis: []
+note_id: hw_api-参考
 ---
 
 # API 参考

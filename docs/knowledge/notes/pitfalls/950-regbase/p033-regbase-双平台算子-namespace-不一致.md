@@ -3,6 +3,8 @@ type: pitfall
 platform: 950-regbase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p033-regbase-双平台算子-namespace-不一致
 ---
 
 # P033: regbase 双平台算子 namespace 不一致

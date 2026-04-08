@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_tensor.h:148"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [Cast]
+note_id: api_ReinterpretCast
 ---
 
 # ReinterpretCast

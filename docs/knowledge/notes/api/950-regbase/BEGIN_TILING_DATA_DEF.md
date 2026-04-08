@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:22"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_BEGIN_TILING_DATA_DEF
 ---
 
 # BEGIN_TILING_DATA_DEF

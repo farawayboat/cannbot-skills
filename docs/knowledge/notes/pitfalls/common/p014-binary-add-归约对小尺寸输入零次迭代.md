@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: [ReduceSum]
+note_id: pit_p014-binary-add-归约对小尺寸输入零次迭代
 ---
 
 # P014: Binary-Add 归约对小尺寸输入零次迭代

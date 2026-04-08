@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [reduction, tiling]
 tags: [loss, smooth_l1, cross_entropy, reduction, tiling, membase]
+related_apis: []
+note_id: kc_tiling_pattern_loss_910b
 ---
 # Tiling Pattern: Loss (ascend910b)
 

@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/filter/dropout.h:40"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [Relu]
+note_id: api_DropOut
 ---
 # DropOut
 

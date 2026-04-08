@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p028-compileinfo-在-nnopbase-路径下为-nullptr
 ---
 
 # P028: CompileInfo 在 nnopbase 路径下为 nullptr

@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [tiling, memory_management]
 tags: [kernel, code_patterns, membase, CopyIn, Compute, CopyOut, TPipe]
+related_apis: [Adds, AllocTensor, DataCopy, DeQue, EnQue, FreeTensor, ReduceMax, ReduceSum, Vec::Xxx]
+note_id: kc_kernel_code_patterns_910b
 ---
 # Kernel Code Patterns and Error Analysis (ascend910b)
 

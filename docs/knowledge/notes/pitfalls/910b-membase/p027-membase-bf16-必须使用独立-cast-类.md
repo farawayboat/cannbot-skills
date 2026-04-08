@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: [Abs, AscendC::Abs, AscendC::Floor, Cast]
+note_id: pit_p027-membase-bf16-必须使用独立-cast-类
 ---
 
 # P027: membase bf16 必须使用独立 Cast 类

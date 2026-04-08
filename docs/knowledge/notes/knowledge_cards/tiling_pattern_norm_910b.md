@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [normalization, tiling]
 tags: [normalization, rms_norm, layer_norm, tiling, membase]
+related_apis: [DataCopy]
+note_id: kc_tiling_pattern_norm_910b
 ---
 # Tiling Pattern: Normalization (ascend910b)
 

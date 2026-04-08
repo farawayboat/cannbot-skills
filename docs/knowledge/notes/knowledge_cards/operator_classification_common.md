@@ -4,6 +4,8 @@ platform: common
 verified: false
 patterns: [tiling]
 tags: [classification, complexity, Level0, Level1, Level2, Level3, Level4]
+related_apis: [Abs, BatchNorm, DataCopy, Exp, LayerNorm, ReduceMax, ReduceSum, RmsNorm, SetFlag, Sqrt, WaitFlag]
+note_id: kc_operator_classification_common
 ---
 # 算子复杂度分类指南
 

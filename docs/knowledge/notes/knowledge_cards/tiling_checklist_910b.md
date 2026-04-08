@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: true
 patterns: [tiling]
 tags: [tiling, checklist, 检查项]
+related_apis: []
+note_id: kc_tiling_checklist_910b
 ---
 # Tiling 机械错误检查清单
 

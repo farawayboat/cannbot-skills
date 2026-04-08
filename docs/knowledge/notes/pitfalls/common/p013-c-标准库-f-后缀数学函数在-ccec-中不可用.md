@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: [Abs, Exp, Sqrt]
+note_id: pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用
 ---
 
 # P013: C 标准库 f 后缀数学函数在 ccec 中不可用

@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/normalization/batchnorm_tiling.h:17"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [BatchNorm, LayerNorm]
+note_id: api_BatchNorm
 ---
 
 # BatchNorm

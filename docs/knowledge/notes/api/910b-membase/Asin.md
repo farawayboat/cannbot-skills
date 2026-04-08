@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/simt_api/cpp/kernel_simt_transcendental_intf.h:65"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_Asin
 ---
 # Asin
 

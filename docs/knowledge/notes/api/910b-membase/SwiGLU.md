@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/activation/swiglu.h:46"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_SwiGLU
 ---
 # SwiGLU
 

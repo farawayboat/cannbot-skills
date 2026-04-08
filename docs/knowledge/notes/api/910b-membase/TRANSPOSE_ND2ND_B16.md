@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_struct_transpose.h:54"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_TRANSPOSE_ND2ND_B16
 ---
 # TRANSPOSE_ND2ND_B16
 

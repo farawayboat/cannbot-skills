@@ -4,6 +4,8 @@ platform: "910b"
 verified: true
 source: "SDK / CANN docs"
 tags: [hardware, verified]
+related_apis: []
+note_id: hw_ascend910b-流水线同步
 ---
 
 # 流水线同步

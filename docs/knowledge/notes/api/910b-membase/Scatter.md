@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_vec_scatter_intf.h:44"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [DataCopy]
+note_id: api_Scatter
 ---
 # Scatter
 

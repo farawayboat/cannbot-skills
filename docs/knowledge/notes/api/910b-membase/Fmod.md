@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/math/fmod_tiling.h:36"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: []
+note_id: api_Fmod
 ---
 # Fmod
 

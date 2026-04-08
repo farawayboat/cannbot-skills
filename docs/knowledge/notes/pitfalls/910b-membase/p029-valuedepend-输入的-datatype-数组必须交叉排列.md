@@ -3,6 +3,8 @@ type: pitfall
 platform: 910b-membase
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p029-valuedepend-输入的-datatype-数组必须交叉排列
 ---
 
 # P029: ValueDepend 输入的 DataType 数组必须交叉排列

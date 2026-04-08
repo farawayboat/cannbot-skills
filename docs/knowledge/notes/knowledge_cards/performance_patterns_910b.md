@@ -4,6 +4,8 @@ platform: 910b-membase
 verified: false
 patterns: [tiling, double_buffer]
 tags: [performance, full_load, double_buffer, reduction, workspace, membase]
+related_apis: [Adds, Cast, DataCopy, Exp, Muls, PipeBarrier, ReduceMax, ReduceSum]
+note_id: kc_performance_patterns_910b
 ---
 # 性能优化模式 (ascend910b)
 

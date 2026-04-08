@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p005-simplified_keyini-为空导致静默跳过-kernel-编译
 ---
 
 # P005: simplified_key.ini 为空导致静默跳过 kernel 编译

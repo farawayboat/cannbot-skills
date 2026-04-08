@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/basic_api/kernel_operator_data_copy_intf.h:359"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [DataCopy, DataCopyExtParams, DataCopyPad, DataCopyPadExtParams, DataCopyPadParams, DataCopyParams]
+note_id: api_DataCopyPad
 ---
 # DataCopyPad
 

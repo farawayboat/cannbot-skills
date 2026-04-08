@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: true
 knowledge_refs: []
 tags: [dynamic_mx_quant, quantization, MX, FP4, FP8]
+related_apis: [Adds, AllocTensor, AscendC::MicroAPI, AscendC::RoundMode, Cast, DataCopy, DataCopyExtParams, DataCopyPad, DataCopyPadExtParams, DataCopyUnAlign, DataCopyUnAlignPost, DeQue, EnQue, FreeTensor, Muls, ReduceMax, ReduceMaxWithDataBlock]
+note_id: oc_dynamic_mx_quant
 ---
 
 # DynamicMxQuant 算法卡片

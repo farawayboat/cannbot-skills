@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/reduce/reduce.h:267"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [ReduceProd, ReduceSum]
+note_id: api_ReduceProd
 ---
 
 # ReduceProd

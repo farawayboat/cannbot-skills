@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: [ReduceMax]
+note_id: pit_p018-禁止为自定义算子手写-op_api-目录
 ---
 
 # P018: 禁止为自定义算子手写 op_api/ 目录

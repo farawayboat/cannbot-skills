@@ -5,6 +5,8 @@ verified: true
 sdk_source: "$INCLUDE_DIR/adv_api/activation/silu.h:43"
 verified_date: "2026-04-07"
 tags: [api, verified]
+related_apis: [Sigmoid]
+note_id: api_Silu
 ---
 
 # Silu

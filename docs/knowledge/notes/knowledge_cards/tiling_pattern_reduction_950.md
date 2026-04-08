@@ -4,6 +4,8 @@ platform: 950-regbase
 verified: false
 patterns: [reduction, tiling]
 tags: [reduction, reduce_sum, reduce_max, tiling, regbase, atvoss]
+related_apis: [Cast, ReduceMaxOp, ReduceMinOp, ReduceSumOp, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ReduceMaxOp, Vec::ReduceMinOp, Vec::ReduceSumOp]
+note_id: kc_tiling_pattern_reduction_950
 ---
 # Tiling Pattern: Reduction (ascend950)
 

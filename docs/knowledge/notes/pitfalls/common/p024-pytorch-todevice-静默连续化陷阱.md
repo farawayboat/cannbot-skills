@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p024-pytorch-todevice-静默连续化陷阱
 ---
 
 # P024: PyTorch .to(device) 静默连续化陷阱

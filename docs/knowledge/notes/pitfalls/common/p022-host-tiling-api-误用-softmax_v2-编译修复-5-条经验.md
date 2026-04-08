@@ -3,6 +3,8 @@ type: pitfall
 platform: common
 verified: true
 tags: [pitfall, verified]
+related_apis: []
+note_id: pit_p022-host-tiling-api-误用-softmax_v2-编译修复-5-条经验
 ---
 
 # P022: Host Tiling API 误用 -- softmax_v2 编译修复 5 条经验
