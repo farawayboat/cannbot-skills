@@ -9,7 +9,7 @@
 | `op_name` | string | 是 | snake_case 算子名 |
 | `class_name` | string | 是 | PascalCase 类名（用于 C++ 代码） |
 | `category` | string | 是 | 算子类别（math/activation/conversion 等） |
-| `repo` | string | 是 | 目标仓库（ops-math/ops-nn/ops-cv/ops-transformer） |
+| `repo` | string | 是 | 目标仓库：官方仓库（ops-math/ops-nn/ops-cv/ops-transformer）或 config.yaml 中 custom_repos 的 key 值 |
 | `description` | string | 是 | 算子功能描述（含数学公式） |
 | `inputs` | array | 是 | 输入定义列表，每个元素须含 `name`、`param_type`、`description`、`dtype`（该输入支持的 dtype 列表） |
 | `outputs` | array | 是 | 输出定义列表，每个元素须含 `name`、`param_type`、`description`、`dtype`（该输出支持的 dtype 列表） |
@@ -82,6 +82,8 @@
 | ops-nn | activation/, matmul/, conv/, loss/, index/ | 神经网络相关 |
 | ops-cv | image/, objdetect/ | 计算机视觉 |
 | ops-transformer | attention/, moe/, posembedding/ | Transformer/LLM |
+
+> 以上映射仅适用于官方仓库（选项 A）。用户选择自定义仓库（选项 B/C）时，`repo` 字段填写 custom_repos 的 key 值，不受类别限制。
 
 ## 复杂度分级规则
 
@@ -176,3 +178,5 @@
   "special_notes": "BF16 需要提升到 FP32 计算"
 }
 ```
+
+> `repo` 字段也支持自定义仓库的 key 值（如 `"my_ops"`），对应 config.yaml 中 `custom_repos.my_ops.path` 指定的仓库路径。
