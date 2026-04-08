@@ -1,28 +1,16 @@
-"""Evaluation pipeline: gates -> build -> cannsim -> precision -> score."""
+"""Evaluation pipeline: gates -> build -> backend -> precision -> score."""
 
-import json
-import shutil
-import subprocess
-import os
 from pathlib import Path
 
 from .manifest import Experiment, OpEntry
-from .cannsim import run_cannsim, sync_vendor_files
-from .precision import compute_golden, compare_three_way, summarize_precision
+from .backends import EvalBackend, PerfResult, PrecisionResult
+from .precision import summarize_precision
 from .scorer import compute_score
 
 from scripts.fusion_ops.config import cfg
 
 PROJECT_ROOT = cfg.project_root
 OUTPUT_DIR = cfg.output_dir
-WORKSPACE = cfg.workspace_root
-
-REPO_VENDOR_MAP = {
-    "ops-math": "custom_math_math",
-    "ops-nn": "custom_nn",
-    "ops-cv": "custom_cv_cv",
-    "ops-transformer": "custom_nn_nn",
-}
 
 
 def evaluate_operator(
@@ -34,8 +22,6 @@ def evaluate_operator(
 
     Returns a complete result dict suitable for scorer and report.
     """
-    cann = experiment.cann
-    soc = experiment.target_soc
     op_output = OUTPUT_DIR / op.op_name
     op_output.mkdir(parents=True, exist_ok=True)
 
@@ -60,9 +46,12 @@ def evaluate_operator(
 
     # --- Phase 2: Build ---
     print("\n[Phase 2] Build & install...")
-    build_ok = _build_and_install(op, cann, soc)
-    if not build_ok:
-        result["gates"]["post_compile"] = {"passed": False}
+    backend = EvalBackend.create(experiment)
+    build_result = backend.build(op)
+
+    if not build_result.success:
+        print(f"  BUILD FAILED: {build_result.log[-500:]}")
+        result["gates"]["post_compile"] = {"passed": False, "output": build_result.log}
         result["precision"] = None
         result["performance"] = None
         result["test_results"] = []
@@ -71,6 +60,8 @@ def evaluate_operator(
 
     # Verify kernel .o exists in installed CANN path after build+install
     # (gate_post_compile checks build/binary/ which doesn't match --pkg output)
+    cann = experiment.cann
+    soc = experiment.target_soc
     ai_vendor_name = f"ai_generated_{op.repo.replace('ops-', '')}"
     kernel_dir = cann / "vendors" / ai_vendor_name / "op_impl/ai_core/tbe/kernel" / soc
     kernel_os = list(kernel_dir.rglob("*.o")) if kernel_dir.exists() else []
@@ -90,54 +81,44 @@ def evaluate_operator(
         result["score_result"] = compute_score(result)
         return result
 
-    # --- Phase 3+4+5: Cannsim x test matrix ---
-    print(f"\n[Phase 3-5] Cannsim x {len(experiment.test_cases)} test cases...")
-    original_vendor = REPO_VENDOR_MAP.get(op.repo, "custom_nn")
-    ai_vendor = f"ai_generated_{op.repo.replace('ops-', '')}"
+    # --- Phase 3+4+5: Backend x test matrix ---
+    print(f"\n[Phase 3-5] Backend x {len(experiment.test_cases)} test cases...")
 
     test_results = []
-    perf_results = []
-    precision_results = []
+    perf_results: list[PerfResult] = []
+    precision_results: list[PrecisionResult] = []
 
     for shape, dtype in experiment.test_cases:
         label = f"{shape}x{dtype}"
         print(f"\n  [{label}]")
 
-        # Run original
-        print(f"    Running original ({original_vendor})...")
-        orig = run_cannsim(op.op_name, op.repo, original_vendor, soc=soc, cann=cann, dtype=dtype)
-
-        # Run AI-generated
-        print(f"    Running AI ({ai_vendor})...")
-        gen = run_cannsim(op.op_name, op.repo, ai_vendor, soc=soc, cann=cann, dtype=dtype)
-
-        # Performance comparison
-        perf = _compare_perf(orig, gen)
-        perf["shape"] = shape
-        perf["dtype"] = dtype
+        # Performance measurement
+        print(f"    Running performance measurement...")
+        perf = backend.run_perf(op, shape, dtype)
         perf_results.append(perf)
-        if perf.get("ratio"):
-            print(f"    Perf ratio: {perf['ratio']:.3f}x")
+        if perf.ratio is not None:
+            print(f"    Perf ratio: {perf.ratio:.3f}x")
+        elif perf.elapsed_ms is not None:
+            print(f"    Elapsed: {perf.elapsed_ms:.3f}ms")
 
         # Precision comparison
-        prec = _compare_precision(op.op_name, orig, gen, dtype)
-        prec["shape"] = shape
-        prec["dtype"] = dtype
+        print(f"    Running precision comparison...")
+        prec = backend.run_precision(op, shape, dtype)
         precision_results.append(prec)
-        gvg = prec.get("generated_vs_golden", {})
+        gvg = prec.generated_vs_golden
         if "cos_sim" in gvg:
-            print(f"    Precision cos_sim: {gvg['cos_sim']:.6f} [{prec.get('verdict', '?')}]")
+            print(f"    Precision cos_sim: {gvg['cos_sim']:.6f} [{prec.verdict}]")
 
         test_results.append({
             "shape": shape,
             "dtype": dtype,
-            "performance": perf,
-            "precision": prec,
+            "performance": _perf_to_dict(perf),
+            "precision": _precision_to_dict(prec),
         })
 
     # Summarize
     result["test_results"] = test_results
-    result["precision"] = summarize_precision(precision_results)
+    result["precision"] = summarize_precision([_precision_to_dict(p) for p in precision_results])
     result["performance"] = _summarize_perf(perf_results)
 
     # Score
@@ -181,92 +162,55 @@ def _run_gates(op: OpEntry, experiment: Experiment) -> dict:
     return gates
 
 
-def _build_and_install(op: OpEntry, cann: Path, soc: str) -> bool:
-    """Build and install operator. Returns True on success."""
-    repo_path = WORKSPACE / op.repo
-    ai_vendor = f"ai_generated_{op.repo.replace('ops-', '')}"
-
-    # Build
-    cmd = f"bash build.sh --pkg --soc={soc} --ops={op.op_name} --vendor_name=ai_generated -j16"
-    env = {**os.environ, "ASCEND_HOME_PATH": str(cann)}
-    print(f"  Building {op.op_name}...")
-    proc = subprocess.run(
-        cmd, shell=True, cwd=str(repo_path),
-        capture_output=True, text=True, timeout=600, env=env,
-    )
-    if proc.returncode != 0:
-        print(f"  BUILD FAILED: {(proc.stderr or '')[-500:]}")
-        return False
-
-    # Install
-    run_pkgs = sorted(repo_path.glob("build_out/*.run"), key=lambda p: p.stat().st_mtime, reverse=True)
-    if not run_pkgs:
-        print("  No .run package found in build_out/")
-        return False
-
-    cmd = f"bash {run_pkgs[0]} --install-path={cann} --quiet"
-    proc = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=120)
-    if proc.returncode != 0:
-        print(f"  INSTALL FAILED: {(proc.stderr or '')[-500:]}")
-        return False
-
-    # Sync (cannsim skill Step 4)
-    print(f"  Syncing vendor files...")
-    sync_vendor_files(op.op_name, op.repo, ai_vendor, cann)
-
-    print(f"  Build + install OK")
-    return True
-
-
-def _compare_perf(orig: dict, gen: dict) -> dict:
-    """Compare cannsim cycle counts."""
-    orig_cycles = orig.get("cycles") if orig.get("status") == "OK" else None
-    gen_cycles = gen.get("cycles") if gen.get("status") == "OK" else None
-
-    result = {"original_cycles": orig_cycles, "generated_cycles": gen_cycles}
-
-    if orig_cycles and gen_cycles and orig_cycles > 0:
-        ratio = gen_cycles / orig_cycles
-        result["ratio"] = round(ratio, 3)
-    else:
-        result["ratio"] = None
-
-    return result
-
-
-def _compare_precision(
-    op_name: str, orig: dict, gen: dict, dtype: str,
-) -> dict:
-    """Compare precision using output tensors from cannsim.
-
-    Uses input_array to compute golden reference, then compares:
-      - generated output vs golden
-      - original output vs golden
-      - generated output vs original output
-    """
-    gen_input = gen.get("input_array") if gen.get("status") == "OK" else None
-    gen_output = gen.get("output_array") if gen.get("status") == "OK" else None
-    orig_output = orig.get("output_array") if orig.get("status") == "OK" else None
-
-    # Compute golden from the input tensor (prefer gen's input; both should be identical)
-    golden = None
-    input_for_golden = gen_input
-    if input_for_golden is None:
-        input_for_golden = orig.get("input_array") if orig.get("status") == "OK" else None
-    if input_for_golden is not None:
-        golden = compute_golden(op_name, input_for_golden)
-
-    return compare_three_way(gen_output, orig_output, golden)
-
-
-def _summarize_perf(results: list[dict]) -> dict:
-    """Aggregate performance across test cases."""
-    ratios = [r["ratio"] for r in results if r.get("ratio") is not None]
-    if not ratios:
-        return {"avg_ratio": None, "test_count": 0}
+def _perf_to_dict(perf: PerfResult) -> dict:
+    """Convert a PerfResult dataclass to a plain dict for serialisation."""
     return {
-        "avg_ratio": round(sum(ratios) / len(ratios), 3),
-        "best_ratio": round(min(ratios), 3),
-        "worst_ratio": round(max(ratios), 3),
-        "test_count": len(ratios),
+        "original_cycles": perf.original_cycles,
+        "generated_cycles": perf.generated_cycles,
+        "ratio": perf.ratio,
+        "elapsed_ms": perf.elapsed_ms,
+        "shape": perf.shape,
+        "dtype": perf.dtype,
+        "status": perf.status,
     }
+
+
+def _precision_to_dict(prec: PrecisionResult) -> dict:
+    """Convert a PrecisionResult dataclass to a plain dict for serialisation."""
+    return {
+        "verdict": prec.verdict,
+        "generated_vs_golden": prec.generated_vs_golden,
+        "original_vs_golden": prec.original_vs_golden,
+        "generated_vs_original": prec.generated_vs_original,
+        "shape": prec.shape,
+        "dtype": prec.dtype,
+    }
+
+
+def _summarize_perf(results: list[PerfResult]) -> dict:
+    """Aggregate performance across test cases.
+
+    Handles both cycle-based (cannsim / 950) and elapsed_ms-based (pytorch / 910b)
+    performance results.
+    """
+    # Cycle-based aggregation
+    ratios = [r.ratio for r in results if r.ratio is not None]
+    if ratios:
+        return {
+            "avg_ratio": round(sum(ratios) / len(ratios), 3),
+            "best_ratio": round(min(ratios), 3),
+            "worst_ratio": round(max(ratios), 3),
+            "test_count": len(ratios),
+        }
+
+    # Elapsed-ms-based aggregation (pytorch backend)
+    ms_values = [r.elapsed_ms for r in results if r.elapsed_ms is not None]
+    if ms_values:
+        return {
+            "avg_elapsed_ms": round(sum(ms_values) / len(ms_values), 3),
+            "best_elapsed_ms": round(min(ms_values), 3),
+            "worst_elapsed_ms": round(max(ms_values), 3),
+            "test_count": len(ms_values),
+        }
+
+    return {"avg_ratio": None, "test_count": 0}

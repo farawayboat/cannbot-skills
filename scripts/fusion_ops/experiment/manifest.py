@@ -13,6 +13,7 @@ class OpEntry:
     pattern: str = "elementwise"
     complexity: int = 0
     kernel_mode: str = "regbase"
+    invoke_mode: str = "full"
 
 
 @dataclass
