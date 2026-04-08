@@ -13,6 +13,7 @@
 - **项目内路径**使用相对路径（如 `scripts/fusion_ops/validate_op.py`、`docs/knowledge/`）
 - **外部仓库路径**使用 `{workspace_root}` 占位符（如 `{workspace_root}/ops-math/`）
 - `{workspace_root}` 的实际值从 `config.yaml` 的 `workspace_root` 字段读取；未配置时默认为项目根目录的父目录
+- 自定义仓库通过 `config.yaml` 的 `custom_repos` 字段配置，路径规则同 `repos`
 
 ## 项目资源
 
