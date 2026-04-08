@@ -160,10 +160,10 @@ compile_debugger 在第 2 轮修复中发现，编译错误信息：...
 
 ### 4.5 _pending/ 审核机制
 
-- 低置信度条目落入 `notes/_pending/`
+- 未通过 §4.3 自动写入规则的条目（高置信 pattern/convention + 所有 medium/low）落入 `notes/_pending/`
 - MasterAgent 在会话开始时检查 `_pending/` 是否有待审条目，有则提醒用户
 - 用户审核后移入正式目录或删除
-- `_pending/` 内的笔记不参与 `search_knowledge()` 检索
+- `_pending/` 内的笔记**可参与检索，但降权处理**：Stage 2 rerank 时分数乘以 0.5 衰减因子，且结果中标记 `unverified: true`，让消费方知道此条目未经人工确认
 
 ## 5. 知识索引与关联图
 
@@ -244,7 +244,7 @@ search_knowledge(
 
 **Stage 1: 结构化过滤（零 LLM 调用）**
 - 从 knowledge_index.json 中筛选
-- platform 匹配（精确 + common）
+- platform 匹配：精确匹配 + `common`。跨平台笔记不召回（ascend950 查询不会返回 910b 笔记），但可通过关联展开间接到达（展开时不受平台过滤限制，因为关联关系本身已经蕴含了跨平台相关性）
 - tags / related_apis 与 query 关键词交集
 - filters 中指定的 type、patterns
 - 产出：候选集（通常 10-30 条摘要）
@@ -256,9 +256,10 @@ search_knowledge(
 
 **Stage 3: 关联展开 + 预算装填**
 - 从排名最高的条目开始 Read 笔记原文
-- 沿 relations 展开 1 跳，关联笔记也加入候选（按 rerank 分数排序）
+- 沿 relations 展开 1 跳，关联笔记的打分规则：`expanded_score = source_score * 0.6`（继承源节点分数并衰减，避免无关联笔记挤占预算）。若展开笔记已在 Stage 2 候选中，取两者较高分
+- 所有笔记（直接命中 + 展开）按最终分数降序排列
 - 累计 token 计数，达到 budget_tokens 时停止
-- 产出：最终知识上下文 + sources 记录
+- 产出：最终知识上下文 + sources 记录（每条标记 `source: "direct"` 或 `source: "expand_hop"`）
 
 ### 6.3 两种消费模式
 
@@ -309,8 +310,8 @@ output/{op_name}/
     "stage": "step3",
     "query": "elementwise Add float16 ascend950",
     "results": [
-      {"note_id": "kc_elementwise_950", "score": 9, "tokens": 1200},
-      {"note_id": "pitfall_atomic_910b", "score": 7, "tokens": 400, "source": "expand_hop"}
+      {"note_id": "kc_elementwise_950", "score": 9, "tokens": 1200, "source": "direct"},
+      {"note_id": "pitfall_atomic_950", "score": 7, "tokens": 400, "source": "expand_hop"}
     ],
     "total_tokens": 1600,
     "budget_tokens": 6000
@@ -368,3 +369,44 @@ output/{op_name}/
 - **notes/ 是唯一持久源**：knowledge_index.json 可随时从 notes/ 重建
 - **compiled/ 不再是永久目录**：如需聚合视图，运行时临时生成到 `.cache/`
 - **向后兼容**：Phase 1 期间 compiled/ 作为 fallback 保留，Phase 3 确认后删除
+
+## 11. note_id 生成与稳定性
+
+**生成规则**：`{type_prefix}_{filename_stem}`
+- type_prefix：`kc`(knowledge_card), `oc`(operator_card), `pit`(pitfall), `api`(api_behavior), `hw`(hardware), `conv`(convention)
+- filename_stem：文件名去 `.md` 后缀，保留原始 snake_case
+- 示例：`notes/pitfalls/910b-membase/atomic_add_alignment.md` → `pit_atomic_add_alignment`
+
+**稳定性保证**：
+- note_id 由 `build_index.py` 从文件路径派生，不依赖文件内容
+- 文件重命名 = note_id 变更。`build_index.py` 在重建时检测 id 变更（旧 id 在 index 中存在但路径不匹配），输出迁移日志并自动更新 relations 中的引用
+- 笔记 frontmatter 中的 `related_notes` 引用旧 id 时，build_index.py 发出 warning 但不阻断
+
+## 12. assemble.py 职责边界
+
+`assemble.py` 和 `search_knowledge.py` 的职责明确分离：
+
+| | search_knowledge.py | assemble.py |
+|---|---|---|
+| **消费者** | Agent（MasterAgent + 子 Agent） | 人（开发者浏览知识库） |
+| **触发方式** | workflow 中自动调用 / agent 按需调用 | 命令行手动运行 |
+| **输出** | stdout（markdown）+ sources.json 记录 | `.cache/` 临时文件 |
+| **过滤逻辑** | 语义检索（Stage 1-3） | 纯结构化：按 type + platform 聚合全部笔记 |
+| **token 预算** | 有 | 无（面向人，不受限） |
+
+`assemble.py` 仅在以下场景使用：
+- 开发者想通读某平台全部 pitfalls：`python assemble.py --type pitfall --platform 950-regbase`
+- 输出到 `.cache/assembled_pitfalls_950_regbase.md`，不 commit，`.gitignore` 排除
+
+如果未来无人使用 assemble.py，可直接废弃。它是 compiled/ 的最小替代品，不是核心组件。
+
+## 13. Phase Gate 验收条件
+
+| Phase | 验收条件 | 判定方式 |
+|-------|---------|---------|
+| **Phase 0** | knowledge_index.json 覆盖 notes/ 下 100% 笔记；每条都有 summary 和完整 tags | `build_index.py --verify` 输出零 warning |
+| **Phase 1** | 用 search_knowledge 对 3 个已完成算子（不同 pattern）做回归：检索结果覆盖原 compiled/ 注入的关键知识点（人工比对） | 人工确认：原 workflow 注入的核心 pitfall/API 信息在新检索结果 top-10 中出现 |
+| **Phase 1** | 子 Agent 注入的平均 token 数 ≤ 原 compiled/ 拼接的 60% | 对比 sources.json 中 total_tokens vs 原 compiled/ 文件 token 数 |
+| **Phase 2** | 对 1 个算子做完整开发流程，reflux 至少提取出 1 条有效新知识（写入 notes/ 或 _pending/） | 人工确认提取质量 |
+| **Phase 2** | reflux 去重准确：不产生与已有笔记重复的新条目 | 人工审核 _pending/ 和新写入的笔记 |
+| **Phase 3** | Phase 1+2 验收通过 + 连续 2 个算子开发全程未触发 compiled/ fallback | grep 日志确认无 fallback |
