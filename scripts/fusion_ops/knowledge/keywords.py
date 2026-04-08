@@ -162,9 +162,16 @@ def _extract_from_text(text: str) -> set[str]:
         keywords.add(m.group(1).lower())
 
     # Plain word tokens (for free-text queries like "sqrt pitfalls elementwise")
+    # Use a minimal stop list here — domain-specific terms like "tiling", "buffer"
+    # are valid search queries even though they're noise in spec extraction.
+    _QUERY_STOP = {"the", "and", "for", "with", "this", "that", "from", "are", "was", "how"}
     for word in re.findall(r'\b([a-zA-Z_]\w{2,})\b', text):
-        if word.lower() not in STOP_WORDS:
+        if word.lower() not in _QUERY_STOP:
             keywords.add(word)
+
+    # Chinese tokens (split on non-CJK boundaries, keep CJK runs ≥2 chars)
+    for seg in re.findall(r'[\u4e00-\u9fff]{2,}', text):
+        keywords.add(seg)
 
     # Explicit pattern keywords: (search_pattern, canonical_keyword_to_add)
     # search_pattern uses regex; canonical is stored in the result set.

@@ -290,6 +290,11 @@ def stage3_expand_and_fill(
             continue
 
         note_tokens = _estimate_tokens(body)
+        # Cap single note to 50% of budget to prevent one huge file from starving others
+        max_single = budget_tokens // 2
+        if note_tokens > max_single:
+            body = body[:max_single * 3]  # rough chars estimate
+            note_tokens = max_single
         if used_tokens + note_tokens > budget_tokens and used_tokens > 0:
             # Budget exceeded; stop (but always include at least one note)
             break
