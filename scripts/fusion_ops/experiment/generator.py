@@ -52,11 +52,19 @@ def snapshot_original(op: OpEntry, output_dir: Path):
     )
 
 
-def generate_ai_version(op: OpEntry, experiment: Experiment) -> dict:
+def generate_ai_version(op: OpEntry, experiment: Experiment, sandbox=None) -> dict:
     """Run single-session CLI to generate AI version of operator.
 
     Uses opencode_runner.run_opencode_session() which runs the full
     interactive workflow in a single CLI session (reads agent.md/CLAUDE.md).
+
+    Args:
+        op: Operator entry describing the target operator.
+        experiment: Experiment configuration.
+        sandbox: Optional Sandbox instance.  When provided the sandbox already
+            gives isolation so _hide_original is skipped.  After a successful
+            session, sandbox.collect() is called to copy results back to the
+            main workspace.
 
     Returns: {"status": "OK"|"FAILED"|"TIMEOUT", ...}
     """
@@ -65,17 +73,21 @@ def generate_ai_version(op: OpEntry, experiment: Experiment) -> dict:
     )
     from scripts.fusion_ops.experiment.opencode_runner import run_opencode_session
 
+    # When a sandbox is provided it already isolates the workspace; no need to
+    # hide the original source files in the main repo.
+    use_hide = sandbox is None
+
     config = PipelineConfig(
         backend=experiment.backend,
         cann_path=str(experiment.cann),
         target_soc=experiment.target_soc,
         kernel_mode=op.kernel_mode or None,
-        hide_original=True,
+        hide_original=use_hide,
         anti_reference=True,
         skip_compile=experiment.skip_compile,
     )
 
-    # Hide original code so the AI can't copy it
+    # Hide original code so the AI can't copy it (only when no sandbox)
     try:
         if config.hide_original:
             _hide_original(op.op_name, op.repo, op.category)
@@ -105,12 +117,20 @@ def generate_ai_version(op: OpEntry, experiment: Experiment) -> dict:
             duration=0,
         )
     finally:
-        # Restore original for post-session comparison (code review)
+        # Restore original for post-session comparison (code review).
+        # Only needed when we hid the original ourselves.
         try:
             if config.hide_original:
                 _restore_original(op.op_name)
         except Exception as e:
             print(f"  [warn] _restore_original failed for {op.op_name}: {e}")
+
+    # Copy sandbox-generated files back to the main workspace
+    if sandbox is not None:
+        try:
+            sandbox.collect(op.op_name, op.repo, op.category)
+        except Exception as e:
+            print(f"  [warn] sandbox.collect failed for {op.op_name}: {e}")
 
     gen = {
         "status": result.status,

@@ -22,21 +22,24 @@ PROJECT_ROOT = cfg.project_root
 OUTPUT_DIR = cfg.output_dir
 
 
-def _generate_one(op, exp):
+def _generate_one(op, exp, sandbox=None):
     """Generate AI version for a single operator (runs in thread pool)."""
     from .generator import snapshot_original, generate_ai_version
 
     op_output = OUTPUT_DIR / op.op_name
     snapshot_original(op, op_output)
-    gen_result = generate_ai_version(op, exp)
+    gen_result = generate_ai_version(op, exp, sandbox=sandbox)
     return op, gen_result
 
 
 def cmd_run(args):
     """Full experiment: generate + evaluate + report."""
+    import shutil as _shutil
     from .manifest import Experiment
     from .evaluator import evaluate_operator
     from .report import write_operator_report, write_experiment_summary
+    from .history import create_run_id, capture_system_snapshot, save_run
+    from .resume import Progress
 
     exp = Experiment.load(Path(args.manifest))
     skip_compile = args.skip_compile or exp.skip_compile
@@ -53,8 +56,25 @@ def cmd_run(args):
     if skip_compile:
         print(f"Mode: skip_compile (AI code review)")
 
+    # --- History + Resume setup ---
+    run_id = create_run_id(exp.experiment_id)
+    system_snapshot = capture_system_snapshot()
+
+    exp_dir = OUTPUT_DIR / "experiments" / exp.experiment_id
+    run_dir = exp_dir / run_id
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    # Save manifest snapshot for resume support
+    _shutil.copy2(args.manifest, run_dir / "manifest.json")
+
+    # Initialize progress tracking
+    op_names = [op.op_name for op in ops]
+    progress = Progress.create(run_id, op_names, run_dir)
+
+    print(f"Run ID: {run_id}")
+
     # --- Phase 1: Parallel generation ---
-    gen_results = _run_generation(exp, ops, workers)
+    gen_results = _run_generation_with_progress(exp, ops, workers, progress)
     _save_gen_results(exp, gen_results)
 
     if skip_compile:
@@ -93,6 +113,30 @@ def cmd_run(args):
 
     # --- Phase 4: Deep analysis ---
     _run_analysis(exp, ops, gen_results)
+
+    # --- Finish progress tracking ---
+    progress.finish()
+
+    # --- Save run to history ---
+    ok_count_final = sum(1 for v in gen_results.values() if v.get("status") == "OK")
+    avg_score_final = (ok_count_final / len(ops) * 100) if ops else 0.0
+    operator_scores = {
+        op_name: {"status": gr.get("status", "FAILED")}
+        for op_name, gr in gen_results.items()
+    }
+    run_data = {
+        "run_id": run_id,
+        "experiment_id": exp.experiment_id,
+        "platform": exp.target_soc,
+        "operator_count": len(ops),
+        "avg_score": avg_score_final,
+        "operators": operator_scores,
+        "system_snapshot": system_snapshot,
+        "git_commit": system_snapshot.get("git_commit", ""),
+        "tags": [],
+    }
+    save_run(run_data)
+    print(f"\nRun {run_id!r} saved to history.")
 
 
 def _run_analysis(exp, ops, gen_results):
@@ -223,6 +267,47 @@ def cmd_optimize(args):
     print(f"  Applied: {len(record.get('applied', []))}")
     print(f"  Skipped: {len(record.get('skipped', []))}")
     print(f"  Proposals: {len(record.get('proposals', []))}")
+
+
+def _run_generation_with_progress(exp, ops, workers, progress):
+    """Run parallel generation with progress tracking, return gen_results dict."""
+    gen_results = {}
+    if workers <= 1:
+        for op in ops:
+            progress.set_current(op.op_name)
+            try:
+                _, gen_result = _generate_one(op, exp)
+                gen_results[op.op_name] = gen_result
+                print(f"  [{op.op_name}] Generation: {gen_result['status']}")
+                if gen_result.get("status") == "FAILED":
+                    progress.mark_failed(op.op_name, gen_result.get("failed_stage", "unknown"))
+                else:
+                    progress.mark_completed(op.op_name)
+            except Exception as e:
+                gen_results[op.op_name] = {"status": "FAILED", "error": str(e)}
+                progress.mark_failed(op.op_name, str(e))
+                print(f"  [{op.op_name}] Generation EXCEPTION: {e}")
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            futures = {
+                executor.submit(_generate_one, op, exp): op
+                for op in ops
+            }
+            for future in as_completed(futures):
+                op = futures[future]
+                try:
+                    _, gen_result = future.result()
+                    gen_results[op.op_name] = gen_result
+                    print(f"  [{op.op_name}] Generation: {gen_result['status']}")
+                    if gen_result.get("status") == "FAILED":
+                        progress.mark_failed(op.op_name, gen_result.get("failed_stage", "unknown"))
+                    else:
+                        progress.mark_completed(op.op_name)
+                except Exception as e:
+                    gen_results[op.op_name] = {"status": "FAILED", "error": str(e)}
+                    progress.mark_failed(op.op_name, str(e))
+                    print(f"  [{op.op_name}] Generation EXCEPTION: {e}")
+    return gen_results
 
 
 def _run_generation(exp, ops, workers):
