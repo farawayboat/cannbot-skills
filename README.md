@@ -159,6 +159,26 @@ skills/
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
 
+### PyPTO 算子开发
+
+| Skill | 功能 |
+|-------|------|
+| **pypto-intent-understanding** | 需求意图理解与规格生成 |
+| **pypto-api-explorer** | API 可行性探索与分析 |
+| **pypto-op-design** | 算子设计方案生成 |
+| **pypto-op-develop** | 算子代码实现与测试 |
+| **pypto-golden-generator** | Golden 参考实现生成 |
+| **pypto-precision-debugger** | 精度问题代码层排查 |
+| **pypto-precision-compare** | 精度中间结果对比分析 |
+| **pypto-op-perftune** | 算子性能分析与自动调优 |
+
+| Agent | 功能 |
+|-------|------|
+| **pypto-op-orchestrator** | PyPTO 算子开发编排 Agent，驱动 7 阶段状态机 |
+| **pypto-op-analyst** | Golden 生成与设计阶段执行 |
+| **pypto-op-developer** | 代码实现与精度修复执行 |
+| **pypto-op-perftuner** | 性能分析与调优执行 |
+
 ## 测试框架
 
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
