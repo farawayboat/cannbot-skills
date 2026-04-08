@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-find_package(ASC REQUIRED)
+find_package(asc REQUIRED)
 
 project({{op_name}} LANGUAGES ASC CXX)
 
