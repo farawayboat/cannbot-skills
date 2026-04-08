@@ -242,7 +242,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 9. **不确定时必须确认，禁止盲猜**：交互模式用 AskUserQuestion 确认；Driver 模式记录不确定项并选最保守方案
 10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（`docs/knowledge/compiled/api_whitelist_*.md`、`docs/knowledge/compiled/hardware_*.md`、`docs/knowledge/compiled/pitfalls_*.md` 等）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
 11. **校验脚本不硬编码领域知识**：`gate_check.py` 等校验脚本的检查规则必须从权威源（如 `api_whitelist.md`）动态加载，禁止在代码中硬编码 API 名单、枚举值等领域知识。知识只存一份，脚本去读它
-12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `agent.md`（headless 适配版）。agent.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
+12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `AGENT.md`（headless 适配版）。AGENT.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
 13. **问题记录即时共享（op_issues.json）**：子 Agent 遇到编译失败修复、API 陷阱、非显然决策时，必须追加到 `output/{op_name}/op_issues.json`（结构化 JSON）。所有子 Agent 启动时必须 Read 此文件（如存在），避免同一算子开发过程中重复踩坑。op_issues.json 是流程内即时共享（给 agent 消费）
 14. **知识已注入，子 Agent 不需要自行搜索**：MasterAgent 在 dispatch 时已将相关知识注入 Task prompt。子 Agent 不需要运行 knowledge_match.py 或自行 Read 知识文件。遇到不确定的 API 行为时，Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 确认。
 15. **API 存在性二次确认**：引用 api_whitelist.md 断言某 API 不存在时，必须 Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 二次确认。api_whitelist.md 是人工维护的，可能滞后于实际 CANN 版本。编译错误不代表 API 不存在（可能是参数错误）

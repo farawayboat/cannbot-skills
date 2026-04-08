@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate agent.md from CLAUDE.md by removing interactive-only content.
+"""Generate AGENT.md from CLAUDE.md by removing interactive-only content.
 
 Usage:
     python scripts/fusion_ops/gen_agent_md.py
@@ -32,8 +32,8 @@ def generate():
     )
 
     header = "<!-- Auto-generated from CLAUDE.md by gen_agent_md.py. Do not edit manually. -->\n"
-    (TEAM_DIR / "agent.md").write_text(header + output)
-    print(f"Generated {TEAM_DIR / 'agent.md'}")
+    (TEAM_DIR / "AGENT.md").write_text(header + output)
+    print(f"Generated {TEAM_DIR / 'AGENT.md'}")
 
 
 if __name__ == "__main__":
