@@ -35,6 +35,7 @@ class SearchResult:
     note_id: str
     entry: NoteEntry
     tag_overlap: int           # number of matched tags/related_apis/patterns
+    api_overlap: int = 0       # number of matched related_apis (subset of tag_overlap)
     is_pending: bool = False
 
 
@@ -73,22 +74,30 @@ def _platform_matches(entry_platform: str, query_platform: str) -> bool:
     return norm_entry == norm_query
 
 
-def _compute_tag_overlap(entry: NoteEntry, query_keywords: set[str]) -> int:
+def _compute_tag_overlap(entry: NoteEntry, query_keywords: set[str]) -> tuple[int, int]:
     """Count how many query keywords appear in the note's tags, related_apis, and patterns.
 
     Comparison is case-insensitive.
+
+    Returns:
+        (total_overlap, api_overlap) where api_overlap is the count of matches
+        from related_apis only (APIs are a stronger relevance signal).
     """
     lower_keywords = {kw.lower() for kw in query_keywords}
 
-    note_terms = set()
+    tag_terms = set()
     for tag in (entry.tags or []):
-        note_terms.add(tag.lower())
-    for api in (entry.related_apis or []):
-        note_terms.add(api.lower())
+        tag_terms.add(tag.lower())
     for pattern in (entry.patterns or []):
-        note_terms.add(pattern.lower())
+        tag_terms.add(pattern.lower())
 
-    return len(note_terms & lower_keywords)
+    api_terms = set()
+    for api in (entry.related_apis or []):
+        api_terms.add(api.lower())
+
+    api_overlap = len(api_terms & lower_keywords)
+    total_overlap = len((tag_terms | api_terms) & lower_keywords)
+    return total_overlap, api_overlap
 
 
 def _summary_matches(entry: NoteEntry, query_keywords: set[str]) -> bool:
@@ -134,7 +143,7 @@ def stage1_filter(
             continue
 
         # Compute overlap
-        overlap = _compute_tag_overlap(entry, query_keywords)
+        overlap, api_overlap = _compute_tag_overlap(entry, query_keywords)
 
         # Summary substring check — include even if overlap == 0
         summary_hit = _summary_matches(entry, query_keywords)
@@ -152,6 +161,7 @@ def stage1_filter(
             note_id=note_id,
             entry=entry,
             tag_overlap=overlap,
+            api_overlap=api_overlap,
             is_pending=is_pending,
         ))
 
@@ -170,19 +180,34 @@ def stage2_rerank_simple(
 ) -> list[RankedResult]:
     """Stage 2: Normalize scores to 0–10, apply _pending/ penalty.
 
-    No LLM calls. Normalises tag_overlap to [0, 10] scale then subtracts
-    0.5 for _pending/ notes (per spec §4.5).
+    No LLM calls. Scoring heuristic (before normalization):
+      raw_score = tag_overlap + api_overlap  (APIs counted twice — stronger signal)
+    Then, if the query contains the note's type keyword (e.g. query has "pitfall"
+    and note.type == "pitfall"), add a bonus of +2 to raw_score.
+    Normalise to [0, 10], then subtract 0.5 for _pending/ notes (per spec §4.5).
     """
     if not candidates:
         return []
 
-    max_overlap = max(c.tag_overlap for c in candidates)
-    # Avoid division by zero when all overlaps are 0 (summary-only hits)
-    scale = max_overlap if max_overlap > 0 else 1
+    query_lower = query.lower()
+
+    def _raw_score(c: SearchResult) -> float:
+        # Weight API overlap 2× vs tag overlap (APIs are stronger relevance signal)
+        score = c.tag_overlap + c.api_overlap  # api_overlap counted once more on top of tag_overlap
+        # Type keyword bonus: +2 if the query explicitly mentions the note's type
+        note_type = (c.entry.type or "").lower()
+        if note_type and note_type in query_lower:
+            score += 2
+        return float(score)
+
+    raw_scores = [_raw_score(c) for c in candidates]
+    max_raw = max(raw_scores) if raw_scores else 1
+    # Avoid division by zero when all scores are 0 (summary-only hits)
+    scale = max_raw if max_raw > 0 else 1
 
     ranked: list[RankedResult] = []
-    for c in candidates:
-        score = (c.tag_overlap / scale) * 10.0
+    for c, raw in zip(candidates, raw_scores):
+        score = (raw / scale) * 10.0
         if c.is_pending:
             score -= 0.5
         # Clamp to [0, 10]
@@ -432,6 +457,17 @@ def main() -> None:
         default="all",
         help="Run only up to this stage (for debugging). Default: all",
     )
+    parser.add_argument(
+        "--output-mode",
+        choices=["full", "candidates"],
+        default="full",
+        dest="output_mode",
+        help=(
+            "Output mode: 'full' (default) assembles markdown from top notes; "
+            "'candidates' outputs a JSON list of candidates with summaries so the "
+            "calling LLM can do intelligent reranking before reading notes in full."
+        ),
+    )
     args = parser.parse_args()
 
     # Resolve paths relative to cwd
@@ -468,6 +504,30 @@ def main() -> None:
     if args.stage == "2":
         for r in ranked:
             print(f"{r.note_id}\tscore={r.score:.2f}\tsource={r.source}\tis_pending={r.is_pending}")
+        return
+
+    # Candidates output mode: emit JSON list of ranked candidates (no Stage 3 needed).
+    # The calling LLM reads summaries and picks which notes to load in full.
+    if args.output_mode == "candidates":
+        output = {
+            "query": args.query,
+            "platform": args.platform,
+            "candidates": [
+                {
+                    "note_id": r.note_id,
+                    "type": r.entry.type,
+                    "platform": r.entry.platform,
+                    "score": round(r.score, 2),
+                    "summary": r.entry.summary or "",
+                    "tags": r.entry.tags or [],
+                    "path": r.entry.path,
+                    "is_pending": r.is_pending,
+                }
+                for r in ranked
+            ],
+            "total_candidates": len(ranked),
+        }
+        print(json.dumps(output, ensure_ascii=False, indent=2))
         return
 
     # Stage 3 (default: all)
