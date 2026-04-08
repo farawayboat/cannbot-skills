@@ -85,6 +85,73 @@
     - 每个组件对应的知识卡片名称
     - 卡片路径
 
+## 合格 vs 不合格示例
+
+以下对比帮助判断 design.md 各章节是否达到质量基线。
+
+### 计算流程 — 不合格 vs 合格
+
+**不合格**：
+> 对输入数据进行归一化计算，然后量化输出。
+
+**合格**：
+> ```
+> GM bf16 [M, K]
+>   │ DataCopy (LoadDist::DIST_UNPACK_B16 → fp32)
+>   ▼
+> REG fp32 [tileK]
+>   │ Mul(x, x)           → x²
+>   │ WholeReduceSum       → sum(x²)
+>   │ Muls(1.0/K)          → mean(x²)
+>   │ Adds(epsilon)         → mean + eps
+>   │ Rsqrt                 → 1/sqrt(mean + eps)
+>   │ Mul(x, rsqrt_val)    → x_norm
+>   │ Mul(x_norm, gamma)   → y_norm
+>   ▼
+> REG fp32 [tileK]
+>   │ StoreDist (fp32 → bf16 DIST_PACK_B16)
+>   ▼
+> GM bf16 [M, K]
+> ```
+
+### Tiling 策略 — 不合格 vs 合格
+
+**不合格**：
+> 采用手动 tiling 策略，按行切分数据，多核并行。
+
+**合格**：
+> **框架**：manual_elewise（算子包含 WholeReduceSum 行内归约，不适合 DAG 的 elementwise 框架）
+>
+> **TilingKey 编码**：
+> | Key | dtype | 计算类型 | 模式 | 说明 |
+> |-----|-------|---------|------|------|
+> | 101 | fp16/fp32 | fp32 | Full-Load | fp16 通过 DIST_UNPACK 提升到 fp32 |
+> | 102 | bf16 | fp32 | Full-Load | bf16 需要先 cast fp32 |
+>
+> **BlockDim**：blockDim = min(GetCoreNum(), M)，每核处理 ceil(M / blockDim) 行
+>
+> **每核切分**：Full-Load 模式下每行整行载入，tileLength = K（对齐到 32B）；loopCount = 分配到本核的行数
+>
+> **尾块**：最后一核的行数 = M - (blockDim - 1) * rowsPerCore
+>
+> **Buffer**：inputBuf = K * sizeof(fp32)，outputBuf = 同上，tmpBuf = K * sizeof(fp32)（reduce 中间结果）
+
+### 内存估算 — 不合格 vs 合格
+
+**不合格**：
+> 预估 UB 使用量约 64KB，在 UB 容量范围内。
+
+**合格**：
+> | Buffer | 用途 | 大小公式 | 示例（K=4096, fp32） |
+> |--------|------|---------|---------------------|
+> | inputBuf | 一行输入数据 | K * sizeof(fp32) | 4096 * 4 = 16KB |
+> | outputBuf | 一行输出数据 | K * sizeof(dtype_out) | 4096 * 2 = 8KB (fp16) |
+> | tmpBuf | reduce 中间结果 | K * sizeof(fp32) | 4096 * 4 = 16KB |
+> | gammaBuf | gamma 参数 | K * sizeof(fp32) | 4096 * 4 = 16KB |
+> | **合计** | | | **56KB** |
+>
+> UB 容量 192KB，占用 56KB (29%)，Full-Load 可行。若 K=32768 则占用 448KB，超出 UB，需要 Split 模式。
+
 ## 融合算子知识加载规则
 
 当 spec.json 包含非空 `reference_algorithm_cards` 时，在开始设计之前，**必须**：
