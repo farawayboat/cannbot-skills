@@ -7,8 +7,12 @@ Covers:
   and PytorchBackend for others
 - CannsimBackend.build() success and failure paths (mocked subprocess)
 - CannsimBackend.run_perf() and run_precision() basic contracts
+- PytorchBackend full implementation: build, run_perf, run_precision,
+  _generate_bench_script, _run_bench_script (all mocked subprocess)
 """
 
+import json
+import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch, PropertyMock
@@ -282,31 +286,354 @@ class TestCannsimBackendPerfAndPrecision:
 
 
 # ---------------------------------------------------------------------------
-# Task 2: PytorchBackend stub — should be importable and raise NotImplementedError
+# Task 3: PytorchBackend._generate_bench_script — content validation
 # ---------------------------------------------------------------------------
 
-class TestPytorchBackendStub:
-    def test_importable(self):
-        from scripts.fusion_ops.experiment.backends.pytorch_backend import PytorchBackend
-        assert PytorchBackend is not None
+class TestPytorchGenerateBenchScript:
+    """Validate the content of the generated benchmark Python script."""
 
-    def test_build_raises_not_implemented(self):
-        exp = _make_experiment(soc="Ascend910B")
-        backend = PytorchBackend(exp)
-        with pytest.raises(NotImplementedError):
-            backend.build(_make_op())
+    def _backend(self) -> PytorchBackend:
+        return PytorchBackend(_make_experiment(soc="Ascend910B"))
 
-    def test_run_perf_raises_not_implemented(self):
-        exp = _make_experiment(soc="Ascend910B")
-        backend = PytorchBackend(exp)
-        with pytest.raises(NotImplementedError):
-            backend.run_perf(_make_op(), shape=[1, 256], dtype="fp32")
+    def test_imports_torch(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "import torch" in script
 
-    def test_run_precision_raises_not_implemented(self):
-        exp = _make_experiment(soc="Ascend910B")
-        backend = PytorchBackend(exp)
-        with pytest.raises(NotImplementedError):
-            backend.run_precision(_make_op(), shape=[1, 256], dtype="fp32")
+    def test_imports_torch_npu(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "import torch_npu" in script
+
+    def test_warmup_10_iterations(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "WARMUP = 10" in script
+
+    def test_bench_100_iterations(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "ITERS = 100" in script
+
+    def test_uses_npu_event(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "torch.npu.Event" in script
+
+    def test_outputs_json_with_elapsed_ms(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "json" in script.lower()
+        assert "elapsed_ms" in script
+
+    def test_json_includes_status_key(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert '"status"' in script or "'status'" in script
+
+    def test_json_includes_input_key(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert '"input"' in script or "'input'" in script
+
+    def test_json_includes_output_key(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert '"output"' in script or "'output'" in script
+
+    def test_fp16_maps_to_torch_float16(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp16")
+        assert "torch.float16" in script
+
+    def test_fp32_maps_to_torch_float32(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "torch.float32" in script
+
+    def test_bf16_maps_to_torch_bfloat16(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "bf16")
+        assert "torch.bfloat16" in script
+
+    def test_shape_included_in_script(self):
+        script = self._backend()._generate_bench_script("square", [2, 128], "fp32")
+        assert "128" in script
+
+    def test_places_tensor_on_npu(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "npu" in script.lower()
+
+    def test_npu_synchronize_called(self):
+        script = self._backend()._generate_bench_script("square", [1, 256], "fp32")
+        assert "synchronize" in script
+
+
+# ---------------------------------------------------------------------------
+# Task 3: PytorchBackend._run_bench_script — subprocess parsing
+# ---------------------------------------------------------------------------
+
+class TestPytorchRunBenchScript:
+    """_run_bench_script parses JSON output and handles error cases."""
+
+    def _backend(self) -> PytorchBackend:
+        return PytorchBackend(_make_experiment(soc="Ascend910B"))
+
+    def _ok_json(self, elapsed_ms: float = 3.14) -> str:
+        return json.dumps({
+            "status": "OK",
+            "elapsed_ms": elapsed_ms,
+            "input": [1.0, 2.0],
+            "output": [1.0, 4.0],
+        })
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_parses_ok_result(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._ok_json(), stderr=""
+        )
+        result = self._backend()._run_bench_script("dummy")
+        assert result["status"] == "OK"
+        assert abs(result["elapsed_ms"] - 3.14) < 1e-6
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_nonzero_returncode_gives_failed(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=1, stdout="", stderr="NPU error"
+        )
+        result = self._backend()._run_bench_script("dummy")
+        assert result["status"] == "FAILED"
+
+    @patch(
+        "scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run",
+        side_effect=subprocess.TimeoutExpired("python", 60),
+    )
+    def test_timeout_gives_timeout_status(self, _mock):
+        result = self._backend()._run_bench_script("dummy")
+        assert result["status"] == "TIMEOUT"
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_invalid_json_gives_failed(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout="not valid json", stderr=""
+        )
+        result = self._backend()._run_bench_script("dummy")
+        assert result["status"] == "FAILED"
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_empty_stdout_gives_failed(self, mock_run):
+        mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+        result = self._backend()._run_bench_script("dummy")
+        assert result["status"] == "FAILED"
+
+
+# ---------------------------------------------------------------------------
+# Task 3: PytorchBackend.build()
+# ---------------------------------------------------------------------------
+
+class TestPytorchBackendBuild:
+    """build() invokes bash build.sh --pkg targeting the experiment's SoC."""
+
+    def _backend(self) -> PytorchBackend:
+        return PytorchBackend(_make_experiment(soc="Ascend910B"))
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.WORKSPACE")
+    def test_build_success(self, mock_ws, mock_run, tmp_path):
+        mock_ws.__truediv__ = lambda self, other: tmp_path / other
+        (tmp_path / "ops-math").mkdir(parents=True)
+        mock_run.return_value = MagicMock(returncode=0, stdout="Build OK", stderr="")
+        result = self._backend().build(_make_op())
+        assert isinstance(result, BuildResult)
+        assert result.success is True
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.WORKSPACE")
+    def test_build_failure(self, mock_ws, mock_run, tmp_path):
+        mock_ws.__truediv__ = lambda self, other: tmp_path / other
+        (tmp_path / "ops-math").mkdir(parents=True)
+        mock_run.return_value = MagicMock(
+            returncode=1, stdout="", stderr="compile error"
+        )
+        result = self._backend().build(_make_op())
+        assert isinstance(result, BuildResult)
+        assert result.success is False
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.WORKSPACE")
+    def test_build_uses_pkg_flag(self, mock_ws, mock_run, tmp_path):
+        mock_ws.__truediv__ = lambda self, other: tmp_path / other
+        (tmp_path / "ops-math").mkdir(parents=True)
+        captured = []
+        def capture(cmd, **kw):
+            captured.append(cmd)
+            return MagicMock(returncode=0, stdout="", stderr="")
+        mock_run.side_effect = capture
+        self._backend().build(_make_op())
+        assert captured and "--pkg" in str(captured[0])
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.WORKSPACE")
+    def test_build_uses_910b_soc(self, mock_ws, mock_run, tmp_path):
+        mock_ws.__truediv__ = lambda self, other: tmp_path / other
+        (tmp_path / "ops-math").mkdir(parents=True)
+        captured = []
+        def capture(cmd, **kw):
+            captured.append(cmd)
+            return MagicMock(returncode=0, stdout="", stderr="")
+        mock_run.side_effect = capture
+        self._backend().build(_make_op())
+        assert captured and "910" in str(captured[0])
+
+    @patch(
+        "scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run",
+        side_effect=subprocess.TimeoutExpired("bash", 600),
+    )
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.WORKSPACE")
+    def test_build_timeout_returns_failure(self, mock_ws, _mock, tmp_path):
+        mock_ws.__truediv__ = lambda self, other: tmp_path / other
+        (tmp_path / "ops-math").mkdir(parents=True)
+        result = self._backend().build(_make_op())
+        assert result.success is False
+        assert "timeout" in result.log.lower() or "timed" in result.log.lower()
+
+
+# ---------------------------------------------------------------------------
+# Task 3: PytorchBackend.run_perf()
+# ---------------------------------------------------------------------------
+
+class TestPytorchBackendRunPerf:
+    """run_perf() generates + executes bench script, returns PerfResult."""
+
+    def _backend(self) -> PytorchBackend:
+        return PytorchBackend(_make_experiment(soc="Ascend910B"))
+
+    def _ok_json(self, elapsed_ms: float = 5.0) -> str:
+        return json.dumps({
+            "status": "OK", "elapsed_ms": elapsed_ms,
+            "input": [0.5] * 8, "output": [0.25] * 8,
+        })
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_returns_perf_result(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._ok_json(), stderr=""
+        )
+        result = self._backend().run_perf(_make_op(), [1, 256], "fp32")
+        assert isinstance(result, PerfResult)
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_ok_status_with_elapsed_ms(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._ok_json(elapsed_ms=7.5), stderr=""
+        )
+        result = self._backend().run_perf(_make_op(), [1, 256], "fp32")
+        assert result.status == "OK"
+        assert abs(result.elapsed_ms - 7.5) < 1e-6
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_cycles_are_none(self, mock_run):
+        """PyTorch backend has no cycle counter."""
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._ok_json(), stderr=""
+        )
+        result = self._backend().run_perf(_make_op(), [1, 256], "fp32")
+        assert result.generated_cycles is None
+        assert result.original_cycles is None
+
+    @patch(
+        "scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run",
+        side_effect=subprocess.TimeoutExpired("python", 60),
+    )
+    def test_timeout_status(self, _mock):
+        result = self._backend().run_perf(_make_op(), [1, 256], "fp32")
+        assert result.status == "TIMEOUT"
+        assert result.elapsed_ms is None
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_failure_status(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=1, stdout="", stderr="error"
+        )
+        result = self._backend().run_perf(_make_op(), [1, 256], "fp32")
+        assert result.status == "FAILED"
+        assert result.elapsed_ms is None
+
+
+# ---------------------------------------------------------------------------
+# Task 3: PytorchBackend.run_precision()
+# ---------------------------------------------------------------------------
+
+class TestPytorchBackendRunPrecision:
+    """run_precision() compares NPU output against CPU golden reference."""
+
+    def _backend(self) -> PytorchBackend:
+        return PytorchBackend(_make_experiment(soc="Ascend910B"))
+
+    def _payload(self, inputs, outputs) -> str:
+        return json.dumps({
+            "status": "OK", "elapsed_ms": 1.0,
+            "input": inputs, "output": outputs,
+        })
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_returns_precision_result(self, mock_run):
+        n = 16
+        inputs = [float(i + 1) for i in range(n)]
+        outputs = [x * x for x in inputs]
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._payload(inputs, outputs), stderr=""
+        )
+        result = self._backend().run_precision(_make_op("square"), [n], "fp32")
+        assert isinstance(result, PrecisionResult)
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_perfect_square_passes(self, mock_run):
+        """Perfect square output → cos_sim ≈ 1.0 → PASS verdict."""
+        n = 16
+        inputs = [float(i + 1) for i in range(n)]
+        outputs = [x * x for x in inputs]
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._payload(inputs, outputs), stderr=""
+        )
+        result = self._backend().run_precision(_make_op("square"), [n], "fp32")
+        assert result.verdict in ("PASS", "PASS_MARGINAL")
+        cos_sim = result.generated_vs_golden.get("cos_sim")
+        assert cos_sim is not None and cos_sim > 0.99
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_zero_output_fails(self, mock_run):
+        """All-zeros output should fail precision check."""
+        n = 16
+        inputs = [float(i + 1) for i in range(n)]
+        outputs = [0.0] * n
+        mock_run.return_value = MagicMock(
+            returncode=0, stdout=self._payload(inputs, outputs), stderr=""
+        )
+        result = self._backend().run_precision(_make_op("square"), [n], "fp32")
+        assert result.verdict == "FAIL"
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_failed_subprocess_gives_fail(self, mock_run):
+        mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="err")
+        result = self._backend().run_precision(_make_op("square"), [256], "fp32")
+        assert result.verdict == "FAIL"
+        assert result.generated_vs_golden == {}
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_unknown_op_gives_fail(self, mock_run):
+        """Unknown op with no golden reference → FAIL, empty metrics."""
+        mock_run.return_value = MagicMock(
+            returncode=0,
+            stdout=self._payload([1.0, 2.0], [2.0, 4.0]),
+            stderr="",
+        )
+        result = self._backend().run_precision(
+            _make_op("custom_unknown_xyz"), [2], "fp32"
+        )
+        assert isinstance(result, PrecisionResult)
+        assert result.verdict == "FAIL"
+        assert result.generated_vs_golden == {}
+
+    @patch("scripts.fusion_ops.experiment.backends.pytorch_backend.subprocess.run")
+    def test_shape_and_dtype_preserved(self, mock_run):
+        n = 4
+        mock_run.return_value = MagicMock(
+            returncode=0,
+            stdout=self._payload([1.0] * n, [1.0] * n),
+            stderr="",
+        )
+        result = self._backend().run_precision(_make_op("square"), [n], "fp16")
+        assert result.shape == [n]
+        assert result.dtype == "fp16"
 
 
 if __name__ == "__main__":

@@ -39,6 +39,9 @@ class PerfResult:
     ratio: float | None = None
     shape: list | None = None
     dtype: str | None = None
+    # PyTorch backend fields (real-device wall-clock timing)
+    elapsed_ms: float | None = None
+    status: str = "OK"  # "OK" / "FAILED" / "TIMEOUT"
 
 
 @dataclass
