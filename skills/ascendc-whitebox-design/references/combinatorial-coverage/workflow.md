@@ -197,8 +197,6 @@ Step 3.4  运行校验脚本 validate_topology.py
 
 ---
 
----
-
 ## Step 6：多类别覆盖率校验
 
 **子 agent prompt 模板**：参考 [S6_coverage_prompt.md](prompt/S6_coverage_prompt.md)

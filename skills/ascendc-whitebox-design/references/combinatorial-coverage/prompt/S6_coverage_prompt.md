@@ -61,6 +61,53 @@ M_A = cases.json 中实际出现的有效枚举因子取值组合数（filter �
 
 **判断规则**：candidates 是一个 list，且每个元素都是不可细分的离散值（字符串、布尔、整数）。candidates 是 dict（如按 dtype 分组的嵌套结构）的因子不参与排列。
 
+#### 枚举因子自动判定算法（确定性，无歧义）
+
+```python
+ENUM_EXCLUDED_TYPES = {"shape", "value", "value_range"}
+
+for each (factor_key, factor_info) in s3.factors:
+    if factor_info.sampling != "enumerate":
+        EXCLUDE
+    candidates = factor_info.get("candidates", [])
+    if not isinstance(candidates, list) or len(candidates) == 0:
+        EXCLUDE
+    if all(isinstance(c, (str, bool, int)) for c in candidates):
+        INCLUDE as enum factor
+    else:
+        EXCLUDE (nested dict or contains float/list elements)
+```
+
+**去重规则**（M_A 计算核心）：
+
+A 类只关心枚举因子的离散取值组合。shape、value_range、value 等连续因子不参与去重 key。**同一个 L0 枚举组合因 shape 不同而产生的多条 case，对 A 类而言是同一条组合，必须去重。**
+
+```
+for each context:
+    filtered = filter_cases_by_context(context)
+    enum_tuples = set()
+    for case in filtered:
+        snapshot = tuple(case[factor_key] for factor_key in free_enum_factors)
+        enum_tuples.add(snapshot)
+    M_context = len(enum_tuples)
+```
+
+#### M_A / N_A 上限守卫（强制校验）
+
+**计算 M_A 后必须执行以下校验，覆盖率超过 100% 是确定性错误：**
+
+```
+assert M_A <= N_A, else:
+    FAIL + 诊断信息（列出重复的枚举组合）
+assert M_A <= len(cases), else:
+    FAIL（去重后组合数不应超过 case 总数）
+```
+
+超过 100% 的覆盖率可能原因：
+1. M_A 未按枚举因子去重（最常见：将 shape 变体视为不同组合）
+2. N_A 计算遗漏约束（理论数被低估）
+3. 自由因子识别错误（将非自由因子纳入排列）
+
 ### B. 值域覆盖率
 
 ```
@@ -321,7 +368,29 @@ N_C = context 总数 × 3
 
 ### Step 3：获取实际覆盖数
 
-#### 3a. 用 filter 获取 M_A（参数组合实际覆盖数）
+#### 3a. 用 enum_coverage 获取 M_A（参数组合实际覆盖数）
+
+**推荐方式**：使用 cases_tool.py 的 `enum_coverage` 子命令，自动完成枚举因子判定 + 去重 + 上下限守卫：
+
+```
+python {cases_tool_path} {cases_path} enum_coverage --s3 {s3_path}
+```
+
+输出示例：
+```
+Enum factors (N): [dtype, dimensions, exist, format, ...]
+Context anchors: [(x1, x1.dtype, x1.dimensions)]
+Free factors:   [gamma.dimensions, epsilon.exist, ...]
+--------------------------------------------------------------------------------
+  Context (x1.dtype=bfloat16, x1.dimensions=1)              M=2    N=2    100.0%  PASS  free: gamma.dimensions∈{1}, epsilon.exist∈{False, True}
+  Context (x1.dtype=bfloat16, x1.dimensions=2)              M=4    N=4    100.0%  PASS  free: gamma.dimensions∈{1,2}, epsilon.exist∈{False, True}
+  ...
+--------------------------------------------------------------------------------
+M_A=72, N_A=72, Coverage=100.0%
+Guard: M_A <= N_A -> PASS
+```
+
+**备用方式（仅当 enum_coverage 不可用时）**：通过 cases_tool.py 的 filter/stats 子命令手动计算，步骤如下：
 
 对每个 context：
 
@@ -436,14 +505,15 @@ for c in cases:
     if dtype and rank:
         ctx_scales[(dtype, rank)].add(shape_scale(shape))
 
-# 输出统计表
+# 输出统计表（context 标签带参数名，多锚点时按定义顺序排列）
 all_scales = {'S', 'M', 'L'}
 for ctx in sorted(ctx_scales.keys()):
     actual = ctx_scales[ctx]
     missing = all_scales - actual
     marks = ''.join(s if s in actual else '✗' for s in ['S', 'M', 'L'])
     status = 'PASS' if not missing else f'FAIL miss:{sorted(missing)}'
-    print(f'[{ctx[0]}, rank={ctx[1]}]  {marks}  {len(actual)}/3  {status}')
+    ctx_label = f'Context ({context_param}.dtype={ctx[0]}, {context_param}.dimensions={ctx[1]})'
+    print(f'{ctx_label:<55} {marks}  {len(actual)}/3  {status}')
 ```
 
 对 M_context < 3 的 context，记录缺失的规模级别。
@@ -458,7 +528,17 @@ M_C = Σ 各 context 的实际规模级别数
 
 ## 输出格式
 
-按 [`templates/coverage-report.md`](../templates/coverage-report.md) 模板整理为结构化报告。**报告必须写入文件** `{report_path}`，写入后打印文件路径确认。
+按 [`templates/coverage-report.md`](../templates/coverage-report.md) 模板整理为 **标准 Markdown 格式**报告。**报告必须写入文件** `{report_path}`，写入后打印文件路径确认。
+
+### Markdown 格式要求（强制）
+
+1. 使用 `#` / `##` Markdown 标题语法，**禁止**使用 `===`、`━━━` 等纯文本分隔线作为标题
+2. A/B/C 类的数据必须使用 Markdown 表格语法 `| col1 | col2 |`，**禁止**使用纯文本手动画表格
+3. Context 标签在表格中使用 `({param}.dtype={值}, {param}.dimensions={值})` 格式
+4. free 字段使用完整 `param.field∈{val1, val2}` 格式
+5. FAIL 状态用 `**FAIL**` 粗体强调，PASS 用普通文本
+6. 缺失项使用 `>` 引用块展示
+7. 综合判定和守卫验证均使用 Markdown 表格
 
 ## 约束传播规则（用于 Step 1d 锁定推导）
 
@@ -499,11 +579,12 @@ cond_require 依赖: 如果存在约束 "A==val → B==req"，
 
 ## 严格禁止
 
-1. A 类计算禁止写临时 Python 脚本——通过 cases_tool.py 的 filter/stats 子命令完成（脚本路径: {cases_tool_path}）
+1. A 类计算禁止写临时 Python 脚本——通过 cases_tool.py 的 filter/stats/enum_coverage 子命令完成（脚本路径: {cases_tool_path}）。优先使用 `enum_coverage` 子命令（内置枚举因子自动判定 + 去重 + 上限守卫）。
 2. B/C 类统计允许写一次性脚本读取 cases.json，但脚本只输出分类统计结果，禁止将 cases.json 逐条内容引入 LLM 上下文
 3. 禁止跳过约束传播——因子的锁定状态必须沿 s3 约束链逐步推导
 4. 禁止将连续值因子（shape/value/value_range）纳入 A 类组合计算
 5. 禁止修改原始文件——cases_tool.py 和一次性脚本只读取 cases.json，不写入
+6. **禁止输出超过 100% 的覆盖率而不触发 FAIL**——如果 M_A > N_A 或 M_B > N_B 或 M_C > N_C，必须判定 FAIL 并输出诊断信息
 
 ---
 
@@ -527,10 +608,11 @@ Step 6.3  子 agent 获取实际覆盖数：
             - B 类：一次性脚本读取 cases.json value_range 分类 → M_B
             - C 类：一次性脚本读取 cases.json shape 规模分类 → M_C
 Step 6.4  生成综合报告：
-            - 将完整报告写入 {report_path}
-            - 主 agent 判定结果：
-            ├─ A ≥ 95% 且 B ≥ 80% 且 C ≥ 80% → ALL PASS → 合格
-            └─ 任一类别不达标 → FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
+             - 将完整报告写入 {report_path}
+             - **校验门**：assert M_A <= N_A, M_B <= N_B, M_C <= N_C，任一超过 100% → FAIL + 诊断
+             - 主 agent 判定结果：
+             ├─ A ≥ 95% 且 B ≥ 80% 且 C ≥ 80% 且 所有覆盖率 ≤ 100% → ALL PASS → 合格
+             └─ 任一类别不达标或超过 100% → FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
 ```
 
 ## 占位符说明

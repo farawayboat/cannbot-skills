@@ -185,13 +185,34 @@ def golden_reference_{operator}({input_params}, {attr_params}, out_dtype, {outpu
     return {output1}.to(out_dtype), {output2}.to({output2_dtype}), ...
 ```
 
-### 5.4 输入 tensor 构造
+### 5.4 输入数据构造
+
+cases.json 中每个参数块包含 `param_type` 字段（值来自 s1 参数定义：`Tensor` / `Attribute`）。test 脚本**必须根据 `param_type` 区分数据构造方式**：
 
 ```python
-def _make_torch_data(shape, seed=42):
+# Tensor 参数：使用 value_range 生成数据
+if case[param_name]["param_type"] == "Tensor":
+    shape = case[param_name]["shape"]
+    value_range = case[param_name]["value_range"]  # [lo, hi] 格式
+    data_f64 = _make_torch_data(shape, value_range, dtype=torch.float64)
+
+# Attribute/Scalar 参数：直接使用 value
+if case[param_name]["param_type"] == "Attribute":
+    attr_value = case[param_name]["value"]  # 标量值
+    # 如果 exist==False，使用默认值
+    if not case[param_name].get("exist", True):
+        attr_value = {default_value}
+```
+
+#### Tensor 数据构造函数
+
+```python
+def _make_torch_data(shape, value_range, seed=42):
+    lo, hi = value_range
     gen = torch.Generator()
     gen.manual_seed(seed)
-    return torch.randn(shape, dtype=torch.float64, generator=gen)
+    t = torch.empty(shape, dtype=torch.float64).uniform_(lo, hi)
+    return t
 ```
 
 **使用模式**（严格遵守 dtype 转换链）：
@@ -489,6 +510,7 @@ pytest test_{operator}.py -k test_debug -s
 
 **正确性：**
 - [ ] DTYPE_MAP 覆盖 cases.json 中所有 dtype？
+- [ ] 是否根据 `param_type` 区分了 Tensor 和 Attribute 的数据构造方式？Tensor 读 `value_range` 生成数据，Attribute 读 `value` 直接使用标量？
 - [ ] tensor shape 构造与 case 一致？
 - [ ] 可选参数 exist==True/False 分支正确？
 - [ ] golden 公式与 aclnn 文档一致？
@@ -512,12 +534,22 @@ pytest test_{operator}.py -k test_debug -s
   - **FAILED（其他错误）**：case id、错误类型、错误信息
 - [ ] 精度失败（xfail）分析根因：golden reference 公式错误 / rtol/atol 过严 / NPU 实现差异 / dtype 转换问题
 - [ ] 其他错误（FAILED）分析根因：Tiling 失败 / Kernel 缺失 / 内存不足等
+- [ ] **打印 PrecisionNpu 全部用例执行汇总表**（必须输出，不允许省略）：
+  ```
+  PrecisionNpu Execution Summary (N cases):
+  | Category            | Total | PASSED | XFAIL | FAILED | SKIPPED |
+  |---------------------|-------|--------|-------|--------|---------|
+  | test_precision_npu  | {N}   | {P}    | {X}   | {F}    | {S}     |
+  ```
+  使用 `pytest -k Test{Operator}PrecisionNpu -v --tb=no` 获取结果，从输出中解析 PASSED/XFAIL/FAILED/SKIPPED 计数。
+  **无 NPU 环境时全部 SKIP 也必须打印汇总**，明确标注 `(NPU unavailable, all SKIPPED)`。
+  此汇总表必须在子 agent 的最终报告中输出，作为"文件已生成"的必要条件。
 
 **发现问题就修，修完再报告。**
 
 ## 严格禁止
 
-1. 禁止跳过铁律验证——不跑 `py_compile`、`--collect-only`、`PrecisionNpu` 就声称"文件已生成"
+1. 禁止跳过铁律验证——不跑 `py_compile`、`--collect-only`、`PrecisionNpu` 就声称"文件已生成"。PrecisionNpu 运行后**必须打印执行汇总表**（包含 PASSED/XFAIL/FAILED/SKIPPED 计数），即使全部 SKIP 也必须输出
 2. 禁止手写参数组合——必须从 cases.json 中读取全部用例
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止硬编码 golden reference 公式——必须从 aclnn 文档中提取
