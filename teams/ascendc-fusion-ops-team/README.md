@@ -16,7 +16,7 @@ claude
 **第二步：用一句话描述你的需求**
 
 ```
-帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
+我想把 rms_norm 和 dynamic_mx_quant 融合成一个算子，目标平台 ascend950
 ```
 
 **第三步：系统自动运行流水线**
