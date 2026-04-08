@@ -40,7 +40,6 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
 - [新建算子流程](#新建算子流程)
 - [调试修复流程](#调试修复流程)
 - [Benchmark 对比系统](#benchmark-对比系统)
-- [Skill 命令](#skill-命令)
 - [平台与编程范式](#平台与编程范式)
 - [知识资源](#知识资源)
 - [脚本工具](#脚本工具)
@@ -363,22 +362,6 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 ```
 
 产出：`output/<op>/comparison_report.json` + `comparison_report.md`
-
----
-
-## Skill 命令
-
-在 Claude Code 中通过 `/命令` 调用：
-
-| 命令 | 用途 |
-|------|------|
-| `/compile` | 编译算子（build.sh） |
-| `/cannsim` | Ascend950 仿真（cannsim） |
-| `/ttk` | TBEToolkits 真机/仿真测试 |
-| `/precision-verify` | 精度验证（cannsim 输出 vs golden） |
-| `/perf-tuning` | 性能分析与调优 |
-| `/gitcode` | GitCode 平台操作（PR、Issue 等） |
-| `/skill-creator` | 创建新 Skill |
 
 ---
 
