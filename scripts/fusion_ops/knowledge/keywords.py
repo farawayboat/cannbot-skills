@@ -161,6 +161,11 @@ def _extract_from_text(text: str) -> set[str]:
             text, re.IGNORECASE):
         keywords.add(m.group(1).lower())
 
+    # Plain word tokens (for free-text queries like "sqrt pitfalls elementwise")
+    for word in re.findall(r'\b([a-zA-Z_]\w{2,})\b', text):
+        if word.lower() not in STOP_WORDS:
+            keywords.add(word)
+
     # Explicit pattern keywords: (search_pattern, canonical_keyword_to_add)
     # search_pattern uses regex; canonical is stored in the result set.
     _PATTERN_KEYWORDS = [

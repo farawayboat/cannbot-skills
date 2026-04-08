@@ -52,14 +52,25 @@ class RankedResult:
 # Stage 1: Structural filtering
 # ---------------------------------------------------------------------------
 
+_PLATFORM_ALIASES = {
+    "910b": "910b-membase",
+    "950": "950-regbase",
+}
+
 def _platform_matches(entry_platform: str, query_platform: str) -> bool:
     """Return True if the note's platform is compatible with the query platform.
 
     A note matches if:
     - Its platform equals the query platform (exact match)
     - Its platform is "common" (universally applicable)
+    - Its platform is a known alias (e.g. "910b" matches "910b-membase")
     """
-    return entry_platform == query_platform or entry_platform == "common"
+    if entry_platform == query_platform or entry_platform == "common":
+        return True
+    # Normalize both sides via alias table
+    norm_entry = _PLATFORM_ALIASES.get(entry_platform, entry_platform)
+    norm_query = _PLATFORM_ALIASES.get(query_platform, query_platform)
+    return norm_entry == norm_query
 
 
 def _compute_tag_overlap(entry: NoteEntry, query_keywords: set[str]) -> int:

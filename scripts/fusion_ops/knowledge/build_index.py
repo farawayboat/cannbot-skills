@@ -142,7 +142,7 @@ def build_index(
             auto_extracted = bool(summary)
 
         entry = NoteEntry(
-            path=str(rel_path),
+            path=f"notes/{rel_path}",
             type=fm.get("type", ""),
             platform=fm.get("platform", ""),
             tags=fm.get("tags", []),

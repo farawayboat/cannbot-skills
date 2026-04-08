@@ -60,6 +60,9 @@ def parse_note(path: Path) -> Optional[tuple[dict, str]]:
         elif key in _BOOL_FIELDS:
             fm[key] = value.lower() in ("true", "yes", "1")
         else:
+            # Strip surrounding quotes from scalar values
+            if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
+                value = value[1:-1]
             fm[key] = value
 
     # Ensure defaults for all expected fields
