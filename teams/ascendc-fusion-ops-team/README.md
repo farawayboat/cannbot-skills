@@ -131,6 +131,15 @@ leaky_relu 编译报错：error: no matching function for call to 'DoTiling'
 ascend950 上的 reduce_sum 应该用什么 tiling 策略？full-load 和 non-full-load 有什么区别？
 ```
 
+**示例 5：提前定制设计方案**
+
+```
+先填写 references/guidelines/design-template.md 中的关键决策，然后说：
+按这个模板帮我生成 mish 算子的 design
+```
+
+系统基于你的技术偏好生成 design.md，减少生成后的修改。
+
 ---
 
 ### 常见问题
