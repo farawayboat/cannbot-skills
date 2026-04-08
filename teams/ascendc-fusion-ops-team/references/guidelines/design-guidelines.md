@@ -4,20 +4,86 @@
 
 ## design.md 必须包含的章节列表
 
-1. **基本信息** — 算子名、类名、类别、目标 repo
-2. **编程范式** — regbase / membase，选择理由
-3. **计算流程** — regbase 或 membase 的数据流描述
-4. **数值格式说明**（精度敏感算子必填）— 数据格式位级说明、关键常量标注、量化算法推导、端到端数值示例、类型转换管线
-5. **性能策略**（归约/normalization 类算子必填）— Full-Load 可行性分析、归约策略、行处理模式、rsqrt 计算方式、尾部对齐填充策略、Workspace vs Recompute、Buffer 策略、参考实现
-6. **Tiling 策略** — 框架选择、TilingKey 方案、Workspace、BlockDim
-7. **内存估算** — 输入 buffer、输出 buffer、临时 buffer
-8. **Dtype 分发** — dtype / 计算类型 / TilingKey 映射表
-9. **文件清单** — 完整文件列表，标注每个文件属于哪个 Phase
-10. **参考算子** — 参考算子及复用模式说明
-11. **Phase 1: Host + Skeleton** — Tiling 策略详解、Kernel 骨架、Phase 1 编译验证要点
-12. **Phase 2: Kernel Implementation** — 计算逻辑、实现细节
-13. **Smoke Test（M1 验证用）** — dtype、shape、预期行为
-14. **组件算子知识来源**（融合算子必填）— 每个组件参考了哪张卡片
+每个章节的"必须包含"是质量基线 — design.md 缺少这些内容项视为不合格。
+
+1. **基本信息** — 必须包含：
+   - 算子名（op_name）、类名（class_name）、类别（category）、目标 repo
+   - 目标平台和 kernel_mode
+   - invoke_mode（full / direct）
+   - 参考模板卡片名
+
+2. **编程范式** — 必须包含：
+   - 选择的范式（regbase / membase / dag）
+   - 选择理由（为什么选这个范式而不是其他的，至少一句话）
+
+3. **计算流程** — 必须包含：
+   - 完整的数据流图（从 GM 输入到 GM 输出，用 ASCII 图或步骤列表）
+   - 每一步使用的具体 API 或指令名称（不能只写"计算"）
+   - 中间数据的 dtype 和形状变化
+   - 类型提升/cast 的位置和原因
+   - 如果有多条 dtype 路径（如 bf16 单独路径），每条都要画出来
+
+4. **数值格式说明**（精度敏感算子必填）— 必须包含：
+   - 数据格式的位级布局（sign/exponent/mantissa 位数、偏移量）
+   - 关键常量标注表（每个十六进制/魔数常量的名称、值、含义、推导过程）
+   - 量化算法的逐步数学推导（从公式到位操作）
+   - 至少一个端到端数值示例（用具体数字走完整个流程）
+   - 类型转换管线表（每次 cast 的 from/to/mode/原因）
+
+5. **性能策略**（归约/归一化类算子必填）— 必须包含：
+   - Full-Load 可行性分析（UB 预算公式、单行内存占用计算、判定结论）
+   - 归约策略（具体使用哪个 Reduce API，禁止 for 循环标量归约）
+   - 如果支持 Split 模式：行内切分的 tileK 计算公式
+   - 尾部对齐填充策略（不足对齐时如何处理，填充值是什么）
+   - Workspace vs Recompute 决策及理由
+   - Buffer 策略（Double Buffer / Single Buffer，选择理由）
+
+6. **Tiling 策略** — 必须包含：
+   - 框架选择及理由（为什么选 manual_elewise 而不是 ElewiseBaseTiling 等）
+   - TilingKey 编码表（每个 key 值 → dtype 组合 + 处理模式）
+   - BlockDim 计算公式（如何从设备核心数推导）
+   - 每核数据切分逻辑（按行/按元素/按 block，含计算公式）
+   - 尾块处理方案（不足一个 tile 时如何处理）
+   - UB buffer 分配方案（每个 buffer 多大、为什么这样分）
+
+7. **内存估算** — 必须包含：
+   - 每个 buffer 的名称、用途、大小计算公式
+   - 总 UB 占用量 vs UB 容量，明确是否富余
+   - 如果需要 Workspace：大小计算公式
+
+8. **Dtype 分发** — 必须包含：
+   - dtype → 计算类型 → TilingKey 的映射表
+   - 每种 dtype 的特殊处理（如 bf16 需要额外 cast）
+
+9. **文件清单** — 必须包含：
+   - 完整的文件目录树（包含完整路径）
+   - 每个文件标注属于 Phase 1 还是 Phase 2
+   - 文件名严格遵循命名规范（regbase: `{op_name}_regbase.h`、`{op_name}_tiling_arch35.cpp` 等）
+
+10. **参考算子** — 必须包含：
+    - 每个参考算子的名称
+    - 具体复用了什么（tiling 策略 / 计算模式 / 文件结构）
+    - 与当前算子的差异点
+
+11. **Phase 1: Host + Skeleton** — 必须包含：
+    - TilingData 结构体定义（列出所有字段及含义）
+    - Tiling 函数的核心逻辑（多核分配、UB 切分、TilingKey 选择）
+    - Kernel 骨架代码结构（Process/CopyIn/Compute/CopyOut 或 __VEC_SCOPE__ 结构）
+    - Phase 1 编译验证要点
+
+12. **Phase 2: Kernel Implementation** — 必须包含：
+    - 计算逻辑的 API 调用序列（带函数签名）
+    - 每个 API 调用的参数含义
+    - 边界条件处理
+
+13. **Smoke Test（M1 验证用）** — 必须包含：
+    - 至少 3 个测试用例（覆盖不同 dtype、不同 shape）
+    - 每个用例的输入 shape、dtype、预期行为
+    - 精度容忍度
+
+14. **组件算子知识来源**（融合算子必填）— 必须包含：
+    - 每个组件对应的知识卡片名称
+    - 卡片路径
 
 ## 融合算子知识加载规则
 
