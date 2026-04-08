@@ -37,7 +37,7 @@
 
 向用户分两批收集信息（AskUserQuestion 每次最多 4 个）：
 
-**第一批（核心参数，5 个问题）**：
+**第一批（核心参数，6 个问题）**：
 1. **目标运行平台**（必须确认），AskUserQuestion 必须提供以下选项（不可遗漏）：
    - **ascend950（推荐）**：regbase 范式，arch35 指令集，MicroAPI 编程模型
    - **ascend910b**：membase 范式，membase API 风格
@@ -49,13 +49,21 @@
    - **完整算子模式（默认）**：生成 op_host + op_kernel + op_api 多文件结构，输出算子包
    - **Kernel 直调模式**：生成单 .asc 文件，<<<>>> 直接编译运行，无需 aclnn 接口
    - 选择 "Kernel 直调" → 设置 `invoke_mode = "direct"`，MasterAgent 转到 Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`，**后续 Step 不再执行本文件**
-4. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
-5. **其他约束**：融合操作、精度要求、性能目标等
+4. **目标代码仓库**（确认开发模式为"完整算子"后追问）：
+   - **A) 官方仓库（默认）**：自动根据算子类别选择 ops-math/nn/cv/transformer
+   - **B) 自定义仓库**：从 config.yaml 的 `custom_repos` 中选择已配置的仓库
+   - **C) 克隆新仓库**：输入 git URL + 分支名，现场 clone 到 workspace_root 并自动追加到 config.yaml 的 `custom_repos`
+   - 选择 A → 沿用现有 category→repo 映射逻辑
+   - 选择 B → 列出 `custom_repos` 中所有仓库供用户选择，将选中的仓库路径作为 `repo`
+   - 选择 C → AskUserQuestion 收集 git URL 和分支名 → 执行 `git clone -b <branch> <url>` 到 `{workspace_root}/` 下 → 将新仓库追加到 config.yaml 的 `custom_repos` → 将新仓库路径作为 `repo`
+   - 选择 B/C 时，spec.json 的 `repo` 字段填写 custom_repos 的 key 值（如 `"my_ops"`）
+5. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
+6. **其他约束**：融合操作、精度要求、性能目标等
 
 **第二批（环境配置 + 补充，3 个问题）**：
-6. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？即当单行数据超过 UB 容量时，需要对行内数据进行切分处理。（可留空，默认不需要）
-7. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
-8. **推理后端**：Claude（推荐）还是 GLM
+7. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？即当单行数据超过 UB 容量时，需要对行内数据进行切分处理。（可留空，默认不需要）
+8. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
+9. **推理后端**：Claude（推荐）还是 GLM
 
 平台必须确认，其他可选。如果用户未指定平台，**主动询问**。
 第一批回答收到后立即提问第二批，不要等用户主动说。
