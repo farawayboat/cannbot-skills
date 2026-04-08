@@ -104,6 +104,13 @@
     - 每个组件对应的知识卡片名称
     - 卡片路径
 
+15. **Kernel Decomposition**（分段开发模式，条件必填）— 必须包含：
+    - 触发判定（VF/计算函数数量，是否 >= 2）
+    - Fragment Table（每个 fragment 的 name、type、input/output tensors、core APIs、math definition）
+    - 依赖关系（是否可并行）
+    - 详细格式见 `references/guidelines/kernel-decomposition-guidelines.md`
+    - **触发条件**：VF/计算函数 >= 2 时必填，否则省略此章节
+
 ## 合格 vs 不合格示例
 
 以下对比帮助判断 design.md 各章节是否达到质量基线。
