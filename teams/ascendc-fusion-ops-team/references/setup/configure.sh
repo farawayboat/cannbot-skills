@@ -99,6 +99,41 @@ tools:
   opencode_bin: "$OPENCODE_BIN"
 YAML
 
+# --- 3. 自定义仓库配置（可选） ---
+
+echo ""
+echo "自定义算子仓库配置（可选，直接回车跳过）"
+echo ""
+
+CUSTOM_REPOS=""
+while true; do
+    read -rp "自定义仓库名称 (直接回车结束): " REPO_NAME
+    if [ -z "$REPO_NAME" ]; then
+        break
+    fi
+    read -rp "  仓库路径 (相对于 workspace_root): " REPO_PATH
+    read -rp "  Git URL (可选，直接回车跳过): " REPO_URL
+    read -rp "  分支 (可选，直接回车跳过): " REPO_BRANCH
+    CUSTOM_REPOS="${CUSTOM_REPOS}  ${REPO_NAME}:\n    path: ${REPO_PATH}\n"
+    if [ -n "$REPO_URL" ]; then
+        CUSTOM_REPOS="${CUSTOM_REPOS}    url: \"${REPO_URL}\"\n"
+    fi
+    if [ -n "$REPO_BRANCH" ]; then
+        CUSTOM_REPOS="${CUSTOM_REPOS}    branch: \"${REPO_BRANCH}\"\n"
+    fi
+    echo "  ✓ 已添加 $REPO_NAME"
+    echo ""
+done
+
+if [ -n "$CUSTOM_REPOS" ]; then
+    cat >> "$CONFIG_FILE" << CUSTOM
+
+# 自定义算子仓库
+custom_repos:
+$(echo -e "$CUSTOM_REPOS")
+CUSTOM
+fi
+
 echo ""
 echo "========================================"
 echo " 配置完成！"
