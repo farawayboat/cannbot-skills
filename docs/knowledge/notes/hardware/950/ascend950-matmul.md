@@ -1,0 +1,14 @@
+---
+type: hardware
+platform: "950"
+verified: true
+source: "SDK / CANN docs"
+tags: [hardware, verified]
+---
+
+# Matmul
+
+- **默认 MKN**: 16,16,16 (FP16 基础块) (来源: CANN 文档)
+- **ubblock_size**: 32 字节 (来源: CANN 文档)
+
+---
