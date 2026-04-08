@@ -122,21 +122,24 @@ LLM 提取（一次调用）：
 更新 knowledge_index.json（摘要 + 标签 + 关联）
 ```
 
-### 4.3 自动分流规则
+### 4.3 写入策略：先写后审
 
-| confidence | type | 目标 |
-|------------|------|------|
-| high | pitfall, api_behavior | notes/ 正式目录 |
-| high | pattern, convention | notes/_pending/ |
-| medium | 任意 | notes/_pending/ |
-| low | 任意 | notes/_pending/ |
+**核心原则**：自动提取结果直接写入 notes/（不区分 _pending/），统一标记 `verified: false` + `auto_extracted: true`。最终确认点是代码评审/PR 审核，不是会话内人工审核。
 
-理由：pitfall 和 api_behavior 来源明确（编译错误、实际运行行为），高置信度时可信度够。pattern 和 convention 更主观，即使高置信度也建议人工确认。
+| confidence | type | 写入位置 | 检索行为 |
+|------------|------|---------|---------|
+| high | pitfall, api_behavior | notes/{type}/{platform}/ | 正常参与检索 |
+| high | pattern, convention | notes/{type}/{platform}/ | 参与检索，标记 unverified |
+| medium | 任意 | notes/_pending/ | 参与检索，降权 ×0.5 + 标记 unverified |
+| low | 任意 | notes/_pending/ | 参与检索，降权 ×0.5 + 标记 unverified |
+
+理由：高置信条目直接写入正式目录（`verified: false` 足以区分）；medium/low 进 _pending/ 是因为质量不确定，但仍参与检索以避免新发现被埋没。所有自动提取条目在 PR/代码审查时统一确认。
 
 ### 4.4 新笔记格式
 
 ```yaml
 ---
+note_id: kc_datacopy_int4_950
 type: knowledge_card
 platform: 950-regbase
 verified: false
@@ -147,7 +150,7 @@ confidence: high
 patterns: [elementwise]
 tags: [Add, float16, atomic]
 related_apis: [Add, SetAtomicAdd]
-related_notes: [pitfall_atomic_910b]
+related_notes: [pit_atomic_910b]
 ---
 
 ## DataCopy 在 ascend950 上不支持 int4 输入
@@ -158,12 +161,13 @@ related_notes: [pitfall_atomic_910b]
 compile_debugger 在第 2 轮修复中发现，编译错误信息：...
 ```
 
-### 4.5 _pending/ 审核机制
+### 4.5 审核与生效机制
 
-- 未通过 §4.3 自动写入规则的条目（高置信 pattern/convention + 所有 medium/low）落入 `notes/_pending/`
-- MasterAgent 在会话开始时检查 `_pending/` 是否有待审条目，有则提醒用户
-- 用户审核后移入正式目录或删除
-- `_pending/` 内的笔记**可参与检索，但降权处理**：Stage 2 rerank 时分数乘以 0.5 衰减因子，且结果中标记 `unverified: true`，让消费方知道此条目未经人工确认
+- **_pending/**：medium/low 置信度条目落入此处，参与检索但降权（×0.5）+ 标记 `unverified: true`
+- **notes/ 正式目录中的 auto_extracted 条目**：正常参与检索，检索结果标记 `unverified: true`（因为 `verified: false`）
+- **MasterAgent 会话启动提醒**：检查 `_pending/` 中是否有待审条目，有则提醒用户
+- **最终确认点**：代码评审 / PR 审核时统一确认自动提取的知识条目，通过后将 `verified` 改为 `true`
+- `verified: false` / `auto_extracted: true` 是可信度标签，不阻塞使用
 
 ## 5. 知识索引与关联图
 
@@ -267,7 +271,7 @@ search_knowledge(
 
 | 阶段 | query 构造方式 | budget |
 |------|---------------|--------|
-| 设计（Step 2） | spec.json 中的 op_type + inputs + attrs + 计算描述 | 8000 tokens |
+| 设计（Step 2） | spec.json 中的 category + dtypes + attrs + complexity_type + reference_operators | 8000 tokens |
 | 实现（Step 3） | design.md 中的 API 列表 + 数据流描述 | 6000 tokens |
 | 调试（Step 4） | 错误信息 + 涉及的 API + dtype | 4000 tokens |
 | Cross Review | design.md + 当前代码文件列表 | 4000 tokens |
@@ -360,7 +364,8 @@ output/{op_name}/
 |-------|------|------|
 | **Phase 0** | 补全 notes/ frontmatter + 构建 knowledge_index.json（build_index.py 首次运行，LLM 批量生成 summary） | 无 |
 | **Phase 1** | 实现 search_knowledge.py + 修改 workflow 注入方式（compiled/ 仍保留作为 fallback） | Phase 0 |
-| **Phase 2** | 实现 reflux.py + _pending/ 机制（Recording 上线） | Phase 1 |
+| **Phase 2A** | 实现 reflux.py — 仅支持 op_issues.json 回流 + _pending/ 机制 | Phase 1 |
+| **Phase 2B** | 扩展 reflux — 支持 design.md / debug_report.md / knowledge context 差异分析回流 | Phase 2A |
 | **Phase 3** | 确认全流程跑通后，删除 compiled/ 和 compile_knowledge.py | Phase 1+2 验证通过 |
 
 ## 10. 设计约束
@@ -369,20 +374,40 @@ output/{op_name}/
 - **notes/ 是唯一持久源**：knowledge_index.json 可随时从 notes/ 重建
 - **compiled/ 不再是永久目录**：如需聚合视图，运行时临时生成到 `.cache/`
 - **向后兼容**：Phase 1 期间 compiled/ 作为 fallback 保留，Phase 3 确认后删除
+- **先写后审**：自动提取结果允许直接写入 notes/ 并参与检索。`verified: false` / `auto_extracted: true` 是可信度标签，不阻塞使用。最终确认点是代码评审/PR 审核
 
-## 11. note_id 生成与稳定性
+## 11. 并发写保护
+
+多 Agent 可能同时写 `knowledge_index.json` 和 `sources.json`，需要保护：
+
+**knowledge_index.json（全局索引）**：
+- 写入使用 tmp file + atomic rename：先写到 `knowledge_index.json.tmp`，完成后 `os.replace()` 原子覆盖
+- 索引重建（`build_index.py`）是全量重建，不需要增量锁
+- 运行时增量更新（reflux 写入后）使用 `fcntl.flock()` 文件锁
+
+**sources.json（算子级别）**：
+- 每个算子有自己的 `output/{op_name}/knowledge/sources.json`，不同算子间天然隔离
+- 同一算子内多 agent 写入使用 append-only JSON lines 文件（`.jsonl`），避免 JSON 解析冲突
+- 最终输出 `sources.json` 时从 `.jsonl` 重建
+
+**notes/ 文件**：
+- 每个笔记是独立文件，不同笔记间天然隔离
+- reflux 写新笔记时生成唯一文件名（含时间戳），不会冲突
+
+## 12. note_id 生成与稳定性（固化到 frontmatter）
 
 **生成规则**：`{type_prefix}_{filename_stem}`
 - type_prefix：`kc`(knowledge_card), `oc`(operator_card), `pit`(pitfall), `api`(api_behavior), `hw`(hardware), `conv`(convention)
 - filename_stem：文件名去 `.md` 后缀，保留原始 snake_case
 - 示例：`notes/pitfalls/910b-membase/atomic_add_alignment.md` → `pit_atomic_add_alignment`
 
-**稳定性保证**：
-- note_id 由 `build_index.py` 从文件路径派生，不依赖文件内容
-- 文件重命名 = note_id 变更。`build_index.py` 在重建时检测 id 变更（旧 id 在 index 中存在但路径不匹配），输出迁移日志并自动更新 relations 中的引用
-- 笔记 frontmatter 中的 `related_notes` 引用旧 id 时，build_index.py 发出 warning 但不阻断
+**稳定性保证：note_id 固化到 frontmatter**
+- 笔记的 frontmatter 中新增 `note_id` 字段，一旦生成不再变更
+- `build_index.py` 构建索引时**优先读取 frontmatter 中的 note_id**；不存在时按上述规则自动生成并**回写到 frontmatter**（首次构建时批量补全）
+- 文件重命名不影响 note_id（因为 id 存在 frontmatter 里，不依赖路径）
+- `related_notes` 中引用的 id 如果在索引中找不到，build_index.py 发出 warning 但不阻断
 
-## 12. assemble.py 职责边界
+## 13. assemble.py 职责边界
 
 `assemble.py` 和 `search_knowledge.py` 的职责明确分离：
 
@@ -400,13 +425,15 @@ output/{op_name}/
 
 如果未来无人使用 assemble.py，可直接废弃。它是 compiled/ 的最小替代品，不是核心组件。
 
-## 13. Phase Gate 验收条件
+## 14. Phase Gate 验收条件
 
-| Phase | 验收条件 | 判定方式 |
-|-------|---------|---------|
-| **Phase 0** | knowledge_index.json 覆盖 notes/ 下 100% 笔记；每条都有 summary 和完整 tags | `build_index.py --verify` 输出零 warning |
-| **Phase 1** | 用 search_knowledge 对 3 个已完成算子（不同 pattern）做回归：检索结果覆盖原 compiled/ 注入的关键知识点（人工比对） | 人工确认：原 workflow 注入的核心 pitfall/API 信息在新检索结果 top-10 中出现 |
-| **Phase 1** | 子 Agent 注入的平均 token 数 ≤ 原 compiled/ 拼接的 60% | 对比 sources.json 中 total_tokens vs 原 compiled/ 文件 token 数 |
-| **Phase 2** | 对 1 个算子做完整开发流程，reflux 至少提取出 1 条有效新知识（写入 notes/ 或 _pending/） | 人工确认提取质量 |
-| **Phase 2** | reflux 去重准确：不产生与已有笔记重复的新条目 | 人工审核 _pending/ 和新写入的笔记 |
-| **Phase 3** | Phase 1+2 验收通过 + 连续 2 个算子开发全程未触发 compiled/ fallback | grep 日志确认无 fallback |
+| Phase | 验收条件 | 量化门槛 | 判定方式 |
+|-------|---------|---------|---------|
+| **Phase 0** | 索引覆盖率 | notes/ 下 100% 笔记有 note_id + summary + tags | `build_index.py --verify` 零 warning |
+| **Phase 1** | Top-10 命中率 | 3 个真实算子样本（不同 pattern），原 compiled/ 注入的核心 pitfall/API 信息 100% 出现在 search_knowledge top-10 | 人工逐条比对 |
+| **Phase 1** | Token 降幅 | 子 Agent 平均注入 token ≤ 原 compiled/ 拼接的 60% | `sources.json` total_tokens vs `wc -c compiled/*.md` |
+| **Phase 2A** | 回流有效性 | 1 个完整算子开发流程，reflux 从 op_issues.json 提取 ≥1 条有效新知识 | 人工确认内容质量 |
+| **Phase 2A** | 去重准确率 | reflux 新条目与已有笔记重复率 = 0（不产生重复条目） | 人工审核新写入笔记 |
+| **Phase 2B** | 广泛回流 | session reflux 从 design.md/debug_report 中额外提取 ≥1 条 op_issues 没覆盖的知识 | 人工确认 |
+| **Phase 3** | Fallback 归零 | 连续 2 个算子开发全程未触发 compiled/ fallback | grep 日志 |
+| **Phase 3** | 误报率 | 自动提取条目中，人工审核判定为错误/无价值的 ≤ 20% | PR 审核时统计 |

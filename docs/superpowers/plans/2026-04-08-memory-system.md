@@ -53,8 +53,8 @@ VALID_PLATFORMS = {"950-regbase", "910b-membase", "common"}
 VALID_RELATION_TYPES = {"relevant_to", "encountered_in", "supersedes", "extends"}
 
 
-def note_id_from_path(path: Path, note_type: str) -> str:
-    """Generate stable note_id from file path and type.
+def generate_note_id(path: Path, note_type: str) -> str:
+    """Generate note_id from file path and type (used when frontmatter has no note_id).
 
     Rule: {type_prefix}_{filename_stem}
     Example: notes/pitfalls/910b-membase/atomic_add.md → pit_atomic_add
@@ -62,6 +62,13 @@ def note_id_from_path(path: Path, note_type: str) -> str:
     prefix = TYPE_PREFIX.get(note_type, note_type[:3])
     stem = path.stem  # filename without .md
     return f"{prefix}_{stem}"
+
+
+def get_note_id(frontmatter: dict, path: Path) -> str:
+    """Get note_id: prefer frontmatter field, fallback to path-based generation."""
+    if frontmatter.get("note_id"):
+        return frontmatter["note_id"]
+    return generate_note_id(path, frontmatter.get("type", ""))
 
 
 @dataclass
@@ -103,13 +110,17 @@ class KnowledgeIndex:
     relations: list[Relation] = field(default_factory=list)
 
     def save(self, path: Path) -> None:
+        """Atomic write: tmp file + os.replace() to prevent corruption."""
+        import os
         data = {
             "version": self.version,
             "updated_at": self.updated_at,
             "notes": {k: v.to_dict() for k, v in self.notes.items()},
             "relations": [r.to_dict() for r in self.relations],
         }
-        path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        tmp_path = path.with_suffix(".json.tmp")
+        tmp_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        os.replace(str(tmp_path), str(path))
 
     @classmethod
     def load(cls, path: Path) -> "KnowledgeIndex":
@@ -298,6 +309,7 @@ def parse_note(path: Path) -> Optional[tuple[dict, str]]:
             fm[key] = value
 
     # Ensure defaults for all expected fields
+    fm.setdefault("note_id", "")
     fm.setdefault("type", "")
     fm.setdefault("platform", "")
     fm.setdefault("verified", False)
@@ -465,7 +477,7 @@ from pathlib import Path
 
 from scripts.fusion_ops.knowledge.frontmatter import parse_note
 from scripts.fusion_ops.knowledge.models import (
-    KnowledgeIndex, NoteEntry, Relation, note_id_from_path,
+    KnowledgeIndex, NoteEntry, Relation, get_note_id,
 )
 
 
@@ -517,7 +529,7 @@ def build_index(notes_dir: Path, generate_summaries: bool = False) -> KnowledgeI
         fm = entry["frontmatter"]
         path = entry["path"]
         note_type = fm["type"]
-        nid = note_id_from_path(path, note_type)
+        nid = get_note_id(fm, path)
 
         # Handle duplicate IDs (different files with same stem+type)
         if nid in index.notes:
@@ -1002,25 +1014,39 @@ def _extract_from_text(text: str) -> set[str]:
 
 
 def _extract_from_spec(spec_path: Path) -> set[str]:
-    """Extract keywords from spec.json (attrs, dtypes, features, op_name)."""
+    """Extract keywords from spec.json using actual schema fields:
+    op_name, category, dtypes, attrs, complexity_type, reference_operators.
+    """
     keywords = set()
     try:
         spec = json.loads(spec_path.read_text())
     except (json.JSONDecodeError, FileNotFoundError):
         return keywords
+    # Op name
+    op_name = spec.get("op_name", "")
+    if op_name:
+        keywords.add(op_name)
+    # Category (e.g. "elementwise", "reduction")
+    category = spec.get("category", "")
+    if category and category.lower() not in STOP_WORDS:
+        keywords.add(category)
+    # Attrs
     for attr in spec.get("attrs", []):
         name = attr.get("name", "")
         if name and name.lower() not in STOP_WORDS:
             keywords.add(name)
+    # Dtypes
     for dt in spec.get("dtypes", []):
         if isinstance(dt, str) and dt.lower() not in STOP_WORDS:
             keywords.add(dt)
-    for feat in spec.get("features", []):
-        if isinstance(feat, str) and feat.lower() not in STOP_WORDS:
-            keywords.add(feat)
-    op_name = spec.get("op_name", "")
-    if op_name:
-        keywords.add(op_name)
+    # Reference operators
+    for ref_op in spec.get("reference_operators", []):
+        if isinstance(ref_op, str):
+            keywords.add(ref_op)
+    # Complexity type
+    ctype = spec.get("complexity_type", "")
+    if ctype and ctype.lower() not in STOP_WORDS:
+        keywords.add(ctype)
     return keywords
 ```
 
