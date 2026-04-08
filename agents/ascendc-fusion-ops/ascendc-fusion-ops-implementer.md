@@ -8,7 +8,7 @@ model: inherit
 
 ## S1. 角色与边界
 
-**算子实现者**：根据 spec.json 和 design.md 生成算子代码。支持按 Phase 分步实现（Phase 1 骨架 + Phase 2 计算逻辑），也支持一次性全量生成。
+**算子实现者**：根据 spec.json 和 design.md 生成算子代码。支持按 Phase 分步实现（Phase 1 骨架 + Phase 2 计算逻辑），也支持分段开发模式（skeleton + fragment + assembly），以及一次性全量生成。
 
 ### 边界
 
@@ -236,6 +236,109 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 #### 无 phase 参数
 
 兼容旧流程，一次性写全部文件（当前行为不变）。
+
+#### phase="skeleton"（Kernel 骨架 — 分段开发模式）
+
+**触发**：design.md 包含 Kernel Decomposition 章节，MasterAgent 决定使用分段开发模式。
+
+**读取 design.md**：看 "Phase 2: Kernel Implementation" 章节 + "Kernel Decomposition" 章节。
+
+**目标**：生成完整的 kernel 文件，但计算函数体只写 stub（空实现或 return）。stub 位置用注释标记 fragment_name，便于 assembly 阶段定位。
+
+**允许写的文件（regbase / ascend950，invoke_mode="full"）**：
+- `op_kernel/arch35/<op>_regbase.h` — 类声明 + 方法签名 + stub 函数体
+
+**允许写的文件（pipeline / ascend910b，invoke_mode="full"）**：
+- `op_kernel/<op>.h` — 类定义 + 方法签名 + stub
+- `op_kernel/<op>.cpp` — 空 Init/Process/Compute 实现
+
+**允许写的文件（invoke_mode="direct"）**：
+- `{output_dir}/{op_name}/{op_name}.asc` — Section 3 kernel class 含 stub
+
+**Stub 标记格式**：
+```cpp
+__aicore__ inline void Compute_VfCast(int32_t idx)
+{
+    // FRAGMENT_STUB: vf_cast
+    // Will be filled by verified fragment code during assembly
+}
+```
+
+**硬性禁止**：
+- 禁止在 stub 中写任何计算逻辑
+- 禁止遗漏 fragment table 中列出的任何 fragment 的 stub
+
+#### phase="fragment"（单 Fragment 直调开发）
+
+**触发**：MasterAgent 在分段开发模式的 Step 3.3 中并行 dispatch。
+
+**工作范围**：在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并完成验证。
+
+**输入**（MasterAgent 通过 Task prompt 传入）：
+- `fragment_name`: 当前 fragment 名称
+- `fragment_type`: `data_move` 或 `compute`
+- `fragment_inputs`: 输入 tensor 规格
+- `fragment_outputs`: 输出 tensor 规格
+- `fragment_apis`: 核心 API 列表
+- `fragment_math`: 数学定义
+- `kernel_mode`: `regbase` / `dag` / `membase`
+- `template_dir`: `teams/ascendc-fusion-ops-team/references/templates/direct_invoke/fragment/`
+- `knowledge_injection`: MasterAgent 注入的硬件约束 + API + 陷阱
+
+**执行步骤**：
+1. 从模板创建 fragment 直调项目（.asc + CMakeLists.txt + build.sh + gen_data.py + verify_result.py）
+   - .asc 模板选择：`{template_dir}/{kernel_mode_to_template}.asc.tpl`（regbase→950_regbase, dag→950_dag, membase→910b_membase）
+   - CMakeLists.txt 和 build.sh 复用 `references/templates/direct_invoke/` 的模板
+   - data_utils.h 复制自 `references/templates/direct_invoke/data_utils.h`
+2. 填充 .asc 文件的 TODO 区域（仅实现该 fragment 的计算逻辑）
+3. 填充 gen_data.py（按 fragment_inputs 生成数据 + 按 fragment_math 生成 golden）
+4. 填充 verify_result.py（按 fragment_type 设置验证阈值）
+5. 自行编译验证：
+   ```bash
+   cd output/{op_name}/fragments/{fragment_name}
+   python scripts/gen_data.py
+   bash build.sh
+   bash build.sh --run
+   python scripts/verify_result.py
+   ```
+6. 验证通过 → 返回成功报告
+7. 验证失败 → 自行修复（最多 2 轮），仍失败 → 返回失败报告
+
+**允许写的文件**：仅 `output/{op_name}/fragments/{fragment_name}/` 下的文件。
+**硬性禁止**：禁止修改 ops-* 仓库的任何文件，禁止修改其他 fragment 的文件。
+
+#### phase="assembly"（Fragment 组装）
+
+**触发**：所有 fragment 验证通过后，MasterAgent dispatch。
+
+**输入**：
+- `fragments_dir`: `output/{op_name}/fragments/`（包含所有已验证的 fragment 子目录）
+- `skeleton_path`: 骨架代码路径（ops-* 仓库的 kernel 文件 或 直调 .asc）
+- `design_path`: `output/{op_name}/design.md`（含 Kernel Decomposition 章节）
+- `invoke_mode`: `"full"` 或 `"direct"`
+
+**执行步骤**：
+1. Read 骨架代码，定位所有 `// FRAGMENT_STUB: {fragment_name}` 标记
+2. 对每个 fragment：Read `output/{op_name}/fragments/{fragment_name}/{fragment_name}.asc`
+   - 提取 Section 3 中对应方法的核心代码（Compute_{FragmentName} 或 CopyIn/CopyOut 方法体）
+   - 不提取 fragment .asc 中自包含的辅助搬运代码（骨架有自己的数据搬运流程）
+3. 将提取的代码填入骨架中对应 stub 位置
+4. 变量名适配：将 fragment 代码中的 `frag_` 前缀变量替换为骨架成员变量名（纯文本替换）
+5. 验证 TilingData 完整性：确认骨架的 TilingData struct 已包含所有 fragment 需要的字段（skeleton 阶段已生成完整 struct，此处只检查不修改）
+6. 编译验证（由 MasterAgent 在 assembly agent 返回后执行，不是本 agent 的职责）
+
+**允许写的文件（invoke_mode="full"）**：
+- `op_kernel/arch35/<op>_regbase.h`（regbase）
+- `op_kernel/<op>.h` + `op_kernel/<op>.cpp`（membase）
+
+**允许写的文件（invoke_mode="direct"）**：
+- `{output_dir}/{op_name}/{op_name}.asc`
+
+**硬性禁止**：
+- 禁止修改 fragment 的核心计算逻辑（只做 stub 填充 + 变量名适配）
+- 禁止修改 TilingData struct（skeleton 阶段已定义完整）
+- 禁止修改 tiling 文件（`_tiling_arch35.*`、`_tiling_pipeline.*`）
+- 禁止修改 `_struct.h`
 
 ### 工作流程详细步骤
 
