@@ -315,7 +315,78 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
 ---
 
+## D4.5：分段开发模式判定
+
+**判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节。
+
+- **包含** → 进入分段模式（D4.5a-skeleton → D4.5b-fragment → D4.5c-assembly → D6）
+- **不包含** → 走原流程 D5（一次性填充 .asc）
+
+---
+
+### D4.5a：Skeleton 填充（分段模式）
+
+**职责边界**：D4 负责从模板创建空项目结构（文件创建 + 占位符替换），D4.5a 负责将空项目填充为第一个可编译的骨架（TilingData 完整 + 方法签名 + stub）。D4 的产物是"模板实例化的空壳"，D4.5a 的产物是"编译通过的骨架"。
+
+**调度**：ascendc-fusion-ops-implementer
+**传入**：
+- phase: "skeleton"
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- target: {output_dir}/{op_name}/{op_name}.asc
+- invoke_mode: "direct"
+- knowledge_injection: {knowledge_injection}
+
+**Task prompt**：
+```
+请将 D4 创建的空 .asc 项目填充为可编译骨架（分段开发模式）。
+
+phase: "skeleton"
+目标文件: {output_dir}/{op_name}/{op_name}.asc（D4 已从模板创建，所有 Section 含 TODO 标记）
+Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
+
+{knowledge_injection}
+
+要求：
+1. 填充 Section 2（TilingData struct 完整字段 — 包含所有 fragment 需要的字段，由 design.md 定义）
+2. 填充 Section 3（Kernel class）：Init() 完整实现，Process() 含完整调用序列
+3. 每个 fragment 对应的方法体写 stub：// FRAGMENT_STUB: {fragment_name}
+4. 填充 Section 4-6（kernel entry、KernelCall 参数、main shape 常量）
+5. 编译必须通过（bash build.sh）
+```
+
+**编译验证**：`cd {output_dir}/{op_name} && bash build.sh`
+
+---
+
+### D4.5b：并行 Fragment 开发与验证
+
+流程与 `new_operator.md` 的 Step 3.1b-fragment 完全相同。
+MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
+
+所有 fragment 返回后：全部 PASS → D4.5c；有 FAIL → 报告用户。
+
+---
+
+### D4.5c：Fragment 组装
+
+**调度**：ascendc-fusion-ops-implementer
+**传入**：
+- phase: "assembly"
+- fragments_dir: output/{op_name}/fragments/
+- skeleton_path: {output_dir}/{op_name}/{op_name}.asc
+- design: output/{op_name}/design.md
+- invoke_mode: "direct"
+
+组装完成后 MasterAgent 编译验证：`cd {output_dir}/{op_name} && bash build.sh`
+
+**编译通过 → 跳过 D5（已完成），直接进入 D6（Tester 调度）。**
+
+---
+
 ## D5：Implementer 调度
+
+> **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。
 
 **前置：知识注入准备**（MasterAgent 执行）：
 知识已由 MasterAgent 在 D2 Step A 直接 Read，无需运行 knowledge_match.py。
