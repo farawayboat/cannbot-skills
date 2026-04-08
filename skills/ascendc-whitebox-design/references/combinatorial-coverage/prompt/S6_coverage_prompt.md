@@ -368,36 +368,16 @@ N_C = context 总数 × 3
 
 ### Step 3：获取实际覆盖数
 
-#### 3a. 用 enum_coverage 获取 M_A（参数组合实际覆盖数）
+#### 3a. Agent 直接计算 M_A（参数组合实际覆盖数）
 
-**推荐方式**：使用 cases_tool.py 的 `enum_coverage` 子命令，自动完成枚举因子判定 + 去重 + 上下限守卫：
+**不依赖专用脚本，由 Agent 根据 Step 1 的分析结果，通过 cases_tool.py 的 filter/stats 子命令从 cases.json 中提取 M_A。**
 
-```
-python {cases_tool_path} {cases_path} enum_coverage --s3 {s3_path}
-```
+对每个 context（Step 1c 识别的锚点组合，按笛卡尔积遍历）：
 
-输出示例：
-```
-Enum factors (N): [dtype, dimensions, exist, format, ...]
-Context anchors: [(x1, x1.dtype, x1.dimensions)]
-Free factors:   [gamma.dimensions, epsilon.exist, ...]
---------------------------------------------------------------------------------
-  Context (x1.dtype=bfloat16, x1.dimensions=1)              M=2    N=2    100.0%  PASS  free: gamma.dimensions∈{1}, epsilon.exist∈{False, True}
-  Context (x1.dtype=bfloat16, x1.dimensions=2)              M=4    N=4    100.0%  PASS  free: gamma.dimensions∈{1,2}, epsilon.exist∈{False, True}
-  ...
---------------------------------------------------------------------------------
-M_A=72, N_A=72, Coverage=100.0%
-Guard: M_A <= N_A -> PASS
-```
-
-**备用方式（仅当 enum_coverage 不可用时）**：通过 cases_tool.py 的 filter/stats 子命令手动计算，步骤如下：
-
-对每个 context：
-
-**按 context 筛选用例**
+**1) 按 context 筛选用例**
 
 ```
-python {cases_tool_path} {cases_path} filter --{context_param}.dtype={dtype} --{context_param}.dimensions={rank}
+python {cases_tool_path} {cases_path} filter --{param}.dtype={val} --{param}.dimensions={val}
 ```
 
 多锚点参数时：
@@ -408,23 +388,27 @@ python {cases_tool_path} {cases_path} filter --{param1}.dtype={dtype1} --{param1
 
 如果 filter 无输出，说明 M_context = 0。
 
-**提取自由因子快照**
+**2) 提取自由因子快照并去重**
 
-从 filter 输出的每个 case 中，提取每个自由因子的取值，组成 tuple（按自由因子在 s3 中的出现顺序排列）。
-
-去重后：
+从 filter 输出的每个 case 中，提取 Step 1d 识别的每个自由因子的取值，组成 tuple（按自由因子在 s3 中的出现顺序排列）。将所有 tuple 放入 set 去重：
 
 ```
 M_context = distinct tuple 数量
 ```
 
-如果无自由因子（全部被锁），检查该 context 下是否有 case 存在即可：有则 M_context=1，无则 M_context=0。
+去重规则（核心）：A 类只关心枚举因子的离散取值组合。shape、value_range、value 等连续因子**不参与**去重 key。同一个枚举组合因不同 shape 规模（S/M/L）或不同 value_range 产生的多条 case，对 A 类而言是同一条组合，必须去重。
 
-**定位缺失组合**
+**3) 无自由因子时**
 
-如果 M_context < N_context：
+如果该 context 下所有枚举因子都被约束锁定（Step 1d 推导结果），检查该 context 下是否有 case 存在即可：有则 M_context=1，无则 M_context=0。
 
-用更细的 filter 条件逐个自由因子排查，定位具体缺失的组合。例如自由因子为 [rstd.exist, gamma.dimensions]：
+**4) 上限守卫**
+
+对每个 context 执行：`assert M_context ≤ N_context`（N_context 来自 Step 2a）。如果超过 100%，必须判定 FAIL 并输出诊断信息（列出重复的枚举组合）。
+
+**5) 定位缺失组合**
+
+如果 M_context < N_context，用更细的 filter 条件逐个自由因子排查，定位具体缺失的组合。例如自由因子为 [rstd.exist, gamma.dimensions]：
 
 ```
 python {cases_tool_path} {cases_path} filter --{context_param}.dtype=X --{context_param}.dimensions=D --rstd.exist=True
@@ -433,7 +417,7 @@ python {cases_tool_path} {cases_path} filter --{context_param}.dtype=X --{contex
 
 将缺失的自由因子组合记录为 `(factor1=val1, factor2=val2, ...)` 格式。
 
-**汇总**
+**6) 汇总**
 
 ```
 M_A = sum(M_context) 对所有 context
@@ -579,7 +563,7 @@ cond_require 依赖: 如果存在约束 "A==val → B==req"，
 
 ## 严格禁止
 
-1. A 类计算禁止写临时 Python 脚本——通过 cases_tool.py 的 filter/stats/enum_coverage 子命令完成（脚本路径: {cases_tool_path}）。优先使用 `enum_coverage` 子命令（内置枚举因子自动判定 + 去重 + 上限守卫）。
+1. A 类计算通过 cases_tool.py 的 filter/stats 子命令完成（脚本路径: {cases_tool_path}）。Agent 根据 Step 1 的因子分析和 Step 2a 的 N_A 推导结果，用 filter 按条件筛选用例、提取自由因子快照并去重得到 M_A。禁止写临时 Python 脚本计算 A 类。
 2. B/C 类统计允许写一次性脚本读取 cases.json，但脚本只输出分类统计结果，禁止将 cases.json 逐条内容引入 LLM 上下文
 3. 禁止跳过约束传播——因子的锁定状态必须沿 s3 约束链逐步推导
 4. 禁止将连续值因子（shape/value/value_range）纳入 A 类组合计算

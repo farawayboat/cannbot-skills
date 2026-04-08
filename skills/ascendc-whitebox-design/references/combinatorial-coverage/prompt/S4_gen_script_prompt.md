@@ -299,7 +299,7 @@ def generate_all_cases(seed=42):
 - MAX_CASES 从 s3 的 sampling_config.max_cases 获取
 - 对 Level 0 因子做笛卡尔积，**先**调用 `is_valid_fast(level_0)` 拦截无效 L0 组合
 - 对通过预检的组合，**循环 3 次**分别生成 low / medium / high 三个规模级别的 case
-- **注意**：同一条 L0 组合产生的 3 条 case 在 A 类覆盖率中是同一条枚举组合（shape 不参与枚举排列），`enum_coverage` 子命令会自动去重
+- **注意**：同一条 L0 组合产生的 3 条 case 在 A 类覆盖率中是同一条枚举组合（shape 不参与枚举排列），S6 agent 在计算 M_A 时会自动去重
 
 #### _ensure_coverage() + _make_supplement_case()
 
@@ -452,15 +452,7 @@ cases.json 结构 — 每个用例是一个嵌套 dict，按参数名分组：
 
 ### case_id 编码规则
 
-同一 L0 枚举组合可能生成多条 case（不同 shape 规模 S/M/L）。case_id 仍使用顺序编号 `case_0`, `case_1`, ...，但可在 case 中额外记录枚举签名以便 A 类覆盖率校验：
-
-```python
-# 可选：在 case 中编码枚举签名，便于 cases_tool.py enum_coverage 快速去重
-enum_snapshot = {fk: case[fk] for fk in enum_factors if fk not in context_anchors}
-enum_sig = "_".join(f"{k}={v}" for k, v in sorted(enum_snapshot.items()))
-case["case_id"] = f"case_{i}"  # 保持顺序编号
-# case["enum_sig"] = enum_sig   # 可选附加字段，供 A 类去重参考
-```
+同一 L0 枚举组合可能生成多条 case（不同 shape 规模 S/M/L）。case_id 使用顺序编号 `case_0`, `case_1`, ...。
 
 ## 关键规则
 
