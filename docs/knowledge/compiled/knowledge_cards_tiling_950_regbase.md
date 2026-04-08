@@ -156,8 +156,9 @@ public:
     __aicore__ inline void Process();
 private:
     TPipe pipe;
-    TBuf<TPosition::VECCALC> inBuf;
-    TBuf<TPosition::VECCALC> outBuf;
+    TQue<QuePosition::VECIN, 2> inQue;     // 输入队列，depth=2 双缓冲
+    TQue<QuePosition::VECOUT, 2> outQue;   // 输出队列，depth=2 双缓冲
+    TBuf<TPosition::VECCALC> tmpBuf;       // 中间计算 buffer（类型提升等）
     GlobalTensor<T> inputGM;
     GlobalTensor<T> outputGM;
     int64_t totalLength, tileLength, tileNum;
@@ -234,7 +235,7 @@ struct EluTilingData {
 
 #### Key Differences from DAG Path:
 - **Direct class usage**: `EluRegbase<half> op;` instead of `ElementwiseSch<>`
-- **Explicit memory management**: `TPipe`, `TBuf`, `GlobalTensor`
+- **Explicit memory management**: `TPipe`, `TQue<VECIN/VECOUT>` (depth=2 双缓冲), `TBuf<VECCALC>` (中间计算), `GlobalTensor`
 - **MicroAPI calls**: `Exp()`, `Cast()`, `Compare()`, `Select()` invoked directly
 - **Custom computation logic**: Loop with explicit register ops vs DAG composition
 
@@ -428,7 +429,7 @@ Complex stateful computation? (elu, leaky_relu)
 |- Yes: Use Regbase
 |  |- Includes: arch35/*_regbase.h
 |  |- APT uses: Direct operator instantiation
-|  |- Memory: Explicit TPipe, TBuf, GlobalTensor
+|  |- Memory: Explicit TPipe, TQue<VECIN/VECOUT>(depth=2), TBuf<VECCALC>, GlobalTensor
 |  |- Compute: __VEC_SCOPE__ with MicroAPI calls
 |  +- Config: TilingKey must match constexpr dispatch
 +- No: Use DAG
@@ -667,34 +668,45 @@ for (uint32_t seg = 0; seg < numSegments; seg++) {
 - UB 空间不足以放两组 buffer
 - 单行 full-load 场景 (行间处理已足够快)
 
-### 3.2 Ping-Pong 模板
+### 3.2 TQue 双缓冲模板（推荐）
+
+ascend950 regbase 双缓冲应使用 TQue<VECIN/VECOUT, 2>，框架自动管理 ping-pong 切换和同步：
 
 ```cpp
-// UB 分为 ping/pong 两组
-constexpr int PING = 0, PONG = 1;
-LocalTensor<T> xBuf[2];  // 输入 double buffer
-LocalTensor<T> yBuf[2];  // 输出 double buffer
+// 类成员
+TPipe pipe;
+TQue<QuePosition::VECIN, 2> inQue;    // depth=2，MTE2 搬入
+TQue<QuePosition::VECOUT, 2> outQue;  // depth=2，MTE3 搬出
+TBuf<TPosition::VECCALC> tmpBuf;      // 中间计算 buffer
 
-// 预加载第一行到 ping buffer
-DataCopy(xBuf[PING], gmX[0], count);
-PipeBarrier<PIPE_MTE2>();
+// Init 中分配
+pipe.InitBuffer(inQue, 2, tileSize * sizeof(T));
+pipe.InitBuffer(outQue, 2, tileSize * sizeof(T));
+pipe.InitBuffer(tmpBuf, tileSize * sizeof(float));
 
+// Process 循环
 for (int row = 0; row < numRow; row++) {
-    int cur = row % 2;
-    int nxt = 1 - cur;
+    CopyIn(row);     // MTE2: GM → inQue
+    Compute(row);    // VEC: inQue → 计算 → outQue
+    CopyOut(row);    // MTE3: outQue → GM
+}
 
-    // 异步加载下一行到 nxt buffer (与当前行计算重叠)
-    if (row + 1 < numRow) {
-        DataCopy(xBuf[nxt], gmX[row + 1], count);
-    }
+// CopyIn
+LocalTensor<T> inLocal = inQue.AllocTensor<T>();
+DataCopyPad(inLocal, gmX[row * count], {1, byteLen, 0, 0}, {true, 0, 0, 0});
+inQue.EnQue(inLocal);
 
-    // 计算当前行 (在 cur buffer 上操作)
-    PipeBarrier<PIPE_V>();
-    Compute(xBuf[cur], yBuf[cur]);
+// Compute
+LocalTensor<T> inLocal = inQue.DeQue<T>();
+LocalTensor<T> outLocal = outQue.AllocTensor<T>();
+// ... __VEC_SCOPE__ 计算 ...
+inQue.FreeTensor(inLocal);
+outQue.EnQue(outLocal);
 
-    // 写回当前行结果
-    PipeBarrier<PIPE_V>();
-    DataCopy(gmY[row], yBuf[cur], count);
+// CopyOut
+LocalTensor<T> outLocal = outQue.DeQue<T>();
+DataCopy(gmY[row * count], outLocal, count);
+outQue.FreeTensor(outLocal);
 
     // 等搬运完成再进下一轮
     PipeBarrier<PIPE_MTE2>();

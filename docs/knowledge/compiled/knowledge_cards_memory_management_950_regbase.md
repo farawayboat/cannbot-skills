@@ -156,8 +156,9 @@ public:
     __aicore__ inline void Process();
 private:
     TPipe pipe;
-    TBuf<TPosition::VECCALC> inBuf;
-    TBuf<TPosition::VECCALC> outBuf;
+    TQue<QuePosition::VECIN, 2> inQue;     // 输入队列，depth=2 双缓冲
+    TQue<QuePosition::VECOUT, 2> outQue;   // 输出队列，depth=2 双缓冲
+    TBuf<TPosition::VECCALC> tmpBuf;       // 中间计算 buffer（类型提升等）
     GlobalTensor<T> inputGM;
     GlobalTensor<T> outputGM;
     int64_t totalLength, tileLength, tileNum;
@@ -234,7 +235,7 @@ struct EluTilingData {
 
 #### Key Differences from DAG Path:
 - **Direct class usage**: `EluRegbase<half> op;` instead of `ElementwiseSch<>`
-- **Explicit memory management**: `TPipe`, `TBuf`, `GlobalTensor`
+- **Explicit memory management**: `TPipe`, `TQue<VECIN/VECOUT>` (depth=2 双缓冲), `TBuf<VECCALC>` (中间计算), `GlobalTensor`
 - **MicroAPI calls**: `Exp()`, `Cast()`, `Compare()`, `Select()` invoked directly
 - **Custom computation logic**: Loop with explicit register ops vs DAG composition
 
@@ -428,7 +429,7 @@ Complex stateful computation? (elu, leaky_relu)
 |- Yes: Use Regbase
 |  |- Includes: arch35/*_regbase.h
 |  |- APT uses: Direct operator instantiation
-|  |- Memory: Explicit TPipe, TBuf, GlobalTensor
+|  |- Memory: Explicit TPipe, TQue<VECIN/VECOUT>(depth=2), TBuf<VECCALC>, GlobalTensor
 |  |- Compute: __VEC_SCOPE__ with MicroAPI calls
 |  +- Config: TilingKey must match constexpr dispatch
 +- No: Use DAG
