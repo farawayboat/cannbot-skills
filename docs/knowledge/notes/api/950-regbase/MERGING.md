@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_MERGING
+aliases: [api_MERGING]
 ---
 
 # MERGING
@@ -15,8 +16,3 @@ note_id: api_MERGING
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_copy_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[ZEROING]] — 另一种掩码模式
-- [[SetMaskCount]] — 掩码设置

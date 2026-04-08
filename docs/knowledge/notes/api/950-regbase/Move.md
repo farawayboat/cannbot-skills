@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Move
+aliases: [api_Move]
 ---
 # Move
 
@@ -25,8 +26,3 @@ void Move(U& dstReg, U& srcReg, MaskReg mask);
 template <typename T = DefaultType, typename U>
 void Move(U& dstReg, U& srcReg);
 ```
-
-## 相关
-
-- [[DataCopy]] — 数据搬运
-- [[Copy]] — 拷贝

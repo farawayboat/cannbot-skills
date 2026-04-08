@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Round
+aliases: [api_Round]
 ---
 # Round
 
@@ -29,9 +30,3 @@ T Round(T x);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Ceil]] -- 取整函数
-- [[Floor]] -- 取整函数
-- [[Trunc]] -- 取整函数

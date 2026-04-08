@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ReduceAny
+aliases: [api_ReduceAny]
 ---
 # ReduceAny
 
@@ -22,8 +23,3 @@ note_id: api_ReduceAny
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[ReduceAll]] -- 逻辑归约
-- [[Or]] -- 逻辑运算

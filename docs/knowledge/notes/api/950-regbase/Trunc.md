@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Trunc
+aliases: [api_Trunc]
 ---
 # Trunc
 
@@ -21,9 +22,3 @@ note_id: api_Trunc
 template <typename T>
 T Trunc(T x);
 ```
-
-## 相关
-
-- [[Floor]] — 取整操作
-- [[Ceil]] — 取整操作
-- [[Frac]] — 整数/小数分离

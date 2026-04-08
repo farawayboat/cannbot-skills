@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend910b-芯片平台
+aliases: [hw_ascend910b-芯片平台]
 ---
 
 # 芯片平台

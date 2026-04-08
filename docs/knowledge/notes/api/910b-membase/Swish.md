@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Gelu, Sigmoid]
 note_id: api_Swish
+aliases: [api_Swish]
 ---
 # Swish
 
@@ -25,9 +26,3 @@ Swish激活函数
 - 不支持源操作数与目的操作数地址重叠。
 - 当前仅支持ND格式的输入，不支持其他格式。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Silu]] -- 类似激活
-- [[Sigmoid]] -- 激活函数
-- [[Gelu]] -- 激活函数

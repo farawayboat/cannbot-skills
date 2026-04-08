@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Gelu]
 note_id: api_Erf
+aliases: [api_Erf]
 ---
 # Erf
 
@@ -21,7 +22,3 @@ note_id: api_Erf
 template <typename T>
 T Erf(T x);
 ```
-
-## 相关
-
-- [[Gelu]] — GELU 使用 erf

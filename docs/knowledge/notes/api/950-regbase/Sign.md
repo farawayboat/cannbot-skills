@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Abs]
 note_id: api_Sign
+aliases: [api_Sign]
 ---
 
 # Sign
@@ -15,7 +16,3 @@ note_id: api_Sign
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/sign.h:50`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Abs]] — 符号相关

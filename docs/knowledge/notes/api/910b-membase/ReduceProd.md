@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceProd]
 note_id: api_ReduceProd
+aliases: [api_ReduceProd]
 ---
 # ReduceProd
 
@@ -22,9 +23,3 @@ note_id: api_ReduceProd
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[ReduceMean]] -- 归约运算
-- [[Mul]] -- 乘法
-- [[Sum]] -- 求和

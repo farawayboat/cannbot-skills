@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Relu]
 note_id: api_AddRelu
+aliases: [api_AddRelu]
 ---
 # AddRelu
 
@@ -44,9 +45,3 @@ void AddRelu(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Add]] — 基础版本
-- [[Relu]] — 激活函数
-- [[SubRelu]] — 类似融合

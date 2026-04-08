@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Tanh]
 note_id: api_Cosh
+aliases: [api_Cosh]
 ---
 # Cosh
 
@@ -21,8 +22,3 @@ note_id: api_Cosh
 template <typename T>
 T Cosh(T x);
 ```
-
-## 相关
-
-- [[Sinh]] — 双曲函数
-- [[Tanh]] — 双曲函数

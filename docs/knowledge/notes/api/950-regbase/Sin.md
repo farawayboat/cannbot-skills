@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Sin
+aliases: [api_Sin]
 ---
 # Sin
 
@@ -21,9 +22,3 @@ note_id: api_Sin
 template <typename T>
 T Sin(T x);
 ```
-
-## 相关
-
-- [[Cos]] — 三角函数
-- [[Tan]] — 三角函数
-- [[Asin]] — 反函数

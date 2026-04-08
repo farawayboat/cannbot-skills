@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Not
+aliases: [api_Not]
 ---
 # Not
 
@@ -50,8 +51,3 @@ void Not(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[And]] -- 逻辑运算
-- [[Or]] -- 逻辑运算

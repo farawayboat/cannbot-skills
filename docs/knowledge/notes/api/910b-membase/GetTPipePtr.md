@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier]
 note_id: api_GetTPipePtr
+aliases: [api_GetTPipePtr]
 ---
 # GetTPipePtr
 
@@ -18,7 +19,3 @@ note_id: api_GetTPipePtr
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[PipeBarrier]] -- 流水线同步

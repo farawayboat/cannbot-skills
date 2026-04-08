@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Sigmoid, Tanh]
 note_id: api_Tanh
+aliases: [api_Tanh]
 ---
 # Tanh
 
@@ -21,9 +22,3 @@ note_id: api_Tanh
 template <typename T>
 T Tanh(T x);
 ```
-
-## 相关
-
-- [[Sigmoid]] — 激活函数
-- [[Sinh]] — 双曲函数
-- [[Cosh]] — 双曲函数

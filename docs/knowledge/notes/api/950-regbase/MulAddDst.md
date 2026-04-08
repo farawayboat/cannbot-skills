@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_MulAddDst
+aliases: [api_MulAddDst]
 ---
 # MulAddDst
 
@@ -44,9 +45,3 @@ void MulAddDst(const LocalTensor<T>& dst, const LocalTensor<U>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Mul]] — 乘法
-- [[Add]] — 加法
-- [[FusedMulAdd]] — 融合乘加

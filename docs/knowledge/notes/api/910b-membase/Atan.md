@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Atan
+aliases: [api_Atan]
 ---
 # Atan
 
@@ -31,9 +32,3 @@ T Atan(T x);
 - 当前Log接口（包括Log2/Log10）不需要extraBuf。maxLiveNodeCount当前仅Log2接口src类型为half时需要。
 - 当extraBuf反推出的currentShapeSize * typeSize < 256B时，currentShapeSize按照256B/typeSize的值向上取整。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Acos]] -- 反三角函数
-- [[Asin]] -- 反三角函数
-- [[Tan]] -- 三角函数

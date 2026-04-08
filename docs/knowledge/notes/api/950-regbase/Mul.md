@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Muls]
 note_id: api_Mul
+aliases: [api_Mul]
 ---
 # Mul
 
@@ -44,9 +45,3 @@ void Mul(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Div]] — 逆运算
-- [[Muls]] — 标量版本
-- [[Mull]] — 长精度版本

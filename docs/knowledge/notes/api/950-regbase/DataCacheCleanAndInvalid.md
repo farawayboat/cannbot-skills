@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_DataCacheCleanAndInvalid
+aliases: [api_DataCacheCleanAndInvalid]
 ---
 # DataCacheCleanAndInvalid
 
@@ -25,7 +26,3 @@ void DataCacheCleanAndInvalid(const GlobalTensor<T>& dst);
 template <typename T, CacheLine entireType, DcciDst dcciDst>
 void DataCacheCleanAndInvalid(const LocalTensor<T>& dst);
 ```
-
-## 相关
-
-- [[LocalMemBar]] — 内存屏障

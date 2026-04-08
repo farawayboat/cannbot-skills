@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum]
 note_id: api_Sum
+aliases: [api_Sum]
 ---
 
 # Sum
@@ -15,8 +16,3 @@ note_id: api_Sum
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_operator_vec_reduce_intf.h:37`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[ReduceSum]] — 归约版本
-- [[CumSum]] — 累积求和

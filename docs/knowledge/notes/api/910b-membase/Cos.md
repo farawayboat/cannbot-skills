@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Cos
+aliases: [api_Cos]
 ---
 # Cos
 
@@ -29,9 +30,3 @@ T Cos(T x);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sin]] -- 三角函数
-- [[Tan]] -- 三角函数
-- [[Cosh]] -- 双曲函数

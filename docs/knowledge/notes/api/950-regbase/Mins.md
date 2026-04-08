@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Mins
+aliases: [api_Mins]
 ---
 # Mins
 
@@ -21,8 +22,3 @@ Tensor 与标量逐元素取最小值。 <!-- source: inferred -->
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void Mins(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Min]] — Tensor 版本
-- [[Maxs]] — 标量取大

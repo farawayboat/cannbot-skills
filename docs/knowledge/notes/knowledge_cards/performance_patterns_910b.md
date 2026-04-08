@@ -6,6 +6,7 @@ patterns: [tiling, double_buffer]
 tags: [performance, full_load, double_buffer, reduction, workspace, membase]
 related_apis: [Adds, Cast, DataCopy, Exp, Muls, PipeBarrier, ReduceMax, ReduceSum]
 note_id: kc_performance_patterns_910b
+aliases: [kc_performance_patterns_910b]
 ---
 # 性能优化模式 (ascend910b)
 
@@ -411,3 +412,16 @@ __aicore__ void ProcessRowNonFullLoad(uint32_t row) {
 | 性能 | 最优 | 取决于段数和 GM 带宽 |
 | 实现复杂度 | 低 | 中-高 |
 | TilingKey 范围 | 201-299 | 101-199 |
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: membase, Adds, DataCopy, ReduceMax, ReduceSum
+- [[kc_operator_classification_common]] — shared: DataCopy, Exp, ReduceMax, ReduceSum, tiling
+- [[kc_performance_patterns_common]] — shared: double_buffer, performance, DataCopy, double_buffer, tiling
+- [[kc_reduce_kernel_patterns_910b]] — shared: membase, reduction, Adds, DataCopy, Muls
+- [[kc_reduction_optimization_910b]] — shared: membase, reduction, Adds, DataCopy, Exp
+- [[oc_elewise_membase_template]] — shared: membase, Adds, Cast, DataCopy, Muls
+- [[pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）]] — shared: ReduceMax, ReduceSum
+- [[api_Adds]] — related_apis references Adds
+- [[api_Cast]] — related_apis references Cast
+- [[api_DataCopy]] — related_apis references DataCopy

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_TRANSPOSE_NCHW2NHWC
+aliases: [api_TRANSPOSE_NCHW2NHWC]
 ---
 # TRANSPOSE_NCHW2NHWC
 

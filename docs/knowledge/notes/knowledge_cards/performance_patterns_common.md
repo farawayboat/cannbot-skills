@@ -6,6 +6,7 @@ patterns: [tiling, double_buffer]
 tags: [performance, double_buffer, multi_row, MTE_efficiency]
 related_apis: [DataCopy, DataCopyExtParams, DataCopyPad]
 note_id: kc_performance_patterns_common
+aliases: [kc_performance_patterns_common]
 ---
 # 跨平台性能模式（ascend950 + ascend910b 通用）
 
@@ -94,3 +95,11 @@ DataCopyPad(yGm[batchOffset], yLocal, extParams);
 - @keywords: multi_row, batch, blockCount, MTE_efficiency, performance
 
 平台专用实现细节见 `docs/knowledge/950/performance_patterns.md` §8。
+
+## Related
+
+- [[kc_performance_patterns_910b]] — shared: double_buffer, performance, DataCopy, double_buffer, tiling
+- [[kc_performance_patterns_950]] — shared: double_buffer, performance, DataCopy, DataCopyExtParams, DataCopyPad
+- [[oc_dynamic_mx_quant]] — shared: DataCopy, DataCopyExtParams, DataCopyPad
+- [[api_DataCopy]] — related_apis references DataCopy
+- [[api_DataCopyPad]] — related_apis references DataCopyPad

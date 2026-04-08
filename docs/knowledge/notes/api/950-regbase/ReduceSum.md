@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum]
 note_id: api_ReduceSum
+aliases: [api_ReduceSum]
 ---
 # ReduceSum
 
@@ -44,8 +45,8 @@ void ReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | srcRepStride | in | src repeat stride |
 | count | in | Number of data involved in calculation |
 
-## 相关
+## Related
 
-- [[WholeReduceSum]] — 全局版本
-- [[BlockReduceSum]] — 块级版本
-- [[Sum]] — 求和
+- [[kc_performance_patterns_950]] — related_apis references ReduceSum
+- [[kc_reduction_optimization_950]] — related_apis references ReduceSum
+- [[pit_p014-binary-add-归约对小尺寸输入零次迭代]] — related_apis references ReduceSum

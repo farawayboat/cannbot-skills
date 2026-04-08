@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_BEGIN_TILING_DATA_DEF
+aliases: [api_BEGIN_TILING_DATA_DEF]
 ---
 # BEGIN_TILING_DATA_DEF
 

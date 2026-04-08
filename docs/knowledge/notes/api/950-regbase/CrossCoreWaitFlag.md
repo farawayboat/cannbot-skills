@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [WaitFlag]
 note_id: api_CrossCoreWaitFlag
+aliases: [api_CrossCoreWaitFlag]
 ---
 # CrossCoreWaitFlag
 
@@ -21,8 +22,3 @@ note_id: api_CrossCoreWaitFlag
 template <uint8_t modeId = 0, pipe_t pipe = PIPE_S>
 void CrossCoreWaitFlag(uint16_t flagId);
 ```
-
-## 相关
-
-- [[CrossCoreSetFlag]] — 配对使用
-- [[WaitFlag]] — 单核版本

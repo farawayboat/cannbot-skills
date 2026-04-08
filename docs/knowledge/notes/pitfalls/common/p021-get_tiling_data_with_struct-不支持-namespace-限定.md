@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p021-get_tiling_data_with_struct-不支持-namespace-限定
+aliases: [pit_p021-get_tiling_data_with_struct-不支持-namespace-限定]
 ---
 
 # P021: GET_TILING_DATA_WITH_STRUCT 不支持 namespace 限定

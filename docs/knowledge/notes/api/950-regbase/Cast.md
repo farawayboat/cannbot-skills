@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Cast]
 note_id: api_Cast
+aliases: [api_Cast]
 ---
 # Cast
 
@@ -22,7 +23,9 @@ template <typename T, typename U, RoundMode roundMode>
 U Cast(T valueIn);
 ```
 
-## 相关
+## Related
 
-- [[ReinterpretCast]] — 内存重解释
-- [[CastTrait]] — 转换特性
+- [[kc_performance_patterns_910b]] — related_apis references Cast
+- [[kc_transpose_small_c_910b]] — related_apis references Cast
+- [[oc_elewise_membase_template]] — related_apis references Cast
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Cast

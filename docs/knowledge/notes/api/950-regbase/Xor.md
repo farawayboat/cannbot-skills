@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Xor
+aliases: [api_Xor]
 ---
 # Xor
 
@@ -20,9 +21,3 @@ note_id: api_Xor
 ```cpp
 void Xor(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 ```
-
-## 相关
-
-- [[And]] — 位运算
-- [[Or]] — 位运算
-- [[Not]] — 位运算

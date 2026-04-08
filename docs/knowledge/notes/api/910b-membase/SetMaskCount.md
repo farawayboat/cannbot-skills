@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_SetMaskCount
+aliases: [api_SetMaskCount]
 ---
 # SetMaskCount
 
@@ -18,9 +19,3 @@ note_id: api_SetMaskCount
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[SetMaskNorm]] -- mask设置
-- [[SetVectorMask]] -- 向量mask
-- [[ResetMask]] -- 重置mask

@@ -6,6 +6,7 @@ patterns: [tiling, memory_management]
 tags: [kernel, code_patterns, membase, CopyIn, Compute, CopyOut, TPipe]
 related_apis: [Adds, AllocTensor, DataCopy, DeQue, EnQue, FreeTensor, ReduceMax, ReduceSum, Vec::Xxx]
 note_id: kc_kernel_code_patterns_910b
+aliases: [kc_kernel_code_patterns_910b]
 ---
 # Kernel Code Patterns and Error Analysis (ascend910b)
 
@@ -197,3 +198,16 @@ set(SUPPORT_COMPUTE_UNIT ascend910b)
 - [ ] **Config File Validation**: `simplified_key.ini` must NOT be empty; must be parseable INI
 - [ ] **Dtype Consistency**: Template dispatch must match TilingKey numbers exactly
 - [ ] **API Signatures**: Use membase API signatures, not regbase signatures
+
+## Related
+
+- [[kc_double_buffer_tque_910b]] — shared: AllocTensor, DeQue, EnQue, FreeTensor
+- [[kc_operator_classification_common]] — shared: DataCopy, ReduceMax, ReduceSum, tiling
+- [[kc_performance_patterns_910b]] — shared: membase, Adds, DataCopy, ReduceMax, ReduceSum
+- [[kc_reduce_kernel_patterns_910b]] — shared: kernel, membase, Adds, DataCopy, ReduceMax
+- [[kc_reduction_optimization_910b]] — shared: membase, Adds, DataCopy, ReduceMax, ReduceSum
+- [[oc_elewise_membase_template]] — shared: membase, Adds, DataCopy
+- [[pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）]] — shared: ReduceMax, ReduceSum
+- [[api_Adds]] — related_apis references Adds
+- [[api_AllocTensor]] — related_apis references AllocTensor
+- [[api_DataCopy]] — related_apis references DataCopy

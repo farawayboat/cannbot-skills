@@ -6,6 +6,7 @@ patterns: [tiling]
 tags: [tiling, checklist, 检查项]
 related_apis: []
 note_id: kc_tiling_checklist_950
+aliases: [kc_tiling_checklist_950]
 ---
 # Tiling 机械错误检查清单
 

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Compare
+aliases: [api_Compare]
 ---
 # Compare
 
@@ -32,9 +33,3 @@ void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
 - dst按照小端顺序排序成二进制结果，对应src中相应位置的数据比较结果。
 - 使用整个tensor参与计算的运算符重载功能，src0和src1需满足256字节对齐；使用tensor前n个数据参与计算的接口，设置count时，需要保证count个元素所占空间256字节对齐。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Select]] -- 条件选择
-- [[Max]] -- 极值
-- [[Min]] -- 极值

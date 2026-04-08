@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceMax, ReduceMin]
 note_id: api_ReduceMax
+aliases: [api_ReduceMax]
 ---
 # ReduceMax
 
@@ -47,8 +48,9 @@ void ReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | calIndex | in | Specify whether to get the index with the highest value |
 | count | in | Number of data involved in calculation |
 
-## 相关
+## Related
 
-- [[ReduceMin]] — 对偶操作
-- [[WholeReduceMax]] — 全局版本
-- [[BlockReduceMax]] — 块级版本
+- [[kc_performance_patterns_950]] — related_apis references ReduceMax
+- [[kc_reduction_optimization_950]] — related_apis references ReduceMax
+- [[oc_dynamic_mx_quant]] — related_apis references ReduceMax
+- [[pit_p018-禁止为自定义算子手写-op_api-目录]] — related_apis references ReduceMax

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [AllocTensor, DeQue]
 note_id: api_AllocTensor
+aliases: [api_AllocTensor]
 ---
 # AllocTensor
 
@@ -29,3 +30,8 @@ template <typename T> __sync_alias__ void AllocTensor(LocalTensor<T>& tensor);
 template <typename T> __aicore__ inline LocalTensor<T> DeQue();
 template <typename T> LocalTensor<T> AllocTensor();
 ```
+
+## Related
+
+- [[kc_double_buffer_tque_910b]] — related_apis references AllocTensor
+- [[kc_kernel_code_patterns_910b]] — related_apis references AllocTensor

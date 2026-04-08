@@ -6,6 +6,7 @@ patterns: [reduction]
 tags: [reduction, ReduceSum, ReduceMax, kernel, rsqrt, membase]
 related_apis: [Adds, DataCopy, GetBlockIdx, LayerNorm, Muls, PipeBarrier, ReduceMax, ReduceSum, ReduceSumHalfInterval, RmsNorm, Sqrt]
 note_id: kc_reduce_kernel_patterns_910b
+aliases: [kc_reduce_kernel_patterns_910b]
 ---
 # 归约类算子 Kernel 实现模式 — ascend910b (membase)
 
@@ -273,3 +274,16 @@ sumBuf.SetValue(0, accum);  // S_V 同步
 | add_layer_norm | `arch35/add_layer_norm_regbase_common.h` | `CalRstdByHighPrecision` | 高精度 Newton-Raphson |
 | add_rms_norm_dynamic_quant | `op_kernel/reduce_common.h` | `ReduceSumHalfInterval` | 二分折叠归约，无 work buffer |
 | softmax_v2 | `op_kernel/softmax_v2_*.h` | `ReduceMax + ReduceSum` | 两阶段归约 + 跨片聚合 |
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: kernel, membase, Adds, DataCopy, ReduceMax
+- [[kc_operator_classification_common]] — shared: DataCopy, LayerNorm, ReduceMax, ReduceSum, RmsNorm
+- [[kc_performance_patterns_910b]] — shared: membase, reduction, Adds, DataCopy, Muls
+- [[kc_reduction_optimization_910b]] — shared: ReduceMax, ReduceSum, membase, reduction, Adds
+- [[oc_elewise_membase_template]] — shared: membase, Adds, DataCopy, GetBlockIdx, Muls
+- [[pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）]] — shared: ReduceMax, ReduceSum
+- [[api_Adds]] — related_apis references Adds
+- [[api_DataCopy]] — related_apis references DataCopy
+- [[api_GetBlockIdx]] — related_apis references GetBlockIdx
+- [[api_LayerNorm]] — related_apis references LayerNorm

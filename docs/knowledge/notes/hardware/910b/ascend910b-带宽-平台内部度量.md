@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend910b-带宽-平台内部度量
+aliases: [hw_ascend910b-带宽-平台内部度量]
 ---
 
 # 带宽 (平台内部度量)

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Abs]
 note_id: api_FusedAbsSub
+aliases: [api_FusedAbsSub]
 ---
 # FusedAbsSub
 
@@ -22,8 +23,3 @@ template <typename T>
 void FusedAbsSub(const LocalTensor<T> &dst, const LocalTensor<T> &src0, 
     const LocalTensor<T> &src1, const uint32_t count);
 ```
-
-## 相关
-
-- [[Sub]] — 基础减法
-- [[Abs]] — 基础绝对值

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Trunc
+aliases: [api_Trunc]
 ---
 # Trunc
 
@@ -33,9 +34,3 @@ T Trunc(T x);
 - 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Ceil]] -- 取整函数
-- [[Floor]] -- 取整函数
-- [[Round]] -- 取整函数

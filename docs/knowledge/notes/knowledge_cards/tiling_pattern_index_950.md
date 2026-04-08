@@ -6,6 +6,7 @@ patterns: [data_movement, tiling]
 tags: [index, gather, scatter, tiling, regbase]
 related_apis: []
 note_id: kc_tiling_pattern_index_950
+aliases: [kc_tiling_pattern_index_950]
 ---
 # Tiling Pattern: Index/Scatter (ascend950)
 

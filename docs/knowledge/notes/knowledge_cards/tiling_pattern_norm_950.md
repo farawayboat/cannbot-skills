@@ -6,6 +6,7 @@ patterns: [normalization, tiling]
 tags: [normalization, rms_norm, layer_norm, tiling, regbase]
 related_apis: [DataCopy]
 note_id: kc_tiling_pattern_norm_950
+aliases: [kc_tiling_pattern_norm_950]
 ---
 # Tiling Pattern: Normalization (ascend950)
 

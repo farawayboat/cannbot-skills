@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Compares
+aliases: [api_Compares]
 ---
 # Compares
 
@@ -21,8 +22,3 @@ Tensor 与标量逐元素比较。 <!-- source: inferred -->
 template <typename T = DefaultType, CMPMODE mode = CMPMODE::EQ, typename U, typename S>
 void Compares(MaskReg& dst, U& srcReg, S scalarValue, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Compare]] — Tensor 比较
-- [[CompareScalar]] — 标量比较

@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p006-ttk-自定义算子-stc_operator_not_found-假通过
+aliases: [pit_p006-ttk-自定义算子-stc_operator_not_found-假通过]
 ---
 
 # P006: TTK 自定义算子 STC_OPERATOR_NOT_FOUND 假通过

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_SetValue
+aliases: [api_SetValue]
 ---
 # SetValue
 
@@ -28,7 +29,3 @@ void SetValue(const uint32_t index, const S value) const;
 // 重载 3
 void SetValue(const uint64_t offset, PrimType value);
 ```
-
-## 相关
-
-- [[GetValue]] — 逆操作

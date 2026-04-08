@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Or
+aliases: [api_Or]
 ---
 # Or
 
@@ -66,8 +67,3 @@ void Or(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 - Atlas A3 训练系列产品/Atlas A3 推理系列产品
 - –编译报错提示不支持该数据类型。上述说明适用于以下型号：
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[And]] -- 逻辑运算
-- [[Not]] -- 逻辑运算

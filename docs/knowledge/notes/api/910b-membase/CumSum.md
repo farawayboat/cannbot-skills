@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_CumSum
+aliases: [api_CumSum]
 ---
 # CumSum
 
@@ -25,8 +26,3 @@ note_id: api_CumSum
 - 输入input只支持二维结构。
 - cumSumInfo.inner * sizeof(T)必须是32字节的整数倍。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sum]] -- 求和
-- [[Add]] -- 加法

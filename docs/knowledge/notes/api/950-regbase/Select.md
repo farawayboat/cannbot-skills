@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Select
+aliases: [api_Select]
 ---
 # Select
 
@@ -20,7 +21,3 @@ note_id: api_Select
 ```cpp
 void Select(MaskReg& dst, MaskReg& src0, MaskReg& src1, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Compare]] — 比较操作

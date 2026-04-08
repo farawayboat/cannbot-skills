@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ShiftLefts
+aliases: [api_ShiftLefts]
 ---
 # ShiftLefts
 
@@ -21,8 +22,3 @@ Tensor 与标量逐元素左移。 <!-- source: inferred -->
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void ShiftLefts(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-## 相关
-
-- [[ShiftLeft]] — Tensor 版本
-- [[ShiftRights]] — 方向相反

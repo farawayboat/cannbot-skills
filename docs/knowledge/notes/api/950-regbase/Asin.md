@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Asin
+aliases: [api_Asin]
 ---
 # Asin
 
@@ -21,9 +22,3 @@ note_id: api_Asin
 template <typename T>
 T Asin(T x);
 ```
-
-## 相关
-
-- [[Acos]] — 反三角函数
-- [[Atan]] — 反三角函数
-- [[Sin]] — 三角函数

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Interleave
+aliases: [api_Interleave]
 ---
 # Interleave
 
@@ -32,7 +33,3 @@ void Interleave(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 | src0 | in | input0 LocalTensor |
 | src1 | in | input1 LocalTensor |
 | count | count | number of data calculation, must be even number |
-
-## 相关
-
-- [[DeInterleave]] — 逆操作

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds]
 note_id: api_Add
+aliases: [api_Add]
 ---
 # Add
 
@@ -44,9 +45,3 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Sub]] — 逆运算
-- [[Adds]] — 标量版本
-- [[AddRelu]] — 融合版本

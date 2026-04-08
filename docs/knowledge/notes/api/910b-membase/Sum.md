@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceProd]
 note_id: api_Sum
+aliases: [api_Sum]
 ---
 # Sum
 
@@ -28,9 +29,3 @@ note_id: api_Sum
 - 一维输入的outter值填为1；二维输入按实际情况填写outter和n，inner计算请按如上公式计算，否则功能不正确。
 - srcTensor需要能够容纳内轴对齐后的数据占用空间大小，dstTensor需要能够容纳outter个结果对齐后的数据占用空间大小。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Mean]] -- 统计运算
-- [[ReduceProd]] -- 归约运算
-- [[Add]] -- 逐元素求和

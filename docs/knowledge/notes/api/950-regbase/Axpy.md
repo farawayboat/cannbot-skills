@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Muls]
 note_id: api_Axpy
+aliases: [api_Axpy]
 ---
 # Axpy
 
@@ -42,8 +43,3 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 | scalarValue | in | input scalar number |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Add]] — 加法
-- [[Muls]] — 标量乘

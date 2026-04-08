@@ -6,6 +6,7 @@ patterns: [tiling, memory_management]
 tags: [kernel, code_patterns, DAG, regbase, ElementwiseSch, MicroAPI]
 related_apis: [Adds, AscendC::MicroAPI, AscendC::VECTOR_REG_WIDTH, Cast, DataCopy, Exp, Muls, Rsqrt, Vec::Adds, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ElemwiseUnaryOP, Vec::Erf, Vec::Mul, Vec::Muls, Vec::Ops, Vec::Xxx]
 note_id: kc_kernel_code_patterns_950
+aliases: [kc_kernel_code_patterns_950]
 ---
 # Detailed Kernel Code Analysis: Working vs Failed Operators (ascend950)
 
@@ -493,3 +494,13 @@ or
 - [ ] **Struct Minimalism**: TilingData should extend base class; avoid large custom fields unless needed
 - [ ] **Kernel Includes**: Kernel-side code (gelu.cpp) should NOT `#include` host-side headers (gelu_tiling_data.h)
 - [ ] **Dtype Consistency**: Regbase `if constexpr` dispatch must match TilingKey numbers exactly
+
+## Related
+
+- [[kc_operator_classification_common]] — shared: DataCopy, Exp, tiling
+- [[kc_performance_patterns_950]] — shared: regbase, Adds, Cast, DataCopy, Exp
+- [[kc_reduction_optimization_950]] — shared: regbase, Adds, DataCopy, Exp
+- [[kc_tiling_pattern_loss_950]] — shared: DAG, regbase, Cast, Vec::Cast, Vec::CopyIn
+- [[kc_tiling_pattern_reduction_950]] — shared: regbase, Cast, Vec::Cast, Vec::CopyIn, Vec::CopyOut
+- [[oc_dynamic_mx_quant]] — shared: Adds, Cast, DataCopy, MicroAPI, Muls
+- [[api_Rsqrt]] — related_apis references Rsqrt

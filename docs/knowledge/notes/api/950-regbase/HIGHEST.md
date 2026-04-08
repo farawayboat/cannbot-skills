@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_HIGHEST
+aliases: [api_HIGHEST]
 ---
 
 # HIGHEST
@@ -17,7 +18,3 @@ note_id: api_HIGHEST
 - **验证状态**: confirmed (2026-04-07)
 
 ## §F Tiling 与 Kernel 基础设施
-
-## 相关
-
-- [[LOWEST]] — 对偶精度

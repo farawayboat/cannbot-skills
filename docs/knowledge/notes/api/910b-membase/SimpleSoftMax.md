@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [SoftMax]
 note_id: api_SimpleSoftMax
+aliases: [api_SimpleSoftMax]
 ---
 # SimpleSoftMax
 
@@ -28,8 +29,3 @@ note_id: api_SimpleSoftMax
 - 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
 - 当参数softmaxShapeInfo中srcM != oriSrcM 或者 srcK != oriSrcK时，开发者需要对GM上的原始输入(oriSrcM, oriSrcK)在M或K方向补齐数据到(srcM, srcK)，补齐的数据会参与部分运算，在输入输出复用的场景下，API的计算结果会覆盖srcTensor中补齐的原始数据，在输入输出不复用的场景下，API的计算结果会覆盖dstTensor中对应srcTensor补齐位置的数据。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[SoftMax]] -- 标准版本
-- [[LogSoftMax]] -- Log版本

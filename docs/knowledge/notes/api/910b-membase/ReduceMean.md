@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceProd]
 note_id: api_ReduceMean
+aliases: [api_ReduceMean]
 ---
 # ReduceMean
 
@@ -22,9 +23,3 @@ note_id: api_ReduceMean
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Mean]] -- 均值
-- [[Sum]] -- 求和
-- [[ReduceProd]] -- 归约运算

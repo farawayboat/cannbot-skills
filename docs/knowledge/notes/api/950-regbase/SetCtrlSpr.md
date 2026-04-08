@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_SetCtrlSpr
+aliases: [api_SetCtrlSpr]
 ---
 # SetCtrlSpr
 
@@ -21,7 +22,3 @@ note_id: api_SetCtrlSpr
 template <int8_t startBit, int8_t endBit>
 static void SetCtrlSpr(int64_t value);
 ```
-
-## 相关
-
-- [[GetCtrlSpr]] — 逆操作

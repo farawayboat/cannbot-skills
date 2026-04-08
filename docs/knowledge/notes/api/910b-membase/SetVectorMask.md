@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_SetVectorMask
+aliases: [api_SetVectorMask]
 ---
 # SetVectorMask
 
@@ -18,9 +19,3 @@ note_id: api_SetVectorMask
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[SetMaskCount]] -- mask设置
-- [[SetMaskNorm]] -- mask设置
-- [[ResetMask]] -- 重置mask

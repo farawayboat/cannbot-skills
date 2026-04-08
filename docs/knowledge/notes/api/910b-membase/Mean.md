@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum以及WholeReduceSum的内部的相加方式一致]
 note_id: api_Mean
+aliases: [api_Mean]
 ---
 # Mean
 
@@ -31,8 +32,3 @@ note_id: api_Mean
 - 当前仅支持ND格式的输入，不支持其他格式。
 - 对于mean，采用的方式为先求和再做除法，其求和时内部使用的底层相加方式与Sum、ReduceSum以及WholeReduceSum的内部的相加方式一致，采用二叉树方式，两两相加，可参考Sum。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sum]] -- 求和
-- [[ReduceMean]] -- 多维归约均值

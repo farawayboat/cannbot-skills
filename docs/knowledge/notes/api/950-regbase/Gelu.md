@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Gelu, Relu]
 note_id: api_Gelu
+aliases: [api_Gelu]
 ---
 
 # Gelu
@@ -15,9 +16,3 @@ note_id: api_Gelu
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/activation/gelu.h:43`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[FasterGelu]] — 快速版本
-- [[Erf]] — 底层函数
-- [[Relu]] — 激活函数

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Transpose
+aliases: [api_Transpose]
 ---
 # Transpose
 
@@ -32,7 +33,3 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 |------|------|------|
 | dst | out | output LocalTensor |
 | src | in | input LocalTensor |
-
-## 相关
-
-- [[TransData]] — 格式转换搬运

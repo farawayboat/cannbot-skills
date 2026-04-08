@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Frac
+aliases: [api_Frac]
 ---
 # Frac
 
@@ -25,9 +26,3 @@ note_id: api_Frac
 - 不支持源操作数与目的操作数地址重叠。
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Floor]] -- 取整函数
-- [[Trunc]] -- 取整函数
-- [[Fmod]] -- 取模

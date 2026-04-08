@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Transpose
+aliases: [api_Transpose]
 ---
 # Transpose
 
@@ -46,8 +47,3 @@ void Transpose(const LocalTensor<T> &dst, const LocalTensor<T> &src,
 - 普通转置接口支持src和dst复用。
 - 增强转置接口，transposeType为TRANSPOSE_ND2ND_B16时支持src和dst复用，transposeType为TRANSPOSE_NCHW2NHWC、TRANSPOSE_NHWC2NCHW时不支持src和dst复用。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[DataCopy]] -- 数据搬运
-- [[Gather]] -- 数据收集

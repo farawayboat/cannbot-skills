@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Abs]
 note_id: api_Sign
+aliases: [api_Sign]
 ---
 # Sign
 
@@ -25,8 +26,3 @@ note_id: api_Sign
 - 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Abs]] -- 绝对值
-- [[Compare]] -- 比较运算

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Sqrt]
 note_id: api_Sqrt
+aliases: [api_Sqrt]
 ---
 # Sqrt
 
@@ -43,8 +44,6 @@ void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& c
 - 如果src中的数值为非正数，可能会产生未知结果。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[Reciprocal]] -- 常见数学函数
-- [[Power]] -- 幂运算
-- [[Log]] -- 数学函数
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Sqrt

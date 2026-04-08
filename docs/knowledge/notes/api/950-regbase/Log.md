@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Exp, Ln]
 note_id: api_Log
+aliases: [api_Log]
 ---
 # Log
 
@@ -21,8 +22,3 @@ note_id: api_Log
 template <typename T = DefaultType, auto mode = MaskMergeMode::ZEROING, typename U>
 void Log(U& dstReg, U& srcReg, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Ln]] — 对数运算
-- [[Exp]] — 互为反函数

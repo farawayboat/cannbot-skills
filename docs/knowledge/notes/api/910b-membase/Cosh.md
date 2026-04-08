@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Tanh]
 note_id: api_Cosh
+aliases: [api_Cosh]
 ---
 # Cosh
 
@@ -29,9 +30,3 @@ T Cosh(T x);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sinh]] -- 双曲函数
-- [[Tanh]] -- 双曲函数
-- [[Cos]] -- 三角函数

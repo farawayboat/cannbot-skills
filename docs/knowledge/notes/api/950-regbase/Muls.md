@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Muls]
 note_id: api_Muls
+aliases: [api_Muls]
 ---
 # Muls
 
@@ -22,7 +23,6 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
-## 相关
+## Related
 
-- [[Mul]] — Tensor 版本
-- [[Divs]] — 标量除法
+- [[oc_elewise_membase_template]] — related_apis references Muls

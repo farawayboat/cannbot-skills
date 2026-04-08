@@ -6,6 +6,7 @@ patterns: [reduction]
 tags: [reduction, ReduceMax, ReduceSum, Binary-Add, work_buffer, membase]
 related_apis: [Adds, DataCopy, Exp, PipeBarrier, ReduceMax, ReduceSum]
 note_id: kc_reduction_optimization_910b
+aliases: [kc_reduction_optimization_910b]
 ---
 # 归约操作优化指南 (ascend910b)
 
@@ -298,3 +299,16 @@ uint32_t totalNeeded = numColAlign * (elemByte + 4 + 4) + RESERVED;
 
 永远不要分配小于 32 bytes 的 work buffer (8 个 fp32)
 ```
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: membase, Adds, DataCopy, ReduceMax, ReduceSum
+- [[kc_operator_classification_common]] — shared: DataCopy, Exp, ReduceMax, ReduceSum
+- [[kc_performance_patterns_910b]] — shared: membase, reduction, Adds, DataCopy, Exp
+- [[kc_reduce_kernel_patterns_910b]] — shared: ReduceMax, ReduceSum, membase, reduction, Adds
+- [[oc_elewise_membase_template]] — shared: membase, Adds, DataCopy
+- [[pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）]] — shared: ReduceMax, ReduceSum
+- [[api_Adds]] — related_apis references Adds
+- [[api_DataCopy]] — related_apis references DataCopy
+- [[api_Exp]] — related_apis references Exp
+- [[api_PipeBarrier]] — related_apis references PipeBarrier

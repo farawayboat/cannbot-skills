@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Mull
+aliases: [api_Mull]
 ---
 # Mull
 
@@ -32,7 +33,3 @@ void Mull(const LocalTensor<T>& dst0, const LocalTensor<T>& dst1,
 | src0 | in | input LocalTensor |
 | src1 | in | input LocalTensor |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Mul]] — 常规精度版本

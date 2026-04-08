@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum]
 note_id: api_BlockReduceSum
+aliases: [api_BlockReduceSum]
 ---
 # BlockReduceSum
 
@@ -40,8 +41,3 @@ void BlockReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepStride | in | dst repeat stride |
 | srcBlkStride | in | src block stride |
 | srcRepStride | in | src repeat stride |
-
-## 相关
-
-- [[ReduceSum]] — 维度归约版本
-- [[WholeReduceSum]] — 全局版本

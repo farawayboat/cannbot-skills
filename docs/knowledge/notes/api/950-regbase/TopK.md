@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_TopK
+aliases: [api_TopK]
 ---
 
 # TopK
@@ -15,7 +16,3 @@ note_id: api_TopK
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/sort/topk.h:83`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Sort]] — 排序

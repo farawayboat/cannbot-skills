@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Sqrt]
 note_id: api_Reciprocal
+aliases: [api_Reciprocal]
 ---
 # Reciprocal
 
@@ -44,8 +45,3 @@ void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 - 如果src中的数值为0，可能会产生未知结果。
 - 使用Reciprocal时，half的算子结果对比误差不满足双千分之一的要求，float的算子结果对比误差不满足双万分之一的要求，如果需要高精度，建议使用Div替代实现。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Div]] -- 除法相关
-- [[Sqrt]] -- 常见数学函数

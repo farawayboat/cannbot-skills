@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Abs, Relu]
 note_id: api_Abs
+aliases: [api_Abs]
 ---
 # Abs
 
@@ -55,7 +56,8 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[Relu]] -- 类似的逐元素非线性
-- [[Sign]] -- 符号函数
+- [[pit_p026-ascendc_tpl_args_decl-全类型编译陷阱]] — related_apis references Abs
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Abs
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Abs

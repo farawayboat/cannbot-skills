@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_GatherMask
+aliases: [api_GatherMask]
 ---
 # GatherMask
 
@@ -43,8 +44,3 @@ void GatherMask(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 若调用该接口前为Counter模式，在调用该接口后需要显式设置回Counter模式（接口内部执行结束后会设置为Normal模式）。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Gather]] -- 标准gather
-- [[Scatter]] -- 数据分发

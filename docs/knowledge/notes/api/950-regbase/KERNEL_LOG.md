@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_KERNEL_LOG
+aliases: [api_KERNEL_LOG]
 ---
 
 # KERNEL_LOG

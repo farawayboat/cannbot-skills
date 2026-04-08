@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Muls]
 note_id: api_Axpy
+aliases: [api_Axpy]
 ---
 # Axpy
 
@@ -50,9 +51,3 @@ void Axpy(const LocalTensor<T>& dst, const LocalTensor<U>& src, const U& scalarV
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Add]] -- 加法运算
-- [[Muls]] -- 标量乘法
-- [[FusedMulAdd]] -- 融合乘加

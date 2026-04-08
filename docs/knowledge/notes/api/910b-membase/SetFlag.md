@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [HardEvent, SetFlag]
 note_id: api_SetFlag
+aliases: [api_SetFlag]
 ---
 # SetFlag
 
@@ -24,3 +25,7 @@ void SetFlag(int32_t eventID);
 // 重载 2
 void SetFlag(TEventID id);
 ```
+
+## Related
+
+- [[kc_double_buffer_tque_910b]] — related_apis references SetFlag

@@ -6,6 +6,7 @@ patterns: [reduction, tiling]
 tags: [reduction, reduce_sum, reduce_max, tiling, regbase, atvoss]
 related_apis: [Cast, ReduceMaxOp, ReduceMinOp, ReduceSumOp, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ReduceMaxOp, Vec::ReduceMinOp, Vec::ReduceSumOp]
 note_id: kc_tiling_pattern_reduction_950
+aliases: [kc_tiling_pattern_reduction_950]
 ---
 # Tiling Pattern: Reduction (ascend950)
 
@@ -236,3 +237,9 @@ IMPL_OP_OPTILING(MyOp).Tiling(TilingFunc);  // 缺少 TilingParse
 
 ### 6.5 不要在 Reduction 中手动计算 blockDim
 框架 `Tiling4ReduceOp` 内部会设置 blockDim。手动调用 `context->SetBlockDim()` 会覆盖框架设置，导致多核分配错误。
+
+## Related
+
+- [[kc_kernel_code_patterns_950]] — shared: regbase, Cast, Vec::Cast, Vec::CopyIn, Vec::CopyOut
+- [[kc_performance_patterns_950]] — shared: reduction, regbase, Cast, tiling
+- [[kc_tiling_pattern_loss_950]] — shared: reduction, regbase, tiling, Cast, ReduceSumOp

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Tan
+aliases: [api_Tan]
 ---
 # Tan
 
@@ -21,9 +22,3 @@ note_id: api_Tan
 template <typename T>
 T Tan(T x);
 ```
-
-## 相关
-
-- [[Sin]] — 三角函数
-- [[Cos]] — 三角函数
-- [[Atan]] — 反函数

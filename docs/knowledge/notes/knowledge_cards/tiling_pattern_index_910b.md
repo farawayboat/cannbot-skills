@@ -6,6 +6,7 @@ patterns: [data_movement, tiling]
 tags: [index, gather, scatter, tiling, membase]
 related_apis: []
 note_id: kc_tiling_pattern_index_910b
+aliases: [kc_tiling_pattern_index_910b]
 ---
 # Tiling Pattern: Index/Scatter (ascend910b)
 

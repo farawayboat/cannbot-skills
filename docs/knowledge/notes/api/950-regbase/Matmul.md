@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Matmul
+aliases: [api_Matmul]
 ---
 
 # Matmul
@@ -15,7 +16,3 @@ note_id: api_Matmul
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/matmul/bmm_tiling.h:28`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[DataCopy]] — 数据搬运

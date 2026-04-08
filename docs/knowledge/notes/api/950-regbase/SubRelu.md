@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Relu]
 note_id: api_SubRelu
+aliases: [api_SubRelu]
 ---
 # SubRelu
 
@@ -43,9 +44,3 @@ void SubRelu(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src0 | in | input LocalTensor |
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
-
-## 相关
-
-- [[Sub]] — 基础版本
-- [[Relu]] — 激活函数
-- [[AddRelu]] — 类似融合

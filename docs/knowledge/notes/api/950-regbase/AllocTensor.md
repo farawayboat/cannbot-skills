@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [AllocTensor, DeQue, FreeTensor]
 note_id: api_AllocTensor
+aliases: [api_AllocTensor]
 ---
 # AllocTensor
 
@@ -30,7 +31,7 @@ template <typename T> __aicore__ inline LocalTensor<T> DeQue();
 template <typename T> LocalTensor<T> AllocTensor();
 ```
 
-## 相关
+## Related
 
-- [[FreeTensor]] — 逆操作
-- [[InitBuffer]] — 缓冲区初始化
+- [[kc_double_buffer_tque_910b]] — related_apis references AllocTensor
+- [[kc_kernel_code_patterns_910b]] — related_apis references AllocTensor

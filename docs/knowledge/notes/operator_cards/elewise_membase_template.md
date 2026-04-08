@@ -6,6 +6,7 @@ knowledge_refs: []
 tags: [template, elementwise, membase]
 related_apis: [Adds, Cast, DataCopy, GetBlockIdx, Muls]
 note_id: oc_elewise_membase_template
+aliases: [oc_elewise_membase_template]
 ---
 
 # Elementwise Membase 模板卡片
@@ -60,3 +61,16 @@ ascend910b 平台 membase 范式下的 elementwise/融合 elementwise 算子模�
 | 平台 | kernel_mode | 支持状态 |
 |------|-------------|---------|
 | ascend910b | membase | 支持 |
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: membase, Adds, DataCopy
+- [[kc_performance_patterns_910b]] — shared: membase, Adds, Cast, DataCopy, Muls
+- [[kc_reduce_kernel_patterns_910b]] — shared: membase, Adds, DataCopy, GetBlockIdx, Muls
+- [[kc_reduction_optimization_910b]] — shared: membase, Adds, DataCopy
+- [[kc_tiling_pattern_norm_910b]] — shared: membase, DataCopy
+- [[api_Adds]] — related_apis references Adds
+- [[api_Cast]] — related_apis references Cast
+- [[api_DataCopy]] — related_apis references DataCopy
+- [[api_GetBlockIdx]] — related_apis references GetBlockIdx
+- [[api_Muls]] — related_apis references Muls

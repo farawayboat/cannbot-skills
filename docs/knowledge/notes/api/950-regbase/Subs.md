@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds]
 note_id: api_Subs
+aliases: [api_Subs]
 ---
 # Subs
 
@@ -28,8 +29,3 @@ void Subs(const U& dst, const S& src0, const V& src1,
 // 重载 3
 void Subs(const U& dst, const S& src0, const V& src1, const int32_t& count);
 ```
-
-## 相关
-
-- [[Sub]] — Tensor 版本
-- [[Adds]] — 标量加法

@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p012-ops-nn-cv-transformer-禁止使用-add_all_modules_sources
+aliases: [pit_p012-ops-nn-cv-transformer-禁止使用-add_all_modules_sources]
 ---
 
 # P012: ops-nn/cv/transformer 禁止使用 add_all_modules_sources

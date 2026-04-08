@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_CMPMODE
+aliases: [api_CMPMODE]
 ---
 
 # CMPMODE
@@ -15,7 +16,3 @@ note_id: api_CMPMODE
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_cmpsel_intf.h:29`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Compare]] — 比较操作

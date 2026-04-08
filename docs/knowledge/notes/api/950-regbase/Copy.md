@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Copy
+aliases: [api_Copy]
 ---
 # Copy
 
@@ -36,8 +37,3 @@ template <typename T, bool isSetMask = true>
 __inout_pipe__(V) void Copy(const LocalTensor<T> &dst, const LocalTensor<T> &src,
     const uint32_t count);
 ```
-
-## 相关
-
-- [[DataCopy]] — 数据搬运
-- [[Move]] — 数据移动

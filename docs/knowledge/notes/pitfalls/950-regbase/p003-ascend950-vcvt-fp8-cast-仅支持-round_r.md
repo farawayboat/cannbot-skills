@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: [Cast]
 note_id: pit_p003-ascend950-vcvt-fp8-cast-仅支持-round_r
+aliases: [pit_p003-ascend950-vcvt-fp8-cast-仅支持-round_r]
 ---
 
 # P003: Ascend950 vcvt FP8 Cast 仅支持 ROUND_R

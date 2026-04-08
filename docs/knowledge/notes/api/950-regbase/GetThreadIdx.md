@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_GetThreadIdx
+aliases: [api_GetThreadIdx]
 ---
 # GetThreadIdx
 
@@ -21,7 +22,3 @@ note_id: api_GetThreadIdx
 template <int32_t dim = 0>
 int32_t GetThreadIdx();
 ```
-
-## 相关
-
-- [[GetThreadNum]] — 线程总数

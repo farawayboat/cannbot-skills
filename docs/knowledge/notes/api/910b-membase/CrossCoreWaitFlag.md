@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier]
 note_id: api_CrossCoreWaitFlag
+aliases: [api_CrossCoreWaitFlag]
 ---
 # CrossCoreWaitFlag
 
@@ -25,9 +26,3 @@ void CrossCoreWaitFlag(uint16_t flagId);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[CrossCoreSetFlag]] -- 跨核同步设置
-- [[PipeBarrier]] -- 流水线同步
-- [[SyncAll]] -- 全局同步

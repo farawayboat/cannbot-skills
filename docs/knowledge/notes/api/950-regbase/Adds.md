@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds]
 note_id: api_Adds
+aliases: [api_Adds]
 ---
 # Adds
 
@@ -22,7 +23,10 @@ template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMo
 void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
 
-## 相关
+## Related
 
-- [[Add]] — Tensor 版本
-- [[Subs]] — 标量减法
+- [[kc_kernel_code_patterns_910b]] — related_apis references Adds
+- [[kc_performance_patterns_910b]] — related_apis references Adds
+- [[kc_reduce_kernel_patterns_910b]] — related_apis references Adds
+- [[kc_reduction_optimization_910b]] — related_apis references Adds
+- [[oc_elewise_membase_template]] — related_apis references Adds

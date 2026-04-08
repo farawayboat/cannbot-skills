@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend910b-matmul
+aliases: [hw_ascend910b-matmul]
 ---
 
 # Matmul

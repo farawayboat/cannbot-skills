@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Sigmoid, Tanh]
 note_id: api_Tanh
+aliases: [api_Tanh]
 ---
 # Tanh
 
@@ -29,9 +30,3 @@ T Tanh(T x);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sigmoid]] -- 激活函数
-- [[Cosh]] -- 双曲函数
-- [[Sinh]] -- 双曲函数

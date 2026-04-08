@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [LayerNorm, RmsNorm]
 note_id: api_RmsNorm
+aliases: [api_RmsNorm]
 ---
 # RmsNorm
 
@@ -16,9 +17,3 @@ note_id: api_RmsNorm
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/normalization/rmsnorm.h:46`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[LayerNorm]] -- 归一化
-- [[GroupNorm]] -- 归一化
-- [[Normalize]] -- 归一化

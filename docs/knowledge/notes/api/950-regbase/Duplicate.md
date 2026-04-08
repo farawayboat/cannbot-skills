@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Duplicate
+aliases: [api_Duplicate]
 ---
 # Duplicate
 
@@ -48,8 +49,3 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepeatStride | in | dst repeat stride |
 | count | in | number Number of data involved in calculation |
 | src | in | input LocalTensor |
-
-## 相关
-
-- [[Fill]] — 类似操作
-- [[Broadcast]] — 广播

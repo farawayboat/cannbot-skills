@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: [DataCopyGather]
 note_id: pit_p016-api-层次混淆-白名单名称不等于可用于-regtensor
+aliases: [pit_p016-api-层次混淆-白名单名称不等于可用于-regtensor]
 ---
 
 # P016: API 层次混淆 -- 白名单名称不等于可用于 RegTensor

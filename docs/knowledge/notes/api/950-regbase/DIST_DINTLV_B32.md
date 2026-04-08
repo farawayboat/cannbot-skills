@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_DIST_DINTLV_B32
+aliases: [api_DIST_DINTLV_B32]
 ---
 
 # DIST_DINTLV_B32

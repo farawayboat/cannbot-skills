@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Cos
+aliases: [api_Cos]
 ---
 # Cos
 
@@ -21,9 +22,3 @@ note_id: api_Cos
 template <typename T>
 T Cos(T x);
 ```
-
-## 相关
-
-- [[Sin]] — 三角函数
-- [[Tan]] — 三角函数
-- [[Acos]] — 反函数

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceMin]
 note_id: api_Min
+aliases: [api_Min]
 ---
 # Min
 
@@ -44,9 +45,3 @@ void Min(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Max]] — 对偶操作
-- [[Mins]] — 标量版本
-- [[ReduceMin]] — 归约版本

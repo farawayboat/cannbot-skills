@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Sigmoid, Tanh]
 note_id: api_Sigmoid
+aliases: [api_Sigmoid]
 ---
 # Sigmoid
 
@@ -22,9 +23,3 @@ note_id: api_Sigmoid
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Tanh]] -- 激活函数
-- [[Silu]] -- Sigmoid*x
-- [[Swish]] -- 激活函数

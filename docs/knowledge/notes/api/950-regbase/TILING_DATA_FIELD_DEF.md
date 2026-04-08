@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_TILING_DATA_FIELD_DEF
+aliases: [api_TILING_DATA_FIELD_DEF]
 ---
 
 # TILING_DATA_FIELD_DEF
@@ -15,8 +16,3 @@ note_id: api_TILING_DATA_FIELD_DEF
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/conv_backprop/conv3d_bp_input_tilingdata.h:23`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[TILING_DATA_FIELD_DEF_ARR]] — 数组字段
-- [[TILING_DATA_FIELD_DEF_STRUCT]] — 结构体字段

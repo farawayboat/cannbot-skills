@@ -6,6 +6,7 @@ patterns: [normalization, tiling]
 tags: [normalization, rms_norm, layer_norm, tiling, membase]
 related_apis: [DataCopy]
 note_id: kc_tiling_pattern_norm_910b
+aliases: [kc_tiling_pattern_norm_910b]
 ---
 # Tiling Pattern: Normalization (ascend910b)
 
@@ -247,3 +248,8 @@ epsilon 是运行时属性，不能硬编码在 kernel 中。必须通过 Tiling
 
 ### 6.6 TilingData 使用 set_ 方法
 ascend910b 的 `BEGIN_TILING_DATA_DEF` 生成 setter（如 `set_num_row()`），**不能**直接赋值字段（字段是 private 的）。Kernel 侧通过 `GET_TILING_DATA` 宏读取。
+
+## Related
+
+- [[oc_elewise_membase_template]] — shared: membase, DataCopy
+- [[api_DataCopy]] — related_apis references DataCopy

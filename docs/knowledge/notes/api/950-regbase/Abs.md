@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Abs, Relu]
 note_id: api_Abs
+aliases: [api_Abs]
 ---
 # Abs
 
@@ -45,7 +46,8 @@ void Abs(const LocalTensor<T>& dst, const LocalTensor<U>& src, const int32_t& co
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
 
-## 相关
+## Related
 
-- [[Relu]] — 同为逐元素一元操作
-- [[Sign]] — 符号相关
+- [[pit_p026-ascendc_tpl_args_decl-全类型编译陷阱]] — related_apis references Abs
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Abs
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Abs

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier, SetFlag, WaitFlag]
 note_id: api_PipeBarrier
+aliases: [api_PipeBarrier]
 ---
 
 # PipeBarrier
@@ -16,7 +17,6 @@ note_id: api_PipeBarrier
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/kernel_tpipe.h:262`
 - **验证状态**: confirmed (2026-04-07)
 
-## 相关
+## Related
 
-- [[SetFlag]] — 同步机制
-- [[WaitFlag]] — 同步机制
+- [[kc_reduction_optimization_910b]] — related_apis references PipeBarrier

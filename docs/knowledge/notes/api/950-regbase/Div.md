@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Div
+aliases: [api_Div]
 ---
 # Div
 
@@ -34,9 +35,3 @@ template <typename T, const DivConfig& config = DEFAULT_DIV_CONFIG>
 void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
                            const LocalTensor<T>& src1, const int32_t& count);
 ```
-
-## 相关
-
-- [[Mul]] — 逆运算
-- [[Divs]] — 标量版本
-- [[Reciprocal]] — 倒数

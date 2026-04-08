@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum]
 note_id: api_WholeReduceSum
+aliases: [api_WholeReduceSum]
 ---
 # WholeReduceSum
 
@@ -41,8 +42,3 @@ void WholeReduceSum(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t mask, const int32_t repeatTime, const int32_t dstRepStride, const int32_t srcBlkStride,
     const int32_t srcRepStride);
 ```
-
-## 相关
-
-- [[ReduceSum]] — 维度归约版本
-- [[BlockReduceSum]] — 块级版本

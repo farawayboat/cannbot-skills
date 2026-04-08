@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_And
+aliases: [api_And]
 ---
 # And
 
@@ -44,9 +45,3 @@ void And(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Or]] — 位运算
-- [[Xor]] — 位运算
-- [[Not]] — 位运算

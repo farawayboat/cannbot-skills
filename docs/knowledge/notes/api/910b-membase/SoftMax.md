@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [SoftMax]
 note_id: api_SoftMax
+aliases: [api_SoftMax]
 ---
 # SoftMax
 
@@ -26,9 +27,3 @@ note_id: api_SoftMax
 - sumTensor和maxTensor的数据类型需要保持一致。
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[SimpleSoftMax]] -- 简化版本
-- [[LogSoftMax]] -- Log版本
-- [[SoftmaxGrad]] -- 反向

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Scatter
+aliases: [api_Scatter]
 ---
 # Scatter
 
@@ -52,8 +53,3 @@ void Scatter(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - dstOffset中的偏移地址不能有相同值，如果存在2个或者多个偏移重复的情况，行为是不可预期的。
-
-## 相关
-
-- [[Gather]] -- 数据收集
-- [[DataCopy]] -- 数据搬运

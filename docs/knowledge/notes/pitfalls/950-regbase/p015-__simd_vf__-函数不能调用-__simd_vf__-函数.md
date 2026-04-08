@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p015-__simd_vf__-函数不能调用-__simd_vf__-函数
+aliases: [pit_p015-__simd_vf__-函数不能调用-__simd_vf__-函数]
 ---
 
 # P015: __simd_vf__ 函数不能调用 __simd_vf__ 函数

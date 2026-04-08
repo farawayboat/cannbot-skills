@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Rsqrt, Sqrt]
 note_id: api_Sqrt
+aliases: [api_Sqrt]
 ---
 # Sqrt
 
@@ -32,7 +33,6 @@ template <typename T, const SqrtConfig& config = DEFAULT_SQRT_CONFIG>
 void Sqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
-## 相关
+## Related
 
-- [[Rsqrt]] — 平方根倒数
-- [[Power]] — 幂运算
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Sqrt

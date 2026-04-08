@@ -6,6 +6,7 @@ patterns: [reduction, tiling]
 tags: [loss, smooth_l1, cross_entropy, reduction, tiling, membase]
 related_apis: []
 note_id: kc_tiling_pattern_loss_910b
+aliases: [kc_tiling_pattern_loss_910b]
 ---
 # Tiling Pattern: Loss (ascend910b)
 
@@ -236,3 +237,7 @@ ascend910b 的 `BEGIN_TILING_DATA_DEF` 生成 setter，**不能**直接赋值字
 
 ### 6.7 membase 中 reduce 的跨 tile 累加
 在 membase 范式下，reduce 路径的 Compute 阶段需要维护跨 tile 的累加结果。每个 tile 的 elementwise 结果需要累加到一个局部 sum 中，所有 tile 处理完后才写出最终结果。
+
+## Related
+
+- [[kc_tiling_pattern_reduction_910b]] — shared: membase, reduction, tiling, reduction, tiling

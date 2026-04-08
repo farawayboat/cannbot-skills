@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Pack
+aliases: [api_Pack]
 ---
 # Pack
 
@@ -21,7 +22,3 @@ note_id: api_Pack
 template <HighLowPart part = HighLowPart::LOWEST>
 void Pack(MaskReg& dst, MaskReg& src);
 ```
-
-## 相关
-
-- [[UnPack]] — 逆操作

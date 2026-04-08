@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Arange
+aliases: [api_Arange]
 ---
 # Arange
 
@@ -21,7 +22,3 @@ note_id: api_Arange
 template <typename T = DefaultType, IndexOrder order = IndexOrder::INCREASE_ORDER, typename U, typename S>
 void Arange(S& dstReg, U scalarValue);
 ```
-
-## 相关
-
-- [[CreateVecIndex]] — 索引生成

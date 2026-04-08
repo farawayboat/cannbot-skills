@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Sin
+aliases: [api_Sin]
 ---
 # Sin
 
@@ -37,9 +38,3 @@ T Sin(T x);
 - Atlas 推理系列产品AI Core
 - 不支持源操作数与目的操作数地址重叠。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Cos]] -- 三角函数
-- [[Tan]] -- 三角函数
-- [[Sinh]] -- 双曲函数

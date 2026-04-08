@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Cast, DataCopy]
 note_id: api_Cast
+aliases: [api_Cast]
 ---
 # Cast
 
@@ -32,7 +33,9 @@ U Cast(T valueIn);
 - 当dst或src为int4b_t时，tensor高维切分计算接口的连续模式的mask与tensor前n个数据计算接口的count必须为偶数；对于tensor高维切分计算接口的逐bit模式，对应同一字节的相邻两个比特位的数值必须一致，即0-1位数值一致，2-3位数值一致，4-5位数值一致，以此类推。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[Duplicate]] -- 数据操作
-- [[DataCopy]] -- 数据搬运
+- [[kc_performance_patterns_910b]] — related_apis references Cast
+- [[kc_transpose_small_c_910b]] — related_apis references Cast
+- [[oc_elewise_membase_template]] — related_apis references Cast
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Cast

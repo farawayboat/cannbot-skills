@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Sort
+aliases: [api_Sort]
 ---
 # Sort
 
@@ -32,7 +33,3 @@ void Sort(const LocalTensor<T> &dst, const LocalTensor<T> &concat,
 | index | in | input LocalTensor |
 | tmp | in | tmp buffer |
 | repeatTime | in | repeat times |
-
-## 相关
-
-- [[TopK]] — 取前K

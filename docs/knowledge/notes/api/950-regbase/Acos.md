@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Acos
+aliases: [api_Acos]
 ---
 # Acos
 
@@ -21,9 +22,3 @@ note_id: api_Acos
 template <typename T>
 T Acos(T x);
 ```
-
-## 相关
-
-- [[Asin]] — 反三角函数
-- [[Atan]] — 反三角函数
-- [[Cos]] — 三角函数

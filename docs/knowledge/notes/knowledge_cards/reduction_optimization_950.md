@@ -6,6 +6,7 @@ patterns: [reduction]
 tags: [reduction, ReduceMax, ReduceSum, Binary-Add, work_buffer, regbase]
 related_apis: [Adds, DataCopy, Exp, PipeBarrier, ReduceMax, ReduceMin, ReduceSum]
 note_id: kc_reduction_optimization_950
+aliases: [kc_reduction_optimization_950]
 ---
 # 归约操作优化指南 (ascend950)
 
@@ -327,3 +328,13 @@ uint32_t totalNeeded = numColAlign * (elemByte + 4 + 4) + RESERVED;
 
 永远不要分配小于 32 bytes 的 work buffer (8 个 fp32)
 ```
+
+## Related
+
+- [[kc_kernel_code_patterns_950]] — shared: regbase, Adds, DataCopy, Exp
+- [[kc_operator_classification_common]] — shared: DataCopy, Exp, ReduceMax, ReduceSum
+- [[kc_performance_patterns_950]] — shared: reduction, regbase, Adds, DataCopy, Exp
+- [[oc_dynamic_mx_quant]] — shared: Adds, DataCopy, ReduceMax
+- [[api_ReduceMax]] — related_apis references ReduceMax
+- [[api_ReduceMin]] — related_apis references ReduceMin
+- [[api_ReduceSum]] — related_apis references ReduceSum

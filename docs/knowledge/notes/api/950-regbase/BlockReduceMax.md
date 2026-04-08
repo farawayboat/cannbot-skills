@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceMax]
 note_id: api_BlockReduceMax
+aliases: [api_BlockReduceMax]
 ---
 # BlockReduceMax
 
@@ -40,8 +41,3 @@ void BlockReduceMax(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | dstRepStride | in | dst repeat stride |
 | srcBlkStride | in | src block stride |
 | srcRepStride | in | src repeat stride |
-
-## 相关
-
-- [[ReduceMax]] — 维度归约版本
-- [[BlockReduceMin]] — 对偶操作

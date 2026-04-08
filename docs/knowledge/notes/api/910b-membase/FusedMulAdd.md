@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [AscendC::FusedMulAdd]
 note_id: api_FusedMulAdd
+aliases: [api_FusedMulAdd]
 ---
 # FusedMulAdd
 
@@ -58,9 +59,3 @@ void FusedMulAdd(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Mul]] -- 乘法
-- [[Add]] -- 加法
-- [[Axpy]] -- 乘加

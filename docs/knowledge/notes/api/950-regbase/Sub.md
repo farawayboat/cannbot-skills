@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Sub
+aliases: [api_Sub]
 ---
 # Sub
 
@@ -44,9 +45,3 @@ void Sub(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Add]] — 逆运算
-- [[Subs]] — 标量版本
-- [[SubRelu]] — 融合版本

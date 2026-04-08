@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [AllocTensor, FreeTensor]
 note_id: api_InitBuffer
+aliases: [api_InitBuffer]
 ---
 # InitBuffer
 
@@ -31,8 +32,3 @@ bool InitBuffer(T& que, const Std::tuple<U, V>& addr0, const Addrs&... addrs);
 // 重载 4
 template <TPosition pos> bool InitBuffer(TBuf<pos>& buf, uint32_t len);
 ```
-
-## 相关
-
-- [[AllocTensor]] — 分配
-- [[FreeTensor]] — 释放

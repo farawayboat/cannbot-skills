@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_CompareScalar
+aliases: [api_CompareScalar]
 ---
 # CompareScalar
 
@@ -46,8 +47,3 @@ void CompareScalar(const T2& dst, const T3& src0, const T4& src1, CMPMODE cmpMod
 void CompareScalar(const T2& dst, const T3& src0, const T4& src1, CMPMODE cmpMode,
     uint32_t count);
 ```
-
-## 相关
-
-- [[Compare]] — Tensor 比较
-- [[Compares]] — 标量比较

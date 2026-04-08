@@ -6,6 +6,7 @@ patterns: [double_buffer]
 tags: [double_buffer, TQue, VECIN, VECOUT, pipeline, MTE2, MTE3, overlap]
 related_apis: [AllocTensor, DataCopyPad, DeQue, EnQue, FreeTensor, SetFlag, WaitFlag]
 note_id: kc_double_buffer_tque_910b
+aliases: [kc_double_buffer_tque_910b]
 ---
 
 # TQue 双缓冲流水
@@ -80,3 +81,12 @@ void Process() {
 5. **FetchEventID 不能跨 tile** — 用 TQue 替代
 6. **AllocEventID 在 .asc 直调不可靠** — 多 tile 精度出错
 7. **NPU 死锁** — `npu-smi info` + `kill -9` 清理
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: AllocTensor, DeQue, EnQue, FreeTensor
+- [[api_AllocTensor]] — related_apis references AllocTensor
+- [[api_DataCopyPad]] — related_apis references DataCopyPad
+- [[api_FreeTensor]] — related_apis references FreeTensor
+- [[api_SetFlag]] — related_apis references SetFlag
+- [[api_WaitFlag]] — related_apis references WaitFlag

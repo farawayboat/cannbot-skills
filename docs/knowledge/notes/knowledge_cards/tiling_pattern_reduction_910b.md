@@ -6,6 +6,7 @@ patterns: [reduction, tiling]
 tags: [reduction, reduce_sum, reduce_max, tiling, membase]
 related_apis: []
 note_id: kc_tiling_pattern_reduction_910b
+aliases: [kc_tiling_pattern_reduction_910b]
 ---
 # Tiling Pattern: Reduction (ascend910b)
 
@@ -182,3 +183,7 @@ Reduce 操作需要累加器状态跨 tile 保持。membase 的 CopyIn/Compute/C
 
 ### 6.5 TilingData 使用 BEGIN_TILING_DATA_DEF 宏
 ascend910b 的 tiling 文件使用 `set_xxx()` setter 填充字段，kernel 侧通过 `GET_TILING_DATA` 宏读取。不要使用 plain struct 直接赋值。
+
+## Related
+
+- [[kc_tiling_pattern_loss_910b]] — shared: membase, reduction, tiling, reduction, tiling

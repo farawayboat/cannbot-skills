@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy, DataCopyCO12DstParams, DataCopyEnhancedParams, DataCopyPad, DataCopyParams]
 note_id: api_DataCopy
+aliases: [api_DataCopy]
 ---
 # DataCopy
 
@@ -131,8 +132,12 @@ void DataCopy(const LocalTensor<T> &dst, const GlobalTensor<T> &src,
 | dimValue | in | dim value also for length for dstSliceInfo[] and srcSliceInfo[] |
 | count | in | Number of operands |
 
-## 相关
+## Related
 
-- [[DataCopyPad]] — 带 Padding 版本
-- [[Move]] — 数据移动
-- [[Copy]] — 拷贝
+- [[kc_kernel_code_patterns_910b]] — related_apis references DataCopy
+- [[kc_performance_patterns_910b]] — related_apis references DataCopy
+- [[kc_performance_patterns_common]] — related_apis references DataCopy
+- [[kc_reduce_kernel_patterns_910b]] — related_apis references DataCopy
+- [[kc_reduction_optimization_910b]] — related_apis references DataCopy
+- [[kc_tiling_pattern_norm_910b]] — related_apis references DataCopy
+- [[oc_elewise_membase_template]] — related_apis references DataCopy

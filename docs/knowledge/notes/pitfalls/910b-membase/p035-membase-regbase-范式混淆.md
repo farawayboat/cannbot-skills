@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p035-membase-regbase-范式混淆
+aliases: [pit_p035-membase-regbase-范式混淆]
 ---
 
 # P035: membase/regbase 范式混淆

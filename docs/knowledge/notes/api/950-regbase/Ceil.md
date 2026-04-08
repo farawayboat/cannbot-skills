@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Ceil
+aliases: [api_Ceil]
 ---
 # Ceil
 
@@ -21,9 +22,3 @@ note_id: api_Ceil
 template <typename T>
 T Ceil(T x);
 ```
-
-## 相关
-
-- [[Floor]] — 取整方向相反
-- [[Round]] — 取整操作
-- [[Trunc]] — 取整操作

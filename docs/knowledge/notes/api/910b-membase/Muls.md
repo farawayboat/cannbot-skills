@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds, Muls]
 note_id: api_Muls
+aliases: [api_Muls]
 ---
 # Muls
 
@@ -32,8 +33,6 @@ void Muls(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[Mul]] -- 向量乘法
-- [[Adds]] -- 标量加法
-- [[Divs]] -- 标量除法
+- [[oc_elewise_membase_template]] — related_apis references Muls

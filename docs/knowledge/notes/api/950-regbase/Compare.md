@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Compare
+aliases: [api_Compare]
 ---
 # Compare
 
@@ -21,8 +22,3 @@ note_id: api_Compare
 template <typename T = DefaultType, CMPMODE mode = CMPMODE::EQ, typename U>
 void Compare(MaskReg& dst, U& srcReg0, U& srcReg1, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Compares]] — 标量比较
-- [[Select]] — 条件选择

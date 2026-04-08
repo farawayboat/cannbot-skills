@@ -6,6 +6,7 @@ patterns: [transpose]
 tags: [transpose, vnchwconv, NCHW2NHWC, Gather, small_channel, channel_interleave]
 related_apis: [Cast, DataCopyPad]
 note_id: kc_transpose_small_c_910b
+aliases: [kc_transpose_small_c_910b]
 ---
 
 # 小通道 NCHW→NHWC 转置（C≤16）
@@ -88,3 +89,8 @@ halfOut: C × tileNA × 2 (可复用 halfIn)
 3. **UB 读写 32B 粒度** — DataCopyPad UB→GM blockLen<32 时源跳 32B
 4. **Transpose API 对小 C 极慢** — 内部标量 600us+，不要用
 5. **DataCopyPad(blockLen=C) 极慢** — 每 block 42ns，不要用于逐像素提取
+
+## Related
+
+- [[api_Cast]] — related_apis references Cast
+- [[api_DataCopyPad]] — related_apis references DataCopyPad

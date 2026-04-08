@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p004-build-system-silent-success-kernel-binary-未生成但报编译成功
+aliases: [pit_p004-build-system-silent-success-kernel-binary-未生成但报编译成功]
 ---
 
 # P004: Build system "silent success" -- kernel binary 未生成但报编译成功

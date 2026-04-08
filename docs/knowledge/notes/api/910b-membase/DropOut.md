@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Relu]
 note_id: api_DropOut
+aliases: [api_DropOut]
 ---
 # DropOut
 
@@ -16,7 +17,3 @@ note_id: api_DropOut
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/filter/dropout.h:40`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Relu]] -- 正则化/激活

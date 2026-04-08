@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceSum]
 note_id: api_ReduceMean
+aliases: [api_ReduceMean]
 ---
 
 # ReduceMean
@@ -15,8 +16,3 @@ note_id: api_ReduceMean
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:62`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Mean]] — 均值
-- [[ReduceSum]] — 求和归约

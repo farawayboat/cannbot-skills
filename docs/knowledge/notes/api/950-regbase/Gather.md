@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Gather
+aliases: [api_Gather]
 ---
 # Gather
 
@@ -47,8 +48,3 @@ void Gather(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 | repeatTime | in | repeat times |
 | dstRepStride | in | dst repeat stride |
 | count | in | element count |
-
-## 相关
-
-- [[GatherMask]] — 掩码版本
-- [[Select]] — 条件选择

@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend910b-ub-bank-结构
+aliases: [hw_ascend910b-ub-bank-结构]
 ---
 
 # UB Bank 结构

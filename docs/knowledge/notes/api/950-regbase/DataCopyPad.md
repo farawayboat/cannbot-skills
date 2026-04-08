@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy, DataCopyExtParams, DataCopyPad, DataCopyPadExtParams, DataCopyPadParams, DataCopyParams]
 note_id: api_DataCopyPad
+aliases: [api_DataCopyPad]
 ---
 # DataCopyPad
 
@@ -60,7 +61,9 @@ void DataCopyPad(const LocalTensor<T>& dst, const LocalTensor<T>& src,
                                         const DataCopyExtParams& dataCopyParams, const Nd2NzParams& nd2nzParams);
 ```
 
-## 相关
+## Related
 
-- [[DataCopy]] — 基础版本
-- [[Pad]] — 填充
+- [[kc_double_buffer_tque_910b]] — related_apis references DataCopyPad
+- [[kc_performance_patterns_common]] — related_apis references DataCopyPad
+- [[kc_transpose_small_c_910b]] — related_apis references DataCopyPad
+- [[pit_p034-localtensor-非对齐偏移访问-未定义行为]] — related_apis references DataCopyPad

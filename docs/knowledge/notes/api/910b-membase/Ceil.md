@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Ceil
+aliases: [api_Ceil]
 ---
 # Ceil
 
@@ -30,9 +31,3 @@ T Ceil(T x);
 
 - 针对Atlas 推理系列产品AI Core，输入数据限制在[-2147483647.0,
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Floor]] -- 取整函数
-- [[Round]] -- 取整函数
-- [[Trunc]] -- 取整函数

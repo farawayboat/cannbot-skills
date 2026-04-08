@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p023-binaryjson-attrs-字段-schema-错误
+aliases: [pit_p023-binaryjson-attrs-字段-schema-错误]
 ---
 
 # P023: binary.json attrs 字段 Schema 错误

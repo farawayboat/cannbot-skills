@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_UpdateMask
+aliases: [api_UpdateMask]
 ---
 # UpdateMask
 
@@ -21,8 +22,3 @@ note_id: api_UpdateMask
 template <typename T, const RegTrait& regTrait = RegTraitNumOne>
 MaskReg UpdateMask(uint32_t& scalarValue);
 ```
-
-## 相关
-
-- [[SetMaskCount]] — 掩码设置
-- [[ResetMask]] — 掩码重置

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Fmod
+aliases: [api_Fmod]
 ---
 # Fmod
 
@@ -22,9 +23,3 @@ note_id: api_Fmod
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Frac]] -- 取小数部分
-- [[Div]] -- 除法
-- [[Floor]] -- 取整

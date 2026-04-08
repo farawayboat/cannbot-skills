@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier]
 note_id: api_SyncAll
+aliases: [api_SyncAll]
 ---
 # SyncAll
 
@@ -45,8 +46,3 @@ void SyncAll();
 - –在纯Vector/Cube场景下，需设置Kernel类型为KERNEL_TYPE_MIX_AIV_1_0或KERNEL_TYPE_MIX_AIC_1_0。
 - –对于Vector和Cube混合场景，需根据实际情况灵活配置Kernel类型。
 - 产品支持：Atlas 训练系列
-
-## 相关
-
-- [[PipeBarrier]] -- 流水线同步
-- [[CrossCoreSetFlag]] -- 跨核同步

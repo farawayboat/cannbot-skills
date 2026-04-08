@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Tanh]
 note_id: api_Tan
+aliases: [api_Tan]
 ---
 # Tan
 
@@ -29,9 +30,3 @@ T Tan(T x);
 ## 注意事项
 
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Sin]] -- 三角函数
-- [[Cos]] -- 三角函数
-- [[Tanh]] -- 双曲函数

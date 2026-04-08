@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier]
 note_id: api_SyncAll
+aliases: [api_SyncAll]
 ---
 # SyncAll
 
@@ -33,7 +34,3 @@ void SyncAll();
 |------|------|------|
 | gmWorkspace | in | GlobalTensor to store core state |
 | ubWorkspce | in | LocalTensor for current core |
-
-## 相关
-
-- [[PipeBarrier]] — 同步机制

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_CreateMask
+aliases: [api_CreateMask]
 ---
 # CreateMask
 
@@ -21,8 +22,3 @@ note_id: api_CreateMask
 template <typename T, MaskPattern mode = MaskPattern::ALL, const RegTrait& regTrait = RegTraitNumOne>
 MaskReg CreateMask();
 ```
-
-## 相关
-
-- [[SetMaskCount]] — 设置掩码
-- [[GatherMask]] — 掩码收集

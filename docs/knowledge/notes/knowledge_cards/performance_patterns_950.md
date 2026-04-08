@@ -6,6 +6,7 @@ patterns: [tiling, double_buffer]
 tags: [performance, full_load, double_buffer, reduction, workspace, VEC_SCOPE, regbase]
 related_apis: [Adds, Cast, DataCopy, DataCopyExtParams, DataCopyPad, Exp, LayerNorm, Muls, PipeBarrier, ReduceMax, ReduceSum, RmsNorm, Sqrt]
 note_id: kc_performance_patterns_950
+aliases: [kc_performance_patterns_950]
 ---
 # 性能优化模式 (ascend950)
 
@@ -716,3 +717,16 @@ Select(rstd, scalarInf, rstd, cmpRegInf);     // var=0 → rstd=inf
 - @scope: op_kernel/**/*.h
 - @severity: warning
 - @keywords: rsqrt, Newton_Raphson, rstd, variance, performance, ascend950
+
+## Related
+
+- [[kc_kernel_code_patterns_950]] — shared: regbase, Adds, Cast, DataCopy, Exp
+- [[kc_operator_classification_common]] — shared: DataCopy, Exp, LayerNorm, ReduceMax, ReduceSum
+- [[kc_performance_patterns_common]] — shared: double_buffer, performance, DataCopy, DataCopyExtParams, DataCopyPad
+- [[kc_reduction_optimization_950]] — shared: reduction, regbase, Adds, DataCopy, Exp
+- [[kc_tiling_pattern_loss_950]] — shared: reduction, regbase, Cast, tiling
+- [[kc_tiling_pattern_reduction_950]] — shared: reduction, regbase, Cast, tiling
+- [[oc_dynamic_mx_quant]] — shared: Adds, Cast, DataCopy, DataCopyExtParams, DataCopyPad
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — shared: Exp, Sqrt
+- [[api_ReduceMax]] — related_apis references ReduceMax
+- [[api_ReduceSum]] — related_apis references ReduceSum

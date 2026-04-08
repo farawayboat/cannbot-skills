@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Exp]
 note_id: api_Exp
+aliases: [api_Exp]
 ---
 # Exp
 
@@ -40,7 +41,7 @@ void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& co
 
 - 产品支持：Atlas A2、Atlas A3
 
-## 相关
+## Related
 
-- [[Log]] -- 指数/对数互逆
-- [[Power]] -- 幂运算
+- [[kc_reduction_optimization_910b]] — related_apis references Exp
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Exp

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds]
 note_id: api_Add
+aliases: [api_Add]
 ---
 # Add
 
@@ -55,9 +56,3 @@ void Add(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 使用整个tensor参与计算接口进行符号重载时，运算量为目的LocalTensor的长度。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Sub]] -- 算术运算
-- [[Mul]] -- 算术运算
-- [[Adds]] -- 标量加法

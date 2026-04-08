@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Fmod
+aliases: [api_Fmod]
 ---
 
 # Fmod
@@ -15,7 +16,3 @@ note_id: api_Fmod
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/math/fmod_tiling.h:36`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Div]] — 除法相关

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_GetThreadNum
+aliases: [api_GetThreadNum]
 ---
 # GetThreadNum
 
@@ -21,7 +22,3 @@ note_id: api_GetThreadNum
 template <int32_t dim = 0>
 int32_t GetThreadNum();
 ```
-
-## 相关
-
-- [[GetThreadIdx]] — 线程索引

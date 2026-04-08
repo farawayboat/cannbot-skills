@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Exp, Ln]
 note_id: api_Exp
+aliases: [api_Exp]
 ---
 # Exp
 
@@ -32,7 +33,7 @@ template <typename T, const ExpConfig& config = DEFAULT_EXP_CONFIG>
 void Exp(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
-## 相关
+## Related
 
-- [[Ln]] — 互为反函数
-- [[Log]] — 对数运算
+- [[kc_reduction_optimization_910b]] — related_apis references Exp
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — related_apis references Exp

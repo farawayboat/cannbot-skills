@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Div
+aliases: [api_Div]
 ---
 # Div
 
@@ -46,9 +47,3 @@ void Div(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 - 使用整个tensor参与计算接口符号重载时，运算量为目的LocalTensor的总长度。
 - 注意除零错误。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Mul]] -- 算术运算
-- [[Reciprocal]] -- 倒数
-- [[Divs]] -- 标量除法

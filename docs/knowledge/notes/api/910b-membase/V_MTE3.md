@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_V_MTE3
+aliases: [api_V_MTE3]
 ---
 # V_MTE3
 

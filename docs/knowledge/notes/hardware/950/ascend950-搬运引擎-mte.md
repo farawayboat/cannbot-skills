@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend950-搬运引擎-mte
+aliases: [hw_ascend950-搬运引擎-mte]
 ---
 
 # 搬运引擎 (MTE)

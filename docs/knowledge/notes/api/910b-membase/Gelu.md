@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Gelu, Relu]
 note_id: api_Gelu
+aliases: [api_Gelu]
 ---
 # Gelu
 
@@ -26,9 +27,3 @@ GELU激活函数，在激活中引入随机正则的思想
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 仅支持输入shape为ND格式。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[FasterGelu]] -- 快速近似版本
-- [[Relu]] -- 激活函数
-- [[Silu]] -- 激活函数

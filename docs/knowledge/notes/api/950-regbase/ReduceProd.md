@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceProd, ReduceSum]
 note_id: api_ReduceProd
+aliases: [api_ReduceProd]
 ---
 
 # ReduceProd
@@ -15,8 +16,3 @@ note_id: api_ReduceProd
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:267`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[Mul]] — 乘法
-- [[ReduceSum]] — 求和归约

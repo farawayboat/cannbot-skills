@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Rsqrt]
 note_id: api_Reciprocal
+aliases: [api_Reciprocal]
 ---
 # Reciprocal
 
@@ -32,8 +33,3 @@ template <typename T, const ReciprocalConfig& config = DEFAULT_RECIPROCAL_CONFIG
 void Reciprocal(const LocalTensor<T>& dst, const LocalTensor<T>& src,
     const int32_t& count);
 ```
-
-## 相关
-
-- [[Div]] — 除法相关
-- [[Rsqrt]] — 倒数相关

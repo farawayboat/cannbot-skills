@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [AscendC::Duplicate, Cast, DataCopy]
 note_id: api_Duplicate
+aliases: [api_Duplicate]
 ---
 # Duplicate
 
@@ -64,8 +65,3 @@ void Duplicate(const LocalTensor<T>& dst, const LocalTensor<T>& src,
 - scalar: 18.0dstLocal: [18.0 18.0 18.0 ... 18.0 18.0]更多样例您可以参考以下样例，了解如何使用Duplicate指令的tensor高维切分计算接口，进行更灵活的操作、实现更高级的功能。本示例仅展示Compute流程的部分代码。如需运行，请将代码段复制并粘贴到样例模板中的Compute函数对应位置。
 - 通过tensor高维切分计算接口中的mask连续模式，实现数据非连续计算。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
-
-## 相关
-
-- [[Cast]] -- 类型转换
-- [[DataCopy]] -- 数据搬运

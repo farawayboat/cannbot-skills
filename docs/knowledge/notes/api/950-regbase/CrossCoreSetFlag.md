@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [SetFlag]
 note_id: api_CrossCoreSetFlag
+aliases: [api_CrossCoreSetFlag]
 ---
 # CrossCoreSetFlag
 
@@ -21,8 +22,3 @@ note_id: api_CrossCoreSetFlag
 template <uint8_t modeId, pipe_t pipe>
 void CrossCoreSetFlag(uint16_t flagId);
 ```
-
-## 相关
-
-- [[CrossCoreWaitFlag]] — 配对使用
-- [[SetFlag]] — 单核版本

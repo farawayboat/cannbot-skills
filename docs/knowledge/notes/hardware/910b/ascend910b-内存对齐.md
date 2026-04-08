@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend910b-内存对齐
+aliases: [hw_ascend910b-内存对齐]
 ---
 
 # 内存对齐

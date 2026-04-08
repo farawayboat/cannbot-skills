@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ShiftRight
+aliases: [api_ShiftRight]
 ---
 # ShiftRight
 
@@ -31,8 +32,3 @@ void ShiftRight(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src0 | in | input LocalTensor |
 | src1 | in | input LocalTensor |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[ShiftLeft]] — 方向相反
-- [[ShiftRights]] — 标量版本

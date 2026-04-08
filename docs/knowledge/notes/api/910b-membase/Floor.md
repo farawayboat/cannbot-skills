@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Floor
+aliases: [api_Floor]
 ---
 # Floor
 
@@ -30,8 +31,6 @@ T Floor(T x);
 
 - 产品支持：Atlas A2、Atlas A3
 
-## 相关
+## Related
 
-- [[Ceil]] -- 取整函数
-- [[Round]] -- 取整函数
-- [[Trunc]] -- 取整函数
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Floor

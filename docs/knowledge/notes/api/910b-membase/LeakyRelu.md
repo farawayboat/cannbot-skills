@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Gelu, Relu]
 note_id: api_LeakyRelu
+aliases: [api_LeakyRelu]
 ---
 # LeakyRelu
 
@@ -31,9 +32,3 @@ void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 - 操作数地址对齐要求请参见通用地址对齐约束。
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[Relu]] -- 标准ReLU
-- [[Gelu]] -- 激活函数
-- [[Silu]] -- 激活函数

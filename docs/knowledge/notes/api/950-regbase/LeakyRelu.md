@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Relu]
 note_id: api_LeakyRelu
+aliases: [api_LeakyRelu]
 ---
 # LeakyRelu
 
@@ -21,8 +22,3 @@ note_id: api_LeakyRelu
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void LeakyRelu(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Relu]] — 基础版本
-- [[Silu]] — 激活函数

@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p009-kernel-side-tilingdata-使用-begin_tiling_data_def-宏
+aliases: [pit_p009-kernel-side-tilingdata-使用-begin_tiling_data_def-宏]
 ---
 
 # P009: Kernel-side TilingData 使用 BEGIN_TILING_DATA_DEF 宏

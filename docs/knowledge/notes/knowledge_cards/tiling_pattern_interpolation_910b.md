@@ -6,6 +6,7 @@ patterns: [data_movement, tiling]
 tags: [interpolation, upsample, bilinear, tiling, membase]
 related_apis: []
 note_id: kc_tiling_pattern_interpolation_910b
+aliases: [kc_tiling_pattern_interpolation_910b]
 ---
 # Tiling Pattern: Interpolation (ascend910b)
 

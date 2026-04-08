@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Round
+aliases: [api_Round]
 ---
 # Round
 
@@ -21,9 +22,3 @@ note_id: api_Round
 template <typename T>
 T Round(T x);
 ```
-
-## 相关
-
-- [[Ceil]] — 取整操作
-- [[Floor]] — 取整操作
-- [[Trunc]] — 取整操作

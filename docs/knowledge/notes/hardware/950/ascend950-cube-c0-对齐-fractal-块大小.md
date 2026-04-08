@@ -6,6 +6,7 @@ source: "SDK / CANN docs"
 tags: [hardware, verified]
 related_apis: []
 note_id: hw_ascend950-cube-c0-对齐-fractal-块大小
+aliases: [hw_ascend950-cube-c0-对齐-fractal-块大小]
 ---
 
 # Cube C0 对齐 (Fractal 块大小)

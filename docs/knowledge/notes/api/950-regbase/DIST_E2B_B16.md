@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_DIST_E2B_B16
+aliases: [api_DIST_E2B_B16]
 ---
 
 # DIST_E2B_B16

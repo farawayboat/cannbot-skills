@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier]
 note_id: api_LocalMemBar
+aliases: [api_LocalMemBar]
 ---
 # LocalMemBar
 
@@ -21,8 +22,3 @@ note_id: api_LocalMemBar
 template <MemType src, MemType dst>
 void LocalMemBar();
 ```
-
-## 相关
-
-- [[PipeBarrier]] — 屏障同步
-- [[DataCacheCleanAndInvalid]] — 缓存操作

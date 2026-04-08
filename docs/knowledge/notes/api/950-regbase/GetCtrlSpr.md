@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_GetCtrlSpr
+aliases: [api_GetCtrlSpr]
 ---
 # GetCtrlSpr
 
@@ -23,7 +24,3 @@ note_id: api_GetCtrlSpr
 template <int8_t startBit, int8_t endBit>
 static int64_t GetCtrlSpr();
 ```
-
-## 相关
-
-- [[SetCtrlSpr]] — 逆操作

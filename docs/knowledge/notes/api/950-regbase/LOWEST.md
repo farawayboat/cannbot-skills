@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_LOWEST
+aliases: [api_LOWEST]
 ---
 
 # LOWEST
@@ -15,7 +16,3 @@ note_id: api_LOWEST
 
 - **SDK 来源**: `$INCLUDE_DIR/basic_api/reg_compute/kernel_reg_compute_vec_duplicate_intf.h:35`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[HIGHEST]] — 对偶精度

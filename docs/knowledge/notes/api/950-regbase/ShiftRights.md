@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ShiftRights
+aliases: [api_ShiftRights]
 ---
 # ShiftRights
 
@@ -21,8 +22,3 @@ Tensor 与标量逐元素右移。 <!-- source: inferred -->
 template <typename T = DefaultType, typename U, MaskMergeMode mode = MaskMergeMode::ZEROING, typename S>
 void ShiftRights(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 ```
-
-## 相关
-
-- [[ShiftRight]] — Tensor 版本
-- [[ShiftLefts]] — 方向相反

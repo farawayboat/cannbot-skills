@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p020-setvar-不存在-应使用-setscalar
+aliases: [pit_p020-setvar-不存在-应使用-setscalar]
 ---
 
 # P020: SetVar 不存在 -- 应使用 SetScalar

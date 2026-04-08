@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_AscendAntiQuant
+aliases: [api_AscendAntiQuant]
 ---
 
 # AscendAntiQuant
@@ -17,8 +18,3 @@ note_id: api_AscendAntiQuant
 - **验证状态**: confirmed (2026-04-07)
 
 ## §B 内存管理与同步 API
-
-## 相关
-
-- [[AscendQuant]] — 量化
-- [[AscendDequant]] — 反量化

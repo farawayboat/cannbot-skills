@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Relu]
 note_id: api_ReGlu
+aliases: [api_ReGlu]
 ---
 # ReGlu
 
@@ -26,9 +27,3 @@ ReGLU门控线性单元
 - 不支持sharedTmpBuffer与源操作数和目的操作数地址重叠。
 - 当前仅支持ND格式的输入，不支持其他格式。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[GeGLU]] -- GLU变体
-- [[SwiGLU]] -- GLU变体
-- [[Relu]] -- 激活函数

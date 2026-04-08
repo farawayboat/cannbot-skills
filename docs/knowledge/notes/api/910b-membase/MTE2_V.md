@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_MTE2_V
+aliases: [api_MTE2_V]
 ---
 # MTE2_V
 

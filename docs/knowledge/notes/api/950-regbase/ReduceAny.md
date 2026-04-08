@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ReduceAny
+aliases: [api_ReduceAny]
 ---
 
 # ReduceAny
@@ -15,7 +16,3 @@ note_id: api_ReduceAny
 
 - **SDK 来源**: `$INCLUDE_DIR/adv_api/reduce/reduce.h:318`
 - **验证状态**: confirmed (2026-04-07)
-
-## 相关
-
-- [[ReduceAll]] — 对偶操作

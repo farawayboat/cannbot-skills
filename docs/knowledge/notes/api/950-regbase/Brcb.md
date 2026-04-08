@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_Brcb
+aliases: [api_Brcb]
 ---
 # Brcb
 
@@ -30,8 +31,3 @@ void Brcb(const LocalTensor<T>& dst, const LocalTensor<T>& src0, const uint8_t r
 | dst | out | output LocalTensor |
 | src0 | in | input LocalTensor |
 | repeatTime | in | repeat times |
-
-## 相关
-
-- [[Broadcast]] — 广播
-- [[DataCopy]] — 数据搬运

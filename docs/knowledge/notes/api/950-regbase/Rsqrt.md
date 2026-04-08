@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Rsqrt, Sqrt]
 note_id: api_Rsqrt
+aliases: [api_Rsqrt]
 ---
 # Rsqrt
 
@@ -32,7 +33,6 @@ template <typename T, const RsqrtConfig& config = DEFAULT_RSQRT_CONFIG>
 void Rsqrt(const LocalTensor<T>& dst, const LocalTensor<T>& src, const int32_t& count);
 ```
 
-## 相关
+## Related
 
-- [[Sqrt]] — 平方根相关
-- [[Reciprocal]] — 倒数相关
+- [[kc_kernel_code_patterns_950]] — related_apis references Rsqrt

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Floor
+aliases: [api_Floor]
 ---
 # Floor
 
@@ -22,8 +23,6 @@ template <typename T>
 T Floor(T x);
 ```
 
-## 相关
+## Related
 
-- [[Ceil]] — 取整方向相反
-- [[Round]] — 取整操作
-- [[Trunc]] — 取整操作
+- [[pit_p027-membase-bf16-必须使用独立-cast-类]] — related_apis references Floor

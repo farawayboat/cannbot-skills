@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [FreeTensor]
 note_id: api_FreeTensor
+aliases: [api_FreeTensor]
 ---
 # FreeTensor
 
@@ -20,3 +21,7 @@ note_id: api_FreeTensor
 ```cpp
 template <typename T> void FreeTensor(LocalTensor<T>& tensor);
 ```
+
+## Related
+
+- [[kc_double_buffer_tque_910b]] — related_apis references FreeTensor

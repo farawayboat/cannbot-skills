@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [Adds, Muls]
 note_id: api_Adds
+aliases: [api_Adds]
 ---
 # Adds
 
@@ -32,8 +33,10 @@ void Adds(S& dstReg, S& srcReg, U scalarValue, MaskReg& mask);
 - 操作数地址重叠约束请参考通用地址重叠约束。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[Add]] -- 向量加法
-- [[Muls]] -- 标量乘法
-- [[Subs]] -- 标量减法
+- [[kc_kernel_code_patterns_910b]] — related_apis references Adds
+- [[kc_performance_patterns_910b]] — related_apis references Adds
+- [[kc_reduce_kernel_patterns_910b]] — related_apis references Adds
+- [[kc_reduction_optimization_910b]] — related_apis references Adds
+- [[oc_elewise_membase_template]] — related_apis references Adds

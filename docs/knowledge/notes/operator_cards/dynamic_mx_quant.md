@@ -6,6 +6,7 @@ knowledge_refs: []
 tags: [dynamic_mx_quant, quantization, MX, FP4, FP8]
 related_apis: [Adds, AllocTensor, AscendC::MicroAPI, AscendC::RoundMode, Cast, DataCopy, DataCopyExtParams, DataCopyPad, DataCopyPadExtParams, DataCopyUnAlign, DataCopyUnAlignPost, DeQue, EnQue, FreeTensor, Muls, ReduceMax, ReduceMaxWithDataBlock]
 note_id: oc_dynamic_mx_quant
+aliases: [oc_dynamic_mx_quant]
 ---
 
 # DynamicMxQuant 算法卡片
@@ -1395,3 +1396,14 @@ IMPL_OP_INFERSHAPE(DynamicMxQuant)
 │       └── dynamic_mx_quant_tail_axis_optimize_fp16.h  # FP16 尾轴优化
 └── CMakeLists.txt
 ```
+
+## Related
+
+- [[kc_kernel_code_patterns_950]] — shared: Adds, Cast, DataCopy, MicroAPI, Muls
+- [[kc_operator_classification_common]] — shared: DataCopy, ReduceMax
+- [[kc_performance_patterns_950]] — shared: Adds, Cast, DataCopy, DataCopyExtParams, DataCopyPad
+- [[kc_performance_patterns_common]] — shared: DataCopy, DataCopyExtParams, DataCopyPad
+- [[kc_reduction_optimization_950]] — shared: Adds, DataCopy, ReduceMax
+- [[pit_p032-动态偏移写入的-ub-对齐陷阱-cannsim-不检测]] — shared: DataCopy, DataCopyUnAlign
+- [[api_RoundMode]] — related_apis references RoundMode
+- [[api_ReduceMax]] — related_apis references ReduceMax

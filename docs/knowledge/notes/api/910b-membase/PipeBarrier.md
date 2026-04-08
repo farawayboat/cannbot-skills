@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [PipeBarrier, SetFlag]
 note_id: api_PipeBarrier
+aliases: [api_PipeBarrier]
 ---
 # PipeBarrier
 
@@ -21,7 +22,6 @@ note_id: api_PipeBarrier
 - 禁止用户在使用SetFlag和WaitFlag时，自行指定eventID，容易与框架同步事件冲突，导致卡死问题。eventID需要通过 AllocEventID或者 FetchEventID来获取。
 - 产品支持：Atlas A2、Atlas A3、Atlas 训练系列
 
-## 相关
+## Related
 
-- [[SyncAll]] -- 全局同步
-- [[CrossCoreSetFlag]] -- 跨核同步
+- [[kc_reduction_optimization_910b]] — related_apis references PipeBarrier

@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [ReduceMax]
 note_id: api_Max
+aliases: [api_Max]
 ---
 # Max
 
@@ -44,9 +45,3 @@ void Max(const LocalTensor<T>& dst, const LocalTensor<T>& src0,
 | src1 | in | input LocalTensor |
 | repeatTime | in | repeat times |
 | count | in | number Number of data involved in calculation |
-
-## 相关
-
-- [[Min]] — 对偶操作
-- [[Maxs]] — 标量版本
-- [[ReduceMax]] — 归约版本

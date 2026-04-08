@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [DataCopy]
 note_id: api_CopyOut
+aliases: [api_CopyOut]
 ---
 # CopyOut
 
@@ -20,8 +21,3 @@ note_id: api_CopyOut
 ```cpp
 bool CopyOut(int32_t progress);
 ```
-
-## 相关
-
-- [[CopyIn]] — 方向相反
-- [[DataCopy]] — 底层搬运

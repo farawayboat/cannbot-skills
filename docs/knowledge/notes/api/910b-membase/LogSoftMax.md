@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [SoftMax]
 note_id: api_LogSoftMax
+aliases: [api_LogSoftMax]
 ---
 # LogSoftMax
 
@@ -24,8 +25,3 @@ note_id: api_LogSoftMax
 - 输入源数据需保持值域在[-2147483647.0, 2147483647.0]。若输入不在范围内，输出结果无效。
 - 不支持源操作数与目的操作数地址重叠。
 - 产品支持：Atlas A2、Atlas A3
-
-## 相关
-
-- [[SoftMax]] -- 标准版本
-- [[SimpleSoftMax]] -- 简化版本

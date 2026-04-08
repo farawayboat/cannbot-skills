@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_ResetMask
+aliases: [api_ResetMask]
 ---
 
 # ResetMask
@@ -17,8 +18,3 @@ note_id: api_ResetMask
 - **验证状态**: confirmed (2026-04-07)
 
 ## §E 枚举与类型常量
-
-## 相关
-
-- [[SetMaskCount]] — 设置掩码
-- [[SetMaskNorm]] — 设置掩码

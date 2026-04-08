@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: [HardEvent, SetFlag, WaitFlag]
 note_id: api_WaitFlag
+aliases: [api_WaitFlag]
 ---
 # WaitFlag
 
@@ -25,6 +26,6 @@ void WaitFlag(int32_t eventID);
 void WaitFlag(TEventID id);
 ```
 
-## 相关
+## Related
 
-- [[SetFlag]] — 配对使用
+- [[kc_double_buffer_tque_910b]] — related_apis references WaitFlag

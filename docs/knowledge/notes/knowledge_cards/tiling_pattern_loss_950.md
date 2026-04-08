@@ -6,6 +6,7 @@ patterns: [reduction, tiling]
 tags: [loss, smooth_l1, cross_entropy, reduction, tiling, regbase, DAG]
 related_apis: [Cast, ReduceSumOp, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ReduceSumOp]
 note_id: kc_tiling_pattern_loss_950
+aliases: [kc_tiling_pattern_loss_950]
 ---
 # Tiling Pattern: Loss (ascend950)
 
@@ -299,3 +300,9 @@ IMPL_OP_OPTILING(MyLoss)
     .Tiling(TilingFunc)
     .TilingParse<MyLossCompileInfo>(PrepareFunc);
 ```
+
+## Related
+
+- [[kc_kernel_code_patterns_950]] — shared: DAG, regbase, Cast, Vec::Cast, Vec::CopyIn
+- [[kc_performance_patterns_950]] — shared: reduction, regbase, Cast, tiling
+- [[kc_tiling_pattern_reduction_950]] — shared: reduction, regbase, tiling, Cast, ReduceSumOp

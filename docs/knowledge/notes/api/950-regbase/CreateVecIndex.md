@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_CreateVecIndex
+aliases: [api_CreateVecIndex]
 ---
 # CreateVecIndex
 
@@ -32,7 +33,3 @@ template <typename T>
 __in_pipe__(S) __out_pipe__(V) void CreateVecIndex(LocalTensor<T> dst, const T &firstValue,
     uint32_t count);
 ```
-
-## 相关
-
-- [[Arange]] — 序列生成

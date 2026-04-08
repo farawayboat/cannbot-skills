@@ -6,6 +6,7 @@ patterns: [tiling]
 tags: [classification, complexity, Level0, Level1, Level2, Level3, Level4]
 related_apis: [Abs, BatchNorm, DataCopy, Exp, LayerNorm, ReduceMax, ReduceSum, RmsNorm, SetFlag, Sqrt, WaitFlag]
 note_id: kc_operator_classification_common
+aliases: [kc_operator_classification_common]
 ---
 # 算子复杂度分类指南
 
@@ -251,3 +252,16 @@ Level 3-4 的额外字段：
 | 2 | Matmul Tiling | Cube 管理 | 必需 | 中-高 |
 | 3 | ElewiseBase + 调优 | Double | 必需 | 中 |
 | 4 | Custom | Multi-pass | 必需 | 高 |
+
+## Related
+
+- [[kc_kernel_code_patterns_910b]] — shared: DataCopy, ReduceMax, ReduceSum, tiling
+- [[kc_kernel_code_patterns_950]] — shared: DataCopy, Exp, tiling
+- [[kc_performance_patterns_910b]] — shared: DataCopy, Exp, ReduceMax, ReduceSum, tiling
+- [[kc_performance_patterns_950]] — shared: DataCopy, Exp, LayerNorm, ReduceMax, ReduceSum
+- [[kc_reduce_kernel_patterns_910b]] — shared: DataCopy, LayerNorm, ReduceMax, ReduceSum, RmsNorm
+- [[kc_reduction_optimization_910b]] — shared: DataCopy, Exp, ReduceMax, ReduceSum
+- [[kc_reduction_optimization_950]] — shared: DataCopy, Exp, ReduceMax, ReduceSum
+- [[oc_dynamic_mx_quant]] — shared: DataCopy, ReduceMax
+- [[pit_p025-reducemax-reducesum-需要-4-参数形式（含-workbuf）]] — shared: ReduceMax, ReduceSum
+- [[pit_p013-c-标准库-f-后缀数学函数在-ccec-中不可用]] — shared: Abs, Exp, Sqrt

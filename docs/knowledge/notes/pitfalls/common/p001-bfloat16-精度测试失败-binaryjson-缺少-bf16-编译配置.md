@@ -5,6 +5,7 @@ verified: true
 tags: [pitfall, verified]
 related_apis: []
 note_id: pit_p001-bfloat16-精度测试失败-binaryjson-缺少-bf16-编译配置
+aliases: [pit_p001-bfloat16-精度测试失败-binaryjson-缺少-bf16-编译配置]
 ---
 
 # P001: bfloat16 精度测试失败 -- binary.json 缺少 bf16 编译配置

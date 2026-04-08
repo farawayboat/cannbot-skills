@@ -6,6 +6,7 @@ patterns: [tiling]
 tags: [tiling, elementwise, broadcast, ElewiseBaseTiling, BroadcastBaseTiling, regbase]
 related_apis: []
 note_id: kc_tiling_strategies_950
+aliases: [kc_tiling_strategies_950]
 ---
 # Tiling 策略指南
 

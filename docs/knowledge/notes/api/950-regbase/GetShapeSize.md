@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_GetShapeSize
+aliases: [api_GetShapeSize]
 ---
 
 # GetShapeSize
@@ -17,8 +18,3 @@ note_id: api_GetShapeSize
 - **验证状态**: confirmed (2026-04-07)
 
 ## §H 不存在 API 与常见幻觉
-
-## 相关
-
-- [[GetDim]] — 维度相关
-- [[Shape]] — 形状类

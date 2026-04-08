@@ -7,6 +7,7 @@ verified_date: "2026-04-07"
 tags: [api, verified]
 related_apis: []
 note_id: api_Truncate
+aliases: [api_Truncate]
 ---
 # Truncate
 
@@ -20,8 +21,3 @@ note_id: api_Truncate
 ```cpp
 void Truncate(S& dstReg, S& srcReg, MaskReg& mask);
 ```
-
-## 相关
-
-- [[Trunc]] — 取整操作
-- [[Floor]] — 取整操作
