@@ -478,7 +478,187 @@ Phase 1 编译通过后，在 Phase 2 开始前做轻量审查，确保骨架与
   - **DEVIATION** → 调度 ascendc-fusion-ops-implementer（phase=1）修复骨架 → 重新编译 → 重新审查
   - 修复上限 2 次（骨架问题不应反复出现），超过则 STOP
 
-### Step 3.1b：Phase 2 实现（Kernel Implementation）— per-Task 调度循环
+### Step 3.1a-fragment：分段开发模式判定
+
+**前置条件**：Phase 1 编译通过 + Phase 1 骨架审查通过。
+
+**判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节。
+
+- **包含** → 进入分段开发模式（Step 3.1b-skeleton → Step 3.1b-fragment → Step 3.1b-assembly）
+- **不包含** → 走原流程 Step 3.1b（Phase 2 直接实现）
+
+---
+
+### Step 3.1b-skeleton：Kernel 骨架生成（分段模式）
+
+**前置条件**：Phase 1 编译通过 + design.md 包含 Kernel Decomposition 章节。
+
+**调度**：ascendc-fusion-ops-implementer
+**传入**：
+- phase: "skeleton"
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- op_issues: output/{op_name}/op_issues.json
+- code_dir: {workspace_root}/{repo}/{category}/{op_name}/（invoke_mode="full"）
+          或 {output_dir}/{op_name}/{op_name}.asc（invoke_mode="direct"）
+- knowledge_injection: {knowledge_injection}
+
+**Task prompt**：
+```
+请生成 Kernel 骨架（分段开发模式）。
+
+phase: "skeleton"
+Spec: output/{op_name}/spec.json
+Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节获取 fragment 列表）
+目标: {code_dir 或 .asc 路径}
+
+{knowledge_injection}
+
+要求：
+1. 生成完整的 kernel 文件结构（类声明、成员变量、方法签名）
+2. 每个 fragment 对应的方法体写 stub，用 // FRAGMENT_STUB: {fragment_name} 标记
+3. Process() 方法包含完整的调用序列（CopyIn → Compute_VfXxx → CopyOut 等）
+4. Init() 方法包含完整的 buffer 分配和 GlobalTensor 设置
+5. 编译必须通过（stub 为空实现即可）
+```
+
+**编译验证**（MasterAgent 自行执行）：
+- invoke_mode="full": `bash build.sh --pkg --soc=<target_soc> --ops=<op_name> -j16`
+- invoke_mode="direct": `cd {output_dir}/{op_name} && bash build.sh`
+
+编译失败 → implementer 修复（最多 2 轮）→ 升级到 compile-debugger。
+
+---
+
+### Step 3.1b-fragment：并行 Fragment 开发与验证
+
+**前置条件**：骨架编译通过。
+
+**知识注入准备**（MasterAgent 执行）：
+MasterAgent 从 design.md 的 Kernel Decomposition 章节提取 fragment 表，为每个 fragment 准备知识注入：
+- 从已读的 knowledge 中筛选与该 fragment 的 core APIs 相关的 pitfalls 和硬件约束
+- 从 API 查询结果中提取该 fragment 用到的 API 签名
+
+**调度策略**（依赖感知）：
+
+MasterAgent 读取 Kernel Decomposition 的"依赖关系"章节：
+- **无依赖**（默认）→ 一条消息内并行 dispatch 所有 fragment
+- **有依赖** → 按拓扑层次分批 dispatch：同一层内并行，层间串行。例如 fragment A 依赖 B，则先 dispatch B，B 通过后再 dispatch A
+
+```
+# 无依赖时：一条消息并行 dispatch 全部
+for each fragment in design.md Kernel Decomposition Fragment Table:
+    并行调度 ascendc-fusion-ops-implementer（每个 fragment 一个独立 Agent() 调用）
+
+# 有依赖时：按拓扑层次分批
+for each layer in topological_sort(fragments, dependencies):
+    并行调度该 layer 内的所有 fragment
+    等待全部返回
+    有 FAIL → 停止，不 dispatch 下一层
+
+    **调度**：ascendc-fusion-ops-implementer
+    **传入**：
+    - phase: "fragment"
+    - fragment_name: {fragment_name}
+    - fragment_type: {type}（data_move / compute）
+    - fragment_inputs: {input tensors}
+    - fragment_outputs: {output tensors}
+    - fragment_apis: {core APIs}
+    - fragment_math: {math definition}
+    - kernel_mode: {kernel_mode}
+    - template_dir: teams/ascendc-fusion-ops-team/references/templates/direct_invoke/fragment/
+    - output_dir: output/{op_name}/fragments/{fragment_name}/
+    - design: output/{op_name}/design.md
+    - spec: output/{op_name}/spec.json
+    - op_issues: output/{op_name}/op_issues.json
+    - knowledge_injection: {per-fragment knowledge injection}（MasterAgent 已从 search_knowledge.py 结果中筛选）
+
+    **Task prompt**：
+    ```
+    请开发并验证 fragment: {fragment_name}（分段开发模式）。
+
+    phase: "fragment"
+    Fragment: {fragment_name}
+    Type: {fragment_type}
+    Input: {fragment_inputs}
+    Output: {fragment_outputs}
+    APIs: {fragment_apis}
+    Math: {fragment_math}
+    kernel_mode: {kernel_mode}
+
+    模板目录: teams/ascendc-fusion-ops-team/references/templates/direct_invoke/fragment/
+    输出目录: output/{op_name}/fragments/{fragment_name}/
+    Design: output/{op_name}/design.md
+    Spec: output/{op_name}/spec.json
+
+    {knowledge_injection}
+
+    【重要 — Fragment 直调验证】
+    1. 在输出目录下创建独立直调项目（.asc + CMakeLists.txt + build.sh + gen_data.py + verify_result.py）
+    2. .asc 文件只实现该 fragment 的计算逻辑，自包含 CopyIn/CopyOut
+    3. gen_data.py 按 fragment 的 input tensors 生成测试数据
+    4. verify_result.py 按 fragment 的 math definition 生成 golden 并对比
+    5. 编译并验证：
+       python scripts/gen_data.py && bash build.sh && bash build.sh --run && python scripts/verify_result.py
+    6. 验证通过后返回成功报告，失败后自行修复（最多 2 轮）
+    ```
+```
+
+**所有 fragment 返回后**：
+- MasterAgent 检查每个 fragment 的结果
+- 全部 PASS → 进入 Step 3.1b-assembly
+- 有 FAIL → 向用户报告失败的 fragment 及原因，询问是否重试或调整设计
+
+---
+
+### Step 3.1b-assembly：Fragment 组装
+
+**前置条件**：所有 fragment 验证通过。
+
+**调度**：ascendc-fusion-ops-implementer
+**传入**：
+- phase: "assembly"
+- fragments_dir: output/{op_name}/fragments/
+- skeleton_path: {骨架代码路径}
+- design: output/{op_name}/design.md
+- spec: output/{op_name}/spec.json
+- invoke_mode: {invoke_mode}
+- knowledge_injection: {knowledge_injection}
+
+**Task prompt**：
+```
+请将已验证的 fragment 组装进 kernel 骨架（分段开发模式）。
+
+phase: "assembly"
+Fragments 目录: output/{op_name}/fragments/
+骨架路径: {skeleton_path}
+Design: output/{op_name}/design.md（Kernel Decomposition 章节有 fragment 列表）
+invoke_mode: {invoke_mode}
+
+{knowledge_injection}
+
+【重要 — 组装规则（遵循组装契约）】
+1. Read 骨架代码，定位所有 // FRAGMENT_STUB: {fragment_name} 标记
+2. 对每个 fragment：Read 其 .asc 文件，提取对应方法体
+   - compute 类型：提取 Compute_{FragmentName}() 方法体
+   - data_move 类型：提取 CopyIn() 或 CopyOut() 方法体
+3. 填入骨架对应 stub 位置（只替换 stub 标记的方法体，不改其他代码）
+4. 变量名适配：将 frag_ 前缀变量替换为骨架成员变量名
+5. 验证 TilingData 完整性（只检查，不修改 TilingData struct）
+6. 不修改 fragment 的核心计算逻辑，不修改 Init/Process/成员变量声明
+```
+
+**编译验证**（MasterAgent 自行执行，assembly agent 返回后）：
+- invoke_mode="full": `bash build.sh --pkg --soc=<target_soc> --ops=<op_name> -j16`
+- invoke_mode="direct": `cd {output_dir}/{op_name} && bash build.sh`
+
+编译失败 → implementer 修复（最多 2 轮）→ 升级到 compile-debugger。
+
+**编译通过 → 进入 Step 3.1c + 3.2（代码审查），后续流程不变。**
+
+### Step 3.1b：Phase 2 实现（Kernel Implementation，非分段模式）— per-Task 调度循环
+
+> **前置条件**：Step 3.1a-fragment 判定为非分段模式（design.md 无 Kernel Decomposition 章节）。如果是分段模式，此 Step 被跳过，改走 Step 3.1b-skeleton → 3.1b-fragment → 3.1b-assembly。
 
 **前置检查**：MasterAgent 确认 Phase 1 所有 Task 已完成且最后一次编译通过。
 如果 Phase 1 有未完成的 Task，不调度 Phase 2，改为处理遗留问题。
