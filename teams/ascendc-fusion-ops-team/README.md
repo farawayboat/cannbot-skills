@@ -381,18 +381,23 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 
 ## 知识资源
 
-### 领域知识（docs/knowledge/）
+### 原子笔记知识库（docs/knowledge/notes/）
 
-27 份专题文档，按用途分组：
+519 篇原子笔记，按类型分目录，每篇带 frontmatter 元数据（平台、标签、关联 API）。通过 `search_knowledge.py` 按需语义检索。
 
-| 类别 | 文件 | 说明 |
-|------|------|------|
-| API 参考 | `api_reference_{regbase,membase,host,dag,sync}.md`, `api_whitelist.md` | 按平台和层级拆分的 API 文档 |
-| 硬件 | `hardware_spec.md` | SoC 型号、UB 容量、dtype 支持 |
-| 编程指南 | `ascendc_programming_guide.md`, `coding_conventions.md` | 编程范式、命名规范 |
-| Tiling | `tiling_strategies.md`, `tiling_checklist.md`, `tiling_pattern_*.md` | Tiling 策略与模式库 |
-| 算子结构 | `op_structure_guide.md`, `kernel_code_patterns.md` | 文件结构、代码模式 |
-| 避坑 | `common_pitfalls.md` | 已知错误模式 |
+| 目录 | 笔记数 | 内容 |
+|------|-------|------|
+| `api/` | 407 | 单 API 参考卡片（每个 API 一篇，含签名、参数、平台、示例） |
+| `api_reference/` | — | 按平台分组的 API 参考文档（950/、910b/） |
+| `knowledge_cards/` | 26 | 技术模式卡片（Tiling 策略、Kernel 代码模式、性能优化、双缓冲等，按平台分） |
+| `operator_cards/` | 2 | 算子实现方案卡片（具体算子的设计经验） |
+| `pitfalls/` | — | 已知陷阱（按平台分：950-regbase/、910b-membase/、common/） |
+| `hardware/` | — | 硬件规格（按平台分：950/、910b/、common/） |
+| `conventions/` | 8 | 编码规范、文件结构规范、CMakeLists 规范 |
+| `guides/` | 3 | 编程范式指南 |
+| `_pending/` | — | 待审核的自动提取知识（开发过程中自动沉淀） |
+
+知识检索入口：`knowledge_index.json`（索引）+ `scripts/fusion_ops/knowledge/search_knowledge.py`（检索脚本）
 
 ### CANN 官方文档
 
