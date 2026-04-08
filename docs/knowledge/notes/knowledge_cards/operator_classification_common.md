@@ -80,8 +80,8 @@ note_id: kc_operator_classification_common
 ### 平台策略
 | 平台 | 范式 | 关键技术 |
 |------|------|----------|
-| ascend950 | regbase | VEC_SCOPE 内多条 MicroAPI 指令串联，RegTensor 复用 |
-| ascend910b | pipeline | TQue/TBuf 管理多阶段计算，注意 Buffer 复用 |
+| ascend950 | regbase | TPipe + TQue<VECIN/VECOUT>(depth=2 双缓冲) + TBuf<VECCALC>，__VEC_SCOPE__ 内 MicroAPI + RegTensor |
+| ascend910b | pipeline | TPipe + TQue<VECIN/VECOUT>(depth=2 双缓冲) + TBuf<VECCALC>，CopyIn/Compute/CopyOut 三阶段 |
 
 ### Tiling 策略
 - 推荐 `ElewiseBaseTiling`（如果 shape 约束是 elementwise）
@@ -142,8 +142,8 @@ note_id: kc_operator_classification_common
 ### 平台策略
 | 平台 | 范式 | 关键技术 |
 |------|------|----------|
-| ascend950 | regbase | 通过 arch35 tiling 控制分块，MicroAPI 内自动流水 |
-| ascend910b | pipeline | TQue DoubleBuffer、SetFlag/WaitFlag 事件同步 |
+| ascend950 | regbase | TPipe + TQue<VECIN/VECOUT>(depth=2) + TBuf<VECCALC>，arch35 tiling 控制分块 |
+| ascend910b | pipeline | TPipe + TQue<VECIN/VECOUT>(depth=2) + TBuf<VECCALC>，CopyIn/Compute/CopyOut |
 
 ### Tiling 策略
 - 多核 Tiling：均分数据到各 AI Core
@@ -204,8 +204,8 @@ Pass 3: output = weights @ V              （矩阵乘）
 ### 平台策略
 | 平台 | 范式 | 关键技术 |
 |------|------|----------|
-| ascend950 | regbase | 多 pass VEC_SCOPE，pass 间通过 UB 传递中间结果 |
-| ascend910b | pipeline | 多 pass pipeline，需手动管理 TQue 和 Buffer 复用 |
+| ascend950 | regbase | TPipe + TQue(depth=2) + TBuf，多 pass __VEC_SCOPE__，pass 间通过 UB 传递中间结果 |
+| ascend910b | pipeline | TPipe + TQue(depth=2) + TBuf，多 pass pipeline，需手动管理 Buffer 复用 |
 
 ### Tiling 策略
 - 通常需要**自定义 Tiling**（非 ElewiseBaseTiling）
