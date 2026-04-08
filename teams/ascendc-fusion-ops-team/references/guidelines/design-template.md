@@ -125,6 +125,49 @@ Workspace 是否需要：
 对齐要求：
 <!-- 示例：DataCopy 要求源/目的地址 32 字节对齐，tileLength 需向上对齐到 32/sizeof(dtype) -->
 
+UB 队列与 Buffer 分配：
+<!-- 示例（regbase）：
+  使用 LocalMemAllocator 手动分配：
+  offset 0:     xBuf (bf16, K_aligned*2)
+  offset 8192:  xFp32Buf (fp32, K_aligned*4)
+  offset 24576: normBuf (fp32, K_aligned*4)
+  ...
+  buffer 生命周期：xBuf 在 Cast 后可复用给 yBuf
+-->
+<!-- 示例（membase）：
+  TQue 分配：
+  - inQue_ (VECIN, depth=2)：输入数据搬入，Double Buffer
+  - outQue_ (VECOUT, depth=2)：输出数据搬出，Double Buffer
+  TBuf 分配：
+  - tmpBuf (VECCALC)：中间计算 buffer（vnchwconv 输出等）
+  buffer 生命周期：inQue_ AllocTensor → 计算 → FreeTensor；outQue_ AllocTensor → Store → FreeTensor
+-->
+
+同步设计：
+<!-- 示例（regbase）：
+  DataCopyPad(GM→UB) → PipeBarrier<PIPE_MTE2>() → VF 计算 → PipeBarrier<PIPE_V>() → DataCopy(UB→GM)
+  LocalMemBar 在 buffer 复用前调用，参数：MemType::VEC_STORE + MemType::VEC_LOAD
+-->
+<!-- 示例（membase）：
+  inQue_.EnQue() → PipeBarrier → Compute → outQue_.EnQue() → PipeBarrier → MTE3 搬出
+  TPipe 自动管理大部分同步，但多阶段计算间需手动插 PipeBarrier<PIPE_ALL>()
+-->
+
+VF 函数设计：
+<!-- 示例（regbase，仅 regbase 需要）：
+  VF 函数 1: ComputeRmsNorm — 职责：对一行数据做 RmsNorm
+    输入：xFp32Buf, gammaFp32Buf, invRms
+    输出：normBuf
+    内部：Muls(x, invRms) → Mul(norm, gamma)
+  
+  VF 函数 2: ComputeMxQuant — 职责：对一行数据逐 block 量化
+    输入：normBuf
+    输出：yBuf, scaleBuf
+    内部：循环(Abs → ReduceMax → Muls → Cast)
+  
+  辅助函数用 __simd_callee__ 修饰（VF 不能调 VF）
+-->
+
 ---
 
 ## 4. 性能策略

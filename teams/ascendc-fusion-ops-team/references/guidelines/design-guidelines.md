@@ -69,9 +69,21 @@
     - TilingData 结构体定义（列出所有字段及含义）
     - Tiling 函数的核心逻辑（多核分配、UB 切分、TilingKey 选择）
     - Kernel 骨架代码结构（Process/CopyIn/Compute/CopyOut 或 __VEC_SCOPE__ 结构）
+    - **UB 队列与 Buffer 分配方案**：
+      - regbase：LocalMemAllocator 分配方案，每个 buffer 的偏移和大小
+      - membase：TQue（VECIN/VECOUT）和 TBuf（VECCALC）的分配，每个队列/buffer 的用途、深度、大小
+      - buffer 生命周期（何时分配、何时可复用）
     - Phase 1 编译验证要点
 
 12. **Phase 2: Kernel Implementation** — 必须包含：
+    - **VF 函数设计**（regbase 必填）：
+      - 每个 `__simd_vf__` 函数的职责、输入输出、内部逻辑逐行说明
+      - VF 函数之间的调用关系（VF 不能调 VF，需用 `__simd_callee__` 辅助函数）
+      - `VF_CALL` 调用点和参数传递方式
+    - **同步设计**：
+      - MTE（数据搬运）和 VEC（向量计算）之间的 PipeBarrier 位置
+      - LocalMemBar 的使用时机和模板参数（`MemType::VEC_STORE`, `MemType::VEC_LOAD`）
+      - 多阶段计算之间的 barrier 需求（如 Load → Compute → Store 各阶段的同步点）
     - 计算逻辑的 API 调用序列（带函数签名）
     - 每个 API 调用的参数含义
     - 边界条件处理
