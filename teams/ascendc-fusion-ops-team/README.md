@@ -60,44 +60,21 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
 
 ## 使用示例
 
-### 我该说什么？
+系统支持 4 种开发方式，从最简到最精细，按你对算子的了解程度选择。
 
-**最简输入**（系统会追问缺失信息）：
+### 方式 1：交互式探索 — 只给算子名，与 AI 对话定义需求
 
-```
-帮我实现一个 mish 激活函数算子，目标平台 ascend950
-```
-
-**完整输入**（跳过需求确认，直接进入架构设计）：
+适合你有大致想法但还没想清楚细节的场景。给出两个已有算子或一个模糊需求，系统会逐步追问。
 
 ```
-● 算子名称：<算子名，如 mish>
-  数学公式：<数学表达式，如 y = x * tanh(ln(1 + exp(x)))>
-  目标平台：ascend950 | ascend910b
-  kernel_mode：regbase | dag | membase
-  输入定义：<名称, 必选/可选, dtype 范围>
-  输出定义：<名称, 必选/可选, dtype 约束>
-  属性：<属性列表，无则写"无">
-  数据规模：<full-load / non-full-load / 两者都支持>
-  其他约束：
-    - <精度相关约束>
-    - <数值稳定性要求>
-    - <tiling 策略要求>
+我想把 rms_norm 和 dynamic_mx_quant 融合成一个算子，目标平台 ascend950
 ```
 
----
+系统会依次确认：融合方式、输入输出接口、dtype、量化参数、UB 策略等，最终生成 spec.json 和 design.md。
 
-### 场景示例
+### 方式 2：完整需求描述 — 跳过交互，快速进入设计
 
-**示例 1：简单激活函数**
-
-```
-帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
-```
-
-**示例 2：融合算子（归一化 + 量化）**
-
-> 融合算子需要额外提供：归一化范围/公式、量化格式与参数、辅助输入输出（如 scale）的完整定义。信息越完整，越能跳过需求确认环节，直接进入架构设计阶段。
+适合你已经想清楚所有参数的场景。按模板一次性给出，系统直接生成 spec → design → 代码。
 
 ```
 ● 算子名称：rmsnorm_dynamic_mx_quant
@@ -109,36 +86,60 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
     - gamma, 必选, bf16, shape [K]（RmsNorm 可学习缩放参数）
   输出定义：
     - y, 必选, uint8（mxfp8 E4M3 编码）, shape 同 x
-    - scale, 必选, fp32, shape [M, ceil(K/32)]（per-block 动态 scale，供反量化使用）
+    - scale, 必选, fp32, shape [M, ceil(K/32)]（per-block 动态 scale）
   属性：epsilon, float, 默认值 1e-6
-  数据规模：full-load（单行数据可完全载入 UB，不需要行内切分）
+  数据规模：full-load
   其他约束：
-    - 归一化范围：沿最后一维（hidden_size）逐行归一化，每行独立计算 RMS
-    - 量化格式：mxfp8 E4M3，block_size=32，scale 由算子内部按 block 计算 amax 动态推导
-    - scale 必须作为第二输出返回（供后续反量化使用）
-    - 无 beta、无 smooth_scale（标准 RmsNorm）
+    - 归一化：沿最后一维逐行，每行独立 RMS
+    - 量化：mxfp8 E4M3，block_size=32，动态 scale
+    - scale 作为第二输出返回
 ```
 
-**示例 3：调试编译错误**
+> 完整输入模板见 quickstart 部分，信息越完整越能跳过需求确认环节。
+
+### 方式 3：自定义设计模板 — 预填关键技术决策
+
+适合你对 Tiling 策略、Buffer 分配、计算流程等有明确偏好的场景。提前填写设计模板，AI 严格尊重你的选择，只补充你留空的部分。
+
+```
+先填写 references/guidelines/design-template.md，然后说：
+按这个模板帮我生成 rmsnorm_dynamic_mx_quant 算子的 design
+```
+
+模板中你可以指定：
+- 计算流程和 API 选择（如用 Mul + Reciprocal 实现除法）
+- Tiling 策略（框架选择、TilingKey 方案、Full-Load 判定）
+- Buffer 分配（TQue depth、TBuf 用途）
+- 性能策略（归约方式、双缓冲）
+- 数值格式（位级细节、常量推导）
+
+### 方式 4：标杆文件 + 需求描述 — 基于已有算子快速开发
+
+适合你有一个现成的参考算子，想基于它的结构做新算子的场景。给出标杆文件路径和差异描述。
+
+```
+参考 ops-nn/activation/elu 的 regbase 实现，帮我开发一个 selu 算子。
+区别：selu 有固定的 alpha=1.6733 和 scale=1.0507，不需要用户传入。
+其他结构（tiling、文件布局、dtype 分发）和 elu 保持一致。
+```
+
+系统会读取标杆算子的代码，复用其 tiling 策略和文件结构，仅修改计算逻辑部分。
+
+---
+
+### 其他场景
+
+**调试编译错误**
 
 ```
 leaky_relu 编译报错：error: no matching function for call to 'DoTiling'
 ```
 
-**示例 4：分析咨询**
+**分析咨询**
 
 ```
 ascend950 上的 reduce_sum 应该用什么 tiling 策略？full-load 和 non-full-load 有什么区别？
 ```
-
-**示例 5：提前定制设计方案**
-
-```
-先填写 references/guidelines/design-template.md 中的关键决策，然后说：
-按这个模板帮我生成 mish 算子的 design
-```
-
-系统基于你的技术偏好生成 design.md，减少生成后的修改。
 
 ---
 
