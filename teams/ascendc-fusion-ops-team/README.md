@@ -2,8 +2,152 @@
 
 面向昇腾 NPU 的算子开发多 Agent 系统。通过 MasterAgent（直接完成需求分析、架构设计、计划编写）+ 专业子 Agent + 12 个 Skill 的流水线协作，覆盖算子需求分析、架构设计、代码生成、编译调试、精度验证和性能调优的全流程。
 
+---
+
+## 快速开始
+
+**第一步：进入目录，启动 Claude Code**
+
+```bash
+cd teams/ascendc-fusion-ops-team
+claude
+```
+
+**第二步：用一句话描述你的需求**
+
+```
+帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
+```
+
+**第三步：系统自动运行流水线**
+
+MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生成代码 → 验证 + 精度测试 → 汇总报告。
+
+> 首次使用？参考 **[环境配置指南](references/setup/setup_guide.md)** 完成 CANN 安装和仓库配置，或直接告诉系统"帮我配置环境"。
+
+---
+
+## 系统能力
+
+| 模式 | 你可以说 | 系统行为 |
+|------|---------|---------|
+| **新建算子** | "帮我实现 XXX 算子" | 5 阶段自动化流水线 |
+| **调试修复** | "编译报错：xxx" | 调度专项调试 Agent |
+| **分析咨询** | "该用什么 tiling 策略？" | 查询知识库，直接回答 |
+| **修改算子** | "帮 XXX 加 bf16 支持" | 读取现有代码，增量修改 |
+| **仿真调优** | `/cannsim xxx` `/perf-tuning xxx` | 运行仿真或性能分析 |
+
+---
+
+## 使用示例
+
+### 我该说什么？
+
+**最简输入**（系统会追问缺失信息）：
+
+```
+帮我实现一个 mish 激活函数算子，目标平台 ascend950
+```
+
+**完整输入**（跳过需求确认，直接进入架构设计）：
+
+```
+● 算子名称：<算子名，如 mish>
+  数学公式：<数学表达式，如 y = x * tanh(ln(1 + exp(x)))>
+  目标平台：ascend950 | ascend910b
+  kernel_mode：regbase | dag | membase
+  输入定义：<名称, 必选/可选, dtype 范围>
+  输出定义：<名称, 必选/可选, dtype 约束>
+  属性：<属性列表，无则写"无">
+  数据规模：<full-load / non-full-load / 两者都支持>
+  其他约束：
+    - <精度相关约束>
+    - <数值稳定性要求>
+    - <tiling 策略要求>
+```
+
+---
+
+### 场景示例
+
+**示例 1：简单激活函数**
+
+```
+帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
+```
+
+**示例 2：融合算子（归一化 + 量化）**
+
+> 融合算子需要额外提供：归一化范围/公式、量化格式与参数、辅助输入输出（如 scale）的完整定义。信息越完整，越能跳过需求确认环节，直接进入架构设计阶段。
+
+```
+● 算子名称：rmsnorm_dynamic_mx_quant
+  数学公式：y_norm = x / sqrt(mean(x²) + epsilon) * gamma; y = mxfp8_e4m3_quantize(y_norm, block_size=32)
+  目标平台：ascend950
+  kernel_mode：regbase
+  输入定义：
+    - x, 必选, bf16, shape [M, K]（K 为 hidden_size）
+    - gamma, 必选, bf16, shape [K]（RmsNorm 可学习缩放参数）
+  输出定义：
+    - y, 必选, uint8（mxfp8 E4M3 编码）, shape 同 x
+    - scale, 必选, fp32, shape [M, ceil(K/32)]（per-block 动态 scale，供反量化使用）
+  属性：epsilon, float, 默认值 1e-6
+  数据规模：full-load（单行数据可完全载入 UB，不需要行内切分）
+  其他约束：
+    - 归一化范围：沿最后一维（hidden_size）逐行归一化，每行独立计算 RMS
+    - 量化格式：mxfp8 E4M3，block_size=32，scale 由算子内部按 block 计算 amax 动态推导
+    - scale 必须作为第二输出返回（供后续反量化使用）
+    - 无 beta、无 smooth_scale（标准 RmsNorm）
+```
+
+**示例 3：调试编译错误**
+
+```
+leaky_relu 编译报错：error: no matching function for call to 'DoTiling'
+```
+
+**示例 4：分析咨询**
+
+```
+ascend950 上的 reduce_sum 应该用什么 tiling 策略？full-load 和 non-full-load 有什么区别？
+```
+
+---
+
+### 常见问题
+
+**Q: 如何选择 kernel_mode？**
+- `regbase`：适用于大多数算子，灵活度高，支持 ascend950
+- `dag`：适用于简单 elementwise（1-3 个 Vec 操作），DAG 框架自动处理调度，仅支持 ascend950
+- `membase`：ascend910b 固定使用此范式
+
+**Q: 910b 和 950 有什么区别？**
+- 910b 使用 membase API（TQue、GlobalTensor、DataCopy）
+- 950 使用 regbase/dag API（MicroAPI、RegTensor、LoadDist/StoreDist）
+- 两者指令集不兼容，不能混用
+
+**Q: 编译时找不到 build.sh？**
+确认 ops-* 仓库存在于工作目录上级，且仓库中包含 build.sh。
+
+**Q: 精度测试一直失败？**
+检查 precision_report.json 中的 `failure_type`：
+- `env_error`：环境问题，检查 CANN 和 SoC 配置
+- `compile_error`：编译问题，检查 build.sh 输出
+- `precision_mismatch`：算法问题，系统会自动进入精度调试循环（最多 10 轮）
+
+**Q: 支持自定义仓库路径吗？**
+支持。在 `config.yaml` 中修改 `workspace_root` 字段，指向你的算子仓库所在目录。
+
+**Q: 最低硬件要求是什么？**
+无需 NPU 硬件也可使用。编译和仿真依赖 CANN SDK，精度验证可通过 cannsim 在 CPU 上运行。真机测试需要 Ascend 910B 或 950。
+
+---
+
 ## 目录
 
+- [快速开始](#快速开始)
+- [系统能力](#系统能力)
+- [使用示例](#使用示例)
 - [系统架构](#系统架构)
 - [工作模式](#工作模式)
 - [Agent 角色表](#agent-角色表)
@@ -15,7 +159,6 @@
 - [知识资源](#知识资源)
 - [脚本工具](#脚本工具)
 - [环境要求](#环境要求)
-- [快速开始](#快速开始)
 
 ---
 
@@ -54,7 +197,6 @@ opencann-skills/
 │   ├── README.md                      # 本文件
 │   └── references/
 │       ├── operator_catalog.json      # 694 个算子的结构化元数据
-│       ├── quickstart.md              # 快速上手指南
 │       ├── guidelines/                # Agent 指南文件（spec/design/plan 等）
 │       ├── workflows/                 # 工作流定义
 │       └── setup/                     # 环境搭建
@@ -295,59 +437,3 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 | NPU（可选） | Ascend 910B / 950，无硬件可用 cannsim 仿真 |
 
 首次搭建环境请参考 **[环境配置指南](references/setup/setup_guide.md)**，包含 CANN 安装、算子仓库获取、项目配置的完整步骤。
-
----
-
-## 快速开始
-
-### 1. 克隆与配置
-
-```bash
-git clone <repo-url> ascendc-agent
-cd ascendc-agent
-
-# 交互式配置（检测 CANN 路径、算子仓库位置等）
-./references/setup/configure.sh
-
-# 或手动配置
-cp references/setup/config.example.yaml config.yaml
-# 编辑 config.yaml 中的路径
-```
-
-### 2. 安装依赖
-
-```bash
-pip install -r references/setup/requirements.txt
-```
-
-### 3. 新建算子
-
-```
-帮我在 ascend950 上实现一个 leaky_relu 算子，支持 fp16/fp32/bf16，alpha 参数可配
-```
-
-系统自动进入 4 阶段流水线：MasterAgent 完成需求分析+设计+计划 → 实现 → 验证 → 汇总。
-
-### 4. 调试算子
-
-```
-leaky_relu 编译报错：error: no matching function for call to 'DoTiling'
-```
-
-系统调度 compile_debugger 定位根因并直接修复代码。
-
-### 5. 仿真测试
-
-```
-/cannsim leaky_relu ascend950
-```
-
-在无 NPU 环境下对算子进行 cycle 级精确仿真。
-
-### 6. 性能调优
-
-```
-/perf-tuning leaky_relu
-```
-
-分析仿真结果，识别性能瓶颈，给出优化建议。
