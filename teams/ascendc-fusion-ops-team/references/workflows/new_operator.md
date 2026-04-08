@@ -752,7 +752,20 @@ while round < max_rounds:
 
   # 6. MasterAgent 读 precision_report.json
   if report.success == true:
-    向用户报告：精度修复成功 → 进入 Step 5
+    向用户报告：精度修复成功
+
+    # 知识回流（调试修复成功后自动执行）
+    如果 `output/{op_name}/op_issues.json` 存在：
+    ```bash
+    python scripts/fusion_ops/knowledge/reflux.py \
+      --op-issues output/{op_name}/op_issues.json \
+      --platform {PLATFORM_SUFFIX} \
+      --op-name {op_name} \
+      --notes-dir docs/knowledge/notes \
+      --index-path docs/knowledge/knowledge_index.json
+    ```
+    回流结果汇报给用户后继续流程 → 进入 Step 5
+
   if report.failure_type == "env_error":
     根据 preflight 结果修复环境 → 不计入 round，重试测试
 

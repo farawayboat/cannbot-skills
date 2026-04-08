@@ -235,6 +235,33 @@ python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constr
 
 ---
 
+### 知识回流触发点
+
+以下节点自动触发知识回流（MasterAgent 执行）：
+
+**触发条件**：`output/{op_name}/op_issues.json` 存在且自上次回流后有新增条目。
+
+**触发时机**：
+1. **调试修复成功后** — compile_debugger 或 precision_debugger 修复成功、编译通过后
+2. **Cross Review 完成后** — cross_reviewer 返回 ISSUES_FOUND 且修复完成后
+3. **会话结束前** — 用户说"结束"、"完成"、"提交"时
+
+**执行命令**：
+```bash
+python scripts/fusion_ops/knowledge/reflux.py \
+  --op-issues output/{op_name}/op_issues.json \
+  --platform {PLATFORM} \
+  --op-name {op_name} \
+  --notes-dir docs/knowledge/notes \
+  --index-path docs/knowledge/knowledge_index.json
+```
+
+**回流后**：
+- 如有新知识写入 → 重建索引：`python scripts/fusion_ops/knowledge/build_index.py --notes-dir docs/knowledge/notes --output docs/knowledge/knowledge_index.json --generate-summaries`
+- 向用户简要汇报："{N} 条新知识已提取，{M} 条写入正式目录，{K} 条待审核"
+
+---
+
 ## 调度协议
 
 <!-- INTERACTIVE_ONLY_BEGIN -->
