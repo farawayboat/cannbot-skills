@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Proactive knowledge matcher — extracts keywords from spec/design,
+# DEPRECATED: Functionality migrated to scripts/fusion_ops/knowledge/keywords.py
+# and scripts/fusion_ops/knowledge/search_knowledge.py. See spec:
+# docs/superpowers/specs/2026-04-08-memory-system-design.md
+"""DEPRECATED. Proactive knowledge matcher — extracts keywords from spec/design,
 searches @keywords metadata in knowledge files, returns ranked matches.
 
 Usage:

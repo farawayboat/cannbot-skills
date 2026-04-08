@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
+# DEPRECATED: This script is replaced by scripts/fusion_ops/knowledge/build_index.py
+# and scripts/fusion_ops/knowledge/assemble.py. See spec:
+# docs/superpowers/specs/2026-04-08-memory-system-design.md
 """
-compile_knowledge.py — Merge atomic notes into AI-consumable compiled files.
+compile_knowledge.py — DEPRECATED. Merge atomic notes into AI-consumable compiled files.
 
 Walks docs/knowledge/notes/ recursively, finds all .md files with YAML
 frontmatter, filters to verified:true notes, groups them by (type, platform),
