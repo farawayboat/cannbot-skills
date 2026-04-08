@@ -101,7 +101,7 @@
 |---|-------|------|------|------|
 | — | **MasterAgent** | Opus | 需求分析 + 设计 + 计划编写 | spec.json, design.md, implementation_plan.md |
 | — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 结构规范 / Tiling 策略 | 摘要文本 |
-| 3 | ascendc-fusion-ops-implementer | **Opus** | 代码生成 | 写入 ops-* 仓库 |
+| 3 | ascendc-fusion-ops-implementer | **Opus** | 代码生成（含 skeleton/fragment/assembly 分段模式） | 写入 ops-* 仓库或 fragment 直调项目 |
 | 4 | ascendc-fusion-ops-validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
 | 5 | ascendc-fusion-ops-tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
 | 6 | ascendc-fusion-ops-compile-debugger | **Opus** | 编译调试 | debug_report.md |
@@ -319,6 +319,27 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - **实现阶段（Step 3）**：MasterAgent 从 search_knowledge.py 检索结果中筛选相关条目，注入 implementer 的 Task prompt；回退时从已读的 compiled/ 文件中提取
 - **调试阶段**：MasterAgent 调用 search_knowledge.py（查询 pitfalls、hardware、API 信息）并全量注入 debugger 的 Task prompt；回退时直读 compiled/pitfalls_* + compiled/hardware_*
 - **咨询模式（模式 3）**：MasterAgent 调用 search_knowledge.py 检索后回答用户问题；回退时直读 compiled/
+
+### 分段开发模式（Fragment Mode）
+
+**触发**：design.md 包含 `## Kernel Decomposition` 章节（VF/计算函数 >= 2）。
+
+**流程**（嵌入 Step 3，替代 Phase 2 一次性生成）：
+1. **Skeleton**：dispatch implementer (phase="skeleton") 生成 kernel 骨架 + stub
+2. **Fragment**：从 design.md 提取 fragment 表，**并行 dispatch** N 个 implementer (phase="fragment")
+   - 每个 fragment 在 `output/{op_name}/fragments/{fragment_name}/` 下独立直调验证
+   - 全部 PASS 后进入组装
+3. **Assembly**：dispatch implementer (phase="assembly") 将验证过的 fragment 填入骨架
+
+**调度策略**：
+- **无依赖**（默认）：所有 fragment agent 在**同一条消息**中 dispatch（多个 Agent() 调用），实现真正并行
+- **有依赖**：按 Kernel Decomposition 的依赖关系做拓扑排序，同层并行、层间串行
+
+**invoke_mode 适配**：
+- `"full"`（完整算子）：骨架在 ops-* 仓库的 kernel 文件中
+- `"direct"`（直调）：骨架在 output/{op_name}/{op_name}.asc 中
+
+**失败处理**：单个 fragment 失败不影响其他 fragment。全部返回后统一处理失败项。
 
 ### 错误处理
 - 同一 Agent 同一任务最多重试 2 次
