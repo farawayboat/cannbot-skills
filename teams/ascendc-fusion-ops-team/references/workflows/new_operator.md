@@ -95,6 +95,25 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
    - 通过 → 展示 spec 概要给用户确认
    - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
+### Step 2.0：设计偏好收集 — MasterAgent
+
+spec.json 确认后、开始设计之前，MasterAgent 询问用户：
+
+```
+是否要预填设计模板？您可以提前指定关键技术方案（tiling 策略、计算流程、buffer 分配等），减少 design 生成后的返工。
+模板路径：references/guidelines/design-template.md
+
+A) 我填好了（请附上模板内容）
+B) 我现在填（稍后附上模板内容继续）
+C) 跳过，AI 全量生成
+```
+
+- 用户选 A → 解析用户附上的模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 Step 2.1 的设计约束
+- 用户选 B → 等待用户填写，收到后同 A 处理
+- 用户选 C → 直接进入 Step 2.1（现有流程不变）
+
+用户模板中填写的内容为硬约束，AI 不得覆盖。详见 design-guidelines.md「用户设计模板集成规则」。
+
 ### Step 2.1：算子设计 — MasterAgent 直接执行
 
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
@@ -168,6 +187,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 **Step A：主 agent 写 design 草稿**
 汇总卡片内容 + 全部子 agent 摘要 → 写 design.md 草稿（计算流程确定，API 待确认）
+如果 `output/{op_name}/user_design_prefs.md` 存在，将用户偏好作为设计硬约束注入。用户填写的字段直接采纳，AI 补充的内容标注 `<!-- AI 推荐 -->`。详见 design-guidelines.md「用户设计模板集成规则」。
 
 **Step B：并行执行**
 - **API 查询 agent**（后台 dispatch）：根据 design 草稿的计算流程，从 API 白名单中查找确认可用的硬件指令
