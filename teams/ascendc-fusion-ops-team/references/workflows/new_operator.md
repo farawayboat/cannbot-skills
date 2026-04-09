@@ -107,8 +107,19 @@
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
 **⛔ 必须向用户展示环境检测结果并等待确认**：
+
+展示格式：
+```
+环境检测结果：
+✓ CANN 路径：{path}
+✓ 算子仓库：{repo_path}
+✓/✗ 编译器 ccec：{状态}
+
+以上环境是否正确？确认后继续。
+```
+
 - 有 FAIL → 展示失败项，询问用户是否需要帮助修复，不得自行跳过
-- 全部 PASS → 展示检测结果摘要，等待用户确认后进入 Step 1.2
+- 全部 PASS → 等待用户确认后进入 Step 1.2
 
 ### 上下文策略判定
 

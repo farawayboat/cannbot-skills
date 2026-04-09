@@ -118,16 +118,28 @@
 ```bash
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
-**⛔ 必须向用户展示环境检测结果并等待确认**：
-- 全部 PASS → 展示检测结果，询问用户确认后继续
-- 有 FAIL → 停止流程，展示失败项，询问用户是否需要帮助修复
+**⛔ 必须向用户展示环境检查结果并用 AskUserQuestion 等待确认**：
+
+展示模板：
+```
+环境检测结果：
+✓ CANN 路径：{path}
+✓ 算子仓库：{repo_path}
+✓/✗ 编译器 ccec：{状态}
+
+以上环境是否正确？确认后开始生成 spec。
+```
+
+- 用户确认 → 继续
+- 有问题 → 协助修复后重新检测
+```
 
 ### 上下文策略判定
 
-读取 config.yaml 的 `context.length`（缺失默认 1000000）。会话中用户声明的值覆盖 config.yaml。
+读取 `config.yaml` 的 `context.length`（缺省 1000000）。此信息仅用于内部决策，**不要向用户展示 `design_mode` 或 `context_length` 等内部变量**。
 
-- `context_length > 200000` → `design_mode = "inline"`，按现有 D2 流程执行
-- `context_length <= 200000` → `design_mode = "delegated"`，D2 替换为 D2-delegated
+- `context_length > 200000` → MasterAgent 直接撰写 design（D2 正常流程）
+- `context_length <= 200000` → D2 替换为 D2-delegated（委托子 agent 生成 design）
 
 ### Spec 生成与门禁
 
