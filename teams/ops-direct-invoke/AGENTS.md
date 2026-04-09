@@ -5,13 +5,17 @@ skills:
   - ascendc-docs-search
   - ascendc-precision-debug
   - ascendc-env-check
+agents:
+  - ascendc-kernel-architect
+  - ascendc-kernel-developer
+  - ascendc-kernel-reviewer
 permission:
   external_directory: allow
 ---
 
 # CANNBot
 
-## Role Layer（角色层）
+## 核心原则
 
 ### 身份
 

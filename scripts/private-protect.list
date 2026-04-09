@@ -1,0 +1,24 @@
+# Private Protection Whitelist
+# Format: type:name (one per line)
+# Lines starting with # are comments
+# If this file does not exist, ALL private content is protected
+#
+# Types: skill, agent, team
+
+# Skills
+skill:ascendc-docs-write
+skill:ascendc-performance-analysis
+skill:ascendc-direct-invoke-template
+skill:ascendc-registry-invoke-template
+skill:cann-simulator
+skill:session-archive
+
+# Agents
+agent:ascendc-ops-architect
+agent:ascendc-ops-developer
+agent:ascendc-ops-tester
+
+# Teams
+team:ops-direct-invoke
+team:ops-registry-invoke
+team:ascendc-review-team

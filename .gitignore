@@ -6,6 +6,7 @@ __pycache__/
 *workspace*
 *opencode*
 *ruff_cache*
+*public-repo-cache
 
 # Downloaded repositories
 asc-devkit/
