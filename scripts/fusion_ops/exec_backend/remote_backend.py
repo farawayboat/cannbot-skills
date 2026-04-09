@@ -27,7 +27,10 @@ class RemoteBackend(ExecBackend):
         self.project_base = project_base
 
     def compile(self, cmd: str, *, timeout: int = 180) -> ExecResult:
-        return self._api_exec(cmd, docker=False, env=True, timeout=timeout)
+        # Wrap with bash -c and source CANN env explicitly
+        # (remote local_api.py may use /bin/sh which doesn't support 'source')
+        wrapped = f"bash -c 'source {self.cann_path}/set_env.sh 2>/dev/null; {cmd}'"
+        return self._api_exec(wrapped, docker=False, env=False, timeout=timeout)
 
     def execute(self, cmd: str, *, timeout: int = 90) -> ExecResult:
         return self._api_exec(cmd, docker=True, env=True, timeout=timeout)

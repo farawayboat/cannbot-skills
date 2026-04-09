@@ -155,7 +155,8 @@ class TestRemoteBackend:
             result = backend.compile("make -j")
             m.assert_called_once()
             payload = m.call_args[0][1]
-            assert payload["env"] is True
+            # compile wraps the command with source CANN env directly
+            assert "make" in payload["cmd"]
             assert result.stdout == "built"
             assert result.ok
 
