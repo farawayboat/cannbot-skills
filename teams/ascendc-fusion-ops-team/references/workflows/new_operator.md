@@ -232,7 +232,59 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 
 **⛔ 硬性检查点：用户确认设计**
-门禁通过后，**必须**向用户展示设计摘要（关键决策列表：计算流程、Tiling 策略、Buffer 分配、TilingKey 方案），然后 **等待用户明确确认后才能继续**。不得自行判断"简单"或"直调模式"而跳过此步骤。
+门禁通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。不得自行判断"简单"或"直调模式"而跳过此步骤。
+
+**设计摘要模板（必须完整输出，不可省略任何字段）**：
+
+```
+═══════════════ 设计摘要 — {op_name} ═══════════════
+
+■ 基本信息
+  算子名：{op_name} ({class_name})
+  平台：{target_soc} / {kernel_mode}
+  模式：{invoke_mode}
+  参考算子：{reference_operators}
+
+■ 计算流程
+  {逐步列出，如：}
+  1. DataCopy: GM → UB (fp16)
+  2. Cast: fp16 → fp32
+  3. Mul: x * x → x²
+  ...（完整列出所有步骤）
+
+■ 关键 API
+  {列出所有使用的 AscendC API，每个注明来源}
+  - Cast [来源: api_whitelist]
+  - Mul [来源: api_whitelist]
+  - Exp [来源: api_whitelist]
+  ...
+
+■ Tiling 策略
+  框架：{manual / ElewiseBaseTiling / custom}
+  TilingKey：{列出每个 key 的含义}
+  BlockDim：{公式}
+  Full-Load：{是/否，附 UB 预算}
+
+■ Buffer 分配
+  {列出每个 buffer 的类型和大小}
+  - inQue_ (TQue<VECIN, 2>): {size}
+  - outQue_ (TQue<VECOUT, 2>): {size}
+  - tmpBuf (TBuf<VECCALC>): {size}
+  总 UB 占用：{total} / {UB容量} ({百分比})
+
+■ 同步设计
+  {简述同步方式，如：TQue 自动同步 / PipeBarrier 位置}
+
+■ 数值稳定性
+  {类型提升策略、特殊处理，如：fp16→fp32 计算→fp16}
+
+■ Smoke Test
+  {测试用例数} 个用例，覆盖 {dtype列表}，shape {列举}
+
+═══════════════════════════════════════════════════
+请确认设计方案。确认后进入 Cross Review。
+```
+
 - 用户确认 → 进入 Step 2.1.5
 - 用户要求修改 → 修改 design.md → 重新 gate_check → 重新展示确认
 
