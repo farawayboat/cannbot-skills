@@ -1,8 +1,14 @@
 """Load and validate experiment manifest."""
 
 import json
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _resolve_path(raw: str) -> Path:
+    """Expand $ENV_VAR references in a path string, then return a Path."""
+    return Path(os.path.expandvars(raw))
 
 
 @dataclass
@@ -46,7 +52,7 @@ class Experiment:
             experiment_id=data["experiment_id"],
             description=data["description"],
             backend=data["backend"],
-            cann=Path(data["cann"]),
+            cann=_resolve_path(data["cann"]),
             target_soc=data["target_soc"],
             operators=ops,
             test_matrix=tm,
