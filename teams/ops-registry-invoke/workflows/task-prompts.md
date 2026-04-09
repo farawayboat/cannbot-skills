@@ -11,11 +11,11 @@
 | 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代一-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代二-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代三-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
@@ -229,8 +229,6 @@ Task 调用参数：
   "description": "迭代 {N} 新算子开发",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-scene: new-op-development
-
 执行 迭代 {N} 新算子开发任务。
 
 【输入】
@@ -262,8 +260,6 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "description": "模板穿刺 {TilingKey}",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-scene: template-probe
-
 执行模板穿刺任务。
 
 【任务信息】
@@ -307,8 +303,6 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "description": "模板穿刺 {任务名称}",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-scene: template-probe
-
 执行模板穿刺任务（验证迭代三任务）。
 
 【任务信息】
@@ -408,8 +402,6 @@ Task 调用参数：
   "description": "迭代二 算子迭代",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-scene: op-iteration
-
 执行算子迭代任务（基于穿刺结果）。
 
 【输入】
@@ -453,8 +445,6 @@ Task 调用参数：
   "description": "迭代 {N} 联调验证",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-scene: integration-test
-
 执行 迭代 {N} 联调验证任务。
 
 【输入】
