@@ -1,4 +1,5 @@
 {
+  "backend": "remote",
   "tunnel_url": "https://sixiang.de5.net",
   "token": "ascend950-dev",
   "server": {
@@ -9,5 +10,11 @@
   },
   "cann_path": "/home/zhulei/ascend-toolkit/latest",
   "npu_arch": "dav-3510",
-  "project_base": "/tmp"
+  "project_base": "/tmp",
+  "timeouts": {
+    "compile": 180,
+    "execute": 90,
+    "verify": 60,
+    "sync": 120
+  }
 }
