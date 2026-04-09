@@ -7,7 +7,7 @@ skills:
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-registry-invoke-template
-  - ascendc-docs-write
+  - ascendc-docs-gen
   - ascendc-api-best-practices
   - ascendc-docs-search
   - ops-precision-standard
@@ -243,8 +243,8 @@ aclnnStatus aclnnXxx(
 
 | 交付物 | 保存路径 | 模板参考 |
 |--------|---------|---------|
-| 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` | `ascendc-docs-write` 技能的 **requirement-analysis-template.md** |
-| aclnnAPI 接口文档 | `ops/{operator_name}/docs/aclnn{OperatorName}.md` | `ascendc-docs-write` 技能的 **aclnn-api-doc-template.md** |
+| 需求文档 | `ops/{operator_name}/docs/REQUIREMENTS.md` | `ascendc-docs-gen` 技能的 **requirement-analysis-template.md** |
+| aclnnAPI 接口文档 | `ops/{operator_name}/docs/aclnn{OperatorName}.md` | `ascendc-docs-gen` 技能的 **aclnn-api-doc-template.md** |
 
 ### 文档生成流程
 
@@ -412,7 +412,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 ### 方案设计输出文档
 
 **步骤**：
-1. 阅读模板了解文档结构：参考 `ascendc-docs-write` 技能的 **detailed-design-template.md**
+1. 阅读模板了解文档结构：参考 `ascendc-docs-gen` 技能的 **detailed-design-template.md**
 2. 按模板填写各章节内容
 
 **输出路径**：
@@ -429,7 +429,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 7. 迭代规划
 
 **迭代执行计划**：
-- 模板：参考 `ascendc-docs-write` 技能的 **iteration-plan-template.md**
+- 模板：参考 `ascendc-docs-gen` 技能的 **iteration-plan-template.md**
 - 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
 
 ### 设计要点

@@ -1,5 +1,5 @@
 ---
-name: ascendc-docs-write
+name: ascendc-docs-gen
 description: Ascend C 算子文档写作参考。提供需求分析、详细设计、迭代计划、aclnnAPI接口文档、算子README的标准模板。当用户需要生成算子文档、aclnnAPI文档、算子README、参考文档模板或了解算子文档规范时触发此技能。
 ---
 
