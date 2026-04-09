@@ -2,7 +2,7 @@
 
 > **适用场景**：Tiling 侧（Host 侧）和 Kernel 侧（Device 侧）
 >
-> **说明**：安全编码红线规范，所有代码必须 100% 遵守。条款标注适用范围：`[适用: All]` / `[适用: Tiling]` / `[不适用]`
+> **说明**：安全编码红线规范，所有代码必须 100% 遵守。条款标注适用范围：`[适用: All]` / `[适用: Tiling]`
 
 ## 快速索引
 
@@ -28,7 +28,7 @@
 | 10.11 | 结构体字段末尾添加 | 标准库 | 中 |
 | 10.12 | 接口变更考虑兼容性 | 标准库 | 中 |
 
-### 仅 Tiling 适用 `[适用: Tiling]`（25 条）
+### 仅 Tiling 适用 `[适用: Tiling]`（29 条）
 
 | 规范编号 | 规范名称 | 类别 | 严重级别 |
 |---------|---------|------|---------|
@@ -57,16 +57,10 @@
 | 10.4 | 禁止 std::string 存敏感信息 | 标准库 | 高 |
 | 10.5 | format 参数禁止外部控制 | 标准库 | 高 |
 | 10.6 | 禁用退出函数和 atexit | 标准库 | 中 |
-
-### 不适用 `[不适用]`（5 条）
-
-| 规范编号 | 规范名称 | 不适用原因 |
-|---------|---------|-----------|
-| 8.7 | 禁止外部数据作为 system/popen 参数 | 算子编码不调用 system/popen |
-| 8.8 | 禁止外部数据作为 dlopen 参数 | 算子编码不动态加载库 |
-| 8.9 | 禁止信号处理中调用非异步安全函数 | 算子编码不处理信号 |
-| 10.7 | 禁止调用 kill 终止其他进程 | 算子编码不管理进程 |
-| 10.8 | 禁止使用非安全退出函数 | 算子编码不主动退出进程 |
+| 11.1 | LOG API 禁止传入空指针 | LOG API 安全 | 高 |
+| 11.2 | LOG API 参数数量与格式化占位符必须匹配 | LOG API 安全 | 高 |
+| 11.3 | LOG API 参数类型与格式化说明符必须匹配 | LOG API 安全 | 高 |
+| 11.4 | LOG API 禁止传入已释放内存的指针 | LOG API 安全 | 高 |
 
 ---
 
@@ -493,18 +487,6 @@ char *text = read_file_content(path);
 }
 ```
 
-#### 8.7 禁止外部可控数据作为system、popen等进程启动函数的参数 `[不适用]`
-
-> **说明**：算子编码不调用 system/popen，Tiling 和 Kernel 都不用。
-
-#### 8.8 禁止外部可控数据作为dlopen/LoadLibrary等模块加载函数的参数 `[不适用]`
-
-> **说明**：算子编码不动态加载库，Tiling 和 Kernel 都不用。
-
-#### 8.9 禁止在信号处理例程中调用非异步安全函数 `[不适用]`
-
-> **说明**：算子编码不处理信号，Tiling 和 Kernel 都不用。
-
 ---
 
 ### 9. 类与对象安全
@@ -545,24 +527,6 @@ char *text = read_file_content(path);
 
 > **Kernel 侧不适用**：Kernel 无 exit/atexit。
 
-#### 10.7 禁止调用kill、TerminateProcess函数直接终止其他进程 `[不适用]`
-
-> **说明**：算子编码不管理进程，Tiling 和 Kernel 都不用。
-
-#### 10.8 禁止使用非安全退出函数 `[不适用]`
-
-> **说明**：算子编码不主动退出进程，Tiling 和 Kernel 都不用。
-
-```cpp
-{
-    kill(...);            // 调用kill强行终止其他进程(如kill -9)，会导致其他进程的资源得不到清理
-    TerminateProcess();   // 调用TerminateProcess函数强行终止其他进程
-    pthread_exit();       // 严禁在线程内主动终止自身线程
-    exit();               // main函数以外，禁止任何地方调用
-    abort();              // 禁用，abort会导致程序立即退出，资源得不到清理
-}
-```
-
 #### 10.9 禁用rand函数产生用于安全用途的伪随机数 `[适用: All]`
 
 > **Kernel 侧说明**：Kernel 无 rand 函数，算子一般不需要随机数。
@@ -586,3 +550,141 @@ C标准库rand()函数生成的是伪随机数，请使用/dev/random生成随�
 > **Kernel 侧说明**：Kernel 接口（如 TilingData 结构体）变更需考虑版本兼容性。
 
 外部接口、接口参数、返回值、数据结构、消息字段等变更会引起版本兼容性问题，非必要不建议变更。
+
+---
+
+### 11. LOG API 安全使用
+
+> **适用范围**：仅 Tiling 侧（Host 侧）。Kernel 侧使用 `AscendC::PRINTF`，无下列风险。
+
+Tiling 侧使用 `OP_LOGE` / `OP_LOGD` / `OP_LOGW` 等格式化 LOG 宏时，若参数使用不当，轻则输出乱码，重则引发段错误（SIGSEGV）。以下 4 条为强制要求。
+
+LOG 宏签名（业务代码标准调用形式）：
+
+```cpp
+OP_LOGE(context->GetNodeName(), "format string %s %ld", arg1, arg2);
+OP_LOGD(context->GetNodeName(), "format string %lu", arg1);
+```
+
+---
+
+#### 11.1 LOG API 禁止传入空指针作为字符串参数 `[适用: Tiling]`
+
+**【问题说明】**
+
+`%s` 会解引用传入指针，若指针为 `nullptr`，将访问地址 0（受 OS 保护），导致段错误。Tiling 侧常见场景：从 `context` 获取 Desc/Attr 后未判空直接传入 LOG。
+
+**错误示例**
+
+```cpp
+// 来自 quant_grouped_matmul_dequant_tiling.cpp 同类风险
+auto inputDesc = context->GetInputDesc(0);
+// 若 inputDesc 为 nullptr，GetDataType() 返回的字符串描述也可能为空
+OP_LOGE(context->GetNodeName(),
+        "input dtype: %s", ge::TypeUtils::DataTypeToSerialString(inputDesc->GetDataType()).c_str());
+// 风险：inputDesc 未判空就调用成员函数
+```
+
+**正确示例**
+
+```cpp
+auto inputDesc = context->GetInputDesc(0);
+if (inputDesc == nullptr) {
+    OP_LOGE(context->GetNodeName(), "GetInputDesc(0) returned nullptr, skip dtype log.");
+    return ge::GRAPH_FAILED;
+}
+OP_LOGE(context->GetNodeName(),
+        "input dtype: %s", ge::TypeUtils::DataTypeToSerialString(inputDesc->GetDataType()).c_str());
+```
+
+---
+
+#### 11.2 LOG API 参数数量必须与格式化占位符数量一致 `[适用: Tiling]`
+
+**【问题说明】**
+
+参数数量少于占位符时，LOG 宏会从栈上读取垃圾值填充缺失参数。若垃圾值被解释为非法指针（`%s`/`%p`），将触发非法内存访问。
+
+**错误示例**
+
+```cpp
+// 参考 grouped_matmul_swiglu_quant_tiling.cpp 中的多参数日志场景
+// 2 个占位符，但只传了 1 个参数
+OP_LOGD(context->GetNodeName(),
+        "gmmSwigluBaseParams.M: %ld, K: %ld", m);   // 缺少 k，栈数据被错误读取
+```
+
+**正确示例**
+
+```cpp
+OP_LOGD(context->GetNodeName(),
+        "gmmSwigluBaseParams.M: %ld, K: %ld", m, k);
+```
+
+---
+
+#### 11.3 LOG API 参数类型必须与格式化说明符匹配 `[适用: Tiling]`
+
+**【问题说明】**
+
+类型大小不匹配时，LOG 宏按说明符宽度截断或读取超量字节，导致后续参数全部错位。Tiling 侧最常见：`uint64_t` shape 维度误用 `%d`（4字节），实际类型为 8 字节，造成参数错位。
+
+**错误示例**
+
+```cpp
+// 参考 quant_grouped_matmul_dequant_tiling.cpp：_Params.originM 为 uint64_t
+OP_LOGE(context->GetNodeName(),
+        "No valid row found for n = %d, ubSize = %d\n", n, ubSize);
+// 错误：n/ubSize 均为 uint64_t，%d 只读 4 字节，后续参数全部错位
+```
+
+**正确示例**
+
+```cpp
+// 业务代码正确写法（grouped_matmul_swiglu_quant_tiling.cpp 第 75 行）
+OP_LOGE(context->GetNodeName(),
+        "GMM_SWIGLU_QUANT TILING: No valid row found for n = %lu, ubSize = %lu\n", n, ubSize);
+```
+
+**Tiling 侧常见类型与说明符对照**
+
+| 类型 | 正确说明符 | 常见错误 |
+|------|---------|---------|
+| `int64_t`（M/K/N/groupNum 等） | `%ld` | `%d` |
+| `uint64_t`（shape dim、ubSize 等） | `%lu` | `%d`、`%u` |
+| `uint32_t`（aicNum、tiling key 等） | `%u` | `%d` |
+| `bool` | `%s` + 三元表达式 | `%d` |
+| `const char*` | `%s` | `%d` |
+
+```cpp
+// bool 的正确记录方式（业务代码第 248 行）
+OP_LOGD(context->GetNodeName(),
+        "isSplitWorkSpace: %s", isSplitWorkSpace ? "true" : "false");
+```
+
+---
+
+#### 11.4 LOG API 禁止传入已释放内存的指针 `[适用: Tiling]`
+
+**【问题说明】**
+
+Tiling 侧手动管理的堆内存（`new` / `malloc`）释放后若仍传入 `%s`，行为未定义，大概率触发段错误。典型场景：在函数末尾统一释放资源，但 LOG 语句写在释放之后。
+
+**错误示例**
+
+```cpp
+char* errMsg = new char[256];
+snprintf(errMsg, 256, "tiling failed, M=%ld", _Params.originM);
+delete[] errMsg;
+OP_LOGE(context->GetNodeName(), "error: %s", errMsg);   // 野指针，已释放
+```
+
+**正确示例**
+
+```cpp
+char* errMsg = new char[256];
+snprintf(errMsg, 256, "tiling failed, M=%ld", _Params.originM);
+OP_LOGE(context->GetNodeName(), "error: %s", errMsg);   // 先记录
+delete[] errMsg;
+errMsg = nullptr;
+```

@@ -18,7 +18,7 @@
 | PERF-5 | `DataCopy` | 确认最小搬运量建议 |
 | PREC-1 | `DataCopy`, `EnQue/DeQue` | 确认异步 DMA 同步要求 |
 | PREC-3 | `Cast` | 确认 FP16/FP32 转换精度建议 |
-| TIL-2 | `InitBuffer` | 确认各芯片 UB 容量 |
+| TIL-2 | `InitBuffer`, `InitL1Buffer`, `LoadData` | 确认各芯片 UB/L1/L0 容量 |
 
 ---
 
@@ -49,7 +49,7 @@
 | 规范编号 | 规范名称 | 严重级别 |
 |---------|---------|---------|
 | TIL-1 | 多核负载均衡 | 中 |
-| TIL-2 | UB 容量不溢出 | 高 |
+| TIL-2 | 片上缓存容量不溢出（UB/L1/L0A/L0B/L0C） | 高 |
 | TIL-3 | Buffer 规划合理性 | 中 |
 
 ---
@@ -513,40 +513,97 @@ if (offset < totalLength) {
 
 ---
 
-### TIL-2: UB 容量不溢出
+### TIL-2: 片上缓存容量不溢出（UB/L1/L0A/L0B/L0C）
 
 **严重级别**：高
 
 ### 问题描述
 
-UB（Unified Buffer）容量有限，所有 Buffer 的总大小不能超过 UB 容量限制。
+AI Core 上有多级片上缓存，各自容量固定。Tiling 时若任一缓存规划超限，轻则编译失败，重则运行时崩溃。
 
-### UB 容量限制
+| 缓存 | 所属核 | TPosition 标识 | 典型容量 | 用途 |
+|------|-------|---------------|---------|------|
+| **UB** | Vector Core | `VECCALC` | 256 KB | 向量计算缓冲，`InitBuffer` 分配 |
+| **L1** | Cube Core | `TSCM` | 1 MB | GM→L1 数据缓存，减少 GM 访问延迟 |
+| **L0A** | Cube Core | `A2` | 64 KB | 矩阵左输入（`LoadData` L1→L0A）|
+| **L0B** | Cube Core | `B2` | 64 KB | 矩阵右输入（`LoadData` L1→L0B）|
+| **L0C** | Cube Core | `CO1` | 256 KB | 矩阵乘输出结果存储 |
 
-| 芯片类型 | UB 容量 |
-|---------|--------|
-| Ascend910B | 192 KB |
-| Ascend910_93 | 192 KB |
-| Ascend950 | 约 256 KB |
+> 容量来源：`gmm/quant_grouped_matmul_dequant/op_kernel/quant_grouped_matmul_dequant_base.h`
 
-### 设计要点
+### 适用场景
+
+- **纯向量算子**：只需关注 UB，所有 `InitBuffer` 分配之和不超过 UB 容量
+- **矩阵/Attention 算子**：还需关注 L1、L0A/L0B/L0C，各级缓存独立计算，不互相共用
+
+### Buffer 声明方式（真实业务代码）
 
 ```cpp
-// 计算 Buffer 总大小
-uint32_t bufferSize = BUFFER_NUM * tileLength * sizeof(T);
+// 来源：gmm/quant_grouped_matmul_dequant/op_kernel/quant_grouped_matmul_dequant_base.h
+TBuf<TPosition::VECCALC> UbBuf;   // UB — 向量计算缓冲
+TBuf<TPosition::TSCM>    L1Buf;   // L1 — Cube 输入缓存
+TBuf<TPosition::A2>      L0ABuf;  // L0A — 矩阵左输入
+TBuf<TPosition::B2>      L0BBuf;  // L0B — 矩阵右输入
+TBuf<TPosition::CO1>     L0CBuf;  // L0C — 矩阵乘输出
+```
 
-// 检查是否超出 UB 容量
-constexpr uint32_t UB_SIZE = 192 * 1024;  // 根据芯片调整
-uint32_t totalBufferSize = inQueueX_Size + inQueueY_Size + outQueue_Size + tmpBuffer_Size;
-assert(totalBufferSize < UB_SIZE);
+### 错误示例（UB 超限）
+
+```cpp
+// ❌ 错误：UB 分配总量超过 256KB
+// nUbFactor=64, k=1024, hUbFactor=4, sizeof(float)=4
+// inputQueue:  2 * 64*1024*4 * 4 = 2MB → 超出 UB
+tPipe->InitBuffer(inputQueue,  DOUBLE_BUFFER, nUbFactor * k * hUbFactor * sizeof(float));
+tPipe->InitBuffer(outputQueue, 1,             nUbFactor * hUbFactor * sizeof(float));
+tPipe->InitBuffer(binaryAddBuf,               nUbFactor * hUbFactor * sizeof(float));
+// 三个 Buffer 总量远超 UB_SIZE(256KB)，运行时崩溃
+```
+
+### 正确示例（UB）
+
+```cpp
+// ✅ 正确：Tiling 阶段保证 nUbFactor * kUbFactor * hUbFactor 不超 UB 容量
+// 来源：moe/moe_init_routing_v2_grad/op_kernel/arch35/moe_init_routing_v2_grad.h
+tPipe->InitBuffer(inputQueue,  DOUBLE_BUFFER, td_->nUbFactor * td_->kUbFactor * td_->hUbFactor * sizeof(T));
+tPipe->InitBuffer(outputQueue, 1,             td_->nUbFactor * td_->hUbFactor * sizeof(T));
+tPipe->InitBuffer(binaryAddBuf,               td_->nUbFactor * td_->hUbFactor * sizeof(float));
+// Tiling 中已保证三项之和 < UB_SIZE
+```
+
+### 正确示例（L1）
+
+```cpp
+// ✅ 正确：L1 Buffer 分配总量不超过 L1_SIZE(1MB)
+// 来源：attention/prompt_flash_attention/op_kernel/arch32/mla_custom_matmul_policy_common.h
+constexpr uint32_t Q_VEC1_BUFFER_SIZE = 128 * 512 * 2;   // 128KB
+constexpr uint32_t K_V_BUFFER_SIZE    = 192 * 1024 * 2;  // 384KB
+// 总计 512KB < L1_SIZE(1MB) ✅
+
+__aicore__ inline void InitL1Buffer(TPipe *tPipe, GlobalL1Array *l1Global)
+{
+    if (g_coreType == AIC) {
+        tPipe->InitBuffer(l1Global[Q_VEC1_INDEX].localQue, 1, Q_VEC1_BUFFER_SIZE);
+        tPipe->InitBuffer(l1Global[K_V_INDEX].localQue,    1, K_V_BUFFER_SIZE);
+    }
+}
 ```
 
 ### 检视方法
 
 ```bash
-# 检查 InitBuffer 调用，计算总 Buffer 大小
+# UB Buffer 分配（向量算子重点）
 grep -n "InitBuffer" <file>
+
+# L1 Buffer 分配（矩阵/Attention 算子重点）
+grep -n "InitL1Buffer" <file>
+
+# 各级缓存声明（快速确认涉及哪些缓存层级）
+grep -n "TBuf<TPosition" <file>
 ```
+
+**检视规则**：
+- 向量算子：汇总所有 `InitBuffer` 的 `bufferNum × bufferSize`，确认总量 < UB 容量
+- 矩阵算子：在向量算子基础上，额外检查 `InitL1Buffer` 中 L1 分配总量 < 1MB
 
 ---
 
@@ -602,5 +659,5 @@ pipe.InitBuffer(reduceQueue, 1, 32 * sizeof(float));     // Reduce 临时
 
 ### Tiling 设计
 - [ ] **TIL-1**: 各核负载是否均衡？
-- [ ] **TIL-2**: Buffer 总大小是否超出 UB 容量？
+- [ ] **TIL-2**: 各级片上缓存（UB/L1/L0A/L0B/L0C）分配总量是否超出容量限制？
 - [ ] **TIL-3**: Buffer 规划是否合理？

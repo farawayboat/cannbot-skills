@@ -23,7 +23,7 @@
 | API-8 | 循环类 API | 确认 repeatTimes 类型限制 |
 | API-9 | `Cast` | 确认 RoundMode 参数说明 |
 | API-10 | `DataCopy`, `DataCopyPad` | 确认两套参数结构体的 blockLen 单位差异 |
-| API-11 | `SetGlobalBuffer`, GM 偏移计算 | 确认多维索引是否需要 uint64_t |
+| API-11 | `SetGlobalBuffer`, GM 偏移计算 | 确认多维索引是否需要 int64_t |
 | API-12 | `CrossCoreSetFlag`, `CrossCoreWaitFlag` | 确认同步配对规则和提前退出风险 |
 
 ---
@@ -42,7 +42,7 @@
 | API-8 | repeatTimes 限制（≤255） | API限制 | 中 |
 | API-9 | Cast RoundMode 正确性 | 类型转换 | 中 |
 | API-10 | DataCopyParams vs DataCopyExtParams 单位差异 | 数据搬运 | 高 |
-| API-11 | GM 偏移计算必须使用 uint64_t | 数据搬运 | 高 |
+| API-11 | GM 偏移计算必须使用 int64_t | 数据搬运 | 高 |
 | API-12 | CrossCoreSetFlag/WaitFlag 必须对称 | 核间同步 | 高 |
 
 ---
@@ -436,7 +436,7 @@ AscendC::Cast<half>(dstLocal, srcLocal, AscendC::RoundMode::CAST_ROUND, count);
 - [ ] **API-8**: repeatTimes 是否可能超过 255？
 - [ ] **API-9**: Cast 的 RoundMode 是否正确？
 - [ ] **API-10**: DataCopyParams.blockLen 是否用了 32字节块数？DataCopyExtParams.blockLen 是否用了字节数？
-- [ ] **API-11**: 多维 GM 偏移乘法中第一个操作数是否强转 uint64_t？
+- [ ] **API-11**: 多维 GM 偏移乘法中第一个操作数是否强转 int64_t？
 - [ ] **API-12**: CrossCoreSetFlag/WaitFlag 是否一一配对？所有代码路径（含提前 return）是否都有 SetFlag？是否与 Matmul 高阶 API 混用？同一 flagId 是否超过 15 次？
 
 ---
@@ -513,7 +513,7 @@ grep -n "blockLen\s*=" <file>
 
 ---
 
-## API-11: GM 偏移计算必须使用 uint64_t
+## API-11: GM 偏移计算必须使用 int64_t
 
 **严重级别**：高
 
@@ -524,7 +524,7 @@ grep -n "blockLen\s*=" <file>
 **典型溢出场景**：
 - batch=32, heads=32, seqLen=8192, headDim=128, FP16 → 32×32×8192×128×2 = **54GB**
 
-更隐蔽的错误：即使最终变量声明为 `uint64_t`，若右侧乘法的操作数全为 `uint32_t`，乘法先以 `uint32_t` 计算并溢出，再转换为 `uint64_t` 也于事无补。
+更隐蔽的错误：即使最终变量声明为 `int64_t`，若右侧乘法的操作数全为 `uint32_t`，乘法先以 `uint32_t` 计算并溢出，再转换为 `int64_t` 也于事无补。
 
 ### 错误示例
 
@@ -532,20 +532,20 @@ grep -n "blockLen\s*=" <file>
 // ❌ 错误：uint32_t 直接相乘溢出
 uint32_t offset = batchIdx * numHeads * seqLen * headDim;
 
-// ❌ 隐蔽错误：赋给 uint64_t，但右侧先以 uint32_t 溢出
-uint64_t offset = batchIdx * numHeads * seqLen * headDim;
-//                ↑ 四个 uint32_t 相乘，先 overflow 再赋值，结果仍错
+// ❌ 隐蔽错误：赋给 int64_t，但右侧先以 uint32_t 溢出
+int64_t offset = batchIdx * numHeads * seqLen * headDim;
+//               ↑ 四个 uint32_t 相乘，先 overflow 再赋值，结果仍错
 ```
 
 ### 正确示例
 
 ```cpp
 // ✅ 正确：强转第一个操作数，后续自动提升
-uint64_t offset = (uint64_t)batchIdx * numHeads * seqLen * headDim;
+int64_t offset = (int64_t)batchIdx * numHeads * seqLen * headDim;
 
-// ✅ 等效：声明变量时直接用 uint64_t
-uint64_t batchOffset = (uint64_t)batchIdx * numHeads;
-uint64_t offset = batchOffset * seqLen * headDim;
+// ✅ 等效：声明变量时直接用 int64_t
+int64_t batchOffset = (int64_t)batchIdx * numHeads;
+int64_t offset = batchOffset * seqLen * headDim;
 ```
 
 ### 检视方法
@@ -555,7 +555,7 @@ grep -n "Offset\s*=\|offset\s*=" <file>
 grep -n "SetGlobalBuffer" <file>
 ```
 
-**检视规则**：表达式中有 2 个及以上维度相乘时，检查第一个操作数是否已显式转换为 `uint64_t` 或 `int64_t`。
+**检视规则**：表达式中有 2 个及以上维度相乘时，检查第一个操作数是否已显式转换为 `int64_t`。
 
 ---
 

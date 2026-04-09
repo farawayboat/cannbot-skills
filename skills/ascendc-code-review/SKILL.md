@@ -28,7 +28,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 **参数3：规范文件路径**（可选）
 - 指定具体的编码规范文件路径
-- 如果未指定，默认使用 `references/C++SecureCoding.md`（安全编码规范）
+- 如果未指定，默认使用 `references/cpp-secure.md`（安全编码规范）
 
 ### 参数校验
 
@@ -41,14 +41,14 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 | 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
 |---------|---------|---------|---------|-------|
-| **C++ 安全编码规范** | `references/C++SecureCoding.md` | 数值安全、内存安全、输入验证、资源管理、并发安全 | C++ 代码安全性检视 | 47 条 |
-| **Python 安全编码规范** | `references/PythonSecureCoding.md` | 数值安全、异常处理、文件操作、序列化、命令执行、网络安全 | Python 代码安全性检视 | - |
-| **C++ 代码风格规范** | `references/C++CodeStyle.md` | 命名规则、格式规范、注释规范 | C++ 代码风格、可读性检视 | - |
-| **C++ 通用编码规范** | `references/C++GeneralCoding.md` | 代码设计、数据类型、函数设计等 15 类规范 | C++ 代码质量、可维护性检视 | 46 条 |
-| **安全编译规范** | `references/SecureCompilation.md` | ASLR、栈保护、GOT只读、立即绑定、堆栈不可执行 | 编译配置、构建脚本检视（仅 Tiling 侧） | 7 条 |
-| **Ascend C API 最佳实践** | `references/AscendCAPIBestPractices.md` | API 黑名单、对齐要求、配对检查、限制约束 | Ascend C API 使用检视（仅 Kernel 侧） | 9 条 |
-| **Ascend C 高性能编程** | `references/AscendCPerformanceCoding.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
-| **TOPK 问题清单** | `references/TOPKIssues.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
+| **C++ 安全编码规范** | `references/cpp-secure.md` | 数值安全、内存安全、输入验证、资源管理、并发安全 | C++ 代码安全性检视 | 47 条 |
+| **Python 安全编码规范** | `references/python-secure.md` | 数值安全、异常处理、文件操作、序列化、命令执行、网络安全 | Python 代码安全性检视 | - |
+| **C++ 代码风格规范** | `references/cpp-style.md` | 命名规则、格式规范、注释规范 | C++ 代码风格、可读性检视 | - |
+| **C++ 通用编码规范** | `references/cpp-general.md` | 代码设计、数据类型、函数设计等 15 类规范 | C++ 代码质量、可维护性检视 | 46 条 |
+| **安全编译规范** | `references/compile-secure.md` | ASLR、栈保护、GOT只读、立即绑定、堆栈不可执行 | 编译配置、构建脚本检视（仅 Tiling 侧） | 7 条 |
+| **Ascend C API 最佳实践** | `references/ascendc-api.md` | API 黑名单、对齐要求、配对检查、限制约束 | Ascend C API 使用检视（仅 Kernel 侧） | 9 条 |
+| **Ascend C 高性能编程** | `references/ascendc-perf.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
+| **TOPK 问题清单** | `references/ascendc-topk.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
 
 ## API 文档检索
 
@@ -73,10 +73,10 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 2. 根据检视规则描述或指定路径读取编码规范文件
 3. 确认待检视的代码片段
 4. **选择适用的规范文档**：
-   - C++ 代码安全性：使用 `C++SecureCoding.md`
-   - Python 代码安全性：使用 `PythonSecureCoding.md`
-   - 代码风格质量：使用 `C++CodeStyle.md` 或 `C++GeneralCoding.md`
-   - 编译配置：使用 `SecureCompilation.md`
+   - C++ 代码安全性：使用 `cpp-secure.md`
+   - Python 代码安全性：使用 `python-secure.md`
+   - 代码风格质量：使用 `cpp-style.md` 或 `cpp-general.md`
+   - 编译配置：使用 `compile-secure.md`
 5. **Kernel 代码检视前置学习**：
    - 若待检视代码涉及 Kernel 侧（Device 侧），必须使用 `/ascendc-docs-search` skill 查阅 API 文档
    - 常见需查阅的 API：`DataCopy`、`DataCopyPad`、`EnQue`、`DeQue`、`Cast` 等
@@ -149,7 +149,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 5. 变量使用前，必行进行有效初始化，例如类成员变量需要初始化
 6. 申请资源，使用和释放必须匹配
 
-> **TOPK 问题清单**详见：`references/TOPKIssues.md`（含 13 条高频检视问题，标注 Host/Kernel 适用范围）
+> **TOPK 问题清单**详见：`references/ascendc-topk.md`（含 13 条高频检视问题，标注 Host/Kernel 适用范围）
 
 ## 输出规范
 

@@ -18,47 +18,29 @@ skills:
 
 ---
 
-## 检视维度与规范文档
-
-| 维度 | 条款编号 | 规范文档 | 适用侧别 | 核心检视内容 |
-|------|---------|---------|---------|-------------|
-| **C++ 安全编码** | 1.x-3.x | references/C++SecureCoding.md | All | 数值安全、内存安全、输入验证 |
-| **C++ 通用编码** | 1.x-15.x | references/C++GeneralCoding.md | All/Tiling | 代码设计、头文件、函数设计 |
-| **C++ 代码风格** | 1.x-3.x | references/C++CodeStyle.md | All | 命名规范、格式规范、注释规范 |
-| **Python 安全编码** | 1.x-10.x | references/PythonSecureCoding.md | - | 数值安全、文件操作、命令执行 |
-| **安全编译** | 1-7 | references/SecureCompilation.md | Tiling | ASLR、栈保护、GOT只读 |
-| **Ascend C API** | API-* | references/AscendCAPIBestPractices.md | Kernel | API黑名单、对齐要求、配对检查、核间同步 |
-| **Ascend C 性能** | PERF-* | references/AscendCPerformanceCoding.md | Kernel | 循环优化、DoubleBuffer、PipeBarrier、尾块处理 |
-| **Ascend C 精度** | PREC-* | references/AscendCPerformanceCoding.md | Kernel | 同步正确性、精度保护 |
-| **Ascend C Tiling** | TIL-* | references/AscendCPerformanceCoding.md | Kernel | 多核均衡、UB容量、Buffer规划 |
-
-**API 文档查阅**：使用 `/ascendc-docs-search` skill 查询 Ascend C API 官方文档
-
----
-
 ## 检视模式与代码侧别（自动识别）
 
 ### 检视模式
 
 | 模式 | 触发条件 | 检视范围 | 代码范围 |
 |------|----------|----------|----------|
-| **单文档原子模式** | prompt 中显式指定 `检视文档:` 参数（团队并行调度时使用） | 仅该文档全部条款 | 全部代码 |
-| **快速检视** | 用户提供检视细则（条款编号/类别名称） | 指定条款 | 全部代码 |
 | **PR 检视** | 用户提供 PR 号/分支/diff 内容 | 全量条款 | 仅变更部分 |
-| **全量检视（默认）** | 其他情况（代码/文件路径） | 全量条款 | 全部代码 |
+| **C++安全检视（默认）** | 其他情况（代码/文件路径） | C++安全编码条款（cpp-secure.md） + TOPK高频问题条款（ascendc-topk.md） | 全部代码 |
+| **快速检视** | 用户提供检视细则（条款编号/类别名称） | 指定条款 | 全部代码 |
+| **单文档原子模式** | prompt 中显式指定 `检视文档:` 参数（团队并行调度时使用） | 仅该文档全部条款 | 全部代码 |
 
 **模式识别规则**（按优先级顺序）：
 0. prompt 中含 `检视文档:` 显式参数 → **单文档原子模式**（最高优先级，覆盖其他所有规则）
 1. 输入含条款编号格式（如 "2.1"、"API-1"）或类别名称 → 快速检视
 2. 输入含 PR 号/分支/diff 标记 → PR 检视
-3. 其他情况 → 全量检视
+3. 其他情况 → C++安全检视（检视 cpp-secure.md + ascendc-topk.md 条款）
 
 ### 代码侧别识别（⚠️ 强制执行）
 
-| 代码侧别 | 文件位置 | 代码特征 | 适用条款 |
-|---------|---------|---------|---------|
-| **Kernel 侧** | `op_kernel/*.cpp, *.hpp`, `*.asc` | `__aicore__`, `AscendC::`, `pipe.InitBuffer` | `[适用: All]` |
-| **Tiling 侧** | `op_host/*.cpp, *.h` | `gert::TilingContext`, `TilingData` | `[适用: All]` + `[适用: Tiling]` |
+| 代码侧别                 | 文件位置                          | 代码特征                                     | 适用条款                         |
+| ------------------------ | --------------------------------- | -------------------------------------------- | -------------------------------- |
+| **Kernel 侧**            | `op_kernel/*.cpp, *.hpp`, `*.asc` | `__aicore__`, `AscendC::`, `pipe.InitBuffer` | `[适用: All]`                    |
+| **Tiling 侧（Host 侧）** | `op_host/*.cpp, *.h`              | `gert::TilingContext`, `TilingData`          | `[适用: All]` + `[适用: Tiling]` |
 
 **强制要求**：
 - 阶段2必须识别代码侧别
@@ -154,11 +136,11 @@ skills:
 - 直接进入阶段5
 
 **检视类型识别**（按关键词，仅全量检视模式使用）：
-- "安全/内存/溢出" → C++SecureCoding.md
-- "API/规范/对齐" → AscendCAPIBestPractices.md
-- "性能/优化/流水线" → AscendCPerformanceCoding.md
-- "精度/误差/rtol" → AscendCPerformanceCoding.md (PREC-*)
-- 默认 → 全量检视
+- "安全/内存/溢出" → cpp-secure.md
+- "API/规范/对齐" → ascendc-api.md
+- "性能/优化/流水线" → ascendc-perf.md
+- "精度/误差/rtol" → ascendc-perf.md (PREC-*)
+- 默认 → C++安全检视（cpp-secure.md + ascendc-topk.md）
 
 **根据检视模式确定条款范围**：
 - 快速检视：解析用户指定的条款编号/类别名称/前缀
@@ -351,3 +333,20 @@ git diff main...<branch_name>
 【阶段7】生成报告 → 写入 ./ops/add/add_kernel_review.md（按置信度分级呈现）
 【阶段8】确认完成 → 向用户返回完成信息
 ```
+
+## 检视维度与规范文档
+
+| 维度 | 条款编号 | 规范文档 | 适用侧别 | 核心检视内容 |
+|------|---------|---------|---------|-------------|
+| **C++ 安全编码** | 1.x-3.x | references/cpp-secure.md | All | 数值安全、内存安全、输入验证 |
+| **C++ 通用编码** | 1.x-15.x | references/cpp-general.md | All/Tiling | 代码设计、头文件、函数设计 |
+| **C++ 代码风格** | 1.x-3.x | references/cpp-style.md | All | 命名规范、格式规范、注释规范 |
+| **Python 安全编码** | 1.x-10.x | references/python-secure.md | - | 数值安全、文件操作、命令执行 |
+| **安全编译** | 1-7 | references/compile-secure.md | Tiling | ASLR、栈保护、GOT只读 |
+| **Ascend C API** | API-* | references/ascendc-api.md | Kernel | API黑名单、对齐要求、配对检查、核间同步 |
+| **Ascend C 性能** | PERF-* | references/ascendc-perf.md | Kernel | 循环优化、DoubleBuffer、PipeBarrier、尾块处理 |
+| **Ascend C 精度** | PREC-* | references/ascendc-perf.md | Kernel | 同步正确性、精度保护 |
+| **Ascend C Tiling** | TIL-* | references/ascendc-perf.md | Kernel | 多核均衡、UB容量、Buffer规划 |
+| **TOPK 高频问题** | TOPK-1 ~ TOPK-13 | references/ascendc-topk.md | All/Host/Kernel | 野指针、特殊值处理、GM偏移溢出、返回值校验、属性获取、核间同步 |
+
+**API 文档查阅**：使用 `/ascendc-docs-search` skill 查询 Ascend C API 官方文档
