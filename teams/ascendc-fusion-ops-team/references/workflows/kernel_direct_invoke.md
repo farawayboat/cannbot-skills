@@ -118,7 +118,9 @@
 ```bash
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
-有 FAIL → 停止流程，提示用户修复环境。全部 PASS → 继续。
+**⛔ 必须向用户展示环境检测结果并等待确认**：
+- 全部 PASS → 展示检测结果，询问用户确认后继续
+- 有 FAIL → 停止流程，展示失败项，询问用户是否需要帮助修复
 
 ### 上下文策略判定
 
