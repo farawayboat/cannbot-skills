@@ -1,0 +1,70 @@
+Consolidate compiler generated dependencies of target gtest
+[ 25%] Built target gtest
+Consolidate compiler generated dependencies of target gtest_main
+Consolidate compiler generated dependencies of target gmock
+[ 50%] Built target gtest_main
+[ 75%] Built target gmock
+Consolidate compiler generated dependencies of target gmock_main
+[100%] Built target gmock_main
+Install the project...
+-- Install configuration: ""
+-- Up-to-date: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-more-matchers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-spec-builders.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-more-actions.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-nice-strict.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/gmock-port.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/gmock-internal-utils.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/custom
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/custom/gmock-port.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/custom/gmock-generated-actions.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/custom/gmock-matchers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/custom/README.md
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/internal/gmock-pp.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-cardinalities.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-matchers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-actions.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gmock/gmock-function-mocker.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/libgmock.a
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/libgmock_main.a
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/pkgconfig/gmock.pc
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/pkgconfig/gmock_main.pc
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/cmake/GTest/GTestTargets.cmake
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/cmake/GTest/GTestTargets-noconfig.cmake
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/cmake/GTest/GTestConfigVersion.cmake
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/cmake/GTest/GTestConfig.cmake
+-- Up-to-date: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-matchers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest_prod.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-printers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-message.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-death-test.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest_pred_impl.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-param-util.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-port-arch.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-internal.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-port.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-type-util.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-string.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-filepath.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/custom
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/custom/gtest-printers.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/custom/gtest-port.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/custom/README.md
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/custom/gtest.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/internal/gtest-death-test-internal.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-test-part.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-assertion-result.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-param-test.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-spi.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest-typed-test.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/include/gtest/gtest.h
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/libgtest.a
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/libgtest_main.a
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/pkgconfig/gtest.pc
+-- Installing: /mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/3rd_party/gtest/lib/pkgconfig/gtest_main.pc

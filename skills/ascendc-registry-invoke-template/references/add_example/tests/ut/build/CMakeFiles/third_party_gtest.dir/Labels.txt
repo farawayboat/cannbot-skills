@@ -1,0 +1,13 @@
+# Target labels
+ third_party_gtest
+# Source files and their labels
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/CMakeFiles/third_party_gtest
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/CMakeFiles/third_party_gtest.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/CMakeFiles/third_party_gtest-complete.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-build.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-configure.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-download.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-install.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-mkdir.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-patch.rule
+/mnt/workspace/gitCode/cann/skills/skills/ascendc-custom-op-template/references/add_example/tests/ut/build/third_party_gtest-prefix/src/third_party_gtest-stamp/third_party_gtest-update.rule
