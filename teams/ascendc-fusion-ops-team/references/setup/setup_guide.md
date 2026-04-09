@@ -118,6 +118,8 @@ cd ..
 
 > **版本配套**：ops-* 仓库的 master 分支对应最新 CANN 版本。如需特定版本配套，请参考 [release 仓库](https://gitcode.com/cann/release-management) 选择对应标签。
 
+> **自定义仓库**：如果你要在自己的私有仓库上开发算子，可以在 Step 3 的配置阶段添加自定义仓库，或后续在 `config.yaml` 中手动配置 `custom_repos` 字段。
+
 ## Step 3：配置本项目
 
 ```bash
@@ -128,22 +130,23 @@ git clone https://gitcode.com/cann-dev/ascendc-agent.git
 cd ascendc-agent
 
 # 安装 Python 依赖
-pip install -r references/setup/requirements.txt
+pip install -r teams/ascendc-fusion-ops-team/references/setup/requirements.txt
 
 # 交互式配置（自动检测 CANN 路径和算子仓库）
-./references/setup/configure.sh
+bash teams/ascendc-fusion-ops-team/references/setup/configure.sh
 ```
 
-`references/setup/configure.sh` 会：
+`configure.sh` 会：
 1. 询问工作空间根目录（包含 ops-* 仓库的父目录）
 2. 自动检测 CANN 安装路径（优先使用 `$ASCEND_HOME_PATH`）
 3. 检测 4 个算子仓库是否存在
-4. 生成 `config.yaml` 配置文件
+4. 可选：配置自定义算子仓库（git URL + 分支）
+5. 生成 `config.yaml` 配置文件
 
 也可以手动配置：
 
 ```bash
-cp references/setup/config.example.yaml config.yaml
+cp teams/ascendc-fusion-ops-team/references/setup/config.example.yaml config.yaml
 # 编辑 config.yaml，填入实际路径
 ```
 
@@ -165,6 +168,16 @@ cann:
 tools:
   opstest: ""
   opencode_bin: ""
+
+direct_invoke:
+  output_dir: ""    # 直调模式输出目录，为空时交互询问
+
+# 自定义算子仓库（可选）
+# custom_repos:
+#   my_ops:
+#     path: my-private-ops
+#     url: https://gitcode.com/user/my-ops.git
+#     branch: dev
 ```
 
 ## Step 4：验证环境
@@ -186,11 +199,35 @@ python3 -m pytest tests/ -q
 
 ```
 ~/workspace/
-├── ascendc-agent/          # 本项目
-├── ops-math/               # 数学算子
-├── ops-nn/                 # 神经网络算子
-├── ops-cv/                 # 计算机视觉算子
-└── ops-transformer/        # Transformer 算子
+├── ascendc-agent/                    # 本项目
+│   ├── agents/                       # Agent 定义
+│   ├── skills/                       # Skill 模块
+│   ├── teams/ascendc-fusion-ops-team/
+│   │   ├── CLAUDE.md                 # MasterAgent 系统指令
+│   │   ├── AGENT.md                  # Headless 模式指令（自动生成）
+│   │   ├── README.md                 # 用户文档
+│   │   └── references/
+│   │       ├── guidelines/           # 设计指南、模板
+│   │       ├── workflows/            # 工作流定义
+│   │       ├── setup/                # 环境配置（本文件所在目录）
+│   │       └── operator_catalog.json # 算子目录
+│   ├── docs/knowledge/               # 知识库
+│   │   ├── notes/                    # 519 篇原子笔记
+│   │   │   ├── api/                  # API 参考卡片（407 篇）
+│   │   │   ├── knowledge_cards/      # 技术模式卡片
+│   │   │   ├── operator_cards/       # 算子实现方案
+│   │   │   ├── pitfalls/             # 已知陷阱
+│   │   │   ├── hardware/             # 硬件规格
+│   │   │   ├── conventions/          # 编码规范
+│   │   │   └── guides/               # 编程指南
+│   │   └── knowledge_index.json      # 知识检索索引
+│   ├── scripts/fusion_ops/           # 工具脚本
+│   ├── config.yaml                   # 环境配置（Step 3 生成）
+│   └── output/                       # Agent 中间产物
+├── ops-math/                         # 数学算子
+├── ops-nn/                           # 神经网络算子
+├── ops-cv/                           # 计算机视觉算子
+└── ops-transformer/                  # Transformer 算子
 ```
 
 ## 常见问题
