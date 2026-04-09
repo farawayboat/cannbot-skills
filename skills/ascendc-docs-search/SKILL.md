@@ -1,6 +1,6 @@
 ---
 name: ascendc-docs-search
-description: Ascend C 开发资源索引（本地+在线）。提供：(1) 本地 API 文档索引、示例代码映射，(2) 在线文档搜索功能，(3) 资源查找优先级，(4) Explore Agent 使用指南。优先使用本地资源，仅在本地检索不到时使用在线搜索。
+description: Ascend C 开发资源检索技能。通过本地 API 文档索引、示例代码映射和在线文档兜底搜索定位开发资料，优先查本地、缺失时再查在线。当需要查询 API 用法、示例代码、兼容性信息、官方资料入口或定位文档来源时使用。
 ---
 
 # Ascend C 开发资源
@@ -35,6 +35,46 @@ description: Ascend C 开发资源索引（本地+在线）。提供：(1) 本�
 4. 在线搜索（华为昇腾社区）
    使用 scripts/ 中的 Python 脚本
    推荐版本：8.5.0（与当前环境一致）
+```
+
+## ⚠️ API 变体搜索指南（重要）
+
+**问题**：Ascend C 存在 **240+ 个带数字后缀的 API 变体**（如 `Add-25.md`），同名 API 的不同变体功能可能完全不同。
+
+**典型案例**：
+- `Add.md` - 基础版本
+- `Add-25.md` - 变体版本（支持更多功能）
+
+### 强制搜索步骤
+
+1. **列出所有变体**：
+   ```bash
+   # 搜索某个 API 的所有变体（将 APIName 替换为实际 API 名称）
+   ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
+
+   # 示例：
+   # APIName.md        ← 基础版本
+   # APIName-25.md     ← 变体版本
+   # APIName-91.md     ← 变体版本
+   ```
+
+2. **逐一确认功能**：每个变体的函数签名、参数、功能可能完全不同
+
+### 变体命名规律
+
+| 后缀 | 含义 | 示例 |
+|------|------|------|
+| 无后缀 | 基础版本 | `Add.md` |
+| `-数字` | 变体版本（数字无语义，功能可能完全不同） | `Add-25.md` |
+
+### 变体检测命令
+
+```bash
+# 查找某个 API 的所有变体（强制，将 APIName 替换为实际名称）
+ls asc-devkit/docs/api/context/ | grep -iE "^APIName"
+
+# 在所有变体中搜索特定关键词
+grep -l "关键词" asc-devkit/docs/api/context/APIName*.md
 ```
 
 ## 环境兼容性
