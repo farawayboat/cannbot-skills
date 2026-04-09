@@ -39,8 +39,7 @@
 | `op_name` | 用户需求 | snake_case 算子名 |
 | `OpName` | 由 op_name 转换 | PascalCase 类名 |
 | `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
-| `COMPILED_DIR` | 固定 | `docs/knowledge/compiled` |
-| `PLATFORM_SUFFIX` | 由 kernel_mode 决定 | regbase → `950_regbase`，dag → `950_regbase`，membase → `910b_membase` |
+| `PLATFORM` | 由 kernel_mode 决定 | regbase → `950-regbase`，dag → `950-regbase`，membase → `910b-membase` |
 | `invoke_mode` | 固定 | `"direct"` |
 | `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
 
@@ -199,13 +198,16 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 - op_pattern: {op_pattern}
 - op_description: {op_description}
 - matched_pattern: {matched_pattern}
-- COMPILED_DIR: {COMPILED_DIR}
-- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
+- PLATFORM: {PLATFORM}
 **Task prompt**：
 ```
-阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
-文档路径: {COMPILED_DIR}/knowledge_cards_tiling_{PLATFORM_SUFFIX}.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_{PLATFORM_SUFFIX}.md
-如有 common 版本也读: {COMPILED_DIR}/knowledge_cards_tiling_common.md, {COMPILED_DIR}/knowledge_cards_{matched_pattern}_common.md
+检索 Tiling 策略知识，提取与 {op_pattern}（{op_description}）相关的设计要点。
+
+检索方式：
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "tiling {matched_pattern} {op_pattern} {op_description}" \
+    --platform "{PLATFORM}" --budget 3000
+
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
 
@@ -227,7 +229,10 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
   {列出 design 草稿中的每个计算步骤}
 
   查找范围（按优先级）：
-  - docs/knowledge/compiled/api_whitelist_{PLATFORM_SUFFIX}.md（主查找源）
+  - search_knowledge.py 检索 API 白名单（主查找源）：
+    python scripts/fusion_ops/knowledge/search_knowledge.py \
+        --query "api whitelist {计算步骤关键词}" \
+        --platform "{PLATFORM}" --budget 3000
   - docs/knowledge/notes/api_reference/950/api_reference_sync.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（ascend910b）（补充签名细节）
   - docs/knowledge/notes/api_reference/950/api_reference_host.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（ascend910b）（补充签名细节）
 
@@ -427,28 +432,26 @@ MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 
 > **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。
 
 **前置：知识注入准备**（MasterAgent 执行）：
-知识已由 MasterAgent 在 D2 Step A 直接 Read，无需运行 knowledge_match.py。
-MasterAgent 从已读的 compiled/ 文件中提取与当前实现相关的条目，直接写入 implementer 的 Task prompt。
+知识已由 MasterAgent 在 D2 Step A 通过 search_knowledge.py 检索，无需运行 knowledge_match.py。
+MasterAgent 从检索结果中提取与当前实现相关的条目，直接写入 implementer 的 Task prompt。
 
 **知识注入（MasterAgent 在 dispatch implementer 前准备）：**
-MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 implementer 的 Task prompt：
+MasterAgent 从 search_knowledge.py 检索结果中提取以下内容，直接写入 implementer 的 Task prompt：
 
 ```
 ## 已知硬件约束
-{从 compiled/hardware_{PLATFORM_SUFFIX}.md 提取的关键条目}
-{从 compiled/hardware_common.md 提取的通用约束}
+{knowledge injected by MasterAgent — 硬件约束相关条目}
 
 ## 可用 API（已确认）
 {从 API 查询 agent 返回结果中提取当前 Task 用到的 API}
 {每个 API：签名 + 参数表}
 
 ## 必读陷阱
-{从 compiled/pitfalls 中筛选与当前 Task 相关的条目}
+{knowledge injected by MasterAgent — 与当前 Task 相关的陷阱条目}
 {筛选依据：Task 中涉及的 dtype、计算类型、API 名称}
 
 ## 知识卡片参考
-{从 compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 提取的代码模板和已知陷阱}
-{从 compiled/knowledge_cards_{PATTERN}_common.md 提取的通用技巧（如存在）}
+{knowledge injected by MasterAgent — 代码模板和已知陷阱}
 ```
 
 注入量目标：~150-250 行。MasterAgent 做筛选，不全量注入。
@@ -458,8 +461,6 @@ MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 im
 - spec: `output/{op_name}/spec.json`
 - design: `output/{op_name}/design.md`
 - target: `{output_dir}/{op_name}/{op_name}.asc`
-- COMPILED_DIR: `docs/knowledge/compiled`
-- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - op_issues: `output/{op_name}/op_issues.json`（如存在）
 - knowledge_injection: `{knowledge_injection}`
 
@@ -470,8 +471,6 @@ MasterAgent 从已读的 compiled/ 文件中提取以下内容，直接写入 im
 Spec: output/{op_name}/spec.json
 Design: output/{op_name}/design.md
 目标文件: {output_dir}/{op_name}/{op_name}.asc
-COMPILED_DIR: docs/knowledge/compiled
-PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 op_issues: output/{op_name}/op_issues.json
 
 {knowledge_injection}
@@ -501,7 +500,7 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 编写完成后必须自行运行 bash build.sh 验证编译通过。
 ```
 
-**知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索 compiled/ 文件。
+**知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索知识文件。
 sub-agent 可自行 Read 以下补充资料：
 - `docs/knowledge/notes/conventions/950/coding_conventions.md`（ascend950）或 `docs/knowledge/notes/conventions/910b/coding_conventions.md`（ascend910b）
 - `docs/knowledge/notes/api_reference/950/api_reference_host.md`（ascend950）或 `docs/knowledge/notes/api_reference/910b/api_reference_host.md`（ascend910b）
@@ -543,8 +542,6 @@ cd {output_dir}/{op_name} && bash build.sh
 - target: `{output_dir}/{op_name}/{op_name}.asc`
 - design: `output/{op_name}/design.md`
 - op_issues: `output/{op_name}/op_issues.json`
-- COMPILED_DIR: `docs/knowledge/compiled`
-- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - invoke_mode: "direct"
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
@@ -559,8 +556,6 @@ cd {output_dir}/{op_name} && bash build.sh
 - design: `output/{op_name}/design.md`
 - op_issues: `output/{op_name}/op_issues.json`
 - fix_state: `output/{op_name}/fix_state.md`
-- COMPILED_DIR: `docs/knowledge/compiled`
-- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 - invoke_mode: "direct"
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的相关陷阱 + API 约束）
 
@@ -577,7 +572,7 @@ cd {output_dir}/{op_name} && bash build.sh
 → MasterAgent 再编译。第 10 次仍失败 → 标记失败，STOP。
 
 **快速升级规则**：
-- **API 不存在**：stderr 含 "undefined reference" 且 Grep `{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md` 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
+- **API 不存在**：stderr 含 "undefined reference" 且通过 `search_knowledge.py --query "api whitelist {API_name}" --platform "{PLATFORM}"` 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
 - **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮实质相同 → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix) → MasterAgent 决策
 
 ---
@@ -590,8 +585,6 @@ cd {output_dir}/{op_name} && bash build.sh
 - asc_file: `{output_dir}/{op_name}/{op_name}.asc`（读取 tiling struct 和测试 shape）
 - target_gen_data: `{output_dir}/{op_name}/scripts/gen_data.py`
 - target_verify: `{output_dir}/{op_name}/scripts/verify_result.py`
-- COMPILED_DIR: `docs/knowledge/compiled`
-- PLATFORM_SUFFIX: `{PLATFORM_SUFFIX}`
 
 **Task prompt**：
 ```
@@ -675,16 +668,11 @@ while round < max_rounds:
   - design: output/{op_name}/design.md
   - spec: output/{op_name}/spec.json
   - op_issues: output/{op_name}/op_issues.json
-  - COMPILED_DIR: docs/knowledge/compiled
-  - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - invoke_mode: "direct"
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱 + 知识卡片相关条目）
 
   **knowledge_injection 包含**：
-  - 硬件约束（compiled/hardware_*）
-  - 必读陷阱（compiled/pitfalls_*）
-  - 知识卡片参考（compiled/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md 中的代码模板和已知陷阱）
-  - 知识卡片通用技巧（compiled/knowledge_cards_{PATTERN}_common.md，如存在）
+  knowledge injected by MasterAgent（通过 search_knowledge.py 检索的硬件约束、陷阱、知识卡片相关条目）
 
   **直调模式命令映射**（包含在 dispatch prompt 中）：
   ```
@@ -729,7 +717,7 @@ while round < max_rounds:
 ```
 
 **可选：知识辅助**
-精度调试循环中，MasterAgent 可直接查阅已读的 `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md` 辅助定位问题，并将相关条目注入 precision_debugger 的 Task prompt。
+精度调试循环中，MasterAgent 可通过 `search_knowledge.py --query "pitfalls {相关关键词}" --platform "{PLATFORM}"` 检索陷阱知识辅助定位问题，并将相关条目注入 precision_debugger 的 Task prompt。
 
 **关键约束**：
 - MasterAgent 不读 precision_debug_report.md（完整报告），只读 precision_fix_summary.json（摘要）
