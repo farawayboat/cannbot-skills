@@ -1,15 +1,15 @@
 ---
 name: ascendc-whitebox-design
-description: Ascend C 算子测试用例生成系统，支持白盒和组合覆盖两种测试模式。触发场景：(1) "为 X 算子生成测试用例" (2) "算子白盒/组合覆盖用例生成" (3) "generate test cases for operator"。
+description: Ascend C 算子测试用例生成系统，支持白盒和组合覆盖两种测试模式。触发场景：(1) "为 X 算子生成测试用例" (2) "算子白盒/组合覆盖用例生成" (3) "generate whitebox/combinatorial-coverage test cases for operator"。
 ---
 
 ## 当用户触发此 skill 时
 
-CRITICAL: 必须使用 `question` 工具让用户选择测试模式，选择后再按路由规则加载对应模式的详细内容。禁止在选择模式之前展示任何模式的具体细节（如输入表、产物清单等）。
+CRITICAL: 必须使用 AskUser 工具让用户选择测试模式，选择后再按路由规则加载对应模式的详细内容。禁止在选择模式之前展示任何模式的具体细节（如输入表、产物清单等）。
 
-调用 `question` 工具，header 为"选择测试模式"，options 为：
-- white-box: 白盒测试用例生成（分析算子源码，枚举参数组合）
-- combinatorial-coverage: 组合覆盖测试用例生成（基于算子描述文档，生成约束感知的 pytest）
+调用 AskUser 工具，header 为"选择测试模式"，options 为：
+- white-box: 白盒测试用例生成（分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例，支持 low/medium/high 三档覆盖级别）
+- combinatorial-coverage: 组合覆盖测试用例生成（基于算子描述文档，覆盖所有参数组合）
 
 ## 路由规则
 
@@ -44,7 +44,7 @@ Ascend C 算子白盒测试用例生成系统。
 - **禁止抢跑**：在用户确认之前，**不得**运行 `scripts/run.py`、不得生成或覆盖 `cases.json` / `coverage_report.json`；不得生成依赖 `cases.json` 的最终 `review_report.json` 与 `test_*.py`（除非用户明确声明跳过闸门或「一次跑完全流程」）。
 - 详细禁止项与例外见 `references/white-box/workflow.md` 中 **「Step 4 闸门（强制，防止跳过）」** 小节。
 
-### 输入
+#### 输入
 
 缺失项主动询问，一次性问完。
 
@@ -65,7 +65,7 @@ Ascend C 算子白盒测试用例生成系统。
 >
 > 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始分析。"
 
-### 最终产物
+#### 最终产物
 
 ```
 {operator_name}/tests/whitebox/
@@ -79,7 +79,7 @@ Ascend C 算子白盒测试用例生成系统。
 └── test_{op_name}.py        # Step 7
 ```
 
-### 资源文件
+#### 资源文件
 
 | 文件 | 何时加载 | 用途 |
 |------|----------|------|
@@ -92,7 +92,7 @@ Ascend C 算子白盒测试用例生成系统。
 | `references/white-box/prompts/pytest-generator.md` | Step 6 | pytest 生成提示词 |
 | `references/white-box/scripts/run.py` | Step 5（**仅用户确认 Step 4 后**） | CLI 入口 |
 
-### 运行前提
+#### 运行前提
 
 - Python 3.7+
 - 算子源码（tiling 代码 + kernel 代码，或 torch 接口）
@@ -121,6 +121,7 @@ result/combinatorial-coverage/{operator_name}/
 ├── gen_{operator}_cases.py       # Step 4（用例生成脚本）
 ├── cases.json                    # Step 4（gen 脚本输出）
 ├── test_{operator}.py            # Step 5（独立 pytest 脚本）
+├── cases_tool.py                 # Step 6（覆盖率分析工具）
 └── s6_覆盖率报告.md              # Step 6（综合覆盖率报告）
 ```
 

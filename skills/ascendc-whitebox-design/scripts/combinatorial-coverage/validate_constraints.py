@@ -4,10 +4,14 @@
 校验内容：
 1. YAML 结构正确性
 2. 因子引用合法性
-3. 约束 ID 唯一性
-4. 隐式约束完整性（IMPLICIT-SHAPE/IMPLICIT-RANGE/IMPLICIT-VALUE）
-5. 输出因子覆盖完整性
-6. dimensions 传递性（C-SHAPE-* → C-DIM-* 配对检查）
+3. 因子 type/io_type 值合法性
+4. 因子 key 格式（{param}.{attribute}）
+5. 约束 ID 唯一性
+6. 约束类型特定字段完整性（9 种约束类型）
+7. DAG 环检测
+8. 隐式约束完整性（IMPLICIT-SHAPE/IMPLICIT-RANGE/IMPLICIT-VALUE）
+9. 输出因子覆盖完整性
+10. dimensions 传递性（C-SHAPE-* → C-DIM-* 配对检查）
 """
 
 import sys
@@ -113,10 +117,176 @@ def validate(data):
             continue
         warnings.append(f'输出因子 \'{f}\' 未被任何约束覆盖（若其值由 s1 静态定义则可忽略）')
 
+    _check_factor_type_values(factors, errors)
+    _check_constraint_type_fields(constraints, errors)
+    _check_dag_cycle(factors, constraints, errors)
     _check_implicit_completeness(factors, constraints, errors, warnings)
     _check_dimensions_transitivity(factors, constraints, errors, warnings)
 
     return errors, warnings
+
+
+def _check_factor_type_values(factors, errors):
+    valid_types = {'dtype', 'shape', 'format', 'exist', 'dimensions', 'value_range', 'value'}
+    valid_io_types = {'input', 'output', 'intermediate'}
+    key_pattern = re.compile(r'^[^.]+\.[^.]+$')
+
+    for key, value in factors.items():
+        prefix = f'factors.{key}'
+        if not isinstance(value, dict):
+            continue
+
+        if not key_pattern.match(key):
+            errors.append(f'{prefix}: key 格式不正确，应为 {{param}}.{{attribute}}')
+
+        ftype = value.get('type', '')
+        if ftype and ftype not in valid_types:
+            errors.append(f"{prefix}: type '{ftype}' 不合法，应为 {sorted(valid_types)}")
+
+        io_type = value.get('io_type', '')
+        if io_type and io_type not in valid_io_types:
+            errors.append(f"{prefix}: io_type '{io_type}' 不合法，应为 {sorted(valid_io_types)}")
+
+
+def _check_constraint_type_fields(constraints, errors):
+    for i, constraint in enumerate(constraints):
+        prefix = f'constraints[{i}]'
+        if not isinstance(constraint, dict):
+            continue
+
+        ctype = constraint.get('type', '')
+
+        if ctype == 'calculate':
+            if 'expression' not in constraint:
+                errors.append(f"{prefix}: type='calculate' 时必须提供 'expression'")
+            elif not isinstance(constraint.get('expression'), str):
+                errors.append(f"{prefix}: expression 必须是 string")
+
+        elif ctype == 'match':
+            if 'source_index' not in constraint:
+                errors.append(f"{prefix}: type='match' 时必须提供 'source_index'")
+            elif not isinstance(constraint.get('source_index'), int):
+                errors.append(f"{prefix}: source_index 必须是 int")
+            if 'target_index' not in constraint:
+                errors.append(f"{prefix}: type='match' 时必须提供 'target_index'")
+            elif not isinstance(constraint.get('target_index'), int):
+                errors.append(f"{prefix}: target_index 必须是 int")
+
+        elif ctype == 'broadcast_dim':
+            if 'source_index' not in constraint:
+                errors.append(f"{prefix}: type='broadcast_dim' 时必须提供 'source_index'")
+            elif not isinstance(constraint.get('source_index'), int):
+                errors.append(f"{prefix}: source_index 必须是 int")
+            if 'target_index' not in constraint:
+                errors.append(f"{prefix}: type='broadcast_dim' 时必须提供 'target_index'")
+            elif not isinstance(constraint.get('target_index'), int):
+                errors.append(f"{prefix}: target_index 必须是 int")
+
+        elif ctype == 'broadcast_shape':
+            if 'mode' not in constraint:
+                errors.append(f"{prefix}: type='broadcast_shape' 时必须提供 'mode'")
+            elif not isinstance(constraint.get('mode'), str):
+                errors.append(f"{prefix}: mode 必须是 string")
+            elif constraint.get('mode') not in ('unidirectional', 'bidirectional'):
+                errors.append(f"{prefix}: mode 必须是 'unidirectional' 或 'bidirectional'")
+
+        elif ctype == 'inferable':
+            if 'mode' in constraint and not isinstance(constraint.get('mode'), str):
+                errors.append(f"{prefix}: mode 必须是 string")
+
+        elif ctype == 'inferable_filter':
+            if 'target_domain' not in constraint:
+                errors.append(f"{prefix}: type='inferable_filter' 时必须提供 'target_domain'")
+            elif not isinstance(constraint.get('target_domain'), list):
+                errors.append(f"{prefix}: target_domain 必须是 list")
+
+        elif ctype == 'conditional':
+            if 'condition' not in constraint:
+                errors.append(f"{prefix}: type='conditional' 时必须提供 'condition'")
+            elif not isinstance(constraint.get('condition'), dict):
+                errors.append(f"{prefix}: condition 必须是 dict")
+            else:
+                cond = constraint['condition']
+                for cf in ['factor', 'op', 'value']:
+                    if cf not in cond:
+                        errors.append(f"{prefix}: condition 缺少 '{cf}' 字段")
+            if 'then_action' not in constraint:
+                errors.append(f"{prefix}: type='conditional' 时必须提供 'then_action'")
+            elif not isinstance(constraint.get('then_action'), str):
+                errors.append(f"{prefix}: then_action 必须是 string")
+            if 'else_action' not in constraint:
+                errors.append(f"{prefix}: type='conditional' 时必须提供 'else_action'")
+            elif not isinstance(constraint.get('else_action'), str):
+                errors.append(f"{prefix}: else_action 必须是 string")
+
+        elif ctype == 'conditional_derive':
+            if 'condition' not in constraint:
+                errors.append(f"{prefix}: type='conditional_derive' 时必须提供 'condition'")
+            elif not isinstance(constraint.get('condition'), dict):
+                errors.append(f"{prefix}: condition 必须是 dict")
+            else:
+                cond = constraint['condition']
+                for cf in ['factor', 'op', 'value']:
+                    if cf not in cond:
+                        errors.append(f"{prefix}: condition 缺少 '{cf}' 字段")
+            if 'then' not in constraint:
+                errors.append(f"{prefix}: type='conditional_derive' 时必须提供 'then'")
+            elif not isinstance(constraint.get('then'), dict):
+                errors.append(f"{prefix}: then 必须是 dict")
+            else:
+                for tf in ['sources', 'expression']:
+                    if tf not in constraint['then']:
+                        errors.append(f"{prefix}: then 缺少 '{tf}' 字段")
+            if 'else' not in constraint:
+                errors.append(f"{prefix}: type='conditional_derive' 时必须提供 'else'")
+            elif not isinstance(constraint.get('else'), dict):
+                errors.append(f"{prefix}: else 必须是 dict")
+            else:
+                for ef in ['sources', 'expression']:
+                    if ef not in constraint['else']:
+                        errors.append(f"{prefix}: else 缺少 '{ef}' 字段")
+
+
+def _check_dag_cycle(factors, constraints, errors):
+    from collections import defaultdict
+
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = defaultdict(lambda: WHITE)
+    adj = defaultdict(list)
+
+    for i, c in enumerate(constraints):
+        if not isinstance(c, dict):
+            continue
+        if c.get('implicit'):
+            continue
+        ctype = c.get('type', '')
+        if ctype in ('conditional', 'convertible'):
+            continue
+        sources = c.get('sources', [])
+        target = c.get('target', '')
+        if not isinstance(sources, list) or not target:
+            continue
+        for src in sources:
+            if src and target and src != target:
+                adj[src].append((target, i))
+
+    has_cycle = False
+
+    def dfs(u):
+        nonlocal has_cycle
+        color[u] = GRAY
+        for v, ci in adj[u]:
+            if color[v] == GRAY:
+                errors.append(f"constraints[{ci}]: 检测到环: ... -> {u} -> {v} -> ...")
+                has_cycle = True
+                return
+            if color[v] == WHITE:
+                dfs(v)
+        color[u] = BLACK
+
+    for node in factors:
+        if color[node] == WHITE:
+            dfs(node)
 
 
 def _check_implicit_completeness(factors, constraints, errors, warnings):

@@ -175,14 +175,18 @@ python skills/ascendc-whitebox-design/scripts/combinatorial-coverage/validate_co
 | 必填节点 | metadata、factors、constraints |
 | metadata 字段 | operator、version |
 | factors 格式 | 每个条目有 type、param、io_type |
+| factors key 格式 | 每个因子 key 符合 `{param}.{attribute}` 格式 |
+| factors type/io_type 值 | type 为合法值（dtype/shape/format/exist/dimensions/value_range/value），io_type 为合法值（input/output/intermediate） |
 | constraints 格式 | 每个 constraint 有 id、type、sources（不为空）、target |
 | 因子引用合法性 | sources/target 中引用的因子在 factors 中已定义 |
 | 约束 ID 唯一性 | 所有 constraint id 不重复 |
+| 约束类型字段完整性 | 9 种约束类型（calculate/match/broadcast_dim/broadcast_shape/convertible/inferable/inferable_filter/conditional/conditional_derive）的特定字段存在且类型正确 |
 
 ### 语义完整性校验
 
 | 校验项 | 说明 |
 |--------|------|
+| DAG 无环 | 所有约束不构成循环依赖 |
 | 隐式约束完整性 | 所有应生成的 IMPLICIT-SHAPE-*、IMPLICIT-RANGE-*、IMPLICIT-VALUE-* 均已存在 |
 | 输出因子覆盖 | 输出因子中非静态类型（format/dimensions/exist 除外）至少被一条约束覆盖 |
 | dimensions 传递性 | 每条 C-SHAPE-* calculate 约束（expression 含 `sources[0]`）都有对应的 C-DIM-* 约束 |
@@ -195,7 +199,7 @@ python skills/ascendc-whitebox-design/scripts/combinatorial-coverage/validate_co
 
 - `implicit: true` 标记自动生成的隐式约束（dimensions→shape、dtype→value_range、value_range→value 等）
 - `existential` 类型已废弃，统一使用 `conditional` + `set_na`
-- `conditional` 的 `require`/`ignore` 动作是验证规则，不创建 DAG 推导边
+- `conditional`（所有动作 set_na/require/ignore）和 `convertible` 是验证/兼容性规则，不创建 DAG 推导边
 - **`implicit: true` 的双重用途**：(a) 不在 s3 中创建 DAG 边，(b) 覆盖率校验时不计为"显式约束"
 - **自环约束处理**：当 `source == target`（如 `y1.dtype → y1.dtype`）时，DAG 会检测到环。解决方案：标记为 `implicit: true` 或将该因子作为纯 Level 0 独立因子，不加约束
-- **固定 dtype 输出参数**：如 scale1.dtype 固定为 float32，仍需添加 calculate 约束（expression 为常量如 `'float32'`），sources 使用任意已存在的因子（仅用于 DAG 边连接），以满足 validate_topology.py 的覆盖完整性检查
+- **固定 dtype 输出参数**：如 scale1.dtype 固定为 float32，仍需添加 calculate 约束（expression 为常量如 `'float32'`），sources 使用任意已存在的因子（仅用于 DAG 边连接），以满足 validate_constraints.py 的覆盖完整性检查

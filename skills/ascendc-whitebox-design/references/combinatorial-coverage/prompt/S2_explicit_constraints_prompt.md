@@ -159,7 +159,7 @@
 5. **conditional 的 then_action/else_action 语义**：
    - `set_na`: 目标因子值设为不可用（DAG 不创建推导边）
    - `require`: 纯验证规则，目标必须满足要求（DAG 不创建推导边）
-   - `ignore`: 目标不受约束影响
+   - `ignore`: 目标不受约束影响（DAG 不创建推导边）
    - `condition` 使用 dict 格式（与 `conditional_derive` 一致）：`{ factor: "...", op: "==", value: ... }`
 6. **Attribute 参数约束**：Attribute 的 `value` 因子可以作为 calculate 约束的 source（如 `dst_type.value → y1.dtype`），不要遗漏
 7. **平台差异**：如文档提及不同平台支持不同 dtype（如 ascend910b vs ascend950），需在描述中注明

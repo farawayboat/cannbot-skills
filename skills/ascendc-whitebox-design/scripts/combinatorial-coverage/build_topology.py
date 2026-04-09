@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""参数关系拓扑图构建脚本（组合覆盖模式 Step 3）"""
+"""
+参数关系拓扑图构建脚本（组合覆盖模式 Step 3）
 
-读取 s1_参数定义.yaml 和 s2_约束定义.yaml，构建 DAG 并进行拓扑排序，
-提取候选值，生成 s3_参数关系拓扑图.yaml。
+读取 s1_参数定义.yaml 和 s2_约束定义.yaml, 构建 DAG 并进行拓扑排序,
+提取候选值, 生成 s3_参数关系拓扑图.yaml。
 
 用法:
     python build_topology.py <s1.yaml> <s2.yaml> <s3_output.yaml>
@@ -157,8 +158,11 @@ def build_dag(constraints, factor_names):
         if not target or target not in factor_set:
             continue
 
-        # conditional with require action is a validation rule, not a derivation edge
-        if ctype == 'conditional' and constraint.get('then_action') == 'require':
+        # conditional: all actions are validation/state rules, not derivation edges
+        if ctype == 'conditional':
+            continue
+        # convertible: compatibility check, not a value derivation
+        if ctype == 'convertible':
             continue
         # implicit constraints between level-0 factors don't create edges
         if constraint.get('implicit'):
@@ -196,9 +200,11 @@ def topological_sort_levels(factor_names, adj, in_degree):
             if in_degree[neighbor] == 0:
                 queue.append(neighbor)
 
-    for name in factor_names:
-        if name not in levels:
-            levels[name] = 0
+    cycle_nodes = [name for name in factor_names if name not in levels]
+    if cycle_nodes:
+        print(f'错误: 检测到循环依赖，以下因子在环中: {cycle_nodes}')
+        print('请检查 s2_约束定义.yaml 中的约束关系，消除循环依赖后重试。')
+        sys.exit(1)
 
     return levels
 

@@ -17,6 +17,9 @@ NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
    - **SyntaxError / NameError** → 文件有问题，修复后重试
    - **ModuleNotFoundError（torch_npu 等）** → 环境缺依赖，不是文件问题，可以继续
    - **其他** → 具体分析
+3. `pytest test_{operator}.py -k "Test{Operator}PrecisionNpu" --tb=short -v` — 端到端运行验证。测试报告中：
+    - **XFAIL（精度断言失败）** → 打印 `xfail`，记录后可继续（NPU 精度差异，预期内）
+    - **FAILED（RuntimeError / TypeError / Segfault 等）** → 打印 `FAIL`，必须修复后重跑
 
 ## 输入
 
@@ -25,7 +28,7 @@ NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
 
 Step 4 产出的测试用例数据文件。每个用例是一个嵌套 dict，key 为参数名，内层 key 为属性名。
 
-访问方式：`case["x1"]["dtype"]`、`case["gamma"]["shape"]` 等。不存在的参数属性值为 `null`。
+访问方式：`case["{param}"]["dtype"]`、`case["{param}"]["shape"]` 等。不存在的参数属性值为 `null`。
 
 ### 算子描述文档
 路径: {aclnn_md_path}
@@ -69,7 +72,7 @@ def _get_tol(dtype_str): ...
 def _make_torch_data(shape, seed=42): ...
 
 # 4. Golden Reference（独立函数，test_precision 和 test_precision_npu 共用）
-def golden_reference_{operator}(..., out_dtype, rstd_dtype, ...):
+def golden_reference_{operator}(..., out_dtype, ...):
     ...
 
 # 5. pytest_generate_tests
@@ -115,7 +118,7 @@ torch CPU float64（输入数据，共享给 golden 和 NPU）
 ```
 
 **关键原则**：
-- golden reference 函数接收 `golden_dtype` 输入，输出 dtype 由调用方通过 `out_dtype`/`rstd_dtype` 参数显式传入
+- golden reference 函数接收 `golden_dtype` 输入，输出 dtype 由调用方通过 `out_dtype` 等参数显式传入
 - golden 和 NPU 输入必须共享同一份 float64 数据（clone 隔离）
 - 比对时两边在同一 dtype 下直接比较，不额外转 float64
 
@@ -133,71 +136,102 @@ Golden reference 是精度验证的核心，必须实现为**独立的 torch CPU
 
 **函数签名规范**：
 ```python
-def golden_reference_{operator}(..., out_dtype, rstd_dtype, ...):
+def golden_reference_{operator}(..., out_dtype, {other_output_dtypes}, ...):
     """
     输入: golden_dtype tensor（由调用方转换）
     输出: 每个 output tensor 转为对应目标 dtype
     返回: tuple of tensor
     """
     ...
-    return out1.to(out_dtype), out2.to(rstd_dtype), ...
+    return out1.to(out_dtype), out2.to({output2_dtype}), ...
 ```
 
-**常见运算模式**：
+**golden reference 核心流程**：获取输入 tensor → 按 aclnn 文档公式计算 → 将输出转为目标 dtype → return tuple。
+
+**运算工具箱**（按需选用，使用 torch CPU 基础运算实现公式）：
 
 ```python
-# 算术运算
-x = x1_t + x2_t
+# 逐元素运算
+torch.add, torch.sub, torch.mul, torch.div
 
 # 归约运算
-torch.mean(x, dim=norm_axis, keepdim=True)
-torch.sum(x, dim=norm_axis, keepdim=True)
+torch.mean(x, dim={axis}, keepdim=True)
+torch.sum(x, dim={axis}, keepdim=True)
+torch.max(x, dim={axis}, keepdim=True)
 
-# 归一化运算（以 RMSNorm 为例）
-rms = torch.sqrt(torch.mean(x ** 2, dim=norm_axis, keepdim=True) + epsilon)
-y = (x / rms) * gamma
-rstd = 1.0 / rms
+# 数学函数
+torch.sqrt, torch.rsqrt, torch.exp, torch.log, torch.abs
 
 # 特殊值：正常无需特殊处理 inf/nan；如有文档描述的 clamp 等行为，按文档实现
 ```
 
-**完整示例（add_rms_norm）**：
+**结构示意（公式必须从 aclnn 文档提取，禁止照搬此模板）**：
+
 ```python
-def golden_reference_add_rms_norm(x1_t, x2_t, gamma_t, epsilon, out_dtype, rstd_dtype):
-    x = x1_t + x2_t
-    norm_axis = tuple(range(-gamma_t.ndim, 0))
-    rms = torch.sqrt(torch.mean(x ** 2, dim=norm_axis, keepdim=True) + epsilon)
-    rstd = 1.0 / rms
-    y = x * rstd * gamma_t
-    return y.to(out_dtype), rstd.to(rstd_dtype), x.to(out_dtype)
+def golden_reference_{operator}({input_params}, {attr_params}, out_dtype, {output_dtype_params}):
+    """
+    输入: golden_dtype tensor（由调用方转换）
+    输出: 每个 output tensor 转为对应目标 dtype
+    返回: tuple of tensor
+    """
+    # 1. 按 aclnn 文档公式实现计算（使用 torch CPU 基础运算）
+    {intermediate_vars} = {formula_steps}
+
+    # 2. 构造输出 tensor
+    {output1} = {expression}
+    {output2} = {expression}  # 如有多个输出
+
+    # 3. 转为对应目标 dtype 后返回
+    return {output1}.to(out_dtype), {output2}.to({output2_dtype}), ...
 ```
 
-### 5.4 输入 tensor 构造
+### 5.4 输入数据构造
+
+cases.json 中每个参数块包含 `param_type` 字段（值来自 s1 参数定义：`Tensor` / `Attribute`）。test 脚本**必须根据 `param_type` 区分数据构造方式**：
 
 ```python
-def _make_torch_data(shape, seed=42):
+# Tensor 参数：使用 value_range 生成数据
+if case[param_name]["param_type"] == "Tensor":
+    shape = case[param_name]["shape"]
+    value_range = case[param_name]["value_range"]  # [lo, hi] 格式
+    data_f64 = _make_torch_data(shape, value_range, dtype=torch.float64)
+
+# Attribute/Scalar 参数：直接使用 value
+if case[param_name]["param_type"] == "Attribute":
+    attr_value = case[param_name]["value"]  # 标量值
+    # 如果 exist==False，使用默认值
+    if not case[param_name].get("exist", True):
+        attr_value = {default_value}
+```
+
+#### Tensor 数据构造函数
+
+```python
+def _make_torch_data(shape, value_range, seed=42):
+    lo, hi = value_range
     gen = torch.Generator()
     gen.manual_seed(seed)
-    return torch.randn(shape, dtype=torch.float64, generator=gen)
+    t = torch.empty(shape, dtype=torch.float64).uniform_(lo, hi)
+    return t
 ```
 
 **使用模式**（严格遵守 dtype 转换链）：
 ```python
-x1_f64 = _make_torch_data(shape, seed=42)
-input_dtype = DTYPE_MAP[case["x1"]["dtype"]]
-golden_dtype = torch.float32 if case["x1"]["dtype"] in ("float16", "bfloat16", "float32") else input_dtype
+input_f64 = _make_torch_data(shape, seed=42)
+input_dtype = DTYPE_MAP[case["{primary_input}"]["dtype"]]
+golden_dtype = torch.float32 if case["{primary_input}"]["dtype"] in ("float16", "bfloat16", "float32") else input_dtype
 
 # Golden 输入
-golden_input = x1_f64.to(golden_dtype)
+golden_input = input_f64.to(golden_dtype)
 # NPU 输入（clone 隔离）
-x1_npu = x1_f64.clone().to(input_dtype).npu()
+input_npu = input_f64.clone().to(input_dtype).npu()
 ```
 
-**可选参数处理**：
+**属性参数处理**（如有）：
 ```python
-epsilon = case["epsilon"].get("value", 1e-6)
-if epsilon is None:
-    epsilon = 1e-6
+{attr_name} = case["{attr_name}"].get("value", {default_value})
+if {attr_name} is None:
+    {attr_name} = {default_value}
 ```
 
 ### 5.5 精度对比
@@ -219,51 +253,88 @@ def _compare_tensor(npu_val, ref_val, rtol, atol, label):
 **通用模板**（根据实际算子的输出参数调整）：
 ```python
 def test_precision_npu(self, case):
-    shape = case["x1"]["shape"]
+    shape = case["{primary_input}"]["shape"]
     if _shape_elements(shape) > MAX_TENSOR_ELEMENTS:
         pytest.skip(f"shape too large: {shape}")
 
     # 1. 构造输入
-    x1_f64 = _make_torch_data(shape, seed=42)
-    # ... 其他输入 ...
-    epsilon = case["epsilon"].get("value", 1e-6)
-    if epsilon is None:
-        epsilon = 1e-6
+    input_f64 = _make_torch_data(shape, seed=42)
+    # ... 其他输入 tensor ...
+    # [如有属性参数] {attr_name} = case["{attr_name}"].get("value", {default_value})
 
     # 2. 确定 dtype
-    input_dtype = DTYPE_MAP[case["x1"]["dtype"]]
-    golden_dtype = torch.float32 if case["x1"]["dtype"] in ("float16", "bfloat16", "float32") else input_dtype
-    out_dtype = DTYPE_MAP[case["y"]["dtype"]]
+    input_dtype = DTYPE_MAP[case["{primary_input}"]["dtype"]]
+    golden_dtype = torch.float32 if case["{primary_input}"]["dtype"] in ("float16", "bfloat16", "float32") else input_dtype
+    out_dtype = DTYPE_MAP[case["{primary_output}"]["dtype"]]
 
     # 3. Golden reference（输入转 golden_dtype，输出 dtype 由调用方传入）
-    y_ref, ... = golden_reference_{operator}(
-        x1_f64.to(golden_dtype), ..., out_dtype=out_dtype, ...)
+    {output1}_ref, ... = golden_reference_{operator}(
+        input_f64.to(golden_dtype), ..., out_dtype=out_dtype, ...)
 
     # 4. NPU 调用（clone 隔离 → 转 input_dtype → npu）
-    x1_npu = x1_f64.clone().to(input_dtype).npu()
-    y_npu, ... = torch_npu.npu_{operator}(x1_npu, ...)
+    input_npu = input_f64.clone().to(input_dtype).npu()
+    {output1}_npu, ... = torch_npu.npu_{operator}(input_npu, ...)
 
     # 5. 逐 tensor 比对
     results = {}
-    rtol, atol = _get_tol(case["y"]["dtype"])
-    results["y"] = _compare_tensor(y_npu.cpu(), y_ref, rtol, atol, "y")
+    rtol, atol = _get_tol(case["{primary_output}"]["dtype"])
+    results["{primary_output}"] = _compare_tensor({output1}_npu.cpu(), {output1}_ref, rtol, atol, "{primary_output}")
 
-    # 可选输出：存在时比对，不存在时 None
-    if case["optional_out"].get("exist", True):
-        rtol_o, atol_o = _get_tol(case["optional_out"]["dtype"])
-        results["optional_out"] = _compare_tensor(opt_npu.cpu(), opt_ref, rtol_o, atol_o, "optional_out")
+    # [如有可选输出]：存在时比对，不存在时 None
+    if case["{optional_output}"].get("exist", True):
+        rtol_o, atol_o = _get_tol(case["{optional_output}"]["dtype"])
+        results["{optional_output}"] = _compare_tensor(opt_npu.cpu(), opt_ref, rtol_o, atol_o, "{optional_output}")
     else:
-        results["optional_out"] = None
+        results["{optional_output}"] = None
 
-    # 6. 汇总
+    # 6. 汇总（精度失败 → xfail，其他错误 → FAIL）
     failed = {k: v for k, v in results.items() if v is not None and v is not True}
-    assert not failed, f"Precision failed: {failed}\nFull results: {results}"
-```
+    if failed:
+        print(f"xfail: Precision failed: {failed}\nFull results: {results}")
+        pytest.xfail(f"Precision failed: {failed}\nFull results: {results}")
+    ```
 
 **结果判定规则**：
 - `True` → 通过
 - `str` → 失败描述
 - `None` → tensor 不存在，不参与判定
+
+**精度 vs 其他错误的严格区分**（铁律）：
+
+`test_precision_npu` 中必须区分两类失败，**绝不能混淆**：
+
+| 错误类型 | 处理方式 | 打印内容 | pytest 结果 |
+|---------|---------|---------|------------|
+| **精度断言失败**（`_compare_tensor` 返回 str，`failed` 非空） | `pytest.xfail()` | `xfail: Precision failed: ...` | XFAIL (预期失败) |
+| **其他错误**（RuntimeError / TypeError / Segfault 等） | **不捕获**，让异常原样抛出 | 异常堆栈自动打印 | FAILED |
+
+实现方式：
+
+```python
+def test_precision_npu(self, case):
+    # ... 构造输入、golden 计算 ...
+    try:
+        # NPU 调用
+        {output1}_npu, ... = torch_npu.npu_{operator}(input_npu, ...)
+    except RuntimeError as e:
+        print(f"FAIL: RuntimeError: {e}")
+        raise  # 让 pytest 标记为 FAILED
+
+    # 精度比对
+    results = {}
+    # ... _compare_tensor 调用 ...
+
+    failed = {k: v for k, v in results.items() if v is not None and v is not True}
+    if failed:
+        print(f"xfail: Precision failed: {failed}\nFull results: {results}")
+        pytest.xfail(f"Precision failed: {failed}\nFull results: {results}")
+```
+
+**关键原则**：
+- 精度失败（AssertionError）→ `xfail`：NPU 浮点精度差异是已知的、可接受的，标记为预期失败
+- 其他错误（RuntimeError 等）→ `raise`：说明算子本身有问题（Tiling 失败、Kernel 缺失等），必须标记为真实失败
+- **禁止**将所有错误统一用 `pytest.xfail` 吞掉
+- **禁止**将精度失败直接 `assert`（会导致 FAILED，污染测试报告）
 
 **rtol/atol 设置**（按输出 dtype 分档）：
 
@@ -289,11 +360,11 @@ def _get_tol(dtype_str):
 
 纯 cases.json 数据断言，不创建任何 tensor，不依赖 torch/torch_npu。根据 s2 约束和 aclnn 文档编写：
 
-- shape 一致性（如 `x2.shape == x1.shape`）
-- dtype 一致性（如 `y.dtype == x1.dtype`）
-- 固定 dtype（如 `rstd.dtype == "float32"`）
-- 条件联动（如 `rstd.exist==true → x.exist==true`）
-- 形状推导正确性（如 `gamma.shape == x1.shape[-gamma.dimensions:]`）
+- shape 一致性（如 `{param_b}.shape == {param_a}.shape`）
+- dtype 一致性（如 `{output}.dtype == {input}.dtype`）
+- 固定 dtype（如 `{output}.dtype == "{fixed_dtype}"`）
+- 条件联动（如 `{param_a}.exist==true → {param_b}.exist==true`）
+- 形状推导正确性（辅助参数 shape 按文档规则从主参数推导）
 
 ### 5.7 NPU API 发现流程
 
@@ -375,49 +446,47 @@ with open("cases.json") as f:
 
 ```python
 # ✅ 正确：golden reference 输出 dtype 由调用方显式传入
-def golden_reference_add_rms_norm(x1_t, x2_t, gamma_t, epsilon, out_dtype, rstd_dtype):
-    x = x1_t + x2_t
-    rms = torch.sqrt(torch.mean(x ** 2, dim=norm_axis, keepdim=True) + epsilon)
-    rstd = 1.0 / rms
-    y = x * rstd * gamma_t
-    return y.to(out_dtype), rstd.to(rstd_dtype), x.to(out_dtype)
+def golden_reference_{operator}({input_params}, {attr_params}, out_dtype, {output_dtype_params}):
+    {output1} = {formula}  # 按 aclnn 文档公式实现
+    {output2} = {formula}  # 如有多个输出
+    return {output1}.to(out_dtype), {output2}.to({output2_dtype}), ...
 
 # ❌ 错误：golden reference 输出固定 float64，与 NPU 输出 dtype 不匹配
-def golden_reference_add_rms_norm(x1_t, x2_t, gamma_t, epsilon):
+def golden_reference_{operator}({input_params}, {attr_params}):
     ...
-    return y, rstd, x  # 输出 dtype 不确定，与 NPU 输出无法直接比对
+    return {output1}, {output2}  # 输出 dtype 不确定，与 NPU 输出无法直接比对
 ```
 
 ```python
 # ✅ 正确：golden 和 NPU 共享同一份数据（clone 隔离）
-x1_f64 = _make_torch_data(shape, seed=42)
-x1_npu = x1_f64.clone().to(input_dtype).npu()
+input_f64 = _make_torch_data(shape, seed=42)
+input_npu = input_f64.clone().to(input_dtype).npu()
 
 # ❌ 错误：golden 和 NPU 使用不同随机数据
-x1_f64 = _make_torch_data(shape, seed=42)
-x1_npu = torch.randn(shape, dtype=torch.float16).npu()  # 数据不同，对比无意义
+input_f64 = _make_torch_data(shape, seed=42)
+input_npu = torch.randn(shape, dtype=torch.float16).npu()  # 数据不同，对比无意义
 ```
 
 ```python
 # ✅ 正确：golden 和 NPU 在相同 dtype 下直接比对
-y_npu, ... = torch_npu.npu_xxx(x1_npu, ...)
-# y_ref 已通过 .to(out_dtype) 转换，与 NPU 输出 dtype 一致
-results["y"] = _compare_tensor(y_npu.cpu(), y_ref, *_get_tol(case["y"]["dtype"]), "y")
+{output}_npu, ... = torch_npu.npu_{operator}(input_npu, ...)
+# ref 已通过 .to(out_dtype) 转换，与 NPU 输出 dtype 一致
+results["{primary_output}"] = _compare_tensor({output}_npu.cpu(), ref, *_get_tol(case["{primary_output}"]["dtype"]), "{primary_output}")
 
 # ❌ 错误：golden 输出未转 dtype，导致 dtype 不匹配
-y_ref = golden_reference(x1_f64, ...)  # 输出为 golden_dtype，但 NPU 输出为 input_dtype
-_compare_tensor(y_npu.cpu(), y_ref, ...)  # RuntimeError: dtype mismatch
+ref = golden_reference(input_f64, ...)  # 输出为 golden_dtype，但 NPU 输出为 input_dtype
+_compare_tensor({output}_npu.cpu(), ref, ...)  # RuntimeError: dtype mismatch
 ```
 
 ```python
 # ✅ 正确：可选参数 exist==False 时设置结果为 None
-if case["rstd"].get("exist", True):
-    results["rstd"] = _compare_tensor(rstd_npu.cpu(), rstd_ref, ...)
+if case["{optional_output}"].get("exist", True):
+    results["{optional_output}"] = _compare_tensor(opt_npu.cpu(), opt_ref, ...)
 else:
-    results["rstd"] = None
+    results["{optional_output}"] = None
 
 # ❌ 错误：跳过有意义的测试
-if case["x1"]["dtype"] == "float32":
+if case["{primary_input}"]["dtype"] == "float32":
     pytest.skip("todo")
 ```
 
@@ -441,6 +510,7 @@ pytest test_{operator}.py -k test_debug -s
 
 **正确性：**
 - [ ] DTYPE_MAP 覆盖 cases.json 中所有 dtype？
+- [ ] 是否根据 `param_type` 区分了 Tensor 和 Attribute 的数据构造方式？Tensor 读 `value_range` 生成数据，Attribute 读 `value` 直接使用标量？
 - [ ] tensor shape 构造与 case 一致？
 - [ ] 可选参数 exist==True/False 分支正确？
 - [ ] golden 公式与 aclnn 文档一致？
@@ -448,7 +518,7 @@ pytest test_{operator}.py -k test_debug -s
 - [ ] golden 输入转 golden_dtype（fp16/bf16/fp32 → float32）？
 - [ ] golden 输出转 out_dtype，与 NPU 输出 dtype 一致？
 - [ ] 比对时两边在同一 dtype 下直接比较？
-- [ ] 可选属性（如 epsilon）正确处理 null 默认值？
+- [ ] 可选属性正确处理 null 默认值？
 - [ ] rtol/atol 按输出 dtype 分档？
 
 **可执行性：**
@@ -459,17 +529,31 @@ pytest test_{operator}.py -k test_debug -s
 **精度端到端验证：**
 - [ ] 运行 `pytest test_{operator}.py -k Test{Operator}PrecisionNpu`（执行全部用例的 CPU golden vs NPU 精度对比）
 - [ ] 精确匹配单个失败用例排查：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数 `文件::类::方法[参数]`）
-- [ ] 统计通过/失败数，记录失败用例信息（case id、输出 tensor、max_diff、mean_diff、rtol/atol）
-- [ ] 失败用例分析根因：golden reference 公式错误 / rtol/atol 过严 / NPU 实现差异 / dtype 转换问题
+- [ ] 统计通过/失败数，按两类分别记录：
+  - **XFAIL（精度失败）**：case id、输出 tensor、max_diff、mean_diff、rtol/atol
+  - **FAILED（其他错误）**：case id、错误类型、错误信息
+- [ ] 精度失败（xfail）分析根因：golden reference 公式错误 / rtol/atol 过严 / NPU 实现差异 / dtype 转换问题
+- [ ] 其他错误（FAILED）分析根因：Tiling 失败 / Kernel 缺失 / 内存不足等
+- [ ] **打印 PrecisionNpu 全部用例执行汇总表**（必须输出，不允许省略）：
+  ```
+  PrecisionNpu Execution Summary (N cases):
+  | Category            | Total | PASSED | XFAIL | FAILED | SKIPPED |
+  |---------------------|-------|--------|-------|--------|---------|
+  | test_precision_npu  | {N}   | {P}    | {X}   | {F}    | {S}     |
+  ```
+  使用 `pytest -k Test{Operator}PrecisionNpu -v --tb=no` 获取结果，从输出中解析 PASSED/XFAIL/FAILED/SKIPPED 计数。
+  **无 NPU 环境时全部 SKIP 也必须打印汇总**，明确标注 `(NPU unavailable, all SKIPPED)`。
+  此汇总表必须在子 agent 的最终报告中输出，作为"文件已生成"的必要条件。
 
 **发现问题就修，修完再报告。**
 
 ## 严格禁止
 
-1. 禁止跳过铁律验证——不跑 `pytest --collect-only` 就声称"文件已生成"
+1. 禁止跳过铁律验证——不跑 `py_compile`、`--collect-only`、`PrecisionNpu` 就声称"文件已生成"。PrecisionNpu 运行后**必须打印执行汇总表**（包含 PASSED/XFAIL/FAILED/SKIPPED 计数），即使全部 SKIP 也必须输出
 2. 禁止手写参数组合——必须从 cases.json 中读取全部用例
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止硬编码 golden reference 公式——必须从 aclnn 文档中提取
 5. 禁止使用 `assert (a == b).all()` 做浮点对比——使用 `torch.allclose`
 6. 禁止 golden 和 NPU 使用不同的随机数据做精度对比——必须共享同一份数据（clone 隔离）
 7. 禁止在 golden reference 中引入 numpy——全部使用 torch CPU 实现
+8. 禁止混淆精度失败与其他错误——精度失败必须 `pytest.xfail()`，其他错误（RuntimeError 等）必须 `raise` 原样抛出

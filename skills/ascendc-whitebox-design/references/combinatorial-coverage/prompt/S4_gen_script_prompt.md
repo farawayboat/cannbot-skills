@@ -10,30 +10,39 @@
 LEVEL_0_FACTORS MUST BE DYNAMICALLY EXTRACTED FROM s3, NEVER HARDCODED
 ```
 
-**s3 拓扑图是唯一事实来源。** LEVEL_0_FACTORS 的每个因子 key 和 candidates 必须与 s3 中 `level==0 && sampling=='enumerate'` 的因子完全一致。
+**s3 是因子与约束的唯一事实来源；s1 是参数类型分类（Tensor/Attribute）的唯一事实来源。** LEVEL_0_FACTORS 的每个因子 key 和 candidates 必须与 s3 中 `level==0 && sampling=='enumerate'` 的因子完全一致。每个参数的 param_type 必须与 s1 中 `parameters[].type` 完全一致。
 
 生成完成后，**必须**验证：
 
 1. `python -m py_compile gen_{operator}_cases.py` — 语法检查。失败 = 文件有语法错误，必须修复。
 2. `python gen_{operator}_cases.py` — 运行脚本生成 cases.json。失败 = 逻辑错误，必须修复。
-3. 检查输出的 cases.json 中每个 Tensor 输入参数是否都包含 value_range 字段。
+3. 检查输出的 cases.json 中每个 **Tensor 类型**参数是否都包含 value_range 字段。
+4. 检查输出的 cases.json 中每个 **Attribute 类型**参数是否**不包含** value_range 字段，只包含 value 字段。
+5. 检查输出的 cases.json 中每个参数是否都包含 param_type 字段。
 
 ## 输入
 
 ### s3_参数关系拓扑图.yaml
 路径: {s3_path}
 
-这是唯一的输入文件，包含编写 gen 脚本所需的全部信息：
+这是因子与约束的唯一输入文件，包含编写 gen 脚本所需的全部因子和约束信息：
 - **factors**：每个因子的 type、param、io_type、level、candidates、sampling
 - **constraints**：所有约束的 id、type、sources、target、expression/condition/action 等
 - **sampling_config**：用例数上限（max_cases）、shape 生成配置（default_sizes、seed）等
 
 请先完整读取此文件，理解所有因子和约束。
 
+### s1_参数定义.yaml
+路径: {s1_path}
+
+定义每个参数的类型分类（Tensor / Attribute）。gen 脚本需要读取此文件获取每个参数的 `type`，作为 `param_type` 写入 cases.json 每个参数块中。**s1 中的 `type` 值是什么，cases.json 中的 `param_type` 就是什么**。
+
+请先读取此文件，获取所有参数的类型分类。
+
 ### value-ranges.yaml（辅助参考）
 路径: {value_ranges_path}
 
-定义每种 dtype 对应的 Tensor 输入参数值域候选列表。gen 脚本应在每次 solve() 时，根据 tensor 的 dtype 从此文件中随机选取一个 value_range，写入 cases.json。
+定义每种 dtype 对应的 **Tensor 类型**参数值域候选列表。gen 脚本应在每次 solve() 时，根据 **Tensor 类型**参数的 dtype 从此文件中随机选取一个 value_range，写入 cases.json。**Attribute/Scalar 参数不使用此文件**，其 value 由 gen 脚本在 solve() 中读取 s3 对应因子的 value_range candidates 作为采样边界，用 `random.uniform()` 生成实际值后写入 cases.json 的 `value` 字段。
 
 请先读取此文件，了解 tensor_input 下各 dtype 的值域列表。
 
@@ -43,11 +52,25 @@ LEVEL_0_FACTORS MUST BE DYNAMICALLY EXTRACTED FROM s3, NEVER HARDCODED
 
 ## 文件结构要求
 
-脚本必须包含以下 5 个组件，按顺序组织：
+脚本必须包含以下 6 个组件，按顺序组织：
+
+### 0. PARAM_TYPES 字典
+
+**从 s1 参数定义文件中动态提取，s1 是参数类型分类的唯一事实来源。**
+
+```python
+S1_PATH = Path(__file__).parent / 's1_参数定义.yaml'
+with open(S1_PATH, 'r', encoding='utf-8') as f:
+    _s1 = yaml.safe_load(f)
+PARAM_TYPES = {p["name"]: p["type"] for p in _s1["parameters"]}
+```
+
+`PARAM_TYPES` 的 key 为参数名（如 `"x1"`, `"epsilon"`），value 为参数类型（如 `"Tensor"`, `"Attribute"`）。
+gen 脚本在 `solve()` 输出每个参数块时，必须写入 `"param_type": PARAM_TYPES[param_name]`。
 
 ### 1. LEVEL_0_FACTORS 字典
 
-**从 s3 拓扑图文件中动态提取，s3 是唯一事实来源。**
+**从 s3 拓扑图文件中动态提取，s3 是因子与约束的唯一事实来源。**
 
 ```python
 import yaml
@@ -106,25 +129,28 @@ class ShapeSampler:
         target = self.rng.randint(lo, hi)
         return self._factorize(target, rank, param_name)
 
-    def _factorize(self, target, rank, param_name):
+    def _factorize(self, target, rank, param_name=""):
         if rank <= 0:
             return ()
         if rank == 1:
             return (target,)
-        factors = [1] * rank
-        remaining = target
-        for i in range(rank - 1):
-            f = self.rng.randint(1, max(1, remaining))
-            factors[i] = f
-            remaining = remaining // f if f > 0 else 1
-        factors[-1] = remaining
-        # 子 agent 在此处添加特殊维度约束的硬编码逻辑
+        import math
+        # 对数空间均匀分解：在 [0, ln(target)] 内随机选取 rank-1 个分界点，
+        # 确保各维度大小分布均衡，避免 [n, 1, 1, ...] 占主导
+        logs = sorted([self.rng.uniform(0, math.log(max(2, target))) for _ in range(rank - 1)])
+        logs = [0] + logs + [math.log(max(2, target))]
+        factors = [max(1, round(math.exp(logs[i + 1] - logs[i]))) for i in range(rank)]
+        # 修正舍入误差，保证乘积 <= target
+        product = 1
+        for f in factors[:-1]:
+            product *= f
+        factors[-1] = max(1, target // product)
         return tuple(factors)
 ```
 
 - seed 从 s3 的 sampling_config.seed 获取
 - **规模轮转**：`_scale_idx` 每次调用 +1，按 3 次一轮 low → medium → high 循环
-- **因子分解**：将目标总规模随机分解为 `rank` 个维度的乘积，每个维度至少为 1
+- **因子分解**：使用**对数空间均匀分解**，在 `[0, ln(target)]` 内随机选取 `rank-1` 个分界点，确保各维度大小分布均衡。禁止使用 `randint(1, remaining)` 均匀分布（会导致超过 50% 的 case 退化为 `[n, 1, 1, ...]` 模式）
 - **特殊维度约束**：子 agent 应根据 s3 中的约束，在 `_factorize` 中为特定参数的特定维度添加硬编码逻辑
 
 ### 4. ConstraintSolver 类
@@ -135,10 +161,10 @@ class ShapeSampler:
 
 **a) 处理 sampling:random 的因子**
 
-对 Level 0 中 `sampling == 'random'` 的因子（通常是 range 类型 Attribute），从 s3 中该因子的 value_range candidates 获取范围，调用 random.uniform()：
+对 Level 0 中 `sampling == 'random'` 的因子（通常是 range 类型 Attribute），从 s3 中该因子的 value_range candidates 获取范围，调用 random.uniform()。注意：从 s3 YAML 读取的值可能是字符串（YAML 对科学记数法的解析行为），必须用 `float()` 转换：
 ```python
 rng = random.Random(seed)
-case['epsilon.value'] = rng.uniform(min_val, max_val)
+case['epsilon.value'] = rng.uniform(float(min_val), float(max_val))
 ```
 
 **b) 生成 shape 因子**
@@ -181,9 +207,11 @@ else:
 
 按 DAG 拓扑序处理：先处理所有 calculate（按 target 在 s3 中的出现顺序），再处理 conditional_derive，最后处理 conditional (set_na)。
 
-**e) 选取 value_range**
+**e) 选取 value_range（Tensor）与 value（Attribute/Scalar）**
 
-对每个 Tensor 类型输入参数，根据 dtype 从 ValueRangeSampler 随机选取一个 value_range：
+**区分参数类型**，使用 PARAM_TYPES 判断每个参数是 Tensor 还是 Attribute：
+
+对每个 **Tensor 类型**输入参数，根据 dtype 从 ValueRangeSampler 随机选取一个 value_range，写入 cases.json：
 
 ```python
 case['x1.value_range'] = self.vrs.sample(case['x1.dtype'])
@@ -191,8 +219,18 @@ case['x2.value_range'] = self.vrs.sample(case['x2.dtype'])
 case['gamma.value_range'] = self.vrs.sample(case['gamma.dtype'])
 ```
 
+**Attribute/Scalar 参数不输出 value_range**。s3 中 Attribute 的 `value_range` candidates 仅作为 gen 脚本的采样边界，由 gen 脚本在 solve() 中用 `random.uniform(lo, hi)` 生成实际 `value`，写入 cases.json 的 `value` 字段。**不要将 Attribute/Scalar 的 value_range 写入 cases.json**。
+
 - value_range 随机选取，不与 Level 0 因子做笛卡尔积（否则组合爆炸）
 - 选取时机在 shape 生成之后（与其他 derive 因子处理时机一致）
+
+**f) 写入 param_type**
+
+在 solve() 返回 case 之前，为每个参数写入 `param_type` 字段：
+
+```python
+case[param_name]["param_type"] = PARAM_TYPES[param_name]
+```
 
 #### is_valid_fast(level_0) 方法 — Level 0 预检
 
@@ -261,6 +299,7 @@ def generate_all_cases(seed=42):
 - MAX_CASES 从 s3 的 sampling_config.max_cases 获取
 - 对 Level 0 因子做笛卡尔积，**先**调用 `is_valid_fast(level_0)` 拦截无效 L0 组合
 - 对通过预检的组合，**循环 3 次**分别生成 low / medium / high 三个规模级别的 case
+- **注意**：同一条 L0 组合产生的 3 条 case 在 A 类覆盖率中是同一条枚举组合（shape 不参与枚举排列），S6 agent 在计算 M_A 时会自动去重
 
 #### _ensure_coverage() + _make_supplement_case()
 
@@ -272,6 +311,9 @@ def _ensure_coverage(cases, vrs):
     with open(VALUE_RANGES_PATH, 'r') as f:
         vr_data = yaml.safe_load(f)
 
+    # 只补充 s3 LEVEL_0_FACTORS 中合法的 dtype，跳过 value-ranges.yaml 中的非候选 dtype
+    legal_dtypes = set(LEVEL_0_FACTORS.get('x1.dtype', []))
+
     for param in ['x1', 'x2', 'gamma']:
         covered = set()
         for c in cases:
@@ -280,6 +322,8 @@ def _ensure_coverage(cases, vrs):
             covered.add((dtype, vr_val))
 
         for dtype, ranges in vr_data['tensor_input'].items():
+            if dtype not in legal_dtypes:
+                continue
             for r in ranges:
                 key = (dtype, tuple(str(x) for x in r))
                 if key not in covered:
@@ -305,6 +349,7 @@ def _make_supplement_case(template, target_param, dtype, value_range):
 ```
 
 - `_ensure_coverage` 对每个 Tensor 输入参数**独立检查**覆盖情况
+- **dtype 过滤**：遍历 value-ranges.yaml 时，必须跳过不在 s3 LEVEL_0_FACTORS 合法 candidates 中的 dtype（如 int8, bool, float64 等）。`legal_dtypes = set(LEVEL_0_FACTORS.get('x1.dtype', []))`
 - dtype 修改必须联动所有受 C-TYPE 约束影响的参数
 - 补充 case 追加到列表末尾，**不受 MAX_CASES 限制**
 
@@ -313,20 +358,17 @@ def _make_supplement_case(template, target_param, dtype, value_range):
 ```python
 def main():
     cases = generate_all_cases()
-    cases = _ensure_coverage(cases, vrs)
-    cases = _sanitize_for_json(cases)
+    cases = _ensure_coverage(cases)
     output_path = Path(__file__).parent / 'cases.json'
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, 'w', encoding='utf-8') as f:
-        f.write(_format_cases(cases))
-        f.write('\n')
+        json.dump(cases, f, indent=2, ensure_ascii=False)
     print(f"Generated {len(cases)} cases to {output_path}")
 ```
 
-gen 脚本内部 `solve()` 使用 flat dict（`case['x1.dtype']`），仅在输出时通过 `_nest_by_param()` 转为嵌套 dict。输出格式要求：
+gen 脚本全程使用嵌套 dict（`case['x1']['dtype']`），直接用 `json.dump()` 输出。输出格式要求：
 - 每个参数一行，内部字段按字母序排列
 - list 值保持单行紧凑格式
-- `_sanitize_for_json()` 将 `float('inf')`/`float('nan')` 转为合法 JSON 字符串
 
 **gen 脚本只负责生成 cases.json（纯数据），不包含任何 pytest 代码。**
 
@@ -342,36 +384,40 @@ cases.json 结构 — 每个用例是一个嵌套 dict，按参数名分组：
         "dtype": "float16",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [2, 4, 8],
-        "value_range": [[0, 0.001]]
+        "value_range": [0, 0.001]
     },
     "x2": {
         "dimensions": 3,
         "dtype": "float16",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [2, 4, 8],
-        "value_range": [[-1, 1]]
+        "value_range": [-1, 1]
     },
     "gamma": {
         "dimensions": 1,
         "dtype": "float16",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [8],
-        "value_range": [[0, 0.001]]
+        "value_range": [0, 0.001]
     },
     "epsilon": {
         "dtype": "float64",
         "exist": true,
-        "value": 1e-6,
-        "value_range": [[1e-12, 1e-6]]
+        "param_type": "Attribute",
+        "value": 1e-6
     },
     "y": {
         "dimensions": 3,
         "dtype": "float16",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [2, 4, 8]
     },
     "rstd": {
@@ -379,6 +425,7 @@ cases.json 结构 — 每个用例是一个嵌套 dict，按参数名分组：
         "dtype": "float32",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [2, 4, 1]
     },
     "x": {
@@ -386,16 +433,26 @@ cases.json 结构 — 每个用例是一个嵌套 dict，按参数名分组：
         "dtype": "float16",
         "exist": true,
         "format": "ND",
+        "param_type": "Tensor",
         "shape": [2, 4, 8]
     }
   }
 ]
 ```
 
+> 注意：
+> - Tensor 参数包含 `param_type: "Tensor"` 和 `value_range` 字段，`value_range` 直接是 `[lo, hi]` 格式（不是嵌套 list）
+> - Attribute 参数包含 `param_type: "Attribute"` 和 `value` 字段，**不包含** `value_range`
+> - `param_type` 的值直接取自 s1 参数定义中的 `type` 字段
+
 - shape 值为 list（JSON 单行紧凑格式）
 - value_range 值为 list of [lo, hi]（JSON 单行紧凑格式）
 - exist 值为 bool（true/false）
 - 不存在的参数的 dtype/shape/dimensions 值为 null
+
+### case_id 编码规则
+
+同一 L0 枚举组合可能生成多条 case（不同 shape 规模 S/M/L）。case_id 使用顺序编号 `case_0`, `case_1`, ...。
 
 ## 关键规则
 
@@ -524,22 +581,26 @@ for combo in itertools.product(*l0_values):
 - [ ] 5 组件结构是否完整（LEVEL_0_FACTORS、ValueRangeSampler、ShapeSampler、ConstraintSolver、generate_all_cases）？
 - [ ] ConstraintSolver 是否覆盖所有推导型约束？
 - [ ] ValueRangeSampler 是否正确加载 value-ranges.yaml 并按 dtype 采样？
-- [ ] ConstraintSolver.solve() 是否为每个 Tensor 输入参数选取了 value_range？
+- [ ] ConstraintSolver.solve() 是否为每个 **Tensor** 输入参数选取了 value_range？
+- [ ] ConstraintSolver.solve() 是否对 **Attribute/Scalar** 参数只输出 `value`，不输出 `value_range`？
 
 **正确性：**
 - [ ] is_valid_fast() 是否覆盖了所有 sources 为 Level 0 因子的约束？
 - [ ] is_valid() 是否包含所有 require 规则 + expression 隐含范围约束？
 - [ ] generate_all_cases() 是否在 solve() 之前调用了 is_valid_fast()？
 - [ ] generate_all_cases() 是否对每个 L0 组合循环 3 次（low/medium/high）？
-- [ ] ShapeSampler._factorize() 是否包含特殊维度约束的硬编码逻辑？
+- [ ] ShapeSampler._factorize() 是否使用对数空间均匀分解（禁止 `randint(1, remaining)`）？
 - [ ] ShapeSampler 是否遵循 SCALE_RANGES 对总元素数分档（low≤1000, medium≤100000, high≤1000000），而非每个维度独立随机选取？
 - [ ] 生成后的 cases.json 中所有 shape 的总元素数是否在对应 scale 上限内（无超过 1000000 的 shape）？
-- [ ] sampling:random 处理是否正确？
+- [ ] sampling:random 处理：对范围型 Attribute（如 epsilon），solve() 是否从 s3 因子的 value_range candidates 读取范围并用 random.uniform() 随机取值，而非硬编码固定值？
 - [ ] _ensure_coverage() 是否正确检查每个 Tensor 输入参数的覆盖？
+- [ ] _ensure_coverage() 是否过滤了不在 s3 LEVEL_0_FACTORS candidates 中的 dtype？补充 case 是否只使用了合法 dtype？
 - [ ] _make_supplement_case() 是否正确联动修改所有受 C-TYPE 约束影响的参数？
 
 **输出格式：**
 - [ ] cases.json 中每个 Tensor 输入参数是否包含 value_range 字段？
+- [ ] cases.json 中每个 Attribute 参数是否**不包含** value_range 字段，只包含 value？
+- [ ] cases.json 中每个参数是否都包含 param_type 字段，且值与 s1 一致？
 - [ ] cases.json 中每个 case 是否包含唯一 `case_id` 字段（值为 `"case_0"`, `"case_1"`, ... 顺序编号）？
 - [ ] 输出格式是否符合 cases.json 规范（嵌套 dict、字段字母序、单行 list）？
 
@@ -561,7 +622,7 @@ for combo in itertools.product(*l0_values):
 8. 禁止跳过铁律验证——不跑 `py_compile` 和实际执行就声称"脚本已生成"
 9. 禁止生成 pytest 代码——gen 脚本只输出 cases.json
 10. 禁止使用第三方库——仅使用 Python 标准库 + yaml
-11. 禁止 ShapeSampler 每个维度独立随机选取——必须先确定 target 总规模（SCALE_RANGES），再 _factorize 分解到各维度，确保总元素数 ≤ scale 上限
+11. 禁止 ShapeSampler 使用 `randint(1, remaining)` 均匀分布分解维度——必须使用**对数空间均匀分解**，避免 50%+ 的 case 退化为 `[n, 1, 1, ...]` 模式
 
 ---
 

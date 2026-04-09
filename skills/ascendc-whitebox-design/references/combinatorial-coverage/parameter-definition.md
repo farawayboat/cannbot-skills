@@ -55,7 +55,7 @@
 
 每个 dtype 对应的默认 value_range；如果算子有特殊的数值范围要求（如归一化操作要求 [0, 1]），结合算子功能调整和补充。
 
-**默认 value_range 定义：**
+**默认 value_range 定义**（完整数据源见 `references/combinatorial-coverage/value-ranges.yaml`，gen 脚本按 dtype 查表采样）：
 
 | dtype | 默认 value_range | 说明 |
 | ------- | ----------------- | ---- |
