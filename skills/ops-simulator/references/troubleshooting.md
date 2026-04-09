@@ -37,49 +37,7 @@ cannsim record ./ascendc_kernels_bbit -s Ascend950 --gen-report
 
 ---
 
-### Q4: 性能流水图无法打开
-
-**原因**：需要使用 Chrome 浏览器的 tracing 工具
-
-**解决方案**：
-1. 确保使用 Chrome 浏览器
-2. 访问 `chrome://tracing`
-3. 加载 `trace_core0.json` 文件
-
----
-
-### Q5: CMake 找不到 CANN
-
-**原因**：`ASCEND_HOME_PATH` 环境变量未设置或设置错误
-
-**解决方案**：
-```bash
-# 检查环境变量
-echo $ASCEND_HOME_PATH
-
-# 设置环境变量
-export ASCEND_HOME_PATH=/path/to/cann
-
-# 或在 cmake 命令中指定
-cmake .. -DASCEND_CANN_PACKAGE_PATH=/path/to/cann
-```
-
----
-
-### Q6: 链接错误 undefined reference
-
-**原因**：`npu_lib.cmake` 未正确包含或 `KERNEL_FILES` 变量设置错误
-
-**解决方案**：
-1. 检查 `CMakeLists.txt` 中是否包含 `include(cmake/npu_lib.cmake)`
-2. 确保 kernel 源文件路径正确：
-   ```cmake
-   file(GLOB KERNEL_FILES ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
-   ```
-
----
-
-### Q7: 编译选项错误
+### Q4: 编译选项错误
 
 **错误信息**：
 ```
@@ -143,5 +101,5 @@ chmod g-w input_file.bin
 如果以上方法无法解决问题：
 
 1. 检查 CANN 版本是否支持当前芯片型号
-2. 确认系统架构为 X86_64（不支持 ARM）
+2. 确认系统架构为 X86_64、ARM，不支持其他架构
 3. 查看 CANN 官方文档获取最新信息

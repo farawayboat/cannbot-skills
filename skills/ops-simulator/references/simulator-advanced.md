@@ -142,38 +142,23 @@ cannsim report -e ./cannsim_Ascend950_* -n all                  # 查看所有 c
 ---
 
 ## 完整工作流程
-
-### 步骤 1：编译算子
-
-```bash
-mkdir build && cd build
-cmake .. && make -j
-```
-
-### 步骤 2：设置库路径
-
-```bash
-export LD_LIBRARY_PATH=$(pwd)/lib:$LD_LIBRARY_PATH
-```
-
-### 步骤 3：运行仿真
+### 步骤 1：运行仿真
 
 ```bash
 cannsim record ./ascendc_kernels_bbit -s Ascend950 --gen-report
 ```
 
-### 步骤 4：生成报告（可选）
+### 步骤 2：生成报告（可选）
 
 ```bash
 cannsim report -e ./cannsim_Ascend950_* -o ./report_output
 ```
 
-### 步骤 5：查看结果
+### 步骤 3：查看结果
 
 ```bash
 # 查看日志
 cat cannsim_*/cannsim.log
 
-# 查看性能报告
-# 在 Chrome 浏览器打开 chrome://tracing，拖入 trace_core0.json
+# 查看性能报告（分析 cannsim.log 中的性能数据）
 ```

@@ -40,7 +40,7 @@ CANN Simulator 是一款面向算子开发场景的 SoC 级芯片仿真工具，
 | 芯片限制 | 仅支持 Ascend 950 芯片架构 |
 | 单卡场景 | 仅支持单卡，代码中只能设置为 0 卡 |
 | 算子类型 | 仅支持 AI Core 计算类算子（不支持 MC2/HCCL） |
-| 架构限制 | 仅支持 X86，不支持 ARM |
+| 架构限制 | 支持 X86，ARM |
 
 ## 使用步骤
 
@@ -73,11 +73,7 @@ cannsim report -e ./cannsim_Ascend950_* -n 0-2,5,12-14  # 混合格式
 cannsim report -e ./cannsim_Ascend950_* -n all       # 查看所有 core
 ```
 
-### 3. 查看性能流水
-
-在 Chrome 浏览器中打开 `chrome://tracing`，拖入 `build/cannsim_*/report/trace_core0.json` 文件
-
-### 4. 查看输出文件
+### 3. 查看输出文件
 
 ```
 cannsim_output/
@@ -141,6 +137,5 @@ cannsim report -e ./cannsim_Ascend950_* -n all -o ./report_output
 
 ## 参考资料
 
-- [references/performance-analysis.md](references/performance-analysis.md) - 性能分析方法
 - [references/simulator-advanced.md](references/simulator-advanced.md) - 仿真进阶命令参考
 - [references/troubleshooting.md](references/troubleshooting.md) - 问题排查指南
