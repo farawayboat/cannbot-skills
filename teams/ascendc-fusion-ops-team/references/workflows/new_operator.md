@@ -95,23 +95,14 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
    - 通过 → 展示 spec 概要给用户确认
    - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
-### Step 2.0：设计偏好收集 — MasterAgent
+### Step 2.0：设计偏好收集（按需触发）— MasterAgent
 
-**⛔ 不可跳过**：spec.json 确认后、开始设计之前，MasterAgent **必须**用 AskUserQuestion 询问用户以下内容。即使用户在需求中已给出完整信息，也必须执行此步骤，因为用户可能有未在需求中表达的设计偏好。
+仅在用户主动提供 design template 时执行。**默认跳过，直接进入 Step 2.1。**
 
-```
-是否要预填设计模板？您可以提前指定关键技术方案（tiling 策略、计算流程、buffer 分配等），减少 design 生成后的返工。
-模板路径：references/guidelines/design-template.md
+触发条件：用户在需求中说"按模板生成 design"、"用这个设计模板"或附上了 design-template.md 的内容。
 
-A) 我填好了（请附上模板内容）
-B) 我现在填（稍后附上模板内容继续）
-C) 跳过，AI 全量生成
-```
-
-- 用户选 A → 解析用户附上的模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 Step 2.1 的设计约束
-- 用户选 B → 等待用户填写，收到后同 A 处理
-- 用户选 C → 直接进入 Step 2.1（现有流程不变）
-- **必须等用户回复后才能继续，不得自行选择 C 跳过**
+- 触发时 → 解析用户附上的模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 Step 2.1 的设计约束
+- 未触发 → 直接进入 Step 2.1，AI 全量生成
 
 用户模板中填写的内容为硬约束，AI 不得覆盖。详见 design-guidelines.md「用户设计模板集成规则」。
 
