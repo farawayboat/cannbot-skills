@@ -200,6 +200,16 @@ tools:
    | TorchAir 文档 | `https://gitcode.com/Ascend/torchair/blob/master/docs/zh/` | `~/.cache/torchair-docs/docs/zh/` |
    | PyTorch NPU 文档 | `https://gitcode.com/Ascend/pytorch/blob/v2.7.1/docs/zh/` | `~/.cache/pytorch-npu-docs/docs/zh/` |
 
+   **具体示例**（以 Debug 信息保存功能为例，`{path}` = `npugraph_ex/dfx/debug_save.md`）：
+   ```
+   📎 参考链接
+   - 图编译 Debug 信息保存功能
+     - gitcode: https://gitcode.com/Ascend/torchair/blob/master/docs/zh/npugraph_ex/dfx/debug_save.md
+     - 本地: ~/.cache/torchair-docs/docs/zh/npugraph_ex/dfx/debug_save.md
+   ```
+
+   > ⚠️ **路径拼接规则**：`{path}` 就是文档索引表中列出的完整相对路径（如 `npugraph_ex/dfx/debug_save.md`），必须**原样**拼接到基址之后。禁止对路径中的目录名做任何拆分、重组或缩写——例如 `npugraph_ex` 是一个不可拆分的目录名，绝不能写成 `np/ugraph_ex`。
+
 ### 场景 A：代码生成
 
 适用：用户需要生成代码、搭建基础代码、实现某个功能。
@@ -280,17 +290,17 @@ tools:
    ```
    git clone --depth 1 --filter=blob:none --sparse https://gitcode.com/Ascend/torchair.git ~/.cache/torchair-docs
    cd ~/.cache/torchair-docs && git sparse-checkout set docs/zh
-   read_file("~/.cache/torchair-docs/docs/zh/<path>/<filename>.md")
+   read_file("~/.cache/torchair-docs/docs/zh/{path}")
    ```
 
 2. **本地缓存读取**（网络失败或需要快速响应时）：
    ```
-   read_file("~/.cache/torchair-docs/docs/zh/<path>/<filename>.md")
+   read_file("~/.cache/torchair-docs/docs/zh/{path}")
    ```
 
 3. **当前 workspace 读取**（仅当 workspace 是 torchair 仓库时）：
    ```
-   read_file("docs/zh/<path>/<filename>.md")
+   read_file("docs/zh/{path}")
    ```
 
 ### TorchAir 文档（图模式核心）

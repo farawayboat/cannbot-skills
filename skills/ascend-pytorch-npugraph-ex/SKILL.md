@@ -163,14 +163,14 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 
 ## 自定义算子入图
 
-npugraph_ex 模式不需要实现 Ascend IR Converter，只需完成 Meta 推导函数（步骤 4-5）。
+npugraph_ex 模式不需要实现 Ascend IR Converter，只需完成 Meta 推导函数。函数化转换由 TorchAir 自动完成（PyTorch 2.6+），In-place 算子也无需手动实现。
 
 ### 算子类型确认
 
-- **In-place 算子**（会修改输入数据，如 `add_`、`kv_cache` 原地修改）→ 需要额外实现函数化转换
+- **In-place 算子**（会修改输入数据，如 `add_`、`kv_cache` 原地修改）→ Schema 定义有额外约定（需用 `Tensor(a!)` 标记被修改的输入、不返回被修改的输入），函数化由 TorchAir 自动完成
   - 读取 `docs/zh/custom_op_graph/in_place_op_cases.md`
 
-- **Out-of-place 算子**（结果写入新 tensor，如 `add`）→ 不需要函数化
+- **Out-of-place 算子**（结果写入新 tensor，如 `add`）→ 无额外约定
   - 读取 `docs/zh/custom_op_graph/non_in_place_op_cases.md`
 
 - 已有 Eager 实现，插件化适配入图 → 读取 `docs/zh/custom_op_graph/op_plugin_adapt_torchair.md`
