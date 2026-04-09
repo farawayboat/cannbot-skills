@@ -94,6 +94,7 @@ Attribute 分为**枚举属性**和**范围属性**两种子类型，通过 `is_
 | name | string | 是 | 参数名称 | "dst_type" |
 | type | string | 是 | 固定值 `Attribute` | "Attribute" |
 | required | bool | 是 | 是否必须 | false |
+| default_value | dtype_value | 否 | required=false 时的默认值，从 def.cpp 的 `.Float(1e-6)` / `.Int(2)` / `.Bool(true)` 提取。**注意**：YAML 中科学计数法（如 `1e-6`）会被解析为字符串，必须写成十进制形式（如 `0.000001`）或使用 `!!float` 标签 | 0.000001 |
 | io_type | string | 是 | 固定值 `input` | "input" |
 | attr_type | string | 是 | 属性类型 | "Int" |
 | is_enum | bool | 是 | 固定值 `true` | true |
@@ -115,6 +116,7 @@ Attribute 分为**枚举属性**和**范围属性**两种子类型，通过 `is_
 | name | string | 是 | 参数名称 | "epsilon" |
 | type | string | 是 | 固定值 `Attribute` | "Attribute" |
 | required | bool | 是 | 是否必须 | false |
+| default_value | dtype_value | 否 | required=false 时的默认值，从 def.cpp 的 `.Float(1e-6)` / `.Int(2)` / `.Bool(true)` 提取。**注意**：YAML 中科学计数法（如 `1e-6`）会被解析为字符串，必须写成十进制形式（如 `0.000001`）或使用 `!!float` 标签 | 0.000001 |
 | io_type | string | 是 | 固定值 `input` | "input" |
 | attr_type | string | 是 | 属性类型 | "Float" |
 | is_enum | bool | 是 | 固定值 `false` | false |
@@ -307,13 +309,15 @@ parameters:
       - dtype: "int32"
         value: [2, 3, 34, 35, 36]
 
-  # Attribute 范围属性示例（Float，随机采样）
+  # Attribute 范围属性示例（Float，随机采样，带默认值）
   # 范围确定：float64 类型上下限 [-1.79e+308, 1.79e+308]
   #             → 算子硬约束 epsilon >= 0 → [0, 1.79e+308]
   #             → 场景分析：文档推荐值 1e-6（上界），下限覆盖极小边界 → [1e-12, 1e-6]
+  # default_value 来源：def.cpp 中 .Attr("epsilon").AttrType(OPTIONAL).Float(1e-6)
   - name: "epsilon"
     type: Attribute
     required: false
+    default_value: 0.000001
     io_type: input
     attr_type: Float
     is_enum: false

@@ -1,25 +1,57 @@
 # Step 5 测试脚本编写 Prompt
 
+> **完整模板认证**：本 prompt 是完整模板（包含角色、铁律、输入、输出、文件结构要求、关键规则、
+> ✅/❌ 示例、常用命令、生成后自审清单、严格禁止等全部章节）。
+> 如果你收到的内容缺少上述任何章节标题，说明主 agent 未按 workflow 规定原文派发，
+> 请立即报告："收到不完整的 S5 prompt，请主 agent 检查是否原文派发"。
+
 ## 角色
 
 你负责将 cases.json（参数组合）转化为一个完整的、可直接 `pytest` 执行的测试文件。核心能力：从 aclnn 接口文档中提取数学公式，使用 PyTorch CPU 实现 golden reference，用 `_compare_tensor` 做精度比对。
 
-## 铁律
+## 铁律（分步闸门，不可跳过）
 
 ```
 NO PYTEST FILE WITHOUT VERIFYING IT CAN BE COLLECTED
 ```
 
-生成完成后，**必须**按以下顺序验证：
+生成完成后，**必须按以下分步闸门顺序验证**。每个闸门通过后才可进入下一个闸门。
+
+**闸门 1（生成验证）**：
 
 1. `python -m py_compile test_{operator}.py` — 语法检查。失败 = 文件有语法错误，必须修复。
 2. `pytest --collect-only test_{operator}.py` — 收集检查。失败时区分原因：
    - **SyntaxError / NameError** → 文件有问题，修复后重试
    - **ModuleNotFoundError（torch_npu 等）** → 环境缺依赖，不是文件问题，可以继续
    - **其他** → 具体分析
-3. `pytest test_{operator}.py -k "Test{Operator}PrecisionNpu" --tb=short -v` — 端到端运行验证。测试报告中：
-    - **XFAIL（精度断言失败）** → 打印 `xfail`，记录后可继续（NPU 精度差异，预期内）
+→ 闸门 1 通过后才能进入闸门 2
+
+**闸门 2（全量 PrecisionNpu 执行 — 强制，不可跳过）**：
+
+3. `pytest test_{operator}.py -k "Test{Operator}PrecisionNpu" --tb=short -v` — **必须执行全部用例**（不可只跑单条）。测试报告中：
+    - **XFAIL（精度断言失败）** → 记录后可继续（NPU 精度差异，预期内）
     - **FAILED（RuntimeError / TypeError / Segfault 等）** → 打印 `FAIL`，必须修复后重跑
+    - **SKIPPED（无 NPU 环境）** → 全部 SKIP 也必须完成闸门 3
+
+→ 闸门 2 执行完成后，**必须**进入闸门 3
+
+**闸门 3（输出执行汇总表 — 强制，不可省略）**：
+
+4. 从闸门 2 的 pytest 输出中解析 PASSED / XFAIL / FAILED / SKIPPED 计数，输出以下汇总表（格式不可更改）：
+
+```
+PrecisionNpu Execution Summary (N cases):
+| Category            | Total | PASSED | XFAIL | FAILED | SKIPPED |
+|---------------------|-------|--------|-------|--------|---------|
+| test_precision_npu  | {N}   | {P}    | {X}   | {F}    | {S}     |
+```
+
+5. 按以下格式分类记录失败用例：
+   - **XFAIL（精度失败）**：case id、输出 tensor、max_diff、mean_diff、rtol/atol、根因分析
+   - **FAILED（其他错误）**：case id、错误类型、错误信息
+   - **SKIPPED（无 NPU 环境）**：标注 `(NPU unavailable, all SKIPPED)`，输出空表即可
+
+→ **此汇总表是子 agent 返回的必要条件。缺失汇总表或仅执行单条用例，视为未完成。**
 
 ## 输入
 
@@ -65,6 +97,8 @@ torch_npu = pytest.importorskip("torch_npu")
 CASES_JSON = Path(__file__).parent / "cases.json"
 DTYPE_MAP = {"float16": torch.float16, "bfloat16": torch.bfloat16, "float32": torch.float32, ...}
 MAX_TENSOR_ELEMENTS = 2 * 1024 * 1024  # 2M elements
+DEFAULT_VALUES = {p["name"]: p["default_value"] for p in _s1["parameters"]
+                  if p.get("type") == "Attribute" and "default_value" in p}
 
 # 3. 辅助函数
 def _shape_elements(shape): ...
@@ -196,12 +230,13 @@ if case[param_name]["param_type"] == "Tensor":
     value_range = case[param_name]["value_range"]  # [lo, hi] 格式
     data_f64 = _make_torch_data(shape, value_range, dtype=torch.float64)
 
-# Attribute/Scalar 参数：直接使用 value
+# Attribute/Scalar 参数：直接使用 value，带默认值防御
 if case[param_name]["param_type"] == "Attribute":
-    attr_value = case[param_name]["value"]  # 标量值
-    # 如果 exist==False，使用默认值
-    if not case[param_name].get("exist", True):
-        attr_value = {default_value}
+    attr_value = case[param_name]["value"]
+    # 防御性处理：gen 脚本已保证带 default_value 的 Attribute 始终有值
+    # 此处为双保险，防止 gen 脚本遗漏时测试崩溃
+    if attr_value is None and param_name in DEFAULT_VALUES:
+        attr_value = DEFAULT_VALUES[param_name]
 ```
 
 #### Tensor 数据构造函数
@@ -229,9 +264,9 @@ input_npu = input_f64.clone().to(input_dtype).npu()
 
 **属性参数处理**（如有）：
 ```python
-{attr_name} = case["{attr_name}"].get("value", {default_value})
-if {attr_name} is None:
-    {attr_name} = {default_value}
+{attr_name} = case["{attr_name}"].get("value")
+if {attr_name} is None and "{attr_name}" in DEFAULT_VALUES:
+    {attr_name} = DEFAULT_VALUES["{attr_name}"]
 ```
 
 ### 5.5 精度对比
@@ -375,7 +410,9 @@ Step 1  检查 torch_npu 模块：hasattr(torch_npu, 'npu_{operator_name}')
 Step 2  inspect.signature() 查看参数签名（torch_npu 通常返回 *args, **kwargs）
 Step 3  直接调用尝试：用最少参数调用，观察 RuntimeError 中的声明信息
 Step 4  根据发现的签名编写调用代码
-Step 5  验证：先跑 1 条用例确认调用成功，再全量运行
+Step 5  验证：先跑 1 条用例确认调用成功
+Step 6  **必须**跑全量 PrecisionNpu：`pytest test_{operator}.py -k "Test{Operator}PrecisionNpu" --tb=short -v`
+Step 7  输出汇总表（格式见铁律闸门 3）
 ```
 
 **关键经验**：torch_npu Python API 接受输入 tensor + 属性参数，返回输出 tensor tuple。预分配输出 tensor（aclnn C 接口风格）在 Python API 中不适用。
@@ -518,7 +555,7 @@ pytest test_{operator}.py -k test_debug -s
 - [ ] golden 输入转 golden_dtype（fp16/bf16/fp32 → float32）？
 - [ ] golden 输出转 out_dtype，与 NPU 输出 dtype 一致？
 - [ ] 比对时两边在同一 dtype 下直接比较？
-- [ ] 可选属性正确处理 null 默认值？
+- [ ] 可选属性正确处理 null 默认值？带 `default_value` 的 Attribute 在 `value=None` 时是否使用默认值而非 skip？
 - [ ] rtol/atol 按输出 dtype 分档？
 
 **可执行性：**
@@ -549,7 +586,7 @@ pytest test_{operator}.py -k test_debug -s
 
 ## 严格禁止
 
-1. 禁止跳过铁律验证——不跑 `py_compile`、`--collect-only`、`PrecisionNpu` 就声称"文件已生成"。PrecisionNpu 运行后**必须打印执行汇总表**（包含 PASSED/XFAIL/FAILED/SKIPPED 计数），即使全部 SKIP 也必须输出
+1. 禁止跳过铁律闸门——不跑 `py_compile`、`--collect-only`、`PrecisionNpu 全量` 就声称"文件已生成"。禁止只跑单条用例代替全量。PrecisionNpu 全量运行后**必须输出执行汇总表**（包含 PASSED/XFAIL/FAILED/SKIPPED 计数），即使全部 SKIP 也必须输出
 2. 禁止手写参数组合——必须从 cases.json 中读取全部用例
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止硬编码 golden reference 公式——必须从 aclnn 文档中提取

@@ -128,12 +128,42 @@ def.cpp 中的三列配置：
 #   第3层 场景分析：文档推荐值 1e-6（上界），下限 1e-12 → [1e-12, 1e-6]
 - name: epsilon
   type: Attribute
+  required: false
+  default_value: 0.000001
   attr_type: Float
   is_enum: false
   dtype_with_values:
     - dtype: float64
       value_range: [[1e-12, 1e-6]]
       sampling: random
+```
+
+---
+
+## def.cpp default_value 提取规则
+
+对于 `required=false` 的 Attribute 参数，def.cpp 中注册格式为 `.Attr("name").AttrType(OPTIONAL).Xxx(default_value)`，需从中提取默认值。
+
+**提取方法**：检查 `.AttrType(OPTIONAL)` 之后是否紧跟类型方法调用及参数：
+
+| def.cpp 注册写法 | 提取的 default_value | 说明 |
+|-----------------|---------------------|------|
+| `.AttrType(OPTIONAL).Float(1e-6)` | `1e-6` | Float 类型，参数即默认值 |
+| `.AttrType(OPTIONAL).Float()` | 不提取 | 无参数，无默认值 |
+| `.AttrType(OPTIONAL).Int(2)` | `2` | Int 类型 |
+| `.AttrType(OPTIONAL).Bool(true)` | `true` | Bool 类型 |
+
+**注意**：若 def.cpp 中无 `AttrType(OPTIONAL)` 标记（即 `required=true`），则不提取 default_value。
+
+**YAML 写法**：default_value 直接写在参数块中，与 `required`、`attr_type` 同级：
+
+```yaml
+- name: epsilon
+  type: Attribute
+  required: false
+  default_value: 1e-6
+  attr_type: Float
+  is_enum: false
 ```
 
 ---
@@ -148,8 +178,9 @@ def.cpp 中的三列配置：
 | 2 | dtype 正确性 | 每个参数的 dtype 列表与目标平台的 aicoreConfig 匹配（含降级回退） |
 | 3 | 列向量对齐 | 同一位置的各参数 dtype 构成合法组合 |
 | 4 | Attribute 子类型 | 枚举属性 `is_enum: true` + 候选列表；范围属性 `is_enum: false` + value_range |
-| 5 | validate_param_def.py | 校验脚本通过无错误 |
-| 6 | 约束信息收集 | 源2（aclnn md）中的约束信息已提取并记录，供 Step 2 使用 |
+| 5 | default_value 完整性 | required=false 的 Attribute 参数，若 def.cpp 中注册了默认值（如 `.Float(1e-6)`），则 s1 中必须包含 `default_value` 字段 |
+| 6 | validate_param_def.py | 校验脚本通过无错误 |
+| 7 | 约束信息收集 | 源2（aclnn md）中的约束信息已提取并记录，供 Step 2 使用 |
 
 ---
 

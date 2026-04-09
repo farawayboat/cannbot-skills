@@ -444,6 +444,7 @@ cases.json 结构 — 每个用例是一个嵌套 dict，按参数名分组：
 > - Tensor 参数包含 `param_type: "Tensor"` 和 `value_range` 字段，`value_range` 直接是 `[lo, hi]` 格式（不是嵌套 list）
 > - Attribute 参数包含 `param_type: "Attribute"` 和 `value` 字段，**不包含** `value_range`
 > - `param_type` 的值直接取自 s1 参数定义中的 `type` 字段
+> - 带 `default_value` 的可选 Attribute，`exist=False` 时 value 仍为有效默认值（不为 null）
 
 - shape 值为 list（JSON 单行紧凑格式）
 - value_range 值为 list of [lo, hi]（JSON 单行紧凑格式）
@@ -477,6 +478,35 @@ if not case['rstd.exist']:
     case['rstd.dtype'] = None
     case['rstd.shape'] = None
     case['rstd.dimensions'] = None
+```
+
+**区分参数类型**：Tensor 可选参数 `exist=False` 表示不传入该 tensor（dtype/shape 为 null）；Attribute 可选参数分两种情况见下方。
+
+### 可选 Attribute 默认值填充
+
+可选 Attribute（`required=false`）的 `exist=False` 语义是"调用方不传，框架使用默认值"，**不是**"该参数无效"。gen 脚本必须区分：
+
+| 参数类型 | `exist=False` 的语义 | gen 脚本处理 |
+|---------|----------------------|-------------|
+| 可选 Tensor（如 rstd、x） | 该 tensor 不传入，输出无效 | dtype/shape=null，不生成 value ✅ 保持现有行为 |
+| 可选 Attribute **有** `default_value`（如 epsilon） | 调用方不传，使用默认值 | **必须**填充 default_value，value 有效 ✅ **新增** |
+| 可选 Attribute **无** `default_value` | 该属性无效 | value=None ✅ 保持现有行为 |
+
+**实现方式**：
+
+```python
+# 0. PARAM_TYPES 字典中同步提取 default_value
+S1_PATH = Path(__file__).parent / 's1_参数定义.yaml'
+with open(S1_PATH, 'r', encoding='utf-8') as f:
+    _s1 = yaml.safe_load(f)
+PARAM_TYPES = {p["name"]: p["type"] for p in _s1["parameters"]}
+DEFAULT_VALUES = {p["name"]: p["default_value"] for p in _s1["parameters"]
+                  if p.get("type") == "Attribute" and "default_value" in p}
+
+# 4. ConstraintSolver.solve() 中，conditional (set_na) 之后：
+for attr_name, default_val in DEFAULT_VALUES.items():
+    if not case.get(f'{attr_name}.exist', True):
+        case[attr_name]['value'] = default_val
 ```
 
 ### sampling:random 处理
@@ -583,6 +613,7 @@ for combo in itertools.product(*l0_values):
 - [ ] ValueRangeSampler 是否正确加载 value-ranges.yaml 并按 dtype 采样？
 - [ ] ConstraintSolver.solve() 是否为每个 **Tensor** 输入参数选取了 value_range？
 - [ ] ConstraintSolver.solve() 是否对 **Attribute/Scalar** 参数只输出 `value`，不输出 `value_range`？
+- [ ] 带 `default_value` 的可选 Attribute，`exist=False` 时 value 是否被正确填充为默认值（不为 null）？
 
 **正确性：**
 - [ ] is_valid_fast() 是否覆盖了所有 sources 为 Level 0 因子的约束？
@@ -623,6 +654,7 @@ for combo in itertools.product(*l0_values):
 9. 禁止生成 pytest 代码——gen 脚本只输出 cases.json
 10. 禁止使用第三方库——仅使用 Python 标准库 + yaml
 11. 禁止 ShapeSampler 使用 `randint(1, remaining)` 均匀分布分解维度——必须使用**对数空间均匀分解**，避免 50%+ 的 case 退化为 `[n, 1, 1, ...]` 模式
+12. 禁止对带 `default_value` 的可选 Attribute 留 `value=null`——`exist=False` 时必须填充默认值
 
 ---
 

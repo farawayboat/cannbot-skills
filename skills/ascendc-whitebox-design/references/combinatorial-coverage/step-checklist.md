@@ -83,8 +83,8 @@
 |---|--------|---------|
 | 1 | prompt 是否为 S5 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
 | 2 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
-| 3 | `py_compile` pytest 脚本通过（退出码 0） | 执行命令检查 |
-| 4 | `pytest --collect-only` 能成功收集用例（退出码 0） | 执行命令检查 |
+| 3 | `py_compile` pytest 脚本通过（退出码 0）【闸门 1】 | 执行命令检查 |
+| 4 | `pytest --collect-only` 能成功收集用例（退出码 0）【闸门 1】 | 执行命令检查 |
 | 5 | 收集到的测试类恰好 4 个（Basic/Precision/PrecisionNpu/Debug） | grep `--collect-only` 输出中 `<Class` 行 |
 | 6 | 测试方法名与 S5 模板一致（`test_basic`/`test_precision`/`test_precision_npu`/`test_debug`） | grep `--collect-only` 输出中 `<Function` 行 |
 | 7 | Debug 类收集数恰好为 3（通过 `pytest_generate_tests` 类名判断注入，非 fixture skip） | grep `--collect-only` 输出统计 |
@@ -97,7 +97,10 @@
 | 14 | 需要标识用例的地方（parametrize ids、调试输出、失败信息等）均引用 `case["case_id"]` 字段 | grep pytest 脚本 |
 | 15 | `_compare_tensor` 辅助函数存在，返回 `True` 或描述字符串（非直接 assert） | grep pytest 脚本 |
 | 16 | 产出物 `test_{operator}.py` 已写入输出目录 | 文件存在性检查 |
-| 17 | 精度端到端验证：执行 `pytest -k TestAddRmsNormPrecisionNpu`，统计通过/失败数，失败用例记录 case id + 输出 tensor + diff 信息 + 根因分析。精确匹配单个用例排查用位置参数：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数） | 执行命令 + 检查输出 |
+| 17a | PrecisionNpu **全量执行**（非单条）：pytest 输出中 PrecisionNpu 用例总数 = `len(cases.json)`【闸门 2】 | 检查 pytest 输出统计行 |
+| 17b | 子 agent 返回结果包含 **PrecisionNpu Execution Summary** 汇总表（格式含 Total/PASSED/XFAIL/FAILED/SKIPPED 列）【闸门 3】 | 检查子 agent 返回文本 |
+| 17c | 汇总表中 Total 数与 PrecisionNpu 收集数一致（交叉验证） | 比对汇总表 Total 与 `--collect-only` 统计 |
+| 17d | 失败用例分类记录：XFAIL 记录 case id + diff 信息，FAILED 记录 case id + 错误类型 | 检查子 agent 返回文本 |
 
 ---
 
