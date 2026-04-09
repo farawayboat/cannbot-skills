@@ -280,18 +280,51 @@ SHAPE = {shape_repr}
 DTYPE = {torch_dtype}
 OP_NAME = {op_name!r}
 
-# Known elementwise ops mapped to torch functions
-_OP_MAP = {{
-    "rsqrt":  lambda x: torch.rsqrt(x),
-    "sqrt":   lambda x: torch.sqrt(x),
-    "sin":    lambda x: torch.sin(x),
-    "log":    lambda x: torch.log(x),
-    "square": lambda x: x * x,
-}}
+# Try multiple dispatch strategies to find the operator
+op_fn = None
 
-op_fn = _OP_MAP.get(OP_NAME)
+# 1. Known simple ops
+_SIMPLE_OPS = {{
+    "rsqrt": lambda x: torch.rsqrt(x),
+    "sqrt": lambda x: torch.sqrt(x),
+    "sin": lambda x: torch.sin(x),
+    "log": lambda x: torch.log(x),
+    "square": lambda x: x * x,
+    "relu": lambda x: torch.relu(x),
+    "sigmoid": lambda x: torch.sigmoid(x),
+    "gelu": lambda x: torch.nn.functional.gelu(x),
+    "elu": lambda x: torch.nn.functional.elu(x),
+    "silu": lambda x: torch.nn.functional.silu(x),
+    "leaky_relu": lambda x: torch.nn.functional.leaky_relu(x),
+    "softmax": lambda x: torch.softmax(x, dim=-1),
+    "squared_relu": lambda x: torch.relu(x) ** 2,
+    "rms_norm": lambda x: torch_npu.npu_rms_norm(x, torch.ones(x.shape[-1], dtype=x.dtype, device=x.device))[0],
+}}
+op_fn = _SIMPLE_OPS.get(OP_NAME)
+
+# 2. Try torch_npu.npu_<op_name> (may return tuple)
 if op_fn is None:
-    print(json.dumps({{"status": "FAILED", "error": f"Unknown op: {{OP_NAME}}"}}))
+    npu_fn = getattr(torch_npu, f"npu_{{OP_NAME}}", None)
+    if npu_fn is not None:
+        def _wrap_npu(x, _fn=npu_fn):
+            result = _fn(x)
+            return result[0] if isinstance(result, (tuple, list)) else result
+        op_fn = _wrap_npu
+
+# 3. Try torch.nn.functional.<op_name>
+if op_fn is None:
+    fn_fn = getattr(torch.nn.functional, OP_NAME, None)
+    if fn_fn is not None:
+        op_fn = fn_fn
+
+# 4. Try torch.<op_name>
+if op_fn is None:
+    torch_fn = getattr(torch, OP_NAME, None)
+    if callable(torch_fn):
+        op_fn = torch_fn
+
+if op_fn is None:
+    print(json.dumps({{"status": "FAILED", "error": f"No callable found for op: {{OP_NAME}}"}}))
     sys.exit(1)
 
 device = "npu:0"

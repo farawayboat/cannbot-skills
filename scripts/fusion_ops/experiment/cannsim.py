@@ -150,9 +150,10 @@ def _parse_workspace_signature(header_path: Path) -> list[tuple[str, str]] | Non
     (everything before workspaceSize and executor).
     """
     text = header_path.read_text(encoding="utf-8", errors="replace")
-    # Find the GetWorkspaceSize declaration (may span multiple lines)
+    # Find the GetWorkspaceSize declaration (may span multiple lines).
+    # Some headers use "ACLNN_API aclnnStatus", others just "aclnnStatus".
     pattern = re.compile(
-        r'ACLNN_API\s+aclnnStatus\s+\w+GetWorkspaceSize\s*\((.*?)\);',
+        r'(?:ACLNN_API\s+)?aclnnStatus\s+\w+GetWorkspaceSize\s*\((.*?)\);',
         re.DOTALL,
     )
     m = pattern.search(text)
@@ -207,7 +208,7 @@ def _generate_test_harness(op_name: str, cann: Path,
     # Determine function name from header
     text = header.read_text(encoding="utf-8", errors="replace")
     ws_match = re.search(r'(aclnn\w+)GetWorkspaceSize', text)
-    run_match = re.search(r'ACLNN_API\s+aclnnStatus\s+(aclnn\w+)\s*\(\s*void\s*\*\s*workspace', text)
+    run_match = re.search(r'(?:ACLNN_API\s+)?aclnnStatus\s+(aclnn\w+)\s*\(\s*void\s*\*\s*workspace', text)
     if not ws_match:
         return None
     func_prefix = ws_match.group(1)
@@ -215,16 +216,29 @@ def _generate_test_harness(op_name: str, cann: Path,
 
     # Build param declarations and call args
     decl_lines = []
-    call_args = []
+    call_args_list = []
     tensor_count = {"in": 0, "out": 0}
+
+    # Identify output tensor: use name-based heuristic since CANN marks
+    # even output params as "const aclTensor*" in some APIs (e.g. relu).
+    _OUTPUT_NAMES = {"out", "output", "result", "y", "dst"}
+    tensor_params = [(t, n) for t, n in params if "aclTensor" in t]
+    output_names: set[str] = set()
+    for _, pn in tensor_params:
+        if pn.lower().rstrip("_") in _OUTPUT_NAMES:
+            output_names.add(pn)
+    if not output_names and tensor_params:
+        output_names.add(tensor_params[-1][1])
 
     for ptype, pname in params:
         if "aclTensor" in ptype:
-            is_const = "const" in ptype
-            idx = tensor_count["in" if is_const else "out"]
-            tensor_count["in" if is_const else "out"] = idx + 1
+            is_output = pname in output_names
+            if is_output:
+                tensor_count["out"] += 1
+            else:
+                tensor_count["in"] += 1
 
-            if is_const:
+            if not is_output:
                 decl_lines.append(f'    // Input tensor: {pname}')
                 decl_lines.append(f'    int64_t {pname}Shape[] = {{1, 256}};')
                 decl_lines.append(f'    aclTensor* {pname} = nullptr;')
@@ -240,35 +254,51 @@ def _generate_test_harness(op_name: str, cann: Path,
                 decl_lines.append(f'    int64_t {pname}Elems = 256;')
                 decl_lines.append(f'    aclrtMalloc(&{pname}DevAddr, {pname}Elems * dtypeSize, ACL_MEM_MALLOC_HUGE_FIRST);')
                 decl_lines.append(f'    {pname} = aclCreateTensor({pname}Shape, 2, dtype, nullptr, 0, ACL_FORMAT_ND, {pname}Shape, 2, {pname}DevAddr);')
-            call_args.append(pname)
+            call_args_list.append(pname)
 
         elif "aclScalar" in ptype:
             decl_lines.append(f'    // Scalar: {pname}')
             decl_lines.append(f'    float {pname}Val = 0.01f;')
             decl_lines.append(f'    aclScalar* {pname} = aclCreateScalar(&{pname}Val, ACL_FLOAT);')
-            call_args.append(pname)
+            call_args_list.append(pname)
 
         elif "aclIntArray" in ptype:
             decl_lines.append(f'    // IntArray: {pname}')
             decl_lines.append(f'    int64_t {pname}Arr[] = {{1}};')
             decl_lines.append(f'    aclIntArray* {pname} = aclCreateIntArray({pname}Arr, 1);')
-            call_args.append(pname)
+            call_args_list.append(pname)
 
-    call_args_str = ", ".join(call_args)
+    call_args_str = ", ".join(call_args_list)
 
     # Collect all device addresses for cleanup
     dev_addrs = [f"{pname}DevAddr" for ptype, pname in params if "aclTensor" in ptype]
     tensors = [pname for ptype, pname in params if "aclTensor" in ptype]
     scalars = [pname for ptype, pname in params if "aclScalar" in ptype]
 
-    # Find output tensor name (first non-const aclTensor)
+    # Find output tensor name using the same logic as above
     output_tensor_name = None
     output_dev_addr = None
     for ptype, pname in params:
-        if "aclTensor" in ptype and "const" not in ptype:
+        if "aclTensor" in ptype and pname in output_names:
             output_tensor_name = pname
             output_dev_addr = f"{pname}DevAddr"
             break
+
+    # Build save-output block separately to avoid Python None in f-string
+    if output_tensor_name is not None and output_dev_addr is not None:
+        save_output_block = (
+            f"    // Save output to .bin\n"
+            f"    if ({output_dev_addr} != nullptr) {{\n"
+            f"        int64_t outBytes = {output_tensor_name}Elems * dtypeSize;\n"
+            f"        void* hostBuf = malloc(outBytes);\n"
+            f"        aclrtMemcpy(hostBuf, outBytes, {output_dev_addr}, outBytes, ACL_MEMCPY_DEVICE_TO_HOST);\n"
+            f"        FILE* fp = fopen(\"output_0.bin\", \"wb\");\n"
+            f"        if (fp) {{ fwrite(hostBuf, 1, outBytes, fp); fclose(fp); }}\n"
+            f"        free(hostBuf);\n"
+            f"    }}"
+        )
+    else:
+        save_output_block = "    // WARNING: could not detect output tensor; skipping output save"
 
     src_code = f'''\
 // Auto-generated test harness for {op_name}
@@ -321,15 +351,7 @@ int main() {{
     }}
     printf("Execute OK\\n");
 
-    // Save output to .bin
-    if ({output_dev_addr} != nullptr) {{
-        int64_t outBytes = {output_tensor_name}Elems * dtypeSize;
-        void* hostBuf = malloc(outBytes);
-        aclrtMemcpy(hostBuf, outBytes, {output_dev_addr}, outBytes, ACL_MEMCPY_DEVICE_TO_HOST);
-        FILE* fp = fopen("output_0.bin", "wb");
-        if (fp) {{ fwrite(hostBuf, 1, outBytes, fp); fclose(fp); }}
-        free(hostBuf);
-    }}
+{save_output_block}
 
     // Cleanup
     if (workspace) aclrtFree(workspace);
