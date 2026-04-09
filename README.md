@@ -19,7 +19,7 @@
 
 **Ascend C 算子开发**
 
-自动安装 Skills、配置文件及 asc-devkit 工具包。
+适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
 git clone https://gitcode.com/cann/skills.git
