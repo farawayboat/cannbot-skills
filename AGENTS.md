@@ -65,10 +65,11 @@ skills/
 │   ├── ascendc-*/     # Ascend C 算子开发技能
 │   └── pypto-*/       # PyPTO 算子开发技能
 ├── agents/            # Agent 定义（Subagents 创建）
-│   ├── ascendc-*/     # Ascend C 算子开发技能
+│   ├── ascendc-*/     # Ascend C 算子开发 Agent
 │   └── pypto-op-*/    # PyPTO 算子开发 Agent
 ├── teams/             # Agent Teams 配置（Teams 协同）
 │   ├── ops-direct-invoke/        # 算子直调开发
+│   ├── pypto-op-orchestrator/    # PyPTO 算子开发
 └── docs/              # 项目规范文档
     └── STANDARDS.md           # 开发规范总集
  ```
