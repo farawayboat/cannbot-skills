@@ -111,7 +111,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## D1.5：设计偏好收集
 
-spec.json 确认后、开始设计之前，MasterAgent 询问用户：
+**⛔ 不可跳过**：spec.json 确认后、开始设计之前，MasterAgent **必须**用 AskUserQuestion 询问用户以下内容。即使用户在需求中已给出完整信息，也必须执行此步骤，因为用户可能有未在需求中表达的设计偏好。
 
 ```
 是否要预填设计模板？您可以提前指定关键技术方案（tiling 策略、计算流程、buffer 分配等），减少 design 生成后的返工。
@@ -125,6 +125,7 @@ C) 跳过，AI 全量生成
 - 用户选 A → 解析模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 D2 的设计约束
 - 用户选 B → 等待用户填写，收到后同 A 处理
 - 用户选 C → 直接进入 D2
+- **必须等用户回复后才能继续，不得自行选择 C 跳过**
 
 ---
 
@@ -264,8 +265,19 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 - 用户确认 → 进入 D2.5
 - 用户要求修改 → 修改 design.md → 重新 gate_check → 重新展示确认
 
-**⛔ 硬性检查点：设计质量自检**
-展示摘要前，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，确认所有必含内容项都有实质内容（非空、非占位符）。缺项 → 补充后再展示。
+**⛔ 硬性检查点：设计质量自检（必须输出检查结果）**
+展示摘要前，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
+
+```
+设计质量自检：
+✓ §1 基本信息 — 完整
+✓ §3 计算流程 — 有 ASCII 数据流图 + API 名称
+✓ §6 Tiling 策略 — 有框架选择理由 + TilingKey 表
+✗ §7 内存估算 — 缺少总 UB 占用 vs 容量对比 → 补充中...
+...
+```
+
+所有章节 ✓ 后才能展示设计摘要。有 ✗ 的项必须先补充到 design.md 中。
 
 ---
 
