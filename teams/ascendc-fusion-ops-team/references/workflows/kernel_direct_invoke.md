@@ -96,6 +96,13 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ```
 有 FAIL → 停止流程，提示用户修复环境。全部 PASS → 继续。
 
+### 上下文策略判定
+
+读取 config.yaml 的 `context.length`（缺失默认 1000000）。会话中用户声明的值覆盖 config.yaml。
+
+- `context_length > 200000` → `design_mode = "inline"`，按现有 D2 流程执行
+- `context_length <= 200000` → `design_mode = "delegated"`，D2 替换为 D2-delegated
+
 ### Spec 生成与门禁
 
 1. 主 agent 直接生成 `output/{op_name}/spec.json`
@@ -277,7 +284,52 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 ---
 
+## D2-delegated：委托设计模式
+
+> 仅在 `design_mode == "delegated"` 时执行，替代 D2 全部步骤。
+
+**前置条件**：D1（spec.json）已完成、gate 已通过。
+
+### Step A：并行知识搜集（MasterAgent 执行）
+
+与 inline 模式的 D2 Step A 相同的知识检索和 gatherer dispatch。搜集结果写入 `output/{op_name}/knowledge/`。
+
+MasterAgent **不 Read 知识文件内容**（节省主上下文），只确认文件已生成。
+
+### Step B：dispatch designer
+
+**调度**：ascendc-fusion-ops-designer
+**传入**：
+```
+Agent(subagent_type="ascendc-fusion-ops-designer", prompt="""
+op_name: {op_name}
+spec_path: output/{op_name}/spec.json
+knowledge_paths:
+  - output/{op_name}/knowledge/master_design.md
+  - output/{op_name}/knowledge/gatherer_ref_{ref_op}.md
+  - output/{op_name}/knowledge/gatherer_structure.md
+  - output/{op_name}/knowledge/gatherer_tiling.md
+platform: {PLATFORM}
+kernel_mode: {kernel_mode}
+invoke_mode: direct
+design_guidelines_path: teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md
+user_design_prefs_path: output/{op_name}/user_design_prefs.md
+""")
+```
+
+### Step C：接收结果
+
+MasterAgent 读取 designer 返回的摘要：
+- `verdict == PASS` → 向用户展示设计摘要（使用 designer 返回的 design_summary 字段，格式与 D2.6 一致）→ 用户确认后进入 D3
+- `verdict == FAIL` → 展示失败原因，询问用户是否切换到 inline 模式重试
+
+**⛔ 用户确认仍然不可跳过**：即使设计由 designer Agent 完成，MasterAgent 仍必须展示设计摘要并等待用户确认。
+
+---
+
 ## D2.5：Design Cross Review
+
+> **delegated 模式跳过**：`design_mode == "delegated"` 时，cross-review 已由 designer Agent 内部完成，此步骤跳过。
 
 **⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
 
