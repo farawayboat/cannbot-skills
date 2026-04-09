@@ -39,66 +39,31 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 ## 规范文档体系
 
-### 安全编码规范
+| 文档名称 | 文档路径 | 检视范围 | 适用场景 | 条款数 |
+|---------|---------|---------|---------|-------|
+| **C++ 安全编码规范** | `references/C++SecureCoding.md` | 数值安全、内存安全、输入验证、资源管理、并发安全 | C++ 代码安全性检视 | 47 条 |
+| **Python 安全编码规范** | `references/PythonSecureCoding.md` | 数值安全、异常处理、文件操作、序列化、命令执行、网络安全 | Python 代码安全性检视 | - |
+| **C++ 代码风格规范** | `references/C++CodeStyle.md` | 命名规则、格式规范、注释规范 | C++ 代码风格、可读性检视 | - |
+| **C++ 通用编码规范** | `references/C++GeneralCoding.md` | 代码设计、数据类型、函数设计等 15 类规范 | C++ 代码质量、可维护性检视 | 46 条 |
+| **安全编译规范** | `references/SecureCompilation.md` | ASLR、栈保护、GOT只读、立即绑定、堆栈不可执行 | 编译配置、构建脚本检视（仅 Tiling 侧） | 7 条 |
+| **Ascend C API 最佳实践** | `references/AscendCAPIBestPractices.md` | API 黑名单、对齐要求、配对检查、限制约束 | Ascend C API 使用检视（仅 Kernel 侧） | 9 条 |
+| **Ascend C 高性能编程** | `references/AscendCPerformanceCoding.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
+| **TOPK 问题清单** | `references/TOPKIssues.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
 
-**C++ 安全编码规范** `references/C++SecureCoding.md`
+## API 文档检索
 
-| 属性 | 说明 |
-|------|------|
-| **性质** | 安全编码核心条款 |
-| **内容** | 总体原则、数值运算安全、内存与指针安全、输入验证、资源管理、文件IO安全、并发安全、安全函数使用、类与对象安全、标准库安全 |
-| **适用场景** | C++ 代码安全性检视 |
+> **重要**：检视 Kernel 代码涉及 API 用法时，必须使用 `/ascendc-docs-search` skill 查阅 API 文档，禁止凭记忆或推测判断。
 
-**条款分类：**
-- **数值安全**：整数溢出、无符号回绕、除零保护
-- **内存安全**：未初始化变量、空指针解引用、数组越界、资源泄漏
-- **输入验证**：外部数据校验、路径规范化、缓冲区溢出防护
-- **并发安全**：临界资源保护、线程安全
-- **安全函数**：危险函数替代、返回值检查
+### 检视时需查阅的核心 API
 
-**Python 安全编码规范** `references/PythonSecureCoding.md`
+| API 类别 | 具体 API | 检视关注点 |
+|---------|---------|-----------|
+| **数据搬运** | `DataCopy`, `DataCopyPad` | 对齐要求、同步机制 |
+| **内存管理** | `InitBuffer`, `AllocTensor`, `FreeTensor`, `EnQue`, `DeQue` | 配对要求 |
+| **向量计算** | `Add`, `Sub`, `Mul`, `Div`, `Cast` | 参数限制、精度处理 |
+| **归约操作** | `ReduceSum`, `ReduceMax` | 中间精度保护 |
 
-| 属性 | 说明 |
-|------|------|
-| **性质** | Python 安全编码规范 |
-| **内容** | 数值安全、异常处理、文件操作、序列化、命令执行、网络安全 |
-| **适用场景** | Python 代码安全性检视 |
-
-### 质量规范
-
-**C++ 代码风格规范** `references/C++CodeStyle.md`
-
-| 属性 | 说明 |
-|------|------|
-| **性质** | 代码风格规范 |
-| **内容** | 命名规则、格式规范、注释规范 |
-| **适用场景** | 代码风格、可读性检视 |
-
-**C++ 通用编码规范** `references/C++GeneralCoding.md`
-
-| 属性 | 说明 |
-|------|------|
-| **性质** | 通用编码规范 |
-| **内容** | 代码设计、数据类型、函数设计等 15 类规范 |
-| **适用场景** | 代码质量、可维护性检视 |
-
-### 流程规范
-
-**安全设计规范** `references/SecureDesign.md`
-
-| 属性 | 说明 |
-|------|------|
-| **性质** | 安全设计规范 |
-| **内容** | 认证/鉴权/传输/加密/密钥管理 |
-| **适用场景** | 架构设计、模块设计检视 |
-
-**安全编译规范** `references/SecureCompilation.md`
-
-| 属性 | 说明 |
-|------|------|
-| **性质** | 安全编译规范 |
-| **内容** | ASLR/栈保护/GOT只读/立即绑定/堆栈不可执行 |
-| **适用场景** | 编译配置、构建脚本检视 |
+**查阅方法**：调用 `/ascendc-docs-search` skill，输入 API 名称即可获取官方文档。
 
 ## 检视流程（假设检验驱动）
 
@@ -111,8 +76,11 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
    - C++ 代码安全性：使用 `C++SecureCoding.md`
    - Python 代码安全性：使用 `PythonSecureCoding.md`
    - 代码风格质量：使用 `C++CodeStyle.md` 或 `C++GeneralCoding.md`
-   - 架构设计：使用 `SecureDesign.md`
    - 编译配置：使用 `SecureCompilation.md`
+5. **Kernel 代码检视前置学习**：
+   - 若待检视代码涉及 Kernel 侧（Device 侧），必须使用 `/ascendc-docs-search` skill 查阅 API 文档
+   - 常见需查阅的 API：`DataCopy`、`DataCopyPad`、`EnQue`、`DeQue`、`Cast` 等
+   - 禁止凭记忆或推测判断 API 用法正确性
 
 ### 阶段二：假设检验（核心）
 
@@ -143,6 +111,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 - 风险代码必须检查是否在当前文件作用域内的其他位置进行防御
 - 遇到函数调用，必须查看函数内部逻辑并综合判断
 - 遇到存在风险的结构体或成员变量，必须查看定义和运算过程
+- Ascend C 基础 API 用法，必须使用 `/ascendc-docs-search` skill 查阅官方文档，禁止凭记忆或推测
 
 **步骤4：证据有效性校验**
 
@@ -166,7 +135,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 
 1. 请先完整阅读对应的编码规范文件，并根据这些规范进行代码检视，其他的一概不统计
 2. 检视过程中，存疑代码块存在函数调用行为，必须使用 LSP 或搜索工具进行深层次分析
-3. Ascend C 相关基础 API 在 `/home/developer/Ascend/cann/` 中，请在该目录下搜索 Ascend C 基础 API 实现
+3. **Kernel 代码检视前必须使用 `/ascendc-docs-search` skill 学习 Ascend C 基础 API 文档**：获取 DataCopy、EnQue/DeQue、Cast 等核心 API 的官方文档，禁止凭记忆或推测判断
 4. 不确定的编码规范问题，在输出报告中以存疑的形式进行列举，供用户自主判断
 5. 检视报告中列举的问题代码不宜过长，描述清晰问题代码即可
 6. 返回检视结果时，必须仔细检查结果中风险代码行的行数是否正确
@@ -180,20 +149,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 5. 变量使用前，必行进行有效初始化，例如类成员变量需要初始化
 6. 申请资源，使用和释放必须匹配
 
-## TOPN问题
-1. Host侧代码必须校验函数返回值
-2. Host侧代码不要使用GetInputTensor获取Shape和Dtype,使用GetInputDesc获取的对象来获取Dtype，使用context获取对应的Shape
-3. Host侧代码在生命周期内使用局部变量指针，避免野指针
-4. Host侧代码获取属性需要从context获取，不允许使用CompileInfo传递算子属性值
-5. Host侧代码属性的获取，要用ir原型对应的类型去获取。host侧代码做此检查，例如swiglu_mx_quant_def.cpp文件中activate_dim 是Int,activate_left是bool,clamp_limit是float,round_mode是string,那么获取activate_dim应该是auto *attrActivateDim = attrs->GetAttrPointer<int64_t>(INDEX_ATTR_ACTIVATE_DIM),activate_left应该是auto *attrActivateLeft = attrs->GetAttrPointer<bool>(INDEX_ATTR_ACTIVATE_LEFT)，clamp_limit应该是auto *attrClampLimit = attrs->GetAttrPointer<float>(INDEX_ATTR_CLAMP_LIMIT)，round_mode应该是const char *attrRoundMode = attrs->GetAttrPointer<char>(INDEX_ATTR_ROUND_MODE), attrs->GetAttrPointer<int32_t>(INDEX_ATTR_ACTIVATE_DIM)就是错误的，和ir原型属性类型不符，attrs->GetAttrPointer<int>(INDEX_ATTR_ACTIVATE_LEFT)也是错误的
-6. 算子设计时必须考虑nan/inf/-inf/+0/-0等特殊值和边界值处理
-7. 融合规则、InferShape、Tiling的外部输入使用时必须进行合法性校验
-8. 涉及gm内存偏移或者大小必须用int64表示
-9. atomic累加指令需要src(ub)与dst(gm)做清零处理
-10. 可整数计算时不允许转浮点数计算，必要时转更高精度类型 
-11. 涉及到和通信算子融合时，多轮计算和集合通信之间需要增加核间同步
-12. 宏定义中临时变量命名不能和外部变量冲突
-13. 由dlopen，dlclose管理的so，禁止使用thread_local申明变量
+> **TOPK 问题清单**详见：`references/TOPKIssues.md`（含 13 条高频检视问题，标注 Host/Kernel 适用范围）
 
 ## 输出规范
 
