@@ -83,7 +83,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
+- [ ] 已 Read 所有 knowledge_paths 中的知识文件
 - [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
@@ -97,7 +97,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read knowledge_paths 中的知识文件确认 |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
