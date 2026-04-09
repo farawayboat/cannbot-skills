@@ -19,7 +19,7 @@ skills/
 │   └── pypto-*/                     #   PyPTO Agent
 ├── teams/                           # 多 Agent 协同（Teams 层）
 │   ├── ops-direct-invoke/           #   Ascend C 直调开发场景
-│   └── pypto-op-dev/                #   PyPTO 算子开发场景
+│   └── pypto-op-orchestrator/                #   PyPTO 算子开发场景
 ├── docs/                            # 项目规范文档
 └── tests/                           # 自动化测试
 ```
@@ -46,11 +46,11 @@ bash init.sh project claude     # Claude Code 用户
 ### PyPTO 算子开发
 
 ```bash
-cd skills/teams/pypto-op-dev
+cd skills/teams/pypto-op-orchestrator
 bash init.sh project opencode
 ```
 
-详见 [teams/pypto-op-dev/quickstart.md](teams/pypto-op-dev/quickstart.md)
+详见 [teams/pypto-op-orchestrator/quickstart.md](teams/pypto-op-orchestrator/quickstart.md)
 
 ### 手动安装
 
@@ -70,7 +70,7 @@ mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .openc
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  TEAMS（场景编排层）                                                         │
 │  ┌───────────────────────┐  ┌───────────────────────┐                       │
-│  │  ops-direct-invoke    │  │  pypto-op-dev         │                       │
+│  │  ops-direct-invoke    │  │  pypto-op-orchestrator         │                       │
 │  │  Ascend C 算子开发     │  │  PyPTO 算子开发        │                       │
 │  └──────────┬────────────┘  └──────────┬────────────┘                       │
 ├─────────────┼───────────────────────────┼───────────────────────────────────┤
@@ -132,7 +132,7 @@ mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .openc
 | **pypto-api-explore** | API 探索与可行性分析 |
 | **pypto-op-design** | 算子设计方案生成 |
 | **pypto-golden-generate** | Golden 参考实现生成（纯 PyTorch） |
-| **pypto-op-develop** | 算子代码实现与调试 |
+| **pypto-op-orchestratorelop** | 算子代码实现与调试 |
 | **pypto-precision-debug** | 精度问题诊断与修复 |
 | **pypto-precision-compare** | 精度中间结果对比分析 |
 | **pypto-op-perf-tune** | 算子性能调优 |
@@ -155,7 +155,7 @@ mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .openc
 |-------|------|
 | **pypto-op-orchestrator** | 编排 Agent，驱动完整开发流程 |
 | **pypto-op-analyst** | 需求分析、Golden 生成、方案设计 |
-| **pypto-op-developer** | 算子实现、精度调试 |
+| **pypto-op-orchestratoreloper** | 算子实现、精度调试 |
 | **pypto-op-perf-tuner** | 性能分析与调优 |
 
 ## 测试

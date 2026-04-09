@@ -28,7 +28,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 git clone https://gitcode.com/cann/skills.git
 
 # 2. 进入 PyPTO 算子开发目录
-cd skills/teams/pypto-op-dev
+cd skills/teams/pypto-op-orchestrator
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project opencode   # OpenCode 用户（默认）
@@ -44,7 +44,7 @@ bash init.sh project claude     # Claude Code 用户
 git clone https://gitcode.com/cann/skills.git
 
 # 2. 进入 PyPTO 算子开发目录
-cd skills/teams/pypto-op-dev
+cd skills/teams/pypto-op-orchestrator
 
 # 3. 执行初始化脚本（全局）
 bash init.sh global opencode    # OpenCode 用户（默认）
@@ -67,20 +67,20 @@ init.sh 脚本会完成以下操作：
 
 **项目级安装**：
 ```
-skills/teams/pypto-op-dev/
+skills/teams/pypto-op-orchestrator/
 ├── .opencode/
 │   ├── skills/                    # 技能模块
 │   │   ├── pypto-intent-understand/
 │   │   ├── pypto-api-explore/
 │   │   ├── pypto-golden-generate/
 │   │   ├── pypto-op-design/
-│   │   ├── pypto-op-develop/
+│   │   ├── pypto-op-orchestratorelop/
 │   │   ├── pypto-op-perf-tune/
 │   │   ├── pypto-precision-debug/
 │   │   └── pypto-precision-compare/
 │   ├── agents/                    # 子代理
 │   │   ├── pypto-op-analyst/
-│   │   ├── pypto-op-developer/
+│   │   ├── pypto-op-orchestratoreloper/
 │   │   └── pypto-op-perf-tuner/
 │   ├── AGENTS.md                  # Agent 配置
 │   └── cannbot-manifest.json      # 安装清单
@@ -143,7 +143,7 @@ custom/softmax/
 | `pypto-api-explore` | API 可行性探索与分析 | Stage 2 |
 | `pypto-golden-generate` | Golden 参考实现生成 | Stage 3 |
 | `pypto-op-design` | 算子设计方案生成 | Stage 4 |
-| `pypto-op-develop` | 算子代码实现与测试 | Stage 5 |
+| `pypto-op-orchestratorelop` | 算子代码实现与测试 | Stage 5 |
 | `pypto-precision-debug` | 精度问题代码层排查 | Stage 6 |
 | `pypto-precision-compare` | 精度中间结果对比分析 | Stage 6（辅助） |
 | `pypto-op-perf-tune` | 算子性能分析与自动调优 | Stage 7 |
@@ -151,7 +151,7 @@ custom/softmax/
 | Agent | 用途 | 负责阶段 |
 |-------|------|---------|
 | `pypto-op-analyst` | Golden 生成与设计 | Stage 3-4 |
-| `pypto-op-developer` | 代码实现与精度修复 | Stage 5-6 |
+| `pypto-op-orchestratoreloper` | 代码实现与精度修复 | Stage 5-6 |
 | `pypto-op-perf-tuner` | 性能分析与调优 | Stage 7 |
 
 ## 四、断点续跑与恢复

@@ -120,8 +120,8 @@ custom/{op}/
 | 2 | API 探索 | 直接调用 Skill | `pypto-api-explore` | `SPEC.md` 验证通过 |
 | 3 | Golden 生成 | 调度 Subagent | `@pypto-op-analyst` | `API_REPORT.md` 验证通过 |
 | 4 | Design 设计 | 调度 Subagent | `@pypto-op-analyst` | `{op}_golden.py` 验证通过 |
-| 5 | 代码实现 | 调度 Subagent | `@pypto-op-developer` | `DESIGN.md` 验证通过 |
-| 6 | 精度修复 | 调度 Subagent | `@pypto-op-developer` | Stage 5 返回 `[PRECISION_FAIL]` |
+| 5 | 代码实现 | 调度 Subagent | `@pypto-op-orchestratoreloper` | `DESIGN.md` 验证通过 |
+| 6 | 精度修复 | 调度 Subagent | `@pypto-op-orchestratoreloper` | Stage 5 返回 `[PRECISION_FAIL]` |
 | 7 | 性能调优 | 调度 Subagent | `@pypto-op-perf-tuner` | Stage 5 或 6 达到精度通过 |
 
 ### Stage 5 三态路由
