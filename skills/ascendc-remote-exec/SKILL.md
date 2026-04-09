@@ -17,7 +17,7 @@ CloudIDE  ──curl──>  cloudflared tunnel  ──>  Windows local_api.py  
 
 ## Step 0: 读取配置并确认（必须先做）
 
-配置文件路径：`teams/ascendc-fusion-ops-team/remote-exec.json`
+配置文件路径：`skills/ascendc-remote-exec/remote-exec.json`
 
 读取后向用户确认：
 
@@ -103,7 +103,7 @@ curl -s -m 30 -X POST "$TUNNEL/exec" -H "$AUTH" -H "Content-Type: application/js
 
 ## 配置
 
-唯一配置文件：`teams/ascendc-fusion-ops-team/remote-exec.json`
+唯一配置文件：`skills/ascendc-remote-exec/remote-exec.json`
 
 ```json
 {
