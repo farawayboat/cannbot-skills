@@ -38,6 +38,12 @@
 - Phase 2: kernel 计算逻辑 → compile 验证（compile_debugger phase=2 只修 kernel）
 - 致命陷阱：Phase 1 debugger 禁止写计算逻辑；Phase 2 debugger 禁止改 tiling
 
+<!-- @keywords: design_mode, delegated, inline, context.length, config.yaml, 上下文压缩, 设计模式恢复 -->
+### design_mode 恢复
+- **含义**：`context.length <= 200000` → `delegated`（设计委托子 agent）；`> 200000` 或缺失 → `inline`（MasterAgent 直接设计）
+- **压缩后丢失**：Read `config.yaml` 重新读取 `context.length` 推断；用户有明确声明时优先尊重用户声明
+- 恢复后向用户确认当前 design_mode，再继续设计步骤
+
 <!-- @keywords: API行为, api_reference, regbase, membase, host, dag, sync, SetCtrlSpr, 文档依据, 禁止猜测 -->
 ### API 行为解释（关键规则 #9）
 - 讨论任何 Ascend C API 语义前，**必须先 Read 对应 api_reference 文档**

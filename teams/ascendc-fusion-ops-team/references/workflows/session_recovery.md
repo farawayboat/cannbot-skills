@@ -42,6 +42,13 @@ ls output/<op_name>/
 grep -l "<op_name>" logs/session_*.md | tail -1 | xargs cat
 ```
 
+### 恢复 design_mode
+
+上下文压缩后，`design_mode` 变量可能丢失。恢复方法：
+1. Read `config.yaml`，读取 `context.length` 字段
+2. `context.length <= 200000` → `design_mode = "delegated"`（设计由子 agent 完成）；`> 200000` 或字段缺失 → `design_mode = "inline"`（MasterAgent 直接设计）
+3. 若用户在压缩前声明过覆盖值（如"用 inline 模式"），优先尊重用户声明；不确定时告知用户当前推断值并请确认
+
 ### 执行事件流（Layer 1 自动记录）
 
 每次 PostToolUse 自动追加一条 JSONL 事件到 `.state/sessions/{session_id}/execution_trace.jsonl`。
