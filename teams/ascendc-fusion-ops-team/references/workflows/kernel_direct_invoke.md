@@ -67,9 +67,11 @@
 
 ## D1：Spec 生成
 
-**输出路径**：所有产物写入 `output/{op_name}/`（项目根目录下的 output，不是 team 目录）。先 `mkdir -p output/{op_name}/knowledge`。
+**输出路径**：`output/{op_name}/`（项目根目录下，**不是** teams/ 目录下）。
 
-主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)，按其规则执行。
+**⛔ 旧文件检查**：如果 `output/{op_name}/` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
+
+先 `mkdir -p output/{op_name}/knowledge`，然后 Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)。
 
 ### 快速通道
 
@@ -135,6 +137,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 **Gate: post_spec — 执行**
 
 产出：`output/{op_name}/spec.json`
+
+**⛔ 用户确认 spec**：门禁通过后，必须向用户展示 spec 摘要（算子名、平台、输入/输出 dtype、公式、参考算子），等待用户确认后才能进入 D2。
 
 ---
 
