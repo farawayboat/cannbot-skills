@@ -118,18 +118,22 @@
 ```bash
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
-**⛔ 必须执行 env_check.py 并展示实际输出**：
+**⛔ 环境检测（必须执行，禁止跳过或编造结果）**：
 
-1. 运行环境检查命令，将**原始输出**展示给用户：
-   ```bash
-   python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
-   ```
-2. 补充以下信息一并展示：
-   - NPU 设备：运行 `npu-smi info 2>/dev/null || echo "NPU 未检测到（仅支持编译）"`
-   - 输出目录：`output/{op_name}/`
-   - 模型上下文：{context_length} tokens（从 config.yaml 的 context.length 读取，缺省 1000000）
-3. **禁止自行编造检测结果**。必须执行命令并展示真实输出。
-4. 用 AskUserQuestion 等待用户确认后才能继续。
+依次执行以下命令并展示**原始终端输出**：
+
+```bash
+python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
+npu-smi info
+```
+
+然后将检测结果 + 补充信息一并展示给用户：
+- env_check.py 的原始输出（CANN 路径、编译器、仓库检查结果）
+- NPU 检测结果（`npu-smi info` 输出，或"无 NPU 设备，仅编译模式"）
+- 算子输出目录：`output/{op_name}/`
+- 模型上下文：> 200k 或 ≤ 200k
+
+**展示后等待用户确认，用户确认后才能进入下一步。**
 
 ### 上下文策略判定
 
