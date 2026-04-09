@@ -1,6 +1,6 @@
 ---
 name: ascendc-whitebox-design
-description: Ascend C 算子测试用例生成系统，支持白盒和组合覆盖两种测试模式。触发场景：(1) "为 X 算子生成测试用例" (2) "算子白盒/组合覆盖用例生成" (3) "generate whitebox/combinatorial-coverage test cases for operator"。
+description: Ascend C 算子测试用例生成系统，支持白盒和组合覆盖两种测试模式。触发场景：(1) "为 X 算子生成白盒/组合覆盖测试用例" (2) "算子白盒/组合覆盖用例生成" (3) "generate whitebox/combinatorial-coverage test cases for operator"。
 ---
 
 ## 当用户触发此 skill 时
