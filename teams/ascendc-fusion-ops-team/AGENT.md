@@ -232,30 +232,34 @@ python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constr
 
 ---
 
-### 知识回流触发点
+### 知识回流（必须执行）
 
-以下节点自动触发知识回流（MasterAgent 执行）：
-
-**触发条件**：`output/{op_name}/op_issues.json` 存在且自上次回流后有新增条目。
+> **这不是可选步骤。** MasterAgent 在以下时机必须执行回流命令，跳过回流视为流程违规。
 
 **触发时机**：
-1. **调试修复成功后** — compile_debugger 或 precision_debugger 修复成功、编译通过后
-2. **Cross Review 完成后** — cross_reviewer 返回 ISSUES_FOUND 且修复完成后
-3. **会话结束前** — 用户说"结束"、"完成"、"提交"时
+| 时机 | 触发条件 |
+|------|---------|
+| **调试修复成功后** | compile_debugger 或 precision_debugger 修复成功、编译/精度验证通过 |
+| **Cross Review 完成后** | cross_reviewer 发现问题并修复后 |
+| **Session 结束前** | 用户表示"结束"/"完成"/"提交" |
+
+**为什么必须执行**：调试过程中发现的 pitfall、API 行为、修复模式是最有价值的知识。不回流 = 下次开发同类算子时重复踩坑。
 
 **执行命令**：
 ```bash
 python scripts/fusion_ops/knowledge/reflux.py \
-  --op-issues output/{op_name}/op_issues.json \
+  --op-dir output/{op_name} \
   --platform {PLATFORM} \
   --op-name {op_name} \
   --notes-dir docs/knowledge/notes \
   --index-path docs/knowledge/knowledge_index.json
 ```
 
-**回流后**：
-- 如有新知识写入 → 重建索引：`python scripts/fusion_ops/knowledge/build_index.py --notes-dir docs/knowledge/notes --output docs/knowledge/knowledge_index.json --generate-summaries`
-- 向用户简要汇报："{N} 条新知识已提取，{M} 条写入正式目录，{K} 条待审核"
+`--op-dir` 模式会自动扫描该目录下的所有知识来源：op_issues.json、debug_report.md、precision_debug_report.md 等。
+
+**回流后必须执行**：
+1. 重建索引：`python scripts/fusion_ops/knowledge/build_index.py --notes-dir docs/knowledge/notes --output docs/knowledge/knowledge_index.json --generate-summaries`
+2. 向用户汇报：写入了几条新知识、内容摘要、写入位置
 
 ---
 
@@ -290,7 +294,8 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `AGENT.md`（headless 适配版）。AGENT.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
 13. **问题记录即时共享（op_issues.json）**：子 Agent 遇到编译失败修复、API 陷阱、非显然决策时，必须追加到 `output/{op_name}/op_issues.json`（结构化 JSON）。所有子 Agent 启动时必须 Read 此文件（如存在），避免同一算子开发过程中重复踩坑。op_issues.json 是流程内即时共享（给 agent 消费）
 14. **知识已注入，子 Agent 不需要自行搜索**：MasterAgent 在 dispatch 时已将相关知识注入 Task prompt。子 Agent 不需要运行 knowledge_match.py 或自行 Read 知识文件。遇到不确定的 API 行为时，Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 确认。
-15. **API 存在性二次确认**：引用 api_whitelist.md 断言某 API 不存在时，必须 Grep CANN 头文件 (`$ASCEND_HOME_PATH/include/`) 二次确认。api_whitelist.md 是人工维护的，可能滞后于实际 CANN 版本。编译错误不代表 API 不存在（可能是参数错误）
+15. **API 存在性验证**：对生成代码中使用的每一个 AscendC API，先在 `$ASCEND_HOME_PATH/include/` 中 Grep 确认其存在，再查阅 api_whitelist 核对参数签名。api_whitelist 可能过时，以头文件为准
+16. **调试修复后必须回流知识**：compile_debugger 或 precision_debugger 修复成功后，MasterAgent 必须执行 `python scripts/fusion_ops/knowledge/reflux.py --op-dir output/{op_name} --platform {PLATFORM} --op-name {op_name} --notes-dir docs/knowledge/notes --index-path docs/knowledge/knowledge_index.json`。这不是可选步骤——跳过回流意味着下一个算子开发会重复踩同样的坑
 
 ## 调度行为准则
 
