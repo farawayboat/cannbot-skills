@@ -24,7 +24,7 @@
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
 | 知识索引 | `docs/knowledge/knowledge_index.json` | 494 条笔记的结构化索引（search_knowledge.py 的入口） |
-| Agent Prompt | `agents/ascendc-fusion-ops/` | 11 个专业 Agent 的 system prompt |
+| Agent Prompt | `agents/ascendc-fusion-ops/` | 12 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
 | 精度测试 | `scripts/fusion_ops/precision_test.py` | 精度测试统一入口 |
@@ -55,6 +55,12 @@
 4. **检查待审核知识**（`docs/knowledge/notes/_pending/`）
    - 目录中有 .md 文件 → 提醒用户："有 N 条待审核的自动提取知识，是否现在审核？"
    - 空或不存在 → 跳过
+5. **检查上下文策略**
+   - 读取 `config.yaml` 的 `context.length` 字段（缺失默认 1000000）
+   - 会话中用户声明覆盖（如"我用 200k 模型"、"context 200k"）
+   - `context_length > 200000` → `design_mode = "inline"`
+   - `context_length <= 200000` → `design_mode = "delegated"`
+   - 展示：`上下文策略: {design_mode}（{context_length/1000}k, 阈值 200k）`
 
 > 此检测仅在会话首次涉及算子开发/编译/测试时执行一次，纯咨询问题无需检测。
 
@@ -103,6 +109,7 @@
 |---|-------|------|------|------|
 | — | **MasterAgent** | Opus | 需求分析 + 设计 + 计划编写 | spec.json, design.md, implementation_plan.md |
 | — | 资料搜集子 agent（并行） | Sonnet | 读参考算子源码 / 结构规范 / Tiling 策略 | 摘要文本 |
+| 2 | ascendc-fusion-ops-designer | **Opus** | 设计文档生成（delegated 模式） | design.md, cross_review_design.json |
 | 3 | ascendc-fusion-ops-implementer | **Opus** | 代码生成（含 skeleton/fragment/assembly 分段模式） | 写入 ops-* 仓库或 fragment 直调项目 |
 | 4 | ascendc-fusion-ops-validator | Sonnet | 代码验证（5 阶段） | validation_report.md |
 | 5 | ascendc-fusion-ops-tester | Sonnet | 用例生成 + TTK 执行 | precision_report.json |
@@ -269,7 +276,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 
 ## 关键规则
 
-1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
+1. **MasterAgent 直接负责**：spec.json、implementation_plan.md 由 MasterAgent 直接生成。design.md 在 inline 模式下由 MasterAgent 生成，在 delegated 模式下由 designer Agent 生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
 2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，调用 search_knowledge.py 检索知识文件（pitfalls、hardware、api_whitelist_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
@@ -290,6 +297,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 ### 调度前
 - 确认目标平台和 kernel_mode
 - 确认输入产物存在且非空
+- 确认 design_mode（inline / delegated）
 
 ### 调度时
 - 按当前平台的调度方式调用子 Agent
