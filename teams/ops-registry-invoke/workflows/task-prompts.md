@@ -11,11 +11,11 @@
 | 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代一-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代二-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
-| 2-迭代二-A1-P | `general` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代三-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
@@ -221,15 +221,15 @@ scene: test-design
 }
 ```
 
-## A1-Main主线代码开发
+## 新算子开发
 
 ```
 Task 调用参数：
 {
-  "description": "迭代 {N} 代码开发",
+  "description": "迭代 {N} 新算子开发",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行 迭代 {N} 代码开发任务。
+执行 迭代 {N} 新算子开发任务。
 
 【输入】
 - 详细设计文档：ops/{operator_name}/docs/DESIGN.md
@@ -247,7 +247,7 @@ Task 调用参数：
 }
 ```
 
-## A1-P穿刺任务迭代一专用强制并行
+## 模板穿刺-迭代一
 
 > ⚠️ **强制并行** - 所有穿刺Task + 主线Task 必须在同一次响应中同时发起
 
@@ -257,12 +257,10 @@ Task 调用参数：
 Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 {
-  "description": "穿刺验证 {TilingKey}",
+  "description": "模板穿刺 {TilingKey}",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-穿刺验证
-
-执行 Kernel 直调穿刺验证任务。
+执行模板穿刺任务。
 
 【任务信息】
 - Task Name: {task_name}
@@ -292,7 +290,7 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 }
 ```
 
-## A1-P穿刺任务迭代二专用强制并行
+## 模板穿刺-迭代二
 
 > ⚠️ **强制并行** - 迭代二主线Task + 所有穿刺Task 必须在同一次响应中同时发起
 
@@ -302,12 +300,10 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
 
 {
-  "description": "迭代二穿刺验证 {任务名称}",
+  "description": "模板穿刺 {任务名称}",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-穿刺验证
-
-执行迭代二穿刺验证任务（验证迭代三任务）。
+执行模板穿刺任务（验证迭代三任务）。
 
 【任务信息】
 - Task Name: {task_name}
@@ -398,15 +394,15 @@ scene: test-development
 }
 ```
 
-## 迭代二-代码整合
+## 算子迭代
 
 ```
 Task 调用参数：
 {
-  "description": "迭代二 代码整合",
+  "description": "迭代二 算子迭代",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行迭代二代码整合任务（基于穿刺结果）。
+执行算子迭代任务（基于穿刺结果）。
 
 【输入】
 - 骨架代码：ops/{operator_name}/op_kernel/（迭代一主线）
@@ -441,22 +437,22 @@ Task 调用参数：
 }
 ```
 
-## 汇合验证
+## 联调验证
 
 ```
 Task 调用参数：
 {
-  "description": "迭代 {N} 汇合验证",
+  "description": "迭代 {N} 联调验证",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行 迭代 {N} 汇合验证（联合调试）任务。
+执行 迭代 {N} 联调验证任务。
 
 【输入】
 - 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
 
 【输出】
-- 汇合验证报告：ops/{operator_name}/tests/reports/iter{N}-integration-report.md
+- 联调验证报告：ops/{operator_name}/tests/reports/iter{N}-integration-report.md
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
