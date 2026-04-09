@@ -335,7 +335,7 @@ MasterAgent 读取 designer 返回的摘要：
 
 gate_check 和质量自检通过后，执行设计交叉审查。
 
-**调度**：ascendc-fusion-ops-cross-reviewer (`model = "sonnet"`)
+**调度**：ascendc-fusion-ops-cross-reviewer
 **传入**：
 - review_mode: design_review
 - spec: output/{op_name}/spec.json

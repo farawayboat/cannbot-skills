@@ -169,6 +169,9 @@ tools:
   opstest: ""
   opencode_bin: ""
 
+context:
+  length: 1000000   # 模型上下文长度（token），> 200k 设计内联，<= 200k 委托 designer Agent
+
 direct_invoke:
   output_dir: ""    # 直调模式输出目录，为空时交互询问
 

@@ -27,7 +27,7 @@
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
 | 知识索引 | `docs/knowledge/knowledge_index.json` | 494 条笔记的结构化索引（search_knowledge.py 的入口） |
-| Agent Prompt | `agents/ascendc-fusion-ops/` | 12 个专业 Agent 的 system prompt |
+| Agent Prompt | `agents/ascendc-fusion-ops/` | 10 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
 | 精度测试 | `scripts/fusion_ops/precision_test.py` | 精度测试统一入口 |
