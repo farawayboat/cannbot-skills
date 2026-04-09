@@ -1,3 +1,23 @@
+## 执行检查清单
+
+**每完成一步必须输出完成标记，不得跳过任何 ⛔ 步骤：**
+
+- `[ ] D1` — spec.json 生成 + post_spec gate PASSED
+- `[ ] D2` — design.md 生成 + post_design gate PASSED
+- `[ ] D2-QC` — 质量自检（逐项输出 ✓/✗）
+- `[ ] D2.5` — ⛔ cross review PASSED（不可跳过）
+- `[ ] D2-CONFIRM` — ⛔ 展示摘要 + 用户确认（不可跳过）
+- `[ ] D3` — implementation_plan.md 生成
+- `[ ] D4` — 骨架代码生成
+- `[ ] D5` — implementer 填充代码 + 编译通过
+- `[ ] D6` — 测试脚本生成
+- `[ ] D7` — 精度测试通过
+- `[ ] D8` — 汇总报告
+
+**每完成一步，必须输出 `[x] D{N} — {结果摘要}`，然后再进入下一步。**
+
+---
+
 # Kernel 直调模式工作流
 
 ## 适用条件
@@ -331,9 +351,7 @@ MasterAgent 读取 designer 返回的摘要：
 
 ## D2.5：Design Cross Review
 
-> **delegated 模式跳过**：`design_mode == "delegated"` 时，cross-review 已由 designer Agent 内部完成，此步骤跳过。
-
-**⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
+**⛔ 不可跳过**：所有算子（包括直调模式、delegated 模式、简单算子）都必须执行交叉审查。不得以任何理由跳过。
 
 gate_check 和质量自检通过后，执行设计交叉审查。
 

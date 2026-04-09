@@ -1,6 +1,28 @@
 # 交互式流程（新建算子）
 
-### Step 1：需求分析 — MasterAgent 直接执行
+## 执行 Checklist
+
+每完成一步必须输出完成标记，不得跳过 ⛔ 标记的步骤：
+
+- `[ ] Step 1` — spec.json 生成 + post_spec gate 通过
+- `[ ] Step 2.0` — 设计模板（用户选择跳过则标注）
+- `[ ] Step 2.1` — design.md 生成 + post_design gate 通过
+- `[ ] Step 2.1-QC` — 设计质量自检（输出 ✓/✗ 清单）⛔
+- `[ ] Step 2.1.5` — cross review 通过 ⛔
+- `[ ] Step 2.1.6` — 展示设计摘要 + 用户确认 ⛔
+- `[ ] Step 2.2` — 骨架生成
+- `[ ] Step 2.3` — 测试先行
+- `[ ] Step 3` — dispatch implementer
+- `[ ] Step 4` — 编译验证 + 精度测试
+- `[ ] Step 5` — 汇总报告
+
+**每完成一个 Step，必须输出 `[x] StepN — 结果` 标记。**
+
+---
+
+<function_calls>
+<invoke name="Bash">
+<parameter name="command">cd /mnt/workspace/code/opensource_skill && head -3 teams/ascendc-fusion-ops-team/references/workflows/new_operator.md
 
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
 
