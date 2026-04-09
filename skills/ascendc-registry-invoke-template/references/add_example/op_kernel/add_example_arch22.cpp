@@ -9,15 +9,15 @@
  */
 
 /*!
- * \file add_example_arch32.cpp
- * \brief AddExample 算子 kernel 入口（arch32 架构）
+ * \file add_example_arch22.cpp
+ * \brief AddExample 算子 kernel 入口（arch22 架构）
  * 
  * 模板参数说明（与 add_example_tiling_key.h 中 ASCENDC_TPL_ARGS_DECL 定义对应）：
  *   - D_T_X: 数据类型，由 ASCENDC_TPL_DATATYPE_DECL 定义
  *   - BUFFER_MODE: 缓冲模式（0=单缓冲, 1=双缓冲），由 ASCENDC_TPL_UINT_DECL 定义
  */
 
-#include "arch32/add_example.h"
+#include "arch22/add_example.h"
 
 template <typename D_T_X, int BUFFER_MODE>
 __global__ __aicore__ void add_example(GM_ADDR x, GM_ADDR y, GM_ADDR z, GM_ADDR workspace, GM_ADDR tiling)

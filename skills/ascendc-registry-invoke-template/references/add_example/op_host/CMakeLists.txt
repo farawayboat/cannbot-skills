@@ -36,7 +36,7 @@ if(ASCEND_COMPUTE_UNIT STREQUAL "ascend950")
 else()
     # Arch32 chips: ascend910b, ascend910_93, etc.
     list(APPEND host_ops_tiling_srcs
-        ${CMAKE_CURRENT_SOURCE_DIR}/arch32/add_example_tiling.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/arch22/add_example_tiling.cpp
     )
 endif()
 

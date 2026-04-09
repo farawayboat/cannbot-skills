@@ -6,7 +6,7 @@
 # Types: skill, agent, team
 
 # Skills
-skill:ascendc-docs-write
+skill:ascendc-docs-gen
 skill:ascendc-performance-analysis
 skill:ascendc-direct-invoke-template
 skill:ascendc-registry-invoke-template

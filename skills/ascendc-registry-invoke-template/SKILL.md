@@ -53,12 +53,12 @@ add_example/
 ├── op_host/            # Host侧实现
 │   ├── add_example_def.cpp       # 算子定义
 │   ├── add_example_infershape.cpp # Shape推导
-│   ├── arch32/                    # Ascend910B Tiling
+│   ├── arch22/                    # Ascend910B Tiling
 │   └── arch35/                    # Ascend950 Tiling
 ├── op_kernel/          # Kernel侧实现
-│   ├── add_example_arch32.cpp    # Ascend910B Kernel
+│   ├── add_example_arch22.cpp    # Ascend910B Kernel
 │   ├── add_example_arch35.cpp    # Ascend950 Kernel
-│   ├── arch32/                    # Ascend910B 实现头文件
+│   ├── arch22/                    # Ascend910B 实现头文件
 │   └── arch35/                    # Ascend950 实现头文件
 ├── op_api/             # ACLNN接口
 │   ├── aclnn_add_example.cpp/h   # L2 API（对外接口）
@@ -91,7 +91,7 @@ add_example/
 - 算子原型高级配置
 - Tiling模板编程
 - 多硬件平台差异化注册
-- 代际隔离（arch32/arch35）
+- 代际隔离（arch22/arch35）
 - 图模式适配
 - aclnn接口配置
 - 常见问题与约束条件

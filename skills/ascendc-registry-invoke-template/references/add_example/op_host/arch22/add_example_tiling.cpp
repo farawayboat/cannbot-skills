@@ -17,8 +17,8 @@
 #include "op_common/log/log.h"
 #include "op_common/op_host/util/math_util.h"
 #include "op_common/op_host/util/platform_util.h"
-#include "../../op_kernel/arch32/add_example_tiling_data.h"
-#include "../../op_kernel/arch32/add_example_tiling_key.h"
+#include "../../op_kernel/arch22/add_example_tiling_data.h"
+#include "../../op_kernel/arch22/add_example_tiling_key.h"
 
 namespace optiling {
 
@@ -146,7 +146,7 @@ static ge::graphStatus AddExampleTilingFunc(gert::TilingContext* context)
 
     // 5、设置 TilingKey
     // 参数顺序与add_example_tiling_key.h中 ASCENDC_TPL_ARGS_DECL 定义一致
-    // 参数会映射到add_example_arch32.cpp中kernel 入口模板参数：add_example<D_T_X, BUFFER_MODE>
+    // 参数会映射到add_example_arch22.cpp中kernel 入口模板参数：add_example<D_T_X, BUFFER_MODE>
     uint32_t dTypeX = static_cast<uint32_t>(dataType);
     ASCENDC_TPL_SEL_PARAM(context, dTypeX, useDoubleBuffer);
     return ge::GRAPH_SUCCESS;

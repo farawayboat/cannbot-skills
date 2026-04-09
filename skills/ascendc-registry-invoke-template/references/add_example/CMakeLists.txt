@@ -14,7 +14,7 @@ find_package(ASC REQUIRED)
 
 # =============================================================================
 # 架构代际配置
-# arch32: ascend910b, ascend910_93 -> add_example_arch32.cpp
+# arch22: ascend910b, ascend910_93 -> add_example_arch22.cpp
 # arch35: ascend950            -> add_example_arch35.cpp
 # =============================================================================
 

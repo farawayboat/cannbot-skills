@@ -24,8 +24,8 @@
 | **TilingKey** | 区分不同kernel实现分支的标识 | `op_kernel/arch*/{op}_tiling_key.h` |
 | **BlockDim** | 核函数执行的核数 | Tiling中设置 |
 | **Workspace** | Global Memory工作内存 | Tiling中设置 |
-| **核函数** | AI Core上执行的函数 | `op_kernel/{op}_arch32.cpp` |
-| **代际隔离** | 不同芯片架构的代码隔离 | `arch32/` `arch35/` |
+| **核函数** | AI Core上执行的函数 | `op_kernel/{op}_arch22.cpp` |
+| **代际隔离** | 不同芯片架构的代码隔离 | `arch22/` `arch35/` |
 | **L0 API** | 算子内部实现接口 | `op_api/{op}.cpp` `op_api/{op}.h` |
 | **L2 API** | 对外暴露的ACLNN接口 | `op_api/aclnn_{op}.cpp` `op_api/aclnn_{op}.h` |
 
@@ -59,7 +59,7 @@
 #define ELEMENTWISE_TPL_SCH_MODE_1 1
 ```
 
-**完整定义参考**：`references/add_example/op_kernel/arch32/add_example_tiling_key.h`
+**完整定义参考**：`references/add_example/op_kernel/arch22/add_example_tiling_key.h`
 
 ### 步骤2：Host侧自动配置TilingKey
 
@@ -69,7 +69,7 @@
 context->SetTilingKey(GET_TPL_TILING_KEY(ELEMENTWISE_TPL_SCH_MODE_0));
 ```
 
-**完整实现参考**：`references/add_example/op_host/arch32/add_example_tiling.cpp`
+**完整实现参考**：`references/add_example/op_host/arch22/add_example_tiling.cpp`
 
 ### 步骤3：Kernel侧模板实现
 
@@ -82,7 +82,7 @@ if constexpr (schMode == static_cast<uint32_t>(AddExampleTilingKey::TILING_KEY_E
 }
 ```
 
-**完整实现参考**：`references/add_example/op_kernel/add_example_arch32.cpp`
+**完整实现参考**：`references/add_example/op_kernel/add_example_arch22.cpp`
 
 ### 模板参数宏
 
@@ -123,9 +123,9 @@ struct AddExampleTilingData {
 ### Host/Kernel侧使用
 
 **完整使用示例参考**：
-- 定义：`references/add_example/op_kernel/arch32/add_example_tiling_data.h`
-- Host侧：`references/add_example/op_host/arch32/add_example_tiling.cpp`
-- Kernel侧：`references/add_example/op_kernel/add_example_arch32.cpp`
+- 定义：`references/add_example/op_kernel/arch22/add_example_tiling_data.h`
+- Host侧：`references/add_example/op_host/arch22/add_example_tiling.cpp`
+- Kernel侧：`references/add_example/op_kernel/add_example_arch22.cpp`
 
 ### 使用约束
 
@@ -181,9 +181,9 @@ workspaceSizes[0] = sysWorkspaceSize + usrWorkspaceSize;
 | ACLNN接口 | ❌ 共用 |
 | IR定义 | ❌ 共用 |
 | CMakeLists.txt | ✅ 芯片号列表 |
-| op_host/arch32 | ✅ 隔离 |
+| op_host/arch22 | ✅ 隔离 |
 | op_host/arch35 | ✅ 隔离 |
-| op_kernel/arch32 | ✅ 隔离 |
+| op_kernel/arch22 | ✅ 隔离 |
 | op_kernel/arch35 | ✅ 隔离 |
 
 ### Kernel入口配置
@@ -191,7 +191,7 @@ workspaceSizes[0] = sysWorkspaceSize + usrWorkspaceSize;
 通过 `ExtendCfgInfo` 配置不同架构的Kernel入口：
 
 ```c++
-.ExtendCfgInfo("opFile.value", "add_example_arch32");
+.ExtendCfgInfo("opFile.value", "add_example_arch22");
 ```
 
 **完整配置参考**：`references/add_example/op_host/add_example_def.cpp`
@@ -200,7 +200,7 @@ workspaceSizes[0] = sysWorkspaceSize + usrWorkspaceSize;
 
 | 配置值 | Kernel入口文件 | TilingData/TilingKey目录 |
 | ------ | -------------- | ------------------------ |
-| `{op_name}_arch32` | `{op_name}_arch32.cpp` | `op_kernel/arch32/` |
+| `{op_name}_arch22` | `{op_name}_arch22.cpp` | `op_kernel/arch22/` |
 | `{op_name}_arch35` | `{op_name}_arch35.cpp` | `op_kernel/arch35/` |
 
 > **重要**：

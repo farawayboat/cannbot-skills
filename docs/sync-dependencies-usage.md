@@ -434,7 +434,7 @@ team_agents=(
 
 # Skills
 skill:ascendc-docs-search
-skill:ascendc-docs-write
+skill:ascendc-docs-gen
 
 # Agents
 agent:ascendc-ops-architect
@@ -461,7 +461,7 @@ ascendc-docs-search
 ```
 # Skills
 skill:ascendc-docs-search
-skill:ascendc-docs-write
+skill:ascendc-docs-gen
 skill:ascendc-performance-analysis
 skill:ascendc-direct-invoke-template
 skill:ascendc-registry-invoke-template
