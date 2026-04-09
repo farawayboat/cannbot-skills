@@ -138,7 +138,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 - context_length > 200k → MasterAgent 直接撰写 design（D2 正常流程）
 - context_length <= 200k → 委托子 agent 撰写 design（D2-delegated 模式）
 
-> 向用户展示时直接显示数值（如"模型上下文：1000000 tokens"），不要展示 design_mode、context_length 等内部变量名。
+> 向用户展示时显示为"模型上下文：> 200k"或"模型上下文：≤ 200k"，不要展示 design_mode、inline/delegated 等内部变量。
 
 ### Spec 生成与门禁
 
