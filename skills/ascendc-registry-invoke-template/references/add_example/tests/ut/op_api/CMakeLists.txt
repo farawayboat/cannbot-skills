@@ -67,7 +67,7 @@ add_executable(${UT_EXE}
 target_include_directories(${UT_EXE} PRIVATE
     ${UT_COMMON_INCLUDE_DIRS}
     ${OP_API_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch32
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch22
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch35
 )
 

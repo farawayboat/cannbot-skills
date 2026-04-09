@@ -21,15 +21,15 @@ ${op_name}/
 │   ├── {op}_def.cpp           # 算子定义（必需）
 │   ├── {op}_infershape.cpp    # Shape推导
 │   ├── CMakeLists.txt
-│   ├── arch32/                 # Ascend910B架构
+│   ├── arch22/                 # Ascend910B架构
 │   │   └── {op}_tiling.cpp    # Tiling实现
 │   └── arch35/                 # Ascend950架构
 │       └── {op}_tiling.cpp
 ├── op_kernel/                  # Kernel侧实现（必需）
 │   ├── CMakeLists.txt
-│   ├── {op}_arch32.cpp        # Kernel入口（arch32）
+│   ├── {op}_arch22.cpp        # Kernel入口（arch22）
 │   ├── {op}_arch35.cpp        # Kernel入口（arch35）
-│   ├── arch32/                 # Ascend910B实现
+│   ├── arch22/                 # Ascend910B实现
 │   │   ├── {op}.h             # Kernel类定义
 │   │   ├── {op}_tiling_data.h # TilingData结构体
 │   │   └── {op}_tiling_key.h  # TilingKey定义
@@ -132,7 +132,7 @@ Tiling流程包括：
 context->SetTilingKey(GET_TPL_TILING_KEY(ELEMENTWISE_TPL_SCH_MODE_0));
 ```
 
-**完整实现参考**：`references/add_example/op_host/arch32/add_example_tiling.cpp`
+**完整实现参考**：`references/add_example/op_host/arch22/add_example_tiling.cpp`
 
 ### TilingKey定义
 
@@ -172,7 +172,7 @@ __global__ __aicore__ void {op_name}(
 )
 ```
 
-**完整实现参考**：`references/add_example/op_kernel/add_example_arch32.cpp`
+**完整实现参考**：`references/add_example/op_kernel/add_example_arch22.cpp`
 
 > **注意**：
 > - 参数顺序固定为：**输入 → 输出 → workspace → tiling**
@@ -186,8 +186,8 @@ __global__ __aicore__ void {op_name}(
 - **Process()**: 执行计算逻辑
 
 **完整实现参考**：
-- Kernel类：`references/add_example/op_kernel/arch32/add_example.h`
-- 调用示例：`references/add_example/op_kernel/add_example_arch32.cpp`
+- Kernel类：`references/add_example/op_kernel/arch22/add_example.h`
+- 调用示例：`references/add_example/op_kernel/add_example_arch22.cpp`
 
 ### Kernel执行流程
 

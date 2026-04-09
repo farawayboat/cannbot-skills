@@ -25,7 +25,7 @@ else()
     npu_op_kernel_sources(ascendc_kernels
         OP_TYPE AddExample
         KERNEL_DIR .
-        KERNEL_FILE add_example_arch32.cpp
+        KERNEL_FILE add_example_arch22.cpp
     )
 endif()
 

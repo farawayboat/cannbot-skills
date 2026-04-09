@@ -49,7 +49,7 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 1. **前置检查** - 验证 4 项关键设计点：
    | 检查项 | 设计文档章节 | 验证文件/位置 |
    |-------|-------------|--------------|
-   | 芯片号+架构 | "基本信息" | 代码目录 arch32/arch35 |
+   | 芯片号+架构 | "基本信息" | 代码目录 arch22/arch35 |
    | ACLNN接口参数 | "ACLNN API 接口定义" | op_api/aclnn_*.cpp |
    | TilingKey定义 | "模板划分总览" | op_kernel/*_tiling_key.h |
    | TilingData结构 | "TilingData 结构体定义" | op_kernel/*_tiling_data.h |
@@ -296,7 +296,7 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 查阅 `ascendc-registry-invoke-template` 技能的以下资源：
 - **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
 - **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
-- **add_example/** - 完整算子示例（含arch32/arch35实现、UT/ST测试）
+- **add_example/** - 完整算子示例（含arch22/arch35实现、UT/ST测试）
 
 </details>
 

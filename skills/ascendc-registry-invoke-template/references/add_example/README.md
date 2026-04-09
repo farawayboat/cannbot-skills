@@ -24,10 +24,10 @@ add_example/
 ├── op_host/                    # Host 侧代码
 │   ├── add_example_def.cpp     # 算子定义
 │   ├── add_example_infershape.cpp  # 形状推导
-│   ├── arch32/                 # arch32 架构 Tiling
+│   ├── arch22/                 # arch22 架构 Tiling
 │   └── arch35/                 # arch35 架构 Tiling
 ├── op_kernel/                  # Kernel 侧代码
-│   ├── arch32/                 # arch32 架构实现
+│   ├── arch22/                 # arch22 架构实现
 │   └── arch35/                 # arch35 架构实现
 ├── op_api/                     # ACLNN 接口
 │   ├── aclnn_add_example.cpp   # L2 API 实现

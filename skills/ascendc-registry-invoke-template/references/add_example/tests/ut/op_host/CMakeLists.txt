@@ -31,8 +31,8 @@ if(SOC_VERSION STREQUAL "Ascend950")
     set(TILING_SRC ${OP_HOST_DIR}/arch35/${OP_NAME}_tiling.cpp)
     set(TILING_DATA_H ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch35/${OP_NAME}_tiling_data.h)
 else()
-    set(TILING_SRC ${OP_HOST_DIR}/arch32/${OP_NAME}_tiling.cpp)
-    set(TILING_DATA_H ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch32/${OP_NAME}_tiling_data.h)
+    set(TILING_SRC ${OP_HOST_DIR}/arch22/${OP_NAME}_tiling.cpp)
+    set(TILING_DATA_H ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch22/${OP_NAME}_tiling_data.h)
 endif()
 
 set(OP_HOST_SRCS
@@ -68,9 +68,9 @@ add_library(${OP_HOST_SO} SHARED
 target_include_directories(${OP_HOST_SO} PRIVATE
     ${UT_COMMON_INCLUDE_DIRS}
     ${OP_HOST_DIR}
-    ${OP_HOST_DIR}/arch32
+    ${OP_HOST_DIR}/arch22
     ${OP_HOST_DIR}/arch35
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch32
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch22
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch35
 )
 
@@ -111,9 +111,9 @@ add_executable(${UT_EXE}
 target_include_directories(${UT_EXE} PRIVATE
     ${UT_COMMON_INCLUDE_DIRS}
     ${OP_HOST_DIR}
-    ${OP_HOST_DIR}/arch32
+    ${OP_HOST_DIR}/arch22
     ${OP_HOST_DIR}/arch35
-    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch32
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch22
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch35
 )
 

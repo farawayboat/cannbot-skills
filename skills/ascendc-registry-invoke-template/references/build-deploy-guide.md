@@ -64,7 +64,7 @@ npu_op_package(${package_name}
 
 | 架构 | 芯片 | Kernel入口 |
 |------|------|------------|
-| arch32 | ascend910b, ascend910_93 | `{op}_arch32.cpp` |
+| arch22 | ascend910b, ascend910_93 | `{op}_arch22.cpp` |
 | arch35 | ascend950 | `{op}_arch35.cpp` |
 
 > **注意**：cmake 默认 `make` 不编译 kernel binary，需使用 `bash build.sh` 或 `cmake --build . --target all binary package`

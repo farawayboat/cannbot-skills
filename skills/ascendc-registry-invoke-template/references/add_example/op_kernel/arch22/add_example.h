@@ -10,7 +10,7 @@
 
 /*!
  * \file add_example.h
- * \brief AddExample 算子 kernel 类定义（arch32 架构）
+ * \brief AddExample 算子 kernel 类定义（arch22 架构）
  * 
  * 模板参数说明：
  *   - T: 数据类型（float/int32_t）
