@@ -26,14 +26,14 @@
 |------|------|------|
 | 算子目录 | `teams/ascendc-fusion-ops-team/references/operator_catalog.json` | 694 个算子的结构化元数据 |
 | 文档与知识 | `docs/` | 103 个 CANN 官方 MD 文件 + `knowledge/` 平台隔离知识库（`950/`、`910b/` 子目录） |
-| API 速查表 | `docs/knowledge/compiled/api_whitelist_index_*.md` | API 名称分类索引（MasterAgent 设计时速查） |
+| 知识索引 | `docs/knowledge/knowledge_index.json` | 494 条笔记的结构化索引（search_knowledge.py 的入口） |
 | Agent Prompt | `agents/ascendc-fusion-ops/` | 11 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
 | 精度测试 | `scripts/fusion_ops/precision_test.py` | 精度测试统一入口 |
 | 实验评测 | `scripts/fusion_ops/experiment/` | Agent 系统自身的评测框架（非算子开发者功能） |
 | 工作输出 | `output/` | Agent 中间产物（spec.json、design.md 等） |
-| 知识卡片 | `docs/knowledge/notes/knowledge_cards/` | 可复用技术模式（按 pattern×platform 编译到 compiled/） |
+| 知识卡片 | `docs/knowledge/notes/knowledge_cards/` | 可复用技术模式（通过 search_knowledge.py 按需检索） |
 | 算子卡片 | `docs/knowledge/notes/operator_cards/` | 具体算子实现方案（按需单读，不编译） |
 
 目标代码仓库位于上级目录：
@@ -116,7 +116,7 @@
 | 10 | ascendc-fusion-ops-architect | Sonnet | 系统变更审查 | reviews/review_N.json |
 | 2.7 | ascendc-fusion-ops-cross-reviewer | **Opus** | 产物-输入一致性校验 + 已知陷阱审查 | cross_review_*.json |
 | 11 | ascendc-fusion-ops-spec-reviewer | Sonnet | Spec 合规审查 | spec_review.json |
-| 12 | ~~ascendc-fusion-ops-knowledge~~ | ~~Sonnet~~ | ~~知识库检索（已废弃 — MasterAgent 直读 compiled/）~~ | ~~answers JSON~~ |
+| 12 | ~~ascendc-fusion-ops-knowledge~~ | ~~Sonnet~~ | ~~知识库检索（已废弃 — 知识通过 search_knowledge.py 检索）~~ | ~~answers JSON~~ |
 
 **调度规则**：Opus Agent 不指定 `model` 参数（默认），Sonnet Agent 指定 `model = "sonnet"`。
 
@@ -144,32 +144,23 @@
 
 **知识库路径约定**：
 - MasterAgent 在确定目标平台后，设置：
-  - `KNOWLEDGE_INDEX = docs/knowledge/knowledge_index.json`（search_knowledge.py 的索引入口）
-  - `NOTES_BASE = docs/knowledge`（笔记根目录）
-  - `PLATFORM_SUFFIX`：ascend950 → `950_regbase`，ascend910b → `910b_membase`（向后兼容，保留）
-  - `COMPILED_DIR = docs/knowledge/compiled`（Phase 1 回退备用，保留）
-- **知识检索方式（新）**：通过 `search_knowledge.py` 按需语义检索，替代直接 Read compiled/ 文件：
+  - `PLATFORM`：`910b-membase` 或 `950-regbase`
+- **知识检索方式**：通过 `search_knowledge.py` 按需语义检索：
   ```bash
   python scripts/fusion_ops/knowledge/search_knowledge.py \
-      --query "{查询意图}" \
-      --platform "{PLATFORM_SUFFIX}" \
+      --query "{查询关键词}" \
+      --platform "{PLATFORM}" \
       --budget {TOKEN_BUDGET} \
       --index-path docs/knowledge/knowledge_index.json \
       --notes-base docs/knowledge \
       [--sources-json output/{op_name}/knowledge/sources.json] \
       [--agent {agent_name}] \
-      [--stage {step_name}]
+      [--stage all]
   ```
-  检索结果写入 `output/{op_name}/knowledge/{agent}_{stage}.md`，由 MasterAgent 读取后注入子 Agent prompt。
-- **回退（Phase 1 兜底）**：search_knowledge.py 检索失败或结果不足时，仍可直接 Read compiled/ 文件：
-  - 硬件约束：`{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
-  - 已知陷阱：`{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
-  - API 速查表：`{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
-  - API 白名单（完整）：`{COMPILED_DIR}/api_whitelist_{PLATFORM_SUFFIX}.md`（由 API 查询 agent 读取）
-  - 知识卡片：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`
-  - 知识卡片（通用）：`{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
-- 算子卡片：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 search_knowledge）
-- 平台无关文件（operator_cards 等）在 `docs/knowledge/notes/` 下各子目录中
+  检索结果直接输出 markdown 到 stdout。MasterAgent 保存到 `output/{op_name}/knowledge/{agent}_{stage}.md` 后读取并注入子 Agent prompt。
+- **candidates 模式**（可选）：加 `--output-mode candidates` 输出 JSON 候选列表（含摘要），MasterAgent 可先审候选再按需读全文
+- **算子卡片**：直接 Read `docs/knowledge/notes/operator_cards/{name}.md`（不通过 search_knowledge）
+- **所有知识通过 search_knowledge.py 检索获取**
 
 ---
 
@@ -206,7 +197,7 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 **Step 0：确定算子和平台**
 - 从用户消息 / 当前会话上下文提取 op_name
   - 提取不到 → AskUserQuestion("请问是哪个算子？")
-- 确定目标平台 → 设置 COMPILED_DIR + PLATFORM_SUFFIX
+- 确定目标平台 → 设置 PLATFORM（910b-membase 或 950-regbase）
   - 不确定 → AskUserQuestion("目标平台是 ascend950 还是 ascend910b？")
 - 定位代码目录（ops-math / ops-nn / ops-cv / ops-transformer）
 
@@ -228,12 +219,6 @@ python scripts/fusion_ops/knowledge/search_knowledge.py --query "precision pitfa
 # 硬件约束
 python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constraints {platform}" --platform "{PLATFORM_SUFFIX}" --budget 3000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent precision_debugger --stage debug >> output/{op_name}/knowledge/pitfalls_debug.md
 ```
-**回退（Phase 1）**：search_knowledge.py 不可用时，直接 Read：
-- `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md`（全文）
-- `{COMPILED_DIR}/pitfalls_common.md`（全文）
-- `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md`（全文）
-- 当前算子使用的 API 信息（从 design.md 提取）
-
 **Step 3：进入精度调试循环**
 参考当前 Step 的 workflow 文件中的调度信息，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。
 循环最多 10 轮，每轮：调度 precision_debugger → 读摘要 → 编译 → 调度 tester → 读报告。
@@ -278,14 +263,14 @@ python scripts/fusion_ops/knowledge/reflux.py \
 ```
 GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt 内容不变。
 
-**知识注入**：MasterAgent 在 Step 1 确定目标平台后，调用 search_knowledge.py 检索相关知识，在后续 dispatch 时将检索结果注入子 agent prompt。search_knowledge.py 不可用时回退到直接 Read compiled/ 知识文件。详见 workflow 文件中每个 Step 的注入模板。
+**知识注入**：MasterAgent 在 Step 1 确定目标平台后，调用 search_knowledge.py 检索相关知识，在后续 dispatch 时将检索结果注入子 agent prompt。详见 workflow 文件中每个 Step 的注入模板。
 
 ---
 
 ## 关键规则
 
 1. **MasterAgent 直接负责**：spec.json、design.md、implementation_plan.md 由 MasterAgent 直接生成（参考 teams/ascendc-fusion-ops-team/references/guidelines/ 下的执行指南）。代码编写、调试、审查通过 dispatch 子 agent 完成。**不可跳步**：即使算子看起来简单，也必须按 new_operator.md 的 Step 顺序逐步执行，因为每个 Step 的产物（spec.json → design.md → 代码）是下一个 Step 的输入依赖
-2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，直接 Read compiled/ 知识文件（pitfalls、hardware、api_whitelist_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
+2. **知识主动注入（Active Injection）**：MasterAgent 在确定目标平台后，调用 search_knowledge.py 检索知识文件（pitfalls、hardware、api_whitelist_index），将相关内容注入子 Agent 的 Task prompt。不再依赖子 Agent 自行读取知识文件。具体注入内容见 workflow 文件中每个 Step 的注入模板。API 白名单（3500+ 行）由专门的 API 查询 agent 按需读取和筛选，MasterAgent 不全量读取。
 3. **结构化交接**：Agent 间通过 `output/<op_name>/` 下的文件传递信息，不通过自然语言复述
 4. **子 Agent 自助加载**：每个子 Agent 内置"自助资源协议"，自行 Read() 知识文件和参考代码
 5. **不覆盖现有算子**：写入代码前检查目标目录是否已存在
@@ -293,7 +278,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 7. **validate_op.py 运行方式**：`python scripts/fusion_ops/validate_op.py <op_dir>`
 8. **修改后必须验证**：禁止未经验证就向用户汇报"已完成"
 9. **不确定时必须确认，禁止盲猜**：交互模式用 AskUserQuestion 确认；Driver 模式记录不确定项并选最保守方案
-10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（`docs/knowledge/compiled/api_whitelist_*.md`、`docs/knowledge/compiled/hardware_*.md`、`docs/knowledge/compiled/pitfalls_*.md` 等）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
+10. **代码判定必须有文档依据**：对生成代码做编译性、正确性、性能判定时，必须引用具体文档出处（通过 search_knowledge.py 检索 api_whitelist、hardware、pitfalls 等知识）。不得仅凭预训练知识下结论。典型场景：断言 API 存在/不存在、判定内存空间用法错误、判定指令不支持某 dtype。禁止从编译错误日志归纳推断 API 不存在（编译报错可能是参数错误、上下文错误，不代表 API 本身不存在）
 11. **校验脚本不硬编码领域知识**：`gate_check.py` 等校验脚本的检查规则必须从权威源（如 `api_whitelist.md`）动态加载，禁止在代码中硬编码 API 名单、枚举值等领域知识。知识只存一份，脚本去读它
 12. **CLAUDE.md 与 agent.md 同步**：对 `CLAUDE.md` 的任何修改必须运行 `python scripts/fusion_ops/gen_agent_md.py` 重新生成 `AGENT.md`（headless 适配版）。AGENT.md 是 opencode 单会话 runner 的系统指令，由脚本从 CLAUDE.md 自动生成，不要手动编辑
 13. **问题记录即时共享（op_issues.json）**：子 Agent 遇到编译失败修复、API 陷阱、非显然决策时，必须追加到 `output/{op_name}/op_issues.json`（结构化 JSON）。所有子 Agent 启动时必须 Read 此文件（如存在），避免同一算子开发过程中重复踩坑。op_issues.json 是流程内即时共享（给 agent 消费）
@@ -317,10 +302,10 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - FAIL → 进入修复流程
 
 ### 知识注入时机
-- **设计阶段（Step 2.1）**：MasterAgent 调用 search_knowledge.py（查询硬件约束、陷阱、API 索引），读取检索结果用于写 design 草稿；search_knowledge.py 失败时回退到直读 compiled/hardware_*, pitfalls_*, api_whitelist_index_*
-- **实现阶段（Step 3）**：MasterAgent 从 search_knowledge.py 检索结果中筛选相关条目，注入 implementer 的 Task prompt；回退时从已读的 compiled/ 文件中提取
-- **调试阶段**：MasterAgent 调用 search_knowledge.py（查询 pitfalls、hardware、API 信息）并全量注入 debugger 的 Task prompt；回退时直读 compiled/pitfalls_* + compiled/hardware_*
-- **咨询模式（模式 3）**：MasterAgent 调用 search_knowledge.py 检索后回答用户问题；回退时直读 compiled/
+- **设计阶段（Step 2.1）**：MasterAgent 调用 search_knowledge.py（查询硬件约束、陷阱、API 索引），读取检索结果用于写 design 草稿
+- **实现阶段（Step 3）**：MasterAgent 从 search_knowledge.py 检索结果中筛选相关条目，注入 implementer 的 Task prompt
+- **调试阶段**：MasterAgent 调用 search_knowledge.py（查询 pitfalls、hardware、API 信息）并全量注入 debugger 的 Task prompt
+- **咨询模式（模式 3）**：MasterAgent 调用 search_knowledge.py 检索后回答用户问题
 
 ### 分段开发模式（Fragment Mode）
 
