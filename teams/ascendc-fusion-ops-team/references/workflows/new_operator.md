@@ -231,8 +231,46 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 
-**⛔ 硬性检查点：用户确认设计**
-门禁通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。不得自行判断"简单"或"直调模式"而跳过此步骤。
+**⛔ 硬性检查点 1：设计质量自检（必须输出检查结果）**
+门禁通过后，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
+
+```
+设计质量自检：
+✓ §1 基本信息 — 完整
+✓ §3 计算流程 — 有 ASCII 数据流图 + API 名称
+✓ §6 Tiling 策略 — 有框架选择理由 + TilingKey 表
+✓ §13 Smoke Test — 3 个用例（guidelines 要求至少 3 个）
+✗ §7 内存估算 — 缺少总 UB 占用 vs 容量对比 → 补充中...
+...
+```
+
+**自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
+
+### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
+
+**⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
+
+gate_check 和质量自检通过后，执行设计交叉审查。
+
+**调度**：ascendc-fusion-ops-cross-reviewer
+**传入**：
+- review_mode: design_review
+- spec: output/{op_name}/spec.json
+- design: output/{op_name}/design.md
+- op_issues: output/{op_name}/op_issues.json
+- PLATFORM: {PLATFORM}
+- knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
+**知识资源**：知识已由 MasterAgent 注入，无需自行检索。
+**完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
+
+- 产出：`output/<op_name>/cross_review_design.json`
+- **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
+  - **PASS** → 进入 Step 2.1.6 用户确认
+  - **ISSUES_FOUND（含 error 或 warning）** → 主 agent 修复设计 → 重新 gate_check + cross_reviewer（最多 3 轮）
+
+### Step 2.1.6：用户确认设计
+
+**⛔ 不可跳过**：Cross Review 通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。
 
 **设计摘要模板（必须完整输出，不可省略任何字段）**：
 
@@ -246,17 +284,16 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
   参考算子：{reference_operators}
 
 ■ 计算流程
-  {逐步列出，如：}
+  {逐步列出所有步骤，如：}
   1. DataCopy: GM → UB (fp16)
   2. Cast: fp16 → fp32
   3. Mul: x * x → x²
-  ...（完整列出所有步骤）
+  ...（完整列出）
 
 ■ 关键 API
   {列出所有使用的 AscendC API，每个注明来源}
   - Cast [来源: api_whitelist]
   - Mul [来源: api_whitelist]
-  - Exp [来源: api_whitelist]
   ...
 
 ■ Tiling 策略
@@ -273,56 +310,23 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
   总 UB 占用：{total} / {UB容量} ({百分比})
 
 ■ 同步设计
-  {简述同步方式，如：TQue 自动同步 / PipeBarrier 位置}
+  {简述同步方式}
 
 ■ 数值稳定性
-  {类型提升策略、特殊处理，如：fp16→fp32 计算→fp16}
+  {类型提升策略、特殊处理}
 
 ■ Smoke Test
   {测试用例数} 个用例，覆盖 {dtype列表}，shape {列举}
 
+■ Cross Review 结果
+  {verdict}: {摘要}
+
 ═══════════════════════════════════════════════════
-请确认设计方案。确认后进入 Cross Review。
+请确认设计方案。确认后进入实施阶段。
 ```
 
-- 用户确认 → 进入 Step 2.1.5
-- 用户要求修改 → 修改 design.md → 重新 gate_check → 重新展示确认
-
-**⛔ 硬性检查点：设计质量自检（必须输出检查结果）**
-展示摘要前，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
-
-```
-设计质量自检：
-✓ §1 基本信息 — 完整
-✓ §3 计算流程 — 有 ASCII 数据流图 + API 名称
-✓ §6 Tiling 策略 — 有框架选择理由 + TilingKey 表
-✗ §7 内存估算 — 缺少总 UB 占用 vs 容量对比 → 补充中...
-...
-```
-
-所有章节 ✓ 后才能展示设计摘要。有 ✗ 的项必须先补充到 design.md 中。
-
-### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
-
-**⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
-
-gate_check post_design 通过且用户确认设计后，执行设计交叉审查。
-
-**调度**：ascendc-fusion-ops-cross-reviewer
-**传入**：
-- review_mode: design_review
-- spec: output/{op_name}/spec.json
-- design: output/{op_name}/design.md
-- op_issues: output/{op_name}/op_issues.json
-- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
-- knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
-**知识资源**：知识已由 MasterAgent 注入，无需自行检索。
-**完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
-
-- 产出：`output/<op_name>/cross_review_design.json`
-- **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
-  - **PASS** → 进入 Step 2.2
-  - **ISSUES_FOUND（含 error 或 warning）** → 主 agent 修复设计 → 重新 gate_check + cross_reviewer（最多 3 轮）
+- 用户确认 → 进入 Step 2.2
+- 用户要求修改 → 修改 design.md → 重新 gate_check + cross_review → 重新展示
 
 ### Step 2.2：骨架生成 — MasterAgent（脚本）
 
