@@ -47,6 +47,8 @@
 
 ## D1：Spec 生成
 
+**输出路径**：所有产物写入 `output/{op_name}/`（项目根目录下的 output，不是 team 目录）。先 `mkdir -p output/{op_name}/knowledge`。
+
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)，按其规则执行。
 
 ### 快速通道

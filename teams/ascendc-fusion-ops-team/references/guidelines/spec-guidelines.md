@@ -1,8 +1,13 @@
 # Spec 生成指南
 
-主 agent 生成 spec.json 时的参考指南。不再作为子 agent dispatch，由 MasterAgent 直接按本指南执行。
+主 agent 生成 spec.json 时的参考指南。输出路径：`output/{op_name}/spec.json`（项目根目录下的 output，不是 team 目录下）。不再作为子 agent dispatch，由 MasterAgent 直接按本指南执行。
 
 ## spec.json 字段定义
+
+**⚠ 关键注意事项**：
+- 字段名必须为 `op_name`（不是 `name`）
+- dtype 值必须使用缩写格式：`fp16`, `fp32`, `bf16`, `uint8`（不是 `float16`, `float32`）
+- JSON key 名称和顺序必须严格按照下表
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
@@ -32,6 +37,8 @@
 
 ## dtype 验证规则
 
+**⚠ dtype 字段必须使用规范名称**：`fp16`, `fp32`, `bf16`, `int8`, `int16`, `int32`, `int64`, `uint8` 等。**禁止**使用 `float16`, `float32`, `bfloat16` 等非规范写法，gate_check 会拒绝。
+
 - **数值计算类**（abs, exp, sin 等）：fp16, fp32, bf16（可选 int8/int16/int32/int64）
 - **激活函数类**（relu, gelu 等）：fp16, fp32, bf16
 - **整数操作类**（bitwise 等）：int8, int16, int32, int64
@@ -48,7 +55,7 @@
 1. **名称匹配**：搜索与用户描述相似的算子名
 2. **Tiling 模式匹配**（优先于类别匹配）：
    - 先确定算子的 tiling pattern（elementwise/broadcast/reduction/normalization/loss/index_scatter/interpolation）
-   - 在 `data/tiling_index.json` 中查找该 pattern 的 `benchmark_op`（标杆参考算子）
+   - 在 `operator_catalog.json` 中搜索相同 pattern 的已有算子作为参考
    - 标杆算子一定要包含在 `reference_operators` 中
 3. **类别匹配**：确定算子所属类别（math/activation/conversion/...），查看同类算子
 4. **模式匹配**：根据输入数量和属性模式找结构相似的算子
@@ -125,7 +132,7 @@
 2. `target_soc` 已填充
 3. 每个 dtype 在 `hardware_spec.md` 中存在（针对目标 SoC）
 4. 已在 `operator_catalog.json` 中搜索过至少 2 个不同关键词
-5. 已在 `tiling_index.json` 中确认 benchmark_op
+5. 已在 operator_catalog.json 中查找同 pattern 的参考算子
 6. 如果 Task prompt 提供了接口定义文件（`_def.cpp`）：spec.json 的 inputs/outputs/attrs 必须与 `_def.cpp` 完全一致
 
 ## 完整 spec.json 示例
