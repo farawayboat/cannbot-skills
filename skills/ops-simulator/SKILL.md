@@ -19,7 +19,7 @@ CANN Simulator 是一款面向算子开发场景的 SoC 级芯片仿真工具，
 
 | 子命令 | 功能 | 说明 |
 |--------|------|------|
-| `cannsim record` | 执行仿真 | 在 AscendOps 仿真环境中运行用户程序，记录仿真数据 |
+| `cannsim record` | 执行仿真 | 在仿真环境中运行用户程序，记录仿真数据 |
 | `cannsim report` | 生成报告 | 基于仿真结果生成性能分析报告和流水线图 |
 
 **使用方式**：`cannsim <子命令> [选项]`
@@ -41,25 +41,10 @@ CANN Simulator 是一款面向算子开发场景的 SoC 级芯片仿真工具，
 | 单卡场景 | 仅支持单卡，代码中只能设置为 0 卡 |
 | 算子类型 | 仅支持 AI Core 计算类算子（不支持 MC2/HCCL） |
 | 架构限制 | 仅支持 X86，不支持 ARM |
-| 环境要求 | CPU 16 核，内存 32GB 以上；Python >= 3.7，GCC >= 7.3，CMake >= 3.16 |
 
 ## 使用步骤
 
-### 1. 环境准备
-
-```bash
-# 安装 CANN toolkit 后设置环境变量
-source ${install_path}/cann/set_env.sh
-```
-
-### 2. 编译算子
-
-```bash
-mkdir build && cd build && cmake .. && make -j
-export LD_LIBRARY_PATH=$(pwd)/lib:$LD_LIBRARY_PATH
-```
-
-### 3. 执行仿真
+### 1. 执行仿真
 
 ```bash
 # 精度仿真 + 性能仿真（生成报告）
@@ -72,7 +57,7 @@ cannsim record ./ascendc_kernels_bbit -s Ascend950 --gen-report -o ./sim_output
 cannsim record ./ascendc_kernels_bbit -s Ascend950 --gen-report -u "--shape 1024,1024 --dtype float16"
 ```
 
-### 4. 生成性能报告
+### 2. 生成性能报告
 
 ```bash
 # 从仿真结果生成流水线报告（默认当前目录）
@@ -88,11 +73,11 @@ cannsim report -e ./cannsim_Ascend950_* -n 0-2,5,12-14  # 混合格式
 cannsim report -e ./cannsim_Ascend950_* -n all       # 查看所有 core
 ```
 
-### 5. 查看性能流水
+### 3. 查看性能流水
 
 在 Chrome 浏览器中打开 `chrome://tracing`，拖入 `build/cannsim_*/report/trace_core0.json` 文件
 
-### 6. 查看输出文件
+### 4. 查看输出文件
 
 ```
 cannsim_output/
@@ -150,15 +135,12 @@ cannsim report -e ./cannsim_Ascend950_* -n all -o ./report_output
 
 | 问题 | 解决方法 |
 |------|---------|
-| CMake 找不到 CANN | 检查 `ASCEND_HOME_PATH` 环境变量 |
 | 仿真失败 | 确保代码中只设置 0 卡，仅使用 AI Core 计算算子 |
 | 性能报告未生成 | 确保使用 `--gen-report` 参数 |
 | 找不到仿真结果 | 使用 `-o` 指定输出目录，或检查当前目录下的 `cannsim_*` 文件夹 |
 
 ## 参考资料
 
-- [references/environment-setup.md](references/environment-setup.md) - 环境配置详解
-- [references/compilation-guide.md](references/compilation-guide.md) - 编译配置详解
 - [references/performance-analysis.md](references/performance-analysis.md) - 性能分析方法
 - [references/simulator-advanced.md](references/simulator-advanced.md) - 仿真进阶命令参考
 - [references/troubleshooting.md](references/troubleshooting.md) - 问题排查指南
