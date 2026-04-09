@@ -118,24 +118,18 @@
 ```bash
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
-**⛔ 必须向用户展示环境检查结果并用 AskUserQuestion 等待确认**：
+**⛔ 必须执行 env_check.py 并展示实际输出**：
 
-展示模板：
-```
-环境检测结果：
-✓/✗ CANN 路径：{cann_home}
-✓/✗ 参考算子仓库：{workspace_root}/{repo}
-✓/✗ 编译器 ccec：{通过/未找到}
-✓/✗ NPU 设备：{npu-smi 检测结果，无设备则显示仅支持编译，不支持运行}
-  算子输出目录：output/{op_name}/
-  模型上下文：{context_length} tokens
-
-以上环境是否正确？确认后开始。
-```
-
-- 用户确认 → 继续
-- 有问题 → 协助修复后重新检测
-```
+1. 运行环境检查命令，将**原始输出**展示给用户：
+   ```bash
+   python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
+   ```
+2. 补充以下信息一并展示：
+   - NPU 设备：运行 `npu-smi info 2>/dev/null || echo "NPU 未检测到（仅支持编译）"`
+   - 输出目录：`output/{op_name}/`
+   - 模型上下文：`{context_length}` tokens
+3. **禁止自行编造检测结果**。必须执行命令并展示真实输出。
+4. 用 AskUserQuestion 等待用户确认后才能继续。
 
 ### 上下文策略判定
 

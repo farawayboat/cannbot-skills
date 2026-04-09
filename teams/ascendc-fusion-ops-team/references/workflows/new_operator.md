@@ -106,6 +106,124 @@
 ```bash
 python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
 ```
+**⛔ 必须运行 env_check 脚本并向用户展示实际输出**：
+
+1. 运行 `python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}`
+2. 将脚本输出（PASS/FAIL）原样展示给用户，补充以下信息：
+   - NPU 设备：运行 `npu-smi info 2>/dev/null || echo "无 NPU 设备（仅支持编译）"`
+   - 算子输出目录：`output/{op_name}/`
+   - 模型上下文：`{context_length} tokens`
+3. **禁止自行编造检测结果**，必须执行命令并展示真实输出
+4. 用 AskUserQuestion 等待用户确认后进入 Step 1.2
+
+# 交互式流程（新建算子）
+
+## 执行 Checklist
+
+每完成一步必须输出完成标记，不得跳过 ⛔ 标记的步骤：
+
+- `[ ] Step 1` — spec.json 生成 + post_spec gate 通过
+- `[ ] Step 2.0` — 设计模板（用户选择跳过则标注）
+- `[ ] Step 2.1` — design.md 生成 + post_design gate 通过
+- `[ ] Step 2.1-QC` — 设计质量自检（输出 ✓/✗ 清单）⛔
+- `[ ] Step 2.1.5` — cross review 通过 ⛔
+- `[ ] Step 2.1.6` — 展示设计摘要 + 用户确认 ⛔
+- `[ ] Step 2.2` — 骨架生成
+- `[ ] Step 2.3` — 测试先行
+- `[ ] Step 3` — dispatch implementer
+- `[ ] Step 4` — 编译验证 + 精度测试
+- `[ ] Step 5` — 汇总报告
+
+**每完成一个 Step，必须输出 `[x] StepN — 结果` 标记。**
+
+---
+
+<function_calls>
+<invoke name="Bash">
+<parameter name="command">cd /mnt/workspace/code/opensource_skill && head -3 teams/ascendc-fusion-ops-team/references/workflows/new_operator.md
+
+主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md")，按其规则执行。
+
+#### 快速通道：完整需求直接生成 spec
+
+如果用户的需求描述已包含以下 6 项关键信息，**跳过信息收集**，直接生成 spec.json 后进入 Step 2.1：
+
+1. **平台 + kernel_mode**（ascend950/regbase、ascend950/dag、ascend910b/membase）
+2. **完整输入输出接口**（每个 tensor 的 name、dtype、shape）
+3. **计算公式或算法描述**（归一化范围、归约轴等）
+4. **量化参数**（如有：格式、block_size、scale 来源）
+5. **属性**（如有：epsilon、alpha 等及默认值）
+6. **UB 全载/非全载**
+
+判定标准：上述第 1-3 项齐全即可走快速通道，第 4-6 项缺失时用合理默认值。
+
+示例输入格式：
+```
+帮我实现 rms_norm_dynamic_mx_quant 融合算子，regbase 写法
+- 平台：ascend950，regbase
+- 输入：x[bf16] shape [M, K]，gamma[bf16] shape [K]
+- 输出：y[uint8/mxfp8_e4m3] shape [M, K]，scale[fp32] shape [M, ceil(K/32)]
+- 属性：epsilon Float 默认 1e-6
+- 归一化：沿最后一维逐行，y = x / sqrt(mean(x²) + eps) * gamma
+- 量化：mxfp8 E4M3，block_size=32，动态 scale
+- UB 非全载：不需要
+```
+
+---
+
+#### Step 1.1：需求收集 — MasterAgent
+
+> 仅在用户需求信息不完整时执行此步骤。完整需求走快速通道。
+
+向用户分两批收集信息（AskUserQuestion 每次最多 4 个）：
+
+**第一批（核心参数，6 个问题）**：
+1. **目标运行平台**（必须确认），AskUserQuestion 必须提供以下选项（不可遗漏）：
+   - **ascend950（推荐）**：regbase 范式，arch35 指令集，MicroAPI 编程模型
+   - **ascend910b**：membase 范式，membase API 风格
+   - **两者都支持**：同时生成 ascend950 和 ascend910b 代码
+2. **DAG 框架选择**（仅 ascend950 时显示此问题，ascend910b 跳过）：
+   - **不使用 DAG（推荐）**：纯 regbase 手写 kernel + 手写 tiling，灵活度高，适合大多数算子
+   - **使用 DAG 框架**：使用 ElewiseBaseTiling + OpDag 声明式框架，适合简单 elementwise（1-3 个 Vec 操作）
+3. **开发模式选择**（确认平台和 kernel_mode 后追问）：
+   - **完整算子模式（默认）**：生成 op_host + op_kernel + op_api 多文件结构，输出算子包
+   - **Kernel 直调模式**：生成单 .asc 文件，<<<>>> 直接编译运行，无需 aclnn 接口
+   - 选择 "Kernel 直调" → 设置 `invoke_mode = "direct"`，MasterAgent 转到 Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`，**后续 Step 不再执行本文件**
+4. **目标代码仓库**（确认开发模式为"完整算子"后追问）：
+   - **A) 官方仓库（默认）**：自动根据算子类别选择 ops-math/nn/cv/transformer
+   - **B) 自定义仓库**：从 config.yaml 的 `custom_repos` 中选择已配置的仓库
+   - **C) 克隆新仓库**：输入 git URL + 分支名，现场 clone 到 workspace_root 并自动追加到 config.yaml 的 `custom_repos`
+   - 选择 A → 沿用现有 category→repo 映射逻辑
+   - 选择 B → 列出 `custom_repos` 中所有仓库供用户选择，将选中的仓库路径作为 `repo`
+   - 选择 C → AskUserQuestion 收集 git URL 和分支名 → 执行 `git clone -b <branch> <url>` 到 `{workspace_root}/` 下 → 将新仓库追加到 config.yaml 的 `custom_repos` → 将新仓库路径作为 `repo`
+   - 选择 B/C 时，spec.json 的 `repo` 字段填写 custom_repos 的 key 值（如 `"my_ops"`）
+5. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
+6. **其他约束**：融合操作、精度要求、性能目标等
+
+**第二批（环境配置 + 补充，3 个问题）**：
+7. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？即当单行数据超过 UB 容量时，需要对行内数据进行切分处理。（可留空，默认不需要）
+8. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
+9. **推理后端**：Claude（推荐）还是 GLM
+
+平台必须确认，其他可选。如果用户未指定平台，**主动询问**。
+第一批回答收到后立即提问第二批，不要等用户主动说。
+如果用户指定了 CANN 环境目录，将其作为 `ASCEND_HOME_PATH` 传递给后续所有 Agent 和 skill 调用。
+收集后创建 `output/<op_name>/`。
+
+**`kernel_mode` 路由规则**（收集完成后确定）：
+
+| 平台 | DAG 选择 | `kernel_mode` | 说明 |
+|------|---------|--------------|------|
+| ascend950 | 不使用 DAG | `"regbase"` | 纯 regbase，手写 tiling，无 DAG 依赖 |
+| ascend950 | 使用 DAG | `"dag"` | DAG 框架，ElewiseBaseTiling + OpDag |
+| ascend910b | — | `"membase"` | membase 范式（不显示 DAG 问题） |
+
+`kernel_mode` 写入 spec.json，后续所有 Agent 据此路由加载不同的知识文件和模板。
+
+**环境预检**（信息收集完成后立即执行）：
+```bash
+python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {workspace_root}/{repo}
+```
 **⛔ 必须向用户展示环境检测结果并等待确认**：
 
 展示格式：
