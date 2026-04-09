@@ -64,6 +64,13 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## Step 2.1：算子设计 — MasterAgent 直接执行
 
+### 上下文策略判定
+
+读取 config.yaml 的 `context.length`（缺失默认 1000000）。会话中用户声明的值覆盖 config.yaml。
+
+- `context_length > 200000` → `design_mode = "inline"`，按现有设计流程执行
+- `context_length <= 200000` → `design_mode = "delegated"`，设计阶段委托给 designer Agent
+
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a），并行 dispatch 资料搜集子 agent（参考算子源码 + 结构规范 + Tiling 策略），汇总后直接写 design.md。
 
@@ -88,6 +95,54 @@ MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 ne
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
   **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
   **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
+
+> **delegated 模式跳过**：若 `design_mode == "delegated"`，cross-reviewer 已在 designer 内部完成，不再重复调度。
+
+### Step 2.1-delegated：委托设计模式
+
+> 仅在 `design_mode == "delegated"` 时执行，替代上方 inline 设计流程全部步骤。
+
+**前置条件**：Step 1（spec.json）已完成、gate 已通过。
+
+#### Step A：并行知识搜集（MasterAgent 执行）
+
+与 inline 模式相同的知识检索和 gatherer dispatch（见 new_operator.md § 2.1a）。搜集结果写入 `output/{op_name}/knowledge/`。
+
+MasterAgent **不 Read 知识文件内容**（节省主上下文），只确认文件已生成。
+
+#### Step B：dispatch designer
+
+**调度**：ascendc-fusion-ops-designer
+**传入**：
+```
+Agent(subagent_type="ascendc-fusion-ops-designer", prompt="""
+op_name: {op_name}
+spec_path: output/{op_name}/spec.json
+knowledge_paths:
+  - output/{op_name}/knowledge/master_step2_1.md
+  - output/{op_name}/knowledge/gatherer_ref_{ref_op}.md
+  - output/{op_name}/knowledge/gatherer_structure.md
+  - output/{op_name}/knowledge/gatherer_tiling.md
+platform: {PLATFORM}
+kernel_mode: {kernel_mode}
+invoke_mode: full
+workflow_mode: modification
+design_guidelines_path: teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md
+user_design_prefs_path: output/{op_name}/user_design_prefs.md
+""")
+```
+
+> `workflow_mode: modification` 提示 designer 在 design.md 中包含"变更说明"章节（已有架构概述、变更点列表、不变点列表、回归风险分析）。
+
+#### Step C：接收结果
+
+MasterAgent 读取 designer 返回的摘要：
+- `verdict == PASS` → 进入用户确认步骤（使用 designer 返回的 design_summary 字段）
+- `verdict == FAIL` → 展示失败原因，询问用户是否切换到 inline 模式重试
+
+**注意**：delegated 模式下 designer 内部已完成 cross-review，MasterAgent 不需要再次 dispatch cross-reviewer。直接进入用户确认。
+
+---
 
 ## Step 2.2：骨架生成 — 跳过
 
