@@ -123,11 +123,14 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 展示模板：
 ```
 环境检测结果：
-✓ CANN 路径：{path}
-✓ 算子仓库：{repo_path}
-✓/✗ 编译器 ccec：{状态}
+✓/✗ CANN 路径：{cann_home}
+✓/✗ 参考算子仓库：{workspace_root}/{repo}
+✓/✗ 编译器 ccec：{通过/未找到}
+✓/✗ NPU 设备：{npu-smi 检测结果，无设备则显示仅支持编译，不支持运行}
+  算子输出目录：output/{op_name}/
+  模型上下文：{context_length} tokens
 
-以上环境是否正确？确认后开始生成 spec。
+以上环境是否正确？确认后开始。
 ```
 
 - 用户确认 → 继续
@@ -136,7 +139,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ### 上下文策略判定
 
-读取 `config.yaml` 的 `context.length`（缺省 1000000）。此信息仅用于内部决策，**不要向用户展示 `design_mode` 或 `context_length` 等内部变量**。
+读取 config.yaml 的 `context.length`（缺省 1000000）。
 
 - `context_length > 200000` → MasterAgent 直接撰写 design（D2 正常流程）
 - `context_length <= 200000` → D2 替换为 D2-delegated（委托子 agent 生成 design）

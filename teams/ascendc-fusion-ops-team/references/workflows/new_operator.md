@@ -111,9 +111,12 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 展示格式：
 ```
 环境检测结果：
-✓ CANN 路径：{path}
-✓ 算子仓库：{repo_path}
-✓/✗ 编译器 ccec：{状态}
+✓/✗ CANN 路径：{cann_home}
+✓/✗ 参考算子仓库：{workspace_root}/{repo}
+✓/✗ 编译器 ccec：{已安装/未安装}
+✓/✗ NPU 设备：{npu-smi 检测结果，无则显示"仅支持编译，不支持运行"}
+  算子输出目录：output/{op_name}/
+  模型上下文窗口：{context_length} tokens
 
 以上环境是否正确？确认后继续。
 ```
