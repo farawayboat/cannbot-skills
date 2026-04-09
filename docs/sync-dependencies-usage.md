@@ -10,6 +10,7 @@
 - **缓存机制**：缓存在 `scripts/.public-repo-cache/` 目录
 - **灵活覆盖**：支持手动指定本地路径跳过 Git 拉取
 - **自动补全 agents 声明**：根据映射表自动为 Teams 补全缺失的 `agents:` 依赖声明
+- **白名单保护**：通过 `scripts/private-protect.list` 保护私仓特有内容不被开源仓覆盖
 - **预览模式**：`--dry-run` 支持预览操作而不实际修改文件
 
 ## 🎯 核心功能
@@ -17,8 +18,8 @@
 ### 1. 清理模式 (`--clean`)
 - 自动扫描私仓和开源仓的 skills/agents/teams 目录
 - 找出重复内容（同名）
-- 显示删除清单并直接删除（无需确认）
-- 删除重复内容（含 skills、agents、teams）
+- 白名单中的重复项保留，非白名单的重复项删除
+- 显示处理结果（保留/删除清单）
 
 ### 2. 同步模式 (`--sync` 或默认)
 - **自动拉取**：首次克隆远程仓库，后续自动 git pull 更新
@@ -26,14 +27,14 @@
 - 扫描所有 teams 的 AGENTS.md
 - 提取依赖的 skills/agents/teams
 - 从开源仓同步缺失的依赖
-- 检测更新并自动覆盖
+- 检测更新：白名单项跳过覆盖，非白名单项自动覆盖
 - 同步私仓特有 agent 的 skills 依赖
 
 ### 3. 完整模式 (`--all`)
 - **自动拉取**：确保使用最新的开源仓代码
-- 先执行清理模式（删除重复）
+- 先执行清理模式（白名单项保留，非白名单项删除）
 - 再自动补全 agents 声明
-- 最后执行同步模式（同步依赖）
+- 最后执行同步模式（白名单项跳过覆盖，非白名单项同步更新）
 
 ## 📖 使用方式
 
@@ -93,6 +94,7 @@ PUBLIC_REPO_CACHE=/custom/cache/path bash scripts/sync-public-dependencies.sh --
 | `PUBLIC_REPO_CACHE` | `scripts/.public-repo-cache` | 本地缓存路径（相对于脚本目录） |
 | `PUBLIC_REPO` | 使用缓存路径 | 手动指定开源仓本地路径（设置后跳过 Git 拉取） |
 | `PRIVATE_REPO` | `.` | 私仓路径（默认当前目录） |
+| `PRIVATE_PROTECT_LIST` | `scripts/private-protect.list` | 白名单文件路径（不存在时保护全部私仓内容） |
 
 ### 环境变量优先级
 
@@ -109,6 +111,7 @@ PUBLIC_REPO_CACHE=/custom/cache/path bash scripts/sync-public-dependencies.sh --
 
 ### 输出状态
 - `[DELETED]`: 已删除重复内容
+- `[PROTECTED]`: 白名单保护，已跳过
 - `[SYNCED]`: 已同步依赖
 
 ### 输出示例
@@ -147,9 +150,10 @@ PUBLIC_REPO_CACHE=/custom/cache/path bash scripts/sync-public-dependencies.sh --
 - 🟩 **红色**: 错误
 
 ### 状态标记
-- ✅ 成功同步/更新
+- ✅ 成功同步/更新/删除
 - ✓ 已存在且无更新
-- ⚠️ 有更新并自动覆盖
+- ⚠️ 有更新并自动覆盖（非白名单项）
+- 🔒 白名单保护，跳过操作
 - ❌ 开源仓不存在
 
 ## 📋 使用场景
@@ -252,6 +256,7 @@ bash scripts/sync-public-dependencies.sh --sync 2>&1 | tail -20
 7. **手动覆盖**: 设置 `PUBLIC_REPO` 环境变量可跳过 Git 拉取
 8. **agents 映射表**: 脚本内硬编码了 `team_agents` 映射表，新增 Team/Agent 需更新脚本
 9. **预览优先**: 建议先用 `--dry-run` 预览变更，确认无误后再正式执行
+10. **白名单维护**: 新增私仓特有内容时，需手动添加到 `scripts/private-protect.list`，否则清理/同步时可能被覆盖或删除
 
 ## 🐛 常见问题
 
@@ -301,6 +306,30 @@ agents:
 **A**: 所有同步信息直接在终端输出，如需保存可重定向输出：
 ```bash
 bash scripts/sync-public-dependencies.sh --sync 2>&1 | tee sync-output.log
+```
+
+### Q7: 如何保护私仓特有内容不被覆盖？
+**A**: 将需要保护的项添加到白名单文件 `scripts/private-protect.list`：
+```bash
+# 添加保护的 skill
+echo "skill:my-private-skill" >> scripts/private-protect.list
+
+# 添加保护的 agent
+echo "agent:my-private-agent" >> scripts/private-protect.list
+```
+白名单中列出的项在清理时不会被删除，在同步时不会被开源仓覆盖。
+
+### Q8: 白名单文件被删除了会怎样？
+**A**: 白名单文件不存在时，脚本会**保护全部私仓内容**（等同于所有项都在白名单中）。这是安全兜底机制，不会因文件丢失而导致私仓内容被意外删除。
+
+### Q9: 如何临时禁用白名单保护？
+**A**: 创建一个空的白名单文件即可禁用保护（所有项都不在白名单中，等同于无保护）：
+```bash
+# 方法1：指向空文件
+PRIVATE_PROTECT_LIST=/dev/null bash scripts/sync-public-dependencies.sh --all
+
+# 方法2：创建临时空文件
+touch /tmp/empty-whitelist && PRIVATE_PROTECT_LIST=/tmp/empty-whitelist bash scripts/sync-public-dependencies.sh --all
 ```
 
 ## 🔄 Git 缓存管理
@@ -386,6 +415,82 @@ team_agents=(
 - ⏭️ `ascendc-performance-analysis` - 私仓特有，跳过
 - ⏭️ `ascendc-direct-invoke-template` - 私仓特有，跳过
 - ⏭️ `ascendc-registry-invoke-template` - 私仓特有，跳过
+
+## 🛡️ 白名单保护机制
+
+脚本通过白名单文件保护私仓特有内容，防止被开源仓覆盖或删除。
+
+### 白名单文件
+
+- **路径**：`scripts/private-protect.list`（与脚本同目录）
+- **可通过环境变量覆盖**：`PRIVATE_PROTECT_LIST=/path/to/your.list`
+- **默认行为**：白名单文件不存在时，**保护全部私仓内容**
+
+### 文件格式
+
+```
+# 注释行（以 # 开头）
+# 格式：type:name（每行一条）
+
+# Skills
+skill:ascendc-docs-search
+skill:ascendc-docs-write
+
+# Agents
+agent:ascendc-ops-architect
+
+# Teams
+team:ops-direct-invoke
+```
+
+也支持不带前缀的简写格式（纯名称，匹配所有类型）：
+```
+ascendc-docs-search
+```
+
+### 保护范围
+
+| 模式 | 白名单项 | 非白名单项 | 白名单文件不存在时 |
+|------|---------|-----------|-----------------|
+| `--clean` | 🔒 保留 | ✅ 删除 | 🔒 全部保留 |
+| `--sync` | 🔒 跳过覆盖 | ⚠️ 自动覆盖 | 🔒 全部跳过覆盖 |
+| `--all` | 🔒 保留+跳过 | ✅ 删除+覆盖 | 🔒 全部保护 |
+
+### 当前白名单内容
+
+```
+# Skills
+skill:ascendc-docs-search
+skill:ascendc-docs-write
+skill:ascendc-performance-analysis
+skill:ascendc-direct-invoke-template
+skill:ascendc-registry-invoke-template
+skill:cann-simulator
+skill:session-archive
+
+# Agents
+agent:ascendc-ops-architect
+agent:ascendc-ops-developer
+agent:ascendc-ops-tester
+
+# Teams
+team:ops-direct-invoke
+team:ops-registry-invoke
+team:ascendc-review-team
+```
+
+### 管理白名单
+
+新增私仓特有内容时，需要手动将其添加到白名单：
+
+```bash
+# 编辑白名单文件
+vim scripts/private-protect.list
+
+# 添加新保护的项（格式：type:name）
+echo "skill:new-private-skill" >> scripts/private-protect.list
+echo "agent:new-private-agent" >> scripts/private-protect.list
+```
 
 ## 🚀 Team 安装脚本
 

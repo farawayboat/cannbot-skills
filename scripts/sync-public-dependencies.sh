@@ -165,6 +165,22 @@ log() {
     echo -e "${BLUE}[$timestamp]${NC} [$status] $message"
 }
 
+# 白名单保护检查：白名单文件不存在时保护全部，否则只保护白名单中列出的项
+is_protected() {
+    local dep_name="$1"
+    local dep_type="$2"
+    local whitelist="${PRIVATE_PROTECT_LIST:-$SCRIPT_DIR/private-protect.list}"
+    
+    if [ ! -f "$whitelist" ]; then
+        return 0
+    fi
+    
+    grep -qE "^\s*${dep_type}\s*:\s*${dep_name}\s*$" "$whitelist" && return 0
+    grep -qE "^\s*${dep_name}\s*$" "$whitelist" && return 0
+    
+    return 1
+}
+
 # 检查 agents 是否存在（私仓或开源仓）
 check_agents_exist() {
     local agents=("$@")
@@ -407,46 +423,62 @@ clean_duplicates() {
     echo -e "${YELLOW}总计: $total_count 个重复项${NC}"
     echo ""
     
-    # 删除重复内容
-    echo -e "${BLUE}开始删除...${NC}"
+    # 删除重复内容（白名单保护项跳过）
+    echo -e "${BLUE}开始处理...${NC}"
     local deleted_count=0
+    local protected_count=0
     
-    # 删除重复 skills
     for skill in $duplicate_skills; do
         [ -z "$skill" ] && continue
         if [ -d "skills/$skill" ]; then
-            rm -rf "skills/$skill"
-            log "DELETED" "skill/$skill"
-            echo -e "  ${GREEN}✅ 已删除 skill/$skill${NC}"
-            deleted_count=$((deleted_count + 1)) || true
+            if is_protected "$skill" "skill"; then
+                log "PROTECTED" "skill/$skill (白名单保护)"
+                echo -e "  ${GREEN}🔒 保留 skill/$skill (白名单保护)${NC}"
+                protected_count=$((protected_count + 1)) || true
+            else
+                rm -rf "skills/$skill"
+                log "DELETED" "skill/$skill"
+                echo -e "  ${GREEN}✅ 已删除 skill/$skill${NC}"
+                deleted_count=$((deleted_count + 1)) || true
+            fi
         fi
     done
     
-    # 删除重复 agents
     for agent in $duplicate_agents; do
         [ -z "$agent" ] && continue
         if [ -d "agents/$agent" ]; then
-            rm -rf "agents/$agent"
-            log "DELETED" "agent/$agent"
-            echo -e "  ${GREEN}✅ 已删除 agent/$agent${NC}"
-            deleted_count=$((deleted_count + 1)) || true
+            if is_protected "$agent" "agent"; then
+                log "PROTECTED" "agent/$agent (白名单保护)"
+                echo -e "  ${GREEN}🔒 保留 agent/$agent (白名单保护)${NC}"
+                protected_count=$((protected_count + 1)) || true
+            else
+                rm -rf "agents/$agent"
+                log "DELETED" "agent/$agent"
+                echo -e "  ${GREEN}✅ 已删除 agent/$agent${NC}"
+                deleted_count=$((deleted_count + 1)) || true
+            fi
         fi
     done
     
-    # 删除重复 teams
     for team in $duplicate_teams; do
         [ -z "$team" ] && continue
         if [ -d "teams/$team" ]; then
-            rm -rf "teams/$team"
-            log "DELETED" "team/$team"
-            echo -e "  ${GREEN}✅ 已删除 team/$team${NC}"
-            deleted_count=$((deleted_count + 1)) || true
+            if is_protected "$team" "team"; then
+                log "PROTECTED" "team/$team (白名单保护)"
+                echo -e "  ${GREEN}🔒 保留 team/$team (白名单保护)${NC}"
+                protected_count=$((protected_count + 1)) || true
+            else
+                rm -rf "teams/$team"
+                log "DELETED" "team/$team"
+                echo -e "  ${GREEN}✅ 已删除 team/$team${NC}"
+                deleted_count=$((deleted_count + 1)) || true
+            fi
         fi
     done
     
     echo ""
     echo -e "${GREEN}=========================================${NC}"
-    echo -e "${GREEN}清理完成！已删除 $deleted_count 个重复项${NC}"
+    echo -e "${GREEN}清理完成！已删除 $deleted_count 个，保护 $protected_count 个${NC}"
     echo -e "${GREEN}=========================================${NC}"
 }
 
@@ -545,9 +577,13 @@ sync_agent_skills() {
         if [ -d "skills/$skill" ]; then
             local update_status=$(check_public_update "$skill" "skill")
             if [ "$update_status" == "UPDATED" ]; then
-                echo -e "    ${YELLOW}⚠️  skill/$skill (agent依赖) 已存在，开源仓有更新 → 自动覆盖${NC}"
-                sync_dependency "$skill" "skill"
-                echo -e "    ${GREEN}✅ skill/$skill (agent依赖) 已更新${NC}"
+                if is_protected "$skill" "skill"; then
+                    echo -e "    ${GREEN}🔒  skill/$skill (agent依赖) 白名单保护，跳过同步${NC}"
+                else
+                    echo -e "    ${YELLOW}⚠️  skill/$skill (agent依赖) 已存在，开源仓有更新 → 自动覆盖${NC}"
+                    sync_dependency "$skill" "skill"
+                    echo -e "    ${GREEN}✅ skill/$skill (agent依赖) 已更新${NC}"
+                fi
             else
                 echo -e "    ${GREEN}✓  skill/$skill (agent依赖) 已存在，无更新${NC}"
             fi
@@ -562,7 +598,7 @@ sync_agent_skills() {
     done
 }
 
-# 8. 同步依赖（自动覆盖）
+# 8. 同步依赖（白名单保护项跳过）
 sync_dependency() {
     local dep_name="$1"
     local dep_type="$2"
@@ -609,9 +645,13 @@ process_dependencies() {
             local update_status=$(check_public_update "$dep_name" "$dep_type")
             
             if [ "$update_status" == "UPDATED" ]; then
-                echo -e "  ${YELLOW}⚠️  $dep_type/$dep_name 已存在，开源仓有更新 → 自动覆盖${NC}"
-                sync_dependency "$dep_name" "$dep_type"
-                echo -e "  ${GREEN}✅ $dep_type/$dep_name 已更新${NC}"
+                if is_protected "$dep_name" "$dep_type"; then
+                    echo -e "  ${GREEN}🔒  $dep_type/$dep_name 白名单保护，跳过同步${NC}"
+                else
+                    echo -e "  ${YELLOW}⚠️  $dep_type/$dep_name 已存在，开源仓有更新 → 自动覆盖${NC}"
+                    sync_dependency "$dep_name" "$dep_type"
+                    echo -e "  ${GREEN}✅ $dep_type/$dep_name 已更新${NC}"
+                fi
             elif [ "$update_status" == "NO_CHANGE" ]; then
                 echo -e "  ${GREEN}✓  $dep_type/$dep_name 已存在，无更新${NC}"
             else
@@ -647,7 +687,7 @@ sync_dependencies() {
     echo -e "${BLUE}=========================================${NC}"
     echo "开源仓: $PUBLIC_REPO"
     echo "私仓: $PRIVATE_REPO"
-    echo "更新策略: 检测更新并提示 + 自动覆盖"
+    echo "更新策略: 检测更新并提示 + 自动覆盖（白名单保护项跳过）"
     echo -e "${BLUE}=========================================${NC}"
     
     # 检查开源仓路径
@@ -708,6 +748,37 @@ sync_dependencies() {
     # 显示同步摘要
     echo -e "\n${BLUE}📋 同步摘要:${NC}"
     echo "（以上输出已包含全部同步记录）"
+    
+    # 同步开源仓独有内容（私仓不存在的）
+    sync_public_only
+}
+
+# 9. 同步开源仓独有内容（私仓不存在的）
+sync_public_only() {
+    echo -e "\n${BLUE}📋 同步开源仓独有内容...${NC}"
+    local synced_count=0
+    
+    for dep_type in skill agent team; do
+        local public_dir="$PUBLIC_REPO/${dep_type}s"
+        local private_dir="$PRIVATE_REPO/${dep_type}s"
+        [ -d "$public_dir" ] || continue
+        
+        for item in "$public_dir"/*/; do
+            [ -d "$item" ] || continue
+            local name=$(basename "$item")
+            if [ ! -d "$private_dir/$name" ]; then
+                sync_dependency "$name" "$dep_type"
+                echo -e "  ${GREEN}✅ $dep_type/$name 已从开源仓同步${NC}"
+                synced_count=$((synced_count + 1))
+            fi
+        done
+    done
+    
+    if [ $synced_count -gt 0 ]; then
+        echo -e "  ${GREEN}✅ 新同步 $synced_count 个开源仓独有项${NC}"
+    else
+        echo -e "  ${GREEN}✓  无新增开源仓独有内容${NC}"
+    fi
 }
 
 # ===== 主流程 =====
