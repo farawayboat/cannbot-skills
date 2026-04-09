@@ -15,7 +15,9 @@
 
 ## 快速开始
 
-### Ascend C 算子开发
+### 方式一：脚本安装（推荐）
+
+**Ascend C 算子开发**
 
 自动安装 Skills、配置文件及 asc-devkit 工具包。
 
@@ -28,7 +30,7 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [teams/ops-direct-invoke/quickstart.md](teams/ops-direct-invoke/quickstart.md)。
 
-### PyPTO 算子开发
+**PyPTO 算子开发**
 
 ```bash
 git clone https://gitcode.com/cann/skills.git
@@ -39,7 +41,7 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [teams/pypto-op-orchestrator/quickstart.md](teams/pypto-op-orchestrator/quickstart.md)。
 
-### 手动安装
+### 方式二：手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
