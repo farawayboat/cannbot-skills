@@ -127,7 +127,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 2. 补充以下信息一并展示：
    - NPU 设备：运行 `npu-smi info 2>/dev/null || echo "NPU 未检测到（仅支持编译）"`
    - 输出目录：`output/{op_name}/`
-   - 模型上下文：`{context_length}` tokens
+   - 模型上下文：{context_length} tokens（从 config.yaml 的 context.length 读取，缺省 1000000）
 3. **禁止自行编造检测结果**。必须执行命令并展示真实输出。
 4. 用 AskUserQuestion 等待用户确认后才能继续。
 
@@ -135,8 +135,10 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 读取 config.yaml 的 `context.length`（缺省 1000000）。
 
-- `context_length > 200000` → MasterAgent 直接撰写 design（D2 正常流程）
-- `context_length <= 200000` → D2 替换为 D2-delegated（委托子 agent 生成 design）
+- context_length > 200k → MasterAgent 直接撰写 design（D2 正常流程）
+- context_length <= 200k → 委托子 agent 撰写 design（D2-delegated 模式）
+
+> 向用户展示时直接显示数值（如"模型上下文：1000000 tokens"），不要展示 design_mode、context_length 等内部变量名。
 
 ### Spec 生成与门禁
 
