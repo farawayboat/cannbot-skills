@@ -67,7 +67,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a），并行 dispatch 资料搜集子 agent（参考算子源码 + 结构规范 + Tiling 策略），汇总后直接写 design.md。
 
-> 注意：new_operator.md § 2.1a 已更新为读取 `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（替代旧的 operator_cards/ 和 draft/ 路径），本流程随之变更。MasterAgent 在确定变更涉及的计算模式（{PATTERN}）后，直接读取对应的 compiled 知识卡片文件。
+> 注意：MasterAgent 在确定变更涉及的计算模式（{PATTERN}）后，通过 `python scripts/fusion_ops/search_knowledge.py --pattern {PATTERN} --platform {PLATFORM_SUFFIX}` 检索相关知识卡片。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
@@ -84,7 +84,6 @@ MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 ne
   - spec: output/{op_name}/spec.json
   - design: output/{op_name}/design.md
   - op_issues: output/{op_name}/op_issues.json
-  - COMPILED_DIR: docs/knowledge/compiled
   - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
   **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
@@ -114,12 +113,10 @@ MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 ne
 - design: output/{op_name}/design.md
 - code_dir: {workspace_root}/{repo}/{category}/{op_name}/
 - op_issues: output/{op_name}/op_issues.json
-- COMPILED_DIR: docs/knowledge/compiled
 - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见 new_operator.md Step 3.1a 知识注入模板）
-**知识资源（sub-agent 自行 Read）**：
-- `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（与 new_operator.md § 2.1a 一致，{PATTERN} 由 design.md 中的计算模式决定）
-- `{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
+**知识资源（sub-agent 自行检索）**：
+- 通过 `python scripts/fusion_ops/search_knowledge.py --pattern {PATTERN} --platform {PLATFORM_SUFFIX}` 检索知识卡片（{PATTERN} 由 design.md 中的计算模式决定）
 - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）
 **Edit-only 协议**（操作类型为 modify 时必须遵守）：
 - 修改前必须 Read 目标文件的完整内容，理解现有逻辑
