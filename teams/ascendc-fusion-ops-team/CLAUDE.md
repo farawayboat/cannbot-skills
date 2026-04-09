@@ -212,9 +212,9 @@ Agent 直接修改代码修复问题，产出 debug_report.md。
 MasterAgent 调用 search_knowledge.py 检索以下内容并注入 precision_debugger 的 Task prompt：
 ```bash
 # 已知陷阱（全量）
-python scripts/fusion_ops/knowledge/search_knowledge.py --query "precision pitfalls {op_name}" --platform "{PLATFORM_SUFFIX}" --budget 6000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent precision_debugger --stage debug > output/{op_name}/knowledge/pitfalls_debug.md
+python scripts/fusion_ops/knowledge/search_knowledge.py --query "precision pitfalls {op_name}" --platform "{PLATFORM}" --budget 6000 > output/{op_name}/knowledge/pitfalls_debug.md
 # 硬件约束
-python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constraints {platform}" --platform "{PLATFORM_SUFFIX}" --budget 3000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent precision_debugger --stage debug >> output/{op_name}/knowledge/pitfalls_debug.md
+python scripts/fusion_ops/knowledge/search_knowledge.py --query "hardware constraints {PLATFORM}" --platform "{PLATFORM}" --budget 3000 >> output/{op_name}/knowledge/pitfalls_debug.md
 ```
 **Step 3：进入精度调试循环**
 参考当前 Step 的 workflow 文件中的调度信息，按 `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md` § Step 4.6 循环协议执行。

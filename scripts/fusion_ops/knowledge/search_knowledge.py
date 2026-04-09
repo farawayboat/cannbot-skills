@@ -438,8 +438,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--notes-base",
-        default="docs/knowledge/notes",
-        help="Path to notes root directory (default: docs/knowledge/notes)",
+        default="docs/knowledge",
+        help="Path to knowledge root (index paths are relative to this, default: docs/knowledge)",
     )
     parser.add_argument(
         "--sources-json",

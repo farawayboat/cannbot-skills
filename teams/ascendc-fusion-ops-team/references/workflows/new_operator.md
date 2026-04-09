@@ -127,23 +127,13 @@ C) 跳过，AI 全量生成
 # 硬件约束 + 已知陷阱 + API 索引（设计阶段，budget 4000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "hardware constraints pitfalls api {op_name} {op_pattern}" \
-    --platform "{PLATFORM_SUFFIX}" \
-    --budget 4000 \
-    --index-path docs/knowledge/knowledge_index.json \
-    --notes-base docs/knowledge \
-    --sources-json output/{op_name}/knowledge/sources.json \
-    --agent master --stage step2_1 \
+    --platform "{PLATFORM}" --budget 4000 \
     > output/{op_name}/knowledge/master_step2_1.md
 
 # 知识卡片（按算子计算模式，budget 3000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "{op_pattern} {op_description} tiling knowledge card" \
-    --platform "{PLATFORM_SUFFIX}" \
-    --budget 3000 \
-    --index-path docs/knowledge/knowledge_index.json \
-    --notes-base docs/knowledge \
-    --sources-json output/{op_name}/knowledge/sources.json \
-    --agent master --stage step2_1_cards \
+    --platform "{PLATFORM}" --budget 3000 \
     >> output/{op_name}/knowledge/master_step2_1.md
 ```
 MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计阶段。
@@ -200,7 +190,7 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
 
 <!-- NEW: 优先使用 search_knowledge.py 检索 Tiling 知识卡片 -->
-<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "tiling {op_pattern} {op_description}" --platform "{PLATFORM_SUFFIX}" --budget 3000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent gatherer --stage tiling > output/{op_name}/knowledge/gatherer_tiling.md -->
+<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "tiling {op_pattern} {op_description}" --platform "{PLATFORM}" --budget 3000 -->
 知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
@@ -225,7 +215,7 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
   
   查找范围（按优先级）：
   <!-- NEW: 优先通过 search_knowledge.py 检索 API 信息 -->
-  <!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{api_query}" --platform "{PLATFORM_SUFFIX}" --budget 4000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent gatherer --stage api_query > output/{op_name}/knowledge/gatherer_api_query.md -->
+  <!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{api_query}" --platform "{PLATFORM}" --budget 4000 -->
   知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。补充签名细节：
   - docs/knowledge/notes/api_reference/950/api_reference_sync.md 或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（补充签名细节，按平台选择）
   - docs/knowledge/notes/api_reference/950/api_reference_host.md 或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（补充签名细节，按平台选择）
@@ -322,7 +312,7 @@ MasterAgent 从该检索结果中筛选与当前 Task 相关的条目，直接�
 <!-- NEW: 从 search_knowledge.py 检索结果中筛选相关条目注入 implementer -->
 <!-- MasterAgent Read output/{op_name}/knowledge/master_step2_1.md，按 Task 内容筛选后注入 -->
 <!-- 如需补充检索（如 Task 涉及新 API），可追加运行：-->
-<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{task_specific_query}" --platform "{PLATFORM_SUFFIX}" --budget 2000 --index-path docs/knowledge/knowledge_index.json --notes-base docs/knowledge --agent implementer --stage phase1 >> output/{op_name}/knowledge/master_step2_1.md -->
+<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{task_specific_query}" --platform "{PLATFORM}" --budget 2000 -->
 
 MasterAgent 按以下模板注入 implementer 的 Task prompt：
 
