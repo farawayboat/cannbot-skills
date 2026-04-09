@@ -126,8 +126,8 @@ cd ..
 cd ~/workspace
 
 # Clone 本项目
-git clone https://gitcode.com/cann-dev/opensource_skill.git
-cd opensource_skill
+git clone https://gitcode.com/cann/skills.git
+cd skills
 
 # 安装 Python 依赖
 pip install -r teams/ascendc-fusion-ops-team/references/setup/requirements.txt
@@ -199,7 +199,7 @@ python3 -m pytest tests/ -q
 
 ```
 ~/workspace/
-├── opensource_skill/                    # 本项目
+├── skills/                              # 本项目
 │   ├── agents/                       # Agent 定义
 │   ├── skills/                       # Skill 模块
 │   ├── teams/ascendc-fusion-ops-team/
