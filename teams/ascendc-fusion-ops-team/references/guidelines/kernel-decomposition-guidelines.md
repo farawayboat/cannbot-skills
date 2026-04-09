@@ -5,11 +5,11 @@ MasterAgent 在编写 design.md 时，根据算子复杂度决定是否启用分
 ## 触发条件
 
 当以下任一条件满足时，design.md 必须包含 Kernel Decomposition 章节：
-- 计算流程中独立 VF（向量函数）>= 2 个（ascend950 regbase/dag）
-- 计算流程中独立计算函数 >= 2 个（ascend910b membase）
-- MasterAgent 判断算子计算逻辑复杂度较高，分段验证有明确收益
+1. **计算单元 >= 2**（如 ascend950 多个 VF、ascend910b 多个计算函数）
+2. **单个计算单元较复杂，值得独立验证**（如 ascend910b 单个 Compute 包含多步链式计算、ascend950 单个 VF 逻辑较重）
+3. **用户显式要求**分段开发
 
-不触发时（如简单 elementwise 仅 1 个 VF），不写此章节，走原有 Phase 2 流程。
+不触发时（如简单 elementwise 仅 1 个 VF 且逻辑简单），不写此章节，走原有 Phase 2 流程。
 
 ## Fragment Table 格式
 
@@ -17,7 +17,8 @@ MasterAgent 在编写 design.md 时，根据算子复杂度决定是否启用分
 ## Kernel Decomposition
 
 ### 触发判定
-- VF/计算函数数量: {N}（>= 2，启用分段模式）
+- 触发原因: {计算单元>=2 / 单个计算单元复杂度高 / 用户要求}
+- 计算单元数量: {N}
 
 ### Fragment Table
 

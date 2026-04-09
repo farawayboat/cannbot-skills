@@ -309,7 +309,10 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 
 ### 分段开发模式（Fragment Mode）
 
-**触发**：design.md 包含 `## Kernel Decomposition` 章节（VF/计算函数 >= 2）。
+**触发**：design.md 包含 `## Kernel Decomposition` 章节。触发条件（满足任一）：
+1. 计算单元 >= 2（如 ascend950 多个 VF、ascend910b 多个计算函数）
+2. 单个计算单元较复杂，值得独立验证（如 ascend910b 单个 Compute 包含多步链式计算、ascend950 单个 VF 逻辑较重）
+3. 用户显式要求
 
 **流程**（嵌入 Step 3，替代 Phase 2 一次性生成）：
 1. **Skeleton**：dispatch implementer (phase="skeleton") 生成 kernel 骨架 + stub
