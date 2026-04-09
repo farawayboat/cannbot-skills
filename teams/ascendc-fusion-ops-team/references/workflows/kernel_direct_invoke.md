@@ -151,6 +151,8 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ## D2：设计
 
+> **前置检查**：确认 `output/{op_name}/spec.json` 存在且 post_spec gate PASSED。不满足则返回 D1。
+
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
 
 ### D2 Step A：资料搜集
@@ -351,6 +353,8 @@ MasterAgent 读取 designer 返回的摘要：
 
 ## D2.5：Design Cross Review
 
+> **前置检查**：确认 `output/{op_name}/design.md` 存在且 post_design 门禁已通过，设计质量自检已输出。
+
 **⛔ 不可跳过**：所有算子（包括直调模式、delegated 模式、简单算子）都必须执行交叉审查。不得以任何理由跳过。
 
 gate_check 和质量自检通过后，执行设计交叉审查。
@@ -379,6 +383,8 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 ---
 
 ## D2.6：用户确认设计
+
+> **前置检查**：确认 `output/{op_name}/cross_review_design.json` 存在且 verdict 为 PASS。
 
 **⛔ 不可跳过**：Cross Review 通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。
 
@@ -446,6 +452,8 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 
 ## D3：实施计划（简化版）
 
+> **前置检查**：`output/{op_name}/design.md` + `cross_review_design.json`(PASS) + 用户已确认设计。
+
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`)，按其规则执行，但做以下简化：
 
 **简化要求**：
@@ -460,6 +468,8 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 ---
 
 ## D4：骨架生成
+
+> **前置检查**：`output/{op_name}/design.md` 存在、`output/{op_name}/implementation_plan.md` 存在、D2.6 用户确认完成。
 
 MasterAgent 自行执行（不委托给 sub-agent）。
 
@@ -578,6 +588,8 @@ MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 
 ---
 
 ## D5：Implementer 调度
+
+> **前置检查**：确认 `output/{op_name}/` 下存在 `.asc` 骨架文件和 `implementation_plan.md`。
 
 > **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。
 
@@ -729,6 +741,8 @@ cd {output_dir}/{op_name} && bash build.sh
 
 ## D6：Tester 调度
 
+> **前置检查**：确认 `output/{op_name}/{op_name}.asc` 存在且编译通过。
+
 **调度**：ascendc-fusion-ops-tester (`model = "sonnet"`)
 **传入**：
 - spec: `output/{op_name}/spec.json`
@@ -774,6 +788,8 @@ Spec: output/{op_name}/spec.json
 ---
 
 ## D7：精度测试
+
+> **前置检查**：确认 `.asc` 编译通过 + `scripts/gen_data.py` 和 `scripts/verify_result.py` 已生成。
 
 MasterAgent 自行执行（不委托给 sub-agent）：
 
