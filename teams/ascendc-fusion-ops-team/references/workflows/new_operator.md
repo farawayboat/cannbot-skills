@@ -236,13 +236,22 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 ```
 
 产出：output/{op_name}/design.md（定稿）
-产出：output/{op_name}/design.md
+
 门禁检查：python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
-展示设计摘要给用户确认。
+
+**⛔ 硬性检查点：用户确认设计**
+门禁通过后，**必须**向用户展示设计摘要（关键决策列表：计算流程、Tiling 策略、Buffer 分配、TilingKey 方案），然后 **等待用户明确确认后才能继续**。不得自行判断"简单"或"直调模式"而跳过此步骤。
+- 用户确认 → 进入 Step 2.1.5
+- 用户要求修改 → 修改 design.md → 重新 gate_check → 重新展示确认
+
+**⛔ 硬性检查点：设计质量自检**
+展示摘要前，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，确认所有必含内容项都有实质内容（非空、非占位符）。缺项 → 补充后再展示。
 
 ### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
 
-gate_check post_design 通过后，在实施计划编写前执行设计交叉审查。
+**⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
+
+gate_check post_design 通过且用户确认设计后，执行设计交叉审查。
 
 **调度**：ascendc-fusion-ops-cross-reviewer
 **传入**：

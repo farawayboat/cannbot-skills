@@ -110,21 +110,51 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 
 ---
 
+## D1.5：设计偏好收集
+
+spec.json 确认后、开始设计之前，MasterAgent 询问用户：
+
+```
+是否要预填设计模板？您可以提前指定关键技术方案（tiling 策略、计算流程、buffer 分配等），减少 design 生成后的返工。
+模板路径：references/guidelines/design-template.md
+
+A) 我填好了（请附上模板内容）
+B) 我现在填（稍后附上模板内容继续）
+C) 跳过，AI 全量生成
+```
+
+- 用户选 A → 解析模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 D2 的设计约束
+- 用户选 B → 等待用户填写，收到后同 A 处理
+- 用户选 C → 直接进入 D2
+
+---
+
 ## D2：设计
 
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
 
 ### D2 Step A：资料搜集
 
-**MasterAgent 直接 Read（知识注入）：**
-- 硬件约束: `{COMPILED_DIR}/hardware_{PLATFORM_SUFFIX}.md` + `hardware_common.md`
-- 已知陷阱: `{COMPILED_DIR}/pitfalls_{PLATFORM_SUFFIX}.md` + `pitfalls_common.md`
-- API 速查表: `{COMPILED_DIR}/api_whitelist_index_{PLATFORM_SUFFIX}.md`
-- 知识卡片（按算子计算模式）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（按需多个，{PATTERN} 由 spec 分析出的计算模式决定）
-- 知识卡片（通用）: `{COMPILED_DIR}/knowledge_cards_{PATTERN}_common.md`（如存在）
-- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读）
+**MasterAgent 知识检索（知识注入）：**
 
-> 变量说明：`COMPILED_DIR = docs/knowledge/compiled`，`PLATFORM_SUFFIX = 950_regbase | 910b_membase`（由 D1 确定的 kernel_mode 决定），`{PATTERN}` 由 spec 分析出的计算模式决定（如 `elementwise`、`reduce`、`tiling` 等）
+```bash
+# 硬件约束 + 已知陷阱 + API 索引（设计阶段，budget 4000）
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "hardware constraints pitfalls api {op_name} {op_pattern}" \
+    --platform "{PLATFORM}" --budget 4000 \
+    > output/{op_name}/knowledge/master_design.md
+
+# 知识卡片（按算子计算模式，budget 3000）
+python scripts/fusion_ops/knowledge/search_knowledge.py \
+    --query "{op_pattern} {op_description} tiling knowledge card" \
+    --platform "{PLATFORM}" --budget 3000 \
+    >> output/{op_name}/knowledge/master_design.md
+```
+MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计阶段。
+
+- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读，不通过 search_knowledge）
+
+> 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 D1 确定的 kernel_mode 决定）
 
 **并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
@@ -218,18 +248,27 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 ### 门禁
 
 `python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
-- 通过 → 展示设计摘要给用户确认
 - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
 **Gate: post_design — 执行**
 
 产出：`output/{op_name}/design.md`
 
+**⛔ 硬性检查点：用户确认设计**
+门禁通过后，**必须**向用户展示设计摘要（关键决策列表：计算流程、Tiling 策略、Buffer 分配、TilingKey 方案），然后 **等待用户明确确认后才能继续**。不得自行判断"简单"或"直调模式"而跳过此步骤。
+- 用户确认 → 进入 D2.5
+- 用户要求修改 → 修改 design.md → 重新 gate_check → 重新展示确认
+
+**⛔ 硬性检查点：设计质量自检**
+展示摘要前，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，确认所有必含内容项都有实质内容（非空、非占位符）。缺项 → 补充后再展示。
+
 ---
 
 ## D2.5：Design Cross Review
 
-gate_check post_design 通过后，在实施计划编写前执行设计交叉审查。
+**⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
+
+gate_check post_design 通过且用户确认设计后，执行设计交叉审查。
 
 **调度**：ascendc-fusion-ops-cross-reviewer (`model = "sonnet"`)
 **传入**：
@@ -237,9 +276,8 @@ gate_check post_design 通过后，在实施计划编写前执行设计交叉审
 - spec: output/{op_name}/spec.json
 - design: output/{op_name}/design.md
 - op_issues: output/{op_name}/op_issues.json
-- COMPILED_DIR: docs/knowledge/compiled
-- PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
-- knowledge_injection: {knowledge_injection}（MasterAgent 注入的陷阱 + API 约束相关条目）
+- PLATFORM: {PLATFORM}
+- knowledge_injection: {knowledge_injection}（MasterAgent 通过 search_knowledge.py 检索并注入的陷阱 + API 约束相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。
 **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
 
