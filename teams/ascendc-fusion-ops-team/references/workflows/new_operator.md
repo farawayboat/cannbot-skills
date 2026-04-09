@@ -246,6 +246,16 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 
 **自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
 
+**分段开发模式判定（必须执行）**：
+自检通过后，MasterAgent 必须根据 `references/guidelines/kernel-decomposition-guidelines.md` 评估是否启用分段开发模式：
+1. 计算单元 >= 2（如 950 多个 VF、910b 多个计算函数）
+2. 单个计算单元较复杂，值得独立验证（如包含多步链式计算）
+3. 用户显式要求
+
+**如果满足任一条件**：在 design.md 中追加 Kernel Decomposition 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
+**如果不满足**：不添加该章节，走原有 Phase 2 流程。
+自检项必须包含：`分段模式: 是/否（原因：xxx）`
+
 ### Step 2.1.5：设计交叉审查 — cross_reviewer (Sonnet)
 
 **⛔ 不可跳过**：所有算子（包括直调模式、简单算子）都必须执行交叉审查。不得自行判断"简单"而跳过。
@@ -324,6 +334,10 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 
 ■ Cross Review 结果
   {verdict}: {摘要}
+
+■ 分段开发模式
+  {是/否}（原因：{如"4个独立计算阶段" 或 "单VF简单pipeline"}）
+  {如果是：Fragment 列表: {fragment_name} × N}
 
 ═══════════════════════════════════════════════════
 完整设计文档：output/{op_name}/design.md

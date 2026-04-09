@@ -266,6 +266,15 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 **自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
 
+**⚠ 分段开发模式判定（必须执行）**：
+自检通过后，MasterAgent 必须根据 `references/guidelines/kernel-decomposition-guidelines.md` 的触发条件评估是否启用分段开发模式：
+1. 计算单元 >= 2（如多个 VF、多个计算函数）→ 启用
+2. 单个计算单元较复杂，值得独立验证（如包含多步链式计算）→ 启用
+3. 用户明确要求 → 启用
+
+**如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
+**如果不启用**：跳过，不添加该章节。
+
 ---
 
 ## D2.5：Design Cross Review
@@ -350,9 +359,12 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 ■ Cross Review 结果
   {verdict}: {摘要，如 PASS 或具体 issues}
 
+■ 分段开发
+  {是/否}（原因：{如"4个独立计算阶段"或"单一简单pipeline"}）
+  {如果是：Fragment 列表: {fragment_name} × N}
+
 ═══════════════════════════════════════════════════
 完整设计文档：output/{op_name}/design.md
-请查阅完整文档后确认设计方案。确认后进入实施阶段。
 ```
 
 - 用户确认 → 进入 D3
