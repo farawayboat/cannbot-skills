@@ -1,8 +1,8 @@
-"""Reflux pipeline: extract knowledge candidates from op_issues.json.
+"""Reflux pipeline: extract knowledge candidates from op_issues.json and debug reports.
 
 Workflow:
-  1. Load op_issues.json
-  2. extract_candidates_from_issues() → list[CandidateEntry]
+  1. Load op_issues.json and/or debug report markdown files
+  2. extract_candidates_from_issues() / extract_candidates_from_debug_report() → list[CandidateEntry]
   3. For each candidate: deduplicate_against_index() → NEW | UPDATE | DUPLICATE
   4. route_and_write() → write to notes/ or _pending/
 
@@ -176,6 +176,118 @@ def extract_candidates_from_issues(
 
 
 # ---------------------------------------------------------------------------
+# Step 1b: Extract candidates from debug report markdown
+# ---------------------------------------------------------------------------
+
+# Section header keywords → (candidate type, confidence)
+_DEBUG_SECTION_MAP: list[tuple[list[str], str, str]] = [
+    # keywords,              cand_type,      confidence
+    (["原因", "root cause", "cause", "根因"], "pitfall",      "high"),
+    (["修复", "fix", "solution", "解决", "修正"],  "pattern",      "medium"),
+    (["错误", "error", "issue", "问题"],       "api_behavior", "medium"),
+]
+
+
+def _classify_section_header(header: str) -> tuple[str, str] | None:
+    """Return (cand_type, confidence) if header matches a known debug keyword, else None."""
+    header_lower = header.lower()
+    for keywords, cand_type, confidence in _DEBUG_SECTION_MAP:
+        for kw in keywords:
+            if kw.lower() in header_lower:
+                return cand_type, confidence
+    return None
+
+
+def extract_candidates_from_debug_report(
+    report_path: Path,
+    platform: str,
+    op_name: str,
+) -> list[CandidateEntry]:
+    """Extract knowledge candidates from a debug report markdown file.
+
+    Looks for patterns like:
+    - "原因" / "root cause" / "cause" sections → pitfall candidates
+    - "修复" / "fix" / "solution" sections → pattern candidates
+    - "错误" / "error" sections → API behavior candidates
+
+    The report is split by ## headers; each matching section yields one
+    CandidateEntry whose body is the section content.
+    """
+    if not report_path.exists():
+        return []
+
+    text = report_path.read_text(encoding="utf-8")
+    candidates: list[CandidateEntry] = []
+
+    # Split on level-2 (## ) headers; keep header with its content
+    # Pattern: lines starting with "## " (not "### " or deeper)
+    section_re = re.compile(r"^## (.+)$", re.MULTILINE)
+    splits = section_re.split(text)
+    # splits is: [pre_content, header1, body1, header2, body2, ...]
+
+    if len(splits) < 3:
+        # No ## sections found — treat entire document as a single candidate
+        body = text.strip()
+        if body:
+            related_apis = _extract_api_names(body)
+            first_line = body.split("\n")[0].strip().lstrip("#").strip()
+            title = first_line[:80] if first_line else f"{op_name} debug note"
+            candidates.append(CandidateEntry(
+                title=title,
+                type="pitfall",
+                platform=platform,
+                tags=["debug", platform.split("-")[0]],
+                related_apis=related_apis,
+                confidence="low",
+                body=body,
+                source=f"{op_name} / {report_path.name}",
+            ))
+        return candidates
+
+    # Iterate over (header, body) pairs from the split result
+    # splits[0] is pre-content, then (header, body) pairs follow
+    it = iter(splits[1:])
+    for header in it:
+        body = next(it, "").strip()
+        if not body:
+            continue
+
+        classification = _classify_section_header(header)
+        if classification is None:
+            continue
+
+        cand_type, confidence = classification
+
+        # Build title: use header text (trimmed)
+        title = header.strip()[:80]
+
+        # Extract tags
+        tags = [cand_type, platform.split("-")[0], "debug"]
+
+        # Extract API names from section body
+        related_apis = _extract_api_names(body)
+
+        # Format body with a header
+        formatted_body = f"## {title}\n\n{body}"
+
+        source_str = f"{op_name} / {report_path.name}"
+
+        candidates.append(CandidateEntry(
+            title=title,
+            type=cand_type,
+            platform=platform,
+            tags=tags,
+            related_apis=related_apis,
+            related_notes=[],
+            confidence=confidence,
+            body=formatted_body,
+            source=source_str,
+        ))
+
+    return candidates
+
+
+# ---------------------------------------------------------------------------
 # Step 2: Deduplicate against existing index
 # ---------------------------------------------------------------------------
 
@@ -304,7 +416,7 @@ def reflux_from_issues(
     notes_dir: Path,
     index: KnowledgeIndex,
 ) -> list[dict]:
-    """Full reflux pipeline.
+    """Full reflux pipeline from op_issues.json.
 
     Returns a list of result dicts:
     {title, type, confidence, dedup_result, path (if written) or skipped}
@@ -314,8 +426,21 @@ def reflux_from_issues(
         issues = [issues]
 
     candidates = extract_candidates_from_issues(issues, platform, op_name)
-    results: list[dict] = []
+    return _reflux_candidates(candidates, notes_dir, op_name, index)
 
+
+# ---------------------------------------------------------------------------
+# Unified pipeline helper
+# ---------------------------------------------------------------------------
+
+def _reflux_candidates(
+    candidates: list[CandidateEntry],
+    notes_dir: Path,
+    op_name: str,
+    index: KnowledgeIndex,
+) -> list[dict]:
+    """Deduplicate and write a list of candidates. Returns result dicts."""
+    results: list[dict] = []
     for candidate in candidates:
         dedup = deduplicate_against_index(candidate, index)
 
@@ -329,12 +454,11 @@ def reflux_from_issues(
             })
             continue
 
-        # UPDATE → downgrade to _pending regardless of confidence
         if dedup == "UPDATE":
             original_confidence = candidate.confidence
             candidate.confidence = "low"  # force to _pending
             out_path = route_and_write(candidate, notes_dir, op_name)
-            candidate.confidence = original_confidence  # restore
+            candidate.confidence = original_confidence
             results.append({
                 "title": candidate.title,
                 "type": candidate.type,
@@ -351,8 +475,62 @@ def reflux_from_issues(
                 "dedup_result": "NEW",
                 "path": str(out_path),
             })
-
     return results
+
+
+def run_reflux_from_op_dir(
+    op_dir: Path,
+    platform: str,
+    op_name: str,
+    index_path: Path,
+    notes_dir: Path,
+) -> list[dict]:
+    """Run reflux gathering all available sources from an op output directory.
+
+    Sources checked (in order):
+    1. op_issues.json (if exists)
+    2. debug_report.md / precision_debug_report.md (if exist)
+    3. knowledge/ directory debug artifacts (if exist)
+
+    Returns a flat list of result dicts from all sources combined.
+    """
+    index = KnowledgeIndex.load(index_path) if index_path.exists() else KnowledgeIndex()
+    all_results: list[dict] = []
+
+    # Source 1: op_issues.json
+    issues_path = op_dir / "op_issues.json"
+    if issues_path.exists():
+        issues = json.loads(issues_path.read_text(encoding="utf-8"))
+        if not isinstance(issues, list):
+            issues = [issues]
+        candidates = extract_candidates_from_issues(issues, platform, op_name)
+        results = _reflux_candidates(candidates, notes_dir, op_name, index)
+        for r in results:
+            r["source_file"] = "op_issues.json"
+        all_results.extend(results)
+
+    # Source 2: debug_report.md and precision_debug_report.md
+    debug_report_names = ["debug_report.md", "precision_debug_report.md"]
+    for report_name in debug_report_names:
+        report_path = op_dir / report_name
+        if report_path.exists():
+            candidates = extract_candidates_from_debug_report(report_path, platform, op_name)
+            results = _reflux_candidates(candidates, notes_dir, op_name, index)
+            for r in results:
+                r["source_file"] = report_name
+            all_results.extend(results)
+
+    # Source 3: knowledge/ subdirectory debug artifacts (any *.md files)
+    knowledge_subdir = op_dir / "knowledge"
+    if knowledge_subdir.is_dir():
+        for artifact in sorted(knowledge_subdir.glob("*.md")):
+            candidates = extract_candidates_from_debug_report(artifact, platform, op_name)
+            results = _reflux_candidates(candidates, notes_dir, op_name, index)
+            for r in results:
+                r["source_file"] = f"knowledge/{artifact.name}"
+            all_results.extend(results)
+
+    return all_results
 
 
 # ---------------------------------------------------------------------------
@@ -361,9 +539,28 @@ def reflux_from_issues(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Reflux knowledge from op_issues.json into notes/."
+        description="Reflux knowledge from op_issues.json and/or debug reports into notes/."
     )
-    parser.add_argument("--op-issues", required=True, help="Path to op_issues.json")
+
+    # Source selection — at least one of these groups must be provided
+    source_group = parser.add_mutually_exclusive_group(required=True)
+    source_group.add_argument(
+        "--op-issues",
+        help="Path to op_issues.json (single-source mode)",
+    )
+    source_group.add_argument(
+        "--op-dir",
+        help=(
+            "Path to an op output directory (e.g. output/my_op/). "
+            "Auto-discovers op_issues.json, debug_report.md, "
+            "precision_debug_report.md, and knowledge/*.md inside this directory."
+        ),
+    )
+    source_group.add_argument(
+        "--debug-report",
+        help="Path to a single debug report markdown file",
+    )
+
     parser.add_argument(
         "--platform",
         required=True,
@@ -383,17 +580,34 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    issues_path = Path(args.op_issues)
     notes_dir = Path(args.notes_dir)
     index_path = Path(args.index_path)
-
-    if not issues_path.exists():
-        print(f"ERROR: op_issues file not found: {issues_path}", file=sys.stderr)
-        sys.exit(1)
-
     index = KnowledgeIndex.load(index_path) if index_path.exists() else KnowledgeIndex()
 
-    results = reflux_from_issues(issues_path, args.platform, args.op_name, notes_dir, index)
+    if args.op_dir:
+        # Multi-source mode: auto-discover all sources in op directory
+        op_dir = Path(args.op_dir)
+        if not op_dir.is_dir():
+            print(f"ERROR: op-dir not found or not a directory: {op_dir}", file=sys.stderr)
+            sys.exit(1)
+        results = run_reflux_from_op_dir(op_dir, args.platform, args.op_name, index_path, notes_dir)
+
+    elif args.debug_report:
+        # Single debug report mode
+        report_path = Path(args.debug_report)
+        if not report_path.exists():
+            print(f"ERROR: debug report not found: {report_path}", file=sys.stderr)
+            sys.exit(1)
+        candidates = extract_candidates_from_debug_report(report_path, args.platform, args.op_name)
+        results = _reflux_candidates(candidates, notes_dir, args.op_name, index)
+
+    else:
+        # Legacy single op_issues.json mode
+        issues_path = Path(args.op_issues)
+        if not issues_path.exists():
+            print(f"ERROR: op_issues file not found: {issues_path}", file=sys.stderr)
+            sys.exit(1)
+        results = reflux_from_issues(issues_path, args.platform, args.op_name, notes_dir, index)
 
     # Summary
     written = [r for r in results if not r.get("skipped")]
@@ -401,10 +615,11 @@ def main() -> None:
     print(f"Reflux complete: {len(written)} written, {len(skipped)} skipped (duplicates)")
     for r in results:
         status = r.get("dedup_result", "?")
+        source_label = f" [{r['source_file']}]" if r.get("source_file") else ""
         if r.get("skipped"):
-            print(f"  [{status}] {r['title'][:60]}")
+            print(f"  [{status}]{source_label} {r['title'][:60]}")
         else:
-            print(f"  [{status}] {r['title'][:60]} → {r.get('path', '?')}")
+            print(f"  [{status}]{source_label} {r['title'][:60]} → {r.get('path', '?')}")
 
 
 if __name__ == "__main__":

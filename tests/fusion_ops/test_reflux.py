@@ -1,4 +1,4 @@
-"""Tests for reflux.py — knowledge extraction from op_issues.json."""
+"""Tests for reflux.py — knowledge extraction from op_issues.json and debug reports."""
 
 import json
 import sys
@@ -12,8 +12,10 @@ from scripts.fusion_ops.knowledge.models import KnowledgeIndex, NoteEntry
 from scripts.fusion_ops.knowledge.reflux import (
     CandidateEntry,
     deduplicate_against_index,
+    extract_candidates_from_debug_report,
     extract_candidates_from_issues,
     route_and_write,
+    run_reflux_from_op_dir,
 )
 
 
@@ -208,3 +210,172 @@ def test_route_low_confidence_to_pending():
         assert content.startswith("---"), "File must start with YAML frontmatter"
         assert "confidence: low" in content
         assert "source_op: my_op" in content
+
+
+# ---------------------------------------------------------------------------
+# Test 5: extract_candidates_from_debug_report — basic section extraction
+# ---------------------------------------------------------------------------
+
+SAMPLE_DEBUG_REPORT = """\
+# Debug Report: permute op
+
+## 问题描述
+
+编译报错 DataCopy 参数类型不匹配，期望 LocalTensor 得到 GlobalTensor。
+
+## 原因分析
+
+DataCopy 的 src 参数必须是 LocalTensor（UB 侧），不能直接传入 GlobalTensor。
+调用方错误地传入了 GM 地址，违反了 Ascend C 内存模型约束。
+
+## 修复方案
+
+将 GM 数据先通过 DataCopy 拷贝到 LocalTensor，再传入后续 DataCopy 调用。
+参考 VecAdd 算子的正确写法。
+
+## 其他备注
+
+此问题在 ascend950 regbase 模式下同样存在。
+"""
+
+
+def test_extract_from_debug_report():
+    """extract_candidates_from_debug_report parses markdown sections correctly."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        report_path = Path(tmpdir) / "debug_report.md"
+        report_path.write_text(SAMPLE_DEBUG_REPORT, encoding="utf-8")
+
+        candidates = extract_candidates_from_debug_report(
+            report_path, "910b-membase", "permute"
+        )
+
+    # Should produce at least 2 candidates (原因 → pitfall, 修复 → pattern)
+    assert len(candidates) >= 2, (
+        f"Expected at least 2 candidates, got {len(candidates)}: "
+        f"{[c.title for c in candidates]}"
+    )
+
+    types = {c.type for c in candidates}
+    assert "pitfall" in types, f"Expected a pitfall candidate; got types: {types}"
+    assert "pattern" in types, f"Expected a pattern candidate; got types: {types}"
+
+    # Pitfall candidate (原因分析 section) should be high confidence
+    pitfall_cands = [c for c in candidates if c.type == "pitfall"]
+    assert pitfall_cands[0].confidence == "high", (
+        f"Pitfall from root-cause section should be high confidence, "
+        f"got {pitfall_cands[0].confidence!r}"
+    )
+
+    # Should extract DataCopy as a related API
+    all_apis = [api for c in candidates for api in c.related_apis]
+    assert any("DataCopy" in api for api in all_apis), (
+        f"Expected DataCopy in related_apis across all candidates; got {all_apis}"
+    )
+
+    # Platform must be preserved
+    for c in candidates:
+        assert c.platform == "910b-membase", (
+            f"Platform mismatch: expected 910b-membase, got {c.platform!r}"
+        )
+
+    # Source should reference the report filename
+    for c in candidates:
+        assert "debug_report.md" in c.source, (
+            f"Source should mention debug_report.md, got: {c.source!r}"
+        )
+
+
+def test_extract_from_debug_report_no_matching_sections():
+    """Report with no matching section headers yields no (or low-confidence) candidates."""
+    minimal_report = "# Notes\n\n## Background\n\nSome background text.\n"
+    with tempfile.TemporaryDirectory() as tmpdir:
+        report_path = Path(tmpdir) / "debug_report.md"
+        report_path.write_text(minimal_report, encoding="utf-8")
+
+        candidates = extract_candidates_from_debug_report(
+            report_path, "950-regbase", "add"
+        )
+
+    # No matching keyword sections → 0 candidates (background is not a keyword)
+    assert len(candidates) == 0, (
+        f"Expected 0 candidates for non-matching sections, got {len(candidates)}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 6: run_reflux_from_op_dir — combines op_issues + debug reports
+# ---------------------------------------------------------------------------
+
+def test_run_reflux_step_combines_sources():
+    """run_reflux_from_op_dir processes op_issues.json AND debug_report.md together."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        op_dir = Path(tmpdir) / "op_output"
+        op_dir.mkdir()
+        notes_dir = Path(tmpdir) / "notes"
+        notes_dir.mkdir()
+        index_path = Path(tmpdir) / "knowledge_index.json"
+        # No index file → starts fresh
+
+        # Write op_issues.json with one blocking pitfall
+        issues = [BLOCKING_PITFALL_ISSUE]
+        (op_dir / "op_issues.json").write_text(
+            json.dumps(issues, ensure_ascii=False), encoding="utf-8"
+        )
+
+        # Write debug_report.md with root-cause section
+        debug_md = (
+            "# Debug Report\n\n"
+            "## 原因\n\n"
+            "DataCopyPad 的 blockLen 必须为 32 字节的倍数，否则产生总线错误。\n\n"
+            "## 修复\n\n"
+            "改用 Ceil32(n) 对齐后再调用 DataCopyPad。\n"
+        )
+        (op_dir / "debug_report.md").write_text(debug_md, encoding="utf-8")
+
+        results = run_reflux_from_op_dir(
+            op_dir=op_dir,
+            platform="910b-membase",
+            op_name="permute",
+            index_path=index_path,
+            notes_dir=notes_dir,
+        )
+
+        # Must have results from both sources
+        assert len(results) >= 2, (
+            f"Expected at least 2 results (one per source), got {len(results)}: {results}"
+        )
+
+        source_files = {r.get("source_file") for r in results}
+        assert "op_issues.json" in source_files, (
+            f"Expected op_issues.json in source_files; got {source_files}"
+        )
+        assert "debug_report.md" in source_files, (
+            f"Expected debug_report.md in source_files; got {source_files}"
+        )
+
+        # All written results must have an existing output file
+        for r in results:
+            if not r.get("skipped") and r.get("path"):
+                assert Path(r["path"]).exists(), (
+                    f"Expected written file to exist: {r['path']}"
+                )
+
+
+def test_run_reflux_from_op_dir_missing_sources():
+    """run_reflux_from_op_dir with empty directory returns empty results."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        op_dir = Path(tmpdir) / "empty_op"
+        op_dir.mkdir()
+        notes_dir = Path(tmpdir) / "notes"
+        notes_dir.mkdir()
+        index_path = Path(tmpdir) / "knowledge_index.json"
+
+        results = run_reflux_from_op_dir(
+            op_dir=op_dir,
+            platform="950-regbase",
+            op_name="add",
+            index_path=index_path,
+            notes_dir=notes_dir,
+        )
+
+    assert results == [], f"Expected [] for empty op dir, got {results}"
