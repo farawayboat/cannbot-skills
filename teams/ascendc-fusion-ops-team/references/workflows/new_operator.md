@@ -266,7 +266,11 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 - 产出：`output/<op_name>/cross_review_design.json`
 - **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
   - **PASS** → 进入 Step 2.1.6 用户确认
-  - **ISSUES_FOUND（含 error 或 warning）** → 主 agent 修复设计 → 重新 gate_check + cross_reviewer（最多 3 轮）
+  - **ISSUES_FOUND（含 error 或 warning）** → 修复流程：
+    1. MasterAgent 修复 design.md 中的问题
+    2. 重新运行 gate_check
+    3. 重新运行 cross_reviewer
+    4. 最多 3 轮，3 轮后仍有问题则展示给用户决策
 
 ### Step 2.1.6：用户确认设计
 
