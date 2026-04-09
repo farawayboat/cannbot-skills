@@ -44,12 +44,14 @@
 会话开始后、执行任何算子开发任务之前，检查环境配置：
 
 1. **检查 `config.yaml` 是否存在**（项目根目录下）
-   - 不存在 → 提示用户环境未配置，主动 Read `teams/ascendc-fusion-ops-team/references/setup/setup_guide.md` 并按步骤协助用户完成搭建（检测现有环境、运行 `./references/setup/configure.sh`、验证结果）
+   - 不存在 → 提示用户环境未配置，主动询问："是否需要我帮你配置环境？"
+     - 用户同意 → Read `teams/ascendc-fusion-ops-team/references/setup/setup_guide.md` 并按步骤协助用户完成搭建（检测现有环境、运行 `./references/setup/configure.sh`、验证结果）
+     - 用户拒绝 → 告知用户可随时说"帮我配置环境"来启动配置，继续当前任务
    - 存在 → 读取并确认 `workspace_root` 和 `cann.home` 路径有效
 2. **检查目标代码仓库是否可达**（`{workspace_root}/ops-math/` 等）
-   - 不可达 → 告知用户具体缺失的仓库，主动协助 clone 或定位已有仓库路径
+   - 不可达 → 告知用户具体缺失的仓库，主动询问："是否需要我帮你 clone 这些仓库？"
 3. **检查 CANN 环境**（`$ASCEND_HOME_PATH` 或 `config.yaml` 中的 `cann.home`）
-   - 缺失 → 警告用户编译和仿真功能不可用，主动协助检测和配置 CANN 路径
+   - 缺失 → 警告用户编译和仿真功能不可用，主动询问："是否需要我帮你检测和配置 CANN 路径？"
 4. **检查待审核知识**（`docs/knowledge/notes/_pending/`）
    - 目录中有 .md 文件 → 提醒用户："有 N 条待审核的自动提取知识，是否现在审核？"
    - 空或不存在 → 跳过
