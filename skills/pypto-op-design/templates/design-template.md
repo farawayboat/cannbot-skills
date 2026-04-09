@@ -307,9 +307,9 @@ custom/{operator_name}/
 
 | 文件 | 类型 | 说明 | 生成方式 |
 |------|------|------|----------|
-| SPEC.md | 需求 | 算子需求规范 | pypto-intent-understanding |
+| SPEC.md | 需求 | 算子需求规范 | pypto-intent-understand |
 | DESIGN.md | 设计 | 算子设计文档 | pypto-op-design（本 skill） |
-| {operator_name}_golden.py | 代码 | Golden 参考实现 | pypto-golden-generator |
+| {operator_name}_golden.py | 代码 | Golden 参考实现 | pypto-golden-generate |
 | {operator_name}_impl.py | 代码 | 算子核心实现 | 后续实现 |
 | test_{operator_name}.py | 代码 | 测试用例 | 后续实现 |
 

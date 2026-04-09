@@ -24,7 +24,7 @@ description: 分析 PyPTO 算子的性能指标。用于分析 PyPTO 算子的�
 使用技能中的性能分析脚本自动生成报告：
 
 **重要提示**
-性能分析脚本 `analyze_perf.py` 的位置在 `pypto-op-perftune/perf-analyzer/scripts/analyze_perf.py`
+性能分析脚本 `analyze_perf.py` 的位置在 `pypto-op-perf-tune/perf-analyzer/scripts/analyze_perf.py`
 性能数据目录位于**算子目录**下的 `output/` 目录中
 
 示例：

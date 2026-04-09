@@ -126,7 +126,7 @@ echo "  Path:      $CONFIG_ROOT"
 echo ""
 
 # --- Step 1: Create directory symlinks ---
-step "[1/4] Setting up CANNBot directory..."
+step "[1/5] Setting up CANNBot directory..."
 mkdir -p "$CANNBOT_DIR"
 
 step1_summary=""
@@ -182,7 +182,7 @@ fi
 echo ""
 
 # --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
-step "[2/4] Installing configuration..."
+step "[2/5] Installing configuration..."
 mkdir -p "$CONFIG_ROOT"
 
 if [ "$TOOL" = "opencode" ]; then
@@ -195,7 +195,7 @@ fi
 echo ""
 
 # --- Step 3: Configure tool discovery ---
-step "[3/4] Configuring tool discovery..."
+step "[3/5] Configuring tool discovery..."
 
 if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
@@ -263,8 +263,29 @@ else
 fi
 echo ""
 
-# --- Step 4: Health check ---
-step "[4/4] Running health check..."
+# --- Step 4: Clone PyPTO source repository ---
+step "[4/5] Preparing PyPTO source repository..."
+
+PYPTO_DIR="$PROJECT_ROOT/pypto"
+if [ -d "$PYPTO_DIR" ] && [ -d "$PYPTO_DIR/.git" ]; then
+    ok "PyPTO already exists: $PYPTO_DIR"
+else
+    mkdir -p "$(dirname "$PYPTO_DIR")"
+    if command -v git &> /dev/null; then
+        info "Cloning PyPTO source repository..."
+        if git clone https://gitcode.com/cann/pypto.git "$PYPTO_DIR" 2>/dev/null; then
+            ok "Cloned pypto to $PYPTO_DIR"
+        else
+            warn "Clone failed — clone manually: git clone https://gitcode.com/cann/pypto.git $PYPTO_DIR"
+        fi
+    else
+        warn "git not found — install git and clone manually: git clone https://gitcode.com/cann/pypto.git $PYPTO_DIR"
+    fi
+fi
+echo ""
+
+# --- Step 5: Health check ---
+step "[5/5] Running health check..."
 health_ok=true
 health_errors=""
 
@@ -279,6 +300,13 @@ for sub in skills agents; do
     health_ok=false
   fi
 done
+
+# Check PyPTO source repository
+if [ -d "$PYPTO_DIR/docs" ]; then
+    ok "PyPTO source present"
+else
+    health_errors="${health_errors}\n  $(echo -e "${YELLOW}⚠${NC}") pypto repo not found — API Explorer / Design skills need docs/"
+fi
 
 # Check config file
 if [ "$TOOL" = "opencode" ]; then

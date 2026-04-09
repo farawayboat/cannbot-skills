@@ -70,18 +70,18 @@ init.sh 脚本会完成以下操作：
 skills/teams/pypto-op-dev/
 ├── .opencode/
 │   ├── skills/                    # 技能模块
-│   │   ├── pypto-intent-understanding/
-│   │   ├── pypto-api-explorer/
-│   │   ├── pypto-golden-generator/
+│   │   ├── pypto-intent-understand/
+│   │   ├── pypto-api-explore/
+│   │   ├── pypto-golden-generate/
 │   │   ├── pypto-op-design/
 │   │   ├── pypto-op-develop/
-│   │   ├── pypto-op-perftune/
-│   │   ├── pypto-precision-debugger/
+│   │   ├── pypto-op-perf-tune/
+│   │   ├── pypto-precision-debug/
 │   │   └── pypto-precision-compare/
 │   ├── agents/                    # 子代理
 │   │   ├── pypto-op-analyst/
 │   │   ├── pypto-op-developer/
-│   │   └── pypto-op-perftuner/
+│   │   └── pypto-op-perf-tuner/
 │   ├── AGENTS.md                  # Agent 配置
 │   └── cannbot-manifest.json      # 安装清单
 ├── init.sh                        # 初始化脚本
@@ -139,20 +139,20 @@ custom/softmax/
 
 | Skill | 用途 | 触发阶段 |
 |-------|------|---------|
-| `pypto-intent-understanding` | 需求意图理解与规格生成 | Stage 1 |
-| `pypto-api-explorer` | API 可行性探索与分析 | Stage 2 |
-| `pypto-golden-generator` | Golden 参考实现生成 | Stage 3 |
+| `pypto-intent-understand` | 需求意图理解与规格生成 | Stage 1 |
+| `pypto-api-explore` | API 可行性探索与分析 | Stage 2 |
+| `pypto-golden-generate` | Golden 参考实现生成 | Stage 3 |
 | `pypto-op-design` | 算子设计方案生成 | Stage 4 |
 | `pypto-op-develop` | 算子代码实现与测试 | Stage 5 |
-| `pypto-precision-debugger` | 精度问题代码层排查 | Stage 6 |
+| `pypto-precision-debug` | 精度问题代码层排查 | Stage 6 |
 | `pypto-precision-compare` | 精度中间结果对比分析 | Stage 6（辅助） |
-| `pypto-op-perftune` | 算子性能分析与自动调优 | Stage 7 |
+| `pypto-op-perf-tune` | 算子性能分析与自动调优 | Stage 7 |
 
 | Agent | 用途 | 负责阶段 |
 |-------|------|---------|
 | `pypto-op-analyst` | Golden 生成与设计 | Stage 3-4 |
 | `pypto-op-developer` | 代码实现与精度修复 | Stage 5-6 |
-| `pypto-op-perftuner` | 性能分析与调优 | Stage 7 |
+| `pypto-op-perf-tuner` | 性能分析与调优 | Stage 7 |
 
 ## 四、断点续跑与恢复
 

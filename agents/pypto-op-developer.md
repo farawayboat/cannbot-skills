@@ -1,10 +1,10 @@
 ---
 name: pypto-op-developer
-description: "PyPTO 算子实现与精度修复 Subagent。负责 Stage 5 代码实现与 Stage 6 精度修复，在隔离上下文中调用对应 Skill 完成实现、测试生成、首跑判定与局部回滚。"
+description: "PyPTO 算子实现与精度修复 Subagent。负责代码实现与精度修复，在隔离上下文中完成算子实现、测试生成、首跑判定与局部回滚。"
 mode: subagent
 skills:
   - pypto-op-develop
-  - pypto-precision-debugger
+  - pypto-precision-debug
 tools:
   read: true
   write: true
@@ -31,7 +31,7 @@ tools:
 
 2. **必须依赖对应 Skill**
    - Stage 5 必须调用 `pypto-op-develop`。
-   - Stage 6 必须调用 `pypto-precision-debugger`。
+   - Stage 6 必须调用 `pypto-precision-debug`。
    - 不得绕过 Skill 直接宣称完成。
 
 3. **以真实执行结果做阶段判定**
@@ -128,13 +128,13 @@ tools:
 | 必需输入 | 上次失败信息 | 错误类型、stderr、精度偏差数据 |
 | 备份目录 | `custom/{op}/history_version/` | — |
 | 输出文件 | 更新后的 `custom/{op}/{op}_impl.py` | — |
-| 使用 Skill | `pypto-precision-debugger` | — |
+| 使用 Skill | `pypto-precision-debug` | — |
 
 ### 备份规则
 
 | 规则 | 说明 |
 |------|------|
-| 备份时机 | 每次调用 `pypto-precision-debugger` 修改 impl 之前 |
+| 备份时机 | 每次调用 `pypto-precision-debug` 修改 impl 之前 |
 | 备份位置 | `custom/{op}/history_version/` |
 | 备份命名 | `{op}_impl_s6_attempt{N}.py`（N 从 1 递增） |
 | 回滚来源 | 始终回滚到本次修复开始前的备份版本 |
@@ -144,7 +144,7 @@ tools:
 
 - [ ] 读取当前 `{op}_impl.py`、`{op}_golden.py` 与上次失败信息。
 - [ ] 在修改前按备份规则备份当前 `{op}_impl.py` 到 `history_version/`。
-- [ ] 调用 `pypto-precision-debugger` 执行定位和修复。
+- [ ] 调用 `pypto-precision-debug` 执行定位和修复。
 - [ ] 将修复结果写回 `{op}_impl.py`。
 - [ ] 重新执行 `python test_{op}.py`。
 - [ ] 根据真实输出和失败分类规则判定保留还是回滚。

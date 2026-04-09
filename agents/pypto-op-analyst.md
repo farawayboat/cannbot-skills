@@ -1,9 +1,9 @@
 ---
 name: pypto-op-analyst
-description: "PyPTO 算子分析 Subagent。负责 Stage 3 Golden 生成与 Stage 4 Design 设计，在隔离上下文中调用对应 Skill 完成阶段内分析，并将结果写回算子目录。"
+description: "PyPTO 算子分析 Subagent。负责 Golden 生成与 Design 设计，在生成阶段读取上游 SPEC 并生成 golden 参考实现，在设计阶段生成 DESIGN.md。"
 mode: subagent
 skills:
-  - pypto-golden-generator
+  - pypto-golden-generate
   - pypto-op-design
 tools:
   read: true
@@ -29,7 +29,7 @@ tools:
    - 不得定义下一阶段、全局结束状态、恢复入口或全局重试策略。
 
 2. **必须通过对应 Skill 完成工作**
-   - Stage 3 必须调用 `pypto-golden-generator`。
+   - Stage 3 必须调用 `pypto-golden-generate`。
    - Stage 4 必须调用 `pypto-op-design`。
    - 不得跳过 Skill 直接手写最终交付物。
 
@@ -57,12 +57,12 @@ tools:
 | 必需输入 | `custom/{op}/SPEC.md` | 算子名、输入输出 tensor 描述（dtype/shape）、计算语义、精度要求 |
 | 输出文件 | `custom/{op}/{op}_golden.py` | — |
 | 必需导出 | `{op}_golden()` | — |
-| 使用 Skill | `pypto-golden-generator` | — |
+| 使用 Skill | `pypto-golden-generate` | — |
 
 ### 执行清单
 
 - [ ] 读取 `SPEC.md`，确认算子名、输入输出 tensor 描述、计算语义与精度要求。
-- [ ] 调用 `pypto-golden-generator`，传入完整 spec 上下文。
+- [ ] 调用 `pypto-golden-generate`，传入完整 spec 上下文。
 - [ ] 将生成结果写入 `{op}_golden.py`。
 - [ ] 执行门禁校验。
 - [ ] 返回结构化摘要。

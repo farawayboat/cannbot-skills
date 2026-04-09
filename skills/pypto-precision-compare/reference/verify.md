@@ -76,7 +76,7 @@ def golden(inputs, outputs):
 
 **修正**：用 `-w` 参数指定工作目录
 ```bash
-python3 scripts/compare_accuracy.py -w /path/to/operator -v
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py -w /path/to/operator -v
 ```
 
 ### 2. 数据类型读取问题
@@ -119,7 +119,7 @@ python3 scripts/compare_accuracy.py -w /path/to/operator -v
 
 **修正**：使用 `--rtol` 和 `--atol` 参数指定自定义容差：
 ```bash
-python3 scripts/compare_accuracy.py \
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py \
     --rtol 0.0078125 \
     --atol 0.001 \
     -v
@@ -150,7 +150,7 @@ python3 test_operator.py
 ### 步骤 3：对比检查点
 
 ```bash
-python3 scripts/compare_accuracy.py -v
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py -v
 ```
 
 ### 步骤 4：分析对比结果
@@ -176,7 +176,7 @@ python3 scripts/compare_accuracy.py -v
 
 ```bash
 # 指定 operator_verify_result.log 文件路径（在 operator 目录下）
-python3 scripts/plot_accuracy.py /path/to/operator/operator_verify_result.log
+python3 .agents/skills/pypto-precision-compare/scripts/plot_accuracy.py /path/to/operator/operator_verify_result.log
 ```
 
 **功能说明**：
@@ -244,19 +244,19 @@ rm -rf output/output_*
 
 ```bash
 # 自动检测并对比所有检查点
-python3 scripts/compare_accuracy.py
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py
 
 # 列出所有检查点
-python3 scripts/compare_accuracy.py --list
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py --list
 
 # 显示详细对比
-python3 scripts/compare_accuracy.py --verbose
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py --verbose
 
 # 指定工作目录
-python3 scripts/compare_accuracy.py -w /path/to/operator -v
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py -w /path/to/operator -v
 
 # 指定 golden 文件所在目录（推荐）
-python3 scripts/compare_accuracy.py -w /path/to/operator -g /path/to/operator/golden_data -v
+python3 .agents/skills/pypto-precision-compare/scripts/compare_accuracy.py -w /path/to/operator -g /path/to/operator/golden_data -v
 ```
 
 **工具功能**：
