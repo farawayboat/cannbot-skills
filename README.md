@@ -160,7 +160,7 @@ skills/
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
 
-## 测试框架
+## 🛠️测试框架
 
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
 详见 [tests/README.md](tests/README.md)。
@@ -183,9 +183,13 @@ skills/
 
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
 
-- **需求、问题、文档、咨询**：通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
-- **社区互动**：通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
-- **微信群**
-![](./docs/figures/contact-us.jpg)
+### 需求、问题、咨询、任务、文档
+通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
+
+### 社区互动
+通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
+
+### 微信群
+![](./docs/contact-us.jpg)
 
 
