@@ -2,11 +2,12 @@
 
 ## 📋 概述
 
-`scripts/sync-public-dependencies.sh` 是一个增强版的仓库管理脚本，用于自动从远程 Git 仓库拉取最新的开源仓内容，清理私仓中与开源仓重复的内容，自动补全 Teams 的 agents 依赖声明，并同步 Team 依赖的开源内容。
+`scripts/sync-public-dependencies.py` 是一个增强版的仓库管理脚本（Python 实现，零外部依赖），用于自动从远程 Git 仓库拉取最新的开源仓内容，清理私仓中与开源仓重复的内容，自动补全 Teams 的 agents 依赖声明，并同步 Team 依赖的开源内容。
 
 ### ✨ 核心特性
 
 - **自动拉取**：首次 `git clone`，后续自动 `git pull` 拉取最新代码
+- **零外部依赖**：纯 Python 标准库实现，无需安装 jq、awk 等工具
 - **缓存机制**：缓存在 `scripts/.public-repo-cache/` 目录
 - **灵活覆盖**：支持手动指定本地路径跳过 Git 拉取
 - **自动补全 agents 声明**：根据映射表自动为 Teams 补全缺失的 `agents:` 依赖声明
@@ -42,37 +43,37 @@
 
 ```bash
 # 查看帮助信息
-bash scripts/sync-public-dependencies.sh --help
+python3 scripts/sync-public-dependencies.py --help
 
 # 清理重复内容
-bash scripts/sync-public-dependencies.sh --clean
+python3 scripts/sync-public-dependencies.py --clean
 
 # 同步依赖（自动补全 agents 声明 + 同步）
-bash scripts/sync-public-dependencies.sh --sync
-bash scripts/sync-public-dependencies.sh  # 默认就是 --sync
+python3 scripts/sync-public-dependencies.py --sync
+python3 scripts/sync-public-dependencies.py  # 默认就是 --sync
 
 # 完整流程：清理 + 补全 agents + 同步
-bash scripts/sync-public-dependencies.sh --all
+python3 scripts/sync-public-dependencies.py --all
 
 # 预览模式（不实际修改文件）
-bash scripts/sync-public-dependencies.sh --dry-run
-bash scripts/sync-public-dependencies.sh --dry-run --all
+python3 scripts/sync-public-dependencies.py --dry-run
+python3 scripts/sync-public-dependencies.py --dry-run --all
 ```
 
 ### 高级用法
 
 ```bash
 # 只处理指定 team
-bash scripts/sync-public-dependencies.sh --sync --team ops-direct-invoke
+python3 scripts/sync-public-dependencies.py --sync --team ops-direct-invoke
 
 # 指定开源仓 Git 地址（默认: https://gitcode.com/cann/skills.git）
-PUBLIC_REPO_URL=https://your-git/repo.git bash scripts/sync-public-dependencies.sh --all
+PUBLIC_REPO_URL=https://your-git/repo.git python3 scripts/sync-public-dependencies.py --all
 
 # 使用本地路径（跳过 Git 拉取）
-PUBLIC_REPO=/path/to/local/repo bash scripts/sync-public-dependencies.sh --all
+PUBLIC_REPO=/path/to/local/repo python3 scripts/sync-public-dependencies.py --all
 
 # 自定义缓存路径
-PUBLIC_REPO_CACHE=/custom/cache/path bash scripts/sync-public-dependencies.sh --all
+PUBLIC_REPO_CACHE=/custom/cache/path python3 scripts/sync-public-dependencies.py --all
 ```
 
 ## 🔧 参数说明
@@ -161,64 +162,52 @@ PUBLIC_REPO_CACHE=/custom/cache/path bash scripts/sync-public-dependencies.sh --
 ### 场景 1: 初始化新仓库
 ```bash
 # 完整流程：自动拉取 + 清理 + 同步
-bash scripts/sync-public-dependencies.sh --all
+python3 scripts/sync-public-dependencies.py --all
 ```
 
 ### 场景 2: 定期更新依赖
 ```bash
 # 自动 git pull + 补全 agents 声明 + 同步依赖
-bash scripts/sync-public-dependencies.sh --sync
+python3 scripts/sync-public-dependencies.py --sync
 ```
 
 ### 场景 3: 清理重复内容
 ```bash
 # 清理重复内容（直接删除，无需确认）
-bash scripts/sync-public-dependencies.sh --clean
+python3 scripts/sync-public-dependencies.py --clean
 ```
 
 ### 场景 4: 更新单个 Team
 ```bash
 # 只同步 ops-registry-invoke 的依赖
-bash scripts/sync-public-dependencies.sh --sync --team ops-registry-invoke
+python3 scripts/sync-public-dependencies.py --sync --team ops-registry-invoke
 ```
 
 ### 场景 5: 预览变更（不修改文件）
 ```bash
 # 预览模式：查看将补全哪些 agents 声明、同步哪些依赖
-bash scripts/sync-public-dependencies.sh --dry-run
+python3 scripts/sync-public-dependencies.py --dry-run
 ```
 
 ### 场景 6: 使用其他 Git 仓库
 ```bash
 # 指定不同的远程仓库
-PUBLIC_REPO_URL=https://your-git/repo.git bash scripts/sync-public-dependencies.sh --all
+PUBLIC_REPO_URL=https://your-git/repo.git python3 scripts/sync-public-dependencies.py --all
 ```
 
 ### 场景 7: 离线/本地模式
 ```bash
 # 使用本地路径，跳过 Git 拉取
-PUBLIC_REPO=/path/to/local/repo bash scripts/sync-public-dependencies.sh --all
+PUBLIC_REPO=/path/to/local/repo python3 scripts/sync-public-dependencies.py --all
 ```
 
 ## ⚙️ 依赖要求
 
 ### 必需工具
-- `bash` (4.0+)
-- `jq` - JSON 处理工具
-- `sha256sum` - 文件哈希计算
+- `python3` (3.6+)
 - `git` - 版本控制工具（用于自动拉取远程仓库）
 
-### 安装 jq (如果未安装)
-```bash
-# Ubuntu/Debian
-sudo apt-get install jq
-
-# CentOS/RHEL
-sudo yum install jq
-
-# macOS
-brew install jq
-```
+> **无需安装额外工具**：脚本使用 Python 标准库实现，不依赖 jq、awk、sha256sum 等外部命令。
 
 ## 🔍 验证结果
 
@@ -239,10 +228,10 @@ ls -1 skills/
 ### 查看同步输出
 ```bash
 # 执行同步命令时直接查看输出
-bash scripts/sync-public-dependencies.sh --sync
+python3 scripts/sync-public-dependencies.py --sync
 
 # 仅查看同步摘要（脚本末尾自动显示）
-bash scripts/sync-public-dependencies.sh --sync 2>&1 | tail -20
+python3 scripts/sync-public-dependencies.py --sync 2>&1 | tail -20
 ```
 
 ## 🚨 注意事项
@@ -260,10 +249,17 @@ bash scripts/sync-public-dependencies.sh --sync 2>&1 | tail -20
 
 ## 🐛 常见问题
 
-### Q1: 提示 "需要安装 jq 工具"
-**A**: 安装 jq 工具：
+### Q1: 提示 "python3: command not found"
+**A**: 安装 Python 3：
 ```bash
-sudo apt-get install jq
+# Ubuntu/Debian
+sudo apt-get install python3
+
+# CentOS/RHEL
+sudo yum install python3
+
+# macOS
+brew install python3
 ```
 
 ### Q2: 提示 "克隆开源仓失败"
@@ -273,21 +269,21 @@ sudo apt-get install jq
 git ls-remote https://gitcode.com/cann/skills.git
 
 # 指定正确的 Git 地址
-PUBLIC_REPO_URL=https://correct-git/repo.git bash scripts/sync-public-dependencies.sh --sync
+PUBLIC_REPO_URL=https://correct-git/repo.git python3 scripts/sync-public-dependencies.py --sync
 ```
 
 ### Q3: 提示 "开源仓路径不存在"
 **A**: 如果手动指定了 PUBLIC_REPO，检查路径是否正确：
 ```bash
 # 使用绝对路径
-PUBLIC_REPO=/absolute/path/to/public bash scripts/sync-public-dependencies.sh --sync
+PUBLIC_REPO=/absolute/path/to/public python3 scripts/sync-public-dependencies.py --sync
 ```
 
 ### Q4: 如何清除缓存重新克隆？
 **A**: 删除缓存目录后重新运行：
 ```bash
 rm -rf scripts/.public-repo-cache
-bash scripts/sync-public-dependencies.sh --sync
+python3 scripts/sync-public-dependencies.py --sync
 ```
 
 ### Q5: 同步后某些依赖仍然缺失
@@ -305,7 +301,7 @@ agents:
 ### Q6: 如何查看历史同步记录？
 **A**: 所有同步信息直接在终端输出，如需保存可重定向输出：
 ```bash
-bash scripts/sync-public-dependencies.sh --sync 2>&1 | tee sync-output.log
+python3 scripts/sync-public-dependencies.py --sync 2>&1 | tee sync-output.log
 ```
 
 ### Q7: 如何保护私仓特有内容不被覆盖？
@@ -326,10 +322,10 @@ echo "agent:my-private-agent" >> scripts/private-protect.list
 **A**: 创建一个空的白名单文件即可禁用保护（所有项都不在白名单中，等同于无保护）：
 ```bash
 # 方法1：指向空文件
-PRIVATE_PROTECT_LIST=/dev/null bash scripts/sync-public-dependencies.sh --all
+PRIVATE_PROTECT_LIST=/dev/null python3 scripts/sync-public-dependencies.py --all
 
 # 方法2：创建临时空文件
-touch /tmp/empty-whitelist && PRIVATE_PROTECT_LIST=/tmp/empty-whitelist bash scripts/sync-public-dependencies.sh --all
+touch /tmp/empty-whitelist && PRIVATE_PROTECT_LIST=/tmp/empty-whitelist python3 scripts/sync-public-dependencies.py --all
 ```
 
 ## 🔄 Git 缓存管理
@@ -365,6 +361,7 @@ rm -rf scripts/.public-repo-cache
 |------|--------|
 | `ascendc-review-team` | `ascendc-ops-reviewer` |
 | `ops-registry-invoke` | `ascendc-ops-architect`, `ascendc-ops-developer`, `ascendc-ops-reviewer`, `ascendc-ops-tester` |
+| `ops-direct-invoke` | `ascendc-kernel-architect`, `ascendc-kernel-developer`, `ascendc-kernel-reviewer` |
 
 ### 插入规则
 
@@ -375,16 +372,25 @@ rm -rf scripts/.public-repo-cache
 
 ### 新增 Team/Agent
 
-如需为新 Team 添加 agents 映射，编辑 `scripts/sync-public-dependencies.sh` 中的 `team_agents` 关联数组：
+如需为新 Team 添加 agents 映射，编辑 `scripts/sync-public-dependencies.py` 中的 `TEAM_AGENTS` 字典：
 
-```bash
-declare -A team_agents
-team_agents=(
-    ["ascendc-review-team"]="ascendc-ops-reviewer"
-    ["ops-registry-invoke"]="ascendc-ops-architect ascendc-ops-developer ascendc-ops-reviewer ascendc-ops-tester"
+```python
+TEAM_AGENTS = {
+    "ascendc-review-team": ["ascendc-ops-reviewer"],
+    "ops-registry-invoke": [
+        "ascendc-ops-architect",
+        "ascendc-ops-developer",
+        "ascendc-ops-reviewer",
+        "ascendc-ops-tester",
+    ],
+    "ops-direct-invoke": [
+        "ascendc-kernel-architect",
+        "ascendc-kernel-developer",
+        "ascendc-kernel-reviewer",
+    ],
     # 新增映射示例：
-    # ["new-team"]="new-agent-1 new-agent-2"
-)
+    # "new-team": ["new-agent-1", "new-agent-2"],
+}
 ```
 
 ## 🤖 Agent Skills 自动同步
