@@ -62,7 +62,7 @@ class CannsimBackend(EvalBackend):
 
         Returns BuildResult(success=True) on full success, False otherwise.
         """
-        repo_path = WORKSPACE / op.repo
+        repo_path = cfg.repos.get(op.repo, WORKSPACE / op.repo)
         ai_vendor = f"ai_generated_{op.repo.replace('ops-', '')}"
         cann = self._cann
         soc = self._soc

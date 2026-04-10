@@ -16,12 +16,7 @@ PROJECT_ROOT = cfg.project_root
 OUTPUT_DIR = cfg.output_dir
 WORKSPACE = cfg.workspace_root
 
-REPOS = {
-    "ops-math": WORKSPACE / "ops-math",
-    "ops-nn": WORKSPACE / "ops-nn",
-    "ops-cv": WORKSPACE / "ops-cv",
-    "ops-transformer": WORKSPACE / "ops-transformer",
-}
+REPOS = cfg.repos
 
 
 def snapshot_original(op: OpEntry, output_dir: Path):

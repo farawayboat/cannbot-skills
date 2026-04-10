@@ -98,7 +98,7 @@ class PytorchBackend(EvalBackend):
             BuildResult with success=True on a zero exit code,
             False otherwise.  The captured stdout+stderr is in ``log``.
         """
-        repo_path = WORKSPACE / op.repo
+        repo_path = cfg.repos.get(op.repo, WORKSPACE / op.repo)
         soc = self.experiment.target_soc
         cann = self.experiment.cann
 
