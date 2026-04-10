@@ -21,12 +21,12 @@
 
 ```bash
 git clone https://gitcode.com/cann/skills.git
-cd skills/teams/ops-direct-invoke
+cd ops/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
 ```
 
-详细说明见 [teams/ops-direct-invoke/quickstart.md](teams/ops-direct-invoke/quickstart.md)。
+详细说明见 [ops/teams/ops-direct-invoke/quickstart.md](ops/teams/ops-direct-invoke/quickstart.md)。
 
 ### 方式二：手动安装
 
@@ -36,7 +36,7 @@ bash init.sh project claude     # Claude Code 用户
 git clone https://gitcode.com/cann/skills.git
 cd skills
 # OpenCode 用户
-mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .opencode/agents
+mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
 # Claude 用户：将 .opencode 替换为 .claude
 ```
 
@@ -54,10 +54,11 @@ opencode
 
 ```
 skills/
-├── skills/                      # 技能模块库
-├── agents/                      # 子 Agent
-├── teams/                       # 多 Agent 协同
-│   └── ops-direct-invoke/      # 算子直调开发流程
+├── ops/
+│   ├── skills/                  # 技能模块库
+│   ├── agents/                  # 子 Agent
+│   └── teams/                   # 多 Agent 协同
+│       └── ops-direct-invoke/  # 算子直调开发流程
 └── tests/                       # 自动化测试框架
 ```
 
