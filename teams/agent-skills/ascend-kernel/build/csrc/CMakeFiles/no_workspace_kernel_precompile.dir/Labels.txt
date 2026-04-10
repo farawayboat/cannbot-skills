@@ -1,0 +1,13 @@
+# Target labels
+ no_workspace_kernel_precompile
+# Source files and their labels
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_precompile
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_precompile.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_precompile-complete.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-build.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-configure.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-download.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-install.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-mkdir.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-patch.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_precompile-prefix/src/no_workspace_kernel_precompile-stamp/no_workspace_kernel_precompile-update.rule

@@ -1,0 +1,8 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/edit_cache.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/_host_cpp.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/merge_aic_obj_text.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/preprocess_obj.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/aiv_obj.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/merge_aiv_obj_text.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_preprocess-prefix/src/no_workspace_kernel_preprocess-build/CMakeFiles/aic_obj.dir

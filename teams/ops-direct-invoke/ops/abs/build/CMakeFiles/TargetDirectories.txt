@@ -1,0 +1,3 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/ops-direct-invoke/ops/abs/build/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/ops-direct-invoke/ops/abs/build/CMakeFiles/edit_cache.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/ops-direct-invoke/ops/abs/build/CMakeFiles/abs_custom.dir

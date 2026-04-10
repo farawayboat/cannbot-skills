@@ -1,0 +1,1 @@
+/home/developer/Ascend/cann-9.0.0/bin/bisheng CMakeFiles/abs_custom.dir/abs.asc.o -o abs_custom  -ltiling_api -lregister -lplatform -lunified_dlog -ldl -lm -lgraph_base 

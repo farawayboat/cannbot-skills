@@ -1,0 +1,13 @@
+# Target labels
+ no_workspace_kernel_aiv_device
+# Source files and their labels
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aiv_device
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aiv_device.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aiv_device-complete.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-build.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-configure.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-download.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-install.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-mkdir.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-patch.rule
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aiv_device-prefix/src/no_workspace_kernel_aiv_device-stamp/no_workspace_kernel_aiv_device-update.rule

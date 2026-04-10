@@ -1,0 +1,43 @@
+{
+	"sources" : 
+	[
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aic_device"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aic_device.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/CMakeFiles/no_workspace_kernel_aic_device-complete.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-build.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-configure.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-download.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-install.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-mkdir.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-patch.rule"
+		},
+		{
+			"file" : "/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-stamp/no_workspace_kernel_aic_device-update.rule"
+		}
+	],
+	"target" : 
+	{
+		"labels" : 
+		[
+			"no_workspace_kernel_aic_device"
+		],
+		"name" : "no_workspace_kernel_aic_device"
+	}
+}

@@ -1,0 +1,2 @@
+set_source_files_properties(/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/csrc/ops/helloworld/op_kernel/kernel_helloworld.cpp PROPERTIES COMPILE_OPTIONS --cce-disable-kernel-global-attr-check)
+set_source_files_properties(/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/csrc/ops/softmax_v4/op_kernel/softmax_v4.cpp PROPERTIES COMPILE_OPTIONS --cce-disable-kernel-global-attr-check)

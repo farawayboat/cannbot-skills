@@ -1,0 +1,2 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-build/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_aic_device-prefix/src/no_workspace_kernel_aic_device-build/CMakeFiles/edit_cache.dir

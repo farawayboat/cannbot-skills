@@ -1,0 +1,11 @@
+{
+  "brand": "CANNBot",
+  "version": "1.0.0",
+  "team": "ops-registry-invoke",
+  "level": "project",
+  "tool": "opencode",
+  "installed_skills": ["ascendc-api-best-practices", "ascendc-code-review", "ascendc-direct-invoke-template", "ascendc-docs-search", "ascendc-docs-write", "ascendc-env-check", "ascendc-npu-arch", "ascendc-precision-debug", "ascendc-registry-invoke-template", "ascendc-runtime-debug", "ascendc-st-design", "ascendc-task-focus", "ascendc-tiling-design", "ascendc-ut-develop", "cann-simulator", "ops-precision-standard", "ops-profiling", "session-archive"],
+  "installed_agents": ["ascendc-ops-architect", "ascendc-ops-developer", "ascendc-ops-reviewer", "ascendc-ops-tester"],
+  "brand_dir": "/mnt/workspace/gitCode/cann/skills/teams/ops-registry-invoke/.opencode",
+  "install_time": "2026-04-09T02:42:04Z"
+}

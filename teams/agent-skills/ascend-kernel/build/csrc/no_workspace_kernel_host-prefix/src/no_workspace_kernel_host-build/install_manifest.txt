@@ -1,0 +1,2 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_host_dir/./objects-RELEASE/host_bisheng_obj/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/csrc/ops/helloworld/op_kernel/kernel_helloworld.cpp.o
+/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/build/csrc/no_workspace_kernel_host_dir/./objects-RELEASE/host_bisheng_obj/mnt/workspace/gitCode/cann/tmp/cann-skills/teams/agent-skills/ascend-kernel/csrc/ops/softmax_v4/op_kernel/softmax_v4.cpp.o
