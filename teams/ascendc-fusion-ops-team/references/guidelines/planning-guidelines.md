@@ -82,7 +82,7 @@
 **实现要点:**
 - {要写什么代码，含关键 API 调用名和参数说明}
 - {涉及的关键数据结构或算法步骤}
-- 参考: `${PLATFORM_DIR}/<知识文件>` § {章节}
+- 参考: `skills/<相关skill>/references/<知识文件>` 或 `references/api_reference/{platform}/<文件>` § {章节}
 - 参考算子: `<ref_op>/<对应文件>` 的 {具体模式}
 
 **已知 Pitfall:**

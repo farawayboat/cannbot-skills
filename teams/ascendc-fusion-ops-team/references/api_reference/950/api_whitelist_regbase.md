@@ -131,7 +131,7 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 <!-- @keywords: Vec::, DAG, api_reference_dag.md, regbase不使用Vec -->
 ## §D DAG Vec:: 白名单（仅 kernel_mode == "dag" 时适用）
 
-> DAG Vec:: 操作的完整列表、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板见 `${PLATFORM_DIR}/dag/api_reference_dag.md`。
+> DAG Vec:: 操作的完整列表、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板见 `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_dag.md`。
 > **regbase 模式（kernel_mode == "regbase"）不使用 Vec:: 操作**，直接使用 §A 中的 MicroAPI。
 
 ---
