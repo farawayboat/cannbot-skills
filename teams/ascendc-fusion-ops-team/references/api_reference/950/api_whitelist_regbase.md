@@ -128,15 +128,6 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 
 ---
 
-<!-- @keywords: Vec::, DAG, api_reference_dag.md, regbase不使用Vec -->
-## §D DAG Vec:: 白名单（仅 kernel_mode == "dag" 时适用）
-
-> DAG Vec:: 操作的完整列表、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板见 `${PLATFORM_DIR}/dag/api_reference_dag.md`。
-> **regbase 模式（kernel_mode == "regbase"）不使用 Vec:: 操作**，直接使用 §A 中的 MicroAPI。
-
----
-
-<!-- @keywords: CMPMODE, RoundMode, LoadDist, StoreDist, SatMode, MaskMergeMode, HardEvent, QuePosition, TPosition, MemType -->
 ## §E 枚举与类型常量
 
 ### 比较模式（CMPMODE，无下划线）
@@ -187,7 +178,6 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 ---
 
 <!-- @keywords: BEGIN_TILING_DATA_DEF, REGISTER_TILING_DEFAULT, IMPL_OP_OPTILING, GET_TILING_DATA, TILING_KEY_IS, KERNEL_TASK_TYPE_DEFAULT, DTYPE_X, GetBlockIdx -->
-## §F Tiling 与 Kernel 基础设施 -> api_reference_host.md
 
 ### TilingData 定义宏
 `BEGIN_TILING_DATA_DEF(ClassName)`, `END_TILING_DATA_DEF`, `TILING_DATA_FIELD_DEF(type, name)`, `TILING_DATA_FIELD_DEF_ARR(type, count, name)`, `TILING_DATA_FIELD_DEF_STRUCT(StructType, name)`, `REGISTER_TILING_DATA_CLASS(ClassName)`
@@ -216,7 +206,6 @@ Muls<float, float, MaskMergeMode::ZEROING>(dst, src, scalar, mask, ...);
 ---
 
 <!-- @keywords: TilingContext, GetInputShape, GetOutputShape, GetAttrs, SetTilingKey, SetBlockDim, StorageShape, RuntimeAttrs, GetAttrPointer -->
-## §G Host 侧 gert API 白名单 -> api_reference_host.md
 
 > **类型层次说明**：`context->GetInputShape(i)` 返回 `const gert::StorageShape*`（非 `gert::Shape*`）。
 > `StorageShape` 包含 `GetStorageShape()` 和 `GetOriginShape()` 方法，均返回 `const gert::Shape&`。
@@ -289,7 +278,6 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 ## §H 不存在 API 与常见幻觉
 
 > 本节分为两类：(1) **禁止** — 确认不存在的 API，使用必定编译失败；(2) **不推荐** — 可编译但有更好替代。
-> MicroAPI 幻觉完整表 -> api_reference_regbase.md §8；DAG Vec:: 幻觉 -> api_reference_dag.md §2。
 
 ### 命名空间错误（禁止）
 
@@ -297,7 +285,7 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 |---------|---------|------|
 | `MicroAPI::RoundMode::*` | `RoundMode::*`（无 MicroAPI 前缀） | RoundMode 在 AscendC 命名空间，不在 MicroAPI 内 |
 | `MicroAPI::Neg()` | `Muls(dst, src, -1.0f)` | AscendC 无 Neg 函数，用 Muls 乘 -1 实现 |
-| `MicroAPI::Reciprocal` | `Reciprocal()`（AscendC 基础 API）或 `Vec::Reciprocal`（DAG） | Reciprocal 存在，但不要加 MicroAPI:: 前缀 |
+| `MicroAPI::Reciprocal` | `Reciprocal()`（AscendC 内置） | Reciprocal 是顶层命名空间下的 API，不应加 `MicroAPI::` 前缀 |
 | `optiling::`（在 kernel 侧） | `tiling::` 命名空间 | kernel 侧 TilingData 在 `tiling::` 命名空间，`optiling::` 仅 host 侧可用 |
 
 ### 命名空间错误（不推荐，可编译但应避免）
@@ -322,7 +310,7 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 | 幻觉 API | 正确替代 | 说明 |
 |---------|---------|------|
 | `gert::Shape::GetStorageShape()` | `storageShape->GetStorageShape()` | `GetStorageShape()` 是 `gert::StorageShape` 的方法。`context->GetInputShape(i)` 返回 `StorageShape*`，在其上调用有效 |
-| `SetVar()` 作为独立 API | DAG scheduler 的 `SetVar<T, index>(value)` 方法 | SetVar 是 DAG scheduler（ElewiseSch, ReduceSch）上的方法，不是独立 API 或 BaseTiling 方法 |
+| `SetVar()` 作为独立 API | （已废弃） | SetVar 不是独立 API 或 BaseTiling 方法 |
 | `using namespace optiling`（在 kernel 侧） | 直接引用 `tiling::` 命名空间类型 | kernel 侧无 optiling 命名空间，引入会导致编译错误 |
 | `GetOptionalInputTensorSize()` 作为 TilingContext 方法 | 用户自定义 helper 函数 | 非 TilingContext 原生方法 |
 

@@ -6,7 +6,7 @@
 
 ## 术语约定
 
-- **kernel_mode**：`"regbase"`（ascend950 纯 regbase）、`"dag"`（ascend950 DAG 框架）、`"membase"`（ascend910b）
+- **kernel_mode**：`"regbase"`（ascend950）、`"membase"`（ascend910b）
 - **invoke_mode**：本团队固定为 `"direct"`（kernel 直调，单 `.asc` 文件）
 - **PLATFORM**：`910b-membase` 或 `950-regbase`
 - **output_root**：所有产物默认写入 `output/{op_name}/`
@@ -77,10 +77,10 @@ knowledge:
 ## 核心约束
 
 1. **只做 direct invoke**：不生成 `op_host/`、`op_kernel/` 多文件工程，不写入任何外部仓库。所有输出集中在 `output/{op_name}/`
-2. **平台独立**：`kernel_mode in {regbase, membase}` 决定编程范式，`dag` 仅 950。在 spec 阶段必须确定且不可混用
+2. **平台独立**：`kernel_mode in {regbase, membase}` 决定编程范式（regbase 仅 ascend950，membase 仅 ascend910b）。在 spec 阶段必须确定且不可混用
 3. **Gate 严格执行**：`post_spec`、`post_design` 等门禁必须执行，失败必须修复再继续
 4. **产物唯一**：`output/{op_name}/{op_name}.asc` 是唯一 kernel 源文件，所有 `.asc` 的内容修改必须经过 agent 工具链，不得手工插入
-5. **Fragment 分片**：kernel 行数 > 400 或包含 >= 3 个独立算子步骤时必须启用分段开发（参见 `references/guidelines/kernel-decomposition.md`）
+5. **Fragment 分片**：kernel 行数 > 400 或包含 >= 3 个独立算子步骤时必须启用分段开发
 6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先读取 `references/knowledge_cards/_pattern.md` 找到最相关的 pattern card 并注入到 Agent prompt
 
 ## 子 Agent 清单

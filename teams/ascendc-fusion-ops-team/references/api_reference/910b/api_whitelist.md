@@ -99,10 +99,7 @@
 
 ---
 
-<!-- @keywords: Vec::, Abs, Add, Cast, Compare, Div, Exp, Log, Mul, Sqrt, Select, ElemwiseUnaryOP, ElemwiseBinaryOP, DAG -->
-## §D DAG Vec:: 白名单 -> api_reference_dag.md
 
-> 完整的 Vec:: 操作列表（46 个）、dtype 限制、幻觉操作替代方案、自定义 compute struct 模板均已移至 `api_reference_dag.md`。
 
 **速查**：`Abs`, `Add`, `Adds`, `And`, `Ands`, `AtanPolyApprox`, `Axpy`, `Brc`, `Cast`, `Compare`, `Copy`, `CopyIn`, `CopyInBrc`, `CopyOut`, `Cos`, `Div`, `DivHighPrecision`, `Divs`, `Duplicate`, `Erf`, `Exp`, `Fmod`, `FmodHighPrecision`, `FusedMulAdd`, `LeakyRelu`, `Log`, `Max`, `Maxs`, `Min`, `Mins`, `Mul`, `Muls`, `Not`, `Or`, `Ors`, `Power`, `Reciprocal`, `ReduceAllOp`, `ReduceAnyOp`, `ReduceMaxOp`, `ReduceMinOp`, `ReduceOp`, `ReduceProdOp`, `ReduceSumOp`, `Relu`, `Select`, `Sin`, `Sqrt`, `Sqrt0ULP`, `Sub`, `Subs`, `Truncate`
 
@@ -143,7 +140,6 @@
 ---
 
 <!-- @keywords: BEGIN_TILING_DATA_DEF, REGISTER_TILING_DEFAULT, IMPL_OP_OPTILING, GET_TILING_DATA, TILING_KEY_IS, KERNEL_TASK_TYPE_DEFAULT, CeilDiv, GetBlockIdx -->
-## §F Tiling 与 Kernel 基础设施 -> api_reference_host.md
 
 ### TilingData 定义宏
 `BEGIN_TILING_DATA_DEF(ClassName)`, `END_TILING_DATA_DEF`, `TILING_DATA_FIELD_DEF(type, name)`, `TILING_DATA_FIELD_DEF_ARR(type, count, name)`, `TILING_DATA_FIELD_DEF_STRUCT(StructType, name)`, `REGISTER_TILING_DATA_CLASS(ClassName)`
@@ -169,7 +165,6 @@
 ---
 
 <!-- @keywords: TilingContext, StorageShape, GetStorageShape, GetDim, GetDimNum, GetShapeSize, RuntimeAttrs, GetAttrPointer, PlatformAscendC, gert -->
-## §G Host 侧 gert API 白名单 -> api_reference_host.md
 
 > **类型层次说明**：`context->GetInputShape(i)` 返回 `const gert::StorageShape*`（非 `gert::Shape*`）。
 > `StorageShape` 包含 `GetStorageShape()` 和 `GetOriginShape()` 方法，均返回 `const gert::Shape&`。
@@ -242,7 +237,6 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 ## §H 不存在 API 与常见幻觉
 
 > 本节分为两类：(1) **禁止** — 确认不存在的 API，使用必定编译失败；(2) **不推荐** — 可编译但有更好替代。
-> DAG Vec:: 幻觉 -> api_reference_dag.md §2。
 
 ### 命名空间错误（禁止）
 
@@ -261,16 +255,14 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 | `sqrtf()` / `fabsf()` / C 数学函数 | `Sqrt()` / `Abs()`（AscendC 张量操作） | 标准向量 kernel 中不可用标准 C 数学库 |
 | `GetCompiledInfo()` 混淆 | `GetCompiledInfo<T>()` 在 TilingParseContext*（编译期）；`GetCompileInfo()` 在 TilingContext*（运行时）| 两者不同 |
 
-### DAG Vec:: 不存在的操作 -> api_reference_dag.md §2
 
-> 完整幻觉列表及替代方案见 `api_reference_dag.md §2`。速查：`Vec::Neg` -> Muls*-1、`Vec::Ln` -> `Vec::Log`、`Vec::Tanh/Sigmoid/Sign/Round/Clamp` -> 自定义 struct。
 
 ### Host 侧不存在的方法
 
 | 幻觉 API | 正确替代 | 说明 |
 |---------|---------|------|
 | `gert::Shape::GetStorageShape()` | `storageShape->GetStorageShape()` | `GetStorageShape()` 是 `gert::StorageShape` 的方法。`context->GetInputShape(i)` 返回 `StorageShape*`，在其上调用有效 |
-| `SetVar()` 作为独立 API | DAG scheduler 的 `SetVar<T, index>(value)` 方法 | SetVar 是 DAG scheduler（ElewiseSch, ReduceSch）上的方法，不是独立 API 或 BaseTiling 方法 |
+| `SetVar()` 作为独立 API | （已废弃） | SetVar 不是独立 API 或 BaseTiling 方法 |
 | `using namespace optiling`（在 kernel 侧） | 直接引用 `tiling::` 命名空间类型 | kernel 侧无 optiling 命名空间，引入会导致编译错误 |
 | `GetOptionalInputTensorSize()` 作为 TilingContext 方法 | 用户自定义 helper 函数 | 非 TilingContext 原生方法 |
 
@@ -291,5 +283,4 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 | `MaskMergeMode` | regbase 范式的 mask 合并模式模板参数，membase 不支持 |
 | `MaskPattern` (`ALL`, `VL1`, `H`, `ALLF`) | regbase 范式的 mask 模式枚举，membase 不使用 |
 | `HighLowPart` (`LOWEST`, `HIGHEST`) | regbase 范式的高低位选择枚举，membase 不使用 |
-| §A 基础计算 API（`Add`, `Sub`, `Mul`, `Div` 等 regbase 直接调用形式） | 这些带 repeat/stride 参数的低级向量 API 是 regbase 专用。membase 应使用高阶 API (§A+) 或 DAG Vec:: API (§D) |
 | `DTYPE_X` / `DTYPE_Y` / `DTYPE_Z` 编译器注入宏 | 这些是 regbase `_apt.cpp` 范式的编译器注入宏，membase 使用不同的类型传递方式 |

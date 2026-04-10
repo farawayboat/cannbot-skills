@@ -73,10 +73,8 @@ teams/ascendc-fusion-ops-team/
     │   ├── kernel_direct_invoke.md   # 核心流程（D1-D8）
     │   └── session_recovery.md       # 上下文恢复
     ├── guidelines/
-    │   ├── design-guidelines.md      # design.md 编写规范
-    │   └── kernel-decomposition-guidelines.md  # fragment 分解规范
+    │   └── design-guidelines.md      # design.md 编写规范（含 fragment 分段）
     ├── api_reference/                # 平台 API 白名单
-    ├── conventions/                  # 编码规范
     ├── knowledge_cards/              # 精选技术模式卡片
     ├── templates/                    # .asc 骨架模板
     └── operator_catalog.json         # 算子目录

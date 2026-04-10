@@ -12,7 +12,7 @@
    - invoke_mode（full / direct）
 
 2. **编程范式** — 必须包含：
-   - 选择的范式（regbase / membase / dag）
+   - 选择的范式（regbase / membase）
    - 选择理由（为什么选这个范式而不是其他的，至少一句话）
 
 3. **计算流程** — 必须包含：
@@ -103,12 +103,6 @@
     - 每个组件对应的知识卡片名称
     - 卡片路径
 
-15. **Kernel Decomposition**（分段开发模式，条件必填）— 必须包含：
-    - 触发判定（VF/计算函数数量，是否 >= 2）
-    - Fragment Table（每个 fragment 的 name、type、input/output tensors、core APIs、math definition）
-    - 依赖关系（是否可并行）
-    - 详细格式见 `references/guidelines/kernel-decomposition-guidelines.md`
-    - **触发条件**：VF/计算函数 >= 2 时必填，否则省略此章节
 
 ## 合格 vs 不合格示例
 
@@ -145,7 +139,7 @@
 > 采用手动 tiling 策略，按行切分数据，多核并行。
 
 **合格**：
-> **框架**：manual_elewise（算子包含 WholeReduceSum 行内归约，不适合 DAG 的 elementwise 框架）
+> **框架**：manual（算子包含 WholeReduceSum 行内归约，需要手写 tiling）
 >
 > **TilingKey 编码**：
 > | Key | dtype | 计算类型 | 模式 | 说明 |
@@ -199,7 +193,7 @@
 
 **读取顺序（按重要性递增）：**
 
-1. `${PLATFORM_DIR}/op_structure_guide_regbase.md` 或 `op_structure_guide_dag.md`（按 kernel_mode 选择）
+1. skills/ascendc-* 下的编码规范（按 kernel_mode 选择）
 2. `${PLATFORM_DIR}/hardware_spec.md` — 硬件参数
 3. `docs/knowledge/common/operator_classification.md` — 分类指南
 4. `${PLATFORM_DIR}/tiling_strategies.md` — Tiling 策略细节
@@ -225,7 +219,6 @@
 ## TilingData 设计原则
 
 - `kernel_mode == "regbase"`：使用 `BEGIN_TILING_DATA_DEF` 宏定义手写 tiling 结构，列出所有字段（totalLength, tileLength, blockNum, loopCount, tailLength 等）
-- `kernel_mode == "dag"`：使用 `EleBaseTilingData baseTiling` 成员
 - `kernel_mode == "membase"`：使用 membase 模式的 tiling 文件
 - 数据如何均分到多核，每核内如何按 UB 容量分片
 - 所有内存操作需考虑 32 字节对齐（DataCopy 要求）
@@ -244,22 +237,6 @@ DataCopy(Load) -> (Cast to fp32) -> Compute1 -> Compute2 -> ... -> (Cast back) -
 - 需要哪些 MicroAPI 指令（Mul/Add/Sub/Abs/Sqrt 等）
 - 运行时属性通过 TilingData 传入
 - BF16 是否需要单独处理路径
-- DAG Vec:: 操作可用性：如果使用 DAG 框架，必须确认计算中所需的每个操作在 Vec:: 白名单中存在
-
-**DAG Vec:: 操作白名单**（仅 `kernel_mode == "dag"` 时适用）：
-```
-Abs, Add, Adds, And, Ands, AtanPolyApprox, Axpy, Brc, Cast, Compare,
-Copy, CopyIn, CopyInBrc, CopyOut, Cos, Div, DivHighPrecision, Divs,
-Duplicate, Erf, Exp, Fmod, FmodHighPrecision, FusedMulAdd, LeakyRelu,
-Log, Max, Maxs, Min, Mins, Mul, Muls, Not, Or, Ors, Power, Reciprocal,
-ReduceOp, Relu, Select, Sin, Sqrt, Sqrt0ULP, Sub, Subs, Truncate
-```
-
-如果所需操作不在列表中，design.md 必须明确指出需要"自定义 compute struct"，并描述用哪些已有 Vec:: 操作组合实现：
-- Neg(x) -> `Muls(x, -1)` 或自定义 struct
-- Log1p(x) -> `Adds(x, 1.0)` + `Log`
-- Sign(x) -> `Compare` + `Select`
-- Round(x) -> `Truncate` + RoundMode
 
 ### membase 范式（ascend910b）
 
@@ -313,7 +290,6 @@ fp16/bf16 的复杂计算（exp、log、div 等）需提升到 fp32。BF16 通�
 **文件名规范**：
 - 文件清单必须严格使用规范文件名（如 `{op_name}_regbase.h`、`{op_name}_struct.h`、`{op_name}_tiling_arch35.cpp`）
 - 禁止自创命名（如 `{op_name}_tiling.cpp`）
-- DAG 模式算子使用 `{op_name}_dag.h` 是规范命名
 - 文件名必须使用完整 `{op_name}`，禁止缩写
 - ascend950 tiling 文件必须带 `_arch35` 后缀
 
@@ -373,7 +349,7 @@ fp16/bf16 的复杂计算（exp、log、div 等）需提升到 fp32。BF16 通�
 
 根据 kernel_mode 选择要读的文件：
 
-**kernel_mode == "regbase" 或 "dag"（ascend950）**：
+**kernel_mode == "regbase"（ascend950）**：
 - `arch35/*_regbase.h`：了解计算模式和 MicroAPI 用法
 - `op_host/*_tiling_arch35.cpp` 或 `op_host/*_tiling.cpp`：了解 tiling 策略
 - `*_apt.cpp`：了解核函数入口和 TilingKey 分发

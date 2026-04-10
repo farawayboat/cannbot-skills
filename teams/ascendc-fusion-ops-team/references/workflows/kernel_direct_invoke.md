@@ -70,8 +70,8 @@
 |------|------|------|
 | `op_name` | 用户需求 | snake_case 算子名 |
 | `OpName` | 由 op_name 转换 | PascalCase 类名 |
-| `kernel_mode` | 用户选择 | `"regbase"` / `"dag"` / `"membase"` |
-| `PLATFORM` | 由 kernel_mode 决定 | regbase → `950-regbase`，dag → `950-regbase`，membase → `910b-membase` |
+| `kernel_mode` | 用户选择 | `"regbase"` / `"membase"` |
+| `PLATFORM` | 由 kernel_mode 决定 | regbase → `950-regbase`，membase → `910b-membase` |
 | `invoke_mode` | 固定 | `"direct"` |
 | `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
 
@@ -83,13 +83,13 @@
 
 **⛔ 旧文件检查**：如果 `output/{op_name}/` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
 
-先 `mkdir -p output/{op_name}/knowledge`。Spec 应包含以下字段：`op_name`、`OpName`、`kernel_mode`（regbase/dag/membase）、`target_platform`（ascend910b/ascend950）、输入/输出 tensor 列表（含 name、dtype、shape、format）、数学定义、测试 shape 列表、数值约束（精度容忍度）和可选的参考算子路径。
+先 `mkdir -p output/{op_name}/knowledge`。Spec 应包含以下字段：`op_name`、`OpName`、`kernel_mode`（regbase/membase）、`target_platform`（ascend910b/ascend950）、输入/输出 tensor 列表（含 name、dtype、shape、format）、数学定义、测试 shape 列表、数值约束（精度容忍度）和可选的参考算子路径。
 
 ### 快速通道
 
 如果用户的需求描述已包含以下 6 项关键信息，**跳过信息收集**，直接生成 spec.json 后进入 D2：
 
-1. **平台 + kernel_mode**（ascend950/regbase、ascend950/dag、ascend910b/membase）
+1. **平台 + kernel_mode**（ascend950/regbase、ascend910b/membase）
 2. **完整输入输出接口**（每个 tensor 的 name、dtype、shape）
 3. **计算公式或算法描述**（归一化范围、归约轴等）
 4. **量化参数**（如有：格式、block_size、scale 来源）
@@ -107,24 +107,20 @@
    - **ascend950（推荐）**：regbase 范式，arch35 指令集，MicroAPI 编程模型
    - **ascend910b**：membase 范式，membase API 风格
    - **两者都支持**：同时生成 ascend950 和 ascend910b 代码
-2. **DAG 框架选择**（仅 ascend950 时显示此问题，ascend910b 跳过）：
-   - **不使用 DAG（推荐）**：纯 regbase 手写 kernel + 手写 tiling，灵活度高
-   - **使用 DAG 框架**：使用 ElewiseBaseTiling + OpDag 声明式框架，适合简单 elementwise
-3. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
-4. **其他约束**：融合操作、精度要求、性能目标等
+2. **输入输出 dtype**：bf16, fp16, fp32 等（可留空由 Agent 推荐）
+3. **其他约束**：融合操作、精度要求、性能目标等
 
 **第二批（环境配置 + 补充，3 个问题）**：
-5. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？（可留空，默认不需要）
-6. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
-7. **推理后端**：Claude（推荐）还是 GLM
+4. **UB 非全载模板**：是否需要开发支持 UB 非全载的模板？（可留空，默认不需要）
+5. **CANN 环境目录**：默认 `/home/developer/Ascend/cann-9.0.0/`
+6. **推理后端**：Claude（推荐）或 GLM
 
 **`kernel_mode` 路由规则**：
 
-| 平台 | DAG 选择 | `kernel_mode` |
-|------|---------|--------------|
-| ascend950 | 不使用 DAG | `"regbase"` |
-| ascend950 | 使用 DAG | `"dag"` |
-| ascend910b | — | `"membase"` |
+| 平台 | `kernel_mode` |
+|------|---------------|
+| ascend950 | `"regbase"` |
+| ascend910b | `"membase"` |
 
 **环境预检**（信息收集完成后立即执行）：
 ```bash
@@ -249,8 +245,7 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径（regbase/dag）: teams/ascendc-fusion-ops-team/references/conventions/950/op_structure_guide_{kernel_mode}.md, teams/ascendc-fusion-ops-team/references/conventions/950/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
-文档路径（membase）: teams/ascendc-fusion-ops-team/references/conventions/910b/op_structure_guide.md, teams/ascendc-fusion-ops-team/references/conventions/910b/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
+文档路径: skills/ascendc-kernel-dev/references/ 下按平台选择
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
@@ -308,7 +303,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
   补充签名细节（两种模式通用）：
   - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_sync.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_sync.md（ascend910b）
-  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_host.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_host.md（ascend910b）
+  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md（ascend910b）
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -349,12 +344,12 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 **自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
 
 **⚠ 分段开发模式判定（必须执行）**：
-自检通过后，MasterAgent 必须根据 `references/guidelines/kernel-decomposition-guidelines.md` 的触发条件评估是否启用分段开发模式：
+自检通过后，MasterAgent 评估是否启用分段开发模式：
 1. 计算单元 >= 2（如多个 VF、多个计算函数）→ 启用
 2. 单个计算单元较复杂，值得独立验证（如包含多步链式计算）→ 启用
 3. 用户明确要求 → 启用
 
-**如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
+**如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 （见本文件 D4.5 章节））。
 **如果不启用**：跳过，不添加该章节。
 
 ---
@@ -538,7 +533,6 @@ MasterAgent 自行执行（不委托给 sub-agent）。
    | kernel_mode | 模板文件 |
    |-------------|---------|
    | `regbase` | `references/templates/direct_invoke/kernel_skeleton/950_regbase.asc.tpl` |
-   | `dag` | `references/templates/direct_invoke/kernel_skeleton/950_dag.asc.tpl` |
    | `membase` | `references/templates/direct_invoke/kernel_skeleton/910b_membase.asc.tpl` |
 
 3. **Read 模板，替换占位符，Write 到目标**：
@@ -551,7 +545,6 @@ MasterAgent 自行执行（不委托给 sub-agent）。
    | kernel_mode | npu_arch |
    |-------------|----------|
    | regbase | `dav-3510` |
-   | dag | `dav-3510` |
    | membase | `dav-2201` |
 
 4. **生成文件列表**（按顺序）：
@@ -615,7 +608,7 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 
 ### D4.5b：并行 Fragment 开发与验证
 
-流程见 `references/guidelines/kernel-decomposition-guidelines.md`。
+流程：每个 fragment 独立 dispatch 到 implementer，产出独立可编译的 kernel 片段，最后组装到主 .asc 文件。
 MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
 
 所有 fragment 返回后：全部 PASS → D4.5c；有 FAIL → 报告用户。
@@ -716,12 +709,10 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 编写完成后必须自行运行 bash build.sh 验证编译通过。
 ```
 
-**知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索知识文件。
-sub-agent 可自行 Read 以下补充资料：
-- `teams/ascendc-fusion-ops-team/references/conventions/950/coding_conventions.md`（ascend950）或 `teams/ascendc-fusion-ops-team/references/conventions/910b/coding_conventions.md`（ascend910b）
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_host.md`（ascend950）或 `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_host.md`（ascend910b）
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md`（ascend950 regbase）或 `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md`（ascend910b）
-- `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
+**知识参考**：sub-agent 可自行 Read 以下补充资料：
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md`（ascend950 regbase）
+- `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md`（ascend910b）
+- `skills/ascendc-kernel-develop-workflow/references/` 下的编码规范
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
 
