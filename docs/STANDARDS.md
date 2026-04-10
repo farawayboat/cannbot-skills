@@ -103,7 +103,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 | ascendc-env-check | 环境检查（NPU 设备、CANN 配置） |
 | ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 |
 
-> 查看完整技能列表: `ls skills/`
+> 查看完整技能列表: `ls ops/skills/`
 
 #### 分类使用指南
 
@@ -196,7 +196,7 @@ skills:
 
 ### 参考示例
 
-查看 `agents/` 目录下的 Agent 实现：
+查看 `ops/agents/` 目录下的 Agent 实现：
 - `ascendc-ops-architect` - 算子架构师
 - `ascendc-ops-reviewer` - 算子代码检视
 
@@ -214,7 +214,7 @@ skills:
 3. 验收阶段 - 精度验收 → 性能验收
 4. 上库阶段 - 代码检视 → 开发总结
 
-> 详细配置见 `teams/ops-direct-invoke/AGENTS.md`
+> 详细配置见 `ops/teams/ops-direct-invoke/AGENTS.md`
 
 ---
 
