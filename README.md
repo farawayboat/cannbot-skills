@@ -71,7 +71,7 @@ skills/
 │   ├── skills/             # 算子技能模块（Ascend C + PyPTO）
 │   ├── agents/             # 子 Agent
 │   └── teams/              # 多 Agent 协同
-│       ├── ops-direct-invoke/   # 算子 \`<<<>>>\` 直调开发流程
+│       ├── ops-direct-invoke/   # 算子 <<<>>> 直调开发流程
 │       └── pypto-op-orchestrator/  # PyPTO 算子开发流程
 ├── ops-lab/               # 算子 Skills/Agents（实验/非正式版）
 ├── model/                 # 模型优化
