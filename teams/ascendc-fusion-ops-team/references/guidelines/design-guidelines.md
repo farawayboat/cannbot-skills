@@ -10,7 +10,6 @@
    - 算子名（op_name）、类名（class_name）、类别（category）、目标 repo
    - 目标平台和 kernel_mode
    - invoke_mode（full / direct）
-   - 参考模板卡片名
 
 2. **编程范式** — 必须包含：
    - 选择的范式（regbase / membase / dag）
@@ -193,19 +192,6 @@
    - 模板§4（性能策略）→ design.md §5（性能策略）
    - 模板§5（数值格式）→ design.md §4（数值格式说明）
    - 模板§6（其他偏好）→ 按内容分散到对应章节
-
-## 融合算子知识加载规则
-
-当 spec.json 包含非空 `reference_algorithm_cards` 时，在开始设计之前，**必须**：
-
-1. 加载模板卡片：读取 `docs/knowledge/operator_cards/templates/{reference_template_card}.md`
-2. 对每个算法卡片：读取 `docs/knowledge/operator_cards/algorithms/{name}.md`
-   - 有卡片：直接使用
-   - 无卡片：读源码生成卡片
-
-不允许跳过任何算法卡片。即使是常见算子（如 matmul、add），在 Ascend C 上的实现细节（tiling、UB 分配、API 调用）与通用知识差异大，必须以算法卡片为准。
-
-设计文档中必须包含「组件算子知识来源」章节，注明每个组件参考了哪张卡片。
 
 ## 平台知识文件选择规则
 
@@ -423,7 +409,6 @@ design.md 中每个非显然的技术决策必须标注来源，格式为行内 
 | 参考算子 | `[来源: {op_name}/{file}:{line}]` | `[来源: add_rms_norm/arch32/_regbase.h:45]` |
 | API 白名单 | `[来源: api_whitelist_{platform} § {API名}]` | `[来源: api_whitelist_950_regbase § ReduceSum]` |
 | 硬件规格 | `[来源: hardware_{platform} § {条目}]` | `[来源: hardware_950_regbase § UB容量248KB]` |
-| 算子卡片 | `[来源: operator_cards/{name} § {章节}]` | `[来源: operator_cards/dynamic_mx_quant § 量化算法]` |
 | 知识卡片 | `[来源: knowledge_cards_{pattern}_{platform} § {章节}]` | `[来源: knowledge_cards_memory_management_950_regbase § ELU示例]` |
 | CANN 文档 | `[来源: {doc_dir}/{file}]` | `[来源: ascendc_dev_guide/regbase_programming.md]` |
 | 用户指定 | `[来源: 用户模板]` | `[来源: 用户模板 § Tiling策略]` |

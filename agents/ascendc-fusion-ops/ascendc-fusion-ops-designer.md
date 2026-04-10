@@ -160,7 +160,6 @@ Read dispatch prompt 中提供的所有 knowledge_paths 文件：
 - `output/{op_name}/knowledge/gatherer_ref_{ref_op}.md`（每个参考算子一份）
 - `output/{op_name}/knowledge/gatherer_structure.md`（结构规范）
 - `output/{op_name}/knowledge/gatherer_tiling.md`（Tiling 策略）
-- 算子卡片（如存在）：`teams/ascendc-fusion-ops-team/references/operator_cards/{ref_op}.md`
 
 ### Step 3：读取设计指南
 

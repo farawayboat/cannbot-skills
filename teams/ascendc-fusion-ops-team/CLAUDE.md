@@ -30,7 +30,6 @@
 | 算子模板 | `skills/ascendc-custom-op-template/references/` | 算子开发模板和示例 |
 | API 白名单 | `teams/ascendc-fusion-ops-team/references/api_reference/` | 平台 API 白名单和签名参考 |
 | 编码规范 | `teams/ascendc-fusion-ops-team/references/conventions/` | 算子工程结构和编码约定 |
-| 算子卡片 | `teams/ascendc-fusion-ops-team/references/operator_cards/` | 具体算子实现方案（按需单读） |
 | Agent Prompt | `agents/ascendc-fusion-ops/` | 10 个专业 Agent 的 system prompt |
 | 调度模板 | 参考当前 Step 的 workflow 文件中的调度信息 | 各 workflow 文件内嵌调度模板 |
 | 验证脚本 | `scripts/fusion_ops/validate_op.py` | 算子目录结构验证 |
@@ -177,7 +176,6 @@ MasterAgent 在会话开始时读取 `knowledge.mode`：
 - **算子模板与示例**：`skills/ascendc-custom-op-template/references/`
 - **API 白名单与签名**：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
 - **编码规范与工程结构**：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
-- **算子卡片**：`teams/ascendc-fusion-ops-team/references/operator_cards/{name}.md`（按需单读）
 - **API 签名查询**：`$ASCEND_HOME_PATH/include/` 下 Grep SDK 头文件
 
 子 Agent 按需自行 Read 相关 skill references 目录下的文件。MasterAgent 不主动注入知识。

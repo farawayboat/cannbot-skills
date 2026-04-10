@@ -22,8 +22,6 @@
 | `dtypes` | array | 是 | 支持的数据类型列表 |
 | `shape_constraint` | string | 是 | shape 约束类型：`elementwise` / `broadcast` / `reduction` / `custom` |
 | `reference_operators` | array | 是 | 参考算子名列表（1-3 个），用于参考 ops-* 仓库中的源码结构 |
-| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 docs/knowledge/operator_cards/algorithms/ 下的卡片名。融合算子必填，非融合算子可为空。 |
-| `reference_template_card` | string | 是 | 参考模板卡片名，对应 docs/knowledge/operator_cards/templates/ 下的模板。 |
 | `target_soc` | array | 是 | 目标 SoC 列表（如 `["ascend950"]` 或 `["ascend910b"]`） |
 | `paradigm` | string | 是 | 编程范式：`"regbase"`（ascend950）或 `"membase"`（ascend910b） |
 | `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
@@ -74,12 +72,6 @@
 - `kernel_mode == "membase"`：优先选择 membase 算子
 
 **确保引用的算子在 operator_catalog.json 中存在**。选择 1-3 个最相似的算子，确保至少一个是该 tiling pattern 的标杆算子。
-
-## 融合算子识别规则
-
-如果用户需求涉及将多个已有算子融合为一个新算子：
-1. 识别所有组成算子的算法卡片，写入 spec.json 的 `reference_algorithm_cards` 字段
-2. 每个卡片名对应 `docs/knowledge/operator_cards/algorithms/` 下的卡片（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
 
 ## 算子目录匹配逻辑
 
@@ -171,8 +163,6 @@
   "dtypes": ["fp16", "fp32", "bf16"],
   "shape_constraint": "elementwise",
   "reference_operators": ["abs", "exp"],
-  "reference_algorithm_cards": [],
-  "reference_template_card": "elewise_regbase",
   "target_soc": ["ascend950"],
   "paradigm": "regbase",
   "kernel_mode": "regbase",

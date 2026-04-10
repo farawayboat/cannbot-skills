@@ -154,7 +154,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | 1 | `skills/ascendc-api-best-practices/references/` | API 用法与最佳实践 |
 | 2 | `skills/ascendc-precision-debug/references/` | 已知陷阱 |
 | 3 | `teams/ascendc-fusion-ops-team/references/conventions/common/` | 平台无关知识 |
-| 4 | `teams/ascendc-fusion-ops-team/references/operator_cards/` | 算法/模板卡片 |
 | 5 | `docs/ascendc_dev_guide/` | CANN 官方文档（fallback） |
 | 6 | `docs/op_dev_tool_guide/` | CANN 工具指南（fallback） |
 

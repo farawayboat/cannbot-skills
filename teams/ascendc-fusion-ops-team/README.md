@@ -390,7 +390,6 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 | `api/` | 407 | 单 API 参考卡片（每个 API 一篇，含签名、参数、平台、示例） |
 | `api_reference/` | — | 按平台分组的 API 参考文档（950/、910b/） |
 | `knowledge_cards/` | 26 | 技术模式卡片（Tiling 策略、Kernel 代码模式、性能优化、双缓冲等，按平台分） |
-| `operator_cards/` | 2 | 算子实现方案卡片（具体算子的设计经验） |
 | `pitfalls/` | — | 已知陷阱（按平台分：950-regbase/、910b-membase/、common/） |
 | `hardware/` | — | 硬件规格（按平台分：950/、910b/、common/） |
 | `conventions/` | 8 | 编码规范、文件结构规范、CMakeLists 规范 |

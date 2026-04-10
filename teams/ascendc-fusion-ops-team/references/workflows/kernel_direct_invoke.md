@@ -214,7 +214,6 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 ```
 MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计阶段。
 
-- 算子卡片（参考算子）: `teams/ascendc-fusion-ops-team/references/operator_cards/{ref_op}.md`（如存在，按需单读）
 
 > 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 D1 确定的 kernel_mode 决定）
 
