@@ -1,5 +1,17 @@
 ## 执行检查清单
 
+### 知识来源映射（Skills 模式）
+
+| 知识类别 | Skill 路径 |
+|---------|-----------|
+| API 用法 | `skills/ascendc-api-best-practices/references/` |
+| 硬件约束 | `skills/ascendc-npu-arch/references/` |
+| 已知陷阱 | `skills/ascendc-precision-debug/references/` |
+| Tiling 策略 | `skills/ascendc-tiling-design/references/` |
+| 开发规范 | `skills/ascendc-kernel-develop-workflow/references/` |
+| 算子模板 | `skills/ascendc-custom-op-template/references/` |
+| API 签名 | `$ASCEND_HOME_PATH/include/` (Grep SDK 头文件) |
+
 **每完成一步必须输出完成标记，不得跳过任何 ⛔ 步骤：**
 
 - `[ ] D1` — spec.json 生成 + post_spec gate PASSED
@@ -180,22 +192,29 @@ npu-smi info
 
 **MasterAgent 知识检索（知识注入）：**
 
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
 ```bash
 # 硬件约束 + 已知陷阱 + API 索引（设计阶段，budget 4000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "hardware constraints pitfalls api {op_name} {op_pattern}" \
     --platform "{PLATFORM}" --budget 4000 \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path} \
     > output/{op_name}/knowledge/master_design.md
 
 # 知识卡片（按算子计算模式，budget 3000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "{op_pattern} {op_description} tiling knowledge card" \
     --platform "{PLATFORM}" --budget 3000 \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path} \
     >> output/{op_name}/knowledge/master_design.md
 ```
 MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计阶段。
 
-- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读，不通过 search_knowledge）
+- 算子卡片（参考算子）: `teams/ascendc-fusion-ops-team/references/operator_cards/{ref_op}.md`（如存在，按需单读）
 
 > 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 D1 确定的 kernel_mode 决定）
 
@@ -231,8 +250,8 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径（regbase/dag）: docs/knowledge/notes/conventions/950/op_structure_guide_{kernel_mode}.md, docs/knowledge/notes/conventions/950/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
-文档路径（membase）: docs/knowledge/notes/conventions/910b/op_structure_guide.md, docs/knowledge/notes/conventions/910b/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
+文档路径（regbase/dag）: teams/ascendc-fusion-ops-team/references/conventions/950/op_structure_guide_{kernel_mode}.md, teams/ascendc-fusion-ops-team/references/conventions/950/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
+文档路径（membase）: teams/ascendc-fusion-ops-team/references/conventions/910b/op_structure_guide.md, teams/ascendc-fusion-ops-team/references/conventions/910b/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
@@ -247,10 +266,14 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 ```
 检索 Tiling 策略知识，提取与 {op_pattern}（{op_description}）相关的设计要点。
 
-检索方式：
+**Skills 模式**：Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**：
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "tiling {matched_pattern} {op_pattern} {op_description}" \
-    --platform "{PLATFORM}" --budget 3000
+    --platform "{PLATFORM}" --budget 3000 \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path}
 
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
@@ -273,12 +296,20 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
   {列出 design 草稿中的每个计算步骤}
 
   查找范围（按优先级）：
+
+  **Skills 模式**：Read 相关 skill references（见知识来源映射表）。
+
+  **Repo 模式**：
   - search_knowledge.py 检索 API 白名单（主查找源）：
     python scripts/fusion_ops/knowledge/search_knowledge.py \
         --query "api whitelist {计算步骤关键词}" \
-        --platform "{PLATFORM}" --budget 3000
-  - docs/knowledge/notes/api_reference/950/api_reference_sync.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（ascend910b）（补充签名细节）
-  - docs/knowledge/notes/api_reference/950/api_reference_host.md（ascend950）或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（ascend910b）（补充签名细节）
+        --platform "{PLATFORM}" --budget 3000 \
+        --index-path {repo_path}/knowledge_index.json \
+        --notes-base {repo_path}
+
+  补充签名细节（两种模式通用）：
+  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_sync.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_sync.md（ascend910b）
+  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_host.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_host.md（ascend910b）
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -387,8 +418,8 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 - design: output/{op_name}/design.md
 - op_issues: output/{op_name}/op_issues.json
 - PLATFORM: {PLATFORM}
-- knowledge_injection: {knowledge_injection}（MasterAgent 通过 search_knowledge.py 检索并注入的陷阱 + API 约束相关条目）
-**知识资源**：知识已由 MasterAgent 注入，无需自行检索。
+- knowledge_injection: {knowledge_injection}（**Repo 模式**：MasterAgent 通过 search_knowledge.py 检索并注入��陷阱 + API 约束相关��目；**Skills 模式**：��� Agent 自行 Read skill references）
+**知识资源**：**Skills 模式**下子 Agent 自行 Read 相关 skill references（见知识来源映射表）；**Repo 模式**下知识已由 MasterAgent 注入。
 **完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
 
 产出：`output/{op_name}/cross_review_design.json`
@@ -614,12 +645,15 @@ MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 
 
 > **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。
 
-**前置：知识注入准备**（MasterAgent 执行）：
-知识已由 MasterAgent 在 D2 Step A 通过 search_knowledge.py 检索，无需运行 knowledge_match.py。
+**前置：知识���入准备**（MasterAgent 执行）：
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**（`knowledge.mode == "repo"`）：知识已由 MasterAgent 在 D2 Step A 通过 search_knowledge.py 检索。
 MasterAgent 从检索结果中提取与当前实现相关的条目，直接写入 implementer 的 Task prompt。
 
-**知识注入（MasterAgent 在 dispatch implementer 前准备）：**
-MasterAgent 从 search_knowledge.py 检索结果中提取以下内容，直接写入 implementer 的 Task prompt：
+**知识注入（MasterAgent 在 dispatch implementer 前准备，仅 Repo 模式��：**
+MasterAgent 从 search_knowledge.py 检索���果中提取以下内容，直接写入 implementer 的 Task prompt：
 
 ```
 ## 已知硬件约束
@@ -685,9 +719,9 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 
 **知识资源**：知识已由 MasterAgent 通过 knowledge_injection 注入，无需自行检索知识文件。
 sub-agent 可自行 Read 以下补充资料：
-- `docs/knowledge/notes/conventions/950/coding_conventions.md`（ascend950）或 `docs/knowledge/notes/conventions/910b/coding_conventions.md`（ascend910b）
-- `docs/knowledge/notes/api_reference/950/api_reference_host.md`（ascend950）或 `docs/knowledge/notes/api_reference/910b/api_reference_host.md`（ascend910b）
-- `docs/knowledge/notes/api_reference/950/api_reference_regbase.md`（ascend950 regbase）或 `docs/knowledge/notes/api_reference/910b/api_reference.md`（ascend910b）
+- `teams/ascendc-fusion-ops-team/references/conventions/950/coding_conventions.md`（ascend950）或 `teams/ascendc-fusion-ops-team/references/conventions/910b/coding_conventions.md`（ascend910b）
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_host.md`（ascend950）或 `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_host.md`（ascend910b）
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md`（ascend950 regbase）或 `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md`（ascend910b）
 - `agents/ascendc-fusion-ops/implementer/950-regbase.md`（regbase）或 `950-dag.md`（dag）
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
@@ -755,7 +789,7 @@ cd {output_dir}/{op_name} && bash build.sh
 → MasterAgent 再编译。第 10 次仍失败 → 标记失败，STOP。
 
 **快速升级规则**：
-- **API 不存在**：stderr 含 "undefined reference" 且通过 `search_knowledge.py --query "api whitelist {API_name}" --platform "{PLATFORM}"` 确认该 API 在当前平台不存在 → 跳过剩余重试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
+- **API 不存在**：stderr 含 "undefined reference" 且通过 Grep `$ASCEND_HOME_PATH/include/` 确认该 API 在当前平台不存在（**Repo 模式**下也可通过 `search_knowledge.py --query "api whitelist {API_name}" --platform "{PLATFORM}"` 辅助确认）→ 跳过剩余���试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
 - **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮实质相同 → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix) → MasterAgent 决策
 
 ---
@@ -859,7 +893,8 @@ while round < max_rounds:
   - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱 + 知识卡片相关条目）
 
   **knowledge_injection 包含**：
-  knowledge injected by MasterAgent（通过 search_knowledge.py 检索的硬件约束、陷阱、知识卡片相关条目）
+  **Skills 模式**：子 Agent 自行 Read skill references（见知识来源映射表）。
+  **Repo 模式**：knowledge injected by MasterAgent（通过 search_knowledge.py 检索的硬件约束、陷阱、知识卡片相关条目）。
 
   **直调模式命令映射**（包含在 dispatch prompt 中）：
   ```
@@ -904,7 +939,8 @@ while round < max_rounds:
 ```
 
 **可选：知识辅助**
-精度调试循环中，MasterAgent 可通过 `search_knowledge.py --query "pitfalls {相关关键词}" --platform "{PLATFORM}"` 检索陷阱知识辅助定位问题，并将相关条目注入 precision_debugger 的 Task prompt。
+**Repo 模式**：精度调试循环中，MasterAgent 可通过 `search_knowledge.py --query "pitfalls {相关关键词}" --platform "{PLATFORM}" --index-path {repo_path}/knowledge_index.json --notes-base {repo_path}` 检索陷阱知识辅助定位问题，并将相关条目注入 precision_debugger 的 Task prompt。
+**Skills 模式**：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
 
 **关键约束**：
 - MasterAgent 不读 precision_debug_report.md（完整报告），只读 precision_fix_summary.json（摘要）

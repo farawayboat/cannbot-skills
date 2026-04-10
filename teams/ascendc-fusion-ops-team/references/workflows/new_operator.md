@@ -2,6 +2,18 @@
 
 ## 执行 Checklist
 
+### 知识来源映射（Skills 模式）
+
+| 知识类别 | Skill 路径 |
+|---------|-----------|
+| API 用法 | `skills/ascendc-api-best-practices/references/` |
+| 硬件约束 | `skills/ascendc-npu-arch/references/` |
+| 已知陷阱 | `skills/ascendc-precision-debug/references/` |
+| Tiling 策略 | `skills/ascendc-tiling-design/references/` |
+| 开发规范 | `skills/ascendc-kernel-develop-workflow/references/` |
+| 算子模板 | `skills/ascendc-custom-op-template/references/` |
+| API 签名 | `$ASCEND_HOME_PATH/include/` (Grep SDK 头文件) |
+
 每完成一步必须输出完成标记，不得跳过 ⛔ 标记的步骤：
 
 - `[ ] Step 1` — spec.json 生成 + post_spec gate 通过
@@ -157,25 +169,31 @@ npu-smi info 2>/dev/null || echo "NPU 未检测到（仅支持编译）"
 
 **MasterAgent 知识检索（知识注入）：**
 
-<!-- 使用 search_knowledge.py 按需检索 -->
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
 ```bash
 # 硬件约束 + 已知陷阱 + API 索引（设计阶段，budget 4000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "hardware constraints pitfalls api {op_name} {op_pattern}" \
     --platform "{PLATFORM}" --budget 4000 \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path} \
     > output/{op_name}/knowledge/master_step2_1.md
 
 # 知识卡片（按算子计算模式，budget 3000）
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "{op_pattern} {op_description} tiling knowledge card" \
     --platform "{PLATFORM}" --budget 3000 \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path} \
     >> output/{op_name}/knowledge/master_step2_1.md
 ```
 MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计阶段。
 
-- 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读，不通过 search_knowledge）
+- 算子卡片（参考算子）: `teams/ascendc-fusion-ops-team/references/operator_cards/{ref_op}.md`（如存在，按需单读）
 
-> 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 Step 1 确定的 kernel_mode 决定，用于 search_knowledge.py --platform 参数）
+> 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 Step 1 确定的 kernel_mode 决定）
 
 **并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
 
@@ -209,8 +227,8 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 **Task prompt**：
 ```
 阅读算子结构规范文档，提取 {kernel_mode} 模式下的文件组织和编码规范要点。
-文档路径（regbase/dag）: docs/knowledge/notes/conventions/950/op_structure_guide_{kernel_mode}.md, docs/knowledge/notes/conventions/950/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
-文档路径（membase）: docs/knowledge/notes/conventions/910b/op_structure_guide.md, docs/knowledge/notes/conventions/910b/coding_conventions.md, docs/knowledge/notes/conventions/common/repo_cmake_conventions.md
+文档路径（regbase/dag）: teams/ascendc-fusion-ops-team/references/conventions/950/op_structure_guide_{kernel_mode}.md, teams/ascendc-fusion-ops-team/references/conventions/950/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
+文档路径（membase）: teams/ascendc-fusion-ops-team/references/conventions/910b/op_structure_guide.md, teams/ascendc-fusion-ops-team/references/conventions/910b/coding_conventions.md, teams/ascendc-fusion-ops-team/references/conventions/common/repo_cmake_conventions.md
 要求返回: 标准目录结构、关键编码规范、CMakeLists.txt 要点
 ```
 
@@ -224,9 +242,8 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
 ```
 阅读 Tiling 策略文档，提取与 {op_pattern}（{op_description}）相关的设计要点。
 
-<!-- NEW: 优先使用 search_knowledge.py 检索 Tiling 知识卡片 -->
-<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "tiling {op_pattern} {op_description}" --platform "{PLATFORM}" --budget 3000 -->
-知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。
+**Skills 模式**：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+**Repo 模式**：知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。
 要求返回: 推荐 tiling 策略、UB 内存预算方法、核间分配策略、相关检查项
 ```
 
@@ -249,11 +266,11 @@ MasterAgent Read `output/{op_name}/knowledge/master_step2_1.md` 后用于设计�
   {列出 design 草稿中的每个计算步骤，如：bf16→fp32 cast、向量乘法、行内 reduce sum、rsqrt、fp32→fp8_e4m3 量化}
   
   查找范围（按优先级）：
-  <!-- NEW: 优先通过 search_knowledge.py 检索 API 信息 -->
-  <!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{api_query}" --platform "{PLATFORM}" --budget 4000 -->
-  知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。补充签名细节：
-  - docs/knowledge/notes/api_reference/950/api_reference_sync.md 或 docs/knowledge/notes/api_reference/910b/api_reference_sync.md（补充签名细节，按平台选择）
-  - docs/knowledge/notes/api_reference/950/api_reference_host.md 或 docs/knowledge/notes/api_reference/910b/api_reference_host.md（补充签名细节，按平台选择）
+  **Skills 模式**：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。补充签名细节：
+  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_sync.md 或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_sync.md（按平台选择）
+  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_host.md 或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_host.md（按平台选择）
+
+  **Repo 模式**：知识已由 MasterAgent 通过 search_knowledge.py 检索并注入，无需自行读取知识文件。补充签名细节同上。
   
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -479,17 +496,17 @@ python scripts/fusion_ops/generate/unit_tests.py --spec output/{op_name}/spec.js
 ### Step 3.1a：Phase 1 实现（Host + Skeleton）— per-Task 调度循环
 
 **前置：知识注入准备**（MasterAgent 执行）：
-知识已由 MasterAgent 在 Step 2.1a 通过 search_knowledge.py 检索，结果存于 `output/{op_name}/knowledge/master_step2_1.md`，无需再次检索。
+
+**Skills 模式**：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**：知识已由 MasterAgent 在 Step 2.1a 通过 search_knowledge.py 检索，结果存于 `output/{op_name}/knowledge/master_step2_1.md`，无需再次检索。
 MasterAgent 从该检索结果中筛选与当前 Task 相关的条目，直接写入 implementer 的 Task prompt。
 
 **知识注入（MasterAgent 在 dispatch implementer 前准备）：**
 
-<!-- NEW: 从 search_knowledge.py 检索结果中筛选相关条目注入 implementer -->
-<!-- MasterAgent Read output/{op_name}/knowledge/master_step2_1.md，按 Task 内容筛选后注入 -->
-<!-- 如需补充检索（如 Task 涉及新 API），可追加运行：-->
-<!-- python scripts/fusion_ops/knowledge/search_knowledge.py --query "{task_specific_query}" --platform "{PLATFORM}" --budget 2000 -->
+**Skills 模式**：子 Agent 自行 Read 上述 skill references 获取知识。
 
-MasterAgent 按以下模板注入 implementer 的 Task prompt：
+**Repo 模式**：MasterAgent 按以下模板注入 implementer 的 Task prompt：
 
 ```
 ## 已知硬件约束
@@ -720,7 +737,7 @@ for each layer in topological_sort(fragments, dependencies):
     - design: output/{op_name}/design.md
     - spec: output/{op_name}/spec.json
     - op_issues: output/{op_name}/op_issues.json
-    - knowledge_injection: {per-fragment knowledge injection}（MasterAgent 已从 search_knowledge.py 结果中筛选）
+    - knowledge_injection: {per-fragment knowledge injection}（**Repo 模式**：MasterAgent 已从 search_knowledge.py 结果中筛选；**Skills 模式**：子 Agent 自行 Read skill references）
 
     **Task prompt**：
     ```
@@ -961,7 +978,7 @@ Phase 2 全部 Task 完成后：
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + 陷阱相关条目）
 **知识资源**：知识已由 MasterAgent 注入，无需自行检索。Sub-agent 仅需 Read：
 - skills/ascendc-ttk/references/ttk_guide.md
-- docs/knowledge/notes/knowledge_cards/operator_classification_common.md
+- teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md
 **参考 TTK 预置用例**：{workspace_root}/opstest/tbetoolkits/examples/case_store/op/
 **完成判定**：检查 output/{op_name}/precision_report.json 的 success 字段
 
@@ -980,21 +997,25 @@ Phase 2 全部 Task 完成后：
 
 **知识注入（MasterAgent 在 dispatch debugger 前准备）：**
 
-<!-- NEW: 使用 search_knowledge.py 检索 pitfalls + hardware（调试阶段全量注入）-->
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：子 Agent 自行 Read 相关 skill references（见知识来源映射表）。
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
 ```bash
 python scripts/fusion_ops/knowledge/search_knowledge.py \
     --query "precision pitfalls hardware constraints {op_name} {op_pattern}" \
     --platform "{PLATFORM_SUFFIX}" \
     --budget 8000 \
-    --index-path docs/knowledge/knowledge_index.json \
-    --notes-base docs/knowledge \
+    --index-path {repo_path}/knowledge_index.json \
+    --notes-base {repo_path} \
     --sources-json output/{op_name}/knowledge/sources.json \
     --agent precision_debugger --stage step4_6 \
     > output/{op_name}/knowledge/precision_debugger_step4_6.md
 ```
 MasterAgent Read `output/{op_name}/knowledge/precision_debugger_step4_6.md`，全量注入 precision_debugger 的 Task prompt。
 
-MasterAgent 按以下模板注入 precision_debugger 的 Task prompt：
+**Skills 模式**：子 Agent 自行 Read 上述 skill references 获取知识。
+
+**Repo 模式**：MasterAgent 按以下模板注入 precision_debugger 的 Task prompt：
 
 ```
 ## 已知陷阱（全文）
@@ -1073,16 +1094,19 @@ while round < max_rounds:
     向用户报告：精度修复成功
 
     # 知识回流（调试修复成功后自动执行）
+    **仅 Repo 模式**（`knowledge.mode == "repo"`）：
     如果 `output/{op_name}/op_issues.json` 存在：
     ```bash
     python scripts/fusion_ops/knowledge/reflux.py \
       --op-issues output/{op_name}/op_issues.json \
       --platform {PLATFORM_SUFFIX} \
       --op-name {op_name} \
-      --notes-dir docs/knowledge/notes \
-      --index-path docs/knowledge/knowledge_index.json
+      --notes-dir {repo_path}/notes \
+      --index-path {repo_path}/knowledge_index.json
     ```
-    回流结果汇报给用户后继续流程 → 进入 Step 5
+    回流结果汇报给用户后继续流程。
+    **Skills 模式**：跳过知识回流。
+    → 进入 Step 5
 
   if report.failure_type == "env_error":
     根据 preflight 结果修复环境 → 不计入 round，重试测试

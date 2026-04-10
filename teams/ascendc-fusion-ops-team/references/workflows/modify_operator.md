@@ -1,5 +1,17 @@
 # 修改已有算子流程
 
+### 知识来源映射（Skills 模式）
+
+| 知识类别 | Skill 路径 |
+|---------|-----------|
+| API 用法 | `skills/ascendc-api-best-practices/references/` |
+| 硬件约束 | `skills/ascendc-npu-arch/references/` |
+| 已知陷阱 | `skills/ascendc-precision-debug/references/` |
+| Tiling 策略 | `skills/ascendc-tiling-design/references/` |
+| 开发规范 | `skills/ascendc-kernel-develop-workflow/references/` |
+| 算子模板 | `skills/ascendc-custom-op-template/references/` |
+| API 签名 | `$ASCEND_HOME_PATH/include/` (Grep SDK 头文件) |
+
 ## 适用场景
 
 用户要求在 ops-* 仓库中已存在的算子上做增量修改（加 dtype / 改算法 / 加平台 / 性能优化 / 加输入输出）。
@@ -74,7 +86,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 主 agent Read("teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md")，按其规则执行。
 MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a），并行 dispatch 资料搜集子 agent（参考算子源码 + 结构规范 + Tiling 策略），汇总后直接写 design.md。
 
-> 注意：MasterAgent 在确定变更涉及的计算模式（{PATTERN}）后，通过 `python scripts/fusion_ops/search_knowledge.py --pattern {PATTERN} --platform {PLATFORM_SUFFIX}` 检索相关知识卡片。
+> 注意：**Skills 模式**下子 Agent 自行 Read 相关 skill references（见知识来源映射表）。**Repo 模式**下 MasterAgent 通过 `python scripts/fusion_ops/knowledge/search_knowledge.py --query "{PATTERN}" --platform {PLATFORM_SUFFIX} --index-path {repo_path}/knowledge_index.json --notes-base {repo_path}` 检索相关知识卡片。
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
@@ -171,7 +183,8 @@ MasterAgent 读取 designer 返回的摘要：
 - PLATFORM_SUFFIX: {PLATFORM_SUFFIX}
 - knowledge_injection: {knowledge_injection}（MasterAgent 注入的硬件约束 + API + 陷阱，见 new_operator.md Step 3.1a 知识注入模板）
 **知识资源（sub-agent 自行检索）**：
-- 通过 `python scripts/fusion_ops/search_knowledge.py --pattern {PATTERN} --platform {PLATFORM_SUFFIX}` 检索知识卡片（{PATTERN} 由 design.md 中的计算模式决定）
+- **Skills ���式**：子 Agent 自行 Read 相关 skill references（见知识来源映射表）
+- **Repo 模式**：通过 `python scripts/fusion_ops/knowledge/search_knowledge.py --query "{PATTERN}" --platform {PLATFORM_SUFFIX} --index-path {repo_path}/knowledge_index.json --notes-base {repo_path}` 检索知识卡片（{PATTERN} 由 design.md 中的计算模式决定）
 - agents/ascendc-fusion-ops/implementer/950-regbase.md（regbase）
 **Edit-only 协议**（操作类型为 modify 时必须遵守）：
 - 修改前必须 Read 目标文件的完整内容，理解现有逻辑
