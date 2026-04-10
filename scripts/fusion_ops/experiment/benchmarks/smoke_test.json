@@ -12,7 +12,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "regbase"
+      "kernel_mode": "regbase",
+      "invoke_mode": "direct"
     }
   ],
   "test_matrix": {

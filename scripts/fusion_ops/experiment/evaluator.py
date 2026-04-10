@@ -151,13 +151,17 @@ def _run_gates(op: OpEntry, experiment: Experiment) -> dict:
         gates["post_design"] = {"passed": False, "output": str(e)}
     print(f"  post_design: {'PASS' if gates['post_design']['passed'] else 'FAIL'}")
 
-    # post_implement
-    try:
-        passed, output = gate_post_implement(op.op_name, op.repo, op.category)
-        gates["post_implement"] = {"passed": passed, "output": output}
-    except Exception as e:
-        gates["post_implement"] = {"passed": False, "output": str(e)}
-    print(f"  post_implement: {'PASS' if gates['post_implement']['passed'] else 'FAIL'}")
+    # post_implement — skip in direct invoke mode (no op_kernel/ structure)
+    if op.invoke_mode == "direct":
+        gates["post_implement"] = {"passed": True, "output": "Skipped (direct invoke mode)"}
+        print(f"  post_implement: SKIP (direct invoke)")
+    else:
+        try:
+            passed, output = gate_post_implement(op.op_name, op.repo, op.category)
+            gates["post_implement"] = {"passed": passed, "output": output}
+        except Exception as e:
+            gates["post_implement"] = {"passed": False, "output": str(e)}
+        print(f"  post_implement: {'PASS' if gates['post_implement']['passed'] else 'FAIL'}")
 
     return gates
 

@@ -12,7 +12,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "gelu_mul",
@@ -20,7 +21,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "hard_swish_grad_v2",
@@ -28,7 +30,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "squared_relu",
@@ -36,7 +39,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "celu_v2",
@@ -44,7 +48,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "hard_swish_v2",
@@ -52,7 +57,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "leakyrelu_v2",
@@ -60,7 +66,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "mish_grad",
@@ -68,7 +75,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "silu_mul",
@@ -76,7 +84,8 @@
       "category": "activation",
       "pattern": "activation",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "ada_layer_norm_quant",
@@ -84,7 +93,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "ada_layer_norm_v2",
@@ -92,7 +102,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_layer_norm",
@@ -100,7 +111,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_layer_norm_grad",
@@ -108,7 +120,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_layer_norm_quant",
@@ -116,7 +129,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_rms_norm_cast",
@@ -124,7 +138,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_rms_norm_dynamic_quant",
@@ -132,7 +147,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_rms_norm_dynamic_quant_v2",
@@ -140,7 +156,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_rms_norm_quant",
@@ -148,7 +165,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "add_rms_norm_quant_v2",
@@ -156,7 +174,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "batch_norm_grad_v3",
@@ -164,7 +183,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "batch_norm_v3",
@@ -172,7 +192,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "deep_norm",
@@ -180,7 +201,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "deep_norm_grad",
@@ -188,7 +210,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "dua_quantize_add_layer_norm",
@@ -196,7 +219,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "gemma_rms_norm",
@@ -204,7 +228,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "group_norm_grad",
@@ -212,7 +237,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "group_norm_silu",
@@ -220,7 +246,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "group_norm_silu_quant",
@@ -228,7 +255,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "group_norm_swish",
@@ -236,7 +264,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "group_norm_swish_grad",
@@ -244,7 +273,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "inplace_add_layer_norm",
@@ -252,7 +282,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "layer_norm_grad_v3",
@@ -260,7 +291,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "layer_norm_v4",
@@ -268,7 +300,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "masked_softmax_with_rel_pos_bias",
@@ -276,7 +309,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "multi_add_rms_norm_dynamic_quant",
@@ -284,7 +318,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "quantize_add_layer_norm",
@@ -292,7 +327,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "quantized_batch_norm",
@@ -300,7 +336,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rms_norm",
@@ -308,7 +345,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rms_norm_grad",
@@ -316,7 +354,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rms_norm_quant",
@@ -324,7 +363,8 @@
       "category": "norm",
       "pattern": "normalization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "grid_sample",
@@ -332,7 +372,8 @@
       "category": "image",
       "pattern": "broadcast",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "upsample_bicubic2d_aa_grad",
@@ -340,7 +381,8 @@
       "category": "image",
       "pattern": "elementwise",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "upsample_bicubic2d_grad",
@@ -348,7 +390,8 @@
       "category": "image",
       "pattern": "elementwise",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "iou_v2",
@@ -356,7 +399,8 @@
       "category": "objdetect",
       "pattern": "broadcast",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "roi_align_rotated",
@@ -364,7 +408,8 @@
       "category": "objdetect",
       "pattern": "broadcast",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "roi_align_rotated_grad",
@@ -372,7 +417,8 @@
       "category": "objdetect",
       "pattern": "broadcast",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "grouped_matmul_swiglu_quant",
@@ -380,7 +426,8 @@
       "category": "gmm",
       "pattern": "quantization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "grouped_matmul_swiglu_quant_v2",
@@ -388,7 +435,8 @@
       "category": "gmm",
       "pattern": "quantization",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "apply_rotary_pos_emb",
@@ -396,7 +444,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "dequant_rope_quant_kvcache",
@@ -404,7 +453,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "interleave_rope",
@@ -412,7 +462,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "kv_rms_norm_rope_cache",
@@ -420,7 +471,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "norm_rope_concat_grad",
@@ -428,7 +480,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "qkv_rms_norm_rope_cache",
@@ -436,7 +489,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rope_quant_kvcache",
@@ -444,7 +498,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rope_with_sin_cos_cache",
@@ -452,7 +507,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rotary_position_embedding",
@@ -460,7 +516,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     },
     {
       "op_name": "rotary_position_embedding_grad",
@@ -468,7 +525,8 @@
       "category": "posembedding",
       "pattern": "embedding",
       "complexity": 0,
-      "kernel_mode": "membase"
+      "kernel_mode": "membase",
+      "invoke_mode": "direct"
     }
   ],
   "test_matrix": {
