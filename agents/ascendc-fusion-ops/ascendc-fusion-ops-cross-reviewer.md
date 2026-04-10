@@ -93,7 +93,7 @@ disallowedTools: Edit, Write, NotebookEdit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -126,7 +126,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - API 用法：`skills/ascendc-api-best-practices/references/`
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
-- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
 - API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
 
@@ -156,7 +155,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 知识检索协议：
 **Skills 模式**：Read 以下 skill references 中与算子相关的章节：
 - `skills/ascendc-precision-debug/references/common-traps.md`
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
 
 **Repo 模式**：知识已由 MasterAgent 注入 Task prompt。
 Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的条目，按 @detection_type 分类执行检测：
@@ -200,7 +198,6 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 - 算子涉及归约 → 检查是否提及二分折叠策略
 - 算子有 multi-pass → 检查是否提及 PipeBarrier 和 workspace 策略
 - **numCol 可能非 32B 对齐** → 检查是否说明了尾部填充策略（必须用 DataCopyPad，禁止对 `LocalTensor[numCol]` 等非对齐偏移做向量操作）— `pitfalls_api.md §4.5 / §4.5.1`
-- **GM↔UB 输入输出 buffer** → 检查是否使用 TQue（VECIN/VECOUT），禁止用 TBuf 管理 DataCopy 数据 — `api_reference.md §2`
 
 #### DR-3：设计完整性
 
@@ -233,7 +230,6 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 
 **必检项**（无论 knowledge_match 是否命中，以下项必须检查）：
 - **非对齐 LocalTensor 偏移访问**：搜索 `LocalTensor[变量]`、`tensor[numCol]`、`buf[offset]` 等动态下标访问，检查偏移是否保证 32B 对齐（fp16 需 16 倍数、fp32 需 8 倍数）。如果不保证对齐且后续有向量 API 操作 → error，建议改用 DataCopyPad 在搬运阶段填充 — `pitfalls_api.md §4.5.1`
-- **TBuf 管理 GM 搬运数据**：搜索 `TBuf.*Get` 后跟 `DataCopy`（GM→UB 方向），输入输出数据必须用 TQue 管理 → error — `api_reference.md §2`
 
 ### 与其他 Agent 的分工边界
 

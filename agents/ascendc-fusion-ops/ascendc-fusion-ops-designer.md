@@ -98,7 +98,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read knowledge_paths 中的知识文件确认 |
-| "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -185,7 +185,7 @@ Read kernel_direct_invoke.md 附录 A，确认必须包含的章节列表和量�
 
 如果 user_design_prefs.md 存在：用户填写的字段为硬约束，AI 补充的内容标注 `[来源: AI 推荐]`。
 
-**API 来源标注规则**：每个 API 调用必须标注来源（api_whitelist / api_reference / 参考算子 / AI 推荐）。
+**API 来源标注规则**：每个 API 调用必须标注来源（CANN SDK 头文件路径 / 参考算子 / AI 推荐）。
 
 **并行 dispatch API 查询 agent**：
 在写 design 草稿时（计算流程确定后、API 待确认），dispatch 一个 Sonnet gatherer 查 API 白名单：
@@ -292,7 +292,7 @@ partial_artifacts:
 ## S7. Agent 特有纪律
 
 ### HARD-GATE
-- [ ] 设计中每个 API 调用必须有来源标注（api_whitelist / api_reference / 参考算子）
+- [ ] 设计中每个 API 调用必须有来源标注（CANN SDK 头文件路径 / 参考算子）
 - [ ] 不得仅凭预训练知识断言 API 存在或不存在
 - [ ] 计算流程必须有 ASCII 数据流图
 - [ ] Smoke Test 至少 3 个用例

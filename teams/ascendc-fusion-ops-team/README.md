@@ -71,7 +71,6 @@ teams/ascendc-fusion-ops-team/
 └── references/
     ├── workflows/
     │   └── kernel_direct_invoke.md   # 核心流程 + 附录 A（design 规范）
-    ├── api_reference/                # 平台 API 白名单
     ├── knowledge_cards/              # 精选技术模式卡片
     ├── templates/                    # .asc 骨架模板
     └── operator_catalog.json         # 算子目录

@@ -213,10 +213,9 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 
 > 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 D1 确定的 kernel_mode 决定）
 
-**并行 dispatch M+2 个子 agent（一条消息全部 dispatch）：**
+**MasterAgent 直接执行以下准备工作（无需 dispatch 子 agent）：**
 
-**子 agent 1..M — 参考算子源码阅读**（每个 reference_operators 一个）：
-**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**工作 1：参考算子源码阅读**（每个 reference_operators 一个）：
 **传入**：
 - ref_op: {ref_op}
 - source_path: {workspace_root}/{repo}/{category}/{ref_op}/
@@ -239,7 +238,7 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 ```
 
 **子 agent P3 — 算子结构规范**：
-**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**执行者**：designer 在内部自行完成（无独立 gatherer agent）
 **传入**：
 - kernel_mode: {kernel_mode}
 **Task prompt**：
@@ -250,7 +249,7 @@ MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计�
 ```
 
 **子 agent P4 — Tiling 策略**：
-**调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+**执行者**：designer 在内部自行完成（无独立 gatherer agent）
 **传入**：
 - op_pattern: {op_pattern}
 - op_description: {op_description}
@@ -281,7 +280,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 **Step B：并行执行**
 - **API 查询 agent**（后台 dispatch）：根据 design 草稿的计算流程，从 API 白名单中查找确认可用的硬件指令
-  **调度**：ascendc-fusion-ops-gatherer (`model = "sonnet"`)
+  **执行者**：designer 在内部自行完成（无独立 gatherer agent）
   **Task prompt**：
   ```
   根据以下计算需求，从 API 白名单中查找可用的硬件指令。
@@ -301,9 +300,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
         --index-path {repo_path}/knowledge_index.json \
         --notes-base {repo_path}
 
-  补充签名细节（两种模式通用）：
-  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_sync.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference_sync.md（ascend910b）
-  - teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md（ascend950）或 teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md（ascend910b）
+  补充签名细节（两种模式通用）：Grep / Read 实际 CANN SDK 头文件 `$ASCEND_HOME_PATH/include/`（例如 MatMul/Vec MicroAPI 位于 `basic_api/kernel_*`，同步/内存管理位于对应头文件），以头文件签名为准。
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -315,8 +312,8 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 **Step C：API 查询返回后**
 主 agent 把确认的 API 写入 design.md 定稿的计算流程中，格式如：
 ```
-3. ReduceSum → 使用 WholeReduceSum（api_whitelist §X.X，签名：...）
-7. rsqrt → 使用 Rsqrt 指令（api_reference_sync.md，签名：...）
+3. ReduceSum → 使用 WholeReduceSum（签名来自 $ASCEND_HOME_PATH/include/，通过 grep 确认）
+7. rsqrt → 使用 Rsqrt 指令（签名来自 $ASCEND_HOME_PATH/include/ 头文件）
 ```
 
 ### 门禁
@@ -362,7 +359,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 ### Step A：并行知识搜集（MasterAgent 执行）
 
-与 inline 模式的 D2 Step A 相同的知识检索和 gatherer dispatch。搜集结果写入 `output/{op_name}/knowledge/`。
+与 inline 模式的 D2 Step A 相同：MasterAgent 直接执行 Read/Grep/search_knowledge 做资料搜集，结果写入 `output/{op_name}/knowledge/`（ref_{ref_op}.md、structure.md、tiling.md 等）。
 
 MasterAgent **不 Read 知识文件内容**（节省主上下文），只确认文件已生成。
 
@@ -376,9 +373,9 @@ op_name: {op_name}
 spec_path: output/{op_name}/spec.json
 knowledge_paths:
   - output/{op_name}/knowledge/master_design.md
-  - output/{op_name}/knowledge/gatherer_ref_{ref_op}.md
-  - output/{op_name}/knowledge/gatherer_structure.md
-  - output/{op_name}/knowledge/gatherer_tiling.md
+  - output/{op_name}/knowledge/ref_{ref_op}.md
+  - output/{op_name}/knowledge/structure.md
+  - output/{op_name}/knowledge/tiling.md
 platform: {PLATFORM}
 kernel_mode: {kernel_mode}
 invoke_mode: direct
@@ -454,8 +451,8 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 
 ■ 关键 API
   {列出所有使用的 AscendC API，每个注明来源}
-  - Cast [来源: api_whitelist]
-  - Mul [来源: api_whitelist]
+  - Cast [来源: SDK头文件]
+  - Mul [来源: SDK头文件]
   ...
 
 ■ Tiling 策略
@@ -709,10 +706,7 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 编写完成后必须自行运行 bash build.sh 验证编译通过。
 ```
 
-**知识参考**：sub-agent 可自行 Read 以下补充资料：
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md`（ascend950 regbase）
-- `teams/ascendc-fusion-ops-team/references/api_reference/910b/api_reference.md`（ascend910b）
-- `skills/ascendc-kernel-develop-workflow/references/` 下的编码规范
+**知识参考**：sub-agent 通过 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN SDK 头文件（例如 `kernel_operator_*.h`、`basic_api/kernel_*.h`）直接确认 API 签名与参数。
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
 
@@ -981,7 +975,7 @@ while round < max_rounds:
 8. **Buffer 策略**：每个 TBuf/TQue 的名字、大小公式、复用策略；总 UB 占用 ≤ UB 上限
 9. **计算流程（含 API）**：
      - ASCII 数据流图（每一步标 API 名、输入/输出 shape/dtype）
-     - 每个 API 的来源（api_whitelist / api_reference / 头文件路径）
+     - 每个 API 的来源（$ASCEND_HOME/include/ 头文件路径，grep 结果）
      - 同步点（MTE2/V/MTE3）说明
 10. **Dtype 分发与精度提升**：
       - 每种 dtype 的处理路径
@@ -1004,5 +998,5 @@ while round < max_rounds:
 
 - `skills/ascendc-kernel-dev/` — AscendC kernel 开发通用技能
 - `teams/ascendc-fusion-ops-team/references/templates/` — .asc 模板
-- `teams/ascendc-fusion-ops-team/references/api_reference/` — API 白名单
+- `$ASCEND_HOME_PATH/include/` — CANN 头文件（grep 查询 API 声明、签名与模板参数）
 - `docs/` (knowledge) — hardware_*, pitfalls_*, patterns_* 等等

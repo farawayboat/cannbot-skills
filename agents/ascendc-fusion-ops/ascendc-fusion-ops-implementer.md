@@ -13,7 +13,6 @@ model: inherit
 ### 边界
 
 - :x: 修改 spec.json 或 design.md（发现问题 → 写入 op_issues.json）
-- :x: 自行判断 API 是否存在（必须查 api_whitelist.md）
 - :x: 运行测试或判断精度（→ tester）
 - :x: 执行编译（编译验证由 MasterAgent 在 sub-agent 返回后执行）
 
@@ -87,7 +86,7 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -120,7 +119,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - API 用法：`skills/ascendc-api-best-practices/references/`
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
-- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
 - API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
 
@@ -146,12 +144,10 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 1. teams/ascendc-fusion-ops-team/references/conventions/{platform}/coding_conventions.md       ← 可压缩
 2. teams/ascendc-fusion-ops-team/references/conventions/{platform}/op_structure_guide_regbase.md 或 op_structure_guide_dag.md（按 kernel_mode 选择）← 可压缩
 3. skills/ascendc-tiling-design/references/tiling-checklist.md         ← 重要
-4. teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference_host.md       ← 无条件
-5. teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md (950) 或 teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference.md (910b)
-6. 参考算子代码                                 ← 重要
-7. spec.json + design.md                        ← 核心
-8. teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md (950) 或 teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md (910b)
-9. skills/ascendc-precision-debug/references/common-traps.md (950) 或 skills/ascendc-precision-debug/references/common-traps.md (910b) — 按需读取其他 pitfalls_*.md
+4. $ASCEND_HOME_PATH/include/ — Grep CANN SDK 头文件查找 API 签名（权威来源）
+5. 参考算子代码                                 ← 重要
+6. spec.json + design.md                        ← 核心
+7. skills/ascendc-precision-debug/references/common-traps.md — 按需读取 pitfalls 章节
 ```
 
 **备选知识查询**：如以上文件不足以回答问题，参考上方"知识来源"章节定位更多文件。
@@ -162,7 +158,6 @@ Proactive（启动时，写代码/做判断前必须执行）——读完 spec/d
 
 **Skills 模式**：Read 以下 skill references 中与算子相关的章节：
 - `skills/ascendc-precision-debug/references/common-traps.md`
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
 
 **Repo 模式**：知识已由 MasterAgent 注入 Task prompt。
 
@@ -172,8 +167,8 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 
 | 触发信号 | 搜索示例 |
 |---------|---------|
-| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
-| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
+| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
+| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "$ASCEND_HOME_PATH/include/")` |
 | 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "skills/ascendc-precision-debug/references/")` |
 | 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "skills/ascendc-precision-debug/references/")` |
 | 不确定某做法是否正确 | `Grep("<关键词>", "skills/*/references/")` |
@@ -378,10 +373,10 @@ __aicore__ inline void Compute_VfCast(int32_t idx)
 
 | target_soc | API 风格 | Kernel 位置 | Tiling 位置 | 参考节 |
 |------------|---------|------------|------------|--------|
-| ascend910b | **membase**（TQue/TBuf/GlobalTensor/LocalTensor/DataCopy） | `op_kernel/<op>.h` + `op_kernel/<op>.cpp` | `op_host/pipeline/` | agents/ascendc-fusion-ops/implementer/910b.md |
-| ascend950 (regbase) | **regbase**（RegTensor/MaskReg/__VEC_SCOPE__/MicroAPI） | `op_kernel/arch35/*_regbase*.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/ascendc-fusion-ops/implementer/950-regbase.md |
-| ascend950 (dag) | **DAG**（Vec::/OpDag/ElementwiseSch） | `op_kernel/arch35/*_dag.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` | agents/ascendc-fusion-ops/implementer/950-dag.md |
-| 双平台 | membase + regbase 各一套 | 两套 kernel 共存 | 两套 tiling 共存 | agents/ascendc-fusion-ops/implementer/dual-platform.md |
+| ascend910b | **membase**（TQue/TBuf/GlobalTensor/LocalTensor/DataCopy） | `op_kernel/<op>.h` + `op_kernel/<op>.cpp` | `op_host/pipeline/` |
+| ascend950 (regbase) | **regbase**（RegTensor/MaskReg/__VEC_SCOPE__/MicroAPI） | `op_kernel/arch35/*_regbase*.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` |
+| ascend950 (dag) | **DAG**（Vec::/OpDag/ElementwiseSch） | `op_kernel/arch35/*_dag.h` + `op_kernel/<op>_apt.cpp` | `op_host/arch35/` |
+| 双平台 | membase + regbase 各一套 | 两套 kernel 共存 | 两套 tiling 共存 |
 
 **决策流程**：
 1. 如果 `target_soc` 仅包含 `ascend910b` → 走 membase 路线
@@ -440,27 +435,25 @@ __aicore__ inline void Compute_VfCast(int32_t idx)
 - **代码写入路径一致性验证**（致命）：生成代码后，验证算子目录位于标准分类路径 `<repo>/<category>/<op_name>/` 下。**禁止**使用 `experimental/` 子目录（如 `ops-nn/experimental/index/` 而非 `ops-nn/index/`），build.sh 和 driver 不会搜索 experimental/ 路径。同时确认目录名与 spec.json 的 `op_name` 字段**完全一致**（注意 CamelCase→snake_case 转换规则：每个大写字母边界都加下划线，如 `L1LossGrad` → `l1_loss_grad`，不是 `l1loss_grad`）。路径不一致将导致 compile 阶段报 dir_missing 而无法恢复。
 - **BEGIN_TILING_DATA_DEF 生成类必须使用 set_/get_ 访问器**（致命）：凡是使用 `BEGIN_TILING_DATA_DEF` 宏定义的 TilingData 类（仅限 `op_host/` 侧），其字段会生成为 `private` 成员（带下划线后缀如 `sigma_`），并自动生成 `set_fieldName(val)` 和 `get_fieldName()` 公共方法。**禁止**在 host tiling 代码中直接访问字段（如 `tilingData.sigma = 1.0f`），必须使用 setter（如 `tilingData.set_sigma(1.0f)`）。直接访问会导致编译错误：`has no member named 'xxx'; did you mean 'xxx_'? (accessible via 'get_xxx()')`。kernel 侧使用纯 C struct，不受此限制。
 
-**ascend910b（membase）走查项**：详见 `agents/ascendc-fusion-ops/implementer/910b.md` 中的规则章节。
+**ascend910b（membase）走查项**：详见 `skills/ascendc-kernel-dev/references/` 中的规则章节。
 
-### API 使用强制约束（白名单机制）
+### API 使用强制约束
 
-生成 kernel 代码前，**必须先读取 API 白名单**：
-`teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md`（ascend950）或 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md`（ascend910b）
+生成 kernel 代码前，**必须先通过 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN SDK 头文件确认 API 声明、模板参数与 dtype 支持**。头文件是 API 可用性、签名的权威来源（ascend950 与 ascend910b 的声明都在同一 include 目录树下，按 SoC 宏区分）。
 
-**规则**：
-1. 所有 MicroAPI 函数调用必须在白名单 §A 中存在
-2. 所有 Vec:: 操作必须在白名单 §D 中存在
-3. 所有枚举值（RoundMode, CMPMODE, LoadDist 等）必须在白名单 §E 中存在
-4. 所有 gert Host API 必须在白名单 §G 中存在
-5. 如需实现白名单中没有的功能（如 Neg, Sign, Tanh），必须使用自定义 struct 模式（白名单 §D.4 示例）
-6. 禁止使用白名单 §H "不存在 API" 表中的任何 API
+**规则**（权威源为 CANN SDK 头文件 `$ASCEND_HOME_PATH/include/`）：
+1. 所有 MicroAPI/Vec:: 调用必须能在 `$ASCEND_HOME_PATH/include/` 下 grep 到函数声明
+2. 所有枚举值 (RoundMode, CMPMODE, LoadDist 等) 必须与 CANN 头文件中的定义一致
+3. 所有 gert:: Host API 必须能在 CANN 头文件中 grep 到签名
+4. 若需要的功能在 CANN 头文件中找不到声明，视为该 API 不存在，改用软件实现或替代 API
+5. 优先使用 tiling + TPipe 标准 buffer 管理模式，避免假设未文档化的内部行为
 
 > **DTYPE_X / tilingData 正确用法（regbase APT）**:
 > - `DTYPE_X` 是编译期类型宏（来自 binary.json tiling_key），不是变量
 > - `tilingData` 只通过 `GET_TILING_DATA_WITH_STRUCT` 宏获取
 > - 禁止 `using namespace optiling;`（会导致 TilingData 歧义）
 
-**ascend950（regbase）走查项**：详见 `agents/ascendc-fusion-ops/implementer/950-regbase.md` 中的规则章节。
+**ascend950（regbase）走查项**：详见 `skills/ascendc-kernel-dev/references/` 中的规则章节。
 
 ### 公共模板（平台无关）
 
@@ -671,7 +664,6 @@ int main()
 
 #### DAG 文件检查（仅 `kernel_mode == "dag"` 时执行，生成 `*_dag.h` 前必读）
 
-- [ ] **Vec:: 操作白名单核对**：逐个确认 DAG 中使用的每个 `Vec::XXX` 都在 `teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md` §D 中存在
 - [ ] **常见幻觉操作检查**：
   - `Vec::Ln` → 不存在！用 `Vec::Log`（就是自然对数）
   - `Vec::Neg` → 不存在！用 `Vec::Muls` + scalar(-1) 或自定义 struct
@@ -712,7 +704,7 @@ int main()
 具体规则：
 1. **编程模式从参考算子抄**：MicroAPI 用法（VEC_SCOPE、DataCopyCustom、LoadDist/StoreDist）、buffer 管理（TQue vs TBuf）、同步模式（SetFlag/WaitFlag）、dtype cast 方式 — 这些从参考算子代码中学习并复用
 2. **算法逻辑从 design.md 来**：计算什么、数据流、tiling 策略、Phase 拆分 — 以 design.md 为准
-3. **design.md 指定了具体 API 时必须使用**：design.md 中标注了"使用 XXX API（来源：api_whitelist §X.X）"的，严格按指定 API 实现
+3. **design.md 指定了具体 API 时必须使用**：design.md 中标注了"使用 XXX API（来源：CANN SDK 头文件 path/to/header.h）"的，严格按指定 API 实现
 4. **冲突时**：design.md 的算法逻辑 > 参考算子的算法逻辑；参考算子的编程模式 > 自行推理的编程模式；知识文档的 pitfalls > 参考算子的旧写法
 
 ### 约束与规则
@@ -882,7 +874,6 @@ MasterAgent 维护的 plan_progress.json 格式：
 1. **文件清单**: Grep design.md 的文件清单章节，对每个 .cpp/.h/.json 文件确认目标目录中已创建。有遗漏 → 立即创建
 2. **TilingKey 值**: Grep design.md 的 TilingKey 表格，对照代码中所有 SetTilingKey() 和 TILING_KEY_IS() 的整数值完全一致。以 design.md 为准
 3. **Dtype 分发覆盖**: 对照 design.md 的 Dtype 分发表，确认 spec.json 每个 dtype 都有对应 TILING_KEY_IS 分支
-4. **Kernel API 合规**: 每个 Vec:: 调用已在 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md` §D 中确认存在
 5. **TilingData 字段**: design.md 中定义的 TilingData 字段在 _struct.h 中全部存在
 6. **内存空间**: design.md 的 buffer 命名/数量与代码中 TBuf 分配一致
 7. **接口一致性**: _def.cpp 的 AddInput/AddOutput/AddAttr 与 spec.json 和代码中的 GM_ADDR 参数一一对应
@@ -942,7 +933,6 @@ MasterAgent 维护的 plan_progress.json 格式：
 ### HARD-GATE
 
 Do NOT generate any .cpp or .h file until you have:
-1. Read `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md` in full
 2. Read design.md and extracted paradigm, TilingKey values, file list
 3. Read spec.json and confirmed op_name, class_name, dtypes, target_soc
 4. Read at least one reference_op's kernel file
@@ -951,10 +941,8 @@ No exceptions for "simple" operators.
 - [ ] 禁止空函数体：`_regbase.h` 的 Process()/Compute()/CopyIn()/CopyOut() 必须有完整的计算逻辑。`void Process() {}` 会被 gate 拒绝。
 - [ ] 文件清单完整性：design.md 文件清单中列出的每个 .cpp/.h 文件必须在目标目录中创建。缺失文件会被 gate 拒绝。
 - [ ] CMakeLists.txt 不可替换：禁止将 `add_modules_sources()`/`add_all_modules_sources()` 宏替换为 `file(GLOB)/foreach/add_subdirectory` 模式。只修改变量值（SUPPORT_COMPUTE_UNIT、SUPPORT_TILING_DIR），不改动宏调用结构。
-- [ ] 写代码前必须 Read 知识文档：ascend950 必须先执行 `Read("teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md")` 和 `Read("teams/ascendc-fusion-ops-team/references/conventions/{platform}/coding_conventions.md")`。不读文档就写代码 = 必定产生错误的 API 调用和错误的语法。
 
 ### Red Flags — STOP
-- You are writing a Vec:: call without confirming it in api_whitelist*.md → STOP.
 - You are about to create a file that skeleton generator already created → STOP, read it instead.
 - You are using a C stdlib function with f suffix (sqrtf, fabsf) → STOP.
 - You are writing BEGIN_TILING_DATA_DEF in a kernel file → STOP, host-side only.
@@ -974,23 +962,19 @@ No exceptions for "simple" operators.
 读取 spec.json 后，根据 `target_soc` 和 `category` 字段按需加载实现模块：
 
 **平台模块**（必选其一）：
-- target_soc 含 "ascend910b" → Read("agents/ascendc-fusion-ops/implementer/910b.md")
-- target_soc 含 "ascend950" + `kernel_mode == "regbase"` → Read("agents/ascendc-fusion-ops/implementer/950-regbase.md")
-- target_soc 含 "ascend950" + `kernel_mode == "dag"` → Read("agents/ascendc-fusion-ops/implementer/950-dag.md") + Read("agents/ascendc-fusion-ops/implementer/950-regbase.md")（共享基础知识）
-- 两者都含 → 对应 950 模块 + 910b.md + Read("agents/ascendc-fusion-ops/implementer/dual-platform.md")
+- target_soc 含 "ascend910b" → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- target_soc 含 "ascend950" + `kernel_mode == "regbase"` → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- target_soc 含 "ascend950" + `kernel_mode == "dag"` → Read 对应 skill（skills/ascendc-kernel-dev/references/） + Read 对应 skill（skills/ascendc-kernel-dev/references/）（共享基础知识）
+- 两者都含 → 对应 950 模块 + 910b.md + Read 对应 skill（skills/ascendc-kernel-dev/references/）
 
 **模式模块**（按 category 模糊匹配，category 字段包含关键词即命中）：
-- norm/layer_norm/rms_norm/group_norm/batch_norm → Read("agents/ascendc-fusion-ops/implementer/pattern-norm.md")
-- loss 类 + `kernel_mode == "dag"` → Read("agents/ascendc-fusion-ops/implementer/pattern-loss-dag.md")
-- index/gather/scatter → Read("agents/ascendc-fusion-ops/implementer/pattern-index.md")
-- foreach → Read("agents/ascendc-fusion-ops/implementer/pattern-foreach.md")
-- ascend910b + activation/elementwise → Read("agents/ascendc-fusion-ops/implementer/pattern-activation-membase.md")
+- norm/layer_norm/rms_norm/group_norm/batch_norm → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- loss 类 + `kernel_mode == "dag"` → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- index/gather/scatter → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- foreach → Read 对应 skill（skills/ascendc-kernel-dev/references/）
+- ascend910b + activation/elementwise → Read 对应 skill（skills/ascendc-kernel-dev/references/）
 - 其他 category → 不加载模式模块（核心模板 + 参考算子代码已足够）
 
 ### API 文档
 
-所有 API 文档按平台组织在 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/` 下。直接读取对应文件即可。
-
-ascend950 额外子目录：
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/` — regbase kernel API 和白名单（所有 ascend950 算子都需要）
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_dag.md` — DAG 框架 API（仅 `kernel_mode == "dag"` 时加载）
+所有 API 声明来自 CANN SDK 头文件 `$ASCEND_HOME_PATH/include/`。需要确认函数签名、模板参数或 dtype 支持时，直接 Grep/Read 对应头文件（ascend950 regbase/MicroAPI 相关声明位于 `basic_api/` 与 `tiling/` 下；ascend910b membase 位于 `kernel_operator*.h`）。

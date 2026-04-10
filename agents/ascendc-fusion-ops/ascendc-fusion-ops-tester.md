@@ -85,7 +85,7 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -118,7 +118,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - API 用法：`skills/ascendc-api-best-practices/references/`
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
-- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
 - API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
 
@@ -163,7 +162,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 Proactive（启动时）：
 **Skills 模式**：Read 以下 skill references 中与算子相关的章节：
 - `skills/ascendc-precision-debug/references/common-traps.md`
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
 
 **Repo 模式**：知识已由 MasterAgent 注入 Task prompt，直接使用。
 

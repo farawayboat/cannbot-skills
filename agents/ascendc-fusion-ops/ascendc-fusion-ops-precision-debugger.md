@@ -86,7 +86,7 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -119,7 +119,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - API 用法：`skills/ascendc-api-best-practices/references/`
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
-- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
 - API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
 
@@ -170,15 +169,9 @@ Pitfalls 文件（按需直接读取，已按平台拆分）：
 
 重点：精度问题优先读 pitfalls_dtype、pitfalls_api；归约/UB 问题读 pitfalls_tiling、pitfalls_runtime
 
-API 白名单与 API 文档（平台目录下）：
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md` 或 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md` — API 白名单
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference_host.md` — Host 侧 API（所有算子无条件读取）
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md` — regbase API（ascend950）
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference.md` — membase API（ascend910b）
-- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_dag.md` — DAG Vec:: API（仅 kernel_mode == "dag" 且报错涉及 DAG/Vec:: 时读取）
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference_sync.md` — CrossCore/HardEvent 同步 API（报错涉及同步时读取）
+API 文档（权威源）：
 
-**重要**：分析精度问题时，如涉及任何 API 的行为语义（如 Cast mode、SetCtrlSpr 值含义、ReduceMax 行为等），必须先 Read 对应的 api_reference 文档确认，禁止凭推断解释 API 行为。
+**重要**：分析精度问题时，如涉及任何 API 的行为语义（如 Cast mode、SetCtrlSpr 值含义、ReduceMax 行为等），必须先 Grep `$ASCEND_HOME_PATH/include/` 下对应的 CANN 头文件确认其声明与参数，禁止凭猜测解释 API 行为。
 
 **知识检索协议**：
 
@@ -188,7 +181,6 @@ Proactive（启动时，写代码/做判断前必须执行）：
 
 **Skills 模式**：Read 以下 skill references 中与算子相关的章节：
 - `skills/ascendc-precision-debug/references/common-traps.md`
-- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
 
 **Repo 模式**：知识已由 MasterAgent 注入 Task prompt。
 
@@ -198,8 +190,8 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 
 | 触发信号 | 搜索示例 |
 |---------|---------|
-| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
-| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
+| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
+| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "$ASCEND_HOME_PATH/include/")` |
 | 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "skills/ascendc-precision-debug/references/")` |
 | 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "skills/ascendc-precision-debug/references/")` |
 | 不确定某做法是否正确 | `Grep("<关键词>", "skills/*/references/")` |
