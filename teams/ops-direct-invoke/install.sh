@@ -136,6 +136,28 @@ parse_yaml_list() {
     ' "$file" 2>/dev/null | grep -v '^$' || true
 }
 
+# Resolve agent source path (directory or flat .md file)
+resolve_agent_src() {
+    local agent="$1"
+    if [ -d "$AGENTS_ROOT/$agent" ]; then
+        echo "$AGENTS_ROOT/$agent"
+    elif [ -f "$AGENTS_ROOT/$agent.md" ]; then
+        echo "$AGENTS_ROOT/$agent.md"
+    else
+        echo ""
+    fi
+}
+
+# Resolve skill source path
+resolve_skill_src() {
+    local skill="$1"
+    if [ -d "$SKILLS_ROOT/$skill" ]; then
+        echo "$SKILLS_ROOT/$skill"
+    else
+        echo ""
+    fi
+}
+
 # Collect all dependencies
 resolve_dependencies() {
     local agents_file="$SCRIPT_DIR/AGENTS.md"
@@ -159,6 +181,8 @@ resolve_dependencies() {
             agent_file="$AGENTS_ROOT/$agent/AGENT.md"
         elif [ -f "$AGENTS_ROOT/$agent/$agent.md" ]; then
             agent_file="$AGENTS_ROOT/$agent/$agent.md"
+        elif [ -f "$AGENTS_ROOT/$agent.md" ]; then
+            agent_file="$AGENTS_ROOT/$agent.md"
         fi
 
         if [ -n "$agent_file" ]; then
@@ -229,14 +253,17 @@ done
 if [ -n "$missing_skills" ]; then
     echo -e "  ${YELLOW}⚠ Missing skills:$missing_skills${NC}"
     step "Syncing missing dependencies..."
-    SYNC_SCRIPT="$SCRIPT_DIR/../../scripts/sync-public-dependencies.sh"
+    SYNC_SCRIPT="$SCRIPT_DIR/../../scripts/sync-public-dependencies.py"
     SKILLS_ROOT_DIR="$SCRIPT_DIR/../.."
     if [ -f "$SYNC_SCRIPT" ]; then
         _prev_dir=$(pwd)
         cd "$SKILLS_ROOT_DIR"
-        bash scripts/sync-public-dependencies.sh --sync > /dev/null 2>&1 || warn "sync failed, continuing with existing skills"
+        python3 scripts/sync-public-dependencies.py --sync > /dev/null 2>&1 || warn "sync failed, continuing with existing skills"
         cd "$_prev_dir"
         ok "Dependencies synced"
+        step "Re-resolving dependencies after sync..."
+        resolve_dependencies
+        ok "Re-resolved: $ALL_SKILL_COUNT total skills"
     else
         warn "Sync script not found, skipping"
     fi
@@ -258,8 +285,8 @@ if [ "$TOOL" = "opencode" ]; then
 
     skill_count=0
     for skill in $ALL_SKILLS; do
-        src="$SKILLS_ROOT/$skill"
-        if [ -d "$src" ]; then
+        src=$(resolve_skill_src "$skill")
+        if [ -n "$src" ]; then
             ln -sfn "$(realpath "$src")" "$SKILLS_LINK_DIR/$skill"
             skill_count=$((skill_count + 1))
         else
@@ -275,8 +302,8 @@ if [ "$TOOL" = "opencode" ]; then
 
     agent_count=0
     for agent in $DIRECT_AGENTS; do
-        src="$AGENTS_ROOT/$agent"
-        if [ -d "$src" ]; then
+        src=$(resolve_agent_src "$agent")
+        if [ -n "$src" ]; then
             ln -sfn "$(realpath "$src")" "$AGENTS_LINK_DIR/$agent"
             agent_count=$((agent_count + 1))
         else
@@ -322,8 +349,8 @@ else
     DISCOVERY="$CONFIG_ROOT/skills"
     link_count=0
     for skill in $ALL_SKILLS; do
-        src="$SKILLS_ROOT/$skill"
-        [ -d "$src" ] || continue
+        src=$(resolve_skill_src "$skill")
+        [ -n "$src" ] || continue
         ln -sfn "$(realpath "$src")" "$DISCOVERY/$skill"
         link_count=$((link_count + 1))
     done
@@ -333,8 +360,8 @@ else
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
     agent_link_count=0
     for agent in $DIRECT_AGENTS; do
-        src="$AGENTS_ROOT/$agent"
-        [ -d "$src" ] || continue
+        src=$(resolve_agent_src "$agent")
+        [ -n "$src" ] || continue
         ln -sfn "$(realpath "$src")" "$AGENT_DISCOVERY/$agent"
         agent_link_count=$((agent_link_count + 1))
     done
@@ -392,7 +419,7 @@ health_errors=""
 for sub in skills agents; do
   target="$CANNBOT_DIR/$sub"
   if [ -d "$target" ]; then
-    count=$(ls -d "$target"/*/ 2>/dev/null | wc -l)
+    count=$(ls -1A "$target" 2>/dev/null | wc -l)
     [ "$count" -eq 0 ] && { health_errors="${health_errors}\n  ${YELLOW}⚠${NC} $sub/ is empty"; }
   else
     health_errors="${health_errors}\n  ${RED}✗${NC} $sub/ missing"
