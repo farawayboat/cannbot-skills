@@ -218,10 +218,9 @@ opencann-skills/
 │           └── requirements.txt       # Python 依赖
 │
 ├── docs/
-│   ├── knowledge/                     # 领域知识文档
-│   │   ├── 950/                       #   Ascend 950 平台知识
-│   │   ├── 910b/                      #   Ascend 910B 平台知识
-│   │   └── *.md                       #   平台无关知识
+│   ├── knowledge/                     # 原子笔记知识库（repo 模式）
+│   │   ├── notes/                     #   519 篇原子笔记（按类型分目录）
+│   │   └── knowledge_index.json       #   知识检索索引
 │   ├── ascendc_dev_guide/             # CANN 开发指南（29 份 MD）
 │   └── op_dev_tool_guide/             # 工具用户指南（58 份 MD）
 │
@@ -381,21 +380,19 @@ python -m scripts.benchmark_compare <op_name> --shapes "1024,2048" --dtypes "fp1
 
 ## 知识资源
 
-### 原子笔记知识库（docs/knowledge/notes/）
+### 知识体系（双模架构）
 
-519 篇原子笔记，按类型分目录，每篇带 frontmatter 元数据（平台、标签、关联 API）。通过 `search_knowledge.py` 按需语义检索。
+知识采用 **repo 模式 + team 模式** 双层架构：
 
-| 目录 | 笔记数 | 内容 |
-|------|-------|------|
-| `api/` | 407 | 单 API 参考卡片（每个 API 一篇，含签名、参数、平台、示例） |
-| `api_reference/` | — | 按平台分组的 API 参考文档（950/、910b/） |
-| `knowledge_cards/` | 26 | 技术模式卡片（Tiling 策略、Kernel 代码模式、性能优化、双缓冲等，按平台分） |
-| `operator_cards/` | 2 | 算子实现方案卡片（具体算子的设计经验） |
-| `pitfalls/` | — | 已知陷阱（按平台分：950-regbase/、910b-membase/、common/） |
-| `hardware/` | — | 硬件规格（按平台分：950/、910b/、common/） |
-| `conventions/` | 8 | 编码规范、文件结构规范、CMakeLists 规范 |
-| `guides/` | 3 | 编程范式指南 |
-| `_pending/` | — | 待审核的自动提取知识（开发过程中自动沉淀） |
+- **Repo 模式**（`docs/knowledge/notes/`）：原子笔记知识库，519 篇笔记带 frontmatter 元数据，通过 `search_knowledge.py` 按需语义检索
+- **Team 模式**（`teams/ascendc-fusion-ops-team/references/`）：编译后的平台知识副本，按用途分目录，子 Agent 直接 Read
+
+| Team 目录 | 内容 |
+|-----------|------|
+| `references/api_reference/` | 按平台分组的 API 参考文档（950/、910b/） |
+| `references/knowledge_cards/` | 技术模式卡片（Tiling 策略、Kernel 代码模式、性能优化等） |
+| `references/operator_cards/` | 算子实现方案卡片 |
+| `references/conventions/` | 按平台分的编码规范、文件结构规范、已知陷阱 |
 
 知识检索入口：`knowledge_index.json`（索引）+ `scripts/fusion_ops/knowledge/search_knowledge.py`（检索脚本）
 

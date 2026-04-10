@@ -198,8 +198,8 @@
 
 当 spec.json 包含非空 `reference_algorithm_cards` 时，在开始设计之前，**必须**：
 
-1. 加载模板卡片：读取 `docs/knowledge/operator_cards/templates/{reference_template_card}.md`
-2. 对每个算法卡片：读取 `docs/knowledge/operator_cards/algorithms/{name}.md`
+1. 加载模板卡片：读取 `teams/ascendc-fusion-ops-team/references/operator_cards/{reference_template_card}.md`
+2. 对每个算法卡片：读取 `teams/ascendc-fusion-ops-team/references/operator_cards/{name}.md`
    - 有卡片：直接使用
    - 无卡片：读源码生成卡片
 
@@ -209,32 +209,32 @@
 
 ## 平台知识文件选择规则
 
-**PLATFORM_DIR** 由目标平台决定：`docs/knowledge/950`（ascend950）或 `docs/knowledge/910b`（ascend910b）。
+知识采用双模架构：team 模式下从 `references/` 直接读取编译后的知识文件，repo 模式下通过 `search_knowledge.py` 按需语义检索。以下路径为 team 模式路径（相对于 `teams/ascendc-fusion-ops-team/`），{platform} 为 `950` 或 `910b`。
 
 **读取顺序（按重要性递增）：**
 
-1. `${PLATFORM_DIR}/op_structure_guide_regbase.md` 或 `op_structure_guide_dag.md`（按 kernel_mode 选择）
-2. `${PLATFORM_DIR}/hardware_spec.md` — 硬件参数
-3. `docs/knowledge/common/operator_classification.md` — 分类指南
-4. `${PLATFORM_DIR}/tiling_strategies.md` — Tiling 策略细节
-5. `${PLATFORM_DIR}/pitfalls_api.md` + `pitfalls_structure.md` + `pitfalls_tiling.md` — 已知陷阱
-6. `${PLATFORM_DIR}/reduce_kernel_patterns.md` — 归约/归一化类必读
-7. `${PLATFORM_DIR}/api_reference.md` 或 `regbase/api_reference.md` — API 规范
+1. `references/conventions/{platform}/op_structure_guide_regbase.md` 或 `op_structure_guide_dag.md`（按 kernel_mode 选择）
+2. `skills/ascendc-npu-arch/references/npu-arch-guide.md` — 硬件参数
+3. `references/knowledge_cards/operator_classification_common.md` — 分类指南
+4. `skills/ascendc-tiling-design/references/` — Tiling 策略细节
+5. `skills/ascendc-precision-debug/references/common-traps.md` + `references/conventions/{platform}/pitfalls_*.md` — 已知陷阱
+6. `skills/ascendc-tiling-design/references/reduction/` — 归约/归一化类必读
+7. `references/api_reference/{platform}/` — API 规范
 8. 参考算子代码 — 只读关键文件
-9. `docs/knowledge/common/ascendc_programming_guide.md` — 编程范式核心参考
+9. `skills/ascendc-kernel-develop-workflow/references/` — 编程范式核心参考
 10. spec.json — 需求规格
 
-**regbase（ascend950）**：优先读取 `${PLATFORM_DIR}/regbase/*` 下的文件。
+**regbase（ascend950）**：优先读取 `references/api_reference/950/` 和 `references/conventions/950/` 下的文件。
 
-**membase（ascend910b）**：读取 `${PLATFORM_DIR}/` 根目录下的 API 和 tiling 文件。
+**membase（ascend910b）**：读取 `references/api_reference/910b/` 和 `references/conventions/910b/` 下的文件。
 
-**条件加载的 tiling 知识文件**：根据 spec.json 的 `shape_constraint` 或算子类别，只读取对应的 tiling 知识文件：
-- reduction 类：`${PLATFORM_DIR}/tiling_pattern_reduction.md`
-- loss 类（有 reduction 属性）：`${PLATFORM_DIR}/tiling_pattern_loss.md`
-- elementwise：`${PLATFORM_DIR}/tiling_strategies.md` section 2
-- normalization：`${PLATFORM_DIR}/tiling_pattern_norm.md`
-- index_scatter：`${PLATFORM_DIR}/tiling_pattern_index.md`
-- interpolation：`${PLATFORM_DIR}/tiling_pattern_interpolation.md`
+**条件加载的 tiling 知识文件**：根据 spec.json 的 `shape_constraint` 或算子类别，通过 `search_knowledge.py` 按需检索对应的 tiling 知识，或直接读取 `skills/ascendc-tiling-design/references/` 下的对应文件：
+- reduction 类：`skills/ascendc-tiling-design/references/reduction/`
+- loss 类（有 reduction 属性）：检索 tiling_pattern_loss 相关知识
+- elementwise：检索 tiling_strategies 相关知识
+- normalization：检索 tiling_pattern_norm 相关知识
+- index_scatter：检索 tiling_pattern_index 相关知识
+- interpolation：检索 tiling_pattern_interpolation 相关知识
 
 ## TilingData 设计原则
 

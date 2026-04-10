@@ -214,7 +214,7 @@ python3 -m pytest tests/ -q
 │   │       ├── workflows/            # 工作流定义
 │   │       ├── setup/                # 环境配置（本文件所在目录）
 │   │       └── operator_catalog.json # 算子目录
-│   ├── docs/knowledge/               # 知识库
+│   ├── docs/knowledge/               # 原子笔记知识库（repo 模式）
 │   │   ├── notes/                    # 519 篇原子笔记
 │   │   │   ├── api/                  # API 参考卡片（407 篇）
 │   │   │   ├── knowledge_cards/      # 技术模式卡片

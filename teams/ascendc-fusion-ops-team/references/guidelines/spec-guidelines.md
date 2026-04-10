@@ -22,8 +22,8 @@
 | `dtypes` | array | 是 | 支持的数据类型列表 |
 | `shape_constraint` | string | 是 | shape 约束类型：`elementwise` / `broadcast` / `reduction` / `custom` |
 | `reference_operators` | array | 是 | 参考算子名列表（1-3 个），用于参考 ops-* 仓库中的源码结构 |
-| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 docs/knowledge/operator_cards/algorithms/ 下的卡片名。融合算子必填，非融合算子可为空。 |
-| `reference_template_card` | string | 是 | 参考模板卡片名，对应 docs/knowledge/operator_cards/templates/ 下的模板。 |
+| `reference_algorithm_cards` | array | 是 | 参考算法卡片列表，对应 `teams/ascendc-fusion-ops-team/references/operator_cards/` 下的卡片名。融合算子必填，非融合算子可为空。 |
+| `reference_template_card` | string | 是 | 参考模板卡片名，对应 `teams/ascendc-fusion-ops-team/references/operator_cards/` 下的模板。 |
 | `target_soc` | array | 是 | 目标 SoC 列表（如 `["ascend950"]` 或 `["ascend910b"]`） |
 | `paradigm` | string | 是 | 编程范式：`"regbase"`（ascend950）或 `"membase"`（ascend910b） |
 | `kernel_mode` | string | 是 | Kernel 模式：`"regbase"`（ascend950 纯 regbase）/ `"dag"`（ascend950 DAG 框架）/ `"membase"`（ascend910b） |
@@ -79,7 +79,7 @@
 
 如果用户需求涉及将多个已有算子融合为一个新算子：
 1. 识别所有组成算子的算法卡片，写入 spec.json 的 `reference_algorithm_cards` 字段
-2. 每个卡片名对应 `docs/knowledge/operator_cards/algorithms/` 下的卡片（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
+2. 每个卡片名对应 `teams/ascendc-fusion-ops-team/references/operator_cards/` 下的卡片（如 `dynamic_mx_quant`，不是 `DynamicMxQuant`）
 
 ## 算子目录匹配逻辑
 
@@ -94,7 +94,7 @@
 
 ## 复杂度分级规则
 
-参考 `docs/knowledge/common/operator_classification.md` 中的决策树，确定算子的复杂度等级：
+参考 `teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md` 中的决策树，确定算子的复杂度等级：
 
 | Level | 类型 | 判断依据 |
 |-------|------|----------|

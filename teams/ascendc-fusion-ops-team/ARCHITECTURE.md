@@ -266,7 +266,7 @@ digraph harness_flow {
 | # | Agent | 模型 | 职责 | 输入 | 输出 |
 |---|-------|------|------|------|------|
 | 0 | MasterAgent | **Opus** | 需求分析 + 架构设计 + 计划编写（含资料搜集子agent并行读取知识） | 用户需求 + catalog + 知识库 | spec.json, design.md, implementation_plan.md |
-| 0.5 | 资料搜集子agent | Sonnet | 并行读取平台知识、API 参考、陷阱库等资料 | PLATFORM_DIR + 知识库路径 | 结构化知识摘要 |
+| 0.5 | 资料搜集子agent | Sonnet | 并行读取平台知识、API 参考、陷阱库等资料 | 平台知识路径 + 知识库路径 | 结构化知识摘要 |
 | 1 | implementer | **Opus** | 代码生成（含 6 个子专家） | plan + design + 知识库 | 写入 ops-* 仓库 |
 | 2 | validator | Sonnet | 代码结构验证（5 阶段） | 算子代码 | validation_report.md |
 | 3 | tester | Sonnet | 测试用例生成 + TTK 执行 | 算子代码 + golden | precision_report.json |
@@ -310,15 +310,15 @@ graph LR
 
 ### 4.4 平台路由
 
-系统支持三种 kernel_mode，在 Step 1 确定目标平台后，后续所有调度都携带 PLATFORM_DIR：
+系统支持三种 kernel_mode，在 Step 1 确定目标平台后，后续所有调度都携带平台标识。知识采用双模架构：运行时通过 `search_knowledge.py` 按需语义检索（repo 模式），同时在 `teams/ascendc-fusion-ops-team/references/` 下维护编译后的平台知识副本（team 模式）：
 
-| 平台 | kernel_mode | PLATFORM_DIR | Implementer 子专家 |
-|------|------------|-------------|-------------------|
-| Ascend 950 (regbase) | `"regbase"` | `docs/knowledge/950/` | `950_regbase` |
-| Ascend 950 (DAG) | `"dag"` | `docs/knowledge/950/` | `950_dag` |
-| Ascend 910B | `"membase"` | `docs/knowledge/910b/` | `910b` |
+| 平台 | kernel_mode | 知识路径（team 模式） | Implementer 子专家 |
+|------|------------|---------------------|-------------------|
+| Ascend 950 (regbase) | `"regbase"` | `references/conventions/950/`, `references/api_reference/950/` | `950_regbase` |
+| Ascend 950 (DAG) | `"dag"` | `references/conventions/950/`, `references/api_reference/950/` | `950_dag` |
+| Ascend 910B | `"membase"` | `references/conventions/910b/`, `references/api_reference/910b/` | `910b` |
 
-子 Agent 使用 `${PLATFORM_DIR}/` 前缀读取知识文件，实现平台知识的物理隔离。
+子 Agent 通过平台路径前缀读取知识文件，实现平台知识的物理隔离。
 
 ---
 
@@ -354,7 +354,7 @@ graph TB
     end
 ```
 
-**物理隔离**：950 和 910B 的知识文件在不同目录下，子 Agent 通过 PLATFORM_DIR 前缀访问，从根本上避免跨平台知识混用。
+**物理隔离**：950 和 910B 的知识文件在不同目录下，子 Agent 通过平台路径前缀访问，从根本上避免跨平台知识混用。
 
 ### 5.2 知识维护规则
 
@@ -508,7 +508,7 @@ MasterAgent 如果读取知识文件再转述给子 Agent，会引入两个风�
 
 ### 9.4为什么平台知识物理隔离？
 
-ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。如果知识混存在同一文件中，LLM 极易混用。物理隔离（不同目录）+ PLATFORM_DIR 路由，从文件系统层面杜绝跨平台知识污染。
+ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。如果知识混存在同一文件中，LLM 极易混用。物理隔离（按平台分目录）+ 平台路径路由，从文件系统层面杜绝跨平台知识污染。
 
 ### 9.5为什么 Harness 是横切层而非各 Agent 自治？
 

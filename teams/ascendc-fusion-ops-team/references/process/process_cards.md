@@ -47,6 +47,6 @@
 <!-- @keywords: API行为, api_reference, regbase, membase, host, dag, sync, SetCtrlSpr, 文档依据, 禁止猜测 -->
 ### API 行为解释（关键规则 #9）
 - 讨论任何 Ascend C API 语义前，**必须先 Read 对应 api_reference 文档**
-- 文档位置：`docs/knowledge/api_reference_{regbase,membase,host,dag,sync}.md`
+- 文档位置：`teams/ascendc-fusion-ops-team/references/api_reference/{platform}/`
 - 致命陷阱：凭代码模式推断 API 含义会得出相反结论（如 SetCtrlSpr<60> 的 0/1 含义）
 - 子 Agent（precision_debugger / compile_debugger）已内置条件加载表，按 SoC 和错误上下文自动选文档
