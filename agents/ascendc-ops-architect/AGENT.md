@@ -6,7 +6,6 @@ skills:
   - ascendc-npu-arch
   - ascendc-env-check
   - ascendc-tiling-design
-  - ascendc-registry-invoke-template
   - ascendc-docs-gen
   - ascendc-api-best-practices
   - ascendc-docs-search
@@ -302,7 +301,6 @@ aclnnStatus aclnnXxx(
 
 #### 参考资源
 
-- `ascendc-registry-invoke-template` 技能 - 工程脚手架和完整示例
 - `ascendc-api-best-practices` 技能 - API 最佳实践和约束说明
 - `ascendc-docs-search` 技能 - 在 `asc-devkit/docs/api/context/` 目录下搜索 API 官方文档
 
@@ -433,10 +431,6 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 - 必填：迭代一穿刺列表（单dtype默认fp16）、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定
 
 ### 设计要点
-
-#### 参考样例
-
-查阅 `ascendc-registry-invoke-template` 技能的 **add_example** 示例，获取完整实现参考
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型
