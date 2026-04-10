@@ -130,10 +130,10 @@ git clone https://gitcode.com/cann/skills.git
 cd skills
 
 # 安装 Python 依赖
-pip install -r teams/ascendc-fusion-ops-team/references/setup/requirements.txt
+pip install -r scripts/fusion_ops/setup/requirements.txt
 
 # 交互式配置（自动检测 CANN 路径和算子仓库）
-bash teams/ascendc-fusion-ops-team/references/setup/configure.sh
+bash scripts/fusion_ops/setup/configure.sh
 ```
 
 `configure.sh` 会：
@@ -146,7 +146,7 @@ bash teams/ascendc-fusion-ops-team/references/setup/configure.sh
 也可以手动配置：
 
 ```bash
-cp teams/ascendc-fusion-ops-team/references/setup/config.example.yaml config.yaml
+cp scripts/fusion_ops/setup/config.example.yaml config.yaml
 # 编辑 config.yaml，填入实际路径
 ```
 
@@ -210,9 +210,7 @@ python3 -m pytest tests/ -q
 │   │   ├── AGENT.md                  # Headless 模式指令（自动生成）
 │   │   ├── README.md                 # 用户文档
 │   │   └── references/
-│   │       ├── workflows/            # 工作流定义
-│   │       ├── setup/                # 环境配置（本文件所在目录）
-│   │       └── operator_catalog.json # 算子目录
+│   │       └── workflows/            # 工作流定义
 │   ├── docs/knowledge/               # 知识库
 │   │   ├── notes/                    # 519 篇原子笔记
 │   │   │   ├── api/                  # API 参考卡片（407 篇）

@@ -54,7 +54,7 @@ MasterAgent 会按 D1→D8 流程依次生成：
 | 调试编译错误 | 直接 dispatch `compile_debugger` |
 | 调试精度问题 | 直接 dispatch `precision_debugger` |
 | 咨询 API / tiling / 最佳实践 | 直接检索 `references/` 或 `skills/*/references/` 回答 |
-| 配置环境 | 参考 `references/setup/setup_guide.md` |
+| 配置环境 | 参考 `scripts/fusion_ops/setup/setup_guide.md` |
 
 **历史功能说明**：早期版本支持完整算子模式（new_operator）、修改已有算子（modify_operator）、系统变更审查（change_review）和批量实验（experiment），这些模式已从本团队下线。如需使用，请到其他团队或历史提交记录查阅。
 
@@ -72,7 +72,6 @@ teams/ascendc-fusion-ops-team/
     ├── workflows/
     │   └── kernel_direct_invoke.md   # 核心流程 + 附录 A（design 规范）
     ├── knowledge_cards/              # 精选技术模式卡片
-    ├── templates/                    # .asc 骨架模板
     └── operator_catalog.json         # 算子目录
 ```
 
@@ -96,4 +95,4 @@ teams/ascendc-fusion-ops-team/
 
 ## 环境准备
 
-参见 `references/setup/setup_guide.md`。
+参见 `scripts/fusion_ops/setup/setup_guide.md`。

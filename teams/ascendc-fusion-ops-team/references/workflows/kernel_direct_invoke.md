@@ -536,8 +536,8 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
    | kernel_mode | 模板文件 |
    |-------------|---------|
-   | `regbase` | `references/templates/direct_invoke/kernel_skeleton/950_regbase.asc.tpl` |
-   | `membase` | `references/templates/direct_invoke/kernel_skeleton/910b_membase.asc.tpl` |
+   | `regbase` | `scripts/fusion_ops/templates/direct_invoke/kernel_skeleton/950_regbase.asc.tpl` |
+   | `membase` | `scripts/fusion_ops/templates/direct_invoke/kernel_skeleton/910b_membase.asc.tpl` |
 
 3. **Read 模板，替换占位符，Write 到目标**：
    - `{{op_name}}` → 实际算子名（snake_case）
@@ -562,7 +562,7 @@ MasterAgent 自行执行（不委托给 sub-agent）。
    | `scripts/verify_result.py.tpl` | `{output_dir}/{op_name}/scripts/verify_result.py` | `{{op_name}}`, `{{OpName}}` | |
    | `data_utils.h` | `{output_dir}/{op_name}/data_utils.h` | 无（直接复制） | |
 
-模板目录：`teams/ascendc-fusion-ops-team/references/templates/direct_invoke/`
+模板目录：`scripts/fusion_ops/templates/direct_invoke/`
 
 ---
 
@@ -1004,7 +1004,7 @@ while round < max_rounds:
 ### 附录 B：参考资源
 
 - `skills/ascendc-kernel-dev/` — AscendC kernel 开发通用技能
-- `teams/ascendc-fusion-ops-team/references/templates/` — .asc 模板
+- `scripts/fusion_ops/templates/` — .asc 模板
 - `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` — API 白名单（首选）
 - `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md` — API 签名/参数说明（首选）
 - `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_sync.md` — 同步/通信 API（首选）
