@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
 # coding: utf-8
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
 
 """PyPTO {op} golden reference implementation.
 
@@ -29,14 +38,15 @@ def {op}_golden(x: torch.Tensor) -> torch.Tensor:
     Returns:
         计算结果 tensor。
         根据实际算子需求调整返回值（可多输出、可返回 tuple）。
+
+    Examples:
+        SiLU:  return x * torch.sigmoid(x)
+        LayerNorm:
+            mean = x.mean(dim=-1, keepdim=True)
+            var = x.var(dim=-1, keepdim=True, unbiased=False)
+            normalized = (x - mean) / torch.sqrt(var + eps)
+            return normalized * gamma + beta
     """
-    # TODO: 替换为实际 golden 逻辑
-    # 示例（SiLU）:  return x * torch.sigmoid(x)
-    # 示例（LayerNorm）:
-    #   mean = x.mean(dim=-1, keepdim=True)
-    #   var = x.var(dim=-1, keepdim=True, unbiased=False)
-    #   normalized = (x - mean) / torch.sqrt(var + eps)
-    #   return normalized * gamma + beta
     return x
 
 

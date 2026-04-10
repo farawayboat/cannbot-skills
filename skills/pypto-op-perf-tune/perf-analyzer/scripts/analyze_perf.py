@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # coding: utf-8
+# ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025-2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
@@ -7,7 +8,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# -----------------------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------------------------
 """
 PyPTO 性能分析脚本
 从bubble_analysis.log中提取性能数据并计算性能指标
@@ -142,116 +143,91 @@ def calculate_performance_metrics(cores: List[CoreMetrics]) -> Dict:
     }
 
 
+RATING_LABELS = [
+    ('⭐⭐⭐⭐⭐', '优秀'),
+    ('⭐⭐⭐⭐', '良好'),
+    ('⭐⭐⭐', '一般'),
+    ('⭐⭐', '较差'),
+    ('⭐', '很差'),
+]
+
+RATING_THRESHOLDS = {
+    'core_utilization': [90, 80, 60, 50],
+    'load_balance': [90, 80, 60, 50],
+    'bubble_rate': [2, 5, 10, 20],
+}
+
+
 def get_rating(value: float, metric_type: str) -> Tuple[str, str]:
     """获取性能评级"""
-    if metric_type == 'core_utilization':
-        if value > 90:
-            return '⭐⭐⭐⭐⭐', '优秀'
-        elif value > 80:
-            return '⭐⭐⭐⭐', '良好'
-        elif value > 60:
-            return '⭐⭐⭐', '一般'
-        elif value > 50:
-            return '⭐⭐', '较差'
-        else:
-            return '⭐', '很差'
-    elif metric_type == 'bubble_rate':
-        if value < 2:
-            return '⭐⭐⭐⭐⭐', '优秀'
-        elif value < 5:
-            return '⭐⭐⭐⭐', '良好'
-        elif value < 10:
-            return '⭐⭐⭐', '一般'
-        elif value < 20:
-            return '⭐⭐', '较差'
-        else:
-            return '⭐', '很差'
-    elif metric_type == 'load_balance':
-        if value > 90:
-            return '⭐⭐⭐⭐⭐', '优秀'
-        elif value > 80:
-            return '⭐⭐⭐⭐', '良好'
-        elif value > 60:
-            return '⭐⭐⭐', '一般'
-        elif value > 50:
-            return '⭐⭐', '较差'
-        else:
-            return '⭐', '很差'
-    else:
+    thresholds = RATING_THRESHOLDS.get(metric_type)
+    if thresholds is None:
         return '⭐', '未知'
+    is_lower_better = metric_type == 'bubble_rate'
+    for i, threshold in enumerate(thresholds):
+        if (is_lower_better and value < threshold) or (not is_lower_better and value > threshold):
+            return RATING_LABELS[i]
+    return RATING_LABELS[-1]
+
+
+def _check_threshold_bottleneck(value: float, high_thresh: float, mid_thresh: float,
+                                high_label: str, mid_label: str,
+                                high_suggestion: str, mid_suggestion: str,
+                                is_lower_better: bool = False) -> List[Dict]:
+    """通用阈值瓶颈检测"""
+    if is_lower_better:
+        is_high = value > high_thresh
+        is_mid = value > mid_thresh
+    else:
+        is_high = value < high_thresh
+        is_mid = value < mid_thresh
+
+    if is_high:
+        severity, impact = '高', '严重影响算子性能'
+        label, suggestion = high_label, high_suggestion
+    elif is_mid:
+        severity, impact = '中', '影响算子性能'
+        label, suggestion = mid_label, mid_suggestion
+    else:
+        return []
+
+    return [{
+        'type': label, 'severity': severity,
+        'description': f'{label}：当前值为 {value:.2f}%',
+        'impact': impact, 'suggestion': suggestion,
+    }]
 
 
 def analyze_bottlenecks(metrics: Dict) -> List[Dict]:
     """分析性能瓶颈"""
     bottlenecks = []
+    bottlenecks.extend(_check_threshold_bottleneck(
+        metrics['avg_core_utilization'], 50, 70,
+        '核心利用率低', '核心利用率偏低',
+        '建议调整Tilesize增大算术强度，或使用L2亲和调度',
+        '建议检查任务调度策略，优化内存访问'))
+    bottlenecks.extend(_check_threshold_bottleneck(
+        metrics['avg_bubble_rate'], 20, 10,
+        '气泡率过高', '气泡率偏高',
+        '建议增大任务粒度，使用loop_unroll优化',
+        '建议优化调度策略，使用L1Reuse优化',
+        is_lower_better=True))
+    bottlenecks.extend(_check_threshold_bottleneck(
+        metrics['load_balance'], 60, 80,
+        '核心负载不均衡', '核心负载略有不均',
+        '建议调整任务分配策略，优化tile size',
+        '建议检查任务分配是否均匀'))
 
-    # 分析核心利用率
-    if metrics['avg_core_utilization'] < 50:
-        bottlenecks.append({
-            'type': '核心利用率低',
-            'severity': '高',
-            'description': f'平均核心利用率仅为 {metrics["avg_core_utilization"]:.2f}%，远低于理想值',
-            'impact': '严重影响算子性能',
-            'suggestion': '建议调整Tilesize增大算术强度，或使用L2亲和调度'
-        })
-    elif metrics['avg_core_utilization'] < 70:
-        bottlenecks.append({
-            'type': '核心利用率偏低',
-            'severity': '中',
-            'description': f'平均核心利用率为 {metrics["avg_core_utilization"]:.2f}%，有优化空间',
-            'impact': '影响算子性能',
-            'suggestion': '建议检查任务调度策略，优化内存访问'
-        })
-
-    # 分析气泡率
-    if metrics['avg_bubble_rate'] > 20:
-        bottlenecks.append({
-            'type': '气泡率过高',
-            'severity': '高',
-            'description': f'平均气泡率为 {metrics["avg_bubble_rate"]:.2f}%，存在大量调度等待',
-            'impact': '严重影响算子性能',
-            'suggestion': '建议增大任务粒度，使用loop_unroll优化'
-        })
-    elif metrics['avg_bubble_rate'] > 10:
-        bottlenecks.append({
-            'type': '气泡率偏高',
-            'severity': '中',
-            'description': f'平均气泡率为 {metrics["avg_bubble_rate"]:.2f}%，存在调度等待',
-            'impact': '影响算子性能',
-            'suggestion': '建议优化调度策略，使用L1Reuse优化'
-        })
-
-    # 分析负载均衡
-    if metrics['load_balance'] < 60:
-        bottlenecks.append({
-            'type': '核心负载不均衡',
-            'severity': '高',
-            'description': f'核心负载均衡度为 {metrics["load_balance"]:.2f}%，核心间负载差异大',
-            'impact': '严重影响算子性能',
-            'suggestion': '建议调整任务分配策略，优化tile size'
-        })
-    elif metrics['load_balance'] < 80:
-        bottlenecks.append({
-            'type': '核心负载略有不均',
-            'severity': '中',
-            'description': f'核心负载均衡度为 {metrics["load_balance"]:.2f}%，核心间负载有一定差异',
-            'impact': '影响算子性能',
-            'suggestion': '建议检查任务分配是否均匀'
-        })
-
-    # 分析等待前驱时间
     aic_cores = metrics['aic_cores']
     if aic_cores:
         max_wait_pred = max(c.wait_predecessor_time for c in aic_cores)
         if max_wait_pred > 500:
             bottlenecks.append({
-                'type': '等待前驱时间过长',
-                'severity': '中',
+                'type': '等待前驱时间过长', 'severity': '中',
                 'description': f'最大等待前驱时间为 {max_wait_pred:.2f} us，任务依赖较多',
                 'impact': '影响算子性能',
-                'suggestion': '建议减少任务依赖，使用sg_set_scope合并子图'
+                'suggestion': '建议减少任务依赖，使用sg_set_scope合并子图',
             })
-
     return bottlenecks
 
 
@@ -314,54 +290,72 @@ def generate_optimization_suggestions(metrics: Dict, bottlenecks: List[Dict]) ->
     return suggestions
 
 
+DESC_TO_SCORE = {'优秀': 5, '良好': 4, '一般': 3, '较差': 2, '很差': 1}
+OVERALL_THRESHOLDS = [(4.5, '优秀'), (3.5, '良好'), (2.5, '一般'), (1.5, '较差')]
+
+
+def _format_core_table(cores: List[CoreMetrics]) -> str:
+    """格式化核心性能表格行"""
+    lines = []
+    for core in cores:
+        lines.append(
+            f"| {core.core_name} | {core.task_num} | {core.total_work_time:.2f} | "
+            f"{core.total_wait_time:.2f} | {core.wait_schedule_time:.2f} | "
+            f"{core.wait_predecessor_time:.2f} | {core.aicore_time:.2f} | "
+            f"{core.core_utilization:.2f}% | {core.bubble_rate:.2f}% |"
+        )
+    return '\n'.join(lines)
+
+
+def _format_suggestions_section(suggestions: Dict) -> str:
+    """格式化优化建议章节"""
+    parts = []
+    for priority, title in [('high_priority', '高优先级优化'),
+                            ('medium_priority', '中优先级优化'),
+                            ('low_priority', '低优先级优化')]:
+        items = suggestions[priority]
+        if not items:
+            continue
+        parts.append(f"### {title}\n")
+        for i, s in enumerate(items, 1):
+            parts.append(f"{i}. **{s['type']}**")
+            parts.append(f"   - 描述: {s.get('description', '')}")
+            if 'code' in s:
+                parts.append(f"   - 代码:\n```python\n{s['code']}\n```")
+            parts.append("")
+    return '\n'.join(parts)
+
+
 def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, output_dir: str) -> str:
     """生成性能分析报告"""
-    # 获取评级
     util_rating, util_desc = get_rating(metrics['avg_core_utilization'], 'core_utilization')
     bubble_rating, bubble_desc = get_rating(metrics['avg_bubble_rate'], 'bubble_rate')
     balance_rating, balance_desc = get_rating(metrics['load_balance'], 'load_balance')
 
-    # 综合评级
-    util_score = (
-        5 if util_desc == '优秀' else
-        4 if util_desc == '良好' else
-        3 if util_desc == '一般' else
-        2 if util_desc == '较差' else
-        1
-    )
-    bubble_score = (
-        5 if bubble_desc == '优秀' else
-        4 if bubble_desc == '良好' else
-        3 if bubble_desc == '一般' else
-        2 if bubble_desc == '较差' else
-        1
-    )
-    balance_score = (
-        5 if balance_desc == '优秀' else
-        4 if balance_desc == '良好' else
-        3 if balance_desc == '一般' else
-        2 if balance_desc == '较差' else
-        1
-    )
-    avg_rating_score = (util_score + bubble_score + balance_score) / 3
+    scores = [DESC_TO_SCORE.get(d, 1) for d in (util_desc, bubble_desc, balance_desc)]
+    avg_score = sum(scores) / len(scores)
+    overall_rating, overall_desc = RATING_LABELS[-1]
+    for threshold, desc in OVERALL_THRESHOLDS:
+        if avg_score >= threshold:
+            overall_rating, _ = get_rating(threshold * 20, 'core_utilization')
+            overall_desc = desc
+            break
 
-    if avg_rating_score >= 4.5:
-        overall_rating = '⭐⭐⭐⭐⭐'
-        overall_desc = '优秀'
-    elif avg_rating_score >= 3.5:
-        overall_rating = '⭐⭐⭐⭐'
-        overall_desc = '良好'
-    elif avg_rating_score >= 2.5:
-        overall_rating = '⭐⭐⭐'
-        overall_desc = '一般'
-    elif avg_rating_score >= 1.5:
-        overall_rating = '⭐⭐'
-        overall_desc = '较差'
-    else:
-        overall_rating = '⭐'
-        overall_desc = '很差'
+    table_header = (
+        "| 核心 | 任务数 | 总工作时间 | 总等待时间 | 等待调度时间 | 等待前驱时间 | AicoreTime | 核心利用率 | 气泡率 |\n"
+        "|------|--------|------------|------------|--------------|--------------|------------|------------|--------|"
+    )
+    bottleneck_text = "未发现明显的性能瓶颈，性能表现良好。\n"
+    if bottlenecks:
+        lines = []
+        for i, b in enumerate(bottlenecks, 1):
+            lines.append(f"{i}. **{b['type']}** ({b['severity']})\n"
+                         f"   - 描述: {b['description']}\n"
+                         f"   - 影响: {b['impact']}\n"
+                         f"   - 建议: {b['suggestion']}\n")
+        bottleneck_text = '\n'.join(lines)
 
-    report = f"""# PyPTO 算子性能分析报告
+    return f"""# PyPTO 算子性能分析报告
 
 ## 1. 核心性能指标
 
@@ -370,34 +364,14 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
 
 ### AIC 核心性能指标
 
-| 核心 | 任务数 | 总工作时间 | 总等待时间 | 等待调度时间 | 等待前驱时间 | AicoreTime | 核心利用率 | 气泡率 |
-|------|--------|------------|------------|--------------|--------------|------------|------------|--------|
-"""
+{table_header}
+{_format_core_table(metrics['aic_cores'])}
 
-    for core in metrics['aic_cores']:
-        report += (
-            f"| {core.core_name} | {core.task_num} | {core.total_work_time:.2f} | "
-            f"{core.total_wait_time:.2f} | {core.wait_schedule_time:.2f} | "
-            f"{core.wait_predecessor_time:.2f} | {core.aicore_time:.2f} | "
-            f"{core.core_utilization:.2f}% | {core.bubble_rate:.2f}% |\n"
-        )
-
-    report += """
 ### AIV 核心性能指标
 
-| 核心 | 任务数 | 总工作时间 | 总等待时间 | 等待调度时间 | 等待前驱时间 | AicoreTime | 核心利用率 | 气泡率 |
-|------|--------|------------|------------|--------------|--------------|------------|------------|--------|
-"""
+{table_header}
+{_format_core_table(metrics['aiv_cores'])}
 
-    for core in metrics['aiv_cores']:
-        report += (
-            f"| {core.core_name} | {core.task_num} | {core.total_work_time:.2f} | "
-            f"{core.total_wait_time:.2f} | {core.wait_schedule_time:.2f} | "
-            f"{core.wait_predecessor_time:.2f} | {core.aicore_time:.2f} | "
-            f"{core.core_utilization:.2f}% | {core.bubble_rate:.2f}% |\n"
-        )
-
-    report += f"""
 ## 2. 性能指标统计
 
 | 指标 | 数值 |
@@ -423,45 +397,11 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
 
 ## 4. 性能瓶颈分析
 
-"""
+{bottleneck_text}
+## 5. 性能优化建议
 
-    if bottlenecks:
-        for i, bottleneck in enumerate(bottlenecks, 1):
-            report += f"{i}. **{bottleneck['type']}** ({bottleneck['severity']})\n"
-            report += f"   - 描述: {bottleneck['description']}\n"
-            report += f"   - 影响: {bottleneck['impact']}\n"
-            report += f"   - 建议: {bottleneck['suggestion']}\n\n"
-    else:
-        report += "未发现明显的性能瓶颈，性能表现良好。\n\n"
+{_format_suggestions_section(suggestions)}
 
-    report += "## 5. 性能优化建议\n\n"
-
-    if suggestions['high_priority']:
-        report += "### 高优先级优化\n\n"
-        for i, suggestion in enumerate(suggestions['high_priority'], 1):
-            report += f"{i}. **{suggestion['type']}**\n"
-            report += f"   - 描述: {suggestion.get('description', '')}\n"
-            if 'code' in suggestion:
-                report += f"   - 代码:\n```python\n{suggestion['code']}\n```\n"
-            report += "\n"
-
-    if suggestions['medium_priority']:
-        report += "### 中优先级优化\n\n"
-        for i, suggestion in enumerate(suggestions['medium_priority'], 1):
-            report += f"{i}. **{suggestion['type']}**\n"
-            report += f"   - 描述: {suggestion.get('description', '')}\n"
-            if 'code' in suggestion:
-                report += f"   - 代码:\n```python\n{suggestion['code']}\n```\n"
-            report += "\n"
-
-    if suggestions['low_priority']:
-        report += "### 低优先级优化\n\n"
-        for i, suggestion in enumerate(suggestions['low_priority'], 1):
-            report += f"{i}. **{suggestion['type']}**\n"
-            report += f"   - 描述: {suggestion.get('description', '')}\n"
-            report += "\n"
-
-    report += f"""
 ## 6. 性能数据文件位置
 
 - 泳道图: {output_dir}/merged_swimlane.json
@@ -470,8 +410,6 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
 
 可在 https://ui.perfetto.dev/ 上传泳道图文件进行可视化分析。
 """
-
-    return report
 
 
 def main():

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # coding: utf-8
+# ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2025-2026 Huawei Technologies Co., Ltd.
-# This program is free software, you can redistribute it and/or modify it under terms and conditions of
-# CANN Open Software License Agreement Version Version 2.0 (the "License").
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
 # Please refer to the License for details. You may not use this file except in compliance with the License.
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# -----------------------------------------------------------------------------------------------------------
+# ----------------------------------------------------------------------------------------------------------
 """
 PyPTO 精度变化折线图绘制工具
 从验证结果日志文件中提取精度数据并绘制变化趋势图
@@ -36,6 +37,30 @@ def extract_operator_name(log_file_path):
     return 'operator'
 
 
+def _extract_tolerance_data(lines, start_line):
+    """从检查点后续行中提取容差和实际精度数据"""
+    num_pattern = r'([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)'
+    tolerance_rtol = tolerance_atol = actual_rtol = actual_atol = None
+
+    for j in range(start_line, min(start_line + 20, len(lines))):
+        line = lines[j]
+        if 'Tolerance: rtol=' in line:
+            match = re.search(f'Tolerance: rtol={num_pattern}, atol={num_pattern}', line)
+            if match:
+                tolerance_rtol = float(match.group(1))
+                tolerance_atol = float(match.group(2))
+        elif 'Actual: rtol=' in line:
+            match = re.search(f'Actual: rtol={num_pattern}, atol={num_pattern}', line)
+            if match:
+                actual_rtol = float(match.group(1))
+                actual_atol = float(match.group(2))
+                break
+
+    if actual_rtol is not None and actual_atol is not None:
+        return tolerance_rtol, tolerance_atol, actual_rtol, actual_atol
+    return None
+
+
 def parse_checkpoints(lines):
     """从日志行中提取检查点名称和对应的精度数据"""
     checkpoint_pattern = r'^(\d+_[^:\s]+):'
@@ -45,37 +70,14 @@ def parse_checkpoints(lines):
     for i, line in enumerate(lines):
         match = re.match(checkpoint_pattern, line)
         if match:
-            checkpoint_name = match.group(1)
-            checkpoints.append(checkpoint_name)
+            checkpoints.append(match.group(1))
             checkpoint_line_indices.append(i)
 
     results = []
     for i, checkpoint in enumerate(checkpoints):
-        start_line = checkpoint_line_indices[i]
-        tolerance_rtol = None
-        tolerance_atol = None
-        actual_rtol = None
-        actual_atol = None
-
-        for j in range(start_line, min(start_line + 20, len(lines))):
-            if 'Tolerance: rtol=' in lines[j]:
-                num_pattern = r'([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)'
-                tolerance_pattern = f'Tolerance: rtol={num_pattern}, atol={num_pattern}'
-                tolerance_match = re.search(tolerance_pattern, lines[j])
-                if tolerance_match:
-                    tolerance_rtol = float(tolerance_match.group(1))
-                    tolerance_atol = float(tolerance_match.group(2))
-            elif 'Actual: rtol=' in lines[j]:
-                num_pattern = r'([-+]?\d*\.?\d+(?:[eE][-+]?\d+)?)'
-                actual_pattern = f'Actual: rtol={num_pattern}, atol={num_pattern}'
-                actual_match = re.search(actual_pattern, lines[j])
-                if actual_match:
-                    actual_rtol = float(actual_match.group(1))
-                    actual_atol = float(actual_match.group(2))
-                    break
-
-        if actual_rtol is not None and actual_atol is not None:
-            results.append((checkpoint, tolerance_rtol, tolerance_atol, actual_rtol, actual_atol))
+        data = _extract_tolerance_data(lines, checkpoint_line_indices[i])
+        if data:
+            results.append((checkpoint, *data))
 
     return results
 
