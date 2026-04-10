@@ -1,96 +1,91 @@
-# Direct-Invoke Only PR Slim Implementation Plan
+# Direct-Invoke-Only PR Slim — Implementation Plan
 
-> **For agentic workers:** Execute tasks in order. Work in worktree `/tmp/pr-trim` on branch `pr/ascendc-fusion-ops`. Do not touch master.
+> **For agentic execution:** Use `superpowers:subagent-driven-development` or execute inline. All work in worktree `/tmp/pr-trim` on branch `pr/ascendc-fusion-ops`. Do not touch master.
 
-**Goal:** Remove all full-operator-mode files from PR branch, keeping only direct-invoke flow. Target ~47K → ~25K lines.
+**Goal:** Remove all full-operator-mode artifacts from PR branch. Direct-invoke mode only. Target: ~47K → ~25K lines.
 
-**Architecture:** Pure deletion + targeted rewrites of CLAUDE.md, kernel_direct_invoke.md, and 5 kept agent prompts. No new files, no logic changes.
+**Architecture:** Deletion-heavy refactor. Delete files → fix dangling references → regenerate agent.md.
 
-**Tech Stack:** git worktree, bash, Edit tool.
-
----
-
-## Files to keep (whitelist)
-
-**Workflows:** `kernel_direct_invoke.md` only.
-
-**Agents:** `designer`, `implementer`, `compile-debugger`, `precision-debugger`, `tester` (5 agents + `knowledge.md` deprecated stub). Delete `spec-reviewer`, `validator`, `architect`, `cross-reviewer`.
-
-**references/:** api_reference/, conventions/, templates/direct_invoke/, process/process_cards.md, setup/, operator_catalog.json, operator_cards/elewise_membase_template.md.
-
-**scripts/fusion_ops/:** keep knowledge/, exec_backend, precision_test.py, compile_test.py, config.py, validate_op.py, gen_agent_md.py, and other direct-invoke utilities. Delete generate/, gate/, compile_knowledge.py.
+**Tech Stack:** git worktree, bash, sed, Edit tool for careful rewrites.
 
 ---
 
-## Task 1: Create worktree and verify state
+## File deletion map
 
-- [ ] **Step 1: Create worktree on PR branch**
+| Category | Files | Approx lines saved |
+|---|---|---|
+| Workflows | new_operator.md, modify_operator.md | 2000+ |
+| Guidelines | spec-guidelines.md, planning-guidelines.md | 400 |
+| Operator cards | dynamic_mx_quant.md | 1400 |
+| Process docs | hook_interface.md, requirements_question_checklist.md | 800 |
+| Knowledge cards | operator_classification_common.md | 270 |
+| Agents | spec-reviewer, validator, architect, cross-reviewer, knowledge | 3500+ |
+| Scripts | generate/, gate/, compile_knowledge.py | 8000+ |
+| Tests | test_compile_knowledge.py, related | 500+ |
+
+---
+
+## Task 1: Set up worktree
+
+- [ ] **Step 1:** Create worktree
 
 ```bash
 cd /mnt/workspace/code/opensource_skill
+git worktree remove /tmp/pr-slim 2>/dev/null || true
 git worktree add /tmp/pr-slim pr/ascendc-fusion-ops
 cd /tmp/pr-slim
-git log --oneline -3
 ```
 
-Expected: HEAD = `d3fecbd docs: add notes-to-skills migration...` (or similar).
-
-- [ ] **Step 2: Check current stats**
+- [ ] **Step 2: Record baseline**
 
 ```bash
+git log --oneline -1
 git diff upstream/master --shortstat
 ```
 
-Record baseline: expected ~135 files changed, ~47K insertions.
-
 ---
 
-## Task 2: Delete full-op files in one sweep
+## Task 2: Delete full-operator workflow and guideline files
 
-- [ ] **Step 1: Delete full-op workflows and guideline files**
+- [ ] **Step 1: Delete workflow files**
 
 ```bash
 cd /tmp/pr-slim
 git rm teams/ascendc-fusion-ops-team/references/workflows/new_operator.md
 git rm teams/ascendc-fusion-ops-team/references/workflows/modify_operator.md
-git rm teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md
-git rm teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md
-git rm teams/ascendc-fusion-ops-team/references/guidelines/design-template.md 2>/dev/null || true
-git rm teams/ascendc-fusion-ops-team/references/guidelines/kernel-decomposition.md 2>/dev/null || true
 ```
 
-**Step 2: Delete heavy reference files unrelated to direct-invoke**
+- [ ] **Step 2: Delete guideline files**
+
+```bash
+git rm teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md
+git rm teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md
+git rm teams/ascendc-fusion-ops-team/references/guidelines/kernel-decomposition-guidelines.md 2>/dev/null || true
+```
+
+- [ ] **Step 3: Delete heavy/unused reference content**
 
 ```bash
 git rm teams/ascendc-fusion-ops-team/references/operator_cards/dynamic_mx_quant.md
+git rm teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md 2>/dev/null || true
 git rm teams/ascendc-fusion-ops-team/references/process/hook_interface.md
 git rm teams/ascendc-fusion-ops-team/references/process/requirements_question_checklist.md
-git rm teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md
 ```
 
-**Step 3: Verify operator_catalog.json, kernel_direct_invoke.md, design-guidelines.md, process_cards.md, elewise_membase_template.md still present**
+Note: if `knowledge_cards/operator_classification_common.md` is still referenced by workflow files, keep it. Let's keep it for now to avoid cascading rewrites.
 
-```bash
-ls teams/ascendc-fusion-ops-team/references/operator_catalog.json
-ls teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
-ls teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md
-ls teams/ascendc-fusion-ops-team/references/process/process_cards.md
-ls teams/ascendc-fusion-ops-team/references/operator_cards/elewise_membase_template.md
-```
-All 5 must exist.
-
-- [ ] **Step 4: Commit**
+- [ ] **Commit**
 
 ```bash
 git add -A
-git commit -m "refactor: delete full-op workflow, guidelines, oversized doc files"
+git commit -m "refactor: remove full-operator workflow, guideline, and process files"
 ```
 
 ---
 
-### Task 3: Delete 5 full-op agent prompt files
+## Task 3: Delete full-operator agent prompts
 
-- [ ] **Step 1: Delete agents**
+- [ ] **Delete 4 agents**
 
 ```bash
 cd /tmp/pr-slim
@@ -101,322 +96,235 @@ git rm agents/ascendc-fusion-ops/ascendc-fusion-ops-cross-reviewer.md
 git rm agents/ascendc-fusion-ops/ascendc-fusion-ops-knowledge.md
 ```
 
-- [ ] **Step 2: Verify 5 remain**
+- [ ] **Verify remaining agents**
 
 ```bash
-ls agents/ascendc-fusion-ops/*.md
+ls agents/ascendc-fusion-ops/
 ```
 
-Expected: designer, implementer, compile-debugger, precision-debugger, tester.
-
-- [ ] **Step 3: Commit**
-
-```bash
-git commit -m "refactor: delete full-operator mode agents (spec-reviewer, validator, architect, cross-reviewer, knowledge)"
-```
-
----
-
-### Task 4: Delete full-op scripts
-
-- [ ] **Step 1: Delete generate/ and gate/ directories**
-
-```bash
-cd /tmp/pr-slim
-git rm -r scripts/fusion_ops/generate/
-git rm -r scripts/fusion_ops/gate/
-```
-
-- [ ] **Step 2: Delete compile_knowledge.py if it's notes-build tool (not runtime)**
-
-Check its purpose first:
-```bash
-head -20 scripts/fusion_ops/compile_knowledge.py 2>/dev/null || echo "already deleted"
-```
-If it's for building knowledge index, keep it (needed for repo mode). If it's for compiling operators, delete it.
-
-- [ ] **Step 3: Verify kept scripts still exist**
-
-```bash
-ls scripts/fusion_ops/
-```
-
-Expected: `__init__.py`, `common/`, `config.py` (if exists), `env_check.py` (if exists), `knowledge/`, `precision_test.py`, `validate_op.py`, `exec_backend/` (if exists), `gen_agent_md.py` (if exists).
-
-- [ ] **Step 4: Commit**
-
-```bash
-git commit -m "refactor: delete scripts/fusion_ops/generate/ and gate/ (full-op only)"
-```
-
----
-
-### Task 5: Clean up tests for deleted scripts
-
-- [ ] **Step 1: Find tests that reference deleted scripts**
-
-```bash
-cd /tmp/pr-slim
-grep -rln "from scripts.fusion_ops.generate\|from scripts.fusion_ops.gate\|compile_knowledge\|scripts.fusion_ops.generate\|scripts.fusion_ops.gate" tests/
-```
-
-- [ ] **Step 2: Delete tests for deleted scripts**
-
-For each test file found, decide:
-- If test is entirely about deleted code → `git rm <file>`
-- If test has partial references → edit to remove the broken parts (or delete if most of it is broken)
-
-```bash
-cd /tmp/pr-slim
-# Delete obviously broken tests (adjust based on Step 1 output):
-git rm tests/fusion_ops/test_compile_knowledge.py 2>/dev/null || true
-```
-
-- [ ] **Step 3: Commit**
-
-```bash
-git commit -m "test: delete tests for removed full-op scripts"
-```
-
----
-
-### Task 6: Rewrite CLAUDE.md to drop full-op mode
-
-- [ ] **Step 1: Read current CLAUDE.md**
-
-```bash
-cd /tmp/pr-slim
-cat teams/ascendc-fusion-ops-team/CLAUDE.md | head -200
-```
-
-- [ ] **Step 2: Apply edits**
-
-Edits needed (use Edit tool):
-
-1. **术语约定 section** (lines ~5-15): Delete the `invoke_mode` description entirely. Keep only `kernel_mode` (regbase/dag/membase). PR supports only direct-invoke, so `invoke_mode` is always `direct` and doesn't need to be mentioned.
-
-2. **模式 1 (工作模式)**: Replace the "完整算子模式（推荐）" vs "Kernel 直调模式" choice with a single mode:
-   ```
-   ### 模式 1: 算子开发（直调模式）
-   触发词："写个 XXX 算子"、"实现 XXX"、"做一个直调算子"
-   流程：Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`
-   ```
-   Remove all "完整算子模式" / "full operator" references.
-
-3. **模式 6 (修改已有算子)**: Delete entirely — no modify_operator.md workflow.
-
-4. **模式 7 (系统变更审查 / architect)**: Delete entirely.
-
-5. **Agent 角色表 & 职责**: Delete the following agents from the list:
-   - ascendc-fusion-ops-spec-reviewer
-   - ascendc-fusion-ops-validator
-   - ascendc-fusion-ops-architect
-   - ascendc-fusion-ops-cross-reviewer
-   - ascendc-fusion-ops-knowledge
-
-   Keep: designer, implementer, compile-debugger, precision-debugger, tester.
-
-- [ ] **Step 3: Also fix PLATFORM_DIR / knowledge table to not mention deleted directories**
-
-Search for stale entries:
-```bash
-grep -n "spec-reviewer\|validator\|architect\|cross-reviewer\|new_operator\.md\|modify_operator\.md\|spec\.json" teams/ascendc-fusion-ops-team/CLAUDE.md
-```
-
-For each match, delete or update the line.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add teams/ascendc-fusion-ops-team/CLAUDE.md
-git commit -m "refactor: prune CLAUDE.md to direct-invoke mode only"
-```
-
----
-
-### Task 7: Update kernel_direct_invoke.md
-
-The direct-invoke workflow may have references to full-op only files (spec.json, design-template, etc). Trim those.
-
-- [ ] **Step 1: Grep for stale refs**
-
-```bash
-cd /tmp/pr-slim
-grep -n "spec\.json\|new_operator\|modify_operator\|spec-reviewer\|validator\|architect\|cross-reviewer\|spec-guidelines\|design-template\|planning-guidelines\|operator_classification" teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
-```
-
-- [ ] **Step 2: For each stale ref, edit the file to remove/replace the line**
-
-Use Edit tool to remove references to deleted files and agents. If a whole section is about cross_review or validator, delete the section.
-
-- [ ] **Step 3: Commit**
-
-```bash
-git add teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
-git commit -m "refactor: slim kernel_direct_invoke.md references"
-```
-
----
-
-### Task 6: Rewrite CLAUDE.md
-
-- [ ] **Step 1: Read CLAUDE.md**
-
-```bash
-cd /tmp/pr-slim
-cat teams/ascendc-fusion-ops-team/CLAUDE.md
-```
-
-- [ ] **Step 2: Delete full-op mode sections**
-
-Apply these edits (exact strings may differ; use Edit tool with unique context):
-
-1. In `## 模式分类` section:
-   - Delete the "完整算子" mode description
-   - Delete the "修改算子" mode description  
-   - Delete the "系统变更审查" mode description
-   - Keep only: direct-invoke (kernel 直调), 调试, 分析咨询, 环境配置, experiment (if present)
-
-2. In `## 可用 Agent` table or list:
-   - Delete rows for spec-reviewer, validator, architect, cross-reviewer
-   - Keep only: designer, implementer, compile-debugger, precision-debugger, tester
-   - Mark knowledge as "deprecated / repo-mode only" if still mentioned
-
-3. In `## 知识源配置` or similar section:
-   - Keep the skills/repo dual-mode description
-   - Remove any reference to deleted paths
-
-4. Search for and remove any references to:
-   - `new_operator.md`
-   - `modify_operator.md`
-   - `spec.json` requirement flows
-   - `gate_check` / `validate_op.py --full-package`
-   - 5 deleted agents
+Expected: `ascendc-fusion-ops-designer.md`, `ascendc-fusion-ops-implementer.md`, `ascendc-fusion-ops-compile-debugger.md`, `ascendc-fusion-ops-precision-debugger.md`, `ascendc-fusion-ops-tester.md`, `implementer/`.
 
 - [ ] **Step 2: Commit**
 
 ```bash
+git commit -m "refactor: delete full-operator agent prompts (spec-reviewer, validator, architect, cross-reviewer, knowledge)"
+```
+
+---
+
+## Task 4: Delete scripts/fusion_ops/generate and gate
+
+These are full-operator-only: `generate/` is codegen for full algo packages, `gate/` validates full-package gates. Direct-invoke has no gates.
+
+- [ ] **Delete**
+
+```bash
+cd /tmp/pr-trim-slim
+git rm -r scripts/fusion_ops/generate/
+git rm -r scripts/fusion_ops/gate/
+git rm scripts/fusion_ops/compile_knowledge.py 2>/dev/null || true
+```
+
+- [ ] **Commit**
+
+```bash
+git commit -m "refactor: delete full-operator scripts (generate/, gate/, compile_knowledge)"
+```
+
+---
+
+## Task 5: Delete broken tests
+
+Tests that import deleted modules will now fail.
+
+- [ ] **Find and delete broken tests**
+
+```bash
+cd /tmp/pr-trim-slim
+grep -l "from scripts.fusion_ops.generate\|from scripts.fusion_ops.gate\|import.*compile_knowledge" tests/fusion_ops/ 2>/dev/null
+git rm tests/fusion_ops/test_compile_knowledge.py 2>/dev/null
+```
+
+- [ ] **Step 2: Commit test cleanup**
+
+```bash
+git commit -am "refactor: remove tests for deleted modules"
+```
+
+---
+
+## Task 6: Rewrite CLAUDE.md (high-priority — contains operating modes)
+
+- [ ] **Step 1:** Read current CLAUDE.md to find sections to strip. In particular:
+  - 术语/Agent table — remove references to spec-reviewer, validator, architect, cross-reviewer, knowledge agents
+  - Mode table — remove modes referencing full-operator (`new_operator`, `modify_operator`, `architect`)
+  - Workflow diagram — remove full-op flow
+  - 知识回流 section — move/reword since reflux only applied to full-op flow
+  - References to `invoke_mode: "full"` — delete and set `invoke_mode` to always be `"direct"` (or remove entirely)
+
+- [ ] **Step 2:** Read and apply edits with subagent delegation:
+
+Dispatch a general-purpose subagent with this prompt:
+```
+Rewrite /tmp/pr-trim-slim/teams/ascendc-fusion-ops-team/CLAUDE.md to remove all full-operator mode content.
+
+DELETE:
+- Any mention of `invoke_mode: "full"` (keep only direct invoke, but don't hardcode it)
+- Agent table entries for: spec-reviewer, validator, architect, cross-reviewer, knowledge
+- 工作模式 (modes) that point to new_operator.md or modify_operator.md
+- 系统变更审查 (architect) mode
+- 模式 6 修改已有算子
+- Any block discussing spec.json validation, multi-file operator package validation
+- References to scripts/fusion_ops/generate/ and scripts/fusion_ops/gate/
+- Knowledge reflux section (it was only for full-op mode)
+- Mode 1 "新建算子（完整算子模式）"
+
+KEEP:
+- kernel_direct_invoke.md mode (rename to "direct invoke" mode, the only mode)
+- designer, implementer, compile-debugger, precision-debugger, tester agents
+- skill references
+- 模式 2 调试修复
+- 模式 3 分析咨询  
+- 模式 5 / 模式 6 environmental checks, setup
+- Dual-mode knowledge source config (skills vs repo)
+
+Then also:
+- Ensure references to files match what's actually on disk after the deletions
+- If a section loses its reason to exist, remove it entirely
+
+Report what was changed. Be conservative: when in doubt, keep.
+```
+
+- [ ] **Verify**
+
+```bash
+grep -n "spec-reviewer\|validator\|architect\|cross-reviewer\|new_operator\|modify_operator\|reflux\|gen_op_skeleton\|gate_check" teams/ascendc-fusion-ops-team/CLAUDE.md
+```
+
+Should return zero or very few matches.
+
+- [ ] **Commit**
+
+```bash
 git add teams/ascendc-fusion-ops-team/CLAUDE.md
-git commit -m "refactor: rewrite CLAUDE.md for direct-invoke-only mode"
+git commit -m "refactor: simplify CLAUDE.md to direct-invoke-only mode"
 ```
 
 ---
 
-### Task 6: Slim down kernel_direct_invoke.md
+## Task 7: Update agent-side prompts and remaining docs
 
-**File:** `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md` (936 lines)
+The kept agent prompts reference deleted agents in their coordination protocols. Fix them.
 
-This file is the primary workflow. It was written assuming full-operator mode machinery existed. Need to ensure:
-- Remove references to spec-reviewer, validator, architect, cross-reviewer
-- Remove fallback links to `new_operator.md` / `modify_operator.md`
-- Remove `spec.json` creation/review steps that depend on deleted guidelines
-- Keep the core direct-invoke flow intact
-
-- [ ] **Step 1: Grep for dead references**
+- [ ] **Step 1: Grep for deleted agent names across agents/**
 
 ```bash
 cd /tmp/pr-slim
-grep -n "spec-reviewer\|validator\|architect\|cross-reviewer\|new_operator\|modify_operator\|spec-guidelines\|planning-guidelines\|operator_classification\|hook_interface\|requirements_question" teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
+grep -rn "spec-reviewer\|ascendc-fusion-ops-validator\|ascendc-fusion-ops-architect\|cross-reviewer\|ascendc-fusion-ops-knowledge" agents/
 ```
 
-- [ ] **Step 2: Edit the file to remove each match**
+- [ ] **Step 2: Remove references in each match**
 
-For each match found:
-- If it's in a subsection about full-op or spec review, delete the whole section
-- If it's a single line mention, delete the line
-- If it's a reference in the agent roster, update to only list kept agents
+For each file in the grep output, use Edit tool to remove the referencing lines (not entire sections unless whole paragraph is about the deleted agent).
 
-- [ ] **Step 3: Commit**
+Expected files affected: designer.md, implementer.md, compile-debugger.md, precision-debugger.md, tester.md.
+
+- [ ] **Step 3: Grep for file-path references to deleted files**
 
 ```bash
-git commit -m "refactor: slim kernel_direct_invoke.md for direct-invoke-only PR"
+grep -rn "new_operator\.md\|modify_operator\.md\|spec-guidelines\.md\|planning-guidelines\.md\|dynamic_mx_quant\|hook_interface\|requirements_question_checklist\|operator_classification_common" agents/ teams/ | grep -v "^Binary"
 ```
 
----
+- [ ] **Step 4: Edit each file returned** to remove or rewrite the dangling references.
 
-### Task 7: Regenerate AGENT.md and verify
-
-- [ ] **Step 1: Regenerate AGENT.md from CLAUDE.md**
-
-```bash
-cd /tmp/pr-slim
-python3 scripts/fusion_ops/gen_agent_md.py 2>&1 | tail -20
-```
-
-- [ ] **Step 2: Verify no dangling references to deleted things**
-
-```bash
-grep -rn "spec-reviewer\|validator\|architect\|cross-reviewer\|new_operator\.md\|modify_operator\.md\|spec-guidelines\|planning-guidelines\|hook_interface\|requirements_question\|operator_classification" teams/ agents/ scripts/ --include="*.md" --include="*.py" | grep -v "scripts/fusion_ops/knowledge/" | head -30
-```
-
-Expected: minimal matches, only in superpowers/specs files (which are planning docs).
-
-- [ ] **Step 2: Fix any remaining references**
-
-For each file with a stale reference, Edit to remove or update.
-
-- [ ] **Step 3: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add -A
-git commit -m "chore: regenerate AGENT.md and fix dangling references"
+git commit -m "refactor: remove dangling references to deleted full-op content in agent prompts"
 ```
 
 ---
 
-## Task 8: Delete unused tests
+## Task 8: Simplify kernel_direct_invoke.md workflow
 
-- [ ] **Step 1: Find tests for deleted scripts**
+`kernel_direct_invoke.md` may still reference full-op gate steps. Simplify it.
 
-```bash
-cd /tmp/pr-slim
-ls tests/fusion_ops/ 2>/dev/null
-```
-
-- [ ] **Step 2: Run the test suite (or check by name) to find which reference deleted code**
+- [ ] **Step 1: Read workflow file**
 
 ```bash
-grep -l "scripts\.fusion_ops\.generate\|scripts\.fusion_ops\.gate\|compile_knowledge" tests/fusion_ops/*.py 2>/dev/null
+cat teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md | head -100
 ```
 
-- [ ] **Step 3: Delete failing tests**
+- [ ] **Step 2: Search for full-op references inside**
 
-For each file found, delete with `git rm`.
+```bash
+grep -n "spec\.json\|gate_check\|validator\|architect\|cross_review\|spec-reviewer" teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
+```
+
+- [ ] **Step 3: Edit** the file to remove blocks that use full-op artifacts.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git commit -m "chore: remove tests for deleted full-op scripts"
+git add teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md
+git commit -m "refactor: trim full-op references from kernel_direct_invoke workflow"
 ```
 
 ---
 
-## Task 9: Final verification and push
+## Task 9: Regenerate AGENT.md
 
-- [ ] **Step 1: Verify stats**
+- [ ] **Step 1: Run regeneration**
+
+```bash
+cd /tmp/pr-slim
+python3 scripts/fusion_ops/gen_agent_md.py
+```
+
+- [ ] **Step 2: Verify no stale references**
+
+```bash
+grep -c "spec-reviewer\|validator\|architect\|cross-reviewer\|new_operator\|modify_operator" teams/ascendc-fusion-ops-team/AGENT.md
+```
+
+Expected: 0 or very few.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add teams/ascendc-fusion-ops-team/AGENT.md
+git commit -m "chore: regenerate AGENT.md after direct-invoke slim"
+```
+
+---
+
+## Task 10: Final verification and push
+
+- [ ] **Step 1: Stats**
 
 ```bash
 cd /tmp/pr-slim
 git diff upstream/master --shortstat
 ```
 
-Expected: ~80-100 files changed, ~25K additions (from ~135 files / ~47K).
+Target: ~100 files, ~25k insertions (down from ~135 files, 47k).
 
-- [ ] **Step 2: Verify no dangling refs to deleted items**
+- [ ] **Step 2: Final dangling references scan**
 
 ```bash
-grep -rn "spec-reviewer\|validator\.md\|architect\.md\|cross-reviewer\|new_operator\.md\|modify_operator\.md" teams/ agents/ scripts/ 2>/dev/null | grep -v "docs/superpowers" | head -20
+grep -rn "spec-reviewer\|cross-reviewer\|architect\|validator\|new_operator\|modify_operator\|generate/\|gate/" teams/ agents/ scripts/ --include="*.md" --include="*.py" | grep -v "superpowers" | head -20
 ```
 
-Should return empty.
+Fix any matches before pushing.
 
-- [ ] **Step 2: Push**
+- [ ] **Step 3: Push**
 
 ```bash
 git push origin pr/ascendc-fusion-ops --force
 ```
 
-- [ ] **Step 3: Clean up worktree**
+- [ ] **Step 4: Clean up worktree**
 
 ```bash
 cd /mnt/workspace/code/opensource_skill
@@ -425,9 +333,10 @@ git worktree remove /tmp/pr-slim
 
 ---
 
-## Notes for executor
+## Execution notes
 
-- Work in `/tmp/pr-slim` worktree, never touch master
-- Each Task is a separate commit
-- Task 5 (CLAUDE.md rewrite) and Task 6 (workflow rewrite) are the trickiest — grep exhaustively for broken refs
-- It's OK for the PR branch to remain on top of a slightly older upstream/master — we're deleting, not rebasing
+- Work entirely in `/tmp/pr-slim` worktree. Do not touch master or any other branch.
+- This is a deletion task — no test harness runs. Verification = dangling-reference grep.
+- Task 6 (CLAUDE.md rewrite) is the most complex — expect 15-30 minutes of careful editing.
+- Tasks 2, 3, 4 are mechanical deletes.
+- After push, PR stats should show ~90 files, ~25K lines (down from 139 files, ~47K lines).
