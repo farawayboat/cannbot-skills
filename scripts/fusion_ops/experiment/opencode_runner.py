@@ -64,8 +64,9 @@ def _build_prompt(
         "遇到不确定项选最保守方案，不要向用户提问。",
         "",
         f"帮我实现 {op_name} 算子。",
-        "开发模式：完整算子模式（不是 Kernel 直调模式）。",
-        "必须按顺序产出 output/{op_name}/spec.json 和 output/{op_name}/design.md，然后再写代码到目标仓库。",
+        "开发模式：Kernel 直调模式。",
+        f"必须严格按 D1→D2→D3→D4→D5→D6→D7→D8 顺序执行，不可跳步。",
+        f"D1 先生成 output/{op_name}/spec.json，D2 生成 output/{op_name}/design.md，然后再写代码。",
         f"目标平台：{config.target_soc}",
         f"目标仓库：{WORKSPACE}/{repo}/{category}/{op_name}",
         f"CANN 环境：{config.cann_path}",
@@ -306,13 +307,16 @@ WORKSPACE = _cfg.workspace_root
 
 
 def _has_impl_files(root: Path, exclude_dirs: set[str] | None = None) -> bool:
-    """Check if directory has at least 1 non-skeleton .cpp/.h > 100 bytes."""
+    """Check if directory has at least 1 implementation file > 100 bytes.
+
+    Looks for .cpp, .h (full operator mode) and .asc (direct invoke mode).
+    """
     if not root.is_dir():
         return False
     if exclude_dirs is None:
         exclude_dirs = set()
     skeleton_suffixes = ("_def.cpp", "_infershape.cpp")
-    for ext in ("*.cpp", "*.h"):
+    for ext in ("*.cpp", "*.h", "*.asc"):
         for f in root.rglob(ext):
             if exclude_dirs:
                 rel_parts = f.relative_to(root).parts
