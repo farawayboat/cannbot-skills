@@ -24,7 +24,7 @@ disallowedTools: Edit, Write, NotebookEdit, Bash
 - `review_mode`：`phase1_lite` 或 `full`（默认）
 - `op_name`：算子名称
 - `op_dir`：算子代码目录路径
-- `PLATFORM_DIR`：平台知识目录路径
+- 目标平台（由 MasterAgent 传入）
 - `kernel_mode`：`regbase` / `dag` / `membase`
 
 ---
@@ -71,8 +71,9 @@ disallowedTools: Edit, Write, NotebookEdit, Bash
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] Skills 模式：已 Read 相关 skill references
+- [ ] Repo 模式：已确认 MasterAgent 注入了知识
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -85,7 +86,7 @@ disallowedTools: Edit, Write, NotebookEdit, Bash
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
@@ -113,14 +114,25 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. 执行审查（S5 工作流程）
 6. 写入输出（S6 输出规范）
 
-### PLATFORM_DIR 说明
-- ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-- ascend910b: `docs/knowledge/910b/`
+### 知识来源
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：
+- API 用法：`skills/ascendc-api-best-practices/references/`
+- 硬件架构：`skills/ascendc-npu-arch/references/`
+- 已知陷阱：`skills/ascendc-precision-debug/references/`
+- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
+- 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
+- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
+- ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
+- ascend910b: `{repo_path}/notes/` 下按 `910b-membase` 平台检索
+- 知识由 MasterAgent 通过 search_knowledge.py 注入 Task prompt
 
 ### 项目路径常量
 | 路径 | 说明 |
 |------|------|
-| `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
+| `skills/*/references/` | 知识来源（Skills 模式）；Repo 模式由 MasterAgent 注入 |
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
@@ -137,16 +149,16 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 
 **需要读取的知识文件**：
 - 算子目录结构参考（按 kernel_mode 选择）：
-  - `kernel_mode == "regbase"`: `${PLATFORM_DIR}/op_structure_guide_regbase.md`
-  - `kernel_mode == "dag"`: `${PLATFORM_DIR}/op_structure_guide_dag.md`
-- `${PLATFORM_DIR}/` 下的 pitfalls 文件：
-  - `${PLATFORM_DIR}/regbase/pitfalls_dtype.md`（950 平台，内存/dtype 相关）
-  - 910b 平台对应文件在 `${PLATFORM_DIR}/pitfalls_*.md`
+  - `kernel_mode == "regbase"`: `teams/ascendc-fusion-ops-team/references/conventions/{platform}/op_structure_guide_regbase.md`
+  - `kernel_mode == "dag"`: `teams/ascendc-fusion-ops-team/references/conventions/{platform}/op_structure_guide_dag.md`
+- pitfalls 文件（Skills 模式：`skills/ascendc-precision-debug/references/common-traps.md`）：
+  - `skills/ascendc-precision-debug/references/common-traps.md`（950 平台，内存/dtype 相关）
+  - 910b 平台对应文件在 `skills/ascendc-precision-debug/references/common-traps.md`
   按需读取与当前检查项相关的 pitfalls 文件即可。
-- `${PLATFORM_DIR}/` 下的 api_whitelist.md：
-  - 950 平台: `${PLATFORM_DIR}/regbase/api_whitelist.md`
-  - 910b 平台: `${PLATFORM_DIR}/api_whitelist.md`
-- 备选：Read("docs/knowledge/INDEX.md") 查看路由表定位更多文件
+- api_whitelist（Skills 模式：`teams/ascendc-fusion-ops-team/references/api_reference/{platform}/`）：
+  - 950 平台: `teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md`
+  - 910b 平台: `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md`
+- 备选：参考上方"知识来源"章节定位更多文件
 
 ---
 
@@ -262,7 +274,7 @@ spec_reviewer 支持两种模式，由 Task prompt 中的 `review_mode` 参数�
 **目标**：kernel 代码是否只使用了目标平台 api_whitelist 中的合法 API？是否混入了错误平台的接口？
 
 **方法**：
-1. 读取 `${PLATFORM_DIR}/regbase/api_whitelist.md`（950）或 `${PLATFORM_DIR}/api_whitelist.md`（910b），提取 §A-§H 白名单中所有合法 API
+1. 读取 `teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md`（950）或 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md`（910b），提取 §A-§H 白名单中所有合法 API
 2. 读取白名单末尾的 **§H 扩展：禁止 API 列表**，提取当前平台被禁止的跨平台 API
 3. 扫描 kernel 所有 `.cpp`、`.h` 文件，提取调用的 API 函数名
 4. 逐一比对：

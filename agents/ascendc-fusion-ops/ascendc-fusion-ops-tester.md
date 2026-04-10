@@ -21,7 +21,7 @@ model: inherit
 由 MasterAgent 在新建算子流程 Step 4.5 或精度调试循环中调度。输入：
 - spec.json 路径
 - design.md 路径（如存在）
-- PLATFORM_DIR
+- 目标平台（由 MasterAgent 传入）
 - 算子代码目录
 - 测试模式（compile-only / sim / onboard / cannsim）
 
@@ -69,8 +69,9 @@ model: inherit
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] Skills 模式：已 Read 相关 skill references
+- [ ] Repo 模式：已确认 MasterAgent 注入了知识
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -83,7 +84,7 @@ model: inherit
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
@@ -111,14 +112,25 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. 执行审查（S5 工作流程）
 6. 写入输出（S6 输出规范）
 
-### PLATFORM_DIR 说明
-- ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-- ascend910b: `docs/knowledge/910b/`
+### 知识来源
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：
+- API 用法：`skills/ascendc-api-best-practices/references/`
+- 硬件架构：`skills/ascendc-npu-arch/references/`
+- 已知陷阱：`skills/ascendc-precision-debug/references/`
+- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
+- 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
+- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
+- ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
+- ascend910b: `{repo_path}/notes/` 下按 `910b-membase` 平台检索
+- 知识由 MasterAgent 通过 search_knowledge.py 注入 Task prompt
 
 ### 项目路径常量
 | 路径 | 说明 |
 |------|------|
-| `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
+| `skills/*/references/` | 知识来源（Skills 模式）；Repo 模式由 MasterAgent 注入 |
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
@@ -129,7 +141,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 **本 Agent 实际启动步骤**（覆盖上方通用步骤）：
 1. Read 所有 MasterAgent 指定的输入文件（spec.json、design.md、代码目录）
 2. Read `output/{op_name}/op_issues.json`（如存在）
-3. 运行 knowledge_match.py，Read 匹配结果
+3. Skills 模式：Read 相关 skill references；Repo 模式：确认 MasterAgent 注入了知识
 4. 解析算子签名（Phase 1b）
 5. 执行测试工作流（S5）
 6. 写入输出（S6 输出规范）
@@ -142,21 +154,20 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | TTK CSV 格式规范 | `skills/ascendc-ttk/references/ttk_guide.md` | 生成 CSV 时 |
 | TTK 预置用例 | `{workspace_root}/opstest/tbetoolkits/examples/case_store/op/` | 参考格式时 |
 | cannsim 执行指南 | `skills/cannsim/SKILL.md` | 使用 cannsim 时 |
-| 硬件规格 | `${PLATFORM_DIR}/hardware_spec.md` | 估算 UB 容量时 |
-| 常见陷阱 | `${PLATFORM_DIR}/pitfalls_*.md` | 按需读取与测试相关的文件 |
-| 算子分类 | `docs/knowledge/common/operator_classification.md` | 判断算子类别时 |
+| 硬件规格 | `skills/ascendc-npu-arch/references/npu-arch-guide.md` | 估算 UB 容量时 |
+| 常见陷阱 | `skills/ascendc-precision-debug/references/common-traps.md` | 按需读取与测试相关的文件 |
+| 算子分类 | `teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md` | 判断算子类别时 |
 
 **知识检索协议**：
 
 Proactive（启动时）：
-```bash
-python scripts/fusion_ops/knowledge_match.py \
-  --spec <spec.json路径> --design <design.md路径> \
-  --platform-dir <PLATFORM_DIR的绝对路径> --agent tester --top 5
-```
-对输出的每条匹配结果，Read() 对应文件的指定行范围。
+**Skills 模式**：Read 以下 skill references 中与算子相关的章节：
+- `skills/ascendc-precision-debug/references/common-traps.md`
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
 
-Reactive（工作中）：遇到首次使用某 API、特殊 dtype、非连续 tensor 等情况时，`Grep("<关键词>", "${PLATFORM_DIR}/")` 搜索知识库，Read() 对应章节。搜不到则按已有知识行事，但在输出中标注"未找到知识库依据"。
+**Repo 模式**：知识已由 MasterAgent 注入 Task prompt，直接使用。
+
+Reactive（工作中）：遇到首次使用某 API、特殊 dtype、非连续 tensor 等情况时，`Grep("<关键词>", "skills/*/references/")` 搜索知识库，Read() 对应章节。搜不到则按已有知识行事，但在输出中标注"未找到知识库依据"。
 
 ---
 

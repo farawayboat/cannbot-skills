@@ -514,7 +514,7 @@ regbase 的半精度处理统一模式：
     头文件和链接库，使用后产生 28+ 编译错误（`has not been declared`/`does not name a type`）。
     正确模式：定义 `ge::graphStatus TilingArch35{OpName}(gert::TilingContext* context)`
     自由函数，通过 `IMPL_OP_OPTILING({OpName}).Tiling(...)` 注册（见本文 §Tiling 逻辑模板）。
-    _tiling_arch35.h 必需 include 清单见 `${PLATFORM_DIR}/regbase/pitfalls_*.md` §9.2b。
+    _tiling_arch35.h 必需 include 清单见 `skills/ascendc-precision-debug/references/common-traps.md` §9.2b。
 
 ---
 
@@ -663,7 +663,7 @@ extern "C" __global__ __aicore__ void {op_name}(
     标量逐元素处理性能差 1~2 个数量级。计算逻辑优先用向量 API（Mul/Add/Abs/Cast/ReduceMax 等），
     条件分支用 Compare+Select 替代 if-else 逐元素判断，常量填充用 Duplicate 不要循环 SetValue。
     标量操作仅限于：读取归约结果、索引计算、VEC_SCOPE 外的控制流。详见 pitfalls_api.md §4.0a
-    （大小 = count 元素），参考 `${PLATFORM_DIR}/performance_patterns.md` §2。
+    （大小 = count 元素），参考 `skills/ascendc-npu-arch/references/npu-arch-guide.md` §2。
 
 65b. **MTE 搬运尽量大块、对齐**：MTE2/MTE3 按 Cache Line 粒度（128B/256B/512B）访问 GM，
     小块多次搬运效率远低于大块一次搬运（>=16KB 时流水满载）。优先用 blockCount>1 合并多行搬运，
@@ -680,5 +680,5 @@ extern "C" __global__ __aicore__ void {op_name}(
 68. **Workspace 上限保护**：tiling 代码中分配 workspace 时必须检查上限（256MB）。超限时
     调整 blockFactor 或切换 recompute 策略。
 
-69. **实现前读取性能文档**：实现归约/normalization 类算子前，必须 Read `${PLATFORM_DIR}/performance_patterns.md`
+69. **实现前读取性能文档**：实现归约/normalization 类算子前，必须 Read `skills/ascendc-npu-arch/references/npu-arch-guide.md`
     确认最优策略，不可跳过。

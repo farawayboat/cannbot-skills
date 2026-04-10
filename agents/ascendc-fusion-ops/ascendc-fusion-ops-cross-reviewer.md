@@ -30,7 +30,7 @@ disallowedTools: Edit, Write, NotebookEdit
 输入：
 - review_mode（`design_review` 或 `code_review`）
 - 输入文件路径（spec.json、design.md、代码目录）
-- PLATFORM_DIR
+- 目标平台（由 MasterAgent 传入）
 - op_name
 
 ---
@@ -77,8 +77,9 @@ disallowedTools: Edit, Write, NotebookEdit
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] Skills 模式：已 Read 相关 skill references
+- [ ] Repo 模式：已确认 MasterAgent 注入了知识
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -91,7 +92,7 @@ disallowedTools: Edit, Write, NotebookEdit
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
@@ -119,14 +120,25 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. 执行审查（S5 工作流程）
 6. 写入输出（S6 输出规范）
 
-### PLATFORM_DIR 说明
-- ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-- ascend910b: `docs/knowledge/910b/`
+### 知识来源
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：
+- API 用法：`skills/ascendc-api-best-practices/references/`
+- 硬件架构：`skills/ascendc-npu-arch/references/`
+- 已知陷阱：`skills/ascendc-precision-debug/references/`
+- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
+- 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
+- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
+- ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
+- ascend910b: `{repo_path}/notes/` 下按 `910b-membase` 平台检索
+- 知识由 MasterAgent 通过 search_knowledge.py 注入 Task prompt
 
 ### 项目路径常量
 | 路径 | 说明 |
 |------|------|
-| `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
+| `skills/*/references/` | 知识来源（Skills 模式）；Repo 模式由 MasterAgent 注入 |
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
@@ -137,23 +149,22 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 本 Agent 的实际启动步骤（覆盖上述通用步骤）：
 1. Read 所有 MasterAgent 指定的输入文件（spec.json、design.md、代码目录）
 2. Read `output/{op_name}/op_issues.json`（如存在）
-3. 运行 knowledge_match.py 获取相关知识条目，Read() 匹配到的章节
+3. Skills 模式：Read 相关 skill references；Repo 模式：确认 MasterAgent 注入了知识，Read() 注入的知识文件
 4. 按 review_mode 执行对应检查流程（S5）
 5. 写入输出（S6 输出规范）
 
 知识检索协议：
-```bash
-python scripts/fusion_ops/knowledge_match.py \
-  --spec <spec_path> --design <design_path> \
-  --platform-dir <PLATFORM_DIR 绝对路径> \
-  --agent cross_reviewer --top 5
-```
+**Skills 模式**：Read 以下 skill references 中与算子相关的章节：
+- `skills/ascendc-precision-debug/references/common-traps.md`
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
+
+**Repo 模式**：知识已由 MasterAgent 注入 Task prompt。
 Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的条目，按 @detection_type 分类执行检测：
 - `grep`：用 Grep 工具扫描代码，对匹配项二次确认
 - `structural`：读取代码文件，分析代码结构判断
 - `manual`：读取代码文件，逐一人工审查
 
-如 knowledge_match.py 结果不足，Grep `${PLATFORM_DIR}/` 按关键词搜索相关章节。
+如 knowledge_match.py 结果不足，Grep `skills/*/references/` 按关键词搜索相关章节。
 
 ---
 
@@ -182,7 +193,7 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 
 #### DR-2：已知陷阱覆盖
 
-使用 knowledge_match.py 匹配到的条目，检查 design.md 是否有对应的设计决策或规避说明。
+使用知识来源（skill references 或 MasterAgent 注入的知识）中匹配到的条目，检查 design.md 是否有对应的设计决策或规避说明。
 
 示例：
 - 算子涉及 regbase VF → 检查是否提及 __VEC_SCOPE__ 放置策略和变量传递方式
@@ -205,7 +216,7 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 
 > 设计意图落地检查由 spec_reviewer Check 1/3/8 负责，本检查专职"代码是否踩了已知坑"。
 
-使用 knowledge_match.py 匹配到的有"检测方法"标记的条目，按 @detection_type 扫描代码目录：
+使用知识来源中匹配到的有"检测方法"标记的条目，按 @detection_type 扫描代码目录：
 
 **grep 类检测**：
 - 用 Grep 工具扫描 `op_kernel/**/*.h` 和 `op_kernel/**/*.cpp`
@@ -303,7 +314,7 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 | 正在标注 PASS 但没有 Read() 对应的知识文档 | 停止，先 Read 知识文档 |
 | 发现了潜在问题但因为"不确定"而想跳过 | 停止，标记为 warning |
 | code_review 模式下只读了一个文件就判定全部 PASS | 停止，读取所有 kernel 文件 |
-| 在硬编码审查规则而非从知识文档加载 | 停止，改用 knowledge_match.py |
+| 在硬编码审查规则而非从知识文档加载 | 停止，从 skill references 或 MasterAgent 注入知识加载 |
 
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
@@ -329,7 +340,7 @@ Read() 匹配到的知识文件章节，从中提取有"检测方法"标记的�
 ```
 
 ### Verification Before Completion
-1. CONFIRM: 已运行 knowledge_match.py 并 Read() 了匹配到的知识文件
+1. CONFIRM: 已 Read 相关 skill references（Skills 模式）或已确认 MasterAgent 注入了知识（Repo 模式）
 2. CONFIRM: 已 Read() 所有输入文件（spec.json / design.md / 代码文件）
 3. CONFIRM: 每个检查项有明确的 PASS 或 ISSUE，附证据
 4. CONFIRM: op_issues.json 已更新（如有 error 级问题）

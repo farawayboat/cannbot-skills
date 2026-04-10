@@ -84,7 +84,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
 - [ ] 已 Read 所有 knowledge_paths 中的知识文件
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -125,12 +125,12 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. Read `output/{op_name}/user_design_prefs.md`（如存在，用户设计模板约束）
 6. Read `output/{op_name}/op_issues.json`（如存在）
 
-### PLATFORM_DIR 映射
+### 平台映射
 
-| target_soc | PLATFORM_DIR |
-|------------|-------------|
-| ascend950 | `docs/knowledge/950/` |
-| ascend910b | `docs/knowledge/910b/` |
+| target_soc | 平台标识 |
+|------------|---------|
+| ascend950 | `950-regbase` |
+| ascend910b | `910b-membase` |
 
 ### 项目路径常量
 
@@ -160,7 +160,7 @@ Read dispatch prompt 中提供的所有 knowledge_paths 文件：
 - `output/{op_name}/knowledge/gatherer_ref_{ref_op}.md`（每个参考算子一份）
 - `output/{op_name}/knowledge/gatherer_structure.md`（结构规范）
 - `output/{op_name}/knowledge/gatherer_tiling.md`（Tiling 策略）
-- 算子卡片（如存在）：`docs/knowledge/notes/operator_cards/{ref_op}.md`
+- 算子卡片（如存在）：`teams/ascendc-fusion-ops-team/references/operator_cards/{ref_op}.md`
 
 ### Step 3：读取设计指南
 

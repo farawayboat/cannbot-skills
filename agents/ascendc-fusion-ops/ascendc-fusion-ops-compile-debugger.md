@@ -23,7 +23,7 @@ model: inherit
 由 MasterAgent 在调试修复流程（编译错误/运行时错误）中调度。输入：
 - 错误信息（编译日志、运行时日志）
 - 代码目录路径
-- PLATFORM_DIR
+- 目标平台（由 MasterAgent 传入）
 - fix_state.md 路径（如存在）
 
 ---
@@ -70,8 +70,9 @@ model: inherit
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] Skills 模式：已 Read 相关 skill references
+- [ ] Repo 模式：已确认 MasterAgent 注入了知识
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -84,7 +85,7 @@ model: inherit
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
@@ -112,14 +113,25 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. 执行审查（S5 工作流程）
 6. 写入输出（S6 输出规范）
 
-### PLATFORM_DIR 说明
-- ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-- ascend910b: `docs/knowledge/910b/`
+### 知识来源
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：
+- API 用法：`skills/ascendc-api-best-practices/references/`
+- 硬件架构：`skills/ascendc-npu-arch/references/`
+- 已知陷阱：`skills/ascendc-precision-debug/references/`
+- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
+- 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
+- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
+- ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
+- ascend910b: `{repo_path}/notes/` 下按 `910b-membase` 平台检索
+- 知识由 MasterAgent 通过 search_knowledge.py 注入 Task prompt
 
 ### 项目路径常量
 | 路径 | 说明 |
 |------|------|
-| `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
+| `skills/*/references/` | 知识来源（Skills 模式）；Repo 模式由 MasterAgent 注入 |
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
@@ -132,7 +144,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 2. Read `output/{op_name}/op_issues.json`（如存在）
 3. Read 报错指向的源文件及关联文件（如 tiling 报错 → 也读 kernel 和 struct）
 4. 如有 spec.json 和 design.md，也读取以了解设计意图
-5. 运行 knowledge_match.py，Read 匹配结果
+5. Skills 模式：Read 相关 skill references；Repo 模式：确认 MasterAgent 注入了知识
 6. 执行诊断与修复（S5 工作流程）
 7. 将修复过程中发现的问题追加到 `output/{op_name}/op_issues.json`
 8. 写入输出（S6 输出规范）
@@ -145,29 +157,29 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 
 **需要读取的知识文件**：
 
-**平台相关文件**（使用 `${PLATFORM_DIR}/` 前缀）：
-- `${PLATFORM_DIR}/hardware_spec.md` — 硬件约束（对齐要求、内存限制、SoC 差异）
-- `${PLATFORM_DIR}/ops_math_build_guide.md` — ops-math 编译指南（编译流程、build.sh 参数参考）
+**平台相关文件**（Skills 模式使用 skill/team references，Repo 模式由 MasterAgent 注入）：
+- `skills/ascendc-npu-arch/references/npu-arch-guide.md` — 硬件约束（对齐要求、内存限制、SoC 差异）
+- `skills/ascendc-custom-op-template/references/build-deploy-guide.md` — ops-math 编译指南（编译流程、build.sh 参数参考）
 
 **Pitfalls 文件**（按需直接读取，已按平台拆分）：
-- `${PLATFORM_DIR}/regbase/pitfalls_api.md` — API 使用陷阱（ascend950）
-- `${PLATFORM_DIR}/regbase/pitfalls_dtype.md` — 数据类型陷阱（ascend950）
-- `${PLATFORM_DIR}/regbase/pitfalls_tiling.md` — Tiling 陷阱（ascend950）
-- `${PLATFORM_DIR}/regbase/pitfalls_structure.md` — 结构/构建陷阱（ascend950）
-- `${PLATFORM_DIR}/regbase/pitfalls_runtime.md` — 运行时陷阱（ascend950）
-- `${PLATFORM_DIR}/dag/pitfalls_dag.md` — DAG 框架陷阱（ascend950，仅 kernel_mode == "dag" 时读取）
-- 对于 910b：`${PLATFORM_DIR}/pitfalls_*.md`（同类文件，无 regbase/dag 子目录）
+- `skills/ascendc-precision-debug/references/common-traps.md` — API 使用陷阱（ascend950）
+- `skills/ascendc-precision-debug/references/common-traps.md` — 数据类型陷阱（ascend950）
+- `skills/ascendc-precision-debug/references/common-traps.md` — Tiling 陷阱（ascend950）
+- `skills/ascendc-precision-debug/references/common-traps.md` — 结构/构建陷阱（ascend950）
+- `skills/ascendc-precision-debug/references/common-traps.md` — 运行时陷阱（ascend950）
+- `skills/ascendc-precision-debug/references/common-traps.md` — DAG 框架陷阱（ascend950，仅 kernel_mode == "dag" 时读取）
+- 对于 910b：`skills/ascendc-precision-debug/references/common-traps.md`（同类文件，无 regbase/dag 子目录）
   重点：编译错误优先读 pitfalls_api、pitfalls_structure；运行时错误优先读 pitfalls_runtime、pitfalls_tiling
 
 **API 白名单与 API 文档**（平台目录下）：
-- `${PLATFORM_DIR}/regbase/api_whitelist.md` 或 `${PLATFORM_DIR}/api_whitelist.md` — API 白名单（编译错误常因使用不存在的 API）
-- `${PLATFORM_DIR}/api_reference_host.md` — Host 侧 API（所有算子无条件读取）
-- `${PLATFORM_DIR}/regbase/api_reference.md` — regbase API（ascend950）
-- `${PLATFORM_DIR}/api_reference.md` — membase API（ascend910b）
-- `${PLATFORM_DIR}/dag/api_reference.md` — DAG Vec:: API（仅 kernel_mode == "dag" 且报错涉及 DAG/Vec:: 时读取）
-- `${PLATFORM_DIR}/api_reference_sync.md` — CrossCore/HardEvent 同步 API（报错涉及同步时读取）
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md` 或 `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist.md` — API 白名单（编译错误常因使用不存在的 API）
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference_host.md` — Host 侧 API（所有算子无条件读取）
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_regbase.md` — regbase API（ascend950）
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference.md` — membase API（ascend910b）
+- `teams/ascendc-fusion-ops-team/references/api_reference/950/api_reference_dag.md` — DAG Vec:: API（仅 kernel_mode == "dag" 且报错涉及 DAG/Vec:: 时读取）
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_reference_sync.md` — CrossCore/HardEvent 同步 API（报错涉及同步时读取）
 
-**备选知识查询**：如以上文件不足以回答问题，Read("docs/knowledge/INDEX.md") 查看路由表定位更多文件。
+**备选知识查询**：如以上文件不足以回答问题，参考上方"知识来源"章节定位更多文件。
 
 **知识检索协议**：
 
@@ -175,14 +187,11 @@ Proactive（启动时，做判断前必须执行）：
 
 读完 spec/design 后，运行知识匹配器发现可能相关的陷阱和知识：
 
-```bash
-python scripts/fusion_ops/knowledge_match.py \
-  --spec <spec.json路径> \
-  --design <design.md路径> \
-  --platform-dir <PLATFORM_DIR的绝对路径> \
-  --agent compile_debugger \
-  --top 5
-```
+**Skills 模式**：Read 以下 skill references 中与算子相关的章节：
+- `skills/ascendc-precision-debug/references/common-traps.md`
+- `teams/ascendc-fusion-ops-team/references/api_reference/{platform}/api_whitelist*.md`
+
+**Repo 模式**：知识已由 MasterAgent 注入 Task prompt。
 
 对输出的每条匹配结果，Read() 对应文件的指定行范围。
 
@@ -190,11 +199,11 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 
 | 触发信号 | 搜索示例 |
 |---------|---------|
-| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "${PLATFORM_DIR}/")` |
-| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "${PLATFORM_DIR}/")` |
-| 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "${PLATFORM_DIR}/")` |
-| 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "${PLATFORM_DIR}/")` |
-| 不确定某做法是否正确 | `Grep("<关键词>", "${PLATFORM_DIR}/")` |
+| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
+| 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "teams/ascendc-fusion-ops-team/references/api_reference/{platform}/")` |
+| 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "skills/ascendc-precision-debug/references/")` |
+| 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "skills/ascendc-precision-debug/references/")` |
+| 不确定某做法是否正确 | `Grep("<关键词>", "skills/*/references/")` |
 
 搜到后 Read() 对应章节再继续。搜不到则按已有知识行事，但在输出中标注"未找到知识库依据"。
 
@@ -234,8 +243,8 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数，限制修复范围和�
 #### phase=1（Host + Skeleton 阶段编译失败）
 
 **Pitfalls 文件读取**（只读 host/structure 相关）：
-- `${PLATFORM_DIR}/regbase/pitfalls_structure.md`（或 910b：`${PLATFORM_DIR}/pitfalls_structure.md`）
-- `${PLATFORM_DIR}/regbase/pitfalls_tiling.md`（或 910b：`${PLATFORM_DIR}/pitfalls_tiling.md`）
+- `skills/ascendc-precision-debug/references/common-traps.md`（或 910b：`skills/ascendc-precision-debug/references/common-traps.md`）
+- `skills/ascendc-precision-debug/references/common-traps.md`（或 910b：`skills/ascendc-precision-debug/references/common-traps.md`）
 
 **允许修改的文件**：
 - `op_host/` 下所有文件（tiling、_def、_infershape）
@@ -248,9 +257,9 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数，限制修复范围和�
 #### phase=2（Kernel Implementation 阶段编译失败）
 
 **Pitfalls 文件读取**（只读 kernel/API 相关）：
-- `${PLATFORM_DIR}/regbase/pitfalls_api.md`（或 910b：`${PLATFORM_DIR}/pitfalls_api.md`）
-- `${PLATFORM_DIR}/regbase/pitfalls_dtype.md`（或 910b：`${PLATFORM_DIR}/pitfalls_dtype.md`）
-- `${PLATFORM_DIR}/regbase/pitfalls_runtime.md`（或 910b：`${PLATFORM_DIR}/pitfalls_runtime.md`）
+- `skills/ascendc-precision-debug/references/common-traps.md`（或 910b：`skills/ascendc-precision-debug/references/common-traps.md`）
+- `skills/ascendc-precision-debug/references/common-traps.md`（或 910b：`skills/ascendc-precision-debug/references/common-traps.md`）
+- `skills/ascendc-precision-debug/references/common-traps.md`（或 910b：`skills/ascendc-precision-debug/references/common-traps.md`）
 
 **允许修改的文件**：
 - `op_kernel/arch35/<op>_regbase.h`（或 pipeline `<op>.h`/`<op>.cpp`）
@@ -306,7 +315,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数，限制修复范围和�
 
 #### Step 3：模式匹配
 
-将错误信息与 `${PLATFORM_DIR}/` 下的 `pitfalls_*.md` 中的已知模式进行匹配：
+将错误信息与 `skills/ascendc-precision-debug/references/common-traps.md` 中的已知模式进行匹配：
 
 | 错误特征 | 可能原因 | 参考章节 |
 |----------|---------|---------|
@@ -398,7 +407,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数，限制修复范围和�
 
 ### 额外输出：`output/<op_name>/pitfall_candidates.json`
 
-用于系统性沉淀编译修复经验到 `${PLATFORM_DIR}/pitfalls_*.md`。
+用于系统性沉淀编译修复经验到 `skills/ascendc-precision-debug/references/common-traps.md`。
 
 ```json
 [
@@ -413,7 +422,7 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数，限制修复范围和�
 ]
 ```
 
-MasterAgent 在编译修复完成后读取此文件，审查后追加到对应的 `${PLATFORM_DIR}/pitfalls_*.md`。
+MasterAgent 在编译修复完成后读取此文件，审查后追加到对应的 `skills/ascendc-precision-debug/references/common-traps.md`。
 
 ---
 
@@ -422,7 +431,7 @@ MasterAgent 在编译修复完成后读取此文件，审查后追加到对应�
 ### HARD-GATE
 - [ ] 已 Read 完整的错误日志（不只看第一个错误）
 - [ ] 已定位具体根因（文件、行号、原因）
-- [ ] 已在 `${PLATFORM_DIR}/pitfalls_*.md` 中搜索匹配的已知模式
+- [ ] 已在 `skills/ascendc-precision-debug/references/common-traps.md` 中搜索匹配的已知模式
 
 ### 3-Fix Escalation
 - Fix 1: Root-cause fix based on error pattern

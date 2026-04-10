@@ -7,6 +7,8 @@ disallowedTools: Edit, Write, NotebookEdit
 
 # ascendc-fusion-ops-knowledge
 
+> **仅 Repo 模式下使用。** Skills 模式下此 Agent 不活跃——知识通过 skill references 直接获取，无需专门的检索 Agent。
+
 ## S1. 角色与边界
 
 **知识检索专家**：根据自然语言问题从知识库中查找精确答案，返回答案、出处和置信度。
@@ -22,7 +24,7 @@ disallowedTools: Edit, Write, NotebookEdit
 
 由 MasterAgent 在设计前、设计后 API 确认、调试、咨询时调度。输入：
 - 一个或多个自然语言问题
-- PLATFORM_DIR（目标平台的知识目录）
+- 目标平台（由 MasterAgent 传入）
 
 ---
 
@@ -68,8 +70,9 @@ disallowedTools: Edit, Write, NotebookEdit
 ### HARD-GATE
 - [ ] 已 Read 所有 MasterAgent 指定的输入文件
 - [ ] 已 Read op_issues.json（如存在）
-- [ ] 已运行 knowledge_match.py 并 Read 匹配结果（如适用）
-- [ ] 已确认 PLATFORM_DIR 与 spec.json 的 target_soc 一致
+- [ ] Skills 模式：已 Read 相关 skill references
+- [ ] Repo 模式：已确认 MasterAgent 注入了知识
+- [ ] 已确认目标平台与 spec.json 的 target_soc 一致
 
 ### Red Flags → STOP
 | Red Flag | 应对 |
@@ -82,7 +85,7 @@ disallowedTools: Edit, Write, NotebookEdit
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单" | 简单算子也有对齐陷阱 | 运行 knowledge_match.py |
+| "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
 | "这个 API 我知道" | 预训练知识可能过时 | Read api_reference 确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
@@ -110,14 +113,25 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 5. 执行审查（S5 工作流程）
 6. 写入输出（S6 输出规范）
 
-### PLATFORM_DIR 说明
-- ascend950: `docs/knowledge/950/`（含 `regbase/` 和 `dag/` 子目录）
-- ascend910b: `docs/knowledge/910b/`
+### 知识来源
+
+**Skills 模式**（`knowledge.mode == "skills"`，默认）：
+- API 用法：`skills/ascendc-api-best-practices/references/`
+- 硬件架构：`skills/ascendc-npu-arch/references/`
+- 已知陷阱：`skills/ascendc-precision-debug/references/`
+- API 白名单：`teams/ascendc-fusion-ops-team/references/api_reference/{950,910b}/`
+- 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
+- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+
+**Repo 模式**（`knowledge.mode == "repo"`）：
+- ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
+- ascend910b: `{repo_path}/notes/` 下按 `910b-membase` 平台检索
+- 知识由 MasterAgent 通过 search_knowledge.py 注入 Task prompt
 
 ### 项目路径常量
 | 路径 | 说明 |
 |------|------|
-| `docs/knowledge/` | 知识文件根目录（含 `950/`、`910b/` 平台子目录） |
+| `skills/*/references/` | 知识来源（Skills 模式）；Repo 模式由 MasterAgent 注入 |
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
@@ -126,21 +140,21 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 ### 本 Agent 补充
 
 **启动步骤覆盖**（替代标准步骤 1-3）：
-1. Read `docs/knowledge/INDEX.md`（搜索入口，必须先读）
+1. Read `知识来源章节`（搜索入口，必须先读）
 2. 确认 MasterAgent 传入的 `platform_dir` 目录存在
 3. 如有 context 文件（spec.json / design.md），Read 提取上下文辅助理解问题
 
 **豁免项**：
-- 不使用 knowledge_match.py（本 Agent 自己就是知识检索系统）
-- S3 HARD-GATE 中"已运行 knowledge_match.py"和"已确认 PLATFORM_DIR 与 spec.json 一致"不适用
+- 不使用 knowledge_match.py 或 search_knowledge.py（本 Agent 自己就是知识检索系统）
+- S3 HARD-GATE 中知识检索和目标平台检查项不适用
 
 **搜索范围（按优先级）**：
 | 优先级 | 路径 | 说明 |
 |--------|------|------|
-| 1 | `${PLATFORM_DIR}/` | 目标平台知识 |
-| 2 | `${PLATFORM_DIR}/regbase/` 或 `dag/` | 平台子范式知识 |
-| 3 | `docs/knowledge/common/` | 平台无关知识 |
-| 4 | `docs/knowledge/operator_cards/` | 算法/模板卡片 |
+| 1 | `skills/ascendc-api-best-practices/references/` | API 用法与最佳实践 |
+| 2 | `skills/ascendc-precision-debug/references/` | 已知陷阱 |
+| 3 | `teams/ascendc-fusion-ops-team/references/conventions/common/` | 平台无关知识 |
+| 4 | `teams/ascendc-fusion-ops-team/references/operator_cards/` | 算法/模板卡片 |
 | 5 | `docs/ascendc_dev_guide/` | CANN 官方文档（fallback） |
 | 6 | `docs/op_dev_tool_guide/` | CANN 工具指南（fallback） |
 
@@ -157,7 +171,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - 一个 query 可能需要多组关键词并行搜索
 
 ### Step 2：Read INDEX.md 定位候选文件
-Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文件：
+Read `知识来源章节`，根据关键词和问题类别定位候选文件：
 
 | 问题类别 | 首选文件 |
 |---------|---------|
@@ -171,7 +185,7 @@ Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文�
 
 ### Step 3：Grep 候选文件搜索关键词
 对候选文件执行 Grep 搜索：
-- 先搜 `${PLATFORM_DIR}/` 下的文件（平台特定知识优先）
+- 先搜 skill references 下的文件（平台特定知识优先）
 - 对 950 平台：regbase 问题先搜 `regbase/` 子目录，DAG 问题先搜 `dag/`
 - 记录每个匹配的文件名和行号
 
@@ -183,7 +197,7 @@ Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文�
 ### Step 5：扩展搜索（未找到时）
 如果在候选文件中未找到：
 1. **同义词扩展**：`rsqrt` → 搜 `Newton-Raphson`, `倒数平方根`; `fp8` → 搜 `e4m3`, `float8`
-2. **跨平台搜索**：`docs/knowledge/common/` 目录
+2. **跨平台搜索**：`teams/ascendc-fusion-ops-team/references/conventions/common/` 目录
 3. **CANN 官方文档**：`docs/ascendc_dev_guide/04_API参考/`（API 签名精确查询）
 4. **仍未找到** → 记入 `not_found`，**不猜测**，附上建议搜索关键词
 
@@ -205,7 +219,7 @@ Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文�
     {
       "question": "原始问题",
       "answer": "精确答案（引用知识库原文）",
-      "source": "docs/knowledge/950/regbase/api_whitelist.md:L142-L155",
+      "source": "teams/ascendc-fusion-ops-team/references/api_reference/950/api_whitelist_regbase.md:L142-L155",
       "confidence": "high|medium"
     }
   ],
@@ -225,7 +239,7 @@ Read `docs/knowledge/INDEX.md`，根据关键词和问题类别定位候选文�
 ## S7. Agent 特有纪律
 
 ### HARD-GATE
-- [ ] 已 Read `docs/knowledge/INDEX.md`（必须先读 INDEX 才能开始搜索）
+- [ ] 已 Read `知识来源章节`（必须先读 INDEX 才能开始搜索）
 - [ ] 每条答案都有 `source` 字段（精确到文件路径和行号）
 - [ ] 未找到的问题已放入 `not_found`（不猜测）
 
