@@ -98,7 +98,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read knowledge_paths 中的知识文件确认 |
-| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` 与 `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；如未覆盖则兜底 Grep `$ASCEND_HOME_PATH/include/` 头文件确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` 与 `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；如未覆盖则兜底 Grep `$ASCEND_HOME_PATH/include/` 头文件确认 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -186,9 +186,9 @@ Read kernel_direct_invoke.md 附录 A，确认必须包含的章节列表和量�
 如果 user_design_prefs.md 存在：用户填写的字段为硬约束，AI 补充的内容标注 `[来源: AI 推荐]`。
 
 **API 来源标注规则**：每个 API 调用必须标注来源。优先来源（按优先级）：
-1. `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
-2. `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md`
-3. `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_sync.md`（同步/屏障类 API）
+1. `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
+2. `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_reference.md`
+3. `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_sync.md`（同步/屏障类 API）
 4. CANN SDK 头文件路径（`$ASCEND_HOME_PATH/include/...`，仅当知识卡片未覆盖时）
 5. 参考算子代码（`ops-math/ops-nn/...`）
 
@@ -297,7 +297,7 @@ partial_artifacts:
 ## S7. Agent 特有纪律
 
 ### HARD-GATE
-- [ ] 设计中每个 API 调用必须有来源标注（优先：`knowledge_cards/{platform}_api_whitelist.md`、`knowledge_cards/{platform}_api_reference.md`；兜底：CANN SDK 头文件路径；参考算子）
+- [ ] 设计中每个 API 调用必须有来源标注（优先：`knowledge_notes/{platform}_api_whitelist.md`、`knowledge_notes/{platform}_api_reference.md`；兜底：CANN SDK 头文件路径；参考算子）
 - [ ] 不得仅凭预训练知识断言 API 存在或不存在
 - [ ] 计算流程必须有 ASCII 数据流图
 - [ ] Smoke Test 至少 3 个用例

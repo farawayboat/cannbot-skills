@@ -93,7 +93,7 @@ disallowedTools: Edit, Write, NotebookEdit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` + `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；未覆盖时 Grep `$ASCEND_HOME_PATH/include/` 下 CANN 头文件确认 API 签名 |
+| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` + `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；未覆盖时 Grep `$ASCEND_HOME_PATH/include/` 下 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -127,7 +127,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
-- API 签名（优先）：`teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` + `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
+- API 签名（优先）：`teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` + `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
 - API 签名（兜底）：`$ASCEND_HOME_PATH/include/`（仅当知识卡片未覆盖时 Grep SDK 头文件）
 
 **Repo 模式**（`knowledge.mode == "repo"`）：

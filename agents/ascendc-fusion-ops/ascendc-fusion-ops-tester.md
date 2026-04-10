@@ -85,7 +85,7 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` + `{platform}_api_reference.md`；未覆盖再 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
+| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` + `{platform}_api_reference.md`；未覆盖再 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -119,7 +119,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
-- API 签名（首选）：`teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` / `{platform}_api_reference.md` / `{platform}_api_sync.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
+- API 签名（首选）：`teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` / `{platform}_api_reference.md` / `{platform}_api_sync.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
 - API 签名（兜底）：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
 
 **Repo 模式**（`knowledge.mode == "repo"`）：
@@ -156,7 +156,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | cannsim 执行指南 | `skills/cannsim/SKILL.md` | 使用 cannsim 时 |
 | 硬件规格 | `skills/ascendc-npu-arch/references/npu-arch-guide.md` | 估算 UB 容量时 |
 | 常见陷阱 | `skills/ascendc-precision-debug/references/common-traps.md` | 按需读取与测试相关的文件 |
-| 算子分类 | `teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md` | 判断算子类别时 |
+| 算子分类 | `teams/ascendc-fusion-ops-team/references/knowledge_notes/operator_classification_common.md` | 判断算子类别时 |
 
 **知识检索协议**：
 

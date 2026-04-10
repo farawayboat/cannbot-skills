@@ -86,8 +86,8 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` 与 `_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；兜底再 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
-| "编译错误说 API 不存在" | 可能是参数错误 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md`；若仍不确定再 Grep CANN 头文件二次确认 |
+| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` 与 `_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）；兜底再 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
+| "编译错误说 API 不存在" | 可能是参数错误 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md`；若仍不确定再 Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
 | "先写完代码再查文档" | 不查文档必有错 | 先 Read 文档 |
@@ -120,7 +120,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
-- API 签名（优先）：`teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` + `{platform}_api_reference.md` + `{platform}_api_sync.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
+- API 签名（优先）：`teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md` + `{platform}_api_reference.md` + `{platform}_api_sync.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
 - API 签名（兜底）：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件，仅当知识卡片未覆盖）
 
 **Repo 模式**（`knowledge.mode == "repo"`）：
@@ -172,7 +172,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
   重点：编译错误优先读 pitfalls_api、pitfalls_structure；运行时错误优先读 pitfalls_runtime、pitfalls_tiling
 
 **API 签名查询**：按优先级查询：
-1. 首先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md`（`{platform}` = `950_regbase` 或 `910b_membase`）确认 API 是否合法、是否支持当前 dtype
+1. 首先查 `teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md`（`{platform}` = `950_regbase` 或 `910b_membase`）确认 API 是否合法、是否支持当前 dtype
 2. 查 `{platform}_api_reference.md` 获取完整签名与参数说明
 3. 同步/通信类 API 查 `{platform}_api_sync.md`
 4. 仅当知识卡片未覆盖时，兜底 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认函数声明、模板参数、枚举值（最终权威）
@@ -196,8 +196,8 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 
 | 触发信号 | 搜索示例 |
 |---------|---------|
-| 首次使用某个 Vec::/Pipe:: API | 先 `Grep("ReduceMax", "teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md")`，兜底 `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
-| 涉及 FP8/BF16 等特殊 dtype | 先查 `knowledge_cards/{platform}_api_whitelist.md` 的 dtype 支持表，兜底 `Grep("FP8\|float8\|BF16", "$ASCEND_HOME_PATH/include/")` |
+| 首次使用某个 Vec::/Pipe:: API | 先 `Grep("ReduceMax", "teams/ascendc-fusion-ops-team/references/knowledge_notes/{platform}_api_whitelist.md")`，兜底 `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
+| 涉及 FP8/BF16 等特殊 dtype | 先查 `knowledge_notes/{platform}_api_whitelist.md` 的 dtype 支持表，兜底 `Grep("FP8\|float8\|BF16", "$ASCEND_HOME_PATH/include/")` |
 | 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "skills/ascendc-precision-debug/references/")` |
 | 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "skills/ascendc-precision-debug/references/")` |
 | 不确定某做法是否正确 | `Grep("<关键词>", "skills/*/references/")` |
@@ -216,7 +216,7 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 [ccec 编译错误]
 ├── "undefined reference to" → 链接错误
 │   ├── 符号在 kernel 文件中? → 检查 CMakeLists COMPUTE_UNIT / TILING_DIR
-│   └── 符号是 API 名? → 首先查 `knowledge_cards/{platform}_api_whitelist.md`；如未列出再 Read CANN SDK headers 确认平台是否支持
+│   └── 符号是 API 名? → 首先查 `knowledge_notes/{platform}_api_whitelist.md`；如未列出再 Read CANN SDK headers 确认平台是否支持
 │       ├── 不支持 → 写入 op_issues.json (severity=blocking)，停止修复
 │       └── 支持但签名不匹配 → 检查参数类型 / 模板参数
 ├── "no matching function" → 模板/类型错误

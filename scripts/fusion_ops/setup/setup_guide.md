@@ -214,7 +214,7 @@ python3 -m pytest tests/ -q
 │   ├── docs/knowledge/               # 知识库
 │   │   ├── notes/                    # 519 篇原子笔记
 │   │   │   ├── api/                  # API 参考卡片（407 篇）
-│   │   │   ├── knowledge_cards/      # 技术模式卡片
+│   │   │   ├── knowledge_notes/      # 技术模式卡片
 │   │   │   ├── pitfalls/             # 已知陷阱
 │   │   │   ├── hardware/             # 硬件规格
 │   │   │   ├── conventions/          # 编码规范

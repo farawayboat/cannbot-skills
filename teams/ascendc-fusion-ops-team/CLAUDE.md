@@ -44,19 +44,19 @@ knowledge:
 
 ## 知识卡片：API 速查表（优先查阅）
 
-`references/knowledge_cards/` 下有按平台整理的 API 知识卡片，**所有涉及 Ascend C API 的工作都应优先查阅这些卡片**，只有在卡片无法覆盖时才 Grep `$ASCEND_HOME_PATH/include/` 兜底：
+`references/knowledge_notes/` 下有按平台整理的 API 知识卡片，**所有涉及 Ascend C API 的工作都应优先查阅这些卡片**，只有在卡片无法覆盖时才 Grep `$ASCEND_HOME_PATH/include/` 兜底：
 
 | 卡片 | 平台 | 用途 |
 |------|------|------|
-| `references/knowledge_cards/950_regbase_api_whitelist.md` | ascend950 (regbase) | 可用 API 白名单、支持 dtype、分类检索 |
-| `references/knowledge_cards/950_regbase_api_reference.md` | ascend950 (regbase) | API 完整签名、参数说明、使用样例 |
-| `references/knowledge_cards/950_regbase_api_sync.md` | ascend950 (regbase) | Pipe/同步原语（SyncAll、PipeBarrier、Event 等） |
-| `references/knowledge_cards/910b_membase_api_whitelist.md` | ascend910b (membase) | 可用 API 白名单、支持 dtype |
-| `references/knowledge_cards/910b_membase_api_reference.md` | ascend910b (membase) | API 完整签名、参数说明、使用样例 |
-| `references/knowledge_cards/910b_membase_api_sync.md` | ascend910b (membase) | Pipe/同步原语 |
-| `references/knowledge_cards/910b_membase_fusion_patterns.md` | ascend910b (membase) | 融合模式：TBuf/TQue 链、buffer 复用、反例 |
-| `references/knowledge_cards/950_regbase_fusion_patterns.md` | ascend950 (regbase) | 融合模式：`__VEC_SCOPE__` 内 MicroAPI 链、RegTensor 复用 |
-| `references/knowledge_cards/fusion_precision_guide.md` | 通用 | 融合算子中间类型、累加顺序、精度传播 |
+| `references/knowledge_notes/950_regbase_api_whitelist.md` | ascend950 (regbase) | 可用 API 白名单、支持 dtype、分类检索 |
+| `references/knowledge_notes/950_regbase_api_reference.md` | ascend950 (regbase) | API 完整签名、参数说明、使用样例 |
+| `references/knowledge_notes/950_regbase_api_sync.md` | ascend950 (regbase) | Pipe/同步原语（SyncAll、PipeBarrier、Event 等） |
+| `references/knowledge_notes/910b_membase_api_whitelist.md` | ascend910b (membase) | 可用 API 白名单、支持 dtype |
+| `references/knowledge_notes/910b_membase_api_reference.md` | ascend910b (membase) | API 完整签名、参数说明、使用样例 |
+| `references/knowledge_notes/910b_membase_api_sync.md` | ascend910b (membase) | Pipe/同步原语 |
+| `references/knowledge_notes/910b_membase_fusion_patterns.md` | ascend910b (membase) | 融合模式：TBuf/TQue 链、buffer 复用、反例 |
+| `references/knowledge_notes/950_regbase_fusion_patterns.md` | ascend950 (regbase) | 融合模式：`__VEC_SCOPE__` 内 MicroAPI 链、RegTensor 复用 |
+| `references/knowledge_notes/fusion_precision_guide.md` | 通用 | 融合算子中间类型、累加顺序、精度传播 |
 
 **查询顺序**（设计、实现、调试均适用）：
 1. 先查 whitelist → 确认 API 是否存在、是否支持当前 dtype
@@ -105,7 +105,7 @@ knowledge:
 3. **Gate 严格执行**：`post_spec`、`post_design` 等门禁必须执行，失败必须修复再继续
 4. **产物唯一**：`output/{op_name}/{op_name}.asc` 是唯一 kernel 源文件，所有 `.asc` 的内容修改必须经过 agent 工具链，不得手工插入
 5. **Fragment 分片**：kernel 行数 > 400 或包含 >= 3 个独立算子步骤时必须启用分段开发
-6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先根据平台选读 `references/knowledge_cards/{950_regbase,910b_membase}_api_whitelist.md`（必读）和相关 pattern 卡片（`910b_membase_double_buffer_tque.md`、`910b_membase_transpose_small_c.md` 等），注入到子 Agent 的 Task prompt 中
+6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先根据平台选读 `references/knowledge_notes/{950_regbase,910b_membase}_api_whitelist.md`（必读）和相关 pattern 卡片（`910b_membase_double_buffer_tque.md`、`910b_membase_transpose_small_c.md` 等），注入到子 Agent 的 Task prompt 中
 
 ## 子 Agent 清单
 
@@ -153,7 +153,7 @@ Agent(
 | 新写一个 kernel | Read `references/workflows/kernel_direct_invoke.md`，从 D1 开始 |
 | 修编译错 | 直接 dispatch `compile-debugger` |
 | 修精度问题 | 直接 dispatch `precision-debugger` |
-| 询问 API / 范式 / 最佳实践 | 读取 `references/knowledge_cards/` 或 `skills/ascendc-*` 后直接回答 |
+| 询问 API / 范式 / 最佳实践 | 读取 `references/knowledge_notes/` 或 `skills/ascendc-*` 后直接回答 |
 
 ---
 
