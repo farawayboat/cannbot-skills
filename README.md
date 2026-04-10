@@ -57,7 +57,8 @@ skills/
 ├── skills/                      # 技能模块库
 ├── agents/                      # 子 Agent
 ├── teams/                       # 多 Agent 协同
-│   └── ops-direct-invoke/      # 算子直调开发流程
+│   ├── ops-direct-invoke/      # 算子直调开发流程
+│   └── ops-easyasc-dsl/         # python->ascendc算子开发
 └── tests/                       # 自动化测试框架
 ```
 

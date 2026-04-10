@@ -66,7 +66,8 @@ skills/
 ├── agents/            # Agent 定义（Subagents 创建）
 │   └── *.md           # Agent 配置文件
 ├── teams/             # Agent Teams 配置（Teams 协同）
-│   └── ops-direct-invoke/        # 算子直调开发
+│   ├── ops-direct-invoke/        # 算子直调开发
+│   └── ops-easyasc-dsl/          # python->ascendc算子开发
 └── docs/              # 项目规范文档
     └── STANDARDS.md           # 开发规范总集
  ```
