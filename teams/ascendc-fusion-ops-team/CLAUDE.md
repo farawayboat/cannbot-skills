@@ -102,7 +102,7 @@ knowledge:
 3. **Gate 严格执行**：`post_spec`、`post_design` 等门禁必须执行，失败必须修复再继续
 4. **产物唯一**：`output/{op_name}/{op_name}.asc` 是唯一 kernel 源文件，所有 `.asc` 的内容修改必须经过 agent 工具链，不得手工插入
 5. **Fragment 分片**：kernel 行数 > 400 或包含 >= 3 个独立算子步骤时必须启用分段开发
-6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先读取 `references/knowledge_cards/_pattern.md` 找到最相关的 pattern card 并注入到 Agent prompt
+6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先根据平台选读 `references/knowledge_cards/{950_regbase,910b_membase}_api_whitelist.md`（必读）和相关 pattern 卡片（`double_buffer_tque_910b.md`、`transpose_small_c_910b.md` 等），注入到子 Agent 的 Task prompt 中
 
 ## 子 Agent 清单
 

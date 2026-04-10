@@ -43,6 +43,27 @@ knowledge:
 
 纯问答（"什么是 regbase？"、"tiling 怎么设计？"）跳过环境检测。
 
+## 知识卡片：API 速查表（优先查阅）
+
+`references/knowledge_cards/` 下有按平台整理的 API 知识卡片，**所有涉及 Ascend C API 的工作都应优先查阅这些卡片**，只有在卡片无法覆盖时才 Grep `$ASCEND_HOME_PATH/include/` 兜底：
+
+| 卡片 | 平台 | 用途 |
+|------|------|------|
+| `references/knowledge_cards/950_regbase_api_whitelist.md` | ascend950 (regbase) | 可用 API 白名单、支持 dtype、分类检索 |
+| `references/knowledge_cards/950_regbase_api_reference.md` | ascend950 (regbase) | API 完整签名、参数说明、使用样例 |
+| `references/knowledge_cards/950_regbase_api_sync.md` | ascend950 (regbase) | Pipe/同步原语（SyncAll、PipeBarrier、Event 等） |
+| `references/knowledge_cards/910b_membase_api_whitelist.md` | ascend910b (membase) | 可用 API 白名单、支持 dtype |
+| `references/knowledge_cards/910b_membase_api_reference.md` | ascend910b (membase) | API 完整签名、参数说明、使用样例 |
+| `references/knowledge_cards/910b_membase_api_sync.md` | ascend910b (membase) | Pipe/同步原语 |
+
+**查询顺序**（设计、实现、调试均适用）：
+1. 先查 whitelist → 确认 API 是否存在、是否支持当前 dtype
+2. 再查 api_reference → 获取完整签名和调用约定
+3. 涉及同步/事件时 → 查 api_sync
+4. 仅当知识卡片里找不到时 → 回退 Grep `$ASCEND_HOME_PATH/include/`
+
+平台到前缀映射：`kernel_mode=regbase` → `950_regbase_*`（即 `950_regbase_api_*.md`），`kernel_mode=membase` → `910b_membase_*`（即 `910b_membase_api_*.md`）。注意：当前文件名以 `950_regbase_` / `910b_membase_` 为前缀，请按实际文件名读取。
+
 ## 工作模式
 
 ### 模式 1：开发新算子（Kernel 直调流程）
@@ -82,7 +103,7 @@ knowledge:
 3. **Gate 严格执行**：`post_spec`、`post_design` 等门禁必须执行，失败必须修复再继续
 4. **产物唯一**：`output/{op_name}/{op_name}.asc` 是唯一 kernel 源文件，所有 `.asc` 的内容修改必须经过 agent 工具链，不得手工插入
 5. **Fragment 分片**：kernel 行数 > 400 或包含 >= 3 个独立算子步骤时必须启用分段开发
-6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先读取 `references/knowledge_cards/_pattern.md` 找到最相关的 pattern card 并注入到 Agent prompt
+6. **知识加载**：在调度任何子 Agent 前，MasterAgent 先根据平台选读 `references/knowledge_cards/{950_regbase,910b_membase}_api_whitelist.md`（必读）和相关 pattern 卡片（`double_buffer_tque_910b.md`、`transpose_small_c_910b.md` 等），注入到子 Agent 的 Task prompt 中
 
 ## 子 Agent 清单
 
