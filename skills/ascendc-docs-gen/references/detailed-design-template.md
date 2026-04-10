@@ -9,7 +9,7 @@
 | 算子名称 | {算子名称} |
 | 算子类别 | {Reduction / Elementwise / Broadcast / Conversion / MatMul / ...} |
 | 支持数据类型 | {fp16 / fp32 / bf16 / ...} |
-| **目标芯片** | {Ascend910B / Ascend910_93 / Ascend950DT / Ascend950PR} |
+| **目标芯片** | {Ascend910B / Ascend910_93 / Ascend950DT / Ascend910PR} |
 | **目标架构** | {arch22 / arch35} |
 
 ### 1.2 算子功能
@@ -55,7 +55,7 @@ ${op_name}/
 │   ├── arch22/                 # Ascend910B/Ascend910_93 (DAV_2201)
 │   │   ├── ${op_name}_tiling.cpp  # Tiling实现
 │   │   ├── ${op_name}_tiling.h    # Tiling数据结构定义
-│   └── arch35/                 # Ascend950DT/Ascend950PR (DAV_3510)
+│   └── arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)
 ├── op_kernel/                  # Kernel侧实现
 │   ├── ${op_name}_arch22.cpp  # Kernel入口
 │   ├── ${op_name}_arch35.cpp  # Kernel入口
@@ -63,8 +63,8 @@ ${op_name}/
 │   │   ├── ${op_name}.h
 │   │   ├── ${op_name}_tiling_key.h
 │   │   └── ${op_name}_tiling_data.h
-│   └── arch35/                 # Ascend950DT/Ascend950PR (DAV_3510)
-├── op_api/                     # ACLNN接口（可选，框架支持自动生成）
+│   └── arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)
+├── op_api/                     # ACLNN接口
 │   ├── aclnn_${op_name}.h
 │   ├── aclnn_${op_name}.cpp
 │   ├── ${op_name}.h
@@ -138,6 +138,8 @@ ACLNN调用: aclnn${OpName}GetWorkspaceSize() → 分配workspace → aclnn${OpN
 ## 3. 实现方案
 
 ### 3.1 模板划分总览
+
+> **TilingKey 机制**：参考 `ascendc-custom-op-enhance` 技能的 `advanced-guide.md` 第47-103行
 
 **模板参数定义**：
 
@@ -234,13 +236,36 @@ __global__ __aicore__ void ${op_name}_template(
 
 #### 3.3.4 API 映射
 
-| 计算步骤 | Ascend C API | 说明 |
-|---------|-------------|------|
-| 数据搬入 | DataCopy | GM → UB |
-| 计算 | Add/Mul | UB 计算逻辑 |
-| 数据搬出 | DataCopy | UB → GM |
+| 计算步骤 | Ascend C API | 参数签名 | 平台验证 | 约束说明 | 替代方案 |
+|---------|-------------|---------|---------|---------|---------|
+| 数据搬入 | DataCopyPad\<T\> | (dst, src, DataCopyExtParams, DataCopyPadExtParams) | ✅ {DAV_2201/DAV_3510} | GM→UB: stride=bytes; 32B对齐 | - |
+| {计算步骤} | {API\<T, Template\>} | (完整参数列表) | ✅/❌ {DAV_2201/DAV_3510} | {对齐/类型/尺寸约束} | {不可用时的替代} |
+| 数据搬出 | DataCopyPad\<T\> | (dst, src, DataCopyExtParams) | ✅ {DAV_2201/DAV_3510} | UB→GM 无 padding 参数 | - |
 
-#### 3.3.5 数据流设计
+> **填写说明**：
+> - **参数签名**：必须包含完整的参数列表和模板参数
+> - **平台验证**：标注 ✅ 或 ❌，以及适用的芯片平台（DAV_2201/DAV_3510）
+> - **约束说明**：记录对齐要求、数据类型限制、尺寸限制等
+> - **替代方案**：当 API 不可用时的替代实现方式
+
+#### 3.3.5 API 验证记录
+
+> ⚠️ **以下每个 API 必须已查阅 `asc-devkit/docs/api/context/{API名称}*.md` 验证。**
+> 验证方法: 使用通配符搜索 `ls asc-devkit/docs/api/context/ | grep -i "^{APIName}"`
+
+| API 名称 | 官方文档路径 | 通配符搜索结果 | 验证状态 | 备注 |
+|---------|-------------|---------------|---------|------|
+| {API名称} | docs/api/context/{API}.md | {文件列表} | ✅ 已验证 / ❌ 不可用 / ⚠️ 有条件 | {说明} |
+
+**验证检查清单**：
+- [ ] 已用通配符搜索 API 所有变体文件
+- [ ] 已确认 API 在目标芯片架构（{arch}）上可用
+- [ ] 已确认 API 支持所需的数据类型（{dtypes}）
+- [ ] 已确认参数签名与官方文档一致
+- [ ] 已确认 tmpBuffer/对齐等约束条件
+- [ ] 如 API 不可用，已确定替代方案
+
+#### 3.3.6 数据流设计
 
 ```
 1. DataCopy: GM(x) → UB(inputX)
@@ -248,7 +273,7 @@ __global__ __aicore__ void ${op_name}_template(
 3. DataCopy: UB(output) → GM(y)
 ```
 
-#### 3.3.6 内存管理
+#### 3.3.7 内存管理
 
 | 内存区域 | 大小计算 | 说明 |
 |---------|---------|------|
@@ -256,6 +281,19 @@ __global__ __aicore__ void ${op_name}_template(
 | **输出 UB** | `tileLength * sizeof(T)` | 单次计算结果块 |
 | **临时缓冲区** | {大小} | {用途说明} |
 | **Workspace** | {大小} | Global Memory 工作区 |
+
+#### 3.3.8 UB 容量验证
+
+> ⚠️ **所有 Buffer 大小之和必须 ≤ 实际可用 UB 空间**
+
+| 平台 | 总 UB | 向量可用 | 系统保留 | 验证公式 |
+|------|-------|---------|---------|---------|
+| DAV_2201 (Ascend910B/Ascend910_93) | 192 KB | 184 KB | 8 KB | `sum(buffers) ≤ 184 * 1024` |
+| DAV_3510 (Ascend950DT/Ascend910PR) | 248 KB | 248 KB | 0 KB | `sum(buffers) ≤ 248 * 1024` |
+
+**查询方法**：`GetUBSizeInBytes()` 编译时常量，`GetRuntimeUBSize()` 运行时值
+
+**Buffer 总和验证**：{列出所有 InitBuffer 调用及其大小} = {总计} KB {✅/❌}
 
 ---
 
@@ -284,9 +322,9 @@ if constexpr (std::is_same_v<D_T_X, half> && IS_SPLIT == 1) {
 
 #### 3.4.4 API 映射
 
-| 计算步骤 | Ascend C API | 说明 |
-|---------|-------------|------|
-| {步骤1} | {API名称} | {功能描述} |
+| 计算步骤 | Ascend C API | 参数签名 | 平台验证 | 约束说明 | 替代方案 |
+|---------|-------------|---------|---------|---------|---------|
+| {步骤1} | {API\<T, Template\>} | (完整参数列表) | ✅/❌ {DAV_2201/DAV_3510} | {对齐/类型/尺寸约束} | {不可用时的替代} |
 
 #### 3.4.5 数据流设计
 
@@ -299,6 +337,8 @@ if constexpr (std::is_same_v<D_T_X, half> && IS_SPLIT == 1) {
 | 内存区域 | 大小计算 | 说明 |
 |---------|---------|------|
 | **输入 UB** | {大小} | {说明} |
+
+**UB 容量验证**：{同 3.3.8，验证 Buffer 总和 ≤ 可用 UB}
 
 ---
 
@@ -335,7 +375,7 @@ if constexpr (std::is_same_v<D_T_X, half> && IS_SPLIT == 1) {
 
 **必需**：`op_host/`, `op_kernel/`, `tests/`, `CMakeLists.txt`
 
-**可选**：`op_api/`（框架可自动生成）, `op_graph/`（图模式需要）
+**可选**：`op_graph/`（图模式需要）
 
 ---
 
