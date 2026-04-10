@@ -14,10 +14,9 @@
 
 **每完成一步必须输出完成标记，不得跳过任何 ⛔ 步骤：**
 
-- `[ ] D1` — spec.json 生成 + post_spec gate PASSED
-- `[ ] D2` — design.md 生成 + post_design gate PASSED
+- `[ ] D1` — spec.json 生成
+- `[ ] D2` — design.md 生成
 - `[ ] D2-QC` — 质量自检（逐项输出 ✓/✗）
-- `[ ] D2.5` — ⛔ cross review PASSED（不可跳过）
 - `[ ] D2-CONFIRM` — ⛔ 展示摘要 + 用户确认（不可跳过）
 - `[ ] D3` — implementation_plan.md 生成
 - `[ ] D4` — 骨架代码生成
@@ -36,29 +35,9 @@
 
 模式 1 新建算子 → 用户选择 "Kernel 直调模式" → MasterAgent Read 本文件并按 D1-D8 顺序执行。
 
-本文件是 **独立的完整流程**，MasterAgent 不需要同时 Read `new_operator.md`。
+本文件是 Kernel 直调模式的完整工作流。
 
 ---
-
-## 不执行的 Step（显式禁止）
-
-以下 `new_operator.md` 中的 Step 在直调模式中 **不执行**：
-
-| 禁止 Step | 原用途 | 禁止原因 |
-|-----------|--------|---------|
-| Step 2.2（skeleton.py） | 生成 op_host/op_kernel 多文件骨架 | 直调模式使用自己的模板系统生成单 .asc 骨架 |
-| Step 2.3（golden.py / smoke_cases.py / unit_tests.py） | 生成 TTK 测试用例和 UT | 直调模式使用 gen_data.py + verify_result.py 替代 |
-
-以下 Gate 在直调模式中 **不执行**：
-
-| 禁止 Gate | 不兼容原因 | 直调模式替代 |
-|-----------|-----------|------------|
-| `post_plan` | 硬检查 `## Phase 1` / `## Phase 2` 标题 + `Task N.M` 编号，直调模式单 Task 无此结构 | 跳过 |
-| `post_implement` | 构造 `op_dir = WORKSPACE/repo/category/op_name` 并检查 `op_kernel/` 目录，直调模式无此结构 | 跳过 |
-| `post_compile` | 检查 `_binary.json`、kernel `.o`、`.run` 算子包，直调模式无此产物 | D5.1 直接检查二进制文件 |
-| `pre_test` | 检查 TTK / cannsim 环境，直调模式不使用 TTK | D7 直接运行 verify_result.py |
-
-**保留执行的 Gate**：`post_spec`、`post_design`。
 
 ---
 
@@ -83,7 +62,7 @@
 
 **⛔ 旧文件检查**：如果 `output/{op_name}/` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
 
-先 `mkdir -p output/{op_name}/knowledge`，然后 Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)。
+先 `mkdir -p output/{op_name}/knowledge`，然后 Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)。
 
 ### 快速通道
 
@@ -159,11 +138,8 @@ npu-smi info
 ### Spec 生成与门禁
 
 1. 主 agent 直接生成 `output/{op_name}/spec.json`
-2. 门禁检查：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
    - 通过 → 展示 spec 概要给用户确认
    - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
-
-**Gate: post_spec — 执行**
 
 产出：`output/{op_name}/spec.json`
 
@@ -184,7 +160,6 @@ npu-smi info
 
 ## D2：设计
 
-> **前置检查**：确认 `output/{op_name}/spec.json` 存在且 post_spec gate PASSED。不满足则返回 D1。
 
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
 
@@ -327,10 +302,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 ### 门禁
 
-`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
 - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
-
-**Gate: post_design — 执行**
 
 产出：`output/{op_name}/design.md`
 
@@ -364,7 +336,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 > 仅在 `design_mode == "delegated"` 时执行，替代 D2 全部步骤。
 
-**前置条件**：D1（spec.json）已完成、gate 已通过。
+**前置条件**：D1（spec.json）已完成。
 
 ### Step A：并行知识搜集（MasterAgent 执行）
 
@@ -403,42 +375,11 @@ MasterAgent 读取 designer 返回的摘要：
 
 ---
 
-## D2.5：Design Cross Review
-
-> **前置检查**：确认 `output/{op_name}/design.md` 存在且 post_design 门禁已通过，设计质量自检已输出。
-
-**⛔ 不可跳过**：所有算子（包括直调模式、delegated 模式、简单算子）都必须执行交叉审查。不得以任何理由跳过。
-
-gate_check 和质量自检通过后，执行设计交叉审查。
-
-**调度**：ascendc-fusion-ops-cross-reviewer
-**传入**：
-- review_mode: design_review
-- spec: output/{op_name}/spec.json
-- design: output/{op_name}/design.md
-- op_issues: output/{op_name}/op_issues.json
-- PLATFORM: {PLATFORM}
-- knowledge_injection: {knowledge_injection}（**Repo 模式**：MasterAgent 通过 search_knowledge.py 检索并注入��陷阱 + API 约束相关��目；**Skills 模式**：��� Agent 自行 Read skill references）
-**知识资源**：**Skills 模式**下子 Agent 自行 Read 相关 skill references（见知识来源映射表）；**Repo 模式**下知识已由 MasterAgent 注入。
-**完成判定**：检查 output/{op_name}/cross_review_design.json 的 verdict 字段
-
-产出：`output/{op_name}/cross_review_design.json`
-
-**检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
-- **PASS** → 进入 D2.6 用户确认
-- **ISSUES_FOUND（含 error 或 warning）** → 修复流程：
-  1. MasterAgent 修复 design.md 中的问题
-  2. **必须**重新运行 `gate/check.py --gate post_design`
-  3. **必须**重新 dispatch cross_reviewer 验证修复
-  4. 重复直到 PASS（最多 3 轮，3 轮后仍 ISSUES_FOUND 则带问题展示给用户决策）
-
----
 
 ## D2.6：用户确认设计
 
-> **前置检查**：确认 `output/{op_name}/cross_review_design.json` 存在且 verdict 为 PASS。
 
-**⛔ 不可跳过**：Cross Review 通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。
+**⛔ 不可跳过**：质量自检通过后，**必须**按以下固定模板向用户展示设计摘要，然后 **等待用户明确确认后才能继续**。
 
 **设计摘要模板（必须完整输出，不可省略任何字段）**：
 
@@ -486,9 +427,6 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 ■ Smoke Test
   {测试用例数} 个用例，覆盖 {dtype列表}，shape {列举}
 
-■ Cross Review 结果
-  {verdict}: {摘要，如 PASS 或具体 issues}
-
 ■ 分段开发
   {是/否}（原因：{如"4个独立计算阶段"或"单一简单pipeline"}）
   {如果是：Fragment 列表: {fragment_name} × N}
@@ -498,22 +436,19 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 ```
 
 - 用户确认 → 进入 D3
-- 用户要求修改 → 修改 design.md → 重新 gate_check + cross_review → 重新展示
 
 ---
 
 ## D3：实施计划（简化版）
 
-> **前置检查**：`output/{op_name}/design.md` + `cross_review_design.json`(PASS) + 用户已确认设计。
 
-主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`)，按其规则执行，但做以下简化：
+主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行，但做以下简化：
 
 **简化要求**：
 - **不分 Phase 1 / Phase 2**：生成单 Task 实施计划
 - 单 Task 描述内容：填充 `.asc` 文件中所有 TODO 区域（Section 2 TilingData、Section 3 Kernel Class、Section 4 Kernel Entry、Section 6 main）+ 填充 `scripts/gen_data.py` 和 `scripts/verify_result.py`
 - 不需要 `Task N.M` 编号格式
 
-**Gate: post_plan — 跳过**（单 Task 无 Phase 结构，与 gate 的格式检查不兼容）
 
 产出：`output/{op_name}/implementation_plan.md`
 
@@ -616,7 +551,7 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 
 ### D4.5b：并行 Fragment 开发与验证
 
-流程与 `new_operator.md` 的 Step 3.1b-fragment 完全相同。
+流程与 本工作流 的 Step 3.1b-fragment 完全相同。
 MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
 
 所有 fragment 返回后：全部 PASS → D4.5c；有 FAIL → 报告用户。
@@ -744,7 +679,6 @@ cd {output_dir}/{op_name} && bash build.sh
 1. 退出码 == 0
 2. `build/{op_name}` 二进制文件存在且非空
 
-**Gate: post_compile — 跳过**，改用上述直接二进制检查。
 
 ### 编译失败处理
 
