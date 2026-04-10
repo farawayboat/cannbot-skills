@@ -181,6 +181,32 @@ def check_sampling_config(config):
     return errors
 
 
+def check_cartesian_size(factors, sampling_config):
+    warnings = []
+    max_cases = sampling_config.get('max_cases', 2000)
+
+    total = 1
+    l0_enum_factors = []
+    for key, value in factors.items():
+        if not isinstance(value, dict):
+            continue
+        if value.get('level', -1) == 0 and value.get('sampling') == 'enumerate':
+            candidates = value.get('candidates', [])
+            if isinstance(candidates, list) and len(candidates) > 1:
+                total *= len(candidates)
+                l0_enum_factors.append(f"{key}({len(candidates)})")
+
+    ratio = total / max_cases if max_cases > 0 else float('inf')
+    if ratio > 3:
+        warnings.append(
+            f"L0 笛卡尔积规模 ({total}) 超过 max_cases ({max_cases}) 的 3 倍 (比率 {ratio:.1f}x)。"
+            f" 根因可能在 s1 (candidates 过多) 或 s2 (约束不够紧)。"
+            f" L0 多值枚举因子: {', '.join(l0_enum_factors)}"
+        )
+
+    return warnings
+
+
 def print_summary(operator, n_factors, max_level, results):
     print(f"校验 s3 拓扑图: {operator}")
     print(f"  因子数: {n_factors}")
@@ -188,18 +214,27 @@ def print_summary(operator, n_factors, max_level, results):
     print()
 
     all_pass = True
-    for label, errs in results:
+    has_warnings = False
+    for label, errs, warn in results:
         if errs:
             print(f"[CHECK] {label:<20s} \u274c FAIL")
             for e in errs:
                 print(f"  - {e}")
             all_pass = False
+        elif warn:
+            has_warnings = True
+            print(f"[CHECK] {label:<20s} \u26a0 PASS (with warnings)")
+            for w in warn:
+                print(f"  - {w}")
         else:
             print(f"[CHECK] {label:<20s} \u2705 PASS")
 
     print()
     if all_pass:
-        print("校验通过: s3 拓扑图合法")
+        msg = "校验通过: s3 拓扑图合法"
+        if has_warnings:
+            msg += " (有警告)"
+        print(msg)
     else:
         print("校验失败: s3 拓扑图不合法")
     return all_pass
@@ -242,15 +277,17 @@ def main():
     level_errors = check_level_consistency(constraints, factor_info)
     coverage_errors = check_s3_coverage(factor_info, constraints)
     sampling_errors = check_sampling_config(sampling_config)
+    size_warnings = check_cartesian_size(factor_info, sampling_config)
 
     n_factors = len(factor_info)
     max_level = max((v.get('level', 0) for v in factor_info.values()), default=0)
 
     results = [
-        ('s3 因子字段', factor_errors),
-        ('层级一致性', level_errors),
-        ('覆盖完整性', coverage_errors),
-        ('采样配置', sampling_errors),
+        ('s3 因子字段', factor_errors, []),
+        ('层级一致性', level_errors, []),
+        ('覆盖完整性', coverage_errors, []),
+        ('采样配置', sampling_errors, []),
+        ('笛卡尔积规模', [], size_warnings),
     ]
 
     all_pass = print_summary(operator, n_factors, max_level, results)

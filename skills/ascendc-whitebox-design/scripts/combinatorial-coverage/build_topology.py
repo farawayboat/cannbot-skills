@@ -6,10 +6,11 @@
 提取候选值, 生成 s3_参数关系拓扑图.yaml。
 
 用法:
-    python build_topology.py <s1.yaml> <s2.yaml> <s3_output.yaml>
+    python build_topology.py <s1.yaml> <s2.yaml> <s3_output.yaml> [--max-cases 2000] [--seed 42]
 """
 
 import sys
+import argparse
 import yaml
 from collections import OrderedDict, deque
 from pathlib import Path
@@ -234,23 +235,29 @@ def assign_sampling(ftype, level, candidates):
     return 'enumerate'
 
 
-def build_shape_spec():
+def build_shape_spec(seed=42):
     return OrderedDict([
         ('strategy', 'random'),
-        ('seed', 42),
+        ('seed', seed),
         ('default_dim_size', [1, 2, 4, 8, 16, 32, 64, 128]),
         ('named_dims', []),
     ])
 
 
 def main():
-    if len(sys.argv) != 4:
-        print('用法: python build_topology.py <s1.yaml> <s2.yaml> <s3_output.yaml>')
-        sys.exit(1)
+    parser = argparse.ArgumentParser(description='参数关系拓扑图构建脚本（组合覆盖模式 Step 3）')
+    parser.add_argument('s1_path', help='s1_参数定义.yaml 路径')
+    parser.add_argument('s2_path', help='s2_约束定义.yaml 路径')
+    parser.add_argument('s3_output', help='s3_参数关系拓扑图.yaml 输出路径')
+    parser.add_argument('--max-cases', type=int, default=2000, help='用例数上限（默认 2000）')
+    parser.add_argument('--seed', type=int, default=42, help='随机种子（默认 42）')
+    args = parser.parse_args()
 
-    s1_path = Path(sys.argv[1])
-    s2_path = Path(sys.argv[2])
-    s3_path = Path(sys.argv[3])
+    s1_path = Path(args.s1_path)
+    s2_path = Path(args.s2_path)
+    s3_path = Path(args.s3_output)
+    max_cases = args.max_cases
+    seed = args.seed
 
     if not s1_path.exists():
         print(f'错误: 参数定义文件不存在: {s1_path}')
@@ -288,6 +295,10 @@ def main():
             io_type = 'intermediate'
 
         sampling = assign_sampling(ftype, level, candidates)
+        if ftype == 'value_range' and level == 0 and isinstance(candidates, dict):
+            param = param_map.get(param_name, {})
+            if param.get('type') in ('Attribute', 'Scalar'):
+                sampling = 'random'
 
         entry = OrderedDict()
         entry['type'] = ftype
@@ -298,7 +309,7 @@ def main():
             entry['candidates'] = candidates
         entry['sampling'] = sampling
         if ftype == 'shape' and sampling == 'derive':
-            entry['shape_spec'] = build_shape_spec()
+            entry['shape_spec'] = build_shape_spec(seed)
 
         output_factors[fname] = entry
 
@@ -314,13 +325,13 @@ def main():
     output['constraints'] = constraints
     output['sampling_config'] = OrderedDict([
         ('combination_strategy', 'cartesian'),
-        ('seed', 42),
+        ('seed', seed),
         ('shape_generation', OrderedDict([
             ('default_sizes', [1, 2, 4, 8, 16, 32, 64, 128]),
             ('boundary_sizes', [0, 1]),
             ('alignment', None),
         ])),
-        ('max_cases', 2000),
+        ('max_cases', max_cases),
     ])
 
     def _to_dict(obj):

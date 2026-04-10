@@ -18,43 +18,12 @@
 
 ---
 
-## Step 1：参数定义
-
-| # | 自检项 | 验证方式 |
-|---|--------|---------|
-| 1 | 参数完整性：s1 包含 def.cpp 中所有 INPUT/OUTPUT/ATTR（包括 aclnn 未暴露的参数） | 对比 def.cpp 注册的参数名与 s1 `parameters[].name` |
-| 2 | dtype 正确性：每个参数的 dtype 列表与目标平台的 aicoreConfig 匹配（含降级回退规则） | 对比 s1 `dtype_with_ranges[].dtype` 与 def.cpp 中目标平台对应的配置列 |
-| 3 | 列向量对齐：同一位置各参数 dtype 构成合法组合（def.cpp 多列配置按列对齐提取） | 检查 s1 中各参数的 dtype 数组长度一致，或确认 dtype 独立提取时有组合约束说明 |
-| 4 | Attribute 子类型正确：枚举属性 `is_enum: true` + 候选值列表；范围属性 `is_enum: false` + `value_range` | grep s1 YAML 中 `is_enum` 字段值与结构一致性 |
-| 5 | `validate_param_def.py` 校验通过（退出码 0，无 ERROR） | 执行脚本检查输出 |
-| 6 | 约束信息已收集：aclnn md 中的参数间约束信息已提取并记录，供 Step 2 使用 | 主 agent 确认（无遗漏的 shape/dtype/exist 约束） |
-| 7 | 产出物已写入输出目录（`s1_参数定义.yaml`） | 文件存在性检查 |
-
----
-
-## Step 2：约束定义
-
-| # | 自检项 | 验证方式 |
-|---|--------|---------|
-| 1 | Step 2.1 隐式约束脚本通过自检（self_check 通过），无 warnings | 脚本输出包含"自检通过"且无 WARN |
-| 2 | 子 agent prompt 是否为 S2 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
-| 3 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
-| 4 | 子 agent 返回的显式约束中，每条 C-SHAPE-* calculate 是否有对应 C-DIM-* | 统计 C-SHAPE calculate 数 vs C-DIM 数 |
-| 5 | 子 agent 返回的约束 sources/target 全部引用 s2 factors 中已定义的 key | `validate_constraints.py` 自动检查 |
-| 6 | 无自环约束（source == target 且 `implicit` 不为 true） | `validate_constraints.py` 自动检查（环检测） |
-| 7 | DAG 无环（所有约束不构成循环依赖） | `validate_constraints.py` 自动检查（环检测） |
-| 8 | is_valid() 规则文档已保存到输出目录 | 文件存在性检查 |
-| 9 | `validate_constraints.py` 校验通过（退出码 0） | 执行脚本检查输出 |
-| 10 | 产出物 `s2_约束定义.yaml` 已写入输出目录 | 文件存在性检查 |
-
----
-
 ## Step 3：拓扑图构建
 
 | # | 自检项 | 验证方式 |
 |---|--------|---------|
 | 1 | `build_topology.py` 执行成功，输出因子数、约束数、最大层级 | 脚本输出正常 |
-| 2 | `validate_topology.py` 4 项检查全部 PASS（s3 因子字段 + 层级一致性 + 覆盖完整性 + 采样配置） | 脚本输出包含"校验通过" |
+| 2 | `validate_topology.py` 5 项检查全部 PASS（s3 因子字段 + 层级一致性 + 覆盖完整性 + 采样配置 + 笛卡尔积规模） | 脚本输出包含"校验通过" |
 | 3 | s3 中 `max_cases` 值与用户指定一致（Step 0 的用例数上限） | grep s3 中 `max_cases` 值 |
 | 4 | 产出物 `s3_参数关系拓扑图.yaml` 已写入输出目录 | 文件存在性检查 |
 
@@ -64,16 +33,33 @@
 
 | # | 自检项 | 验证方式 |
 |---|--------|---------|
-| 1 | prompt 是否为 S4 模板**原文**替换占位符后的完整内容，未经过转述/摘要 | 主 agent 确认 |
-| 2 | 替换后的 prompt 中 `{xxx}` 占位符是否已全部替换，无残留 | grep prompt 原文 |
-| 3 | `py_compile` gen 脚本通过（退出码 0） | 执行命令检查 |
-| 4 | gen 脚本执行成功生成 `cases.json`（退出码 0，文件存在） | 执行命令 + 文件存在性检查 |
-| 5 | `cases.json` 中每个 Tensor 输入参数都包含 `value_range` 字段 | python 检查 cases.json |
-| 6 | `cases.json` 中每个 case 包含唯一 `case_id` 字段（`"case_0"` 格式顺序编号） | python 检查 cases.json |
-| 7 | `cases.json` 用例数 <= `max_cases` | python 检查 `len(cases)` |
-| 7.1 | `cases.json` 中所有 shape 的总元素数 ≤ 1,000,000（无超过 1M 的 tensor） | python 检查 cases.json 中每个 shape 的元素数 |
-| 8 | LEVEL_0_FACTORS 从 s3 动态提取（脚本中包含 `yaml.safe_load` 读取 s3） | grep gen 脚本 |
-| 9 | 产出物 `gen_{operator}_cases.py` 和 `cases.json` 已写入输出目录 | 文件存在性检查 |
+| 1 | gen 脚本执行成功生成 `cases.json`（退出码 0，文件存在） | 执行命令 + 文件存在性检查 |
+| 2 | 最精校验：结构摘要 — Tensor 有 value_range（VR）、Attribute 有 value（VAL）、所有参数有 param_type、shape 最大元素数 ≤ 1M | `python -c "import json,math;..."` 摘要（~300 tokens） |
+| 3 | LEVEL_0_FACTORS 从 s3 动态提取（脚本中包含 `yaml.safe_load` 读取 s3） | grep gen 脚本 |
+| 4 | 产出物 `gen_{operator}_cases.py` 和 `cases.json` 已写入输出目录 | 文件存在性检查 |
+
+**最精校验命令**（自检项 #2）：
+
+```python
+python -c "
+import json, math
+with open('cases.json') as f: cases = json.load(f)
+print(f'cases: {len(cases)}')
+c0 = cases[0]
+for p in c0:
+    fields = sorted(c0[p].keys())
+    vr = 'VR' if 'value_range' in c0[p] else ''
+    val = 'VAL' if 'value' in c0[p] else ''
+    print(f'  {p}: {fields} {vr} {val}')
+max_elem = max(math.prod(c['x1']['shape']) for c in cases)
+print(f'max_shape_elements: {max_elem}')
+"
+```
+
+主 agent 通过扫描输出判断：
+- 无 VR 的参数中，Attribute 类有 VAL 即正常，输出 Tensor 无 VR 也正常
+- 所有参数字段列表中都有 `param_type`
+- `max_shape_elements` ≤ 1,000,000
 
 ---
 
@@ -89,7 +75,7 @@
 | 6 | 测试方法名与 S5 模板一致（`test_basic`/`test_precision`/`test_precision_npu`/`test_debug`） | grep `--collect-only` 输出中 `<Function` 行 |
 | 7 | Debug 类收集数恰好为 3（通过 `pytest_generate_tests` 类名判断注入，非 fixture skip） | grep `--collect-only` 输出统计 |
 | 8 | 非 Debug 类各收集数 = `len(cases.json)` | grep `--collect-only` 输出统计 |
-| 9 | `_make_torch_data` 签名为 `(shape, seed=42)`，内部使用 `torch.randn` + `dtype=torch.float64` | grep pytest 脚本 |
+| 9 | `_make_torch_data` 签名为 `(shape, value_range, seed=42)`，内部使用 `torch.empty().uniform_` + `dtype=torch.float64` | grep pytest 脚本 |
 | 10 | golden reference 输入转 golden_dtype（fp16/bf16/fp32 输入用 float32 计算，模拟 NPU 内部精度），输出 dtype 由调用方从 case 声明显式传入 | grep pytest 脚本 |
 | 11 | golden reference 和 NPU 结果在相同 dtype 下直接比对（不额外转 float64） | grep pytest 脚本 |
 | 12 | `test_basic` 为单个方法（非多个拆分方法） | grep pytest 脚本中 `def test_basic` 数量 |

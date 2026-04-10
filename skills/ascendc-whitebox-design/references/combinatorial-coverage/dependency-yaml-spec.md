@@ -41,18 +41,6 @@
 | 必选参数的存在性 | `x1.exist: true`, `x2.exist: true` | 必选参数无需约束 |
 | value_range 默认值 | dtype 对应的默认取值范围 | 在参数定义中已定义 |
 
-### 约束命名规范
-
-约束 ID 采用 `{类型前缀}-{序号}` 格式：
-
-| 前缀 | 类型 | 示例 |
-|------|------|------|
-| `C-TYPE` | 类型约束 | `C-TYPE-001` |
-| `C-SHAPE` | 形状约束 | `C-SHAPE-001` |
-| `C-DIM` | 维度约束 | `C-DIM-001` |
-| `C-COND` | 条件/存在性约束 | `C-COND-001` |
-| `C-BCAST` | 广播约束 | `C-BCAST-001` |
-
 ---
 
 ## 因子节点 (Factor Node)
@@ -557,17 +545,6 @@ gen 脚本执行推导时，读取 `then` / `else` 子结构中的 `sources` 和
 ```
 
 ---
-
-## 约束类型功能分类
-
-| 分类 | 类型 | 功能 |
-|------|------|------|
-| 值推导 | `calculate`, `conditional_derive` | 从源因子计算目标因子的值 |
-| 维度断言 | `match` | 约束特定维度的等值关系 |
-| 广播兼容 | `broadcast_dim`, `broadcast_shape` | 检查形状广播兼容性 |
-| 类型兼容 | `convertible`, `inferable`, `inferable_filter` | 检查/推导类型兼容性 |
-| 条件验证 | `conditional` (require/ignore) | 纯验证规则，不产生值 |
-| 条件状态 | `conditional` (set_na) | 条件性设为不可用 |
 
 ## 约束类型速查表
 

@@ -1,5 +1,7 @@
 # Step 6 测试覆盖率综合报告 Prompt
 
+{global_rules}
+
 ## 角色
 
 你负责根据 s3 参数关系拓扑图和 cases.json，生成包含三个独立类别的测试覆盖率综合报告：

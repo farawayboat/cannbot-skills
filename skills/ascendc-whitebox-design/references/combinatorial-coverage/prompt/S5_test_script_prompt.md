@@ -1,9 +1,6 @@
 # Step 5 测试脚本编写 Prompt
 
-> **完整模板认证**：本 prompt 是完整模板（包含角色、铁律、输入、输出、文件结构要求、关键规则、
-> ✅/❌ 示例、常用命令、生成后自审清单、严格禁止等全部章节）。
-> 如果你收到的内容缺少上述任何章节标题，说明主 agent 未按 workflow 规定原文派发，
-> 请立即报告："收到不完整的 S5 prompt，请主 agent 检查是否原文派发"。
+> **全局规则（必须读取）**：读取 `references/combinatorial-coverage/global-rules.md`，其中所有规则对本 Step 强制生效。
 
 ## 角色
 
@@ -55,29 +52,9 @@ PrecisionNpu Execution Summary (N cases):
 
 ## 输入
 
-### cases.json
-路径: {cases_json_path}
-
-Step 4 产出的测试用例数据文件。每个用例是一个嵌套 dict，key 为参数名，内层 key 为属性名。
-
-访问方式：`case["{param}"]["dtype"]`、`case["{param}"]["shape"]` 等。不存在的参数属性值为 `null`。
-
-### 算子描述文档
-路径: {aclnn_md_path}
-
-aclnn 接口的 markdown 文档，用于提取：
-- golden reference 公式（算子的数学定义）
-- 参数间的约束条件（用于 test_basic 断言）
-- NPU API 函数签名（见 NPU API 发现流程）
-
-### s2 约束定义（可选参考）
-路径: {s2_path}
-
-约束定义文件，用于理解 test_basic 应检查哪些参数间一致性（如 shape 相等、dtype 一致、条件联动等）。
-
-## 输出
-
-`test_{operator}.py` — 一个完整的 pytest 文件。
+- cases.json 路径: {cases_json_path}
+- 算子描述文档路径: {aclnn_md_path}
+- s2 约束定义路径（可选参考）: {s2_path}
 
 ## 文件结构要求
 
@@ -103,7 +80,7 @@ DEFAULT_VALUES = {p["name"]: p["default_value"] for p in _s1["parameters"]
 # 3. 辅助函数
 def _shape_elements(shape): ...
 def _get_tol(dtype_str): ...
-def _make_torch_data(shape, seed=42): ...
+def _make_torch_data(shape, value_range, seed=42): ...
 
 # 4. Golden Reference（独立函数，test_precision 和 test_precision_npu 共用）
 def golden_reference_{operator}(..., out_dtype, ...):
@@ -182,43 +159,6 @@ def golden_reference_{operator}(..., out_dtype, {other_output_dtypes}, ...):
 
 **golden reference 核心流程**：获取输入 tensor → 按 aclnn 文档公式计算 → 将输出转为目标 dtype → return tuple。
 
-**运算工具箱**（按需选用，使用 torch CPU 基础运算实现公式）：
-
-```python
-# 逐元素运算
-torch.add, torch.sub, torch.mul, torch.div
-
-# 归约运算
-torch.mean(x, dim={axis}, keepdim=True)
-torch.sum(x, dim={axis}, keepdim=True)
-torch.max(x, dim={axis}, keepdim=True)
-
-# 数学函数
-torch.sqrt, torch.rsqrt, torch.exp, torch.log, torch.abs
-
-# 特殊值：正常无需特殊处理 inf/nan；如有文档描述的 clamp 等行为，按文档实现
-```
-
-**结构示意（公式必须从 aclnn 文档提取，禁止照搬此模板）**：
-
-```python
-def golden_reference_{operator}({input_params}, {attr_params}, out_dtype, {output_dtype_params}):
-    """
-    输入: golden_dtype tensor（由调用方转换）
-    输出: 每个 output tensor 转为对应目标 dtype
-    返回: tuple of tensor
-    """
-    # 1. 按 aclnn 文档公式实现计算（使用 torch CPU 基础运算）
-    {intermediate_vars} = {formula_steps}
-
-    # 2. 构造输出 tensor
-    {output1} = {expression}
-    {output2} = {expression}  # 如有多个输出
-
-    # 3. 转为对应目标 dtype 后返回
-    return {output1}.to(out_dtype), {output2}.to({output2_dtype}), ...
-```
-
 ### 5.4 输入数据构造
 
 cases.json 中每个参数块包含 `param_type` 字段（值来自 s1 参数定义：`Tensor` / `Attribute`）。test 脚本**必须根据 `param_type` 区分数据构造方式**：
@@ -248,25 +188,6 @@ def _make_torch_data(shape, value_range, seed=42):
     gen.manual_seed(seed)
     t = torch.empty(shape, dtype=torch.float64).uniform_(lo, hi)
     return t
-```
-
-**使用模式**（严格遵守 dtype 转换链）：
-```python
-input_f64 = _make_torch_data(shape, seed=42)
-input_dtype = DTYPE_MAP[case["{primary_input}"]["dtype"]]
-golden_dtype = torch.float32 if case["{primary_input}"]["dtype"] in ("float16", "bfloat16", "float32") else input_dtype
-
-# Golden 输入
-golden_input = input_f64.to(golden_dtype)
-# NPU 输入（clone 隔离）
-input_npu = input_f64.clone().to(input_dtype).npu()
-```
-
-**属性参数处理**（如有）：
-```python
-{attr_name} = case["{attr_name}"].get("value")
-if {attr_name} is None and "{attr_name}" in DEFAULT_VALUES:
-    {attr_name} = DEFAULT_VALUES["{attr_name}"]
 ```
 
 ### 5.5 精度对比
@@ -327,7 +248,7 @@ def test_precision_npu(self, case):
     if failed:
         print(f"xfail: Precision failed: {failed}\nFull results: {results}")
         pytest.xfail(f"Precision failed: {failed}\nFull results: {results}")
-    ```
+```
 
 **结果判定规则**：
 - `True` → 通过
@@ -364,12 +285,6 @@ def test_precision_npu(self, case):
         print(f"xfail: Precision failed: {failed}\nFull results: {results}")
         pytest.xfail(f"Precision failed: {failed}\nFull results: {results}")
 ```
-
-**关键原则**：
-- 精度失败（AssertionError）→ `xfail`：NPU 浮点精度差异是已知的、可接受的，标记为预期失败
-- 其他错误（RuntimeError 等）→ `raise`：说明算子本身有问题（Tiling 失败、Kernel 缺失等），必须标记为真实失败
-- **禁止**将所有错误统一用 `pytest.xfail` 吞掉
-- **禁止**将精度失败直接 `assert`（会导致 FAILED，污染测试报告）
 
 **rtol/atol 设置**（按输出 dtype 分档）：
 
@@ -435,19 +350,7 @@ def pytest_generate_tests(metafunc):
 
 ### 5.9 内存保护
 
-```python
-MAX_TENSOR_ELEMENTS = 2 * 1024 * 1024  # 2M elements
-
-def _shape_elements(shape):
-    if shape is None:
-        return 0
-    result = 1
-    for dim in shape:
-        result *= dim
-    return result
-```
-
-在 test_precision 和 test_precision_npu 中，shape 超限时 `pytest.skip()`。
+`MAX_TENSOR_ELEMENTS = 2 * 1024 * 1024`。在 test_precision 和 test_precision_npu 中，shape 超限时 `pytest.skip()`。
 
 ### 5.10 诊断打印
 
@@ -527,16 +430,6 @@ if case["{primary_input}"]["dtype"] == "float32":
     pytest.skip("todo")
 ```
 
-## 常用命令
-
-```bash
-python -m py_compile test_{operator}.py
-pytest test_{operator}.py --collect-only
-pytest test_{operator}.py -k "Test{Operator}PrecisionNpu" -v --tb=short
-pytest "test_{operator}.py::Test{Operator}PrecisionNpu::test_precision_npu[case_2]" -v --tb=short
-pytest test_{operator}.py -k test_debug -s
-```
-
 ## 生成后自审清单
 
 **完整性：**
@@ -558,39 +451,19 @@ pytest test_{operator}.py -k test_debug -s
 - [ ] 可选属性正确处理 null 默认值？带 `default_value` 的 Attribute 在 `value=None` 时是否使用默认值而非 skip？
 - [ ] rtol/atol 按输出 dtype 分档？
 
-**可执行性：**
-- [ ] `python -m py_compile` 无语法错误？
-- [ ] `pytest --collect-only` 能收集到用例？
-- [ ] parametrize ids 唯一？
-
-**精度端到端验证：**
-- [ ] 运行 `pytest test_{operator}.py -k Test{Operator}PrecisionNpu`（执行全部用例的 CPU golden vs NPU 精度对比）
-- [ ] 精确匹配单个失败用例排查：`pytest test_{operator}.py "Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`（注意：-k 是子串匹配，精确匹配必须用位置参数 `文件::类::方法[参数]`）
-- [ ] 统计通过/失败数，按两类分别记录：
-  - **XFAIL（精度失败）**：case id、输出 tensor、max_diff、mean_diff、rtol/atol
-  - **FAILED（其他错误）**：case id、错误类型、错误信息
+**排障与根因分析：**
+- [ ] 精确匹配单条用例排查：`pytest "test_{operator}.py::Test{Operator}PrecisionNpu::test_precision_npu[case_N]" -v --tb=long`
 - [ ] 精度失败（xfail）分析根因：golden reference 公式错误 / rtol/atol 过严 / NPU 实现差异 / dtype 转换问题
 - [ ] 其他错误（FAILED）分析根因：Tiling 失败 / Kernel 缺失 / 内存不足等
-- [ ] **打印 PrecisionNpu 全部用例执行汇总表**（必须输出，不允许省略）：
-  ```
-  PrecisionNpu Execution Summary (N cases):
-  | Category            | Total | PASSED | XFAIL | FAILED | SKIPPED |
-  |---------------------|-------|--------|-------|--------|---------|
-  | test_precision_npu  | {N}   | {P}    | {X}   | {F}    | {S}     |
-  ```
-  使用 `pytest -k Test{Operator}PrecisionNpu -v --tb=no` 获取结果，从输出中解析 PASSED/XFAIL/FAILED/SKIPPED 计数。
-  **无 NPU 环境时全部 SKIP 也必须打印汇总**，明确标注 `(NPU unavailable, all SKIPPED)`。
-  此汇总表必须在子 agent 的最终报告中输出，作为"文件已生成"的必要条件。
 
 **发现问题就修，修完再报告。**
 
 ## 严格禁止
 
-1. 禁止跳过铁律闸门——不跑 `py_compile`、`--collect-only`、`PrecisionNpu 全量` 就声称"文件已生成"。禁止只跑单条用例代替全量。PrecisionNpu 全量运行后**必须输出执行汇总表**（包含 PASSED/XFAIL/FAILED/SKIPPED 计数），即使全部 SKIP 也必须输出
+1. 禁止跳过铁律闸门——不跑 `py_compile`、`--collect-only`、`PrecisionNpu 全量` 就声称"文件已生成"。禁止只跑单条用例代替全量
 2. 禁止手写参数组合——必须从 cases.json 中读取全部用例
 3. 禁止假设 NPU 环境一定可用——使用 `pytest.importorskip("torch_npu")` 守护
 4. 禁止硬编码 golden reference 公式——必须从 aclnn 文档中提取
 5. 禁止使用 `assert (a == b).all()` 做浮点对比——使用 `torch.allclose`
 6. 禁止 golden 和 NPU 使用不同的随机数据做精度对比——必须共享同一份数据（clone 隔离）
 7. 禁止在 golden reference 中引入 numpy——全部使用 torch CPU 实现
-8. 禁止混淆精度失败与其他错误——精度失败必须 `pytest.xfail()`，其他错误（RuntimeError 等）必须 `raise` 原样抛出

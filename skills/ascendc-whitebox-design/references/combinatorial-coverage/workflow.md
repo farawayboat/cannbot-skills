@@ -16,7 +16,7 @@ Step 2  约束定义 (s2_约束定义.yaml)
             │
 Step 3  参数关系拓扑图构建 (s3_参数关系拓扑图.yaml)
             │
-Step 4  子 agent 编写用例生成脚本 (gen_{operator}_cases.py) → 输出 cases.json
+Step 4  主 agent 编写用例生成脚本 (gen_{operator}_cases.py) → 输出 cases.json
             │
 Step 5  子 agent 编写独立 pytest 脚本 (test_{operator}.py)，读取 cases.json
             │
@@ -24,6 +24,12 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
                 ├─ ALL PASS（A ≥ 95%, B ≥ 80%, C ≥ 80%）→ 合格
                 └─ 任一 FAIL → 列出各类别缺失项 → 修补 s3 → 回到 Step 4
 ```
+
+---
+
+## 全局规则
+
+所有 Step 强制生效。完整规则见 [global-rules.md](global-rules.md)。
 
 ---
 
@@ -52,6 +58,13 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 
 1. 用户显式提供路径 → 直接使用
 2. 用户未提供 → 根据 operator_name 在算子仓中自动搜索
+   - 搜索路径模式：`{仓名}/*/算子名/`，仓名限定为 `ops-nn`、`ops-cv`、`ops-math`、`ops-transformer`
+   - 即依次搜索以下路径（`算子名` 为 snake_case 形式，例如 `add_rms_norm`）：
+     - `ops-nn/*/add_rms_norm/`
+     - `ops-cv/*/add_rms_norm/`
+     - `ops-math/*/add_rms_norm/`
+     - `ops-transformer/*/add_rms_norm/`
+   - 找到任一匹配即停止，未找到则提示用户手动指定路径
 3. 自动搜索失败 → 提示用户手动指定路径
 4. **严格匹配算子名**：搜索时必须严格匹配算子名称对应的目录路径。
    - 允许大小写差异（如 `addrmsnorm` 匹配 `AddRmsNorm`），但**禁止匹配添加了额外字母/词缀的变体算子名**
@@ -70,22 +83,44 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 
 ### 参数确认
 
-所有信息收集并确认后，展示完整参数：
+所有信息收集并确认后，**必须使用 `question` 工具**向用户展示完整参数并等待确认，禁止跳过问询直接进入后续步骤。
 
-> "即将为 {算子名称} 生成组合覆盖测试用例：
+`question` 工具调用要求：
+- **header**：`"确认参数信息"`
+- **question**：展示完整参数声明（算子名称、描述文档路径、目标平台及核数/UB大小、输出目录、用例数上限）
+- **options**：
+  - `"确认，开始执行"` — 参数无误，按以上配置开始生成
+  - `"需要修改"` — 部分参数需要调整
+
+> 即将为 {算子名称} 生成组合覆盖测试用例：
 > - 算子名称：{算子名称}
 > - 描述文档：{文档路径}
-> - 目标平台：{platform}
+> - 目标平台：{platform}（{核数} 核, {UB}KB UB）
 > - 输出目录：{输出目录}
 > - 用例数上限：{max_cases}
 >
-> 目标平台 {platform}，将使用 {核数} 核、{UB}KB UB。结果输出到 {输出目录}。如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始解析文档。"
+> 如需修改核数、UB 大小，或有额外特殊条件需添加，请告知。确认后开始解析文档。
+
+**"需要修改"分支处理**：
+
+当用户选择"需要修改"时，**必须**使用 `question` 工具（`multiple: true`）列出所有可修改参数供用户多选，每个 option 需包含参数名及当前值。示例：
+
+- **header**：`"选择需要修改的参数"`
+- **multiple**：`true`
+- **options**：
+  - `"目标平台（当前：{platform}）"` — description 列出可选平台及其核数/UB
+  - `"输出目录（当前：{输出目录}）"` — description 提示可指定自定义路径
+  - `"用例数上限（当前：{max_cases}）"` — description 提示典型值范围
+  - `"其他特殊条件"` — description 提示可添加额外约束或测试需求
+
+用户多选后，针对所选参数**逐一收集新值**（可合并为一次 `question` 调用），收集完成后重新展示完整参数声明并再次等待用户确认。循环直到用户选择"确认，开始执行"。
 
 ```
-收集缺失项（一次性问完）
+收集缺失项（一次性问完，使用 question 工具）
   → 等用户回复
-  → 展示完整参数声明
-  → 等用户确认后进入 Step 1
+  → 展示完整参数声明（使用 question 工具）
+  ├─ 用户选择"确认，开始执行" → 进入 Step 1（禁止在用户确认前执行任何文件操作）
+  └─ 用户选择"需要修改" → 多选列出可修改参数 → 收集新值 → 重新展示完整参数声明 → 再次确认
 ```
 
 ---
@@ -100,59 +135,50 @@ Step 6  多类别覆盖率校验（子 agent 执行）→ 综合覆盖率报告�
 
 **校验脚本**：`scripts/combinatorial-coverage/validate_param_def.py`
 
-**主 agent 自检清单**：参考 [step-checklist.md](step-checklist.md#step-1参数定义)
+**主 agent 自检清单**：参考 [S1_param_definition_prompt.md](prompt/S1_param_definition_prompt.md#自检清单)
 
 ---
 
 ## Step 2：约束定义
 
+**子 agent prompt 模板**：参考 [S2_constraint_definition_prompt.md](prompt/S2_constraint_definition_prompt.md)
+
+**参考资料**：
+- [dependency-yaml-spec.md](dependency-yaml-spec.md) — 约束类型字段定义和示例
+
 **产出物**：`s2_约束定义.yaml`、`is_valid() 规则文档`（供 Step 4 使用）
 
-**规范**：参考 [constraint-extraction.md](constraint-extraction.md)
+**主 agent 流程**：
+- 读取 S2 prompt 模板原文（`references/combinatorial-coverage/prompt/S2_constraint_definition_prompt.md`）
+- 仅替换模板中明确定义的占位符（`{s1_path}`, `{aclnn_md_path}`, ...），**不得对模板内容进行转述、摘要或精简**
+- 将**完整的、替换后的模板原文**作为 Task 工具的 prompt 派发给子 agent（`subagent_type: "general"`）
+- **禁止**：主 agent 自行编写 prompt、选择性传递规则、省略模板中的示例/禁止项/检查清单
+- 审核子 agent 返回的 s2 产出物
 
-**子 agent prompt 模板**：参考 [S2_explicit_constraints_prompt.md](prompt/S2_explicit_constraints_prompt.md)
+**主 agent 派发前检查**：
+- prompt 为 S2 模板**原文**替换占位符后的完整内容，未经过转述/摘要
+- 替换后的 prompt 中 `{xxx}` 占位符已全部替换，无残留
 
-**脚本**：
-- `scripts/combinatorial-coverage/generate_implicit_constraints.py` — 生成隐式约束（Step 2.1）
-- `scripts/combinatorial-coverage/validate_constraints.py` — 校验 s2（Step 2.4）
-
-**子 agent 调用要点**：
-- 主 agent 将 [S2_explicit_constraints_prompt.md](prompt/S2_explicit_constraints_prompt.md) 中的占位符替换为实际路径后，通过 Task 工具（`subagent_type: "general"`）派发
-- 子 agent 返回**显式约束 YAML 片段**（含 C-TYPE/C-SHAPE/C-DIM/C-COND 等）和 **is_valid() 规则文档**
-- is_valid() 规则文档记录无法通过 DAG 推导链表达的跨因子互斥规则，需保存供 Step 4 gen 脚本使用
-
-**主 agent 自检清单**：参考 [step-checklist.md](step-checklist.md#step-2约束定义)
+**主 agent 自检清单**：参考 [S2_constraint_definition_prompt.md](prompt/S2_constraint_definition_prompt.md#自检清单)
 
 ---
 
 ## Step 3：参数关系拓扑图构建
 
+**脚本**：
+- `build_topology.py` — 读取 s1 + s2，构建 DAG + 拓扑排序 + 提取 candidates，输出 s3
+
 ```
-Step 3.1  脚本解析 s1 + s2 → 构建有向无环图（DAG）
-            - 节点 = factors 中的因子
-            - 有向边 = 显式约束（implicit: true 的约束不创建边）
-            - conditional（所有动作类型）、convertible 不创建边
-Step 3.2  拓扑排序 → 分层
-            - Level 0: 入度为 0（可独立采样的锚点因子）
-            - Level N: 依赖 Level 0~N-1 的因子（需推导）
-Step 3.3  从 s1 提取 candidates，生成 s3_参数关系拓扑图.yaml
-Step 3.4  运行校验脚本 validate_topology.py
-            - 仅校验 s3 新增字段（level, sampling, candidates, shape_spec）
-            - 校验 DAG 层级一致性（source level < target level）
-            - 校验采样配置（sampling_config）
-            - 不重复 Step 2.4 已校验的内容（YAML 结构、因子/约束基础字段、环检测等）
+python build_topology.py <s1.yaml> <s2.yaml> <s3_output.yaml> --max-cases {max_cases} --seed {seed}
 ```
+
+- `--max-cases`：Step 0 的用例数上限（默认 2000）
+- `--seed`：随机种子（默认 42）
+
+**校验**：
+- `validate_topology.py` — 5 项检查（s3 因子字段 + 层级一致性 + 覆盖完整性 + 采样配置 + 笛卡尔积规模预警）
 
 **产出物**：`s3_参数关系拓扑图.yaml`
-
-**脚本**：
-- `scripts/combinatorial-coverage/build_topology.py` — s1+s2 → s3（Step 3.1-3.3）
-- `scripts/combinatorial-coverage/validate_topology.py` — 校验 s3（Step 3.4）
-
-**核心价值**：
-- s3 是整个管线的**单一事实来源**
-- 为 Step 4 用例生成提供**采样顺序**（按 Level 逐层赋值）
-- 标识**独立采样因子**（Level 0）与**推导因子**（Level N+）及其推导链路
 
 **主 agent 自检清单**：参考 [step-checklist.md](step-checklist.md#step-3拓扑图构建)
 
@@ -160,19 +186,18 @@ Step 3.4  运行校验脚本 validate_topology.py
 
 ## Step 4：用例生成脚本编写
 
-**子 agent prompt 模板**：参考 [S4_gen_script_prompt.md](prompt/S4_gen_script_prompt.md)
+**参考规范**：[S4_gen_script_prompt.md](prompt/S4_gen_script_prompt.md)
 
 **产出物**：`gen_{operator}_cases.py` → 执行后生成 `cases.json`
 
-**数据源**：仅 `s3_参数关系拓扑图.yaml`（不读 s1、aclnn md、doc/ 报告）
+**上下文**：主 agent 已持有 s1、s3、is_valid_rules、global-rules（Steps 0-3 产物），无需重新读取。
 
 **主 agent 流程**：
-- 读取 S4 prompt 模板原文（`references/combinatorial-coverage/prompt/S4_gen_script_prompt.md`）
-- 仅替换模板中明确定义的占位符（`{s3_path}`, `{value_ranges_path}`, `{operator}`），**不得对模板内容进行转述、摘要或精简**
-- 将**完整的、替换后的模板原文**作为 Task 工具的 prompt 派发给子 agent（`subagent_type: "general"`）
-- **禁止**：主 agent 自行编写 prompt、选择性传递规则、省略模板中的示例/禁止项/检查清单
-- 审核子 agent 返回的脚本完整性
-- 执行脚本 → cases.json
+- 参考 S4 规范中的文件结构要求和输出格式
+- 根据 s3 因子/约束 + s1 参数类型 + is_valid_rules 兜底规则，编写 gen 脚本
+- 执行 `python gen_{operator}_cases.py` 生成 cases.json
+- 如遇语法/运行错误，修复后重新执行
+- 最精校验（见 step-checklist）
 
 **主 agent 自检清单**：参考 [step-checklist.md](step-checklist.md#step-4用例生成脚本编写)
 
@@ -248,12 +273,12 @@ validate_param_def.py (已有)
           │
           ▼
 generate_implicit_constraints.py (已有) ──→ s2_约束定义.yaml（基础版）
-                                                   │
-                                         Step 2.2  │ 子 agent 提取显式约束
-                                                   │   （含 C-DIM dimensions 传递约束）
-                                                     │   （参考 S2_explicit_constraints_prompt.md）
-                                         Step 2.3  │ 主 agent 合并 + 审核
-                                                   ▼
+                                               │
+                                     Step 2 子 agent:
+                                       2.2 提取显式约束（含 C-DIM）
+                                       2.3 合并约束
+                                               │
+                                               ▼
 validate_constraints.py ◄── s2_约束定义.yaml（完整版）
   (含结构校验 + 因子类型值合法性 + 约束类型字段完整性
    + DAG 环检测 + 隐式约束完整性 + dimensions 传递性检查)
@@ -268,8 +293,8 @@ validate_topology.py ◄─── 校验 s3 拓扑特性
          │
          ▼
 ┌───────────────────────────────────────────────┐
-│  gen_{op}_cases.py (子 agent 生成) ──→ cases.json │
-│    ↑ is_valid() 规则来自 Step 2.3 子 agent       │
+│  gen_{op}_cases.py (主 agent 生成) ──→ cases.json │
+│    ↑ is_valid() 规则来自 Step 2                    │
 │                                                    │
 │  test_{op}.py (子 agent 生成) ◄── 读取 cases.json  │
 │       │                                             │

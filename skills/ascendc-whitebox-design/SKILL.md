@@ -5,20 +5,21 @@ description: Ascend C 算子测试用例生成系统，支持白盒和组合覆�
 
 ## 当用户触发此 skill 时
 
-CRITICAL: 必须使用 AskUser 工具让用户选择测试模式，选择后再按路由规则加载对应模式的详细内容。禁止在选择模式之前展示任何模式的具体细节（如输入表、产物清单等）。
+CRITICAL: 先检测用户请求中是否已明确指定测试模式：
+- 若包含「组合覆盖」「combinatorial-coverage」「组合覆盖用例」等关键词 → 直接路由到组合覆盖模式
+- 若包含「白盒」「white-box」「whitebox」等关键词 → 直接路由到白盒模式
+- 若请求模糊（如"生成测试用例""算子用例生成"），则使用 question 工具让用户选择测试模式
 
-调用 AskUser 工具，header 为"选择测试模式"，options 为：
-- white-box: 白盒测试用例生成（分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例，支持 low/medium/high 三档覆盖级别）
-- combinatorial-coverage: 组合覆盖测试用例生成（基于算子描述文档，覆盖所有参数组合）
+选择/路由完成后，按下方「路由规则」处理。禁止在选择模式之前展示任何模式的具体细节（如输入表、产物清单等）。
 
 ## 路由规则
 
-用户选择模式后，按以下规则处理：
+- **智能路由（关键词检测）**：用户请求中已明确包含模式关键词时，跳过模式选择，直接进入对应模式。
+- **模糊请求**：使用 question 工具，header 为"选择测试模式"，options 为：
+  - white-box: 白盒测试用例生成（分析算子源码提取参数维度，自动枚举参数组合，生成可执行的白盒测试用例，支持 low/medium/high 三档覆盖级别）
+  - combinatorial-coverage: 组合覆盖测试用例生成（基于算子描述文档，覆盖所有参数组合）
 
-- **white-box**：
-  先展示「当用户选择白盒模式时」的内容，用户确认后再读取 `references/white-box/workflow.md`，从 Step 1 开始完整执行。
-- **combinatorial-coverage**：
-  先展示「当用户选择组合覆盖模式时」的内容，用户确认后再读取 `references/combinatorial-coverage/workflow.md`，从 Step 0 开始完整执行。
+各模式的详细执行流程见下方对应章节。
 
 ### 当用户选择白盒模式时
 
@@ -109,6 +110,14 @@ Ascend C 算子组合覆盖测试用例生成系统。
 ```
 
 确认信息后先读取工作流[`references/combinatorial-coverage/workflow.md`](references/combinatorial-coverage/workflow.md), 从 Step 0 开始完整执行。
+
+CRITICAL: 必须使用 question 工具确认算子名称，header 为"确认算子名称"，options 包含从用户请求中提取的算子名称（如有）及"其他"选项。用户确认后，才可读取工作流并开始执行。
+
+#### 执行约束（必须遵守）
+
+- **禁止提前探索**：在用户确认参数之前，**不得**搜索算子目录、读取算子源码、读取描述文档、读取工作流文件或执行任何文件操作。仅允许展示模式介绍文本和收集用户输入。
+- **禁止抢跑**：用户确认参数后，才可读取 `references/combinatorial-coverage/workflow.md` 并从 Step 0 开始执行。在 Step 0 的参数确认环节完成之前，**不得**进入 Step 1 及后续步骤。
+- **Step 0 衔接（强制）**：读取 workflow.md 后，**第一件事**必须是按 Step 0 要求用 question 工具一次性收集所有缺失的可选参数（描述文档路径/目标平台/输出目录/用例数上限/其他描述文件），然后将完整参数声明展示给用户并**等待用户确认**。用户确认完整参数之前，**不得**执行任何文件搜索、代码读取或进入 Step 1。
 
 #### 最终产物
 
