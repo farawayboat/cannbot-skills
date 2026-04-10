@@ -38,7 +38,7 @@ EXPECTED_INPUTS: dict[str, list[ExpectedInput]] = {
         ExpectedInput("hardware_spec", "hardware_spec.md"),
     ],
     "design": [
-        ExpectedInput("design guidelines", "design-guidelines.md"),
+        ExpectedInput("workflow (design appendix)", "kernel_direct_invoke.md"),
         ExpectedInput("programming guide", "ascendc_programming_guide.md"),
         ExpectedInput("tiling strategies", "tiling_strategies.md"),
         ExpectedInput("hardware_spec", "hardware_spec.md"),

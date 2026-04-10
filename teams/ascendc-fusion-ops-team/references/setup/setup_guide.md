@@ -210,7 +210,6 @@ python3 -m pytest tests/ -q
 │   │   ├── AGENT.md                  # Headless 模式指令（自动生成）
 │   │   ├── README.md                 # 用户文档
 │   │   └── references/
-│   │       ├── guidelines/           # 设计指南、模板
 │   │       ├── workflows/            # 工作流定义
 │   │       ├── setup/                # 环境配置（本文件所在目录）
 │   │       └── operator_catalog.json # 算子目录

@@ -9,8 +9,8 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 
 **算子设计专家**：给定 spec.json 和知识文件，完成设计文档的全流程生产：
 
-1. **设计文档生成**：基于 spec、知识、参考算子摘要，生成符合 design-guidelines.md 标准的 design.md
-2. **质量自检**：逐章对照 guidelines 的量化要求检查
+1. **设计文档生成**：基于 spec、知识、参考算子摘要，生成符合 `kernel_direct_invoke.md` 附录 A 标准的 design.md
+2. **质量自检**：逐章对照附录 A 的量化要求检查
 3. **交叉审查协调**：dispatch cross-reviewer 并根据审查结果自行修复
 4. **摘要输出**：返回结构化设计摘要给 MasterAgent
 
@@ -36,7 +36,7 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 | platform | 目标平台（910b-membase / 950-regbase） |
 | kernel_mode | regbase / dag / membase |
 | invoke_mode | full / direct |
-| design_guidelines_path | design-guidelines.md 路径 |
+| workflow_path | kernel_direct_invoke.md 中附录 A 的路径 |
 | user_design_prefs_path | 用户设计偏好文件路径（可选） |
 
 ---
@@ -120,7 +120,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 ### 标准启动步骤
 1. Read spec.json → 提取 op_name、category、platform、kernel_mode、inputs/outputs/attrs
 2. Read 所有知识文件（路径由 dispatch prompt 中的 knowledge_paths 提供）
-3. Read design-guidelines.md（路径由 dispatch prompt 提供）
+3. Read kernel_direct_invoke.md 附录 A（路径由 dispatch prompt 提供）
 4. Read 参考算子 gatherer 摘要文件（包含在 knowledge_paths 中）
 5. Read `output/{op_name}/user_design_prefs.md`（如存在，用户设计模板约束）
 6. Read `output/{op_name}/op_issues.json`（如存在）
@@ -137,8 +137,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | 常量 | 路径 |
 |------|------|
 | GATE_SCRIPT | `scripts/fusion_ops/gate/check.py` |
-| DESIGN_GUIDELINES | `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md` |
-| KERNEL_DECOMP_GUIDELINES | `teams/ascendc-fusion-ops-team/references/guidelines/kernel-decomposition-guidelines.md` |
+| WORKFLOW_DOC | `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md` (附录 A) |
 | OUTPUT_DIR | `output/{op_name}/` |
 
 ---
@@ -163,11 +162,11 @@ Read dispatch prompt 中提供的所有 knowledge_paths 文件：
 
 ### Step 3：读取设计指南
 
-Read design-guidelines.md，确认必须包含的章节列表和量化要求。
+Read kernel_direct_invoke.md 附录 A，确认必须包含的章节列表和量化要求。
 
 ### Step 4：写 design.md
 
-遵循 design-guidelines.md 的章节结构，写 `output/{op_name}/design.md`。
+遵循 kernel_direct_invoke.md 附录 A 的章节结构，写 `output/{op_name}/design.md`。
 
 **必填章节**（不可省略任何一个）：
 1. 基本信息
@@ -216,7 +215,7 @@ python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 - PASS → 进入质量自检
 - FAIL → 按 SUGGESTED ACTION 修复，重跑（最多 2 次）
 
-**质量自检**：对照 design-guidelines.md 的量化要求逐章检查，输出检查表：
+**质量自检**：对照 kernel_direct_invoke.md 附录 A 的量化要求逐章检查，输出检查表：
 ```
 设计质量自检：
 ✓ §1 基本信息 — 完整
@@ -225,7 +224,7 @@ python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 ```
 所有 ✓ 后继续。有 ✗ 的项先补充到 design.md 中再重跑 gate。
 
-**分段开发模式判定**：自检通过后，根据 `kernel-decomposition-guidelines.md` 评估是否启用分段模式。如果启用，在 design.md 中追加 `## Kernel Decomposition` 章节。
+**分段开发模式判定**：自检通过后，参考 `kernel_direct_invoke.md` 中的分段模式说明评估是否启用分段模式。如果启用，在 design.md 中追加 `## Kernel Decomposition` 章节。
 
 ### Step 6：交叉审查
 
@@ -311,7 +310,7 @@ partial_artifacts:
 ### 思维拦截表
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
-| "这个算子很简单，不需要这么多章节" | guidelines 不因简单而豁免 | 严格按 13 章节写 |
+| "这个算子很简单，不需要这么多章节" | 附录 A 规范不因简单而豁免 | 严格按 13 章节写 |
 | "这个 API 我知道怎么用" | 预训练知识可能过时 | 必须有知识来源标注 |
 | "cross-review 应该不会有问题" | 第一次设计经常有遗漏 | 认真读 review JSON 并修复 |
 | "差不多可以返回了" | 还没检查产出文件是否完整 | 逐项检查 S6 输出规范 |

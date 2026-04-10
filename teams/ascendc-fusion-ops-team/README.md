@@ -70,10 +70,7 @@ teams/ascendc-fusion-ops-team/
 ├── ARCHITECTURE.md        # 系统架构说明
 └── references/
     ├── workflows/
-    │   ├── kernel_direct_invoke.md   # 核心流程（D1-D8）
-    │   └── session_recovery.md       # 上下文恢复
-    ├── guidelines/
-    │   └── design-guidelines.md      # design.md 编写规范（含 fragment 分段）
+    │   └── kernel_direct_invoke.md   # 核心流程 + 附录 A（design 规范）
     ├── api_reference/                # 平台 API 白名单
     ├── knowledge_cards/              # 精选技术模式卡片
     ├── templates/                    # .asc 骨架模板

@@ -182,7 +182,7 @@ npu-smi info
 
 > **前置检查**：确认 `output/{op_name}/spec.json` 存在且 post_spec gate PASSED。不满足则返回 D1。
 
-主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
+主 agent 参考本文件末尾 [附录 A：Design 章节规范](#附录-a-design-章节规范) 中的设计规则执行。
 
 ### D2 Step A：资料搜集
 
@@ -329,19 +329,19 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 产出：`output/{op_name}/design.md`
 
 **⛔ 硬性检查点 1：设计质量自检（必须输出检查结果）**
-门禁通过后，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
+门禁通过后，MasterAgent 必须对照本文件末尾 [附录 A：Design 规范](#附录-adesign-规范) 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
 
 ```
 设计质量自检：
 ✓ §1 基本信息 — 完整
 ✓ §3 计算流程 — 有 ASCII 数据流图 + API 名称
 ✓ §6 Tiling 策略 — 有框架选择理由 + TilingKey 表
-✓ §13 Smoke Test — 3 个用例（guidelines 要求至少 3 个）
+✓ §13 Smoke Test — 3 个用例（附录 A 要求至少 3 个）
 ✗ §7 内存估算 — 缺少总 UB 占用 vs 容量对比 → 补充中...
 ...
 ```
 
-**自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
+**自检必须严格对照附录 A 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
 
 **⚠ 分段开发模式判定（必须执行）**：
 自检通过后，MasterAgent 评估是否启用分段开发模式：
@@ -382,7 +382,7 @@ knowledge_paths:
 platform: {PLATFORM}
 kernel_mode: {kernel_mode}
 invoke_mode: direct
-design_guidelines_path: teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md
+design_guidelines_ref: kernel_direct_invoke.md 附录 A（Design 规范）
 user_design_prefs_path: output/{op_name}/user_design_prefs.md
 """)
 ```
@@ -959,4 +959,50 @@ while round < max_rounds:
    bash build.sh --run
    python scripts/verify_result.py
    ```
-5. **下一步建议**：性能优化、扩展 dtype 支持、移植到完整算子模式等
+5. **下一步建议**：性能优化、扩展 dtype 支持、移植到完整算子模式
+
+---
+
+## 附录 A：Design 规范
+
+> design.md 由 MasterAgent（inline 模式）或 designer agent（delegated 模式）生成。无论哪种模式，都必须满足以下规范。本附录取代原 `references/guidelines/design-guidelines.md`。
+
+### A.1 design.md 必填章节
+
+每份 design.md 必须包含以下 13 个章节，缺一不可：
+
+1. **基本信息**：算子名 / 算子类型 / 目标平台 / kernel_mode / invoke_mode / 依赖 SoC
+2. **编程范式**：regbase / membase / dag + 选择理由 + 对应硬件约束
+3. **计算流程**：ASCII 数据流图（GM → UB → compute → UB → GM）；每步标注 API/指令与来源；dtype/shape 变化；类型提升/cast 点；多 dtype 路径分别绘制
+4. **数值格式**：输入 / 中间 / 输出 dtype；精度敏感算子必须说明量化格式（FP8/INT8 scale 方案）
+5. **性能策略**：Full-Load vs 分块判断；UB 占用估算；Reduce 策略（禁止 for+scalar reduce）；向量化 width 选择
+6. **Tiling 策略**：框架选择 + 理由；TilingKey 列表（每个 key 对应的 dtype/shape 条件）；TilingData 字段
+7. **TilingKey 编码规则**：key 命名规则；bit 分配（如 dtype_in << 8 | dtype_out << 4 | mode）；每个 key 值的含义
+8. **Buffer 策略**：每个 TBuf/TQue 的名字、大小公式、复用策略；总 UB 占用 ≤ UB 上限
+9. **计算流程（含 API）**：
+     - ASCII 数据流图（每一步标 API 名、输入/输出 shape/dtype）
+     - 每个 API 的来源（api_whitelist / api_reference / 头文件路径）
+     - 同步点（MTE2/V/MTE3）说明
+10. **Dtype 分发与精度提升**：
+      - 每种 dtype 的处理路径
+      - fp16/bf16 → fp32 提升点
+      - 精度容差建议
+11. **尾块处理**：不足 vector length 的尾部如何处理（mask / 单独 kernel / 标量补齐）
+12. **边界条件**：零维 / 空输入 / shape 为 1 的退化情况
+13. **Smoke Test 用例**：至少 3 个，覆盖 fp16/bf16/fp32 主路径 + 尾块 + 边界
+14. **风险项**：已知 pitfall 清单（从 pitfalls_* 知识中挑出与本算子相关的条目）
+
+### A.3 质量量化要求
+
+- §9 计算流程必须有 ASCII 数据流图，不得只有文字描述
+- §13 Smoke Test ≥ 3 个用例
+- 每个 API 必须有来源标注（不得凭记忆写）
+- TilingKey 数量 = dtype 组合数 × 特殊路径数（不能遗漏）
+- 内存估算必须给出数字（UB 总量 vs 占用），不得只写"足够"
+
+### 附录 B：参考资源
+
+- `skills/ascendc-kernel-dev/` — AscendC kernel 开发通用技能
+- `teams/ascendc-fusion-ops-team/references/templates/` — .asc 模板
+- `teams/ascendc-fusion-ops-team/references/api_reference/` — API 白名单
+- `docs/` (knowledge) — hardware_*, pitfalls_*, patterns_* 等等

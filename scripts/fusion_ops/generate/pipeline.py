@@ -200,7 +200,12 @@ def _prompt_path(filename: str) -> str:
 
 
 def _guidelines_path(filename: str) -> str:
-    return str(AGENT_DIR / "teams" / "ascendc-fusion-ops-team" / "references" / "guidelines" / filename)
+    # Deprecated: guidelines directory removed. Kept as stub for legacy callers.
+    return str(AGENT_DIR / "teams" / "ascendc-fusion-ops-team" / "references" / "workflows" / "kernel_direct_invoke.md")
+
+
+def _workflow_path(filename: str) -> str:
+    return str(AGENT_DIR / "teams" / "ascendc-fusion-ops-team" / "references" / "workflows" / filename)
 
 
 def _output_path(op_name: str, filename: str) -> str:
@@ -418,8 +423,8 @@ def _design_prompt(
 - 所有章节必须有实质性技术内容。如果某个设计决策尚未确定，直接给出你的最佳推荐方案
 - 违反以上任何一条，输出将被自动拒绝并消耗一次重试机会
 
-你是算子架构设计师。请先读取设计指南：
-Read("{_guidelines_path('design-guidelines.md')}")
+你是算子架构师。请参考工作流文档末尾的附录 A (design.md 规范)：
+Read("{_workflow_path('kernel_direct_invoke.md')}")
 
 ## 知识资源（请自行读取）
 - {_knowledge_path('ascendc_programming_guide.md', target_soc)}
