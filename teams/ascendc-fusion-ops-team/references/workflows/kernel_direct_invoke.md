@@ -34,15 +34,15 @@
 
 ## 适用条件
 
-模式 1 新建算子 → 用户选择 "Kernel 直调模式" → MasterAgent Read 本文件并按 D1-D8 顺序执行。
+用户发起新算子 Kernel 直调开发请求时，MasterAgent Read 本文件并按 D1-D8 顺序执行。
 
-本文件是 **独立的完整流程**，MasterAgent 不需要同时 Read `new_operator.md`。
+本文件是 **独立的完整流程**，是 Kernel 直调模式的唯一工作流。
 
 ---
 
 ## 不执行的 Step（显式禁止）
 
-以下 `new_operator.md` 中的 Step 在直调模式中 **不执行**：
+历史上完整算子流程曾包含下列步骤，在直调模式中 **不执行**：
 
 | 禁止 Step | 原用途 | 禁止原因 |
 |-----------|--------|---------|
@@ -83,7 +83,7 @@
 
 **⛔ 旧文件检查**：如果 `output/{op_name}/` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
 
-先 `mkdir -p output/{op_name}/knowledge`，然后 Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)。
+先 `mkdir -p output/{op_name}/knowledge`。Spec 应包含以下字段：`op_name`、`OpName`、`kernel_mode`（regbase/dag/membase）、`target_platform`（ascend910b/ascend950）、输入/输出 tensor 列表（含 name、dtype、shape、format）、数学定义、测试 shape 列表、数值约束（精度容忍度）和可选的参考算子路径。
 
 ### 快速通道
 
@@ -175,7 +175,7 @@ npu-smi info
 
 仅在用户主动提供 design template 时执行。**默认跳过，直接进入 D2。**
 
-触发条件：用户在需求中说"按模板生成 design"、"用这个设计模板"或附上了 design-template.md 的内容。
+触发条件：用户在需求中说"按模板生成 design"、"用这个设计模板"或附上了自定义设计模板。
 
 - 触发时 → 解析模板内容，记录到 `output/{op_name}/user_design_prefs.md`，作为 D2 的设计约束
 - 未触发 → 直接进入 D2，AI 全量生成
@@ -505,7 +505,7 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 
 > **前置检查**：`output/{op_name}/design.md` + `cross_review_design.json`(PASS) + 用户已确认设计。
 
-主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`)，按其规则执行，但做以下简化：
+主 agent 直接生成 `output/{op_name}/implementation_plan.md`（简化版，仅覆盖直调流程）：
 
 **简化要求**：
 - **不分 Phase 1 / Phase 2**：生成单 Task 实施计划
@@ -615,7 +615,7 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 
 ### D4.5b：并行 Fragment 开发与验证
 
-流程与 `new_operator.md` 的 Step 3.1b-fragment 完全相同。
+流程见 `references/guidelines/kernel-decomposition-guidelines.md`。
 MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
 
 所有 fragment 返回后：全部 PASS → D4.5c；有 FAIL → 报告用户。
