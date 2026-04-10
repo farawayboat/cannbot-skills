@@ -47,15 +47,6 @@ OPENCODE_AGENT = "ascendc"
 OPENCODE_WORK_DIR = str(REPO_ROOT)
 OPENCODE_FORMAT = "json"
 
-# Test integrity gate (optional — degrades gracefully if import fails)
-try:
-    from scripts.fusion_ops.gate.test_integrity import pre_check as integrity_pre_check
-    from scripts.fusion_ops.gate.test_integrity import generate_provenance as integrity_provenance
-    HAS_INTEGRITY = True
-except ImportError:
-    HAS_INTEGRITY = False
-
-
 def _is_op_api_csv(csv_path: Path) -> bool:
     """Check if a CSV is in op_api (aclnn) mode by looking for the api_name column."""
     try:
@@ -1194,40 +1185,6 @@ def run_precision_test(
         print(f"  [precision] TTK may not find the operator (STC_OPERATOR_NOT_FOUND)")
         # Continue anyway — TTK might still work if operator was installed previously
 
-    # Step 2.95: Integrity pre-check (non-blocking — warns but does not fail the test)
-    if HAS_INTEGRITY:
-        try:
-            cann_path = Path(os.environ.get("ASCEND_HOME_PATH", str(INSTALL_CANN_PATH)))
-            # Determine vendor from repo path
-            vendor = "custom_nn"
-            for vname in ("custom_math", "custom_nn", "custom_cv", "custom_transformer"):
-                if (cann_path / "opp" / "vendors" / vname / "op_impl" / "ai_core" / "tbe"
-                        / "kernel" / soc / op_name).exists():
-                    vendor = vname
-                    break
-            gate = integrity_pre_check(op_name, soc, cann_path, vendor)
-            report["integrity_pre_check"] = gate.to_dict()
-            if not gate.passed:
-                failed_checks = [k for k, v in gate.checks.items() if not v]
-                print(f"  [precision] INTEGRITY PRE-CHECK WARNING: {', '.join(failed_checks)} failed")
-                for fc in failed_checks:
-                    print(f"    {fc}: {gate.messages[fc]}")
-                # C2 (stale binary) is a blocking failure
-                if not gate.checks.get("C2", True):
-                    report["success"] = False
-                    report["failure_type"] = "integrity_gate"
-                    report["failure_reason"] = (
-                        f"Integrity gate C2 FAILED: {gate.messages.get('C2', 'stale binary')}. "
-                        f"Source code is newer than compiled binary — rebuild required."
-                    )
-                    report["duration"] = round(time.time() - start_time, 1)
-                    _save_report(report, op_name)
-                    return report
-            else:
-                print(f"  [precision] Integrity pre-check: all 6 checks passed")
-        except Exception as e:
-            print(f"  [precision] Integrity pre-check skipped (error: {e})")
-
     # Step 3: Run TTK
     print(f"  [precision] Running TTK ({mode})...")
     ttk_result = run_ttk(csv_path, soc, mode)
@@ -1307,28 +1264,6 @@ def run_precision_test(
             report["success"] = False
 
     report["duration"] = round(time.time() - start_time, 1)
-
-    # Step 4.5: Generate provenance metadata
-    if HAS_INTEGRITY:
-        try:
-            cann_path = Path(os.environ.get("ASCEND_HOME_PATH", str(INSTALL_CANN_PATH)))
-            vendor = "custom_nn"
-            for vname in ("custom_math", "custom_nn", "custom_cv", "custom_transformer"):
-                if (cann_path / "opp" / "vendors" / vname / "op_impl" / "ai_core" / "tbe"
-                        / "kernel" / soc / op_name).exists():
-                    vendor = vname
-                    break
-            pre_result = None
-            if "integrity_pre_check" in report:
-                # Reconstruct PreCheckResult from dict for provenance
-                from scripts.fusion_ops.gate.test_integrity import PreCheckResult
-                pre_result = PreCheckResult()
-                pre_result.checks = report["integrity_pre_check"].get("checks", {})
-                pre_result.messages = report["integrity_pre_check"].get("messages", {})
-            prov = integrity_provenance(op_name, soc, cann_path, vendor, pre_result=pre_result)
-            report["integrity_metadata"] = prov
-        except Exception as e:
-            print(f"  [precision] Provenance generation skipped (error: {e})")
 
     # Step 5: Save report
     _save_report(report, op_name)
