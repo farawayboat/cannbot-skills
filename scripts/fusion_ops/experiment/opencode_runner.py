@@ -340,15 +340,9 @@ def _assess_result(op_name: str, repo: str = "", category: str = "") -> tuple[st
     """
     op_output = OUTPUT_DIR / op_name
 
-    # Check spec
-    spec_path = op_output / "spec.json"
-    if not spec_path.is_file():
-        return "FAILED", "spec"
-
-    # Check design
-    design_path = op_output / "design.md"
-    if not design_path.is_file():
-        return "FAILED", "design"
+    # Note: spec.json and design.md are checked by gates during evaluation.
+    # Here we only need code to exist — missing spec/design will cause
+    # gate failures and lower scores, but should not block evaluation.
 
     # Check implementation in output dir (excluding snapshots)
     _exclude_dirs = {"original", "generated"}
@@ -356,7 +350,8 @@ def _assess_result(op_name: str, repo: str = "", category: str = "") -> tuple[st
 
     # Also check the target repo directory
     if not has_impl and repo and category:
-        repo_dir = WORKSPACE / repo / category / op_name
+        from scripts.fusion_ops.config import cfg as _cfg
+        repo_dir = _cfg.repos.get(repo, WORKSPACE / repo) / category / op_name
         has_impl = _has_impl_files(repo_dir)
 
     if not has_impl:
@@ -544,9 +539,9 @@ def run_opencode_session(
             break
 
         # Determine if continuation is worthwhile
-        if not milestones["spec"]:
-            # No spec at all — initial session failed fundamentally, don't retry
-            print(f"  [{op_name}] No spec.json produced. Skipping continuation.")
+        if not any(milestones.values()):
+            # Nothing produced at all — session failed fundamentally
+            print(f"  [{op_name}] No artifacts produced. Skipping continuation.")
             break
 
         print(f"  [{op_name}] Incomplete. Starting continuation {attempt + 1}/{MAX_CONTINUATIONS}...")
