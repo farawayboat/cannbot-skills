@@ -19,6 +19,7 @@ import glob
 import argparse
 import logging
 import re
+from dataclasses import dataclass
 import numpy as np
 import torch
 
@@ -32,6 +33,17 @@ DTYPE_MAP = {
     6: ('fp16', np.float16, 2),
     7: ('fp32', np.float32, 4),
     8: ('bf16', np.uint16, 2),
+}
+
+# 类型名到 torch dtype 的映射
+_TYPE_NAME_TO_TORCH = {
+    'bf16': torch.bfloat16,
+    'fp16': torch.float16,
+    'fp32': torch.float32,
+    'int8': torch.int8,
+    'int16': torch.int16,
+    'int32': torch.int32,
+    'int64': torch.int64,
 }
 
 # 容差标准映射表（基于 PyPTO 代码库实践）
@@ -99,6 +111,19 @@ def get_tolerance_by_dtype(dtype, custom_rtol=None, custom_atol=None):
     return TOLERANCE_MAP.get(dtype, (1e-3, 1e-3))
 
 
+def _parse_csv_metadata(csv_file):
+    """从 CSV 文件中解析 dtype 和 shape 元数据"""
+    dtype, shape = None, None
+    with open(csv_file, 'r') as f:
+        for line in f:
+            if line.startswith('dtype,'):
+                dtype = int(line.split(',')[1].strip())
+            elif line.startswith('shape,'):
+                shape_str = line.split(',')[1].strip()
+                shape = tuple(map(int, shape_str.split('x')))
+    return dtype, shape
+
+
 def read_jit_data(filename):
     """读取 jit 生成的数据文件，自动检测数据类型"""
     csv_file = filename.replace('.data', '.csv')
@@ -106,13 +131,7 @@ def read_jit_data(filename):
     dtype = None
     shape = None
     if os.path.exists(csv_file):
-        with open(csv_file, 'r') as f:
-            for line in f:
-                if line.startswith('dtype,'):
-                    dtype = int(line.split(',')[1].strip())
-                elif line.startswith('shape,'):
-                    shape_str = line.split(',')[1].strip()
-                    shape = tuple(map(int, shape_str.split('x')))
+        dtype, shape = _parse_csv_metadata(csv_file)
 
     if dtype is None:
         logger.warning(f"  警告: 未找到 CSV 文件，无法确定数据类型")
@@ -122,27 +141,14 @@ def read_jit_data(filename):
         logger.warning(f"  警告: 未知的数据类型 {dtype}")
         return None, None
 
-    type_name, np_dtype, bytes_per_element = DTYPE_MAP[dtype]
-
-    data_bytes = np.fromfile(filename, dtype=np.uint8)
-    
-    if type_name == 'bf16':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.bfloat16)
-    elif type_name == 'fp16':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.float16)
-    elif type_name == 'fp32':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.float32)
-    elif type_name == 'int32':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.int32)
-    elif type_name == 'int64':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.int64)
-    elif type_name == 'int8':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.int8)
-    elif type_name == 'int16':
-        data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch.int16)
-    else:
+    type_name, np_dtype, _ = DTYPE_MAP[dtype]
+    torch_dtype = _TYPE_NAME_TO_TORCH.get(type_name)
+    if torch_dtype is None:
         logger.warning(f"  警告: 数据类型 {type_name} (dtype={dtype}) 暂不支持")
         return None, None
+
+    data_bytes = np.fromfile(filename, dtype=np.uint8)
+    data_tensor = torch.frombuffer(data_bytes.tobytes(), dtype=torch_dtype)
     
     if shape is not None:
         data_tensor = data_tensor.reshape(shape)
@@ -156,8 +162,24 @@ def read_golden_data(filename, dtype):
     return golden_tensor
 
 
-def compare_with_golden(jit_data, golden_data, name, dtype=None, verbose=True, custom_rtol=None, custom_atol=None):
+@dataclass
+class CompareConfig:
+    """对比配置参数"""
+    dtype: object = None
+    verbose: bool = True
+    custom_rtol: float = None
+    custom_atol: float = None
+
+
+def compare_with_golden(jit_data, golden_data, name, config=None):
     """对比 jit 结果与 golden 结果"""
+    if config is None:
+        config = CompareConfig()
+    dtype = config.dtype
+    verbose = config.verbose
+    custom_rtol = config.custom_rtol
+    custom_atol = config.custom_atol
+
     if jit_data.dtype != golden_data.dtype:
         logger.info(f"\n{name}: ✗ FAIL")
         logger.info(f"  数据类型不一致: jit={jit_data.dtype}, golden={golden_data.dtype}")
@@ -260,6 +282,58 @@ def setup_logging(work_dir, golden_dir):
     return operator_name
 
 
+def _compare_checkpoints(checkpoints, tensor_dir, golden_base_dir, config):
+    """逐个对比检查点的 jit 和 golden 数据，返回结果列表"""
+    logger.info("\n" + "=" * 80)
+    logger.info("步骤 4：对比 jit 和 golden 数据")
+    logger.info("=" * 80)
+
+    results = []
+    for checkpoint_name in checkpoints:
+        result = _compare_single_checkpoint(
+            checkpoint_name, tensor_dir, golden_base_dir, config)
+        results.append(result)
+    return results
+
+
+def _compare_single_checkpoint(checkpoint_name, tensor_dir, golden_base_dir, config):
+    """对比单个检查点的 jit 和 golden 数据"""
+    jit_pattern = os.path.join(tensor_dir, f"{checkpoint_name}_*.data")
+    jit_files = sorted(glob.glob(jit_pattern))
+
+    if not jit_files:
+        logger.warning(f"\n{checkpoint_name}: 未找到 jit 文件")
+        return (checkpoint_name, False)
+
+    golden_file = _find_golden_file(golden_base_dir, checkpoint_name)
+    if not golden_file:
+        return (checkpoint_name, False)
+
+    jit_file = jit_files[0]
+    logger.info(f"\n使用文件:")
+    logger.info(f"  jit: {os.path.basename(jit_file)}")
+    logger.info(f"  golden: {os.path.basename(golden_file)}")
+
+    jit_data, dtype = read_jit_data(jit_file)
+    golden_data = read_golden_data(golden_file, dtype)
+
+    cfg = CompareConfig(
+        dtype=dtype, verbose=config.verbose,
+        custom_rtol=config.custom_rtol, custom_atol=config.custom_atol)
+    match = compare_with_golden(jit_data, golden_data, checkpoint_name, config=cfg)
+    return (checkpoint_name, match)
+
+
+def _find_golden_file(golden_base_dir, checkpoint_name):
+    """查找 golden 文件，依次尝试 .pt 和 .bin 后缀"""
+    for ext in ('.pt', '.bin'):
+        pattern = os.path.join(golden_base_dir, f"golden_{checkpoint_name}{ext}")
+        files = glob.glob(pattern)
+        if files:
+            return files[0]
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description='PyPTO 精度检查点文件对比工具')
     parser.add_argument('--work-dir', '-w', default='.', help='工作目录（默认为当前目录）')
@@ -301,47 +375,8 @@ def main():
             logger.info(f"  {idx}. {ckpt}")
         sys.exit(0)
 
-    logger.info("\n" + "=" * 80)
-    logger.info("步骤 4：对比 jit 和 golden 数据")
-    logger.info("=" * 80)
-
-    results = []
-
-    for checkpoint_name in checkpoints:
-        jit_pattern = os.path.join(tensor_dir, f"{checkpoint_name}_*.data")
-        jit_files = sorted(glob.glob(jit_pattern))
-
-        if not jit_files:
-            logger.warning(f"\n{checkpoint_name}: ✗ 未找到 jit 文件")
-            results.append((checkpoint_name, False))
-            continue
-
-        golden_pattern = os.path.join(golden_base_dir, f"golden_{checkpoint_name}.pt")
-        golden_files = glob.glob(golden_pattern)
-        
-        if not golden_files:
-            golden_pattern = os.path.join(golden_base_dir, f"golden_{checkpoint_name}.bin")
-            golden_files = glob.glob(golden_pattern)
-
-        if not golden_files:
-            logger.warning(f"\n{checkpoint_name}: ✗ 未找到 golden 文件 ({golden_pattern})")
-            results.append((checkpoint_name, False))
-            continue
-
-        jit_file = jit_files[0]
-        golden_file = golden_files[0]
-
-        logger.info(f"\n使用文件:")
-        logger.info(f"  jit: {os.path.basename(jit_file)}")
-        logger.info(f"  golden: {os.path.basename(golden_file)}")
-
-        jit_data, dtype = read_jit_data(jit_file)
-        golden_data = read_golden_data(golden_file, dtype)
-
-        match = compare_with_golden(jit_data, golden_data, checkpoint_name,
-                                   dtype=dtype, verbose=args.verbose,
-                                   custom_rtol=args.rtol, custom_atol=args.atol)
-        results.append((checkpoint_name, match))
+    config = CompareConfig(verbose=args.verbose, custom_rtol=args.rtol, custom_atol=args.atol)
+    results = _compare_checkpoints(checkpoints, tensor_dir, golden_base_dir, config)
 
     analyze_results(results)
 

@@ -170,24 +170,33 @@ def get_rating(value: float, metric_type: str) -> Tuple[str, str]:
     return RATING_LABELS[-1]
 
 
-def _check_threshold_bottleneck(value: float, high_thresh: float, mid_thresh: float,
-                                high_label: str, mid_label: str,
-                                high_suggestion: str, mid_suggestion: str,
-                                is_lower_better: bool = False) -> List[Dict]:
+@dataclass
+class BottleneckRule:
+    """瓶颈检测规则"""
+    high_thresh: float
+    mid_thresh: float
+    high_label: str
+    mid_label: str
+    high_suggestion: str
+    mid_suggestion: str
+    is_lower_better: bool = False
+
+
+def _check_threshold_bottleneck(value: float, rule: BottleneckRule) -> List[Dict]:
     """通用阈值瓶颈检测"""
-    if is_lower_better:
-        is_high = value > high_thresh
-        is_mid = value > mid_thresh
+    if rule.is_lower_better:
+        is_high = value > rule.high_thresh
+        is_mid = value > rule.mid_thresh
     else:
-        is_high = value < high_thresh
-        is_mid = value < mid_thresh
+        is_high = value < rule.high_thresh
+        is_mid = value < rule.mid_thresh
 
     if is_high:
         severity, impact = '高', '严重影响算子性能'
-        label, suggestion = high_label, high_suggestion
+        label, suggestion = rule.high_label, rule.high_suggestion
     elif is_mid:
         severity, impact = '中', '影响算子性能'
-        label, suggestion = mid_label, mid_suggestion
+        label, suggestion = rule.mid_label, rule.mid_suggestion
     else:
         return []
 
@@ -202,21 +211,27 @@ def analyze_bottlenecks(metrics: Dict) -> List[Dict]:
     """分析性能瓶颈"""
     bottlenecks = []
     bottlenecks.extend(_check_threshold_bottleneck(
-        metrics['avg_core_utilization'], 50, 70,
-        '核心利用率低', '核心利用率偏低',
-        '建议调整Tilesize增大算术强度，或使用L2亲和调度',
-        '建议检查任务调度策略，优化内存访问'))
+        metrics['avg_core_utilization'],
+        BottleneckRule(
+            high_thresh=50, mid_thresh=70,
+            high_label='核心利用率低', mid_label='核心利用率偏低',
+            high_suggestion='建议调整Tilesize增大算术强度，或使用L2亲和调度',
+            mid_suggestion='建议检查任务调度策略，优化内存访问')))
     bottlenecks.extend(_check_threshold_bottleneck(
-        metrics['avg_bubble_rate'], 20, 10,
-        '气泡率过高', '气泡率偏高',
-        '建议增大任务粒度，使用loop_unroll优化',
-        '建议优化调度策略，使用L1Reuse优化',
-        is_lower_better=True))
+        metrics['avg_bubble_rate'],
+        BottleneckRule(
+            high_thresh=20, mid_thresh=10,
+            high_label='气泡率过高', mid_label='气泡率偏高',
+            high_suggestion='建议增大任务粒度，使用loop_unroll优化',
+            mid_suggestion='建议优化调度策略，使用L1Reuse优化',
+            is_lower_better=True)))
     bottlenecks.extend(_check_threshold_bottleneck(
-        metrics['load_balance'], 60, 80,
-        '核心负载不均衡', '核心负载略有不均',
-        '建议调整任务分配策略，优化tile size',
-        '建议检查任务分配是否均匀'))
+        metrics['load_balance'],
+        BottleneckRule(
+            high_thresh=60, mid_thresh=80,
+            high_label='核心负载不均衡', mid_label='核心负载略有不均',
+            high_suggestion='建议调整任务分配策略，优化tile size',
+            mid_suggestion='建议检查任务分配是否均匀')))
 
     aic_cores = metrics['aic_cores']
     if aic_cores:
@@ -326,8 +341,8 @@ def _format_suggestions_section(suggestions: Dict) -> str:
     return '\n'.join(parts)
 
 
-def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, output_dir: str) -> str:
-    """生成性能分析报告"""
+def _build_rating_section(metrics: Dict) -> tuple:
+    """计算性能评级信息"""
     util_rating, util_desc = get_rating(metrics['avg_core_utilization'], 'core_utilization')
     bubble_rating, bubble_desc = get_rating(metrics['avg_bubble_rate'], 'bubble_rate')
     balance_rating, balance_desc = get_rating(metrics['load_balance'], 'load_balance')
@@ -340,11 +355,12 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
             overall_rating, _ = get_rating(threshold * 20, 'core_utilization')
             overall_desc = desc
             break
+    return (util_rating, util_desc, bubble_rating, bubble_desc,
+            balance_rating, balance_desc, overall_rating, overall_desc)
 
-    table_header = (
-        "| 核心 | 任务数 | 总工作时间 | 总等待时间 | 等待调度时间 | 等待前驱时间 | AicoreTime | 核心利用率 | 气泡率 |\n"
-        "|------|--------|------------|------------|--------------|--------------|------------|------------|--------|"
-    )
+
+def _build_bottleneck_text(bottlenecks: list) -> str:
+    """生成瓶颈分析文本"""
     bottleneck_text = "未发现明显的性能瓶颈，性能表现良好。\n"
     if bottlenecks:
         lines = []
@@ -354,6 +370,20 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
                          f"   - 影响: {b['impact']}\n"
                          f"   - 建议: {b['suggestion']}\n")
         bottleneck_text = '\n'.join(lines)
+    return bottleneck_text
+
+
+def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, output_dir: str) -> str:
+    """生成性能分析报告"""
+    (util_rating, util_desc, bubble_rating, bubble_desc,
+     balance_rating, balance_desc,
+     overall_rating, overall_desc) = _build_rating_section(metrics)
+
+    table_header = (
+        "| 核心 | 任务数 | 总工作时间 | 总等待时间 | 等待调度时间 | 等待前驱时间 | AicoreTime | 核心利用率 | 气泡率 |\n"
+        "|------|--------|------------|------------|--------------|--------------|------------|------------|--------|"
+    )
+    bottleneck_text = _build_bottleneck_text(bottlenecks)
 
     return f"""# PyPTO 算子性能分析报告
 
@@ -410,6 +440,7 @@ def generate_report(metrics: Dict, bottlenecks: List[Dict], suggestions: Dict, o
 
 可在 https://ui.perfetto.dev/ 上传泳道图文件进行可视化分析。
 """
+
 
 
 def main():
