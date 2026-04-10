@@ -1,0 +1,15 @@
+# 计算模式受控词表
+# compile_knowledge.py 读取此文件，卡片 frontmatter 中的 patterns 值必须在此列表中
+# 先粗后细，等卡片积累后再拆分子类
+patterns:
+  - elementwise         # 逐元素计算（单步/多步融合）
+  - reduction           # 聚合操作（reduce_sum, reduce_max, ...）
+  - transpose           # 数据重排（NCHW→NHWC, permute, ...）
+  - normalization       # 归一化（LayerNorm, BatchNorm, Softmax, ...）
+  - matmul              # 矩阵乘
+  - quantization        # 量化/反量化
+  - data_movement       # 纯搬运（pad, slice, concat, ...）
+  - double_buffer       # 双缓冲流水（通用技巧）
+  - memory_management   # UB 规划、内存对齐（通用技巧）
+  - dtype_conversion    # 类型转换技巧（通用技巧）
+  - tiling              # Tiling 策略（通用技巧）
