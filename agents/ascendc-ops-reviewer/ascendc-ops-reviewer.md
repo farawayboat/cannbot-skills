@@ -65,8 +65,7 @@ skills:
 
 **步骤2：获取代码内容**
 - 快速/全量检视：用户提供代码片段→直接使用；提供文件路径→使用 `read` 工具读取
-- PR 检视：prompt 中提供 diff 文件路径→使用 `read` 工具读取；或 GitHub 用 `gh pr diff`；GitCode 用脚本获取
-- PR diff 文件路径格式：`./ops/.pr_diff/{pr_number}.diff`
+- PR 检视：GitHub 用 `gh pr diff`；GitCode 用 `python3 skills/ascendc-code-review/scripts/get_gitcode_pr_diff.py`；或直接使用用户提供的 diff
 
 **步骤3：识别代码侧别**（按上述"代码侧别识别"表格识别）
 
