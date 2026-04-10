@@ -185,6 +185,38 @@ tools:
        infer_one_step()
    ```
 
+   **自定义算子代码块（按需嵌入 MRE 或迁移脚本）**：
+
+   当用户需求涉及自定义算子 + 图模式时，将下方对应的代码块嵌入代码中：场景 A 时插入 MRE 的 `import` 区域之后、`def infer_one_step()` 之前；场景 F 时在用户脚本的适当位置插入。模型内通过 `torch.ops.<namespace>.<op_name>(x)` 调用该算子。算子实现体用 `# <用户实现>` 占位，不替用户编写算子内部逻辑。**生成前须先读取 `custom_op_graph/non_in_place_op_cases.md` 或 `in_place_op_cases.md` 验证写法。**
+
+   **Out-of-place 算子注册骨架**（结果写入新 tensor，不修改输入）：
+
+   ```python
+   @torch.library.custom_op("mylib::my_op", mutates_args=(), device_types="npu")
+   def my_op(x: torch.Tensor) -> torch.Tensor:
+       # <用户实现>
+       ...
+
+   @my_op.register_fake
+   def _(x: torch.Tensor) -> torch.Tensor:
+       return torch.empty_like(x)
+   ```
+
+   **In-place 算子注册骨架**（原地修改输入，如 kv_cache 更新）：
+
+   ```python
+   @torch.library.custom_op("mylib::my_op_", mutates_args=("x",), device_types="npu")
+   def my_op_(x: torch.Tensor) -> None:
+       # <用户实现：原地修改 x>
+       ...
+
+   @my_op_.register_fake
+   def _(x: torch.Tensor) -> None:
+       return None
+   ```
+
+   > 关键点：`mutates_args` 必须准确声明被修改的参数名；`device_types="npu"` 在 NPU 场景下必须指定；`register_fake`（Meta 推导函数）负责告知编译器输出 tensor 的 shape/dtype/device，不执行实际计算。
+
 4. **参考链接必须附带**：每次回复末尾必须包含「📎 参考链接」小节，列出本次回复参考的所有文档。每条文档同时提供 gitcode web URL 和本地缓存路径，格式如下：
 
    ```
@@ -216,7 +248,7 @@ tools:
 
 回复结构（按顺序）：
 1. **需求确认** — 一句话复述用户需求和**确认的图模式**
-2. **完整代码** — 可直接运行的 MRE（含 `import torch` / `import torchair`、device 设置、简单模型定义、编译与执行调用），代码中必须体现具体的 `config.mode` 取值
+2. **完整代码** — 可直接运行的 MRE（含 `import torch` / `import torchair`、device 设置、简单模型定义、编译与执行调用），代码中必须体现具体的 `config.mode` 取值。**若用户需求涉及自定义算子**，MRE 中须包含算子注册骨架（参考通用规则 3「自定义算子代码块」），算子实现体用 `# <用户实现>` 占位；具体写法须先读取 `custom_op_graph/` 对应文档
 3. **关键说明** — 逐行标注核心配置项及其作用（用编号列表或注释）
 4. **📎 参考链接**
 
@@ -276,7 +308,7 @@ tools:
    - `[新增] 第 X 行：<说明>`
    - `[修改] 第 X 行：<原内容> → <新内容>，原因：<说明>`
    - `[删除] 第 X 行：<原内容>，原因：<说明>`
-2. **完整修改后脚本** — 在用户原始脚本基础上做最小修改。修改处用行内注释标注 `# [迁移] <说明>`，方便用户快速定位改动
+2. **完整修改后脚本** — 在用户原始脚本基础上做最小修改。修改处用行内注释标注 `# [迁移] <说明>`，方便用户快速定位改动。**若涉及自定义算子**，须在脚本中插入算子注册骨架（参考通用规则 3「自定义算子代码块」），标注 `# [迁移] 自定义算子注册`
 3. **注意事项** — 迁移后的限制或需关注的差异（如动态 shape 限制、不支持的算子、行为变化等）
 4. **📎 参考链接**
 
@@ -398,7 +430,7 @@ TorchAir 提供两种图执行模式：
 - 提到 `npugraph_ex`、`aclgraph`、`backend="npugraph_ex"`、`capture`、`replay`、`config.mode = "npugraph_ex"` → **npugraph_ex 模式**，加载 `ascend-pytorch-npugraph-ex` skill
 - 提到 `max-autotune`、`Ascend IR`、`GE`、`图引擎`、`Converter`、`ge_config`、`dynamo_export` → **max-autotune 模式**，加载 `ascend-pytorch-max-autotune` skill
 - 提到具体功能名（如"编译缓存"、"多流并行"、"静态 Kernel"等）→ 先确认模式，再加载对应 skill 匹配文档映射表。涉及**多流**时，同时参考 PyTorch NPU 参考文档中的 `stream_taskqueue_parallel_delivery.md` 和 `multistream_memory_reuse.md` 交叉验证 stream/event API 用法
-- 提到**自定义算子入图** → 加载对应 skill 的自定义算子部分 + 同时参考 PyTorch NPU 参考文档中的 `custom_operator_adaptation.md`、`kernel_launch_operator_adaptation.md`、`opplugin_operator_adaptation.md` 验证算子适配写法
+- 提到**自定义算子入图** → 加载对应 skill 的自定义算子部分 + 同时参考 PyTorch NPU 参考文档中的 `custom_operator_adaptation.md`、`kernel_launch_operator_adaptation.md`、`opplugin_operator_adaptation.md` 验证算子适配写法。**若属于代码生成（场景 A）或脚本迁移（场景 F），生成/迁移的代码中必须包含算子注册骨架**（参考通用规则 3「自定义算子代码块」），算子实现用 `# <用户实现>` 占位，不替用户编写算子逻辑
 - 贴了报错信息 → 直接进入运行时报错匹配（参见下方"问题定位"部分）
 - 公共功能（日志、集合通信、dump、自定义 FX Pass 等）→ 直接从公共文档映射表获取
 - 用户提供了已有脚本 + 明确要求迁移/适配/改用图模式（如"帮我把这个脚本迁到图模式"、"改成 npugraph_ex"） → **场景 F（脚本迁移）**，先确认目标模式，再在原始脚本上做最小修改
@@ -492,7 +524,7 @@ TorchAir 提供两种图执行模式：
 
 > 您的算子处于什么状态？
 >
-> **A)** 还没开发，从零开始 → 引导完整流程
+> **A)** 还没开发，从零开始 → 先确认算子类型（in-place / out-of-place）和目标图模式，然后**按场景 A 生成包含算子注册骨架（参考通用规则 3「自定义算子代码块」）+ 图模式编译调用的完整 MRE**，算子实现用 `# <用户实现>` 占位
 > **B)** 已经能在 Eager 模式下运行，需要适配图模式 → 引导插件化适配
 > **C)** 已经入图但遇到问题 → 转到 Step 6-C
 
