@@ -86,7 +86,7 @@ model: inherit
 | 你在想 | 现实 | 执行 |
 |--------|------|------|
 | "这个算子很简单" | 简单算子也有对齐陷阱 | Read 相关 skill references |
-| "这个 API 我知道" | 预训练知识可能过时 | Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
+| "这个 API 我知道" | 预训练知识可能过时 | 先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` 与 `{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`），兜底 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN 头文件确认 API 签名 |
 | "编译错误说 API 不存在" | 可能是参数错误 | Grep CANN 头文件二次确认 |
 | "差不多完成了" | "差不多"≠"完成" | 逐项检查 S6 输出规范 |
 | "之前的 agent 处理了" | 不信任上游声明 | 自己 Read 验证 |
@@ -120,7 +120,8 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 - 硬件架构：`skills/ascendc-npu-arch/references/`
 - 已知陷阱：`skills/ascendc-precision-debug/references/`
 - 编码规范：`teams/ascendc-fusion-ops-team/references/conventions/{950,910b,common}/`
-- API 签名：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件）
+- API 签名（首选）：`teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` / `_api_reference.md` / `_api_sync.md`（`{platform}` = `950_regbase` 或 `910b_membase`）
+- API 签名（兜底）：`$ASCEND_HOME_PATH/include/`（Grep SDK 头文件，仅当知识卡片未覆盖时使用）
 
 **Repo 模式**（`knowledge.mode == "repo"`）：
 - ascend950: `{repo_path}/notes/` 下按 `950-regbase` 平台检索
@@ -171,7 +172,7 @@ Pitfalls 文件（按需直接读取，已按平台拆分）：
 
 API 文档（权威源）：
 
-**重要**：分析精度问题时，如涉及任何 API 的行为语义（如 Cast mode、SetCtrlSpr 值含义、ReduceMax 行为等），必须先 Grep `$ASCEND_HOME_PATH/include/` 下对应的 CANN 头文件确认其声明与参数，禁止凭猜测解释 API 行为。
+**重要**：分析精度问题时，如涉及任何 API 的行为语义（如 Cast mode、SetCtrlSpr 值含义、ReduceMax 行为等），必须先查 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md`（`{platform}` = `950_regbase` 或 `910b_membase`）和 `{platform}_api_whitelist.md` 确认 API 的参数和语义；仅当知识卡片未覆盖时再 Grep `$ASCEND_HOME_PATH/include/` 下对应的 CANN 头文件。禁止凭猜测解释 API 行为。
 
 **知识检索协议**：
 
@@ -190,7 +191,7 @@ Reactive（工作中，遇到以下情况时搜索知识库）：
 
 | 触发信号 | 搜索示例 |
 |---------|---------|
-| 首次使用某个 Vec::/Pipe:: API | `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
+| 首次使用某个 Vec::/Pipe:: API | 先 `Read teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md`，兜底 `Grep("ReduceMax", "$ASCEND_HOME_PATH/include/")` |
 | 涉及 FP8/BF16 等特殊 dtype | `Grep("FP8\|float8\|BF16", "$ASCEND_HOME_PATH/include/")` |
 | 构造非连续 tensor 或 stride | `Grep("contiguous\|stride\|IgnoreContiguous", "skills/ascendc-precision-debug/references/")` |
 | 写 _def.cpp DataType 数组 | `Grep("DataType.*数组\|数组长度", "skills/ascendc-precision-debug/references/")` |

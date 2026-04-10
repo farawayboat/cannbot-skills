@@ -10,7 +10,10 @@
 | Tiling 策略 | `skills/ascendc-tiling-design/references/` |
 | 开发规范 | `skills/ascendc-kernel-develop-workflow/references/` |
 | 算子模板 | `skills/ascendc-custom-op-template/references/` |
-| API 签名 | `$ASCEND_HOME_PATH/include/` (Grep SDK 头文件) |
+| **API 白名单（首选）** | `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` (其中 `{platform}` = `950_regbase` 或 `910b_membase`) |
+| **API 参考（签名/参数）** | `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md` 或 `{platform}_api_reference.md` (首选) |
+| **API 同步/通信** | `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_sync.md` (SyncAll / Pipe 屏障 / 跨 block 通信) |
+| API 签名（兜底） | `$ASCEND_HOME_PATH/include/` (Grep SDK 头文件，仅当知识卡片未覆盖时) |
 
 **每完成一步必须输出完成标记，不得跳过任何 ⛔ 步骤：**
 
@@ -300,7 +303,11 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
         --index-path {repo_path}/knowledge_index.json \
         --notes-base {repo_path}
 
-  补充签名细节（两种模式通用）：Grep / Read 实际 CANN SDK 头文件 `$ASCEND_HOME_PATH/include/`（例如 MatMul/Vec MicroAPI 位于 `basic_api/kernel_*`，同步/内存管理位于对应头文件），以头文件签名为准。
+  **API 查询优先顺序（重要）**：
+  1. 首先查阅 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md`（`{platform}` = `950_regbase` 或 `910b_membase`）确认 API 是否合法及支持的 dtype
+  2. 接着查阅 `{platform}_api_reference.md` 获取完整签名/参数/返回值
+  3. 同步/屏障/跨 block 通信类 API 则查 `{platform}_api_sync.md`
+  4. 仅当知识卡片未覆盖时，才 Grep / Read 实际 CANN SDK 头文件 `$ASCEND_HOME_PATH/include/`（例如 MatMul/Vec MicroAPI 位于 `basic_api/kernel_*`，同步/内存管理位于对应头文件）作为权威回退源。
 
   返回每个需求对应的：
   - API 名称 + 完整函数签名（模板参数、关键实参）
@@ -312,8 +319,8 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 **Step C：API 查询返回后**
 主 agent 把确认的 API 写入 design.md 定稿的计算流程中，格式如：
 ```
-3. ReduceSum → 使用 WholeReduceSum（签名来自 $ASCEND_HOME_PATH/include/，通过 grep 确认）
-7. rsqrt → 使用 Rsqrt 指令（签名来自 $ASCEND_HOME_PATH/include/ 头文件）
+3. ReduceSum → 使用 WholeReduceSum（签名优先查阅 `knowledge_cards/{platform}_api_reference.md`，确认不到再 grep `$ASCEND_HOME_PATH/include/`）
+7. rsqrt → 使用 Rsqrt 指令（签名优先查阅 `knowledge_cards/{platform}_api_reference.md`，兜底查阅 `$ASCEND_HOME_PATH/include/` 头文件）
 ```
 
 ### 门禁
@@ -706,7 +713,7 @@ Kernel Entry / KernelCall / main）。你需要填充标记为 TODO 的区域。
 编写完成后必须自行运行 bash build.sh 验证编译通过。
 ```
 
-**知识参考**：sub-agent 通过 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN SDK 头文件（例如 `kernel_operator_*.h`、`basic_api/kernel_*.h`）直接确认 API 签名与参数。
+**知识参考**：sub-agent 应优先查阅 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` / `_api_reference.md` / `_api_sync.md`（`{platform}` 为 `950_regbase` 或 `910b_membase`）确认 API 合法性与签名。仅当知识卡片未覆盖时，才通过 Grep `$ASCEND_HOME_PATH/include/` 下的 CANN SDK 头文件（例如 `kernel_operator_*.h`、`basic_api/kernel_*.h`）作为兜底确认。
 
 **自验证**：Implementer 完成后自行运行 `bash build.sh` 验证编译。
 
@@ -773,7 +780,7 @@ cd {output_dir}/{op_name} && bash build.sh
 → MasterAgent 再编译。第 10 次仍失败 → 标记失败，STOP。
 
 **快速升级规则**：
-- **API 不存在**：stderr 含 "undefined reference" 且通过 Grep `$ASCEND_HOME_PATH/include/` 确认该 API 在当前平台不存在（**Repo 模式**下也可通过 `search_knowledge.py --query "api whitelist {API_name}" --platform "{PLATFORM}"` 辅助确认）→ 跳过剩余���试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计中的 API 选择
+- **API 不存在**：stderr 提示 "undefined reference" + 该 API 未在 `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` 中列出（并兜底 Grep `$ASCEND_HOME_PATH/include/` 确认）（**Repo 模式**下也可用 `search_knowledge.py --query "api whitelist {API_name}" --platform "{PLATFORM}"` 辅助确认）→ 跳过剩余尝试，写入 op_issues.json (severity=blocking, type=api_not_exist) → 主 agent 回退修改设计
 - **重复修复检测**：compile_debugger 读取 fix_state.md 后发现即将做的修改与上一轮实质相同 → 不执行修复，写入 op_issues.json (severity=blocking, type=repeated_fix) → MasterAgent 决策
 
 ---
@@ -998,5 +1005,8 @@ while round < max_rounds:
 
 - `skills/ascendc-kernel-dev/` — AscendC kernel 开发通用技能
 - `teams/ascendc-fusion-ops-team/references/templates/` — .asc 模板
-- `$ASCEND_HOME_PATH/include/` — CANN 头文件（grep 查询 API 声明、签名与模板参数）
+- `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_whitelist.md` — API 白名单（首选）
+- `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_reference.md` — API 签名/参数说明（首选）
+- `teams/ascendc-fusion-ops-team/references/knowledge_cards/{platform}_api_sync.md` — 同步/通信 API（首选）
+- `$ASCEND_HOME_PATH/include/` — CANN 头文件（兜底：当上述知识卡片无法回答时，Grep 查询 API 声明/签名/模板参数）
 - `docs/` (knowledge) — hardware_*, pitfalls_*, patterns_* 等等
