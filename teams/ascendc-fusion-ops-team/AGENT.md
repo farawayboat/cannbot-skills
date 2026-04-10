@@ -55,6 +55,9 @@ knowledge:
 | `references/knowledge_cards/910b_membase_api_whitelist.md` | ascend910b (membase) | 可用 API 白名单、支持 dtype |
 | `references/knowledge_cards/910b_membase_api_reference.md` | ascend910b (membase) | API 完整签名、参数说明、使用样例 |
 | `references/knowledge_cards/910b_membase_api_sync.md` | ascend910b (membase) | Pipe/同步原语 |
+| `references/knowledge_cards/910b_membase_fusion_patterns.md` | ascend910b (membase) | 融合模式：TBuf/TQue 链、buffer 复用、反例 |
+| `references/knowledge_cards/950_regbase_fusion_patterns.md` | ascend950 (regbase) | 融合模式：`__VEC_SCOPE__` 内 MicroAPI 链、RegTensor 复用 |
+| `references/knowledge_cards/fusion_precision_guide.md` | 通用 | 融合算子中间类型、累加顺序、精度传播 |
 
 **查询顺序**（设计、实现、调试均适用）：
 1. 先查 whitelist → 确认 API 是否存在、是否支持当前 dtype
