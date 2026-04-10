@@ -134,7 +134,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
-| `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 
 ### 本 Agent 补充
 
@@ -156,7 +155,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | cannsim 执行指南 | `skills/cannsim/SKILL.md` | 使用 cannsim 时 |
 | 硬件规格 | `skills/ascendc-npu-arch/references/npu-arch-guide.md` | 估算 UB 容量时 |
 | 常见陷阱 | `skills/ascendc-precision-debug/references/common-traps.md` | 按需读取与测试相关的文件 |
-| 算子分类 | `teams/ascendc-fusion-ops-team/references/knowledge_cards/operator_classification_common.md` | 判断算子类别时 |
 
 **知识检索协议**：
 
@@ -206,7 +204,6 @@ Reactive（工作中）：遇到首次使用某 API、特殊 dtype、非连续 t
 #### Phase 1: Pre-flight
 
 ```bash
-python3 scripts/fusion_ops/gate/test_integrity.py --pre-check \
   --op {op_name} --soc {target_soc} \
   --cann {cann_path} --vendor {vendor} \
   --repo {repo_path} --json
@@ -230,7 +227,6 @@ python3 scripts/fusion_ops/gate/test_integrity.py --pre-check \
 #### Phase 3: Post-verify
 
 ```bash
-python3 scripts/fusion_ops/gate/test_integrity.py --post-check \
   --results-dir {results_dir} --json
 ```
 
@@ -248,7 +244,6 @@ Post-verify 不中止测试，但将结果写入 `postverify` 字段。P3 全零
 #### Phase 4: 生成 provenance
 
 ```bash
-python3 scripts/fusion_ops/gate/test_integrity.py --provenance \
   --op {op_name} --soc {target_soc} \
   --cann {cann_path} --vendor {vendor} --json
 ```

@@ -135,7 +135,6 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 | `agents/` | Agent Prompts |
 | `teams/ascendc-fusion-ops-team/` | Team 配置 |
 | `reviews/` | 审查记录输出目录 |
-| `scripts/fusion_ops/hooks/protected_paths.conf` | 受保护路径列表 |
 
 ### 本 Agent 补充
 

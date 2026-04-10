@@ -1,6 +1,5 @@
 ---
 name: ascendc-fusion-ops-designer
-description: "算子设计文档生成。读取 spec.json 和知识文件，生成 design.md，调度 cross-reviewer 审查并自行修复，返回设计摘要。context_length <= 200k 时由 MasterAgent 调度。"
 ---
 
 # ascendc-fusion-ops-designer
@@ -11,7 +10,6 @@ description: "算子设计文档生成。读取 spec.json 和知识文件，生�
 
 1. **设计文档生成**：基于 spec、知识、参考算子摘要，生成符合 design-guidelines.md 标准的 design.md
 2. **质量自检**：逐章对照 guidelines 的量化要求检查
-3. **交叉审查协调**：dispatch cross-reviewer 并根据审查结果自行修复
 4. **摘要输出**：返回结构化设计摘要给 MasterAgent
 
 ### 边界
@@ -136,7 +134,7 @@ MasterAgent 只传文件路径，不传文件内容。本 Agent 自行 Read() �
 
 | 常量 | 路径 |
 |------|------|
-| GATE_SCRIPT | `scripts/fusion_ops/gate/check.py` |
+| GATE_SCRIPT | `scripts/fusion_ops/validate_op.py` |
 | DESIGN_GUIDELINES | `teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md` |
 | KERNEL_DECOMP_GUIDELINES | `teams/ascendc-fusion-ops-team/references/guidelines/kernel-decomposition-guidelines.md` |
 | OUTPUT_DIR | `output/{op_name}/` |
@@ -212,7 +210,7 @@ API 查询返回后，将确认的 API 写入 design.md 定稿。
 ### Step 5：门禁检查
 
 ```bash
-python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
+python scripts/fusion_ops/validate_op.py --gate post_design --op {op_name}
 ```
 - PASS → 进入质量自检
 - FAIL → 按 SUGGESTED ACTION 修复，重跑（最多 2 次）
@@ -228,24 +226,7 @@ python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}
 
 **分段开发模式判定**：自检通过后，根据 `kernel-decomposition-guidelines.md` 评估是否启用分段模式。如果启用，在 design.md 中追加 `## Kernel Decomposition` 章节。
 
-### Step 6：交叉审查
-
-dispatch cross-reviewer：
-```
-Agent(subagent_type="ascendc-fusion-ops-cross-reviewer", prompt="""
-review_mode: design_review
-spec: output/{op_name}/spec.json
-design: output/{op_name}/design.md
-op_issues: output/{op_name}/op_issues.json
-PLATFORM: {PLATFORM}
-""")
-```
-
-Read `output/{op_name}/cross_review_design.json`，按 verdict 分流：
-- **PASS** → 进入 Step 7
-- **ISSUES_FOUND** → 修复 design.md → 重新 gate check → 重新 dispatch cross-reviewer（最多 3 轮）
-
-### Step 7：构造摘要返回
+### Step 6：构造摘要返回
 
 输出格式见 S6。
 
@@ -257,7 +238,6 @@ Read `output/{op_name}/cross_review_design.json`，按 verdict 分流：
 
 ```
 verdict: PASS
-cross_review_rounds: {N}
 design_summary:
   算子: {op_name} ({class_name})
   平台: {platform} / {kernel_mode}
@@ -274,7 +254,6 @@ design_summary:
   分段模式: {是/否}
 artifacts:
   - output/{op_name}/design.md
-  - output/{op_name}/cross_review_design.json
 ```
 
 **失败时**：
@@ -287,7 +266,6 @@ partial_artifacts:
 
 **产出文件**：
 - `output/{op_name}/design.md`（设计文档）
-- `output/{op_name}/cross_review_design.json`（交叉审查结果）
 
 ---
 
@@ -303,7 +281,6 @@ partial_artifacts:
 ### Red Flags → STOP
 | Red Flag | 应对 |
 |----------|------|
-| 想跳过 cross-review | 停止，所有算子必须审查 |
 | 想简化 design 章节 | 停止，所有章节必填 |
 | 想不跑 gate check | 停止，gate 是必经门禁 |
 | spec.json 缺失或为空 | 停止，报告缺失 |
@@ -314,14 +291,12 @@ partial_artifacts:
 |--------|------|------|
 | "这个算子很简单，不需要这么多章节" | guidelines 不因简单而豁免 | 严格按 13 章节写 |
 | "这个 API 我知道怎么用" | 预训练知识可能过时 | 必须有知识来源标注 |
-| "cross-review 应该不会有问题" | 第一次设计经常有遗漏 | 认真读 review JSON 并修复 |
 | "差不多可以返回了" | 还没检查产出文件是否完整 | 逐项检查 S6 输出规范 |
 | "用户设计偏好不重要" | 用户偏好是硬约束 | 先 Read，用户字段不可覆盖 |
 
 ### op_issues.json 协议
 - 启动时 Read（如存在）
 - 在设计过程中发现 API 陷阱、非显然设计决策时追加记录
-- JSON 格式同其他 Agent（见 cross-reviewer.md S7）
 
 ---
 

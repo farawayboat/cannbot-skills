@@ -28,7 +28,6 @@
 
 <!-- @keywords: gate check, 完整性门禁, test_integrity.py, pre-check, post-check, soc, cann, vendor, results-dir -->
 ### 测试完整性门禁
-- 工具：`python3 scripts/fusion_ops/gate/test_integrity.py`
 - 测试前：`--pre-check --op <op> --soc <soc> --cann $CANN --vendor <vendor>`
 - 测试后：`--post-check --results-dir <dir>`
 

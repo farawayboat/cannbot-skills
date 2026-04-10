@@ -215,7 +215,6 @@
 
 1. `references/conventions/{platform}/op_structure_guide_regbase.md` 或 `op_structure_guide_dag.md`（按 kernel_mode 选择）
 2. `skills/ascendc-npu-arch/references/npu-arch-guide.md` — 硬件参数
-3. `references/knowledge_cards/operator_classification_common.md` — 分类指南
 4. `skills/ascendc-tiling-design/references/` — Tiling 策略细节
 5. `skills/ascendc-precision-debug/references/common-traps.md` + `references/conventions/{platform}/pitfalls_*.md` — 已知陷阱
 6. `skills/ascendc-tiling-design/references/reduction/` — 归约/归一化类必读
@@ -423,7 +422,6 @@ design.md 中每个非显然的技术决策必须标注来源，格式为行内 
 | 参考算子 | `[来源: {op_name}/{file}:{line}]` | `[来源: add_rms_norm/arch32/_regbase.h:45]` |
 | API 白名单 | `[来源: api_whitelist_{platform} § {API名}]` | `[来源: api_whitelist_950_regbase § ReduceSum]` |
 | 硬件规格 | `[来源: hardware_{platform} § {条目}]` | `[来源: hardware_950_regbase § UB容量248KB]` |
-| 算子卡片 | `[来源: operator_cards/{name} § {章节}]` | `[来源: operator_cards/dynamic_mx_quant § 量化算法]` |
 | 知识卡片 | `[来源: knowledge_cards_{pattern}_{platform} § {章节}]` | `[来源: knowledge_cards_memory_management_950_regbase § ELU示例]` |
 | CANN 文档 | `[来源: {doc_dir}/{file}]` | `[来源: ascendc_dev_guide/regbase_programming.md]` |
 | 用户指定 | `[来源: 用户模板]` | `[来源: 用户模板 § Tiling策略]` |
