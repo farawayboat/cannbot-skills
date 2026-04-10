@@ -68,7 +68,7 @@ def _build_prompt(
         f"必须严格按 D1→D2→D3→D4→D5→D6→D7→D8 顺序执行，不可跳步。",
         f"D1 先生成 output/{op_name}/spec.json，D2 生成 output/{op_name}/design.md，然后再写代码。",
         f"目标平台：{config.target_soc}",
-        f"目标仓库：{WORKSPACE}/{repo}/{category}/{op_name}",
+        f"目标仓库：{_cfg.repos.get(repo, WORKSPACE / repo)}/{category}/{op_name}",
         f"CANN 环境：{config.cann_path}",
     ]
 
@@ -448,7 +448,7 @@ def _build_continuation_prompt(
         f"不要重新生成已有的产物。",
         "",
         f"目标平台：{config.target_soc}",
-        f"目标仓库：{WORKSPACE}/{repo}/{category}/{op_name}",
+        f"目标仓库：{_cfg.repos.get(repo, WORKSPACE / repo)}/{category}/{op_name}",
         f"CANN 环境：{config.cann_path}",
         f"PLATFORM_DIR：{platform_dir}",
     ]
