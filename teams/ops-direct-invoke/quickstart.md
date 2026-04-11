@@ -31,7 +31,7 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 **备选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/yanhf/cann_skills.git -b dev
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd cann_skills/teams/ops-direct-invoke
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
@@ -39,42 +39,14 @@ bash init.sh global claude      # 全局级
 
 ### OpenCode
 
-**首选：告诉 OpenCode 自动安装**
-
-```
-Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/INSTALL.md
-```
-
-**备选：一键安装脚本**
+**首选：init.sh 脚本**
 
 ```bash
-bash <(curl -s https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/install.sh)
+git clone https://gitcode.com/yanhf/cann_skills.git
+cd cann_skills/teams/ops-direct-invoke
+bash init.sh project opencode   # 项目级（默认）
+bash init.sh global opencode    # 全局级
 ```
-
-**手动安装**
-
-```bash
-# 1. 克隆仓库
-git clone https://gitcode.com/yanhf/cann_skills.git -b dev ~/.config/opencode/cann-skills
-
-# 2. 注册 plugin
-mkdir -p ~/.config/opencode/plugins
-ln -sf ~/.config/opencode/cann-skills/teams/ops-direct-invoke/.opencode/plugins/cann-skills.js \
-       ~/.config/opencode/plugins/cann-skills.js
-
-# 3. 链接 skills
-mkdir -p ~/.config/opencode/skills
-ln -sfn ~/.config/opencode/cann-skills/teams/ops-direct-invoke/skills \
-        ~/.config/opencode/skills/cann
-
-# 4. 链接 agents
-mkdir -p ~/.config/opencode/agents
-for f in ~/.config/opencode/cann-skills/teams/ops-direct-invoke/.opencode/agents/*.md; do
-  ln -sf "$f" ~/.config/opencode/agents/$(basename "$f")
-done
-```
-
-详细文档: [.opencode/INSTALL.md](.opencode/INSTALL.md)
 
 ### 验证安装
 
@@ -176,10 +148,7 @@ bash init.sh --help
 # Claude Code
 /plugin update ops-direct-invoke@cann-skills
 
-# OpenCode (symlink 方式)
-cd ~/.config/opencode/cann-skills && git pull
-
-# init.sh 方式
+# OpenCode (init.sh 方式)
 cd cann_skills/teams/ops-direct-invoke && bash init.sh
 ```
 
@@ -199,6 +168,6 @@ cd cann_skills/teams/ops-direct-invoke && bash init.sh
 ## 总结
 
 1. 算子直调模式适合快速验证和学习，开发周期短
-2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode 用户用 `install.sh` 或手动 symlink
+2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode 用户用 `init.sh` 脚本安装
 3. 所有算子开发任务会自动加载工作流技能，按阶段执行
 4. 产出物可直接编译运行，快速验证算子功能
