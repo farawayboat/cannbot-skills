@@ -1,0 +1,18 @@
+# Align with codecheck (G.FMT.02 ~120 cols; star imports are intentional in DSL).
+line-length = 120
+
+[lint]
+# Path bootstrap before `import easyasc` is required in demos/tools.
+# F821: many kernel/demo/test modules rely on `from easyasc.* import *`.
+ignore = [
+    "E402",
+    "F401",
+    "F403",
+    "F405",
+    "F821",
+]
+
+[lint.per-file-ignores]
+"demo/**" = ["F403", "F405", "E402"]
+"kernels/**" = ["F403", "F405", "E402"]
+"testcases/**" = ["F403", "F405", "E402"]
