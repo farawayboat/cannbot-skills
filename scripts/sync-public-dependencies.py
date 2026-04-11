@@ -183,6 +183,7 @@ def ensure_public_repo() -> None:
         if not PUBLIC_REPO.is_dir():
             cprint(RED, f"错误: 手动指定的开源仓路径不存在: {PUBLIC_REPO}")
             sys.exit(1)
+        _detect_category_subdir()
         return
 
     cprint(BLUE, "=========================================")
@@ -218,6 +219,23 @@ def ensure_public_repo() -> None:
         cprint(GREEN, "\u2705 开源仓克隆完成")
 
     PUBLIC_REPO = cache
+
+    # Auto-detect new repo structure: skills/agents moved under ops/ subdirectory
+    _detect_category_subdir()
+
+
+def _detect_category_subdir() -> None:
+    """If PUBLIC_REPO has no top-level skills/ but has ops/skills/, redirect to ops/."""
+    global PUBLIC_REPO
+    if (PUBLIC_REPO / "skills").is_dir():
+        return  # old structure, nothing to do
+    # Try well-known category subdirectories
+    for subdir in ("ops", "model"):
+        candidate = PUBLIC_REPO / subdir
+        if (candidate / "skills").is_dir():
+            PUBLIC_REPO = candidate
+            cprint(BLUE, f"检测到新仓结构，使用子目录: {subdir}/")
+            return
 
 
 def _names_in_dir(d: Path) -> set[str]:
@@ -418,13 +436,13 @@ def process_dependencies(
                 if dep_type == "agent":
                     sync_agent_skills(name, dry_run)
         else:
-            pub_dir = PUBLIC_REPO / f"{dep_type}s" / name
-            if pub_dir.is_dir():
+            pub_path = _dep_path(PUBLIC_REPO, name, dep_type)
+            if pub_path.is_dir() or pub_path.is_file():
                 sync_dependency(name, dep_type, dry_run)
                 cprint(GREEN, f"  \u2705 {dep_type}/{name} \u5df2\u540c\u6b65")
             else:
-                priv_dir = PRIVATE_REPO / f"{dep_type}s" / name
-                if dep_type == "agent" and priv_dir.is_dir():
+                priv_path = _dep_path(PRIVATE_REPO, name, dep_type)
+                if dep_type == "agent" and (priv_path.is_dir() or priv_path.is_file()):
                     cprint(
                         BLUE,
                         f"  \u2139\ufe0f  {dep_type}/{name} "
@@ -454,9 +472,9 @@ def parse_all_dependencies(team_dir: Path) -> dict:
 def check_agents_exist(agents: list[str]) -> bool:
     all_exist = True
     for agent in agents:
-        priv = PRIVATE_REPO / "agents" / agent
-        pub = PUBLIC_REPO / "agents" / agent
-        if not priv.is_dir() and not pub.is_dir():
+        priv = _dep_path(PRIVATE_REPO, agent, "agent")
+        pub = _dep_path(PUBLIC_REPO, agent, "agent")
+        if not priv.exists() and not pub.exists():
             cprint(
                 RED,
                 f"    \u274c {agent} \u4e0d\u5b58\u5728\u4e8e\u79c1\u4ed3\u6216\u5f00\u6e90\u4ed3",

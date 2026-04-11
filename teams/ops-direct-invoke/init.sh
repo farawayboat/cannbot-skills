@@ -1,4 +1,5 @@
-# ----------------------------------------------------------------------------------------------------------
+#!/bin/bash
+# ----------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
 # CANN Open Software License Agreement Version 2.0 (the "License").
@@ -6,8 +7,12 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# ----------------------------------------------------------------------------------------------------------
-
+# ----------------------------------------------------------------------------
+#
+# Team Dependency Installer
+# Automatically scans team AGENTS.md, resolves all dependencies (skills + agents + agent skills),
+# and installs only what this team needs.
+#
 set -e
 
 # --- Color & output helpers ---
@@ -27,9 +32,11 @@ step() { echo -e "${DIM}$*${NC}"; }
 BRAND="cannbot"
 VERSION="1.0.0"
 
-# --- Team-specific filters ---
-EXCLUDED_SKILL="ascendc-custom-op-template"
-INCLUDED_AGENT_PATTERN="ascendc-kernel-*"
+# --- Paths ---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEAM_NAME="$(basename "$SCRIPT_DIR")"
+SKILLS_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)/skills"
+AGENTS_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)/agents"
 
 show_banner() {
   echo ""
@@ -42,15 +49,15 @@ show_banner() {
   \____/_/   \_\_| \_|_| \_|____/ \___/ \__|
 BANNER
   echo -e "${NC}"
-  echo -e "  ${BOLD}Ascend C Kernel Dev Team${NC}"
+  echo -e "  ${BOLD}Team Dependency Installer${NC}"
   echo ""
 }
 
 show_help() {
     cat << EOF
-CANNBot - Ascend C Kernel Development Environment Installer
+Team Dependency Installer - Auto-scan and install team dependencies
 
-Usage: init.sh [level] [tool]
+Usage: install.sh [level] [tool]
 
 Arguments:
   level   - Installation level: "project" (default) or "global"
@@ -60,12 +67,12 @@ Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh global claude        # Global-level, Claude Code
-  init.sh project claude       # Project-level, Claude Code
+  install.sh                      # Project-level, OpenCode
+  install.sh project opencode     # Project-level, OpenCode
+  install.sh global claude        # Global-level, Claude Code
+  install.sh project claude       # Project-level, Claude Code
 
-Installation paths (CANNBot brand):
+Installation paths:
   OpenCode: .opencode/{skills,agents}/  (auto-discovered)
   Claude:   .claude/{skills,agents}/    (per-skill symlinks auto-created)
 
@@ -75,12 +82,9 @@ After installation, launch directly:
 EOF
 }
 
+# --- Parse arguments ---
 LEVEL="project"
 TOOL="opencode"
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_ROOT="$SCRIPT_DIR"
-ASCEND_AGENT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 for arg in "$@"; do
     case "$arg" in
@@ -92,7 +96,7 @@ for arg in "$@"; do
     esac
 done
 
-# Determine config root directory
+# --- Determine config root ---
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
@@ -101,165 +105,272 @@ if [ "$LEVEL" = "global" ]; then
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PROJECT_ROOT/.opencode"
+        CONFIG_ROOT="$SCRIPT_DIR/.opencode"
     else
-        CONFIG_ROOT="$PROJECT_ROOT/.claude"
+        CONFIG_ROOT="$SCRIPT_DIR/.claude"
     fi
 fi
 
 CANNBOT_DIR="$CONFIG_ROOT"
 
-# Clean up legacy cannbot subdirectory from previous installations
+# --- Clean up legacy ---
 if [ -e "$CONFIG_ROOT/$BRAND" ] || [ -L "$CONFIG_ROOT/$BRAND" ]; then
     rm -rf "$CONFIG_ROOT/$BRAND"
 fi
-# OpenCode: also clean legacy teams link
 if [ "$TOOL" = "opencode" ] && [ -L "$CONFIG_ROOT/teams" ]; then
     rm -f "$CONFIG_ROOT/teams"
 fi
 
+# ============================================================
+# Dependency Resolution
+# ============================================================
+
+# Parse YAML list from AGENTS.md (handles `skills:` and `agents:` sections)
+parse_yaml_list() {
+    local file="$1"
+    local key="$2"
+    awk -v key="$key" '
+        $0 ~ "^"key":" { flag=1; next }
+        /^[^ ]/ { flag=0 }
+        flag && /^  - / { gsub(/^  - /, ""); print }
+    ' "$file" 2>/dev/null | grep -v '^$' || true
+}
+
+# Resolve agent source path (directory or flat .md file)
+resolve_agent_src() {
+    local agent="$1"
+    if [ -d "$AGENTS_ROOT/$agent" ]; then
+        echo "$AGENTS_ROOT/$agent"
+    elif [ -f "$AGENTS_ROOT/$agent.md" ]; then
+        echo "$AGENTS_ROOT/$agent.md"
+    else
+        echo ""
+    fi
+}
+
+# Resolve skill source path
+resolve_skill_src() {
+    local skill="$1"
+    if [ -d "$SKILLS_ROOT/$skill" ]; then
+        echo "$SKILLS_ROOT/$skill"
+    else
+        echo ""
+    fi
+}
+
+# Collect all dependencies
+resolve_dependencies() {
+    local agents_file="$SCRIPT_DIR/AGENTS.md"
+    if [ ! -f "$agents_file" ]; then
+        err "AGENTS.md not found in $SCRIPT_DIR"
+        exit 1
+    fi
+
+    # Direct dependencies from team AGENTS.md
+    local direct_skills=$(parse_yaml_list "$agents_file" "skills")
+    local direct_agents=$(parse_yaml_list "$agents_file" "agents")
+
+    # Collect all skills (direct + transitive from agents)
+    local all_skills="$direct_skills"
+    local agent_skills_map=""
+
+    for agent in $direct_agents; do
+        local agent_file=""
+        # Try AGENT.md first, then {agent_name}.md
+        if [ -f "$AGENTS_ROOT/$agent/AGENT.md" ]; then
+            agent_file="$AGENTS_ROOT/$agent/AGENT.md"
+        elif [ -f "$AGENTS_ROOT/$agent/$agent.md" ]; then
+            agent_file="$AGENTS_ROOT/$agent/$agent.md"
+        elif [ -f "$AGENTS_ROOT/$agent.md" ]; then
+            agent_file="$AGENTS_ROOT/$agent.md"
+        fi
+
+        if [ -n "$agent_file" ]; then
+            local skills=$(parse_yaml_list "$agent_file" "skills")
+            if [ -n "$skills" ]; then
+                all_skills="$all_skills
+$skills"
+                agent_skills_map="$agent_skills_map
+  $agent → $(echo $skills | tr '\n' ', ' | sed 's/,$//')"
+            fi
+        else
+            warn "Agent config not found: $agent (expected AGENT.md or $agent.md)"
+        fi
+    done
+
+    # Deduplicate
+    DIRECT_SKILLS=$(echo "$direct_skills" | sort -u | grep -v '^$' || true)
+    DIRECT_AGENTS=$(echo "$direct_agents" | sort -u | grep -v '^$' || true)
+    ALL_SKILLS=$(echo "$all_skills" | sort -u | grep -v '^$' || true)
+    AGENT_SKILLS_MAP="$agent_skills_map"
+
+    # Counts
+    DIRECT_SKILL_COUNT=$(echo "$DIRECT_SKILLS" | grep -c '.' || echo 0)
+    DIRECT_AGENT_COUNT=$(echo "$DIRECT_AGENTS" | grep -c '.' || echo 0)
+    ALL_SKILL_COUNT=$(echo "$ALL_SKILLS" | grep -c '.' || echo 0)
+}
+
+# ============================================================
+# Main
+# ============================================================
+
 show_banner
+echo "  Team:      $TEAM_NAME"
 echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
 
-# --- Step 1: Create directory symlinks ---
-step "[1/5] Setting up CANNBot directory..."
+# Resolve dependencies
+step "[1/7] Resolving team dependencies..."
+resolve_dependencies
+
+echo -e "  ${BOLD}Direct skills ($DIRECT_SKILL_COUNT):${NC}"
+for s in $DIRECT_SKILLS; do echo -e "    ${GREEN}•${NC} $s"; done
+
+echo -e "  ${BOLD}Direct agents ($DIRECT_AGENT_COUNT):${NC}"
+for a in $DIRECT_AGENTS; do echo -e "    ${GREEN}•${NC} $a"; done
+
+if [ -n "$AGENT_SKILLS_MAP" ]; then
+    echo -e "  ${BOLD}Agent skills (transitive):${NC}"
+    echo -e "$AGENT_SKILLS_MAP" | while IFS= read -r line; do
+        [ -n "$line" ] && echo -e "    ${CYAN}→${NC}${DIM}$line${NC}"
+    done
+fi
+
+echo -e "  ${BOLD}Total skills to install: $ALL_SKILL_COUNT${NC}"
+echo ""
+
+# --- Step 2: Check and sync missing dependencies ---
+step "[2/7] Checking dependencies..."
+missing_skills=""
+for skill in $ALL_SKILLS; do
+    if [ ! -d "$SKILLS_ROOT/$skill" ]; then
+        missing_skills="$missing_skills $skill"
+    fi
+done
+
+if [ -n "$missing_skills" ]; then
+    echo -e "  ${YELLOW}⚠ Missing skills:$missing_skills${NC}"
+    step "Syncing missing dependencies..."
+    SYNC_SCRIPT="$SCRIPT_DIR/../../scripts/sync-public-dependencies.py"
+    SKILLS_ROOT_DIR="$SCRIPT_DIR/../.."
+    if [ -f "$SYNC_SCRIPT" ]; then
+        _prev_dir=$(pwd)
+        cd "$SKILLS_ROOT_DIR"
+        python3 scripts/sync-public-dependencies.py --sync > /dev/null 2>&1 || warn "sync failed, continuing with existing skills"
+        cd "$_prev_dir"
+        ok "Dependencies synced"
+        step "Re-resolving dependencies after sync..."
+        resolve_dependencies
+        ok "Re-resolved: $ALL_SKILL_COUNT total skills"
+    else
+        warn "Sync script not found, skipping"
+    fi
+else
+    ok "All dependencies already present"
+fi
+echo ""
+
+# --- Step 3: Create directory symlinks ---
+step "[3/7] Setting up CANNBot directory..."
 mkdir -p "$CANNBOT_DIR"
 
-step1_summary=""
-step1_warns=""
 if [ "$TOOL" = "opencode" ]; then
     # OpenCode: directory-level symlink for skills (auto-scan)
-    src="$ASCEND_AGENT_ROOT/skills"
-    dst="$CANNBOT_DIR/skills"
-    if [ -d "$src" ]; then
-        [ -e "$dst" ] || [ -L "$dst" ] && rm -rf "$dst"
-        ln -sfn "$(realpath "$src")" "$dst"
-        count=$(ls -d "$src"/*/ 2>/dev/null | wc -l)
-        step1_summary="skills(${count}) "
-    else
-        step1_warns="  skills not found\n"
-    fi
+    # Create a temp dir with only the needed skills, then symlink it
+    SKILLS_LINK_DIR="$CANNBOT_DIR/skills"
+    rm -rf "$SKILLS_LINK_DIR"
+    mkdir -p "$SKILLS_LINK_DIR"
 
-    # OpenCode: per-item symlinks for agents (whitelist filtered)
-    mkdir -p "$CANNBOT_DIR/agents"
-    # Pre-clean existing agent symlinks
-    for agent_dir in "$ASCEND_AGENT_ROOT/agents"/*/; do
-        [ -d "$agent_dir" ] || continue
-        name=$(basename "$agent_dir")
-        target="$CANNBOT_DIR/agents/$name"
-        [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
+    skill_count=0
+    for skill in $ALL_SKILLS; do
+        src=$(resolve_skill_src "$skill")
+        if [ -n "$src" ]; then
+            ln -sfn "$(realpath "$src")" "$SKILLS_LINK_DIR/$skill"
+            skill_count=$((skill_count + 1))
+        else
+            warn "Skill not found: $skill"
+        fi
     done
+    ok "Skills: $skill_count linked"
+
+    # OpenCode: per-item symlinks for agents
+    AGENTS_LINK_DIR="$CANNBOT_DIR/agents"
+    rm -rf "$AGENTS_LINK_DIR"
+    mkdir -p "$AGENTS_LINK_DIR"
+
     agent_count=0
-    for agent_dir in "$ASCEND_AGENT_ROOT/agents"/*/; do
-        [ -d "$agent_dir" ] || continue
-        name=$(basename "$agent_dir")
-        [[ "$name" != $INCLUDED_AGENT_PATTERN ]] && continue
-        ln -sfn "$(realpath "$agent_dir")" "$CANNBOT_DIR/agents/$name"
-        agent_count=$((agent_count + 1))
+    for agent in $DIRECT_AGENTS; do
+        src=$(resolve_agent_src "$agent")
+        if [ -n "$src" ]; then
+            ln -sfn "$(realpath "$src")" "$AGENTS_LINK_DIR/$agent"
+            agent_count=$((agent_count + 1))
+        else
+            warn "Agent not found: $agent"
+        fi
     done
-    step1_summary="${step1_summary}agents(${agent_count})"
-    ok "Linked: $step1_summary"
+    ok "Agents: $agent_count linked"
 else
     # Claude: create directories (per-item symlinks handled in Step 3)
     mkdir -p "$CONFIG_ROOT/skills" "$CONFIG_ROOT/agents"
     ok "Prepared: skills/, agents/"
 fi
-[ -n "$step1_warns" ] && echo -e "$step1_warns"
 echo ""
 
-# --- Step 2: Install config file (AGENTS.md / CLAUDE.md) ---
-step "[2/5] Installing configuration..."
+# --- Step 4: Install config file ---
+step "[4/7] Installing configuration..."
 mkdir -p "$CONFIG_ROOT"
 
 if [ "$TOOL" = "opencode" ]; then
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$CONFIG_ROOT/AGENTS.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_ROOT/AGENTS.md"
     ok "AGENTS.md"
 else
-    ln -sf "$PROJECT_ROOT/AGENTS.md" "$CONFIG_ROOT/CLAUDE.md"
+    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_ROOT/CLAUDE.md"
     ok "CLAUDE.md"
 fi
 
 # Link workflows directory
-if [ -d "$PROJECT_ROOT/workflows" ]; then
-    ln -sfn "$(realpath "$PROJECT_ROOT/workflows")" "$CONFIG_ROOT/workflows"
+if [ -d "$SCRIPT_DIR/workflows" ]; then
+    ln -sfn "$(realpath "$SCRIPT_DIR/workflows")" "$CONFIG_ROOT/workflows"
+    ok "workflows/"
 else
     warn "workflows/ not found, skipping"
 fi
 echo ""
 
-# --- Step 3: Configure tool discovery ---
-step "[3/5] Configuring tool discovery..."
+# --- Step 5: Configure tool discovery ---
+step "[5/7] Configuring tool discovery..."
 
 if [ "$TOOL" = "opencode" ]; then
-    # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude: create per-skill discovery symlinks (with exclusion filter)
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
+    # Claude: create per-skill discovery symlinks
     DISCOVERY="$CONFIG_ROOT/skills"
-
-    # Pre-clean existing skills
-    for skill_dir in "$SKILLS_SRC"/*/; do
-        [ -d "$skill_dir" ] || continue
-        name=$(basename "$skill_dir")
-        target="$DISCOVERY/$name"
-        [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
-    done
-
     link_count=0
-    for skill_dir in "$SKILLS_SRC"/*/; do
-        [ -d "$skill_dir" ] || continue
-        name=$(basename "$skill_dir")
-        [ "$name" = "$EXCLUDED_SKILL" ] && continue
-        target="$DISCOVERY/$name"
-        ln -sfn "$(realpath "$skill_dir")" "$target"
+    for skill in $ALL_SKILLS; do
+        src=$(resolve_skill_src "$skill")
+        [ -n "$src" ] || continue
+        ln -sfn "$(realpath "$src")" "$DISCOVERY/$skill"
         link_count=$((link_count + 1))
     done
-
-    # Clean broken symlinks
-    for link in "$DISCOVERY"/*/; do
-        link="${link%/}"
-        [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
-    done
-
     ok "Skills: $link_count discovery symlinks"
 
-    # Claude: also create agent discovery symlinks
-    AGENTS_SRC="$ASCEND_AGENT_ROOT/agents"
+    # Claude: agent discovery symlinks
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
-
-    # Pre-clean existing agents
-    for agent_dir in "$AGENTS_SRC"/*/; do
-        [ -d "$agent_dir" ] || continue
-        name=$(basename "$agent_dir")
-        target="$AGENT_DISCOVERY/$name"
-        [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
-    done
-
     agent_link_count=0
-    for agent_dir in "$AGENTS_SRC"/*/; do
-        [ -d "$agent_dir" ] || continue
-        name=$(basename "$agent_dir")
-        [[ "$name" != $INCLUDED_AGENT_PATTERN ]] && continue
-        target="$AGENT_DISCOVERY/$name"
-        ln -sfn "$(realpath "$agent_dir")" "$target"
+    for agent in $DIRECT_AGENTS; do
+        src=$(resolve_agent_src "$agent")
+        [ -n "$src" ] || continue
+        ln -sfn "$(realpath "$src")" "$AGENT_DISCOVERY/$agent"
         agent_link_count=$((agent_link_count + 1))
     done
-
-    for link in "$AGENT_DISCOVERY"/*/; do
-        link="${link%/}"
-        [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
-    done
-
     ok "Agents: $agent_link_count discovery symlinks"
 fi
 echo ""
 
-# --- Step 4: Setup asc-devkit ---
-step "[4/5] Setting up asc-devkit..."
+# --- Step 6: Setup asc-devkit ---
+step "[6/7] Setting up asc-devkit..."
 ASC_DEVKIT_DIR="$SCRIPT_DIR/asc-devkit"
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
@@ -274,33 +385,23 @@ else
 fi
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
-    python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+    CLEAN_SCRIPT="$(cd "$SCRIPT_DIR/../.." && pwd)/skills/ascendc-docs-search/scripts/clean_markdown.py"
+    if [ -f "$CLEAN_SCRIPT" ]; then
+        python3 "$CLEAN_SCRIPT" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+    fi
 fi
 
-# --- Step 5: Generate brand manifest (silent) ---
+# --- Step 7: Generate manifest + Health check ---
 MANIFEST="$CONFIG_ROOT/cannbot-manifest.json"
 
-# Collect installed skills
-SKILLS_JSON="[]"
-if [ -d "$CANNBOT_DIR/skills" ]; then
-  SKILLS_JSON=$(ls -d "$CANNBOT_DIR/skills"/*/ 2>/dev/null | while read d; do
-    basename "$d"
-  done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
-fi
-
-# Collect installed agents
-AGENTS_JSON="[]"
-if [ -d "$CANNBOT_DIR/agents" ]; then
-  AGENTS_JSON=$(ls -d "$CANNBOT_DIR/agents"/*/ 2>/dev/null | while read d; do
-    basename "$d"
-  done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
-fi
+SKILLS_JSON=$(echo "$ALL_SKILLS" | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
+AGENTS_JSON=$(echo "$DIRECT_AGENTS" | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
 
 cat > "$MANIFEST" << MANIFEST_EOF
 {
   "brand": "CANNBot",
   "version": "$VERSION",
-  "team": "$(basename "$SCRIPT_DIR")",
+  "team": "$TEAM_NAME",
   "level": "$LEVEL",
   "tool": "$TOOL",
   "installed_skills": $SKILLS_JSON,
@@ -310,23 +411,15 @@ cat > "$MANIFEST" << MANIFEST_EOF
 }
 MANIFEST_EOF
 
-
-# --- Step 5: Health check ---
 echo ""
-step "[5/5] Running health check..."
+step "[7/7] Running health check..."
 health_ok=true
 health_errors=""
 
-# Check directory symlinks
-if [ "$TOOL" = "opencode" ]; then
-  HEALTH_SUBS="skills agents"
-else
-  HEALTH_SUBS="skills agents"
-fi
-for sub in $HEALTH_SUBS; do
+for sub in skills agents; do
   target="$CANNBOT_DIR/$sub"
   if [ -d "$target" ]; then
-    count=$(ls -d "$target"/*/ 2>/dev/null | wc -l)
+    count=$(ls -1A "$target" 2>/dev/null | wc -l)
     [ "$count" -eq 0 ] && { health_errors="${health_errors}\n  ${YELLOW}⚠${NC} $sub/ is empty"; }
   else
     health_errors="${health_errors}\n  ${RED}✗${NC} $sub/ missing"
@@ -334,29 +427,16 @@ for sub in $HEALTH_SUBS; do
   fi
 done
 
-# Check skill count consistency (Claude only)
-if [ "$TOOL" = "claude" ] && [ -d "$DISCOVERY" ]; then
-  expected=$(ls -d "$SKILLS_SRC"/*/ 2>/dev/null | wc -l)
-  actual=$link_count
-  [ -n "$EXCLUDED_SKILL" ] && [ -d "$SKILLS_SRC/$EXCLUDED_SKILL" ] && expected=$((expected - 1))
-  if [ "$actual" -ne "$expected" ]; then
-    health_errors="${health_errors}\n  ${YELLOW}⚠${NC} Skill discovery mismatch: $actual/$expected"
-  fi
-fi
-
-# Check asc-devkit
 if [ ! -d "$ASC_DEVKIT_DIR" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit not available"
 fi
 
-# Check config file
 if [ "$TOOL" = "opencode" ]; then
   [ -f "$CONFIG_ROOT/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing"; health_ok=false; }
 else
   [ -f "$CONFIG_ROOT/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing"; health_ok=false; }
 fi
 
-# Check manifest
 [ -f "$MANIFEST" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} Manifest generation failed"; health_ok=false; }
 
 if [ "$health_ok" = true ] && [ -z "$health_errors" ]; then
@@ -368,14 +448,15 @@ fi
 
 # --- Summary & Quick Start ---
 echo ""
-echo -e "  ${GREEN}${BOLD}✓ CANNBot installed successfully!${NC}"
+echo -e "  ${GREEN}${BOLD}✓ Team $TEAM_NAME installed successfully!${NC}"
+echo -e "  ${DIM}Skills: $ALL_SKILL_COUNT | Agents: $DIRECT_AGENT_COUNT${NC}"
 echo ""
 echo -e "  ${BOLD}Quick Start:${NC}"
 if [ "$TOOL" = "opencode" ]; then
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}opencode${NC}"
-  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 abs 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
+  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 abs 算子，支持 float16 数据类型${NC}"
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"
-  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 abs 算子，支持 float16 数据类型，shape 主要是 [1,128]、[4,2048]、[32,4096]${NC}"
+  echo -e "  ${CYAN}2.${NC} 告诉 CANNBot: ${GREEN}${BOLD}帮我开发一个 abs 算子，支持 float16 数据类型${NC}"
 fi
 echo ""
