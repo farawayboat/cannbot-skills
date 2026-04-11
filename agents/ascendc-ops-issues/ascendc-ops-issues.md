@@ -6,7 +6,7 @@ skills:
   - ascendc-env-check
   - ascendc-runtime-debug
   - ascendc-precision-debug
-  - ascendc-bug-report
+  - ascendc-ops-issues-report
 permission:
   bash: allow
   read: allow
