@@ -2,35 +2,72 @@
 
 本文档提供 ST（System Test）测试工程开发的完整指南，基于 `add_example` 样例说明开发流程和技术要点。
 
-## 1. 目录结构
+## 1. 测试方式概述
+
+本项目支持两种 ST 测试方式：
+
+| 方式 | 说明 | 适用场景 |
+|------|------|---------|
+| **C++ 原生测试**（默认） | 直接编译运行 C++ 测试程序 | 常规测试验证，无需 PyTorch 依赖 |
+| **PyTorch 接入测试**（可选） | 通过 PyTorch 适配层接入 ACLNN 接口 | 需要与 PyTorch 生态集成的场景 |
+
+## 2. 目录结构
 
 ```
 ${op_name}/tests/st/
-├── CMakeLists.txt              # CMake 构建配置
-├── run.sh                      # 编译并执行测试脚本
-├── test_aclnn_${op_name}.cpp   # 测试主程序
+├── CMakeLists.txt              # C++ 测试构建配置（默认）
+├── run.sh                      # C++ 测试执行脚本
+├── test_aclnn_${op_name}.cpp   # C++ 测试主程序
+├── torch/                      # PyTorch 接入测试（可选）
+│   ├── CMakeLists.txt          # PyTorch 适配层构建配置
+│   ├── test.py                 # 测试入口（用例定义 + 调度）
+│   ├── golden.py               # CPU golden 计算
+│   ├── compare.py              # 精度比对逻辑
+│   ├── torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
+│   ├── aclnn_wrapper.cpp       # ACLNN 两段式调用封装
+│   └── aclnn_wrapper.h         # 头文件
 └── README.md                   # 说明文档（可选）
 ```
 
-**说明**：测试用例硬编码在 C++ 文件中，无需外部配置文件。
+## 3. C++ 原生测试（默认方式）
 
-## 2. 完整样例
+### 3.1 架构说明
 
-参考 `add_example` 算子的 ST 测试实现，将 `add_example` 替换为你的算子名称：
+```
+test_aclnn_${op_name}.cpp
+├── ComputeGolden()        # CPU golden 计算
+├── CompareResults()       # 精度比对
+├── TestGoldenCorrectness() # CPU golden 自测
+├── RunTest()              # 统一测试执行器
+├── GetTestCases()         # 测试用例定义
+└── main()                 # 主函数
+```
 
-- `references/add_example/tests/st/test_aclnn_add_example.cpp`
-- `references/add_example/tests/st/CMakeLists.txt`
-- `references/add_example/tests/st/run.sh`
+**Mock/Real 模式切换**：
 
-### 替换要点
+| 模式 | 编译选项 | 适用场景 |
+|------|---------|---------|
+| Mock | `-DUSE_MOCK=ON` | 算子代码未就绪时，验证测试框架流程 |
+| Real | `-DUSE_MOCK=OFF` | 算子代码已就绪，执行真实 NPU 精度验证 |
 
-| 原值 | 替换为 |
-|------|--------|
-| `add_example` | `${op_name}` |
-| `aclnnAddExample` | `aclnn${OpName}` |
-| `x1`, `x2` | 根据算子输入参数名调整 |
+### 3.2 使用方式
 
-### 必须修改的部分
+```bash
+# Real 模式（默认，需要 NPU）
+bash run.sh
+
+# Mock 模式（无需 NPU）
+bash run.sh --mock
+```
+
+### 3.3 完整样例
+
+参考 `references/add_example/tests/st/` 下的文件：
+- `CMakeLists.txt`
+- `run.sh`
+- `test_aclnn_add_example.cpp`
+
+### 3.4 必须修改的部分
 
 1. **ComputeGolden()** - 根据算子计算逻辑实现 CPU golden
 2. **TestGoldenCorrectness()** - 添加算子特定的 golden 自测用例
@@ -38,185 +75,192 @@ ${op_name}/tests/st/
 4. **RunTest()** - 根据算子 ACLNN 接口调整参数
 5. **CMakeLists.txt 中的 find_path/find_library** - 修改算子名称
 
-## 3. 核心组件说明
+## 4. PyTorch 接入测试（可选方式）
 
-### 3.1 代码结构
+### 4.1 架构说明
 
 ```
-test_aclnn_${op_name}.cpp
-├── 宏定义 (LOG_PRINT)
-├── 辅助函数 (GetShapeSize, ComputeStrides)
-├── ComputeGolden()        # CPU golden 计算
-├── CompareResults()       # 精度比对
-├── TestGoldenCorrectness() # CPU golden 自测
-├── Real 模式辅助函数      # CreateAclTensor
-├── RunTest()              # 统一测试执行器
-├── GetTestCases()         # 测试用例定义
-└── main()                 # 主函数
+PyTorch Tensor (NPU) → torch_adapter.cpp → aclnn_wrapper.cpp → ACLNN → NPU 结果
+       │                          │                        │
+       ├── add_example_meta()     形状推导
+       ├── add_example_npu()      NPU 路径（contiguous + stream）
+       └── add_example_cpu()      CPU fallback
 ```
 
-### 3.2 CPU Golden 计算函数
+### 4.2 使用方式
 
-根据算子逻辑实现 CPU 参考计算：
+```bash
+cd torch/
+mkdir -p build && cd build
+cmake .. -DCMAKE_PREFIX_PATH=$(python3 -c "import torch; print(torch.utils.cmake_prefix_path)")
+make
+python3 ../test.py --lib ./libtorch_adapter.so
+```
 
+**注意**: PyTorch 测试仅支持 Real 模式，需要完整的 CANN/NPU 环境。如需无 NPU 验证，请使用 C++ Mock 模式。
+
+### 4.3 完整样例
+
+参考 `references/add_example/tests/st/torch/` 下的文件：
+- `CMakeLists.txt`
+- `test.py`
+- `golden.py`
+- `compare.py`
+- `torch_adapter.cpp`
+- `aclnn_wrapper.cpp`
+- `aclnn_wrapper.h`
+
+### 4.4 必须修改的部分
+
+1. **golden.py** - 根据算子计算逻辑实现 CPU golden
+2. **compare.py** - 根据算子精度要求调整比对方法和阈值
+3. **test.py** - 根据测试设计文档定义测试用例
+4. **torch_adapter.cpp** - 调整算子名称和接口参数
+5. **aclnn_wrapper.cpp** - 调整 ACLNN 接口调用
+6. **CMakeLists.txt** - 修改算子名称查找路径
+
+## 5. 核心组件说明
+
+### 5.1 CPU Golden 计算
+
+**C++ 方式**：
 ```cpp
 template<typename T>
 void ComputeGolden(const T* x1, const T* x2, T* output, size_t size) {
     for (size_t i = 0; i < size; ++i) {
-        // TODO: 根据算子计算逻辑实现
         output[i] = x1[i] + x2[i];  // 示例：加法
     }
 }
 ```
 
-**注意事项**：
-- 使用模板支持不同的数据类型（float、half、int32_t等）
-- 处理边界条件和特殊值
-- 在 `TestGoldenCorrectness()` 中验证正确性
+**PyTorch 方式**：
+```python
+def compute_golden_add(x1: torch.Tensor, x2: torch.Tensor) -> torch.Tensor:
+    """计算逐元素加法的 golden 结果: out = x1 + x2"""
+    return x1 + x2
+```
 
-### 3.3 精度比对函数
+### 5.2 精度比对
 
-使用相对误差（rtol）和绝对误差（atol）：
-
+**C++ 方式**：
 ```cpp
 template<typename T>
 bool CompareResults(const T* golden, const T* actual, size_t size, 
                     double rtol = 1e-5, double atol = 1e-8) {
-    // tolerance = atol + rtol * |golden|
-    // 如果 |golden - actual| > tolerance，则认为不匹配
+    // 比对逻辑
 }
 ```
 
-**精度标准**：
-- FLOAT：rtol=1e-5, atol=1e-8
-- INT32：精确匹配（模板特化）
+**PyTorch 方式**：
+```python
+def compare_results(golden: torch.Tensor, actual: torch.Tensor) -> bool:
+    """比对 golden 与实际结果"""
+    if golden.dtype.is_floating_point:
+        # MERE/MARE Threshold 社区标准
+    else:
+        # 整数精确匹配
+    return passed
+```
 
-### 3.4 测试用例定义
+**精度标准**（CANN 算子精度验收社区标准）：
+
+| 数据类型 | 方法 | Threshold |
+|---------|------|-----------|
+| FLOAT16 | MERE/MARE | 2^-10 ≈ 0.000977 |
+| BFLOAT16 | MERE/MARE | 2^-7 ≈ 0.00781 |
+| FLOAT32 | MERE/MARE | 2^-13 ≈ 0.000122 |
+| INT32 | 精确匹配 | - |
+
+### 5.3 ACLNN 封装
 
 ```cpp
-struct TestCase {
-    const char* name;
-    std::vector<int64_t> shape;
-    std::function<std::pair<std::vector<float>, std::vector<float>>()> data_float;
-    std::function<std::pair<std::vector<int32_t>, std::vector<int32_t>>()> data_int32;
-    bool is_float;
-};
+aclnnStatus AddExampleExecute(const void* x1_ptr,
+                              const void* x2_ptr,
+                              void* output_ptr,
+                              const std::vector<int64_t>& shape,
+                              aclDataType dtype,
+                              aclrtStream stream);
 ```
 
-## 4. Mock/Real 模式切换
+## 6. 开发流程
 
-| 模式 | 编译选项 | 适用场景 |
-|------|---------|---------|
-| Mock | `-DUSE_MOCK=ON` | 算子代码未就绪时，验证测试框架流程 |
-| Real | `-DUSE_MOCK=OFF` | 算子代码已就绪，执行真实 NPU 精度验证 |
-
-**使用方式**：
-```bash
-# Mock 模式（算子未就绪，无 NPU 环境）
-bash run.sh --mock
-
-# Real 模式（算子已就绪，需要 NPU）
-bash run.sh
-```
-
-## 5. 开发流程
-
-### 5.1 开发步骤
+### 6.1 C++ 测试开发步骤
 
 1. **开发测试代码**
-   - 实现 `ComputeGolden()` 模板函数
+   - 实现 `ComputeGolden()` 函数
    - 实现 `TestGoldenCorrectness()` 自测
    - 实现 `GetTestCases()` 测试用例
-   - 实现 `RunTest()` 执行器（调整 ACLNN 接口参数）
 
-2. **开发构建脚本**
-   - 配置 `CMakeLists.txt`（修改算子名称）
-   - 开发 `run.sh` 脚本
-
-3. **Mock 编译验证**
+2. **编译验证**
    ```bash
    cd ${op_name}/tests/st
-   bash run.sh --mock
+   bash run.sh --mock  # Mock 模式验证
+   bash run.sh         # Real 模式验证（需要 NPU）
    ```
 
-4. **验证测试框架**
-   - 编译通过
-   - CPU golden 自测通过
-   - Mock 模式比对流程正确
+### 6.2 PyTorch 测试开发步骤
 
-### 5.2 完成标准
+1. **开发 Python 测试代码**
+   - 实现 `compute_golden_*()` 函数（golden.py）
+   - 实现 `test_golden_correctness()` 自测
+   - 实现 `get_test_cases()` 测试用例（test.py）
 
-- [ ] `test_aclnn_${op_name}.cpp` 开发完成
-- [ ] `CMakeLists.txt` 开发完成（支持 Mock/Real 模式）
-- [ ] `run.sh` 脚本开发完成
-- [ ] Mock 模式编译通过
-- [ ] CPU Golden 自测通过
-- [ ] 测试用例覆盖各种场景（正负数、零值、边界条件等）
+2. **开发 C++ 适配层**
+   - 修改命名空间和算子名称（torch_adapter.cpp）
+   - 调整 `aclnn_wrapper.cpp` 中的 ACLNN 接口调用
+   - 配置 `CMakeLists.txt`（修改算子名称查找路径）
 
-### 5.3 开发完成输出
+3. **编译验证**
+   ```bash
+   cd ${op_name}/tests/st/torch
+   mkdir -p build && cd build
+   cmake .. -DCMAKE_PREFIX_PATH=$(python3 -c "import torch; print(torch.utils.cmake_prefix_path)")
+   make
+   python3 ../test.py --lib ./libtorch_adapter.so
+   ```
 
-```
-========================================
-测试代码开发完成（Mock 模式）
-========================================
-✓ test_aclnn_${op_name}.cpp 开发完成
-✓ CMakeLists.txt 开发完成
-✓ run.sh 脚本开发完成
-✓ Mock 编译通过
-✓ CPU Golden 自测通过
-
-测试代码位置：${op_name}/tests/st/
-
-下一步：等待算子代码就绪后，执行 Real 模式测试
-========================================
-```
-
-## 6. 常见问题
+## 7. 常见问题
 
 ### Q1: CPU golden 计算如何处理不同数据类型？
 
-A: 使用模板函数，根据算子支持的数据类型实例化对应版本：
+**C++ 方式**：使用模板支持不同的数据类型。
 
-```cpp
-ComputeGolden(float_data, float_output, size);  // T = float
-ComputeGolden(int_data, int_output, size);      // T = int32_t
-```
+**PyTorch 方式**：使用 PyTorch 的类型系统，函数自动适配。
 
 ### Q2: 如何处理动态 shape？
 
-A: 在测试用例中定义不同的 shape：
-
-```cpp
-std::vector<TestCase> GetTestCases() {
-    return {
-        {"基础 shape", {2, 3}, ...},
-        {"多维 shape", {2, 3, 4}, ...},
-        {"边界 shape", {1}, ...},
-    };
-}
-```
+在测试用例中定义不同的 shape。
 
 ### Q3: 精度阈值如何确定？
 
-A: 从测试设计文档的"精度验收标准"章节获取，不同数据类型和算子可能有不同的阈值。
+默认使用 CANN 算子精度验收社区标准（MERE/MARE Threshold），已内置在比对函数中，按 dtype 自动选取阈值。
 
 ### Q4: 如何添加新的测试用例？
 
-A: 在 `GetTestCases()` 函数中添加新的 TestCase：
+**C++ 方式**：在 `GetTestCases()` 函数中添加新的 TestCase。
 
-```cpp
-{"新测试用例名称", 
- {shape},  // shape
- []() { return std::make_pair(
-     std::vector<float>{input1_data},
-     std::vector<float>{input2_data}); },  // 数据生成函数
- nullptr,  // int32 数据（如果不测试 int32）
- true      // is_float
-},
-```
+**PyTorch 方式**：在 `get_test_cases()` 函数中添加新的字典。
 
-## 7. 参考资源
+### Q5: 两种测试方式如何选择？
+
+- **C++ 原生测试**：轻量、无额外依赖，适合大多数场景
+- **PyTorch 接入测试**：适合需要与 PyTorch 生态集成、或使用 PyTorch 工具链的场景
+
+## 8. 依赖项
+
+### C++ 测试
+- **CMake**: >= 3.10
+- **CANN**: Real 模式需要
+
+### PyTorch 测试
+- **Python**: Python 3.8+
+- **PyTorch**: torch + torch_npu
+- **CMake**: >= 3.10
+- **CANN**: 必须
+
+## 9. 参考资源
 
 - **完整示例**：`references/add_example/tests/st/`
 - **ACLNN 接口调用文档**：`ops-math/docs/zh/invocation/op_invocation.md`
 - **Ascend C 编程指南**：https://www.hiascend.com/document
+- **PyTorch 自定义算子扩展**：https://pytorch.org/tutorials/advanced/cpp_extension.html

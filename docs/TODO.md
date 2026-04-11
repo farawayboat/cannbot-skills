@@ -19,6 +19,7 @@
 - [ ] 优化 teams 的体验，中断开发时能稳定进入子 agent 工作
 - [x] 优化 operator agent teams 的工作效果，将开发日志和问题解决日志分开
 - [ ] 优化 operator agent teams，优化需求分析输出件格式，将算子设计和测试设计并行
+- [ ] 优化 ops-registry-invoke 迭代流程，正常迭代结果无需用户审批，自动进入下一迭代
 - [x] 编写算子生成工程手册（参考飞书文档）- 已完成 docs/CANNBot算子生成工程实践.md
 - [x] 需求分析阶段输出标准接口文档，使详细设计和 ST 设计可并行
 - [ ] 增加 git worktree 管理能力，支持多算子并行开发

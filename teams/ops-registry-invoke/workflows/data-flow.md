@@ -6,7 +6,7 @@
 
 ## 阶段表格
 
-**轨道代号**：A1-Main (主线代码) | A1-P (穿刺验证) | A2 (UT开发) | B (ST用例)
+**轨道代号**：A1-Main (主线代码) | A1-P (穿刺验证) | A2 (UT开发) | B (C++ ST测试) | C (PyTorch ST测试)
 
 | 大阶段 | 子阶段 | 轨道 | 主要任务 | 输入文件 | 输出文件 | 输出位置 |
 |--------|--------|------|----------|----------|----------|----------|
@@ -20,10 +20,11 @@
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `ops/{operator_name}/` |
 | | Phase 1-2 | **A1-P** | 穿刺验证 | DESIGN.md | 穿刺工程 + RESULT.md | `ops/{operator_name}/probe/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | ST用例开发 | TEST.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
+| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md | C++ ST测试代码 | `ops/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `ops/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `ops/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
+| **阶段二/三之间** | PyTorch测试开发 | **C** | PyTorch ST测试开发（一次性完成L0+L1全量） | TEST.md + C++ ST | PyTorch ST测试代码 | `ops/{operator_name}/tests/st/torch/` |
+| **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | PyTorch ST + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
 | | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `ops/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `ops/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `ops/{operator_name}/docs/` |
@@ -94,6 +95,17 @@ TEST.md
 ├── tests/
 │   ├── ut/
 │   ├── st/
+│   │   ├── CMakeLists.txt              # C++ 测试构建配置
+│   │   ├── run.sh                      # 测试执行脚本（支持 --torch 选项）
+│   │   ├── test_aclnn_{operator_name}.cpp  # C++ 测试主程序
+│   │   ├── torch/                      # PyTorch 接入测试（可选）
+│   │   │   ├── CMakeLists.txt          # PyTorch 适配层构建配置
+│   │   │   ├── test.py                 # 测试入口（用例定义 + 调度）
+│   │   │   ├── golden.py               # CPU golden 计算
+│   │   │   ├── compare.py              # 精度比对逻辑
+│   │   │   ├── torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
+│   │   │   ├── aclnn_wrapper.cpp       # ACLNN 两段式调用封装
+│   │   │   └── aclnn_wrapper.h         # 头文件
 │   │   └── testcases/
 │   │       ├── L0_test_cases.csv
 │   │       ├── L1_test_cases.csv
