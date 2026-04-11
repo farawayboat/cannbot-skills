@@ -106,9 +106,9 @@ class ImplicitConstraintGenerator:
         return "unknown"
 
     def _is_tensor_param(self, param_name: str) -> bool:
-        """判断是否为 Tensor 类型参数"""
+        """判断是否为 Tensor 类型参数（包括 TensorList）"""
         param_type = self._get_param_type(param_name)
-        return param_type == "aclTensor"
+        return param_type in ("aclTensor", "aclTensorList")
 
     def _is_enum_param(self, param_name: str, factors: Dict) -> bool:
         """
@@ -119,6 +119,27 @@ class ImplicitConstraintGenerator:
         has_value = f"{param_name}.value" in factors
         has_value_range = any(key.startswith(f"{param_name}.value_range") for key in factors.keys())
         return has_value and not has_value_range
+
+    def _is_tensor_list_param(self, param_name: str) -> bool:
+        """判断是否为 TensorList 类型参数"""
+        param_type = self._get_param_type(param_name)
+        return param_type == "aclTensorList"
+
+    def _is_array_param(self, param_name: str) -> bool:
+        """判断是否为 Array 类型参数（aclIntArray/aclFloatArray/aclBoolArray/aclScalarList）"""
+        param_type = self._get_param_type(param_name)
+        return param_type in ("aclIntArray", "aclFloatArray", "aclBoolArray", "aclScalarList")
+
+    def _is_scalar_type_param(self, param_name: str) -> bool:
+        """判断是否为18种标量类型参数"""
+        param_type = self._get_param_type(param_name)
+        scalar_types = {
+            "int4_t", "int8_t", "int16_t", "int32_t", "int64_t",
+            "uint1_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t",
+            "bool", "float", "float16", "bfloat16", "float32", "double",
+            "char", "string",
+        }
+        return param_type in scalar_types
 
     def _identify_implicit_dependencies(self) -> List[Dict]:
         """
@@ -144,8 +165,7 @@ class ImplicitConstraintGenerator:
 
             param_type = self._get_param_type(param_name)
 
-            # 规则1: Tensor输入 - shape 依赖于 dimensions
-            # 只要 Tensor 有 dimensions 因子，就应该生成 shape 约束
+            # === 规则1: Tensor/TensorList - shape 依赖于 dimensions ===
             if self._is_tensor_param(param_name):
                 has_dimensions = f"{param_name}.dimensions" in factors
                 if has_dimensions:
@@ -160,8 +180,7 @@ class ImplicitConstraintGenerator:
                         )
                         print(f"  发现隐式依赖: {param_name}.shape <- {param_name}.dimensions")
 
-            # 规则2: 所有输入 - value_range 依赖于 dtype
-            # 当参数有 dtype 和 value_range 因子时
+            # === 规则2: 所有输入 - value_range 依赖于 dtype ===
             if self._should_generate_value_range_constraint(param_name, factors):
                 constraint_id = f"IMPLICIT-RANGE-{param_name}"
                 if constraint_id not in self.existing_constraint_ids:
@@ -174,11 +193,71 @@ class ImplicitConstraintGenerator:
                     )
                     print(f"  发现隐式依赖: {param_name}.value_range <- {param_name}.dtype")
 
-            # 规则3: 非Tensor且非枚举类型 - value 依赖于 value_range
-            # 只要非 Tensor 有 value_range 因子，就应该生成 value 约束
-            if not self._is_tensor_param(param_name) and not self._is_enum_param(param_name, factors):
+            # === 规则3: TensorList - length 依赖于 length_ranges ===
+            if self._is_tensor_list_param(param_name):
+                has_length_ranges = f"{param_name}.length_ranges" in factors
+                if has_length_ranges:
+                    constraint_id = f"IMPLICIT-LENGTH-{param_name}"
+                    if constraint_id not in self.existing_constraint_ids:
+                        dependencies.append(
+                            {
+                                "rule": "length_from_length_ranges",
+                                "param_name": param_name,
+                                "constraint_id": constraint_id,
+                            }
+                        )
+                        print(f"  发现隐式依赖: {param_name}.length <- {param_name}.length_ranges")
+
+            # === 规则4: TensorList - shape_list 依赖于 length 和 dimensions ===
+            if self._is_tensor_list_param(param_name):
+                has_dimensions = f"{param_name}.dimensions" in factors
+                if has_dimensions:
+                    constraint_id = f"IMPLICIT-SHAPE-LIST-{param_name}"
+                    if constraint_id not in self.existing_constraint_ids:
+                        dependencies.append(
+                            {
+                                "rule": "shape_list_from_length_and_dimensions",
+                                "param_name": param_name,
+                                "constraint_id": constraint_id,
+                            }
+                        )
+                        print(f"  发现隐式依赖: {param_name}.shape_list <- {param_name}.length, {param_name}.dimensions")
+
+            # === 规则5: Array类型 - length 依赖于 length_ranges ===
+            if self._is_array_param(param_name):
+                has_length_ranges = f"{param_name}.length_ranges" in factors
+                if has_length_ranges:
+                    constraint_id = f"IMPLICIT-LENGTH-{param_name}"
+                    if constraint_id not in self.existing_constraint_ids:
+                        dependencies.append(
+                            {
+                                "rule": "length_from_length_ranges",
+                                "param_name": param_name,
+                                "constraint_id": constraint_id,
+                            }
+                        )
+                        print(f"  发现隐式依赖: {param_name}.length <- {param_name}.length_ranges")
+
+            # === 规则6: Array类型 - value 依赖于 length 和 value_range ===
+            if self._is_array_param(param_name):
                 has_value_range = any(key.startswith(f"{param_name}.value_range") for key in factors.keys())
                 if has_value_range:
+                    constraint_id = f"IMPLICIT-VALUE-LIST-{param_name}"
+                    if constraint_id not in self.existing_constraint_ids:
+                        dependencies.append(
+                            {
+                                "rule": "array_value_from_length_and_value_range",
+                                "param_name": param_name,
+                                "constraint_id": constraint_id,
+                            }
+                        )
+                        print(f"  发现隐式依赖: {param_name}.value <- {param_name}.length, {param_name}.value_range")
+
+            # === 规则7: 非Tensor非枚举类型 - value 依赖于 value_range ===
+            # 覆盖 aclScalar、18种标量类型
+            if not self._is_tensor_param(param_name) and not self._is_enum_param(param_name, factors):
+                has_value_range = any(key.startswith(f"{param_name}.value_range") for key in factors.keys())
+                if has_value_range and not self._is_array_param(param_name):
                     constraint_id = f"IMPLICIT-VALUE-{param_name}"
                     if constraint_id not in self.existing_constraint_ids:
                         dependencies.append(
@@ -267,6 +346,72 @@ class ImplicitConstraintGenerator:
             ("implicit", True),
         ])
 
+    def _generate_length_constraint(self, param_name: str) -> Dict:
+        """
+        生成 length 依赖于 length_ranges 的约束
+        
+        适用于 aclTensorList、aclIntArray、aclFloatArray、aclBoolArray、aclScalarList
+        
+        Args:
+            param_name: 参数名
+            
+        Returns:
+            约束字典
+        """
+        return OrderedDict([
+            ("id", f"IMPLICIT-LENGTH-{param_name}"),
+            ("type", "calculate"),
+            ("sources", [f"{param_name}.length_ranges"]),
+            ("target", f"{param_name}.length"),
+            ("expression", "derive_length_from_length_ranges(sources[0])"),
+            ("description", f"根据length_ranges生成{param_name}.length"),
+            ("implicit", True),
+        ])
+
+    def _generate_shape_list_constraint(self, param_name: str) -> Dict:
+        """
+        生成 shape_list 依赖于 length 和 dimensions 的约束
+        
+        适用于 aclTensorList
+        
+        Args:
+            param_name: 参数名
+            
+        Returns:
+            约束字典
+        """
+        return OrderedDict([
+            ("id", f"IMPLICIT-SHAPE-LIST-{param_name}"),
+            ("type", "calculate"),
+            ("sources", [f"{param_name}.length", f"{param_name}.dimensions"]),
+            ("target", f"{param_name}.shape_list"),
+            ("expression", "derive_shape_list_from_length_and_dimensions(sources[0], sources[1])"),
+            ("description", f"根据length和dimensions生成{param_name}.shape_list"),
+            ("implicit", True),
+        ])
+
+    def _generate_array_value_constraint(self, param_name: str) -> Dict:
+        """
+        生成 value 依赖于 length 和 value_range 的约束
+        
+        适用于 aclIntArray、aclFloatArray、aclBoolArray、aclScalarList
+        
+        Args:
+            param_name: 参数名
+            
+        Returns:
+            约束字典
+        """
+        return OrderedDict([
+            ("id", f"IMPLICIT-VALUE-LIST-{param_name}"),
+            ("type", "calculate"),
+            ("sources", [f"{param_name}.length", f"{param_name}.value_range"]),
+            ("target", f"{param_name}.value"),
+            ("expression", "derive_array_value_from_length_and_value_range(sources[0], sources[1])"),
+            ("description", f"根据length和value_range生成{param_name}.value"),
+            ("implicit", True),
+        ])
+
     def generate(self) -> List[Dict]:
         """
         生成所有隐式约束
@@ -292,6 +437,12 @@ class ImplicitConstraintGenerator:
                 constraint = self._generate_value_range_constraint(param_name)
             elif rule == "value_from_value_range":
                 constraint = self._generate_value_constraint(param_name)
+            elif rule == "length_from_length_ranges":
+                constraint = self._generate_length_constraint(param_name)
+            elif rule == "shape_list_from_length_and_dimensions":
+                constraint = self._generate_shape_list_constraint(param_name)
+            elif rule == "array_value_from_length_and_value_range":
+                constraint = self._generate_array_value_constraint(param_name)
             else:
                 print(f"警告: 未知的规则类型 {rule}")
                 continue

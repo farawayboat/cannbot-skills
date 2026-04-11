@@ -135,11 +135,18 @@ class ConstraintParser:
     CONVERTIBLE_CONSTRAINTS = {'convertible'}
     BROADCAST_CONSTRAINTS = {'broadcast_shape'}
     
+    IMPLICIT_FACTORS = {
+        'length': {'source_attr': 'length_ranges', 'target_attr': 'length'},
+        'shape_list': {'source_attrs': ['length', 'dimensions'], 'target_attr': 'shape_list'},
+        'value_list': {'source_attrs': ['length', 'value_range'], 'target_attr': 'value'},
+        'value': {'source_attr': 'value_range', 'target_attr': 'value'},
+    }
+    
     def __init__(self, yaml_data: Dict[str, Any]):
         self.data = yaml_data
         self.metadata = yaml_data.get('metadata', {})
         self.factors = yaml_data.get('factors', {})
-        self.constraints = yaml_data.get('constraints', [])
+        self.constraints = yaml_data.get('constraints', []) or []
         self.graph = DependencyGraph()
         
     def _is_valid_factor(self, factor_name: str) -> bool:
@@ -167,25 +174,30 @@ class ConstraintParser:
         }
     
     def _add_implicit_factors(self):
-        """从约束中推断并添加缺失的因子定义（包括中间因子）"""
+        """从约束中推断并添加缺失的因子定义（包括中间因子和隐式依赖因子）"""
+        implicit_count = 0
         for constraint in self.constraints:
             target = constraint.get('target', '')
             sources = constraint.get('sources', [])
+            is_implicit = constraint.get('implicit', False)
             
-            # 添加 target 因子（如果未定义）
             if target and target not in self.factors:
                 factor_info = self._infer_factor_info(target)
                 if factor_info:
                     self.factors[target] = factor_info
                     print(f"  自动添加因子: {target}")
+                    if is_implicit:
+                        implicit_count += 1
             
-            # 添加 source 因子（如果未定义）
             for source in sources:
                 if source and source not in self.factors:
                     factor_info = self._infer_factor_info(source)
                     if factor_info:
                         self.factors[source] = factor_info
                         print(f"  自动添加因子: {source}")
+        
+        if implicit_count > 0:
+            print(f"  隐式依赖引入 {implicit_count} 个推导因子")
     
     def parse(self) -> DependencyGraph:
         # 先添加隐式约束中引用的因子
@@ -326,9 +338,11 @@ class SolverConfigGenerator:
             ctype = constraint.get('type', '')
             sources = constraint.get('sources', [])
             target = constraint.get('target', '')
+            is_implicit = constraint.get('implicit', False)
             
             if ctype == 'inferable':
                 sources_str = ', '.join(sources)
+                tag = ' (隐式)' if is_implicit else ''
                 lines.append(f"# - {cid}: {sources_str} (互推导)")
             elif ctype == 'match':
                 si = constraint.get('source_index', '')
@@ -346,7 +360,8 @@ class SolverConfigGenerator:
                     lines.append(f"# - {cid}: {sources[0]} -> {target} ({mode} 广播)")
             elif ctype == 'calculate':
                 if sources and target:
-                    lines.append(f"# - {cid}: {target} <- {', '.join(sources)}")
+                    tag = ' (隐式)' if is_implicit else ''
+                    lines.append(f"# - {cid}: {target} <- {', '.join(sources)}{tag}")
             elif ctype == 'convertible':
                 if sources and target:
                     lines.append(f"# - {cid}: {target} <- {', '.join(sources)} (可转换)")
@@ -415,6 +430,22 @@ class SolverConfigGenerator:
                 lines.append(f"      - {factor}")
         
         lines.append("")
+        
+        implicit_constraints = [c for c in self.parser.constraints if c.get('implicit', False)]
+        if implicit_constraints:
+            lines.append("# ========== 隐式依赖说明 ==========")
+            lines.append("# ")
+            lines.append("# 隐式约束由 generate_implicit_constraints.py 自动生成，")
+            lines.append("# 描述参数内部属性的推导关系。")
+            lines.append("# ")
+            for ic in implicit_constraints:
+                cid = ic.get('id', '')
+                sources = ic.get('sources', [])
+                target = ic.get('target', '')
+                desc = ic.get('description', '')
+                lines.append(f"#   {target} <- {', '.join(sources)}  ({cid}: {desc})")
+            lines.append("# ")
+        
         lines.append("# ========== 依赖图说明 ==========")
         lines.append("# ")
         lines.append("# 类型依赖图：")
