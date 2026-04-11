@@ -2,9 +2,9 @@
  * {{OpName}} Kernel Direct Invoke — ascend950 regbase mode
  *
  * Platform: ascend950 (regbase)
- * Style: TPipe + TBuf + __VEC_SCOPE__ + MicroAPI (RegTensor)
+ * Style: TPipe + TQue + TBuf + __VEC_SCOPE__ + MicroAPI (RegTensor)
  *
- * Buffer 分配使用 TPipe + TBuf<TPosition::VECCALC>（禁止 LocalMemAllocator）
+ * Buffer 分配推荐使用 TPipe + TQue(VECIN/VECOUT) 承载 GM↔UB 数据，TBuf<TPosition::VECCALC> 承载 VEC 中间量（禁止 LocalMemAllocator）
  * 计算使用 __VEC_SCOPE__ 块内的 RegTensor + MicroAPI
  */
 
@@ -28,7 +28,7 @@ constexpr int64_t CeilDiv(int64_t a, int64_t b) { return (a + b - 1) / b; }
 constexpr int64_t CeilAlign(int64_t a, int64_t align) { return CeilDiv(a, align) * align; }
 
 // ============================================================================
-// Section 3: Kernel Class — regbase (TPipe + TBuf + __VEC_SCOPE__)
+// Section 3: Kernel Class — regbase (TPipe + TQue + TBuf + __VEC_SCOPE__)
 // ============================================================================
 
 class Kernel{{OpName}} {
@@ -46,17 +46,17 @@ public:
         //   inputGlobal.SetGlobalBuffer((__gm__ half *)inputGm, totalLength);
         //   outputGlobal.SetGlobalBuffer((__gm__ half *)outputGm, totalLength);
 
-        // Buffer allocation via TPipe + TBuf
+        // Buffer allocation via TPipe + TQue + TBuf
         // Example:
-        //   pipe.InitBuffer(inBuf, TILE_LENGTH * sizeof(half));
-        //   pipe.InitBuffer(outBuf, TILE_LENGTH * sizeof(half));
+        //   pipe.InitBuffer(inQue_, 2, TILE_LENGTH * sizeof(half));
+        //   pipe.InitBuffer(outQue_, 2, TILE_LENGTH * sizeof(half));
         //   pipe.InitBuffer(tmpBuf, TILE_LENGTH * sizeof(float));
     }
 
     __aicore__ inline void Process()
     {
         // TODO: implementer fills main loop
-        // Pattern: DataCopyPad for GM<->UB, __VEC_SCOPE__ for computation
+        // Pattern: AllocTensor -> DataCopyPad -> EnQue -> DeQue -> __VEC_SCOPE__ -> EnQue -> DataCopy -> FreeTensor
         //
         // Example skeleton (per-tile loop):
         //   for (int32_t i = 0; i < loopCount; i++) {
@@ -72,17 +72,18 @@ private:
     __aicore__ inline void CopyIn(int32_t idx)
     {
         // Example:
-        //   AscendC::LocalTensor<half> inLocal = inBuf.Get<half>();
+        //   AscendC::LocalTensor<half> inLocal = inQue_.AllocTensor<half>();
         //   AscendC::DataCopyParams cpIn{1, byteLen, 0, 0};
         //   AscendC::DataCopyPadParams padIn{true, 0, 0, 0};  // isPad=true clears padding
         //   AscendC::DataCopyPad(inLocal, inputGlobal[offset], cpIn, padIn);
+        //   inQue_.EnQue(inLocal);
     }
 
     __aicore__ inline void Compute(int32_t idx)
     {
         // Example:
-        //   AscendC::LocalTensor<half> inLocal = inBuf.Get<half>();
-        //   AscendC::LocalTensor<half> outLocal = outBuf.Get<half>();
+        //   AscendC::LocalTensor<half> inLocal = inQue_.DeQue<half>();
+        //   AscendC::LocalTensor<half> outLocal = outQue_.AllocTensor<half>();
         //
         //   __ubuf__ half *inAddr = (__ubuf__ half *)inLocal.GetPhyAddr();
         //   __ubuf__ half *outAddr = (__ubuf__ half *)outLocal.GetPhyAddr();
@@ -109,19 +110,24 @@ private:
         //           sreg -= VL;
         //       }
         //   }
+        //   outQue_.EnQue(outLocal);
+        //   inQue_.FreeTensor(inLocal);
     }
 
     __aicore__ inline void CopyOut(int32_t idx)
     {
         // Example:
-        //   AscendC::LocalTensor<half> outLocal = outBuf.Get<half>();
+        //   AscendC::LocalTensor<half> outLocal = outQue_.DeQue<half>();
         //   AscendC::DataCopyParams cpOut{1, byteLen, 0, 0};
         //   AscendC::DataCopyPad(outputGlobal[offset], outLocal, cpOut);
+        //   outQue_.FreeTensor(outLocal);
     }
 
-    // TPipe + TBuf (NOT LocalMemAllocator)
+    // TPipe + TQue + TBuf (NOT LocalMemAllocator)
     AscendC::TPipe pipe;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> inBuf, outBuf, tmpBuf;
+    AscendC::TQue<AscendC::QuePosition::VECIN, 2> inQue_;
+    AscendC::TQue<AscendC::QuePosition::VECOUT, 2> outQue_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> tmpBuf;
 
     // GlobalTensors
     // TODO: implementer fills GlobalTensor members

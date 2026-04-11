@@ -70,7 +70,8 @@
     - Tiling 函数的核心逻辑（多核分配、UB 切分、TilingKey 选择）
     - Kernel 骨架代码结构（Process/CopyIn/Compute/CopyOut 或 __VEC_SCOPE__ 结构）
     - **UB 队列与 Buffer 分配方案**：
-      - regbase：TPipe + TBuf<TPosition::VECCALC> 分配方案，每个 TBuf 的用途和大小（**禁止使用 LocalMemAllocator，那是直调简化模式的过时用法**）
+      - regbase：推荐默认使用 `TPipe + TQue<VECIN/VECOUT, depth=2>` 承载 GM↔UB 数据搬运，`TBuf<TPosition::VECCALC>` 只承载 VEC 域内中间量（reduce scratch、类型提升 temp 等）。**禁止使用 LocalMemAllocator，那是直调简化模式的过时用法**
+      - regbase 例外：若是单 tile Full-Load、常量表一次性加载、双缓冲无明显收益、或 UB 预算极限场景，可使用 `TBuf + DataCopy`，但必须在 design.md §7 Buffer 分配中写清理由
       - membase：TQue（VECIN/VECOUT, depth=2 双缓冲）和 TBuf（VECCALC）的分配，每个队列/buffer 的用途、深度、大小
       - buffer 生命周期（何时 AllocTensor、何时 FreeTensor/可复用）
     - Phase 1 编译验证要点
@@ -89,7 +90,7 @@
       - TQue 的 AllocTensor/EnQue/DeQue/FreeTensor 生命周期
       - DataCopy 的搬运参数
     - **同步设计**：
-      - regbase：`__VEC_SCOPE__` 块自带 MTE/VEC 隔离；跨阶段使用 PipeBarrier<PIPE_ALL>
+      - regbase：默认通过 `TQue` 的 `EnQue/DeQue` 做跨 pipe 同步；`__VEC_SCOPE__` 块内由 framework 自动编排 MTE/VEC 交错。只有在显式跨 `__VEC_SCOPE__` 复用同一块 UB 或存在特殊依赖时，才使用 `PipeBarrier<PIPE_V>` 或更细粒度 `SetFlag/WaitFlag`。避免把 `PipeBarrier<PIPE_ALL>` 当默认兜底
       - membase：TQue 的 EnQue/DeQue 自动同步；多阶段计算之间的 PipeBarrier 需求
     - 计算逻辑的 API 调用序列（带函数签名）
     - 每个 API 调用的参数含义

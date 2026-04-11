@@ -339,8 +339,8 @@ tiling.GetDataSize()               // 获取 TilingData 大小
 >
 > 生产级 regbase 代码（如 `add_rms_norm_dynamic_quant_regbase_perf.h`）广泛使用 `TPipe pipe_`、`TQue<QuePosition::VECIN, 1>`、`TBuf<TPosition::VECCALC>` 进行 UB 内存分配和 DataCopy 管理。`_apt.cpp` 入口模板也要求 `TPipe pipe;`。
 >
-> **区别在于**：membase 依赖 TQue 的 EnQue/DeQue 做自动同步；regbase 中 TPipe/TQue/TBuf 仅用于内存管理，VEC 计算通过 `__VEC_SCOPE__` + `RegTensor` 执行，不依赖 TQue 的同步语义。
+> **区别在于**：membase 把 `TQue` 作为标准三阶段执行骨架的一部分；regbase 的核心计算仍然在 `__VEC_SCOPE__` + `RegTensor` 中完成，但 GM↔UB 数据流默认也可通过 `TQue` 的 `EnQue/DeQue` 承接 MTE↔VEC 同步。换句话说，regbase 不是“只允许内存管理、不允许同步”，而是“计算语义不建在 membase 风格的 LocalTensor 算子链上”。
 >
 > 以下与 TQue 配合的 **membase 同步模式**仍然禁止：
-> - `TQue::EnQue()` / `TQue::DeQue()` 用于 membase 阶段间同步（而非单纯内存管理）
+> - 把 `TQue::EnQue()` / `TQue::DeQue()` 理解成“只能用于 membase、regbase 不能用”是错误的；真正禁止的是把 regbase 代码退化成 membase 风格的 LocalTensor 算子链
 > - `CopyIn()` / `Compute()` / `CopyOut()` 三阶段 membase 分离模式

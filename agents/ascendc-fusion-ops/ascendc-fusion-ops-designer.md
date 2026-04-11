@@ -331,7 +331,7 @@ partial_artifacts:
 
 | kernel_mode | 加载内容 |
 |-------------|---------|
-| regbase | ascend950 的 buffer 策略（TPipe + TBuf）、VF 设计模式 |
+| regbase | ascend950 的 buffer 策略（TPipe + TQue<VECIN/VECOUT,2> 为默认，TBuf<VECCALC> 作为 VEC 中间量）、VF 设计模式、PipeBarrier 使用纪律 |
 | dag | DAG 框架的 ElewiseBaseTiling + OpDag 设计约束 |
 | membase | ascend910b 的 TQue 策略、membase API 设计约束 |
 

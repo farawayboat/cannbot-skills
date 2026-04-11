@@ -13,7 +13,7 @@ ascend950 使用 **regbase** API 风格，与 ascend910b 的 membase 风格有�
 |------|---------------------|---------------------|
 | **计算域** | 直接在 LocalTensor 上操作 | `__VEC_SCOPE__` + RegTensor + MaskReg |
 | **数据搬运** | DataCopy(GM↔UB) | DataCopy with LoadDist/StoreDist 模式 |
-| **同步机制** | TQue EnQue/DeQue 驱动 membase 自动同步 | __VEC_SCOPE__ 自动流水（TPipe/TQue/TBuf 可用于 UB 内存管理） |
+| **同步机制** | TQue EnQue/DeQue 驱动 membase 自动同步 | TQue EnQue/DeQue 提供 MTE↔VEC 同步（推荐）；`__VEC_SCOPE__` 内部由 framework 自动流水；禁止默认使用 `PipeBarrier<PIPE_ALL>` |
 | **计算指令** | AscendC::Add/Mul/... | MicroAPI::Add/Mul/Cast/... |
 | **掩码控制** | 由长度参数隐式推断 | MaskReg 显式控制有效元素 |
 | **半精度处理** | Cast(fp16→fp32) 显式转换 | LoadDist::DIST_UNPACK_B16 + CastTrait |
@@ -22,6 +22,15 @@ ascend950 使用 **regbase** API 风格，与 ascend910b 的 membase 风格有�
 
 
 > **⛔ 禁止空 Process()**：`_regbase.h` 中 `void Process()` 必须包含完整的 CopyIn→Compute→CopyOut 调用链。`void Process() {}` 或仅含注释的空实现会被 gate check 自动拒绝。每个 Process() 内部必须至少有 `__VEC_SCOPE__` 块和 DataCopy 操作。
+
+#### UB 分配决策树
+
+1. 需要 GM↔UB 搬运？
+   - 是 → **默认使用 `TQue<VECIN/VECOUT, 2>`**（双缓冲 + 自动 MTE↔VEC 同步）
+   - 单次搬运、无双缓冲收益、常量表一次性加载？ → 允许 `TBuf + DataCopy`，但 `design.md` 必须写清理由
+2. 需要 VEC 内纯中间量（reduce scratch、类型提升 temp）？
+   - 是 → **使用 `TBuf<VECCALC>`**，通过 `.Get<T>()` 取 LocalTensor
+3. 禁用：`LocalMemAllocator`（遗留 API）
 
 ### 核心 API 速查
 

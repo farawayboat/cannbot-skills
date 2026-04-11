@@ -129,18 +129,19 @@ Workspace 是否需要：
 <!-- 示例：DataCopy 要求源/目的地址 32 字节对齐，tileLength 需向上对齐到 32/sizeof(dtype) -->
 
 UB 队列与 Buffer 分配：
-<!-- 示例（regbase — 使用 TPipe + TBuf）：
+<!-- 示例（regbase — 推荐：TPipe + TQue + TBuf 混合）：
   TPipe pipe;
-  TBuf<TPosition::VECCALC> inBuf;     // 输入数据（MTE2 搬入后供 VEC 计算）
-  TBuf<TPosition::VECCALC> outBuf;    // 输出数据（VEC 计算后由 MTE3 搬出）
-  TBuf<TPosition::VECCALC> tmpBuf;    // 中间计算 buffer
+  TQue<QuePosition::VECIN, 2> inQue_;      // depth=2，GM→UB 输入双缓冲
+  TQue<QuePosition::VECOUT, 2> outQue_;    // depth=2，UB→GM 输出双缓冲
+  TBuf<TPosition::VECCALC> workBuf_;       // VEC 中间计算 buffer
   
   Init 中分配：
-  pipe.InitBuffer(inBuf, tileLength * sizeof(half));
-  pipe.InitBuffer(outBuf, tileLength * sizeof(half));
-  pipe.InitBuffer(tmpBuf, tileLength * sizeof(float));  // 类型提升中间结果
+  pipe.InitBuffer(inQue_, 2, tileLength * sizeof(half));
+  pipe.InitBuffer(outQue_, 2, tileLength * sizeof(half));
+  pipe.InitBuffer(workBuf_, tileLength * sizeof(float));  // 类型提升中间结果
   
   注意：regbase 禁止使用 LocalMemAllocator（过时的简化模式）
+  例外：若单次搬运无双缓冲收益，可用 TBuf + DataCopy，但必须说明理由
 -->
 <!-- 示例（membase — 使用 TPipe + TQue + TBuf）：
   TPipe pipe;
@@ -158,6 +159,9 @@ UB 队列与 Buffer 分配：
 
 __VEC_SCOPE__ 与 MicroAPI 设计：
 <!-- 示例（regbase — 核心计算模式）：
+  auto inLocal = inQue_.DeQue<half>();
+  auto outLocal = outQue_.AllocTensor<half>();
+
   __VEC_SCOPE__ {
       RegTensor<float> vregIn, vregOut, vregTmp;
       RegTensor<half> vregHalf;
@@ -177,12 +181,16 @@ __VEC_SCOPE__ 与 MicroAPI 设计：
           sreg -= VL;
       }
   }
+
+  outQue_.EnQue(outLocal);
+  inQue_.FreeTensor(inLocal);
 -->
 
 同步设计：
 <!-- 示例（regbase）：
-  regbase 使用 __VEC_SCOPE__ 块，块内自动隔离 MTE 和 VEC pipe。
-  跨阶段（如 Load 完成后的多步计算之间）使用 PipeBarrier<PIPE_ALL>()。
+  regbase 优先依赖 TQue 的 EnQue/DeQue 做 MTE↔VEC 同步。
+  __VEC_SCOPE__ 块内由 framework 自动编排流水。
+  只有跨 __VEC_SCOPE__ 复用同一块 TBuf/UB 中间量时，才使用 PipeBarrier<PIPE_V>()。
   多核之间无需额外同步（每核独立处理自己的行）。
 -->
 <!-- 示例（membase）：

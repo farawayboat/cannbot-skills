@@ -4,7 +4,7 @@
  * Fragment: {{fragment_name}} (type: {{fragment_type}})
  * Parent operator: {{op_name}}
  * Platform: ascend950 (regbase)
- * Style: TPipe + TBuf + __VEC_SCOPE__ + MicroAPI (RegTensor)
+ * Style: TPipe + TQue + TBuf + __VEC_SCOPE__ + MicroAPI (RegTensor)
  *
  * This is an isolated fragment for independent verification.
  * After verification, the core logic will be extracted and assembled
@@ -45,16 +45,18 @@ public:
         const {{FragmentName}}TilingData& tiling)
     {
         // TODO: implementer sets up GlobalTensors and allocates buffers
-        // Only allocate buffers needed for THIS fragment
+        // Only allocate buffers needed for THIS fragment.
+        // Prefer TQue for GM↔UB fragment inputs/outputs, TBuf for VEC scratch only.
         //
-        // pipe.InitBuffer(inBuf, TILE_LENGTH * sizeof(half));
-        // pipe.InitBuffer(outBuf, TILE_LENGTH * sizeof(half));
+        // pipe.InitBuffer(inQue_, 2, TILE_LENGTH * sizeof(half));
+        // pipe.InitBuffer(outQue_, 2, TILE_LENGTH * sizeof(half));
+        // pipe.InitBuffer(tmpBuf_, TILE_LENGTH * sizeof(float));
     }
 
     __aicore__ inline void Process()
     {
         // TODO: implementer fills the fragment's computation loop
-        // Pattern: CopyIn -> Compute -> CopyOut (self-contained)
+        // Pattern: AllocTensor -> DataCopy -> EnQue -> DeQue -> __VEC_SCOPE__ -> EnQue -> DataCopy -> FreeTensor
         //
         // for (int32_t i = 0; i < loopCount; i++) {
         //     CopyIn(i);
@@ -66,8 +68,8 @@ public:
 private:
     __aicore__ inline void CopyIn(int32_t idx)
     {
-        // TODO: implementer fills data movement GM -> UB
-        // This fragment must self-contain its data movement for verification
+        // TODO: implementer fills data movement GM -> UB.
+        // Example: auto inLocal = inQue_.AllocTensor<T>(); DataCopy(...); inQue_.EnQue(inLocal);
     }
 
     __aicore__ inline void Compute(int32_t idx)
@@ -75,21 +77,28 @@ private:
         // TODO: implementer fills THIS fragment's core computation
         // Only the specific VF/operation defined in the fragment table
         //
+        // auto inLocal = inQue_.DeQue<T>();
+        // auto outLocal = outQue_.AllocTensor<T>();
         // __VEC_SCOPE__ {
         //     RegTensor<float> vregIn, vregOut;
         //     MaskReg mask;
         //     // ... fragment-specific MicroAPI calls ...
         // }
+        // outQue_.EnQue(outLocal);
+        // inQue_.FreeTensor(inLocal);
     }
 
     __aicore__ inline void CopyOut(int32_t idx)
     {
-        // TODO: implementer fills data movement UB -> GM
+        // TODO: implementer fills data movement UB -> GM.
+        // Example: auto outLocal = outQue_.DeQue<T>(); DataCopy(...); outQue_.FreeTensor(outLocal);
     }
 
-    // TPipe + TBuf (NOT LocalMemAllocator)
+    // TPipe + TQue + TBuf (NOT LocalMemAllocator)
     AscendC::TPipe pipe;
-    AscendC::TBuf<AscendC::TPosition::VECCALC> inBuf, outBuf;
+    AscendC::TQue<AscendC::QuePosition::VECIN, 2> inQue_;
+    AscendC::TQue<AscendC::QuePosition::VECOUT, 2> outQue_;
+    AscendC::TBuf<AscendC::TPosition::VECCALC> tmpBuf_;
 
     // GlobalTensors — only what this fragment needs
     // TODO: implementer fills GlobalTensor members
