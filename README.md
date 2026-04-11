@@ -126,7 +126,7 @@ skills/
 ║  ┌─ 工具辅助类 ────────────────────────────────────────────────────────────┐   ║
 ║  │  env-check            NPU 设备查询与环境验证                             │  ║
 ║  │  task-focus           长任务聚焦防迷失                                   │   ║
-║  │  bug-report           Issue 报告模板与环境采集                           │   ║
+║  │  ops-issues-report    Issue 报告模板与环境采集                           │   ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                              ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -154,7 +154,7 @@ skills/
 | **ascendc-direct-invoke-template** | Kernel 直调工程模板，提供验证过的样例工程和修改指南 |
 | **ops-profiling** | NPU 性能采集与分析，CSV 指标解读、瓶颈定位、优化建议 |
 | **ops-precision-standard** | 算子精度标准，按 dtype 分类提供 atol/rtol 精度比对标准 |
-| **ascendc-bug-report** | Issue 报告模板、常见错误模式速查、环境信息采集指南、GitCode API 参考 |
+| **ascendc-ops-issues-report** | Issue 报告模板、常见错误模式速查、环境信息采集指南、GitCode API 参考（含远程模板获取） |
 
 ## Agents 智能代理
 
