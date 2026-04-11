@@ -4,35 +4,10 @@
 
 ---
 
-## 快速开始
-
-**第一步：进入目录，启动 Claude Code**
-
-```bash
-cd teams/ascendc-fusion-ops-team
-claude
-```
-
-**第二步：用一句话描述你的需求**
-
-```
-我想把 rms_norm 和 dynamic_mx_quant 融合成一个算子，目标平台 ascend950
-```
-
-> 更多开发方式（完整需求描述、自定义设计模板、基于标杆算子开发等）见后文[使用示例](#使用示例)。
-
-**第三步：系统自动运行流水线**
-
-MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生成代码 → 验证 + 精度测试 → 汇总报告。
-
-> 首次使用？参考 **[环境配置指南](references/setup/setup_guide.md)** 完成 CANN 安装和仓库配置，或直接告诉系统"帮我配置环境"。
-
----
-
 ## 目录
 
-- [快速开始](#快速开始)
 - [系统能力](#系统能力)
+- [快速开始](#快速开始)
 - [使用示例](#使用示例)
 - [系统架构](#系统架构)
 - [工作模式](#工作模式)
@@ -59,9 +34,24 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
 
 ---
 
+## 快速开始
+
+进入项目目录后启动 Claude Code：
+
+```bash
+cd teams/ascendc-fusion-ops-team
+claude
+```
+
+然后参考下文 [使用示例](#使用示例) 按你的场景发起对话。
+
+> 首次使用？参考 **[环境配置指南](references/setup/setup_guide.md)** 完成 CANN 安装和仓库配置，或直接告诉系统"帮我配置环境"。
+
+---
+
 ## 使用示例
 
-系统支持 4 种开发方式，从最简到最精细，按你对算子的了解程度选择。
+系统支持 4 种开发方式，从最简到最精细，按你对算子的了解程度和需求选择。
 
 ### 方式 1：交互式探索 — 只给算子名，与 AI 对话定义需求
 
@@ -75,7 +65,7 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
 
 ### 方式 2：完整需求描述 — 跳过交互，快速进入设计
 
-适合你已经想清楚所有参数的场景。按模板一次性给出，系统直接生成 spec → design → 代码。
+适合你已经想清楚所有参数的场景。按模板一次性给出，系统直接生成 spec → design → 代码。建议将下面的需求模板保存成markdown文件，直接发送文件路径给系统，方便后续复用和迭代。
 
 ```
 ● 算子名称：rmsnorm_dynamic_mx_quant
@@ -94,11 +84,25 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
     - 归一化：沿最后一维逐行，每行独立 RMS
     - 量化：mxfp8 E4M3，block_size=32，动态 scale
     - scale 作为第二输出返回
+  性能/精度建议：
+    - 一次性搬入多行到 UB
+    - 量化处理禁止使用 GetValue/SetValue 逐元素读写，必须用向量 API 批量完成
+    - 累加部分需要使用二分累加
 ```
 
-> 完整输入模板见 quickstart 部分，信息越完整越能跳过需求确认环节。
+### 方式 3：标杆文件 + 需求描述 — 基于已有算子快速开发
 
-### 方式 3：自定义设计模板 — 预填关键技术决策
+适合你有一个现成的参考算子，想基于它的结构做新算子的场景。给出标杆文件路径和差异描述。
+
+```
+参考 ops-nn/activation/elu 的 regbase 实现，帮我开发一个 selu 算子。
+区别：selu 有固定的 alpha=1.6733 和 scale=1.0507，不需要用户传入。
+其他结构（tiling、文件布局、dtype 分发）和 elu 保持一致。
+```
+
+系统会读取标杆算子的代码，复用其 tiling 策略和文件结构，仅修改计算逻辑部分。
+
+### 方式 4：自定义设计模板 — 预填关键技术决策
 
 适合你对 Tiling 策略、Buffer 分配、计算流程等有明确偏好的场景。提前填写设计模板，AI 严格尊重你的选择，只补充你留空的部分。
 
@@ -113,63 +117,6 @@ MasterAgent 完成需求分析 + 架构设计 + 计划编写 → implementer 生
 - Buffer 分配（TQue depth、TBuf 用途）
 - 性能策略（归约方式、双缓冲）
 - 数值格式（位级细节、常量推导）
-
-### 方式 4：标杆文件 + 需求描述 — 基于已有算子快速开发
-
-适合你有一个现成的参考算子，想基于它的结构做新算子的场景。给出标杆文件路径和差异描述。
-
-```
-参考 ops-nn/activation/elu 的 regbase 实现，帮我开发一个 selu 算子。
-区别：selu 有固定的 alpha=1.6733 和 scale=1.0507，不需要用户传入。
-其他结构（tiling、文件布局、dtype 分发）和 elu 保持一致。
-```
-
-系统会读取标杆算子的代码，复用其 tiling 策略和文件结构，仅修改计算逻辑部分。
-
----
-
-### 其他场景
-
-**调试编译错误**
-
-```
-leaky_relu 编译报错：error: no matching function for call to 'DoTiling'
-```
-
-**分析咨询**
-
-```
-ascend950 上的 reduce_sum 应该用什么 tiling 策略？full-load 和 non-full-load 有什么区别？
-```
-
----
-
-### 常见问题
-
-**Q: 如何选择 kernel_mode？**
-- `regbase`：适用于大多数算子，灵活度高，支持 ascend950
-- `dag`：适用于简单 elementwise（1-3 个 Vec 操作），DAG 框架自动处理调度，仅支持 ascend950
-- `membase`：ascend910b 固定使用此范式
-
-**Q: 910b 和 950 有什么区别？**
-- 910b 使用 membase API（TQue、GlobalTensor、DataCopy）
-- 950 使用 regbase/dag API（MicroAPI、RegTensor、LoadDist/StoreDist）
-- 两者指令集不兼容，不能混用
-
-**Q: 编译时找不到 build.sh？**
-确认 ops-* 仓库存在于工作目录上级，且仓库中包含 build.sh。
-
-**Q: 精度测试一直失败？**
-检查 precision_report.json 中的 `failure_type`：
-- `env_error`：环境问题，检查 CANN 和 SoC 配置
-- `compile_error`：编译问题，检查 build.sh 输出
-- `precision_mismatch`：算法问题，系统会自动进入精度调试循环（最多 10 轮）
-
-**Q: 支持自定义仓库路径吗？**
-支持。在 `config.yaml` 中修改 `workspace_root` 字段，指向你的算子仓库所在目录。
-
-**Q: 最低硬件要求是什么？**
-无需 NPU 硬件也可使用。编译和仿真依赖 CANN SDK，精度验证可通过 cannsim 在 CPU 上运行。真机测试需要 Ascend 910B 或 950。
 
 ---
 
