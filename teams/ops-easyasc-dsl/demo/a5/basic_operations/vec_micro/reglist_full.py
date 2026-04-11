@@ -39,7 +39,6 @@ def addmic(x: Tensor, y: Tensor, out: Tensor):
     src <<= x
     rhs <<= y
 
-    # binary: reglist <op> reglist
     dst <<= src + rhs
     dst <<= src - rhs
     dst <<= src * rhs
@@ -51,7 +50,6 @@ def addmic(x: Tensor, y: Tensor, out: Tensor):
     dst <<= src.vxor(rhs)
     dst <<= src.prelu(rhs)
 
-    # binary: reglist <op> reg
     base = Reg(x.dtype)
     base <<= x[0]
     dst <<= src + base
@@ -59,7 +57,6 @@ def addmic(x: Tensor, y: Tensor, out: Tensor):
     dst <<= src * base
     dst <<= src / base
 
-    # binary: reglist <op> scalar
     dst <<= src + 2.0
     dst <<= src - 2.0
     dst <<= src * 2.0

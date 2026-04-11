@@ -68,7 +68,6 @@ def flash_attn_score_iter_kernel(
                 k_row = Var(k_base + n_off)
                 ws_slot = var_mod(ws_cnt, 2)
 
-                # Cube: Q @ K^T
                 l1q[l1_cnt] <<= q[q_row:q_row + TILE_M, 0:D]
                 l1k[l1_cnt] <<= k[k_row:k_row + TILE_N, 0:D]
                 matmul(l0c[l0c_cnt], l1q[l1_cnt], l1k[l1_cnt], is_init=True)

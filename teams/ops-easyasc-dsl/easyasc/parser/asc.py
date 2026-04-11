@@ -1206,15 +1206,12 @@ def translate(instructions: Iterable[Instruction]) -> str:
 
 def translate_split(instructions: Iterable[Instruction], name: Optional[str] = None) -> Tuple[str, str]:
     cube_insts, vec_insts = split_instructions(instructions)
-    # print('inserting auto sync instructions...')
     cube_insts = insert_auto_sync(cube_insts, mode='cube')
     cube_insts = eliminate_duplicated_event_creation(cube_insts)
     analyze_usage(cube_insts, f"{name}_cube" if name else None)
-    # print('auto sync instructions inserted cuebe side.')
     vec_insts = insert_auto_sync(vec_insts, mode='vec')
     vec_insts = eliminate_duplicated_event_creation(vec_insts)
     analyze_usage(vec_insts, f"{name}_vec" if name else None)
-    # print('auto sync instructions inserted vec side.')
     return translate(cube_insts), translate(vec_insts)
 
 

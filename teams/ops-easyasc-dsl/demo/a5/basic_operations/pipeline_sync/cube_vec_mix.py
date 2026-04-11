@@ -108,5 +108,4 @@ if __name__ == "__main__":
     y= GMTensor(DT.half, [K, N])
     z= GMTensor(DT.half, [M, N])
     cubefunc(x, y, z, M, N, K)
-    # cubefunc.print_instructions()
     cubefunc.dump_asc("test")

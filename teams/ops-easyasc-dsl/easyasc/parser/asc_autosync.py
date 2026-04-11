@@ -521,7 +521,6 @@ class AutosyncNode:
                 self.events_to_be_created.extend(i.events_to_be_created)
             else:
                 result.append(i)
-        # return result
         self.new_insts = result
         return self 
 

@@ -59,16 +59,8 @@ def cubefunc(x: GMTensor, y: GMTensor, z: GMTensor, M: Var, N: Var, K: Var):
 
 
 if __name__ == "__main__":
-    import torch 
-    # M = Var(64*20)
-    # N = Var(64)
-    # K = Var(64)
-    # x= GMTensor(DT.half, [M, K])
-    # y= GMTensor(DT.half, [N, K])
-    # z= GMTensor(DT.half, [M, N])
-    # cubefunc(x, y, z, M, N, K)
+    import torch
     out_dir = "test_cust_op"
-    # cubefunc.generate(out_dir, profile=True)
 
     M = 64*20 
     N = 64 

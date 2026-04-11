@@ -40,9 +40,6 @@ def recurrent_step_vf(
     g_reg <<= g_reg.exp()
     beta_reg <<= beta_ub[0:1, 0:1].single()
 
-    # Merge:
-    # 1) last_recurrent_state *= exp(g_t)
-    # 2) kv_mem = sum(last_recurrent_state * k_t.unsqueeze(-1), dim=-2)
     kv_regs.fill(0.0)
 
     for r in range(0, D):
@@ -54,12 +51,10 @@ def recurrent_step_vf(
         acc_regs <<= row_regs * scalar_reg
         kv_regs <<= kv_regs + acc_regs
 
-    # delta = (v_t - kv_mem) * beta_t
     delta_regs <<= v_ub[0:1, 0:D]
     delta_regs <<= delta_regs - kv_regs
     delta_regs <<= delta_regs * beta_reg
 
-    # last_recurrent_state += k_t.unsqueeze(-1) * delta.unsqueeze(-2)
     for r in range(0, D):
         scalar_reg <<= k_ub[0:1, r:r + 1].single()
         row_regs <<= delta_regs * scalar_reg
@@ -67,7 +62,6 @@ def recurrent_step_vf(
         row_regs <<= row_regs + acc_regs
         state_ub[r:r + 1, 0:D] <<= row_regs
 
-    # core_attn_out = sum(last_recurrent_state * q_t.unsqueeze(-1), dim=-2)
     acc_regs.fill(0.0)
 
     for r in range(0, D):

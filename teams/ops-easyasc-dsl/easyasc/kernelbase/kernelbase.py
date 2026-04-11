@@ -628,12 +628,6 @@ class KernelBase:
 
     @staticmethod
     def _resolve_custom_opp_path(custom_op_path: str) -> str:
-        # normalized_path = custom_op_path.rstrip("/")
-        # if normalized_path.endswith("/opp"):
-        #     return normalized_path
-        # if normalized_path == "":
-        #     return "/opp"
-        # return f"{normalized_path}/opp"
         return custom_op_path
 
     def run_sim(

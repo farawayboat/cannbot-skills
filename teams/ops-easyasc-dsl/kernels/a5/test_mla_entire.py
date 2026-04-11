@@ -36,24 +36,17 @@ def get_p_and_max_sum(ub_qk: Tensor, ub_max: Tensor, ub_sum: Tensor, ub_expdiff:
         regs <<= ub_qk[i * BASES]
         prev_max <<= ub_max[i].single()
         prev_sum <<= ub_sum[i].single()
-        # compute m = max(m, mprev)
         max_reg <<= regs.cmax()
         max_reg <<= max_reg.dup()
         max_reg <<= max_reg.vmax(prev_max)
-        # compute exp(mprev - m)
         expdiffreg <<= prev_max - max_reg
         expdiffreg <<= expdiffreg.exp()
-        # compute exp(x - m)
         regs <<= regs - max_reg
         regs <<= regs.exp()
-        # compute sum(e)
         sum_reg <<= regs.cadd()
         sum_reg <<= sum_reg.dup()
-        # s = s + expdiff * sprev
         sum_reg <<= sum_reg + expdiffreg * prev_sum
-        # scale p matrix
         regs <<= regs * 16.0
-        # output everything
         ub_p[i * BASES] <<= regs
         ub_max[i] <<= max_reg.single_value()
         ub_sum[i] <<= sum_reg.single_value()

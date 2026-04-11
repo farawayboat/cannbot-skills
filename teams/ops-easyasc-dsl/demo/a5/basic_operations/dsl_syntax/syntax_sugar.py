@@ -117,7 +117,6 @@ def cubefunc(x: GMTensor, y: GMTensor, z: GMTensor, M: Var, N: Var, K: Var):
         xub[cnt] <<= minimum(xub[cnt1], 1.0)
         xub[cnt] <<= maximum(xub[cnt1], val)
         xub[cnt] <<= minimum(xub[cnt1], val)
-        
 
 
 if __name__ == "__main__":
@@ -128,5 +127,4 @@ if __name__ == "__main__":
     y= GMTensor(DT.half, [K, N])
     z= GMTensor(DT.half, [M, N])
     cubefunc(x, y, z, M, N, K)
-    # cubefunc.print_instructions()
     cubefunc.dump_asc("test")
