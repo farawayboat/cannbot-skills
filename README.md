@@ -58,7 +58,20 @@
 
 ## ⚡️快速开始
 
-### 方式一：脚本安装（推荐）
+### 方式一：Plugin Marketplace（Claude Code 用户推荐）
+
+```bash
+# 注册 marketplace（首次）
+/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
+
+# 安装 Ascend C 算子直调开发
+/plugin install ops-direct-invoke@cann-skills
+
+# 或安装 PyPTO 算子开发
+/plugin install pypto-op-orchestrator@cann-skills
+```
+
+### 方式二：脚本安装（OpenCode 用户推荐）
 
 **Ascend C 算子开发**
 

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+#
+# pre-commit hook — 自动同步顶层 agents/skills 变更到各 team 目录
+#
+# 触发条件：暂存区包含以下任一路径的变更
+#   - agents/*.md
+#   - skills/**
+#   - teams/*/.claude-plugin/plugin.json
+#
+# 行为：
+#   1. 运行 sync_deps.sh 同步变更到 teams/<team>/
+#   2. 若 teams/*/agents/ 或 teams/*/skills/ 有新变更，自动 git add 并一并提交
+#   3. 同步失败则阻止提交
+#
+# 安装：bash scripts/install_hooks.sh
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+SYNC_SCRIPT="$REPO_ROOT/scripts/sync_deps.sh"
+
+# 仅在 sync_deps.sh 存在时运行（允许仓库结构演变不破坏 hook）
+if [[ ! -x "$SYNC_SCRIPT" ]]; then
+    exit 0
+fi
+
+# 检查暂存区是否有相关变更
+staged_changes=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)
+
+needs_sync=false
+while IFS= read -r path; do
+    [[ -z "$path" ]] && continue
+    case "$path" in
+        agents/*.md|skills/*|teams/*/.claude-plugin/plugin.json)
+            needs_sync=true
+            break
+            ;;
+    esac
+done <<< "$staged_changes"
+
+if ! $needs_sync; then
+    exit 0
+fi
+
+echo "[pre-commit] Detected changes to agents/ skills/ or plugin.json, running sync_deps.sh..."
+
+# 记录同步前 teams/ 下所有文件的 hash 快照（包括 untracked），以便事后定位真正变化的文件
+SNAPSHOT_BEFORE=$(mktemp)
+SNAPSHOT_AFTER=$(mktemp)
+cleanup() { rm -f "$SNAPSHOT_BEFORE" "$SNAPSHOT_AFTER" 2>/dev/null || true; }
+trap cleanup EXIT
+
+if [[ -d teams ]]; then
+    find teams -type f -print0 | xargs -0 sha1sum 2>/dev/null | sort > "$SNAPSHOT_BEFORE" || true
+fi
+
+# 运行同步脚本
+if ! "$SYNC_SCRIPT"; then
+    echo "" >&2
+    echo "[pre-commit] ❌ sync_deps.sh failed — commit aborted." >&2
+    echo "[pre-commit]    Fix the issue above, then re-commit." >&2
+    exit 1
+fi
+
+# 记录同步后的快照
+if [[ -d teams ]]; then
+    find teams -type f -print0 | xargs -0 sha1sum 2>/dev/null | sort > "$SNAPSHOT_AFTER" || true
+fi
+
+# 提取真正发生变化的文件路径（hash 不同 或 新增 或 删除）
+# diff 在文件不同时退出码为 1，用 || true 吸收避免 pipefail 触发
+diff_output=$(diff "$SNAPSHOT_BEFORE" "$SNAPSHOT_AFTER" 2>/dev/null || true)
+changed_files=$(echo "$diff_output" | grep -E '^[<>]' | awk '{print $3}' | sort -u || true)
+
+if [[ -z "$changed_files" ]]; then
+    echo "[pre-commit] ✓ sync_deps.sh produced no team changes, commit proceeding."
+    exit 0
+fi
+
+echo "[pre-commit] Adding synced team changes to this commit:"
+while IFS= read -r path; do
+    [[ -z "$path" ]] && continue
+    if [[ -f "$path" ]]; then
+        echo "  + $path"
+        git add "$path"
+    else
+        # 文件被删除
+        echo "  - $path"
+        git add -u "$path" 2>/dev/null || true
+    fi
+done <<< "$changed_files"
+
+echo "[pre-commit] ✓ sync complete, commit proceeding."
+exit 0
