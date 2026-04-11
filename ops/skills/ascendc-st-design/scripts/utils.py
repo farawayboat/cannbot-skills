@@ -1079,6 +1079,11 @@ def generate_random_value_by_dtype(
     }
 
     if normalized == "bool":
+        if value_range is not None and len(value_range) == 2:
+            min_val, max_val = value_range[0], value_range[1]
+            if min_val == max_val:
+                return bool(min_val)
+            return random.choice([True, False])
         return random.choice([True, False])
 
     if value_range is None or len(value_range) != 2:

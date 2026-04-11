@@ -834,7 +834,7 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
             'bin_dir': '',
             'genetic': '',
             'precision_mode': '1',
-            'precision_tolerance': '((0.001,0.001,999999,0.001,0),)',
+            'precision_tolerance': '((),)',
             'red_range': ''
         }
         
@@ -851,19 +851,57 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
                     if exist_col in row.index and row[exist_col] == False:
                         continue
                     
+                    # 处理 format 字段（支持多格式）
+                    format_raw = row.get(f"{param_name}.format", 'ND')
+                    if isinstance(format_raw, list):
+                        # 如果是列表，随机选择一个格式
+                        fmt = random.choice(format_raw) if format_raw else format_raw
+                    else:
+                        fmt = format_raw
+                    
                     input_tensors.append({
                         'shape': parse_list_value(row.get(f"{param_name}.shape", '[]')),
                         'range': parse_list_value(row.get(f"{param_name}.value_range", '[]')),
-                        'dtype': row.get(f"{param_name}.dtype", 'float32'),
-                        'format': row.get(f"{param_name}.format", 'ND'),
+                        'dtype': convert_dtype_format(row.get(f"{param_name}.dtype", 'float32')),
+                        'format': fmt,
                         'type': 'tensor'
+                    })
+                    input_indices.append(param_names.index(param_name))
+                
+                elif param_type == 'aclTensorList':
+                    exist_col = f"{param_name}.exist"
+                    if exist_col in row.index and row[exist_col] == False:
+                        continue
+                    
+                    shape_list = parse_list_value(row.get(f"{param_name}.shape_list", '[]'))
+                    value_range = parse_list_value(row.get(f"{param_name}.value_range", '[]'))
+                    dtype = row.get(f"{param_name}.dtype", 'float32')
+                    fmt_raw = row.get(f"{param_name}.format", 'ND')
+                    length_raw = row.get(f"{param_name}.length", 1)
+                    try:
+                        length = int(float(str(length_raw))) if pd.notna(length_raw) else 1
+                    except (ValueError, TypeError):
+                        length = 1
+                    
+                    fmt = parse_format_value(fmt_raw)
+                    fmt = expand_format_for_tensorlist(fmt, length)
+                    range_list = expand_for_tensorlist([value_range], length)
+                    dtype_list = expand_for_tensorlist([convert_dtype_format(dtype)], length)
+                    
+                    input_tensors.append({
+                        'shape': shape_list,
+                        'range': range_list,
+                        'dtype': dtype_list,
+                        'format': fmt,
+                        'type': 'tensor_list',
+                        'length': length,
                     })
                     input_indices.append(param_names.index(param_name))
         
         if input_tensors:
             case['input_tensor_shape'] = format_list([t['shape'] for t in input_tensors])
             case['input_tensor_range'] = format_list([t['range'] for t in input_tensors])
-            case['input_tensor_dtype'] = format_quoted_list([convert_dtype_format(t['dtype']) for t in input_tensors])
+            case['input_tensor_dtype'] = format_quoted_list([t['dtype'] for t in input_tensors])
             case['input_tensor_format'] = format_quoted_list([t['format'] for t in input_tensors])
             case['input_tensor_type'] = format_quoted_list([t['type'] for t in input_tensors])
             case['input_tensor_index'] = str(input_indices)
@@ -876,17 +914,44 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
                 param_type = param_info.get('type', '')
                 
                 if param_type == 'aclTensor':
+                    fmt_raw = row.get(f"{param_name}.format", 'ND')
+                    if isinstance(fmt_raw, list):
+                        fmt = random.choice(fmt_raw) if fmt_raw else fmt_raw
+                    else:
+                        fmt = fmt_raw
+
                     output_tensors.append({
                         'shape': parse_list_value(row.get(f"{param_name}.shape", '[]')),
-                        'dtype': row.get(f"{param_name}.dtype", 'float32'),
-                        'format': row.get(f"{param_name}.format", 'ND'),
+                        'dtype': convert_dtype_format(row.get(f"{param_name}.dtype", 'float32')),
+                        'format': fmt,
                         'type': 'tensor'
+                    })
+                elif param_type == 'aclTensorList':
+                    shape_list = parse_list_value(row.get(f"{param_name}.shape_list", '[]'))
+                    dtype = row.get(f"{param_name}.dtype", 'float32')
+                    fmt_raw = row.get(f"{param_name}.format", 'ND')
+                    length_raw = row.get(f"{param_name}.length", 1)
+                    try:
+                        length = int(float(str(length_raw))) if pd.notna(length_raw) else 1
+                    except (ValueError, TypeError):
+                        length = 1
+                    
+                    fmt = parse_format_value(fmt_raw)
+                    fmt = expand_format_for_tensorlist(fmt, length)
+                    dtype_list = expand_for_tensorlist([convert_dtype_format(dtype)], length)
+                    
+                    output_tensors.append({
+                        'shape': shape_list,
+                        'dtype': dtype_list,
+                        'format': fmt,
+                        'type': 'tensor_list',
+                        'length': length,
                     })
         
         if output_tensors:
             case['output_tensor_shape'] = format_list([t['shape'] for t in output_tensors])
             case['output_tensor_range'] = ''
-            case['output_tensor_dtype'] = format_quoted_list([convert_dtype_format(t['dtype']) for t in output_tensors])
+            case['output_tensor_dtype'] = format_quoted_list([t['dtype'] for t in output_tensors])
             case['output_tensor_format'] = format_quoted_list([t['format'] for t in output_tensors])
             case['output_tensor_type'] = format_quoted_list([t['type'] for t in output_tensors])
         
@@ -948,8 +1013,51 @@ def parse_list_value(value):
     return value
 
 
+def parse_format_value(fmt_raw):
+    if isinstance(fmt_raw, str):
+        try:
+            parsed = literal_eval(fmt_raw)
+            if isinstance(parsed, list):
+                if parsed and all(isinstance(item, str) for item in parsed):
+                    return parsed
+                elif parsed and all(isinstance(item, list) for item in parsed):
+                    return parsed
+                else:
+                    return [fmt_raw]
+            else:
+                return [fmt_raw]
+        except:
+            return [fmt_raw]
+    elif isinstance(fmt_raw, list):
+        return fmt_raw
+    else:
+        return [str(fmt_raw)]
+
+
+def expand_for_tensorlist(values, length):
+    """将值列表扩展为指定长度（用于TensorList的format/range/dtype等字段）
+    
+    对于字符串元素（如format）：['ND'] -> ['ND', 'ND', ...]
+    对于非字符串元素（如range/dtype）：[[min, max]] -> [[min, max], [min, max], ...]
+    """
+    if isinstance(values, list) and len(values) == 1 and isinstance(values[0], str):
+        return values * length
+    elif isinstance(values, list) and len(values) == 1 and isinstance(values[0], list):
+        return [values[0] for _ in range(length)]
+    elif isinstance(values, list):
+        if len(values) >= length:
+            return values[:length]
+        else:
+            return values * (length // len(values)) + values[:length % len(values)]
+    else:
+        return [values] * length
+
+
+def expand_format_for_tensorlist(fmt, length):
+    return expand_for_tensorlist(fmt, length)
+
+
 def format_list(items):
-    """格式化列表为字符串"""
     formatted = []
     for item in items:
         if isinstance(item, (list, tuple)):
@@ -960,9 +1068,15 @@ def format_list(items):
 
 
 def format_quoted_list(items):
-    """格式化带引号的列表"""
-    quoted = [f"'{item}'" for item in items]
-    return f"[{','.join(quoted)}]"
+    if not items:
+        return "[]"
+    formatted = []
+    for item in items:
+        if isinstance(item, list):
+            formatted.append(format_quoted_list(item))
+        else:
+            formatted.append(f"'{item}'")
+    return f"[{','.join(formatted)}]"
 
 
 def convert_dtype_format(dtype_str):
@@ -980,25 +1094,48 @@ def get_attr_type(param_type):
     """获取属性类型"""
     type_mapping = {
         'aclScalar': 'scalar',
+        'aclScalarList': 'scalar_list',
+        'aclIntArray': 'int_array',
+        'aclFloatArray': 'float_array',
+        'aclBoolArray': 'bool_array',
+        'int4_t': 'buildins',
         'int8_t': 'buildins',
         'int16_t': 'buildins',
         'int32_t': 'buildins',
         'int64_t': 'buildins',
+        'uint1_t': 'buildins',
         'uint8_t': 'buildins',
         'uint16_t': 'buildins',
         'uint32_t': 'buildins',
         'uint64_t': 'buildins',
         'float': 'buildins',
         'double': 'buildins',
-        'bool': 'buildins'
+        'float16': 'buildins',
+        'bfloat16': 'buildins',
+        'float32': 'buildins',
+        'bool': 'buildins',
+        'char': 'buildins',
+        'string': 'buildins',
     }
     return type_mapping.get(param_type, 'buildins')
 
 
 def get_attr_dtype(param_type, dtype_value):
     """获取属性dtype"""
+    TYPE_DTYPE_MAP = {
+        'int4_t': 'int4', 'int8_t': 'int8', 'int16_t': 'int16',
+        'int32_t': 'int32', 'int64_t': 'int64', 'uint1_t': 'uint1',
+        'uint8_t': 'uint8', 'uint16_t': 'uint16', 'uint32_t': 'uint32',
+        'uint64_t': 'uint64', 'bool': 'bool', 'float': 'fp32',
+        'float16': 'fp16', 'bfloat16': 'bf16', 'float32': 'fp32',
+        'double': 'double', 'char': 'int8', 'string': 'string',
+    }
+    if param_type in ('aclIntArray', 'aclFloatArray', 'aclBoolArray', 'aclScalarList'):
+        return 'list'
     if param_type == 'aclScalar':
         dtype = dtype_value if dtype_value else 'float32'
+    elif param_type in TYPE_DTYPE_MAP:
+        dtype = TYPE_DTYPE_MAP[param_type]
     else:
         dtype = param_type
     return convert_dtype_format(dtype)
