@@ -16,76 +16,87 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ## 一、环境搭建
 
-### 操作步骤
+### Claude Code
 
-#### 方式一：项目级安装（推荐）
-
-在项目目录下安装，配置仅对当前项目生效。
+**首选：Plugin Marketplace（一键安装）**
 
 ```bash
-# 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+# 注册 marketplace（首次，GitCode 仓库需完整 URL）
+/plugin marketplace add https://gitcode.com/cann/skills.git
 
-# 2. 进入算子直调示例目录
-cd skills/teams/ops-direct-invoke
-
-# 3. 执行初始化脚本（项目级）
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
+# 安装插件
+/plugin install ops-direct-invoke@cann-skills
 ```
 
-#### 方式二：全局安装
-
-在用户目录下安装，配置全局生效。
+**备选：init.sh 脚本**
 
 ```bash
-# 1. 克隆 CANN Skills 仓库
 git clone https://gitcode.com/cann/skills.git
-
-# 2. 进入算子直调示例目录
 cd skills/teams/ops-direct-invoke
-
-# 3. 执行初始化脚本（全局）
-bash init.sh global opencode    # OpenCode 用户（默认）
-bash init.sh global claude      # Claude Code 用户
+bash init.sh project claude     # 项目级
+bash init.sh global claude      # 全局级
 ```
 
-### 安装内容
+### OpenCode
 
-init.sh 脚本会完成以下操作：
+**首选：告诉 OpenCode 自动安装**
 
-| 内容 | OpenCode 项目级 | OpenCode 全局 | Claude 项目级 | Claude 全局 |
-|------|----------------|---------------|---------------|-------------|
-| Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` | `.claude/skills/` | `~/.claude/skills/` |
-| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
-
-### 环境校验
-
-执行完上述步骤后，检查目录结构是否符合以下规范：
-
-**项目级安装**：
 ```
-skills/teams/ops-direct-invoke/
-├── .opencode/
-│   ├── skills/           # 技能模块
-│   │   ├── ascendc-kernel-develop-workflow/
-│   │   ├── ascendc-docs-search/
-│   │   ├── ascendc-api-best-practices/
-│   │   └── ...
-│   ├── agents/           # 子代理
-│   ├── AGENTS.md         # Agent 配置
-│   └── opencode.json     # opencode 配置
-├── init.sh               # 初始化脚本
-└── quickstart.md         # 本文档
+Fetch and follow instructions from https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/INSTALL.md
+```
+
+**备选：一键安装脚本**
+
+```bash
+bash <(curl -s https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/install.sh)
+```
+
+**手动安装**
+
+```bash
+# 1. 克隆仓库
+git clone https://gitcode.com/cann/skills.git ~/.config/opencode/cann-skills
+
+# 2. 注册 plugin
+mkdir -p ~/.config/opencode/plugins
+ln -sf ~/.config/opencode/cann-skills/teams/ops-direct-invoke/.opencode/plugins/cann-skills.js \
+       ~/.config/opencode/plugins/cann-skills.js
+
+# 3. 链接 skills
+mkdir -p ~/.config/opencode/skills
+ln -sfn ~/.config/opencode/cann-skills/teams/ops-direct-invoke/skills \
+        ~/.config/opencode/skills/cann
+
+# 4. 链接 agents
+mkdir -p ~/.config/opencode/agents
+for f in ~/.config/opencode/cann-skills/teams/ops-direct-invoke/.opencode/agents/*.md; do
+  ln -sf "$f" ~/.config/opencode/agents/$(basename "$f")
+done
+```
+
+详细文档: [.opencode/INSTALL.md](.opencode/INSTALL.md)
+
+### 验证安装
+
+```bash
+# Claude Code
+claude plugin list
+# 应看到 ops-direct-invoke@cann-skills ✔ enabled
+
+# OpenCode
+opencode agent list
+# 应看到 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer
 ```
 
 ## 二、快速上手
 
 ### 启动
 
-在初始化完成的目录下执行：
-
 ```bash
+# Claude Code
+claude
+
+# OpenCode
 opencode
 ```
 
@@ -159,9 +170,18 @@ bash init.sh --help
 - **项目级**：适合多项目开发，每个项目可以有不同配置
 - **全局**：适合单一项目，全局生效
 
-### Q: 如何更新技能模块？
+### Q: 如何更新？
 
-重新执行 init.sh 即可，脚本会自动覆盖旧版本。
+```bash
+# Claude Code
+/plugin update ops-direct-invoke@cann-skills
+
+# OpenCode (symlink 方式)
+cd ~/.config/opencode/cann-skills && git pull
+
+# init.sh 方式
+cd skills/teams/ops-direct-invoke && bash init.sh
+```
 
 ### Q: 算子直调模式和算子仓模式如何选择？
 
@@ -179,7 +199,6 @@ bash init.sh --help
 ## 总结
 
 1. 算子直调模式适合快速验证和学习，开发周期短
-2. 环境搭建核心两步：克隆仓库 → 执行 init.sh
-3. `opencode` 是核心交互指令
-4. 所有算子开发任务会自动加载工作流技能，按阶段执行
-5. 产出物可直接编译运行，快速验证算子功能
+2. Claude Code 用户用 `/plugin install` 一键安装，OpenCode 用户用 `install.sh` 或手动 symlink
+3. 所有算子开发任务会自动加载工作流技能，按阶段执行
+4. 产出物可直接编译运行，快速验证算子功能

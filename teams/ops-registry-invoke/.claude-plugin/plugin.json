@@ -1,0 +1,29 @@
+{
+  "name": "ops-registry-invoke",
+  "description": "Ascend C 算子注册调用开发 Team（待开发）。",
+  "version": "0.1.0",
+  "author": { "name": "CANN Team" },
+  "homepage": "https://gitcode.com/cann/skills",
+  "repository": "https://gitcode.com/cann/skills",
+  "license": "MIT",
+  "agents": [
+    "./agents/ascendc-ops-architect.md",
+    "./agents/ascendc-ops-reviewer.md"
+  ],
+  "skills": ["./skills"],
+  "deps": {
+    "agents": [
+      "ascendc-ops-architect",
+      "ascendc-ops-reviewer"
+    ],
+    "skills": [
+      "ascendc-docs-gen",
+      "ascendc-docs-search",
+      "ascendc-registry-invoke-to-direct-invoke",
+      "ascendc-st-design",
+      "ascendc-task-focus",
+      "ascendc-ut-develop",
+      "ascendc-whitebox-design"
+    ]
+  }
+}

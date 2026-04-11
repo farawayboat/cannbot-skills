@@ -1,0 +1,35 @@
+{
+  "name": "ops-direct-invoke",
+  "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
+  "version": "1.0.0",
+  "author": { "name": "CANN Team" },
+  "homepage": "https://gitcode.com/cann/skills",
+  "repository": "https://gitcode.com/cann/skills",
+  "license": "MIT",
+  "agents": [
+    "./agents/ascendc-kernel-architect.md",
+    "./agents/ascendc-kernel-developer.md",
+    "./agents/ascendc-kernel-reviewer.md"
+  ],
+  "skills": ["./skills"],
+  "deps": {
+    "agents": [
+      "ascendc-kernel-architect",
+      "ascendc-kernel-developer",
+      "ascendc-kernel-reviewer"
+    ],
+    "skills": [
+      "ascendc-api-best-practices",
+      "ascendc-code-review",
+      "ascendc-direct-invoke-template",
+      "ascendc-docs-search",
+      "ascendc-env-check",
+      "ascendc-npu-arch",
+      "ascendc-precision-debug",
+      "ascendc-runtime-debug",
+      "ascendc-tiling-design",
+      "ops-precision-standard",
+      "ops-profiling"
+    ]
+  }
+}
