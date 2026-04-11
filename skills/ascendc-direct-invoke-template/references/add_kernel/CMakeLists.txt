@@ -13,44 +13,109 @@
 # ============================================================================
 #
 # [MODIFY] 创建新算子时修改:
-# 1. add_executable 的目标名和源文件名
-# 2. target_compile_options 中的目标名
+# 1. 所有 add_custom/add_ops/add_kernel/add_host → <your_op>_xxx
+# 2. target_compile_options 中的 --npu-arch
 # ============================================================================
 
 cmake_minimum_required(VERSION 3.16)
 
 find_package(ASC REQUIRED)
 
-# [MODIFY] 工程名 add_custom → <your_op>_coustom	 
- project(add_custom LANGUAGES ASC CXX) 
- 
- 
- # [MODIFY] 目标名 add_custom → <your_op>_coustom，源文件 add.asc → <your_op>.asc	 
- add_executable(add_custom add.asc)	 
- 
- 
- # [MODIFY] 工程名 add_custom → <your_op>_coustom 
- target_link_libraries(add_custom PRIVATE 
-     tiling_api 
-     register 
-     platform 
-     unified_dlog 
-     dl 
-     m 
-     graph_base 
- ) 
- 
- 
- # [MODIFY] 工程名 add_custom → <your_op>_coustom 
- target_include_directories(add_custom PRIVATE 
-     ${CMAKE_CURRENT_SOURCE_DIR} 
- )
+# [MODIFY] 工程名
+project(add_custom LANGUAGES ASC CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+
+set(ACL_INCLUDE_DIR "$ENV{ASCEND_HOME_PATH}/aarch64-linux/include")
+set(ACL_LIB_DIR "$ENV{ASCEND_HOME_PATH}/lib64")
+
+# ============================================================================
+# Target 1: 可执行文件（直调验证）
+# ============================================================================
+
+# [MODIFY] 目标名和源文件名
+add_executable(add_custom add.asc)
+
+target_link_libraries(add_custom PRIVATE
+    tiling_api
+    register
+    platform
+    unified_dlog
+    dl
+    m
+    graph_base
+)
+
+target_include_directories(add_custom PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
 
 # [CONFIG] NPU 架构配置
 # - dav-2201: Atlas A2 系列（默认）
 # - dav-3510: Atlas A5 系列
-# 更多架构详见 ascendc-npu-arch skill
-# [MODIFY] 工程名 add_custom → <your_op>_coustom	 
 target_compile_options(add_custom PRIVATE
     $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
 )
+
+# ============================================================================
+# Target 2: TORCH_LIBRARY 模块 (libadd_custom_ops.so)
+#   Python: torch.ops.load_library("build/libadd_custom_ops.so")
+#           torch.ops.npu.add_custom(x1, x2)
+# ============================================================================
+
+find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
+
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c "import torch; print(torch.utils.cmake_prefix_path)"
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    OUTPUT_VARIABLE TORCH_CMAKE_PREFIX_PATH
+)
+find_package(Torch REQUIRED HINTS ${TORCH_CMAKE_PREFIX_PATH})
+
+execute_process(
+    COMMAND ${Python3_EXECUTABLE} -c "import os, torch_npu; print(os.path.dirname(torch_npu.__file__))"
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    OUTPUT_VARIABLE TORCH_NPU_PATH
+)
+set(TORCH_NPU_INCLUDE_DIRS ${TORCH_NPU_PATH}/include)
+set(TORCH_NPU_LIBRARIES ${TORCH_NPU_PATH}/lib)
+
+# [MODIFY] 所有 add_custom → <your_op>_custom
+add_library(add_custom_ops SHARED
+    add_kernel.asc
+    add_host.cpp
+    register.cpp
+)
+
+target_include_directories(add_custom_ops PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${TORCH_INCLUDE_DIRS}
+    ${TORCH_NPU_INCLUDE_DIRS}
+    ${ACL_INCLUDE_DIR}
+)
+
+target_link_libraries(add_custom_ops PRIVATE
+    torch_npu
+    tiling_api
+    register
+    platform
+    unified_dlog
+    dl
+    m
+    graph_base
+    ascendcl
+    ascendc_runtime
+)
+
+target_link_directories(add_custom_ops PRIVATE
+    ${ACL_LIB_DIR}
+    "$ENV{ASCEND_HOME_PATH}/aarch64-linux/lib64"
+    ${TORCH_NPU_LIBRARIES}
+)
+
+target_compile_options(add_custom_ops PRIVATE
+    ${TORCH_CXX_FLAGS}
+    $<$<COMPILE_LANGUAGE:ASC>:--npu-arch=dav-2201>
+)
+
+message(STATUS "TORCH_LIBRARY module 'libadd_custom_ops.so' will be built")
