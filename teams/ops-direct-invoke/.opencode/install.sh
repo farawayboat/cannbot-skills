@@ -23,7 +23,7 @@
 #
 set -euo pipefail
 
-REPO_URL="https://gitcode.com/cann/skills.git"
+REPO_URL="https://gitcode.com/yanhf/cann_skills.git"
 CLONE_DIR="$HOME/.config/opencode/cann-skills"
 TEAM="teams/ops-direct-invoke"
 
@@ -44,7 +44,7 @@ if [ -d "$CLONE_DIR/.git" ]; then
   cd "$CLONE_DIR" && git pull --quiet 2>/dev/null || true
   ok "Repository updated: $CLONE_DIR"
 else
-  git clone --quiet "$REPO_URL" "$CLONE_DIR"
+  git clone --quiet -b dev "$REPO_URL" "$CLONE_DIR"
   ok "Repository cloned: $CLONE_DIR"
 fi
 

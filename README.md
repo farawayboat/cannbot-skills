@@ -22,8 +22,8 @@
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/teams/ops-direct-invoke
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
+cd cann_skills/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
 ```
@@ -33,8 +33,8 @@ bash init.sh project claude     # Claude Code 用户
 **PyPTO 算子开发**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/teams/pypto-op-orchestrator
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
+cd cann_skills/teams/pypto-op-orchestrator
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
 ```
@@ -46,8 +46,8 @@ bash init.sh project claude     # Claude Code 用户
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
+cd cann_skills
 # OpenCode 用户
 mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .opencode/agents
 # Claude 用户：将 .opencode 替换为 .claude

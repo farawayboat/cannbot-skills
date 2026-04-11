@@ -25,10 +25,10 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 
 ```bash
 # 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
 
 # 2. 进入 PyPTO 算子开发目录
-cd skills/teams/pypto-op-orchestrator
+cd cann_skills/teams/pypto-op-orchestrator
 
 # 3. 执行初始化脚本（项目级）
 bash init.sh project opencode   # OpenCode 用户（默认）
@@ -41,10 +41,10 @@ bash init.sh project claude     # Claude Code 用户
 
 ```bash
 # 1. 克隆 CANN Skills 仓库
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
 
 # 2. 进入 PyPTO 算子开发目录
-cd skills/teams/pypto-op-orchestrator
+cd cann_skills/teams/pypto-op-orchestrator
 
 # 3. 执行初始化脚本（全局）
 bash init.sh global opencode    # OpenCode 用户（默认）

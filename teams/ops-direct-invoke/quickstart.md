@@ -22,7 +22,7 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/cann/skills.git
+/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
 
 # 安装插件
 /plugin install ops-direct-invoke@cann-skills
@@ -31,8 +31,8 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 **备选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/teams/ops-direct-invoke
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev
+cd cann_skills/teams/ops-direct-invoke
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
 ```
@@ -42,20 +42,20 @@ bash init.sh global claude      # 全局级
 **首选：告诉 OpenCode 自动安装**
 
 ```
-Fetch and follow instructions from https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/INSTALL.md
+Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/INSTALL.md
 ```
 
 **备选：一键安装脚本**
 
 ```bash
-bash <(curl -s https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/install.sh)
+bash <(curl -s https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/install.sh)
 ```
 
 **手动安装**
 
 ```bash
 # 1. 克隆仓库
-git clone https://gitcode.com/cann/skills.git ~/.config/opencode/cann-skills
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev ~/.config/opencode/cann-skills
 
 # 2. 注册 plugin
 mkdir -p ~/.config/opencode/plugins
@@ -180,7 +180,7 @@ bash init.sh --help
 cd ~/.config/opencode/cann-skills && git pull
 
 # init.sh 方式
-cd skills/teams/ops-direct-invoke && bash init.sh
+cd cann_skills/teams/ops-direct-invoke && bash init.sh
 ```
 
 ### Q: 算子直调模式和算子仓模式如何选择？

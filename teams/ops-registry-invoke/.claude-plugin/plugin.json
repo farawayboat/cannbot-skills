@@ -3,14 +3,22 @@
   "description": "Ascend C 算子注册调用开发 Team（待开发）。",
   "version": "0.1.0",
   "author": { "name": "CANN Team" },
-  "homepage": "https://gitcode.com/cann/skills",
-  "repository": "https://gitcode.com/cann/skills",
+  "homepage": "https://gitcode.com/yanhf/cann_skills",
+  "repository": "https://gitcode.com/yanhf/cann_skills",
   "license": "MIT",
   "agents": [
     "./agents/ascendc-ops-architect.md",
     "./agents/ascendc-ops-reviewer.md"
   ],
-  "skills": ["./skills"],
+  "skills": [
+    "./skills/ascendc-docs-gen",
+    "./skills/ascendc-docs-search",
+    "./skills/ascendc-registry-invoke-to-direct-invoke",
+    "./skills/ascendc-st-design",
+    "./skills/ascendc-task-focus",
+    "./skills/ascendc-ut-develop",
+    "./skills/ascendc-whitebox-design"
+  ],
   "deps": {
     "agents": [
       "ascendc-ops-architect",

@@ -340,32 +340,46 @@ clean_stale() {
     fi
 }
 
-# Update plugin.json: ensure agents[] and skills[] fields match Claude Code schema.
+# Update plugin.json: ensure agents[] and skills[] fields are explicit file/directory lists.
 # - agents: explicit file path array (e.g., ["./agents/name.md"])
-# - skills: directory path array (e.g., ["./skills"])
+# - skills: explicit directory path array (e.g., ["./skills/skill-name", ...])
 update_plugin_json() {
     local team_dir="$1" team_name="$2"
     local plugin_json="$team_dir/.claude-plugin/plugin.json"
 
     [[ -f "$plugin_json" ]] || return 0
 
+    # Build agent file list
     local agents_dir="$team_dir/agents"
-    if [[ ! -d "$agents_dir" ]]; then
-        return 0
+    local agent_files=""
+    if [[ -d "$agents_dir" ]]; then
+        for f in "$agents_dir"/*.md; do
+            [[ -f "$f" ]] || continue
+            local name
+            name="$(basename "$f")"
+            if [[ -n "$agent_files" ]]; then
+                agent_files="$agent_files, \"./agents/$name\""
+            else
+                agent_files="\"./agents/$name\""
+            fi
+        done
     fi
 
-    # Build agent file list
-    local agent_files=""
-    for f in "$agents_dir"/*.md; do
-        [[ -f "$f" ]] || continue
-        local name
-        name="$(basename "$f")"
-        if [[ -n "$agent_files" ]]; then
-            agent_files="$agent_files, \"./agents/$name\""
-        else
-            agent_files="\"./agents/$name\""
-        fi
-    done
+    # Build skill directory list
+    local skills_dir="$team_dir/skills"
+    local skill_dirs=""
+    if [[ -d "$skills_dir" ]]; then
+        for d in "$skills_dir"/*/; do
+            [[ -d "$d" ]] || continue
+            local dirname
+            dirname="$(basename "$d")"
+            if [[ -n "$skill_dirs" ]]; then
+                skill_dirs="$skill_dirs, \"./skills/$dirname\""
+            else
+                skill_dirs="\"./skills/$dirname\""
+            fi
+        done
+    fi
 
     if $DRY_RUN; then
         log_dry "Would update plugin.json agents/skills fields: $team_name"
@@ -387,13 +401,10 @@ if data.get('agents') != agent_files:
     data['agents'] = agent_files
     changed = True
 
-# Ensure skills is an array
-skills_val = data.get('skills')
-if isinstance(skills_val, str):
-    data['skills'] = [skills_val]
-    changed = True
-elif skills_val is None:
-    data['skills'] = ['./skills']
+# Update skills field: explicit directory paths array
+skill_dirs = [$skill_dirs]
+if data.get('skills') != skill_dirs:
+    data['skills'] = skill_dirs
     changed = True
 
 if changed:

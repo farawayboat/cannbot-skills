@@ -11,13 +11,13 @@
 Tell OpenCode:
 
 ```
-Fetch and follow instructions from https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/INSTALL.md
+Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/INSTALL.md
 ```
 
 Or run the installer directly:
 
 ```bash
-bash <(curl -s https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/.opencode/install.sh)
+bash <(curl -s https://gitcode.com/yanhf/cann_skills/raw/dev/teams/ops-direct-invoke/.opencode/install.sh)
 ```
 
 ## Manual Installation
@@ -25,7 +25,7 @@ bash <(curl -s https://gitcode.com/cann/skills/raw/main/teams/ops-direct-invoke/
 ### 1. Clone the repository
 
 ```bash
-git clone https://gitcode.com/cann/skills.git ~/.config/opencode/cann-skills
+git clone https://gitcode.com/yanhf/cann_skills.git -b dev ~/.config/opencode/cann-skills
 ```
 
 ### 2. Register the Plugin
