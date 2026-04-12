@@ -48,7 +48,8 @@ init.sh 脚本会完成以下操作：
 |------|----------------|---------------|---------------|-------------|
 | Skills 技能模块 | `.opencode/skills/` | `~/.config/opencode/skills/` | `.claude/skills/` | `~/.claude/skills/` |
 | Agents 子代理 | `.opencode/agents/` | `~/.config/opencode/agents/` | `.claude/agents/` | `~/.claude/agents/` |
-| AGENTS.md | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` | `~/.claude/CLAUDE.md` |
+| Hooks 约束脚本 | — | — | `.claude/hooks/` | `~/.claude/hooks/` |
+| 配置文件 | `.opencode/AGENTS.md` | `~/.config/opencode/AGENTS.md` | `.claude/CLAUDE.md` + `settings.json` | `~/.claude/CLAUDE.md` + `settings.json` |
 | 参考仓库 | 当前目录 `cann-recipes-infer/` | 当前目录 `cann-recipes-infer/` | 当前目录 `cann-recipes-infer/` | 当前目录 `cann-recipes-infer/` |
 
 ### 环境校验
@@ -76,7 +77,7 @@ skills/model/teams/infer-model-optimize-team/
 │   │   ├── model-infer-analyzer.md
 │   │   ├── model-infer-implementer.md
 │   │   └── model-infer-reviewer.md
-│   └── AGENTS.md
+│   └── AGENTS.md               # OpenCode；Claude 为 CLAUDE.md + settings.json + hooks/
 ├── cann-recipes-infer/         # 参考仓库
 ├── AGENTS.md
 ├── init.sh
@@ -144,16 +145,14 @@ opencode
 | Skill | 用途 |
 |-------|------|
 | `model-infer-optimize` | 端到端优化编排入口 |
-| `model-infer-parallel-analysis` | 并行策略分析 |
-| `model-infer-parallel-impl` | 并行策略实施 |
-| `model-infer-kvcache` | KVCache + FA 优化 |
 | `model-infer-migrator` | 框架适配与基线建立 |
 | `model-infer-parallel-analysis` | 并行策略分析 |
 | `model-infer-parallel-impl` | 并行切分实施 |
-| `model-infer-precision-debug` | NPU 推理精度诊断 |
-| `model-infer-runtime-debug` | NPU 运行时错误诊断 |
+| `model-infer-kvcache` | KVCache + FA 优化 |
 | `model-infer-fusion` | 融合算子分析与替换 |
 | `model-infer-graph-mode` | 图模式适配 |
+| `model-infer-precision-debug` | NPU 推理精度诊断 |
+| `model-infer-runtime-debug` | NPU 运行时错误诊断 |
 | `model-infer-multi-stream` | 多流并行优化 |
 | `model-infer-prefetch` | 权重预取 |
 | `model-infer-superkernel` | SuperKernel 适配 |
