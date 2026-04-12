@@ -135,11 +135,18 @@ class ConstraintParser:
     CONVERTIBLE_CONSTRAINTS = {'convertible'}
     BROADCAST_CONSTRAINTS = {'broadcast_shape'}
     
+    IMPLICIT_FACTORS = {
+        'length': {'source_attr': 'length_ranges', 'target_attr': 'length'},
+        'shape_list': {'source_attrs': ['length', 'dimensions'], 'target_attr': 'shape_list'},
+        'value_list': {'source_attrs': ['length', 'value_range'], 'target_attr': 'value'},
+        'value': {'source_attr': 'value_range', 'target_attr': 'value'},
+    }
+    
     def __init__(self, yaml_data: Dict[str, Any]):
         self.data = yaml_data
         self.metadata = yaml_data.get('metadata', {})
         self.factors = yaml_data.get('factors', {})
-        self.constraints = yaml_data.get('constraints', [])
+        self.constraints = yaml_data.get('constraints', []) or []
         self.graph = DependencyGraph()
         
     def _is_valid_factor(self, factor_name: str) -> bool:
@@ -167,25 +174,30 @@ class ConstraintParser:
         }
     
     def _add_implicit_factors(self):
-        """从约束中推断并添加缺失的因子定义（包括中间因子）"""
+        """从约束中推断并添加缺失的因子定义（包括中间因子和隐式依赖因子）"""
+        implicit_count = 0
         for constraint in self.constraints:
             target = constraint.get('target', '')
             sources = constraint.get('sources', [])
+            is_implicit = constraint.get('implicit', False)
             
-            # 添加 target 因子（如果未定义）
             if target and target not in self.factors:
                 factor_info = self._infer_factor_info(target)
                 if factor_info:
                     self.factors[target] = factor_info
                     print(f"  自动添加因子: {target}")
+                    if is_implicit:
+                        implicit_count += 1
             
-            # 添加 source 因子（如果未定义）
             for source in sources:
                 if source and source not in self.factors:
                     factor_info = self._infer_factor_info(source)
                     if factor_info:
                         self.factors[source] = factor_info
                         print(f"  自动添加因子: {source}")
+        
+        if implicit_count > 0:
+            print(f"  隐式依赖引入 {implicit_count} 个推导因子")
     
     def parse(self) -> DependencyGraph:
         # 先添加隐式约束中引用的因子
@@ -309,24 +321,20 @@ class SolverConfigGenerator:
     def __init__(self, graph: DependencyGraph, parser: ConstraintParser):
         self.graph = graph
         self.parser = parser
-        
-    def generate(self) -> str:
-        levels = self.graph.topological_sort()
-        anchors = self.graph.get_anchors()
-        
-        lines = []
-        
+    
+    def _add_header_comments(self, lines):
         lines.append("# 求解配置")
         lines.append("# 基于约束定义自动生成")
         lines.append("# ")
         lines.append("# 依赖关系分析：")
-        
+
         for constraint in self.parser.constraints:
             cid = constraint.get('id', '')
             ctype = constraint.get('type', '')
             sources = constraint.get('sources', [])
             target = constraint.get('target', '')
-            
+            is_implicit = constraint.get('implicit', False)
+
             if ctype == 'inferable':
                 sources_str = ', '.join(sources)
                 lines.append(f"# - {cid}: {sources_str} (互推导)")
@@ -346,50 +354,42 @@ class SolverConfigGenerator:
                     lines.append(f"# - {cid}: {sources[0]} -> {target} ({mode} 广播)")
             elif ctype == 'calculate':
                 if sources and target:
-                    lines.append(f"# - {cid}: {target} <- {', '.join(sources)}")
+                    tag = ' (隐式)' if is_implicit else ''
+                    lines.append(f"# - {cid}: {target} <- {', '.join(sources)}{tag}")
             elif ctype == 'convertible':
                 if sources and target:
                     lines.append(f"# - {cid}: {target} <- {', '.join(sources)} (可转换)")
-        
-        lines.append("")
-        lines.append("solver:")
-        lines.append("  strategy: topological")
+
+    def _add_anchor_section(self, lines, anchors):
         lines.append("  ")
         lines.append("  # ========== 锚点因子 ==========")
         lines.append("  # 定义：入度为0的因子，无依赖，可独立随机采样")
         lines.append("  anchors:")
-        
-        dtype_anchors = []
-        shape_anchors = []
-        other_anchors = []
-        
-        for a in anchors:
-            if '.dtype' in a or '.value' in a:
-                dtype_anchors.append(a)
-            elif '.shape' in a:
-                shape_anchors.append(a)
-            else:
-                other_anchors.append(a)
-        
+
+        dtype_anchors = [a for a in anchors if '.dtype' in a or '.value' in a]
+        shape_anchors = [a for a in anchors if '.shape' in a]
+        other_anchors = [a for a in anchors if a not in dtype_anchors and a not in shape_anchors]
+
         if dtype_anchors:
             lines.append("    # 类型锚点")
             for a in dtype_anchors:
                 lines.append(f"    - {a}")
-        
+
         if shape_anchors:
             lines.append("    # 形状锚点")
             for a in shape_anchors:
                 lines.append(f"    - {a}")
-        
+
         if other_anchors:
             lines.append("    # 固定值因子（无依赖）")
             for a in other_anchors:
                 lines.append(f"    - {a}")
-        
+
+    def _add_derivation_order(self, lines, levels):
         lines.append("  ")
         lines.append("  # ========== 推导顺序 ==========")
         lines.append("  derivation_order:")
-        
+
         for i, level in enumerate(levels):
             if i == 0:
                 lines.append(f"    # Level 0: 锚点因子（无依赖，可独立采样）")
@@ -400,7 +400,7 @@ class SolverConfigGenerator:
                     if deps:
                         deps_list = sorted(list(deps))
                         deps_info.append(f"{factor} <- [{', '.join(deps_list)}]")
-                
+
                 if deps_info:
                     lines.append(f"    # Level {i}: 从前面层级推导")
                     for info in deps_info[:5]:
@@ -409,23 +409,41 @@ class SolverConfigGenerator:
                         lines.append(f"    #   ... (+{len(deps_info) - 5} more)")
                 else:
                     lines.append(f"    # Level {i}:")
-            
+
             lines.append(f"    level_{i}:")
             for factor in level:
                 lines.append(f"      - {factor}")
-        
+
+    def _add_implicit_dependency_docs(self, lines):
+        implicit_constraints = [c for c in self.parser.constraints if c.get('implicit', False)]
+        if not implicit_constraints:
+            return
         lines.append("")
+        lines.append("# ========== 隐式依赖说明 ==========")
+        lines.append("# ")
+        lines.append("# 隐式约束由 generate_implicit_constraints.py 自动生成，")
+        lines.append("# 描述参数内部属性的推导关系。")
+        lines.append("# ")
+        for ic in implicit_constraints:
+            cid = ic.get('id', '')
+            sources = ic.get('sources', [])
+            target = ic.get('target', '')
+            desc = ic.get('description', '')
+            lines.append(f"#   {target} <- {', '.join(sources)}  ({cid}: {desc})")
+        lines.append("# ")
+
+    def _add_type_dependency_graph(self, lines):
         lines.append("# ========== 依赖图说明 ==========")
         lines.append("# ")
         lines.append("# 类型依赖图：")
-        
+
         for constraint in self.parser.constraints:
             if constraint.get('type') in ['inferable', 'calculate', 'convertible']:
                 cid = constraint.get('id', '')
                 sources = constraint.get('sources', [])
                 target = constraint.get('target', '')
                 ctype = constraint.get('type', '')
-                
+
                 if ctype == 'inferable' and sources:
                     sources_str = ' <-> '.join(sources)
                     lines.append(f"#   {sources_str}  (互推导，{cid})")
@@ -433,17 +451,18 @@ class SolverConfigGenerator:
                     lines.append(f"#   {target} <- {', '.join(sources)}  ({cid})")
                 elif ctype == 'convertible' and target and sources:
                     lines.append(f"#   {target} <- {', '.join(sources)}  (可转换，{cid})")
-        
+
+    def _add_shape_dependency_graph(self, lines):
         lines.append("# ")
         lines.append("# 形状依赖图：")
-        
+
         for constraint in self.parser.constraints:
             if constraint.get('type') in ['match', 'broadcast_dim', 'broadcast_shape', 'calculate']:
                 sources = constraint.get('sources', [])
                 target = constraint.get('target', '')
                 ctype = constraint.get('type', '')
                 cid = constraint.get('id', '')
-                
+
                 has_shape = any('.shape' in s for s in sources) if sources else False
                 if has_shape or (target and '.shape' in target):
                     if ctype == 'match':
@@ -460,7 +479,24 @@ class SolverConfigGenerator:
                         lines.append(f"#   {sources[0]} <- {target}  (广播约束，{cid})")
                     elif ctype == 'calculate' and target and sources:
                         lines.append(f"#   {target} <- {', '.join(sources)}  ({cid})")
-        
+
+    def generate(self) -> str:
+        levels = self.graph.topological_sort()
+        anchors = self.graph.get_anchors()
+        lines = []
+
+        self._add_header_comments(lines)
+
+        lines.append("")
+        lines.append("solver:")
+        lines.append("  strategy: topological")
+
+        self._add_anchor_section(lines, anchors)
+        self._add_derivation_order(lines, levels)
+        self._add_implicit_dependency_docs(lines)
+        self._add_type_dependency_graph(lines)
+        self._add_shape_dependency_graph(lines)
+
         return '\n'.join(lines)
 
 
