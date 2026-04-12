@@ -1,6 +1,6 @@
 ---
 name: model-infer-graph-mode
-description: 图模式适配技能。当用户需要将模型适配到NPU平台使用torch.compile图模式加速时使用此技能。触发场景包括：用户询问npugraph_ex、GE图模式、图模式适配、torch.compile在NPU上的使用、图中断(Graph Break)问题、aclgraph或图编译相关问题、启用图模式加速推理、模型下沉到NPU等。如果是LLM大语言模型的图模式适配，优先阅读LLM模型改造指南。
+description: 基于 PyTorch 框架的昇腾 NPU 推理图模式适配技能。将模型适配到 torch.compile 图模式以加速推理性能。触发场景：npugraph_ex 或 GE 图模式适配、torch.compile 在昇腾 NPU 上的使用、图中断（Graph Break）修复、aclgraph 图编译问题。LLM 模型的图模式适配优先阅读 LLM 模型改造指南。
 ---
 
 # 图模式适配优化技能

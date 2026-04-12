@@ -1,6 +1,6 @@
 ---
 name: model-infer-migrator
-description: 模型框架适配与部署基线技能。从 HF 链接或本地代码出发，按 cann-recipes-infer 仓库规范适配到 ModelRunner 框架，输出可运行的标准模型目录和基线数据。触发场景包括：新模型适配到 NPU 推理框架、已有模型的部署基线建立、模型迁移和初始跑通验证。
+description: 基于 PyTorch 框架的昇腾 NPU 推理模型适配与部署基线技能。从 HF 链接或本地模型代码出发，按 cann-recipes-infer 仓库规范适配到 ModelRunner 推理框架，输出可运行的标准模型目录和性能基线数据。触发场景：新模型适配到昇腾 NPU 推理框架、已有模型的部署基线采集、模型迁移和初始跑通验证。
 ---
 
 # 模型框架适配与部署基线技能
