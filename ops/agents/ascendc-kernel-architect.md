@@ -140,6 +140,8 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 #### 2. `ops/{operator_name}/docs/PLAN.md` — 开发计划文档
 
+- 模板参考： `workflows/templates/plan-template.md`
+
 **定位**：跟踪本次开发的具体进度和测试结果。
 
 **内容**：
