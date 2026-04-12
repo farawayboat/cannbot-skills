@@ -155,19 +155,19 @@ std::vector<int64_t> ComputeStrides(const std::vector<int64_t>& shape) {
 }
 
 template<typename T>
-int CreateAclTensor(const std::vector<T>& hostData, 
+int CreateAclTensor(const std::vector<T>& hostData,
                    const std::vector<int64_t>& shape,
                    void** deviceAddr,
                    aclDataType dataType,
                    aclTensor** tensor) {
     size_t size = GetShapeSize(shape) * sizeof(T);
-    
+
     auto ret = aclrtMalloc(deviceAddr, size, ACL_MEM_MALLOC_HUGE_FIRST);
     if (ret != ACL_SUCCESS) return ret;
-    
+
     ret = aclrtMemcpy(*deviceAddr, size, hostData.data(), size, ACL_MEMCPY_HOST_TO_DEVICE);
-    if (ret != ACL_SUCCESS) return ret;
-    
+    if (ret != ACL_SUCCESS) { aclrtFree(*deviceAddr); return ret; }
+
     auto strides = ComputeStrides(shape);
     *tensor = aclCreateTensor(shape.data(), shape.size(), dataType, strides.data(),
                               0, aclFormat::ACL_FORMAT_ND, shape.data(), shape.size(), *deviceAddr);
@@ -208,33 +208,33 @@ template<typename T>
 bool RunTest(const std::vector<T>& x1_data, const std::vector<T>& x2_data,
              const std::vector<int64_t>& shape, aclDataType input_dtype, aclrtStream stream) {
     LOG_PRINT("\n[Real] 测试 - size=%zu", x1_data.size());
-    
+
     if (x1_data.size() != x2_data.size()) {
         LOG_PRINT("  [FAIL] 输入大小不匹配");
         return false;
     }
-    
+
     size_t size = GetShapeSize(shape);
-    
+
     void* x1_dev = nullptr;
     void* x2_dev = nullptr;
     void* output_dev = nullptr;
     aclTensor* x1_tensor = nullptr;
     aclTensor* x2_tensor = nullptr;
     aclTensor* output_tensor = nullptr;
-    
+
     if (CreateAclTensor(x1_data, shape, &x1_dev, input_dtype, &x1_tensor) != ACL_SUCCESS) {
         LOG_PRINT("  创建x1 tensor失败");
         return false;
     }
-    
+
     if (CreateAclTensor(x2_data, shape, &x2_dev, input_dtype, &x2_tensor) != ACL_SUCCESS) {
         LOG_PRINT("  创建x2 tensor失败");
         aclDestroyTensor(x1_tensor);
         aclrtFree(x1_dev);
         return false;
     }
-    
+
     std::vector<T> output_host(size, 0);
     if (CreateAclTensor(output_host, shape, &output_dev, input_dtype, &output_tensor) != ACL_SUCCESS) {
         LOG_PRINT("  创建输出tensor失败");
@@ -244,11 +244,11 @@ bool RunTest(const std::vector<T>& x1_data, const std::vector<T>& x2_data,
         aclrtFree(x2_dev);
         return false;
     }
-    
+
     uint64_t workspaceSize = 0;
     aclOpExecutor* executor = nullptr;
-    
-    auto ret = aclnnAddExampleGetWorkspaceSize(x1_tensor, x2_tensor, output_tensor, 
+
+    auto ret = aclnnAddExampleGetWorkspaceSize(x1_tensor, x2_tensor, output_tensor,
                                                &workspaceSize, &executor);
     if (ret != ACL_SUCCESS) {
         LOG_PRINT("  GetWorkspaceSize失败: %d", ret);
@@ -260,12 +260,22 @@ bool RunTest(const std::vector<T>& x1_data, const std::vector<T>& x2_data,
         aclrtFree(output_dev);
         return false;
     }
-    
+
     void* workspace = nullptr;
     if (workspaceSize > 0) {
-        aclrtMalloc(&workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
+        ret = aclrtMalloc(&workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
+        if (ret != ACL_SUCCESS) {
+            LOG_PRINT("  workspace分配失败: %d (size=%lu)", ret, workspaceSize);
+            aclDestroyTensor(x1_tensor);
+            aclDestroyTensor(x2_tensor);
+            aclDestroyTensor(output_tensor);
+            aclrtFree(x1_dev);
+            aclrtFree(x2_dev);
+            aclrtFree(output_dev);
+            return false;
+        }
     }
-    
+
     ret = aclnnAddExample(workspace, workspaceSize, executor, stream);
     if (ret != ACL_SUCCESS) {
         LOG_PRINT("  aclnnAddExample失败: %d", ret);
@@ -278,18 +288,40 @@ bool RunTest(const std::vector<T>& x1_data, const std::vector<T>& x2_data,
         aclrtFree(output_dev);
         return false;
     }
-    
-    aclrtSynchronizeStream(stream);
-    
+
+    ret = aclrtSynchronizeStream(stream);
+    if (ret != ACL_SUCCESS) {
+        LOG_PRINT("  流同步失败: %d", ret);
+        if (workspace) aclrtFree(workspace);
+        aclDestroyTensor(x1_tensor);
+        aclDestroyTensor(x2_tensor);
+        aclDestroyTensor(output_tensor);
+        aclrtFree(x1_dev);
+        aclrtFree(x2_dev);
+        aclrtFree(output_dev);
+        return false;
+    }
+
     std::vector<T> npu_output(size);
-    aclrtMemcpy(npu_output.data(), size * sizeof(T), output_dev, size * sizeof(T), 
+    ret = aclrtMemcpy(npu_output.data(), size * sizeof(T), output_dev, size * sizeof(T),
                 ACL_MEMCPY_DEVICE_TO_HOST);
-    
+    if (ret != ACL_SUCCESS) {
+        LOG_PRINT("  D2H数据拷贝失败: %d", ret);
+        if (workspace) aclrtFree(workspace);
+        aclDestroyTensor(x1_tensor);
+        aclDestroyTensor(x2_tensor);
+        aclDestroyTensor(output_tensor);
+        aclrtFree(x1_dev);
+        aclrtFree(x2_dev);
+        aclrtFree(output_dev);
+        return false;
+    }
+
     std::vector<T> golden(size);
     ComputeGolden(x1_data.data(), x2_data.data(), golden.data(), size);
-    
+
     bool passed = CompareResults(golden.data(), npu_output.data(), size);
-    
+
     if (workspace) aclrtFree(workspace);
     aclDestroyTensor(x1_tensor);
     aclDestroyTensor(x2_tensor);
@@ -297,7 +329,7 @@ bool RunTest(const std::vector<T>& x1_data, const std::vector<T>& x2_data,
     aclrtFree(x1_dev);
     aclrtFree(x2_dev);
     aclrtFree(output_dev);
-    
+
     return passed;
 }
 
@@ -407,9 +439,25 @@ int main(int argc, char* argv[]) {
 #ifndef USE_MOCK_ACLNN
     int32_t deviceId = 0;
     aclrtStream stream;
-    aclInit(nullptr);
-    aclrtSetDevice(deviceId);
-    aclrtCreateStream(&stream);
+
+    auto initRet = aclInit(nullptr);
+    if (initRet != ACL_SUCCESS) {
+        LOG_PRINT("[FATAL] aclInit失败: %d", initRet);
+        return 1;
+    }
+    initRet = aclrtSetDevice(deviceId);
+    if (initRet != ACL_SUCCESS) {
+        LOG_PRINT("[FATAL] aclrtSetDevice(%d)失败: %d", deviceId, initRet);
+        aclFinalize();
+        return 1;
+    }
+    initRet = aclrtCreateStream(&stream);
+    if (initRet != ACL_SUCCESS) {
+        LOG_PRINT("[FATAL] aclrtCreateStream失败: %d", initRet);
+        aclrtResetDevice(deviceId);
+        aclFinalize();
+        return 1;
+    }
 #endif
     
     LOG_PRINT("\n执行内置测试用例...");
