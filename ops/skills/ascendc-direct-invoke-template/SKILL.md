@@ -8,23 +8,24 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 ## 使用方法
 
 1. **复制样例目录**：
-   **your_project_name**是你的算子名称
    ```bash
-   # 若算子目录<your_project_name>未创建
-   cp -r references/add_kernel <your_project_name>
-   # 若算子目录<your_project_name>已存在
-   cp -r references/add_kernel/* <your_project_name>
-   cd <your_project_name>
+   # 若算子目录<your_op>未创建
+   cp -r references/add_custom <your_op>
+   # 若算子目录<your_op>已存在
+   cp -r references/add_custom/* <your_op>
+   cd <your_op>
    ```
 
-2. **阅读 `add.asc` 中的注释**（搜索 `[MODIFY]` 标记），修改以下内容：
+2. **全局替换算子名**：`add_custom` → `<your_op>`（add_custom 是整体算子名，_kernel/_host/_ops/_tiling 是固定后缀）
+
+3. **阅读代码中的注释**（搜索 `[MODIFY]` 标记），修改以下内容：
    - 类名和 kernel 函数名
-   - Tiling 结构体
-   - 计算逻辑
+   - Tiling 结构体（`add_custom_tiling.h`）
+   - 计算逻辑（`add_custom_kernel.asc`）
    - 输入/输出数量
    - `CMakeLists.txt` 中的目标名
 
-3. **编译运行**：
+4. **编译运行**：
    ```bash
    # 完整流程（含编译）
    bash run.sh
@@ -34,25 +35,48 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    ```
    > `run.sh` 在运行 kernel 前会自动删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新鲜输出。
 
-## 文件说明
+## 文件结构
 
-| 文件 | 说明 |
-|------|------|
-| `references/add_kernel/add.asc` | **核心样例**，包含详细注释和修改指南 |
-| `references/add_kernel/data_utils.h` | 数据读写工具 |
-| `references/add_kernel/scripts/` | 数据生成和验证脚本 |
-| `references/kernel_launch_details.md` | 深入理解：编程模型、性能优化技巧 |
+模板默认采用三文件拆分结构，PyTorch 对接开箱即用：
+
+```
+├── add_custom_tiling.h    Tiling 常量 + 结构体（纯 C/C++，kernel 和 host 共用）
+├── add_custom_kernel.asc  纯 kernel 代码（KernelAdd 类 + add_custom_kernel 核函数入口）
+├── add_custom.asc         Host + main 入口（#include "add_custom_kernel.asc"）
+├── add_custom_host.cpp    PyTorch host 实现（Tiling 计算 + kernel launch）
+├── register.cpp           TORCH_LIBRARY 注册
+├── ops.h                  函数声明
+├── data_utils.h           数据读写工具
+├── CMakeLists.txt         双 target：可执行文件 + libadd_custom_ops.so
+├── run.sh                 一键运行（支持 --torch 跑 PyTorch 通路）
+└── scripts/               数据生成、精度验证、PyTorch 测试（golden.py 双通路共用）
+```
+
+## PyTorch 对接
+
+模板已内置 PyTorch 对接，编译后即可使用：
+
+```python
+import torch
+import torch_npu
+
+torch.ops.load_library("build/libadd_custom_ops.so")
+y = torch.ops.npu.add_custom(x1, x2)
+```
+
+详见 `ascendc-torch-library-integration` skill 了解完整对接细节。
 
 ## 代码关键模式
 
-在 `add.asc` 中可直接学习：
+在 `add_custom_kernel.asc` 和 `add_custom.asc` 中可直接学习：
 
-- **内存分配**: `LocalMemAllocator` 简化 UB 分配
+- **内存分配**: `TPipe` + `TQue` 管理 UB Buffer
 - **数据流**: CopyIn → Compute → CopyOut 三段模式
-- **同步**: `PipeBarrier<PIPE_*>` 确保操作顺序
+- **同步**: `EnQue/DeQue` 确保操作顺序
 - **Host 流程**: ACL 初始化 → KernelCall → 资源释放
 
 ## 参考资源
 
 - [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples)
 - NPU 架构配置详见 `ascendc-npu-arch` skill
+- PyTorch 对接详见 `ascendc-torch-library-integration` skill
