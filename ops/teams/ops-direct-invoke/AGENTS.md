@@ -5,6 +5,7 @@ skills:
   - ascendc-docs-search
   - ascendc-precision-debug
   - ascendc-env-check
+  - ascendc-torch-library-integration
 permission:
   external_directory: allow
 ---
