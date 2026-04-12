@@ -23,6 +23,7 @@
 namespace optiling {
 
 using Ops::Base::CeilDiv;
+using Ops::Base::CeilAlign;
 using Ops::Base::FloorDiv;
 using Ops::Base::FloorAlign;
 using Ops::Base::GetUbBlockSize;
@@ -128,16 +129,18 @@ static ge::graphStatus AddExampleTilingFunc(gert::TilingContext* context)
         memset_s(tiling, sizeof(AddExampleTilingData), 0, sizeof(AddExampleTilingData)) != EOK,
         OP_LOGE(context, "set tiling data error"), return ge::GRAPH_FAILED);
     
-    // 多核切分：将总元素按核数均分
+    // 多核切分：将总元素按核数均分，按 DMA 最小粒度 (32B) 对齐
+    // blockFactor 必须按 blockAlign 向上对齐，否则相邻核 CopyOut 写 GM 时
+    // DMA 实际写入范围会超过 blockLen，覆盖相邻核的数据
+    int64_t ubBlockSize = Ops::Base::GetUbBlockSize(context);
     tiling->totalNum = totalIdx;
-    tiling->blockFactor = Ops::Base::CeilDiv(totalIdx, coreNum);
+    tiling->blockFactor = CeilAlign(CeilDiv(totalIdx, coreNum), ubBlockSize);
     int64_t usedCoreNum = Ops::Base::CeilDiv(totalIdx, tiling->blockFactor);
-    
+
     // UB 切分：按可用 UB 大小和 tensor 数量均分
     // 双缓冲时 UB tensor 数量：2输入×2(双缓冲) + 1输出×2(双缓冲) = 6
     // 单缓冲时 UB tensor 数量：2输入×1 + 1输出×1 = 3
     // 公式：(UB总大小 / 类型大小) / tensor数量，然后按 UB 块大小对齐
-    int64_t ubBlockSize = Ops::Base::GetUbBlockSize(context);
     uint64_t useDoubleBuffer = (totalIdx > MIN_SPLIT_THRESHOLD) ? 1 : 0;
     int64_t bufferNum = useDoubleBuffer ? 6 : 3;
     tiling->ubFactor = Ops::Base::FloorAlign(Ops::Base::FloorDiv((static_cast<int64_t>(ubSize) / TYPE_SIZE), bufferNum), ubBlockSize);
@@ -163,4 +166,3 @@ struct AddExampleCompileInfo {}; // 必须定义, 入图场景依赖
 IMPL_OP_OPTILING(AddExample).Tiling(AddExampleTilingFunc).TilingParse<AddExampleCompileInfo>(TilingParseForAddExample);
 
 } // namespace optiling
-

@@ -125,10 +125,22 @@ echo ""
 # ============================================================================
 echo "设置环境变量..."
 
-# 设置 LD_LIBRARY_PATH
-if [ -d "/home/developer/Ascend/cann-9.0.0/opp/vendors/add_example_custom/op_api/lib" ]; then
-    export LD_LIBRARY_PATH=/home/developer/Ascend/cann-9.0.0/opp/vendors/add_example_custom/op_api/lib:${LD_LIBRARY_PATH}
-    echo "LD_LIBRARY_PATH: /home/developer/Ascend/cann-9.0.0/opp/vendors/add_example_custom/op_api/lib"
+# 设置 LD_LIBRARY_PATH（基于 ASCEND_HOME_PATH 动态查找）
+CUSTOM_OP_LIB_DIR=""
+for candidate_dir in \
+    "${ASCEND_HOME_PATH}/opp/vendors/add_example_custom/op_api/lib" \
+    "/usr/local/Ascend/opp/vendors/add_example_custom/op_api/lib" \
+    "${HOME}/Ascend/opp/vendors/add_example_custom/op_api/lib"; do
+    if [ -d "$candidate_dir" ]; then
+        CUSTOM_OP_LIB_DIR="$candidate_dir"
+        break
+    fi
+done
+if [ -n "$CUSTOM_OP_LIB_DIR" ]; then
+    export LD_LIBRARY_PATH=${CUSTOM_OP_LIB_DIR}:${LD_LIBRARY_PATH}
+    echo "LD_LIBRARY_PATH: ${CUSTOM_OP_LIB_DIR}"
+else
+    echo "警告: 未找到 add_example_custom op_api lib 目录"
 fi
 
 # 设置日志级别（可选：DEBUG）
