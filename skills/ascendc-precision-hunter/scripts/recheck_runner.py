@@ -13,6 +13,7 @@ from typing import Any
 RUNTIME_LIKE_SYMPTOMS = {"aic_error", "hang_timeout", "no_output"}
 AIC_KEYWORDS = ("aic error", "aicerror", "core exception")
 CONFIRMED_STATUSES = {"confirmed_fixed", "confirmed_unblocked"}
+VALID_SYMPTOM_KINDS = ("numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed")
 
 
 def run_command(command: str, cwd: Path, timeout_seconds: int) -> dict[str, Any]:
@@ -108,7 +109,7 @@ def status_from_confidence(confidence: str) -> str:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run a clean-workspace precision recheck")
     parser.add_argument("--workspace", type=Path, required=True)
-    parser.add_argument("--symptom-kind", required=True)
+    parser.add_argument("--symptom-kind", choices=VALID_SYMPTOM_KINDS, required=True)
     parser.add_argument("--build-cmd", required=True)
     parser.add_argument("--run-cmd", required=True)
     parser.add_argument("--verify-cmd")
@@ -123,6 +124,7 @@ def build_report(
     symptom_kind: str,
     build_result: dict[str, Any],
     run_result: dict[str, Any],
+    run_executed: bool,
     verify_result: dict[str, Any] | None,
     required_outputs: list[str],
     elapsed_seconds: float,
@@ -156,7 +158,8 @@ def build_report(
     elif run_result["returncode"] not in (0, None) or detect_aic_error(run_result["stdout"], run_result["stderr"]):
         failed_cases.append(f"run failed: {run_result['returncode']}")
 
-    failed_cases.extend(f"missing required output: {path}" for path in missing_outputs)
+    if run_executed:
+        failed_cases.extend(f"missing required output: {path}" for path in missing_outputs)
 
     if verify_result is not None and not verify_ok:
         failed_cases.append("verify failed")
@@ -197,11 +200,13 @@ def main(argv: list[str] | None = None) -> int:
         "elapsed_seconds": 0.0,
     }
     verify_result: dict[str, Any] | None = None
+    run_executed = False
 
     if not build_result["timed_out"] and build_result["returncode"] == 0 and not detect_aic_error(
         build_result["stdout"], build_result["stderr"]
     ):
         run_result = run_command(args.run_cmd, args.workspace, args.timeout_seconds)
+        run_executed = True
 
     build_ok = not build_result["timed_out"] and build_result["returncode"] == 0 and not detect_aic_error(
         build_result["stdout"], build_result["stderr"]
@@ -220,6 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         symptom_kind=args.symptom_kind,
         build_result=build_result,
         run_result=run_result,
+        run_executed=run_executed,
         verify_result=verify_result,
         required_outputs=args.required_output,
         elapsed_seconds=time.monotonic() - started,

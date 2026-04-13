@@ -422,9 +422,25 @@ def test_snapshot_diff_rejects_missing_label(tmp_path: Path) -> None:
     assert "snapshot label does not exist: missing" in result.stderr
 
 
-def write_fake_operator_project(root: Path, *, run_mode: str, with_verify: bool, emit_output: bool = True) -> None:
+def write_fake_operator_project(
+    root: Path,
+    *,
+    run_mode: str,
+    with_verify: bool,
+    emit_output: bool = True,
+    build_mode: str = "ok",
+    verify_passes: bool = True,
+) -> None:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "build.sh").write_text("#!/usr/bin/env bash\nmkdir -p build\nexit 0\n", encoding="utf-8")
+    build_script = (
+        "#!/usr/bin/env bash\n"
+        "set -eu\n"
+        f"mode={build_mode}\n"
+        "if [ \"$mode\" = timeout ]; then sleep 2; exit 0; fi\n"
+        "mkdir -p build\n"
+        "exit 0\n"
+    )
+    (root / "build.sh").write_text(build_script, encoding="utf-8")
     run_script = (
         "#!/usr/bin/env bash\n"
         "set -eu\n"
@@ -438,12 +454,87 @@ def write_fake_operator_project(root: Path, *, run_mode: str, with_verify: bool,
     run_script += "exit 0\n"
     (root / "run.sh").write_text(run_script, encoding="utf-8")
     if with_verify:
+        verify_body = "PASS" if verify_passes else "FAIL"
         (root / "verify.py").write_text(
             "from pathlib import Path\n"
             "path = Path('output/result.txt')\n"
-            "print('PASS' if path.exists() else 'FAIL')\n",
+            f"print('{verify_body}' if path.exists() else 'FAIL')\n" if verify_passes else "print('FAIL')\n",
             encoding="utf-8",
         )
+
+
+def test_recheck_runner_rejects_invalid_symptom_kind_at_cli_boundary(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=False)
+
+    result = run_cli(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "bogus_kind",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    assert result.returncode != 0
+    assert "invalid choice" in result.stderr
+
+
+def test_recheck_runner_reports_verify_failure(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=True, verify_passes=False)
+
+    result = run_cli(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "numeric_mismatch",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--verify-cmd",
+        "python3 verify.py",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "fail"
+    assert payload["confidence"] == "candidate_fixed"
+    assert payload["failed_cases"][-1] == "verify failed"
+
+
+def test_recheck_runner_does_not_report_missing_output_when_build_times_out(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=False, build_mode="timeout")
+
+    result = run_cli(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "numeric_mismatch",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--required-output",
+        "output/result.txt",
+        "--timeout-seconds",
+        "1",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "fail"
+    assert payload["runtime_symptom"] == "hang_timeout"
+    assert payload["failed_cases"] == ["build timed out"]
 
 
 def test_recheck_runner_returns_confirmed_fixed_for_numeric_case(tmp_path: Path) -> None:
