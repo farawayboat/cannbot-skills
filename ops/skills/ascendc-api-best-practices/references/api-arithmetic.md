@@ -15,6 +15,11 @@
   - [方案对比-1](#方案对比-1)
   - [核心原理](#核心原理)
   - [分批处理](#分批处理)
+- [场景3：半精度加法精度优化](#场景3半精度加法精度优化)
+  - [问题根因](#问题根因)
+  - [默认策略](#默认策略)
+  - [标准范式](#标准范式)
+  - [Kernel 集成要点](#kernel-集成要点)
 - [性能对比](#性能对比)
 - [适用 API](#适用-api)
 - [常见错误](#常见错误)
@@ -246,6 +251,59 @@ for (uint32_t batch = 0; batch < totalBatches; batch++) {
 
 ---
 
+## 场景3：半精度加法精度优化
+
+### 问题根因
+
+半精度（FP16=10 位尾数，BF16=7 位）两数量级差异大时会"**大数吃小数**"：
+
+```
+a = 1024.0, b = 0.0625
+  Add<half>  : 1024.0     ← b 被丢弃
+  Add<float> : 1024.0625  ← 正确
+```
+
+临界比值：FP16 ≈ 2¹⁰=1024，BF16 = 2⁷=128。累加 N 次后阈值除以 √N。
+
+### 默认策略
+
+**spec 未明确"输入同量级"时一律升 FP32**。通用算子调用方分布未知，一旦遇到残差/累加/归一化/量化反量化即不可控；BF16 临界比值仅 128，风险更高。
+
+| spec 声明输入同量级？ | 推荐实现 | 理由 |
+|---------------------|---------|------|
+| 否（默认） | `Cast → Add<float>(in-place) → Cast` | 覆盖所有分布 |
+| 是（mask 叠加、已归一化概率相加等） | 直接 `Add<half>` | 两输入本身仅 10/7 位精度，单次加法不引入额外损失；无 √N 累加放大 |
+
+### 标准范式
+
+`Add<float>(dst, src0, src1)` 支持 dst 与 src 别名，仅需 **2 份** FP32 临时空间：
+
+```cpp
+// Get<T>(len) 的 len 是元素数；偏移用 tensor[N]
+auto src0Fp32 = tmpBuf.Get<float>(TILE);
+auto src1Fp32 = src0Fp32[TILE];
+
+// half → float 用 CAST_NONE；float → half 用 CAST_ROUND
+AscendC::Cast<float, half>(src0Fp32, src0, AscendC::RoundMode::CAST_NONE, count);
+AscendC::Cast<float, half>(src1Fp32, src1, AscendC::RoundMode::CAST_NONE, count);
+AscendC::Add<float>(src0Fp32, src0Fp32, src1Fp32, count);   // in-place
+AscendC::Cast<half, float>(dst, src0Fp32, AscendC::RoundMode::CAST_ROUND, count);
+```
+
+代价：+3 条指令，+2×count×sizeof(float) UB。BF16 路径将 `half` 替换为 `bfloat16_t` 即可。
+
+### Kernel 集成要点
+
+把标准范式放入 `Compute()` 阶段即可，配套约束：
+
+- `InitBuffer(tmpBuf, 2 * TILE * sizeof(float))` —— 仅 2 份 FP32，Add 复用 src0Fp32
+- Queue 深度 = `BUFFER_NUM`（推荐 2），启用 Double Buffer 重叠 CopyIn/Compute/CopyOut
+- tile 长度按 half 32B 对齐取 16 的倍数：`alignLen = (tileLen + 15) / 16 * 16`
+
+> **API 别名约束**：`Add<float>` 在 Vector 上支持 dst 与 src 别名；Reduce 类 API 禁止 dst==tmpBuffer，不可类比。精度转换 RoundMode 详见 [api-precision.md](api-precision.md)。
+
+---
+
 ## 性能对比
 
 ### 标量操作（单行）
@@ -265,6 +323,10 @@ for (uint32_t batch = 0; batch < totalBatches; batch++) {
 | 100 | 100 次 | - | 2 次 | **50×** |
 | 128 | 128 次 | - | 2 次 | **64×** |
 | 200 | 200 次 | - | 4 次 | **50×** |
+
+### 半精度加法（FP16/BF16 Add）
+
+升精度路径相对直接 `Add<half>`：+3 条指令、+2×count×sizeof(float) UB。适用场景见[场景3 默认策略](#默认策略)。
 
 ### 实测示例（Softmax ARA 分支）
 
@@ -303,6 +365,9 @@ for (uint32_t batch = 0; batch < totalBatches; batch++) {
 | 越界崩溃 | repeatTime 计算错误 | 使用三目运算 |
 | Buffer 不足 | 使用 Duplicate 方案 | 改用 Adds/Muls |
 | dst == tmpBuffer | Reduce API 限制 | 使用不同 buffer |
+| FP16/BF16 加法精度丢失 | 直接 `Add<half>` 大数吃小数 | 升精度：`Cast→FP32 Add(in-place)→Cast` |
+| 半精度加法 Cast 后越界 | 临时 Buffer 不足 | 预留 `2 × count × sizeof(float)`，Add 复用 src0Fp32 |
+| `Get<T>(len)` 取出长度异常 | 误把字节数当成元素数 | `len` 是元素数，不是字节数 |
 
 ---
 
@@ -320,6 +385,13 @@ for (uint32_t batch = 0; batch < totalBatches; batch++) {
 - [ ] 使用 `src1RepStride = 0` 实现广播
 - [ ] R > 64 时使用分批处理
 - [ ] offset 计算正确：`offset = startRow * alignedCols`
+
+**半精度加法（FP16/BF16 Add）**：
+- [ ] 默认升精度；仅当 spec 明确"输入同量级"时才允许直接 `Add<half>`
+- [ ] 临时 Buffer 预留 `2 × count × sizeof(float)`，Add 复用 src0Fp32（in-place）
+- [ ] `Get<T>(len)` 的 len 是元素数；偏移用 `tensor[N]`
+- [ ] half 32B 对齐 = 16 elements；float 32B 对齐 = 8 elements
+- [ ] Cast 方向：`half→float` 用 `CAST_NONE`，`float→half` 用 `CAST_ROUND`
 
 ---
 
