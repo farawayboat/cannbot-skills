@@ -187,14 +187,23 @@ fi
 echo ""
 echo "Setting up reference repo..."
 REFERENCE_DIR="$SCRIPT_DIR/cann-recipes-infer"
-if [ -d "$REFERENCE_DIR" ]; then
+if [ -d "$REFERENCE_DIR" ] && [ -d "$REFERENCE_DIR/.git" ]; then
     echo "  Reference repo exists, pulling latest..."
     cd "$REFERENCE_DIR" && git pull --quiet && cd "$SCRIPT_DIR"
 else
-    echo "  Cloning reference repo..."
-    git clone --depth 1 https://gitcode.com/cann/cann-recipes-infer.git "$REFERENCE_DIR"
+    if command -v git &> /dev/null; then
+        echo "  Cloning reference repo..."
+        if git clone --depth 1 https://gitcode.com/cann/cann-recipes-infer.git "$REFERENCE_DIR" 2>/dev/null; then
+            echo "  Cloned: $REFERENCE_DIR"
+        else
+            echo "  Warning: Clone failed. Please clone manually:"
+            echo "    git clone https://gitcode.com/cann/cann-recipes-infer.git $REFERENCE_DIR"
+        fi
+    else
+        echo "  Warning: git not found. Please install git and clone manually:"
+        echo "    git clone https://gitcode.com/cann/cann-recipes-infer.git $REFERENCE_DIR"
+    fi
 fi
-echo "  Reference: $REFERENCE_DIR"
 
 echo ""
 echo "Installation complete!"
