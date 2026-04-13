@@ -661,7 +661,7 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
 ---
 
-## D4.5：分段开发模式判定（强制门禁）
+## D4.5：分段开发模式判定
 
 **判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节，且该章节内有可解析的 `Fragment Table`。
 
