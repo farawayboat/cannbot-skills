@@ -1,12 +1,68 @@
+# Build & runtime
 .logs/
 **/build/
 __pycache__/
 **/__pycache__/
 *.pyc
-*workspace*
-*opencode*
-*ruff_cache*
-*public-repo-cache
 
 # Downloaded repositories
 asc-devkit/
+.public-repo-cache/
+
+# Team init generated
+.opencode/
+.claude/
+cannbot-manifest.json
+**/cannbot-manifest.json
+
+# ============================================
+# Open-source synced content (from cann/skills)
+# These are copied by sync-public-dependencies.py
+# ============================================
+
+# --- Open-source skills ---
+skills/ascendc-api-best-practices/
+skills/ascendc-code-review/
+skills/ascendc-docs-gen/
+skills/ascendc-docs-search/
+skills/ascendc-env-check/
+skills/ascendc-npu-arch/
+skills/ascendc-precision-debug/
+skills/ascendc-registry-invoke-to-direct-invoke/
+skills/ascendc-runtime-debug/
+skills/ascendc-st-design/
+skills/ascendc-task-focus/
+skills/ascendc-tiling-design/
+skills/ascendc-ut-develop/
+skills/ascendc-whitebox-design/
+skills/ops-precision-standard/
+skills/ops-profiling/
+skills/pypto-api-explore/
+skills/pypto-golden-generate/
+skills/pypto-intent-understand/
+skills/pypto-op-design/
+skills/pypto-op-develop/
+skills/pypto-op-perf-tune/
+skills/pypto-precision-compare/
+skills/pypto-precision-debug/
+
+# --- Open-source agents ---
+agents/ascendc-kernel-architect.md
+agents/ascendc-kernel-developer.md
+agents/ascendc-kernel-reviewer.md
+agents/ascendc-ops-reviewer.md
+agents/pypto-op-analyst.md
+agents/pypto-op-developer.md
+agents/pypto-op-perf-tuner.md
+
+# --- Open-source teams ---
+teams/pypto-op-orchestrator/
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
