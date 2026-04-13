@@ -246,6 +246,135 @@ def test_memory_bridge_append_counter_example_updates_existing_pattern(tmp_path:
     assert "output/demo/counter_example.json" in body
 
 
+def test_memory_bridge_append_counter_example_rejects_missing_entry_path(tmp_path: Path) -> None:
+    missing = tmp_path / "missing.md"
+
+    result = run_cli(
+        MEMORY_BRIDGE,
+        "append-counter-example",
+        "--entry-path",
+        str(missing),
+        "--session",
+        "sess-demo-3",
+        "--summary",
+        "missing path should fail",
+        "--evidence",
+        "output/demo/missing.json",
+    )
+
+    assert result.returncode != 0
+    assert f"entry path does not exist: {missing}" in result.stderr
+
+
+def test_memory_bridge_append_counter_example_rejects_non_pattern_entry(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    created = Path(
+        run_ok(
+            MEMORY_BRIDGE,
+            "write-open-question",
+            "--project-root",
+            str(project_root),
+            "--op-name",
+            "demo_op",
+            "--symptom-kind",
+            "mixed",
+            "--fingerprint",
+            "fp-demo-4",
+            "--title",
+            "Open Question: non-pattern append should fail",
+            "--session",
+            "sess-demo",
+            "--evidence",
+            "output/demo/session_report.md",
+        ).stdout.strip().splitlines()[-1]
+    )
+
+    result = run_cli(
+        MEMORY_BRIDGE,
+        "append-counter-example",
+        "--entry-path",
+        str(created),
+        "--session",
+        "sess-demo-4",
+        "--summary",
+        "decision entries must reject counter examples",
+        "--evidence",
+        "output/demo/non_pattern.json",
+    )
+
+    assert result.returncode != 0
+    assert "counter-examples can only be appended to experience pattern entries" in result.stderr
+
+
+def test_memory_bridge_repeated_counter_example_appends_stay_within_section(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    created = Path(
+        run_ok(
+            MEMORY_BRIDGE,
+            "write-pattern",
+            "--project-root",
+            str(project_root),
+            "--op-name",
+            "demo_op",
+            "--symptom-kind",
+            "numeric_mismatch",
+            "--fingerprint",
+            "fp-demo-5",
+            "--title",
+            "Repeated counter example placement",
+            "--root-cause",
+            "first pattern body",
+            "--fix-summary",
+            "first fix summary",
+            "--session",
+            "sess-demo",
+            "--evidence",
+            "output/demo/recheck_report.json",
+        ).stdout.strip().splitlines()[-1]
+    )
+
+    run_ok(
+        MEMORY_BRIDGE,
+        "append-counter-example",
+        "--entry-path",
+        str(created),
+        "--session",
+        "sess-demo-5a",
+        "--summary",
+        "first counter example",
+        "--evidence",
+        "output/demo/first_counter.json",
+    )
+
+    created.write_text(
+        created.read_text(encoding="utf-8").rstrip() + "\n\n## Afterword\n\n- keep me after counter examples\n",
+        encoding="utf-8",
+    )
+
+    run_ok(
+        MEMORY_BRIDGE,
+        "append-counter-example",
+        "--entry-path",
+        str(created),
+        "--session",
+        "sess-demo-5b",
+        "--summary",
+        "second counter example",
+        "--evidence",
+        "output/demo/second_counter.json",
+    )
+
+    body = created.read_text(encoding="utf-8")
+    counter_start = body.index("## Counter Examples")
+    afterword_start = body.index("## Afterword")
+    counter_section = body[counter_start:afterword_start]
+    afterword_section = body[afterword_start:]
+
+    assert "first counter example" in counter_section
+    assert "second counter example" in counter_section
+    assert "second counter example" not in afterword_section
+
+
 def test_memory_bridge_write_open_question_creates_decision_entry(tmp_path: Path) -> None:
     project_root = tmp_path / "project"
     created = Path(

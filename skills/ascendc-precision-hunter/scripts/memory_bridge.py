@@ -135,7 +135,16 @@ def ensure_section(body: str, heading: str, lines: list[str]) -> str:
     block = "\n".join([f"## {heading}", "", *lines]).rstrip()
     marker = f"## {heading}\n"
     if marker in body:
-        return body.rstrip() + "\n\n" + "\n".join(lines).rstrip()
+        start = body.index(marker)
+        section_body_start = start + len(marker)
+        next_heading = body.find("\n## ", section_body_start)
+        if next_heading == -1:
+            existing_section = body[start:].rstrip()
+            updated_section = existing_section + "\n\n" + "\n".join(lines).rstrip()
+            return body[:start] + updated_section
+        existing_section = body[start:next_heading].rstrip()
+        updated_section = existing_section + "\n\n" + "\n".join(lines).rstrip()
+        return body[:start] + updated_section + body[next_heading:]
     if not body.strip():
         return block
     return body.rstrip() + "\n\n" + block
