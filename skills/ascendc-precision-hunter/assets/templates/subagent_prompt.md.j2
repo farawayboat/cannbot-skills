@@ -6,11 +6,10 @@
 - root_cause_theory: {{ root_cause_theory }}
 - expected_fix_area: {{ expected_fix_area }}
 - verification_criterion: {{ verification_criterion }}
+- attempts_max: {{ attempts_max }}
 
 ## Observation Plan
-{% for item in observation_plan -%}
-- {{ item }}
-{% endfor %}
+{{ observation_plan_block }}
 
 ## Constraints
 - Work only in {{ workspace_path }}

@@ -5,11 +5,21 @@
 - Session: {{ session.op_name }}
 - Symptom: {{ symptom_kind }}
 - Status: {{ status }}
+- Best verdict: {{ best_verdict }}
+- Best hypothesis: {{ best_hypothesis_id }}
 
 ## Result
 
 {{ summary }}
 
-## Next Step
+## Recommended Action
 
-{{ next_step }}
+{{ recommended_next_action }}
+
+## Next Steps
+
+{{ next_steps_block }}
+
+## Refuted Hypotheses
+
+{{ refuted_reports_block }}

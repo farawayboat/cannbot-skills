@@ -113,6 +113,8 @@ WORKSPACE_HELPER = SKILL_ROOT / "scripts" / "workspace_helper.py"
 SNAPSHOT_DIFF = SKILL_ROOT / "scripts" / "snapshot_diff.py"
 RECHECK_RUNNER = SKILL_ROOT / "scripts" / "recheck_runner.py"
 MEMORY_BRIDGE = SKILL_ROOT / "scripts" / "memory_bridge.py"
+RENDER_PROMPT = SKILL_ROOT / "scripts" / "render_subagent_prompt.py"
+REPORT_MERGE = SKILL_ROOT / "scripts" / "report_merge.py"
 
 
 def run_state_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -882,3 +884,174 @@ def test_recheck_runner_marks_fail_when_required_output_is_missing(tmp_path: Pat
     assert payload["confidence"] == "candidate_fixed"
     assert payload["runtime_symptom"] == "no_output"
     assert payload["failed_cases"] == ["missing required output: output/result.txt"]
+
+
+def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_path: Path) -> None:
+    payload_path = tmp_path / "payload.json"
+    payload_path.write_text(
+        json.dumps(
+            {
+                "system_summary": "Investigate demo_op",
+                "hypothesis_id": "H1",
+                "hypothesis_title": "Tail loop hang",
+                "root_cause_theory": "tail loop bound uses tile count",
+                "expected_fix_area": "kernel tail branch",
+                "verification_criterion": "hang disappears and output/result.txt exists",
+                "observation_plan": [
+                    "First PRINTF loop bounds.",
+                    "Then early-return at tail branch if the bounds look wrong.",
+                ],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "attempts_max": 3,
+                "report_path": "output/session/R1H1/report.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_ok(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(payload_path),
+    )
+    text = result.stdout
+    assert "Tail loop hang" in text
+    assert "early-return" in text
+    assert "attempts_max: 3" in text
+    assert "output/session/R1H1/report.json" in text
+
+
+def test_report_merge_prefers_confirmed_over_candidate_and_keeps_refuted(tmp_path: Path) -> None:
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "hang_timeout",
+                "reports": [
+                    {
+                        "hypothesis_id": "H1",
+                        "title": "Tail loop bound",
+                        "verdict": "candidate_fixed",
+                        "summary": "run passed in child workspace",
+                        "next_step": "run clean recheck on unseen case",
+                    },
+                    {
+                        "hypothesis_id": "H2",
+                        "title": "Missing sync",
+                        "verdict": "refuted",
+                        "summary": "PRINTF disproved missing sync theory",
+                        "evidence": ["logs/H2-attempt1.log"],
+                        "next_step": "avoid reusing this path without new evidence",
+                    },
+                    {
+                        "hypothesis_id": "H3",
+                        "title": "Tail branch early return",
+                        "verdict": "confirmed_unblocked",
+                        "summary": "hang removed in clean recheck",
+                        "next_step": "capture final patch and close runtime symptom",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_ok(REPORT_MERGE, "--reports", str(reports_path))
+    payload = json.loads(result.stdout)
+    assert payload["best_verdict"] == "confirmed_unblocked"
+    assert payload["best_hypothesis_id"] == "H3"
+    assert payload["refuted_ids"] == ["H2"]
+    assert payload["recommended_next_action"] == "master_recheck_complete"
+    assert payload["refuted_reports"][0]["evidence"] == ["logs/H2-attempt1.log"]
+    assert "avoid reusing this path without new evidence" in payload["next_steps"]
+
+
+def test_end_to_end_merge_output_matches_session_report_shape(tmp_path: Path) -> None:
+    source = tmp_path / "target"
+    write_fake_operator_project(source, run_mode="ok", with_verify=True)
+    state_path = tmp_path / "output" / "session" / "state.json"
+
+    run_ok(
+        STATE_CLI,
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+    prepare = json.loads(
+        run_ok(
+            WORKSPACE_HELPER,
+            "prepare",
+            "--source",
+            str(source),
+            "--workspace-root",
+            str(tmp_path / "workspaces"),
+            "--round-id",
+            "R1",
+            "--hypothesis-id",
+            "H1",
+        ).stdout
+    )
+    workspace = Path(prepare["workspace"])
+    recheck = json.loads(
+        run_ok(
+            RECHECK_RUNNER,
+            "--workspace",
+            str(workspace),
+            "--symptom-kind",
+            "numeric_mismatch",
+            "--build-cmd",
+            "bash build.sh",
+            "--run-cmd",
+            "bash run.sh",
+            "--verify-cmd",
+            "python3 verify.py",
+            "--required-output",
+            "output/result.txt",
+        ).stdout
+    )
+
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": json.loads(state_path.read_text(encoding="utf-8"))["session"],
+                "symptom_kind": "numeric_mismatch",
+                "reports": [
+                    {
+                        "hypothesis_id": "H1",
+                        "title": "Verify clean workspace fix",
+                        "verdict": recheck["confidence"],
+                        "summary": "master recheck passed",
+                        "evidence": ["output/session/R1/H1/recheck_report.json"],
+                        "next_step": "write memory pattern and close session",
+                    },
+                    {
+                        "hypothesis_id": "H2",
+                        "title": "Wrong tiling theory",
+                        "verdict": "refuted",
+                        "summary": "DumpTensor disproved the tiling mismatch theory",
+                        "evidence": ["output/session/R1/H2/attempt1.log"],
+                        "next_step": "keep as counter-example guidance",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    merge = json.loads(run_ok(REPORT_MERGE, "--reports", str(reports_path)).stdout)
+    assert merge["best_verdict"] == "confirmed_fixed"
+    assert merge["status"] == "ready_to_close"
+    assert merge["recommended_next_action"] == "memory_write_pattern"
+    assert merge["session"]["op_name"] == "demo_op"
+    assert merge["symptom_kind"] == "numeric_mismatch"
+    assert merge["summary"]
+    assert merge["refuted_reports"][0]["hypothesis_id"] == "H2"
+    assert "counter-example guidance" in "\n".join(merge["next_steps"])

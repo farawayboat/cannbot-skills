@@ -15,3 +15,8 @@
 ## Guidance
 
 Start light, then increase observability only as needed. Prefer the smallest observation that can confirm or reject the current hypothesis.
+Each hypothesis observation plan should be written as an ordered checklist:
+
+- first observation to take
+- expected signal if the hypothesis is correct
+- fallback observation if the signal is missing or contradictory
