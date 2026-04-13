@@ -83,7 +83,7 @@ def classify_next_action(best_verdict: str) -> tuple[str, str]:
     if best_verdict == "confirmed_fixed":
         return "ready_to_close", "memory_write_pattern"
     if best_verdict == "confirmed_unblocked":
-        return "ready_to_close", "master_recheck_complete"
+        return "ready_to_close", "memory_write_pattern"
     if best_verdict == "candidate_fixed":
         return "awaiting_master_recheck", "run_master_recheck"
     return "needs_next_round", "next_round_or_close"

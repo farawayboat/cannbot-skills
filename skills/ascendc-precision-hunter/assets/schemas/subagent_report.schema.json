@@ -8,7 +8,7 @@
     },
     "verdict": {
       "type": "string",
-      "enum": ["fixed", "not_fixed", "blocked", "needs_more_evidence"]
+      "enum": ["confirmed_fixed", "confirmed_unblocked", "candidate_fixed", "inconclusive", "refuted"]
     },
     "attempts": {
       "type": "array",
@@ -45,7 +45,7 @@
           },
           "verdict": {
             "type": "string",
-            "enum": ["fixed", "not_fixed", "blocked", "needs_more_evidence"]
+            "enum": ["confirmed_fixed", "confirmed_unblocked", "candidate_fixed", "inconclusive", "refuted"]
           },
           "changed_files": {
             "type": "array",

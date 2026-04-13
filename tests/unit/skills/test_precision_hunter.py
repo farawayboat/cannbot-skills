@@ -85,6 +85,7 @@ def test_precision_hunter_recheck_rules_require_mandatory_case_set() -> None:
 def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> None:
     schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
     attempt_schema = schema["properties"]["attempts"]["items"]
+    expected_verdicts = ["confirmed_fixed", "confirmed_unblocked", "candidate_fixed", "inconclusive", "refuted"]
 
     assert attempt_schema["type"] == "object"
     assert attempt_schema["required"] == ["attempt_index", "summary", "diff_ref", "verdict"]
@@ -92,6 +93,8 @@ def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> 
     assert "build_log_ref" in attempt_schema["properties"]
     assert "run_log_ref" in attempt_schema["properties"]
     assert "diff_ref" in attempt_schema["properties"]
+    assert schema["properties"]["verdict"]["enum"] == expected_verdicts
+    assert attempt_schema["properties"]["verdict"]["enum"] == expected_verdicts
     assert attempt_schema["additionalProperties"] is False
     assert "changed_files" in attempt_schema["properties"]
     assert schema["required"] == ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"]
@@ -579,6 +582,37 @@ def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> No
     assert payload["rounds"][1]["hypotheses"][0]["id"] == "H-2"
 
 
+def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-13T00:00:00Z",
+                    "updated_at": "2026-04-13T00:00:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "rounds": [],
+                "execution_limits": {
+                    "hypotheses_per_round": 3,
+                    "attempts_per_hypothesis": 3,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("show", "--state-path", str(state_path))
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    payload = json.loads(result.stdout)
+    assert payload["memory_hits_used"] == []
+
+
 def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manifest(tmp_path: Path) -> None:
     source_root = tmp_path / "source"
     workspace_root = tmp_path / "workspace"
@@ -964,7 +998,7 @@ def test_report_merge_prefers_confirmed_over_candidate_and_keeps_refuted(tmp_pat
     assert payload["best_verdict"] == "confirmed_unblocked"
     assert payload["best_hypothesis_id"] == "H3"
     assert payload["refuted_ids"] == ["H2"]
-    assert payload["recommended_next_action"] == "master_recheck_complete"
+    assert payload["recommended_next_action"] == "memory_write_pattern"
     assert payload["refuted_reports"][0]["evidence"] == ["logs/H2-attempt1.log"]
     assert "avoid reusing this path without new evidence" in payload["next_steps"]
 

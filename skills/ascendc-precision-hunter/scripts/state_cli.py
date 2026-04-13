@@ -18,6 +18,7 @@ DEFAULT_EXECUTION_LIMITS = {
 }
 VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
 APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
+OPTIONAL_TOP_LEVEL_DEFAULTS = {"memory_hits_used": []}
 
 
 def now_iso() -> str:
@@ -80,13 +81,14 @@ def validate_state(payload: Any) -> None:
 
     if not isinstance(payload["rounds"], list):
         raise schema_error("rounds must be an array")
-    if not isinstance(payload["memory_hits_used"], list):
+    memory_hits_used = payload.get("memory_hits_used", [])
+    if not isinstance(memory_hits_used, list):
         raise schema_error("memory_hits_used must be an array")
     for index, item in enumerate(payload["rounds"]):
         if not isinstance(item, dict):
             raise schema_error(f"rounds[{index}] must be an object")
 
-    for index, item in enumerate(payload["memory_hits_used"]):
+    for index, item in enumerate(memory_hits_used):
         if not isinstance(item, dict):
             raise schema_error(f"memory_hits_used[{index}] must be an object")
         if "card_id" not in item or "confidence" not in item:
@@ -120,9 +122,17 @@ def validate_state(payload: Any) -> None:
 
 
 def load_state(state_path: Path) -> dict[str, Any]:
-    payload = read_state(state_path)
+    payload = normalize_state(read_state(state_path))
     validate_state(payload)
     return payload
+
+
+def normalize_state(payload: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(payload)
+    for key, default in OPTIONAL_TOP_LEVEL_DEFAULTS.items():
+        if key not in normalized:
+            normalized[key] = list(default)
+    return normalized
 
 
 def merge_patch(base: Any, patch: Any) -> Any:
@@ -176,7 +186,7 @@ def build_initial_state(
 
 
 def write_state(state_path: Path, payload: dict[str, Any]) -> dict[str, Any]:
-    payload = dict(payload)
+    payload = normalize_state(dict(payload))
     session = dict(payload.get("session", {}))
     session["updated_at"] = now_iso()
     payload["session"] = session
