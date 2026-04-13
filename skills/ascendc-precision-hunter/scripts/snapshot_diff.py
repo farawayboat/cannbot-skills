@@ -15,7 +15,7 @@ SNAPSHOT_DIR_NAME = ".precision_hunter_snapshots"
 def iter_workspace_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*"):
-        if path.is_file() and SNAPSHOT_DIR_NAME not in path.parts:
+        if path.is_file() and SNAPSHOT_DIR_NAME not in path.parts and ".git" not in path.parts:
             files.append(path)
     return sorted(files, key=lambda item: item.relative_to(root).as_posix())
 

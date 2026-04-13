@@ -322,6 +322,8 @@ def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manife
     (source_root / "src").mkdir()
     (source_root / "src" / "kernel.cpp").write_text("int main() { return 0; }\n", encoding="utf-8")
     (source_root / "notes.txt").write_text("precision hunter\n", encoding="utf-8")
+    (source_root / ".git").mkdir()
+    (source_root / ".git" / "config").write_text("[core]\nrepositoryformatversion = 0\n", encoding="utf-8")
 
     result = run_workspace_helper(
         "prepare",
@@ -345,14 +347,18 @@ def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manife
     assert len(manifest["snapshot_hash"]) == 64
     assert (workspace_root / "R1_H1" / "src" / "kernel.cpp").read_text(encoding="utf-8") == "int main() { return 0; }\n"
     assert (workspace_root / "R1_H1" / "notes.txt").read_text(encoding="utf-8") == "precision hunter\n"
-    assert not (workspace_root / ".git").exists()
+    assert not (workspace_root / "R1_H1" / ".git").exists()
 
 
 def test_snapshot_diff_capture_and_diff_on_plain_workspace(tmp_path: Path) -> None:
     workspace_root = tmp_path / "workspace"
     workspace_root.mkdir()
+    (workspace_root / ".git").mkdir()
+    (workspace_root / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
     target = workspace_root / "kernel.asc"
     target.write_text("before\n", encoding="utf-8")
+    removed = workspace_root / "removed.asc"
+    removed.write_text("remove me\n", encoding="utf-8")
 
     capture_result = run_snapshot_diff(
         "capture",
@@ -363,7 +369,9 @@ def test_snapshot_diff_capture_and_diff_on_plain_workspace(tmp_path: Path) -> No
     )
     assert capture_result.returncode == 0, f"stdout:\n{capture_result.stdout}\nstderr:\n{capture_result.stderr}"
 
+    removed.unlink()
     target.write_text("after\n", encoding="utf-8")
+    (workspace_root / "added.asc").write_text("new\n", encoding="utf-8")
 
     diff_result = run_snapshot_diff(
         "diff",
@@ -375,5 +383,23 @@ def test_snapshot_diff_capture_and_diff_on_plain_workspace(tmp_path: Path) -> No
     assert diff_result.returncode == 0, f"stdout:\n{diff_result.stdout}\nstderr:\n{diff_result.stderr}"
 
     diff_payload = json.loads(diff_result.stdout)
-    assert diff_payload["changed_files"] == ["kernel.asc"]
-    assert diff_payload["summary"]["modified"] == 1
+    assert diff_payload["changed_files"] == ["added.asc", "kernel.asc", "removed.asc"]
+    assert diff_payload["summary"] == {"added": 1, "modified": 1, "removed": 1}
+    assert ".git/HEAD" not in diff_payload["changed_files"]
+
+
+def test_snapshot_diff_rejects_missing_label(tmp_path: Path) -> None:
+    workspace_root = tmp_path / "workspace"
+    workspace_root.mkdir()
+    (workspace_root / "kernel.asc").write_text("before\n", encoding="utf-8")
+
+    result = run_snapshot_diff(
+        "diff",
+        "--workspace",
+        str(workspace_root),
+        "--from-label",
+        "missing",
+    )
+
+    assert result.returncode != 0
+    assert "snapshot label does not exist: missing" in result.stderr

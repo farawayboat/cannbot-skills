@@ -13,7 +13,7 @@ from typing import Any
 def iter_workspace_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*"):
-        if path.is_file() and ".precision_hunter_snapshots" not in path.parts:
+        if path.is_file() and ".precision_hunter_snapshots" not in path.parts and ".git" not in path.parts:
             files.append(path)
     return sorted(files, key=lambda item: item.relative_to(root).as_posix())
 
@@ -40,7 +40,7 @@ def prepare_workspace(source: Path, workspace_root: Path, round_id: str, hypothe
     if target.exists():
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, target)
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git"))
     return target
 
 
