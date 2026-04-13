@@ -527,6 +527,89 @@ def gate_pre_test(
 
 
 # ---------------------------------------------------------------------------
+# Gate: post_fragment_batch (direct mode)
+# ---------------------------------------------------------------------------
+
+FRAGMENT_BATCH_SUGGESTED_ACTION = (
+    "SUGGESTED ACTION: Fix fragment validation outputs under fragments/, "
+    "then rerun the direct-invoke fragment batch gate."
+)
+
+
+def gate_post_fragment_batch(project_dir: Path, op_name: str) -> tuple[bool, str]:
+    """Validate direct-invoke fragment batch outputs."""
+    from scripts.fusion_ops.gate.direct_invoke import check_fragment_batch, parse_fragment_table
+
+    design_path = project_dir.parent / "design.md"
+    fragments_root = project_dir
+    results = []
+
+    if not design_path.exists():
+        results.append(("L0-Exists", False, f"design.md not found: {design_path}"))
+        output = _format_results("post_fragment_batch", results)
+        return False, f"{output}\n\n{FRAGMENT_BATCH_SUGGESTED_ACTION}"
+
+    fragment_names = parse_fragment_table(design_path.read_text(encoding="utf-8", errors="replace"))
+    if not fragment_names:
+        results.append(("L1-FragmentTable", False, "design.md does not contain a valid Fragment Table"))
+        output = _format_results("post_fragment_batch", results)
+        return False, f"{output}\n\n{FRAGMENT_BATCH_SUGGESTED_ACTION}"
+
+    results.append(("L1-FragmentTable", True, f"Found {len(fragment_names)} fragment(s): {', '.join(fragment_names)}"))
+
+    fragment_errors = check_fragment_batch(fragments_root, fragment_names)
+    if not fragment_errors:
+        results.append(("L2-FragmentReports", True, "All fragment validation reports are strict PASS"))
+    else:
+        for error in fragment_errors:
+            results.append(("L2-FragmentReports", False, error))
+
+    output = _format_results("post_fragment_batch", results)
+    all_passed = all(ok for _, ok, _ in results)
+    if not all_passed:
+        output += f"\n\n{FRAGMENT_BATCH_SUGGESTED_ACTION}"
+    return all_passed, output
+
+
+# ---------------------------------------------------------------------------
+# Gate: post_compile_direct (direct mode)
+# ---------------------------------------------------------------------------
+
+COMPILE_DIRECT_SUGGESTED_ACTION = (
+    "SUGGESTED ACTION: Fix the direct-invoke project scaffold or rebuild until "
+    "build/<op_name> exists and is non-empty."
+)
+
+
+def gate_post_compile_direct(project_dir: Path, op_name: str) -> tuple[bool, str]:
+    """Validate direct-invoke compile outputs."""
+    from scripts.fusion_ops.gate.completeness import check_direct_project_completeness
+
+    results = []
+
+    completeness_errors = check_direct_project_completeness(project_dir, op_name)
+    if not completeness_errors:
+        results.append(("L1-DirectProject", True, "Direct-invoke project scaffold is complete"))
+    else:
+        for error in completeness_errors:
+            results.append(("L1-DirectProject", False, error))
+
+    binary_path = project_dir / "build" / op_name
+    if not binary_path.exists():
+        results.append(("L2-Binary", False, f"Direct-invoke binary not found: {binary_path}"))
+    elif binary_path.stat().st_size <= 0:
+        results.append(("L2-Binary", False, f"Direct-invoke binary is empty: {binary_path}"))
+    else:
+        results.append(("L2-Binary", True, f"Direct-invoke binary exists and is non-empty: {binary_path}"))
+
+    output = _format_results("post_compile_direct", results)
+    all_passed = all(ok for _, ok, _ in results)
+    if not all_passed:
+        output += f"\n\n{COMPILE_DIRECT_SUGGESTED_ACTION}"
+    return all_passed, output
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -538,6 +621,30 @@ GATES = {
     "post_compile": "After Step 4.2: verify build artifacts",
     "pre_test": "Before Step 4.4/4.5: verify test environment",
 }
+GATES.update({
+    "post_fragment_batch": "After D4.5b: validate direct-mode fragment outputs",
+    "post_compile_direct": "After D5.1: validate direct-mode compile outputs",
+})
+
+GATE_STATE_EFFECTS = {
+    "post_spec": {"step": "D1", "flags": {}},
+    "post_design": {"step": "D2", "flags": {}},
+    "post_fragment_batch": {"step": "D4.5b", "flags": {"all_fragments_passed": True}},
+    "post_compile_direct": {"step": "D5.1", "flags": {"compile_passed": True}},
+}
+
+
+def _persist_gate_success(gate_name: str, state_file: Path) -> None:
+    """Persist gate-owned step/flag writes after a successful gate."""
+    from scripts.fusion_ops.gate.state import confirm_flag, pass_step
+
+    effect = GATE_STATE_EFFECTS.get(gate_name)
+    if not effect:
+        return
+
+    pass_step(state_file, effect["step"], actor="gate")
+    for flag_name, value in effect["flags"].items():
+        confirm_flag(state_file, flag_name, value, actor="gate")
 
 
 def main():
@@ -550,7 +657,17 @@ def main():
         "--gate", required=True, choices=sorted(GATES.keys()),
         help="Gate point to check",
     )
+    parser.add_argument(
+        "--mode", choices=("full", "direct"), default="full",
+        help="Workflow mode for gate routing",
+    )
     parser.add_argument("--op", required=True, help="Operator name")
+    parser.add_argument(
+        "--project-dir",
+        default=None,
+        help="Direct-mode project directory or fragments root, depending on the selected gate",
+    )
+    parser.add_argument("--state-file", default=None, type=Path, help="workflow_state.json path")
     parser.add_argument("--repo", default=None, help="Repository name (e.g., ops-math)")
     parser.add_argument("--category", default=None, help="Category within repo (e.g., math)")
     parser.add_argument("--repo-path", default=None, help="Full repo path (for post_compile)")
@@ -606,9 +723,31 @@ def main():
             args.op, args.soc, args.cann, args.vendor, repo_arg,
         )
 
+    elif args.gate == "post_fragment_batch":
+        if args.mode != "direct":
+            parser.error("--mode direct is required for post_fragment_batch")
+        if not args.project_dir:
+            parser.error("--project-dir is required for post_fragment_batch")
+        ok, output = gate_post_fragment_batch(Path(args.project_dir), args.op)
+
+    elif args.gate == "post_compile_direct":
+        if args.mode != "direct":
+            parser.error("--mode direct is required for post_compile_direct")
+        if not args.project_dir:
+            parser.error("--project-dir is required for post_compile_direct")
+        ok, output = gate_post_compile_direct(Path(args.project_dir), args.op)
+
     else:
         parser.error(f"Unknown gate: {args.gate}")
         return
+
+    if ok and args.state_file:
+        try:
+            _persist_gate_success(args.gate, args.state_file)
+        except (ValueError, FileNotFoundError) as exc:
+            print(output)
+            print(f"STATE WRITE FAILED: {exc}", file=sys.stderr)
+            sys.exit(1)
 
     print(output)
     sys.exit(0 if ok else 1)
