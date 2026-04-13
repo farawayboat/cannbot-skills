@@ -322,7 +322,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 
 ### 分段开发模式（Fragment Mode）
 
-**触发**：design.md 包含 `## Kernel Decomposition` 章节。触发条件（满足任一）：
+**触发**：仅当 design.md 的 `## Kernel Decomposition` 章节内存在合法、可解析的 `Fragment Table` 时，才进入 Fragment Mode。若只有章节标题而没有合法表格，视为设计不完整，禁止继续 fragment/assembly 流程。触发条件（满足任一）：
 1. 计算单元 >= 2（如 ascend950 多个 VF、ascend910b 多个计算函数）
 2. 单个计算单元较复杂，值得独立验证（如 ascend910b 单个 Compute 包含多步链式计算、ascend950 单个 VF 逻辑较重）
 3. 用户显式要求
@@ -334,10 +334,12 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 
 **流程**（嵌入 Step 3，替代 Phase 2 一次性生成）：
 1. **Skeleton**：dispatch implementer (phase="skeleton") 生成 kernel 骨架 + stub
-2. **Fragment**：从 design.md 提取 fragment 表，**并行 dispatch** N 个 implementer (phase="fragment")
+2. **Fragment**：从 `## Kernel Decomposition` 章节内提取 fragment 表，**并行 dispatch** N 个 implementer (phase="fragment")
    - 每个 fragment 在 `output/{op_name}/fragments/{fragment_name}/` 下独立直调验证
-   - 全部 PASS 后进入组装
-3. **Assembly**：dispatch implementer (phase="assembly") 将验证过的 fragment 填入骨架
+   - MasterAgent 必须先运行 `post_fragment_batch`
+   - 只有 gate 成功并写入 `all_fragments_passed=true` 后，才允许进入 Assembly
+   - 任一 fragment 失败、超时、缺失输出，或 gate 未通过 → 禁止进入 Assembly
+3. **Assembly**：仅在 `all_fragments_passed=true` 时，dispatch implementer (phase="assembly") 将验证过的 fragment 填入骨架
 
 **门禁**：
 - 主骨架文件在 Assembly 前只允许保留 stub 和必要的调度/数据结构，不允许提前填入完整算法逻辑。
