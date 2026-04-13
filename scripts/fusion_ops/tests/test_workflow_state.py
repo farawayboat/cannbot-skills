@@ -159,6 +159,52 @@ def test_d3_requires_cross_review_passed_and_design_confirmation(tmp_path: Path)
     assert reason == ""
 
 
+def test_can_enter_step_uses_equality_for_expected_flag_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_file = tmp_path / "workflow_state.json"
+    _write_state(
+        state_file,
+        {
+            "steps": {"D2": {"status": "pending"}},
+            "flags": {"spec_user_confirmed": ["ready"]},
+        },
+    )
+    monkeypatch.setitem(
+        __import__("scripts.fusion_ops.gate.state", fromlist=["PRECONDITIONS"]).PRECONDITIONS,
+        "D2",
+        {"flags": {"spec_user_confirmed": ["ready"]}},
+    )
+
+    allowed, reason = can_enter_step(state_file, "D2")
+
+    assert allowed
+    assert reason == ""
+
+
+def test_can_enter_step_uses_equality_for_blocked_flag_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_file = tmp_path / "workflow_state.json"
+    _write_state(
+        state_file,
+        {
+            "steps": {"D5": {"status": "pending"}},
+            "flags": {"fragment_mode": ["fragmented"]},
+        },
+    )
+    monkeypatch.setitem(
+        __import__("scripts.fusion_ops.gate.state", fromlist=["PRECONDITIONS"]).PRECONDITIONS,
+        "D5",
+        {"flags_blocked": {"fragment_mode": ["fragmented"]}},
+    )
+
+    allowed, reason = can_enter_step(state_file, "D5")
+
+    assert not allowed
+    assert "fragment_mode" in reason
+
+
 def test_unknown_step_is_rejected(tmp_path: Path) -> None:
     state_file = tmp_path / "workflow_state.json"
     _write_state(state_file, _base_state())

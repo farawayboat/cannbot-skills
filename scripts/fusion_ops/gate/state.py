@@ -108,12 +108,12 @@ def can_enter_step(path: Path, step: str) -> tuple[bool, str]:
 
     for flag_name, expected in step_rules.get("flags", {}).items():
         actual = flags.get(flag_name)
-        if actual is not expected:
+        if actual != expected:
             return False, f"{step} requires {flag_name} == {expected}"
 
     for flag_name, blocked_value in step_rules.get("flags_blocked", {}).items():
         actual = flags.get(flag_name)
-        if actual is blocked_value:
+        if actual == blocked_value:
             return False, f"{step} blocked when {flag_name} == {blocked_value}"
 
     return True, ""

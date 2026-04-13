@@ -34,12 +34,18 @@ FRAGMENT_REPORT_META = (
 FRAGMENT_REPORT_PASS_LINES = ("build PASS", "run PASS", "verify PASS")
 
 
+def _normalize_heading(text: str) -> str:
+    """Normalize whitespace inside a markdown heading for tolerant matching."""
+    return " ".join(text.strip().split())
+
+
 def extract_markdown_section(text: str, heading: str) -> str | None:
     """Return the body of a markdown heading, or None when the heading is absent."""
     lines = text.splitlines()
     start_index = -1
+    normalized_heading = _normalize_heading(heading)
     for index, line in enumerate(lines):
-        if line.strip() == heading:
+        if _normalize_heading(line) == normalized_heading:
             start_index = index
             break
     if start_index == -1:

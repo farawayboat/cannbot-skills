@@ -13,6 +13,7 @@ from scripts.fusion_ops.gate.direct_invoke import (
     check_direct_scaffold,
     check_fragment_batch,
     parse_fragment_table,
+    parse_fragment_table_from_kernel_decomposition,
 )
 from scripts.fusion_ops.gate.state import load_state, start_step
 
@@ -49,6 +50,20 @@ def test_parse_fragment_table_tolerates_header_spacing_variation() -> None:
 """
 
     assert parse_fragment_table(design_text) == ["copy_in"]
+
+
+def test_parse_fragment_table_from_kernel_decomposition_tolerates_heading_spacing() -> None:
+    design_text = """
+##  Kernel   Decomposition
+
+### Fragment Table
+
+| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |
+|---|---------------|------|---------------|----------------|-----------|-----------------|
+| 1 | copy_in | data_move | x | x_ub | DataCopy | memcpy |
+"""
+
+    assert parse_fragment_table_from_kernel_decomposition(design_text) == ["copy_in"]
 
 
 def test_check_direct_design_vs_state_ignores_stray_fragment_table_outside_section(
