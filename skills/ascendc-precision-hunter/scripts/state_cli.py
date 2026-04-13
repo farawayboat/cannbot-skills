@@ -16,6 +16,8 @@ DEFAULT_EXECUTION_LIMITS = {
     "attempts_per_hypothesis": 3,
     "next_round_requires_new_evidence": True,
 }
+VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
+APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
 
 
 def now_iso() -> str:
@@ -37,10 +39,86 @@ def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def schema_error(message: str) -> ValueError:
+    return ValueError(message)
+
+
+def validate_state(payload: Any) -> None:
+    if not isinstance(payload, dict):
+        raise schema_error("state must be a JSON object")
+
+    required_top_level = {"schema_version", "session", "symptom_kind", "rounds", "execution_limits"}
+    missing = sorted(required_top_level - payload.keys())
+    if missing:
+        raise schema_error(f"state is missing required fields: {', '.join(missing)}")
+
+    if payload["schema_version"] != "1":
+        raise schema_error("schema_version must be '1'")
+
+    if payload["symptom_kind"] not in VALID_SYMPTOM_KINDS:
+        raise schema_error(f"invalid symptom_kind: {payload['symptom_kind']}")
+
+    session = payload["session"]
+    if not isinstance(session, dict):
+        raise schema_error("session must be a JSON object")
+    required_session = {"id", "op_name", "started_at", "updated_at", "status"}
+    missing_session = sorted(required_session - session.keys())
+    if missing_session:
+        raise schema_error(f"session is missing required fields: {', '.join(missing_session)}")
+    for field in ("id", "op_name", "started_at", "updated_at"):
+        if not isinstance(session[field], str):
+            raise schema_error(f"session.{field} must be a string")
+    if session["status"] not in {"running", "awaiting_user", "closed_success", "closed_giveup"}:
+        raise schema_error(f"invalid session.status: {session['status']}")
+
+    if not isinstance(payload["rounds"], list):
+        raise schema_error("rounds must be an array")
+    if not isinstance(payload["memory_hits_used"], list):
+        raise schema_error("memory_hits_used must be an array")
+    for index, item in enumerate(payload["rounds"]):
+        if not isinstance(item, dict):
+            raise schema_error(f"rounds[{index}] must be an object")
+
+    for index, item in enumerate(payload["memory_hits_used"]):
+        if not isinstance(item, dict):
+            raise schema_error(f"memory_hits_used[{index}] must be an object")
+        if "card_id" not in item or "confidence" not in item:
+            raise schema_error(f"memory_hits_used[{index}] must include card_id and confidence")
+        if not isinstance(item["card_id"], str):
+            raise schema_error(f"memory_hits_used[{index}].card_id must be a string")
+        if not isinstance(item["confidence"], (int, float)) or isinstance(item["confidence"], bool):
+            raise schema_error(f"memory_hits_used[{index}].confidence must be a number")
+
+    execution_limits = payload["execution_limits"]
+    if not isinstance(execution_limits, dict):
+        raise schema_error("execution_limits must be a JSON object")
+    required_limits = {"hypotheses_per_round", "attempts_per_hypothesis", "next_round_requires_new_evidence"}
+    missing_limits = sorted(required_limits - execution_limits.keys())
+    if missing_limits:
+        raise schema_error(f"execution_limits is missing required fields: {', '.join(missing_limits)}")
+    if not isinstance(execution_limits["hypotheses_per_round"], int) or isinstance(execution_limits["hypotheses_per_round"], bool):
+        raise schema_error("execution_limits.hypotheses_per_round must be an integer")
+    if not isinstance(execution_limits["attempts_per_hypothesis"], int) or isinstance(execution_limits["attempts_per_hypothesis"], bool):
+        raise schema_error("execution_limits.attempts_per_hypothesis must be an integer")
+    if not isinstance(execution_limits["next_round_requires_new_evidence"], bool):
+        raise schema_error("execution_limits.next_round_requires_new_evidence must be a boolean")
+
+
+def load_state(state_path: Path) -> dict[str, Any]:
+    payload = read_state(state_path)
+    validate_state(payload)
+    return payload
+
+
 def merge_patch(base: Any, patch: Any) -> Any:
     if isinstance(base, dict) and isinstance(patch, dict):
         merged = dict(base)
         for key, value in patch.items():
+            if key in APPEND_ONLY_LIST_FIELDS and isinstance(merged.get(key), list) and isinstance(value, list):
+                # History ledgers are append-only. Patching a list extends the existing history
+                # instead of replacing it so prior rounds / memory hits are not lost.
+                merged[key] = merged[key] + value
+                continue
             merged[key] = merge_patch(merged.get(key), value)
         return merged
     return patch
@@ -87,6 +165,7 @@ def write_state(state_path: Path, payload: dict[str, Any]) -> dict[str, Any]:
     session = dict(payload.get("session", {}))
     session["updated_at"] = now_iso()
     payload["session"] = session
+    validate_state(payload)
     atomic_write_json(state_path, payload)
     return payload
 
@@ -101,6 +180,10 @@ def read_state(state_path: Path) -> dict[str, Any]:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
+    if args.symptom_kind not in VALID_SYMPTOM_KINDS:
+        raise ValueError(
+            f"invalid symptom_kind: {args.symptom_kind}. expected one of: {', '.join(sorted(VALID_SYMPTOM_KINDS))}"
+        )
     payload = build_initial_state(
         args.state_path,
         args.op_name,
@@ -113,14 +196,14 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_show(args: argparse.Namespace) -> int:
-    payload = read_state(args.state_path)
+    payload = load_state(args.state_path)
     json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
     return 0
 
 
 def cmd_patch(args: argparse.Namespace) -> int:
-    base = read_state(args.state_path)
+    base = load_state(args.state_path)
     patch = load_json(args.patch_path)
     if not isinstance(patch, dict):
         raise ValueError("patch file must contain a JSON object")
@@ -130,7 +213,7 @@ def cmd_patch(args: argparse.Namespace) -> int:
 
 
 def cmd_close(args: argparse.Namespace) -> int:
-    payload = read_state(args.state_path)
+    payload = load_state(args.state_path)
     session = dict(payload.get("session", {}))
     session["status"] = args.status
     payload["session"] = session

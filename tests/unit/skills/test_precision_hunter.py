@@ -148,6 +148,23 @@ def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
     }
 
 
+def test_state_cli_init_rejects_invalid_symptom_kind(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "bogus_kind",
+    )
+
+    assert result.returncode != 0
+    assert "invalid symptom_kind" in result.stderr
+    assert not state_path.exists()
+
+
 def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     patch_path = tmp_path / "patch.json"
@@ -181,3 +198,69 @@ def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path:
     assert payload["session"]["op_name"] == "demo_op"
     assert payload["memory_hits_used"] == [{"card_id": "memory/demo", "confidence": 0.8}]
     assert payload["rounds"][0]["hypotheses"][0]["id"] == "H-1"
+
+
+def test_state_cli_patch_rejects_schema_invalid_payload(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    patch_path = tmp_path / "patch.json"
+
+    init_result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+    assert init_result.returncode == 0, f"stdout:\n{init_result.stdout}\nstderr:\n{init_result.stderr}"
+
+    original = json.loads(state_path.read_text(encoding="utf-8"))
+    patch_path.write_text(
+        json.dumps({"memory_hits_used": [{"card_id": "memory/demo"}]}),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert result.returncode != 0
+    assert "memory_hits_used[0] must include card_id and confidence" in result.stderr
+    assert json.loads(state_path.read_text(encoding="utf-8")) == original
+
+
+def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    patch_path = tmp_path / "patch.json"
+
+    init_result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "mixed",
+    )
+    assert init_result.returncode == 0, f"stdout:\n{init_result.stdout}\nstderr:\n{init_result.stderr}"
+
+    first_patch = {
+        "memory_hits_used": [{"card_id": "memory/one", "confidence": 0.1}],
+        "rounds": [{"id": 1, "hypotheses": [{"id": "H-1", "title": "first"}]}],
+    }
+    second_patch = {
+        "memory_hits_used": [{"card_id": "memory/two", "confidence": 0.2}],
+        "rounds": [{"id": 2, "hypotheses": [{"id": "H-2", "title": "second"}]}],
+    }
+
+    patch_path.write_text(json.dumps(first_patch), encoding="utf-8")
+    first_result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert first_result.returncode == 0, f"stdout:\n{first_result.stdout}\nstderr:\n{first_result.stderr}"
+
+    patch_path.write_text(json.dumps(second_patch), encoding="utf-8")
+    second_result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert second_result.returncode == 0, f"stdout:\n{second_result.stdout}\nstderr:\n{second_result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert [item["card_id"] for item in payload["memory_hits_used"]] == ["memory/one", "memory/two"]
+    assert [round_item["id"] for round_item in payload["rounds"]] == [1, 2]
+    assert payload["rounds"][0]["hypotheses"][0]["id"] == "H-1"
+    assert payload["rounds"][1]["hypotheses"][0]["id"] == "H-2"
