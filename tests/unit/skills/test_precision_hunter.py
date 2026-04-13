@@ -112,6 +112,7 @@ STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
 WORKSPACE_HELPER = SKILL_ROOT / "scripts" / "workspace_helper.py"
 SNAPSHOT_DIFF = SKILL_ROOT / "scripts" / "snapshot_diff.py"
 RECHECK_RUNNER = SKILL_ROOT / "scripts" / "recheck_runner.py"
+MEMORY_BRIDGE = SKILL_ROOT / "scripts" / "memory_bridge.py"
 
 
 def run_state_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -158,6 +159,121 @@ def run_ok(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
     result = run_cli(script, *args)
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     return result
+
+
+def test_memory_bridge_write_pattern_creates_anchor_and_pattern_entry(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+
+    result = run_ok(
+        MEMORY_BRIDGE,
+        "write-pattern",
+        "--project-root",
+        str(project_root),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "hang_timeout",
+        "--fingerprint",
+        "fp-demo-1",
+        "--title",
+        "Binary search isolated hang to tail loop",
+        "--root-cause",
+        "tail loop bound uses tile count instead of valid count",
+        "--fix-summary",
+        "guard tail path with validCount",
+        "--session",
+        "sess-demo",
+        "--evidence",
+        "output/demo/recheck_report.json",
+    )
+
+    created = Path(result.stdout.strip().splitlines()[-1])
+    assert created.exists()
+    assert "experience/patterns" in created.as_posix()
+
+    anchor = project_root / "memory" / "core" / "concepts" / "precision-hunter-workflow.md"
+    assert anchor.exists()
+
+    body = created.read_text(encoding="utf-8")
+    assert "[[core/concepts/precision-hunter-workflow]]" in body or "core/concepts/precision-hunter-workflow" in body
+    assert "tail loop bound uses tile count instead of valid count" in body
+    assert "guard tail path with validCount" in body
+
+
+def test_memory_bridge_append_counter_example_updates_existing_pattern(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    created = Path(
+        run_ok(
+            MEMORY_BRIDGE,
+            "write-pattern",
+            "--project-root",
+            str(project_root),
+            "--op-name",
+            "demo_op",
+            "--symptom-kind",
+            "numeric_mismatch",
+            "--fingerprint",
+            "fp-demo-2",
+            "--title",
+            "Tail padding mismatch",
+            "--root-cause",
+            "tail copy path skipped padding cleanup",
+            "--fix-summary",
+            "switch to DataCopyPad",
+            "--session",
+            "sess-demo",
+            "--evidence",
+            "output/demo/recheck_report.json",
+        ).stdout.strip().splitlines()[-1]
+    )
+
+    run_ok(
+        MEMORY_BRIDGE,
+        "append-counter-example",
+        "--entry-path",
+        str(created),
+        "--session",
+        "sess-demo-2",
+        "--summary",
+        "memory-suggested fix failed on K=95 tail case",
+        "--evidence",
+        "output/demo/counter_example.json",
+    )
+
+    body = created.read_text(encoding="utf-8")
+    assert "## Counter Examples" in body
+    assert "K=95 tail case" in body
+    assert "output/demo/counter_example.json" in body
+
+
+def test_memory_bridge_write_open_question_creates_decision_entry(tmp_path: Path) -> None:
+    project_root = tmp_path / "project"
+    created = Path(
+        run_ok(
+            MEMORY_BRIDGE,
+            "write-open-question",
+            "--project-root",
+            str(project_root),
+            "--op-name",
+            "demo_op",
+            "--symptom-kind",
+            "mixed",
+            "--fingerprint",
+            "fp-demo-3",
+            "--title",
+            "Open Question: mixed runtime and numeric drift",
+            "--session",
+            "sess-demo",
+            "--evidence",
+            "output/demo/session_report.md",
+        ).stdout.strip().splitlines()[-1]
+    )
+
+    assert created.exists()
+    assert "experience/decisions" in created.as_posix()
+    body = created.read_text(encoding="utf-8")
+    assert "[[core/concepts/precision-hunter-workflow]]" in body or "core/concepts/precision-hunter-workflow" in body
+    assert "Open Question: mixed runtime and numeric drift" in body
 
 
 def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
