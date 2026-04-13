@@ -19,7 +19,8 @@ tools:
 2. **最小化配置**：只设置用户需要的选项，其余保持默认。
 3. **标注来源**：生成代码后告知用户参考了哪个文档。
 4. **术语统一**：对外统一使用"npugraph_ex 模式"。代码中使用 `config.mode = "npugraph_ex"`（`"reduce-overhead"` 已废弃）。
-5. **交叉验证 torch_npu API**：涉及 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子调用等）时，**必须**从 PyTorch NPU 参考文档（见下方「PyTorch NPU 参考文档」小节）交叉验证 API 用法和函数签名，不得仅凭记忆生成。若文档和源码不一致，以源码（`torch_npu/npu/`）为准。
+5. **交叉验证 torch_npu API**：涉及 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子调用等）时，**应**从 PyTorch NPU 参考文档（见下方「PyTorch NPU 参考文档」小节）交叉验证 API 用法和函数签名，以防止凭记忆编造不存在的接口。若文档和源码不一致，以源码（`torch_npu/npu/`）为准。
+6. ⚠️ **禁止 `import torch_npu`**：现代 torch_npu 版本通过 PyTorch 插件机制自动加载，生成的所有代码中**禁止**出现 `import torch_npu` 或 `import torch_npu as ...`。无论是 MRE、迁移脚本还是代码片段，均不得添加此导入。
 
 ---
 
@@ -43,10 +44,21 @@ tools:
 
    **注释规范**：所有说明集中在 `infer_one_step()` 的 docstring 内（功能描述 + 关键配置说明），代码体保持紧凑，不散落行内注释。
 
+   **import 规范**：`import` 区仅允许 `import torch`（npugraph_ex 模式）或 `import torch` + `import torchair`（max-autotune 模式）。**禁止** `import torch_npu`——torch_npu 通过 PyTorch 插件机制自动加载，无需显式导入（见核心规则第 6 条）。
+
    **MRE 模板 — npugraph_ex 模式**：
 
    ```python
    import torch
+
+   class <模型名>(torch.nn.Module):
+       def __init__(self):
+           super().__init__()
+           # <模型层定义>
+
+       def forward(self, x):
+           # <前向逻辑>
+           return x
 
    def infer_one_step():
        """
@@ -58,7 +70,7 @@ tools:
        - dynamic=False — 固定 shape（npugraph_ex底层调用的aclgraph不支持动态 shape，开启dynamic=True执行过程中可能会有多张aclgraph）
        - <其他核心配置项> — <作用说明>
        """
-       model = <模型定义>.npu().eval()
+       model = <模型名>().npu().eval()
        compiled_model = torch.compile(
            model,
            backend="npugraph_ex",
@@ -162,6 +174,15 @@ tools:
    import torch
    import torchair
 
+   class <模型名>(torch.nn.Module):
+       def __init__(self):
+           super().__init__()
+           # <模型层定义>
+
+       def forward(self, x):
+           # <前向逻辑>
+           return x
+
    def infer_one_step():
        """
        <功能描述（一句话）>
@@ -170,7 +191,7 @@ tools:
        - config.mode = "max-autotune" — FX → Ascend IR → GE 编译执行
        - <其他核心配置项> — <作用说明>
        """
-       model = <模型定义>.npu().eval()
+       model = <模型名>().npu().eval()
        config = torchair.CompilerConfig()
        # config.mode = "max-autotune"
        # <其他必要配置，如 config.ge_config.xxx>
