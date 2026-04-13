@@ -1,8 +1,8 @@
 # Broadcast - NDDMA Broadcast 分支（A5+）
 
-> **适用场景**: 合轴后多维，A5+ 芯片。搬入时通过 NDDMA 硬件 stride=0 配置自动广播，数据到达 UB 时已是广播后的完整 tile。
+> **适用场景**: 合轴后多维，A5+ 芯片。**仅用于 GM→UB 搬入阶段**，通过 NDDMA 硬件 stride=0 配置自动广播，数据到达 UB 时已是广播后的完整 tile。不适用于 UB 内部广播（UB 内部请使用 [动态 UB Broadcast](dynamic-ub-broadcast.md)）。
 >
-> **A2/A3 不支持 NDDMA**，请使用 [UB Broadcast](ub-broadcast.md)。
+> **A2/A3 不支持 NDDMA**，请使用 [UB Broadcast 静态接口](ub-broadcast.md)。
 
 ---
 
