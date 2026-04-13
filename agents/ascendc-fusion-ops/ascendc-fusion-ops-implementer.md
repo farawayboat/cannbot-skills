@@ -235,7 +235,11 @@ MasterAgent 可在 Task prompt 中传入 `phase` 参数：
 
 #### 无 phase 参数
 
-兼容旧流程，一次性写全部文件（当前行为不变）。
+仅兼容**明确非分段模式**的旧流程，一次性写全部文件。
+
+**限制**：
+- 如果 workflow、design.md 或 MasterAgent 上下文已表明进入 Fragment Mode（如包含 `Kernel Decomposition`、显式给出 `phase="skeleton"/"fragment"/"assembly"`、或强调分段开发），则禁止走本入口。
+- 遇到上述情况时，必须要求调用方改为 phase 化调度，不能把分段任务折叠成单次整实现。
 
 #### phase="skeleton"（Kernel 骨架 — 分段开发模式）
 

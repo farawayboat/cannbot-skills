@@ -318,11 +318,16 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 **自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
 
-**⚠ 分段开发模式判定（必须执行）**：
+**⚠ 分段开发模式判定（必须执行，且直调模式默认优先启用）**：
 自检通过后，MasterAgent 必须根据 `references/guidelines/kernel-decomposition-guidelines.md` 的触发条件评估是否启用分段开发模式：
 1. 计算单元 >= 2（如多个 VF、多个计算函数）→ 启用
 2. 单个计算单元较复杂，值得独立验证（如包含多步链式计算）→ 启用
 3. 用户明确要求 → 启用
+
+**默认偏置**：
+- Kernel 直调模式默认优先 `fragment-first` 开发。
+- 只要满足任一触发条件，或 MasterAgent 对“是否值得分段”存在不确定性，就应启用分段模式。
+- 只有确认算子实现足够简单、没有必要独立验证 fragment 时，才允许不添加 `## Kernel Decomposition` 并走单体 D5。
 
 **如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
 **如果不启用**：跳过，不添加该章节。
@@ -539,12 +544,18 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
 ---
 
-## D4.5：分段开发模式判定
+## D4.5：分段开发模式判定（强制门禁）
 
 **判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节。
 
 - **包含** → 进入分段模式（D4.5a-skeleton → D4.5b-fragment → D4.5c-assembly → D6）
 - **不包含** → 走原流程 D5（一次性填充 .asc）
+
+**强制规则**：
+- 一旦判定进入分段模式，后续实现必须严格按 `D4.5a → D4.5b → D4.5c` 执行，禁止回退到单文件端到端原型。
+- 一旦判定进入分段模式，`{output_dir}/{op_name}/{op_name}.asc` 在 D4.5c 前只允许是 skeleton/stub，不允许填入完整算法实现。
+- MasterAgent 不得以“先打通环境”“先验证端到端链路”“先做最小原型”等理由绕过 D4.5b。
+- 只有 design.md **未**包含 `## Kernel Decomposition` 时，才允许进入 D5。
 
 ---
 
@@ -577,6 +588,7 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 3. 每个 fragment 对应的方法体写 stub：// FRAGMENT_STUB: {fragment_name}
 4. 填充 Section 4-6（kernel entry、KernelCall 参数、main shape 常量）
 5. 编译必须通过（bash build.sh）
+6. 除 stub、必要的数据结构和调用顺序外，禁止提前填入完整算法逻辑；完整实现必须留到 D4.5c 组装
 ```
 
 **编译验证**：`cd {output_dir}/{op_name} && bash build.sh`
@@ -588,7 +600,43 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 流程与 `new_operator.md` 的 Step 3.1b-fragment 完全相同。
 MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
 
-所有 fragment 返回后：全部 PASS → D4.5c；有 FAIL → 报告用户。
+**通过条件**：
+- 每个 fragment 必须具备独立直调项目、独立源码、`build.sh`、`scripts/gen_data.py`、`scripts/verify_result.py`
+- 每个 fragment 必须具备三项真实 PASS 记录：独立编译（`bash build.sh`）、独立 cannsim/运行（`bash build.sh --run` 或等价 `run_cannsim.sh`）、独立校验（`python scripts/verify_result.py`）
+- 每个 fragment 必须在 `output/{op_name}/fragments/{fragment_name}/validation_report.md` 记录上述三项命令、退出码和 PASS/FAIL 结论；缺任一记录按 `MISSING_OUTPUT` 处理
+
+所有 fragment 返回后：
+- **全部 PASS** → 进入 D4.5c
+- **有 FAIL / TIMEOUT / MISSING_OUTPUT / NO_VERIFY_RECORD** → 禁止进入 D4.5c，MasterAgent 必须继续按 fragment 粒度修复（可并行，可串行），直到全部 PASS 或明确向用户报告阻塞
+
+**Assembly 前硬门禁**：
+- MasterAgent 在进入 D4.5c 前，必须逐个检查每个 fragment 目录下的 `validation_report.md`
+- 只有当所有 fragment 都同时具备 `build PASS + run PASS + verify PASS` 三项记录时，才允许进入 D4.5c
+- 任何 fragment 仅“编译通过”但缺少运行/校验记录，都不构成可组装状态
+
+**禁止事项**：
+- 禁止因单个 fragment 失败而回退到 D5 或手写单文件完整实现
+- 禁止把“先做一个可运行主 .asc”作为替代 D4.5b 的方案
+
+---
+
+## 远程执行健康检查与快速降级（适用于 D4.5b / D5.1 / D7）
+
+如果检测到 `remote-exec.json`，或用户明确要求走远程编译/运行，MasterAgent 必须先执行：
+
+```bash
+python -m scripts.fusion_ops.exec_backend health
+```
+
+**结果解释**：
+- `OK: RemoteBackend` → 远程后端可用，允许继续远程 compile/run/verify
+- `OK: LocalBackend` → 远端不可用且 backend 已自动降级到本地，后续直接走本地 `bash build.sh` / `bash build.sh --run` / `python scripts/verify_result.py`
+- `FAIL:*` 或 health 命令超时 → 记为 `remote_unavailable`，立即切换本地模式，不再人工反复尝试 curl / ssh / tunnel 探测
+
+**执行规则**：
+- 远端不可用不是 workflow 失败，不阻塞当前 Step；只需在阶段汇报中明确写出 `remote unavailable, fallback local`
+- 有 backend 封装时优先复用 `scripts.fusion_ops.exec_backend`，不要在主流程里手写多轮 curl/ssh 试错
+- 降级到本地后，本轮 workflow 内保持本地模式，直到用户明确要求重新尝试远程
 
 ---
 
@@ -612,7 +660,7 @@ MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 
 
 > **前置检查**：确认 `output/{op_name}/` 下存在 `.asc` 骨架文件和 `implementation_plan.md`。
 
-> **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。
+> **注意**：如果 D4.5 判定为分段模式，D5 被跳过（.asc 已由 D4.5a-skeleton + D4.5c-assembly 完成）。D5 仅用于 design 明确判定为非分段模式的单体直调实现。
 
 **前置：知识注入准备**（MasterAgent 执行）：
 知识已由 MasterAgent 在 D2 Step A 通过 search_knowledge.py 检索，无需运行 knowledge_match.py。

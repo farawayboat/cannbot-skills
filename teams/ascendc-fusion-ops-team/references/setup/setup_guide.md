@@ -185,7 +185,15 @@ direct_invoke:
 
 ## Step 4：验证环境
 
-启动 Claude Code，Agent 会自动检测环境配置。也可以手动验证：
+启动 Codex（推荐）或 Claude Code，Agent 会自动检测环境配置。也可以手动验证：
+
+```bash
+cd ~/workspace/skills/teams/ascendc-fusion-ops-team
+codex
+
+# 兼容旧入口
+claude
+```
 
 ```bash
 # 验证配置加载
@@ -206,6 +214,7 @@ python3 -m pytest tests/ -q
 │   ├── agents/                       # Agent 定义
 │   ├── skills/                       # Skill 模块
 │   ├── teams/ascendc-fusion-ops-team/
+│   │   ├── AGENTS.md                 # Codex 系统指令
 │   │   ├── CLAUDE.md                 # MasterAgent 系统指令
 │   │   ├── AGENT.md                  # Headless 模式指令（自动生成）
 │   │   ├── README.md                 # 用户文档

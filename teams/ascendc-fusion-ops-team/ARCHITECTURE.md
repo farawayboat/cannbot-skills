@@ -91,7 +91,7 @@ Ascend C 是华为昇腾 AI 处理器的算子开发框架，支撑着从训练�
 | Agent 体系 | 14 个专业子 Agent |
 | 知识库 | 70+ 平台隔离知识文件，**20,000+ 行**领域专有知识 |
 | 文档体系 | CANN 官方文档 + 工作流 + 调度模板，合计 **18 万行** |
-| 工具链 | Python 脚本 **2.7 万行**，14 个 Claude Code Skill 扩展 |
+| 工具链 | Python 脚本 **2.7 万行**，14 个 Agent / Skill 扩展 |
 | Harness 门禁 | **145 个**独立检查点（6 个流程门禁 + 48 项结构验证 + 22 项字段与格式校验 + 69 项跨阶段一致性/编译产物/精度/行为检查），贯穿全流程 |
 | 工作模式 | 新建算子 / 修改已有算子 / 调试算子精度 / 分析算子性能 / 批量实验与迭代自优化 |
 
@@ -423,9 +423,14 @@ graph LR
 - **Protected Paths**：`scripts/fusion_ops/hooks/protected_paths.conf` 定义受保护文件，修改需经 architect Agent 审查
 - **Batch Validation Reports**：`reports/` 下存储批量验证报告，跟踪不同类别算子的通过率
 
-### 7.3 Claude Code 集成
+### 7.3 CLI 运行时集成
 
-系统通过 14 个 Claude Code Skill 扩展工具链能力：
+系统可运行在 Claude Code 或 Codex 上：
+
+- **Claude Code**：入口文件为 `CLAUDE.md`，可选使用 `.claude/agents/` 注册专业子 Agent
+- **Codex**：入口文件为 `AGENTS.md`，直接在团队目录启动即可，不依赖 `.claude/agents/`
+
+两种运行时共享同一套 `references/`、`agents/`、`scripts/fusion_ops/` 和 `output/` 资产。下表列出的能力由本仓库的脚本和技能模块提供：
 
 | Skill | 功能 |
 |-------|------|
@@ -533,7 +538,7 @@ ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。�
 
 ### 10.3关键规则摘要
 
-系统运行遵循 15 条关键规则（完整版见 `CLAUDE.md`），核心包括：
+系统运行遵循 15 条关键规则（完整版见 `CLAUDE.md`，Codex 入口见 `AGENTS.md`），核心包括：
 
 1. 不可跳步：spec → design → plan → 代码，严格按序
 2. 代码判定必须有文档依据，不得凭预训练知识下结论
@@ -544,5 +549,5 @@ ascend950 和 ascend910b 的 API 命名高度相似但语义和约束不同。�
 
 ---
 
-> 本文档最后更新：2026-03-17
-> 完整系统指令：`CLAUDE.md` | 工作流详情：`teams/ascendc-fusion-ops-team/references/workflows/` | 调度模板：`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`
+> 本文档最后更新：2026-04-11
+> 完整系统指令：`AGENTS.md`（Codex） / `CLAUDE.md`（Claude Code） | 工作流详情：`teams/ascendc-fusion-ops-team/references/workflows/` | 调度模板：`teams/ascendc-fusion-ops-team/references/dispatch-templates.md`

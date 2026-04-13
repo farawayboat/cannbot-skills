@@ -72,7 +72,7 @@
 **触发条件**："帮我实现 XXX 算子"、"开发一个 XXX 功能的算子"、"新建算子"
 **子选项**：确认目标平台和 kernel_mode 后，追问开发模式：
   - **完整算子模式**（默认）→ Read `teams/ascendc-fusion-ops-team/references/workflows/new_operator.md`
-  - **Kernel 直调模式**（生成单 .asc 文件，<<<>>> 直接编译运行）→ Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`
+  - **Kernel 直调模式**（生成单 .asc 文件，<<<>>> 直接编译运行；默认优先 fragment-first）→ Read `teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md`
 记录 `invoke_mode`：完整模式为 `"full"`，直调模式为 `"direct"`。
 
 ### 模式 2：调试修复
@@ -327,12 +327,21 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 2. 单个计算单元较复杂，值得独立验证（如 ascend910b 单个 Compute 包含多步链式计算、ascend950 单个 VF 逻辑较重）
 3. 用户显式要求
 
+**默认策略**：
+- Kernel 直调模式默认优先 `fragment-first`。
+- 只要满足上述任一触发条件，或 MasterAgent 对“是否值得分段”存在不确定性，就应在 design.md 中加入 `## Kernel Decomposition`。
+- 一旦 design.md 包含 `## Kernel Decomposition`，后续必须严格执行 Fragment Mode，禁止退回单文件整实现。
+
 **流程**（嵌入 Step 3，替代 Phase 2 一次性生成）：
 1. **Skeleton**：dispatch implementer (phase="skeleton") 生成 kernel 骨架 + stub
 2. **Fragment**：从 design.md 提取 fragment 表，**并行 dispatch** N 个 implementer (phase="fragment")
    - 每个 fragment 在 `output/{op_name}/fragments/{fragment_name}/` 下独立直调验证
    - 全部 PASS 后进入组装
 3. **Assembly**：dispatch implementer (phase="assembly") 将验证过的 fragment 填入骨架
+
+**门禁**：
+- 主骨架文件在 Assembly 前只允许保留 stub 和必要的调度/数据结构，不允许提前填入完整算法逻辑。
+- 只要存在 fragment 失败、超时或缺失输出，就禁止进入 Assembly。
 
 **调度策略**：
 - **无依赖**（默认）：所有 fragment agent 在**同一条消息**中 dispatch（多个 Agent() 调用），实现真正并行
@@ -342,7 +351,7 @@ GLM 模式下 MasterAgent 仍使用 Claude，仅子 Agent 使用 GLM。prompt �
 - `"full"`（完整算子）：骨架在 ops-* 仓库的 kernel 文件中
 - `"direct"`（直调）：骨架在 output/{op_name}/{op_name}.asc 中
 
-**失败处理**：单个 fragment 失败不影响其他 fragment。全部返回后统一处理失败项。
+**失败处理**：单个 fragment 失败不影响其他 fragment。全部返回后统一处理失败项；MasterAgent 必须继续按 fragment 粒度修复，不得回退为单文件整实现。
 
 ### 错误处理
 - 同一 Agent 同一任务最多重试 2 次

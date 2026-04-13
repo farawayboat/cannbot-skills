@@ -110,7 +110,8 @@
     - Fragment Table（每个 fragment 的 name、type、input/output tensors、core APIs、math definition）
     - 依赖关系（是否可并行）
     - 详细格式见 `references/guidelines/kernel-decomposition-guidelines.md`
-    - **触发条件**：VF/计算函数 >= 2 时必填，否则省略此章节
+    - **触发条件**：满足任一时必填：VF/计算函数 >= 2；单个计算单元较复杂且值得独立验证；用户显式要求；或设计者对是否需要分段存在不确定性
+    - **默认偏置**：Kernel 直调模式默认优先 fragment-first；若无法明确证明“无需分段”，应保守加入本章节
 
 ## 合格 vs 不合格示例
 

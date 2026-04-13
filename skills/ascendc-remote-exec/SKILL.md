@@ -33,6 +33,23 @@ CloudIDE  ──curl──>  cloudflared tunnel  ──>  Windows local_api.py  
 
 用户确认后再执行后续步骤。
 
+## Step 0.5: 统一健康检查入口（推荐）
+
+优先通过统一 backend 入口检查远端可用性，而不是手工 curl / ssh 试错：
+
+```bash
+python -m scripts.fusion_ops.exec_backend health
+```
+
+结果解释：
+- `OK: RemoteBackend`：远程后端可用，可以继续走远程上传/编译/运行
+- `OK: LocalBackend`：远端不可用，backend 已自动降级到本地；本轮任务应直接切到本地执行
+- `FAIL:*` 或命令超时：按远端不可用处理，不再继续人工探测 tunnel / ssh
+
+规则：
+- 一旦降级到本地，本轮任务内保持本地模式，除非用户明确要求重新尝试远程
+- 远端不可用不是任务失败，只是执行后端切换
+
 ## API 接口
 
 所有请求需带 `Authorization: Bearer <token>` 头。

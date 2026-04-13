@@ -114,9 +114,9 @@ python:
   bin: ${PYTHON_BIN:-python3}
 YAML
 
-# --- 3. Agent 注册（Claude Code 专用）---
+# --- 3. Agent 注册（Claude Code 可选）---
 echo ""
-echo "注册 Agent..."
+echo "注册 Claude 子 Agent（可选）..."
 CLAUDE_AGENTS_DIR="$TEAM_DIR/.claude/agents"
 AGENT_SOURCE_DIR="$WORKSPACE_ROOT/agents/ascendc-fusion-ops"
 
@@ -130,7 +130,7 @@ if [ -d "$AGENT_SOURCE_DIR" ]; then
         echo "  linked $(basename "$agent_file")"
         LINKED=$((LINKED + 1))
     done
-    echo "  $LINKED agents registered to .claude/agents/"
+    echo "  $LINKED agents registered to .claude/agents/ for Claude Code"
 else
     echo "  agents/ascendc-fusion-ops/ not found, skipping agent registration"
 fi
@@ -144,6 +144,9 @@ echo "  config.yaml:  $CONFIG_FILE"
 echo "  工作空间:     $WORKSPACE_ROOT"
 echo "  CANN 路径:    $CANN_HOME"
 echo ""
-echo "启动方式: cd $TEAM_DIR && claude"
+echo "启动方式:"
+echo "  Codex（推荐）:  cd $TEAM_DIR && codex"
+echo "  Claude Code:    cd $TEAM_DIR && claude"
 echo ""
+echo "说明: Codex 直接读取当前目录 AGENTS.md，无需额外注册。"
 echo "注意: 如果当前已在 Claude Code 会话中，请退出后重新启动以加载注册的 Agent。"

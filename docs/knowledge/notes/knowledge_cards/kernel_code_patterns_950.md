@@ -4,7 +4,7 @@ platform: 950-regbase
 verified: false
 patterns: [tiling, memory_management]
 tags: [kernel, code_patterns, DAG, regbase, ElementwiseSch, MicroAPI]
-related_apis: [Adds, AscendC::MicroAPI, AscendC::VECTOR_REG_WIDTH, Cast, DataCopy, Exp, Muls, Rsqrt, Vec::Adds, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ElemwiseUnaryOP, Vec::Erf, Vec::Mul, Vec::Muls, Vec::Ops, Vec::Xxx]
+related_apis: [Adds, AscendC::MicroAPI, AscendC::VECTOR_REG_WIDTH, Cast, DataCopy, DataCopyPad, Exp, HardEvent, Muls, Rsqrt, SetFlag, Vec::Adds, Vec::Cast, Vec::CopyIn, Vec::CopyOut, Vec::ElemwiseUnaryOP, Vec::Erf, Vec::Mul, Vec::Muls, Vec::Ops, Vec::Xxx, WaitFlag]
 note_id: kc_kernel_code_patterns_950
 aliases: [kc_kernel_code_patterns_950]
 ---
@@ -494,6 +494,98 @@ or
 - [ ] **Struct Minimalism**: TilingData should extend base class; avoid large custom fields unless needed
 - [ ] **Kernel Includes**: Kernel-side code (gelu.cpp) should NOT `#include` host-side headers (gelu_tiling_data.h)
 - [ ] **Dtype Consistency**: Regbase `if constexpr` dispatch must match TilingKey numbers exactly
+
+---
+
+## Verified Direct-Invoke Regbase Patterns
+
+### Pattern 1: `uint8` 尾块写回优先 `DataCopyPad`
+
+**适用场景**：
+- 输出是逐行 `uint8`
+- `K % 32 != 0`
+- direct invoke / regbase kernel 需要把有效尾块直接写回 GM
+
+**经验结论**：
+- 不能默认写 `DataCopy(yGlobal[offset], yLocal, validK)` 后就认为尾块安全
+- 对 `uint8` 行输出，尾块优先走 `DataCopyPad`
+- 本地 UB 行缓存按 32B 对齐分配，先把 padding 区清 0，再按有效字节数写回
+
+**推荐模式**：
+```cpp
+uint32_t alignedK = AlignUp(validK, 32U);
+// yLocal 大小按 alignedK 分配，尾部 padding 先清零
+for (uint32_t i = validK; i < alignedK; ++i) {
+    yLocal.SetValue(i, 0);
+}
+
+AscendC::DataCopyExtParams yCopyParams{
+    1,
+    validK * sizeof(uint8_t),
+    (alignedK - validK) / 32U,
+    0,
+    0
+};
+AscendC::DataCopyPad(yGlobal[offset], yLocal, yCopyParams);
+```
+
+**不要依赖**：
+- “`validK` 本身是正确的，所以 `DataCopy(validK)` 一定安全”
+- 只测 `K` 为 32 对齐 case
+
+**验证要求**：
+- 至少同时验证一个 aligned case 和一个 tail case
+- 这类写回问题建议固定带一个 `K=95` 或等价尾块 case
+
+### Pattern 2: 同一个 `TBuf` 的 GM→UB→局部修改→UB→GM 需要显式硬事件同步
+
+**适用场景**：
+- 同一个 `TBuf<TPosition::VECCALC>` 先从 GM 搬入
+- 在 UB 内做 `SetValue()`、标量补零、局部修正等修改
+- 再从同一个 UB buffer 搬回 GM
+- 下一轮循环还要复用同一个 `TBuf`
+
+**经验结论**：
+- 这种 read-modify-write 路径不能只依赖“代码顺序”
+- 至少要把 `MTE2_V / V_MTE3 / MTE3_MTE2` 这一组事件关系写清楚
+- 否则常见现象是输出全 0、读到旧值或 cannsim 下出现不稳定写回
+
+**推荐顺序**：
+```cpp
+// 1. GM -> UB
+AscendC::DataCopyPad(scaleLocal, scaleInGlobal_[offset], inCopyParams, inPadParams);
+event_t eventIDMte2ToV =
+    static_cast<event_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE2_V));
+AscendC::SetFlag<AscendC::HardEvent::MTE2_V>(eventIDMte2ToV);
+AscendC::WaitFlag<AscendC::HardEvent::MTE2_V>(eventIDMte2ToV);
+
+// 2. UB 内局部修改
+for (uint32_t idx = numBlocks; idx < scaleAlignFp32; ++idx) {
+    scaleLocal.SetValue(idx, 0.0f);
+}
+
+// 3. UB -> GM
+event_t eventIDVToMte3 =
+    static_cast<event_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::V_MTE3));
+AscendC::SetFlag<AscendC::HardEvent::V_MTE3>(eventIDVToMte3);
+AscendC::WaitFlag<AscendC::HardEvent::V_MTE3>(eventIDVToMte3);
+AscendC::DataCopyPad(scaleOutGlobal_[offset], scaleLocal, outCopyParams);
+
+// 4. 下一轮复用同一个 TBuf 前，等待 MTE3 释放
+event_t eventIDMte3ToMte2 =
+    static_cast<event_t>(GetTPipePtr()->FetchEventID(AscendC::HardEvent::MTE3_MTE2));
+AscendC::SetFlag<AscendC::HardEvent::MTE3_MTE2>(eventIDMte3ToMte2);
+AscendC::WaitFlag<AscendC::HardEvent::MTE3_MTE2>(eventIDMte3ToMte2);
+```
+
+**实操规则**：
+- `MTE2_V`：保证 GM→UB 搬入完成后，V/标量读写再开始
+- `V_MTE3`：保证 UB 内修改完成后，再启动 UB→GM 写回
+- `MTE3_MTE2`：保证写回完成后，下一轮再复用同一个 `TBuf`
+
+**相关参考**：
+- `docs/knowledge/notes/api_reference/950/api_reference_sync.md` §7
+- `docs/knowledge/notes/api_reference/950/api_whitelist_regbase.md` 的同步 API 白名单
 
 ## Related
 

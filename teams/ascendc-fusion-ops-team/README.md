@@ -36,14 +36,19 @@
 
 ## 快速开始
 
-进入项目目录后启动 Claude Code：
+进入项目目录后启动 Codex（推荐）或 Claude Code：
 
 ```bash
 cd teams/ascendc-fusion-ops-team
+codex
+
+# 兼容旧入口
 claude
 ```
 
 然后参考下文 [使用示例](#使用示例) 按你的场景发起对话。
+
+> Codex 会自动读取当前目录下的 `AGENTS.md`。如果你继续使用 Claude Code，则仍读取 `CLAUDE.md`；需要 `subagent_type` 注册时先运行 `references/setup/init.sh`。
 
 > 首次使用？参考 **[环境配置指南](references/setup/setup_guide.md)** 完成 CANN 安装和仓库配置，或直接告诉系统"帮我配置环境"。
 
@@ -124,6 +129,7 @@ claude
 
 ```
 opencann-skills/
+├── AGENTS.md                          # 平台级配置（Codex / OpenCode）
 ├── CLAUDE.md                          # 平台级配置
 │
 ├── agents/
@@ -149,8 +155,9 @@ opencann-skills/
 │   └── skill-creator/                 #   /skill-creator — Skill 创建向导
 │
 ├── teams/ascendc-fusion-ops-team/     # 团队配置
+│   ├── AGENTS.md                      # Codex 系统入口
 │   ├── CLAUDE.md                      # MasterAgent 编排逻辑（系统入口）
-│   ├── AGENT.md                       # Agent 定义
+│   ├── AGENT.md                       # Headless 模式指令
 │   ├── ARCHITECTURE.md                # 架构说明
 │   ├── README.md                      # 本文件
 │   └── references/
@@ -211,7 +218,7 @@ opencann-skills/
 | **修改已有算子** | "帮我给 XXX 加 bf16"、"修改 XXX 算子" | 读取现有代码，增量修改 |
 | **环境配置** | "配置环境"、"怎么装 CANN" | 协助搭建开发环境 |
 | **Benchmark 对比** | "benchmark"、"对比算子" | AI 生成 vs 原始算子对比 |
-| **系统变更审查** | 修改 agents/、CLAUDE.md 等 | architect Agent 审查 |
+| **系统变更审查** | 修改 agents/、AGENTS.md、CLAUDE.md 等 | architect Agent 审查 |
 
 ---
 

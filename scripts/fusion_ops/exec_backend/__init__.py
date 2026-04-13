@@ -10,18 +10,22 @@ def create_backend(config_path: str | None = None) -> ExecBackend:
     """Create appropriate backend based on config.
 
     Searches for remote-exec.json; returns RemoteBackend if found
-    and backend=="remote", otherwise LocalBackend.
+    and backend=="remote". If remote health check fails, fall back
+    to LocalBackend with the same cann_path.
     """
     cfg = load_config(config_path)
     if cfg is None or cfg.get("backend") != "remote":
         return LocalBackend(cann_path=cfg.get("cann_path", "") if cfg else "")
 
-    return RemoteBackend(
+    remote = RemoteBackend(
         tunnel_url=cfg["tunnel_url"],
         token=cfg.get("token", ""),
         container=cfg.get("server", {}).get("container", cfg.get("container", "")),
         cann_path=cfg.get("cann_path", ""),
     )
+    if remote.health_check():
+        return remote
+    return LocalBackend(cann_path=cfg.get("cann_path", ""))
 
 
 __all__ = [

@@ -1,0 +1,41 @@
+{
+  "timestamp": "2026-04-13T21:30:58+08:00",
+  "verdict": "APPROVE",
+  "changed_files": [
+    "agents/ascendc-fusion-ops/ascendc-fusion-ops-implementer.md",
+    "teams/ascendc-fusion-ops-team/AGENT.md",
+    "teams/ascendc-fusion-ops-team/ARCHITECTURE.md",
+    "teams/ascendc-fusion-ops-team/CLAUDE.md",
+    "teams/ascendc-fusion-ops-team/README.md",
+    "teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md",
+    "teams/ascendc-fusion-ops-team/references/setup/configure.sh",
+    "teams/ascendc-fusion-ops-team/references/setup/init.sh",
+    "teams/ascendc-fusion-ops-team/references/setup/setup_guide.md",
+    "teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md"
+  ],
+  "change_reason": "Update fusion ops team prompts, setup guides, architecture docs, implementer guidance, and kernel direct invoke workflow as part of the broader memory skill and workflow/tooling refresh.",
+  "dimensions": {
+    "overfitting": {
+      "status": "PASS",
+      "issues": []
+    },
+    "global_consistency": {
+      "status": "PASS",
+      "issues": []
+    },
+    "implicit_regression": {
+      "status": "PASS",
+      "issues": []
+    },
+    "technical_correctness": {
+      "status": "PASS",
+      "issues": []
+    },
+    "simplicity": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "issues": [],
+  "summary": "No issues found"
+}

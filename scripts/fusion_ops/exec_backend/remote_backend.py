@@ -85,13 +85,15 @@ class RemoteBackend(ExecBackend):
         """HTTP POST via curl subprocess."""
         import subprocess as sp
         url = f"{self.tunnel_url}{endpoint}"
+        body = json.dumps(payload)
         r = sp.run(
             ["curl", "-s", "-m", str(timeout),
              "-X", "POST",
              "-H", "Content-Type: application/json",
              "-H", f"Authorization: Bearer {self.token}",
-             "-d", json.dumps(payload),
+             "--data-binary", "@-",
              url],
+            input=body,
             capture_output=True, text=True, timeout=timeout + 10,
         )
         if r.returncode != 0:

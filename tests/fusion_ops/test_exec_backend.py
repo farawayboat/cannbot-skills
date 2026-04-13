@@ -1,4 +1,5 @@
 """Tests for scripts.fusion_ops.exec_backend."""
+import json
 import os
 import sys
 import unittest.mock
@@ -185,3 +186,75 @@ class TestRemoteBackend:
             assert backend.health_check() is True
         with unittest.mock.patch.object(backend, "_get", side_effect=Exception("down")):
             assert backend.health_check() is False
+
+    def test_post_streams_json_via_stdin_instead_of_argv(self):
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        backend = RemoteBackend(
+            tunnel_url="http://fake", token="t",
+            container="c", cann_path="/cann",
+        )
+        payload = {"remote_path": "/tmp/file", "content_base64": "A" * 100000}
+
+        completed = unittest.mock.Mock()
+        completed.returncode = 0
+        completed.stdout = '{"status": "ok"}'
+        completed.stderr = ""
+
+        with unittest.mock.patch("subprocess.run", return_value=completed) as run_mock:
+            result = backend._post("/upload", payload, timeout=12)
+
+        args = run_mock.call_args.args[0]
+        kwargs = run_mock.call_args.kwargs
+        assert "--data-binary" in args
+        assert "@-" in args
+        assert "-d" not in args
+        assert kwargs["input"] == json.dumps(payload)
+        assert kwargs["text"] is True
+        assert result == {"status": "ok"}
+
+
+# === __init__.py: create_backend ===
+
+class TestCreateBackend:
+    def test_create_backend_uses_remote_when_health_ok(self):
+        from scripts.fusion_ops.exec_backend import create_backend
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        cfg = {
+            "backend": "remote",
+            "tunnel_url": "https://test.tunnel",
+            "token": "tok",
+            "container": "ctr",
+            "cann_path": "/opt/cann",
+        }
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.load_config",
+            return_value=cfg,
+        ), unittest.mock.patch.object(
+            RemoteBackend, "health_check", return_value=True
+        ):
+            backend = create_backend()
+            assert isinstance(backend, RemoteBackend)
+
+    def test_create_backend_falls_back_to_local_when_remote_unhealthy(self):
+        from scripts.fusion_ops.exec_backend import create_backend
+        from scripts.fusion_ops.exec_backend.local_backend import LocalBackend
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        cfg = {
+            "backend": "remote",
+            "tunnel_url": "https://test.tunnel",
+            "token": "tok",
+            "container": "ctr",
+            "cann_path": "/opt/cann",
+        }
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.load_config",
+            return_value=cfg,
+        ), unittest.mock.patch.object(
+            RemoteBackend, "health_check", return_value=False
+        ):
+            backend = create_backend()
+            assert isinstance(backend, LocalBackend)
+            assert backend.cann_path == "/opt/cann"
