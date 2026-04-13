@@ -19,16 +19,23 @@
 
 ```bash
 # 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
+/plugin marketplace add https://gitcode.com/cann/skills.git
 
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cann-skills
 
 # 或安装 PyPTO 算子开发
 /plugin install pypto-op-orchestrator@cann-skills
+
+# 激活插件（加载 Skills/Agents/Hooks）
+/reload-plugins
+
+# 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
+# 方式 a：新开会话（推荐，自然触发 SessionStart）
+# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
 ```
 
-### 方式二：脚本安装（OpenCode 用户推荐）
+### 方式二：脚本安装
 
 **Ascend C 算子开发**
 
@@ -54,7 +61,7 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [ops/teams/pypto-op-orchestrator/quickstart.md](ops/teams/pypto-op-orchestrator/quickstart.md)。
 
-### 方式二：手动安装
+### 方式三：手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 

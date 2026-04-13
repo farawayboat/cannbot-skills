@@ -22,7 +22,7 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
+/plugin marketplace add https://gitcode.com/cann/skills.git
 
 # 安装插件
 /plugin install ops-direct-invoke@cann-skills
