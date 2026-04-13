@@ -314,7 +314,7 @@ config/
 
 **EP 权重加载**（MoE 模型）：`FusedMoEGMM` 的 `weight_loader` 按 `ep_rank` 过滤专家——只保留 `[ep_rank * experts_per_rank, (ep_rank+1) * experts_per_rank)` 范围内的专家权重，丢弃其他。`load_weights()` 中需通过 `make_expert_params_mapping(num_experts=...)` 生成全局专家映射，逐个传入 `weight_loader(expert_id=...)`。
 
-适配要点（详见 `cann-recipes-infer/docs/common/online_split_weight_guide.md`）：
+适配要点（详见 `docs/common/online_split_weight_guide.md`）：
 - 模型类须实现 `load_weights()` 方法，遍历权重文件并匹配到各模块的 `weight_loader()`
 - MoE 模型必须调用 `make_expert_params_mapping` 生成专家权重映射
 - `MergedColumnParallelLinear`（如 gate+up 合并）需要特殊的 weight_loader 处理 slice 顺序
@@ -336,7 +336,7 @@ bash utils/weight_convert.sh \
 
 > 注意：offline 预切的权重与 parallel_config 绑定。改了配置必须重新转换。
 
-参考实现：`cann-recipes-infer/models/deepseek-r1/utils/convert_model.py`
+参考实现：`cann-recipes-infer/models/deepseek_r1/utils/convert_model.py`
 
 ### 完成标志
 
@@ -352,7 +352,7 @@ bash utils/weight_convert.sh \
 
 ```python
 # 当前仓库没有统一的 scripts/validate_config.py。
-# 优先复用 cann-recipes-infer/executor/utils/common_utils.py 中的 check_common_parallel_settings，
+# 优先复用 executor/utils/common_utils.py 中的 check_common_parallel_settings，
 # 再调用模型自己的 model_setting.py / infer.py 中的 check_parallel_settings / check_vars。
 assert world_size % attn_tp_size == 0
 assert world_size % moe_tp_size == 0
@@ -406,12 +406,12 @@ assert embed_tp_size % attn_tp_size == 0
 
 | 实现模式 | 参考文件 | 搜索关键词 |
 |---------|---------|-----------|
-| TP 线性层替换 | `cann-recipes-infer/models/gpt-oss/models/modeling_*.py` | `QKVParallelLinear` |
+| TP 线性层替换 | `cann-recipes-infer/models/gpt_oss/models/modeling_*.py` | `QKVParallelLinear` |
 | 通信组创建 | `cann-recipes-infer/models/kimi-k2-thinking/models/modeling_*.py` | `init_parallel_comm_group` |
 | 通信组校验 | `cann-recipes-infer/models/kimi-k2-thinking/infer.py` | `check_parallel_settings` |
-| MoE EP Prefill | `cann-recipes-infer/models/deepseek-r1/models/modeling_*.py` | `npu_moe_re_routing` |
-| MoE EP Decode | `cann-recipes-infer/models/deepseek-r1/models/modeling_*.py` | `npu_moe_distribute_dispatch` |
+| MoE EP Prefill | `cann-recipes-infer/models/deepseek_r1/models/modeling_*.py` | `npu_moe_re_routing` |
+| MoE EP Decode | `cann-recipes-infer/models/deepseek_r1/models/modeling_*.py` | `npu_moe_distribute_dispatch` |
 | Embed/LMHead 并行 | `cann-recipes-infer/models/kimi-k2-thinking/models/modeling_*.py` | `VocabParallelEmbedding` |
 | oproj_tp 独立配置 | `cann-recipes-infer/models/longcat-flash/models/modeling_*.py` | `oproj_tp` |
-| 权重转换脚本 | `cann-recipes-infer/models/deepseek-r1/utils/` | `weight_convert` |
-| YAML 多场景配置 | `cann-recipes-infer/models/deepseek-r1/config/` | decode/prefill 分离 |
+| 权重转换脚本 | `cann-recipes-infer/models/deepseek_r1/utils/` | `weight_convert` |
+| YAML 多场景配置 | `cann-recipes-infer/models/deepseek_r1/config/` | decode/prefill 分离 |

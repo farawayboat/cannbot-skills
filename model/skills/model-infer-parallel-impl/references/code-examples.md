@@ -112,4 +112,4 @@ dist.reduce_scatter_tensor(mlp_res, down_proj, group=dense_tp_group)  # 输出�
 
 参考实现：
 - `cann-recipes-infer/models/longcat-flash/models/modeling_longcat_flash.py`（搜索 `all_gather_into_tensor` 和 `reduce_scatter_tensor`）
-- `cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`（搜索同上）
+- `cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py`（搜索同上）

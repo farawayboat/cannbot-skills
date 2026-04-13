@@ -17,7 +17,7 @@ dist.all_reduce(expert_output, op=dist.ReduceOp.SUM, group=self.moe_tp_group)
 ```
 
 通信组：`moe_tp_group`
-参考：`cann-recipes-infer/models/qwen3-moe/models/modeling_*.py`
+参考：`cann-recipes-infer/models/qwen3_moe/models/modeling_*.py`
 
 ---
 
@@ -110,7 +110,7 @@ hidden_states = torch_npu.npu_moe_distribute_combine_v2(
 当 `experts_per_rank > 24` 无法使用 dispatch_v2 时，Decode 也使用 double-routing 路径（同 Prefill），用 `all_to_all_single` 替代 MC2 融合通信。性能略低但无 expert 数量限制。
 
 通信组：`moe_ep_group`（需要 HCCL group name，因为 NPU dispatch 算子要求）
-参考：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py`
+参考：`cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py`
 
 ---
 
@@ -145,7 +145,7 @@ hidden_states = torch_npu.npu_moe_distribute_combine_v2(
     expand_x=expert_output, shared_expert_x=shared_expert_output, ...)
 ```
 
-参考：`cann-recipes-infer/models/deepseek-r1/models/modeling_deepseek.py` MoE block 实现
+参考：`cann-recipes-infer/models/deepseek_r1/models/modeling_deepseek.py` MoE block 实现
 
 ---
 
