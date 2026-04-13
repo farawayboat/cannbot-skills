@@ -227,6 +227,33 @@ def test_state_cli_patch_rejects_schema_invalid_payload(tmp_path: Path) -> None:
     assert json.loads(state_path.read_text(encoding="utf-8")) == original
 
 
+def test_state_cli_patch_rejects_out_of_range_execution_limits(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    patch_path = tmp_path / "patch.json"
+
+    init_result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+    assert init_result.returncode == 0, f"stdout:\n{init_result.stdout}\nstderr:\n{init_result.stderr}"
+
+    original = json.loads(state_path.read_text(encoding="utf-8"))
+    patch_path.write_text(
+        json.dumps({"execution_limits": {"hypotheses_per_round": 0, "attempts_per_hypothesis": 99}}),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert result.returncode != 0
+    assert "execution_limits.hypotheses_per_round must be between 1 and 3" in result.stderr
+    assert json.loads(state_path.read_text(encoding="utf-8")) == original
+
+
 def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     patch_path = tmp_path / "patch.json"

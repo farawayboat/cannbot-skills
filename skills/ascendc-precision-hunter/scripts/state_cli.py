@@ -43,6 +43,13 @@ def schema_error(message: str) -> ValueError:
     return ValueError(message)
 
 
+def validate_bounded_int(value: Any, field_name: str, *, minimum: int, maximum: int) -> None:
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise schema_error(f"{field_name} must be an integer")
+    if value < minimum or value > maximum:
+        raise schema_error(f"{field_name} must be between {minimum} and {maximum}")
+
+
 def validate_state(payload: Any) -> None:
     if not isinstance(payload, dict):
         raise schema_error("state must be a JSON object")
@@ -96,10 +103,18 @@ def validate_state(payload: Any) -> None:
     missing_limits = sorted(required_limits - execution_limits.keys())
     if missing_limits:
         raise schema_error(f"execution_limits is missing required fields: {', '.join(missing_limits)}")
-    if not isinstance(execution_limits["hypotheses_per_round"], int) or isinstance(execution_limits["hypotheses_per_round"], bool):
-        raise schema_error("execution_limits.hypotheses_per_round must be an integer")
-    if not isinstance(execution_limits["attempts_per_hypothesis"], int) or isinstance(execution_limits["attempts_per_hypothesis"], bool):
-        raise schema_error("execution_limits.attempts_per_hypothesis must be an integer")
+    validate_bounded_int(
+        execution_limits["hypotheses_per_round"],
+        "execution_limits.hypotheses_per_round",
+        minimum=1,
+        maximum=3,
+    )
+    validate_bounded_int(
+        execution_limits["attempts_per_hypothesis"],
+        "execution_limits.attempts_per_hypothesis",
+        minimum=1,
+        maximum=3,
+    )
     if not isinstance(execution_limits["next_round_requires_new_evidence"], bool):
         raise schema_error("execution_limits.next_round_requires_new_evidence must be a boolean")
 
