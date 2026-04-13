@@ -20,11 +20,11 @@ For global installation (available in all projects):
 opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```
 
-### Step 2: Select a team
+### Step 2: Select a team (optional)
 
-The plugin defaults to `ops-direct-invoke` (Ascend C Kernel direct-invoke). To use a different team, edit your `opencode.json` (project-level `.opencode/opencode.json` or global `~/.config/opencode/opencode.json`):
+不指定 team 时，默认安装全部 Agents 和 Skills。如果只需要特定 team 的能力，编辑 `opencode.json`（项目级 `.opencode/opencode.json` 或全局 `~/.config/opencode/opencode.json`）：
 
-**Ascend C Kernel direct-invoke** (default, no edit needed):
+**安装全部（默认，不指定 team）**：
 
 ```json
 {
@@ -34,7 +34,17 @@ The plugin defaults to `ops-direct-invoke` (Ascend C Kernel direct-invoke). To u
 }
 ```
 
-**PyPTO operator development**:
+**仅安装 Ascend C Kernel 直调开发**：
+
+```json
+{
+  "plugin": [
+    ["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "ops-direct-invoke"}]
+  ]
+}
+```
+
+**仅安装 PyPTO 算子开发**：
 
 ```json
 {
@@ -46,10 +56,11 @@ The plugin defaults to `ops-direct-invoke` (Ascend C Kernel direct-invoke). To u
 
 Available teams:
 
-| Team | Description |
-|------|-------------|
-| `ops-direct-invoke` | Ascend C Kernel direct-invoke development (default) |
-| `pypto-op-orchestrator` | PyPTO operator development |
+| Team | Description | Agents | Skills |
+|------|-------------|--------|--------|
+| *(不指定)* | 安装全部 | 8 | 25 |
+| `ops-direct-invoke` | Ascend C Kernel 直调开发 | 3 | 11 |
+| `pypto-op-orchestrator` | PyPTO 算子开发 | 3 | 8 |
 
 ### Step 3: Restart OpenCode
 
@@ -138,7 +149,7 @@ git clone https://gitcode.com/cann/asc-devkit.git asc-devkit
 ### Tool mapping
 
 When AGENTS.md references Claude Code concepts, use OpenCode equivalents:
-- Subagent dispatch → `@ascendc-kernel-architect`, `@ascendc-kernel-developer`, `@ascendc-kernel-reviewer`
+- Subagent dispatch → `@agent-name`（具体名称取决于安装的 team）
 - `Read`, `Write`, `Edit`, `Bash` → Your native tools
 - `skill` tool → OpenCode's native `skill` tool
 

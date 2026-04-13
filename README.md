@@ -15,41 +15,49 @@
 
 ## ⚡️快速开始
 
-### 方式一：OpenCode Plugin 安装（OpenCode 用户推荐）
-
-```bash
-# 一条命令安装（项目级）
-opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
-
-# 或全局安装（所有项目可用）
-opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
-```
-
-安装完成后重启 OpenCode 即可使用。也可以告诉 OpenCode 自动安装：
-
-```
-Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/raw/branch/dev_opencode/.opencode/INSTALL.md
-```
-
-### 方式二：Plugin Marketplace（Claude Code 用户推荐）
+### 方式一：Plugin Marketplace（Claude Code 用户推荐）
 
 ```bash
 # 注册 marketplace（首次）
 /plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
-
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cann-skills
-
 # 或安装 PyPTO 算子开发
 /plugin install pypto-op-orchestrator@cann-skills
-
 # 激活插件（加载 Skills/Agents/Hooks）
 /reload-plugins
-
 # 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
 # 方式 a：新开会话（推荐，自然触发 SessionStart）
 # 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
 ```
+
+### 方式二：OpenCode Plugin 安装（OpenCode 用户推荐）
+
+```bash
+# 项目级安装
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
+# 全局安装（所有项目可用）
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
+```
+
+安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
+```json
+{
+  "plugin": [["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "ops-direct-invoke"}]]
+}
+```
+
+| Team | Agents | Skills |
+|------|--------|--------|
+| 默认（全量） | 8 | 25 |
+| `ops-direct-invoke` | 3 | 11 |
+| `pypto-op-orchestrator` | 3 | 8 |
+
+也可让 OpenCode 自动安装：
+```bash
+Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/blob/dev_opencode/.opencode/INSTALL.md
+```
+
 
 ### 方式三：脚本安装
 
