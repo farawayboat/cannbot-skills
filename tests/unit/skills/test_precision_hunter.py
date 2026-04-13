@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -104,3 +106,78 @@ def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> N
     assert "build fails before execution" in contract
     assert "build succeeds and the run fails" in contract
     assert schema["properties"]["attempts"]["items"]["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]
+
+
+STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
+
+
+def run_state_cli(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(STATE_CLI), *args],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "aic_error",
+    )
+
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == "1"
+    assert payload["session"]["op_name"] == "demo_op"
+    assert payload["session"]["status"] == "running"
+    assert payload["symptom_kind"] == "aic_error"
+    assert payload["rounds"] == []
+    assert payload["execution_limits"] == {
+        "hypotheses_per_round": 3,
+        "attempts_per_hypothesis": 3,
+        "next_round_requires_new_evidence": True,
+    }
+
+
+def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    patch_path = tmp_path / "patch.json"
+
+    init_result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+    assert init_result.returncode == 0, f"stdout:\n{init_result.stdout}\nstderr:\n{init_result.stderr}"
+
+    patch_path.write_text(
+        json.dumps(
+            {
+                "memory_hits_used": [{"card_id": "memory/demo", "confidence": 0.8}],
+                "rounds": [{"id": 1, "hypotheses": [{"id": "H-1", "title": "tail drift"}]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == "1"
+    assert payload["session"]["op_name"] == "demo_op"
+    assert payload["memory_hits_used"] == [{"card_id": "memory/demo", "confidence": 0.8}]
+    assert payload["rounds"][0]["hypotheses"][0]["id"] == "H-1"

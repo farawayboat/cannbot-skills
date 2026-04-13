@@ -8,10 +8,23 @@
     },
     "session": {
       "type": "object",
-      "required": ["op_name"],
+      "required": ["id", "op_name", "started_at", "updated_at", "status"],
       "properties": {
+        "id": {
+          "type": "string"
+        },
         "op_name": {
           "type": "string"
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["running", "awaiting_user", "closed_success", "closed_giveup"]
         },
         "workspace_root": {
           "type": "string"
@@ -30,6 +43,25 @@
       "type": "array",
       "items": {
         "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "symptom_fingerprint": {
+      "type": "string"
+    },
+    "memory_hits_used": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["card_id", "confidence"],
+        "properties": {
+          "card_id": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          }
+        },
         "additionalProperties": true
       }
     },
