@@ -1,54 +1,44 @@
 #!/bin/bash
-set -e
+# NPU Model Inference Optimization Environment Installer
 
 show_help() {
-    cat << 'EOF'
+    cat <<'EOF'
 NPU Model Inference Optimization Environment Installer
 
-Usage: init.sh [level] [tool]
+Usage: bash init.sh [level] [tool]
 
 Arguments:
-  level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default) or "claude"
-
-Options:
+  level   - "project" (default) or "global"
+  tool    - "opencode" (default) or "claude"
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh project claude       # Project-level, Claude Code
-  init.sh global claude        # Global-level, Claude Code
+  bash init.sh                      # Project-level, OpenCode
+  bash init.sh project opencode     # Project-level, OpenCode
+  bash init.sh project claude       # Project-level, Claude Code
+  bash init.sh global claude        # Global, Claude Code
 
 Installation paths:
-  OpenCode project: .opencode/skills/ + .opencode/agents/
-  OpenCode global:  ~/.config/opencode/skills/ + ~/.config/opencode/agents/
-  Claude project:   .claude/skills/ + .claude/agents/
-  Claude global:    ~/.claude/skills/ + ~/.claude/agents/
+  OpenCode project: .opencode/skills/ + .opencode/agents/ + .opencode/AGENTS.md
+  Claude  project:  .claude/skills/  + .claude/agents/  + .claude/hooks/ + .claude/CLAUDE.md
 EOF
 }
-
-LEVEL="${1:-project}"
-TOOL="${2:-opencode}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 MODEL_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-if [ "$LEVEL" = "--help" ]; then
-    show_help
-    exit 0
-fi
+LEVEL="project"
+TOOL="opencode"
 
-if [ "$LEVEL" != "global" ] && [ "$LEVEL" != "project" ]; then
-    echo "Error: Invalid level '$LEVEL'. Must be 'global' or 'project'."
-    exit 1
-fi
-
-if [ "$TOOL" != "opencode" ] && [ "$TOOL" != "claude" ]; then
-    echo "Error: Invalid tool '$TOOL'. Must be 'opencode' or 'claude'."
-    exit 1
-fi
+for arg in "$@"; do
+    case "$arg" in
+        --help) show_help; exit 0 ;;
+        global|project) LEVEL="$arg" ;;
+        opencode|claude) TOOL="$arg" ;;
+        *) echo "Error: unknown argument '$arg'"; show_help; exit 1 ;;
+    esac
+done
 
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
@@ -74,60 +64,54 @@ echo "  Skills: $SKILLS_DIR"
 echo "  Agents: $AGENTS_DIR"
 echo ""
 
-# 1. Install skills (model-infer-* only)
+# 1. Install skills
 SOURCE_SKILLS_DIR="$MODEL_ROOT/skills"
 echo "Installing skills..."
-
 if [ -d "$SOURCE_SKILLS_DIR" ]; then
+    mkdir -p "$SKILLS_DIR"
+    skill_count=0
     for skill_dir in "$SOURCE_SKILLS_DIR"/model-infer-*; do
         if [ -d "$skill_dir" ]; then
             skill_name=$(basename "$skill_dir")
-            target_dir="$SKILLS_DIR/$skill_name"
-            if [ -e "$target_dir" ]; then
-                rm -rf "$target_dir"
-                echo "  Removed existing: $skill_name"
-            fi
-            mkdir -p "$SKILLS_DIR"
-            ln -s "$(realpath "$skill_dir")" "$target_dir"
+            ln -sfn "$(realpath "$skill_dir")" "$SKILLS_DIR/$skill_name"
             echo "  Linked: $skill_name"
+            skill_count=$((skill_count + 1))
         fi
     done
+    echo "  Total: $skill_count skills"
 else
     echo "  Warning: $SOURCE_SKILLS_DIR not found"
 fi
 
-# 2. Install agents (nested AGENT.md → flat {name}.md for platform compatibility)
+# 2. Install agents
 SOURCE_AGENTS_DIR="$MODEL_ROOT/agents"
 echo ""
 echo "Installing agents..."
-
 if [ -d "$SOURCE_AGENTS_DIR" ]; then
     mkdir -p "$AGENTS_DIR"
+    agent_count=0
     for agent_dir in "$SOURCE_AGENTS_DIR"/model-infer-*; do
         if [ -d "$agent_dir" ] && [ -f "$agent_dir/AGENT.md" ]; then
             agent_name=$(basename "$agent_dir")
-            target_file="$AGENTS_DIR/$agent_name.md"
-            if [ -e "$target_file" ]; then
-                rm -f "$target_file"
-                echo "  Removed existing: $agent_name.md"
-            fi
-            ln -s "$(realpath "$agent_dir/AGENT.md")" "$target_file"
-            echo "  Linked: $agent_name.md"
+            ln -sfn "$(realpath "$agent_dir/AGENT.md")" "$AGENTS_DIR/$agent_name.md"
+            echo "  Linked: $agent_name"
+            agent_count=$((agent_count + 1))
         fi
     done
+    echo "  Total: $agent_count agents"
 else
     echo "  Warning: $SOURCE_AGENTS_DIR not found"
 fi
 
-# 3. Install AGENTS.md
+# 3. Install config file
 echo ""
 mkdir -p "$CONFIG_DIR"
 if [ "$TOOL" = "opencode" ]; then
-    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/AGENTS.md"
-    echo "Installed: AGENTS.md -> $CONFIG_DIR/AGENTS.md"
+    ln -sf "$(realpath "$SCRIPT_DIR/AGENTS.md")" "$CONFIG_DIR/AGENTS.md"
+    echo "Installed: AGENTS.md"
 else
-    ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_DIR/CLAUDE.md"
-    echo "Installed: CLAUDE.md -> $CONFIG_DIR/CLAUDE.md"
+    ln -sf "$(realpath "$SCRIPT_DIR/AGENTS.md")" "$CONFIG_DIR/CLAUDE.md"
+    echo "Installed: CLAUDE.md"
 fi
 
 # 4. Install hooks (Claude Code only)
@@ -140,16 +124,14 @@ if [ "$TOOL" = "claude" ] && [ -d "$SOURCE_HOOKS_DIR" ]; then
     for hook_file in "$SOURCE_HOOKS_DIR"/*.py; do
         if [ -f "$hook_file" ]; then
             hook_name=$(basename "$hook_file")
-            target="$HOOKS_DIR/$hook_name"
-            ln -sf "$(realpath "$hook_file")" "$target"
+            ln -sf "$(realpath "$hook_file")" "$HOOKS_DIR/$hook_name"
             echo "  Linked: $hook_name"
         fi
     done
 
-    # Install settings.json with hook configuration
-    SETTINGS_FILE="$CONFIG_DIR/settings.json"
-    if [ ! -f "$SETTINGS_FILE" ]; then
-        cat > "$SETTINGS_FILE" << 'SETTINGS_EOF'
+    # Install settings.json if not exists
+    if [ ! -f "$CONFIG_DIR/settings.json" ]; then
+        cat > "$CONFIG_DIR/settings.json" << 'SETTINGS_EOF'
 {
   "hooks": {
     "PreToolUse": [
@@ -189,7 +171,7 @@ echo "Setting up reference repo..."
 REFERENCE_DIR="$SCRIPT_DIR/cann-recipes-infer"
 if [ -d "$REFERENCE_DIR" ] && [ -d "$REFERENCE_DIR/.git" ]; then
     echo "  Reference repo exists, pulling latest..."
-    cd "$REFERENCE_DIR" && git pull --quiet && cd "$SCRIPT_DIR"
+    cd "$REFERENCE_DIR" && git pull --quiet 2>/dev/null && cd "$SCRIPT_DIR"
 else
     if command -v git &> /dev/null; then
         echo "  Cloning reference repo..."
@@ -205,9 +187,27 @@ else
     fi
 fi
 
+# 6. Health check
+echo ""
+echo "Health check..."
+health_ok=true
+for check_dir in "$SKILLS_DIR" "$AGENTS_DIR"; do
+    if [ -d "$check_dir" ]; then
+        count=$(ls "$check_dir" 2>/dev/null | wc -l)
+        echo "  ✓ $(basename "$check_dir"): $count items"
+    else
+        echo "  ✗ $(basename "$check_dir"): missing"
+        health_ok=false
+    fi
+done
+if [ "$TOOL" = "claude" ] && [ -f "$CONFIG_DIR/settings.json" ]; then
+    echo "  ✓ hooks + settings.json"
+fi
+
 echo ""
 echo "Installation complete!"
+echo "  Level: $LEVEL"
+echo "  Tool: $TOOL"
 echo ""
 echo "Usage:"
-echo "  - Start optimization: invoke /model-infer-optimize"
-echo "  - Available skills: model-infer-kvcache, model-infer-fusion, model-infer-graph-mode, etc."
+echo "  $TOOL"
