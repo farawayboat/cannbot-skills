@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from scripts.fusion_ops.gate.cross_stage import check_direct_design_vs_state
 from scripts.fusion_ops.gate.direct_invoke import (
     check_direct_scaffold,
     check_fragment_batch,
@@ -48,6 +49,60 @@ def test_parse_fragment_table_tolerates_header_spacing_variation() -> None:
 """
 
     assert parse_fragment_table(design_text) == ["copy_in"]
+
+
+def test_check_direct_design_vs_state_ignores_stray_fragment_table_outside_section(
+    tmp_path: Path,
+) -> None:
+    design_path = tmp_path / "design.md"
+    design_path.write_text(
+        "\n".join(
+            [
+                "## Overview",
+                "",
+                "### Fragment Table",
+                "",
+                "| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |",
+                "|---|---------------|------|---------------|----------------|-----------|-----------------|",
+                "| 1 | copy_in | data_move | x | x_local | DataCopy | memcpy |",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    errors = check_direct_design_vs_state(design_path, fragment_mode=False)
+
+    assert errors == []
+
+
+def test_check_direct_design_vs_state_rejects_invalid_kernel_decomposition_section(
+    tmp_path: Path,
+) -> None:
+    design_path = tmp_path / "design.md"
+    design_path.write_text(
+        "\n".join(
+            [
+                "## Kernel Decomposition",
+                "",
+                "No valid fragment table here.",
+                "",
+                "## Appendix",
+                "",
+                "### Fragment Table",
+                "",
+                "| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |",
+                "|---|---------------|------|---------------|----------------|-----------|-----------------|",
+                "| 1 | copy_in | data_move | x | x_local | DataCopy | memcpy |",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    errors = check_direct_design_vs_state(design_path, fragment_mode=False)
+
+    assert any("Fragment Table" in error for error in errors)
 
 
 def test_check_direct_scaffold_requires_direct_invoke_files(tmp_path: Path) -> None:
@@ -201,6 +256,78 @@ def test_check_cli_registers_post_fragment_batch_and_writes_gate_state(tmp_path:
     state = load_state(state_file)
     assert state["steps"]["D4.5b"]["status"] == "passed"
     assert state["flags"]["all_fragments_passed"] is True
+
+
+def test_check_cli_post_fragment_batch_rejects_stray_fragment_table_outside_section(
+    tmp_path: Path,
+) -> None:
+    project_dir = tmp_path / "sample_op"
+    fragments_root = project_dir / "fragments" / "copy_in"
+    fragments_root.mkdir(parents=True)
+    (project_dir / "design.md").write_text(
+        "\n".join(
+            [
+                "## Kernel Decomposition",
+                "",
+                "No valid fragment table here.",
+                "",
+                "## Appendix",
+                "",
+                "### Fragment Table",
+                "",
+                "| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |",
+                "|---|---------------|------|---------------|----------------|-----------|-----------------|",
+                "| 1 | copy_in | data_move | x | x_local | DataCopy | memcpy |",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (fragments_root / "validation_report.md").write_text(
+        "\n".join(
+            [
+                "# Fragment Validation Report",
+                "- fragment: copy_in",
+                "- build_exit_code: 0",
+                "- run_exit_code: 0",
+                "- verify_exit_code: 0",
+                "",
+                "build PASS",
+                "run PASS",
+                "verify PASS",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    state_file = tmp_path / "workflow_state.json"
+    _write_state(state_file, _base_state())
+    start_step(state_file, "D4.5b", actor="master")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.fusion_ops.gate.check",
+            "--gate",
+            "post_fragment_batch",
+            "--mode",
+            "direct",
+            "--op",
+            "sample_op",
+            "--project-dir",
+            str(project_dir / "fragments"),
+            "--state-file",
+            str(state_file),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert "Fragment Table" in result.stdout
 
 
 def test_check_cli_registers_post_compile_direct_and_writes_gate_state(tmp_path: Path) -> None:

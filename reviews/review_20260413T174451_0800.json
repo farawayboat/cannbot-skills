@@ -1,0 +1,39 @@
+{
+  "timestamp": "2026-04-13T17:44:51+08:00",
+  "verdict": "APPROVE",
+  "changed_files": [
+    "scripts/fusion_ops/gate/check.py",
+    "scripts/fusion_ops/gate/cross_stage.py",
+    "scripts/fusion_ops/gate/direct_invoke.py",
+    "scripts/fusion_ops/gate/state.py",
+    "scripts/fusion_ops/tests/test_direct_invoke_gates.py",
+    "scripts/fusion_ops/tests/test_kernel_direct_invoke_workflow.py",
+    "scripts/fusion_ops/tests/test_workflow_state.py",
+    "teams/ascendc-fusion-ops-team/references/workflows/kernel_direct_invoke.md"
+  ],
+  "change_reason": "Harden kernel direct invoke workflow execution with explicit state ownership, delegated re-entry at D2-QC, stricter fragment-mode derivation, and regression tests for workflow/state contracts.",
+  "dimensions": {
+    "overfitting": {
+      "status": "PASS",
+      "issues": []
+    },
+    "global_consistency": {
+      "status": "PASS",
+      "issues": []
+    },
+    "implicit_regression": {
+      "status": "PASS",
+      "issues": []
+    },
+    "technical_correctness": {
+      "status": "PASS",
+      "issues": []
+    },
+    "simplicity": {
+      "status": "PASS",
+      "issues": []
+    }
+  },
+  "issues": [],
+  "summary": "No issues found"
+}

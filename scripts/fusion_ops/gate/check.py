@@ -538,7 +538,10 @@ FRAGMENT_BATCH_SUGGESTED_ACTION = (
 
 def gate_post_fragment_batch(project_dir: Path, op_name: str) -> tuple[bool, str]:
     """Validate direct-invoke fragment batch outputs."""
-    from scripts.fusion_ops.gate.direct_invoke import check_fragment_batch, parse_fragment_table
+    from scripts.fusion_ops.gate.direct_invoke import (
+        check_fragment_batch,
+        parse_fragment_table_from_kernel_decomposition,
+    )
 
     design_path = project_dir.parent / "design.md"
     fragments_root = project_dir
@@ -549,7 +552,9 @@ def gate_post_fragment_batch(project_dir: Path, op_name: str) -> tuple[bool, str
         output = _format_results("post_fragment_batch", results)
         return False, f"{output}\n\n{FRAGMENT_BATCH_SUGGESTED_ACTION}"
 
-    fragment_names = parse_fragment_table(design_path.read_text(encoding="utf-8", errors="replace"))
+    fragment_names = parse_fragment_table_from_kernel_decomposition(
+        design_path.read_text(encoding="utf-8", errors="replace")
+    )
     if not fragment_names:
         results.append(("L1-FragmentTable", False, "design.md does not contain a valid Fragment Table"))
         output = _format_results("post_fragment_batch", results)

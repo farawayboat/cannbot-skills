@@ -34,6 +34,30 @@ FRAGMENT_REPORT_META = (
 FRAGMENT_REPORT_PASS_LINES = ("build PASS", "run PASS", "verify PASS")
 
 
+def extract_markdown_section(text: str, heading: str) -> str | None:
+    """Return the body of a markdown heading, or None when the heading is absent."""
+    lines = text.splitlines()
+    start_index = -1
+    for index, line in enumerate(lines):
+        if line.strip() == heading:
+            start_index = index
+            break
+    if start_index == -1:
+        return None
+
+    level = len(heading) - len(heading.lstrip("#"))
+    body: list[str] = []
+
+    for line in lines[start_index + 1 :]:
+        if line.startswith("#"):
+            next_level = len(line) - len(line.lstrip("#"))
+            if next_level <= level:
+                break
+        body.append(line)
+
+    return "\n".join(body)
+
+
 def parse_fragment_table(design_text: str) -> list[str]:
     """Extract fragment names from the Kernel Decomposition fragment table."""
     lines = design_text.splitlines()
@@ -72,6 +96,14 @@ def parse_fragment_table(design_text: str) -> list[str]:
         fragment_names.append(match.group(2))
 
     return fragment_names
+
+
+def parse_fragment_table_from_kernel_decomposition(design_text: str) -> list[str]:
+    """Extract fragment names only from the Kernel Decomposition section."""
+    decomposition_section = extract_markdown_section(design_text, "## Kernel Decomposition")
+    if decomposition_section is None:
+        return []
+    return parse_fragment_table(decomposition_section)
 
 
 def check_direct_scaffold(project_dir: Path, op_name: str) -> list[str]:

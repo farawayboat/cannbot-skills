@@ -15,7 +15,6 @@ ALLOWED_CONFIRM_ACTORS = {"gate", "master-confirm"}
 ALLOWED_FLAGS = {
     "spec_user_confirmed",
     "design_user_confirmed",
-    "cross_review_passed",
     "fragment_mode",
     "all_fragments_passed",
     "compile_passed",
@@ -28,7 +27,6 @@ KNOWN_STEPS = {
     "D2-QC",
     "D2.5",
     "D2-CONFIRM",
-    "D2.6",
     "D3",
     "D4",
     "D4.5",
@@ -44,8 +42,8 @@ KNOWN_STEPS = {
 }
 PRECONDITIONS = {
     "D2": {"steps": {"D1": "passed"}, "flags": {"spec_user_confirmed": True}},
-    "D3": {"flags": {"design_user_confirmed": True}},
-    "D4.5c": {"flags": {"all_fragments_passed": True}},
+    "D3": {"flags": {"cross_review_passed": True, "design_user_confirmed": True}},
+    "D4.5c": {"steps": {"D4.5b": "passed"}, "flags": {"all_fragments_passed": True}},
     "D5": {"flags_blocked": {"fragment_mode": True}},
 }
 
@@ -147,8 +145,8 @@ def pass_step(path: Path, step: str, actor: str, artifacts: list[str] | None = N
 
     state = load_state(path)
     step_state = _get_step_state(state, step)
-    if step_state["status"] != "in_progress":
-        raise ValueError(f"{step} must be in_progress before pass")
+    if step_state["status"] not in {"in_progress", "passed"}:
+        raise ValueError(f"{step} must be in_progress or passed before pass")
 
     step_state["status"] = "passed"
     step_state["passed_by"] = actor
@@ -161,6 +159,8 @@ def confirm_flag(path: Path, flag: str, value: bool, actor: str) -> None:
     """Persist a confirmed flag value."""
     if actor not in ALLOWED_CONFIRM_ACTORS:
         raise ValueError("only actor in {'gate', 'master-confirm'} can confirm flags")
+    if flag == "cross_review_passed":
+        raise ValueError("cross_review_passed must be written via confirm-cross-review")
     if flag not in ALLOWED_FLAGS:
         raise ValueError(f"Unknown flag: {flag}")
 
@@ -168,6 +168,52 @@ def confirm_flag(path: Path, flag: str, value: bool, actor: str) -> None:
     flags = state.setdefault("flags", {})
     flags[flag] = value
     _save_state(path, state)
+
+
+def confirm_cross_review(path: Path, review_path: Path, actor: str) -> None:
+    """Persist cross_review_passed only when the review artifact verdict is PASS."""
+    if actor != "gate":
+        raise ValueError("only actor='gate' can confirm cross review")
+    if not review_path.exists():
+        raise FileNotFoundError(f"cross review artifact not found: {review_path}")
+
+    with review_path.open(encoding="utf-8") as handle:
+        review = json.load(handle)
+    verdict = review.get("verdict")
+    if verdict != "PASS":
+        raise ValueError("cross review requires verdict=PASS")
+
+    state = load_state(path)
+    flags = state.setdefault("flags", {})
+    flags["cross_review_passed"] = True
+    _save_state(path, state)
+
+
+def derive_fragment_mode(path: Path, design_path: Path, actor: str) -> bool:
+    """Derive fragment_mode from design.md and persist it into workflow state."""
+    from scripts.fusion_ops.gate.direct_invoke import (
+        extract_markdown_section,
+        parse_fragment_table_from_kernel_decomposition,
+    )
+
+    if actor != "gate":
+        raise ValueError("only actor='gate' can derive fragment_mode")
+    if not design_path.exists():
+        raise FileNotFoundError(f"design.md not found: {design_path}")
+
+    design_text = design_path.read_text(encoding="utf-8", errors="replace")
+    decomposition_section = extract_markdown_section(design_text, "## Kernel Decomposition")
+    fragment_names = parse_fragment_table_from_kernel_decomposition(design_text)
+    if decomposition_section is not None and not fragment_names:
+        raise ValueError("Kernel Decomposition is present but Fragment Table is missing or invalid")
+
+    fragment_mode = bool(fragment_names)
+
+    state = load_state(path)
+    flags = state.setdefault("flags", {})
+    flags["fragment_mode"] = fragment_mode
+    _save_state(path, state)
+    return fragment_mode
 
 
 def _parse_bool(raw: str) -> bool:
@@ -200,6 +246,22 @@ def main() -> int:
     confirm_parser.add_argument("--value", required=True)
     confirm_parser.add_argument("--actor", required=True)
 
+    confirm_cross_review_parser = subparsers.add_parser(
+        "confirm-cross-review",
+        help="confirm cross_review_passed from cross_review_design.json",
+    )
+    confirm_cross_review_parser.add_argument("--state-file", required=True, type=Path)
+    confirm_cross_review_parser.add_argument("--review", required=True, type=Path)
+    confirm_cross_review_parser.add_argument("--actor", required=True)
+
+    derive_fragment_mode_parser = subparsers.add_parser(
+        "derive-fragment-mode",
+        help="derive fragment_mode from design.md and persist it",
+    )
+    derive_fragment_mode_parser.add_argument("--state-file", required=True, type=Path)
+    derive_fragment_mode_parser.add_argument("--design", required=True, type=Path)
+    derive_fragment_mode_parser.add_argument("--actor", required=True)
+
     check_parser = subparsers.add_parser("check", help="check whether a step can start")
     check_parser.add_argument("--state-file", required=True, type=Path)
     check_parser.add_argument("--step", required=True)
@@ -221,6 +283,16 @@ def main() -> int:
         if args.command == "confirm":
             confirm_flag(args.state_file, args.flag, _parse_bool(args.value), args.actor)
             print(f"confirmed {args.flag}")
+            return 0
+
+        if args.command == "confirm-cross-review":
+            confirm_cross_review(args.state_file, args.review, args.actor)
+            print("confirmed cross_review_passed")
+            return 0
+
+        if args.command == "derive-fragment-mode":
+            fragment_mode = derive_fragment_mode(args.state_file, args.design, args.actor)
+            print(f"fragment_mode={str(fragment_mode).lower()}")
             return 0
 
         allowed, reason = can_enter_step(args.state_file, args.step)

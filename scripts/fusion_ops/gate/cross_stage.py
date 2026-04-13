@@ -16,7 +16,10 @@ import sys
 from pathlib import Path
 
 from scripts.fusion_ops.config import cfg
-from scripts.fusion_ops.gate.direct_invoke import parse_fragment_table
+from scripts.fusion_ops.gate.direct_invoke import (
+    extract_markdown_section,
+    parse_fragment_table_from_kernel_decomposition,
+)
 
 OUTPUT_DIR = cfg.output_dir
 WORKSPACE = cfg.workspace_root
@@ -218,15 +221,19 @@ def check_direct_design_vs_state(design_path: str | Path, fragment_mode: bool) -
         return [f"design.md not found: {path}"]
 
     content = path.read_text(encoding="utf-8", errors="replace")
-    fragment_names = parse_fragment_table(content)
-    has_kernel_decomposition = "## Kernel Decomposition" in content
+    decomposition_section = extract_markdown_section(content, "## Kernel Decomposition")
+    fragment_names = parse_fragment_table_from_kernel_decomposition(content)
 
     errors = []
+    if decomposition_section is not None and not fragment_names:
+        errors.append(
+            "design.md declares Kernel Decomposition but does not contain a valid Fragment Table"
+        )
     if fragment_mode and not fragment_names:
         errors.append(
             "fragment_mode enabled but design.md does not contain a valid Fragment Table"
         )
-    if not fragment_mode and has_kernel_decomposition and fragment_names:
+    if not fragment_mode and fragment_names:
         errors.append(
             "fragment_mode disabled but design.md declares Kernel Decomposition fragments"
         )

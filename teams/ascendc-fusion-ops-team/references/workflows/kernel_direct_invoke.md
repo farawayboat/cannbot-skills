@@ -63,13 +63,24 @@
 | `invoke_mode` | 固定 | `"direct"` |
 | `output_dir` | 三级优先级 | 1. 用户消息中指定的路径 → 2. `config.yaml` 的 `direct_invoke.output_dir` → 3. AskUserQuestion 询问 |
 
+**产物根目录约定**：
+- `artifact_root = output/{op_name}`
+- `project_root = {output_dir}/{op_name}`
+
+**状态文件约定**：
+- `state_file = output/{op_name}/workflow_state.json`
+- 对已接入状态机/门禁命令的关键步骤，进入前先执行 `gate.state start`
+- 对应 gate 检查成功后，由 gate 脚本负责写入该步骤的 pass state；不要手工写“已通过”状态
+- 用户确认和分支判定必须通过 `gate.state confirm` 或 `gate.state derive-fragment-mode` 写入显式 flag，而不是只停留在自然语言说明里
+- 上下文压缩、delegated 返回、修复回路重新进入前，先读取 `state_file` 恢复当前步骤与 flag，再决定下一步
+
 ---
 
 ## D1：Spec 生成
 
-**输出路径**：`output/{op_name}/`（项目根目录下，**不是** teams/ 目录下）。
+**输出路径**：`artifact_root = output/{op_name}`（项目根目录下，**不是** teams/ 目录下）。
 
-**⛔ 旧文件检查**：如果 `output/{op_name}/` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
+**⛔ 旧文件检查**：如果 `artifact_root` 已存在且非空，必须 AskUserQuestion 询问用户："检测到 output/{op_name}/ 已有历史产物，是否清空重新开始？(Y/N)"。用户确认后再继续。
 
 先 `mkdir -p output/{op_name}/knowledge`，然后 Read(`teams/ascendc-fusion-ops-team/references/guidelines/spec-guidelines.md`)。
 
@@ -147,8 +158,21 @@ npu-smi info
 ### Spec 生成与门禁
 
 1. 主 agent 直接生成 `output/{op_name}/spec.json`
-2. 门禁检查：`python scripts/fusion_ops/gate/check.py --gate post_spec --op {op_name}`
-   - 通过 → 展示 spec 概要给用户确认
+2. 执行状态记录与门禁检查：
+
+```bash
+python -m scripts.fusion_ops.gate.state start \
+  --state-file output/{op_name}/workflow_state.json \
+  --step D1 \
+  --actor master
+
+python scripts/fusion_ops/gate/check.py \
+  --gate post_spec \
+  --op {op_name} \
+  --state-file output/{op_name}/workflow_state.json
+```
+
+   - 通过 → `post_spec` gate 负责把 D1 的 pass state 写入 `workflow_state.json`，然后展示 spec 概要给用户确认
    - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
 **Gate: post_spec — 执行**
@@ -156,6 +180,16 @@ npu-smi info
 产出：`output/{op_name}/spec.json`
 
 **⛔ 用户确认 spec**：门禁通过后，必须向用户展示 spec 摘要（算子名、平台、输入/输出 dtype、公式、参考算子），等待用户确认后才能进入 D2。
+
+用户确认后，立即写入 `spec_user_confirmed`：
+
+```bash
+python -m scripts.fusion_ops.gate.state confirm \
+  --state-file output/{op_name}/workflow_state.json \
+  --flag spec_user_confirmed \
+  --value true \
+  --actor master-confirm
+```
 
 ---
 
@@ -172,7 +206,7 @@ npu-smi info
 
 ## D2：设计
 
-> **前置检查**：确认 `output/{op_name}/spec.json` 存在且 post_spec gate PASSED。不满足则返回 D1。
+> **前置检查**：确认 `output/{op_name}/spec.json` 存在、post_spec gate PASSED、`spec_user_confirmed=true`。不满足则返回 D1。
 
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/design-guidelines.md`)，按其规则执行。
 
@@ -297,12 +331,26 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 ### 门禁
 
-`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
+```bash
+python -m scripts.fusion_ops.gate.state start \
+  --state-file output/{op_name}/workflow_state.json \
+  --step D2 \
+  --actor master
+
+python scripts/fusion_ops/gate/check.py \
+  --gate post_design \
+  --op {op_name} \
+  --mode direct \
+  --state-file output/{op_name}/workflow_state.json
+```
+
+- 成功 → `post_design` gate 负责写入 D2 的 pass state
 - 失败 → 主 agent 按 SUGGESTED ACTION 修复后重新检查
 
 **Gate: post_design — 执行**
 
 产出：`output/{op_name}/design.md`
+<<<<<<< ours
 
 **⛔ 硬性检查点 1：设计质量自检（必须输出检查结果）**
 门禁通过后，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
@@ -332,6 +380,9 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 **如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
 **如果不启用**：跳过，不添加该章节。
+=======
+通过后进入 D2-QC：设计质量自检。
+>>>>>>> theirs
 
 ---
 
@@ -339,7 +390,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 
 > 仅在 `design_mode == "delegated"` 时执行，替代 D2 全部步骤。
 
-**前置条件**：D1（spec.json）已完成、gate 已通过。
+**前置条件**：D1（spec.json）已完成、gate 已通过、`spec_user_confirmed=true`。
 
 ### Step A：并行知识搜集（MasterAgent 执行）
 
@@ -371,10 +422,58 @@ user_design_prefs_path: output/{op_name}/user_design_prefs.md
 ### Step C：接收结果
 
 MasterAgent 读取 designer 返回的摘要：
-- `verdict == PASS` → 向用户展示设计摘要（使用 designer 返回的 design_summary 字段，格式与 D2.6 一致）→ 用户确认后进入 D3
+- `verdict == PASS` → MasterAgent 先对 `output/{op_name}/design.md` 执行 `post_design` gate，成功后回到 D2-QC 重新执行设计质量自检
+- D2-QC 自检通过后，再进入 D2.5 做 cross review，然后按标准主流程继续
 - `verdict == FAIL` → 展示失败原因，询问用户是否切换到 inline 模式重试
 
 **⛔ 用户确认仍然不可跳过**：即使设计由 designer Agent 完成，MasterAgent 仍必须展示设计摘要并等待用户确认。
+
+**委托模式回流命令示例**：
+
+```bash
+python -m scripts.fusion_ops.gate.state start \
+  --state-file output/{op_name}/workflow_state.json \
+  --step D2 \
+  --actor master
+
+python scripts/fusion_ops/gate/check.py \
+  --gate post_design \
+  --op {op_name} \
+  --mode direct \
+  --state-file output/{op_name}/workflow_state.json
+```
+
+`post_design` 成功后，流程必须回到 D2-QC，再进入 D2.5，而不是跳过 cross review 与用户确认。
+
+---
+
+## D2-QC：设计质量自检
+
+> **前置检查**：确认 `output/{op_name}/design.md` 存在且 post_design 门禁已通过。
+
+**⛔ 硬性检查点 1：设计质量自检（必须输出检查结果）**
+门禁通过后，MasterAgent 必须对照 `design-guidelines.md` 的"必须包含的章节列表"逐项检查 design.md，并**向用户输出检查结果表格**：
+
+```
+设计质量自检：
+✓ §1 基本信息 — 完整
+✓ §3 计算流程 — 有 ASCII 数据流图 + API 名称
+✓ §6 Tiling 策略 — 有框架选择理由 + TilingKey 表
+✓ §13 Smoke Test — 3 个用例（guidelines 要求至少 3 个）
+✗ §7 内存估算 — 缺少总 UB 占用 vs 容量对比 → 补充中...
+...
+```
+
+**自检必须严格对照 guidelines 的量化要求**（如 Smoke Test 至少 3 个用例、计算流程必须有 ASCII 图等），不得降低标准。所有章节 ✓ 后才能继续。有 ✗ 的项必须先补充到 design.md 中。
+
+**⚠ 分段开发模式判定（必须执行）**：
+自检通过后，MasterAgent 必须根据 `references/guidelines/kernel-decomposition-guidelines.md` 的触发条件评估是否启用分段开发模式：
+1. 计算单元 >= 2（如多个 VF、多个计算函数）→ 启用
+2. 单个计算单元较复杂，值得独立验证（如包含多步链式计算）→ 启用
+3. 用户明确要求 → 启用
+
+**如果启用**：在 design.md 中追加 `## Kernel Decomposition` 章节（格式见 `references/guidelines/kernel-decomposition-guidelines.md`）。
+**如果不启用**：跳过，不添加该章节。
 
 ---
 
@@ -400,16 +499,24 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 产出：`output/{op_name}/cross_review_design.json`
 
 **检查点**：MasterAgent 读取 cross_review_design.json，按 verdict 分流：
-- **PASS** → 进入 D2.6 用户确认
+- **PASS** → 先写入 `cross_review_passed`，再进入 D2-CONFIRM 用户确认：
+
+```bash
+python -m scripts.fusion_ops.gate.state confirm-cross-review \
+  --state-file output/{op_name}/workflow_state.json \
+  --review output/{op_name}/cross_review_design.json \
+  --actor gate
+```
+
 - **ISSUES_FOUND（含 error 或 warning）** → 修复流程：
   1. MasterAgent 修复 design.md 中的问题
-  2. **必须**重新运行 `gate/check.py --gate post_design`
+  2. **必须**重新运行 `gate/check.py --gate post_design --mode direct --state-file output/{op_name}/workflow_state.json`
   3. **必须**重新 dispatch cross_reviewer 验证修复
   4. 重复直到 PASS（最多 3 轮，3 轮后仍 ISSUES_FOUND 则带问题展示给用户决策）
 
 ---
 
-## D2.6：用户确认设计
+## D2-CONFIRM：用户确认设计
 
 > **前置检查**：确认 `output/{op_name}/cross_review_design.json` 存在且 verdict 为 PASS。
 
@@ -472,14 +579,23 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 完整设计文档：output/{op_name}/design.md
 ```
 
-- 用户确认 → 进入 D3
+- 用户确认后，写入 `design_user_confirmed`，然后进入 D3：
+
+```bash
+python -m scripts.fusion_ops.gate.state confirm \
+  --state-file output/{op_name}/workflow_state.json \
+  --flag design_user_confirmed \
+  --value true \
+  --actor master-confirm
+```
+
 - 用户要求修改 → 修改 design.md → 重新 gate_check + cross_review → 重新展示
 
 ---
 
 ## D3：实施计划（简化版）
 
-> **前置检查**：`output/{op_name}/design.md` + `cross_review_design.json`(PASS) + 用户已确认设计。
+> **前置检查**：`output/{op_name}/design.md` + `cross_review_design.json`(PASS) + `design_user_confirmed=true`。
 
 主 agent Read(`teams/ascendc-fusion-ops-team/references/guidelines/planning-guidelines.md`)，按其规则执行，但做以下简化：
 
@@ -496,7 +612,7 @@ gate_check 和质量自检通过后，执行设计交叉审查。
 
 ## D4：骨架生成
 
-> **前置检查**：`output/{op_name}/design.md` 存在、`output/{op_name}/implementation_plan.md` 存在、D2.6 用户确认完成。
+> **前置检查**：`output/{op_name}/design.md` 存在、`output/{op_name}/implementation_plan.md` 存在、D2-CONFIRM 用户确认完成。
 
 MasterAgent 自行执行（不委托给 sub-agent）。
 
@@ -547,10 +663,18 @@ MasterAgent 自行执行（不委托给 sub-agent）。
 
 ## D4.5：分段开发模式判定（强制门禁）
 
-**判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节。
+**判定**：MasterAgent 检查 `output/{op_name}/design.md` 是否包含 `## Kernel Decomposition` 章节，且该章节内有可解析的 `Fragment Table`。
 
-- **包含** → 进入分段模式（D4.5a-skeleton → D4.5b-fragment → D4.5c-assembly → D6）
-- **不包含** → 走原流程 D5（一次性填充 .asc）
+- **包含合法 Fragment Table** → 先由 `gate.state` 从 `design.md` 派生 `fragment_mode=true`，再进入分段模式（D4.5a-skeleton → D4.5b-fragment → D4.5c-assembly → D6）
+- **未包含 `Kernel Decomposition`，或章节内没有合法 Fragment Table** → `fragment_mode=false`；如果章节存在但 `Fragment Table` 缺失/非法，必须先修 design.md 再继续
+
+```bash
+# 从 design.md 派生 fragment_mode
+python -m scripts.fusion_ops.gate.state derive-fragment-mode \
+  --state-file output/{op_name}/workflow_state.json \
+  --design output/{op_name}/design.md \
+  --actor gate
+```
 
 **强制规则**：
 - 一旦判定进入分段模式，后续实现必须严格按 `D4.5a → D4.5b → D4.5c` 执行，禁止回退到单文件端到端原型。
@@ -598,8 +722,23 @@ Design: output/{op_name}/design.md（请读取 Kernel Decomposition 章节）
 
 ### D4.5b：并行 Fragment 开发与验证
 
-流程与 `new_operator.md` 的 Step 3.1b-fragment 完全相同。
-MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
+Fragment 开发与 assembly 在本文件内定义，不引用 `new_operator.md` 的 fragment 流程。MasterAgent 并行 dispatch N 个 implementer（phase="fragment"），每个在 `output/{op_name}/fragments/{fragment_name}/` 下创建独立直调项目并验证。
+
+完成全部 fragment 后，MasterAgent 必须执行本地批量门禁；`post_fragment_batch` 成功时由 gate 脚本写入 D4.5b 的 pass state，并写入 `all_fragments_passed=true`。没有这个 flag，D4.5c 不允许开始：
+
+```bash
+python -m scripts.fusion_ops.gate.state start \
+  --state-file output/{op_name}/workflow_state.json \
+  --step D4.5b \
+  --actor master
+
+python scripts/fusion_ops/gate/check.py \
+  --gate post_fragment_batch \
+  --op {op_name} \
+  --mode direct \
+  --project-dir output/{op_name}/fragments \
+  --state-file output/{op_name}/workflow_state.json
+```
 
 **通过条件**：
 - 每个 fragment 必须具备独立直调项目、独立源码、`build.sh`、`scripts/gen_data.py`、`scripts/verify_result.py`
@@ -642,6 +781,8 @@ python -m scripts.fusion_ops.exec_backend health
 ---
 
 ### D4.5c：Fragment 组装
+
+> **前置检查**：确认 D4.5b 已通过，且 `all_fragments_passed=true`。
 
 **调度**：ascendc-fusion-ops-implementer
 **传入**：
@@ -759,7 +900,21 @@ cd {output_dir}/{op_name} && bash build.sh
 1. 退出码 == 0
 2. `build/{op_name}` 二进制文件存在且非空
 
-**Gate: post_compile — 跳过**，改用上述直接二进制检查。
+然后执行直调编译门禁；`post_compile_direct` 成功时由 gate 脚本写入 D5.1 的 pass state：
+
+```bash
+python -m scripts.fusion_ops.gate.state start \
+  --state-file output/{op_name}/workflow_state.json \
+  --step D5.1 \
+  --actor master
+
+python scripts/fusion_ops/gate/check.py \
+  --gate post_compile_direct \
+  --op {op_name} \
+  --mode direct \
+  --project-dir {output_dir}/{op_name} \
+  --state-file output/{op_name}/workflow_state.json
+```
 
 ### 编译失败处理
 

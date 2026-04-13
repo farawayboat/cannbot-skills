@@ -60,8 +60,12 @@ def test_d2_delegated_rejoins_at_d2_5_and_not_directly_d3() -> None:
     delegated = _extract_section(text, "## D2-delegated：委托设计模式")
 
     delegated_lines = [line.strip() for line in delegated.splitlines() if line.strip()]
+    d2_qc_line = next((i for i, line in enumerate(delegated_lines) if "D2-QC" in line), -1)
+    assert d2_qc_line != -1, "Delegated design branch must rejoin at D2-QC before D2.5"
+
     d2_5_line = next((i for i, line in enumerate(delegated_lines) if "D2.5" in line), -1)
     assert d2_5_line != -1, "Delegated design branch must rejoin at D2.5"
+    assert d2_qc_line < d2_5_line, "Delegated design branch must rejoin at D2-QC before D2.5"
 
     d3_line = next((i for i, line in enumerate(delegated_lines) if "D3" in line), -1)
     assert d3_line == -1 or d2_5_line < d3_line, (
@@ -77,6 +81,56 @@ def test_workflow_declares_state_file_command() -> None:
         r"--state-file\s+output/\{op_name\}/workflow_state\.json",
     ), (
         "Workflow must declare workflow_state.json in gate/state commands"
+    )
+
+
+def test_workflow_defines_d2_qc_section() -> None:
+    text = _load_workflow_text()
+
+    assert re.search(r"^##+\s+D2-QC[:：]", text, re.MULTILINE), (
+        "Workflow must define an explicit D2-QC section for delegated re-entry"
+    )
+
+
+def test_workflow_declares_spec_confirmation_flag_command() -> None:
+    text = _load_workflow_text()
+
+    assert _workflow_has_command(text, r"--flag\s+spec_user_confirmed\b"), (
+        "Workflow must record spec_user_confirmed via gate.state confirm"
+    )
+
+
+def test_workflow_declares_design_confirmation_flag_command() -> None:
+    text = _load_workflow_text()
+
+    assert _workflow_has_command(text, r"--flag\s+design_user_confirmed\b"), (
+        "Workflow must record design_user_confirmed via gate.state confirm"
+    )
+
+
+def test_workflow_declares_cross_review_confirmation_command() -> None:
+    text = _load_workflow_text()
+
+    assert _workflow_has_command(text, r"confirm-cross-review"), (
+        "Workflow must use a dedicated state command to confirm cross review PASS"
+    )
+
+
+def test_workflow_declares_fragment_mode_flag_command() -> None:
+    text = _load_workflow_text()
+
+    assert _workflow_has_command(text, r"derive-fragment-mode"), (
+        "Workflow must derive fragment_mode from design.md via gate.state"
+    )
+
+
+def test_workflow_declares_fragment_mode_requires_fragment_table() -> None:
+    text = _load_workflow_text()
+    fragment_mode_section = _extract_section(text, "## D4.5：分段开发模式判定")
+
+    assert "Kernel Decomposition" in fragment_mode_section
+    assert "Fragment Table" in fragment_mode_section, (
+        "Workflow must document fragment_mode as requiring a valid Fragment Table"
     )
 
 
@@ -103,3 +157,18 @@ def test_fragment_step_is_not_described_as_identical_to_new_operator() -> None:
     assert not re.search(r"new_operator\.md.*完全相同|完全相同.*new_operator\.md", fragment), (
         "Fragment workflow must be defined locally, not declared identical to new_operator.md"
     )
+
+
+def test_fragment_batch_section_mentions_all_fragments_passed_flag() -> None:
+    text = _load_workflow_text()
+    fragment = _extract_section(text, "### D4.5b：并行 Fragment 开发与验证")
+
+    assert "all_fragments_passed=true" in fragment, (
+        "Workflow must document that post_fragment_batch writes all_fragments_passed=true"
+    )
+
+
+def test_workflow_uses_d2_confirm_step_name_consistently() -> None:
+    text = _load_workflow_text()
+
+    assert "D2.6" not in text
