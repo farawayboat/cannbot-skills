@@ -23,7 +23,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
+/plugin marketplace add https://gitcode.com/cann/skills.git
 
 # 安装插件
 /plugin install pypto-op-orchestrator@cann-skills
