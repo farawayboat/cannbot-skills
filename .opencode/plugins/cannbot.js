@@ -10,8 +10,9 @@
  *
  * Default team: ops-direct-invoke
  *
- * Equivalent to the Claude Code hooks (hooks.json + session-start),
- * but implemented as a native OpenCode JS plugin.
+ * Each team declares its dependencies in .claude-plugin/plugin.json:
+ *   { "deps": { "agents": [...], "skills": [...] } }
+ * Only declared agents and skills are installed for the selected team.
  */
 
 import path from 'path';
@@ -22,6 +23,8 @@ import { execSync } from 'child_process';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const TEAMS_DIR = path.join(REPO_ROOT, 'ops/teams');
+const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
+const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';
@@ -41,6 +44,24 @@ const resolveTeam = (teamName) => {
     return null;
   }
   return teamDir;
+};
+
+/**
+ * Load team dependency declarations from .claude-plugin/plugin.json.
+ * Returns { agents: string[], skills: string[] } or null on failure.
+ */
+const loadTeamDeps = (teamDir) => {
+  const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return {
+      agents: manifest.deps?.agents || [],
+      skills: manifest.deps?.skills || [],
+    };
+  } catch {
+    console.error(`[CANNBot] Failed to load ${manifestPath}, no agents/skills will be installed`);
+    return null;
+  }
 };
 
 /**
@@ -68,7 +89,7 @@ const ensureAscDevkit = (teamDir) => {
     return devkitDir;
   }
 
-  const cleanScript = path.join(teamDir, 'skills/ascendc-docs-search/scripts/clean_markdown.py');
+  const cleanScript = path.join(SHARED_SKILLS_DIR, 'ascendc-docs-search/scripts/clean_markdown.py');
   if (fs.existsSync(devkitDir) && fs.existsSync(cleanScript)) {
     try {
       execSync(
@@ -87,7 +108,7 @@ const ensureAscDevkit = (teamDir) => {
  * Build the bootstrap context string for a given team.
  * Mirrors the logic in hooks/session-start (bash version).
  */
-const buildBootstrapContent = (teamDir, teamName) => {
+const buildBootstrapContent = (teamDir, teamName, depAgents) => {
   const agentsMdPath = path.join(teamDir, 'AGENTS.md');
   if (!fs.existsSync(agentsMdPath)) return null;
 
@@ -116,16 +137,8 @@ All \`workflows/\` references in this document resolve to absolute paths:
 
   pathGuide += `\n\nPaths starting with \`ops/{operator_name}/\` are relative to the user's current working directory.`;
 
-  // Build agent list for tool mapping (from OpenCode-format agents)
-  const agentsDir = path.join(REPO_ROOT, 'ops/agents');
-  let agentNames = [];
-  if (fs.existsSync(agentsDir)) {
-    agentNames = fs.readdirSync(agentsDir)
-      .filter(f => f.endsWith('.md'))
-      .map(f => f.replace('.md', ''));
-  }
-
-  const agentMentions = agentNames.map(a => `\`@${a}\``).join(', ');
+  // Build @mention list from team's declared agents only
+  const agentMentions = depAgents.map(a => `\`@${a}\``).join(', ');
   const toolMapping = `## Tool Mapping for OpenCode
 
 When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
@@ -163,25 +176,26 @@ const linkAscDevkit = (teamDir, projectDir) => {
 };
 
 /**
- * Link OpenCode-format agent .md files into the project's .opencode/agents/ directory.
- * OpenCode discovers agents from .opencode/agents/ (not via config hook),
- * so we must place them there for @mention to work.
+ * Link only the team's declared skills from the shared ops/skills/ pool
+ * into .opencode/skills/ for discovery. OpenCode expects a parent directory
+ * containing skill subdirectories (each with SKILL.md), not individual paths.
  *
- * Uses ops/agents/ (OpenCode-compatible format with mode/skills/permission fields),
- * NOT ops/teams/<team>/agents/ (Claude Code format with model: inherit).
+ * Also cleans up stale symlinks from a previously active team.
  */
-const linkAgents = (teamDir, projectDir) => {
-  const srcAgentsDir = path.join(REPO_ROOT, 'ops/agents');
-  if (!fs.existsSync(srcAgentsDir)) return;
+const linkSkills = (depSkills, projectDir) => {
+  const dstSkillsDir = path.join(projectDir, '.opencode', 'skills');
+  fs.mkdirSync(dstSkillsDir, { recursive: true });
 
-  const dstAgentsDir = path.join(projectDir, '.opencode', 'agents');
-  fs.mkdirSync(dstAgentsDir, { recursive: true });
+  const depSet = new Set(depSkills);
 
-  const agentFiles = fs.readdirSync(srcAgentsDir).filter(f => f.endsWith('.md'));
-  for (const file of agentFiles) {
-    const src = path.join(srcAgentsDir, file);
-    const dst = path.join(dstAgentsDir, file);
-    // Skip if already linked to the same target
+  // Phase 1: link declared skills
+  for (const name of depSkills) {
+    const src = path.join(SHARED_SKILLS_DIR, name);
+    const dst = path.join(dstSkillsDir, name);
+    if (!fs.existsSync(src)) {
+      console.error(`[CANNBot] Declared skill "${name}" not found in ${SHARED_SKILLS_DIR}`);
+      continue;
+    }
     try {
       if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) continue;
       fs.unlinkSync(dst);
@@ -190,6 +204,77 @@ const linkAgents = (teamDir, projectDir) => {
     }
     fs.symlinkSync(src, dst);
   }
+
+  // Phase 2: remove stale symlinks that point into SHARED_SKILLS_DIR but are not in depSet
+  try {
+    for (const entry of fs.readdirSync(dstSkillsDir)) {
+      const dst = path.join(dstSkillsDir, entry);
+      try {
+        if (!fs.lstatSync(dst).isSymbolicLink()) continue;
+        const target = fs.readlinkSync(dst);
+        if (!target.startsWith(SHARED_SKILLS_DIR)) continue;
+        if (!depSet.has(entry)) {
+          fs.unlinkSync(dst);
+        }
+      } catch {
+        // skip unreadable entries
+      }
+    }
+  } catch {
+    // dstSkillsDir unreadable, skip cleanup
+  }
+
+  return dstSkillsDir;
+};
+
+/**
+ * Link only the team's declared agents from the shared ops/agents/ pool
+ * into .opencode/agents/ for @mention discovery.
+ *
+ * Also cleans up stale symlinks from a previously active team.
+ */
+const linkAgents = (depAgents, projectDir) => {
+  const dstAgentsDir = path.join(projectDir, '.opencode', 'agents');
+  fs.mkdirSync(dstAgentsDir, { recursive: true });
+
+  const depSet = new Set(depAgents);
+
+  // Phase 1: link declared agents
+  for (const name of depAgents) {
+    const src = path.join(SHARED_AGENTS_DIR, `${name}.md`);
+    const dst = path.join(dstAgentsDir, `${name}.md`);
+    if (!fs.existsSync(src)) {
+      console.error(`[CANNBot] Declared agent "${name}" not found in ${SHARED_AGENTS_DIR}`);
+      continue;
+    }
+    try {
+      if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) continue;
+      fs.unlinkSync(dst);
+    } catch {
+      // dst doesn't exist, proceed
+    }
+    fs.symlinkSync(src, dst);
+  }
+
+  // Phase 2: remove stale symlinks that point into SHARED_AGENTS_DIR but are not in depSet
+  try {
+    for (const file of fs.readdirSync(dstAgentsDir)) {
+      const dst = path.join(dstAgentsDir, file);
+      try {
+        if (!fs.lstatSync(dst).isSymbolicLink()) continue;
+        const target = fs.readlinkSync(dst);
+        if (!target.startsWith(SHARED_AGENTS_DIR)) continue;
+        const agentName = file.replace(/\.md$/, '');
+        if (!depSet.has(agentName)) {
+          fs.unlinkSync(dst);
+        }
+      } catch {
+        // skip unreadable entries
+      }
+    }
+  } catch {
+    // dstAgentsDir unreadable, skip cleanup
+  }
 };
 
 export const CANNBotPlugin = async ({ client, directory }, options) => {
@@ -197,14 +282,15 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const teamDir = resolveTeam(teamName);
   if (!teamDir) return {};
 
-  const teamSkillsDir = path.join(teamDir, 'skills');
+  const deps = loadTeamDeps(teamDir) || { agents: [], skills: [] };
   let ascDevkitReady = false;
 
-  // Link agents into project .opencode/agents/ for @mention discovery
-  linkAgents(teamDir, directory);
+  // Link only team-declared agents and skills into project .opencode/
+  linkAgents(deps.agents, directory);
+  const teamSkillsDir = linkSkills(deps.skills, directory);
 
   return {
-    // Register team skills directory for auto-discovery.
+    // Register the linked skills directory for auto-discovery.
     config: async (config) => {
       config.skills = config.skills || {};
       config.skills.paths = config.skills.paths || [];
@@ -222,7 +308,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
         linkAscDevkit(teamDir, directory);
       }
 
-      const bootstrap = buildBootstrapContent(teamDir, teamName);
+      const bootstrap = buildBootstrapContent(teamDir, teamName, deps.agents);
       if (!bootstrap || !output.messages.length) return;
 
       const firstUser = output.messages.find(m => m.info.role === 'user');
