@@ -25,9 +25,11 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert "DumpTensor" in body
-    assert "GetValue/SetValue" in body
+    assert "planned workflow entry points" in body.lower()
+    assert "later implementation tasks" in body.lower()
+    assert "future" in body.lower()
     assert "scripts/state_cli.py" in body
+    assert "scripts/workspace_helper.py" in body
     assert "references/observation-playbook.md" in body
 
 
@@ -83,17 +85,22 @@ def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> 
     attempt_schema = schema["properties"]["attempts"]["items"]
 
     assert attempt_schema["type"] == "object"
-    assert attempt_schema["required"] == [
-        "attempt_index",
-        "summary",
-        "build_log_ref",
-        "run_log_ref",
-        "diff_ref",
-        "verdict",
-    ]
+    assert attempt_schema["required"] == ["attempt_index", "summary", "diff_ref", "verdict"]
+    assert attempt_schema["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]
     assert "build_log_ref" in attempt_schema["properties"]
     assert "run_log_ref" in attempt_schema["properties"]
     assert "diff_ref" in attempt_schema["properties"]
     assert attempt_schema["additionalProperties"] is False
     assert "changed_files" in attempt_schema["properties"]
     assert schema["required"] == ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"]
+
+
+def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> None:
+    contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
+    schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
+
+    assert "build or run evidence" in contract
+    assert "at least one of the two per attempt" in contract
+    assert "build fails before execution" in contract
+    assert "build succeeds and the run fails" in contract
+    assert schema["properties"]["attempts"]["items"]["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]

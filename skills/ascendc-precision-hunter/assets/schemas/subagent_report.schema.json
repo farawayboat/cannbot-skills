@@ -14,13 +14,14 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": [
-          "attempt_index",
-          "summary",
-          "build_log_ref",
-          "run_log_ref",
-          "diff_ref",
-          "verdict"
+        "required": ["attempt_index", "summary", "diff_ref", "verdict"],
+        "anyOf": [
+          {
+            "required": ["build_log_ref"]
+          },
+          {
+            "required": ["run_log_ref"]
+          }
         ],
         "properties": {
           "attempt_index": {
@@ -31,13 +32,16 @@
             "type": "string"
           },
           "build_log_ref": {
-            "type": "string"
+            "type": "string",
+            "description": "Reference to build evidence for this attempt."
           },
           "run_log_ref": {
-            "type": "string"
+            "type": "string",
+            "description": "Reference to run evidence for this attempt."
           },
           "diff_ref": {
-            "type": "string"
+            "type": "string",
+            "description": "Reference to a traceable diff snapshot for this attempt."
           },
           "verdict": {
             "type": "string",

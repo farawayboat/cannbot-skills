@@ -16,7 +16,7 @@ Each subagent must return a structured report that includes:
 - hypothesis id
 - attempt summaries
 - files changed
-- build or run evidence
+- build or run evidence, with at least one of the two per attempt
 - final verdict
 - patch summary
 
@@ -30,3 +30,4 @@ Each subagent must return a structured report that includes:
 ## Evidence Expectations
 
 Each attempt should leave a traceable diff and a clear explanation of the observation that changed the verdict.
+If a build fails before execution, the attempt report may include only `build` evidence for that attempt. If the build succeeds and the run fails, include both build and run evidence when available.

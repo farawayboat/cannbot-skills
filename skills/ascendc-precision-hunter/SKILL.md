@@ -15,13 +15,16 @@ Use this skill for multi-hypothesis localization of AscendC precision regression
 
 The runtime dependency is only `memory`. Do not rely on other precision skills at runtime.
 
-## Workflow Entry Points
+## Planned Workflow Entry Points
 
-1. Load or initialize session state with `scripts/state_cli.py`.
-2. Build isolated workspaces per hypothesis with `scripts/workspace_helper.py`.
-3. Record attempt diffs with `scripts/snapshot_diff.py`.
-4. Recheck in a clean workspace with `scripts/recheck_runner.py`.
-5. Write pattern, decision, or counter-example updates with `scripts/memory_bridge.py`.
+The following entrypoints are part of the later implementation tasks and are documented here so the workflow boundary is explicit:
+This scaffold is future-facing; the scripts below are not created in Task 1.
+
+1. Session state lifecycle helper: `scripts/state_cli.py`
+2. Workspace isolation helper: `scripts/workspace_helper.py`
+3. Attempt diff snapshot helper: `scripts/snapshot_diff.py`
+4. Clean recheck runner: `scripts/recheck_runner.py`
+5. Memory bridge helper: `scripts/memory_bridge.py`
 
 ## Allowed Observation Tools
 
