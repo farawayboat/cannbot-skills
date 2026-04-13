@@ -176,3 +176,57 @@ TilingData ComputeTiling(int64_t dim0, int64_t elemBytes, int64_t ubSize,
 | **跨核偏移** | 当前核 GM 偏移 = `blockFormer * blockIdx` | `CalcBlockOffset()` |
 
 ---
+
+## 六、dtype 分支：FP16/BF16 升精度
+
+**何时启用**：patterns.md 的 Step 2 判定命中升精度分支时使用。策略出处见 [api-arithmetic.md §场景3](../../../ascendc-api-best-practices/references/api-arithmetic.md#场景3半精度加法精度优化)。
+
+### 1. Buffer 规划差异
+
+| 项 | 原 dtype 直算 | 升精度分支 |
+|---|--------------|-----------|
+| 输入/输出 Buffer dtype | 原 dtype（half/bf16） | 原 dtype（不变） |
+| 新增 FP32 临时 Buffer | — | **2 份**：`src0Fp32`、`src1Fp32`，`Add<float>` 支持 dst 与 src 别名，dst 复用 src0Fp32 |
+| 单份 FP32 临时大小 | — | `ubFormer * sizeof(float)` |
+| 总 UB 占用 | `bufferNum * ubFormer * elemBytes` | `bufferNum * ubFormer * elemBytes + 2 * ubFormer * sizeof(float)` |
+
+### 2. ubFormer 计算调整
+
+升精度分支下 UB 同时承载半精度 Queue 和 FP32 临时 Buffer，`bufferDivisor` 要把两部分都算进去：
+
+```cpp
+// 原直算分支
+bufferDivisor = bufferNum * elemBytes;
+
+// 升精度分支：bufferNum 份半精度 + 2 份 FP32
+bufferDivisor = bufferNum * elemBytes + 2 * sizeof(float);
+
+maxElemNum = (ubSize * 8) / bufferDivisor;
+alignFactor = ALIGN_256 * 8 / elemBytes;       // 对齐仍按输入 dtype
+ubFormer = (maxElemNum / alignFactor) * alignFactor;
+```
+
+### 3. Compute 伪代码模板
+
+```cpp
+// CopyIn：half/bf16 原样搬入（同直算分支）
+DataCopyPad(x0Local, x0Gm[offset], {1, curLen * sizeof(T), 0, 0, 0}, {false, 0, 0, 0});
+DataCopyPad(x1Local, x1Gm[offset], {1, curLen * sizeof(T), 0, 0, 0}, {false, 0, 0, 0});
+
+// Compute：升精度 → FP32 运算 → 回落
+auto src0Fp32 = tmpBuf.Get<float>(ubFormer);                 // 复用作为 dst
+auto src1Fp32 = tmpBuf.Get<float>(ubFormer)[ubFormer];
+Cast(src0Fp32, x0Local, RoundMode::CAST_NONE, curLen);
+Cast(src1Fp32, x1Local, RoundMode::CAST_NONE, curLen);
+Add(src0Fp32, src0Fp32, src1Fp32, curLen);                   // in-place，无需第 3 份 FP32
+Cast(zLocal, src0Fp32, RoundMode::CAST_RINT, curLen);        // 回落到原 dtype
+
+// CopyOut：同直算分支
+DataCopyPad(zGm[offset], zLocal, {1, curLen * sizeof(T), 0, 0, 0});
+```
+
+### 4. TilingData 增量
+
+升精度分支不新增 TilingData 字段，Kernel 侧按 dtype 模板参数静态选择分支即可；`ubFormer` 本身已按上面第 2 条的公式算好。
+
+---

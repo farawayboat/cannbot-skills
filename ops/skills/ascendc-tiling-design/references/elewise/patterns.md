@@ -11,10 +11,19 @@ EleWise（Elementwise）：输入输出 Shape 相同，逐元素独立计算，�
 ```
 给定: N 个输入 shape + M 个输出 shape
 
-所有输入输出 shape 完全相同？
-  ├─ YES → EleWise，展平为 dim0，1D 线性处理 → [tiling.md]
-  └─ NO  → Broadcast → [../broadcast/patterns.md]
+Step 1 — Shape 判定:
+  所有输入输出 shape 完全相同？
+    ├─ YES → EleWise，展平为 dim0，1D 线性处理 → 进入 Step 2
+    └─ NO  → Broadcast → [../broadcast/patterns.md]
+
+Step 2 — dtype × 运算 判定（决定 Compute 路径）:
+  运算为加/减/乘累加/归一化类 AND dtype ∈ {FP16, BF16} AND spec 未声明"输入同量级"？
+    ├─ YES → 升精度分支：Cast→FP32 计算→Cast，需额外临时 Buffer
+    └─ NO  → 原 dtype 直接计算分支
+  两分支的 tiling/buffer 细节见 [tiling.md](tiling.md)
 ```
+
+**Step 2 策略出处**：半精度"大数吃小数"默认规则详见 [api-arithmetic.md §场景3](../../../ascendc-api-best-practices/references/api-arithmetic.md#场景3半精度加法精度优化)。tiling-design 负责落地（bufferNum、ubFormer、伪代码），api-best-practices 负责策略权威。
 
 ---
 
@@ -32,5 +41,6 @@ EleWise（Elementwise）：输入输出 Shape 相同，逐元素独立计算，�
 
 | 主题 | 文档 |
 |------|------|
-| EleWise Tiling 详细计算（常量、公式、模板） | [tiling.md](tiling.md) |
+| EleWise Tiling 详细计算（常量、公式、模板、dtype 分支） | [tiling.md](tiling.md) |
+| 半精度升精度策略原文 | [api-arithmetic.md §场景3](../../../ascendc-api-best-practices/references/api-arithmetic.md#场景3半精度加法精度优化) |
 | Broadcast 场景路由（输入 Shape 不同时） | [../broadcast/patterns.md](../broadcast/patterns.md) |
