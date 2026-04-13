@@ -1,32 +1,45 @@
 # CANNBot Skills
 
-## 项目概述
+## 📢 项目概述
 
 ### 项目定位
 
-**CANNBot** 是面向CANN开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的Skills模块，目前已实现 Ascend C 算子开发全流程覆盖，未来将拓展至 CANN 更多技术领域。
+**CANNBot** 是面向CANN开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的Skills模块，目前已实现 Ascend C / PyPTO 算子开发全流程覆盖，未来将拓展至 CANN 更多技术领域。
 
 ### 目标用户
 
 - CANN 社区开发者
 - 昇腾 NPU 平台 AI 应用开发者
-- Ascend C 算子开发者
+- Ascend C / PyPTO 算子开发者
 - 希望贡献 Skills/Agents 的社区贡献者
 
-## 快速开始
+## ⚡️快速开始
 
 ### 方式一：脚本安装（推荐）
+
+**Ascend C 算子开发**
 
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
 git clone https://gitcode.com/cann/skills.git
-cd skills/teams/ops-direct-invoke
+cd skills/ops/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
 ```
 
-详细说明见 [teams/ops-direct-invoke/quickstart.md](teams/ops-direct-invoke/quickstart.md)。
+详细说明见 [ops/teams/ops-direct-invoke/quickstart.md](ops/teams/ops-direct-invoke/quickstart.md)。
+
+**PyPTO 算子开发**
+
+```bash
+git clone https://gitcode.com/cann/skills.git
+cd skills/ops/teams/pypto-op-orchestrator
+bash init.sh project opencode   # OpenCode 用户（默认）
+bash init.sh project claude     # Claude Code 用户
+```
+
+详细说明见 [ops/teams/pypto-op-orchestrator/quickstart.md](ops/teams/pypto-op-orchestrator/quickstart.md)。
 
 ### 方式二：手动安装
 
@@ -36,7 +49,7 @@ bash init.sh project claude     # Claude Code 用户
 git clone https://gitcode.com/cann/skills.git
 cd skills
 # OpenCode 用户
-mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .opencode/agents
+mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
 # Claude 用户：将 .opencode 替换为 .claude
 ```
 
@@ -48,22 +61,28 @@ mkdir -p .opencode && ln -s ../skills .opencode/skills && ln -s ../agents .openc
 opencode
 ```
 
-## 项目架构设计
+## 🔍 项目架构设计
 
 ### 整体架构
 
 ```
 skills/
-├── skills/                      # 技能模块库
-├── agents/                      # 子 Agent
-├── teams/                       # 多 Agent 协同
-│   └── ops-direct-invoke/      # 算子直调开发流程
-└── tests/                       # 自动化测试框架
+├── ops/                    # 算子 Skills/Agents/Teams（正式版）
+│   ├── skills/             # 算子技能模块（Ascend C + PyPTO）
+│   ├── agents/             # 子 Agent
+│   └── teams/              # 多 Agent 协同
+│       ├── ops-direct-invoke/   # 算子 <<<>>> 直调开发流程
+│       └── pypto-op-orchestrator/  # PyPTO 算子开发流程
+├── ops-lab/               # 算子 Skills/Agents（实验/非正式版）
+├── model/                 # 模型优化
+└── tests/                 # 自动化测试框架
 ```
 
 ### 逻辑架构视图
 
 项目遵循三层架构：Teams 编排 Agents，Agents 绑定 Skills。以下视图展示各层组件及其关联关系。
+
+#### Ascend C 算子开发
 
 ```
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -128,7 +147,61 @@ skills/
 
 > 标注 ⬆ 的组件在规划中，后续会在社区上线
 
-## Skills 技能库
+#### PyPTO 算子开发
+
+```
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                              TEAMS（应用编排层）                             ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                              ║
+║                    ┌─────────────────────────────────┐                       ║
+║                    │      pypto-op-orchestrator      │                       ║
+║                    │      PyPTO 算子开发流程         │                       ║
+║                    └──────┬──────────┬──────────┬────┘                       ║
+║                           │          │          │                            ║
+╚═══════════════════════════╪══════════╪══════════╪════════════════════════════╝
+                            │          │          │
+                            ▼          ▼          ▼
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                             AGENTS（角色执行层）                             ║
+╠══════════════════════════════════════════════════════════════════════════════╣
+║                                                                              ║
+║             ┌──────────────┐  ┌──────────────┐  ┌──────────────┐             ║
+║             │  analyst     │  │  developer   │  │  perf-tuner  │             ║
+║             │  需求与设计  │  │  实现与精度  │  │  性能调优    │             ║
+║             └──────────────┘  └──────────────┘  └──────────────┘             ║
+║                                                                              ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+                     │ │ │           │ │ │           │ │ │
+                     ▼ ▼ ▼           ▼ ▼ ▼           ▼ ▼ ▼
+╔═══════════════════════════════════════════════════════════════════════════════╗
+║                             SKILLS（知识能力层）                              ║
+╠═══════════════════════════════════════════════════════════════════════════════╣
+║                                                                               ║
+║  ┌─ 需求与设计 ────────────────────────────────────────────────────────────┐  ║
+║  │  intent-understand    需求意图理解与规格生成                            │  ║
+║  │  api-explore          API 可行性探索与分析                              │  ║
+║  │  op-design            算子方案设计生成                                  │  ║
+║  └─────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                               ║
+║  ┌─ 实现与验证 ────────────────────────────────────────────────────────────┐  ║
+║  │  golden-generate      Golden 参考实现生成                               │  ║
+║  │  op-develop           算子代码实现与调试                                │  ║
+║  │  precision-debug      精度问题诊断                                      │  ║
+║  │  precision-compare    精度对比分析                                      │  ║
+║  └─────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                               ║
+║  ┌─ 性能调优 ──────────────────────────────────────────────────────────────┐  ║
+║  │  op-perf-tune         算子性能分析与调优                                │  ║
+║  └─────────────────────────────────────────────────────────────────────────┘  ║
+║                                                                               ║
+╚═══════════════════════════════════════════════════════════════════════════════╝
+```
+
+
+## 🚀 Skills 技能库
+
+### Ascend C 算子开发
 
 | Skill | 功能 |
 |-------|------|
@@ -150,7 +223,22 @@ skills/
 | **ops-precision-standard** | 算子精度标准，按 dtype 分类提供 atol/rtol 精度比对标准 |
 | **ascendc-docs-gen** | 算子文档写作参考，支持需求分析、详细设计等多个标准模版 |
 
-## Agents 智能代理
+### PyPTO 算子开发
+
+| Skill | 功能 |
+|-------|------|
+| **pypto-op-design** | 算子方案设计生成 |
+| **pypto-op-develop** | 算子代码实现与测试 |
+| **pypto-golden-generate** | Golden 参考实现生成 |
+| **pypto-intent-understand** | 需求意图理解与规格生成 |
+| **pypto-api-explore** | API 可行性探索与分析 |
+| **pypto-precision-debug** | 精度问题代码层排查 |
+| **pypto-precision-compare** | 精度中间结果对比分析 |
+| **pypto-op-perf-tune** | 算子性能分析与自动调优 |
+
+## 🚀 Agents 智能代理
+
+### Ascend C 算子开发
 
 | Agent | 功能 |
 |-------|------|
@@ -160,16 +248,26 @@ skills/
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
 
-## 测试框架
+### PyPTO 算子开发
+
+| Agent | 功能 |
+|-------|------|
+| **pypto-op-analyst** | 需求分析与方案设计 |
+| **pypto-op-developer** | 算子代码实现与精度调试 |
+| **pypto-op-perf-tuner** | 性能分析与调优 |
+
+## 🛠️ 测试框架
 
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
 详见 [tests/README.md](tests/README.md)。
 
-## 许可证
+
+## 📝 许可证
 
 本项目遵循华为 CANN 社区许可证协议，详见 [LICENSE](LICENSE) 文件。
 
-## 免责声明
+
+## 💖 免责声明
 
 感谢您关注 CANNBot Skills 项目！我们希望这些技能和知识能帮助您更好地进行 CANN 开发。
 
@@ -178,3 +276,18 @@ skills/
 1. **关于内容质量**：由于技术更新迭代，部分内容可能无法完全适用于所有场景。如果发现问题，欢迎提 Issue 告诉我们。
 
 2. **关于使用目的**：本仓库内容处于 experimental 状态，仅供技术参考和学习使用，建议在测试环境充分验证后再用于生产场景。
+
+
+## 🤝 联系我们
+ 	 
+本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
+ 	 
+### 需求、问题、咨询、任务、文档
+通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
+ 	 
+### 社区互动
+通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
+ 	 
+### 微信群
+![](./docs/contact-us.jpg)
+
