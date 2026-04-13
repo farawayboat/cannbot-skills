@@ -13,6 +13,7 @@ The master agent decides the final outcome only after an independent recheck.
 - Use a clean workspace
 - Apply the candidate patch, not the subagent cache
 - Run build before run
+- Require the expected output files to exist after run; missing outputs count as recheck failure
 - Recheck against the mandatory case set:
   - the minimal failing case
   - at least one unseen case
@@ -25,6 +26,8 @@ The master agent decides the final outcome only after an independent recheck.
 - `confirmed_unblocked` is only valid for runtime-anomaly symptoms: `AIC error`, `hang`, `timeout`, or `no-output`
 - Numeric issues must use `confirmed_fixed` or `candidate_fixed` depending on whether the unseen case and verify step pass
 - Numeric issues must not be labeled `confirmed_unblocked`
+- `confirmed_fixed` requires build, run, required outputs, and verify to pass
+- `confirmed_unblocked` requires build, run, and required outputs to pass, with no verify command available
 
 ## Stop Rule
 

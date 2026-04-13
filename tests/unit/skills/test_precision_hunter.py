@@ -111,6 +111,7 @@ def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> N
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
 WORKSPACE_HELPER = SKILL_ROOT / "scripts" / "workspace_helper.py"
 SNAPSHOT_DIFF = SKILL_ROOT / "scripts" / "snapshot_diff.py"
+RECHECK_RUNNER = SKILL_ROOT / "scripts" / "recheck_runner.py"
 
 
 def run_state_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -141,6 +142,22 @@ def run_snapshot_diff(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def run_cli(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(script), *args],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def run_ok(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    result = run_cli(script, *args)
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    return result
 
 
 def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
@@ -403,3 +420,129 @@ def test_snapshot_diff_rejects_missing_label(tmp_path: Path) -> None:
 
     assert result.returncode != 0
     assert "snapshot label does not exist: missing" in result.stderr
+
+
+def write_fake_operator_project(root: Path, *, run_mode: str, with_verify: bool, emit_output: bool = True) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "build.sh").write_text("#!/usr/bin/env bash\nmkdir -p build\nexit 0\n", encoding="utf-8")
+    run_script = (
+        "#!/usr/bin/env bash\n"
+        "set -eu\n"
+        "mkdir -p output\n"
+        f"mode={run_mode}\n"
+        "if [ \"$mode\" = timeout ]; then sleep 2; exit 0; fi\n"
+        "if [ \"$mode\" = aic_error ]; then echo \"AIC error\" >&2; exit 1; fi\n"
+    )
+    if emit_output:
+        run_script += "printf 'ok' > output/result.txt\n"
+    run_script += "exit 0\n"
+    (root / "run.sh").write_text(run_script, encoding="utf-8")
+    if with_verify:
+        (root / "verify.py").write_text(
+            "from pathlib import Path\n"
+            "path = Path('output/result.txt')\n"
+            "print('PASS' if path.exists() else 'FAIL')\n",
+            encoding="utf-8",
+        )
+
+
+def test_recheck_runner_returns_confirmed_fixed_for_numeric_case(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=True)
+
+    result = run_ok(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "numeric_mismatch",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--verify-cmd",
+        "python3 verify.py",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "pass"
+    assert payload["confidence"] == "confirmed_fixed"
+    assert payload["runtime_symptom"] == ""
+    assert payload["failed_cases"] == []
+
+
+def test_recheck_runner_returns_confirmed_unblocked_for_runtime_case_without_verify(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=False)
+
+    result = run_ok(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "hang_timeout",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "pass"
+    assert payload["confidence"] == "confirmed_unblocked"
+    assert payload["runtime_symptom"] == ""
+    assert payload["failed_cases"] == []
+
+
+def test_recheck_runner_marks_fail_for_runtime_error(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="aic_error", with_verify=False)
+
+    result = run_cli(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "aic_error",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "fail"
+    assert payload["confidence"] == "candidate_fixed"
+    assert payload["runtime_symptom"] == "aic_error"
+    assert "run" in payload["failed_cases"][0]
+
+
+def test_recheck_runner_marks_fail_when_required_output_is_missing(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=False, emit_output=False)
+
+    result = run_cli(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "numeric_mismatch",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "fail"
+    assert payload["confidence"] == "candidate_fixed"
+    assert payload["runtime_symptom"] == "no_output"
+    assert payload["failed_cases"] == ["missing required output: output/result.txt"]
