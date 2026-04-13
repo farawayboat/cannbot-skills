@@ -150,21 +150,21 @@ SKILL.md 描述协议；`scripts/` 提供 state I/O、workspace 隔离、recheck
 
 ## 6. Master Agent 职责
 
-1. **Bootstrap session**  
+1. **Bootstrap session**
    读取 `state.json`（如存在）或新建。调用 memory skill 搜索相似 pattern。
 
-2. **Hypothesis generation**  
+2. **Hypothesis generation**
    从 (a) 速查表 + (b) memory hits + (c) failing case 的特征中提炼 ≤3 条互补的 hypothesis。
    每条 hypothesis 必须带：`short_title`、`root_cause_theory`、`expected_fix_area`、`verification_criterion`。
 
-3. **Dispatch**  
+3. **Dispatch**
    使用 `scripts/workspace.py prepare` 为每条 hypothesis 建独立 workspace（优先 git worktree；fallback rsync）。
    使用 Agent 工具（Claude Code 原生）一次性发起多个 sub Agent，**并行**调用。
 
-4. **Collect & recheck**  
+4. **Collect & recheck**
    等所有 sub 返回，读每个的 `report.json`。对 verdict=fixed 的 hypothesis，在独立 workspace 跑 `scripts/recheck.py` 做 master-level 复核。
 
-5. **Commit / loop**  
+5. **Commit / loop**
    - recheck pass：写 memory `pattern`，关闭 session 或进入下一任务；
    - recheck fail：写 memory `anti_pattern` + `counter_evidence`，如 budget 可用则开启下一轮 hypothesis；
    - budget 耗尽：转入 escalation（调用 `escalation_playbook` 中的人工介入流程）。
