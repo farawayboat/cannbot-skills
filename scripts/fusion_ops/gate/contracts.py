@@ -17,6 +17,8 @@ import re
 import sys
 from pathlib import Path
 
+from scripts.fusion_ops.gate.direct_invoke import DIRECT_PROJECT_FILES
+
 
 # ---------------------------------------------------------------------------
 # Constants (dtype whitelist from generate_skeleton.py DTYPE_MAP)
@@ -188,7 +190,7 @@ def _check_dtypes(dtypes, context: str, errors: list):
 # Design.md validation
 # ---------------------------------------------------------------------------
 
-def validate_design(path: str) -> tuple[bool, list[str]]:
+def validate_design(path: str, mode: str = "full") -> tuple[bool, list[str]]:
     """Validate design.md structure and completeness."""
     errors = []
     path = Path(path)
@@ -219,10 +221,23 @@ def validate_design(path: str) -> tuple[bool, list[str]]:
     if not file_list_found:
         errors.append("design.md missing file list section (文件清单/File List)")
 
-    # Must reference at least one source file
-    source_refs = re.findall(r'\b\w+(?:_apt)?\.(?:cpp|h)\b', content)
-    if not source_refs:
-        errors.append("design.md does not reference any .cpp or .h source files")
+    if mode == "direct":
+        if not re.findall(rf"\b{re.escape(path.parent.name)}\.asc\b", content):
+            errors.append("design.md does not reference the direct-invoke .asc kernel file")
+
+        missing_refs = [
+            rel_path for rel_path in DIRECT_PROJECT_FILES
+            if rel_path not in content
+        ]
+        for rel_path in missing_refs:
+            errors.append(
+                f"design.md missing direct-mode file reference: '{rel_path}'"
+            )
+    else:
+        # Must reference at least one source file
+        source_refs = re.findall(r'\b\w+(?:_apt)?\.(?:cpp|h)\b', content)
+        if not source_refs:
+            errors.append("design.md does not reference any .cpp or .h source files")
 
     # No placeholder markers
     for pattern in PLACEHOLDER_PATTERNS:

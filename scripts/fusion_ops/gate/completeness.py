@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from scripts.fusion_ops.config import cfg
+from scripts.fusion_ops.gate.direct_invoke import check_direct_scaffold
 
 OUTPUT_DIR = cfg.output_dir
 
@@ -219,6 +220,22 @@ def check_design_completeness(
                         )
             except (json.JSONDecodeError, KeyError):
                 pass  # Spec parse error is not a completeness failure
+
+    return errors
+
+
+def check_direct_project_completeness(project_dir: Path, op_name: str) -> list[str]:
+    """Check that a direct-invoke project has the minimum runnable scaffold."""
+    errors = check_direct_scaffold(project_dir, op_name)
+
+    asc_path = project_dir / f"{op_name}.asc"
+    if asc_path.exists():
+        content = asc_path.read_text(encoding="utf-8", errors="replace")
+        if len(content.splitlines()) < 20:
+            errors.append(
+                f"{asc_path.name}: direct-invoke kernel too short "
+                f"({len(content.splitlines())} lines, minimum 20)"
+            )
 
     return errors
 

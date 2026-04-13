@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from scripts.fusion_ops.config import cfg
+from scripts.fusion_ops.gate.direct_invoke import parse_fragment_table
 
 OUTPUT_DIR = cfg.output_dir
 WORKSPACE = cfg.workspace_root
@@ -205,6 +206,29 @@ def check_design_vs_spec(op_name: str) -> list[str]:
         errors.append(
             f"TEMPLATE CARD GAP: spec lists reference_template_card '{ref_tpl}' "
             f"but design.md does not mention it — designer may not have loaded the template"
+        )
+
+    return errors
+
+
+def check_direct_design_vs_state(design_path: str | Path, fragment_mode: bool) -> list[str]:
+    """Verify that direct-mode fragment state matches design.md content."""
+    path = Path(design_path)
+    if not path.exists():
+        return [f"design.md not found: {path}"]
+
+    content = path.read_text(encoding="utf-8", errors="replace")
+    fragment_names = parse_fragment_table(content)
+    has_kernel_decomposition = "## Kernel Decomposition" in content
+
+    errors = []
+    if fragment_mode and not fragment_names:
+        errors.append(
+            "fragment_mode enabled but design.md does not contain a valid Fragment Table"
+        )
+    if not fragment_mode and has_kernel_decomposition and fragment_names:
+        errors.append(
+            "fragment_mode disabled but design.md declares Kernel Decomposition fragments"
         )
 
     return errors
