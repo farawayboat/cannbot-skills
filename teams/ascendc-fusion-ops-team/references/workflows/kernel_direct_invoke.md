@@ -195,6 +195,7 @@ python scripts/fusion_ops/knowledge/search_knowledge.py \
 ```
 MasterAgent Read `output/{op_name}/knowledge/master_design.md` 后用于设计阶段。
 
+- 编译知识卡片路径：`docs/knowledge/notes/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（由 `search_knowledge.py` 按需命中并注入，不要求子 agent 自行全量读取）
 - 算子卡片（参考算子）: `docs/knowledge/notes/operator_cards/{ref_op}.md`（如存在，按需单读，不通过 search_knowledge）
 
 > 变量说明：`PLATFORM = 950-regbase | 910b-membase`（由 D1 确定的 kernel_mode 决定）

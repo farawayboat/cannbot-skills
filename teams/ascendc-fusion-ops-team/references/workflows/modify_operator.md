@@ -75,6 +75,7 @@ python scripts/fusion_ops/env_check.py --cann-path {ASCEND_HOME_PATH} --repo {wo
 MasterAgent 直接 Read 知识文件（与新建模式 Step 2.1a 相同，见 new_operator.md § 2.1a），并行 dispatch 资料搜集子 agent（参考算子源码 + 结构规范 + Tiling 策略），汇总后直接写 design.md。
 
 > 注意：MasterAgent 在确定变更涉及的计算模式（{PATTERN}）后，通过 `python scripts/fusion_ops/search_knowledge.py --pattern {PATTERN} --platform {PLATFORM_SUFFIX}` 检索相关知识卡片。
+> 编译知识卡片路径：`docs/knowledge/notes/knowledge_cards_{PATTERN}_{PLATFORM_SUFFIX}.md`（由 MasterAgent 按需检索并注入，不要求子 agent 自行全量读取）
 - design.md 必须包含"变更说明"章节：已有架构概述、变更点列表、不变点列表、回归风险分析
 - 产出：`output/<op_name>/design.md`
 - **门禁检查**：`python scripts/fusion_ops/gate/check.py --gate post_design --op {op_name}`
