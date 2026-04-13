@@ -21,6 +21,7 @@ VERDICT_ALIASES = {
     "blocked": "inconclusive",
     "needs_more_evidence": "inconclusive",
 }
+ALLOWED_VERDICTS = frozenset(VERDICT_ORDER)
 
 
 def load_payload(path: Path) -> dict[str, Any]:
@@ -32,7 +33,10 @@ def load_payload(path: Path) -> dict[str, Any]:
 
 def normalize_verdict(verdict: Any) -> str:
     raw = str(verdict or "").strip()
-    return VERDICT_ALIASES.get(raw, raw)
+    normalized = VERDICT_ALIASES.get(raw, raw)
+    if normalized not in ALLOWED_VERDICTS:
+        raise ValueError(f"unknown verdict: {raw}")
+    return normalized
 
 
 def normalize_reports(items: Any) -> list[dict[str, Any]]:
@@ -81,7 +85,7 @@ def classify_next_action(best_verdict: str) -> tuple[str, str]:
     if best_verdict == "confirmed_unblocked":
         return "ready_to_close", "master_recheck_complete"
     if best_verdict == "candidate_fixed":
-        return "awaiting_master_recheck", "master_recheck_complete"
+        return "awaiting_master_recheck", "run_master_recheck"
     return "needs_next_round", "next_round_or_close"
 
 
@@ -155,7 +159,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    merged = merge_reports(load_payload(args.reports))
+    try:
+        merged = merge_reports(load_payload(args.reports))
+    except ValueError as exc:
+        sys.stderr.write(f"{exc}\n")
+        return 1
+
     rendered = json.dumps(merged, ensure_ascii=False, indent=2) + "\n"
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

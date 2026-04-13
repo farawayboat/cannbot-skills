@@ -969,6 +969,58 @@ def test_report_merge_prefers_confirmed_over_candidate_and_keeps_refuted(tmp_pat
     assert "avoid reusing this path without new evidence" in payload["next_steps"]
 
 
+def test_report_merge_candidate_fixed_branch_requests_master_recheck(tmp_path: Path) -> None:
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "numeric_mismatch",
+                "reports": [
+                    {
+                        "hypothesis_id": "H1",
+                        "title": "Tail padding fix",
+                        "verdict": "candidate_fixed",
+                        "summary": "child workspace verify passed",
+                        "next_step": "run clean recheck on unseen case",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(reports_path)).stdout)
+    assert payload["best_verdict"] == "candidate_fixed"
+    assert payload["status"] == "awaiting_master_recheck"
+    assert payload["recommended_next_action"] == "run_master_recheck"
+    assert payload["next_steps"] == ["run clean recheck on unseen case"]
+
+
+def test_report_merge_rejects_unknown_verdict(tmp_path: Path) -> None:
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "reports": [
+                    {
+                        "hypothesis_id": "H1",
+                        "title": "Bogus verdict case",
+                        "verdict": "totally_fixed_for_real",
+                        "summary": "invalid verdict should fail",
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(REPORT_MERGE, "--reports", str(reports_path))
+    assert result.returncode != 0
+    assert "unknown verdict" in result.stderr
+    assert "totally_fixed_for_real" in result.stderr
+
+
 def test_end_to_end_merge_output_matches_session_report_shape(tmp_path: Path) -> None:
     source = tmp_path / "target"
     write_fake_operator_project(source, run_mode="ok", with_verify=True)
