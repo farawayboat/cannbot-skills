@@ -15,11 +15,27 @@
 
 ## ⚡️快速开始
 
-### 方式一：Plugin Marketplace（Claude Code 用户推荐）
+### 方式一：OpenCode Plugin 安装（OpenCode 用户推荐）
+
+```bash
+# 一条命令安装（项目级）
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
+
+# 或全局安装（所有项目可用）
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
+```
+
+安装完成后重启 OpenCode 即可使用。也可以告诉 OpenCode 自动安装：
+
+```
+Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/raw/branch/dev_opencode/.opencode/INSTALL.md
+```
+
+### 方式二：Plugin Marketplace（Claude Code 用户推荐）
 
 ```bash
 # 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/cann/skills.git
+/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
 
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cann-skills
@@ -35,14 +51,14 @@
 # 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
 ```
 
-### 方式二：脚本安装
+### 方式三：脚本安装
 
 **Ascend C 算子开发**
 
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills/ops/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -53,7 +69,7 @@ bash init.sh project claude     # Claude Code 用户
 **PyPTO 算子开发**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills/ops/teams/pypto-op-orchestrator
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -61,12 +77,12 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [ops/teams/pypto-op-orchestrator/quickstart.md](ops/teams/pypto-op-orchestrator/quickstart.md)。
 
-### 方式三：手动安装
+### 方式四：手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills
 # OpenCode 用户
 mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
