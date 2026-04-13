@@ -2,10 +2,13 @@
 """SubagentStop hook: implementer 自验证检查 + 外循环重试限制"""
 
 import json
+import logging
 import os
 import re
-import subprocess
 import sys
+
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(message)s")
+logger = logging.getLogger(__name__)
 
 SELF_VERIFY_KEYWORDS_FULL = ["参考 skill", "代码加载", "编译", "推理", "输出"]
 SELF_VERIFY_KEYWORDS_DEBUG = ["编译", "推理"]
@@ -25,20 +28,20 @@ RETRY_LIMIT_MSG = "重试上限：当前阶段已执行 {n} 轮 implementer/revi
 
 
 def find_progress_md(cwd):
-    """找最近修改的 progress.md"""
+    """找最近修改的 progress.md（纯 Python 实现，无外部命令依赖）"""
+    candidates = []
     try:
-        result = subprocess.run(
-            ["find", cwd, "-name", "progress.md", "-not", "-path", "*/.git/*",
-             "-not", "-path", "*/progress_history.md"],
-            capture_output=True, text=True, timeout=5,
-        )
-        files = [f.strip() for f in result.stdout.strip().split("\n") if f.strip()]
-        if not files:
-            return None
-        files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
-        return files[0]
-    except Exception:
+        for dirpath, _dirs, filenames in os.walk(cwd):
+            if "/.git/" in dirpath or dirpath.endswith("/.git"):
+                continue
+            if "progress.md" in filenames:
+                candidates.append(os.path.join(dirpath, "progress.md"))
+    except OSError:
         return None
+    if not candidates:
+        return None
+    candidates.sort(key=lambda f: os.path.getmtime(f), reverse=True)
+    return candidates[0]
 
 
 def get_current_stage(content):
@@ -121,7 +124,7 @@ def main():
     ]:
         reason = check()
         if reason:
-            print(reason, file=sys.stderr)
+            logger.error(reason)
             sys.exit(2)
 
     sys.exit(0)

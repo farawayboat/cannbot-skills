@@ -2,8 +2,12 @@
 """PreToolUse hook: 角色越界文件保护 + 改代码前必读 progress.md"""
 
 import json
+import logging
 import os
 import sys
+
+logging.basicConfig(stream=sys.stderr, level=logging.WARNING, format="%(message)s")
+logger = logging.getLogger(__name__)
 import fnmatch
 
 # 保护模式：agent_type -> 不允许修改的文件模式列表
@@ -78,7 +82,7 @@ def main():
     for check in [check_role_protection, check_read_progress_first]:
         reason = check(data)
         if reason:
-            print(reason, file=sys.stderr)
+            logger.error(reason)
             sys.exit(2)
 
     sys.exit(0)
