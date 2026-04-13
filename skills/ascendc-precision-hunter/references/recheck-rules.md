@@ -13,8 +13,19 @@ The master agent decides the final outcome only after an independent recheck.
 - Use a clean workspace
 - Apply the candidate patch, not the subagent cache
 - Run build before run
+- Recheck against the mandatory case set:
+  - the minimal failing case
+  - at least one unseen case
+  - a regression subset
 - Run verify when available
 - Reject any result that depends only on the subagent report
+
+## Outcome Scope
+
+- `confirmed_unblocked` is only valid for runtime-anomaly symptoms: `AIC error`, `hang`, `timeout`, or `no-output`
+- Numeric issues must use `confirmed_fixed` or `candidate_fixed` depending on whether the unseen case and verify step pass
+- Numeric issues must not be labeled `confirmed_unblocked`
+- Numeric issues must use `confirmed_fixed` or `candidate_fixed`
 
 ## Stop Rule
 

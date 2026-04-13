@@ -14,7 +14,43 @@
       "type": "array",
       "items": {
         "type": "object",
-        "additionalProperties": true
+        "required": [
+          "attempt_index",
+          "summary",
+          "build_log_ref",
+          "run_log_ref",
+          "diff_ref",
+          "verdict"
+        ],
+        "properties": {
+          "attempt_index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "summary": {
+            "type": "string"
+          },
+          "build_log_ref": {
+            "type": "string"
+          },
+          "run_log_ref": {
+            "type": "string"
+          },
+          "diff_ref": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["fixed", "not_fixed", "blocked", "needs_more_evidence"]
+          },
+          "changed_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       }
     },
     "files_changed": {

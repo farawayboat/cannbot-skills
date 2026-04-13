@@ -59,3 +59,41 @@ def test_precision_hunter_state_schema_declares_required_fields() -> None:
     assert "session" in schema["required"]
     assert "symptom_kind" in schema["required"]
     assert "execution_limits" in schema["required"]
+
+
+def test_precision_hunter_recheck_rules_require_mandatory_case_set() -> None:
+    text = (SKILL_ROOT / "references" / "recheck-rules.md").read_text(encoding="utf-8")
+
+    assert "minimal failing case" in text
+    assert "at least one unseen case" in text
+    assert "regression subset" in text
+    assert "confirmed_unblocked" in text
+    assert "AIC error" in text
+    assert "hang" in text
+    assert "timeout" in text
+    assert "no-output" in text
+    assert "Numeric issues must use" in text
+    assert "confirmed_fixed" in text
+    assert "candidate_fixed" in text
+    assert "Numeric issues must not be labeled `confirmed_unblocked`" in text
+
+
+def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> None:
+    schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
+    attempt_schema = schema["properties"]["attempts"]["items"]
+
+    assert attempt_schema["type"] == "object"
+    assert attempt_schema["required"] == [
+        "attempt_index",
+        "summary",
+        "build_log_ref",
+        "run_log_ref",
+        "diff_ref",
+        "verdict",
+    ]
+    assert "build_log_ref" in attempt_schema["properties"]
+    assert "run_log_ref" in attempt_schema["properties"]
+    assert "diff_ref" in attempt_schema["properties"]
+    assert attempt_schema["additionalProperties"] is False
+    assert "changed_files" in attempt_schema["properties"]
+    assert schema["required"] == ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"]
