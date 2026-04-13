@@ -44,7 +44,7 @@ bash init.sh project claude     # Claude Code 用户
 
 **NPU 模型推理优化**
 
-适用于 LLM/多模态模型的 NPU 推理端到端优化场景。
+适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
 
 ```bash
 git clone https://gitcode.com/cann/skills.git

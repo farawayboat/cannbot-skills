@@ -21,7 +21,7 @@ permission:
 
 # NPU 模型推理优化
 
-结合 CANN 平台原子化优化特性与 cann-recipes-infer 仓库的模型优化实践，提供 LLM/多模态模型端到端推理优化能力。支持 TP/EP/DP 并行策略组合、`ge_graph` 和 `eager` 执行模式，覆盖多流并行、融合算子、KVCache/FA、图模式适配等优化路径。
+结合 CANN 平台原子化优化特性与 cann-recipes-infer 仓库的模型优化实践，提供端到端推理优化能力。支持 TP/EP/DP 并行策略组合、`ge_graph` 和 `eager` 执行模式，覆盖多流并行、融合算子、KVCache/FA、图模式适配等优化路径。
 
 ---
 
