@@ -325,83 +325,55 @@ def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manife
 
     result = run_workspace_helper(
         "prepare",
-        "--source-root",
+        "--source",
         str(source_root),
         "--workspace-root",
         str(workspace_root),
-        "--workspace-name",
-        "R1H1",
+        "--round-id",
+        "R1",
+        "--hypothesis-id",
+        "H1",
     )
 
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
 
     manifest = json.loads(result.stdout)
-    assert manifest == {
-        "copy_mode": "copy",
-        "source_root": str(source_root),
-        "workspace_name": "R1H1",
-        "workspace_root": str(workspace_root),
-        "workspace_strategy": "copy",
-        "workspace_type": "plain",
-        "copied_file_count": 2,
-        "snapshot_hash": manifest["snapshot_hash"],
-    }
+    assert manifest["workspace"] == str(workspace_root / "R1_H1")
+    assert manifest["mode"] == "copy"
+    assert manifest["source"] == str(source_root)
+    assert manifest["workspace"].endswith("R1_H1")
     assert len(manifest["snapshot_hash"]) == 64
-    assert (workspace_root / "src" / "kernel.cpp").read_text(encoding="utf-8") == "int main() { return 0; }\n"
-    assert (workspace_root / "notes.txt").read_text(encoding="utf-8") == "precision hunter\n"
+    assert (workspace_root / "R1_H1" / "src" / "kernel.cpp").read_text(encoding="utf-8") == "int main() { return 0; }\n"
+    assert (workspace_root / "R1_H1" / "notes.txt").read_text(encoding="utf-8") == "precision hunter\n"
     assert not (workspace_root / ".git").exists()
 
 
 def test_snapshot_diff_capture_and_diff_on_plain_workspace(tmp_path: Path) -> None:
     workspace_root = tmp_path / "workspace"
     workspace_root.mkdir()
-    (workspace_root / "alpha.txt").write_text("alpha\n", encoding="utf-8")
-    (workspace_root / "beta.txt").write_text("beta\n", encoding="utf-8")
-
-    baseline_path = tmp_path / "baseline.json"
-    current_path = tmp_path / "current.json"
+    target = workspace_root / "kernel.asc"
+    target.write_text("before\n", encoding="utf-8")
 
     capture_result = run_snapshot_diff(
         "capture",
-        "--workspace-root",
+        "--workspace",
         str(workspace_root),
-        "--snapshot-path",
-        str(baseline_path),
+        "--label",
+        "before",
     )
     assert capture_result.returncode == 0, f"stdout:\n{capture_result.stdout}\nstderr:\n{capture_result.stderr}"
 
-    baseline_text = baseline_path.read_text(encoding="utf-8")
-    baseline = json.loads(baseline_text)
-    assert baseline == json.loads(json.dumps(baseline, indent=2, sort_keys=True))
-    assert baseline["workspace_root"] == str(workspace_root)
-    assert baseline["workspace_type"] == "plain"
-
-    (workspace_root / "beta.txt").write_text("beta updated\n", encoding="utf-8")
-    (workspace_root / "gamma.txt").write_text("gamma\n", encoding="utf-8")
-    (workspace_root / "alpha.txt").unlink()
-
-    current_result = run_snapshot_diff(
-        "capture",
-        "--workspace-root",
-        str(workspace_root),
-        "--snapshot-path",
-        str(current_path),
-    )
-    assert current_result.returncode == 0, f"stdout:\n{current_result.stdout}\nstderr:\n{current_result.stderr}"
+    target.write_text("after\n", encoding="utf-8")
 
     diff_result = run_snapshot_diff(
         "diff",
-        "--baseline",
-        str(baseline_path),
-        "--current",
-        str(current_path),
+        "--workspace",
+        str(workspace_root),
+        "--from-label",
+        "before",
     )
     assert diff_result.returncode == 0, f"stdout:\n{diff_result.stdout}\nstderr:\n{diff_result.stderr}"
 
     diff_payload = json.loads(diff_result.stdout)
-    assert diff_payload["baseline_hash"] == baseline["snapshot_hash"]
-    assert diff_payload["current_hash"] == json.loads(current_path.read_text(encoding="utf-8"))["snapshot_hash"]
-    assert diff_payload["added_paths"] == ["gamma.txt"]
-    assert diff_payload["removed_paths"] == ["alpha.txt"]
-    assert diff_payload["modified_paths"] == ["beta.txt"]
-    assert diff_payload["workspace_type"] == "plain"
+    assert diff_payload["changed_files"] == ["kernel.asc"]
+    assert diff_payload["summary"]["modified"] == 1

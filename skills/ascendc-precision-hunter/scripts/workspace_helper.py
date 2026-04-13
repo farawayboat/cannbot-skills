@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import argparse
-import json
 import hashlib
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -13,7 +13,7 @@ from typing import Any
 def iter_workspace_files(root: Path) -> list[Path]:
     files: list[Path] = []
     for path in root.rglob("*"):
-        if path.is_file() and path.name != ".DS_Store":
+        if path.is_file() and ".precision_hunter_snapshots" not in path.parts:
             files.append(path)
     return sorted(files, key=lambda item: item.relative_to(root).as_posix())
 
@@ -35,40 +35,36 @@ def hash_workspace(root: Path) -> tuple[str, int]:
     return digest.hexdigest(), count
 
 
-def copy_workspace(source_root: Path, workspace_root: Path) -> None:
-    if workspace_root.exists():
-        raise ValueError(f"workspace root already exists: {workspace_root}")
-    workspace_root.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(
-        source_root,
-        workspace_root,
-        ignore=shutil.ignore_patterns(".git"),
-        dirs_exist_ok=False,
-    )
+def prepare_workspace(source: Path, workspace_root: Path, round_id: str, hypothesis_id: str) -> Path:
+    target = workspace_root / f"{round_id}_{hypothesis_id}"
+    if target.exists():
+        shutil.rmtree(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source, target)
+    return target
 
 
 def cmd_prepare(args: argparse.Namespace) -> int:
-    source_root = args.source_root.resolve()
+    source = args.source.resolve()
     workspace_root = args.workspace_root.resolve()
 
-    if not source_root.exists():
-        raise FileNotFoundError(f"source root does not exist: {source_root}")
-    if not source_root.is_dir():
-        raise ValueError(f"source root must be a directory: {source_root}")
+    if not source.exists():
+        raise FileNotFoundError(f"source does not exist: {source}")
+    if not source.is_dir():
+        raise ValueError(f"source must be a directory: {source}")
 
-    copy_workspace(source_root, workspace_root)
-    snapshot_hash, file_count = hash_workspace(workspace_root)
-    manifest: dict[str, Any] = {
-        "copy_mode": args.copy_mode,
-        "source_root": str(source_root),
-        "workspace_name": args.workspace_name,
-        "workspace_root": str(workspace_root),
-        "workspace_strategy": "copy",
-        "workspace_type": "plain",
-        "copied_file_count": file_count,
+    workspace = prepare_workspace(source, workspace_root, args.round_id, args.hypothesis_id)
+    snapshot_hash, file_count = hash_workspace(workspace)
+    payload: dict[str, Any] = {
+        "workspace": str(workspace),
+        "mode": "copy",
+        "source": str(source),
+        "round_id": args.round_id,
+        "hypothesis_id": args.hypothesis_id,
+        "file_count": file_count,
         "snapshot_hash": snapshot_hash,
     }
-    sys.stdout.write(json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
     return 0
 
 
@@ -76,11 +72,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Prepare isolated precision hunter workspaces")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    prepare_parser = subparsers.add_parser("prepare", help="copy a source tree into an isolated workspace")
-    prepare_parser.add_argument("--source-root", type=Path, required=True)
+    prepare_parser = subparsers.add_parser("prepare", help="copy a source tree into a derived workspace")
+    prepare_parser.add_argument("--source", type=Path, required=True)
     prepare_parser.add_argument("--workspace-root", type=Path, required=True)
-    prepare_parser.add_argument("--workspace-name", required=True)
-    prepare_parser.add_argument("--copy-mode", default="copy", choices=("copy",))
+    prepare_parser.add_argument("--round-id", required=True)
+    prepare_parser.add_argument("--hypothesis-id", required=True)
     prepare_parser.set_defaults(func=cmd_prepare)
 
     return parser
