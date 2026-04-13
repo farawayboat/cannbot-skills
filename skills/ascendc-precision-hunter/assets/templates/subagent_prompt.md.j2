@@ -1,0 +1,21 @@
+{{ system_summary }}
+
+## Hypothesis
+- id: {{ hypothesis_id }}
+- title: {{ hypothesis_title }}
+- root_cause_theory: {{ root_cause_theory }}
+- expected_fix_area: {{ expected_fix_area }}
+- verification_criterion: {{ verification_criterion }}
+
+## Observation Plan
+{% for item in observation_plan -%}
+- {{ item }}
+{% endfor %}
+
+## Constraints
+- Work only in {{ workspace_path }}
+- Do not read or write shared state
+- Stop after {{ attempts_max }} attempts
+
+## Output
+Write the report to {{ report_path }}.

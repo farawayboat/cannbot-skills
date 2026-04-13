@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["schema_version", "session", "symptom_kind", "rounds", "execution_limits"],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "session": {
+      "type": "object",
+      "required": ["op_name"],
+      "properties": {
+        "op_name": {
+          "type": "string"
+        },
+        "workspace_root": {
+          "type": "string"
+        },
+        "state_path": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "symptom_kind": {
+      "type": "string",
+      "enum": ["numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"]
+    },
+    "rounds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "execution_limits": {
+      "type": "object",
+      "required": ["hypotheses_per_round", "attempts_per_hypothesis", "next_round_requires_new_evidence"],
+      "properties": {
+        "hypotheses_per_round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "attempts_per_hypothesis": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        },
+        "next_round_requires_new_evidence": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

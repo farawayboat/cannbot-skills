@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"],
+  "properties": {
+    "hypothesis_id": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string",
+      "enum": ["fixed", "not_fixed", "blocked", "needs_more_evidence"]
+    },
+    "attempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "files_changed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "patch_summary": {
+      "type": "string"
+    },
+    "build_log": {
+      "type": "string"
+    },
+    "run_log": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true
+}
