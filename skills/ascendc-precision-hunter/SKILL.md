@@ -1,10 +1,6 @@
 ---
 name: ascendc-precision-hunter
-description: >-
-  Ascend C precision issue and operator-level AIC error / hang / timeout /
-  no-output diagnosis skill. Triggers: precision mismatch, all-zero output,
-  tail block errors, AIC error, hang, timeout, no-output, or requests to
-  locate issues with PRINTF / DumpTensor / GetValue/SetValue.
+description: Ascend C 精度 / runtime 调试技能。触发：精度不对、AIC error、hang、timeout、no-output，或需要用 PRINTF / DumpTensor / GetValue/SetValue 排查算子问题。
 ---
 
 # AscendC Precision Hunter
