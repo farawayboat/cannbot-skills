@@ -70,15 +70,19 @@ chmod +x Ascend-cann-${soc_name}-ops_${cann_version}_linux-${arch}.run
 ### 环境变量配置
 
 ```bash
-# 默认路径安装（root 用户）
-source /usr/local/Ascend/cann/set_env.sh
+# 默认路径安装（root 用户，推荐直接 source toolkit 根目录下的 set_env.sh）
+source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
 
-# 默认路径安装（非 root 用户）
-source $HOME/Ascend/cann/set_env.sh
+# 默认路径安装（非 root 用户，示例）
+source $HOME/Ascend/cann-9.0.0/cann-9.0.0/set_env.sh
 
 # 指定路径安装
-source ${install_path}/cann/set_env.sh
+source ${install_path}/ascend-toolkit/latest/set_env.sh
 ```
+
+推荐把 `ASCEND_HOME_PATH` 设为真正的 toolkit 根目录，而不是外层包装目录。判断标准是：
+- `$ASCEND_HOME_PATH/include` 应该存在
+- `which ccec` 应该能命中工具链
 
 建议将上述 source 命令添加到 `~/.bashrc` 或 `~/.zshrc` 中。
 
@@ -138,7 +142,7 @@ bash teams/ascendc-fusion-ops-team/references/setup/configure.sh
 
 `configure.sh` 会：
 1. 询问工作空间根目录（包含 ops-* 仓库的父目录）
-2. 自动检测 CANN 安装路径（优先使用 `$ASCEND_HOME_PATH`）
+2. 自动检测 CANN 安装路径（优先使用 `$ASCEND_HOME_PATH`，并优先使用 toolkit 根目录）
 3. 检测 4 个算子仓库是否存在
 4. 可选：配置自定义算子仓库（git URL + 分支）
 5. 生成 `config.yaml` 配置文件
@@ -266,11 +270,15 @@ python3 -m pytest tests/ -q
 ### 编译器 ccec 找不到
 
 ```bash
-source $ASCEND_HOME_PATH/bin/setenv.bash
+source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
 which ccec
 ```
 
-如仍找不到，检查 CANN 安装是否完整。
+如仍找不到，按下面顺序检查：
+- `echo $ASCEND_HOME_PATH` 是否指向真正的 toolkit 根目录
+- `ls $ASCEND_HOME_PATH/include` 是否存在
+- `find $ASCEND_HOME_PATH -name ccec` 是否能找到 `aarch64-linux/bin/ccec` 或 `tools/bisheng_compiler/bin/ccec`
+- 若 shell 启动时还在 source 旧路径（如 `/home/xxx/Ascend/cann/set_env.sh`），先删除旧配置再重新加载
 
 ### x86 平台注意事项
 
