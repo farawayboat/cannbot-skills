@@ -221,13 +221,27 @@ max-autotune 模式要求所有算子都有对应的 Ascend IR Converter 才能�
 
 ### 算子类型确认
 
-- **In-place 算子**（会修改输入数据，如 `add_`、`kv_cache` 原地修改）→ 需要额外实现函数化转换
+- **In-place 算子**（会修改输入数据，如 `add_`、`kv_cache` 原地修改）→ `mutates_args` 需声明被修改的参数名，`register_fake` 返回 `None`。函数化转换由 TorchAir 自动完成，无需手动实现
   - 读取 `docs/zh/custom_op_graph/in_place_op_cases.md`
 
-- **Out-of-place 算子**（结果写入新 tensor，如 `add`）→ 不需要函数化
+- **Out-of-place 算子**（结果写入新 tensor，如 `add`）→ `mutates_args=()`，`register_fake` 返回与输出同 shape/dtype 的空 tensor
   - 读取 `docs/zh/custom_op_graph/non_in_place_op_cases.md`
 
-- 已有 Eager 实现，插件化适配入图 → 读取 `docs/zh/custom_op_graph/op_plugin_adapt_torchair.md`
+### 已有 Eager 实现，适配入图
+
+根据算子注册方式选择适配路径：
+
+- **`torch.library.custom_op` 注册（Python 层）**：
+  - `register_fake` 写在用户脚本内，与算子定义同文件
+  - 读取 `docs/zh/custom_op_graph/op_adapt_torchair.md` + 对应算子类型文档（`non_in_place_op_cases.md` / `in_place_op_cases.md`）
+
+- **`op_plugin` 注册（C++ 层）**：
+  - `register_fake` 常见位置：`pytorch/third_party/op-plugin/op_plugin/python/meta/_fake_registrations.py`（作为默认提示，用户可指定其他位置）
+  - 读取 `docs/zh/custom_op_graph/op_plugin_adapt_torchair.md`
+
+register_fake 编写策略：向用户请求 kernel 实现或算子签名（输入/输出 tensor 的 shape、dtype 关系），据此编写 Meta 推导函数；若用户无法提供，给出骨架并标注 `# TODO: 根据算子逻辑推导输出 shape/dtype`。
+
+完成 `register_fake` 后，还需实现 Converter（见下方）。
 
 ### Converter 开发
 

@@ -413,6 +413,43 @@ tools:
 源码参考（`torch_npu/npu/` 下，用于验证 API 函数签名）：
 - Stream / Event / Device 等核心类的 Python 接口实现
 
+### op-plugin 源码参考（自定义算子 Meta 推导辅助）
+
+用途：为 op_plugin 算子编写 `register_fake`（Meta 推导函数）时，提供 C++ dispatch code 中的 shape 推导逻辑和现有 meta 实现作为参考。op_plugin 是 C++ 适配/调度层，通过 `OpCommand` 或 `EXEC_NPU_CMD` 向 CANN 算子库分发；其 C++ 代码中 `EXEC_NPU_CMD` **之前**的 shape 计算逻辑（`op_infer::` 调用或内联输出尺寸计算）与 Python meta 函数一一对应，可直接翻译。
+
+按优先级获取源码：
+
+1. **用户本地路径**（首选，用户可能已有 op-plugin 源码）：
+   ```
+   # 常见位置：pytorch 仓库的 third_party 子模块
+   read_file("<用户pytorch路径>/third_party/op-plugin/op_plugin/python/meta/_meta_registrations.py")
+   read_file("<用户pytorch路径>/third_party/op-plugin/op_plugin/ops/opapi/<OpName>KernelNpuOpApi.cpp")
+   ```
+   > 若不确定用户本地路径，询问用户。
+
+2. **git sparse clone**（用户本地无源码时）：
+   ```
+   git clone --depth 1 --filter=blob:none --sparse https://gitcode.com/Ascend/op-plugin.git ~/.cache/op-plugin-src
+   cd ~/.cache/op-plugin-src && git sparse-checkout set op_plugin/python/meta op_plugin/ops/opapi op_plugin/ops/aclops
+   ```
+
+3. **本地缓存读取**（已拉取过）：
+   ```
+   read_file("~/.cache/op-plugin-src/op_plugin/python/meta/_meta_registrations.py")
+   read_file("~/.cache/op-plugin-src/op_plugin/ops/opapi/<OpName>KernelNpuOpApi.cpp")
+   ```
+
+关键目录和文件：
+
+| 路径 | 内容 | 用途 |
+|------|------|------|
+| `op_plugin/python/meta/_meta_registrations.py` | 153+ 个 npu:: 算子的 Meta 实现 | 编写 `register_fake` 的**首要参考**，查找相似算子的现成实现 |
+| `op_plugin/python/meta/_fake_registrations.py` | 2 个算子的 `@torch.library.register_fake` 实现 | `register_fake` 写法示例 |
+| `op_plugin/ops/opapi/<Op>KernelNpuOpApi.cpp` | C++ dispatch 实现（OpAPI 方式） | 查看 `EXEC_NPU_CMD` 之前的 shape 推导逻辑，翻译为 Python meta |
+| `op_plugin/ops/aclops/<Op>KernelNpu.cpp` | C++ dispatch 实现（Legacy 方式） | 备选参考，查看 `OpCommand` 之前的 shape 推导 |
+
+> **使用场景**：仅在 Step 7-B（op_plugin 算子适配图模式）流程中，agent 需要帮用户编写 `register_fake` 时使用。agent 应先从 `_meta_registrations.py` 中查找是否已有相同或相似算子的 meta 实现；若无，再读取对应的 opapi C++ 文件获取 shape 推导逻辑。
+
 ---
 
 ## 图模式概览
@@ -552,17 +589,43 @@ TorchAir 提供两种图执行模式：
 
 > 您的算子处于什么状态？
 >
-> **A)** 还没开发，从零开始 → 先确认算子类型（in-place / out-of-place）和目标图模式，然后**按场景 A 生成包含算子注册骨架（参考通用规则 3「自定义算子代码块」）+ 图模式编译调用的完整 MRE**，算子实现用 `# <用户实现>` 占位
-> **B)** 已经能在 Eager 模式下运行，需要适配图模式 → 引导插件化适配
+> **A)** 还没开发，从零开始 → 确认目标图模式，然后**按场景 A 生成包含算子注册骨架（参考通用规则 3「自定义算子代码块」）+ 图模式编译调用的完整 MRE**，算子实现用 `# <用户实现>` 占位。In-place 与 Out-of-place 的区别仅体现在 `mutates_args` 声明和 `register_fake` 返回值上，函数化转换由 TorchAir 自动完成，无需手动实现
+> **B)** 已经能在 Eager 模式下运行，需要适配图模式 → 进入 Step 7-B 适配流程
 > **C)** 已经入图但遇到问题 → 转到 Step 6-C
 
-#### 确认算子类型
+#### Step 7-B：已有 Eager 算子适配图模式
 
-> 您的算子是否会修改输入数据（即 In-place 算子）？
+##### Step 7-B-1：确认算子注册方式
+
+> 您的算子是通过哪种方式注册的？
 >
-> **A)** 是（例如 `add_`、在 kv_cache 上原地修改）→ 需要额外实现函数化转换
-> **B)** 否（例如 `add`，结果写入新 tensor）→ 不需要函数化
-> **C)** 不确定 → 解释 In-place 和 Out-of-place 的区别
+> **a)** `torch.library.custom_op`（Python 层，在用户脚本中注册）
+> **b)** `op_plugin`（C++ 适配/调度层，位于 `pytorch/third_party/op-plugin/`。op_plugin 负责 shape 推导、格式转换和向 CANN 算子库分发调度，实际 kernel 实现在 CANN ops 仓库中，不在 op_plugin 内）
+> **c)** 不确定 → 引导用户检查：如果算子通过 `@torch.library.custom_op` 装饰器定义则为 a；如果算子在 `op_plugin` 目录下用 C++ 实现，通过 `TORCH_LIBRARY_IMPL` 注册，并使用 `OpCommand` 或 `EXEC_NPU_CMD` 调度 CANN 算子则为 b
+
+路由：
+- a → `register_fake` 写在**用户脚本内**（与算子定义同文件）。参考 `docs/zh/custom_op_graph/op_adapt_torchair.md`，以及 `non_in_place_op_cases.md` / `in_place_op_cases.md`（取决于算子类型）
+- b → `register_fake` / meta 注册常见位置为 `pytorch/third_party/op-plugin/op_plugin/python/meta/` 下的 `_fake_registrations.py`（`@torch.library.register_fake` 方式）或 `_meta_registrations.py`（`@impl(Library("npu", "IMPL", "Meta"), ...)` 方式，已有 153+ 个现成实现可作为参考）。**询问用户使用哪个文件或自定义位置**。参考 `docs/zh/custom_op_graph/op_plugin_adapt_torchair.md`
+
+##### Step 7-B-2：编写 register_fake（Meta 推导函数）
+
+**agent 行为规则**：
+1. 请求用户提供**算子签名和语义描述**（输入/输出 tensor 的 shape、dtype 映射关系）。**不需要 CANN kernel 实现代码**——meta 函数只关心操作的数学语义（输入参数如何决定输出 shape/dtype），不关心计算逻辑
+2. **读取 op-plugin 源码辅助**（见「文档获取方式 → op-plugin 源码参考」）：先从 `_meta_registrations.py` 查找是否已有相同或相似算子的 meta 实现可直接复用；若无，读取对应的 `opapi/<OpName>KernelNpuOpApi.cpp`，提取 `EXEC_NPU_CMD` 之前的 shape 计算逻辑（`op_infer::` 调用或内联尺寸计算），翻译为 Python meta 函数
+3. 若用户能提供算子签名和语义 → 结合源码参考帮助编写完整的 `register_fake`，遵循通用规则 3「自定义算子代码块」中的骨架格式
+4. 若用户无法提供 → 给出骨架代码，用 `# TODO: 根据算子语义推导输出 shape/dtype` 标注需用户填充的部分
+5. 对 op_plugin 路径：默认提示 `_fake_registrations.py` 或 `_meta_registrations.py` 位置，允许用户指定其他文件位置
+
+> 关键点：`register_fake` 只做 shape/dtype/device 推导，不执行实际计算。写 meta 函数**不需要查看 CANN kernel 实现**，只需理解操作的数学语义和 input→output 的映射关系。对于复杂算子（如 FlashAttention），op_plugin 中 C++ dispatch code 的 shape 推导部分可直接翻译为 Python meta 函数。In-place 算子返回 `None`，Out-of-place 算子返回与输出同 shape/dtype 的空 tensor。
+
+##### Step 7-B-3：确认目标模式（后续步骤）
+
+完成 `register_fake` 后，根据目标图模式决定是否需要额外步骤：
+- **npugraph_ex** → 完成 `register_fake` 即可入图，无需额外步骤
+- **max-autotune** → 还需实现 Converter（`register_fx_node_ge_converter`），加载 `ascend-pytorch-max-autotune` skill 引导 Converter 开发
+- **两种都要** → 先完成 `register_fake`，再实现 Converter
+
+→ 进入下方「确认目标模式」选择具体模式。
 
 #### 确认目标模式
 
@@ -701,6 +764,28 @@ read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")
 ```
 
 关键文件：Stream / Event / Device 等核心类的 Python 接口实现。
+
+---
+
+## op-plugin 源码参考映射表
+
+以下源码来自 `Ascend/op-plugin` 仓库，用途是**辅助 op_plugin 算子编写 `register_fake`（Meta 推导函数）**。仅在 Step 7-B 流程中使用。
+
+### Meta 注册（Python，shape 推导的现成实现）
+
+| 文件 | 内容 | 注册方式 |
+|------|------|----------|
+| `op_plugin/python/meta/_meta_registrations.py` | 153+ 个 npu:: 算子的 Meta 实现 | `@impl(Library("npu", "IMPL", "Meta"), "op_name")` |
+| `op_plugin/python/meta/_fake_registrations.py` | 2 个算子（npu_fusion_attention_v3 前向/反向） | `@torch.library.register_fake("npu::op_name")` |
+
+### C++ Dispatch Code（shape 推导逻辑的源头）
+
+| 目录 | 调度方式 | shape 推导模式 |
+|------|---------|---------------|
+| `op_plugin/ops/opapi/` | `EXEC_NPU_CMD(aclnnOpName, ...)` | `op_infer::xxx_npu_output_size()` 或内联计算 → `npu_preparation::apply_tensor()` |
+| `op_plugin/ops/aclops/` | `OpCommand("OpName").Run()` | 同上（Legacy 实现） |
+
+> **agent 使用流程**：收到 op_plugin 算子名 → 在 `_meta_registrations.py` 搜索是否已有 meta → 若有则直接参考 → 若无则读取 `opapi/<OpName>KernelNpuOpApi.cpp` 中 `EXEC_NPU_CMD` 之前的 shape 计算逻辑 → 翻译为 Python meta 函数。
 
 ---
 
