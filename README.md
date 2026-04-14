@@ -49,34 +49,50 @@
 
 ### 【2026-04-09】
 #### 特性增强 Feature Enhancement
- - 【代码检视，ascendc-ops-reviewer】优化了 ascendc-ops-reviewer agent 的检视流程，增加了多维度检视表格、代码侧别识别和置信度评定机制。新增 Ascend C 的 API 最佳实践、性能编码规范和 TopK 编码问题清单。
+ - 【Ascend C】【代码检视，ascendc-ops-reviewer】优化了 ascendc-ops-reviewer agent 的检视流程，增加了多维度检视表格、代码侧别识别和置信度评定机制。新增 Ascend C 的 API 最佳实践、性能编码规范和 TopK 编码问题清单。
 
 
 ### 【2026-04-07】
 #### 新特性 New Features
- - 【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
- - 【Ascend C Kernel 架构】新增 Agent：ascendc-kernel-architect，<<<>>>直调支持多agent协同。
- - 【Ascend C Kernel 架构】新增 Skill：ascendc-direct-invoke-template
+ - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
+ - 【Ascend C】【Kernel 架构】新增 Agent：ascendc-kernel-architect，<<<>>>直调支持多agent协同。
+ - 【Ascend C】【Kernel 架构】新增 Skill：ascendc-direct-invoke-template。
  
  ### 【2026-04-02】
 #### 文档 Documentation
  - 【开发规范】新增  CANNBot 开发规范，包含：Skill、Agents、Teams。
-  - 【Issue模板】新增 Issue 模板。
+ - 【Issue模板】新增 Issue 模板。
 
 
 ### 【2026-04-01】
 #### 特性增强 Feature Enhancement
- - 【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
+ - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
+
+
+### 【2026-03-26】
+#### 新特性 New Features
+ - 【Ascend C】【白盒测试用例，ascendc-whitebox-design】新建Skill：ascendc-whitebox-design，白盒测试用例。
 
 
 ### 【2026-03-25】
 #### 特性增强 Feature Enhancement
- - 【代码检视，ascendc-ops-reviewer】搭建code reviewer agent基础框架和工作流、支持检视条款的扩充和修改。
+ - 【Ascend C】【代码检视，ascendc-ops-reviewer】搭建code reviewer agent基础框架和工作流、支持检视条款的扩充和修改。
 
 
 ### 【2026-03-20】
 #### 新特性 New Features
-
+ - 【Ascend C】新增Skill：ascendc-api-best-practices，Ascend C 的 API 使用最佳实践。
+- 【Ascend C】新增Skill：ascendc-code-review，Ascend C 代码检视。
+- 【Ascend C】新增Skill：ascendc-docs-search，文档搜索。
+- 【Ascend C】新增Skill：ascendc-env-check，NPU 设备查询、CANN 环境验证。
+- 【Ascend C】新增Skill：ascendc-kernel-develop-workflow，七阶段工作流。
+- 【Ascend C】新增Skill：ascendc-npu-arch，NPU 架构知识、芯片型号映射。
+- 【Ascend C】新增Skill：ascendc-precision-debug，算子精度调试。
+- 【Ascend C】新增Skill：ascendc-runtime-debug，算子运行时错误调试。
+- 【Ascend C】新增Skill：ascendc-st-design，接口测试用例设计。
+- 【Ascend C】新增Skill：ascendc-task-focus，任务聚焦，解决长任务“迷失在中间”的问题。
+- 【Ascend C】新增Skill：ascendc-tiling-design，Tiling 设计方法论。
+- 【Ascend C】新增Skill：ascendc-ut-develop。UT单元测试用例开发与覆盖率增强。
 
 
 ## ⚡️快速开始
@@ -278,11 +294,11 @@ skills/
 | **ascendc-tiling-design** | Tiling和Kernel 设计方法论，按算子类别分类 |
 | **ascendc-precision-debug** | 精度调试，症状-原因速查、常见陷阱 |
 | **ascendc-runtime-debug** | 运行时错误调试，错误码解析、Kernel 挂起排查 |
-| **ascendc-ut-develop** | UT 开发与覆盖率增强 |
-| **ascendc-st-design** | aclnn 接口测试用例设计、L0/L1 用例生成 |
+| **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 |
+| **ascendc-st-design** | aclnn 接口测试用例设计、L0 / L1 测试用例生成 |
 | **ascendc-code-review** | 代码检视方法论、5 大类别规范 |
-| **ascendc-task-focus** | 任务聚焦，解决长任务"迷失在中间"问题 |
-| **ascendc-whitebox-design** | 白盒测试用例生成 |
+| **ascendc-task-focus** | 任务聚焦，解决长任务“迷失在中间”的问题 |
+| **ascendc-whitebox-design** | 白盒测试用例设计与生成 |
 | **ascendc-registry-invoke-to-direct-invoke** | 注册调用算子转 `<<<>>>` kernel 直调 |
 | **ascendc-direct-invoke-template** | Kernel 直调工程模板，提供验证过的样例工程和修改指南 |
 | **ops-profiling** | NPU 性能采集与分析，CSV 指标解读、瓶颈定位、优化建议 |
