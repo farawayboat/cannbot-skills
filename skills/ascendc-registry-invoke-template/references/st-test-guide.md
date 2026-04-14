@@ -23,9 +23,7 @@ ${op_name}/tests/st/
 │   ├── test.py                 # 测试入口（用例定义 + 调度）
 │   ├── golden.py               # CPU golden 计算
 │   ├── compare.py              # 精度比对逻辑
-│   ├── torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
-│   ├── aclnn_wrapper.cpp       # ACLNN 两段式调用封装
-│   └── aclnn_wrapper.h         # 头文件
+│   ├── torch_adapter.cpp       # PyTorch 算子注册 + ACLNN 两段式封装
 └── README.md                   # 说明文档（可选）
 ```
 
@@ -80,10 +78,10 @@ bash run.sh --mock
 ### 4.1 架构说明
 
 ```
-PyTorch Tensor (NPU) → torch_adapter.cpp → aclnn_wrapper.cpp → ACLNN → NPU 结果
+PyTorch Tensor (NPU) → torch_adapter.cpp → ACLNN → NPU 结果
        │                          │                        │
-       ├── add_example_meta()     形状推导（Meta 分发）
-       └── add_example_npu()      NPU 实现（contiguous + stream 同步）
+       ├── forward_meta()         形状推导（Meta 分发）
+       └── forward_npu()          NPU 实现（contiguous + OpCommand 异步入 queue）
 ```
 
 ### 4.2 使用方式
@@ -106,17 +104,14 @@ python3 ../test.py --lib ./libtorch_adapter.so
 - `golden.py`
 - `compare.py`
 - `torch_adapter.cpp`
-- `aclnn_wrapper.cpp`
-- `aclnn_wrapper.h`
 
 ### 4.4 必须修改的部分
 
 1. **golden.py** - 根据算子计算逻辑实现 CPU golden
 2. **compare.py** - 根据算子精度要求调整比对方法和阈值
 3. **test.py** - 根据测试设计文档定义测试用例
-4. **torch_adapter.cpp** - 调整算子名称和接口参数
-5. **aclnn_wrapper.cpp** - 调整 ACLNN 接口调用
-6. **CMakeLists.txt** - 修改算子名称查找路径
+4. **torch_adapter.cpp** - 调整算子名称、接口参数和 ACLNN 调用
+5. **CMakeLists.txt** - 修改算子名称查找路径
 
 ## 5. 核心组件说明
 
@@ -170,15 +165,26 @@ def compare_results(golden: torch.Tensor, actual: torch.Tensor) -> bool:
 | FLOAT32 | MERE/MARE | 2^-13 ≈ 0.000122 |
 | INT32 | 精确匹配 | - |
 
-### 5.3 ACLNN 封装
+### 5.3 ACLNN 封装（torch_adapter.cpp 内置）
+
+ACLNN 两段式调用封装在 `torch_adapter.cpp` 中，核心结构：
 
 ```cpp
-aclnnStatus AddExampleExecute(const void* x1_ptr,
-                              const void* x2_ptr,
-                              void* output_ptr,
-                              const std::vector<int64_t>& shape,
-                              aclDataType dtype,
-                              aclrtStream stream);
+// Workspace 封装：持有 aclTensor 和 executor，析构时自动释放
+struct OpWorkspace {
+    uint64_t workspace_size = 0;
+    aclOpExecutor* executor = nullptr;
+    aclTensor* x1_acl = nullptr;
+    aclTensor* x2_acl = nullptr;
+    aclTensor* output_acl = nullptr;
+    ~OpWorkspace();  // 自动销毁 aclTensor
+};
+
+// 第一阶段：创建 aclTensor + GetWorkspaceSize
+OpWorkspace* OpGetWorkspace(x1_ptr, x2_ptr, output_ptr, shape, dtype);
+
+// 第二阶段：执行算子
+aclnnStatus OpExecute(OpWorkspace* ws, void* workspace_ptr, aclrtStream stream);
 ```
 
 ## 6. 开发流程
@@ -205,8 +211,7 @@ aclnnStatus AddExampleExecute(const void* x1_ptr,
    - 实现 `get_test_cases()` 测试用例（test.py）
 
 2. **开发 C++ 适配层**
-   - 修改命名空间和算子名称（torch_adapter.cpp）
-   - 调整 `aclnn_wrapper.cpp` 中的 ACLNN 接口调用
+   - 修改命名空间和算子名称、调整 ACLNN 接口调用（torch_adapter.cpp）
    - 配置 `CMakeLists.txt`（修改算子名称查找路径）
 
 3. **编译验证**

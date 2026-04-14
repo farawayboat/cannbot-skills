@@ -570,9 +570,7 @@ scene: test-development
   - test.py                 # 测试入口（用例定义 + 调度）
   - golden.py               # CPU golden 计算
   - compare.py              # 精度比对逻辑
-  - torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
-  - aclnn_wrapper.cpp       # ACLNN 两段式调用封装
-  - aclnn_wrapper.h         # 头文件
+  - torch_adapter.cpp       # PyTorch 算子注册 + ACLNN 两段式封装
   - build/libtorch_adapter.so  # 编译产物
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
@@ -585,7 +583,7 @@ scene: test-development
 - [ ] golden.py 实现正确（CPU golden 自测通过）
 - [ ] compare.py 精度比对逻辑正确（使用 MERE/MARE 社区标准）
 - [ ] test.py L0+L1 全量用例已实现（对应 C++ 全量用例覆盖）
-- [ ] torch_adapter.cpp 和 aclnn_wrapper.cpp 开发完成
+- [ ] torch_adapter.cpp 开发完成（含 ACLNN 两段式封装）
 - [ ] CMakeLists.txt 配置正确
 - [ ] 编译通过（生成 libtorch_adapter.so）
 - [ ] CPU Golden 自测通过（python3 test.py --lib ./build/libtorch_adapter.so）
