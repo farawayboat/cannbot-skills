@@ -26,17 +26,17 @@ REQUIRED_FILES=(
     "workflows/task-prompts.md"
 )
 
-STRUCTURAL_PATTERNS=(
-    "# CANNBot"
+AGENTS_CONTRACT_LINES=(
+    "mode: primary"
+    "# Regbase Ops Direct Invoke"
     "## 核心原则"
     "### 身份"
     "### 职责"
-    "regbase"
-    "ascend950"
-    "kernel_mode"
-    "ops/teams/regbase-ops-direct-invoke"
-    "workflows/task-prompts.md"
-    "workflows/development-guide.md"
+    "- 默认平台为 \`ascend950 / regbase\`"
+    "- 保留 \`ascend910b / membase\`"
+    "- 支持参考算子驱动的融合开发"
+    "- 普通直调算子：读取 \`workflows/development-guide.md\`"
+    "- 参考算子融合：先读取 \`workflows/references/reference-ops/\`"
 )
 
 LEGACY_PATTERNS=(
@@ -78,19 +78,19 @@ check_file_contains() {
     fi
 }
 
-check_file_not_contains() {
+check_exact_line() {
     local file="$1"
-    local pattern="$2"
+    local line="$2"
     local label="$3"
 
-    if grep -Fq "$pattern" "$file"; then
-        print_fail "$label"
-        echo "  Unexpected pattern: $pattern"
-        echo "  File: $file"
-        ((fail_count++)) || true
-    else
+    if grep -Fxq "$line" "$file"; then
         print_pass "$label"
         ((pass_count++)) || true
+    else
+        print_fail "$label"
+        echo "  Missing exact line: $line"
+        echo "  File: $file"
+        ((fail_count++)) || true
     fi
 }
 
@@ -108,7 +108,7 @@ scan_forbidden_legacy_paths() {
                 found=1
             fi
         done
-    done < <(find "$root" -type f | sort)
+    done < <(git ls-files -- "$root" | sort)
 
     if [ "$found" -eq 0 ]; then
         print_pass "legacy path scan clean"
@@ -139,8 +139,8 @@ echo ""
 
 if [ -f "$TEAM_FILE" ]; then
     print_section_header "Identity / Scope Strings"
-    for pattern in "${STRUCTURAL_PATTERNS[@]}"; do
-        check_file_contains "$TEAM_FILE" "$pattern" "AGENTS.md contains '$pattern'"
+    for line in "${AGENTS_CONTRACT_LINES[@]}"; do
+        check_exact_line "$TEAM_FILE" "$line" "AGENTS.md exact line '$line'"
     done
 fi
 
