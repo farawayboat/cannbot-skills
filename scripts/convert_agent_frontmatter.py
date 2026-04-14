@@ -8,11 +8,11 @@ OpenCode frontmatter fields:
     name, description, mode, skills, permission, ...
 
 Claude Code allowed frontmatter fields:
-    name, description, model, tools, permissionMode
+    name, description, model, tools, skills, permissionMode
 
 Conversion rules:
-    - Keep: name, description, model, tools, permissionMode
-    - Drop: mode, skills, permission, and any other unknown fields
+    - Keep: name, description, model, tools, skills, permissionMode
+    - Drop: mode, permission, and any other unknown fields
     - If `model` is missing, inject `model: inherit`
     - Body content is preserved as-is
 
@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 # Fields that Claude Code recognizes in agent frontmatter
-CLAUDE_CODE_ALLOWED = {"name", "description", "model", "tools", "permissionMode"}
+CLAUDE_CODE_ALLOWED = {"name", "description", "model", "tools", "skills", "permissionMode"}
 
 
 def split_frontmatter(text: str):
@@ -165,7 +165,7 @@ def convert_frontmatter(fm_text: str) -> tuple[str, list[str]]:
         kept["model"] = "inherit"
 
     # Serialize back in a canonical order
-    order = ["name", "description", "model", "tools", "permissionMode"]
+    order = ["name", "description", "model", "tools", "skills", "permissionMode"]
     out_lines = []
     for key in order:
         if key not in kept:
@@ -180,8 +180,8 @@ def convert_frontmatter(fm_text: str) -> tuple[str, list[str]]:
                 out_lines.append(f"{key}: {serialized}")
         elif value is None:
             out_lines.append(f"{key}:")
-        elif isinstance(value, str) and "\n" in value:
-            # Preserve multi-line blocks (e.g. tools list)
+        elif isinstance(value, str) and ("\n" in value or value.lstrip().startswith("- ") or value.lstrip().startswith("read:") or ":" in value.lstrip()[:20]):
+            # Preserve multi-line blocks (e.g. tools list, skills list)
             out_lines.append(f"{key}:\n{value}")
         else:
             out_lines.append(f"{key}: {value}")
