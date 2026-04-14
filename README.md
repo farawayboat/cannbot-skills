@@ -19,7 +19,7 @@
 
 ```bash
 # 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
+/plugin marketplace add https://gitcode.com/cann/skills.git
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cann-skills
 # 或安装 PyPTO 算子开发
@@ -38,7 +38,7 @@
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
-git clone https://gitcode.com/yanhf/cann_skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills/ops/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -49,7 +49,7 @@ bash init.sh project claude     # Claude Code 用户
 **PyPTO 算子开发**
 
 ```bash
-git clone https://gitcode.com/yanhf/cann_skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills/ops/teams/pypto-op-orchestrator
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -62,7 +62,7 @@ bash init.sh project claude     # Claude Code 用户
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
 ```bash
-git clone https://gitcode.com/yanhf/cann_skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills
 # OpenCode 用户
 mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents

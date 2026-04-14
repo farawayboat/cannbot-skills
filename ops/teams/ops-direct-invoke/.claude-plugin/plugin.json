@@ -3,8 +3,8 @@
   "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
   "version": "1.0.0",
   "author": { "name": "CANN Team" },
-  "homepage": "https://gitcode.com/yanhf/cann_skills",
-  "repository": "https://gitcode.com/yanhf/cann_skills",
+  "homepage": "https://gitcode.com/cann/skills",
+  "repository": "https://gitcode.com/cann/skills",
   "license": "MIT",
   "agents": [
     "./agents/ascendc-kernel-architect.md",
