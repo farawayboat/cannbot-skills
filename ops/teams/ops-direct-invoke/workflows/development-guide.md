@@ -12,8 +12,6 @@ s# Ascend C Kernel 直调开发指南
 
 - 用户明确指定 `ascend950 / regbase`
 
-参考算子驱动融合不单独构成新的广义入口条件；其读取 `reference-ops` 和额外约束，应在已进入 `regbase` 分支后执行，或按 AGENTS 路由进入对应分支后执行。
-
 ### 0.2 知识优先级
 
 进入 `regbase` 分支后，按以下顺序读取：
