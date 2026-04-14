@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+source "$ROOT_DIR/tests/lib/test-helpers.sh"
+
+TEAM_DIR="$ROOT_DIR/ops/teams/ops-direct-invoke"
+SKILL_DIR="$ROOT_DIR/ops/skills/ascendc-regbase-dev"
+TEAM_FILE="$TEAM_DIR/AGENTS.md"
+DEV_GUIDE="$TEAM_DIR/workflows/development-guide.md"
+TASK_PROMPTS="$TEAM_DIR/workflows/task-prompts.md"
+
+FAILED=0
+
+require_file() {
+    local path="$1"
+    local label="$2"
+    if [ -f "$path" ]; then
+        print_pass "$label"
+    else
+        print_fail "$label"
+        FAILED=1
+    fi
+}
+
+require_pattern() {
+    local path="$1"
+    local pattern="$2"
+    local label="$3"
+    if grep -Fq -- "$pattern" "$path"; then
+        print_pass "$label"
+    else
+        print_fail "$label"
+        FAILED=1
+    fi
+}
+
+reject_path() {
+    local path="$1"
+    local label="$2"
+    if [ -e "$path" ]; then
+        print_fail "$label"
+        FAILED=1
+    else
+        print_pass "$label"
+    fi
+}
+
+echo "=== Test: Ops Direct Invoke Regbase Inline Branch ==="
+echo ""
+
+print_section_header "Shared Skill"
+require_file "$SKILL_DIR/SKILL.md" "regbase skill exists"
+require_file "$SKILL_DIR/references/knowledge/regbase_api_reference.md" "regbase_api_reference exists"
+require_file "$SKILL_DIR/references/knowledge/regbase_api_sync.md" "regbase_api_sync exists"
+require_file "$SKILL_DIR/references/knowledge/regbase_api_whitelist.md" "regbase_api_whitelist exists"
+require_file "$SKILL_DIR/references/knowledge/regbase_operator_patterns.md" "regbase_operator_patterns exists"
+require_file "$SKILL_DIR/references/knowledge/precision_guide.md" "precision_guide exists"
+require_file "$SKILL_DIR/references/reference-ops/catalog.md" "reference-ops catalog exists"
+require_file "$SKILL_DIR/references/reference-ops/fusion-selection.md" "fusion-selection exists"
+require_file "$SKILL_DIR/references/review/review-checklist.md" "review-checklist exists"
+require_file "$SKILL_DIR/references/review/fusion-review-checklist.md" "fusion-review-checklist exists"
+require_file "$SKILL_DIR/templates/regbase-fusion-design-template.md" "regbase fusion template exists"
+
+print_section_header "Team Wiring"
+require_pattern "$TEAM_FILE" "ascend950 / regbase" "AGENTS mentions ascend950 / regbase"
+require_pattern "$TEAM_FILE" "/ascendc-regbase-dev" "AGENTS loads the shared regbase skill"
+require_pattern "$DEV_GUIDE" "## 0. 平台分流与 Regbase 分支" "development-guide has regbase branch section"
+require_pattern "$DEV_GUIDE" "/ascendc-regbase-dev" "development-guide references the shared regbase skill"
+require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/knowledge/" "task-prompts load regbase knowledge"
+require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/review/review-checklist.md" "task-prompts load regbase review checklist"
+
+print_section_header "Obsolete Shell Removed"
+reject_path "$ROOT_DIR/ops/teams/regbase-ops-direct-invoke" "standalone regbase team shell removed"
+reject_path "$ROOT_DIR/tests/unit/teams/test-regbase-ops-direct-invoke.sh" "old standalone team test removed"
+
+echo ""
+if [ "$FAILED" -ne 0 ]; then
+    print_status_failed
+    exit 1
+fi
+print_status_passed
