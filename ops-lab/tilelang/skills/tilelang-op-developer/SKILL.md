@@ -1,5 +1,5 @@
 ---
-name: tilelang-op-generate
+name: tilelang-op-developer
 description: "基于设计文档生成 TileLang-Ascend 算子实现代码与测试。从 design.md 中提取关键信息，结合 examples/ 中的参考实现生成可运行代码。触发：实现算子、写 kernel、生成代码、算子编码、根据设计文档实现。"
 ---
 

@@ -24,15 +24,13 @@
 
 ## Skills 目录说明
 
-本项目的 skills 位于 `.agents/skills/` 目录下，每个 skill 包含一个 SKILL.md 文件。
-
 可用 skills：
 
 | 技能 | 触发时机 | 说明 |
 | --- | --- | --- |
 | tilelang-api-best-practices | 需要时触发 | api最佳实践 |
 | tilelang-op-design | 设计算子时 | 算子方案设计，生成 design.md |
-| tilelang-op-generate | 实现算子时 | 基于 design.md 生成算子代码 |
+| tilelang-op-developer | 实现算子时 | 基于 design.md 生成算子代码 |
 | tilelang-expert-to-developer | 需要时触发 | 编程模式选择 |
 | tilelang-review | 需要时触发 | 代码review |
 
