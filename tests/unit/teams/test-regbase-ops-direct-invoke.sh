@@ -62,22 +62,6 @@ check_file_exists() {
     fi
 }
 
-check_file_contains() {
-    local file="$1"
-    local pattern="$2"
-    local label="$3"
-
-    if grep -Fq "$pattern" "$file"; then
-        print_pass "$label"
-        ((pass_count++)) || true
-    else
-        print_fail "$label"
-        echo "  Missing pattern: $pattern"
-        echo "  File: $file"
-        ((fail_count++)) || true
-    fi
-}
-
 check_exact_line() {
     local file="$1"
     local line="$2"
@@ -108,7 +92,7 @@ scan_forbidden_legacy_paths() {
                 found=1
             fi
         done
-    done < <(git ls-files -- "$root" | sort)
+    done < <(find "$root" -type f | sort)
 
     if [ "$found" -eq 0 ]; then
         print_pass "legacy path scan clean"
