@@ -5,13 +5,14 @@
  * orchestration context into the first user message of each session.
  *
  * Supports multiple teams via plugin options:
- *   ["cann-skills@..."]                                    — install ALL agents & skills
+ *   ["cann-skills@..."]                                    — install DEFAULT team (ops-direct-invoke)
  *   ["cann-skills@...", {"team": "ops-direct-invoke"}]     — install only this team's deps
  *   ["cann-skills@...", {"team": "pypto-op-orchestrator"}] — install only this team's deps
+ *   ["cann-skills@...", {"team": "all"}]                   — install ALL agents & skills
  *
  * Each team declares its dependencies in .claude-plugin/plugin.json:
- *   { "deps": { "agents": [...], "skills": [...] } }
- * When no team is specified, all agents and skills from the shared pool are installed.
+ *   { "agents": ["./agents/name.md", ...], "skills": ["./skills/name", ...] }
+ * When no team is specified, the default team (ops-direct-invoke) is installed.
  */
 
 import path from 'path';
@@ -66,16 +67,22 @@ const resolveTeam = (teamName) => {
 
 /**
  * Load team dependency declarations from .claude-plugin/plugin.json.
+ * Extracts agent/skill names from the path arrays:
+ *   agents: ["./agents/name.md"] → ["name"]
+ *   skills: ["./skills/name"]    → ["name"]
  * Returns { agents: string[], skills: string[] } or null on failure.
  */
 const loadTeamDeps = (teamDir) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    return {
-      agents: manifest.deps?.agents || [],
-      skills: manifest.deps?.skills || [],
-    };
+    const agents = (manifest.agents || []).map(
+      p => path.basename(p, '.md')
+    );
+    const skills = (manifest.skills || []).map(
+      p => path.basename(p)
+    );
+    return { agents, skills };
   } catch {
     console.error(`[CANNBot] Failed to load ${manifestPath}, no agents/skills will be installed`);
     return null;
@@ -472,16 +479,20 @@ const linkAgents = (depAgents, projectDir) => {
 };
 
 export const CANNBotPlugin = async ({ client, directory }, options) => {
-  const teamName = options && options.team;
+  const teamOption = options && options.team;
+
+  // "all" → install everything from shared pool; otherwise resolve team
+  const installAll = teamOption === 'all';
+  const teamName = installAll ? null : (teamOption || DEFAULT_TEAM);
   const teamDir = teamName ? resolveTeam(teamName) : null;
 
   // Team specified but not found: abort
   if (teamName && !teamDir) return {};
 
-  // No team → install everything; team specified → install only its deps
-  const deps = teamDir
-    ? (loadTeamDeps(teamDir) || { agents: [], skills: [] })
-    : loadAllDeps();
+  // "all" → install everything; otherwise → install only team's deps
+  const deps = installAll
+    ? loadAllDeps()
+    : (loadTeamDeps(teamDir) || { agents: [], skills: [] });
 
   let repoReady = false;
 
@@ -492,7 +503,8 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // Pre-parse agent configs for injection via config hook
   const agentConfigs = buildAgentConfigs(deps.agents);
 
-  // For bootstrap context injection, fall back to default team when no team specified
+  // For bootstrap context injection: use resolved teamDir, or fall back to DEFAULT_TEAM for "all" mode
+  const contextTeamName = teamName || DEFAULT_TEAM;
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
 
   return {
@@ -519,8 +531,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Lazy repo setup (once per session) — team-specific
       if (!repoReady) {
         repoReady = true;
-        const activeTeam = teamName || DEFAULT_TEAM;
-        if (activeTeam === 'pypto-op-orchestrator') {
+        if (contextTeamName === 'pypto-op-orchestrator') {
           ensurePyptoRepo(contextTeamDir);
           linkPyptoRepo(contextTeamDir, directory);
         } else {
@@ -529,7 +540,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
         }
       }
 
-      const bootstrap = buildBootstrapContent(contextTeamDir, teamName || DEFAULT_TEAM, deps.agents);
+      const bootstrap = buildBootstrapContent(contextTeamDir, contextTeamName, deps.agents);
       if (!bootstrap || !output.messages.length) return;
 
       const firstUser = output.messages.find(m => m.info.role === 'user');
