@@ -38,4 +38,4 @@
 
 - 先确认 API 在白名单里，再查 `regbase_api_reference.md`
 - regbase 不使用 membase 的 `LocalTensor` / `TQue` 范式
-- 如果需求实际上依赖 `DataCopyPad`、`TPipe`、`TQue` 这类 `ascend910b / membase` 语义，请回到 `ops/teams/ops-direct-invoke/workflows/development-guide.md` 查看默认模板路径规则，并结合 `/ascendc-api-best-practices` 做 API 约束核对；本 regbase skill 不提供 membase 细节模式
+- 如果需求实际上依赖 `DataCopyPad`、`TPipe`、`TQue` 这类 `ascend910b / membase` 语义，请改读 `/ascendc-direct-invoke-template` 了解默认模板骨架，并结合 `/ascendc-api-best-practices` 做 API 约束核对；本 regbase skill 不提供 membase 细节模式

@@ -55,5 +55,5 @@ tags: [precision, fp16, bf16, fp32, accumulation, reduce, softmax, rsqrt, cast]
 ## 关联资料
 
 - `regbase_operator_patterns.md`
-- `ops/teams/ops-direct-invoke/workflows/development-guide.md`
+- `/ascendc-direct-invoke-template`
 - `/ascendc-api-best-practices`

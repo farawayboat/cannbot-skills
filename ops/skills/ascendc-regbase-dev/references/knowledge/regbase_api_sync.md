@@ -39,8 +39,8 @@
 
 在 AIC / AIV 协同或核间通知时使用。
 
-## §4 本 team 约定
+## §4 使用约定
 
 - 先确认是否真的需要跨核同步
 - 先查 `regbase_api_reference.md`，再查本文件
-- 如果实际需要的是 `ascend910b / membase` 兼容语义，回到 `ops/teams/ops-direct-invoke/workflows/development-guide.md` 查看默认直调路径约束，再结合 `/ascendc-api-best-practices` 核对同步 API 与使用边界；本 regbase skill 不提供 membase 细节真源
+- 如果实际需要的是 `ascend910b / membase` 兼容语义，改读 `/ascendc-direct-invoke-template` 了解默认直调骨架，再结合 `/ascendc-api-best-practices` 核对同步 API 与使用边界；本 regbase skill 不提供 membase 细节真源

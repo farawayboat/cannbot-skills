@@ -70,6 +70,7 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 - 用户明确指定 `ascend950 / regbase` 时，进入 `regbase` 分支。
 - 任务属于参考算子驱动融合时，也进入 `regbase` 分支。
 - 进入 `regbase` 分支后，MasterAgent 在 Step 2 / Step 3 / Step 4 前先加载 `/ascendc-regbase-dev`。
+- Step 2.5 设计串讲与 Step 5 修复循环沿用同一 `regbase` 分支上下文，并继续加载 `/ascendc-regbase-dev`。
 - `ascend910b / membase` 仍保留为兼容上下文，但不是这条分支的默认目标。
 - 其他任务保持当前默认路径不变。
 

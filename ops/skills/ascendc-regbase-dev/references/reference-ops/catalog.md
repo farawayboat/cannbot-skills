@@ -12,7 +12,7 @@ Compatibility note:
 
 - `ascend910b / membase` may still appear as an upstream compatibility context.
 - Detailed membase implementation guidance does not live in this regbase catalog.
-- For membase compatibility checks, use `ops/teams/ops-direct-invoke/workflows/development-guide.md` and `/ascendc-api-best-practices`.
+- For membase compatibility checks, use `/ascendc-direct-invoke-template` for the default direct-invoke skeleton path and `/ascendc-api-best-practices` for API constraints.
 
 ## How to use
 

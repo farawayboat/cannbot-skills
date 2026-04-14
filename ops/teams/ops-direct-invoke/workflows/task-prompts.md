@@ -52,8 +52,16 @@
 
 ## Step 2.5：设计串讲
 
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 串讲审查与回应以 `/ascendc-regbase-dev/references/knowledge/` 为主
+- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 不要用默认模板假设覆盖 regbase 分支设计判断
+
 ### 2.5a — Developer 串讲审查
-``` 
+```
 {
   "description": "设计串讲",
   "subagent_type": "ascendc-kernel-developer",
@@ -62,6 +70,11 @@
 - 算子名称：{operator_name}
 - 技术设计：ops/{operator_name}/docs/DESIGN.md
 - 开发计划：ops/{operator_name}/docs/PLAN.md
+
+当任务进入 `regbase` 分支时：
+- 以 `/ascendc-regbase-dev/references/knowledge/` 为主要审查依据
+- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 不要用默认模板假设覆盖 regbase 分支设计判断
 
 【重点审查章节】DESIGN.md 中重点读 §1（算子设计：API 映射、数据流）和 §2.4（伪代码），审查设计逻辑和可实现性。§0（概述）、§4（实施计划）、§5（确认清单）可跳过。
 
@@ -133,6 +146,11 @@
 - 技术设计：ops/{operator_name}/docs/DESIGN.md
 - 串讲质疑：ops/{operator_name}/docs/WALKTHROUGH.md
 请逐一回应质疑，并根据需要更新 DESIGN.md。
+
+当任务进入 `regbase` 分支时：
+- 回应与修订以 `/ascendc-regbase-dev/references/knowledge/` 为主
+- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 不要用默认模板假设覆盖 regbase 分支设计判断
 
 【输出】
 - 更新 ops/{operator_name}/docs/WALKTHROUGH.md（添加回应）
@@ -292,6 +310,13 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 > ⚠️ **CANNBot 禁止自行修改代码，即使修复看起来只有一行。必须调用 Developer Subagent。**
 
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和 review 结论为主
+- 若任务是融合任务，先区分哪些部分继续复用、哪些部分按 regbase 重写
+
 ### Subagent 调用参数
 
 ```
@@ -303,6 +328,10 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 算子名称：{operator_name}
 - 审查报告：ops/{operator_name}/docs/REVIEW.md
 - 设计文档：ops/{operator_name}/docs/DESIGN.md
+
+当任务进入 `regbase` 分支时：
+- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和 review 结论为主
+- 若任务是融合任务，先区分哪些部分继续复用、哪些部分按 regbase 重写
 
 【输出】
 - 修复后的代码：ops/{operator_name}/

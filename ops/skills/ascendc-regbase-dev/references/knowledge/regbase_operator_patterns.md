@@ -67,6 +67,6 @@ regbase 的核心价值是把连续向量计算尽量收束在 `__VEC_SCOPE__` �
 
 ## 对照参考
 
-- `ops/teams/ops-direct-invoke/workflows/development-guide.md`
+- `/ascendc-direct-invoke-template`
 - `/ascendc-api-best-practices`
 - `precision_guide.md`
