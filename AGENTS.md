@@ -71,8 +71,7 @@ skills/
 ├── model/                # 模型推理优化
 │   ├── skills/           # 推理优化技能
 │   ├── agents/           # 推理优化 Agent
-│   ├── hooks/            # Hook 约束脚本
-│   └── teams/            # 推理优化 Teams
+│   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
 └── docs/                 # 项目规范文档
     └── STANDARDS.md      # 开发规范总集
 ```

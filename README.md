@@ -89,11 +89,12 @@ skills/
 │       └── pypto-op-orchestrator/  # PyPTO 算子开发流程
 ├── ops-lab/               # 算子 Skills/Agents（实验/非正式版）
 ├── model/                 # 模型推理优化
-│   ├── skills/            # 推理优化技能模块（12 个 Skill）
+│   ├── skills/            # 推理优化技能模块（11 个 Skill）
 │   ├── agents/            # 子 Agent（analyzer / implementer / reviewer）
-│   ├── hooks/             # Hook 约束脚本
 │   └── teams/             # 多 Agent 协同
 │       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
+│           ├── model-infer-optimize/   # 工作流入口 Skill
+│           └── hooks/                  # Hook 约束脚本
 └── tests/                 # 自动化测试框架
 ```
 
