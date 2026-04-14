@@ -1,1 +1,1 @@
-../../../agents/.claude/pypto-op-perf-tuner.md
+../../../agents/pypto-op-perf-tuner.md
