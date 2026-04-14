@@ -18,7 +18,9 @@ Do not keep `ops/teams/regbase-ops-direct-invoke/` as the final mainline shape.
 Instead:
 
 1. Keep `ops/teams/ops-direct-invoke/` as the team entry.
-2. Add a new visible workflow entry: `workflows/regbase-development-guide.md`.
+2. Add a new visible workflow pair:
+   - `workflows/regbase-development-guide.md`
+   - `workflows/regbase-task-prompts.md`
 3. Add `regbase`-specific knowledge, reference-ops, review, and template assets under the existing team.
 4. Reuse the current shared agents:
    - `ops/agents/ascendc-kernel-architect.md`
@@ -51,13 +53,14 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ║  │  Kernel 直调开发流程                                                        │  ║
 ║  │                                                                              │  ║
 ║  │  现有主流程：development-guide.md / task-prompts.md        [保持不动]       │  ║
-║  │  新增分支：regbase-development-guide.md                    [新增]           │  ║
+║  │  新增分支：regbase-development-guide.md                    [新增入口]       │  ║
+║  │            regbase-task-prompts.md                         [新增调度]       │  ║
 ║  │                                                                              │  ║
 ║  │  team 内新增资产：                                                         │  ║
-║  │    workflows/references/regbase/knowledge/                [新增]           │  ║
-║  │    workflows/references/regbase/reference-ops/            [新增]           │  ║
-║  │    workflows/references/regbase/review/                   [新增]           │  ║
-║  │    workflows/templates/regbase-fusion-design-template.md  [新增]           │  ║
+║  │    workflows/references/regbase/knowledge/                [regbase知识]   │  ║
+║  │    workflows/references/regbase/reference-ops/            [参考算子索引]  │  ║
+║  │    workflows/references/regbase/review/                   [审查规则]      │  ║
+║  │    workflows/templates/regbase-fusion-design-template.md  [融合设计模板]  │  ║
 ║  └───────────────┬───────────────────────────────┬────────────────────────────┘  ║
 ║                  │                               │                               ║
 ║                  │ 现有默认直调路径               │ 新增 regbase / fusion 路径    ║
@@ -145,6 +148,7 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ### New files to add
 
 - `ops/teams/ops-direct-invoke/workflows/regbase-development-guide.md`
+- `ops/teams/ops-direct-invoke/workflows/regbase-task-prompts.md`
 - `ops/teams/ops-direct-invoke/workflows/references/regbase/knowledge/regbase_api_reference.md`
 - `ops/teams/ops-direct-invoke/workflows/references/regbase/knowledge/regbase_api_sync.md`
 - `ops/teams/ops-direct-invoke/workflows/references/regbase/knowledge/regbase_api_whitelist.md`
@@ -157,6 +161,29 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 - `ops/teams/ops-direct-invoke/workflows/references/regbase/review/fusion-review-checklist.md`
 - `ops/teams/ops-direct-invoke/workflows/templates/regbase-fusion-design-template.md`
 - `tests/unit/teams/test-ops-direct-invoke-regbase.sh`
+
+## New Asset Roles
+
+- `workflows/regbase-development-guide.md`
+  Regbase 分支的主入口，负责任务分流、平台约束、知识加载顺序、融合分支进入条件。
+
+- `workflows/regbase-task-prompts.md`
+  Regbase 分支给共享 `architect / developer / reviewer` 的调度说明，明确每一步要先读哪些本地知识、输出里必须记录哪些 regbase 约束。
+
+- `workflows/references/regbase/knowledge/`
+  Team 自带的 regbase 知识卡片目录，放 API 白名单、API 参考、同步约束、实现模式和精度规则。
+
+- `workflows/references/regbase/reference-ops/`
+  参考算子驱动融合的资料目录，放参考算子索引、选型规则和案例笔记。
+
+- `workflows/references/regbase/review/`
+  Regbase 分支专用审查规则目录，区分基础审查和融合附加审查。
+
+- `workflows/templates/regbase-fusion-design-template.md`
+  Regbase 融合任务的设计模板，约束“参考来源 / 复用边界 / 重写范围 / direct-invoke 输出”这些章节。
+
+- `tests/unit/teams/test-ops-direct-invoke-regbase.sh`
+  针对现有 `ops-direct-invoke` 新增 regbase 分支的红队护栏测试，确保入口、知识、reference-ops、review 资产和工作流契约不回退。
 
 ## Routing Rules
 
