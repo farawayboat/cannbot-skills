@@ -15,36 +15,49 @@
 
 ### 概要
 
-本仓库提供一个轻量的安装脚本 `install.sh`，用于将本团队资源部署到 Opencode 配置目录：
+本仓库提供一个轻量的安装脚本 `install.sh`，用于将本团队资源部署到 **Claude Code** 和/或 **OpenCode** 的配置目录。脚本通过 `--platform` 选项指定目标平台（默认安装到两者）。
 
-- 全局（用户）配置：`~/.config/opencode/`
-- 项目级配置：`<target_dir>/.opencode/`
+| 平台 | 项目级路径 | 用户级路径 |
+|------|-----------|------------|
+| OpenCode | `<target_dir>/.opencode/` | `~/.config/opencode/` |
+| Claude Code | `<target_dir>/.claude/` | `~/.claude/` |
 
 脚本会执行以下动作：
 
-- 创建/更新 `opencode.json`（确保包含 superpowers plugin）
-- 复制 team 文件 `ascend-pytorch-graph-mode-team.md` 到 `agent/`
-- 复制所有 `ascend-pytorch-*` skill 目录到 `skills/`
+- 复制 team 文件 `ascend-pytorch-graph-mode-team.md` 到对应平台的 agent 目录
+- 复制所有 `ascend-pytorch-*` skill 目录到对应平台的 skills 目录
+- （仅 OpenCode）创建/更新 `opencode.json`（确保包含 superpowers plugin）
+- 根据平台替换 team 文件中的工具占位符（Claude → `AskUserQuestion`，OpenCode → `question`）
 
 ### 推荐安装（运行示例）
 
-运行脚本时必须指定 `project` 或 `user`，当使用 `project` 时可额外传入一个目标目录（可选）。
+运行脚本时必须指定 `project` 或 `user`，当使用 `project` 时可额外传入一个目标目录（可选）。可通过 `--platform` 选项指定目标平台。
 
 ```bash
-# 在当前工作目录进行项目级安装（默认目标为当前工作目录）
+# 在当前工作目录进行项目级安装（默认安装到 Claude Code + OpenCode 两个平台）
 chmod +x teams/ascend-pytorch-graph-mode-team/install.sh
 teams/ascend-pytorch-graph-mode-team/install.sh project
 
-# 在指定目录进行项目级安装（将资源安装到 /path/to/your/project/.opencode/）
+# 在指定目录进行项目级安装
 teams/ascend-pytorch-graph-mode-team/install.sh project /path/to/your/project
 
 # 用户级（全局）安装
 teams/ascend-pytorch-graph-mode-team/install.sh user
+
+# 仅安装到 Claude Code
+teams/ascend-pytorch-graph-mode-team/install.sh --platform claude project
+
+# 仅安装到 OpenCode
+teams/ascend-pytorch-graph-mode-team/install.sh --platform opencode project
 ```
 
-注意：脚本只会按所选模式安装到对应目标（不会同时安装到 project 与 user）。
+注意：
+- `--platform` 可选值为 `claude`、`opencode`、`all`（默认 `all`，同时安装到两个平台）
+- 脚本只会按所选 scope 安装到对应目标（不会同时安装到 project 与 user）
 
 ### 安装内容一览
+
+**OpenCode 平台**
 
 | 内容 | 项目级路径 | 用户级路径 |
 |------|-----------|-----------|
@@ -52,9 +65,20 @@ teams/ascend-pytorch-graph-mode-team/install.sh user
 | Skills 技能模块 | `<target_dir>/.opencode/skills/<skill>/` | `~/.config/opencode/skills/<skill>/` |
 | Team 描述文件 | `<target_dir>/.opencode/agent/ascend-pytorch-graph-mode-team.md` | `~/.config/opencode/agent/ascend-pytorch-graph-mode-team.md` |
 
+**Claude Code 平台**
+
+| 内容 | 项目级路径 | 用户级路径 |
+|------|-----------|-----------|
+| Skills 技能模块 | `<target_dir>/.claude/skills/<skill>/` | `~/.claude/skills/<skill>/` |
+| Team 描述文件 | `<target_dir>/.claude/agents/ascend-pytorch-graph-mode-team.md` | `~/.claude/agents/ascend-pytorch-graph-mode-team.md` |
+
+> 注意：Claude Code 无需配置文件（无 `opencode.json` 等价物）。
+
 ### 环境校验
 
-执行完安装后，检查目录结构（示例）：
+执行默认安装（`--platform all`）后，检查目录结构：
+
+**OpenCode 目录结构（项目级）**
 
 ```
 <target_dir>/
@@ -67,26 +91,35 @@ teams/ascend-pytorch-graph-mode-team/install.sh user
         └── ascend-pytorch-npugraph-ex/
 ```
 
-用户级安装时，对应目录为：
+**Claude Code 目录结构（项目级）**
 
 ```
-~/.config/opencode/
-├── opencode.json
-├── agent/
-│   └── ascend-pytorch-graph-mode-team.md
-└── skills/
-    ├── ascend-pytorch-max-autotune/
-    └── ascend-pytorch-npugraph-ex/
+<target_dir>/
+└── .claude/
+    ├── agents/
+    │   └── ascend-pytorch-graph-mode-team.md
+    └── skills/
+        ├── ascend-pytorch-max-autotune/
+        └── ascend-pytorch-npugraph-ex/
 ```
+
+**用户级安装时**，对应目录分别为：
+
+- OpenCode：`~/.config/opencode/`（结构同上）
+- Claude Code：`~/.claude/`（结构同上）
 
 ## 二、快速上手
 
 ### 启动
 
-在初始化完成的目录下执行：
+在初始化完成的目录下，根据安装的平台执行对应命令：
 
 ```bash
+# OpenCode
 opencode
+
+# Claude Code
+claude
 ```
 
 ### 交互示例
@@ -130,9 +163,21 @@ teams/ascend-pytorch-graph-mode-team/install.sh --help
 - **项目级**：适合多项目开发，每个项目可以有不同配置
 - **用户级**：适合单一项目，全局生效
 
+### Q: 如何只安装到一个平台？
+
+```bash
+# 仅 Claude Code
+teams/ascend-pytorch-graph-mode-team/install.sh --platform claude project
+
+# 仅 OpenCode
+teams/ascend-pytorch-graph-mode-team/install.sh --platform opencode user
+```
+
+默认 `--platform all` 会同时安装到两个平台。
+
 ### Q: 如何更新技能模块？
 
-重新执行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择相同 scope）即可，脚本会覆盖旧版本。
+重新执行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择相同 scope 和 platform）即可，脚本会覆盖旧版本。
 
 
 ### Q: 两种图模式如何选择？
@@ -153,7 +198,7 @@ teams/ascend-pytorch-graph-mode-team/install.sh --help
 
 ## 总结
 
-1. 环境搭建核心两步：克隆仓库 → 运行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择 `project` 或 `user`）
-2. `opencode` 是核心交互指令
+1. 环境搭建核心两步：克隆仓库 → 运行 `teams/ascend-pytorch-graph-mode-team/install.sh`（选择 `project` 或 `user`，可选 `--platform`）
+2. 默认同时安装到 Claude Code 和 OpenCode 两个平台，使用 `claude` 或 `opencode` 命令启动
 3. 助手会根据用户意图自动路由到 npugraph_ex 或 max-autotune 技能
 4. 意图不明确时会通过引导问答帮助选择合适的模式
