@@ -1,6 +1,6 @@
 # CANNBot Skills
 
-## 📢 项目概述
+## 📢 项目概述 Project Introduction
 
 ### 项目定位
 
@@ -11,9 +11,19 @@
 - CANN 社区开发者
 - 昇腾 NPU 平台 AI 应用开发者
 - Ascend C / PyPTO 算子开发者
-- 希望贡献 Skills/Agents 的社区贡献者
+- 希望贡献 Skills / Agents 的社区贡献者
 
-## ⚡️快速开始
+
+## 🔥 发布清单 Release Notes
+
+#### 【2026-04-14】
+- 新特性 New Features
+	- 【仿真 ops-simulator】新增Ascend 950 仿真Skill: 支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
+- 问题修复 Bug Fix
+	- 【算子直调 ops-direct-invoke】：修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
+
+
+## ⚡️快速开始 Quick Start
 
 ### 方式一：脚本安装（推荐）
 
@@ -61,7 +71,7 @@ mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agent
 opencode
 ```
 
-## 🔍 项目架构设计
+## 🔍 项目架构设计 Project Architecture Design
 
 ### 整体架构
 
@@ -257,18 +267,18 @@ skills/
 | **pypto-op-developer** | 算子代码实现与精度调试 |
 | **pypto-op-perf-tuner** | 性能分析与调优 |
 
-## 🛠️ 测试框架
+## 🛠️ 测试框架 Test Framework
 
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
 详见 [tests/README.md](tests/README.md)。
 
 
-## 📝 许可证
+## 📝 许可证 License
 
 本项目遵循华为 CANN 社区许可证协议，详见 [LICENSE](LICENSE) 文件。
 
 
-## 💖 免责声明
+## 💖 免责声明 Disclaimer
 
 感谢您关注 CANNBot Skills 项目！我们希望这些技能和知识能帮助您更好地进行 CANN 开发。
 
@@ -279,7 +289,7 @@ skills/
 2. **关于使用目的**：本仓库内容处于 experimental 状态，仅供技术参考和学习使用，建议在测试环境充分验证后再用于生产场景。
 
 
-## 🤝 联系我们
+## 🤝 联系我们 Contact Us
  	 
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
  	 
