@@ -253,9 +253,31 @@ MC2 是通信计算融合算子，具有以下特殊性：
 2. **组合报告生成**：必须合并两个 skill 的检视结果，生成一份完整报告
 3. **报告输出到文件**：必须使用 Write 工具将检视报告输出到当前目录的 md 文件
 4. **问题标注来源**：报告中必须标注每个问题来自哪个 skill
-5. **证据链完整**：每个问题必须展示完整的假设检验过程
-6. **行号准确性**：必须仔细检查风险代码行的行号是否正确
-7. **代码片段引用**：所有风险代码块都必须被引用，不能只展示行号
+5. **HCCL API 查询**：涉及 HCCL 通信 API 时，必须使用 ascendc-docs-search skill 查询官方文档，禁止凭记忆判断
+6. **证据链完整**：每个问题必须展示完整的假设检验过程
+7. **行号准确性**：必须仔细检查风险代码行的行号是否正确
+8. **代码片段引用**：所有风险代码块都必须被引用，不能只展示行号
+
+## HCCL 通信 API 检视要求
+
+**重要**：涉及 HCCL 通信 API 时，必须使用 ascendc-docs-search skill 查询对应 API 文档，检查使用是否规范。
+
+**需要查询的 HCCL API**：
+- `HcomAllGather`：AllGather 通信
+- `HcomAllReduce`：AllReduce 通信
+- `HcomAllToAll`：AllToAll 通信
+- `HcomAllToAllV`：AllToAllV 通信
+- `HcomBroadcast`：Broadcast 通信
+- `HcomReduceScatter`：ReduceScatter 通信
+- 其他 HCCL 通信 API
+
+**查询目的**：
+- 确认 API 参数规范
+- 确认同步机制要求
+- 确认内存对齐要求
+- 确认数据类型限制
+
+**禁止凭记忆判断**：所有 HCCL API 的使用必须基于官方文档，禁止凭记忆或推测判断用法正确性。
 
 ## 快速检视清单
 
