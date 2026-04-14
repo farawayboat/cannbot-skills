@@ -323,15 +323,15 @@ skills/
 
 
 ## 🤝 联系我们
- 	 
+   
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
- 	 
+   
 ### 需求、问题、咨询、任务、文档
 通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
- 	 
+   
 ### 社区互动
 通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
- 	 
+   
 ### 微信群
 ![](./docs/contact-us.jpg)
 

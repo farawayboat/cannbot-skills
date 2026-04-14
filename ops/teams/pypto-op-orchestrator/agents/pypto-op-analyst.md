@@ -1,1 +1,1 @@
-../../../agents/.claude/pypto-op-analyst.md
+../../../agents/pypto-op-analyst.md

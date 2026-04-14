@@ -1,1 +1,1 @@
-../../../agents/.claude/ascendc-kernel-reviewer.md
+../../../agents/ascendc-kernel-reviewer.md
