@@ -67,7 +67,7 @@ check_exact_line() {
     local line="$2"
     local label="$3"
 
-    if grep -Fxq "$line" "$file"; then
+    if grep -Fxq -- "$line" "$file"; then
         print_pass "$label"
         ((pass_count++)) || true
     else
