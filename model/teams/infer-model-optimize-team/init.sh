@@ -83,6 +83,14 @@ else
     echo "  Warning: $SOURCE_SKILLS_DIR not found"
 fi
 
+# 1b. Install workflow skill from team directory
+WORKFLOW_SKILL="$SCRIPT_DIR/model-infer-optimize"
+if [ -d "$WORKFLOW_SKILL" ]; then
+    mkdir -p "$SKILLS_DIR"
+    ln -sfn "$(realpath "$WORKFLOW_SKILL")" "$SKILLS_DIR/model-infer-optimize"
+    echo "  Linked: model-infer-optimize (workflow)"
+fi
+
 # 2. Install agents
 SOURCE_AGENTS_DIR="$MODEL_ROOT/agents"
 echo ""
@@ -115,7 +123,7 @@ else
 fi
 
 # 4. Install hooks (Claude Code only)
-SOURCE_HOOKS_DIR="$MODEL_ROOT/hooks"
+SOURCE_HOOKS_DIR="$SCRIPT_DIR/hooks"
 if [ "$TOOL" = "claude" ] && [ -d "$SOURCE_HOOKS_DIR" ]; then
     HOOKS_DIR="$CONFIG_DIR/hooks"
     mkdir -p "$HOOKS_DIR"
