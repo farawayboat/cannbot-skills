@@ -36,6 +36,18 @@ require_exact_line() {
     fi
 }
 
+require_pattern() {
+    local path="$1"
+    local pattern="$2"
+    local label="$3"
+    if grep -Fq -- "$pattern" "$path"; then
+        print_pass "$label"
+    else
+        print_fail "$label"
+        FAILED=1
+    fi
+}
+
 reject_path() {
     local path="$1"
     local label="$2"
@@ -75,12 +87,12 @@ fi
 
 if [ -f "$DEV_GUIDE" ]; then
     require_exact_line "$DEV_GUIDE" "## 0. 平台分流与 Regbase 分支" "development-guide has regbase branch section"
-    require_exact_line "$DEV_GUIDE" "- /ascendc-regbase-dev" "development-guide references the shared regbase skill"
+    require_pattern "$DEV_GUIDE" "/ascendc-regbase-dev" "development-guide references the shared regbase skill"
 fi
 
 if [ -f "$TASK_PROMPTS" ]; then
-    require_exact_line "$TASK_PROMPTS" "- 先读 \`/ascendc-regbase-dev/references/knowledge/\`" "task-prompts load regbase knowledge"
-    require_exact_line "$TASK_PROMPTS" "- 基础审查读 \`/ascendc-regbase-dev/references/review/review-checklist.md\`" "task-prompts load regbase review checklist"
+    require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/knowledge/" "task-prompts load regbase knowledge"
+    require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/review/review-checklist.md" "task-prompts load regbase review checklist"
 fi
 
 print_section_header "Obsolete Shell Removed"

@@ -8,10 +8,9 @@
 
 ### Regbase 条件补充
 
-当目标是 `ascend950 / regbase` 时：
+当任务进入 `regbase` 分支时：
 
 - 先读取 `/ascendc-regbase-dev/references/knowledge/`
-- 先读 `/ascendc-regbase-dev/references/knowledge/`
 - 若任务是参考算子驱动融合，再读取 `/ascendc-regbase-dev/references/reference-ops/`
 - 输出中必须记录：目标平台、为什么走 regbase、参考来源、复用边界
 
@@ -27,9 +26,8 @@
 - 需求描述：{用户需求}
 - 环境信息：ops/{operator_name}/docs/environment.json
 
-当目标平台明确为 `ascend950 / regbase` 时，请先读取：
+当任务进入 `regbase` 分支时，请先读取：
 - `/ascendc-regbase-dev/references/knowledge/`
-- 先读 `/ascendc-regbase-dev/references/knowledge/`
 - 若任务是参考算子驱动融合，再读取 `/ascendc-regbase-dev/references/reference-ops/`
 
 当按 `regbase` 分支设计时，DESIGN.md 中必须明确记录：
@@ -185,7 +183,7 @@
 
 ### Regbase 条件补充
 
-当目标是 `ascend950 / regbase` 时：
+当任务进入 `regbase` 分支时：
 
 - 以 `/ascendc-regbase-dev` 的 API whitelist 和 patterns 为主
 - `/ascendc-direct-invoke-template` 只作为工程骨架参考，不自动等同于实现范式真源
@@ -203,7 +201,7 @@
 - ops/{operator_name}/docs/PLAN.md — 开发计划（请在开发中持续更新）
 然后开始开发。
 
-当目标平台明确为 `ascend950 / regbase` 时：
+当任务进入 `regbase` 分支时：
 - 以 `/ascendc-regbase-dev` 的 API whitelist 和 patterns 为主
 - `/ascendc-direct-invoke-template` 只作为工程骨架参考，不自动等同于实现范式真源
 - 若任务是融合任务，先记录哪些部分复用、哪些部分重写
@@ -220,7 +218,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 每步必须编译通过后再进入下一步。
 
 注意：DESIGN.md 中的代码模板是伪代码，展示计算逻辑和 API 选择，不能直接编译。
-实际代码结构以 /ascendc-direct-invoke-template 的工程骨架为准；若目标是 `ascend950 / regbase`，实现范式、API 约束和模式选择以 `/ascendc-regbase-dev` 为主。
+实际代码结构以 /ascendc-direct-invoke-template 的工程骨架为准；若任务进入 `regbase` 分支，实现范式、API 约束和模式选择以 `/ascendc-regbase-dev` 为主。
 
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
@@ -243,11 +241,10 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 ### Regbase 条件补充
 
-当目标是 `ascend950 / regbase` 时：
+当任务进入 `regbase` 分支时：
 
-- 额外读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 基础审查读 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 若任务是融合任务，再读取 `fusion-review-checklist.md`
+- 读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
+- 若任务是融合任务，再读取 `/ascendc-regbase-dev/references/review/fusion-review-checklist.md`
 - 审查结论必须明确：是否按 regbase 知识执行，是否错误回退到了默认模板思路
 
 ### Subagent 调用参数
@@ -264,10 +261,9 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 环境信息：ops/{operator_name}/docs/environment.json
 - 审查清单：workflows/development-guide.md
 
-当目标平台明确为 `ascend950 / regbase` 时：
-- 额外读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 基础审查读 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 若任务是融合任务，再读取 `fusion-review-checklist.md`
+当任务进入 `regbase` 分支时：
+- 读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
+- 若任务是融合任务，再读取 `/ascendc-regbase-dev/references/review/fusion-review-checklist.md`
 
 审查结论中必须明确：
 - 是否按 regbase 知识执行
