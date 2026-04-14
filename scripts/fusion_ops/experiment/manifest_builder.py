@@ -49,6 +49,7 @@ _PATTERN_TO_MATRIX = {
     "elementwise": "elementwise",
     "activation": "elementwise",
     "broadcast": "elementwise",
+    "conversion": "elementwise",
     "foreach": "elementwise",
     "reduction": "reduction",
     "normalization": "normalization",
@@ -56,6 +57,8 @@ _PATTERN_TO_MATRIX = {
     "convolution": "advanced",
     "index_scatter": "advanced",
     "moe": "advanced",
+    "pooling": "advanced",
+    "rnn": "advanced",
 }
 
 # ---------------------------------------------------------------------------

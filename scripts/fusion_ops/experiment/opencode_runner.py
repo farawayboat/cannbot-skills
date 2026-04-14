@@ -372,8 +372,9 @@ def _check_milestones(op_name: str, config: PipelineConfig,
     Milestones checked (in order):
     - spec: output/{op}/spec.json exists
     - design: output/{op}/design.md exists
-    - code: implementation files exist in target repo
-    - compile: kernel .o files exist after build
+    - code: implementation files exist in target repo or output dir
+    - compile: kernel .o in repo build output (full mode) OR
+               binary at output/{op}/build/{op} (direct invoke mode)
     """
     op_output = OUTPUT_DIR / op_name
     repo_dir = WORKSPACE / repo / category / op_name if repo and category else None
@@ -391,9 +392,13 @@ def _check_milestones(op_name: str, config: PipelineConfig,
         repo_dir is not None and _has_impl_files(repo_dir)
     )
 
-    # Check compile: look for kernel .o in target repo build output
-    if milestones["code"] and repo_dir is not None:
-        # Check for .o files in common build output locations
+    # Check compile — detect direct-invoke vs full mode
+    # Direct invoke: binary at output/{op_name}/build/{op_name}
+    direct_binary = op_output / "build" / op_name
+    if direct_binary.is_file():
+        milestones["compile"] = True
+    elif milestones["code"] and repo_dir is not None:
+        # Full mode: look for kernel .o in target repo build output
         for search_dir in [
             repo_dir / "build_out",
             repo_dir.parent.parent.parent / "build_out",  # ops-nn/build_out/
