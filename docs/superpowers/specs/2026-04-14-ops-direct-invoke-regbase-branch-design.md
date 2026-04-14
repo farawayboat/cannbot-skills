@@ -1,40 +1,45 @@
-# Shared Regbase Branch Design
+# Inline Regbase Branch Design
 
 ## Goal
 
-Keep the existing `ops/teams/ops-direct-invoke/` team as the only currently implemented Ascend C team in mainline for this work, and add a new explicit `regbase` workflow branch under it.
+Keep the existing `ops/teams/ops-direct-invoke/` workflow files as the only implemented Ascend C direct-invoke workflow entry in mainline, and add a `regbase` branch **inside those existing workflow files** instead of introducing a new workflow pair.
 
-At the same time, define a shared `regbase` asset layer that can be reused by both:
+At the same time, add one shared skill that carries the `regbase` knowledge, reference-operator fusion rules, review checklists, and template assets:
 
-- `ops-direct-invoke`
-- the future `ascendc-ops-dev-team` described in the outer `README.md`
+- `ops/skills/ascendc-regbase-dev/`
 
-This shape adds:
+This shape should support:
 
-- `ascend950 / regbase` as a first-class workflow path
+- `ascend950 / regbase` as an explicit development path
 - reference-operator-driven fusion development
-- one shared `regbase` knowledge/reference/review/template source
+- one shared `regbase` asset source
 - minimal disturbance to the current `ops-direct-invoke` default path
 
 ## Decision
 
 Do not keep `ops/teams/regbase-ops-direct-invoke/` as the final mainline shape.
 
+Do not add new workflow files such as:
+
+- `regbase-development-guide.md`
+- `regbase-task-prompts.md`
+
 Instead:
 
 1. Keep `ops/teams/ops-direct-invoke/` as the current implemented team entry.
-2. Add a new visible workflow pair under `ops-direct-invoke`:
-   - `workflows/regbase-development-guide.md`
-   - `workflows/regbase-task-prompts.md`
-3. Add one shared skill as the single source of truth:
-   - `ops/skills/ascendc-regbase-workflow/`
-4. Put `regbase` knowledge, reference-ops, review, and template assets under that shared skill.
+2. Add one shared skill as the single source of truth:
+   - `ops/skills/ascendc-regbase-dev/`
+3. Put `regbase` knowledge, reference-ops, review, and template assets under that skill.
+4. Modify the existing `ops-direct-invoke` team files to add an inline `regbase` branch:
+   - `AGENTS.md`
+   - `workflows/development-guide.md`
+   - `workflows/task-prompts.md`
 5. Reuse the current shared agents:
    - `ops/agents/ascendc-kernel-architect.md`
    - `ops/agents/ascendc-kernel-developer.md`
    - `ops/agents/ascendc-kernel-reviewer.md`
 6. Do not add a separate `regbase` subagent family at this stage.
-7. Keep `ascendc-ops-dev-team` in this round as spec-only design scope. Its future regbase branch should reuse the same shared skill rather than owning a second copy of the assets.
+7. Keep `ascendc-ops-dev-team` in this round as spec-only design scope. Its future regbase support should also reuse `ascendc-regbase-dev`, but be grafted into its own existing workflow files instead of owning a second copy of the assets.
 
 ## Why This Shape
 
@@ -45,12 +50,15 @@ The current shared `ascendc-kernel-*` agents are role-oriented, not explicitly h
 - injected local knowledge
 - review gates
 
-Because of that, creating a separate team is heavier than needed if the real intent is to:
+Because of that, the cleanest shape is:
 
-- extend the current direct-invoke team with a new `regbase` branch
-- and let a future custom-op team reuse the same `regbase` references
+- shared `regbase` assets live in one skill
+- existing team workflow files decide when to use them
 
-Putting the shared assets into a dedicated skill keeps one canonical source while preserving team-specific orchestration.
+This avoids two common failure modes:
+
+- duplicating the same `regbase` references in multiple teams
+- adding a skill that exists on disk but is never actually pulled into the execution path
 
 ## Current Repo Reality
 
@@ -58,11 +66,12 @@ At the time of this design:
 
 - `ops/teams/ops-direct-invoke/` exists and is the only implemented Ascend C team entry
 - `ascendc-ops-dev-team` appears in `README.md` architecture planning, but there is no corresponding `ops/teams/ascendc-ops-dev-team/` directory yet
+- the existing `ops-direct-invoke` workflow does not explicitly mention `membase`, but its current template and coding guidance are effectively template-first and membase-biased
 
 Therefore this design splits scope into:
 
-- implementation scope now: `ops-direct-invoke` + shared `ascendc-regbase-workflow` skill
-- design-only future scope: `ascendc-ops-dev-team` consuming the same shared regbase skill
+- implementation scope now: `ops-direct-invoke` + shared `ascendc-regbase-dev` skill
+- design-only future scope: `ascendc-ops-dev-team` consuming the same shared regbase skill through its own workflow branch
 
 ## README-Level Architecture Change
 
@@ -77,13 +86,14 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ║  │  ops-direct-invoke                 │      │  ascendc-ops-dev-team ⬆         │ ║
 ║  │  Kernel 直调开发流程               │      │  自定义算子开发流程              │ ║
 ║  │                                    │      │  README 规划节点，本轮只做设计   │ ║
-║  │  现有主流程：                      │      │                                  │ ║
-║  │  development-guide.md             │      │  未来新增：                       │ ║
-║  │  task-prompts.md                  │      │  regbase-development-guide.md    │ ║
-║  │                                    │      │  regbase-task-prompts.md         │ ║
-║  │  本轮新增：                        │      │                                  │ ║
-║  │  regbase-development-guide.md     │      │  与 ops-direct-invoke 的关系：   │ ║
-║  │  regbase-task-prompts.md          │      │  - 编排不同                       │ ║
+║  │  现有 workflow 文件：              │      │                                  │ ║
+║  │  development-guide.md             │      │  未来形态：                       │ ║
+║  │  task-prompts.md                  │      │  在其现有 workflow 中内联         │ ║
+║  │                                    │      │  regbase 分支，而不是新起一套     │ ║
+║  │  本轮改动：                        │      │  独立 workflow 文件               │ ║
+║  │  在现有 workflow 中插入           │      │                                  │ ║
+║  │  regbase branch                   │      │  与 ops-direct-invoke 的关系：   │ ║
+║  │                                    │      │  - 编排不同                       │ ║
 ║  │                                    │      │  - 共享同一套 regbase skill      │ ║
 ║  └──────────────────┬─────────────────┘      └──────────────────┬───────────────┘ ║
 ║                     │                                           │                 ║
@@ -103,8 +113,8 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ║                                                                                    ║
 ║  说明：                                                                            ║
 ║  - 不新增 regbase 专用 agents                                                      ║
-║  - 两个 team 都通过各自的 regbase workflow，先加载共享 regbase skill，再调用现有    ║
-║    architect / developer / reviewer                                                ║
+║  - team 在现有 workflow 中识别 regbase 条件，再加载共享 regbase skill              ║
+║  - 然后继续调用现有 architect / developer / reviewer                               ║
 ║                                                                                    ║
 ╚════════════════════════════════════════════════════════════════════════════════════╝
              │ │ │ │          │ │ │ │          │ │ │ │          │ │ │ │
@@ -114,7 +124,7 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ╠═════════════════════════════════════════════════════════════════════════════════════╣
 ║                                                                                     ║
 ║  ┌─ regbase 共享层 ──────────────────────────────────────────────────────────────┐  ║
-║  │  ascendc-regbase-workflow                                                   │  ║
+║  │  ascendc-regbase-dev                                                        │  ║
 ║  │  作为双 team 共用的权威来源，提供：                                          │  ║
 ║  │  - regbase knowledge                                                        │  ║
 ║  │  - reference-ops                                                            │  ║
@@ -122,118 +132,121 @@ This diagram is based on the outer `README.md` "Ascend C 算子开发" section a
 ║  │  - fusion design template                                                   │  ║
 ║  └──────────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                                     ║
-║  ┌─ 知识库类 ────────────────────────────────────────────────────────────────────┐  ║
-║  │  npu-arch                  NPU 架构知识与芯片映射              [复用]        │  ║
-║  │  tiling-design             Tiling 设计方法论                   [复用]        │  ║
-║  │  api-best-practices        API 使用最佳实践                    [复用]        │  ║
-║  │  ops-precision-standard    算子精度标准                        [复用]        │  ║
+║  ┌─ 其他现有 skills ────────────────────────────────────────────────────────────┐  ║
+║  │  npu-arch / tiling-design / api-best-practices / precision-debug / ...      │  ║
+║  │  继续保留并复用，不重复拷贝 regbase 资产                                      │  ║
 ║  └──────────────────────────────────────────────────────────────────────────────┘  ║
-║                                                                                     ║
-║  ┌─ 工程模板类 ──────────────────────────────────────────────────────────────────┐  ║
-║  │  registry-invoke-to-direct-invoke  注册算子直调改造模板       [复用]        │  ║
-║  │  direct-invoke-template            Kernel直调工程模板         [复用]        │  ║
-║  └──────────────────────────────────────────────────────────────────────────────┘  ║
-║                                                                                     ║
-║  ┌─ 调试与测试类 ────────────────────────────────────────────────────────────────┐  ║
-║  │  precision-debug           精度调试与症状速查                 [复用]        │  ║
-║  │  runtime-debug             运行时错误码解析                   [复用]        │  ║
-║  │  ops-profiling             算子性能采集分析                   [复用]        │  ║
-║  └──────────────────────────────────────────────────────────────────────────────┘  ║
-║                                                                                     ║
-║  ┌─ 工具辅助类 ──────────────────────────────────────────────────────────────────┐  ║
-║  │  env-check                 NPU 设备查询与环境验证              [复用]        │  ║
-║  │  task-focus                长任务聚焦防迷失                    [复用]        │  ║
-║  └──────────────────────────────────────────────────────────────────────────────┘  ║
-║                                                                                     ║
-║  说明：                                                                            ║
-║  - 新增一个共享 skill：`ascendc-regbase-workflow`                                  ║
-║  - regbase 专有知识、reference-ops、review、template 都挂在这个 skill 下            ║
-║  - 其他现有 skills 继续复用，不重复拷贝 regbase 资产                                ║
 ║                                                                                     ║
 ╚═════════════════════════════════════════════════════════════════════════════════════╝
 ```
 
 ## Files To Change
 
-### Existing files to change minimally
+### Existing files to change now
 
 - `ops/teams/ops-direct-invoke/AGENTS.md`
-- `ops/teams/ops-direct-invoke/quickstart.md`
-
-### Existing files to keep as-is unless a small link or navigation tweak is needed
-
 - `ops/teams/ops-direct-invoke/workflows/development-guide.md`
 - `ops/teams/ops-direct-invoke/workflows/task-prompts.md`
 
-### New team files to add now
+### Existing files to keep as-is unless a small navigation note is later needed
 
-- `ops/teams/ops-direct-invoke/workflows/regbase-development-guide.md`
-- `ops/teams/ops-direct-invoke/workflows/regbase-task-prompts.md`
-- `tests/unit/teams/test-ops-direct-invoke-regbase.sh`
+- `ops/teams/ops-direct-invoke/quickstart.md`
 
 ### New shared skill files to add now
 
-- `ops/skills/ascendc-regbase-workflow/SKILL.md`
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/regbase_api_reference.md`
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/regbase_api_sync.md`
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/regbase_api_whitelist.md`
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/regbase_operator_patterns.md`
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/precision_guide.md`
-- `ops/skills/ascendc-regbase-workflow/references/reference-ops/catalog.md`
-- `ops/skills/ascendc-regbase-workflow/references/reference-ops/fusion-selection.md`
-- `ops/skills/ascendc-regbase-workflow/references/reference-ops/case-notes/README.md`
-- `ops/skills/ascendc-regbase-workflow/references/review/review-checklist.md`
-- `ops/skills/ascendc-regbase-workflow/references/review/fusion-review-checklist.md`
-- `ops/skills/ascendc-regbase-workflow/templates/regbase-fusion-design-template.md`
+- `ops/skills/ascendc-regbase-dev/SKILL.md`
+- `ops/skills/ascendc-regbase-dev/references/knowledge/regbase_api_reference.md`
+- `ops/skills/ascendc-regbase-dev/references/knowledge/regbase_api_sync.md`
+- `ops/skills/ascendc-regbase-dev/references/knowledge/regbase_api_whitelist.md`
+- `ops/skills/ascendc-regbase-dev/references/knowledge/regbase_operator_patterns.md`
+- `ops/skills/ascendc-regbase-dev/references/knowledge/precision_guide.md`
+- `ops/skills/ascendc-regbase-dev/references/reference-ops/catalog.md`
+- `ops/skills/ascendc-regbase-dev/references/reference-ops/fusion-selection.md`
+- `ops/skills/ascendc-regbase-dev/references/reference-ops/case-notes/README.md`
+- `ops/skills/ascendc-regbase-dev/references/review/review-checklist.md`
+- `ops/skills/ascendc-regbase-dev/references/review/fusion-review-checklist.md`
+- `ops/skills/ascendc-regbase-dev/templates/regbase-fusion-design-template.md`
 
-### Future design-only files
+### New tests to add now
 
-These are not created in this round. They are the planned future shape for the `README.md` team node:
+- `tests/unit/teams/test-ops-direct-invoke-regbase.sh`
 
-- `ops/teams/ascendc-ops-dev-team/AGENTS.md`
-- `ops/teams/ascendc-ops-dev-team/quickstart.md`
-- `ops/teams/ascendc-ops-dev-team/workflows/regbase-development-guide.md`
-- `ops/teams/ascendc-ops-dev-team/workflows/regbase-task-prompts.md`
+### Future design-only scope
+
+These are not created in this round. They describe how the planned `README.md` team should evolve later:
+
+- `ascendc-ops-dev-team` should also reuse `/ascendc-regbase-dev`
+- it should add a regbase branch inside its own future workflow files
+- it should not own a second copy of the regbase assets
 
 ## New Asset Roles
 
-- `workflows/regbase-development-guide.md`
-  `ops-direct-invoke` 的 regbase 分支主入口，负责任务分流、平台约束、知识加载顺序、融合分支进入条件。
+- `ops/skills/ascendc-regbase-dev/SKILL.md`
+  Shared regbase skill entry. Tells the caller how to load the knowledge notes, reference-operator rules, review checklists, and template assets.
 
-- `workflows/regbase-task-prompts.md`
-  `ops-direct-invoke` 的 regbase 分支给共享 `architect / developer / reviewer` 的调度说明，明确每一步要先读哪些共享 regbase 资产、输出里必须记录哪些 regbase 约束。
+- `ops/skills/ascendc-regbase-dev/references/knowledge/`
+  Shared regbase knowledge notes. Holds API whitelist, API reference, sync rules, implementation patterns, and precision guidance.
 
-- `ops/skills/ascendc-regbase-workflow/SKILL.md`
-  双 team 共用的 regbase skill 入口，负责告诉调用方如何加载 knowledge、reference-ops、review 和模板资产。
+- `ops/skills/ascendc-regbase-dev/references/reference-ops/`
+  Shared reference-operator fusion materials. Holds the curated catalog, selection rules, and case notes.
 
-- `ops/skills/ascendc-regbase-workflow/references/knowledge/`
-  双 team 共用的 regbase 知识卡片目录，放 API 白名单、API 参考、同步约束、实现模式和精度规则。
+- `ops/skills/ascendc-regbase-dev/references/review/`
+  Shared regbase review rules. Separates the basic regbase checklist from the extra fusion checklist.
 
-- `ops/skills/ascendc-regbase-workflow/references/reference-ops/`
-  参考算子驱动融合的资料目录，放从旧 `operator_catalog.json` 抽取的精简参考索引、选型规则和案例笔记。
-
-- `ops/skills/ascendc-regbase-workflow/references/review/`
-  双 team 共用的 regbase 审查规则目录，区分基础审查和融合附加审查。
-
-- `ops/skills/ascendc-regbase-workflow/templates/regbase-fusion-design-template.md`
-  Regbase 融合任务的共享设计模板，约束“参考来源 / 复用边界 / 重写范围 / 输出形态”这些章节。
+- `ops/skills/ascendc-regbase-dev/templates/regbase-fusion-design-template.md`
+  Shared template for regbase fusion design. Constrains sections such as reference source, reuse boundary, rewrite scope, and output shape.
 
 - `tests/unit/teams/test-ops-direct-invoke-regbase.sh`
-  针对现有 `ops-direct-invoke` 新增 regbase 分支的红队护栏测试，确保入口、知识、reference-ops、review 资产和工作流契约不回退。
+  Team guard test that ensures the current `ops-direct-invoke` workflow actually references the regbase branch and the shared skill correctly.
 
-## Routing Rules
+## Team Integration Design
 
-The existing `ops-direct-invoke` path remains the current default path.
+### `ops/teams/ops-direct-invoke/AGENTS.md`
 
-The new `regbase` branch should be entered explicitly when:
+Add a lightweight routing rule without changing the existing Step numbering:
 
-- the user specifies `ascend950 / regbase`
-- the task is reference-operator-driven fusion for a regbase target
-- the task needs the shared `regbase` knowledge and review layer
+- if the user explicitly asks for `ascend950 / regbase`, enter the `regbase` branch
+- if the task is reference-operator-driven fusion, also enter the `regbase` branch
+- in that branch, load `/ascendc-regbase-dev` before delegating Step 2 / Step 3 / Step 4
+- otherwise keep the current default path unchanged
 
-`910b / membase` remains only as compatibility context in the new branch. It should not get a duplicated local API card set in this phase.
+This change belongs in the team entry layer, not in a new workflow file.
 
-The future `ascendc-ops-dev-team` should follow the same branch-entry rule, but keep its own team-level orchestration because its engineering form is not the same as direct-invoke single-project work.
+### `ops/teams/ops-direct-invoke/workflows/development-guide.md`
+
+Add a new front section such as `## 0. 平台分流与 Regbase 分支`, covering:
+
+1. branch entry conditions
+2. knowledge load order
+3. relationship between the existing default template path and the new regbase branch
+4. scope boundary: `ascend950 / regbase` first, `910b / membase` compatibility only, still direct-invoke-only
+
+Important constraint:
+
+- existing rules like `/ascendc-direct-invoke-template`, `TPipe + TQue<VECIN/VECOUT>`, and `DataCopyPad` remain as the current default-template path
+- when the regbase branch conflicts with the default-template guidance, the regbase branch should prefer `/ascendc-regbase-dev`
+
+### `ops/teams/ops-direct-invoke/workflows/task-prompts.md`
+
+Do not rewrite the entire prompt set. Add conditional branch text into the current Step 2 / Step 3 / Step 4 prompts.
+
+For Step 2:
+
+- when target is `ascend950 / regbase`, read `/ascendc-regbase-dev/references/knowledge/`
+- for fusion tasks, also read `/ascendc-regbase-dev/references/reference-ops/`
+- the design output must record platform choice, regbase reason, reference source, and reuse boundary
+
+For Step 3:
+
+- when target is `ascend950 / regbase`, use `/ascendc-regbase-dev` API whitelist and patterns as the primary implementation reference
+- `/ascendc-direct-invoke-template` remains a project skeleton reference, not the sole implementation truth
+- for fusion tasks, record what is reused vs. rewritten
+
+For Step 4:
+
+- when target is `ascend950 / regbase`, read `/ascendc-regbase-dev/references/review/review-checklist.md`
+- for fusion tasks, also read `fusion-review-checklist.md`
+- the review output must state whether the code actually followed regbase guidance or incorrectly fell back to the default template path
 
 ## Knowledge Scope
 
@@ -245,7 +258,7 @@ Keep only `regbase`-specific local knowledge in the shared skill:
 - `regbase_operator_patterns.md`
 - `precision_guide.md`
 
-Do not copy a second local `910b` API card set into the shared skill for now. Reuse existing shared skills and the current team’s default path for `membase` support.
+Do not copy a second local `910b` API card set into the shared skill for now. Reuse existing shared skills and current team knowledge for `membase` compatibility.
 
 ## Reference-Operator Source Policy
 
@@ -253,18 +266,47 @@ Do not carry the legacy full `operator_catalog.json` into the shared skill as-is
 
 Instead:
 
-- extract only the verified, regbase-relevant subset into `ops/skills/ascendc-regbase-workflow/references/reference-ops/catalog.md`
+- extract only the verified, regbase-relevant subset into `ops/skills/ascendc-regbase-dev/references/reference-ops/catalog.md`
 - keep the catalog human-readable and reviewable in markdown
 - treat the old JSON as migration source material, not as a runtime asset
 - add new entries only after the reference operator has been validated for reuse
+
+## Migration Mapping
+
+### Migrate directly or with light renaming
+
+- legacy `950_regbase_*` knowledge notes
+  -> `ops/skills/ascendc-regbase-dev/references/knowledge/regbase_*`
+- legacy `operator_precision_guide.md`
+  -> `ops/skills/ascendc-regbase-dev/references/knowledge/precision_guide.md`
+- current drafted `reference-ops/`
+  -> `ops/skills/ascendc-regbase-dev/references/reference-ops/`
+- current drafted `review/`
+  -> `ops/skills/ascendc-regbase-dev/references/review/`
+- current drafted `fusion-design-template.md`
+  -> `ops/skills/ascendc-regbase-dev/templates/regbase-fusion-design-template.md`
+
+### Extract, do not copy whole
+
+- legacy `operator_catalog.json`
+  -> curated markdown `catalog.md`
+
+### Do not migrate
+
+- separate `ops/teams/regbase-ops-direct-invoke/` shell
+- separate `ascendc-regbase-dev-*` agent family
+- duplicated local `910b` API card set
 
 ## Expected Benefit
 
 This shape keeps the mainline layout simpler:
 
 - one implemented direct-invoke team
-- one future custom-op team that can reuse the same regbase source
-- one set of shared role agents
-- one shared `regbase` skill carrying knowledge and fusion assets
+- one shared `ascendc-regbase-dev` skill carrying the regbase assets
+- one existing workflow path extended with an inline regbase branch
+- one future custom-op team that can reuse the same source later
 
-It also reduces the risk of drift between two teams that would otherwise end up duplicating the same regbase references in different locations.
+It also reduces the risk of drift between:
+
+- “knowledge exists but workflow never uses it”
+- “two teams each maintain their own regbase copy”
