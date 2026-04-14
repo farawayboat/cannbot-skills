@@ -58,7 +58,9 @@
 
 ## ⚡️快速开始
 
-### 方式一：Plugin Marketplace（Claude Code 用户推荐）
+### 方式一：Plugin 安装（推荐）
+
+#### Claude Code
 
 ```bash
 # 注册 marketplace（首次）
@@ -70,9 +72,37 @@
 # 激活插件（加载 Skills/Agents/Hooks）
 /reload-plugins
 # 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
-# 方式 a：新开会话
-# 方式 b：在当前会话中执行 /clear
+# 方式 a：新开会话（推荐，自然触发 SessionStart）
+# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
 ```
+
+#### OpenCode
+
+```bash
+# 项目级安装
+opencode plugin cann-skills@git+https://gitcode.com/cann/skills.git
+# 全局安装（所有项目可用）
+opencode plugin cann-skills@git+https://gitcode.com/cann/skills.git -g
+```
+
+安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
+```json
+{
+  "plugin": [["cann-skills@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
+}
+```
+
+| Team | Agents | Skills |
+|------|--------|--------|
+| `all` | 8 | 25 |
+| `ops-direct-invoke`（默认） | 3 | 11 |
+| `pypto-op-orchestrator` | 3 | 8 |
+
+也可让 OpenCode 自动安装：
+```bash
+Fetch and follow instructions from https://gitcode.com/cann/skills/blob/.opencode/INSTALL.md
+```
+
 
 ### 方式二：脚本安装
 
@@ -391,15 +421,15 @@ skills/
 &nbsp;
 
 ## 🤝 联系我们
- 	 
+   
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
- 	 
+   
 ### 需求、问题、咨询、任务、文档
 通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
- 	 
+   
 ### 社区互动
 通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
- 	 
+   
 ### 微信群
 ![](./docs/contact-us.jpg)
 
