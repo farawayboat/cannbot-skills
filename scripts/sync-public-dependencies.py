@@ -225,17 +225,32 @@ def ensure_public_repo() -> None:
 
 
 def _detect_category_subdir() -> None:
-    """If PUBLIC_REPO has no top-level skills/ but has ops/skills/, redirect to ops/."""
+    """If PUBLIC_REPO has a subdir (e.g. ops/) with significantly more skills/agents, redirect to it."""
     global PUBLIC_REPO
-    if (PUBLIC_REPO / "skills").is_dir():
-        return  # old structure, nothing to do
-    # Try well-known category subdirectories
+
+    # Count items in top-level skills/ and agents/
+    top_skills = _names_in_dir(PUBLIC_REPO / "skills")
+    top_agents = _names_in_dir(PUBLIC_REPO / "agents")
+    top_total = len(top_skills) + len(top_agents)
+
+    # Try well-known category subdirectories, pick the one with the most content
+    best_subdir = None
+    best_count = 0
     for subdir in ("ops", "model"):
         candidate = PUBLIC_REPO / subdir
-        if (candidate / "skills").is_dir():
-            PUBLIC_REPO = candidate
-            cprint(BLUE, f"检测到新仓结构，使用子目录: {subdir}/")
-            return
+        if not candidate.is_dir():
+            continue
+        sub_skills = _names_in_dir(candidate / "skills")
+        sub_agents = _names_in_dir(candidate / "agents")
+        sub_total = len(sub_skills) + len(sub_agents)
+        if sub_total > best_count:
+            best_count = sub_total
+            best_subdir = subdir
+
+    if best_subdir is not None and best_count > top_total:
+        PUBLIC_REPO = PUBLIC_REPO / best_subdir
+        cprint(BLUE, f"检测到新仓结构，使用子目录: {best_subdir}/ "
+               f"(顶层 {top_total} 项 vs 子目录 {best_count} 项)")
 
 
 def _names_in_dir(d: Path) -> set[str]:
