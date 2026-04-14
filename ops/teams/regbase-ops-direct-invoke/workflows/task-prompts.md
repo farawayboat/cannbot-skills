@@ -1,23 +1,18 @@
 # Task Prompts
 
-## 常规直调
+## Step 2：设计
 
-Use this when the user wants a normal direct-invoke operator.
+- 先读 `references/knowledge/`
+- 若任务带参考算子，再读 `references/reference-ops/`
+- 输出中必须记录平台、kernel_mode、融合边界
 
-- Default to `ascend950 / regbase`
-- Keep `ascend910b / membase` compatible
-- Read [development-guide.md](./development-guide.md) first
-- Prefer the team knowledge notes before shared skills
+## Step 3：开发
 
-## 参考算子融合
+- 保持 regbase-first
+- 若是融合任务，先确认哪些部分复用、哪些部分重写
+- 输出仍落在 `ops/{operator_name}/`
 
-Use this when the user starts from a reference operator.
+## Step 4：审查
 
-- Read [reference-ops catalog](./references/reference-ops/catalog.md) first
-- Then read [fusion selection rules](./references/reference-ops/fusion-selection.md)
-- Keep the scope inside direct-invoke single-project work
-- Record which team-owned note justified the reference choice
-
-## Review Handoff
-
-Before handoff, check [review-checklist.md](./references/review/review-checklist.md) and keep the reasoning short and factual.
+- 基础审查读 `review-checklist.md`
+- 融合任务额外读 `fusion-review-checklist.md`

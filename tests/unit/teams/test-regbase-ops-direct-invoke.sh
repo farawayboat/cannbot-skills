@@ -18,12 +18,17 @@ source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 TEAM_DIR="ops/teams/regbase-ops-direct-invoke"
 TEAM_FILE="$TEAM_DIR/AGENTS.md"
+DEV_GUIDE_FILE="$TEAM_DIR/workflows/development-guide.md"
+TASK_PROMPTS_FILE="$TEAM_DIR/workflows/task-prompts.md"
 REQUIRED_FILES=(
     "AGENTS.md"
     "init.sh"
     "quickstart.md"
     "workflows/development-guide.md"
     "workflows/task-prompts.md"
+    "workflows/references/review/fusion-review-checklist.md"
+    "workflows/templates/fusion-design-template.md"
+    "workflows/references/reference-ops/case-notes/README.md"
 )
 
 AGENTS_CONTRACT_LINES=(
@@ -37,6 +42,35 @@ AGENTS_CONTRACT_LINES=(
     "- 支持参考算子驱动的融合开发"
     "- 普通直调算子：读取 \`workflows/development-guide.md\`"
     "- 参考算子融合：先读取 \`workflows/references/reference-ops/\`"
+    "- 审查规则：读取 \`workflows/references/review/review-checklist.md\`"
+    "- 融合附加审查：读取 \`workflows/references/review/fusion-review-checklist.md\`"
+)
+
+DEV_GUIDE_CONTRACT_LINES=(
+    "1. 任务分类"
+    "2. 平台与 kernel_mode 确认"
+    "3. team-owned knowledge 加载"
+    "4. 若存在参考算子，执行参考实现抽取与融合边界分析"
+    "5. 调用共享 architect / developer / reviewer"
+    "6. 结论与知识回流"
+    "- 输出仍是 direct-invoke 单工程"
+    "- 不回退到完整算子包"
+    "- 不默认支持 DAG 路径"
+    "- 不引用旧 \`teams/\`、\`agents/\`、\`scripts/\` 顶层路径"
+)
+
+TASK_PROMPTS_CONTRACT_LINES=(
+    "## Step 2：设计"
+    "- 先读 \`references/knowledge/\`"
+    "- 若任务带参考算子，再读 \`references/reference-ops/\`"
+    "- 输出中必须记录平台、kernel_mode、融合边界"
+    "## Step 3：开发"
+    "- 保持 regbase-first"
+    "- 若是融合任务，先确认哪些部分复用、哪些部分重写"
+    "- 输出仍落在 \`ops/{operator_name}/\`"
+    "## Step 4：审查"
+    "- 基础审查读 \`review-checklist.md\`"
+    "- 融合任务额外读 \`fusion-review-checklist.md\`"
 )
 
 LEGACY_PATTERNS=(
@@ -125,6 +159,24 @@ if [ -f "$TEAM_FILE" ]; then
     print_section_header "Identity / Scope Strings"
     for line in "${AGENTS_CONTRACT_LINES[@]}"; do
         check_exact_line "$TEAM_FILE" "$line" "AGENTS.md exact line '$line'"
+    done
+fi
+
+echo ""
+
+if [ -f "$DEV_GUIDE_FILE" ]; then
+    print_section_header "Development Guide Contract"
+    for line in "${DEV_GUIDE_CONTRACT_LINES[@]}"; do
+        check_exact_line "$DEV_GUIDE_FILE" "$line" "development-guide.md exact line '$line'"
+    done
+fi
+
+echo ""
+
+if [ -f "$TASK_PROMPTS_FILE" ]; then
+    print_section_header "Task Prompts Contract"
+    for line in "${TASK_PROMPTS_CONTRACT_LINES[@]}"; do
+        check_exact_line "$TASK_PROMPTS_FILE" "$line" "task-prompts.md exact line '$line'"
     done
 fi
 

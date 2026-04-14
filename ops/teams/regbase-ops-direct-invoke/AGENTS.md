@@ -25,6 +25,8 @@ Regbase Ops Direct Invoke Team 是面向 Ascend C 直调与参考算子融合的
 - 支持参考算子驱动的融合开发
 - 普通直调算子：读取 `workflows/development-guide.md`
 - 参考算子融合：先读取 `workflows/references/reference-ops/`
+- 审查规则：读取 `workflows/references/review/review-checklist.md`
+- 融合附加审查：读取 `workflows/references/review/fusion-review-checklist.md`
 - 优先使用团队自有的知识与参考资产，再考虑共享 skills
 - 保持 direct-invoke 单项目范围，不引入算子仓目录假设
 
