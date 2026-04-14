@@ -70,7 +70,7 @@ public:
     GlobalTensor<DataType> localWinOutTensor_;    // 本地 Win Area 数据区 tensor（计算结果直接写入此处）
 
 private:
-    __aicore__ inline void CopyDataBlockFromWin(uint32_t remoteRankId, uint64_t curOutOffset, uint32_t count);
+    __aicore__ inline void CopyDataBlockFromWin(uint32_t remoteRankId, uint64_t readOffset, uint64_t curOutOffset, uint32_t count);
 
     TQueBind<QuePosition::VECIN, QuePosition::VECOUT, 1> xQueue_;
     TBuf<> winFlagsBuf_;
@@ -222,13 +222,14 @@ __aicore__ inline void MTECommunication<DataType>::ReadStatus()
 /**
  * @brief 从远程 Win Area 拷贝单个数据块到输出 GM
  * @param remoteRankId 远程 rank ID
+ * @param readOffset Win Area 中的读取偏移（元素数）
  * @param curOutOffset 输出 GM 中的偏移（元素数）
  * @param count 拷贝元素数
  *
  * 搬运路径：远程 Win Area → UB → 输出 GM
  */
 template<typename DataType>
-__aicore__ inline void MTECommunication<DataType>::CopyDataBlockFromWin(uint32_t remoteRankId, uint64_t curOutOffset, uint32_t count)
+__aicore__ inline void MTECommunication<DataType>::CopyDataBlockFromWin(uint32_t remoteRankId, uint64_t readOffset, uint64_t curOutOffset, uint32_t count)
 {
     GM_ADDR remoteWinDataGm = GetWinDataAddrGm(remoteRankId, winBufferFlags_);
     GlobalTensor<DataType> remoteWinXTensor;
@@ -237,7 +238,7 @@ __aicore__ inline void MTECommunication<DataType>::CopyDataBlockFromWin(uint32_t
     xTmpTensor_ = xQueue_.AllocTensor<DataType>();
     DataCopyExtParams copyInParams{1, static_cast<uint32_t>(count * sizeof(DataType)), 0, 0, 0};
     DataCopyPadExtParams<DataType> padParams{false, 0, 0, 0};
-    DataCopyPad(xTmpTensor_, remoteWinXTensor[xOffset_], copyInParams, padParams);
+    DataCopyPad(xTmpTensor_, remoteWinXTensor[readOffset], copyInParams, padParams);
     xQueue_.EnQue(xTmpTensor_);
     xTmpTensor_ = xQueue_.DeQue<DataType>();
     DataCopyExtParams copyOutParams{1, static_cast<uint32_t>(count * sizeof(DataType)), 0, 0, 0};
@@ -263,13 +264,14 @@ __aicore__ inline void MTECommunication<DataType>::CopyDataFromWin()
         uint64_t outBaseOffset = remoteRankId * xNums_;
 
         for (uint64_t curBlock = 0; curBlock < assignedBlockNums_; ++curBlock) {
+            uint64_t curReadOffset = xOffset_ + curBlock * xNumPerBlock_;
             uint64_t curOutOffset = outBaseOffset + xOffset_ + curBlock * xNumPerBlock_;
             uint32_t copyBlockNum = xNumPerBlock_;
 
             if ((aivId_ == lastAivId_) && (curBlock == assignedBlockNums_ - 1)) {
                 copyBlockNum = tailXNums_;
             }
-            CopyDataBlockFromWin(remoteRankId, curOutOffset, copyBlockNum);
+            CopyDataBlockFromWin(remoteRankId, curReadOffset, curOutOffset, copyBlockNum);
         }
     }
     PipeBarrier<PIPE_ALL>();

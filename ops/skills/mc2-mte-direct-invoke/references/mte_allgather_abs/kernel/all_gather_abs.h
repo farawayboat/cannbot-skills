@@ -3,12 +3,10 @@
 
 #include "utils.h"
 #include "mte_comm.h"
-#include "basic_api/kernel_basic_intf.h"
 
 namespace AllGatherAbsImpl {
 
 using namespace AscendC;
-using namespace AllGatherAbsMTECommImpl;
 
 /**
  * @brief AllGather + Abs 算子类

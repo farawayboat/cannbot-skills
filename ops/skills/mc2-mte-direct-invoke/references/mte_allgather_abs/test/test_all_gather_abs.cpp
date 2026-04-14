@@ -126,7 +126,7 @@ int WriteFile(const std::string &filePath, const void *buffer, size_t size)
         return -1;
     }
     int fd = open(filePath.c_str(), O_RDWR | O_CREAT, 0666);
-    if (!fd) {
+    if (fd < 0) {
         printf("Open file failed. path = %s\n", filePath.c_str());
         return -1;
     }
@@ -150,7 +150,7 @@ int WriteFile(const std::string &filePath, const void *buffer, size_t size)
     return ACL_SUCCESS;
 }
 
-int CreatTilingDataAndContext(const char* hcomName, aclrtStream stream,
+int CreateTilingDataAndContext(const char* hcomName, aclrtStream stream,
     void **deviceTilingAddr, void **deviceContextAddr)
 {
     AllGatherAbsTilingData *tilingData = new AllGatherAbsTilingData();
@@ -224,8 +224,8 @@ int LaunchOneThread(Args &args)
     void *tilingAddr = nullptr;
     void *mc2ContextAddr = nullptr;
 
-    ret = CreatTilingDataAndContext(hcomName, args.stream, &tilingAddr, &mc2ContextAddr);
-    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("[ERROR] CreatTilingDataAndContext failed. ret = %d\n", ret); return ret);
+    ret = CreateTilingDataAndContext(hcomName, args.stream, &tilingAddr, &mc2ContextAddr);
+    CHECK_RET(ret == ACL_SUCCESS, LOG_PRINT("[ERROR] CreateTilingDataAndContext failed. ret = %d\n", ret); return ret);
 
     int64_t perRankLen = gDataLen / gRankSize;
     int64_t totalBytes = gDataLen * FP16_SIZE;

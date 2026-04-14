@@ -20,13 +20,14 @@
 
 ```
 AllGather+Abs（先通信后计算）：
-  GM输入 → CopyDataToWin → WriteStatus → ReadStatus → 从Win读 → Abs → GM输出
-  步骤数：5 次数据搬运
+  GM输入 → UB → Win（CopyDataToWin）→ WriteStatus → ReadStatus → Win → UB → Abs → UB → GM输出
 
 Abs+AllGather（先计算后通信，本模板）：
-  GM输入 → Abs → 写Win → WriteStatus → ReadStatus → CopyDataFromWin → GM输出
-  步骤数：4 次数据搬运（省掉 CopyDataToWin）
+  GM输入 → UB → Abs → UB → Win（直接写入）→ WriteStatus → ReadStatus → Win → UB → GM输出
 ```
+
+核心优化：计算结果直接写入 Win Area，省掉了 CopyDataToWin 对本地数据的单独遍历，
+减少了一次完整的 GM→UB→Win 搬运过程。
 
 ## 目录结构
 

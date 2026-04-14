@@ -369,8 +369,8 @@ add_executable(test_your_op ${CMAKE_CURRENT_SOURCE_DIR}/test/test_your_op.cpp)
 |------|----------------------------------|----------------------------------|
 | `CopyDataToWin` | 有（GM→Win） | 无（省掉） |
 | `CopyDataFromWin` | 无 | 有（Win→GM） |
-| `localWinOutTensor_` | 私有（仅内部使用） | 公共（供算子直接写入） |
-| `inputTensor_` | 私有 | 公共（供算子读取输入） |
+| `localWinXGMTensor_` / `localWinOutTensor_` | 私有（`localWinXGMTensor_`，仅内部使用） | 公共（`localWinOutTensor_`，供算子直接写入） |
+| `xGMTensor_` / `inputTensor_` | 私有（`xGMTensor_`） | 公共（`inputTensor_`，供算子读取输入） |
 
 如果你的算子是先计算后通信，使用 `mte_abs_allgather` 的 `mte_comm.h`，它提供了 `localWinOutTensor_` 公共成员供你在计算函数中将结果直接写入 Win Area。
 

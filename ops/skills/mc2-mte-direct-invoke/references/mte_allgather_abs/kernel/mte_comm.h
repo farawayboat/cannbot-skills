@@ -2,13 +2,11 @@
 #define MTE_COMM_H
 
 #include "utils.h"
-#include "basic_api/kernel_basic_intf.h"
-#include "adv_api/reduce/sum.h"
+#include "kernel_operator.h"
 
-namespace AllGatherAbsMTECommImpl {
+namespace AllGatherAbsImpl {
 
 using namespace AscendC;
-using namespace AllGatherAbsImpl;
 
 /**
  * @brief 常量定义 - 内存对齐与分区布局
@@ -112,7 +110,7 @@ __aicore__ inline void MTECommunication<DataType>::ComputeBlockParams()
     // 状态缓冲区大小
     uint64_t stateBufSize = UB_ALIGN_BYTES * 2 + hcclContext_->rankDim * UB_ALIGN_BYTES * 2;
     
-    // 剩余空间用于双缓冲数据队列（8个缓冲区）
+    // 剩余空间用于多个双缓冲数据队列（保守估计除以 8）
     uint64_t availableUbForData = TOTAL_UB_SIZE - stateBufSize;
     uint64_t maxPerBlockBytes = FloorAlign(availableUbForData / 8, UB_ALIGN_BYTES);
     
@@ -451,6 +449,6 @@ __aicore__ inline GM_ADDR MTECommunication<DataType>::GetWinStatusAddrGm(uint32_
     }
 }
 
-} // namespace AllGatherAbsMTECommImpl
+} // namespace AllGatherAbsImpl
 
 #endif // MTE_COMM_H
