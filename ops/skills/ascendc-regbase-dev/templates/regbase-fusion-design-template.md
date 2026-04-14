@@ -1,6 +1,6 @@
 # Fusion Design Template
 
-Use this template when a task starts from a verified reference operator. If no verified reference exists, do not use this template and fall back to the normal direct-invoke workflow.
+Use this template when a task starts from a verified reference operator. If no verified reference exists, do not use this template; stay on the regbase branch and continue with manual/greenfield regbase design.
 
 ## 1. Scope
 
