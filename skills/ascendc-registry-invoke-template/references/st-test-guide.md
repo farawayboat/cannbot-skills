@@ -82,9 +82,8 @@ bash run.sh --mock
 ```
 PyTorch Tensor (NPU) → torch_adapter.cpp → aclnn_wrapper.cpp → ACLNN → NPU 结果
        │                          │                        │
-       ├── add_example_meta()     形状推导
-       ├── add_example_npu()      NPU 路径（contiguous + stream）
-       └── add_example_cpu()      CPU fallback
+       ├── add_example_meta()     形状推导（Meta 分发）
+       └── add_example_npu()      NPU 实现（contiguous + stream 同步）
 ```
 
 ### 4.2 使用方式

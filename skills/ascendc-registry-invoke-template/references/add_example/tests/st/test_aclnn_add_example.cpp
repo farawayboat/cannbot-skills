@@ -45,36 +45,59 @@ void ComputeGolden(const T* x1, const T* x2, T* output, size_t size) {
 }
 
 // ============================================================================
-// 精度比对函数
+// 精度比对函数（CANN社区标准 MERE/MARE）
+// ============================================================================
+// dtype       Threshold            说明
+// FLOAT32     2^-13  ≈ 1.22e-4
+// FLOAT16     2^-10  ≈ 9.77e-4    (算子未支持，预留)
+// BFLOAT16    2^-7   ≈ 7.81e-3    (算子未支持，预留)
+//
+// 通过条件: MERE < Threshold AND MARE < 10 * Threshold
+// MERE = avg(|actual - golden| / (|golden| + 1e-7))
+// MARE = max(|actual - golden| / (|golden| + 1e-7))
 // ============================================================================
 
 template<typename T>
-bool CompareResults(const T* golden, const T* actual, size_t size, double rtol = 1e-5, double atol = 1e-8) {
-    int mismatch = 0;
+bool CompareResults(const T* golden, const T* actual, size_t size,
+                    double threshold = 1.220703125e-4) {
+    double mere = 0.0;
+    double mare = 0.0;
+
     for (size_t i = 0; i < size; ++i) {
-        double diff = std::abs(static_cast<double>(golden[i]) - static_cast<double>(actual[i]));
-        double tolerance = atol + rtol * std::abs(static_cast<double>(golden[i]));
-        
-        if (diff > tolerance) {
-            mismatch++;
-            if (mismatch <= 5) {
-                LOG_PRINT("  不匹配 [%zu]: 期望=%.6f, 实际=%.6f, 差值=%.6f", 
-                         i, static_cast<double>(golden[i]), static_cast<double>(actual[i]), diff);
+        double g = static_cast<double>(golden[i]);
+        double a = static_cast<double>(actual[i]);
+        double rel_err = std::abs(a - g) / (std::abs(g) + 1e-7);
+        mere += rel_err;
+        if (rel_err > mare) mare = rel_err;
+    }
+    mere /= static_cast<double>(size);
+    double mare_threshold = 10.0 * threshold;
+
+    bool pass = (mere < threshold) && (mare < mare_threshold);
+
+    if (pass) {
+        LOG_PRINT("  [PASS] MERE=%.2e, MARE=%.2e (threshold=%.2e, %zu elems)",
+                  mere, mare, threshold, size);
+    } else {
+        LOG_PRINT("  [FAIL] MERE=%.2e (>= %.2e), MARE=%.2e (>= %.2e)",
+                  mere, threshold, mare, mare_threshold);
+        int shown = 0;
+        for (size_t i = 0; i < size && shown < 5; ++i) {
+            double g = static_cast<double>(golden[i]);
+            double a = static_cast<double>(actual[i]);
+            double rel_err = std::abs(a - g) / (std::abs(g) + 1e-7);
+            if (rel_err > threshold) {
+                LOG_PRINT("  不匹配 [%zu]: 期望=%.6f, 实际=%.6f, rel_err=%.2e",
+                          i, g, a, rel_err);
+                shown++;
             }
         }
     }
-    
-    if (mismatch == 0) {
-        LOG_PRINT("  [PASS] 所有 %zu 个元素一致 (rtol=%.1e, atol=%.1e)", size, rtol, atol);
-        return true;
-    } else {
-        LOG_PRINT("  [FAIL] 发现 %d 个不匹配", mismatch);
-        return false;
-    }
+    return pass;
 }
 
 template<>
-bool CompareResults<int32_t>(const int32_t* golden, const int32_t* actual, size_t size, double, double) {
+bool CompareResults<int32_t>(const int32_t* golden, const int32_t* actual, size_t size, double) {
     int mismatch = 0;
     for (size_t i = 0; i < size; ++i) {
         if (golden[i] != actual[i]) {
