@@ -2,7 +2,14 @@
 
 ## 概述
 
-本文档指导如何基于 `mte_allgather_abs` 参考工程创建新的 MC2 MTE 通信算子。所有需要修改的位置都标注了 `[MODIFY]`。
+本文档指导如何基于参考工程创建新的 MC2 MTE 通信算子。有两个参考工程可选：
+
+| 参考工程 | 模式 | 选择条件 |
+|---------|------|---------|
+| `mte_allgather_abs` | 先通信后计算 | 需要先收集数据再计算 |
+| `mte_abs_allgather` | 先计算后通信 | 需要先计算再广播结果（省掉 CopyDataToWin） |
+
+所有需要修改的位置都标注了 `[MODIFY]`。
 
 ## 文件修改清单
 
@@ -128,6 +135,12 @@ __aicore__ inline void YourOp<DataType>::Init(...)
 
 #### 2c. 计算函数 — 核心修改点
 
+根据选择的模式，计算函数的结构不同：
+
+**模式一：先通信后计算（mte_allgather_abs）**
+
+计算函数从 Win Area 读取数据，做计算，写入输出 GM：
+
 ```cpp
 // [MODIFY] 替换整个计算逻辑
 template<typename DataType>
@@ -166,10 +179,6 @@ __aicore__ inline void YourOp<DataType>::ExecuteYourComputation()
 
             // ===== [MODIFY] AIV 计算 =====
             LocalTensor<DataType> result = computeOutQueue_.AllocTensor<DataType>();
-            // 替换为你的计算逻辑：
-            // Abs(result, xTmp, copyBlockNum);           // AllGatherAbs
-            // Add(result, xTmp, someOther, copyBlockNum); // 加法
-            // Mul(result, xTmp, scale, copyBlockNum);     // 乘法
             YourCompute(result, xTmp, copyBlockNum);
             computeOutQueue_.EnQue(result);
             result = computeOutQueue_.DeQue<DataType>();
@@ -189,23 +198,79 @@ __aicore__ inline void YourOp<DataType>::ExecuteYourComputation()
 }
 ```
 
+**模式二：先计算后通信（mte_abs_allgather，省掉 CopyDataToWin）**
+
+计算函数从输入 GM 读取数据，做计算，结果直接写入 Win Area：
+
+```cpp
+// [MODIFY] 替换整个计算逻辑
+template<typename DataType>
+__aicore__ inline void YourOp<DataType>::ExecuteYourComputeToWin()
+{
+    for (uint64_t curBlock = 0; curBlock < mteComm_.assignedBlockNums_; ++curBlock) {
+        uint64_t curXOffset = mteComm_.xOffset_ + curBlock * mteComm_.xNumPerBlock_;
+        uint32_t copyBlockNum = mteComm_.xNumPerBlock_;
+        if ((mteComm_.aivId_ == mteComm_.lastAivId_) &&
+            (curBlock == mteComm_.assignedBlockNums_ - 1)) {
+            copyBlockNum = tailXNums_;
+        }
+
+        // ===== MTE 读：从输入 GM 读取到 UB =====
+        LocalTensor<DataType> xTmp = xInQueue_.AllocTensor<DataType>();
+        DataCopyExtParams copyInParams{
+            1, static_cast<uint32_t>(copyBlockNum * sizeof(DataType)), 0, 0, 0};
+        DataCopyPadExtParams<DataType> padParams{false, 0, 0, 0};
+        DataCopyPad(xTmp, mteComm_.inputTensor_[curXOffset], copyInParams, padParams);
+        xInQueue_.EnQue(xTmp);
+        xTmp = xInQueue_.DeQue<DataType>();
+
+        // ===== [MODIFY] AIV 计算 =====
+        LocalTensor<DataType> result = computeOutQueue_.AllocTensor<DataType>();
+        YourCompute(result, xTmp, copyBlockNum);
+        computeOutQueue_.EnQue(result);
+        result = computeOutQueue_.DeQue<DataType>();
+
+        // ===== MTE 写：计算结果直接写入 Win Area（关键优化）=====
+        // 写入 localWinOutTensor_ 而不是 outputTensor_
+        DataCopyExtParams copyOutParams{
+            1, static_cast<uint32_t>(copyBlockNum * sizeof(DataType)), 0, 0, 0};
+        DataCopyPad(mteComm_.localWinOutTensor_[curXOffset], result, copyOutParams);
+
+        computeOutQueue_.FreeTensor(result);
+        xInQueue_.FreeTensor(xTmp);
+    }
+    PipeBarrier<PIPE_ALL>();
+}
+```
+
 #### 2d. Process 函数
 
+根据模式选择不同的流程：
+
+**模式一：先通信后计算**
 ```cpp
 template<typename DataType>
 __aicore__ inline void YourOp<DataType>::Process()
 {
-    // 纯 AIV 算子：AIC 核不执行
-    if ASCEND_IS_AIC {
-        return;
-    }
+    if ASCEND_IS_AIC { return; }
 
-    // 通信流程（不变）
-    mteComm_.CopyDataToWin();
-    mteComm_.WriteStatusToWin();
+    mteComm_.CopyDataToWin();        // 将输入数据写入 Win Area
+    mteComm_.WriteStatusToWin();     // 通知所有 rank
+    ExecuteYourComputation();        // 从 Win 读 + 计算 + 写 GM（含 ReadStatus）
+}
+```
 
-    // [MODIFY] 调用你的计算函数
-    ExecuteYourComputation();
+**模式二：先计算后通信（省掉 CopyDataToWin）**
+```cpp
+template<typename DataType>
+__aicore__ inline void YourOp<DataType>::Process()
+{
+    if ASCEND_IS_AIC { return; }
+
+    ExecuteYourComputeToWin();       // 从 GM 读 + 计算 + 结果直接写 Win Area
+    mteComm_.WriteStatusToWin();     // 通知所有 rank
+    mteComm_.ReadStatus();           // 等待所有 rank 数据就绪
+    mteComm_.CopyDataFromWin();      // 从 Win Area 汇聚到输出 GM
 }
 ```
 
@@ -296,15 +361,18 @@ add_executable(test_your_op ${CMAKE_CURRENT_SOURCE_DIR}/test/test_your_op.cpp)
 
 具体实现可参考 `asc-devkit/docs/guide/算子实践参考/SIMD算子实现/融合算子编程/通算融合/算子实现.md` 中 AllGatherMatmul 的 Kernel 实现。
 
-## mte_comm.h 通常不需修改
+## mte_comm.h 根据模式选择
 
-`mte_comm.h` 中的 `MTECommunication` 类封装了通用的 MTE Win Area 通信逻辑：
-- `CopyDataToWin`：GM → Win Area 数据拷贝
-- `WriteStatusToWin`：状态广播
-- `ReadStatus`：状态轮询
-- `GetWinDataAddrGm`/`GetWinStatusAddrGm`：地址计算
+两个参考工程的 `mte_comm.h` 略有不同：
 
-这些都是通信层的标准操作，与具体的计算逻辑无关。如果需要修改通信行为（如自定义同步策略），才需要修改此文件。
+| 功能 | mte_allgather_abs（先通信后计算） | mte_abs_allgather（先计算后通信） |
+|------|----------------------------------|----------------------------------|
+| `CopyDataToWin` | 有（GM→Win） | 无（省掉） |
+| `CopyDataFromWin` | 无 | 有（Win→GM） |
+| `localWinOutTensor_` | 私有（仅内部使用） | 公共（供算子直接写入） |
+| `inputTensor_` | 私有 | 公共（供算子读取输入） |
+
+如果你的算子是先计算后通信，使用 `mte_abs_allgather` 的 `mte_comm.h`，它提供了 `localWinOutTensor_` 公共成员供你在计算函数中将结果直接写入 Win Area。
 
 ## utils.h 通常不需修改
 

@@ -29,6 +29,17 @@ MC2（Matrix Computation & Communication）是 Ascend 平台上通信与计算�
 - 依赖 HCCL/HCOM 库（链接 `hccl`、`hcomm`）
 - 不支持 bisheng 编译，必须使用 CMake + ascendc 编译
 
+### 两种通算融合模式
+
+本 skill 支持两种典型的通算融合模式，根据计算和通信的先后顺序选择：
+
+| 模式 | 流程 | 参考工程 | 适用场景 |
+|------|------|---------|---------|
+| 先通信后计算 | CopyDataToWin → 同步 → 从Win读+计算+写GM | `mte_allgather_abs` | 需要先收集数据再计算（如 AllGather+Abs） |
+| 先计算后通信 | 从GM读+计算+写Win → 同步 → CopyDataFromWin | `mte_abs_allgather` | 需要先计算再广播结果（如 Abs+AllGather） |
+
+**先计算后通信的核心优化**：当通信内容依赖于计算结果时，可以将计算结果直接写入 Win Area（`localWinOutTensor_`），从而省掉 `CopyDataToWin` 步骤，减少一次完整的 GM→UB→Win 数据搬运。
+
 ### 当前能力与扩展规划
 
 | 版本 | 计算核 | 通信方式 | 状态 |
@@ -38,10 +49,17 @@ MC2（Matrix Computation & Communication）是 Ascend 平台上通信与计算�
 
 ## 使用方法
 
-### 1. 复制参考工程
+### 1. 选择参考工程并复制
+
+根据你的算子是先通信后计算还是先计算后通信，选择对应的参考工程：
 
 ```bash
+# 先通信后计算（如 AllGather + 计算）：
 cp -r references/mte_allgather_abs <your_project_name>
+
+# 先计算后通信（如 计算 + AllGather，省掉 CopyDataToWin）：
+cp -r references/mte_abs_allgather <your_project_name>
+
 cd <your_project_name>
 ```
 
@@ -90,7 +108,7 @@ MC2 MTE 通信算子由三个层次构成，理解它们的关系是开发的关
 │  3. HcclAllocComResourceByTiling → mc2Context    │
 │  4. <<<>>> Kernel 启动                           │
 ├─────────────────────────────────────────────────┤
-│  Kernel 入口（all_gather_abs.cpp）               │
+│  Kernel 入口（*.cpp）                            │
 │  - KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY)│
 │  - Op.Init() + Op.Process()                     │
 │  - host 端 launch 函数 <<<blockDim, nullptr, stream>>> │
@@ -98,12 +116,27 @@ MC2 MTE 通信算子由三个层次构成，理解它们的关系是开发的关
 │  Device 核心逻辑                                 │
 │  ┌─────────────────┐  ┌─────────────────────┐   │
 │  │ MTE 通信层       │  │ AIV 计算层           │   │
-│  │ (mte_comm.h)    │  │ (all_gather_abs.h)  │   │
+│  │ (mte_comm.h)    │  │ (Op 类 .h 文件)     │   │
 │  │ CopyDataToWin   │  │ ExecuteAllGatherAbs │   │
-│  │ WriteStatusToWin│  │ Abs / 你的计算       │   │
+│  │ CopyDataFromWin │  │ ExecuteAbsToWin     │   │
+│  │ WriteStatusToWin│  │ 你的计算逻辑         │   │
 │  │ ReadStatus      │  │                     │   │
 │  └─────────────────┘  └─────────────────────┘   │
 └─────────────────────────────────────────────────┘
+```
+
+### 两种融合模式的流程对比
+
+```
+先通信后计算（mte_allgather_abs）：
+  CopyDataToWin → WriteStatus → ReadStatus → 从Win读+计算+写GM
+  ├── mte_comm.h: CopyDataToWin, WriteStatusToWin, ReadStatus
+  └── Op类: ExecuteAllGatherAbs（读Win + 计算 + 写GM）
+
+先计算后通信（mte_abs_allgather，省掉 CopyDataToWin）：
+  从GM读+计算+写Win → WriteStatus → ReadStatus → CopyDataFromWin
+  ├── Op类: ExecuteAbsToWin（读GM + 计算 + 写Win）
+  └── mte_comm.h: WriteStatusToWin, ReadStatus, CopyDataFromWin
 ```
 
 ### MTE Win Area 通信详解
@@ -135,10 +168,11 @@ MC2 算子的 Host 侧需要构造通信上下文，这是与普通算子最大�
 
 | 资源 | 路径 | 说明 |
 |------|------|------|
-| 完整参考工程 | `references/mte_allgather_abs/` | AllGather+Abs 完整实现 |
-| MTE 通信指南 | `references/mte_comm_guide.md` | Win Area 机制、状态同步 |
+| 先通信后计算参考工程 | `references/mte_allgather_abs/` | AllGather+Abs 完整实现（标准模式） |
+| 先计算后通信参考工程 | `references/mte_abs_allgather/` | Abs+AllGather 完整实现（省掉 CopyDataToWin） |
+| MTE 通信指南 | `references/mte_comm_guide.md` | Win Area 机制、状态同步、两种模式对比 |
 | Host Context 指南 | `references/host_context_guide.md` | 通信域初始化、context 构造 |
-| Kernel 模板指南 | `references/kernel_template.md` | [MODIFY] 标记修改指南 |
+| Kernel 模板指南 | `references/kernel_template.md` | [MODIFY] 标记修改指南（含两种模式） |
 | HCCL Tiling API | `asc-devkit/docs/api/context/HCCL-Tiling使用说明.md` | Mc2CcTilingConfig 用法 |
 | HCCL 高阶 API | `asc-devkit/docs/api/context/HCCL使用说明.md` | 对比参考（本 skill 不使用） |
 | 通算融合案例 | `asc-devkit/docs/guide/算子实践参考/SIMD算子实现/融合算子编程/通算融合/算子实现.md` | AllGatherMatmul 完整案例 |

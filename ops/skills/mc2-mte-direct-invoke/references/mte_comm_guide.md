@@ -69,9 +69,15 @@ GM_ADDR GetWinStatusAddrGm(uint32_t rankId, uint32_t winFlag) {
 
 ## 通信流程
 
-MTE Win Area 通信分为三个阶段：
+MTE Win Area 通信有两种模式，根据计算和通信的先后顺序选择。
 
-### 阶段 1：CopyDataToWin — 将本地数据写入 Win Area
+### 模式一：先通信后计算（CopyDataToWin → 计算）
+
+适用场景：通信数据就是原始输入，计算在通信之后执行（如 AllGather+Abs）。
+
+流程分为四个阶段：
+
+#### 阶段 1：CopyDataToWin — 将本地数据写入 Win Area
 
 每个 rank 的每个 AIV 核将自己负责的数据块从 GM 拷贝到本地 Win Area 的数据区。
 
@@ -94,7 +100,77 @@ DataCopyPad(localWinXGMTensor_[curXOffset], xTmpTensor_, ...);  // UB → Win
 xQueue_.FreeTensor(xTmpTensor_);
 ```
 
-### 阶段 2：WriteStatusToWin — 通知所有 rank 数据就绪
+#### 阶段 2：WriteStatusToWin + ReadStatus（同步）
+
+（见下文"状态同步机制"章节）
+
+#### 阶段 3：从 Win Area 读取 + 计算 + 写 GM
+
+等待所有 rank 数据就绪后，遍历所有 rank 的 Win Area，读取数据、做计算、写入输出 GM。
+
+```cpp
+// 遍历所有 rank（错序读取）
+for (uint32_t i = 0; i < rankDim; ++i) {
+    uint32_t remoteRankId = (rankId + i) % rankDim;
+    // Win Area → UB → 计算 → 输出 GM
+}
+```
+
+### 模式二：先计算后通信（计算 → CopyDataFromWin）
+
+适用场景：通信内容依赖于计算结果（如 Abs+AllGather）。**核心优化：省掉 CopyDataToWin 步骤**。
+
+流程分为四个阶段：
+
+#### 阶段 1：计算结果直接写入 Win Area（替代 CopyDataToWin）
+
+每个 AIV 核从 GM 读取输入数据到 UB，执行计算，然后将结果直接写入本地 Win Area 的 `localWinOutTensor_`，而不是写入 `outputTensor_`。
+
+```
+GM(输入数据) ──MTE──> UB ──计算──> UB ──MTE──> Win Area 数据区
+```
+
+```cpp
+// 关键：计算结果直接写入 Win Area
+DataCopyPad(xTmp, inputTensor_[curXOffset], ...);       // GM → UB
+Abs(absOut, xTmp, copyBlockNum);                         // 计算
+DataCopyPad(localWinOutTensor_[curXOffset], absOut, ...); // UB → Win Area
+```
+
+这比"先 CopyDataToWin 再从 Win 读回计算"少了一次完整的 GM→UB→Win 搬运。
+
+#### 阶段 2：WriteStatusToWin + ReadStatus（同步）
+
+（与模式一完全相同）
+
+#### 阶段 3：CopyDataFromWin — 从 Win Area 汇聚数据到输出 GM
+
+等待所有 rank 数据就绪后，从每个 rank 的 Win Area 读取已计算好的数据，搬运到输出 GM。
+
+```
+远程 Win Area ──MTE──> UB ──MTE──> GM(输出)
+```
+
+```cpp
+// 遍历所有 rank（错序读取）
+for (uint32_t i = 0; i < rankDim; ++i) {
+    uint32_t remoteRankId = (rankId + i) % rankDim;
+    // Win Area → UB → 输出 GM（纯搬运，不做计算）
+    DataCopyPad(xTmpTensor_, remoteWinXTensor[xOffset_], ...);  // Win → UB
+    DataCopyPad(outputTensor_[curOutOffset], xTmpTensor_, ...);  // UB → GM
+}
+```
+
+### 如何选择模式
+
+| 判断条件 | 选择 |
+|---------|------|
+| 需要先收集其他 rank 数据再计算 | 模式一（先通信后计算） |
+| 需要先计算再把结果广播给其他 rank | 模式二（先计算后通信） |
+| 通信数据就是原始输入 | 模式一 |
+| 通信数据是计算结果 | 模式二 |
+
+### 状态同步机制
 
 每个 AIV 核向**所有 rank**（包括自己）的状态区写入"已就绪"标志。
 
@@ -111,7 +187,11 @@ xQueue_.FreeTensor(xTmpTensor_);
 
 **为什么每个 AIV 核都要写所有 rank？** 因为每个核负责的数据块不同，目标 rank 在 ReadStatus 时需要确认**所有源 rank 的所有核**都完成了数据写入。
 
-### 阶段 3：ReadStatus — 等待所有 rank 数据就绪
+#### WriteStatusToWin — 通知所有 rank 数据就绪
+
+（两种模式通用）向每个 rank 的状态区写入标志位 `1.0`，通知该 rank 自己的数据已就绪。
+
+#### ReadStatus — 等待所有 rank 数据就绪
 
 每个 AIV 核轮询读取**自己 rank** 的状态区，检查所有 rank 是否都已写入标志。
 
