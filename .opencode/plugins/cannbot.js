@@ -66,16 +66,22 @@ const resolveTeam = (teamName) => {
 
 /**
  * Load team dependency declarations from .claude-plugin/plugin.json.
+ * Extracts agent/skill names from the path arrays:
+ *   agents: ["./agents/name.md"] → ["name"]
+ *   skills: ["./skills/name"]    → ["name"]
  * Returns { agents: string[], skills: string[] } or null on failure.
  */
 const loadTeamDeps = (teamDir) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    return {
-      agents: manifest.deps?.agents || [],
-      skills: manifest.deps?.skills || [],
-    };
+    const agents = (manifest.agents || []).map(
+      p => path.basename(p, '.md')
+    );
+    const skills = (manifest.skills || []).map(
+      p => path.basename(p)
+    );
+    return { agents, skills };
   } catch {
     console.error(`[CANNBot] Failed to load ${manifestPath}, no agents/skills will be installed`);
     return null;
