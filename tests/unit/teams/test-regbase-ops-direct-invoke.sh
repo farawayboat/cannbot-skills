@@ -118,7 +118,7 @@ if [ -f "$TEAM_FILE" ]; then
         check_file_not_contains "$TEAM_FILE" "$pattern" "AGENTS.md excludes '$pattern'"
     done
 
-    for relative_file in quickstart.md workflows/development-guide.md workflows/task-prompts.md; do
+    for relative_file in init.sh quickstart.md workflows/development-guide.md workflows/task-prompts.md; do
         file="$TEAM_DIR/$relative_file"
         if [ -f "$file" ]; then
             for pattern in "${LEGACY_PATTERNS[@]}"; do
