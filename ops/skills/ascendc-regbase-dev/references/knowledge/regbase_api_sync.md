@@ -1,4 +1,4 @@
-<!-- @file: 950_regbase_api_sync.md
+<!-- @file: regbase_api_sync.md
      @topic: api, kernel, sync, multicore, ascend950
      @agents: implementer, compile_debugger
      @platform: ascend950 -->
@@ -42,5 +42,5 @@
 ## §4 本 team 约定
 
 - 先确认是否真的需要跨核同步
-- 先查 `950_regbase_api_reference.md`，再查本文件
+- 先查 `regbase_api_reference.md`，再查本文件
 - 如果实际需要的是 membase 语义，改读 `910b_membase_api_sync.md`

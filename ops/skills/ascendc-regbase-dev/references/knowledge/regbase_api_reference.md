@@ -1,4 +1,4 @@
-<!-- @file: 950_regbase_api_reference.md
+<!-- @file: regbase_api_reference.md
      @topic: api, kernel, regbase, ascend950
      @agents: implementer, compile_debugger
      @platform: ascend950 -->
@@ -13,7 +13,7 @@
 > 本文件描述的是 **regbase（MicroAPI / RegTensor）** 接口，与 membase（LocalTensor / TPipe）是**完全不同的编程范式**。
 > 在 direct-invoke 场景中，`ascend950` 默认走 regbase，`ascend910b` 才走 membase。
 
-本文件保留团队常用的 regbase 速查项，便于在本 team 内做 API 预筛选和实现对照。
+本文件保留共享 skill 的 regbase 速查项，便于在本 skill 内做 API 预筛选和实现对照。
 
 ## §1 RegTensor / MaskReg / __VEC_SCOPE__
 
@@ -32,7 +32,7 @@
 - `Muls`, `Adds`
 - `Compare`, `Select`
 
-设计阶段优先确认这些函数是否在 `950_regbase_api_whitelist.md` 中出现，再结合本文件确认调用方式。
+设计阶段优先确认这些函数是否在 `regbase_api_whitelist.md` 中出现，再结合本文件确认调用方式。
 
 ## §3 LoadDist / StoreDist
 
@@ -59,7 +59,7 @@ regbase 的 Cast 需要关注：
 
 ## §5 白名单使用规则
 
-- 先读 `950_regbase_api_whitelist.md`
+- 先读 `regbase_api_whitelist.md`
 - 再读本文件确认签名与用法
 - 再到 `$ASCEND_HOME_PATH/include/` 做最终存在性验证
 - 如果需要 membase 行为，请切换到 `910b_membase_api_reference.md`

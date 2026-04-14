@@ -1,4 +1,4 @@
-<!-- @file: 950_regbase_api_whitelist.md
+<!-- @file: regbase_api_whitelist.md
      @topic: api, whitelist, hallucination, validation
      @agents: implementer, validator
      @platform: ascend950 -->
@@ -36,6 +36,6 @@
 
 ## §C 设计提醒
 
-- 先确认 API 在白名单里，再查 `950_regbase_api_reference.md`
+- 先确认 API 在白名单里，再查 `regbase_api_reference.md`
 - regbase 不使用 membase 的 `LocalTensor` / `TQue` 范式
 - 如果需要 `DataCopyPad`、`TPipe`、`TQue` 这类 membase 语义，请切换到 `910b_membase_api_reference.md`

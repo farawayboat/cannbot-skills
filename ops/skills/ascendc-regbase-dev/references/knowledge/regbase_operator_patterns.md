@@ -1,9 +1,9 @@
 ---
-name: 950_regbase_operator_patterns
-description: Ascend950 regbase 直调算子的常见实现模式，重点覆盖 __VEC_SCOPE__、MicroAPI 链与寄存器复用
+name: regbase_operator_patterns
+description: Ascend950 regbase 直调算子的常见实现模式，重点覆盖 __VEC_SCOPE__、MicroAPI 链与寄存器复用；如果没有已验证参考算子，直接回退到 normal direct-invoke workflow。
 type: knowledge_card
 platform: 950-regbase
-verified: true
+verified: false
 patterns: [operator, regbase, microapi_chain, direct_invoke]
 ---
 
@@ -55,17 +55,17 @@ regbase 的核心价值是把连续向量计算尽量收束在 `__VEC_SCOPE__` �
 
 建议：
 
-- 设计阶段先结合 `operator_precision_guide.md`
+- 设计阶段先结合 `precision_guide.md`
 - 不要为省一次 cast 牺牲稳定性
 
 ## 设计提醒
 
-- 先确认 API 在 `950_regbase_api_whitelist.md` 中存在
-- 再到 `950_regbase_api_reference.md` 确认签名
-- 涉及同步时查 `950_regbase_api_sync.md`
+- 先确认 API 在 `regbase_api_whitelist.md` 中存在
+- 再到 `regbase_api_reference.md` 确认签名
+- 涉及同步时查 `regbase_api_sync.md`
 - 任何 910b membase 特有习惯都不要直接搬到 regbase
 
 ## 对照参考
 
 - `910b_membase_operator_patterns.md`
-- `operator_precision_guide.md`
+- `precision_guide.md`

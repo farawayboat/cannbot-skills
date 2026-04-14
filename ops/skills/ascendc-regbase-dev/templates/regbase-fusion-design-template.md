@@ -1,6 +1,6 @@
 # Fusion Design Template
 
-Use this template when a task starts from a reference operator.
+Use this template when a task starts from a verified reference operator. If no verified reference exists, do not use this template and fall back to the normal direct-invoke workflow.
 
 ## 1. Scope
 

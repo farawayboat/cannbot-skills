@@ -1,8 +1,8 @@
 # Case Notes
 
-This folder stores verified fusion case notes and migration summaries.
+This folder is scaffold-only until a verified fusion case exists.
 
-Each note should record:
+If and when a verified case is added, each note should record:
 
 - the source reference operator
 - the target operator

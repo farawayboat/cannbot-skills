@@ -7,7 +7,7 @@ patterns: [operator, precision, numerical_stability, direct_invoke]
 tags: [precision, fp16, bf16, fp32, accumulation, reduce, softmax, rsqrt, cast]
 ---
 
-# 算子精度指南
+# Ascend C Regbase Precision Guide
 
 本卡片面向 direct-invoke 算子开发。算子把多个步骤放进单个 kernel 后，中间态常停留在寄存器或 UB，精度风险通常高于拆分实现。
 
@@ -54,5 +54,5 @@ tags: [precision, fp16, bf16, fp32, accumulation, reduce, softmax, rsqrt, cast]
 
 ## 关联资料
 
-- `950_regbase_operator_patterns.md`
+- `regbase_operator_patterns.md`
 - `910b_membase_operator_patterns.md`
