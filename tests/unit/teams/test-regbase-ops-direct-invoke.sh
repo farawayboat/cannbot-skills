@@ -26,10 +26,11 @@ REQUIRED_FILES=(
     "workflows/task-prompts.md"
 )
 
-IDENTITY_PATTERNS=(
-    "CANNBot"
-    "Ascend C 算子开发工具 CANNBot"
-    "regbase-ops-direct-invoke"
+AGENT_CONTRACT_PATTERNS=(
+    "# CANNBot"
+    "description: Ascend C 算子开发工具 CANNBot，管理 regbase 算子直调的完整开发流程（环境→设计→开发→测试→验收）。"
+    "Ascend C regbase 算子直调开发工具 CANNBot，接收用户算子开发需求，按阶段调度 Subagent，管理完整开发流程。"
+    "在开始设计、实现、编译、调试前，先确认目标平台与 kernel_mode。"
     "ops/teams/regbase-ops-direct-invoke"
 )
 
@@ -88,6 +89,28 @@ check_file_not_contains() {
     fi
 }
 
+scan_forbidden_legacy_paths() {
+    local root="$1"
+    local found=0
+
+    while IFS= read -r file; do
+        for pattern in "${LEGACY_PATTERNS[@]}"; do
+            if grep -Fq "$pattern" "$file"; then
+                print_fail "$file excludes '$pattern'"
+                echo "  Unexpected pattern: $pattern"
+                echo "  File: $file"
+                ((fail_count++)) || true
+                found=1
+            fi
+        done
+    done < <(find "$root" -type f \( -name '*.md' -o -name '*.sh' \) | sort)
+
+    if [ "$found" -eq 0 ]; then
+        print_pass "legacy path scan clean"
+        ((pass_count++)) || true
+    fi
+}
+
 echo "=== Test: Regbase Ops Direct Invoke Team Guard ==="
 echo ""
 echo "Target team path: $TEAM_DIR"
@@ -99,6 +122,8 @@ if [ -d "$TEAM_DIR" ]; then
     for relative_file in "${REQUIRED_FILES[@]}"; do
         check_file_exists "$TEAM_DIR/$relative_file" "$relative_file exists"
     done
+
+    scan_forbidden_legacy_paths "$TEAM_DIR"
 else
     print_fail "team directory exists"
     echo "  Directory not found: $TEAM_DIR"
@@ -109,22 +134,8 @@ echo ""
 
 if [ -f "$TEAM_FILE" ]; then
     print_section_header "Identity / Scope Strings"
-    for pattern in "${IDENTITY_PATTERNS[@]}"; do
-        check_file_contains "$TEAM_FILE" "$pattern" "AGENTS.md contains '$pattern'"
-    done
-
-    print_section_header "Legacy Path Absence"
-    for pattern in "${LEGACY_PATTERNS[@]}"; do
-        check_file_not_contains "$TEAM_FILE" "$pattern" "AGENTS.md excludes '$pattern'"
-    done
-
-    for relative_file in init.sh quickstart.md workflows/development-guide.md workflows/task-prompts.md; do
-        file="$TEAM_DIR/$relative_file"
-        if [ -f "$file" ]; then
-            for pattern in "${LEGACY_PATTERNS[@]}"; do
-                check_file_not_contains "$file" "$pattern" "$relative_file excludes '$pattern'"
-            done
-        fi
+    for pattern in "${AGENT_CONTRACT_PATTERNS[@]}"; do
+        check_file_contains "$TEAM_FILE" "$pattern" "AGENTS.md contract contains '$pattern'"
     done
 fi
 
