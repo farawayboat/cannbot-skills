@@ -18,9 +18,12 @@
 
 #### 【2026-04-14】
 - 新特性 New Features
-	- 【仿真 ops-simulator】新增Ascend 950 仿真Skill: 支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
+	- 【仿真，ops-simulator】新增Ascend 950 仿真Skill: 支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
+ - 特性增强 Feature Enhancement
+	- 【UT单元测试，ascendc-ut-develop】支持针对 ops-transformer 算子仓的 UT、CSV 代码重构，分离数据与测试代码，提高调试效率
+	- 【aclnn 接口测试用例设计，ascendc-st-design】新增支持aclIntArray/aclFloatArray/aclBoolArray/aclScalarList/aclIntArray类型接口生成st用例
 - 问题修复 Bug Fix
-	- 【算子直调 ops-direct-invoke】：修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
+	- 【算子直调，ops-direct-invoke】：修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
 
 
 ## ⚡️快速开始 Quick Start
