@@ -49,8 +49,8 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 
 | Team | Agents | Skills |
 |------|--------|--------|
-| 默认（全量） | 8 | 25 |
-| `ops-direct-invoke` | 3 | 11 |
+| `all` | 8 | 25 |
+| `ops-direct-invoke`（默认） | 3 | 11 |
 | `pypto-op-orchestrator` | 3 | 8 |
 
 也可让 OpenCode 自动安装：

@@ -5,13 +5,14 @@
  * orchestration context into the first user message of each session.
  *
  * Supports multiple teams via plugin options:
- *   ["cann-skills@..."]                                    — install ALL agents & skills
- *   ["cann-skills@...", {"team": "ops-direct-invoke"}]     — install only this team's deps
- *   ["cann-skills@...", {"team": "pypto-op-orchestrator"}] — install only this team's deps
+ *   ["cann-skills@...", {"team": "all"}]                        — install ALL agents & skills
+ *   ["cann-skills@..."]                                        — install ops-direct-invoke only (default)
+ *   ["cann-skills@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
+ *   ["cann-skills@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
  *
  * Each team declares its dependencies in .claude-plugin/plugin.json:
  *   { "deps": { "agents": [...], "skills": [...] } }
- * When no team is specified, all agents and skills from the shared pool are installed.
+ * When team is "all", all agents and skills from the shared pool are installed.
  */
 
 import path from 'path';
@@ -479,15 +480,19 @@ const linkAgents = (depAgents, projectDir) => {
 
 export const CANNBotPlugin = async ({ client, directory }, options) => {
   const teamName = options && options.team;
-  const teamDir = teamName ? resolveTeam(teamName) : null;
+  const isAllTeams = teamName === 'all';
+
+  // Default team (no team specified) → ops-direct-invoke
+  const effectiveTeam = teamName ? (isAllTeams ? null : teamName) : DEFAULT_TEAM;
+  const teamDir = effectiveTeam ? resolveTeam(effectiveTeam) : null;
 
   // Team specified but not found: abort
-  if (teamName && !teamDir) return {};
+  if (effectiveTeam && !teamDir) return {};
 
-  // No team → install everything; team specified → install only its deps
-  const deps = teamDir
-    ? (loadTeamDeps(teamDir) || { agents: [], skills: [] })
-    : loadAllDeps();
+  // "all" → install everything; specific team → install only its deps
+  const deps = isAllTeams
+    ? loadAllDeps()
+    : (teamDir ? (loadTeamDeps(teamDir) || { agents: [], skills: [] }) : loadAllDeps());
 
   let repoReady = false;
 
@@ -498,8 +503,9 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // Pre-parse agent configs for injection via config hook
   const agentConfigs = buildAgentConfigs(deps.agents);
 
-  // For bootstrap context injection, fall back to default team when no team specified
+  // For bootstrap context injection, fall back to default team when no team or "all" specified
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
+  const contextTeamName = effectiveTeam || DEFAULT_TEAM;
 
   return {
     // Register skills directory and inject agent configs for discovery.
@@ -525,7 +531,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Lazy repo setup (once per session) — team-specific
       if (!repoReady) {
         repoReady = true;
-        const activeTeam = teamName || DEFAULT_TEAM;
+        const activeTeam = contextTeamName;
         if (activeTeam === 'pypto-op-orchestrator') {
           ensurePyptoRepo(contextTeamDir);
           linkPyptoRepo(contextTeamDir, directory);
@@ -535,7 +541,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
         }
       }
 
-      const bootstrap = buildBootstrapContent(contextTeamDir, teamName || DEFAULT_TEAM, deps.agents);
+      const bootstrap = buildBootstrapContent(contextTeamDir, contextTeamName, deps.agents);
       if (!bootstrap || !output.messages.length) return;
 
       const firstUser = output.messages.find(m => m.info.role === 'user');

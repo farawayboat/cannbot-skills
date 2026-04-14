@@ -22,24 +22,24 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 
 ### Step 2: Select a team (optional)
 
-不指定 team 时，默认安装全部 Agents 和 Skills。如果只需要特定 team 的能力，编辑 `opencode.json`（项目级 `.opencode/opencode.json` 或全局 `~/.config/opencode/opencode.json`）：
+不指定 team 时，默认仅安装 `ops-direct-invoke` team。如需安装其他 team 或全部能力，编辑 `opencode.json`（项目级 `.opencode/opencode.json` 或全局 `~/.config/opencode/opencode.json`）：
 
-**安装全部（默认，不指定 team）**：
+**安装全部（team 参数为 all）**：
+
+```json
+{
+  "plugin": [
+    ["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "all"}]
+  ]
+}
+```
+
+**仅安装 Ascend C Kernel 直调开发（默认，不指定 team）**：
 
 ```json
 {
   "plugin": [
     "cann-skills@git+https://gitcode.com/yanhf/cann_skills.git"
-  ]
-}
-```
-
-**仅安装 Ascend C Kernel 直调开发**：
-
-```json
-{
-  "plugin": [
-    ["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "ops-direct-invoke"}]
   ]
 }
 ```
@@ -58,8 +58,8 @@ Available teams:
 
 | Team | Description | Agents | Skills |
 |------|-------------|--------|--------|
-| *(不指定)* | 安装全部 | 8 | 25 |
-| `ops-direct-invoke` | Ascend C Kernel 直调开发 | 3 | 11 |
+| `all` | 安装全部 | 8 | 25 |
+| `ops-direct-invoke`（默认） | Ascend C Kernel 直调开发 | 3 | 11 |
 | `pypto-op-orchestrator` | PyPTO 算子开发 | 3 | 8 |
 
 ### Step 3: Restart OpenCode
