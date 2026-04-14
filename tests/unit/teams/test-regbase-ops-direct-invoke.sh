@@ -26,12 +26,17 @@ REQUIRED_FILES=(
     "workflows/task-prompts.md"
 )
 
-AGENT_CONTRACT_PATTERNS=(
+STRUCTURAL_PATTERNS=(
     "# CANNBot"
-    "description: Ascend C 算子开发工具 CANNBot，管理 regbase 算子直调的完整开发流程（环境→设计→开发→测试→验收）。"
-    "Ascend C regbase 算子直调开发工具 CANNBot，接收用户算子开发需求，按阶段调度 Subagent，管理完整开发流程。"
-    "在开始设计、实现、编译、调试前，先确认目标平台与 kernel_mode。"
+    "## 核心原则"
+    "### 身份"
+    "### 职责"
+    "regbase"
+    "ascend950"
+    "kernel_mode"
     "ops/teams/regbase-ops-direct-invoke"
+    "workflows/task-prompts.md"
+    "workflows/development-guide.md"
 )
 
 LEGACY_PATTERNS=(
@@ -95,7 +100,7 @@ scan_forbidden_legacy_paths() {
 
     while IFS= read -r file; do
         for pattern in "${LEGACY_PATTERNS[@]}"; do
-            if grep -Fq "$pattern" "$file"; then
+            if grep -IFq "$pattern" "$file"; then
                 print_fail "$file excludes '$pattern'"
                 echo "  Unexpected pattern: $pattern"
                 echo "  File: $file"
@@ -103,7 +108,7 @@ scan_forbidden_legacy_paths() {
                 found=1
             fi
         done
-    done < <(find "$root" -type f \( -name '*.md' -o -name '*.sh' \) | sort)
+    done < <(find "$root" -type f | sort)
 
     if [ "$found" -eq 0 ]; then
         print_pass "legacy path scan clean"
@@ -134,8 +139,8 @@ echo ""
 
 if [ -f "$TEAM_FILE" ]; then
     print_section_header "Identity / Scope Strings"
-    for pattern in "${AGENT_CONTRACT_PATTERNS[@]}"; do
-        check_file_contains "$TEAM_FILE" "$pattern" "AGENTS.md contract contains '$pattern'"
+    for pattern in "${STRUCTURAL_PATTERNS[@]}"; do
+        check_file_contains "$TEAM_FILE" "$pattern" "AGENTS.md contains '$pattern'"
     done
 fi
 
