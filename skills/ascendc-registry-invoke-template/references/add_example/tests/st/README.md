@@ -2,14 +2,34 @@
 
 ## 概述
 
-系统测试（ST）验证算子正确性和精度。测试用例硬编码在 `test_aclnn_add_example.cpp`。
+系统测试（ST）验证算子正确性和精度，支持两种测试方式。
 
-## 测试模式
+| 测试方式 | 说明 | 适用场景 |
+|----------|------|---------|
+| **C++ 原生测试**（默认） | 直接编译运行 C++ 测试程序 | 常规测试验证，无需 PyTorch 依赖 |
+| **PyTorch 接入测试**（可选） | 通过 PyTorch 适配层接入 ACLNN 接口 | 需要与 PyTorch 生态集成的场景 |
 
-- **Real 模式**（默认）：NPU 执行，与 CPU golden 比对
-- **Mock 模式**：CPU golden 验证，不需要 NPU
+## 目录结构
+
+```
+tests/st/
+├── CMakeLists.txt              # C++ 测试构建配置
+├── run.sh                      # C++ 测试执行脚本（支持 --torch 选项）
+├── test_aclnn_add_example.cpp  # C++ 测试主程序
+├── torch/                      # PyTorch 接入测试（可选）
+│   ├── CMakeLists.txt          # PyTorch 适配层构建配置
+│   ├── test.py                 # 测试入口（用例定义 + 调度）
+│   ├── golden.py               # CPU golden 计算
+│   ├── compare.py              # 精度比对逻辑
+│   ├── torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
+│   ├── aclnn_wrapper.cpp       # ACLNN 两段式调用封装
+│   └── aclnn_wrapper.h         # 头文件
+└── README.md                   # 本文件
+```
 
 ## 快速开始
+
+### C++ 原生测试
 
 ```bash
 # Real 模式（默认，需要 NPU）
@@ -18,9 +38,24 @@ bash run.sh
 # Mock 模式（无需 NPU）
 bash run.sh --mock
 
-# 从项目根目录
-cd ../../ && ./build.sh -s
+# 执行指定用例
+bash run.sh --case 0
 ```
+
+### PyTorch 接入测试
+
+```bash
+# 通过 run.sh 统一入口（需要 NPU）
+bash run.sh --torch
+
+# 或手动执行
+cd torch
+mkdir -p build && cd build
+cmake .. && make
+python3 ../test.py --lib ./libtorch_adapter.so
+```
+
+**注意**: PyTorch 测试仅支持 Real 模式，需要完整的 CANN/NPU 环境。如需无 NPU 验证，请使用 C++ Mock 模式（`bash run.sh --mock`）。
 
 ## 测试用例
 
@@ -32,66 +67,37 @@ cd ../../ && ./build.sh -s
 | 8    | 单元素 (1元素) | 边界条件 |
 | 9-10 | FP32 极值/零值 | 浮点极值, -0.0 |
 
-**精度标准**：FLOAT rtol=1e-5/atol=1e-8, INT32 精确匹配
-
-## 目录结构
-
-```
-tests/st/
-├── CMakeLists.txt              # CMake 构建配置
-├── run.sh                      # 测试脚本
-├── test_aclnn_add_example.cpp  # 测试主程序
-└── README.md                   # 本文件
-```
-
-## 运行方式
-
-```bash
-./run.sh [OPTIONS]
-
-Options:
-  --mock          Mock 模式（CPU golden，不需要 NPU）
-  --real          Real 模式（NPU 执行，默认）
-  --case <file>   执行指定测试用例
-  --help          显示帮助
-
-Examples:
-  ./run.sh                    # Real 模式（默认）
-  ./run.sh --mock             # Mock 模式
-  ./run.sh --case test.yaml   # 单个用例
-```
-
 ## 依赖项
 
+### C++ 测试
 - CMake >= 3.10
-- g++ (支持 C++11)
-- AscendCL/CANN（Real 模式）
+- g++ (支持 C++17)
+- CANN + NPU 设备（Real 模式）
+
+### PyTorch 测试
+- Python 3.8+
+- PyTorch + torch_npu
+- CMake >= 3.10
+- CANN + NPU 设备（Real 模式）
 
 ## 常见问题
 
 ### 1. 编译失败：找不到 AscendCL
 
-**解决方案**：设置 CANN 环境
 ```bash
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 ```
 
-### 2. 运行时错误：找不到算子库
+### 2. PyTorch 测试：找不到 torch_npu
 
-**解决方案**：安装算子并设置库路径
+确保 torch_npu 已正确安装：
 ```bash
-cd ../../
-bash build.sh --pkg --soc=ascend910b
-./build/custom_opp_ubuntu_aarch64.run
-
-export LD_LIBRARY_PATH=/home/developer/Ascend/cann-9.0.0/opp/vendors/add_example_custom/op_api/lib:$LD_LIBRARY_PATH
+python3 -c "import torch_npu; print(torch_npu.__version__)"
 ```
 
 ### 3. NPU 设备不可用
 
-**解决方案**：使用 Mock 模式 `bash run.sh --mock`
-
-## 开发指南
-
-- **添加测试**：在 `test_aclnn_add_example.cpp` 的 `main` 函数添加新测试块
-- **修改精度**：修改 `CompareResults` 函数的 `rtol` 和 `atol` 参数
+PyTorch 测试需要 NPU 环境。如需无 NPU 验证，请使用 C++ Mock 模式：
+```bash
+bash run.sh --mock
+```

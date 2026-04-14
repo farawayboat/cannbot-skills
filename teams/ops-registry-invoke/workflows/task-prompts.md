@@ -368,12 +368,12 @@ UT开发
 ```
 Task 调用参数：
 {
-  "description": "迭代 {N} ST测试工程开发",
+  "description": "迭代 {N} C++ ST测试工程开发",
   "subagent_type": "ascendc-ops-tester",
   "prompt": "
 scene: test-development
 
-执行 迭代 {N} ST测试工程开发任务。
+执行 迭代 {N} C++ ST测试工程开发任务。
 
 【输入】
 - 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/REQUIREMENTS.md
@@ -382,14 +382,19 @@ scene: test-development
 - 算子目录：ops/{operator_name}/
 
 【输出】
-- ST测试工程：ops/{operator_name}/tests/st/
+- C++ ST测试工程：ops/{operator_name}/tests/st/
+  - test_aclnn_${op_name}.cpp
+  - CMakeLists.txt
+  - run.sh
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 迭代一：L0标准用例（基础shape + 单dtype）已实现，Mock编译+CPU Golden自测通过
 - 迭代二：多shape用例已添加，Mock编译+CPU Golden自测通过
-- 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过
+- 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过（全量）
 - 日志摘要已输出
+
+⚠️ **注意**：本任务只开发 C++ 测试。PyTorch 测试由独立 C 任务一次性完成（L0+L1全量），在最终验收前执行。
   "
 }
 ```
@@ -495,6 +500,9 @@ scene: test-execution
 
 执行 迭代 {N} 测试工程师验收任务。
 
+【测试方式】使用 **C++ 原生测试**（快速验证）
+- 执行命令：cd ops/{operator_name}/tests/st && bash run.sh
+
 【输入】
 - 算子目录：ops/{operator_name}/
 - 迭代编号：{N}
@@ -532,6 +540,64 @@ scene: test-execution
 }
 ```
 
+---
+
+## PyTorch ST 测试开发（独立任务）
+
+```
+Task 调用参数：
+{
+  "description": "PyTorch ST测试开发",
+  "subagent_type": "ascendc-ops-tester",
+  "prompt": "
+scene: test-development
+
+执行 PyTorch ST 测试工程开发任务。
+
+【任务说明】
+本任务独立于 C++ ST 测试开发（B任务），一次性完成 PyTorch 适配层开发和 L0+L1 全量测试用例实现。
+建议在迭代三验收后、最终精度验收前执行（此时算子功能已完整，可直接开发全量用例）。
+
+【输入】
+- 需求文档（含ACLNN接口定义）：ops/{operator_name}/docs/REQUIREMENTS.md
+- 测试设计文档：ops/{operator_name}/docs/TEST.md
+- C++ ST测试工程：ops/{operator_name}/tests/st/（参考 CPU golden 实现）
+- 算子目录：ops/{operator_name}/
+
+【输出】
+- PyTorch ST测试工程：ops/{operator_name}/tests/st/torch/
+  - CMakeLists.txt          # PyTorch 适配层构建配置
+  - test.py                 # 测试入口（用例定义 + 调度）
+  - golden.py               # CPU golden 计算
+  - compare.py              # 精度比对逻辑
+  - torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
+  - aclnn_wrapper.cpp       # ACLNN 两段式调用封装
+  - aclnn_wrapper.h         # 头文件
+  - build/libtorch_adapter.so  # 编译产物
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
+
+【技术参考】
+- 完整样例：skills/ascendc-registry-invoke-template/references/add_example/tests/st/torch/
+- 开发指南：skills/ascendc-registry-invoke-template/references/st-test-guide.md → 第4章
+
+【验收标准】
+- [ ] torch/ 目录结构完整
+- [ ] golden.py 实现正确（CPU golden 自测通过）
+- [ ] compare.py 精度比对逻辑正确（使用 MERE/MARE 社区标准）
+- [ ] test.py L0+L1 全量用例已实现（对应 C++ 全量用例覆盖）
+- [ ] torch_adapter.cpp 和 aclnn_wrapper.cpp 开发完成
+- [ ] CMakeLists.txt 配置正确
+- [ ] 编译通过（生成 libtorch_adapter.so）
+- [ ] CPU Golden 自测通过（python3 test.py --lib ./build/libtorch_adapter.so）
+- 日志摘要已输出
+
+⚠️ **重要**：本任务在最终精度验收前一次性完成，不分迭代。完成后方可执行最终精度验收。
+  "
+}
+```
+
+---
+
 ## 3.1 最终精度验收
 
 ```
@@ -543,6 +609,9 @@ Task 调用参数：
 scene: test-execution
 
 执行最终精度验收任务。
+
+【测试方式】使用 **PyTorch 接入测试**（L0+L1批量全面验证）
+- 执行命令：cd ops/{operator_name}/tests/st && bash run.sh --torch
 
 【输入】
 - 算子目录：ops/{operator_name}/
@@ -569,7 +638,7 @@ scene: test-execution
 ```
 
 【验收标准】
-- 使用完整ST测试用例执行精度验收
+- 使用PyTorch测试执行完整L0+L1用例批量验收
 - NPU结果比对通过（真实NPU）
 - 通过率 = 100%
 - 日志摘要已输出
