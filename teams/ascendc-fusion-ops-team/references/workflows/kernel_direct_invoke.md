@@ -992,6 +992,12 @@ Spec: output/{op_name}/spec.json
 3. gen_data.py：生成随机输入 + 按算子数学公式计算 golden
    （需匹配 kernel 的计算路径，包括 Cast 精度损失）
 4. verify_result.py：填充 CHECKS 列表，per-output 指定 dtype 和精度阈值
+5. verify_result.py 必须保留 D7 约定的标准化输出格式，不得改成自定义摘要；至少输出：
+   - `[output_name] Verification PASSED/FAILED`
+   - `Elements: N, Max diff: x.xxxxxx, Mean diff: x.xxxxxx`
+   - `strict (atol=x, rtol=x): pass_count/total (xx.x%)`
+   - `Overall: PASSED/FAILED`
+6. verify_result.py 必须先检查每个 `output/output_*.bin` 是否存在且比对应 `output/golden_*.bin` 更新；缺失或过期时必须直接失败，禁止读取旧产物造成假 PASS
 
 精度阈值标准：
   - fp16: atol=0.001, rtol=0.001

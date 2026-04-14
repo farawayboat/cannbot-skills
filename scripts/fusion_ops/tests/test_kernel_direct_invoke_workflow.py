@@ -172,3 +172,15 @@ def test_workflow_uses_d2_confirm_step_name_consistently() -> None:
     text = _load_workflow_text()
 
     assert "D2.6" not in text
+
+
+def test_d6_tester_prompt_requires_standardized_verify_output_and_freshness_guard() -> None:
+    text = _load_workflow_text()
+    tester = _extract_section(text, "## D6：Tester 调度")
+
+    assert "标准化输出" in tester or "Verification PASSED/FAILED" in tester, (
+        "D6 tester prompt must preserve the D7 standardized verify_result.py output schema"
+    )
+    assert "新鲜" in tester or "stale" in tester or "旧" in tester, (
+        "D6 tester prompt must require freshness checks for output/output_*.bin"
+    )

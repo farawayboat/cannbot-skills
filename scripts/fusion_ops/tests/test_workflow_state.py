@@ -415,6 +415,51 @@ def test_cli_derive_fragment_mode_from_design(tmp_path: Path) -> None:
     assert state["flags"]["fragment_mode"] is True
 
 
+def test_cli_derive_fragment_mode_accepts_numbered_kernel_decomposition_heading(
+    tmp_path: Path,
+) -> None:
+    state_file = tmp_path / "workflow_state.json"
+    design_file = tmp_path / "design.md"
+    design_file.write_text(
+        "\n".join(
+            [
+                "## 15. Kernel Decomposition",
+                "",
+                "### Fragment Table",
+                "",
+                "| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |",
+                "|---|---------------|------|---------------|----------------|-----------|-----------------|",
+                "| 1 | copy_in | data_move | x | x_local | DataCopy | memcpy |",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.fusion_ops.gate.state",
+            "derive-fragment-mode",
+            "--state-file",
+            str(state_file),
+            "--design",
+            str(design_file),
+            "--actor",
+            "gate",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "fragment_mode=true" in result.stdout
+    state = load_state(state_file)
+    assert state["flags"]["fragment_mode"] is True
+
+
 def test_cli_derive_fragment_mode_rejects_heading_without_fragment_table(
     tmp_path: Path,
 ) -> None:

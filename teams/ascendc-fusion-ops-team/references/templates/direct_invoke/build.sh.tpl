@@ -96,5 +96,6 @@ echo "[INFO] Build succeeded: ${BINARY}"
 if [ "$DO_RUN" = true ]; then
   echo "----------------------------------------------------------------"
   echo "[INFO] Running ${BINARY}..."
+  cd "${BASE_PATH}"
   "${BINARY}"
 fi

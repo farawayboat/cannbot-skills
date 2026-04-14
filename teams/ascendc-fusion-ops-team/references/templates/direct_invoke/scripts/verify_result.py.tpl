@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Verify {{OpName}} kernel output against golden reference."""
 
+from pathlib import Path
+
 import numpy as np
 import sys
 
@@ -11,11 +13,30 @@ CHECKS = [
 ]
 
 def verify_one(name, output_path, golden_path, dtype, atol, rtol):
-    output = np.fromfile(output_path, dtype=dtype)
-    golden = np.fromfile(golden_path, dtype=dtype)
+    output_file = Path(output_path)
+    golden_file = Path(golden_path)
+
+    if not output_file.exists():
+        print(f"[{name}] Verification FAILED")
+        print(f"  Missing output file: {output_file}")
+        return False
+
+    if not golden_file.exists():
+        print(f"[{name}] Verification FAILED")
+        print(f"  Missing golden file: {golden_file}")
+        return False
+
+    if output_file.stat().st_mtime <= golden_file.stat().st_mtime:
+        print(f"[{name}] Verification FAILED")
+        print(f"  Stale output file: {output_file} is older than {golden_file}")
+        return False
+
+    output = np.fromfile(output_file, dtype=dtype)
+    golden = np.fromfile(golden_file, dtype=dtype)
 
     if output.shape != golden.shape:
-        print(f"[{name}] Shape mismatch: output {output.shape} vs golden {golden.shape}")
+        print(f"[{name}] Verification FAILED")
+        print(f"  Shape mismatch: output {output.shape} vs golden {golden.shape}")
         return False
 
     out_f32 = output.astype(np.float32)
@@ -24,14 +45,17 @@ def verify_one(name, output_path, golden_path, dtype, atol, rtol):
 
     passed = np.allclose(out_f32, gld_f32, rtol=rtol, atol=atol)
     status = "PASSED" if passed else "FAILED"
+    strict_mask = diff <= atol + rtol * np.abs(gld_f32)
+    pass_count = int(np.sum(strict_mask))
+    total = len(golden)
     print(f"[{name}] Verification {status}")
-    print(f"  Elements: {len(golden)}, Max diff: {np.max(diff):.6f}, Mean diff: {np.mean(diff):.6f}")
+    print(f"  Elements: {total}, Max diff: {np.max(diff):.6f}, Mean diff: {np.mean(diff):.6f}")
     print(f"  strict (atol={atol}, rtol={rtol}): "
-          f"{np.sum(diff <= atol + rtol * np.abs(gld_f32))}/{len(golden)} "
-          f"({np.sum(diff <= atol + rtol * np.abs(gld_f32)) / len(golden) * 100:.1f}%)")
+          f"{pass_count}/{total} "
+          f"({pass_count / total * 100:.1f}%)")
 
     if not passed:
-        mismatches = np.where(diff > atol + rtol * np.abs(gld_f32))[0]
+        mismatches = np.where(~strict_mask)[0]
         for i in mismatches[:5]:
             print(f"    [{i}]: output={float(output[i]):.6f}, golden={float(golden[i]):.6f}, diff={diff[i]:.6f}")
 

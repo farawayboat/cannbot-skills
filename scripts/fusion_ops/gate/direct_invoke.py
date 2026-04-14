@@ -39,13 +39,46 @@ def _normalize_heading(text: str) -> str:
     return " ".join(text.strip().split())
 
 
+def _strip_heading_number(title: str) -> str:
+    """Strip an optional numeric section prefix from a markdown heading title."""
+    return re.sub(r"^\d+(?:\.\d+)*(?:[.)])?\s+", "", title)
+
+
+def _heading_parts(text: str) -> tuple[int, str] | None:
+    """Split a markdown heading into level and normalized title."""
+    stripped = text.strip()
+    if not stripped.startswith("#"):
+        return None
+
+    level = len(stripped) - len(stripped.lstrip("#"))
+    title = stripped[level:].strip()
+    if not title:
+        return None
+
+    return level, _normalize_heading(title)
+
+
+def _heading_matches(line: str, heading: str) -> bool:
+    """Return True when two markdown headings refer to the same logical section."""
+    line_parts = _heading_parts(line)
+    heading_parts = _heading_parts(heading)
+    if line_parts is None or heading_parts is None:
+        return False
+
+    line_level, line_title = line_parts
+    heading_level, heading_title = heading_parts
+    if line_level != heading_level:
+        return False
+
+    return _strip_heading_number(line_title) == _strip_heading_number(heading_title)
+
+
 def extract_markdown_section(text: str, heading: str) -> str | None:
     """Return the body of a markdown heading, or None when the heading is absent."""
     lines = text.splitlines()
     start_index = -1
-    normalized_heading = _normalize_heading(heading)
     for index, line in enumerate(lines):
-        if _normalize_heading(line) == normalized_heading:
+        if _heading_matches(line, heading):
             start_index = index
             break
     if start_index == -1:

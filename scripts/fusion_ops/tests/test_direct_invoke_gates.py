@@ -66,6 +66,20 @@ def test_parse_fragment_table_from_kernel_decomposition_tolerates_heading_spacin
     assert parse_fragment_table_from_kernel_decomposition(design_text) == ["copy_in"]
 
 
+def test_parse_fragment_table_from_kernel_decomposition_accepts_numbered_heading() -> None:
+    design_text = """
+## 15. Kernel Decomposition
+
+### Fragment Table
+
+| # | fragment_name | type | input tensors | output tensors | core APIs | math definition |
+|---|---------------|------|---------------|----------------|-----------|-----------------|
+| 1 | copy_in | data_move | x | x_ub | DataCopy | memcpy |
+"""
+
+    assert parse_fragment_table_from_kernel_decomposition(design_text) == ["copy_in"]
+
+
 def test_check_direct_design_vs_state_ignores_stray_fragment_table_outside_section(
     tmp_path: Path,
 ) -> None:
