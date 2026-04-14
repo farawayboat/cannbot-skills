@@ -4,6 +4,36 @@ s# Ascend C Kernel 直调开发指南
 
 ---
 
+## 0. 平台分流与 Regbase 分支
+
+### 0.1 进入条件
+
+满足任一条件时，进入 `regbase` 分支：
+
+- 用户明确指定 `ascend950 / regbase`
+- 任务是参考算子驱动融合
+
+### 0.2 知识优先级
+
+进入 `regbase` 分支后，按以下顺序读取：
+
+1. `/ascendc-regbase-dev/references/knowledge/`
+2. `/ascendc-regbase-dev/references/reference-ops/`（仅融合任务）
+3. `/ascendc-regbase-dev/references/review/`（审查阶段）
+
+- /ascendc-regbase-dev
+
+### 0.3 与默认模板路径的关系
+
+- 现有 `/ascendc-direct-invoke-template`、`TPipe + TQue<VECIN/VECOUT>`、`DataCopyPad` 规则继续作为当前默认模板路径的优先参考
+- 当 `regbase` 分支与默认模板路径发生冲突时，以 `/ascendc-regbase-dev` 的知识与模式为先
+
+### 0.4 范围边界
+
+- `ascend950 / regbase` 是新增主路径
+- `ascend910b / membase` 只保留兼容说明
+- 全流程仍然只支持 direct-invoke，不回退到完整算子包
+
 ## 1. 编码规范
 
 ### 1.1 文件与命名

@@ -6,6 +6,15 @@
 
 ## Step 2：设计
 
+### Regbase 条件补充
+
+当目标是 `ascend950 / regbase` 时：
+
+- 先读取 `/ascendc-regbase-dev/references/knowledge/`
+- 先读 `/ascendc-regbase-dev/references/knowledge/`
+- 若任务是参考算子驱动融合，再读取 `/ascendc-regbase-dev/references/reference-ops/`
+- 输出中必须记录：目标平台、为什么走 regbase、参考来源、复用边界
+
 ### Subagent 调用参数
 
 ```
@@ -163,6 +172,14 @@
 
 ## Step 3：开发
 
+### Regbase 条件补充
+
+当目标是 `ascend950 / regbase` 时：
+
+- 以 `/ascendc-regbase-dev` 的 API whitelist 和 patterns 为主
+- `/ascendc-direct-invoke-template` 只作为工程骨架参考，不自动等同于实现范式真源
+- 若任务是融合任务，先记录哪些部分复用、哪些部分重写
+
 ### Subagent 调用参数
 
 ```
@@ -207,6 +224,15 @@ Step D: 添加测试用例和精度验证 → 运行通过
 ---
 
 ## Step 4：审查
+
+### Regbase 条件补充
+
+当目标是 `ascend950 / regbase` 时：
+
+- 额外读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
+- 基础审查读 `/ascendc-regbase-dev/references/review/review-checklist.md`
+- 若任务是融合任务，再读取 `fusion-review-checklist.md`
+- 审查结论必须明确：是否按 regbase 知识执行，是否错误回退到了默认模板思路
 
 ### Subagent 调用参数
 
