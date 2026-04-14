@@ -1,0 +1,95 @@
+aclnn_name: "aclnnLayerNorm"
+
+parameters:
+- name: "input"
+  type: "aclTensor"
+  required: true
+  io_type: "input"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+    - dtype: "float16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+    - dtype: "bfloat16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+
+- name: "normalizedShape"
+  type: "aclIntArray"
+  required: true
+  io_type: "input"
+  length_ranges: [[1, 8]]
+  dtype_with_ranges:
+    - dtype: "int64"
+      value_range: [[1, 2], [2, 10], [10, 100], [100, 1000], [1, 1], [2, 2]]
+
+- name: "weightOptional"
+  type: "aclTensor"
+  required: false
+  io_type: "input"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0], [1, 1]]
+    - dtype: "float16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0], [1, 1]]
+    - dtype: "bfloat16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0], [1, 1]]
+
+- name: "biasOptional"
+  type: "aclTensor"
+  required: false
+  io_type: "input"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+    - dtype: "float16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+    - dtype: "bfloat16"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1, 2], [2, 10], [10, 1000], [-0.001, 0], [-0.01, -0.001], [-1, -0.01], [-2, -1], [-10, -2], [-1000, -10], [-1, 1], [-0.01, 0.01], [-100, 100], [0, 0]]
+
+- name: "eps"
+  type: "double"
+  required: true
+  io_type: "input"
+  is_enum: false
+  dtype_with_values:
+    - dtype: "float64"
+      value_range: [[0, 0.001], [0.001, 0.01], [0.01, 1], [1e-10, 1e-5], [1e-5, 1e-3]]
+
+- name: "out"
+  type: "aclTensor"
+  required: true
+  io_type: "output"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+    - dtype: "float16"
+    - dtype: "bfloat16"
+
+- name: "meanOutOptional"
+  type: "aclTensor"
+  required: false
+  io_type: "output"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+    - dtype: "float16"
+    - dtype: "bfloat16"
+
+- name: "rstdOutOptional"
+  type: "aclTensor"
+  required: false
+  io_type: "output"
+  format: ["ND"]
+  dimensions: [1, 2, 3, 4, 5, 6, 7, 8]
+  dtype_with_ranges:
+    - dtype: "float32"
+    - dtype: "float16"
+    - dtype: "bfloat16"

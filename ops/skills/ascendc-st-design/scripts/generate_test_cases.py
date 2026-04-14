@@ -822,7 +822,7 @@ def _resolve_format(fmt_raw):
     return fmt_raw
 
 
-def _build_input_tensor(row, param_name, param_type, param_names):
+def _build_input_tensor(row, param_name, param_type, tensor_input_index_map):
     exist_col = f"{param_name}.exist"
     if exist_col in row.index and row[exist_col] == False:
         return None, None
@@ -835,7 +835,7 @@ def _build_input_tensor(row, param_name, param_type, param_names):
             'format': _resolve_format(row.get(f"{param_name}.format", 'ND')),
             'type': 'tensor'
         }
-        return tensor, param_names.index(param_name)
+        return tensor, tensor_input_index_map.get(param_name)
 
     if param_type == 'aclTensorList':
         shape_list = parse_list_value(row.get(f"{param_name}.shape_list", '[]'))
@@ -850,19 +850,23 @@ def _build_input_tensor(row, param_name, param_type, param_names):
             'shape': shape_list, 'range': range_list, 'dtype': dtype_list,
             'format': fmt, 'type': 'tensor_list', 'length': length,
         }
-        return tensor, param_names.index(param_name)
+        return tensor, tensor_input_index_map.get(param_name)
 
     return None, None
 
 
-def _build_output_tensor(row, param_name, param_type):
+def _build_output_tensor(row, param_name, param_type, tensor_output_index_map):
+    exist_col = f"{param_name}.exist"
+    if exist_col in row.index and row[exist_col] == False:
+        return None, None
+    
     if param_type == 'aclTensor':
         return {
             'shape': parse_list_value(row.get(f"{param_name}.shape", '[]')),
             'dtype': convert_dtype_format(row.get(f"{param_name}.dtype", 'float32')),
             'format': _resolve_format(row.get(f"{param_name}.format", 'ND')),
             'type': 'tensor'
-        }
+        }, tensor_output_index_map.get(param_name)
 
     if param_type == 'aclTensorList':
         shape_list = parse_list_value(row.get(f"{param_name}.shape_list", '[]'))
@@ -874,9 +878,9 @@ def _build_output_tensor(row, param_name, param_type):
         return {
             'shape': shape_list, 'dtype': dtype_list,
             'format': fmt, 'type': 'tensor_list', 'length': length,
-        }
+        }, tensor_output_index_map.get(param_name)
 
-    return None
+    return None, None
 
 
 def _is_attr_param(io_type, param_type):
@@ -887,14 +891,14 @@ def _is_attr_param(io_type, param_type):
     return False
 
 
-def _process_input_tensors(row, param_def, param_names):
+def _process_input_tensors(row, param_def, tensor_input_index_map):
     input_tensors = []
     input_indices = []
     for param_name, param_info in param_def.items():
         if param_info.get('io_type') != 'input':
             continue
         tensor, idx = _build_input_tensor(
-            row, param_name, param_info.get('type', ''), param_names
+            row, param_name, param_info.get('type', ''), tensor_input_index_map
         )
         if tensor is not None:
             input_tensors.append(tensor)
@@ -902,17 +906,19 @@ def _process_input_tensors(row, param_def, param_names):
     return input_tensors, input_indices
 
 
-def _process_output_tensors(row, param_def):
+def _process_output_tensors(row, param_def, tensor_output_index_map):
     output_tensors = []
+    output_indices = []
     for param_name, param_info in param_def.items():
         if param_info.get('io_type') != 'output':
             continue
-        tensor = _build_output_tensor(
-            row, param_name, param_info.get('type', '')
+        tensor, idx = _build_output_tensor(
+            row, param_name, param_info.get('type', ''), tensor_output_index_map
         )
         if tensor is not None:
             output_tensors.append(tensor)
-    return output_tensors
+            output_indices.append(idx)
+    return output_tensors, output_indices
 
 
 def _process_attributes(row, param_def):
@@ -963,6 +969,18 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
         param_def = params_dict
 
     param_names = list(param_def.keys())
+    
+    tensor_input_params = []
+    for param_name, param_info in param_def.items():
+        if param_info.get('io_type') == 'input' and param_info.get('type') in ('aclTensor', 'aclTensorList'):
+            tensor_input_params.append(param_name)
+    tensor_input_index_map = {name: idx for idx, name in enumerate(tensor_input_params)}
+    
+    tensor_output_params = []
+    for param_name, param_info in param_def.items():
+        if param_info.get('io_type') == 'output' and param_info.get('type') in ('aclTensor', 'aclTensorList'):
+            tensor_output_params.append(param_name)
+    tensor_output_index_map = {name: idx for idx, name in enumerate(tensor_output_params)}
 
     for idx, row in df.iterrows():
         case = {
@@ -975,7 +993,7 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
             'red_range': ''
         }
 
-        input_tensors, input_indices = _process_input_tensors(row, param_def, param_names)
+        input_tensors, input_indices = _process_input_tensors(row, param_def, tensor_input_index_map)
         if input_tensors:
             case['input_tensor_shape'] = format_list([t['shape'] for t in input_tensors])
             case['input_tensor_range'] = format_list([t['range'] for t in input_tensors])
@@ -984,13 +1002,14 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
             case['input_tensor_type'] = format_quoted_list([t['type'] for t in input_tensors])
             case['input_tensor_index'] = str(input_indices)
 
-        output_tensors = _process_output_tensors(row, param_def)
+        output_tensors, output_indices = _process_output_tensors(row, param_def, tensor_output_index_map)
         if output_tensors:
             case['output_tensor_shape'] = format_list([t['shape'] for t in output_tensors])
             case['output_tensor_range'] = ''
             case['output_tensor_dtype'] = format_quoted_list([t['dtype'] for t in output_tensors])
             case['output_tensor_format'] = format_quoted_list([t['format'] for t in output_tensors])
             case['output_tensor_type'] = format_quoted_list([t['type'] for t in output_tensors])
+            case['output_tensor_index'] = str(output_indices)
 
         case.update(_process_attributes(row, param_def))
         cases.append(case)

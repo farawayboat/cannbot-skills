@@ -1,0 +1,239 @@
+metadata:
+  operator: "aclnnLayerNorm"
+  version: "1.0"
+  description: "aclnnLayerNorm算子约束关系定义"
+
+factors:
+  input.dtype: {type: dtype, param: input, io_type: input}
+  input.shape: {type: shape, param: input, io_type: input}
+  input.dimensions: {type: dimensions, param: input, io_type: input}
+  input.exist: {type: exist, param: input, io_type: input}
+  input.format: {type: format, param: input, io_type: input}
+  normalizedShape.dtype: {type: dtype, param: normalizedShape, io_type: input}
+  normalizedShape.exist: {type: exist, param: normalizedShape, io_type: input}
+  normalizedShape.length: {type: length, param: normalizedShape, io_type: input}
+  normalizedShape.value: {type: value, param: normalizedShape, io_type: input}
+  weightOptional.dtype: {type: dtype, param: weightOptional, io_type: input}
+  weightOptional.shape: {type: shape, param: weightOptional, io_type: input}
+  weightOptional.dimensions: {type: dimensions, param: weightOptional, io_type: input}
+  weightOptional.exist: {type: exist, param: weightOptional, io_type: input}
+  weightOptional.format: {type: format, param: weightOptional, io_type: input}
+  biasOptional.dtype: {type: dtype, param: biasOptional, io_type: input}
+  biasOptional.shape: {type: shape, param: biasOptional, io_type: input}
+  biasOptional.dimensions: {type: dimensions, param: biasOptional, io_type: input}
+  biasOptional.exist: {type: exist, param: biasOptional, io_type: input}
+  biasOptional.format: {type: format, param: biasOptional, io_type: input}
+  eps.dtype: {type: dtype, param: eps, io_type: input}
+  eps.exist: {type: exist, param: eps, io_type: input}
+  eps.value: {type: value, param: eps, io_type: input}
+  out.dtype: {type: dtype, param: out, io_type: output}
+  out.shape: {type: shape, param: out, io_type: output}
+  out.dimensions: {type: dimensions, param: out, io_type: output}
+  out.exist: {type: exist, param: out, io_type: output}
+  out.format: {type: format, param: out, io_type: output}
+  meanOutOptional.dtype: {type: dtype, param: meanOutOptional, io_type: output}
+  meanOutOptional.shape: {type: shape, param: meanOutOptional, io_type: output}
+  meanOutOptional.dimensions: {type: dimensions, param: meanOutOptional, io_type: output}
+  meanOutOptional.exist: {type: exist, param: meanOutOptional, io_type: output}
+  meanOutOptional.format: {type: format, param: meanOutOptional, io_type: output}
+  rstdOutOptional.dtype: {type: dtype, param: rstdOutOptional, io_type: output}
+  rstdOutOptional.shape: {type: shape, param: rstdOutOptional, io_type: output}
+  rstdOutOptional.dimensions: {type: dimensions, param: rstdOutOptional, io_type: output}
+  rstdOutOptional.exist: {type: exist, param: rstdOutOptional, io_type: output}
+  rstdOutOptional.format: {type: format, param: rstdOutOptional, io_type: output}
+
+constraints:
+  - id: "IMPLICIT-SHAPE-input"
+    type: calculate
+    sources: [input.dimensions]
+    target: "input.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成input.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-input"
+    type: calculate
+    sources: [input.dtype]
+    target: "input.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择input.value_range"
+    implicit: True
+  - id: "IMPLICIT-RANGE-normalizedShape"
+    type: calculate
+    sources: [normalizedShape.dtype]
+    target: "normalizedShape.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择normalizedShape.value_range"
+    implicit: True
+  - id: "IMPLICIT-LENGTH-normalizedShape"
+    type: calculate
+    sources: [normalizedShape.length_ranges]
+    target: "normalizedShape.length"
+    expression: "derive_length_from_length_ranges(sources[0])"
+    description: "根据length_ranges生成normalizedShape.length"
+    implicit: True
+  - id: "IMPLICIT-VALUE-LIST-normalizedShape"
+    type: calculate
+    sources: [normalizedShape.length, normalizedShape.value_range]
+    target: "normalizedShape.value"
+    expression: "derive_array_value_from_length_and_value_range(sources[0], sources[1])"
+    description: "根据length和value_range生成normalizedShape.value"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-weightOptional"
+    type: calculate
+    sources: [weightOptional.dimensions]
+    target: "weightOptional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成weightOptional.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-weightOptional"
+    type: calculate
+    sources: [weightOptional.dtype]
+    target: "weightOptional.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择weightOptional.value_range"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-biasOptional"
+    type: calculate
+    sources: [biasOptional.dimensions]
+    target: "biasOptional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成biasOptional.shape"
+    implicit: True
+  - id: "IMPLICIT-RANGE-biasOptional"
+    type: calculate
+    sources: [biasOptional.dtype]
+    target: "biasOptional.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择biasOptional.value_range"
+    implicit: True
+  - id: "IMPLICIT-RANGE-eps"
+    type: calculate
+    sources: [eps.dtype]
+    target: "eps.value_range"
+    expression: "derive_value_range_from_dtype(sources[0])"
+    description: "根据dtype选择eps.value_range"
+    implicit: True
+  - id: "IMPLICIT-VALUE-eps"
+    type: calculate
+    sources: [eps.value_range]
+    target: "eps.value"
+    expression: "derive_value_from_range(sources[0])"
+    description: "根据value_range生成eps.value"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-out"
+    type: calculate
+    sources: [out.dimensions]
+    target: "out.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成out.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-meanOutOptional"
+    type: calculate
+    sources: [meanOutOptional.dimensions]
+    target: "meanOutOptional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成meanOutOptional.shape"
+    implicit: True
+  - id: "IMPLICIT-SHAPE-rstdOutOptional"
+    type: calculate
+    sources: [rstdOutOptional.dimensions]
+    target: "rstdOutOptional.shape"
+    expression: "derive_shape_from_dimensions(sources[0])"
+    description: "根据dimensions生成rstdOutOptional.shape"
+    implicit: True
+  - id: "C-DIM-001"
+    type: calculate
+    sources: ["input.dimensions"]
+    target: "normalizedShape.length"
+    expression: "min(sources[0], sources[0])"
+    description: "normalizedShape长度小于等于input维度数"
+  - id: "C-TYPE-001"
+    type: calculate
+    sources: ["input.dtype"]
+    target: "out.dtype"
+    expression: "sources[0]"
+    description: "out.dtype与input.dtype一致"
+  - id: "C-TYPE-002"
+    type: calculate
+    sources: ["input.dtype"]
+    target: "meanOutOptional.dtype"
+    expression: "sources[0]"
+    description: "meanOutOptional.dtype与input.dtype一致"
+  - id: "C-TYPE-003"
+    type: calculate
+    sources: ["input.dtype"]
+    target: "rstdOutOptional.dtype"
+    expression: "sources[0]"
+    description: "rstdOutOptional.dtype与input.dtype一致"
+  - id: "C-SHAPE-001"
+    type: calculate
+    sources: ["input.shape"]
+    target: "out.shape"
+    expression: "sources[0]"
+    description: "out.shape与input.shape相等"
+  - id: "C-SHAPE-002"
+    type: calculate
+    sources: ["normalizedShape.value"]
+    target: "weightOptional.shape"
+    expression: "sources[0]"
+    description: "weightOptional非空时shape与normalizedShape相等"
+  - id: "C-SHAPE-003"
+    type: calculate
+    sources: ["normalizedShape.value"]
+    target: "biasOptional.shape"
+    expression: "sources[0]"
+    description: "biasOptional非空时shape与normalizedShape相等"
+  - id: "C-SHAPE-004"
+    type: calculate
+    sources: ["input.shape", "normalizedShape.length"]
+    target: "meanOutOptional.shape"
+    expression: "sources[0][:len(sources[0])-sources[1]] + [1]*sources[1]"
+    description: "meanOutOptional.shape为[A1,...,Ai,1,...,1]"
+  - id: "C-SHAPE-005"
+    type: calculate
+    sources: ["meanOutOptional.shape"]
+    target: "rstdOutOptional.shape"
+    expression: "sources[0]"
+    description: "rstdOutOptional.shape与meanOutOptional.shape相同"
+  - id: "C-TYPE-004"
+    type: inferable
+    sources: ["input.dtype", "weightOptional.exist"]
+    target: "weightOptional.dtype"
+    expression: "sources[0] if sources[1] else sources[0]"
+    description: "weightOptional.dtype与input.dtype一致或为float32"
+  - id: "C-TYPE-005"
+    type: inferable
+    sources: ["input.dtype", "biasOptional.exist"]
+    target: "biasOptional.dtype"
+    expression: "sources[0] if sources[1] else sources[0]"
+    description: "biasOptional.dtype与input.dtype一致或为float32"
+  - id: "C-DIM-002"
+    type: calculate
+    sources: ["normalizedShape.value"]
+    target: "weightOptional.dimensions"
+    expression: "len(sources[0])"
+    description: "weightOptional.dimensions等于normalizedShape长度"
+  - id: "C-DIM-003"
+    type: calculate
+    sources: ["normalizedShape.value"]
+    target: "biasOptional.dimensions"
+    expression: "len(sources[0])"
+    description: "biasOptional.dimensions等于normalizedShape长度"
+  - id: "C-DIM-004"
+    type: calculate
+    sources: ["input.dimensions"]
+    target: "out.dimensions"
+    expression: "sources[0]"
+    description: "out.dimensions与input.dimensions相等"
+  - id: "C-DIM-005"
+    type: calculate
+    sources: ["input.dimensions", "normalizedShape.length"]
+    target: "meanOutOptional.dimensions"
+    expression: "sources[0]"
+    description: "meanOutOptional.dimensions与input.dimensions相等"
+  - id: "C-DIM-006"
+    type: calculate
+    sources: ["input.dimensions", "normalizedShape.length"]
+    target: "rstdOutOptional.dimensions"
+    expression: "sources[0]"
+    description: "rstdOutOptional.dimensions与input.dimensions相等"
