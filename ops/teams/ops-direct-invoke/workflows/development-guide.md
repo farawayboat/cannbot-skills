@@ -8,10 +8,11 @@ s# Ascend C Kernel 直调开发指南
 
 ### 0.1 进入条件
 
-满足任一条件时，进入 `regbase` 分支：
+满足以下条件时，进入 `regbase` 分支：
 
 - 用户明确指定 `ascend950 / regbase`
-- 任务是参考算子驱动融合
+
+参考算子驱动融合不单独构成新的广义入口条件；其读取 `reference-ops` 和额外约束，应在已进入 `regbase` 分支后执行，或按 AGENTS 路由进入对应分支后执行。
 
 ### 0.2 知识优先级
 
@@ -21,6 +22,7 @@ s# Ascend C Kernel 直调开发指南
 2. `/ascendc-regbase-dev/references/reference-ops/`（仅融合任务）
 3. `/ascendc-regbase-dev/references/review/`（审查阶段）
 
+补充标记：
 - /ascendc-regbase-dev
 
 ### 0.3 与默认模板路径的关系
