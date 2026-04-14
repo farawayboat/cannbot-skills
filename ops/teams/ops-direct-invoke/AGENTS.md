@@ -67,8 +67,6 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 
 在保持现有 Step 1-7 主流程不变的前提下，增加以下分流规则：
 
-- 默认平台为 `ascend950 / regbase`
-- /ascendc-regbase-dev
 - 用户明确指定 `ascend950 / regbase` 时，进入 `regbase` 分支。
 - 任务属于参考算子驱动融合时，也进入 `regbase` 分支。
 - 进入 `regbase` 分支后，MasterAgent 在 Step 2 / Step 3 / Step 4 前先加载 `/ascendc-regbase-dev`。
