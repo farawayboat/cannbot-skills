@@ -24,11 +24,11 @@ require_file() {
     fi
 }
 
-require_pattern() {
+require_exact_line() {
     local path="$1"
-    local pattern="$2"
+    local line="$2"
     local label="$3"
-    if grep -Fq -- "$pattern" "$path"; then
+    if grep -Fxq -- "$line" "$path"; then
         print_pass "$label"
     else
         print_fail "$label"
@@ -64,12 +64,24 @@ require_file "$SKILL_DIR/references/review/fusion-review-checklist.md" "fusion-r
 require_file "$SKILL_DIR/templates/regbase-fusion-design-template.md" "regbase fusion template exists"
 
 print_section_header "Team Wiring"
-require_pattern "$TEAM_FILE" "ascend950 / regbase" "AGENTS mentions ascend950 / regbase"
-require_pattern "$TEAM_FILE" "/ascendc-regbase-dev" "AGENTS loads the shared regbase skill"
-require_pattern "$DEV_GUIDE" "## 0. 平台分流与 Regbase 分支" "development-guide has regbase branch section"
-require_pattern "$DEV_GUIDE" "/ascendc-regbase-dev" "development-guide references the shared regbase skill"
-require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/knowledge/" "task-prompts load regbase knowledge"
-require_pattern "$TASK_PROMPTS" "/ascendc-regbase-dev/references/review/review-checklist.md" "task-prompts load regbase review checklist"
+require_file "$TEAM_FILE" "AGENTS.md exists"
+require_file "$DEV_GUIDE" "development-guide.md exists"
+require_file "$TASK_PROMPTS" "task-prompts.md exists"
+
+if [ -f "$TEAM_FILE" ]; then
+    require_exact_line "$TEAM_FILE" "- 默认平台为 \`ascend950 / regbase\`" "AGENTS mentions ascend950 / regbase"
+    require_exact_line "$TEAM_FILE" "- /ascendc-regbase-dev" "AGENTS loads the shared regbase skill"
+fi
+
+if [ -f "$DEV_GUIDE" ]; then
+    require_exact_line "$DEV_GUIDE" "## 0. 平台分流与 Regbase 分支" "development-guide has regbase branch section"
+    require_exact_line "$DEV_GUIDE" "- /ascendc-regbase-dev" "development-guide references the shared regbase skill"
+fi
+
+if [ -f "$TASK_PROMPTS" ]; then
+    require_exact_line "$TASK_PROMPTS" "- 先读 \`/ascendc-regbase-dev/references/knowledge/\`" "task-prompts load regbase knowledge"
+    require_exact_line "$TASK_PROMPTS" "- 基础审查读 \`/ascendc-regbase-dev/references/review/review-checklist.md\`" "task-prompts load regbase review checklist"
+fi
 
 print_section_header "Obsolete Shell Removed"
 reject_path "$ROOT_DIR/ops/teams/regbase-ops-direct-invoke" "standalone regbase team shell removed"
