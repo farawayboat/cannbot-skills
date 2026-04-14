@@ -845,6 +845,38 @@ def test_recheck_runner_returns_confirmed_fixed_for_numeric_case(tmp_path: Path)
     assert payload["failed_cases"] == []
 
 
+def test_recheck_runner_accepts_bracketed_pass_output_from_verify(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_fake_operator_project(project, run_mode="ok", with_verify=True)
+    (project / "verify.py").write_text(
+        "from pathlib import Path\n"
+        "path = Path('output/result.txt')\n"
+        "print('[PASS] verified' if path.exists() else '[FAIL] missing output')\n",
+        encoding="utf-8",
+    )
+
+    result = run_ok(
+        RECHECK_RUNNER,
+        "--workspace",
+        str(project),
+        "--symptom-kind",
+        "numeric_mismatch",
+        "--build-cmd",
+        "bash build.sh",
+        "--run-cmd",
+        "bash run.sh",
+        "--verify-cmd",
+        "python3 verify.py",
+        "--required-output",
+        "output/result.txt",
+    )
+
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "pass"
+    assert payload["confidence"] == "confirmed_fixed"
+    assert payload["failed_cases"] == []
+
+
 def test_recheck_runner_returns_confirmed_unblocked_for_runtime_case_without_verify(tmp_path: Path) -> None:
     project = tmp_path / "project"
     write_fake_operator_project(project, run_mode="ok", with_verify=False)

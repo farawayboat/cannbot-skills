@@ -80,9 +80,17 @@ def verify_result_passed(result: dict[str, Any]) -> bool:
     if not combined:
         return False
     lines = [line.strip().upper() for line in combined.splitlines() if line.strip()]
-    if any(line == "FAIL" or line.startswith("FAIL ") or line.endswith(" FAIL") for line in lines):
-        return False
-    return any(line == "PASS" or line.startswith("PASS ") or line.endswith(" PASS") for line in lines)
+    saw_pass = False
+    for line in lines:
+        if line == "FAIL" or line.startswith("FAIL ") or line.endswith(" FAIL"):
+            return False
+        if line.startswith("[FAIL]"):
+            return False
+        if line == "PASS" or line.startswith("PASS ") or line.endswith(" PASS"):
+            saw_pass = True
+        if line.startswith("[PASS]"):
+            saw_pass = True
+    return saw_pass
 
 
 def classify_confidence(
