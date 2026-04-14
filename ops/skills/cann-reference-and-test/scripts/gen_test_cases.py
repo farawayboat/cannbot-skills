@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+# coding: utf-8
+"""测试用例生成脚本.
+
+根据 REQUIREMENTS.md 生成四类测试用例：
+- random: 随机测试用例
+- boundary: 边界测试用例
+- extreme: 极值测试用例
+- dynamic_shape: 动态 shape 测试用例
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any, Dict, List
+
+
+# 添加 skills 路径
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
+
+
+def load_requirements(requirements_path: str) -> Dict[str, Any]:
+    """加载 REQUIREMENTS.md 文件."""
+    # 这里简化处理，实际应解析 markdown
+    # 返回算子规格信息
+    return {
+        "operator_name": "example",
+        "math_formula": "y = x + 1",
+        "inputs": [{"name": "x", "shape": ["B", "M", "N"], "dtype": ["float16", "float32"]}],
+        "outputs": [{"name": "y", "shape": ["B", "M", "N"], "dtype": "same_as_input"}],
+        "supported_dtypes": ["float16", "float32"],
+        "precision": {
+            "float16": {"rtol": 1e-3, "atol": 1e-4},
+            "float32": {"rtol": 1e-5, "atol": 1e-6},
+        },
+        "boundary_conditions": [],
+        "dynamic_axes": ["B", "M"],
+    }
+
+
+def generate_random_cases(
+    dtypes: List[str],
+    shape_patterns: List[List[int]],
+    value_ranges: List[tuple],
+    count: int = 50,
+    seed: int = 42,
+) -> List[Dict[str, Any]]:
+    """生成 random 测试用例."""
+    import numpy as np
+
+    np.random.seed(seed)
+    cases = []
+
+    for i in range(count):
+        dtype = np.random.choice(dtypes)
+        shape = shape_patterns[i % len(shape_patterns)]
+        value_range = value_ranges[i % len(value_ranges)]
+
+        cases.append({
+            "case_id": f"R{i:03d}",
+            "category": "random",
+            "inputs": {
+                "x": {
+                    "shape": shape,
+                    "dtype": dtype,
+                    "value_range": list(value_range),
+                }
+            },
+            "expected": {
+                "shape": shape,
+                "dtype": dtype,
+            },
+            "tolerance": {
+                "rtol": 1e-3 if dtype == "float16" else 1e-5,
+                "atol": 1e-4 if dtype == "float16" else 1e-6,
+            },
+        })
+
+    return cases
+
+
+def generate_boundary_cases(
+    dtypes: List[str],
+    count: int = 30,
+) -> List[Dict[str, Any]]:
+    """生成 boundary 测试用例."""
+    cases = []
+
+    # 边界 shape 模式
+    boundary_shapes = [
+        [1],                    # 最小
+        [1, 1],
+        [1, 1, 1],
+        [2],                    # 非对齐
+        [3],
+        [5],
+        [16],                   # 对齐
+        [32],
+        [64],
+        [1, 1024],              # 单维度
+        [1024, 1],
+        [1, 1, 256],
+        [256, 1, 1],
+    ]
+
+    for i, shape in enumerate(boundary_shapes[:count]):
+        dtype = dtypes[i % len(dtypes)]
+
+        cases.append({
+            "case_id": f"B{i:03d}",
+            "category": "boundary",
+            "inputs": {
+                "x": {
+                    "shape": shape,
+                    "dtype": dtype,
+                    "value": 0.5,  # 固定值
+                }
+            },
+            "expected": {
+                "shape": shape,
+                "dtype": dtype,
+            },
+            "description": f"boundary shape: {shape}",
+        })
+
+    return cases
+
+
+def generate_extreme_cases(
+    dtypes: List[str],
+    count: int = 20,
+) -> List[Dict[str, Any]]:
+    """生成 extreme 测试用例."""
+    import numpy as np
+
+    cases = []
+
+    extreme_types = [
+        ("all_zeros", lambda s, dt: np.zeros(s, dtype=dt)),
+        ("all_ones", lambda s, dt: np.ones(s, dtype=dt) * 0.5),
+        ("all_same", lambda s, dt: np.full(s, 0.25, dtype=dt)),
+        ("max_value", lambda s, dt: np.full(s, np.finfo(dt).max, dtype=dt) if dt.startswith("float") else np.full(s, 127, dtype=dt)),
+        ("min_value", lambda s, dt: np.full(s, np.finfo(dt).min, dtype=dt) if dt.startswith("float") else np.full(s, -128, dtype=dt)),
+        ("tiny_value", lambda s, dt: np.full(s, 1e-6, dtype=dt)),
+    ]
+
+    for i, (desc, generator) in enumerate(extreme_types):
+        if i >= count:
+            break
+
+        dtype = dtypes[i % len(dtypes)]
+        shape = [4, 4]  # 固定 shape
+
+        value = generator(shape, dtype).tolist()
+
+        cases.append({
+            "case_id": f"E{i:03d}",
+            "category": "extreme",
+            "inputs": {
+                "x": {
+                    "shape": shape,
+                    "dtype": dtype,
+                    "value": value,
+                }
+            },
+            "expected": {
+                "shape": shape,
+                "dtype": dtype,
+            },
+            "description": f"extreme: {desc}",
+        })
+
+    return cases
+
+
+def generate_dynamic_shape_cases(
+    dtypes: List[str],
+    dynamic_axes: List[str],
+    count: int = 20,
+) -> List[Dict[str, Any]]:
+    """生成 dynamic_shape 测试用例."""
+    import itertools
+
+    cases = []
+
+    # 动态轴采样
+    axis_samples = {
+        "B": [1, 4, 16, 32],
+        "M": [64, 128, 256, 512, 1024],
+        "N": [64, 128, 256, 512, 1024],
+        "H": [8, 16, 32],
+        "W": [8, 16, 32],
+    }
+
+    # 生成组合
+    combinations = []
+    for axes in dynamic_axes[:3]:  # 最多3个动态轴
+        samples = axis_samples.get(axes, [64])
+        for val in samples:
+            combinations.append((axes, val))
+
+    for i, (axis, val) in enumerate(combinations[:count]):
+        dtype = dtypes[i % len(dtypes)]
+
+        # 构造 shape
+        shape = [val, 64, 64] if axis == "B" else [4, val, 64]
+
+        cases.append({
+            "case_id": f"D{i:03d}",
+            "category": "dynamic_shape",
+            "inputs": {
+                "x": {
+                    "shape": shape,
+                    "dtype": dtype,
+                    "value_range": [-1, 1],
+                }
+            },
+            "expected": {
+                "shape": shape,
+                "dtype": dtype,
+            },
+            "dynamic_axes": [axis],
+            "description": f"dynamic: {axis}={val}",
+        })
+
+    return cases
+
+
+def main():
+    parser = argparse.ArgumentParser(description="生成测试用例")
+    parser.add_argument("--operator", required=True, help="算子名称")
+    parser.add_argument("--requirements", help="REQUIREMENTS.md 路径")
+    parser.add_argument("--output", default="test_cases.yaml", help="输出文件路径")
+    parser.add_argument("--random-count", type=int, default=50, help="random 用例数量")
+    parser.add_argument("--boundary-count", type=int, default=30, help="boundary 用例数量")
+    parser.add_argument("--extreme-count", type=int, default=20, help="extreme 用例数量")
+    parser.add_argument("--dynamic-count", type=int, default=20, help="dynamic_shape 用例数量")
+    parser.add_argument("--seed", type=int, default=42, help="随机种子")
+    args = parser.parse_args()
+
+    # 加载需求
+    if args.requirements:
+        spec = load_requirements(args.requirements)
+    else:
+        # 默认 spec
+        spec = {
+            "operator_name": args.operator,
+            "supported_dtypes": ["float16", "float32"],
+            "dynamic_axes": ["B", "M"],
+        }
+
+    dtypes = spec.get("supported_dtypes", ["float16", "float32"])
+    dynamic_axes = spec.get("dynamic_axes", [])
+
+    # 生成各类用例
+    random_cases = generate_random_cases(
+        dtypes,
+        [[8, 16], [16, 32], [64, 128], [128, 256]],
+        [(-1, 1), (0, 1)],
+        args.random_count,
+        args.seed,
+    )
+
+    boundary_cases = generate_boundary_cases(dtypes, args.boundary_count)
+    extreme_cases = generate_extreme_cases(dtypes, args.extreme_count)
+    dynamic_cases = generate_dynamic_shape_cases(dtypes, dynamic_axes, args.dynamic_count)
+
+    # 合并所有用例
+    all_cases = {
+        "operator_name": spec["operator_name"],
+        "config": {
+            "random_seed": args.seed,
+            "default_tolerance": {
+                "float16": {"rtol": 1e-3, "atol": 1e-4},
+                "float32": {"rtol": 1e-5, "atol": 1e-6},
+            }
+        },
+        "test_categories": {
+            "random": {
+                "description": "随机测试用例",
+                "count": len(random_cases),
+                "cases": random_cases,
+            },
+            "boundary": {
+                "description": "边界测试用例",
+                "count": len(boundary_cases),
+                "cases": boundary_cases,
+            },
+            "extreme": {
+                "description": "极值测试用例",
+                "count": len(extreme_cases),
+                "cases": extreme_cases,
+            },
+            "dynamic_shape": {
+                "description": "动态 shape 测试用例",
+                "count": len(dynamic_cases),
+                "cases": dynamic_cases,
+            },
+        },
+        "summary": {
+            "total": len(random_cases) + len(boundary_cases) + len(extreme_cases) + len(dynamic_cases),
+        },
+    }
+
+    # 保存为 YAML
+    import yaml
+
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with open(output_path, "w") as f:
+        yaml.dump(all_cases, f, default_flow_style=False, allow_unicode=True)
+
+    print(f"测试用例已生成: {output_path}")
+    print(f"  Random: {len(random_cases)}")
+    print(f"  Boundary: {len(boundary_cases)}")
+    print(f"  Extreme: {len(extreme_cases)}")
+    print(f"  Dynamic Shape: {len(dynamic_cases)}")
+    print(f"  Total: {all_cases['summary']['total']}")
+
+
+if __name__ == "__main__":
+    main()
