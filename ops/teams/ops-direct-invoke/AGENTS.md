@@ -5,6 +5,7 @@ skills:
   - ascendc-docs-search
   - ascendc-precision-debug
   - ascendc-env-check
+  - mc2-mte-direct-invoke
 permission:
   external_directory: allow
 ---
