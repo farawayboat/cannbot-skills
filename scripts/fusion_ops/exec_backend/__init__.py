@@ -1,7 +1,7 @@
 """Unified execution backend for Ascend operator development."""
 
 from .base import ExecBackend, ExecResult, ExecError
-from .config import load_config, find_config
+from .config import load_config, find_config, resolve_ssh_credentials
 from .local_backend import LocalBackend
 from .remote_backend import RemoteBackend
 
@@ -22,6 +22,7 @@ def create_backend(config_path: str | None = None) -> ExecBackend:
         token=cfg.get("token", ""),
         container=cfg.get("server", {}).get("container", cfg.get("container", "")),
         cann_path=cfg.get("cann_path", ""),
+        ssh=resolve_ssh_credentials(cfg),
     )
     if remote.health_check():
         return remote
@@ -31,5 +32,5 @@ def create_backend(config_path: str | None = None) -> ExecBackend:
 __all__ = [
     "ExecBackend", "ExecResult", "ExecError",
     "LocalBackend", "RemoteBackend",
-    "create_backend", "load_config",
+    "create_backend", "load_config", "resolve_ssh_credentials",
 ]

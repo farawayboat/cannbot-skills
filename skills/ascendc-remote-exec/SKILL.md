@@ -26,6 +26,7 @@ CloudIDE  ──curl──>  cloudflared tunnel  ──>  Windows local_api.py  
   隧道: https://sixiang.de5.net
   Token: ascend950-dev
   服务器: 123.60.114.41:40012
+  SSH 用户: qianzehong
   容器: chendunyang
 
 是否使用此配置？隧道地址是否有变化？
@@ -122,6 +123,13 @@ curl -s -m 30 -X POST "$TUNNEL/exec" -H "$AUTH" -H "Content-Type: application/js
 
 唯一配置文件：`skills/ascendc-remote-exec/remote-exec.json`
 
+支持的 SSH 凭据写法：
+- `server.user` + `server.password`
+- 顶层 `user` + `password`
+- `ssh.user` + `ssh.pass`
+
+Codex 当前实现会把以上任意一种配置归一化为 `/exec` 请求中的 `ssh` 字段。
+
 ```json
 {
   "tunnel_url": "https://sixiang.de5.net",
@@ -129,7 +137,8 @@ curl -s -m 30 -X POST "$TUNNEL/exec" -H "$AUTH" -H "Content-Type: application/js
   "server": {
     "host": "123.60.114.41",
     "port": 40012,
-    "user": "chendunyang",
+    "user": "qianzehong",
+    "password": "qianzehong",
     "container": "chendunyang"
   },
   "cann_path": "/home/zhulei/ascend-toolkit/latest",

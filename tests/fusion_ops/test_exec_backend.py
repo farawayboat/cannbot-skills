@@ -61,6 +61,45 @@ class TestConfig:
         monkeypatch.setenv("EXEC_BACKEND_CONFIG", str(f))
         assert find_config() == str(f)
 
+    def test_resolve_ssh_credentials_from_server_block(self):
+        from scripts.fusion_ops.exec_backend.config import resolve_ssh_credentials
+
+        cfg = {
+            "server": {
+                "user": "qianzehong",
+                "password": "qianzehong",
+            }
+        }
+
+        assert resolve_ssh_credentials(cfg) == {
+            "user": "qianzehong",
+            "pass": "qianzehong",
+        }
+
+    def test_resolve_ssh_credentials_from_top_level_fields(self):
+        from scripts.fusion_ops.exec_backend.config import resolve_ssh_credentials
+
+        cfg = {"user": "qianzehong", "password": "qianzehong"}
+
+        assert resolve_ssh_credentials(cfg) == {
+            "user": "qianzehong",
+            "pass": "qianzehong",
+        }
+
+    def test_resolve_ssh_credentials_prefers_explicit_ssh_block(self):
+        from scripts.fusion_ops.exec_backend.config import resolve_ssh_credentials
+
+        cfg = {
+            "user": "wrong",
+            "password": "wrong",
+            "ssh": {"user": "qianzehong", "pass": "qianzehong"},
+        }
+
+        assert resolve_ssh_credentials(cfg) == {
+            "user": "qianzehong",
+            "pass": "qianzehong",
+        }
+
 
 # === local_backend.py ===
 
@@ -176,6 +215,40 @@ class TestRemoteBackend:
             assert payload["docker"] is True
             assert result.stdout == "ran"
 
+    def test_compile_includes_ssh_credentials_when_configured(self):
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        backend = RemoteBackend(
+            tunnel_url="http://fake",
+            token="t",
+            container="c",
+            cann_path="/cann",
+            ssh={"user": "qianzehong", "pass": "qianzehong"},
+        )
+        mock_resp = {"stdout": "built", "stderr": "", "returncode": 0}
+        with unittest.mock.patch.object(backend, "_post", return_value=mock_resp) as m:
+            backend.compile("whoami")
+            payload = m.call_args[0][1]
+            assert payload["ssh"] == {
+                "user": "qianzehong",
+                "pass": "qianzehong",
+            }
+
+    def test_compile_omits_ssh_credentials_when_not_configured(self):
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        backend = RemoteBackend(
+            tunnel_url="http://fake",
+            token="t",
+            container="c",
+            cann_path="/cann",
+        )
+        mock_resp = {"stdout": "built", "stderr": "", "returncode": 0}
+        with unittest.mock.patch.object(backend, "_post", return_value=mock_resp) as m:
+            backend.compile("whoami")
+            payload = m.call_args[0][1]
+            assert "ssh" not in payload
+
     def test_health_check(self):
         from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
         backend = RemoteBackend(
@@ -236,6 +309,34 @@ class TestCreateBackend:
         ):
             backend = create_backend()
             assert isinstance(backend, RemoteBackend)
+
+    def test_create_backend_passes_ssh_credentials_to_remote_backend(self):
+        from scripts.fusion_ops.exec_backend import create_backend
+        from scripts.fusion_ops.exec_backend.remote_backend import RemoteBackend
+
+        cfg = {
+            "backend": "remote",
+            "tunnel_url": "https://test.tunnel",
+            "token": "tok",
+            "container": "ctr",
+            "cann_path": "/opt/cann",
+            "server": {
+                "user": "qianzehong",
+                "password": "qianzehong",
+            },
+        }
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.load_config",
+            return_value=cfg,
+        ), unittest.mock.patch.object(
+            RemoteBackend, "health_check", return_value=True
+        ):
+            backend = create_backend()
+            assert isinstance(backend, RemoteBackend)
+            assert backend.ssh == {
+                "user": "qianzehong",
+                "pass": "qianzehong",
+            }
 
     def test_create_backend_falls_back_to_local_when_remote_unhealthy(self):
         from scripts.fusion_ops.exec_backend import create_backend

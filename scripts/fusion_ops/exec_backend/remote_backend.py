@@ -19,12 +19,14 @@ class RemoteBackend(ExecBackend):
     """Executes commands on a remote Ascend device via HTTP tunnel."""
 
     def __init__(self, tunnel_url: str, token: str, container: str,
-                 cann_path: str, project_base: str = "/tmp"):
+                 cann_path: str, project_base: str = "/tmp",
+                 ssh: dict[str, str] | None = None):
         self.tunnel_url = tunnel_url.rstrip("/")
         self.token = token
         self.container = container
         self.cann_path = cann_path
         self.project_base = project_base
+        self.ssh = dict(ssh) if ssh else None
 
     def compile(self, cmd: str, *, timeout: int = 180) -> ExecResult:
         # Wrap with bash -c and source CANN env explicitly
@@ -74,6 +76,8 @@ class RemoteBackend(ExecBackend):
     def _api_exec(self, cmd: str, docker: bool = False, env: bool = False,
                   timeout: int = 300) -> ExecResult:
         payload = {"cmd": cmd, "docker": docker, "env": env, "timeout": timeout}
+        if self.ssh:
+            payload["ssh"] = self.ssh
         resp = self._post("/exec", payload, timeout=timeout + 15)
         return ExecResult(
             resp.get("stdout", ""),

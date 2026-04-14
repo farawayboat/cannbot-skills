@@ -5,7 +5,8 @@
   "server": {
     "host": "123.60.114.41",
     "port": 40012,
-    "user": "chendunyang",
+    "user": "qianzehong",
+    "password": "qianzehong",
     "container": "chendunyang"
   },
   "cann_path": "/home/zhulei/ascend-toolkit/latest",
