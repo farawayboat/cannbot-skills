@@ -1,1 +1,1 @@
-../../../agents/.claude/ascendc-kernel-developer.md
+../../../agents/ascendc-kernel-developer.md
