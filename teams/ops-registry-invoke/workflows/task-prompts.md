@@ -639,7 +639,7 @@ scene: test-execution
 
 【验收标准】
 - 使用PyTorch测试执行完整L0+L1用例批量验收
-- NPU结果比对通过（真实NPU）
+- PytTorch NPU结果比对通过（真实NPU）
 - 通过率 = 100%
 - 日志摘要已输出
   "
