@@ -62,4 +62,4 @@ regbase 的 Cast 需要关注：
 - 先读 `regbase_api_whitelist.md`
 - 再读本文件确认签名与用法
 - 再到 `$ASCEND_HOME_PATH/include/` 做最终存在性验证
-- 如果需要 membase 行为，请切换到 `910b_membase_api_reference.md`
+- 如果需求实际上落在 `ascend910b / membase` 兼容路径，请回到 `ops/teams/ops-direct-invoke/workflows/development-guide.md` 查看默认直调路径要求，并结合 `/ascendc-api-best-practices` 做 API 约束核对；本 regbase skill 不是 membase 细节范式的来源

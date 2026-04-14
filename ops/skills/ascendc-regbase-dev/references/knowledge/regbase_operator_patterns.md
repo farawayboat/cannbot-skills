@@ -1,6 +1,6 @@
 ---
 name: regbase_operator_patterns
-description: Ascend950 regbase 直调算子的常见实现模式，重点覆盖 __VEC_SCOPE__、MicroAPI 链与寄存器复用；如果没有已验证参考算子，直接回退到 normal direct-invoke workflow。
+description: Ascend950 regbase 直调算子的常见实现模式，重点覆盖 __VEC_SCOPE__、MicroAPI 链与寄存器复用；如果没有已验证参考算子，则继续按 manual/greenfield regbase 设计推进。
 type: knowledge_card
 platform: 950-regbase
 verified: false
@@ -67,5 +67,6 @@ regbase 的核心价值是把连续向量计算尽量收束在 `__VEC_SCOPE__` �
 
 ## 对照参考
 
-- `910b_membase_operator_patterns.md`
+- `ops/teams/ops-direct-invoke/workflows/development-guide.md`
+- `/ascendc-api-best-practices`
 - `precision_guide.md`
