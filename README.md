@@ -40,26 +40,18 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
 opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```
 
-安装后重启 OpenCode。默认安装 `ops-direct-invoke` Team（3 Agents + 11 Skills）。
-
-如需安装其他 Team 或全量安装，编辑 `.opencode/opencode.json`：
+安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
 ```json
-// 安装 PyPTO 算子开发 Team
 {
-  "plugin": [["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "pypto-op-orchestrator"}]]
-}
-
-// 全量安装（所有 Teams 的 Agents 和 Skills）
-{
-  "plugin": [["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "all"}]]
+  "plugin": [["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "ops-direct-invoke"}]]
 }
 ```
 
-| Team | Agents | Skills | 说明 |
-|------|--------|--------|------|
-| 默认 / `ops-direct-invoke` | 3 | 11 | 不带 team 参数时的默认安装 |
-| `pypto-op-orchestrator` | 3 | 8 | PyPTO 算子开发 |
-| `all` | 8 | 25 | 全量安装所有 Agents 和 Skills |
+| Team | Agents | Skills |
+|------|--------|--------|
+| 默认（全量） | 8 | 25 |
+| `ops-direct-invoke` | 3 | 11 |
+| `pypto-op-orchestrator` | 3 | 8 |
 
 也可让 OpenCode 自动安装：
 ```bash

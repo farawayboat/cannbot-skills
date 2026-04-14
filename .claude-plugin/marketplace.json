@@ -1,9 +1,12 @@
 {
   "name": "cann-skills",
+  "description": "CANN 算子开发 Skills、Agents 和 Teams 生态，支持 Ascend C 直调算子和 PyPTO 算子开发。每个 Team 自包含所需的 agents 和 skills。",
   "owner": {
     "name": "CANN Team",
-    "url": "https://gitcode.com/yanhf/cann_skills"
+    "url": "https://gitcode.com/cann/skills"
   },
+  "homepage": "https://gitcode.com/cann/skills",
+  "repository": "https://gitcode.com/cann/skills",
   "plugins": [
     {
       "name": "ops-direct-invoke",
