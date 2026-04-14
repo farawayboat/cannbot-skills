@@ -19,30 +19,54 @@
 
 ```bash
 # 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/cann/skills.git
-
+/plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cann-skills
-
 # 或安装 PyPTO 算子开发
 /plugin install pypto-op-orchestrator@cann-skills
-
 # 激活插件（加载 Skills/Agents/Hooks）
 /reload-plugins
-
 # 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
 # 方式 a：新开会话（推荐，自然触发 SessionStart）
 # 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
 ```
 
-### 方式二：脚本安装
+### 方式二：OpenCode Plugin 安装（OpenCode 用户推荐）
+
+```bash
+# 项目级安装
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
+# 全局安装（所有项目可用）
+opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
+```
+
+安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
+```json
+{
+  "plugin": [["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "ops-direct-invoke"}]]
+}
+```
+
+| Team | Agents | Skills |
+|------|--------|--------|
+| 默认（全量） | 8 | 25 |
+| `ops-direct-invoke` | 3 | 11 |
+| `pypto-op-orchestrator` | 3 | 8 |
+
+也可让 OpenCode 自动安装：
+```bash
+Fetch and follow instructions from https://gitcode.com/yanhf/cann_skills/blob/dev_opencode/.opencode/INSTALL.md
+```
+
+
+### 方式三：脚本安装
 
 **Ascend C 算子开发**
 
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills/ops/teams/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -53,7 +77,7 @@ bash init.sh project claude     # Claude Code 用户
 **PyPTO 算子开发**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills/ops/teams/pypto-op-orchestrator
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -61,12 +85,12 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [ops/teams/pypto-op-orchestrator/quickstart.md](ops/teams/pypto-op-orchestrator/quickstart.md)。
 
-### 方式三：手动安装
+### 方式四：手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/yanhf/cann_skills.git
 cd skills
 # OpenCode 用户
 mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
