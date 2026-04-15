@@ -1,24 +1,24 @@
 # DataCopy Best Practices
 
-This card covers GM and UB movement in regbase direct-invoke work. Its main purpose is to keep copy behavior deterministic when alignment is awkward or tile shapes are not fully regular.
+This card records GM and UB movement rules as compatibility and contrast material for regbase direct-invoke work. Use it when you need to compare against membase-style buffer handling or document a non-regbase fallback path.
 
 ## Selection Rules
 
-Prefer `DataCopyPad` when the alignment is uncertain, tile sizes are irregular, or the design may need copy-in and copy-out padding symmetry.
+When you are documenting or comparing a queued compatibility path, prefer `DataCopyPad` when the alignment is uncertain, tile sizes are irregular, or the design may need copy-in and copy-out padding symmetry.
 
-Use plain `DataCopy` only when the data layout is already known to be safe and aligned for the exact transfer you are making.
+Use plain `DataCopy` only when the data layout is already known to be safe and aligned for the exact transfer you are making in that compatibility path.
 
-`SetValue` and `GetValue` are debugging aids, not production data movement APIs. They are too slow for normal kernel code.
+`SetValue` and `GetValue` are debugging aids, not production data movement APIs. They are too slow for normal kernel code and should not be treated as the regbase default path.
 
 ## Alignment Rules
 
 - `DataCopy` expects the transfer to respect the platform alignment requirements.
-- When the layout is not obviously safe, choose `DataCopyPad` and make the padding explicit.
+- In compatibility or fallback notes, choose `DataCopyPad` when the layout is not obviously safe and make the padding explicit.
 - Do not mix a padded copy-in with an unpadded copy-out unless you have proved the downstream shape is still aligned and correct.
 
 ## Padding Behavior
 
-`DataCopyPad` can either let the framework manage padding or use an explicit pad value:
+`DataCopyPad` can either let the framework manage padding or use an explicit pad value in a compatibility path:
 
 - `isPad = false`: framework-controlled padding behavior
 - `isPad = true`: use the provided `paddingValue`
@@ -53,8 +53,8 @@ When copy output looks wrong:
 
 ## Practical Rule Of Thumb
 
-- Unknown alignment: use `DataCopyPad`.
-- Regular and aligned: `DataCopy` is acceptable.
+- Unknown alignment in a compatibility path: use `DataCopyPad`.
+- Regular and aligned in a compatibility path: `DataCopy` is acceptable.
 - Debug print or single-element inspection: `GetValue` only.
 
 ## Related Documents

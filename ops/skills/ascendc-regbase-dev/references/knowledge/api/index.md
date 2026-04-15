@@ -1,6 +1,6 @@
 # API Index
 
-This subtree is the API entry point for regbase direct-invoke work. It groups the stable signature map, copy and pipeline guidance, arithmetic and reduce selection rules, and the precision/runtime guardrails that usually decide whether an implementation is viable.
+This subtree is the regbase-authoritative API entry point for direct-invoke work. It groups the stable signature map, comparison and fallback notes, and the precision/runtime guardrails that usually decide whether an implementation is viable.
 
 ## Document List
 
@@ -22,9 +22,9 @@ This subtree is the API entry point for regbase direct-invoke work. It groups th
 ## Retrieval Paths
 
 - API availability and signature reminders: [[regbase_api_whitelist]] and [[regbase_api_reference]]
-- Copy-in / copy-out behavior and alignment: [[datacopy_best_practices]]
-- Queue, buffer, and pipeline timing: [[pipeline_and_buffer]] and [[regbase_api_sync]]
-- Scalar, broadcast, and reduce selection: [[arithmetic_and_reduce]]
+- Copy and compatibility notes: [[datacopy_best_practices]]
+- Buffering and compatibility notes: [[pipeline_and_buffer]] and [[regbase_api_sync]]
+- Scalar, broadcast, reduce, and compare constraints: [[arithmetic_and_reduce]]
 - Precision, host init, and runtime guardrails: [[precision_and_runtime]]
 
 ## Related Documents
@@ -33,5 +33,5 @@ This subtree is the API entry point for regbase direct-invoke work. It groups th
 - [[../patterns/index]]
 - [[../pitfalls/index]]
 - [[../dev-experience/index]]
-- [[../reference-ops/catalog]]
-- [[../review/review-checklist]]
+- [[../../reference-ops/catalog]]
+- [[../../review/review-checklist]]

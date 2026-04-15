@@ -37,6 +37,20 @@ Choose the reduce family by shape and alignment:
 - reserve the temporary space before the call if the interface expects it
 - use pattern reduce only when the shape and alignment are already under control
 
+## Compare Constraint
+
+`Compare` is not a free-form fallback for arbitrary shapes. When it is used in a compatibility path, the working region must be padded so the compared `count` occupies a 256-byte aligned span.
+
+- pad the working buffer to a 256-byte boundary before calling `Compare`
+- keep the compare span aligned to the padded size, not the logical unpadded count
+- copy out only the effective elements after the compare result is produced
+- use explicit extreme values for padding when the compare semantics depend on the neutral element
+
+Rule of thumb:
+
+- ArgMax-style compare: pad with the minimum representable value for the active dtype
+- ArgMin-style compare: pad with the maximum representable value for the active dtype
+
 ## Practical Decision Tree
 
 1. Is this just a scalar adjustment on one row? Use `Adds` or `Muls`.
