@@ -43,11 +43,11 @@ Cross-check the intended path against:
 
 For current regbase cards, the most common first reads are:
 
-- [Regbase API Whitelist](../regbase_api_whitelist.md)
-- [Regbase API Reference](../regbase_api_reference.md)
-- [Regbase API Sync](../regbase_api_sync.md)
-- [Regbase Operator Patterns](../regbase_operator_patterns.md)
-- [Precision Guide](../precision_guide.md)
+- [Regbase API Whitelist](../api/regbase_api_whitelist.md)
+- [Regbase API Reference](../api/regbase_api_reference.md)
+- [Regbase API Sync](../api/regbase_api_sync.md)
+- [Regbase Operator Patterns](../patterns/regbase_operator_patterns.md)
+- [Precision Guide](../pitfalls/precision_guide.md)
 
 ### Step 3: Preserve Design Intent In The Implementation Plan
 
@@ -109,3 +109,8 @@ The most reliable delivery pattern is:
 - [[../api/index]]
 - [[../patterns/index]]
 - [[../pitfalls/index]]
+- [[../api/regbase_api_whitelist]]
+- [[../api/regbase_api_reference]]
+- [[../api/regbase_api_sync]]
+- [[../patterns/regbase_operator_patterns]]
+- [[../pitfalls/precision_guide]]

@@ -43,9 +43,9 @@ Do not widen test coverage while the root cause is still unknown.
 Use these references in order:
 
 1. [Pitfalls Index](../pitfalls/index.md)
-2. [Precision Guide](../precision_guide.md)
-3. [Regbase API Sync](../regbase_api_sync.md) when corruption may come from ordering or barriers
-4. [Regbase Operator Patterns](../regbase_operator_patterns.md) when the failure is tied to reduction or post-process structure
+2. [Precision Guide](../pitfalls/precision_guide.md)
+3. [Regbase API Sync](../api/regbase_api_sync.md) when corruption may come from ordering or barriers
+4. [Regbase Operator Patterns](../patterns/regbase_operator_patterns.md) when the failure is tied to reduction or post-process structure
 
 ## Phase 4: Run The Fast Checks
 
@@ -107,6 +107,6 @@ If the fix introduces branch-semantic or review concerns, continue with [[review
 - [[dev_workflow_playbook]]
 - [[review_and_fix_playbook]]
 - [[../pitfalls/index]]
-- [[../precision_guide]]
-- [[../regbase_api_sync]]
-- [[../regbase_operator_patterns]]
+- [[../pitfalls/precision_guide]]
+- [[../api/regbase_api_sync]]
+- [[../patterns/regbase_operator_patterns]]
