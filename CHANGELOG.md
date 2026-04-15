@@ -1,8 +1,4 @@
-## 🔥 最新动态
-
-### 【2026-04-15】
-#### 配置 Configuration
-【PR模板】新增 PR 模板。
+## 🔥 更新日志
 
 ### 【2026-04-14】
 #### 新特性 New Features
@@ -42,35 +38,35 @@
 
 ### 【2026-04-07】
 #### 新特性 New Features
- - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
- - 【Ascend C】【Kernel 架构】新增 Agent：ascendc-kernel-architect，<<<>>>直调支持多agent协同。
- - 【Ascend C】【Kernel 架构】新增 Skill：ascendc-direct-invoke-template。
+- 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
+- 【Ascend C】【Kernel 架构】新增 Agent：ascendc-kernel-architect，<<<>>>直调支持多agent协同。
+- 【Ascend C】【Kernel 架构】新增 Skill：ascendc-direct-invoke-template。
  
- ### 【2026-04-02】
+### 【2026-04-02】
 #### 文档 Documentation
- - 【开发规范】新增  CANNBot 开发规范，包含：Skill、Agents、Teams。
+- 【开发规范】新增  CANNBot 开发规范，包含：Skill、Agents、Teams。
  #### 配置 Configuration
- - 【Issue模板】新增 Issue 模板。
+- 【Issue模板】新增 Issue 模板。
 
 
 ### 【2026-04-01】
 #### 特性增强 Feature Enhancement
- - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
+- 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
 
 
 ### 【2026-03-26】
 #### 新特性 New Features
- - 【Ascend C】【白盒测试用例，ascendc-whitebox-design】新建Skill：ascendc-whitebox-design，白盒测试用例。
+- 【Ascend C】【白盒测试用例，ascendc-whitebox-design】新建Skill：ascendc-whitebox-design，白盒测试用例。
 
 
 ### 【2026-03-25】
 #### 特性增强 Feature Enhancement
- - 【Ascend C】【代码检视，ascendc-ops-reviewer】搭建code reviewer agent基础框架和工作流、支持检视条款的扩充和修改。
+- 【Ascend C】【代码检视，ascendc-ops-reviewer】搭建code reviewer agent基础框架和工作流、支持检视条款的扩充和修改。
 
 
 ### 【2026-03-20】
 #### 新特性 New Features
- - 【Ascend C】新增Skill：ascendc-api-best-practices，Ascend C 的 API 使用最佳实践。
+- 【Ascend C】新增Skill：ascendc-api-best-practices，Ascend C 的 API 使用最佳实践。
 - 【Ascend C】新增Skill：ascendc-code-review，Ascend C 代码检视。
 - 【Ascend C】新增Skill：ascendc-docs-search，文档搜索。
 - 【Ascend C】新增Skill：ascendc-env-check，NPU 设备查询、CANN 环境验证。
