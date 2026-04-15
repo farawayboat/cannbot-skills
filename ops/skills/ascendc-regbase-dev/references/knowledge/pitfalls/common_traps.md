@@ -136,7 +136,7 @@ Why it happens:
 
 Check first:
 
-- [[../regbase_api_sync]]
+- [[../api/regbase_api_sync]]
 - branch and API-family correctness
 
 ## 9. Blindly widening everything to `fp32`

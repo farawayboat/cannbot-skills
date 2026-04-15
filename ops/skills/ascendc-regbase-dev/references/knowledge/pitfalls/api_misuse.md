@@ -138,5 +138,5 @@ Before making a precision-only fix:
 - [[precision_guide]]
 - [[symptom_to_cause]]
 - [[precision_failures]]
-- [[../regbase_api_sync]]
-- [[../regbase_api_whitelist]]
+- [[../api/regbase_api_sync]]
+- [[../api/regbase_api_whitelist]]

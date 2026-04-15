@@ -66,5 +66,5 @@ It is not the source of truth for regbase implementation details.
 - [[common_traps]]
 - [[symptom_to_cause]]
 - [[precision_guide]]
-- [[../regbase_api_whitelist]]
-- [[../regbase_operator_patterns]]
+- [[../api/regbase_api_whitelist]]
+- [[../patterns/regbase_operator_patterns]]

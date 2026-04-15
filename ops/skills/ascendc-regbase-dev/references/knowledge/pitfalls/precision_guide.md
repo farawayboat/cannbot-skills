@@ -139,7 +139,7 @@ Precision analysis in regbase must also confirm the execution path itself is reg
 
 - API choices should match the regbase whitelist before numerical tuning starts
 - if a design borrowed membase `TPipe`, `TQue`, or queue-stage thinking as the semantic source, the failure may be a branch mistake instead of a precision issue
-- synchronization mistakes can surface as unstable or garbage numerics; read [[../regbase_api_sync]] when diff patterns look non-deterministic
+- synchronization mistakes can surface as unstable or garbage numerics; read [[../api/regbase_api_sync]] when diff patterns look non-deterministic
 
 ## 5. Verification Ladder
 
