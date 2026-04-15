@@ -1,5 +1,9 @@
 ## 🔥 最新动态
 
+### 【2026-04-15】
+#### 配置 Configuration
+【PR模板】新增 PR 模板。
+
 ### 【2026-04-14】
 #### 新特性 New Features
 - 【仿真，ops-simulator】新增Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
@@ -45,6 +49,7 @@
  ### 【2026-04-02】
 #### 文档 Documentation
  - 【开发规范】新增  CANNBot 开发规范，包含：Skill、Agents、Teams。
+ #### 配置 Configuration
  - 【Issue模板】新增 Issue 模板。
 
 
