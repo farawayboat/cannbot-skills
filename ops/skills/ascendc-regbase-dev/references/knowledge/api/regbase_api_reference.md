@@ -5,6 +5,7 @@ This card is the local regbase signature map for direct-invoke work. It is inten
 ## Scope
 
 - Covers regbase-first kernel-side APIs used in ascend950 direct-invoke work.
+- Separates ordinary kernel-side APIs from VF-function-safe `AscendC::Reg::*` APIs.
 - Keeps membase compatibility as context only; it is not the source of truth for LocalTensor / TQue-based workflows.
 - Focuses on the core types and call families that typically appear in design and implementation reviews.
 
@@ -15,6 +16,8 @@ This card is the local regbase signature map for direct-invoke work. It is inten
 - `__VEC_SCOPE__ { ... }`: regbase compute scope.
 - `LoadDist` / `StoreDist`: distributed load and store between GM and registers.
 - `CastTrait`: cast behavior control, including `RegLayout`, `SatMode`, `MaskMergeMode`, and `RoundMode`.
+- VF-function-safe callable families live under `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/reg_compute/`.
+- Ordinary kernel-side callable families live under `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/`.
 
 ## Compute Family
 
@@ -27,7 +30,7 @@ Typical regbase compute calls include:
 - type conversion and packing: `Cast`, `Pack`, `UnPack`
 - reduction-related helpers: `ReduceSum`, `WholeReduceSum`, `BlockReduceSum`
 
-Use the whitelist first, then confirm the exact signature shape here before writing guidance.
+Use the whitelist first, then confirm the exact signature shape here before writing guidance. In particular, use the whitelist to decide whether the current code path needs an ordinary kernel-side API or a VF-function-safe `AscendC::Reg::*` API.
 
 ## Data Movement Family
 

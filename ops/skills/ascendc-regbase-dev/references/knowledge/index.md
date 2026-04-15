@@ -1,6 +1,6 @@
 # Knowledge Index
 
-This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and open-source candidate lookup.
+This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and open-source fusion-reference comparison.
 
 ## Document List
 
@@ -23,7 +23,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - Implementation patterns and operator structure: [[patterns/index]]
 - Failure modes and debugging entry points: [[pitfalls/index]]
 - Workflow and development experience: [[dev-experience/index]]
-- Open-source operator lookup: [[../reference-ops/open_source_operator_table]]
+- Open-source fusion-reference comparison: [[../reference-ops/open_source_operator_table]]
 - Delivery templates: [[../templates/index]]
 
 ## Related Documents

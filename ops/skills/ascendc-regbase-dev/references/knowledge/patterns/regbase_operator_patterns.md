@@ -81,7 +81,7 @@ When no verified reference exists:
 
 - do not invent reuse
 - stay in the regbase branch
-- use this patterns subtree plus `../../reference-ops/open_source_operator_table.md` only as candidate-lookup context
+- use this patterns subtree plus `../../reference-ops/open_source_operator_table.md` only as fusion-reference comparison context
 
 ## Pattern 5: Membase Compatibility Boundary
 

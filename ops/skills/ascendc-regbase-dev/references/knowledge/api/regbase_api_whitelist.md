@@ -1,42 +1,85 @@
 # Regbase API Whitelist
 
-This file is the local launch gate for regbase direct-invoke work. If an API is not listed here, treat it as unavailable until you verify it in the installed SDK and update the design rather than guessing.
+This file is the local launch gate for regbase direct-invoke work. It separates ordinary regbase kernel-side APIs from VF-function-safe APIs so design and review do not mix `LocalTensor`-style assumptions with `AscendC::Reg::*` reg-compute semantics. If an API is absent from the lists below, treat it as unavailable until you verify it in the installed SDK headers and update the design instead of guessing.
 
-## Compute APIs
+## Header Reference Roots
 
-Common compute and transformation APIs:
+Use these SDK roots as the primary verification source. Do not replace them with environment-specific absolute paths in design or review notes.
 
-- unary: `Abs`, `Exp`, `Relu`, `Sqrt`, `Reciprocal`, `Log`, `Neg`
-- binary: `Add`, `Sub`, `Mul`, `Div`, `Max`, `Min`
-- scalar: `Adds`, `Muls`, `Divs`
-- compare and select: `Compare`, `Select`
-- type conversion and packing: `Cast`, `Pack`, `UnPack`
-- reduction: `ReduceSum`, `WholeReduceSum`, `BlockReduceSum`, `ReduceMax`, `ReduceMin`
-- utility: `Duplicate`, `Arange`, `CreateVecIndex`, `Interleave`, `DeInterleave`
+- `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/`
+  Ordinary kernel-side AscendC interfaces such as `DataCopy`, vector `LocalTensor` compute, barriers, and event sync.
+- `$ASCEND_HOME_PATH/include/ascendc/basic_api/interface/reg_compute/`
+  `AscendC::Reg::*` interfaces and support types that are valid call targets inside VF functions.
+- `$ASCEND_HOME_PATH/include/ascendc/include/adv_api/`
+  Task-specific higher-level regbase helpers such as norm, pad, transpose, select, and quantization families.
 
-## Data Movement And Sync
+Existing knowledge cards may record the same SDK sources with the shorthand `$INCLUDE_DIR/...`. Treat that as the same logical header root, not as a second API surface.
 
-- `LoadDist`
-- `StoreDist`
-- `DataCopy<T>`
-- `DataCopyPad`
-- `DataCopyGather`
-- `DataCopyUnAlignPre`
-- `DataCopyUnAlign`
-- `DataCopyUnAlignPost`
-- `PipeBarrier`
-- `SetFlag`
-- `WaitFlag`
-- `CrossCoreSetFlag`
-- `CrossCoreWaitFlag`
+## Scope Rules
+
+- Ordinary regbase kernel-side APIs and VF-function APIs are not interchangeable, even when names look similar.
+- When a design enters a VF function, prefer `AscendC::Reg::*` and other `reg_compute/` interfaces as the callable surface.
+- A VF function may call `__simd_callee__` interfaces from `reg_compute/`, but it must not treat another VF helper as a general callable utility.
+- Pointer arguments passed into VF helpers must stay in `__ubuf__` address space.
+- If the same capability exists in both a kernel-side and a VF-function-safe form, verify the namespace, parameter style, and mask/control contract before coding.
+
+## Ordinary Regbase Kernel-Side APIs
+
+These families are used from ordinary regbase kernel code. They are not the default whitelist for VF functions.
+
+| Family | Representative APIs | VF Function? | Primary Header Root |
+|---|---|---|---|
+| Vector compute | `Abs`, `Exp`, `Relu`, `Sqrt`, `Rsqrt`, `Reciprocal`, `Ln`, `Log`, `Sigmoid`, `Tanh`, `LeakyRelu`, `Ceil`, `Floor`, `Round` | No | `basic_api/interface/` |
+| Binary compute | `Add`, `Sub`, `Mul`, `Div`, `Max`, `Min`, `And`, `Or`, `Xor`, `Axpy`, `FusedMulAdd`, `AddRelu`, `SubRelu` | No | `basic_api/interface/` |
+| Scalar helpers | `Adds`, `Muls`, `Divs`, `Maxs`, `Mins`, `ShiftLefts`, `ShiftRights` | No | `basic_api/interface/` |
+| Compare and select | `Compare`, `Compares`, `Select` | No | `basic_api/interface/` |
+| Reduction | `ReduceSum`, `WholeReduceSum`, `BlockReduceSum`, `ReduceMax`, `WholeReduceMax`, `BlockReduceMax`, `ReduceMin`, `WholeReduceMin`, `BlockReduceMin`, `ReduceMean`, `ReduceProd`, `ReduceAll`, `ReduceAny` | No | `basic_api/interface/` |
+| Conversion and utility | `Cast`, `ReinterpretCast`, `Duplicate`, `Arange`, `CreateVecIndex`, `Interleave`, `DeInterleave`, `Move` | No | `basic_api/interface/` |
+| Data movement | `DataCopy`, `DataCopyPad`, `DataCopyGather`, `DataCopyUnAlignPre`, `DataCopyUnAlign`, `DataCopyUnAlignPost`, `Copy` | No | `basic_api/interface/` |
+| Sync and event | `PipeBarrier`, `SetFlag`, `WaitFlag`, `CrossCoreSetFlag`, `CrossCoreWaitFlag`, `SyncAll` | No | `basic_api/interface/` |
+
+## VF-Function-Safe APIs (`AscendC::Reg::*`)
+
+These are the primary callable families when implementation enters a VF function or another reg-compute helper path. The authoritative source is `reg_compute/`.
+
+| Family | Representative APIs | VF Function? | Primary Header Root |
+|---|---|---|---|
+| Unary reg compute | `Abs`, `Relu`, `Exp`, `Sqrt`, `Ln`, `Log`, `Log2`, `Log10`, `Neg`, `Not` | Yes | `basic_api/interface/reg_compute/` |
+| Binary reg compute | `Add`, `Sub`, `Mul`, `Div`, `Max`, `Min`, `And`, `Or`, `Xor`, `MulAddDst`, `Mull` | Yes | `basic_api/interface/reg_compute/` |
+| Scalar reg compute | `Adds`, `Muls`, `Divs`, `Maxs`, `Mins`, `ShiftLefts`, `ShiftRights` | Yes | `basic_api/interface/reg_compute/` |
+| Compare and select | `Compare`, `Compares`, `Select` | Yes | `basic_api/interface/reg_compute/` |
+| Reg reduction | `Reduce`, `ReduceDataBlock`, `PairReduceElem` | Yes | `basic_api/interface/reg_compute/` |
+| Reg load and store | `LoadAlign`, `StoreAlign`, `LoadUnAlignPre`, `LoadUnAlign`, `StoreUnAlign`, `StoreUnAlignPost`, `Load`, `Store`, `Gather`, `Scatter` | Yes | `basic_api/interface/reg_compute/` |
+| Mask and copy helpers | `MaskReg`, `CreateMask`, `UpdateMask`, `Pack`, `UnPack`, `Move`, `LocalMemBar` | Yes | `basic_api/interface/reg_compute/` |
+| Traits and enums used in VF paths | `LoadDist`, `StoreDist`, `CastTrait`, `CMPMODE`, `RoundMode`, `MaskMergeMode`, `PostLiteral`, `DataCopyMode`, `ReduceType`, `PairReduce` | Yes | `basic_api/interface/reg_compute/` |
+
+## Advanced Task-Specific Regbase APIs
+
+These families exist in the SDK and are useful in regbase work, but they are not "default primitives". Verify task fit, tiling assumptions, and exact signatures before using them in generated guidance.
+
+| Family | Representative APIs | VF Function? | Primary Header Root |
+|---|---|---|---|
+| Norm and mean | `LayerNorm`, `RmsNorm`, `GroupNorm`, `Normalize`, `Mean` | No | `include/adv_api/` |
+| Pad and broadcast | `Pad`, `Broadcast`, `Brcb` | No | `include/adv_api/` |
+| Structured select | `SelectWithBytesMask` | No | `include/adv_api/` |
+| Transpose and layout change | `TransData`, `ConfusionTranspose` | No | `include/adv_api/` |
+| Quantization | `AscendQuant`, `AscendDequant`, `AscendAntiQuant`, `Quantize`, `Dequantize`, `Antiquantize` | No | `include/adv_api/` |
+
+## VF-Specific Guardrails
+
+- Treat `AscendC::Reg::*` as the default API surface once you are inside a VF function.
+- Do not assume that a kernel-side `LocalTensor` API has the same signature, mask contract, or address assumptions as its VF-side counterpart.
+- Check the VF-capable header first when the code path uses `RegTensor`, `MaskReg`, `LoadDist`, or `StoreDist`.
+- Re-check mask creation and update rules before using `CreateMask`, `UpdateMask`, `Pack`, or `UnPack` inside a VF helper.
+- If a helper would need to call another VF helper, stop and re-check the design. The safe callable surface inside VF functions is the `__simd_callee__` family from `reg_compute/`.
 
 ## Guardrails
 
 - Check this file before drafting code or generated guidance.
 - Use [[regbase_api_reference]] to confirm the broad regbase call family after the whitelist check.
+- Use [[regbase_api_sync]] when the question is about barriers, flags, or cross-core coordination rather than pure API availability.
 - Prefer `DataCopyPad` when alignment is uncertain; do not assume `DataCopy` can absorb a misaligned GM transfer.
-- Keep `repeatTime`-style vector parameters within their documented range and split work when the limit is exceeded.
-- If the task needs an API that is not listed here, rewrite the design around supported primitives instead of filling the gap with speculation.
+- If the task needs an API that is not listed here, verify the SDK header family first and update the design rather than filling the gap with speculation.
 
 ## Related Documents
 

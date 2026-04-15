@@ -30,7 +30,7 @@ Correction:
 | "If output is wrong, I should add more membase-style pipeline structure." | The issue may be wrong branch reasoning, wrong API choice, or unstable numerics. | First confirm API-family correctness and the first bad intermediate. |
 | "Sync advice from membase examples applies unchanged." | Regbase and membase do not share identical synchronization assumptions or abstractions. | Use regbase sync guidance and inspect non-determinism before adding arbitrary barriers. |
 | "A familiar API name means the usage contract is the same." | Similar names can hide different branch expectations and data movement assumptions. | Re-check the regbase whitelist and usage notes before implementation. |
-| "Reference-ops or default template guidance outranks shared regbase docs." | In the regbase branch, shared regbase docs are the authoritative guidance source. | Use reference-ops only when a verified match exists; otherwise stay on manual/greenfield regbase design. |
+| "Reference-ops or default template guidance outranks shared regbase docs." | In the regbase branch, shared regbase docs are the authoritative guidance source. | Use reference-ops only when evaluating an open-source operator as a fusion reference and a verified match exists; otherwise stay on manual/greenfield regbase design. |
 
 ## 3. How confusion shows up in practice
 
