@@ -18,6 +18,4 @@ agent:ascendc-ops-developer
 agent:ascendc-ops-tester
 
 # Teams
-team:ops-direct-invoke
 team:ops-registry-invoke
-team:ascendc-review-team
