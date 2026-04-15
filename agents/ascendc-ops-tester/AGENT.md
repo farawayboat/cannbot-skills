@@ -101,7 +101,7 @@ Ascend C 算子测试工程师，支持测试设计、测试工程开发和测�
 - [ ] `torch/golden.py` 开发完成（CPU golden 计算）
 - [ ] `torch/compare.py` 开发完成（精度比对逻辑）
 - [ ] `torch/test.py` 开发完成（测试用例定义）
-- [ ] `torch/torch_adapter.cpp` 和 `torch/aclnn_wrapper.cpp` 开发完成
+- [ ] `torch/torch_adapter.cpp` 开发完成（含 ACLNN 两段式封装）
 - [ ] `torch/CMakeLists.txt` 配置完成
 - [ ] 编译通过（生成 `libtorch_adapter.so`）
 - [ ] CPU Golden 自测通过

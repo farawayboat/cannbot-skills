@@ -21,9 +21,7 @@ tests/st/
 │   ├── test.py                 # 测试入口（用例定义 + 调度）
 │   ├── golden.py               # CPU golden 计算
 │   ├── compare.py              # 精度比对逻辑
-│   ├── torch_adapter.cpp       # PyTorch 算子注册 + 设备分发
-│   ├── aclnn_wrapper.cpp       # ACLNN 两段式调用封装
-│   └── aclnn_wrapper.h         # 头文件
+│   ├── torch_adapter.cpp       # PyTorch 算子注册 + ACLNN 两段式封装
 └── README.md                   # 本文件
 ```
 

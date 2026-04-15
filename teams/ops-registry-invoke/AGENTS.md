@@ -515,7 +515,7 @@ graph TB
 - [ ] torch/ 目录结构完整
 - [ ] golden.py、compare.py、test.py 开发完成
 - [ ] test.py 包含 L0+L1 全量用例
-- [ ] torch_adapter.cpp、aclnn_wrapper.cpp 开发完成
+- [ ] torch_adapter.cpp 开发完成（含 ACLNN 两段式封装）
 - [ ] 编译通过（生成 libtorch_adapter.so）
 - [ ] CPU Golden 自测通过
 

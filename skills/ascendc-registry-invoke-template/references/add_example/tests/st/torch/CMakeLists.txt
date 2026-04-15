@@ -94,7 +94,6 @@ endif()
 # ============================================================================
 add_library(torch_adapter SHARED
     torch_adapter.cpp
-    aclnn_wrapper.cpp
 )
 
 target_include_directories(torch_adapter PRIVATE

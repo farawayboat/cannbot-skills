@@ -3,7 +3,7 @@
 ST 测试 - ACLNN 两段式接口 PyTorch 接入验证
 
 数据流：
-    PyTorch Tensor (NPU) -> torch_adapter.so -> aclnn_wrapper -> ACLNN -> NPU 结果
+    PyTorch Tensor (NPU) -> torch_adapter.so -> ACLNN -> NPU 结果
     CPU golden (golden.py)  <-compare.py->  NPU 实际结果（取回 CPU 后比对）
 
 使用方法：
@@ -139,22 +139,15 @@ def run_test(tc):
         print("  [SKIP] NPU 不可用")
         return None
 
-    # 确保前一个异步操作完成
-    torch.npu.synchronize()
-
     # 每次创建全新 tensor，避免复用导致的缓存问题
     x1 = torch.tensor(tc["x1_data"], dtype=tc["dtype"], device="npu")
     x2 = torch.tensor(tc["x2_data"], dtype=tc["dtype"], device="npu")
 
-    # 执行算子
-    result = torch.ops.ascendc_st_test.add_example(x1, x2)
+    # 执行算子（异步，通过 OpCommand 入 queue 保证顺序）
+    result = torch.ops.add_example.forward(x1, x2)
 
-    # 同步并取回结果
-    torch.npu.synchronize()
+    # 取回结果（cpu() 内部会隐式同步）
     result_cpu = result.cpu()
-
-    # 清空缓存，避免内存池复用问题
-    torch.npu.empty_cache()
 
     golden = compute_golden_add(x1_cpu, x2_cpu)
 
