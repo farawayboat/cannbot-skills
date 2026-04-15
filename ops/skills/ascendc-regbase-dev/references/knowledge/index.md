@@ -1,6 +1,6 @@
 # Knowledge Index
 
-This subtree is the main knowledge hub for regbase development and points to the current API, pattern, pitfall, and workflow material while the deeper library fills in.
+This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and review.
 
 ## Document List
 
@@ -8,17 +8,25 @@ This subtree is the main knowledge hub for regbase development and points to the
 - [Patterns Index](./patterns/index.md)
 - [Pitfalls Index](./pitfalls/index.md)
 - [Development Experience Index](./dev-experience/index.md)
-- [Regbase API Reference](./regbase_api_reference.md)
-- [Regbase API Sync](./regbase_api_sync.md)
-- [Regbase API Whitelist](./regbase_api_whitelist.md)
-- [Regbase Operator Patterns](./regbase_operator_patterns.md)
-- [Precision Guide](./precision_guide.md)
+- [Reference Ops Index](../reference-ops/index.md)
+- [Review Index](../review/index.md)
+- [Template Index](../../templates/index.md)
 
 ## When To Read This
 
-- Read this first when you need a stable entry into regbase knowledge without knowing the exact document name.
-- Read this when a task needs you to split work between API lookup, implementation pattern selection, and precision/risk checking.
-- Read this when the workflow says to load `references/knowledge/` before implementation or review.
+- Read this first when you need the shortest path from a regbase task into the right knowledge branch.
+- Read this when you know the task area but not the exact document name.
+- Read this when you are deciding whether to read API, patterns, pitfalls, workflow, or one of the small cross-cutting indexes.
+
+## Navigation
+
+- API and API-adjacent guardrails: [[api/index]]
+- Implementation patterns and operator structure: [[patterns/index]]
+- Failure modes and debugging entry points: [[pitfalls/index]]
+- Workflow and repair playbooks: [[dev-experience/index]]
+- Verified reference-operator reuse: [[../reference-ops/index]]
+- Review gates and sign-off checks: [[../review/index]]
+- Delivery templates: [[../../templates/index]]
 
 ## Related Documents
 
@@ -27,3 +35,6 @@ This subtree is the main knowledge hub for regbase development and points to the
 - [[patterns/index]]
 - [[pitfalls/index]]
 - [[dev-experience/index]]
+- [[../reference-ops/index]]
+- [[../review/index]]
+- [[../../templates/index]]

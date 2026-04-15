@@ -41,7 +41,7 @@ Visible symptom:
 
 First check:
 
-- read `../regbase_api_whitelist.md` before debugging implementation detail
+- read `../api/regbase_api_whitelist.md` before debugging implementation detail
 
 ## 3. Treating synchronization bugs as numeric noise
 
@@ -60,7 +60,7 @@ Visible symptom:
 
 First check:
 
-- read `../regbase_api_sync.md`
+- read `../api/regbase_api_sync.md`
 - determine whether the first bad value is stable across reruns
 
 ## 4. Assuming reduction validity across all shapes
