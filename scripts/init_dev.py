@@ -174,14 +174,16 @@ def create_project_config(env_type: str, project_root: Path):
         config_file = project_root / ".opencode" / "config.json"
         config_data = {
             "skills_dir": ".opencode/skills",
-            "agents_dir": "agents",
+            "agents_dir": "ops/agents",
+            "teams_dir": "ops/teams",
             "examples_dir": "examples"
         }
     else:
         config_file = project_root / ".claude" / "config.json"
         config_data = {
             "skills_dir": ".claude/skills",
-            "agents_dir": "agents",
+            "agents_dir": "ops/agents",
+            "teams_dir": "ops/teams",
             "examples_dir": "examples"
         }
     
@@ -355,20 +357,30 @@ def main():
                 print("    ├── .opencode/")
                 print("    │   ├── skills/         # Agent 技能库")
                 print("    │   └── config.json     # 环境配置")
+                print("    ├── ops/")
+                print("    │   ├── agents/         # Agent 定义")
+                print("    │   ├── skills/         # 技能模块")
+                print("    │   └── teams/          # Agent Teams 配置")
                 print("    使用: opencode 命令自动加载开发环境")
-            
+
             if args.type in ['claude', 'both']:
                 print("  Claude 开发环境:")
                 print("    ├── .claude/")
                 print("    │   ├── skills/         # Agent 技能库")
                 print("    │   └── config.json     # 环境配置")
+                print("    ├── ops/")
+                print("    │   ├── agents/         # Agent 定义")
+                print("    │   ├── skills/         # 技能模块")
+                print("    │   └── teams/          # Agent Teams 配置")
                 print("    使用: claude 命令自动加载开发环境")
-            
+
             print("\n🚀 开始 Agent 开发:")
             print("  1. 查看开发工具: ls .opencode/skills/")
             print("  2. 阅读工具文档: cat .opencode/skills/*/SKILL.md")
             print("  3. 创建新技能: 在 opencode 中使用 skill-creator")
-            print("  4. 开发规范: docs/STANDARDS.md")
+            print("  4. 查看 Agent 定义: ls ops/agents/")
+            print("  5. 查看技能模块: ls ops/skills/")
+            print("  6. 开发规范: docs/STANDARDS.md")
             
         except Exception as e:
             print_error(f"初始化失败: {e}")
