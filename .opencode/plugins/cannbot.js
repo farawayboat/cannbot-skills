@@ -5,10 +5,10 @@
  * orchestration context into the first user message of each session.
  *
  * Supports multiple teams via plugin options:
- *   ["cann-skills@...", {"team": "all"}]                        — install ALL agents & skills
- *   ["cann-skills@..."]                                        — install ops-direct-invoke only (default)
- *   ["cann-skills@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
- *   ["cann-skills@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
+ *   ["cannbot@...", {"team": "all"}]                        — install ALL agents & skills
+ *   ["cannbot@..."]                                        — install ops-direct-invoke only (default)
+ *   ["cannbot@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
+ *   ["cannbot@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
  *
  * Each team declares its dependencies in .claude-plugin/plugin.json:
  *   { "deps": { "agents": [...], "skills": [...] } }

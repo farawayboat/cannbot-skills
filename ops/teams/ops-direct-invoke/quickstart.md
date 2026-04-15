@@ -25,7 +25,7 @@ CANNBot 算子直调开发模式适用于**快速验证自定义算子**场景�
 /plugin marketplace add https://gitcode.com/cann/skills.git
 
 # 安装插件
-/plugin install ops-direct-invoke@cann-skills
+/plugin install ops-direct-invoke@cannbot
 ```
 
 **备选：init.sh 脚本**
@@ -53,7 +53,7 @@ bash init.sh global opencode    # 全局级
 ```bash
 # Claude Code
 claude plugin list
-# 应看到 ops-direct-invoke@cann-skills ✔ enabled
+# 应看到 ops-direct-invoke@cannbot ✔ enabled
 
 # OpenCode
 opencode agent list
@@ -146,7 +146,7 @@ bash init.sh --help
 
 ```bash
 # Claude Code
-/plugin update ops-direct-invoke@cann-skills
+/plugin update ops-direct-invoke@cannbot
 
 # OpenCode (init.sh 方式)
 cd skills/ops/teams/ops-direct-invoke && bash init.sh
