@@ -8,6 +8,11 @@ This subtree stores distilled development experience for regbase work. Unlike th
 - [Requirements Analysis Patterns](./requirements_analysis_patterns.md)
 - [Regbase Programming Notes](./regbase_programming_notes.md)
 - [Regbase Build Notes](./regbase_build_notes.md)
+- [Complexity And Route Selection](./complexity_and_route_selection.md)
+- [Working Vs Failed 950 Cases](./working_vs_failed_950_cases.md)
+- [Regbase Performance Practices](./regbase_performance_practices.md)
+- [Tiling Review Notes](./tiling_review_notes.md)
+- [Small Channel Transpose Notes](./small_channel_transpose_notes.md)
 
 ## By Situation
 
@@ -15,6 +20,11 @@ This subtree stores distilled development experience for regbase work. Unlike th
 - Requirement ambiguity before design or implementation: [Requirements Analysis Patterns](./requirements_analysis_patterns.md)
 - Regbase vs membase mental-model drift: [Regbase Programming Notes](./regbase_programming_notes.md)
 - `ascend950` build, package, install, and artifact validation: [Regbase Build Notes](./regbase_build_notes.md)
+- Unsure how complex the operator really is or which route to pick: [Complexity And Route Selection](./complexity_and_route_selection.md)
+- Need concrete “working vs failed” 950 lessons before coding: [Working Vs Failed 950 Cases](./working_vs_failed_950_cases.md)
+- Need performance-oriented implementation habits instead of API lookup: [Regbase Performance Practices](./regbase_performance_practices.md)
+- Need a high-yield review pass over tiling implementation risk: [Tiling Review Notes](./tiling_review_notes.md)
+- Need a proven small-channel transpose compatibility case from 910b experience: [Small Channel Transpose Notes](./small_channel_transpose_notes.md)
 
 ## When To Read This
 
@@ -29,5 +39,10 @@ This subtree stores distilled development experience for regbase work. Unlike th
 - [[requirements_analysis_patterns]]
 - [[regbase_programming_notes]]
 - [[regbase_build_notes]]
+- [[complexity_and_route_selection]]
+- [[working_vs_failed_950_cases]]
+- [[regbase_performance_practices]]
+- [[tiling_review_notes]]
+- [[small_channel_transpose_notes]]
 - [[../../reference-ops/open_source_operator_table]]
 - [[../../templates/index]]
