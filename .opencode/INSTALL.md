@@ -11,13 +11,13 @@
 ### Step 1: Install the plugin
 
 ```bash
-opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git
 ```
 
 For global installation (available in all projects):
 
 ```bash
-opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```
 
 ### Step 2: Select a team (optional)
@@ -29,7 +29,7 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```json
 {
   "plugin": [
-    ["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "all"}]
+    ["cannbot@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "all"}]
   ]
 }
 ```
@@ -39,7 +39,7 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```json
 {
   "plugin": [
-    "cann-skills@git+https://gitcode.com/yanhf/cann_skills.git"
+    "cannbot@git+https://gitcode.com/yanhf/cann_skills.git"
   ]
 }
 ```
@@ -49,7 +49,7 @@ opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```json
 {
   "plugin": [
-    ["cann-skills@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "pypto-op-orchestrator"}]
+    ["cannbot@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "pypto-op-orchestrator"}]
   ]
 }
 ```
@@ -71,7 +71,7 @@ Restart OpenCode to load the plugin.
 ### 1. Clone the repository
 
 ```bash
-git clone https://gitcode.com/yanhf/cann_skills.git ~/.config/opencode/cann-skills
+git clone https://gitcode.com/yanhf/cann_skills.git ~/.config/opencode/cannbot
 ```
 
 ### 2. Run the installer
@@ -79,14 +79,14 @@ git clone https://gitcode.com/yanhf/cann_skills.git ~/.config/opencode/cann-skil
 **Ascend C Kernel direct-invoke**:
 
 ```bash
-cd ~/.config/opencode/cann-skills/ops/teams/ops-direct-invoke
+cd ~/.config/opencode/cannbot/ops/teams/ops-direct-invoke
 bash init.sh global opencode
 ```
 
 **PyPTO operator development**:
 
 ```bash
-cd ~/.config/opencode/cann-skills/ops/teams/pypto-op-orchestrator
+cd ~/.config/opencode/cannbot/ops/teams/pypto-op-orchestrator
 bash init.sh global opencode
 ```
 
@@ -117,13 +117,13 @@ The agent should identify itself as CANNBot.
 ### Plugin mode
 
 ```bash
-opencode plugin cann-skills@git+https://gitcode.com/yanhf/cann_skills.git -f
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git -f
 ```
 
 ### Script mode
 
 ```bash
-cd ~/.config/opencode/cann-skills && git pull
+cd ~/.config/opencode/cannbot && git pull
 cd ops/teams/ops-direct-invoke && bash init.sh global opencode
 ```
 
@@ -132,7 +132,7 @@ cd ops/teams/ops-direct-invoke && bash init.sh global opencode
 ### Skills not found
 
 1. Check if skills directory exists:
-   - Plugin mode: `ls ~/.cache/opencode/packages/cann-skills*/node_modules/cann-skills/ops/teams/ops-direct-invoke/skills/`
+   - Plugin mode: `ls ~/.cache/opencode/packages/cannbot*/node_modules/cannbot/ops/teams/ops-direct-invoke/skills/`
    - Script mode: `ls ~/.config/opencode/skills/`
 2. Verify AGENTS.md is accessible
 3. Restart OpenCode
@@ -142,7 +142,7 @@ cd ops/teams/ops-direct-invoke && bash init.sh global opencode
 The asc-devkit is cloned automatically on first use. If it fails:
 
 ```bash
-cd <cann-skills-root>/ops/teams/ops-direct-invoke
+cd <cannbot-root>/ops/teams/ops-direct-invoke
 git clone https://gitcode.com/cann/asc-devkit.git asc-devkit
 ```
 

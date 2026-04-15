@@ -2,7 +2,7 @@
   "name": "pypto-op-orchestrator",
   "description": "PyPTO 算子端到端开发 Team。7 阶段状态机编排，含 3 个 Subagent，支持断点续跑和失败恢复。",
   "version": "1.0.0",
-  "author": { "name": "CANN Team" },
+  "author": { "name": "cannbot" },
   "homepage": "https://gitcode.com/yanhf/cann_skills",
   "repository": "https://gitcode.com/yanhf/cann_skills",
   "license": "MIT",

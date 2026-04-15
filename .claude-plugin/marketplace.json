@@ -1,7 +1,7 @@
 {
-  "name": "cann-skills",
+  "name": "cannbot",
   "owner": {
-    "name": "CANN Team",
+    "name": "cannbot",
     "url": "https://gitcode.com/yanhf/cann_skills"
   },
   "plugins": [
@@ -10,7 +10,7 @@
       "source": "./ops/teams/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team（自包含）。含 3 个 Agent（architect/developer/reviewer）、11 个 Skill 和完整工作流（设计->实现->审查->性能验收）。",
       "version": "1.0.0",
-      "author": { "name": "CANN Team" },
+      "author": { "name": "cannbot" },
       "keywords": ["ascendc", "kernel", "direct-invoke", "operator"],
       "category": "development"
     },
@@ -19,7 +19,7 @@
       "source": "./ops/teams/pypto-op-orchestrator",
       "description": "PyPTO 算子端到端开发 Team（自包含）。含 3 个 Subagent（analyst/developer/perf-tuner）、8 个 Skill，7 阶段状态机编排，支持断点续跑和失败恢复。",
       "version": "1.0.0",
-      "author": { "name": "CANN Team" },
+      "author": { "name": "cannbot" },
       "keywords": ["pypto", "operator", "orchestrator", "state-machine"],
       "category": "development"
     },
@@ -28,7 +28,7 @@
       "source": "./ops/teams/ops-registry-invoke",
       "description": "Ascend C 算子注册调用开发 Team（待开发）。",
       "version": "0.1.0",
-      "author": { "name": "CANN Team" },
+      "author": { "name": "cannbot" },
       "keywords": ["ascendc", "registry-invoke", "operator"],
       "category": "development"
     }

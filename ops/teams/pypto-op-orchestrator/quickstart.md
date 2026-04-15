@@ -26,7 +26,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 /plugin marketplace add https://gitcode.com/yanhf/cann_skills.git
 
 # 安装插件
-/plugin install pypto-op-orchestrator@cann-skills
+/plugin install pypto-op-orchestrator@cannbot
 ```
 
 **备选：init.sh 脚本**
@@ -54,7 +54,7 @@ bash init.sh global opencode    # 全局级
 ```bash
 # Claude Code
 claude plugin list
-# 应看到 pypto-op-orchestrator@cann-skills ✔ enabled
+# 应看到 pypto-op-orchestrator@cannbot ✔ enabled
 
 # OpenCode
 opencode agent list
@@ -156,7 +156,7 @@ bash init.sh --help
 
 ```bash
 # Claude Code
-/plugin update pypto-op-orchestrator@cann-skills
+/plugin update pypto-op-orchestrator@cannbot
 
 # OpenCode (init.sh 方式)
 cd skills/ops/teams/pypto-op-orchestrator && bash init.sh
