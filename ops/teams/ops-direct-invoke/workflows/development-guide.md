@@ -29,7 +29,7 @@ s# Ascend C Kernel 直调开发指南
 
 - `ascend950 / regbase` 是新增主路径
 - `ascend910b / membase` 只保留兼容说明
-- 全流程仍然只支持 direct-invoke，不回退到完整算子包
+- 全流程仍然只支持 direct-invoke
 
 ## 1. 编码规范
 
