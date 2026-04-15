@@ -8,7 +8,7 @@
 - 【aclnn 接口测试用例设计，ascendc-st-design】新增支持aclIntArray / aclFloatArray / aclBoolArray / aclScalarList / aclIntArray类型接口生成ST用例。
 #### 问题修复 Bug Fix
 - 【算子直调，ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
-    
+
 
 ### 【2026-04-13】
 #### 新特性 New Features
