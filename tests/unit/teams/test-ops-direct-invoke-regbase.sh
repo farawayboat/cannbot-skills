@@ -92,6 +92,10 @@ reject_path "$SKILL_DIR/references/knowledge/dev-experience/precision_debug_play
 reject_path "$SKILL_DIR/references/knowledge/dev-experience/fusion_task_playbook.md" "old fusion_task_playbook removed"
 reject_path "$SKILL_DIR/references/knowledge/dev-experience/review_and_fix_playbook.md" "old review_and_fix_playbook removed"
 
+if [ -f "$SKILL_DIR/references/reference-ops/open_source_operator_table.md" ]; then
+    require_pattern "$SKILL_DIR/references/reference-ops/open_source_operator_table.md" "| Operator | Basic Type | Code Path |" "operator table exposes code path column"
+fi
+
 print_section_header "Team Wiring"
 require_file "$TEAM_FILE" "AGENTS.md exists"
 require_file "$DEV_GUIDE" "development-guide.md exists"
