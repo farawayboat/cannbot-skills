@@ -16,17 +16,17 @@
 ./run-tests.sh --fast
 
 # 运行行为测试
-./run-tests.sh --category behavior --platform claude
+./run-tests.sh --category behavior
 
 # 运行全量测试
-./run-tests.sh --integration --platform claude
+./run-tests.sh --integration
 
 # 查看可用测试
 ./run-tests.sh --list
 
 # 运行指定测试
-./run-tests.sh --test unit/skills/test-structure.sh --platform claude
-./run-tests.sh --test behavior/skills/test-universal.sh --platform claude
+./run-tests.sh --test unit/skills/test-structure.sh
+./run-tests.sh --test behavior/skills/test-universal.sh
 
 # 测试单个 Skill（直接调用）
 ./behavior/skills/test-universal.sh ascendc-runtime-debug
