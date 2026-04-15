@@ -102,4 +102,4 @@ These fields are what walkthrough, implementation, and review need. Raw formulas
 - [[broadcast_patterns]]
 - [[kernel_design_patterns]]
 - [[../api/index]]
-- [[../pitfalls/precision_guide]]
+- [Precision Guide](../pitfalls/precision_guide.md)

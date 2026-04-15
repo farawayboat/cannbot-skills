@@ -129,5 +129,5 @@ Instead:
 - [[regbase_operator_patterns]]
 - [[tiling_patterns]]
 - [[broadcast_patterns]]
-- [[../pitfalls/precision_guide]]
+- [Precision Guide](../pitfalls/precision_guide.md)
 - [[../api/index]]

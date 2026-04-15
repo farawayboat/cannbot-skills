@@ -94,5 +94,5 @@ These are pattern tests, not just example tests. They prove the route, not only 
 - [[reduction_patterns]]
 - [[broadcast_patterns]]
 - [[../api/index]]
-- [[../pitfalls/precision_guide]]
+- [Precision Guide](../pitfalls/precision_guide.md)
 - [[../../reference-ops/index]]

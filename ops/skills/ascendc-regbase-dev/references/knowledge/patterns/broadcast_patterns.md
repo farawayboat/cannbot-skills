@@ -110,4 +110,4 @@ Without this, implementation and review will silently disagree on what the kerne
 - [[regbase_operator_patterns]]
 - [[kernel_design_patterns]]
 - [[../api/index]]
-- [[../pitfalls/precision_guide]]
+- [Precision Guide](../pitfalls/precision_guide.md)

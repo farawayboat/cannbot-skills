@@ -67,7 +67,7 @@ Typical cases:
 - Softmax local max-sum-normalize chain
 - sum or max followed by broadcasted correction
 
-Use [[reduction_patterns]] for the reduction route and [[../pitfalls/precision_guide]] to decide when the post-process must stay in fp32.
+Use [[reduction_patterns]] for the reduction route and [Precision Guide](../pitfalls/precision_guide.md) to decide when the post-process must stay in fp32.
 
 ## Pattern 4: Verified Reference Adaptation
 
@@ -114,6 +114,6 @@ then the task is no longer choosing a regbase pattern. At that point:
 - [[reduction_patterns]]
 - [[broadcast_patterns]]
 - [[kernel_design_patterns]]
-- [[../pitfalls/precision_guide]]
+- [Precision Guide](../pitfalls/precision_guide.md)
 - [[../api/index]]
 - [[../../reference-ops/index]]
