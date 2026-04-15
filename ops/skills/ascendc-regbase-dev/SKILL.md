@@ -1,6 +1,6 @@
 ---
 name: ascendc-regbase-dev
-description: Use when a task has already been routed into the Ascend C regbase branch and needs regbase-specific API guidance, implementation patterns, pitfalls, development experience, or open-source candidate lookup for ascend950 work. Trigger on explicit regbase design, regbase development, regbase review, or open-source operator comparison in a regbase context. If the operator table does not contain a useful candidate, stay on the regbase path and continue with manual or greenfield regbase design instead of claiming reusable reference code exists.
+description: Use when a task has already been routed into the Ascend C regbase branch and needs regbase-specific API guidance, implementation patterns, pitfalls, development experience, or open-source candidate lookup for ascend950 work. 中文触发词包括：regbase 设计、regbase 开发、regbase 审查、开源算子对比、参考算子检索。 If the operator table does not contain a useful candidate, stay on the regbase path and continue with manual or greenfield regbase design instead of claiming reusable reference code exists.
 ---
 
 # Ascend C Regbase Development
