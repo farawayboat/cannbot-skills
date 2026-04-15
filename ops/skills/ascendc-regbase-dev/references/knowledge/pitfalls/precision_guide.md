@@ -1,6 +1,25 @@
 ---
 name: regbase_precision_guide
 description: Regbase direct-invoke precision guide focused on prevention, failure triage, and stable mixed-precision design.
+title: Precision Guide
+purpose: Provide the primary precision-prevention and precision-triage guide for regbase direct-invoke work.
+read_when:
+  - Design or repair touches reductions, nonlinear chains, casts, norms, or mixed precision.
+  - You need to decide whether the issue is truly numerical before changing code.
+not_for:
+  - Pure build/environment setup
+  - General route selection with no precision signal
+keywords:
+  - precision
+  - mixed precision
+  - triage
+  - prevention
+next_reads:
+  - precision_failures.md
+  - api_misuse.md
+  - ../api/precision_and_runtime.md
+depth: foundation
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [precision, regbase, mixed_precision, reduce, softmax, norm, debugging]

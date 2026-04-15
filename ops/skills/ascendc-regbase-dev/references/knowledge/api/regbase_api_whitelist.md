@@ -1,3 +1,25 @@
+---
+title: Regbase API Whitelist
+purpose: Act as the launch gate for allowed regbase APIs and the boundary between ordinary kernel-side APIs and VF-function-safe AscendC::Reg::* calls.
+read_when:
+  - You must verify whether an API family is actually allowed before coding or review.
+  - The main question is whether a call belongs to the kernel shell, UB staging, or VF function body.
+not_for:
+  - Performance tuning
+  - Existing-source case selection
+keywords:
+  - whitelist
+  - vf function
+  - AscendC::Reg
+  - allowed api
+next_reads:
+  - regbase_api_reference.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+  - ../pitfalls/api_misuse.md
+depth: foundation
+topic_type: api
+---
+
 # Regbase API Whitelist
 
 This file is the local launch gate for regbase direct-invoke work. It separates ordinary regbase kernel-side APIs from VF-function-safe APIs so design and review do not mix `LocalTensor`-style assumptions with `AscendC::Reg::*` reg-compute semantics. If an API is absent from the lists below, treat it as unavailable until you verify it in the installed SDK headers and update the design instead of guessing.

@@ -1,3 +1,25 @@
+---
+title: Process Memory Cards
+purpose: Recover the right regbase context after long sessions, compression, or handoff without drifting to the wrong branch assumptions.
+read_when:
+  - The session is long, compressed, or handed off to another agent.
+  - You can still see the code but no longer trust the reasoning behind the current branch choices.
+not_for:
+  - First-pass algorithm design
+  - API-family selection
+keywords:
+  - context reload
+  - handoff
+  - memory loss
+  - branch drift
+next_reads:
+  - ../regbase_development_guide.md
+  - regbase_programming_notes.md
+  - regbase_build_notes.md
+depth: foundation
+topic_type: dev-experience
+---
+
 # Process Memory Cards
 
 This note distills the highest-value process reminders from the shared `docs/knowledge/notes/process/` material into a regbase-friendly form. It is meant for long sessions, context compression, or any point where the branch feels stable but the reasoning behind it is getting fuzzy.

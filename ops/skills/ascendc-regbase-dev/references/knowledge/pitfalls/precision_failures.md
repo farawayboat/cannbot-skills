@@ -1,6 +1,25 @@
 ---
 name: regbase_precision_failures
 description: Failure-pattern library for numerical instability in regbase direct-invoke operators, organized by failure mechanism and repair direction.
+title: Precision Failures
+purpose: Group numerical failures by mechanism so repair work targets the real instability instead of symptoms.
+read_when:
+  - The branch and API family already look correct but tolerance still fails.
+  - Errors grow with axis length, dtype downgrade, exp/log chains, or normalization stages.
+not_for:
+  - Structural wrong-branch issues
+  - Environment or build failures
+keywords:
+  - precision failure
+  - instability
+  - reduction drift
+  - norm
+next_reads:
+  - precision_guide.md
+  - symptom_to_cause.md
+  - ../api/precision_and_runtime.md
+depth: intermediate
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [precision, failures, softmax, reduce, norm, cancellation]

@@ -1,6 +1,25 @@
 ---
 name: regbase_vs_membase_confusions
 description: Decision aid for separating regbase-first guidance from membase compatibility habits that still leak into direct-invoke work.
+title: Regbase vs Membase Confusions
+purpose: Separate regbase-authoritative guidance from membase compatibility habits that keep leaking into direct-invoke work.
+read_when:
+  - Review feedback or code structure still behaves as if the template queue model were authoritative.
+  - The task is in regbase but the mental model is drifting toward membase assumptions.
+not_for:
+  - Exact API signatures
+  - Pure numerical failure analysis
+keywords:
+  - regbase vs membase
+  - template drift
+  - branch confusion
+  - mental model
+next_reads:
+  - ../dev-experience/regbase_programming_notes.md
+  - api_misuse.md
+  - ../patterns/regbase_operator_patterns.md
+depth: foundation
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [regbase, membase, confusion, branch_selection, debugging]

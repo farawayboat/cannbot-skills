@@ -1,6 +1,25 @@
 ---
 name: tiling_patterns
 description: Regbase-first 的 tiling 设计模式，覆盖线性切分、全载/分载判定、UB 切分、split-axis 选择与设计记录字段。
+title: Tiling Patterns
+purpose: Choose block split, UB split, and recorded tiling fields that keep regbase design and implementation aligned.
+read_when:
+  - The task needs a tiling plan before coding.
+  - You must decide split axis, UB unit, or full-load vs segmented work.
+not_for:
+  - Runtime debugging after the design is already fixed
+  - API-family lookup
+keywords:
+  - tiling
+  - block split
+  - UB split
+  - tiling key
+next_reads:
+  - regbase_operator_patterns.md
+  - reduction_patterns.md
+  - ../dev-experience/tiling_review_notes.md
+depth: foundation
+topic_type: pattern
 type: knowledge_card
 platform: common
 verified: false

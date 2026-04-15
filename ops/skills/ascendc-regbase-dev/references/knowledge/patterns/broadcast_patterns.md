@@ -1,6 +1,25 @@
 ---
 name: broadcast_patterns
 description: Regbase-first 广播模式选择，覆盖维度折叠、OneDim、UB Broadcast、NDDMA Broadcast 以及标量快速路径。
+title: Broadcast Patterns
+purpose: Choose the correct broadcast route after dimensions are collapsed and the operand reuse pattern is clear.
+read_when:
+  - The task contains broadcasting and you need a concrete route such as OneDim, UB broadcast, or NDDMA broadcast.
+  - Broadcast shape handling affects the overall regbase kernel design.
+not_for:
+  - Reduction-only design
+  - Detailed synchronization debugging
+keywords:
+  - broadcast
+  - onedim
+  - nddma
+  - dimension collapse
+next_reads:
+  - regbase_operator_patterns.md
+  - regbase_kernel_dataflow_patterns.md
+  - ../pitfalls/common_traps.md
+depth: intermediate
+topic_type: pattern
 type: knowledge_card
 platform: common
 verified: false

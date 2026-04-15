@@ -2,36 +2,37 @@
 
 This subtree captures the reusable implementation patterns that shape regbase-first kernel design, tiling, reduction routing, broadcast handling, and design-to-implementation decisions.
 
-## Document List
+## How To Use This Index
 
-- [Regbase Development Guide](../regbase_development_guide.md)
-- [Regbase Operator Patterns](./regbase_operator_patterns.md)
-- [Regbase Kernel Dataflow Patterns](./regbase_kernel_dataflow_patterns.md)
-- [Regbase Buffer Partitioning](./regbase_buffer_partitioning.md)
-- [Regbase Sync Patterns](./regbase_sync_patterns.md)
-- [Tiling Patterns](./tiling_patterns.md)
-- [Reduction Patterns](./reduction_patterns.md)
-- [Broadcast Patterns](./broadcast_patterns.md)
-- [Kernel Design Patterns](./kernel_design_patterns.md)
+- Read this index first when the task is already in the `regbase` branch and now needs a workable kernel shape.
+- For one subproblem, shortlist by `purpose`, `read_when`, and `keywords`, then expand **at most 5 leaf documents** from this directory.
+- If you still need more than 5 pattern notes, split the issue into smaller subproblems or move to `api/`, `pitfalls/`, or `dev-experience/` instead of scanning the whole subtree.
 
-## When To Read This
+## Routing Table
 
-- Read this when you already know the task is in the `regbase` branch and need to choose a workable kernel shape.
-- Read this when the question is about dataflow, tiling, branch routing, reduction form, or broadcast strategy rather than raw API existence.
-- Read this when a fusion task has no verified reusable reference and still needs a clean regbase-first greenfield design path.
-- Read this when walkthrough, implementation, or repair work needs a compact pattern-level entry instead of full narrative docs.
+| File | Purpose | Read When | Not For | Keywords |
+|---|---|---|---|---|
+| [Regbase Development Guide](../regbase_development_guide.md) | full practical mainline before choosing sub-patterns | you need the whole flow before drilling into one pattern | isolated API lookup | mainline, end-to-end |
+| [Regbase Operator Patterns](./regbase_operator_patterns.md) | choose overall kernel shape and fusion boundary | first design route is still open | low-level sync or build questions | kernel shape, fusion boundary |
+| [Regbase Kernel Dataflow Patterns](./regbase_kernel_dataflow_patterns.md) | separate shell, UB staging, and VF body | structuring a new kernel or reading a reference | host runtime-only questions | dataflow, VF, copyin/compute/copyout |
+| [Regbase Buffer Partitioning](./regbase_buffer_partitioning.md) | plan GM, UB, and register residency | tile buffers and scratch placement are unclear | top-level route selection | GM, UB, RegTensor |
+| [Regbase Sync Patterns](./regbase_sync_patterns.md) | choose sync by layer | handoff vs VF vs overlap boundaries are unclear | operator classification | sync, SetFlag, queue handoff |
+| [Tiling Patterns](./tiling_patterns.md) | choose block and UB split strategy | tiling route must be fixed before coding | postmortem runtime debugging | tiling, block split |
+| [Reduction Patterns](./reduction_patterns.md) | route reductions by shape and algorithm family | reduction, norm, with-index, or ARA choices matter | pure broadcast work | reduction, AR, Welford |
+| [Broadcast Patterns](./broadcast_patterns.md) | choose a broadcast route after dimension collapse | broadcast strategy affects the kernel shape | reduction-only design | broadcast, OneDim, NDDMA |
+| [Kernel Design Patterns](./kernel_design_patterns.md) | keep design packets and repair loops coherent | moving from design into implementation or review | exact API signatures | walkthrough, repair loop |
 
-## Retrieval Paths
+## Common Paths
 
-- Full practical mainline before choosing a sub-pattern: [[../regbase_development_guide]]
-- Regbase-first kernel shape and fusion boundaries: [[regbase_operator_patterns]]
-- Outer shell, UB flow, and VF decomposition: [[regbase_kernel_dataflow_patterns]]
-- GM / UB / register domain planning: [[regbase_buffer_partitioning]]
-- Stage handoff, flags, and sync boundaries: [[regbase_sync_patterns]]
-- Block, UB, and split-axis planning: [[tiling_patterns]]
-- AR / ARA / multi-axis / with-index reduction routes: [[reduction_patterns]]
-- OneDim / UB-broadcast / NDDMA-broadcast selection: [[broadcast_patterns]]
-- Design packet, implementation order, and repair loop habits: [[kernel_design_patterns]]
+- Need the full practical path before choosing a sub-pattern: [[../regbase_development_guide]]
+- Need the overall regbase-first kernel shape and fusion boundary: [[regbase_operator_patterns]]
+- Need the outer shell, UB flow, and VF decomposition: [[regbase_kernel_dataflow_patterns]]
+- Need GM / UB / register domain planning: [[regbase_buffer_partitioning]]
+- Need stage handoff, flags, and sync boundaries: [[regbase_sync_patterns]]
+- Need block, UB, and split-axis planning: [[tiling_patterns]]
+- Need AR / ARA / multi-axis / with-index reduction routes: [[reduction_patterns]]
+- Need OneDim / UB-broadcast / NDDMA-broadcast selection: [[broadcast_patterns]]
+- Need design packet, implementation order, and repair loop habits: [[kernel_design_patterns]]
 
 ## Related Documents
 

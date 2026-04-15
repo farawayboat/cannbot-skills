@@ -1,3 +1,25 @@
+---
+title: Complexity And Route Selection
+purpose: Classify the operator and choose the right regbase development route before coding.
+read_when:
+  - The operator shape is still unclear before design.
+  - You need to choose between unary, fused, reduction, broadcast, transpose, or heavier framework routes.
+not_for:
+  - API signature lookup
+  - Low-level sync or buffer partition details
+keywords:
+  - route selection
+  - operator shape
+  - complexity
+  - branch choice
+next_reads:
+  - ../regbase_development_guide.md
+  - ../patterns/regbase_operator_patterns.md
+  - regbase_kernel_case_notes.md
+depth: foundation
+topic_type: dev-experience
+---
+
 # Complexity And Route Selection
 
 This note distills the project’s operator-classification experience into one practical question: what kind of problem are we actually building, and what route should that force before code appears?

@@ -1,3 +1,25 @@
+---
+title: Regbase Build Notes
+purpose: Prevent false build progress by checking environment, source layout, packaging assumptions, and output artifacts early.
+read_when:
+  - You are about to build, package, or install a regbase operator.
+  - A compile or packaging result looks suspiciously successful or fails late.
+not_for:
+  - VF compute-body design
+  - Precision debugging
+keywords:
+  - build
+  - packaging
+  - artifacts
+  - ascend950
+next_reads:
+  - ../regbase_development_guide.md
+  - ../api/precision_and_runtime.md
+  - regbase_kernel_case_notes.md
+depth: foundation
+topic_type: dev-experience
+---
+
 # Regbase Build Notes
 
 This note extracts the most reusable build and delivery lessons from the project’s `ascend950` build guide. It is not a full packaging manual; it is the shortlist of checks that prevent false progress.

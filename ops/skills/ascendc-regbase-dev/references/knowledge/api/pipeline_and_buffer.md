@@ -1,3 +1,25 @@
+---
+title: Pipeline And Buffer
+purpose: Explain queued buffering and handoff only as compatibility material that can be contrasted with the regbase-authoritative path.
+read_when:
+  - You need to explain or compare a membase-like queued pipeline.
+  - A fallback path still uses TQue/TBuf semantics and needs clear limits.
+not_for:
+  - Default regbase shell semantics
+  - VF compute-body design
+keywords:
+  - pipeline
+  - buffer
+  - TQue
+  - compatibility
+next_reads:
+  - datacopy_best_practices.md
+  - regbase_api_sync.md
+  - ../pitfalls/regbase_vs_membase_confusions.md
+depth: intermediate
+topic_type: api
+---
+
 # Pipeline and Buffer
 
 This card records UB buffering and queue-style handoff as compatibility material for regbase direct-invoke work. Use it when you need to contrast a membase-style pipeline with the regbase-authoritative path or document a fallback implementation.

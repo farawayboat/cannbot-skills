@@ -1,3 +1,25 @@
+---
+title: Precision And Runtime
+purpose: Combine cast, precision, host runtime, and launch-time guardrails that usually decide whether a regbase implementation is viable.
+read_when:
+  - Host launch order, cast placement, or runtime guardrails are part of the question.
+  - Design and debugging need both precision rules and runtime sequencing together.
+not_for:
+  - Full kernel-structure design
+  - Existing-source reference selection
+keywords:
+  - precision
+  - runtime
+  - cast
+  - host launch
+next_reads:
+  - ../pitfalls/precision_guide.md
+  - regbase_api_sync.md
+  - ../regbase_development_guide.md
+depth: foundation
+topic_type: api
+---
+
 # Precision And Runtime
 
 This card combines precision rules with the host-side runtime sequence and the most important launch-time guardrails for regbase direct-invoke work.

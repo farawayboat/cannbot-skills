@@ -1,3 +1,25 @@
+---
+title: Regbase Programming Notes
+purpose: Keep the regbase mental model stable by separating the outer shell, UB staging, and VF/reg-compute body.
+read_when:
+  - The implementation is drifting toward membase or template-default thinking.
+  - You need to restate what "regbase" means before choosing APIs or writing kernel structure.
+not_for:
+  - Exact API signatures
+  - Build, package, or install questions
+keywords:
+  - mental model
+  - spmd
+  - vec scope
+  - regtensor
+next_reads:
+  - ../regbase_development_guide.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+  - ../pitfalls/regbase_vs_membase_confusions.md
+depth: foundation
+topic_type: dev-experience
+---
+
 # Regbase Programming Notes
 
 This note distills the project’s common programming-model reminders for `ascend950 / regbase`. It is meant to stabilize design judgment, especially when code starts drifting toward the wrong layer model.

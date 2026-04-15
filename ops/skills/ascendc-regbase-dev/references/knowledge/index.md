@@ -1,30 +1,23 @@
 # Knowledge Index
 
-This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and open-source fusion-reference comparison.
+This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and fusion-oriented reference selection.
 
-## Document List
-
-- [Regbase Development Guide](./regbase_development_guide.md)
-- [API Index](./api/index.md)
-- [Patterns Index](./patterns/index.md)
-- [Pitfalls Index](./pitfalls/index.md)
-- [Development Experience Index](./dev-experience/index.md)
-- [Open Source Operator Table](../reference-ops/open_source_operator_table.md)
-
-## When To Read This
+## How To Use This Index
 
 - Read this first when you need the shortest path from a regbase task into the right knowledge branch.
-- Read this when you know the task area but not the exact document name.
-- Read this when you are deciding whether to read API, patterns, pitfalls, workflow, or one of the small cross-cutting indexes.
+- Choose the primary branch here, then read that directory's `index.md` before opening leaf notes.
+- For one subproblem, expand **at most 5 leaf documents** inside the chosen directory. If that is still not enough, split the subproblem or move to another branch.
 
-## Navigation
+## Branch Selection Table
 
-- Practical regbase operator development mainline: [[regbase_development_guide]]
-- API and API-adjacent guardrails: [[api/index]]
-- Implementation patterns and operator structure: [[patterns/index]]
-- Failure modes and debugging entry points: [[pitfalls/index]]
-- Workflow and development experience: [[dev-experience/index]]
-- Open-source fusion-reference comparison: [[../reference-ops/open_source_operator_table]]
+| Need | Read First | Then |
+|---|---|---|
+| Full practical end-to-end regbase development path | [Regbase Development Guide](./regbase_development_guide.md) | follow the linked notes as the implementation deepens |
+| API constraints, VF boundaries, sync, or runtime guardrails | [API Index](./api/index.md) | pick leaf API notes by `purpose`, `read_when`, and `keywords` |
+| Kernel structure, tiling, reduction, broadcast, or sync-by-layer patterns | [Patterns Index](./patterns/index.md) | pick the smallest pattern set that closes the current design question |
+| Failure modes, precision risks, wrong-branch symptoms, or repair loops | [Pitfalls Index](./pitfalls/index.md) | branch from symptom or failure mechanism into the matching pitfall notes |
+| Engineering judgment, route selection, build habits, or reference-reading advice | [Development Experience Index](./dev-experience/index.md) | choose experience notes that fit the current execution-stage question |
+| Need at least one existing regbase implementation as a fusion-oriented reference | [Open Source Operator Table](../reference-ops/open_source_operator_table.md) | inspect the matched source implementation directly after the table |
 
 ## Related Documents
 

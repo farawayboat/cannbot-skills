@@ -1,3 +1,25 @@
+---
+title: Tiling Review Notes
+purpose: Turn high-frequency tiling mistakes into a review checklist for already-designed or already-written regbase kernels.
+read_when:
+  - Tiling code already exists and needs review.
+  - A design packet is close to implementation and you want to catch high-yield tiling risks.
+not_for:
+  - First operator classification
+  - Exact API whitelist questions
+keywords:
+  - tiling review
+  - storage shape
+  - tiling key
+  - host kernel contract
+next_reads:
+  - ../patterns/tiling_patterns.md
+  - regbase_performance_practices.md
+  - ../pitfalls/common_traps.md
+depth: intermediate
+topic_type: dev-experience
+---
+
 # Tiling Review Notes
 
 This note turns the 950 tiling checklist into review-oriented engineering experience. It is for catching the high-frequency mistakes that make tiling code look almost right while still being broken.

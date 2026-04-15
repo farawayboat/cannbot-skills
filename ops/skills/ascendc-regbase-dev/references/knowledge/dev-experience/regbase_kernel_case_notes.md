@@ -1,3 +1,25 @@
+---
+title: Regbase Kernel Case Notes
+purpose: Point to real regbase operator implementations that are worth reading before starting a new kernel.
+read_when:
+  - You need at least one proven regbase implementation to study before coding.
+  - The design is still too abstract and needs a concrete reference shape.
+not_for:
+  - API signature lookup
+  - Pure theory without source reading
+keywords:
+  - reference implementation
+  - existing operator
+  - case study
+  - kernel reading
+next_reads:
+  - ../../reference-ops/open_source_operator_table.md
+  - ../regbase_development_guide.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+depth: case
+topic_type: dev-experience
+---
+
 # Regbase Kernel Case Notes
 
 This note captures practical lessons from existing regbase-style operators. Use it when a new task feels too abstract and you need to ground your design in proven writing patterns.

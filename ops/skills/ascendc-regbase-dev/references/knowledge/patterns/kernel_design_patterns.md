@@ -1,6 +1,25 @@
 ---
 name: kernel_design_patterns
 description: Regbase-first kernel 设计模式，覆盖设计包、API 语义校验、骨架优先实现顺序、串讲审查和修复闭环。
+title: Kernel Design Patterns
+purpose: Keep design packets, walkthroughs, implementation order, and repair loops coherent for regbase work.
+read_when:
+  - The task is moving from design into implementation or review.
+  - You need to keep branch packets, walkthrough artifacts, and repair loops aligned.
+not_for:
+  - Exact API whitelist questions
+  - Low-level VF math selection
+keywords:
+  - design packet
+  - walkthrough
+  - repair loop
+  - semantic verification
+next_reads:
+  - ../regbase_development_guide.md
+  - ../dev-experience/regbase_kernel_case_notes.md
+  - ../pitfalls/common_traps.md
+depth: foundation
+topic_type: pattern
 type: knowledge_card
 platform: common
 verified: false

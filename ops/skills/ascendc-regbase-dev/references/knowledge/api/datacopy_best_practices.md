@@ -1,3 +1,25 @@
+---
+title: DataCopy Best Practices
+purpose: Record DataCopy and DataCopyPad usage as compatibility and fallback material, not as the default regbase data-movement model.
+read_when:
+  - You need to compare a regbase path with a queued compatibility path.
+  - A fallback or contrast design needs DataCopy/DataCopyPad rules spelled out.
+not_for:
+  - Default VF load/store semantics
+  - Main regbase kernel mental model
+keywords:
+  - datacopy
+  - datacopypad
+  - compatibility
+  - fallback
+next_reads:
+  - pipeline_and_buffer.md
+  - regbase_api_whitelist.md
+  - ../pitfalls/api_misuse.md
+depth: intermediate
+topic_type: api
+---
+
 # DataCopy Best Practices
 
 This card records GM and UB movement rules as compatibility and contrast material for regbase direct-invoke work. Use it when you need to compare against membase-style buffer handling or document a non-regbase fallback path.

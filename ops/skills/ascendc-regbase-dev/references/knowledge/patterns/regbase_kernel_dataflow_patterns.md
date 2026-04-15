@@ -1,3 +1,25 @@
+---
+title: Regbase Kernel Dataflow Patterns
+purpose: Explain the three-layer regbase structure: outer kernel shell, UB-level CopyIn/Compute/CopyOut flow, and VF/reg-compute body.
+read_when:
+  - You are structuring a new regbase kernel or reading an existing reference implementation.
+  - The task needs a clear separation between shell logic, UB staging, and VF micro-instructions.
+not_for:
+  - Host runtime setup only
+  - Pure precision debugging
+keywords:
+  - dataflow
+  - copyin compute copyout
+  - VF
+  - reg compute
+next_reads:
+  - regbase_buffer_partitioning.md
+  - regbase_sync_patterns.md
+  - ../api/regbase_api_whitelist.md
+depth: foundation
+topic_type: pattern
+---
+
 # Regbase Kernel Dataflow Patterns
 
 This note explains the most important structural pattern in regbase work: the outer kernel shell, the UB-level tile flow, and the inner VF/reg-compute body are different layers and should be designed separately.

@@ -1,3 +1,25 @@
+---
+title: Arithmetic And Reduce
+purpose: Choose arithmetic, broadcast-style, and reduction API families with the right repeat and shape constraints.
+read_when:
+  - You are deciding between scalar helpers, repeated broadcast forms, or reduction families.
+  - The operator math is clear but the arithmetic or reduce API family is not.
+not_for:
+  - Build or packaging questions
+  - High-level kernel structuring
+keywords:
+  - arithmetic
+  - reduce
+  - repeat limits
+  - scalar helpers
+next_reads:
+  - regbase_api_whitelist.md
+  - ../patterns/reduction_patterns.md
+  - precision_and_runtime.md
+depth: intermediate
+topic_type: api
+---
+
 # Arithmetic And Reduce
 
 This card combines the two API families that usually decide the shape of a regbase kernel: scalar/broadcast arithmetic and local or patterned reduction.

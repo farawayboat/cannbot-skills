@@ -1,3 +1,25 @@
+---
+title: Regbase Performance Practices
+purpose: Capture performance-minded implementation habits that should influence design before profiling starts.
+read_when:
+  - The operator is already functionally clear and you need high-value performance heuristics.
+  - You are deciding between full-load vs split-load, vectorized reduction strategy, or scope placement.
+not_for:
+  - First-pass functional correctness
+  - Exact API availability lookup
+keywords:
+  - performance
+  - full load
+  - split load
+  - vector reduction
+next_reads:
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+  - ../patterns/regbase_buffer_partitioning.md
+  - tiling_review_notes.md
+depth: advanced
+topic_type: dev-experience
+---
+
 # Regbase Performance Practices
 
 This note extracts the most reusable engineering lessons from the 950 performance cards. It is meant for design and implementation decisions, not for a full optimization manual.

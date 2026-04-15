@@ -1,3 +1,25 @@
+---
+title: Regbase Buffer Partitioning
+purpose: Decide what should live in GM, UB, and registers so regbase kernels stage data cleanly across shell, UB, and VF layers.
+read_when:
+  - You are planning tile-local buffers, scratch storage, or register residency.
+  - The design needs clear GM to UB to register boundaries before coding.
+not_for:
+  - High-level operator classification
+  - Exact API signature lookup
+keywords:
+  - buffer partitioning
+  - GM
+  - UB
+  - RegTensor
+next_reads:
+  - regbase_kernel_dataflow_patterns.md
+  - regbase_sync_patterns.md
+  - ../api/regbase_api_whitelist.md
+depth: intermediate
+topic_type: pattern
+---
+
 # Regbase Buffer Partitioning
 
 This note explains where data should live during regbase execution. The main rule is to separate GM state, UB-stage buffers, and register-state temporaries instead of treating them as one pool.

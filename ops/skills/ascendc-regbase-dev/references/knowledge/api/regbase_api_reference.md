@@ -1,3 +1,25 @@
+---
+title: Regbase API Reference
+purpose: Provide a compact regbase signature map after API availability and VF boundary have already been narrowed down.
+read_when:
+  - You already know the task is in regbase and need a family-level signature overview.
+  - You need to map names, scopes, and call families before checking headers in detail.
+not_for:
+  - Exhaustive header verification
+  - High-level route selection
+keywords:
+  - api reference
+  - signatures
+  - RegTensor
+  - LoadDist
+next_reads:
+  - regbase_api_whitelist.md
+  - arithmetic_and_reduce.md
+  - ../patterns/regbase_kernel_dataflow_patterns.md
+depth: foundation
+topic_type: api
+---
+
 # Ascend C Regbase API Reference
 
 This card is the local regbase signature map for direct-invoke work. It is intentionally compact: use it to orient yourself, then verify the exact availability and call form against the whitelist and the installed SDK headers.

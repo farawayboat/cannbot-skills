@@ -1,3 +1,25 @@
+---
+title: Requirements Analysis Patterns
+purpose: Lock the requirements that repeatedly decide regbase route, tiling shape, precision strategy, and validation plan.
+read_when:
+  - The task definition is still ambiguous before design.
+  - Dtype, precision, scale, or shape questions are unresolved.
+not_for:
+  - Final API signature lookup
+  - Repairing an already isolated runtime bug
+keywords:
+  - requirements
+  - dtype
+  - shape
+  - precision route
+next_reads:
+  - ../regbase_development_guide.md
+  - complexity_and_route_selection.md
+  - ../patterns/regbase_operator_patterns.md
+depth: foundation
+topic_type: dev-experience
+---
+
 # Requirements Analysis Patterns
 
 This note adapts the project’s requirement-question checklist into a smaller set of questions that repeatedly prevent rework in regbase tasks. Read it before freezing a design packet.

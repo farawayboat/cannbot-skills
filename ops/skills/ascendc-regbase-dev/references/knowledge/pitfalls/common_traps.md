@@ -1,6 +1,25 @@
 ---
 name: regbase_common_traps
 description: High-frequency regbase debugging traps that waste repair cycles when treated as isolated implementation mistakes.
+title: Common Traps
+purpose: Surface the highest-frequency regbase debugging traps before repair work turns into blind trial and error.
+read_when:
+  - Review or runtime failures feel familiar but the exact root cause is still broad.
+  - You are about to enter a repair loop and want the shortest list of high-yield checks.
+not_for:
+  - Exact numerical mechanism analysis
+  - API signature lookup
+keywords:
+  - traps
+  - debugging
+  - repair loop
+  - first checks
+next_reads:
+  - symptom_to_cause.md
+  - api_misuse.md
+  - precision_guide.md
+depth: foundation
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [pitfalls, debugging, traps, regbase, direct_invoke]

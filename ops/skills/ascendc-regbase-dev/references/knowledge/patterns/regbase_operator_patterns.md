@@ -1,6 +1,25 @@
 ---
 name: regbase_operator_patterns
 description: Ascend950 regbase-first 直调算子的核心结构模式，覆盖 MicroAPI 链、融合复用边界、规约后处理和 membase 兼容边界。
+title: Regbase Operator Patterns
+purpose: Choose the overall regbase kernel shape, fusion boundary, and greenfield-vs-reference route before line-level coding.
+read_when:
+  - The task is already in the regbase branch and needs a first design route.
+  - You need to decide how much structure can be borrowed from an existing operator and what must stay greenfield.
+not_for:
+  - Detailed sync or build questions
+  - Exact API signatures
+keywords:
+  - regbase operator
+  - kernel shape
+  - fusion boundary
+  - reference reuse
+next_reads:
+  - ../regbase_development_guide.md
+  - regbase_kernel_dataflow_patterns.md
+  - ../dev-experience/regbase_kernel_case_notes.md
+depth: foundation
+topic_type: pattern
 type: knowledge_card
 platform: 950-regbase
 verified: false

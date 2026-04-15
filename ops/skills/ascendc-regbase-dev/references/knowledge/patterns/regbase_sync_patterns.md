@@ -1,3 +1,25 @@
+---
+title: Regbase Sync Patterns
+purpose: Choose synchronization by layer so UB handoff, VF lane control, and overlap logic are not mixed into one model.
+read_when:
+  - You need to reason about queue handoff, VF lane control, or explicit overlap flags.
+  - Failures look like synchronization bugs but the layer is still unclear.
+not_for:
+  - Operator classification
+  - Pure build-time problems
+keywords:
+  - synchronization
+  - queue handoff
+  - VF lane control
+  - SetFlag
+next_reads:
+  - ../api/regbase_api_sync.md
+  - regbase_kernel_dataflow_patterns.md
+  - regbase_buffer_partitioning.md
+depth: intermediate
+topic_type: pattern
+---
+
 # Regbase Sync Patterns
 
 This note explains synchronization by layer. The most common mistake is to use one sync model for every layer of the kernel.

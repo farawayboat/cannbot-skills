@@ -1,6 +1,25 @@
 ---
 name: reduction_patterns
 description: Regbase-first 归约模式选择，覆盖 AR/ARA、全载与分载、多轴变换、Welford、Group Reduce、二分累加和索引跟踪。
+title: Reduction Patterns
+purpose: Route regbase reduction work by shape form, load strategy, and algorithm family before writing the compute chain.
+read_when:
+  - The task contains reduction, norm, variance, softmax-style rows, or with-index accumulation.
+  - You need to decide AR vs ARA, full-load vs split-load, or extra reduction algorithms.
+not_for:
+  - Pure broadcast-only operators
+  - Build or packaging issues
+keywords:
+  - reduction
+  - AR
+  - ARA
+  - Welford
+next_reads:
+  - regbase_operator_patterns.md
+  - ../pitfalls/precision_guide.md
+  - ../api/arithmetic_and_reduce.md
+depth: foundation
+topic_type: pattern
 type: knowledge_card
 platform: common
 verified: false

@@ -1,3 +1,25 @@
+---
+title: Regbase API Sync
+purpose: Distinguish queue handoff, VF lane control, overlap events, and cross-core coordination so sync choices stay on the right layer.
+read_when:
+  - The task needs a sync decision tree rather than a single generic sync answer.
+  - You are debugging or designing handoff boundaries around regbase kernels.
+not_for:
+  - Top-level operator classification
+  - Pure build failures
+keywords:
+  - sync
+  - queue handoff
+  - VF
+  - overlap
+next_reads:
+  - ../patterns/regbase_sync_patterns.md
+  - ../pitfalls/symptom_to_cause.md
+  - regbase_api_whitelist.md
+depth: foundation
+topic_type: api
+---
+
 # Regbase API Sync
 
 This card records synchronization decisions that commonly appear around regbase kernels. Use it to distinguish:

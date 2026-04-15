@@ -1,6 +1,25 @@
 ---
 name: regbase_api_misuse
 description: API misuse patterns that frequently appear as regbase precision bugs, review failures, or broken repair loops.
+title: API Misuse
+purpose: Catch wrong API-family and wrong execution-model decisions before they are misdiagnosed as precision bugs.
+read_when:
+  - Outputs are structurally wrong, review points to wrong API families, or repair loops keep failing without a numeric explanation.
+  - The task may have mixed regbase and membase assumptions.
+not_for:
+  - Happy-path greenfield design before any failure signal
+  - Build or packaging troubleshooting
+keywords:
+  - api misuse
+  - wrong family
+  - regbase
+  - review failure
+next_reads:
+  - ../api/regbase_api_whitelist.md
+  - regbase_vs_membase_confusions.md
+  - common_traps.md
+depth: foundation
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [api, misuse, regbase, review, debugging]

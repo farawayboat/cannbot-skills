@@ -1,3 +1,25 @@
+---
+title: Small Channel Transpose Notes
+purpose: Preserve a proven small-channel transpose compatibility case so layout-change tasks can learn from it without mistaking it for the default regbase route.
+read_when:
+  - The task involves transpose or layout conversion with very small channel counts.
+  - You need a compatibility-side case note before deciding whether a specialized path is worth it.
+not_for:
+  - Default regbase kernel skeleton design
+  - General broadcast or reduction routing
+keywords:
+  - transpose
+  - small channel
+  - compatibility case
+  - 910b
+next_reads:
+  - complexity_and_route_selection.md
+  - ../patterns/regbase_operator_patterns.md
+  - ../pitfalls/regbase_vs_membase_confusions.md
+depth: case
+topic_type: dev-experience
+---
+
 # Small Channel Transpose Notes
 
 This note preserves a high-value compatibility case from the 910b knowledge base. The filename is neutral because the lesson is about the engineering pattern, but the original evidence and performance numbers come from a `910b / membase` implementation context.

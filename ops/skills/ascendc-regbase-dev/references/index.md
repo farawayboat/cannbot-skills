@@ -2,7 +2,13 @@
 
 This is the global retrieval entry for `ascendc-regbase-dev`, organized so agents can enter by stage, knowledge type, platform context, or common question.
 
-`reference-ops` is a conditional asset. Do not treat it as a default entry point unless the task already needs open-source fusion-reference comparison.
+`reference-ops` is a conditional asset. Do not treat it as a default entry point unless the task already needs a fusion-oriented reference implementation to inspect.
+
+## Routing Rules
+
+- Start with one primary branch: `knowledge/regbase_development_guide`, `knowledge/index`, or `reference-ops/open_source_operator_table`.
+- If you enter `api/`, `patterns/`, `pitfalls/`, or `dev-experience/`, read that directory's `index.md` before any leaf note.
+- For one subproblem, expand at most 5 leaf notes from a directory. If that is still not enough, split the subproblem or switch branches.
 
 ## By Task Stage
 
@@ -11,7 +17,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
 - Review: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
 - Repair and debugging: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
-- Open-source fusion-reference comparison: [[reference-ops/open_source_operator_table]]
+- Fusion-oriented reference selection: [[reference-ops/open_source_operator_table]]
 
 ## By Knowledge Type
 
@@ -21,13 +27,13 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Regbase implementation patterns: [[knowledge/patterns/index]]
 - Pitfalls and precision risks: [[knowledge/pitfalls/index]]
 - Workflow and execution experience: [[knowledge/dev-experience/index]]
-- Open-source fusion-reference comparison: [[reference-ops/open_source_operator_table]]
+- Fusion-oriented reference selection: [[reference-ops/open_source_operator_table]]
 
 ## By Platform Context
 
 - `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[knowledge/dev-experience/index]]
 - `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]]
-- Open-source fusion-reference context: [[reference-ops/open_source_operator_table]]
+- Fusion-reference context: [[reference-ops/open_source_operator_table]]
 
 ## Common Questions
 
@@ -35,7 +41,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Which APIs are safe to start from in regbase? [[knowledge/api/index]]
 - How should I structure a regbase kernel or MicroAPI chain? [[knowledge/patterns/index]]
 - Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
-- Which open-source operators are worth checking as fusion references? [[reference-ops/open_source_operator_table]]
+- Which existing regbase operators are worth checking as fusion-oriented references? [[reference-ops/open_source_operator_table]]
 - What operational experience should I use before coding or repairing? [[knowledge/dev-experience/index]]
 
 ## Related Documents

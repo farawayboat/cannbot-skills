@@ -1,3 +1,25 @@
+---
+title: Working Vs Failed 950 Cases
+purpose: Compare stable and broken 950 implementation patterns so route choice and code review start from real success and failure evidence.
+read_when:
+  - You need concrete 950 lessons before coding.
+  - The current design feels close to a known failure mode but the exact difference is unclear.
+not_for:
+  - Exact API or header lookup
+  - Detailed runtime synchronization design
+keywords:
+  - 950 cases
+  - working vs failed
+  - route choice
+  - failure evidence
+next_reads:
+  - regbase_kernel_case_notes.md
+  - regbase_programming_notes.md
+  - ../pitfalls/common_traps.md
+depth: case
+topic_type: dev-experience
+---
+
 # Working Vs Failed 950 Cases
 
 This note turns the `knowledge_cards/kernel_code_patterns_950.md` material into a smaller set of engineering lessons. The goal is not to catalog every operator, but to show what repeatedly separates stable 950 implementations from broken ones.

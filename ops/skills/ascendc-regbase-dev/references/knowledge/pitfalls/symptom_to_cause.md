@@ -1,6 +1,25 @@
 ---
 name: regbase_symptom_to_cause
 description: Symptom-driven lookup for mapping regbase runtime and review failures to the most likely root causes and first checks.
+title: Symptom to Cause
+purpose: Start from the visible failure shape and branch quickly into the most likely root causes and next reads.
+read_when:
+  - The symptom is clearer than the mechanism.
+  - You need a first triage path before choosing a narrower pitfall note.
+not_for:
+  - Greenfield design
+  - Exhaustive algorithm analysis
+keywords:
+  - symptom
+  - root cause
+  - triage
+  - failure signature
+next_reads:
+  - common_traps.md
+  - precision_failures.md
+  - api_misuse.md
+depth: foundation
+topic_type: pitfall
 type: knowledge_card
 platform: ascend950-regbase
 tags: [symptoms, root_cause, triage, debugging, regbase]

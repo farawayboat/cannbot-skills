@@ -2,21 +2,31 @@
 
 This subtree is the regbase troubleshooting entry point for failure modes, precision regressions, API misuse, and regbase-vs-membase confusion.
 
-## Document List
+## How To Use This Index
 
-- [Precision Guide](./precision_guide.md)
-- [Common Traps](./common_traps.md)
-- [Symptom to Cause](./symptom_to_cause.md)
-- [API Misuse](./api_misuse.md)
-- [Precision Failures](./precision_failures.md)
-- [Regbase vs Membase Confusions](./regbase_vs_membase_confusions.md)
+- Read this index first when the task has already moved into repair, debugging, or review and the issue is about failure shape rather than greenfield design.
+- For one subproblem, shortlist by `purpose`, `read_when`, and `keywords`, then expand **at most 5 leaf documents** from this directory.
+- If 5 pitfall notes are still not enough, split the issue by symptom family or move to `api/` or `patterns/` to verify the structural assumptions.
 
-## When To Read This
+## Routing Table
 
-- Read this when review or runtime behavior suggests the design is numerically unsafe even though the math looks correct.
-- Read this when the failure signature is clearer than the root cause, for example all-zero outputs, tail corruption, non-determinism, or FP16-only regressions.
-- Read this when a regbase task appears to inherit membase assumptions about API families, buffering, or synchronization.
-- Read this before Step 5 repair loops so fixes are driven by verified failure patterns instead of blind trial and error.
+| File | Purpose | Read When | Not For | Keywords |
+|---|---|---|---|---|
+| [Precision Guide](./precision_guide.md) | primary precision-prevention and triage guide | reductions, nonlinear chains, casts, or mixed precision are involved | pure build issues | precision, mixed precision |
+| [Common Traps](./common_traps.md) | shortest high-yield debugging trap list | you are entering a repair loop or review flagged a familiar failure | exact numerical mechanism analysis | traps, repair loop |
+| [Symptom to Cause](./symptom_to_cause.md) | start from the visible failure shape | the symptom is clearer than the mechanism | greenfield design | symptom, triage |
+| [API Misuse](./api_misuse.md) | catch wrong API-family decisions | outputs are structurally wrong or review points to wrong API surfaces | happy-path design | api misuse, wrong family |
+| [Precision Failures](./precision_failures.md) | map numerical failures to repair directions | branch and API family already look correct but tolerance fails | structural branch mistakes | instability, reduction drift |
+| [Regbase vs Membase Confusions](./regbase_vs_membase_confusions.md) | separate regbase from template-default thinking | code or review still behaves as if membase were authoritative | exact API signatures | regbase vs membase |
+
+## Common Paths
+
+- Need the main precision-prevention and triage guide: [Precision Guide](./precision_guide.md)
+- Need a broad first-pass debug shortlist: [Common Traps](./common_traps.md)
+- Need to start from the visible failure shape: [Symptom to Cause](./symptom_to_cause.md)
+- Suspect wrong API-family usage: [API Misuse](./api_misuse.md)
+- Know the issue is numerical but need failure mechanisms: [Precision Failures](./precision_failures.md)
+- Suspect the task drifted from regbase into membase thinking: [Regbase vs Membase Confusions](./regbase_vs_membase_confusions.md)
 
 ## Related Documents
 
