@@ -66,9 +66,9 @@
 # 注册 marketplace（首次）
 /plugin marketplace add https://gitcode.com/cann/skills.git
 # 安装 Ascend C 算子直调开发
-/plugin install ops-direct-invoke@cann-skills
+/plugin install ops-direct-invoke@cannbot
 # 或安装 PyPTO 算子开发
-/plugin install pypto-op-orchestrator@cann-skills
+/plugin install pypto-op-orchestrator@cannbot
 # 激活插件（加载 Skills/Agents/Hooks）
 /reload-plugins
 # 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
@@ -80,15 +80,15 @@
 
 ```bash
 # 项目级安装
-opencode plugin cann-skills@git+https://gitcode.com/cann/skills.git
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
 # 全局安装（所有项目可用）
-opencode plugin cann-skills@git+https://gitcode.com/cann/skills.git -g
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 ```
 
 安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
 ```json
 {
-  "plugin": [["cann-skills@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
+  "plugin": [["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
 }
 ```
 
