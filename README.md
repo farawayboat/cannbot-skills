@@ -13,6 +13,7 @@
 - Ascend C / PyPTO 算子开发者
 - 希望贡献 Skills / Agents 的社区贡献者
 
+&nbsp;
 
 ## 🔥 最新动态
 
@@ -24,12 +25,10 @@
 - 【aclnn 接口测试用例设计，ascendc-st-design】新增支持aclIntArray / aclFloatArray / aclBoolArray / aclScalarList / aclIntArray类型接口生成ST用例。
 #### 问题修复 Bug Fix
 - 【算子直调，ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
-    
 
 ### 【2026-04-13】
 #### 新特性 New Features
 - 【Team调度】支持team级代码条例全量检视，review team 派发条例给代码检视。支持子agent 并行检视、验证，提升检视效果，降低上下文的压力。
-
 
 ### 【2026-04-10】
 #### 新特性 New Features
@@ -48,6 +47,7 @@
 
 ### 特性发布、变更记录，详见 [CHANGELOG.md](CHANGELOG.md) 文件。
 
+&nbsp;
 
 ## ⚡️快速开始
 
@@ -96,6 +96,8 @@ mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agent
 ```bash
 opencode
 ```
+
+&nbsp;
 
 ## 🔍 项目架构设计
 
@@ -234,6 +236,7 @@ skills/
 ╚═══════════════════════════════════════════════════════════════════════════════╝
 ```
 
+&nbsp;
 
 ## 🚀 Skills 技能库
 
@@ -273,6 +276,8 @@ skills/
 | **pypto-precision-compare** | 精度中间结果对比分析 |
 | **pypto-op-perf-tune** | 算子性能分析与自动调优 |
 
+&nbsp;
+
 ## 🚀 Agents 智能代理
 
 ### Ascend C 算子开发
@@ -293,16 +298,20 @@ skills/
 | **pypto-op-developer** | 算子代码实现与精度调试 |
 | **pypto-op-perf-tuner** | 性能分析与调优 |
 
+&nbsp;
+
 ## 🛠️ 测试框架
 
 自动化测试验证 Skills 和 Agents 的正确性，确保技能模块和智能代理的行为符合预期。
 详见 [tests/README.md](tests/README.md)。
 
+&nbsp;
 
 ## 📝 许可证
 
 本项目遵循华为 CANN 社区许可证协议，详见 [LICENSE](LICENSE) 文件。
 
+&nbsp;
 
 ## 💖 免责声明
 
@@ -314,6 +323,7 @@ skills/
 
 2. **关于使用目的**：本仓库内容处于 experimental 状态，仅供技术参考和学习使用，建议在测试环境充分验证后再用于生产场景。
 
+&nbsp;
 
 ## 🤝 联系我们
  	 
