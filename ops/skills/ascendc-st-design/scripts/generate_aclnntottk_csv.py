@@ -12,7 +12,13 @@ import os
 import re
 import ast
 from pathlib import Path
+import logging
 import pandas as pd
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
 
 DTYPE_MAPPING = {
     'fp16': 'float16',
@@ -285,7 +291,7 @@ def process_excel_to_csv(excel_path, output_dir):
     try:
         df = pd.read_excel(excel_path)
     except Exception as e:
-        print(f"Error reading {excel_path}: {e}")
+        logging.error(f"Error reading {excel_path}: {e}")
         return
     
     if df.empty:
@@ -293,7 +299,7 @@ def process_excel_to_csv(excel_path, output_dir):
     
     api_name = df['aclnn_name'].iloc[0] if 'aclnn_name' in df.columns else None
     if api_name is None:
-        print(f"No aclnn_name found in {excel_path}")
+        logging.warning(f"No aclnn_name found in {excel_path}")
         return
     
     csv_rows = []
@@ -315,7 +321,7 @@ def process_excel_to_csv(excel_path, output_dir):
     
     result_df = pd.DataFrame(csv_rows, columns=columns_order)
     result_df.to_csv(output_path, index=False, encoding='utf-8')
-    print(f"Generated: {output_path} ({len(csv_rows)} cases)")
+    logging.info(f"Generated: {output_path} ({len(csv_rows)} cases)")
 
 
 def main():
@@ -341,21 +347,21 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     
     if not excel_dir.exists():
-        print(f"Excel directory not found: {excel_dir}")
+        logging.error(f"Excel directory not found: {excel_dir}")
         return
     
     excel_files = list(excel_dir.glob('*.xlsx'))
     
     if not excel_files:
-        print(f"No Excel files found in {excel_dir}")
+        logging.warning(f"No Excel files found in {excel_dir}")
         return
     
-    print(f"Found {len(excel_files)} Excel files")
+    logging.info(f"Found {len(excel_files)} Excel files")
     
     for excel_file in excel_files:
         process_excel_to_csv(excel_file, output_dir)
     
-    print(f"\nDone! CSV files saved to: {output_dir}")
+    logging.info(f"\nDone! CSV files saved to: {output_dir}")
 
 
 if __name__ == '__main__':
