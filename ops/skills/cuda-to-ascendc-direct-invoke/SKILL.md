@@ -1,27 +1,6 @@
 ---
 name: cuda-to-ascendc-direct-invoke
-description: Trigger when building a new Ascend C kernel from a TBE operator, CPU function, math formula, code snippet, or text description. Covers the full path from specification to validated NPU kernel.
-argument-hint: <source-file-or-description>
-disable-model-invocation: true
-effort: high
-allowed-tools: Read, Edit, Write, Bash, Glob, Grep, Agent, TaskCreate, TaskUpdate, TaskList, TaskGet, SendMessage
-hooks:
-  PreToolUse:
-    - matcher: "Bash"
-      hooks:
-        - type: command
-          command: "${CLAUDE_SKILL_DIR}/hooks/pre-build-check.sh"
-          if: "Bash(*build*)"
-          timeout: 10
-          statusMessage: "Checking for host-only helpers in kernel code..."
-  PostToolUse:
-    - matcher: "Write|Edit"
-      hooks:
-        - type: command
-          command: "${CLAUDE_SKILL_DIR}/hooks/post-edit-reminder.sh"
-          if: "Edit(*/src/*.cpp)|Write(*/src/*.cpp)"
-          timeout: 5
-          statusMessage: "Verifying kernel code conventions..."
+description: Trigger when building a new Ascend C kernel from a CUDA code snippet, TBE operator, CPU function, math formula, code snippets, or text description. Covers the full path from specification to validated NPU kernel.
 ---
 
 # Ascend C Kernel From-Scratch Workflow
@@ -78,9 +57,9 @@ Do not use for:
 
 Create `asc-kernel/docs/{OP}/STATE.md` from [state-template.md](state-template.md). This is the persistent git-tracked progress record. STATE.md is the source of truth for persistent progress.
 
-Create in-session tasks using `TaskCreate` for each phase (Phase 2 through Phase 8). Use `TaskUpdate(status="in_progress")` when starting each phase and `TaskUpdate(status="completed")` when done. Update STATE.md checkboxes at commit points.
+Create in-session tasks for each phase (Phase 2 through Phase 8) using the task-tracking mechanism provided by your current coding assistant. Mark tasks in progress and completed as you advance. Update STATE.md checkboxes at commit points.
 
-**Resuming a previous session:** If `asc-kernel/docs/{OP}/STATE.md` already exists, read it to determine which phases are complete. Re-create `TaskCreate` entries only for incomplete phases.
+**Resuming a previous session:** If `asc-kernel/docs/{OP}/STATE.md` already exists, read it to determine which phases are complete. Re-create in-session tasks only for incomplete phases.
 
 Commit rule:
 - Commit once per phase at the explicit `Commit` checkpoint.
@@ -115,7 +94,7 @@ Write `asc-kernel/docs/{OP}/{OP}_definition.md`:
 
 Before writing the CPU reference pseudocode, check the source (if code was provided) for iterative accumulation patterns — see [references/common-failure-modes.md](references/common-failure-modes.md) § Iterative Accumulation. If the input was a formula or description, verify the derivation is sound and fill in any missing I/O details with the user.
 
-Launch `math-review` and `semantics-review` agents in parallel using `run_in_background=true`. Both read the definition doc and operator source (if a source file exists). See [references/review-prompts.md](references/review-prompts.md) for exact prompts, verification checklists, and structured verdict format.
+Launch `math-review` and `semantics-review` subagents in parallel. Both read the definition doc and operator source (if a source file exists). See [references/review-prompts.md](references/review-prompts.md) for exact prompts, verification checklists, and structured verdict format.
 
 Wait for both agents to complete, then incorporate findings before committing. If any check is FAIL, address the issue and re-run the relevant review. If reviews contradict each other, read both findings and the source, make a judgment call, and document the resolution.
 
@@ -133,7 +112,7 @@ Write `asc-kernel/docs/{OP}/{OP}_design.md`:
 - vector instruction sequence
 - Cast chain (if output dtype differs from compute dtype)
 
-Launch `ub-review` and `instr-review` agents in parallel using `run_in_background=true`. See [references/review-prompts.md](references/review-prompts.md) for exact prompts and verification checklists.
+Launch `ub-review` and `instr-review` subagents in parallel. See [references/review-prompts.md](references/review-prompts.md) for exact prompts and verification checklists.
 
 Wait for both agents to complete, then incorporate findings.
 
@@ -176,7 +155,7 @@ After each meaningful step: build, run tests, compare against the definition and
 
 Before finalizing, verify against [references/common-failure-modes.md](references/common-failure-modes.md) — especially Device Helper Calls, TBuf Lifecycle, and Cast Support Matrix. See [references/implementation-patterns.md](references/implementation-patterns.md) for code patterns.
 
-When using multiple agents in Phase 6, always use `isolation="worktree"`.
+When using multiple subagents in Phase 6, isolate them in separate worktrees or equivalent isolated workspaces.
 
 Commit.
 
@@ -199,7 +178,7 @@ Before committing, verify the kernel source contains the full implementation (no
 ### Phase 8: Final Docs
 
 1. Update `docs/index.md` with the new operator.
-2. Update `CLAUDE.md`.
+2. Update `AGENTS.md` if the repository uses it.
 3. Verify all STATE.md checkboxes are checked.
 4. Mark all remaining tasks as completed.
 5. Make the final docs commit.
@@ -211,26 +190,26 @@ Before committing, verify the kernel source contains the full implementation (no
 
 If implementing Phase N reveals a flaw in a Phase M artifact (M < N), update the Phase M artifact, re-run its review if the change is substantive, and commit the fix separately before continuing Phase N.
 
-## Agent Usage
+## Subagent Usage
 
-Use the `Agent` tool for review and parallelizable analysis. Patterns:
+Use subagents for review and parallelizable analysis when your current coding assistant supports them. Patterns:
 
-**Parallel review agents** — launch in a single message with `run_in_background=true`:
-- Name each agent descriptively (e.g., `math-review`, `ub-review`)
+**Parallel review subagents**:
+- Name each subagent descriptively (e.g., `math-review`, `ub-review`)
 - Keep prompts concrete: `Read X and Y, verify A/B/C, write findings to Z.`
 - Require structured verdicts (PASS/FAIL/CONCERN) — see [references/review-prompts.md](references/review-prompts.md)
 - Wait for completion notifications; verify findings files exist and contain verdicts before proceeding
 
-**Isolated exploration** — use `subagent_type="Explore"` for read-only research:
+**Isolated exploration**:
 - Finding reference operator patterns across `asc-kernel/src/`
 - Searching AscendC documentation for API details
 
-**Worktree isolation** — use `isolation="worktree"` when agents edit shared files:
-- Prevents parallel agents from overwriting each other's kernel code
+**Worktree isolation**:
+- Prevents parallel subagents from overwriting each other's kernel code
 - Essential when multiple operators are being ported simultaneously
-- Review agents writing to distinct files do NOT need worktree isolation
+- Review subagents writing to distinct files do NOT need worktree isolation
 
-**Multi-operator batch porting** — spawn worktree-isolated agents per operator:
+**Multi-operator batch porting**:
 - See [references/agent-team-patterns.md](references/agent-team-patterns.md)
 
 Reusable prompt templates: [references/review-prompts.md](references/review-prompts.md)
@@ -252,6 +231,6 @@ If a `Prevention` item suggests a better workflow rule, update this skill or its
 - [references/implementation-patterns.md](references/implementation-patterns.md): code structure, build, tiling, kernel, and API patterns
 - [references/review-prompts.md](references/review-prompts.md): subagent review prompt templates
 - [references/common-failure-modes.md](references/common-failure-modes.md): troubleshooting template and recurring pitfalls
-- [references/agent-team-patterns.md](references/agent-team-patterns.md): Agent Team coordination for multi-operator porting
-- [hooks/pre-build-check.sh](hooks/pre-build-check.sh): automated pre-build validation (host-only helper detection)
-- [hooks/post-edit-reminder.sh](hooks/post-edit-reminder.sh): post-edit kernel convention checks
+- [references/agent-team-patterns.md](references/agent-team-patterns.md): subagent coordination for multi-operator porting
+- [hooks/pre-build-check.sh](hooks/pre-build-check.sh): optional pre-build validation helper (host-only helper detection)
+- [hooks/post-edit-reminder.sh](hooks/post-edit-reminder.sh): optional post-edit kernel convention checker

@@ -70,7 +70,7 @@ Created: {DATE}
 
 ## Phase 8: Final Documentation
 - [ ] Update `docs/index.md`
-- [ ] Update `CLAUDE.md`
+- [ ] Update `AGENTS.md` if the repository uses it
 - [ ] Verify all STATE.md checkboxes are checked
 - [ ] Final commit
 ```

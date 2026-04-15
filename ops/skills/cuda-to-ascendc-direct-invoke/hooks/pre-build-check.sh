@@ -2,7 +2,7 @@
 # Pre-build hook: grep kernel source files for host-only helpers that will fail
 # in __aicore__ device compilation context.
 #
-# Assumes CWD is the project root (standard for Claude Code hooks).
+# Assumes CWD is the project root when invoked from a skill runner or local shell workflow.
 #
 # Exit 0 = allow build
 # Exit 2 = block build (host-only helpers found)
