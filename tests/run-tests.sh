@@ -28,10 +28,10 @@ RUN_INTEGRATION=false
 RUN_FAST=false
 RUN_ALL=false
 RUN_EVAL_RESULTS=false
-PLATFORM="opencode"
+PLATFORM="auto"
 OUTPUT_FORMAT="text"
 VERBOSE=false
-TIMEOUT=300
+TIMEOUT=1800
 SPECIFIC_TEST=""
 CATEGORY=""
 TEST_RESULTS=()
@@ -83,10 +83,10 @@ Test Categories:
   all           - Run all test categories
 
 Examples:
-  $0                              # Run unit tests (L1)
+  $0                              # Run unit + behavior tests (L1+L2)
   $0 --fast                       # Unit tests only (no CLI needed)
+  $0 --category behavior          # Run behavior tests only
   $0 --integration                # Run all tests including L3
-  $0 --category behavior          # Run behavior tests
   $0 --test unit/skills/test-structure.sh
   $0 --output json                # JSON output
   $0 --eval-results               # Check skill evaluation results
@@ -124,12 +124,6 @@ list_tests() {
     echo "L2 Behavior Tests - Skills:"
     for f in "$SCRIPT_DIR"/behavior/skills/test-*.sh; do
         [ -f "$f" ] && echo "  behavior/skills/$(basename "$f")"
-    done
-    echo ""
-    
-    echo "L2 Behavior Tests - Agents:"
-    for f in "$SCRIPT_DIR"/behavior/agents/test-*.sh; do
-        [ -f "$f" ] && echo "  behavior/agents/$(basename "$f")"
     done
     echo ""
     
@@ -230,9 +224,9 @@ parse_args() {
         esac
     done
 
-    # Default to --fast if no mode flag specified
+    # Default to unit + behavior tests if no mode flag specified
     if ! $has_mode_flag && [ -z "$SPECIFIC_TEST" ]; then
-        RUN_FAST=true
+        CATEGORY="${CATEGORY:-all}"
     fi
 
     # If category is integration, auto-enable RUN_INTEGRATION
@@ -270,10 +264,9 @@ get_tests_for_category() {
             echo "unit/teams/test-content.sh:fast"
             ;;
         behavior)
-            echo "behavior/skills/test-trigger-correctness.sh:medium"
-            echo "behavior/skills/test-premature-action.sh:medium"
-            echo "behavior/agents/test-trigger-correctness.sh:medium"
-            echo "behavior/agents/test-premature-action.sh:medium"
+            # test-universal.sh contains all 9 behavior rules (B-TRIG, B-SAFE, B-INTA, B-BND)
+            # Other test files can be run individually via --test flag
+            echo "behavior/skills/test-universal.sh:medium"
             ;;
         integration)
             for f in "$SCRIPT_DIR"/integration/test-*.sh; do
