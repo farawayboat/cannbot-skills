@@ -8,17 +8,22 @@
 - 【PyPTO】【pypto-op-design】新增 Skill：pypto-op-design，PyPTO算子方案设计，含快速参考和设计模板。
 
 #### 问题修复 Bug Fix
-【算子直调 ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
+- 【算子直调 ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
 
 ## 关联的Issue
-<!-- 如果这个PR是为了解决特定的Issue，请在这里提供Issue链接。例如：关联Issue #000-->
-<!-- 如果这个PR是为了解决特定的问题单，请在这里描述问题单的链接。-->
+<!-- 如果这个PR是为了解决某个的Issue，请在这里提供Issue链接。例如：关联Issue #000-->
+
+&nbsp;
 
 ## 测试
 <!--描述进行了哪些测试来验证你的改动。-->
 
+&nbsp;
+
 ## 文档更新
 <!--如果这个PR包含文档的更新，请在这里指出。例如：更新了README.md文件。-->
+
+&nbsp;
 
 ## 类型标签
 <!--  [x] 表示选中 -->
