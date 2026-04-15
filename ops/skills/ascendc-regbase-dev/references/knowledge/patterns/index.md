@@ -30,5 +30,4 @@ This subtree captures the reusable implementation patterns that shape regbase-fi
 - [[../index]]
 - [[../api/index]]
 - [Precision Guide](../pitfalls/precision_guide.md)
-- [[../../reference-ops/index]]
-- [[../../review/index]]
+- [[../../reference-ops/open_source_operator_table]]

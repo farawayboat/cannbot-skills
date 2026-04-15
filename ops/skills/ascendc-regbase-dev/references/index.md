@@ -2,16 +2,17 @@
 
 This is the global retrieval entry for `ascendc-regbase-dev`, organized so agents can enter by stage, knowledge type, platform context, or common question.
 
-`reference-ops` and `templates` are conditional subtrees. Do not treat them as default entry points unless the task is already in a verified reference-operator reuse or reference-driven fusion path.
+`reference-ops` and `templates` are conditional assets. Do not treat them as default entry points unless the task already needs open-source operator lookup or a written fusion design artifact.
 
 ## By Task Stage
 
-- Branch entry and scoping: [[knowledge/index]], [[review/index]]
+- Branch entry and scoping: [[knowledge/index]], [[knowledge/dev-experience/index]]
 - Design and walkthrough: [[knowledge/index]], [[knowledge/patterns/index]]
 - Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
-- Review: [[review/index]], [[knowledge/pitfalls/index]]
+- Review: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
 - Repair and debugging: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
-- Verified reference-operator reuse or reference-driven fusion: [[reference-ops/index]], [[templates/index]], [[review/index]]
+- Open-source operator lookup: [[reference-ops/open_source_operator_table]]
+- Fusion design output: [[templates/index]]
 
 ## By Knowledge Type
 
@@ -19,27 +20,27 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - API constraints and signatures: [[knowledge/api/index]]
 - Regbase implementation patterns: [[knowledge/patterns/index]]
 - Pitfalls and precision risks: [[knowledge/pitfalls/index]]
-- Workflow and execution support: [[knowledge/dev-experience/index]]
-- Verified reference operator reuse only: [[reference-ops/index]]
-- Review checklists: [[review/index]]
-- Fusion adaptation templates for verified reference-driven work only: [[templates/index]]
+- Workflow and execution experience: [[knowledge/dev-experience/index]]
+- Open-source operator lookup: [[reference-ops/open_source_operator_table]]
+- Fusion adaptation templates: [[templates/index]]
 
 ## By Platform Context
 
-- `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[review/index]]
-- `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]], [[review/index]]
-- Verified reference-driven fusion context: [[reference-ops/index]], [[templates/index]], [[review/index]]
+- `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[knowledge/dev-experience/index]]
+- `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]]
+- Open-source candidate comparison context: [[reference-ops/open_source_operator_table]], [[templates/index]]
 
 ## Common Questions
 
 - Which APIs are safe to start from in regbase? [[knowledge/api/index]]
 - How should I structure a regbase kernel or MicroAPI chain? [[knowledge/patterns/index]]
 - Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
-- When can I reuse a reference operator for fusion? [[reference-ops/index]]
-- What should I check before signing off a design or patch? [[review/index]]
-- What should I use to record a verified fusion adaptation? [[templates/index]]
+- Which open-source operators are similar enough to inspect? [[reference-ops/open_source_operator_table]]
+- What operational experience should I use before coding or repairing? [[knowledge/dev-experience/index]]
+- What should I use to record a fusion adaptation? [[templates/index]]
 
 ## Related Documents
 
 - [[knowledge/index]]
-- [[review/index]]
+- [[reference-ops/open_source_operator_table]]
+- [[templates/index]]

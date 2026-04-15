@@ -1,6 +1,6 @@
 # Knowledge Index
 
-This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and review.
+This subtree is the top-level knowledge map for regbase development. It routes agents into the four primary knowledge branches and the few stable cross-cutting entry points that stay useful across design, implementation, repair, and open-source candidate lookup.
 
 ## Document List
 
@@ -8,8 +8,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - [Patterns Index](./patterns/index.md)
 - [Pitfalls Index](./pitfalls/index.md)
 - [Development Experience Index](./dev-experience/index.md)
-- [Reference Ops Index](../reference-ops/index.md)
-- [Review Index](../review/index.md)
+- [Open Source Operator Table](../reference-ops/open_source_operator_table.md)
 - [Template Index](../templates/index.md)
 
 ## When To Read This
@@ -23,9 +22,8 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - API and API-adjacent guardrails: [[api/index]]
 - Implementation patterns and operator structure: [[patterns/index]]
 - Failure modes and debugging entry points: [[pitfalls/index]]
-- Workflow and repair playbooks: [[dev-experience/index]]
-- Verified reference-operator reuse: [[../reference-ops/index]]
-- Review gates and sign-off checks: [[../review/index]]
+- Workflow and development experience: [[dev-experience/index]]
+- Open-source operator lookup: [[../reference-ops/open_source_operator_table]]
 - Delivery templates: [[../templates/index]]
 
 ## Related Documents
@@ -35,6 +33,5 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - [[patterns/index]]
 - [[pitfalls/index]]
 - [[dev-experience/index]]
-- [[../reference-ops/index]]
-- [[../review/index]]
+- [[../reference-ops/open_source_operator_table]]
 - [[../templates/index]]

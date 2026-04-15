@@ -29,4 +29,3 @@ This subtree is the regbase troubleshooting entry point for failure modes, preci
 - [[../api/regbase_api_sync]]
 - [[../api/regbase_api_whitelist]]
 - [[../patterns/regbase_operator_patterns]]
-- [[../../review/index]]

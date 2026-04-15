@@ -81,7 +81,7 @@ When no verified reference exists:
 
 - do not invent reuse
 - stay in the regbase branch
-- use this patterns subtree plus `../../reference-ops/index.md` only as selection context
+- use this patterns subtree plus `../../reference-ops/open_source_operator_table.md` only as candidate-lookup context
 
 ## Pattern 5: Membase Compatibility Boundary
 
@@ -98,7 +98,7 @@ then the task is no longer choosing a regbase pattern. At that point:
 
 - stop importing membase habits into the regbase design
 - re-check whether the branch or platform assumption is wrong
-- fall back to the local regbase references first: `../api/index.md`, `tiling_patterns.md`, and `../../review/index.md`
+- fall back to the local regbase references first: `../api/index.md`, `tiling_patterns.md`, and `../pitfalls/regbase_vs_membase_confusions.md`
 
 ## Design Checklist
 
@@ -116,4 +116,4 @@ then the task is no longer choosing a regbase pattern. At that point:
 - [[kernel_design_patterns]]
 - [Precision Guide](../pitfalls/precision_guide.md)
 - [[../api/index]]
-- [[../../reference-ops/index]]
+- [[../../reference-ops/open_source_operator_table]]

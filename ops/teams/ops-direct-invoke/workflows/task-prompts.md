@@ -11,7 +11,7 @@
 当任务进入 `regbase` 分支时：
 
 - 先读取 `/ascendc-regbase-dev/references/knowledge/`
-- 若任务是参考算子驱动融合，再读取 `/ascendc-regbase-dev/references/reference-ops/`
+- 若任务需要检索开源仓候选算子，再读取 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 - 输出中必须记录：目标平台、为什么走 regbase、参考来源、复用边界
 
 ### Subagent 调用参数
@@ -28,7 +28,7 @@
 
 当任务进入 `regbase` 分支时，请先读取：
 - `/ascendc-regbase-dev/references/knowledge/`
-- 若任务是参考算子驱动融合，再读取 `/ascendc-regbase-dev/references/reference-ops/`
+- 若任务需要检索开源仓候选算子，再读取 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 
 当按 `regbase` 分支设计时，DESIGN.md 中必须明确记录：
 - 目标平台
@@ -57,7 +57,7 @@
 当任务进入 `regbase` 分支时：
 
 - 串讲审查与回应以 `/ascendc-regbase-dev/references/knowledge/` 为主
-- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 若任务需要检索开源仓候选算子，再结合 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 - 不要用默认模板假设覆盖 regbase 分支设计判断
 
 ### 2.5a — Developer 串讲审查
@@ -73,7 +73,7 @@
 
 当任务进入 `regbase` 分支时：
 - 以 `/ascendc-regbase-dev/references/knowledge/` 为主要审查依据
-- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 若任务需要检索开源仓候选算子，再结合 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 - 不要用默认模板假设覆盖 regbase 分支设计判断
 
 【重点审查章节】DESIGN.md 中重点读 §1（算子设计：API 映射、数据流）和 §2.4（伪代码），审查设计逻辑和可实现性。§0（概述）、§4（实施计划）、§5（确认清单）可跳过。
@@ -149,7 +149,7 @@
 
 当任务进入 `regbase` 分支时：
 - 回应与修订以 `/ascendc-regbase-dev/references/knowledge/` 为主
-- 若任务是参考算子驱动融合，再结合 `/ascendc-regbase-dev/references/reference-ops/`
+- 若任务需要检索开源仓候选算子，再结合 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 - 不要用默认模板假设覆盖 regbase 分支设计判断
 
 【输出】
@@ -205,7 +205,7 @@
 
 - 以 `/ascendc-regbase-dev` 的 API whitelist 和 patterns 为主
 - `/ascendc-direct-invoke-template` 只作为工程骨架参考，不自动等同于实现范式真源
-- 若任务是融合任务，先记录哪些部分复用、哪些部分重写
+- 若任务涉及参考算子候选，先记录哪些部分可借鉴、哪些部分必须按 regbase 重写
 
 ### Subagent 调用参数
 
@@ -222,7 +222,7 @@
 当任务进入 `regbase` 分支时：
 - 以 `/ascendc-regbase-dev` 的 API whitelist 和 patterns 为主
 - `/ascendc-direct-invoke-template` 只作为工程骨架参考，不自动等同于实现范式真源
-- 若任务是融合任务，先记录哪些部分复用、哪些部分重写
+- 若任务涉及参考算子候选，先记录哪些部分可借鉴、哪些部分必须按 regbase 重写
 
 【第一步：基于模板搭建工程骨架】
 加载 /ascendc-direct-invoke-template，基于验证过的工程模板创建项目文件（CMakeLists.txt、.asc 文件、头文件）。
@@ -261,9 +261,9 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 当任务进入 `regbase` 分支时：
 
-- 读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 若任务是融合任务，再读取 `/ascendc-regbase-dev/references/review/fusion-review-checklist.md`
-- 审查结论必须明确：是否按 regbase 知识执行，是否错误回退到了默认模板思路
+- 以 `/ascendc-regbase-dev/references/knowledge/` 为主复核实现是否符合 regbase 约束
+- 若任务需要核对开源仓候选算子，再读取 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
+- 审查结论必须明确：是否按 regbase 知识执行，是否把候选算子误当成直接复用结论，是否错误回退到了默认模板思路
 
 ### Subagent 调用参数
 
@@ -280,11 +280,12 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 审查清单：workflows/development-guide.md
 
 当任务进入 `regbase` 分支时：
-- 读取 `/ascendc-regbase-dev/references/review/review-checklist.md`
-- 若任务是融合任务，再读取 `/ascendc-regbase-dev/references/review/fusion-review-checklist.md`
+- 以 `/ascendc-regbase-dev/references/knowledge/` 为主复核实现是否符合 regbase 约束
+- 若任务需要核对开源仓候选算子，再读取 `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`
 
 审查结论中必须明确：
 - 是否按 regbase 知识执行
+- 是否把候选算子误当成直接复用结论
 - 是否错误回退到了默认模板思路
 
 【输出】
@@ -314,8 +315,8 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 当任务进入 `regbase` 分支时：
 
-- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和 review 结论为主
-- 若任务是融合任务，先区分哪些部分继续复用、哪些部分按 regbase 重写
+- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和已有审查结论为主
+- 若任务涉及参考算子候选，先区分哪些部分继续借鉴、哪些部分按 regbase 重写
 
 ### Subagent 调用参数
 
@@ -330,8 +331,8 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 设计文档：ops/{operator_name}/docs/DESIGN.md
 
 当任务进入 `regbase` 分支时：
-- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和 review 结论为主
-- 若任务是融合任务，先区分哪些部分继续复用、哪些部分按 regbase 重写
+- 以 `/ascendc-regbase-dev` 的 API whitelist、patterns 和已有审查结论为主
+- 若任务涉及参考算子候选，先区分哪些部分继续借鉴、哪些部分按 regbase 重写
 
 【输出】
 - 修复后的代码：ops/{operator_name}/

@@ -33,5 +33,4 @@ This subtree is the regbase-authoritative API entry point for direct-invoke work
 - [[../patterns/index]]
 - [[../pitfalls/index]]
 - [[../dev-experience/index]]
-- [[../../reference-ops/catalog]]
-- [[../../review/review-checklist]]
+- [[../../reference-ops/open_source_operator_table]]

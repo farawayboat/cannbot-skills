@@ -95,4 +95,4 @@ These are pattern tests, not just example tests. They prove the route, not only 
 - [[broadcast_patterns]]
 - [[../api/index]]
 - [Precision Guide](../pitfalls/precision_guide.md)
-- [[../../reference-ops/index]]
+- [[../../reference-ops/open_source_operator_table]]

@@ -1,53 +1,33 @@
 # Development Experience Index
 
-This subtree holds workflow-level regbase playbooks for moving from task framing to implementation, debugging, fusion handling, and review-driven repair.
+This subtree stores distilled development experience for regbase work. Unlike the rest of `knowledge/`, these notes are not API cards or pattern taxonomies. They answer questions such as “what do experienced contributors re-check after context loss?”, “what requirements are easy to miss before design?”, and “what build habits prevent false progress on ascend950?”
 
 ## Document List
 
-- [Development Workflow Playbook](./dev_workflow_playbook.md)
-- [Design To Implementation Playbook](./design_to_impl_playbook.md)
-- [Precision Debug Playbook](./precision_debug_playbook.md)
-- [Fusion Task Playbook](./fusion_task_playbook.md)
-- [Review And Fix Playbook](./review_and_fix_playbook.md)
+- [Process Memory Cards](./process_memory_cards.md)
+- [Requirements Analysis Patterns](./requirements_analysis_patterns.md)
+- [Regbase Programming Notes](./regbase_programming_notes.md)
+- [Regbase Build Notes](./regbase_build_notes.md)
 
-## By Workflow Phase
+## By Situation
 
-- Scope and stage planning: [Development Workflow Playbook](./dev_workflow_playbook.md)
-- Accepted design to first stable implementation slice: [Design To Implementation Playbook](./design_to_impl_playbook.md)
-- Delivery flow across design, implementation, testing, and review: [Development Workflow Playbook](./dev_workflow_playbook.md)
-
-## By Debugging Phase
-
-- Confirm whether the issue is precision-only: [Precision Debug Playbook](./precision_debug_playbook.md)
-- Escalate from quick checks to binary isolation: [Precision Debug Playbook](./precision_debug_playbook.md)
-- Hand a numeric finding back into a repair loop: [Review And Fix Playbook](./review_and_fix_playbook.md)
-
-## By Fusion Phase
-
-- Decide whether the task has a strong, weak, or absent reference match: [Fusion Task Playbook](./fusion_task_playbook.md)
-- Move from verified reference reuse into adaptation work: [Fusion Task Playbook](./fusion_task_playbook.md)
-- Re-check fusion claims during sign-off: [Review And Fix Playbook](./review_and_fix_playbook.md)
-
-## By Review And Fix Phase
-
-- Run a narrow repair loop after findings: [Review And Fix Playbook](./review_and_fix_playbook.md)
-- Rebuild the right context before fixing: [Development Workflow Playbook](./dev_workflow_playbook.md)
-- Re-route precision findings or fusion findings into specialized loops: [Precision Debug Playbook](./precision_debug_playbook.md), [Fusion Task Playbook](./fusion_task_playbook.md)
+- Long session, context compression, or handoff recovery: [Process Memory Cards](./process_memory_cards.md)
+- Requirement ambiguity before design or implementation: [Requirements Analysis Patterns](./requirements_analysis_patterns.md)
+- Regbase vs membase mental-model drift: [Regbase Programming Notes](./regbase_programming_notes.md)
+- `ascend950` build, package, install, and artifact validation: [Regbase Build Notes](./regbase_build_notes.md)
 
 ## When To Read This
 
-- Read this when the question is about execution flow, repair flow, or handoff discipline rather than raw API lookup.
-- Read this when the task needs an operational answer to “what do I do next?” inside the regbase branch.
-- Read this when review, debugging, or fusion reuse needs a playbook instead of another theory note.
+- Read this when the question is about engineering judgment or execution habits rather than raw API lookup.
+- Read this when a task is blocked by unclear framing, stale context, branch drift, or unreliable build feedback.
+- Read this when the agent needs a compact answer to “what should I re-check before I continue?”
 
 ## Related Documents
 
 - [[../index]]
-- [[dev_workflow_playbook]]
-- [[design_to_impl_playbook]]
-- [[precision_debug_playbook]]
-- [[fusion_task_playbook]]
-- [[review_and_fix_playbook]]
-- [[../../review/index]]
-- [[../../reference-ops/index]]
+- [[process_memory_cards]]
+- [[requirements_analysis_patterns]]
+- [[regbase_programming_notes]]
+- [[regbase_build_notes]]
+- [[../../reference-ops/open_source_operator_table]]
 - [[../../templates/index]]

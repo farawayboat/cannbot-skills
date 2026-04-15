@@ -17,8 +17,8 @@ s# Ascend C Kernel 直调开发指南
 进入 `regbase` 分支后，先加载 `/ascendc-regbase-dev` skill，再按以下顺序读取：
 
 1. `/ascendc-regbase-dev/references/knowledge/`
-2. `/ascendc-regbase-dev/references/reference-ops/`（仅融合任务）
-3. `/ascendc-regbase-dev/references/review/`（审查阶段）
+2. `/ascendc-regbase-dev/references/reference-ops/open_source_operator_table.md`（仅在需要检索开源仓候选算子时）
+3. `/ascendc-regbase-dev/references/templates/`（仅在需要整理融合设计资产时）
 
 ### 0.3 与默认模板路径的关系
 
