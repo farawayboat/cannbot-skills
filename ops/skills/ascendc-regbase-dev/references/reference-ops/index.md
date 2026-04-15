@@ -20,4 +20,4 @@ This subtree is the stable entry point for verified reference-operator reuse dec
 - [[../knowledge/index]]
 - [[../knowledge/patterns/index]]
 - [[../review/index]]
-- [[../../templates/index]]
+- [[../templates/index]]

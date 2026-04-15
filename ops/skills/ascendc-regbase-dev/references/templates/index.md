@@ -14,7 +14,7 @@ This subtree indexes reusable regbase delivery templates and keeps template usag
 
 ## Related Documents
 
-- [[../references/index]]
-- [[../references/reference-ops/index]]
-- [[../references/review/index]]
-- [[../references/knowledge/dev-experience/index]]
+- [[../index]]
+- [[../reference-ops/index]]
+- [[../review/index]]
+- [[../knowledge/dev-experience/index]]

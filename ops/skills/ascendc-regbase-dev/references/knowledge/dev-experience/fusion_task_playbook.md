@@ -38,7 +38,7 @@ No verified candidate exists, or the task is clearly outside the current catalog
 1. Read [Reference Ops Index](../../reference-ops/index.md).
 2. Apply [Fusion Selection Rules](../../reference-ops/fusion-selection.md).
 3. Record what is reused and what must be rewritten.
-4. Use [Fusion Design Template](../../../templates/regbase-fusion-design-template.md) only after the verified path is confirmed.
+4. Use [Fusion Design Template](../../templates/regbase-fusion-design-template.md) only after the verified path is confirmed.
 
 ### For State B
 
@@ -101,4 +101,4 @@ Use [Fusion Review Checklist](../../review/fusion-review-checklist.md) for this 
 - [[../../reference-ops/catalog]]
 - [[../../reference-ops/fusion-selection]]
 - [[../../review/fusion-review-checklist]]
-- [[../../../templates/regbase-fusion-design-template]]
+- [[../../templates/regbase-fusion-design-template]]

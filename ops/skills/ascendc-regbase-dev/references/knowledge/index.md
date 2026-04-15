@@ -10,7 +10,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - [Development Experience Index](./dev-experience/index.md)
 - [Reference Ops Index](../reference-ops/index.md)
 - [Review Index](../review/index.md)
-- [Template Index](../../templates/index.md)
+- [Template Index](../templates/index.md)
 
 ## When To Read This
 
@@ -26,7 +26,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - Workflow and repair playbooks: [[dev-experience/index]]
 - Verified reference-operator reuse: [[../reference-ops/index]]
 - Review gates and sign-off checks: [[../review/index]]
-- Delivery templates: [[../../templates/index]]
+- Delivery templates: [[../templates/index]]
 
 ## Related Documents
 
@@ -37,4 +37,4 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 - [[dev-experience/index]]
 - [[../reference-ops/index]]
 - [[../review/index]]
-- [[../../templates/index]]
+- [[../templates/index]]

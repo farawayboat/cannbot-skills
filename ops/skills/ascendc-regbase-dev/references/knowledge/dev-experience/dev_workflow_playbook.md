@@ -26,7 +26,7 @@ Read in this order:
 4. [Pitfalls Index](../pitfalls/index.md) for precision or branch-confusion risks
 5. [Review Index](../../review/index.md) before review or sign-off
 
-Only enter [Reference Ops](../../reference-ops/index.md) or [Template Index](../../../templates/index.md) after a verified reference-reuse path has been established.
+Only enter [Reference Ops](../../reference-ops/index.md) or [Template Index](../../templates/index.md) after a verified reference-reuse path has been established.
 
 ## Phase 3: Produce A Designable Task
 

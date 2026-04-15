@@ -79,7 +79,7 @@ require_file "$SKILL_DIR/references/reference-ops/catalog.md" "reference-ops cat
 require_file "$SKILL_DIR/references/reference-ops/fusion-selection.md" "fusion-selection exists"
 require_file "$SKILL_DIR/references/review/review-checklist.md" "review-checklist exists"
 require_file "$SKILL_DIR/references/review/fusion-review-checklist.md" "fusion-review-checklist exists"
-require_file "$SKILL_DIR/templates/regbase-fusion-design-template.md" "regbase fusion template exists"
+require_file "$SKILL_DIR/references/templates/regbase-fusion-design-template.md" "regbase fusion template exists"
 
 print_section_header "Team Wiring"
 require_file "$TEAM_FILE" "AGENTS.md exists"

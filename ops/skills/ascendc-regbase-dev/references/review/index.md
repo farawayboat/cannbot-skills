@@ -19,4 +19,4 @@ This subtree centralizes the regbase review gates that keep branch routing, plat
 - [[../knowledge/index]]
 - [[../knowledge/pitfalls/index]]
 - [[../reference-ops/index]]
-- [[../../templates/index]]
+- [[../templates/index]]

@@ -50,4 +50,4 @@ This subtree holds workflow-level regbase playbooks for moving from task framing
 - [[review_and_fix_playbook]]
 - [[../../review/index]]
 - [[../../reference-ops/index]]
-- [[../../../templates/index]]
+- [[../../templates/index]]
