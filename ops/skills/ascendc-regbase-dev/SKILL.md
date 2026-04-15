@@ -5,7 +5,7 @@ description: Use when a task has already been routed into the Ascend C regbase b
 
 # Ascend C Regbase Development
 
-This skill is the shared knowledge pack for tasks that have already entered the `regbase` branch in the team workflow. It does not decide branch routing by itself. Its job is to provide a reliable regbase-oriented reading path across API constraints, implementation patterns, pitfalls, engineering experience, lightweight open-source fusion-reference comparison, and reusable design templates.
+This skill is the shared knowledge pack for tasks that have already entered the `regbase` branch in the team workflow. It does not decide branch routing by itself. Its job is to provide a reliable regbase-oriented reading path across API constraints, implementation patterns, pitfalls, engineering experience, and lightweight open-source fusion-reference comparison.
 
 The `reference-ops` subtree is intentionally lightweight. A name match or a basic-type match in the operator table is only a screening lead for fusion-reference comparison. It is not evidence that the source implementation can be copied, fused, or reused without a fresh regbase-specific design judgment.
 
@@ -18,8 +18,6 @@ Use this skill when:
 - the agent needs regbase-specific API constraints instead of generic direct-invoke assumptions
 - the task needs regbase implementation patterns, pitfalls, or development experience before coding or repair
 - the task needs to evaluate open-source operators as fusion-reference candidates in a regbase workflow
-- the task needs a structured fusion design record after a regbase direction has already been chosen
-
 Do not use this skill as a generic replacement for the default `ops-direct-invoke` path. If the task has not been routed into the regbase branch, follow the team workflow first and only load this skill when the regbase branch is actually in scope.
 
 ## Reading Order
@@ -31,8 +29,6 @@ Do not use this skill as a generic replacement for the default `ops-direct-invok
 5. Read `references/knowledge/pitfalls/index.md` when the task involves repair, debugging, precision drift, API misuse, or regbase-vs-membase confusion.
 6. Read `references/knowledge/dev-experience/index.md` when the problem is about engineering judgment, route selection, build habits, context recovery, or performance-oriented implementation habits.
 7. Read `references/reference-ops/open_source_operator_table.md` only when you need to compare open-source operators as fusion-reference candidates.
-8. Read `references/templates/index.md` only when the task needs a written fusion adaptation artifact.
-
 If `references/reference-ops/open_source_operator_table.md` does not yield a useful fusion-reference candidate, remain on the regbase branch and continue with manual or greenfield regbase design. Do not imply that a reusable open-source reference exists when the table only offers weak or superficial matches.
 
 ## Asset Map
@@ -43,7 +39,6 @@ If `references/reference-ops/open_source_operator_table.md` does not yield a use
 - `references/knowledge/pitfalls/`: common traps, symptom-to-cause lookup, API misuse cases, precision failure modes, and regbase-vs-membase confusion points.
 - `references/knowledge/dev-experience/`: distilled engineering experience, route selection heuristics, build habits, performance practices, and high-signal implementation notes.
 - `references/reference-ops/open_source_operator_table.md`: lightweight open-source operator table with operator name, basic type, and code path for fusion-reference comparison.
-- `references/templates/`: reusable regbase fusion design templates.
 
 ## Guardrails
 

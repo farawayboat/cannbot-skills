@@ -63,4 +63,3 @@ Treat each of these as a structural problem, not as a numeric or API problem.
 - [[regbase_programming_notes]]
 - [[../patterns/kernel_design_patterns]]
 - [[../pitfalls/common_traps]]
-- [[../../templates/regbase-fusion-design-template]]

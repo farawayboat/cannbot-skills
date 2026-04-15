@@ -45,4 +45,3 @@ This subtree stores distilled development experience for regbase work. Unlike th
 - [[tiling_review_notes]]
 - [[small_channel_transpose_notes]]
 - [[../../reference-ops/open_source_operator_table]]
-- [[../../templates/index]]

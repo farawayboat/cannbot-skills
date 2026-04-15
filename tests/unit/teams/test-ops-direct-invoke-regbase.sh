@@ -85,7 +85,7 @@ require_file "$SKILL_DIR/references/knowledge/api/regbase_api_whitelist.md" "reg
 require_file "$SKILL_DIR/references/knowledge/patterns/regbase_operator_patterns.md" "regbase_operator_patterns exists"
 require_file "$SKILL_DIR/references/knowledge/pitfalls/precision_guide.md" "precision_guide exists"
 require_file "$SKILL_DIR/references/reference-ops/open_source_operator_table.md" "open source operator table exists"
-require_file "$SKILL_DIR/references/templates/regbase-fusion-design-template.md" "regbase fusion template exists"
+reject_path "$SKILL_DIR/references/templates" "templates subtree removed"
 reject_path "$SKILL_DIR/references/reference-ops/index.md" "reference-ops index removed"
 reject_path "$SKILL_DIR/references/reference-ops/catalog.md" "reference-ops catalog removed"
 reject_path "$SKILL_DIR/references/reference-ops/fusion-selection.md" "fusion-selection removed"
