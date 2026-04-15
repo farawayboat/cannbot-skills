@@ -1,6 +1,15 @@
 ## 描述
 <!--在这里详细描述您的改动，包括改动的原因和所采取的方法。-->
 
+### 举例：
+
+#### 新特性 New Features
+- 【仿真 ops-simulator】新增Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
+- 【PyPTO】【pypto-op-design】新增 Skill：pypto-op-design，PyPTO算子方案设计，含快速参考和设计模板。
+
+#### 问题修复 Bug Fix
+【算子直调 ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
+
 ## 关联的Issue
 <!-- 如果这个PR是为了解决特定的Issue，请在这里提供Issue链接。例如：关联Issue #000-->
 <!-- 如果这个PR是为了解决特定的问题单，请在这里描述问题单的链接。-->
@@ -13,7 +22,8 @@
 
 ## 类型标签
 <!--  [x] 表示选中 -->
-- [ ] ✨ 新特性
+- [ ] 🌟 新特性
+- [ ] ✨ 特性增强
 - [ ] 🐛 Bug 修复
 - [ ] ⚡ 性能优化
 - [ ] 🧪 测试用例
