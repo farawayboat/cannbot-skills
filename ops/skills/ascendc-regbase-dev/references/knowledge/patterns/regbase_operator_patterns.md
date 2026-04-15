@@ -98,7 +98,7 @@ then the task is no longer choosing a regbase pattern. At that point:
 
 - stop importing membase habits into the regbase design
 - re-check whether the branch or platform assumption is wrong
-- use `/ascendc-direct-invoke-template` and `/ascendc-api-best-practices` as the shared fallback context
+- fall back to the local regbase references first: `../api/index.md`, `tiling_patterns.md`, and `../../review/index.md`
 
 ## Design Checklist
 
@@ -117,4 +117,3 @@ then the task is no longer choosing a regbase pattern. At that point:
 - [[../precision_guide]]
 - [[../api/index]]
 - [[../../reference-ops/index]]
-

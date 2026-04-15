@@ -28,7 +28,7 @@ If any of these are missing, later stages tend to drift back toward default-temp
 
 Implementation order should be:
 
-1. start from `/ascendc-direct-invoke-template`
+1. start from the routed project skeleton and lock the branch packet first
 2. make the empty project compile
 3. add host tiling contract
 4. add kernel compute path
@@ -45,7 +45,7 @@ A candidate API is not “chosen” until it has passed all of these checks:
 - the expected semantics match alignment, repeat, or synchronization needs
 - the design does not assume a membase primitive under a regbase label
 
-Use `/ascendc-api-best-practices` for constraint checks and `../api/index.md` for the regbase-facing lookup path.
+Use `../api/index.md` as the local constraint-check and regbase-facing lookup path, and reconcile any design mismatch before the API is treated as chosen.
 
 ## Pattern 4: Walkthrough Uses Pattern Evidence
 
