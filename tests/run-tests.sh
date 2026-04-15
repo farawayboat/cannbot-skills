@@ -268,6 +268,7 @@ get_tests_for_category() {
             echo "unit/agents/test-content.sh:fast"
             echo "unit/teams/test-structure.sh:fast"
             echo "unit/teams/test-content.sh:fast"
+            echo "unit/teams/test-version.sh:fast"
             ;;
         behavior)
             echo "behavior/skills/test-trigger-correctness.sh:medium"
