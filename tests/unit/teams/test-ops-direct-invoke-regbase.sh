@@ -88,7 +88,7 @@ require_file "$TASK_PROMPTS" "task-prompts.md exists"
 
 if [ -f "$TEAM_FILE" ]; then
     require_exact_line "$TEAM_FILE" "- 用户明确指定 \`ascend950 / regbase\` 时，进入 \`regbase\` 分支。" "AGENTS routes ascend950 / regbase into regbase branch"
-    require_exact_line "$TEAM_FILE" "- 进入 \`regbase\` 分支后，MasterAgent 在 Step 2 / Step 3 / Step 4 前先加载 \`/ascendc-regbase-dev\`。" "AGENTS loads the shared regbase skill before Step 2 / Step 3 / Step 4"
+    require_exact_line "$TEAM_FILE" "- 进入 \`regbase\` 分支后，MasterAgent 在 Step 2 / Step 3 / Step 4 前先加载 \`/ascendc-regbase-dev\` skill。" "AGENTS loads the shared regbase skill before Step 2 / Step 3 / Step 4"
 fi
 
 if [ -f "$DEV_GUIDE" ]; then
