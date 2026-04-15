@@ -4,6 +4,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 
 ## Document List
 
+- [Regbase Development Guide](./regbase_development_guide.md)
 - [API Index](./api/index.md)
 - [Patterns Index](./patterns/index.md)
 - [Pitfalls Index](./pitfalls/index.md)
@@ -18,6 +19,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 
 ## Navigation
 
+- Practical regbase operator development mainline: [[regbase_development_guide]]
 - API and API-adjacent guardrails: [[api/index]]
 - Implementation patterns and operator structure: [[patterns/index]]
 - Failure modes and debugging entry points: [[pitfalls/index]]
@@ -27,6 +29,7 @@ This subtree is the top-level knowledge map for regbase development. It routes a
 ## Related Documents
 
 - [[../index]]
+- [[regbase_development_guide]]
 - [[api/index]]
 - [[patterns/index]]
 - [[pitfalls/index]]

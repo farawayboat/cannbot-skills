@@ -1,6 +1,6 @@
 # Regbase Programming Notes
 
-This note distills the project’s common programming-model reminders for `ascend950 / regbase`. It is meant to stabilize design judgment, especially when code starts drifting toward membase habits.
+This note distills the project’s common programming-model reminders for `ascend950 / regbase`. It is meant to stabilize design judgment, especially when code starts drifting toward the wrong layer model.
 
 ## 1. Think In SPMD First
 
@@ -12,9 +12,9 @@ Regbase kernel work still runs in the Ascend C SPMD model:
 
 If the design cannot explain the block split clearly, it is not ready for detailed API selection.
 
-## 2. Regbase Is A Register-Centric Compute Style
+## 2. Regbase Is Register-Centric At The Compute Core
 
-The center of gravity in regbase is:
+At the compute core, regbase centers on:
 
 - `__VEC_SCOPE__`
 - `RegTensor<T>`
@@ -24,18 +24,35 @@ The center of gravity in regbase is:
 
 Use regbase when the design is naturally expressed as a tight local compute chain over register-shaped state.
 
-## 3. Know The Boundary Against Membase
+## 3. Do Not Collapse The Outer Shell Into The Compute Core
 
-When the design starts depending on:
+Real regbase kernels often still have an outer shell with:
 
 - `TPipe`
 - `TQue`
-- `LocalTensor` as the main compute state
-- `DataCopyPad` as the central execution model
+- `GlobalTensor`
+- `LocalTensor`
+- UB-level `CopyIn -> Compute -> CopyOut`
 
-the implementation is moving toward membase habits. That does not automatically make the design wrong, but it does mean the branch assumption should be re-checked instead of silently mixed.
+Those constructs do not automatically mean the operator has left the regbase path.
 
-## 4. Half Precision Usually Implies A Wider Compute Stage
+The real question is: **where does the actual math happen?**
+
+- if the core math is expressed through `__VEC_SCOPE__`, `RegTensor`, `MaskReg`, and `MicroAPI`, the design is still aligned with regbase
+- if the core math is written as a `LocalTensor`-centric compute pipeline and the VF layer disappears, the design is drifting away from the regbase writing style
+
+## 4. Know The Boundary Against Membase
+
+Re-check the branch assumption when the implementation starts depending on:
+
+- `LocalTensor` as the main compute state instead of UB staging
+- arithmetic written directly over `LocalTensor` without a VF/reg-compute body
+- queue handoff being treated as the whole compute model
+- `DataCopyPad` and queue movement becoming the center of the design instead of a staging layer
+
+That does not automatically make the design wrong, but it does mean the branch assumption should be re-checked instead of silently mixed.
+
+## 5. Half Precision Usually Implies A Wider Compute Stage
 
 For fp16 or bf16 heavy paths, the practical rule is:
 
@@ -46,7 +63,7 @@ For fp16 or bf16 heavy paths, the practical rule is:
 
 This is a design choice, not a cosmetic optimization.
 
-## 5. TilingData And TilingKey Are Part Of The Programming Model
+## 6. TilingData And TilingKey Are Part Of The Programming Model
 
 Treat tiling structures as a first-class contract:
 
@@ -60,7 +77,10 @@ Do not leave dtype route, branch route, or reduction strategy implicit if they c
 
 - [[process_memory_cards]]
 - [[requirements_analysis_patterns]]
+- [[../regbase_development_guide]]
+- [[regbase_kernel_case_notes]]
 - [[../patterns/regbase_operator_patterns]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]
 - [[../patterns/kernel_design_patterns]]
 - [[../api/regbase_api_reference]]
 - [[../pitfalls/regbase_vs_membase_confusions]]

@@ -6,7 +6,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 
 ## By Task Stage
 
-- Branch entry and scoping: [[knowledge/index]], [[knowledge/dev-experience/index]]
+- Branch entry and scoping: [[knowledge/regbase_development_guide]], [[knowledge/index]], [[knowledge/dev-experience/index]]
 - Design and walkthrough: [[knowledge/index]], [[knowledge/patterns/index]]
 - Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
 - Review: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
@@ -15,6 +15,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 
 ## By Knowledge Type
 
+- Practical development mainline: [[knowledge/regbase_development_guide]]
 - Core knowledge hub: [[knowledge/index]]
 - API constraints and signatures: [[knowledge/api/index]]
 - Regbase implementation patterns: [[knowledge/patterns/index]]
@@ -30,6 +31,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 
 ## Common Questions
 
+- How do I actually develop a regbase operator end to end? [[knowledge/regbase_development_guide]]
 - Which APIs are safe to start from in regbase? [[knowledge/api/index]]
 - How should I structure a regbase kernel or MicroAPI chain? [[knowledge/patterns/index]]
 - Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
@@ -38,5 +40,6 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 
 ## Related Documents
 
+- [[knowledge/regbase_development_guide]]
 - [[knowledge/index]]
 - [[reference-ops/open_source_operator_table]]

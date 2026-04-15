@@ -1,52 +1,90 @@
 # Regbase API Sync
 
-This card records synchronization primitives as compatibility and contrast material for regbase direct-invoke work. Use it when you need to describe or compare a queue-based fallback path rather than the regbase-authoritative design.
+This card records synchronization decisions that commonly appear around regbase kernels. Use it to distinguish:
 
-## Primary Rule
+- UB-stage handoff
+- VF-internal lane control
+- explicit event-driven overlap
+- cross-core coordination
 
-Prefer queue-based synchronization first only when you are documenting or comparing a compatibility path. Use explicit barriers only when you really need a full pipeline fence, and treat cross-core flags as a separate coordination channel rather than as a substitute for local buffer readiness.
+Do not collapse those into one “sync” concept.
 
-## Queue-Based Sync
+## 1. Default Reading
 
-In a queued compatibility path, `EnQue` and `DeQue` are the sync points between asynchronous movement and compute:
+For most regbase operators:
 
-- `EnQue` marks a buffer as ready for the next stage.
-- `DeQue` blocks until the buffer is ready and then returns a usable tensor.
-- This pattern is what keeps movement aligned with compute in the compatibility path.
+- the outer kernel shell may still use queue-based stage handoff
+- the VF body usually does not need explicit event synchronization
+- advanced `SetFlag` / `WaitFlag` patterns are a special case, not the default
 
-Use this pattern whenever the data path is local to one core and one kernel pipeline.
+## 2. Queue-Based Stage Handoff
 
-## Explicit Barriers
+When the kernel uses queue-backed UB staging:
 
-`PipeBarrier` is the coarse-grained option:
+- `EnQue` marks a UB tile ready for the next stage
+- `DeQue` makes the next stage wait until that tile is ready
 
-- `PipeBarrier<PIPE_V>()`
-- `PipeBarrier<PIPE_MTE2>()`
-- `PipeBarrier<PIPE_MTE3>()`
-- `PipeBarrier<PIPE_ALL>()`
+That is valid local stage ordering in the kernel shell. It is not a sign that the task has automatically left the regbase path.
 
-Use it when you need to prove the bug is a sync bug, or when a full fence is genuinely required in the compatibility path. Do not default to it in performance-sensitive code.
+Use this model when the question is:
 
-## Cross-Core Coordination
+- has `CopyIn` finished preparing the current UB tile?
+- can `Compute` consume it yet?
+- can `CopyOut` now write the finished UB tile?
 
-Use cross-core flags only when the design really crosses core boundaries:
+## 3. VF Lane Control Is Not Event Sync
+
+Inside `__VEC_SCOPE__`:
+
+- `MaskReg` controls active lanes
+- `LoadDist` controls how UB data is loaded into register objects
+- `StoreDist` controls how register results are written back to UB
+
+These are part of the VF execution model. They do not replace:
+
+- queue lifecycle
+- event flags
+- cross-core coordination
+
+## 4. Explicit Event Flags
+
+Use explicit flags only when the design truly overlaps movement and compute manually.
+
+Typical families:
+
+- `SetFlag`
+- `WaitFlag`
+- `PipeBarrier`
+
+Typical use:
+
+- ping-pong overlap between vector work and MTE work
+- proving that a bug is caused by missing stage ordering
+- advanced kernels with multiple concurrent UB slices
+
+Do not add explicit flags to a simple regbase kernel unless a real reference operator proves the need.
+
+## 5. Cross-Core Coordination
+
+Use cross-core flags only for real inter-core dependencies:
 
 - `CrossCoreSetFlag`
 - `CrossCoreWaitFlag`
 
-These are for inter-core notification, not for replacing local queue readiness or local pipeline ordering in the compatibility model.
+These are not substitutes for local UB stage ordering.
 
-## Practical Ordering
+## 6. Practical Decision Path
 
-1. Confirm the task really needs synchronization.
-2. Prefer `EnQue` / `DeQue` for local pipeline handoff.
-3. Use `PipeBarrier` only if the local sync model is still suspect or a full fence is required.
-4. Use cross-core flags only when the design spans cores.
-5. Re-check [[pipeline_and_buffer]] when the issue is buffer lifecycle rather than raw synchronization.
+1. Ask whether the problem is UB-stage readiness, VF lane semantics, explicit overlap, or cross-core dependency.
+2. For UB-stage readiness, start with queue lifecycle or stable stage ordering.
+3. For VF bodies, keep `MaskReg` and `LoadDist` / `StoreDist` in the “register semantics” bucket, not the “sync primitive” bucket.
+4. Introduce explicit flags only after checking a real reference operator that uses them.
+5. Use cross-core flags only when the design truly crosses core boundaries.
 
 ## Related Documents
 
-- [[regbase_api_reference]]
+- [[../regbase_development_guide]]
+- [[../patterns/regbase_sync_patterns]]
+- [[../patterns/regbase_kernel_dataflow_patterns]]
 - [[pipeline_and_buffer]]
-- [[datacopy_best_practices]]
 - [[precision_and_runtime]]

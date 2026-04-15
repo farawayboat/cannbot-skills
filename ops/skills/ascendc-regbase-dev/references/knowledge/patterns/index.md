@@ -4,7 +4,11 @@ This subtree captures the reusable implementation patterns that shape regbase-fi
 
 ## Document List
 
+- [Regbase Development Guide](../regbase_development_guide.md)
 - [Regbase Operator Patterns](./regbase_operator_patterns.md)
+- [Regbase Kernel Dataflow Patterns](./regbase_kernel_dataflow_patterns.md)
+- [Regbase Buffer Partitioning](./regbase_buffer_partitioning.md)
+- [Regbase Sync Patterns](./regbase_sync_patterns.md)
 - [Tiling Patterns](./tiling_patterns.md)
 - [Reduction Patterns](./reduction_patterns.md)
 - [Broadcast Patterns](./broadcast_patterns.md)
@@ -19,7 +23,11 @@ This subtree captures the reusable implementation patterns that shape regbase-fi
 
 ## Retrieval Paths
 
+- Full practical mainline before choosing a sub-pattern: [[../regbase_development_guide]]
 - Regbase-first kernel shape and fusion boundaries: [[regbase_operator_patterns]]
+- Outer shell, UB flow, and VF decomposition: [[regbase_kernel_dataflow_patterns]]
+- GM / UB / register domain planning: [[regbase_buffer_partitioning]]
+- Stage handoff, flags, and sync boundaries: [[regbase_sync_patterns]]
 - Block, UB, and split-axis planning: [[tiling_patterns]]
 - AR / ARA / multi-axis / with-index reduction routes: [[reduction_patterns]]
 - OneDim / UB-broadcast / NDDMA-broadcast selection: [[broadcast_patterns]]
@@ -27,6 +35,7 @@ This subtree captures the reusable implementation patterns that shape regbase-fi
 
 ## Related Documents
 
+- [[../regbase_development_guide]]
 - [[../index]]
 - [[../api/index]]
 - [Precision Guide](../pitfalls/precision_guide.md)
