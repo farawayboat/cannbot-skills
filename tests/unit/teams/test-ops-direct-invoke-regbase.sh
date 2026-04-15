@@ -109,11 +109,13 @@ require_file "$TASK_PROMPTS" "task-prompts.md exists"
 if [ -f "$TEAM_FILE" ]; then
     require_exact_line "$TEAM_FILE" "- 用户明确指定 \`ascend950 / regbase\` 时，进入 \`regbase\` 分支。" "AGENTS routes ascend950 / regbase into regbase branch"
     require_exact_line "$TEAM_FILE" "- 进入 \`regbase\` 分支后，MasterAgent 在 Step 2 / Step 3 / Step 4 前先加载 \`/ascendc-regbase-dev\` skill。" "AGENTS loads the shared regbase skill before Step 2 / Step 3 / Step 4"
+    require_exact_line "$TEAM_FILE" "- 只有进入 \`regbase\` 分支的任务才应用上述额外逻辑。" "AGENTS scopes extra wiring to regbase tasks only"
 fi
 
 if [ -f "$DEV_GUIDE" ]; then
     require_exact_line "$DEV_GUIDE" "## 0. 平台分流与 Regbase 分支" "development-guide has regbase branch section"
     require_pattern "$DEV_GUIDE" "/ascendc-regbase-dev" "development-guide references the shared regbase skill"
+    require_exact_line "$DEV_GUIDE" "- 只有 \`regbase\` 任务需要满足上述额外要求" "development-guide scopes extra requirements to regbase tasks only"
 fi
 
 if [ -f "$TASK_PROMPTS" ]; then
