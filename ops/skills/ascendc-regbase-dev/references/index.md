@@ -2,13 +2,16 @@
 
 This is the global retrieval entry for `ascendc-regbase-dev`, organized so agents can enter by stage, knowledge type, platform context, or common question.
 
+`reference-ops` and `templates` are conditional subtrees. Do not treat them as default entry points unless the task is already in a verified reference-operator reuse or reference-driven fusion path.
+
 ## By Task Stage
 
-- Branch entry and scoping: [[knowledge/index]], [[reference-ops/index]]
-- Design and walkthrough: [[knowledge/patterns/index]], [[../templates/index]]
+- Branch entry and scoping: [[knowledge/index]], [[review/index]]
+- Design and walkthrough: [[knowledge/index]], [[knowledge/patterns/index]]
 - Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
 - Review: [[review/index]], [[knowledge/pitfalls/index]]
 - Repair and debugging: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
+- Verified reference-operator reuse or reference-driven fusion: [[reference-ops/index]], [[../templates/index]], [[review/index]]
 
 ## By Knowledge Type
 
@@ -17,15 +20,15 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Regbase implementation patterns: [[knowledge/patterns/index]]
 - Pitfalls and precision risks: [[knowledge/pitfalls/index]]
 - Workflow and execution support: [[knowledge/dev-experience/index]]
-- Reference operator reuse: [[reference-ops/index]]
+- Verified reference operator reuse only: [[reference-ops/index]]
 - Review checklists: [[review/index]]
-- Templates: [[../templates/index]]
+- Fusion adaptation templates for verified reference-driven work only: [[../templates/index]]
 
 ## By Platform Context
 
 - `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[review/index]]
-- `ascend910b / membase` compatibility context: [[knowledge/pitfalls/index]], [[reference-ops/index]]
-- Fusion task context: [[reference-ops/index]], [[../templates/index]], [[review/index]]
+- `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]], [[review/index]]
+- Verified reference-driven fusion context: [[reference-ops/index]], [[../templates/index]], [[review/index]]
 
 ## Common Questions
 
@@ -34,11 +37,9 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
 - When can I reuse a reference operator for fusion? [[reference-ops/index]]
 - What should I check before signing off a design or patch? [[review/index]]
-- What should I use to record a fusion adaptation? [[../templates/index]]
+- What should I use to record a verified fusion adaptation? [[../templates/index]]
 
 ## Related Documents
 
 - [[knowledge/index]]
-- [[reference-ops/index]]
 - [[review/index]]
-- [[../templates/index]]
