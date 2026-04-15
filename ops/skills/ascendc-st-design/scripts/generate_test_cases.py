@@ -15,6 +15,7 @@
 
 import argparse
 import sys
+import os
 import re
 import pandas as pd
 import yaml
@@ -1167,6 +1168,24 @@ def save_results(report, case_df, output_dir, report_file, case_file, verbose):
     # 保存用例CSV
     case_path = output_dir / case_file
     case_df.to_csv(case_path, index=False)
+
+    # 保存用例excel
+    case_path_ = str(case_path).rsplit(".", 1)[0] + ".xlsx"
+    try:
+        case_df.to_excel(case_path_, index=False, engine='openpyxl')
+    except Exception as e:
+        if verbose:
+            print(f"[WARN] Failed to save xlsx: {e}")
+    
+    # 转换ttkcsv
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    ttk_script = os.path.join(script_dir, "generate_aclnntottk_csv.py")
+    ttk_output = os.path.abspath(os.path.join(script_dir, "..", "..", "TTK", "result", "aclnn"))
+    os.system('python "%s" --excel_dir="%s" --output_dir="%s"' % (ttk_script, str(output_dir), ttk_output))
+
+    if verbose:
+        print(f"[INFO] generate_aclnntottk_csv: {case_path_}")
+        print(f"[INFO] output ttk to: {ttk_output}")
     
     if verbose:
         print(f"[INFO] 生成覆盖度报告: {report_path}")
