@@ -18,11 +18,24 @@ description: >-
 
 ## 使用方式
 
-本 Skill 为纯文档驱动，不依赖脚本。按以下流程使用：
+各算子的分析脚本位于 `scripts/` 目录下，按算子类型调用：
 
-1. 确认 `pipeline-bound-analysis` 报告判定为 **SCALAR BOUND**
-2. 根据算子类型定位 `reference/<op_id>/analysis.md`
-3. 按 `analysis.md` 中定义的流程分析源码并输出优化策略
+**conv2d**：
+```bash
+python3 scripts/scalar_bound_analyze.py \
+    --report <pipeline_bound_report.md> \
+    --code-dir <算子源码目录> \
+    --operator conv2d \
+    [--stdout]
+```
+
+- `--report`：`pipeline-bound-analysis` 生成的 Markdown 报告路径
+- `--code-dir`：算子源码根目录（含 `.h/.cpp/.cc` 文件）
+- `--operator`：算子类型（当前支持 `conv2d`）
+- **默认**：在与 report **同目录**生成 `{report_stem}_scalar_optimization.md`
+- `--stdout`：将结果打印到标准输出，不写文件
+
+其他算子在补齐 `reference/<op_id>/` 和脚本分析函数后按相同模式调用。
 
 ## 工作流程
 
@@ -33,7 +46,7 @@ description: >-
    ├── 存在 → 加载该算子的分析方法
    └── 不存在 → 返回「该算子 scalar bound 优化分析暂未支持」
 
-3. 按 analysis.md 中定义的流程执行：
+3. 运行分析脚本（优先）或按 analysis.md 中定义的流程手动执行：
    a. 分析代码 → 识别 scalar 瓶颈代码模式
    b. 查看报告 → 匹配策略类型
    c. 输出优化策略
@@ -65,4 +78,9 @@ description: >-
 
 1. 创建 `reference/<op_id>/` 目录
 2. 编写 `analysis.md`，包含：分析流程、策略判定条件、优化措施
-3. 更新本 SKILL.md 的算子分类体系表
+3. 在 `scripts/scalar_bound_analyze.py` 中新增 `analyze_<op_id>()` 函数
+4. 更新本 SKILL.md 的算子分类体系表
+
+## 依赖
+
+Python 3.6+，仅使用标准库（re、argparse、os、sys），无外部依赖。

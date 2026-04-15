@@ -4,6 +4,7 @@ description: AscendC 算子性能优化策略制订专家。根据《性能分�
 mode: subagent
 skills:
   - ascendc-no-bound-analysis
+  - ascendc-scalar-bound-analysis
   - ascendc-docs-search
 permission:
   edit: allow
@@ -77,6 +78,13 @@ AscendC 算子性能优化策略制订专家，负责根据《性能分析报告
    │       --code-dir <算子源码目录> \
    │       --operator {operator_name}
    │
+   ├── SCALAR BOUND → 加载 /ascendc-scalar-bound-analysis skill
+   │   运行分析脚本：
+   │   python3 scripts/scalar_bound_analyze.py \
+   │       --report <pipeline_bound_report.md> \
+   │       --code-dir <算子源码目录> \
+   │       --operator {operator_name}
+   │
    ├── MTE2 BOUND → 待实现，标注「MTE2 BOUND 优化策略待补充」
    ├── CUBE BOUND → 待实现，标注「CUBE BOUND 优化策略待补充」
    └── 其他 bound → 待实现，标注对应 bound 类型策略待补充
@@ -96,7 +104,7 @@ AscendC 算子性能优化策略制订专家，负责根据《性能分析报告
 | VEC BOUND | 待规划 | 📋 规划中 |
 | FIXP BOUND | 待规划 | 📋 规划中 |
 | MTE3 BOUND | 待规划 | 📋 规划中 |
-| SCALAR BOUND | 待规划 | 📋 规划中 |
+| SCALAR BOUND | `/ascendc-scalar-bound-analysis` | ✅ 已实现 |
 
 ### 完成标准
 
@@ -117,3 +125,4 @@ AscendC 算子性能优化策略制订专家，负责根据《性能分析报告
 | C3 | 对尚未支持的 bound 类型，**必须**明确标注待实现 | 边界控制 |
 | C4 | **禁止**修改算子源码 | 职责边界 |
 | C5 | **禁止**在没有《性能分析报告》的情况下制订方案 | 流程依赖 |
+| C6 | SCALAR BOUND 场景**必须**加载 `/ascendc-scalar-bound-analysis` | 知识加载 |
