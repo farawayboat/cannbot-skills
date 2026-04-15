@@ -22,14 +22,12 @@ s# Ascend C Kernel 直调开发指南
 
 ### 0.3 与默认模板路径的关系
 
-- 现有 `/ascendc-direct-invoke-template`、`TPipe + TQue<VECIN/VECOUT>`、`DataCopyPad` 规则继续作为当前默认模板路径的优先参考
-- 当 `regbase` 分支与默认模板路径发生冲突时，以 `/ascendc-regbase-dev` 的知识与模式为先
+- `regbase` 分支直接参考 `/ascendc-regbase-dev` skill 中的知识、模式和模板资产
 
 ### 0.4 范围边界
 
-- `ascend950 / regbase` 是新增主路径
-- `ascend910b / membase` 只保留兼容说明
-- 全流程仍然只支持 direct-invoke
+- 上述额外要求只作用于 `regbase` 分支
+- 其他场景继续沿用原有默认路径，不受这组分支规则影响
 
 ## 1. 编码规范
 
