@@ -1,5 +1,14 @@
 ## 🔥 更新日志
 
+### 【2026-04-16】
+#### 新特性 New Features
+- 【模型推理优化】新增基于 PyTorch 的昇腾 NPU 模型推理优化 Skill 体系，覆盖端到端优化全流程
+- 【模型推理优化】新增 Skill：model-infer-optimize（编排入口）、model-infer-migrator（框架适配）、model-infer-parallel-analysis / model-infer-parallel-impl（并行策略）、model-infer-kvcache（KVCache + FA）、model-infer-fusion（融合算子）、model-infer-graph-mode（图模式适配）
+- 【模型推理优化】新增 Skill：model-infer-precision-debug（精度诊断）、model-infer-runtime-debug（运行时调试）
+- 【模型推理优化】新增 Skill：model-infer-multi-stream（多流并行）、model-infer-prefetch（权重预取）、model-infer-superkernel（SuperKernel 适配）
+- 【模型推理优化】新增 Agent：model-infer-analyzer / model-infer-implementer / model-infer-reviewer，支持分析、实施、验证三角色协同
+- 【模型推理优化】新增 Team：infer-model-optimize-team，含 init.sh 安装脚本、hooks 约束机制、quickstart 快速入门
+
 ### 【2026-04-14】
 #### 新特性 New Features
 - 【仿真，ops-simulator】新增Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
