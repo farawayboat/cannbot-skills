@@ -42,7 +42,7 @@ design.md 可能很长，**只提取以下字段，忽略其余内容**：
 ### 2.1 API 用法和模式选择
 
 - **API 用法**：查阅 [tilelang-api-best-practices SKILL.md](../tilelang-api-best-practices/SKILL.md) 及其 references 目录
-- **编程模式和 pass_configs**：查阅 [tilelang-expert-to-developer SKILL.md](../tilelang-expert-to-developer/SKILL.md) 及其 references 目录
+- **编程模式和 pass_configs**：查阅 [tilelang-programming-model-guide SKILL.md](../tilelang-programming-model-guide/SKILL.md) 及其 references 目录
 
 ### 2.2 同类算子示例
 

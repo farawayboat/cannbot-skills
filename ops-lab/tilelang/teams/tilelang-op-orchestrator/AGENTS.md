@@ -31,7 +31,7 @@
 | tilelang-api-best-practices | 需要时触发 | api最佳实践 |
 | tilelang-op-design | 设计算子时 | 算子方案设计，生成 design.md |
 | tilelang-op-developer | 实现算子时 | 基于 design.md 生成算子代码 |
-| tilelang-expert-to-developer | 需要时触发 | 编程模式选择 |
+| tilelang-programming-model-guide | 需要时触发 | 编程模式选择 |
 | tilelang-review | 需要时触发 | 代码review |
 
 ## 核心原则 ⭐⭐⭐
@@ -93,7 +93,7 @@ L0A / L0B（矩阵输入寄存器）→ L0C（矩阵输出寄存器）
 | 同步 | 自动 | 手动 `T.barrier_all/set_flag/wait_flag` |
 | pass_configs | 全部开启 | 全部关闭或不设 |
 
-详细对照、pass_configs 配置与转换指南：[tilelang-expert-to-developer](../../skills/tilelang-expert-to-developer/SKILL.md)
+详细对照、pass_configs 配置与编程模式指南：[tilelang-programming-model-guide](../../skills/tilelang-programming-model-guide/SKILL.md)
 
 ## API 参考
 
@@ -187,10 +187,6 @@ python examples/<算子>.py
 - 命名: `snake_case.py` / `snake_case.cc` / `test_<模块>_<功能>.py`
 
 ## 附录
-
-### TileLang 编程指南
-
-详见 [TileLang-Ascend Programming Guide](docs/TileLang-Ascend%20Programming%20Guide.md)
 
 ### 文件查找规则
 

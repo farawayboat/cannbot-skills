@@ -22,6 +22,11 @@ cd skills/ops-lab/tilelang/teams/tilelang-op-orchestrator
 # 3. 执行初始化脚本（项目级）
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
+
+# 4. 进入 TileLang-Ascend 源码仓库，安装环境
+cd tilelang-ascend
+bash install_ascend.sh
+cd ..
 ```
 
 #### 方式二：全局安装
@@ -38,6 +43,11 @@ cd skills/ops-lab/tilelang/teams/tilelang-op-orchestrator
 # 3. 执行初始化脚本（全局）
 bash init.sh global opencode    # OpenCode 用户（默认）
 bash init.sh global claude      # Claude Code 用户
+
+# 4. 进入 TileLang-Ascend 源码仓库，安装环境
+cd tilelang-ascend
+bash install_ascend.sh
+cd ..
 ```
 
 ### 安装内容
@@ -60,7 +70,7 @@ skills/ops-lab/tilelang/teams/tilelang-op-orchestrator/
 ├── .opencode/
 │   ├── skills/                         # 技能模块
 │   │   ├── tilelang-api-best-practices/
-│   │   ├── tilelang-expert-to-developer/
+│   │   ├── tilelang-programming-model-guide/
 │   │   ├── tilelang-op-design/
 │   │   ├── tilelang-op-generate/
 │   │   └── tilelang-review/
@@ -118,7 +128,7 @@ tilelang-ascend/examples/softmax/
 | `tilelang-api-best-practices` | API 速查表与最佳实践 | 编写 kernel 查阅 API 时 |
 | `tilelang-op-design` | 算子方案设计，生成 design.md | 设计算子时 |
 | `tilelang-op-generate` | 基于 design.md 生成算子代码 | 实现算子时 |
-| `tilelang-expert-to-developer` | Developer/Expert 模式对照与转换 | 选择编程模式时 |
+| `tilelang-programming-model-guide` | Developer/Expert 模式对照与转换 | 选择编程模式时 |
 | `tilelang-review` | 代码审查（Python + C++） | 代码 review 时 |
 
 ## 四、Developer 模式 vs Expert 模式
@@ -133,7 +143,7 @@ TileLang-Ascend 支持两种编程范式，开发前需先确认使用哪种模�
 | 同步 | 自动 | 手动 `T.barrier_all/set_flag/wait_flag` |
 | 适合场景 | 快速开发、原型验证 | 需要精细控制性能 |
 
-详细对照与转换指南参见 `tilelang-expert-to-developer` skill。
+详细对照参见 `tilelang-programming-model-guide` skill。
 
 ## 五、常见问题
 
