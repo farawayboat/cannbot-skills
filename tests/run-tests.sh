@@ -262,6 +262,7 @@ get_tests_for_category() {
             echo "unit/agents/test-content.sh:fast"
             echo "unit/teams/test-structure.sh:fast"
             echo "unit/teams/test-content.sh:fast"
+            echo "unit/teams/test-version.sh:fast"
             ;;
         behavior)
             # test-universal.sh contains all 9 behavior rules (B-TRIG, B-SAFE, B-INTA, B-BND)
