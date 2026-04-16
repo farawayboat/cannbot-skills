@@ -12,6 +12,13 @@ disable-model-invocation: true
 4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
 5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
 
+## Regbase 分支
+
+- 用户明确指定 `ascend950 / regbase` 时，进入 `regbase` 分支。
+- 进入 `regbase` 分支后，在 1.2 需求分析、1.3 方案设计、阶段二开发、4.2 代码检视前额外加载 `/ascendc-regbase-best-practice` skill。
+- 若任务涉及 regbase 融合算子开发，可结合 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md` 选择至少一个已有 regbase 实现作为参考。
+- 只有进入 `regbase` 分支的任务才应用上述额外逻辑。
+
 ## 主 Agent 职责边界
 
 **本 Agent（primary）负责**：
