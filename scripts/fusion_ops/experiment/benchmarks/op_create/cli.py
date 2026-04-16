@@ -85,9 +85,22 @@ def _save_gen_results(exp, gen_results):
 
 
 def _run_analysis(exp, ops, gen_results):
-    from scripts.fusion_ops.experiment import __main__ as legacy_main
+    from .analyzer import analyze_experiment, render_analysis_md
 
-    return legacy_main._run_analysis(exp, ops, gen_results)
+    exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+
+    report = analyze_experiment(exp, ops, gen_results)
+    (exp_dir / "analysis.json").write_text(
+        json.dumps(report, indent=2, ensure_ascii=False, default=str),
+        encoding="utf-8",
+    )
+    (exp_dir / "analysis.md").write_text(
+        render_analysis_md(report),
+        encoding="utf-8",
+    )
+    print(f"  Analysis written to {exp_dir / 'analysis.md'}")
+    return report
 
 
 def cmd_run(args) -> int:
@@ -202,7 +215,7 @@ def cmd_analyze(args) -> int:
     """Run deep analysis on existing gen_results."""
 
     from .analyzer import analyze_experiment, render_analysis_md
-    from .manifest import Experiment
+    from scripts.fusion_ops.experiment.manifest import Experiment
 
     exp = Experiment.load(Path(args.manifest))
     ops = [op for op in exp.operators if not getattr(args, "op", None) or op.op_name == args.op]
@@ -234,7 +247,7 @@ def cmd_analyze(args) -> int:
 def cmd_report(args) -> int:
     """Regenerate experiment summary from existing per-operator reports."""
 
-    from .manifest import Experiment
+    from scripts.fusion_ops.experiment.manifest import Experiment
     from .report import write_experiment_summary
 
     exp = Experiment.load(Path(args.manifest))
@@ -265,7 +278,7 @@ def cmd_report(args) -> int:
 def cmd_optimize(args) -> int:
     """Run optimizer agent on analysis results."""
 
-    from .manifest import Experiment
+    from scripts.fusion_ops.experiment.manifest import Experiment
     from .optimizer import optimize_experiment
 
     exp = Experiment.load(Path(args.manifest))
@@ -301,7 +314,7 @@ def cmd_qualify(args) -> int:
     """Pre-scan operators: compile check + performance baseline."""
 
     from .manifest_builder import filter_catalog, load_catalog
-    from .manifest import Experiment, OpEntry
+    from scripts.fusion_ops.experiment.manifest import Experiment, OpEntry
     from .qualifier import qualify_manifest
 
     cann_path = Path(args.cann) if args.cann else Path(
@@ -362,7 +375,8 @@ def cmd_auto(args) -> int:
     """Closed-loop: run -> analyze -> optimize -> validate -> accept/rollback."""
 
     from .code_review import review_all_operators
-    from .manifest import Experiment, load_spec
+    from scripts.fusion_ops.experiment.manifest import Experiment
+    from .manifest import load_spec
     from .optimizer import FileSnapshot, optimize_experiment
     from scripts.fusion_ops.experiment.resume import Progress
 

@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Focused tests for benchmark-local op_create CLI command execution."""
+
+from __future__ import annotations
+
+import json
+import sys
+from argparse import Namespace
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.fusion_ops.experiment.benchmarks.op_create import cli
+
+
+def _make_experiment():
+    return SimpleNamespace(
+        experiment_id="exp_001",
+        description="cli-local",
+        target_soc="ascend950",
+        operators=[SimpleNamespace(op_name="relu", repo="ops-nn", category="activation")],
+        skip_compile=False,
+        test_cases=[([4, 1024], "fp16")],
+    )
+
+
+def test_cmd_analyze_uses_legacy_manifest_types_and_local_analyzer(tmp_path: Path):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+    gen_results_path = tmp_path / "gen_results.json"
+    gen_results_path.write_text(json.dumps({"relu": {"status": "OK"}}), encoding="utf-8")
+
+    exp = _make_experiment()
+    report = {"experiment_id": exp.experiment_id, "operators": [], "cross_operator": {}}
+
+    with patch("scripts.fusion_ops.experiment.manifest.Experiment.load", return_value=exp), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer.analyze_experiment",
+        return_value=report,
+    ) as mock_analyze, patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer.render_analysis_md",
+        return_value="# analysis",
+    ) as mock_render:
+        result = cli.cmd_analyze(
+            Namespace(
+                manifest=str(manifest_path),
+                op=None,
+                gen_results=str(gen_results_path),
+            )
+        )
+
+    assert result == 0
+    assert mock_analyze.called
+    assert mock_render.called
+    out_dir = cli.cfg.output_dir / "experiments" / exp.experiment_id
+    assert (out_dir / "analysis.json").exists()
+    assert (out_dir / "analysis.md").exists()
+
+
+def test_cmd_qualify_manifest_mode_uses_legacy_experiment_types(tmp_path: Path):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+    out_path = tmp_path / "qualify.json"
+
+    exp = _make_experiment()
+    exp.operators = [SimpleNamespace(op_name="relu", repo="ops-nn", category="activation")]
+
+    with patch("scripts.fusion_ops.experiment.manifest.Experiment.load", return_value=exp), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_manifest",
+        return_value={
+            "qualified_at": "2026-01-01T00:00:00+00:00",
+            "platform": "ascend950",
+            "total_scanned": 1,
+            "qualified": 1,
+            "operators": {"relu": {"status": "qualified"}},
+        },
+    ) as mock_qualify:
+        result = cli.cmd_qualify(
+            Namespace(
+                manifest=str(manifest_path),
+                cann=str(tmp_path / "cann"),
+                pattern=None,
+                repo=None,
+                complexity=None,
+                platform=None,
+                out=str(out_path),
+            )
+        )
+
+    assert result == 0
+    assert mock_qualify.called
+    assert out_path.exists()
+
+
+def test_run_analysis_uses_local_analyzer(tmp_path: Path, monkeypatch):
+    exp = _make_experiment()
+    ops = exp.operators
+    gen_results = {"relu": {"status": "OK"}}
+
+    monkeypatch.setattr(cli.cfg, "output_dir", tmp_path)
+
+    expected_report = {"experiment_id": exp.experiment_id, "operators": [], "cross_operator": {}}
+    with patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer.analyze_experiment",
+        return_value=expected_report,
+    ) as mock_analyze, patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer.render_analysis_md",
+        return_value="# analysis",
+    ) as mock_render, patch(
+        "scripts.fusion_ops.experiment.__main__._run_analysis",
+        side_effect=AssertionError("legacy analysis path should not be used"),
+    ):
+        report = cli._run_analysis(exp, ops, gen_results)
+
+    assert report == expected_report
+    assert mock_analyze.called
+    assert mock_render.called
+    exp_dir = tmp_path / "experiments" / exp.experiment_id
+    assert (exp_dir / "analysis.json").exists()
+    assert (exp_dir / "analysis.md").exists()
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-v"]))
