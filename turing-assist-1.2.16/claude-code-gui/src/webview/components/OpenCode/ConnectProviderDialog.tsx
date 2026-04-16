@@ -304,6 +304,8 @@ interface ProviderItemProps {
     isExpanded: boolean;
     onToggle: () => void;
     onSelectAuthMethod: (method: AuthMethod, index: number) => void;
+    /** 当 provider 没有 authMethods 时，手动输入 API Key */
+    onManualApiKey?: () => void;
 }
 
 const SOURCE_LABELS: Record<ProviderSource, { label: string; color: string }> = {
@@ -321,9 +323,11 @@ const ProviderItem = memo(function ProviderItem({
     isExpanded,
     onToggle,
     onSelectAuthMethod,
+    onManualApiKey,
 }: ProviderItemProps) {
     const modelCount = Object.keys(provider.models || {}).length;
     const sourceInfo = provider.source ? SOURCE_LABELS[provider.source] : null;
+    const hasAuthMethods = authMethods && authMethods.length > 0;
 
     return (
         <div className="rounded-md border border-white/10 overflow-hidden">
@@ -356,34 +360,46 @@ const ProviderItem = memo(function ProviderItem({
 
             {isExpanded && (
                 <div className="border-t border-white/10 p-3 space-y-2">
-                    {authMethods && authMethods.length > 0 ? (
-                        authMethods.map((method, index) => (
-                            <button
-                                key={index}
-                                type="button"
-                                onClick={() => onSelectAuthMethod(method, index)}
-                                disabled={authStatus === "loading"}
-                                className={cn(
-                                    "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors",
-                                    "bg-white/5 hover:bg-white/10",
-                                    "disabled:opacity-50 disabled:cursor-not-allowed"
-                                )}
-                            >
-                                {method.type === "oauth" ? (
-                                    <ExternalLink className="size-4 text-blue-400" />
-                                ) : (
-                                    <Key className="size-4 text-orange-400" />
-                                )}
-                                <span className="text-white/80">{method.label}</span>
-                                {authStatus === "loading" && (
-                                    <Loader2 className="size-3 animate-spin ml-auto" />
-                                )}
-                            </button>
-                        ))
+                    {hasAuthMethods ? (
+                        <>
+                            {authMethods.map((method, index) => (
+                                <button
+                                    key={index}
+                                    type="button"
+                                    onClick={() => onSelectAuthMethod(method, index)}
+                                    disabled={authStatus === "loading"}
+                                    className={cn(
+                                        "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors",
+                                        "bg-white/5 hover:bg-white/10",
+                                        "disabled:opacity-50 disabled:cursor-not-allowed"
+                                    )}
+                                >
+                                    {method.type === "oauth" ? (
+                                        <ExternalLink className="size-4 text-blue-400" />
+                                    ) : (
+                                        <Key className="size-4 text-orange-400" />
+                                    )}
+                                    <span className="text-white/80">{method.label}</span>
+                                    {authStatus === "loading" && (
+                                        <Loader2 className="size-3 animate-spin ml-auto" />
+                                    )}
+                                </button>
+                            ))}
+                        </>
                     ) : (
-                        <p className="text-xs text-white/40 text-center py-2">
-                            此 provider 不需要认证或认证方法不可用
-                        </p>
+                        <button
+                            type="button"
+                            onClick={onManualApiKey}
+                            disabled={authStatus === "loading"}
+                            className={cn(
+                                "w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm transition-colors",
+                                "bg-white/5 hover:bg-white/10",
+                                "disabled:opacity-50 disabled:cursor-not-allowed"
+                            )}
+                        >
+                            <Key className="size-4 text-orange-400" />
+                            <span className="text-white/80">配置 API Key</span>
+                        </button>
                     )}
                 </div>
             )}
@@ -782,21 +798,23 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
 
     const searchInputRef = useRef<HTMLInputElement>(null);
 
-    // 从 authMethods 构建可连接的 provider 列表
+    // 从 providers + authMethods 构建完整的 provider 列表
+    // 关键修复：以 providers 为主（来自 config.providers()，包含所有 provider），
+    // 而不是只取 authMethods（SDK 只为部分 provider 返回 auth 方法）
     const connectableProviders = useMemo(() => {
-        const authProviderIds = Object.keys(authMethods);
+        const authProviderIds = new Set(Object.keys(authMethods));
+        const providerIds = new Set(providers.map(p => p.id));
 
-        // 创建 provider 列表，优先使用传入的 providers 数据
+        // 合并：所有 providers + 有 authMethods 但不在 providers 中的
+        const allIds = new Set([...providerIds, ...authProviderIds]);
+
         const result: ProviderInfo[] = [];
-
-        // 首先添加有 authMethods 的 providers
-        for (const providerId of authProviderIds) {
-            // 检查是否在传入的 providers 列表中
+        for (const providerId of allIds) {
             const existingProvider = providers.find(p => p.id === providerId);
             if (existingProvider) {
                 result.push(existingProvider);
             } else {
-                // 如果不在列表中，使用 provider ID 作为名称
+                // 有 authMethods 但不在 providers 列表中（可能是已配置但需要重新认证）
                 result.push({
                     id: providerId,
                     name: providerId,
@@ -932,6 +950,30 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
     // 切换 provider 展开状态
     const handleToggleProvider = useCallback((providerId: string) => {
         setExpandedProvider((prev) => (prev === providerId ? null : providerId));
+    }, []);
+
+    // 手动输入 API Key（provider 没有 authMethods 时）
+    const handleManualApiKey = useCallback((provider: ProviderInfo) => {
+        // 检查是否为可配置的 provider（需要多字段表单）
+        const configurableProvider = CONFIGURABLE_PROVIDERS.find((p) => p.id === provider.id);
+        if (configurableProvider) {
+            setSelectedProviderForConfig({
+                id: provider.id,
+                name: provider.name,
+                fields: configurableProvider.fields,
+            });
+            setConfigError(null);
+            setShowConfigDialog(true);
+        } else {
+            // 直接打开简单的 API Key 输入对话框
+            setSelectedProviderForAuth({
+                id: provider.id,
+                name: provider.name,
+                methodIndex: 0,
+            });
+            setApiKeyError(null);
+            setShowApiKeyDialog(true);
+        }
     }, []);
 
     // 选择认证方法
@@ -1099,6 +1141,7 @@ export const ConnectProviderDialog = memo(function ConnectProviderDialog({
                                     onSelectAuthMethod={(method, index) =>
                                         handleSelectAuthMethod(provider, method, index)
                                     }
+                                    onManualApiKey={() => handleManualApiKey(provider)}
                                 />
                             ))}
                     </div>

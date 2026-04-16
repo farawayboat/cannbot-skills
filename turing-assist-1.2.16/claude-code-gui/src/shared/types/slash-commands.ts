@@ -115,13 +115,12 @@ export const CLIENT_COMMANDS: SlashCommand[] = [
         source: "client",
         action: "clear",
     },
-    // /connect 命令暂时隐藏
-    // {
-    //     name: "connect",
-    //     description: "连接 AI Provider 并配置认证",
-    //     source: "client",
-    //     action: "connect",
-    // },
+    {
+        name: "connect",
+        description: "连接 AI Provider 并配置认证",
+        source: "client",
+        action: "connect",
+    },
 ];
 
 // ============================================================================
