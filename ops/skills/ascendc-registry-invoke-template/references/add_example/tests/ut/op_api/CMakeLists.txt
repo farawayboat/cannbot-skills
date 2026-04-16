@@ -66,6 +66,7 @@ add_executable(${UT_EXE}
 # =============================================================================
 target_include_directories(${UT_EXE} PRIVATE
     ${UT_COMMON_INCLUDE_DIRS}
+    $ENV{ASCEND_HOME_PATH}/include
     ${OP_API_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch22
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../op_kernel/arch35
@@ -102,11 +103,13 @@ target_link_directories(${UT_EXE} PRIVATE
 target_link_libraries(${UT_EXE} PRIVATE
     # Google Test (built with old ABI)
     gtest
-    gtest_main
     gmock
-    gmock_main
     
     -Wl,--no-as-needed
+    
+    # CANN op_api layer libraries
+    $ENV{ASCEND_HOME_PATH}/lib64/libnnopbase.so
+    $ENV{ASCEND_HOME_PATH}/lib64/libopapi.so
     
     # CANN metadef libraries (required for op_api layer)
     $ENV{ASCEND_HOME_PATH}/lib64/libmetadef.so
@@ -153,8 +156,7 @@ message(STATUS "    - ALL code uses OLD ABI (_GLIBCXX_USE_CXX11_ABI=0)")
 message(STATUS "    - Matches CANN libraries (libplatform.so, libmetadef.so)")
 message(STATUS "")
 message(STATUS "  Test Coverage:")
-message(STATUS "    - l0op::AddExample: Normal cases, broadcast, dtypes, errors")
+message(STATUS "    - l0op::AddExample: Nullptr checks, invalid broadcast")
 message(STATUS "    - aclnnAddExampleGetWorkspaceSize: Parameter validation, dtype/shape checks")
-message(STATUS "    - Note: aclnnAddExample execution tests require real NPU (ST tests)")
 message(STATUS "=====================================================================")
 message(STATUS "")

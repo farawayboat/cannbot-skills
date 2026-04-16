@@ -51,6 +51,7 @@ set(UT_COMMON_INCLUDE_DIRS
     ${UT_COMMON_DIR}
     $ENV{ASCEND_HOME_PATH}/include
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/include
+    $ENV{ASCEND_HOME_PATH}/aarch64-linux/include/aclnn
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/include/base
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/include/base/context_builder
     $ENV{ASCEND_HOME_PATH}/aarch64-linux/asc/include
