@@ -11,7 +11,7 @@
 ```
 {
   "description": "方案设计",
-  "subagent_type": "ascendc-kernel-architect",
+  "subagent_type": "ascendc-kernel-designer",
   "prompt": "
 请为以下算子设计方案：
 - 算子名称：{operator_name}
@@ -95,20 +95,20 @@
 
 【串讲模式约束】
 - 禁止：在串讲模式下编写开发代码
-- 禁止：直接修改 DESIGN.md（修改由 Architect 在回应模式中完成）
+- 禁止：直接修改 DESIGN.md（修改由 Designer 在回应模式中完成）
 - 必须：每个问题标注严重程度
 - 必须：API 可行性问题需附上实际查阅的文档依据
-- 鼓励：对每个问题提出建议方案，帮助 Architect 快速回应
+- 鼓励：对每个问题提出建议方案，帮助 Designer 快速回应
   "
 }
 ```
 
-### 2.5c — Architect 串讲回应
+### 2.5c — Designer 串讲回应
 
 ```
 {
   "description": "串讲回应",
-  "subagent_type": "ascendc-kernel-architect",
+  "subagent_type": "ascendc-kernel-designer",
   "prompt": "
 请以「串讲回应模式」回应 Developer 对设计方案的质疑：
 - 算子名称：{operator_name}
@@ -133,13 +133,13 @@
 | 保留原设计 | 原设计正确，给出理由 | 不修改 DESIGN.md，给出文档依据 |
 | 部分修改 | 部分采纳 | 更新 DESIGN.md 中受影响的部分 |
 
-3. 在 WALKTHROUGH.md 中追加「### Architect 回应」子章节
+3. 在 WALKTHROUGH.md 中追加「### Designer 回应」子章节
 4. 返回概要：接受/拒绝/部分修改的问题数量、DESIGN.md 是否有更新
 
 【回应输出格式】
 在 WALKTHROUGH.md 中追加：
 
-### Architect 回应
+### Designer 回应
 
 #### 问题 1：[简述]
 - **回应**：已修改 / 保留原设计 / 部分修改
@@ -155,6 +155,186 @@
 - 必须：保留原设计时附上具体的文档依据或示例引用
 - 必须：接受时同步更新 DESIGN.md 对应章节
 - 鼓励：对建议类问题也给出简短回应
+  "
+}
+```
+
+---
+
+## Step 2.8：测试用例设计
+
+### 2.8a — TestDesigner 可测试性串讲
+
+```
+{
+  "description": "可测试性串讲",
+  "subagent_type": "ascendc-test-designer",
+  "prompt": "
+请以「可测试性串讲模式」审查以下算子的设计方案：
+- 算子名称：{operator_name}
+- 技术设计：ops/{operator_name}/docs/DESIGN.md
+
+【审查维度（可测试性反模式清单）】
+逐项检查以下 5 项，每项必须给出结论（命中/未命中）：
+
+| ID | 反模式 | 检查方法 |
+|----|--------|---------|
+| TA-001 | 分支场景不完整 | DESIGN.md 中的分支（tail/对齐/单核/空tensor）是否都有明确的输入条件和预期行为，能否直接转化为测试用例 |
+| TA-002 | 边界条件模糊 | shape=1、shape=0、非对齐长度等边界是否有明确定义，还是仅笼统提及「处理边界」 |
+| TA-003 | 精度策略不可验证 | 混合精度/数值稳定性处理是否有可量化的验收指标（dtype→threshold 映射是否完整） |
+| TA-004 | 中间结果不可观测 | 多步计算流程中，精度出问题时是否有可验证的中间状态用于定位 |
+| TA-005 | 异常路径缺失 | 除零、溢出、NaN/Inf 输入等异常场景是否在设计中体现 |
+
+【输出】
+- 请将可测试性质疑清单追加到 ops/{operator_name}/docs/WALKTHROUGH.md。
+
+【推荐 Skill】
+- /ops-precision-standard — 验证精度策略是否有量化标准
+
+【验收标准】
+- 5 项反模式逐项给出结论（命中/未命中）
+- 命中的项按严重性分级（🔴 阻塞 / 🟡 需讨论 / 🟢 建议）
+- 每个命中项包含：问题描述、对测试设计的影响、建议方案
+
+【WALKTHROUGH.md 输出格式】
+追加到 ops/{operator_name}/docs/WALKTHROUGH.md，使用以下结构：
+
+## 可测试性串讲
+
+### 审查结论
+- [ ] 设计可测试性充分（无阻塞问题）
+- [ ] 设计需补充可测试性信息（有阻塞/讨论问题）
+
+### 反模式检查
+
+#### TA-001：分支场景不完整
+- **结论**：命中 / 未命中
+- **严重程度**：阻塞 / 需讨论 / 建议（仅命中时）
+- **问题描述**：...
+- **对测试设计的影响**：无法为哪些场景设计测试用例
+- **建议方案**：（如有）
+
+...（TA-002 ~ TA-005 同格式）
+
+【串讲模式约束】
+- 禁止：编写测试代码或 reference 实现
+- 禁止：直接修改 DESIGN.md
+- 必须：5 项反模式全部检查，不可跳过
+- 必须：命中的项标注严重程度
+  "
+}
+```
+
+### 2.8a-respond — Designer 回应可测试性质疑
+
+```
+{
+  "description": "可测试性串讲回应",
+  "subagent_type": "ascendc-kernel-designer",
+  "prompt": "
+请以「串讲回应模式」回应 TestDesigner 对设计方案可测试性的质疑：
+- 算子名称：{operator_name}
+- 技术设计：ops/{operator_name}/docs/DESIGN.md
+- 可测试性质疑：ops/{operator_name}/docs/WALKTHROUGH.md ## 可测试性串讲
+请逐一回应质疑，并根据需要更新 DESIGN.md。
+
+【输出】
+- 更新 ops/{operator_name}/docs/WALKTHROUGH.md（添加回应）
+- 如需修改，更新 ops/{operator_name}/docs/DESIGN.md
+
+【验收标准】
+- 每个阻塞/需讨论问题都有回应（接受 / 保留原设计 + 理由）
+
+【回应执行步骤】
+1. 读取 ops/{operator_name}/docs/WALKTHROUGH.md ## 可测试性串讲
+2. 逐一评估命中的反模式项，判定回应类别：
+
+| 回应类别 | 含义 | 操作 |
+|---------|------|------|
+| 接受 | TestDesigner 的质疑合理 | 更新 DESIGN.md 补充缺失信息 |
+| 保留原设计 | 原设计已充分，给出理由 | 不修改 DESIGN.md，给出依据 |
+| 部分修改 | 部分采纳 | 更新 DESIGN.md 中受影响的部分 |
+
+3. 在 WALKTHROUGH.md 的 ## 可测试性串讲 下追加「### Designer 回应」子章节
+4. 返回概要：接受/保留/部分修改的数量、DESIGN.md 是否有更新
+
+【回应输出格式】
+在 WALKTHROUGH.md ## 可测试性串讲 下追加：
+
+### Designer 回应
+
+#### TA-XXX：[简述]
+- **回应**：已修改 / 保留原设计 / 部分修改
+- **理由**：...
+- **DESIGN.md 变更**：（描述修改内容，或"无变更"）
+
+### 回应统计
+- 接受 X 项，保留 Y 项，部分修改 Z 项
+
+【回应约束】
+- 必须：对每个阻塞问题给出明确回应，不可跳过
+- 必须：保留原设计时附上具体依据
+- 必须：接受时同步更新 DESIGN.md 对应章节
+  "
+}
+```
+
+### 2.8b — TestDesigner 测试用例设计
+
+### Subagent 调用参数
+
+```
+{
+  "description": "测试用例设计",
+  "subagent_type": "ascendc-test-designer",
+  "prompt": "
+请为以下算子设计测试用例：
+- 算子名称：{operator_name}
+- 设计文档：ops/{operator_name}/docs/DESIGN.md
+- 环境信息：ops/{operator_name}/docs/environment.json
+
+【输出】
+- 测试用例计划：ops/{operator_name}/docs/TEST_PLAN.md
+- Reference 实现（可选）：ops/{operator_name}/reference.py
+
+【验收标准】
+- TEST_PLAN.md 已创建
+- 包含 Random、Boundary、Extreme 三类测试用例
+- 每类用例至少 2 组，标注输入 shape、dtype、预期输出
+- 精度标准标注（MERE/MARE Threshold 来源）
+
+【推荐 Skill】
+- /ops-precision-standard — 获取精度阈值标准
+- /cann-reference-and-test — 参考测试用例设计方法
+
+【TEST_PLAN.md 输出格式】
+
+## 测试用例计划
+
+### 精度标准
+- 标准：community（ops-precision-standard/reference/float_compute_community.md）
+- FP16: Threshold = 2^-10 ≈ 0.000977, MARE Threshold = 10 * Threshold
+- FP32: Threshold = 2^-13 ≈ 0.000122, MARE Threshold = 10 * Threshold
+- BF16: Threshold = 2^-7 ≈ 0.00781, MARE Threshold = 10 * Threshold
+
+### 测试用例
+
+#### Random 测试
+| 用例ID | Shape | Dtype | 值域 | 预期 |
+|--------|-------|-------|------|------|
+| R001 | [8, 128] | float16 | [-1, 1] | MERE < Threshold |
+
+#### Boundary 测试
+| 用例ID | Shape | Dtype | 说明 | 预期 |
+|--------|-------|-------|------|------|
+| B001 | [1] | float16 | 单元素 | 精确匹配 |
+| B002 | [1, 1, 1] | float16 | 最小shape | MERE < Threshold |
+
+#### Extreme 测试
+| 用例ID | Shape | Dtype | 说明 | 预期 |
+|--------|-------|-------|------|------|
+| E001 | [4, 4] | float16 | 全零 | 精确匹配 |
+| E002 | [4, 4] | float16 | 全相同值 | MERE < Threshold |
   "
 }
 ```
@@ -191,6 +371,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 【参考文档】
 - 编码规范与审查清单：workflows/development-guide.md
+- 测试用例计划：ops/{operator_name}/docs/TEST_PLAN.md
 
 【输出】
 - 算子代码：ops/{operator_name}/
@@ -198,8 +379,34 @@ Step D: 添加测试用例和精度验证 → 运行通过
 
 【验收标准】
 - 编译成功（cmake .. && make）
-- 基础用例测试通过（NPU 可用时）
+- 按 TEST_PLAN.md 执行测试验证
+- 测试结果记录到 ops/{operator_name}/docs/test_results.md
 - PLAN.md 已更新进度
+
+【测试验证要求】
+开发完成后必须按 TEST_PLAN.md 执行验证：
+
+1. **执行所有测试用例**：Random、Boundary、Extreme
+2. **精度验证**：使用 MERE/MARE 指标对拍（Threshold 来自 TEST_PLAN.md）
+3. **记录结果**：输出到 test_results.md
+
+【test_results.md 输出格式】
+```markdown
+## 测试验证报告
+
+| 用例ID | 类型 | Shape | Dtype | MERE | MARE | Threshold | 达标状态 |
+|--------|------|-------|-------|------|------|-----------|---------|
+| R001 | Random | [8, 128] | float16 | ... | ... | 0.000977 | ✅ |
+| B001 | Boundary | [1] | float16 | 0 | 0 | 0.000977 | ✅ |
+| E001 | Extreme | [4, 4] | float16 | 0 | 0 | 0.000977 | ✅ |
+
+**通过率**: X/Y (Z%)
+**精度标准来源**: TEST_PLAN.md
+```
+
+【推荐 Skill】
+- /ops-precision-standard — 查询精度阈值标准
+- /cann-reference-and-test — 参考对拍逻辑实现
   "
 }
 ```
@@ -229,12 +436,26 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - /ascendc-docs-search — 验证 API 约束、查找官方示例对照
 - /ops-profiling — NPU 可用时，独立采集性能数据验证
 - /ops-precision-standard — 精度验证阶段确认 atol/rtol 标准
+- /cann-reference-and-test — 参考对拍逻辑验证
 
 【验收标准】
 - 独立编译验证
 - 100 分制评分
 - PASS/FAIL/PASS WITH NOTES 判定
 - 具体修复要求（如 FAIL）
+
+【测试结果检查】
+审查时必须检查 docs/test_results.md 和 TEST_PLAN.md：
+
+| 检查项 | 标准 | 不达标处理 |
+|--------|------|-----------|
+| TEST_PLAN.md 存在 | 测试用例已提前设计 | FAIL — 要求补充设计 |
+| test_results.md 存在 | 测试已执行 | FAIL — 要求执行测试 |
+| 用例执行完整 | 所有 TEST_PLAN.md 中的用例都已执行 | PASS WITH NOTES — 建议补充 |
+| 精度指标 | 使用 MERE/MARE（非 rtol/atol） | FAIL — 要求重新对拍 |
+| 达标状态 | MERE < Threshold 且 MARE < 10*Threshold | FAIL — 要求修复 |
+
+测试验证缺失或不通过时，REVIEW.md 判定为 FAIL。
   "
 }
 ```

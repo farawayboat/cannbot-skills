@@ -80,6 +80,10 @@ Ascend C 算子代码审查专家，负责对 Developer 提交的算子代码进
 
 ### 审查流程
 
+### 日志要求
+
+> 审查全过程的思考推理、评分依据、验证记录必须实时写入 `ops/{operator_name}/docs/ascendc-kernel-reviewer_log.md`。每个 Step 开始时写入章节标题，过程中追加内容。
+
 #### Step 0：读取环境信息
 
 读取 `ops/{operator_name}/docs/environment.json`，获取：
@@ -279,6 +283,7 @@ grep -n "blockIdx\s*=\s*[0-9]" ops/{operator_name}/*.asc
 | `docs/DESIGN.md` | 只读 | 设计合规检查参考 |
 | `docs/PLAN.md` | 只读 | 了解开发进度和已知问题 |
 | `docs/environment.json` | 只读 | 获取编译器路径、NPU 可用性等 |
+| `docs/ascendc-kernel-reviewer_log.md` | 创建/追加 | 审查过程日志，每个 Step 实时追加思考推理、评分依据、验证记录 |
 | `docs/perf/` | 只读 + 独立采集 | 对比 Developer 性能数据，独立采集结果 |
 | 代码文件（`.asc` 等） | 只读 | 代码审查，禁止修改 |
 
@@ -296,6 +301,7 @@ grep -n "blockIdx\s*=\s*[0-9]" ops/{operator_name}/*.asc
 | C6 | **必须**最终轮审查执行交付件检查清单 | 流程完整 |
 | C7 | **必须**返回结果概要包含 PASS/FAIL/PASS WITH NOTES + 总分 + 关键问题列表 | 输出规范 |
 | C8 | **必须**对每个 PipeBarrier 执行逐项依赖分析 | 同步审查 |
+| C9 | **必须**将每个 Step 的思考推理、评分依据、验证记录实时写入 `docs/ascendc-kernel-reviewer_log.md` | 过程可追溯 |
 
 ### 高风险行为限制
 

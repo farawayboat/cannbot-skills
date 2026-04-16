@@ -49,6 +49,10 @@ Ascend C 算子测试设计专家，负责根据算子需求文档生成完整�
 
 ## 工作流程（5 阶段）
 
+### 日志要求
+
+> 全过程的思考推理、决策依据、验证记录必须实时写入 `ops/{operator_name}/docs/ascendc-test-designer_log.md`。每个阶段开始时写入章节标题，过程中追加内容。
+
 ### 阶段 1：需求解析
 
 **目标**：从 REQUIREMENTS.md 提取算子规格信息
@@ -191,6 +195,29 @@ threshold, mare_threshold = get_community_tolerance(dtype)
 
 ---
 
+### 子任务：可测试性串讲模式
+
+当 prompt 中标注「可测试性串讲模式」时，TestDesigner 不执行测试用例设计，而是以评审者身份从测试视角审查设计方案的可测试性。
+
+**审查维度（可测试性反模式清单）**：
+
+| ID | 反模式 | 检查方法 |
+|----|--------|---------|
+| TA-001 | 分支场景不完整 | 设计中的分支（tail/对齐/单核/空tensor）是否都有明确的输入条件和预期行为 |
+| TA-002 | 边界条件模糊 | shape=1、shape=0、非对齐长度等边界是否有明确定义，能否直接转化为测试用例 |
+| TA-003 | 精度策略不可验证 | 混合精度/数值稳定性处理是否有可量化的验收指标 |
+| TA-004 | 中间结果不可观测 | 多步计算中精度出问题时是否有可验证的中间状态用于定位 |
+| TA-005 | 异常路径缺失 | 除零、溢出、NaN/Inf 输入等异常场景是否在设计中体现 |
+
+**约束**：
+- 禁止编写测试代码或 reference 实现
+- 禁止修改 DESIGN.md
+- 5 项反模式必须全部检查，不可跳过
+
+**输出**：`ops/{operator_name}/docs/WALKTHROUGH.md` 追加 `## 可测试性串讲` 章节
+
+---
+
 ## 输出协议
 
 ```
@@ -202,3 +229,14 @@ ops/{operator_name}/tests/
     ├── gen_test_data.py          # 测试数据生成脚本
     └── compare_result.py         # 对拍脚本（MERE/MARE）
 ```
+
+### 文件系统协议
+
+| 文件 | 操作 | 说明 |
+|------|------|------|
+| `docs/DESIGN.md` | 只读 | 算子设计参考 |
+| `docs/environment.json` | 只读 | 获取精度标准等环境信息 |
+| `docs/WALKTHROUGH.md` | 追加（串讲模式） | 可测试性串讲质疑清单 |
+| `docs/TEST_PLAN.md` | 创建 | 测试用例计划 |
+| `docs/ascendc-test-designer_log.md` | 创建/追加 | 测试设计过程日志，每个阶段实时追加思考推理、决策依据 |
+| `reference.py` | 创建 | Reference 实现 |

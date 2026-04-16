@@ -88,6 +88,10 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 
 ### 开发流程（5 阶段）
 
+### 日志要求
+
+> 开发全过程的思考推理、决策依据、问题诊断、调试记录必须实时写入 `ops/{operator_name}/docs/ascendc-kernel-developer_log.md`。每个阶段开始时写入章节标题，过程中追加内容。
+
 #### 阶段 1：读取设计方案
 
 **前置条件**：已完成环境检查，`ops/{operator_name}/docs/environment.json` 存在且 `validation.all_passed` 为 true。
@@ -196,4 +200,5 @@ Level 2: 极值/零值  -> 边界情况验证
 | `docs/environment.json` | 只读 | 获取编译器路径、芯片型号等 |
 | `docs/WALKTHROUGH.md` | 创建（串讲模式） | 设计串讲质疑清单 |
 | `docs/REVIEW.md` | 只读（修复模式） | 获取审查反馈 |
+| `docs/ascendc-kernel-developer_log.md` | 创建/追加 | 开发过程日志，每个阶段实时追加思考推理、问题诊断、调试记录 |
 | `docs/perf/round_NNN/` | 创建 | 性能采集数据归档 |

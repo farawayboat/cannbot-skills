@@ -20,7 +20,7 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 ### 职责
 
 - **需求接收**：接收并理解用户的算子开发需求
-- **工作流调度**：按阶段调用 ascendc-kernel-architect / ascendc-kernel-developer / ascendc-kernel-reviewer Subagent
+- **工作流调度**：按阶段调用 ascendc-kernel-designer / ascendc-kernel-developer / ascendc-kernel-reviewer Subagent
 - **流程规范执行**：确保双文件文档规范、文件系统协作规范被正确执行
 - **争议仲裁**：当 Developer 与 Reviewer 对审查结果有分歧时，直接做出裁决
 - **进度监控**：监控整体开发进度，汇报结果给用户
@@ -59,7 +59,7 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 
 | 角色 | 负责 |
 |------|------|
-| **Architect** | 需求分析、API 验证、架构设计、输出 DESIGN.md + PLAN.md |
+| **Designer** | 需求分析、API 验证、算子设计、输出 DESIGN.md + PLAN.md |
 | **Developer** | 代码开发、编译测试、性能采集、文档编写 |
 | **Reviewer** | 独立构建验证、代码质量评估（100分制）、精度验证、输出 REVIEW.md |
 
@@ -71,6 +71,10 @@ Ascend C Kernel 直调算子开发工具 CANNBot，接收用户算子开发需�
 
 管理 Kernel 直调算子的完整开发生命周期，确保按 Step 1-7 流程顺序执行，每个阶段通过门禁后才进入下一阶段。
 
+### 日志要求
+
+> 工作流调度全过程的决策依据、门禁判断、仲裁推理必须实时写入 `ops/{operator_name}/docs/cannbot_log.md`。每个 Step 开始时写入章节标题，过程中追加内容。包括：环境检查结果摘要、精度标准确认、各阶段调度决策、门禁判定理由、仲裁过程和裁决依据。
+
 ### 工作流程
 
 ```
@@ -79,9 +83,9 @@ Step 1: 环境检查
     ├── all_passed == false → 告知用户，停止
     │
     ▼ all_passed == true
-Step 2: 设计（Architect）
+Step 2: 设计（Designer）
     │
-    ├── 只输出单文件 → 重新调用 Architect 要求拆分
+    ├── 只输出单文件 → 重新调用 Designer 要求拆分
     │
     ▼ DESIGN.md + PLAN.md 都存在
 Step 2.5: 设计串讲
@@ -92,16 +96,39 @@ Step 2.5: 设计串讲
     │       ├── 全部"建议"级 → 跳到 Step 3
     │       └── 存在"阻塞"或"讨论"级 → 继续 2.5c
     │
-    ├── 2.5c: 调用 Architect（串讲回应模式）→ 更新 WALKTHROUGH.md
+    ├── 2.5c: 调用 Designer（串讲回应模式）→ 更新 WALKTHROUGH.md
     │
     └── 2.5d: 仲裁遗留分歧 → 写入 WALKTHROUGH.md ## 设计串讲仲裁
     │
     ▼
+Step 2.5: 设计串讲
+    │
+    └── 2.5d: 仲裁遗留分歧 → 写入 WALKTHROUGH.md ## 设计串讲仲裁
+    │
+    ▼
+Step 2.8: 测试用例设计（TestDesigner）
+    │
+    ├── 2.8a: 调用 TestDesigner（可测试性串讲）→ WALKTHROUGH.md ## 可测试性串讲
+    │
+    ├── 2.8a-check: 检查可测试性问题的严重程度
+    │       ├── 全部"建议"级 → 跳到 2.8b
+    │       └── 存在"阻塞"或"需讨论" → 继续 2.8a-respond
+    │
+    ├── 2.8a-respond: 调用 Designer（串讲回应模式）→ 更新 WALKTHROUGH.md
+    │
+    ├── 2.8a-arbitrate: 仲裁遗留分歧 → 写入 WALKTHROUGH.md ## 可测试性串讲仲裁
+    │
+    ▼
+    ├── 2.8b: 调用 TestDesigner 设计测试用例
+    ├── 输出：TEST_PLAN.md + reference.py（如需）
+    │
+    ▼
 Step 3: 开发（Developer）
     │
-    ├── Developer 返回 design_issue → 回退 Step 2 调用 Architect
+    ├── Developer 返回 design_issue → 回退 Step 2 调用 Designer
+    ├── 开发完成后按 TEST_PLAN.md 验证
     │
-    ▼ 开发完成
+    ▼ 测试通过
 Step 4: 审查（Reviewer）
     │
     ├── REVIEW.md == PASS / PASS WITH NOTES → 跳到 Step 6
@@ -146,15 +173,35 @@ Step 7: 完成汇报
 **失败处理**：
 - `validation.all_passed` 为 false → 告知用户失败原因（`validation.failed_checks`），**禁止进入 Step 2**
 
-**完成判定**：`environment.json` 存在且 `validation.all_passed` 为 true → 继续 Step 2
+**完成判定**：`environment.json` 存在且 `validation.all_passed` 为 true → 继续 Step 1.5
+
+#### Step 1.5：精度标准确认
+
+**触发条件**：Step 1 环境检查通过
+
+**执行步骤**：
+1. 向用户展示当前默认精度标准：
+   ```
+   当前精度标准：社区版（community）
+   - FP16: MERE < 2^-10 ≈ 0.000977, MARE < 10 * MERE
+   - FP32: MERE < 2^-13 ≈ 0.000122, MARE < 10 * MERE
+   - BF16: MERE < 2^-7 ≈ 0.00781, MARE < 10 * MERE
+   - INT: 精确匹配
+
+   如需使用企业版（enterprise）标准，请告知。
+   ```
+2. 等待用户确认或切换
+3. 将确认结果记录到 `ops/{operator_name}/docs/environment.json` 的 `precision_standard` 字段（`community` 或 `enterprise`）
+
+**完成判定**：用户已确认精度标准，`environment.json` 中 `precision_standard` 字段已写入 → 继续 Step 2
 
 #### Step 2：设计
 
-**触发条件**：environment.json 存在且 `validation.all_passed` 为 true
+**触发条件**：精度标准已确认
 **调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
-**完成判定**：`ops/{operator_name}/docs/DESIGN.md` 和 `ops/{operator_name}/docs/PLAN.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
+**完成判定**：`ops/{operator_name}/docs/DESIGN.md` 和 `ops/{operator_name}/docs/PLAN.md` 都存在；如果只输出了单文件，重新调用 designer 要求拆分
 
-#### Step 2.5：设计串讲（Architect ↔ Developer 质量关卡）
+#### Step 2.5：设计串讲（Designer ↔ Developer 质量关卡）
 
 **目的**：在开发之前，由 Developer 从开发者角度批判性审查设计，前移问题发现时间。
 
@@ -166,7 +213,7 @@ Step 7: 完成汇报
 2.5a: 调用 Developer Subagent（串讲模式）
       → 输出 WALKTHROUGH.md
       │
-2.5c: 调用 Architect Subagent（串讲回应模式）
+2.5c: 调用 Designer Subagent（串讲回应模式）
       │
 2.5d: 检查 WALKTHROUGH.md 中是否仍有未解决的分歧
       │
@@ -179,11 +226,50 @@ Step 7: 完成汇报
 
 **收敛控制**：严格 1 轮串讲，不做多轮往返。
 
+#### Step 2.8：测试用例设计
+
+**目的**：在开发前，先从测试视角审查设计的可测试性，再设计测试用例。
+
+**触发条件**：设计串讲完成（Step 2.5 通过）
+
+**子步骤与决策逻辑**：
+
+```
+2.8a: 调用 TestDesigner Subagent（可测试性串讲模式）
+      → 输出 WALKTHROUGH.md ## 可测试性串讲
+      │
+2.8a-check: 检查可测试性问题的严重程度
+      ├── 全部"建议"级 → 跳到 2.8b
+      └── 存在"阻塞"或"需讨论" → 继续 2.8a-respond
+      │
+2.8a-respond: 调用 Designer Subagent（串讲回应模式）
+      → 更新 WALKTHROUGH.md
+      │
+2.8a-arbitrate: 检查是否仍有未解决的分歧
+      ├── 无分歧 → 跳到 2.8b
+      └── 有分歧 → 查阅官方文档仲裁
+          → 裁决写入 WALKTHROUGH.md ## 可测试性串讲仲裁
+      │
+2.8b: 调用 TestDesigner Subagent（测试用例设计）
+      → 输出 TEST_PLAN.md + reference.py
+```
+
+**收敛控制**：严格 1 轮串讲，不做多轮往返。
+
+**调用模板**：[Step 2.8](workflows/task-prompts.md#step-28测试用例设计) — 读取此链接的完整内容作为 prompt
+
+**输出要求**：
+- `ops/{operator_name}/docs/WALKTHROUGH.md` — 追加 `## 可测试性串讲` 章节
+- `ops/{operator_name}/docs/TEST_PLAN.md` — 测试用例计划
+- `ops/{operator_name}/reference.py` — Reference 实现（可选，简单算子可省略）
+
+**完成判定**：WALKTHROUGH.md 包含 `## 可测试性串讲` 章节，且 TEST_PLAN.md 存在且包含 Random/Boundary/Extreme 三类用例
+
 #### Step 3：开发
 
-**触发条件**：设计完成（Step 2 + 2.5 通过）
+**触发条件**：测试用例设计完成（TEST_PLAN.md 存在）
 **调用模板**：[Step 3](workflows/task-prompts.md#step-3开发) — 读取此链接的完整内容作为 prompt
-**完成判定**：Developer 返回开发概要，代码文件存在于 `ops/{operator_name}/`
+**完成判定**：Developer 返回开发概要，代码文件存在，按 TEST_PLAN.md 验证通过
 
 #### Step 4：审查
 

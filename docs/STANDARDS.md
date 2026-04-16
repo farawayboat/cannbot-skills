@@ -191,13 +191,15 @@ skills:
 
 | 分类 | Agent 名称 | 核心职责 | 典型场景 |
 |------|-----------|---------|---------|
-| **架构类** | `ascendc-ops-architect` | 需求分析、方案设计、技术选型 | 新算子开发启动时 |
+| **分析类** | `ascendc-ops-analyst` | 需求收集、信息补全、环境确认 | 新算子开发启动时 |
+| **设计类** | `ascendc-ops-designer` | 方案实例化、API 选用、设计文档输出 | 需求分析完成后 |
 | **检视类** | `ascendc-ops-reviewer` | 代码检视、规范检查 | 开发完成后、上库前 |
 
 ### 参考示例
 
 查看 `ops/agents/` 目录下的 Agent 实现：
-- `ascendc-ops-architect` - 算子架构师
+- `ascendc-ops-analyst` - 算子需求分析师
+- `ascendc-ops-designer` - 算子设计师
 - `ascendc-ops-reviewer` - 算子代码检视
 
 ---
