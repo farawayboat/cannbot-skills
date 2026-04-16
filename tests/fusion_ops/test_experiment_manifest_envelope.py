@@ -66,16 +66,30 @@ def test_load_manifest_envelope_from_v2_json(tmp_path: Path):
 
 def test_registry_round_trip_registration_and_lookup():
     clear_registry()
+
+    def register_commands(_subparsers):
+        return None
+
+    def load_spec(_path):
+        return {"spec": "loaded"}
+
+    def dispatch(_args):
+        return 7
+
     plugin = BenchmarkPlugin(
         name="op_create",
-        description="create op benchmark",
-        entrypoint="scripts.fusion_ops.benchmarks.op_create:main",
+        register_commands=register_commands,
+        load_spec=load_spec,
+        dispatch=dispatch,
     )
 
     register_benchmark(plugin)
 
     assert get_benchmark("op_create") is plugin
     assert list_benchmarks() == {"op_create": plugin}
+    assert plugin.register_commands is register_commands
+    assert plugin.load_spec is load_spec
+    assert plugin.dispatch is dispatch
 
 
 def test_missing_benchmark_raises_key_error():
