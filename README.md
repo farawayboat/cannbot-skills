@@ -4,18 +4,26 @@
 
 ### 项目定位
 
-**CANNBot** 是面向CANN开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的Skills模块，目前已实现 Ascend C / PyPTO 算子开发全流程覆盖，未来将拓展至 CANN 更多技术领域。
+**CANNBot** 是面向CANN开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的Skills模块，目前已覆盖 Ascend C / PyPTO 算子开发全流程和 NPU 模型推理端到端优化。
 
 ### 目标用户
 
 - CANN 社区开发者
 - 昇腾 NPU 平台 AI 应用开发者
 - Ascend C / PyPTO 算子开发者
+- 使用昇腾 NPU 进行模型推理优化的开发者
 - 希望贡献 Skills / Agents 的社区贡献者
 
 &nbsp;
 
 ## 🔥 最新动态
+
+### 【2026-04-16】
+#### 新特性 New Features
+- 【插件安装，Plugin】新增 Plugin 化安装体系，支持 Claude Code 和 OpenCode 两种插件安装方式，支持按 Team 精简安装，会话启动时自动注入 CANNBot 上下文
+- 【模型推理优化】新增 NPU 模型推理端到端优化 Skill 体系，覆盖框架适配、并行策略、KVCache/FA、融合算子、图模式适配等完整优化链路
+- 【模型推理优化】新增 3 个 SubAgent（analyzer / implementer / reviewer），支持多角色协同的阶段化优化工作流
+- 【模型推理优化】新增 infer-model-optimize-team，通过 init.sh 一键安装推理优化环境
 
 ### 【2026-04-14】
 #### 新特性 New Features
@@ -51,7 +59,53 @@
 
 ## ⚡️快速开始
 
-### 方式一：脚本安装（推荐）
+### 方式一：Plugin 安装（推荐）
+
+#### Claude Code
+
+```bash
+# 注册 marketplace（首次）
+/plugin marketplace add https://gitcode.com/cann/skills.git
+# 安装 Ascend C 算子直调开发
+/plugin install ops-direct-invoke@cannbot
+# 或安装 PyPTO 算子开发
+/plugin install pypto-op-orchestrator@cannbot
+# 激活插件（加载 Skills/Agents/Hooks）
+/reload-plugins
+# 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
+# 方式 a：新开会话（推荐，自然触发 SessionStart）
+# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
+```
+
+#### OpenCode
+
+```bash
+# 项目级安装
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
+# 全局安装（所有项目可用）
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
+```
+
+安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
+```json
+{
+  "plugin": [["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
+}
+```
+
+| Team | Agents | Skills |
+|------|--------|--------|
+| `all` | 8 | 25 |
+| `ops-direct-invoke`（默认） | 3 | 11 |
+| `pypto-op-orchestrator` | 3 | 8 |
+
+也可让 OpenCode 自动安装：
+```bash
+Fetch and follow instructions from https://gitcode.com/cann/skills/blob/.opencode/INSTALL.md
+```
+
+
+### 方式二：脚本安装
 
 **Ascend C 算子开发**
 
@@ -77,7 +131,20 @@ bash init.sh project claude     # Claude Code 用户
 
 详细说明见 [ops/teams/pypto-op-orchestrator/quickstart.md](ops/teams/pypto-op-orchestrator/quickstart.md)。
 
-### 方式二：手动安装
+**NPU 模型推理优化**
+
+适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
+
+```bash
+git clone https://gitcode.com/cann/skills.git
+cd skills/model/teams/infer-model-optimize-team
+bash init.sh project opencode   # OpenCode 用户（默认）
+bash init.sh project claude     # Claude Code 用户
+```
+
+详细说明见 [model/teams/infer-model-optimize-team/quickstart.md](model/teams/infer-model-optimize-team/quickstart.md)。
+
+### 方式三：手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
@@ -112,7 +179,13 @@ skills/
 │       ├── ops-direct-invoke/   # 算子 <<<>>> 直调开发流程
 │       └── pypto-op-orchestrator/  # PyPTO 算子开发流程
 ├── ops-lab/               # 算子 Skills/Agents（实验/非正式版）
-├── model/                 # 模型优化
+├── model/                 # 模型推理优化
+│   ├── skills/            # 推理优化技能模块
+│   ├── agents/            # 子 Agent（analyzer / implementer / reviewer）
+│   └── teams/             # 多 Agent 协同
+│       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
+│           ├── model-infer-optimize/   # 工作流入口 Skill
+│           └── hooks/                  # Hook 约束脚本
 └── tests/                 # 自动化测试框架
 ```
 
@@ -277,6 +350,22 @@ skills/
 | **pypto-op-perf-tune** | 算子性能分析与自动调优 |
 
 &nbsp;
+### NPU 模型推理优化
+
+| Skill | 功能 |
+|-------|------|
+| **model-infer-optimize** | 端到端优化编排入口，阶段 0-5 全流程 |
+| **model-infer-migrator** | 框架适配与部署基线建立 |
+| **model-infer-parallel-analysis** | 并行策略分析（TP/EP/DP） |
+| **model-infer-parallel-impl** | 并行切分实施 |
+| **model-infer-kvcache** | KVCache 优化 + FA 替换 |
+| **model-infer-fusion** | torch_npu 融合算子分析与替换 |
+| **model-infer-graph-mode** | torch.compile 图模式适配 |
+| **model-infer-precision-debug** | NPU 推理精度诊断 |
+| **model-infer-runtime-debug** | NPU 运行时错误诊断 |
+| **model-infer-multi-stream** | 多流并行优化 |
+| **model-infer-prefetch** | 权重预取适配 |
+| **model-infer-superkernel** | SuperKernel 适配 |
 
 ## 🚀 Agents 智能代理
 
@@ -299,6 +388,13 @@ skills/
 | **pypto-op-perf-tuner** | 性能分析与调优 |
 
 &nbsp;
+### NPU 模型推理优化
+
+| Agent | 功能 |
+|-------|------|
+| **model-infer-analyzer** | 模型分析、方案设计、并行策略推荐 |
+| **model-infer-implementer** | 代码改造、调试修复 |
+| **model-infer-reviewer** | 精度验证、性能对比 |
 
 ## 🛠️ 测试框架
 
@@ -326,15 +422,15 @@ skills/
 &nbsp;
 
 ## 🤝 联系我们
- 	 
+   
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
- 	 
+   
 ### 需求、问题、咨询、任务、文档
 通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
- 	 
+   
 ### 社区互动
 通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
- 	 
+   
 ### 微信群
 ![](./docs/contact-us.jpg)
 
