@@ -753,91 +753,97 @@ def cmd_isolate(args):
         sys.exit(1)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Experiment framework for operator benchmarking")
+BENCHMARK_COMMANDS = (
+    "run",
+    "eval",
+    "report",
+    "status",
+    "analyze",
+    "optimize",
+    "auto",
+    "qualify",
+    "resume",
+)
+
+
+def _load_benchmark_from_manifest(manifest: str | Path):
+    from .benchmarks import load_builtin_benchmarks
+    from .manifest_envelope import load_manifest_envelope
+    from .registry import get_benchmark
+
+    load_builtin_benchmarks()
+    manifest_path = Path(manifest)
+    envelope = load_manifest_envelope(manifest_path)
+    plugin = get_benchmark(envelope.benchmark)
+    spec = plugin.load_spec(manifest_path)
+    return manifest_path, envelope, plugin, spec
+
+
+def dispatch_benchmark_command(args):
+    """Dispatch a benchmark command using the manifest envelope registry."""
+
+    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args.manifest)
+    args.manifest = str(manifest_path)
+    args.manifest_path = manifest_path
+    args.envelope = envelope
+    args.benchmark_plugin = plugin
+    args.benchmark_spec = spec
+    return plugin.dispatch(args)
+
+
+def cmd_benchmarks(_args):
+    """List registered benchmark plugins."""
+
+    from .benchmarks import load_builtin_benchmarks
+    from .registry import list_benchmarks
+
+    load_builtin_benchmarks()
+    names = sorted(list_benchmarks())
+    if not names:
+        print("No benchmarks registered.")
+        return 0
+
+    for name in names:
+        print(name)
+    return 0
+
+
+def cmd_validate_manifest(args):
+    """Validate that a manifest envelope resolves to a registered benchmark."""
+
+    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args.manifest)
+    print(f"Manifest: {manifest_path}")
+    print(f"Schema version: {envelope.schema_version}")
+    print(f"Benchmark: {envelope.benchmark}")
+    print(f"Runtime provider: {envelope.runtime.provider}")
+    print(f"Plugin: {plugin.name}")
+    print(f"Spec type: {type(spec).__name__}")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(description="Experiment framework root CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_run = sub.add_parser("run", help="Full experiment: generate + evaluate + report")
-    p_run.add_argument("manifest", help="Path to experiment.json")
-    p_run.add_argument("--op", default=None, help="Run only this operator")
-    p_run.add_argument("--workers", type=int, default=None,
-                        help="Max parallel generation workers (default: number of operators)")
-    p_run.add_argument("--skip-compile", action="store_true",
-                        help="Skip compilation, use AI code review instead")
+    p_benchmarks = sub.add_parser("benchmarks", help="List available benchmark plugins")
+    p_benchmarks.set_defaults(handler=cmd_benchmarks)
 
-    p_eval = sub.add_parser("eval", help="Evaluate only (skip generation)")
-    p_eval.add_argument("manifest", help="Path to experiment.json")
-    p_eval.add_argument("--op", default=None, help="Evaluate only this operator")
+    p_validate = sub.add_parser("validate-manifest", help="Validate a benchmark manifest envelope")
+    p_validate.add_argument("manifest", help="Path to benchmark manifest JSON")
+    p_validate.set_defaults(handler=cmd_validate_manifest)
 
-    p_report = sub.add_parser("report", help="Regenerate summary from existing reports")
-    p_report.add_argument("manifest", help="Path to experiment.json")
-
-    p_status = sub.add_parser("status", help="Show experiment progress")
-    p_status.add_argument("manifest", help="Path to experiment.json")
-
-    p_analyze = sub.add_parser("analyze", help="Run deep post-mortem analysis")
-    p_analyze.add_argument("manifest", help="Path to experiment.json")
-    p_analyze.add_argument("--op", default=None, help="Analyze only this operator")
-    p_analyze.add_argument("--gen-results", default=None,
-                           help="Path to gen_results.json (default: auto-detect)")
-
-    p_optimize = sub.add_parser("optimize", help="Run optimizer agent on analysis results")
-    p_optimize.add_argument("manifest", help="Path to experiment.json")
-    p_optimize.add_argument("--dry-run", action="store_true",
-                            help="Generate plan only, do not execute")
-    p_optimize.add_argument("--auto-only", action="store_true",
-                            help="Execute auto_apply items only, skip needs_review proposals")
-    p_optimize.add_argument("--apply-reviewed", action="store_true",
-                            help="Also execute needs_review items (after human review)")
-
-    p_auto = sub.add_parser("auto", help="Closed-loop: run → analyze → optimize → re-run all")
-    p_auto.add_argument("manifest", help="Path to experiment.json")
-    p_auto.add_argument("--max-rounds", type=int, default=3,
-                        help="Maximum optimization rounds (default: 3)")
-    p_auto.add_argument("--workers", type=int, default=None,
-                        help="Max parallel generation workers")
-    p_auto.add_argument("--skip-compile", action="store_true",
-                        help="Skip compilation, use AI code review instead")
-
-    # qualify subcommand
-    p_qualify = sub.add_parser("qualify", help="Pre-scan operators: compile check + performance baseline")
-    p_qualify.add_argument("manifest", nargs="?", default=None,
-                           help="Path to experiment.json (manifest mode). "
-                                "Omit to use filter mode.")
-    p_qualify.add_argument("--platform", default=None,
-                           help="Target platform, e.g. ascend950 or ascend910b (filter mode)")
-    p_qualify.add_argument("--pattern", default=None,
-                           help="Comma-separated pattern types, e.g. elementwise,activation (filter mode)")
-    p_qualify.add_argument("--repo", default=None,
-                           help="Comma-separated repo names, e.g. ops-math,ops-nn (filter mode)")
-    p_qualify.add_argument("--complexity", default=None,
-                           help="Complexity range, e.g. 0-2 (filter mode)")
-    p_qualify.add_argument("--cann", default=None,
-                           help="Path to CANN installation root (default: from config or $ASCEND_HOME_PATH)")
-    p_qualify.add_argument("--out", default="qualified.json",
-                           help="Output path for qualified manifest JSON (default: qualified.json)")
-
-    # history subcommand
     p_history = sub.add_parser("history", help="List experiment run history")
     p_history.add_argument("--experiment-id", default=None,
                            help="Filter by experiment ID")
+    p_history.set_defaults(handler=cmd_history)
 
-    # compare subcommand
     p_compare = sub.add_parser("compare", help="Compare two experiment runs")
     p_compare.add_argument("run1", help="First run ID")
     p_compare.add_argument("run2", help="Second run ID")
     p_compare.add_argument("--out", default=None,
                            help="Save comparison Markdown to this file")
+    p_compare.set_defaults(handler=cmd_compare)
 
-    # resume subcommand
-    p_resume = sub.add_parser("resume", help="Resume an interrupted experiment run")
-    p_resume.add_argument("run_dir", help="Path to the run directory (contains progress.json)")
-    p_resume.add_argument("--manifest", default=None,
-                          help="Path to experiment.json (required if manifest.json not in run_dir)")
-    p_resume.add_argument("--retry-failed", action="store_true",
-                          help="Retry previously failed operators")
-
-    # isolate subcommand
     p_isolate = sub.add_parser("isolate", help="Manage sandbox isolation environments")
     p_isolate.add_argument("action", choices=["create", "collect", "cleanup"],
                            help="Action to perform")
@@ -852,25 +858,31 @@ def main():
                            help="Repo name for the operator (required for collect)")
     p_isolate.add_argument("--category", default=None,
                            help="Category subdirectory (required for collect)")
+    p_isolate.set_defaults(handler=cmd_isolate)
 
-    args = parser.parse_args()
+    for command in BENCHMARK_COMMANDS:
+        benchmark_parser = sub.add_parser(
+            command,
+            help=f"Dispatch '{command}' to the selected benchmark plugin",
+        )
+        benchmark_parser.add_argument("manifest", help="Path to benchmark manifest JSON")
+        benchmark_parser.set_defaults(handler=dispatch_benchmark_command)
 
-    dispatch = {
-        "run": cmd_run,
-        "eval": cmd_eval,
-        "report": cmd_report,
-        "status": cmd_status,
-        "analyze": cmd_analyze,
-        "optimize": cmd_optimize,
-        "auto": cmd_auto,
-        "qualify": cmd_qualify,
-        "history": cmd_history,
-        "compare": cmd_compare,
-        "resume": cmd_resume,
-        "isolate": cmd_isolate,
-    }
-    dispatch[args.command](args)
+    return parser
+
+
+def main(argv=None):
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    handler = getattr(args, "handler", None)
+    if handler is None:
+        parser.error(f"no handler configured for command: {args.command}")
+
+    result = handler(args)
+    if result is None:
+        return 0
+    return int(result)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
