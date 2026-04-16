@@ -10,6 +10,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+import scripts.fusion_ops.experiment as experiment_pkg
 from scripts.fusion_ops.experiment.manifest_envelope import (
     ManifestEnvelope,
     RuntimeConfig,
@@ -24,6 +25,18 @@ from scripts.fusion_ops.experiment.registry import (
 )
 
 
+@pytest.fixture(autouse=True)
+def isolate_registry_state():
+    snapshot = list_benchmarks()
+    clear_registry()
+    try:
+        yield
+    finally:
+        clear_registry()
+        for plugin in snapshot.values():
+            register_benchmark(plugin)
+
+
 def test_load_manifest_envelope_from_v2_json(tmp_path: Path):
     manifest_path = tmp_path / "manifest.json"
     manifest_payload = {
@@ -36,6 +49,9 @@ def test_load_manifest_envelope_from_v2_json(tmp_path: Path):
         "runtime": {
             "provider": "codex",
             "model": "gpt-5.4",
+            "sandbox_mode": "sandbox",
+            "max_turns": 12,
+            "allowed_tools": ["read_file", "bash"],
         },
         "spec": {
             "target_soc": "ascend950",
@@ -55,9 +71,9 @@ def test_load_manifest_envelope_from_v2_json(tmp_path: Path):
         runtime=RuntimeConfig(
             provider="codex",
             model="gpt-5.4",
-            sandbox_mode=None,
-            max_turns=None,
-            allowed_tools=None,
+            sandbox_mode="sandbox",
+            max_turns=12,
+            allowed_tools=["read_file", "bash"],
         ),
         spec={"target_soc": "ascend950"},
         source_path=manifest_path,
@@ -65,8 +81,6 @@ def test_load_manifest_envelope_from_v2_json(tmp_path: Path):
 
 
 def test_registry_round_trip_registration_and_lookup():
-    clear_registry()
-
     def register_commands(_subparsers):
         return None
 
@@ -92,8 +106,37 @@ def test_registry_round_trip_registration_and_lookup():
     assert plugin.dispatch is dispatch
 
 
-def test_missing_benchmark_raises_key_error():
-    clear_registry()
+def test_duplicate_benchmark_registration_raises():
+    def register_commands(_subparsers):
+        return None
 
+    def load_spec(_path):
+        return {"spec": "loaded"}
+
+    def dispatch(_args):
+        return 7
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=register_commands,
+        load_spec=load_spec,
+        dispatch=dispatch,
+    )
+
+    register_benchmark(plugin)
+
+    with pytest.raises(ValueError, match=r"^benchmark already registered: op_create$"):
+        register_benchmark(plugin)
+
+
+def test_missing_benchmark_raises_key_error():
     with pytest.raises(KeyError, match=r"^'unknown benchmark: missing_benchmark'$"):
         get_benchmark("missing_benchmark")
+
+
+def test_package_re_exports():
+    assert experiment_pkg.ManifestEnvelope is ManifestEnvelope
+    assert experiment_pkg.RuntimeConfig is RuntimeConfig
+    assert experiment_pkg.load_manifest_envelope is load_manifest_envelope
+    assert experiment_pkg.BenchmarkPlugin is BenchmarkPlugin
+    assert experiment_pkg.register_benchmark is register_benchmark
