@@ -172,6 +172,43 @@ def test_save_gen_results_is_local_and_does_not_use_root_helper(tmp_path: Path, 
     assert json.loads(result_path.read_text(encoding="utf-8")) == gen_results
 
 
+def test_optimizer_add_expected_input_uses_fusion_ops_expected_inputs_path(tmp_path: Path, monkeypatch):
+    from scripts.fusion_ops.experiment.benchmarks.op_create import optimizer
+
+    monkeypatch.setattr(optimizer, "PROJECT_ROOT", tmp_path)
+    target = tmp_path / "scripts" / "fusion_ops" / "generate" / "expected_inputs.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        'EXPECTED_INPUTS = {\n'
+        '    "implement": [\n'
+        "    ],\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    assert optimizer._resolve_target_file({"change_type": "add_expected_input"}) == target
+    assert optimizer._apply_single_expected_input(
+        "implement",
+        {"name": "relu", "path_fragment": "ops-nn/activation/relu", "required": True},
+    )
+    assert "ops-nn/activation/relu" in target.read_text(encoding="utf-8")
+
+
+def test_build_cannsim_env_uses_passed_cann_root_for_driver_paths(monkeypatch):
+    from scripts.fusion_ops.experiment.benchmarks.op_create import cannsim
+
+    monkeypatch.setattr(cannsim.cfg, "cann_home", Path("/global/Ascend/ascend-toolkit/latest"))
+    custom_cann = Path("/custom/Ascend/ascend-toolkit/latest")
+
+    env = cannsim._build_cannsim_env(custom_cann, "vendor_math", "Ascend950")
+
+    ld_paths = env["LD_LIBRARY_PATH"].split(":")
+    assert "/custom/Ascend/driver/lib64" in ld_paths
+    assert "/custom/Ascend/driver/lib64/common" in ld_paths
+    assert "/custom/Ascend/driver/lib64/driver" in ld_paths
+    assert "/global/Ascend/driver/lib64" not in ld_paths
+
+
 def test_cmd_auto_saves_reviewed_results(tmp_path: Path, monkeypatch):
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text("{}", encoding="utf-8")

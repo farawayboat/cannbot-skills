@@ -55,6 +55,7 @@ def _build_cannsim_env(cann: Path, vendor: str, soc: str) -> dict:
     6. driver stubs
     """
     vendor_path = cann / "opp" / "vendors" / vendor
+    driver_lib = cann.parent.parent / "driver" / "lib64"
 
     camodel_subdir = SOC_CAMODEL_MAP.get(soc, "Ascend950PR_9599")
     camodel = cann / "tools" / "simulator" / camodel_subdir / "camodel"
@@ -68,9 +69,9 @@ def _build_cannsim_env(cann: Path, vendor: str, soc: str) -> dict:
         f"{vendor_path}/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64",
         f"{cann}/lib64/plugin/opskernel",
         f"{cann}/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64",
-        str(cfg.cann_home.parent.parent / "driver" / "lib64"),
-        str(cfg.cann_home.parent.parent / "driver" / "lib64" / "common"),
-        str(cfg.cann_home.parent.parent / "driver" / "lib64" / "driver"),
+        str(driver_lib),
+        str(driver_lib / "common"),
+        str(driver_lib / "driver"),
     ]
 
     return {

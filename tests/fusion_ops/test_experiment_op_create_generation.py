@@ -304,6 +304,85 @@ def test_run_generation_with_progress_keeps_going_after_operator_failure(monkeyp
     assert ("failed", "add") in progress_events
 
 
+def test_cmd_run_v1_manifest_maps_legacy_backend_to_valid_runtime_provider(
+    monkeypatch, tmp_path: Path
+):
+    from scripts.fusion_ops.experiment import __main__ as experiment_main
+    from scripts.fusion_ops.experiment.benchmarks.op_create import orchestrator
+
+    source_manifest = (
+        PROJECT_ROOT
+        / "scripts"
+        / "fusion_ops"
+        / "experiment"
+        / "benchmarks"
+        / "op_create"
+        / "manifests"
+        / "smoke_test.json"
+    )
+    payload = json.loads(source_manifest.read_text(encoding="utf-8"))
+    spec = payload["spec"]
+
+    seen: list[str] = []
+
+    def fake_run_session(request, *, runtime_provider):
+        seen.append(runtime_provider)
+        return SimpleNamespace(
+            success=True,
+            output="ok",
+            log_file=str(tmp_path / "session.log"),
+            duration=0.5,
+            timed_out=False,
+            runtime=runtime_provider,
+            session_id="session-compat",
+            trace_ref=None,
+            metadata={},
+        )
+
+    class FakeCLI:
+        @staticmethod
+        def cmd_run(args):
+            operator = args.benchmark_spec.spec.operators[0]
+            orchestrator.run_operator_session(operator, args.benchmark_spec, output_dir=tmp_path / operator.op_name)
+            return 0
+
+    monkeypatch.setattr(orchestrator, "run_session", fake_run_session)
+    monkeypatch.setattr(experiment_main, "_op_create_cli", lambda: FakeCLI)
+
+    for backend, expected_provider in [("minimax", "opencode"), ("cannsim", "claude")]:
+        manifest_path = tmp_path / f"{backend}.json"
+        manifest_path.write_text(
+            json.dumps(
+                {
+                    "experiment_id": f"compat-{backend}",
+                    "description": "compat test",
+                    "backend": backend,
+                    "model": "",
+                    "cann": spec["cann"],
+                    "target_soc": spec["target_soc"],
+                    "operators": spec["operators"],
+                    "test_matrix": spec["test_matrix"],
+                    "scoring": spec["scoring"],
+                    "thresholds": spec["thresholds"],
+                    "skip_compile": spec.get("skip_compile", False),
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        result = experiment_main.cmd_run(
+            Namespace(
+                manifest=str(manifest_path),
+                op=None,
+                workers=1,
+                skip_compile=False,
+            )
+        )
+
+        assert result == 0
+        assert seen[-1] == expected_provider
+
+
 def _write_codex_manifest(path: Path, *, runtime_model: str) -> Path:
     source_manifest = (
         PROJECT_ROOT

@@ -31,8 +31,21 @@ def _compat_op_create_spec(manifest_path: Path):
     from .benchmarks.op_create.types import OpCreateManifest, OpCreateSpec, OperatorSpec, TestMatrixSpec
     from .manifest import Experiment
     from .manifest_envelope import ManifestEnvelope, RuntimeConfig
+    from scripts.fusion_ops.generate.pipeline import OPENCODE_MODELS
 
     experiment = Experiment.load(manifest_path)
+    legacy_backend = (experiment.backend or "").strip().lower()
+    if legacy_backend in {"codex", "claude", "opencode"}:
+        provider = legacy_backend
+        model = experiment.model or ""
+    elif legacy_backend in OPENCODE_MODELS:
+        provider = "opencode"
+        model = experiment.model or OPENCODE_MODELS[legacy_backend]
+    else:
+        # Legacy eval backends like cannsim/pytorch previously fell back to Claude.
+        provider = "claude"
+        model = experiment.model or ""
+
     envelope = ManifestEnvelope(
         schema_version=1,
         benchmark="op_create",
@@ -41,8 +54,8 @@ def _compat_op_create_spec(manifest_path: Path):
             "description": experiment.description,
         },
         runtime=RuntimeConfig(
-            provider=experiment.backend or "claude",
-            model=experiment.model or "",
+            provider=provider,
+            model=model,
         ),
         spec={},
         source_path=manifest_path,
