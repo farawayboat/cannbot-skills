@@ -10,6 +10,8 @@
 # - MAJOR (1st digit): Breaking team interface changes (not auto-detected)
 #
 # Version state is stored in tests/.version-state/<team-name>.json
+#
+# Supports incremental testing via INCREMENTAL_TEAMS environment variable.
 # =============================================================================
 
 set -euo pipefail
@@ -23,18 +25,25 @@ echo "Validates plugin.json version correctness against dependency changes."
 echo "Run time: ~5 seconds (no CLI needed)"
 echo ""
 
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed teams"
+    echo ""
+fi
+
 TEAM_BASE="$SKILLS_DIR/ops/teams"
 
 # Counters
 total_teams=0
 pass_count=0
 fail_count=0
+skip_count=0
 
-# Get all teams dynamically
-ALL_TEAMS=$(get_all_teams)
-total_teams=$(echo "$ALL_TEAMS" | wc -l)
+# Get teams to test (filtered if in incremental mode)
+TEAMS_TO_TEST=$(get_teams_to_test)
+total_teams=$(echo "$TEAMS_TO_TEST" | grep -c . || echo "0")
 
-echo "Found $total_teams teams to check"
+echo "Teams to check: $total_teams"
 echo ""
 
 # ============================================
@@ -165,7 +174,16 @@ EOF
 # ============================================
 print_section_header "Version Check"
 
-for team in $ALL_TEAMS; do
+for team in $TEAMS_TO_TEST; do
+    [ -z "$team" ] && continue
+
+    # In incremental mode, check if this team should be tested
+    if is_incremental_mode && ! should_test_team "$team"; then
+        print_skip "$team: Not in changed list"
+        ((skip_count++)) || true
+        continue
+    fi
+
     print_section "Team: $team"
 
     plugin_json=$(get_team_plugin_json "$team")
@@ -364,7 +382,14 @@ for manifest_file in "$PACKAGE_JSON" "$MARKETPLACE_JSON"; do
 
     manifest_fail=false
 
-    for team in $ALL_TEAMS; do
+    for team in $TEAMS_TO_TEST; do
+        [ -z "$team" ] && continue
+
+        # In incremental mode, skip teams not in the changed list
+        if is_incremental_mode && ! should_test_team "$team"; then
+            continue
+        fi
+
         plugin_json=$(get_team_plugin_json "$team")
         [ -z "$plugin_json" ] || [ ! -f "$plugin_json" ] && continue
 
@@ -411,6 +436,7 @@ echo ""
 echo "  Total teams: $total_teams"
 echo -e "  ${GREEN}Passed:${NC}   $pass_count"
 echo -e "  ${RED}Failed:${NC}   $fail_count"
+[ $skip_count -gt 0 ] && echo -e "  ${YELLOW}Skipped:${NC}  $skip_count"
 echo ""
 
 if [ $fail_count -gt 0 ]; then

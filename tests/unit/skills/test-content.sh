@@ -8,6 +8,8 @@
 # - S-CON-02: description contains trigger keywords
 # - S-CON-03: description contains trigger conditions (recommended)
 # - S-CON-04: naming follows prefix convention
+#
+# Supports incremental testing via INCREMENTAL_SKILLS environment variable.
 # =============================================================================
 
 set -euo pipefail
@@ -21,31 +23,48 @@ echo "This test validates content quality for all skills."
 echo "Run time: ~15 seconds (no CLI needed)"
 echo ""
 
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed skills"
+    echo ""
+fi
+
 # Counters
 total_skills=0
 pass_count=0
 fail_count=0
+skip_count=0
 
-# Get all skills dynamically
-ALL_SKILLS=$(get_all_skills)
-total_skills=$(echo "$ALL_SKILLS" | wc -l)
+# Get skills to test (filtered if in incremental mode)
+SKILLS_TO_TEST=$(get_skills_to_test)
+total_skills=$(echo "$SKILLS_TO_TEST" | grep -c . || echo "0")
 
-echo "Found $total_skills skills"
+echo "Skills to test: $total_skills"
 echo ""
 
 # ============================================
-# Validate all skills content
+# Validate skills content
 # ============================================
 print_section_header "Test: Skill Content (S-CON-01 to S-CON-04)"
 
-for skill in $ALL_SKILLS; do
-    skill_file=$(find_skill_file "$skill")
-    
-    if [ ! -f "$skill_file" ]; then
-        print_skip "$skill: SKILL.md not found"
+for skill in $SKILLS_TO_TEST; do
+    [ -z "$skill" ] && continue
+
+    # In incremental mode, check if this skill should be tested
+    if is_incremental_mode && ! should_test_skill "$skill"; then
+        print_skip "$skill: Not in changed list"
+        ((skip_count++)) || true
         continue
     fi
-    
+
+    skill_file=$(find_skill_file "$skill")
+
+    if [ ! -f "$skill_file" ]; then
+        print_skip "$skill: SKILL.md not found"
+        ((skip_count++)) || true
+        continue
+    fi
+
     if validate_skill_content "$skill_file"; then
         ((pass_count++)) || true
     else
@@ -65,6 +84,7 @@ echo ""
 echo "  Total skills: $total_skills"
 echo -e "  ${GREEN}Passed:${NC}       $pass_count"
 echo -e "  ${RED}Failed:${NC}       $fail_count"
+echo -e "  ${YELLOW}Skipped:${NC}      $skip_count"
 echo ""
 
 if [ $fail_count -gt 0 ]; then

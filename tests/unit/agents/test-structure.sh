@@ -12,6 +12,8 @@
 # - A-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - A-STR-07: description length 1-1024 characters
 # - A-STR-08: All links point to existing files
+#
+# Supports incremental testing via INCREMENTAL_AGENTS environment variable.
 # =============================================================================
 
 set -euo pipefail
@@ -25,18 +27,25 @@ echo "This test validates structure for all agents."
 echo "Run time: ~15 seconds (no CLI needed)"
 echo ""
 
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed agents"
+    echo ""
+fi
+
 # Counters
 total_agents=0
 structure_pass=0
 structure_fail=0
 link_pass=0
 link_fail=0
+skip_count=0
 
-# Get all agents dynamically
-ALL_AGENTS=$(get_all_agents)
-total_agents=$(echo "$ALL_AGENTS" | wc -l)
+# Get agents to test (filtered if in incremental mode)
+AGENTS_TO_TEST=$(get_agents_to_test)
+total_agents=$(echo "$AGENTS_TO_TEST" | grep -c . || echo "0")
 
-echo "Found $total_agents agents"
+echo "Agents to test: $total_agents"
 echo ""
 
 # ============================================
@@ -44,14 +53,24 @@ echo ""
 # ============================================
 print_section_header "Test: Agent Structure (A-STR-01 to A-STR-07)"
 
-for agent in $ALL_AGENTS; do
-    agent_file=$(find_agent_file "$agent")
-    
-    if [ ! -f "$agent_file" ]; then
-        print_skip "$agent: AGENT.md not found"
+for agent in $AGENTS_TO_TEST; do
+    [ -z "$agent" ] && continue
+
+    # In incremental mode, check if this agent should be tested
+    if is_incremental_mode && ! should_test_agent "$agent"; then
+        print_skip "$agent: Not in changed list"
+        ((skip_count++)) || true
         continue
     fi
-    
+
+    agent_file=$(find_agent_file "$agent")
+
+    if [ ! -f "$agent_file" ]; then
+        print_skip "$agent: AGENT.md not found"
+        ((skip_count++)) || true
+        continue
+    fi
+
     if validate_agent_structure "$agent_file"; then
         ((structure_pass++)) || true
     else
@@ -67,6 +86,13 @@ echo ""
 print_section_header "Test: Link Validity (A-STR-08)"
 
 while IFS=: read -r aname apath; do
+    [ -z "$aname" ] && continue
+
+    # In incremental mode, only check links for changed agents
+    if is_incremental_mode && ! should_test_agent "$aname"; then
+        continue
+    fi
+
     if [ -f "$apath" ]; then
         if check_file_links "$apath" "agent"; then
             ((link_pass++)) || true
@@ -88,6 +114,7 @@ echo ""
 echo "  Total agents: $total_agents"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+[ $skip_count -gt 0 ] && echo -e "  ${YELLOW}Skipped:${NC}        $skip_count"
 echo ""
 
 if [ $((structure_fail + link_fail)) -gt 0 ]; then

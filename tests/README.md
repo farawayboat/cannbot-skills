@@ -21,6 +21,9 @@
 # 运行全量测试
 ./run-tests.sh --integration
 
+# 增量测试（仅测试变更的组件，适用于 CI/CD）
+./run-tests.sh --incremental-ci
+
 # 查看可用测试
 ./run-tests.sh --list
 
@@ -40,9 +43,13 @@ tests/
 │   ├── skills/
 │   │   ├── test-structure.sh  # Skill 结构验证
 │   │   └── test-content.sh    # Skill 内容验证
-│   └── agents/
-│       ├── test-structure.sh  # Agent 结构验证
-│       └── test-content.sh    # Agent 内容验证
+│   ├── agents/
+│   │   ├── test-structure.sh  # Agent 结构验证
+│   │   └── test-content.sh    # Agent 内容验证
+│   └── teams/
+│       ├── test-structure.sh  # Team 结构验证
+│       ├── test-content.sh    # Team 内容验证
+│       └── test-version.sh    # Team 版本看护
 │
 ├── behavior/                  # L2 行为测试（需要 CLI，1-5 min）
 │   └── skills/
@@ -293,6 +300,14 @@ custom:
 | `--list`, `-l` | 列出所有可用测试 |
 | `--help`, `-h` | 显示帮助信息 |
 
+### 增量测试参数（CI/CD）
+
+| 参数 | 说明 |
+|------|------|
+| `--incremental-ci` | 启用增量测试模式，仅测试变更的 skill/agent/team |
+| `--base-branch BRANCH` | 指定对比的基础分支（默认: master） |
+| `--force-full` | 强制运行全量测试，即使启用了增量模式 |
+
 ## 环境变量
 
 | 变量 | 说明 |
@@ -300,6 +315,83 @@ custom:
 | `NO_COLOR` | 设置后禁用彩色输出 |
 | `FORCE_COLOR` | 设置为 `1` 强制启用彩色输出（适用于 CI/非 TTY 环境） |
 | `PARALLEL_JOBS` | 并行测试数量（默认: 4） |
+| `BASE_BRANCH` | 增量测试的基础分支（默认: master） |
+
+## CI/CD 集成
+
+### 增量测试
+
+增量测试功能用于 PR 流水线，仅测试发生变更的组件：
+
+```bash
+# 在 CI 中运行增量测试
+./run-tests.sh --incremental-ci --platform none --output json
+```
+
+**工作原理：**
+
+1. 通过 `git diff` 检测变更文件
+2. 解析变更文件，识别受影响的 skill/agent/team
+3. 只运行与变更相关的测试
+
+**自动回退场景：**
+
+当检测到以下变更时，自动运行全量测试：
+
+| 变更类型 | 说明 |
+|---------|------|
+| 测试框架变更 | `tests/` 目录、`test-helpers.sh` 等 |
+| 配置文件变更 | `package.json`、`.claude-plugin/` 等 |
+| Git 不可用 | 非 Git 仓库或无法检测变更 |
+
+### GitHub Actions 示例
+
+```yaml
+name: Test Skills
+
+on:
+  pull_request:
+    branches: [master]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # 需要完整历史用于增量检测
+
+      - name: Run Incremental Tests
+        run: |
+          cd skills/tests
+          ./run-tests.sh --incremental-ci --platform none --output json > results.json
+
+      - name: Upload Results
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: skills/tests/results.json
+```
+
+### 变更检测示例
+
+```
+=== Incremental Test Analysis ===
+
+Base branch: master
+
+  [SKILL] ascendc-runtime-debug <- skills/ascendc-runtime-debug/SKILL.md
+  [SKILL] ascendc-api-best-practices <- skills/ascendc-api-best-practices/references/api.md
+  [AGENT] ops-debug-agent <- agents/ops-debug-agent/AGENT.md
+  [TEAM] ops-direct-invoke <- teams/ops-direct-invoke/AGENTS.md
+
+Changed components:
+  Skills: ascendc-runtime-debug ascendc-api-best-practices
+  Agents: ops-debug-agent
+  Teams: ops-direct-invoke
+
+Tests to run: 3
+```
 
 ## 测试辅助库
 
@@ -326,6 +418,15 @@ assert_file_exists "/path/to/file" "test name"
 # 查询函数
 get_all_skills
 get_all_agents
+
+# 增量测试函数
+is_incremental_mode                           # 检查是否处于增量模式
+should_test_skill "skill-name"                # 判断某个 skill 是否需要测试
+should_test_agent "agent-name"                # 判断某个 agent 是否需要测试
+should_test_team "team-name"                  # 判断某个 team 是否需要测试
+get_skills_to_test                            # 获取需要测试的 skill 列表
+get_agents_to_test                            # 获取需要测试的 agent 列表
+get_teams_to_test                             # 获取需要测试的 team 列表
 
 # 结构验证函数
 validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-08
@@ -405,12 +506,29 @@ source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 echo "=== Test: Your Test Name ==="
 
-if [ condition ]; then
-    echo "  [PASS] Test description"
-else
-    echo "  [FAIL] Test description"
-    exit 1
+# 支持增量测试模式
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed components"
 fi
+
+# 获取需要测试的组件列表（增量模式下已过滤）
+COMPONENTS_TO_TEST=$(get_skills_to_test)
+
+for skill in $COMPONENTS_TO_TEST; do
+    # 在增量模式下检查是否应该测试此组件
+    if is_incremental_mode && ! should_test_skill "$skill"; then
+        print_skip "$skill: Not in changed list"
+        continue
+    fi
+
+    # 执行测试...
+    if [ condition ]; then
+        echo "  [PASS] $skill: Test description"
+    else
+        echo "  [FAIL] $skill: Test description"
+        exit 1
+    fi
+done
 ```
 
 ### 行为测试

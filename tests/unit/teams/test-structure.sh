@@ -12,6 +12,8 @@
 # - T-STR-06: description length 1-1024 characters
 # - T-STR-07: references/ directory not empty (if exists)
 # - T-STR-08: All links point to existing files
+#
+# Supports incremental testing via INCREMENTAL_TEAMS environment variable.
 # =============================================================================
 
 set -euo pipefail
@@ -25,18 +27,25 @@ echo "This test validates structure for all teams."
 echo "Run time: ~15 seconds (no CLI needed)"
 echo ""
 
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed teams"
+    echo ""
+fi
+
 # Counters
 total_teams=0
 structure_pass=0
 structure_fail=0
 link_pass=0
 link_fail=0
+skip_count=0
 
-# Get all teams dynamically
-ALL_TEAMS=$(get_all_teams)
-total_teams=$(echo "$ALL_TEAMS" | wc -l)
+# Get teams to test (filtered if in incremental mode)
+TEAMS_TO_TEST=$(get_teams_to_test)
+total_teams=$(echo "$TEAMS_TO_TEST" | grep -c . || echo "0")
 
-echo "Found $total_teams teams"
+echo "Teams to test: $total_teams"
 echo ""
 
 # ============================================
@@ -44,14 +53,24 @@ echo ""
 # ============================================
 print_section_header "Test: Team Structure (T-STR-01 to T-STR-07)"
 
-for team in $ALL_TEAMS; do
-    team_file=$(find_team_file "$team")
-    
-    if [ ! -f "$team_file" ]; then
-        print_skip "$team: AGENTS.md not found"
+for team in $TEAMS_TO_TEST; do
+    [ -z "$team" ] && continue
+
+    # In incremental mode, check if this team should be tested
+    if is_incremental_mode && ! should_test_team "$team"; then
+        print_skip "$team: Not in changed list"
+        ((skip_count++)) || true
         continue
     fi
-    
+
+    team_file=$(find_team_file "$team")
+
+    if [ ! -f "$team_file" ]; then
+        print_skip "$team: AGENTS.md not found"
+        ((skip_count++)) || true
+        continue
+    fi
+
     if validate_team_structure "$team_file"; then
         ((structure_pass++)) || true
     else
@@ -67,6 +86,13 @@ echo ""
 print_section_header "Test: Link Validity (T-STR-08)"
 
 while IFS=: read -r tname tpath; do
+    [ -z "$tname" ] && continue
+
+    # In incremental mode, only check links for changed teams
+    if is_incremental_mode && ! should_test_team "$tname"; then
+        continue
+    fi
+
     if [ -f "$tpath" ]; then
         if check_file_links "$tpath" "team"; then
             ((link_pass++)) || true
@@ -88,6 +114,7 @@ echo ""
 echo "  Total teams: $total_teams"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+[ $skip_count -gt 0 ] && echo -e "  ${YELLOW}Skipped:${NC}        $skip_count"
 echo ""
 
 if [ $((structure_fail + link_fail)) -gt 0 ]; then
