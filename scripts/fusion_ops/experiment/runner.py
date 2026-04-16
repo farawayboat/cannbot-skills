@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -125,7 +126,7 @@ def run_session(request: SessionRequest, *, runtime_provider: str) -> SessionRes
     log_file = log_dir / f"{request.log_prefix}-{runtime}-{session_id}.log"
     trace_ref: str | None = None
     command = adapter.build_command(request)
-    start = datetime.now().timestamp()
+    start = time.monotonic()
 
     try:
         completed = subprocess.run(
@@ -136,19 +137,19 @@ def run_session(request: SessionRequest, *, runtime_provider: str) -> SessionRes
             timeout=request.timeout,
             check=False,
         )
-        duration = datetime.now().timestamp() - start
+        duration = time.monotonic() - start
         output = _stringify_output(completed.stdout, completed.stderr)
         timed_out = False
         success = completed.returncode == 0
         returncode: int | None = completed.returncode
     except subprocess.TimeoutExpired as exc:
-        duration = datetime.now().timestamp() - start
+        duration = time.monotonic() - start
         output = _stringify_output(exc.stdout, exc.stderr) or "TIMEOUT"
         timed_out = True
         success = False
         returncode = None
     except FileNotFoundError as exc:
-        duration = datetime.now().timestamp() - start
+        duration = time.monotonic() - start
         output = str(exc)
         timed_out = False
         success = False
