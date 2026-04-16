@@ -1,8 +1,8 @@
-# CANN Agent 开发平台 - 工程师指南
+# CANNBot Agent 开发平台 - 工程师指南
 
 ## 核心职责
 
-作为 **Agent 开发工程师**，从 **Agent 架构**视角出发，构建专业、高效、可扩展的 Agent 生态系统：
+作为 **Agent 开发工程师**，从 **Agent 架构**视角出发，构建专业、高效、可扩展的 CANNBot 智能体生态：
 
 1. **Skills 开发与优化** - 创建可复用的技能模块，为 Agent 提供专业能力支持
 2. **Agents 创建** - 设计专业化子代理，实现职责分工和模块化开发
@@ -37,16 +37,16 @@
 ## 架构设计
 
 ```
-Agent 生态架构（自底向上）
+CANNBot 智能体生态架构（自底向上）
 ┌─────────────────────────────────────────┐
 │        Agent Teams（应用层）              │  编排多个 Agent 协同工作
-│    teams/ 目录下的配置示例                │
+│    {领域}/teams/ 目录下的配置示例           │
 ├─────────────────────────────────────────┤
 │        Agents（角色层）                   │  定义做什么（职责范围）
-│    agents/ 目录下的 Agent 定义            │
+│    {领域}/agents/ 目录下的 Agent 定义       │
 ├─────────────────────────────────────────┤
 │        Skills（能力层）                   │  定义怎么做（具体实现）
-│    skills/ 目录下的技能模块               │
+│    {领域}/skills/ 目录下的技能模块          │
 ├─────────────────────────────────────────┤
 │        References（知识层）               │  定义如何做得更好
 │    内嵌在 Skills 中的最佳实践             │
@@ -57,19 +57,24 @@ Agent 生态架构（自底向上）
      ↑ 效果评测横向覆盖所有层级 ↑
 ```
 
+> 注：领域指业务领域目录，如 `ops/`（算子）、`model/`（模型）等
+
 ## 项目结构
 
 ```
 skills/
-├── skills/            # 技能模块（Skills 开发）
-│   └── ascendc-*/     # 按 domain 划分的技能
-├── agents/            # Agent 定义（Agents 创建）
-│   └── *.md           # Agent 配置文件
-├── teams/             # Agent Teams 配置（Teams 协同）
-│   └── ops-registry-invoke/  # 算子开发团队
-└── docs/              # 项目规范文档
-    └── STANDARDS.md           # 开发规范总集
- ```
+├── ops/                   # 算子 Skills/Agents/Teams（正式版）
+│   ├── skills/           # 算子技能
+│   ├── agents/           # 算子 Agent 定义
+│   └── teams/            # 算子 Teams 配置
+├── ops-lab/              # 算子 Skills/Agents（实验/非正式版）
+├── model/                # 模型推理优化
+│   ├── skills/           # 推理优化技能
+│   ├── agents/           # 推理优化 Agent
+│   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
+└── docs/                 # 项目规范文档
+    └── STANDARDS.md      # 开发规范总集
+```
 
 ## Skills 分类
 
@@ -85,7 +90,3 @@ skills/
 ## 详细规范
 
 详见 [开发规范总集](docs/STANDARDS.md)
-
-## 待办事项
-
-详见 [TODO.md](docs/TODO.md)
