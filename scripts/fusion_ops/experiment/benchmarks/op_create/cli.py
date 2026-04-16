@@ -92,7 +92,9 @@ def cmd_run(args) -> int:
     """Run the full experiment flow with benchmark-local generation."""
 
     from scripts.fusion_ops.experiment.code_review import review_all_operators
-    from scripts.fusion_ops.experiment.evaluator import evaluate_operator
+    from scripts.fusion_ops.experiment.benchmarks.op_create.evaluator import (
+        evaluate_operator,
+    )
     from scripts.fusion_ops.experiment.history import (
         capture_system_snapshot,
         create_run_id,
