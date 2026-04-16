@@ -11,15 +11,20 @@ from scripts.fusion_ops.experiment.runner import SessionRequest, run_session
 from .types import OpCreateManifest, OperatorSpec
 
 
-def _build_prompt(operator: OperatorSpec, manifest: OpCreateManifest) -> str:
+def _build_prompt(operator: OperatorSpec, manifest: OpCreateManifest, *, output_dir: Path) -> str:
     """Build the operator generation prompt for the runtime session."""
 
     test_matrix = manifest.spec.test_matrix
     shapes = ", ".join(str(shape) for shape in test_matrix.shapes) or "none"
     dtypes = ", ".join(test_matrix.dtypes) or "none"
+    source_root = cfg.repos.get(operator.repo)
+    source_path = source_root / operator.category / operator.op_name if source_root else Path(operator.op_name)
+    snapshot_path = output_dir / "original"
     return "\n".join(
         [
             f"Generate the AI version for operator: {operator.op_name}",
+            f"Target source tree: {source_path}",
+            f"Snapshot original path: {snapshot_path}",
             f"Repository: {operator.repo}",
             f"Category: {operator.category}",
             f"Pattern: {operator.pattern}",
@@ -45,18 +50,21 @@ def run_operator_session(
     manifest: OpCreateManifest,
     *,
     output_dir: Path | None = None,
+    cwd: Path | None = None,
 ) -> dict[str, Any]:
     """Run one operator generation session through the shared runner."""
 
     op_output_dir = output_dir or _session_output_dir(operator)
     op_output_dir.mkdir(parents=True, exist_ok=True)
+    session_cwd = cwd or cfg.project_root
+    log_dir = op_output_dir / "logs"
 
     request = SessionRequest(
-        prompt=_build_prompt(operator, manifest),
-        cwd=op_output_dir,
+        prompt=_build_prompt(operator, manifest, output_dir=op_output_dir),
+        cwd=session_cwd,
         model=manifest.runtime.model or None,
         timeout=None,
-        log_dir=op_output_dir / "logs",
+        log_dir=log_dir,
         log_prefix=operator.op_name,
         sandbox_mode=manifest.runtime.sandbox_mode,
         max_turns=manifest.runtime.max_turns,
@@ -89,4 +97,3 @@ def run_operator_session(
         "duration": result.duration,
         "session": session_metadata,
     }
-

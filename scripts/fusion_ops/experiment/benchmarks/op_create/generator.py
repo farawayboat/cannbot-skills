@@ -7,9 +7,29 @@ from pathlib import Path
 from typing import Any
 
 from scripts.fusion_ops.config import cfg
+from scripts.fusion_ops.generate.pipeline import _hide_original, _restore_original
 
 from .orchestrator import run_operator_session
 from .types import OpCreateManifest, OperatorSpec
+
+
+_STALE_ARTIFACTS = [
+    "spec.json",
+    "design.md",
+    "spec_review.json",
+    "spec_fix_report.json",
+    "validation_report.md",
+    "context_cache.json",
+]
+
+
+def _cleanup_stale_artifacts(output_dir: Path) -> None:
+    """Remove stale per-operator artifacts before a fresh generation run."""
+
+    for name in _STALE_ARTIFACTS:
+        path = output_dir / name
+        if path.exists():
+            path.unlink()
 
 
 def snapshot_original(operator: OperatorSpec, output_dir: Path) -> Path | None:
@@ -56,6 +76,31 @@ def generate_ai_version(
     """Snapshot the original source and run the generation session."""
 
     op_output_dir = output_dir or (cfg.output_dir / operator.op_name)
+    _cleanup_stale_artifacts(op_output_dir)
     snapshot_original(operator, op_output_dir)
-    return run_operator_session(operator, manifest, output_dir=op_output_dir)
 
+    hidden = False
+    try:
+        hidden = _hide_original(operator.op_name, operator.repo, operator.category)
+        if not hidden:
+            print(f"  [warn] could not hide original source for {operator.op_name}")
+        result = run_operator_session(
+            operator,
+            manifest,
+            output_dir=op_output_dir,
+            cwd=cfg.project_root,
+        )
+    except Exception as exc:
+        result = {
+            "op_name": operator.op_name,
+            "status": "FAILED",
+            "failed_stage": "session",
+            "steps": [],
+            "duration": 0.0,
+            "error": str(exc),
+        }
+    finally:
+        if hidden:
+            _restore_original(operator.op_name)
+
+    return result
