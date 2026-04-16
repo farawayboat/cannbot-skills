@@ -207,6 +207,8 @@ def test_run_operator_session_uses_manifest_runtime_provider(monkeypatch, tmp_pa
     assert seen["request"].model == "gpt-5.4"
     assert seen["request"].log_prefix == operator.op_name
     assert seen["request"].capture_trace is True
+    assert str(tmp_path / operator.op_name / "original") in seen["request"].prompt
+    assert "./original" not in seen["request"].prompt
     assert result["status"] == "OK"
     assert result["session"]["session_id"] == "session-123"
     assert result["session"]["runtime"] == "codex"

@@ -34,7 +34,7 @@ def _build_prompt(operator: OperatorSpec, manifest: OpCreateManifest, *, output_
             f"CANN path: {manifest.spec.cann}",
             f"Test shapes: {shapes}",
             f"Test dtypes: {dtypes}",
-            "Use the original snapshot in ./original as reference, but do not copy it verbatim.",
+            f"Use the snapshot at {snapshot_path} as reference, but do not copy it verbatim.",
         ]
     )
 
