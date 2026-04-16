@@ -766,13 +766,33 @@ BENCHMARK_COMMANDS = (
 )
 
 
-def _load_benchmark_from_manifest(manifest: str | Path):
+class _BenchmarkSubparsers:
+    """Subparser wrapper that defaults benchmark commands to routed dispatch."""
+
+    def __init__(self, subparsers):
+        self._subparsers = subparsers
+
+    def add_parser(self, name: str, **kwargs):
+        parser = self._subparsers.add_parser(name, **kwargs)
+        parser.set_defaults(handler=dispatch_benchmark_command)
+        return parser
+
+
+def _resolve_manifest_path(args) -> Path:
+    if getattr(args, "command", None) == "resume":
+        if getattr(args, "manifest", None):
+            return Path(args.manifest)
+        return Path(args.run_dir) / "manifest.json"
+    return Path(args.manifest)
+
+
+def _load_benchmark_from_manifest(args):
     from .benchmarks import load_builtin_benchmarks
     from .manifest_envelope import load_manifest_envelope
     from .registry import get_benchmark
 
     load_builtin_benchmarks()
-    manifest_path = Path(manifest)
+    manifest_path = _resolve_manifest_path(args)
     envelope = load_manifest_envelope(manifest_path)
     plugin = get_benchmark(envelope.benchmark)
     spec = plugin.load_spec(manifest_path)
@@ -782,7 +802,7 @@ def _load_benchmark_from_manifest(manifest: str | Path):
 def dispatch_benchmark_command(args):
     """Dispatch a benchmark command using the manifest envelope registry."""
 
-    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args.manifest)
+    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args)
     args.manifest = str(manifest_path)
     args.manifest_path = manifest_path
     args.envelope = envelope
@@ -811,7 +831,7 @@ def cmd_benchmarks(_args):
 def cmd_validate_manifest(args):
     """Validate that a manifest envelope resolves to a registered benchmark."""
 
-    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args.manifest)
+    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args)
     print(f"Manifest: {manifest_path}")
     print(f"Schema version: {envelope.schema_version}")
     print(f"Benchmark: {envelope.benchmark}")
@@ -819,6 +839,75 @@ def cmd_validate_manifest(args):
     print(f"Plugin: {plugin.name}")
     print(f"Spec type: {type(spec).__name__}")
     return 0
+
+
+def _register_fallback_benchmark_commands(subparsers):
+    benchmark_subparsers = _BenchmarkSubparsers(subparsers)
+
+    p_run = benchmark_subparsers.add_parser("run", help="Full experiment: generate + evaluate + report")
+    p_run.add_argument("manifest", help="Path to experiment.json")
+    p_run.add_argument("--op", default=None, help="Run only this operator")
+    p_run.add_argument("--workers", type=int, default=None,
+                       help="Max parallel generation workers (default: number of operators)")
+    p_run.add_argument("--skip-compile", action="store_true",
+                       help="Skip compilation, use AI code review instead")
+
+    p_eval = benchmark_subparsers.add_parser("eval", help="Evaluate only (skip generation)")
+    p_eval.add_argument("manifest", help="Path to experiment.json")
+    p_eval.add_argument("--op", default=None, help="Evaluate only this operator")
+
+    p_report = benchmark_subparsers.add_parser("report", help="Regenerate summary from existing reports")
+    p_report.add_argument("manifest", help="Path to experiment.json")
+
+    p_status = benchmark_subparsers.add_parser("status", help="Show experiment progress")
+    p_status.add_argument("manifest", help="Path to experiment.json")
+
+    p_analyze = benchmark_subparsers.add_parser("analyze", help="Run deep post-mortem analysis")
+    p_analyze.add_argument("manifest", help="Path to experiment.json")
+    p_analyze.add_argument("--op", default=None, help="Analyze only this operator")
+    p_analyze.add_argument("--gen-results", default=None,
+                           help="Path to gen_results.json (default: auto-detect)")
+
+    p_optimize = benchmark_subparsers.add_parser("optimize", help="Run optimizer agent on analysis results")
+    p_optimize.add_argument("manifest", help="Path to experiment.json")
+    p_optimize.add_argument("--dry-run", action="store_true",
+                            help="Generate plan only, do not execute")
+    p_optimize.add_argument("--auto-only", action="store_true",
+                            help="Execute auto_apply items only, skip needs_review proposals")
+    p_optimize.add_argument("--apply-reviewed", action="store_true",
+                            help="Also execute needs_review items (after human review)")
+
+    p_auto = benchmark_subparsers.add_parser("auto", help="Closed-loop: run → analyze → optimize → re-run all")
+    p_auto.add_argument("manifest", help="Path to experiment.json")
+    p_auto.add_argument("--max-rounds", type=int, default=3,
+                        help="Maximum optimization rounds (default: 3)")
+    p_auto.add_argument("--workers", type=int, default=None,
+                        help="Max parallel generation workers")
+    p_auto.add_argument("--skip-compile", action="store_true",
+                        help="Skip compilation, use AI code review instead")
+
+    p_qualify = benchmark_subparsers.add_parser("qualify", help="Pre-scan operators: compile check + performance baseline")
+    p_qualify.add_argument("manifest", nargs="?", default=None,
+                           help="Path to experiment.json (manifest mode). Omit to use filter mode.")
+    p_qualify.add_argument("--platform", default=None,
+                           help="Target platform, e.g. ascend950 or ascend910b (filter mode)")
+    p_qualify.add_argument("--pattern", default=None,
+                           help="Comma-separated pattern types, e.g. elementwise,activation (filter mode)")
+    p_qualify.add_argument("--repo", default=None,
+                           help="Comma-separated repo names, e.g. ops-math,ops-nn (filter mode)")
+    p_qualify.add_argument("--complexity", default=None,
+                           help="Complexity range, e.g. 0-2 (filter mode)")
+    p_qualify.add_argument("--cann", default=None,
+                           help="Path to CANN installation root (default: from config or $ASCEND_HOME_PATH)")
+    p_qualify.add_argument("--out", default="qualified.json",
+                           help="Output path for qualified manifest JSON (default: qualified.json)")
+
+    p_resume = benchmark_subparsers.add_parser("resume", help="Resume an interrupted experiment run")
+    p_resume.add_argument("run_dir", help="Path to the run directory (contains progress.json)")
+    p_resume.add_argument("--manifest", default=None,
+                          help="Path to experiment.json (required if manifest.json not in run_dir)")
+    p_resume.add_argument("--retry-failed", action="store_true",
+                          help="Retry previously failed operators")
 
 
 def build_parser():
@@ -860,13 +949,17 @@ def build_parser():
                            help="Category subdirectory (required for collect)")
     p_isolate.set_defaults(handler=cmd_isolate)
 
-    for command in BENCHMARK_COMMANDS:
-        benchmark_parser = sub.add_parser(
-            command,
-            help=f"Dispatch '{command}' to the selected benchmark plugin",
-        )
-        benchmark_parser.add_argument("manifest", help="Path to benchmark manifest JSON")
-        benchmark_parser.set_defaults(handler=dispatch_benchmark_command)
+    from .benchmarks import load_builtin_benchmarks
+    from .registry import list_benchmarks
+
+    load_builtin_benchmarks()
+    plugins = list_benchmarks()
+    if plugins:
+        plugin_subparsers = _BenchmarkSubparsers(sub)
+        for plugin in plugins.values():
+            plugin.register_commands(plugin_subparsers)
+    else:
+        _register_fallback_benchmark_commands(sub)
 
     return parser
 

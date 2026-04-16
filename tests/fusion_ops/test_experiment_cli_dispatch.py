@@ -11,7 +11,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.fusion_ops.experiment.__main__ import dispatch_benchmark_command
+from scripts.fusion_ops.experiment.__main__ import build_parser, dispatch_benchmark_command
 from scripts.fusion_ops.experiment.registry import (
     BenchmarkPlugin,
     clear_registry,
@@ -89,3 +89,101 @@ def test_dispatch_benchmark_command_loads_envelope_and_calls_plugin(tmp_path: Pa
     assert seen["envelope"].runtime.provider == "codex"
     assert seen["envelope"].source_path == manifest_path
     assert seen["plugin"] is plugin
+
+
+def test_dispatch_benchmark_command_resolves_resume_manifest_from_run_dir(tmp_path: Path):
+    run_dir = tmp_path / "run_001"
+    run_dir.mkdir()
+    manifest_path = run_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "benchmark": "op_create",
+                "runtime": {
+                    "provider": "codex",
+                    "model": "gpt-5.4",
+                },
+                "spec": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    seen = {}
+
+    def dispatch(args):
+        seen["manifest_path"] = args.manifest_path
+        return 0
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=lambda _subparsers: None,
+        load_spec=lambda path: {"loaded_from": path},
+        dispatch=dispatch,
+    )
+    register_benchmark(plugin)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="resume",
+            run_dir=str(run_dir),
+            manifest=None,
+            retry_failed=True,
+        )
+    )
+
+    assert result == 0
+    assert seen["manifest_path"] == manifest_path
+
+
+def test_build_parser_accepts_legacy_run_flags():
+    parser = build_parser()
+
+    args = parser.parse_args(["run", "manifest.json", "--op", "rsqrt", "--workers", "2"])
+
+    assert args.command == "run"
+    assert args.manifest == "manifest.json"
+    assert args.op == "rsqrt"
+    assert args.workers == 2
+
+
+def test_build_parser_accepts_legacy_analyze_flags():
+    parser = build_parser()
+
+    args = parser.parse_args(["analyze", "manifest.json", "--gen-results", "out.json"])
+
+    assert args.command == "analyze"
+    assert args.manifest == "manifest.json"
+    assert args.gen_results == "out.json"
+
+
+def test_build_parser_accepts_legacy_resume_flags():
+    parser = build_parser()
+
+    args = parser.parse_args(["resume", "run_dir", "--retry-failed"])
+
+    assert args.command == "resume"
+    assert args.run_dir == "run_dir"
+    assert args.retry_failed is True
+
+
+def test_build_parser_uses_plugin_provided_registration():
+    def register_commands(subparsers):
+        parser = subparsers.add_parser("plugin-run", help="plugin command")
+        parser.add_argument("manifest")
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=register_commands,
+        load_spec=lambda path: path,
+        dispatch=lambda args: 0,
+    )
+    register_benchmark(plugin)
+
+    parser = build_parser()
+    args = parser.parse_args(["plugin-run", "manifest.json"])
+
+    assert args.command == "plugin-run"
+    assert args.manifest == "manifest.json"
+    assert args.handler is dispatch_benchmark_command
