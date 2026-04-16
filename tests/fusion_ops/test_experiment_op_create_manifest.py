@@ -88,3 +88,33 @@ def test_op_create_dispatch_bridges_legacy_command_handler(monkeypatch):
     assert result == 19
     assert seen["command"] == "qualify"
     assert seen["benchmark_name"] == "op_create"
+
+
+def test_op_create_manifest_backed_dispatch_loads_v2_manifest(capsys):
+    load_builtin_benchmarks()
+
+    manifest_path = (
+        PROJECT_ROOT
+        / "scripts"
+        / "fusion_ops"
+        / "experiment"
+        / "benchmarks"
+        / "op_create"
+        / "manifests"
+        / "smoke_test.json"
+    )
+
+    plugin = get_benchmark("op_create")
+    result = plugin.dispatch(
+        Namespace(
+            command="status",
+            benchmark_name="op_create",
+            manifest=str(manifest_path),
+        )
+    )
+
+    captured = capsys.readouterr()
+
+    assert result is None
+    assert "Experiment: smoke_test" in captured.out
+    assert "Operators: 1" in captured.out
