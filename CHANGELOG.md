@@ -17,7 +17,7 @@
 - 【TileLang】新增 Skill：tilelang-op-developer，TileLang-Ascend 算子代码开发的skill。支持根据算子设计方案，提取关键信息，开发算子核心代码和测试用例
 - 【TileLang】新增 Skill：tilelang-review，TileLang-Ascend 代码检视的skill：支持对Python和C++代码进行代码检视和修改。
 
-#### 特性增强 Feature Enhancement
+#### 特性增强 Feature Enhancements
 - 【算子直调，ops-direct-invoke】init.sh 和 quickstart.md 适配 Plugin 安装方式，支持按 Team 隔离配置。
 - 【PyPTO，pypto-op-orchestrator】init.sh 和 quickstart.md 适配 Plugin 安装方式，支持按 Team 隔离配置。
 - 【Session Hook】ops-direct-invoke 和 pypto-op-orchestrator 两个 Team 新增 session-start Hook，会话启动时自动注入 CANNBot 上下文，无需用户手动执行初始化命令。
@@ -26,7 +26,7 @@
 ### 【2026-04-14】
 #### 新特性 New Features
 - 【仿真，ops-simulator】新增Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
-#### 特性增强 Feature Enhancement
+#### 特性增强 Feature Enhancements
 - 【UT单元测试，ascendc-ut-develop】支持针对 ops-transformer 算子仓的 UT、CSV 代码重构，分离数据与测试代码，提高调试效率。
 - 【aclnn 接口测试用例设计，ascendc-st-design】新增支持aclIntArray / aclFloatArray / aclBoolArray / aclScalarList / aclIntArray类型接口生成ST用例。
 #### 问题修复 Bug Fix
@@ -55,7 +55,7 @@
 
 &nbsp;
 ### 【2026-04-09】
-#### 特性增强 Feature Enhancement
+#### 特性增强 Feature Enhancements
  - 【Ascend C】【代码检视，ascendc-ops-reviewer】优化了 ascendc-ops-reviewer agent 的检视流程，增加了多维度检视表格、代码侧别识别和置信度评定机制。新增 Ascend C 的 API 最佳实践、性能编码规范和 TopK 编码问题清单。
 
 &nbsp;
@@ -74,7 +74,7 @@
 
 &nbsp;
 ### 【2026-04-01】
-#### 特性增强 Feature Enhancement
+#### 特性增强 Feature Enhancements
 - 【Ascend C】【代码检视，ascendc-ops-reviewer】ascendc-ops-reviewer agent支持GitCode PR的代码检视。
 
 &nbsp;
@@ -84,7 +84,7 @@
 
 &nbsp;
 ### 【2026-03-25】
-#### 特性增强 Feature Enhancement
+#### 特性增强 Feature Enhancements
 - 【Ascend C】【代码检视，ascendc-ops-reviewer】搭建code reviewer agent基础框架和工作流、支持检视条款的扩充和修改。
 
 &nbsp;
