@@ -272,6 +272,8 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
 | L0 | 门槛用例 | 核心功能直通 | <=200 |
 | L1 | 功能/精度/性能用例 | 参数BC组合测试，正常+典型边界，DFX基准测试 | 500~700 |
 
+**L1 可选参数**：`--target-count N`（目标用例数量，默认500）、`--seed N`（随机数种子）
+
 **输出文件**：`L0_coverage_report.yaml`、`L0_test_cases.csv`、`L1_coverage_report.yaml`、`L1_test_cases.csv`
 
 #### 8.1 precision_mode 和 precision_tolerance 生成规则
