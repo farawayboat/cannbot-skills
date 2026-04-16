@@ -753,19 +753,6 @@ def cmd_isolate(args):
         sys.exit(1)
 
 
-BENCHMARK_COMMANDS = (
-    "run",
-    "eval",
-    "report",
-    "status",
-    "analyze",
-    "optimize",
-    "auto",
-    "qualify",
-    "resume",
-)
-
-
 class _BenchmarkSubparsers:
     """Subparser wrapper that defaults benchmark commands to routed dispatch."""
 
@@ -773,7 +760,9 @@ class _BenchmarkSubparsers:
         self._subparsers = subparsers
 
     def add_parser(self, name: str, **kwargs):
-        parser = self._subparsers.add_parser(name, **kwargs)
+        parser = self._subparsers.choices.get(name)
+        if parser is None:
+            parser = self._subparsers.add_parser(name, **kwargs)
         parser.set_defaults(handler=dispatch_benchmark_command)
         return parser
 
@@ -953,13 +942,11 @@ def build_parser():
     from .registry import list_benchmarks
 
     load_builtin_benchmarks()
-    plugins = list_benchmarks()
-    if plugins:
-        plugin_subparsers = _BenchmarkSubparsers(sub)
-        for plugin in plugins.values():
-            plugin.register_commands(plugin_subparsers)
-    else:
-        _register_fallback_benchmark_commands(sub)
+    _register_fallback_benchmark_commands(sub)
+
+    plugin_subparsers = _BenchmarkSubparsers(sub)
+    for plugin in list_benchmarks().values():
+        plugin.register_commands(plugin_subparsers)
 
     return parser
 

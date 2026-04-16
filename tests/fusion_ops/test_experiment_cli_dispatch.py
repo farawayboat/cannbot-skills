@@ -187,3 +187,29 @@ def test_build_parser_uses_plugin_provided_registration():
     assert args.command == "plugin-run"
     assert args.manifest == "manifest.json"
     assert args.handler is dispatch_benchmark_command
+
+
+def test_build_parser_keeps_core_commands_when_plugins_are_registered():
+    def register_commands(subparsers):
+        parser = subparsers.add_parser("plugin-run", help="plugin command")
+        parser.add_argument("manifest")
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=register_commands,
+        load_spec=lambda path: path,
+        dispatch=lambda args: 0,
+    )
+    register_benchmark(plugin)
+
+    parser = build_parser()
+    run_args = parser.parse_args(["run", "manifest.json", "--op", "rsqrt"])
+    plugin_args = parser.parse_args(["plugin-run", "manifest.json"])
+
+    assert run_args.command == "run"
+    assert run_args.manifest == "manifest.json"
+    assert run_args.op == "rsqrt"
+    assert run_args.handler is dispatch_benchmark_command
+    assert plugin_args.command == "plugin-run"
+    assert plugin_args.manifest == "manifest.json"
+    assert plugin_args.handler is dispatch_benchmark_command
