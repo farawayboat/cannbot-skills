@@ -76,7 +76,7 @@ def test_cmd_run_uses_loaded_benchmark_spec_and_filters_op(monkeypatch, tmp_path
     from scripts.fusion_ops.experiment.benchmarks.op_create import cli as op_create_cli
     from scripts.fusion_ops.experiment.benchmarks.op_create.manifest import load_spec
     from scripts.fusion_ops.experiment import history as experiment_history
-    from scripts.fusion_ops.experiment import report as experiment_report
+    from scripts.fusion_ops.experiment.benchmarks.op_create import report as experiment_report
     from scripts.fusion_ops.experiment import resume as experiment_resume
 
     manifest = load_spec(

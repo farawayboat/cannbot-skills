@@ -27,9 +27,6 @@ _COMMANDS = {
     "resume": "Resume an interrupted experiment run",
 }
 
-_LEGACY_AGENT_COMMANDS = {"resume"}
-_LEGACY_SUPPORTED_RUNTIME_PROVIDER = "claude"
-
 
 def _generate_one(op, manifest):
     """Generate a single operator through the benchmark-local path."""
@@ -211,6 +208,29 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_eval(args) -> int:
+    """Evaluate only using benchmark-local evaluator/reporting."""
+
+    from scripts.fusion_ops.experiment.manifest import Experiment
+    from .report import write_experiment_summary, write_operator_report
+
+    exp = Experiment.load(Path(args.manifest))
+    print(f"Experiment: {exp.experiment_id} [eval-only mode]")
+
+    all_results = []
+    for op in exp.operators:
+        if getattr(args, "op", None) and op.op_name != args.op:
+            continue
+
+        result = evaluate_operator(op, exp)
+        write_operator_report(result, cfg.output_dir / op.op_name)
+        all_results.append(result)
+
+    if all_results and not getattr(args, "op", None):
+        write_experiment_summary(exp, all_results)
+    return 0
+
+
 def cmd_analyze(args) -> int:
     """Run deep analysis on existing gen_results."""
 
@@ -275,6 +295,26 @@ def cmd_report(args) -> int:
     return 0
 
 
+def cmd_status(args) -> int:
+    """Show experiment progress."""
+
+    from scripts.fusion_ops.experiment.manifest import Experiment
+
+    exp = Experiment.load(Path(args.manifest))
+    print(f"Experiment: {exp.experiment_id}")
+    print(f"Operators: {len(exp.operators)}")
+    print()
+
+    for op in exp.operators:
+        report_path = cfg.output_dir / op.op_name / "experiment_report.json"
+        if report_path.exists():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            print(f"  {op.op_name:12s}  score={report['score']:3d}/100  milestones={report['milestones']}")
+        else:
+            print(f"  {op.op_name:12s}  [not evaluated]")
+    return 0
+
+
 def cmd_optimize(args) -> int:
     """Run optimizer agent on analysis results."""
 
@@ -317,27 +357,31 @@ def cmd_qualify(args) -> int:
     from scripts.fusion_ops.experiment.manifest import Experiment, OpEntry
     from .qualifier import qualify_manifest
 
-    cann_path = Path(args.cann) if args.cann else Path(
+    cann_arg = getattr(args, "cann", None)
+    cann_path = Path(cann_arg) if cann_arg else Path(
         cfg.cann_home if hasattr(cfg, "cann_home") else "/usr/local/Ascend/ascend-toolkit/latest"
     )
 
-    if args.manifest:
+    if getattr(args, "manifest", None):
         exp = Experiment.load(Path(args.manifest))
         operators = exp.operators
         platform = exp.target_soc
     else:
         catalog = load_catalog()
         complexity_range = None
-        if args.complexity:
-            parts = args.complexity.split("-")
+        complexity = getattr(args, "complexity", None)
+        if complexity:
+            parts = complexity.split("-")
             if len(parts) == 2:
                 complexity_range = (int(parts[0]), int(parts[1]))
             else:
                 complexity_range = (0, int(parts[0]))
 
-        patterns = args.pattern.split(",") if args.pattern else None
-        repos = args.repo.split(",") if args.repo else None
-        platform = args.platform or "ascend950"
+        pattern_arg = getattr(args, "pattern", None)
+        repo_arg = getattr(args, "repo", None)
+        platform = getattr(args, "platform", None) or "ascend950"
+        patterns = pattern_arg.split(",") if pattern_arg else None
+        repos = repo_arg.split(",") if repo_arg else None
 
         filtered = filter_catalog(
             catalog,
@@ -360,7 +404,7 @@ def cmd_qualify(args) -> int:
     print(f"Qualifying {len(operators)} operator(s) on {platform}...")
     result = qualify_manifest(operators, platform=platform, cann=cann_path)
 
-    out_path = Path(args.out)
+    out_path = Path(getattr(args, "out", "qualified.json"))
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
 
@@ -381,7 +425,9 @@ def cmd_auto(args) -> int:
     from scripts.fusion_ops.experiment.resume import Progress
 
     exp = Experiment.load(Path(args.manifest))
-    manifest = load_spec(Path(args.manifest))
+    manifest = getattr(args, "benchmark_spec", None)
+    if manifest is None:
+        manifest = load_spec(Path(args.manifest))
     skip_compile = args.skip_compile or exp.skip_compile
     if skip_compile:
         exp.skip_compile = True
@@ -537,6 +583,78 @@ def cmd_auto(args) -> int:
     return 0
 
 
+def cmd_resume(args) -> int:
+    """Resume an interrupted op_create experiment run."""
+
+    from scripts.fusion_ops.experiment.manifest import Experiment
+    from scripts.fusion_ops.experiment.resume import Progress
+    from .report import write_experiment_summary, write_operator_report
+
+    run_dir = Path(args.run_dir)
+    if not run_dir.exists():
+        print(f"Run directory not found: {run_dir}")
+        return 1
+
+    progress = Progress.load(run_dir)
+    if not progress.is_resumable:
+        print(f"Run {progress.run_id!r} has status {progress.status!r} and is not resumable.")
+        return 1
+
+    print(f"Resuming run: {progress.run_id}")
+    print(f"  Phase: {progress.phase}")
+    print(f"  Completed: {len(progress.completed_ops)}")
+    print(f"  Failed: {len(progress.failed_ops)}")
+    print(f"  Pending: {len(progress.pending_ops)}")
+
+    remaining = progress.get_remaining(include_failed=getattr(args, "retry_failed", False))
+    if not remaining:
+        print("No remaining operators to process.")
+        progress.finish()
+        return 0
+
+    manifest_path = run_dir / "manifest.json"
+    if not manifest_path.exists():
+        if getattr(args, "manifest", None):
+            manifest_path = Path(args.manifest)
+        else:
+            print(f"No manifest.json in run dir {run_dir} and --manifest not provided.")
+            return 1
+
+    exp = Experiment.load(manifest_path)
+    op_map = {op.op_name: op for op in exp.operators}
+
+    print(f"\nProcessing {len(remaining)} remaining operator(s)...")
+    all_results = []
+    for op_name in remaining:
+        op = op_map.get(op_name)
+        if op is None:
+            print(f"  [{op_name}] Not found in manifest, skipping.")
+            progress.mark_failed(op_name, "not found in manifest")
+            continue
+
+        progress.set_current(op_name)
+        print(f"  [{op_name}] Evaluating...")
+        try:
+            result = evaluate_operator(op, exp)
+            write_operator_report(result, cfg.output_dir / op_name)
+            all_results.append(result)
+            progress.mark_completed(op_name)
+            print(f"  [{op_name}] Done.")
+        except Exception as exc:
+            reason = str(exc)
+            progress.mark_failed(op_name, reason)
+            print(f"  [{op_name}] FAILED: {reason}")
+
+    if all_results:
+        write_experiment_summary(exp, all_results)
+
+    progress.finish()
+    print(f"\nRun {progress.run_id!r} completed.")
+    print(f"  Completed: {len(progress.completed_ops)}")
+    print(f"  Failed: {len(progress.failed_ops)}")
+    return 0
+
+
 def register_commands(subparsers) -> None:
     """Bind the benchmark command names to routed dispatch."""
 
@@ -545,30 +663,20 @@ def register_commands(subparsers) -> None:
 
 
 def dispatch(args) -> int:
-    """Route run to the benchmark package and bridge the rest for now."""
-
-    from scripts.fusion_ops.experiment import __main__ as legacy_main
+    """Route commands to the benchmark-local implementation."""
 
     handlers = {
         "run": cmd_run,
-        "eval": legacy_main.cmd_eval,
+        "eval": cmd_eval,
         "report": cmd_report,
-        "status": legacy_main.cmd_status,
+        "status": cmd_status,
         "analyze": cmd_analyze,
         "optimize": cmd_optimize,
         "auto": cmd_auto,
         "qualify": cmd_qualify,
-        "resume": legacy_main.cmd_resume,
+        "resume": cmd_resume,
     }
     command = getattr(args, "command", None)
-    envelope = getattr(args, "envelope", None)
-    if command in _LEGACY_AGENT_COMMANDS and envelope is not None:
-        provider = envelope.runtime.provider.strip().lower()
-        if provider != _LEGACY_SUPPORTED_RUNTIME_PROVIDER:
-            raise ValueError(
-                "legacy bridge only supports runtime.provider='claude' "
-                f"for {command}; got {envelope.runtime.provider!r}"
-            )
     handler = handlers.get(command)
     if handler is None:
         raise ValueError(f"unsupported op_create command: {command!r}")

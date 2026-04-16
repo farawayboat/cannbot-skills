@@ -196,6 +196,60 @@ def test_dispatch_benchmark_command_resolves_resume_manifest_from_run_dir(tmp_pa
     assert seen["manifest_path"] == manifest_path
 
 
+def test_dispatch_benchmark_command_routes_v2_resume_to_plugin_for_codex_runtime(
+    monkeypatch, tmp_path: Path
+):
+    run_dir = tmp_path / "run_001"
+    run_dir.mkdir()
+    manifest_path = run_dir / "manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "benchmark": "op_create",
+                "runtime": {
+                    "provider": "codex",
+                    "model": "gpt-5.4",
+                },
+                "spec": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    seen = {}
+
+    def dispatch(args):
+        seen["command"] = args.command
+        seen["manifest"] = args.manifest
+        seen["manifest_path"] = args.manifest_path
+        seen["runtime_provider"] = args.envelope.runtime.provider
+        return 29
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=lambda _subparsers: None,
+        load_spec=lambda path: {"loaded_from": path},
+        dispatch=dispatch,
+    )
+    register_benchmark(plugin)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="resume",
+            run_dir=str(run_dir),
+            manifest=None,
+            retry_failed=True,
+        )
+    )
+
+    assert result == 29
+    assert seen["command"] == "resume"
+    assert seen["manifest"] == str(manifest_path)
+    assert seen["manifest_path"] == manifest_path
+    assert seen["runtime_provider"] == "codex"
+
+
 def test_build_parser_accepts_legacy_run_flags():
     parser = build_parser()
 

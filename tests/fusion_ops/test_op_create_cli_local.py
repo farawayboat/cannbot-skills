@@ -29,6 +29,28 @@ def _make_experiment():
     )
 
 
+def test_benchmark_local_modules_do_not_import_legacy_experiment_wrappers():
+    benchmark_dir = (
+        PROJECT_ROOT
+        / "scripts"
+        / "fusion_ops"
+        / "experiment"
+        / "benchmarks"
+        / "op_create"
+    )
+    forbidden_imports = {
+        "report.py": "scripts.fusion_ops.experiment.report",
+        "code_review.py": "scripts.fusion_ops.experiment.code_review",
+        "optimizer.py": "scripts.fusion_ops.experiment.optimizer",
+        "manifest_builder.py": "scripts.fusion_ops.experiment.manifest_builder",
+        "cannsim.py": "scripts.fusion_ops.experiment.cannsim",
+    }
+
+    for filename, forbidden in forbidden_imports.items():
+        source = (benchmark_dir / filename).read_text(encoding="utf-8")
+        assert forbidden not in source, f"{filename} still imports legacy module {forbidden}"
+
+
 def _write_analysis_json(root: Path, experiment_id: str) -> dict:
     exp_dir = root / "experiments" / experiment_id
     exp_dir.mkdir(parents=True, exist_ok=True)

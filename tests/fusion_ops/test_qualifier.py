@@ -227,7 +227,7 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="Build OK", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(
             original_cycles=5000,
             generated_cycles=None,
@@ -255,7 +255,7 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(
             original_cycles=3000,
             shape=[4, 1024],
@@ -289,7 +289,7 @@ class TestQualifyOperatorSuccess:
         mock_run.side_effect = capture
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(status="OK")
         mock_create.return_value = mock_backend
 
@@ -309,7 +309,7 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(status="OK")
         mock_create.return_value = mock_backend
 
