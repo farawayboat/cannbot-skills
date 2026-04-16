@@ -20,6 +20,7 @@
 
 ### 【2026-04-16】
 #### 新特性 New Features
+- 【插件安装，Plugin】新增 Plugin 化安装体系，支持 Claude Code 和 OpenCode 两种插件安装方式，支持按 Team 精简安装，会话启动时自动注入 CANNBot 上下文
 - 【模型推理优化】新增 NPU 模型推理端到端优化 Skill 体系，覆盖框架适配、并行策略、KVCache/FA、融合算子、图模式适配等完整优化链路
 - 【模型推理优化】新增 3 个 SubAgent（analyzer / implementer / reviewer），支持多角色协同的阶段化优化工作流
 - 【模型推理优化】新增 infer-model-optimize-team，通过 init.sh 一键安装推理优化环境
