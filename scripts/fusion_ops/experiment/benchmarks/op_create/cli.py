@@ -24,8 +24,23 @@ def register_commands(subparsers) -> None:
 
 
 def dispatch(args) -> int:
-    """Placeholder benchmark dispatcher until the full workflow lands."""
+    """Bridge benchmark commands to the legacy root handlers for now."""
 
-    raise NotImplementedError(
-        f"op_create command {getattr(args, 'command', None)!r} is scaffolded but not implemented yet"
-    )
+    from scripts.fusion_ops.experiment import __main__ as legacy_main
+
+    handlers = {
+        "run": legacy_main.cmd_run,
+        "eval": legacy_main.cmd_eval,
+        "report": legacy_main.cmd_report,
+        "status": legacy_main.cmd_status,
+        "analyze": legacy_main.cmd_analyze,
+        "optimize": legacy_main.cmd_optimize,
+        "auto": legacy_main.cmd_auto,
+        "qualify": legacy_main.cmd_qualify,
+        "resume": legacy_main.cmd_resume,
+    }
+    command = getattr(args, "command", None)
+    handler = handlers.get(command)
+    if handler is None:
+        raise ValueError(f"unsupported op_create command: {command!r}")
+    return handler(args)

@@ -3,6 +3,7 @@
 
 import sys
 from pathlib import Path
+from argparse import Namespace
 
 import pytest
 
@@ -10,6 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.fusion_ops.experiment.benchmarks import load_builtin_benchmarks
+from scripts.fusion_ops.experiment import __main__ as experiment_main
 from scripts.fusion_ops.experiment.benchmarks.op_create.manifest import load_spec
 from scripts.fusion_ops.experiment.registry import clear_registry, get_benchmark, list_benchmarks
 
@@ -59,3 +61,30 @@ def test_load_builtin_benchmarks_registers_op_create_once():
     assert list_benchmarks() == {"op_create": plugin}
     assert plugin.load_spec is load_spec
     assert plugin.name == "op_create"
+
+
+def test_op_create_dispatch_bridges_legacy_command_handler(monkeypatch):
+    load_builtin_benchmarks()
+
+    seen = {}
+
+    def fake_cmd_qualify(args):
+        seen["command"] = args.command
+        seen["benchmark_name"] = getattr(args, "benchmark_name", None)
+        return 19
+
+    monkeypatch.setattr(experiment_main, "cmd_qualify", fake_cmd_qualify)
+
+    plugin = get_benchmark("op_create")
+    result = plugin.dispatch(
+        Namespace(
+            command="qualify",
+            benchmark_name="op_create",
+            manifest=None,
+            platform="ascend950",
+        )
+    )
+
+    assert result == 19
+    assert seen["command"] == "qualify"
+    assert seen["benchmark_name"] == "op_create"
