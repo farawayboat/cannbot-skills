@@ -4,6 +4,7 @@
 import sys
 from pathlib import Path
 from argparse import Namespace
+import json
 
 import pytest
 
@@ -12,6 +13,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from scripts.fusion_ops.experiment.benchmarks import load_builtin_benchmarks
 from scripts.fusion_ops.experiment import __main__ as experiment_main
+from scripts.fusion_ops.experiment.__main__ import dispatch_benchmark_command
 from scripts.fusion_ops.experiment.benchmarks.op_create.manifest import load_spec
 from scripts.fusion_ops.experiment.registry import clear_registry, get_benchmark, list_benchmarks
 
@@ -119,3 +121,37 @@ def test_op_create_manifest_backed_dispatch_loads_v2_manifest(capsys):
     assert result is None
     assert "Experiment: smoke_test" in captured.out
     assert "Operators: 1" in captured.out
+
+
+def test_op_create_run_rejects_codex_runtime_in_legacy_bridge(tmp_path: Path, monkeypatch):
+    load_builtin_benchmarks()
+
+    source_manifest = (
+        PROJECT_ROOT
+        / "scripts"
+        / "fusion_ops"
+        / "experiment"
+        / "benchmarks"
+        / "op_create"
+        / "manifests"
+        / "smoke_test.json"
+    )
+    payload = json.loads(source_manifest.read_text(encoding="utf-8"))
+    payload["runtime"]["provider"] = "codex"
+    payload["runtime"]["model"] = "gpt-5.4"
+
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    def fail_cmd_run(_args):
+        raise AssertionError("legacy run handler should not be reached")
+
+    monkeypatch.setattr(experiment_main, "cmd_run", fail_cmd_run)
+
+    with pytest.raises(ValueError, match="legacy bridge only supports runtime.provider='claude'"):
+        dispatch_benchmark_command(
+            Namespace(
+                command="run",
+                manifest=str(manifest_path),
+            )
+        )

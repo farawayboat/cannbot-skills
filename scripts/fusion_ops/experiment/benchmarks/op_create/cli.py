@@ -15,6 +15,9 @@ _COMMANDS = {
     "resume": "Resume an interrupted experiment run",
 }
 
+_LEGACY_AGENT_COMMANDS = {"run", "auto", "resume"}
+_LEGACY_SUPPORTED_RUNTIME_PROVIDER = "claude"
+
 
 def register_commands(subparsers) -> None:
     """Bind the benchmark command names to routed dispatch."""
@@ -40,6 +43,14 @@ def dispatch(args) -> int:
         "resume": legacy_main.cmd_resume,
     }
     command = getattr(args, "command", None)
+    envelope = getattr(args, "envelope", None)
+    if command in _LEGACY_AGENT_COMMANDS and envelope is not None:
+        provider = envelope.runtime.provider.strip().lower()
+        if provider != _LEGACY_SUPPORTED_RUNTIME_PROVIDER:
+            raise ValueError(
+                "legacy bridge only supports runtime.provider='claude' "
+                f"for {command}; got {envelope.runtime.provider!r}"
+            )
     handler = handlers.get(command)
     if handler is None:
         raise ValueError(f"unsupported op_create command: {command!r}")
