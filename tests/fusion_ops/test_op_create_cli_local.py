@@ -29,6 +29,13 @@ def _make_experiment():
     )
 
 
+def _write_analysis_json(root: Path, experiment_id: str) -> dict:
+    exp_dir = root / "experiments" / experiment_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    (exp_dir / "analysis.json").write_text("{}", encoding="utf-8")
+    return {"ok": True}
+
+
 def test_cmd_analyze_uses_legacy_manifest_types_and_local_analyzer(tmp_path: Path):
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text("{}", encoding="utf-8")
@@ -67,7 +74,10 @@ def test_cmd_qualify_manifest_mode_uses_legacy_experiment_types(tmp_path: Path):
     out_path = tmp_path / "qualify.json"
 
     exp = _make_experiment()
-    exp.operators = [SimpleNamespace(op_name="relu", repo="ops-nn", category="activation")]
+    exp.operators = [
+        SimpleNamespace(op_name="relu", repo="ops-nn", category="activation"),
+        SimpleNamespace(op_name="sigmoid", repo="ops-nn", category="activation"),
+    ]
 
     with patch("scripts.fusion_ops.experiment.manifest.Experiment.load", return_value=exp), patch(
         "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_manifest",
@@ -122,6 +132,104 @@ def test_run_analysis_uses_local_analyzer(tmp_path: Path, monkeypatch):
     exp_dir = tmp_path / "experiments" / exp.experiment_id
     assert (exp_dir / "analysis.json").exists()
     assert (exp_dir / "analysis.md").exists()
+
+
+def test_cmd_auto_saves_reviewed_results(tmp_path: Path, monkeypatch):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+
+    exp = _make_experiment()
+    exp.skip_compile = True
+    exp.operators = [SimpleNamespace(op_name="relu", repo="ops-nn", category="activation")]
+
+    monkeypatch.setattr(cli.cfg, "output_dir", tmp_path)
+    monkeypatch.setattr("scripts.fusion_ops.experiment.__main__.OUTPUT_DIR", tmp_path)
+
+    gen_results = {"relu": {"status": "OK", "steps": []}}
+    with patch("scripts.fusion_ops.experiment.manifest.Experiment.load", return_value=exp), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.manifest.load_spec",
+        return_value=SimpleNamespace(spec=SimpleNamespace(target_soc="ascend950")),
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.cli._run_generation_with_progress",
+        return_value=gen_results,
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.code_review.review_all_operators",
+        return_value={"relu": {"status": "FAILED", "score": 0, "issues": ["x"]}},
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.cli._run_analysis",
+        side_effect=lambda _exp, _ops, _gen_results: _write_analysis_json(tmp_path, exp.experiment_id),
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.optimizer.optimize_experiment",
+        return_value={"applied": [], "skipped": [], "review_items_count": 0, "downgraded": [], "proposals": [], "status": "ok"},
+    ):
+        result = cli.cmd_auto(
+            Namespace(
+                manifest=str(manifest_path),
+                workers=1,
+                max_rounds=1,
+                skip_compile=True,
+            )
+        )
+
+    assert result == 0
+    gen_results_path = tmp_path / "experiments" / exp.experiment_id / "gen_results.json"
+    saved = json.loads(gen_results_path.read_text(encoding="utf-8"))
+    assert saved["relu"].get("review") is not None
+
+
+def test_cmd_auto_finishes_each_round_progress(tmp_path: Path, monkeypatch):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text("{}", encoding="utf-8")
+
+    exp = _make_experiment()
+    exp.operators = [
+        SimpleNamespace(op_name="relu", repo="ops-nn", category="activation"),
+        SimpleNamespace(op_name="sigmoid", repo="ops-nn", category="activation"),
+    ]
+
+    monkeypatch.setattr(cli.cfg, "output_dir", tmp_path)
+    monkeypatch.setattr("scripts.fusion_ops.experiment.__main__.OUTPUT_DIR", tmp_path)
+
+    gen_rounds = iter([
+        {
+            "relu": {"status": "OK", "steps": []},
+            "sigmoid": {"status": "FAILED", "steps": []},
+        },
+        {
+            "relu": {"status": "OK", "steps": []},
+            "sigmoid": {"status": "FAILED", "steps": []},
+        },
+    ])
+
+    with patch("scripts.fusion_ops.experiment.manifest.Experiment.load", return_value=exp), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.manifest.load_spec",
+        return_value=SimpleNamespace(spec=SimpleNamespace(target_soc="ascend950")),
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.cli._run_generation_with_progress",
+        side_effect=lambda *_args, **_kwargs: next(gen_rounds),
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.cli._run_analysis",
+        side_effect=lambda _exp, _ops, _gen_results: _write_analysis_json(tmp_path, exp.experiment_id),
+    ), patch(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.optimizer.optimize_experiment",
+        side_effect=[
+            {"applied": [{"id": 1}], "skipped": [], "review_items_count": 0, "downgraded": [], "proposals": [], "status": "ok"},
+        ],
+    ):
+        result = cli.cmd_auto(
+            Namespace(
+                manifest=str(manifest_path),
+                workers=1,
+                max_rounds=2,
+                skip_compile=False,
+            )
+        )
+
+    assert result == 0
+    progress1 = json.loads((tmp_path / "experiments" / exp.experiment_id / "auto_1" / "progress.json").read_text(encoding="utf-8"))
+    progress2 = json.loads((tmp_path / "experiments" / exp.experiment_id / "auto_2" / "progress.json").read_text(encoding="utf-8"))
+    assert progress1["status"] == "completed"
+    assert progress2["status"] == "completed"
 
 
 if __name__ == "__main__":

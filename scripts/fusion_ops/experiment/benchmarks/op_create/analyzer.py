@@ -496,6 +496,16 @@ def _analyze_cross_operator(op_analyses: list[dict], experiment) -> dict:
     }
 
 
+def _iter_stage_funnel_names(funnel: dict[str, dict]) -> list[str]:
+    """Return funnel stages in a stable order, keeping legacy AI stages first."""
+
+    ordered = [stage for stage in AI_STAGES if stage in funnel]
+    for stage in sorted(funnel):
+        if stage not in ordered:
+            ordered.append(stage)
+    return ordered
+
+
 def analyze_experiment(experiment, ops: list, gen_results: dict) -> dict:
     op_analyses = []
     for op in ops:
@@ -561,7 +571,7 @@ def render_analysis_md(report: dict) -> str:
         lines.append("")
         lines.append("| Stage | Passed | Failed | Attempts | Pass Rate |")
         lines.append("|-------|--------|--------|----------|-----------|")
-        for stage in AI_STAGES:
+        for stage in _iter_stage_funnel_names(funnel):
             stats = funnel.get(stage, {})
             p = stats.get("passed", 0)
             f = stats.get("failed", 0)

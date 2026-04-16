@@ -114,5 +114,53 @@ def test_claude_analysis_preserves_trace_when_present(mock_build, mock_diff, moc
     assert op_report["session"]["trace_ref"] == "trace_abc"
 
 
+@patch(
+    "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer._run_gate_analysis",
+    return_value={
+        "post_spec": {"passed": True, "output": ""},
+        "post_design": {"passed": True, "output": ""},
+        "post_implement": {"passed": True, "output": ""},
+    },
+)
+@patch(
+    "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer._try_code_diff",
+    return_value=None,
+)
+@patch(
+    "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer._try_build_verify",
+    return_value=None,
+)
+def test_session_only_timeline_appears_in_stage_funnel_and_markdown(
+    mock_build,
+    mock_diff,
+    mock_gates,
+):
+    report = analyze_experiment(
+        _make_experiment("codex"),
+        [_make_op("relu")],
+        {
+            "relu": {
+                "status": "OK",
+                "duration": 1.0,
+                "steps": [
+                    {"stage": "session", "success": True, "duration": 1.0, "errors": []},
+                ],
+                "session": {"provider": "codex"},
+            }
+        },
+    )
+
+    funnel = report["cross_operator"]["stage_funnel"]
+    assert "session" in funnel
+    assert funnel["session"]["passed"] == 1
+
+    md = __import__(
+        "scripts.fusion_ops.experiment.benchmarks.op_create.analyzer",
+        fromlist=["render_analysis_md"],
+    ).render_analysis_md(report)
+    assert "## Stage Success Funnel" in md
+    assert "| session | 1 | 0 | 1 | 1/1 |" in md
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-v"]))

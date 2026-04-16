@@ -414,115 +414,117 @@ def cmd_auto(args) -> int:
         run_dir = cfg.output_dir / "experiments" / exp.experiment_id / f"auto_{round_num}"
         progress = Progress.create(f"auto-{round_num}", [o.op_name for o in ops], run_dir)
 
-        print(f"\n--- Step 1: Generate ({len(ops)} operators) ---")
-        gen_results = _run_generation_with_progress(exp, manifest, ops, workers, progress)
-        _save_gen_results(exp, gen_results)
+        try:
+            print(f"\n--- Step 1: Generate ({len(ops)} operators) ---")
+            gen_results = _run_generation_with_progress(exp, manifest, ops, workers, progress)
+            _save_gen_results(exp, gen_results)
 
-        ok_count = sum(1 for v in gen_results.values() if v.get("status") == "OK")
-        fail_count = len(gen_results) - ok_count
-        print(f"\n  Results: {ok_count}/{len(ops)} OK, {fail_count} FAILED")
-
-        if skip_compile and ok_count > 0:
-            print(f"\n--- AI Code Review ({ok_count} candidates) ---")
-            reviews = review_all_operators(ops, gen_results, target_soc=exp.target_soc)
-            for op_name, review in reviews.items():
-                gen_results[op_name]["review"] = review
-                if review["status"] != "OK":
-                    gen_results[op_name]["status"] = "FAILED"
-                    gen_results[op_name]["failed_stage"] = "code_review"
             ok_count = sum(1 for v in gen_results.values() if v.get("status") == "OK")
-            print(f"  After review: {ok_count}/{len(ops)} OK")
+            fail_count = len(gen_results) - ok_count
+            print(f"\n  Results: {ok_count}/{len(ops)} OK, {fail_count} FAILED")
 
-        if round_num > 1 and snapshot:
-            if ok_count < prev_ok_count:
-                rolled = snapshot.rollback_all()
-                print(f"\n  REGRESSION DETECTED: {ok_count} OK < {prev_ok_count} OK (previous round)")
-                print(f"  Rolled back {rolled} file(s). Stopping auto mode.")
+            if skip_compile and ok_count > 0:
+                print(f"\n--- AI Code Review ({ok_count} candidates) ---")
+                reviews = review_all_operators(ops, gen_results, target_soc=exp.target_soc)
+                for op_name, review in reviews.items():
+                    gen_results[op_name]["review"] = review
+                    if review["status"] != "OK":
+                        gen_results[op_name]["status"] = "FAILED"
+                        gen_results[op_name]["failed_stage"] = "code_review"
+                ok_count = sum(1 for v in gen_results.values() if v.get("status") == "OK")
+                print(f"  After review: {ok_count}/{len(ops)} OK")
+                _save_gen_results(exp, gen_results)
+
+            if round_num > 1 and snapshot:
+                if ok_count < prev_ok_count:
+                    rolled = snapshot.rollback_all()
+                    print(f"\n  REGRESSION DETECTED: {ok_count} OK < {prev_ok_count} OK (previous round)")
+                    print(f"  Rolled back {rolled} file(s). Stopping auto mode.")
+                    break
+                elif ok_count == prev_ok_count:
+                    snapshot.discard()
+                    print(f"\n  No improvement ({ok_count} OK, same as previous round). Changes accepted. Stopping.")
+                    break
+                else:
+                    snapshot.discard()
+                    print(f"\n  Improvement: {prev_ok_count} -> {ok_count} OK. Previous round's changes accepted.")
+
+            if ok_count == len(ops):
+                if snapshot:
+                    snapshot.discard()
+                print(f"\n  All operators passed! Stopping.")
                 break
-            elif ok_count == prev_ok_count:
-                snapshot.discard()
-                print(f"\n  No improvement ({ok_count} OK, same as previous round). Changes accepted. Stopping.")
+
+            prev_ok_count = ok_count
+
+            print(f"\n--- Step 2: Analyze ---")
+            _run_analysis(exp, ops, gen_results)
+
+            print(f"\n--- Step 3: Optimize (with anti-overfit filter) ---")
+            exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+            analysis_path = exp_dir / "analysis.json"
+
+            if not analysis_path.exists():
+                print("  No analysis.json — skipping optimization.")
                 break
-            else:
+
+            snapshot = FileSnapshot()
+            record = optimize_experiment(
+                exp,
+                analysis_path,
+                dry_run=False,
+                auto_only=True,
+                ops=ops,
+                gen_results=gen_results,
+                snapshot=snapshot,
+            )
+
+            applied_count = len(record.get("applied", []))
+            skipped_count = len(record.get("skipped", []))
+            review_count = record.get("review_items_count", 0)
+            downgraded_count = len(record.get("downgraded", []))
+
+            print(
+                f"  Applied: {applied_count}, Skipped: {skipped_count}, "
+                f"Downgraded: {downgraded_count}, Needs review: {review_count}"
+            )
+
+            if applied_count == 0:
                 snapshot.discard()
-                print(f"\n  Improvement: {prev_ok_count} -> {ok_count} OK. Previous round's changes accepted.")
+                if review_count > 0 or downgraded_count > 0:
+                    pending = review_count
+                    print(
+                        f"\n  No auto_apply items passed filters, but {pending} item(s) need human review."
+                    )
+                    plan_path = exp_dir / "optimization_plan.json"
+                    if plan_path.exists():
+                        plan = json.loads(plan_path.read_text(encoding="utf-8"))
+                        for item in plan.get("items", []):
+                            if item.get("safety") == "needs_review":
+                                reason = item.get("downgrade_reason", "manual review required")
+                                print(
+                                    f"    - [{item.get('priority', '?')}] "
+                                    f"{item.get('target_file')}: {reason}"
+                                )
+                    print(f"\n  Run 'optimize' without --auto-only to generate proposals.")
+                else:
+                    print(f"\n  No improvements found.")
+                print(f"  Stopping auto mode.")
+                break
 
-        if ok_count == len(ops):
-            if snapshot:
-                snapshot.discard()
-            print(f"\n  All operators passed! Stopping.")
-            break
+            if round_num == max_rounds:
+                print(f"\n  Reached max rounds ({max_rounds}). Last round's changes are UNVALIDATED.")
+                print(f"  Run one more experiment to validate, or rollback with:")
+                print(f"    Snapshot files: {snapshot.files}")
+                break
 
-        prev_ok_count = ok_count
-
-        print(f"\n--- Step 2: Analyze ---")
-        _run_analysis(exp, ops, gen_results)
-
-        print(f"\n--- Step 3: Optimize (with anti-overfit filter) ---")
-        exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
-        analysis_path = exp_dir / "analysis.json"
-
-        if not analysis_path.exists():
-            print("  No analysis.json — skipping optimization.")
-            break
-
-        snapshot = FileSnapshot()
-        record = optimize_experiment(
-            exp,
-            analysis_path,
-            dry_run=False,
-            auto_only=True,
-            ops=ops,
-            gen_results=gen_results,
-            snapshot=snapshot,
-        )
-
-        applied_count = len(record.get("applied", []))
-        skipped_count = len(record.get("skipped", []))
-        review_count = record.get("review_items_count", 0)
-        downgraded_count = len(record.get("downgraded", []))
-
-        print(
-            f"  Applied: {applied_count}, Skipped: {skipped_count}, "
-            f"Downgraded: {downgraded_count}, Needs review: {review_count}"
-        )
-
-        if applied_count == 0:
-            snapshot.discard()
-            if review_count > 0 or downgraded_count > 0:
-                pending = review_count
-                print(
-                    f"\n  No auto_apply items passed filters, but {pending} item(s) need human review."
-                )
-                plan_path = exp_dir / "optimization_plan.json"
-                if plan_path.exists():
-                    plan = json.loads(plan_path.read_text(encoding="utf-8"))
-                    for item in plan.get("items", []):
-                        if item.get("safety") == "needs_review":
-                            reason = item.get("downgrade_reason", "manual review required")
-                            print(
-                                f"    - [{item.get('priority', '?')}] "
-                                f"{item.get('target_file')}: {reason}"
-                            )
-                print(f"\n  Run 'optimize' without --auto-only to generate proposals.")
-            else:
-                print(f"\n  No improvements found.")
-            print(f"  Stopping auto mode.")
-            break
-
-        if round_num == max_rounds:
-            print(f"\n  Reached max rounds ({max_rounds}). Last round's changes are UNVALIDATED.")
-            print(f"  Run one more experiment to validate, or rollback with:")
-            print(f"    Snapshot files: {snapshot.files}")
-            break
-
-        print(f"\n  {applied_count} optimization(s) applied. Next round will validate them...\n")
+            print(f"\n  {applied_count} optimization(s) applied. Next round will validate them...\n")
+        finally:
+            progress.finish()
 
     print(f"\n{'='*60}")
     print(f"  AUTO MODE COMPLETE — {round_num} round(s)")
     print(f"{'='*60}")
-
-    progress.finish()
 
     exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
     gr_path = exp_dir / "gen_results.json"
