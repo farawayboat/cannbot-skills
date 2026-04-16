@@ -6,8 +6,8 @@
     "description": "58 qualified operators on ascend910b (activation, normalization, cv, transformer)"
   },
   "runtime": {
-    "provider": "codex",
-    "model": "gpt-5.4"
+    "provider": "claude",
+    "model": ""
   },
   "spec": {
     "cann": "$ASCEND_HOME_PATH",

@@ -47,7 +47,8 @@ def test_load_spec_parses_v2_envelope_fixture():
     assert spec.envelope.schema_version == 2
     assert spec.envelope.benchmark == "op_create"
     assert spec.envelope.meta["experiment_id"] == "smoke_test"
-    assert spec.envelope.runtime.provider == "codex"
+    assert spec.envelope.runtime.provider == "claude"
+    assert spec.envelope.runtime.model == ""
     assert spec.spec.target_soc == "ascend950"
     assert spec.spec.operators[0].op_name == "relu"
 

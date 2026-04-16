@@ -778,6 +778,12 @@ def _resolve_manifest_path(args) -> Path:
     return Path(args.manifest)
 
 
+def _manifest_schema_version(path: Path) -> int:
+    with path.open(encoding="utf-8") as fh:
+        data = json.load(fh)
+    return data.get("schema_version", 1)
+
+
 def _load_benchmark_from_manifest(args):
     from .benchmarks import load_builtin_benchmarks
     from .manifest_envelope import load_manifest_envelope
@@ -791,6 +797,20 @@ def _load_benchmark_from_manifest(args):
     return manifest_path, envelope, plugin, spec
 
 
+def _legacy_handler_for_command(command: str | None):
+    return {
+        "run": cmd_run,
+        "eval": cmd_eval,
+        "report": cmd_report,
+        "status": cmd_status,
+        "analyze": cmd_analyze,
+        "optimize": cmd_optimize,
+        "auto": cmd_auto,
+        "qualify": cmd_qualify,
+        "resume": cmd_resume,
+    }.get(command)
+
+
 def dispatch_benchmark_command(args):
     """Dispatch a benchmark command using the manifest envelope registry."""
 
@@ -801,6 +821,19 @@ def dispatch_benchmark_command(args):
         getattr(args, "command", None) == "resume" and getattr(args, "run_dir", None)
     )
     if has_manifest_source:
+        manifest_path = _resolve_manifest_path(args)
+        if _manifest_schema_version(manifest_path) != 2:
+            handler = _legacy_handler_for_command(getattr(args, "command", None))
+            if handler is None:
+                raise ValueError(
+                    f"benchmark dispatch requires supported command, got {getattr(args, 'command', None)!r}"
+                )
+            args.manifest = str(manifest_path)
+            args.manifest_path = manifest_path
+            args.envelope = None
+            args.benchmark_plugin = None
+            args.benchmark_spec = None
+            return handler(args)
         manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args)
         args.manifest = str(manifest_path)
         args.manifest_path = manifest_path

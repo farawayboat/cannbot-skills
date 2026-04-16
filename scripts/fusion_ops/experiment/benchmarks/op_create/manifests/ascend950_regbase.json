@@ -6,8 +6,8 @@
     "description": "29 qualified operators on ascend950 (activation + original benchmark set)"
   },
   "runtime": {
-    "provider": "codex",
-    "model": "gpt-5.4"
+    "provider": "claude",
+    "model": ""
   },
   "spec": {
     "cann": "$ASCEND_HOME_PATH",

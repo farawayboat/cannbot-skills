@@ -91,6 +91,65 @@ def test_dispatch_benchmark_command_loads_envelope_and_calls_plugin(tmp_path: Pa
     assert seen["plugin"] is plugin
 
 
+def test_dispatch_benchmark_command_uses_legacy_handler_for_v1_manifest(monkeypatch):
+    manifest_path = PROJECT_ROOT / "scripts" / "fusion_ops" / "experiment" / "experiment.json"
+
+    seen = {}
+
+    def fake_cmd_status(args):
+        seen["command"] = args.command
+        seen["manifest"] = args.manifest
+        seen["benchmark_name"] = getattr(args, "benchmark_name", None)
+        return 17
+
+    monkeypatch.setattr("scripts.fusion_ops.experiment.__main__.cmd_status", fake_cmd_status)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="status",
+            manifest=str(manifest_path),
+            benchmark_name="op_create",
+        )
+    )
+
+    assert result == 17
+    assert seen["command"] == "status"
+    assert seen["manifest"] == str(manifest_path)
+    assert seen["benchmark_name"] == "op_create"
+
+
+def test_dispatch_benchmark_command_uses_legacy_resume_for_v1_run_dir(monkeypatch, tmp_path: Path):
+    run_dir = tmp_path / "run_001"
+    run_dir.mkdir()
+    manifest_path = PROJECT_ROOT / "scripts" / "fusion_ops" / "experiment" / "experiment.json"
+    (run_dir / "manifest.json").write_text(manifest_path.read_text(encoding="utf-8"), encoding="utf-8")
+
+    seen = {}
+
+    def fake_cmd_resume(args):
+        seen["command"] = args.command
+        seen["manifest"] = args.manifest
+        seen["run_dir"] = args.run_dir
+        return 18
+
+    monkeypatch.setattr("scripts.fusion_ops.experiment.__main__.cmd_resume", fake_cmd_resume)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="resume",
+            run_dir=str(run_dir),
+            manifest=None,
+            retry_failed=True,
+            benchmark_name="op_create",
+        )
+    )
+
+    assert result == 18
+    assert seen["command"] == "resume"
+    assert seen["manifest"] == str(run_dir / "manifest.json")
+    assert seen["run_dir"] == str(run_dir)
+
+
 def test_dispatch_benchmark_command_resolves_resume_manifest_from_run_dir(tmp_path: Path):
     run_dir = tmp_path / "run_001"
     run_dir.mkdir()
