@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "benchmark": "op_create",
+  "meta": {
+    "experiment_id": "smoke_test",
+    "description": "Quick smoke test: 1 simple operator per platform"
+  },
+  "runtime": {
+    "provider": "codex",
+    "model": "gpt-5.4"
+  },
+  "spec": {
+    "cann": "$ASCEND_HOME_PATH",
+    "target_soc": "ascend950",
+    "operators": [
+      {
+        "op_name": "relu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase",
+        "invoke_mode": "direct"
+      }
+    ],
+    "test_matrix": {
+      "shapes": [
+        [
+          4,
+          1024
+        ]
+      ],
+      "dtypes": [
+        "fp16"
+      ]
+    },
+    "scoring": {
+      "milestones": {
+        "M0_spec": {
+          "points": 5,
+          "condition": "post_spec gate passed"
+        },
+        "M1_design": {
+          "points": 5,
+          "condition": "post_design gate passed"
+        },
+        "M2_code": {
+          "points": 10,
+          "condition": "post_implement gate passed"
+        },
+        "M3_compile": {
+          "points": 20,
+          "condition": "post_compile gate passed"
+        },
+        "M4_precision": {
+          "points": 35,
+          "condition": "worst cos_sim >= 0.999"
+        },
+        "M5_perf_ok": {
+          "points": 15,
+          "condition": "avg cycle ratio < 1.50x"
+        },
+        "M6_perf_good": {
+          "points": 10,
+          "condition": "avg cycle ratio < 1.05x"
+        }
+      },
+      "max_score": 100
+    },
+    "thresholds": {
+      "experiment_pass": 40,
+      "operator_pass": 40,
+      "target_avg_score": 60
+    }
+  }
+}

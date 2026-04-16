@@ -4,10 +4,10 @@ from __future__ import annotations
 
 
 def load_builtin_benchmarks() -> None:
-    """Safe hook for built-in benchmark registration.
+    """Register benchmark plugins that ship with the framework."""
 
-    This is intentionally a no-op until concrete benchmark packages are
-    available to import.
-    """
+    from .op_create import OP_CREATE_PLUGIN
+    from ..registry import list_benchmarks, register_benchmark
 
-    return None
+    if OP_CREATE_PLUGIN.name not in list_benchmarks():
+        register_benchmark(OP_CREATE_PLUGIN)

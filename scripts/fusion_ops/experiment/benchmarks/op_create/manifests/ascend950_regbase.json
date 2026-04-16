@@ -1,0 +1,312 @@
+{
+  "schema_version": 2,
+  "benchmark": "op_create",
+  "meta": {
+    "experiment_id": "ascend950_regbase_v2",
+    "description": "29 qualified operators on ascend950 (activation + original benchmark set)"
+  },
+  "runtime": {
+    "provider": "codex",
+    "model": "gpt-5.4"
+  },
+  "spec": {
+    "cann": "$ASCEND_HOME_PATH",
+    "target_soc": "ascend950",
+    "operators": [
+      {
+        "op_name": "elu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "fast_gelu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "fast_gelu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "ge_glu_grad_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "gelu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "gelu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "gelu_mul",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "gelu_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "hardtanh_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "leaky_relu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "relu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "relu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "relu_grad_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "relu_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "sigmoid",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "silu_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "softmax_cross_entropy_with_logits",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "squared_relu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "swish",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "swish_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "leaky_relu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "elementwise",
+        "complexity": 1,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "elu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "elementwise",
+        "complexity": 1,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "celu_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "elementwise",
+        "complexity": 2,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "segsum",
+        "repo": "ops-math",
+        "category": "math",
+        "pattern": "reduction",
+        "complexity": 2,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "add_n",
+        "repo": "ops-math",
+        "category": "math",
+        "pattern": "elementwise",
+        "complexity": 2,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "cholesky",
+        "repo": "ops-math",
+        "category": "math",
+        "pattern": "advanced",
+        "complexity": 3,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "rms_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 3,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "add_rms_norm_cast",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 3,
+        "kernel_mode": "regbase"
+      },
+      {
+        "op_name": "softmax_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "reduction",
+        "complexity": 3,
+        "kernel_mode": "regbase"
+      }
+    ],
+    "test_matrix": {
+      "shapes": [
+        [
+          1,
+          256
+        ],
+        [
+          4,
+          1024
+        ],
+        [
+          16,
+          4096
+        ],
+        [
+          64,
+          8192
+        ]
+      ],
+      "dtypes": [
+        "fp16",
+        "fp32"
+      ]
+    },
+    "scoring": {
+      "milestones": {
+        "M0_spec": {
+          "points": 5,
+          "condition": "post_spec gate passed"
+        },
+        "M1_design": {
+          "points": 5,
+          "condition": "post_design gate passed"
+        },
+        "M2_code": {
+          "points": 10,
+          "condition": "post_implement gate passed"
+        },
+        "M3_compile": {
+          "points": 20,
+          "condition": "post_compile gate passed"
+        },
+        "M4_precision": {
+          "points": 35,
+          "condition": "worst cos_sim >= 0.999"
+        },
+        "M5_perf_ok": {
+          "points": 15,
+          "condition": "avg cycle ratio < 1.50x"
+        },
+        "M6_perf_good": {
+          "points": 10,
+          "condition": "avg cycle ratio < 1.05x"
+        }
+      },
+      "max_score": 100
+    },
+    "thresholds": {
+      "experiment_pass": 60,
+      "operator_pass": 40,
+      "target_avg_score": 75
+    }
+  }
+}
