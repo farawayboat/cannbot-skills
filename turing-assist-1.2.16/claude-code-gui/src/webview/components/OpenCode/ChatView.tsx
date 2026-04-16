@@ -389,6 +389,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // Review Panel 状态
     const [reviewPanelOpen, setReviewPanelOpen] = useState(false);
 
+    // Team Mode 状态
+    const [teamModeState, setTeamModeState] = useState<{
+        isTeamMode: boolean;
+        currentTeamName?: string;
+    }>({ isTeamMode: false });
+
     // 获取会话差异数据
     const { diffs: reviewDiffs, isLoading: reviewLoading, refetch: refetchReview } = useSessionDiff({
         sessionId: currentSessionId,
@@ -1879,25 +1885,30 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     setConnectionError(null);
                     console.log("[ChatView] 会话状态更新完成");
 
-                    // 连接成功后获取 providers 列表
+                    // 连接成功后获取 providers 列表（仅当 useEffect 尚未请求过时）
                     if (typeof window !== "undefined" && (window as any).vscode) {
-                        console.log("[ChatView] 请求获取 providers 列表");
-                        (window as any).vscode.postMessage({
-                            type: "opencode.getProviders",
-                        });
-                        // 同时请求 agents、config、vcsInfo
-                        console.log("[ChatView] 请求获取 agents 列表");
-                        (window as any).vscode.postMessage({
-                            type: "opencode.getAgents",
-                        });
-                        console.log("[ChatView] 请求获取 config 数据");
-                        (window as any).vscode.postMessage({
-                            type: "opencode.getConfig",
-                        });
-                        console.log("[ChatView] 请求获取 vcsInfo 数据");
-                        (window as any).vscode.postMessage({
-                            type: "opencode.getVcsInfo",
-                        });
+                        if (!hasRequestedToolbarDataRef.current) {
+                            console.log("[ChatView] sessionCreated: 请求获取 providers 列表");
+                            (window as any).vscode.postMessage({
+                                type: "opencode.getProviders",
+                            });
+                            console.log("[ChatView] sessionCreated: 请求获取 agents 列表");
+                            (window as any).vscode.postMessage({
+                                type: "opencode.getAgents",
+                            });
+                            console.log("[ChatView] sessionCreated: 请求获取 config 数据");
+                            (window as any).vscode.postMessage({
+                                type: "opencode.getConfig",
+                            });
+                            console.log("[ChatView] sessionCreated: 请求获取 vcsInfo 数据");
+                            (window as any).vscode.postMessage({
+                                type: "opencode.getVcsInfo",
+                            });
+                            // 标记工具栏数据已请求，防止 useEffect 重复发送
+                            hasRequestedToolbarDataRef.current = true;
+                        } else {
+                            console.log("[ChatView] sessionCreated: 工具栏数据已由 useEffect 请求过，跳过");
+                        }
                     }
 
                     // 检查是否有待发送的消息（用户在没有会话时点击发送）
@@ -4131,6 +4142,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     open={skillsDialogOpen}
                     onOpenChange={setSkillsDialogOpen}
                     directory={directory || null}
+                    skills={skills}
                     onSelect={(skillName) => {
                         // 将技能命令插入到输入框，而不是自动发送
                         // 格式为 `/skillName`（斜杠后直接跟技能名）
@@ -4264,6 +4276,12 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                             }}
                             onOpenReviewPanel={() => setReviewPanelOpen((v) => !v)}
                             reviewPanelOpen={reviewPanelOpen}
+                            vscode={(window as any).vscode}
+                            isTeamMode={teamModeState.isTeamMode}
+                            currentTeamName={teamModeState.currentTeamName}
+                            onTeamModeChange={(isTeamMode: boolean, teamName?: string) => {
+                                setTeamModeState({ isTeamMode, currentTeamName: teamName });
+                            }}
                         />
                     </div>
                 )}

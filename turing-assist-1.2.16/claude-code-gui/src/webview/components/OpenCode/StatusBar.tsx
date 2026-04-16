@@ -13,6 +13,7 @@ import { Code, Monitor, Wifi, WifiOff, GitBranch, List, Maximize, Wrench, BookOp
 import { cn } from "../../../shared/utils/cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { useOpenCodeDisplayMode, useOpenCodeStore } from "../../stores/opencodeStore";
+import { TeamSelector } from "./TeamSelector";
 import type {
     OpenCodeDisplayMode,
     OpenCodeVcsData,
@@ -59,6 +60,14 @@ interface StatusBarProps {
     reviewPanelOpen?: boolean;
     /** 打开 Review Panel 的回调 */
     onOpenReviewPanel?: () => void;
+    /** VS Code API for postMessage communication */
+    vscode?: any;
+    /** 是否处于 Team 模式 */
+    isTeamMode?: boolean;
+    /** 当前 Team 名称 */
+    currentTeamName?: string;
+    /** Team 模式变化回调 */
+    onTeamModeChange?: (isTeamMode: boolean, teamName?: string) => void;
 }
 
 // ============================================================================
@@ -410,6 +419,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     onOpenMcpPanel,
     reviewPanelOpen,
     onOpenReviewPanel,
+    vscode,
+    isTeamMode = false,
+    currentTeamName,
+    onTeamModeChange,
 }) => {
     // 显示模式状态 - 暂时隐藏切换按钮
     // const displayMode = useOpenCodeDisplayMode();
@@ -505,6 +518,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
                             <p className="text-xs">管理 MCP 服务器</p>
                         </TooltipContent>
                     </Tooltip>
+                )}
+
+                {/* Team Selector */}
+                {vscode && (
+                    <TeamSelector
+                        vscode={vscode}
+                        isTeamMode={isTeamMode}
+                        currentTeamName={currentTeamName}
+                        onTeamModeChange={onTeamModeChange}
+                    />
                 )}
 
                 {/* Review Panel 按钮 - 暂时隐藏 */}

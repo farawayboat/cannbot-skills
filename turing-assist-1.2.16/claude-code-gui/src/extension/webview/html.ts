@@ -398,7 +398,7 @@ export function getHtml(
                 }, 300);
             }
         }, 5000);
-        
+
         // 注入目标模式（用于视图切换时确定初始模式）
         ${targetMode ? `window.__TARGET_MODE__ = "${targetMode}";` : ""}
     </script>

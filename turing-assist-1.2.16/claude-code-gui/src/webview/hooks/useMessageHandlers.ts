@@ -1006,6 +1006,60 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 // 删除成功后，前端的 store 已经在 McpConfigDialog 中更新了，这里不需要额外处理
             },
 
+            // 以下消息类型由 ChatView 组件处理，这里注册以避免 "Unhandled message" 警告
+            "opencode.providers": () => {},
+            "opencode.agents": () => {},
+            "opencode.commands": () => {},
+            "opencode.config": () => {},
+            "opencode.error": () => {},
+            "opencode.vcsInfo": () => {},
+            "opencode.sessionStatuses": () => {},
+            "opencode.translated": () => {},
+            "opencode.connectionStatusChanged": () => {},
+            "opencode.connected": () => {},
+            "opencode.reconnected": () => {},
+            "opencode.skills": () => {},
+            "opencode.sessionCreated": () => {},
+            "opencode.sessionStopped": () => {},
+            "opencode.sessionMessages": () => {},
+            "opencode.sessionDeleted": () => {},
+            "opencode.sessionCleared": () => {},
+            "opencode.sessionRenamed": () => {},
+            "opencode.sessionCompacted": () => {},
+            "opencode.sessionReverted": () => {},
+            "opencode.sessionUnreverted": () => {},
+            "opencode.sessionForked": () => {},
+            "opencode.commandExecuted": () => {},
+            "opencode.generationStopped": () => {},
+            "opencode.filesFound": () => {},
+            "opencode.skillLoaded": () => {},
+            "opencode.skillPathPicked": () => {},
+            "opencode.skillDeleted": () => {},
+            "opencode.skillsScanned": () => {},
+            "opencode.builtInSkillsRefreshed": () => {},
+            "opencode.instanceDisposed": () => {},
+            "opencode.allInstancesDisposed": () => {},
+            "opencode.messageDeleted": () => {},
+            "opencode.messagePartDeleted": () => {},
+            "opencode.mcpConnected": () => {},
+            "opencode.mcpDisconnected": () => {},
+            "opencode.mcpServerUpdated": () => {},
+            "opencode.mcpConfigSaved": () => {},
+            "opencode.providerAuthMethods": () => {},
+            "opencode.providerAuthSet": () => {},
+            "opencode.providerOAuthStarted": () => {},
+            "opencode.providerOAuthCompleted": () => {},
+            "opencode.providerConfigUpdated": () => {},
+            "opencode.projects": () => {},
+
+            // Team 模式消息（由 TeamSelector 组件通过 sendMessageAndWait 处理）
+            "availableTeams": () => {},
+            "teamEntered": () => {},
+            "teamExited": () => {},
+
+            // 会话模式切换
+            "sessionModeChanged": () => {},
+
             claudeCliStatus: (msg: unknown) => {
                 console.log("[useMessageHandlers] 收到 claudeCliStatus 消息:", msg);
                 const data = msg as { installed: boolean; version?: string; error?: string };

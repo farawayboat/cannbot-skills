@@ -5,10 +5,15 @@
 
 import type { OpencodeClient } from "@opencode-ai/sdk/v2/client";
 import { createOpencodeClient } from "@opencode-ai/sdk/v2/client";
-import { ChildProcess, spawn } from "child_process";
+import { ChildProcess, spawn, exec, execFile } from "child_process";
 import { EventEmitter } from "events";
 import * as net from "net";
+import * as path from "path";
 import * as vscode from "vscode";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 import {
     DEFAULT_OPENCODE_PROMPT_MODE,
     getOpenCodeSystemPrompt,
@@ -20,6 +25,18 @@ import {
     OpenCodeSessionStatus
 } from "../../shared/types/session";
 import { getUserEnv } from "../utils/userEnv";
+import * as fs from "fs";
+
+// Team 模式用的文件系统 promisified 函数
+const mkdirAsync = promisify(fs.mkdir);
+const readdirAsync = fs.promises.readdir;
+const lstatAsync = fs.promises.lstat;
+const renameAsync = fs.promises.rename;
+const symlinkAsync = fs.promises.symlink;
+const unlinkAsync = fs.promises.unlink;
+async function existsAsync(p: string): Promise<boolean> {
+    try { await fs.promises.access(p); return true; } catch { return false; }
+}
 
 // ============================================================
 // Debug Logging - 仅在开发环境启用
@@ -85,6 +102,8 @@ export class OpenCodeService extends EventEmitter {
     private _eventSource: EventSource | null = null;
     private _eventController: AbortController | null = null;
     private _cwd: string | null = null; // 当前工作目录
+    private _originalCwd: string | null = null; // 进入 team 前保存原始 cwd（已废弃，保留兼容）
+    private _activeTeamDir: string | null = null; // 当前活跃的 team 目录
 
     // Skills 缓存
     private _skillsCache: Map<string, {
@@ -208,17 +227,22 @@ export class OpenCodeService extends EventEmitter {
     private async _getOpenCodeCommand(): Promise<{ command: string; args: string[] }> {
         const platform = process.platform;
 
+        // 调试模式：启用 DEBUG 日志并输出到 stderr
+        const debugArgs = process.env.OPENCODE_DEBUG === "true"
+            ? ["--log-level", "DEBUG", "--print-logs"]
+            : [];
+
         if (platform === "win32") {
             // Windows: 使用 cmd.exe 并通过 /c 调用 opencode
             return {
                 command: "cmd.exe",
-                args: ["/c", "opencode", "serve", "--port", "PLACEHOLDER_PORT"],
+                args: ["/c", "opencode", "serve", "--port", "PLACEHOLDER_PORT", ...debugArgs],
             };
         }
 
         return {
             command: "opencode",
-            args: ["serve", "--port", "PLACEHOLDER_PORT"],
+            args: ["serve", "--port", "PLACEHOLDER_PORT", ...debugArgs],
         };
     }
 
@@ -441,24 +465,22 @@ export class OpenCodeService extends EventEmitter {
     private async _waitForServerReady(port: number, maxAttempts: number = 40): Promise<void> {
         const baseUrl = `http://127.0.0.1:${port}`;
 
+        // Phase 1: 等待端口可达（HTTP 响应）
+        let portReady = false;
         for (let i = 0; i < maxAttempts; i++) {
             try {
-                // 尝试连接到服务器的 API 端点
-                // OpenCode 使用 /session 而不是 /api/session
                 const response = await fetch(`${baseUrl}/session?limit=1`, {
                     method: "GET",
                     signal: AbortSignal.timeout(2000),
                 });
 
-                // 只要能收到任何 HTTP 响应，就说明服务器已经启动了
-                // 包括 404、401 等
+                // 只要能收到任何 HTTP 响应，就说明端口已可达
                 console.log(
                     `[OpenCodeService] 健康检查响应: ${response.status} (尝试 ${i + 1}/${maxAttempts})`,
                 );
-
-                return;
+                portReady = true;
+                break;
             } catch (error) {
-                // 继续等待
                 if (i % 5 === 0) {
                     console.log(`[OpenCodeService] 等待服务器启动... (${i + 1}/${maxAttempts})`);
                 }
@@ -467,7 +489,45 @@ export class OpenCodeService extends EventEmitter {
             await new Promise((resolve) => setTimeout(resolve, 500));
         }
 
-        throw new Error(`服务器启动超时：${baseUrl}`);
+        if (!portReady) {
+            throw new Error(`服务器启动超时：${baseUrl}`);
+        }
+
+        // Phase 2: 等待 API 返回有效数据（配置加载完成）
+        // 服务器端口可达后，仍需要时间加载 .opencode/ 配置、扫描 skills/agents 等
+        const readinessAttempts = 15;
+        for (let i = 0; i < readinessAttempts; i++) {
+            try {
+                const response = await fetch(`${baseUrl}/session?limit=1`, {
+                    method: "GET",
+                    signal: AbortSignal.timeout(2000),
+                });
+
+                if (response.ok) {
+                    const text = await response.text();
+                    // 确认返回的是有效 JSON（不是启动中的空响应）
+                    if (text && (text.startsWith("[") || text.startsWith("{"))) {
+                        console.log(`[OpenCodeService] 服务器就绪确认成功 (尝试 ${i + 1}/${readinessAttempts})`);
+                        return;
+                    }
+                }
+                // 非 200 响应也算就绪（说明服务器已启动，只是该端点返回了其他状态码）
+                if (response.status === 404 || response.status === 401) {
+                    console.log(`[OpenCodeService] 服务器就绪（状态码 ${response.status}）`);
+                    return;
+                }
+            } catch {
+                // Phase 2 中偶尔的网络错误，继续重试
+            }
+
+            if (i % 3 === 0) {
+                console.log(`[OpenCodeService] 等待配置加载完成... (${i + 1}/${readinessAttempts})`);
+            }
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        }
+
+        // 即使 Phase 2 验证未通过，也允许继续（不阻塞启动）
+        console.warn("[OpenCodeService] 服务器就绪验证未完全通过，继续连接...");
     }
 
     /**
@@ -1118,8 +1178,9 @@ export class OpenCodeService extends EventEmitter {
             }
             return resultStatuses;
         } catch (error) {
+            // fetch 失败通常是服务器正在启动/重启，属于正常现象，不 emit error 给用户
+            // withRetry 会自动重试，handler catch 负责最终失败的错误展示
             console.error("[OpenCodeService] 获取会话状态失败:", error);
-            this.emit("error", error);
             throw error;
         }
     }
@@ -1561,8 +1622,9 @@ export class OpenCodeService extends EventEmitter {
                 defaults: data.default ?? {},
             };
         } catch (error) {
+            // fetch 失败通常是服务器正在启动/重启，属于正常现象，不 emit error 给用户
             console.error("[OpenCodeService] getProviders error:", error);
-            this.emit("error", error);
+            // withRetry 会自动重试，handler catch 负责最终失败的错误展示
             throw error;
         }
     }
@@ -1753,7 +1815,9 @@ export class OpenCodeService extends EventEmitter {
                     : undefined,
             };
         } catch (error) {
-            this.emit("error", error);
+            // fetch 失败通常是服务器正在启动/重启，属于正常现象，不 emit error 给用户
+            console.error("[OpenCodeService] 获取配置失败:", error);
+            // withRetry 会自动重试，handler catch 负责最终失败的错误展示
             throw error;
         }
     }
@@ -1787,7 +1851,9 @@ export class OpenCodeService extends EventEmitter {
             const data = result.data as any;
             return { branch: data.branch ?? "" };
         } catch (error) {
-            this.emit("error", error);
+            // fetch 失败通常是服务器正在启动/重启，属于正常现象，不 emit error 给用户
+            console.error("[OpenCodeService] 获取 VCS 信息失败:", error);
+            // withRetry 会自动重试，handler catch 负责最终失败的错误展示
             throw error;
         }
     }
@@ -1799,6 +1865,7 @@ export class OpenCodeService extends EventEmitter {
         Array<{
             name: string;
             title?: string;
+            description?: string;
             mode?: string;
             hidden?: boolean;
             color?: string;
@@ -1819,6 +1886,7 @@ export class OpenCodeService extends EventEmitter {
                 .map((a) => ({
                     name: a.name,
                     title: a.title,
+                    description: a.description,
                     mode: a.mode,
                     hidden: a.hidden,
                     color: a.color,
@@ -1826,7 +1894,9 @@ export class OpenCodeService extends EventEmitter {
                     variant: a.variant,
                 }));
         } catch (error) {
-            this.emit("error", error);
+            // fetch 失败通常是服务器正在启动/重启，属于正常现象，不 emit error 给用户
+            console.error("[OpenCodeService] 获取 Agent 列表失败:", error);
+            // withRetry 会自动重试，handler catch 负责最终失败的错误展示
             throw error;
         }
     }
@@ -4131,9 +4201,415 @@ ${skillContent}`;
         }
     }
 
+    // ============================================================================
+    // Team 模式支持
+    // ============================================================================
+
+    /**
+     * 检查是否处于 Team 模式
+     * 通过检查当前 cwd 下是否存在 .opencode/cannbot-manifest.json 文件来判断
+     */
+    async isTeamMode(): Promise<boolean> {
+        if (!this._cwd) {
+            return false;
+        }
+
+        const manifestPath = path.join(this._cwd, ".opencode", "cannbot-manifest.json");
+        try {
+            const fs = await import("fs/promises");
+            await fs.access(manifestPath);
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * 进入 Team 模式
+     * 1. 保存原始 cwd
+     * 2. 通过 VS Code 命令调用 SkillsManager 的 cloneSkillsRepo 确保 .cannbot-skills/ 存在
+     * 3. 执行 team 的 init.sh
+     * 4. 设置 cwd 为 team 目录
+     * 5. 重启 OpenCode 服务
+     * 6. 触发 teamModeChanged 事件
+     *
+     * @param teamName Team 名称（目录名）
+     * @param workDir 工作目录
+     */
+    async enterTeamMode(teamName: string, workDir: string): Promise<void> {
+        console.log("[OpenCodeService] 进入 Team 模式:", { teamName, workDir });
+
+        try {
+            // 1. 调用 VS Code 命令来克隆 skills 仓库
+            const skillsRepoResult = await vscode.commands.executeCommand<{
+                success: boolean;
+                skillsDir?: string;
+                error?: string;
+            }>("cannbot.cloneSkillsRepo", workDir);
+
+            if (!skillsRepoResult?.success) {
+                throw new Error(skillsRepoResult?.error || "克隆 skills 仓库失败");
+            }
+
+            console.log("[OpenCodeService] Skills 仓库已克隆到:", skillsRepoResult.skillsDir);
+
+            // 2. 获取 team 目录
+            const teamDirResult = await vscode.commands.executeCommand<{
+                success: boolean;
+                teamDir?: string;
+                error?: string;
+            }>("cannbot.getTeamDir", workDir, teamName);
+
+            if (!teamDirResult?.success || !teamDirResult.teamDir) {
+                throw new Error(teamDirResult?.error || "获取 Team 目录失败");
+            }
+
+            const teamDir = teamDirResult.teamDir;
+            console.log("[OpenCodeService] Team 目录:", teamDir);
+
+            // 3. 执行 init.sh：bash {teamDir}/init.sh project opencode
+            // init.sh 在 team 目录创建 .opencode/ (skills/agents 符号链接)
+            console.log("[OpenCodeService] 执行 init.sh...");
+            try {
+                const initShPath = path.join(teamDir, "init.sh");
+                const { stdout, stderr } = await execFileAsync(
+                    "bash",
+                    [initShPath, "project", "opencode"],
+                    {
+                        cwd: teamDir,
+                        timeout: 60000,
+                    }
+                );
+                if (stdout) console.log("[OpenCodeService] init.sh stdout:", stdout);
+                if (stderr) console.log("[OpenCodeService] init.sh stderr:", stderr);
+            } catch (initError: any) {
+                const errorMsg = initError?.message || String(initError);
+                console.error("[OpenCodeService] init.sh 执行失败:", errorMsg);
+                throw new Error(`执行 init.sh 失败: ${errorMsg}`);
+            }
+
+            // 4. 在工作区的 .opencode/ 下创建符号链接指向 team 的 skills 和 agents
+            // 不改 cwd，保持用户工作区为工作目录
+            console.log("[OpenCodeService] 步骤4: 创建符号链接...");
+            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
+            const teamOpenCodeDir = path.join(teamDir, ".opencode");
+
+            // 确保 .opencode 目录存在
+            await mkdirAsync(workspaceOpenCodeDir, { recursive: true });
+
+            // 创建 skills 符号链接
+            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
+            const teamSkillsPath = path.join(teamOpenCodeDir, "skills");
+
+            // 清理已有路径：符号链接直接删，目录则备份
+            const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
+            await this._prepareSymlinkTarget(workspaceSkillsPath, skillsBackupPath);
+
+            if (await existsAsync(teamSkillsPath)) {
+                await symlinkAsync(teamSkillsPath, workspaceSkillsPath);
+                console.log("[OpenCodeService] 已创建 skills 符号链接:", workspaceSkillsPath, "→", teamSkillsPath);
+            }
+
+            // 创建 agents：合并策略，不替换整个目录
+            // 将 team 的 agent 文件逐个链接到用户的 agents 目录中，保留原有 agents
+            const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
+            const teamAgentsPath = path.join(teamOpenCodeDir, "agents");
+            const agentsBackupPath = workspaceAgentsPath + ".pre-team-backup";
+
+            if (await existsAsync(teamAgentsPath)) {
+                // 恢复步骤：检测并清理上次运行残留的符号链接
+                // 如果 .opencode/agents 是符号链接（旧版本遗留），mkdirAsync 会跟随它
+                // 导致写入 team 目录而非创建真实目录
+                try {
+                    const agentsStat = await lstatAsync(workspaceAgentsPath);
+                    if (agentsStat.isSymbolicLink()) {
+                        console.log("[OpenCodeService] 检测到 .opencode/agents 是残留的符号链接，正在清理...");
+                        // 检查是否有备份可恢复
+                        if (await existsAsync(agentsBackupPath)) {
+                            await unlinkAsync(workspaceAgentsPath);
+                            await renameAsync(agentsBackupPath, workspaceAgentsPath);
+                            console.log("[OpenCodeService] 已从备份恢复原始 agents 目录");
+                        } else {
+                            await unlinkAsync(workspaceAgentsPath);
+                            console.log("[OpenCodeService] 已移除残留 agents 符号链接（无备份）");
+                        }
+                    }
+                } catch {
+                    // workspaceAgentsPath 不存在，正常
+                }
+
+                // 清理上次残留的备份目录（旧版本的目录替换策略遗留）
+                try {
+                    const backupStat = await lstatAsync(agentsBackupPath);
+                    if (backupStat.isDirectory()) {
+                        await fs.promises.rm(agentsBackupPath, { recursive: true, force: true });
+                        console.log("[OpenCodeService] 已清理残留的 agents 备份目录");
+                    }
+                } catch {
+                    // 无备份，忽略
+                }
+
+                // 确保 .opencode/agents 是真实目录
+                await mkdirAsync(workspaceAgentsPath, { recursive: true });
+
+                // 逐个符号链接 team 的 agent 文件（已存在则跳过）
+                const teamAgentFiles = await readdirAsync(teamAgentsPath);
+                for (const agentFile of teamAgentFiles) {
+                    const srcPath = path.join(teamAgentsPath, agentFile);
+                    const dstPath = path.join(workspaceAgentsPath, agentFile);
+
+                    const srcStat = await lstatAsync(srcPath);
+                    if (!srcStat.isFile() && !srcStat.isDirectory() && !srcStat.isSymbolicLink()) {
+                        continue;
+                    }
+
+                    // 已存在则跳过（保留用户原有 agent）
+                    try {
+                        await lstatAsync(dstPath);
+                        console.log("[OpenCodeService] agent 已存在，跳过:", agentFile);
+                        continue;
+                    } catch {
+                        // 目标不存在
+                    }
+
+                    const relativePath = path.relative(workspaceAgentsPath, srcPath);
+                    await symlinkAsync(relativePath, dstPath);
+                    console.log("[OpenCodeService] 已链接 agent:", agentFile, "→", srcPath);
+                }
+            }
+
+            // 创建 AGENTS.md 符号链接（team 的系统提示词）
+            const teamAgentsMdPath = path.join(teamDir, "AGENTS.md");
+            const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
+
+            const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
+            await this._prepareSymlinkTarget(workspaceAgentsMdPath, agentsMdBackupPath);
+
+            if (await existsAsync(teamAgentsMdPath)) {
+                await symlinkAsync(teamAgentsMdPath, workspaceAgentsMdPath);
+                console.log("[OpenCodeService] 已创建 AGENTS.md 符号链接:", workspaceAgentsMdPath, "→", teamAgentsMdPath);
+            }
+
+            // 将 .cannbot-skills/ 添加到 .gitignore 和 .opencode/ignore，防止 AI 看到其他 team
+            await this._addToIgnoreFile(path.join(workDir, ".gitignore"), ".cannbot-skills/");
+            await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), ".cannbot-skills/");
+
+            // 5. 保存 team 信息用于退出时清理
+            this._activeTeamDir = teamDir;
+
+            // 6. 重启 OpenCode 服务（cwd 不变，仍为用户工作区）
+            console.log("[OpenCodeService] 步骤6: 重启 OpenCode 服务，cwd =", this._cwd);
+            await this.restartServer();
+            console.log("[OpenCodeService] 步骤6: 服务器重启完成");
+
+            // 6b. 验证服务器 API 真正就绪
+            // restartServer 的健康检查只验证 HTTP 端口可达，不保证所有 API endpoint 已就绪
+            // 前端收到 teamEntered 后会立即发 getConfig/getAgents/getVcsInfo 等请求
+            // 如果服务器还没完全初始化，这些请求会 fetch failed
+            console.log("[OpenCodeService] 步骤6b: 验证服务器 API 就绪...");
+            for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
+                try {
+                    await this.getConfig();
+                    // 同时验证 agents 端点，确保服务器已完成 agent 文件加载
+                    await this.getAgents();
+                    console.log(`[OpenCodeService] 服务器 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10)`);
+                    break;
+                } catch {
+                    console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
+                    await new Promise(r => setTimeout(r, 500));
+                }
+            }
+
+            // 7. 触发 teamModeChanged 事件
+            console.log("[OpenCodeService] 步骤7: 触发 teamModeChanged");
+            this.emit("teamModeChanged", {
+                isTeamMode: true,
+                teamName,
+                teamDir,
+            });
+
+            console.log("[OpenCodeService] Team 模式进入成功:", teamName);
+        } catch (error) {
+            console.error("[OpenCodeService] 进入 Team 模式失败:", error);
+            // 尝试重启服务器以恢复一致性
+            try {
+                await this.restartServer();
+            } catch (restartError) {
+                console.error("[OpenCodeService] 恢复服务器状态失败:", restartError);
+            }
+            throw error;
+        }
+    }
+
+    /**
+     * 退出 Team 模式
+     * 1. 恢复原始 cwd
+     * 2. 清除原始 cwd 保存
+     * 3. 重启 OpenCode 服务
+     * 4. 触发 teamModeChanged 事件
+     * 5. 不删除 .cannbot-skills/
+     */
+    async exitTeamMode(): Promise<void> {
+        console.log("[OpenCodeService] 退出 Team 模式");
+
+        if (!this._activeTeamDir) {
+            const errorMsg = "没有活跃的 Team 模式，可能已经退出";
+            console.warn("[OpenCodeService]", errorMsg);
+            throw new Error(errorMsg);
+        }
+
+        try {
+            const workDir = this._cwd;
+            if (!workDir) {
+                throw new Error("工作目录未设置");
+            }
+
+            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
+
+            // 1. 移除 skills 符号链接
+            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
+            try {
+                const stat = await lstatAsync(workspaceSkillsPath);
+                if (stat.isSymbolicLink()) {
+                    await unlinkAsync(workspaceSkillsPath);
+                    console.log("[OpenCodeService] 已移除 skills 符号链接");
+                }
+            } catch {
+                // 不存在，忽略
+            }
+
+            // 恢复备份
+            const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
+            if (await existsAsync(skillsBackupPath)) {
+                await renameAsync(skillsBackupPath, workspaceSkillsPath);
+                console.log("[OpenCodeService] 已恢复原有 skills");
+            }
+
+            // 2. 移除 team 的 agent 符号链接（逐个删除，不删除整个目录）
+            const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
+            const teamAgentsPath = path.join(this._activeTeamDir, ".opencode", "agents");
+            try {
+                const teamAgentFiles = await readdirAsync(teamAgentsPath);
+                const agentEntries = await readdirAsync(workspaceAgentsPath);
+                for (const entry of agentEntries) {
+                    const entryPath = path.join(workspaceAgentsPath, entry);
+                    const entryStat = await lstatAsync(entryPath);
+                    if (entryStat.isSymbolicLink()) {
+                        // 检查是否指向 team 的 agents 目录
+                        const linkTarget = await fs.promises.readlink(entryPath);
+                        const resolvedTarget = path.resolve(workspaceAgentsPath, linkTarget);
+                        if (resolvedTarget.startsWith(teamAgentsPath) || teamAgentFiles.includes(entry)) {
+                            await unlinkAsync(entryPath);
+                            console.log("[OpenCodeService] 已移除 team agent 符号链接:", entry);
+                        }
+                    }
+                }
+            } catch {
+                // 目录不存在或为空，忽略
+            }
+
+            // 清理残留备份（旧版本可能创建的）
+            const agentsBackupPath = workspaceAgentsPath + ".pre-team-backup";
+            try {
+                await fs.promises.rm(agentsBackupPath, { recursive: true, force: true });
+            } catch {
+                // 忽略
+            }
+
+            // 3. 移除 AGENTS.md 符号链接
+            const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
+            try {
+                const stat = await lstatAsync(workspaceAgentsMdPath);
+                if (stat.isSymbolicLink()) {
+                    await unlinkAsync(workspaceAgentsMdPath);
+                    console.log("[OpenCodeService] 已移除 AGENTS.md 符号链接");
+                }
+            } catch {
+                // 不存在，忽略
+            }
+
+            // 恢复备份
+            const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
+            if (await existsAsync(agentsMdBackupPath)) {
+                await renameAsync(agentsMdBackupPath, workspaceAgentsMdPath);
+                console.log("[OpenCodeService] 已恢复原有 AGENTS.md");
+            }
+
+            // 4. 清除 team 状态
+            this._activeTeamDir = null;
+
+            // 4. 重启 OpenCode 服务
+            console.log("[OpenCodeService] 重启 OpenCode 服务...");
+            await this.restartServer();
+
+            // 5. 触发 teamModeChanged 事件
+            this.emit("teamModeChanged", {
+                isTeamMode: false,
+            });
+
+            console.log("[OpenCodeService] Team 模式退出成功");
+        } catch (error) {
+            console.error("[OpenCodeService] 退出 Team 模式失败:", error);
+            throw error;
+        }
+    }
+
     /**
      * 清理资源（扩展卸载时调用）
      */
+    /**
+     * 准备符号链接目标：删除已有的符号链接，或备份已有的目录/文件
+     * 同时清理上次残留的备份文件
+     */
+    private async _prepareSymlinkTarget(targetPath: string, backupPath: string): Promise<void> {
+        // 先清理上次残留的备份
+        try {
+            await fs.promises.rm(backupPath, { recursive: true, force: true });
+        } catch {
+            // 忽略
+        }
+
+        try {
+            const stat = await lstatAsync(targetPath);
+            if (stat.isSymbolicLink()) {
+                await unlinkAsync(targetPath);
+            } else {
+                await renameAsync(targetPath, backupPath);
+                console.log("[OpenCodeService] 已备份:", targetPath, "→", backupPath);
+            }
+        } catch {
+            // 目标不存在，直接创建符号链接
+        }
+    }
+
+    /**
+     * 将条目添加到 ignore 文件（如 .gitignore 或 .opencode/ignore）
+     * 如果条目已存在则跳过
+     */
+    private async _addToIgnoreFile(ignoreFilePath: string, entry: string): Promise<void> {
+        try {
+            let content = "";
+            if (await existsAsync(ignoreFilePath)) {
+                content = await fs.promises.readFile(ignoreFilePath, "utf-8");
+            }
+            // 检查是否已存在
+            const lines = content.split("\n");
+            if (lines.some(line => line.trim() === entry)) {
+                return; // 已存在，跳过
+            }
+            // 追加
+            const newContent = content.endsWith("\n") || content === ""
+                ? content + entry + "\n"
+                : content + "\n" + entry + "\n";
+            // 确保目录存在
+            await mkdirAsync(path.dirname(ignoreFilePath), { recursive: true });
+            await fs.promises.writeFile(ignoreFilePath, newContent, "utf-8");
+            console.log("[OpenCodeService] 已添加", entry, "到", ignoreFilePath);
+        } catch (error) {
+            console.warn("[OpenCodeService] 添加 ignore 条目失败:", error);
+        }
+    }
+
     async dispose(): Promise<void> {
         await this.shutdown();
         this.removeAllListeners();

@@ -78,8 +78,11 @@ export class ContinueGUIWebviewViewProvider
       .asWebviewUri(vscode.Uri.joinPath(extensionUri, "gui"))
       .toString();
 
+    // Remote SSH 环境下 webview 无法访问远端 localhost:5173，
+    // 强制使用生产构建资源（通过 asWebviewUri 走 VS Code 资源通道）
+    const isRemote = !!vscode.env.remoteName;
     const inDevelopmentMode =
-      context?.extensionMode === vscode.ExtensionMode.Development;
+      context?.extensionMode === vscode.ExtensionMode.Development && !isRemote;
     if (!inDevelopmentMode) {
       scriptUri = panel.webview
         .asWebviewUri(vscode.Uri.joinPath(extensionUri, "gui/assets/index.js"))

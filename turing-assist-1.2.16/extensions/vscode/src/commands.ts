@@ -46,6 +46,7 @@ import {
   addHighlightedCodeToContext,
 } from "./util/addCode";
 import { Battery } from "./util/battery";
+import { getSkillsManager } from "./util/skillsManager";
 import { getMetaKeyLabel } from "./util/util";
 import { openEditorAndRevealRange } from "./util/vscode";
 import { VsCodeIde } from "./VsCodeIde";
@@ -1223,5 +1224,57 @@ export function registerAllCommands(
       "claude-code",
     );
     vscode.commands.executeCommand("claude-code-gui.chatView.focus");
+  });
+
+  // ============================================================================
+  // Team 模式相关命令
+  // ============================================================================
+
+  /**
+   * 克隆或更新 skills 仓库到工作区
+   * 返回: { success: boolean; skillsDir?: string; error?: string; }
+   */
+  vscode.commands.registerCommand("cannbot.cloneSkillsRepo", async (workspaceDir: string) => {
+    try {
+      const skillsManager = getSkillsManager(context);
+      const skillsDir = await skillsManager.cloneSkillsRepo(workspaceDir);
+      return { success: true, skillsDir };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error("[cannbot.cloneSkillsRepo] Failed:", errorMsg);
+      return { success: false, error: errorMsg };
+    }
+  });
+
+  /**
+   * 获取可用的 teams 列表
+   * 返回: { success: boolean; teams?: TeamInfo[]; error?: string; }
+   */
+  vscode.commands.registerCommand("cannbot.getAvailableTeams", async (workspaceDir: string) => {
+    try {
+      const skillsManager = getSkillsManager(context);
+      const teams = await skillsManager.getAvailableTeams(workspaceDir);
+      return { success: true, teams };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error("[cannbot.getAvailableTeams] Failed:", errorMsg);
+      return { success: false, error: errorMsg };
+    }
+  });
+
+  /**
+   * 获取指定 team 的目录路径
+   * 返回: { success: boolean; teamDir?: string; error?: string; }
+   */
+  vscode.commands.registerCommand("cannbot.getTeamDir", async (workspaceDir: string, teamName: string) => {
+    try {
+      const skillsManager = getSkillsManager(context);
+      const teamDir = skillsManager.getTeamDir(workspaceDir, teamName);
+      return { success: true, teamDir };
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error);
+      console.error("[cannbot.getTeamDir] Failed:", errorMsg);
+      return { success: false, error: errorMsg };
+    }
   });
 }

@@ -16,6 +16,30 @@ import { requireLogin } from "./types";
 // ============================================================================
 
 /**
+ * 带重试的异步函数执行器
+ * 用于服务器重启后配置加载未完成时的 transient 失败
+ */
+async function withRetry<T>(fn: () => Promise<T>, retries = 2, delayMs = 500): Promise<T> {
+    for (let i = 0; i <= retries; i++) {
+        try {
+            return await fn();
+        } catch (error) {
+            const isRetryable = error instanceof Error && (
+                error.message.includes("fetch failed") ||
+                error.message.includes("ECONNREFUSED") ||
+                error.message.includes("未连接")
+            );
+            if (i === retries || !isRetryable) {
+                throw error;
+            }
+            console.log(`[OpenCodeHandler] 请求失败，${delayMs}ms 后重试 (${i + 1}/${retries})...`);
+            await new Promise(r => setTimeout(r, delayMs));
+        }
+    }
+    throw new Error("unreachable");
+}
+
+/**
  * 确保 OpenCodeService 有工作目录设置
  * 如果没有设置，则从 VS Code 工作区获取
  */
@@ -351,6 +375,139 @@ const handleSessionModeChanged = async (
     });
 };
 
+// ============================================================================
+// Team 模式相关处理器
+// ============================================================================
+
+/**
+ * 处理获取可用 teams 列表
+ */
+const handleOpenCodeGetAvailableTeams = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] ====== getAvailableTeams START ======");
+
+    try {
+        // 获取工作目录
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const workDir = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+        console.log("[OpenCodeHandler] workDir:", workDir);
+
+        // 调用 VS Code 命令获取 teams
+        console.log("[OpenCodeHandler] calling cannbot.getAvailableTeams command...");
+        const result = await vscode.commands.executeCommand<{
+            success: boolean;
+            teams?: Array<{
+                name: string;
+                displayName: string;
+                description: string;
+            }>;
+            error?: string;
+        }>("cannbot.getAvailableTeams", workDir);
+
+        console.log("[OpenCodeHandler] command result:", JSON.stringify(result));
+
+        if (!result?.success) {
+            console.log("[OpenCodeHandler] command failed:", result?.error);
+            throw new Error(result?.error || "获取 teams 失败");
+        }
+
+        console.log("[OpenCodeHandler] teams count:", result.teams?.length);
+
+        context.postMessage({
+            type: "availableTeams",
+            teams: result.teams,
+        });
+        console.log("[OpenCodeHandler] ====== getAvailableTeams END ======");
+    } catch (error) {
+        console.error("[OpenCodeHandler] 获取可用 teams 失败:", error);
+        context.postMessage({
+            type: "availableTeams",
+            teams: [],
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理进入 Team 模式
+ */
+const handleOpenCodeEnterTeam = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const { teamName } = message as unknown as { teamName: string };
+
+    if (!teamName) {
+        console.error("[OpenCodeHandler] Invalid enterTeam request: missing teamName");
+        context.postMessage({
+            type: "teamEntered",
+            error: "缺少 teamName",
+        });
+        return;
+    }
+
+    console.log("[OpenCodeHandler] 进入 Team 模式:", teamName);
+
+    try {
+        // 获取工作目录
+        const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+        const workDir = workspaceFolder ? workspaceFolder.uri.fsPath : process.cwd();
+
+        // 调用 enterTeamMode
+        await context.openCodeService.enterTeamMode(teamName, workDir);
+
+        // 获取 team 目录
+        const teamDirResult = await vscode.commands.executeCommand<{
+            success: boolean;
+            teamDir?: string;
+            error?: string;
+        }>("cannbot.getTeamDir", workDir, teamName);
+
+        if (!teamDirResult?.success || !teamDirResult.teamDir) {
+            throw new Error(teamDirResult?.error || "获取 Team 目录失败");
+        }
+
+        context.postMessage({
+            type: "teamEntered",
+            teamName,
+            teamDir: teamDirResult.teamDir,
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 进入 Team 模式失败:", error);
+        context.postMessage({
+            type: "teamEntered",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
+/**
+ * 处理退出 Team 模式
+ */
+const handleOpenCodeExitTeam = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    console.log("[OpenCodeHandler] 退出 Team 模式");
+
+    try {
+        // 调用 exitTeamMode
+        await context.openCodeService.exitTeamMode();
+
+        context.postMessage({
+            type: "teamExited",
+        });
+    } catch (error) {
+        console.error("[OpenCodeHandler] 退出 Team 模式失败:", error);
+        context.postMessage({
+            type: "teamExited",
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+};
+
 /**
  * 处理重连请求（只连接，不创建会话）
  * 用于连接断开后的自动重连
@@ -515,7 +672,7 @@ const handleOpenCodeGetProviders = async (
     console.log("[OpenCodeHandler] 获取 providers 列表");
 
     try {
-        const result = await context.openCodeService.getProviders();
+        const result = await withRetry(() => context.openCodeService.getProviders());
         console.log("[OpenCodeHandler] providers 列表:", result);
 
         // 从 globalState 恢复 selectedModel
@@ -600,7 +757,7 @@ const handleOpenCodeGetConfig = async (
     console.log("[OpenCodeHandler] 获取配置数据");
 
     try {
-        const result = await context.openCodeService.getConfig();
+        const result = await withRetry(() => context.openCodeService.getConfig());
         context.postMessage({
             type: "opencode.config",
             config: result,
@@ -624,7 +781,7 @@ const handleOpenCodeGetVcsInfo = async (
     console.log("[OpenCodeHandler] 获取 VCS 信息");
 
     try {
-        const result = await context.openCodeService.getVcsInfo();
+        const result = await withRetry(() => context.openCodeService.getVcsInfo());
         context.postMessage({
             type: "opencode.vcsInfo",
             vcs: result,
@@ -648,7 +805,7 @@ const handleOpenCodeGetAgents = async (
     console.log("[OpenCodeHandler] 获取 Agent 列表");
 
     try {
-        const result = await context.openCodeService.getAgents();
+        const result = await withRetry(() => context.openCodeService.getAgents());
         context.postMessage({
             type: "opencode.agents",
             agents: result,
@@ -744,16 +901,17 @@ const handleOpenCodeGetSessionStatuses = async (
 
     try {
         ensureCwd(context);
-        const result = await context.openCodeService.getSessionStatuses();
+        const result = await withRetry(() => context.openCodeService.getSessionStatuses());
         context.postMessage({
             type: "opencode.sessionStatuses",
             statuses: result,
         });
     } catch (error) {
-        console.error("[OpenCodeHandler] 获取会话状态失败:", error);
+        // 服务器重启/切换期间 fetch 失败是正常的，不作为严重错误处理
+        console.warn("[OpenCodeHandler] 获取会话状态失败（服务器可能正在重启）:", error);
         context.postMessage({
             type: "opencode.sessionStatuses",
-            error: error instanceof Error ? error.message : String(error),
+            statuses: {},
         });
     }
 }
@@ -2621,6 +2779,11 @@ export const opencodeMessageHandlers = {
 
     // 会话模式切换
     "sessionModeChanged": handleSessionModeChanged,
+
+    // Team 模式相关
+    "getAvailableTeams": handleOpenCodeGetAvailableTeams,
+    "enterTeam": handleOpenCodeEnterTeam,
+    "exitTeam": handleOpenCodeExitTeam,
 };
 
 /**

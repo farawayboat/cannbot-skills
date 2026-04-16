@@ -95,14 +95,21 @@ export const AgentSelector: React.FC<AgentSelectorProps> = ({
             <SelectContent side="top" align="start" alignItemWithTrigger={false}>
                 {agents.map((agent) => (
                     <SelectItem key={agent.name} value={agent.name}>
-                        <div className="flex items-center gap-2">
-                            {agent.color && (
-                                <span
-                                    className="inline-block size-2 rounded-full"
-                                    style={{ backgroundColor: agent.color }}
-                                />
+                        <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-2">
+                                {agent.color && (
+                                    <span
+                                        className="inline-block size-2 rounded-full"
+                                        style={{ backgroundColor: agent.color }}
+                                    />
+                                )}
+                                <span className="capitalize">{agent.title || agent.name}</span>
+                            </div>
+                            {agent.description && (
+                                <span className="ml-6 text-[10px] text-muted-foreground">
+                                    {agent.description}
+                                </span>
                             )}
-                            <span className="capitalize">{agent.title || agent.name}</span>
                         </div>
                     </SelectItem>
                 ))}

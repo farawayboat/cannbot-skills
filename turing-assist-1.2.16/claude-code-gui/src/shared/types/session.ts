@@ -446,8 +446,10 @@ export interface OpenCodeAgentConfig {
     name: string;
     /** Agent 标题 */
     title?: string;
+    /** Agent 描述 */
+    description?: string;
     /** Agent 模式 */
-    mode?: "primary" | "secondary" | "all";
+    mode?: "primary" | "subagent" | "all";
     /** 是否隐藏 */
     hidden?: boolean;
     /** Agent 颜色 */
@@ -644,4 +646,88 @@ export interface OpenCodeInputAttachment {
     size?: number;
     /** 文件分类 */
     category?: FileCategory;
+}
+
+// ============================================================================
+// Agent Team 类型
+// ============================================================================
+
+/**
+ * Agent Team 信息
+ * 从 skills 仓库的 teams/{teamName}/AGENTS.md frontmatter 解析得到
+ */
+export interface TeamInfo {
+    /** Team 名称（目录名），如 "ops-direct-invoke" */
+    name: string;
+    /** Team 显示名称（来自 AGENTS.md frontmatter） */
+    displayName: string;
+    /** Team 描述（来自 AGENTS.md frontmatter） */
+    description: string;
+}
+
+/**
+ * Webview <-> Extension 之间的 Team 相关消息类型
+ */
+export namespace TeamMessageType {
+    /** 获取可用 teams 列表请求 */
+    export interface GetAvailableTeamsRequest {
+        type: "getAvailableTeams";
+    }
+
+    /** 可用 teams 列表响应 */
+    export interface AvailableTeamsResponse {
+        type: "availableTeams";
+        /** Team 列表 */
+        teams: TeamInfo[];
+    }
+
+    /** 进入 Team 模式请求 */
+    export interface EnterTeamRequest {
+        type: "enterTeam";
+        /** Team 名称（目录名） */
+        teamName: string;
+    }
+
+    /** 进入 Team 模式响应 */
+    export interface TeamEnteredResponse {
+        type: "teamEntered";
+        /** 进入的 Team 名称 */
+        teamName: string;
+        /** Team 目录绝对路径 */
+        teamDir: string;
+    }
+
+    /** 退出 Team 模式请求 */
+    export interface ExitTeamRequest {
+        type: "exitTeam";
+    }
+
+    /** 退出 Team 模式响应 */
+    export interface TeamExitedResponse {
+        type: "teamExited";
+        /** 之前所在的 Team 名称（如果有） */
+        previousTeamName?: string;
+    }
+
+    /** Team 模式状态变化通知 */
+    export interface TeamModeChangedNotification {
+        type: "teamModeChanged";
+        /** 是否处于 Team 模式 */
+        isTeamMode: boolean;
+        /** 当前 Team 名称（处于 Team 模式时） */
+        teamName?: string;
+    }
+
+    /** 所有 Team 请求消息的联合类型 */
+    export type Request =
+        | GetAvailableTeamsRequest
+        | EnterTeamRequest
+        | ExitTeamRequest;
+
+    /** 所有 Team 响应消息的联合类型 */
+    export type Response =
+        | AvailableTeamsResponse
+        | TeamEnteredResponse
+        | TeamExitedResponse
+        | TeamModeChangedNotification;
 }
