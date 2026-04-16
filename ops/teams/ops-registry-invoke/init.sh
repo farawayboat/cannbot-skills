@@ -148,11 +148,13 @@ resolve_agent_src() {
     fi
 }
 
-# Resolve skill source path
+# Resolve skill source path (global skills/ first, then team-local)
 resolve_skill_src() {
     local skill="$1"
     if [ -d "$SKILLS_ROOT/$skill" ]; then
         echo "$SKILLS_ROOT/$skill"
+    elif [ -d "$SCRIPT_DIR/$skill" ]; then
+        echo "$SCRIPT_DIR/$skill"
     else
         echo ""
     fi
@@ -322,21 +324,24 @@ echo ""
 step "[4/7] Installing configuration..."
 mkdir -p "$CONFIG_ROOT"
 
+# Link team-local workflow skill
+link_workflow_skill() {
+    if [ -d "$SCRIPT_DIR/workflow" ]; then
+        ln -sfn "$(realpath "$SCRIPT_DIR/workflow")" "$CONFIG_ROOT/skills/ops-registry-invoke-workflow"
+        ok "workflow/ → skills/ops-registry-invoke-workflow"
+    fi
+}
+
 if [ "$TOOL" = "opencode" ]; then
     ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_ROOT/AGENTS.md"
     ok "AGENTS.md"
+    link_workflow_skill
 else
     ln -sf "$SCRIPT_DIR/AGENTS.md" "$CONFIG_ROOT/CLAUDE.md"
     ok "CLAUDE.md"
+    link_workflow_skill
 fi
 
-# Link workflows directory
-if [ -d "$SCRIPT_DIR/workflows" ]; then
-    ln -sfn "$(realpath "$SCRIPT_DIR/workflows")" "$CONFIG_ROOT/workflows"
-    ok "workflows/"
-else
-    warn "workflows/ not found, skipping"
-fi
 echo ""
 
 # --- Step 5: Configure tool discovery ---
