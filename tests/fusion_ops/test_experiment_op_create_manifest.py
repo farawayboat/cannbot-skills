@@ -123,7 +123,7 @@ def test_op_create_manifest_backed_dispatch_loads_v2_manifest(capsys):
     assert "Operators: 1" in captured.out
 
 
-def test_op_create_run_rejects_codex_runtime_in_legacy_bridge(tmp_path: Path, monkeypatch):
+def test_op_create_run_uses_new_benchmark_path_for_codex_runtime(tmp_path: Path, monkeypatch):
     load_builtin_benchmarks()
 
     source_manifest = (
@@ -143,15 +143,24 @@ def test_op_create_run_rejects_codex_runtime_in_legacy_bridge(tmp_path: Path, mo
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text(json.dumps(payload), encoding="utf-8")
 
-    def fail_cmd_run(_args):
-        raise AssertionError("legacy run handler should not be reached")
+    seen = {}
 
-    monkeypatch.setattr(experiment_main, "cmd_run", fail_cmd_run)
+    def fake_cmd_run(args):
+        seen["command"] = args.command
+        seen["benchmark_spec"] = args.benchmark_spec
+        return 41
 
-    with pytest.raises(ValueError, match="legacy bridge only supports runtime.provider='claude'"):
-        dispatch_benchmark_command(
-            Namespace(
-                command="run",
-                manifest=str(manifest_path),
-            )
+    from scripts.fusion_ops.experiment.benchmarks.op_create import cli as op_create_cli
+
+    monkeypatch.setattr(op_create_cli, "cmd_run", fake_cmd_run)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="run",
+            manifest=str(manifest_path),
         )
+    )
+
+    assert result == 41
+    assert seen["command"] == "run"
+    assert seen["benchmark_spec"].runtime.provider == "codex"
