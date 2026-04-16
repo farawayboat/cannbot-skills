@@ -76,7 +76,6 @@ def test_cmd_run_uses_loaded_benchmark_spec_and_filters_op(monkeypatch, tmp_path
     from scripts.fusion_ops.experiment.benchmarks.op_create import cli as op_create_cli
     from scripts.fusion_ops.experiment.benchmarks.op_create.manifest import load_spec
     from scripts.fusion_ops.experiment import history as experiment_history
-    from scripts.fusion_ops.experiment import evaluator as experiment_evaluator
     from scripts.fusion_ops.experiment import report as experiment_report
     from scripts.fusion_ops.experiment import resume as experiment_resume
 
@@ -121,6 +120,11 @@ def test_cmd_run_uses_loaded_benchmark_spec_and_filters_op(monkeypatch, tmp_path
     def fake_run_analysis(exp, ops, gen_results):
         seen["analysis"] = (exp.experiment_id, [op.op_name for op in ops], dict(gen_results))
 
+    assert (
+        op_create_cli.evaluate_operator.__module__
+        == "scripts.fusion_ops.experiment.benchmarks.op_create.evaluator"
+    )
+
     monkeypatch.setattr(op_create_cli, "generate_ai_version", fake_generate_ai_version)
     monkeypatch.setattr(op_create_cli, "_save_gen_results", fake_save_gen_results)
     monkeypatch.setattr(op_create_cli, "_run_analysis", fake_run_analysis)
@@ -144,7 +148,7 @@ def test_cmd_run_uses_loaded_benchmark_spec_and_filters_op(monkeypatch, tmp_path
         summary_calls.append(exp.experiment_id)
         return {"avg_score": 99, "experiment_passed": True}
 
-    monkeypatch.setattr(experiment_evaluator, "evaluate_operator", fake_evaluate_operator)
+    monkeypatch.setattr(op_create_cli, "evaluate_operator", fake_evaluate_operator)
     monkeypatch.setattr(experiment_report, "write_operator_report", fake_write_operator_report)
     monkeypatch.setattr(experiment_report, "write_experiment_summary", fake_write_experiment_summary)
 
