@@ -213,7 +213,6 @@ def cmd_compare(args):
 def cmd_resume(args):
     """Resume an interrupted experiment run."""
 
-    _prepare_op_create_args(args)
     return _op_create_cli().cmd_resume(args)
 
 
@@ -328,6 +327,15 @@ def dispatch_benchmark_command(args):
         getattr(args, "command", None) == "resume" and getattr(args, "run_dir", None)
     )
     if has_manifest_source:
+        if (
+            getattr(args, "command", None) == "resume"
+            and not manifest
+            and not (Path(args.run_dir) / "manifest.json").exists()
+        ):
+            handler = _legacy_handler_for_command("resume")
+            if handler is None:
+                raise ValueError("benchmark dispatch requires supported command, got 'resume'")
+            return handler(args)
         manifest_path = _resolve_manifest_path(args)
         if _manifest_schema_version(manifest_path) != 2:
             handler = _legacy_handler_for_command(getattr(args, "command", None))

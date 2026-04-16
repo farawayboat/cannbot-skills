@@ -156,6 +156,22 @@ def test_run_analysis_uses_local_analyzer(tmp_path: Path, monkeypatch):
     assert (exp_dir / "analysis.md").exists()
 
 
+def test_save_gen_results_is_local_and_does_not_use_root_helper(tmp_path: Path, monkeypatch):
+    exp = _make_experiment()
+    gen_results = {"relu": {"status": "OK"}}
+
+    monkeypatch.setattr(cli.cfg, "output_dir", tmp_path)
+
+    with patch(
+        "scripts.fusion_ops.experiment.__main__._save_gen_results",
+        side_effect=AssertionError("root helper should not be used"),
+    ):
+        result_path = cli._save_gen_results(exp, gen_results)
+
+    assert result_path == tmp_path / "experiments" / exp.experiment_id / "gen_results.json"
+    assert json.loads(result_path.read_text(encoding="utf-8")) == gen_results
+
+
 def test_cmd_auto_saves_reviewed_results(tmp_path: Path, monkeypatch):
     manifest_path = tmp_path / "manifest.json"
     manifest_path.write_text("{}", encoding="utf-8")

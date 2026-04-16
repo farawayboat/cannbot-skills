@@ -250,6 +250,37 @@ def test_dispatch_benchmark_command_routes_v2_resume_to_plugin_for_codex_runtime
     assert seen["runtime_provider"] == "codex"
 
 
+def test_dispatch_benchmark_command_preserves_resume_error_path_when_run_manifest_missing(
+    monkeypatch, tmp_path: Path
+):
+    run_dir = tmp_path / "run_001"
+    run_dir.mkdir()
+
+    seen = {}
+
+    def fake_cmd_resume(args):
+        seen["command"] = args.command
+        seen["run_dir"] = args.run_dir
+        seen["manifest"] = getattr(args, "manifest", None)
+        return 31
+
+    monkeypatch.setattr("scripts.fusion_ops.experiment.__main__.cmd_resume", fake_cmd_resume)
+
+    result = dispatch_benchmark_command(
+        Namespace(
+            command="resume",
+            run_dir=str(run_dir),
+            manifest=None,
+            retry_failed=True,
+        )
+    )
+
+    assert result == 31
+    assert seen["command"] == "resume"
+    assert seen["run_dir"] == str(run_dir)
+    assert seen["manifest"] is None
+
+
 def test_build_parser_accepts_legacy_run_flags():
     parser = build_parser()
 

@@ -76,9 +76,15 @@ def _run_generation_with_progress(exp, manifest, ops, workers, progress):
 
 
 def _save_gen_results(exp, gen_results):
-    from scripts.fusion_ops.experiment import __main__ as legacy_main
-
-    return legacy_main._save_gen_results(exp, gen_results)
+    exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    gen_results_path = exp_dir / "gen_results.json"
+    gen_results_path.write_text(
+        json.dumps(gen_results, indent=2, ensure_ascii=False, default=str),
+        encoding="utf-8",
+    )
+    print(f"  gen_results saved to {gen_results_path}")
+    return gen_results_path
 
 
 def _run_analysis(exp, ops, gen_results):
