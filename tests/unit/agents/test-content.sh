@@ -6,10 +6,9 @@
 # Rules tested:
 # - A-CON-01: name matches directory name
 # - A-CON-02: description contains trigger keywords
+# - A-CON-03: naming follows prefix convention
 # - A-CON-04: has core responsibilities section
-# - A-CON-05: content length warning (recommended < 500 lines)
-# - A-CON-06: Has responsibility boundary (### 负责 / ### 不负责)
-# - A-CON-07: Declared skill dependencies are referenced in document (info)
+# - A-CON-05: has responsibility boundary (recommended)
 # =============================================================================
 
 set -euo pipefail
@@ -17,10 +16,14 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
-# Compact mode: suppress [PASS] lines, show only [WARN]/[FAIL]
-TEST_QUIET=1
+echo "=== Test: Agent Content ==="
+echo ""
+echo "This test validates content quality for all agents."
+echo "Run time: ~10 seconds (no CLI needed)"
+echo ""
 
 # Counters
+total_agents=0
 pass_count=0
 fail_count=0
 
@@ -28,31 +31,47 @@ fail_count=0
 ALL_AGENTS=$(get_all_agents)
 total_agents=$(echo "$ALL_AGENTS" | wc -l)
 
+echo "Found $total_agents agents"
+echo ""
+
 # ============================================
 # Validate all agents content
 # ============================================
-for agent in $ALL_AGENTS; do
-    agent_file="$SKILLS_DIR/agents/$agent/AGENT.md"
+print_section_header "Test: Agent Content (A-CON-01 to A-CON-05)"
 
+for agent in $ALL_AGENTS; do
+    agent_file=$(find_agent_file "$agent")
+    
     if [ ! -f "$agent_file" ]; then
         print_skip "$agent: AGENT.md not found"
         continue
     fi
-
-    if validate_entity_content "$agent_file" "agent" "A-CON" "$agent"; then
+    
+    if validate_agent_content "$agent_file"; then
         ((pass_count++)) || true
     else
         ((fail_count++)) || true
     fi
 done
 
+echo ""
+
 # ============================================
 # Summary
 # ============================================
-echo -e "  Passed: ${GREEN}$pass_count${NC}, Failed: ${RED}$fail_count${NC} ($total_agents total)"
+echo "========================================"
+echo -e " ${BOLD}Agent Content Test Summary${NC}"
+echo "========================================"
+echo ""
+echo "  Total agents: $total_agents"
+echo -e "  ${GREEN}Passed:${NC}       $pass_count"
+echo -e "  ${RED}Failed:${NC}       $fail_count"
+echo ""
 
 if [ $fail_count -gt 0 ]; then
     print_status_failed
+    echo ""
+    echo "Please fix the failed content checks."
     exit 1
 else
     print_status_passed

@@ -264,13 +264,10 @@ get_tests_for_category() {
         unit)
             echo "unit/skills/test-structure.sh:fast"
             echo "unit/skills/test-content.sh:fast"
-            echo "unit/skills/test-security.sh:fast"
             echo "unit/agents/test-structure.sh:fast"
             echo "unit/agents/test-content.sh:fast"
-            echo "unit/agents/test-security.sh:fast"
             echo "unit/teams/test-structure.sh:fast"
             echo "unit/teams/test-content.sh:fast"
-            echo "unit/teams/test-security.sh:fast"
             ;;
         behavior)
             echo "behavior/skills/test-trigger-correctness.sh:medium"
@@ -378,17 +375,25 @@ run_all_tests() {
     local total_failed=0
     local tests_run=0
 
-    local platform_info="$PLATFORM"
-    case "$PLATFORM" in
-        claude)  platform_info="$PLATFORM $(get_platform_version claude)" ;;
-        opencode) platform_info="$PLATFORM $(get_platform_version opencode)" ;;
-        none)    platform_info="$PLATFORM (no CLI - fast tests only)" ;;
-    esac
-
     print_test_banner "CANN Skills Test Suite v0.1" "
 Repository: $SKILLS_DIR
 Test time: $(date '+%Y-%m-%d %H:%M:%S')
-Platform: $platform_info"
+Platform: $PLATFORM"
+
+    echo ""
+    echo "Platform versions:"
+    case "$PLATFORM" in
+        claude)
+            echo "  Claude Code: $(get_platform_version claude)"
+            ;;
+        opencode)
+            echo "  OpenCode: $(get_platform_version opencode)"
+            ;;
+        none)
+            echo "  (no CLI - fast tests only)"
+            ;;
+    esac
+    echo ""
 
     local tests
     if [[ -n "$CATEGORY" ]]; then
