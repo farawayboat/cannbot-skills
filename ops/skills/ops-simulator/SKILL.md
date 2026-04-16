@@ -135,6 +135,51 @@ cannsim report -e ./cannsim_Ascend950_* -n all -o ./report_output
 | 性能报告未生成 | 确保使用 `--gen-report` 参数 |
 | 找不到仿真结果 | 使用 `-o` 指定输出目录，或检查当前目录下的 `cannsim_*` 文件夹 |
 
+## 流水图分析工具
+
+仿真输出的 `trace_core*.json` 流水图文件可通过内置脚本进行分析，提取各流水线的指令时间和气泡时间统计。
+
+### 分析脚本
+
+```bash
+python3 scripts/pipeline_bound_analyze.py <trace_file> [-o custom_report.md] [--stdout]
+```
+
+- `<trace_file>`：cannsim 仿真输出的 Chrome Trace JSON 路径（`trace_core*.json`）
+- **默认**：在与 trace **同目录** 生成 `{trace_stem}_pipeline_bound_report.md`
+- `-o PATH`：指定报告 Markdown 的保存路径
+- `--stdout`：将报告打印到标准输出，不写文件
+
+### 分析的流水线单元
+
+| 单元 | 说明 |
+|------|------|
+| MTE2 | GM → UB/L1 搬入 |
+| MTE1 | L1 → L0A/L0B 搬运 |
+| CUBE | 矩阵运算 |
+| SCALAR | 标量运算（流程控制、地址计算）；**不统计气泡时间** |
+| SCALARLDST | 标量内存访问；**不统计气泡时间** |
+| FIXP | 定点流水线 |
+| MTE3 | UB → GM 搬出 |
+| PUSHQ | 队列管理 |
+
+### 输出内容
+
+1. **每条流水线的统计**：
+   - 指令执行总时间（合并重叠区间，不重复计算）
+   - 气泡时间（指令间的空闲间隙总和；**SCALAR、SCALARLDST 不统计气泡**，报告中为 —）
+   - 占 case 执行总时间的百分比
+
+2. **Case 执行总时间**：所有流水线事件的 max(end) − min(start)
+
+3. **头开销时间**：case 起点（全局最小时间）到 **第一条 MTE2 指令起点** 的时间；若无 MTE2 事件则标注无法计算
+
+> **注意**：脚本仅输出各流水线的统计数据。Bound 类型的判定由调用方 agent（如 `ascendc-perf-analysis-expert`）根据统计数据和 agent 内置的 bound 判定规则自行推导。
+
+### 依赖
+
+Python 3.6+，仅使用标准库（json、collections、argparse），无外部依赖。
+
 ## 参考资料
 
 - [references/simulator-advanced.md](references/simulator-advanced.md) - 仿真进阶命令参考
