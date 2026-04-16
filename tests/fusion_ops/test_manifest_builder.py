@@ -19,7 +19,7 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.fusion_ops.experiment.manifest_builder import (
+from scripts.fusion_ops.experiment.benchmarks.op_create.manifest_builder import (
     filter_catalog,
     build_manifest,
     DEFAULT_TEST_MATRICES,

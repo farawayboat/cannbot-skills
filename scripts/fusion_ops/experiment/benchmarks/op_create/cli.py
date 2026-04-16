@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -26,7 +27,7 @@ _COMMANDS = {
     "resume": "Resume an interrupted experiment run",
 }
 
-_LEGACY_AGENT_COMMANDS = {"auto", "resume"}
+_LEGACY_AGENT_COMMANDS = {"resume"}
 _LEGACY_SUPPORTED_RUNTIME_PROVIDER = "claude"
 
 
@@ -92,14 +93,14 @@ def _run_analysis(exp, ops, gen_results):
 def cmd_run(args) -> int:
     """Run the full experiment flow with benchmark-local generation."""
 
-    from scripts.fusion_ops.experiment.code_review import review_all_operators
+    from .code_review import review_all_operators
     from scripts.fusion_ops.experiment.history import (
         capture_system_snapshot,
         create_run_id,
         save_run,
     )
     from scripts.fusion_ops.experiment.manifest import Experiment
-    from scripts.fusion_ops.experiment.report import (
+    from .report import (
         write_experiment_summary,
         write_operator_report,
     )
@@ -197,6 +198,329 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_analyze(args) -> int:
+    """Run deep analysis on existing gen_results."""
+
+    from .analyzer import analyze_experiment, render_analysis_md
+    from .manifest import Experiment
+
+    exp = Experiment.load(Path(args.manifest))
+    ops = [op for op in exp.operators if not getattr(args, "op", None) or op.op_name == args.op]
+
+    if getattr(args, "gen_results", None):
+        gr_path = Path(args.gen_results)
+    else:
+        gr_path = cfg.output_dir / "experiments" / exp.experiment_id / "gen_results.json"
+
+    if gr_path.exists():
+        gen_results = json.loads(gr_path.read_text(encoding="utf-8"))
+        print(f"Loaded gen_results from {gr_path}")
+    else:
+        print(f"No gen_results found at {gr_path}, using empty results")
+        gen_results = {}
+
+    report = analyze_experiment(exp, ops, gen_results)
+    exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    (exp_dir / "analysis.json").write_text(
+        json.dumps(report, indent=2, ensure_ascii=False, default=str),
+        encoding="utf-8",
+    )
+    (exp_dir / "analysis.md").write_text(render_analysis_md(report), encoding="utf-8")
+    print(f"  Analysis written to {exp_dir / 'analysis.md'}")
+    return 0
+
+
+def cmd_report(args) -> int:
+    """Regenerate experiment summary from existing per-operator reports."""
+
+    from .manifest import Experiment
+    from .report import write_experiment_summary
+
+    exp = Experiment.load(Path(args.manifest))
+    print(f"Regenerating summary for {exp.experiment_id}...")
+
+    all_results = []
+    for op in exp.operators:
+        report_path = cfg.output_dir / op.op_name / "experiment_report.json"
+        if report_path.exists():
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            all_results.append(
+                {
+                    "op_name": op.op_name,
+                    "score_result": {
+                        "score": report["score"],
+                        "milestones": report["milestones"],
+                    },
+                }
+            )
+        else:
+            print(f"  WARNING: No report for {op.op_name}")
+
+    if all_results:
+        write_experiment_summary(exp, all_results)
+    return 0
+
+
+def cmd_optimize(args) -> int:
+    """Run optimizer agent on analysis results."""
+
+    from .manifest import Experiment
+    from .optimizer import optimize_experiment
+
+    exp = Experiment.load(Path(args.manifest))
+    exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+    analysis_path = exp_dir / "analysis.json"
+
+    if not analysis_path.exists():
+        print(f"No analysis.json found at {analysis_path}")
+        print("Run 'analyze' first: python -m scripts.experiment analyze <manifest>")
+        return 1
+
+    print(f"Experiment: {exp.experiment_id} [optimize mode]")
+    print(f"  Analysis: {analysis_path}")
+    apply_reviewed = getattr(args, "apply_reviewed", False)
+    print(f"  dry-run: {args.dry_run}, auto-only: {args.auto_only}, apply-reviewed: {apply_reviewed}")
+
+    record = optimize_experiment(
+        exp,
+        analysis_path,
+        dry_run=args.dry_run,
+        auto_only=args.auto_only,
+        apply_reviewed=apply_reviewed,
+    )
+
+    print(f"\nOptimization complete: {record.get('status', '?')}")
+    print(f"  Applied: {len(record.get('applied', []))}")
+    print(f"  Skipped: {len(record.get('skipped', []))}")
+    print(f"  Proposals: {len(record.get('proposals', []))}")
+    return 0
+
+
+def cmd_qualify(args) -> int:
+    """Pre-scan operators: compile check + performance baseline."""
+
+    from .manifest_builder import filter_catalog, load_catalog
+    from .manifest import Experiment, OpEntry
+    from .qualifier import qualify_manifest
+
+    cann_path = Path(args.cann) if args.cann else Path(
+        cfg.cann_home if hasattr(cfg, "cann_home") else "/usr/local/Ascend/ascend-toolkit/latest"
+    )
+
+    if args.manifest:
+        exp = Experiment.load(Path(args.manifest))
+        operators = exp.operators
+        platform = exp.target_soc
+    else:
+        catalog = load_catalog()
+        complexity_range = None
+        if args.complexity:
+            parts = args.complexity.split("-")
+            if len(parts) == 2:
+                complexity_range = (int(parts[0]), int(parts[1]))
+            else:
+                complexity_range = (0, int(parts[0]))
+
+        patterns = args.pattern.split(",") if args.pattern else None
+        repos = args.repo.split(",") if args.repo else None
+        platform = args.platform or "ascend950"
+
+        filtered = filter_catalog(
+            catalog,
+            platform=platform,
+            patterns=patterns,
+            repos=repos,
+            complexity_range=complexity_range,
+        )
+        operators = [
+            OpEntry(
+                op_name=op["op_name"],
+                repo=op.get("repo", ""),
+                category=op.get("category", ""),
+                pattern=op.get("pattern_type", "elementwise"),
+                complexity=op.get("complexity", 0),
+            )
+            for op in filtered
+        ]
+
+    print(f"Qualifying {len(operators)} operator(s) on {platform}...")
+    result = qualify_manifest(operators, platform=platform, cann=cann_path)
+
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(result, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+
+    total = result["total_scanned"]
+    qualified = result["qualified"]
+    print(f"Qualified: {qualified}/{total}")
+    print(f"Results saved to {out_path}")
+    return 0
+
+
+def cmd_auto(args) -> int:
+    """Closed-loop: run -> analyze -> optimize -> validate -> accept/rollback."""
+
+    from .code_review import review_all_operators
+    from .manifest import Experiment, load_spec
+    from .optimizer import FileSnapshot, optimize_experiment
+    from scripts.fusion_ops.experiment.resume import Progress
+
+    exp = Experiment.load(Path(args.manifest))
+    manifest = load_spec(Path(args.manifest))
+    skip_compile = args.skip_compile or exp.skip_compile
+    if skip_compile:
+        exp.skip_compile = True
+
+    ops = list(exp.operators)
+    if not ops:
+        print("No operators selected.")
+        return 0
+
+    workers = min(args.workers or len(ops), len(ops))
+    workers = max(workers, 1)
+    max_rounds = args.max_rounds
+
+    print(f"=== AUTO MODE (sandbox-validated): {exp.experiment_id} ===")
+    print(f"Operators: {[o.op_name for o in ops]}")
+    print(f"Max rounds: {max_rounds}, Workers: {workers}")
+    if skip_compile:
+        print("Mode: skip_compile (AI code review)")
+    print()
+
+    prev_ok_count = -1
+    snapshot = None
+    round_num = 0
+
+    for round_num in range(1, max_rounds + 1):
+        print(f"{'='*60}")
+        print(f"  ROUND {round_num}/{max_rounds}")
+        print(f"{'='*60}")
+
+        run_dir = cfg.output_dir / "experiments" / exp.experiment_id / f"auto_{round_num}"
+        progress = Progress.create(f"auto-{round_num}", [o.op_name for o in ops], run_dir)
+
+        print(f"\n--- Step 1: Generate ({len(ops)} operators) ---")
+        gen_results = _run_generation_with_progress(exp, manifest, ops, workers, progress)
+        _save_gen_results(exp, gen_results)
+
+        ok_count = sum(1 for v in gen_results.values() if v.get("status") == "OK")
+        fail_count = len(gen_results) - ok_count
+        print(f"\n  Results: {ok_count}/{len(ops)} OK, {fail_count} FAILED")
+
+        if skip_compile and ok_count > 0:
+            print(f"\n--- AI Code Review ({ok_count} candidates) ---")
+            reviews = review_all_operators(ops, gen_results, target_soc=exp.target_soc)
+            for op_name, review in reviews.items():
+                gen_results[op_name]["review"] = review
+                if review["status"] != "OK":
+                    gen_results[op_name]["status"] = "FAILED"
+                    gen_results[op_name]["failed_stage"] = "code_review"
+            ok_count = sum(1 for v in gen_results.values() if v.get("status") == "OK")
+            print(f"  After review: {ok_count}/{len(ops)} OK")
+
+        if round_num > 1 and snapshot:
+            if ok_count < prev_ok_count:
+                rolled = snapshot.rollback_all()
+                print(f"\n  REGRESSION DETECTED: {ok_count} OK < {prev_ok_count} OK (previous round)")
+                print(f"  Rolled back {rolled} file(s). Stopping auto mode.")
+                break
+            elif ok_count == prev_ok_count:
+                snapshot.discard()
+                print(f"\n  No improvement ({ok_count} OK, same as previous round). Changes accepted. Stopping.")
+                break
+            else:
+                snapshot.discard()
+                print(f"\n  Improvement: {prev_ok_count} -> {ok_count} OK. Previous round's changes accepted.")
+
+        if ok_count == len(ops):
+            if snapshot:
+                snapshot.discard()
+            print(f"\n  All operators passed! Stopping.")
+            break
+
+        prev_ok_count = ok_count
+
+        print(f"\n--- Step 2: Analyze ---")
+        _run_analysis(exp, ops, gen_results)
+
+        print(f"\n--- Step 3: Optimize (with anti-overfit filter) ---")
+        exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+        analysis_path = exp_dir / "analysis.json"
+
+        if not analysis_path.exists():
+            print("  No analysis.json — skipping optimization.")
+            break
+
+        snapshot = FileSnapshot()
+        record = optimize_experiment(
+            exp,
+            analysis_path,
+            dry_run=False,
+            auto_only=True,
+            ops=ops,
+            gen_results=gen_results,
+            snapshot=snapshot,
+        )
+
+        applied_count = len(record.get("applied", []))
+        skipped_count = len(record.get("skipped", []))
+        review_count = record.get("review_items_count", 0)
+        downgraded_count = len(record.get("downgraded", []))
+
+        print(
+            f"  Applied: {applied_count}, Skipped: {skipped_count}, "
+            f"Downgraded: {downgraded_count}, Needs review: {review_count}"
+        )
+
+        if applied_count == 0:
+            snapshot.discard()
+            if review_count > 0 or downgraded_count > 0:
+                pending = review_count
+                print(
+                    f"\n  No auto_apply items passed filters, but {pending} item(s) need human review."
+                )
+                plan_path = exp_dir / "optimization_plan.json"
+                if plan_path.exists():
+                    plan = json.loads(plan_path.read_text(encoding="utf-8"))
+                    for item in plan.get("items", []):
+                        if item.get("safety") == "needs_review":
+                            reason = item.get("downgrade_reason", "manual review required")
+                            print(
+                                f"    - [{item.get('priority', '?')}] "
+                                f"{item.get('target_file')}: {reason}"
+                            )
+                print(f"\n  Run 'optimize' without --auto-only to generate proposals.")
+            else:
+                print(f"\n  No improvements found.")
+            print(f"  Stopping auto mode.")
+            break
+
+        if round_num == max_rounds:
+            print(f"\n  Reached max rounds ({max_rounds}). Last round's changes are UNVALIDATED.")
+            print(f"  Run one more experiment to validate, or rollback with:")
+            print(f"    Snapshot files: {snapshot.files}")
+            break
+
+        print(f"\n  {applied_count} optimization(s) applied. Next round will validate them...\n")
+
+    print(f"\n{'='*60}")
+    print(f"  AUTO MODE COMPLETE — {round_num} round(s)")
+    print(f"{'='*60}")
+
+    progress.finish()
+
+    exp_dir = cfg.output_dir / "experiments" / exp.experiment_id
+    gr_path = exp_dir / "gen_results.json"
+    if gr_path.exists():
+        final = json.loads(gr_path.read_text(encoding="utf-8"))
+        for name, result in final.items():
+            status = result.get("status", "?")
+            print(f"  {name:15s}  {status}")
+
+    return 0
+
+
 def register_commands(subparsers) -> None:
     """Bind the benchmark command names to routed dispatch."""
 
@@ -212,12 +536,12 @@ def dispatch(args) -> int:
     handlers = {
         "run": cmd_run,
         "eval": legacy_main.cmd_eval,
-        "report": legacy_main.cmd_report,
+        "report": cmd_report,
         "status": legacy_main.cmd_status,
-        "analyze": legacy_main.cmd_analyze,
-        "optimize": legacy_main.cmd_optimize,
-        "auto": legacy_main.cmd_auto,
-        "qualify": legacy_main.cmd_qualify,
+        "analyze": cmd_analyze,
+        "optimize": cmd_optimize,
+        "auto": cmd_auto,
+        "qualify": cmd_qualify,
         "resume": legacy_main.cmd_resume,
     }
     command = getattr(args, "command", None)

@@ -8,7 +8,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.fusion_ops.config import cfg
-from scripts.fusion_ops.experiment.cannsim import run_cannsim, sync_vendor_files
+from scripts.fusion_ops.experiment.benchmarks.op_create.cannsim import (
+    run_cannsim,
+    sync_vendor_files,
+)
 from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import (
     BuildResult,
     EvalBackend,
