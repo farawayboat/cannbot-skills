@@ -460,19 +460,19 @@ def _analyze_cross_operator(op_analyses: list[dict], experiment) -> dict:
 
     for a in op_analyses:
         seen_stages: set[str] = set()
+        attempted_stages: set[str] = set()
         for t in a.get("timeline", []):
             stage = t["stage"]
+            attempted_stages.add(stage)
             if stage not in stage_stats:
                 stage_stats[stage] = {"passed": 0, "failed": 0, "attempts": 0}
             stage_stats[stage]["attempts"] += 1
             if t["success"] and stage not in seen_stages:
                 stage_stats[stage]["passed"] += 1
                 seen_stages.add(stage)
-        for stage in AI_STAGES:
+        for stage in attempted_stages:
             if stage not in seen_stages:
-                attempted = any(t["stage"] == stage for t in a.get("timeline", []))
-                if attempted:
-                    stage_stats[stage]["failed"] += 1
+                stage_stats[stage]["failed"] += 1
 
     time_by_stage: dict[str, float] = {}
     for a in op_analyses:
