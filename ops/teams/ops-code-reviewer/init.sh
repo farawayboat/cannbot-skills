@@ -127,6 +127,93 @@ echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
 echo ""
 
+# --- Step 0: Confirmation before installation ---
+step "[0/4] Checking items to be installed..."
+
+# Collect skills to install
+SKILLS_TO_INSTALL=""
+SKILL_COUNT=0
+for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
+    [ -d "$skill_dir" ] || continue
+    name=$(basename "$skill_dir")
+    echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
+    [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
+    SKILLS_TO_INSTALL="$SKILLS_TO_INSTALL $name"
+    SKILL_COUNT=$((SKILL_COUNT + 1))
+done
+
+# Collect agents to install
+AGENTS_TO_INSTALL=""
+AGENT_COUNT=0
+for agent_entry in "$ASCEND_AGENT_ROOT/agents"/*; do
+    [ -e "$agent_entry" ] || continue
+    name=$(basename "$agent_entry")
+    base="${name%.md}"
+    [[ "$base" != $INCLUDED_AGENT_PATTERN ]] && continue
+    AGENTS_TO_INSTALL="$AGENTS_TO_INSTALL $name"
+    AGENT_COUNT=$((AGENT_COUNT + 1))
+done
+
+# Display installation plan
+echo ""
+echo -e "${BOLD}以下内容将被安装/替换：${NC}"
+echo ""
+echo -e "${CYAN}Skills (${SKILL_COUNT} 项)：${NC}"
+for name in $SKILLS_TO_INSTALL; do
+    target="$CANNBOT_DIR/skills/$name"
+    src="$ASCEND_AGENT_ROOT/skills/$name"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        echo -e "  ${YELLOW}$name${NC} → 将被替换为软连接到 ${src}"
+    else
+        echo -e "  ${GREEN}$name${NC} → 将创建软连接到 ${src}"
+    fi
+    echo -e "    ${DIM}目标路径: $target${NC}"
+done
+
+echo ""
+echo -e "${CYAN}Agents (${AGENT_COUNT} 项)：${NC}"
+for name in $AGENTS_TO_INSTALL; do
+    target="$CANNBOT_DIR/agents/$name"
+    src="$ASCEND_AGENT_ROOT/agents/$name"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        echo -e "  ${YELLOW}$name${NC} → 将被替换为软连接到 ${src}"
+    else
+        echo -e "  ${GREEN}$name${NC} → 将创建软连接到 ${src}"
+    fi
+    echo -e "    ${DIM}目标路径: $target${NC}"
+done
+
+echo ""
+echo -e "${CYAN}配置文件：${NC}"
+if [ "$TOOL" = "opencode" ]; then
+    config_target="$CONFIG_ROOT/AGENTS.md"
+else
+    config_target="$CONFIG_ROOT/CLAUDE.md"
+fi
+config_src="$PROJECT_ROOT/AGENTS.md"
+if [ -e "$config_target" ] || [ -L "$config_target" ]; then
+    echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
+else
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 将创建软连接到 ${config_src}"
+fi
+echo -e "    ${DIM}目标路径: $config_target${NC}"
+
+echo ""
+echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
+echo ""
+echo -e "${BOLD}是否继续安装？ [y/N]${NC}"
+read -r response
+case "$response" in
+    [yY][eE][sS]|[yY])
+        ok "用户确认，开始安装..."
+        ;;
+    *)
+        err "用户取消安装"
+        exit 0
+        ;;
+esac
+echo ""
+
 # --- Step 1: Create directory symlinks ---
 step "[1/4] Setting up CANNBot directory..."
 mkdir -p "$CANNBOT_DIR"
@@ -136,10 +223,12 @@ step1_warns=""
 if [ "$TOOL" = "opencode" ]; then
     # OpenCode: per-item symlinks for skills (whitelist filtered)
     mkdir -p "$CANNBOT_DIR/skills"
-    # Pre-clean existing skill symlinks
+    # Pre-clean existing skill symlinks (only whitelist items)
     for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
+        # Only clean skills that are in whitelist
+        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
         target="$CANNBOT_DIR/skills/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
@@ -157,9 +246,13 @@ if [ "$TOOL" = "opencode" ]; then
 
     # OpenCode: per-item symlinks for agents (whitelist filtered)
     mkdir -p "$CANNBOT_DIR/agents"
+    # Pre-clean existing agent symlinks (only whitelist items)
     for agent_entry in "$ASCEND_AGENT_ROOT/agents"/*; do
         [ -e "$agent_entry" ] || continue
         name=$(basename "$agent_entry")
+        base_name="${name%.md}"
+        # Only clean agents that match whitelist pattern
+        [[ "$base_name" != $INCLUDED_AGENT_PATTERN ]] && continue
         target="$CANNBOT_DIR/agents/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
@@ -206,10 +299,12 @@ else
     SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
     DISCOVERY="$CONFIG_ROOT/skills"
 
-    # Pre-clean existing skills
+    # Pre-clean existing skills (only whitelist items)
     for skill_dir in "$SKILLS_SRC"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
+        # Only clean skills that are in whitelist
+        echo "$INCLUDED_SKILLS" | grep -qw "$name" || continue
         target="$DISCOVERY/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
@@ -238,9 +333,13 @@ else
     AGENTS_SRC="$ASCEND_AGENT_ROOT/agents"
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
 
+    # Pre-clean existing agents (only whitelist items)
     for agent_entry in "$AGENTS_SRC"/*; do
         [ -e "$agent_entry" ] || continue
         name=$(basename "$agent_entry")
+        base="${name%.md}"
+        # Only clean agents that match whitelist pattern
+        [[ "$base" != $INCLUDED_AGENT_PATTERN ]] && continue
         target="$AGENT_DISCOVERY/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
