@@ -16,12 +16,13 @@
 import argparse
 import sys
 import re
+from typing import Dict, List, Set, Tuple, Any, Optional, Union
+from dataclasses import dataclass
 import yaml
 import random
 import json
 from pathlib import Path
 from copy import deepcopy
-from typing import Dict, List, Set, Tuple, Any, Optional, Union
 import pandas as pd
 from ast import literal_eval
 from utils import (
@@ -30,6 +31,17 @@ from utils import (
     format_precision_output,
     normalize_dtype,
 )
+
+
+@dataclass
+class CaseBuildContext:
+    """用例构建上下文"""
+    param_def: Dict
+    param_names: List[str]
+    aclnn_name: str
+    case_level: str
+    is_copy_op: bool
+    default_output_dtypes: List[str]
 
 
 def main():
@@ -1048,8 +1060,17 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level, md_content
     is_copy_op = is_copy_operator(md_content or "", aclnn_name)
     default_output_dtypes = _extract_default_output_dtypes(param_def)
     
+    context = CaseBuildContext(
+        param_def=param_def,
+        param_names=param_names,
+        aclnn_name=aclnn_name,
+        case_level=case_level,
+        is_copy_op=is_copy_op,
+        default_output_dtypes=default_output_dtypes
+    )
+    
     cases = [
-        _build_single_case(row, idx, param_def, param_names, aclnn_name, case_level, is_copy_op, default_output_dtypes)
+        _build_single_case(row, idx, context)
         for idx, row in df.iterrows()
     ]
     
@@ -1126,15 +1147,15 @@ def _get_output_dtype_from_row(row, param_name, param_info):
     return None
 
 
-def _build_single_case(row, idx, param_def, param_names, aclnn_name, case_level, is_copy_op, default_output_dtypes):
+def _build_single_case(row, idx, context: CaseBuildContext):
     """构建单个用例"""
-    final_output_dtypes = _resolve_final_output_dtypes(row, param_def, default_output_dtypes)
-    precision_mode_str, precision_tolerance_str = _get_precision_strings(final_output_dtypes, is_copy_op)
+    final_output_dtypes = _resolve_final_output_dtypes(row, context.param_def, context.default_output_dtypes)
+    precision_mode_str, precision_tolerance_str = _get_precision_strings(final_output_dtypes, context.is_copy_op)
     
-    case = _create_base_case(aclnn_name, case_level, idx, precision_mode_str, precision_tolerance_str)
-    _add_input_tensor_fields(case, row, param_def, param_names)
-    _add_output_tensor_fields(case, row, param_def)
-    case.update(_process_attributes(row, param_def))
+    case = _create_base_case(context.aclnn_name, context.case_level, idx, precision_mode_str, precision_tolerance_str)
+    _add_input_tensor_fields(case, row, context.param_def, context.param_names)
+    _add_output_tensor_fields(case, row, context.param_def)
+    case.update(_process_attributes(row, context.param_def))
     
     return case
 
