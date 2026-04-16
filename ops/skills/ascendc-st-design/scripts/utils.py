@@ -54,6 +54,7 @@ PRECISION_CONFIG: dict = {
     "complex128": {"precision_mode": 8, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
 }
 
+
 def is_copy_operator(md_content: str, operator_name: str = None) -> bool:
     """
     根据 md 文档实时判断是否为搬运类算子
@@ -137,45 +138,59 @@ def _is_compute_operator(func_desc: str) -> bool:
     - 参数约束公式（如 start = ...）不代表计算类算子
     - 形状计算公式（如 out.shape[dim] = ...）不代表计算类算子
     """
-    # 提取核心功能描述
-    core_desc = ""
+    core_desc = _extract_core_description(func_desc)
+    
+    if _check_compute_formula_markers(core_desc):
+        return True
+    
+    if _check_compute_keywords_cn(core_desc):
+        return True
+    
+    if _check_compute_keywords_en(core_desc):
+        return True
+    
+    return False
+
+
+def _extract_core_description(func_desc: str) -> str:
+    """提取核心功能描述"""
     if "- 接口功能" in func_desc:
         start = func_desc.find("- 接口功能")
         end = func_desc.find("\n", start)
         if end == -1:
             end = len(func_desc)
-        core_desc = func_desc[start:end]
+        return func_desc[start:end]
     elif "接口功能" in func_desc:
         start = func_desc.find("接口功能")
         end = func_desc.find("\n", start)
         if end == -1:
             end = len(func_desc)
-        core_desc = func_desc[start:end]
-    else:
-        # 取前200字符作为核心描述
-        core_desc = func_desc[:200]
-    
+        return func_desc[start:end]
+    return func_desc[:200]
+
+
+def _check_compute_formula_markers(core_desc: str) -> bool:
+    """检查数值计算公式标记"""
     core_desc_lower = core_desc.lower()
-    
-    # 检查数值计算公式标记（只在核心功能描述中）
-    # 注意：只检查输出相关的公式，如 out_i =, output =
     compute_formula_markers = [
-        "out_i =", "out_i=",  # 逐元素计算公式
-        "output = ", "output=",  # 输出计算公式
-        "out = ", "out=",  # 输出计算公式
-        "= exp", "= log", "= sqrt", "= abs",  # 常见计算函数
+        "out_i =", "out_i=",
+        "output = ", "output=",
+        "out = ", "out=",
+        "= exp", "= log", "= sqrt", "= abs",
         "= sin", "= cos", "= tan",
         "= relu", "= sigmoid", "= tanh",
-        "+ alpha", "* alpha", "/ alpha",  # 加减乘除运算
-        "self_i +", "self_i *", "self_i -", "self_i /",  # 逐元素运算
+        "+ alpha", "* alpha", "/ alpha",
+        "self_i +", "self_i *", "self_i -", "self_i /",
     ]
     
     for marker in compute_formula_markers:
         if marker in core_desc or marker.lower() in core_desc_lower:
             return True
-    
-    # 检查数值运算关键词（在核心功能描述中）
-    # 注意：短词需要更精确匹配，避免误判
+    return False
+
+
+def _check_compute_keywords_cn(core_desc: str) -> bool:
+    """检查中文计算关键词"""
     compute_keywords_cn = [
         "计算", "运算", "加法", "减法", "乘法", "除法",
         "求和", "求积", "累加", "累乘",
@@ -197,7 +212,16 @@ def _is_compute_operator(func_desc: str) -> bool:
         "线性变换", "仿射变换",
     ]
     
-    # 长英文关键词（需要完整单词匹配）
+    for keyword in compute_keywords_cn:
+        if keyword in core_desc:
+            return True
+    return False
+
+
+def _check_compute_keywords_en(core_desc: str) -> bool:
+    """检查英文计算关键词"""
+    import re
+    core_desc_lower = core_desc.lower()
     compute_keywords_en_long = [
         "matmul", "matrix multiplication",
         "normalize", "normalization",
@@ -214,18 +238,10 @@ def _is_compute_operator(func_desc: str) -> bool:
         "dot product",
     ]
     
-    # 检查中文关键词
-    for keyword in compute_keywords_cn:
-        if keyword in core_desc:
-            return True
-    
-    # 检查英文长关键词（完整单词匹配）
-    import re
     for keyword in compute_keywords_en_long:
         pattern = r'\b' + keyword.lower() + r'\b'
         if re.search(pattern, core_desc_lower):
             return True
-    
     return False
 
 
@@ -242,28 +258,40 @@ def _check_copy_operator_features(func_desc: str, operator_name: str = None) -> 
     - 填充数据
     - 类型转换（仅转换数据类型，不改变数值）
     """
-    func_desc_lower = func_desc.lower()
+    core_desc = _extract_core_desc_for_copy(func_desc)
     
-    # 提取核心功能描述
-    core_desc = ""
+    if _check_copy_keywords(core_desc):
+        return True
+    
+    if _check_copy_patterns(core_desc):
+        return True
+    
+    if _check_copy_operator_name(operator_name):
+        return True
+    
+    return False
+
+
+def _extract_core_desc_for_copy(func_desc: str) -> str:
+    """提取核心功能描述（用于搬运类判断）"""
     if "- 接口功能" in func_desc:
         start = func_desc.find("- 接口功能")
         end = func_desc.find("\n", start)
         if end == -1:
             end = len(func_desc)
-        core_desc = func_desc[start:end]
-    else:
-        core_desc = func_desc
-    
+        return func_desc[start:end]
+    return func_desc
+
+
+def _check_copy_keywords(core_desc: str) -> bool:
+    """检查搬运类关键词"""
     core_desc_lower = core_desc.lower()
-    
-    # 搬运类关键词（只要出现就认为是搬运类）
     copy_keywords_primary = [
         "复制", "拷贝", "copy", "clone",
         "调换", "交换", "transpose", "permute", "swap",
         "扁平化", "flatten", "reshape",
         "切片", "slice", "提取", "extract", "截取",
-        "拼接", "concat", "cat", "拼接", "stack",
+        "拼接", "concat", "cat", "stack",
         "分割", "split", "chunk",
         "填充", "pad", "padding", "补齐",
         "类型转换", "cast", "format_cast",
@@ -276,12 +304,14 @@ def _check_copy_operator_features(func_desc: str, operator_name: str = None) -> 
         "narrow", "select", "masked_select",
     ]
     
-    # 检查主要搬运类关键词
     for keyword in copy_keywords_primary:
         if keyword in core_desc or keyword.lower() in core_desc_lower:
             return True
-    
-    # 检查典型的搬运类语义模式（作为补充）
+    return False
+
+
+def _check_copy_patterns(core_desc: str) -> bool:
+    """检查搬运类语义模式"""
     copy_patterns = [
         ("将", "复制到"),
         ("将", "拷贝到"),
@@ -307,30 +337,33 @@ def _check_copy_operator_features(func_desc: str, operator_name: str = None) -> 
             remaining = core_desc[idx:]
             if suffix in remaining:
                 return True
+    return False
+
+
+def _check_copy_operator_name(operator_name: str) -> bool:
+    """检查算子名称（辅助判断）"""
+    if not operator_name:
+        return False
     
-    # 检查算子名称（作为辅助判断）
-    if operator_name:
-        op_lower = operator_name.lower()
-        copy_name_patterns = [
-            "copy", "clone",
-            "transpose", "permute", "swap",
-            "flatten", "reshape", "view", "squeeze",
-            "slice", "split", "cat", "concat", "chunk", "stack",
-            "cast", "format_cast",
-            "pad", "padding",
-            "gather", "scatter",
-            "broadcast", "expand",
-            "roll", "flip",
-            "triu", "tril", "diag",
-            "narrow", "select",
-            "contiguous",
-        ]
-        for pattern in copy_name_patterns:
-            if pattern in op_lower:
-                # 结合功能描述中的线索判断
-                # 如果算子名称包含搬运类词汇，且功能描述不明确表示是计算类
-                return True
+    op_lower = operator_name.lower()
+    copy_name_patterns = [
+        "copy", "clone",
+        "transpose", "permute", "swap",
+        "flatten", "reshape", "view", "squeeze",
+        "slice", "split", "cat", "concat", "chunk", "stack",
+        "cast", "format_cast",
+        "pad", "padding",
+        "gather", "scatter",
+        "broadcast", "expand",
+        "roll", "flip",
+        "triu", "tril", "diag",
+        "narrow", "select",
+        "contiguous",
+    ]
     
+    for pattern in copy_name_patterns:
+        if pattern in op_lower:
+            return True
     return False
 
 
