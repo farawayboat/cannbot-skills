@@ -3,6 +3,7 @@ description: Ascend C 算子开发工具CANNBot，管理自定义算子的完整
 mode: primary
 skills:
   - ops-registry-invoke-workflow
+  - ascendc-regbase-best-practice
 agents:
   - ascendc-ops-architect
   - ascendc-ops-developer

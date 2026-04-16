@@ -135,6 +135,14 @@ Task 调用参数：
 
 ## 1.2 需求分析
 
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 先读取 `/ascendc-regbase-best-practice/references/knowledge/regbase_development_guide.md`
+- 再按需读取 `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- 输出中必须明确记录：目标平台、为什么进入 regbase 分支、是否需要参考已有 regbase 实现
+
 ```
 Task 调用参数：
 {
@@ -149,6 +157,10 @@ scene: requirement-analysis
 - 用户原始需求：从开发日志 ops/{operator_name}/docs/LOG.md 读取
 - 算子名称：{operator_name}
 
+当任务进入 `regbase` 分支时，请先读取：
+- `/ascendc-regbase-best-practice/references/knowledge/regbase_development_guide.md`
+- `/ascendc-regbase-best-practice/references/knowledge/index.md`
+
 【输出】
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - aclnnAPI 接口文档：ops/{operator_name}/docs/aclnn{OperatorName}.md
@@ -157,12 +169,23 @@ scene: requirement-analysis
 【验收标准】
 - 需求文档包含：算子功能描述、数学公式、输入输出规格、支持数据类型、精度要求、芯片类型、可行性评估
 - aclnnAPI 接口文档包含：产品支持情况、功能说明、函数原型、参数说明、返回值、约束说明（调用示例占位）
+- 当按 `regbase` 分支分析时，REQUIREMENTS.md 中必须明确记录目标平台、进入 regbase 分支原因、是否需要参考已有 regbase 实现
 - 日志摘要已输出
   "
 }
 ```
 
 ## 1.3 方案设计
+
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 先读取 `/ascendc-regbase-best-practice/references/index.md`
+- 再读取 `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- 再按当前子问题选择对应子目录的 `index.md`
+- 如需参考已有 regbase 写法，再读取 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md`
+- 输出中必须明确记录：目标平台、为什么走 regbase、参考实现选择、复用边界
 
 ```
 Task 调用参数：
@@ -178,6 +201,12 @@ scene: design
 - 需求分析文档：ops/{operator_name}/docs/REQUIREMENTS.md
 - 算子目录：ops/{operator_name}/
 
+当任务进入 `regbase` 分支时，请先读取：
+- `/ascendc-regbase-best-practice/references/index.md`
+- `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- 再按当前子问题选择对应子目录的 `index.md`
+- 如需参考已有 regbase 写法，再读取 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md`
+
 【输出】
 - 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 迭代执行计划：ops/{operator_name}/docs/PLAN.md
@@ -186,7 +215,8 @@ scene: design
 【验收标准】
 1. 详细设计文档包含：Tiling策略规划、Kernel模板选择、数据类型支持方案、API映射方案、数据流设计、内存管理策略
 2. 迭代执行计划包含：迭代一穿刺列表、迭代二整合目标、迭代三全覆盖目标、穿刺结果判定规则
-3. 日志摘要已输出
+3. 当按 `regbase` 分支设计时，DESIGN.md 和 PLAN.md 中必须明确记录目标平台、为什么走 regbase、参考实现选择、复用边界
+4. 日志摘要已输出
   "
 }
 ```
@@ -223,6 +253,14 @@ scene: test-design
 
 ## 新算子开发
 
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 以 `/ascendc-regbase-best-practice` 的 `regbase_development_guide`、`api/`、`patterns/`、`pitfalls/`、`dev-experience/` 为主
+- 开始编码前，必须先通过 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md` 选择至少一个已有 regbase 实现作为参考
+- 若任务涉及 regbase 融合算子开发，先记录哪些部分借鉴参考实现，哪些部分必须按当前设计重写
+
 ```
 Task 调用参数：
 {
@@ -235,6 +273,11 @@ Task 调用参数：
 - 详细设计文档：ops/{operator_name}/docs/DESIGN.md
 - 算子目录：ops/{operator_name}/
 
+当任务进入 `regbase` 分支时，请先读取：
+- `/ascendc-regbase-best-practice/references/knowledge/regbase_development_guide.md`
+- `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md`
+
 【输出】
 - 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
@@ -242,6 +285,7 @@ Task 调用参数：
 【验收标准】
 - 自定义算子包编译通过
 - Kernel二进制成功生成
+- 当按 `regbase` 分支开发时，必须能说明所参考的已有 regbase 实现，以及哪些部分是借鉴、哪些部分是重写
 - 日志摘要已输出
   "
 }
@@ -717,6 +761,16 @@ Task 调用参数：
 
 ## 4.2 代码检视
 
+### Regbase 条件补充
+
+当任务进入 `regbase` 分支时：
+
+- 先读取 `/ascendc-regbase-best-practice/references/index.md`
+- 再读取 `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- 再按当前子问题选择对应子目录的 `index.md`
+- 代码检视需确认实现是否遵循 regbase 路径，而不是回退到默认模板心智
+- 若任务开发前选择了参考实现，需确认最终实现是否正确处理了复用边界
+
 ```
 Task 调用参数：
 {
@@ -729,12 +783,19 @@ Task 调用参数：
 - 算子目录：ops/{operator_name}/
 - 设计文档：ops/{operator_name}/docs/
 
+当任务进入 `regbase` 分支时，请先读取：
+- `/ascendc-regbase-best-practice/references/index.md`
+- `/ascendc-regbase-best-practice/references/knowledge/index.md`
+- 再按当前子问题选择对应子目录的 `index.md`
+- 如需核对参考实现选择，再读取 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md`
+
 【输出】
 - 代码检视报告：ops/{operator_name}/docs/review-report.md
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 检查代码规范、与设计文档一致性、潜在问题和风险点
+- 当按 `regbase` 分支检视时，需明确判断实现是否沿用了 regbase 路径、是否正确处理参考实现的复用边界
 - 日志摘要已输出
   "
 }
