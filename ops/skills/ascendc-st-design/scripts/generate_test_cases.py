@@ -22,8 +22,14 @@ import random
 import json
 from pathlib import Path
 from copy import deepcopy
-from typing import Dict, List, Set, Tuple, Any, Optional
+from typing import Dict, List, Set, Tuple, Any, Optional, Union
 from ast import literal_eval
+from utils import (
+    is_copy_operator,
+    get_precision_mode_and_tolerance,
+    format_precision_output,
+    normalize_dtype,
+)
 
 
 def main():
@@ -43,10 +49,13 @@ def main():
     # 5. 提取因子值（只提取一次，批量生成时共享）
     all_factor_values = extract_all_factor_values(factors, df)
     
+    # 6. 获取接口文档内容（用于判断搬运类算子）
+    md_content = load_md_content(args, param_def)
+    
     if args.verbose:
         print(f"[INFO] 将生成级别: {', '.join(levels)}\n")
     
-    # 6. 按级别生成用例
+    # 7. 按级别生成用例
     for level in levels:
         if args.verbose:
             print(f"[INFO] {'='*10} 开始生成 {level} 用例 {'='*10}")
@@ -79,17 +88,17 @@ def main():
                 all_factor_values, pairwise_combinations, coverage_info, args.target_count
             )
         
-        # 7. 确定输出文件名
+        # 8. 确定输出文件名
         report_file, case_file = get_output_filenames(
             args.report_output, args.case_output, level, len(levels) > 1
         )
         
-        # 8. 转换格式
+        # 9. 转换格式（传入 md_content）
         aclnn_name = extract_aclnn_name(args)
         selected_df = df.iloc[selected_indices].reset_index(drop=True)
-        case_df = convert_to_standard_format(selected_df, param_def, aclnn_name, level)
+        case_df = convert_to_standard_format(selected_df, param_def, aclnn_name, level, md_content)
         
-        # 9. 保存结果
+        # 10. 保存结果
         # L0: 保存报告和用例; L1: 只保存用例
         if level == 'L0':
             save_results(report, case_df, args.output_dir, report_file, case_file, args.verbose)
@@ -145,6 +154,7 @@ def parse_arguments():
     parser.add_argument('--seed', type=int, help='随机数种子（用于复现L1补齐，仅L1有效）')
     parser.add_argument('--report-output', help='覆盖度报告文件名（默认: {level}_coverage_report.yaml）')
     parser.add_argument('--case-output', help='测试用例文件名（默认: {level}_test_cases.csv）')
+    parser.add_argument('--md-file', help='接口文档路径（用于判断搬运类算子，可选）')
     parser.add_argument('--verbose', action='store_true', help='详细输出模式')
     
     return parser.parse_args()
@@ -236,6 +246,66 @@ def load_data(args):
         print(f"[INFO] 加载因子值: {args.values} ({len(df)}个用例)\n")
     
     return param_def, factors, df
+
+
+def load_md_content(args, param_def):
+    """
+    加载接口文档内容（用于判断搬运类算子）
+    
+    Args:
+        args: 命令行参数
+        param_def: 参数定义
+    
+    Returns:
+        str: md 文件内容（如果找不到则返回 None）
+    """
+    md_file = None
+    md_content = None
+    
+    # 1. 优先使用命令行指定的 md 文件
+    if args.md_file:
+        md_file = Path(args.md_file)
+    else:
+        # 2. 从参数定义文件路径推断 md 文件路径
+        # 假设路径结构为 ops/{operator_name}/tests/st/design/03_参数定义.yaml
+        # 推断 md 文件路径为 ops/{operator_name}/docs/aclnn{OperatorName}.md
+        param_def_path = Path(args.param_def)
+        
+        # 尝试从路径中找到算子目录
+        parts = param_def_path.parts
+        ops_idx = None
+        for i, part in enumerate(parts):
+            if part == 'ops':
+                ops_idx = i
+                break
+        
+        if ops_idx is not None and ops_idx + 1 < len(parts):
+            operator_name = parts[ops_idx + 1]
+            docs_dir = param_def_path.parents[3] / operator_name / 'docs'
+            
+            # 获取 aclnn_name
+            aclnn_name = param_def.get('aclnn_name', '')
+            if aclnn_name:
+                md_file = docs_dir / f"{aclnn_name}.md"
+            else:
+                # 尝试查找任何 aclnn*.md 文件
+                if docs_dir.exists():
+                    md_files = list(docs_dir.glob('aclnn*.md'))
+                    if md_files:
+                        md_file = md_files[0]
+    
+    # 3. 加载 md 文件内容
+    if md_file and md_file.exists():
+        try:
+            with open(md_file, 'r', encoding='utf-8') as f:
+                md_content = f.read()
+            if args.verbose:
+                print(f"[INFO] 加载接口文档: {md_file}")
+        except Exception as e:
+            if args.verbose:
+                print(f"[WARN] 无法加载接口文档 {md_file}: {e}")
+    
+    return md_content
 
 
 # ============ L0 相关函数 ============
@@ -939,7 +1009,7 @@ def _process_attributes(row, param_def):
     return attrs
 
 
-def convert_to_standard_format(df, param_def, aclnn_name, case_level):
+def convert_to_standard_format(df, param_def, aclnn_name, case_level, md_content=None):
     """
     转换为标准用例格式
 
@@ -948,6 +1018,7 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
         param_def: 参数定义
         aclnn_name: 算子名称
         case_level: 用例级别（L0/L1）
+        md_content: 接口文档内容（可选，用于判断搬运类算子）
 
     Returns:
         DataFrame: 标准格式的用例表
@@ -964,14 +1035,53 @@ def convert_to_standard_format(df, param_def, aclnn_name, case_level):
 
     param_names = list(param_def.keys())
 
+    # 判断是否为搬运类算子
+    is_copy_op = is_copy_operator(md_content or "", aclnn_name)
+
+    # 提取输出张量的 dtype（从参数定义中）
+    output_dtypes = []
+    for param_name, param_info in param_def.items():
+        if param_info.get('io_type') == 'output':
+            param_type = param_info.get('type', '')
+            if param_type in ['aclTensor', 'aclTensorList']:
+                dtype_with_ranges = param_info.get('dtype_with_ranges', [])
+                if dtype_with_ranges:
+                    for dtype_config in dtype_with_ranges:
+                        dtype = dtype_config.get('dtype', '')
+                        if dtype:
+                            output_dtypes.append(dtype)
+
     for idx, row in df.iterrows():
+        # 从实际用例中提取输出 dtype（优先使用）
+        actual_output_dtypes = []
+        for param_name, param_info in param_def.items():
+            if param_info.get('io_type') == 'output':
+                param_type = param_info.get('type', '')
+                if param_type in ['aclTensor', 'aclTensorList']:
+                    dtype_col = f"{param_name}.dtype"
+                    if dtype_col in row.index:
+                        dtype_val = row.get(dtype_col, '')
+                        if dtype_val and not pd.isna(dtype_val):
+                            actual_output_dtypes.append(str(dtype_val))
+        
+        # 使用实际输出 dtype，如果没有则使用参数定义中的
+        final_output_dtypes = actual_output_dtypes if actual_output_dtypes else output_dtypes
+
+        # 生成 precision_mode 和 precision_tolerance
+        precision_mode, precision_tolerance = get_precision_mode_and_tolerance(
+            final_output_dtypes, is_copy_op
+        )
+        precision_mode_str, precision_tolerance_str = format_precision_output(
+            precision_mode, precision_tolerance
+        )
+
         case = {
             'aclnn_name': aclnn_name,
             'case_name': f"OP-{aclnn_name}-{case_level}-{idx+1:03d}",
             'bin_dir': '',
             'genetic': '',
-            'precision_mode': '1',
-            'precision_tolerance': '((),)',
+            'precision_mode': precision_mode_str,
+            'precision_tolerance': precision_tolerance_str,
             'red_range': ''
         }
 
