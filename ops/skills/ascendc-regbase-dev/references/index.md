@@ -2,7 +2,7 @@
 
 This is the global retrieval entry for `ascendc-regbase-dev`, organized so agents can enter by stage, knowledge type, platform context, or common question.
 
-`reference-ops` is a conditional asset. Do not treat it as a default entry point unless the task already needs a fusion-oriented reference implementation to inspect.
+`reference-ops` is a conditional asset. Do not treat it as a default entry point unless the task already needs at least one existing regbase implementation to inspect.
 
 ## Routing Rules
 
@@ -17,7 +17,7 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Implementation: [[knowledge/api/index]], [[knowledge/patterns/index]]
 - Review: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
 - Repair and debugging: [[knowledge/pitfalls/index]], [[knowledge/dev-experience/index]]
-- Fusion-oriented reference selection: [[reference-ops/open_source_operator_table]]
+- Reference-implementation selection: [[reference-ops/open_source_operator_table]]
 
 ## By Knowledge Type
 
@@ -27,21 +27,21 @@ This is the global retrieval entry for `ascendc-regbase-dev`, organized so agent
 - Regbase implementation patterns: [[knowledge/patterns/index]]
 - Pitfalls and precision risks: [[knowledge/pitfalls/index]]
 - Workflow and execution experience: [[knowledge/dev-experience/index]]
-- Fusion-oriented reference selection: [[reference-ops/open_source_operator_table]]
+- Reference-implementation selection: [[reference-ops/open_source_operator_table]]
 
 ## By Platform Context
 
 - `ascend950 / regbase` primary path: [[knowledge/api/index]], [[knowledge/patterns/index]], [[knowledge/dev-experience/index]]
 - `ascend910b / membase` compatibility context: [[knowledge/index]], [[knowledge/pitfalls/index]]
-- Fusion-reference context: [[reference-ops/open_source_operator_table]]
+- Existing-code reference context: [[reference-ops/open_source_operator_table]]
 
 ## Common Questions
 
 - How do I actually develop a regbase operator end to end? [[knowledge/regbase_development_guide]]
 - Which APIs are safe to start from in regbase? [[knowledge/api/index]]
-- How should I structure a regbase kernel or MicroAPI chain? [[knowledge/patterns/index]]
+- How should I structure a regbase kernel or VF / Reg-MicroAPI chain? [[knowledge/patterns/index]]
 - Where do precision and numeric stability issues usually come from? [[knowledge/pitfalls/index]]
-- Which existing regbase operators are worth checking as fusion-oriented references? [[reference-ops/open_source_operator_table]]
+- Which existing regbase operators are worth checking as real reference implementations? [[reference-ops/open_source_operator_table]]
 - What operational experience should I use before coding or repairing? [[knowledge/dev-experience/index]]
 
 ## Related Documents

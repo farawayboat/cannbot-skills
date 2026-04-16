@@ -1,13 +1,12 @@
 # Open Source Operator Table
 
-This table is a lightweight fusion-reference table distilled from the legacy fusion-ops operator catalog used during the regbase migration. It keeps operator name, basic type, and the repository code path so agents can compare which open-source implementation is worth studying as a fusion reference. Treat it as candidate context rather than as automatic proof of reuse.
+This table is a lightweight open-source reference table distilled from the legacy fusion-ops operator catalog used during the regbase migration. It keeps operator name, basic type, and the repository code path so agents can quickly choose an existing regbase-related implementation worth studying before coding. Treat it as candidate context rather than as automatic proof of reuse.
 
 ## How To Use This
 
-- Use this when you want to know whether the open-source repos already contain an operator worth checking as a fusion reference.
-- Treat a match as a fusion-reference hint, not as proof that the target task can be directly reused.
+- Use this when you want to know whether the open-source repos already contain an operator worth checking as a real reference implementation.
+- Treat a match as a reference-reading hint, not as proof that the target task can be directly reused.
 - Inspect `Code Path` to see which repository subtree contains the closest candidate implementation.
-- If no useful fusion-reference candidate exists, stay on the regbase branch and continue with manual or greenfield design.
 
 ## Operator Table
 

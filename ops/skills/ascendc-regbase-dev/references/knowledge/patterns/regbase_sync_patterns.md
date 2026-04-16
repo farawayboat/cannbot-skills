@@ -80,9 +80,9 @@ WaitFlag<HardEvent::MTE2_V>(pingPongID);
 
 This style appears in advanced transformer kernels where multiple UB slices, ping-pong buffers, and MTE/vector overlap are orchestrated explicitly.
 
-Reference:
+Reference shape:
 
-- `ops-transformer/gmm/common/cgmct/prologue/block_prologue_finalize_routing.h`
+- a multi-slice or ping-pong implementation that already proves explicit overlap is required
 
 Do not import this pattern into a light unary or short fused chain unless the operator really needs it.
 

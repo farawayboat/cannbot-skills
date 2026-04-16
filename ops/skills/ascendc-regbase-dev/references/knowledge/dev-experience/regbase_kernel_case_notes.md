@@ -24,12 +24,11 @@ topic_type: dev-experience
 
 This note captures practical lessons from existing regbase-style operators. Use it when a new task feels too abstract and you need to ground your design in proven writing patterns.
 
-## Case 1: `hard_shrink` — Clean Unary Regbase Skeleton
+## Case 1: Clean Unary Regbase Skeleton
 
-Reference files:
+Reference shape:
 
-- `ops-nn/activation/hard_shrink/op_kernel/hard_shrink_apt.cpp`
-- `ops-nn/activation/hard_shrink/op_kernel/arch35/hard_shrink_regbase.h`
+- a small unary operator with one readable outer-shell file and one readable `arch35` regbase body
 
 What this case teaches:
 
@@ -44,17 +43,18 @@ Why it is a good first reference:
 - it shows `RegTensor`, `MaskReg`, `LoadDist`, and `StoreDist` clearly
 - it does not bury the main idea under a heavy framework
 
-## Case 2: `clipped_swiglu` — Real Fused Register Chain
+## Case 2: Fused Register-Chain Reading Material
 
-Reference file:
+Reference shape:
 
-- `ops-nn/activation/clipped_swiglu/op_kernel/arch35/clipped_swiglu_dag.h`
+- a fused activation or short fused chain whose VF body clearly exposes register-level staging
 
 What this case teaches:
 
 - a fused activation chain can still be readable when the register pipeline is explicit
 - multiple `RegTensor` temporaries are normal when the fused chain is mathematically real
 - fp16/bf16 routes often add cast/unpack/pack logic around the same logical compute chain
+- this kind of implementation is useful for studying a fused register chain, but it is not a general starter for the outer shell when it comes from a DAG-side case
 
 What to copy from this case:
 
@@ -68,11 +68,11 @@ What not to copy blindly:
 - temporary naming
 - loop shape, because the right `VL` and count rules still depend on your operator
 
-## Case 3: `block_prologue_finalize_routing` — Advanced Explicit Sync
+## Case 3: Advanced Explicit Sync
 
-Reference file:
+Reference shape:
 
-- `ops-transformer/gmm/common/cgmct/prologue/block_prologue_finalize_routing.h`
+- a multi-slice or ping-pong implementation that already uses explicit `SetFlag` / `WaitFlag`
 
 What this case teaches:
 
@@ -89,7 +89,7 @@ Why this matters:
 Use these rules before coding:
 
 1. Pick at least one existing regbase operator and read its actual implementation.
-2. If your task is a short unary or short fused chain, start with a case like `hard_shrink` before reading a heavy transformer kernel.
+2. If your task is a short unary or short fused chain, start with a small unary-style reference before reading a heavy transformer-style kernel.
 3. If your task needs advanced overlap or manual ping-pong, read at least one explicit-flag case before inventing your own event choreography.
 4. Copy the writing style, layer boundaries, and route structure first. Copying line-for-line code is rarely the right move.
 

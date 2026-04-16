@@ -40,9 +40,9 @@ For kernel-side implementation, read the operator in three layers:
    - `__VEC_SCOPE__`
    - `RegTensor`
    - `MaskReg`
-   - `MicroAPI::DataCopy<..., LoadDist::...>`
+   - `Reg::*` / `MicroAPI::*` VF-safe loads such as `DataCopy<..., LoadDist::...>`
    - arithmetic / compare / cast / select
-   - `MicroAPI::DataCopy<..., StoreDist::...>`
+   - `Reg::*` / `MicroAPI::*` VF-safe stores such as `DataCopy<..., StoreDist::...>`
 
 Do not flatten these three layers into one description. The outer shell organizes work; the VF body performs the core register math.
 
@@ -63,9 +63,9 @@ extern "C" __global__ __aicore__ void op_entry(GM_ADDR x, GM_ADDR y, GM_ADDR wor
 }
 ```
 
-Reference:
+Reference shape:
 
-- `ops-nn/activation/hard_shrink/op_kernel/hard_shrink_apt.cpp`
+- a small unary regbase outer-shell implementation with one clear `TILING_KEY_IS(...)` branch and one compact `Init -> Process` flow
 
 ## 3. Minimal UB-Level Flow Pattern
 
@@ -116,8 +116,8 @@ Here:
 
 Reference patterns:
 
-- `ops-nn/activation/hard_shrink/op_kernel/arch35/hard_shrink_regbase.h`
-- `ops-nn/activation/clipped_swiglu/op_kernel/arch35/clipped_swiglu_dag.h`
+- a small regbase body that clearly separates UB staging from VF math
+- a fused register-chain implementation that is useful for studying VF composition, but not as a full outer-shell starter
 
 ## 5. Dtype-Split Pattern
 

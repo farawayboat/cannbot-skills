@@ -109,10 +109,10 @@ If these answers are unclear, the operator is not ready for implementation.
 
 ## 6. Reference Cases
 
-- `ops-nn/activation/hard_shrink/op_kernel/arch35/hard_shrink_regbase.h`
+- a compact unary regbase implementation
   - clear split between UB staging and register math
-- `ops-nn/activation/clipped_swiglu/op_kernel/arch35/clipped_swiglu_dag.h`
-  - multi-input fused register chain with more register intermediates
+- a fused register-chain implementation
+  - more register intermediates, but not a general outer-shell template
 
 ## Related Documents
 

@@ -21,12 +21,11 @@ For the first pass, the minimum useful reference review is:
 4. How `Compute` enters `__VEC_SCOPE__` and uses `RegTensor`, `MaskReg`, `LoadDist`, and `StoreDist`
 5. How dtype-specific VF paths are split
 
-Good starting references:
+Good starting reference shapes:
 
-- `ops-nn/activation/hard_shrink/op_kernel/hard_shrink_apt.cpp`
-- `ops-nn/activation/hard_shrink/op_kernel/arch35/hard_shrink_regbase.h`
-- `ops-transformer/gmm/common/cgmct/prologue/block_prologue_finalize_routing.h`
-- `ops-nn/activation/clipped_swiglu/op_kernel/arch35/clipped_swiglu_dag.h`
+- a small unary regbase implementation with a clear `_apt.cpp` entry and `arch35/*_regbase.h` body
+- a fused register-chain implementation that makes the VF path explicit without hiding it behind too much framework structure
+- an advanced explicit-sync implementation only when the task really needs manual overlap or ping-pong coordination
 
 Reference code is for learning the existing regbase writing style. It is not automatic permission to copy whole implementations.
 
@@ -44,7 +43,7 @@ Use this four-layer model instead:
    - moves tiles between GM and UB through `CopyIn -> Compute -> CopyOut`
 4. **VF / reg-compute inner body**
    - runs inside `__VEC_SCOPE__`
-   - uses `RegTensor`, `MaskReg`, `LoadDist`, `StoreDist`, and `AscendC::MicroAPI::*`
+   - uses `RegTensor`, `MaskReg`, `LoadDist`, `StoreDist`, and VF-safe reg-compute calls exposed as `AscendC::Reg::*` or the common alias `AscendC::MicroAPI::*`
 
 That means regbase is not “VF only” and it is not “queue-free”. Real regbase implementations often still have an outer shell and UB-stage movement. The regbase identity comes from the compute core being written as VF/reg-compute code instead of as a `LocalTensor`-centric compute body.
 
@@ -66,16 +65,16 @@ Before writing VF code, make sure the host side can explain:
 Small routing example:
 
 ```cpp
-extern "C" __global__ __aicore__ void hard_shrink(
+extern "C" __global__ __aicore__ void op_entry(
     GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling)
 {
     KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);
-    REGISTER_TILING_DEFAULT(HardShrinkTilingData);
-    GET_TILING_DATA_WITH_STRUCT(HardShrinkTilingData, tilingData, tiling);
+    REGISTER_TILING_DEFAULT(TilingData);
+    GET_TILING_DATA_WITH_STRUCT(TilingData, tilingData, tiling);
 
     TPipe pipe;
     if (TILING_KEY_IS(101UL)) {
-        HardShrinkOp::HardShrinkRegbase<DTYPE_X> op;
+        KernelOp<DTYPE_X> op;
         op.Init(x, y, workspace, &tilingData, &pipe);
         op.Process();
     }

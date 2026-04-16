@@ -1,6 +1,6 @@
 ---
 name: regbase_operator_patterns
-description: Ascend950 regbase-first 直调算子的核心结构模式，覆盖 MicroAPI 链、融合复用边界、规约后处理和 membase 兼容边界。
+description: Ascend950 regbase-first 直调算子的核心结构模式，覆盖 VF / Reg-MicroAPI 计算链、参考实现借鉴边界、规约后处理和 membase 兼容边界。
 title: Regbase Operator Patterns
 purpose: Choose the overall regbase kernel shape, fusion boundary, and greenfield-vs-reference route before line-level coding.
 read_when:
@@ -35,16 +35,16 @@ This file is the canonical `patterns/` home for regbase operator patterns. Use i
 - Platform: `ascend950`
 - Branch: `regbase`
 - Scope: direct-invoke, single-project kernel work
-- Reuse rule: a verified reference operator is optional; if none exists, keep the task in the regbase branch and design greenfield
+- Reuse rule: a candidate reference operator is optional; if none fits, keep the task in the regbase branch and design greenfield
 
 ## Core Route
 
 1. Lock the math and dataflow first: pure elementwise, reduction plus post-process, broadcasted elementwise, or mixed fusion.
-2. Decide whether a verified reference operator exists. If it does, adapt only the reusable structure; if not, stay greenfield and record the reuse boundary explicitly.
+2. Decide whether there is a useful existing implementation to inspect. If there is, adapt only the reusable structure; if not, stay greenfield and record the reuse boundary explicitly.
 3. Choose the tiling and branch form before final API selection.
 4. Keep regbase-specific compute chains in `__VEC_SCOPE__` whenever the intermediate state is small and stable enough.
 
-## Pattern 1: Single-Scope MicroAPI Chain
+## Pattern 1: Single-Scope VF / Reg-MicroAPI Chain
 
 Best for short elementwise or post-process chains such as:
 
@@ -56,7 +56,7 @@ Design guidance:
 
 - Prefer one `__VEC_SCOPE__` for the hot path when the chain is linear and intermediate reuse is local.
 - Delay write-back until the chain has produced a stable output, instead of bouncing temporary values through extra storage.
-- Check API availability in `../api/index.md` before assuming a MicroAPI chain is legal.
+- Check API availability in `../api/index.md` before assuming a VF / Reg-MicroAPI chain is legal.
 
 ## Pattern 2: Load Once, Compute Many
 
@@ -90,17 +90,17 @@ Use [[reduction_patterns]] for the reduction route and [Precision Guide](../pitf
 
 ## Pattern 4: Verified Reference Adaptation
 
-When a verified fusion reference exists:
+When a useful existing reference implementation exists:
 
 - reuse only the branch shape, tiling form, and proven control structure
 - record what was reused, what changed, and what must be rewritten
 - keep regbase API and dataflow decisions primary even if the reference came from an adjacent implementation family
 
-When no verified reference exists:
+When no useful reference implementation exists:
 
 - do not invent reuse
 - stay in the regbase branch
-- use this patterns subtree plus `../../reference-ops/open_source_operator_table.md` only as fusion-reference comparison context
+- use this patterns subtree plus `../../reference-ops/open_source_operator_table.md` only as reference-reading context
 
 ## Pattern 5: Membase Compatibility Boundary
 
@@ -121,9 +121,9 @@ then the task is no longer choosing a regbase pattern. At that point:
 
 ## Design Checklist
 
-- Is the kernel primarily a MicroAPI chain, a reduction chain, a broadcast chain, or a hybrid?
+- Is the kernel primarily a VF / Reg-MicroAPI chain, a reduction chain, a broadcast chain, or a hybrid?
 - Is the load boundary minimal, or are we reloading data that could stay local?
-- Is any claimed reuse backed by a verified reference operator?
+- Is any claimed reuse backed by an inspected reference implementation?
 - Are fp32 summaries kept long enough for numerically sensitive post-processing?
 - Are membase-only habits leaking into the regbase design?
 

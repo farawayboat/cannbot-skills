@@ -86,7 +86,7 @@ These answers belong in the design packet, not only in tests.
 - If scale is unknown, assume the implementation must survive the non-full-load path.
 - If reduction axes are unclear, stop and clarify instead of assuming “last axis”.
 - If mixed precision is implied but not specified, make the cast and accumulation route explicit before coding.
-- If the task description mentions a similar open-source operator, use `[[../../reference-ops/open_source_operator_table]]` only as a fusion-reference comparison hint, not as proof of reuse.
+- If the task description mentions a similar open-source operator, use `[[../../reference-ops/open_source_operator_table]]` only as a hint for choosing a real reference implementation to inspect, not as proof of reuse.
 
 ## Related Documents
 

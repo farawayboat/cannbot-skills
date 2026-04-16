@@ -42,7 +42,7 @@ At the compute core, regbase centers on:
 - `RegTensor<T>`
 - `MaskReg`
 - `LoadDist` / `StoreDist`
-- MicroAPI chains such as `Cast`, `Add`, `Mul`, `Abs`, `Div`
+- VF-safe reg-compute chains such as `Cast`, `Add`, `Mul`, `Abs`, `Div`, usually written as `AscendC::MicroAPI::*` in open-source code and exposed as `AscendC::Reg::*` in the SDK headers
 
 Use regbase when the design is naturally expressed as a tight local compute chain over register-shaped state.
 
@@ -60,7 +60,7 @@ Those constructs do not automatically mean the operator has left the regbase pat
 
 The real question is: **where does the actual math happen?**
 
-- if the core math is expressed through `__VEC_SCOPE__`, `RegTensor`, `MaskReg`, and `MicroAPI`, the design is still aligned with regbase
+- if the core math is expressed through `__VEC_SCOPE__`, `RegTensor`, `MaskReg`, and VF-safe `Reg` / `MicroAPI` calls, the design is still aligned with regbase
 - if the core math is written as a `LocalTensor`-centric compute pipeline and the VF layer disappears, the design is drifting away from the regbase writing style
 
 ## 4. Know The Boundary Against Membase

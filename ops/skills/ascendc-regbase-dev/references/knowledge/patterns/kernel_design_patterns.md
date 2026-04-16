@@ -37,7 +37,7 @@ Before implementation, the design packet should make the branch explicit:
 - target platform and branch
 - mathematical route
 - shape abstraction and tiling route
-- reference-operator status: verified reuse vs greenfield
+- reference-operator status: inspected reference vs greenfield
 - precision-sensitive stages
 - expected API families
 

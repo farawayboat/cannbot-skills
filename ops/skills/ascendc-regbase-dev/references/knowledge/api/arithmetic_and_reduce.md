@@ -28,8 +28,8 @@ This card combines the two API families that usually decide the shape of a regba
 
 For single-row or scalar-like work, prefer scalar helpers:
 
-- use `Adds` instead of `Duplicate + Sub`
-- use `Muls` instead of `Duplicate + Div`
+- use `Adds` instead of `Duplicate + Add`
+- use `Muls` instead of `Duplicate + Mul`
 
 For repeated broadcast across rows, use the repeat form with `BinaryRepeatParams` and set `src1RepStride = 0` so one source operand is reused without materializing a broadcast buffer.
 

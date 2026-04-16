@@ -11,6 +11,7 @@ keywords:
   - whitelist
   - vf function
   - AscendC::Reg
+  - AscendC::MicroAPI
   - allowed api
 next_reads:
   - regbase_api_reference.md
@@ -22,7 +23,7 @@ topic_type: api
 
 # Regbase API Whitelist
 
-This file is the local launch gate for regbase direct-invoke work. It separates ordinary regbase kernel-side APIs from VF-function-safe APIs so design and review do not mix `LocalTensor`-style assumptions with `AscendC::Reg::*` reg-compute semantics. If an API is absent from the lists below, treat it as unavailable until you verify it in the installed SDK headers and update the design instead of guessing.
+This file is the local launch gate for regbase direct-invoke work. It separates ordinary regbase kernel-side APIs from VF-function-safe APIs so design and review do not mix `LocalTensor`-style assumptions with `AscendC::Reg::*` reg-compute semantics. In open-source kernels, the same VF-safe surface often appears through the alias `AscendC::MicroAPI::*`. If an API is absent from the lists below, treat it as unavailable until you verify it in the installed SDK headers and update the design instead of guessing.
 
 ## Header Reference Roots
 
@@ -34,6 +35,8 @@ Use these SDK roots as the primary verification source. Do not replace them with
   `AscendC::Reg::*` interfaces and support types that are valid call targets inside VF functions.
 - `$ASCEND_HOME_PATH/include/ascendc/include/adv_api/`
   Task-specific higher-level regbase helpers such as norm, pad, transpose, select, and quantization families.
+- `$ASCEND_HOME_PATH/asc/impl/basic_api/kernel_macros.h`
+  Defines `namespace MicroAPI = Reg;`, which is why many open-source kernels call the same VF-safe surface as `AscendC::MicroAPI::*`.
 
 Existing knowledge cards may record the same SDK sources with the shorthand `$INCLUDE_DIR/...`. Treat that as the same logical header root, not as a second API surface.
 
@@ -41,6 +44,7 @@ Existing knowledge cards may record the same SDK sources with the shorthand `$IN
 
 - Ordinary regbase kernel-side APIs and VF-function APIs are not interchangeable, even when names look similar.
 - When a design enters a VF function, prefer `AscendC::Reg::*` and other `reg_compute/` interfaces as the callable surface.
+- When reading open-source code, treat `AscendC::MicroAPI::*` as the same VF-safe API family unless the local code adds its own wrapper layer on top.
 - A VF function may call `__simd_callee__` interfaces from `reg_compute/`, but it must not treat another VF helper as a general callable utility.
 - Pointer arguments passed into VF helpers must stay in `__ubuf__` address space.
 - If the same capability exists in both a kernel-side and a VF-function-safe form, verify the namespace, parameter style, and mask/control contract before coding.
@@ -63,6 +67,8 @@ These families are used from ordinary regbase kernel code. They are not the defa
 ## VF-Function-Safe APIs (`AscendC::Reg::*`)
 
 These are the primary callable families when implementation enters a VF function or another reg-compute helper path. The authoritative source is `reg_compute/`.
+
+Open-source regbase kernels often spell the same API family as `AscendC::MicroAPI::*`. Treat that as an aliasing style difference, not as a second whitelist.
 
 | Family | Representative APIs | VF Function? | Primary Header Root |
 |---|---|---|---|
@@ -89,7 +95,7 @@ These families exist in the SDK and are useful in regbase work, but they are not
 
 ## VF-Specific Guardrails
 
-- Treat `AscendC::Reg::*` as the default API surface once you are inside a VF function.
+- Treat `AscendC::Reg::*` as the default API surface once you are inside a VF function. When source code uses `AscendC::MicroAPI::*`, read it as the same VF-safe family.
 - Do not assume that a kernel-side `LocalTensor` API has the same signature, mask contract, or address assumptions as its VF-side counterpart.
 - Check the VF-capable header first when the code path uses `RegTensor`, `MaskReg`, `LoadDist`, or `StoreDist`.
 - Re-check mask creation and update rules before using `CreateMask`, `UpdateMask`, `Pack`, or `UnPack` inside a VF helper.

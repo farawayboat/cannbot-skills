@@ -12,7 +12,7 @@ This subtree is the regbase-authoritative API entry point for direct-invoke work
 
 | File | Purpose | Read When | Not For | Keywords |
 |---|---|---|---|---|
-| [Regbase API Whitelist](./regbase_api_whitelist.md) | verify allowed APIs and VF boundaries | you must confirm whether an API family is allowed before coding | perf tuning | whitelist, VF, AscendC::Reg |
+| [Regbase API Whitelist](./regbase_api_whitelist.md) | verify allowed APIs and VF boundaries | you must confirm whether an API family is allowed before coding | perf tuning | whitelist, VF, Reg, MicroAPI |
 | [Regbase API Reference](./regbase_api_reference.md) | compact signature map after availability is narrowed down | you need family-level call reminders | exhaustive header verification | signatures, LoadDist |
 | [Regbase API Sync](./regbase_api_sync.md) | distinguish sync by layer | handoff, VF lane control, or overlap is the question | top-level route choice | sync, queue handoff |
 | [DataCopy Best Practices](./datacopy_best_practices.md) | contrast compatibility DataCopy paths with regbase defaults | documenting a fallback or compatibility path | default regbase VF loads/stores | datacopy, fallback |

@@ -140,7 +140,7 @@ Instead:
 
 - Verify the chosen reduction APIs in `../api/index.md` before freezing the design.
 - Keep precision-sensitive summaries in fp32 long enough for post-processing.
-- If no verified fusion reference exists, stay greenfield; do not import a reduction shape by analogy alone.
+- If no useful existing reference implementation exists, stay greenfield; do not import a reduction shape by analogy alone.
 - Do not slip back into membase queue reasoning to explain a regbase reduction route.
 
 ## Related Documents
