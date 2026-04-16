@@ -1,111 +1,76 @@
 # MatMul Tiling 实现框架
 
-本文描述 matmul tiling 的代码组织逻辑，供 architect 设计 DESIGN.md 时参考。
+本文描述 matmul tiling 的泛化实现框架，重点是策略的组织形式和执行流程。具体类名、结构体字段由工程框架决定，不做绑定。
 
 ## 执行流程
 
 ```
-GetTilingData(m, n, k, dtype, transA, transB, tilingData)
-  ├── 1. InitCompileInfo()   — 初始化硬件参数（含 fallback，见 constraints.md）
-  ├── 2. InitShapeArgs()     — 初始化算子参数（m, n, k, dtype, 转置标志等）
-  ├── 3. IsCapable()         — 判断本策略是否适用于当前输入
-  ├── 4. DoOpTiling()        — 核心 tiling 计算（按策略实现，见 algorithms.md）
-  ├── 5. PostTiling()        — 将 RunInfo 序列化到 TilingData 结构体
-  └── 6. DumpTilingInfo()    — 打印 tiling data 字段用于调试
+ComputeTiling(m, n, k, dtype, transA, transB) → TilingData
+  ├── 1. InitPlatformInfo()  — 通过平台接口获取硬件参数（含 fallback，见 constraints.md）
+  ├── 2. InitShapeArgs()     — 输入预处理（CeilAlign 到 CUBE_UNIT、推导转置标志等）
+  ├── 3. SelectStrategy()    — 按优先级遍历注册策略，选择适用策略
+  └── 4. Strategy.Execute()  — 选定策略执行 tiling 计算：
+          ├── SetDefaults()          — 设置芯片默认 baseM/baseN/baseK
+          ├── SearchBaseBlock()      — (baseM, baseN, baseK) 搜索 + 双缓冲决策
+          ├── CalcTailBalance()      — 尾轮负载均衡
+          └── CalcL1Tiling()         — kL1 / stepK 计算
 ```
 
-## 关键数据结构
+## 策略工厂模式
 
-```c++
-namespace custom_tiling {
+策略按优先级注册到统一的工厂中。输入 shape 后按优先级从高到低遍历，命中第一个适用策略后执行计算。
 
-struct PlatformInfo {
-    uint64_t aicNum, aivNum;
-    uint64_t l1Size, l0aSize, l0bSize, l0cSize;
-    uint64_t ubSize, l2Size, btSize;
-    int      socVersion;
-};
-
-struct PerfParams {
-    // HBM/L2 带宽、aic 频率等可变参数，见 constraints.md
-};
-
-struct MatmulArgs {
-    uint64_t m, n, k;
-    uint64_t mAligned, nAligned, kAligned; // ceil(x/16)*16
-    MatmulDtype dtype;
-    bool transA, transB;
-};
-
-struct MatmulRunInfo {
-    // 中间计算结果 + 缓存的性能指标（访存系数、负载均衡率、CubeBound）
-};
-
-struct MatmulTilingData {
-    uint64_t baseM, baseK, baseN;
-    uint64_t mL1, kL1, nL1;
-    uint64_t tailBaseM, tailBaseN; // 最后一轮二次负载均衡用
-    bool     l0cDoubleBuf;
-};
-
-} // namespace custom_tiling
+```
+StrategyFactory (单例)
+  ├── Register(priority, strategyCreator)    // 数值越小优先级越高
+  ├── ComputeTiling(m, n, k, ...) → TilingData
+  │     for strategy in sortedByPriority:
+  │         if strategy.IsCapable(args):
+  │             return strategy.Execute(args)
+  └── 策略列表：
+        ├── [priority=10]  SpecializedStrategy   // 特定 shape 优化
+        ├── [priority=50]  AdvancedStrategy       // 进阶策略
+        └── [priority=100] BasicStrategy          // 保底策略（见 algorithms.md）
 ```
 
-## 策略类层次
+Basic 策略 priority 最低，保证任何合法输入都有 tiling data 返回。
 
-```c++
-// 抽象基类（固定执行流程）
-class MatmulTilingBase {
-public:
-    virtual ~MatmulTilingBase() = default;
-    void SetSocVersion(const std::string& socVersion);
-    void SetPerfParams(const PerfParams& params);
-    bool GetTilingData(uint64_t m, uint64_t n, uint64_t k,
-                       MatmulDtype dtype, bool transA, bool transB,
-                       MatmulTilingData& tilingData);
-    virtual std::string GetStrategyName() const = 0;
-    static uint64_t AlignUp(uint64_t val, uint64_t align);
+## 策略接口
 
-protected:
-    void InitCompileInfo();
-    void InitShapeArgs(...);
-    virtual bool IsCapable()      = 0;
-    virtual void DoOpTiling()     = 0;
-    virtual void PostTiling(MatmulTilingData& tilingData) = 0;
-    virtual void DumpTilingInfo() = 0;
+每个策略需实现以下接口：
 
-    PlatformInfo  platformInfo_;
-    PerfParams    perfParams_;
-    MatmulArgs    args_;
-    MatmulRunInfo runInfo_;
-    std::string   socVersion_;
-};
+| 接口 | 职责 |
+|------|------|
+| `IsCapable(args)` | 判断本策略是否适用于当前输入（shape/dtype/转置等） |
+| `Execute(args)` | 执行 tiling 计算，返回策略推导结果 |
 
-// Basic 策略（priority = 100，保底策略）
-class MatmulBasicTiling : public MatmulTilingBase {
-    std::string GetStrategyName() const override { return "Basic"; }
-    bool IsCapable() override;   // 填入策略适用条件
-    void DoOpTiling() override;  // 按 algorithms.md 实现
-    void PostTiling(MatmulTilingData& tilingData) override;
-    void DumpTilingInfo() override;
-};
-```
+Basic 策略的 `IsCapable` 始终返回 true。
 
-## 策略工厂
+## 输入与输出
 
-构建策略工厂 `MatmulTilingFactory`（单例），将策略按优先级注册到策略列表（数值越小优先级越高）。输入 shape 后，按优先级遍历策略，命中后展开计算。
+### 输入
 
-```c++
-// 手动注册（静态库场景使用，避免链接器丢弃编译单元导致静态初始化不执行）
-MatmulTilingFactory::GetInstance().RegisterStrategy(
-    100, "Basic", []() -> std::unique_ptr<MatmulTilingBase> {
-        return std::make_unique<MatmulBasicTiling>();
-    });
+| 分类 | 参数 |
+|------|------|
+| Shape | m, n, k（原始值，预处理后得到 mAligned/nAligned/kAligned） |
+| 数据类型 | aDtype, bDtype（决定 dtypeSize） |
+| 转置标志 | isATrans, isBTrans |
+| 硬件参数 | aicNum, l1Size, l0aSize, l0bSize, l0cSize, ubSize（平台接口获取） |
+| 性能参数 | hbmBW, l2BW, coreFreq, singleCorePowerCoeff（可配置，见 constraints.md） |
 
-// 调用入口
-MatmulTilingData td;
-MatmulTilingFactory::GetInstance().ComputeTiling(
-    m, n, k, MatmulDtype::FP16, transA, transB, td, "Ascend950");
-```
+### 输出
 
-> Basic 策略 priority = 100 作为保底策略，保证任何输入都有 tiling data 返回。新增高优先级策略时选择更小的 priority 值。
+策略推导结果（由算法步骤 1-6 确定，具体序列化为什么结构体由工程框架决定）：
+
+| 推导结果 | 含义 | 确定步骤 |
+|---------|------|---------|
+| baseM, baseN | L0 层 M/N 基本块大小 | 步骤 2 |
+| baseK | L0 层 K 基本块大小 | 步骤 3 |
+| kL1 | L1 层 K 切分大小（= baseK * stepK） | 步骤 4 |
+| mL1, nL1 | L1 层 M/N 切分大小（Basic 策略 = baseM, baseN） | 步骤 6 |
+| usedCoreNum | 实际使用核数 | 步骤 6 |
+| tailMCnt, tailNCnt | 尾轮每核合并块数 | 步骤 5 |
+| dbL0C | L0C 双缓冲标记 | 步骤 6 |
+| ubDB | UB 双缓冲标记 | 步骤 6 |
+
+> TilingData 结构体的具体字段命名和布局由工程框架决定，可根据上述推导结果自动生成。策略只负责计算这些值，不关心序列化格式。
