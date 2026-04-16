@@ -213,3 +213,36 @@ def test_build_parser_keeps_core_commands_when_plugins_are_registered():
     assert plugin_args.command == "plugin-run"
     assert plugin_args.manifest == "manifest.json"
     assert plugin_args.handler is dispatch_benchmark_command
+
+
+def test_qualify_dispatches_without_manifest_when_plugin_is_bound():
+    seen = {}
+
+    def register_commands(subparsers):
+        subparsers.add_parser("qualify", help="plugin-backed qualify")
+
+    def dispatch(args):
+        seen["command"] = args.command
+        seen["platform"] = args.platform
+        seen["plugin_name"] = args.benchmark_plugin.name
+        seen["manifest"] = getattr(args, "manifest", None)
+        return 41
+
+    plugin = BenchmarkPlugin(
+        name="op_create",
+        register_commands=register_commands,
+        load_spec=lambda path: {"loaded_from": path},
+        dispatch=dispatch,
+    )
+    register_benchmark(plugin)
+
+    parser = build_parser()
+    args = parser.parse_args(["qualify", "--platform", "ascend950"])
+
+    result = args.handler(args)
+
+    assert result == 41
+    assert seen["command"] == "qualify"
+    assert seen["platform"] == "ascend950"
+    assert seen["plugin_name"] == "op_create"
+    assert seen["manifest"] is None

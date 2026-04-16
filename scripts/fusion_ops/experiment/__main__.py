@@ -756,14 +756,17 @@ def cmd_isolate(args):
 class _BenchmarkSubparsers:
     """Subparser wrapper that defaults benchmark commands to routed dispatch."""
 
-    def __init__(self, subparsers):
+    def __init__(self, subparsers, benchmark_name=None):
         self._subparsers = subparsers
+        self._benchmark_name = benchmark_name
 
     def add_parser(self, name: str, **kwargs):
         parser = self._subparsers.choices.get(name)
         if parser is None:
             parser = self._subparsers.add_parser(name, **kwargs)
         parser.set_defaults(handler=dispatch_benchmark_command)
+        if self._benchmark_name is not None:
+            parser.set_defaults(benchmark_name=self._benchmark_name)
         return parser
 
 
@@ -791,12 +794,28 @@ def _load_benchmark_from_manifest(args):
 def dispatch_benchmark_command(args):
     """Dispatch a benchmark command using the manifest envelope registry."""
 
-    manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args)
-    args.manifest = str(manifest_path)
-    args.manifest_path = manifest_path
-    args.envelope = envelope
-    args.benchmark_plugin = plugin
-    args.benchmark_spec = spec
+    from .registry import get_benchmark
+
+    manifest = getattr(args, "manifest", None)
+    has_manifest_source = bool(manifest) or (
+        getattr(args, "command", None) == "resume" and getattr(args, "run_dir", None)
+    )
+    if has_manifest_source:
+        manifest_path, envelope, plugin, spec = _load_benchmark_from_manifest(args)
+        args.manifest = str(manifest_path)
+        args.manifest_path = manifest_path
+        args.envelope = envelope
+        args.benchmark_plugin = plugin
+        args.benchmark_spec = spec
+    else:
+        benchmark_name = getattr(args, "benchmark_name", None)
+        if benchmark_name is None:
+            raise ValueError("benchmark dispatch requires either a manifest or benchmark_name")
+        args.manifest_path = None
+        args.envelope = None
+        plugin = get_benchmark(benchmark_name)
+        args.benchmark_plugin = plugin
+        args.benchmark_spec = None
     return plugin.dispatch(args)
 
 
@@ -944,8 +963,8 @@ def build_parser():
     load_builtin_benchmarks()
     _register_fallback_benchmark_commands(sub)
 
-    plugin_subparsers = _BenchmarkSubparsers(sub)
     for plugin in list_benchmarks().values():
+        plugin_subparsers = _BenchmarkSubparsers(sub, benchmark_name=plugin.name)
         plugin.register_commands(plugin_subparsers)
 
     return parser
