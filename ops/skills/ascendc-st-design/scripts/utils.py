@@ -50,6 +50,7 @@ PRECISION_CONFIG: dict = {
     "uint32": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
     "uint64": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
     "bool": {"precision_mode": 7, "precision_tolerance": ((0, 0, 0, 0, 0),)},
+    "complex32": {"precision_mode": 1, "precision_tolerance": ((0.001, 0.001, 0.1, 0.001, 0.001),)},
     "complex64": {"precision_mode": 8, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
     "complex128": {"precision_mode": 8, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
 }
