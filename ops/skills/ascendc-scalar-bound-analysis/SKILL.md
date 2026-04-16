@@ -2,19 +2,23 @@
 name: ascendc-scalar-bound-analysis
 description: >-
   针对判定为"SCALAR BOUND"的算子，按算子类型加载对应的分析方法和优化策略。
-  当前支持 conv2d 算子，其他算子规划中。
+  当前支持 conv2d 和 fused_infer_attention_score 算子，其他算子规划中。
+  **仅分析 kernel 侧代码**，不涉及 host 侧 tiling 计算。
   当用户提到"scalar bound 分析"、"scalar bound 优化"、"标量瓶颈优化"、"scalar 优化策略"时使用。
 ---
 
 # Scalar Bound 性能优化分析
 
-接收 `pipeline-bound-analysis` 的报告（判定为"SCALAR BOUND"），根据**算子类型**加载对应的分析方法（`reference/<op_id>/`），结合算子源码和报告数据，输出性能优化策略。
+接收 `pipeline-bound-analysis` 的报告（判定为"SCALAR BOUND"），根据**算子类型**加载对应的分析方法（`reference/<op_id>/`），结合算子**kernel 侧源码**和报告数据，输出性能优化策略。
+
+**作用域限定**：本 Skill 仅分析 kernel（设备侧）代码，不分析 host 侧 tiling 代码。原因是 host 侧 tiling 只在 kernel 启动前执行一次，而 kernel 侧 scalar 指令在每次迭代中重复执行，是真正的运行时瓶颈。
 
 ## 算子分类体系
 
 | `op_id` | 算子类别 | 分析方法 | 状态 |
 |---------|---------|---------|------|
 | `conv2d` | Convolution 卷积类 | [reference/conv2d/analysis.md](reference/conv2d/analysis.md) | ✅ 已实现 |
+| `fused_infer_attention_score` | Attention 融合推理类 | [reference/fused_infer_attention_score/analysis.md](reference/fused_infer_attention_score/analysis.md) | ✅ 已实现 |
 
 ## 使用方式
 
@@ -29,9 +33,21 @@ python3 scripts/scalar_bound_analyze.py \
     [--stdout]
 ```
 
+**fused_infer_attention_score**：
+```bash
+python3 scripts/scalar_bound_analyze.py \
+    --report <pipeline_bound_report.md> \
+    --code-dir <fused_infer_attention_score 根目录> \
+    --operator fused_infer_attention_score \
+    [--stdout]
+```
+
+> FIA 算子会自动**仅扫描 `op_kernel/` 目录**，跳过 `op_host/`、`op_api/`、`op_graph/`。`--code-dir` 传算子根目录即可。
+
+**通用参数**：
 - `--report`：`pipeline-bound-analysis` 生成的 Markdown 报告路径
-- `--code-dir`：算子源码根目录（含 `.h/.cpp/.cc` 文件）
-- `--operator`：算子类型（当前支持 `conv2d`）
+- `--code-dir`：算子源码根目录（含 `.h/.hpp/.cpp/.cc` 文件）
+- `--operator`：算子类型（当前支持 `conv2d`、`fused_infer_attention_score`）
 - **默认**：在与 report **同目录**生成 `{report_stem}_scalar_optimization.md`
 - `--stdout`：将结果打印到标准输出，不写文件
 
@@ -78,7 +94,10 @@ python3 scripts/scalar_bound_analyze.py \
 
 1. 创建 `reference/<op_id>/` 目录
 2. 编写 `analysis.md`，包含：分析流程、策略判定条件、优化措施
-3. 在 `scripts/scalar_bound_analyze.py` 中新增 `analyze_<op_id>()` 函数
+3. 在 `scripts/scalar_bound_analyze.py` 中：
+   - `OPERATOR_CONFIG` 字典新增算子条目（包含 `tiling_access_patterns`、`known_tiling_fields`、`runtime_var_patterns`、`quasi_const_patterns`、`hot_loop_patterns`、`address_patterns`、可选的 `source_include_paths`/`source_exclude_paths`）
+   - 新增 `analyze_<op_id>()` 函数
+   - 在 `generate_optimization_report()` 中添加 operator 分派
 4. 更新本 SKILL.md 的算子分类体系表
 
 ## 依赖

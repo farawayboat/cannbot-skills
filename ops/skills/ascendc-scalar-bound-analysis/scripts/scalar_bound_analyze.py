@@ -62,15 +62,29 @@ def parse_report(report_path: str) -> Dict:
 # Source file scanner
 # ---------------------------------------------------------------------------
 
-def scan_source_files(code_dir: str) -> List[Tuple[str, str]]:
-    """Read all .h/.cpp/.cc files under code_dir.
+def scan_source_files(code_dir: str, op_config: Optional[Dict] = None) -> List[Tuple[str, str]]:
+    """Read .h/.hpp/.cpp/.cc files under code_dir.
+
+    If op_config contains `source_include_paths`, only files whose path
+    contains at least one of those substrings are scanned. If it contains
+    `source_exclude_paths`, files whose path matches any are skipped.
 
     Returns list of (relative_path, file_content) tuples.
     """
+    include = (op_config or {}).get("source_include_paths") or []
+    exclude = (op_config or {}).get("source_exclude_paths") or []
+
     files = []
     for root, _dirs, fnames in os.walk(code_dir):
+        rel_root = os.path.relpath(root, code_dir)
+        # If include list is set, rel_root must contain at least one entry.
+        if include and not any(inc in rel_root for inc in include):
+            continue
+        # If rel_root matches any exclude entry, skip.
+        if exclude and any(exc in rel_root for exc in exclude):
+            continue
         for fname in sorted(fnames):
-            if fname.endswith((".h", ".cpp", ".cc")):
+            if fname.endswith((".h", ".hpp", ".cpp", ".cc")):
                 fpath = os.path.join(root, fname)
                 rel = os.path.relpath(fpath, code_dir)
                 with open(fpath, "r", encoding="utf-8", errors="replace") as f:
@@ -87,82 +101,136 @@ def merge_source_text(file_list: List[Tuple[str, str]]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Conv2d scalar pattern analysis
+# Operator-specific scalar pattern configuration
 # ---------------------------------------------------------------------------
 
-# Known TilingData field patterns (accessed via convTiling-> or self_->ctx.)
-TILING_FIELD_PATTERNS = [
-    r"convTiling\s*->\s*(\w+)",
-    r"self_\s*->\s*ctx\s*\.\s*convTiling\s*->\s*(\w+)",
-    r"self_\s*->\s*ctx\s*\.\s*(kernelW|kernelH|strideW|strideH|dilationW|dilationH)",
-]
-
-# Known compile-time constant patterns (all-caps, masks, offsets)
+# Compile-time constant pattern (shared across operators: all-caps identifiers)
 COMPILE_CONST_PATTERN = re.compile(r"\b(MASK_\w+|[A-Z][A-Z0-9_]*_OFFSET|NINTH_BIT_MASK)\b")
 
-# Known runtime variable patterns (depend on loop iterators)
-RUNTIME_VAR_PATTERNS = [
-    r"\b(posM|posN|posK)\b",
-    r"\b(currentML0_|currentNL0_)\b",
-    r"\b(mL0Iter|kAL0Iter|nL0Iter|mAL1Iter|kAL1Iter)\b",
-]
-
-# Known quasi-constant patterns (depend on outer loop only)
-QUASI_CONST_PATTERNS = [
-    r"\b(channelSize_)\b",
-]
-
-# Instruction parameter packing detection
-PARAM_PACKING_PATTERNS = [
-    # Pattern: variable = (expr << N) | (expr << N) | ...
-    re.compile(
-        r"(\w+_?)\s*=\s*"
-        r"(?:\(\s*(?:static_cast\s*<[^>]+>\s*\()?\s*[^)]+\)?\s*&\s*\w+\s*\)\s*<<\s*\w+"
-        r"(?:\s*\|\s*\(\s*(?:static_cast\s*<[^>]+>\s*\()?\s*[^)]+\)?\s*&\s*\w+\s*\)\s*<<\s*\w+)+"
-        r")",
-        re.MULTILINE,
-    ),
-    # Simplified: detect lines with multiple bitshift + OR combinations
-    re.compile(
-        r"(\w+_?)\s*=\s*\(.*?<<.*?\|.*?<<.*?\)",
-        re.DOTALL,
-    ),
-]
-
-# Address calculation patterns
-ADDRESS_CALC_PATTERNS = [
-    re.compile(r"\bCalcFixpipeOffset\b"),
-    re.compile(r"\w+Iter\s*\*\s*\w+L[01]\s*\+\s*\w+Iter\s*\*\s*\w+L[01]"),
-    re.compile(r"\w+Stride\s*\*\s*\w+Iter"),
-    re.compile(r"\w+Offset\s*=\s*.*?\*\s*\w+Iter"),
-]
-
-# Hot loop iteration variable patterns
-HOT_LOOP_PATTERNS = [
-    re.compile(r"for\s*\([^)]*\b(mL0Iter|kAL0Iter|nL0Iter|mAL1Iter|kAL1Iter)\b"),
-]
-
-# Scalar division/modulo patterns (non-constant operands)
+# Scalar division/modulo patterns (shared across operators; non-constant operands)
 SCALAR_DIVMOD_PATTERNS = [
     re.compile(r"(?<!=)\s*/\s*(?![\d/=*])([a-z]\w*)"),  # division by variable
     re.compile(r"(?<!=)\s*%\s*(?![\d%=])([a-z]\w*)"),     # modulo by variable
 ]
 
+# Per-operator configuration. Each operator specifies:
+#   - tiling_access_patterns: regex patterns matching how TilingData is dereferenced
+#   - known_tiling_fields: set of field names known to come from TilingData
+#   - runtime_var_patterns: regex patterns for inner-loop iteration variables
+#   - quasi_const_patterns: regex patterns for outer-loop-dependent variables
+#   - hot_loop_patterns: regex patterns for detecting hot-loop entries
+#   - address_patterns: regex patterns for runtime address calculation
+#   - source_include_paths / source_exclude_paths: scope of files to scan
+OPERATOR_CONFIG: Dict[str, Dict] = {
+    "conv2d": {
+        "tiling_access_patterns": [
+            r"convTiling\s*->\s*(\w+)",
+            r"self_\s*->\s*ctx\s*\.\s*convTiling\s*->\s*(\w+)",
+            r"self_\s*->\s*ctx\s*\.\s*(kernelW|kernelH|strideW|strideH|dilationW|dilationH)",
+        ],
+        "known_tiling_fields": {
+            "strideW", "strideH", "kernelW", "kernelH",
+            "dilationW", "dilationH", "padL", "padR", "padU", "padD",
+            "fmapC0", "fmapH", "fmapW",
+        },
+        "runtime_var_patterns": [
+            r"\b(posM|posN|posK)\b",
+            r"\b(currentML0_|currentNL0_)\b",
+            r"\b(mL0Iter|kAL0Iter|nL0Iter|mAL1Iter|kAL1Iter)\b",
+        ],
+        "quasi_const_patterns": [
+            r"\b(channelSize_)\b",
+        ],
+        "hot_loop_patterns": [
+            r"for\s*\([^)]*\b(mL0Iter|kAL0Iter|nL0Iter|mAL1Iter|kAL1Iter)\b",
+        ],
+        "address_patterns": [
+            r"\bCalcFixpipeOffset\b",
+            r"\w+Iter\s*\*\s*\w+L[01]\s*\+\s*\w+Iter\s*\*\s*\w+L[01]",
+            r"\w+Stride\s*\*\s*\w+Iter",
+            r"\w+Offset\s*=\s*.*?\*\s*\w+Iter",
+        ],
+        "tiling_context_regex": r"convTiling\s*->|self_\s*->\s*ctx\.",
+        "runtime_iter_regex": r"\w+Iter\b",
+    },
 
-def classify_field(field_name: str, context_line: str) -> Tuple[str, str]:
-    """Classify a field used in instruction parameter packing.
+    "fused_infer_attention_score": {
+        # Kernel-only scope — FIA host-side tiling is out of scope for scalar analysis.
+        "source_include_paths": ["op_kernel"],
+        "source_exclude_paths": ["op_host", "op_api", "op_graph"],
+
+        "tiling_access_patterns": [
+            r"fATilingData\s*->\s*(\w+)",
+            r"fATilingData\s*->\s*coreInfo\s*\.\s*(\w+)",
+            r"fATilingData\s*->\s*splitInfo\s*\.\s*(\w+)",
+        ],
+        "known_tiling_fields": {
+            # BaseParams fields accessed from kernel via fATilingData->xxx
+            "mm1OutSize", "smOnlineOutSize", "mm2OutSize",
+            "batch", "numHeads", "kvHeads",
+            "embeddingSize", "embeddingSizeV",
+            "blockSize", "maxNumBlocksPerBatch",
+            "firstBatchTaskNum", "totalTaskNum",
+            "maskType", "scaleValue", "sparseMode",
+            "preToken", "nextToken", "pseQ", "pseKv",
+            "totalSplitNodeNum", "needCoreNum", "mainLoopTaskNum",
+            "splitLseTotalSize", "splitOTotalSize",
+        },
+        "runtime_var_patterns": [
+            # Main loop iteration variables
+            r"\b(BIdx|n1Idx|s1Idx|s2Idx|kvSIdx)\b",
+            # GEMM block loops
+            r"\b(nL1Idx|mL0Idx|kL0Idx|mL1Idx|kL1Idx)\b",
+            # Task dispatch / stack counter / paged indexing
+            r"\b(taskIdx|stackSeqCount|curBlockIdx)\b",
+            r"\b(nowNIdx|blockTableId|blockStartOffset)\b",
+            # Ping-pong flags
+            r"\b(l1KvPingPongFlag|l1PPingPongFlag|l0CPingPongFlag|l0ABPingPongFlag)\b",
+        ],
+        "quasi_const_patterns": [
+            # Quasi-constant within inner loop but varies across outer loop
+            r"\b(stackSeqTile|qSBlockSize|kvSEndIdx|curQNBlockNumCur)\b",
+            r"\b(strideKV|maxKVStackLen|l1NDynamic)\b",
+        ],
+        "hot_loop_patterns": [
+            r"for\s*\([^)]*\b(BIdx|n1Idx|s1Idx|s2Idx|kvSIdx)\b",
+            r"for\s*\([^)]*\b(nL1Idx|mL0Idx|kL0Idx|mL1Idx|kL1Idx)\b",
+            r"for\s*\([^)]*\b(taskIdx|stackSeqCount)\b",
+        ],
+        "address_patterns": [
+            # getKVOffset style: nIdx * maxKVStackLen * strideKV + nowNIdx * l1NDynamic * strideKV
+            r"\w+Idx\s*\*\s*\w+\s*\*\s*strideKV",
+            r"blockTableId\s*\*\s*blockSize\s*\*\s*strideKV",
+            # Workspace offset: coreIdx * WORKSPACE_BLOCK_SIZE_DB * (PRE_LAUNCH+1U) + ...
+            r"coreIdx\s*\*\s*WORKSPACE_BLOCK_SIZE_DB",
+            # Generic stride multiplication with iteration variables
+            r"\w+Idx\s*\*\s*maxKVStackLen",
+        ],
+        "tiling_context_regex": r"fATilingData\s*->",
+        "runtime_iter_regex": r"\b(?:BIdx|n1Idx|s1Idx|s2Idx|kvSIdx|nL1Idx|mL0Idx|kL0Idx|mL1Idx|kL1Idx|taskIdx|stackSeqCount|curBlockIdx|nowNIdx)\b",
+    },
+}
+
+
+def get_op_config(operator: str) -> Dict:
+    """Return the op-config dict for an operator (empty dict if unknown)."""
+    return OPERATOR_CONFIG.get(operator, {})
+
+
+def classify_field(field_name: str, context_line: str, op_config: Dict) -> Tuple[str, str]:
+    """Classify a field used in instruction parameter packing using op_config.
 
     Returns (classification, explanation).
     Classification priority: runtime > quasi-constant > compile-time > TilingData.
     More specific patterns are checked first to avoid false positives.
     """
     # Check runtime variables first (highest priority — avoids false TilingData match)
-    for pat in RUNTIME_VAR_PATTERNS:
+    for pat in op_config.get("runtime_var_patterns", []):
         if re.search(pat, field_name):
             return CLASS_RUNTIME_VAR, "依赖内层迭代变量，每次调用可能不同"
 
     # Check quasi-constants (depend on outer loop only)
-    for pat in QUASI_CONST_PATTERNS:
+    for pat in op_config.get("quasi_const_patterns", []):
         if re.search(pat, field_name):
             return CLASS_QUASI_CONST, "依赖外层循环变量，内层循环中固定"
 
@@ -171,24 +239,19 @@ def classify_field(field_name: str, context_line: str) -> Tuple[str, str]:
         return CLASS_COMPILE_CONST, "全大写命名，编译期确定"
 
     # Check TilingData constants by access pattern in context
-    for pat in TILING_FIELD_PATTERNS:
+    for pat in op_config.get("tiling_access_patterns", []):
         if re.search(pat.replace(r"(\w+)", re.escape(field_name)), context_line):
             return CLASS_TILING_CONST, "来自 TilingData，kernel 执行期间不变"
 
     # Known TilingData fields by name
-    tiling_fields = {
-        "strideW", "strideH", "kernelW", "kernelH",
-        "dilationW", "dilationH", "padL", "padR", "padU", "padD",
-        "fmapC0", "fmapH", "fmapW",
-    }
-    if field_name in tiling_fields:
+    if field_name in op_config.get("known_tiling_fields", set()):
         return CLASS_TILING_CONST, "已知 TilingData 字段"
 
     # Default: unknown, treat as runtime
     return CLASS_RUNTIME_VAR, "无法确定来源，保守归类为运行时变量"
 
 
-def find_param_packing(file_list: List[Tuple[str, str]]) -> List[Dict]:
+def find_param_packing(file_list: List[Tuple[str, str]], op_config: Dict) -> List[Dict]:
     """Find instruction parameter packing code patterns in source files.
 
     Returns list of findings with location, variable name, and field analysis.
@@ -232,7 +295,7 @@ def find_param_packing(file_list: List[Tuple[str, str]]) -> List[Dict]:
                 # Classify each field
                 field_analysis = []
                 for fn in sorted(field_names):
-                    cls, explanation = classify_field(fn, expr)
+                    cls, explanation = classify_field(fn, expr, op_config)
                     field_analysis.append({
                         "field": fn,
                         "classification": cls,
@@ -272,32 +335,55 @@ def find_param_packing(file_list: List[Tuple[str, str]]) -> List[Dict]:
     return findings
 
 
-def find_address_calculations(code_text: str, file_list: List[Tuple[str, str]]) -> List[Dict]:
-    """Find address calculation patterns that could be offloaded to host."""
+def find_address_calculations(
+    code_text: str, file_list: List[Tuple[str, str]], op_config: Dict
+) -> List[Dict]:
+    """Find address calculation patterns that could be offloaded.
+
+    An address calculation is flagged `offloadable` when its operands come
+    entirely from loop-invariant sources (TilingData fields or quasi-constant
+    variables) without inner-loop iteration variables, indicating the product
+    can be precomputed once and reused inside the hot loop.
+    """
+    # Compile patterns from op_config
+    address_patterns = [re.compile(p) for p in op_config.get("address_patterns", [])]
+    tiling_ctx_re = op_config.get("tiling_context_regex", r"convTiling\s*->")
+    runtime_iter_re = op_config.get("runtime_iter_regex", r"\w+Iter\b")
+    # Quasi-constants (e.g., strideKV, maxKVStackLen) count as loop-invariant
+    # even though they're not direct TilingData dereferences.
+    quasi_patterns = [re.compile(p) for p in op_config.get("quasi_const_patterns", [])]
+
     findings = []
     for rel_path, content in file_list:
         lines = content.split("\n")
         for i, line in enumerate(lines):
-            for pat in ADDRESS_CALC_PATTERNS:
+            for pat in address_patterns:
                 if pat.search(line):
-                    # Check if operands are constants
-                    has_tiling = bool(re.search(r"convTiling\s*->|self_\s*->\s*ctx\.", line))
-                    has_iter = bool(re.search(r"\w+Iter\b", line))
+                    # Check if operands are loop-invariant vs runtime iterators
+                    has_tiling = bool(re.search(tiling_ctx_re, line))
+                    has_quasi = any(qp.search(line) for qp in quasi_patterns)
+                    has_iter = bool(re.search(runtime_iter_re, line))
+                    loop_invariant = has_tiling or has_quasi
                     findings.append({
                         "file": rel_path,
                         "line": i + 1,
                         "pattern": pat.pattern[:80],
                         "code": line.strip()[:150],
                         "has_tiling_fields": has_tiling,
+                        "has_quasi_const": has_quasi,
                         "has_runtime_iter": has_iter,
-                        "offloadable": has_tiling and not has_iter,
+                        "offloadable": loop_invariant and not has_iter,
                     })
                     break  # one match per line is enough
     return findings
 
 
-def find_conditional_branches(file_list: List[Tuple[str, str]]) -> List[Dict]:
+def find_conditional_branches(
+    file_list: List[Tuple[str, str]], op_config: Dict
+) -> List[Dict]:
     """Find conditional branches inside hot loops."""
+    hot_loop_patterns = [re.compile(p) for p in op_config.get("hot_loop_patterns", [])]
+
     findings = []
     for rel_path, content in file_list:
         lines = content.split("\n")
@@ -307,7 +393,7 @@ def find_conditional_branches(file_list: List[Tuple[str, str]]) -> List[Dict]:
 
         for i, line in enumerate(lines):
             # Detect hot loop entry
-            for pat in HOT_LOOP_PATTERNS:
+            for pat in hot_loop_patterns:
                 m = pat.search(line)
                 if m:
                     in_hot_loop = True
@@ -358,10 +444,32 @@ def find_scalar_divmod(file_list: List[Tuple[str, str]]) -> List[Dict]:
 
 def analyze_conv2d(file_list: List[Tuple[str, str]], code_text: str) -> Dict:
     """Full conv2d scalar bottleneck analysis."""
+    op_config = get_op_config("conv2d")
     return {
-        "param_packing": find_param_packing(file_list),
-        "address_calcs": find_address_calculations(code_text, file_list),
-        "conditional_branches": find_conditional_branches(file_list),
+        "param_packing": find_param_packing(file_list, op_config),
+        "address_calcs": find_address_calculations(code_text, file_list, op_config),
+        "conditional_branches": find_conditional_branches(file_list, op_config),
+        "scalar_divmod": find_scalar_divmod(file_list),
+    }
+
+
+def analyze_fused_infer_attention_score(
+    file_list: List[Tuple[str, str]], code_text: str
+) -> Dict:
+    """Full FIA (fused_infer_attention_score) kernel-side scalar bottleneck analysis.
+
+    Scope: kernel-side (op_kernel/) only. Host-side tiling is out of scope.
+    Focuses on:
+      - Instruction parameter packing (softmax mask bitwise ops)
+      - KV offset computation (getKVOffset stride multiplications)
+      - Hot-loop conditional branches (kvSIdx nested if/else)
+      - Scalar division/modulo in hot paths
+    """
+    op_config = get_op_config("fused_infer_attention_score")
+    return {
+        "param_packing": find_param_packing(file_list, op_config),
+        "address_calcs": find_address_calculations(code_text, file_list, op_config),
+        "conditional_branches": find_conditional_branches(file_list, op_config),
         "scalar_divmod": find_scalar_divmod(file_list),
     }
 
@@ -429,11 +537,14 @@ def generate_optimization_report(
     report_path: str, code_dir: str, operator_type: str
 ) -> str:
     report_data = parse_report(report_path)
-    file_list = scan_source_files(code_dir)
+    op_config = get_op_config(operator_type)
+    file_list = scan_source_files(code_dir, op_config)
     code_text = merge_source_text(file_list)
 
     if operator_type == "conv2d":
         analysis = analyze_conv2d(file_list, code_text)
+    elif operator_type == "fused_infer_attention_score":
+        analysis = analyze_fused_infer_attention_score(file_list, code_text)
     else:
         analysis = {
             "param_packing": [],
@@ -568,16 +679,17 @@ def _emit_address_calc_section(lines: List[str], findings: List[Dict]):
         lines.append("")
         return
 
-    lines.append("检测到 **{}** 处地址计算，其中 **{}** 处可外移至 Host：".format(
+    lines.append("检测到 **{}** 处地址计算，其中 **{}** 处可外移至 Host（循环不变量）：".format(
         len(findings), sum(1 for f in findings if f["offloadable"])
     ))
     lines.append("")
-    lines.append("| 文件 | 行号 | 代码片段 | 含 Tiling 字段 | 含运行时迭代 | 可外移 |")
-    lines.append("|------|------|---------|--------------|------------|-------|")
+    lines.append("| 文件 | 行号 | 代码片段 | 含 Tiling | 含准常量 | 含迭代变量 | 可外移 |")
+    lines.append("|------|------|---------|---------|---------|----------|-------|")
     for f in findings:
-        lines.append("| `{}` | {} | `{}` | {} | {} | {} |".format(
+        lines.append("| `{}` | {} | `{}` | {} | {} | {} | {} |".format(
             f["file"], f["line"], f["code"][:60],
             "是" if f["has_tiling_fields"] else "否",
+            "是" if f.get("has_quasi_const") else "否",
             "是" if f["has_runtime_iter"] else "否",
             "✅" if f["offloadable"] else "❌",
         ))
@@ -751,9 +863,10 @@ def main():
                         help="Print report to stdout instead of writing a file")
     args = parser.parse_args()
 
-    if args.operator not in ("conv2d",):
-        print("Error: operator '{}' is not yet supported. Supported: conv2d".format(args.operator),
-              file=sys.stderr)
+    supported = tuple(OPERATOR_CONFIG.keys())
+    if args.operator not in supported:
+        print("Error: operator '{}' is not yet supported. Supported: {}".format(
+            args.operator, ", ".join(supported)), file=sys.stderr)
         sys.exit(1)
 
     report = generate_optimization_report(args.report, args.code_dir, args.operator)
