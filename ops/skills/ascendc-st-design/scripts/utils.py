@@ -28,7 +28,6 @@ import math
 
 # ==================== Precision 配置定义 ====================
 
-
 PRECISION_CONFIG: dict = {
     "float32": {"precision_mode": 1, "precision_tolerance": ((0.0001, 0.0001, 0.1, 0.0001, 0.0001),)},
     "float16": {"precision_mode": 1, "precision_tolerance": ((0.001, 0.001, 0.1, 0.001, 0.001),)},
