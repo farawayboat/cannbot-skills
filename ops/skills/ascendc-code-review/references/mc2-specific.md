@@ -4,7 +4,7 @@
 >
 > **说明**：本规则是通用规范的补充，仅包含 MC2 领域特有的检视规则
 >
-> **规则数量**：15 条
+> **规则数量**：16 条
 
 ---
 
@@ -336,20 +336,43 @@ std::string hcomStr(hcom);  // 深拷贝，与外部无关
 
 **正确示例**：
 ```cpp
+// 方案一：完整引用（包含cube+vec）
 #if ASC_DEVKIT_MAJOR >= 9
 #include "basic_api/kernel_basic_intf.h"
-#include "kernel_cube_intf.h"
-#include "kernel_vec_intf.h"
+#else
+#include "kernel_operator.h"
+#endif
+
+// 方案二：按需引用 - 仅需同步功能
+#if ASC_DEVKIT_MAJOR >= 9
+#include "basic_api/kernel_operator_block_sync_intf.h"
+#else
+#include "kernel_operator.h"
+#endif
+
+// 方案三：按需引用 - 仅需数据拷贝
+#if ASC_DEVKIT_MAJOR >= 9
+#include "basic_api/kernel_operator_data_copy_intf.h"
 #else
 #include "kernel_operator.h"
 #endif
 ```
 
-**拆分头文件参考**：
-- `basic_api/kernel_basic_intf.h`：基础接口
-- `kernel_cube_intf.h`：Cube相关API
-- `kernel_vec_intf.h`：Vector相关API
-- 具体API对应头文件请参考wiki：算子适配AscendC新增分头文件方法指导
+**拆分头文件参考**（CANN 9.0.0）：
+- **完整引用**：`basic_api/kernel_basic_intf.h`（包含 cube + vec 全部功能）
+- **按需引用**：
+  - `basic_api/kernel_operator_block_sync_intf.h` - SetFlag/WaitFlag/SyncAll 同步接口
+  - `basic_api/kernel_operator_data_copy_intf.h` - DataCopy 数据拷贝接口
+  - `basic_api/kernel_operator_vec_unary_intf.h` - 向量单目运算（Abs/Cast等）
+  - `basic_api/kernel_operator_mm_intf.h` - MatMul 矩阵乘法接口
+  - `basic_api/kernel_cube_intf.h` - Cube 单独引用（通常已被basic_intf包含）
+  - `basic_api/kernel_vec_intf.h` - Vector 单独引用（通常已被basic_intf包含）
+- 具体API对应头文件请参考：算子适配AscendC新增分头文件方法指导（wiki）
+
+**重要说明**：
+- `kernel_basic_intf.h` 已 `#include` 了 `kernel_cube_intf.h` 和 `kernel_vec_intf.h`
+- 按最小依赖原则，仅需特定功能时应直接引用对应的细分头文件
+- 文件路径前缀 `basic_api/` 是必需的
 
 **影响**：
 直接引用 kernel_operator.h 会导致编译耗时增加，门禁检查发现后将提单跟踪，责任人需自行回退清理。
