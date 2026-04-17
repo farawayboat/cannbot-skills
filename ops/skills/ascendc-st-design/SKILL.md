@@ -255,14 +255,6 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
     --verbose
 ```
 
-**可选参数**：
- `--md-file`: 接口文档路径（用于判断搬运类算子，自动从参数定义路径推断）
- `--aclnn-name`: 算子名称（默认从文件路径中提取）
- `--target-count N`: L1目标用例数量（默认500）
- `--seed N`: 随机数种子（用于复现L1补齐）
- `--report-output`: 覆盖度报告文件名
- `--case-output`: 测试用例文件名
-
 **超时设置**：在调用 Bash 工具时设置 `timeout=300000`（5分钟）
 
 **用例级别说明**：
