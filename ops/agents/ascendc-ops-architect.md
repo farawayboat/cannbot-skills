@@ -147,12 +147,13 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 | 调用方式 | 默认支持 | 说明 |
 |---------|---------|------|
 | ACLNN 调用 | ✅ | ACLNN 接口直接调用 |
+| GE IR 构图 | ✅ | Graph Engine IR 图模式调用 |
 | torch_npu 单算子 | ❌ | PyTorch NPU 扩展单算子模式 |
 | torch.compile 入图 | ❌ | torch.compile 图编译模式 |
 | GE 图模式-静态 shape | ❌ | Graph Engine 静态 shape 模式 |
 | GE 图模式-动态 shape | ❌ | Graph Engine 动态 shape 模式 |
 
-> **注意**：默认不支持所有调用方式，需根据实际需求明确支持的调用方式
+> **注意**：ACLNN 和 GE 图模式为默认支持，其他调用方式需根据实际需求明确
 
 #### 4. 算子规格
 
@@ -189,7 +190,7 @@ aclnnStatus aclnnXxx(
 | 参数约束 | 类型推导规则、shape 约束、广播规则 |
 | 边界情况处理 | 空 tensor、0 元素等特殊情况处理 |
 
-#### 6. 图模式 IR 定义（可选）
+#### 6. 图模式 IR 定义
 
 | 项目 | 说明 |
 |-----|------|

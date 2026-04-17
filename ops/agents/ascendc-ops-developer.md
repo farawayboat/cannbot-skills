@@ -41,30 +41,32 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 | 维度 | 内容 |
 |------|------|
 | **接收** | 设计文档、算子目录、验收标准（由调用方传入） |
-| **执行** | 工程创建、Kernel实现、Tiling实现、aclnn适配 |
+| **执行** | 工程创建、Kernel实现、Tiling实现、aclnn适配、op_graph适配 |
 | **交付** | 代码产物、编译日志、日志摘要 |
 
 **执行步骤**：
 
-1. **前置检查** - 验证 4 项关键设计点：
+1. **前置检查** - 验证 5 项关键设计点：
    | 检查项 | 设计文档章节 | 验证文件/位置 |
    |-------|-------------|--------------|
    | 芯片号+架构 | "基本信息" | 代码目录 arch22/arch35 |
    | ACLNN接口参数 | "ACLNN API 接口定义" | op_api/aclnn_*.cpp |
    | TilingKey定义 | "模板划分总览" | op_kernel/*_tiling_key.h |
    | TilingData结构 | "TilingData 结构体定义" | op_kernel/*_tiling_data.h |
+   | 图模式定义 | "图模式适配" | op_graph/{operator_name}_proto.h |
 
 2. **代码实现** - 根据验收标准执行：
    - 基础实现：单 TilingKey、单 dtype、核心计算逻辑
    - 策略完善：多 TilingKey 实现（使用模板编程 + `ASCENDC_TPL_SEL_PARAM`，**禁止** `TILING_KEY_IS` 宏）
    - 规格完整：全 dtype、边界处理、广播支持
+   - 图模式适配：REG_OP 定义，输入输出规格声明
 
 3. **编译验证** - 确保编译通过、Kernel 二进制生成
 
 **交付标准**：
-- [ ] 代码完成：工程、Kernel、Tiling、aclnn
+- [ ] 代码完成：工程、Kernel、Tiling、aclnn、op_graph
 - [ ] 编译通过：无错误、Kernel 二进制已生成
-- [ ] 4 项关键设计点实现与设计一致
+- [ ] 5 项关键设计点实现与设计一致
 - [ ] 日志摘要已输出
 
 ---

@@ -5,7 +5,7 @@
 ## 构建流程
 
 ```
-cmake配置 → 编译(host+kernel) → 打包(.run) → 安装部署
+cmake配置 → 编译(host+kernel+graph) → 打包(.run) → 安装部署
 ```
 
 ## build.sh 脚本

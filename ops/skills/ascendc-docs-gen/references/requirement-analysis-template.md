@@ -30,7 +30,8 @@
 
 | 调用方式 | 是否支持 |
 |---------|---------|
-| ACLNN 调用 | [ ] |
+| ACLNN 调用 | [x] |
+| GE IR 构图 | [x] |
 | torch_npu 单算子 | [ ] |
 | torch.compile 入图 | [ ] |
 | GE 图模式-静态 shape | [ ] |
@@ -88,7 +89,7 @@ aclnnStatus aclnn{OperatorName}(
 - [广播规则]
 - [边界情况处理，如空 tensor、0 元素等]
 
-## 6. 图模式 IR 定义(可选)
+## 6. 图模式 IR 定义
 
 - **IR 算子名称**: [算子标识]
 - **输入输出规格**: [IR 层面的 tensor 规格]

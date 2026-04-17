@@ -563,9 +563,23 @@ graph TB
 **Subagent**：`general` - [**必读**详细调用参数](resources/task-prompts.md#41-文档与示例)
 
 **Checklist**：
-- [ ] 算子 README.md 已生成
-- [ ] 调用示例代码已生成（examples/目录）
-- [ ] 调用示例代码编译运行通过
+**1. 文档生成**：
+- [ ] README.md 已生成，包含：产品支持情况、功能说明、参数说明、约束说明、调用说明
+- [ ] README.md 中的调用说明正确链接到 examples/ 目录
+
+**2. 示例代码文件完整性**：
+- [ ] examples/test_aclnn_{operator_name}.cpp 存在且非空
+- [ ] examples/test_geir_{operator_name}.cpp 存在且非空
+- [ ] examples/CMakeLists.txt 包含 aclnn 和 geir 两个编译目标
+- [ ] examples/run.sh 支持 --eager 和 --graph 选项
+
+**3. 编译验证**：
+- [ ] aclnn 示例编译通过（examples/build-eager/ 可执行文件已生成）
+- [ ] geir 示例编译通过（examples/build-geir/ 可执行文件已生成，依赖 op_graph/{operator}_proto.h）
+
+**4. 运行验证（需要 NPU 环境）**：
+- [ ] aclnn 示例运行通过（bash run.sh --eager，验证输出正确性）
+- [ ] geir 示例运行通过（bash run.sh --graph，验证输出正确性）
 
 ## 4.2 代码检视
 

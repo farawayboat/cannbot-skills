@@ -279,13 +279,14 @@ Task 调用参数：
 - `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md`
 
 【输出】
-- 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn等）
+- 算子代码：ops/{operator_name}/（Kernel、Tiling、aclnn、op_graph）
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
 - 自定义算子包编译通过
 - Kernel二进制成功生成
 - 当按 `regbase` 分支开发时，必须能说明所参考的已有 regbase 实现，以及哪些部分是借鉴、哪些部分是重写
+- op_graph/{operator_name}_proto.h 已生成且包含 REG_OP 定义（参考模板：ascendc-registry-invoke-template/references/add_example/op_graph/add_example_proto.h）
 - 日志摘要已输出
   "
 }
@@ -473,7 +474,7 @@ Task 调用参数：
    - 记录失败原因作为参考
 
 【输出】
-- 整合后的算子代码：ops/{operator_name}/op_kernel/
+- 整合后的算子代码：ops/{operator_name}/（op_kernel、op_graph）
 - 整合报告：ops/{operator_name}/docs/INTEGRATION_REPORT.md
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
@@ -748,13 +749,30 @@ Task 调用参数：
 - 算子 README：ops/{operator_name}/README.md
 - 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
 - 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
+- 调用示例编译配置：ops/{operator_name}/examples/CMakeLists.txt
+- 调用示例执行脚本：ops/{operator_name}/examples/run.sh
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
-- README.md 包含：产品支持情况、功能说明、参数说明、约束说明、调用说明（样例链接指向 examples/）
-- examples/test_aclnn_{operator_name}.cpp 已生成，能正确编译并运行通过
-- examples/test_geir_{operator_name}.cpp 已生成，能正确编译并运行通过
-- 日志摘要已输出
+**1. 文档生成**：
+- [ ] README.md 已生成，包含：产品支持情况、功能说明、参数说明、约束说明、调用说明
+- [ ] README.md 中的调用说明正确链接到 examples/ 目录
+
+**2. 示例代码文件完整性**：
+- [ ] examples/test_aclnn_{operator_name}.cpp 存在且包含完整调用示例（数据创建、算子调用、结果验证）
+- [ ] examples/test_geir_{operator_name}.cpp 存在且包含完整调用示例（图构建、算子注册、结果验证）
+- [ ] examples/CMakeLists.txt 配置正确（包含 aclnn 和 geir 两个编译目标）
+- [ ] examples/run.sh 支持 --eager 和 --graph 选项
+
+**3. 编译验证**：
+- [ ] aclnn 示例编译通过（生成 examples/build-eager/ 目录和可执行文件）
+- [ ] geir 示例编译通过（生成 examples/build-geir/ 目录和可执行文件，依赖 op_graph/{operator}_proto.h）
+
+**4. 运行验证（需要 NPU 环境）**：
+- [ ] aclnn 示例运行通过（bash run.sh --eager，验证输出正确性）
+- [ ] geir 示例运行通过（bash run.sh --graph，验证输出正确性）
+
+**5. 日志摘要已输出**
   "
 }
 ```
