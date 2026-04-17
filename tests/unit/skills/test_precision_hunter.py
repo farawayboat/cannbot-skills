@@ -38,6 +38,7 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "references/hang-timeout-note.md" in body
     assert "references/all-zero-output-note.md" in body
     assert "references/numeric-mismatch-note.md" in body
+    assert "references/observation-playbook.md" not in body
 
 
 def test_precision_hunter_reference_and_asset_files_exist() -> None:
