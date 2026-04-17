@@ -1120,6 +1120,11 @@ class FactorValueGenerator:
                     return "'inf'"
                 elif v == float('-inf'):
                     return "'-inf'"
+                elif v == 0.0:
+                    if math.copysign(1, v) < 0:
+                        return "'-0'"
+                    else:
+                        return "'+0'"
             return v
         
         with open(output_path, 'w', newline='', encoding='utf-8') as f:

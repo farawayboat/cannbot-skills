@@ -25,6 +25,7 @@ from typing import List, Set, Optional, Union, Tuple
 import itertools
 import random
 import math
+import yaml
 
 # ==================== dtype 映射定义 ====================
 
@@ -1108,6 +1109,10 @@ def generate_random_value_by_dtype(
                 return float('-inf')
             elif v_lower == 'nan':
                 return float('nan')
+            elif v_lower == '+0':
+                return 0.0
+            elif v_lower == '-0':
+                return -0.0
         return v
 
     min_val = _parse_special_value(min_val)

@@ -1145,12 +1145,25 @@ def get_attr_dtype(param_type, dtype_value):
 
 def format_attr_value(value):
     """格式化属性值"""
+    import math
     if pd.isna(value):
         return ''
     if isinstance(value, bool):
         return str(value).lower()
     if isinstance(value, (list, tuple)):
         return str(list(value))
+    if isinstance(value, float):
+        if value == 0.0:
+            if math.copysign(1, value) < 0:
+                return '-0'
+            elif math.copysign(1, value) > 0:
+                return '+0'
+        elif value != value:
+            return "'nan'"
+        elif value == float('inf'):
+            return "'inf'"
+        elif value == float('-inf'):
+            return "'-inf'"
     return str(value)
 
 
