@@ -13,6 +13,7 @@ Treat it as a careful hunt: the master follows the trail, the hounds stay on sce
 This is a rigid workflow. It is not a checklist-only reference and not a menu of optional techniques.
 
 Default execution is `multi-agent mode`: one master agent plus `1-3` subagents, with one isolated workspace and one dispatched subagent per active hypothesis.
+Before dispatch, the master must complete one symptom-specific scout for the active scenario note. If scout evidence contradicts the current symptom kind, reclassify before building hypotheses or releasing hounds.
 If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
 
 ## Runtime Gate
@@ -85,6 +86,8 @@ Before claiming the skill ran, verify:
 - the symptom was classified
 - relevant `memory` was read with the `memory` skill protocol before building hypotheses
 - selected memory hits were recorded in `state.json.memory_hits_used`, or the no-hit outcome was stated
+- one symptom-specific scout was completed before dispatch
+- the symptom was reclassified if scout evidence contradicted the initial kind
 - `1-3` mutually distinct hypotheses were listed
 - the current mode was explicitly declared
 - each active hypothesis had an isolated workspace prepared

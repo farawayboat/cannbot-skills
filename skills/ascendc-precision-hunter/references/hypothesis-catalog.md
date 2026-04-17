@@ -2,6 +2,8 @@
 
 Use this as the symptom-to-note index before building hypotheses.
 
+Do not build hypotheses until the active note's pre-dispatch scout is complete.
+
 ## Symptom Index
 
 - `aic_error` -> [AIC Error Note](aic-error-note.md)

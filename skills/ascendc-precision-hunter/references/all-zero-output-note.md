@@ -76,3 +76,14 @@ Read the debug area on the host side to decide whether the input was zero, the i
 - Put the marker in a separate GM area when possible so the real output path does not overwrite the evidence.
 - If the stage marker is present but all subsequent values are zero, the problem is usually upstream of the final store.
 - If the marker is missing entirely, do not start with math accuracy checks; first prove the kernel and loop path are actually active.
+
+## Pre-Dispatch Scout
+
+Before multi-agent dispatch, run one marker-first scout to prove whether the kernel entered the relevant path and to identify the first stage where signal becomes zero.
+Do not dispatch hounds on an all-zero theory until you have kernel-entry evidence and one first-zero-stage clue.
+
+## Reclassification Triggers
+
+- Partial-zero or partially correct output is not an all-zero run. Reclassify to `numeric_mismatch` or `mixed` before any more dispatch.
+- If the run starts crashing instead of returning zeros, reclassify to `aic_error`.
+- If the run stops completing and now hangs, reclassify to `hang_timeout`.

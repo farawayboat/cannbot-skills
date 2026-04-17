@@ -19,6 +19,17 @@
 3. Isolate the first invalid access or unsupported branch.
 4. Use [Observation Note](observation-note.md) when control flow or scalar state needs direct tracing.
 
+## Pre-Dispatch Scout
+
+Before multi-agent dispatch, capture the exact failing runtime message, the first bad stage, and the smallest clue about the failing access or unsupported branch.
+Do not release hounds on an `aic_error` theory until you know which crash signature you are actually hunting.
+
+## Reclassification Triggers
+
+- If the crash disappears and the run now completes with wrong values, reclassify to `numeric_mismatch` or `mixed`.
+- If the run no longer crashes but now stalls before completion, reclassify to `hang_timeout`.
+- If the run completes and no signal is written at all, reclassify to `no_output` or `mixed`.
+
 ## When to Use Observation Note
 
 Use it when the crash site is still ambiguous after static review, or when you need to print the branch decision that selects the failing path.
