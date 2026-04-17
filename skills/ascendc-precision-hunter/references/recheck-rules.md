@@ -1,7 +1,7 @@
 # Recheck Rules
 
 The master agent decides the final outcome only after an independent recheck.
-The recheck stage is part of `full mode` closeout. A clean recheck without the preceding master/subagent loop does not upgrade a `degraded mode` run into `full mode`.
+The recheck stage is part of `multi-agent mode` closeout. A clean recheck without the preceding master/subagent loop does not upgrade a `single-agent mode` run into `multi-agent mode`.
 
 ## Outcome Levels
 
@@ -29,7 +29,7 @@ The recheck stage is part of `full mode` closeout. A clean recheck without the p
 - Numeric issues must not be labeled `confirmed_unblocked`
 - `confirmed_fixed` requires build, run, required outputs, and verify to pass
 - `confirmed_unblocked` requires build, run, and required outputs to pass, with no verify command available
-- `confirmed_fixed` and `confirmed_unblocked` are `full mode` closeout outcomes only
+- `confirmed_fixed` and `confirmed_unblocked` are `multi-agent mode` closeout outcomes only
 
 ## Stop Rule
 

@@ -31,7 +31,10 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "AIC error" in frontmatter["description"]
     assert any(token in body_lower for token in ("hunt", "hound", "scent", "trail"))
     assert "rigid workflow" in body_lower
-    assert "`full mode`" in body
+    assert "`multi-agent mode`" in body
+    assert "`single-agent mode`" in body
+    assert "`full mode`" not in body
+    assert "`degraded mode`" not in body
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
     assert "scripts/memory_bridge.py" in body

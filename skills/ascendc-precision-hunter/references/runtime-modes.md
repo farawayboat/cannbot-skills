@@ -2,18 +2,18 @@
 
 ## Default Rule
 
-This skill defaults to `full mode`.
+This skill defaults to `multi-agent mode`.
 In Codex, if subagent dispatch and workspace isolation are available and the user has not forbidden them, the master must use them.
 
 ## Authorization Rule
 
 If the current runtime or policy requires explicit user approval before dispatching subagents, the master must ask first.
-Do not silently switch to `degraded mode` just because approval is needed.
-Until the user answers, the session is waiting for `full mode` authorization, not `degraded mode`.
+Do not silently switch to `single-agent mode` just because approval is needed.
+Until the user answers, the session is waiting for `multi-agent mode` authorization, not `single-agent mode`.
 
-## Full Mode
+## Multi-Agent Mode
 
-To declare `full mode`, the session must have:
+To declare `multi-agent mode`, the session must have:
 
 - a declared symptom kind
 - `1-3` mutually distinct hypotheses
@@ -28,9 +28,9 @@ Allowed closeout claims:
 - `confirmed_fixed` only after clean recheck with the required verify step
 - `confirmed_unblocked` only after clean recheck for runtime-anomaly symptoms with no verify command
 
-## Degraded Mode
+## Single-Agent Mode
 
-Enter `degraded mode` only when:
+Enter `single-agent mode` only when:
 
 - the runtime cannot dispatch subagents
 - the runtime cannot provide isolated workspaces
@@ -40,17 +40,17 @@ Enter `degraded mode` only when:
 
 Required disclosure:
 
-- say `degraded mode` explicitly
-- say why `full mode` is unavailable
-- say which `full mode` artifacts are missing
+- say `single-agent mode` explicitly
+- say why `multi-agent mode` is unavailable
+- say which `multi-agent mode` artifacts are missing
 - label all findings `provisional` or `partial`
-- say what is needed to resume `full mode`
+- say what is needed to resume `multi-agent mode`
 
-Forbidden claims in `degraded mode`:
+Forbidden claims in `single-agent mode`:
 
 - "the skill was fully executed"
 - `confirmed_fixed`
 - `confirmed_unblocked`
 - any statement implying merged child-report evidence exists when it does not
 
-Use narrative labels such as `provisional candidate` or `partial diagnosis` instead of formal closeout verdicts when the run is degraded.
+Use narrative labels such as `provisional candidate` or `partial diagnosis` instead of formal closeout verdicts when the run is single-agent.

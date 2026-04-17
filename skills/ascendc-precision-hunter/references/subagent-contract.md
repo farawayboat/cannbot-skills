@@ -2,7 +2,7 @@
 
 ## Full Mode Requirement
 
-This contract is mandatory in `full mode`.
+This contract is mandatory in `multi-agent mode`.
 For each active hypothesis, the master assigns exactly:
 
 - one hypothesis payload
@@ -10,7 +10,7 @@ For each active hypothesis, the master assigns exactly:
 - one report path
 - one subagent
 
-If a hypothesis has no dispatched subagent, the session is not `full mode` and the master must explain why.
+If a hypothesis has no dispatched subagent, the session is not `multi-agent mode` and the master must explain why.
 
 ## Input
 

@@ -1,17 +1,17 @@
 # Workflow
 
-This skill runs as a rigid master/subagent loop. In normal execution it is `full mode`, not a checklist-only diagnostic pass.
+This skill runs as a rigid master/subagent loop. In normal execution it is `multi-agent mode`, not a checklist-only diagnostic pass.
 
 ## Mode Gate
 
 1. Check whether the runtime can both dispatch subagents and isolate one workspace per hypothesis.
-2. If yes, and the user has not forbidden it, enter `full mode`.
-3. If the runtime requires explicit user authorization before delegation, stop and ask. Authorization-pending is not `degraded mode`.
-4. Enter `degraded mode` only when delegation or isolation is unavailable, denied, or blocked after the gate is checked.
+2. If yes, and the user has not forbidden it, enter `multi-agent mode`.
+3. If the runtime requires explicit user authorization before delegation, stop and ask. Authorization-pending is not `single-agent mode`.
+4. Enter `single-agent mode` only when delegation or isolation is unavailable, denied, or blocked after the gate is checked.
 
-If step 8 below never happens, the run is not `full mode`.
+If step 8 below never happens, the run is not `multi-agent mode`.
 
-## Full Mode Loop
+## Multi-Agent Mode Loop
 
 1. Restore or initialize `state.json`.
 2. Classify the symptom into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`.
@@ -25,7 +25,7 @@ If step 8 below never happens, the run is not `full mode`.
 10. Recheck in a clean workspace before claiming `confirmed_fixed` or `confirmed_unblocked`.
 11. Write the final result back to `memory`, including counter-examples when a path fails and the refuted guidance that should survive into the session report.
 
-## Required Full Mode Artifacts
+## Required Multi-Agent Mode Artifacts
 
 - a session state record with symptom kind and execution limits
 - one master-led memory recall pass that follows the `memory` skill protocol
@@ -37,10 +37,10 @@ If step 8 below never happens, the run is not `full mode`.
 - clean recheck evidence before any `confirmed_*` closeout
 - closeout notes that preserve refuted guidance and memory updates
 
-## Degraded Mode Closeout
+## Single-Agent Mode Closeout
 
-Use `degraded mode` only when the mode gate blocks `full mode`.
-A degraded run should still:
+Use `single-agent mode` only when the mode gate blocks `multi-agent mode`.
+A single-agent run should still:
 
 1. classify the symptom
 2. read relevant memory with the `memory` skill protocol when `memory/` is available

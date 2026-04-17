@@ -12,22 +12,22 @@ Treat it as a careful hunt: the master follows the trail, the hounds stay on sce
 
 This is a rigid workflow. It is not a checklist-only reference and not a menu of optional techniques.
 
-Default execution is `full mode`: one master agent plus `1-3` subagents, with one isolated workspace and one dispatched subagent per active hypothesis.
+Default execution is `multi-agent mode`: one master agent plus `1-3` subagents, with one isolated workspace and one dispatched subagent per active hypothesis.
 If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
 
 ## Runtime Gate
 
 Decide the runtime path before starting the loop:
 
-1. If the environment can dispatch subagents and isolate per-hypothesis workspaces, and the user has not forbidden that, run `full mode`.
+1. If the environment can dispatch subagents and isolate per-hypothesis workspaces, and the user has not forbidden that, run `multi-agent mode`.
 2. If the runtime requires explicit user authorization before dispatching subagents, ask first. Do not silently downgrade.
-3. Enter `degraded mode` only when subagent dispatch or workspace isolation is actually unavailable, denied by the user, or blocked by platform policy.
+3. Enter `single-agent mode` only when subagent dispatch or workspace isolation is actually unavailable, denied by the user, or blocked by platform policy.
 
-`degraded mode` is not complete execution. It may produce only provisional or partial conclusions and must state why `full mode` was unavailable.
+`single-agent mode` is not complete execution. It may produce only provisional or partial conclusions and must state why `multi-agent mode` was unavailable.
 
 ## Mode Boundaries
 
-`full mode` requires all of the following:
+`multi-agent mode` requires all of the following:
 
 - symptom classification into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`
 - one master-led memory recall pass using the `memory` skill protocol
@@ -39,17 +39,17 @@ Decide the runtime path before starting the loop:
 - clean-workspace recheck before any `confirmed_*` claim
 - final closeout that preserves refuted paths and surviving guidance
 
-`degraded mode` is allowed only when the runtime gate blocks `full mode`.
-In `degraded mode`:
+`single-agent mode` is allowed only when the runtime gate blocks `multi-agent mode`.
+In `single-agent mode`:
 
-- explicitly label the session as `degraded mode`
+- explicitly label the session as `single-agent mode`
 - state the blocking reason
-- state which `full mode` steps were skipped
+- state which `multi-agent mode` steps were skipped
 - present results as provisional or partial only
 - do not claim the skill was fully executed
 - do not claim `confirmed_fixed` or `confirmed_unblocked`
 
-Only `full mode` plus clean recheck may close a session as `confirmed_fixed` or `confirmed_unblocked`.
+Only `multi-agent mode` plus clean recheck may close a session as `confirmed_fixed` or `confirmed_unblocked`.
 
 ## Runtime Assets
 
@@ -93,7 +93,7 @@ Before claiming the skill ran, verify:
 - any `confirmed_*` claim has a clean recheck
 - final closeout preserves refuted evidence and next-step guidance
 
-If any of the dispatch, merge, or recheck items is missing, do not present the run as completed `full mode`.
+If any of the dispatch, merge, or recheck items is missing, do not present the run as completed `multi-agent mode`.
 
 ## References
 
