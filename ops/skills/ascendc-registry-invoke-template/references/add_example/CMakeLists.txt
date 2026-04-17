@@ -41,6 +41,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/op_kernel")
     add_subdirectory(op_kernel)
 endif()
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/op_graph")
+    add_subdirectory(op_graph)
+endif()
+
 # =============================================================================
 # IMPORTANT: cmake's default 'all' target does NOT build 'binary'!
 # To build kernel binary, use one of:

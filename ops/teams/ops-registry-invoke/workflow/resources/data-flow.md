@@ -57,6 +57,7 @@ TEST.md
 | | 测试设计文档 | `ops/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `ops/{operator_name}/tests/st/testcases/` |
 | **第二阶段** | 算子代码 | `ops/{operator_name}/` |
+| | 图模式定义 | `ops/{operator_name}/op_graph/{operator_name}_proto.h` |
 | | 问题记录 | `ops/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `ops/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-integration-report.md` |
@@ -84,6 +85,8 @@ TEST.md
 ├── examples/                            # 调用示例
 │   ├── test_aclnn_{operator_name}.cpp   # aclnn调用示例
 │   └── test_geir_{operator_name}.cpp    # 图模式调用示例
+├── op_graph/                            # 图模式适配
+│   └── {operator_name}_proto.h          # 图模式算子定义（REG_OP）
 ├── op_host/
 │   ├── {operator_name}_def.cpp
 │   ├── {operator_name}_infershape.cpp

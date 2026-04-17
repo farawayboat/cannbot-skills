@@ -69,7 +69,7 @@ ${op_name}/
 │   ├── aclnn_${op_name}.cpp
 │   ├── ${op_name}.h
 │   └── ${op_name}.cpp
-├── op_graph/                   # 图模式适配（可选）
+├── op_graph/                   # 图模式适配
 │   ├── ${op_name}_proto.h
 │   └── ${op_name}_graph_infer.cpp
 └── tests/                      # 测试代码
@@ -373,9 +373,7 @@ if constexpr (std::is_same_v<D_T_X, half> && IS_SPLIT == 1) {
 
 ## 6. 交付件清单
 
-**必需**：`op_host/`, `op_kernel/`, `tests/`, `CMakeLists.txt`
-
-**可选**：`op_graph/`（图模式需要）
+**必需**：`op_host/`, `op_kernel/`, `op_graph/`, `tests/`, `CMakeLists.txt`
 
 ---
 
