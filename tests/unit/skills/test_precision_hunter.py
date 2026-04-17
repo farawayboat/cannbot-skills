@@ -135,6 +135,28 @@ def test_precision_hunter_documents_memory_read_before_hypothesis_build() -> Non
     assert "master agent" in memory_schema.lower()
 
 
+def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
+    text = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
+    lower = text.lower()
+
+    assert "all-zero output" in lower
+    assert "input not given" in lower
+    assert "input already zero" in lower
+    assert "intermediate dataflow disconnected" in lower
+    assert "final output write/copy-out path" in lower
+    assert "kernel never really started" in lower
+    assert "tiling error causes effective loop count to be zero" in lower
+    assert "default localization order" in lower
+    assert "PRINTF" in text
+    assert "DumpTensor" in text
+    assert "GetValue" in text
+    assert "SetValue" in text
+    assert "PipeBarrier<PIPE_MTE2>()" in text
+    assert "__dbg.SetValue(0, 0xAAAAAAAA);" in text
+    assert "__ubDbg.GetValue(0)" in text
+    assert "reinterpret_cast<__gm__ uint32_t*>" in text
+
+
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
 WORKSPACE_HELPER = SKILL_ROOT / "scripts" / "workspace_helper.py"
 SNAPSHOT_DIFF = SKILL_ROOT / "scripts" / "snapshot_diff.py"
