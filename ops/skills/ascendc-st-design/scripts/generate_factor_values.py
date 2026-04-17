@@ -402,6 +402,15 @@ class FactorValueGenerator:
             return None
         return [generate_random_shape(dimensions_val, seed=seed + i) for i in range(length_val)]
     
+    @staticmethod
+    def _check_signed_zero_range(value_range):
+        if isinstance(value_range, list) and len(value_range) == 2:
+            if value_range[0] == '+0' and value_range[1] == '+0':
+                return '+0'
+            if value_range[0] == '-0' and value_range[1] == '-0':
+                return '-0'
+        return None
+
     def _derive_array_value(self, length_val, value_range_val, context, target, seed):
         """
         根据 value_range 随机生成 length 个数，保存在 list 中
@@ -411,6 +420,9 @@ class FactorValueGenerator:
             return None
         if not isinstance(value_range_val, list) or len(value_range_val) != 2:
             return None
+        signed_zero = self._check_signed_zero_range(value_range_val)
+        if signed_zero is not None:
+            return [signed_zero] * length_val
         param_name = target.split('.')[0]
         dtype_value = context.get(f'{param_name}.dtype', 'float32')
         random.seed(seed)
@@ -420,6 +432,9 @@ class FactorValueGenerator:
         """根据 value_range 随机生成标量 value"""
         if not isinstance(value_range, list) or len(value_range) != 2:
             return None
+        signed_zero = self._check_signed_zero_range(value_range)
+        if signed_zero is not None:
+            return signed_zero
         param_name = target.split('.')[0]
         dtype_value = context.get(f'{param_name}.dtype', 'float32')
         return generate_random_value_by_dtype(dtype_value, value_range, seed=seed)
@@ -868,12 +883,18 @@ class FactorValueGenerator:
                     
                     if isinstance(value_range, list) and len(value_range) == 2:
                         try:
-                            hashable_combo = frozenset((k, self._make_hashable(v)) for k, v in combo.items())
-                            random.seed(hash(hashable_combo) % (2**32))
-                            random_value = generate_random_value_by_dtype(dtype_value, value_range)
-                            new_combo = dict(combo)
-                            new_combo[value_factor] = random_value
-                            new_result.append(new_combo)
+                            signed_zero = self._check_signed_zero_range(value_range)
+                            if signed_zero is not None:
+                                new_combo = dict(combo)
+                                new_combo[value_factor] = signed_zero
+                                new_result.append(new_combo)
+                            else:
+                                hashable_combo = frozenset((k, self._make_hashable(v)) for k, v in combo.items())
+                                random.seed(hash(hashable_combo) % (2**32))
+                                random_value = generate_random_value_by_dtype(dtype_value, value_range)
+                                new_combo = dict(combo)
+                                new_combo[value_factor] = random_value
+                                new_result.append(new_combo)
                         except Exception:
                             new_result.append(combo)
                     else:
@@ -1120,6 +1141,11 @@ class FactorValueGenerator:
                     return "'inf'"
                 elif v == float('-inf'):
                     return "'-inf'"
+                elif v == 0.0:
+                    if math.copysign(1, v) < 0:
+                        return '-0'
+                    else:
+                        return '+0'
             return v
         
         with open(output_path, 'w', newline='', encoding='utf-8') as f:

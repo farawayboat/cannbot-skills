@@ -27,7 +27,7 @@ import re
 from typing import Dict, List, Any
 from collections import OrderedDict
 
-SPECIAL_STRINGS = {"inf", "-inf", "nan", "+inf"}
+SPECIAL_STRINGS = {"inf", "-inf", "nan", "+inf", "+0", "-0"}
 
 TENSOR_TYPES = {"aclTensor", "aclTensorList"}
 

@@ -1059,11 +1059,23 @@ def expand_format_for_tensorlist(fmt, length):
     return expand_for_tensorlist(fmt, length)
 
 
+def _format_range_value(v):
+    import math
+    if isinstance(v, float) and v == 0.0:
+        if math.copysign(1, v) < 0:
+            return '-0'
+        return '+0'
+    if isinstance(v, str) and v in ('+0', '-0'):
+        return v
+    return str(v)
+
+
 def format_list(items):
     formatted = []
     for item in items:
         if isinstance(item, (list, tuple)):
-            formatted.append(str(list(item)))
+            inner = ','.join(_format_range_value(v) for v in item)
+            formatted.append(f'[{inner}]')
         else:
             formatted.append(str(item))
     return f'[{",".join(formatted)}]'
@@ -1145,12 +1157,27 @@ def get_attr_dtype(param_type, dtype_value):
 
 def format_attr_value(value):
     """格式化属性值"""
+    import math
     if pd.isna(value):
         return ''
     if isinstance(value, bool):
         return str(value).lower()
+    if isinstance(value, str) and value in ('+0', '-0'):
+        return value
     if isinstance(value, (list, tuple)):
         return str(list(value))
+    if isinstance(value, float):
+        if value == 0.0:
+            if math.copysign(1, value) < 0:
+                return '-0'
+            elif math.copysign(1, value) > 0:
+                return '+0'
+        elif value != value:
+            return "'nan'"
+        elif value == float('inf'):
+            return "'inf'"
+        elif value == float('-inf'):
+            return "'-inf'"
     return str(value)
 
 
