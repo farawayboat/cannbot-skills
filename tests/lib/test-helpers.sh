@@ -700,11 +700,12 @@ AGENT_REQUIRED_SECTIONS="核心职责|概述|核心原则|核心工作流程|Cor
 AGENT_RECOMMENDED_SECTIONS="工作流程|场景|Workflow|Scene"
 
 # Validate skill STRUCTURE
-# Rules: S-STR-01 to S-STR-07
+# Rules: S-STR-01 to S-STR-14
 # Returns: 0 if valid, 1 if errors found
 validate_skill_structure() {
     local skill_file="$1"
-    local skill_name=$(basename $(dirname "$skill_file"))
+    local skill_name=$(basename "$(dirname "$skill_file")")
+    local skill_dir="$(dirname "$skill_file")"
     local errors=()
     
     # S-STR-01: YAML format
@@ -726,7 +727,7 @@ validate_skill_structure() {
     fi
     
     # S-STR-04: references directory not empty (if exists)
-    local ref_dir="$(dirname "$skill_file")/references"
+    local ref_dir="$skill_dir/references"
     if [ -d "$ref_dir" ]; then
         local ref_count=$(find "$ref_dir" -name "*.md" -type f 2>/dev/null | wc -l)
         if [ "$ref_count" -eq 0 ]; then
@@ -757,6 +758,59 @@ validate_skill_structure() {
         fi
     fi
     
+    # S-STR-09: File must be exactly SKILL.md (case-sensitive, per PDF guide)
+    if [ "$(basename "$skill_file")" != "SKILL.md" ]; then
+        errors+=("S-STR-09: File must be named 'SKILL.md' exactly (got '$(basename "$skill_file")')")
+    fi
+    
+    # S-STR-10: Directory name must be kebab-case (per PDF: no spaces, capitals, underscores)
+    if ! echo "$skill_name" | grep -qE '^[a-z0-9]+(-[a-z0-9]+)*$'; then
+        errors+=("S-STR-10: Directory name must be kebab-case (got '$skill_name')")
+    fi
+    
+    # S-STR-11: No README.md inside skill directory (per PDF: all docs go in SKILL.md or references/)
+    if [ -f "$skill_dir/README.md" ]; then
+        errors+=("S-STR-11: README.md not allowed inside skill directory (put content in SKILL.md or references/)")
+    fi
+    
+    # S-STR-12: Frontmatter must not contain XML tag injection (security restriction, per PDF)
+    # Only detect XML tag patterns like <tag> or </tag>, not comparison operators,
+    # markdown quotes, code references like <<<>>> or <Type>, etc.
+    # Extract ONLY the YAML frontmatter (first --- to second ---), not all --- blocks
+    local frontmatter=$(awk 'BEGIN{n=0} /^---$/{n++; if(n==1) next} n==1{print} n>=2{exit}' "$skill_file")
+    # Detect XML tag pattern: <word> or </word> where word starts with a letter
+    # Exclude: <<< >>> (CUDA), < word (comparison), word > (comparison), -> (type hint)
+    if [ -n "$frontmatter" ] && echo "$frontmatter" | grep -qE '<[a-zA-Z_][a-zA-Z0-9_-]*>|</[a-zA-Z_][a-zA-Z0-9_-]*>'; then
+        errors+=("S-STR-12: Frontmatter contains XML tag pattern (security restriction)")
+    fi
+    
+    # S-STR-13: SKILL.md should not exceed 5000 words (per PDF: large context issues)
+    local word_count=$(wc -w < "$skill_file" 2>/dev/null || echo "0")
+    if [ "$word_count" -gt 5000 ]; then
+        errors+=("S-STR-13: SKILL.md has $word_count words (recommended: under 5000 for progressive disclosure)")
+    fi
+    
+    # S-STR-14: scripts/ syntax check (if exists)
+    local scripts_dir="$skill_dir/scripts"
+    if [ -d "$scripts_dir" ]; then
+        local py_scripts=$(find "$scripts_dir" -name "*.py" -type f 2>/dev/null)
+        if [ -n "$py_scripts" ]; then
+            while IFS= read -r py_file; do
+                if [ -f "$py_file" ] && ! python3 -m py_compile "$py_file" 2>/dev/null; then
+                    errors+=("S-STR-14: Python script has syntax errors: $(basename "$py_file")")
+                fi
+            done <<< "$py_scripts"
+        fi
+        local sh_scripts=$(find "$scripts_dir" -name "*.sh" -type f 2>/dev/null)
+        if [ -n "$sh_scripts" ]; then
+            while IFS= read -r sh_file; do
+                if [ -f "$sh_file" ] && ! bash -n "$sh_file" 2>/dev/null; then
+                    errors+=("S-STR-14: Bash script has syntax errors: $(basename "$sh_file")")
+                fi
+            done <<< "$sh_scripts"
+        fi
+    fi
+    
     # Note: S-STR-08 (Link validity) is checked separately in test-structure.sh
     
     # Output
@@ -771,11 +825,11 @@ validate_skill_structure() {
 }
 
 # Validate skill CONTENT
-# Rules: S-CON-01 to S-CON-04
+# Rules: S-CON-01 to S-CON-08
 # Returns: 0 if valid, 1 if errors found
 validate_skill_content() {
     local skill_file="$1"
-    local skill_name=$(basename $(dirname "$skill_file"))
+    local skill_name=$(basename "$(dirname "$skill_file")")
     local errors=()
     local warnings=()
     
@@ -791,14 +845,40 @@ validate_skill_content() {
         errors+=("S-CON-02: Description lacks trigger keywords")
     fi
     
-    # S-CON-03: description has trigger conditions (recommended)
-    if [ -n "$description" ] && ! echo "$description" | grep -qiE "触发|Trigger|使用|场景|条件"; then
-        warnings+=("S-CON-03: Missing trigger conditions in description")
+    # S-CON-03: description has trigger conditions (REQUIRED per PDF: must include WHEN to use)
+    # Upgraded from warning to error — PDF states description MUST include both WHAT and WHEN
+    if [ -n "$description" ] && ! echo "$description" | grep -qiE "use when|when.*user|when.*ask|当.*时|触发条件|使用场景|适用于|use for|触发.*说|asks to|if you|triggers? on|触发[：:场景关键词]|用于.*当|触发[：:]|当用户|用户.*提到|提及.*时"; then
+        errors+=("S-CON-03: Description missing trigger conditions (must include 'when to use' phrases like 'Use when...' or '触发：...')")
     fi
     
     # S-CON-04: naming prefix convention
     if ! echo "$skill_name" | grep -qE "^(cann-|ascendc-|[a-z]+-)"; then
         errors+=("S-CON-04: Naming must have prefix (cann-, ascendc-, etc.)")
+    fi
+    
+    # S-CON-05: Instructions must be specific and actionable (per PDF: Be Specific and Actionable)
+    # Check for at least one of: code blocks, explicit commands, numbered steps, or script references
+    if ! grep -qE '^\`\`\`|`[a-z]|^[-*]? *[0-9]+\. |scripts/|运行 \`|执行 \`|call \`|Run \`' "$skill_file"; then
+        warnings+=("S-CON-05: No actionable instructions found (add code blocks, numbered steps, or script references)")
+    fi
+    
+    # S-CON-06: Error handling / troubleshooting section (per PDF: Include error handling)
+    if ! grep -qiE "错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|失败|fail|exception|报错" "$skill_file"; then
+        warnings+=("S-CON-06: No error handling or troubleshooting section found")
+    fi
+    
+    # S-CON-07: Examples section (per PDF: Examples provided)
+    if ! grep -qiE "^## *Example|^## *示例|Example:|示例:|^[-*]? *用户说|User says|Given.*When.*Then" "$skill_file"; then
+        warnings+=("S-CON-07: No examples section found (add usage examples with input/output)")
+    fi
+    
+    # S-CON-08: Progressive disclosure — check that detailed content is in references/, not inline
+    # If SKILL.md is > 200 lines, verify it links to references/ for detailed docs
+    local line_count=$(wc -l < "$skill_file" 2>/dev/null || echo "0")
+    if [ "$line_count" -gt 200 ]; then
+        if ! grep -qE 'references/|{file:' "$skill_file"; then
+            warnings+=("S-CON-08: SKILL.md is $line_count lines but no references/ links found (use progressive disclosure)")
+        fi
     fi
     
     # Output

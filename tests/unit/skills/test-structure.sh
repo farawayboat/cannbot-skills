@@ -12,6 +12,12 @@
 # - S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - S-STR-07: description length 1-1024 characters
 # - S-STR-08: All links point to existing files
+# - S-STR-09: File must be exactly SKILL.md (case-sensitive)
+# - S-STR-10: Directory name must be kebab-case
+# - S-STR-11: No README.md inside skill directory
+# - S-STR-12: No XML tag pattern in frontmatter (security)
+# - S-STR-13: SKILL.md under 5000 words (progressive disclosure)
+# - S-STR-14: scripts/ syntax validation
 # =============================================================================
 
 set -euo pipefail
