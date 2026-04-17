@@ -1,0 +1,14 @@
+{
+  "ssh_target": "ascend950",
+  "project_base": "/home/chendunyang",
+  "cann_path": "/home/zhulei/ascend-toolkit/latest",
+  "default_container": "chendunyang",
+  "timeouts": {
+    "probe": 15,
+    "sync": 120,
+    "build": 600,
+    "run": 600,
+    "verify": 120,
+    "collect": 120
+  }
+}

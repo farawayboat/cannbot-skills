@@ -359,3 +359,98 @@ class TestCreateBackend:
             backend = create_backend()
             assert isinstance(backend, LocalBackend)
             assert backend.cann_path == "/opt/cann"
+
+    def test_create_backend_uses_ssh_backend_for_ssh_only_config(self):
+        from scripts.fusion_ops.exec_backend import create_backend
+        from scripts.fusion_ops.exec_backend.ssh_backend import SSHBackend
+
+        cfg = {
+            "ssh_target": "ascend950",
+            "project_base": "/home/chendunyang",
+            "cann_path": "/home/zhulei/ascend-toolkit/latest",
+            "default_container": "chendunyang",
+            "timeouts": {
+                "probe": 15,
+                "sync": 120,
+            },
+        }
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.load_config",
+            return_value=cfg,
+        ):
+            backend = create_backend()
+            assert isinstance(backend, SSHBackend)
+            assert backend.ssh_target == "ascend950"
+            assert backend.container == "chendunyang"
+
+    def test_ssh_backend_compile_execute_and_fetch(self, tmp_path):
+        from scripts.fusion_ops.exec_backend.ssh_backend import SSHBackend
+
+        backend = SSHBackend(
+            ssh_target="ascend950",
+            cann_path="/home/zhulei/ascend-toolkit/latest",
+            project_base="/home/chendunyang",
+            container="chendunyang",
+        )
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((cmd, kwargs))
+            return unittest.mock.Mock(stdout="ok", stderr="", returncode=0)
+
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.ssh_backend.subprocess.run",
+            side_effect=fake_run,
+        ):
+            compile_result = backend.compile("make -j", timeout=11)
+            execute_result = backend.execute("./build/op", timeout=12)
+            verify_result = backend.verify("python3 verify.py", timeout=13)
+            backend.sync(str(tmp_path), "/remote/work")
+            backend.sync_file(str(tmp_path / "a.txt"), "/remote/work/a.txt")
+            backend.fetch("/remote/work/out.bin", str(tmp_path / "out.bin"))
+
+        assert compile_result.returncode == 0
+        assert execute_result.returncode == 0
+        assert verify_result.returncode == 0
+        assert calls[0][0][0:2] == ["ssh", "ascend950"]
+        assert "source /home/zhulei/ascend-toolkit/latest/set_env.sh" in calls[0][0][2]
+        assert "docker exec chendunyang bash -lc" in calls[1][0][2]
+        assert calls[3][0][0:6] == [
+            "rsync",
+            "-az",
+            "--delete",
+            "--exclude=build",
+            "--exclude=__pycache__",
+            "--exclude=.git",
+        ]
+        assert calls[4][0] == ["scp", str(tmp_path / "a.txt"), "ascend950:/remote/work/a.txt"]
+        assert calls[5][0] == ["scp", "ascend950:/remote/work/out.bin", str(tmp_path / "out.bin")]
+
+    def test_ssh_backend_transfer_failures_raise(self, tmp_path):
+        from scripts.fusion_ops.exec_backend.base import ExecError
+        from scripts.fusion_ops.exec_backend.ssh_backend import SSHBackend
+
+        backend = SSHBackend(
+            ssh_target="ascend950",
+            cann_path="/home/zhulei/ascend-toolkit/latest",
+            project_base="/home/chendunyang",
+            container="chendunyang",
+        )
+
+        def fake_run(cmd, **kwargs):
+            return unittest.mock.Mock(
+                stdout="",
+                stderr="transfer failed",
+                returncode=1,
+            )
+
+        with unittest.mock.patch(
+            "scripts.fusion_ops.exec_backend.ssh_backend.subprocess.run",
+            side_effect=fake_run,
+        ):
+            with pytest.raises(ExecError):
+                backend.sync(str(tmp_path), "/remote/work")
+            with pytest.raises(ExecError):
+                backend.sync_file(str(tmp_path / "a.txt"), "/remote/work/a.txt")
+            with pytest.raises(ExecError):
+                backend.fetch("/remote/work/out.bin", str(tmp_path / "out.bin"))

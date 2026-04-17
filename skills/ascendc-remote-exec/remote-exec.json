@@ -1,21 +1,14 @@
 {
-  "backend": "remote",
-  "tunnel_url": "https://sixiang.de5.net",
-  "token": "ascend950-dev",
-  "server": {
-    "host": "123.60.114.41",
-    "port": 40012,
-    "user": "qianzehong",
-    "password": "qianzehong",
-    "container": "chendunyang"
-  },
+  "ssh_target": "ascend950",
+  "project_base": "/home/chendunyang",
   "cann_path": "/home/zhulei/ascend-toolkit/latest",
-  "npu_arch": "dav-3510",
-  "project_base": "/tmp",
+  "default_container": "chendunyang",
   "timeouts": {
-    "compile": 180,
-    "execute": 90,
-    "verify": 60,
-    "sync": 120
+    "probe": 15,
+    "sync": 120,
+    "build": 600,
+    "run": 600,
+    "verify": 120,
+    "collect": 120
   }
 }
