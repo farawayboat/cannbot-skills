@@ -306,7 +306,8 @@ if [ "$TOOL" = "opencode" ]; then
     for agent in $DIRECT_AGENTS; do
         src=$(resolve_agent_src "$agent")
         if [ -n "$src" ]; then
-            ln -sfn "$(realpath "$src")" "$AGENTS_LINK_DIR/$agent"
+            link_name=$(basename "$src")
+            ln -sfn "$(realpath "$src")" "$AGENTS_LINK_DIR/$link_name"
             agent_count=$((agent_count + 1))
         else
             warn "Agent not found: $agent"
@@ -363,11 +364,16 @@ else
 
     # Claude: agent discovery symlinks
     AGENT_DISCOVERY="$CONFIG_ROOT/agents"
+    # Pre-clean existing agent symlinks (both with and without .md)
+    for agent in $DIRECT_AGENTS; do
+        rm -f "$AGENT_DISCOVERY/$agent" "$AGENT_DISCOVERY/$agent.md"
+    done
     agent_link_count=0
     for agent in $DIRECT_AGENTS; do
         src=$(resolve_agent_src "$agent")
         [ -n "$src" ] || continue
-        ln -sfn "$(realpath "$src")" "$AGENT_DISCOVERY/$agent"
+        link_name=$(basename "$src")
+        ln -sfn "$(realpath "$src")" "$AGENT_DISCOVERY/$link_name"
         agent_link_count=$((agent_link_count + 1))
     done
     ok "Agents: $agent_link_count discovery symlinks"
