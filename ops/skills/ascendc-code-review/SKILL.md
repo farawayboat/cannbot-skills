@@ -49,6 +49,23 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 | **Ascend C API 最佳实践** | `references/ascendc-api.md` | API 黑名单、对齐要求、配对检查、限制约束 | Ascend C API 使用检视（仅 Kernel 侧） | 9 条 |
 | **Ascend C 高性能编程** | `references/ascendc-perf.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
 | **TOPK 问题清单** | `references/ascendc-topk.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
+| **MC2 领域特定规则** | `references/mc2-specific.md` | 兼容性、架构、通信同步、MoE、量化、安全、测试 | MC2 通信计算融合算子检视（可选） | 37 条 |
+
+### 场景决策树
+
+检视时根据代码路径自动选择适用的规范文档：
+
+**决策逻辑**：
+1. **检测代码路径**：判断待检视代码是否属于特定领域
+2. **选择适用规范**：
+   - 代码路径包含 `ops-transformer/mc2/` → 加载 MC2 特定规则
+   - 其他路径 → 仅使用通用规范
+3. **组合检视**：通用规范 + 领域特定规则（如有）
+
+**MC2 规则启用条件**：
+- 检视范围：`ops-transformer/mc2/` 目录下的代码
+- 算子类型：matmul_allto_all、all_gather_matmul、moe_distribute_combine、moe_update_expert 等
+- 自动判断：代码路径匹配时自动启用 MC2 规则
 
 ## API 文档检索
 
