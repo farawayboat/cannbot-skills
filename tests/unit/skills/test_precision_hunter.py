@@ -33,7 +33,11 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "scripts/workspace_helper.py" in body
     assert "scripts/memory_bridge.py" in body
     assert "references/runtime-modes.md" in body
-    assert "references/observation-playbook.md" in body
+    assert "references/observation-note.md" in body
+    assert "references/aic-error-note.md" in body
+    assert "references/hang-timeout-note.md" in body
+    assert "references/all-zero-output-note.md" in body
+    assert "references/numeric-mismatch-note.md" in body
 
 
 def test_precision_hunter_reference_and_asset_files_exist() -> None:
@@ -43,9 +47,13 @@ def test_precision_hunter_reference_and_asset_files_exist() -> None:
         SKILL_ROOT / "references" / "subagent-contract.md",
         SKILL_ROOT / "references" / "recheck-rules.md",
         SKILL_ROOT / "references" / "memory-schema.md",
-        SKILL_ROOT / "references" / "hypothesis-catalog.md",
-        SKILL_ROOT / "references" / "observation-playbook.md",
         SKILL_ROOT / "references" / "escalation-protocol.md",
+        SKILL_ROOT / "references" / "hypothesis-catalog.md",
+        SKILL_ROOT / "references" / "observation-note.md",
+        SKILL_ROOT / "references" / "aic-error-note.md",
+        SKILL_ROOT / "references" / "hang-timeout-note.md",
+        SKILL_ROOT / "references" / "all-zero-output-note.md",
+        SKILL_ROOT / "references" / "numeric-mismatch-note.md",
         SKILL_ROOT / "assets" / "schemas" / "state.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "hypothesis.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json",
@@ -54,6 +62,7 @@ def test_precision_hunter_reference_and_asset_files_exist() -> None:
     ]
     missing = [str(path.relative_to(REPO_ROOT)) for path in expected if not path.exists()]
     assert missing == []
+    assert not (SKILL_ROOT / "references" / "observation-playbook.md").exists()
 
 
 def test_precision_hunter_state_schema_declares_required_fields() -> None:
