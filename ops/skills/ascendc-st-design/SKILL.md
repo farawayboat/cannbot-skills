@@ -256,12 +256,12 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
 ```
 
 **可选参数**：
-- `--md-file`: 接口文档路径（用于判断搬运类算子，自动从参数定义路径推断）
-- `--aclnn-name`: 算子名称（默认从文件路径中提取）
-- `--target-count N`: L1目标用例数量（默认500）
-- `--seed N`: 随机数种子（用于复现L1补齐）
-- `--report-output`: 覆盖度报告文件名
-- `--case-output`: 测试用例文件名
+ `--md-file`: 接口文档路径（用于判断搬运类算子，自动从参数定义路径推断）
+ `--aclnn-name`: 算子名称（默认从文件路径中提取）
+ `--target-count N`: L1目标用例数量（默认500）
+ `--seed N`: 随机数种子（用于复现L1补齐）
+ `--report-output`: 覆盖度报告文件名
+ `--case-output`: 测试用例文件名
 
 **超时设置**：在调用 Bash 工具时设置 `timeout=300000`（5分钟）
 
@@ -286,6 +286,20 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
    - **搬运类算子统一配置**：`precision_mode=7`，`precision_tolerance=((0,0,0,0,0),)`
 
 2. **非搬运类算子**：根据输出张量的数据类型区分
+
+**precision_tolerance 五个值含义**：
+
+`precision_tolerance=((v1, v2, v3, v4, v5),)` 中的五个值依次代表：
+
+| 序号 | 名称 | 变量名 | 含义 |
+| ---- | ---- | ------ | ---- |
+| v1 | 相对误差阈值 | diff_thd | 相对误差的允许上限 |
+| v2 | 准确率阈值 | pct_thd | 准确率的最低要求 |
+| v3 | 最大相对误差阈值 | max_diff_thd | 相对误差的最大允许值 |
+| v4 | 相对误差阈值 | rtol | 计算结果与期望结果的相对误差阈值 |
+| v5 | 绝对误差阈值 | atol | 计算结果与期望结果的绝对误差阈值 |
+
+**数据类型配置表**：
 
 | 数据类型 | precision_mode | precision_tolerance |
 | -------- | -------------- | ------------------- |
