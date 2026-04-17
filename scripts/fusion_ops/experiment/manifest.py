@@ -46,6 +46,30 @@ class Experiment:
     def load(cls, path: Path) -> "Experiment":
         with open(path) as f:
             data = json.load(f)
+
+        if data.get("schema_version") == 2:
+            if data.get("benchmark") != "op_create":
+                raise ValueError(f"unsupported manifest benchmark: {data.get('benchmark')!r}")
+
+            meta = data["meta"]
+            runtime = data["runtime"]
+            spec = data["spec"]
+            ops = [OpEntry(**o) for o in spec["operators"]]
+            tm = TestMatrix(**spec["test_matrix"])
+            return cls(
+                experiment_id=meta["experiment_id"],
+                description=meta["description"],
+                backend=runtime["provider"],
+                cann=_resolve_path(spec["cann"]),
+                target_soc=spec["target_soc"],
+                operators=ops,
+                test_matrix=tm,
+                scoring=spec["scoring"],
+                thresholds=spec["thresholds"],
+                skip_compile=spec.get("skip_compile", False),
+                model=runtime.get("model", ""),
+            )
+
         ops = [OpEntry(**o) for o in data["operators"]]
         tm = TestMatrix(**data["test_matrix"])
         return cls(

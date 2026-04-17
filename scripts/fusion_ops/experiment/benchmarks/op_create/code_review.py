@@ -1,13 +1,4 @@
-"""AI code review: compare generated operator code against original reference.
-
-Uses Claude Opus to structurally compare generated code with the original
-library implementation, producing a quality score and issue list.
-
-Usage (programmatic):
-    from scripts.fusion_ops.experiment.code_review import review_operator, review_all_operators
-    result = review_operator(op, original_dir, generated_dir)
-    # result: {"status": "OK"|"FAILED", "score": 0-100, "issues": [...], "summary": str}
-"""
+"""AI code review for generated op_create operators."""
 
 from __future__ import annotations
 
@@ -20,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from scripts.fusion_ops.config import cfg
+
 
 PROJECT_ROOT = cfg.project_root
 OUTPUT_DIR = cfg.output_dir
@@ -34,10 +26,9 @@ REPOS = {
 }
 
 REVIEW_MODEL = "claude-opus-4-6"
-REVIEW_TIMEOUT = 600  # seconds
-SCORE_THRESHOLD = 60  # score >= this → OK
+REVIEW_TIMEOUT = 600
+SCORE_THRESHOLD = 60
 
-# Ignore patterns (aligned with code_diff.py and generator.py)
 _IGNORE_DIRS = {"build_out", "log_ca", "log_sim", "__pycache__", ".git"}
 _IGNORE_SUFFIXES = {".dump", ".pyc", ".o", ".bin", ".dat", ".log"}
 _SOURCE_SUFFIXES = {".cpp", ".h", ".cc", ".hpp"}
@@ -45,67 +36,81 @@ _SOURCE_SUFFIXES = {".cpp", ".h", ".cc", ".hpp"}
 MAX_LINES_PER_FILE = 300
 
 
-def review_operator(op, original_dir: Path, generated_dir: Path, *,
-                    target_soc: str = "ascend950",
-                    log_dir: Path | None = None) -> dict:
-    """AI code review: compare generated code against original reference.
+def review_operator(
+    op,
+    original_dir: Path,
+    generated_dir: Path,
+    *,
+    target_soc: str = "ascend950",
+    log_dir: Path | None = None,
+) -> dict:
+    """Review generated operator code against the original reference."""
 
-    Args:
-        op: OpEntry with op_name, repo, category.
-        original_dir: Path to original code snapshot.
-        generated_dir: Path to generated code in repo.
-        target_soc: Target SoC for this experiment.
-        log_dir: Directory for review logs.
-
-    Returns:
-        {"status": "OK"|"FAILED", "score": 0-100, "issues": [...], "summary": str}
-    """
     if not original_dir.is_dir():
-        return {"status": "FAILED", "score": 0,
-                "issues": [f"Original dir not found: {original_dir}"],
-                "summary": "Missing original code"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": [f"Original dir not found: {original_dir}"],
+            "summary": "Missing original code",
+        }
 
     if not generated_dir.is_dir():
-        return {"status": "FAILED", "score": 0,
-                "issues": [f"Generated dir not found: {generated_dir}"],
-                "summary": "Missing generated code"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": [f"Generated dir not found: {generated_dir}"],
+            "summary": "Missing generated code",
+        }
 
     original_files = _read_source_files(original_dir)
     generated_files = _read_source_files(generated_dir)
-
     if not original_files:
-        return {"status": "FAILED", "score": 0,
-                "issues": ["No source files found in original dir"],
-                "summary": "Empty original code"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": ["No source files found in original dir"],
+            "summary": "Empty original code",
+        }
 
     if not generated_files:
-        return {"status": "FAILED", "score": 0,
-                "issues": ["No source files found in generated dir"],
-                "summary": "Empty generated code"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": ["No source files found in generated dir"],
+            "summary": "Empty generated code",
+        }
 
-    prompt = _build_review_prompt(op.op_name, original_files, generated_files,
-                                   target_soc=target_soc,
-                                   kernel_mode=getattr(op, 'kernel_mode', None))
+    prompt = _build_review_prompt(
+        op.op_name,
+        original_files,
+        generated_files,
+        target_soc=target_soc,
+        kernel_mode=getattr(op, "kernel_mode", None),
+    )
 
-    if log_dir is None:
-        log_dir = LOGS_DIR
-    log_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-    log_path = log_dir / f"review_{op.op_name}_{ts}.log"
+    resolved_log_dir = log_dir or LOGS_DIR
+    resolved_log_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_path = resolved_log_dir / f"review_{op.op_name}_{timestamp}.log"
 
     print(f"  [{op.op_name}] Running AI code review...")
     result = _invoke_claude(prompt, log_path)
-
     if not result["success"]:
-        return {"status": "FAILED", "score": 0,
-                "issues": [f"AI review failed: {result['output'][:200]}"],
-                "summary": "Review invocation failed"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": [f"AI review failed: {result['output'][:200]}"],
+            "summary": "Review invocation failed",
+        }
 
     review = _extract_json(result["output"])
     if review is None:
-        return {"status": "FAILED", "score": 0,
-                "issues": ["Failed to parse AI review output"],
-                "summary": "Review output parse error"}
+        return {
+            "status": "FAILED",
+            "score": 0,
+            "issues": ["Failed to parse AI review output"],
+            "summary": "Review output parse error",
+        }
 
     score = review.get("score", 0)
     review["status"] = "OK" if score >= SCORE_THRESHOLD else "FAILED"
@@ -113,63 +118,54 @@ def review_operator(op, original_dir: Path, generated_dir: Path, *,
     return review
 
 
-def review_all_operators(ops, gen_results: dict, *,
-                         target_soc: str = "ascend950",
-                         log_dir: Path | None = None) -> dict[str, dict]:
-    """Review all operators that generated successfully.
+def review_all_operators(
+    ops,
+    gen_results: dict,
+    *,
+    target_soc: str = "ascend950",
+    log_dir: Path | None = None,
+) -> dict[str, dict]:
+    """Review all operators that generated successfully."""
 
-    Args:
-        ops: List of OpEntry objects.
-        gen_results: Dict of op_name → generation result.
-        target_soc: Target SoC for this experiment.
-        log_dir: Directory for review logs.
-
-    Returns:
-        Dict of op_name → review result.
-    """
-    reviews = {}
+    reviews: dict[str, dict] = {}
     for op in ops:
-        gr = gen_results.get(op.op_name, {})
-        if gr.get("status") != "OK":
+        gen_result = gen_results.get(op.op_name, {})
+        if gen_result.get("status") != "OK":
             continue
 
         original_dir = OUTPUT_DIR / op.op_name / "original"
         generated_dir = REPOS.get(op.repo, WORKSPACE / op.repo) / op.category / op.op_name
-
         reviews[op.op_name] = review_operator(
-            op, original_dir, generated_dir,
-            target_soc=target_soc, log_dir=log_dir,
+            op,
+            original_dir,
+            generated_dir,
+            target_soc=target_soc,
+            log_dir=log_dir,
         )
     return reviews
 
 
-# ---------------------------------------------------------------------------
-# Internal helpers
-# ---------------------------------------------------------------------------
-
 def _list_source_files(root: Path) -> list[Path]:
-    """List source files (.cpp, .h) under root, ignoring build artifacts."""
     result = []
-    for p in root.rglob("*"):
-        if not p.is_file():
+    for path in root.rglob("*"):
+        if not path.is_file():
             continue
-        rel_parts = p.relative_to(root).parts
+        rel_parts = path.relative_to(root).parts
         if any(part in _IGNORE_DIRS for part in rel_parts):
             continue
-        if p.suffix in _IGNORE_SUFFIXES:
+        if path.suffix in _IGNORE_SUFFIXES:
             continue
-        if p.suffix in _SOURCE_SUFFIXES:
-            result.append(p)
+        if path.suffix in _SOURCE_SUFFIXES:
+            result.append(path)
     return sorted(result)
 
 
 def _read_source_files(root: Path) -> dict[str, str]:
-    """Read source files under root, truncating each to MAX_LINES_PER_FILE."""
     files = {}
-    for p in _list_source_files(root):
-        rel = str(p.relative_to(root))
+    for path in _list_source_files(root):
+        rel = str(path.relative_to(root))
         try:
-            lines = p.read_text(errors="replace").splitlines()
+            lines = path.read_text(errors="replace").splitlines()
             if len(lines) > MAX_LINES_PER_FILE:
                 lines = lines[:MAX_LINES_PER_FILE]
                 lines.append(f"// ... truncated ({len(lines)} lines shown)")
@@ -179,23 +175,20 @@ def _read_source_files(root: Path) -> dict[str, str]:
     return files
 
 
-def _build_review_prompt(op_name: str, original: dict[str, str],
-                         generated: dict[str, str], *,
-                         target_soc: str = "ascend950",
-                         kernel_mode: str | None = None) -> str:
-    """Build the comparison prompt for AI review."""
-    orig_block = "\n\n".join(
-        f"=== {name} ===\n{content}" for name, content in sorted(original.items())
-    )
-    gen_block = "\n\n".join(
-        f"=== {name} ===\n{content}" for name, content in sorted(generated.items())
-    )
+def _build_review_prompt(
+    op_name: str,
+    original: dict[str, str],
+    generated: dict[str, str],
+    *,
+    target_soc: str = "ascend950",
+    kernel_mode: str | None = None,
+) -> str:
+    orig_block = "\n\n".join(f"=== {name} ===\n{content}" for name, content in sorted(original.items()))
+    gen_block = "\n\n".join(f"=== {name} ===\n{content}" for name, content in sorted(generated.items()))
 
     context_lines = [f"- Target SoC: **{target_soc}** (only this platform is required)"]
     if kernel_mode:
         context_lines.append(f"- Kernel mode: **{kernel_mode}**")
-
-    context_block = "\n".join(context_lines)
 
     return f"""You are an expert AscendC operator code reviewer.
 
@@ -203,7 +196,7 @@ Compare the GENERATED operator code against the ORIGINAL reference implementatio
 
 ## Experiment Context
 
-{context_block}
+{chr(10).join(context_lines)}
 
 IMPORTANT: The original code may support multiple platforms (e.g. both ascend950 and ascend910b). The generated code is ONLY required to support the target SoC listed above. Do NOT penalize for missing support of other platforms.
 
@@ -234,30 +227,26 @@ Return ONLY a JSON object (no markdown fences, no explanation outside JSON):
 
 
 def _invoke_claude(prompt: str, log_path: Path) -> dict:
-    """Invoke claude -p for code review (no tools, pure text analysis).
-
-    Passes prompt via stdin to avoid ARG_MAX limits on large prompts.
-    """
     env = os.environ.copy()
     env.pop("CLAUDECODE", None)
     env.pop("CLAUDE_CODE_SESSION", None)
 
-    cmd = [
-        "claude", "-p", "-",
-        "--model", REVIEW_MODEL,
-    ]
+    cmd = ["claude", "-p", "-", "--model", REVIEW_MODEL]
 
     start = time.time()
     try:
         proc = subprocess.Popen(
-            cmd, stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            env=env, cwd=str(PROJECT_ROOT),
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=env,
+            cwd=str(PROJECT_ROOT),
         )
-        # Send prompt via stdin, then close to signal EOF
         proc.stdin.write(prompt.encode("utf-8"))
         proc.stdin.close()
-        with open(log_path, "w") as log_f:
+
+        with open(log_path, "w", encoding="utf-8") as log_f:
             log_f.write(f"# code_review / {datetime.now().isoformat()}\n\n")
             output_chunks = []
             while True:
@@ -267,8 +256,7 @@ def _invoke_claude(prompt: str, log_path: Path) -> dict:
                         proc.wait(timeout=10)
                     except subprocess.TimeoutExpired:
                         proc.terminate()
-                    return {"success": False, "output": "TIMEOUT",
-                            "duration": time.time() - start}
+                    return {"success": False, "output": "TIMEOUT", "duration": time.time() - start}
                 chunk = proc.stdout.read(4096)
                 if not chunk:
                     break
@@ -299,13 +287,11 @@ def _invoke_claude(prompt: str, log_path: Path) -> dict:
         }
     except FileNotFoundError:
         return {"success": False, "output": "'claude' not found", "duration": 0}
-    except Exception as e:
-        return {"success": False, "output": f"EXCEPTION: {e}", "duration": 0}
+    except Exception as exc:
+        return {"success": False, "output": f"EXCEPTION: {exc}", "duration": 0}
 
 
 def _extract_json(text: str) -> dict | None:
-    """Extract JSON object from AI output text."""
-    # Try to find JSON in code fences first
     fence_match = re.search(r"```(?:json)?\s*\n(\{.*?\})\s*\n```", text, re.DOTALL)
     if fence_match:
         try:
@@ -313,7 +299,6 @@ def _extract_json(text: str) -> dict | None:
         except json.JSONDecodeError:
             pass
 
-    # Try to find raw JSON object
     brace_match = re.search(r"\{[^{}]*\"score\"[^{}]*\}", text, re.DOTALL)
     if brace_match:
         try:
@@ -321,18 +306,17 @@ def _extract_json(text: str) -> dict | None:
         except json.JSONDecodeError:
             pass
 
-    # Try more aggressive: find outermost braces
     start = text.find("{")
     if start >= 0:
         depth = 0
-        for i in range(start, len(text)):
-            if text[i] == "{":
+        for index in range(start, len(text)):
+            if text[index] == "{":
                 depth += 1
-            elif text[i] == "}":
+            elif text[index] == "}":
                 depth -= 1
                 if depth == 0:
                     try:
-                        return json.loads(text[start:i + 1])
+                        return json.loads(text[start : index + 1])
                     except json.JSONDecodeError:
                         break
     return None

@@ -1,0 +1,599 @@
+{
+  "schema_version": 2,
+  "benchmark": "op_create",
+  "meta": {
+    "experiment_id": "ascend910b_membase_v1",
+    "description": "58 qualified operators on ascend910b (activation, normalization, cv, transformer)"
+  },
+  "runtime": {
+    "provider": "claude",
+    "model": ""
+  },
+  "spec": {
+    "cann": "$ASCEND_HOME_PATH",
+    "target_soc": "ascend910b",
+    "operators": [
+      {
+        "op_name": "ge_glu_grad_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "gelu_mul",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "hard_swish_grad_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "squared_relu",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "celu_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "hard_swish_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "leakyrelu_v2",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "mish_grad",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "silu_mul",
+        "repo": "ops-nn",
+        "category": "activation",
+        "pattern": "activation",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "ada_layer_norm_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "ada_layer_norm_v2",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_layer_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_layer_norm_grad",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_layer_norm_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_rms_norm_cast",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_rms_norm_dynamic_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_rms_norm_dynamic_quant_v2",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_rms_norm_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "add_rms_norm_quant_v2",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "batch_norm_grad_v3",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "batch_norm_v3",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "deep_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "deep_norm_grad",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "dua_quantize_add_layer_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "gemma_rms_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "group_norm_grad",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "group_norm_silu",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "group_norm_silu_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "group_norm_swish",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "group_norm_swish_grad",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "inplace_add_layer_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "layer_norm_grad_v3",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "layer_norm_v4",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "masked_softmax_with_rel_pos_bias",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "multi_add_rms_norm_dynamic_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "quantize_add_layer_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "quantized_batch_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rms_norm",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rms_norm_grad",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rms_norm_quant",
+        "repo": "ops-nn",
+        "category": "norm",
+        "pattern": "normalization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "grid_sample",
+        "repo": "ops-cv",
+        "category": "image",
+        "pattern": "broadcast",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "upsample_bicubic2d_aa_grad",
+        "repo": "ops-cv",
+        "category": "image",
+        "pattern": "elementwise",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "upsample_bicubic2d_grad",
+        "repo": "ops-cv",
+        "category": "image",
+        "pattern": "elementwise",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "iou_v2",
+        "repo": "ops-cv",
+        "category": "objdetect",
+        "pattern": "broadcast",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "roi_align_rotated",
+        "repo": "ops-cv",
+        "category": "objdetect",
+        "pattern": "broadcast",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "roi_align_rotated_grad",
+        "repo": "ops-cv",
+        "category": "objdetect",
+        "pattern": "broadcast",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "grouped_matmul_swiglu_quant",
+        "repo": "ops-transformer",
+        "category": "gmm",
+        "pattern": "quantization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "grouped_matmul_swiglu_quant_v2",
+        "repo": "ops-transformer",
+        "category": "gmm",
+        "pattern": "quantization",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "apply_rotary_pos_emb",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "dequant_rope_quant_kvcache",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "interleave_rope",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "kv_rms_norm_rope_cache",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "norm_rope_concat_grad",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "qkv_rms_norm_rope_cache",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rope_quant_kvcache",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rope_with_sin_cos_cache",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rotary_position_embedding",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      },
+      {
+        "op_name": "rotary_position_embedding_grad",
+        "repo": "ops-transformer",
+        "category": "posembedding",
+        "pattern": "embedding",
+        "complexity": 0,
+        "kernel_mode": "membase",
+        "invoke_mode": "direct"
+      }
+    ],
+    "test_matrix": {
+      "shapes": [
+        [
+          4,
+          1024
+        ],
+        [
+          16,
+          4096
+        ],
+        [
+          2,
+          16,
+          1024
+        ]
+      ],
+      "dtypes": [
+        "fp16",
+        "fp32"
+      ]
+    },
+    "scoring": {
+      "milestones": {
+        "M0_spec": {
+          "points": 5,
+          "condition": "post_spec gate passed"
+        },
+        "M1_design": {
+          "points": 5,
+          "condition": "post_design gate passed"
+        },
+        "M2_code": {
+          "points": 10,
+          "condition": "post_implement gate passed"
+        },
+        "M3_compile": {
+          "points": 20,
+          "condition": "post_compile gate passed"
+        },
+        "M4_precision": {
+          "points": 35,
+          "condition": "worst cos_sim >= 0.999"
+        },
+        "M5_perf_ok": {
+          "points": 15,
+          "condition": "avg cycle ratio < 1.50x"
+        },
+        "M6_perf_good": {
+          "points": 10,
+          "condition": "avg cycle ratio < 1.05x"
+        }
+      },
+      "max_score": 100
+    },
+    "thresholds": {
+      "experiment_pass": 60,
+      "operator_pass": 40,
+      "target_avg_score": 75
+    }
+  }
+}

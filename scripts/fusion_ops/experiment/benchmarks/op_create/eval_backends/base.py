@@ -1,4 +1,4 @@
-"""Abstract base class and result dataclasses for evaluation backends.
+"""Abstract base class and result dataclasses for op_create evaluation backends.
 
 Two concrete backends exist:
 - CannsimBackend  — for Ascend950 (hardware simulator)
@@ -18,10 +18,6 @@ if TYPE_CHECKING:
     from scripts.fusion_ops.experiment.manifest import Experiment, OpEntry
 
 
-# ---------------------------------------------------------------------------
-# Result dataclasses
-# ---------------------------------------------------------------------------
-
 @dataclass
 class BuildResult:
     """Outcome of building and installing an operator."""
@@ -39,9 +35,8 @@ class PerfResult:
     ratio: float | None = None
     shape: list | None = None
     dtype: str | None = None
-    # PyTorch backend fields (real-device wall-clock timing)
     elapsed_ms: float | None = None
-    status: str = "OK"  # "OK" / "FAILED" / "TIMEOUT"
+    status: str = "OK"
 
 
 @dataclass
@@ -56,54 +51,34 @@ class PrecisionResult:
     dtype: str | None = None
 
 
-# ---------------------------------------------------------------------------
-# Abstract base class
-# ---------------------------------------------------------------------------
-
 class EvalBackend(ABC):
-    """Abstract evaluation backend.
-
-    Subclasses implement build/run_perf/run_precision for a specific platform.
-    Instantiate via the factory: ``EvalBackend.create(experiment)``.
-    """
+    """Abstract evaluation backend."""
 
     def __init__(self, experiment: "Experiment") -> None:
         self.experiment = experiment
 
-    # ------------------------------------------------------------------
-    # Factory
-    # ------------------------------------------------------------------
-
     @classmethod
     def create(cls, experiment: "Experiment") -> "EvalBackend":
-        """Return the appropriate backend for *experiment.target_soc*.
+        """Return the appropriate backend for *experiment.target_soc*."""
 
-        - "950" in SoC name  → CannsimBackend
-        - everything else    → PytorchBackend
-        """
-        from scripts.fusion_ops.experiment.backends.cannsim_backend import CannsimBackend
-        from scripts.fusion_ops.experiment.backends.pytorch_backend import PytorchBackend
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.cannsim_backend import (
+            CannsimBackend,
+        )
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.pytorch_backend import (
+            PytorchBackend,
+        )
 
         soc = experiment.target_soc.lower()
         if "950" in soc:
             return CannsimBackend(experiment)
         return PytorchBackend(experiment)
 
-    # ------------------------------------------------------------------
-    # Abstract interface
-    # ------------------------------------------------------------------
-
     @abstractmethod
     def build(self, op: "OpEntry") -> BuildResult:
-        """Build and install the operator. Return BuildResult."""
+        """Build and install the operator."""
 
     @abstractmethod
-    def run_perf(
-        self,
-        op: "OpEntry",
-        shape: list,
-        dtype: str,
-    ) -> PerfResult:
+    def run_perf(self, op: "OpEntry", shape: list, dtype: str) -> PerfResult:
         """Run performance measurement for a single (shape, dtype) case."""
 
     @abstractmethod

@@ -19,7 +19,11 @@ import pytest
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from scripts.fusion_ops.experiment.qualifier import QualifyResult, qualify_operator, qualify_manifest
+from scripts.fusion_ops.experiment.benchmarks.op_create.qualifier import (
+    QualifyResult,
+    qualify_operator,
+    qualify_manifest,
+)
 from scripts.fusion_ops.experiment.manifest import OpEntry
 
 
@@ -102,7 +106,7 @@ class TestQualifyOperatorCodeNotFound:
         op_dir = tmp_path / "ops-math" / "elementwise" / "missing_op"
         op_dir.mkdir(parents=True)  # directory exists but is empty
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -114,7 +118,7 @@ class TestQualifyOperatorCodeNotFound:
         op = _make_op("nonexistent_op")
         # Do NOT create the directory at all
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -126,7 +130,7 @@ class TestQualifyOperatorCodeNotFound:
         op_dir = tmp_path / "ops-math" / "elementwise" / "no_files_op"
         op_dir.mkdir(parents=True)
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -146,7 +150,7 @@ class TestQualifyOperatorCompileFailure:
         op_dir.mkdir(parents=True)
         (op_dir / f"{op_name}.cpp").write_text("// placeholder")
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
     def test_compile_failure_disqualified(self, mock_run, tmp_path):
         op = _make_op("broken_op")
         self._setup_op_dir(tmp_path, "broken_op")
@@ -157,7 +161,7 @@ class TestQualifyOperatorCompileFailure:
             stderr="fatal error: compilation failed",
         )
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -165,7 +169,7 @@ class TestQualifyOperatorCompileFailure:
         assert result.compile_ok is False
         assert not result.is_qualified
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
     def test_compile_failure_reason_contains_error(self, mock_run, tmp_path):
         op = _make_op("broken_op2")
         self._setup_op_dir(tmp_path, "broken_op2")
@@ -176,14 +180,14 @@ class TestQualifyOperatorCompileFailure:
             stderr="undefined reference to foo",
         )
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
         assert "undefined reference" in result.reason or "Compile failed" in result.reason
 
     @patch(
-        "scripts.fusion_ops.experiment.qualifier.subprocess.run",
+        "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run",
         side_effect=subprocess.TimeoutExpired("bash", 600),
     )
     def test_compile_timeout_disqualified(self, mock_run, tmp_path):
@@ -192,7 +196,7 @@ class TestQualifyOperatorCompileFailure:
         op_dir.mkdir(parents=True)
         (op_dir / "slow_op.cpp").write_text("// placeholder")
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -214,8 +218,8 @@ class TestQualifyOperatorSuccess:
         (op_dir / f"{op_name}.cpp").write_text("// placeholder")
         (op_dir / f"{op_name}.h").write_text("// placeholder header")
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
-    @patch("scripts.fusion_ops.experiment.backends.base.EvalBackend.create")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base.EvalBackend.create")
     def test_qualified_when_compile_and_perf_ok(self, mock_create, mock_run, tmp_path):
         op = _make_op("rsqrt")
         self._setup_op_dir(tmp_path)
@@ -223,7 +227,7 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="Build OK", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(
             original_cycles=5000,
             generated_cycles=None,
@@ -234,7 +238,7 @@ class TestQualifyOperatorSuccess:
         )
         mock_create.return_value = mock_backend
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -242,8 +246,8 @@ class TestQualifyOperatorSuccess:
         assert result.compile_ok is True
         assert result.is_qualified is True
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
-    @patch("scripts.fusion_ops.experiment.backends.base.EvalBackend.create")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base.EvalBackend.create")
     def test_perf_baseline_contains_shape_and_dtype(self, mock_create, mock_run, tmp_path):
         op = _make_op("rsqrt")
         self._setup_op_dir(tmp_path)
@@ -251,7 +255,7 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(
             original_cycles=3000,
             shape=[4, 1024],
@@ -260,7 +264,7 @@ class TestQualifyOperatorSuccess:
         )
         mock_create.return_value = mock_backend
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             result = qualify_operator(
                 op, platform="ascend950", cann=Path("/fake/cann"),
@@ -271,8 +275,8 @@ class TestQualifyOperatorSuccess:
         assert result.perf_baseline["shape"] == [4, 1024]
         assert result.perf_baseline["dtype"] == "fp16"
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
-    @patch("scripts.fusion_ops.experiment.backends.base.EvalBackend.create")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base.EvalBackend.create")
     def test_compile_uses_soc_from_platform(self, mock_create, mock_run, tmp_path):
         """build.sh command should include the correct --soc= value."""
         op = _make_op("rsqrt")
@@ -285,19 +289,19 @@ class TestQualifyOperatorSuccess:
         mock_run.side_effect = capture
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(status="OK")
         mock_create.return_value = mock_backend
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
         assert captured_cmds
         assert "ascend950" in captured_cmds[0] or "--soc=" in captured_cmds[0]
 
-    @patch("scripts.fusion_ops.experiment.qualifier.subprocess.run")
-    @patch("scripts.fusion_ops.experiment.backends.base.EvalBackend.create")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.subprocess.run")
+    @patch("scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base.EvalBackend.create")
     def test_default_baseline_shape_is_4x1024(self, mock_create, mock_run, tmp_path):
         op = _make_op("rsqrt")
         self._setup_op_dir(tmp_path)
@@ -305,11 +309,11 @@ class TestQualifyOperatorSuccess:
         mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
 
         mock_backend = MagicMock()
-        from scripts.fusion_ops.experiment.backends.base import PerfResult
+        from scripts.fusion_ops.experiment.benchmarks.op_create.eval_backends.base import PerfResult
         mock_backend.run_perf.return_value = PerfResult(status="OK")
         mock_create.return_value = mock_backend
 
-        with patch("scripts.fusion_ops.experiment.qualifier.cfg") as mock_cfg:
+        with patch("scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.cfg") as mock_cfg:
             mock_cfg.workspace_root = tmp_path
             qualify_operator(op, platform="ascend950", cann=Path("/fake/cann"))
 
@@ -343,7 +347,7 @@ class TestQualifyManifest:
         statuses = {"op_a": "qualified", "op_b": "disqualified", "op_c": "qualified"}
 
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify(statuses),
         ):
             manifest = qualify_manifest(ops, platform="ascend950", cann=Path("/fake/cann"))
@@ -356,7 +360,7 @@ class TestQualifyManifest:
         statuses = {"x": "disqualified", "y": "disqualified"}
 
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify(statuses),
         ):
             manifest = qualify_manifest(ops, platform="ascend950", cann=Path("/fake/cann"))
@@ -369,7 +373,7 @@ class TestQualifyManifest:
         statuses = {"a": "qualified", "b": "qualified"}
 
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify(statuses),
         ):
             manifest = qualify_manifest(ops, platform="ascend910b", cann=Path("/fake/cann"))
@@ -381,7 +385,7 @@ class TestQualifyManifest:
         statuses = {"relu": "qualified", "sigmoid": "disqualified"}
 
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify(statuses),
         ):
             manifest = qualify_manifest(ops, platform="ascend950", cann=Path("/fake/cann"))
@@ -395,7 +399,7 @@ class TestQualifyManifest:
     def test_manifest_platform_preserved(self):
         ops = [_make_op("tanh")]
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify({"tanh": "qualified"}),
         ):
             manifest = qualify_manifest(ops, platform="ascend910b", cann=Path("/fake/cann"))
@@ -405,7 +409,7 @@ class TestQualifyManifest:
     def test_manifest_has_qualified_at_timestamp(self):
         ops = [_make_op("relu")]
         with patch(
-            "scripts.fusion_ops.experiment.qualifier.qualify_operator",
+            "scripts.fusion_ops.experiment.benchmarks.op_create.qualifier.qualify_operator",
             side_effect=self._mock_qualify({"relu": "qualified"}),
         ):
             manifest = qualify_manifest(ops, platform="ascend950", cann=Path("/fake/cann"))

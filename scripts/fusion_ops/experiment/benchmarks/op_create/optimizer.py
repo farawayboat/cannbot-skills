@@ -1,4 +1,4 @@
-"""Experiment optimizer: dispatch AI agent and execute improvement plan.
+"""Experiment optimizer for the op_create benchmark.
 
 Reads analysis.json, runs the optimizer agent to produce an optimization plan,
 then classifies and executes the plan items:
@@ -6,7 +6,7 @@ then classifies and executes the plan items:
   - needs_review items: written to reviews/ for human review
 
 Usage (programmatic):
-    from scripts.fusion_ops.experiment.optimizer import optimize_experiment
+    from scripts.fusion_ops.experiment.benchmarks.op_create.optimizer import optimize_experiment
     result = optimize_experiment(experiment, analysis_path, dry_run=True)
 
 Usage (CLI):
@@ -201,7 +201,7 @@ def _resolve_target_file(item: dict) -> Path | None:
     """Resolve the actual file path an item will modify."""
     ct = item.get("change_type", "")
     if ct == "add_expected_input":
-        return PROJECT_ROOT / "scripts" / "generate" / "expected_inputs.py"
+        return PROJECT_ROOT / "scripts" / "fusion_ops" / "generate" / "expected_inputs.py"
     elif ct in ("modify_prompt", "modify_knowledge_doc", "modify_agent_prompt"):
         rel = item.get("content", {}).get("file") or item.get("target_file", "")
         if rel:
@@ -762,7 +762,7 @@ def _apply_single_expected_input(stage: str, entry: dict) -> bool:
         print(f"    add_expected_input: missing path_fragment")
         return False
 
-    target = PROJECT_ROOT / "scripts" / "generate" / "expected_inputs.py"
+    target = PROJECT_ROOT / "scripts" / "fusion_ops" / "generate" / "expected_inputs.py"
     original_text = target.read_text()
 
     # Idempotency check: verify path_fragment appears in the target stage's block
