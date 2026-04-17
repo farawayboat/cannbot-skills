@@ -36,8 +36,8 @@ Use a lightweight trace first when the kernel path is still reachable.
 ```cpp
 if (GetBlockIdx() == 0) {
     printf("stage=copyin seq=%u rows=%u\n", globalSeqStart, numRows);
-    DumpTensor(inLocal, "inLocal");
-    DumpTensor(outLocal, "outLocal");
+    DumpTensor(inLocal, 101, 8);
+    DumpTensor(outLocal, 102, 8);
     return;
 }
 ```

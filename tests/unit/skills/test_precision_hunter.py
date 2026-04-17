@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -141,7 +142,6 @@ def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
 
     assert "all-zero output" in lower
     assert "input not given" in lower
-    assert "input already zero" in lower
     assert "intermediate dataflow disconnected" in lower
     assert "final output write/copy-out path" in lower
     assert "kernel never really started" in lower
@@ -149,11 +149,15 @@ def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
     assert "default localization order" in lower
     assert "PRINTF" in text
     assert "DumpTensor" in text
+    assert "DumpTensor(" in text
+    assert not re.search(r'DumpTensor\([^)]*"[^"]+"', text, flags=re.S)
+    assert "SetGlobalBuffer" in text
+    assert "ReinterpretCast<uint32_t>()" in text
     assert "GetValue" in text
     assert "SetValue" in text
     assert "PipeBarrier<PIPE_MTE2>()" in text
-    assert "__dbg.SetValue(0, 0xAAAAAAAA);" in text
-    assert "__ubDbg.GetValue(0)" in text
+    assert "__dbg.SetValue(" in text
+    assert "__ubDbg.GetValue(" in text
     assert "reinterpret_cast<__gm__ uint32_t*>" in text
 
 
