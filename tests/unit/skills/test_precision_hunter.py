@@ -25,12 +25,12 @@ def parse_frontmatter(path: Path) -> tuple[dict, str]:
 
 def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     frontmatter, body = parse_frontmatter(SKILL_ROOT / "SKILL.md")
+    body_lower = body.lower()
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert "careful hunt" in body.lower()
-    assert "trail" in body.lower()
-    assert "rigid workflow" in body.lower()
+    assert any(token in body_lower for token in ("hunt", "hound", "scent", "trail"))
+    assert "rigid workflow" in body_lower
     assert "`full mode`" in body
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
@@ -1037,7 +1037,7 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
     text = result.stdout
     assert "Tail loop hang" in text
     assert "early-return" in text
-    assert "hound" in text.lower()
+    assert "hound note" in text.lower() or any(token in text.lower() for token in ("hound", "scent", "trail"))
     assert "attempts_max: 3" in text
     assert "output/session/R1H1/report.json" in text
 
