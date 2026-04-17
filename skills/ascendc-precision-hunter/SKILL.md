@@ -103,4 +103,8 @@ If any of the dispatch, merge, or recheck items is missing, do not present the r
 - [Memory Schema](references/memory-schema.md)
 - [Hypothesis Catalog](references/hypothesis-catalog.md)
 - [Observation Note](references/observation-note.md)
+- [AIC Error Note](references/aic-error-note.md)
+- [Hang Timeout Note](references/hang-timeout-note.md)
+- [All Zero Output Note](references/all-zero-output-note.md)
+- [Numeric Mismatch Note](references/numeric-mismatch-note.md)
 - [Escalation Protocol](references/escalation-protocol.md)

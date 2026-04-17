@@ -1,0 +1,24 @@
+# AIC Error Note
+
+## Symptom Signature
+
+- The operator aborts with an `AIC error`, invalid access, unsupported operation, or a runtime crash during launch or execution.
+- The failure usually appears before any meaningful result tensor can be trusted.
+
+## Common Buckets
+
+- invalid shape, tile, or offset calculation
+- unsupported dtype, layout, or op combination
+- queue or buffer misuse that leads to an out-of-bounds access
+- uninitialized input, output, or workspace path
+
+## Default Localization Order
+
+1. Confirm the exact failing op and the first bad stage.
+2. Check launch parameters, tiling, and address or offset math.
+3. Isolate the first invalid access or unsupported branch.
+4. Use [Observation Note](observation-note.md) when control flow or scalar state needs direct tracing.
+
+## When to Use Observation Note
+
+Use it when the crash site is still ambiguous after static review, or when you need to print the branch decision that selects the failing path.
