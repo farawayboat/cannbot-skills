@@ -1,0 +1,6 @@
+{
+  "name": "cannbot",
+  "version": "1.0.0",
+  "type": "module",
+  "main": ".opencode/plugins/cannbot.js"
+}
