@@ -388,38 +388,18 @@ std::string hcomStr(hcom);  // 深拷贝，与外部无关
 
 ### MC2-17: HCCL API参数约束验证 `[Host/Kernel]` `[红线]`
 
-**规则描述**：涉及HCCL通信API时，必须使用 `/ascendc-docs-search` skill 查阅官方文档，确认参数传递符合约束。
+**规则描述**：改动涉及HCCL通信API时，必须使用 `/ascendc-docs-search` skill 查阅官方文档，确认参数传递符合约束。
 
 **判定标准**：
-- 使用 `ascendc-docs-search` skill 查询HCCL API文档
+- 识别改动中涉及的HCCL相关API调用
+- 使用 `ascendc-docs-search` skill 查询对应API文档
 - 验证参数类型、取值范围、内存对齐要求
 - 验证数据类型支持列表
 - 验证同步机制和调用时机
 
-**必须查阅文档的API**：
-- `HcomAllGather` - 参数：sendBuff/recvBuff/count/dataType/root
-- `HcomAllReduce` - 参数：sendBuff/recvBuff/count/dataType/reduceOp
-- `HcomAllToAll` / `HcomAllToAllv` - 参数：sendBuff/recvBuff/sendCounts/recvCounts
-- `HcomReduceScatter` - 参数：sendBuff/recvBuff/count/dataType/reduceOp
-- `HcomBroadcast` - 参数：sendBuff/recvBuff/count/dataType/root
-
-**常见参数约束**：
-| 参数类型 | 约束项 | 说明 |
-|---------|-------|------|
-| count | 数据对齐 | 通常要求32字节对齐 |
-| dataType | 支持类型 | FP16/FP32/INT32等，不同API支持不同 |
-| root | 有效范围 | 0 ≤ root < worldSize |
-| reduceOp | 支持操作 | SUM/PROD/MAX/MIN等 |
-| buffer | 内存布局 | 连续、对齐、大小足够 |
-
-**正确做法**：
-```cpp
-// 检视时：查阅文档确认约束
-// 1. 调用 /ascendc-docs-search skill 查询 HcomAllGather
-// 2. 确认 count 参数是否满足对齐要求
-// 3. 确认 dataType 是否在支持列表中
-// 4. 确认 buffer 大小是否足够
-```
+**MC2常见HCCL相关API**：
+- **Kernel侧**：`GetHcclContext`、`Hccl`模板类、`InitV2`/`Finalize`/`Query`、`HcclReduceOp`、`HcclDataType`
+- **Host侧**：`Mc2CcTilingConfig::SetReduceType`、`Mc2CcTilingConfigBuilder::withReduceType`、`MC2HcomTopology`拓扑查询方法
 
 ---
 
@@ -435,7 +415,7 @@ std::string hcomStr(hcom);  // 深拷贝，与外部无关
 | 硬件约束 | `CCU`, `256`, `CheckHCCLSize`, `ALL_GATHER_HCCL_MEM_LIMIT` |
 | 安全 | `hcom`, `TASK_QUEUE_ENABLE`, `string`, `const char*` |
 | 编译规范 | `kernel_operator.h`, `ASC_DEVKIT_MAJOR` |
-| API使用 | `HcomAllGather`, `HcomAllReduce`, `HcomAllToAll`, `HcomReduceScatter` |
+| API使用 | `GetHcclContext`, `Hccl`, `InitV2`, `Finalize`, `Query`, `HcclReduceOp`, `Mc2CcTilingConfig` |
 
 ---
 
