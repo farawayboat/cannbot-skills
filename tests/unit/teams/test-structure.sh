@@ -79,6 +79,21 @@ done <<< "$(get_all_teams_with_paths)"
 echo ""
 
 # ============================================
+# Test 3: Global Uniqueness (T-STR-09)
+# ============================================
+print_section_header "Test: Name Uniqueness (T-STR-09)"
+
+uniq_pass=0
+uniq_fail=0
+if validate_global_uniqueness team; then
+    uniq_pass=1
+else
+    uniq_fail=1
+fi
+
+echo ""
+
+# ============================================
 # Summary
 # ============================================
 echo "========================================"
@@ -88,9 +103,10 @@ echo ""
 echo "  Total teams: $total_teams"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+echo -e "  Uniqueness:      ${GREEN}$uniq_pass passed${NC}, ${RED}$uniq_fail failed${NC}"
 echo ""
 
-if [ $((structure_fail + link_fail)) -gt 0 ]; then
+if [ $((structure_fail + link_fail + uniq_fail)) -gt 0 ]; then
     print_status_failed
     echo ""
     echo "Please fix the failed structure checks."

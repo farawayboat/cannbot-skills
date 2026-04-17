@@ -6,8 +6,9 @@
 
 - Claude Code CLI 或 OpenCode CLI
 - Bash 4.0+
-- Python 3.6+ (用于 Token 分析)
-- `jq` (可选，用于高级会话分析功能，如成本分析和工作流分析)
+- Python 3.6+（结构/内容校验器依赖，单元测试必需）
+- PyYAML（`pip install pyyaml`，用于解析 SKILL/AGENT 的 YAML frontmatter）
+- `jq`（可选，用于高级会话分析功能，如成本分析和工作流分析）
 
 ## 快速开始
 
@@ -54,7 +55,9 @@ tests/
 │   └── test-workflow-execution.sh
 │
 ├── lib/
-│   └── test-helpers.sh        # 测试辅助函数
+│   ├── test-helpers.sh        # 测试辅助函数（Bash 驱动层）
+│   ├── skill_validator.py     # 结构/内容校验器（PyYAML，发射 JSONL findings）
+│   └── rules.yaml             # 关键词表、保留前缀、反模式、opt-out 清单
 │
 ├── tools/
 │   ├── analyze-session.sh
@@ -89,17 +92,35 @@ tests/
 | S-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
 | S-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
 | S-STR-08 | 链接有效 | 必须 | test-structure.sh |
+| S-STR-09 | 文件名必须为 SKILL.md（区分大小写） | 必须 | test-structure.sh |
+| S-STR-10 | 目录名 kebab-case | 必须 | test-structure.sh |
+| S-STR-11 | skill 目录内无 README.md | 必须 | test-structure.sh |
+| S-STR-12 | frontmatter 无 XML 尖括号（安全） | 必须 | test-structure.sh |
+| S-STR-13 | SKILL.md < 5000 词（渐进披露） | 必须 | test-structure.sh |
+| S-STR-14 | scripts/ 语法校验 | 必须 | test-structure.sh |
+| S-STR-15 | name 无保留前缀（claude*/anthropic*） | 必须 | test-structure.sh |
+| S-STR-16 | 全局 name 唯一（跨仓库查重） | 必须 | test-structure.sh |
+| S-STR-17 | metadata 为 string→string | 必须 | test-structure.sh |
 | S-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | S-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | S-CON-03 | description包含触发条件 | 建议 | test-content.sh |
 | S-CON-04 | 命名符合前缀规范 | 必须 | test-content.sh |
+| S-CON-06 | 错误处理章节存在 | 必须* | test-content.sh |
+| S-CON-07 | 示例章节存在 | 必须* | test-content.sh |
+| S-CON-08 | 长文件链接 references/（渐进披露） | 建议 | test-content.sh |
+| S-CON-09 | description 三段式（动作+触发+关键词） | 建议 | test-content.sh |
+| S-CON-10 | description 无反模式短语 | 建议 | test-content.sh |
+
+\* S-CON-06/S-CON-07 默认为 error；可通过 `rules.yaml` 的 `content_strict_opt_out:` 列表对迁移期 skill 降级为 warning。
 
 #### Agents (unit/agents/)
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、name/description/mode字段、skills依赖、name/description格式、链接有效性 |
+| `test-structure.sh` | YAML格式、name/description/mode字段、skills依赖、name/description格式、链接有效性、全局唯一性 |
 | `test-content.sh` | name一致性、description触发关键词、命名前缀、核心职责 |
+
+> Agent 文件布局：扁平化 `agents/<name>.md`（发现过程会排除 `AGENTS.md` team 文件）。目录式 `agents/<name>/AGENT.md` 不是合法格式，不会被测试框架识别。
 
 #### Agents 测试规则详情
 
@@ -113,6 +134,8 @@ tests/
 | A-STR-06 | name格式正则验证 | 必须 | test-structure.sh |
 | A-STR-07 | description长度1-1024字符 | 必须 | test-structure.sh |
 | A-STR-08 | 链接有效 | 必须 | test-structure.sh |
+| A-STR-09 | 全局 name 唯一（跨仓库查重） | 必须 | test-structure.sh |
+| A-STR-10 | name 无保留前缀 | 必须 | test-structure.sh |
 | A-CON-01 | name与目录名一致 | 必须 | test-content.sh |
 | A-CON-02 | description包含触发关键词 | 必须 | test-content.sh |
 | A-CON-03 | 命名符合前缀规范 | 必须 | test-content.sh |
@@ -122,7 +145,7 @@ tests/
 
 | 测试文件 | 验证项 |
 |---------|--------|
-| `test-structure.sh` | YAML格式、description/mode/skills字段、依赖存在、description长度、链接有效性 |
+| `test-structure.sh` | YAML格式、description/mode/skills字段、依赖存在、description长度、链接有效性、全局唯一性（T-STR-09） |
 | `test-content.sh` | 目录命名格式、触发关键词、核心原则章节 |
 | `test-version.sh` | plugin.json SemVer 格式、Skill/Agent 变更检测、版本升级建议 |
 
@@ -191,6 +214,22 @@ tests/
 
 ## 测试辅助库
 
+### 架构
+
+结构/内容规则由 Python 层承担，Bash 仅作为驱动器：
+
+```
+test-*.sh (driver)  →  test-helpers.sh (bash wrapper)  →  skill_validator.py (PyYAML)
+                                                              ↓
+                                                        JSONL findings
+                                                              ↓
+                                       print_error / print_warn / print_pass
+```
+
+- `lib/skill_validator.py`：解析 YAML frontmatter（完整读取到闭合 `---`，不再受 `head -20` 限制）、按 `--subset={structure,content,all}` 执行规则、每条发现发射一行 `{"level","rule","file","msg"}` JSON。子命令：`parse`、`validate-skill`、`validate-agent`、`validate-team`、`check-uniqueness`。
+- `lib/rules.yaml`：关键词表、保留前缀、反模式短语、触发条件短语、`content_strict_opt_out` 迁移期豁免清单、`skill_max_words` 等阈值。调整规则敏感度请改这里，不要改 Python/Bash。
+- `lib/test-helpers.sh`：`_run_validator` 解析 JSONL 并分发打印；保留 shell 原生规则（如 `check_file_links` 使用 Python 子进程提取 Markdown 链接，修复原 `sed` URL 转义错误）；`get_all_agents_with_paths` 只发现扁平化 `agents/<name>.md`（目录式 `AGENT.md` 非法）；`get_all_skills_with_paths` / `get_all_teams_with_paths` 移除了 `maxdepth 4` 限制，仅 prune `.git` / `node_modules`。
+
 ### test-helpers.sh
 
 ```bash
@@ -215,11 +254,18 @@ assert_file_exists "/path/to/file" "test name"
 get_all_skills
 get_all_agents
 
-# 结构验证函数
-validate_skill_structure "/path/to/SKILL.md"    # S-STR-01 to S-STR-08
-validate_skill_content "/path/to/SKILL.md"      # S-CON-01 to S-CON-04
-validate_agent_structure "/path/to/AGENT.md"    # A-STR-01 to A-STR-08
-validate_agent_content "/path/to/AGENT.md"      # A-CON-01 to A-CON-04
+# 结构验证函数（由 lib/skill_validator.py 承担，Bash 层仅做分发与打印）
+validate_skill_structure "/path/to/SKILL.md"    # S-STR-01..17（--subset=structure）
+validate_skill_content "/path/to/SKILL.md"      # S-CON-01..10（--subset=content）
+validate_agent_structure "/path/to/<name>.md"   # A-STR-01..10
+validate_agent_content "/path/to/<name>.md"     # A-CON-01..04
+validate_team_structure "/path/to/AGENTS.md"    # T-STR-01..09
+validate_team_content "/path/to/AGENTS.md"      # T-CON-01..05
+
+# 全局唯一性（每个 category 调用一次）
+validate_global_uniqueness skill   # S-STR-16
+validate_global_uniqueness agent   # A-STR-09
+validate_global_uniqueness team    # T-STR-09
 
 # Session 分析
 find_recent_session [minutes_old]

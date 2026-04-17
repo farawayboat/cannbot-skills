@@ -43,7 +43,7 @@ for agent in $ALL_AGENTS; do
     agent_file=$(find_agent_file "$agent")
     
     if [ ! -f "$agent_file" ]; then
-        print_skip "$agent: AGENT.md not found"
+        print_skip "$agent: <name>.md not found"
         continue
     fi
     

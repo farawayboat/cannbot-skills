@@ -6,8 +6,12 @@
 # Rules tested:
 # - S-CON-01: name matches directory name
 # - S-CON-02: description contains trigger keywords
-# - S-CON-03: description contains trigger conditions (recommended)
+# - S-CON-03: description contains trigger conditions (REQUIRED: when to use)
 # - S-CON-04: naming follows prefix convention
+# - S-CON-05: instructions are specific and actionable
+# - S-CON-06: error handling / troubleshooting section exists
+# - S-CON-07: usage examples provided
+# - S-CON-08: progressive disclosure (long SKILL.md links to references/)
 # =============================================================================
 
 set -euo pipefail

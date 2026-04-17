@@ -12,6 +12,12 @@
 # - S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - S-STR-07: description length 1-1024 characters
 # - S-STR-08: All links point to existing files
+# - S-STR-09: File must be exactly SKILL.md (case-sensitive)
+# - S-STR-10: Directory name must be kebab-case
+# - S-STR-11: No README.md inside skill directory
+# - S-STR-12: No XML angle brackets in frontmatter (security)
+# - S-STR-13: SKILL.md under 5000 words (progressive disclosure)
+# - S-STR-14: scripts/ syntax validation
 # =============================================================================
 
 set -euo pipefail
@@ -79,6 +85,21 @@ done <<< "$(get_all_skills_with_paths)"
 echo ""
 
 # ============================================
+# Test 3: Global Uniqueness (S-STR-16)
+# ============================================
+print_section_header "Test: Name Uniqueness (S-STR-16)"
+
+uniq_pass=0
+uniq_fail=0
+if validate_global_uniqueness skill; then
+    uniq_pass=1
+else
+    uniq_fail=1
+fi
+
+echo ""
+
+# ============================================
 # Summary
 # ============================================
 echo "========================================"
@@ -88,9 +109,10 @@ echo ""
 echo "  Total skills: $total_skills"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+echo -e "  Uniqueness:      ${GREEN}$uniq_pass passed${NC}, ${RED}$uniq_fail failed${NC}"
 echo ""
 
-if [ $((structure_fail + link_fail)) -gt 0 ]; then
+if [ $((structure_fail + link_fail + uniq_fail)) -gt 0 ]; then
     print_status_failed
     echo ""
     echo "Please fix the failed structure checks."

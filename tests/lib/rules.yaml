@@ -1,0 +1,150 @@
+# =============================================================================
+# Validation rule tables for CANN Skills tests
+# =============================================================================
+# Loaded by tests/lib/skill_validator.py and sourced (informally) by
+# tests/lib/test-helpers.sh. Edit this file to tune rule sensitivity rather
+# than hacking the shell or Python code.
+# =============================================================================
+
+# Trigger-keyword vocabularies used by S-CON-02 / A-CON-02 / T-CON-02.
+skill_keywords:
+  - Ascend
+  - 算子
+  - Kernel
+  - Tiling
+  - 调试
+  - debug
+  - 测试
+  - test
+  - 性能
+  - perf
+  - 精度
+  - precision
+  - NPU
+  - 开发
+  - API
+  - ACLNN
+  - 运行时
+  - runtime
+
+team_keywords:
+  - 团队
+  - Team
+  - 协同
+  - 编排
+  - 流程
+  - 开发
+  - Agent
+  - 多Agent
+
+# Regex fragments matched against agent section headings (A-CON-04).
+agent_required_sections:
+  - 核心职责
+  - 概述
+  - 核心原则
+  - 核心工作流程
+  - Core Responsibilities
+  - Overview
+
+# Regex fragments matched against team section headings (T-CON-03).
+team_required_sections:
+  - 核心原则
+  - Core Principles
+
+# Trigger-condition phrases for S-CON-03 (description must say WHEN to use).
+trigger_condition_phrases:
+  - "use when"
+  - "when .*user"
+  - "when .*ask"
+  - "asks to"
+  - "if you"
+  - "当.*时"
+  - "触发条件"
+  - "使用场景"
+  - "适用于"
+  - "use for"
+  - "触发.*说"
+  - "触发[：:场景关键词]"
+  - "用于.*当"
+  - "触发[：:]"
+  - "当用户"
+  - "用户.*提到"
+  - "提及.*时"
+
+# Reserved name prefixes (S-STR-15 / A-STR-10 / T-STR-10). Case-insensitive.
+# Per Anthropic "Building Skills for Claude" guide: these prefixes are reserved
+# by Anthropic and must not be used by third-party skills/agents/teams.
+reserved_name_prefixes:
+  - claude
+  - anthropic
+
+# Lazy-description anti-patterns (S-CON-10 warning).
+# Exact phrases frowned upon by the PDF checklist as being too vague.
+anti_pattern_phrases:
+  - "Helps with projects"
+  - "Processes documents"
+  - "Implements the.*entity"
+  - "Does.*stuff"
+  - "General-purpose.*tool"
+  - "Assists with.*tasks"
+
+# Skills that may (temporarily) keep S-CON-06/S-CON-07 as warnings rather than
+# errors during the strictness rollout. Add entries here, file a follow-up
+# ticket, then drain over time.
+# NOTE: Bootstrapped from the pre-refactor inventory; goal is to SHRINK this
+# list by adding error-handling/examples sections to each skill.
+content_strict_opt_out:
+  - "ascendc-api-best-practices"
+  - "ascendc-code-review"
+  - "ascendc-direct-invoke-template"
+  - "ascendc-docs-gen"
+  - "ascendc-docs-search"
+  - "ascendc-env-check"
+  - "ascendc-npu-arch"
+  - "ascendc-precision-debug"
+  - "ascendc-registry-invoke-to-direct-invoke"
+  - "ascendc-runtime-debug"
+  - "ascendc-st-design"
+  - "ascendc-task-focus"
+  - "ascendc-tiling-design"
+  - "ascendc-ut-develop"
+  - "ascendc-whitebox-design"
+  - "model-infer-fusion"
+  - "model-infer-graph-mode"
+  - "model-infer-migrator"
+  - "model-infer-multi-stream"
+  - "model-infer-optimize"
+  - "model-infer-parallel-analysis"
+  - "model-infer-parallel-impl"
+  - "model-infer-precision-debug"
+  - "model-infer-prefetch"
+  - "model-infer-runtime-debug"
+  - "model-infer-superkernel"
+  - "ops-precision-standard"
+  - "ops-profiling"
+  - "ops-simulator"
+  - "perf-analyzer"
+  - "pypto-api-explore"
+  - "pypto-golden-generate"
+  - "pypto-intent-understand"
+  - "pypto-op-design"
+  - "pypto-op-develop"
+  - "pypto-op-perf-tune"
+  - "pypto-precision-compare"
+  - "pypto-precision-debug"
+  - "skill"
+  - "tilelang-api-best-practices"
+  - "tilelang-op-design"
+  - "tilelang-op-developer"
+  - "tilelang-programming-model-guide"
+  - "tilelang-review"
+  - "tune-frontend"
+  - "tune-incore"
+  - "tune-swimlane"
+
+# Progressive-disclosure thresholds.
+skill_max_words: 5000          # S-STR-13
+skill_long_line_threshold: 200 # S-CON-08 — files beyond this must link to references/
+skill_description_max: 1024    # S-STR-07
+skill_name_max: 64             # S-STR-05
+skill_compatibility_max: 500   # S-STR-07 extension

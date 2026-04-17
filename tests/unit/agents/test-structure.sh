@@ -48,7 +48,7 @@ for agent in $ALL_AGENTS; do
     agent_file=$(find_agent_file "$agent")
     
     if [ ! -f "$agent_file" ]; then
-        print_skip "$agent: AGENT.md not found"
+        print_skip "$agent: <name>.md not found"
         continue
     fi
     
@@ -79,6 +79,21 @@ done <<< "$(get_all_agents_with_paths)"
 echo ""
 
 # ============================================
+# Test 3: Global Uniqueness (A-STR-09)
+# ============================================
+print_section_header "Test: Name Uniqueness (A-STR-09)"
+
+uniq_pass=0
+uniq_fail=0
+if validate_global_uniqueness agent; then
+    uniq_pass=1
+else
+    uniq_fail=1
+fi
+
+echo ""
+
+# ============================================
 # Summary
 # ============================================
 echo "========================================"
@@ -88,9 +103,10 @@ echo ""
 echo "  Total agents: $total_agents"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+echo -e "  Uniqueness:      ${GREEN}$uniq_pass passed${NC}, ${RED}$uniq_fail failed${NC}"
 echo ""
 
-if [ $((structure_fail + link_fail)) -gt 0 ]; then
+if [ $((structure_fail + link_fail + uniq_fail)) -gt 0 ]; then
     print_status_failed
     echo ""
     echo "Please fix the failed structure checks."
