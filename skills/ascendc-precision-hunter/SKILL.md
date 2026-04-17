@@ -102,5 +102,5 @@ If any of the dispatch, merge, or recheck items is missing, do not present the r
 - [Recheck Rules](references/recheck-rules.md)
 - [Memory Schema](references/memory-schema.md)
 - [Hypothesis Catalog](references/hypothesis-catalog.md)
-- [Observation Playbook](references/observation-playbook.md)
+- [Observation Note](references/observation-note.md)
 - [Escalation Protocol](references/escalation-protocol.md)
