@@ -28,6 +28,8 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
+    assert "careful hunt" in body.lower()
+    assert "trail" in body.lower()
     assert "rigid workflow" in body.lower()
     assert "`full mode`" in body
     assert "scripts/state_cli.py" in body
@@ -1035,6 +1037,7 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
     text = result.stdout
     assert "Tail loop hang" in text
     assert "early-return" in text
+    assert "hound" in text.lower()
     assert "attempts_max: 3" in text
     assert "output/session/R1H1/report.json" in text
 

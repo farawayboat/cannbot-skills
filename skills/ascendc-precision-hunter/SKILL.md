@@ -6,6 +6,7 @@ description: Use when Ascend C operators show precision mismatch, AIC error, han
 # AscendC Precision Hunter
 
 Use this skill for multi-hypothesis localization of AscendC precision regressions and operator-level runtime anomalies.
+Treat it as a careful hunt: the master follows the trail, the hounds stay on scent, and evidence decides the result.
 
 ## Workflow Contract
 
