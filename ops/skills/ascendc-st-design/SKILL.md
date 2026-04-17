@@ -255,6 +255,39 @@ python skills/ascendc-st-design/scripts/generate_test_cases.py \
     --verbose
 ```
 
+**可选参数**：
+- `--md-file`: 接口文档路径（用于判断搬运类算子，自动从参数定义路径推断）
+- `--aclnn-name`: 算子名称（默认从文件路径中提取）
+- `--target-count N`: L1目标用例数量（默认500）
+- `--seed N`: 随机数种子（用于复现L1补齐）
+- `--report-output`: 覆盖度报告文件名
+- `--case-output`: 测试用例文件名
+
+**`--md-file` 和 `--aclnn-name` 使用示例**：
+
+```bash
+# 示例1: 指定接口文档路径，用于判断搬运类算子
+python skills/ascendc-st-design/scripts/generate_test_cases.py \
+    ops-math/math/add/tests/st/design/03_参数定义.yaml \
+    ops-math/math/add/tests/st/design/04_测试因子.yaml \
+    ops-math/math/add/tests/st/design/07_因子值.csv \
+    ops-math/math/add/tests/st/testcases/ \
+    --level L0 \
+    --md-file "ops-math/math/add/docs/aclnnAdd&aclnnInplaceAdd.md" \
+    --verbose
+
+# 示例2: 指定算子名称（当参数定义路径无法推断时）
+python skills/ascendc-st-design/scripts/generate_test_cases.py \
+    custom_path/03_参数定义.yaml \
+    custom_path/04_测试因子.yaml \
+    custom_path/07_因子值.csv \
+    custom_path/testcases/ \
+    --level L0 \
+    --aclnn-name aclnnAdd \
+    --md-file "docs/aclnnAdd.md" \
+    --verbose
+```
+
 **超时设置**：在调用 Bash 工具时设置 `timeout=300000`（5分钟）
 
 **用例级别说明**：
