@@ -16,6 +16,8 @@ Until the user answers, the session is waiting for `multi-agent mode` authorizat
 To declare `multi-agent mode`, the session must have:
 
 - a declared symptom kind
+- one completed symptom-specific scout observation before dispatch
+- the symptom reclassified if the scout evidence contradicts the current symptom kind
 - `1-3` mutually distinct hypotheses
 - one isolated workspace per hypothesis
 - one dispatched subagent per hypothesis

@@ -35,6 +35,8 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "`single-agent mode`" in body
     assert "`full mode`" not in body
     assert "`degraded mode`" not in body
+    assert "symptom-specific scout" in body
+    assert "reclassify before building hypotheses" in body
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
     assert "scripts/memory_bridge.py" in body
@@ -164,6 +166,37 @@ def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
     assert "__dbg.SetValue(" in text
     assert "__ubDbg.GetValue(" in text
     assert "reinterpret_cast<__gm__ uint32_t*>" in text
+
+
+def test_precision_hunter_requires_symptom_scout_before_multi_agent_dispatch() -> None:
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
+    catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+
+    assert "symptom-specific scout" in workflow
+    assert "before building hypotheses or dispatching subagents" in workflow
+    assert "reclassify the symptom" in workflow
+    assert "return to step 2" in workflow
+    assert "completed symptom-specific scout observation before dispatch" in runtime_modes
+    assert "reclassified if the scout evidence contradicts the current symptom kind" in runtime_modes
+    assert "Do not build hypotheses until the active note's pre-dispatch scout is complete." in catalog
+
+
+def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:
+    aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
+    hang = (SKILL_ROOT / "references" / "hang-timeout-note.md").read_text(encoding="utf-8")
+    all_zero = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
+    numeric = (SKILL_ROOT / "references" / "numeric-mismatch-note.md").read_text(encoding="utf-8")
+
+    for text in (aic, hang, all_zero, numeric):
+        assert "## Pre-Dispatch Scout" in text
+        assert "## Reclassification Triggers" in text
+
+    assert "partial-zero or partially correct output is not an all-zero run" in all_zero.lower()
+    assert "`numeric_mismatch`" in all_zero
+    assert "`mixed`" in all_zero
+    assert "partial-zero outputs or partially correct regions belong here" in numeric.lower()
+    assert "first wrong region" in numeric.lower()
 
 
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"

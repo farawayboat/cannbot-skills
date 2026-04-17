@@ -4,6 +4,7 @@
 
 - The operator completes and produces values, but they differ from the reference.
 - The output usually has the right shape and nonzero signal, but one or more elements drift.
+- Partial-zero outputs or partially correct regions belong here once you can prove the run is not globally all-zero.
 
 ## Common Buckets
 
@@ -19,6 +20,17 @@
 2. Compare the last correct intermediate tensor against the first wrong one.
 3. Narrow to tiling, tail, offset, or precision-sensitive math.
 4. Use [Observation Note](observation-note.md) when you need targeted dumps or scalar prints to isolate the divergence.
+
+## Pre-Dispatch Scout
+
+Before multi-agent dispatch, identify one first wrong region and one last-correct anchor that proves where the divergence begins.
+Do not dispatch hounds on a numeric mismatch theory until you can point to the first wrong region instead of only saying "the output is wrong."
+
+## Reclassification Triggers
+
+- If no live region exists and the output is globally zero or missing, reclassify to `no_output` or `mixed`.
+- If the run now crashes instead of completing, reclassify to `aic_error`.
+- If the run stops completing and the dominant symptom becomes a stall, reclassify to `hang_timeout`.
 
 ## When to Use Observation Note
 
