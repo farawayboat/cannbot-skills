@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -24,26 +25,42 @@ def parse_frontmatter(path: Path) -> tuple[dict, str]:
 
 def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     frontmatter, body = parse_frontmatter(SKILL_ROOT / "SKILL.md")
+    body_lower = body.lower()
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert "planned workflow entry points" in body.lower()
-    assert "later implementation tasks" in body.lower()
-    assert "future" in body.lower()
+    assert any(token in body_lower for token in ("hunt", "hound", "scent", "trail"))
+    assert "rigid workflow" in body_lower
+    assert "`multi-agent mode`" in body
+    assert "`single-agent mode`" in body
+    assert "`full mode`" not in body
+    assert "`degraded mode`" not in body
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
-    assert "references/observation-playbook.md" in body
+    assert "scripts/memory_bridge.py" in body
+    assert "references/runtime-modes.md" in body
+    assert "references/observation-note.md" in body
+    assert "references/aic-error-note.md" in body
+    assert "references/hang-timeout-note.md" in body
+    assert "references/all-zero-output-note.md" in body
+    assert "references/numeric-mismatch-note.md" in body
+    assert "references/observation-playbook.md" not in body
 
 
 def test_precision_hunter_reference_and_asset_files_exist() -> None:
     expected = [
         SKILL_ROOT / "references" / "workflow.md",
+        SKILL_ROOT / "references" / "runtime-modes.md",
         SKILL_ROOT / "references" / "subagent-contract.md",
         SKILL_ROOT / "references" / "recheck-rules.md",
         SKILL_ROOT / "references" / "memory-schema.md",
-        SKILL_ROOT / "references" / "hypothesis-catalog.md",
-        SKILL_ROOT / "references" / "observation-playbook.md",
         SKILL_ROOT / "references" / "escalation-protocol.md",
+        SKILL_ROOT / "references" / "hypothesis-catalog.md",
+        SKILL_ROOT / "references" / "observation-note.md",
+        SKILL_ROOT / "references" / "aic-error-note.md",
+        SKILL_ROOT / "references" / "hang-timeout-note.md",
+        SKILL_ROOT / "references" / "all-zero-output-note.md",
+        SKILL_ROOT / "references" / "numeric-mismatch-note.md",
         SKILL_ROOT / "assets" / "schemas" / "state.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "hypothesis.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json",
@@ -52,6 +69,7 @@ def test_precision_hunter_reference_and_asset_files_exist() -> None:
     ]
     missing = [str(path.relative_to(REPO_ROOT)) for path in expected if not path.exists()]
     assert missing == []
+    assert not (SKILL_ROOT / "references" / "observation-playbook.md").exists()
 
 
 def test_precision_hunter_state_schema_declares_required_fields() -> None:
@@ -104,11 +122,48 @@ def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> N
     contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
     schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
 
-    assert "build or run evidence" in contract
-    assert "at least one of the two per attempt" in contract
+    assert "at least one of `build_log_ref` or `run_log_ref`" in contract
     assert "build fails before execution" in contract
     assert "build succeeds and the run fails" in contract
     assert schema["properties"]["attempts"]["items"]["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]
+
+
+def test_precision_hunter_documents_memory_read_before_hypothesis_build() -> None:
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    memory_schema = (SKILL_ROOT / "references" / "memory-schema.md").read_text(encoding="utf-8")
+
+    assert "Read relevant memory" in workflow
+    assert "Build `1-3` mutually distinct hypotheses" in workflow
+    assert workflow.index("Read relevant memory") < workflow.index("Build `1-3` mutually distinct hypotheses")
+    assert "Grep memory/" in memory_schema
+    assert "memory/CATALOG.md" in memory_schema
+    assert "memory_hits_used" in memory_schema
+    assert "master agent" in memory_schema.lower()
+
+
+def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
+    text = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
+    lower = text.lower()
+
+    assert "all-zero output" in lower
+    assert "input not given" in lower
+    assert "intermediate dataflow disconnected" in lower
+    assert "final output write/copy-out path" in lower
+    assert "kernel never really started" in lower
+    assert "tiling error causes effective loop count to be zero" in lower
+    assert "default localization order" in lower
+    assert "PRINTF" in text
+    assert "DumpTensor" in text
+    assert "DumpTensor(" in text
+    assert not re.search(r'DumpTensor\([^)]*"[^"]+"', text, flags=re.S)
+    assert "SetGlobalBuffer" in text
+    assert "ReinterpretCast<uint32_t>()" in text
+    assert "GetValue" in text
+    assert "SetValue" in text
+    assert "PipeBarrier<PIPE_MTE2>()" in text
+    assert "__dbg.SetValue(" in text
+    assert "__ubDbg.GetValue(" in text
+    assert "reinterpret_cast<__gm__ uint32_t*>" in text
 
 
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
@@ -985,6 +1040,7 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
     text = result.stdout
     assert "Tail loop hang" in text
     assert "early-return" in text
+    assert "hound note" in text.lower() or any(token in text.lower() for token in ("hound", "scent", "trail"))
     assert "attempts_max: 3" in text
     assert "output/session/R1H1/report.json" in text
 

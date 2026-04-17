@@ -1,20 +1,15 @@
 # Hypothesis Catalog
 
-Use up to three hypotheses per round. Pick mutually distinct root-cause theories.
+Use this as the symptom-to-note index before building hypotheses.
 
-## Numeric Mismatch
+## Symptom Index
 
-- tiling parameter mismatch
-- layout or tail handling bug
-- copy in or copy out offset error
-- precision loss in a critical intermediate value
+- `aic_error` -> [AIC Error Note](aic-error-note.md)
+- `hang_timeout` -> [Hang Timeout Note](hang-timeout-note.md)
+- `no_output` or all-zero output -> [All Zero Output Note](all-zero-output-note.md)
+- `numeric_mismatch` -> [Numeric Mismatch Note](numeric-mismatch-note.md)
+- `mixed` -> start with the note for the dominant symptom, then use the next matching note if the first path is refuted
 
-## Runtime Anomaly
+## Using Observation Note
 
-- `AIC error` caused by invalid access or unsupported operation
-- hang or timeout caused by queue or pipeline deadlock
-- no-output caused by an early exit or a write path that never runs
-
-## Observation Strategy
-
-Each hypothesis should name the first observation, the expected signal, and the fallback observation if the first signal is absent.
+Use [Observation Note](observation-note.md) when a hypothesis needs a concrete `PRINTF`, `DumpTensor`, or `GetValue/SetValue` plan.
