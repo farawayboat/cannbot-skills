@@ -1,26 +1,74 @@
 ---
 name: ascendc-precision-hunter
-description: Ascend C 精度 / runtime 调试技能。触发：精度不对、AIC error、hang、timeout、no-output，或需要用 PRINTF / DumpTensor / GetValue/SetValue 排查算子问题。
+description: Use when Ascend C operators show precision mismatch, AIC error, hang, timeout, no output, or need PRINTF / DumpTensor / GetValue/SetValue to localize operator-level issues.
 ---
 
 # AscendC Precision Hunter
 
 Use this skill for multi-hypothesis localization of AscendC precision regressions and operator-level runtime anomalies.
 
+## Workflow Contract
+
+This is a rigid workflow. It is not a checklist-only reference and not a menu of optional techniques.
+
+Default execution is `full mode`: one master agent plus `1-3` subagents, with one isolated workspace and one dispatched subagent per active hypothesis.
+If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
+
+## Runtime Gate
+
+Decide the runtime path before starting the loop:
+
+1. If the environment can dispatch subagents and isolate per-hypothesis workspaces, and the user has not forbidden that, run `full mode`.
+2. If the runtime requires explicit user authorization before dispatching subagents, ask first. Do not silently downgrade.
+3. Enter `degraded mode` only when subagent dispatch or workspace isolation is actually unavailable, denied by the user, or blocked by platform policy.
+
+`degraded mode` is not complete execution. It may produce only provisional or partial conclusions and must state why `full mode` was unavailable.
+
+## Mode Boundaries
+
+`full mode` requires all of the following:
+
+- symptom classification into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`
+- one master-led memory recall pass using the `memory` skill protocol
+- selected memory hits recorded in `state.json.memory_hits_used`
+- `1-3` mutually distinct hypotheses
+- one isolated workspace per hypothesis
+- one dispatched subagent per hypothesis
+- structured child reports merged by the master
+- clean-workspace recheck before any `confirmed_*` claim
+- final closeout that preserves refuted paths and surviving guidance
+
+`degraded mode` is allowed only when the runtime gate blocks `full mode`.
+In `degraded mode`:
+
+- explicitly label the session as `degraded mode`
+- state the blocking reason
+- state which `full mode` steps were skipped
+- present results as provisional or partial only
+- do not claim the skill was fully executed
+- do not claim `confirmed_fixed` or `confirmed_unblocked`
+
+Only `full mode` plus clean recheck may close a session as `confirmed_fixed` or `confirmed_unblocked`.
+
+## Runtime Assets
+
+Current shipped helpers:
+
+- `scripts/state_cli.py` for session state lifecycle
+- `scripts/workspace_helper.py` for preparing isolated per-hypothesis workspaces
+- `scripts/render_subagent_prompt.py` for subagent prompt rendering
+- `scripts/report_merge.py` for merging structured child reports
+- `scripts/recheck_runner.py` for clean-workspace recheck execution
+- `scripts/snapshot_diff.py` for per-workspace diff evidence
+- `scripts/memory_bridge.py` for writing outcomes back to `memory`
+
+Memory read follows the shared `memory` skill protocol: `Grep memory/` first, then `memory/CATALOG.md` when the topic is broad, then open the concrete candidate notes. `ascendc-precision-hunter` does not define a separate memory query script.
+
+Workspace isolation may use `scripts/workspace_helper.py` or the runtime's native isolation mechanism, as long as each active hypothesis gets its own isolated workspace.
+
 ## Core Rule
 
 The runtime dependency is only `memory`. Do not rely on other precision skills at runtime.
-
-## Planned Workflow Entry Points
-
-The following entrypoints are part of the later implementation tasks and are documented here so the workflow boundary is explicit:
-This scaffold is future-facing; the scripts below are not created in Task 1.
-
-1. Session state lifecycle helper: `scripts/state_cli.py`
-2. Workspace isolation helper: `scripts/workspace_helper.py`
-3. Attempt diff snapshot helper: `scripts/snapshot_diff.py`
-4. Clean recheck runner: `scripts/recheck_runner.py`
-5. Memory bridge helper: `scripts/memory_bridge.py`
 
 ## Allowed Observation Tools
 
@@ -29,9 +77,27 @@ This scaffold is future-facing; the scripts below are not created in Task 1.
 - `GetValue/SetValue` for mirroring small values into debug output
 - Binary search commenting, early-return, and checkpoint-style instrumentation
 
+## Execution Self-Check
+
+Before claiming the skill ran, verify:
+
+- the symptom was classified
+- relevant `memory` was read with the `memory` skill protocol before building hypotheses
+- selected memory hits were recorded in `state.json.memory_hits_used`, or the no-hit outcome was stated
+- `1-3` mutually distinct hypotheses were listed
+- the current mode was explicitly declared
+- each active hypothesis had an isolated workspace prepared
+- each active hypothesis had a dispatched subagent, or the missing-dispatch reason was stated
+- child reports were merged, or the degraded-mode limitation was stated
+- any `confirmed_*` claim has a clean recheck
+- final closeout preserves refuted evidence and next-step guidance
+
+If any of the dispatch, merge, or recheck items is missing, do not present the run as completed `full mode`.
+
 ## References
 
 - [Workflow](references/workflow.md)
+- [Runtime Modes](references/runtime-modes.md)
 - [Subagent Contract](references/subagent-contract.md)
 - [Recheck Rules](references/recheck-rules.md)
 - [Memory Schema](references/memory-schema.md)

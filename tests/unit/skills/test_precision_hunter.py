@@ -27,17 +27,19 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert "planned workflow entry points" in body.lower()
-    assert "later implementation tasks" in body.lower()
-    assert "future" in body.lower()
+    assert "rigid workflow" in body.lower()
+    assert "`full mode`" in body
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
+    assert "scripts/memory_bridge.py" in body
+    assert "references/runtime-modes.md" in body
     assert "references/observation-playbook.md" in body
 
 
 def test_precision_hunter_reference_and_asset_files_exist() -> None:
     expected = [
         SKILL_ROOT / "references" / "workflow.md",
+        SKILL_ROOT / "references" / "runtime-modes.md",
         SKILL_ROOT / "references" / "subagent-contract.md",
         SKILL_ROOT / "references" / "recheck-rules.md",
         SKILL_ROOT / "references" / "memory-schema.md",
@@ -104,11 +106,23 @@ def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> N
     contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
     schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
 
-    assert "build or run evidence" in contract
-    assert "at least one of the two per attempt" in contract
+    assert "at least one of `build_log_ref` or `run_log_ref`" in contract
     assert "build fails before execution" in contract
     assert "build succeeds and the run fails" in contract
     assert schema["properties"]["attempts"]["items"]["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]
+
+
+def test_precision_hunter_documents_memory_read_before_hypothesis_build() -> None:
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    memory_schema = (SKILL_ROOT / "references" / "memory-schema.md").read_text(encoding="utf-8")
+
+    assert "Read relevant memory" in workflow
+    assert "Build `1-3` mutually distinct hypotheses" in workflow
+    assert workflow.index("Read relevant memory") < workflow.index("Build `1-3` mutually distinct hypotheses")
+    assert "Grep memory/" in memory_schema
+    assert "memory/CATALOG.md" in memory_schema
+    assert "memory_hits_used" in memory_schema
+    assert "master agent" in memory_schema.lower()
 
 
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
