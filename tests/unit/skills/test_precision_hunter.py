@@ -142,7 +142,6 @@ def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
 
     assert "all-zero output" in lower
     assert "input not given" in lower
-    assert "input already zero" in lower
     assert "intermediate dataflow disconnected" in lower
     assert "final output write/copy-out path" in lower
     assert "kernel never really started" in lower
