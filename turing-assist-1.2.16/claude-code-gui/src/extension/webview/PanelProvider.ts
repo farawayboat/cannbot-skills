@@ -452,6 +452,26 @@ export class PanelProvider {
             });
         });
 
+        // 监听 Team 模式服务器重启事件（enter/exit team 后触发）
+        this._openCodeService.on("teamModeServerRestarted", (data: any) => {
+            console.log("[PanelProvider] OpenCode teamModeServerRestarted:", data);
+            this._postMessage({
+                type: "opencode.teamModeServerRestarted",
+            });
+        });
+
+        // 监听 Team 模式就绪事件（API 确认后发射，包含最新的 agents/config/vcs/skills 数据）
+        this._openCodeService.on("teamModeReady", (data: any) => {
+            console.log("[PanelProvider] OpenCode teamModeReady:", data);
+            this._postMessage({
+                type: "opencode.teamModeReady",
+                agents: data?.agents || [],
+                config: data?.config || null,
+                vcs: data?.vcs || null,
+                skills: data?.skills || [],
+            });
+        });
+
         // 监听连接成功
         this._openCodeService.on("connected", (data: any) => {
             console.log("[PanelProvider] OpenCode connected:", data);

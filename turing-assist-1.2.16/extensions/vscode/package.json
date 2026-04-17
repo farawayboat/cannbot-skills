@@ -22,6 +22,9 @@
   "engines": {
     "vscode": "^1.70.0"
   },
+  "enabledApiProposals": [
+    "extensionRuntime"
+  ],
   "galleryBanner": {
     "color": "#1E1E1E",
     "theme": "dark"

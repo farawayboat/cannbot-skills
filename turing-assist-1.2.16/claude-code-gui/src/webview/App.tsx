@@ -262,6 +262,8 @@ export const App: React.FC = () => {
         enabled: true,
         handlers,
         onUnhandledMessage: (msg) => {
+            const silentTypes = ["opencode.teamModeReady", "opencode.teamExited"];
+            if (msg?.type && silentTypes.includes(msg.type)) return;
             console.warn("Unhandled message:", msg);
         },
     });

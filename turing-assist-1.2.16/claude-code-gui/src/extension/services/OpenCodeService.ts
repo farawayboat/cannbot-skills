@@ -1868,6 +1868,7 @@ export class OpenCodeService extends EventEmitter {
             description?: string;
             mode?: string;
             hidden?: boolean;
+            builtIn?: boolean;
             color?: string;
             model?: { providerID: string; modelID: string };
             variant?: string;
@@ -1880,15 +1881,17 @@ export class OpenCodeService extends EventEmitter {
         try {
             const result = await this._client.app.agents();
             const data = (result.data ?? []) as any[];
-            // 过滤出主要的、非隐藏的 agent
+            console.log("[OpenCodeService] getAgents 原始数据:", JSON.stringify(data, null, 2));
+            // 过滤：非隐藏 + (primary/all 模式 或 内置 agent)
             return data
-                .filter((a) => (a.mode === "primary" || a.mode === "all") && !a.hidden)
+                .filter((a) => !a.hidden && ((a.mode === "primary" || a.mode === "all") || a.builtIn))
                 .map((a) => ({
                     name: a.name,
                     title: a.title,
                     description: a.description,
                     mode: a.mode,
                     hidden: a.hidden,
+                    builtIn: a.builtIn,
                     color: a.color,
                     model: a.model,
                     variant: a.variant,
@@ -4397,6 +4400,12 @@ ${skillContent}`;
             // 5. 保存 team 信息用于退出时清理
             this._activeTeamDir = teamDir;
 
+            // 5. 先发射 teamModeServerRestarted 事件（通知前端清空 stale 数据、重置请求标志）
+            // 必须在 restartServer() 之前发射，因为 restartServer() 会触发 connectionStatusChanged('connected')
+            // 如果先重启再清空，前端会在重启后立即发请求（拿到旧数据），然后才清空标志
+            console.log("[OpenCodeService] 步骤5: 发射 teamModeServerRestarted 事件");
+            this.emit("teamModeServerRestarted", {});
+
             // 6. 重启 OpenCode 服务（cwd 不变，仍为用户工作区）
             console.log("[OpenCodeService] 步骤6: 重启 OpenCode 服务，cwd =", this._cwd);
             await this.restartServer();
@@ -4407,12 +4416,13 @@ ${skillContent}`;
             // 前端收到 teamEntered 后会立即发 getConfig/getAgents/getVcsInfo 等请求
             // 如果服务器还没完全初始化，这些请求会 fetch failed
             console.log("[OpenCodeService] 步骤6b: 验证服务器 API 就绪...");
+            let agentsData: any[] = [];
             for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
                 try {
                     await this.getConfig();
                     // 同时验证 agents 端点，确保服务器已完成 agent 文件加载
-                    await this.getAgents();
-                    console.log(`[OpenCodeService] 服务器 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10)`);
+                    agentsData = await this.getAgents();
+                    console.log(`[OpenCodeService] 服务器 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}`);
                     break;
                 } catch {
                     console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
@@ -4420,8 +4430,21 @@ ${skillContent}`;
                 }
             }
 
-            // 7. 触发 teamModeChanged 事件
-            console.log("[OpenCodeService] 步骤7: 触发 teamModeChanged");
+            // 7. 发射 teamModeReady 事件（带已确认的就绪数据）
+            // 这确保前端收到的数据是有效的，而不是在 server 重启过程中请求到的空数据
+            const configData = await this.getConfig().catch(() => null);
+            const vcsData = await this.getVcsInfo().catch(() => null);
+            const skillsData = await this.getSkills().catch(() => []);
+            console.log("[OpenCodeService] 步骤7: 发射 teamModeReady 事件");
+            this.emit("teamModeReady", {
+                agents: agentsData,
+                config: configData,
+                vcs: vcsData,
+                skills: skillsData,
+            });
+
+            // 8. 触发 teamModeChanged 事件
+            console.log("[OpenCodeService] 步骤8: 触发 teamModeChanged");
             this.emit("teamModeChanged", {
                 isTeamMode: true,
                 teamName,
@@ -4538,11 +4561,43 @@ ${skillContent}`;
             // 4. 清除 team 状态
             this._activeTeamDir = null;
 
-            // 4. 重启 OpenCode 服务
+            // 4. 先发射 teamModeServerRestarted 事件（通知前端清空 stale 数据）
+            // 必须在 restartServer() 之前，防止前端在重启后立即发请求
+            console.log("[OpenCodeService] 步骤4: 发射 teamModeServerRestarted 事件");
+            this.emit("teamModeServerRestarted", {});
+
+            // 5. 重启 OpenCode 服务
             console.log("[OpenCodeService] 重启 OpenCode 服务...");
             await this.restartServer();
 
-            // 5. 触发 teamModeChanged 事件
+            // 6. 验证服务器 API 就绪，获取最新数据
+            console.log("[OpenCodeService] 步骤6: 验证服务器 API 就绪...");
+            let agentsData: any[] = [];
+            for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
+                try {
+                    await this.getConfig();
+                    agentsData = await this.getAgents();
+                    console.log(`[OpenCodeService] 退出 Team 模式 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}`);
+                    break;
+                } catch {
+                    console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
+                    await new Promise(r => setTimeout(r, 500));
+                }
+            }
+
+            // 7. 发射 teamModeReady 事件（带已确认的就绪数据）
+            const configData = await this.getConfig().catch(() => null);
+            const vcsData = await this.getVcsInfo().catch(() => null);
+            const skillsData = await this.getSkills().catch(() => []);
+            console.log("[OpenCodeService] 步骤7: 发射 teamModeReady 事件");
+            this.emit("teamModeReady", {
+                agents: agentsData,
+                config: configData,
+                vcs: vcsData,
+                skills: skillsData,
+            });
+
+            // 8. 触发 teamModeChanged 事件
             this.emit("teamModeChanged", {
                 isTeamMode: false,
             });

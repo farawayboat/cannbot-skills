@@ -1640,6 +1640,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
     // 追踪是否已请求过工具栏数据
     const hasRequestedToolbarDataRef = useRef(false);
 
+    // 追踪是否处于 team 模式切换中（server 重启期间）
+    // 此标志不被 disconnect 重置，用于阻止 useEffect 在重启期间发送空请求
+    const teamModeTransitionRef = useRef(false);
+
     // 追踪是否已请求过历史消息
     const hasRequestedHistoryRef = useRef(false);
 
@@ -1662,6 +1666,7 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                 activeMode
             });
             hasRequestedToolbarDataRef.current = false;
+            teamModeTransitionRef.current = false;
             hasRequestedHistoryRef.current = false;
             hasLoadedSessionsRef.current = false;  // 重置会话加载状态
             // 同时重置 store 中的 hasRequestedSession
@@ -1704,8 +1709,10 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
         }
 
         // 只请求一次，且需要 vscode 环境
+        // 如果处于 team 切换中，跳过（数据将由 teamModeReady 填充）
         if (
             hasRequestedToolbarDataRef.current ||
+            teamModeTransitionRef.current ||
             typeof window === "undefined" ||
             !(window as any).vscode
         ) {
@@ -2884,6 +2891,39 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
                     deleteBackupRef.current.delete(`${sessionId}:${messageId}:${partId}`);
                 }
             }
+
+            // 处理 Team 模式服务器重启事件
+            // 标记 team 切换进行中，阻止 useEffect 在 server 重启期间发送空请求
+            if (message && message.type === "opencode.teamModeServerRestarted") {
+                console.log("[ChatView] 处理 teamModeServerRestarted: 标记切换中，等待 teamModeReady");
+                teamModeTransitionRef.current = true;
+                hasRequestedToolbarDataRef.current = true; // 阻止 useEffect
+
+                // 清空本地 skills 状态（skills 与 team 强相关）
+                setSkills([]);
+            }
+
+            // 处理 Team 模式就绪事件：使用后端已确认的就绪数据填充工具栏
+            // 这个事件在 server 重启完成且 API 就绪后发射，数据是有效的
+            if (message && message.type === "opencode.teamModeReady") {
+                console.log("[ChatView] 处理 teamModeReady: agents =", message.agents?.length || 0);
+
+                setAgents(message.agents || []);
+                setConfigData(message.config || null);
+                setVcsData(message.vcs || null);
+                setSkills(message.skills || []);
+
+                // 标记 team 切换完成，允许后续正常的工具栏请求
+                hasRequestedToolbarDataRef.current = true;
+                teamModeTransitionRef.current = false;
+
+                // server 重启后重新获取 providers（重启后 providers 列表可能更新）
+                if (typeof window !== "undefined" && (window as any).vscode) {
+                    (window as any).vscode.postMessage({
+                        type: "opencode.getProviders",
+                    });
+                }
+            }
         };
     }, [
         directory,
@@ -3093,9 +3133,14 @@ export const ChatView: React.FC<ChatViewProps> = ({ directory, onConnectionChang
             )
         ) {
             // 连接断开时，重置请求状态，以便重连后能重新请求数据
-            console.log("[ChatView] 连接断开，重置请求状态");
-            hasRequestedToolbarDataRef.current = false;
-            hasRequestedHistoryRef.current = false;
+            // 但如果处于 team 切换中，保持标志不变，等 teamModeReady 来填充数据
+            if (!teamModeTransitionRef.current) {
+                console.log("[ChatView] 连接断开，重置请求状态");
+                hasRequestedToolbarDataRef.current = false;
+                hasRequestedHistoryRef.current = false;
+            } else {
+                console.log("[ChatView] 连接断开，但处于 team 切换中，保持请求标志");
+            }
 
             if (reconnectAttemptsRef.current < maxReconnectAttempts) {
                 const delay = Math.pow(2, reconnectAttemptsRef.current) * 1000; // 指数退避: 1s, 2s, 4s
