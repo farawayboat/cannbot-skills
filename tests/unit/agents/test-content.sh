@@ -4,23 +4,21 @@
 # =============================================================================
 # Validates content quality for all agents.
 # Rules tested:
-# - A-CON-01: name matches directory name
+# - A-CON-01: name matches directory/file name
 # - A-CON-02: description contains trigger keywords
-# - A-CON-03: naming follows prefix convention
-# - A-CON-04: has core responsibilities section
-# - A-CON-05: has responsibility boundary (recommended)
+# - A-CON-03: description contains trigger conditions (warning: REQUIRED: when to use)
+# - A-CON-04: instructions are specific and actionable (warning)
+# - A-CON-05: error handling / troubleshooting section exists (warning)
+# - A-CON-06: usage examples provided (warning)
+# - A-CON-07: progressive disclosure (long files link to references/) (warning)
+# - A-CON-08: description 三段式（动作+触发+关键词）(warning)
+# - A-CON-09: description 无反模式短语 (warning)
 # =============================================================================
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
-
-echo "=== Test: Agent Content ==="
-echo ""
-echo "This test validates content quality for all agents."
-echo "Run time: ~10 seconds (no CLI needed)"
-echo ""
 
 # Counters
 total_agents=0
@@ -37,13 +35,13 @@ echo ""
 # ============================================
 # Validate all agents content
 # ============================================
-print_section_header "Test: Agent Content (A-CON-01 to A-CON-05)"
+print_section_header "Test: Agent Content (A-CON-01..09)"
 
 for agent in $ALL_AGENTS; do
     agent_file=$(find_agent_file "$agent")
     
     if [ ! -f "$agent_file" ]; then
-        print_skip "$agent: AGENT.md not found"
+        print_skip "$agent: <name>.md not found"
         continue
     fi
     
