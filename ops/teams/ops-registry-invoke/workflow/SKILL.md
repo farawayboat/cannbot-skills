@@ -12,13 +12,6 @@ disable-model-invocation: true
 4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
 5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
 
-## Regbase 分支
-
-- 用户明确指定 `ascend950 / regbase` 时，进入 `regbase` 分支。
-- 进入 `regbase` 分支后，在 1.2 需求分析、1.3 方案设计、阶段二开发、4.2 代码检视前额外加载 `/ascendc-regbase-best-practice` skill。
-- 若任务涉及 regbase 融合算子开发，可结合 `/ascendc-regbase-best-practice/references/reference-ops/open_source_operator_table.md` 选择至少一个已有 regbase 实现作为参考。
-- 只有进入 `regbase` 分支的任务才应用上述额外逻辑。
-
 ## 主 Agent 职责边界
 
 **本 Agent（primary）负责**：
@@ -563,23 +556,9 @@ graph TB
 **Subagent**：`general` - [**必读**详细调用参数](resources/task-prompts.md#41-文档与示例)
 
 **Checklist**：
-**1. 文档生成**：
-- [ ] README.md 已生成，包含：产品支持情况、功能说明、参数说明、约束说明、调用说明
-- [ ] README.md 中的调用说明正确链接到 examples/ 目录
-
-**2. 示例代码文件完整性**：
-- [ ] examples/test_aclnn_{operator_name}.cpp 存在且非空
-- [ ] examples/test_geir_{operator_name}.cpp 存在且非空
-- [ ] examples/CMakeLists.txt 包含 aclnn 和 geir 两个编译目标
-- [ ] examples/run.sh 支持 --eager 和 --graph 选项
-
-**3. 编译验证**：
-- [ ] aclnn 示例编译通过（examples/build-eager/ 可执行文件已生成）
-- [ ] geir 示例编译通过（examples/build-geir/ 可执行文件已生成，依赖 op_graph/{operator}_proto.h）
-
-**4. 运行验证（需要 NPU 环境）**：
-- [ ] aclnn 示例运行通过（bash run.sh --eager，验证输出正确性）
-- [ ] geir 示例运行通过（bash run.sh --graph，验证输出正确性）
+- [ ] 算子 README.md 已生成
+- [ ] 调用示例代码已生成（examples/目录）
+- [ ] 调用示例代码编译运行通过
 
 ## 4.2 代码检视
 
