@@ -1672,6 +1672,162 @@ def test_report_merge_candidate_fixed_branch_requests_master_recheck(tmp_path: P
     assert payload["next_steps"] == ["run clean recheck on unseen case"]
 
 
+def test_report_merge_round_outcome_with_scout_summary_and_next_round_gate(tmp_path: Path) -> None:
+    reclassify_reports_path = tmp_path / "reclassify_reports.json"
+    reclassify_reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "hang_timeout",
+                "reports": [
+                    {
+                        "hypothesis_id": "S1",
+                        "agent_role": "scout_falcon",
+                        "round_index": 1,
+                        "verdict": "refuted",
+                        "summary": "Scout evidence contradicts hang_timeout and points to numeric_mismatch.",
+                        "round_recommendation": "reclassify symptom to numeric_mismatch",
+                        "symptom_kind": "numeric_mismatch",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "captured first mismatch region",
+                                "diff_ref": "logs/S1/diff-1.txt",
+                                "verdict": "refuted",
+                                "run_log_ref": "logs/S1/run-1.log",
+                            }
+                        ],
+                        "files_changed": ["notes/scout.md"],
+                        "patch_summary": "updated symptom classification",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    reclassify_payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(reclassify_reports_path)).stdout)
+
+    assert reclassify_payload["scout_summary"]
+    assert reclassify_payload["symptom_reclassification"] == "reclassify"
+    assert reclassify_payload["round_outcome"] == "reclassify"
+    assert reclassify_payload["next_round_gate"] == "restart_from_classify"
+
+    scout_only_template = (SKILL_ROOT / "assets" / "templates" / "session_report.md.j2").read_text(encoding="utf-8")
+
+    assert "## Round Overview" in scout_only_template
+    assert "## Scout Summary" in scout_only_template
+    assert "## Symptom Reclassification" in scout_only_template
+    assert "## Hound Attempt Matrix" in scout_only_template
+    assert "## Verify Matrix" in scout_only_template
+    assert "## Next-Round Gate" in scout_only_template
+
+    scout_only_reports_path = tmp_path / "scout_only_reports.json"
+    scout_only_reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "hang_timeout",
+                "reports": [
+                    {
+                        "hypothesis_id": "S1",
+                        "agent_role": "scout_falcon",
+                        "round_index": 1,
+                        "verdict": "inconclusive",
+                        "summary": "Scout evidence supports continuing hang_timeout.",
+                        "round_recommendation": "continue current symptom",
+                        "symptom_kind": "hang_timeout",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "confirmed current symptom remains active",
+                                "diff_ref": "logs/S1/diff-1.txt",
+                                "verdict": "inconclusive",
+                                "run_log_ref": "logs/S1/run-1.log",
+                            }
+                        ],
+                        "files_changed": ["notes/scout.md"],
+                        "patch_summary": "kept the current symptom classification",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    scout_only_payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(scout_only_reports_path)).stdout)
+
+    assert scout_only_payload.get("attempted_patches") == []
+    assert scout_only_payload.get("verify_results") == []
+
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "hang_timeout",
+                "reports": [
+                    {
+                        "hypothesis_id": "S1",
+                        "agent_role": "scout_falcon",
+                        "round_index": 1,
+                        "verdict": "inconclusive",
+                        "summary": "Scout evidence supports continuing hang_timeout.",
+                        "round_recommendation": "continue current symptom",
+                        "symptom_kind": "hang_timeout",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "confirmed current symptom remains active",
+                                "diff_ref": "logs/S1/diff-1.txt",
+                                "verdict": "inconclusive",
+                                "run_log_ref": "logs/S1/run-1.log",
+                            }
+                        ],
+                        "files_changed": ["notes/scout.md"],
+                        "patch_summary": "kept the current symptom classification",
+                    },
+                    {
+                        "hypothesis_id": "H1",
+                        "agent_role": "vanguard_hound",
+                        "round_index": 1,
+                        "verdict": "confirmed_unblocked",
+                        "summary": "verify passed after guarded tail patch",
+                        "attempt_verify_result": "verify passed on clean recheck",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "guarded tail copy",
+                                "diff_ref": "logs/H1/diff-1.txt",
+                                "verdict": "confirmed_unblocked",
+                                "build_log_ref": "logs/H1/build-1.log",
+                            }
+                        ],
+                        "files_changed": ["src/fix_tail.cu"],
+                        "patch_summary": "guard tail copy with valid length",
+                    },
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(reports_path)).stdout)
+
+    assert payload.get("scout_summary")
+    assert payload.get("symptom_reclassification") == "continue_current_symptom"
+    assert payload.get("attempted_patches")
+    assert payload.get("verify_results")
+    assert payload.get("best_verdict") == "confirmed_unblocked"
+    assert payload.get("round_outcome") == "fixed"
+    assert payload.get("next_round_gate") == "ready_to_close"
+    assert "## Round Overview" in scout_only_template
+    assert "## Scout Summary" in scout_only_template
+    assert "## Symptom Reclassification" in scout_only_template
+    assert "## Hound Attempt Matrix" in scout_only_template
+    assert "## Verify Matrix" in scout_only_template
+    assert "## Next-Round Gate" in scout_only_template
+
+
 def test_report_merge_rejects_unknown_verdict(tmp_path: Path) -> None:
     reports_path = tmp_path / "reports.json"
     reports_path.write_text(

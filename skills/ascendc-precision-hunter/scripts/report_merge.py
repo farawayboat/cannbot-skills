@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,21 @@ def normalize_reports(items: Any) -> list[dict[str, Any]]:
         report["verdict"] = normalize_verdict(report.get("verdict"))
         reports.append(report)
     return reports
+
+
+def partition_reports(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    scouts: list[dict[str, Any]] = []
+    hounds: list[dict[str, Any]] = []
+    others: list[dict[str, Any]] = []
+    for report in reports:
+        role = str(report.get("agent_role") or "vanguard_hound")
+        if role == "scout_falcon":
+            scouts.append(report)
+        elif role == "vanguard_hound":
+            hounds.append(report)
+        else:
+            others.append(report)
+    return scouts, hounds, others
 
 
 def dedupe_preserve_order(items: list[str]) -> list[str]:
@@ -120,16 +136,173 @@ def build_refuted_reports_block(refuted_reports: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
+def build_scout_summary(scout_reports: list[dict[str, Any]]) -> str:
+    if not scout_reports:
+        return "No scout reports were available."
+
+    lines: list[str] = []
+    for report in scout_reports:
+        hypothesis_id = str(report.get("hypothesis_id", ""))
+        summary = str(report.get("summary") or "").strip()
+        recommendation = str(report.get("round_recommendation") or report.get("next_step") or "").strip()
+        parts = [part for part in (hypothesis_id, summary) if part]
+        line = ": ".join(parts) if len(parts) > 1 else (parts[0] if parts else "Scout report")
+        if recommendation:
+            line = f"{line} (recommendation: {recommendation})"
+        lines.append(line)
+    return " ".join(lines)
+
+
+def _extract_reclassification_target(initial_symptom: str, scout_reports: list[dict[str, Any]]) -> tuple[str, str]:
+    for report in scout_reports:
+        reason = str(report.get("summary") or report.get("round_recommendation") or "").strip()
+        candidates = [
+            report.get("reclassified_symptom_kind"),
+            report.get("symptom_kind"),
+            report.get("active_symptom_kind"),
+        ]
+        for candidate in candidates:
+            target = str(candidate or "").strip()
+            if target and target != initial_symptom:
+                return target, reason
+
+        recommendation = str(report.get("round_recommendation") or "").strip()
+        match = re.search(r"reclassif(?:y|ication)(?:\s+symptom)?(?:\s+(?:to|as))?\s+([A-Za-z0-9_-]+)", recommendation, re.I)
+        if match:
+            return match.group(1), reason or recommendation
+        match = re.search(r"reclassif(?:y|ication)(?:\s+to|\s+as)?\s+([A-Za-z0-9_-]+)", reason, re.I)
+        if match:
+            return match.group(1), reason
+    return "", ""
+
+
+def build_symptom_reclassification(initial_symptom: str, scout_reports: list[dict[str, Any]]) -> str:
+    target, reason = _extract_reclassification_target(initial_symptom, scout_reports)
+    if target:
+        return "reclassify"
+    return "continue_current_symptom"
+
+
+def build_symptom_reclassification_block(initial_symptom: str, scout_reports: list[dict[str, Any]]) -> str:
+    target, reason = _extract_reclassification_target(initial_symptom, scout_reports)
+    if target:
+        detail = f"{initial_symptom} -> {target}"
+        if reason:
+            detail = f"{detail}: {reason}"
+        return f"- reclassify ({detail})"
+    return "- continue_current_symptom"
+
+
+def build_attempted_patches(hound_reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    attempts: list[dict[str, Any]] = []
+    for report in hound_reports:
+        report_attempts = report.get("attempts")
+        if isinstance(report_attempts, list) and report_attempts:
+            source_attempts = [item for item in report_attempts if isinstance(item, dict)]
+        else:
+            source_attempts = [None]
+
+        for attempt in source_attempts:
+            attempt_index = int((attempt or {}).get("attempt_index") or report.get("round_index") or len(attempts) + 1)
+            summary = str((attempt or {}).get("summary") or report.get("patch_summary") or report.get("summary") or "").strip()
+            diff_ref = str((attempt or {}).get("diff_ref") or report.get("diff_ref") or "").strip()
+            changed_files_source = (attempt or {}).get("changed_files") or report.get("files_changed") or []
+            changed_files = dedupe_preserve_order([str(item) for item in changed_files_source if item])
+            attempts.append(
+                {
+                    "hypothesis_id": str(report.get("hypothesis_id", "")),
+                    "agent_role": str(report.get("agent_role") or "vanguard_hound"),
+                    "round_index": report.get("round_index"),
+                    "attempt_index": attempt_index,
+                    "summary": summary,
+                    "diff_ref": diff_ref,
+                    "verdict": normalize_verdict((attempt or {}).get("verdict") or report.get("verdict")),
+                    "changed_files": changed_files,
+                }
+            )
+    return attempts
+
+
+def build_attempted_patches_block(attempted_patches: list[dict[str, Any]]) -> str:
+    if not attempted_patches:
+        return "- No attempted patches were recorded."
+
+    lines: list[str] = []
+    for item in attempted_patches:
+        changed_files = item.get("changed_files") or []
+        detail_bits = []
+        if item.get("diff_ref"):
+            detail_bits.append(f"diff: {item['diff_ref']}")
+        if changed_files:
+            detail_bits.append(f"files: {', '.join(str(x) for x in changed_files)}")
+        suffix = f" ({'; '.join(detail_bits)})" if detail_bits else ""
+        lines.append(
+            f"- {item.get('hypothesis_id', '')} attempt {item.get('attempt_index', '')}: {item.get('summary', '')} "
+            f"[{item.get('verdict', '')}]{suffix}".rstrip()
+        )
+    return "\n".join(lines)
+
+
+def build_verify_results(hound_reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    results: list[dict[str, Any]] = []
+    for report in hound_reports:
+        results.append(
+            {
+                "hypothesis_id": str(report.get("hypothesis_id", "")),
+                "agent_role": str(report.get("agent_role") or "vanguard_hound"),
+                "round_index": report.get("round_index"),
+                "verdict": normalize_verdict(report.get("verdict")),
+                "result": str(report.get("attempt_verify_result") or report.get("verify_result") or report.get("summary") or "").strip(),
+                "patch_summary": str(report.get("patch_summary") or "").strip(),
+            }
+        )
+    return results
+
+
+def build_verify_results_block(verify_results: list[dict[str, Any]]) -> str:
+    if not verify_results:
+        return "- No verify results were recorded."
+
+    lines: list[str] = []
+    for item in verify_results:
+        lines.append(
+            f"- {item.get('hypothesis_id', '')}: {item.get('result', '')} [{item.get('verdict', '')}]".rstrip()
+        )
+    return "\n".join(lines)
+
+
 def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
     reports = normalize_reports(payload.get("reports", []))
-    best = choose_best_report(reports)
+    scout_reports, hound_reports, other_reports = partition_reports(reports)
+    analysis_reports = hound_reports or other_reports or scout_reports or reports
+    best = choose_best_report(analysis_reports)
     best_verdict = str(best.get("verdict", "inconclusive"))
     status, recommended_next_action = classify_next_action(best_verdict)
-    refuted_reports = [report for report in reports if report.get("verdict") == "refuted"]
+    refuted_reports = [report for report in analysis_reports if report.get("verdict") == "refuted"]
+    scout_summary = build_scout_summary(scout_reports)
+    symptom_reclassification = build_symptom_reclassification(str(payload.get("symptom_kind", "")), scout_reports)
+    attempted_patches = build_attempted_patches(hound_reports)
+    verify_results = build_verify_results(hound_reports)
+
+    round_outcome = "inconclusive"
+    if best_verdict in {"confirmed_fixed", "confirmed_unblocked"}:
+        round_outcome = "fixed"
+    elif symptom_reclassification == "reclassify":
+        round_outcome = "reclassify"
+    elif best_verdict == "refuted":
+        round_outcome = "refuted"
+
+    next_round_gate = {
+        "fixed": "ready_to_close",
+        "reclassify": "restart_from_classify",
+        "refuted": "open_next_round_with_new_evidence",
+        "inconclusive": "open_next_round_with_new_evidence",
+    }[round_outcome]
 
     next_steps = dedupe_preserve_order(
         [str(best.get("next_step") or "")]
         + [str(report.get("next_step") or "") for report in refuted_reports]
+        + [str(report.get("next_step") or report.get("round_recommendation") or "") for report in scout_reports]
     )
 
     return {
@@ -141,6 +314,18 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
         "best_report": best,
         "summary": build_summary(best, len(refuted_reports)),
         "recommended_next_action": recommended_next_action,
+        "scout_reports": scout_reports,
+        "hound_reports": hound_reports,
+        "scout_summary": scout_summary,
+        "scout_summary_block": build_bullet_block([scout_summary], "No scout reports were available."),
+        "symptom_reclassification": symptom_reclassification,
+        "symptom_reclassification_block": build_symptom_reclassification_block(str(payload.get("symptom_kind", "")), scout_reports),
+        "attempted_patches": attempted_patches,
+        "attempted_patches_block": build_attempted_patches_block(attempted_patches),
+        "verify_results": verify_results,
+        "verify_results_block": build_verify_results_block(verify_results),
+        "round_outcome": round_outcome,
+        "next_round_gate": next_round_gate,
         "next_steps": next_steps,
         "next_steps_block": build_bullet_block(next_steps, "No further guidance recorded."),
         "refuted_ids": [str(report.get("hypothesis_id", "")) for report in refuted_reports],
