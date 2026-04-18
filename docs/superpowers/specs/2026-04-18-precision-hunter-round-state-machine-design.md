@@ -103,7 +103,15 @@
 
 #### Phase B: Hypothesis Push
 
-Scout Burst 收口后，master 才建立 `1-3` 个互斥 hypotheses，并派 **前锋：猎犬** 继续推进。
+Scout Burst 收口后，master 才建立一组尽可能充分、彼此互斥的 hypotheses，并派 **前锋：猎犬** 继续推进。
+
+假设集目标：
+
+- 推荐目标：`3-5` 个互斥 hypotheses
+- 少于 `3` 个时，master 需要说明为什么 scout evidence 已经把空间压缩到了更小集合
+- 多于 `5` 个时，master 需要说明为什么这些假设仍然足够清晰、彼此不重叠
+
+这里的核心要求不是“固定凑数”，而是：在 scout 已经收口的前提下，尽量把仍然 plausible 的互斥方向都摆到台面上，避免过早收缩搜索空间。
 
 每个 hypothesis 的猎犬预算：
 
@@ -111,6 +119,17 @@ Scout Burst 收口后，master 才建立 `1-3` 个互斥 hypotheses，并派 **�
 - 允许范围：`1-4`
 - `1` 不是常态，需要 master 说明为什么单猎犬足够
 - `3-4` 需要 master 说明拆分方式，避免重复劳动和写集冲突
+
+Hypothesis Push 采用**两波追猎**，而不是所有假设一开始就满编：
+
+- **首波追猎**：每个 hypothesis 先派少量前锋，做最小 patch / 最小 instrumentation / 最小 verify，目标是快速证伪、收缩搜索空间
+- **二波追猎**：只给首波幸存的 hypothesis 继续补前锋，做更深的 patch、clean recheck、counterexample 和回归验证
+
+这样做的目的是同时兼顾覆盖率和并发效率：
+
+- 先尽量多提几个互斥假设
+- 再用首波追猎快速筛掉弱假设
+- 把更多资源集中到仍然活着的方向上
 
 猎犬不是预设固定角色，但常见拆法包括：
 
@@ -141,11 +160,14 @@ Scout Burst 收口后，master 才建立 `1-3` 个互斥 hypotheses，并派 **�
      - 回到步骤 1
 
 4. **Build Hypotheses**
-   - 基于已经稳定下来的 symptom 和 scout evidence，构造 `1-3` 个互斥 hypotheses
+   - 基于已经稳定下来的 symptom 和 scout evidence，尽量构造 `3-5` 个互斥 hypotheses
+   - 如果少于 `3` 个，必须说明为什么搜索空间已经被 scout 充分压缩
 
 5. **Dispatch Vanguards**
-   - 为每个 hypothesis 派 `1-4` 个 `前锋：猎犬`
-   - 默认是 `2`
+   - 先进入**首波追猎**：为每个 hypothesis 派少量 `前锋：猎犬`
+   - 默认基线是 `2`
+   - 允许 `1-4`
+   - 首波结束后，只对幸存 hypothesis 开启**二波追猎**
 
 6. **Attempt Patch**
    - 每个 hypothesis 不允许停在“只解释问题”
@@ -456,6 +478,8 @@ python3 -m pytest -q tests/unit/skills/test_precision_hunter.py
   - `Scout Burst` = **斥候：猎鹰**
   - `Hypothesis Push` = **前锋：猎犬**
 - `Scout Burst` 默认建议并发 `3-5`
+- hypothesis 集合推荐目标是 `3-5` 个互斥方向
+- `Hypothesis Push` 采用两波追猎，不是一开始就给所有假设满编
 - 每个 hypothesis 的 `前锋：猎犬` 默认 `2` 个，允许 `1-4`
 - round 完成的最低标准不再是“定位到问题”，而是：
   - 至少一次真实 attempt
