@@ -43,6 +43,57 @@
       "type": "array",
       "items": {
         "type": "object",
+        "required": [
+          "round_index",
+          "active_symptom_kind",
+          "initial_symptom_kind",
+          "round_goal",
+          "scout_burst",
+          "reclassification_history",
+          "hypothesis_set",
+          "round_outcome",
+          "next_round_action"
+        ],
+        "properties": {
+          "round_index": {
+            "type": "integer"
+          },
+          "active_symptom_kind": {
+            "type": "string",
+            "enum": ["numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"]
+          },
+          "initial_symptom_kind": {
+            "type": "string",
+            "enum": ["numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"]
+          },
+          "round_goal": {
+            "type": "string"
+          },
+          "scout_burst": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "reclassification_history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "hypothesis_set": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "round_outcome": {
+            "type": "string"
+          },
+          "next_round_action": {
+            "type": "string"
+          }
+        },
         "additionalProperties": true
       }
     },
@@ -67,17 +118,39 @@
     },
     "execution_limits": {
       "type": "object",
-      "required": ["hypotheses_per_round", "attempts_per_hypothesis", "next_round_requires_new_evidence"],
+      "required": [
+        "hypotheses_per_round",
+        "attempts_per_hypothesis",
+        "scouts_per_round",
+        "initial_vanguards_per_hypothesis",
+        "max_vanguards_per_hypothesis",
+        "next_round_requires_new_evidence"
+      ],
       "properties": {
         "hypotheses_per_round": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 3
+          "maximum": 5
         },
         "attempts_per_hypothesis": {
           "type": "integer",
           "minimum": 1,
           "maximum": 3
+        },
+        "scouts_per_round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "initial_vanguards_per_hypothesis": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "max_vanguards_per_hypothesis": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
         },
         "next_round_requires_new_evidence": {
           "type": "boolean"

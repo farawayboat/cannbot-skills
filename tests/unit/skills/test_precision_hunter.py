@@ -84,6 +84,78 @@ def test_precision_hunter_state_schema_declares_required_fields() -> None:
     assert "execution_limits" in schema["required"]
 
 
+def test_state_schema_tracks_round_state_machine_fields() -> None:
+    schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "state.schema.json").read_text(encoding="utf-8"))
+    round_schema = schema["properties"]["rounds"]["items"]
+    execution_limits = schema["properties"]["execution_limits"]
+
+    assert round_schema["type"] == "object"
+    assert round_schema["additionalProperties"] is True
+    assert round_schema["properties"]["round_index"]["type"] == "integer"
+    assert round_schema["properties"]["active_symptom_kind"]["type"] == "string"
+    assert round_schema["properties"]["initial_symptom_kind"]["type"] == "string"
+    assert round_schema["properties"]["round_goal"]["type"] == "string"
+    assert round_schema["properties"]["scout_burst"]["type"] == "object"
+    assert round_schema["properties"]["reclassification_history"]["type"] == "array"
+    assert round_schema["properties"]["hypothesis_set"]["type"] == "array"
+    assert round_schema["properties"]["round_outcome"]["type"] == "string"
+    assert round_schema["properties"]["next_round_action"]["type"] == "string"
+    assert execution_limits["properties"]["hypotheses_per_round"]["maximum"] == 5
+    assert execution_limits["properties"]["attempts_per_hypothesis"]["maximum"] == 3
+    assert execution_limits["properties"]["scouts_per_round"]["maximum"] == 5
+    assert execution_limits["properties"]["initial_vanguards_per_hypothesis"]["maximum"] == 4
+    assert execution_limits["properties"]["max_vanguards_per_hypothesis"]["maximum"] == 4
+    assert set(execution_limits["required"]) == {
+        "hypotheses_per_round",
+        "attempts_per_hypothesis",
+        "scouts_per_round",
+        "initial_vanguards_per_hypothesis",
+        "max_vanguards_per_hypothesis",
+        "next_round_requires_new_evidence",
+    }
+
+
+def test_state_cli_init_expands_execution_limits_for_scouts_and_vanguards(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+
+    result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "mixed",
+    )
+
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["execution_limits"] == {
+        "hypotheses_per_round": 5,
+        "attempts_per_hypothesis": 3,
+        "scouts_per_round": 5,
+        "initial_vanguards_per_hypothesis": 2,
+        "max_vanguards_per_hypothesis": 4,
+        "next_round_requires_new_evidence": True,
+    }
+
+    patch_path = tmp_path / "patch.json"
+    for field, value, expected_error in (
+        ("scouts_per_round", 0, "execution_limits.scouts_per_round must be between 1 and 5"),
+        (
+            "initial_vanguards_per_hypothesis",
+            0,
+            "execution_limits.initial_vanguards_per_hypothesis must be between 1 and 4",
+        ),
+        ("max_vanguards_per_hypothesis", 5, "execution_limits.max_vanguards_per_hypothesis must be between 1 and 4"),
+    ):
+        patch_path.write_text(json.dumps({"execution_limits": {field: value}}), encoding="utf-8")
+        result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+        assert result.returncode != 0
+        assert expected_error in result.stderr
+
+
 def test_precision_hunter_recheck_rules_require_mandatory_case_set() -> None:
     text = (SKILL_ROOT / "references" / "recheck-rules.md").read_text(encoding="utf-8")
 
@@ -577,8 +649,11 @@ def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
     assert payload["symptom_kind"] == "aic_error"
     assert payload["rounds"] == []
     assert payload["execution_limits"] == {
-        "hypotheses_per_round": 3,
+        "hypotheses_per_round": 5,
         "attempts_per_hypothesis": 3,
+        "scouts_per_round": 5,
+        "initial_vanguards_per_hypothesis": 2,
+        "max_vanguards_per_hypothesis": 4,
         "next_round_requires_new_evidence": True,
     }
 
@@ -619,7 +694,19 @@ def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path:
         json.dumps(
             {
                 "memory_hits_used": [{"card_id": "memory/demo", "confidence": 0.8}],
-                "rounds": [{"id": 1, "hypotheses": [{"id": "H-1", "title": "tail drift"}]}],
+                "rounds": [
+                    {
+                        "round_index": 1,
+                        "active_symptom_kind": "numeric_mismatch",
+                        "initial_symptom_kind": "numeric_mismatch",
+                        "round_goal": "track first divergence",
+                        "scout_burst": {"summary": "baseline"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [{"id": "H-1", "title": "tail drift"}],
+                        "round_outcome": "in_progress",
+                        "next_round_action": "continue",
+                    }
+                ],
             }
         ),
         encoding="utf-8",
@@ -632,7 +719,8 @@ def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path:
     assert payload["schema_version"] == "1"
     assert payload["session"]["op_name"] == "demo_op"
     assert payload["memory_hits_used"] == [{"card_id": "memory/demo", "confidence": 0.8}]
-    assert payload["rounds"][0]["hypotheses"][0]["id"] == "H-1"
+    assert payload["rounds"][0]["round_index"] == 1
+    assert payload["rounds"][0]["hypothesis_set"][0]["id"] == "H-1"
 
 
 def test_state_cli_patch_rejects_schema_invalid_payload(tmp_path: Path) -> None:
@@ -685,7 +773,7 @@ def test_state_cli_patch_rejects_out_of_range_execution_limits(tmp_path: Path) -
 
     result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
     assert result.returncode != 0
-    assert "execution_limits.hypotheses_per_round must be between 1 and 3" in result.stderr
+    assert "execution_limits.hypotheses_per_round must be between 1 and 5" in result.stderr
     assert json.loads(state_path.read_text(encoding="utf-8")) == original
 
 
@@ -706,11 +794,35 @@ def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> No
 
     first_patch = {
         "memory_hits_used": [{"card_id": "memory/one", "confidence": 0.1}],
-        "rounds": [{"id": 1, "hypotheses": [{"id": "H-1", "title": "first"}]}],
+        "rounds": [
+            {
+                "round_index": 1,
+                "active_symptom_kind": "numeric_mismatch",
+                "initial_symptom_kind": "numeric_mismatch",
+                "round_goal": "first pass",
+                "scout_burst": {"summary": "first"},
+                "reclassification_history": [],
+                "hypothesis_set": [{"id": "H-1", "title": "first"}],
+                "round_outcome": "in_progress",
+                "next_round_action": "continue",
+            }
+        ],
     }
     second_patch = {
         "memory_hits_used": [{"card_id": "memory/two", "confidence": 0.2}],
-        "rounds": [{"id": 2, "hypotheses": [{"id": "H-2", "title": "second"}]}],
+        "rounds": [
+            {
+                "round_index": 2,
+                "active_symptom_kind": "mixed",
+                "initial_symptom_kind": "numeric_mismatch",
+                "round_goal": "second pass",
+                "scout_burst": {"summary": "second"},
+                "reclassification_history": [{"from": "numeric_mismatch", "to": "mixed"}],
+                "hypothesis_set": [{"id": "H-2", "title": "second"}],
+                "round_outcome": "in_progress",
+                "next_round_action": "continue",
+            }
+        ],
     }
 
     patch_path.write_text(json.dumps(first_patch), encoding="utf-8")
@@ -723,9 +835,9 @@ def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> No
 
     payload = json.loads(state_path.read_text(encoding="utf-8"))
     assert [item["card_id"] for item in payload["memory_hits_used"]] == ["memory/one", "memory/two"]
-    assert [round_item["id"] for round_item in payload["rounds"]] == [1, 2]
-    assert payload["rounds"][0]["hypotheses"][0]["id"] == "H-1"
-    assert payload["rounds"][1]["hypotheses"][0]["id"] == "H-2"
+    assert [round_item["round_index"] for round_item in payload["rounds"]] == [1, 2]
+    assert payload["rounds"][0]["hypothesis_set"][0]["id"] == "H-1"
+    assert payload["rounds"][1]["hypothesis_set"][0]["id"] == "H-2"
 
 
 def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path: Path) -> None:
@@ -757,6 +869,14 @@ def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path:
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     payload = json.loads(result.stdout)
     assert payload["memory_hits_used"] == []
+    assert payload["execution_limits"] == {
+        "hypotheses_per_round": 3,
+        "attempts_per_hypothesis": 3,
+        "scouts_per_round": 5,
+        "initial_vanguards_per_hypothesis": 2,
+        "max_vanguards_per_hypothesis": 4,
+        "next_round_requires_new_evidence": True,
+    }
 
 
 def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manifest(tmp_path: Path) -> None:
