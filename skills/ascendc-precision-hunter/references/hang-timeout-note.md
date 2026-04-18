@@ -30,6 +30,16 @@ Do not fan out hypotheses until you know where forward progress actually stopped
 - If the run completes but nothing is written, reclassify to `no_output` or `mixed`.
 - If the stall is replaced by a hard runtime crash, reclassify to `aic_error`.
 
+## Typical Attempt Shapes
+
+- Try the smallest queue, drain, loop-exit, or synchronization patch that can move the last progress point.
+- In `attempt + verify`, keep the change narrow enough that a rerun can prove whether forward progress returned or the stall just moved.
+
+## Typical Verify Expectations
+
+- Verify should confirm the last progress point, the first stalled stage, and whether the kernel still enters the intended branch.
+- If completion returns but the data is wrong, reclassify before pursuing the next wave.
+
 ## When to Use Observation Note
 
 Use it when you need to prove whether the code is still making forward progress or waiting on a specific branch, queue, or loop.

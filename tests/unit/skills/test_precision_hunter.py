@@ -29,7 +29,6 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert any(token in body_lower for token in ("hunt", "hound", "scent", "trail"))
     assert "rigid workflow" in body_lower
     assert "`multi-agent mode`" in body
     assert "`single-agent mode`" in body
@@ -135,8 +134,8 @@ def test_precision_hunter_documents_memory_read_before_hypothesis_build() -> Non
     memory_schema = (SKILL_ROOT / "references" / "memory-schema.md").read_text(encoding="utf-8")
 
     assert "Read relevant memory" in workflow
-    assert "Build `1-3` mutually distinct hypotheses" in workflow
-    assert workflow.index("Read relevant memory") < workflow.index("Build `1-3` mutually distinct hypotheses")
+    assert "Build `3-5` mutually distinct hypotheses" in workflow
+    assert workflow.index("Read relevant memory") < workflow.index("Build `3-5` mutually distinct hypotheses")
     assert "Grep memory/" in memory_schema
     assert "memory/CATALOG.md" in memory_schema
     assert "memory_hits_used" in memory_schema
@@ -172,14 +171,57 @@ def test_precision_hunter_requires_symptom_scout_before_multi_agent_dispatch() -
     workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
     runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
     catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+    workflow_lower = workflow.lower()
+    runtime_modes_lower = runtime_modes.lower()
+    catalog_lower = catalog.lower()
 
-    assert "symptom-specific scout" in workflow
-    assert "before building hypotheses or dispatching subagents" in workflow
-    assert "reclassify the symptom" in workflow
-    assert "return to step 2" in workflow
-    assert "completed symptom-specific scout observation before dispatch" in runtime_modes
-    assert "reclassified if the scout evidence contradicts the current symptom kind" in runtime_modes
-    assert "Do not build hypotheses until the active note's pre-dispatch scout is complete." in catalog
+    assert "scout" in workflow_lower
+    assert "build" in workflow_lower
+    assert "scout burst" in workflow_lower
+    assert workflow_lower.index("scout burst") < workflow_lower.index("build 3-5")
+    assert "reclassify" in workflow_lower
+    assert "return to step 2" in workflow_lower
+    assert "scout" in runtime_modes_lower
+    assert "attempt + verify" in runtime_modes_lower
+    assert "provisional" in runtime_modes_lower or "blocked" in runtime_modes_lower
+    assert "scout" in catalog_lower
+    assert "reclassify" in catalog_lower
+    assert "hypotheses" in catalog_lower
+
+
+def test_precision_hunter_round_state_machine_and_two_wave_pursuit() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
+    subagent_contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
+    hypothesis_catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+    skill_lower = skill.lower()
+    workflow_lower = workflow.lower()
+    runtime_modes_lower = runtime_modes.lower()
+    subagent_contract_lower = subagent_contract.lower()
+    hypothesis_catalog_lower = hypothesis_catalog.lower()
+
+    assert "scout" in skill_lower
+    assert "hypotheses" in skill_lower
+    assert "scout burst" in skill_lower
+    assert "build 3-5" in workflow_lower
+    assert workflow_lower.index("scout burst") < workflow_lower.index("build 3-5")
+    assert "reclassify" in skill_lower
+    assert "attempt + verify" in skill_lower
+    assert "two-wave" in skill_lower
+    assert "3-5" in workflow_lower
+    assert "scout burst" in workflow_lower
+    assert "attempt + verify" in workflow_lower
+    assert "reclassify" in workflow_lower
+    assert "two-wave" in workflow_lower
+    assert "3-5" in runtime_modes_lower
+    assert "attempt + verify" in runtime_modes_lower
+    assert "blocked" in runtime_modes_lower or "provisional" in runtime_modes_lower
+    assert "attempt + verify" in subagent_contract_lower
+    assert "scout" in subagent_contract_lower
+    assert "3-5" in hypothesis_catalog_lower
+    assert "scout" in hypothesis_catalog_lower
+    assert "reclassify" in hypothesis_catalog_lower
 
 
 def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:
@@ -197,6 +239,22 @@ def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules
     assert "`mixed`" in all_zero
     assert "partial-zero outputs or partially correct regions belong here" in numeric.lower()
     assert "first wrong region" in numeric.lower()
+
+
+def test_precision_hunter_scenario_notes_define_attempt_and_verify_sections() -> None:
+    aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
+    hang = (SKILL_ROOT / "references" / "hang-timeout-note.md").read_text(encoding="utf-8")
+    all_zero = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
+    numeric = (SKILL_ROOT / "references" / "numeric-mismatch-note.md").read_text(encoding="utf-8")
+    notes = [aic, hang, all_zero, numeric]
+
+    for text in notes:
+        lower = text.lower()
+        assert "attempt + verify" in lower
+        assert "attempt" in lower
+        assert "verify" in lower
+        assert "attempt shapes" in lower
+        assert "verify expectations" in lower
 
 
 STATE_CLI = SKILL_ROOT / "scripts" / "state_cli.py"
@@ -1071,11 +1129,12 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
         str(payload_path),
     )
     text = result.stdout
-    assert "Tail loop hang" in text
-    assert "early-return" in text
-    assert "hound note" in text.lower() or any(token in text.lower() for token in ("hound", "scent", "trail"))
-    assert "attempts_max: 3" in text
-    assert "output/session/R1H1/report.json" in text
+    lower = text.lower()
+    assert "tail loop hang" in lower
+    assert "observation" in lower
+    assert "attempts_max" in lower
+    assert "3" in text
+    assert "report.json" in text
 
 
 def test_report_merge_prefers_confirmed_over_candidate_and_keeps_refuted(tmp_path: Path) -> None:

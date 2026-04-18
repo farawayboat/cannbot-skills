@@ -16,9 +16,10 @@ Until the user answers, the session is waiting for `multi-agent mode` authorizat
 To declare `multi-agent mode`, the session must have:
 
 - a declared symptom kind
-- one completed symptom-specific scout observation before dispatch
+- one completed symptom-specific `Scout Burst` observation before dispatch
 - the symptom reclassified if the scout evidence contradicts the current symptom kind
-- `1-3` mutually distinct hypotheses
+- 3-5 mutually distinct hypotheses
+- a two-wave pursuit plan that still requires `attempt + verify` closure for every active hypothesis
 - one isolated workspace per hypothesis
 - one dispatched subagent per hypothesis
 - merged child reports
@@ -28,7 +29,9 @@ Allowed closeout claims:
 
 - `candidate_fixed` after merged child reports but before clean recheck
 - `confirmed_fixed` only after clean recheck with the required verify step
-- `confirmed_unblocked` only after clean recheck for runtime-anomaly symptoms with no verify command
+- `confirmed_unblocked` only after clean recheck when the active path is not blocked and the hypothesis has reached `attempt + verify`
+
+If verify is blocked or cannot be completed, the run stays explicitly provisional or partial rather than sounding like a normal happy-path closeout.
 
 ## Single-Agent Mode
 
