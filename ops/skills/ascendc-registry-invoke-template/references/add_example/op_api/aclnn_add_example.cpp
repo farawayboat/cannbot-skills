@@ -30,7 +30,6 @@
 #include "opdev/common_types.h"
 #include "opdev/data_type_utils.h"
 #include "opdev/make_op_executor.h"
-#include "opdev/platform.h"
 
 using namespace op;
 
@@ -40,16 +39,8 @@ static const std::initializer_list<op::DataType> AICORE_DTYPE_SUPPORT_LIST = {
     DataType::DT_FLOAT, DataType::DT_INT32
 };
 
-static const std::initializer_list<op::DataType> ASCEND910B_AICORE_DTYPE_SUPPORT_LIST = {
-    DataType::DT_FLOAT, DataType::DT_FLOAT16, DataType::DT_INT32
-};
-
 static bool IsDtypeSupported(DataType dtype)
 {
-    auto npuArch = GetCurrentPlatformInfo().GetCurNpuArch();
-    if (npuArch == NpuArch::DAV_2201) {
-        return CheckType(dtype, ASCEND910B_AICORE_DTYPE_SUPPORT_LIST);
-    }
     return CheckType(dtype, AICORE_DTYPE_SUPPORT_LIST);
 }
 
@@ -71,14 +62,11 @@ static bool CheckDtypeValid(const aclTensor* x1, const aclTensor* x2, const aclT
     OP_CHECK_DTYPE_NOT_MATCH(x1, x2->GetDataType(), return false);
     OP_CHECK_DTYPE_NOT_MATCH(out, x1->GetDataType(), return false);
     
-    if (!IsDtypeSupported(x1->GetDataType())) {
-        auto npuArch = GetCurrentPlatformInfo().GetCurNpuArch();
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
-                "Dtype not supported: dtype=%d, npuArch=%d. "
-                "Supported: FLOAT, INT32 (all), FLOAT16 (910B only).",
-                static_cast<int>(x1->GetDataType()), static_cast<int>(npuArch));
-        return false;
-    }
+    OP_CHECK(IsDtypeSupported(x1->GetDataType()),
+             OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                     "Dtype not supported: dtype=%d. Supported: FLOAT, INT32.",
+                     static_cast<int>(x1->GetDataType())),
+             return false);
     return true;
 }
 
@@ -88,12 +76,11 @@ static bool CheckFormat(const aclTensor* x1, const aclTensor* x2, const aclTenso
     auto format2 = x2->GetStorageFormat();
     auto formatOut = out->GetStorageFormat();
 
-    if (IsPrivateFormat(format1) || IsPrivateFormat(format2) || IsPrivateFormat(formatOut)) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID,
-                "Private format not supported: x1=%d, x2=%d, out=%d",
-                static_cast<int>(format1), static_cast<int>(format2), static_cast<int>(formatOut));
-        return false;
-    }
+    OP_CHECK(!(IsPrivateFormat(format1) || IsPrivateFormat(format2) || IsPrivateFormat(formatOut)),
+             OP_LOGE(ACLNN_ERR_PARAM_INVALID,
+                     "Private format not supported: x1=%d, x2=%d, out=%d",
+                     static_cast<int>(format1), static_cast<int>(format2), static_cast<int>(formatOut)),
+             return false);
     return true;
 }
 
@@ -107,28 +94,19 @@ static bool CheckShape(const aclTensor* x1, const aclTensor* x2, const aclTensor
 
 static aclnnStatus CheckParams(const aclTensor* x1, const aclTensor* x2, const aclTensor* out)
 {
-    if (!CheckNotNull(x1, x2, out)) {
-        OP_LOGE(ACLNN_ERR_PARAM_NULLPTR, "CheckNotNull failed");
-        return ACLNN_ERR_PARAM_NULLPTR;
-    }
-    if (!CheckDtypeValid(x1, x2, out)) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "CheckDtypeValid failed: x1_dtype=%d, x2_dtype=%d, out_dtype=%d",
-                static_cast<int>(x1->GetDataType()), static_cast<int>(x2->GetDataType()),
-                static_cast<int>(out->GetDataType()));
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-    if (!CheckFormat(x1, x2, out)) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "CheckFormat failed: x1_format=%d, x2_format=%d, out_format=%d",
-                static_cast<int>(x1->GetStorageFormat()), static_cast<int>(x2->GetStorageFormat()),
-                static_cast<int>(out->GetStorageFormat()));
-        return ACLNN_ERR_PARAM_INVALID;
-    }
-    if (!CheckShape(x1, x2, out)) {
-        OP_LOGE(ACLNN_ERR_PARAM_INVALID, "CheckShape failed: x1_dim=%zu, x2_dim=%zu, out_dim=%zu",
-                x1->GetViewShape().GetDimNum(), x2->GetViewShape().GetDimNum(),
-                out->GetViewShape().GetDimNum());
-        return ACLNN_ERR_PARAM_INVALID;
-    }
+    CHECK_COND(CheckNotNull(x1, x2, out), ACLNN_ERR_PARAM_NULLPTR, "CheckNotNull failed");
+    CHECK_COND(CheckDtypeValid(x1, x2, out), ACLNN_ERR_PARAM_INVALID,
+               "CheckDtypeValid failed: x1_dtype=%d, x2_dtype=%d, out_dtype=%d",
+               static_cast<int>(x1->GetDataType()), static_cast<int>(x2->GetDataType()),
+               static_cast<int>(out->GetDataType()));
+    CHECK_COND(CheckFormat(x1, x2, out), ACLNN_ERR_PARAM_INVALID,
+               "CheckFormat failed: x1_format=%d, x2_format=%d, out_format=%d",
+               static_cast<int>(x1->GetStorageFormat()), static_cast<int>(x2->GetStorageFormat()),
+               static_cast<int>(out->GetStorageFormat()));
+    CHECK_COND(CheckShape(x1, x2, out), ACLNN_ERR_PARAM_INVALID,
+               "CheckShape failed: x1_dim=%zu, x2_dim=%zu, out_dim=%zu",
+               x1->GetViewShape().GetDimNum(), x2->GetViewShape().GetDimNum(),
+               out->GetViewShape().GetDimNum());
     return ACLNN_SUCCESS;
 }
 

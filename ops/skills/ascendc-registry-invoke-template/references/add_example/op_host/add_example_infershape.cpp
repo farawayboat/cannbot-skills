@@ -15,6 +15,7 @@
 
 #include "register/op_impl_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
+#include "op_common/log/log.h"
 
 using namespace ge;
 
@@ -24,17 +25,11 @@ namespace ops {
 // 逻辑：输出形状 = 输入形状
 static ge::graphStatus InferShape4AddExample(gert::InferShapeContext* context)
 {
-    // 获取输入形状
     const gert::Shape* input_shape = context->GetInputShape(0);
-    if (input_shape == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OP_CHECK_NULL_WITH_CONTEXT(context, input_shape);
 
-    // 获取输出形状
     gert::Shape* output_shape = context->GetOutputShape(0);
-    if (output_shape == nullptr) {
-        return ge::GRAPH_FAILED;
-    }
+    OP_CHECK_NULL_WITH_CONTEXT(context, output_shape);
 
     // 设置输出形状 = 输入形状
     *output_shape = *input_shape;
