@@ -1,6 +1,6 @@
 # Subagent Contract
 
-## Full Mode Requirement
+## Multi-Agent Mode Requirement
 
 This contract is mandatory in `multi-agent mode`.
 For each active hypothesis, the master assigns exactly:

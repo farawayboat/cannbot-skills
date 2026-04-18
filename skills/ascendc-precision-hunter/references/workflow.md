@@ -9,7 +9,7 @@ This skill runs as a rigid master/subagent loop. In normal execution it is `mult
 3. If the runtime requires explicit user authorization before delegation, stop and ask. Authorization-pending is not `single-agent mode`.
 4. Enter `single-agent mode` only when delegation or isolation is unavailable, denied, or blocked after the gate is checked.
 
-If step 8 below never happens, the run is not `multi-agent mode`.
+If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not `multi-agent mode`.
 
 ## Multi-Agent Mode Loop
 
@@ -35,7 +35,7 @@ Root-cause-only closeout is forbidden in this loop: a round may not end on expla
 - a session state record with symptom kind and execution limits
 - one master-led memory recall pass that follows the `memory` skill protocol
 - selected memory hits recorded in `state.json.memory_hits_used`
-- one completed symptom-specific scout observation before dispatch
+- one completed symptom-specific `Scout Burst` observation before dispatch
 - one symptom reclassification record when scout evidence overturns the prior kind
 - a `3-5` hypothesis set with mutually distinct root-cause theories
 - a `Scout Burst` summary that identifies the active symptom before dispatch

@@ -308,6 +308,16 @@ def test_precision_hunter_round_state_machine_and_two_wave_pursuit() -> None:
     assert "reclassify" in hypothesis_catalog_lower
 
 
+def test_precision_hunter_wording_uses_current_multi_agent_terms() -> None:
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    subagent_contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
+
+    assert "If step 8 below never happens" not in workflow
+    assert "one completed symptom-specific `Scout Burst` observation before dispatch" in workflow
+    assert "## Multi-Agent Mode Requirement" in subagent_contract
+    assert "## Full Mode Requirement" not in subagent_contract
+
+
 def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:
     aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
     hang = (SKILL_ROOT / "references" / "hang-timeout-note.md").read_text(encoding="utf-8")
