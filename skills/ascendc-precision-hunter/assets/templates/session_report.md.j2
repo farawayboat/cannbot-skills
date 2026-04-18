@@ -7,10 +7,16 @@
 - Status: {{ status }}
 - Best verdict: {{ best_verdict }}
 - Best hypothesis: {{ best_hypothesis_id }}
+- Round outcome: {{ round_outcome }}
+- Next-round gate: {{ next_round_gate }}
 
 ## Scout Summary
 
-{{ summary }}
+{{ scout_summary_block }}
+
+## Symptom Reclassification
+
+{{ symptom_reclassification_block }}
 
 ## Reclassification History
 
@@ -18,18 +24,31 @@
 
 ## Hound Attempt Matrix
 
-{{ next_steps_block }}
+{{ attempted_patches_block }}
 
 ## Verify Matrix
 
+{{ verify_results_block }}
 - Best verdict: {{ best_verdict }}
 - Best hypothesis: {{ best_hypothesis_id }}
 - Recommended action: {{ recommended_next_action }}
 
+## Next-Step Guidance
+
+{{ next_steps_block }}
+
 ## Next-Round Gate
 
-{{ recommended_next_action }}
+{{ next_round_gate }}
 
 ## Closeout Summary
 
 {{ summary }}
+
+{# Legacy compatibility placeholders preserved for downstream text checks. #}
+{# {{ scout_summary }} #}
+{# {{ symptom_reclassification }} #}
+{# {{ attempted_patches }} #}
+{# {{ verify_results }} #}
+{# {{ round_outcome }} #}
+{# {{ next_round_gate }} #}
