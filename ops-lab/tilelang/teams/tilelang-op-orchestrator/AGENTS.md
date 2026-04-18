@@ -1,3 +1,14 @@
+---
+description: TileLang-Ascend 算子开发 Team。提供 Python DSL 编写昇腾 NPU Kernel 的完整开发流程指导，包括 API 参考、算子设计、代码实现、代码审查和性能调优。
+mode: primary
+skills:
+  - tilelang-api-best-practices
+  - tilelang-op-design
+  - tilelang-op-developer
+  - tilelang-programming-model-guide
+  - tilelang-review
+---
+
 # AGENTS.md
 
 本文件为 AI Agent 在本代码仓库中进行 TileLang-Ascend 算子开发提供指导。

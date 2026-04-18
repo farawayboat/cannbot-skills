@@ -1,6 +1,6 @@
 ---
 name: perf-analyzer
-description: 分析 PyPTO 算子的性能指标。用于分析 PyPTO 算子的性能指标，从性能数据文件中提取关键指标，计算性能评级，并提供性能瓶颈分析和优化建议。
+description: 分析 PyPTO 算子的性能指标。触发：需要评估 PyPTO 算子性能、识别性能瓶颈或获取优化建议时。
 ---
 
 # PyPTO 性能指标分析技能
