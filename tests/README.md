@@ -6,7 +6,7 @@
 
 - Claude Code CLI 或 OpenCode CLI
 - Bash 4.0+
-- Python 3.6+（结构/内容校验器依赖，单元测试必需）
+- Python 3.8+（结构/内容校验器依赖，单元测试必需）
 - PyYAML（`pip install pyyaml`，用于解析 SKILL/AGENT 的 YAML frontmatter）
 - `jq`（可选，用于高级会话分析功能，如成本分析和工作流分析）
 
