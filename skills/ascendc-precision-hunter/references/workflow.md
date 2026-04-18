@@ -19,7 +19,8 @@ If step 8 below never happens, the run is not `multi-agent mode`.
 4. Record the memory hits actually used in `state.json.memory_hits_used`.
 5. Run one `Scout Burst` from the active scenario note before building hypotheses or dispatching subagents. The burst must capture the first evidence that makes the current symptom kind concrete.
 6. If the scout evidence contradicts the current symptom kind, reclassify the symptom, record why the prior classification was refuted, and return to step 2 before any dispatch.
-7. Build 3-5 mutually distinct hypotheses and organize dispatch as a `two-wave pursuit`.
+7. Build `3-5` mutually distinct hypotheses and organize dispatch as a `two-wave pursuit`.
+   In practice, build 3-5 hypotheses only after the scout burst.
 8. Prepare one isolated workspace per hypothesis.
 9. Render one prompt per hypothesis with `scripts/render_subagent_prompt.py`, including the ordered observation plan, the hard attempt limit, the recalled memory context selected by the master, and the `斥候：猎鹰` or `前锋：猎犬` role.
 10. Dispatch the first wave of `前锋：猎犬` with a hard three-attempt limit and require `attempt + verify` closure for every active hypothesis.
