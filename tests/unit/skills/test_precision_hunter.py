@@ -179,7 +179,7 @@ def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> 
     expected_verdicts = ["confirmed_fixed", "confirmed_unblocked", "candidate_fixed", "inconclusive", "refuted"]
 
     assert attempt_schema["type"] == "object"
-    assert attempt_schema["required"] == ["attempt_index", "summary", "diff_ref", "verdict"]
+    assert set(attempt_schema["required"]) == {"attempt_index", "summary", "diff_ref", "verdict"}
     assert attempt_schema["anyOf"] == [{"required": ["build_log_ref"]}, {"required": ["run_log_ref"]}]
     assert "build_log_ref" in attempt_schema["properties"]
     assert "run_log_ref" in attempt_schema["properties"]
@@ -188,7 +188,19 @@ def test_precision_hunter_subagent_report_schema_requires_attempt_evidence() -> 
     assert attempt_schema["properties"]["verdict"]["enum"] == expected_verdicts
     assert attempt_schema["additionalProperties"] is False
     assert "changed_files" in attempt_schema["properties"]
-    assert schema["required"] == ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"]
+    assert set(schema["required"]) == {
+        "hypothesis_id",
+        "agent_role",
+        "round_index",
+        "verdict",
+        "attempts",
+        "files_changed",
+        "patch_summary",
+    }
+    assert "agent_role" in schema["properties"]
+    assert "round_index" in schema["properties"]
+    assert "attempt_verify_result" in schema["properties"]
+    assert "round_recommendation" in schema["properties"]
 
 
 def test_precision_hunter_subagent_contract_matches_schema_evidence_rules() -> None:
@@ -1236,6 +1248,8 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
                 "workspace_path": "/tmp/workspaces/R1H1",
                 "attempts_max": 3,
                 "report_path": "output/session/R1H1/report.json",
+                "agent_role": "vanguard_hound",
+                "round_index": 1,
             }
         ),
         encoding="utf-8",
@@ -1255,6 +1269,333 @@ def test_render_subagent_prompt_includes_observation_plan_and_attempt_limit(tmp_
     assert "attempts_max" in lower
     assert "3" in text
     assert "report.json" in text
+    assert "vanguard_hound" in text
+
+
+def test_render_subagent_prompt_distinguishes_falcon_and_hound_missions(tmp_path: Path) -> None:
+    base_payload = {
+        "system_summary": "Investigate demo_op",
+        "symptom_kind": "aic_error",
+        "hypothesis_id": "H1",
+        "hypothesis_title": "Role-specific mission",
+        "root_cause_theory": "role-aware prompt should differ by subagent",
+        "expected_fix_area": "prompt and report assets",
+        "verification_criterion": "rendered prompt reflects the assigned role",
+        "observation_plan": [
+            "Capture symptom-specific evidence first.",
+            "Then switch to the hypothesis pursuit role.",
+        ],
+        "workspace_path": "/tmp/workspaces/R1H1",
+        "attempts_max": 3,
+        "report_path": "output/session/R1H1/report.json",
+        "round_index": 2,
+    }
+
+    scout_payload = tmp_path / "scout_payload.json"
+    scout_payload.write_text(json.dumps({**base_payload, "agent_role": "scout_falcon"}), encoding="utf-8")
+    scout_text = run_ok(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_payload),
+    ).stdout
+
+    hound_payload = tmp_path / "hound_payload.json"
+    hound_payload.write_text(json.dumps({**base_payload, "agent_role": "vanguard_hound"}), encoding="utf-8")
+    hound_text = run_ok(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(hound_payload),
+    ).stdout
+
+    assert scout_text != hound_text
+    assert "scout_falcon" in scout_text
+    assert "vanguard_hound" in hound_text
+    assert "round 2" in scout_text.lower()
+    assert "round 2" in hound_text.lower()
+    assert "reclassify" in scout_text.lower()
+    assert "attempt + verify" in hound_text.lower()
+
+    scout_bad_summary = tmp_path / "scout_bad_summary.json"
+    scout_bad_summary.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 2,
+                "system_summary": ["Investigate demo_op"],
+                "symptom_kind": "aic_error",
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "report_path": "output/session/R1H1/report.json",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_bad_summary_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_bad_summary),
+    )
+    assert scout_bad_summary_result.returncode != 0
+    assert "system_summary must be a string" in scout_bad_summary_result.stderr
+
+    scout_bad_plan = tmp_path / "scout_bad_plan.json"
+    scout_bad_plan.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "symptom_kind": "aic_error",
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "report_path": "output/session/R1H1/report.json",
+                "observation_plan": 3,
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_bad_plan_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_bad_plan),
+    )
+    assert scout_bad_plan_result.returncode != 0
+    assert "observation_plan must be a string or a list" in scout_bad_plan_result.stderr
+
+    scout_bad_plan_item = tmp_path / "scout_bad_plan_item.json"
+    scout_bad_plan_item.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "symptom_kind": "aic_error",
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "report_path": "output/session/R1H1/report.json",
+                "observation_plan": ["Capture symptom-specific evidence first.", 123],
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_bad_plan_item_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_bad_plan_item),
+    )
+    assert scout_bad_plan_item_result.returncode != 0
+    assert "observation_plan[1] must be a string" in scout_bad_plan_item_result.stderr
+
+    scout_bad_symptom = tmp_path / "scout_bad_symptom.json"
+    scout_bad_symptom.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "symptom_kind": ["aic_error"],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "report_path": "output/session/R1H1/report.json",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_bad_symptom_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_bad_symptom),
+    )
+    assert scout_bad_symptom_result.returncode != 0
+    assert "symptom_kind must be a string" in scout_bad_symptom_result.stderr
+
+    scout_bad_round_index = tmp_path / "scout_bad_round_index.json"
+    scout_bad_round_index.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 0,
+                "system_summary": "Investigate demo_op",
+                "symptom_kind": "aic_error",
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "report_path": "output/session/R1H1/report.json",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_bad_round_index_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_bad_round_index),
+    )
+    assert scout_bad_round_index_result.returncode != 0
+    assert "round_index must be >= 1" in scout_bad_round_index_result.stderr
+
+    scout_missing_symptom = tmp_path / "scout_missing_symptom.json"
+    scout_missing_symptom.write_text(
+        json.dumps(
+            {
+                "agent_role": "scout_falcon",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "hypothesis_id": "H1",
+                "hypothesis_title": "Role-specific mission",
+                "root_cause_theory": "role-aware prompt should differ by subagent",
+                "expected_fix_area": "prompt and report assets",
+                "verification_criterion": "rendered prompt reflects the assigned role",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "attempts_max": 3,
+                "report_path": "output/session/R1H1/report.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    scout_missing = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(scout_missing_symptom),
+    )
+    assert scout_missing.returncode != 0
+    assert "scout_falcon" in scout_missing.stderr
+    assert "symptom_kind" in scout_missing.stderr
+
+    hound_missing_title = tmp_path / "hound_missing_title.json"
+    hound_missing_title.write_text(
+        json.dumps(
+            {
+                "agent_role": "vanguard_hound",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "hypothesis_id": "H1",
+                "root_cause_theory": "role-aware prompt should differ by subagent",
+                "expected_fix_area": "prompt and report assets",
+                "verification_criterion": "rendered prompt reflects the assigned role",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "attempts_max": 3,
+                "report_path": "output/session/R1H1/report.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    hound_missing = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(hound_missing_title),
+    )
+    assert hound_missing.returncode != 0
+    assert "vanguard_hound" in hound_missing.stderr
+    assert "hypothesis_title" in hound_missing.stderr
+
+    hound_bad_title = tmp_path / "hound_bad_title.json"
+    hound_bad_title.write_text(
+        json.dumps(
+            {
+                "agent_role": "vanguard_hound",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "hypothesis_id": "H1",
+                "hypothesis_title": 123,
+                "root_cause_theory": "role-aware prompt should differ by subagent",
+                "expected_fix_area": "prompt and report assets",
+                "verification_criterion": "rendered prompt reflects the assigned role",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "attempts_max": 3,
+                "report_path": "output/session/R1H1/report.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    hound_bad_title_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(hound_bad_title),
+    )
+    assert hound_bad_title_result.returncode != 0
+    assert "hypothesis_title must be a string" in hound_bad_title_result.stderr
+
+    hound_bad_attempts = tmp_path / "hound_bad_attempts.json"
+    hound_bad_attempts.write_text(
+        json.dumps(
+            {
+                "agent_role": "vanguard_hound",
+                "round_index": 2,
+                "system_summary": "Investigate demo_op",
+                "hypothesis_id": "H1",
+                "hypothesis_title": "Role-specific mission",
+                "root_cause_theory": "role-aware prompt should differ by subagent",
+                "expected_fix_area": "prompt and report assets",
+                "verification_criterion": "rendered prompt reflects the assigned role",
+                "observation_plan": ["Capture symptom-specific evidence first."],
+                "workspace_path": "/tmp/workspaces/R1H1",
+                "attempts_max": "3",
+                "report_path": "output/session/R1H1/report.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    hound_bad_attempts_result = run_cli(
+        RENDER_PROMPT,
+        "--template",
+        str(SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2"),
+        "--payload",
+        str(hound_bad_attempts),
+    )
+    assert hound_bad_attempts_result.returncode != 0
+    assert "attempts_max must be an integer" in hound_bad_attempts_result.stderr
+
+
+def test_precision_hunter_requires_role_and_round_metadata() -> None:
+    schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json").read_text(encoding="utf-8"))
+    session_template = (SKILL_ROOT / "assets" / "templates" / "session_report.md.j2").read_text(encoding="utf-8")
+
+    assert set(schema["required"]) == {
+        "hypothesis_id",
+        "agent_role",
+        "round_index",
+        "verdict",
+        "attempts",
+        "files_changed",
+        "patch_summary",
+    }
+    assert "agent_role" in schema["properties"]
+    assert "round_index" in schema["properties"]
+    assert "attempt_verify_result" in schema["properties"]
+    assert "round_recommendation" in schema["properties"]
+
+    lower = session_template.lower()
+    assert "## scout summary" in lower
+    assert "## reclassification history" in lower
+    assert "## hound attempt matrix" in lower
+    assert "## verify matrix" in lower
+    assert "## next-round gate" in lower
+    assert "- Round:" not in session_template
+    assert "- Role:" not in session_template
+    assert "{{ summary }}" in session_template
+    assert "{{ refuted_reports_block }}" in session_template
+    assert "{{ next_steps_block }}" in session_template
+    assert "{{ recommended_next_action }}" in session_template
 
 
 def test_report_merge_prefers_confirmed_over_candidate_and_keeps_refuted(tmp_path: Path) -> None:

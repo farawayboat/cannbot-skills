@@ -1,5 +1,13 @@
 {{ system_summary }}
 
+## Role
+- agent_role: {{ agent_role }}
+- round_index: {{ round_index }}
+- round_label: {{ round_label }}
+- role_title: {{ role_title }}
+- role_mission: {{ role_mission }}
+- role_focus: {{ role_focus }}
+
 ## Hypothesis
 - id: {{ hypothesis_id }}
 - title: {{ hypothesis_title }}
@@ -15,9 +23,10 @@
 - Work only in {{ workspace_path }}
 - Do not read or write shared state
 - Stop after {{ attempts_max }} attempts
+- Keep the round anchored to {{ round_label }}.
 
-## Hound Note
-Stay on the scent of this hypothesis, and report only evidence-backed findings from this workspace.
+## Mission Note
+{{ role_note }}
 
 ## Output
 Write the report to {{ report_path }}.
