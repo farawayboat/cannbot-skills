@@ -1,6 +1,6 @@
 ---
 name: ascendc-performance-analysis
-description: Analyze AscendC operator performance by parsing profiling tool output (msprof or cannsim), identifying pipeline bottlenecks, and providing optimization suggestions. Triggers on "性能分析", "算子调优", "流水线分析", "msprof分析", "cannsim分析", "瓶颈分析", "msprof trace", "cannsim trace", "PipeUtilization", "pipeline bottleneck".
+description: "Analyze AscendC operator performance by parsing profiling tool output (msprof or cannsim), identifying pipeline bottlenecks, and providing optimization suggestions. Use when users ask for 性能分析, 算子调优, pipeline analysis, msprof/cannsim trace analysis, or bottleneck diagnosis. Triggers on: 性能分析, 算子调优, 流水线分析, msprof分析, cannsim分析, 瓶颈分析, msprof trace, cannsim trace, PipeUtilization, pipeline bottleneck."
 ---
 
 # 算子性能分析

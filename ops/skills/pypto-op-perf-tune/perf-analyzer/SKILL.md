@@ -1,6 +1,6 @@
 ---
 name: perf-analyzer
-description: 分析 PyPTO 算子的性能指标。用于分析 PyPTO 算子的性能指标，从性能数据文件中提取关键指标，计算性能评级，并提供性能瓶颈分析和优化建议。
+description: "分析 PyPTO 算子的性能指标。Use when users need to analyze PyPTO operator performance data, identify bottlenecks, or get optimization recommendations. Triggers on: 性能分析, 性能报告, 性能评级, bottleneck analysis, perf report, bubble analysis. 用于分析 PyPTO 算子的性能指标，从性能数据文件中提取关键指标，计算性能评级，并提供性能瓶颈分析和优化建议。"
 ---
 
 # PyPTO 性能指标分析技能
@@ -175,7 +175,6 @@ AicoreTime = 核心总工作时间 - 总等待时间
 - 主要瓶颈识别
 - 瓶颈原因分析
 - 影响程度评估
-
 
 ## 性能分析报告模板
 

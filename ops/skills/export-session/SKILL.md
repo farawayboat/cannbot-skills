@@ -1,6 +1,6 @@
 ---
 name: export-session
-description: "导出会话记录并生成算子分析报告。用法: /export-session -p <oc|cc> [算子名|session-id] [选项]"
+description: "导出会话记录并生成算子分析报告。触发：当用户需要保存调试会话记录、提到 export-session、会话导出时使用。用法: /export-session -p <oc|cc> [算子名|session-id] [选项]"
 allowed-tools: Bash, Read
 ---
 
