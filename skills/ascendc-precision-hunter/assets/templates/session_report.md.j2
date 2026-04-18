@@ -1,6 +1,6 @@
 # Session Report
 
-## Summary
+## Round Overview
 
 - Session: {{ session.op_name }}
 - Symptom: {{ symptom_kind }}
@@ -8,18 +8,28 @@
 - Best verdict: {{ best_verdict }}
 - Best hypothesis: {{ best_hypothesis_id }}
 
-## Result
+## Scout Summary
 
 {{ summary }}
 
-## Recommended Action
+## Reclassification History
 
-{{ recommended_next_action }}
+{{ refuted_reports_block }}
 
-## Next Steps
+## Hound Attempt Matrix
 
 {{ next_steps_block }}
 
-## Refuted Hypotheses
+## Verify Matrix
 
-{{ refuted_reports_block }}
+- Best verdict: {{ best_verdict }}
+- Best hypothesis: {{ best_hypothesis_id }}
+- Recommended action: {{ recommended_next_action }}
+
+## Next-Round Gate
+
+{{ recommended_next_action }}
+
+## Closeout Summary
+
+{{ summary }}

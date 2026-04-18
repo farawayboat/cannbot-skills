@@ -1,10 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["hypothesis_id", "verdict", "attempts", "files_changed", "patch_summary"],
+  "required": ["hypothesis_id", "agent_role", "round_index", "verdict", "attempts", "files_changed", "patch_summary"],
   "properties": {
     "hypothesis_id": {
       "type": "string"
+    },
+    "agent_role": {
+      "type": "string",
+      "enum": ["scout_falcon", "vanguard_hound"]
+    },
+    "round_index": {
+      "type": "integer",
+      "minimum": 1
     },
     "verdict": {
       "type": "string",
@@ -65,6 +73,14 @@
     },
     "patch_summary": {
       "type": "string"
+    },
+    "attempt_verify_result": {
+      "type": "string",
+      "description": "Round-oriented attempt + verify summary for the active hypothesis."
+    },
+    "round_recommendation": {
+      "type": "string",
+      "description": "Recommendation for the next round based on the current child report."
     },
     "build_log": {
       "type": "string"
