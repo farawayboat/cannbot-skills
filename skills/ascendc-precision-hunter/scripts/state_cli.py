@@ -12,13 +12,27 @@ from typing import Any
 
 
 DEFAULT_EXECUTION_LIMITS = {
-    "hypotheses_per_round": 3,
+    "hypotheses_per_round": 5,
     "attempts_per_hypothesis": 3,
+    "scouts_per_round": 5,
+    "initial_vanguards_per_hypothesis": 2,
+    "max_vanguards_per_hypothesis": 4,
     "next_round_requires_new_evidence": True,
 }
 VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
 APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
 OPTIONAL_TOP_LEVEL_DEFAULTS = {"memory_hits_used": []}
+ROUND_REQUIRED_FIELDS = {
+    "round_index",
+    "active_symptom_kind",
+    "initial_symptom_kind",
+    "round_goal",
+    "scout_burst",
+    "reclassification_history",
+    "hypothesis_set",
+    "round_outcome",
+    "next_round_action",
+}
 
 
 def now_iso() -> str:
@@ -49,6 +63,28 @@ def validate_bounded_int(value: Any, field_name: str, *, minimum: int, maximum: 
         raise schema_error(f"{field_name} must be an integer")
     if value < minimum or value > maximum:
         raise schema_error(f"{field_name} must be between {minimum} and {maximum}")
+
+
+def validate_round(item: Any, index: int) -> None:
+    if not isinstance(item, dict):
+        raise schema_error(f"rounds[{index}] must be an object")
+    missing = sorted(field for field in ROUND_REQUIRED_FIELDS if field not in item)
+    if missing:
+        raise schema_error(f"rounds[{index}] is missing required fields: {', '.join(missing)}")
+    if not isinstance(item["round_index"], int) or isinstance(item["round_index"], bool):
+        raise schema_error(f"rounds[{index}].round_index must be an integer")
+    for field in ("active_symptom_kind", "initial_symptom_kind", "round_goal", "round_outcome", "next_round_action"):
+        if not isinstance(item[field], str):
+            raise schema_error(f"rounds[{index}].{field} must be a string")
+    for field in ("active_symptom_kind", "initial_symptom_kind"):
+        if item[field] not in VALID_SYMPTOM_KINDS:
+            raise schema_error(f"invalid rounds[{index}].{field}: {item[field]}")
+    if not isinstance(item["scout_burst"], dict):
+        raise schema_error(f"rounds[{index}].scout_burst must be a JSON object")
+    if not isinstance(item["reclassification_history"], list):
+        raise schema_error(f"rounds[{index}].reclassification_history must be an array")
+    if not isinstance(item["hypothesis_set"], list):
+        raise schema_error(f"rounds[{index}].hypothesis_set must be an array")
 
 
 def validate_state(payload: Any) -> None:
@@ -85,8 +121,7 @@ def validate_state(payload: Any) -> None:
     if not isinstance(memory_hits_used, list):
         raise schema_error("memory_hits_used must be an array")
     for index, item in enumerate(payload["rounds"]):
-        if not isinstance(item, dict):
-            raise schema_error(f"rounds[{index}] must be an object")
+        validate_round(item, index)
 
     for index, item in enumerate(memory_hits_used):
         if not isinstance(item, dict):
@@ -101,7 +136,14 @@ def validate_state(payload: Any) -> None:
     execution_limits = payload["execution_limits"]
     if not isinstance(execution_limits, dict):
         raise schema_error("execution_limits must be a JSON object")
-    required_limits = {"hypotheses_per_round", "attempts_per_hypothesis", "next_round_requires_new_evidence"}
+    required_limits = {
+        "hypotheses_per_round",
+        "attempts_per_hypothesis",
+        "scouts_per_round",
+        "initial_vanguards_per_hypothesis",
+        "max_vanguards_per_hypothesis",
+        "next_round_requires_new_evidence",
+    }
     missing_limits = sorted(required_limits - execution_limits.keys())
     if missing_limits:
         raise schema_error(f"execution_limits is missing required fields: {', '.join(missing_limits)}")
@@ -109,13 +151,31 @@ def validate_state(payload: Any) -> None:
         execution_limits["hypotheses_per_round"],
         "execution_limits.hypotheses_per_round",
         minimum=1,
-        maximum=3,
+        maximum=5,
     )
     validate_bounded_int(
         execution_limits["attempts_per_hypothesis"],
         "execution_limits.attempts_per_hypothesis",
         minimum=1,
         maximum=3,
+    )
+    validate_bounded_int(
+        execution_limits["scouts_per_round"],
+        "execution_limits.scouts_per_round",
+        minimum=1,
+        maximum=5,
+    )
+    validate_bounded_int(
+        execution_limits["initial_vanguards_per_hypothesis"],
+        "execution_limits.initial_vanguards_per_hypothesis",
+        minimum=1,
+        maximum=4,
+    )
+    validate_bounded_int(
+        execution_limits["max_vanguards_per_hypothesis"],
+        "execution_limits.max_vanguards_per_hypothesis",
+        minimum=1,
+        maximum=4,
     )
     if not isinstance(execution_limits["next_round_requires_new_evidence"], bool):
         raise schema_error("execution_limits.next_round_requires_new_evidence must be a boolean")
@@ -132,6 +192,11 @@ def normalize_state(payload: dict[str, Any]) -> dict[str, Any]:
     for key, default in OPTIONAL_TOP_LEVEL_DEFAULTS.items():
         if key not in normalized:
             normalized[key] = list(default)
+    execution_limits = normalized.get("execution_limits")
+    if isinstance(execution_limits, dict):
+        merged_limits = dict(DEFAULT_EXECUTION_LIMITS)
+        merged_limits.update(execution_limits)
+        normalized["execution_limits"] = merged_limits
     return normalized
 
 
