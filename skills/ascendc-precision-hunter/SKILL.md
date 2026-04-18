@@ -12,9 +12,17 @@ Treat it as a careful hunt: the master follows the trail, the hounds stay on sce
 
 This is a rigid workflow. It is not a checklist-only reference and not a menu of optional techniques.
 
-Default execution is `multi-agent mode`: one master agent plus `1-3` subagents, with one isolated workspace and one dispatched subagent per active hypothesis.
+Default execution is `multi-agent mode`: one master agent orchestrates a `Scout Burst` with `斥候：猎鹰`, then a `3-5` hypothesis pursuit with `前锋：猎犬`, with one isolated workspace and one dispatched subagent per active hypothesis.
 Before dispatch, the master must complete one symptom-specific scout for the active scenario note. If scout evidence contradicts the current symptom kind, reclassify before building hypotheses or releasing hounds.
 If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
+
+The round structure is:
+
+- `Scout Burst` for evidence capture and symptom validation
+- `3-5` mutually distinct hypotheses for the active symptom
+- `two-wave pursuit` for hypothesis closure
+- mandatory `attempt + verify` closure before a hypothesis can be treated as complete
+- root-cause-only closeout is forbidden; a round cannot end on explanation alone without an attempt and verify
 
 ## Runtime Gate
 
@@ -33,9 +41,10 @@ Decide the runtime path before starting the loop:
 - symptom classification into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`
 - one master-led memory recall pass using the `memory` skill protocol
 - selected memory hits recorded in `state.json.memory_hits_used`
-- `1-3` mutually distinct hypotheses
+- `3-5` mutually distinct hypotheses
 - one isolated workspace per hypothesis
 - one dispatched subagent per hypothesis
+- `attempt + verify` closure for every active hypothesis, or a stated reason why closure was blocked
 - structured child reports merged by the master
 - clean-workspace recheck before any `confirmed_*` claim
 - final closeout that preserves refuted paths and surviving guidance
@@ -88,10 +97,11 @@ Before claiming the skill ran, verify:
 - selected memory hits were recorded in `state.json.memory_hits_used`, or the no-hit outcome was stated
 - one symptom-specific scout was completed before dispatch
 - the symptom was reclassified if scout evidence contradicted the initial kind
-- `1-3` mutually distinct hypotheses were listed
+- `3-5` mutually distinct hypotheses were listed
 - the current mode was explicitly declared
 - each active hypothesis had an isolated workspace prepared
 - each active hypothesis had a dispatched subagent, or the missing-dispatch reason was stated
+- each active hypothesis completed `attempt + verify`, or the missing-closure reason was stated
 - child reports were merged, or the degraded-mode limitation was stated
 - any `confirmed_*` claim has a clean recheck
 - final closeout preserves refuted evidence and next-step guidance

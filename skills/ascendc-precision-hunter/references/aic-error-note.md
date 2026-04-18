@@ -30,6 +30,16 @@ Do not release hounds on an `aic_error` theory until you know which crash signat
 - If the run no longer crashes but now stalls before completion, reclassify to `hang_timeout`.
 - If the run completes and no signal is written at all, reclassify to `no_output` or `mixed`.
 
+## Typical Attempt Shapes
+
+- Try the smallest launch, tiling, branch-selection, or buffer-ownership patch that can isolate the crash site.
+- In `attempt + verify`, keep the edit narrow enough that a clean rerun can show whether the crash moved, vanished, or turned into a different symptom.
+
+## Typical Verify Expectations
+
+- Verify should confirm the exact crash signature and first bad stage.
+- If the failure survives unchanged, keep the current hypothesis; if the symptom changes, reclassify before the next attempt.
+
 ## When to Use Observation Note
 
 Use it when the crash site is still ambiguous after static review, or when you need to print the branch decision that selects the failing path.

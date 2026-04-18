@@ -87,3 +87,13 @@ Do not dispatch hounds on an all-zero theory until you have kernel-entry evidenc
 - Partial-zero or partially correct output is not an all-zero run. Reclassify to `numeric_mismatch` or `mixed` before any more dispatch.
 - If the run starts crashing instead of returning zeros, reclassify to `aic_error`.
 - If the run stops completing and now hangs, reclassify to `hang_timeout`.
+
+## Typical Attempt Shapes
+
+- Try the smallest marker, input-path, copy-out, or loop-count patch that can prove where signal disappears.
+- In `attempt + verify`, keep the edit narrow enough that a clean rerun can show whether the zeroing point moved, the marker appeared, or the output path changed.
+
+## Typical Verify Expectations
+
+- Verify should confirm the kernel-entry marker, the first-zero-stage, and whether the GM output stayed flat or became partially live.
+- If any nonzero region appears, reclassify before the next attempt rather than treating the run as still all-zero.

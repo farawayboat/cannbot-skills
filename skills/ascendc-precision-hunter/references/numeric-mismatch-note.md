@@ -32,6 +32,16 @@ Do not dispatch hounds on a numeric mismatch theory until you can point to the f
 - If the run now crashes instead of completing, reclassify to `aic_error`.
 - If the run stops completing and the dominant symptom becomes a stall, reclassify to `hang_timeout`.
 
+## Typical Attempt Shapes
+
+- Try the smallest tiling, tail-handling, offset, precision, or cast patch that can move the first wrong region.
+- In `attempt + verify`, keep the edit narrow enough that a clean rerun can show whether the last correct anchor moved.
+
+## Typical Verify Expectations
+
+- Verify should confirm the first wrong region, the last correct intermediate tensor, and whether the mismatch narrowed or expanded.
+- If the run becomes globally zero, missing, crashing, or stalled, reclassify before the next attempt.
+
 ## When to Use Observation Note
 
 Use it when the mismatch is small, intermittent, or hidden inside a long pipeline and you need intermediate evidence instead of final-output comparison alone.
