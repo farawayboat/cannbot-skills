@@ -1593,7 +1593,7 @@ def test_precision_hunter_requires_role_and_round_metadata() -> None:
     assert "- Round:" not in session_template
     assert "- Role:" not in session_template
     assert "{{ summary }}" in session_template
-    assert "{{ refuted_reports_block }}" in session_template
+    assert "{{ reclassification_history_block }}" in session_template
     assert "{{ next_steps_block }}" in session_template
     assert "{{ recommended_next_action }}" in session_template
 
@@ -1699,6 +1699,25 @@ def test_report_merge_round_outcome_with_scout_summary_and_next_round_gate(tmp_p
                         ],
                         "files_changed": ["notes/scout.md"],
                         "patch_summary": "updated symptom classification",
+                    },
+                    {
+                        "hypothesis_id": "H1",
+                        "agent_role": "vanguard_hound",
+                        "round_index": 1,
+                        "verdict": "confirmed_unblocked",
+                        "summary": "runtime no longer hangs after queue drain fix",
+                        "attempt_verify_result": "runtime completed without stall",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "drained queue before tail branch",
+                                "diff_ref": "logs/H1/diff-1.txt",
+                                "verdict": "confirmed_unblocked",
+                                "run_log_ref": "logs/H1/run-1.log",
+                            }
+                        ],
+                        "files_changed": ["src/queue_fix.cc"],
+                        "patch_summary": "drain queue before tail branch",
                     }
                 ],
             }
@@ -1711,6 +1730,9 @@ def test_report_merge_round_outcome_with_scout_summary_and_next_round_gate(tmp_p
     assert reclassify_payload["symptom_reclassification"] == "reclassify"
     assert reclassify_payload["round_outcome"] == "reclassify"
     assert reclassify_payload["next_round_gate"] == "restart_from_classify"
+    assert reclassify_payload["status"] == "needs_next_round"
+    assert reclassify_payload["recommended_next_action"] == "restart_from_classify"
+    assert "numeric_mismatch" in reclassify_payload["reclassification_history_block"]
 
     scout_only_template = (SKILL_ROOT / "assets" / "templates" / "session_report.md.j2").read_text(encoding="utf-8")
 
@@ -1758,6 +1780,45 @@ def test_report_merge_round_outcome_with_scout_summary_and_next_round_gate(tmp_p
 
     assert scout_only_payload.get("attempted_patches") == []
     assert scout_only_payload.get("verify_results") == []
+
+    fixed_reports_path = tmp_path / "fixed_reports.json"
+    fixed_reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "hang_timeout",
+                "reports": [
+                    {
+                        "hypothesis_id": "H2",
+                        "agent_role": "vanguard_hound",
+                        "round_index": 1,
+                        "verdict": "confirmed_unblocked",
+                        "summary": "runtime completed after queue drain fix",
+                        "attempt_verify_result": "runtime completed without stall",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "drained queue before tail branch",
+                                "diff_ref": "logs/H2/diff-1.txt",
+                                "verdict": "confirmed_unblocked",
+                                "run_log_ref": "logs/H2/run-1.log",
+                            }
+                        ],
+                        "files_changed": ["src/queue_fix.cc"],
+                        "patch_summary": "drain queue before tail branch",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    fixed_payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(fixed_reports_path)).stdout)
+
+    assert fixed_payload["round_outcome"] == "fixed"
+    assert fixed_payload["next_round_gate"] == "ready_to_close"
+    assert fixed_payload["status"] == "ready_to_close"
+    assert fixed_payload["recommended_next_action"] == "memory_write_pattern"
 
     reports_path = tmp_path / "reports.json"
     reports_path.write_text(

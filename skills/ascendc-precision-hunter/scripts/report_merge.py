@@ -193,6 +193,21 @@ def build_symptom_reclassification_block(initial_symptom: str, scout_reports: li
     return "- continue_current_symptom"
 
 
+def build_reclassification_history_block(
+    initial_symptom: str, scout_reports: list[dict[str, Any]], refuted_reports: list[dict[str, Any]]
+) -> str:
+    lines: list[str] = []
+    symptom_block = build_symptom_reclassification_block(initial_symptom, scout_reports)
+    if symptom_block and symptom_block != "- continue_current_symptom":
+        lines.append(symptom_block)
+    refuted_block = build_refuted_reports_block(refuted_reports)
+    if refuted_block and refuted_block != "- No refuted hypotheses in this round.":
+        lines.append(refuted_block)
+    if not lines:
+        return "- No reclassification history recorded."
+    return "\n".join(lines)
+
+
 def build_attempted_patches(hound_reports: list[dict[str, Any]]) -> list[dict[str, Any]]:
     attempts: list[dict[str, Any]] = []
     for report in hound_reports:
@@ -285,10 +300,10 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
     verify_results = build_verify_results(hound_reports)
 
     round_outcome = "inconclusive"
-    if best_verdict in {"confirmed_fixed", "confirmed_unblocked"}:
-        round_outcome = "fixed"
-    elif symptom_reclassification == "reclassify":
+    if symptom_reclassification == "reclassify":
         round_outcome = "reclassify"
+    elif best_verdict in {"confirmed_fixed", "confirmed_unblocked"}:
+        round_outcome = "fixed"
     elif best_verdict == "refuted":
         round_outcome = "refuted"
 
@@ -298,6 +313,16 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
         "refuted": "open_next_round_with_new_evidence",
         "inconclusive": "open_next_round_with_new_evidence",
     }[round_outcome]
+
+    if round_outcome == "fixed":
+        status = "ready_to_close"
+        recommended_next_action = "memory_write_pattern"
+    elif round_outcome == "reclassify":
+        status = "needs_next_round"
+        recommended_next_action = "restart_from_classify"
+    elif round_outcome == "refuted":
+        status = "needs_next_round"
+        recommended_next_action = "open_next_round_with_new_evidence"
 
     next_steps = dedupe_preserve_order(
         [str(best.get("next_step") or "")]
@@ -320,6 +345,9 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
         "scout_summary_block": build_bullet_block([scout_summary], "No scout reports were available."),
         "symptom_reclassification": symptom_reclassification,
         "symptom_reclassification_block": build_symptom_reclassification_block(str(payload.get("symptom_kind", "")), scout_reports),
+        "reclassification_history_block": build_reclassification_history_block(
+            str(payload.get("symptom_kind", "")), scout_reports, refuted_reports
+        ),
         "attempted_patches": attempted_patches,
         "attempted_patches_block": build_attempted_patches_block(attempted_patches),
         "verify_results": verify_results,
