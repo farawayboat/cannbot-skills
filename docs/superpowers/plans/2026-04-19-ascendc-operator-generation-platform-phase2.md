@@ -49,8 +49,12 @@
 - Modify: `platforms/ascendc_operator_platform/app/settings.py`
 - Modify: `platforms/ascendc_operator_platform/app/models/job_state.py`
 - Modify: `platforms/ascendc_operator_platform/app/runners/base.py`
+- Modify: `platforms/ascendc_operator_platform/app/runners/compile_runner.py`
+- Modify: `platforms/ascendc_operator_platform/app/runners/precision_runner.py`
+- Modify: `platforms/ascendc_operator_platform/app/workflows/repair.py`
 - Modify: `tests/ascendc_operator_platform/test_package_layout.py`
 - Modify: `tests/ascendc_operator_platform/test_domain_models.py`
+- Modify: `tests/ascendc_operator_platform/test_repair_graph.py`
 
 - [ ] **Step 1: Write the failing settings/state tests**
 
@@ -117,11 +121,51 @@ def test_operator_job_state_tracks_workspace_and_failure_reports():
     assert state.precision_report is None
 ```
 
+```python
+# tests/ascendc_operator_platform/test_repair_graph.py
+from pathlib import Path
+import sys
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from platforms.ascendc_operator_platform.app.models.job_state import (
+    JobStatus,
+    OperatorJobState,
+)
+from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
+from platforms.ascendc_operator_platform.app.workflows.repair import (
+    build_repair_graph,
+)
+
+
+def test_repair_graph_still_runs_after_runner_contract_changes():
+    graph = build_repair_graph()
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.READY_FOR_COMPILE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+    )
+
+    final_state = graph.invoke({"state": state})["state"]
+
+    assert final_state.quality.compile_passed is True
+    assert final_state.quality.precision_passed is True
+    assert final_state.status == JobStatus.SUCCEEDED
+```
+
 - [ ] **Step 2: Run tests to verify they fail**
 
-Run: `cd /mnt/workspace/code/opensource_skill/.worktrees/ascendc-operator-platform-phase2 && python3 -m pytest tests/ascendc_operator_platform/test_package_layout.py tests/ascendc_operator_platform/test_domain_models.py -v`
+Run: `cd /mnt/workspace/code/opensource_skill/.worktrees/ascendc-operator-platform-phase2 && python3 -m pytest tests/ascendc_operator_platform/test_package_layout.py tests/ascendc_operator_platform/test_domain_models.py tests/ascendc_operator_platform/test_repair_graph.py -v`
 
-Expected: FAIL because `workspace_root` and the new `OperatorJobState` fields do not exist yet.
+Expected: FAIL because `workspace_root` and the new `OperatorJobState` fields do not exist yet, and because `repair.py` still calls fake runners with `state.job_id`.
 
 - [ ] **Step 3: Write the minimal implementation**
 
@@ -189,11 +233,79 @@ class PrecisionRunner(Protocol):
     def run(self, state: OperatorJobState) -> RunnerResult: ...
 ```
 
+```python
+# platforms/ascendc_operator_platform/app/runners/compile_runner.py
+from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
+from platforms.ascendc_operator_platform.app.runners.base import RunnerResult
+
+
+class FakeCompileRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(
+            status="passed",
+            details={"job_id": state.job_id, "status": "passed"},
+        )
+```
+
+```python
+# platforms/ascendc_operator_platform/app/runners/precision_runner.py
+from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
+from platforms.ascendc_operator_platform.app.runners.base import RunnerResult
+
+
+class FakePrecisionRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(
+            status="passed",
+            details={"job_id": state.job_id, "status": "passed"},
+        )
+```
+
+```python
+# platforms/ascendc_operator_platform/app/workflows/repair.py
+def build_repair_graph():
+    compile_runner = FakeCompileRunner()
+    precision_runner = FakePrecisionRunner()
+    graph = StateGraph(dict)
+
+    def repair_compile(payload: dict) -> dict:
+        state: OperatorJobState = payload["state"]
+        compile_result = compile_runner.run(state)
+        return {
+            "state": state.model_copy(
+                update={
+                    "evidence": {
+                        **state.evidence,
+                        "compile": compile_result.details,
+                    },
+                    "quality": state.quality.model_copy(update={"compile_passed": True}),
+                    "status": JobStatus.READY_FOR_PRECISION,
+                }
+            )
+        }
+
+    def repair_precision(payload: dict) -> dict:
+        state: OperatorJobState = payload["state"]
+        precision_result = precision_runner.run(state)
+        return {
+            "state": state.model_copy(
+                update={
+                    "evidence": {
+                        **state.evidence,
+                        "precision": precision_result.details,
+                    },
+                    "quality": state.quality.model_copy(update={"precision_passed": True}),
+                    "status": JobStatus.SUCCEEDED,
+                }
+            )
+        }
+```
+
 - [ ] **Step 4: Run tests to verify they pass**
 
-Run: `cd /mnt/workspace/code/opensource_skill/.worktrees/ascendc-operator-platform-phase2 && python3 -m pytest tests/ascendc_operator_platform/test_package_layout.py tests/ascendc_operator_platform/test_domain_models.py -v`
+Run: `cd /mnt/workspace/code/opensource_skill/.worktrees/ascendc-operator-platform-phase2 && python3 -m pytest tests/ascendc_operator_platform/test_package_layout.py tests/ascendc_operator_platform/test_domain_models.py tests/ascendc_operator_platform/test_repair_graph.py -v`
 
-Expected: PASS with `4 passed`.
+Expected: PASS with `7 passed`.
 
 - [ ] **Step 5: Commit**
 
@@ -201,8 +313,12 @@ Expected: PASS with `4 passed`.
 git add platforms/ascendc_operator_platform/app/settings.py \
   platforms/ascendc_operator_platform/app/models/job_state.py \
   platforms/ascendc_operator_platform/app/runners/base.py \
+  platforms/ascendc_operator_platform/app/runners/compile_runner.py \
+  platforms/ascendc_operator_platform/app/runners/precision_runner.py \
+  platforms/ascendc_operator_platform/app/workflows/repair.py \
   tests/ascendc_operator_platform/test_package_layout.py \
-  tests/ascendc_operator_platform/test_domain_models.py
+  tests/ascendc_operator_platform/test_domain_models.py \
+  tests/ascendc_operator_platform/test_repair_graph.py
 git commit -m "feat: extend platform state for phase2 runtime"
 ```
 
