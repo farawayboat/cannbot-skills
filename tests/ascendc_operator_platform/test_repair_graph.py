@@ -4,6 +4,8 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+import platforms.ascendc_operator_platform.app.runners.compile_runner as compile_runner_module
+import platforms.ascendc_operator_platform.app.runners.precision_runner as precision_runner_module
 from platforms.ascendc_operator_platform.app.models.codegen_plan import CodegenPlan
 from platforms.ascendc_operator_platform.app.models.design_ir import DesignIR
 from platforms.ascendc_operator_platform.app.models.job_state import (
@@ -58,4 +60,33 @@ def test_repair_graph_fixes_compile_failure_and_runs_precision():
 
     assert final_state.quality.compile_passed is True
     assert final_state.quality.precision_passed is True
+    assert final_state.status == JobStatus.SUCCEEDED
+
+
+def test_repair_graph_passes_state_to_runners(monkeypatch):
+    seen = {}
+
+    def fake_compile_run(self, state):
+        assert isinstance(state, OperatorJobState)
+        seen["compile"] = state.job_id
+        return compile_runner_module.RunnerResult(
+            status="passed",
+            details={"job_id": state.job_id, "status": "passed"},
+        )
+
+    def fake_precision_run(self, state):
+        assert isinstance(state, OperatorJobState)
+        seen["precision"] = state.job_id
+        return precision_runner_module.RunnerResult(
+            status="passed",
+            details={"job_id": state.job_id, "status": "passed"},
+        )
+
+    monkeypatch.setattr(compile_runner_module.FakeCompileRunner, "run", fake_compile_run)
+    monkeypatch.setattr(precision_runner_module.FakePrecisionRunner, "run", fake_precision_run)
+
+    graph = build_repair_graph()
+    final_state = graph.invoke({"state": make_state()})["state"]
+
+    assert seen == {"compile": "job-001", "precision": "job-001"}
     assert final_state.status == JobStatus.SUCCEEDED
