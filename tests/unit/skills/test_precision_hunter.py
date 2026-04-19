@@ -318,6 +318,19 @@ def test_precision_hunter_wording_uses_current_multi_agent_terms() -> None:
     assert "## Full Mode Requirement" not in subagent_contract
 
 
+def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_closure() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
+
+    assert "high-confidence hypothesis must automatically advance to `attempt + verify`" in skill
+    assert "execution-path ambiguity must be resolved locally before asking the user" in skill
+    assert "discoverable default execution path" in workflow
+    assert "verification fails or the symptom shifts" in workflow
+    assert "start the next round with the new evidence" in workflow
+    assert "execution-path ambiguity alone does not justify waiting for the user" in runtime_modes
+
+
 def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:
     aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
     hang = (SKILL_ROOT / "references" / "hang-timeout-note.md").read_text(encoding="utf-8")

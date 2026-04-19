@@ -32,6 +32,7 @@ Allowed closeout claims:
 - `confirmed_unblocked` only after clean recheck when the active path is not blocked and the hypothesis has reached `attempt + verify`
 
 If verify is blocked or cannot be completed, the run stays explicitly provisional or partial rather than sounding like a normal happy-path closeout.
+In `multi-agent mode`, execution-path ambiguity alone does not justify waiting for the user when a discoverable default execution path already exists in the repository, prior notes, or runtime context.
 
 ## Single-Agent Mode
 

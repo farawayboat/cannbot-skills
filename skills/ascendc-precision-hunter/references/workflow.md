@@ -29,6 +29,8 @@ If the loop never reaches workspace preparation, dispatch, and `attempt + verify
 13. Write the final result back to `memory`, including counter-examples when a path fails and the refuted guidance that should survive into the session report.
 
 Root-cause-only closeout is forbidden in this loop: a round may not end on explanation or hypothesis selection alone, and every surviving path must reach `attempt + verify` before closeout.
+When a likely root cause is strong enough to patch, the master should resolve the discoverable default execution path locally, apply the fix, and verify it rather than stopping for user confirmation.
+If verification fails or the symptom shifts, record the new evidence, reclassify when needed, and start the next round with the new evidence instead of ending on the failed root-cause narrative.
 
 ## Required Multi-Agent Mode Artifacts
 
@@ -62,3 +64,4 @@ A single-agent run should still:
 10. stop short of `confirmed_*` claims and full-workflow completion claims
 
 The master agent owns the session state. Subagents only work inside their assigned workspace and never read or mutate shared state.
+Execution-path ambiguity is not a stop reason by itself when the repository, prior notes, or runtime context already expose a discoverable default execution path.
