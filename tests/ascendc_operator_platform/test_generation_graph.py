@@ -1,6 +1,8 @@
 from pathlib import Path
 import sys
 
+import pytest
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -32,6 +34,23 @@ class PassingCompileRunner:
 
 class PassingPrecisionRunner:
     def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(status="passed", details={"success": True})
+
+
+class FailingCompileRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(
+            status="failed",
+            details={"compile": {"compile_status": "failed"}},
+        )
+
+
+class TrackingPrecisionRunner:
+    def __init__(self):
+        self.called = False
+
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        self.called = True
         return RunnerResult(status="passed", details={"success": True})
 
 
@@ -84,3 +103,38 @@ def test_generation_graph_runs_render_compile_and_precision():
     assert final_state.quality.compile_passed is True
     assert final_state.quality.precision_passed is True
     assert final_state.status == JobStatus.SUCCEEDED
+
+
+def test_generation_graph_requires_all_runtime_dependencies():
+    with pytest.raises(
+        ValueError, match="renderer, compile_runner, and precision_runner"
+    ):
+        build_generation_graph(renderer=FakeRenderer())
+
+
+def test_generation_graph_stops_after_failed_compile():
+    precision_runner = TrackingPrecisionRunner()
+    graph = build_generation_graph(
+        renderer=FakeRenderer(),
+        compile_runner=FailingCompileRunner(),
+        precision_runner=precision_runner,
+    )
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.INTAKE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+    )
+
+    final_state = graph.invoke({"state": state})["state"]
+
+    assert precision_runner.called is False
+    assert final_state.quality.compile_passed is False
+    assert final_state.quality.precision_passed is False
+    assert final_state.status == JobStatus.FAILED

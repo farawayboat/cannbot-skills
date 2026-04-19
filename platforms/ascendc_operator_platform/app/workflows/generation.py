@@ -26,12 +26,18 @@ def build_generation_graph(
     compile_runner: CompileRunner | None = None,
     precision_runner: PrecisionRunner | None = None,
 ):
+    provided_runtime_dependencies = [
+        renderer is not None,
+        compile_runner is not None,
+        precision_runner is not None,
+    ]
+    if any(provided_runtime_dependencies) and not all(provided_runtime_dependencies):
+        raise ValueError(
+            "Runtime execution requires renderer, compile_runner, and precision_runner."
+        )
+
     graph = StateGraph(dict)
-    runtime_enabled = (
-        renderer is not None
-        and compile_runner is not None
-        and precision_runner is not None
-    )
+    runtime_enabled = all(provided_runtime_dependencies)
 
     def build_spec_node(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
