@@ -1,6 +1,7 @@
-from typing import Protocol
+from typing import Protocol, TypedDict
 
 from langgraph.graph import END, StateGraph
+from langgraph.types import Command, interrupt
 
 from platforms.ascendc_operator_platform.app.models.job_state import (
     JobStatus,
@@ -20,6 +21,10 @@ from platforms.ascendc_operator_platform.app.services.failure_classifier import 
     classify_compile_result,
     classify_precision_result,
 )
+from platforms.ascendc_operator_platform.app.services.interrupts import (
+    build_large_change_interrupt,
+    build_repair_budget_interrupt,
+)
 
 
 class ProjectRenderer(Protocol):
@@ -31,10 +36,15 @@ class _PassthroughRenderer:
         return state
 
 
+class RepairGraphState(TypedDict):
+    state: OperatorJobState
+
+
 def build_repair_graph(
     renderer: ProjectRenderer | None = None,
     compile_runner: CompileRunner | None = None,
     precision_runner: PrecisionRunner | None = None,
+    checkpointer=None,
 ):
     provided_runtime_dependencies = [
         renderer is not None,
@@ -51,7 +61,66 @@ def build_repair_graph(
         compile_runner = FakeCompileRunner()
         precision_runner = FakePrecisionRunner()
 
-    graph = StateGraph(dict)
+    graph = StateGraph(RepairGraphState)
+    hitl_enabled = checkpointer is not None
+
+    def repair_budget_review(payload: dict) -> dict | Command:
+        state: OperatorJobState = payload["state"]
+        if not hitl_enabled or state.attempt_count < state.budgets.max_repairs:
+            return {"state": state}
+
+        decision = interrupt(
+            build_repair_budget_interrupt(state).model_dump(mode="json")
+        )
+        if decision.get("action") == "continue":
+            return Command(
+                update={
+                    "state": state.model_copy(
+                        update={
+                            "budgets": state.budgets.model_copy(
+                                update={
+                                    "max_repairs": state.budgets.max_repairs + 1,
+                                }
+                            )
+                        }
+                    )
+                },
+                goto="large_change_review",
+            )
+
+        return Command(
+            update={"state": state.model_copy(update={"status": JobStatus.FAILED})},
+            goto=END,
+        )
+
+    def large_change_review(payload: dict) -> dict | Command:
+        state: OperatorJobState = payload["state"]
+        if not hitl_enabled or "large_change_required" not in state.review_flags:
+            return {"state": state}
+
+        decision = interrupt(
+            build_large_change_interrupt(state).model_dump(mode="json")
+        )
+        if decision.get("action") == "approve":
+            return Command(
+                update={
+                    "state": state.model_copy(
+                        update={
+                            "review_flags": [
+                                flag
+                                for flag in state.review_flags
+                                if flag != "large_change_required"
+                            ]
+                        }
+                    )
+                },
+                goto="rerender_project",
+            )
+
+        return Command(
+            update={"state": state.model_copy(update={"status": JobStatus.FAILED})},
+            goto=END,
+        )
 
     def rerender_project(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
@@ -119,10 +188,14 @@ def build_repair_graph(
             return "rerun_precision"
         return END
 
+    graph.add_node("repair_budget_review", repair_budget_review)
+    graph.add_node("large_change_review", large_change_review)
     graph.add_node("rerender_project", rerender_project)
     graph.add_node("rerun_compile", rerun_compile)
     graph.add_node("rerun_precision", rerun_precision)
-    graph.set_entry_point("rerender_project")
+    graph.set_entry_point("repair_budget_review")
+    graph.add_edge("repair_budget_review", "large_change_review")
+    graph.add_edge("large_change_review", "rerender_project")
     graph.add_edge("rerender_project", "rerun_compile")
     graph.add_conditional_edges(
         "rerun_compile",
@@ -130,4 +203,4 @@ def build_repair_graph(
         {"rerun_precision": "rerun_precision", END: END},
     )
     graph.add_edge("rerun_precision", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
