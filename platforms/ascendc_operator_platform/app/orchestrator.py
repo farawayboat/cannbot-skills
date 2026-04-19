@@ -15,9 +15,9 @@ from platforms.ascendc_operator_platform.app.workflows.repair import (
 
 
 class JobOrchestrator:
-    def __init__(self, metadata_store: MetadataStore):
+    def __init__(self, metadata_store: MetadataStore, generation_graph=None):
         self.metadata_store = metadata_store
-        self.generation_graph = build_generation_graph()
+        self.generation_graph = generation_graph or build_generation_graph()
         self.repair_graph = build_repair_graph()
 
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:

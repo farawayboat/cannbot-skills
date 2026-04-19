@@ -1,8 +1,14 @@
+from typing import Protocol
+
 from langgraph.graph import END, StateGraph
 
 from platforms.ascendc_operator_platform.app.models.job_state import (
     JobStatus,
     OperatorJobState,
+)
+from platforms.ascendc_operator_platform.app.runners.base import (
+    CompileRunner,
+    PrecisionRunner,
 )
 from platforms.ascendc_operator_platform.app.services.codegen import build_codegen_plan
 from platforms.ascendc_operator_platform.app.services.design_builder import build_design_ir
@@ -11,8 +17,21 @@ from platforms.ascendc_operator_platform.app.services.spec_builder import (
 )
 
 
-def build_generation_graph():
+class ProjectRenderer(Protocol):
+    def render(self, state: OperatorJobState) -> OperatorJobState: ...
+
+
+def build_generation_graph(
+    renderer: ProjectRenderer | None = None,
+    compile_runner: CompileRunner | None = None,
+    precision_runner: PrecisionRunner | None = None,
+):
     graph = StateGraph(dict)
+    runtime_enabled = (
+        renderer is not None
+        and compile_runner is not None
+        and precision_runner is not None
+    )
 
     def build_spec_node(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
@@ -49,11 +68,82 @@ def build_generation_graph():
             )
         }
 
+    def render_project_node(payload: dict) -> dict:
+        state: OperatorJobState = payload["state"]
+        rendered_state = renderer.render(state)
+        return {"state": rendered_state}
+
+    def compile_project_node(payload: dict) -> dict:
+        state: OperatorJobState = payload["state"]
+        compile_result = compile_runner.run(state)
+        compile_passed = compile_result.status == "passed"
+        return {
+            "state": state.model_copy(
+                update={
+                    "compile_report": compile_result.details,
+                    "evidence": {
+                        **state.evidence,
+                        "compile": compile_result.details,
+                    },
+                    "quality": state.quality.model_copy(
+                        update={"compile_passed": compile_passed}
+                    ),
+                    "status": (
+                        JobStatus.READY_FOR_PRECISION
+                        if compile_passed
+                        else JobStatus.FAILED
+                    ),
+                }
+            )
+        }
+
+    def precision_project_node(payload: dict) -> dict:
+        state: OperatorJobState = payload["state"]
+        precision_result = precision_runner.run(state)
+        precision_passed = precision_result.status == "passed"
+        return {
+            "state": state.model_copy(
+                update={
+                    "precision_report": precision_result.details,
+                    "evidence": {
+                        **state.evidence,
+                        "precision": precision_result.details,
+                    },
+                    "quality": state.quality.model_copy(
+                        update={"precision_passed": precision_passed}
+                    ),
+                    "status": (
+                        JobStatus.SUCCEEDED if precision_passed else JobStatus.FAILED
+                    ),
+                }
+            )
+        }
+
+    def route_after_compile(payload: dict) -> str:
+        state: OperatorJobState = payload["state"]
+        if state.status == JobStatus.READY_FOR_PRECISION:
+            return "precision_project"
+        return END
+
     graph.add_node("build_spec", build_spec_node)
     graph.add_node("build_design", build_design_node)
     graph.add_node("build_codegen", build_codegen_node)
+    if runtime_enabled:
+        graph.add_node("render_project", render_project_node)
+        graph.add_node("compile_project", compile_project_node)
+        graph.add_node("precision_project", precision_project_node)
     graph.set_entry_point("build_spec")
     graph.add_edge("build_spec", "build_design")
     graph.add_edge("build_design", "build_codegen")
-    graph.add_edge("build_codegen", END)
+    if runtime_enabled:
+        graph.add_edge("build_codegen", "render_project")
+        graph.add_edge("render_project", "compile_project")
+        graph.add_conditional_edges(
+            "compile_project",
+            route_after_compile,
+            {"precision_project": "precision_project", END: END},
+        )
+        graph.add_edge("precision_project", END)
+    else:
+        graph.add_edge("build_codegen", END)
     return graph.compile()
