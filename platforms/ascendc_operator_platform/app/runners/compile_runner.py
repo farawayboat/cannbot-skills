@@ -10,7 +10,7 @@ from platforms.ascendc_operator_platform.app.runners.base import RunnerResult
 class CompileScriptRunner:
     def __init__(self, script_path: Path | None = None, python_bin: str | None = None):
         self.script_path = script_path or (
-            Path(__file__).resolve().parents[5]
+            Path(__file__).resolve().parents[4]
             / "scripts"
             / "fusion_ops"
             / "gate"
