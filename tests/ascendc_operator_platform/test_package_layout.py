@@ -10,11 +10,13 @@ from platforms.ascendc_operator_platform.app.settings import AppSettings
 
 def test_package_exposes_version_and_default_storage_paths(tmp_path: Path):
     settings = AppSettings(
+        workspace_root=tmp_path / "workspaces",
         metadata_root=tmp_path / "meta",
         artifact_root=tmp_path / "artifacts",
     )
 
     assert __version__ == "0.1.0"
+    assert settings.workspace_root == tmp_path / "workspaces"
     assert settings.metadata_root == tmp_path / "meta"
     assert settings.artifact_root == tmp_path / "artifacts"
     assert settings.default_runtime_provider == "codex"

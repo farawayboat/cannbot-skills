@@ -19,7 +19,7 @@ def build_repair_graph():
 
     def repair_compile(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
-        compile_result = compile_runner.run(state.job_id)
+        compile_result = compile_runner.run(state)
         return {
             "state": state.model_copy(
                 update={
@@ -35,7 +35,7 @@ def build_repair_graph():
 
     def repair_precision(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
-        precision_result = precision_runner.run(state.job_id)
+        precision_result = precision_runner.run(state)
         return {
             "state": state.model_copy(
                 update={

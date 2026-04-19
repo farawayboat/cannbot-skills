@@ -34,6 +34,12 @@ class OperatorJobState(BaseModel):
     session_id: str
     status: JobStatus
     request: RequestSpec
+    workspace_dir: str | None = None
+    rendered_files: list[str] = Field(default_factory=list)
+    last_failure_code: str | None = None
+    attempt_count: int = 0
+    compile_report: dict[str, object] | None = None
+    precision_report: dict[str, object] | None = None
     operator_spec: OperatorSpec | None = None
     design_ir: DesignIR | None = None
     codegen_plan: CodegenPlan | None = None

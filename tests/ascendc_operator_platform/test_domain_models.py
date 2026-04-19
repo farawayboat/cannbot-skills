@@ -82,6 +82,28 @@ def test_operator_job_state_holds_phase_artifacts():
     assert state.codegen_plan.file_plan == ["demo_op_apt.cpp"]
 
 
+def test_operator_job_state_tracks_workspace_and_failure_reports():
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.INTAKE,
+        request=RequestSpec(
+            op_name="demo_op",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+    )
+
+    assert state.workspace_dir is None
+    assert state.rendered_files == []
+    assert state.last_failure_code is None
+    assert state.attempt_count == 0
+    assert state.compile_report is None
+    assert state.precision_report is None
+
+
 def test_failure_code_includes_precision_and_compile_classes():
     assert FailureCode.API_ILLEGAL.value == "API_ILLEGAL"
     assert (

@@ -1,16 +1,22 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
+
+from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
 
 
 @dataclass(frozen=True)
 class RunnerResult:
     status: str
     details: dict[str, object]
+    stdout: str = ""
+    stderr: str = ""
+    returncode: int = 0
+    artifacts: list[str] = field(default_factory=list)
 
 
 class CompileRunner(Protocol):
-    def run(self, job_id: str) -> RunnerResult: ...
+    def run(self, state: OperatorJobState) -> RunnerResult: ...
 
 
 class PrecisionRunner(Protocol):
-    def run(self, job_id: str) -> RunnerResult: ...
+    def run(self, state: OperatorJobState) -> RunnerResult: ...
