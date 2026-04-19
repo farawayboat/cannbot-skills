@@ -105,13 +105,14 @@ class ProjectRenderer:
                 state.codegen_plan.model_dump(mode="json"),
             )
 
-            self._replace_snapshot(
-                destination=workspace_dir,
-                staged=staged_workspace_dir,
-            )
-            self._replace_snapshot(
-                destination=self.artifact_store.root / state.job_id,
-                staged=staged_artifact_store.root / state.job_id,
+            self._replace_snapshots_atomically(
+                replacements=[
+                    (workspace_dir, staged_workspace_dir),
+                    (
+                        self.artifact_store.root / state.job_id,
+                        staged_artifact_store.root / state.job_id,
+                    ),
+                ]
             )
         finally:
             shutil.rmtree(staging_root, ignore_errors=True)
@@ -123,27 +124,48 @@ class ProjectRenderer:
             }
         )
 
-    def _replace_snapshot(self, destination: Path, staged: Path) -> None:
+    def _replace_snapshots_atomically(
+        self, replacements: list[tuple[Path, Path]]
+    ) -> None:
+        backups: list[tuple[Path, Path | None]] = []
+        try:
+            for destination, _ in replacements:
+                backups.append((destination, self._backup_snapshot(destination)))
+
+            for destination, staged in replacements:
+                self._activate_snapshot(destination, staged)
+        except Exception:
+            for destination, backup in reversed(backups):
+                self._restore_snapshot(destination, backup)
+            raise
+        else:
+            for _, backup in backups:
+                self._discard_backup(backup)
+
+    def _backup_snapshot(self, destination: Path) -> Path | None:
         backup = None
         if destination.exists():
             backup = destination.parent / f".{destination.name}.backup-{uuid4().hex}"
             shutil.move(str(destination), str(backup))
+        return backup
 
-        try:
+    def _activate_snapshot(self, destination: Path, staged: Path) -> None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(staged), str(destination))
+
+    def _restore_snapshot(self, destination: Path, backup: Path | None) -> None:
+        if destination.exists():
+            if destination.is_dir():
+                shutil.rmtree(destination)
+            else:
+                destination.unlink()
+        if backup is not None and backup.exists():
             destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(staged), str(destination))
-        except Exception:
-            if destination.exists():
-                if destination.is_dir():
-                    shutil.rmtree(destination)
-                else:
-                    destination.unlink()
-            if backup is not None and backup.exists():
-                shutil.move(str(backup), str(destination))
-            raise
-        else:
-            if backup is not None and backup.exists():
-                if backup.is_dir():
-                    shutil.rmtree(backup)
-                else:
-                    backup.unlink()
+            shutil.move(str(backup), str(destination))
+
+    def _discard_backup(self, backup: Path | None) -> None:
+        if backup is not None and backup.exists():
+            if backup.is_dir():
+                shutil.rmtree(backup)
+            else:
+                backup.unlink()

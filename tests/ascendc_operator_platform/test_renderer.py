@@ -152,3 +152,44 @@ def test_project_renderer_failed_rerender_preserves_last_good_snapshot(
     assert original_workspace_file.exists()
     assert original_workspace_file.read_text(encoding="utf-8") == original_workspace_content
     assert artifact_store.list_files(state.job_id) == original_artifacts
+
+
+def test_project_renderer_rolls_back_workspace_when_artifact_swap_fails(
+    tmp_path: Path, monkeypatch
+):
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
+    state = make_state()
+
+    first_render = renderer.render(state)
+    workspace_dir = Path(first_render.workspace_dir)
+    original_workspace_spec = (workspace_dir / "spec.json").read_text(encoding="utf-8")
+    original_artifact_spec = (artifact_store.root / state.job_id / "spec.json").read_text(
+        encoding="utf-8"
+    )
+
+    rerender_state = state.model_copy(
+        update={
+            "request": state.request.model_copy(update={"target_soc": "ascend910b"})
+        }
+    )
+
+    original_activate_snapshot = renderer._activate_snapshot
+    activation_calls = 0
+
+    def fail_artifact_swap(destination: Path, staged: Path) -> None:
+        nonlocal activation_calls
+        activation_calls += 1
+        if activation_calls == 2:
+            raise RuntimeError("boom during artifact swap")
+        original_activate_snapshot(destination, staged)
+
+    monkeypatch.setattr(renderer, "_activate_snapshot", fail_artifact_swap)
+
+    with pytest.raises(RuntimeError, match="boom during artifact swap"):
+        renderer.render(rerender_state)
+
+    assert (workspace_dir / "spec.json").read_text(encoding="utf-8") == original_workspace_spec
+    assert (
+        artifact_store.root / state.job_id / "spec.json"
+    ).read_text(encoding="utf-8") == original_artifact_spec
