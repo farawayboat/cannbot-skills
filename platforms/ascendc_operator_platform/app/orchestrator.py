@@ -24,12 +24,15 @@ class JobOrchestrator:
     def __init__(
         self,
         metadata_store: MetadataStore,
+        generation_checkpointer=None,
         generation_graph=None,
         repair_graph=None,
     ):
         self.metadata_store = metadata_store
         self.generation_graph = (
-            build_generation_graph() if generation_graph is None else generation_graph
+            build_generation_graph(checkpointer=generation_checkpointer)
+            if generation_graph is None
+            else generation_graph
         )
         self.repair_graph = build_repair_graph() if repair_graph is None else repair_graph
 

@@ -27,8 +27,12 @@ def test_create_job_runs_generation_and_returns_status():
 
     assert response.status_code == 201
     payload = response.json()
-    assert payload["status"] == "READY_FOR_COMPILE"
-    assert payload["operator_spec"]["op_name"] == "demo"
+    assert payload["status"] == "INTAKE"
+    assert payload["operator_spec"] is None
+
+    runtime = app.state.orchestrator.get_runtime(payload["job_id"])
+    assert runtime.is_paused is True
+    assert runtime.pending_interrupt is not None
 
 
 def test_repair_endpoint_runs_repair_graph():
@@ -80,4 +84,4 @@ def test_get_job_returns_current_state():
 
     assert response.status_code == 200
     assert response.json()["job_id"] == job_id
-    assert response.json()["status"] == "READY_FOR_COMPILE"
+    assert response.json()["status"] == "INTAKE"

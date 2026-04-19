@@ -4,6 +4,9 @@ from pydantic import BaseModel
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.orchestrator import JobOrchestrator
 from platforms.ascendc_operator_platform.app.settings import AppSettings
+from platforms.ascendc_operator_platform.app.runtime.checkpointing import (
+    build_checkpointer,
+)
 from platforms.ascendc_operator_platform.app.store.metadata import MetadataStore
 
 
@@ -19,7 +22,11 @@ class CreateJobRequest(BaseModel):
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     app_settings = settings or AppSettings()
     app = FastAPI(title="AscendC Operator Platform")
-    orchestrator = JobOrchestrator(MetadataStore(app_settings.metadata_root))
+    orchestrator = JobOrchestrator(
+        MetadataStore(app_settings.metadata_root),
+        generation_checkpointer=build_checkpointer(app_settings),
+    )
+    app.state.orchestrator = orchestrator
 
     @app.post("/jobs", status_code=201)
     def create_job(payload: CreateJobRequest):
