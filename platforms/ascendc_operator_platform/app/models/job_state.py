@@ -47,3 +47,6 @@ class OperatorJobState(BaseModel):
     quality: JobQuality = Field(default_factory=JobQuality)
     evidence: dict[str, object] = Field(default_factory=dict)
     review_flags: list[str] = Field(default_factory=list)
+
+    def runtime_status_summary(self) -> str:
+        return self.status.value

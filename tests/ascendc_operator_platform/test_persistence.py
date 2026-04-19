@@ -8,6 +8,11 @@ import pytest
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import StateGraph
+from platforms.ascendc_operator_platform.app.models.hitl import InterruptEnvelope
+from platforms.ascendc_operator_platform.app.models.job_runtime import (
+    JobRuntimeRecord,
+)
+from platforms.ascendc_operator_platform.app.store.metadata import MetadataStore
 from platforms.ascendc_operator_platform.app.runtime.checkpointing import (
     build_checkpointer,
 )
@@ -41,3 +46,32 @@ def test_build_checkpointer_rejects_unsupported_backend(tmp_path: Path):
 
     with pytest.raises(ValueError, match="Unsupported checkpoint backend: postgres"):
         build_checkpointer(settings)
+
+
+def test_metadata_store_persists_runtime_record(tmp_path: Path):
+    store = MetadataStore(tmp_path / "meta")
+    record = JobRuntimeRecord(
+        job_id="job-001",
+        session_id="session-001",
+        graph_type="generation",
+        thread_id="job-001",
+        status_summary="PAUSED",
+        is_paused=True,
+        pending_interrupt=InterruptEnvelope(
+            interrupt_type="platform_selection",
+            job_id="job-001",
+            title="Select target",
+            message="Pick one platform",
+            options=[{"id": "ascend950-regbase", "label": "Ascend950 RegBase"}],
+            context={"op_name": "demo"},
+        ),
+        last_checkpoint_id="cp-001",
+        resume_count=0,
+    )
+
+    store.save_runtime_record(record)
+    loaded = store.load_runtime_record("job-001")
+
+    assert loaded.job_id == "job-001"
+    assert loaded.is_paused is True
+    assert loaded.pending_interrupt is not None
