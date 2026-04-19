@@ -46,3 +46,14 @@ def test_artifact_store_writes_job_scoped_file(tmp_path: Path):
 
     assert artifact_path.name == "spec.json"
     assert artifact_path.read_text(encoding="utf-8") == '{"op_name":"demo"}'
+
+
+def test_artifact_store_lists_job_files(tmp_path: Path):
+    store = ArtifactStore(tmp_path)
+    store.write_text("job-001", "spec.json", "{}")
+    store.write_text("job-001", "project/op_host/demo_def.cpp", "// demo")
+
+    assert store.list_files("job-001") == [
+        "project/op_host/demo_def.cpp",
+        "spec.json",
+    ]

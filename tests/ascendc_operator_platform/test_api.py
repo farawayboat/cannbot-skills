@@ -53,5 +53,31 @@ def test_repair_endpoint_runs_repair_graph():
     assert repair_response.status_code == 200
     payload = repair_response.json()
     assert payload["status"] == "SUCCEEDED"
+    assert payload["attempt_count"] == 1
     assert payload["quality"]["compile_passed"] is True
     assert payload["quality"]["precision_passed"] is True
+    assert payload["workspace_dir"] is None
+
+
+def test_get_job_returns_current_state():
+    app = create_app()
+    client = TestClient(app)
+
+    create_response = client.post(
+        "/jobs",
+        json={
+            "session_id": "session-001",
+            "op_name": "demo",
+            "goal_type": "create",
+            "target_soc": "ascend950",
+            "kernel_mode": "regbase",
+            "math_definition": "y=x",
+        },
+    )
+    job_id = create_response.json()["job_id"]
+
+    response = client.get(f"/jobs/{job_id}")
+
+    assert response.status_code == 200
+    assert response.json()["job_id"] == job_id
+    assert response.json()["status"] == "READY_FOR_COMPILE"

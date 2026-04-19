@@ -20,6 +20,12 @@ python3 -m pip install -e platforms/ascendc_operator_platform
 uvicorn platforms.ascendc_operator_platform.app.main:app --reload
 ```
 
+## Query a job
+
+```bash
+curl http://127.0.0.1:8000/jobs/<job_id>
+```
+
 ## Run tests
 
 ```bash
