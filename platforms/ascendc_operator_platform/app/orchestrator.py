@@ -21,6 +21,12 @@ from platforms.ascendc_operator_platform.app.workflows.repair import (
 )
 
 
+class JobConflictError(RuntimeError):
+    def __init__(self, job_id: str, message: str):
+        super().__init__(message)
+        self.job_id = job_id
+
+
 class JobOrchestrator:
     def __init__(
         self,
@@ -106,9 +112,11 @@ class JobOrchestrator:
     ) -> None:
         payload: dict[str, object] = {
             "event": event,
+            "timestamp": runtime.updated_at.isoformat(),
             "graph_type": runtime.graph_type,
             "status": state.status.value,
             "status_summary": runtime.status_summary,
+            "failure_code": state.last_failure_code,
             "resume_count": runtime.resume_count,
             "cancel_requested": state.cancel_requested,
             "checkpoint_id": runtime.last_checkpoint_id,
@@ -163,6 +171,13 @@ class JobOrchestrator:
             )
         return state
 
+    def _require_execution_allowed(self, state: OperatorJobState) -> None:
+        if state.cancel_requested:
+            raise JobConflictError(
+                state.job_id,
+                f"Job '{state.job_id}' is cancellation-requested and cannot continue.",
+            )
+
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:
         job_id = str(uuid4())
         state = OperatorJobState(
@@ -195,6 +210,7 @@ class JobOrchestrator:
 
     def repair_job(self, job_id: str) -> OperatorJobState:
         state = self.get_job(job_id)
+        self._require_execution_allowed(state)
         result = self.repair_graph.invoke(
             {"state": state},
             self._graph_config(job_id),
@@ -208,6 +224,8 @@ class JobOrchestrator:
         )
 
     def resume_job(self, job_id: str, decision: dict[str, object]) -> OperatorJobState:
+        state = self.get_job(job_id)
+        self._require_execution_allowed(state)
         runtime = self.get_runtime(job_id)
         graph = self._graph_for_type(runtime.graph_type)
         result = graph.invoke(Command(resume=decision), self._graph_config(job_id))

@@ -171,6 +171,41 @@ def test_cancel_endpoint_marks_job_cancellation_requested(tmp_path: Path):
         assert payload["interrupt"]["interrupt_type"] == "platform_selection"
 
 
+def test_canceled_job_blocks_follow_on_resume_and_repair(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        cancel_response = client.post(f"/jobs/{job_id}/cancel")
+        assert cancel_response.status_code == 200
+
+        resume_response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={"action": "select", "selected_option": "ascend950-regbase"},
+        )
+        repair_response = client.post(f"/jobs/{job_id}/repair")
+
+        assert resume_response.status_code == 409
+        assert resume_response.json()["detail"] == (
+            f"Job '{job_id}' is cancellation-requested and cannot continue."
+        )
+        assert repair_response.status_code == 409
+        assert repair_response.json()["detail"] == (
+            f"Job '{job_id}' is cancellation-requested and cannot continue."
+        )
+
+
 def test_job_endpoints_return_404_for_unknown_job_ids(tmp_path: Path):
     app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:
@@ -181,6 +216,7 @@ def test_job_endpoints_return_404_for_unknown_job_ids(tmp_path: Path):
         ).status_code == 404
         assert client.get("/jobs/missing-job/history").status_code == 404
         assert client.post("/jobs/missing-job/cancel").status_code == 404
+        assert client.post("/jobs/missing-job/repair").status_code == 404
 
 
 def test_create_app_closes_default_sqlite_checkpointer_on_shutdown():

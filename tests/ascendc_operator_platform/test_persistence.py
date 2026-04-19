@@ -266,3 +266,57 @@ def test_orchestrator_resumes_with_command_resume_and_same_thread(tmp_path: Path
     assert resumed.review_flags == ["{'action': 'approve', 'comment': 'continue'}"]
     runtime = orchestrator.get_runtime(job_id)
     assert runtime.is_paused is False
+
+
+def test_orchestrator_blocks_resume_and_repair_after_cancel_requested(
+    tmp_path: Path,
+):
+    graph = RecordingResumeGraph()
+    metadata_store = MetadataStore(tmp_path / "meta")
+    job_id = "job-001"
+    state = OperatorJobState(
+        job_id=job_id,
+        session_id="session-001",
+        status=JobStatus.READY_FOR_DESIGN,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        cancel_requested=True,
+    )
+    metadata_store.save_state(state)
+    metadata_store.save_runtime_record(
+        JobRuntimeRecord(
+            job_id=job_id,
+            session_id="session-001",
+            graph_type="generation",
+            thread_id=job_id,
+            status_summary="PAUSED_CANCEL_REQUESTED",
+            is_paused=True,
+            pending_interrupt=InterruptEnvelope(
+                interrupt_type="manual_review",
+                job_id=job_id,
+                title="Review",
+                message="Pause",
+                options=[],
+                context={},
+            ),
+        )
+    )
+
+    orchestrator = JobOrchestrator(
+        metadata_store=metadata_store,
+        generation_graph=graph,
+        repair_graph=graph,
+    )
+
+    with pytest.raises(RuntimeError, match="cancellation-requested"):
+        orchestrator.resume_job(job_id, {"action": "approve"})
+
+    with pytest.raises(RuntimeError, match="cancellation-requested"):
+        orchestrator.repair_job(job_id)
+
+    assert graph.calls == []

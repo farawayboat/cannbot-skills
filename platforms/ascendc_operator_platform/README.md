@@ -53,6 +53,7 @@ Key endpoints:
 
 - `GET /jobs/{job_id}/history` returns summary history entries, not raw checkpoint internals.
 - `POST /jobs/{job_id}/cancel` marks `cancel_requested=true` and updates runtime/history summaries without introducing a terminal canceled status.
+- Once a job is cancellation-requested, later `POST /jobs/{job_id}/resume` and `POST /jobs/{job_id}/repair` calls are rejected with `409 Conflict`.
 
 ## Run tests
 

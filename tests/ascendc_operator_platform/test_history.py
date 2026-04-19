@@ -80,5 +80,9 @@ def test_history_endpoint_returns_summary_entries(tmp_path: Path):
         ]
         assert payload["history"][0]["graph_type"] == "generation"
         assert payload["history"][0]["interrupt"]["interrupt_type"] == "platform_selection"
+        assert all("timestamp" in entry for entry in payload["history"])
+        assert all(entry["timestamp"] for entry in payload["history"])
+        assert all("failure_code" in entry for entry in payload["history"])
         assert payload["history"][1]["resume_count"] == 1
+        assert payload["history"][1]["failure_code"] is None
         assert payload["history"][2]["cancel_requested"] is True

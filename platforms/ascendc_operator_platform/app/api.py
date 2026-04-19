@@ -3,7 +3,10 @@ from pydantic import BaseModel
 
 from platforms.ascendc_operator_platform.app.models.hitl import ResumeDecision
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
-from platforms.ascendc_operator_platform.app.orchestrator import JobOrchestrator
+from platforms.ascendc_operator_platform.app.orchestrator import (
+    JobConflictError,
+    JobOrchestrator,
+)
 from platforms.ascendc_operator_platform.app.settings import AppSettings
 from platforms.ascendc_operator_platform.app.runtime.checkpointing import (
     build_checkpointer,
@@ -22,6 +25,10 @@ class CreateJobRequest(BaseModel):
 
 def _not_found(job_id: str) -> HTTPException:
     return HTTPException(status_code=404, detail=f"Job '{job_id}' was not found.")
+
+
+def _conflict(exc: JobConflictError) -> HTTPException:
+    return HTTPException(status_code=409, detail=str(exc))
 
 
 def _job_response(orchestrator: JobOrchestrator, job_id: str) -> dict[str, object]:
@@ -97,6 +104,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             return _job_response(orchestrator, state.job_id)
         except FileNotFoundError as exc:
             raise _not_found(job_id) from exc
+        except JobConflictError as exc:
+            raise _conflict(exc) from exc
 
     @app.post("/jobs/{job_id}/resume")
     def resume_job(job_id: str, payload: ResumeDecision):
@@ -105,6 +114,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             return _job_response(orchestrator, state.job_id)
         except FileNotFoundError as exc:
             raise _not_found(job_id) from exc
+        except JobConflictError as exc:
+            raise _conflict(exc) from exc
 
     @app.get("/jobs/{job_id}/history")
     def get_job_history(job_id: str):
