@@ -1,0 +1,60 @@
+from pathlib import Path
+import json
+import sys
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from platforms.ascendc_operator_platform.app.models.job_state import (
+    JobStatus,
+    OperatorJobState,
+)
+from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
+from platforms.ascendc_operator_platform.app.runners.compile_runner import (
+    CompileScriptRunner,
+)
+
+
+def test_compile_runner_invokes_compile_test_script(monkeypatch, tmp_path: Path):
+    observed = {}
+
+    class DummyProcess:
+        returncode = 0
+        stdout = json.dumps(
+            {
+                "op_name": "demo",
+                "compile": {
+                    "compile_status": "success",
+                    "errors": [],
+                    "warnings": [],
+                },
+            }
+        )
+        stderr = ""
+
+    def fake_run(cmd, capture_output, text, timeout):
+        observed["cmd"] = cmd
+        return DummyProcess()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.READY_FOR_COMPILE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        workspace_dir=str(tmp_path / "demo"),
+    )
+
+    result = CompileScriptRunner().run(state)
+
+    assert observed["cmd"][0].endswith("python3") or "python" in observed["cmd"][0]
+    assert "compile_test.py" in observed["cmd"][1]
+    assert observed["cmd"][2] == state.workspace_dir
+    assert result.status == "passed"
+    assert result.details["compile"]["compile_status"] == "success"
