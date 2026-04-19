@@ -144,6 +144,110 @@ def test_resume_endpoint_accepts_structured_decision_and_advances_job(
         assert payload["interrupt"] is None
 
 
+def test_resume_endpoint_accepts_wrapped_decision_body(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        resume_response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={
+                "decision": {
+                    "action": "select",
+                    "selected_option": "ascend950-dag",
+                    "fields": {"operator_family": "demo"},
+                    "comment": "use dag",
+                }
+            },
+        )
+
+        assert resume_response.status_code == 200
+        payload = resume_response.json()
+        assert payload["job_id"] == job_id
+        assert payload["status"] == "READY_FOR_COMPILE"
+        assert payload["request"]["kernel_mode"] == "dag"
+
+
+def test_resume_endpoint_rejects_generation_decision_without_selected_option(
+    tmp_path: Path,
+):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        wrapped_response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={"decision": {"action": "select"}},
+        )
+        flat_response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={"action": "select"},
+        )
+
+        assert wrapped_response.status_code == 422
+        assert wrapped_response.json()["detail"] == (
+            "Resume decision for platform_selection requires selected_option."
+        )
+        assert flat_response.status_code == 422
+        assert flat_response.json()["detail"] == (
+            "Resume decision for platform_selection requires selected_option."
+        )
+
+
+def test_resume_endpoint_rejects_invalid_option_for_active_interrupt(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={
+                "decision": {
+                    "action": "select",
+                    "selected_option": "not-a-real-option",
+                }
+            },
+        )
+
+        assert response.status_code == 422
+        assert response.json()["detail"] == (
+            "Resume decision selected_option must match the active interrupt options."
+        )
+
+
 def test_cancel_endpoint_marks_job_cancellation_requested(tmp_path: Path):
     app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:

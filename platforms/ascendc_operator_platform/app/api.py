@@ -1,5 +1,7 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from typing import Any
+
+from fastapi import Body, FastAPI, HTTPException
+from pydantic import BaseModel, ValidationError
 
 from platforms.ascendc_operator_platform.app.models.hitl import ResumeDecision
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
@@ -29,6 +31,48 @@ def _not_found(job_id: str) -> HTTPException:
 
 def _conflict(exc: JobConflictError) -> HTTPException:
     return HTTPException(status_code=409, detail=str(exc))
+
+
+def _unprocessable(message: str) -> HTTPException:
+    return HTTPException(status_code=422, detail=message)
+
+
+def _normalize_resume_decision(payload: dict[str, Any]) -> ResumeDecision:
+    decision_payload = payload.get("decision", payload)
+    if not isinstance(decision_payload, dict):
+        raise _unprocessable(
+            "Resume request body must be a decision object or {'decision': {...}}."
+        )
+    try:
+        return ResumeDecision.model_validate(decision_payload)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+
+
+def _validate_resume_decision(
+    orchestrator: JobOrchestrator, job_id: str, decision: ResumeDecision
+) -> None:
+    runtime = orchestrator.get_runtime(job_id)
+    interrupt = runtime.pending_interrupt
+    if not runtime.is_paused or interrupt is None:
+        raise _unprocessable("Job is not paused for a resumable interrupt.")
+
+    option_ids = {option.id for option in interrupt.options}
+    if interrupt.interrupt_type == "platform_selection":
+        if not decision.selected_option:
+            raise _unprocessable(
+                "Resume decision for platform_selection requires selected_option."
+            )
+        if decision.selected_option not in option_ids:
+            raise _unprocessable(
+                "Resume decision selected_option must match the active interrupt options."
+            )
+        return
+
+    if option_ids and decision.action not in option_ids:
+        raise _unprocessable(
+            "Resume decision action must match the active interrupt options."
+        )
 
 
 def _job_response(orchestrator: JobOrchestrator, job_id: str) -> dict[str, object]:
@@ -108,9 +152,11 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             raise _conflict(exc) from exc
 
     @app.post("/jobs/{job_id}/resume")
-    def resume_job(job_id: str, payload: ResumeDecision):
+    def resume_job(job_id: str, payload: dict[str, Any] = Body(...)):
         try:
-            state = orchestrator.resume_job(job_id, payload.model_dump(mode="json"))
+            decision = _normalize_resume_decision(payload)
+            _validate_resume_decision(orchestrator, job_id, decision)
+            state = orchestrator.resume_job(job_id, decision.model_dump(mode="json"))
             return _job_response(orchestrator, state.job_id)
         except FileNotFoundError as exc:
             raise _not_found(job_id) from exc

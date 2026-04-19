@@ -42,14 +42,18 @@ Key endpoints:
 
 ```json
 {
-  "action": "select",
-  "selected_option": "ascend950-dag",
-  "fields": {
-    "operator_family": "demo"
-  },
-  "comment": "use dag"
+  "decision": {
+    "action": "select",
+    "selected_option": "ascend950-dag",
+    "fields": {
+      "operator_family": "demo"
+    },
+    "comment": "use dag"
+  }
 }
 ```
+
+The API also accepts the legacy flat body for compatibility. Resume inputs are validated against the active interrupt and invalid client payloads return `422 Unprocessable Entity`.
 
 - `GET /jobs/{job_id}/history` returns summary history entries, not raw checkpoint internals.
 - `POST /jobs/{job_id}/cancel` marks `cancel_requested=true` and updates runtime/history summaries without introducing a terminal canceled status.
