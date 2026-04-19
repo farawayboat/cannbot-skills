@@ -52,7 +52,7 @@ def test_history_endpoint_returns_summary_entries(tmp_path: Path):
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },

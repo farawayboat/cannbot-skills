@@ -66,6 +66,7 @@ class JobOrchestrator:
         state: OperatorJobState,
         snapshot,
         resume_count: int = 0,
+        created_at=None,
     ) -> JobRuntimeRecord:
         is_paused = False
         pending_interrupt = None
@@ -99,6 +100,7 @@ class JobOrchestrator:
             pending_interrupt=pending_interrupt,
             last_checkpoint_id=last_checkpoint_id,
             resume_count=resume_count,
+            created_at=created_at or datetime.now(timezone.utc),
         )
 
     def _append_history_entry(
@@ -142,12 +144,17 @@ class JobOrchestrator:
     ) -> OperatorJobState:
         state = result["state"]
         snapshot = None
+        prior_runtime = None
         graph = self._graph_for_type(graph_type)
         if hasattr(graph, "get_state"):
             try:
                 snapshot = graph.get_state(self._graph_config(job_id))
             except ValueError:
                 snapshot = None
+        try:
+            prior_runtime = self.metadata_store.load_runtime_record(job_id)
+        except FileNotFoundError:
+            prior_runtime = None
         self.metadata_store.save_state(state)
         runtime = self._runtime_record(
             job_id=job_id,
@@ -156,6 +163,9 @@ class JobOrchestrator:
             state=state,
             snapshot=snapshot,
             resume_count=resume_count,
+            created_at=(
+                prior_runtime.created_at if prior_runtime is not None else None
+            ),
         )
         self.metadata_store.save_runtime_record(runtime)
         resolved_history_event = history_event
@@ -176,6 +186,13 @@ class JobOrchestrator:
             raise JobConflictError(
                 state.job_id,
                 f"Job '{state.job_id}' is cancellation-requested and cannot continue.",
+            )
+
+    def _require_repairable_failed_state(self, state: OperatorJobState) -> None:
+        if state.status != JobStatus.FAILED:
+            raise JobConflictError(
+                state.job_id,
+                f"Job '{state.job_id}' is not in a repairable failed state.",
             )
 
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:
@@ -211,6 +228,7 @@ class JobOrchestrator:
     def repair_job(self, job_id: str) -> OperatorJobState:
         state = self.get_job(job_id)
         self._require_execution_allowed(state)
+        self._require_repairable_failed_state(state)
         result = self.repair_graph.invoke(
             {"state": state},
             self._graph_config(job_id),

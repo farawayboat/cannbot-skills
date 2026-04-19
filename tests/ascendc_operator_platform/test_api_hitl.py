@@ -41,7 +41,7 @@ def test_create_app_wires_checkpoint_backed_generation_hitl(tmp_path: Path):
         request=RequestSpec(
             op_name="demo",
             goal_type="create",
-            target_soc="ascend950",
+            target_soc="ascend910b",
             kernel_mode="regbase",
             math_definition="y=x",
         ),

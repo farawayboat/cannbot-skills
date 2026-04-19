@@ -50,10 +50,12 @@ def build_generation_graph(
         "ascend950-dag": ("ascend950", "dag"),
         "ascend910b-membase": ("ascend910b", "membase"),
     }
+    supported_platform_pairs = set(platform_selection_map.values())
 
     def platform_selection_review(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
-        if not hitl_enabled:
+        requested_pair = (state.request.target_soc, state.request.kernel_mode)
+        if requested_pair in supported_platform_pairs or not hitl_enabled:
             return {"state": state}
 
         decision = interrupt(

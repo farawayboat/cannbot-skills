@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -320,3 +321,54 @@ def test_orchestrator_blocks_resume_and_repair_after_cancel_requested(
         orchestrator.repair_job(job_id)
 
     assert graph.calls == []
+
+
+def test_orchestrator_preserves_runtime_created_at_across_resume(tmp_path: Path):
+    graph = RecordingResumeGraph()
+    metadata_store = MetadataStore(tmp_path / "meta")
+    job_id = "job-001"
+    created_at = datetime(2026, 4, 20, 8, 0, tzinfo=timezone.utc)
+    state = OperatorJobState(
+        job_id=job_id,
+        session_id="session-001",
+        status=JobStatus.READY_FOR_DESIGN,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+    )
+    metadata_store.save_state(state)
+    metadata_store.save_runtime_record(
+        JobRuntimeRecord(
+            job_id=job_id,
+            session_id="session-001",
+            graph_type="generation",
+            thread_id=job_id,
+            status_summary="PAUSED",
+            is_paused=True,
+            pending_interrupt=InterruptEnvelope(
+                interrupt_type="manual_review",
+                job_id=job_id,
+                title="Review",
+                message="Pause",
+                options=[],
+                context={},
+            ),
+            created_at=created_at,
+        )
+    )
+
+    orchestrator = JobOrchestrator(
+        metadata_store=metadata_store,
+        generation_graph=graph,
+        repair_graph=graph,
+    )
+    graph._state = state
+
+    orchestrator.resume_job(job_id, {"action": "approve"})
+
+    runtime = orchestrator.get_runtime(job_id)
+    assert runtime.created_at == created_at

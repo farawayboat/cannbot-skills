@@ -17,7 +17,7 @@ from platforms.ascendc_operator_platform.app.workflows.generation import (
 )
 
 
-def test_generation_graph_interrupts_and_resumes_platform_selection():
+def test_generation_graph_keeps_supported_platform_without_interrupt():
     graph = build_generation_graph(checkpointer=InMemorySaver())
     state = OperatorJobState(
         job_id="job-001",
@@ -27,6 +27,31 @@ def test_generation_graph_interrupts_and_resumes_platform_selection():
             op_name="demo",
             goal_type="create",
             target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+    )
+    config = {"configurable": {"thread_id": "job-001"}}
+
+    result = graph.invoke({"state": state}, config)
+    final_state = result["state"]
+
+    assert "__interrupt__" not in result
+    assert final_state.request.target_soc == "ascend950"
+    assert final_state.request.kernel_mode == "regbase"
+    assert final_state.status == JobStatus.READY_FOR_COMPILE
+
+
+def test_generation_graph_interrupts_and_resumes_platform_selection():
+    graph = build_generation_graph(checkpointer=InMemorySaver())
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.INTAKE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend910b",
             kernel_mode="regbase",
             math_definition="y=x",
         ),

@@ -35,9 +35,9 @@ The API is API-only HITL. Job responses include:
 
 Key endpoints:
 
-- `POST /jobs` creates a job and returns a runtime-aware summary. If generation pauses for HITL, the response includes `runtime.is_paused=true` and an `interrupt`.
+- `POST /jobs` creates a job and returns a runtime-aware summary. Supported platform pairs continue directly; unsupported `(target_soc, kernel_mode)` pairs pause for HITL and return `runtime.is_paused=true` plus an `interrupt`.
 - `GET /jobs/{job_id}` returns the current job state with `runtime`, `state_summary`, and `interrupt`.
-- `POST /jobs/{job_id}/repair` starts repair and supports API-driven HITL pauses/resumes.
+- `POST /jobs/{job_id}/repair` runs repair only for jobs already in a failed state and supports API-driven HITL pauses/resumes. Other job states are rejected with `409 Conflict`.
 - `POST /jobs/{job_id}/resume` resumes either generation or repair with a structured decision payload:
 
 ```json

@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
@@ -9,6 +10,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from platforms.ascendc_operator_platform.app.api import create_app
+from platforms.ascendc_operator_platform.app.models.job_state import (
+    JobStatus,
+    OperatorJobState,
+)
+from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.settings import AppSettings
 
 
@@ -22,7 +28,9 @@ def make_settings(tmp_path: Path) -> AppSettings:
     )
 
 
-def test_create_job_runs_generation_and_returns_runtime_summary(tmp_path: Path):
+def test_create_job_with_supported_platform_preserves_choice_and_does_not_pause(
+    tmp_path: Path,
+):
     app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:
         response = client.post(
@@ -39,6 +47,39 @@ def test_create_job_runs_generation_and_returns_runtime_summary(tmp_path: Path):
 
         assert response.status_code == 201
         payload = response.json()
+        assert payload["status"] == "READY_FOR_COMPILE"
+        assert payload["request"]["target_soc"] == "ascend950"
+        assert payload["request"]["kernel_mode"] == "regbase"
+        assert payload["operator_spec"] is not None
+        assert payload["design_ir"] is not None
+        assert payload["codegen_plan"] is not None
+        assert payload["state_summary"] == "READY_FOR_COMPILE"
+        assert payload["runtime"]["graph_type"] == "generation"
+        assert payload["runtime"]["is_paused"] is False
+        assert payload["interrupt"] is None
+
+        runtime = app.state.orchestrator.get_runtime(payload["job_id"])
+        assert runtime.is_paused is False
+        assert runtime.pending_interrupt is None
+
+
+def test_create_job_with_unsupported_platform_returns_pause_summary(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend910b",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+
+        assert response.status_code == 201
+        payload = response.json()
         assert payload["status"] == "INTAKE"
         assert payload["operator_spec"] is None
         assert payload["state_summary"] == "PAUSED"
@@ -46,33 +87,31 @@ def test_create_job_runs_generation_and_returns_runtime_summary(tmp_path: Path):
         assert payload["runtime"]["is_paused"] is True
         assert payload["interrupt"]["interrupt_type"] == "platform_selection"
 
-        runtime = app.state.orchestrator.get_runtime(payload["job_id"])
-        assert runtime.is_paused is True
-        assert runtime.pending_interrupt is not None
-
 
 def test_repair_endpoint_runs_repair_graph(tmp_path: Path):
     app = create_app(settings=make_settings(tmp_path))
+    failed_state = OperatorJobState(
+        job_id="job-failed-001",
+        session_id="session-001",
+        status=JobStatus.FAILED,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="repair",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        last_failure_code="BUILD_LINK_ERROR",
+        attempt_count=1,
+    )
+    app.state.orchestrator.metadata_store.save_state(failed_state)
     with TestClient(app) as client:
-        create_response = client.post(
-            "/jobs",
-            json={
-                "session_id": "session-001",
-                "op_name": "demo",
-                "goal_type": "create",
-                "target_soc": "ascend950",
-                "kernel_mode": "regbase",
-                "math_definition": "y=x",
-            },
-        )
-        job_id = create_response.json()["job_id"]
-
-        repair_response = client.post(f"/jobs/{job_id}/repair")
+        repair_response = client.post("/jobs/job-failed-001/repair")
 
         assert repair_response.status_code == 200
         payload = repair_response.json()
         assert payload["status"] == "SUCCEEDED"
-        assert payload["attempt_count"] == 1
+        assert payload["attempt_count"] == 2
         assert payload["quality"]["compile_passed"] is True
         assert payload["quality"]["precision_passed"] is True
         assert payload["workspace_dir"] is None
@@ -98,10 +137,10 @@ def test_get_job_returns_current_state_with_runtime_layers(tmp_path: Path):
 
         assert response.status_code == 200
         assert response.json()["job_id"] == job_id
-        assert response.json()["status"] == "INTAKE"
-        assert response.json()["state_summary"] == "PAUSED"
+        assert response.json()["status"] == "READY_FOR_COMPILE"
+        assert response.json()["state_summary"] == "READY_FOR_COMPILE"
         assert response.json()["runtime"]["graph_type"] == "generation"
-        assert response.json()["interrupt"]["interrupt_type"] == "platform_selection"
+        assert response.json()["interrupt"] is None
 
 
 def test_resume_endpoint_accepts_structured_decision_and_advances_job(
@@ -115,7 +154,7 @@ def test_resume_endpoint_accepts_structured_decision_and_advances_job(
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -153,7 +192,7 @@ def test_resume_endpoint_accepts_wrapped_decision_body(tmp_path: Path):
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -190,7 +229,7 @@ def test_resume_endpoint_rejects_generation_decision_without_selected_option(
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -225,7 +264,7 @@ def test_resume_endpoint_rejects_invalid_option_for_active_interrupt(tmp_path: P
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -257,7 +296,7 @@ def test_cancel_endpoint_marks_job_cancellation_requested(tmp_path: Path):
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -284,7 +323,7 @@ def test_canceled_job_blocks_follow_on_resume_and_repair(tmp_path: Path):
                 "session_id": "session-001",
                 "op_name": "demo",
                 "goal_type": "create",
-                "target_soc": "ascend950",
+                "target_soc": "ascend910b",
                 "kernel_mode": "regbase",
                 "math_definition": "y=x",
             },
@@ -307,6 +346,30 @@ def test_canceled_job_blocks_follow_on_resume_and_repair(tmp_path: Path):
         assert repair_response.status_code == 409
         assert repair_response.json()["detail"] == (
             f"Job '{job_id}' is cancellation-requested and cannot continue."
+        )
+
+
+def test_repair_endpoint_blocks_non_failed_generation_job(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        repair_response = client.post(f"/jobs/{job_id}/repair")
+
+        assert repair_response.status_code == 409
+        assert repair_response.json()["detail"] == (
+            f"Job '{job_id}' is not in a repairable failed state."
         )
 
 
