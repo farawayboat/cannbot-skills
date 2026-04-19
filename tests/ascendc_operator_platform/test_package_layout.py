@@ -22,6 +22,23 @@ def test_package_exposes_version_and_default_storage_paths(tmp_path: Path):
     assert settings.default_runtime_provider == "codex"
 
 
+def test_package_exposes_phase3_checkpoint_settings(tmp_path: Path):
+    settings = AppSettings(
+        metadata_root=tmp_path / "meta",
+        artifact_root=tmp_path / "artifacts",
+        workspace_root=tmp_path / "workspaces",
+        checkpoint_root=tmp_path / "checkpoints",
+        checkpoint_backend="sqlite",
+        checkpoint_db_path=tmp_path / "checkpoints" / "langgraph.sqlite",
+        postgres_checkpoint_dsn="postgresql://user:pass@localhost/db",
+    )
+
+    assert settings.checkpoint_root == tmp_path / "checkpoints"
+    assert settings.checkpoint_backend == "sqlite"
+    assert settings.checkpoint_db_path == tmp_path / "checkpoints" / "langgraph.sqlite"
+    assert settings.postgres_checkpoint_dsn == "postgresql://user:pass@localhost/db"
+
+
 def test_readme_mentions_uvicorn_and_pytest():
     readme = (PROJECT_ROOT / "platforms" / "ascendc_operator_platform" / "README.md").read_text(
         encoding="utf-8"
