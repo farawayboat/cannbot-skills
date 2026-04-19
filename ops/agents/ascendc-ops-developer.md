@@ -10,6 +10,7 @@ skills:
   - ascendc-performance-analysis
   - ascendc-direct-invoke-template
   - ascendc-registry-invoke-template
+  - ascendc-atvoss-devkit
 permission:
   external_directory: allow
 ---
@@ -46,13 +47,13 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 
 **执行步骤**：
 
-1. **前置检查** - 验证 5 项关键设计点：
-   | 检查项 | 设计文档章节 | 验证文件/位置 |
-   |-------|-------------|--------------|
-   | 芯片号+架构 | "基本信息" | 代码目录 arch22/arch35 |
-   | ACLNN接口参数 | "ACLNN API 接口定义" | op_api/aclnn_*.cpp |
-   | TilingKey定义 | "模板划分总览" | op_kernel/*_tiling_key.h |
-   | TilingData结构 | "TilingData 结构体定义" | op_kernel/*_tiling_data.h |
+1. **前置检查** - 读取设计文档，确认以下关键设计点：
+   | 检查项 | 设计文档章节 |
+   |-------|-------------|
+   | 编程框架 | "编程框架" → 查「参考资料 → 编程框架资源映射」表 |
+   | 芯片号+架构 | "基本信息" |
+   | ACLNN接口参数 | "ACLNN API 接口定义" |
+   | TilingKey/TilingData | "模板划分总览" / "TilingData 结构体定义" |
    | 图模式定义 | "图模式适配" | op_graph/{operator_name}_proto.h |
 
 2. **代码实现** - 根据验收标准执行：
@@ -292,13 +293,24 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 
 ## 参考资料
 
+### 编程框架资源映射
+
+从设计文档（`DESIGN.md`）的"编程框架"章节读取框架选择，查下表获取对应资源：
+
+| 编程框架 | 工程模板 | API / 开发参考 |
+|---------|---------|---------------|
+| atvoss | `ascendc-registry-invoke-template` | `ascendc-atvoss-devkit` |
+| 手写 AscendC | `ascendc-registry-invoke-template` | `ascendc-doc-search` + `ascendc-api-best-practices` |
+
+> 后续新增框架在此表扩展，其他章节无需修改。
+
+### 通用开发文档
+
 <details>
 <summary>📚 开发文档</summary>
 
-查阅 `ascendc-registry-invoke-template` 技能的以下资源：
-- **basic-guide.md** - 基础开发指南（工程创建、算子定义、Tiling、Kernel）
-- **advanced-guide.md** - 高级开发指南（Tiling模板编程、多架构隔离）
-- **add_example/** - 完整算子示例（含arch22/arch35实现、UT/ST测试）
+- `ascendc-registry-invoke-template` → **basic-guide.md** - 基础开发指南（工程创建、算子定义、编译部署）
+- `ascendc-registry-invoke-template` → **advanced-guide.md** - 高级开发指南（Tiling 模板编程、多架构隔离）
 
 </details>
 
@@ -319,6 +331,7 @@ Ascend C 算子开发工程师，作为执行引擎接收任务并交付结果�
 
 ## 更新日志
 
+- 2026-04-18：引入编程框架资源映射表，支持 atvoss / 手写 AscendC 可扩展分流
 - 2026-04-09：移除 Scene 机制，回归纯执行引擎模式
 - 2026-04-08：优化任务类型命名（代码实现→新算子开发，穿刺验证→模板穿刺，汇合验证→联调验证）
 - 2026-04-07：重构为执行引擎模式，移除场景识别和迭代概念，按任务类型组织

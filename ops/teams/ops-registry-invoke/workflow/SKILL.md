@@ -242,6 +242,11 @@ graph TB
 - 读取 `probe/PROBE_SUMMARY.md` 判断已完成状态
 - 未完成任务：使用原参数重新启动；已完成：跳过，复用结果
 
+**🚨 atvoss 框架特殊处理**（迭代一、二通用）：
+- 如果设计文档确定使用 **atvoss 框架**（DAV_3510 / Ascend950），**跳过 A1-P 穿刺验证任务**
+- 原因：atvoss 框架已泛化处理多 TilingKey，无需穿刺验证
+- 判断依据：检查 `PLAN.md` 或设计文档中的"架构模式"或"框架选择"
+
 **轨道代号说明**：
 
 | 代号 | 含义 | Subagent | 进入条件 |
@@ -267,11 +272,11 @@ graph TB
 
 **任务列表**：
 
-| 代号 | 任务 | Subagent | 详细调用参数 |
-|------|------|----------|--------------|
-| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) |
-| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代一) |
-| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) |
+| 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
+|------|------|----------|--------------|------|
+| **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) | 总是执行 |
+| **A1-P** | N个穿刺Task并行验证其他TilingKey | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代一) | 非 atvoss 模式 |
+| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 总是执行 |
 
 **🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
 
@@ -344,11 +349,11 @@ graph TB
 
 **任务列表**：
 
-| 代号 | 任务 | Subagent | 详细调用参数 |
-|------|------|----------|--------------|
-| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#算子迭代) |
-| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代二) |
-| **B** | C++多shape用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) |
+| 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
+|------|------|----------|--------------|------|
+| **A1-Main** | 整合迭代一穿刺结果 → 多TilingKey实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#算子迭代) | 总是执行 |
+| **A1-P** | M个Task并行验证迭代三任务 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-迭代二) | 非 atvoss 模式 |
+| **B** | C++多shape用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 总是执行 |
 
 **🚫 禁止**：逐个启动A1-P、只创建目录不启动Task
 

@@ -10,8 +10,17 @@
 
 /*!
  * \file add_example_tiling_key.h
- * \brief Tiling 模板参数定义示例
- * 
+ * \brief TilingKey 模板参数定义
+ *
+ * ✅ 必须使用 ASCENDC_TPL_ARGS_DECL 模板编程方式
+ * ❌ 禁止使用废弃的 TILING_KEY_IS 宏
+ *
+ * 反模式（禁止）：
+ *   if (TILING_KEY_IS(1)) { op.Process1(); }
+ *   if (TILING_KEY_IS(2)) { op.Process2(); }
+ *
+ * 正确做法：使用模板参数 + if constexpr 在编译期分发
+ *
  * 模板参数类型 (DECL定义 / SEL选择)：
  *   - DATATYPE: 原生数据类型 (C_DT_FLOAT, C_DT_FLOAT16...)
  *   - DTYPE:    自定义DataType
@@ -20,7 +29,7 @@
  *   - BOOL:     布尔值 (0/1)
  *   - KERNEL_TYPE: 核类型 (AIV_ONLY, AIC_ONLY...)
  *   - DETERMINISTIC: 确定性计算 (仅SEL)
- * 
+ *
  * 参考：ascendc/host_api/tiling/template_argument.h
  */
 
