@@ -58,3 +58,36 @@ def test_compile_runner_invokes_compile_test_script(monkeypatch, tmp_path: Path)
     assert observed["cmd"][2] == state.workspace_dir
     assert result.status == "passed"
     assert result.details["compile"]["compile_status"] == "success"
+
+
+def test_compile_runner_returns_failed_result_for_invalid_json(monkeypatch, tmp_path: Path):
+    class DummyProcess:
+        returncode = 0
+        stdout = "not-json"
+        stderr = "compiler output was malformed"
+
+    def fake_run(cmd, capture_output, text, timeout):
+        return DummyProcess()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    state = OperatorJobState(
+        job_id="job-002",
+        session_id="session-002",
+        status=JobStatus.READY_FOR_COMPILE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        workspace_dir=str(tmp_path / "demo"),
+    )
+
+    result = CompileScriptRunner().run(state)
+
+    assert result.status == "failed"
+    assert result.stdout == "not-json"
+    assert result.stderr == "compiler output was malformed"
+    assert result.returncode == 0
+    assert "JSONDecodeError" in result.details["error"]
