@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from langgraph.types import Command
@@ -25,6 +26,7 @@ class JobOrchestrator:
         self,
         metadata_store: MetadataStore,
         generation_checkpointer=None,
+        repair_checkpointer=None,
         generation_graph=None,
         repair_graph=None,
     ):
@@ -34,7 +36,11 @@ class JobOrchestrator:
             if generation_graph is None
             else generation_graph
         )
-        self.repair_graph = build_repair_graph() if repair_graph is None else repair_graph
+        self.repair_graph = (
+            build_repair_graph(checkpointer=repair_checkpointer)
+            if repair_graph is None
+            else repair_graph
+        )
 
     def _graph_config(self, job_id: str) -> dict[str, object]:
         return {"configurable": {"thread_id": job_id}}
@@ -68,7 +74,7 @@ class JobOrchestrator:
             tasks = getattr(snapshot, "tasks", ()) or ()
             if tasks:
                 is_paused = True
-                status_summary = "PAUSED"
+                status_summary = state.runtime_status_summary(is_paused=True)
                 interrupts = getattr(tasks[0], "interrupts", ()) or ()
                 if interrupts:
                     interrupt_value = getattr(interrupts[0], "value", None)
@@ -89,6 +95,33 @@ class JobOrchestrator:
             resume_count=resume_count,
         )
 
+    def _append_history_entry(
+        self,
+        *,
+        job_id: str,
+        state: OperatorJobState,
+        runtime: JobRuntimeRecord,
+        event: str,
+        decision: dict[str, object] | None = None,
+    ) -> None:
+        payload: dict[str, object] = {
+            "event": event,
+            "graph_type": runtime.graph_type,
+            "status": state.status.value,
+            "status_summary": runtime.status_summary,
+            "resume_count": runtime.resume_count,
+            "cancel_requested": state.cancel_requested,
+            "checkpoint_id": runtime.last_checkpoint_id,
+            "interrupt": (
+                runtime.pending_interrupt.model_dump(mode="json")
+                if runtime.pending_interrupt is not None
+                else None
+            ),
+        }
+        if decision is not None:
+            payload["decision"] = decision
+        self.metadata_store.append_history(job_id, payload)
+
     def _persist_graph_result(
         self,
         job_id: str,
@@ -96,6 +129,8 @@ class JobOrchestrator:
         graph_type: str,
         result: dict[str, object],
         resume_count: int = 0,
+        history_event: str | None = None,
+        decision: dict[str, object] | None = None,
     ) -> OperatorJobState:
         state = result["state"]
         snapshot = None
@@ -106,16 +141,26 @@ class JobOrchestrator:
             except ValueError:
                 snapshot = None
         self.metadata_store.save_state(state)
-        self.metadata_store.save_runtime_record(
-            self._runtime_record(
-                job_id=job_id,
-                session_id=session_id,
-                graph_type=graph_type,
-                state=state,
-                snapshot=snapshot,
-                resume_count=resume_count,
-            )
+        runtime = self._runtime_record(
+            job_id=job_id,
+            session_id=session_id,
+            graph_type=graph_type,
+            state=state,
+            snapshot=snapshot,
+            resume_count=resume_count,
         )
+        self.metadata_store.save_runtime_record(runtime)
+        resolved_history_event = history_event
+        if history_event == "auto":
+            resolved_history_event = "paused" if runtime.is_paused else "updated"
+        if resolved_history_event is not None:
+            self._append_history_entry(
+                job_id=job_id,
+                state=state,
+                runtime=runtime,
+                event=resolved_history_event,
+                decision=decision,
+            )
         return state
 
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:
@@ -130,7 +175,13 @@ class JobOrchestrator:
             {"state": state},
             self._graph_config(job_id),
         )
-        return self._persist_graph_result(job_id, session_id, "generation", result)
+        return self._persist_graph_result(
+            job_id,
+            session_id,
+            "generation",
+            result,
+            history_event="auto",
+        )
 
     def get_job(self, job_id: str) -> OperatorJobState:
         return self.metadata_store.load_state(job_id)
@@ -138,18 +189,27 @@ class JobOrchestrator:
     def get_runtime(self, job_id: str) -> JobRuntimeRecord:
         return self.metadata_store.load_runtime_record(job_id)
 
+    def get_history(self, job_id: str) -> list[dict[str, object]]:
+        self.get_job(job_id)
+        return self.metadata_store.load_history(job_id)
+
     def repair_job(self, job_id: str) -> OperatorJobState:
         state = self.get_job(job_id)
         result = self.repair_graph.invoke(
             {"state": state},
             self._graph_config(job_id),
         )
-        return self._persist_graph_result(job_id, state.session_id, "repair", result)
+        return self._persist_graph_result(
+            job_id,
+            state.session_id,
+            "repair",
+            result,
+            history_event="auto",
+        )
 
     def resume_job(self, job_id: str, decision: dict[str, object]) -> OperatorJobState:
         runtime = self.get_runtime(job_id)
         graph = self._graph_for_type(runtime.graph_type)
-        state = self.get_job(job_id)
         result = graph.invoke(Command(resume=decision), self._graph_config(job_id))
         return self._persist_graph_result(
             job_id,
@@ -157,4 +217,28 @@ class JobOrchestrator:
             runtime.graph_type,
             result,
             resume_count=runtime.resume_count + 1,
+            history_event="resumed",
+            decision=decision,
         )
+
+    def cancel_job(self, job_id: str) -> OperatorJobState:
+        state = self.get_job(job_id)
+        runtime = self.get_runtime(job_id)
+        canceled_state = state.model_copy(update={"cancel_requested": True})
+        self.metadata_store.save_state(canceled_state)
+        canceled_runtime = runtime.model_copy(
+            update={
+                "status_summary": canceled_state.runtime_status_summary(
+                    is_paused=runtime.is_paused
+                ),
+                "updated_at": datetime.now(timezone.utc),
+            }
+        )
+        self.metadata_store.save_runtime_record(canceled_runtime)
+        self._append_history_entry(
+            job_id=job_id,
+            state=canceled_state,
+            runtime=canceled_runtime,
+            event="cancel_requested",
+        )
+        return canceled_state

@@ -9,10 +9,21 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from platforms.ascendc_operator_platform.app.api import create_app
+from platforms.ascendc_operator_platform.app.settings import AppSettings
 
 
-def test_create_job_runs_generation_and_returns_status():
-    app = create_app()
+def make_settings(tmp_path: Path) -> AppSettings:
+    return AppSettings(
+        metadata_root=tmp_path / "metadata",
+        artifact_root=tmp_path / "artifacts",
+        workspace_root=tmp_path / "workspaces",
+        checkpoint_root=tmp_path / "checkpoints",
+        checkpoint_db_path=tmp_path / "checkpoints" / "langgraph.sqlite",
+    )
+
+
+def test_create_job_runs_generation_and_returns_runtime_summary(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:
         response = client.post(
             "/jobs",
@@ -30,14 +41,18 @@ def test_create_job_runs_generation_and_returns_status():
         payload = response.json()
         assert payload["status"] == "INTAKE"
         assert payload["operator_spec"] is None
+        assert payload["state_summary"] == "PAUSED"
+        assert payload["runtime"]["graph_type"] == "generation"
+        assert payload["runtime"]["is_paused"] is True
+        assert payload["interrupt"]["interrupt_type"] == "platform_selection"
 
         runtime = app.state.orchestrator.get_runtime(payload["job_id"])
         assert runtime.is_paused is True
         assert runtime.pending_interrupt is not None
 
 
-def test_repair_endpoint_runs_repair_graph():
-    app = create_app()
+def test_repair_endpoint_runs_repair_graph(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:
         create_response = client.post(
             "/jobs",
@@ -63,8 +78,8 @@ def test_repair_endpoint_runs_repair_graph():
         assert payload["workspace_dir"] is None
 
 
-def test_get_job_returns_current_state():
-    app = create_app()
+def test_get_job_returns_current_state_with_runtime_layers(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
     with TestClient(app) as client:
         create_response = client.post(
             "/jobs",
@@ -84,6 +99,88 @@ def test_get_job_returns_current_state():
         assert response.status_code == 200
         assert response.json()["job_id"] == job_id
         assert response.json()["status"] == "INTAKE"
+        assert response.json()["state_summary"] == "PAUSED"
+        assert response.json()["runtime"]["graph_type"] == "generation"
+        assert response.json()["interrupt"]["interrupt_type"] == "platform_selection"
+
+
+def test_resume_endpoint_accepts_structured_decision_and_advances_job(
+    tmp_path: Path,
+):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        resume_response = client.post(
+            f"/jobs/{job_id}/resume",
+            json={
+                "action": "select",
+                "selected_option": "ascend950-dag",
+                "fields": {"operator_family": "demo"},
+                "comment": "use dag",
+            },
+        )
+
+        assert resume_response.status_code == 200
+        payload = resume_response.json()
+        assert payload["job_id"] == job_id
+        assert payload["status"] == "READY_FOR_COMPILE"
+        assert payload["request"]["target_soc"] == "ascend950"
+        assert payload["request"]["kernel_mode"] == "dag"
+        assert payload["state_summary"] == "READY_FOR_COMPILE"
+        assert payload["runtime"]["resume_count"] == 1
+        assert payload["runtime"]["is_paused"] is False
+        assert payload["interrupt"] is None
+
+
+def test_cancel_endpoint_marks_job_cancellation_requested(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        create_response = client.post(
+            "/jobs",
+            json={
+                "session_id": "session-001",
+                "op_name": "demo",
+                "goal_type": "create",
+                "target_soc": "ascend950",
+                "kernel_mode": "regbase",
+                "math_definition": "y=x",
+            },
+        )
+        job_id = create_response.json()["job_id"]
+
+        cancel_response = client.post(f"/jobs/{job_id}/cancel")
+
+        assert cancel_response.status_code == 200
+        payload = cancel_response.json()
+        assert payload["job_id"] == job_id
+        assert payload["cancel_requested"] is True
+        assert payload["state_summary"] == "PAUSED_CANCEL_REQUESTED"
+        assert payload["runtime"]["status_summary"] == "PAUSED_CANCEL_REQUESTED"
+        assert payload["interrupt"]["interrupt_type"] == "platform_selection"
+
+
+def test_job_endpoints_return_404_for_unknown_job_ids(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+    with TestClient(app) as client:
+        assert client.get("/jobs/missing-job").status_code == 404
+        assert client.post(
+            "/jobs/missing-job/resume",
+            json={"action": "approve"},
+        ).status_code == 404
+        assert client.get("/jobs/missing-job/history").status_code == 404
+        assert client.post("/jobs/missing-job/cancel").status_code == 404
 
 
 def test_create_app_closes_default_sqlite_checkpointer_on_shutdown():

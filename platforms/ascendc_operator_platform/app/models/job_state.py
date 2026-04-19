@@ -47,6 +47,10 @@ class OperatorJobState(BaseModel):
     quality: JobQuality = Field(default_factory=JobQuality)
     evidence: dict[str, object] = Field(default_factory=dict)
     review_flags: list[str] = Field(default_factory=list)
+    cancel_requested: bool = False
 
-    def runtime_status_summary(self) -> str:
-        return self.status.value
+    def runtime_status_summary(self, *, is_paused: bool = False) -> str:
+        summary = "PAUSED" if is_paused else self.status.value
+        if self.cancel_requested:
+            return f"{summary}_CANCEL_REQUESTED"
+        return summary

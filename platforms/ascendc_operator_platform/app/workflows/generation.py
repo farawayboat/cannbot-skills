@@ -51,7 +51,7 @@ def build_generation_graph(
         "ascend910b-membase": ("ascend910b", "membase"),
     }
 
-    def platform_selection_review(payload: dict) -> dict | Command:
+    def platform_selection_review(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
         if not hitl_enabled:
             return {"state": state}
@@ -70,21 +70,18 @@ def build_generation_graph(
                 f"Unsupported platform selection: {selected_option}"
             ) from exc
 
-        return Command(
-            update={
-                "state": state.model_copy(
-                    update={
-                        "request": state.request.model_copy(
-                            update={
-                                "target_soc": target_soc,
-                                "kernel_mode": kernel_mode,
-                            }
-                        )
-                    }
-                )
-            },
-            goto="build_spec",
-        )
+        return {
+            "state": state.model_copy(
+                update={
+                    "request": state.request.model_copy(
+                        update={
+                            "target_soc": target_soc,
+                            "kernel_mode": kernel_mode,
+                        }
+                    )
+                }
+            )
+        }
 
     def build_spec_node(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]

@@ -20,11 +20,39 @@ python3 -m pip install -e platforms/ascendc_operator_platform
 uvicorn platforms.ascendc_operator_platform.app.main:app --reload
 ```
 
-## Query a job
+## API surface
 
 ```bash
 curl http://127.0.0.1:8000/jobs/<job_id>
 ```
+
+The API is API-only HITL. Job responses include:
+
+- raw persisted job state fields
+- `runtime`: execution metadata including graph type, pause state, resume count, and checkpoint id
+- `state_summary`: layered summary such as `PAUSED`, `READY_FOR_COMPILE`, or `PAUSED_CANCEL_REQUESTED`
+- `interrupt`: the current interrupt envelope when the graph is paused
+
+Key endpoints:
+
+- `POST /jobs` creates a job and returns a runtime-aware summary. If generation pauses for HITL, the response includes `runtime.is_paused=true` and an `interrupt`.
+- `GET /jobs/{job_id}` returns the current job state with `runtime`, `state_summary`, and `interrupt`.
+- `POST /jobs/{job_id}/repair` starts repair and supports API-driven HITL pauses/resumes.
+- `POST /jobs/{job_id}/resume` resumes either generation or repair with a structured decision payload:
+
+```json
+{
+  "action": "select",
+  "selected_option": "ascend950-dag",
+  "fields": {
+    "operator_family": "demo"
+  },
+  "comment": "use dag"
+}
+```
+
+- `GET /jobs/{job_id}/history` returns summary history entries, not raw checkpoint internals.
+- `POST /jobs/{job_id}/cancel` marks `cancel_requested=true` and updates runtime/history summaries without introducing a terminal canceled status.
 
 ## Run tests
 

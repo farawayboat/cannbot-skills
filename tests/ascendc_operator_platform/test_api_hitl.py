@@ -1,6 +1,8 @@
 from pathlib import Path
 import sys
 
+from fastapi.testclient import TestClient
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -49,3 +51,51 @@ def test_create_app_wires_checkpoint_backed_generation_hitl(tmp_path: Path):
     chunks = list(graph.stream({"state": state}, config))
 
     assert any("__interrupt__" in chunk for chunk in chunks)
+
+
+def test_create_app_supports_checkpoint_backed_repair_hitl_resume(tmp_path: Path):
+    settings = AppSettings(
+        metadata_root=tmp_path / "metadata",
+        artifact_root=tmp_path / "artifacts",
+        workspace_root=tmp_path / "workspaces",
+        checkpoint_root=tmp_path / "checkpoints",
+        checkpoint_db_path=tmp_path / "checkpoints" / "langgraph.sqlite",
+    )
+    test_app = create_app(settings=settings)
+    job_state = OperatorJobState(
+        job_id="job-repair-001",
+        session_id="session-001",
+        status=JobStatus.FAILED,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="repair",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        attempt_count=3,
+    )
+    test_app.state.orchestrator.metadata_store.save_state(job_state)
+
+    with TestClient(test_app) as client:
+        paused = client.post("/jobs/job-repair-001/repair")
+
+        assert paused.status_code == 200
+        paused_payload = paused.json()
+        assert paused_payload["state_summary"] == "PAUSED"
+        assert paused_payload["runtime"]["graph_type"] == "repair"
+        assert paused_payload["runtime"]["is_paused"] is True
+        assert paused_payload["interrupt"]["interrupt_type"] == "repair_budget_review"
+
+        resumed = client.post(
+            "/jobs/job-repair-001/resume",
+            json={"action": "continue"},
+        )
+
+        assert resumed.status_code == 200
+        resumed_payload = resumed.json()
+        assert resumed_payload["status"] == "SUCCEEDED"
+        assert resumed_payload["state_summary"] == "SUCCEEDED"
+        assert resumed_payload["runtime"]["graph_type"] == "repair"
+        assert resumed_payload["runtime"]["resume_count"] == 1
+        assert resumed_payload["interrupt"] is None
