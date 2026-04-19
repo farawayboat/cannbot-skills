@@ -7,3 +7,21 @@ Phase 1 contains:
 - hard gate service
 - local metadata and artifact stores
 - FastAPI API
+
+## Install
+
+```bash
+python3 -m pip install -e platforms/ascendc_operator_platform
+```
+
+## Run the API
+
+```bash
+uvicorn platforms.ascendc_operator_platform.app.main:app --reload
+```
+
+## Run tests
+
+```bash
+python3 -m pytest tests/ascendc_operator_platform -v
+```
