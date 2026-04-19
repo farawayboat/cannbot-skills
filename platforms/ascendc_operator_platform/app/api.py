@@ -35,6 +35,11 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
         )
         return state.model_dump(mode="json")
 
+    @app.get("/jobs/{job_id}")
+    def get_job(job_id: str):
+        state = orchestrator.get_job(job_id)
+        return state.model_dump(mode="json")
+
     @app.post("/jobs/{job_id}/repair")
     def repair_job(job_id: str):
         state = orchestrator.repair_job(job_id)

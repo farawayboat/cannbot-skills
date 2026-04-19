@@ -33,8 +33,11 @@ class JobOrchestrator:
         self.metadata_store.save_state(state)
         return state
 
+    def get_job(self, job_id: str) -> OperatorJobState:
+        return self.metadata_store.load_state(job_id)
+
     def repair_job(self, job_id: str) -> OperatorJobState:
-        state = self.metadata_store.load_state(job_id)
+        state = self.get_job(job_id)
         state = self.repair_graph.invoke({"state": state})["state"]
         self.metadata_store.save_state(state)
         return state

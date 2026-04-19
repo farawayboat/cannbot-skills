@@ -14,6 +14,7 @@ from platforms.ascendc_operator_platform.app.models.job_state import (
 )
 from platforms.ascendc_operator_platform.app.models.operator_spec import OperatorSpec
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
+from platforms.ascendc_operator_platform.app.runners.base import RunnerResult
 from platforms.ascendc_operator_platform.app.workflows.repair import build_repair_graph
 
 
@@ -90,3 +91,89 @@ def test_repair_graph_passes_state_to_runners(monkeypatch):
 
     assert seen == {"compile": "job-001", "precision": "job-001"}
     assert final_state.status == JobStatus.SUCCEEDED
+
+
+class FakeRenderer:
+    def render(self, state: OperatorJobState) -> OperatorJobState:
+        return state.model_copy(
+            update={
+                "workspace_dir": f"/tmp/{state.job_id}",
+                "rendered_files": ["project/demo.cpp"],
+            }
+        )
+
+
+class PassingCompileRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(
+            status="passed",
+            details={"compile": {"compile_status": "success"}},
+        )
+
+
+class PassingPrecisionRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(status="passed", details={"success": True})
+
+
+class FailingCompileRunner:
+    def run(self, state: OperatorJobState) -> RunnerResult:
+        return RunnerResult(
+            status="failed",
+            details={
+                "compile": {
+                    "compile_status": "failed",
+                    "errors": [{"message": "undefined symbol"}],
+                }
+            },
+        )
+
+
+def test_repair_graph_retries_after_compile_failure():
+    graph = build_repair_graph(
+        renderer=FakeRenderer(),
+        compile_runner=PassingCompileRunner(),
+        precision_runner=PassingPrecisionRunner(),
+    )
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.FAILED,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        last_failure_code="BUILD_LINK_ERROR",
+        attempt_count=0,
+    )
+
+    final_state = graph.invoke({"state": state})["state"]
+
+    assert final_state.attempt_count == 1
+    assert final_state.status == JobStatus.SUCCEEDED
+    assert final_state.quality.compile_passed is True
+    assert final_state.quality.precision_passed is True
+    assert final_state.workspace_dir == "/tmp/job-001"
+
+
+def test_repair_graph_stops_before_precision_when_compile_still_fails():
+    graph = build_repair_graph(
+        renderer=FakeRenderer(),
+        compile_runner=FailingCompileRunner(),
+        precision_runner=PassingPrecisionRunner(),
+    )
+    state = make_state().model_copy(
+        update={"status": JobStatus.FAILED, "last_failure_code": "BUILD_LINK_ERROR"}
+    )
+
+    final_state = graph.invoke({"state": state})["state"]
+
+    assert final_state.attempt_count == 1
+    assert final_state.status == JobStatus.FAILED
+    assert final_state.quality.compile_passed is False
+    assert final_state.quality.precision_passed is False
+    assert final_state.last_failure_code == "BUILD_LINK_ERROR"
+    assert final_state.precision_report is None
