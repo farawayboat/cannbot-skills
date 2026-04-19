@@ -59,9 +59,11 @@ def test_repair_graph_fixes_compile_failure_and_runs_precision():
     result = graph.invoke({"state": make_state()})
     final_state = result["state"]
 
+    assert final_state.attempt_count == 1
     assert final_state.quality.compile_passed is True
     assert final_state.quality.precision_passed is True
     assert final_state.status == JobStatus.SUCCEEDED
+    assert final_state.workspace_dir is None
 
 
 def test_repair_graph_passes_state_to_runners(monkeypatch):

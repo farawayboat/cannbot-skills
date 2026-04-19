@@ -53,8 +53,10 @@ def test_repair_endpoint_runs_repair_graph():
     assert repair_response.status_code == 200
     payload = repair_response.json()
     assert payload["status"] == "SUCCEEDED"
+    assert payload["attempt_count"] == 1
     assert payload["quality"]["compile_passed"] is True
     assert payload["quality"]["precision_passed"] is True
+    assert payload["workspace_dir"] is None
 
 
 def test_get_job_returns_current_state():

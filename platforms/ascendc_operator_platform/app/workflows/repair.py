@@ -6,9 +6,6 @@ from platforms.ascendc_operator_platform.app.models.job_state import (
     JobStatus,
     OperatorJobState,
 )
-from platforms.ascendc_operator_platform.app.renderer.project_renderer import (
-    ProjectRenderer as RuntimeProjectRenderer,
-)
 from platforms.ascendc_operator_platform.app.runners.base import (
     CompileRunner,
     PrecisionRunner,
@@ -23,12 +20,15 @@ from platforms.ascendc_operator_platform.app.services.failure_classifier import 
     classify_compile_result,
     classify_precision_result,
 )
-from platforms.ascendc_operator_platform.app.settings import AppSettings
-from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
 
 
 class ProjectRenderer(Protocol):
     def render(self, state: OperatorJobState) -> OperatorJobState: ...
+
+
+class _PassthroughRenderer:
+    def render(self, state: OperatorJobState) -> OperatorJobState:
+        return state
 
 
 def build_repair_graph(
@@ -47,11 +47,7 @@ def build_repair_graph(
         )
 
     if not any(provided_runtime_dependencies):
-        settings = AppSettings()
-        renderer = RuntimeProjectRenderer(
-            settings.workspace_root,
-            ArtifactStore(settings.artifact_root),
-        )
+        renderer = _PassthroughRenderer()
         compile_runner = FakeCompileRunner()
         precision_runner = FakePrecisionRunner()
 
