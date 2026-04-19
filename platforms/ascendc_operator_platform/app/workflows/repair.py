@@ -73,6 +73,8 @@ def build_repair_graph(
             build_repair_budget_interrupt(state).model_dump(mode="json")
         )
         if decision.get("action") == "continue":
+            if "large_change_required" in state.review_flags:
+                return Command(update={"state": state}, goto="large_change_review")
             return Command(
                 update={
                     "state": state.model_copy(
@@ -102,17 +104,20 @@ def build_repair_graph(
             build_large_change_interrupt(state).model_dump(mode="json")
         )
         if decision.get("action") == "approve":
+            update: dict[str, object] = {
+                "review_flags": [
+                    flag
+                    for flag in state.review_flags
+                    if flag != "large_change_required"
+                ]
+            }
+            if state.attempt_count >= state.budgets.max_repairs:
+                update["budgets"] = state.budgets.model_copy(
+                    update={"max_repairs": state.budgets.max_repairs + 1}
+                )
             return Command(
                 update={
-                    "state": state.model_copy(
-                        update={
-                            "review_flags": [
-                                flag
-                                for flag in state.review_flags
-                                if flag != "large_change_required"
-                            ]
-                        }
-                    )
+                    "state": state.model_copy(update=update)
                 },
                 goto="rerender_project",
             )

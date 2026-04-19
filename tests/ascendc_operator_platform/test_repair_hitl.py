@@ -73,3 +73,32 @@ def test_repair_graph_interrupts_and_resumes_large_change_review():
     assert "large_change_required" not in final_state.review_flags
     assert final_state.attempt_count == 1
     assert final_state.status == JobStatus.SUCCEEDED
+
+
+def test_repair_graph_delays_budget_expansion_until_large_change_approval():
+    graph = build_repair_graph(checkpointer=InMemorySaver())
+    state = make_state(
+        attempt_count=3,
+        budgets=JobBudget(max_repairs=3, max_candidates=1),
+        review_flags=["large_change_required"],
+    )
+    config = {"configurable": {"thread_id": state.job_id}}
+
+    list(graph.stream({"state": state}, config))
+
+    graph.invoke(Command(resume={"action": "continue"}), config)
+
+    snapshot = graph.get_state(config)
+    interrupt_value = snapshot.tasks[0].interrupts[0].value
+    persisted_state = snapshot.values["state"]
+
+    assert interrupt_value["interrupt_type"] == "large_change_review"
+    assert persisted_state.budgets.max_repairs == 3
+
+    resumed = graph.invoke(Command(resume={"action": "approve"}), config)
+    final_state = resumed["state"]
+
+    assert final_state.budgets.max_repairs == 4
+    assert "large_change_required" not in final_state.review_flags
+    assert final_state.attempt_count == 4
+    assert final_state.status == JobStatus.SUCCEEDED
