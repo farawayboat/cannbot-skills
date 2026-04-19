@@ -219,6 +219,14 @@ print_test_summary
 output_test_json
 ```
 
+## New platform-core tests
+
+Run the new platform-core suite with:
+
+```bash
+pytest tests/ascendc_operator_platform -v
+```
+
 ## 分析工具
 
 ```bash
