@@ -1,6 +1,7 @@
 from pathlib import Path
 import threading
 import sys
+import pytest
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -125,3 +126,29 @@ def test_project_renderer_rerender_clears_stale_workspace_and_artifacts(tmp_path
     assert "// stale content" not in stale_workspace_file.read_text(encoding="utf-8")
     assert "project/stale.txt" not in rerendered.rendered_files
     assert "project/stale.txt" not in artifact_store.list_files(state.job_id)
+
+
+def test_project_renderer_failed_rerender_preserves_last_good_snapshot(
+    tmp_path: Path, monkeypatch
+):
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
+    state = make_state()
+
+    first_render = renderer.render(state)
+    workspace_dir = Path(first_render.workspace_dir)
+    original_workspace_file = workspace_dir / "spec.json"
+    original_workspace_content = original_workspace_file.read_text(encoding="utf-8")
+    original_artifacts = artifact_store.list_files(state.job_id)
+
+    def fail_generate_skeleton(*args, **kwargs):
+        raise RuntimeError("boom during rerender")
+
+    monkeypatch.setattr(skeleton_module, "generate_skeleton", fail_generate_skeleton)
+
+    with pytest.raises(RuntimeError, match="boom during rerender"):
+        renderer.render(state)
+
+    assert original_workspace_file.exists()
+    assert original_workspace_file.read_text(encoding="utf-8") == original_workspace_content
+    assert artifact_store.list_files(state.job_id) == original_artifacts
