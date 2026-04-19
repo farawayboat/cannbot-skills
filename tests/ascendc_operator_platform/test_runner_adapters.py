@@ -1,5 +1,6 @@
 from pathlib import Path
 import json
+import subprocess
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -132,7 +133,116 @@ def test_precision_runner_invokes_precision_test_script(monkeypatch, tmp_path: P
 
     result = PrecisionScriptRunner().run(state)
 
+    assert observed["cmd"][0].endswith("python3") or "python" in observed["cmd"][0]
     assert "precision_test.py" in observed["cmd"][1]
-    assert "--op-name" in observed["cmd"]
+    assert observed["cmd"][2:4] == ["--op-name", "demo"]
+    assert observed["cmd"][4:6] == ["--op-dir", state.workspace_dir]
+    assert observed["cmd"][6:8] == ["--soc", "ascend950"]
+    assert observed["cmd"][8:10] == ["--spec", str(Path(state.workspace_dir) / "spec.json")]
+    assert observed["cmd"][10] == "--json"
     assert result.status == "passed"
     assert result.details["success"] is True
+
+
+def test_precision_runner_parses_final_json_from_mixed_stdout(monkeypatch, tmp_path: Path):
+    class DummyProcess:
+        returncode = 0
+        stdout = "\n".join(
+            [
+                "[precision] generating test cases",
+                "[precision] running ttk",
+                json.dumps(
+                    {
+                        "op_name": "demo",
+                        "success": True,
+                        "failure_type": None,
+                        "precision_summary": {"test_results": []},
+                    },
+                    indent=2,
+                ),
+            ]
+        )
+        stderr = ""
+
+    def fake_run(cmd, capture_output, text, timeout):
+        return DummyProcess()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    state = OperatorJobState(
+        job_id="job-003",
+        session_id="session-003",
+        status=JobStatus.READY_FOR_PRECISION,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        workspace_dir=str(tmp_path / "demo"),
+    )
+
+    result = PrecisionScriptRunner().run(state)
+
+    assert result.status == "passed"
+    assert result.details["op_name"] == "demo"
+    assert result.details["success"] is True
+
+
+def test_precision_runner_returns_failed_result_on_timeout(monkeypatch, tmp_path: Path):
+    def fake_run(cmd, capture_output, text, timeout):
+        raise subprocess.TimeoutExpired(cmd=cmd, timeout=timeout, output="partial log", stderr="timed out")
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    state = OperatorJobState(
+        job_id="job-004",
+        session_id="session-004",
+        status=JobStatus.READY_FOR_PRECISION,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        workspace_dir=str(tmp_path / "demo"),
+    )
+
+    result = PrecisionScriptRunner().run(state)
+
+    assert result.status == "failed"
+    assert "TimeoutExpired" in result.details["error"]
+    assert result.stdout == "partial log"
+    assert result.stderr == "timed out"
+
+
+def test_precision_runner_returns_failed_result_on_malformed_stdout(monkeypatch, tmp_path: Path):
+    class DummyProcess:
+        returncode = 0
+        stdout = "[precision] output without a JSON blob"
+        stderr = "garbled output"
+
+    def fake_run(cmd, capture_output, text, timeout):
+        return DummyProcess()
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    state = OperatorJobState(
+        job_id="job-005",
+        session_id="session-005",
+        status=JobStatus.READY_FOR_PRECISION,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        workspace_dir=str(tmp_path / "demo"),
+    )
+
+    result = PrecisionScriptRunner().run(state)
+
+    assert result.status == "failed"
+    assert "JSONDecodeError" in result.details["error"]
+    assert result.stdout == "[precision] output without a JSON blob"
+    assert result.stderr == "garbled output"
