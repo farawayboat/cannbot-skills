@@ -195,6 +195,17 @@ class JobOrchestrator:
                 f"Job '{state.job_id}' is not in a repairable failed state.",
             )
 
+    def _require_no_active_paused_repair(self, job_id: str) -> None:
+        try:
+            runtime = self.get_runtime(job_id)
+        except FileNotFoundError:
+            return
+        if runtime.graph_type == "repair" and runtime.is_paused:
+            raise JobConflictError(
+                job_id,
+                f"Job '{job_id}' already has an active paused repair interrupt.",
+            )
+
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:
         job_id = str(uuid4())
         state = OperatorJobState(
@@ -229,6 +240,7 @@ class JobOrchestrator:
         state = self.get_job(job_id)
         self._require_execution_allowed(state)
         self._require_repairable_failed_state(state)
+        self._require_no_active_paused_repair(job_id)
         result = self.repair_graph.invoke(
             {"state": state},
             self._graph_config(job_id),

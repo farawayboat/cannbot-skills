@@ -99,3 +99,53 @@ def test_create_app_supports_checkpoint_backed_repair_hitl_resume(tmp_path: Path
         assert resumed_payload["runtime"]["graph_type"] == "repair"
         assert resumed_payload["runtime"]["resume_count"] == 1
         assert resumed_payload["interrupt"] is None
+
+
+def test_repair_endpoint_rejects_reentry_while_repair_interrupt_is_active(
+    tmp_path: Path,
+):
+    settings = AppSettings(
+        metadata_root=tmp_path / "metadata",
+        artifact_root=tmp_path / "artifacts",
+        workspace_root=tmp_path / "workspaces",
+        checkpoint_root=tmp_path / "checkpoints",
+        checkpoint_db_path=tmp_path / "checkpoints" / "langgraph.sqlite",
+    )
+    test_app = create_app(settings=settings)
+    job_state = OperatorJobState(
+        job_id="job-repair-002",
+        session_id="session-001",
+        status=JobStatus.FAILED,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="repair",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        attempt_count=3,
+    )
+    test_app.state.orchestrator.metadata_store.save_state(job_state)
+
+    with TestClient(test_app) as client:
+        first = client.post("/jobs/job-repair-002/repair")
+
+        assert first.status_code == 200
+        first_payload = first.json()
+        assert first_payload["state_summary"] == "PAUSED"
+        assert first_payload["runtime"]["graph_type"] == "repair"
+        assert first_payload["runtime"]["is_paused"] is True
+        assert first_payload["interrupt"]["interrupt_type"] == "repair_budget_review"
+
+        second = client.post("/jobs/job-repair-002/repair")
+
+        assert second.status_code == 409
+        assert second.json()["detail"] == (
+            "Job 'job-repair-002' already has an active paused repair interrupt."
+        )
+
+        history = client.get("/jobs/job-repair-002/history")
+
+        assert history.status_code == 200
+        payload = history.json()
+        assert [entry["event"] for entry in payload["history"]] == ["paused"]
