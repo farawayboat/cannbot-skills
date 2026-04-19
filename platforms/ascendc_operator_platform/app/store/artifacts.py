@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import shutil
 
 
 class ArtifactStore:
@@ -19,6 +20,11 @@ class ArtifactStore:
             relative_path,
             json.dumps(payload, indent=2, ensure_ascii=False),
         )
+
+    def clear_job(self, job_id: str) -> None:
+        base = self.root / job_id
+        if base.exists():
+            shutil.rmtree(base)
 
     def list_files(self, job_id: str) -> list[str]:
         base = self.root / job_id

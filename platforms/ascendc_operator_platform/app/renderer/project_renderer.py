@@ -1,6 +1,7 @@
 import json
 from threading import Lock
 from pathlib import Path
+import shutil
 
 from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
 from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
@@ -25,7 +26,10 @@ class ProjectRenderer:
             / "math"
             / state.request.op_name
         )
+        if workspace_dir.exists():
+            shutil.rmtree(workspace_dir)
         workspace_dir.mkdir(parents=True, exist_ok=True)
+        self.artifact_store.clear_job(state.job_id)
 
         spec_payload = {
             "op_name": state.request.op_name,

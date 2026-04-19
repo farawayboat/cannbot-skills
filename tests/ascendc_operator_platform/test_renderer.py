@@ -107,3 +107,21 @@ def test_project_renderer_restores_register_ci_yaml_and_serializes_patch(tmp_pat
     assert not second_thread.is_alive()
     assert not errors
     assert skeleton_module.register_ci_yaml is original_register
+
+
+def test_project_renderer_rerender_clears_stale_workspace_and_artifacts(tmp_path: Path):
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
+    state = make_state()
+
+    first_render = renderer.render(state)
+    workspace_dir = Path(first_render.workspace_dir)
+    stale_workspace_file = workspace_dir / "op_host" / "demo_def.cpp"
+    stale_workspace_file.write_text("// stale content\n", encoding="utf-8")
+    artifact_store.write_text(state.job_id, "project/stale.txt", "stale artifact")
+
+    rerendered = renderer.render(state)
+
+    assert "// stale content" not in stale_workspace_file.read_text(encoding="utf-8")
+    assert "project/stale.txt" not in rerendered.rendered_files
+    assert "project/stale.txt" not in artifact_store.list_files(state.job_id)

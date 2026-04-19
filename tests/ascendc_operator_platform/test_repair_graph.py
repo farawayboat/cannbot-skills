@@ -179,3 +179,30 @@ def test_repair_graph_stops_before_precision_when_compile_still_fails():
     assert final_state.quality.precision_passed is False
     assert final_state.last_failure_code == "BUILD_LINK_ERROR"
     assert final_state.precision_report is None
+
+
+def test_repair_graph_compile_failure_clears_stale_precision_state():
+    graph = build_repair_graph(
+        renderer=FakeRenderer(),
+        compile_runner=FailingCompileRunner(),
+        precision_runner=PassingPrecisionRunner(),
+    )
+    state = make_state().model_copy(
+        update={
+            "status": JobStatus.FAILED,
+            "last_failure_code": "BUILD_LINK_ERROR",
+            "quality": make_state().quality.model_copy(update={"precision_passed": True}),
+            "precision_report": {"success": True, "stale": True},
+            "evidence": {
+                **make_state().evidence,
+                "precision": {"success": True, "stale": True},
+            },
+        }
+    )
+
+    final_state = graph.invoke({"state": state})["state"]
+
+    assert final_state.status == JobStatus.FAILED
+    assert final_state.quality.precision_passed is False
+    assert final_state.precision_report is None
+    assert "precision" not in final_state.evidence

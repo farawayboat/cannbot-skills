@@ -64,13 +64,22 @@ def build_repair_graph(
         state: OperatorJobState = payload["state"]
         compile_result = compile_runner.run(state)
         compile_passed = compile_result.status == "passed"
+        evidence = {
+            **state.evidence,
+            "compile": compile_result.details,
+        }
+        if not compile_passed:
+            evidence.pop("precision", None)
         update = {
             "compile_report": compile_result.details,
-            "evidence": {
-                **state.evidence,
-                "compile": compile_result.details,
-            },
-            "quality": state.quality.model_copy(update={"compile_passed": compile_passed}),
+            "evidence": evidence,
+            "quality": state.quality.model_copy(
+                update={
+                    "compile_passed": compile_passed,
+                    "precision_passed": False if not compile_passed else state.quality.precision_passed,
+                }
+            ),
+            "precision_report": None if not compile_passed else state.precision_report,
             "status": (
                 JobStatus.READY_FOR_PRECISION if compile_passed else JobStatus.FAILED
             ),
