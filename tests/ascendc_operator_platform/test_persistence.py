@@ -6,6 +6,8 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 import pytest
 
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.graph import StateGraph
 from platforms.ascendc_operator_platform.app.runtime.checkpointing import (
     build_checkpointer,
 )
@@ -20,7 +22,13 @@ def test_build_checkpointer_uses_sqlite_by_default(tmp_path: Path):
 
     checkpointer = build_checkpointer(settings)
 
-    assert checkpointer is not None
+    assert isinstance(checkpointer, SqliteSaver)
+    builder = StateGraph(int)
+    builder.add_node("add_one", lambda x: x + 1)
+    builder.set_entry_point("add_one")
+    builder.set_finish_point("add_one")
+    graph = builder.compile(checkpointer=checkpointer)
+    assert graph.invoke(1, {"configurable": {"thread_id": "thread-1"}}) == 2
     assert settings.checkpoint_db_path.exists()
 
 
