@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from langgraph.graph import END, StateGraph
+from langgraph.types import Command, interrupt
 
 from platforms.ascendc_operator_platform.app.models.job_state import (
     JobStatus,
@@ -11,6 +12,9 @@ from platforms.ascendc_operator_platform.app.runners.base import (
     PrecisionRunner,
 )
 from platforms.ascendc_operator_platform.app.services.codegen import build_codegen_plan
+from platforms.ascendc_operator_platform.app.services.interrupts import (
+    build_platform_selection_interrupt,
+)
 from platforms.ascendc_operator_platform.app.services.design_builder import build_design_ir
 from platforms.ascendc_operator_platform.app.services.spec_builder import (
     build_operator_spec,
@@ -25,6 +29,7 @@ def build_generation_graph(
     renderer: ProjectRenderer | None = None,
     compile_runner: CompileRunner | None = None,
     precision_runner: PrecisionRunner | None = None,
+    checkpointer=None,
 ):
     provided_runtime_dependencies = [
         renderer is not None,
@@ -38,6 +43,48 @@ def build_generation_graph(
 
     graph = StateGraph(dict)
     runtime_enabled = all(provided_runtime_dependencies)
+    hitl_enabled = checkpointer is not None
+
+    platform_selection_map: dict[str, tuple[str, str]] = {
+        "ascend950-regbase": ("ascend950", "regbase"),
+        "ascend950-dag": ("ascend950", "dag"),
+        "ascend910b-membase": ("ascend910b", "membase"),
+    }
+
+    def platform_selection_review(payload: dict) -> dict | Command:
+        state: OperatorJobState = payload["state"]
+        if not hitl_enabled:
+            return {"state": state}
+
+        decision = interrupt(
+            build_platform_selection_interrupt(state).model_dump(mode="json")
+        )
+        selected_option = decision.get("selected_option")
+        if not selected_option:
+            raise ValueError("Platform selection requires a selected_option decision.")
+
+        try:
+            target_soc, kernel_mode = platform_selection_map[selected_option]
+        except KeyError as exc:
+            raise ValueError(
+                f"Unsupported platform selection: {selected_option}"
+            ) from exc
+
+        return Command(
+            update={
+                "state": state.model_copy(
+                    update={
+                        "request": state.request.model_copy(
+                            update={
+                                "target_soc": target_soc,
+                                "kernel_mode": kernel_mode,
+                            }
+                        )
+                    }
+                )
+            },
+            goto="build_spec",
+        )
 
     def build_spec_node(payload: dict) -> dict:
         state: OperatorJobState = payload["state"]
@@ -131,6 +178,7 @@ def build_generation_graph(
             return "precision_project"
         return END
 
+    graph.add_node("platform_selection_review", platform_selection_review)
     graph.add_node("build_spec", build_spec_node)
     graph.add_node("build_design", build_design_node)
     graph.add_node("build_codegen", build_codegen_node)
@@ -138,7 +186,8 @@ def build_generation_graph(
         graph.add_node("render_project", render_project_node)
         graph.add_node("compile_project", compile_project_node)
         graph.add_node("precision_project", precision_project_node)
-    graph.set_entry_point("build_spec")
+    graph.set_entry_point("platform_selection_review")
+    graph.add_edge("platform_selection_review", "build_spec")
     graph.add_edge("build_spec", "build_design")
     graph.add_edge("build_design", "build_codegen")
     if runtime_enabled:
@@ -152,4 +201,4 @@ def build_generation_graph(
         graph.add_edge("precision_project", END)
     else:
         graph.add_edge("build_codegen", END)
-    return graph.compile()
+    return graph.compile(checkpointer=checkpointer)
