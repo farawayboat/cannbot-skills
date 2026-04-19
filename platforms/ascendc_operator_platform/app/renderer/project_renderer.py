@@ -1,9 +1,13 @@
 import json
+from threading import Lock
 from pathlib import Path
 
 from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
 from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
 from scripts.fusion_ops.generate import skeleton as skeleton_module
+
+
+_REGISTER_CI_YAML_LOCK = Lock()
 
 
 class ProjectRenderer:
@@ -46,16 +50,17 @@ class ProjectRenderer:
             encoding="utf-8",
         )
 
-        original_register = skeleton_module.register_ci_yaml
-        try:
-            skeleton_module.register_ci_yaml = lambda spec, dry_run=False: []
-            skeleton_module.generate_skeleton(
-                str(spec_path),
-                output_dir=str(workspace_dir),
-                dry_run=False,
-            )
-        finally:
-            skeleton_module.register_ci_yaml = original_register
+        with _REGISTER_CI_YAML_LOCK:
+            original_register = skeleton_module.register_ci_yaml
+            try:
+                skeleton_module.register_ci_yaml = lambda spec, dry_run=False: []
+                skeleton_module.generate_skeleton(
+                    str(spec_path),
+                    output_dir=str(workspace_dir),
+                    dry_run=False,
+                )
+            finally:
+                skeleton_module.register_ci_yaml = original_register
 
         rendered_files = sorted(
             str(path.relative_to(workspace_dir))
@@ -82,6 +87,6 @@ class ProjectRenderer:
         return state.model_copy(
             update={
                 "workspace_dir": str(workspace_dir),
-                "rendered_files": ["spec.json", *rendered_files],
+                "rendered_files": self.artifact_store.list_files(state.job_id),
             }
         )

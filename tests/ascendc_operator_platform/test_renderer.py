@@ -1,4 +1,5 @@
 from pathlib import Path
+import threading
 import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -14,13 +15,12 @@ from platforms.ascendc_operator_platform.app.models.operator_spec import Operato
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.renderer.project_renderer import ProjectRenderer
 from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
+from scripts.fusion_ops.generate import skeleton as skeleton_module
 
 
-def test_project_renderer_writes_spec_design_and_skeleton(tmp_path: Path):
-    artifact_store = ArtifactStore(tmp_path / "artifacts")
-    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
-    state = OperatorJobState(
-        job_id="job-001",
+def make_state(job_id: str = "job-001") -> OperatorJobState:
+    return OperatorJobState(
+        job_id=job_id,
         session_id="session-001",
         status=JobStatus.READY_FOR_IMPLEMENT,
         request=RequestSpec(
@@ -40,9 +40,70 @@ def test_project_renderer_writes_spec_design_and_skeleton(tmp_path: Path):
         codegen_plan=CodegenPlan(file_plan=["demo_apt.cpp"]),
     )
 
+
+def test_project_renderer_writes_spec_design_and_skeleton(tmp_path: Path):
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
+    state = make_state()
+
     rendered = renderer.render(state)
 
     assert Path(rendered.workspace_dir).exists()
-    assert "spec.json" in rendered.rendered_files
-    assert any(path.endswith("op_host/demo_def.cpp") for path in rendered.rendered_files)
-    assert artifact_store.list_files("job-001")
+    assert rendered.rendered_files == artifact_store.list_files("job-001")
+
+
+def test_project_renderer_restores_register_ci_yaml_and_serializes_patch(tmp_path: Path, monkeypatch):
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = ProjectRenderer(tmp_path / "workspaces", artifact_store)
+    first_state = make_state("job-001")
+    second_state = make_state("job-002")
+
+    original_register = skeleton_module.register_ci_yaml
+    entered = []
+    release = threading.Event()
+
+    def fake_generate_skeleton(spec_path: str, output_dir: str = None, dry_run: bool = False):
+        entered.append(skeleton_module.register_ci_yaml)
+        release.wait(timeout=1)
+        return {
+            "op_name": "demo",
+            "output_dir": output_dir,
+            "files_written": [],
+            "files_skipped": [],
+            "directories_created": [],
+            "ci_yaml_actions": [],
+            "errors": [],
+        }
+
+    monkeypatch.setattr(skeleton_module, "generate_skeleton", fake_generate_skeleton)
+
+    errors: list[BaseException] = []
+
+    def run_render(state: OperatorJobState):
+        try:
+            renderer.render(state)
+        except BaseException as exc:  # pragma: no cover - surfaced through assertions below
+            errors.append(exc)
+
+    first_thread = threading.Thread(target=run_render, args=(first_state,))
+    second_thread = threading.Thread(target=run_render, args=(second_state,))
+
+    first_thread.start()
+    for _ in range(100):
+        if entered:
+            break
+        threading.Event().wait(0.01)
+    assert len(entered) == 1
+
+    second_thread.start()
+    threading.Event().wait(0.05)
+    assert len(entered) == 1
+
+    release.set()
+    first_thread.join(timeout=1)
+    second_thread.join(timeout=1)
+
+    assert not first_thread.is_alive()
+    assert not second_thread.is_alive()
+    assert not errors
+    assert skeleton_module.register_ci_yaml is original_register
