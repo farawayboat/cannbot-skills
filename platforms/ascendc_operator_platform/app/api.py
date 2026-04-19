@@ -22,11 +22,24 @@ class CreateJobRequest(BaseModel):
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     app_settings = settings or AppSettings()
     app = FastAPI(title="AscendC Operator Platform")
+    checkpointer = build_checkpointer(app_settings)
     orchestrator = JobOrchestrator(
         MetadataStore(app_settings.metadata_root),
-        generation_checkpointer=build_checkpointer(app_settings),
+        generation_checkpointer=checkpointer,
     )
     app.state.orchestrator = orchestrator
+    app.state.generation_checkpointer = checkpointer
+
+    @app.on_event("shutdown")
+    def close_generation_checkpointer():
+        checkpointer = getattr(app.state, "generation_checkpointer", None)
+        if checkpointer is None:
+            return
+
+        conn = getattr(checkpointer, "conn", None)
+        if conn is not None:
+            conn.close()
+        app.state.generation_checkpointer = None
 
     @app.post("/jobs", status_code=201)
     def create_job(payload: CreateJobRequest):
