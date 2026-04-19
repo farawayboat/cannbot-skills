@@ -1,0 +1,61 @@
+from pathlib import Path
+import sys
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from platforms.ascendc_operator_platform.app.models.codegen_plan import CodegenPlan
+from platforms.ascendc_operator_platform.app.models.design_ir import DesignIR
+from platforms.ascendc_operator_platform.app.models.job_state import (
+    JobStatus,
+    OperatorJobState,
+)
+from platforms.ascendc_operator_platform.app.models.operator_spec import OperatorSpec
+from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
+from platforms.ascendc_operator_platform.app.workflows.repair import build_repair_graph
+
+
+def make_state() -> OperatorJobState:
+    state = OperatorJobState(
+        job_id="job-001",
+        session_id="session-001",
+        status=JobStatus.READY_FOR_COMPILE,
+        request=RequestSpec(
+            op_name="demo",
+            goal_type="create",
+            target_soc="ascend950",
+            kernel_mode="regbase",
+            math_definition="y=x",
+        ),
+        operator_spec=OperatorSpec(
+            op_name="demo",
+            op_family="elementwise",
+            dtype_matrix={"inputs": ["fp16"], "outputs": ["fp16"], "accum": "fp32"},
+            platform_constraints={"kernel_mode": "regbase"},
+            numerical_contract={},
+            test_contract={},
+        ),
+        design_ir=DesignIR(
+            compute_pattern="elementwise",
+            tiling_strategy={"mode": "full_load"},
+            memory_plan={},
+            pipeline_plan={},
+            api_plan={},
+            kernel_layout={},
+            reference_bindings=[],
+            risk_points=[],
+        ),
+        codegen_plan=CodegenPlan(file_plan=["demo.cpp"]),
+    )
+    state.evidence["compile"] = {"status": "failed", "stderr": "undefined symbol"}
+    return state
+
+
+def test_repair_graph_fixes_compile_failure_and_runs_precision():
+    graph = build_repair_graph()
+    result = graph.invoke({"state": make_state()})
+    final_state = result["state"]
+
+    assert final_state.quality.compile_passed is True
+    assert final_state.quality.precision_passed is True
+    assert final_state.status == JobStatus.SUCCEEDED
