@@ -23,6 +23,8 @@ The round structure is:
 - `two-wave pursuit` for hypothesis closure
 - mandatory `attempt + verify` closure before a hypothesis can be treated as complete
 - root-cause-only closeout is forbidden; a round cannot end on explanation alone without an attempt and verify
+- a high-confidence hypothesis must automatically advance to `attempt + verify`; it may not stop at root-cause narration or wait for user confirmation when the next action is locally executable
+- execution-path ambiguity must be resolved locally before asking the user, as long as the repository, prior notes, or runtime context expose a discoverable default path
 
 ## Runtime Gate
 
