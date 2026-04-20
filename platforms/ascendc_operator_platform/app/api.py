@@ -13,11 +13,27 @@ from platforms.ascendc_operator_platform.app.orchestrator import (
     JobConflictError,
     JobOrchestrator,
 )
+from platforms.ascendc_operator_platform.app.renderer.project_renderer import (
+    ProjectRenderer,
+)
+from platforms.ascendc_operator_platform.app.runners.benchmark_runner import (
+    FakeBenchmarkRunner,
+)
+from platforms.ascendc_operator_platform.app.runners.compile_runner import (
+    FakeCompileRunner,
+)
+from platforms.ascendc_operator_platform.app.runners.precision_runner import (
+    FakePrecisionRunner,
+)
 from platforms.ascendc_operator_platform.app.settings import AppSettings
 from platforms.ascendc_operator_platform.app.runtime.checkpointing import (
     build_checkpointer,
 )
+from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
 from platforms.ascendc_operator_platform.app.store.metadata import MetadataStore
+from platforms.ascendc_operator_platform.app.workflows.tuning import (
+    build_tuning_graph,
+)
 
 
 class CreateJobRequest(BaseModel):
@@ -60,10 +76,13 @@ def _validate_resume_decision(
         raise _unprocessable("Job is not paused for a resumable interrupt.")
 
     option_ids = {option.id for option in interrupt.options}
-    if interrupt.interrupt_type == "platform_selection":
+    if interrupt.interrupt_type in {
+        "platform_selection",
+        "performance_candidate_review",
+    }:
         if not decision.selected_option:
             raise _unprocessable(
-                "Resume decision for platform_selection requires selected_option."
+                f"Resume decision for {interrupt.interrupt_type} requires selected_option."
             )
         if decision.selected_option not in option_ids:
             raise _unprocessable(
@@ -94,12 +113,34 @@ def _job_response(orchestrator: JobOrchestrator, job_id: str) -> dict[str, objec
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     app_settings = settings or AppSettings()
 
+    def _checkpoint_settings(
+        *,
+        db_path,
+        backend: str | None = None,
+        postgres_dsn: str | None = None,
+    ) -> AppSettings:
+        return app_settings.model_copy(
+            update={
+                "checkpoint_backend": backend or app_settings.checkpoint_backend,
+                "checkpoint_db_path": db_path,
+                "postgres_checkpoint_dsn": (
+                    postgres_dsn
+                    if postgres_dsn is not None
+                    else app_settings.postgres_checkpoint_dsn
+                ),
+            }
+        )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         try:
             yield
         finally:
-            for attr in ("generation_checkpointer", "repair_checkpointer"):
+            for attr in (
+                "generation_checkpointer",
+                "repair_checkpointer",
+                "tuning_checkpointer",
+            ):
                 checkpointer = getattr(app.state, attr, None)
                 if checkpointer is None:
                     continue
@@ -111,20 +152,42 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
 
     app = FastAPI(title="AscendC Operator Platform", lifespan=lifespan)
     generation_checkpointer = build_checkpointer(app_settings)
-    repair_settings = app_settings.model_copy(
-        update={
-            "checkpoint_db_path": app_settings.checkpoint_root / "repair-langgraph.sqlite"
-        }
+    repair_checkpointer = build_checkpointer(
+        _checkpoint_settings(
+            db_path=app_settings.checkpoint_root / "repair-langgraph.sqlite"
+        )
     )
-    repair_checkpointer = build_checkpointer(repair_settings)
+    tuning_checkpointer = build_checkpointer(
+        _checkpoint_settings(
+            db_path=app_settings.tuning_checkpoint_db_path,
+            backend=app_settings.tuning_checkpoint_backend,
+            postgres_dsn=app_settings.tuning_postgres_checkpoint_dsn,
+        )
+    )
+    metadata_store = MetadataStore(app_settings.metadata_root)
+    artifact_store = ArtifactStore(app_settings.artifact_root)
+    renderer = ProjectRenderer(app_settings.workspace_root, artifact_store)
+    compile_runner = FakeCompileRunner()
+    precision_runner = FakePrecisionRunner()
+    tuning_graph = build_tuning_graph(
+        renderer=renderer,
+        compile_runner=compile_runner,
+        precision_runner=precision_runner,
+        benchmark_runner=FakeBenchmarkRunner(),
+        metadata_store=metadata_store,
+        artifact_store=artifact_store,
+        checkpointer=tuning_checkpointer,
+    )
     orchestrator = JobOrchestrator(
-        MetadataStore(app_settings.metadata_root),
+        metadata_store,
         generation_checkpointer=generation_checkpointer,
         repair_checkpointer=repair_checkpointer,
+        tuning_graph=tuning_graph,
     )
     app.state.orchestrator = orchestrator
     app.state.generation_checkpointer = generation_checkpointer
     app.state.repair_checkpointer = repair_checkpointer
+    app.state.tuning_checkpointer = tuning_checkpointer
 
     @app.post("/jobs", status_code=201)
     def create_job(payload: CreateJobRequest):
@@ -151,6 +214,16 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     def repair_job(job_id: str):
         try:
             state = orchestrator.repair_job(job_id)
+            return _job_response(orchestrator, state.job_id)
+        except FileNotFoundError as exc:
+            raise _not_found(job_id) from exc
+        except JobConflictError as exc:
+            raise _conflict(exc) from exc
+
+    @app.post("/jobs/{job_id}/tune")
+    def tune_job(job_id: str):
+        try:
+            state = orchestrator.tune_job(job_id)
             return _job_response(orchestrator, state.job_id)
         except FileNotFoundError as exc:
             raise _not_found(job_id) from exc

@@ -15,4 +15,9 @@ class AppSettings(BaseModel):
         "output/ascendc_operator_platform/checkpoints/langgraph.sqlite"
     )
     postgres_checkpoint_dsn: str | None = None
+    tuning_checkpoint_backend: str | None = None
+    tuning_checkpoint_db_path: Path = Path(
+        "output/ascendc_operator_platform/checkpoints/tuning-langgraph.sqlite"
+    )
+    tuning_postgres_checkpoint_dsn: str | None = None
     default_runtime_provider: str = "codex"

@@ -35,6 +35,7 @@ class JobOrchestrator:
         repair_checkpointer=None,
         generation_graph=None,
         repair_graph=None,
+        tuning_graph=None,
     ):
         self.metadata_store = metadata_store
         self.generation_graph = (
@@ -47,6 +48,7 @@ class JobOrchestrator:
             if repair_graph is None
             else repair_graph
         )
+        self.tuning_graph = tuning_graph
 
     def _graph_config(self, job_id: str) -> dict[str, object]:
         return {"configurable": {"thread_id": job_id}}
@@ -56,6 +58,8 @@ class JobOrchestrator:
             return self.generation_graph
         if graph_type == "repair":
             return self.repair_graph
+        if graph_type == "tuning" and self.tuning_graph is not None:
+            return self.tuning_graph
         raise ValueError(f"Unsupported graph type: {graph_type}")
 
     def _runtime_record(
@@ -195,6 +199,24 @@ class JobOrchestrator:
                 f"Job '{state.job_id}' is not in a repairable failed state.",
             )
 
+    def _require_tunable_baseline_state(self, state: OperatorJobState) -> None:
+        if not (
+            state.status == JobStatus.SUCCEEDED
+            and state.quality.compile_passed
+            and state.quality.precision_passed
+            and state.workspace_dir
+            and state.rendered_files
+            and state.operator_spec is not None
+            and state.design_ir is not None
+            and state.codegen_plan is not None
+            and state.compile_report is not None
+            and state.precision_report is not None
+        ):
+            raise JobConflictError(
+                state.job_id,
+                f"Job '{state.job_id}' is not in a tunable baseline state.",
+            )
+
     def _require_no_active_paused_repair(self, job_id: str) -> None:
         try:
             runtime = self.get_runtime(job_id)
@@ -249,6 +271,23 @@ class JobOrchestrator:
             job_id,
             state.session_id,
             "repair",
+            result,
+            history_event="auto",
+        )
+
+    def tune_job(self, job_id: str) -> OperatorJobState:
+        state = self.get_job(job_id)
+        self._require_execution_allowed(state)
+        self._require_tunable_baseline_state(state)
+        graph = self._graph_for_type("tuning")
+        result = graph.invoke(
+            {"state": state},
+            self._graph_config(job_id),
+        )
+        return self._persist_graph_result(
+            job_id,
+            state.session_id,
+            "tuning",
             result,
             history_event="auto",
         )
