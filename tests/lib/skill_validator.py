@@ -139,6 +139,40 @@ def raw_frontmatter_text(path: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Body-empty guard (shared across skill/agent/team validators)
+# ---------------------------------------------------------------------------
+
+
+def _check_body_not_empty(rule_prefix: str, file_str: str, path: Path, body: str) -> bool:
+    """Return True if body is empty and an error was emitted.
+
+    An empty body usually means the closing '---' was placed after markdown
+    content, causing it to be absorbed into the YAML frontmatter (e.g. '#
+    headings' become YAML comments and are silently ignored).
+    """
+    if body.strip():
+        return False
+
+    raw = raw_frontmatter_text(path)
+    detail = ""
+    if raw:
+        md_lines: list[str] = []
+        for lineno, line in enumerate(raw.splitlines(), start=2):
+            if line.startswith("#") or line.startswith("|"):
+                md_lines.append(f"line {lineno}: {line.strip()}")
+        if md_lines:
+            joined = "; ".join(md_lines[:3])
+            detail = (
+                f" Markdown content was absorbed into frontmatter as YAML "
+                f"comments ({joined}). The closing '---' must come BEFORE "
+                f"any markdown headings, not after them."
+            )
+    emit("error", f"{rule_prefix}-STR-01", file_str,
+         f"File body is empty (no content after closing '---').{detail}")
+    return True
+
+
+# ---------------------------------------------------------------------------
 # Finding emission
 # ---------------------------------------------------------------------------
 
@@ -193,6 +227,10 @@ def validate_skill(skill_file: Path, subset: str = "all") -> None:
     fm, body, err = parse_frontmatter(skill_file)
     if err:
         emit("error", "S-STR-01", file_str, err)
+        return
+
+    # S-STR-01 extension: body must not be empty.
+    if _check_body_not_empty("S", file_str, skill_file, body):
         return
 
     do_structure = subset in ("all", "structure")
@@ -357,6 +395,10 @@ def validate_agent(agent_file: Path, known_skill_names: set[str] | None = None, 
         emit("error", "A-STR-01", file_str, err)
         return
 
+    # A-STR-01 extension: body must not be empty.
+    if _check_body_not_empty("A", file_str, agent_file, _body):
+        return
+
     do_structure = subset in ("all", "structure")
     do_content = subset in ("all", "content")
 
@@ -452,6 +494,10 @@ def validate_team(team_file: Path, known_skill_names: set[str] | None = None, su
     fm, _body, err = parse_frontmatter(team_file)
     if err:
         emit("error", "T-STR-01", file_str, err)
+        return
+
+    # T-STR-01 extension: body must not be empty.
+    if _check_body_not_empty("T", file_str, team_file, _body):
         return
 
     do_structure = subset in ("all", "structure")
