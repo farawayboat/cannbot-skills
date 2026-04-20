@@ -1,6 +1,6 @@
 ---
 name: perf-analyzer
-description: "分析 PyPTO 算子的性能指标。Use when users need to analyze PyPTO operator performance data, identify bottlenecks, or get optimization recommendations. Triggers on: 性能分析, 性能报告, 性能评级, bottleneck analysis, perf report, bubble analysis. 用于分析 PyPTO 算子的性能指标，从性能数据文件中提取关键指标，计算性能评级，并提供性能瓶颈分析和优化建议。"
+description: 分析 PyPTO 算子的性能指标。当需要分析PyPTO算子的性能指标，从性能数据文件中提取关键指标，计算性能评级，或提供性能瓶颈分析和优化建议时使用此技能。
 ---
 
 # PyPTO 性能指标分析技能
