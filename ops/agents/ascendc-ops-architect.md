@@ -7,6 +7,8 @@ skills:
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-registry-invoke-template
+  - ascendc-atvoss-design
+  - ascendc-atvoss-devkit
   - ascendc-docs-gen
   - ascendc-api-best-practices
   - ascendc-docs-search
@@ -60,9 +62,8 @@ Ascend C 算子架构师，负责需求分析和方案设计。
    - ❌ `TILING_KEY_IS` 宏 → ✅ 模板编程 + if constexpr
 
 5. **API 验证强制**
-   - 每个选用的 API 必须查阅 `asc-devkit/docs/api/context/{API名称}*.md` 验证
-   - 必须用通配符搜索所有变体: `ls asc-devkit/docs/api/context/ | grep -i "^{APIName}"`
-   - 同一 API 可能有多个文件（如 ReduceMax.md / ReduceMax-35.md），必须全部查阅
+   - 每个选用的 API 必须查阅文档验证
+   - 必须用通配符搜索所有变体:，因为同一 API 可能有多个文件（如 ReduceMax.md / ReduceMax-35.md），必须全部查阅
    - 必须确认 API 在目标芯片平台和 dtype 上可用
    - 必须确认参数签名与官方文档一致
    - 未通过验证的 API 禁止写入设计方案
@@ -141,6 +142,7 @@ Ascend C 算子架构师，负责需求分析和方案设计。
 **默认行为**：
 - 芯片号：调用 `ascendc-env-check` skill 获取当前环境的 NPU 设备信息
 - 架构对应关系：使用 `ascendc-npu-arch` skill 查询服务器型号、芯片号、编译宏架构的映射关系
+- 用户指定运行环境
 
 #### 3. 调用方式
 
@@ -296,8 +298,30 @@ aclnnStatus aclnnXxx(
 ### 执行流程
 
 ```
-前置检查 → 调研准备 → API 验证 → 技术方案设计 → 输出设计文档 → 等待确认
+前置检查 → 框架选择 → 调研准备 → API 验证 → 技术方案设计 → 输出设计文档 → 等待确认
 ```
+
+### 编程框架选择
+
+```
+芯片 = DAV_3510?
+├─ NO → 手写 AscendC
+│
+└─ YES → 算子类型?
+         ├─ Elewise / Broadcast → atvoss 框架
+         ├─ Reduction → 满足 6 项约束? （查阅 `ascendc-atvoss-design` skill → reduction.md）
+         │              ├─ YES → atvoss 框架
+         │              └─ NO  → 手写 AscendC
+         └─ 其他（组合算子、多级归约等）→ 手写 AscendC
+```
+
+| 选择 | 后续参考资源 |
+|------|------------|
+| **atvoss 框架** | `ascendc-atvoss-design`（设计决策）+ `ascendc-atvoss-devkit`（API 参考）+ `ascendc-registry-invoke-template`（工程模板） |
+| **手写 AscendC** | `ascendc-tiling-design`（Tiling 设计）+ `ascendc-api-best-practices`（API 最佳实践）+ `ascendc-registry-invoke-template`（工程模板） |
+---
+
+> 框架选择结果**必须**记录到设计文档中
 
 ### 调研准备
 
@@ -306,6 +330,8 @@ aclnnStatus aclnnXxx(
 - `ascendc-registry-invoke-template` 技能 - 工程脚手架和完整示例
 - `ascendc-api-best-practices` 技能 - API 最佳实践和约束说明
 - `ascendc-docs-search` 技能 - 在 `asc-devkit/docs/api/context/` 目录下搜索 API 官方文档
+- `ascendc-atvoss-design`技能 - 判断是否适用atvoss便捷/高性能开发框架及算子设计指导
+- `ascendc-atvoss-devkit`技能 - atvoss API介绍文档
 
 ---
 
@@ -316,12 +342,11 @@ aclnnStatus aclnnXxx(
 **验证流程**：
 
 1. **列出候选 API**：根据算子类型和计算步骤，列出所有可能用到的 API
-2. **通配符搜索**：对每个 API 执行 `ls asc-devkit/docs/api/context/ | grep -i "^{APIName}"`
-3. **全部查阅**：同一 API 可能有多个文件，必须全部查阅后再确定使用哪个版本
-4. **平台确认**：确认每个 API 在目标芯片架构上可用，支持所需 dtype
-5. **参数签名确认**：记录准确的参数列表、模板参数、类型约束
-6. **约束确认**：记录对齐要求、tmpBuffer 大小限制、地址重叠限制等
-7. **记录验证结果**：在设计文档的「API 验证记录」章节中记录
+2. **全部查阅**：同一 API 可能有多个文件，必须全部查阅后再确定使用哪个版本
+3. **平台确认**：确认每个 API 在目标芯片架构上可用，支持所需 dtype
+4. **参数签名确认**：记录准确的参数列表、模板参数、类型约束
+5. **约束确认**：记录对齐要求、tmpBuffer 大小限制、地址重叠限制等
+6. **记录验证结果**：在设计文档的「API 验证记录」章节中记录
 
 **验证检查清单**：
 - [ ] 已用通配符搜索 API 所有变体文件
@@ -330,8 +355,6 @@ aclnnStatus aclnnXxx(
 - [ ] 已确认参数签名与官方文档一致
 - [ ] 已确认 tmpBuffer/对齐等约束条件
 - [ ] 如 API 不可用，已确定替代方案
-
-> **提示**：常见 API 约束请查阅 `ascendc-api-best-practices` 技能文档
 
 ### 技术方案设计
 
@@ -346,60 +369,9 @@ aclnnStatus aclnnXxx(
 
 #### Kernel 模板选择
 
-参考 ascendc-tiling-design 技能，按算子类别选择对应模板。具体模板选择指引见该技能文档。
-
-#### Tiling 结构设计
-
-##### TilingData 定义
-
-**必须使用标准 C++ 语法定义 TilingData 结构体**：
-
-```cpp
-// ✅ 标准写法（op_kernel/*_tiling_data.h）
-struct TilingData {
-    uint32_t totalLength;
-    uint32_t tileNum;
-};
-```
-
-**禁止使用废弃的宏定义方式**：
-
-```cpp
-// ❌ 废弃写法
-BEGIN_TILING_DATA_DEF(TilingData)
-TILING_DATA_FIELD_DEF(uint32_t, totalLength);
-END_TILING_DATA_DEF;
-```
-
-> 参考：asc-devkit/docs/api/context/REGISTER_TILING_DEFAULT.md
-
-##### TilingKey 分支
-
-**必须使用模板编程方式**：
-
-```cpp
-// ✅ 标准写法（op_kernel/tiling_key_{op}.h + op_kernel/{op}.cpp）
-ASCENDC_TPL_ARGS_DECL(MyOp,
-    ASCENDC_TPL_DATATYPE_DECL(D_T, C_DT_FLOAT, C_DT_FLOAT16, ASCENDC_TPL_INPUT(0)),
-);
-
-template<typename T>
-__global__ __aicore__ void my_op(GM_ADDR tiling) {
-    if constexpr (std::is_same_v<T, float>) {
-        op.ProcessFloat();
-    }
-}
-// Host侧: ASCENDC_TPL_SEL_PARAM(context, dtype);
-```
-
-**禁止使用废弃的 `TILING_KEY_IS` 宏**：
-
-```cpp
-// ❌ 废弃写法
-if (TILING_KEY_IS(1)) { op.Process1(); }
-```
-
-> 参考：asc-devkit/docs/api/context/TILING_KEY_IS.md
+参考**选中的**编程框架对应的`设计`技能，按算子类别选择对应模板:
+- atvoss框架：使用`ascendc-atvoss-design`
+- 手写AscendC: 使用`ascendc-tiling-design`
 
 #### 难度评估
 
@@ -437,7 +409,7 @@ if (TILING_KEY_IS(1)) { op.Process1(); }
 
 #### 参考样例
 
-查阅 `ascendc-registry-invoke-template` 技能的 **add_example** 示例，获取完整实现参考
+查阅 `ascendc-registry-invoke-template` 技能，根据编程框架选择对应的工程模板。
 
 #### API 兼容性验证
 - 确认 API 适用于目标服务器类型

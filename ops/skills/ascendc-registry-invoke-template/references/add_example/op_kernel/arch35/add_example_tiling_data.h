@@ -10,7 +10,15 @@
 
 /*!
  * \file add_example_tiling_data.h
- * \brief tiling data struct
+ * \brief TilingData 结构体定义
+ *
+ * ✅ 必须使用标准 C++ struct 定义 TilingData
+ * ❌ 禁止使用废弃的 BEGIN_TILING_DATA_DEF 宏
+ *
+ * 反模式（禁止）：
+ *   BEGIN_TILING_DATA_DEF(AddExampleTilingData)
+ *   TILING_DATA_FIELD_DEF(int64_t, totalNum);
+ *   END_TILING_DATA_DEF;
  */
 
 #ifndef _ADD_EXAMPLE_TILING_DATA_H_
