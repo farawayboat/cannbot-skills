@@ -46,3 +46,13 @@ def test_readme_mentions_uvicorn_and_pytest():
 
     assert "uvicorn platforms.ascendc_operator_platform.app.main:app" in readme
     assert "pytest tests/ascendc_operator_platform -v" in readme
+
+
+def test_readme_mentions_tuning_endpoint_and_latency_ranking():
+    readme = (PROJECT_ROOT / "platforms" / "ascendc_operator_platform" / "README.md").read_text(
+        encoding="utf-8"
+    )
+
+    assert "POST /jobs/{job_id}/tune" in readme
+    assert "median latency" in readme
+    assert "performance_candidate_review" in readme
