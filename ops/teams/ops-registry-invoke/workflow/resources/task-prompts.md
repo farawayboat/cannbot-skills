@@ -70,6 +70,8 @@
 **注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
 **强制**：如有复杂问题但 issue 文件不存在，主 Agent 必须拒绝该日志摘要并要求 Subagent 创建。
 
+**主 Agent Git 操作**：基于日志摘要中的「新增文件」列表执行 `git add` + `git commit`，Checkpoint 点额外执行 `git tag`（详见 [SKILL.md](../SKILL.md) 各阶段「Git 操作」段）。
+
 **拒绝恢复流程**：
 1. 主 Agent 检查 Subagent 【日志摘要】中的问题链接
 2. 如 issue 文件不存在，通知 Subagent 创建
@@ -704,6 +706,8 @@ Task 调用参数：
 - 算子 README：ops/{operator_name}/README.md
 - 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
 - 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
+- 构建脚本：ops/{operator_name}/examples/CMakeLists.txt
+- 运行脚本：ops/{operator_name}/examples/run.sh
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】

@@ -212,6 +212,17 @@
 
 **原则**：保留每个阶段的代码版本，问题修复后从该阶段重新验证
 
+**Git 回退参考**（tag 定义见 [data-flow.md](data-flow.md#git-checkpoint-对照表)）：
+
+| 回退范围 | 命令 |
+|---------|------|
+| 仅算子代码 | `git checkout ops/{operator_name}/iterN-passed -- ops/{operator_name}/op_kernel/ ops/{operator_name}/op_host/` |
+| 全量回退 | `git checkout ops/{operator_name}/iterN-passed -- ops/{operator_name}/` |
+| 查看可用锚点 | `git tag -l "ops/{operator_name}/*"` |
+| 对比两个迭代 | `git diff ops/{operator_name}/iter1-passed ops/{operator_name}/iter2-passed -- ops/{operator_name}/` |
+
+回退后需 `git commit -m "revert({operator_name}): 回退到 {tag}"`
+
 ---
 
 #### Phase 1：基础功能开发
