@@ -706,6 +706,8 @@ Task 调用参数：
 - 算子 README：ops/{operator_name}/README.md
 - 调用示例代码：ops/{operator_name}/examples/test_aclnn_{operator_name}.cpp
 - 调用示例代码：ops/{operator_name}/examples/test_geir_{operator_name}.cpp
+- 构建脚本：ops/{operator_name}/examples/CMakeLists.txt
+- 运行脚本：ops/{operator_name}/examples/run.sh
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】

@@ -11,8 +11,7 @@ disable-model-invocation: true
 3. **阶段门控** - 每阶段必须通过验证，方可进入下一阶段
 4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
 5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
-6. **Git Checkpoint** - 主 Agent 在各阶段完成后统一 commit + tag，作为回滚锚点（详见 [data-flow.md](resources/data-flow.md#git-checkpoint-对照表)）
-7. **分支合回** - 每个算子在独立分支 `ops/{operator_name}` 上开发，完成后合回主线
+6. **版本管理** - 独立分支开发，阶段 Checkpoint commit + tag，可追溯可回退
 
 ## 主 Agent 职责边界
 
@@ -578,6 +577,7 @@ graph TB
 **Checklist**：
 - [ ] 算子 README.md 已生成
 - [ ] 调用示例代码已生成（examples/目录）
+- [ ] 示例构建脚本已生成（examples/CMakeLists.txt + examples/run.sh）
 - [ ] 调用示例代码编译运行通过
 
 > **Git 说明**：4.1 和 4.2 的变更随 4.3 统一提交。
