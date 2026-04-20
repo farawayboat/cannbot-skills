@@ -25,6 +25,7 @@
 
 Before multi-agent dispatch, identify one first wrong region and one last-correct anchor that proves where the divergence begins.
 Do not dispatch hounds on a numeric mismatch theory until you can point to the first wrong region instead of only saying "the output is wrong."
+If whole-op assembly is not ready and the only evidence is final-output drift, escalate to `decomposition-first precision hunt` so the hunt can identify the `first failing unit` and propagate the same target case across the unit graph before returning to whole-op assembly work.
 
 ## Reclassification Triggers
 
@@ -41,6 +42,11 @@ Do not dispatch hounds on a numeric mismatch theory until you can point to the f
 
 - Verify should confirm the first wrong region, the last correct intermediate tensor, and whether the mismatch narrowed or expanded.
 - If the run becomes globally zero, missing, crashing, or stalled, reclassify before the next attempt.
+
+## Decomposition-First Escalation
+
+Use `decomposition-first precision hunt` when the mismatch is visible only at the final output and the assembly boundary is not ready for a credible whole-op pass.
+The first task in that path is to locate the `first failing unit`, then record the target case and decomposition coverage for the units that matter.
 
 ## When to Use Observation Note
 

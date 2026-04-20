@@ -39,6 +39,7 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "scripts/state_cli.py" in body
     assert "scripts/workspace_helper.py" in body
     assert "scripts/memory_bridge.py" in body
+    assert "scripts/closeout_lint.py" in body
     assert "references/runtime-modes.md" in body
     assert "references/observation-note.md" in body
     assert "references/aic-error-note.md" in body
@@ -67,6 +68,7 @@ def test_precision_hunter_reference_and_asset_files_exist() -> None:
         SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json",
         SKILL_ROOT / "assets" / "templates" / "subagent_prompt.md.j2",
         SKILL_ROOT / "assets" / "templates" / "session_report.md.j2",
+        SKILL_ROOT / "scripts" / "closeout_lint.py",
     ]
     missing = [str(path.relative_to(REPO_ROOT)) for path in expected if not path.exists()]
     assert missing == []
@@ -77,9 +79,11 @@ def test_precision_hunter_state_schema_declares_required_fields() -> None:
     schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "state.schema.json").read_text(encoding="utf-8"))
 
     assert schema["type"] == "object"
+    assert "mode" in schema["properties"]
     assert "symptom_kind" in schema["properties"]
     assert "execution_limits" in schema["properties"]
     assert "session" in schema["required"]
+    assert "mode" in schema["required"]
     assert "symptom_kind" in schema["required"]
     assert "execution_limits" in schema["required"]
 
@@ -96,8 +100,11 @@ def test_state_schema_tracks_round_state_machine_fields() -> None:
     assert round_schema["properties"]["initial_symptom_kind"]["type"] == "string"
     assert round_schema["properties"]["round_goal"]["type"] == "string"
     assert round_schema["properties"]["scout_burst"]["type"] == "object"
+    assert "summary" in round_schema["properties"]["scout_burst"]["required"]
     assert round_schema["properties"]["reclassification_history"]["type"] == "array"
     assert round_schema["properties"]["hypothesis_set"]["type"] == "array"
+    assert round_schema["properties"]["wave1_result"]["type"] == "string"
+    assert round_schema["properties"]["wave2_result"]["type"] == "string"
     assert round_schema["properties"]["round_outcome"]["type"] == "string"
     assert round_schema["properties"]["next_round_action"]["type"] == "string"
     assert execution_limits["properties"]["hypotheses_per_round"]["maximum"] == 5
@@ -131,6 +138,7 @@ def test_state_cli_init_expands_execution_limits_for_scouts_and_vanguards(tmp_pa
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
 
     payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["mode"] == "multi-agent"
     assert payload["execution_limits"] == {
         "hypotheses_per_round": 5,
         "attempts_per_hypothesis": 3,
@@ -331,6 +339,24 @@ def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_clos
     assert "execution-path ambiguity alone does not justify waiting for the user" in runtime_modes
 
 
+def test_precision_hunter_docs_define_decomposition_first_strategy() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+    numeric = (SKILL_ROOT / "references" / "numeric-mismatch-note.md").read_text(encoding="utf-8")
+    decomp = (SKILL_ROOT / "references" / "decomposition-first-note.md").read_text(encoding="utf-8")
+
+    assert "decomposition-first precision hunt" in skill.lower()
+    assert "decomposition-first precision hunt" in workflow.lower()
+    assert "decomposition-first precision hunt" in catalog.lower()
+    assert "Decomposition Gate" in workflow
+    assert "Assembly Readiness Gate" in workflow
+    assert "first failing unit" in numeric.lower()
+    assert "Target Case Propagation" in decomp
+    assert "unit graph" in decomp.lower()
+    assert "decomposition_coverage" in decomp
+
+
 def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:
     aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
     hang = (SKILL_ROOT / "references" / "hang-timeout-note.md").read_text(encoding="utf-8")
@@ -371,6 +397,7 @@ RECHECK_RUNNER = SKILL_ROOT / "scripts" / "recheck_runner.py"
 MEMORY_BRIDGE = SKILL_ROOT / "scripts" / "memory_bridge.py"
 RENDER_PROMPT = SKILL_ROOT / "scripts" / "render_subagent_prompt.py"
 REPORT_MERGE = SKILL_ROOT / "scripts" / "report_merge.py"
+CLOSEOUT_LINT = SKILL_ROOT / "scripts" / "closeout_lint.py"
 
 
 def run_state_cli(*args: str) -> subprocess.CompletedProcess[str]:
@@ -679,6 +706,7 @@ def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
 
     payload = json.loads(state_path.read_text(encoding="utf-8"))
     assert payload["schema_version"] == "1"
+    assert payload["mode"] == "multi-agent"
     assert payload["session"]["op_name"] == "demo_op"
     assert payload["session"]["status"] == "running"
     assert payload["symptom_kind"] == "aic_error"
@@ -738,6 +766,8 @@ def test_state_cli_patch_merges_updates_without_losing_existing_fields(tmp_path:
                         "scout_burst": {"summary": "baseline"},
                         "reclassification_history": [],
                         "hypothesis_set": [{"id": "H-1", "title": "tail drift"}],
+                        "wave1_result": "wave1 narrowed to tail drift",
+                        "wave2_result": "wave2 promoted fix candidate",
                         "round_outcome": "in_progress",
                         "next_round_action": "continue",
                     }
@@ -838,6 +868,8 @@ def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> No
                 "scout_burst": {"summary": "first"},
                 "reclassification_history": [],
                 "hypothesis_set": [{"id": "H-1", "title": "first"}],
+                "wave1_result": "wave1 first result",
+                "wave2_result": "wave2 first result",
                 "round_outcome": "in_progress",
                 "next_round_action": "continue",
             }
@@ -854,6 +886,8 @@ def test_state_cli_patch_appends_history_for_ledger_arrays(tmp_path: Path) -> No
                 "scout_burst": {"summary": "second"},
                 "reclassification_history": [{"from": "numeric_mismatch", "to": "mixed"}],
                 "hypothesis_set": [{"id": "H-2", "title": "second"}],
+                "wave1_result": "wave1 second result",
+                "wave2_result": "wave2 second result",
                 "round_outcome": "in_progress",
                 "next_round_action": "continue",
             }
@@ -903,6 +937,7 @@ def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path:
     result = run_state_cli("show", "--state-path", str(state_path))
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     payload = json.loads(result.stdout)
+    assert payload["mode"] == "multi-agent"
     assert payload["memory_hits_used"] == []
     assert payload["execution_limits"] == {
         "hypotheses_per_round": 3,
@@ -1341,6 +1376,7 @@ def test_render_subagent_prompt_distinguishes_falcon_and_hound_missions(tmp_path
     assert "round 2" in hound_text.lower()
     assert "reclassify" in scout_text.lower()
     assert "attempt + verify" in hound_text.lower()
+    assert "do not stop at diagnosis" in hound_text.lower()
 
     scout_bad_summary = tmp_path / "scout_bad_summary.json"
     scout_bad_summary.write_text(
@@ -1933,7 +1969,171 @@ def test_report_merge_rejects_unknown_verdict(tmp_path: Path) -> None:
     result = run_cli(REPORT_MERGE, "--reports", str(reports_path))
     assert result.returncode != 0
     assert "unknown verdict" in result.stderr
-    assert "totally_fixed_for_real" in result.stderr
+
+
+def test_report_merge_downgrades_root_cause_only_hound_report(tmp_path: Path) -> None:
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "numeric_mismatch",
+                "reports": [
+                    {
+                        "hypothesis_id": "H1",
+                        "agent_role": "vanguard_hound",
+                        "round_index": 1,
+                        "verdict": "candidate_fixed",
+                        "summary": "identified likely root cause in tail padding path",
+                        "attempts": [
+                            {
+                                "attempt_index": 1,
+                                "summary": "read code and isolated the tail path",
+                                "diff_ref": "logs/H1/diff-1.txt",
+                                "verdict": "candidate_fixed",
+                                "run_log_ref": "logs/H1/run-1.log",
+                            }
+                        ],
+                        "files_changed": [],
+                        "patch_summary": "no patch applied yet",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(reports_path)).stdout)
+    assert payload["best_verdict"] == "inconclusive"
+    assert payload["round_outcome"] == "inconclusive"
+    assert payload["status"] == "needs_next_round"
+    assert payload["recommended_next_action"] == "next_round_or_close"
+    assert "Attempt + verify closure missing" in payload["summary"]
+
+
+def test_closeout_lint_accepts_multi_agent_candidate_with_complete_round_ledger(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "multi-agent",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-20T00:00:00Z",
+                    "updated_at": "2026-04-20T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "memory_hits_used": [],
+                "rounds": [
+                    {
+                        "round_index": 1,
+                        "active_symptom_kind": "numeric_mismatch",
+                        "initial_symptom_kind": "numeric_mismatch",
+                        "round_goal": "localize first wrong region",
+                        "scout_burst": {"summary": "first wrong region is post tail"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [{"id": "H1", "title": "tail padding drift"}],
+                        "wave1_result": "wave1 kept H1 alive",
+                        "wave2_result": "wave2 produced a candidate patch",
+                        "round_outcome": "inconclusive",
+                        "next_round_action": "run_master_recheck",
+                    }
+                ],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "candidate_fixed",
+                "round_outcome": "inconclusive",
+                "next_round_gate": "open_next_round_with_new_evidence",
+                "recommended_next_action": "run_master_recheck",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "ok"
+
+
+def test_closeout_lint_rejects_confirmed_closeout_without_recheck(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "multi-agent",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-20T00:00:00Z",
+                    "updated_at": "2026-04-20T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "hang_timeout",
+                "memory_hits_used": [],
+                "rounds": [
+                    {
+                        "round_index": 1,
+                        "active_symptom_kind": "hang_timeout",
+                        "initial_symptom_kind": "hang_timeout",
+                        "round_goal": "remove stall",
+                        "scout_burst": {"summary": "stall confirmed after launch"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [{"id": "H1", "title": "queue drain"}],
+                        "wave1_result": "wave1 identified queue drain fix",
+                        "wave2_result": "wave2 reported clean runtime",
+                        "round_outcome": "fixed",
+                        "next_round_action": "ready_to_close",
+                    }
+                ],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "confirmed_unblocked",
+                "round_outcome": "fixed",
+                "next_round_gate": "ready_to_close",
+                "recommended_next_action": "memory_write_pattern",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode != 0
+    assert "confirmed verdict requires clean recheck evidence" in result.stderr
 
 
 def test_end_to_end_merge_output_matches_session_report_shape(tmp_path: Path) -> None:

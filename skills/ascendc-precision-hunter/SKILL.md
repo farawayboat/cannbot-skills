@@ -26,6 +26,8 @@ The round structure is:
 - a high-confidence hypothesis must automatically advance to `attempt + verify`; it may not stop at root-cause narration or wait for user confirmation when the next action is locally executable
 - execution-path ambiguity must be resolved locally before asking the user, as long as the repository, prior notes, or runtime context expose a discoverable default path
 
+When whole-op assembly is not ready, the master may switch to `decomposition-first precision hunt` as a strategy inside the existing `multi-agent mode` / `single-agent mode` contract. That strategy uses a `unit graph` to choose a natural boundary: prefer the existing fragment if one exists; otherwise split into `copy-in / compute / copy-out`; recurse only inside complex `compute` units.
+
 ## Runtime Gate
 
 Decide the runtime path before starting the loop:
@@ -40,10 +42,12 @@ Decide the runtime path before starting the loop:
 
 `multi-agent mode` requires all of the following:
 
+- explicit session mode recorded in `state.json.mode`
 - symptom classification into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`
 - one master-led memory recall pass using the `memory` skill protocol
 - selected memory hits recorded in `state.json.memory_hits_used`
 - `3-5` mutually distinct hypotheses
+- one round ledger per active round with `scout_burst.summary`, `wave1_result`, and `wave2_result`
 - one isolated workspace per hypothesis
 - one dispatched subagent per hypothesis
 - `attempt + verify` closure for every active hypothesis, or a stated reason why closure was blocked
@@ -72,6 +76,7 @@ Current shipped helpers:
 - `scripts/render_subagent_prompt.py` for subagent prompt rendering
 - `scripts/report_merge.py` for merging structured child reports
 - `scripts/recheck_runner.py` for clean-workspace recheck execution
+- `scripts/closeout_lint.py` for closeout-grade gate checks before final `confirmed_*` claims
 - `scripts/snapshot_diff.py` for per-workspace diff evidence
 - `scripts/memory_bridge.py` for writing outcomes back to `memory`
 
@@ -97,15 +102,18 @@ Before claiming the skill ran, verify:
 - the symptom was classified
 - relevant `memory` was read with the `memory` skill protocol before building hypotheses
 - selected memory hits were recorded in `state.json.memory_hits_used`, or the no-hit outcome was stated
+- the session mode was recorded in `state.json.mode`
 - one symptom-specific scout was completed before dispatch
 - the symptom was reclassified if scout evidence contradicted the initial kind
 - `3-5` mutually distinct hypotheses were listed
+- the active round recorded `scout_burst.summary`, `wave1_result`, and `wave2_result`
 - the current mode was explicitly declared
 - each active hypothesis had an isolated workspace prepared
 - each active hypothesis had a dispatched subagent, or the missing-dispatch reason was stated
 - each active hypothesis completed `attempt + verify`, or the missing-closure reason was stated
 - child reports were merged, or the degraded-mode limitation was stated
 - any `confirmed_*` claim has a clean recheck
+- `scripts/closeout_lint.py` passed before final closeout
 - final closeout preserves refuted evidence and next-step guidance
 
 If any of the dispatch, merge, or recheck items is missing, do not present the run as completed `multi-agent mode`.
