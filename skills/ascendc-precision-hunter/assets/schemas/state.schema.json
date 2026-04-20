@@ -43,6 +43,62 @@
       "type": "string",
       "enum": ["numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"]
     },
+    "strategy": {
+      "type": "string",
+      "enum": ["whole-op", "decomposition-first"]
+    },
+    "target_case": {
+      "type": "object",
+      "properties": {
+        "case_id": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "decomposition_coverage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "unit_id",
+          "unit_kind",
+          "case_id",
+          "contract_level",
+          "status",
+          "owner_round"
+        ],
+        "properties": {
+          "unit_id": {
+            "type": "string"
+          },
+          "unit_kind": {
+            "type": "string"
+          },
+          "case_id": {
+            "type": "string"
+          },
+          "contract_level": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": "string"
+          },
+          "owner_round": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    },
     "rounds": {
       "type": "array",
       "items": {
@@ -175,6 +231,21 @@
         }
       },
       "additionalProperties": true
+    }
+  },
+  "if": {
+    "properties": {
+      "strategy": {
+        "const": "decomposition-first"
+      }
+    },
+    "required": ["strategy"]
+  },
+  "then": {
+    "properties": {
+      "target_case": {
+        "required": ["case_id"]
+      }
     }
   },
   "additionalProperties": true

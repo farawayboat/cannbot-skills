@@ -22,7 +22,12 @@ DEFAULT_EXECUTION_LIMITS = {
 VALID_MODES = {"multi-agent", "single-agent"}
 VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
 APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
-OPTIONAL_TOP_LEVEL_DEFAULTS = {"memory_hits_used": []}
+OPTIONAL_TOP_LEVEL_DEFAULTS = {
+    "memory_hits_used": [],
+    "strategy": "whole-op",
+    "target_case": {},
+    "decomposition_coverage": [],
+}
 ROUND_REQUIRED_FIELDS = {
     "round_index",
     "active_symptom_kind",
@@ -66,6 +71,43 @@ def validate_bounded_int(value: Any, field_name: str, *, minimum: int, maximum: 
         raise schema_error(f"{field_name} must be an integer")
     if value < minimum or value > maximum:
         raise schema_error(f"{field_name} must be between {minimum} and {maximum}")
+
+
+def _clone_default(default: Any) -> Any:
+    if isinstance(default, list):
+        return list(default)
+    if isinstance(default, dict):
+        return dict(default)
+    return default
+
+
+def validate_target_case(target_case: Any, *, strategy: str) -> None:
+    if not isinstance(target_case, dict):
+        raise schema_error("target_case must be a JSON object")
+    if "case_id" in target_case and not isinstance(target_case["case_id"], str):
+        raise schema_error("target_case.case_id must be a string")
+    if "shape" in target_case and not isinstance(target_case["shape"], dict):
+        raise schema_error("target_case.shape must be a JSON object")
+    if strategy == "decomposition-first" and not target_case.get("case_id"):
+        raise schema_error("strategy decomposition-first requires target_case.case_id")
+
+
+def validate_decomposition_coverage_item(item: Any, index: int) -> None:
+    if not isinstance(item, dict):
+        raise schema_error(f"decomposition_coverage[{index}] must be an object")
+    required = {"unit_id", "unit_kind", "case_id", "contract_level", "status", "owner_round"}
+    missing = sorted(field for field in required if field not in item)
+    if missing:
+        raise schema_error(f"decomposition_coverage[{index}] is missing required fields: {', '.join(missing)}")
+    for field in ("unit_id", "unit_kind", "case_id", "contract_level", "status"):
+        if not isinstance(item[field], str):
+            raise schema_error(f"decomposition_coverage[{index}].{field} must be a string")
+    if "evidence_ref" in item and not isinstance(item["evidence_ref"], str):
+        raise schema_error(f"decomposition_coverage[{index}].evidence_ref must be a string")
+    if not isinstance(item["owner_round"], int) or isinstance(item["owner_round"], bool):
+        raise schema_error(f"decomposition_coverage[{index}].owner_round must be an integer")
+    if item["owner_round"] < 1:
+        raise schema_error(f"decomposition_coverage[{index}].owner_round must be at least 1")
 
 
 def validate_round(item: Any, index: int) -> None:
@@ -132,6 +174,13 @@ def validate_state(payload: Any) -> None:
     memory_hits_used = payload.get("memory_hits_used", [])
     if not isinstance(memory_hits_used, list):
         raise schema_error("memory_hits_used must be an array")
+    strategy = payload.get("strategy")
+    if strategy not in {"whole-op", "decomposition-first"}:
+        raise schema_error(f"invalid strategy: {strategy}")
+    validate_target_case(payload.get("target_case"), strategy=strategy)
+    decomposition_coverage = payload.get("decomposition_coverage", [])
+    if not isinstance(decomposition_coverage, list):
+        raise schema_error("decomposition_coverage must be an array")
     for index, item in enumerate(payload["rounds"]):
         validate_round(item, index)
 
@@ -144,6 +193,8 @@ def validate_state(payload: Any) -> None:
             raise schema_error(f"memory_hits_used[{index}].card_id must be a string")
         if not isinstance(item["confidence"], (int, float)) or isinstance(item["confidence"], bool):
             raise schema_error(f"memory_hits_used[{index}].confidence must be a number")
+    for index, item in enumerate(decomposition_coverage):
+        validate_decomposition_coverage_item(item, index)
 
     execution_limits = payload["execution_limits"]
     if not isinstance(execution_limits, dict):
@@ -205,7 +256,7 @@ def normalize_state(payload: dict[str, Any]) -> dict[str, Any]:
         normalized["mode"] = "multi-agent"
     for key, default in OPTIONAL_TOP_LEVEL_DEFAULTS.items():
         if key not in normalized:
-            normalized[key] = list(default)
+            normalized[key] = _clone_default(default)
     execution_limits = normalized.get("execution_limits")
     if isinstance(execution_limits, dict):
         merged_limits = dict(DEFAULT_EXECUTION_LIMITS)
@@ -261,6 +312,9 @@ def build_initial_state(
         "symptom_kind": symptom_kind,
         "symptom_fingerprint": symptom_fingerprint,
         "memory_hits_used": [],
+        "strategy": "whole-op",
+        "target_case": {},
+        "decomposition_coverage": [],
         "rounds": [],
         "execution_limits": dict(DEFAULT_EXECUTION_LIMITS),
     }
