@@ -13,6 +13,9 @@ from platforms.ascendc_operator_platform.app.models.job_state import (
     JobStatus,
     OperatorJobState,
 )
+from platforms.ascendc_operator_platform.app.models.codegen_plan import CodegenPlan
+from platforms.ascendc_operator_platform.app.models.design_ir import DesignIR
+from platforms.ascendc_operator_platform.app.models.operator_spec import OperatorSpec
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.runners.base import RunnerResult
 from platforms.ascendc_operator_platform.app.store.artifacts import ArtifactStore
@@ -40,6 +43,21 @@ def make_state(tmp_path: Path, **overrides) -> OperatorJobState:
             "compile": {"compile_status": "success"},
             "precision": {"precision_status": "success"},
         },
+        operator_spec=OperatorSpec(
+            op_name="demo",
+            op_family="elementwise",
+            dtype_matrix={"inputs": ["fp16"], "outputs": ["fp16"]},
+        ),
+        design_ir=DesignIR(
+            compute_pattern="elementwise",
+            tiling_strategy={"baseline": True},
+            pipeline_plan={"baseline": True},
+        ),
+        codegen_plan=CodegenPlan(
+            file_plan=["op_host/demo.cpp"],
+            symbol_plan={"baseline": True},
+            template_selection={"baseline": True},
+        ),
     )
     state = state.model_copy(
         update={
@@ -62,6 +80,15 @@ class FakeRenderer:
                 ],
             }
         )
+
+
+class TrackingRenderer(FakeRenderer):
+    def __init__(self):
+        self.inputs: list[OperatorJobState] = []
+
+    def render(self, state: OperatorJobState) -> OperatorJobState:
+        self.inputs.append(state)
+        return super().render(state)
 
 
 class PassingCompileRunner:
@@ -120,6 +147,18 @@ class StableBenchmarkRunner:
             },
             artifacts=["benchmarks/raw.csv"],
         )
+
+
+class TrackingBenchmarkRunner(StableBenchmarkRunner):
+    def __init__(self):
+        super().__init__()
+        self.states: list[OperatorJobState] = []
+
+    def run(
+        self, state: OperatorJobState, *, candidate_id: str, profile: str
+    ) -> RunnerResult:
+        self.states.append(state)
+        return super().run(state, candidate_id=candidate_id, profile=profile)
 
 
 class MixedBenchmarkRunner(StableBenchmarkRunner):
@@ -209,9 +248,68 @@ def test_tuning_graph_writes_candidate_benchmark_artifacts_under_candidate_scope
     graph.invoke({"state": make_state(tmp_path)})
 
     assert artifact_store.list_files("job-001") == [
+        "candidates/job-001-cand-aggressive/benchmarks/artifact_manifest.json",
         "candidates/job-001-cand-aggressive/benchmarks/benchmark_summary.json",
+        "candidates/job-001-cand-balanced/benchmarks/artifact_manifest.json",
         "candidates/job-001-cand-balanced/benchmarks/benchmark_summary.json",
+        "candidates/job-001-cand-safe/benchmarks/artifact_manifest.json",
         "candidates/job-001-cand-safe/benchmarks/benchmark_summary.json",
+    ]
+
+
+def test_tuning_graph_applies_candidate_patches_before_runtime_steps(tmp_path: Path):
+    metadata_store = MetadataStore(tmp_path / "meta")
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    renderer = TrackingRenderer()
+    benchmark_runner = TrackingBenchmarkRunner()
+    graph = build_tuning_graph(
+        renderer=renderer,
+        compile_runner=PassingCompileRunner(),
+        precision_runner=PassingPrecisionRunner(),
+        benchmark_runner=benchmark_runner,
+        metadata_store=metadata_store,
+        artifact_store=artifact_store,
+    )
+
+    graph.invoke({"state": make_state(tmp_path)})
+
+    safe_rendered, balanced_rendered, aggressive_rendered = renderer.inputs
+
+    assert safe_rendered.design_ir.tiling_strategy == {
+        "baseline": True,
+        "tiling_strategy": "safe",
+        "vector_width": 1,
+    }
+    assert balanced_rendered.design_ir.tiling_strategy == {
+        "baseline": True,
+        "tiling_strategy": "balanced",
+        "vector_width": 2,
+    }
+    assert aggressive_rendered.design_ir.tiling_strategy == {
+        "baseline": True,
+        "tiling_strategy": "aggressive",
+        "vector_width": 4,
+    }
+    assert safe_rendered.codegen_plan.symbol_plan == {
+        "baseline": True,
+        "double_buffer": False,
+        "pipeline_depth": 1,
+    }
+    assert balanced_rendered.codegen_plan.symbol_plan == {
+        "baseline": True,
+        "double_buffer": True,
+        "pipeline_depth": 2,
+    }
+    assert aggressive_rendered.codegen_plan.symbol_plan == {
+        "baseline": True,
+        "double_buffer": True,
+        "pipeline_depth": 3,
+    }
+    assert all("/candidates/job-001-cand-" in state.workspace_dir for state in renderer.inputs)
+    assert [state.design_ir.tiling_strategy["tiling_strategy"] for state in benchmark_runner.states] == [
+        "safe",
+        "balanced",
+        "aggressive",
     ]
 
 
@@ -320,11 +418,7 @@ def test_tuning_graph_rejects_invalid_baseline_before_candidate_derivation(
     )
     invalid_state = make_state(
         tmp_path,
-        workspace_dir=None,
-        rendered_files=[],
-        quality=make_state(tmp_path).quality.model_copy(
-            update={"precision_passed": False}
-        ),
+        design_ir=None,
     )
 
     with pytest.raises(ValueError, match="accepted baseline"):

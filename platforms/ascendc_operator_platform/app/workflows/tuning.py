@@ -36,6 +36,40 @@ class TuningGraphState(TypedDict, total=False):
     selected_candidate_id: str | None
 
 
+def _apply_design_patch(
+    state: OperatorJobState, candidate: TuningCandidate
+) -> OperatorJobState:
+    return state.model_copy(
+        update={
+            "design_ir": state.design_ir.model_copy(
+                update={
+                    "tiling_strategy": {
+                        **state.design_ir.tiling_strategy,
+                        **candidate.design_patch,
+                    }
+                }
+            )
+        }
+    )
+
+
+def _apply_codegen_patch(
+    state: OperatorJobState, candidate: TuningCandidate
+) -> OperatorJobState:
+    return state.model_copy(
+        update={
+            "codegen_plan": state.codegen_plan.model_copy(
+                update={
+                    "symbol_plan": {
+                        **state.codegen_plan.symbol_plan,
+                        **candidate.codegen_patch,
+                    }
+                }
+            )
+        }
+    )
+
+
 def build_tuning_graph(
     *,
     renderer: ProjectRenderer,
@@ -56,6 +90,9 @@ def build_tuning_graph(
             and state.quality.precision_passed
             and state.workspace_dir
             and state.rendered_files
+            and state.operator_spec is not None
+            and state.design_ir is not None
+            and state.codegen_plan is not None
             and state.compile_report is not None
             and state.precision_report is not None
         ):
@@ -88,7 +125,10 @@ def build_tuning_graph(
             state = payload["state"]
             candidate = payload["candidates"][profile]
 
-            candidate_state = state.model_copy(
+            candidate_state = _apply_codegen_patch(
+                _apply_design_patch(state, candidate),
+                candidate,
+            ).model_copy(
                 update={
                     "workspace_dir": candidate.workspace_dir,
                     "rendered_files": [],
@@ -171,6 +211,17 @@ def build_tuning_graph(
                 candidate.candidate_id,
                 "benchmarks/benchmark_summary.json",
                 summary.model_dump(mode="json"),
+            )
+            artifact_store.write_candidate_json(
+                state.job_id,
+                candidate.candidate_id,
+                "benchmarks/artifact_manifest.json",
+                {
+                    "candidate_id": candidate.candidate_id,
+                    "profile": profile,
+                    "status": benchmark_result.status,
+                    "artifacts": benchmark_result.artifacts,
+                },
             )
             metadata_store.save_tuning_candidate(candidate)
             return {

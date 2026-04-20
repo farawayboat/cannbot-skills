@@ -20,27 +20,15 @@ class ProjectRenderer:
         self.artifact_store = artifact_store
 
     def render(self, state: OperatorJobState) -> OperatorJobState:
-        workspace_dir = (
-            self.workspace_root
-            / state.job_id
-            / "test-output"
-            / "ops-math"
-            / "math"
-            / state.request.op_name
-        )
+        workspace_dir = self._resolve_workspace_dir(state)
         staging_root = Path(
             tempfile.mkdtemp(
                 prefix=f".render-{state.job_id}-",
                 dir=self.workspace_root,
             )
         )
-        staged_workspace_dir = (
-            staging_root
-            / "workspace"
-            / "test-output"
-            / "ops-math"
-            / "math"
-            / state.request.op_name
+        staged_workspace_dir = self._resolve_staged_workspace_dir(
+            staging_root, workspace_dir
         )
         staged_workspace_dir.mkdir(parents=True, exist_ok=True)
         staged_artifact_store = ArtifactStore(staging_root / "artifacts")
@@ -123,6 +111,27 @@ class ProjectRenderer:
                 "rendered_files": self.artifact_store.list_files(state.job_id),
             }
         )
+
+    def _resolve_workspace_dir(self, state: OperatorJobState) -> Path:
+        if state.workspace_dir:
+            return Path(state.workspace_dir)
+        return (
+            self.workspace_root
+            / state.job_id
+            / "test-output"
+            / "ops-math"
+            / "math"
+            / state.request.op_name
+        )
+
+    def _resolve_staged_workspace_dir(
+        self, staging_root: Path, workspace_dir: Path
+    ) -> Path:
+        try:
+            relative_workspace_dir = workspace_dir.relative_to(self.workspace_root)
+        except ValueError:
+            relative_workspace_dir = Path(workspace_dir.name)
+        return staging_root / "workspace" / relative_workspace_dir
 
     def _replace_snapshots_atomically(
         self, replacements: list[tuple[Path, Path]]
