@@ -132,7 +132,7 @@ parse_yaml_list() {
     awk -v key="$key" '
         $0 ~ "^"key":" { flag=1; next }
         /^[^ ]/ { flag=0 }
-        flag && /^  - / { gsub(/^  - /, ""); print }
+        flag && /^ +- / { sub(/^ +- /, ""); print }
     ' "$file" 2>/dev/null | grep -v '^$' || true
 }
 
@@ -149,15 +149,26 @@ resolve_agent_src() {
 }
 
 # Resolve skill source path (global skills/ first, then team-local)
+# For team-local skills, searches subdirectories for a SKILL.md with matching `name:`.
 resolve_skill_src() {
     local skill="$1"
     if [ -d "$SKILLS_ROOT/$skill" ]; then
         echo "$SKILLS_ROOT/$skill"
-    elif [ -d "$SCRIPT_DIR/$skill" ]; then
-        echo "$SCRIPT_DIR/$skill"
-    else
-        echo ""
+        return
     fi
+    # Search team-local subdirectories for SKILL.md with matching name
+    for dir in "$SCRIPT_DIR"/*/; do
+        [ -d "$dir" ] || continue
+        if [ -f "$dir/SKILL.md" ]; then
+            local name
+            name=$(awk '/^name:/{print $2; exit}' "$dir/SKILL.md" 2>/dev/null)
+            if [ "$name" = "$skill" ]; then
+                echo "$dir"
+                return
+            fi
+        fi
+    done
+    echo ""
 }
 
 # Collect all dependencies
@@ -243,32 +254,19 @@ fi
 echo -e "  ${BOLD}Total skills to install: $ALL_SKILL_COUNT${NC}"
 echo ""
 
-# --- Step 2: Check and sync missing dependencies ---
-step "[2/7] Checking dependencies..."
+# --- Step 2: Verify dependencies ---
+step "[2/7] Verifying dependencies..."
 missing_skills=""
 for skill in $ALL_SKILLS; do
-    if [ ! -d "$SKILLS_ROOT/$skill" ]; then
+    src=$(resolve_skill_src "$skill")
+    if [ -z "$src" ]; then
         missing_skills="$missing_skills $skill"
     fi
 done
 
 if [ -n "$missing_skills" ]; then
-    echo -e "  ${YELLOW}⚠ Missing skills:$missing_skills${NC}"
-    step "Syncing missing dependencies..."
-    SYNC_SCRIPT="$SCRIPT_DIR/../../scripts/sync-public-dependencies.py"
-    SKILLS_ROOT_DIR="$SCRIPT_DIR/../.."
-    if [ -f "$SYNC_SCRIPT" ]; then
-        _prev_dir=$(pwd)
-        cd "$SKILLS_ROOT_DIR"
-        python3 scripts/sync-public-dependencies.py --sync > /dev/null 2>&1 || warn "sync failed, continuing with existing skills"
-        cd "$_prev_dir"
-        ok "Dependencies synced"
-        step "Re-resolving dependencies after sync..."
-        resolve_dependencies
-        ok "Re-resolved: $ALL_SKILL_COUNT total skills"
-    else
-        warn "Sync script not found, skipping"
-    fi
+    warn "Missing skills:$missing_skills"
+    warn "Install these skills manually or verify names in AGENTS.md"
 else
     ok "All dependencies already present"
 fi
@@ -396,9 +394,18 @@ else
 fi
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
-    CLEAN_SCRIPT="$(cd "$SCRIPT_DIR/../.." && pwd)/skills/ascendc-docs-search/scripts/clean_markdown.py"
-    if [ -f "$CLEAN_SCRIPT" ]; then
+    # Try multiple locations for clean_markdown.py
+    CLEAN_SCRIPT=""
+    for base in "$SCRIPT_DIR/../.." "$SKILLS_ROOT"; do
+        if [ -f "$(cd "$base" 2>/dev/null && pwd)/skills/ascendc-docs-search/scripts/clean_markdown.py" ]; then
+            CLEAN_SCRIPT="$(cd "$base" 2>/dev/null && pwd)/skills/ascendc-docs-search/scripts/clean_markdown.py"
+            break
+        fi
+    done
+    if [ -n "$CLEAN_SCRIPT" ]; then
         python3 "$CLEAN_SCRIPT" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+    else
+        warn "clean_markdown.py not found in any known location, skipping"
     fi
 fi
 
