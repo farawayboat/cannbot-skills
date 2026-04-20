@@ -122,6 +122,17 @@ def test_state_schema_tracks_round_state_machine_fields() -> None:
     }
 
 
+def test_state_schema_tracks_decomposition_strategy_fields() -> None:
+    schema = json.loads((SKILL_ROOT / "assets" / "schemas" / "state.schema.json").read_text(encoding="utf-8"))
+
+    assert "strategy" in schema["properties"]
+    assert "target_case" in schema["properties"]
+    assert "decomposition_coverage" in schema["properties"]
+    assert schema["properties"]["strategy"]["enum"] == ["whole-op", "decomposition-first"]
+    assert schema["properties"]["decomposition_coverage"]["items"]["properties"]["unit_kind"]["type"] == "string"
+    assert schema["then"]["properties"]["target_case"]["required"] == ["case_id"]
+
+
 def test_state_cli_init_expands_execution_limits_for_scouts_and_vanguards(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
 
@@ -719,6 +730,74 @@ def test_state_cli_init_creates_default_session_state(tmp_path: Path) -> None:
         "max_vanguards_per_hypothesis": 4,
         "next_round_requires_new_evidence": True,
     }
+
+
+def test_state_cli_init_sets_default_strategy_and_accepts_target_case_patch(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    patch_path = tmp_path / "patch.json"
+
+    result = run_state_cli(
+        "init",
+        "--state-path",
+        str(state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["strategy"] == "whole-op"
+    assert payload["target_case"] == {}
+    assert payload["decomposition_coverage"] == []
+
+    patch_path.write_text(
+        json.dumps(
+            {
+                "strategy": "decomposition-first",
+                "target_case": {"case_id": "small_bs_3079", "shape": {"bs": 3079, "d": 4096}},
+                "decomposition_coverage": [
+                    {
+                        "unit_id": "compute_cube_mm_rms",
+                        "unit_kind": "fragment",
+                        "case_id": "small_bs_3079",
+                        "contract_level": "source-faithful",
+                        "status": "passed",
+                        "evidence_ref": "logs/r1/compute_cube_mm_rms.json",
+                        "owner_round": 1,
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("patch", "--state-path", str(state_path), "--patch-path", str(patch_path))
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    payload = json.loads(state_path.read_text(encoding="utf-8"))
+    assert payload["strategy"] == "decomposition-first"
+    assert payload["target_case"]["case_id"] == "small_bs_3079"
+    assert payload["decomposition_coverage"][0]["unit_kind"] == "fragment"
+
+    invalid_state_path = tmp_path / "invalid_state.json"
+    result = run_state_cli(
+        "init",
+        "--state-path",
+        str(invalid_state_path),
+        "--op-name",
+        "demo_op",
+        "--symptom-kind",
+        "numeric_mismatch",
+    )
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+
+    patch_path.write_text(json.dumps({"strategy": "decomposition-first"}), encoding="utf-8")
+    result = run_state_cli("patch", "--state-path", str(invalid_state_path), "--patch-path", str(patch_path))
+    assert result.returncode != 0
+    assert "strategy decomposition-first requires target_case.case_id" in result.stderr
 
 
 def test_state_cli_init_rejects_invalid_symptom_kind(tmp_path: Path) -> None:
@@ -1796,6 +1875,8 @@ def test_report_merge_round_outcome_with_scout_summary_and_next_round_gate(tmp_p
     scout_only_template = (SKILL_ROOT / "assets" / "templates" / "session_report.md.j2").read_text(encoding="utf-8")
 
     assert "## Round Overview" in scout_only_template
+    assert "## Decomposition Summary" in scout_only_template
+    assert "## Assembly Readiness" in scout_only_template
     assert "## Scout Summary" in scout_only_template
     assert "## Symptom Reclassification" in scout_only_template
     assert "## Hound Attempt Matrix" in scout_only_template
@@ -2011,6 +2092,46 @@ def test_report_merge_downgrades_root_cause_only_hound_report(tmp_path: Path) ->
     assert "Attempt + verify closure missing" in payload["summary"]
 
 
+def test_report_merge_surfaces_first_failing_unit_for_decomposition_runs(tmp_path: Path) -> None:
+    reports_path = tmp_path / "reports.json"
+    reports_path.write_text(
+        json.dumps(
+            {
+                "session": {"op_name": "demo_op", "status": "running"},
+                "symptom_kind": "numeric_mismatch",
+                "strategy": "decomposition-first",
+                "target_case": {"case_id": "small_bs_3079"},
+                "decomposition_coverage": [
+                    {
+                        "unit_id": "copy_x_and_params",
+                        "unit_kind": "fragment",
+                        "case_id": "small_bs_3079",
+                        "contract_level": "source-faithful",
+                        "status": "passed",
+                        "owner_round": 1,
+                    },
+                    {
+                        "unit_id": "compute_mix_pre_post",
+                        "unit_kind": "fragment",
+                        "case_id": "small_bs_3079",
+                        "contract_level": "source-faithful",
+                        "status": "failed",
+                        "owner_round": 2,
+                    },
+                ],
+                "reports": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    payload = json.loads(run_ok(REPORT_MERGE, "--reports", str(reports_path)).stdout)
+    assert payload["strategy"] == "decomposition-first"
+    assert payload["first_failing_unit"]["unit_id"] == "compute_mix_pre_post"
+    assert payload["assembly_readiness"]["status"] == "not_ready"
+    assert "compute_mix_pre_post" in payload["decomposition_summary_block"]
+
+
 def test_closeout_lint_accepts_multi_agent_candidate_with_complete_round_ledger(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     merged_path = tmp_path / "merged.json"
@@ -2063,6 +2184,170 @@ def test_closeout_lint_accepts_multi_agent_candidate_with_complete_round_ledger(
                 "round_outcome": "inconclusive",
                 "next_round_gate": "open_next_round_with_new_evidence",
                 "recommended_next_action": "run_master_recheck",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "ok"
+
+
+def test_closeout_lint_requires_first_failing_unit_and_assembly_readiness_for_decomposition(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "multi-agent",
+                "strategy": "decomposition-first",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-20T00:00:00Z",
+                    "updated_at": "2026-04-20T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "memory_hits_used": [],
+                "target_case": {"case_id": "small_bs_3079"},
+                "decomposition_coverage": [],
+                "rounds": [
+                    {
+                        "round_index": 1,
+                        "active_symptom_kind": "numeric_mismatch",
+                        "initial_symptom_kind": "numeric_mismatch",
+                        "round_goal": "find first failing unit",
+                        "scout_burst": {"summary": "first wrong region points to fragment boundary"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [{"id": "H1", "title": "upstream fragment drift"}],
+                        "wave1_result": "wave1 narrowed to compute path",
+                        "wave2_result": "wave2 still needs a failing unit",
+                        "round_outcome": "inconclusive",
+                        "next_round_action": "continue_decomposition",
+                    }
+                ],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "candidate_fixed",
+                "round_outcome": "inconclusive",
+                "recommended_next_action": "run_master_recheck",
+                "strategy": "decomposition-first",
+                "assembly_readiness": {
+                    "ready": False,
+                    "status": "not_ready",
+                    "reason": "coverage is still incomplete",
+                    "target_case": "small_bs_3079",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode != 0
+    assert "decomposition-first closeout requires decomposition coverage" in result.stderr
+    assert "first failing unit must be recorded" in result.stderr
+    assert "decomposition-first closeout requires assembly readiness to reach ready_to_assemble" in result.stderr
+
+
+def test_closeout_lint_accepts_ready_to_assemble_decomposition_closeout(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "multi-agent",
+                "strategy": "decomposition-first",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-20T00:00:00Z",
+                    "updated_at": "2026-04-20T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "memory_hits_used": [],
+                "target_case": {"case_id": "small_bs_3079"},
+                "decomposition_coverage": [
+                    {
+                        "unit_id": "copy_x_and_params",
+                        "unit_kind": "fragment",
+                        "case_id": "small_bs_3079",
+                        "contract_level": "source-faithful",
+                        "status": "passed",
+                        "owner_round": 1,
+                    },
+                    {
+                        "unit_id": "compute_mix_pre_post",
+                        "unit_kind": "fragment",
+                        "case_id": "small_bs_3079",
+                        "contract_level": "source-faithful",
+                        "status": "passed",
+                        "owner_round": 2,
+                    },
+                ],
+                "rounds": [
+                    {
+                        "round_index": 2,
+                        "active_symptom_kind": "numeric_mismatch",
+                        "initial_symptom_kind": "numeric_mismatch",
+                        "round_goal": "finish decomposition coverage",
+                        "scout_burst": {"summary": "all target units now pass"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [{"id": "H2", "title": "tail path fully validated"}],
+                        "wave1_result": "wave1 cleared remaining unit coverage",
+                        "wave2_result": "wave2 promoted assembly readiness",
+                        "round_outcome": "fixed",
+                        "next_round_action": "run_master_recheck",
+                    }
+                ],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "candidate_fixed",
+                "round_outcome": "fixed",
+                "recommended_next_action": "run_master_recheck",
+                "strategy": "decomposition-first",
+                "target_case": {"case_id": "small_bs_3079"},
+                "first_failing_unit": {},
+                "assembly_readiness": {
+                    "ready": True,
+                    "status": "ready_to_assemble",
+                    "reason": "key units passed for the target case",
+                    "target_case": "small_bs_3079",
+                },
             }
         ),
         encoding="utf-8",

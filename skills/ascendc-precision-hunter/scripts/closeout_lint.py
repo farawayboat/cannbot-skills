@@ -67,11 +67,14 @@ def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[s
         if not isinstance(coverage, list) or not coverage:
             errors.append("decomposition-first closeout requires decomposition coverage")
 
-        if not isinstance(first_failing_unit, dict) or not str(first_failing_unit.get("unit_id") or "").strip():
-            errors.append("first failing unit must be recorded")
-
         if not isinstance(assembly_readiness, dict) or not str(assembly_readiness.get("status") or "").strip():
             errors.append("assembly readiness must be recorded")
+        else:
+            if best_verdict in {"candidate_fixed", *CONFIRMED_VERDICTS} and assembly_readiness.get("status") != "ready_to_assemble":
+                errors.append("decomposition-first closeout requires assembly readiness to reach ready_to_assemble")
+            if assembly_readiness.get("status") != "ready_to_assemble":
+                if not isinstance(first_failing_unit, dict) or not str(first_failing_unit.get("unit_id") or "").strip():
+                    errors.append("first failing unit must be recorded")
 
     return errors
 

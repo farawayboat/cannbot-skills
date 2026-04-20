@@ -257,6 +257,7 @@ def build_assembly_readiness(
     target_case: Any,
     coverage: list[dict[str, Any]],
     first_failing_unit: dict[str, Any],
+    first_untested_unit: dict[str, Any],
     blocked_units: list[dict[str, Any]],
     synthetic_risks: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -269,6 +270,7 @@ def build_assembly_readiness(
         and bool(coverage)
         and not blocked_units
         and not first_failing_unit
+        and not first_untested_unit
         and bool(passed_units)
     )
     if not ready:
@@ -280,6 +282,8 @@ def build_assembly_readiness(
             reason = "decomposition coverage is missing"
         elif first_failing_unit:
             reason = f"first failing unit remains open: {first_failing_unit.get('unit_id', '')}"
+        elif first_untested_unit:
+            reason = f"untested unit remains open: {first_untested_unit.get('unit_id', '')}"
         elif blocked_units:
             reason = f"blocked units remain: {', '.join(str(item.get('unit_id') or '') for item in blocked_units if item.get('unit_id'))}"
         else:
@@ -296,6 +300,7 @@ def build_assembly_readiness(
         "blocked_units": blocked_units,
         "synthetic_risks": synthetic_risks,
         "first_failing_unit": first_failing_unit,
+        "first_untested_unit": first_untested_unit,
     }
 
 
@@ -307,6 +312,7 @@ def build_assembly_readiness_block(assembly_readiness: dict[str, Any]) -> str:
     blocked_units = assembly_readiness.get("blocked_units") or []
     synthetic_risks = assembly_readiness.get("synthetic_risks") or []
     first_failing_unit = assembly_readiness.get("first_failing_unit") or {}
+    first_untested_unit = assembly_readiness.get("first_untested_unit") or {}
 
     lines = [
         f"- Ready to assemble: {'yes' if ready else 'no'}",
@@ -316,6 +322,7 @@ def build_assembly_readiness_block(assembly_readiness: dict[str, Any]) -> str:
         f"- Blocked units: {', '.join(item.get('unit_id', '') for item in blocked_units) if blocked_units else 'none'}",
         f"- Synthetic stand-in risks: {', '.join(_format_unit(item) for item in synthetic_risks) if synthetic_risks else 'none'}",
         f"- First failing unit: {_format_unit(first_failing_unit) if first_failing_unit else 'none recorded'}",
+        f"- First untested unit: {_format_unit(first_untested_unit) if first_untested_unit else 'none recorded'}",
     ]
     return "\n".join(lines)
 
@@ -509,6 +516,7 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
         target_case,
         decomposition_coverage,
         first_failing_unit,
+        first_untested_unit,
         blocked_units,
         synthetic_risks,
     )
