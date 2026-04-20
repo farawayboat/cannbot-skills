@@ -20,7 +20,7 @@ class JobStatus(str, Enum):
 
 class JobBudget(BaseModel):
     max_repairs: int = 3
-    max_candidates: int = 1
+    max_candidates: int = 3
 
 
 class JobQuality(BaseModel):
@@ -45,6 +45,10 @@ class OperatorJobState(BaseModel):
     codegen_plan: CodegenPlan | None = None
     budgets: JobBudget = Field(default_factory=JobBudget)
     quality: JobQuality = Field(default_factory=JobQuality)
+    tuning_candidates: list[str] = Field(default_factory=list)
+    best_candidate_id: str | None = None
+    selected_candidate_id: str | None = None
+    tuning_status: str | None = None
     evidence: dict[str, object] = Field(default_factory=dict)
     review_flags: list[str] = Field(default_factory=list)
     cancel_requested: bool = False
