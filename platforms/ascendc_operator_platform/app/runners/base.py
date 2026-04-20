@@ -20,3 +20,9 @@ class CompileRunner(Protocol):
 
 class PrecisionRunner(Protocol):
     def run(self, state: OperatorJobState) -> RunnerResult: ...
+
+
+class BenchmarkRunner(Protocol):
+    def run(
+        self, state: OperatorJobState, *, candidate_id: str, profile: str
+    ) -> RunnerResult: ...
