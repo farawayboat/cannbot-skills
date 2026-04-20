@@ -19,6 +19,7 @@ DEFAULT_EXECUTION_LIMITS = {
     "max_vanguards_per_hypothesis": 4,
     "next_round_requires_new_evidence": True,
 }
+VALID_MODES = {"multi-agent", "single-agent"}
 VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
 APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
 OPTIONAL_TOP_LEVEL_DEFAULTS = {"memory_hits_used": []}
@@ -30,6 +31,8 @@ ROUND_REQUIRED_FIELDS = {
     "scout_burst",
     "reclassification_history",
     "hypothesis_set",
+    "wave1_result",
+    "wave2_result",
     "round_outcome",
     "next_round_action",
 }
@@ -76,11 +79,17 @@ def validate_round(item: Any, index: int) -> None:
     for field in ("active_symptom_kind", "initial_symptom_kind", "round_goal", "round_outcome", "next_round_action"):
         if not isinstance(item[field], str):
             raise schema_error(f"rounds[{index}].{field} must be a string")
+    for field in ("wave1_result", "wave2_result"):
+        if not isinstance(item[field], str):
+            raise schema_error(f"rounds[{index}].{field} must be a string")
     for field in ("active_symptom_kind", "initial_symptom_kind"):
         if item[field] not in VALID_SYMPTOM_KINDS:
             raise schema_error(f"invalid rounds[{index}].{field}: {item[field]}")
     if not isinstance(item["scout_burst"], dict):
         raise schema_error(f"rounds[{index}].scout_burst must be a JSON object")
+    scout_summary = item["scout_burst"].get("summary")
+    if not isinstance(scout_summary, str):
+        raise schema_error(f"rounds[{index}].scout_burst.summary must be a string")
     if not isinstance(item["reclassification_history"], list):
         raise schema_error(f"rounds[{index}].reclassification_history must be an array")
     if not isinstance(item["hypothesis_set"], list):
@@ -91,13 +100,16 @@ def validate_state(payload: Any) -> None:
     if not isinstance(payload, dict):
         raise schema_error("state must be a JSON object")
 
-    required_top_level = {"schema_version", "session", "symptom_kind", "rounds", "execution_limits"}
+    required_top_level = {"schema_version", "session", "mode", "symptom_kind", "rounds", "execution_limits"}
     missing = sorted(required_top_level - payload.keys())
     if missing:
         raise schema_error(f"state is missing required fields: {', '.join(missing)}")
 
     if payload["schema_version"] != "1":
         raise schema_error("schema_version must be '1'")
+
+    if payload.get("mode") not in VALID_MODES:
+        raise schema_error(f"invalid mode: {payload.get('mode')}")
 
     if payload["symptom_kind"] not in VALID_SYMPTOM_KINDS:
         raise schema_error(f"invalid symptom_kind: {payload['symptom_kind']}")
@@ -189,6 +201,8 @@ def load_state(state_path: Path) -> dict[str, Any]:
 
 def normalize_state(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = dict(payload)
+    if "mode" not in normalized:
+        normalized["mode"] = "multi-agent"
     for key, default in OPTIONAL_TOP_LEVEL_DEFAULTS.items():
         if key not in normalized:
             normalized[key] = list(default)
@@ -224,6 +238,7 @@ def build_initial_state(
     op_name: str,
     symptom_kind: str,
     *,
+    mode: str = "multi-agent",
     workspace_root: str | None = None,
     symptom_fingerprint: str = "",
 ) -> dict[str, Any]:
@@ -241,6 +256,7 @@ def build_initial_state(
 
     return {
         "schema_version": "1",
+        "mode": mode,
         "session": session,
         "symptom_kind": symptom_kind,
         "symptom_fingerprint": symptom_fingerprint,
@@ -274,10 +290,13 @@ def cmd_init(args: argparse.Namespace) -> int:
         raise ValueError(
             f"invalid symptom_kind: {args.symptom_kind}. expected one of: {', '.join(sorted(VALID_SYMPTOM_KINDS))}"
         )
+    if args.mode not in VALID_MODES:
+        raise ValueError(f"invalid mode: {args.mode}. expected one of: {', '.join(sorted(VALID_MODES))}")
     payload = build_initial_state(
         args.state_path,
         args.op_name,
         args.symptom_kind,
+        mode=args.mode,
         workspace_root=args.workspace_root,
         symptom_fingerprint=args.symptom_fingerprint or "",
     )
@@ -319,6 +338,7 @@ def build_parser() -> argparse.ArgumentParser:
     init_parser.add_argument("--state-path", type=Path, required=True)
     init_parser.add_argument("--op-name", required=True)
     init_parser.add_argument("--symptom-kind", required=True)
+    init_parser.add_argument("--mode", default="multi-agent")
     init_parser.add_argument("--workspace-root")
     init_parser.add_argument("--symptom-fingerprint")
     init_parser.set_defaults(func=cmd_init)

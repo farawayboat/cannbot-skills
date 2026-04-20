@@ -23,7 +23,7 @@ ROLE_METADATA: dict[str, dict[str, str]] = {
         "role_title": "Vanguard Hound",
         "role_mission": "Own one hypothesis, drive attempt + verify closure, and escalate or confirm the path with clean evidence.",
         "role_focus": "attempt + verify closure",
-        "role_note": "Keep the hypothesis moving. Make the narrowest change, rerun the evidence loop, and report the result with traceable verification.",
+        "role_note": "Keep the hypothesis moving. Do not stop at diagnosis. If the next step is locally executable, make the narrowest change, rerun the evidence loop, and report the result with traceable verification.",
     },
 }
 

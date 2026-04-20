@@ -23,6 +23,7 @@ VERDICT_ALIASES = {
     "needs_more_evidence": "inconclusive",
 }
 ALLOWED_VERDICTS = frozenset(VERDICT_ORDER)
+CLOSURE_VERDICTS = frozenset({"candidate_fixed", "confirmed_fixed", "confirmed_unblocked"})
 
 
 def load_payload(path: Path) -> dict[str, Any]:
@@ -49,8 +50,32 @@ def normalize_reports(items: Any) -> list[dict[str, Any]]:
             raise ValueError("each report must be an object")
         report = dict(item)
         report["verdict"] = normalize_verdict(report.get("verdict"))
+        report = enforce_attempt_verify_closure(report)
         reports.append(report)
     return reports
+
+
+def enforce_attempt_verify_closure(report: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(report)
+    role = str(normalized.get("agent_role") or "").strip()
+    verdict = str(normalized.get("verdict") or "inconclusive")
+    if role != "vanguard_hound" or verdict not in CLOSURE_VERDICTS:
+        return normalized
+
+    attempts = normalized.get("attempts")
+    attempt_verify_result = str(normalized.get("attempt_verify_result") or "").strip()
+    if isinstance(attempts, list) and attempts and attempt_verify_result:
+        return normalized
+
+    summary = str(normalized.get("summary") or "").strip()
+    suffix = "Attempt + verify closure missing; downgraded to inconclusive."
+    normalized["verdict"] = "inconclusive"
+    normalized["summary"] = f"{summary} {suffix}".strip()
+    normalized["round_recommendation"] = str(
+        normalized.get("round_recommendation") or "complete attempt + verify before closeout"
+    )
+    normalized["next_step"] = str(normalized.get("next_step") or "complete attempt + verify before closeout")
+    return normalized
 
 
 def partition_reports(reports: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:

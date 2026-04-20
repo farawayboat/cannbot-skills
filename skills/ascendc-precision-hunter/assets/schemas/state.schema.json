@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["schema_version", "session", "symptom_kind", "rounds", "execution_limits"],
+  "required": ["schema_version", "session", "mode", "symptom_kind", "rounds", "execution_limits"],
   "properties": {
     "schema_version": {
       "type": "string"
@@ -35,6 +35,10 @@
       },
       "additionalProperties": true
     },
+    "mode": {
+      "type": "string",
+      "enum": ["multi-agent", "single-agent"]
+    },
     "symptom_kind": {
       "type": "string",
       "enum": ["numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"]
@@ -51,6 +55,8 @@
           "scout_burst",
           "reclassification_history",
           "hypothesis_set",
+          "wave1_result",
+          "wave2_result",
           "round_outcome",
           "next_round_action"
         ],
@@ -71,6 +77,12 @@
           },
           "scout_burst": {
             "type": "object",
+            "required": ["summary"],
+            "properties": {
+              "summary": {
+                "type": "string"
+              }
+            },
             "additionalProperties": true
           },
           "reclassification_history": {
@@ -86,6 +98,12 @@
               "type": "object",
               "additionalProperties": true
             }
+          },
+          "wave1_result": {
+            "type": "string"
+          },
+          "wave2_result": {
+            "type": "string"
           },
           "round_outcome": {
             "type": "string"
