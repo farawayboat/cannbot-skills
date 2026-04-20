@@ -81,6 +81,12 @@ MAX_COMPAT = int(RULES.get("skill_compatibility_max", 500))
 MAX_WORDS = int(RULES.get("skill_max_words", 5000))
 LONG_LINE_THRESHOLD = int(RULES.get("skill_long_line_threshold", 200))
 
+ACTION_VERB_RE = re.compile(
+    r"[A-Za-z\u4e00-\u9fff]+?("
+    r"提供|Provides?|处理|Handles?|负责|生成|"
+    r"Designs?|实现|Implements?|设计|Optimizes?|优化)",
+)
+
 
 # ---------------------------------------------------------------------------
 # Frontmatter parsing
@@ -192,7 +198,7 @@ def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, fi
 
     # S/A-CON-08: three-segment structure
     segs = 0
-    if re.search(r"[A-Za-z\u4e00-\u9fff]+?(提供|Provides?|处理|Handles?|负责|生成|Designs?|实现|Implements?|设计|Optimizes?|优化)", desc):
+    if ACTION_VERB_RE.search(desc):
         segs += 1
     if TRIGGER_RE.search(desc):
         segs += 1
@@ -284,7 +290,31 @@ def _description_checks(rule_prefix: str, desc: Any, file_str: str) -> str | Non
     return desc
 
 
-def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path, skill_name: str, file_str: str) -> None:
+def _check_compatibility(compat: Any, file_str: str) -> None:
+    """Validate S-STR-07 compatibility field."""
+    if isinstance(compat, str):
+        if not (1 <= len(compat) <= MAX_COMPAT):
+            emit("error", "S-STR-07", file_str,
+                 f"compatibility length must be 1-{MAX_COMPAT} chars (got {len(compat)})")
+    else:
+        emit("error", "S-STR-07", file_str,
+             f"compatibility must be a string (got {type(compat).__name__})")
+
+
+def _check_metadata(metadata: Any, file_str: str) -> None:
+    """Validate S-STR-16 metadata string->string mapping."""
+    if not isinstance(metadata, dict):
+        emit("error", "S-STR-16", file_str,
+             f"metadata must be a mapping (got {type(metadata).__name__})")
+    else:
+        for k, v in metadata.items():
+            if not isinstance(k, str) or not isinstance(v, str):
+                emit("error", "S-STR-16", file_str,
+                     f"metadata entries must be string->string (got '{k}': {type(v).__name__})")
+
+
+def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path,
+                              skill_name: str, file_str: str) -> None:
     """Run all S-STR-* structure checks. Emits findings via emit()."""
     _name_checks("S-STR", fm.get("name"), file_str)
     _description_checks("S-STR", fm.get("description"), file_str)
@@ -292,25 +322,12 @@ def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path, skill
     # S-STR-07 extension: compatibility length
     compat = fm.get("compatibility")
     if compat is not None:
-        if isinstance(compat, str):
-            if not (1 <= len(compat) <= MAX_COMPAT):
-                emit("error", "S-STR-07", file_str,
-                     f"compatibility length must be 1-{MAX_COMPAT} chars (got {len(compat)})")
-        else:
-            emit("error", "S-STR-07", file_str,
-                 f"compatibility must be a string (got {type(compat).__name__})")
+        _check_compatibility(compat, file_str)
 
     # S-STR-16: metadata must be string->string
     metadata = fm.get("metadata")
     if metadata is not None:
-        if not isinstance(metadata, dict):
-            emit("error", "S-STR-16", file_str,
-                 f"metadata must be a mapping (got {type(metadata).__name__})")
-        else:
-            for k, v in metadata.items():
-                if not isinstance(k, str) or not isinstance(v, str):
-                    emit("error", "S-STR-16", file_str,
-                         f"metadata entries must be string->string (got '{k}': {type(v).__name__})")
+        _check_metadata(metadata, file_str)
 
     # S-STR-09: exact filename
     if skill_file.name != "SKILL.md":
@@ -465,6 +482,58 @@ def validate_agent(agent_file: Path, known_skill_names: set[str] | None = None, 
 # Team validator
 # ---------------------------------------------------------------------------
 
+def _check_team_skill_deps(fm: dict, file_str: str, known_skill_names: set[str]) -> None:
+    """Validate T-STR-04: team skill dependencies exist."""
+    for sk in _extract_skills_list(fm):
+        if sk not in known_skill_names:
+            emit("error", "T-STR-04", file_str, f"Missing skill dependency: {sk}")
+
+
+def _check_team_refs(team_file: Path, file_str: str) -> None:
+    """Validate T-STR-05: references directory has .md files."""
+    ref_dir = team_file.parent / "references"
+    if ref_dir.is_dir():
+        has_md = any(p.suffix == ".md" for p in ref_dir.rglob("*.md"))
+        if not has_md:
+            emit("error", "T-STR-05", file_str, "Empty references directory")
+
+
+def _validate_team_structure(fm: dict, team_file: Path, file_str: str,
+                             known_skill_names: set[str] | None) -> None:
+    """Run all T-STR-* structure checks. Emits findings via emit()."""
+    # Teams in this repo don't require 'name' field, but description is required.
+    _description_checks("T-STR", fm.get("description"), file_str)
+
+    mode = fm.get("mode")
+    if mode is None:
+        emit("error", "T-STR-02", file_str, "Missing 'mode' field")
+    elif mode != "primary":
+        emit("error", "T-STR-02", file_str, f"Invalid mode '{mode}' (must be: primary)")
+
+    if "skills" not in fm:
+        emit("error", "T-STR-03", file_str, "Missing 'skills' field")
+    elif known_skill_names is not None:
+        _check_team_skill_deps(fm, file_str, known_skill_names)
+
+    _check_team_refs(team_file, file_str)
+
+
+def _validate_team_content(fm: dict, team_name: str, file_str: str) -> None:
+    """Run all T-CON-* content checks. Emits findings via emit()."""
+    if not NAME_FORMAT_RE.match(team_name):
+        emit("error", "T-CON-01", file_str,
+             f"Directory name must match ^[a-z0-9]+(-[a-z0-9]+)*$ (got '{team_name}')")
+
+    desc = fm.get("description") if isinstance(fm.get("description"), str) else None
+    is_manual = fm.get("disable-model-invocation") is True
+    if desc and not is_manual:
+        if not TEAM_KEYWORDS_RE.search(desc):
+            emit("error", "T-CON-02", file_str, "Description lacks trigger keywords")
+        if not TRIGGER_RE.search(desc):
+            emit("warn", "T-CON-03", file_str,
+                 "Description missing trigger conditions (e.g. 'Use when...' or '当...时')")
+
+
 def validate_team(team_file: Path, known_skill_names: set[str] | None = None, subset: str = "all") -> None:
     file_str = str(team_file)
     team_name = team_file.parent.name
@@ -474,7 +543,6 @@ def validate_team(team_file: Path, known_skill_names: set[str] | None = None, su
         emit("error", "T-STR-01", file_str, err)
         return
 
-    # T-STR-01 extension: body must not be empty.
     if _check_body_not_empty("T", file_str, team_file, _body):
         return
 
@@ -482,43 +550,9 @@ def validate_team(team_file: Path, known_skill_names: set[str] | None = None, su
     do_content = subset in ("all", "content")
 
     if do_structure:
-        # Teams in this repo don't require 'name' field, but description is required.
-        _description_checks("T-STR", fm.get("description"), file_str)
-
-        mode = fm.get("mode")
-        if mode is None:
-            emit("error", "T-STR-02", file_str, "Missing 'mode' field")
-        elif mode != "primary":
-            emit("error", "T-STR-02", file_str, f"Invalid mode '{mode}' (must be: primary)")
-
-        if "skills" not in fm:
-            emit("error", "T-STR-03", file_str, "Missing 'skills' field")
-        elif known_skill_names is not None:
-            for sk in _extract_skills_list(fm):
-                if sk not in known_skill_names:
-                    emit("error", "T-STR-04", file_str, f"Missing skill dependency: {sk}")
-
-        # T-STR-05: references dir
-        ref_dir = team_file.parent / "references"
-        if ref_dir.is_dir():
-            has_md = any(p.suffix == ".md" for p in ref_dir.rglob("*.md"))
-            if not has_md:
-                emit("error", "T-STR-05", file_str, "Empty references directory")
-
+        _validate_team_structure(fm, team_file, file_str, known_skill_names)
     if do_content:
-        desc = fm.get("description") if isinstance(fm.get("description"), str) else None
-        is_manual = fm.get("disable-model-invocation") is True
-        if not NAME_FORMAT_RE.match(team_name):
-            emit("error", "T-CON-01", file_str,
-                 f"Directory name must match ^[a-z0-9]+(-[a-z0-9]+)*$ (got '{team_name}')")
-
-        if desc:
-            if not is_manual:
-                if not TEAM_KEYWORDS_RE.search(desc):
-                    emit("error", "T-CON-02", file_str, "Description lacks trigger keywords")
-                if not TRIGGER_RE.search(desc):
-                    emit("warn", "T-CON-03", file_str,
-                         "Description missing trigger conditions (e.g. 'Use when...' or '当...时')")
+        _validate_team_content(fm, team_name, file_str)
 
 
 # ---------------------------------------------------------------------------
