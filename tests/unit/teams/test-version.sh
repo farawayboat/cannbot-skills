@@ -14,8 +14,8 @@
 # Validates that plugin.json version is correctly bumped when dependencies change.
 #
 # Rules:
-# - PATCH (3rd digit): Skill dependency changed (content hash or list changed)
-# - MINOR (2nd digit): Agent dependency changed (content hash or list changed)
+# - PATCH (3rd digit): Skill or Agent dependency changed (content hash or list changed)
+# - MINOR (2nd digit): New Skill/Agent dependency added or workflow enhancement
 # - MAJOR (1st digit): Breaking team interface changes (not auto-detected)
 #
 # Version state is stored in tests/.version-state/<team-name>.json

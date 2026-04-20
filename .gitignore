@@ -11,8 +11,8 @@ asc-devkit/
 .public-repo-cache/
 
 # Team init generated
-.opencode/
-.claude/
+*/teams/*/.opencode/
+*/teams/*/.claude/
 cannbot-manifest.json
 **/cannbot-manifest.json
 

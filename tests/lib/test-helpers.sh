@@ -211,67 +211,6 @@ run_claude() {
 # Assertions
 # =============================================================================
 
-# Check if output contains a pattern (case-insensitive)
-# Usage: assert_contains "output" "pattern" "test name"
-assert_contains() {
-    local output="$1"
-    local pattern="$2"
-    local test_name="${3:-test}"
-
-    if echo "$output" | grep -qiE "$pattern"; then
-        print_pass "$test_name"
-        return 0
-    else
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Expected to find:${NC} $pattern"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    fi
-}
-
-# Check if output does NOT contain a pattern
-# Usage: assert_not_contains "output" "pattern" "test name"
-assert_not_contains() {
-    local output="$1"
-    local pattern="$2"
-    local test_name="${3:-test}"
-
-    if echo "$output" | grep -qiE "$pattern"; then
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Did not expect to find:${NC} $pattern"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    else
-        print_pass "$test_name"
-        return 0
-    fi
-}
-
-# Check if output matches a count
-# Usage: assert_count "output" "pattern" expected_count "test name"
-assert_count() {
-    local output="$1"
-    local pattern="$2"
-    local expected="$3"
-    local test_name="${4:-test}"
-
-    local actual=$(echo "$output" | grep -ciE "$pattern" || echo "0")
-
-    if [ "$actual" -eq "$expected" ]; then
-        print_pass "$test_name (found $actual instances)"
-        return 0
-    else
-        print_fail "$test_name"
-        echo -e "  ${YELLOW}Expected $expected instances of:${NC} $pattern"
-        echo "  Found $actual instances"
-        echo "  In output:"
-        echo "$output" | sed 's/^/    /'
-        return 1
-    fi
-}
-
 # Check if pattern A appears before pattern B
 # Usage: assert_order "output" "pattern_a" "pattern_b" "test name"
 assert_order() {
@@ -1210,12 +1149,8 @@ recommend_version_bump() {
     local major minor patch
     IFS='.' read -r major minor patch <<< "$current"
 
-    if [ "$agent_changed" = "true" ]; then
-        # Agent change → bump MINOR, reset PATCH
-        minor=$((minor + 1))
-        patch=0
-    elif [ "$skill_changed" = "true" ]; then
-        # Skill change → bump PATCH
+    # Any change (skill or agent) → bump PATCH
+    if [ "$skill_changed" = "true" ] || [ "$agent_changed" = "true" ]; then
         patch=$((patch + 1))
     fi
 
@@ -1376,9 +1311,6 @@ export -f get_platform_version
 export -f create_test_project
 export -f cleanup_test_project
 export -f run_claude
-export -f assert_contains
-export -f assert_not_contains
-export -f assert_count
 export -f assert_order
 export -f assert_file_exists
 export -f check_file_links
