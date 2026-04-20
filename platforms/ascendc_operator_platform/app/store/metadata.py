@@ -37,25 +37,20 @@ class MetadataStore:
         payload = json.loads(target.read_text(encoding="utf-8"))
         return JobRuntimeRecord.model_validate(payload)
 
-    def _tuning_candidate_path(self, job_id: str, candidate_id: str) -> Path:
-        return self.root / "tuning" / job_id / "candidates" / f"{candidate_id}.json"
+    def _tuning_candidate_path(self, candidate_id: str) -> Path:
+        return self.root / "tuning" / "candidates" / f"{candidate_id}.json"
 
     def _tuning_result_path(self, job_id: str) -> Path:
-        return self.root / "tuning" / job_id / "result.json"
+        return self.root / "tuning" / "results" / f"{job_id}.json"
 
     def save_tuning_candidate(self, candidate: TuningCandidate) -> Path:
-        target = self._tuning_candidate_path(
-            candidate.parent_job_id,
-            candidate.candidate_id,
-        )
+        target = self._tuning_candidate_path(candidate.candidate_id)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(candidate.model_dump_json(indent=2), encoding="utf-8")
         return target
 
-    def load_tuning_candidate(
-        self, job_id: str, candidate_id: str
-    ) -> TuningCandidate:
-        target = self._tuning_candidate_path(job_id, candidate_id)
+    def load_tuning_candidate(self, candidate_id: str) -> TuningCandidate:
+        target = self._tuning_candidate_path(candidate_id)
         payload = json.loads(target.read_text(encoding="utf-8"))
         return TuningCandidate.model_validate(payload)
 

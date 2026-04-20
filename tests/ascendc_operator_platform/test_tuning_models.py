@@ -11,7 +11,6 @@ from platforms.ascendc_operator_platform.app.models.job_state import (
 )
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.models.tuning import (
-    BenchmarkSummary,
     TuningCandidate,
     TuningResult,
 )
@@ -40,31 +39,21 @@ def test_metadata_store_round_trips_tuning_candidate(tmp_path: Path):
         codegen_patch={"buffer_depth": 2},
         compile_passed=True,
         precision_passed=True,
-        benchmark_summary=BenchmarkSummary(
-            iterations=10,
-            warmup_iterations=3,
-            latency_ms_median=1.2,
-            latency_ms_mean=1.3,
-            latency_ms_p95=1.5,
-            samples=[1.1, 1.2, 1.3],
-            benchmark_passed=True,
-            failure_reason=None,
-        ),
-        rank=1,
     )
 
     saved_path = store.save_tuning_candidate(candidate)
-    loaded = store.load_tuning_candidate("job-001", "cand-safe-001")
+    loaded = store.load_tuning_candidate("cand-safe-001")
 
-    assert saved_path.name == "cand-safe-001.json"
+    assert saved_path.as_posix().endswith("tuning/candidates/cand-safe-001.json")
     assert loaded == candidate
+    assert loaded.benchmark_summary is None
+    assert loaded.rank is None
 
 
 def test_metadata_store_round_trips_tuning_result(tmp_path: Path):
     store = MetadataStore(tmp_path)
     result = TuningResult(
         job_id="job-001",
-        tuning_status="SUCCEEDED",
         candidate_ids=["cand-safe-001", "cand-balanced-001"],
         ranked_candidates=["cand-safe-001", "cand-balanced-001"],
         best_candidate_id="cand-safe-001",
@@ -75,7 +64,7 @@ def test_metadata_store_round_trips_tuning_result(tmp_path: Path):
     saved_path = store.save_tuning_result(result)
     loaded = store.load_tuning_result("job-001")
 
-    assert saved_path.name == "result.json"
+    assert saved_path.as_posix().endswith("tuning/results/job-001.json")
     assert loaded == result
 
 

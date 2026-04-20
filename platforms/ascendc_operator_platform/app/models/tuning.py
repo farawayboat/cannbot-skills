@@ -22,8 +22,8 @@ class TuningCandidate(BaseModel):
     codegen_patch: dict[str, object] = Field(default_factory=dict)
     compile_passed: bool = False
     precision_passed: bool = False
-    benchmark_summary: BenchmarkSummary
-    rank: int
+    benchmark_summary: BenchmarkSummary | None = None
+    rank: int | None = None
 
 
 class TuningResult(BaseModel):
@@ -33,4 +33,3 @@ class TuningResult(BaseModel):
     best_candidate_id: str | None = None
     selection_required: bool = False
     selected_candidate_id: str | None = None
-    tuning_status: str | None = None
