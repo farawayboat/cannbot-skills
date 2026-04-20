@@ -54,8 +54,9 @@ def test_fake_benchmark_runner_returns_latency_summary_for_supported_profile(
     assert summary["samples"] == [1.18, 1.16, 1.17, 1.15]
     assert summary["latency_ms_median"] == 1.165
     assert summary["latency_ms_mean"] == 1.165
-    assert summary["latency_ms_p95"] == 1.18
+    assert summary["latency_ms_p95"] == 1.179
     assert summary["benchmark_passed"] is True
+    assert summary["failure_reason"] is None
 
 
 def test_fake_benchmark_runner_marks_unsupported_profile_failed(tmp_path: Path):
@@ -71,3 +72,13 @@ def test_fake_benchmark_runner_marks_unsupported_profile_failed(tmp_path: Path):
     assert result.details["candidate_id"] == "cand-unknown-001"
     assert result.details["profile"] == "turbo"
     assert "Unsupported benchmark profile" in result.details["error"]
+
+    summary = result.details["benchmark_summary"]
+    assert summary["warmup_iterations"] == 5
+    assert summary["iterations"] == 10
+    assert summary["samples"] == []
+    assert summary["latency_ms_median"] == 0.0
+    assert summary["latency_ms_mean"] == 0.0
+    assert summary["latency_ms_p95"] == 0.0
+    assert summary["benchmark_passed"] is False
+    assert summary["failure_reason"] == "Unsupported benchmark profile: turbo"
