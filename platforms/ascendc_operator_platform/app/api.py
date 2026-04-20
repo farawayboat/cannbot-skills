@@ -1,9 +1,13 @@
-from typing import Any
+from contextlib import asynccontextmanager
+from typing import Annotated
 
 from fastapi import Body, FastAPI, HTTPException
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
-from platforms.ascendc_operator_platform.app.models.hitl import ResumeDecision
+from platforms.ascendc_operator_platform.app.models.hitl import (
+    ResumeDecision,
+    ResumeDecisionEnvelope,
+)
 from platforms.ascendc_operator_platform.app.models.request_spec import RequestSpec
 from platforms.ascendc_operator_platform.app.orchestrator import (
     JobConflictError,
@@ -37,16 +41,14 @@ def _unprocessable(message: str) -> HTTPException:
     return HTTPException(status_code=422, detail=message)
 
 
-def _normalize_resume_decision(payload: dict[str, Any]) -> ResumeDecision:
-    decision_payload = payload.get("decision", payload)
-    if not isinstance(decision_payload, dict):
-        raise _unprocessable(
-            "Resume request body must be a decision object or {'decision': {...}}."
-        )
-    try:
-        return ResumeDecision.model_validate(decision_payload)
-    except ValidationError as exc:
-        raise HTTPException(status_code=422, detail=exc.errors()) from exc
+ResumeRequest = ResumeDecision | ResumeDecisionEnvelope
+ResumeBody = Annotated[ResumeRequest, Body(...)]
+
+
+def _normalize_resume_decision(payload: ResumeRequest) -> ResumeDecision:
+    if isinstance(payload, ResumeDecisionEnvelope):
+        return payload.decision
+    return payload
 
 
 def _validate_resume_decision(
@@ -91,7 +93,23 @@ def _job_response(orchestrator: JobOrchestrator, job_id: str) -> dict[str, objec
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
     app_settings = settings or AppSettings()
-    app = FastAPI(title="AscendC Operator Platform")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        try:
+            yield
+        finally:
+            for attr in ("generation_checkpointer", "repair_checkpointer"):
+                checkpointer = getattr(app.state, attr, None)
+                if checkpointer is None:
+                    continue
+
+                conn = getattr(checkpointer, "conn", None)
+                if conn is not None:
+                    conn.close()
+                setattr(app.state, attr, None)
+
+    app = FastAPI(title="AscendC Operator Platform", lifespan=lifespan)
     generation_checkpointer = build_checkpointer(app_settings)
     repair_settings = app_settings.model_copy(
         update={
@@ -107,18 +125,6 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.state.orchestrator = orchestrator
     app.state.generation_checkpointer = generation_checkpointer
     app.state.repair_checkpointer = repair_checkpointer
-
-    @app.on_event("shutdown")
-    def close_checkpointers():
-        for attr in ("generation_checkpointer", "repair_checkpointer"):
-            checkpointer = getattr(app.state, attr, None)
-            if checkpointer is None:
-                continue
-
-            conn = getattr(checkpointer, "conn", None)
-            if conn is not None:
-                conn.close()
-            setattr(app.state, attr, None)
 
     @app.post("/jobs", status_code=201)
     def create_job(payload: CreateJobRequest):
@@ -152,7 +158,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             raise _conflict(exc) from exc
 
     @app.post("/jobs/{job_id}/resume")
-    def resume_job(job_id: str, payload: dict[str, Any] = Body(...)):
+    def resume_job(job_id: str, payload: ResumeBody):
         try:
             decision = _normalize_resume_decision(payload)
             _validate_resume_decision(orchestrator, job_id, decision)

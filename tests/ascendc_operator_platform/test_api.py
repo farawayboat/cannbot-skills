@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
+import warnings
 
 import pytest
 from fastapi.testclient import TestClient
@@ -408,3 +409,30 @@ def test_create_app_closes_default_sqlite_checkpointer_on_shutdown():
         checkpointer.conn.execute("select 1")
 
     assert app.state.generation_checkpointer is None
+
+
+def test_create_app_does_not_emit_on_event_deprecation_warning():
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        create_app()
+
+    messages = [str(item.message) for item in caught]
+    assert not any("on_event is deprecated" in message for message in messages)
+
+
+def test_resume_endpoint_openapi_uses_explicit_request_models(tmp_path: Path):
+    app = create_app(settings=make_settings(tmp_path))
+
+    request_schema = (
+        app.openapi()["paths"]["/jobs/{job_id}/resume"]["post"]["requestBody"][
+            "content"
+        ]["application/json"]["schema"]
+    )
+    variants = request_schema.get("anyOf") or request_schema.get("oneOf")
+
+    assert variants is not None
+    refs = {variant["$ref"] for variant in variants}
+    assert refs == {
+        "#/components/schemas/ResumeDecision",
+        "#/components/schemas/ResumeDecisionEnvelope",
+    }

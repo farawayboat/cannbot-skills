@@ -20,3 +20,7 @@ class ResumeDecision(BaseModel):
     selected_option: str | None = None
     fields: dict[str, object] = Field(default_factory=dict)
     comment: str | None = None
+
+
+class ResumeDecisionEnvelope(BaseModel):
+    decision: ResumeDecision
