@@ -228,6 +228,17 @@ class JobOrchestrator:
                 f"Job '{job_id}' already has an active paused repair interrupt.",
             )
 
+    def _require_no_active_paused_tuning(self, job_id: str) -> None:
+        try:
+            runtime = self.get_runtime(job_id)
+        except FileNotFoundError:
+            return
+        if runtime.graph_type == "tuning" and runtime.is_paused:
+            raise JobConflictError(
+                job_id,
+                f"Job '{job_id}' already has an active paused tuning interrupt.",
+            )
+
     def create_job(self, request: RequestSpec, session_id: str) -> OperatorJobState:
         job_id = str(uuid4())
         state = OperatorJobState(
@@ -279,6 +290,7 @@ class JobOrchestrator:
         state = self.get_job(job_id)
         self._require_execution_allowed(state)
         self._require_tunable_baseline_state(state)
+        self._require_no_active_paused_tuning(job_id)
         graph = self._graph_for_type("tuning")
         result = graph.invoke(
             {"state": state},

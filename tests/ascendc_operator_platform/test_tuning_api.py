@@ -162,6 +162,39 @@ def test_resume_endpoint_accepts_tuning_selected_option_and_finalizes_candidate(
         assert current_payload["tuning_status"] == "SELECTED"
 
 
+def test_tune_endpoint_rejects_reentry_while_tuning_interrupt_is_active(
+    tmp_path: Path,
+):
+    app = create_app(settings=make_settings(tmp_path))
+    baseline_state = make_tunable_state(tmp_path)
+    app.state.orchestrator.metadata_store.save_state(baseline_state)
+
+    with TestClient(app) as client:
+        first = client.post(f"/jobs/{baseline_state.job_id}/tune")
+
+        assert first.status_code == 200
+        first_payload = first.json()
+        assert first_payload["state_summary"] == "PAUSED"
+        assert first_payload["runtime"]["graph_type"] == "tuning"
+        assert first_payload["runtime"]["is_paused"] is True
+        assert first_payload["interrupt"]["interrupt_type"] == (
+            "performance_candidate_review"
+        )
+
+        second = client.post(f"/jobs/{baseline_state.job_id}/tune")
+
+        assert second.status_code == 409
+        assert second.json()["detail"] == (
+            f"Job '{baseline_state.job_id}' already has an active paused tuning interrupt."
+        )
+
+        history = client.get(f"/jobs/{baseline_state.job_id}/history")
+
+        assert history.status_code == 200
+        payload = history.json()
+        assert [entry["event"] for entry in payload["history"]] == ["paused"]
+
+
 def test_tune_endpoint_rejects_non_tunable_baseline_prerequisites(tmp_path: Path):
     app = create_app(settings=make_settings(tmp_path))
     non_tunable_state = make_tunable_state(
