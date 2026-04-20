@@ -139,6 +139,111 @@ def raw_frontmatter_text(path: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Body-empty guard (shared across skill/agent/team validators)
+# ---------------------------------------------------------------------------
+
+
+def _check_body_not_empty(rule_prefix: str, file_str: str, path: Path, body: str) -> bool:
+    """Return True if body is empty and an error was emitted.
+
+    An empty body usually means the closing '---' was placed after markdown
+    content, causing it to be absorbed into the YAML frontmatter (e.g. '#
+    headings' become YAML comments and are silently ignored).
+    """
+    if body.strip():
+        return False
+
+    raw = raw_frontmatter_text(path)
+    detail = ""
+    if raw:
+        md_lines: list[str] = []
+        for lineno, line in enumerate(raw.splitlines(), start=2):
+            if line.startswith("#") or line.startswith("|"):
+                md_lines.append(f"line {lineno}: {line.strip()}")
+        if md_lines:
+            joined = "; ".join(md_lines[:3])
+            detail = (
+                f" Markdown content was absorbed into frontmatter as YAML "
+                f"comments ({joined}). The closing '---' must come BEFORE "
+                f"any markdown headings, not after them."
+            )
+    emit("error", f"{rule_prefix}-STR-01", file_str,
+         f"File body is empty (no content after closing '---').{detail}")
+    return True
+
+
+def _check_description_triggers(rule_prefix: str, desc: str, is_manual: bool, file_str: str) -> None:
+    """Check description for trigger keywords, conditions, and segment completeness.
+
+    Validates S/A-CON-02 (keywords), S/A-CON-03 (trigger conditions),
+    S/A-CON-08 (three-segment structure), and S/A-CON-09 (anti-patterns).
+    The keyword set depends on the rule prefix: S-CON uses skill_keywords,
+    A-CON also uses skill_keywords (agents share the same trigger vocabulary).
+    """
+    kw_re = SKILL_KEYWORDS_RE  # agents use the same keyword set as skills
+
+    # S/A-CON-02/03: skipped for manually-triggered skills
+    if not is_manual:
+        if not kw_re.search(desc):
+            emit("error", f"{rule_prefix}-CON-02", file_str, "Description lacks trigger keywords")
+        if not TRIGGER_RE.search(desc):
+            msg = "Description missing trigger conditions (e.g. 'Use when...' or '触发：...')"
+            emit("error" if rule_prefix == "S" else "warn", f"{rule_prefix}-CON-03", file_str, msg)
+
+    # S/A-CON-08: three-segment structure
+    segs = 0
+    if re.search(r"[A-Za-z\u4e00-\u9fff]+?(提供|Provides?|处理|Handles?|负责|生成|Designs?|实现|Implements?|设计|Optimizes?|优化)", desc):
+        segs += 1
+    if TRIGGER_RE.search(desc):
+        segs += 1
+    if kw_re.search(desc):
+        segs += 1
+    segs_required = 1 if is_manual else 2
+    if segs < segs_required:
+        emit("warn", f"{rule_prefix}-CON-08", file_str,
+             "Description should combine action + trigger + keywords "
+             "(PDF 'What + When + Key capabilities')")
+
+    # S/A-CON-09: anti-pattern phrases
+    if ANTI_PATTERN_RE and ANTI_PATTERN_RE.search(desc):
+        emit("warn", f"{rule_prefix}-CON-09", file_str,
+             "Description uses vague/lazy anti-pattern phrasing "
+             "(see rules.yaml anti_pattern_phrases)")
+
+
+def _check_content_quality(rule_prefix: str, file_str: str, text_all: str) -> None:
+    """Check file body for actionable instructions, error handling, examples, and disclosure.
+
+    Validates S/A-CON-04 (actionable), S/A-CON-05 (error handling),
+    S/A-CON-06 (examples), and S/A-CON-07 (progressive disclosure).
+    """
+    action_re = r"^```|`[a-z]|^[-*]? *[0-9]+\. |scripts/|运行 `|执行 `|call `|Run `"
+    if not re.search(action_re, text_all, re.MULTILINE):
+        emit("warn", f"{rule_prefix}-CON-04", file_str,
+             "No actionable instructions found (add code blocks, numbered steps, or script references)")
+
+    err_re = r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|失败|fail|exception|报错"
+    if not re.search(err_re, text_all, re.IGNORECASE):
+        emit("warn", f"{rule_prefix}-CON-05", file_str,
+             "No error handling or troubleshooting section found")
+
+    ex_re = (
+        r"^#+\s*(Example|示例|场景|典型用法|Scenario|Case\s*\d|When\s+To\s+Use|使用场景)"
+        r"|Example:|示例:|^[-*]?\s*用户说|User says|Given.*When.*Then"
+        r"|^```"
+    )
+    if not re.search(ex_re, text_all, re.IGNORECASE | re.MULTILINE):
+        emit("warn", f"{rule_prefix}-CON-06", file_str,
+             "No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)")
+
+    line_count = text_all.count("\n") + 1
+    if line_count > LONG_LINE_THRESHOLD and not re.search(r"references/|\{file:", text_all):
+        label = "SKILL.md" if rule_prefix == "S" else "Agent file"
+        emit("warn", f"{rule_prefix}-CON-07", file_str,
+             f"{label} is {line_count} lines but no references/ links (use progressive disclosure)")
+
+
+# ---------------------------------------------------------------------------
 # Finding emission
 # ---------------------------------------------------------------------------
 
@@ -179,6 +284,85 @@ def _description_checks(rule_prefix: str, desc: Any, file_str: str) -> str | Non
     return desc
 
 
+def _validate_skill_structure(fm: dict, skill_file: Path, skill_dir: Path, skill_name: str, file_str: str) -> None:
+    """Run all S-STR-* structure checks. Emits findings via emit()."""
+    _name_checks("S-STR", fm.get("name"), file_str)
+    _description_checks("S-STR", fm.get("description"), file_str)
+
+    # S-STR-07 extension: compatibility length
+    compat = fm.get("compatibility")
+    if compat is not None:
+        if isinstance(compat, str):
+            if not (1 <= len(compat) <= MAX_COMPAT):
+                emit("error", "S-STR-07", file_str,
+                     f"compatibility length must be 1-{MAX_COMPAT} chars (got {len(compat)})")
+        else:
+            emit("error", "S-STR-07", file_str,
+                 f"compatibility must be a string (got {type(compat).__name__})")
+
+    # S-STR-16: metadata must be string->string
+    metadata = fm.get("metadata")
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            emit("error", "S-STR-16", file_str,
+                 f"metadata must be a mapping (got {type(metadata).__name__})")
+        else:
+            for k, v in metadata.items():
+                if not isinstance(k, str) or not isinstance(v, str):
+                    emit("error", "S-STR-16", file_str,
+                         f"metadata entries must be string->string (got '{k}': {type(v).__name__})")
+
+    # S-STR-09: exact filename
+    if skill_file.name != "SKILL.md":
+        emit("error", "S-STR-09", file_str,
+             f"File must be named 'SKILL.md' exactly (got '{skill_file.name}')")
+
+    # S-STR-10: kebab-case dir name
+    if not NAME_FORMAT_RE.match(skill_name):
+        emit("error", "S-STR-10", file_str,
+             f"Directory name must be kebab-case (got '{skill_name}')")
+
+    # S-STR-11: no README.md inside skill dir
+    if (skill_dir / "README.md").exists():
+        emit("error", "S-STR-11", file_str,
+             "README.md not allowed inside skill directory (put content in SKILL.md or references/)")
+
+    # S-STR-04: references dir must contain at least one .md file
+    ref_dir = skill_dir / "references"
+    if ref_dir.is_dir():
+        has_md = any(p.suffix == ".md" for p in ref_dir.rglob("*.md"))
+        if not has_md:
+            emit("error", "S-STR-04", file_str, "references/ directory contains no .md files")
+
+    # S-STR-12: XML tag injection in raw frontmatter
+    raw = raw_frontmatter_text(skill_file)
+    if raw and re.search(r"<[a-zA-Z_][a-zA-Z0-9_-]*>|</[a-zA-Z_][a-zA-Z0-9_-]*>", raw):
+        emit("error", "S-STR-12", file_str,
+             "Frontmatter contains XML tag pattern (security restriction)")
+
+
+def _validate_skill_content(fm: dict, body: str, skill_file: Path, skill_name: str, file_str: str) -> None:
+    """Run all S-CON-* content checks. Emits findings via emit()."""
+    # S-CON-01: name matches directory
+    if fm.get("name") and fm["name"] != skill_name:
+        emit("error", "S-CON-01", file_str,
+             f"name '{fm['name']}' != directory '{skill_name}'")
+
+    desc = fm.get("description") if isinstance(fm.get("description"), str) else None
+    is_manual = fm.get("disable-model-invocation") is True
+    if desc:
+        _check_description_triggers("S", desc, is_manual, file_str)
+
+    text_all = skill_file.read_text(encoding="utf-8", errors="replace")
+    _check_content_quality("S", file_str, text_all)
+
+    # S-STR-13: word count (content-adjacent, uses body)
+    word_count = len(body.split())
+    if word_count > MAX_WORDS:
+        emit("warn", "S-STR-13", file_str,
+             f"SKILL.md body has {word_count} words (recommended: under {MAX_WORDS})")
+
+
 # ---------------------------------------------------------------------------
 # Skill validator
 # ---------------------------------------------------------------------------
@@ -195,143 +379,17 @@ def validate_skill(skill_file: Path, subset: str = "all") -> None:
         emit("error", "S-STR-01", file_str, err)
         return
 
+    # S-STR-01 extension: body must not be empty.
+    if _check_body_not_empty("S", file_str, skill_file, body):
+        return
+
     do_structure = subset in ("all", "structure")
     do_content = subset in ("all", "content")
 
     if do_structure:
-        # S-STR-02/03/05/06/07/15
-        _name_checks("S-STR", fm.get("name"), file_str)
-        _description_checks("S-STR", fm.get("description"), file_str)
-
-        # S-STR-07 extension: compatibility length
-        compat = fm.get("compatibility")
-        if compat is not None:
-            if isinstance(compat, str):
-                if not (1 <= len(compat) <= MAX_COMPAT):
-                    emit("error", "S-STR-07", file_str,
-                         f"compatibility length must be 1-{MAX_COMPAT} chars (got {len(compat)})")
-            else:
-                emit("error", "S-STR-07", file_str,
-                     f"compatibility must be a string (got {type(compat).__name__})")
-
-        # S-STR-16: metadata must be string->string
-        metadata = fm.get("metadata")
-        if metadata is not None:
-            if not isinstance(metadata, dict):
-                emit("error", "S-STR-16", file_str,
-                     f"metadata must be a mapping (got {type(metadata).__name__})")
-            else:
-                for k, v in metadata.items():
-                    if not isinstance(k, str) or not isinstance(v, str):
-                        emit("error", "S-STR-16", file_str,
-                             f"metadata entries must be string->string (got '{k}': {type(v).__name__})")
-
-        # S-STR-09: exact filename
-        if skill_file.name != "SKILL.md":
-            emit("error", "S-STR-09", file_str,
-                 f"File must be named 'SKILL.md' exactly (got '{skill_file.name}')")
-
-        # S-STR-10: kebab-case dir name
-        if not NAME_FORMAT_RE.match(skill_name):
-            emit("error", "S-STR-10", file_str,
-                 f"Directory name must be kebab-case (got '{skill_name}')")
-
-        # S-STR-11: no README.md inside skill dir
-        if (skill_dir / "README.md").exists():
-            emit("error", "S-STR-11", file_str,
-                 "README.md not allowed inside skill directory (put content in SKILL.md or references/)")
-
-        # S-STR-04: references dir must contain at least one .md file
-        ref_dir = skill_dir / "references"
-        if ref_dir.is_dir():
-            has_md = any(p.suffix == ".md" for p in ref_dir.rglob("*.md"))
-            if not has_md:
-                emit("error", "S-STR-04", file_str, "references/ directory contains no .md files")
-
-        # S-STR-12: XML tag injection in raw frontmatter
-        raw = raw_frontmatter_text(skill_file)
-        if raw and re.search(r"<[a-zA-Z_][a-zA-Z0-9_-]*>|</[a-zA-Z_][a-zA-Z0-9_-]*>", raw):
-            emit("error", "S-STR-12", file_str,
-                 "Frontmatter contains XML tag pattern (security restriction)")
-
-        # S-STR-13: word count
-        word_count = len(body.split())
-        if word_count > MAX_WORDS:
-            emit("warn", "S-STR-13", file_str,
-                 f"SKILL.md body has {word_count} words (recommended: under {MAX_WORDS})")
-
+        _validate_skill_structure(fm, skill_file, skill_dir, skill_name, file_str)
     if do_content:
-        desc = fm.get("description") if isinstance(fm.get("description"), str) else None
-        is_manual = fm.get("disable-model-invocation") is True
-
-        # S-CON-01: name matches directory
-        if fm.get("name") and fm["name"] != skill_name:
-            emit("error", "S-CON-01", file_str,
-                 f"name '{fm['name']}' != directory '{skill_name}'")
-
-        if desc:
-            # S-CON-02 / S-CON-03: only apply to auto-triggered skills.
-            # Skills with disable-model-invocation: true are proactively
-            # loaded and do not need user-input trigger phrases.
-            if not is_manual:
-                if not SKILL_KEYWORDS_RE.search(desc):
-                    emit("error", "S-CON-02", file_str, "Description lacks trigger keywords")
-                if not TRIGGER_RE.search(desc):
-                    emit("error", "S-CON-03", file_str,
-                         "Description missing trigger conditions (e.g. 'Use when...' or '触发：...')")
-            segs = 0
-            if re.search(r"[A-Za-z\u4e00-\u9fff]+?(提供|Provides?|处理|Handles?|负责|生成|Designs?|实现|Implements?|设计|Optimizes?|优化)", desc):
-                segs += 1
-            if TRIGGER_RE.search(desc):
-                segs += 1
-            if SKILL_KEYWORDS_RE.search(desc):
-                segs += 1
-            # For disable-model-invocation skills, trigger phrase is not
-            # expected, so lower the bar from 2 segments to 1.
-            segs_required = 1 if is_manual else 2
-            if segs < segs_required:
-                emit("warn", "S-CON-08", file_str,
-                     "Description should combine action + trigger + keywords (PDF 'What + When + Key capabilities')")
-            if ANTI_PATTERN_RE and ANTI_PATTERN_RE.search(desc):
-                emit("warn", "S-CON-09", file_str,
-                     "Description uses vague/lazy anti-pattern phrasing (see rules.yaml anti_pattern_phrases)")
-
-        text_all = skill_file.read_text(encoding="utf-8", errors="replace")
-
-        # S-CON-04
-        if not re.search(r"^```|`[a-z]|^[-*]? *[0-9]+\. |scripts/|运行 `|执行 `|call `|Run `", text_all, re.MULTILINE):
-            emit("warn", "S-CON-04", file_str,
-                 "No actionable instructions found (add code blocks, numbered steps, or script references)")
-
-        # S-CON-05 (建议项): error handling / troubleshooting section
-        has_err_section = bool(re.search(
-            r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|失败|fail|exception|报错",
-            text_all, re.IGNORECASE,
-        ))
-        if not has_err_section:
-            emit("warn", "S-CON-05", file_str,
-                 "No error handling or troubleshooting section found")
-
-        # S-CON-06 (warning-only). Positive signal = any one of:
-        #  - heading mentioning Example/示例/场景/用法/Scenario/Case/When To Use/使用场景/典型
-        #  - inline "Example:" / "示例:" / "Given.*When.*Then" / "User says" / "用户说"
-        #  - a fenced code block (``` ...), which is the most common form of
-        #    a concrete example in this repo.
-        has_examples = bool(re.search(
-            r"^#+\s*(Example|示例|场景|典型用法|Scenario|Case\s*\d|When\s+To\s+Use|使用场景)"
-            r"|Example:|示例:|^[-*]?\s*用户说|User says|Given.*When.*Then"
-            r"|^```",
-            text_all, re.IGNORECASE | re.MULTILINE,
-        ))
-        if not has_examples:
-            emit("warn", "S-CON-06", file_str,
-                 "No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)")
-
-        # S-CON-07 progressive disclosure
-        line_count = text_all.count("\n") + 1
-        if line_count > LONG_LINE_THRESHOLD and not re.search(r"references/|\{file:", text_all):
-            emit("warn", "S-CON-07", file_str,
-                 f"SKILL.md is {line_count} lines but no references/ links (use progressive disclosure)")
+        _validate_skill_content(fm, body, skill_file, skill_name, file_str)
 
 
 # ---------------------------------------------------------------------------
@@ -347,9 +405,43 @@ def _extract_skills_list(fm: dict[str, Any]) -> list[str]:
     return []
 
 
+def _validate_agent_structure(fm: dict, agent_file: Path, file_str: str, known_skill_names: set[str] | None) -> None:
+    """Run all A-STR-* structure checks. Emits findings via emit()."""
+    _name_checks("A-STR", fm.get("name"), file_str)
+    _description_checks("A-STR", fm.get("description"), file_str)
+
+    # A-STR-02/03: mode field
+    mode = fm.get("mode")
+    if mode is None:
+        emit("error", "A-STR-02", file_str, "Missing 'mode' field")
+    elif mode not in ("primary", "subagent"):
+        emit("error", "A-STR-03", file_str,
+             f"Invalid mode '{mode}' (must be: primary or subagent)")
+
+    # A-STR-04: skills deps exist
+    if known_skill_names is not None:
+        for sk in _extract_skills_list(fm):
+            if sk not in known_skill_names:
+                emit("error", "A-STR-04", file_str, f"Missing skill dependency: {sk}")
+
+
+def _validate_agent_content(fm: dict, agent_file: Path, agent_name: str, file_str: str) -> None:
+    """Run all A-CON-* content checks. Emits findings via emit()."""
+    if fm.get("name") and fm["name"] != agent_name:
+        emit("error", "A-CON-01", file_str,
+             f"name '{fm['name']}' != directory/file '{agent_name}'")
+
+    desc = fm.get("description") if isinstance(fm.get("description"), str) else None
+    is_manual = fm.get("disable-model-invocation") is True
+    if desc:
+        _check_description_triggers("A", desc, is_manual, file_str)
+
+    text_all = agent_file.read_text(encoding="utf-8", errors="replace")
+    _check_content_quality("A", file_str, text_all)
+
+
 def validate_agent(agent_file: Path, known_skill_names: set[str] | None = None, subset: str = "all") -> None:
     file_str = str(agent_file)
-    # Agent layout is flat: agents/<name>.md
     agent_name = agent_file.stem
 
     fm, _body, err = parse_frontmatter(agent_file)
@@ -357,88 +449,16 @@ def validate_agent(agent_file: Path, known_skill_names: set[str] | None = None, 
         emit("error", "A-STR-01", file_str, err)
         return
 
+    if _check_body_not_empty("A", file_str, agent_file, _body):
+        return
+
     do_structure = subset in ("all", "structure")
     do_content = subset in ("all", "content")
 
     if do_structure:
-        _name_checks("A-STR", fm.get("name"), file_str)
-        _description_checks("A-STR", fm.get("description"), file_str)
-
-        # A-STR-02: mode field must exist
-        mode = fm.get("mode")
-        if mode is None:
-            emit("error", "A-STR-02", file_str, "Missing 'mode' field")
-        elif mode not in ("primary", "subagent"):
-            emit("error", "A-STR-03", file_str,
-                 f"Invalid mode '{mode}' (must be: primary or subagent)")
-
-        # A-STR-04: skills deps exist
-        if known_skill_names is not None:
-            for sk in _extract_skills_list(fm):
-                if sk not in known_skill_names:
-                    emit("error", "A-STR-04", file_str, f"Missing skill dependency: {sk}")
-
+        _validate_agent_structure(fm, agent_file, file_str, known_skill_names)
     if do_content:
-        desc = fm.get("description") if isinstance(fm.get("description"), str) else None
-        is_manual = fm.get("disable-model-invocation") is True
-        if fm.get("name") and fm["name"] != agent_name:
-            emit("error", "A-CON-01", file_str,
-                 f"name '{fm['name']}' != directory/file '{agent_name}'")
-
-        if desc:
-            if not is_manual:
-                if not SKILL_KEYWORDS_RE.search(desc):
-                    emit("error", "A-CON-02", file_str, "Description lacks trigger keywords")
-                if not TRIGGER_RE.search(desc):
-                    emit("warn", "A-CON-03", file_str,
-                         "Description missing trigger conditions (e.g. 'Use when...' or '当...时')")
-            segs = 0
-            if re.search(r"[A-Za-z\u4e00-\u9fff]+?(提供|Provides?|处理|Handles?|负责|生成|Designs?|实现|Implements?|设计|Optimizes?|优化)", desc):
-                segs += 1
-            if TRIGGER_RE.search(desc):
-                segs += 1
-            if SKILL_KEYWORDS_RE.search(desc):
-                segs += 1
-            segs_required = 1 if is_manual else 2
-            if segs < segs_required:
-                emit("warn", "A-CON-08", file_str,
-                     "Description should combine action + trigger + keywords")
-            if ANTI_PATTERN_RE and ANTI_PATTERN_RE.search(desc):
-                emit("warn", "A-CON-09", file_str,
-                     "Description uses vague/lazy anti-pattern phrasing")
-
-        text_all = agent_file.read_text(encoding="utf-8", errors="replace")
-
-        # A-CON-04: actionable instructions
-        if not re.search(r"^```|`[a-z]|^[-*]? *[0-9]+\. |scripts/|运行 `|执行 `|call `|Run `", text_all, re.MULTILINE):
-            emit("warn", "A-CON-04", file_str,
-                 "No actionable instructions found (add code blocks, numbered steps, or script references)")
-
-        # A-CON-05: error handling
-        has_err = bool(re.search(
-            r"错误处理|Error|Troubleshoot|故障排除|常见问题|Common Issue|失败|fail|exception|报错",
-            text_all, re.IGNORECASE,
-        ))
-        if not has_err:
-            emit("warn", "A-CON-05", file_str,
-                 "No error handling or troubleshooting section found")
-
-        # A-CON-06: examples
-        has_ex = bool(re.search(
-            r"^#+\s*(Example|示例|场景|典型用法|Scenario|Case\s*\d|When\s+To\s+Use|使用场景)"
-            r"|Example:|示例:|^[-*]?\s*用户说|User says|Given.*When.*Then"
-            r"|^```",
-            text_all, re.IGNORECASE | re.MULTILINE,
-        ))
-        if not has_ex:
-            emit("warn", "A-CON-06", file_str,
-                 "No examples / scenario section found (add Given/When/Then, ## 场景, or a code fence)")
-
-        # A-CON-07: progressive disclosure
-        line_count = text_all.count("\n") + 1
-        if line_count > LONG_LINE_THRESHOLD and not re.search(r"references/|\{file:", text_all):
-            emit("warn", "A-CON-07", file_str,
-                 f"Agent file is {line_count} lines but no references/ links (use progressive disclosure)")
+        _validate_agent_content(fm, agent_file, agent_name, file_str)
 
 
 # ---------------------------------------------------------------------------
@@ -452,6 +472,10 @@ def validate_team(team_file: Path, known_skill_names: set[str] | None = None, su
     fm, _body, err = parse_frontmatter(team_file)
     if err:
         emit("error", "T-STR-01", file_str, err)
+        return
+
+    # T-STR-01 extension: body must not be empty.
+    if _check_body_not_empty("T", file_str, team_file, _body):
         return
 
     do_structure = subset in ("all", "structure")
