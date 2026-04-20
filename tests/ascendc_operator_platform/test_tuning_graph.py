@@ -122,6 +122,31 @@ class StableBenchmarkRunner:
         )
 
 
+class MixedBenchmarkRunner(StableBenchmarkRunner):
+    def run(
+        self, state: OperatorJobState, *, candidate_id: str, profile: str
+    ) -> RunnerResult:
+        if profile == "safe":
+            return RunnerResult(
+                status="failed",
+                details={
+                    "candidate_id": candidate_id,
+                    "profile": profile,
+                    "benchmark_summary": {
+                        "iterations": 4,
+                        "warmup_iterations": 1,
+                        "latency_ms_median": 0.0,
+                        "latency_ms_mean": 0.0,
+                        "latency_ms_p95": 0.0,
+                        "samples": [],
+                        "benchmark_passed": False,
+                        "failure_reason": "benchmark timeout",
+                    },
+                },
+            )
+        return super().run(state, candidate_id=candidate_id, profile=profile)
+
+
 def test_tuning_graph_ranks_candidates_and_updates_summary_fields(tmp_path: Path):
     metadata_store = MetadataStore(tmp_path / "meta")
     artifact_store = ArtifactStore(tmp_path / "artifacts")
@@ -147,9 +172,9 @@ def test_tuning_graph_ranks_candidates_and_updates_summary_fields(tmp_path: Path
         ("job-001-cand-aggressive", "aggressive"),
     ]
     assert final_state.tuning_candidates == [
-        "job-001-cand-safe",
-        "job-001-cand-balanced",
         "job-001-cand-aggressive",
+        "job-001-cand-balanced",
+        "job-001-cand-safe",
     ]
     assert final_state.best_candidate_id == "job-001-cand-aggressive"
     assert final_state.selected_candidate_id == "job-001-cand-aggressive"
@@ -216,18 +241,21 @@ def test_tuning_graph_interrupts_for_candidate_selection_and_resumes(
             "candidate_id": "job-001-cand-aggressive",
             "profile": "aggressive",
             "latency_ms_median": 0.97,
+            "benchmark_passed": True,
             "rank": 1,
         },
         {
             "candidate_id": "job-001-cand-balanced",
             "profile": "balanced",
             "latency_ms_median": 1.11,
+            "benchmark_passed": True,
             "rank": 2,
         },
         {
             "candidate_id": "job-001-cand-safe",
             "profile": "safe",
             "latency_ms_median": 1.42,
+            "benchmark_passed": True,
             "rank": 3,
         },
     ]
@@ -244,6 +272,35 @@ def test_tuning_graph_interrupts_for_candidate_selection_and_resumes(
     assert final_state.tuning_status == "SELECTED"
     assert tuning_result.selection_required is True
     assert tuning_result.selected_candidate_id == "job-001-cand-balanced"
+
+
+def test_tuning_graph_final_summary_excludes_filtered_candidates(tmp_path: Path):
+    metadata_store = MetadataStore(tmp_path / "meta")
+    artifact_store = ArtifactStore(tmp_path / "artifacts")
+    graph = build_tuning_graph(
+        renderer=FakeRenderer(),
+        compile_runner=PassingCompileRunner(),
+        precision_runner=PassingPrecisionRunner(),
+        benchmark_runner=MixedBenchmarkRunner(),
+        metadata_store=metadata_store,
+        artifact_store=artifact_store,
+    )
+
+    final_state = graph.invoke({"state": make_state(tmp_path)})["state"]
+    tuning_result = metadata_store.load_tuning_result("job-001")
+    safe = metadata_store.load_tuning_candidate("job-001-cand-safe")
+
+    assert final_state.tuning_candidates == [
+        "job-001-cand-aggressive",
+        "job-001-cand-balanced",
+    ]
+    assert tuning_result.ranked_candidates == [
+        "job-001-cand-aggressive",
+        "job-001-cand-balanced",
+    ]
+    assert safe.benchmark_summary is not None
+    assert safe.benchmark_summary.benchmark_passed is False
+    assert safe.rank is None
 
 
 def test_tuning_graph_rejects_invalid_baseline_before_candidate_derivation(

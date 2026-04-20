@@ -227,6 +227,7 @@ def build_tuning_graph(
         return {
             "state": state.model_copy(
                 update={
+                    "tuning_candidates": tuning_result.ranked_candidates,
                     "best_candidate_id": best_candidate_id,
                     "selected_candidate_id": tuning_result.selected_candidate_id,
                     "tuning_status": tuning_status,
@@ -276,6 +277,7 @@ def build_tuning_graph(
             metadata_store.save_tuning_result(tuning_result)
             state = state.model_copy(
                 update={
+                    "tuning_candidates": tuning_result.ranked_candidates,
                     "selected_candidate_id": selected_candidate_id,
                     "tuning_status": "SELECTED",
                     "rendered_files": artifact_store.list_files(state.job_id),
@@ -284,6 +286,7 @@ def build_tuning_graph(
         else:
             state = state.model_copy(
                 update={
+                    "tuning_candidates": tuning_result.ranked_candidates,
                     "selected_candidate_id": tuning_result.selected_candidate_id,
                     "tuning_status": "COMPLETED"
                     if tuning_result.best_candidate_id is not None

@@ -87,6 +87,7 @@ def build_performance_candidate_review_interrupt(
                     "candidate_id": candidate.candidate_id,
                     "profile": candidate.profile,
                     "latency_ms_median": candidate.benchmark_summary.latency_ms_median,
+                    "benchmark_passed": candidate.benchmark_summary.benchmark_passed,
                     "rank": candidate.rank,
                 }
                 for candidate in ranked_candidates
