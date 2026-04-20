@@ -3,6 +3,7 @@ from platforms.ascendc_operator_platform.app.models.hitl import (
     InterruptOption,
 )
 from platforms.ascendc_operator_platform.app.models.job_state import OperatorJobState
+from platforms.ascendc_operator_platform.app.models.tuning import TuningCandidate
 
 
 def build_platform_selection_interrupt(
@@ -55,5 +56,41 @@ def build_large_change_interrupt(state: OperatorJobState) -> InterruptEnvelope:
             "op_name": state.request.op_name,
             "review_flags": state.review_flags,
             "last_failure_code": state.last_failure_code,
+        },
+    )
+
+
+def build_performance_candidate_review_interrupt(
+    state: OperatorJobState,
+    ranked_candidates: list[TuningCandidate],
+) -> InterruptEnvelope:
+    return InterruptEnvelope(
+        interrupt_type="performance_candidate_review",
+        job_id=state.job_id,
+        title="Select tuning candidate",
+        message="Review benchmarked candidates and choose the tuning profile to keep.",
+        options=[
+            InterruptOption(
+                id=candidate.candidate_id,
+                label=f"{candidate.profile} ({candidate.benchmark_summary.latency_ms_median:.3f} ms)",
+            )
+            for candidate in ranked_candidates
+            if candidate.benchmark_summary is not None
+        ],
+        context={
+            "op_name": state.request.op_name,
+            "best_candidate_id": ranked_candidates[0].candidate_id
+            if ranked_candidates
+            else None,
+            "ranked_candidates": [
+                {
+                    "candidate_id": candidate.candidate_id,
+                    "profile": candidate.profile,
+                    "latency_ms_median": candidate.benchmark_summary.latency_ms_median,
+                    "rank": candidate.rank,
+                }
+                for candidate in ranked_candidates
+                if candidate.benchmark_summary is not None
+            ],
         },
     )

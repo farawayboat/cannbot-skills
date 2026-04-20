@@ -8,6 +8,9 @@ class ArtifactStore:
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
 
+    def candidate_path(self, candidate_id: str, relative_path: str) -> str:
+        return str(Path("candidates") / candidate_id / relative_path)
+
     def write_text(self, job_id: str, relative_path: str, content: str) -> Path:
         target = self.root / job_id / relative_path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -19,6 +22,19 @@ class ArtifactStore:
             job_id,
             relative_path,
             json.dumps(payload, indent=2, ensure_ascii=False),
+        )
+
+    def write_candidate_json(
+        self,
+        job_id: str,
+        candidate_id: str,
+        relative_path: str,
+        payload: dict[str, object],
+    ) -> Path:
+        return self.write_json(
+            job_id,
+            self.candidate_path(candidate_id, relative_path),
+            payload,
         )
 
     def clear_job(self, job_id: str) -> None:
