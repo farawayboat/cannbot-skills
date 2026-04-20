@@ -23,6 +23,7 @@ def load_json(path: Path) -> dict[str, Any]:
 def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[str, Any] | None) -> list[str]:
     errors: list[str] = []
     mode = str(state.get("mode") or "")
+    strategy = str(state.get("strategy") or merged.get("strategy") or "").strip()
     rounds = state.get("rounds") or []
     if not rounds:
         errors.append("state must contain at least one round before closeout")
@@ -53,6 +54,24 @@ def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[s
         next_action = str(latest_round.get("next_round_action") or "").strip()
         if next_action in {"ready_to_close", "memory_write_pattern"}:
             errors.append("candidate_fixed cannot skip clean recheck and close directly")
+
+    if strategy == "decomposition-first":
+        target_case = state.get("target_case") or merged.get("target_case") or {}
+        coverage = state.get("decomposition_coverage") or merged.get("decomposition_coverage") or []
+        first_failing_unit = merged.get("first_failing_unit") or {}
+        assembly_readiness = merged.get("assembly_readiness") or {}
+
+        if not isinstance(target_case, dict) or not str(target_case.get("case_id") or "").strip():
+            errors.append("decomposition-first closeout requires target case")
+
+        if not isinstance(coverage, list) or not coverage:
+            errors.append("decomposition-first closeout requires decomposition coverage")
+
+        if not isinstance(first_failing_unit, dict) or not str(first_failing_unit.get("unit_id") or "").strip():
+            errors.append("first failing unit must be recorded")
+
+        if not isinstance(assembly_readiness, dict) or not str(assembly_readiness.get("status") or "").strip():
+            errors.append("assembly readiness must be recorded")
 
     return errors
 

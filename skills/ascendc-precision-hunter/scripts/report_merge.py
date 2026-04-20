@@ -147,6 +147,179 @@ def build_bullet_block(items: list[str], empty_message: str) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
+def normalize_decomposition_coverage(items: Any) -> list[dict[str, Any]]:
+    if not isinstance(items, list):
+        return []
+
+    coverage: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        entry = dict(item)
+        entry["unit_id"] = str(entry.get("unit_id") or "").strip()
+        entry["unit_kind"] = str(entry.get("unit_kind") or "").strip()
+        entry["case_id"] = str(entry.get("case_id") or "").strip()
+        entry["contract_level"] = str(entry.get("contract_level") or "").strip()
+        entry["status"] = str(entry.get("status") or "untested").strip().lower() or "untested"
+        entry["evidence_ref"] = str(entry.get("evidence_ref") or "").strip()
+        owner_round = entry.get("owner_round")
+        if isinstance(owner_round, str) and owner_round.isdigit():
+            entry["owner_round"] = int(owner_round)
+        coverage.append(entry)
+    return coverage
+
+
+def _format_unit(entry: dict[str, Any]) -> str:
+    bits = [
+        str(entry.get("unit_id") or "").strip(),
+        str(entry.get("unit_kind") or "").strip(),
+        str(entry.get("case_id") or "").strip(),
+    ]
+    bits = [bit for bit in bits if bit]
+    if not bits:
+        return "unit"
+
+    label = " / ".join(bits)
+    contract_level = str(entry.get("contract_level") or "").strip()
+    status = str(entry.get("status") or "").strip()
+    details: list[str] = []
+    if contract_level:
+        details.append(contract_level)
+    if status:
+        details.append(status)
+    owner_round = entry.get("owner_round")
+    if owner_round not in (None, ""):
+        details.append(f"round {owner_round}")
+    evidence_ref = str(entry.get("evidence_ref") or "").strip()
+    if evidence_ref:
+        details.append(f"evidence: {evidence_ref}")
+    if details:
+        return f"{label} ({'; '.join(details)})"
+    return label
+
+
+def choose_first_by_status(coverage: list[dict[str, Any]], status: str) -> dict[str, Any]:
+    for item in coverage:
+        if str(item.get("status") or "").strip().lower() == status:
+            return item
+    return {}
+
+
+def choose_all_passed_prefix(coverage: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    prefix: list[dict[str, Any]] = []
+    for item in coverage:
+        if str(item.get("status") or "").strip().lower() == "passed":
+            prefix.append(item)
+            continue
+        break
+    return prefix
+
+
+def choose_blocked_units(coverage: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [item for item in coverage if str(item.get("status") or "").strip().lower() == "blocked"]
+
+
+def choose_synthetic_risks(coverage: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        item
+        for item in coverage
+        if str(item.get("contract_level") or "").strip().lower() == "synthetic stand-in"
+    ]
+
+
+def build_decomposition_summary_block(
+    strategy: str,
+    target_case: Any,
+    coverage: list[dict[str, Any]],
+    first_failing_unit: dict[str, Any],
+    first_untested_unit: dict[str, Any],
+    all_passed_prefix: list[dict[str, Any]],
+    blocked_units: list[dict[str, Any]],
+) -> str:
+    if strategy != "decomposition-first":
+        return "- Decomposition-first strategy not active in this session."
+
+    target_case_obj = target_case if isinstance(target_case, dict) else {}
+    case_id = str(target_case_obj.get("case_id") or "").strip()
+    lines = [
+        f"- Target case: {case_id or 'missing'}",
+        f"- Coverage entries: {len(coverage)}",
+        f"- First failing unit: {_format_unit(first_failing_unit) if first_failing_unit else 'none recorded'}",
+        f"- First untested unit: {_format_unit(first_untested_unit) if first_untested_unit else 'none recorded'}",
+        f"- All-passed prefix: {', '.join(item.get('unit_id', '') for item in all_passed_prefix) if all_passed_prefix else 'none'}",
+        f"- Blocked units: {', '.join(item.get('unit_id', '') for item in blocked_units) if blocked_units else 'none'}",
+    ]
+    return "\n".join(lines)
+
+
+def build_assembly_readiness(
+    strategy: str,
+    target_case: Any,
+    coverage: list[dict[str, Any]],
+    first_failing_unit: dict[str, Any],
+    blocked_units: list[dict[str, Any]],
+    synthetic_risks: list[dict[str, Any]],
+) -> dict[str, Any]:
+    target_case_obj = target_case if isinstance(target_case, dict) else {}
+    case_id = str(target_case_obj.get("case_id") or "").strip()
+    passed_units = [item for item in coverage if str(item.get("status") or "").strip().lower() == "passed"]
+    ready = (
+        strategy == "decomposition-first"
+        and bool(case_id)
+        and bool(coverage)
+        and not blocked_units
+        and not first_failing_unit
+        and bool(passed_units)
+    )
+    if not ready:
+        if strategy != "decomposition-first":
+            reason = "decomposition-first strategy is not active"
+        elif not case_id:
+            reason = "target case is missing"
+        elif not coverage:
+            reason = "decomposition coverage is missing"
+        elif first_failing_unit:
+            reason = f"first failing unit remains open: {first_failing_unit.get('unit_id', '')}"
+        elif blocked_units:
+            reason = f"blocked units remain: {', '.join(str(item.get('unit_id') or '') for item in blocked_units if item.get('unit_id'))}"
+        else:
+            reason = "no passed units are available for assembly"
+    else:
+        reason = "key units passed for the target case"
+
+    return {
+        "ready": ready,
+        "status": "ready_to_assemble" if ready else "not_ready",
+        "reason": reason,
+        "target_case": case_id,
+        "passed_units": passed_units,
+        "blocked_units": blocked_units,
+        "synthetic_risks": synthetic_risks,
+        "first_failing_unit": first_failing_unit,
+    }
+
+
+def build_assembly_readiness_block(assembly_readiness: dict[str, Any]) -> str:
+    ready = bool(assembly_readiness.get("ready"))
+    reason = str(assembly_readiness.get("reason") or "").strip()
+    target_case = str(assembly_readiness.get("target_case") or "").strip()
+    passed_units = assembly_readiness.get("passed_units") or []
+    blocked_units = assembly_readiness.get("blocked_units") or []
+    synthetic_risks = assembly_readiness.get("synthetic_risks") or []
+    first_failing_unit = assembly_readiness.get("first_failing_unit") or {}
+
+    lines = [
+        f"- Ready to assemble: {'yes' if ready else 'no'}",
+        f"- Target case: {target_case or 'missing'}",
+        f"- Reason: {reason or 'not recorded'}",
+        f"- Passed units: {', '.join(item.get('unit_id', '') for item in passed_units) if passed_units else 'none'}",
+        f"- Blocked units: {', '.join(item.get('unit_id', '') for item in blocked_units) if blocked_units else 'none'}",
+        f"- Synthetic stand-in risks: {', '.join(_format_unit(item) for item in synthetic_risks) if synthetic_risks else 'none'}",
+        f"- First failing unit: {_format_unit(first_failing_unit) if first_failing_unit else 'none recorded'}",
+    ]
+    return "\n".join(lines)
+
+
 def build_refuted_reports_block(refuted_reports: list[dict[str, Any]]) -> str:
     if not refuted_reports:
         return "- No refuted hypotheses in this round."
@@ -323,6 +496,22 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
     symptom_reclassification = build_symptom_reclassification(str(payload.get("symptom_kind", "")), scout_reports)
     attempted_patches = build_attempted_patches(hound_reports)
     verify_results = build_verify_results(hound_reports)
+    strategy = str(payload.get("strategy") or "whole-op").strip() or "whole-op"
+    target_case = payload.get("target_case") if isinstance(payload.get("target_case"), dict) else {}
+    decomposition_coverage = normalize_decomposition_coverage(payload.get("decomposition_coverage", []))
+    first_failing_unit = choose_first_by_status(decomposition_coverage, "failed")
+    first_untested_unit = choose_first_by_status(decomposition_coverage, "untested")
+    all_passed_prefix = choose_all_passed_prefix(decomposition_coverage)
+    blocked_units = choose_blocked_units(decomposition_coverage)
+    synthetic_risks = choose_synthetic_risks(decomposition_coverage)
+    assembly_readiness = build_assembly_readiness(
+        strategy,
+        target_case,
+        decomposition_coverage,
+        first_failing_unit,
+        blocked_units,
+        synthetic_risks,
+    )
 
     round_outcome = "inconclusive"
     if symptom_reclassification == "reclassify":
@@ -358,6 +547,14 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
     return {
         "session": payload.get("session", {}),
         "symptom_kind": payload.get("symptom_kind", ""),
+        "strategy": strategy,
+        "target_case": target_case,
+        "decomposition_coverage": decomposition_coverage,
+        "first_failing_unit": first_failing_unit,
+        "first_untested_unit": first_untested_unit,
+        "all_passed_prefix": all_passed_prefix,
+        "blocked_units": blocked_units,
+        "assembly_readiness": assembly_readiness,
         "status": status,
         "best_verdict": best_verdict,
         "best_hypothesis_id": str(best.get("hypothesis_id", "")),
@@ -377,6 +574,16 @@ def merge_reports(payload: dict[str, Any]) -> dict[str, Any]:
         "attempted_patches_block": build_attempted_patches_block(attempted_patches),
         "verify_results": verify_results,
         "verify_results_block": build_verify_results_block(verify_results),
+        "decomposition_summary_block": build_decomposition_summary_block(
+            strategy,
+            target_case,
+            decomposition_coverage,
+            first_failing_unit,
+            first_untested_unit,
+            all_passed_prefix,
+            blocked_units,
+        ),
+        "assembly_readiness_block": build_assembly_readiness_block(assembly_readiness),
         "round_outcome": round_outcome,
         "next_round_gate": next_round_gate,
         "next_steps": next_steps,
