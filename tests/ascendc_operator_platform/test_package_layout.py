@@ -54,5 +54,12 @@ def test_readme_mentions_tuning_endpoint_and_latency_ranking():
     )
 
     assert "POST /jobs/{job_id}/tune" in readme
+    assert "`SUCCEEDED`, renderable baseline job" in readme
+    assert "workspace/artifacts" in readme
+    assert "spec/design/codegen state" in readme
+    assert "compile/precision reports" in readme
     assert "median latency" in readme
-    assert "performance_candidate_review" in readme
+    assert "`best_candidate_id`, `selected_candidate_id`, and `tuning_status`" in readme
+    assert "when at least one candidate survives ranking" in readme
+    assert "`performance_candidate_review`" in readme
+    assert "confirm or override the default best candidate" in readme

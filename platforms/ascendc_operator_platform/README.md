@@ -58,7 +58,7 @@ The API also accepts the legacy flat body for compatibility. Resume inputs are v
 - `GET /jobs/{job_id}/history` returns summary history entries, not raw checkpoint internals.
 - `POST /jobs/{job_id}/cancel` marks `cancel_requested=true` and updates runtime/history summaries without introducing a terminal canceled status.
 - Once a job is cancellation-requested, later `POST /jobs/{job_id}/resume` and `POST /jobs/{job_id}/repair` calls are rejected with `409 Conflict`.
-- `POST /jobs/{job_id}/tune` starts tuning with the `safe`, `balanced`, or `aggressive` profile. Candidate ranking uses median latency, and the tuning flow pauses at `performance_candidate_review` for review before the best candidate is selected.
+- `POST /jobs/{job_id}/tune` runs tuning only for a `SUCCEEDED`, renderable baseline job that already has workspace/artifacts, spec/design/codegen state, and compile/precision reports in addition to passed compile and precision gates. It derives `safe`, `balanced`, and `aggressive` candidates, ranks passing candidates by median latency, exposes `best_candidate_id`, `selected_candidate_id`, and `tuning_status` in job summaries, and, when at least one candidate survives ranking, pauses at `performance_candidate_review` so the caller can confirm or override the default best candidate before final selection.
 
 ## Run tests
 
