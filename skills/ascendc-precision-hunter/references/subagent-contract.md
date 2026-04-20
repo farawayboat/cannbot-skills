@@ -14,6 +14,21 @@ If a hypothesis has no dispatched subagent, the session is not `multi-agent mode
 
 `Scout Burst` output is owned by `斥候：猎鹰`. Hypothesis pursuit is owned by `前锋：猎犬`.
 
+## Official Hunter Subagents
+
+An official hunter subagent must have:
+
+- a hunter-defined role
+- a hypothesis payload
+- a hunter-compatible prompt payload
+- an isolated workspace
+- a report path
+- a hunter-compatible structured report
+- a maximum of three attempts
+
+External specialists may assist only when wrapped as a contract-compatible adapter.
+An external specialist that is not contract-bound to the hunter role, hypothesis payload, prompt, workspace, report path, report expectations, and three-attempt limit cannot be treated as an official hunter subagent.
+
 ## Roles
 
 - `斥候：猎鹰` captures symptom-specific scout evidence, validates or refutes the current symptom kind, and recommends reclassification when the burst contradicts the active note.

@@ -81,6 +81,7 @@ Read the debug area on the host side to decide whether the input was zero, the i
 
 Before multi-agent dispatch, run one marker-first scout to prove whether the kernel entered the relevant path and to identify the first stage where signal becomes zero.
 Do not dispatch hounds on an all-zero theory until you have kernel-entry evidence and one first-zero-stage clue.
+If the output is only partially zero, or if signal disappears only after a boundary, reclassify to `numeric_mismatch` or `mixed`, then check whether the `addressing-offset overlay` should be activated.
 
 ## Reclassification Triggers
 

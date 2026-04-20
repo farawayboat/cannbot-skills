@@ -2,6 +2,18 @@
 
 This skill runs as a rigid master/subagent loop. In normal execution it is `multi-agent mode`, not a checklist-only diagnostic pass.
 
+## Skill Source Check
+
+Before the round loop starts, record:
+
+- `runtime skill source`
+- `canonical skill source`, if one exists
+- `drift status`
+
+Use one of: `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applicable`.
+If drift is present, state whether it is `drifted-but-compatible` or `drifted-risky`.
+"Loaded skill" is not sufficient; the active runtime source must be visible before the master claims strict compliance with the current project skill.
+
 ## Mode Gate
 
 1. Check whether the runtime can both dispatch subagents and isolate one workspace per hypothesis.
@@ -11,24 +23,39 @@ This skill runs as a rigid master/subagent loop. In normal execution it is `mult
 
 If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not `multi-agent mode`.
 
+## Subagent Contract Check
+
+Before dispatch, confirm that each official subagent for the round is contract-bound to the hunter role, prompt, workspace, and report schema.
+That contract check must cover the hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path/schema, and three-attempt limit before any official subagent is released.
+External specialists may assist only when wrapped as a contract-compatible adapter; otherwise they are outside the official hunter subagent set for the round.
+
 ## Multi-Agent Mode Loop
 
 1. Restore or initialize `state.json`.
-2. Record the session mode in `state.json.mode`, then classify the symptom into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`.
-3. Read relevant memory. The master agent follows the `memory` skill protocol: `Grep memory/` first, then read `memory/CATALOG.md` when the topic is broad, then open concrete candidate notes.
-4. Record the memory hits actually used in `state.json.memory_hits_used`.
-5. Run one `Scout Burst` from the active scenario note before building hypotheses or dispatching subagents. The burst must capture the first evidence that makes the current symptom kind concrete.
-6. If the scout evidence contradicts the current symptom kind, reclassify the symptom, record why the prior classification was refuted, and return to step 2 before any dispatch.
-7. Build `3-5` mutually distinct hypotheses and organize dispatch as a `two-wave pursuit`.
-   In practice, build 3-5 hypotheses only after the scout burst.
-8. Prepare one isolated workspace per hypothesis.
-9. Render one prompt per hypothesis with `scripts/render_subagent_prompt.py`, including the ordered observation plan, the hard attempt limit, the recalled memory context selected by the master, and the `斥候：猎鹰` or `前锋：猎犬` role.
-10. Dispatch the first wave of `前锋：猎犬` with a hard three-attempt limit and require `attempt + verify` closure for every active hypothesis.
-11. Collect structured reports, merge them with `scripts/report_merge.py`, and use the merged verdict ordering `confirmed_fixed > confirmed_unblocked > candidate_fixed > inconclusive > refuted`.
-12. Record the round ledger with `scout_burst.summary`, `wave1_result`, `wave2_result`, `round_outcome`, and `next_round_action`.
-13. Dispatch the second wave only for surviving hypotheses, then recheck in a clean workspace before claiming `confirmed_fixed` or `confirmed_unblocked`.
-14. Run `scripts/closeout_lint.py` before any final closeout-grade claim.
-15. Write the final result back to `memory`, including counter-examples when a path fails and the refuted guidance that should survive into the session report.
+2. Record the `runtime skill source`, the `canonical skill source` when present, and the `drift status`.
+3. Record the session mode in `state.json.mode`, then classify the symptom into `numeric_mismatch`, `aic_error`, `hang_timeout`, `no_output`, or `mixed`.
+4. Read relevant memory. The master agent follows the `memory` skill protocol: `Grep memory/` first, then read `memory/CATALOG.md` when the topic is broad, then open concrete candidate notes.
+5. Record the memory hits actually used in `state.json.memory_hits_used`.
+6. Run one `Scout Burst` from the active scenario note before building hypotheses or dispatching subagents. The burst must capture the first evidence that makes the current symptom kind concrete.
+7. If the scout evidence contradicts the current symptom kind, reclassify the symptom, record why the prior classification was refuted, and return to step 3 before any dispatch.
+8. Run the `Overlay Trigger Check` after `Scout Burst` and before finalizing hypotheses.
+   - check scout evidence for cross-cutting overlays
+   - activate `addressing-offset overlay` when boundary-shaped or shifted-region evidence appears
+   - require at least one `ADDR-*` hypothesis only when that overlay is active
+   - if multiple overlays are active, keep one primary overlay and avoid duplicate same-family hypotheses
+9. Build `3-5` mutually distinct hypotheses and organize dispatch as a `two-wave pursuit`.
+   In practice, build 3-5 hypotheses only after the scout burst and any required overlay trigger check.
+10. Prepare one isolated workspace per hypothesis.
+11. Render one prompt per hypothesis with `scripts/render_subagent_prompt.py`, including the ordered observation plan, the hard attempt limit, the recalled memory context selected by the master, and the `斥候：猎鹰` or `前锋：猎犬` role.
+12. Run the `Subagent Contract Check` and confirm the selected official subagents satisfy the hunter role, hypothesis payload, prompt, workspace, report path/schema, and attempt-limit contract before dispatch.
+13. Dispatch the first wave of `前锋：猎犬` with a hard three-attempt limit and require `attempt + verify` closure for every active hypothesis.
+14. Collect structured reports, merge them with `scripts/report_merge.py`, and use the merged verdict ordering `confirmed_fixed > confirmed_unblocked > candidate_fixed > inconclusive > refuted`.
+15. Record the round ledger with `scout_burst.summary`, `wave1_result`, `wave2_result`, `round_outcome`, and `next_round_action`.
+16. Dispatch the second wave only for surviving hypotheses, then recheck in a clean workspace before claiming `confirmed_fixed` or `confirmed_unblocked`.
+17. Run `scripts/closeout_lint.py` before any final closeout-grade claim.
+18. Write the final result back to `memory`, including counter-examples when a path fails and the refuted guidance that should survive into the session report.
+
+The overlay trigger check is part of the root-cause overlay framework, not a replacement for the symptom note.
 
 ### Decomposition Gate
 
@@ -48,6 +75,7 @@ If verification fails or the symptom shifts, record the new evidence, reclassify
 ## Required Multi-Agent Mode Artifacts
 
 - a session state record with symptom kind and execution limits
+- a disclosed `runtime skill source`, `canonical skill source` when present, and `drift status` from `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applicable`
 - a session mode recorded in `state.json.mode`
 - one master-led memory recall pass that follows the `memory` skill protocol
 - selected memory hits recorded in `state.json.memory_hits_used`
@@ -56,6 +84,7 @@ If verification fails or the symptom shifts, record the new evidence, reclassify
 - a `3-5` hypothesis set with mutually distinct root-cause theories
 - a `Scout Burst` summary that identifies the active symptom before dispatch
 - one round ledger entry with `wave1_result` and `wave2_result`
+- one successful `Subagent Contract Check` for the selected official subagents before dispatch
 - one isolated workspace path per active hypothesis
 - one child report per dispatched hypothesis
 - one merged round report

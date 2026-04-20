@@ -23,6 +23,7 @@
 
 Before multi-agent dispatch, capture the exact failing runtime message, the first bad stage, and the smallest clue about the failing access or unsupported branch.
 Do not release hounds on an `aic_error` theory until you know which crash signature you are actually hunting.
+If the crash is tail-shaped, boundary-shaped, or tied to a specific block/tile transition, activate the `addressing-offset overlay`.
 
 ## Reclassification Triggers
 

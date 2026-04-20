@@ -283,7 +283,7 @@ def test_precision_hunter_requires_symptom_scout_before_multi_agent_dispatch() -
     assert "scout burst" in workflow_lower
     assert workflow_lower.index("scout burst") < workflow_lower.index("build 3-5")
     assert "reclassify" in workflow_lower
-    assert "return to step 2" in workflow_lower
+    assert "return to step 3" in workflow_lower
     assert "scout" in runtime_modes_lower
     assert "attempt + verify" in runtime_modes_lower
     assert "provisional" in runtime_modes_lower or "blocked" in runtime_modes_lower
@@ -337,6 +337,46 @@ def test_precision_hunter_wording_uses_current_multi_agent_terms() -> None:
     assert "## Full Mode Requirement" not in subagent_contract
 
 
+def test_precision_hunter_docs_require_skill_source_disclosure() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+
+    assert "runtime skill source" in skill
+    assert "canonical skill source" in skill
+    assert "drift status" in skill
+    assert "`in-sync`" in skill
+    assert "`drifted-but-compatible`" in skill
+    assert "`drifted-risky`" in skill
+    assert "`not-applicable`" in skill
+    assert "## Skill Source Check" in workflow
+    assert "`in-sync`" in workflow
+    assert "`drifted-but-compatible`" in workflow
+    assert "`drifted-risky`" in workflow
+    assert "`not-applicable`" in workflow
+    assert workflow.index("## Skill Source Check") < workflow.index("## Mode Gate")
+
+
+def test_precision_hunter_docs_require_contract_bound_official_subagents() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
+
+    assert "official subagent" in skill.lower()
+    assert "## Subagent Contract Check" in workflow
+    assert workflow.index("## Subagent Contract Check") < workflow.index("Dispatch the first wave")
+    assert "hypothesis payload" in skill
+    assert "report path" in skill
+    assert "attempt limit" in skill or "three-attempt" in skill
+    assert "hypothesis payload" in workflow
+    assert "report path/schema" in workflow
+    assert "before dispatch" in workflow
+    assert "contract-compatible adapter" in contract
+    assert "hypothesis payload" in contract
+    assert "report path" in contract
+    assert "maximum of three attempts" in contract
+    assert "cannot be treated as an official hunter subagent" in contract
+
+
 def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_closure() -> None:
     skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
@@ -366,6 +406,43 @@ def test_precision_hunter_docs_define_decomposition_first_strategy() -> None:
     assert "Target Case Propagation" in decomp
     assert "unit graph" in decomp.lower()
     assert "decomposition_coverage" in decomp
+
+
+def test_precision_hunter_docs_define_root_cause_overlay_framework() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+    overlay = (SKILL_ROOT / "references" / "addressing-offset-note.md").read_text(encoding="utf-8")
+
+    assert "root-cause overlay" in skill.lower()
+    assert "overlay trigger check" in workflow.lower()
+    assert "cross-cutting root-cause overlays" in catalog.lower()
+    assert "ADDR-1" in overlay
+    assert "addressing-offset overlay" in overlay
+
+
+def test_precision_hunter_symptom_notes_hook_addressing_overlay() -> None:
+    numeric = (SKILL_ROOT / "references" / "numeric-mismatch-note.md").read_text(encoding="utf-8")
+    all_zero = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
+    aic = (SKILL_ROOT / "references" / "aic-error-note.md").read_text(encoding="utf-8")
+
+    assert "addressing-offset overlay" in numeric
+    assert "boundary" in numeric.lower()
+    assert "addressing-offset overlay" in all_zero
+    assert "partial-zero" in all_zero.lower()
+    assert "addressing-offset overlay" in aic
+    assert "tail" in aic.lower() or "boundary" in aic.lower()
+
+
+def test_precision_hunter_catalog_lists_addr_templates() -> None:
+    catalog = (SKILL_ROOT / "references" / "hypothesis-catalog.md").read_text(encoding="utf-8")
+
+    assert "ADDR-1" in catalog
+    assert "ADDR-2" in catalog
+    assert "ADDR-3" in catalog
+    assert "ADDR-4" in catalog
+    assert "ADDR-5" in catalog
+    assert "ADDR-6" in catalog
 
 
 def test_precision_hunter_scenario_notes_define_entry_and_reclassification_rules() -> None:

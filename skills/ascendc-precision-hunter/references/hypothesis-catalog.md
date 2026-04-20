@@ -15,6 +15,17 @@ If the symptom is a black-box whole-op numeric mismatch and target-case localiza
 - `numeric_mismatch` -> [Numeric Mismatch Note](numeric-mismatch-note.md)
 - `mixed` -> start with the note for the dominant symptom, then use the next matching note if the first path is refuted
 
+## Cross-Cutting Root-Cause Overlays
+
+- `addressing-offset overlay` -> [Addressing-Offset Note](addressing-offset-note.md)
+- `addressing-offset overlay` template family
+  - `ADDR-1` base / slot mismatch
+  - `ADDR-2` bytes-vs-elements mismatch
+  - `ADDR-3` block / tile / loop offset mismatch
+  - `ADDR-4` tail valid-count mismatch
+  - `ADDR-5` copy-out destination offset mismatch
+  - `ADDR-6` alias / overlap corruption
+
 ## Decomposition-First Route
 
 Use `decomposition-first precision hunt` when the operator needs natural unit boundaries, a `first failing unit`, or `decomposition_coverage` before the assembly path is credible.

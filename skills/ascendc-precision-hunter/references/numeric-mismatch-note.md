@@ -26,6 +26,7 @@
 Before multi-agent dispatch, identify one first wrong region and one last-correct anchor that proves where the divergence begins.
 Do not dispatch hounds on a numeric mismatch theory until you can point to the first wrong region instead of only saying "the output is wrong."
 If whole-op assembly is not ready and the only evidence is final-output drift, escalate to `decomposition-first precision hunt` so the hunt can identify the `first failing unit` and propagate the same target case across the unit graph before returning to whole-op assembly work.
+When the mismatch is boundary-shaped, tail-only, shifted, or scale-dependent, activate the `addressing-offset overlay` before finalizing hypotheses.
 
 ## Reclassification Triggers
 
