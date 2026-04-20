@@ -11,6 +11,8 @@ disable-model-invocation: true
 3. **阶段门控** - 每阶段必须通过验证，方可进入下一阶段
 4. **设计锁定** - 详细设计审批后锁定，变更需审批并更新文档
 5. **测试锁定** - 测试设计审批后锁定，变更需审批并更新文档
+6. **Git Checkpoint** - 主 Agent 在各阶段完成后统一 commit + tag，作为回滚锚点（详见 [data-flow.md](resources/data-flow.md#git-checkpoint-对照表)）
+7. **分支合回** - 每个算子在独立分支 `ops/{operator_name}` 上开发，完成后合回主线
 
 ## 主 Agent 职责边界
 
@@ -198,6 +200,8 @@ graph TB
 - [ ] 开发日志`ops/{operator_name}/docs/LOG.md`已创建并记录需求
 - [ ] 问题记录目录`ops/{operator_name}/issues/`已创建
 
+**Git 操作**：`git checkout -b ops/{operator_name} && git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 1.1 开发准备完成"`
+
 ## 1.2 需求分析
 
 **进入条件**：1.1 开发准备 Checklist 完成
@@ -209,6 +213,8 @@ graph TB
 - [ ] aclnnAPI 接口文档已生成
 
 **⛔ CP1 用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
+
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 需求分析完成" && git tag ops/{operator_name}/requirements-approved`
 
 ## 1.3 方案设计
 
@@ -230,6 +236,8 @@ graph TB
 - [ ] 测试用例表已生成
 
 **⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计 + 迭代执行计划的路径，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
+
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 方案设计与测试设计完成" && git tag ops/{operator_name}/design-approved`
 
 ---
 
@@ -330,6 +338,8 @@ graph TB
 - 在"开发记录"区追加 2-3 行摘要（时间 + 阶段 + 关键结论）
 - 执行 **[通用检查项 → 问题分离检查](#通用检查项)**
 
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 迭代一验收通过" && git tag ops/{operator_name}/iter1-passed`
+
 ---
 
 ## 迭代二：策略整合
@@ -410,6 +420,8 @@ graph TB
 - 在"开发记录"区追加 2-3 行摘要（时间 + 阶段 + 关键结论）
 - 执行 **[通用检查项 → 问题分离检查](#通用检查项)**
 
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 迭代二验收通过" && git tag ops/{operator_name}/iter2-passed`
+
 ---
 
 ## 迭代三：全量覆盖
@@ -484,6 +496,8 @@ graph TB
 - 在"开发记录"区追加 2-3 行摘要（时间 + 阶段 + 关键结论）
 - 执行 **[通用检查项 → 问题分离检查](#通用检查项)**
 
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 迭代三验收通过" && git tag ops/{operator_name}/iter3-passed`
+
 ---
 
 # 阶段二与阶段三之间：PyTorch ST 测试开发
@@ -511,6 +525,8 @@ graph TB
 **主 Agent 日志更新**：
 - 更新 LOG.md "开发状态"表格中 C 任务状态
 
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "test({operator_name}): PyTorch ST测试开发完成"`
+
 ---
 
 # 阶段三：验收阶段
@@ -527,6 +543,8 @@ graph TB
 
 **⚪ CP3 用户确认**：向用户展示验收结果，询问是否继续性能验收
 
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 精度验收通过" && git tag ops/{operator_name}/precision-passed`
+
 ## 3.2 性能达标验收（可选）
 
 **进入条件**：3.1 精度验收通过（`precision-report.md` 状态 = ✅通过），且需求文档包含性能指标
@@ -538,6 +556,8 @@ graph TB
 **说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
 
 **⚪ CP4 用户确认**：向用户展示性能验收结果，询问是否进入上库阶段
+
+**Git 操作**（仅当执行性能验收时）：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 性能验收通过" && git tag ops/{operator_name}/performance-passed`
 
 **主 Agent 日志更新**：
 - 更新 LOG.md "开发状态"表格中对应任务的状态（⬜ → ✅）+ 填写完成时间
@@ -559,6 +579,8 @@ graph TB
 - [ ] 算子 README.md 已生成
 - [ ] 调用示例代码已生成（examples/目录）
 - [ ] 调用示例代码编译运行通过
+
+> **Git 说明**：4.1 和 4.2 的变更随 4.3 统一提交。
 
 ## 4.2 代码检视
 
@@ -584,6 +606,8 @@ graph TB
 - 更新"交付物清单"中新增文件的路径和状态
 - 在"开发记录"区追加 2-3 行摘要（时间 + 阶段 + 关键结论）
 - 执行 **[通用检查项 → 问题分离检查](#通用检查项)**
+
+**Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 上库完成" && git tag ops/{operator_name}/done && git checkout main && git merge ops/{operator_name} --no-ff -m "feat({operator_name}): 合并算子开发分支" && git checkout ops/{operator_name}`
 
 ---
 

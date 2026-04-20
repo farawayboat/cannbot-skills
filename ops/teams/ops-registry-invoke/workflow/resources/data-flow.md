@@ -141,3 +141,33 @@ TEST.md
 
 - 技能入口：`skills/ops-precision-standard/SKILL.md`
 - 根据算子计算类型（浮点/整数/量化/随机数/非计算）和数据类型（FP16/FP32/BF16/INT 等）选择对应标准文档
+
+---
+
+## Git Checkpoint 对照表
+
+> 集中式管理：主 Agent 统一执行 git commit + tag，Subagent 不操作 git
+> 分支策略：每个算子在独立分支 `ops/{operator_name}` 上开发，1.1 阶段创建，4.3 完成后合回主线
+
+### Tag 命名规范
+
+| Tag | 触发时机 | 说明 |
+|-----|---------|------|
+| `ops/{operator_name}/requirements-approved` | CP1 确认通过 | 需求锁定 |
+| `ops/{operator_name}/design-approved` | CP2 确认通过 | 设计锁定 |
+| `ops/{operator_name}/iter1-passed` | 迭代一验收通过 | 回滚锚点 |
+| `ops/{operator_name}/iter2-passed` | 迭代二验收通过 | 回滚锚点 |
+| `ops/{operator_name}/iter3-passed` | 迭代三验收通过 | 回滚锚点 |
+| `ops/{operator_name}/precision-passed` | 精度验收通过 | |
+| `ops/{operator_name}/performance-passed` | 性能验收通过 | 可选 |
+| `ops/{operator_name}/done` | 4.3 上库完成 | 最终交付，合回主线 |
+
+### Commit 消息规范
+
+| 格式 | 示例 |
+|------|------|
+| `feat({operator_name}): {描述}` | `feat(abs_ex): 迭代一验收通过` |
+| `fix({operator_name}): {描述}` | `fix(abs_ex): 修复 FP16 精度越界` |
+| `test({operator_name}): {描述}` | `test(abs_ex): PyTorch ST测试开发完成` |
+| `docs({operator_name}): {描述}` | `docs(abs_ex): 补充 README 调用示例` |
+| `revert({operator_name}): 回退到 {tag}` | `revert(abs_ex): 回退到 iter2-passed` |

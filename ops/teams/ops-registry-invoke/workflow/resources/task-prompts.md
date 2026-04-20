@@ -70,6 +70,8 @@
 **注意**：Subagent 不直接修改 LOG.md，由主 Agent 汇总后按模板结构更新。
 **强制**：如有复杂问题但 issue 文件不存在，主 Agent 必须拒绝该日志摘要并要求 Subagent 创建。
 
+**主 Agent Git 操作**：基于日志摘要中的「新增文件」列表执行 `git add` + `git commit`，Checkpoint 点额外执行 `git tag`（详见 [SKILL.md](../SKILL.md) 各阶段「Git 操作」段）。
+
 **拒绝恢复流程**：
 1. 主 Agent 检查 Subagent 【日志摘要】中的问题链接
 2. 如 issue 文件不存在，通知 Subagent 创建
