@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import subprocess
 import sys
@@ -90,19 +91,62 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     )
 
     fragment_root = out_dir / "copy_demo"
+    assert (fragment_root / "CMakeLists.txt").exists()
+    assert (fragment_root / "build.sh").exists()
+    assert (fragment_root / "main.cpp").exists()
     assert (fragment_root / "copy_demo.asc").exists()
     assert not (fragment_root / "copy_demo_kernel.cpp").exists()
+    assert (fragment_root / "scripts" / "gen_data.py").exists()
+    assert (fragment_root / "scripts" / "verify_result.py").exists()
     assert (fragment_root / "case_registry.json").exists()
     assert (fragment_root / "validation_report.md").exists()
+    assert (fragment_root / "cases" / "smoke.json").exists()
+    assert (fragment_root / "cases" / "target.json").exists()
     assert (fragment_root / "input").is_dir()
     assert (fragment_root / "output").is_dir()
 
 
-def test_remote_profile_source_declares_fragment_profile_contract() -> None:
+def _load_fragment_direct_invoke_profile():
+    spec = spec_from_file_location("remote_profiles.fragment_direct_invoke", REMOTE_PROFILE)
+    module = module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) -> None:
     assert REMOTE_PROFILE.exists()
-    text = REMOTE_PROFILE.read_text(encoding="utf-8")
-    assert "def build_fragment_direct_invoke_target" in text
-    assert 'register_profile_builder("fragment_direct_invoke"' in text
-    assert "case_registry.json" in text
-    assert "remote_run_report.json" in text
-    assert '"fragment"' in text or "'fragment'" in text
+    run_ok(
+        str(GENERATOR),
+        "--output-root",
+        str(tmp_path),
+        "--op-name",
+        "demo_op",
+        "--fragment-name",
+        "compute_demo",
+        "--fragment-kind",
+        "existing-fragment",
+        "--kernel-style",
+        "split-main-kernel",
+        "--inputs",
+        "x:float32:ND",
+        "--outputs",
+        "y:float32:ND",
+        "--smoke-case",
+        json.dumps({"case_id": "smoke", "shape": {"bs": 8}, "seed": 13}),
+        "--target-case",
+        json.dumps({"case_id": "target", "shape": {"bs": 3079}, "seed": 43}),
+    )
+
+    profile_module = _load_fragment_direct_invoke_profile()
+    assert hasattr(profile_module, "build_profile")
+    profile = profile_module.build_profile(tmp_path, "/remote/base", "fragment", "compute_demo", "target")
+
+    assert profile["local_root"] == str(tmp_path / "compute_demo")
+    assert profile["remote_root"] == "/remote/base/fragment-direct-invoke/compute_demo"
+    assert profile["gen_cmd"] == "python3 scripts/gen_data.py --case target"
+    assert profile["run_cmd"] == "./build/compute_demo"
+    assert profile["verify_cmd"] == "python3 scripts/verify_result.py"
+    assert profile["output_dir"] == "output"
+    assert profile["report_name"] == "remote_run_report.json"
