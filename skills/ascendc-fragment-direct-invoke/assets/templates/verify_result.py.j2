@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 
 def main() -> int:
     base = Path(__file__).resolve().parent.parent
-    expected_path = base / "input" / "expected_result.txt"
-    actual_path = base / "output" / "result.txt"
+    manifest = json.loads((base / "unit_manifest.json").read_text(encoding="utf-8"))
+    outputs = manifest["outputs"]
     selected_case_path = base / "input" / "selected_case.json"
     assert selected_case_path.exists(), selected_case_path
-    assert expected_path.exists(), expected_path
-    assert actual_path.exists(), actual_path
-    expected = expected_path.read_text(encoding="utf-8")
-    actual = actual_path.read_text(encoding="utf-8")
-    assert actual == expected, f"result mismatch\nexpected:\n{expected}\nactual:\n{actual}"
-    print("verify placeholder passed")
+    for tensor in outputs:
+        expected_path = base / "input" / f"golden_{tensor['name']}.txt"
+        actual_path = base / "output" / f"{tensor['name']}.txt"
+        assert expected_path.exists(), expected_path
+        assert actual_path.exists(), actual_path
+        expected = expected_path.read_text(encoding="utf-8")
+        actual = actual_path.read_text(encoding="utf-8")
+        assert actual == expected, (
+            f"{tensor['name']} mismatch\nexpected:\n{expected}\nactual:\n{actual}"
+        )
+    print(f"verify scaffold contract passed ({len(outputs)} outputs)")
     return 0
 
 

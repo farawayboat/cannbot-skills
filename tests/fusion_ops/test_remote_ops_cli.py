@@ -464,7 +464,7 @@ def test_parse_env_item_rejects_invalid_format():
         )
 
 
-def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp_path):
+def test_resolve_target_supports_fragment_direct_invoke_profile(tmp_path):
     remote_ops = _load_remote_ops()
     generator = (
         REPO_ROOT
@@ -492,16 +492,33 @@ def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp
             "--outputs",
             "y:float32:ND",
             "--smoke-case",
-            json.dumps({"case_id": "smoke", "shape": {"bs": 8}, "seed": 13}),
+            json.dumps(
+                {
+                    "case_id": "smoke",
+                    "shape": {"bs": 8},
+                    "seed": 13,
+                    "dtype": "float32",
+                    "layout": "ND",
+                    "tolerances": {"rtol": 1e-5, "atol": 1e-6},
+                }
+            ),
             "--target-case",
-            json.dumps({"case_id": "target", "shape": {"bs": 3079}, "seed": 43}),
+            json.dumps(
+                {
+                    "case_id": "target",
+                    "shape": {"bs": 3079},
+                    "seed": 43,
+                    "dtype": "float32",
+                    "layout": "ND",
+                    "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+                }
+            ),
         ],
         cwd=str(REPO_ROOT),
         text=True,
         capture_output=True,
         check=True,
     )
-    monkeypatch.chdir(tmp_path)
     transport = FakeTransport(project_base="/remote/project")
 
     target = remote_ops.resolve_target(
@@ -509,6 +526,7 @@ def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp
         "fragment",
         "compute_demo",
         transport,
+        project_root=tmp_path,
     )
 
     assert target.profile == "fragment_direct_invoke"
@@ -516,3 +534,81 @@ def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp
     assert target.remote_root == "/remote/project/remote_ops/fragment-direct-invoke/compute_demo"
     assert target.gen_stage is not None
     assert target.gen_stage.command == "python3 scripts/gen_data.py --case {case}"
+
+
+def test_prepare_accepts_explicit_project_root_for_fragment_direct_invoke(monkeypatch, tmp_path):
+    remote_ops = _load_remote_ops()
+    generator = (
+        REPO_ROOT
+        / "skills"
+        / "ascendc-fragment-direct-invoke"
+        / "scripts"
+        / "generate_fragment_scaffold.py"
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(generator),
+            "--output-root",
+            str(tmp_path),
+            "--op-name",
+            "demo_op",
+            "--fragment-name",
+            "compute_demo",
+            "--fragment-kind",
+            "existing-fragment",
+            "--kernel-style",
+            "split-main-kernel",
+            "--inputs",
+            "x:float32:ND",
+            "--outputs",
+            "y:float32:ND",
+            "--smoke-case",
+            json.dumps(
+                {
+                    "case_id": "smoke",
+                    "shape": {"bs": 8},
+                    "seed": 13,
+                    "dtype": "float32",
+                    "layout": "ND",
+                    "tolerances": {"rtol": 1e-5, "atol": 1e-6},
+                }
+            ),
+            "--target-case",
+            json.dumps(
+                {
+                    "case_id": "target",
+                    "shape": {"bs": 3079},
+                    "seed": 43,
+                    "dtype": "float32",
+                    "layout": "ND",
+                    "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+                }
+            ),
+        ],
+        cwd=str(REPO_ROOT),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+    transport = FakeTransport(project_base="/remote/project")
+    monkeypatch.setattr(remote_ops, "build_transport", lambda *_args, **_kwargs: transport)
+
+    exit_code = remote_ops.main(
+        [
+            "--profile",
+            "fragment_direct_invoke",
+            "--project-root",
+            str(tmp_path),
+            "prepare",
+            "fragment",
+            "compute_demo",
+        ]
+    )
+
+    assert exit_code == 0
+    assert any(
+        call[0] == "rsync" and call[1] == str(tmp_path / "compute_demo")
+        for call in transport.calls
+    )

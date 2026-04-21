@@ -40,12 +40,34 @@ def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
         "split-main-kernel",
         "--inputs",
         "x:float32:ND",
+        "--inputs",
+        "w:float32:ND",
         "--outputs",
         "y:float32:ND",
+        "--outputs",
+        "z:float32:ND",
         "--smoke-case",
-        json.dumps({"case_id": "smoke", "shape": {"bs": 8, "d": 128}, "seed": 13}),
+        json.dumps(
+            {
+                "case_id": "smoke",
+                "shape": {"bs": 8, "d": 128},
+                "seed": 13,
+                "dtype": "float32",
+                "layout": "ND",
+                "tolerances": {"rtol": 1e-5, "atol": 1e-6},
+            }
+        ),
         "--target-case",
-        json.dumps({"case_id": "target", "shape": {"bs": 3079, "d": 4096}, "seed": 43}),
+        json.dumps(
+            {
+                "case_id": "target",
+                "shape": {"bs": 3079, "d": 4096},
+                "seed": 43,
+                "dtype": "float32",
+                "layout": "ND",
+                "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+            }
+        ),
     )
 
     fragment_root = out_dir / "compute_demo"
@@ -68,12 +90,20 @@ def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
     assert manifest["op_name"] == "demo_op"
     assert manifest["fragment_name"] == "compute_demo"
     assert manifest["kernel_style"] == "split-main-kernel"
+    assert [tensor["name"] for tensor in manifest["inputs"]] == ["x", "w"]
+    assert [tensor["name"] for tensor in manifest["outputs"]] == ["y", "z"]
 
     run_ok(str(fragment_root / "build.sh"), cwd=fragment_root)
     run_ok(str(fragment_root / "scripts" / "gen_data.py"), "--case", "target", cwd=fragment_root)
     run_ok(str(fragment_root / "build" / "compute_demo"), cwd=fragment_root)
     verify = run_ok(str(fragment_root / "scripts" / "verify_result.py"), cwd=fragment_root)
-    assert "verify placeholder passed" in verify.stdout
+    assert (fragment_root / "input" / "x.txt").exists()
+    assert (fragment_root / "input" / "w.txt").exists()
+    assert (fragment_root / "input" / "golden_y.txt").exists()
+    assert (fragment_root / "input" / "golden_z.txt").exists()
+    assert (fragment_root / "output" / "y.txt").exists()
+    assert (fragment_root / "output" / "z.txt").exists()
+    assert "verify scaffold contract passed" in verify.stdout
 
 
 def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
@@ -96,9 +126,27 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
         "--outputs",
         "y:float16:ND",
         "--smoke-case",
-        json.dumps({"case_id": "smoke", "shape": {"n": 16}, "seed": 7}),
+        json.dumps(
+            {
+                "case_id": "smoke",
+                "shape": {"n": 16},
+                "seed": 7,
+                "dtype": "float16",
+                "layout": "ND",
+                "tolerances": {"rtol": 1e-3, "atol": 1e-4},
+            }
+        ),
         "--target-case",
-        json.dumps({"case_id": "target", "shape": {"n": 3079}, "seed": 11}),
+        json.dumps(
+            {
+                "case_id": "target",
+                "shape": {"n": 3079},
+                "seed": 11,
+                "dtype": "float16",
+                "layout": "ND",
+                "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+            }
+        ),
     )
 
     fragment_root = out_dir / "copy_demo"
@@ -127,7 +175,10 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     run_ok(str(fragment_root / "scripts" / "gen_data.py"), "--case", "smoke", cwd=fragment_root)
     run_ok(str(fragment_root / "build" / "copy_demo"), cwd=fragment_root)
     verify = run_ok(str(fragment_root / "scripts" / "verify_result.py"), cwd=fragment_root)
-    assert "verify placeholder passed" in verify.stdout
+    assert (fragment_root / "input" / "x.txt").exists()
+    assert (fragment_root / "input" / "golden_y.txt").exists()
+    assert (fragment_root / "output" / "y.txt").exists()
+    assert "verify scaffold contract passed" in verify.stdout
 
 
 def _load_fragment_direct_invoke_profile():
@@ -175,9 +226,27 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
         "--outputs",
         "y:float32:ND",
         "--smoke-case",
-        json.dumps({"case_id": "smoke", "shape": {"bs": 8}, "seed": 13}),
+        json.dumps(
+            {
+                "case_id": "smoke",
+                "shape": {"bs": 8},
+                "seed": 13,
+                "dtype": "float32",
+                "layout": "ND",
+                "tolerances": {"rtol": 1e-5, "atol": 1e-6},
+            }
+        ),
         "--target-case",
-        json.dumps({"case_id": "target", "shape": {"bs": 3079}, "seed": 43}),
+        json.dumps(
+            {
+                "case_id": "target",
+                "shape": {"bs": 3079},
+                "seed": 43,
+                "dtype": "float32",
+                "layout": "ND",
+                "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+            }
+        ),
     )
 
     profiles = _load_profiles_package()
@@ -215,3 +284,44 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
     )
     assert direct_profile.local_root == tmp_path / "compute_demo"
     assert direct_profile.remote_root == "/remote/base/fragment-direct-invoke/compute_demo"
+
+
+def test_generator_rejects_cases_missing_required_fields(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(GENERATOR),
+            "--output-root",
+            str(tmp_path),
+            "--op-name",
+            "demo_op",
+            "--fragment-name",
+            "broken_demo",
+            "--fragment-kind",
+            "existing-fragment",
+            "--kernel-style",
+            "split-main-kernel",
+            "--inputs",
+            "x:float32:ND",
+            "--outputs",
+            "y:float32:ND",
+            "--smoke-case",
+            json.dumps({"case_id": "smoke", "shape": {"bs": 8}, "seed": 13}),
+            "--target-case",
+            json.dumps(
+                {
+                    "case_id": "target",
+                    "shape": {"bs": 3079},
+                    "seed": 43,
+                    "dtype": "float32",
+                    "layout": "ND",
+                    "tolerances": {"rtol": 5e-3, "atol": 5e-4},
+                }
+            ),
+        ],
+        cwd=str(REPO_ROOT),
+        text=True,
+        capture_output=True,
+    )
+    assert result.returncode != 0
+    assert "missing required case fields" in result.stderr

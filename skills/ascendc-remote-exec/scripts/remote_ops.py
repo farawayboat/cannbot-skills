@@ -62,7 +62,9 @@ def build_transport(config_path: str | None = None) -> SshTransport:
     return SshTransport(load_remote_config(config_path or _find_default_config()))
 
 
-def _resolve_profile_project_root(profile: str) -> Path:
+def _resolve_profile_project_root(profile: str, project_root: str | Path | None = None) -> Path:
+    if project_root is not None:
+        return Path(project_root)
     if profile == "fragment_direct_invoke":
         return Path.cwd()
     try:
@@ -77,9 +79,10 @@ def resolve_target(
     name: str,
     transport: SshTransport,
     *,
+    project_root: str | Path | None = None,
     remote_suffix: str | None = None,
 ) -> TargetSpec:
-    project_root = _resolve_profile_project_root(profile)
+    project_root = _resolve_profile_project_root(profile, project_root)
     builder = get_profile_builder(profile)
     target = builder(
         project_root,
@@ -116,6 +119,7 @@ def _normalize_argv(argv: list[str]) -> list[str]:
     options_with_value = {
         "--config",
         "--profile",
+        "--project-root",
         "--case",
         "--run-cmd",
         "--verify-cmd",
@@ -421,6 +425,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Shared SSH remote runner")
     parser.add_argument("--config", default=None)
     parser.add_argument("--profile", required=True)
+    parser.add_argument("--project-root", default=None)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     probe_parser = subparsers.add_parser("probe")
@@ -472,6 +477,7 @@ def main(argv: list[str] | None = None) -> int:
             args.kind,
             args.name,
             transport,
+            project_root=args.project_root,
             remote_suffix=getattr(args, "remote_suffix", None),
         )
 

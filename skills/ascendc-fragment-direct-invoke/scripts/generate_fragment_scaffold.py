@@ -4,11 +4,34 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import re
+
+
+REQUIRED_CASE_FIELDS = ("case_id", "shape", "seed", "dtype", "layout", "tolerances")
 
 
 def parse_tensor(spec: str) -> dict[str, str]:
     name, dtype, layout = spec.split(":", 2)
     return {"name": name, "dtype": dtype, "layout": layout}
+
+
+def sanitize_identifier(name: str) -> str:
+    identifier = re.sub(r"\W+", "_", name)
+    if not identifier:
+        return "tensor"
+    if identifier[0].isdigit():
+        return f"tensor_{identifier}"
+    return identifier
+
+
+def validate_case(label: str, case: dict[str, object]) -> None:
+    missing = [field for field in REQUIRED_CASE_FIELDS if field not in case]
+    if missing:
+        raise ValueError(f"{label} missing required case fields: {', '.join(missing)}")
+    if not isinstance(case["shape"], dict) or not case["shape"]:
+        raise ValueError(f"{label} shape must be a non-empty object")
+    if not isinstance(case["tolerances"], dict) or not case["tolerances"]:
+        raise ValueError(f"{label} tolerances must be a non-empty object")
 
 
 def render_value(value: object) -> str:
@@ -32,6 +55,32 @@ def write_file(path: Path, content: str) -> None:
 def mark_executable(path: Path) -> None:
     mode = path.stat().st_mode
     path.chmod(mode | 0o111)
+
+
+def build_cpp_blocks(fragment_name: str, inputs: list[dict[str, str]], outputs: list[dict[str, str]]) -> dict[str, str]:
+    input_reads: list[str] = []
+    payload_terms: list[str] = []
+    output_writes: list[str] = []
+    for tensor in inputs:
+        var_name = sanitize_identifier(tensor["name"])
+        input_reads.append(
+            f'        const std::string input_{var_name} = ReadTextFile("input/{tensor["name"]}.txt");'
+        )
+        payload_terms.append(f'            std::string("{tensor["name"]}=") + input_{var_name}')
+    for tensor in outputs:
+        output_writes.append(
+            f'        WriteTextFile("output/{tensor["name"]}.txt", '
+            f'{fragment_name}_kernel_render_output("{tensor["name"]}", combined_payload));'
+        )
+    return {
+        "kernel_render_decl": (
+            f"std::string {fragment_name}_kernel_render_output("
+            "const std::string& output_name, const std::string& combined_payload);"
+        ),
+        "input_read_block": "\n".join(input_reads),
+        "combined_payload_terms": ",\n".join(payload_terms),
+        "output_write_block": "\n".join(output_writes),
+    }
 
 
 def main() -> int:
@@ -61,13 +110,17 @@ def main() -> int:
 
     smoke_case = json.loads(args.smoke_case)
     target_case = json.loads(args.target_case)
+    validate_case("smoke_case", smoke_case)
+    validate_case("target_case", target_case)
+    inputs = [parse_tensor(item) for item in args.inputs]
+    outputs = [parse_tensor(item) for item in args.outputs]
     context = {
         "op_name": args.op_name,
         "fragment_name": args.fragment_name,
         "fragment_kind": args.fragment_kind,
         "kernel_style": args.kernel_style,
-        "inputs": [parse_tensor(item) for item in args.inputs],
-        "outputs": [parse_tensor(item) for item in args.outputs],
+        "inputs": inputs,
+        "outputs": outputs,
         "smoke_case": smoke_case,
         "target_case": target_case,
         "smoke_case_id": smoke_case["case_id"],
@@ -78,17 +131,8 @@ def main() -> int:
         "main_extra_include": f'#include "{args.fragment_name}.asc"'
         if args.kernel_style == "asc-single-file"
         else "",
-        "kernel_forward_decl": (
-            f"std::string {args.fragment_name}_kernel_runtime_tag();"
-            if args.kernel_style == "split-main-kernel"
-            else ""
-        ),
-        "runtime_tag_expr": (
-            f'{args.fragment_name}_kernel_runtime_tag()'
-            if args.kernel_style == "split-main-kernel"
-            else '"asc-single-file"'
-        ),
     }
+    context.update(build_cpp_blocks(args.fragment_name, inputs, outputs))
 
     files = {
         "CMakeLists.txt": "CMakeLists.txt.j2",

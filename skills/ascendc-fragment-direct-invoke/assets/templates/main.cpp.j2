@@ -4,19 +4,15 @@
 #include "data_utils.h"
 {{ main_extra_include }}
 
-{{ kernel_forward_decl }}
+{{ kernel_render_decl }}
 
 int main() {
     try {
-        const std::string payload = ReadTextFile("input/payload.txt");
-        const std::string expected = ReadTextFile("input/expected_result.txt");
-        const std::string kernel_signal = {{ runtime_tag_expr }};
-        const std::string actual = payload + "runtime_tag={{ kernel_style }}\n" + "kernel_signal=" + kernel_signal + "\n";
-        WriteTextFile("output/result.txt", actual);
-        if (actual != expected) {
-            std::cerr << "generated output does not match expected scaffold contract" << std::endl;
-            return 2;
-        }
+{{ input_read_block }}
+        const std::string combined_payload = JoinTextFragments({
+{{ combined_payload_terms }}
+        });
+{{ output_write_block }}
         std::cout << "{{ fragment_name }}" << std::endl;
         return 0;
     } catch (const std::exception& exc) {

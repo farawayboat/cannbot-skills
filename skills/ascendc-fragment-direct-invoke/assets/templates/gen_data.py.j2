@@ -6,6 +6,25 @@ import json
 from pathlib import Path
 
 
+INPUTS = {{ inputs }}
+OUTPUTS = {{ outputs }}
+
+
+def render_input_payload(tensor: dict[str, str], case: dict[str, object]) -> str:
+    return json.dumps(
+        {
+            "tensor": tensor["name"],
+            "dtype": tensor["dtype"],
+            "layout": tensor["layout"],
+            "case_id": case["case_id"],
+            "shape": case["shape"],
+            "seed": case["seed"],
+        },
+        indent=2,
+        sort_keys=True,
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--case", required=True)
@@ -15,17 +34,20 @@ def main() -> int:
     manifest = json.loads((base / "unit_manifest.json").read_text(encoding="utf-8"))
     input_dir = base / "input"
     input_dir.mkdir(parents=True, exist_ok=True)
-    payload = (
-        f"op_name={manifest['op_name']}\n"
-        f"fragment_name={manifest['fragment_name']}\n"
-        f"fragment_kind={manifest['fragment_kind']}\n"
-        f"case_id={case['case_id']}\n"
-        f"seed={case['seed']}\n"
-    )
-    expected = payload + f"runtime_tag={manifest['kernel_style']}\n" + f"kernel_signal={manifest['kernel_style']}\n"
     (input_dir / "selected_case.json").write_text(json.dumps(case, indent=2), encoding="utf-8")
-    (input_dir / "payload.txt").write_text(payload, encoding="utf-8")
-    (input_dir / "expected_result.txt").write_text(expected, encoding="utf-8")
+    rendered_inputs: list[tuple[str, str]] = []
+    for tensor in INPUTS:
+        payload = render_input_payload(tensor, case)
+        rendered_inputs.append((tensor["name"], payload))
+        (input_dir / f"{tensor['name']}.txt").write_text(payload, encoding="utf-8")
+    combined_payload = "\n".join(f"{name}={payload}" for name, payload in rendered_inputs)
+    for tensor in OUTPUTS:
+        expected = (
+            f"output={tensor['name']}\n"
+            f"runtime_tag={manifest['kernel_style']}\n"
+            f"inputs=\n{combined_payload}"
+        )
+        (input_dir / f"golden_{tensor['name']}.txt").write_text(expected, encoding="utf-8")
     return 0
 
 

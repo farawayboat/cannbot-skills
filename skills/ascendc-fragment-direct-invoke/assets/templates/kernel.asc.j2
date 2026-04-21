@@ -1,2 +1,12 @@
 // Asc placeholder for {{ fragment_name }}
 // The generated main.cpp includes this file so the asc source stays in the build graph.
+
+inline std::string {{ fragment_name }}_kernel_render_output(
+    const std::string& output_name,
+    const std::string& combined_payload
+) {
+    return "output=" + output_name + "\n"
+        + "runtime_tag=asc-single-file\n"
+        + "inputs=\n"
+        + combined_payload;
+}

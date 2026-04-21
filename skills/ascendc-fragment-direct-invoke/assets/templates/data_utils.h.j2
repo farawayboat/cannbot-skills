@@ -1,5 +1,6 @@
 #pragma once
 
+#include <initializer_list>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -26,4 +27,17 @@ inline void WriteTextFile(const std::string& path, const std::string& text) {
         throw std::runtime_error("failed to write " + path);
     }
     output << text;
+}
+
+inline std::string JoinTextFragments(std::initializer_list<std::string> parts) {
+    std::ostringstream buffer;
+    bool first = true;
+    for (const std::string& part : parts) {
+        if (!first) {
+            buffer << "\n";
+        }
+        buffer << part;
+        first = false;
+    }
+    return buffer.str();
 }

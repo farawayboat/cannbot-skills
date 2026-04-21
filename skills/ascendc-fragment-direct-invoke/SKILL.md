@@ -17,6 +17,7 @@ Use this skill to bootstrap a direct invoke scaffold for one operator fragment. 
 ## Usage Contract
 
 This skill is scaffold-first. It defines how to describe a fragment, how to generate the harness with `scripts/generate_fragment_scaffold.py`, and how to keep the generated layout compatible with shared remote execution.
+The generated scaffold validates the direct-invoke harness contract out of the box by exercising the declared `inputs` and `outputs`. It does not infer fragment-specific semantics automatically; real compute logic and golden generation still need to be filled in before treating the scaffold as a precision oracle.
 
 ## Input Model
 
