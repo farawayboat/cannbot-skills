@@ -350,7 +350,7 @@ Agent({
 Agent({
   "subagent_type": "ascendc-ops-reviewer",
   "description": "检视组N：{条例ID列表}",
-  "prompt": "检视模式：快速检视\n\n【已由主 agent 完成】\n- 代码侧别识别：{Kernel侧/Tiling侧}\n- 条款过滤：已按侧别过滤，保留以下条款\n- 代码设计总结：{code_design_path}\n\n检视 PR diff：{diff_file_path}\n\n检视条款文件{条款文件名}：{条例ID-1} {条例标题}、{条例ID-2} {条例标题}\n\n【子 agent 流程】\n- 若提供了代码设计总结，先 Read 获取全局视角\n- 请按照 ascendc-ops-reviewer 定义的阶段3-6执行检视\n- 阶段3仅需提取指定条款的完整内容\n- 阶段7-8短路规则自动生效"
+  "prompt": "检视模式：快速检视\n\n【已由主 agent 完成】\n- 代码侧别识别：{Kernel侧/Tiling侧}\n- 条款过滤：已按侧别过滤，保留以下条款\n- 代码设计总结：{code_design_path}\n\n检视 PR diff：{diff_file_path}, 请只检视新增代码部分\n\n检视条款文件{条款文件名}：{条例ID-1} {条例标题}、{条例ID-2} {条例标题}\n\n【子 agent 流程】\n- 若提供了代码设计总结，先 Read 获取全局视角\n- 请按照 ascendc-ops-reviewer 定义的阶段3-6执行检视\n- 阶段3仅需提取指定条款的完整内容\n- 阶段7-8短路规则自动生效"
 })
 ```
 
