@@ -1,6 +1,26 @@
 #include <iostream>
+#include <string>
+
+#include "data_utils.h"
+{{ main_extra_include }}
+
+{{ kernel_forward_decl }}
 
 int main() {
-    std::cout << "{{ fragment_name }}" << std::endl;
-    return 0;
+    try {
+        const std::string payload = ReadTextFile("input/payload.txt");
+        const std::string expected = ReadTextFile("input/expected_result.txt");
+        const std::string kernel_signal = {{ runtime_tag_expr }};
+        const std::string actual = payload + "runtime_tag={{ kernel_style }}\n" + "kernel_signal=" + kernel_signal + "\n";
+        WriteTextFile("output/result.txt", actual);
+        if (actual != expected) {
+            std::cerr << "generated output does not match expected scaffold contract" << std::endl;
+            return 2;
+        }
+        std::cout << "{{ fragment_name }}" << std::endl;
+        return 0;
+    } catch (const std::exception& exc) {
+        std::cerr << exc.what() << std::endl;
+        return 1;
+    }
 }

@@ -72,6 +72,22 @@ def main() -> int:
         "target_case": target_case,
         "smoke_case_id": smoke_case["case_id"],
         "target_case_id": target_case["case_id"],
+        "kernel_build_source": f"\n  {args.fragment_name}_kernel.cpp"
+        if args.kernel_style == "split-main-kernel"
+        else "",
+        "main_extra_include": f'#include "{args.fragment_name}.asc"'
+        if args.kernel_style == "asc-single-file"
+        else "",
+        "kernel_forward_decl": (
+            f"std::string {args.fragment_name}_kernel_runtime_tag();"
+            if args.kernel_style == "split-main-kernel"
+            else ""
+        ),
+        "runtime_tag_expr": (
+            f'{args.fragment_name}_kernel_runtime_tag()'
+            if args.kernel_style == "split-main-kernel"
+            else '"asc-single-file"'
+        ),
     }
 
     files = {
@@ -106,6 +122,7 @@ def main() -> int:
 
     (fragment_root / "input").mkdir(parents=True, exist_ok=True)
     (fragment_root / "output").mkdir(parents=True, exist_ok=True)
+    print(fragment_root)
     return 0
 
 

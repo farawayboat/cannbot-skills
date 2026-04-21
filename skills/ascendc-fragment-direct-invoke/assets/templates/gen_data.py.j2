@@ -11,10 +11,21 @@ def main() -> int:
     parser.add_argument("--case", required=True)
     args = parser.parse_args()
     base = Path(__file__).resolve().parent.parent
-    case_registry = json.loads((base / "case_registry.json").read_text(encoding="utf-8"))
-    case = case_registry["cases"][args.case]
-    (base / "output").mkdir(parents=True, exist_ok=True)
-    (base / "output" / "case_meta.json").write_text(json.dumps(case, indent=2), encoding="utf-8")
+    case = json.loads((base / "cases" / f"{args.case}.json").read_text(encoding="utf-8"))
+    manifest = json.loads((base / "unit_manifest.json").read_text(encoding="utf-8"))
+    input_dir = base / "input"
+    input_dir.mkdir(parents=True, exist_ok=True)
+    payload = (
+        f"op_name={manifest['op_name']}\n"
+        f"fragment_name={manifest['fragment_name']}\n"
+        f"fragment_kind={manifest['fragment_kind']}\n"
+        f"case_id={case['case_id']}\n"
+        f"seed={case['seed']}\n"
+    )
+    expected = payload + f"runtime_tag={manifest['kernel_style']}\n" + f"kernel_signal={manifest['kernel_style']}\n"
+    (input_dir / "selected_case.json").write_text(json.dumps(case, indent=2), encoding="utf-8")
+    (input_dir / "payload.txt").write_text(payload, encoding="utf-8")
+    (input_dir / "expected_result.txt").write_text(expected, encoding="utf-8")
     return 0
 
 

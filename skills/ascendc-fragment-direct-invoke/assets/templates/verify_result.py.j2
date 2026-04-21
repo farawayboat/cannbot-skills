@@ -6,7 +6,15 @@ from pathlib import Path
 
 def main() -> int:
     base = Path(__file__).resolve().parent.parent
-    assert (base / "output").exists()
+    expected_path = base / "input" / "expected_result.txt"
+    actual_path = base / "output" / "result.txt"
+    selected_case_path = base / "input" / "selected_case.json"
+    assert selected_case_path.exists(), selected_case_path
+    assert expected_path.exists(), expected_path
+    assert actual_path.exists(), actual_path
+    expected = expected_path.read_text(encoding="utf-8")
+    actual = actual_path.read_text(encoding="utf-8")
+    assert actual == expected, f"result mismatch\nexpected:\n{expected}\nactual:\n{actual}"
     print("verify placeholder passed")
     return 0
 

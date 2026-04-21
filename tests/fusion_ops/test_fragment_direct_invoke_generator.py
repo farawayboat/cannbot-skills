@@ -13,10 +13,10 @@ REMOTE_PROFILE = REPO_ROOT / "skills/ascendc-remote-exec/scripts/profiles/fragme
 PROFILES_INIT = REPO_ROOT / "skills/ascendc-remote-exec/scripts/profiles/__init__.py"
 
 
-def run_ok(*args: str) -> subprocess.CompletedProcess[str]:
+def run_ok(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, *args],
-        cwd=str(REPO_ROOT),
+        [*args],
+        cwd=str(cwd or REPO_ROOT),
         text=True,
         capture_output=True,
         check=True,
@@ -25,7 +25,8 @@ def run_ok(*args: str) -> subprocess.CompletedProcess[str]:
 
 def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
     out_dir = tmp_path / "generated"
-    run_ok(
+    result = run_ok(
+        sys.executable,
         str(GENERATOR),
         "--output-root",
         str(out_dir),
@@ -48,6 +49,7 @@ def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
     )
 
     fragment_root = out_dir / "compute_demo"
+    assert Path(result.stdout.strip().splitlines()[-1]) == fragment_root
     assert fragment_root.exists()
     assert (fragment_root / "CMakeLists.txt").exists()
     assert (fragment_root / "build.sh").exists()
@@ -67,10 +69,17 @@ def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
     assert manifest["fragment_name"] == "compute_demo"
     assert manifest["kernel_style"] == "split-main-kernel"
 
+    run_ok(str(fragment_root / "build.sh"), cwd=fragment_root)
+    run_ok(str(fragment_root / "scripts" / "gen_data.py"), "--case", "target", cwd=fragment_root)
+    run_ok(str(fragment_root / "build" / "compute_demo"), cwd=fragment_root)
+    verify = run_ok(str(fragment_root / "scripts" / "verify_result.py"), cwd=fragment_root)
+    assert "verify placeholder passed" in verify.stdout
+
 
 def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     out_dir = tmp_path / "generated"
-    run_ok(
+    result = run_ok(
+        sys.executable,
         str(GENERATOR),
         "--output-root",
         str(out_dir),
@@ -93,6 +102,7 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     )
 
     fragment_root = out_dir / "copy_demo"
+    assert Path(result.stdout.strip().splitlines()[-1]) == fragment_root
     assert (fragment_root / "CMakeLists.txt").exists()
     assert (fragment_root / "build.sh").exists()
     assert (fragment_root / "data_utils.h").exists()
@@ -112,6 +122,12 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     assert manifest["op_name"] == "demo_op"
     assert manifest["fragment_name"] == "copy_demo"
     assert manifest["kernel_style"] == "asc-single-file"
+
+    run_ok(str(fragment_root / "build.sh"), cwd=fragment_root)
+    run_ok(str(fragment_root / "scripts" / "gen_data.py"), "--case", "smoke", cwd=fragment_root)
+    run_ok(str(fragment_root / "build" / "copy_demo"), cwd=fragment_root)
+    verify = run_ok(str(fragment_root / "scripts" / "verify_result.py"), cwd=fragment_root)
+    assert "verify placeholder passed" in verify.stdout
 
 
 def _load_fragment_direct_invoke_profile():
@@ -142,6 +158,7 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
     assert "fragment_direct_invoke" in profiles_text
     assert REMOTE_PROFILE.exists()
     run_ok(
+        sys.executable,
         str(GENERATOR),
         "--output-root",
         str(tmp_path),
