@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import yaml
@@ -26,6 +25,11 @@ def test_fragment_direct_invoke_skill_metadata_and_links_exist() -> None:
     assert "ascendc-remote-exec" in body
     assert "existing-fragment" in body
     assert "synthetic-fragment" in body
+    assert "usage contract" in body.lower()
+    assert "output contract" in body.lower()
+    assert "generate_fragment_scaffold.py" in body
+    assert "unit_manifest.json" in body
+    assert "case_registry.json" in body
 
 
 def test_fragment_direct_invoke_reference_and_template_files_exist() -> None:
