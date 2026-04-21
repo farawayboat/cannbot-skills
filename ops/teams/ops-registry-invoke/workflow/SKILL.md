@@ -213,6 +213,8 @@ graph TB
 
 **⛔ CP1 用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
 
+**CP1 反馈**：用户提出修改意见时，调用 `ascendc-ops-architect` 修订文档并追加修订记录，修订后重新确认。
+
 **Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 需求分析完成" && git tag ops/{operator_name}/requirements-approved`
 
 ## 1.3 方案设计
@@ -235,6 +237,8 @@ graph TB
 - [ ] 测试用例表已生成
 
 **⛔ CP2 用户确认**：向用户展示详细设计 + 测试设计 + 迭代执行计划的路径，询问 `详细设计和测试设计已完成，是否批准进入开发阶段？`
+
+**CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订文档并追加修订记录，修订后重新确认。
 
 **Git 操作**：`git add ops/{operator_name}/ && git commit -m "feat({operator_name}): 方案设计与测试设计完成" && git tag ops/{operator_name}/design-approved`
 
