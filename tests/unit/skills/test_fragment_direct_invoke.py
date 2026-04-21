@@ -26,10 +26,16 @@ def test_fragment_direct_invoke_skill_metadata_and_links_exist() -> None:
     assert "existing-fragment" in body
     assert "synthetic-fragment" in body
     assert "usage contract" in body.lower()
+    assert "## Input Model" in body
     assert "output contract" in body.lower()
+    assert "## Integration" in body
     assert "generate_fragment_scaffold.py" in body
     assert "unit_manifest.json" in body
     assert "case_registry.json" in body
+    assert "data_utils.h" in body
+    assert "input/" in body
+    assert "output/" in body
+    assert "validation_report.md" in body
 
 
 def test_fragment_direct_invoke_reference_files_exist() -> None:

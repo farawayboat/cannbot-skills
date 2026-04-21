@@ -18,7 +18,7 @@ Use this skill to bootstrap a direct invoke scaffold for one operator fragment. 
 
 This skill is scaffold-first. It defines how to describe a fragment, how to generate the harness with `scripts/generate_fragment_scaffold.py`, and how to keep the generated layout compatible with shared remote execution.
 
-Required input model:
+## Input Model
 
 - `op_name`
 - `fragment_name`
@@ -33,7 +33,7 @@ The generator entrypoint is `scripts/generate_fragment_scaffold.py`. The first g
 
 ## Output Contract
 
-The generated fragment scaffold must be predictable and reusable. The standard harness is expected to converge on:
+The generated fragment scaffold must be predictable and reusable. The standard harness must include:
 
 - `CMakeLists.txt`
 - `build.sh`
@@ -52,7 +52,7 @@ The generated fragment scaffold must be predictable and reusable. The standard h
 
 This Task 2 skeleton only defines the contract and reference notes. The generator, templates, and remote profile arrive in later tasks.
 
-## Remote Integration
+## Integration
 
 `ascendc-fragment-direct-invoke` is designed to hand generated fragments to `ascendc-remote-exec` rather than inventing a private remote runner. Once the scaffold exists, the shared remote profile layer should be able to drive build/run/verify without operator-specific wrappers.
 

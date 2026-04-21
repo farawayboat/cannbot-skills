@@ -14,6 +14,6 @@ Each generated case file must declare:
 - `layout`
 - `tolerances`
 
-`scripts/gen_data.py` must read case metadata from the generated case files or `case_registry.json`. It must not hard-code a private case map that hides the scaffold contract from callers.
+`scripts/gen_data.py` must read cases from the generated case files. It must not hard-code a private case map that hides the scaffold contract from callers.
 
 `smoke` is the minimal confidence case for quick bring-up. `target` is the case that represents the real investigation or validation shape and should be the default handoff case for remote execution.

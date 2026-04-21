@@ -22,4 +22,11 @@ Recommended additional fields:
 - `default_target_case`
 - `cases`
 
-Each entry in `cases` should resolve to a generated case file under `cases/` so the scaffold can be consumed locally and by `ascendc-remote-exec` without a private case map.
+Each entry in `cases` must resolve to generated case metadata under `cases/` and must declare at least:
+
+- shape parameters
+- `seed`
+- `tolerances`
+- `tags`
+
+This metadata is required so the scaffold can be consumed locally and by `ascendc-remote-exec` without a private case map.
