@@ -10,6 +10,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = REPO_ROOT / "skills/ascendc-fragment-direct-invoke/scripts/generate_fragment_scaffold.py"
 REMOTE_PROFILE = REPO_ROOT / "skills/ascendc-remote-exec/scripts/profiles/fragment_direct_invoke.py"
+PROFILES_INIT = REPO_ROOT / "skills/ascendc-remote-exec/scripts/profiles/__init__.py"
 
 
 def run_ok(*args: str) -> subprocess.CompletedProcess[str]:
@@ -50,6 +51,7 @@ def test_generator_emits_split_kernel_scaffold(tmp_path: Path) -> None:
     assert fragment_root.exists()
     assert (fragment_root / "CMakeLists.txt").exists()
     assert (fragment_root / "build.sh").exists()
+    assert (fragment_root / "data_utils.h").exists()
     assert (fragment_root / "main.cpp").exists()
     assert (fragment_root / "compute_demo_kernel.cpp").exists()
     assert (fragment_root / "scripts" / "gen_data.py").exists()
@@ -93,6 +95,7 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     fragment_root = out_dir / "copy_demo"
     assert (fragment_root / "CMakeLists.txt").exists()
     assert (fragment_root / "build.sh").exists()
+    assert (fragment_root / "data_utils.h").exists()
     assert (fragment_root / "main.cpp").exists()
     assert (fragment_root / "copy_demo.asc").exists()
     assert not (fragment_root / "copy_demo_kernel.cpp").exists()
@@ -115,7 +118,23 @@ def _load_fragment_direct_invoke_profile():
     return module
 
 
+def _load_profiles_package():
+    spec = spec_from_file_location(
+        "remote_profiles",
+        PROFILES_INIT,
+        submodule_search_locations=[str(PROFILES_INIT.parent)],
+    )
+    module = module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) -> None:
+    assert PROFILES_INIT.exists()
+    profiles_text = PROFILES_INIT.read_text(encoding="utf-8")
+    assert "fragment_direct_invoke" in profiles_text
     assert REMOTE_PROFILE.exists()
     run_ok(
         str(GENERATOR),
@@ -139,8 +158,10 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
         json.dumps({"case_id": "target", "shape": {"bs": 3079}, "seed": 43}),
     )
 
+    profiles = _load_profiles_package()
     profile_module = _load_fragment_direct_invoke_profile()
     assert hasattr(profile_module, "build_profile")
+    assert profiles.get_profile_builder("fragment_direct_invoke") is profile_module.build_profile
     profile = profile_module.build_profile(tmp_path, "/remote/base", "fragment", "compute_demo", "target")
 
     assert profile["local_root"] == str(tmp_path / "compute_demo")
