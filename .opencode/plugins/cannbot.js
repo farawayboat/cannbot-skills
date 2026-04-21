@@ -18,7 +18,10 @@
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { execSync } from 'child_process';
+import { execFile, execFileSync } from 'child_process';
+import { promisify } from 'util';
+
+const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -28,6 +31,116 @@ const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';
+const CONTEXT_TAG_OPEN = `<${CONTEXT_TAG}>`;
+
+// teamName comes from user-supplied plugin options. Restrict it to a safe
+// subset so it cannot be used for path traversal or argv injection.
+const TEAM_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
+
+const warn = (msg) => {
+  try { console.error(`[CANNBot] ${msg}`); } catch { /* ignore */ }
+};
+
+/**
+ * Check whether teamName is a safe, bounded identifier.
+ */
+const isValidTeamName = (name) =>
+  typeof name === 'string' && TEAM_NAME_RE.test(name);
+
+/**
+ * Check whether `dir` looks like a usable git clone (has .git/HEAD readable).
+ * Used to detect partial/interrupted clones.
+ */
+const isUsableClone = (dir) => {
+  try {
+    return fs.statSync(path.join(dir, '.git', 'HEAD')).isFile();
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Best-effort recursive removal, tolerating absent paths and odd file modes.
+ */
+const rmRfQuiet = (target) => {
+  try {
+    fs.rmSync(target, { recursive: true, force: true });
+  } catch (e) {
+    warn(`failed to remove ${target}: ${e.message}`);
+  }
+};
+
+/**
+ * Replace a stale symlink at `dst` with one pointing to `src`, but NEVER
+ * overwrite real files or directories (those may be user data). Returns
+ * true when `dst` ends up pointing at `src`, false otherwise (with a
+ * warning already logged).
+ *
+ * `allowedPrefix` bounds which existing symlink targets we are willing to
+ * replace — pass the SHARED dir so we don't clobber symlinks the user
+ * created manually pointing somewhere else.
+ */
+const safeSymlink = (src, dst, allowedPrefix) => {
+  let stat;
+  try {
+    stat = fs.lstatSync(dst);
+  } catch (e) {
+    if (e.code === 'ENOENT') {
+      try {
+        fs.symlinkSync(src, dst);
+        return true;
+      } catch (err) {
+        if (err.code === 'EEXIST') {
+          // Raced with another process; re-check below.
+          try { stat = fs.lstatSync(dst); } catch { return false; }
+        } else {
+          warn(`failed to create symlink ${dst} -> ${src}: ${err.message}`);
+          return false;
+        }
+      }
+    } else {
+      warn(`cannot stat ${dst}: ${e.message}`);
+      return false;
+    }
+  }
+
+  if (stat && stat.isSymbolicLink()) {
+    let current;
+    try { current = fs.readlinkSync(dst); } catch { current = null; }
+    if (current === src) return true;
+    if (allowedPrefix && current && !current.startsWith(allowedPrefix)) {
+      warn(`refusing to replace symlink ${dst} -> ${current} (not under ${allowedPrefix})`);
+      return false;
+    }
+    try { fs.unlinkSync(dst); } catch (e) {
+      warn(`failed to unlink stale symlink ${dst}: ${e.message}`);
+      return false;
+    }
+    try { fs.symlinkSync(src, dst); return true; }
+    catch (e) { warn(`failed to create symlink ${dst}: ${e.message}`); return false; }
+  }
+
+  if (stat) {
+    const kind = stat.isDirectory() ? 'directory' : 'file';
+    warn(`not replacing existing ${kind} at ${dst} with symlink to ${src}`);
+  }
+  return false;
+};
+
+/**
+ * Remove a dst symlink iff it is a symlink pointing under allowedPrefix.
+ * Never touches real files/dirs or symlinks pointing elsewhere.
+ */
+const safeUnlinkStaleSymlink = (dst, allowedPrefix) => {
+  let stat;
+  try { stat = fs.lstatSync(dst); } catch { return; }
+  if (!stat.isSymbolicLink()) return;
+  let target;
+  try { target = fs.readlinkSync(dst); } catch { return; }
+  if (!target.startsWith(allowedPrefix)) return;
+  try { fs.unlinkSync(dst); }
+  catch (e) { warn(`failed to unlink stale symlink ${dst}: ${e.message}`); }
+};
 
 /**
  * Load all agents/skills from the shared pool (no filtering).
@@ -40,26 +153,42 @@ const loadAllDeps = () => {
     agents = fs.readdirSync(SHARED_AGENTS_DIR)
       .filter(f => f.endsWith('.md'))
       .map(f => f.replace(/\.md$/, ''));
-  } catch { /* empty */ }
+  } catch (e) {
+    warn(`cannot read shared agents dir ${SHARED_AGENTS_DIR}: ${e.message}`);
+  }
   try {
     skills = fs.readdirSync(SHARED_SKILLS_DIR)
       .filter(d => fs.existsSync(path.join(SHARED_SKILLS_DIR, d, 'SKILL.md')));
-  } catch { /* empty */ }
+  } catch (e) {
+    warn(`cannot read shared skills dir ${SHARED_SKILLS_DIR}: ${e.message}`);
+  }
   return { agents, skills };
 };
 
 /**
- * Resolve team directory and validate it exists.
+ * Resolve team directory and validate it exists. Rejects unsafe names.
  */
 const resolveTeam = (teamName) => {
+  if (!isValidTeamName(teamName)) {
+    warn(`invalid team name "${teamName}" — expected [A-Za-z0-9][A-Za-z0-9_.-]{0,63}`);
+    return null;
+  }
   const teamDir = path.join(TEAMS_DIR, teamName);
+  // Defense-in-depth: ensure resolved path stays under TEAMS_DIR.
+  const resolved = path.resolve(teamDir);
+  const teamsRoot = path.resolve(TEAMS_DIR) + path.sep;
+  if (!(resolved + path.sep).startsWith(teamsRoot)) {
+    warn(`team path "${teamName}" escapes teams root`);
+    return null;
+  }
   if (!fs.existsSync(teamDir)) {
-    const available = fs.readdirSync(TEAMS_DIR).filter(
-      d => fs.existsSync(path.join(TEAMS_DIR, d, 'AGENTS.md'))
-    );
-    console.error(
-      `[CANNBot] Team "${teamName}" not found. Available: ${available.join(', ')}`
-    );
+    let available = [];
+    try {
+      available = fs.readdirSync(TEAMS_DIR).filter(
+        d => fs.existsSync(path.join(TEAMS_DIR, d, 'AGENTS.md'))
+      );
+    } catch { /* ignore */ }
+    warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
     return null;
   }
   return teamDir;
@@ -76,15 +205,11 @@ const loadTeamDeps = (teamDir) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const agents = (manifest.agents || []).map(
-      p => path.basename(p, '.md')
-    );
-    const skills = (manifest.skills || []).map(
-      p => path.basename(p)
-    );
+    const agents = (manifest.agents || []).map(p => path.basename(p, '.md'));
+    const skills = (manifest.skills || []).map(p => path.basename(p));
     return { agents, skills };
-  } catch {
-    console.error(`[CANNBot] Failed to load ${manifestPath}, no agents/skills will be installed`);
+  } catch (e) {
+    warn(`Failed to load ${manifestPath} (${e.message}), no agents/skills will be installed`);
     return null;
   }
 };
@@ -95,9 +220,11 @@ const loadTeamDeps = (teamDir) => {
  *
  * Supports: scalar values, simple arrays (- item), and one-level nested
  * objects (indented key: value under a parent key with empty value).
+ * Tolerates CRLF line endings.
  */
 const parseFrontmatter = (content) => {
-  const match = content.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  const normalized = content.replace(/\r\n/g, '\n');
+  const match = normalized.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!match) return { data: {}, content };
 
   const yamlBlock = match[1];
@@ -113,10 +240,9 @@ const parseFrontmatter = (content) => {
     if (kvMatch) {
       const [, key, value] = kvMatch;
       if (value.trim() === '') {
-        // Start of a nested block (array or object) - determined by first child
         currentKey = key;
         currentType = null;
-        data[key] = undefined; // placeholder, resolved on first child
+        data[key] = undefined;
       } else {
         currentKey = null;
         currentType = null;
@@ -127,7 +253,6 @@ const parseFrontmatter = (content) => {
 
     if (!currentKey) continue;
 
-    // Array item:   - value
     const arrayMatch = line.match(/^\s+-\s+(.+)$/);
     if (arrayMatch) {
       if (currentType === null) {
@@ -140,7 +265,6 @@ const parseFrontmatter = (content) => {
       continue;
     }
 
-    // Nested object entry:   key: value  (indented)
     const nestedMatch = line.match(/^\s+([\w][\w-]*):\s+(.+)$/);
     if (nestedMatch) {
       if (currentType === null) {
@@ -154,7 +278,6 @@ const parseFrontmatter = (content) => {
     }
   }
 
-  // Clean up any unresolved placeholders
   for (const key of Object.keys(data)) {
     if (data[key] === undefined) data[key] = {};
   }
@@ -164,10 +287,36 @@ const parseFrontmatter = (content) => {
 
 /**
  * Strip YAML frontmatter (--- ... ---) from markdown content.
+ * Tolerates CRLF line endings.
  */
 const stripFrontmatter = (content) => {
-  const match = content.match(/^---\n[\s\S]*?\n---\n([\s\S]*)$/);
+  const normalized = content.replace(/\r\n/g, '\n');
+  const match = normalized.match(/^---\n[\s\S]*?\n---\n?([\s\S]*)$/);
   return match ? match[1] : content;
+};
+
+/**
+ * Coerce YAML scalar to boolean: true/false strings or native booleans.
+ * Returns undefined if the value is absent.
+ */
+const coerceBool = (v) => {
+  if (v === undefined || v === null) return undefined;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'string') {
+    const s = v.trim().toLowerCase();
+    if (s === 'true') return true;
+    if (s === 'false') return false;
+  }
+  return undefined;
+};
+
+/**
+ * Coerce YAML scalar to a finite number, or undefined if invalid.
+ */
+const coerceNumber = (v) => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
 };
 
 /**
@@ -175,30 +324,38 @@ const stripFrontmatter = (content) => {
  * Config.Agent schema: { name, description, mode, prompt, permission, ... }
  */
 const parseAgentMd = (filePath) => {
-  try {
-    const raw = fs.readFileSync(filePath, 'utf8');
-    const { data, content } = parseFrontmatter(raw);
-    if (!data.name) return null;
+  let raw;
+  try { raw = fs.readFileSync(filePath, 'utf8'); }
+  catch (e) { warn(`cannot read agent file ${filePath}: ${e.message}`); return null; }
 
-    const agent = {
-      prompt: content.trim(),
-    };
-    if (data.description) agent.description = data.description;
-    if (data.mode) agent.mode = data.mode;
-    if (data.model) agent.model = data.model;
-    if (data.hidden) agent.hidden = data.hidden === 'true' || data.hidden === true;
-    if (data.temperature) agent.temperature = Number(data.temperature);
-    if (data.steps) agent.steps = Number(data.steps);
+  let data, content;
+  try { ({ data, content } = parseFrontmatter(raw)); }
+  catch (e) { warn(`failed to parse frontmatter in ${filePath}: ${e.message}`); return null; }
 
-    // Parse permission block
-    if (data.permission && typeof data.permission === 'object' && !Array.isArray(data.permission)) {
-      agent.permission = data.permission;
-    }
-
-    return { name: data.name, config: agent };
-  } catch {
+  if (!data.name) {
+    warn(`agent file ${filePath} missing required "name" field`);
     return null;
   }
+
+  const agent = { prompt: (content || '').trim() };
+  if (data.description) agent.description = data.description;
+  if (data.mode) agent.mode = data.mode;
+  if (data.model) agent.model = data.model;
+
+  const hiddenVal = coerceBool(data.hidden);
+  if (hiddenVal !== undefined) agent.hidden = hiddenVal;
+
+  const tempVal = coerceNumber(data.temperature);
+  if (tempVal !== undefined) agent.temperature = tempVal;
+
+  const stepsVal = coerceNumber(data.steps);
+  if (stepsVal !== undefined) agent.steps = stepsVal;
+
+  if (data.permission && typeof data.permission === 'object' && !Array.isArray(data.permission)) {
+    agent.permission = data.permission;
+  }
+
+  return { name: data.name, config: agent };
 };
 
 /**
@@ -218,31 +375,82 @@ const buildAgentConfigs = (depAgents) => {
 };
 
 /**
- * Lazily ensure asc-devkit is cloned and cleaned.
- * Only applicable to teams that use asc-devkit (e.g., ops-direct-invoke).
+ * Async sleep helper.
  */
-const ensureAscDevkit = (teamDir) => {
-  const devkitDir = path.join(teamDir, 'asc-devkit');
-  if (fs.existsSync(devkitDir)) return devkitDir;
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Clone a git repository into `dstDir` using execFile (no shell), asynchronously.
+ * Uses --depth=1 --single-branch for a shallow, fast clone. Cleans up partial
+ * checkouts, serializes concurrent callers with a lock file, and resolves to
+ * `true` on success.
+ */
+const cloneRepo = async (url, dstDir) => {
+  // Fast path: already a usable clone.
+  if (isUsableClone(dstDir)) return true;
+
+  // Partial clone (e.g. interrupted by previous run) — blow it away and retry.
+  if (fs.existsSync(dstDir)) {
+    warn(`detected incomplete clone at ${dstDir}, removing before retry`);
+    rmRfQuiet(dstDir);
+  }
+
+  // Best-effort exclusive-create lock so two parallel sessions don't race.
+  const lockFile = `${dstDir}.lock`;
+  let lockFd = null;
+  try {
+    lockFd = fs.openSync(lockFile, 'wx');
+  } catch (e) {
+    if (e.code === 'EEXIST') {
+      // Another process is cloning; poll asynchronously.
+      for (let i = 0; i < 60; i++) {
+        if (isUsableClone(dstDir)) return true;
+        await sleep(500);
+      }
+      return isUsableClone(dstDir);
+    }
+    warn(`cannot create lock ${lockFile}: ${e.message}`);
+  }
 
   try {
-    execSync(
-      `git clone --quiet https://gitcode.com/cann/asc-devkit.git "${devkitDir}"`,
-      { stdio: 'ignore', timeout: 120000 }
-    );
-  } catch {
-    return devkitDir;
+    await execFileAsync('git', [
+      'clone', '--quiet',
+      '--depth', '1',
+      '--single-branch',
+      url, dstDir,
+    ], { timeout: 120000 });
+  } catch (e) {
+    warn(`git clone ${url} failed: ${e.message}`);
+    rmRfQuiet(dstDir);
+    return false;
+  } finally {
+    if (lockFd !== null) {
+      try { fs.closeSync(lockFd); } catch { /* ignore */ }
+      try { fs.unlinkSync(lockFile); } catch { /* ignore */ }
+    }
+  }
+
+  return isUsableClone(dstDir);
+};
+
+/**
+ * Lazily ensure asc-devkit is cloned and cleaned.
+ * Only applicable to teams that use asc-devkit (e.g., ops-direct-invoke).
+ * Resolves to the devkit dir on success, null on failure.
+ */
+const ensureAscDevkit = async (teamDir) => {
+  const devkitDir = path.join(teamDir, 'asc-devkit');
+  if (!await cloneRepo('https://gitcode.com/cann/asc-devkit.git', devkitDir)) {
+    return null;
   }
 
   const cleanScript = path.join(SHARED_SKILLS_DIR, 'ascendc-docs-search/scripts/clean_markdown.py');
-  if (fs.existsSync(devkitDir) && fs.existsSync(cleanScript)) {
+  if (fs.existsSync(cleanScript)) {
     try {
-      execSync(
-        `python3 "${cleanScript}" --dir "${devkitDir}" --no-backup --quiet`,
-        { stdio: 'ignore', timeout: 60000 }
-      );
-    } catch {
-      // cleanup failed, non-fatal
+      await execFileAsync('python3', [cleanScript, '--dir', devkitDir, '--no-backup', '--quiet'],
+        { timeout: 60000 });
+    } catch (e) {
+      warn(`clean_markdown.py failed (non-fatal): ${e.message}`);
     }
   }
 
@@ -252,38 +460,59 @@ const ensureAscDevkit = (teamDir) => {
 /**
  * Lazily ensure PyPTO source repo is cloned.
  * Only applicable to teams that use PyPTO (e.g., pypto-op-orchestrator).
+ * Resolves to the pypto dir on success, null on failure.
  */
-const ensurePyptoRepo = (teamDir) => {
+const ensurePyptoRepo = async (teamDir) => {
   const pyptoDir = path.join(teamDir, 'pypto');
-  if (fs.existsSync(pyptoDir)) return pyptoDir;
-
-  try {
-    execSync(
-      `git clone --quiet https://gitcode.com/cann/pypto.git "${pyptoDir}"`,
-      { stdio: 'ignore', timeout: 120000 }
-    );
-  } catch {
-    // clone failed, non-fatal
+  if (!await cloneRepo('https://gitcode.com/cann/pypto.git', pyptoDir)) {
+    return null;
   }
-
   return pyptoDir;
 };
 
 /**
+ * Detect whether `dir` looks like a cannbot working project that actually
+ * needs the `asc-devkit/` or `pypto/` symlink at its root. Without this
+ * check the plugin would litter every cwd that launches OpenCode with stale
+ * symlinks pointing into the plugin cache.
+ *
+ * Heuristics (any one hit → true):
+ *   - explicit marker file `.cannbot-project`
+ *   - `operators/` subdirectory (ops-direct-invoke convention — created by
+ *     `workflows/scripts/init_operator_project.sh`)
+ *   - `custom/` subdirectory (pypto convention)
+ *   - `asc-devkit` symlink already present (user previously opted in)
+ *   - `pypto` symlink already present (user previously opted in)
+ */
+const isCannbotProject = (dir) => {
+  try {
+    if (fs.existsSync(path.join(dir, '.cannbot-project'))) return true;
+  } catch { /* ignore */ }
+  for (const marker of ['operators', 'custom']) {
+    try {
+      const st = fs.statSync(path.join(dir, marker));
+      if (st.isDirectory()) return true;
+    } catch { /* ignore */ }
+  }
+  for (const link of ['asc-devkit', 'pypto']) {
+    try {
+      if (fs.lstatSync(path.join(dir, link)).isSymbolicLink()) return true;
+    } catch { /* ignore */ }
+  }
+  return false;
+};
+
+/**
  * Symlink PyPTO source repo from team cache into the project root so that
- * skills referencing relative `pypto/` paths can find it.
+ * skills referencing relative `pypto/` paths can find it. No-op when the
+ * cwd is not a cannbot working project.
  */
 const linkPyptoRepo = (teamDir, projectDir) => {
+  if (!isCannbotProject(projectDir)) return;
   const src = path.join(teamDir, 'pypto');
   const dst = path.join(projectDir, 'pypto');
   if (!fs.existsSync(src)) return;
-  try {
-    if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) return;
-    fs.unlinkSync(dst);
-  } catch {
-    // dst doesn't exist, proceed
-  }
-  fs.symlinkSync(src, dst);
+  safeSymlink(src, dst, teamDir);
 };
 
 /**
@@ -294,15 +523,16 @@ const buildBootstrapContent = (teamDir, teamName, depAgents) => {
   const agentsMdPath = path.join(teamDir, 'AGENTS.md');
   if (!fs.existsSync(agentsMdPath)) return null;
 
-  const raw = fs.readFileSync(agentsMdPath, 'utf8');
+  let raw;
+  try { raw = fs.readFileSync(agentsMdPath, 'utf8'); }
+  catch (e) { warn(`cannot read ${agentsMdPath}: ${e.message}`); return null; }
+
   const agentsContent = stripFrontmatter(raw);
 
-  // Build path guide with absolute paths — team-specific
   let pathGuide = `## CANNBot Installation Paths (Team: ${teamName})\n`;
   let orchestratorIdentity;
 
   if (teamName === 'pypto-op-orchestrator') {
-    // PyPTO team: reference pypto/, skills/, agents/ paths
     orchestratorIdentity = 'PyPTO Operator Development Orchestrator';
     const pyptoDir = path.join(teamDir, 'pypto');
     const skillsDir = path.join(teamDir, 'skills');
@@ -316,7 +546,6 @@ All relative references in this document resolve to absolute paths:
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
   } else {
-    // ops-direct-invoke (and default): reference workflows/, asc-devkit/ paths
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
     const ascDevkitDir = path.join(teamDir, 'asc-devkit');
@@ -338,7 +567,6 @@ All \`workflows/\` references in this document resolve to absolute paths:
     pathGuide += `\n\nPaths starting with \`ops/{operator_name}/\` are relative to the user's current working directory.`;
   }
 
-  // Build @mention list from team's declared agents only
   const agentMentions = depAgents.map(a => `\`@${a}\``).join(', ');
   const toolMapping = `## Tool Mapping for OpenCode
 
@@ -347,7 +575,7 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 - \`Read\`, \`Write\`, \`Edit\`, \`Bash\` → Your native tools
 - \`skill\` tool → OpenCode's native \`skill\` tool`;
 
-  return `<${CONTEXT_TAG}>
+  return `${CONTEXT_TAG_OPEN}
 You are CANNBot - ${orchestratorIdentity}.
 Active team: ${teamName}
 
@@ -362,125 +590,82 @@ ${agentsContent}
 /**
  * Symlink asc-devkit from team cache into the project root so that
  * verify_environment.sh (which uses the relative path "asc-devkit") can find it.
+ * No-op when the cwd is not a cannbot working project.
  */
 const linkAscDevkit = (teamDir, projectDir) => {
+  if (!isCannbotProject(projectDir)) return;
   const src = path.join(teamDir, 'asc-devkit');
   const dst = path.join(projectDir, 'asc-devkit');
   if (!fs.existsSync(src)) return;
-  try {
-    if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) return;
-    fs.unlinkSync(dst);
-  } catch {
-    // dst doesn't exist, proceed
-  }
-  fs.symlinkSync(src, dst);
+  safeSymlink(src, dst, teamDir);
 };
 
 /**
- * Link only the team's declared skills from the shared ops/skills/ pool
- * into .opencode/skills/ for discovery. OpenCode expects a parent directory
- * containing skill subdirectories (each with SKILL.md), not individual paths.
+ * Resolve the absolute directories for the team's declared skills.
+ * OpenCode's `config.skills.paths` accepts absolute paths and walks each
+ * one looking for `**\/SKILL.md` — so we can point directly at the plugin
+ * cache instead of writing symlinks into the user's project dir.
  *
- * Also cleans up stale symlinks from a previously active team.
+ * Returns an array of absolute paths (one per valid skill).
  */
-const linkSkills = (depSkills, projectDir) => {
-  const dstSkillsDir = path.join(projectDir, '.opencode', 'skills');
-  fs.mkdirSync(dstSkillsDir, { recursive: true });
-
-  const depSet = new Set(depSkills);
-
-  // Phase 1: link declared skills
+const resolveSkillPaths = (depSkills) => {
+  const out = [];
   for (const name of depSkills) {
     const src = path.join(SHARED_SKILLS_DIR, name);
-    const dst = path.join(dstSkillsDir, name);
-    if (!fs.existsSync(src)) {
-      console.error(`[CANNBot] Declared skill "${name}" not found in ${SHARED_SKILLS_DIR}`);
+    if (!fs.existsSync(path.join(src, 'SKILL.md'))) {
+      warn(`Declared skill "${name}" not found in ${SHARED_SKILLS_DIR}`);
       continue;
     }
-    try {
-      if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) continue;
-      fs.unlinkSync(dst);
-    } catch {
-      // dst doesn't exist, proceed
-    }
-    fs.symlinkSync(src, dst);
+    out.push(src);
   }
-
-  // Phase 2: remove stale symlinks that point into SHARED_SKILLS_DIR but are not in depSet
-  try {
-    for (const entry of fs.readdirSync(dstSkillsDir)) {
-      const dst = path.join(dstSkillsDir, entry);
-      try {
-        if (!fs.lstatSync(dst).isSymbolicLink()) continue;
-        const target = fs.readlinkSync(dst);
-        if (!target.startsWith(SHARED_SKILLS_DIR)) continue;
-        if (!depSet.has(entry)) {
-          fs.unlinkSync(dst);
-        }
-      } catch {
-        // skip unreadable entries
-      }
-    }
-  } catch {
-    // dstSkillsDir unreadable, skip cleanup
-  }
-
-  return dstSkillsDir;
+  return out;
 };
 
 /**
- * Link only the team's declared agents from the shared ops/agents/ pool
- * into .opencode/agents/ for @mention discovery.
- *
- * Also cleans up stale symlinks from a previously active team.
+ * Best-effort cleanup: if a previous version of the plugin created
+ * `.opencode/agents/` or `.opencode/skills/` symlinks inside the cwd,
+ * remove the ones that still point into the shared pool. Leaves real
+ * files and user-authored symlinks (pointing elsewhere) alone.
  */
-const linkAgents = (depAgents, projectDir) => {
-  const dstAgentsDir = path.join(projectDir, '.opencode', 'agents');
-  fs.mkdirSync(dstAgentsDir, { recursive: true });
+const cleanupLegacyProjectLinks = (projectDir) => {
+  const agentsDir = path.join(projectDir, '.opencode', 'agents');
+  const skillsDir = path.join(projectDir, '.opencode', 'skills');
 
-  const depSet = new Set(depAgents);
-
-  // Phase 1: link declared agents
-  for (const name of depAgents) {
-    const src = path.join(SHARED_AGENTS_DIR, `${name}.md`);
-    const dst = path.join(dstAgentsDir, `${name}.md`);
-    if (!fs.existsSync(src)) {
-      console.error(`[CANNBot] Declared agent "${name}" not found in ${SHARED_AGENTS_DIR}`);
-      continue;
+  const sweep = (dir, allowedPrefix) => {
+    let entries;
+    try { entries = fs.readdirSync(dir); } catch { return false; }
+    let removed = 0;
+    for (const e of entries) {
+      const before = fs.existsSync(path.join(dir, e));
+      safeUnlinkStaleSymlink(path.join(dir, e), allowedPrefix);
+      if (before && !fs.existsSync(path.join(dir, e))) removed++;
     }
+    // Remove the directory itself if it is now empty (and itself a real dir).
     try {
-      if (fs.lstatSync(dst).isSymbolicLink() && fs.readlinkSync(dst) === src) continue;
-      fs.unlinkSync(dst);
-    } catch {
-      // dst doesn't exist, proceed
-    }
-    fs.symlinkSync(src, dst);
-  }
+      if (fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch { /* ignore */ }
+    return removed > 0;
+  };
 
-  // Phase 2: remove stale symlinks that point into SHARED_AGENTS_DIR but are not in depSet
+  sweep(agentsDir, SHARED_AGENTS_DIR);
+  sweep(skillsDir, SHARED_SKILLS_DIR);
+
+  // Remove parent .opencode dir only if we cleaned both subdirs and it's empty.
   try {
-    for (const file of fs.readdirSync(dstAgentsDir)) {
-      const dst = path.join(dstAgentsDir, file);
-      try {
-        if (!fs.lstatSync(dst).isSymbolicLink()) continue;
-        const target = fs.readlinkSync(dst);
-        if (!target.startsWith(SHARED_AGENTS_DIR)) continue;
-        const agentName = file.replace(/\.md$/, '');
-        if (!depSet.has(agentName)) {
-          fs.unlinkSync(dst);
-        }
-      } catch {
-        // skip unreadable entries
-      }
-    }
-  } catch {
-    // dstAgentsDir unreadable, skip cleanup
-  }
+    const parent = path.join(projectDir, '.opencode');
+    if (fs.readdirSync(parent).length === 0) fs.rmdirSync(parent);
+  } catch { /* ignore */ }
 };
 
 export const CANNBotPlugin = async ({ client, directory }, options) => {
   const teamName = options && options.team;
   const isAllTeams = teamName === 'all';
+
+  // Validate team name if provided (and not the "all" literal).
+  if (teamName && !isAllTeams && !isValidTeamName(teamName)) {
+    warn(`ignoring invalid team name "${teamName}"`);
+    return {};
+  }
 
   // Default team (no team specified) → ops-direct-invoke
   const effectiveTeam = teamName ? (isAllTeams ? null : teamName) : DEFAULT_TEAM;
@@ -494,26 +679,65 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     ? loadAllDeps()
     : (teamDir ? (loadTeamDeps(teamDir) || { agents: [], skills: [] }) : loadAllDeps());
 
-  let repoReady = false;
+  // Resolve skill paths directly from the plugin cache. OpenCode's
+  // config.skills.paths takes absolute paths, so there is no need to
+  // create `.opencode/skills/` symlinks inside the user's cwd.
+  const skillPaths = resolveSkillPaths(deps.skills);
 
-  // Link agents and skills into project .opencode/
-  linkAgents(deps.agents, directory);
-  const linkedSkillsDir = linkSkills(deps.skills, directory);
-
-  // Pre-parse agent configs for injection via config hook
+  // Pre-parse agent configs for injection via config hook. Agents are
+  // registered entirely via `config.agent` — no `.opencode/agents/` symlinks.
   const agentConfigs = buildAgentConfigs(deps.agents);
+
+  // One-shot: remove `.opencode/agents/` and `.opencode/skills/` symlink
+  // directories that earlier versions of this plugin left behind in random
+  // cwds. Only symlinks pointing into the shared pool are touched.
+  cleanupLegacyProjectLinks(directory);
 
   // For bootstrap context injection, fall back to default team when no team or "all" specified
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
   const contextTeamName = effectiveTeam || DEFAULT_TEAM;
 
+  // Kick off the heavy external-repo clone in the background at plugin init,
+  // fire-and-forget. Nothing in the hot path awaits this, so the first user
+  // message is not blocked by network I/O. When the clone settles we finalize
+  // the symlink; if it fails, the path guide still contains absolute paths —
+  // dependent scripts will surface a clear "not found" error when actually
+  // invoked by the user.
+  //
+  // `repoReadyPromise` is exposed via the plugin's returned object so callers
+  // (skills, tests) may optionally `await` it before touching `asc-devkit/`
+  // or `pypto/`. Failure is swallowed here (already logged inside cloneRepo);
+  // the promise always resolves to a boolean.
+  const repoReadyPromise = (async () => {
+    if (!contextTeamDir) return false;
+    try {
+      if (contextTeamName === 'pypto-op-orchestrator') {
+        const ok = await ensurePyptoRepo(contextTeamDir);
+        if (ok) linkPyptoRepo(contextTeamDir, directory);
+        return Boolean(ok);
+      } else {
+        const ok = await ensureAscDevkit(contextTeamDir);
+        if (ok) linkAscDevkit(contextTeamDir, directory);
+        return Boolean(ok);
+      }
+    } catch (e) {
+      warn(`background repo setup failed: ${e.message}`);
+      return false;
+    }
+  })();
+  // Prevent unhandledRejection if the host ever swallows our internal catches.
+  repoReadyPromise.catch(() => { /* already logged */ });
+
   return {
+    // Expose for programmatic awaits (tests, skills that need the clone).
+    repoReadyPromise,
+
     // Register skills directory and inject agent configs for discovery.
     config: async (config) => {
       config.skills = config.skills || {};
       config.skills.paths = config.skills.paths || [];
-      if (fs.existsSync(linkedSkillsDir) && !config.skills.paths.includes(linkedSkillsDir)) {
-        config.skills.paths.push(linkedSkillsDir);
+      for (const p of skillPaths) {
+        if (!config.skills.paths.includes(p)) config.skills.paths.push(p);
       }
 
       config.agent = config.agent || {};
@@ -525,33 +749,28 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     },
 
     // Inject AGENTS.md orchestration context into the first user message.
+    // NON-BLOCKING: does NOT await the background clone — the bootstrap
+    // context is pure string construction, independent of the external repo.
     'experimental.chat.messages.transform': async (_input, output) => {
       if (!contextTeamDir) return;
-
-      // Lazy repo setup (once per session) — team-specific
-      if (!repoReady) {
-        repoReady = true;
-        const activeTeam = contextTeamName;
-        if (activeTeam === 'pypto-op-orchestrator') {
-          ensurePyptoRepo(contextTeamDir);
-          linkPyptoRepo(contextTeamDir, directory);
-        } else {
-          ensureAscDevkit(contextTeamDir);
-          linkAscDevkit(contextTeamDir, directory);
-        }
-      }
 
       const bootstrap = buildBootstrapContent(contextTeamDir, contextTeamName, deps.agents);
       if (!bootstrap || !output.messages.length) return;
 
-      const firstUser = output.messages.find(m => m.info.role === 'user');
-      if (!firstUser || !firstUser.parts.length) return;
+      const firstUser = output.messages.find(m => m.info && m.info.role === 'user');
+      if (!firstUser || !firstUser.parts || !firstUser.parts.length) return;
 
-      // Only inject once
-      if (firstUser.parts.some(p => p.type === 'text' && p.text.includes(CONTEXT_TAG))) return;
+      // Only inject once — match the opening tag strictly so stray mentions
+      // of the bare identifier elsewhere in the message don't block injection.
+      if (firstUser.parts.some(p => p.type === 'text' && typeof p.text === 'string' && p.text.includes(CONTEXT_TAG_OPEN))) return;
 
+      // Construct a clean text part. If the first existing part happens to be
+      // text we preserve its incidental fields (id, etc.); otherwise we do
+      // NOT inherit fields from non-text parts (file/image) which would
+      // confuse downstream consumers.
       const ref = firstUser.parts[0];
-      firstUser.parts.unshift({ ...ref, type: 'text', text: bootstrap });
+      const basePart = ref && ref.type === 'text' ? ref : {};
+      firstUser.parts.unshift({ ...basePart, type: 'text', text: bootstrap });
     }
   };
 };
