@@ -1,7 +1,6 @@
 ---
 name: ops-registry-invoke-workflow
-description: 自定义算子开发流程编排参考。仅供主动加载使用。
-disable-model-invocation: true
+description: 此技能默认不触发。
 ---
 
 ## 核心原则
@@ -105,24 +104,15 @@ graph TB
 <details>
 <summary>📊 阶段二：开发阶段（迭代式开发，穿刺验证下一迭代）</summary>
 
-**轨道代号说明**：
-
-| 代号 | 含义 | Subagent |
-|------|------|----------|
-| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` |
-| **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` |
-| **A2** | UT开发 | `ascendc-ops-developer` |
-| **B** | ST用例开发 | `ascendc-ops-tester` |
-
 **迭代总览**：
 
-| 迭代 | 目标 | 第一波（并行） | 第二波（串行） |
+| 迭代 | 目标 | 第一波（并行） | 第二波（并行） |
 |------|------|---------------|-------------------------------|
-| **迭代一** | 骨架搭建 | A1-Main + A1-P + B | A2：核心路径UT |
-| **迭代二** | 策略整合 | A1-Main + A1-P + B | A2：Tiling分支UT |
+| **迭代一** | 骨架搭建 | A1-Main + A1-P + B | A2 + A1-P-Retry（如有失败穿刺） |
+| **迭代二** | 策略整合 | A1-Main + A1-P + B | A2 + A1-P-Retry（如有失败穿刺） |
 | **迭代三** | 全量覆盖 | A1-Main + B | A2：全覆盖UT |
 
-**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波并行启动（A2 + 失败穿刺重试） → 汇合验证 → 测试工程师验收
 
 </details>
 
@@ -258,16 +248,26 @@ graph TB
 - 原因：atvoss 框架已泛化处理多 TilingKey，无需穿刺验证
 - 判断依据：检查 `PLAN.md` 或设计文档中的"架构模式"或"框架选择"
 
+**A1-P 失败穿刺重试机制**（第二波启动时，迭代一/二通用）：
+- **触发条件**：A1-Main 编译通过 + `probe/PROBE_SUMMARY.md` 中存在 `状态=失败 AND 重试次数<2` 的任务
+- **执行方式**：使用更新后的主线代码重新执行失败穿刺，**与 A2 并行启动**
+- **⚠️ 强制要求**：A2 + 所有 A1-P-Retry（如有）必须在同一次响应中同时发起
+- **收敛控制**：每个失败任务最多重试 2 次（通过重试次数字段控制）
+- **结果处理**：
+  - 重试成功 → 状态改为通过，重试次数+1
+  - 重试仍失败 → 保持失败状态，重试次数+1
+
 **轨道代号说明**：
 
 | 代号 | 含义 | Subagent | 进入条件 |
 |------|------|----------|----------|
 | **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP2 确认 |
 | **A1-P** | 穿刺验证（Kernel直调） | `ascendc-ops-developer` | CP2 确认 |
+| **A1-P-Retry** | 失败穿刺重试（第二波） | `ascendc-ops-developer` | A1-Main编译通过 + 失败且重试次数<2 |
 | **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
 | **B** | ST用例开发 | `ascendc-ops-tester` | CP2 确认 |
 
-**执行模式**：每个迭代 = 第一波并行启动 → 等待A1-Main编译通过 → 第二波A2启动 → 汇合验证 → 测试工程师验收
+**执行模式**：每个迭代 = 第一波并行启动 → 等待A1-Main编译通过 → 第二波并行启动（A2 + 失败穿刺重试） → 汇合验证 → 测试工程师验收
 
 ---
 
@@ -291,13 +291,14 @@ graph TB
 
 **🚫 禁止**：先A1-Main后A1-P、逐个启动A1-P、只创建目录不启动Task
 
-### 第二波串行启动
+### 第二波并行启动
 
-**触发条件**：A1-Main 编译通过
+**触发条件**：A1-Main 编译通过。重试执行规则见上方「A1-P 失败穿刺重试机制」
 
-| 代号 | 任务 | Subagent | 详细调用参数 |
-|------|------|----------|--------------|
-| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](resources/task-prompts.md#a2-ut开发) |
+| 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
+|------|------|----------|--------------|------|
+| **A2** | 核心路径UT | `ascendc-ops-developer` | [链接](resources/task-prompts.md#a2-ut开发) | 总是执行 |
+| **A1-P-Retry** | 重试失败的穿刺任务 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-失败重试) | ⚪ 失败且重试次数<2 |
 
 **A2 验收标准**：
 - ✅ op_host 核心路径UT通过（P0必须）
@@ -309,7 +310,7 @@ graph TB
 
 - [ ] A1-Main 编译日志存在且无错误
 - [ ] Kernel二进制文件已生成
-- [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且状态为通过
+- [ ] 穿刺汇总报告 `probe/PROBE_SUMMARY.md` 已更新且穿刺成功率 = 100%
 - [ ] **A1-P 日志摘要"运行环境" ≠ Mock**（禁止用 CPU Mock 冒充 NPU 验证）
 
 ### 主Agent验证项（第二波）
@@ -319,10 +320,12 @@ graph TB
 - [ ] B ST测试工程文件已生成
 - [ ] B Mock编译+CPU Golden自测通过
 - [ ] B L0标准用例（基础shape + 单dtype）已实现
+- [ ] ⚪ 重试穿刺结果已更新到 `probe/PROBE_SUMMARY.md`
+- [ ] ⚪ 重试穿刺日志摘要"运行环境" ≠ Mock
 
 ### 汇合验证
 
-**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓ ⚪ + A1-P-Retry完成 ✓
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#联调验证)
 
@@ -374,13 +377,14 @@ graph TB
 - **B任务（C++测试）**：`bash run.sh`（或 `--mock`），用于迭代验收快速验证
 - **C任务（PyTorch测试）**：独立任务，在最终验收前完成，详见下文"PyTorch ST测试开发"
 
-### 第二波串行启动
+### 第二波并行启动
 
-**触发条件**：A1-Main 编译通过
+**触发条件**：A1-Main 编译通过。重试执行规则见上方「A1-P 失败穿刺重试机制」
 
-| 代号 | 任务 | Subagent | 详细调用参数 |
-|------|------|----------|--------------|
-| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#a2-ut开发) |
+| 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
+|------|------|----------|--------------|------|
+| **A2** | Tiling分支UT覆盖 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#a2-ut开发) | 总是执行 |
+| **A1-P-Retry** | 重试失败的穿刺任务 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#模板穿刺-失败重试) | ⚪ 失败且重试次数<2 |
 
 **A2 验收标准**：
 - ✅ op_host Tiling分支UT覆盖达标（P0必须）
@@ -401,10 +405,12 @@ graph TB
 - [ ] A2 UT测试结果为通过
 - [ ] B C++多shape用例已添加
 - [ ] B C++ Mock编译+CPU Golden自测通过
+- [ ] ⚪ 重试穿刺结果已更新到 `probe/PROBE_SUMMARY.md`
+- [ ] ⚪ 重试穿刺日志摘要"运行环境" ≠ Mock
 
 ### 汇合验证
 
-**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓
+**触发条件**：A1-Main编译通过 ✓ + A2 UT通过 ✓ + B用例开发完成 ✓ ⚪ + A1-P-Retry完成 ✓
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#联调验证)
 
