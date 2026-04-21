@@ -159,7 +159,7 @@ cannbot-skills/
 ║  ┌─ 工具辅助类 ────────────────────────────────────────────────────────────┐   ║
 ║  │  env-check            NPU 设备查询与环境验证                             │  ║
 ║  │  task-focus           长任务聚焦防迷失                                   │   ║
-║  │  ops-issues-report    Issue 报告模板与环境采集                           │   ║
+║  │  gitcode-issue-report GitCode Issue 草稿质量清单与 API 参考               │   ║
 ║  └─────────────────────────────────────────────────────────────────────────┘  ║
 ║                                                                              ║
 ╚═══════════════════════════════════════════════════════════════════════════════╝
@@ -232,7 +232,7 @@ cannbot-skills/
 | **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 | — |
 | **ascendc-st-design** | aclnn 接口测试用例设计、L0 / L1 测试用例生成 | — |
 | **ascendc-code-review** | 代码检视方法论、5 大类别规范 | — |
-| **ascendc-task-focus** | 任务聚焦，解决长任务“迷失在中间”的问题 | — |
+| **ascendc-task-focus** | 任务聚焦，解决长任务”迷失在中间”的问题 | — |
 | **ascendc-whitebox-design** | 白盒测试用例设计与生成 | — |
 | **ascendc-registry-invoke-template** | 完整自定义算子工程模板，提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考 | — |
 | **ascendc-registry-invoke-to-direct-invoke** | 注册调用算子转 `<<<>>>` kernel 直调 | [查看](docs/skills-usage.md#ascendc-registry-invoke-to-direct-invoke) |
@@ -242,6 +242,7 @@ cannbot-skills/
 | **ops-precision-standard** | 算子精度标准，按 dtype 分类提供 atol/rtol 精度比对标准 | — |
 | **ascendc-docs-gen** | 算子文档写作参考，支持需求分析、详细设计等多个标准模版 | — |
 | **cann-simulator** | NPU 仿真器技能。提供 CANN Simulator 的使用指导，包括精度仿真、性能仿真、流水线分析。 | — |
+| **gitcode-issue-report** | GitCode Issue 草稿质量清单、信息收集字段、模板读取策略和 OpenAPI 参考 | — |
 
 ### PyPTO 算子开发
 
@@ -286,7 +287,7 @@ cannbot-skills/
 | **ascendc-kernel-architect** | Kernel直调架构师，支持需求分析、API验证、方案设计 |
 | **ascendc-kernel-developer** | Kernel直调开发者，支持代码实现、编译测试、性能采集、文档编写 |
 | **ascendc-kernel-reviewer** | Kernel直调审查者，支持独立构建验证、7维度评分、精度验证 |
-| **ascendc-ops-issues** | Issue 提交助手，动态发现模板、自动采集环境、错误分析、提交到 GitCode，支持指定仓库、缺陷反馈/需求建议/文档反馈/问题咨询 |
+| **gitcode-issue-assistant** | GitCode Issue 草稿与提交助手，仅在用户明确要求提单或生成草稿时触发，支持读取模板、查重、确认后提交 |
 
 ### PyPTO 算子开发
 
