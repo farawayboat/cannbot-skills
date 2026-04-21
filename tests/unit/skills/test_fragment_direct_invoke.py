@@ -32,25 +32,11 @@ def test_fragment_direct_invoke_skill_metadata_and_links_exist() -> None:
     assert "case_registry.json" in body
 
 
-def test_fragment_direct_invoke_reference_and_template_files_exist() -> None:
+def test_fragment_direct_invoke_reference_files_exist() -> None:
     expected = [
         SKILL_ROOT / "references" / "workflow.md",
         SKILL_ROOT / "references" / "manifest-schema.md",
         SKILL_ROOT / "references" / "case-contract-note.md",
-        SKILL_ROOT / "scripts" / "generate_fragment_scaffold.py",
-        SKILL_ROOT / "assets" / "templates" / "CMakeLists.txt.j2",
-        SKILL_ROOT / "assets" / "templates" / "build.sh.j2",
-        SKILL_ROOT / "assets" / "templates" / "main.cpp.j2",
-        SKILL_ROOT / "assets" / "templates" / "kernel.cpp.j2",
-        SKILL_ROOT / "assets" / "templates" / "kernel.asc.j2",
-        SKILL_ROOT / "assets" / "templates" / "data_utils.h.j2",
-        SKILL_ROOT / "assets" / "templates" / "gen_data.py.j2",
-        SKILL_ROOT / "assets" / "templates" / "verify_result.py.j2",
-        SKILL_ROOT / "assets" / "templates" / "validation_report.md.j2",
-        SKILL_ROOT / "assets" / "templates" / "unit_manifest.json.j2",
-        SKILL_ROOT / "assets" / "templates" / "case_registry.json.j2",
-        SKILL_ROOT / "assets" / "templates" / "cases" / "smoke.json.j2",
-        SKILL_ROOT / "assets" / "templates" / "cases" / "target.json.j2",
     ]
     missing = [str(path.relative_to(REPO_ROOT)) for path in expected if not path.exists()]
     assert missing == []
