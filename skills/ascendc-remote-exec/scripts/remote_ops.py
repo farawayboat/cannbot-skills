@@ -62,6 +62,15 @@ def build_transport(config_path: str | None = None) -> SshTransport:
     return SshTransport(load_remote_config(config_path or _find_default_config()))
 
 
+def _resolve_profile_project_root(profile: str) -> Path:
+    if profile == "fragment_direct_invoke":
+        return Path.cwd()
+    try:
+        return PROFILE_PROJECT_ROOTS[profile]
+    except KeyError as exc:
+        raise RemoteOpsError(f"no project root mapping for profile: {profile}") from exc
+
+
 def resolve_target(
     profile: str,
     kind: str,
@@ -70,10 +79,7 @@ def resolve_target(
     *,
     remote_suffix: str | None = None,
 ) -> TargetSpec:
-    try:
-        project_root = PROFILE_PROJECT_ROOTS[profile]
-    except KeyError as exc:
-        raise RemoteOpsError(f"no project root mapping for profile: {profile}") from exc
+    project_root = _resolve_profile_project_root(profile)
     builder = get_profile_builder(profile)
     target = builder(
         project_root,

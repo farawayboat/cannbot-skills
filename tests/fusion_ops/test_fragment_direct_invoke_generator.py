@@ -206,3 +206,12 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
     assert profile.verify_stage.command == "python3 scripts/verify_result.py"
     assert profile.output_dir == "output"
     assert profile.report_name == "remote_run_report.json"
+
+    direct_profile = profile_module.build_profile(
+        tmp_path / "compute_demo",
+        kind="fragment",
+        name="compute_demo",
+        remote_base="/remote/base",
+    )
+    assert direct_profile.local_root == tmp_path / "compute_demo"
+    assert direct_profile.remote_root == "/remote/base/fragment-direct-invoke/compute_demo"

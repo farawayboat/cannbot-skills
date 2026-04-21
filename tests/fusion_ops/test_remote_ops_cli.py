@@ -501,7 +501,7 @@ def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp
         capture_output=True,
         check=True,
     )
-    monkeypatch.setitem(remote_ops.PROFILE_PROJECT_ROOTS, "fragment_direct_invoke", tmp_path)
+    monkeypatch.chdir(tmp_path)
     transport = FakeTransport(project_base="/remote/project")
 
     target = remote_ops.resolve_target(

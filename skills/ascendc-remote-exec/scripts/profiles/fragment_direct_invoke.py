@@ -27,13 +27,20 @@ def _load_json(path: Path) -> dict[str, object]:
         raise ValueError(f"invalid JSON in scaffold file: {path}") from exc
 
 
+def _resolve_local_root(project_root: Path, name: str) -> Path:
+    child_root = project_root / name
+    if child_root.is_dir():
+        return child_root
+    if (project_root / "unit_manifest.json").is_file():
+        return project_root
+    raise FileNotFoundError(f"target directory does not exist: {child_root}")
+
+
 def build_profile(project_root: Path, *, kind: str, name: str, remote_base: str) -> TargetSpec:
     if kind != "fragment":
         raise ValueError(f"{PROFILE_NAME} only supports fragment targets, got {kind}")
 
-    local_root = project_root / name
-    if not local_root.is_dir():
-        raise FileNotFoundError(f"target directory does not exist: {local_root}")
+    local_root = _resolve_local_root(project_root, name)
 
     manifest = _load_json(local_root / "unit_manifest.json")
     fragment_name = manifest.get("fragment_name")
