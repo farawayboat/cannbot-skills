@@ -6,7 +6,7 @@
 
 ## 快速索引
 
-### 两者都适用 `[适用: All]`（18 条）
+### 两者都适用 `[适用: All]`（17 条）
 
 | 规范编号 | 规范名称 | 类别 | 严重级别 |
 |---------|---------|------|---------|
@@ -22,13 +22,12 @@
 | 3.5 | 指针使用前判空 | 内存安全 | 高 |
 | 4.1 | 外部输入合法性校验 | 输入验证 | 高 |
 | 4.2 | 内存操作长度校验 | 输入验证 | 高 |
-| 9.2 | 禁止逐位操作非 trivially copyable 对象 | 类与对象 | 中 |
-| 10.9 | 禁用 rand 产生安全随机数 | 标准库 | 中 |
-| 10.10 | 敏感信息使用后清零 | 标准库 | 高 |
-| 10.11 | 结构体字段末尾添加 | 标准库 | 中 |
-| 10.12 | 接口变更考虑兼容性 | 标准库 | 中 |
+| 9.1 | 禁止逐位操作非 trivially copyable 对象 | 类与对象 | 中 |
+| 10.3 | 敏感信息使用后清零 | 标准库 | 高 |
+| 10.4 | 结构体字段末尾添加 | 标准库 | 中 |
+| 10.5 | 接口变更考虑兼容性 | 标准库 | 中 |
 
-### 仅 Tiling 适用 `[适用: Tiling]`（29 条）
+### 仅 Tiling 适用 `[适用: Tiling]`（15 条）
 
 | 规范编号 | 规范名称 | 类别 | 严重级别 |
 |---------|---------|------|---------|
@@ -37,26 +36,12 @@
 | 5.1 | 资源申请后判断是否成功 | 资源管理 | 高 |
 | 5.2 | 资源泄露防护 | 资源管理 | 高 |
 | 5.3 | new/delete 配对使用 | 资源管理 | 高 |
-| 5.4 | 自定义 new/delete 配对定义 | 资源管理 | 中 |
-| 5.5 | new 操作符错误处理 | 资源管理 | 高 |
-| 5.6 | 避免 delete this | 资源管理 | 高 |
-| 6.1 | 文件权限显式指定 | 文件IO | 中 |
-| 6.2 | 文件路径规范化 | 文件IO | 高 |
-| 6.3 | 不要在共享目录创建临时文件 | 文件IO | 中 |
-| 7.1 | 访问临界资源需要保护 | 并发安全 | 高 |
+| 5.4 | new 操作符错误处理 | 资源管理 | 高 |
 | 8.1 | 使用安全函数替代危险函数 | 安全函数 | 高 |
 | 8.2 | 正确设置安全函数 destMax 参数 | 安全函数 | 高 |
-| 8.3 | 禁止封装安全函数 | 安全函数 | 中 |
-| 8.4 | 禁止宏重命名安全函数 | 安全函数 | 中 |
-| 8.5 | 禁止自定义安全函数 | 安全函数 | 中 |
-| 8.6 | 检查安全函数返回值 | 安全函数 | 高 |
-| 9.1 | delete/移动/swap 应有 noexcept | 类与对象 | 中 |
+| 8.3 | 检查安全函数返回值 | 安全函数 | 高 |
 | 10.1 | 禁止从空指针创建 std::string | 标准库 | 高 |
 | 10.2 | 不要保存 c_str/data 指针 | 标准库 | 中 |
-| 10.3 | 避免使用 atoi/atol/atof | 标准库 | 中 |
-| 10.4 | 禁止 std::string 存敏感信息 | 标准库 | 高 |
-| 10.5 | format 参数禁止外部控制 | 标准库 | 高 |
-| 10.6 | 禁用退出函数和 atexit | 标准库 | 中 |
 | 11.1 | LOG API 禁止传入空指针 | LOG API 安全 | 高 |
 | 11.2 | LOG API 参数数量与格式化占位符必须匹配 | LOG API 安全 | 高 |
 | 11.3 | LOG API 参数类型与格式化说明符必须匹配 | LOG API 安全 | 高 |
@@ -66,7 +51,7 @@
 
 ### 1. 总体原则
 
-##### 规则 1.1 保证静态类型安全 `[适用: All]`
+#### 1.1 保证静态类型安全 `[适用: All]`
 
 > **Kernel 侧说明**：Ascend C 模板类需注意类型转换（如 half ↔ float）和范围错误（FP16 溢出）。
 
@@ -81,7 +66,7 @@ C++应该是静态类型安全的，这样可以减少运行时的错误，提�
 
 可以通过约束这些特性的使用，或者使用C++的新特性，例如std::variant（C++17）、std::span（C++20）等来解决这些问题，提升C++代码的健壮性。
 
-##### 规则 1.2 保证内存安全 `[适用: All]`
+#### 1.2 保证内存安全 `[适用: All]`
 
 > **Kernel 侧说明**：Ascend C 使用 UB（Unified Buffer）和 GM（Global Memory），需要通过 `DataCopy` API 安全访问，避免越界和未初始化访问。
 
@@ -96,7 +81,7 @@ C++语言的内存完全由程序员自己控制，所以在操作内存的时�
 
 建议使用更加安全的C++的特性，比如RAII，引用，智能指针等，来提升代码的健壮性。
 
-##### 规则 1.3 禁止使用编译器"未定义行为" `[适用: All]`
+#### 1.3 禁止使用编译器"未定义行为" `[适用: All]`
 
 遵循ISO C++标准，标准中未定义的行为禁止使用。对于编译器实现的特性或者GCC等编译器提供的扩展特性也需要谨慎使用，这些特性会降低代码的可移植性。
 
@@ -171,6 +156,52 @@ unsigned char *buf = (unsigned char *)malloc(width * height);
 
 > **Kernel 侧说明**：Kernel 中的除法运算（如 `totalLength / blockDim`）需检查除数是否为零。
 
+**【Kernel 侧排除规则】**
+
+以下情况在 Kernel 侧自动排除，无需校验：
+
+| 排除条件 | 参数模式示例 | 排除原因 |
+|---------|-------------|----------|
+| 除数来自 TilingData | `constInfo.*`, `baseInfo.*`, `tilingData->*` | Tiling 阶段已校验非零（如 `OP_CHECK_IF(headDim == 0, return GRAPH_FAILED)`） |
+| 编译期常量 | `FP32_REPEAT_ELEMENT_NUM`, `BLOCK_SIZE`, `MAX_*` | 常量值固定非零 |
+| __aicore__ 函数参数 | 模板类入参 | 架构约定：尽量减少校验，有效性由调用者保证 |
+
+**判定方法**：
+- 识别除数变量名匹配上述模式时，直接判定为 PASS
+- 识别除数赋值来源为 `tilingData->xxx` 时，直接判定为 PASS
+
+**【Kernel 侧需校验场景】**
+
+以下情况在 Kernel 侧仍需校验：
+
+| 校验条件 | 参数来源 | 代码模式 |
+|---------|---------|----------|
+| actS1Size / actS2Size | `GetActualSeqLen()` 运行时获取 | `if (actS1Size == 0) { return; }` |
+| usedCoreNum 可能为零 | 空任务场景 | `if (usedCoreNum == 0) { return; }` |
+| curActualSeqLen 动态值 | TND 布局累积差值 | `if (curActualSeqLen == 0) { return; }` |
+
+**【Tiling 侧校验示例】**
+
+```cpp
+// Tiling 阶段校验静态参数非零
+OP_CHECK_IF(keyShape->GetStorageShape().GetDim(DIM_2) == 0,
+           OP_LOGE(context_, "dim N2 is 0."), return ge::GRAPH_FAILED);
+fBaseParams.g = queryShape->GetStorageShape().GetDim(DIM_2) / keyShape->GetStorageShape().GetDim(DIM_2);
+OP_CHECK_IF(fBaseParams.g == 0, OP_LOGE(context_, "g is 0"), return ge::GRAPH_FAILED);
+```
+
+**【Kernel 侧校验示例】**
+
+```cpp
+// Kernel 阶段校验动态值零值分支
+GetS1S2ActualSeqLen(bIdx, actS1Size, actS2Size);
+if ((actS1Size == 0) || (actS2Size == 0)) {
+    curActSeqLenIsZero = true;
+    return;  // 早期退出，避免后续除法
+}
+// 后续计算：loopTimes = actS1Size / mBaseSize（actS1Size 已确保非零）
+```
+
 **【描述】**
 整数的除法和取余运算的第二个操作数值为0会导致程序产生未定义的行为，因此使用时要确保整数的除法和余数运算不会导致除零错误。
 
@@ -227,6 +258,59 @@ EXIT:
 #### 3.3 外部数据作为数组索引时必须确保在数组大小范围内 `[适用: All]`
 
 > **Kernel 侧说明**：Kernel 中使用 blockIdx、tileLength 等变量访问 GM/UB，需确保索引不越界。
+
+**【Kernel 侧排除规则】**
+
+以下情况在 Kernel 侧自动排除，无需校验：
+
+| 排除条件 | 参数模式示例 | 排除原因 |
+|---------|-------------|----------|
+| 索引来自 TilingData | `constInfo.*`, `baseInfo.*` | Tiling 阶段已校验范围（如 Shape 维度校验） |
+| 循环边界内索引 | `for (i = 0; i < bound; i++)` 内的 `arr[i]` | 循环条件保证索引在范围内 |
+| GM/UB Buffer 内偏移 | `gmTensor[offset]`，offset 来自 Tiling | Tiling 阶段计算偏移范围 |
+
+**判定方法**：
+- 识别索引变量名匹配 `constInfo.*|baseInfo.*` 时，直接判定为 PASS
+- 识别索引在循环边界内使用时，直接判定为 PASS
+
+**【Kernel 侧需校验场景】**
+
+以下情况在 Kernel 侧仍需校验：
+
+| 校验条件 | 参数来源 | 代码模式 |
+|---------|---------|----------|
+| aiCoreIdx 核索引 | `GetBlockIdx()` 运行时获取 | `if (aiCoreIdx >= usedCoreNum) { return; }` |
+| bIdx batch 累积差值边界 | TND 布局 `actualSeqLen[bIdx] - actualSeqLen[bIdx-1]` | `if (bIdx > 0) { ... } else { return actualSeqLen[0]; }` |
+| 动态计算的偏移 | 运行时计算值 | 边界判断逻辑 |
+
+**【Tiling 侧校验示例】**
+
+```cpp
+// Tiling 阶段校验 Shape 维度范围
+OP_CHECK_IF(shape->GetDimNum() != expectedDim, 
+           OP_LOGE(context_, "dim num mismatch"), return ge::GRAPH_FAILED);
+OP_CHECK_IF(shape->GetDim(i) > MAX_SIZE,
+           OP_LOGE(context_, "dim %d exceeds limit", i), return ge::GRAPH_FAILED);
+```
+
+**【Kernel 侧校验示例】**
+
+```cpp
+// Kernel 核索引范围校验
+if (aiCoreIdx >= tilingData->baseParams.usedCoreNum) {
+    if ASCEND_IS_AIV {
+        SyncAll();  // superkernel 同步
+    }
+    return;  // 超范围核退出
+}
+
+// Kernel TND 布局累积差值边界处理
+if (bIdx > 0) {
+    return actualSeqLen[bIdx] - actualSeqLen[bIdx - 1];  // 累积差值
+} else {
+    return actualSeqLen[0];  // 首元素，避免访问 bIdx-1
+}
+```
 
 **【描述】**
 外部数据作为数组索引对内存进行访问时，必须对数据的大小进行严格的校验，确保数组索引在有效范围内，否则会导致严重的错误。
@@ -299,7 +383,69 @@ char *buffer = (char *)malloc(SIZE);
 
 #### 4.1 外部输入数据需要做合法性校验 `[适用: All]`
 
-> **Kernel 侧说明**：Kernel 中的 `TilingData` 来自 Host 侧，需校验 blockIdx、tileLength、totalLength 等参数的合法性。
+> **Kernel 侧说明**：Kernel 中的 `TilingData` 参数（如 `constInfo.*`、`baseInfo.*`）已在 Tiling 阶段校验，无需重复校验。校验职责归属 Tiling 层。
+
+**【Kernel 侧排除规则】**
+
+以下情况在 Kernel 侧自动排除，无需校验：
+
+| 排除条件 | 参数模式示例 | 排除原因 |
+|---------|-------------|----------|
+| 参数来自 TilingData | `constInfo.*`, `baseInfo.*`, `tilingData->*` | Tiling 阶段已校验（Shape、Dtype、范围、存在性） |
+| __aicore__ 函数入参 | 模板类 Init/Process 参数 | 架构约定：尽量减少校验，有效性由调用者保证 |
+| GM 指针可选输入 | `actualSeqLengths` 可能为 nullptr | 通过标志位 fallback 处理 |
+
+**判定方法**：
+- 识别参数变量名匹配 `constInfo.*|baseInfo.*|tilingData->*` 时，直接判定为 PASS
+- 识别参数赋值来源为 `tilingData->xxx` 时，直接判定为 PASS
+- 识别参数在 `__aicore__` 函数签名中时，不报告"输入验证缺失"
+
+**【Kernel 侧需校验场景】**
+
+以下情况在 Kernel 侧仍需处理（非"校验"，而是"分支处理"）：
+
+| 处理条件 | 参数来源 | 代码模式 |
+|---------|---------|----------|
+| actualSeqLengths 可选输入 | GM 指针可能为 nullptr | `if (ptr != nullptr) { SetGlobalBuffer(ptr); }` |
+| isActualLenDimsNull 标志位 | Tiling 传递 | `if (flag == 1) { return staticSize; } else { return gm[bIdx]; }` |
+| 空 Tensor 专用 Kernel | ShapeSize == 0 | 专用模板 `FiaKernelEmptyTensor`，InitOutput 为 0 |
+
+**【Tiling 侧校验示例】**
+
+```cpp
+// Tiling 阶段校验 Shape、Dtype、范围
+OP_CHECK_IF(context_->GetInputDesc(QUERY) == nullptr,
+           OP_LOGE(context_, "query desc is null"), return ge::GRAPH_FAILED);
+OP_CHECK_IF(shape->GetDimNum() != expectedDim,
+           OP_LOGE(context_, "dim num mismatch"), return ge::GRAPH_FAILED);
+OP_CHECK_IF(headDim == 0,
+           OP_LOGE(context_, "headDim is 0"), return ge::GRAPH_FAILED);
+
+// Tiling 阶段校验参数组合存在性
+ge::graphStatus FiaTilingCheck::CheckExists(const void *pointer, const std::string &name) const
+{
+    OP_CHECK_IF(pointer == nullptr,
+        OP_LOGE(opName_, "%s should not be null", name.c_str()),
+        return ge::GRAPH_FAILED);
+    return ge::GRAPH_SUCCESS;
+}
+```
+
+**【Kernel 侧处理示例】**
+
+```cpp
+// Kernel 可选 GM 指针条件处理（非"校验"，而是"分支处理"）
+if (actualSeqLengthsQ != nullptr) {
+    actualSeqQlenAddr = (__gm__ int32_t *)actualSeqLengthsQ;
+}
+
+// Kernel 标志位 fallback（Tiling 已传递 isActualLenDimsNull）
+if (constInfo.isActualLenDimsNull == 1) {
+    return constInfo.s1Size;  // 静态值 fallback
+} else {
+    return actualSeqQlenAddr[bIdx];  // 动态值
+}
+```
 
 **【描述】**
 
@@ -359,74 +505,9 @@ struct tm *make_tm(int year, int mon, int day, int hour, int min, int sec)
 
 > **Kernel 侧不适用**：Kernel 禁止 new/delete。
 
-#### 5.4 自定义new/delete操作符需要配对定义，且行为与被替换的操作符一致 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 禁止 new/delete。
-
-#### 5.5 使用恰当的方式处理new操作符的内存分配错误 `[适用: Tiling]`
+#### 5.4 使用恰当的方式处理new操作符的内存分配错误 `[适用: Tiling]`
 
 > **Kernel 侧不适用**：Kernel 禁止 new。
-
-#### 5.6 避免出现delete this操作 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 禁止 delete。
-
----
-
-### 6. 文件IO安全
-
-#### 6.1 创建文件时必须显式指定合适的文件访问权限 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无文件操作。
-
-**【描述】**
-创建文件时，如果不显式指定合适访问权限，可能会让未经授权的用户访问该文件，造成信息泄露，文件数据被篡改，文件中被注入恶意代码等风险。
-
-#### 6.2 必须对文件路径进行规范化后再使用 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无文件操作。
-
-**【描述】**
-当文件路径来自外部数据时，必须对其做合法性校验。但是禁止直接对其进行校验，正确做法是在校验之前必须对其进行路径规范化处理。
-
-**【正确代码示例】**
-
-```cpp
-char *file_name = get_msg_from_remote();
-...
-sprintf(untrust_path, "/tmp/%s", file_name);
-char path[PATH_MAX] = {0};
-if (realpath(untrust_path, path) == NULL) {
-    ... // 处理错误
-}
-if (!is_valid_path(path)) { // 检查文件的位置是否正确
-    ... // 处理错误
-}
-char *text = read_file_content(path);
-```
-
-#### 6.3 不要在共享目录中创建临时文件 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无文件操作。
-
-**【描述】**
-程序的临时文件应当是程序自身独享的，任何将自身临时文件置于共享目录的做法，将导致其他共享用户获得该程序的额外信息，产生信息泄露。
-
----
-
-### 7. 并发安全
-
-#### 7.1 访问临界资源需要进行保护 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 单核执行，无并发。多核之间通过 GM 通信，无需锁保护。
-
-**【描述】**
-临界资源的保护是多线程编程中的关键问题，不合理的访问会导致数据不一致、内存踩踏、程序崩溃、死锁等问题，需要使用互斥锁进行保护或使用线程安全函数。以下场景需要尤其注意：
-
-- 多线程共享的全局变量
-- 线程与中断都会访问的数据结构
-- C语言非线程安全的函数在多线程环境下调用
-- 用户态线程与信号处理函数都会访问的变量/数据结构
 
 ---
 
@@ -451,25 +532,7 @@ char *text = read_file_content(path);
 
 > **Kernel 侧不适用**：Kernel 无安全函数。
 
-#### 8.3 禁止封装安全函数 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无安全函数。
-
-#### 8.4 禁止用宏重命名安全函数 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无安全函数。
-
-```cpp
-// 错误示范
-#define XXX_memcpy_s memcpy_s
-#define SEC_MEM_CPY memcpy_s
-```
-
-#### 8.5 禁止自定义安全函数 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无安全函数。
-
-#### 8.6 必须检查安全函数返回值，并进行正确的处理 `[适用: Tiling]`
+#### 8.3 必须检查安全函数返回值，并进行正确的处理 `[适用: Tiling]`
 
 > **Kernel 侧不适用**：Kernel 无安全函数。
 
@@ -491,11 +554,7 @@ char *text = read_file_content(path);
 
 ### 9. 类与对象安全
 
-#### 9.1 delete操作符、移动构造函数、移动赋值操作符、swap函数应该有noexcept声明 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无 delete、无移动语义（模板类不支持）。
-
-#### 9.2 禁止逐位操作非trivially copyable对象 `[适用: All]`
+#### 9.1 禁止逐位操作非trivially copyable对象 `[适用: All]`
 
 > **Kernel 侧说明**：Kernel 模板类都是 POD 类型，可以使用 `Duplicate` 进行内存操作。
 
@@ -511,41 +570,19 @@ char *text = read_file_content(path);
 
 > **Kernel 侧不适用**：Kernel 无 std::string。
 
-#### 10.3 避免使用atoi、atol、atoll、atof函数 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无这些函数。
-
-#### 10.4 禁止使用std::string存储敏感信息 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无 std::string。
-
-#### 10.5 调用格式化输入/输出函数时，禁止format参数受外部数据控制 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无 printf/sprintf，调试使用 `AscendC::PRINTF`。
-
-#### 10.6 禁用程序与线程的退出函数和atexit函数 `[适用: Tiling]`
-
-> **Kernel 侧不适用**：Kernel 无 exit/atexit。
-
-#### 10.9 禁用rand函数产生用于安全用途的伪随机数 `[适用: All]`
-
-> **Kernel 侧说明**：Kernel 无 rand 函数，算子一般不需要随机数。
-
-C标准库rand()函数生成的是伪随机数，请使用/dev/random生成随机数。
-
-#### 10.10 内存中的敏感信息使用完毕后立即清0 `[适用: All]`
+#### 10.3 内存中的敏感信息使用完毕后立即清0 `[适用: All]`
 
 > **Kernel 侧说明**：Kernel 中 UB 数据可通过 `Duplicate` 清零，GM 数据需在 Host 侧处理。
 
 口令、密钥等敏感信息使用完毕后立即清零，避免被攻击者获取。
 
-#### 10.11 对外结构体接口新增字段时必须在结构体最后添加 `[适用: All]`
+#### 10.4 对外结构体接口新增字段时必须在结构体最后添加 `[适用: All]`
 
 > **Kernel 侧说明**：`TilingData` 结构体新增字段需在末尾添加，保持 ABI 兼容性。
 
 为了最大程度上在ABI层面的兼容，对外结构体接口添加新字段时必须在结构体最后添加。
 
-#### 10.12 外部接口或数据结构变更必须考虑兼容性 `[适用: All]`
+#### 10.5 外部接口或数据结构变更必须考虑兼容性 `[适用: All]`
 
 > **Kernel 侧说明**：Kernel 接口（如 TilingData 结构体）变更需考虑版本兼容性。
 
