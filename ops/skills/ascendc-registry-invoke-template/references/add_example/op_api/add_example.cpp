@@ -62,6 +62,11 @@ static const aclTensor* AddExampleAiCore(const aclTensor* x1, const aclTensor* x
 {
     L0_DFX(AddExampleAiCore, x1, x2, out);
 
+    // 更多用法：
+    //   OP_ATTR:        ADD_TO_LAUNCHER_LIST_AICORE(Scale, OP_INPUT(x, s), OP_OUTPUT(out), OP_ATTR(axis, num));
+    //   OP_ATTR_NAMES:  ADD_TO_LAUNCHER_LIST_AICORE(Cross, OP_ATTR_NAMES({"dim"}), OP_INPUT(a,b), OP_OUTPUT(c), OP_ATTR(dim));
+    //   显式引擎:        ADD_TO_LAUNCHER_LIST_AICORE(Tril, op::AI_CORE, OP_INPUT(x), OP_ATTR(diag), OP_OUTPUT(out));
+    //   动态输出形状:    ADD_TO_LAUNCHER_LIST_AICORE(MaskedSelect, OP_INPUT(x, mask), OP_OUTPUT(out), OP_OUTSHAPE({shape, 0}));
     auto ret = ADD_TO_LAUNCHER_LIST_AICORE(AddExample,
         OP_INPUT(x1, x2), OP_OUTPUT(out));
     OP_CHECK(
