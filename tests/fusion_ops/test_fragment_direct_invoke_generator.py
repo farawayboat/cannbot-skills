@@ -101,12 +101,17 @@ def test_generator_emits_asc_scaffold(tmp_path: Path) -> None:
     assert not (fragment_root / "copy_demo_kernel.cpp").exists()
     assert (fragment_root / "scripts" / "gen_data.py").exists()
     assert (fragment_root / "scripts" / "verify_result.py").exists()
+    assert (fragment_root / "unit_manifest.json").exists()
     assert (fragment_root / "case_registry.json").exists()
     assert (fragment_root / "validation_report.md").exists()
     assert (fragment_root / "cases" / "smoke.json").exists()
     assert (fragment_root / "cases" / "target.json").exists()
     assert (fragment_root / "input").is_dir()
     assert (fragment_root / "output").is_dir()
+    manifest = json.loads((fragment_root / "unit_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["op_name"] == "demo_op"
+    assert manifest["fragment_name"] == "copy_demo"
+    assert manifest["kernel_style"] == "asc-single-file"
 
 
 def _load_fragment_direct_invoke_profile():
@@ -167,6 +172,8 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
     assert profile["local_root"] == str(tmp_path / "compute_demo")
     assert profile["remote_root"] == "/remote/base/fragment-direct-invoke/compute_demo"
     assert profile["gen_cmd"] == "python3 scripts/gen_data.py --case target"
+    assert profile["build_clean_cmd"] == "bash build.sh"
+    assert profile["build_cmd"] == "bash build.sh"
     assert profile["run_cmd"] == "./build/compute_demo"
     assert profile["verify_cmd"] == "python3 scripts/verify_result.py"
     assert profile["output_dir"] == "output"
