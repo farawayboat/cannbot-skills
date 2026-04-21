@@ -61,6 +61,7 @@ The overlay trigger check is part of the root-cause overlay framework, not a rep
 
 If whole-op assembly is not ready, or the whole-op runner cannot yet provide useful evidence, switch to `decomposition-first precision hunt` instead of forcing a blunt whole-op hunt.
 Use a `unit graph` to define the search space. Prefer an existing fragment if one is already present. Otherwise split the unit graph into `copy-in / compute / copy-out`, and recurse only inside complex `compute` units.
+If the chosen unit boundary still lacks a runnable direct-invoke harness, bootstrap it with `ascendc-fragment-direct-invoke` before dispatching the next hypothesis round.
 The master should record the `first failing unit` for the target case before dispatching hounds, and should not advance until the current boundary is well defined.
 
 ### Assembly Readiness Gate

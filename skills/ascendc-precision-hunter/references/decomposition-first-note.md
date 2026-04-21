@@ -5,6 +5,7 @@
 - when whole-op assembly is not ready
 - when whole-op runner is unavailable
 - when target-case localization needs ordered units
+- when the first failing fragment boundary still lacks a reusable build/run/verify harness, bootstrap it with `ascendc-fragment-direct-invoke`
 
 ## Unit Graph
 

@@ -31,6 +31,7 @@ The round structure is:
 - execution-path ambiguity must be resolved locally before asking the user, as long as the repository, prior notes, or runtime context expose a discoverable default path
 
 When whole-op assembly is not ready, the master may switch to `decomposition-first precision hunt` as a strategy inside the existing `multi-agent mode` / `single-agent mode` contract. That strategy uses a `unit graph` to choose a natural boundary: prefer the existing fragment if one exists; otherwise split into `copy-in / compute / copy-out`; recurse only inside complex `compute` units.
+When decomposition-first work identifies a fragment that still needs its own reusable direct-invoke scaffold, route that bootstrap work to `ascendc-fragment-direct-invoke` instead of inventing an ad-hoc fragment harness inside the hunt.
 
 ## Runtime Gate
 

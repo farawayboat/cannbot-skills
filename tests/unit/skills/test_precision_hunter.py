@@ -408,6 +408,16 @@ def test_precision_hunter_docs_define_decomposition_first_strategy() -> None:
     assert "decomposition_coverage" in decomp
 
 
+def test_precision_hunter_routes_direct_invoke_bootstrap_to_fragment_skill() -> None:
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    decomp = (SKILL_ROOT / "references" / "decomposition-first-note.md").read_text(encoding="utf-8")
+
+    assert "ascendc-fragment-direct-invoke" in skill
+    assert "ascendc-fragment-direct-invoke" in workflow
+    assert "ascendc-fragment-direct-invoke" in decomp
+
+
 def test_precision_hunter_docs_define_root_cause_overlay_framework() -> None:
     skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
