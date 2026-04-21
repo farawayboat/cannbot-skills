@@ -10,16 +10,51 @@
 
 #!/bin/bash
 # verify_environment.sh - 验证 Ascend C 开发环境并保存结果（JSON 格式）
-# 使用：bash verify_environment.sh <operator_name>
+# 使用：bash verify_environment.sh <operator_name> [--target-arch <name>]
 # 示例：bash verify_environment.sh softmax0309
+# 示例：bash verify_environment.sh my_mxfp8_div --target-arch Ascend950
+#
+# 输出字段（environment.json 中 NPU 相关部分）：
+#   npu_available     **复合位**：硬件位（npu-smi 可用）AND
+#                     （target_arch 为空 OR npu_soc_version == target_arch）。
+#                     为 false 时，各 Agent 自动跳过运行时测试 / 精度验证 / 性能采集，
+#                     仅保留编译；下游无需任何额外公式判定。
+#   npu_device_count  NPU 卡数（硬件未就绪时为 0）
+#   npu_soc_version   npu-smi -t board 的 Chip Name，如 Ascend950 / Ascend910B4
+#   npu_target_arch   init 时透传的目标芯片约束（来自 --target-arch）；空串表示不约束。
+#                     仅作"为什么 npu_available=false"的调试信息，不再是运行时判据。
+#
+# 注意：target_arch 与 bisheng 编译器 --npu-arch=dav-xxxx 代号不同，此处按 npu-smi Chip Name
+#       字符串比较（例如 target_arch=Ascend950 匹配 soc_version=Ascend950）。
 
 set -e
 
-# 解析参数
-OPERATOR_NAME=${1:-""}
+OPERATOR_NAME=""
+TARGET_ARCH=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --target-arch)
+            TARGET_ARCH="$2"
+            shift 2
+            ;;
+        -*)
+            echo "未知选项: $1"
+            exit 1
+            ;;
+        *)
+            if [ -z "$OPERATOR_NAME" ]; then
+                OPERATOR_NAME="$1"
+            fi
+            shift
+            ;;
+    esac
+done
+
 if [ -z "$OPERATOR_NAME" ]; then
-    echo "用法: $0 <operator_name>"
+    echo "用法: $0 <operator_name> [--target-arch <name>]"
     echo "示例: $0 softmax0309"
+    echo "示例: $0 my_mxfp8_div --target-arch Ascend950"
     exit 1
 fi
 
@@ -310,27 +345,54 @@ collect_env_info() {
     echo ""
     echo "[7/7] 检查 NPU 设备..."
     echo "────────────────────────────────────────────────────────────────"
-    
+
     NPU_DEVICE_COUNT=0
+    NPU_SOC_VERSION=""
+    NPU_HW_OK=false   # 硬件位（仅 npu-smi 通）
     if command -v npu-smi &> /dev/null; then
         if npu-smi info &> /dev/null; then
             NPU_DEVICE_COUNT=$(npu-smi info -l 2>/dev/null | grep "Total Count" | sed 's/.*: //' | tr -d '[:space:]')
             if [ -z "$NPU_DEVICE_COUNT" ] || ! [[ "$NPU_DEVICE_COUNT" =~ ^[0-9]+$ ]]; then
                 NPU_DEVICE_COUNT=$(npu-smi info -l 2>/dev/null | grep -c "NPU ID" || echo "0")
             fi
-            success "NPU 设备可用，检测到 ${NPU_DEVICE_COUNT} 张卡"
-            ENV_DATA[npu_available]="true"
-            ENV_DATA[npu_device_count]="$NPU_DEVICE_COUNT"
+
+            # 提取 Chip Name（soc_version，如 Ascend950 / Ascend910B4 等；
+            # 注意：这与 bisheng 编译器 --npu-arch=dav-xxxx 代号不同）
+            NPU_SOC_VERSION=$(npu-smi info -t board -i 0 2>/dev/null \
+                | grep -i "Chip Name" | head -1 | sed 's/.*: *//' | tr -d '[:space:]')
+
+            NPU_HW_OK=true
+            if [ -n "$NPU_SOC_VERSION" ]; then
+                success "NPU 硬件可用，检测到 ${NPU_DEVICE_COUNT} 张卡，soc_version=${NPU_SOC_VERSION}"
+            else
+                success "NPU 硬件可用，检测到 ${NPU_DEVICE_COUNT} 张卡（未能解析 Chip Name）"
+            fi
         else
             warning "NPU 设备不可用（可继续开发，但无法运行测试）"
-            ENV_DATA[npu_available]="false"
-            ENV_DATA[npu_device_count]="0"
         fi
     else
         warning "npu-smi 命令不存在（可继续开发，但无法运行测试）"
-        ENV_DATA[npu_available]="false"
-        ENV_DATA[npu_device_count]="0"
     fi
+
+    # 复合判定：硬件位 AND (target_arch 空 OR soc_version == target_arch)
+    # target_arch 由 init_operator_project.sh 按 --template 选定默认值后透传。
+    # clamp 后的结果就是下游唯一的"是否跑运行时"判据。
+    NPU_AVAILABLE="false"
+    if [ "$NPU_HW_OK" = true ]; then
+        if [ -z "$TARGET_ARCH" ]; then
+            NPU_AVAILABLE="true"
+        elif [ "$NPU_SOC_VERSION" = "$TARGET_ARCH" ]; then
+            NPU_AVAILABLE="true"
+        else
+            warning "npu_available clamp 为 false：soc_version='${NPU_SOC_VERSION}' ≠ target_arch='${TARGET_ARCH}'"
+            warning "  → 下游将跳过运行时测试 / 精度验证 / 性能采集，仅保留编译。"
+        fi
+    fi
+
+    ENV_DATA[npu_available]="$NPU_AVAILABLE"
+    ENV_DATA[npu_device_count]="${NPU_DEVICE_COUNT:-0}"
+    ENV_DATA[npu_soc_version]="$(json_escape "$NPU_SOC_VERSION")"
+    ENV_DATA[npu_target_arch]="$(json_escape "$TARGET_ARCH")"
 }
 
 # 生成 JSON 文件
@@ -360,7 +422,9 @@ generate_json() {
     "cmake_config_exists": ${ENV_DATA[cmake_config_exists]},
     "examples_count": ${ENV_DATA[examples_count]},
     "npu_available": ${ENV_DATA[npu_available]},
-    "npu_device_count": ${ENV_DATA[npu_device_count]}
+    "npu_device_count": ${ENV_DATA[npu_device_count]},
+    "npu_soc_version": "${ENV_DATA[npu_soc_version]}",
+    "npu_target_arch": "${ENV_DATA[npu_target_arch]}"
   },
   "validation": {
     "all_passed": $([ $ERRORS -eq 0 ] && echo "true" || echo "false"),

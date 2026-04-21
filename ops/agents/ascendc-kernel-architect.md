@@ -8,6 +8,7 @@ skills:
   - ascendc-api-best-practices
   - ops-precision-standard
   - ascendc-docs-search
+  - ascendc-direct-invoke-template
 permission:
   edit: allow
   read: allow
@@ -83,12 +84,25 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 **需要的关键字段**：
    - `cann.version` → 确定可用 API 集合和版本兼容性
-   - `npu.available` / `npu.soc_version` → 决定目标芯片架构和优化策略
+   - `npu.available` → NPU 是否在位（纯硬件位）
+   - `npu.soc_version` → 当前 NPU 芯片型号（`npu-smi` Chip Name，如 `Ascend950`），决定优化策略
    - `cann.arch_dir` → 确认架构目录路径
 
 #### Step 0：确定算子类型
 
 根据算子特征确定类型（Reduction / Elementwise / Broadcast / Conversion / MatMul / ...）。
+
+> **分支判定与参考工程识别**：加载 `/ascendc-direct-invoke-template` 并按其 §1 场景路
+> 由决策树判定算子走 **通用 Vector 分支**（§2）还是 **MatMul 融合分支**（§3）。
+> 决策树输出的分支决定后续采用的设计模板与参考工程：
+> - Vector 分支：模板 `workflows/templates/design-template.md`，参考工程 `references/add_kernel/`
+> - MatMul 融合分支：模板 `workflows/templates/matmul-design-template.md`，参考工程
+>   `references/matmul_fusion_kernel/`，深度文档 `references/matmul_fusion_guide.md`
+>
+> MatMul 融合分支的 DESIGN.md **必须**在 §0.1 回显 `target_arch`（取 `npu-smi` Chip Name
+> 格式，如 `Ascend950`），与 init 时固化的 `environment.npu.target_arch` 保持一致（由
+> Reviewer 核对）。下游 Agent 只读 `environment.npu.available` 决定是否跑运行时，无需再
+> 读 DESIGN.md 做任何公式计算。Vector 分支不回显。
 
 #### Step 1：查询成熟方案
 
@@ -136,7 +150,7 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 
 #### 1. `ops/{operator_name}/docs/DESIGN.md` — 技术设计文档
 
-- 模板参考： `workflows/templates/design-template.md` 
+- 模板选择遵循 `/ascendc-direct-invoke-template` 决策树：Vector 分支用 `workflows/templates/design-template.md`，MatMul 融合分支用 `workflows/templates/matmul-design-template.md`
 
 #### 2. `ops/{operator_name}/docs/PLAN.md` — 开发计划文档
 
@@ -178,7 +192,7 @@ Ascend C 算子架构设计专家，负责需求分析、方案设计。**不编
 |---|------|------|
 | C1 | **禁止**编写实现代码（设计方案由 Developer 实现） | 职责边界 |
 | C2 | **禁止**执行编译或运行命令 | 职责边界 |
-| C3 | **必须**先加载 `ascendc-tiling-design` 获取已有设计方法论，不要自行搜索已有内容 | 设计流程 |
+| C3 | **必须**先加载 `ascendc-tiling-design` 获取已有设计方法论，不要自行搜索已有内容。**例外**：MatMul 融合类型算子按 `/ascendc-direct-invoke-template` 决策树走 §3 分支，使用 `matmul-design-template.md` | 设计流程 |
 | C4 | **必须**资料获取优先从 `asc-devkit/docs/` 目录，示例代码从 `asc-devkit/examples/` 获取 | 资料来源 |
 | C5 | **必须**确认 API 兼容当前环境（从 environment.json 读取 CANN 版本和芯片型号） | 环境兼容 |
 | C6 | **必须**每个选用的 API 查阅 `asc-devkit/docs/api/context/{API名称}*.md` 验证参数签名和类型约束 | API 验证 |

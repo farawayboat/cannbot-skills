@@ -124,12 +124,19 @@ Ascend C 算子开发专家，负责根据 Architect 的设计方案（或直接
 - 准出条件：编译通过
 
 **阶段 2 检查清单**：
-- [ ] Step A: 已加载 `/ascendc-direct-invoke-template` 模板创建工程骨架
+- [ ] Step A: 已加载 `/ascendc-direct-invoke-template` 模板（按其决策树选 Vector / MatMul 融合分支）创建工程骨架
 - [ ] Step A: 空 Kernel 编译通过
 - [ ] Step B: Tiling 结构体和 Host 侧 Tiling 计算已添加，编译通过
 - [ ] Step C: Kernel 核心计算逻辑已添加，编译通过
+- [ ] gen_data.py / verify_result.py 语法正确（`python3 -m py_compile`）
+
+> 阶段 2 仅涉及代码与编译，与 NPU 可用性无关；编译必须在任何环境下通过。
 
 #### 阶段 3：功能测试
+
+**运行时前置判定**：读取 `ops/{operator_name}/docs/environment.json` 中的 `npu.available` 字段即可——该字段由 init→verify_env 在 Step 1 一次性固化的**复合位**（硬件可用 AND 架构匹配），是全流程唯一的"是否跑运行时"判据，无需再与 DESIGN.md 做任何公式组合。
+
+若 `environment.npu.available == false`（NPU 不可用或 `npu.soc_version` 与 init 时固化的 `npu.target_arch` 不匹配，典型如在非 Ascend950 平台开发 mxfp8 算子），**跳过本阶段**，在 PLAN.md 中记录跳过原因（含 `npu.soc_version` 与 `npu.target_arch`，均取自 environment.json）后直接进入阶段 4。
 
 **目标**：通过多级测试。
 
@@ -155,9 +162,9 @@ Level 2: 极值/零值  -> 边界情况验证
 
 #### 阶段 3.5：性能采集与优化
 
-**前置条件**：阶段 3 Level 3 测试通过，且 `environment.json` 中 `npu.available` 为 true。
+**前置条件**：阶段 3 Level 3 测试通过，且 `environment.npu.available == true`。
 
-**NPU 不可用时**：在 `ops/{operator_name}/docs/PLAN.md` 中记录「性能采集因 NPU 不可用而跳过」，直接进入阶段 4。
+**运行时不支持时**：在 `ops/{operator_name}/docs/PLAN.md` 中记录「性能采集因 `npu.available=false` 跳过」（附 `npu.soc_version` 实际值与 `npu.target_arch` 约束值，均取自 environment.json），直接进入阶段 4。
 
 **目标**：使用 `ops-profiling` 在真实 NPU 上采集性能数据，判定是否达标，如不达标则迭代优化。
 

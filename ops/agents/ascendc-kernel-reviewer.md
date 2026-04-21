@@ -75,7 +75,7 @@ Ascend C 算子代码审查专家，负责对 Developer 提交的算子代码进
 - 已独立编译验证
 - 已完成 7 维度评分
 - 已执行同步策略逐项依赖分析
-- 已独立运行精度测试（NPU 可用时）
+- 已独立运行精度测试（`environment.npu.available == true` 时；判据见下文 Step 0）
 - REVIEW.md 已写入，包含判定结果和详细评分
 
 ### 审查流程
@@ -86,8 +86,13 @@ Ascend C 算子代码审查专家，负责对 Developer 提交的算子代码进
 - `compiler.bisheng_path` → 用于独立构建验证的编译器路径
 - `cann.version` → 用于 API 合规性检查
 - `cann.ascend_home_path` → 用于构建环境配置
-- `npu.available` → 决定是否执行精度测试（NPU 不可用时跳过运行验证）
-- `npu.soc_version` → 用于芯片特定检查
+- **`npu.available`** → **复合判定结果**（硬件可用 AND `npu.soc_version == npu.target_arch` 或 `npu.target_arch` 为空）；这是全流程唯一的"是否跑运行时"判据，直接读此字段即可，无需再与 DESIGN.md 做公式组合。
+- `npu.soc_version` → 当前 NPU 芯片实际型号（`npu-smi` Chip Name，如 `Ascend950`）
+- `npu.target_arch` → init 时固化的目标芯片约束（空串表示不约束）；用于在 `npu.available=false` 时给出自包含的跳过原因
+
+**一致性校验**（MatMul 融合分支）：读取 `ops/{operator_name}/docs/DESIGN.md` §0.1 / front-matter 回显的 `target_arch`，与 `environment.json.npu.target_arch` 做字符串比对，**不一致**时在 REVIEW.md 中标记为阻塞问题（说明用户在 init CLI 声明的约束与 DESIGN.md 回显不同步）。
+
+`npu.available` **决定是否执行精度测试与上板性能采集**：true 才跑运行时；false（NPU 不可用或架构不匹配，典型如非 Ascend950 平台开发 mxfp8 算子）时仅做编译验证与代码层审查，维度 6 标注 N/A。
 
 **如果 environment.json 不存在**：在 REVIEW.md 中记录警告「环境信息缺失，使用默认配置」，继续审查流程。
 
@@ -105,7 +110,7 @@ python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.
 
 **1.2 独立编译**：
 
-使用 environment.json 中的编译器路径和 ASCEND_HOME_PATH 独立编译，不依赖 Developer 的构建产物。如 NPU 不可用（`npu.available` 为 false），仅验证编译通过，跳过运行验证。
+使用 environment.json 中的编译器路径和 ASCEND_HOME_PATH 独立编译，不依赖 Developer 的构建产物。如 `environment.npu.available == false`（NPU 不可用或 `npu.soc_version` 与 `npu.target_arch` 不匹配），仅验证编译通过，跳过运行验证；Step 6 精度验证相应降级（见下文）。
 
 #### Step 2：代码质量评估
 
@@ -139,9 +144,9 @@ python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.
 
 **独立运行精度测试**，不信任 Developer 的自报结果。
 
-**NPU 可用性判断**（从 environment.json 的 `npu.available` 读取）：
-- **NPU 可用** → 正常执行精度测试流程
-- **NPU 不可用** → 在 REVIEW.md 中标注「精度测试因 NPU 不可用而跳过」，仅做代码层面精度策略审查（混合精度、除零保护、溢出处理等），维度 6 评分标注为「N/A - NPU 不可用」
+**运行时可用性判断**（读 `environment.npu.available`，见 Step 0）：
+- **`npu.available == true`** → 正常执行精度测试流程
+- **`npu.available == false`** → 在 REVIEW.md 中标注「精度测试因 `npu.available=false` 跳过」（附 `npu.soc_version` 实际值与 `npu.target_arch` 约束值，均取自 environment.json），仅做代码层面精度策略审查（混合精度、除零保护、溢出处理等），维度 6 评分标注为「N/A - 运行时不支持」
 
 ##### 6.1 精度测试执行
 
@@ -237,6 +242,24 @@ python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.
 - 7.4 API 映射/约束（3 分）
 - 7.5 已知限制（3 分）
 
+#### 运行时不支持（`npu.available == false`）评分调整
+
+当 `environment.npu.available == false`（见 Step 0，典型场景：NPU 不可用或 `npu.soc_version ≠ npu.target_arch`）时：
+
+**维度 5（测试覆盖，15 分）**调整为：
+- 5.1 测试数据生成脚本存在且语法正确（5 分）
+- 5.2 结果验证脚本存在且语法正确（5 分）
+- 5.3~5.4 标注 N/A
+- 本维度满分 10 分
+
+**维度 6（精度验证，10 分）**：
+- 全部标注 N/A，不计入总分
+
+**总分计算**：满分 = 75 分（100 - 15 + 10 - 10），按比例折算为 100 分制
+折算公式：最终得分 = 实际得分 / 75 * 100
+
+判定标准不变（PASS >= 80, PASS WITH NOTES 70-79, FAIL < 70），基于折算后分数。
+
 #### 审查结论判定
 
 | 结论 | 条件 |
@@ -245,7 +268,7 @@ python3 workflows/scripts/verify_cmake_config.py ops/{operator_name}/CMakeLists.
 | **PASS WITH NOTES** | 总分 70-79 且无必须修复问题 |
 | **FAIL** | 总分 < 70，或存在任何必须修复问题 |
 
-**必须修复问题**：检查项 1.1、2.1、2.2、3.1、3.2、4.1、6.1 中任何一项未通过。
+**必须修复问题**：检查项 1.1、2.1、2.2、3.1、3.2、4.1、6.1 中任何一项未通过。`npu.available == false` 时 6.1 标注为 N/A，不作为必须修复项。
 
 #### 硬件参数检查（阻塞项）
 
@@ -278,7 +301,7 @@ grep -n "blockIdx\s*=\s*[0-9]" ops/{operator_name}/*.asc
 | `docs/REVIEW.md` | 创建/覆盖 | 每轮审查写入完整报告 |
 | `docs/DESIGN.md` | 只读 | 设计合规检查参考 |
 | `docs/PLAN.md` | 只读 | 了解开发进度和已知问题 |
-| `docs/environment.json` | 只读 | 获取编译器路径、NPU 可用性等 |
+| `docs/environment.json` | 只读 | 获取编译器路径、`npu.available`、`npu.soc_version` 等 |
 | `docs/perf/` | 只读 + 独立采集 | 对比 Developer 性能数据，独立采集结果 |
 | 代码文件（`.asc` 等） | 只读 | 代码审查，禁止修改 |
 

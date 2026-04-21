@@ -5,6 +5,7 @@ skills:
   - ascendc-docs-search
   - ascendc-precision-debug
   - ascendc-env-check
+  - ascendc-direct-invoke-template
 permission:
   external_directory: allow
 ---
@@ -86,6 +87,8 @@ Step 1: 环境检查
 Step 2: 设计（Architect）
     │
     ├── 只输出单文件 → 重新调用 Architect 要求拆分
+    │   （MatMul 融合分支：DESIGN.md 必须回显 target_arch，供 Reviewer 与
+    │    environment.json 中 init 时固化的 npu.target_arch 做一致性校验）
     │
     ▼ DESIGN.md + PLAN.md 都存在
 Step 2.5: 设计串讲
@@ -121,9 +124,9 @@ Step 5: 修复循环（最多 3 轮）
     ▼
 Step 6: 性能验收
     │
-    ├── npu.available == false → 跳过，标注"因 NPU 不可用跳过"
+    ├── environment.npu.available == false → 跳过，标注原因（NPU 不可用或架构不匹配）
     │
-    ▼ npu.available == true → 调用 Developer 采集性能
+    ▼ environment.npu.available == true → 调用 Developer 采集性能
 Step 7: 完成汇报
 ```
 
@@ -133,19 +136,24 @@ Step 7: 完成汇报
 
 **执行步骤**：
 
-1. 运行项目初始化脚本（如 `operators/{operator_name}/` 已存在则跳过）：
+1. 运行项目初始化脚本（`operators/{operator_name}/` 已存在则跳过此步；init 会**自动串行**调用 verify_environment.sh，无需另起一命令）：
    ```bash
-   bash workflows/scripts/init_operator_project.sh {operator_name}
+   bash workflows/scripts/init_operator_project.sh {operator_name} [--template matmul|default] [--target-arch <name>]
    ```
-2. 运行环境验证脚本：
+   - `--template matmul` → 默认 `target_arch=Ascend950`（mxfp8 仅该芯片支持）
+   - `--template default` → 默认 `target_arch=""`（不约束）
+   - `--target-arch <name>` 覆盖上述默认值（npu-smi Chip Name 格式，如 `Ascend950` / `Ascend910B4`）
+2. 若后续需要单独重跑环境验证（不重新初始化），可调用：
    ```bash
-   bash workflows/scripts/verify_environment.sh {operator_name}
+   bash workflows/scripts/verify_environment.sh {operator_name} [--target-arch <name>]
    ```
 3. 读取 `operators/{operator_name}/docs/environment.json`，确认关键字段：
    - `validation.all_passed`：是否全部检查通过
    - `cann.version`：CANN 版本号
    - `compiler.bisheng_path`：编译器路径
-   - `npu.available`：NPU 是否可用
+   - **`npu.available`**：**复合位**——硬件可用且（`npu.target_arch` 为空 OR `npu.soc_version == npu.target_arch`）。**这是全流程唯一的"是否跑运行时"判据**，下游 Step 3/4/6 直接读此字段即可，不再有任何公式或派生计算。为 false 时各 Agent 自动跳过运行时测试 / 精度验证 / 性能采集，仅保留编译。
+   - `npu.soc_version`：当前 NPU 芯片实际型号（`npu-smi -t board` 的 Chip Name，如 `Ascend950` / `Ascend910B4`）
+   - `npu.target_arch`：init 时固化的目标芯片约束（来自 `--target-arch`，空串表示不约束）。用于在 `npu.available=false` 时给出自包含的跳过原因，与 DESIGN.md 中的 target_arch 回显由 Reviewer 做一致性校验。
 
 **失败处理**：
 - `validation.all_passed` 为 false → 告知用户失败原因（`validation.failed_checks`），**禁止进入 Step 2**
@@ -157,6 +165,10 @@ Step 7: 完成汇报
 **触发条件**：environment.json 存在且 `validation.all_passed` 为 true
 **调用模板**：[Step 2](workflows/task-prompts.md#step-2设计) — 读取此链接的完整内容作为 prompt
 **完成判定**：`operators/{operator_name}/docs/DESIGN.md` 和 `operators/{operator_name}/docs/PLAN.md` 都存在；如果只输出了单文件，重新调用 architect 要求拆分
+
+> MatMul 融合分支 DESIGN.md **必须**在 §0.1 回显 `target_arch`（取 `npu-smi` Chip Name 格式，
+> 如 `Ascend950`），与 `environment.json.npu.target_arch` 保持一致（Reviewer 会核对）。
+> Vector 分支不回显。下游 Step 3/4/6 只读 `environment.npu.available`，无需额外公式。
 
 #### Step 2.5：设计串讲（Architect ↔ Developer 质量关卡）
 
@@ -187,7 +199,10 @@ Step 7: 完成汇报
 
 **触发条件**：设计完成（Step 2 + 2.5 通过）
 **调用模板**：[Step 3](workflows/task-prompts.md#step-3开发) — 读取此链接的完整内容作为 prompt
-**完成判定**：Developer 返回开发概要，代码文件存在于 `operators/{operator_name}/`
+**完成判定**：
+1. 所有 target 编译通过（CANNBot 需验证 CMakeLists.txt 中无被注释的 target）
+2. DESIGN.md 中设计的所有模块有对应的代码实现（不允许以"骨架代码 / 推迟实现"形式收尾）
+3. `environment.npu.available == true` 时还需完成 Level 0~2 运行测试；`== false` 时自动跳过运行测试并在 PLAN.md 记录跳过原因（含 `npu.soc_version` 与 `npu.target_arch`）
 
 #### Step 4：审查
 
@@ -206,10 +221,10 @@ Step 7: 完成汇报
 
 #### Step 6：性能验收
 
-**触发条件**：审查通过（PASS 或 PASS WITH NOTES），且 `environment.json` 中 `npu.available` 为 true
+**触发条件**：审查通过（PASS 或 PASS WITH NOTES），且 `environment.npu.available == true`
 **调用模板**：[Step 6](workflows/task-prompts.md#step-6性能验收) — 读取此链接的完整内容作为 prompt
 **完成判定**：性能数据已归档（`operators/{operator_name}/docs/perf/round_NNN/` 至少存在一轮），达标判定已记录在 PLAN.md 中
-**NPU 不可用时**：跳过性能验收，在最终汇报中标注「性能验收因 NPU 不可用而跳过」，直接进入 Step 7
+**`npu.available == false` 时**：跳过性能验收，在最终汇报中标注跳过原因（含 `npu.soc_version` 与 `npu.target_arch`），直接进入 Step 7
 
 #### Step 7：完成
 
@@ -219,6 +234,12 @@ Step 7: 完成汇报
 - 代码路径
 - 性能概要（Task Duration、主导流水、达标状态）
 - 关键问题列表（如有）
+
+**当 `environment.npu.available == false` 时汇报需额外包含**：
+- 原因（NPU 不可用 / 架构不匹配，附 `npu.soc_version` 实际值与 `npu.target_arch` 约束值）
+- 编译状态：PASS/FAIL
+- 跳过项列表：运行测试、精度验证、性能验收
+- 后续建议：在匹配 `npu.target_arch` 的平台（如 `Ascend950`）上完成运行验证和性能采集
 
 ### 争议仲裁
 

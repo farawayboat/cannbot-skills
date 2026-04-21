@@ -79,7 +79,7 @@ AscendC::Sub<float>(xLocal, xLocal, tmpLocal, totalSize);
 
 ### 上板性能验证（NPU 可用时）
 
-**前置条件**：`environment.json` 中 `npu.available` 为 true。NPU 不可用时跳过此项，在 REVIEW.md 中标注「上板性能验证因 NPU 不可用而跳过」。
+**前置条件**：`environment.npu.available == true`（该字段由 init→verify_env 固化的复合位，见 `ascendc-kernel-reviewer.md` Step 0 / `AGENTS.md` Step 1）。`npu.available == false`（NPU 不可用或 `npu.soc_version` 与 `npu.target_arch` 不匹配）时跳过此项，在 REVIEW.md 中标注「上板性能验证因 `npu.available=false` 跳过」（附 `npu.soc_version` 与 `npu.target_arch`）。
 
 **独立采集**：调用 `ops-profiling`，独立执行 msprof op 采集，不信任 Developer 的自报性能数据。
 
