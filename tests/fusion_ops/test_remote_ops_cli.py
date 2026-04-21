@@ -6,6 +6,7 @@ import dataclasses
 import json
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 import sys
 
@@ -461,3 +462,57 @@ def test_parse_env_item_rejects_invalid_format():
         remote_ops.build_parser().parse_args(
             ["--profile", "hc_pre", "run", "fragment", "demo_op", "--env", "MISSING_VALUE"]
         )
+
+
+def test_resolve_target_supports_fragment_direct_invoke_profile(monkeypatch, tmp_path):
+    remote_ops = _load_remote_ops()
+    generator = (
+        REPO_ROOT
+        / "skills"
+        / "ascendc-fragment-direct-invoke"
+        / "scripts"
+        / "generate_fragment_scaffold.py"
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(generator),
+            "--output-root",
+            str(tmp_path),
+            "--op-name",
+            "demo_op",
+            "--fragment-name",
+            "compute_demo",
+            "--fragment-kind",
+            "existing-fragment",
+            "--kernel-style",
+            "split-main-kernel",
+            "--inputs",
+            "x:float32:ND",
+            "--outputs",
+            "y:float32:ND",
+            "--smoke-case",
+            json.dumps({"case_id": "smoke", "shape": {"bs": 8}, "seed": 13}),
+            "--target-case",
+            json.dumps({"case_id": "target", "shape": {"bs": 3079}, "seed": 43}),
+        ],
+        cwd=str(REPO_ROOT),
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    monkeypatch.setitem(remote_ops.PROFILE_PROJECT_ROOTS, "fragment_direct_invoke", tmp_path)
+    transport = FakeTransport(project_base="/remote/project")
+
+    target = remote_ops.resolve_target(
+        "fragment_direct_invoke",
+        "fragment",
+        "compute_demo",
+        transport,
+    )
+
+    assert target.profile == "fragment_direct_invoke"
+    assert target.local_root == tmp_path / "compute_demo"
+    assert target.remote_root == "/remote/project/remote_ops/fragment-direct-invoke/compute_demo"
+    assert target.gen_stage is not None
+    assert target.gen_stage.command == "python3 scripts/gen_data.py --case {case}"

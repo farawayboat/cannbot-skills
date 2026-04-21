@@ -184,14 +184,25 @@ def test_remote_profile_builds_target_from_generated_scaffold(tmp_path: Path) ->
     profile_module = _load_fragment_direct_invoke_profile()
     assert hasattr(profile_module, "build_profile")
     assert profiles.get_profile_builder("fragment_direct_invoke") is profile_module.build_profile
-    profile = profile_module.build_profile(tmp_path, "/remote/base", "fragment", "compute_demo", "target")
+    profile = profile_module.build_profile(
+        tmp_path,
+        kind="fragment",
+        name="compute_demo",
+        remote_base="/remote/base",
+    )
 
-    assert profile["local_root"] == str(tmp_path / "compute_demo")
-    assert profile["remote_root"] == "/remote/base/fragment-direct-invoke/compute_demo"
-    assert profile["gen_cmd"] == "python3 scripts/gen_data.py --case target"
-    assert profile["build_clean_cmd"] == "bash build.sh"
-    assert profile["build_cmd"] == "bash build.sh"
-    assert profile["run_cmd"] == "./build/compute_demo"
-    assert profile["verify_cmd"] == "python3 scripts/verify_result.py"
-    assert profile["output_dir"] == "output"
-    assert profile["report_name"] == "remote_run_report.json"
+    assert profile.profile == "fragment_direct_invoke"
+    assert profile.kind == "fragment"
+    assert profile.name == "compute_demo"
+    assert profile.local_root == tmp_path / "compute_demo"
+    assert profile.remote_root == "/remote/base/fragment-direct-invoke/compute_demo"
+    assert profile.binary_name == "compute_demo"
+    assert profile.gen_stage is not None
+    assert profile.gen_stage.command == "python3 scripts/gen_data.py --case {case}"
+    assert profile.build_clean_stage.command == "bash build.sh"
+    assert profile.build_stage.command == "bash build.sh"
+    assert profile.run_stage.command == "./build/compute_demo"
+    assert profile.verify_stage is not None
+    assert profile.verify_stage.command == "python3 scripts/verify_result.py"
+    assert profile.output_dir == "output"
+    assert profile.report_name == "remote_run_report.json"

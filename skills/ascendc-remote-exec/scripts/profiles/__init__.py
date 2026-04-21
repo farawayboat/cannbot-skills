@@ -63,4 +63,5 @@ def get_profile_builder(name: str) -> ProfileBuilder:
         raise KeyError(f"unknown profile: {name}") from exc
 
 
+from . import fragment_direct_invoke as fragment_direct_invoke  # noqa: E402,F401
 from . import hc_pre as hc_pre  # noqa: E402,F401
