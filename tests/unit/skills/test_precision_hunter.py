@@ -31,7 +31,8 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "AIC error" in frontmatter["description"]
     assert "rigid workflow" in body_lower
     assert "`multi-agent mode`" in body
-    assert "`single-agent mode`" in body
+    assert "`single-agent mode`" not in body
+    assert "`preflight blocked`" in body
     assert "`full mode`" not in body
     assert "`degraded mode`" not in body
     assert "symptom-specific scout" in body
@@ -80,6 +81,7 @@ def test_precision_hunter_state_schema_declares_required_fields() -> None:
 
     assert schema["type"] == "object"
     assert "mode" in schema["properties"]
+    assert schema["properties"]["mode"]["enum"] == ["multi-agent"]
     assert "symptom_kind" in schema["properties"]
     assert "execution_limits" in schema["properties"]
     assert "session" in schema["required"]
@@ -286,7 +288,7 @@ def test_precision_hunter_requires_symptom_scout_before_multi_agent_dispatch() -
     assert "return to step 3" in workflow_lower
     assert "scout" in runtime_modes_lower
     assert "attempt + verify" in runtime_modes_lower
-    assert "provisional" in runtime_modes_lower or "blocked" in runtime_modes_lower
+    assert "preflight blocked" in runtime_modes_lower
     assert "scout" in catalog_lower
     assert "reclassify" in catalog_lower
     assert "hypotheses" in catalog_lower
@@ -319,7 +321,7 @@ def test_precision_hunter_round_state_machine_and_two_wave_pursuit() -> None:
     assert "two-wave" in workflow_lower
     assert "3-5" in runtime_modes_lower
     assert "attempt + verify" in runtime_modes_lower
-    assert "blocked" in runtime_modes_lower or "provisional" in runtime_modes_lower
+    assert "preflight blocked" in runtime_modes_lower
     assert "attempt + verify" in subagent_contract_lower
     assert "scout" in subagent_contract_lower
     assert "3-5" in hypothesis_catalog_lower
@@ -333,7 +335,7 @@ def test_precision_hunter_wording_uses_current_multi_agent_terms() -> None:
 
     assert "If step 8 below never happens" not in workflow
     assert "one completed symptom-specific `Scout Burst` observation before dispatch" in workflow
-    assert "## Multi-Agent Mode Requirement" in subagent_contract
+    assert "## Hunter Execution Requirement" in subagent_contract
     assert "## Full Mode Requirement" not in subagent_contract
 
 
@@ -353,7 +355,7 @@ def test_precision_hunter_docs_require_skill_source_disclosure() -> None:
     assert "`drifted-but-compatible`" in workflow
     assert "`drifted-risky`" in workflow
     assert "`not-applicable`" in workflow
-    assert workflow.index("## Skill Source Check") < workflow.index("## Mode Gate")
+    assert workflow.index("## Skill Source Check") < workflow.index("## Preflight Gate")
 
 
 def test_precision_hunter_docs_require_contract_bound_official_subagents() -> None:
@@ -388,6 +390,7 @@ def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_clos
     assert "verification fails or the symptom shifts" in workflow
     assert "start the next round with the new evidence" in workflow
     assert "execution-path ambiguity alone does not justify waiting for the user" in runtime_modes
+    assert "`preflight blocked`" in runtime_modes
 
 
 def test_precision_hunter_docs_define_decomposition_first_strategy() -> None:
@@ -1113,6 +1116,40 @@ def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path:
         "max_vanguards_per_hypothesis": 4,
         "next_round_requires_new_evidence": True,
     }
+
+
+def test_state_cli_show_rejects_legacy_single_agent_mode(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-21T00:00:00Z",
+                    "updated_at": "2026-04-21T00:00:00Z",
+                    "status": "running",
+                },
+                "mode": "single-agent",
+                "symptom_kind": "numeric_mismatch",
+                "rounds": [],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_state_cli("show", "--state-path", str(state_path))
+    assert result.returncode != 0
+    assert "legacy single-agent state is no longer supported" in result.stderr
 
 
 def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manifest(tmp_path: Path) -> None:
@@ -2280,6 +2317,100 @@ def test_closeout_lint_accepts_multi_agent_candidate_with_complete_round_ledger(
     assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
     payload = json.loads(result.stdout)
     assert payload["status"] == "ok"
+
+
+def test_closeout_lint_rejects_legacy_single_agent_state(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "single-agent",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-21T00:00:00Z",
+                    "updated_at": "2026-04-21T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "memory_hits_used": [],
+                "rounds": [],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "candidate_fixed",
+                "round_outcome": "fixed",
+                "recommended_next_action": "run_master_recheck",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode != 0
+    assert "legacy single-agent state is no longer supported" in result.stderr
+
+
+def test_closeout_lint_rejects_preflight_blocked_closeout(tmp_path: Path) -> None:
+    state_path = tmp_path / "state.json"
+    merged_path = tmp_path / "merged.json"
+
+    state_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1",
+                "mode": "multi-agent",
+                "session": {
+                    "id": "pl-demo",
+                    "op_name": "demo_op",
+                    "started_at": "2026-04-21T00:00:00Z",
+                    "updated_at": "2026-04-21T00:10:00Z",
+                    "status": "running",
+                },
+                "symptom_kind": "numeric_mismatch",
+                "memory_hits_used": [],
+                "rounds": [],
+                "execution_limits": {
+                    "hypotheses_per_round": 5,
+                    "attempts_per_hypothesis": 3,
+                    "scouts_per_round": 5,
+                    "initial_vanguards_per_hypothesis": 2,
+                    "max_vanguards_per_hypothesis": 4,
+                    "next_round_requires_new_evidence": True,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    merged_path.write_text(
+        json.dumps(
+            {
+                "best_verdict": "candidate_fixed",
+                "round_outcome": "fixed",
+                "recommended_next_action": "ready_to_close",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
+    assert result.returncode != 0
+    assert "preflight blocked or non-executed runs cannot close out as hunter" in result.stderr
 
 
 def test_closeout_lint_requires_first_failing_unit_and_assembly_readiness_for_decomposition(tmp_path: Path) -> None:

@@ -14,12 +14,12 @@ Use one of: `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applic
 If drift is present, state whether it is `drifted-but-compatible` or `drifted-risky`.
 "Loaded skill" is not sufficient; the active runtime source must be visible before the master claims strict compliance with the current project skill.
 
-## Mode Gate
+## Preflight Gate
 
-1. Check whether the runtime can both dispatch subagents and isolate one workspace per hypothesis.
-2. If yes, and the user has not forbidden it, enter `multi-agent mode`.
-3. If the runtime requires explicit user authorization before delegation, stop and ask. Authorization-pending is not `single-agent mode`.
-4. Enter `single-agent mode` only when delegation or isolation is unavailable, denied, or blocked after the gate is checked.
+1. Check whether the runtime can both dispatch official hunter subagents and isolate one workspace per hypothesis.
+2. Check whether required delegation authorization is already satisfied.
+3. Check whether the official hunter subagent contract can be satisfied.
+4. If any check fails, stop in `preflight blocked`. Do not initialize the hunter round loop, do not dispatch, and do not produce a hunter closeout.
 
 If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not `multi-agent mode`.
 
@@ -93,21 +93,15 @@ If verification fails or the symptom shifts, record the new evidence, reclassify
 - a passing `closeout_lint.py` result before final closeout
 - closeout notes that preserve refuted guidance and memory updates
 
-## Single-Agent Mode Closeout
+## Preflight Blocked
 
-Use `single-agent mode` only when the mode gate blocks `multi-agent mode`.
-A single-agent run should still:
+`preflight blocked` is a hard stop, not a hunter mode or closeout.
+When preflight is blocked, the output may report only:
 
-1. classify the symptom
-2. read relevant memory with the `memory` skill protocol when `memory/` is available
-3. record the memory hits actually used, or state that no relevant memory was found
-4. run one symptom-specific `Scout Burst` before committing to a scenario note when possible
-5. reclassify the symptom if the scout evidence contradicts the initial kind
-6. build `3-5` mutually distinct hypotheses when possible
-7. record the intended workspace and subagent plan
-8. state exactly why dispatch did not happen
-9. label the output as provisional or partial and note whether `attempt + verify` was blocked
-10. stop short of `confirmed_*` claims and full-workflow completion claims
+1. the blocker reason
+2. the missing capability
+3. the required authorization
+4. the next action needed to unblock execution
 
 The master agent owns the session state. Subagents only work inside their assigned workspace and never read or mutate shared state.
 Execution-path ambiguity is not a stop reason by itself when the repository, prior notes, or runtime context already expose a discoverable default execution path.

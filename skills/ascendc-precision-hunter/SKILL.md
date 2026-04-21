@@ -30,18 +30,18 @@ The round structure is:
 - a high-confidence hypothesis must automatically advance to `attempt + verify`; it may not stop at root-cause narration or wait for user confirmation when the next action is locally executable
 - execution-path ambiguity must be resolved locally before asking the user, as long as the repository, prior notes, or runtime context expose a discoverable default path
 
-When whole-op assembly is not ready, the master may switch to `decomposition-first precision hunt` as a strategy inside the existing `multi-agent mode` / `single-agent mode` contract. That strategy uses a `unit graph` to choose a natural boundary: prefer the existing fragment if one exists; otherwise split into `copy-in / compute / copy-out`; recurse only inside complex `compute` units.
+When whole-op assembly is not ready, the master may switch to `decomposition-first precision hunt` as a strategy inside the existing `multi-agent mode` contract. That strategy uses a `unit graph` to choose a natural boundary: prefer the existing fragment if one exists; otherwise split into `copy-in / compute / copy-out`; recurse only inside complex `compute` units.
 When decomposition-first work identifies a fragment that still needs its own reusable direct-invoke scaffold, route that bootstrap work to `ascendc-fragment-direct-invoke` instead of inventing an ad-hoc fragment harness inside the hunt.
 
 ## Runtime Gate
 
 Decide the runtime path before starting the loop:
 
-1. If the environment can dispatch subagents and isolate per-hypothesis workspaces, and the user has not forbidden that, run `multi-agent mode`.
-2. If the runtime requires explicit user authorization before dispatching subagents, ask first. Do not silently downgrade.
-3. Enter `single-agent mode` only when subagent dispatch or workspace isolation is actually unavailable, denied by the user, or blocked by platform policy.
+1. If the environment can dispatch official hunter subagents and isolate per-hypothesis workspaces, and required authorization is already satisfied, run `multi-agent mode`.
+2. If the runtime requires explicit user authorization before dispatching subagents and it has not been granted yet, stop in `preflight blocked`. Do not initialize hunter state and do not claim hunter execution.
+3. If subagent dispatch, workspace isolation, or the official hunter subagent contract cannot be satisfied, stop in `preflight blocked`.
 
-`single-agent mode` is not complete execution. It may produce only provisional or partial conclusions and must state why `multi-agent mode` was unavailable.
+`preflight blocked` is not a hunter mode. It is a hard stop that may report only the blocker, the missing capability, the required authorization, and the action needed to unblock execution.
 
 ## Mode Boundaries
 
@@ -61,16 +61,7 @@ Decide the runtime path before starting the loop:
 - clean-workspace recheck before any `confirmed_*` claim
 - final closeout that preserves refuted paths and surviving guidance
 
-`single-agent mode` is allowed only when the runtime gate blocks `multi-agent mode`.
-In `single-agent mode`:
-
-- explicitly label the session as `single-agent mode`
-- state the blocking reason
-- state which `multi-agent mode` steps were skipped
-- present results as provisional or partial only
-- do not claim the skill was fully executed
-- do not claim `confirmed_fixed` or `confirmed_unblocked`
-
+`preflight blocked` is not a mode and does not enter the hunter round loop.
 Only `multi-agent mode` plus clean recheck may close a session as `confirmed_fixed` or `confirmed_unblocked`.
 
 ## Runtime Assets
@@ -119,7 +110,7 @@ Before claiming the skill ran, verify:
 - each active hypothesis had an isolated workspace prepared
 - each active hypothesis had a dispatched subagent, or the missing-dispatch reason was stated
 - each active hypothesis completed `attempt + verify`, or the missing-closure reason was stated
-- child reports were merged, or the degraded-mode limitation was stated
+- child reports were merged
 - any `confirmed_*` claim has a clean recheck
 - `scripts/closeout_lint.py` passed before final closeout
 - final closeout preserves refuted evidence and next-step guidance

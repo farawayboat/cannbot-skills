@@ -19,7 +19,7 @@ DEFAULT_EXECUTION_LIMITS = {
     "max_vanguards_per_hypothesis": 4,
     "next_round_requires_new_evidence": True,
 }
-VALID_MODES = {"multi-agent", "single-agent"}
+VALID_MODES = {"multi-agent"}
 VALID_SYMPTOM_KINDS = {"numeric_mismatch", "aic_error", "hang_timeout", "no_output", "mixed"}
 APPEND_ONLY_LIST_FIELDS = {"rounds", "memory_hits_used"}
 OPTIONAL_TOP_LEVEL_DEFAULTS = {
@@ -41,6 +41,11 @@ ROUND_REQUIRED_FIELDS = {
     "round_outcome",
     "next_round_action",
 }
+
+
+LEGACY_SINGLE_AGENT_ERROR = (
+    "legacy single-agent state is no longer supported; rerun hunter preflight and create a new multi-agent state"
+)
 
 
 def now_iso() -> str:
@@ -79,6 +84,13 @@ def _clone_default(default: Any) -> Any:
     if isinstance(default, dict):
         return dict(default)
     return default
+
+
+def validate_mode(mode: Any) -> None:
+    if mode == "single-agent":
+        raise schema_error(LEGACY_SINGLE_AGENT_ERROR)
+    if mode not in VALID_MODES:
+        raise schema_error(f"invalid mode: {mode}")
 
 
 def validate_target_case(target_case: Any, *, strategy: str) -> None:
@@ -150,8 +162,7 @@ def validate_state(payload: Any) -> None:
     if payload["schema_version"] != "1":
         raise schema_error("schema_version must be '1'")
 
-    if payload.get("mode") not in VALID_MODES:
-        raise schema_error(f"invalid mode: {payload.get('mode')}")
+    validate_mode(payload.get("mode"))
 
     if payload["symptom_kind"] not in VALID_SYMPTOM_KINDS:
         raise schema_error(f"invalid symptom_kind: {payload['symptom_kind']}")
@@ -344,8 +355,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         raise ValueError(
             f"invalid symptom_kind: {args.symptom_kind}. expected one of: {', '.join(sorted(VALID_SYMPTOM_KINDS))}"
         )
-    if args.mode not in VALID_MODES:
-        raise ValueError(f"invalid mode: {args.mode}. expected one of: {', '.join(sorted(VALID_MODES))}")
+    validate_mode(args.mode)
     payload = build_initial_state(
         args.state_path,
         args.op_name,

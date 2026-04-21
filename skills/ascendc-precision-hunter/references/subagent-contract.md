@@ -1,8 +1,8 @@
 # Subagent Contract
 
-## Multi-Agent Mode Requirement
+## Hunter Execution Requirement
 
-This contract is mandatory in `multi-agent mode`.
+This contract is mandatory for hunter execution.
 For each active hypothesis, the master assigns exactly:
 
 - one hypothesis payload
@@ -10,7 +10,8 @@ For each active hypothesis, the master assigns exactly:
 - one report path
 - one subagent
 
-If a hypothesis has no dispatched subagent, the session is not `multi-agent mode` and the master must explain why.
+If a hypothesis has no dispatched subagent, hunter execution cannot start.
+If the official hunter subagent contract cannot be satisfied, do not enter hunter execution.
 
 `Scout Burst` output is owned by `斥候：猎鹰`. Hypothesis pursuit is owned by `前锋：猎犬`.
 

@@ -1,17 +1,9 @@
 # Runtime Modes
 
-## Default Rule
-
-This skill defaults to `multi-agent mode`.
-In Codex, if subagent dispatch and workspace isolation are available and the user has not forbidden them, the master must use them.
-
-## Authorization Rule
-
-If the current runtime or policy requires explicit user approval before dispatching subagents, the master must ask first.
-Do not silently switch to `single-agent mode` just because approval is needed.
-Until the user answers, the session is waiting for `multi-agent mode` authorization, not `single-agent mode`.
-
 ## Multi-Agent Mode
+
+This skill has one legal execution form: `multi-agent mode`.
+In Codex, if subagent dispatch and workspace isolation are available and the user has not forbidden them, the master must use them.
 
 To declare `multi-agent mode`, the session must have:
 
@@ -31,32 +23,10 @@ Allowed closeout claims:
 - `confirmed_fixed` only after clean recheck with the required verify step
 - `confirmed_unblocked` only after clean recheck when the active path is not blocked and the hypothesis has reached `attempt + verify`
 
-If verify is blocked or cannot be completed, the run stays explicitly provisional or partial rather than sounding like a normal happy-path closeout.
+If verify is blocked or cannot be completed, the run may end only as `candidate_fixed` or `inconclusive`; it must not sound like a confirmed closeout.
 In `multi-agent mode`, execution-path ambiguity alone does not justify waiting for the user when a discoverable default execution path already exists in the repository, prior notes, or runtime context.
 
-## Single-Agent Mode
+## Preflight Blocked
 
-Enter `single-agent mode` only when:
-
-- the runtime cannot dispatch subagents
-- the runtime cannot provide isolated workspaces
-- policy forbids delegation
-- the user explicitly forbids subagents
-- required authorization was requested and denied
-
-Required disclosure:
-
-- say `single-agent mode` explicitly
-- say why `multi-agent mode` is unavailable
-- say which `multi-agent mode` artifacts are missing
-- label all findings `provisional` or `partial`
-- say what is needed to resume `multi-agent mode`
-
-Forbidden claims in `single-agent mode`:
-
-- "the skill was fully executed"
-- `confirmed_fixed`
-- `confirmed_unblocked`
-- any statement implying merged child-report evidence exists when it does not
-
-Use narrative labels such as `provisional candidate` or `partial diagnosis` instead of formal closeout verdicts when the run is single-agent.
+If delegation, workspace isolation, authorization, or the official hunter subagent contract is unavailable, the run is `preflight blocked` and must stop before hunter execution begins.
+`preflight blocked` is not a mode and does not produce hunter verdicts.

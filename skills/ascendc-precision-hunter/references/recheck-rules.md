@@ -1,7 +1,7 @@
 # Recheck Rules
 
 The master agent decides the final outcome only after an independent recheck.
-The recheck stage is part of `multi-agent mode` closeout. A clean recheck without the preceding master/subagent loop does not upgrade a `single-agent mode` run into `multi-agent mode`.
+The recheck stage is part of `multi-agent mode` closeout. A clean recheck without the preceding master/subagent loop does not create a valid hunter closeout on its own.
 
 ## Outcome Levels
 

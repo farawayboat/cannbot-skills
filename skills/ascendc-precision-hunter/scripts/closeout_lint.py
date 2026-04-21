@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from state_cli import load_state
+from state_cli import LEGACY_SINGLE_AGENT_ERROR, load_state
 
 
 CONFIRMED_VERDICTS = {"confirmed_fixed", "confirmed_unblocked"}
@@ -25,7 +25,14 @@ def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[s
     mode = str(state.get("mode") or "")
     strategy = str(state.get("strategy") or merged.get("strategy") or "").strip()
     rounds = state.get("rounds") or []
+
+    if mode != "multi-agent":
+        errors.append("precision-hunter closeout requires multi-agent mode")
+        if mode == "single-agent":
+            errors.append(LEGACY_SINGLE_AGENT_ERROR)
+
     if not rounds:
+        errors.append("preflight blocked or non-executed runs cannot close out as hunter")
         errors.append("state must contain at least one round before closeout")
         return errors
 
@@ -39,8 +46,6 @@ def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[s
             errors.append(f"latest round is missing {field}")
 
     best_verdict = str(merged.get("best_verdict") or "").strip()
-    if mode == "single-agent" and best_verdict in CONFIRMED_VERDICTS:
-        errors.append("single-agent mode cannot close with a confirmed verdict")
 
     if best_verdict in CONFIRMED_VERDICTS:
         if recheck is None:
