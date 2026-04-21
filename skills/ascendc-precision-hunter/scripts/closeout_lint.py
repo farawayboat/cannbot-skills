@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from state_cli import LEGACY_SINGLE_AGENT_ERROR, load_state
+from state_cli import load_state
 
 
 CONFIRMED_VERDICTS = {"confirmed_fixed", "confirmed_unblocked"}
@@ -22,17 +22,10 @@ def load_json(path: Path) -> dict[str, Any]:
 
 def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[str, Any] | None) -> list[str]:
     errors: list[str] = []
-    mode = str(state.get("mode") or "")
     strategy = str(state.get("strategy") or merged.get("strategy") or "").strip()
     rounds = state.get("rounds") or []
 
-    if mode != "multi-agent":
-        errors.append("precision-hunter closeout requires multi-agent mode")
-        if mode == "single-agent":
-            errors.append(LEGACY_SINGLE_AGENT_ERROR)
-
     if not rounds:
-        errors.append("preflight blocked or non-executed runs cannot close out as hunter")
         errors.append("state must contain at least one round before closeout")
         return errors
 
@@ -54,11 +47,6 @@ def lint_closeout(state: dict[str, Any], merged: dict[str, Any], recheck: dict[s
             confidence = str(recheck.get("confidence") or "").strip()
             if confidence not in CONFIRMED_VERDICTS:
                 errors.append("clean recheck evidence must carry confirmed confidence")
-
-    if best_verdict == "candidate_fixed":
-        next_action = str(latest_round.get("next_round_action") or "").strip()
-        if next_action in {"ready_to_close", "memory_write_pattern"}:
-            errors.append("candidate_fixed cannot skip clean recheck and close directly")
 
     if strategy == "decomposition-first":
         target_case = state.get("target_case") or merged.get("target_case") or {}

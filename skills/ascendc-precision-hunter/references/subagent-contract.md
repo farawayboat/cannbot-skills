@@ -2,7 +2,7 @@
 
 ## Hunter Execution Requirement
 
-This contract is mandatory for hunter execution.
+This contract describes the expected hunter execution shape.
 For each active hypothesis, the master assigns exactly:
 
 - one hypothesis payload
@@ -10,8 +10,8 @@ For each active hypothesis, the master assigns exactly:
 - one report path
 - one subagent
 
-If a hypothesis has no dispatched subagent, hunter execution cannot start.
-If the official hunter subagent contract cannot be satisfied, do not enter hunter execution.
+If a hypothesis has no dispatched subagent, the run is incomplete.
+If the official hunter subagent contract cannot be satisfied, record the limitation and avoid claiming a full hunter execution.
 
 `Scout Burst` output is owned by `斥候：猎鹰`. Hypothesis pursuit is owned by `前锋：猎犬`.
 
@@ -28,7 +28,7 @@ An official hunter subagent must have:
 - a maximum of three attempts
 
 External specialists may assist only when wrapped as a contract-compatible adapter.
-An external specialist that is not contract-bound to the hunter role, hypothesis payload, prompt, workspace, report path, report expectations, and three-attempt limit cannot be treated as an official hunter subagent.
+An external specialist that is not contract-bound to the hunter role, hypothesis payload, prompt, workspace, report path, report expectations, and three-attempt limit should not be treated as an official hunter subagent.
 
 ## Roles
 

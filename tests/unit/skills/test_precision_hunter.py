@@ -29,10 +29,9 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
 
     assert frontmatter["name"] == "ascendc-precision-hunter"
     assert "AIC error" in frontmatter["description"]
-    assert "rigid workflow" in body_lower
+    assert "guided workflow" in body_lower
     assert "`multi-agent mode`" in body
     assert "`single-agent mode`" not in body
-    assert "`preflight blocked`" in body
     assert "`full mode`" not in body
     assert "`degraded mode`" not in body
     assert "symptom-specific scout" in body
@@ -288,7 +287,6 @@ def test_precision_hunter_requires_symptom_scout_before_multi_agent_dispatch() -
     assert "return to step 3" in workflow_lower
     assert "scout" in runtime_modes_lower
     assert "attempt + verify" in runtime_modes_lower
-    assert "preflight blocked" in runtime_modes_lower
     assert "scout" in catalog_lower
     assert "reclassify" in catalog_lower
     assert "hypotheses" in catalog_lower
@@ -321,7 +319,6 @@ def test_precision_hunter_round_state_machine_and_two_wave_pursuit() -> None:
     assert "two-wave" in workflow_lower
     assert "3-5" in runtime_modes_lower
     assert "attempt + verify" in runtime_modes_lower
-    assert "preflight blocked" in runtime_modes_lower
     assert "attempt + verify" in subagent_contract_lower
     assert "scout" in subagent_contract_lower
     assert "3-5" in hypothesis_catalog_lower
@@ -355,7 +352,7 @@ def test_precision_hunter_docs_require_skill_source_disclosure() -> None:
     assert "`drifted-but-compatible`" in workflow
     assert "`drifted-risky`" in workflow
     assert "`not-applicable`" in workflow
-    assert workflow.index("## Skill Source Check") < workflow.index("## Preflight Gate")
+    assert workflow.index("## Skill Source Check") < workflow.index("## Preflight Note")
 
 
 def test_precision_hunter_docs_require_contract_bound_official_subagents() -> None:
@@ -376,7 +373,7 @@ def test_precision_hunter_docs_require_contract_bound_official_subagents() -> No
     assert "hypothesis payload" in contract
     assert "report path" in contract
     assert "maximum of three attempts" in contract
-    assert "cannot be treated as an official hunter subagent" in contract
+    assert "should not be treated as an official hunter subagent" in contract
 
 
 def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_closure() -> None:
@@ -384,13 +381,13 @@ def test_precision_hunter_requires_autonomous_attempt_verify_and_next_round_clos
     workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
     runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
 
-    assert "high-confidence hypothesis must automatically advance to `attempt + verify`" in skill
-    assert "execution-path ambiguity must be resolved locally before asking the user" in skill
+    assert "high-confidence hypothesis should normally advance to `attempt + verify`" in skill
+    assert "execution-path ambiguity should be resolved locally before asking the user" in skill
     assert "discoverable default execution path" in workflow
     assert "verification fails or the symptom shifts" in workflow
     assert "start the next round with the new evidence" in workflow
-    assert "execution-path ambiguity alone does not justify waiting for the user" in runtime_modes
-    assert "`preflight blocked`" in runtime_modes
+    assert "`multi-agent mode`" in runtime_modes
+    assert "preflight note" in runtime_modes.lower()
 
 
 def test_precision_hunter_docs_define_decomposition_first_strategy() -> None:
@@ -1118,7 +1115,7 @@ def test_state_cli_show_restores_legacy_state_without_memory_hits_used(tmp_path:
     }
 
 
-def test_state_cli_show_rejects_legacy_single_agent_mode(tmp_path: Path) -> None:
+def test_state_cli_show_normalizes_legacy_single_agent_mode(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     state_path.write_text(
         json.dumps(
@@ -1148,8 +1145,9 @@ def test_state_cli_show_rejects_legacy_single_agent_mode(tmp_path: Path) -> None
     )
 
     result = run_state_cli("show", "--state-path", str(state_path))
-    assert result.returncode != 0
-    assert "legacy single-agent state is no longer supported" in result.stderr
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    payload = json.loads(result.stdout)
+    assert payload["mode"] == "multi-agent"
 
 
 def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manifest(tmp_path: Path) -> None:
@@ -2319,7 +2317,7 @@ def test_closeout_lint_accepts_multi_agent_candidate_with_complete_round_ledger(
     assert payload["status"] == "ok"
 
 
-def test_closeout_lint_rejects_legacy_single_agent_state(tmp_path: Path) -> None:
+def test_closeout_lint_accepts_legacy_single_agent_state_after_normalization(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     merged_path = tmp_path / "merged.json"
 
@@ -2337,7 +2335,21 @@ def test_closeout_lint_rejects_legacy_single_agent_state(tmp_path: Path) -> None
                 },
                 "symptom_kind": "numeric_mismatch",
                 "memory_hits_used": [],
-                "rounds": [],
+                "rounds": [
+                    {
+                        "round_index": 1,
+                        "active_symptom_kind": "numeric_mismatch",
+                        "initial_symptom_kind": "numeric_mismatch",
+                        "round_goal": "validate legacy normalization path",
+                        "scout_burst": {"summary": "tail mismatch localized"},
+                        "reclassification_history": [],
+                        "hypothesis_set": [],
+                        "wave1_result": "one hound converged",
+                        "wave2_result": "verification passed",
+                        "round_outcome": "candidate_fixed",
+                        "next_round_action": "run_master_recheck",
+                    }
+                ],
                 "execution_limits": {
                     "hypotheses_per_round": 5,
                     "attempts_per_hypothesis": 3,
@@ -2362,11 +2374,12 @@ def test_closeout_lint_rejects_legacy_single_agent_state(tmp_path: Path) -> None
     )
 
     result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
-    assert result.returncode != 0
-    assert "legacy single-agent state is no longer supported" in result.stderr
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    payload = json.loads(result.stdout)
+    assert payload["status"] == "ok"
 
 
-def test_closeout_lint_rejects_preflight_blocked_closeout(tmp_path: Path) -> None:
+def test_closeout_lint_requires_round_evidence_before_closeout(tmp_path: Path) -> None:
     state_path = tmp_path / "state.json"
     merged_path = tmp_path / "merged.json"
 
@@ -2410,7 +2423,7 @@ def test_closeout_lint_rejects_preflight_blocked_closeout(tmp_path: Path) -> Non
 
     result = run_cli(CLOSEOUT_LINT, "--state", str(state_path), "--merged-report", str(merged_path))
     assert result.returncode != 0
-    assert "preflight blocked or non-executed runs cannot close out as hunter" in result.stderr
+    assert "state must contain at least one round before closeout" in result.stderr
 
 
 def test_closeout_lint_requires_first_failing_unit_and_assembly_readiness_for_decomposition(tmp_path: Path) -> None:

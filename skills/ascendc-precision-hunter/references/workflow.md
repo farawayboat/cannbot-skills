@@ -1,6 +1,6 @@
 # Workflow
 
-This skill runs as a rigid master/subagent loop. In normal execution it is `multi-agent mode`, not a checklist-only diagnostic pass.
+This skill runs as a master/subagent loop. In normal execution it is `multi-agent mode`, not a checklist-only diagnostic pass.
 
 ## Skill Source Check
 
@@ -14,19 +14,16 @@ Use one of: `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applic
 If drift is present, state whether it is `drifted-but-compatible` or `drifted-risky`.
 "Loaded skill" is not sufficient; the active runtime source must be visible before the master claims strict compliance with the current project skill.
 
-## Preflight Gate
+## Preflight Note
 
-1. Check whether the runtime can both dispatch official hunter subagents and isolate one workspace per hypothesis.
-2. Check whether required delegation authorization is already satisfied.
-3. Check whether the official hunter subagent contract can be satisfied.
-4. If any check fails, stop in `preflight blocked`. Do not initialize the hunter round loop, do not dispatch, and do not produce a hunter closeout.
-
-If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not `multi-agent mode`.
+The workflow expects the runtime to dispatch official hunter subagents and isolate one workspace per hypothesis.
+If required delegation authorization is not yet satisfied, or if dispatch, isolation, or the official hunter subagent contract is unavailable, record a preflight note and keep the run described as limited rather than fully compliant.
+If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not a full `multi-agent mode` execution.
 
 ## Subagent Contract Check
 
 Before dispatch, confirm that each official subagent for the round is contract-bound to the hunter role, prompt, workspace, and report schema.
-That contract check must cover the hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path/schema, and three-attempt limit before any official subagent is released.
+That contract check should cover the hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path/schema, and three-attempt limit before any official subagent is released.
 External specialists may assist only when wrapped as a contract-compatible adapter; otherwise they are outside the official hunter subagent set for the round.
 
 ## Multi-Agent Mode Loop
@@ -69,8 +66,8 @@ The master should record the `first failing unit` for the target case before dis
 Treat the assembly path as ready only when the target case has passed through the relevant key units, no unexplained blocked units remain, and any synthetic stand-in risk is disclosed.
 If the gate is not satisfied, keep the hunt in `decomposition-first precision hunt` until the target-case evidence is stable enough for assembly-level closure.
 
-Root-cause-only closeout is forbidden in this loop: a round may not end on explanation or hypothesis selection alone, and every surviving path must reach `attempt + verify` before closeout.
-When a likely root cause is strong enough to patch, the master should resolve the discoverable default execution path locally, apply the fix, and verify it rather than stopping for user confirmation.
+Root-cause-only closeout should not stand in for an attempt and verify step.
+When a likely root cause is strong enough to patch, the master should resolve the discoverable default execution path locally, apply the fix, and verify it rather than waiting for user confirmation.
 If verification fails or the symptom shifts, record the new evidence, reclassify when needed, and start the next round with the new evidence instead of ending on the failed root-cause narrative.
 
 ## Required Multi-Agent Mode Artifacts
@@ -92,16 +89,6 @@ If verification fails or the symptom shifts, record the new evidence, reclassify
 - clean recheck evidence before any `confirmed_*` closeout
 - a passing `closeout_lint.py` result before final closeout
 - closeout notes that preserve refuted guidance and memory updates
-
-## Preflight Blocked
-
-`preflight blocked` is a hard stop, not a hunter mode or closeout.
-When preflight is blocked, the output may report only:
-
-1. the blocker reason
-2. the missing capability
-3. the required authorization
-4. the next action needed to unblock execution
 
 The master agent owns the session state. Subagents only work inside their assigned workspace and never read or mutate shared state.
 Execution-path ambiguity is not a stop reason by itself when the repository, prior notes, or runtime context already expose a discoverable default execution path.

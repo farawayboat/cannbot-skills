@@ -37,6 +37,7 @@
     },
     "mode": {
       "type": "string",
+      "default": "multi-agent",
       "enum": ["multi-agent"]
     },
     "symptom_kind": {

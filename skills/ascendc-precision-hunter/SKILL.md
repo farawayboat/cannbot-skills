@@ -7,41 +7,37 @@ description: Use when Ascend C operators show precision mismatch, AIC error, han
 
 Use this skill for multi-hypothesis localization of AscendC precision regressions and operator-level runtime anomalies.
 Treat it as a careful hunt: the master follows the trail, the hounds stay on scent, and evidence decides the result.
-This skill also uses a root-cause overlay framework so Scout Burst evidence can activate a cross-cutting root-cause overlay before hypotheses are finalized.
+This skill also uses a root-cause overlay framework so Scout Burst evidence can activate a cross-cutting overlay before hypotheses are finalized.
 
 ## Workflow Contract
 
-This is a rigid workflow. It is not a checklist-only reference and not a menu of optional techniques.
+This is a guided workflow. It is not a checklist-only reference and not a menu of optional techniques.
 
 Default execution is `multi-agent mode`: one master agent orchestrates a `Scout Burst` with `斥候：猎鹰`, then a `3-5` hypothesis pursuit with `前锋：猎犬`, with one isolated workspace and one dispatched subagent per active hypothesis.
-Before dispatch, the master must complete one symptom-specific scout for the active scenario note. If scout evidence contradicts the current symptom kind, reclassify before building hypotheses or releasing hounds.
+Before dispatch, the master completes one symptom-specific scout for the active scenario note. If scout evidence contradicts the current symptom kind, reclassify before building hypotheses or releasing hounds.
 If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
 Before the round loop starts, disclose the `runtime skill source`, the `canonical skill source` when one exists, and the `drift status` using one of: `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applicable`. "Loaded skill" is not sufficient on its own; the active source must be made visible.
-If a canonical skill source exists, the master must state whether the runtime source is in sync with it before claiming strict compliance with the project skill.
-Any official subagent in a hunter round must satisfy the full hunter subagent contract: hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path, hunter-compatible structured report, and the three-attempt execution limit. External specialists may assist only when wrapped as a contract-compatible adapter; raw ability alone does not make an external specialist an official hunter subagent.
+If a canonical skill source exists, the master should state whether the runtime source is in sync with it before claiming strict compliance with the project skill.
+Any official subagent in a hunter round should satisfy the full hunter subagent contract: hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path, hunter-compatible structured report, and the three-attempt execution limit. External specialists may assist only when wrapped as a contract-compatible adapter; raw ability alone does not make an external specialist an official hunter subagent.
 
 The round structure is:
 
 - `Scout Burst` for evidence capture and symptom validation
 - `3-5` mutually distinct hypotheses for the active symptom
 - `two-wave pursuit` for hypothesis closure
-- mandatory `attempt + verify` closure before a hypothesis can be treated as complete
-- root-cause-only closeout is forbidden; a round cannot end on explanation alone without an attempt and verify
-- a high-confidence hypothesis must automatically advance to `attempt + verify`; it may not stop at root-cause narration or wait for user confirmation when the next action is locally executable
-- execution-path ambiguity must be resolved locally before asking the user, as long as the repository, prior notes, or runtime context expose a discoverable default path
+- `attempt + verify` closure before a hypothesis can be treated as complete
+- closeout should not rely on explanation alone without an attempt and verify
+- a high-confidence hypothesis should normally advance to `attempt + verify` when the next action is locally executable
+- execution-path ambiguity should be resolved locally before asking the user when the repository, prior notes, or runtime context expose a discoverable default path
 
 When whole-op assembly is not ready, the master may switch to `decomposition-first precision hunt` as a strategy inside the existing `multi-agent mode` contract. That strategy uses a `unit graph` to choose a natural boundary: prefer the existing fragment if one exists; otherwise split into `copy-in / compute / copy-out`; recurse only inside complex `compute` units.
 When decomposition-first work identifies a fragment that still needs its own reusable direct-invoke scaffold, route that bootstrap work to `ascendc-fragment-direct-invoke` instead of inventing an ad-hoc fragment harness inside the hunt.
 
-## Runtime Gate
+## Runtime Note
 
-Decide the runtime path before starting the loop:
-
-1. If the environment can dispatch official hunter subagents and isolate per-hypothesis workspaces, and required authorization is already satisfied, run `multi-agent mode`.
-2. If the runtime requires explicit user authorization before dispatching subagents and it has not been granted yet, stop in `preflight blocked`. Do not initialize hunter state and do not claim hunter execution.
-3. If subagent dispatch, workspace isolation, or the official hunter subagent contract cannot be satisfied, stop in `preflight blocked`.
-
-`preflight blocked` is not a hunter mode. It is a hard stop that may report only the blocker, the missing capability, the required authorization, and the action needed to unblock execution.
+`multi-agent mode` is the expected execution path.
+If the runtime needs explicit user authorization before dispatching subagents, or if dispatch, workspace isolation, or the official hunter subagent contract is unavailable, record a preflight note and proceed only as a clearly limited, non-compliant run.
+`preflight blocked` is a note, not a separate mode or closeout state.
 
 ## Mode Boundaries
 
@@ -61,7 +57,7 @@ Decide the runtime path before starting the loop:
 - clean-workspace recheck before any `confirmed_*` claim
 - final closeout that preserves refuted paths and surviving guidance
 
-`preflight blocked` is not a mode and does not enter the hunter round loop.
+a preflight note may be recorded when dispatch, isolation, or authorization is not available.
 Only `multi-agent mode` plus clean recheck may close a session as `confirmed_fixed` or `confirmed_unblocked`.
 
 ## Runtime Assets

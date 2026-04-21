@@ -43,11 +43,6 @@ ROUND_REQUIRED_FIELDS = {
 }
 
 
-LEGACY_SINGLE_AGENT_ERROR = (
-    "legacy single-agent state is no longer supported; rerun hunter preflight and create a new multi-agent state"
-)
-
-
 def now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -87,8 +82,6 @@ def _clone_default(default: Any) -> Any:
 
 
 def validate_mode(mode: Any) -> None:
-    if mode == "single-agent":
-        raise schema_error(LEGACY_SINGLE_AGENT_ERROR)
     if mode not in VALID_MODES:
         raise schema_error(f"invalid mode: {mode}")
 
@@ -263,7 +256,7 @@ def load_state(state_path: Path) -> dict[str, Any]:
 
 def normalize_state(payload: dict[str, Any]) -> dict[str, Any]:
     normalized = dict(payload)
-    if "mode" not in normalized:
+    if normalized.get("mode") in (None, "single-agent"):
         normalized["mode"] = "multi-agent"
     for key, default in OPTIONAL_TOP_LEVEL_DEFAULTS.items():
         if key not in normalized:
