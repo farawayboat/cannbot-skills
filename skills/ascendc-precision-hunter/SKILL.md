@@ -18,7 +18,7 @@ Before dispatch, the master must complete one symptom-specific scout for the act
 If execution stops at symptom classification, hypothesis listing, or observation planning, this skill was only partially used.
 Before the round loop starts, disclose the `runtime skill source`, the `canonical skill source` when one exists, and the `drift status` using one of: `in-sync`, `drifted-but-compatible`, `drifted-risky`, or `not-applicable`. "Loaded skill" is not sufficient on its own; the active source must be made visible.
 If a canonical skill source exists, the master must state whether the runtime source is in sync with it before claiming strict compliance with the project skill.
-Any official subagent in a hunter round must satisfy the full hunter subagent contract: hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path, hunter-compatible structured report, and the three-attempt execution limit. External specialists may assist only when wrapped as a contract-compatible adapter; raw ability alone does not make an external specialist an official hunter subagent.
+When the active path needs remote `probe / prepare(sync) / run(build+execute+verify) / collect / cycle`, the master must route those steps through `ascendc-remote-exec` instead of ad-hoc relay, tunnel, or wrapper flows.
 
 The round structure is:
 
@@ -37,9 +37,9 @@ When decomposition-first work identifies a fragment that still needs its own reu
 
 Decide the runtime path before starting the loop:
 
-1. If the environment can dispatch official hunter subagents and isolate per-hypothesis workspaces, and required authorization is already satisfied, run `multi-agent mode`.
-2. If the runtime requires explicit user authorization before dispatching subagents and it has not been granted yet, stop in `preflight blocked`. Do not initialize hunter state and do not claim hunter execution.
-3. If subagent dispatch, workspace isolation, or the official hunter subagent contract cannot be satisfied, stop in `preflight blocked`.
+1. If the environment cannot isolate one workspace per active hypothesis, stop in `preflight blocked`.
+2. If the remote skill `ascendc-remote-exec` is unavailable and the hunt needs the standard remote execution path, stop in `preflight blocked`.
+3. Otherwise run `multi-agent mode`.
 
 `preflight blocked` is not a hunter mode. It is a hard stop that may report only the blocker, the missing capability, the required authorization, and the action needed to unblock execution.
 
@@ -83,7 +83,7 @@ Workspace isolation may use `scripts/workspace_helper.py` or the runtime's nativ
 
 ## Core Rule
 
-The runtime dependency is only `memory`. Do not rely on other precision skills at runtime.
+Runtime dependencies are `memory` for recall/write-back and `ascendc-remote-exec` for remote execution. Do not rely on relay / tunnel / legacy wrapper flows at runtime.
 
 ## Allowed Observation Tools
 
@@ -130,5 +130,7 @@ If any of the dispatch, merge, or recheck items is missing, do not present the r
 - [Hang Timeout Note](references/hang-timeout-note.md)
 - [All Zero Output Note](references/all-zero-output-note.md)
 - [Numeric Mismatch Note](references/numeric-mismatch-note.md)
+- [VF Boundary Tail Mismatch Note](references/vf-boundary-tail-mismatch-note.md)
+- [Experience Capture Note](references/experience-capture-note.md)
 - [Addressing-Offset Note](references/addressing-offset-note.md)
 - [Escalation Protocol](references/escalation-protocol.md)

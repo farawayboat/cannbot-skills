@@ -26,6 +26,14 @@ python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile hc_pre collec
 python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile hc_pre cycle fragment compute_cube_mm_rms
 ```
 
+对于 `output/direct_probe_case_a` 这类直调目录，使用 `direct_invoke_dir`：
+
+```bash
+python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile direct_invoke_dir --project-root output/direct_probe_case_a prepare main direct_probe_case_a
+python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile direct_invoke_dir --project-root output/direct_probe_case_a run main direct_probe_case_a
+python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile direct_invoke_dir --project-root output/direct_probe_case_a collect main direct_probe_case_a
+```
+
 ## Script Layer
 
 `skills/ascendc-remote-exec/scripts/remote_ops.py` 是共享入口，`remote_lib.py` 提供 SSH 传输原语，profile 模块负责把 `hc_pre` 这类项目特有流程映射到统一执行模型。
@@ -35,6 +43,31 @@ python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile hc_pre cycle 
 - `remote_lib.py` 负责 `ssh` / `scp` / `rsync`
 - `remote_ops.py` 负责 `probe` / `prepare` / `run` / `collect` / `cycle` / `exec`
 - `scripts/profiles/` 负责不同算子的目录、阶段和命令定义
+
+## Supported Profiles
+
+- `hc_pre`
+  - 继续用于现有 `hc_pre` 主工程和 fragment 目录
+- `fragment_direct_invoke`
+  - 保持 manifest-driven；依赖 `unit_manifest.json` 和 `case_registry.json`
+- `direct_invoke_dir`
+  - 面向已经存在的直调目录，不需要额外 manifest
+
+## Direct-Directory Minimum Contract
+
+`direct_invoke_dir` 消费的最小契约如下：
+
+- 目录根下必须存在 `build.sh`
+- 必须存在 `scripts/gen_data.py`
+- 可选 `scripts/verify_result.py`
+- 默认二进制路径为 `build/<目录名>`
+- 默认输出目录为 `output/`
+- 默认报告文件为 `output/remote_run_report.json`
+
+如果现有目录还不满足这个最小契约，有两种推荐做法：
+
+1. 参考 `ascendc-fragment-direct-invoke` 生成兼容目录结构
+2. 对现有目录做轻量补齐，再交给 `direct_invoke_dir`
 
 ## Config
 
@@ -58,12 +91,6 @@ python3 skills/ascendc-remote-exec/scripts/remote_ops.py --profile hc_pre cycle 
 ```
 
 `npu_arch` is not part of the shared SSH contract above. If a local wrapper still needs it, treat it as an optional wrapper-specific field rather than the canonical skill example.
-
-## Legacy hc_pre Path
-
-`output/hc_pre/scripts/remote_exec.py` 和 `output/hc_pre/scripts/remote_build_run.py` 保留为 `hc_pre` 专用历史路径。它们有价值的地方是记录了旧的实现细节和迁移过程，但它们不再是推荐入口。
-
-如果要继续看旧流程，请把它当成 legacy 参考，而不是当前标准。
 
 ## Notes
 

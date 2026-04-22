@@ -27,6 +27,7 @@ Before multi-agent dispatch, identify one first wrong region and one last-correc
 Do not dispatch hounds on a numeric mismatch theory until you can point to the first wrong region instead of only saying "the output is wrong."
 If whole-op assembly is not ready and the only evidence is final-output drift, escalate to `decomposition-first precision hunt` so the hunt can identify the `first failing unit` and propagate the same target case across the unit graph before returning to whole-op assembly work.
 When the mismatch is boundary-shaped, tail-only, shifted, or scale-dependent, activate the `addressing-offset overlay` before finalizing hypotheses.
+When the mismatch is simultaneously boundary-shaped, tail-only, or lane-sensitive and scout already shows the implementation is on a `VF（ascend950 regbase vector function）` path, route the hunt to [VF Boundary Tail Mismatch Note](vf-boundary-tail-mismatch-note.md) instead of inflating this generic note with case-specific checks.
 
 ## Reclassification Triggers
 

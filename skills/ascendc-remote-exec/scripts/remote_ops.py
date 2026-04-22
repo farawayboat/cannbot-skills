@@ -65,7 +65,7 @@ def build_transport(config_path: str | None = None) -> SshTransport:
 def _resolve_profile_project_root(profile: str, project_root: str | Path | None = None) -> Path:
     if project_root is not None:
         return Path(project_root)
-    if profile == "fragment_direct_invoke":
+    if profile in {"fragment_direct_invoke", "direct_invoke_dir"}:
         return Path.cwd()
     try:
         return PROFILE_PROJECT_ROOTS[profile]

@@ -28,5 +28,6 @@ In `multi-agent mode`, execution-path ambiguity alone does not justify waiting f
 
 ## Preflight Blocked
 
-If delegation, workspace isolation, authorization, or the official hunter subagent contract is unavailable, the run is `preflight blocked` and must stop before hunter execution begins.
+If workspace isolation is unavailable, or `ascendc-remote-exec` is unavailable for the required remote execution path, the run is `preflight blocked` and must stop before hunter execution begins.
 `preflight blocked` is not a mode and does not produce hunter verdicts.
+Remote `probe / prepare / run / collect / cycle` remains part of `multi-agent mode`, but only when routed through `ascendc-remote-exec`.

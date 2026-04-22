@@ -47,7 +47,11 @@ def test_precision_hunter_skill_metadata_and_links_exist() -> None:
     assert "references/hang-timeout-note.md" in body
     assert "references/all-zero-output-note.md" in body
     assert "references/numeric-mismatch-note.md" in body
+    assert "references/vf-boundary-tail-mismatch-note.md" in body
+    assert "references/experience-capture-note.md" in body
+    assert "ascendc-remote-exec" in body
     assert "references/observation-playbook.md" not in body
+    assert "runtime dependency is only `memory`" not in body_lower
 
 
 def test_precision_hunter_reference_and_asset_files_exist() -> None:
@@ -64,6 +68,8 @@ def test_precision_hunter_reference_and_asset_files_exist() -> None:
         SKILL_ROOT / "references" / "hang-timeout-note.md",
         SKILL_ROOT / "references" / "all-zero-output-note.md",
         SKILL_ROOT / "references" / "numeric-mismatch-note.md",
+        SKILL_ROOT / "references" / "vf-boundary-tail-mismatch-note.md",
+        SKILL_ROOT / "references" / "experience-capture-note.md",
         SKILL_ROOT / "assets" / "schemas" / "state.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "hypothesis.schema.json",
         SKILL_ROOT / "assets" / "schemas" / "subagent_report.schema.json",
@@ -247,6 +253,31 @@ def test_precision_hunter_documents_memory_read_before_hypothesis_build() -> Non
     assert "master agent" in memory_schema.lower()
 
 
+def test_precision_hunter_runtime_gate_routes_remote_execution_through_remote_exec() -> None:
+    body = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
+    runtime_modes = (SKILL_ROOT / "references" / "runtime-modes.md").read_text(encoding="utf-8")
+
+    assert "ascendc-remote-exec" in body
+    assert "remote skill" in body.lower()
+    assert "probe / prepare(sync) / run(build+execute+verify) / collect / cycle" in body
+    assert "missing remote skill / remote execution path" in workflow.lower() or "remote skill" in workflow.lower()
+    assert "probe / prepare / run / collect" in workflow
+    assert "ascendc-remote-exec" in workflow
+    assert "remote execution path" in runtime_modes.lower() or "remote skill" in runtime_modes.lower()
+
+
+def test_numeric_mismatch_note_stays_generic_and_routes_vf_boundary_cases() -> None:
+    numeric = (SKILL_ROOT / "references" / "numeric-mismatch-note.md").read_text(encoding="utf-8")
+
+    assert "vf-boundary-tail-mismatch-note.md" in numeric
+    assert "VF" in numeric
+    assert "boundary-shaped" in numeric
+    assert "lane-sensitive" in numeric
+    assert "UpdateMask<T>(sreg)" not in numeric
+    assert "float` 直 `DataCopy`" not in numeric
+
+
 def test_precision_hunter_all_zero_note_covers_taxonomy_and_examples() -> None:
     text = (SKILL_ROOT / "references" / "all-zero-output-note.md").read_text(encoding="utf-8")
     lower = text.lower()
@@ -358,20 +389,16 @@ def test_precision_hunter_docs_require_skill_source_disclosure() -> None:
     assert workflow.index("## Skill Source Check") < workflow.index("## Preflight Gate")
 
 
-def test_precision_hunter_docs_require_contract_bound_official_subagents() -> None:
+def test_precision_hunter_docs_default_hunter_subagent_support_and_runtime_glue() -> None:
     skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
     workflow = (SKILL_ROOT / "references" / "workflow.md").read_text(encoding="utf-8")
     contract = (SKILL_ROOT / "references" / "subagent-contract.md").read_text(encoding="utf-8")
 
-    assert "official subagent" in skill.lower()
-    assert "## Subagent Contract Check" in workflow
-    assert workflow.index("## Subagent Contract Check") < workflow.index("Dispatch the first wave")
-    assert "hypothesis payload" in skill
-    assert "report path" in skill
-    assert "attempt limit" in skill or "three-attempt" in skill
-    assert "hypothesis payload" in workflow
-    assert "report path/schema" in workflow
-    assert "before dispatch" in workflow
+    assert "scripts/render_subagent_prompt.py" in skill
+    assert "scripts/report_merge.py" in skill
+    assert "scripts/render_subagent_prompt.py" in workflow
+    assert "scripts/report_merge.py" in workflow
+    assert "## Subagent Contract Check" not in workflow
     assert "contract-compatible adapter" in contract
     assert "hypothesis payload" in contract
     assert "report path" in contract
@@ -1185,6 +1212,34 @@ def test_workspace_helper_prepare_copies_plain_workspace_and_emits_stable_manife
     assert (workspace_root / "R1_H1" / "src" / "kernel.cpp").read_text(encoding="utf-8") == "int main() { return 0; }\n"
     assert (workspace_root / "R1_H1" / "notes.txt").read_text(encoding="utf-8") == "precision hunter\n"
     assert not (workspace_root / "R1_H1" / ".git").exists()
+
+
+def test_workspace_helper_prepare_skips_nested_workspace_root_inside_source(tmp_path: Path) -> None:
+    source_root = tmp_path / "source"
+    workspace_root = source_root / ".precision-hunter-workspaces"
+    source_root.mkdir()
+    workspace_root.mkdir()
+    (source_root / "src").mkdir()
+    (source_root / "src" / "kernel.cpp").write_text("int main() { return 0; }\n", encoding="utf-8")
+    (workspace_root / "old_round").mkdir()
+    (workspace_root / "old_round" / "artifact.txt").write_text("stale\n", encoding="utf-8")
+
+    result = run_workspace_helper(
+        "prepare",
+        "--source",
+        str(source_root),
+        "--workspace-root",
+        str(workspace_root),
+        "--round-id",
+        "R1",
+        "--hypothesis-id",
+        "H1",
+    )
+
+    assert result.returncode == 0, f"stdout:\n{result.stdout}\nstderr:\n{result.stderr}"
+    target = workspace_root / "R1_H1"
+    assert target.is_dir()
+    assert not (target / ".precision-hunter-workspaces").exists()
 
 
 def test_snapshot_diff_capture_and_diff_on_plain_workspace(tmp_path: Path) -> None:

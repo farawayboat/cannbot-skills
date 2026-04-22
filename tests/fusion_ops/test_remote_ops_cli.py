@@ -464,6 +464,57 @@ def test_parse_env_item_rejects_invalid_format():
         )
 
 
+def test_direct_invoke_dir_profile_builds_target_spec_from_explicit_project_root(tmp_path):
+    remote_ops = _load_remote_ops()
+    project_root = tmp_path / "direct_probe_case_a"
+    scripts_dir = project_root / "scripts"
+    scripts_dir.mkdir(parents=True)
+    (project_root / "build.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (scripts_dir / "gen_data.py").write_text("print('gen')\n", encoding="utf-8")
+    (scripts_dir / "verify_result.py").write_text("print('verify')\n", encoding="utf-8")
+
+    target = remote_ops.resolve_target(
+        "direct_invoke_dir",
+        "main",
+        project_root.name,
+        FakeTransport(),
+        project_root=project_root,
+    )
+
+    assert target.profile == "direct_invoke_dir"
+    assert target.kind == "main"
+    assert target.name == project_root.name
+    assert target.local_root == project_root
+    assert target.binary_name == project_root.name
+    assert target.run_stage.command == f"./build/{project_root.name}"
+    assert target.gen_stage is not None
+    assert target.gen_stage.command == "python3 scripts/gen_data.py"
+    assert target.verify_stage is not None
+    assert target.verify_stage.command == "python3 scripts/verify_result.py"
+
+
+def test_direct_invoke_dir_profile_resolves_from_cwd(monkeypatch, tmp_path):
+    remote_ops = _load_remote_ops()
+    project_root = tmp_path / "direct_probe_case_b"
+    scripts_dir = project_root / "scripts"
+    scripts_dir.mkdir(parents=True)
+    (project_root / "build.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    (scripts_dir / "gen_data.py").write_text("print('gen')\n", encoding="utf-8")
+
+    monkeypatch.chdir(project_root)
+    target = remote_ops.resolve_target(
+        "direct_invoke_dir",
+        "main",
+        project_root.name,
+        FakeTransport(),
+    )
+
+    assert target.local_root == project_root
+    assert target.verify_stage is None
+    assert target.gen_stage is not None
+    assert target.remote_root.endswith(f"/direct-invoke-dir/{project_root.name}")
+
+
 def test_resolve_target_supports_fragment_direct_invoke_profile(tmp_path):
     remote_ops = _load_remote_ops()
     generator = (

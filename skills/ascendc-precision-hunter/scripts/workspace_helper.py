@@ -40,8 +40,31 @@ def prepare_workspace(source: Path, workspace_root: Path, round_id: str, hypothe
     if target.exists():
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git"))
+    shutil.copytree(source, target, ignore=_copytree_ignore(source.resolve(), workspace_root.resolve()))
     return target
+
+
+def _copytree_ignore(source: Path, workspace_root: Path):
+    workspace_relative: Path | None = None
+    try:
+        workspace_relative = workspace_root.relative_to(source)
+    except ValueError:
+        workspace_relative = None
+
+    def ignore(current_dir: str, entries: list[str]) -> set[str]:
+        ignored: set[str] = {name for name in entries if name == ".git"}
+        if workspace_relative is None:
+            return ignored
+
+        current_path = Path(current_dir).resolve()
+        relative_current = current_path.relative_to(source)
+        for entry in entries:
+            candidate = relative_current / entry
+            if candidate == workspace_relative:
+                ignored.add(entry)
+        return ignored
+
+    return ignore
 
 
 def cmd_prepare(args: argparse.Namespace) -> int:

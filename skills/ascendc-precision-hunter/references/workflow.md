@@ -16,18 +16,11 @@ If drift is present, state whether it is `drifted-but-compatible` or `drifted-ri
 
 ## Preflight Gate
 
-1. Check whether the runtime can both dispatch official hunter subagents and isolate one workspace per hypothesis.
-2. Check whether required delegation authorization is already satisfied.
-3. Check whether the official hunter subagent contract can be satisfied.
-4. If any check fails, stop in `preflight blocked`. Do not initialize the hunter round loop, do not dispatch, and do not produce a hunter closeout.
+1. Check whether the runtime can isolate one workspace per active hypothesis.
+2. Check whether the remote skill `ascendc-remote-exec` is available when the hunt needs the standard remote `probe / prepare / run / collect / cycle` path.
+3. If either check fails, stop in `preflight blocked`. Do not initialize the hunter round loop, do not dispatch, and do not produce a hunter closeout.
 
 If the loop never reaches workspace preparation, dispatch, and `attempt + verify`, the run is not `multi-agent mode`.
-
-## Subagent Contract Check
-
-Before dispatch, confirm that each official subagent for the round is contract-bound to the hunter role, prompt, workspace, and report schema.
-That contract check must cover the hunter role, hypothesis payload, hunter-compatible prompt payload, isolated workspace, report path/schema, and three-attempt limit before any official subagent is released.
-External specialists may assist only when wrapped as a contract-compatible adapter; otherwise they are outside the official hunter subagent set for the round.
 
 ## Multi-Agent Mode Loop
 
@@ -47,7 +40,7 @@ External specialists may assist only when wrapped as a contract-compatible adapt
    In practice, build 3-5 hypotheses only after the scout burst and any required overlay trigger check.
 10. Prepare one isolated workspace per hypothesis.
 11. Render one prompt per hypothesis with `scripts/render_subagent_prompt.py`, including the ordered observation plan, the hard attempt limit, the recalled memory context selected by the master, and the `斥候：猎鹰` or `前锋：猎犬` role.
-12. Run the `Subagent Contract Check` and confirm the selected official subagents satisfy the hunter role, hypothesis payload, prompt, workspace, report path/schema, and attempt-limit contract before dispatch.
+12. When the active path needs remote execution, run `probe / prepare / run / collect / cycle` through `ascendc-remote-exec` rather than a relay or legacy wrapper.
 13. Dispatch the first wave of `前锋：猎犬` with a hard three-attempt limit and require `attempt + verify` closure for every active hypothesis.
 14. Collect structured reports, merge them with `scripts/report_merge.py`, and use the merged verdict ordering `confirmed_fixed > confirmed_unblocked > candidate_fixed > inconclusive > refuted`.
 15. Record the round ledger with `scout_burst.summary`, `wave1_result`, `wave2_result`, `round_outcome`, and `next_round_action`.
@@ -85,7 +78,7 @@ If verification fails or the symptom shifts, record the new evidence, reclassify
 - a `3-5` hypothesis set with mutually distinct root-cause theories
 - a `Scout Burst` summary that identifies the active symptom before dispatch
 - one round ledger entry with `wave1_result` and `wave2_result`
-- one successful `Subagent Contract Check` for the selected official subagents before dispatch
+- one rendered subagent prompt per active hypothesis
 - one isolated workspace path per active hypothesis
 - one child report per dispatched hypothesis
 - one merged round report
@@ -100,8 +93,7 @@ When preflight is blocked, the output may report only:
 
 1. the blocker reason
 2. the missing capability
-3. the required authorization
-4. the next action needed to unblock execution
+3. the next action needed to unblock execution
 
 The master agent owns the session state. Subagents only work inside their assigned workspace and never read or mutate shared state.
 Execution-path ambiguity is not a stop reason by itself when the repository, prior notes, or runtime context already expose a discoverable default execution path.
