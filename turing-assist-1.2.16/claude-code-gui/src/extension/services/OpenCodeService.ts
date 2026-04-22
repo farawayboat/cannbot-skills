@@ -4713,6 +4713,15 @@ ${skillContent}`;
             // 故意不加到 .gitignore：是否把 AGENTS.md 纳入版本控制由用户项目约定决定。
             await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), "AGENTS.md");
 
+            // 4f. 写 permission.skill/task 白名单 + 把 manifest 复制到 workspace
+            // 作用：即使 4a/4b 的 symlink 漏掉什么，OpenCode 对未授权 skill/subagent 的调用也会 deny。
+            // 顺手把 <teamDir>/.opencode/cannbot-manifest.json 复制到 <workDir>/.opencode/，
+            // 让 isTeamMode() 能读到 manifest 真正生效（原实现 init.sh 只写到 teamDir，
+            // 而 isTeamMode() 读 workDir，两路径不对齐导致判断恒为 false）。
+            await this._writeTeamPermissions(workDir, teamDir).catch((e: any) =>
+                console.warn("[OpenCodeService] 写入 team permission 白名单失败（non-fatal）:", e?.message ?? e)
+            );
+
             // 4e. 异步执行 session-start hook（克隆参考仓库等，不阻塞 team 进入）
             // TODO(R4): hook 脚本内部第 2 段输出的 `additional_context` JSON 仅被 Claude Code
             // 的 hook 系统消费；OpenCode 模式下这段 stdout 无处被读，只有第 1 段（ensure
@@ -4863,6 +4872,13 @@ ${skillContent}`;
             if (await existsAsync(agentsMdBackupPath)) {
                 await renameAsync(agentsMdBackupPath, workspaceAgentsMdPath);
             }
+
+            // 3b. 清除 permission 白名单 + 删除 workspace 的 manifest 副本
+            //    与 enterTeamMode 步骤 4f 对称：保守清理——只清 permission.skill/task 两字段，
+            //    其他 permission.* 与顶层字段保持原样，避免误伤用户自定义的 permission.edit/bash。
+            await this._clearTeamPermissions(workDir).catch((e: any) =>
+                console.warn("[OpenCodeService] 清理 team permission 白名单失败（non-fatal）:", e?.message ?? e)
+            );
 
             // 4. 清除 team 状态
             this._activeTeamDir = null;
@@ -5219,6 +5235,159 @@ ${skillContent}`;
             timeout: 30000,
         });
         console.log("[OpenCodeService] session-start hook 完成");
+    }
+
+    /**
+     * 生成 team 专属的 permission 白名单写入 <workDir>/.opencode/opencode.json。
+     *
+     * 背景：OpenCode 原生只靠文件系统扫描决定哪些 skill/subagent 可用；我们的 init.sh
+     * symlink 方案若漏了什么（如全局 ~/.agents/skills/、.claude/skills/ 项目级路径），
+     * 未授权的 skill/subagent 就会泄漏到当前 team。permission.skill / permission.task
+     * 在 OpenCode 启动时生效、"最后匹配胜出"，用作软白名单兜底。
+     *
+     * 同时：把 <teamDir>/.opencode/cannbot-manifest.json 复制一份到 <workDir>/.opencode/。
+     * init.sh 只在 teamDir 写 manifest，而 isTeamMode() 读 workDir 的 manifest，两路径
+     * 不对齐会让 team 模式判断恒为 false。复制是为让后续 isTeamMode / 其他消费者能读到。
+     *
+     * 合并策略（保守）：
+     * - 读取已有的 opencode.json，仅覆盖 permission.skill 和 permission.task 两个字段；
+     *   permission.edit / permission.bash / permission.read / 顶层其他字段保持原样。
+     * - 若 opencode.json 不存在，新建一个只含 $schema + permission 的最小文件。
+     * - 白名单来源：manifest.installed_skills[]（skill id，无后缀）+ installed_agents[]
+     *   （需去掉 .md 后缀作为 agent id）。未在 manifest 列出的全部 deny。
+     */
+    private async _writeTeamPermissions(workDir: string, teamDir: string): Promise<void> {
+        const teamManifestPath = path.join(teamDir, ".opencode", "cannbot-manifest.json");
+        if (!await existsAsync(teamManifestPath)) {
+            console.warn("[OpenCodeService] team manifest 不存在，跳过 permission 白名单:", teamManifestPath);
+            return;
+        }
+
+        // 1. 读 manifest，解析 installed_skills / installed_agents
+        let installedSkills: string[] = [];
+        let installedAgents: string[] = [];
+        try {
+            const manifest = JSON.parse(await fs.promises.readFile(teamManifestPath, "utf-8")) as {
+                installed_skills?: string[];
+                installed_agents?: string[];
+            };
+            installedSkills = Array.isArray(manifest.installed_skills) ? manifest.installed_skills : [];
+            installedAgents = Array.isArray(manifest.installed_agents) ? manifest.installed_agents : [];
+        } catch (e: any) {
+            console.warn("[OpenCodeService] 解析 team manifest 失败，跳过 permission 白名单:", e?.message ?? e);
+            return;
+        }
+
+        // 2. 复制 manifest 到 workspace（isTeamMode() 读取位置）
+        const workspaceOpenCodeDir = path.join(workDir, ".opencode");
+        await mkdirAsync(workspaceOpenCodeDir, { recursive: true });
+        const workspaceManifestPath = path.join(workspaceOpenCodeDir, "cannbot-manifest.json");
+        try {
+            await fs.promises.copyFile(teamManifestPath, workspaceManifestPath);
+            console.log("[OpenCodeService] manifest 已复制到 workspace:", workspaceManifestPath);
+        } catch (e: any) {
+            console.warn("[OpenCodeService] 复制 manifest 到 workspace 失败（non-fatal）:", e?.message ?? e);
+        }
+
+        // 3. 组装 permission.skill 白名单（skill id 精确匹配）
+        const skillPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
+        for (const skillId of installedSkills) {
+            if (typeof skillId === "string" && skillId.length > 0) {
+                skillPermission[skillId] = "allow";
+            }
+        }
+
+        // 4. 组装 permission.task 白名单（agent id = 文件名去 .md 后缀，精确匹配）
+        const taskPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
+        for (const agentFile of installedAgents) {
+            if (typeof agentFile !== "string" || agentFile.length === 0) continue;
+            const agentId = agentFile.endsWith(".md") ? agentFile.slice(0, -3) : agentFile;
+            taskPermission[agentId] = "allow";
+        }
+
+        // 5. 读/合并 opencode.json，仅覆盖 permission.skill / permission.task 两字段
+        const workspaceConfigPath = path.join(workspaceOpenCodeDir, "opencode.json");
+        let config: Record<string, any> = {};
+        if (await existsAsync(workspaceConfigPath)) {
+            try {
+                config = JSON.parse(await fs.promises.readFile(workspaceConfigPath, "utf-8"));
+            } catch (e: any) {
+                console.warn("[OpenCodeService] 解析现有 opencode.json 失败，覆盖为新配置:", e?.message ?? e);
+                config = {};
+            }
+        } else {
+            // 新建时带上 $schema 便于用户编辑时有 IDE 提示
+            config.$schema = "https://opencode.ai/config.json";
+        }
+        if (!config.permission || typeof config.permission !== "object") {
+            config.permission = {};
+        }
+        config.permission.skill = skillPermission;
+        config.permission.task = taskPermission;
+
+        await fs.promises.writeFile(
+            workspaceConfigPath,
+            JSON.stringify(config, null, 2) + "\n",
+            "utf-8",
+        );
+        console.log(
+            "[OpenCodeService] permission 白名单已写入:",
+            workspaceConfigPath,
+            `(skills=${installedSkills.length}, agents=${installedAgents.length})`,
+        );
+    }
+
+    /**
+     * 反向清理 team 专属的 permission 白名单（与 _writeTeamPermissions 对称）。
+     *
+     * 只清 permission.skill 和 permission.task 两个字段，其他 permission.* 与顶层
+     * 字段一律保留——用户可能在同一个 opencode.json 里放了自己的 permission.edit/bash。
+     * 清完后若 permission 为空对象则删 permission，若整个 config 变空则删文件。
+     * 顺带删除 workspace 的 manifest 副本（enterTeamMode 4f 复制过去的）。
+     */
+    private async _clearTeamPermissions(workDir: string): Promise<void> {
+        const workspaceOpenCodeDir = path.join(workDir, ".opencode");
+
+        // 1. 清 opencode.json 的 permission.skill / permission.task
+        const workspaceConfigPath = path.join(workspaceOpenCodeDir, "opencode.json");
+        if (await existsAsync(workspaceConfigPath)) {
+            try {
+                const config = JSON.parse(await fs.promises.readFile(workspaceConfigPath, "utf-8")) as Record<string, any>;
+                if (config.permission && typeof config.permission === "object") {
+                    delete config.permission.skill;
+                    delete config.permission.task;
+                    if (Object.keys(config.permission).length === 0) {
+                        delete config.permission;
+                    }
+                }
+                // 若除 $schema 外无其他字段，整文件删
+                const remainingKeys = Object.keys(config).filter((k) => k !== "$schema");
+                if (remainingKeys.length === 0) {
+                    await fs.promises.unlink(workspaceConfigPath);
+                    console.log("[OpenCodeService] opencode.json 已清理并删除（仅剩 $schema）:", workspaceConfigPath);
+                } else {
+                    await fs.promises.writeFile(
+                        workspaceConfigPath,
+                        JSON.stringify(config, null, 2) + "\n",
+                        "utf-8",
+                    );
+                    console.log("[OpenCodeService] 已清除 permission.skill/task:", workspaceConfigPath);
+                }
+            } catch (e: any) {
+                console.warn("[OpenCodeService] 清理 opencode.json 失败（non-fatal）:", e?.message ?? e);
+            }
+        }
+
+        // 2. 删 workspace manifest 副本
+        const workspaceManifestPath = path.join(workspaceOpenCodeDir, "cannbot-manifest.json");
+        try {
+            await fs.promises.unlink(workspaceManifestPath);
+            console.log("[OpenCodeService] 已删除 workspace manifest 副本:", workspaceManifestPath);
+        } catch (e: any) {
+            if (e?.code !== "ENOENT") {
+                console.warn("[OpenCodeService] 删除 workspace manifest 副本失败（non-fatal）:", e?.message ?? e);
+            }
+        }
     }
 
     private async _addToIgnoreFile(ignoreFilePath: string, entry: string): Promise<void> {
