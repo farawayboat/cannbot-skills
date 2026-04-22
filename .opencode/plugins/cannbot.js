@@ -493,18 +493,31 @@ const cloneRepo = async (url, dstDir) => {
  * Lazily ensure asc-devkit is cloned and cleaned.
  * Only applicable to teams that use asc-devkit (e.g., ops-direct-invoke).
  * Resolves to the devkit dir on success, null on failure.
+ *
+ * Cleanup (clean_markdown.py) is idempotent-gated via a version marker
+ * (`.cannbot-cleaned-vN`) inside the devkit. If the marker is missing —
+ * either because it's a fresh clone, a half-cleaned tree from a previous
+ * aborted run, or a clone that pre-dates the current cleaner version — we
+ * re-run cleanup. If Python3 is missing the clone is still returned (the
+ * raw tree is usable, just with un-stripped markdown noise).
  */
+const CLEAN_MARKER = '.cannbot-cleaned-v1';
 const ensureAscDevkit = async (teamName) => {
   const devkitDir = path.join(teamCacheDir(teamName), 'asc-devkit');
   if (!await cloneRepo('https://gitcode.com/cann/asc-devkit.git', devkitDir)) {
     return null;
   }
 
+  const markerPath = path.join(devkitDir, CLEAN_MARKER);
+  if (fs.existsSync(markerPath)) return devkitDir;
+
   const cleanScript = path.join(SHARED_SKILLS_DIR, 'ascendc-docs-search/scripts/clean_markdown.py');
   if (fs.existsSync(cleanScript)) {
     try {
       await execFileAsync('python3', [cleanScript, '--dir', devkitDir, '--no-backup', '--quiet'],
         { timeout: 60000 });
+      try { fs.writeFileSync(markerPath, new Date().toISOString()); }
+      catch (e) { warn(`cannot write clean marker ${markerPath}: ${e.message}`); }
     } catch (e) {
       warn(`clean_markdown.py failed (non-fatal): ${e.message}`);
     }
@@ -592,7 +605,7 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
   if (teamName === 'pypto-op-orchestrator') {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
-- \`$PYPTO_DIR\` → ${path.join(teamCacheDir(teamName), 'pypto')} (set only after the background clone finishes)
+- \`$PYPTO_DIR\` → ${path.join(teamCacheDir(teamName), 'pypto')} (always set; may point to a path that is still being cloned on first use)
 
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
@@ -600,11 +613,13 @@ When you see relative paths like \`pypto/...\` in the skill docs:
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
-- \`$ASC_DEVKIT_DIR\` → ${path.join(teamCacheDir(teamName), 'asc-devkit')} (set only after the background clone finishes)
+- \`$ASC_DEVKIT_DIR\` → ${path.join(teamCacheDir(teamName), 'asc-devkit')} (always set; may point to a path that is still being cloned on first use)
 
 When you see relative paths like \`asc-devkit/docs/api/context/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$ASC_DEVKIT_DIR"/docs/api/context/...\` over \`asc-devkit/...\`. The CWD has no \`asc-devkit/\` symlink — the env var is the only way to reach the devkit from shell.
-- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).
+
+If a command fails because the path doesn't exist yet, \`$CANNBOT_REPO_PENDING\` will be set to the repo name — wait a few seconds and retry.`;
   }
 
   return `${CONTEXT_TAG_OPEN}
@@ -747,9 +762,14 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   //     command actually references the repo, to let the first such call
   //     succeed whenever the clone finishes within a few seconds.
   let _lazyClonePromise = null;
+  let _lazyCloneFailedUntil = 0;
+  const CLONE_FAILURE_COOLDOWN_MS = 60_000;
   const ensureTeamRepoLazy = () => {
     if (!contextTeamDir) return null;
     if (_lazyClonePromise) return _lazyClonePromise;
+    // Back off after a failure so offline / firewalled users don't eat the
+    // COLD_CLONE_WAIT_MS penalty on *every* command that references the repo.
+    if (Date.now() < _lazyCloneFailedUntil) return null;
     const ensure = contextTeamName === 'pypto-op-orchestrator'
       ? ensurePyptoRepo
       : ensureAscDevkit;
@@ -757,18 +777,33 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       try { return Boolean(await ensure(contextTeamName)); }
       catch (e) { warn(`lazy repo setup failed: ${e.message}`); return false; }
     })();
-    // Allow a retry after failure: clear the cached promise when it resolves
-    // to false (clone didn't land) so the next shell call can try again.
-    _lazyClonePromise.then((ok) => { if (!ok) _lazyClonePromise = null; },
-                             () => { _lazyClonePromise = null; });
+    // Allow a retry after the cooldown window: clear the cached promise when
+    // it resolves to false (clone didn't land) and stamp a timestamp so we
+    // skip re-trying for CLONE_FAILURE_COOLDOWN_MS.
+    _lazyClonePromise.then(
+      (ok) => {
+        if (!ok) {
+          _lazyCloneFailedUntil = Date.now() + CLONE_FAILURE_COOLDOWN_MS;
+          _lazyClonePromise = null;
+        }
+      },
+      () => {
+        _lazyCloneFailedUntil = Date.now() + CLONE_FAILURE_COOLDOWN_MS;
+        _lazyClonePromise = null;
+      },
+    );
     return _lazyClonePromise;
   };
 
-  // Eager warm-up: start the clone now if the cache is cold. Fire-and-forget.
+  // Eager warm-up: start the clone now if the cache is cold, OR if the
+  // devkit is present but the cleanup marker is missing (partially cleaned
+  // tree, or a clone made by an older plugin version). Fire-and-forget.
   if (contextTeamDir) {
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && !isUsableClone(devkitDir);
+    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && (
+      !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
+    );
     const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
     if (needsDevkit || needsPypto) ensureTeamRepoLazy();
   }
@@ -868,7 +903,10 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       if (stillWantsDevkit || stillWantsPypto) {
         const which = stillWantsDevkit ? 'asc-devkit' : 'pypto';
         output.env.CANNBOT_REPO_PENDING = which;
-        warn(`${which} is still cloning; this command may fail — retry in a few seconds`);
+        const hint = pending
+          ? 'still cloning; this command may fail — retry in a few seconds'
+          : 'last clone failed; backing off for up to 60s before retry';
+        warn(`${which} ${hint}`);
       }
     }
   };
