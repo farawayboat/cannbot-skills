@@ -118,7 +118,8 @@ const safeUnlinkStaleSymlink = (dst, allowedPrefix) => {
 
 /**
  * Load all agents/skills from the shared pool (no filtering).
- * Returns { agents: string[], skills: string[] }.
+ * Returns { agents: Array<{name,path}>, skills: Array<{name,path}> }.
+ * Shape mirrors loadTeamDeps so downstream code treats both uniformly.
  */
 const loadAllDeps = () => {
   let agents = [];
@@ -126,13 +127,17 @@ const loadAllDeps = () => {
   try {
     agents = fs.readdirSync(SHARED_AGENTS_DIR)
       .filter(f => f.endsWith('.md'))
-      .map(f => f.replace(/\.md$/, ''));
+      .map(f => ({
+        name: f.replace(/\.md$/, ''),
+        path: path.join(SHARED_AGENTS_DIR, f),
+      }));
   } catch (e) {
     warn(`cannot read shared agents dir ${SHARED_AGENTS_DIR}: ${e.message}`);
   }
   try {
     skills = fs.readdirSync(SHARED_SKILLS_DIR)
-      .filter(d => fs.existsSync(path.join(SHARED_SKILLS_DIR, d, 'SKILL.md')));
+      .filter(d => fs.existsSync(path.join(SHARED_SKILLS_DIR, d, 'SKILL.md')))
+      .map(d => ({ name: d, path: path.join(SHARED_SKILLS_DIR, d) }));
   } catch (e) {
     warn(`cannot read shared skills dir ${SHARED_SKILLS_DIR}: ${e.message}`);
   }
@@ -170,17 +175,27 @@ const resolveTeam = (teamName) => {
 
 /**
  * Load team dependency declarations from .claude-plugin/plugin.json.
- * Extracts agent/skill names from the path arrays:
- *   agents: ["./agents/name.md"] → ["name"]
- *   skills: ["./skills/name"]    → ["name"]
- * Returns { agents: string[], skills: string[] } or null on failure.
+ * Manifest paths are relative to the team directory; we resolve them now so
+ * downstream code reads agents/skills from the exact file the manifest names
+ * (a team-local override, a symlink to the shared pool, or anywhere else).
+ * Previously only the basename was kept, silently forcing every lookup to
+ * the shared pool regardless of the declared path.
+ *   agents: ["./agents/name.md"]       → [{name: "name", path: "<teamDir>/agents/name.md"}]
+ *   skills: ["../../skills/shared"]    → [{name: "shared", path: "<resolved>/shared"}]
+ * Returns { agents, skills } or null on failure.
  */
 const loadTeamDeps = (teamDir) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const agents = (manifest.agents || []).map(p => path.basename(p, '.md'));
-    const skills = (manifest.skills || []).map(p => path.basename(p));
+    const agents = (manifest.agents || []).map(p => ({
+      name: path.basename(p, '.md'),
+      path: path.resolve(teamDir, p),
+    }));
+    const skills = (manifest.skills || []).map(p => ({
+      name: path.basename(p),
+      path: path.resolve(teamDir, p),
+    }));
     return { agents, skills };
   } catch (e) {
     warn(`Failed to load ${manifestPath} (${e.message}), no agents/skills will be installed`);
@@ -334,13 +349,13 @@ const parseAgentMd = (filePath) => {
 
 /**
  * Build agent config entries for all declared team agents.
- * Returns a map of { agentName: agentConfig } ready to merge into config.agent.
+ * Accepts entries of shape {name, path} where `path` is the exact .md file
+ * declared by the manifest. Returns a map of { agentName: agentConfig }.
  */
 const buildAgentConfigs = (depAgents) => {
   const agents = {};
-  for (const name of depAgents) {
-    const src = path.join(SHARED_AGENTS_DIR, `${name}.md`);
-    const parsed = parseAgentMd(src);
+  for (const entry of depAgents) {
+    const parsed = parseAgentMd(entry.path);
     if (parsed) {
       agents[parsed.name] = parsed.config;
     }
@@ -501,7 +516,7 @@ All \`workflows/\` references in this document resolve to absolute paths:
     pathGuide += `\n\nPaths starting with \`ops/{operator_name}/\` are relative to the user's current working directory.`;
   }
 
-  const agentMentions = depAgents.map(a => `\`@${a}\``).join(', ');
+  const agentMentions = depAgents.map(a => `\`@${a.name}\``).join(', ');
   const toolMapping = `## Tool Mapping for OpenCode
 
 When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
@@ -546,21 +561,17 @@ ${agentsContent}
 
 /**
  * Resolve the absolute directories for the team's declared skills.
- * OpenCode's `config.skills.paths` accepts absolute paths and walks each
- * one looking for `**\/SKILL.md` — so we can point directly at the plugin
- * cache instead of writing symlinks into the user's project dir.
- *
- * Returns an array of absolute paths (one per valid skill).
+ * Accepts {name, path} entries; returns the paths that actually contain a
+ * SKILL.md. OpenCode's `config.skills.paths` walks each one for `**\/SKILL.md`.
  */
 const resolveSkillPaths = (depSkills) => {
   const out = [];
-  for (const name of depSkills) {
-    const src = path.join(SHARED_SKILLS_DIR, name);
-    if (!fs.existsSync(path.join(src, 'SKILL.md'))) {
-      warn(`Declared skill "${name}" not found in ${SHARED_SKILLS_DIR}`);
+  for (const entry of depSkills) {
+    if (!fs.existsSync(path.join(entry.path, 'SKILL.md'))) {
+      warn(`Declared skill "${entry.name}" not found at ${entry.path}`);
       continue;
     }
-    out.push(src);
+    out.push(entry.path);
   }
   return out;
 };
