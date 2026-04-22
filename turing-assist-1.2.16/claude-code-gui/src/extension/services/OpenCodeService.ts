@@ -5035,6 +5035,14 @@ ${skillContent}`;
 
         console.log("[OpenCodeService] startTeam:", { teamName, directory });
 
+        // 0. 语义明确："startTeam = 新对话"。清空扩展侧缓存的 session id，
+        // 确保步骤 3 一定走 createSession 分支。不这么做的话：同 team 重入 /
+        // team A → B 切换都会复用上一次的 session（前端 setCurrentSessionId(null)
+        // 只动 webview store，扩展侧的 this._currentSessionId 没动，步骤 3
+        // 的 `if (!sessionId)` 判断恒为 false，createSession 永远跑不到）。
+        // 用户想继续上次对话的路径由 ContinueLastCard 兜底，不走 startTeam。
+        this._currentSessionId = null;
+
         // 1. 切换 cwd 到用户选择的目录
         if (this._cwd !== directory) {
             this.setCwd(directory);
@@ -5050,8 +5058,10 @@ ${skillContent}`;
             console.log("[OpenCodeService] 已处于目标 Team 模式，跳过 enterTeamMode:", teamName);
         }
 
-        // 3. 确保有可用 session
-        let sessionId = this._currentSessionId;
+        // 3. 确保有可用 session（步骤 0 已清空 _currentSessionId，此处必然创建新 session）
+        // 显式类型：否则 TS 基于步骤 0 的 `= null` 把字段收窄为 literal null，
+        // 下游 sessionId 赋 string 和 return 都会类型不兼容。
+        let sessionId: string | null = this._currentSessionId;
         if (!sessionId) {
             console.log("[OpenCodeService] 无活跃 session，创建新 session");
             sessionId = await this.createSession(directory);
