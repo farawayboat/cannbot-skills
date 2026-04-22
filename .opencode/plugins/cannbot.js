@@ -685,14 +685,12 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
   const contextTeamName = effectiveTeam || DEFAULT_TEAM;
 
-  // External repos (asc-devkit / pypto) are cloned at *install* time by
-  // scripts/postinstall.mjs into ~/.cache/cannbot/<team>/. Plugin init is
-  // intentionally network-free: starting opencode in an unrelated cwd must
-  // not kick off any clone. When the cache is already warm, shell.env below
-  // exposes the paths as env vars; when it is cold (fresh machine, offline
-  // install, or --ignore-scripts), shell.env lazily triggers a one-shot
-  // memoized clone the first time a shell command actually references the
-  // devkit/pypto paths.
+  // External repos (asc-devkit / pypto) are cloned lazily by the shell.env
+  // hook the first time an LLM command actually references them. Plugin init
+  // itself is intentionally network-free: starting opencode in an unrelated
+  // cwd must not kick off any clone. Once a clone lands in
+  // ~/.cache/cannbot/<team>/, shell.env exposes the absolute paths as env
+  // vars (ASC_DEVKIT_DIR / PYPTO_DIR) for every subsequent shell call.
   let _lazyClonePromise = null;
   const ensureTeamRepoLazy = () => {
     if (!contextTeamDir) return null;
@@ -757,14 +755,14 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // command bash blocks, PTY) so scripts and the LLM can locate the
     // devkit / pypto repos without symlinks in the user's cwd.
     //
-    // Normal path: postinstall already populated ~/.cache/cannbot/<team>/,
-    // so we just advertise the paths as env vars — zero network.
+    // When ~/.cache/cannbot/<team>/ already has a usable clone, advertise
+    // the absolute paths to every shell invocation — zero network.
     //
-    // Fallback path: postinstall was skipped (--ignore-scripts, offline, or
-    // host install flow that bypasses npm scripts). When the LLM issues a
-    // bash command that actually references the devkit/pypto paths, trigger
-    // a one-shot memoized clone. First command may not see the env var yet
-    // (clone runs in background); the next shell call naturally picks it up.
+    // When the cache is cold, wait for the LLM to issue a command that
+    // actually references $ASC_DEVKIT_DIR / asc-devkit / pypto, then
+    // trigger a one-shot memoized clone. First command may not see the env
+    // var yet (clone runs in background); the next shell call naturally
+    // picks it up.
     'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
