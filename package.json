@@ -2,5 +2,15 @@
   "name": "cannbot",
   "version": "1.0.0",
   "type": "module",
-  "main": ".opencode/plugins/cannbot.js"
+  "main": ".opencode/plugins/cannbot.js",
+  "scripts": {
+    "postinstall": "node .opencode/postinstall.mjs"
+  },
+  "files": [
+    ".opencode/plugins/cannbot.js",
+    ".opencode/postinstall.mjs",
+    "ops/agents",
+    "ops/skills",
+    "ops/teams"
+  ]
 }
