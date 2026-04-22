@@ -355,4 +355,70 @@ describe("readCannbotManifest", () => {
         expect(warnSpy).toHaveBeenCalled();
         warnSpy.mockRestore();
     });
+
+    // ERR-20260422-001 治根：installed_agents 入口归一化 .md 后缀
+    it("installed_agents 带 .md 后缀 → 入口剥除（golden case for ERR-20260422-001）", async () => {
+        const manifestPath = path.join(tmpCwd, ".opencode", "cannbot-manifest.json");
+        await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+        await fs.writeFile(
+            manifestPath,
+            JSON.stringify({
+                team: "ops-direct-invoke",
+                installed_skills: ["skill-a", "skill-b"], // 不应被触碰
+                installed_agents: [
+                    "ascendc-kernel-architect.md",
+                    "ascendc-kernel-developer.md",
+                    "plain-agent", // 已是 id 形式
+                ],
+            }),
+        );
+        const r = await readCannbotManifest(tmpCwd);
+        expect(r).not.toBeNull();
+        // 关键断言：全部剥掉 .md，plain-agent 原样保留
+        expect(r?.installed_agents).toEqual([
+            "ascendc-kernel-architect",
+            "ascendc-kernel-developer",
+            "plain-agent",
+        ]);
+        // skills 不受影响
+        expect(r?.installed_skills).toEqual(["skill-a", "skill-b"]);
+    });
+
+    it("installed_agents 含非字符串 / 空串 → 过滤掉，其余剥 .md", async () => {
+        const manifestPath = path.join(tmpCwd, ".opencode", "cannbot-manifest.json");
+        await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+        await fs.writeFile(
+            manifestPath,
+            JSON.stringify({
+                installed_agents: ["foo.md", "", null, 42, "bar.md", "baz"],
+            }),
+        );
+        const r = await readCannbotManifest(tmpCwd);
+        expect(r?.installed_agents).toEqual(["foo", "bar", "baz"]);
+    });
+
+    it("installed_agents 缺失 → 不触碰，保持 undefined", async () => {
+        const manifestPath = path.join(tmpCwd, ".opencode", "cannbot-manifest.json");
+        await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+        await fs.writeFile(
+            manifestPath,
+            JSON.stringify({ installed_skills: ["s1"] }),
+        );
+        const r = await readCannbotManifest(tmpCwd);
+        expect(r?.installed_agents).toBeUndefined();
+        expect(r?.installed_skills).toEqual(["s1"]);
+    });
+
+    it("归一化幂等：重复调用 / 字段本就不带 .md → 结果相同", async () => {
+        const manifestPath = path.join(tmpCwd, ".opencode", "cannbot-manifest.json");
+        await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+        await fs.writeFile(
+            manifestPath,
+            JSON.stringify({ installed_agents: ["a", "b.md", "c"] }),
+        );
+        const r1 = await readCannbotManifest(tmpCwd);
+        const r2 = await readCannbotManifest(tmpCwd);
+        expect(r1?.installed_agents).toEqual(["a", "b", "c"]);
+        expect(r2?.installed_agents).toEqual(["a", "b", "c"]);
+    });
 });

@@ -5347,14 +5347,13 @@ ${skillContent}`;
         }
 
         // 5. 组装 permission.task 白名单
-        //    manifest.installed_agents 可能带 .md 后缀（文件名），permission.task 用 agent id，
-        //    因此剥离 .md；user-allowlist 里用户应写 agent id，剥离对其无副作用。
+        //    taskPatterns 来自 computeAllowList，其 installed_agents 已经在 readCannbotManifest
+        //    入口剥过 .md 后缀（ERR-20260422-001 治根），此处直接映射即可，无需再剥。
         const taskPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
         for (const p of taskPatterns) {
             if (typeof p !== "string" || p.length === 0) continue;
             if (p === "*") continue;
-            const agentId = p.endsWith(".md") ? p.slice(0, -3) : p;
-            taskPermission[agentId] = "allow";
+            taskPermission[p] = "allow";
         }
 
         // 6. 读/合并 opencode.json，仅覆盖 permission.skill / permission.task 两字段

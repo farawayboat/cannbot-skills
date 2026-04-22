@@ -154,6 +154,15 @@ export function matchAny(name: string, patterns: string[]): boolean {
  * 读 <cwd>/.opencode/cannbot-manifest.json。
  * 文件不存在（非 team 模式）→ 返回 null
  * JSON 坏 / 读失败 → warn + 返回 null（视同非 team）
+ *
+ * **入口归一化（ERR-20260422-001 治根）**：
+ * init.sh 采集 `installed_agents` 时写入的是文件名形式（带 `.md`，如 "foo.md"），
+ * 而 OpenCode server `agent.name` 与 `permission.task` key 都使用 agent id（不带 `.md`）。
+ * 历史上归一化散落在每个消费端（getAgents 忘做、_writeTeamPermissions 自己做），
+ * 导致 UI/server 语义不一致。现在在入口统一剥 `.md`：
+ *   - `computeAllowList` 产出的 taskPatterns 永远是纯 agent id
+ *   - 所有消费端（getAgents 匹配、_writeTeamPermissions 写 permission.task）直接用，无需再剥
+ * `installed_skills` init.sh 采集时已经是裸 id，无需归一化。
  */
 export async function readCannbotManifest(cwd: string): Promise<CannbotManifest | null> {
     if (!cwd) return null;
@@ -164,6 +173,13 @@ export async function readCannbotManifest(cwd: string): Promise<CannbotManifest 
         if (typeof parsed !== "object" || parsed === null) {
             console.warn("[teamAllowlist] cannbot-manifest.json 不是对象，视为非 team 模式:", manifestPath);
             return null;
+        }
+        // 入口归一化 installed_agents：剥 .md 后缀，让下游拿到的永远是 agent id。
+        // 对幂等：多次调用或字段本就不带后缀，结果相同；非字符串 / 空串直接跳过。
+        if (Array.isArray(parsed.installed_agents)) {
+            parsed.installed_agents = parsed.installed_agents
+                .filter((a): a is string => typeof a === "string" && a.length > 0)
+                .map((a) => (a.endsWith(".md") ? a.slice(0, -3) : a));
         }
         return parsed;
     } catch (e: unknown) {
