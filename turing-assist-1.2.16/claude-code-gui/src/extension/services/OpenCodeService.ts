@@ -5291,8 +5291,15 @@ ${skillContent}`;
      * - 读取已有的 opencode.json，仅覆盖 permission.skill 和 permission.task 两个字段；
      *   permission.edit / permission.bash / permission.read / 顶层其他字段保持原样。
      * - 若 opencode.json 不存在，新建一个只含 $schema + permission 的最小文件。
-     * - 白名单来源：manifest.installed_skills[]（skill id，无后缀）+ installed_agents[]
-     *   （需去掉 .md 后缀作为 agent id）。未在 manifest 列出的全部 deny。
+     *
+     * 白名单来源（统一事实源，与 getSkills / getAgents 的 UI 过滤同源）：
+     * - teamAllowlist.computeAllowList(manifest, userAllow) 返回 skillPatterns / taskPatterns
+     * - manifest.installed_skills / installed_agents + ~/.config/cannbot/user-allowlist.json 并集
+     * - 未命中白名单的全部 deny
+     *
+     * agent id 规则：taskPatterns 来自 manifest.installed_agents，可能含 .md 后缀（文件名形式）
+     *   或已去后缀（id 形式）；本函数写 permission.task 前统一剥离 .md。user-allowlist 里
+     *   由用户自行填写，用户应直接写 agent id（不带 .md），保持与 OpenCode permission.task 一致。
      */
     private async _writeTeamPermissions(workDir: string, teamDir: string): Promise<void> {
         const teamManifestPath = path.join(teamDir, ".opencode", "cannbot-manifest.json");
@@ -5301,16 +5308,14 @@ ${skillContent}`;
             return;
         }
 
-        // 1. 读 manifest，解析 installed_skills / installed_agents
-        let installedSkills: string[] = [];
-        let installedAgents: string[] = [];
+        // 1. 读 manifest（解析失败 → 跳过，与原逻辑一致）
+        let manifest: import("./teamAllowlist").CannbotManifest;
         try {
-            const manifest = JSON.parse(await fs.promises.readFile(teamManifestPath, "utf-8")) as {
-                installed_skills?: string[];
-                installed_agents?: string[];
-            };
-            installedSkills = Array.isArray(manifest.installed_skills) ? manifest.installed_skills : [];
-            installedAgents = Array.isArray(manifest.installed_agents) ? manifest.installed_agents : [];
+            manifest = JSON.parse(await fs.promises.readFile(teamManifestPath, "utf-8"));
+            if (typeof manifest !== "object" || manifest === null) {
+                console.warn("[OpenCodeService] team manifest 不是对象，跳过 permission 白名单:", teamManifestPath);
+                return;
+            }
         } catch (e: any) {
             console.warn("[OpenCodeService] 解析 team manifest 失败，跳过 permission 白名单:", e?.message ?? e);
             return;
@@ -5327,23 +5332,32 @@ ${skillContent}`;
             console.warn("[OpenCodeService] 复制 manifest 到 workspace 失败（non-fatal）:", e?.message ?? e);
         }
 
-        // 3. 组装 permission.skill 白名单（skill id 精确匹配）
+        // 3. 调用统一事实源：合并 manifest + user-allowlist
+        //    与 getSkills / getAgents 消费的是同一个函数，杜绝 UI / server 行为 drift。
+        const userAllow = await readUserAllowlist();
+        const { skillPatterns, taskPatterns } = computeAllowList(manifest, userAllow);
+
+        // 4. 组装 permission.skill 白名单
+        //    skill pattern 原样映射（OpenCode 支持 `*` glob + 精确匹配）
         const skillPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
-        for (const skillId of installedSkills) {
-            if (typeof skillId === "string" && skillId.length > 0) {
-                skillPermission[skillId] = "allow";
-            }
+        for (const p of skillPatterns) {
+            if (typeof p !== "string" || p.length === 0) continue;
+            if (p === "*") continue; // 不覆盖兜底的 "*": "deny"
+            skillPermission[p] = "allow";
         }
 
-        // 4. 组装 permission.task 白名单（agent id = 文件名去 .md 后缀，精确匹配）
+        // 5. 组装 permission.task 白名单
+        //    manifest.installed_agents 可能带 .md 后缀（文件名），permission.task 用 agent id，
+        //    因此剥离 .md；user-allowlist 里用户应写 agent id，剥离对其无副作用。
         const taskPermission: Record<string, "allow" | "deny"> = { "*": "deny" };
-        for (const agentFile of installedAgents) {
-            if (typeof agentFile !== "string" || agentFile.length === 0) continue;
-            const agentId = agentFile.endsWith(".md") ? agentFile.slice(0, -3) : agentFile;
+        for (const p of taskPatterns) {
+            if (typeof p !== "string" || p.length === 0) continue;
+            if (p === "*") continue;
+            const agentId = p.endsWith(".md") ? p.slice(0, -3) : p;
             taskPermission[agentId] = "allow";
         }
 
-        // 5. 读/合并 opencode.json，仅覆盖 permission.skill / permission.task 两字段
+        // 6. 读/合并 opencode.json，仅覆盖 permission.skill / permission.task 两字段
         const workspaceConfigPath = path.join(workspaceOpenCodeDir, "opencode.json");
         let config: Record<string, any> = {};
         if (await existsAsync(workspaceConfigPath)) {
@@ -5371,7 +5385,7 @@ ${skillContent}`;
         console.log(
             "[OpenCodeService] permission 白名单已写入:",
             workspaceConfigPath,
-            `(skills=${installedSkills.length}, agents=${installedAgents.length})`,
+            `(skills=${skillPatterns.length}, tasks=${taskPatterns.length}, userAllow=${userAllow ? "yes" : "no"})`,
         );
     }
 
