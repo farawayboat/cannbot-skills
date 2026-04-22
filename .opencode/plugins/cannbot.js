@@ -175,27 +175,35 @@ const resolveTeam = (teamName) => {
 
 /**
  * Load team dependency declarations from .claude-plugin/plugin.json.
- * Manifest paths are relative to the team directory; we resolve them now so
- * downstream code reads agents/skills from the exact file the manifest names
- * (a team-local override, a symlink to the shared pool, or anywhere else).
- * Previously only the basename was kept, silently forcing every lookup to
- * the shared pool regardless of the declared path.
- *   agents: ["./agents/name.md"]       → [{name: "name", path: "<teamDir>/agents/name.md"}]
- *   skills: ["../../skills/shared"]    → [{name: "shared", path: "<resolved>/shared"}]
+ * Manifest paths (`./agents/...`, `./skills/...`) are resolved against the
+ * team directory. Each entry also carries a `fallback` into the shared pool
+ * (`ops/agents/`, `ops/skills/`) by basename: when the plugin is installed
+ * via `opencode plugin cannbot@git+...`, npm/tarball drops the symlinks under
+ * `ops/teams/<team>/{agents,skills}/`, and the primary path no longer exists
+ * on disk. The fallback is silent-compatible with that install shape while
+ * keeping the manifest in the Claude-Code–native `./...` form.
  * Returns { agents, skills } or null on failure.
  */
 const loadTeamDeps = (teamDir) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    const agents = (manifest.agents || []).map(p => ({
-      name: path.basename(p, '.md'),
-      path: path.resolve(teamDir, p),
-    }));
-    const skills = (manifest.skills || []).map(p => ({
-      name: path.basename(p),
-      path: path.resolve(teamDir, p),
-    }));
+    const agents = (manifest.agents || []).map(p => {
+      const name = path.basename(p, '.md');
+      return {
+        name,
+        path: path.resolve(teamDir, p),
+        fallback: path.join(SHARED_AGENTS_DIR, `${name}.md`),
+      };
+    });
+    const skills = (manifest.skills || []).map(p => {
+      const name = path.basename(p);
+      return {
+        name,
+        path: path.resolve(teamDir, p),
+        fallback: path.join(SHARED_SKILLS_DIR, name),
+      };
+    });
     return { agents, skills };
   } catch (e) {
     warn(`Failed to load ${manifestPath} (${e.message}), no agents/skills will be installed`);
@@ -348,14 +356,35 @@ const parseAgentMd = (filePath) => {
 };
 
 /**
+ * Pick the first existing path from the entry: prefer `path`, fall back to
+ * `fallback` (shared pool) and warn. Entries from `loadAllDeps` carry no
+ * fallback — they already point at real files.
+ */
+const resolveEntryPath = (entry, predicate) => {
+  if (predicate(entry.path)) return entry.path;
+  if (entry.fallback && predicate(entry.fallback)) {
+    warn(`"${entry.name}" not at ${entry.path}; using shared pool fallback`);
+    return entry.fallback;
+  }
+  return null;
+};
+
+/**
  * Build agent config entries for all declared team agents.
- * Accepts entries of shape {name, path} where `path` is the exact .md file
- * declared by the manifest. Returns a map of { agentName: agentConfig }.
+ * Tries the manifest-declared .md first, falls back to the shared pool by
+ * basename when the installed tarball lacks team-local symlinks.
  */
 const buildAgentConfigs = (depAgents) => {
   const agents = {};
   for (const entry of depAgents) {
-    const parsed = parseAgentMd(entry.path);
+    const src = resolveEntryPath(entry, p => {
+      try { return fs.statSync(p).isFile(); } catch { return false; }
+    });
+    if (!src) {
+      warn(`agent "${entry.name}" not found (tried ${entry.path}${entry.fallback ? ` and ${entry.fallback}` : ''})`);
+      continue;
+    }
+    const parsed = parseAgentMd(src);
     if (parsed) {
       agents[parsed.name] = parsed.config;
     }
@@ -561,17 +590,21 @@ ${agentsContent}
 
 /**
  * Resolve the absolute directories for the team's declared skills.
- * Accepts {name, path} entries; returns the paths that actually contain a
- * SKILL.md. OpenCode's `config.skills.paths` walks each one for `**\/SKILL.md`.
+ * Tries the manifest-declared dir first, falls back to the shared pool by
+ * basename when the installed tarball lacks team-local symlinks. Only dirs
+ * that actually contain SKILL.md are returned.
  */
 const resolveSkillPaths = (depSkills) => {
   const out = [];
   for (const entry of depSkills) {
-    if (!fs.existsSync(path.join(entry.path, 'SKILL.md'))) {
-      warn(`Declared skill "${entry.name}" not found at ${entry.path}`);
+    const src = resolveEntryPath(entry, p => {
+      try { return fs.statSync(path.join(p, 'SKILL.md')).isFile(); } catch { return false; }
+    });
+    if (!src) {
+      warn(`skill "${entry.name}" not found (tried ${entry.path}${entry.fallback ? ` and ${entry.fallback}` : ''})`);
       continue;
     }
-    out.push(entry.path);
+    out.push(src);
   }
   return out;
 };
