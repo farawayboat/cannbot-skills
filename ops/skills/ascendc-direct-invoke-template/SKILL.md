@@ -11,7 +11,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 | 用户需求 | 选择模板 | 典型特征 |
 |---------|---------|---------|
-| 逐元素/归约/广播（add、mul、relu、softmax、layernorm…） | **`references/add_kernel/`** | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式 |
+| 逐元素/归约/广播（add、mul、relu、softmax、layernorm…） | **`references/add_custom/`** | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式 |
 | 矩阵乘 / GEMM / BMM / Matmul 融合（matmul、量化 matmul、matmul+bias、attention QK/PV…） | **`references/matmul_kernel/`** | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需要 tiling + scheduler |
 | 含 Cube + Vector 混合（matmul+softmax、FA、MoE…） | **`references/matmul_kernel/`** 为基，在 Kernel 里再组合 vector 段 | 混合核，Cube 侧为主干 |
 
@@ -21,28 +21,33 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ### A. Vector / Element-wise 算子（Add 分支）
 
-1. **复制样例目录**：**your_project_name** 是你的算子名称
+1. **复制样例目录**：
    ```bash
-   # 若目录未创建
-   cp -r references/add_kernel <your_project_name>
-   # 若已存在
-   cp -r references/add_kernel/* <your_project_name>
-   cd <your_project_name>
+   # 若算子目录<your_op>未创建
+   cp -r references/add_custom <your_op>
+   # 若算子目录<your_op>已存在
+   cp -r references/add_custom/* <your_op>
+   cd <your_op>
    ```
 
-2. **阅读 `add.asc` 中的注释**（搜索 `[MODIFY]`），修改以下内容：
+2. **全局替换算子名**：`add_custom` → `<your_op>`（add_custom 是整体算子名，_kernel/_torch/_tiling 是固定后缀）
+
+3. **阅读代码中的注释**（搜索 `[MODIFY]` 标记），修改以下内容：
    - 类名和 kernel 函数名
-   - Tiling 结构体
-   - 计算逻辑（`Add` → 目标 vector API）
+   - Tiling 结构体（`add_custom_tiling.h`）
+   - 计算逻辑（`add_custom_kernel.asc`）
    - 输入/输出数量
    - `CMakeLists.txt` 中的目标名
 
-3. **编译运行**：
+4. **编译运行**：
    ```bash
-   bash run.sh                      # 完整流程
-   bash run.sh --skip-build         # 复用已编译产物
+   # 完整流程（含编译）
+   bash run.sh
+
+   # 仅运行测试，复用已有编译产物（代码审查阶段使用，避免重复编译）
+   bash run.sh --skip-build
    ```
-   > `run.sh` 在运行前会删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新输出。
+   > `run.sh` 在运行 kernel 前会自动删除旧的 `output/output.bin`，确保精度验证读取的是本次运行的新鲜输出。
 
 ### B. Matmul / Cube 算子（Matmul 分支）
 
@@ -68,6 +73,43 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
    bash run.sh --skip-build 256 256 256  # 跳过编译
    ```
 
+## 文件结构（Add 分支）
+
+模板按职责分目录，PyTorch 对接开箱即用：
+
+```
+├── op_kernel/               NPU 计算层
+│   ├── add_custom_tiling.h      Tiling 常量 + 结构体（纯 C/C++，kernel 和 host 共用）
+│   └── add_custom_kernel.asc    纯 kernel 代码（KernelAdd 类 + add_custom_kernel 核函数入口）
+├── op_host/                 Host 直调层
+│   ├── add_custom.asc           Host + main 入口（#include "add_custom_kernel.asc"）
+│   └── data_utils.h             数据读写工具
+├── op_extension/            PyTorch 接入层
+│   ├── add_custom_torch.cpp     PyTorch host 实现（Tiling 计算 + kernel launch）
+│   ├── register.cpp             TORCH_LIBRARY 注册（含 Meta backend）
+│   └── ops.h                    函数声明
+├── scripts/                 测试脚本
+│   ├── gen_data.py               生成输入数据
+│   ├── golden.py                 Golden 计算函数（直调 & PyTorch 双通路共用）
+│   ├── verify_result.py          直调通路精度验证
+│   └── test_torch.py             PyTorch 通路测试
+├── CMakeLists.txt           双 target：可执行文件 + libadd_custom_ops.so
+├── run.sh                   一键运行（支持 --torch 跑 PyTorch 通路）
+└── README.md
+```
+
+## PyTorch 对接
+
+模板已内置 PyTorch 对接，编译后即可使用：
+
+```python
+import torch
+import torch_npu
+
+torch.ops.load_library("build/libadd_custom_ops.so")
+y = torch.ops.npu.add_custom(x1, x2)
+```
+
 ## 文件说明
 
 ### 通用入口
@@ -76,13 +118,6 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | `SKILL.md` | 本文件，路由与入口 |
 | `references/kernel_launch_details.md` | **进阶（通用）**：内存层次、Double Buffer、同步机制、多 I/O |
 | `references/matmul_kernel_launch_details.md` | **进阶（Matmul 专用）**：四层架构、Cube 内存层次、SWAT tiling、serpentine 调度、ping-pong 流水、dtype 切换 |
-
-### Add 分支
-| 文件 | 说明 |
-|------|------|
-| `references/add_kernel/add.asc` | 核心样例，含详细注释 |
-| `references/add_kernel/data_utils.h` | 数据读写工具 |
-| `references/add_kernel/scripts/` | 数据生成和验证脚本 |
 
 ### Matmul 分支
 | 文件 | 说明 |
@@ -109,13 +144,15 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## Add 代码关键模式（速查）
 
-在 `add.asc` 中可直接学习：
-- **内存分配**：`LocalMemAllocator` 简化 UB 分配
-- **数据流**：CopyIn → Compute → CopyOut 三段模式
-- **同步**：`PipeBarrier<PIPE_*>` 确保操作顺序
-- **Host 流程**：ACL 初始化 → KernelCall → 资源释放
+在 `add_custom_kernel.asc` 和 `add_custom.asc` 中可直接学习：
+
+- **内存分配**: `TPipe` + `TQue` 管理 UB Buffer
+- **数据流**: CopyIn → Compute → CopyOut 三段模式
+- **同步**: `EnQue/DeQue` 确保操作顺序
+- **Host 流程**: ACL 初始化 → KernelCall → 资源释放
 
 ## 参考资源
 
 - [Ascend C 示例代码](https://gitcode.com/cann/asc-devkit/tree/master/examples)
 - NPU 架构配置详见 `ascendc-npu-arch` skill
+- PyTorch 对接详见 `torch-ascendc-op-extension` skill
