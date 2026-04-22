@@ -12,10 +12,12 @@
 | 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代一-A1-P-Retry | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代二-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-A1-P | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
+| 2-迭代二-A1-P-Retry | `ascendc-ops-developer` | **独立恢复**：读取 `probe/PROBE_SUMMARY.md`，未完成的重启 |
 | 2-迭代二-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代二-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-迭代三-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
@@ -335,6 +337,46 @@ Task 调用参数（⚠️ 单次响应必须同时发起所有Task）：
   "
 }
 ```
+
+## 模板穿刺-失败重试
+
+> 与 A2 UT 开发**强制并行**启动
+
+**📌 基础模板**：复用「模板穿刺-迭代一」，仅替换/新增以下内容
+
+**替换项**：
+- `description` → `"失败穿刺重试 {task_name}"`
+
+**【任务信息】新增字段**：
+- 原失败原因：从 probe/{task_name}/RESULT.md 获取
+- 重试轮次: 第 {N} 迭代第二波
+
+**【输入】新增**：
+- 原穿刺结果：ops/{operator_name}/probe/{task_name}/RESULT.md
+- 当前主线代码：ops/{operator_name}/op_kernel/（当前迭代 A1-Main 产物）
+- 穿刺汇总：ops/{operator_name}/probe/PROBE_SUMMARY.md（筛选条件：状态=失败 AND 重试次数<2）
+
+**【重试策略】新增段落**：
+1. 分析原 RESULT.md 中的失败原因
+2. 基于更新后的主线代码重新实现
+3. 针对性修复已知的失败问题
+
+**【验收标准】修改第 2 条**（其余不变）：
+2. NPU 运行已完成（成功则比对通过，失败则 RESULT.md 记录失败原因和已尝试的修复措施）
+
+**【输出】新增**：
+- 更新 RESULT.md：ops/{operator_name}/probe/{task_name}/RESULT.md（追加重试记录）
+- 更新 PROBE_SUMMARY.md：
+  - 成功：状态改为 ✅ 通过，重试次数+1
+  - 失败：状态保持 ❌ 失败，重试次数+1
+- PROBE_SUMMARY.md 格式：
+  ```markdown
+  | 任务 | 状态 | 重试次数 |
+  |------|------|----------|
+  | {task_name} | ✅/❌ | {0|1|2} |
+  ```
+
+**⚠️ 强制要求**：必须与 A2 在同一次响应中同时发起，禁止串行执行
 
 ## A2-UT开发
 

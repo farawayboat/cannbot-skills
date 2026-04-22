@@ -62,6 +62,11 @@ static const aclTensor* AddExampleAiCore(const aclTensor* x1, const aclTensor* x
 {
     L0_DFX(AddExampleAiCore, x1, x2, out);
 
+    // ADD_TO_LAUNCHER_LIST_AICORE 宏定义在 opdev/make_op_executor.h，支持多种调用形式：
+    //   带属性：   ADD_TO_LAUNCHER_LIST_AICORE(TopKV2, OP_INPUT(self, k), OP_OUTPUT(values, indices), OP_ATTR(sorted, dim, largest));
+    //   显式引擎： ADD_TO_LAUNCHER_LIST_AICORE(ReduceAll, op::AI_CORE, OP_INPUT(self, dims), OP_ATTR(keepdim), OP_OUTPUT(out));
+    //   动态形状： ADD_TO_LAUNCHER_LIST_AICORE(MaskedSelectV3, OP_INPUT(self, mask), OP_OUTPUT(out), OP_OUTSHAPE({outShapeTensor, 0}));
+    // 更多用法参见 opdev/make_op_executor.h 中 OP_INPUT / OP_OUTPUT / OP_ATTR / OP_OUTSHAPE 等宏定义
     auto ret = ADD_TO_LAUNCHER_LIST_AICORE(AddExample,
         OP_INPUT(x1, x2), OP_OUTPUT(out));
     OP_CHECK(
