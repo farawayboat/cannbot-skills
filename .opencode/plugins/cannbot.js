@@ -71,65 +71,10 @@ const rmRfQuiet = (target) => {
 };
 
 /**
- * Replace a stale symlink at `dst` with one pointing to `src`, but NEVER
- * overwrite real files or directories (those may be user data). Returns
- * true when `dst` ends up pointing at `src`, false otherwise (with a
- * warning already logged).
- *
- * `allowedPrefix` bounds which existing symlink targets we are willing to
- * replace — pass the SHARED dir so we don't clobber symlinks the user
- * created manually pointing somewhere else.
- */
-const safeSymlink = (src, dst, allowedPrefix) => {
-  let stat;
-  try {
-    stat = fs.lstatSync(dst);
-  } catch (e) {
-    if (e.code === 'ENOENT') {
-      try {
-        fs.symlinkSync(src, dst);
-        return true;
-      } catch (err) {
-        if (err.code === 'EEXIST') {
-          // Raced with another process; re-check below.
-          try { stat = fs.lstatSync(dst); } catch { return false; }
-        } else {
-          warn(`failed to create symlink ${dst} -> ${src}: ${err.message}`);
-          return false;
-        }
-      }
-    } else {
-      warn(`cannot stat ${dst}: ${e.message}`);
-      return false;
-    }
-  }
-
-  if (stat && stat.isSymbolicLink()) {
-    let current;
-    try { current = fs.readlinkSync(dst); } catch { current = null; }
-    if (current === src) return true;
-    if (allowedPrefix && current && !current.startsWith(allowedPrefix)) {
-      warn(`refusing to replace symlink ${dst} -> ${current} (not under ${allowedPrefix})`);
-      return false;
-    }
-    try { fs.unlinkSync(dst); } catch (e) {
-      warn(`failed to unlink stale symlink ${dst}: ${e.message}`);
-      return false;
-    }
-    try { fs.symlinkSync(src, dst); return true; }
-    catch (e) { warn(`failed to create symlink ${dst}: ${e.message}`); return false; }
-  }
-
-  if (stat) {
-    const kind = stat.isDirectory() ? 'directory' : 'file';
-    warn(`not replacing existing ${kind} at ${dst} with symlink to ${src}`);
-  }
-  return false;
-};
-
-/**
  * Remove a dst symlink iff it is a symlink pointing under allowedPrefix.
- * Never touches real files/dirs or symlinks pointing elsewhere.
+ * Never touches real files/dirs or symlinks pointing elsewhere. The prefix
+ * match is anchored at a path separator so `/x/skills` does not match
+ * `/x/skillsBAD/...`.
  */
 const safeUnlinkStaleSymlink = (dst, allowedPrefix) => {
   let stat;
@@ -137,7 +82,7 @@ const safeUnlinkStaleSymlink = (dst, allowedPrefix) => {
   if (!stat.isSymbolicLink()) return;
   let target;
   try { target = fs.readlinkSync(dst); } catch { return; }
-  if (!target.startsWith(allowedPrefix)) return;
+  if (target !== allowedPrefix && !target.startsWith(allowedPrefix + path.sep)) return;
   try { fs.unlinkSync(dst); }
   catch (e) { warn(`failed to unlink stale symlink ${dst}: ${e.message}`); }
 };
