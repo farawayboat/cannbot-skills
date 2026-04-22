@@ -4670,9 +4670,17 @@ ${skillContent}`;
             }
 
             // 4a. skills
+            // 不走 _prepareSymlinkTarget 的 "backup if not symlink" 语义：
+            // <workDir>/.opencode/skills/ 在 plugin.json 驱动下是我们新建的实体目录（内部
+            // 仅含 symlink 子项），在 init.sh 布局下是整目录 symlink。两种都由我们独占管理，
+            // 不属于用户数据，没有备份必要。旧实现会把"plugin.json 实体目录"误当用户数据
+            // 备份成 skills.pre-team-backup；下次 exitTeamMode 做 rename(backup → skills)
+            // 时 skills 非空即踩 ENOTEMPTY（pre-R4 historical bug）。
+            // 直接 rm -rf 目标和残留 backup，简单且幂等。
             const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
             const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
-            await this._prepareSymlinkTarget(workspaceSkillsPath, skillsBackupPath);
+            await fs.promises.rm(workspaceSkillsPath, { recursive: true, force: true });
+            await fs.promises.rm(skillsBackupPath, { recursive: true, force: true });
             if (skillSrcPaths.length > 0) {
                 // plugin.json 驱动：逐个 skill 目录软链，互相独立
                 await mkdirAsync(workspaceSkillsPath, { recursive: true });
@@ -4691,6 +4699,10 @@ ${skillContent}`;
             }
 
             // 4b. agents：先清空所有旧软链，再链接本 team 的 agents
+            // TODO(R4-followup): non-symlink entries in agents/ are silently preserved,
+            // not a crasher but leaks（与 skills 的 ENOTEMPTY 同类语义问题，但 agents 这里
+            // 不做 rename、没有 crasher；若用户手动在 .opencode/agents/ 放非 symlink 文件
+            // 会残留。单独跟进，不在本 fix scope 内）。
             const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
             try {
                 const s = await lstatAsync(workspaceAgentsPath);
@@ -4878,12 +4890,14 @@ ${skillContent}`;
 
             const workspaceOpenCodeDir = path.join(workDir, ".opencode");
 
-            // 1. 移除 skills 符号链接，恢复备份
+            // 1. 移除 skills 目录（无论是 symlink 还是实体目录），恢复备份
+            // plugin.json 驱动下 <workDir>/.opencode/skills/ 是我们新建的实体目录（内部
+            // 是逐个 skill 的 symlink），不是用户数据；init.sh 布局下它是整目录 symlink。
+            // 两种形态都需要清掉才能让后面的 rename(backup → skills) 不踩 ENOTEMPTY。
+            // 旧实现 `if (isSymbolicLink) unlink` 仅处理了第二种形态，plugin.json 形态下
+            // 实体目录被留在原地，rename backup 到非空目录即崩（pre-R4 historical bug）。
             const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
-            try {
-                const stat = await lstatAsync(workspaceSkillsPath);
-                if (stat.isSymbolicLink()) await unlinkAsync(workspaceSkillsPath);
-            } catch { /* 不存在，忽略 */ }
+            await fs.promises.rm(workspaceSkillsPath, { recursive: true, force: true });
             const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
             if (await existsAsync(skillsBackupPath)) {
                 await renameAsync(skillsBackupPath, workspaceSkillsPath);
