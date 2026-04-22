@@ -1,0 +1,3 @@
+/home/chenkang/.claude/skills/ascendc-direct-invoke-template/references/matmul_kernel/build/CMakeFiles/matmul_custom.dir
+/home/chenkang/.claude/skills/ascendc-direct-invoke-template/references/matmul_kernel/build/CMakeFiles/edit_cache.dir
+/home/chenkang/.claude/skills/ascendc-direct-invoke-template/references/matmul_kernel/build/CMakeFiles/rebuild_cache.dir

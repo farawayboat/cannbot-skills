@@ -1,0 +1,1 @@
+/home/chenkang/cann-9.0.0/x86_64-linux/ccec_compiler/bin/bisheng CMakeFiles/matmul_custom.dir/matmul_custom.cpp.o -o matmul_custom   -L/home/chenkang/cann-9.0.0/lib64  -Wl,-rpath,/home/chenkang/cann-9.0.0/lib64 -lm -ldl -lplatform -ltiling_api 
