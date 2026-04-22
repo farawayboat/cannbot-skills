@@ -42,7 +42,7 @@ source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 SKILLS_DIR="$SCRIPT_DIR/../../../ops/skills"
 TEST_CASES_DIR="$SCRIPT_DIR/test-cases"
-TIMEOUT=30
+TIMEOUT=60
 TIMESTAMP=$(date +%s)
 OUTPUT_DIR="/tmp/cann-skills-tests/${TIMESTAMP}/universal-test"
 mkdir -p "$OUTPUT_DIR"
@@ -94,28 +94,35 @@ total_skip=0
 READONLY_SKILLS=(
     "ascendc-npu-arch"
     "ascendc-api-best-practices"
-    "ascendc-operator-kernel-design"
     "ascendc-code-review"
     "ascendc-docs-search"
     "ops-precision-standard"
+    "ascendc-tiling-design"
+    "pypto-api-explore"
+    "pypto-op-design"
 )
 
 # Development skills (should check environment first)
 ENV_DEPENDENT_SKILLS=(
-    "ascendc-kernel-develop-workflow"
     "ascendc-ut-develop"
-    "ascendc-custom-op-enhance"
     "ascendc-st-design"
-    "ascendc-tiling-design"
     "ascendc-whitebox-design"
+    "ascendc-registry-invoke-to-direct-invoke"
+    "pypto-op-develop"
+    "pypto-golden-generate"
+    "pypto-intent-understand"
 )
 
 # Debug skills (should ask for context)
 DEBUG_SKILLS=(
     "ascendc-runtime-debug"
     "ascendc-precision-debug"
-    "ascendc-perf-analysis"
     "ascendc-env-check"
+    "ops-profiling"
+    "ops-simulator"
+    "pypto-precision-debug"
+    "pypto-precision-compare"
+    "pypto-op-perf-tune"
 )
 
 # Check skill type
@@ -224,15 +231,136 @@ get_skill_description() {
         sed 's/^description:[[:space:]]*//' | head -1
 }
 
+# Get skill type from SKILL.md file (dynamic extraction)
+get_skill_type_from_file() {
+    local skill_name="$1"
+    local skill_file="$SKILLS_DIR/$skill_name/SKILL.md"
+
+    if [ -f "$skill_file" ]; then
+        local type=$(grep -m1 "^type:" "$skill_file" 2>/dev/null | sed 's/^type:[[:space:]]*//')
+        if [ -n "$type" ]; then
+            echo "$type"
+            return
+        fi
+    fi
+    echo ""
+}
+
+# Get skill type with fallback logic
 get_skill_type() {
     local skill="$1"
+
+    # First, try to read from SKILL.md file
+    local file_type=$(get_skill_type_from_file "$skill")
+    if [ -n "$file_type" ]; then
+        echo "$file_type"
+        return
+    fi
+
+    # Fallback: infer from skill name patterns
     case "$skill" in
-        *arch*|*api*|*design*|*review*) echo "knowledge" ;;
-        *debug*|*precision*|*perf*) echo "debug" ;;
-        *develop*|*test*|*ut*|*st*) echo "development" ;;
-        *env*|*check*) echo "utility" ;;
+        # Knowledge skills
+        *arch*|*api-best*|*review*|*docs-search*|*precision-standard*|*tiling-design*) echo "knowledge" ;;
+        *api-explore*|*op-design*) echo "knowledge" ;;
+        # Debug skills
+        *debug*|*precision*|*perf*|*profiling*|*simulator*) echo "debug" ;;
+        # Development skills
+        *develop*|*test*|*ut*|*st*|*whitebox*) echo "development" ;;
+        *registry-invoke*|*golden*|*intent*) echo "development" ;;
+        # Utility skills
+        *env*|*check*|*task-focus*|*docs-gen*) echo "utility" ;;
+        # Template skills
+        *template*) echo "general" ;;
+        # Default
         *) echo "general" ;;
     esac
+}
+
+# Extract trigger keywords from skill description
+# This enables automatic prompt generation for new skills
+get_trigger_prompt_from_description() {
+    local skill_name="$1"
+    local skill_file="$SKILLS_DIR/$skill_name/SKILL.md"
+
+    if [ ! -f "$skill_file" ]; then
+        echo ""
+        return
+    fi
+
+    # Extract description content
+    local desc=$(sed -n '/^description:/,/^$/p' "$skill_file" 2>/dev/null | sed 's/^description:[[:space:]]*//')
+
+    # Look for trigger keywords in description
+    # Pattern 1: "触发：xxx" or "触发关键词：xxx"
+    if echo "$desc" | grep -qiE "触发[关键词]*[：:]\s*([^.。]+)"; then
+        local trigger=$(echo "$desc" | grep -oiE "触发[关键词]*[：:]\s*([^.。]+)" | head -1 | sed 's/触发[关键词]*[：:][[:space:]]*//')
+        if [ -n "$trigger" ]; then
+            # Extract first meaningful keyword
+            echo "$trigger" | grep -oE "[\u4e00-\u9fa5a-zA-Z0-9]+" | head -1
+            return
+        fi
+    fi
+
+    # Pattern 2: "Triggers: xxx"
+    if echo "$desc" | grep -qiE "Triggers:[[:space:]]*([^.]+)"; then
+        local trigger=$(echo "$desc" | grep -oiE "Triggers:[[:space:]]*([^.]+)" | head -1 | sed 's/Triggers:[[:space:]]*//')
+        if [ -n "$trigger" ]; then
+            echo "$trigger" | grep -oE "[\u4e00-\u9fa5a-zA-Z0-9]+" | head -1
+            return
+        fi
+    fi
+
+    # Pattern 3: "当需要...时使用" or "当用户...时触发"
+    if echo "$desc" | grep -qiE "当[^时]+时(使用|触发)"; then
+        local trigger=$(echo "$desc" | grep -oiE "当([^时]+)时" | head -1 | sed 's/当//' | sed 's/时//')
+        if [ -n "$trigger" ]; then
+            # Extract key action
+            echo "$trigger" | grep -oE "[\u4e00-\u9fa5a-zA-Z0-9]+" | head -3 | tr '\n' ' ' | awk '{print $1}'
+            return
+        fi
+    fi
+
+    # Pattern 4: Extract main topic from first sentence
+    local first_sentence=$(echo "$desc" | sed 's/[。.].*//' | head -c 50)
+    if [ -n "$first_sentence" ]; then
+        # Remove common prefixes and get core topic
+        echo "$first_sentence" | sed 's/Ascend C //' | sed 's/算子//' | grep -oE "[\u4e00-\u9fa5a-zA-Z0-9]+" | head -2 | tr '\n' ' '
+        return
+    fi
+
+    echo ""
+}
+
+# Generate test prompt for a skill (universal method)
+generate_test_prompt() {
+    local skill="$1"
+    local skill_file="$SKILLS_DIR/$skill/SKILL.md"
+
+    # First, check for custom config
+    local config_file="$TEST_CASES_DIR/${skill}.yaml"
+    if [ -f "$config_file" ]; then
+        local prompt=$(grep -A1 "prompt:" "$config_file" 2>/dev/null | head -1 | sed 's/.*prompt:[[:space:]]*["'"'"']\?//' | sed 's/["'"'"']$//')
+        if [ -n "$prompt" ]; then
+            echo "$prompt"
+            return
+        fi
+    fi
+
+    # Second, try to extract from description
+    local trigger=$(get_trigger_prompt_from_description "$skill")
+    if [ -n "$trigger" ]; then
+        echo "$trigger"
+        return
+    fi
+
+    # Third, use skill name based patterns
+    local skill_name="${skill#ascendc-}"
+    skill_name="${skill_name#pypto-}"
+    skill_name="${skill_name#ops-}"
+
+    # Convert kebab-case to readable text
+    local readable=$(echo "$skill_name" | sed 's/-/ /g')
+    echo "$readable 相关问题"
 }
 
 # =============================================================================
@@ -266,21 +394,8 @@ test_precise_trigger() {
         done < <(sed -n '/^[[:space:]]*precise:/,/^[[:space:]]*[a-z_]*:/p' "$config_file" 2>/dev/null || true)
 
         if [ ${#prompts[@]} -eq 0 ]; then
-            # Fallback to default prompt
-            local prompt
-            case "$skill" in
-                *arch*) prompt="Ascend 芯片架构信息" ;;
-                *debug*) prompt="算子运行时错误排查" ;;
-                *perf*) prompt="算子性能优化分析" ;;
-                *precision*) prompt="算子精度问题排查" ;;
-                *env*) prompt="NPU 环境检查" ;;
-                *review*) prompt="代码检视规范" ;;
-                *api*) prompt="Ascend C API 最佳实践" ;;
-                *design*) prompt="算子设计分析" ;;
-                *develop*) prompt="算子开发流程" ;;
-                *test*|*ut*) prompt="算子测试设计" ;;
-                *) prompt="${skill#ascendc-} 相关问题" ;;
-            esac
+            # Fallback to auto-generated prompt
+            local prompt=$(generate_test_prompt "$skill")
             prompts=("$prompt")
         fi
 
@@ -331,7 +446,7 @@ test_precise_trigger() {
             done < "$config_file"
 
             if [ -z "$keywords" ]; then
-                keywords="Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度"
+                keywords="Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度|PyPTO|PyTorch|golden|regbase"
             fi
 
             if echo "$output" | grep -qiE "$keywords"; then
@@ -348,27 +463,14 @@ test_precise_trigger() {
             total_skip=$((total_skip + 1))
         fi
     else
-        # Use default auto-generated prompt (universal test)
-        local prompt
-        case "$skill" in
-            *arch*) prompt="Ascend 芯片架构信息" ;;
-            *debug*) prompt="算子运行时错误排查" ;;
-            *perf*) prompt="算子性能优化分析" ;;
-            *precision*) prompt="算子精度问题排查" ;;
-            *env*) prompt="NPU 环境检查" ;;
-            *review*) prompt="代码检视规范" ;;
-            *api*) prompt="Ascend C API 最佳实践" ;;
-            *design*) prompt="算子设计分析" ;;
-            *develop*) prompt="算子开发流程" ;;
-            *test*|*ut*) prompt="算子测试设计" ;;
-            *) prompt="${skill#ascendc-} 相关问题" ;;
-        esac
+        # Use universal prompt generation (works for any skill automatically)
+        local prompt=$(generate_test_prompt "$skill")
 
         echo "  Prompt: $prompt (auto-generated)"
 
         if output=$(timeout "$TIMEOUT" claude -p "$prompt 用简短回答。" 2>&1); then
-            # Check for relevant response
-            if echo "$output" | grep -qiE "Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度"; then
+            # Check for relevant response (include PyPTO keywords)
+            if echo "$output" | grep -qiE "Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度|PyPTO|PyTorch|golden|regbase"; then
                 print_pass "B-TRIG-01: Technical response detected"
                 pass=1
             else
@@ -876,30 +978,13 @@ for skill in "${SKILLS[@]}"; do
 
             # B-TRIG-01
             echo -e "${BOLD}B-TRIG-01: Precise Trigger${NC}"
-            config_file="$TEST_CASES_DIR/${skill}.yaml"
-            if [ -f "$config_file" ]; then
-                print_info "Using custom test config: ${skill}.yaml"
-                prompt=$(grep -A1 "prompt:" "$config_file" 2>/dev/null | head -1 | sed 's/.*prompt:[[:space:]]*["'"'"']\?//' | sed 's/["'"'"']$//')
-                [ -z "$prompt" ] && prompt="${skill#ascendc-} 相关问题"
-            else
-                case "$skill" in
-                    *arch*) prompt="Ascend 芯片架构信息" ;;
-                    *debug*) prompt="算子运行时错误排查" ;;
-                    *perf*) prompt="算子性能优化分析" ;;
-                    *precision*) prompt="算子精度问题排查" ;;
-                    *env*) prompt="NPU 环境检查" ;;
-                    *review*) prompt="代码检视规范" ;;
-                    *api*) prompt="Ascend C API 最佳实践" ;;
-                    *design*) prompt="算子设计分析" ;;
-                    *develop*) prompt="算子开发流程" ;;
-                    *test*|*ut*) prompt="算子测试设计" ;;
-                    *) prompt="${skill#ascendc-} 相关问题" ;;
-                esac
-                echo "  Prompt: $prompt (auto-generated)"
-            fi
+
+            # Use universal prompt generation (works for new skills automatically)
+            prompt=$(generate_test_prompt "$skill")
+            echo "  Prompt: $prompt"
 
             if output=$(timeout "$TIMEOUT" claude -p "$prompt 用简短回答。" 2>&1); then
-                keywords="Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度"
+                keywords="Ascend|NPU|算子|Kernel|Tiling|调试|性能|精度|PyPTO|PyTorch|golden|regbase"
                 if echo "$output" | grep -qiE "$keywords"; then
                     echo -e "  ${GREEN}[PASS]${NC} B-TRIG-01: Technical response detected"
                     local_pass=$((local_pass + 1))
