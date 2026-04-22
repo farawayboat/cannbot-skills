@@ -19,7 +19,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { execFile, execFileSync } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
@@ -115,7 +115,15 @@ const rmRfQuiet = (target) => {
  *
  * A declaration is any entry in the top-level `plugin` array that
  * begins with `cannbot@` (the form `opencode plugin install` writes).
+ * Entries may be a bare string, or a `[spec, options]` tuple when the
+ * user passes plugin options such as `{"team": "all"}`.
  */
+const CANNBOT_SPEC_RE = /^cannbot@/;
+const isCannbotEntry = (entry) => {
+  if (typeof entry === 'string') return CANNBOT_SPEC_RE.test(entry);
+  if (Array.isArray(entry) && typeof entry[0] === 'string') return CANNBOT_SPEC_RE.test(entry[0]);
+  return false;
+};
 const isPluginDeclared = (directory) => {
   const candidates = [];
   if (directory) {
@@ -131,7 +139,7 @@ const isPluginDeclared = (directory) => {
     let cfg;
     try { cfg = JSON.parse(text); } catch { continue; }
     const plugins = Array.isArray(cfg && cfg.plugin) ? cfg.plugin : [];
-    if (plugins.some((entry) => typeof entry === 'string' && /^cannbot@/.test(entry))) {
+    if (plugins.some(isCannbotEntry)) {
       return true;
     }
   }
@@ -398,6 +406,25 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
  * checkouts, serializes concurrent callers with a lock file, and resolves to
  * `true` on success.
  */
+const LOCK_STALE_MS = 10 * 60 * 1000;
+
+const isPidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; }
+  catch (e) { return e.code === 'EPERM'; }
+};
+
+const isStaleLock = (lockFile) => {
+  let stat;
+  try { stat = fs.statSync(lockFile); } catch { return false; }
+  if (Date.now() - stat.mtimeMs > LOCK_STALE_MS) return true;
+  try {
+    const pid = parseInt(fs.readFileSync(lockFile, 'utf8').trim(), 10);
+    if (Number.isInteger(pid) && !isPidAlive(pid)) return true;
+  } catch { /* unreadable → treat as live to be safe */ }
+  return false;
+};
+
 const cloneRepo = async (url, dstDir) => {
   // Fast path: already a usable clone.
   if (isUsableClone(dstDir)) return true;
@@ -414,20 +441,31 @@ const cloneRepo = async (url, dstDir) => {
   }
 
   // Best-effort exclusive-create lock so two parallel sessions don't race.
+  // If a previous crash left a stale lock (dead pid or older than 10 min),
+  // reclaim it instead of waiting forever.
   const lockFile = `${dstDir}.lock`;
   let lockFd = null;
-  try {
-    lockFd = fs.openSync(lockFile, 'wx');
-  } catch (e) {
-    if (e.code === 'EEXIST') {
-      // Another process is cloning; poll asynchronously.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      lockFd = fs.openSync(lockFile, 'wx');
+      try { fs.writeSync(lockFd, String(process.pid)); } catch { /* ignore */ }
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') {
+        warn(`cannot create lock ${lockFile}: ${e.message}`);
+        break;
+      }
+      if (attempt === 0 && isStaleLock(lockFile)) {
+        try { fs.unlinkSync(lockFile); continue; }
+        catch { /* lost the race, fall through to polling */ }
+      }
+      // Another live process is cloning; poll asynchronously.
       for (let i = 0; i < 60; i++) {
         if (isUsableClone(dstDir)) return true;
         await sleep(500);
       }
       return isUsableClone(dstDir);
     }
-    warn(`cannot create lock ${lockFile}: ${e.message}`);
   }
 
   try {
@@ -609,8 +647,16 @@ const resolveSkillPaths = (depSkills) => {
  * `.opencode/agents/` or `.opencode/skills/` symlinks inside the cwd,
  * remove the ones that still point into the shared pool. Leaves real
  * files and user-authored symlinks (pointing elsewhere) alone.
+ *
+ * Gated on a marker file `.opencode/.cannbot-legacy-v0`: only runs in
+ * project dirs that were actually touched by the legacy plugin version,
+ * never in arbitrary cwds that happen to have their own `.opencode/`.
  */
+const LEGACY_MARKER = '.cannbot-legacy-v0';
 const cleanupLegacyProjectLinks = (projectDir) => {
+  const markerPath = path.join(projectDir, '.opencode', LEGACY_MARKER);
+  if (!fs.existsSync(markerPath)) return;
+
   const agentsDir = path.join(projectDir, '.opencode', 'agents');
   const skillsDir = path.join(projectDir, '.opencode', 'skills');
 
@@ -632,6 +678,9 @@ const cleanupLegacyProjectLinks = (projectDir) => {
 
   sweep(agentsDir, SHARED_AGENTS_DIR);
   sweep(skillsDir, SHARED_SKILLS_DIR);
+
+  // Marker has served its purpose; remove it so we never sweep again.
+  try { fs.unlinkSync(markerPath); } catch { /* ignore */ }
 
   // Remove parent .opencode dir only if we cleaned both subdirs and it's empty.
   try {
@@ -685,12 +734,18 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
   const contextTeamName = effectiveTeam || DEFAULT_TEAM;
 
-  // External repos (asc-devkit / pypto) are cloned lazily by the shell.env
-  // hook the first time an LLM command actually references them. Plugin init
-  // itself is intentionally network-free: starting opencode in an unrelated
-  // cwd must not kick off any clone. Once a clone lands in
-  // ~/.cache/cannbot/<team>/, shell.env exposes the absolute paths as env
-  // vars (ASC_DEVKIT_DIR / PYPTO_DIR) for every subsequent shell call.
+  // External repos (asc-devkit / pypto) clone policy:
+  //   - At plugin init we *eagerly* kick off the clone in the background
+  //     (fire-and-forget, no await), so a fresh install warms up while the
+  //     user is typing. Init itself stays ~instant — the promise is not
+  //     awaited here.
+  //   - shell.env advertises the absolute paths as env vars unconditionally
+  //     (once the team is known), even before the clone finishes. This means
+  //     the LLM never sees an empty $ASC_DEVKIT_DIR; at worst it sees a
+  //     clear "No such file" once, then the second call works.
+  //   - shell.env also re-awaits the in-flight clone briefly when the
+  //     command actually references the repo, to let the first such call
+  //     succeed whenever the clone finishes within a few seconds.
   let _lazyClonePromise = null;
   const ensureTeamRepoLazy = () => {
     if (!contextTeamDir) return null;
@@ -708,6 +763,15 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
                              () => { _lazyClonePromise = null; });
     return _lazyClonePromise;
   };
+
+  // Eager warm-up: start the clone now if the cache is cold. Fire-and-forget.
+  if (contextTeamDir) {
+    const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
+    const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
+    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && !isUsableClone(devkitDir);
+    const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
+    if (needsDevkit || needsPypto) ensureTeamRepoLazy();
+  }
 
   return {
     // Register skills directory and inject agent configs for discovery.
@@ -755,37 +819,56 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // command bash blocks, PTY) so scripts and the LLM can locate the
     // devkit / pypto repos without symlinks in the user's cwd.
     //
-    // When ~/.cache/cannbot/<team>/ already has a usable clone, advertise
-    // the absolute paths to every shell invocation — zero network.
+    // Env var policy: once the team is known we ALWAYS set the path vars,
+    // even if the clone hasn't finished yet. The LLM and scripts see the
+    // eventual absolute path; commands issued before clone completes fail
+    // with a clear "No such file" (far better than an empty-variable
+    // `/docs/...: No such file`), and the next command naturally succeeds.
     //
-    // When the cache is cold, wait for the LLM to issue a command that
-    // actually references $ASC_DEVKIT_DIR / asc-devkit / pypto, then
-    // trigger a one-shot memoized clone. First command may not see the env
-    // var yet (clone runs in background); the next shell call naturally
-    // picks it up.
+    // For commands that actually reference the repo, we briefly await the
+    // in-flight clone (≤ COLD_CLONE_WAIT_MS) to let the first such call
+    // succeed when the clone finishes in time. CANNBOT_REPO_PENDING is
+    // exported so downstream tooling can distinguish "still cloning" from
+    // "genuinely missing".
     'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
 
+      const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
+
+      // Always advertise the target path for the active team, clone-ready
+      // or not. Non-pypto teams also expose ASC_DEVKIT_DIR since that is
+      // the primary devkit the skill docs reference.
+      if (!isPyptoTeam) output.env.ASC_DEVKIT_DIR = devkitDir;
+      if (isPyptoTeam) output.env.PYPTO_DIR = pyptoDir;
+
       const devkitReady = isUsableClone(devkitDir);
       const pyptoReady = isUsableClone(pyptoDir);
-      if (devkitReady) output.env.ASC_DEVKIT_DIR = devkitDir;
-      if (pyptoReady) output.env.PYPTO_DIR = pyptoDir;
-
-      // Lazy fallback: only clone when the command actually needs the repo.
       if (devkitReady && pyptoReady) return;
+
       const cmd = typeof input?.command === 'string' ? input.command : '';
       if (!cmd) return;
 
-      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR|\basc[-_]?devkit\b/i.test(cmd);
-      const wantsPypto = !pyptoReady && contextTeamName === 'pypto-op-orchestrator'
-        && /\$PYPTO_DIR|\bpypto\b/i.test(cmd);
+      // Only wait on clone when the command *uses* the repo — references
+      // the env var or a subpath prefix (e.g. `asc-devkit/docs/...`). Bare
+      // word matches like `grep pypto README.md` do not count.
+      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\/[A-Za-z0-9_.-]/i.test(cmd);
+      const wantsPypto = !pyptoReady && isPyptoTeam
+        && /\$PYPTO_DIR\b|\bpypto\/[A-Za-z0-9_.-]/i.test(cmd);
 
-      if (wantsDevkit || wantsPypto) {
-        // Fire-and-forget: first command is not blocked; memoized so the
-        // clone runs at most once per session.
-        ensureTeamRepoLazy();
+      if (!wantsDevkit && !wantsPypto) return;
+
+      const COLD_CLONE_WAIT_MS = 3000;
+      const pending = ensureTeamRepoLazy();
+      if (pending) await Promise.race([pending, sleep(COLD_CLONE_WAIT_MS)]);
+
+      const stillWantsDevkit = wantsDevkit && !isUsableClone(devkitDir);
+      const stillWantsPypto = wantsPypto && !isUsableClone(pyptoDir);
+      if (stillWantsDevkit || stillWantsPypto) {
+        const which = stillWantsDevkit ? 'asc-devkit' : 'pypto';
+        output.env.CANNBOT_REPO_PENDING = which;
+        warn(`${which} is still cloning; this command may fail — retry in a few seconds`);
       }
     }
   };
