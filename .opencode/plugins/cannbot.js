@@ -471,51 +471,6 @@ const ensurePyptoRepo = async (teamDir) => {
 };
 
 /**
- * Detect whether `dir` looks like a cannbot working project that actually
- * needs the `asc-devkit/` or `pypto/` symlink at its root. Without this
- * check the plugin would litter every cwd that launches OpenCode with stale
- * symlinks pointing into the plugin cache.
- *
- * Heuristics (any one hit → true):
- *   - explicit marker file `.cannbot-project`
- *   - `operators/` subdirectory (ops-direct-invoke convention — created by
- *     `workflows/scripts/init_operator_project.sh`)
- *   - `custom/` subdirectory (pypto convention)
- *   - `asc-devkit` symlink already present (user previously opted in)
- *   - `pypto` symlink already present (user previously opted in)
- */
-const isCannbotProject = (dir) => {
-  try {
-    if (fs.existsSync(path.join(dir, '.cannbot-project'))) return true;
-  } catch { /* ignore */ }
-  for (const marker of ['operators', 'custom']) {
-    try {
-      const st = fs.statSync(path.join(dir, marker));
-      if (st.isDirectory()) return true;
-    } catch { /* ignore */ }
-  }
-  for (const link of ['asc-devkit', 'pypto']) {
-    try {
-      if (fs.lstatSync(path.join(dir, link)).isSymbolicLink()) return true;
-    } catch { /* ignore */ }
-  }
-  return false;
-};
-
-/**
- * Symlink PyPTO source repo from team cache into the project root so that
- * skills referencing relative `pypto/` paths can find it. No-op when the
- * cwd is not a cannbot working project.
- */
-const linkPyptoRepo = (teamDir, projectDir) => {
-  if (!isCannbotProject(projectDir)) return;
-  const src = path.join(teamDir, 'pypto');
-  const dst = path.join(projectDir, 'pypto');
-  if (!fs.existsSync(src)) return;
-  safeSymlink(src, dst, teamDir);
-};
-
-/**
  * Build the bootstrap context string for a given team.
  * Mirrors the logic in hooks/session-start (bash version).
  */
@@ -592,7 +547,7 @@ When you see relative paths like \`pypto/...\` in the skill docs:
 - \`$ASC_DEVKIT_DIR\` → ${path.join(teamDir, 'asc-devkit')} (set only after the background clone finishes)
 
 When you see relative paths like \`asc-devkit/docs/api/context/...\` in the skill docs:
-- **In Bash tool commands**: prefer \`"$ASC_DEVKIT_DIR"/docs/api/context/...\` over \`asc-devkit/...\`. The CWD has no \`asc-devkit/\` symlink unless the user explicitly opted in.
+- **In Bash tool commands**: prefer \`"$ASC_DEVKIT_DIR"/docs/api/context/...\` over \`asc-devkit/...\`. The CWD has no \`asc-devkit/\` symlink — the env var is the only way to reach the devkit from shell.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
   }
 
@@ -608,19 +563,6 @@ ${toolMapping}
 
 ${agentsContent}
 </${CONTEXT_TAG}>`;
-};
-
-/**
- * Symlink asc-devkit from team cache into the project root so that
- * verify_environment.sh (which uses the relative path "asc-devkit") can find it.
- * No-op when the cwd is not a cannbot working project.
- */
-const linkAscDevkit = (teamDir, projectDir) => {
-  if (!isCannbotProject(projectDir)) return;
-  const src = path.join(teamDir, 'asc-devkit');
-  const dst = path.join(projectDir, 'asc-devkit');
-  if (!fs.existsSync(src)) return;
-  safeSymlink(src, dst, teamDir);
 };
 
 /**
@@ -734,15 +676,10 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const repoReadyPromise = (async () => {
     if (!contextTeamDir) return false;
     try {
-      if (contextTeamName === 'pypto-op-orchestrator') {
-        const ok = await ensurePyptoRepo(contextTeamDir);
-        if (ok) linkPyptoRepo(contextTeamDir, directory);
-        return Boolean(ok);
-      } else {
-        const ok = await ensureAscDevkit(contextTeamDir);
-        if (ok) linkAscDevkit(contextTeamDir, directory);
-        return Boolean(ok);
-      }
+      const ensure = contextTeamName === 'pypto-op-orchestrator'
+        ? ensurePyptoRepo
+        : ensureAscDevkit;
+      return Boolean(await ensure(contextTeamDir));
     } catch (e) {
       warn(`background repo setup failed: ${e.message}`);
       return false;
