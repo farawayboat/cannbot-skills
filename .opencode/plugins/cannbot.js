@@ -17,6 +17,7 @@
 
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import { execFile, execFileSync } from 'child_process';
 import { promisify } from 'util';
@@ -40,6 +41,34 @@ const TEAM_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 const warn = (msg) => {
   try { console.error(`[CANNBot] ${msg}`); } catch { /* ignore */ }
 };
+
+/**
+ * Resolve the on-disk location where per-team external repositories (asc-devkit,
+ * pypto) are cloned when the plugin is installed via `opencode plugin
+ * cannbot@git+...`. External data lives here — separate from the plugin source
+ * tree (`~/.cache/opencode/packages/cannbot.../`) so clones never pollute the
+ * OpenCode plugin cache. The `init.sh` flow (where the user has their own
+ * repo checkout) writes to `$SCRIPT_DIR/asc-devkit` instead and is unaffected.
+ *
+ * Precedence:
+ *   1. $CANNBOT_DATA_DIR (user override)
+ *   2. $XDG_CACHE_HOME/cannbot
+ *   3. $HOME/.cache/cannbot
+ *   4. os.tmpdir()/cannbot  (last-resort fallback for exotic envs)
+ *
+ * Each team gets its own subdirectory: <root>/<team>/{asc-devkit,pypto}.
+ */
+const cannbotDataRoot = () => {
+  const override = process.env.CANNBOT_DATA_DIR;
+  if (override && path.isAbsolute(override)) return override;
+  const xdg = process.env.XDG_CACHE_HOME;
+  if (xdg && path.isAbsolute(xdg)) return path.join(xdg, 'cannbot');
+  const home = process.env.HOME || os.homedir();
+  if (home) return path.join(home, '.cache', 'cannbot');
+  return path.join(os.tmpdir(), 'cannbot');
+};
+
+const teamCacheDir = (teamName) => path.join(cannbotDataRoot(), teamName);
 
 /**
  * Check whether teamName is a safe, bounded identifier.
@@ -334,6 +363,11 @@ const cloneRepo = async (url, dstDir) => {
   // Fast path: already a usable clone.
   if (isUsableClone(dstDir)) return true;
 
+  // Ensure parent dir exists so the lock-file create + git clone can proceed.
+  // First run after a fresh install has no cache tree yet.
+  try { fs.mkdirSync(path.dirname(dstDir), { recursive: true }); }
+  catch (e) { warn(`cannot create parent dir for ${dstDir}: ${e.message}`); return false; }
+
   // Partial clone (e.g. interrupted by previous run) — blow it away and retry.
   if (fs.existsSync(dstDir)) {
     warn(`detected incomplete clone at ${dstDir}, removing before retry`);
@@ -383,8 +417,8 @@ const cloneRepo = async (url, dstDir) => {
  * Only applicable to teams that use asc-devkit (e.g., ops-direct-invoke).
  * Resolves to the devkit dir on success, null on failure.
  */
-const ensureAscDevkit = async (teamDir) => {
-  const devkitDir = path.join(teamDir, 'asc-devkit');
+const ensureAscDevkit = async (teamName) => {
+  const devkitDir = path.join(teamCacheDir(teamName), 'asc-devkit');
   if (!await cloneRepo('https://gitcode.com/cann/asc-devkit.git', devkitDir)) {
     return null;
   }
@@ -407,8 +441,8 @@ const ensureAscDevkit = async (teamDir) => {
  * Only applicable to teams that use PyPTO (e.g., pypto-op-orchestrator).
  * Resolves to the pypto dir on success, null on failure.
  */
-const ensurePyptoRepo = async (teamDir) => {
-  const pyptoDir = path.join(teamDir, 'pypto');
+const ensurePyptoRepo = async (teamName) => {
+  const pyptoDir = path.join(teamCacheDir(teamName), 'pypto');
   if (!await cloneRepo('https://gitcode.com/cann/pypto.git', pyptoDir)) {
     return null;
   }
@@ -434,7 +468,7 @@ const buildBootstrapContent = (teamDir, teamName, depAgents) => {
 
   if (teamName === 'pypto-op-orchestrator') {
     orchestratorIdentity = 'PyPTO Operator Development Orchestrator';
-    const pyptoDir = path.join(teamDir, 'pypto');
+    const pyptoDir = path.join(teamCacheDir(teamName), 'pypto');
     const skillsDir = path.join(teamDir, 'skills');
     const agentsDir = path.join(teamDir, 'agents');
 
@@ -448,7 +482,7 @@ Paths starting with \`custom/{op}/\` are relative to the user's current working 
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
-    const ascDevkitDir = path.join(teamDir, 'asc-devkit');
+    const ascDevkitDir = path.join(teamCacheDir(teamName), 'asc-devkit');
 
     if (fs.existsSync(workflowsDir)) {
       pathGuide += `
@@ -481,7 +515,7 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
   if (teamName === 'pypto-op-orchestrator') {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
-- \`$PYPTO_DIR\` → ${path.join(teamDir, 'pypto')} (set only after the background clone finishes)
+- \`$PYPTO_DIR\` → ${path.join(teamCacheDir(teamName), 'pypto')} (set only after the background clone finishes)
 
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
@@ -489,7 +523,7 @@ When you see relative paths like \`pypto/...\` in the skill docs:
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
-- \`$ASC_DEVKIT_DIR\` → ${path.join(teamDir, 'asc-devkit')} (set only after the background clone finishes)
+- \`$ASC_DEVKIT_DIR\` → ${path.join(teamCacheDir(teamName), 'asc-devkit')} (set only after the background clone finishes)
 
 When you see relative paths like \`asc-devkit/docs/api/context/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$ASC_DEVKIT_DIR"/docs/api/context/...\` over \`asc-devkit/...\`. The CWD has no \`asc-devkit/\` symlink — the env var is the only way to reach the devkit from shell.
@@ -624,7 +658,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       const ensure = contextTeamName === 'pypto-op-orchestrator'
         ? ensurePyptoRepo
         : ensureAscDevkit;
-      return Boolean(await ensure(contextTeamDir));
+      return Boolean(await ensure(contextTeamName));
     } catch (e) {
       warn(`background repo setup failed: ${e.message}`);
       return false;
@@ -685,8 +719,8 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // not landed yet (the next bash call will pick it up).
     'shell.env': async (_input, output) => {
       if (!contextTeamDir) return;
-      const devkitDir = path.join(contextTeamDir, 'asc-devkit');
-      const pyptoDir = path.join(contextTeamDir, 'pypto');
+      const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
+      const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
       if (isUsableClone(devkitDir)) output.env.ASC_DEVKIT_DIR = devkitDir;
       if (isUsableClone(pyptoDir)) output.env.PYPTO_DIR = pyptoDir;
     }
