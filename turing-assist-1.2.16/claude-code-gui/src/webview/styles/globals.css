@@ -6,40 +6,66 @@
 :root {
     color-scheme: light dark;
 
-    /* Shadcn/ui 风格的默认颜色变量 - 用于 Claude Code 模式 */
-    --background: var(--vscode-editor-background, #1e1e1e);
-    --foreground: var(--vscode-editor-foreground, #cccccc);
-    --card: var(--vscode-editor-background, #1e1e1e);
-    --card-foreground: var(--vscode-editor-foreground, #cccccc);
-    --popover: var(--vscode-editorHoverWidget-background, #252526);
-    --popover-foreground: var(--vscode-editorHoverWidget-foreground, #cccccc);
-    --primary: var(--vscode-button-background, #0e639c);
-    --primary-foreground: var(--vscode-button-foreground, #ffffff);
-    --secondary: var(--vscode-editor-selectionBackground, #264f78);
-    --secondary-foreground: var(--vscode-editor-foreground, #cccccc);
-    --muted: var(--vscode-editor-inactiveSelectionBackground, #3a3d41);
-    --muted-foreground: var(--vscode-descriptionForeground, #858585);
-    --accent: var(--vscode-textLink-foreground, #3794ff);
-    --accent-foreground: var(--vscode-editor-background, #1e1e1e);
-    --destructive: var(--vscode-errorForeground, #f44747);
-    --destructive-foreground: #ffffff;
-    --border: var(--vscode-widget-border, #454545);
-    --input: var(--vscode-input-background, #3c3c3c);
-    --ring: var(--vscode-focusBorder, #007fd4);
+/* Ayu 主题核心色 */
+--ayu-bg: #0D1017;
+--ayu-editor-bg: #10141C;
+--ayu-panel-bg: #141821;
+--ayu-line: #161A24;
+--ayu-fg: #BFBDB6;
+--ayu-ui-fg: #555E73;
+--ayu-gutter: #6C7380;
+--ayu-accent: #E6B450;
+--ayu-accent-on: #805600;
+--ayu-error: #D95757;
+--ayu-tag: #39BAE6;
+--ayu-func: #FFB454;
+--ayu-entity: #59C2FF;
+--ayu-string: #AAD94C;
+--ayu-regexp: #95E6CB;
+--ayu-markup: #F07178;
+--ayu-keyword: #FF8F40;
+--ayu-special: #E6C08A;
+--ayu-comment: #626d7a;
+--ayu-constant: #D2A6FF;
+--ayu-added: #70BF56;
+--ayu-modified: #73B8FF;
+--ayu-removed: #F26D78;
+--ayu-selection: #3388FF40;
+--ayu-border: #1B1F29;
 
-    --glass-border: rgba(255, 255, 255, 0.08); /* More subtle border */
-    --glass-bg: rgba(30, 30, 30, 0.4); /* More transparent for better blur */
-    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-    --accent-primary: #ed6e1d;
-    --accent-secondary: #de5513;
-    --accent-gradient: linear-gradient(
-        135deg,
-        var(--accent-primary) 0%,
-        var(--accent-secondary) 100%
-    );
-    --accent-glow: 0 0 20px rgba(237, 110, 29, 0.25);
-    --surface-1: rgba(255, 255, 255, 0.03);
-    --surface-2: rgba(255, 255, 255, 0.06);
+/* shadcn/ui 变量映射到 ayu */
+--background: var(--ayu-bg);
+--foreground: var(--ayu-fg);
+--card: var(--ayu-editor-bg);
+--card-foreground: var(--ayu-fg);
+--popover: var(--ayu-panel-bg);
+--popover-foreground: var(--ayu-fg);
+--primary: var(--ayu-accent);
+--primary-foreground: var(--ayu-editor-bg);
+--secondary: var(--ayu-line);
+--secondary-foreground: var(--ayu-fg);
+--muted: var(--ayu-line);
+--muted-foreground: var(--ayu-ui-fg);
+--accent: var(--ayu-accent);
+--accent-foreground: var(--ayu-editor-bg);
+--destructive: var(--ayu-error);
+--destructive-foreground: #ffffff;
+--border: var(--ayu-border);
+--input: var(--ayu-editor-bg);
+--ring: var(--ayu-accent);
+
+/* Diff 颜色 - Ayu 配色 */
+--diff-added: var(--ayu-added);
+--diff-removed: var(--ayu-removed);
+--diff-added-bg: #1a2618;
+--diff-removed-bg: #2a1a1a;
+--diff-hunk-header: var(--ayu-ui-fg);
+
+--glass-border: rgba(255, 255, 255, 0.08);
+--glass-bg: rgba(16, 20, 28, 0.4);
+--glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+--surface-1: rgba(255, 255, 255, 0.03);
+--surface-2: rgba(255, 255, 255, 0.06);
 }
 
 /* Base styles */
@@ -64,13 +90,14 @@ body {
     color: var(--vscode-editor-foreground);
     background-color: var(--vscode-editor-background);
     /* slight radial gradient for depth */
-    background-image: radial-gradient(circle at 80% 0%, rgba(237, 110, 29, 0.03), transparent 40%),
-        radial-gradient(circle at 20% 100%, rgba(66, 133, 244, 0.03), transparent 40%);
+    background-image:
+        radial-gradient(circle at 80% 0%, rgba(230, 180, 80, 0.04), transparent 40%),
+        radial-gradient(circle at 20% 100%, rgba(57, 186, 230, 0.03), transparent 40%);
 }
 
 /* Selection Styling */
 ::selection {
-    background: rgba(237, 110, 29, 0.3);
+    background: rgba(230, 180, 80, 0.3);
     color: white;
 }
 
@@ -111,7 +138,7 @@ body {
 
 /* Focus styles - excluded for inputs to allow custom UI */
 *:focus-visible:not(input):not(textarea) {
-    outline: 2px solid var(--accent-primary);
+    outline: 2px solid var(--ayu-accent);
     outline-offset: 2px;
     border-radius: 2px;
 }
@@ -187,18 +214,18 @@ body {
     }
 
     .btn-primary {
-        background: var(--accent-gradient);
-        color: white;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: var(--ayu-accent);
+        color: var(--ayu-editor-bg);
+        border: 1px solid rgba(230, 180, 80, 0.2);
         box-shadow:
-            var(--accent-glow),
+            0 0 20px rgba(230, 180, 80, 0.25),
             0 2px 4px rgba(0, 0, 0, 0.2);
     }
 
     .btn-primary:hover {
         filter: brightness(1.15);
         box-shadow:
-            0 0 30px rgba(237, 110, 29, 0.4),
+            0 0 30px rgba(230, 180, 80, 0.4),
             0 4px 8px rgba(0, 0, 0, 0.3);
     }
 
@@ -231,8 +258,8 @@ body {
 
     .input:focus {
         background-color: rgba(0, 0, 0, 0.3);
-        border-color: var(--accent-primary);
-        box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.2);
+        border-color: var(--ayu-accent);
+        box-shadow: 0 0 0 2px rgba(230, 180, 80, 0.2);
     }
 
     .input::placeholder {
@@ -250,9 +277,9 @@ body {
 
     .textarea:focus {
         background-color: rgba(0, 0, 0, 0.3);
-        border-color: var(--vscode-focusBorder);
+        border-color: var(--ayu-accent);
         outline: none;
-        box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.2);
+        box-shadow: 0 0 0 2px rgba(230, 180, 80, 0.2);
     }
 
     /* Cards & Panels */
@@ -304,9 +331,9 @@ body {
     /* Badges */
     .badge {
         @apply inline-flex items-center px-2.5 py-1 text-xs font-semibold rounded-full shadow-sm;
-        background: rgba(237, 110, 29, 0.15);
-        color: #ed6e1d;
-        border: 1px solid rgba(237, 110, 29, 0.2);
+        background: rgba(230, 180, 80, 0.15);
+        color: var(--ayu-accent);
+        border: 1px solid rgba(230, 180, 80, 0.2);
     }
 
     /* Tooltips */
@@ -325,7 +352,7 @@ body {
     }
 
     .toggle-switch[data-checked="true"] {
-        background-color: #ed6e1d;
+        background-color: var(--ayu-accent);
     }
 
     .toggle-switch::after {
@@ -474,8 +501,8 @@ body {
 }
 
 .markdown-content blockquote {
-    border-left: 4px solid var(--accent-primary);
-    background: linear-gradient(90deg, rgba(237, 110, 29, 0.08) 0%, transparent 100%);
+    border-left: 4px solid var(--ayu-tag);
+    background: linear-gradient(90deg, rgba(57, 186, 230, 0.08) 0%, transparent 100%);
     padding: 1em 1.5em;
     margin: 1.5em 0;
     border-radius: 0 8px 8px 0;
@@ -488,9 +515,9 @@ body {
 }
 
 .markdown-content a {
-    color: var(--accent-primary);
+    color: var(--ayu-accent);
     text-decoration: none;
-    border-bottom: 1px dashed var(--accent-primary);
+    border-bottom: 1px dashed var(--ayu-accent);
     transition: all 0.2s;
 }
 
@@ -504,4 +531,36 @@ body {
     height: 1px;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
     margin: 2em 0;
+}
+
+/* ===================================================================
+   Session End Animation
+   =================================================================== */
+
+@keyframes session-end-fade {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===================================================================
+   @pierre/diffs Ayu 颜色覆盖
+   =================================================================== */
+
+.app-mode-opencode [class*="diff-added"] {
+    background-color: #1a2618 !important;
+    color: var(--ayu-added) !important;
+}
+.app-mode-opencode [class*="diff-deleted"] {
+    background-color: #2a1a1a !important;
+    color: var(--ayu-removed) !important;
+}
+.app-mode-opencode [class*="diff-hunk"] {
+    background-color: var(--ayu-line) !important;
+    color: var(--ayu-ui-fg) !important;
+}
+.app-mode-opencode [class*="line-added"] {
+    color: var(--ayu-added) !important;
+}
+.app-mode-opencode [class*="line-deleted"] {
+    color: var(--ayu-removed) !important;
 }

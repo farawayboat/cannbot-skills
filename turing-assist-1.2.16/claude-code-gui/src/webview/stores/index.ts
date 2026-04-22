@@ -175,6 +175,8 @@ export {
     useCurrentOpenCodeSession,
     useCurrentOpenCodeMessages,
     useOpenCodeConnectionStatus,
+    useOpenTabs,
+    useActiveTabId,
 } from "./opencodeStore";
 export type {
     OpenCodeState,
@@ -207,6 +209,19 @@ export type {
     OpenCodeMCPActions,
     OpenCodeMCPStore,
 } from "./opencodeMcpStore";
+
+// ============================================================================
+// Marketplace Store
+// ============================================================================
+export {
+    useMarketplaceStore,
+    ensureMarketplaceListener,
+    selectMarketplaceIndex,
+    selectCategories,
+    selectPlugins,
+    selectSkills,
+} from "./marketplaceStore";
+export type { MarketplaceState, MarketplaceActions, MarketplaceStore } from "./marketplaceStore";
 
 // ============================================================================
 // Combined Store Hook

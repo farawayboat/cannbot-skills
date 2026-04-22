@@ -79,6 +79,14 @@ export interface NotificationAction {
 }
 
 /**
+ * Home shell view route.
+ * - `home`         — default feed (TeamCardGrid + SkillQuickBar + ContinueLastCard)
+ * - `team-detail`  — focused Team page (viewTeamName specifies which plugin)
+ * - `skill-market` — browsable Skill catalog
+ */
+export type HomeView = "home" | "team-detail" | "skill-market";
+
+/**
  * UI store state
  */
 export interface UIState {
@@ -108,6 +116,10 @@ export interface UIState {
     breakpoint: "xs" | "sm" | "md" | "lg" | "xl";
     /** User label (display name from account) */
     userLabel: string | null;
+    /** Home shell route (see HomeView) */
+    view: HomeView;
+    /** Selected plugin name when `view === 'team-detail'` */
+    viewTeamName: string | null;
 }
 
 /**
@@ -152,6 +164,11 @@ export interface UIActions {
     showError: (title: string, message?: string) => void;
     /** Set user label */
     setUserLabel: (label: string | null) => void;
+    /**
+     * Navigate the home shell. For `team-detail`, pass the plugin name as
+     * second arg; other views ignore it.
+     */
+    setView: (view: HomeView, teamName?: string | null) => void;
 }
 
 export type UIStore = UIState & UIActions;
@@ -174,6 +191,8 @@ const initialState: UIState = {
     isFullscreen: false,
     breakpoint: "lg",
     userLabel: null,
+    view: "home",
+    viewTeamName: null,
 };
 
 // ============================================================================
@@ -300,6 +319,13 @@ export const useUIStore = create<UIStore>((set, get) => ({
     },
 
     setUserLabel: (label) => set({ userLabel: label }),
+
+    setView: (view, teamName) =>
+        set({
+            view,
+            // Clear the selected team unless we're actually entering detail.
+            viewTeamName: view === "team-detail" ? teamName ?? null : null,
+        }),
 }));
 
 // ============================================================================

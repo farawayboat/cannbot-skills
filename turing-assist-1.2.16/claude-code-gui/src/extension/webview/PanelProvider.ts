@@ -5,6 +5,7 @@ import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { ClaudeService } from "../services/ClaudeService";
 import { ConversationMessage, ConversationService } from "../services/ConversationService";
+import { MarketplaceService } from "../services/MarketplaceService";
 import { MCPService } from "../services/MCPService";
 import { OpenCodeBuiltInSkillsService } from "../services/OpenCodeBuiltInSkillsService";
 import { OpenCodeConfigService } from "../services/OpenCodeConfigService";
@@ -49,11 +50,19 @@ export class PanelProvider {
 
     // OpenCode service
     private readonly _openCodeService: OpenCodeService;
+    /** 暴露给 extension.ts 的 deactivate() 做同步 SIGTERM 兜底 */
+    public get openCodeService(): OpenCodeService { return this._openCodeService; }
     private _openCodeConfigService: OpenCodeConfigService | undefined;
     private _openCodeBuiltInSkillsService: OpenCodeBuiltInSkillsService | undefined;
+    /** team 模式切换期间标记，用于跳过 connected 事件触发的冗余 MCP 加载 */
+    private _isTeamModeTransitioning = false;
 
     // Skills service
     private _skillsService: SkillsService | undefined;
+
+    // Marketplace service (lazy; created on first access)
+    private _marketplaceService: MarketplaceService | undefined;
+    private _marketplaceInvalidationDisposable: vscode.Disposable | undefined;
 
     // Extracted managers
     private readonly _stateManager: SessionStateManager;
@@ -455,21 +464,70 @@ export class PanelProvider {
         // 监听 Team 模式服务器重启事件（enter/exit team 后触发）
         this._openCodeService.on("teamModeServerRestarted", (data: any) => {
             console.log("[PanelProvider] OpenCode teamModeServerRestarted:", data);
+            this._isTeamModeTransitioning = true;
             this._postMessage({
                 type: "opencode.teamModeServerRestarted",
             });
         });
 
-        // 监听 Team 模式就绪事件（API 确认后发射，包含最新的 agents/config/vcs/skills 数据）
+        // Phase 5: Team 生命周期 — 进度 / 结束
+        this._openCodeService.on("teamProgress", (data: any) => {
+            this._postMessage({
+                type: "teamProgress",
+                teamName: data?.teamName,
+                step: data?.step,
+                totalSteps: data?.totalSteps,
+                stepLabel: data?.stepLabel,
+                source: data?.source,
+            });
+
+            // Also persist step into lastSession so "继续上次" survives reload
+            if (data?.teamName) {
+                try {
+                    const rec = this._context.workspaceState.get<Record<string, unknown>>(
+                        "cannbot:lastSession",
+                    );
+                    if (rec && rec.teamName === data.teamName) {
+                        const updated = {
+                            ...rec,
+                            step: data.step ?? rec.step,
+                            totalSteps: data.totalSteps ?? rec.totalSteps,
+                            stepLabel: data.stepLabel ?? rec.stepLabel,
+                        };
+                        this._context.workspaceState.update("cannbot:lastSession", updated);
+                    }
+                } catch (err) {
+                    console.warn("[PanelProvider] teamProgress lastSession 持久化失败（忽略）:", err);
+                }
+            }
+        });
+
+        this._openCodeService.on("teamEnded", (data: any) => {
+            this._postMessage({
+                type: "teamEnded",
+                teamName: data?.teamName,
+                ok: !!data?.ok,
+                reason: data?.reason,
+                error: data?.error,
+            });
+            // 回落到 ask 模式（只读，无 running task）
+            this._postMessage({ type: "activeModeChanged", mode: "ask" });
+        });
+
+        // 监听 Team 模式就绪事件（API 确认后发射，包含最新的 agents/config/vcs/skills/providers 数据）
         this._openCodeService.on("teamModeReady", (data: any) => {
             console.log("[PanelProvider] OpenCode teamModeReady:", data);
+            this._isTeamModeTransitioning = false;
             this._postMessage({
                 type: "opencode.teamModeReady",
                 agents: data?.agents || [],
                 config: data?.config || null,
                 vcs: data?.vcs || null,
                 skills: data?.skills || [],
+                providers: data?.providers || null,
             });
+            // team 切换完成后加载 MCP（此时只触发一次）
+            this._autoLoadAndConnectMcpServers();
         });
 
         // 监听连接成功
@@ -481,8 +539,10 @@ export class PanelProvider {
             });
 
             // OpenCode 连接成功后，自动加载 MCP 配置并连接 MCP 服务器
-            // 这样用户点击 MCP 按钮时，MCP 服务器已经在连接中或已连接
-            this._autoLoadAndConnectMcpServers();
+            // 避免在 team 切换期间重复加载（teamModeReady 会触发一次）
+            if (!this._isTeamModeTransitioning) {
+                this._autoLoadAndConnectMcpServers();
+            }
         });
     }
 
@@ -1017,14 +1077,21 @@ export class PanelProvider {
 
     /**
      * Dispose of all resources including global subscriptions
-     * (called when extension is deactivated)
+     * (called when extension is deactivated).
+     *
+     * 必须 async + await OpenCodeService.dispose()，否则 5 秒
+     * SIGTERM→SIGKILL 逻辑根本来不及完成，会留下孤儿 server。
      */
-    public disposeAll(): void {
+    public async disposeAll(): Promise<void> {
         console.log("[PanelProvider] Disposing all resources including global subscriptions");
         this.dispose();
 
-        // Dispose OpenCode service
-        this._openCodeService.dispose();
+        // Dispose OpenCode service (await 以保证 server SIGTERM 流程完成)
+        try {
+            await this._openCodeService.dispose();
+        } catch (err) {
+            console.warn("[PanelProvider] openCodeService.dispose 出错:", err);
+        }
 
         // Dispose OpenCode config service
         if (this._openCodeConfigService) {
@@ -1033,6 +1100,12 @@ export class PanelProvider {
 
         // Dispose Skills service (if created)
         // Note: SkillsService doesn't require explicit disposal
+
+        // Dispose Marketplace service (if created)
+        this._marketplaceInvalidationDisposable?.dispose();
+        this._marketplaceInvalidationDisposable = undefined;
+        this._marketplaceService?.dispose();
+        this._marketplaceService = undefined;
 
         // Dispose global subscriptions (service handlers)
         while (this._globalDisposables.length) {
@@ -1481,6 +1554,7 @@ export class PanelProvider {
             openCodeConfigService: this._openCodeConfigService,
             openCodeBuiltInSkillsService: this._openCodeBuiltInSkillsService,
             skillsService: this._getSkillsService(),
+            marketplaceService: this._getMarketplaceService(),
             // usageService: this._usageService,  // 禁用 API 速率限制功能
 
             // Extension context
@@ -1768,6 +1842,22 @@ export class PanelProvider {
             }
         }
         return this._skillsService;
+    }
+
+    private _getMarketplaceService(): MarketplaceService {
+        if (!this._marketplaceService) {
+            const workspaceFolder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+            this._marketplaceService = new MarketplaceService(
+                this._extensionUri.fsPath,
+                workspaceFolder,
+            );
+            this._marketplaceInvalidationDisposable = this._marketplaceService.onInvalidated(
+                () => {
+                    this._postMessage({ type: "marketplaceInvalidated" });
+                },
+            );
+        }
+        return this._marketplaceService;
     }
 
     /**

@@ -169,3 +169,21 @@ export {
 // ============================================================================
 
 export { useToolElapsedTime } from "./useToolElapsedTime";
+
+// ============================================================================
+// Marketplace
+// ============================================================================
+
+export {
+    useMarketplace,
+    useTeamDetail,
+    useSkillForm,
+    type UseMarketplaceReturn,
+    type UseTeamDetailReturn,
+    type UseSkillFormReturn,
+} from "./useMarketplace";
+
+export {
+    useDirectoryPicker,
+    type UseDirectoryPickerReturn,
+} from "./useDirectoryPicker";

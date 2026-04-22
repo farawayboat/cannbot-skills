@@ -1,0 +1,116 @@
+/**
+ * ModeTag styles. Consumes the same tokens as Home components.
+ * Per-mode color separation follows visual spec §F — Ask = muted gray,
+ * Agent = cool accent, Team = brand orange (active execution).
+ */
+
+.mode-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px 4px 10px;
+    height: 24px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--muted-foreground);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.mode-tag__emoji {
+    font-size: 12px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.mode-tag__label {
+    flex-shrink: 0;
+}
+
+.mode-tag__separator {
+    color: var(--muted-foreground);
+    opacity: 0.5;
+    flex-shrink: 0;
+}
+
+.mode-tag__team {
+    color: var(--foreground);
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 160px;
+}
+
+.mode-tag__step {
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+    flex-shrink: 0;
+}
+
+.mode-tag__stop {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 4px;
+    padding: 2px 8px 2px 6px;
+    height: 18px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--destructive);
+    background: rgba(244, 71, 71, 0.08);
+    border: 1px solid rgba(244, 71, 71, 0.25);
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mode-tag__stop:hover {
+    background: rgba(244, 71, 71, 0.15);
+    border-color: rgba(244, 71, 71, 0.4);
+}
+
+.mode-tag__stop:active {
+    transform: scale(0.95);
+}
+
+.mode-tag__stop:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* -- Mode variants ------------------------------------------------------ */
+
+.mode-tag--ask {
+    color: var(--muted-foreground);
+    background: var(--surface-1);
+    border-color: var(--border);
+}
+
+.mode-tag--agent {
+    color: #6fcbf3;
+    background: rgba(111, 203, 243, 0.08);
+    border-color: rgba(111, 203, 243, 0.25);
+}
+
+.mode-tag--team {
+    color: var(--accent-primary);
+    background: rgba(237, 110, 29, 0.08);
+    border-color: rgba(237, 110, 29, 0.3);
+}
+
+.mode-tag--team .mode-tag__team,
+.mode-tag--team .mode-tag__step {
+    color: var(--foreground);
+}
+
+/* Light theme tweaks. */
+.vscode-light .mode-tag--ask {
+    background: rgba(0, 0, 0, 0.03);
+}

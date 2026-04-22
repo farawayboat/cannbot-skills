@@ -255,8 +255,9 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
         if (isStopped) {
             return (
                 <div className="flex w-full items-start">
-                    <div className="text-xs text-muted-foreground italic">
-                        (已停止生成)
+                    <div className="flex items-center gap-2 text-xs text-[var(--ayu-ui-fg)]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--ayu-accent)]/40" />
+                        <span>已停止生成</span>
                     </div>
                 </div>
             );
@@ -389,8 +390,9 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
 
                 {/* 停止提示 */}
                 {isStopped && (
-                    <div className="text-xs text-muted-foreground italic mt-1">
-                        (已停止生成)
+                    <div className="flex items-center gap-2 text-xs text-[var(--ayu-ui-fg)] mt-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--ayu-accent)]/40" />
+                        <span>已停止生成</span>
                     </div>
                 )}
             </div>
@@ -493,6 +495,17 @@ const ChatTurnComponent: React.FC<ChatTurnProps> = ({ message, isLast, onAnswerQ
                     <span className="text-[10px] text-muted-foreground/60">
                         {formatTimestamp(message.timestamp)}
                     </span>
+                </div>
+            )}
+
+            {/* Session 结束分隔线 */}
+            {isLast && isCompleted && (
+                <div className="flex items-center gap-3 w-full py-4" style={{ animation: 'session-end-fade 0.5s ease-out' }}>
+                    <div className="h-px flex-1 bg-[var(--ayu-border)]" />
+                    <span className="text-[10px] text-[var(--ayu-ui-fg)] tracking-[0.15em] uppercase font-medium">
+                        Session ended
+                    </span>
+                    <div className="h-px flex-1 bg-[var(--ayu-border)]" />
                 </div>
             )}
         </div>

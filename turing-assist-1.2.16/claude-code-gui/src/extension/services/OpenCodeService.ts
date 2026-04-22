@@ -26,6 +26,86 @@ import {
 } from "../../shared/types/session";
 import { getUserEnv } from "../utils/userEnv";
 import * as fs from "fs";
+import { randomUUID } from "crypto";
+import {
+    writeLock,
+    removeLock,
+    scanOrphanLocks,
+    isProcessAlive,
+    readOwnLock,
+    deleteLockFile,
+} from "../utils/opencodeLockfile";
+
+/**
+ * OpenCode 启动流程类型化错误
+ * 前端按 kind 分类型 toast，避免"未安装"误报
+ */
+export class OpenCodeStartError extends Error {
+    constructor(
+        public readonly kind:
+            | "OpenCodeCliNotInstalled"
+            | "OpenCodeCliBroken"
+            | "OpenCodePortExhausted"
+            | "OpenCodeSpawnFailed",
+        message: string,
+    ) {
+        super(message);
+        this.name = "OpenCodeStartError";
+    }
+}
+
+const DEFAULT_PORT_MIN = 40000;
+const DEFAULT_PORT_MAX = 60000;
+
+function getPortRange(): { min: number; max: number } {
+    try {
+        const cfg = vscode.workspace.getConfiguration("claudeCodeGui.opencode");
+        const range = cfg.get<{ min?: number; max?: number }>("portRange");
+        const min = range?.min ?? DEFAULT_PORT_MIN;
+        const max = range?.max ?? DEFAULT_PORT_MAX;
+        if (!Number.isFinite(min) || !Number.isFinite(max) || min >= max || min < 1024 || max > 65535) {
+            return { min: DEFAULT_PORT_MIN, max: DEFAULT_PORT_MAX };
+        }
+        return { min, max };
+    } catch {
+        return { min: DEFAULT_PORT_MIN, max: DEFAULT_PORT_MAX };
+    }
+}
+
+function pickRandomStartPort(): number {
+    const { min, max } = getPortRange();
+    return min + Math.floor(Math.random() * (max - min));
+}
+
+/**
+ * 杀掉进程组（整个 session）
+ *
+ * opencode CLI 是 Node wrapper，会 fork 真正的 `.opencode` 子进程。
+ * 只杀 wrapper 会导致 `.opencode` 被 init 收养变成孤儿（已实测到）。
+ * 必须杀整个进程组（pgid = spawn 时 detached:true 产生的组）。
+ *
+ * 前提：spawn 时必须带 detached: true，此时 child.pid 同时就是 pgid。
+ * 兜底：若组已不存在（ESRCH）或无权限，回退到只杀主进程。
+ */
+function killProcessGroup(pid: number, signal: NodeJS.Signals | number = "SIGTERM"): void {
+    if (!pid || pid <= 1) {
+        return; // 安全校验：不允许对 init 或无效 pid 操作
+    }
+    try {
+        process.kill(-pid, signal);
+    } catch (err: unknown) {
+        const code = (err as NodeJS.ErrnoException)?.code;
+        if (code === "ESRCH") {
+            return; // 整个组都没了
+        }
+        // 回退到只杀主进程
+        try {
+            process.kill(pid, signal);
+        } catch {
+            /* ignore */
+        }
+    }
+}
 
 // Team 模式用的文件系统 promisified 函数
 const mkdirAsync = promisify(fs.mkdir);
@@ -97,13 +177,24 @@ export class OpenCodeService extends EventEmitter {
     private _client: OpencodeClient | null = null;
     private _connectionStatus: OpenCodeConnectionStatus = OpenCodeConnectionStatus.DISCONNECTED;
     private _activeSessions: Map<string, OpenCodeSessionInfo> = new Map();
-    private _abortController: AbortController | null = null;
+    private _abortControllers: Map<string, AbortController> = new Map();
     private _currentSessionId: string | null = null;
     private _eventSource: EventSource | null = null;
     private _eventController: AbortController | null = null;
     private _cwd: string | null = null; // 当前工作目录
     private _originalCwd: string | null = null; // 进入 team 前保存原始 cwd（已废弃，保留兼容）
     private _activeTeamDir: string | null = null; // 当前活跃的 team 目录
+
+    // Phase 5: lightweight team progress tracking.
+    // Best-effort: we don't get precise step markers from the OpenCode Team SDK,
+    // so we derive step from todo completion while in team mode. Explicit
+    // callers (tests, future orchestrator) can override via reportTeamProgress.
+    private _activeTeamContext: {
+        teamName: string;
+        totalSteps?: number;
+        step: number;
+        stepLabel?: string;
+    } | null = null;
 
     // Skills 缓存
     private _skillsCache: Map<string, {
@@ -118,22 +209,25 @@ export class OpenCodeService extends EventEmitter {
 
     // 服务器进程管理
     private _serverProcess: ChildProcess | null = null;
-    private _serverPort: number = 3100; // 默认端口
+    // 首次 startServer 才真正随机选端口；未启动前为 0 代表"未分配"
+    private _serverPort: number = 0;
     private _isManagedServer: boolean = false; // 是否为自动启动的服务器
     private _serverUrl: string | null = null;
+    // 当前持有的 lock 对应的 instanceId（startServer 成功后写入）
+    private _lockInstanceId: string | null = null;
 
-    // 消息角色跟踪：messageID -> role ("user" | "assistant")
+    // 消息角色跟踪：`${sessionId}:${messageId}` -> role ("user" | "assistant")
+    // Phase 2: key 从 messageId 改为 sessionId:messageId，避免跨 session 冲突
     private _messageRoles: Map<string, "user" | "assistant"> = new Map();
 
-    // 当前活动的助手消息 ID（用于关联 diff 事件）
-    private _activeAssistantMessageId: string | null = null;
+    // 当前活动的助手消息 ID（按 session 隔离，用于关联 diff 事件）
+    private _activeAssistantMessageIds: Map<string, string> = new Map();
 
-    // 标志：是否已停止生成（用于阻止后续事件处理）
-    private _isGenerationStopped: boolean = false;
+    // 标志：是否已停止生成（Phase 2: 按 session 隔离）
+    private _generationStopped: Map<string, boolean> = new Map();
 
-    // 标志：是否正在发送消息（用于区分第一次发送时的系统中止和用户中止）
-    // 当消息正在发送但还没有收到任何响应事件时，如果发生 abort，应该静默处理
-    private _isMessageSending: boolean = false;
+    // 标志：是否正在发送消息（Phase 2: 按 session 隔离）
+    private _messageSending: Map<string, boolean> = new Map();
 
     // 工具执行超时检测
     private _runningTools: Map<string, { toolName: string; startTime: number; timeoutId: NodeJS.Timeout }> = new Map();
@@ -191,6 +285,47 @@ export class OpenCodeService extends EventEmitter {
         this._currentSessionId = sessionId;
     }
 
+    // ============================================================
+    // Phase 2: 多 Tab 并发 — 按 session 隔离的辅助方法
+    // ============================================================
+
+    /** 获取 per-session boolean 标志 */
+    private _getSessionFlag(sessionId: string, flag: "generationStopped" | "messageSending"): boolean {
+        const map = flag === "generationStopped" ? this._generationStopped : this._messageSending;
+        return map.get(sessionId) ?? false;
+    }
+
+    /** 设置 per-session boolean 标志 */
+    private _setSessionFlag(sessionId: string, flag: "generationStopped" | "messageSending", value: boolean): void {
+        const map = flag === "generationStopped" ? this._generationStopped : this._messageSending;
+        map.set(sessionId, value);
+    }
+
+    /** 清除单个 session 的本地状态（关 tab / 删 session 时调用） */
+    private _clearSessionState(sessionId: string): void {
+        this._abortControllers.delete(sessionId);
+        this._activeAssistantMessageIds.delete(sessionId);
+        this._generationStopped.delete(sessionId);
+        this._messageSending.delete(sessionId);
+        // 清 messageRoles（sessionId:messageId 前缀）
+        const prefix = `${sessionId}:`;
+        for (const key of this._messageRoles.keys()) {
+            if (key.startsWith(prefix)) {
+                this._messageRoles.delete(key);
+            }
+        }
+        // 清 runningTools（sessionId:callID 前缀）
+        for (const key of this._runningTools.keys()) {
+            if (key.startsWith(prefix)) {
+                const tool = this._runningTools.get(key);
+                if (tool) {
+                    clearTimeout(tool.timeoutId);
+                }
+                this._runningTools.delete(key);
+            }
+        }
+    }
+
     /**
      * 获取 SDK 客户端
      */
@@ -199,26 +334,61 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
-     * 检测 OpenCode CLI 是否已安装
+     * L1：是否能找到 opencode 可执行文件（which/where）
      */
-    private async _checkOpenCodeInstalled(): Promise<boolean> {
+    private async _detectOpenCodeOnPath(): Promise<boolean> {
         const platform = process.platform;
-
+        const userEnv = getUserEnv();
+        const lookupCmd = platform === "win32" ? "where opencode" : "which opencode";
         try {
-            if (platform === "win32") {
-                // Windows: 使用 where 命令
-                const { execSync } = await import("child_process");
-                execSync("where opencode", { stdio: "ignore" });
-                return true;
-            } else {
-                // Unix-like: 使用 which 命令
-                const { execSync } = await import("child_process");
-                execSync("which opencode", { stdio: "ignore" });
-                return true;
-            }
+            const { execSync } = await import("child_process");
+            execSync(lookupCmd, { stdio: "ignore", env: userEnv });
+            return true;
         } catch {
             return false;
         }
+    }
+
+    /**
+     * L2：CLI 能否正常返回版本号（验证可执行）
+     */
+    private async _probeOpenCodeVersion(): Promise<{ ok: boolean; version?: string; error?: string }> {
+        const userEnv = getUserEnv();
+        try {
+            const { stdout } = await execFileAsync("opencode", ["--version"], {
+                timeout: 5000,
+                env: userEnv,
+            });
+            const version = String(stdout ?? "").trim();
+            return { ok: true, version };
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            return { ok: false, error: msg };
+        }
+    }
+
+    /**
+     * 分层检测 OpenCode CLI 状态：
+     *  L1 不在 PATH → OpenCodeCliNotInstalled
+     *  L2 --version 失败 → OpenCodeCliBroken
+     * 若通过返回版本号
+     */
+    private async _checkOpenCodeReady(): Promise<{ version: string }> {
+        const onPath = await this._detectOpenCodeOnPath();
+        if (!onPath) {
+            throw new OpenCodeStartError(
+                "OpenCodeCliNotInstalled",
+                "OpenCode CLI 未安装。\n\n请安装后重试：\n  npm i -g opencode-ai\n\n安装后请重新启动 VS Code 或重新加载窗口。",
+            );
+        }
+        const probe = await this._probeOpenCodeVersion();
+        if (!probe.ok) {
+            throw new OpenCodeStartError(
+                "OpenCodeCliBroken",
+                `OpenCode CLI 已安装但无法运行 --version：\n${probe.error ?? "未知错误"}\n\n请尝试重装：npm i -g opencode-ai@latest`,
+            );
+        }
+        return { version: probe.version ?? "" };
     }
 
     /**
@@ -227,13 +397,11 @@ export class OpenCodeService extends EventEmitter {
     private async _getOpenCodeCommand(): Promise<{ command: string; args: string[] }> {
         const platform = process.platform;
 
-        // 调试模式：启用 DEBUG 日志并输出到 stderr
         const debugArgs = process.env.OPENCODE_DEBUG === "true"
             ? ["--log-level", "DEBUG", "--print-logs"]
             : [];
 
         if (platform === "win32") {
-            // Windows: 使用 cmd.exe 并通过 /c 调用 opencode
             return {
                 command: "cmd.exe",
                 args: ["/c", "opencode", "serve", "--port", "PLACEHOLDER_PORT", ...debugArgs],
@@ -247,64 +415,70 @@ export class OpenCodeService extends EventEmitter {
     }
 
     /**
-     * 清理残留的 OpenCode 进程（在同一端口上）
+     * 仅清理自己以前留下的 opencode 进程（同一个 extensionPid 对应的旧 lock）。
+     * 不再盲杀端口占用者——别的 VS Code 窗口可能正在使用那个端口。
+     *
+     * 返回：是否存在冲突（端口被非自己 lock 的进程占用）
      */
-    private async _cleanupExistingProcesses(port: number): Promise<void> {
-        const platform = process.platform;
-
+    private async _cleanupExistingProcesses(port: number): Promise<{ conflict: boolean }> {
         try {
-            if (platform === "win32") {
-                // Windows: 查找占用该端口的进程并终止
-                const { execSync } = await import("child_process");
-                try {
-                    // 查找占用端口的进程 PID
-                    const result = execSync(
-                        `netstat -ano | findstr ":${port}" | findstr "LISTENING"`,
-                        { encoding: "utf-8" },
-                    ) as string;
+            const own = await readOwnLock(process.pid);
+            if (own && own.port === port && isProcessAlive(own.serverPid)) {
+                // 属于自己之前留下的 server，安全 SIGKILL 整个进程组
+                // （opencode wrapper + 真正的 .opencode 子进程一起杀）
+                killProcessGroup(own.serverPid, "SIGKILL");
+                console.log(`[OpenCodeService] 清理自己上一次留下的 server 进程组 (pid=${own.serverPid})`);
+                await new Promise((resolve) => setTimeout(resolve, 300));
+                await removeLock(process.pid);
+                return { conflict: false };
+            }
+            // 端口是否被占用？若是，但不是自己 lock 的，就视为冲突让外层换端口
+            const busy = await isPortInUse(port);
+            return { conflict: busy };
+        } catch (err) {
+            console.warn("[OpenCodeService] _cleanupExistingProcesses 出错:", err);
+            return { conflict: false };
+        }
+    }
 
-                    // 解析 PID
-                    const lines = result.trim().split("\n");
-                    for (const line of lines) {
-                        const parts = line.trim().split(/\s+/);
-                        const pid = parts[parts.length - 1];
-                        if (pid && pid !== "0") {
-                            // 检查是否是 opencode 进程
-                            try {
-                                const processName = execSync(`tasklist /FI "PID eq ${pid}" /NH`, {
-                                    encoding: "utf-8",
-                                }) as string;
-                                if (processName.toLowerCase().includes("opencode")) {
-                                    console.log(
-                                        `[OpenCodeService] 发现残留 opencode 进程 (PID: ${pid})，正在终止...`,
-                                    );
-                                    execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore" });
-                                    await new Promise((resolve) => setTimeout(resolve, 500));
-                                }
-                            } catch {
-                                // 进程可能已不存在，继续
-                            }
-                        }
-                    }
-                } catch {
-                    // 没有找到进程或其他错误，忽略
-                }
-            } else {
-                // Unix-like: 使用 lsof
-                const { execSync } = await import("child_process");
+    /**
+     * 精准清理孤儿 server：
+     *  - 扫描所有 lock 文件
+     *  - 若 extensionPid 已不存在（对应 VS Code 扩展宿主已退出），则 SIGKILL serverPid 并删 lock
+     *  - 不再使用 `pkill -f` 广播清理，避免干扰其他窗口
+     */
+    private async _killAllOrphanServers(): Promise<void> {
+        try {
+            const orphans = await scanOrphanLocks();
+            if (orphans.length === 0) {
+                return;
+            }
+            for (const orphan of orphans) {
                 try {
-                    execSync(`lsof -ti:${port} | xargs kill -9 2>/dev/null`, { stdio: "ignore" });
-                } catch {
-                    // 端口没有被占用，忽略
+                    if (isProcessAlive(orphan.serverPid)) {
+                        // 杀整个进程组（wrapper + 真正的 .opencode）
+                        killProcessGroup(orphan.serverPid, "SIGKILL");
+                        console.log(
+                            `[OpenCodeService] 已清理孤儿 server 进程组 (extensionPid=${orphan.extensionPid} serverPid=${orphan.serverPid} port=${orphan.port})`,
+                        );
+                    }
+                } finally {
+                    await deleteLockFile(orphan.lockPath);
                 }
             }
-        } catch (error) {
-            console.warn("[OpenCodeService] 清理进程时出错:", error);
+        } catch (err) {
+            // 非致命，仅日志
+            console.warn("[OpenCodeService] 孤儿清理出错:", err);
         }
     }
 
     /**
      * 启动 OpenCode 服务器
+     *
+     * 错误策略（类型化）：
+     *  - OpenCodeCliNotInstalled / OpenCodeCliBroken：CLI 检测失败
+     *  - OpenCodePortExhausted：所有候选端口都被占用
+     *  - OpenCodeSpawnFailed：spawn 成功但启动流程失败
      */
     async startServer(): Promise<string> {
         // 如果服务器已启动并有 URL，直接返回
@@ -313,67 +487,61 @@ export class OpenCodeService extends EventEmitter {
             return this._serverUrl;
         }
 
-        // 如果服务器进程存在但还没有 URL，等待 URL 设置完成
-        if (this._serverProcess && !this._serverUrl) {
-            console.log("[OpenCodeService] 服务器正在启动，等待 URL...");
-            // 等待最多 10 秒让 URL 设置完成
-            for (let i = 0; i < 20; i++) {
-                await new Promise((resolve) => setTimeout(resolve, 500));
-                if (this._serverUrl) {
-                    console.log("[OpenCodeService] 服务器 URL 已设置:", this._serverUrl);
-                    return this._serverUrl;
-                }
+        // 有旧进程一律先杀掉再重建（整个进程组）
+        if (this._serverProcess) {
+            console.log("[OpenCodeService] 发现旧进程，强制清理后重建...");
+            if (this._serverProcess.pid) {
+                killProcessGroup(this._serverProcess.pid, "SIGKILL");
             }
-            // 超时，清理进程
-            console.log("[OpenCodeService] 等待服务器 URL 超时，清理进程");
-            this._serverProcess.kill();
             this._serverProcess = null;
             this._isManagedServer = false;
+            this._serverUrl = null;
+            await new Promise((resolve) => setTimeout(resolve, 300));
         }
 
-        // 首先检查 OpenCode 是否已安装
-        const isInstalled = await this._checkOpenCodeInstalled();
-        if (!isInstalled) {
-            throw new Error(
-                "OpenCode CLI 未安装。\n\n" +
-                    "请安装后重试：\n" +
-                    "  npm i -g opencode-ai\n\n" +
-                    "安装后请重新启动 VS Code 或重新加载窗口。",
-            );
+        // 首次启动（未分配端口）时清理孤儿 lock 对应的 server，不影响其他活窗口
+        if (this._serverPort === 0) {
+            await this._killAllOrphanServers();
         }
 
-        // 尝试多个端口，直到找到可用的
-        const maxPortAttempts = 5;
+        // L1/L2 分层检测 CLI
+        await this._checkOpenCodeReady();
+
+        // 每次首启或重启都随机选新端口，避免残留冲突
+        if (this._serverPort === 0) {
+            this._serverPort = pickRandomStartPort();
+        }
+
+        const maxPortAttempts = 10;
         let lastError: Error | null = null;
 
         for (let attempt = 0; attempt < maxPortAttempts; attempt++) {
             try {
-                // 计算尝试的端口
-                const port = this._serverPort + attempt;
+                const basePort = this._serverPort + attempt;
 
-                // 启动前先清理可能残留的 opencode 进程
-                await this._cleanupExistingProcesses(port);
+                // 只有当端口属于自己上一次留下的 lock 时才清理；被别人占用则跳过到下一个
+                const cleanup = await this._cleanupExistingProcesses(basePort);
+                if (cleanup.conflict) {
+                    console.log(
+                        `[OpenCodeService] 端口 ${basePort} 被其他进程占用，跳过`,
+                    );
+                    continue;
+                }
 
-                // 查找可用端口
-                const availablePort = await findAvailablePort(port);
+                const availablePort = await findAvailablePort(basePort);
                 this._serverPort = availablePort;
 
                 console.log(
                     `[OpenCodeService] 正在启动 OpenCode 服务器，端口: ${availablePort} (尝试 ${attempt + 1}/${maxPortAttempts})`,
                 );
 
-                // 获取 OpenCode 命令和参数模板
                 const { command, args } = await this._getOpenCodeCommand();
-
-                // 替换端口号占位符
                 const processedArgs = args.map((arg) =>
                     arg === "PLACEHOLDER_PORT" ? availablePort.toString() : arg,
                 );
 
                 console.log(`[OpenCodeService] 启动命令: ${command} ${processedArgs.join(" ")}`);
 
-                // 启动 OpenCode 服务器进程
-                // 设置 cwd 为工作目录，确保服务器能正确发现 .opencode/skills/ 等目录
                 const userEnv = getUserEnv();
                 const spawnOptions = {
                     stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
@@ -382,6 +550,9 @@ export class OpenCodeService extends EventEmitter {
                         OPENCODE_NO_UPDATE: "1",
                     },
                     cwd: this._cwd || undefined,
+                    // detached: true 让子进程成为新进程组的组长（setsid）
+                    // 这样后续 kill(-pid, SIGKILL) 能同时杀 wrapper + 真正的 .opencode
+                    detached: true,
                 };
                 console.log(`[OpenCodeService] spawn 选项: cwd=${spawnOptions.cwd || "默认"}`);
 
@@ -389,12 +560,53 @@ export class OpenCodeService extends EventEmitter {
 
                 this._isManagedServer = true;
 
-                // 检查进程是否成功启动
                 if (!this._serverProcess.pid) {
-                    throw new Error("OpenCode 进程未能启动");
+                    throw new OpenCodeStartError(
+                        "OpenCodeSpawnFailed",
+                        "OpenCode 进程未能启动（spawn 无 pid）",
+                    );
                 }
 
-                // 监听服务器输出
+                // 写 lockfile —— 让其他窗口能识别这个 server 属于本扩展宿主
+                const instanceId = randomUUID();
+                try {
+                    await writeLock({
+                        extensionPid: process.pid,
+                        serverPid: this._serverProcess.pid,
+                        port: availablePort,
+                        startedAt: Date.now(),
+                        instanceId,
+                    });
+                    this._lockInstanceId = instanceId;
+                } catch (lockErr) {
+                    // lockfile 写失败不致命，但日志警告
+                    console.warn("[OpenCodeService] 写 lockfile 失败:", lockErr);
+                }
+
+                // 进程退出时移除 lock + 注销 process hook
+                {
+                    const child = this._serverProcess;
+                    const childPid = child.pid;
+                    const cleanupHook = () => {
+                        if (childPid) {
+                            killProcessGroup(childPid, "SIGKILL");
+                        }
+                    };
+                    process.once("exit", cleanupHook);
+                    process.once("SIGINT", cleanupHook);
+                    process.once("SIGTERM", cleanupHook);
+                    child.once("exit", () => {
+                        process.off("exit", cleanupHook);
+                        process.off("SIGINT", cleanupHook);
+                        process.off("SIGTERM", cleanupHook);
+                        // 异步删 lock，不阻塞事件循环
+                        removeLock(process.pid).catch((err) => {
+                            console.warn("[OpenCodeService] removeLock 失败:", err);
+                        });
+                        this._lockInstanceId = null;
+                    });
+                }
+
                 this._serverProcess.stdout?.on("data", (data) => {
                     const output = data.toString().trim();
                     if (output && DEBUG) {
@@ -409,14 +621,10 @@ export class OpenCodeService extends EventEmitter {
                     }
                 });
 
-                // 监听进程退出 - 仅用于日志记录
-                // 注意：在 Windows 上使用 cmd.exe /c 时，cmd.exe 可能立即退出
-                // 但 opencode 子进程会继续运行，所以不能依赖进程退出检测
                 this._serverProcess?.once("exit", (code) => {
                     console.log(`[OpenCodeService] 服务器进程退出，code: ${code}`);
                 });
 
-                // 等待服务器启动 - 只要健康检查成功就认为启动成功
                 await this._waitForServerReady(availablePort);
 
                 this._serverUrl = `http://127.0.0.1:${availablePort}`;
@@ -429,33 +637,27 @@ export class OpenCodeService extends EventEmitter {
                     `[OpenCodeService] 端口 ${this._serverPort} 启动失败: ${lastError.message}`,
                 );
 
-                // 清理失败的进程
                 if (this._serverProcess) {
-                    this._serverProcess.kill();
+                    if (this._serverProcess.pid) {
+                        killProcessGroup(this._serverProcess.pid, "SIGTERM");
+                    }
                     this._serverProcess = null;
                     this._isManagedServer = false;
                     this._serverUrl = null;
+                    // 启动失败也清掉 lockfile
+                    try { await removeLock(process.pid); } catch { /* ignore */ }
+                    this._lockInstanceId = null;
                 }
-
-                // 如果是最后一次尝试，抛出错误
-                if (attempt === maxPortAttempts - 1) {
-                    throw new Error(
-                        `无法启动 OpenCode 服务器（已尝试 ${maxPortAttempts} 次）\n\n` +
-                            `最后错误: ${lastError.message}\n\n` +
-                            `请确保:\n` +
-                            `1. OpenCode CLI 已安装 (npm i -g opencode-ai)\n` +
-                            `2. 端口 ${this._serverPort}-${this._serverPort + maxPortAttempts - 1} 没有被占用\n` +
-                            `3. 防火墙没有阻止连接`,
-                    );
-                }
-
-                // 继续尝试下一个端口
-                console.log(`[OpenCodeService] 尝试下一个端口...`);
             }
         }
 
-        // 不应该到达这里
-        throw lastError || new Error("启动 OpenCode 服务器失败");
+        const range = getPortRange();
+        throw new OpenCodeStartError(
+            "OpenCodePortExhausted",
+            `无法在端口范围 ${range.min}-${range.max} 内找到可用端口（已尝试 ${maxPortAttempts} 次）。\n` +
+                `最后错误: ${lastError?.message ?? "未知"}\n\n` +
+                `可在设置 claudeCodeGui.opencode.portRange 调整范围。`,
+        );
     }
 
     /**
@@ -534,15 +736,19 @@ export class OpenCodeService extends EventEmitter {
      * 停止 OpenCode 服务器
      */
     async stopServer(): Promise<void> {
-        if (this._serverProcess && this._isManagedServer) {
+        // Fix B-1-c: 去掉 _isManagedServer 门控，只要有进程就杀
+        if (this._serverProcess) {
             console.log("[OpenCodeService] 正在停止 OpenCode 服务器");
+            const pid = this._serverProcess.pid;
 
-            this._serverProcess.kill("SIGTERM");
+            if (pid) {
+                killProcessGroup(pid, "SIGTERM");
+            }
 
             await new Promise<void>((resolve) => {
                 const timeout = setTimeout(() => {
-                    if (this._serverProcess) {
-                        this._serverProcess.kill("SIGKILL");
+                    if (this._serverProcess && pid) {
+                        killProcessGroup(pid, "SIGKILL");
                     }
                     resolve();
                 }, 5000);
@@ -619,11 +825,11 @@ export class OpenCodeService extends EventEmitter {
         // 停止 SSE 监听
         this._stopSSEListener();
 
-        // 取消正在进行的请求
-        if (this._abortController) {
-            this._abortController.abort();
-            this._abortController = null;
+        // 取消所有 session 正在进行的请求
+        for (const controller of this._abortControllers.values()) {
+            controller.abort();
         }
+        this._abortControllers.clear();
 
         // 注意：不再停止服务器，服务器会一直运行直到扩展卸载
         // 这样可以避免在模式切换时重新启动服务器
@@ -788,10 +994,10 @@ export class OpenCodeService extends EventEmitter {
             throw new Error("未连接到 OpenCode 服务器");
         }
 
-        // 重置停止标志，允许新的生成
-        this._isGenerationStopped = false;
-        // 设置消息发送中标志（用于区分首次发送时的系统中止）
-        this._isMessageSending = true;
+        // 重置停止标志，允许新的生成（Phase 2: per-session）
+        this._setSessionFlag(sessionId, "generationStopped", false);
+        // 设置消息发送中标志（Phase 2: per-session）
+        this._setSessionFlag(sessionId, "messageSending", true);
 
         // 获取会话信息，如果不存在则尝试从服务器获取
         let sessionInfo = this._activeSessions.get(sessionId);
@@ -967,8 +1173,8 @@ export class OpenCodeService extends EventEmitter {
                 timeoutPromise
             ]);
 
-            // 消息发送成功，重置首次发送标志
-            this._isMessageSending = false;
+            // 消息发送成功，重置首次发送标志（Phase 2: per-session）
+            this._setSessionFlag(sessionId, "messageSending", false);
 
             // 更新会话状态
             if (sessionInfo) {
@@ -989,9 +1195,9 @@ export class OpenCodeService extends EventEmitter {
 
             if (isAbortError) {
                 // 检查是否是用户主动中止
-                const isUserInitiated = this._isGenerationStopped;
+                const isUserInitiated = this._getSessionFlag(sessionId, "generationStopped");
                 // 检查是否是首次发送时的系统中止（消息正在发送中，还没有收到任何响应）
-                const isFirstMessageAbort = this._isMessageSending;
+                const isFirstMessageAbort = this._getSessionFlag(sessionId, "messageSending");
                 console.log("[OpenCodeService] sendMessage 中止错误，用户主动:", isUserInitiated, "首次发送中止:", isFirstMessageAbort);
 
                 if (isUserInitiated) {
@@ -1008,7 +1214,7 @@ export class OpenCodeService extends EventEmitter {
                 if (isFirstMessageAbort) {
                     // 首次发送消息时的系统中止，静默处理（可能是会话创建后立即发送的竞争条件）
                     console.log("[OpenCodeService] sendMessage 首次发送时系统中止，静默处理（不显示错误弹窗）");
-                    this._isMessageSending = false; // 重置标志
+                    this._setSessionFlag(sessionId, "messageSending", false); // 重置标志
                     if (sessionInfo) {
                         sessionInfo.status = OpenCodeSessionStatus.IDLE;
                         sessionInfo.updatedAt = Date.now();
@@ -1043,22 +1249,23 @@ export class OpenCodeService extends EventEmitter {
             return;
         }
 
-        // 设置停止标志，阻止后续事件处理
-        this._isGenerationStopped = true;
+        // 设置停止标志（Phase 2: per-session），阻止该 session 后续事件处理
+        this._setSessionFlag(sessionId, "generationStopped", true);
 
         const sessionInfo = this._activeSessions.get(sessionId);
         console.log("[OpenCodeService] stopSession: sessionInfo 存在:", !!sessionInfo);
 
         console.log("[OpenCodeService] 正在停止会话:", sessionId);
 
-        // 停止 SSE 监听
-        this._stopSSEListener();
+        // Phase 2: 不再停止 SSE 监听 —— 全局 SSE 流为所有 session 共享
+        // this._stopSSEListener();  ← 已删除
 
-        // 如果有正在进行的请求，使用 AbortController 取消
-        if (this._abortController) {
+        // 如果有正在进行的请求，使用 AbortController 取消（Phase 2: per-session）
+        const controller = this._abortControllers.get(sessionId);
+        if (controller) {
             console.log("[OpenCodeService] 正在中止请求...");
-            this._abortController.abort();
-            this._abortController = null;
+            controller.abort();
+            this._abortControllers.delete(sessionId);
         }
 
         // 获取 directory - 不再依赖 sessionInfo 必须存在
@@ -1080,6 +1287,10 @@ export class OpenCodeService extends EventEmitter {
             console.error("[OpenCodeService] 停止会话失败:", error);
             // 不再抛出错误，避免影响前端状态
         }
+
+        // Phase 5: if a team is active, close its lifecycle so the UI can
+        // clear the progress bar and mode tag.
+        this._endActiveTeam("user-stopped");
     }
 
     /**
@@ -1090,8 +1301,9 @@ export class OpenCodeService extends EventEmitter {
             return;
         }
 
-        // 停止 SSE 监听
-        this._stopSSEListener();
+        // Phase 2: 不再停止 SSE 监听（全局流为所有 session 共享）
+        // 清理该 session 的本地状态
+        this._clearSessionState(sessionId);
 
         // 获取会话信息以获取 directory
         const sessionInfo = this._activeSessions.get(sessionId);
@@ -1123,8 +1335,9 @@ export class OpenCodeService extends EventEmitter {
             return;
         }
 
-        // 停止 SSE 监听
-        this._stopSSEListener();
+        // Phase 2: 不再停止 SSE 监听（全局流为所有 session 共享）
+        // 清理该 session 的本地状态
+        this._clearSessionState(sessionId);
 
         // 获取会话信息以获取 directory
         const sessionInfo = this._activeSessions.get(sessionId);
@@ -1617,8 +1830,20 @@ export class OpenCodeService extends EventEmitter {
                 console.warn("[OpenCodeService] getProviders: result.data is undefined");
                 return { providers: [], defaults: {} };
             }
+            const providers = data.providers ?? [];
+            // 工作目录的 opencode.json 可能没有 providers 配置（只有 permission/compaction 等）
+            // 此时退回全局配置（directory: undefined），否则模型选择器为空，无法发消息
+            if (providers.length === 0 && this._cwd) {
+                console.log("[OpenCodeService] getProviders: 工作目录无 providers，退回全局配置");
+                const globalResult = await this._client.config.providers({ directory: undefined });
+                const globalData = globalResult.data as any;
+                return {
+                    providers: globalData?.providers ?? [],
+                    defaults: globalData?.default ?? {},
+                };
+            }
             return {
-                providers: data.providers ?? [],
+                providers,
                 defaults: data.default ?? {},
             };
         } catch (error) {
@@ -2080,10 +2305,10 @@ export class OpenCodeService extends EventEmitter {
             skillLocation = skill.location;
         }
 
-        // 重置停止标志，允许新的生成
-        this._isGenerationStopped = false;
-        // 设置消息发送中标志（用于区分首次发送时的系统中止）
-        this._isMessageSending = true;
+        // 重置停止标志，允许新的生成（Phase 2: per-session）
+        this._setSessionFlag(sessionId, "generationStopped", false);
+        // 设置消息发送中标志（Phase 2: per-session）
+        this._setSessionFlag(sessionId, "messageSending", true);
 
         // 获取会话信息以获取 directory
         const sessionInfo = this._activeSessions.get(sessionId);
@@ -2137,8 +2362,8 @@ export class OpenCodeService extends EventEmitter {
                     timeoutPromise
                 ]);
 
-                // 命令发送成功，重置首次发送标志
-                this._isMessageSending = false;
+                // 命令发送成功，重置首次发送标志（Phase 2: per-session）
+                this._setSessionFlag(sessionId, "messageSending", false);
             } else {
                 // 非 skill 命令：使用 command API
                 console.log(`[OpenCodeService] 执行命令: /${command}`, args, "directory:", directory);
@@ -2149,8 +2374,8 @@ export class OpenCodeService extends EventEmitter {
                     directory,
                 });
 
-                // 命令发送成功（command API），重置首次发送标志
-                this._isMessageSending = false;
+                // 命令发送成功（command API），重置首次发送标志（Phase 2: per-session）
+                this._setSessionFlag(sessionId, "messageSending", false);
             }
         } catch (error) {
             // 检查是否是中止错误
@@ -2163,14 +2388,14 @@ export class OpenCodeService extends EventEmitter {
                 (error as any)?.message?.includes("timeout");
 
             if (isAbortError) {
-                const isUserInitiated = this._isGenerationStopped;
-                const isFirstMessageAbort = this._isMessageSending;
+                const isUserInitiated = this._getSessionFlag(sessionId, "generationStopped");
+                const isFirstMessageAbort = this._getSessionFlag(sessionId, "messageSending");
                 console.log("[OpenCodeService] executeCommand 中止错误，用户主动:", isUserInitiated, "首次发送中止:", isFirstMessageAbort);
 
                 if (isUserInitiated || isFirstMessageAbort) {
                     // 用户主动中止或首次发送时的系统中止，静默处理
                     console.log("[OpenCodeService] executeCommand 中止，静默处理");
-                    this._isMessageSending = false;
+                    this._setSessionFlag(sessionId, "messageSending", false);
                     return;
                 }
             }
@@ -3260,9 +3485,9 @@ ${skillContent}`;
         }
 
         // session.idle 事件始终需要处理（表示会话完成）
-        // 其他事件在停止生成后忽略
-        if (this._isGenerationStopped && eventType !== "session.idle") {
-            console.log("[OpenCodeService] 已停止生成，忽略事件:", eventType || "unknown");
+        // 其他事件在停止生成后忽略（Phase 2: per-session）
+        if (sessionId && this._getSessionFlag(sessionId, "generationStopped") && eventType !== "session.idle") {
+            console.log("[OpenCodeService] session 已停止，忽略事件:", eventType || "unknown");
             return;
         }
 
@@ -3276,22 +3501,28 @@ ${skillContent}`;
         if (eventType === "session.idle") {
             console.log("[OpenCodeService] ✅ 收到 session.idle 事件，会话完成");
             console.log("[OpenCodeService] sessionId:", sessionId);
-            console.log("[OpenCodeService] properties:", properties);
             console.log(
-                "[OpenCodeService] _activeAssistantMessageId:",
-                this._activeAssistantMessageId,
+                "[OpenCodeService] activeAssistantMessageId:",
+                sessionId ? this._activeAssistantMessageIds.get(sessionId) : null,
             );
 
-            // 重置停止标志
-            this._isGenerationStopped = false;
-
-            // 清理所有运行中的工具超时计时器
-            console.log("[OpenCodeService] 清理所有运行中的工具超时计时器，当前数量:", this._runningTools.size);
-            for (const [key, toolInfo] of this._runningTools.entries()) {
-                clearTimeout(toolInfo.timeoutId);
-                console.log(`[OpenCodeService] 清理工具计时器: ${toolInfo.toolName} (${key})`);
+            // 重置停止标志（Phase 2: per-session）
+            if (sessionId) {
+                this._setSessionFlag(sessionId, "generationStopped", false);
             }
-            this._runningTools.clear();
+
+            // Phase 2: 只清理该 session 的运行中工具超时计时器
+            if (sessionId) {
+                const prefix = `${sessionId}:`;
+                console.log("[OpenCodeService] 清理本 session 运行中的工具超时计时器，当前总数:", this._runningTools.size);
+                for (const [key, toolInfo] of this._runningTools.entries()) {
+                    if (key.startsWith(prefix)) {
+                        clearTimeout(toolInfo.timeoutId);
+                        console.log(`[OpenCodeService] 清理工具计时器: ${toolInfo.toolName} (${key})`);
+                        this._runningTools.delete(key);
+                    }
+                }
+            }
 
             if (sessionId) {
                 // 更新会话状态为 IDLE
@@ -3348,11 +3579,10 @@ ${skillContent}`;
                     const messageId = messageInfo.id;
                     const role = messageInfo.role;
 
-                    // 收到第一个消息事件，重置首次发送标志
-                    // 这表示消息已成功发送并开始接收响应
-                    if (this._isMessageSending) {
+                    // 收到第一个消息事件，重置首次发送标志（Phase 2: per-session）
+                    if (sessionId && this._getSessionFlag(sessionId, "messageSending")) {
                         console.log("[OpenCodeService] 收到第一个消息事件，重置首次发送标志");
-                        this._isMessageSending = false;
+                        this._setSessionFlag(sessionId, "messageSending", false);
                     }
 
                     // 详细日志：记录完整的消息结构
@@ -3365,9 +3595,9 @@ ${skillContent}`;
                         time: messageInfo.time,
                     });
 
-                    // 记录消息角色
-                    if (messageId && role) {
-                        this._messageRoles.set(messageId, role);
+                    // 记录消息角色（Phase 2: key 改为 sessionId:messageId）
+                    if (messageId && role && sessionId) {
+                        this._messageRoles.set(`${sessionId}:${messageId}`, role);
                         console.log("[OpenCodeService] 记录消息角色:", { messageId, role });
                     }
 
@@ -3384,9 +3614,10 @@ ${skillContent}`;
                     // 对于助手消息，检查是否有 parts 字段
                     // OpenCode 可能在 message.updated 中直接发送 parts，而不是通过 message.part.updated
                     if (role === "assistant") {
-                        // 始终设置活动助手消息 ID（即使没有 parts）
-                        // 这样后续的 session.diff 事件就能关联到正确的消息
-                        this._activeAssistantMessageId = messageId;
+                        // 始终设置活动助手消息 ID（Phase 2: per-session）
+                        if (sessionId) {
+                            this._activeAssistantMessageIds.set(sessionId, messageId);
+                        }
                         console.log("[OpenCodeService] 设置活动助手消息 ID:", messageId, "hasParts:", !!messageInfo.parts);
 
                         if (messageInfo.parts && Array.isArray(messageInfo.parts)) {
@@ -3414,9 +3645,9 @@ ${skillContent}`;
 
                         // 发送完成事件
                         if (messageInfo.time?.completed) {
-                            // 消息完成，清除活动的消息 ID
-                            if (this._activeAssistantMessageId === messageId) {
-                                this._activeAssistantMessageId = null;
+                            // 消息完成，清除活动的消息 ID（Phase 2: per-session）
+                            if (sessionId && this._activeAssistantMessageIds.get(sessionId) === messageId) {
+                                this._activeAssistantMessageIds.delete(sessionId);
                                 console.log("[OpenCodeService] 清除活动助手消息 ID");
                             }
                             console.log("[OpenCodeService] messageComplete 事件数据:", {
@@ -3442,18 +3673,20 @@ ${skillContent}`;
                     const part = properties.part as any;
                     const messageId = part.messageID;
 
-                    // 检查是否是用户消息的 part
-                    const messageRole = messageId ? this._messageRoles.get(messageId) : undefined;
+                    // 检查是否是用户消息的 part（Phase 2: key 为 sessionId:messageId）
+                    const messageRole = messageId && sessionId ? this._messageRoles.get(`${sessionId}:${messageId}`) : undefined;
                     if (messageRole === "user") {
                         // 减少日志：用户消息的 part 只在 debug 模式下记录
                         // console.log("[OpenCodeService] 跳过用户消息的 part:", messageId);
                         return;
                     }
 
-                    // 跟踪当前活动的助手消息 ID（用于关联 diff 事件）
+                    // 跟踪当前活动的助手消息 ID（Phase 2: per-session）
                     // 注意：如果 messageRole 未知（undefined），也设置 ID，因为用户消息已被过滤
                     if (messageId && (messageRole === "assistant" || messageRole === undefined)) {
-                        this._activeAssistantMessageId = messageId;
+                        if (sessionId) {
+                            this._activeAssistantMessageIds.set(sessionId, messageId);
+                        }
                         // 减少日志：只在消息 ID 变化时记录
                         // console.log("[OpenCodeService] 设置活动助手消息 ID:", messageId, "messageRole:", messageRole);
                     }
@@ -3761,6 +3994,40 @@ ${skillContent}`;
                 if (sessionId && properties) {
                     console.log("[OpenCodeService] todo.updated 事件:", { sessionId, properties });
                     this.emit("todoUpdated", { sessionId, data: properties });
+
+                    // Phase 5: best-effort team progress derivation from todos.
+                    // OpenCode Team SDK has no precise step protocol yet, so we
+                    // approximate: step = (completed todos) + 1, clamped to
+                    // [1, totalSteps]. Authors with a real step source should
+                    // call reportTeamProgress directly.
+                    // TODO(phase-5): replace with explicit STEP_DONE markers
+                    // once the Team orchestrator emits them.
+                    if (this._activeTeamContext) {
+                        const todos = this._extractTodos(properties);
+                        if (todos) {
+                            const completed = todos.filter(t => t.status === "completed").length;
+                            const inProgress = todos.find(t => t.status === "in_progress");
+                            const derivedStep = Math.max(1, completed + (inProgress ? 1 : 0));
+                            const ctx = this._activeTeamContext;
+                            const clamped =
+                                ctx.totalSteps && ctx.totalSteps > 0
+                                    ? Math.min(derivedStep, ctx.totalSteps)
+                                    : derivedStep;
+                            if (clamped !== ctx.step || (inProgress && inProgress.content !== ctx.stepLabel)) {
+                                ctx.step = clamped;
+                                if (inProgress && typeof inProgress.content === "string") {
+                                    ctx.stepLabel = inProgress.content;
+                                }
+                                this.emit("teamProgress", {
+                                    teamName: ctx.teamName,
+                                    step: ctx.step,
+                                    totalSteps: ctx.totalSteps,
+                                    stepLabel: ctx.stepLabel,
+                                    source: "todo",
+                                });
+                            }
+                        }
+                    }
                 }
                 break;
 
@@ -3792,9 +4059,9 @@ ${skillContent}`;
                         errorMessage?.toLowerCase().includes("timeout");
 
                     if (isAbortError) {
-                        // 检查是否是用户主动中止（通过 stopSession 设置标志）
-                        const isUserInitiated = this._isGenerationStopped;
-                        console.log("[OpenCodeService] 中止错误，用户主动:", isUserInitiated, "标志状态:", this._isGenerationStopped);
+                        // 检查是否是用户主动中止（Phase 2: per-session）
+                        const isUserInitiated = sessionId ? this._getSessionFlag(sessionId, "generationStopped") : false;
+                        console.log("[OpenCodeService] 中止错误，用户主动:", isUserInitiated, "标志状态:", sessionId ? this._getSessionFlag(sessionId, "generationStopped") : "N/A");
 
                         if (isUserInitiated) {
                             // 用户主动中止，不显示错误弹窗
@@ -3804,6 +4071,7 @@ ${skillContent}`;
                                 reason: "aborted",
                                 message: "操作已中止",
                             });
+                            // stopSession 已经处理了 _endActiveTeam，这里不重复
                         } else {
                             // 系统自动中止（可能是后端错误、API 问题等），需要显示错误
                             console.log("[OpenCodeService] 系统自动中止，显示错误:", errorMessage);
@@ -3813,6 +4081,7 @@ ${skillContent}`;
                                 reason: "error",
                                 message: errorMessage,
                             });
+                            this._endActiveTeam("error", errorMessage);
                         }
                     } else {
                         // 非中止错误，正常处理
@@ -3826,6 +4095,7 @@ ${skillContent}`;
                             reason: "error",
                             message: errorMessage, // errorMessage 现在已经是字符串
                         });
+                        this._endActiveTeam("error", errorMessage);
                     }
                 }
                 break;
@@ -4243,159 +4513,206 @@ ${skillContent}`;
         console.log("[OpenCodeService] 进入 Team 模式:", { teamName, workDir });
 
         try {
-            // 1. 调用 VS Code 命令来克隆 skills 仓库
-            const skillsRepoResult = await vscode.commands.executeCommand<{
-                success: boolean;
-                skillsDir?: string;
-                error?: string;
-            }>("cannbot.cloneSkillsRepo", workDir);
+            // 1+2. 优先使用 SkillsManager 缓存（getAvailableTeams 时已预执行 clone + init.sh）
+            let skillsDir: string | undefined;
+            let teamDir: string | undefined;
+            let initShPreDone = false;
 
-            if (!skillsRepoResult?.success) {
-                throw new Error(skillsRepoResult?.error || "克隆 skills 仓库失败");
-            }
-
-            console.log("[OpenCodeService] Skills 仓库已克隆到:", skillsRepoResult.skillsDir);
-
-            // 2. 获取 team 目录
-            const teamDirResult = await vscode.commands.executeCommand<{
-                success: boolean;
-                teamDir?: string;
-                error?: string;
-            }>("cannbot.getTeamDir", workDir, teamName);
-
-            if (!teamDirResult?.success || !teamDirResult.teamDir) {
-                throw new Error(teamDirResult?.error || "获取 Team 目录失败");
-            }
-
-            const teamDir = teamDirResult.teamDir;
-            console.log("[OpenCodeService] Team 目录:", teamDir);
-
-            // 3. 执行 init.sh：bash {teamDir}/init.sh project opencode
-            // init.sh 在 team 目录创建 .opencode/ (skills/agents 符号链接)
-            console.log("[OpenCodeService] 执行 init.sh...");
             try {
-                const initShPath = path.join(teamDir, "init.sh");
-                const { stdout, stderr } = await execFileAsync(
-                    "bash",
-                    [initShPath, "project", "opencode"],
-                    {
-                        cwd: teamDir,
-                        timeout: 60000,
-                    }
-                );
-                if (stdout) console.log("[OpenCodeService] init.sh stdout:", stdout);
-                if (stderr) console.log("[OpenCodeService] init.sh stderr:", stderr);
-            } catch (initError: any) {
-                const errorMsg = initError?.message || String(initError);
-                console.error("[OpenCodeService] init.sh 执行失败:", errorMsg);
-                throw new Error(`执行 init.sh 失败: ${errorMsg}`);
+                const cachedSkillsDir = await vscode.commands.executeCommand<string | undefined>("cannbot.getSkillsDirCached", workDir);
+                const cachedTeamDir = await vscode.commands.executeCommand<string | undefined>("cannbot.getTeamDirCached", workDir, teamName);
+                const preDone = await vscode.commands.executeCommand<boolean>("cannbot.isInitShDone", workDir, teamName);
+                if (cachedSkillsDir && cachedTeamDir) {
+                    skillsDir = cachedSkillsDir;
+                    teamDir = cachedTeamDir;
+                    initShPreDone = preDone;
+                    console.log("[OpenCodeService] 使用缓存: skillsDir =", skillsDir, "teamDir =", teamDir, "initShPreDone =", initShPreDone);
+                }
+            } catch { /* 缓存命令不存在，走原路径 */ }
+
+            // 缓存未命中，走原有 cloneSkillsRepo + getTeamDir 路径
+            if (!skillsDir || !teamDir) {
+                console.log("[OpenCodeService] 缓存未命中，执行 cloneSkillsRepo + getTeamDir");
+                const skillsRepoResult = await vscode.commands.executeCommand<{
+                    success: boolean;
+                    skillsDir?: string;
+                    error?: string;
+                }>("cannbot.cloneSkillsRepo", workDir);
+
+                if (!skillsRepoResult?.success) {
+                    throw new Error(skillsRepoResult?.error || "克隆 skills 仓库失败");
+                }
+                skillsDir = skillsRepoResult.skillsDir;
+
+                const teamDirResult = await vscode.commands.executeCommand<{
+                    success: boolean;
+                    teamDir?: string;
+                    error?: string;
+                }>("cannbot.getTeamDir", workDir, teamName);
+
+                if (!teamDirResult?.success || !teamDirResult.teamDir) {
+                    throw new Error(teamDirResult?.error || "获取 Team 目录失败");
+                }
+                teamDir = teamDirResult.teamDir;
             }
 
-            // 4. 在工作区的 .opencode/ 下创建符号链接指向 team 的 skills 和 agents
-            // 不改 cwd，保持用户工作区为工作目录
-            console.log("[OpenCodeService] 步骤4: 创建符号链接...");
-            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
+            // 3. 如果 init.sh 未预执行，则执行；否则验证 .opencode/ 存在
             const teamOpenCodeDir = path.join(teamDir, ".opencode");
+            if (!initShPreDone || !await existsAsync(teamOpenCodeDir)) {
+                console.log("[OpenCodeService] init.sh 未预执行，执行中...");
+                try {
+                    const initShPath = path.join(teamDir, "init.sh");
+                    const { stdout, stderr } = await execFileAsync(
+                        "bash",
+                        [initShPath, "project", "opencode"],
+                        {
+                            cwd: teamDir,
+                            timeout: 60000,
+                        }
+                    );
+                    if (stdout) console.log("[OpenCodeService] init.sh stdout:", stdout);
+                    if (stderr) console.log("[OpenCodeService] init.sh stderr:", stderr);
+                } catch (initError: any) {
+                    const errorMsg = initError?.message || String(initError);
+                    console.error("[OpenCodeService] init.sh 执行失败:", errorMsg);
+                    throw new Error(`执行 init.sh 失败: ${errorMsg}`);
+                }
+            } else {
+                console.log("[OpenCodeService] init.sh 已预执行，跳过");
+            }
 
-            // 确保 .opencode 目录存在
+            // 4. 将 workspace .opencode/ 指向 team 的内容
+            // 优先读 .claude-plugin/plugin.json 的 agents[]/skills[] 做逐个软链（解耦 init.sh 约定）
+            // 若 plugin.json 不存在则退化到 teamDir/.opencode/ 布局（init.sh 旧约定）
+            console.log("[OpenCodeService] 步骤4: 配置 workspace .opencode/ 指向 team 内容");
+            const workspaceOpenCodeDir = path.join(workDir, ".opencode");
             await mkdirAsync(workspaceOpenCodeDir, { recursive: true });
 
-            // 创建 skills 符号链接
-            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
-            const teamSkillsPath = path.join(teamOpenCodeDir, "skills");
+            // --- 解析 plugin.json ---
+            // 优先级：1) cloned teamDir/.claude-plugin/plugin.json
+            //         2) bundled plan/skills/{teamRelPath}/.claude-plugin/plugin.json（插件自持元数据）
+            //         3) 退化到 init.sh 旧布局
+            const clonedSkillsRoot = skillsDir!;
+            const teamRelPath = path.relative(clonedSkillsRoot, teamDir);
+            // __dirname = extensions/vscode/out/  →  plan/skills/ 在上一级
+            const bundledPlanSkillsDir = path.join(__dirname, "..", "plan", "skills");
 
-            // 清理已有路径：符号链接直接删，目录则备份
+            let resolvedPluginJsonPath: string | null = null;
+            let pluginPathBase: string = "";
+
+            const clonedPluginJsonPath = path.join(teamDir, ".claude-plugin", "plugin.json");
+            if (await existsAsync(clonedPluginJsonPath)) {
+                resolvedPluginJsonPath = clonedPluginJsonPath;
+                pluginPathBase = teamDir; // 相对于 teamDir 解析（plugin.json 里 ./agents/ 等路径相对于 team 目录）
+                console.log("[OpenCodeService] 使用 cloned plugin.json:", clonedPluginJsonPath);
+            } else {
+                const bundledPluginJsonPath = path.join(bundledPlanSkillsDir, teamRelPath, ".claude-plugin", "plugin.json");
+                if (await existsAsync(bundledPluginJsonPath)) {
+                    resolvedPluginJsonPath = bundledPluginJsonPath;
+                    pluginPathBase = clonedSkillsRoot; // 相对于 cloned root 解析
+                    console.log("[OpenCodeService] 使用 bundled plugin.json:", bundledPluginJsonPath);
+                }
+            }
+
+            let agentSrcPaths: string[] = [];
+            let skillSrcPaths: string[] = [];
+            if (resolvedPluginJsonPath) {
+                try {
+                    const manifest = JSON.parse(await fs.promises.readFile(resolvedPluginJsonPath, "utf-8"));
+                    // 字段名容错: agents / agent_files / agentList
+                    const agentsRaw: string[] = manifest.agents ?? manifest.agent_files ?? manifest.agentList ?? [];
+                    // 字段名容错: skills / skill_paths / skillList
+                    const skillsRaw: string[] = manifest.skills ?? manifest.skill_paths ?? manifest.skillList ?? [];
+                    agentSrcPaths = agentsRaw.map((p: string) => path.resolve(pluginPathBase, p));
+                    skillSrcPaths = skillsRaw.map((p: string) => path.resolve(pluginPathBase, p));
+                    console.log(`[OpenCodeService] plugin.json: ${agentSrcPaths.length} agents, ${skillSrcPaths.length} skills`);
+                } catch (e) {
+                    console.warn("[OpenCodeService] plugin.json 解析失败，退化到 init.sh 布局:", e);
+                }
+            }
+
+            // 4a. skills
+            const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
             const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
             await this._prepareSymlinkTarget(workspaceSkillsPath, skillsBackupPath);
-
-            if (await existsAsync(teamSkillsPath)) {
-                await symlinkAsync(teamSkillsPath, workspaceSkillsPath);
-                console.log("[OpenCodeService] 已创建 skills 符号链接:", workspaceSkillsPath, "→", teamSkillsPath);
+            if (skillSrcPaths.length > 0) {
+                // plugin.json 驱动：逐个 skill 目录软链，互相独立
+                await mkdirAsync(workspaceSkillsPath, { recursive: true });
+                for (const skillSrc of skillSrcPaths) {
+                    const dst = path.join(workspaceSkillsPath, path.basename(skillSrc));
+                    await symlinkAsync(skillSrc, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
+                }
+                console.log(`[OpenCodeService] skills: linked ${skillSrcPaths.length} via plugin.json`);
+            } else {
+                // fallback: init.sh 布局 — 整个 skills 目录软链
+                const teamSkillsPath = path.join(teamOpenCodeDir, "skills");
+                if (await existsAsync(teamSkillsPath)) {
+                    await symlinkAsync(teamSkillsPath, workspaceSkillsPath);
+                    console.log("[OpenCodeService] skills symlink (init.sh layout):", workspaceSkillsPath, "→", teamSkillsPath);
+                }
             }
 
-            // 创建 agents：合并策略，不替换整个目录
-            // 将 team 的 agent 文件逐个链接到用户的 agents 目录中，保留原有 agents
+            // 4b. agents：先清空所有旧软链，再链接本 team 的 agents
             const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
-            const teamAgentsPath = path.join(teamOpenCodeDir, "agents");
-            const agentsBackupPath = workspaceAgentsPath + ".pre-team-backup";
-
-            if (await existsAsync(teamAgentsPath)) {
-                // 恢复步骤：检测并清理上次运行残留的符号链接
-                // 如果 .opencode/agents 是符号链接（旧版本遗留），mkdirAsync 会跟随它
-                // 导致写入 team 目录而非创建真实目录
-                try {
-                    const agentsStat = await lstatAsync(workspaceAgentsPath);
-                    if (agentsStat.isSymbolicLink()) {
-                        console.log("[OpenCodeService] 检测到 .opencode/agents 是残留的符号链接，正在清理...");
-                        // 检查是否有备份可恢复
-                        if (await existsAsync(agentsBackupPath)) {
-                            await unlinkAsync(workspaceAgentsPath);
-                            await renameAsync(agentsBackupPath, workspaceAgentsPath);
-                            console.log("[OpenCodeService] 已从备份恢复原始 agents 目录");
-                        } else {
-                            await unlinkAsync(workspaceAgentsPath);
-                            console.log("[OpenCodeService] 已移除残留 agents 符号链接（无备份）");
-                        }
-                    }
-                } catch {
-                    // workspaceAgentsPath 不存在，正常
+            try {
+                const s = await lstatAsync(workspaceAgentsPath);
+                if (s.isSymbolicLink()) await unlinkAsync(workspaceAgentsPath);
+            } catch { /* 不存在，正常 */ }
+            await mkdirAsync(workspaceAgentsPath, { recursive: true });
+            try {
+                for (const entry of await readdirAsync(workspaceAgentsPath)) {
+                    const p = path.join(workspaceAgentsPath, entry);
+                    if ((await lstatAsync(p)).isSymbolicLink()) await unlinkAsync(p);
                 }
-
-                // 清理上次残留的备份目录（旧版本的目录替换策略遗留）
-                try {
-                    const backupStat = await lstatAsync(agentsBackupPath);
-                    if (backupStat.isDirectory()) {
-                        await fs.promises.rm(agentsBackupPath, { recursive: true, force: true });
-                        console.log("[OpenCodeService] 已清理残留的 agents 备份目录");
-                    }
-                } catch {
-                    // 无备份，忽略
+            } catch { /* 忽略 */ }
+            if (agentSrcPaths.length > 0) {
+                // plugin.json 驱动：逐个 agent 文件软链
+                for (const agentSrc of agentSrcPaths) {
+                    const dst = path.join(workspaceAgentsPath, path.basename(agentSrc));
+                    await symlinkAsync(agentSrc, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
                 }
-
-                // 确保 .opencode/agents 是真实目录
-                await mkdirAsync(workspaceAgentsPath, { recursive: true });
-
-                // 逐个符号链接 team 的 agent 文件（已存在则跳过）
-                const teamAgentFiles = await readdirAsync(teamAgentsPath);
-                for (const agentFile of teamAgentFiles) {
-                    const srcPath = path.join(teamAgentsPath, agentFile);
-                    const dstPath = path.join(workspaceAgentsPath, agentFile);
-
-                    const srcStat = await lstatAsync(srcPath);
-                    if (!srcStat.isFile() && !srcStat.isDirectory() && !srcStat.isSymbolicLink()) {
-                        continue;
+                console.log(`[OpenCodeService] agents: linked ${agentSrcPaths.length} via plugin.json`);
+            } else {
+                // fallback: init.sh 布局 — 从 teamDir/.opencode/agents/ 读文件列表
+                const teamAgentsPath = path.join(teamOpenCodeDir, "agents");
+                if (await existsAsync(teamAgentsPath)) {
+                    for (const agentFile of await readdirAsync(teamAgentsPath)) {
+                        const src = path.join(teamAgentsPath, agentFile);
+                        const dst = path.join(workspaceAgentsPath, agentFile);
+                        await symlinkAsync(src, dst).catch((e: any) => { if (e.code !== "EEXIST") throw e; });
                     }
-
-                    // 已存在则跳过（保留用户原有 agent）
-                    try {
-                        await lstatAsync(dstPath);
-                        console.log("[OpenCodeService] agent 已存在，跳过:", agentFile);
-                        continue;
-                    } catch {
-                        // 目标不存在
-                    }
-
-                    const relativePath = path.relative(workspaceAgentsPath, srcPath);
-                    await symlinkAsync(relativePath, dstPath);
-                    console.log("[OpenCodeService] 已链接 agent:", agentFile, "→", srcPath);
+                    console.log("[OpenCodeService] agents: linked via init.sh layout");
                 }
             }
 
-            // 创建 AGENTS.md 符号链接（team 的系统提示词）
-            const teamAgentsMdPath = path.join(teamDir, "AGENTS.md");
+            // 4c. AGENTS.md：多路候选，按优先级依次尝试
             const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
-
             const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
             await this._prepareSymlinkTarget(workspaceAgentsMdPath, agentsMdBackupPath);
-
-            if (await existsAsync(teamAgentsMdPath)) {
-                await symlinkAsync(teamAgentsMdPath, workspaceAgentsMdPath);
-                console.log("[OpenCodeService] 已创建 AGENTS.md 符号链接:", workspaceAgentsMdPath, "→", teamAgentsMdPath);
+            const agentsMdCandidates = [
+                path.join(teamOpenCodeDir, "AGENTS.md"),         // init.sh 约定（当前主路径）
+                path.join(teamDir, "AGENTS.md"),                 // 直接在 team 目录
+                path.join(teamDir, ".claude-plugin", "AGENTS.md"), // 未来可能的约定
+            ];
+            for (const candidate of agentsMdCandidates) {
+                if (await existsAsync(candidate)) {
+                    await symlinkAsync(candidate, workspaceAgentsMdPath);
+                    console.log("[OpenCodeService] AGENTS.md symlink:", workspaceAgentsMdPath, "→", candidate);
+                    break;
+                }
             }
 
-            // 将 .cannbot-skills/ 添加到 .gitignore 和 .opencode/ignore，防止 AI 看到其他 team
+            // 4d. 将 .cannbot-skills/ 加入 ignore，防止 AI 看到其他 team
             await this._addToIgnoreFile(path.join(workDir, ".gitignore"), ".cannbot-skills/");
             await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), ".cannbot-skills/");
+
+            // 4e. 异步执行 session-start hook（克隆参考仓库等，不阻塞 team 进入）
+            const runHookScript = path.join(teamDir, ".claude-plugin", "hooks", "run-hook.cmd");
+            if (await existsAsync(runHookScript)) {
+                this._runSessionStartHook(runHookScript, teamDir).catch((e: any) =>
+                    console.warn("[OpenCodeService] session-start hook failed (non-fatal):", e?.message ?? e)
+                );
+            }
 
             // 5. 保存 team 信息用于退出时清理
             this._activeTeamDir = teamDir;
@@ -4411,36 +4728,49 @@ ${skillContent}`;
             await this.restartServer();
             console.log("[OpenCodeService] 步骤6: 服务器重启完成");
 
-            // 6b. 验证服务器 API 真正就绪
-            // restartServer 的健康检查只验证 HTTP 端口可达，不保证所有 API endpoint 已就绪
-            // 前端收到 teamEntered 后会立即发 getConfig/getAgents/getVcsInfo 等请求
-            // 如果服务器还没完全初始化，这些请求会 fetch failed
-            console.log("[OpenCodeService] 步骤6b: 验证服务器 API 就绪...");
+            // 6b+7. 验证服务器 API 就绪 + 一次性获取所有数据（并行）
+            // 合并原步骤 6b 和 7，避免重复请求 getConfig/getAgents
+            console.log("[OpenCodeService] 步骤6b+7: 验证 API 就绪并获取所有数据...");
             let agentsData: any[] = [];
+            let providersData: { providers: any[]; defaults: Record<string, string> } | null = null;
+            let configData: any = null;
+            let vcsData: any = null;
+            let skillsData: any[] = [];
             for (let apiAttempt = 0; apiAttempt < 10; apiAttempt++) {
                 try {
-                    await this.getConfig();
-                    // 同时验证 agents 端点，确保服务器已完成 agent 文件加载
-                    agentsData = await this.getAgents();
-                    console.log(`[OpenCodeService] 服务器 API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}`);
-                    break;
+                    // 并行获取所有数据
+                    [configData, agentsData, providersData, vcsData, skillsData] = await Promise.all([
+                        this.getConfig(),
+                        this.getAgents(),
+                        this.getProviders(),
+                        this.getVcsInfo().catch(() => null),
+                        this.getSkills().catch(() => []),
+                    ]);
+                    if (providersData.providers.length > 0) {
+                        console.log(`[OpenCodeService] API 就绪确认成功 (尝试 ${apiAttempt + 1}/10), agents: ${agentsData.length}, providers: ${providersData.providers.length}`);
+                        break;
+                    }
+                    console.log(`[OpenCodeService] providers 为空，继续等待... (${apiAttempt + 1}/10)`);
                 } catch {
                     console.log(`[OpenCodeService] API 未就绪，等待... (${apiAttempt + 1}/10)`);
-                    await new Promise(r => setTimeout(r, 500));
                 }
+                await new Promise(r => setTimeout(r, 500));
             }
 
-            // 7. 发射 teamModeReady 事件（带已确认的就绪数据）
-            // 这确保前端收到的数据是有效的，而不是在 server 重启过程中请求到的空数据
-            const configData = await this.getConfig().catch(() => null);
-            const vcsData = await this.getVcsInfo().catch(() => null);
-            const skillsData = await this.getSkills().catch(() => []);
-            console.log("[OpenCodeService] 步骤7: 发射 teamModeReady 事件");
+            // 如果 providers 验证轮后仍为空，最后再试一次退回全局配置
+            if (!providersData || providersData.providers.length === 0) {
+                console.log("[OpenCodeService] providers 仍为空，尝试退回全局配置...");
+                providersData = await this.getProviders().catch(() => ({ providers: [], defaults: {} }));
+            }
+
+            // 7. 发射 teamModeReady 事件（带已确认的就绪数据，含 providers）
+            console.log(`[OpenCodeService] 步骤7: 发射 teamModeReady 事件 (providers: ${providersData?.providers?.length ?? 0})`);
             this.emit("teamModeReady", {
                 agents: agentsData,
                 config: configData,
                 vcs: vcsData,
                 skills: skillsData,
+                providers: providersData,
             });
 
             // 8. 触发 teamModeChanged 事件
@@ -4489,73 +4819,36 @@ ${skillContent}`;
 
             const workspaceOpenCodeDir = path.join(workDir, ".opencode");
 
-            // 1. 移除 skills 符号链接
+            // 1. 移除 skills 符号链接，恢复备份
             const workspaceSkillsPath = path.join(workspaceOpenCodeDir, "skills");
             try {
                 const stat = await lstatAsync(workspaceSkillsPath);
-                if (stat.isSymbolicLink()) {
-                    await unlinkAsync(workspaceSkillsPath);
-                    console.log("[OpenCodeService] 已移除 skills 符号链接");
-                }
-            } catch {
-                // 不存在，忽略
-            }
-
-            // 恢复备份
+                if (stat.isSymbolicLink()) await unlinkAsync(workspaceSkillsPath);
+            } catch { /* 不存在，忽略 */ }
             const skillsBackupPath = workspaceSkillsPath + ".pre-team-backup";
             if (await existsAsync(skillsBackupPath)) {
                 await renameAsync(skillsBackupPath, workspaceSkillsPath);
-                console.log("[OpenCodeService] 已恢复原有 skills");
             }
 
-            // 2. 移除 team 的 agent 符号链接（逐个删除，不删除整个目录）
+            // 2. 清除 agents 目录里所有 symlink（enterTeamMode 放进去的都是 symlink）
             const workspaceAgentsPath = path.join(workspaceOpenCodeDir, "agents");
-            const teamAgentsPath = path.join(this._activeTeamDir, ".opencode", "agents");
             try {
-                const teamAgentFiles = await readdirAsync(teamAgentsPath);
-                const agentEntries = await readdirAsync(workspaceAgentsPath);
-                for (const entry of agentEntries) {
-                    const entryPath = path.join(workspaceAgentsPath, entry);
-                    const entryStat = await lstatAsync(entryPath);
-                    if (entryStat.isSymbolicLink()) {
-                        // 检查是否指向 team 的 agents 目录
-                        const linkTarget = await fs.promises.readlink(entryPath);
-                        const resolvedTarget = path.resolve(workspaceAgentsPath, linkTarget);
-                        if (resolvedTarget.startsWith(teamAgentsPath) || teamAgentFiles.includes(entry)) {
-                            await unlinkAsync(entryPath);
-                            console.log("[OpenCodeService] 已移除 team agent 符号链接:", entry);
-                        }
-                    }
+                for (const entry of await readdirAsync(workspaceAgentsPath)) {
+                    const p = path.join(workspaceAgentsPath, entry);
+                    const s = await lstatAsync(p);
+                    if (s.isSymbolicLink()) await unlinkAsync(p);
                 }
-            } catch {
-                // 目录不存在或为空，忽略
-            }
+            } catch { /* 不存在，忽略 */ }
 
-            // 清理残留备份（旧版本可能创建的）
-            const agentsBackupPath = workspaceAgentsPath + ".pre-team-backup";
-            try {
-                await fs.promises.rm(agentsBackupPath, { recursive: true, force: true });
-            } catch {
-                // 忽略
-            }
-
-            // 3. 移除 AGENTS.md 符号链接
+            // 3. 移除 AGENTS.md 符号链接，恢复备份
             const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
             try {
                 const stat = await lstatAsync(workspaceAgentsMdPath);
-                if (stat.isSymbolicLink()) {
-                    await unlinkAsync(workspaceAgentsMdPath);
-                    console.log("[OpenCodeService] 已移除 AGENTS.md 符号链接");
-                }
-            } catch {
-                // 不存在，忽略
-            }
-
-            // 恢复备份
+                if (stat.isSymbolicLink()) await unlinkAsync(workspaceAgentsMdPath);
+            } catch { /* 不存在，忽略 */ }
             const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
             if (await existsAsync(agentsMdBackupPath)) {
                 await renameAsync(agentsMdBackupPath, workspaceAgentsMdPath);
-                console.log("[OpenCodeService] 已恢复原有 AGENTS.md");
             }
 
             // 4. 清除 team 状态
@@ -4602,11 +4895,271 @@ ${skillContent}`;
                 isTeamMode: false,
             });
 
+            // 9. Phase 5: 结束 team 生命周期（清上下文 + 推 teamEnded）
+            this._endActiveTeam("exited");
+
             console.log("[OpenCodeService] Team 模式退出成功");
         } catch (error) {
             console.error("[OpenCodeService] 退出 Team 模式失败:", error);
             throw error;
         }
+    }
+
+    // ========================================================================
+    // Phase 3: Team 启动 / Skill 调用 / 隐式模式
+    // ========================================================================
+
+    /**
+     * 获取当前隐式会话模式（供 webview 只读展示）。
+     * - 若文件系统层面处于 Team 模式 → "team"
+     * - 否则默认 "agent"（"ask" 由 UI 控制 promptMode=plan 时推断，这里给默认值）
+     */
+    async getActiveMode(): Promise<{
+        mode: "ask" | "agent" | "team";
+        teamName?: string;
+        teamDir?: string;
+    }> {
+        const inTeam = await this.isTeamMode();
+        if (inTeam && this._activeTeamDir) {
+            return {
+                mode: "team",
+                teamName: path.basename(this._activeTeamDir),
+                teamDir: this._activeTeamDir,
+            };
+        }
+        return { mode: "agent" };
+    }
+
+    /**
+     * 启动 Team：
+     * 1. 若当前不在对应 Team 模式，则调用 enterTeamMode（执行 init.sh + 符号链接）
+     * 2. 确保有可用 session（没有则创建）
+     * 3. 组装启动 prompt 并通过 sendMessage 发送
+     * 4. 发射 teamStarted 事件（调用方负责持久化 lastSession）
+     *
+     * @returns sessionId（可能是已有或新建）
+     */
+    async startTeam(params: {
+        teamName: string;
+        directory: string;
+        description?: string;
+    }): Promise<{ sessionId: string; teamDir: string | null }> {
+        const { teamName, directory, description } = params;
+        if (!teamName || typeof teamName !== "string") {
+            throw new Error("teamName 不能为空");
+        }
+        if (!directory || typeof directory !== "string") {
+            throw new Error("directory 不能为空");
+        }
+
+        console.log("[OpenCodeService] startTeam:", { teamName, directory });
+
+        // 1. 切换 cwd 到用户选择的目录
+        if (this._cwd !== directory) {
+            this.setCwd(directory);
+        }
+
+        // 2. 进入 Team 模式（幂等：enterTeamMode 内部会清理残留符号链接）
+        // 只有当前不是同一 team 时才重新进入，避免无谓重启
+        const alreadyInTeam = await this.isTeamMode();
+        const currentTeamName = this._activeTeamDir ? path.basename(this._activeTeamDir) : null;
+        if (!alreadyInTeam || currentTeamName !== teamName) {
+            await this.enterTeamMode(teamName, directory);
+        } else {
+            console.log("[OpenCodeService] 已处于目标 Team 模式，跳过 enterTeamMode:", teamName);
+        }
+
+        // 3. 确保有可用 session
+        let sessionId = this._currentSessionId;
+        if (!sessionId) {
+            console.log("[OpenCodeService] 无活跃 session，创建新 session");
+            sessionId = await this.createSession(directory);
+            this.setSessionId(sessionId);
+        }
+
+        // 4. 组装启动 prompt
+        // enterTeamMode 已将该 team 的 agents/skills 软链接到 .opencode/ 下，
+        // 无需发 /team-start 指令（OpenCode 不识别），直接发用户需求即可
+        const lines: string[] = [];
+        if (description && description.trim()) {
+            lines.push(description.trim());
+        } else {
+            lines.push(`请开始 ${teamName} 的工作流程`);
+        }
+        const prompt = lines.join("\n");
+
+        // 5. 发送到 agent（复用 sendMessage）
+        try {
+            await this.sendMessage(sessionId, prompt);
+        } catch (err) {
+            console.error("[OpenCodeService] startTeam sendMessage 失败:", err);
+            throw err;
+        }
+
+        // 6. 发射事件
+        this.emit("teamStarted", {
+            teamName,
+            teamDir: this._activeTeamDir,
+            directory,
+            sessionId,
+            startedAt: Date.now(),
+        });
+
+        // 7. 初始化 team 进度上下文（调用方可随后通过 reportTeamProgress 更新 totalSteps / label）
+        this._activeTeamContext = {
+            teamName,
+            step: 1,
+        };
+
+        return { sessionId, teamDir: this._activeTeamDir };
+    }
+
+    /**
+     * Update the active Team's progress counter. Callers with a precise step
+     * signal (e.g. a Team orchestrator that emits STEP_DONE markers) should
+     * prefer this over the todo-derived fallback. No-op if no active team.
+     */
+    reportTeamProgress(params: {
+        step?: number;
+        totalSteps?: number;
+        stepLabel?: string;
+        source?: string;
+    }): void {
+        const ctx = this._activeTeamContext;
+        if (!ctx) {
+            return;
+        }
+        if (typeof params.step === "number" && params.step > 0) {
+            ctx.step = params.step;
+        }
+        if (typeof params.totalSteps === "number" && params.totalSteps > 0) {
+            ctx.totalSteps = params.totalSteps;
+        }
+        if (typeof params.stepLabel === "string") {
+            ctx.stepLabel = params.stepLabel;
+        }
+        this.emit("teamProgress", {
+            teamName: ctx.teamName,
+            step: ctx.step,
+            totalSteps: ctx.totalSteps,
+            stepLabel: ctx.stepLabel,
+            source: params.source ?? "explicit",
+        });
+    }
+
+    /**
+     * Defensive parser for todo payloads. The SDK shape has drifted across
+     * versions, so we accept either `{todos:[...]}` or the items directly.
+     */
+    private _extractTodos(
+        properties: unknown,
+    ): Array<{ content?: string; status?: string }> | null {
+        if (!properties || typeof properties !== "object") {
+            return null;
+        }
+        const anyProps = properties as Record<string, unknown>;
+        const candidate = Array.isArray(anyProps.todos)
+            ? anyProps.todos
+            : Array.isArray(anyProps.items)
+              ? anyProps.items
+              : Array.isArray(properties)
+                ? (properties as unknown[])
+                : null;
+        if (!candidate) {
+            return null;
+        }
+        return candidate
+            .filter((t): t is Record<string, unknown> => !!t && typeof t === "object")
+            .map((t) => ({
+                content: typeof t.content === "string" ? t.content : undefined,
+                status: typeof t.status === "string" ? t.status : undefined,
+            }));
+    }
+
+    /**
+     * Emit teamEnded and clear the active team context. Idempotent: callers can
+     * safely invoke even when no team is active (no-op in that case).
+     */
+    private _endActiveTeam(reason: "exited" | "user-stopped" | "error" | "completed", error?: string): void {
+        const ctx = this._activeTeamContext;
+        if (!ctx) {
+            return;
+        }
+        this._activeTeamContext = null;
+        this.emit("teamEnded", {
+            teamName: ctx.teamName,
+            ok: reason === "exited" || reason === "completed",
+            reason,
+            error,
+        });
+    }
+
+    /**
+     * 调用 Skill：根据 FORM.json 填写的 args 组装调用消息并发送。
+     * 不切换到 Team 模式；保持当前 agent 模式。
+     *
+     * @returns sessionId
+     */
+    async invokeSkill(params: {
+        skillName: string;
+        args: Record<string, unknown>;
+        forceNewSession?: boolean;
+    }): Promise<{ sessionId: string }> {
+        const { skillName, args, forceNewSession } = params;
+        if (!skillName || typeof skillName !== "string") {
+            throw new Error("skillName 不能为空");
+        }
+
+        console.log("[OpenCodeService] invokeSkill:", { skillName, argKeys: Object.keys(args || {}) });
+
+        // Sanity check: front-end should replace ${var} placeholders before sending.
+        // Any leftover suggests a schema resolver bug — warn loudly but still send,
+        // so the user sees something actionable in the agent output.
+        const unresolved = findUnresolvedPlaceholders(args);
+        if (unresolved.length > 0) {
+            console.warn(
+                "[OpenCodeService] invokeSkill: args contain unresolved ${...} placeholders",
+                { skillName, unresolved },
+            );
+        }
+
+        // 1. 确保有可用 session（forceNewSession 时始终创建新会话）
+        let sessionId = forceNewSession ? null : this._currentSessionId;
+        if (!sessionId) {
+            const dir = this._cwd || process.cwd();
+            console.log("[OpenCodeService] 无活跃 session，创建新 session（cwd=%s）", dir);
+            sessionId = await this.createSession(dir);
+            this.setSessionId(sessionId);
+        }
+
+        // 2. 组装调用 prompt。使用稳定协议格式，便于 agent 端解析。
+        //    /skill-invoke <skillName>
+        //    ```json
+        //    {...args}
+        //    ```
+        let argsJson: string;
+        try {
+            argsJson = JSON.stringify(args ?? {}, null, 2);
+        } catch {
+            argsJson = "{}";
+        }
+        const prompt = `/skill-invoke ${skillName}\n\`\`\`json\n${argsJson}\n\`\`\``;
+
+        try {
+            await this.sendMessage(sessionId, prompt);
+        } catch (err) {
+            console.error("[OpenCodeService] invokeSkill sendMessage 失败:", err);
+            throw err;
+        }
+
+        this.emit("skillInvoked", {
+            skillName,
+            args: args ?? {},
+            sessionId,
+            invokedAt: Date.now(),
+        });
+
+        return { sessionId };
     }
 
     /**
@@ -4641,6 +5194,20 @@ ${skillContent}`;
      * 将条目添加到 ignore 文件（如 .gitignore 或 .opencode/ignore）
      * 如果条目已存在则跳过
      */
+    /**
+     * Execute the team's session-start hook script asynchronously.
+     * Injects CLAUDE_PLUGIN_ROOT so the script can find its own assets.
+     */
+    private async _runSessionStartHook(scriptPath: string, teamDir: string): Promise<void> {
+        console.log("[OpenCodeService] 执行 session-start hook:", scriptPath);
+        await execFileAsync("bash", [scriptPath, "session-start"], {
+            cwd: teamDir,
+            env: { ...process.env, CLAUDE_PLUGIN_ROOT: teamDir },
+            timeout: 30000,
+        });
+        console.log("[OpenCodeService] session-start hook 完成");
+    }
+
     private async _addToIgnoreFile(ignoreFilePath: string, entry: string): Promise<void> {
         try {
             let content = "";
@@ -4669,4 +5236,50 @@ ${skillContent}`;
         await this.shutdown();
         this.removeAllListeners();
     }
+
+    /**
+     * 同步发 SIGTERM 给 server 子进程
+     *
+     * 专供 VS Code extension.ts 的 deactivate() 使用 —— deactivate 不 await 异步函数，
+     * 正常 dispose() 链路（5s SIGTERM→SIGKILL）往往赶不上进程退出。这里直接一次
+     * SIGTERM 让 server 快速开始退出，异步 disposable 里完成 SIGKILL 兜底。
+     */
+    killServerSync(): void {
+        try {
+            const pid = this._serverProcess?.pid;
+            if (pid) {
+                killProcessGroup(pid, "SIGTERM");
+            }
+        } catch {
+            // ignore
+        }
+    }
+}
+
+/**
+ * Recursively scan a value tree for unresolved `${name}` placeholders. The
+ * front-end schema resolver is expected to replace these before sending, so
+ * anything left over is a bug worth surfacing in logs.
+ */
+function findUnresolvedPlaceholders(value: unknown, path: string = ""): string[] {
+    const out: string[] = [];
+    const re = /\$\{[^}]+\}/g;
+    const walk = (v: unknown, p: string): void => {
+        if (typeof v === "string") {
+            const matches = v.match(re);
+            if (matches) {
+                for (const m of matches) {
+                    out.push(p ? `${p}=${m}` : m);
+                }
+            }
+        } else if (Array.isArray(v)) {
+            v.forEach((item, i) => walk(item, `${p}[${i}]`));
+        } else if (v && typeof v === "object") {
+            for (const [k, nested] of Object.entries(v as Record<string, unknown>)) {
+                walk(nested, p ? `${p}.${k}` : k);
+            }
+        }
+    };
+    walk(value, path);
+    return out;
 }

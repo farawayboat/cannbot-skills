@@ -33,13 +33,57 @@ const SKILLS_DOWNLOAD_URL = "https://turing-assitant-config.obs.cn-north-4.myhua
 const SKILLS_VERSION_KEY = "cannbot:skills-version";
 const CURRENT_SKILLS_VERSION = "1.0.0";
 
-const SKILLS_REPO_URL = "https://gitcode.com/cann/skills.git";
+const SKILLS_REPO_URL = "https://gitcode.com/w1694521740/skills_3193";
 const SKILLS_WORKSPACE_DIR = ".cannbot-skills";
+
+const META_BASE_URL = "https://turing-assitant-config.obs.cn-north-4.myhuaweicloud.com/skills/cannbot/metadata";
+const META_LOCAL_DIR = path.join(require("os").homedir(), ".cannbot", "metadata");
+const META_FILE_LIST = [
+  "marketplace.json",
+  "ops/teams/ops-direct-invoke/plugin.json",
+  "ops/teams/ops-code-reviewer/plugin.json",
+  "model/teams/infer-model-optimize-team/plugin.json",
+  "ops/skills/ops-profiling/FORM.json",
+  "ops/skills/ascendc-code-review/FORM.json",
+  "ops/skills/ascendc-env-check/FORM.json",
+  "ops/skills/ascendc-precision-debug/FORM.json",
+  "ops/skills/ascendc-tiling-design/FORM.json",
+  "ops/skills/ascendc-docs-search/FORM.json",
+  "ops/skills/ops-simulator/FORM.json",
+  "ops/skills/ascendc-docs-gen/FORM.json",
+  "ops/skills/ascendc-npu-arch/FORM.json",
+  "ops/skills/ascendc-api-best-practices/FORM.json",
+  "ops/skills/ascendc-st-design/FORM.json",
+  "ops/skills/ascendc-ut-develop/FORM.json",
+  "ops/skills/ascendc-task-focus/FORM.json",
+  "ops/skills/ascendc-whitebox-design/FORM.json",
+  "ops/skills/ascendc-runtime-debug/FORM.json",
+  "model/skills/model-infer-kvcache/FORM.json",
+  "model/skills/model-infer-fusion/FORM.json",
+  "model/skills/model-infer-graph-mode/FORM.json",
+  "model/skills/model-infer-parallel-analysis/FORM.json",
+  "model/skills/model-infer-parallel-impl/FORM.json",
+  "model/skills/model-infer-precision-debug/FORM.json",
+  "model/skills/model-infer-runtime-debug/FORM.json",
+  "model/skills/model-infer-multi-stream/FORM.json",
+  "model/skills/model-infer-prefetch/FORM.json",
+  "model/skills/model-infer-superkernel/FORM.json",
+  "model/skills/model-infer-migrator/FORM.json",
+];
 
 export class SkillsManager {
   private static instance: SkillsManager;
   private context: vscode.ExtensionContext;
   private isDownloading: boolean = false;
+
+  /** 缓存 cloneSkillsRepo 返回的 skillsDir，避免重复 git pull */
+  private _skillsDirCache = new Map<string, string>();
+  /** 缓存 getTeamDir 结果，避免重复解析 marketplace.json */
+  private _teamDirCache = new Map<string, string>();
+  /** 记录已预执行 init.sh 的 team，避免重复执行 */
+  private _initShDone = new Set<string>();
+  /** 预执行是否正在进行 */
+  private _prefetching = false;
 
   private constructor(context: vscode.ExtensionContext) {
     this.context = context;
@@ -82,6 +126,21 @@ export class SkillsManager {
     } finally {
       this.isDownloading = false;
     }
+  }
+
+  public async downloadMetadata(): Promise<void> {
+    console.log(`[SkillsManager] downloadMetadata: ${META_FILE_LIST.length} files from OBS`);
+    for (const rel of META_FILE_LIST) {
+      const url = `${META_BASE_URL}/${rel}`;
+      const dest = path.join(META_LOCAL_DIR, rel);
+      try {
+        await mkdir(path.dirname(dest), { recursive: true });
+        await this.downloadFile(url, dest);
+      } catch (err) {
+        console.warn(`[SkillsManager] downloadMetadata: failed ${rel}:`, (err as Error).message);
+      }
+    }
+    console.log("[SkillsManager] downloadMetadata: done");
   }
 
   private async downloadFile(url: string, outputPath: string, onProgress?: (percent: number) => void): Promise<void> {
@@ -163,6 +222,13 @@ export class SkillsManager {
    * @throws Error if git is not available or clone/pull fails
    */
   public async cloneSkillsRepo(workspaceDir: string): Promise<string> {
+    // 如果缓存命中且目录存在，跳过 clone/pull
+    const cached = this._skillsDirCache.get(workspaceDir);
+    if (cached && await stat(cached).then(() => true).catch(() => false)) {
+      console.log(`[SkillsManager] 使用缓存 skillsDir: ${cached}`);
+      return cached;
+    }
+
     const targetDir = path.join(workspaceDir, SKILLS_WORKSPACE_DIR);
 
     try {
@@ -172,7 +238,9 @@ export class SkillsManager {
       // Check if directory already exists
       try {
         await stat(targetDir);
-        // Directory exists, do git pull
+        // Directory exists — ensure remote matches current URL before pulling
+        // (guards against stale clones pointing at the old repo URL)
+        await execFileAsync("git", ["remote", "set-url", "origin", SKILLS_REPO_URL], { cwd: targetDir });
         console.log(`[SkillsManager] Skills repo exists at ${targetDir}, pulling latest...`);
         await execFileAsync("git", ["pull"], { cwd: targetDir });
         console.log(`[SkillsManager] Git pull completed`);
@@ -183,6 +251,7 @@ export class SkillsManager {
         console.log(`[SkillsManager] Git clone completed`);
       }
 
+      this._skillsDirCache.set(workspaceDir, targetDir);
       return targetDir;
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
@@ -200,78 +269,124 @@ export class SkillsManager {
    */
   public async getAvailableTeams(workspaceDir: string): Promise<TeamInfo[]> {
     console.log(`[SkillsManager] getAvailableTeams called, workspaceDir: ${workspaceDir}`);
-    // Ensure the skills repo is cloned first
-    console.log(`[SkillsManager] calling cloneSkillsRepo...`);
     await this.cloneSkillsRepo(workspaceDir);
     console.log(`[SkillsManager] cloneSkillsRepo done`);
 
+    const skillsRoot = path.join(workspaceDir, SKILLS_WORKSPACE_DIR);
+
+    // Merge plugins from three sources:
+    // 1. OBS-pulled metadata (highest priority — latest, independently updatable)
+    // 2. Bundled plan/skills marketplace (plugin-owned, authoritative fallback)
+    // 3. Cloned skills repo marketplace (third-party, read-only content source)
+    type PluginEntry = { name: string; source: string; description?: string };
+    const pluginMap = new Map<string, PluginEntry>();
+
+    // OBS-pulled marketplace (highest priority — independently updatable)
+    const obsMpPath = path.join(META_LOCAL_DIR, "marketplace.json");
+    try {
+      const raw = await readFile(obsMpPath, "utf-8");
+      const index = JSON.parse(raw) as { plugins?: PluginEntry[] };
+      for (const p of index.plugins ?? []) {
+        if (p.name && p.source) pluginMap.set(p.name, p);
+      }
+    } catch { /* OBS metadata not yet downloaded — continue */ }
+
+    // Cloned marketplace (lower priority — read-only, can't add new teams to it)
+    const clonedMpPath = path.join(skillsRoot, ".claude-plugin", "marketplace.json");
+    try {
+      const raw = await readFile(clonedMpPath, "utf-8");
+      const index = JSON.parse(raw) as { plugins?: PluginEntry[] };
+      for (const p of index.plugins ?? []) {
+        if (p.name && p.source) pluginMap.set(p.name, p);
+      }
+    } catch { /* cloned marketplace missing or malformed — continue */ }
+
+    // Bundled marketplace (higher priority — plugin team maintains this)
+    const bundledMpPath = path.join(this.context.extensionPath, "plan", "skills", ".claude-plugin", "marketplace.json");
+    try {
+      const raw = await readFile(bundledMpPath, "utf-8");
+      const index = JSON.parse(raw) as { plugins?: PluginEntry[] };
+      for (const p of index.plugins ?? []) {
+        if (p.name && p.source) pluginMap.set(p.name, p); // overrides cloned entry
+      }
+    } catch { /* bundled marketplace missing — continue */ }
+
+    if (pluginMap.size > 0) {
+      const teams: TeamInfo[] = [];
+      for (const plugin of pluginMap.values()) {
+        const teamDir = path.resolve(skillsRoot, plugin.source);
+        // Path traversal guard
+        if (!teamDir.startsWith(skillsRoot + path.sep) && teamDir !== skillsRoot) continue;
+        // Team must have init.sh (= activatable) in cloned repo
+        const hasInitSh = await stat(path.join(teamDir, "init.sh")).then(() => true).catch(() => false);
+        if (!hasInitSh) continue;
+        teams.push(await this._readTeamMeta(teamDir, plugin.name, plugin.description));
+      }
+      if (teams.length > 0) {
+        console.log(`[SkillsManager] marketplace-driven: ${teams.length} teams`, JSON.stringify(teams));
+        // 后台预执行 init.sh（不阻塞返回）
+        this._prefetchTeamInitScripts(teams, workspaceDir, skillsRoot).catch(err =>
+          console.warn("[SkillsManager] 预执行 init.sh 失败（忽略）:", err)
+        );
+        return teams;
+      }
+    }
+
+    // Fallback: scan ops/teams/ for repos that predate marketplace.json
+    const legacyTeams = await this._scanLegacyOpsTeams(workspaceDir);
+    if (legacyTeams.length > 0) {
+      const skillsRoot = path.join(workspaceDir, SKILLS_WORKSPACE_DIR);
+      this._prefetchTeamInitScripts(legacyTeams, workspaceDir, skillsRoot).catch(err =>
+        console.warn("[SkillsManager] 预执行 init.sh 失败（忽略）:", err)
+      );
+    }
+    return legacyTeams;
+  }
+
+  /**
+   * Read display metadata for a team from its AGENTS.md frontmatter.
+   * Tries teamDir/AGENTS.md first, then teamDir/.opencode/AGENTS.md.
+   */
+  private async _readTeamMeta(teamDir: string, name: string, fallbackDescription?: string): Promise<TeamInfo> {
+    let displayName = name;
+    let description = fallbackDescription ?? "";
+    const candidates = [
+      path.join(teamDir, "AGENTS.md"),
+      path.join(teamDir, ".opencode", "AGENTS.md"),
+    ];
+    for (const p of candidates) {
+      try {
+        const content = await readFile(p, "utf-8");
+        const fm = this.parseFrontmatter(content);
+        if (fm.name) displayName = fm.name;
+        else if (fm.title) displayName = fm.title;
+        if (fm.description) description = fm.description;
+        break;
+      } catch { /* try next candidate */ }
+    }
+    return { name, displayName, description };
+  }
+
+  /**
+   * Legacy team discovery: scan ops/teams/ for repos without marketplace.json.
+   */
+  private async _scanLegacyOpsTeams(workspaceDir: string): Promise<TeamInfo[]> {
     const teams: TeamInfo[] = [];
     const teamsDir = path.join(workspaceDir, SKILLS_WORKSPACE_DIR, "ops", "teams");
-    console.log(`[SkillsManager] scanning teamsDir: ${teamsDir}`);
-
-    try {
-      // Ensure the teams directory exists
-      await stat(teamsDir);
-    } catch (error) {
-      console.log(`[SkillsManager] Teams directory not found at ${teamsDir}`);
-      return teams;
-    }
-
+    console.log(`[SkillsManager] legacy scan: ${teamsDir}`);
     try {
       const entries = await readdir(teamsDir, { withFileTypes: true });
-      console.log(`[SkillsManager] found ${entries.length} entries in teams dir`);
-
       for (const entry of entries) {
-        if (!entry.isDirectory()) {
-          continue;
-        }
-
+        if (!entry.isDirectory()) continue;
         const teamDir = path.join(teamsDir, entry.name);
-        const initScriptPath = path.join(teamDir, "init.sh");
-        const agentsMdPath = path.join(teamDir, "AGENTS.md");
-
-        // Check if init.sh exists
-        try {
-          await stat(initScriptPath);
-        } catch (error) {
-          // No init.sh, skip this team
-          continue;
-        }
-
-        // Default values
-        let displayName = entry.name;
-        let description = "";
-
-        // Try to read AGENTS.md frontmatter
-        try {
-          const agentsMdContent = await readFile(agentsMdPath, "utf-8");
-          const frontmatter = this.parseFrontmatter(agentsMdContent);
-
-          if (frontmatter.name) {
-            displayName = frontmatter.name;
-          } else if (frontmatter.title) {
-            displayName = frontmatter.title;
-          }
-
-          if (frontmatter.description) {
-            description = frontmatter.description;
-          }
-        } catch (error) {
-          // AGENTS.md not found or error reading, use defaults
-          console.log(`[SkillsManager] No AGENTS.md found for team ${entry.name}, using directory name`);
-        }
-
-        teams.push({
-          name: entry.name,
-          displayName,
-          description,
-        });
+        const hasInitSh = await stat(path.join(teamDir, "init.sh")).then(() => true).catch(() => false);
+        if (!hasInitSh) continue;
+        teams.push(await this._readTeamMeta(teamDir, entry.name));
       }
-    } catch (error) {
-      console.error(`[SkillsManager] Error scanning teams directory:`, error);
+    } catch (e) {
+      console.error(`[SkillsManager] legacy scan failed:`, e);
     }
-
-    console.log(`[SkillsManager] returning ${teams.length} teams:`, JSON.stringify(teams));
+    console.log(`[SkillsManager] legacy scan: ${teams.length} teams`, JSON.stringify(teams));
     return teams;
   }
 
@@ -283,15 +398,114 @@ export class SkillsManager {
    * @returns The absolute path to the team directory
    * @throws Error if teamName contains invalid characters
    */
-  public getTeamDir(workspaceDir: string, teamName: string): string {
-    // Validate teamName to prevent path traversal attacks
-    // Only allow alphanumeric characters, hyphens, and underscores
-    const teamNamePattern = /^[a-zA-Z0-9_-]+$/;
-    if (!teamNamePattern.test(teamName)) {
+  public async getTeamDir(workspaceDir: string, teamName: string): Promise<string> {
+    if (!/^[a-zA-Z0-9_-]+$/.test(teamName)) {
       throw new Error(`Invalid team name: "${teamName}". Team names must contain only letters, numbers, hyphens, and underscores.`);
     }
 
-    return path.join(workspaceDir, SKILLS_WORKSPACE_DIR, "ops", "teams", teamName);
+    const skillsRoot = path.join(workspaceDir, SKILLS_WORKSPACE_DIR);
+
+    // Look up source path from marketplace: OBS first (latest), bundled, then cloned
+    const marketplacePaths = [
+      path.join(META_LOCAL_DIR, "marketplace.json"),
+      path.join(this.context.extensionPath, "plan", "skills", ".claude-plugin", "marketplace.json"),
+      path.join(skillsRoot, ".claude-plugin", "marketplace.json"),
+    ];
+
+    for (const mpPath of marketplacePaths) {
+      try {
+        const raw = await readFile(mpPath, "utf-8");
+        const index = JSON.parse(raw) as { plugins?: Array<{ name: string; source: string }> };
+        const plugin = (index.plugins ?? []).find((p) => p.name === teamName);
+        if (plugin?.source) {
+          const resolved = path.resolve(skillsRoot, plugin.source);
+          // 路径遍历防护：确保解析后路径仍在 skillsRoot 内
+          if (!resolved.startsWith(skillsRoot + path.sep) && resolved !== skillsRoot) {
+            throw new Error(`Invalid source path in marketplace.json for team "${teamName}"`);
+          }
+          return resolved;
+        }
+      } catch (e: any) {
+        if (e.message?.startsWith("Invalid source path")) throw e;
+        // try next marketplace source
+      }
+    }
+
+    throw new Error(
+      `Team "${teamName}" not found. ` +
+      `Add it to the bundled "plan/skills/.claude-plugin/marketplace.json" or ` +
+      `"${SKILLS_WORKSPACE_DIR}/.claude-plugin/marketplace.json".`
+    );
+  }
+
+  /**
+   * 后台预执行所有 team 的 init.sh，创建 teamDir/.opencode/ 目录结构。
+   * init.sh 在各自 teamDir 内运行，互不冲突。
+   * 同时缓存 teamDir 路径供 enterTeamMode 使用。
+   */
+  private async _prefetchTeamInitScripts(teams: TeamInfo[], workspaceDir: string, skillsRoot: string): Promise<void> {
+    if (this._prefetching || teams.length === 0) return;
+    this._prefetching = true;
+    try {
+      // 缓存 skillsRoot（即 cloneSkillsRepo 的返回值）
+      this._skillsDirCache.set(workspaceDir, skillsRoot);
+
+      const batchSize = 3;
+      for (let i = 0; i < teams.length; i += batchSize) {
+        const batch = teams.slice(i, i + batchSize);
+        await Promise.allSettled(batch.map(async team => {
+          const cacheKey = `${workspaceDir}:${team.name}`;
+          try {
+            const teamDir = await this.getTeamDir(workspaceDir, team.name);
+            this._teamDirCache.set(cacheKey, teamDir);
+
+            const initShPath = path.join(teamDir, "init.sh");
+            const openCodeDir = path.join(teamDir, ".opencode");
+            // 跳过已预执行的 team
+            if (this._initShDone.has(cacheKey)) return;
+            // 跳过 .opencode/ 已存在的 team（init.sh 已执行过）
+            if (await stat(openCodeDir).then(() => true).catch(() => false)) {
+              this._initShDone.add(cacheKey);
+              return;
+            }
+            if (await stat(initShPath).then(() => true).catch(() => false)) {
+              await execFileAsync("bash", [initShPath, "project", "opencode"], {
+                cwd: teamDir,
+                timeout: 30000,
+              });
+              this._initShDone.add(cacheKey);
+              console.log(`[SkillsManager] 预执行 init.sh 完成: ${team.name}`);
+            }
+          } catch (err) {
+            console.warn(`[SkillsManager] 预执行 init.sh 失败 (${team.name}):`, (err as Error).message);
+          }
+        }));
+      }
+      console.log(`[SkillsManager] 预执行完成，已处理 ${this._initShDone.size}/${teams.length} 个 team`);
+    } finally {
+      this._prefetching = false;
+    }
+  }
+
+  /**
+   * 从缓存获取 skillsDir。如果缓存命中，enterTeamMode 可跳过 cloneSkillsRepo。
+   */
+  public getSkillsDirCached(workspaceDir: string): string | undefined {
+    return this._skillsDirCache.get(workspaceDir);
+  }
+
+  /**
+   * 从缓存获取 teamDir。如果缓存命中，enterTeamMode 可跳过 getTeamDir。
+   */
+  public getTeamDirCached(workspaceDir: string, teamName: string): string | undefined {
+    return this._teamDirCache.get(`${workspaceDir}:${teamName}`);
+  }
+
+  /**
+   * 检查某个 team 的 init.sh 是否已预执行（teamDir/.opencode/ 存在）。
+   */
+  public isInitShDone(workspaceDir: string, teamName: string): boolean {
+    return this._initShDone.has(`${workspaceDir}:${teamName}`);
   }
 
   /**

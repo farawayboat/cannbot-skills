@@ -1065,6 +1065,531 @@ const handleCheckClaudeCli = async (
 };
 
 // ============================================================================
+// Marketplace Handlers
+// ============================================================================
+
+const handleGetMarketplace = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        const index = await context.marketplaceService.loadIndex();
+        context.postMessage({ type: "marketplaceLoaded", index });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] getMarketplace failed:", error);
+        // Keep the legacy `marketplaceLoaded {index:null}` for stores still
+        // driving Loading/Empty off it, AND push a structured error event for
+        // the 5-state UI to show retry-able failure.
+        context.postMessage({ type: "marketplaceLoaded", index: null, error });
+        context.postMessage({
+            type: "marketplaceError",
+            code: classifyMarketplaceError(err),
+            message: error,
+        });
+    }
+};
+
+function classifyMarketplaceError(err: unknown): "NOT_FOUND" | "PARSE_ERROR" | "IO_ERROR" | "UNKNOWN" {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/not found/i.test(msg)) {
+        return "NOT_FOUND";
+    }
+    if (err instanceof SyntaxError || /JSON/i.test(msg)) {
+        return "PARSE_ERROR";
+    }
+    if (/ENOENT|EACCES|EISDIR|EPERM|EIO/.test(msg)) {
+        return "IO_ERROR";
+    }
+    return "UNKNOWN";
+}
+
+const handleRetryMarketplace = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    // Invalidate caches and re-load. The service's public API doesn't expose
+    // a reload() — re-using loadIndex after the watcher's invalidate() hook is
+    // the intended flow, but here the trigger is an explicit user action so
+    // we call reloadIndex() which forces a fresh disk read.
+    try {
+        const svc = context.marketplaceService as unknown as { reloadIndex?: () => Promise<unknown> };
+        const index = typeof svc.reloadIndex === "function"
+            ? await svc.reloadIndex()
+            : await context.marketplaceService.loadIndex();
+        context.postMessage({ type: "marketplaceLoaded", index });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] retryMarketplace failed:", error);
+        context.postMessage({ type: "marketplaceLoaded", index: null, error });
+        context.postMessage({
+            type: "marketplaceError",
+            code: classifyMarketplaceError(err),
+            message: error,
+        });
+    }
+};
+
+const handleGetTeamDetail = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const teamName = message.teamName as string | undefined;
+    if (!teamName) {
+        context.postMessage({
+            type: "teamDetailLoaded",
+            teamName: null,
+            detail: null,
+            error: "teamName is required",
+        });
+        return;
+    }
+    try {
+        const detail = await context.marketplaceService.getTeamDetail(teamName);
+        context.postMessage({ type: "teamDetailLoaded", teamName, detail });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        context.postMessage({ type: "teamDetailLoaded", teamName, detail: null, error });
+    }
+};
+
+const handleGetSkillForm = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const skillName = message.skillName as string | undefined;
+    console.log(`[handleGetSkillForm] received, skillName="${skillName}"`);
+    if (!skillName) {
+        context.postMessage({
+            type: "skillFormLoaded",
+            skillName: null,
+            form: null,
+            error: "skillName is required",
+        });
+        return;
+    }
+    try {
+        const form = await context.marketplaceService.getSkillForm(skillName);
+        console.log(`[handleGetSkillForm] result for "${skillName}": ${form ? `form(title="${form.title}")` : "null"}`);
+        context.postMessage({ type: "skillFormLoaded", skillName, form });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.error(`[handleGetSkillForm] ERROR for "${skillName}":`, error);
+        context.postMessage({ type: "skillFormLoaded", skillName, form: null, error });
+    }
+};
+
+const handleGetSkillMeta = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const requestId = (message.requestId as string | undefined) ?? "";
+    const skillName = message.skillName as string | undefined;
+    if (!skillName) {
+        context.postMessage({
+            type: "skillMeta",
+            requestId,
+            skillName: null,
+            data: null,
+            error: "skillName is required",
+        });
+        return;
+    }
+    try {
+        const data = await context.marketplaceService.getSkillMeta(skillName);
+        context.postMessage({ type: "skillMeta", requestId, skillName, data });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] getSkillMeta failed:", error);
+        context.postMessage({ type: "skillMeta", requestId, skillName, data: null, error });
+    }
+};
+
+const handlePickDirectory = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const requestId = (message.requestId as string | undefined) ?? "";
+    const options = (message.options as Record<string, unknown> | undefined) ?? {};
+    try {
+        const paths = await context.marketplaceService.pickDirectory({
+            candidates: options.candidates === true,
+            glob: Array.isArray(options.glob) ? (options.glob as string[]) : undefined,
+            maxDepth: typeof options.maxDepth === "number" ? options.maxDepth : undefined,
+            title: typeof options.title === "string" ? options.title : undefined,
+            defaultUri: typeof options.defaultUri === "string" ? options.defaultUri : undefined,
+        });
+        context.postMessage({ type: "directoryPicked", requestId, paths });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        context.postMessage({ type: "directoryPicked", requestId, paths: [], error });
+    }
+};
+
+const handleValidatePath = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const targetPath = message.path as string | undefined;
+    const checks = (message.checks as Record<string, unknown> | undefined) ?? {};
+
+    if (!targetPath) {
+        context.postMessage({
+            type: "pathValidated",
+            path: targetPath ?? "",
+            ok: false,
+            failures: { notExist: true },
+        });
+        return;
+    }
+
+    const normalizedChecks = {
+        mustExist: checks.mustExist === true,
+        shouldBeDirectory: checks.shouldBeDirectory === true,
+        shouldContain: Array.isArray(checks.shouldContain)
+            ? (checks.shouldContain as unknown[]).filter(
+                  (x): x is string => typeof x === "string" && x.length > 0,
+              )
+            : undefined,
+    };
+
+    try {
+        const result = await context.marketplaceService.validatePath(
+            targetPath,
+            normalizedChecks,
+        );
+        context.postMessage({
+            type: "pathValidated",
+            path: targetPath,
+            ok: result.ok,
+            failures: result.failures,
+        });
+    } catch (err) {
+        // Defensive: validatePath swallows its own fs errors; surface anything else
+        // without breaking the form.
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] validatePath failed:", error);
+        context.postMessage({
+            type: "pathValidated",
+            path: targetPath,
+            ok: false,
+            error,
+        });
+    }
+};
+
+// ============================================================================
+// Team / Skill action handlers (Phase 3)
+// ============================================================================
+
+const LAST_SESSION_KEY = "cannbot:lastSession";
+const LAST_SKILL_KEY = "cannbot:lastSkill";
+
+/**
+ * Merge index metadata (displayName/icon) onto a persisted record when we can.
+ * Errors are swallowed: persistence must not fail the user action.
+ */
+async function resolveTeamMeta(
+    context: MessageHandlerContext,
+    teamName: string,
+): Promise<{ displayName?: string; icon?: string; totalSteps?: number }> {
+    try {
+        const index = await context.marketplaceService.loadIndex();
+        const plugin = index?.plugins?.find((p) => p.name === teamName);
+        let totalSteps: number | undefined;
+        try {
+            const detail = await context.marketplaceService.getTeamDetail(teamName);
+            const steps = detail?.workflow?.steps;
+            if (Array.isArray(steps)) {
+                totalSteps = steps.length;
+            }
+        } catch {
+            // 非关键：拿不到 detail 就不带 totalSteps
+        }
+        return {
+            displayName: plugin?.displayName,
+            icon: plugin?.icon,
+            totalSteps,
+        };
+    } catch {
+        return {};
+    }
+}
+
+async function resolveSkillMeta(
+    context: MessageHandlerContext,
+    skillName: string,
+): Promise<{ title?: string; icon?: string }> {
+    try {
+        const index = await context.marketplaceService.loadIndex();
+        const skill = index?.skills?.find((s) => s.name === skillName);
+        return { title: skill?.title, icon: skill?.icon };
+    } catch {
+        return {};
+    }
+}
+
+const handleStartTeam = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const teamName = message.teamName as string | undefined;
+    const directory = (message.directory as string | undefined)
+        ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    const description = message.description as string | undefined;
+
+    if (!teamName) {
+        context.postMessage({ type: "teamStarted", ok: false, error: "缺少 teamName" });
+        return;
+    }
+    if (!directory) {
+        context.postMessage({
+            type: "teamStarted",
+            ok: false,
+            teamName,
+            error: "未指定目录且无工作区",
+        });
+        return;
+    }
+
+    try {
+        const { sessionId, teamDir } = await context.openCodeService.startTeam({
+            teamName,
+            directory,
+            description,
+        });
+
+        // 持久化 lastSession + 推给 webview
+        const meta = await resolveTeamMeta(context, teamName);
+        const displayName = meta.displayName;
+        const totalSteps = meta.totalSteps;
+        const initialStep = totalSteps && totalSteps > 0 ? 1 : undefined;
+        const record = {
+            teamName,
+            teamDisplayName: displayName,
+            teamIcon: meta.icon,
+            directory,
+            description,
+            startedAt: Date.now(),
+            sessionId,
+            step: initialStep,
+            totalSteps,
+        };
+        try {
+            await context.extensionContext.workspaceState.update(LAST_SESSION_KEY, record);
+        } catch (persistErr) {
+            console.warn("[MessageHandler] 持久化 lastSession 失败（忽略）:", persistErr);
+        }
+
+        // 1) 成功结果 — 给 frontend 订阅 teamStarted 用，扁平字段（与 frontend store 对齐）
+        context.postMessage({
+            type: "teamStarted",
+            ok: true,
+            sessionId,
+            mode: "team",
+            teamName,
+            displayName,
+            teamDir,
+            step: initialStep,
+            totalSteps,
+            lastSession: record,
+        });
+        // 2) 只读模式通知 — 用 nested team envelope（与 frontend activeExecutionStore 对齐）
+        context.postMessage({
+            type: "activeModeChanged",
+            mode: "team",
+            team: {
+                teamName,
+                displayName,
+                step: initialStep,
+                totalSteps,
+            },
+            teamDir,
+        });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.error("[MessageHandler] startTeam 失败:", error);
+        context.postMessage({ type: "teamStarted", ok: false, teamName, error });
+    }
+};
+
+const handleInvokeSkill = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const skillName = message.skillName as string | undefined;
+    const args = (message.args as Record<string, unknown> | undefined) ?? {};
+
+    if (!skillName) {
+        context.postMessage({ type: "skillInvoked", ok: false, error: "缺少 skillName" });
+        return;
+    }
+
+    try {
+        const { sessionId } = await context.openCodeService.invokeSkill({ skillName, args, forceNewSession: true });
+
+        const meta = await resolveSkillMeta(context, skillName);
+        const record = {
+            skillName,
+            skillTitle: meta.title,
+            skillIcon: meta.icon,
+            args,
+            invokedAt: Date.now(),
+            sessionId,
+        };
+        try {
+            await context.extensionContext.workspaceState.update(LAST_SKILL_KEY, record);
+        } catch (persistErr) {
+            console.warn("[MessageHandler] 持久化 lastSkill 失败（忽略）:", persistErr);
+        }
+
+        context.postMessage({
+            type: "skillInvoked",
+            ok: true,
+            sessionId,
+            mode: "agent",
+            skillName,
+            args,
+            lastSkill: record,
+        });
+        context.postMessage({ type: "activeModeChanged", mode: "agent" });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.error("[MessageHandler] invokeSkill 失败:", error);
+        context.postMessage({ type: "skillInvoked", ok: false, skillName, error });
+    }
+};
+
+const handleGetActiveMode = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        const snapshot = await context.openCodeService.getActiveMode();
+        if (snapshot.mode === "team" && snapshot.teamName) {
+            // 带上 displayName / totalSteps（从 lastSession 或 marketplace 兜底）
+            const lastSession = context.extensionContext.workspaceState.get(
+                LAST_SESSION_KEY,
+            ) as Record<string, unknown> | undefined;
+            const lastMatches =
+                lastSession && lastSession.teamName === snapshot.teamName ? lastSession : null;
+            let displayName =
+                (lastMatches?.teamDisplayName as string | undefined) ?? undefined;
+            let totalSteps = (lastMatches?.totalSteps as number | undefined) ?? undefined;
+            if (!displayName || totalSteps === undefined) {
+                const meta = await resolveTeamMeta(context, snapshot.teamName);
+                displayName = displayName ?? meta.displayName;
+                totalSteps = totalSteps ?? meta.totalSteps;
+            }
+            context.postMessage({
+                type: "activeModeChanged",
+                mode: "team",
+                team: {
+                    teamName: snapshot.teamName,
+                    displayName,
+                    step: lastMatches?.step as number | undefined,
+                    totalSteps,
+                    stepLabel: lastMatches?.stepLabel as string | undefined,
+                },
+                teamDir: snapshot.teamDir,
+            });
+        } else {
+            context.postMessage({ type: "activeModeChanged", mode: snapshot.mode });
+        }
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] getActiveMode 失败:", error);
+        context.postMessage({ type: "activeModeChanged", mode: "agent", error });
+    }
+};
+
+const handleGetLastSession = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    try {
+        const lastSession = context.extensionContext.workspaceState.get(LAST_SESSION_KEY) ?? null;
+        const lastSkill = context.extensionContext.workspaceState.get(LAST_SKILL_KEY) ?? null;
+        context.postMessage({ type: "lastSessionLoaded", lastSession, lastSkill });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] getLastSession 失败:", error);
+        context.postMessage({
+            type: "lastSessionLoaded",
+            lastSession: null,
+            lastSkill: null,
+            error,
+        });
+    }
+};
+
+const handleStopActiveTask = async (
+    _message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    // Resolve active mode first so we know which failure shape to send back.
+    let mode: "ask" | "agent" | "team" = "agent";
+    try {
+        const snapshot = await context.openCodeService.getActiveMode();
+        mode = snapshot.mode;
+    } catch (err) {
+        console.warn("[MessageHandler] stopActiveTask: getActiveMode failed, assuming agent:", err);
+    }
+
+    const sessionId = context.openCodeService.sessionId;
+    try {
+        if (sessionId) {
+            // stopSession internally emits teamEnded {reason:'user-stopped'} when
+            // a team is active; we still send the mode downgrade below.
+            await context.openCodeService.stopSession(sessionId);
+        }
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        console.warn("[MessageHandler] stopActiveTask: stopSession failed (swallow):", error);
+    }
+
+    // Always nudge the UI back to ask. For a team, PanelProvider's teamEnded
+    // bridge already pushes activeModeChanged; pushing again is idempotent.
+    context.postMessage({ type: "activeModeChanged", mode: "ask" });
+
+    // For skill mode — there's no teamEnded analog, so emit a skillInvoked failure
+    // so the UI can clear any skill-in-progress tag. `skillName` unknown here —
+    // leave it off; the store should clear on ok:false regardless.
+    if (mode === "agent") {
+        context.postMessage({ type: "skillInvoked", ok: false, error: "user-stopped" });
+    } else if (mode === "team") {
+        // teamEnded already dispatched by stopSession → bridge; no extra push.
+        // If stopSession didn't fire (no session), synthesize one for UI parity.
+        if (!sessionId) {
+            context.postMessage({
+                type: "teamEnded",
+                ok: false,
+                reason: "user-stopped",
+            });
+        }
+    }
+};
+
+const handleClearLastSession = async (
+    message: WebviewMessage,
+    context: MessageHandlerContext,
+): Promise<void> => {
+    const scope = (message.scope as string | undefined) ?? "all";
+    try {
+        if (scope === "team" || scope === "all") {
+            await context.extensionContext.workspaceState.update(LAST_SESSION_KEY, undefined);
+        }
+        if (scope === "skill" || scope === "all") {
+            await context.extensionContext.workspaceState.update(LAST_SKILL_KEY, undefined);
+        }
+        context.postMessage({ type: "lastSessionLoaded", lastSession: null, lastSkill: null });
+    } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        context.postMessage({ type: "lastSessionLoaded", error });
+    }
+};
+
+// ============================================================================
 
 // ============================================================================
 // Handler Map
@@ -1158,6 +1683,23 @@ export const messageHandlers: MessageHandlerMap = {
     // State sync handlers
     updateProcessingContext: handleUpdateProcessingContext,
     checkClaudeCli: handleCheckClaudeCli,
+
+    // Marketplace handlers (Team/Skill directory)
+    getMarketplace: handleGetMarketplace,
+    retryMarketplace: handleRetryMarketplace,
+    getTeamDetail: handleGetTeamDetail,
+    getSkillForm: handleGetSkillForm,
+    getSkillMeta: handleGetSkillMeta,
+    pickDirectory: handlePickDirectory,
+    validatePath: handleValidatePath,
+
+    // Team / Skill actions + implicit mode (Phase 3)
+    startTeam: handleStartTeam,
+    invokeSkill: handleInvokeSkill,
+    getActiveMode: handleGetActiveMode,
+    getLastSession: handleGetLastSession,
+    clearLastSession: handleClearLastSession,
+    stopActiveTask: handleStopActiveTask,
 
     // OpenCode handlers
     ...opencodeMessageHandlers,

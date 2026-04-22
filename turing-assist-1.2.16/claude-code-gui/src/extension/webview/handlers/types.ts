@@ -10,6 +10,7 @@
 import * as vscode from "vscode";
 import { ClaudeService } from "../../services/ClaudeService";
 import { ConversationService } from "../../services/ConversationService";
+import { MarketplaceService } from "../../services/MarketplaceService";
 import { MCPService } from "../../services/MCPService";
 import { OpenCodeBuiltInSkillsService } from "../../services/OpenCodeBuiltInSkillsService";
 import { OpenCodeConfigService } from "../../services/OpenCodeConfigService";
@@ -43,6 +44,7 @@ export interface MessageHandlerContext {
     openCodeConfigService?: OpenCodeConfigService;
     openCodeBuiltInSkillsService?: OpenCodeBuiltInSkillsService;
     skillsService: SkillsService;
+    marketplaceService: MarketplaceService;
     // usageService?: UsageService;  // 禁用 API 速率限制功能
 
     // Extension context

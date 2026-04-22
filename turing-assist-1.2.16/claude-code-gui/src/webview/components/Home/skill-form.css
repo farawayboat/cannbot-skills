@@ -1,0 +1,505 @@
+/**
+ * SkillForm styles.
+ *
+ * Tokens match home.css / team-detail.css — only `--vscode-*` and semantic
+ * tokens from globals.css. Brand orange (#ed6e1d / rgba(222,85,19,...)) is
+ * the sanctioned hardcode for the primary CTA glow.
+ */
+
+.skill-form__backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 1000;
+    animation: skill-form-backdrop-in 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__backdrop[data-closing="true"] {
+    animation: skill-form-backdrop-out 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes skill-form-backdrop-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+@keyframes skill-form-backdrop-out {
+    from { opacity: 1; }
+    to   { opacity: 0; }
+}
+
+.skill-form {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100%);
+    max-height: min(640px, calc(100vh - 48px));
+    border-radius: 16px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.35),
+        0 4px 12px rgba(0, 0, 0, 0.15);
+    overflow: hidden;
+    animation: skill-form-pop-in 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__backdrop[data-closing="true"] .skill-form {
+    animation: skill-form-pop-out 180ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes skill-form-pop-in {
+    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes skill-form-pop-out {
+    from { opacity: 1; transform: scale(1); }
+    to   { opacity: 0; transform: scale(0.98); }
+}
+
+.vscode-light .skill-form {
+    background: var(--vscode-editor-background, #ffffff);
+    box-shadow:
+        0 16px 40px rgba(0, 0, 0, 0.12),
+        0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+/* Header ---------------------------------------------------------------- */
+
+.skill-form__header {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 20px 20px 12px 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.skill-form__icon {
+    font-size: 28px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.skill-form__title-group {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.skill-form__title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--foreground);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.skill-form__description {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}
+
+.skill-form__close {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__close:hover {
+    color: var(--foreground);
+    background: var(--surface-2);
+    border-color: var(--border);
+}
+
+/* Body ------------------------------------------------------------------ */
+
+.skill-form__body {
+    padding: 16px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Field reveal/hide: 200ms fade when showWhen toggles visibility. */
+.skill-form__field-enter {
+    animation: skill-form-field-in 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes skill-form-field-in {
+    from { opacity: 0; transform: translateY(-2px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.skill-form__field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.skill-form__field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--foreground);
+    line-height: 1.4;
+}
+
+.skill-form__field-required {
+    color: #e5484d;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.skill-form__field-help {
+    color: var(--muted-foreground);
+    cursor: help;
+    display: inline-flex;
+    align-items: center;
+}
+
+.skill-form__field-control {
+    display: flex;
+    flex-direction: column;
+}
+
+.skill-form__field-error {
+    font-size: 11px;
+    color: #e5484d;
+    line-height: 1.4;
+}
+
+.skill-form__field-caption {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+}
+
+/* Controls -------------------------------------------------------------- */
+
+.skill-form__input,
+.skill-form__textarea,
+.skill-form__select {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    min-height: 36px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.4;
+    font-family: inherit;
+    box-sizing: border-box;
+    transition: border-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.vscode-light .skill-form__input,
+.vscode-light .skill-form__textarea,
+.vscode-light .skill-form__select {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.skill-form__input:hover:not(:disabled),
+.skill-form__textarea:hover:not(:disabled),
+.skill-form__select:hover:not(:disabled) {
+    border-color: rgba(237, 110, 29, 0.4);
+}
+
+.skill-form__input:focus-visible,
+.skill-form__textarea:focus-visible,
+.skill-form__select:focus-visible {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.2);
+}
+
+.skill-form__input[aria-invalid="true"],
+.skill-form__textarea[aria-invalid="true"],
+.skill-form__select[aria-invalid="true"] {
+    border-color: #e5484d;
+    box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.15);
+}
+
+.skill-form__textarea {
+    min-height: 92px;
+    resize: vertical;
+}
+
+.skill-form__textarea--code {
+    font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Select wrapper (native select + chevron) */
+
+.skill-form__select-wrap {
+    position: relative;
+}
+
+.skill-form__select {
+    padding-right: 32px;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    cursor: pointer;
+}
+
+.skill-form__select-icon {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted-foreground);
+    pointer-events: none;
+}
+
+/* Switch (checkbox as pill) */
+
+.skill-form__switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    padding: 6px 0;
+}
+
+.skill-form__switch-input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.skill-form__switch-track {
+    position: relative;
+    display: inline-block;
+    width: 34px;
+    height: 20px;
+    border-radius: 9999px;
+    background: var(--border);
+    transition: background 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__switch-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__switch-input:checked + .skill-form__switch-track {
+    background: var(--accent-primary);
+}
+
+.skill-form__switch-input:checked + .skill-form__switch-track .skill-form__switch-thumb {
+    transform: translateX(14px);
+}
+
+.skill-form__switch-input:focus-visible + .skill-form__switch-track {
+    box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.25);
+}
+
+.skill-form__switch-label {
+    font-size: 12px;
+    color: var(--foreground);
+}
+
+/* Tips block ------------------------------------------------------------ */
+
+.skill-form__tips {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(237, 110, 29, 0.06);
+    border: 1px solid rgba(237, 110, 29, 0.15);
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}
+
+.vscode-light .skill-form__tips {
+    background: rgba(237, 110, 29, 0.05);
+}
+
+.skill-form__tips-icon {
+    flex-shrink: 0;
+    color: var(--accent-primary);
+    margin-top: 1px;
+}
+
+.skill-form__form-error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(229, 72, 77, 0.06);
+    border: 1px solid rgba(229, 72, 77, 0.2);
+    color: #e5484d;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+/* Footer ---------------------------------------------------------------- */
+
+.skill-form__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 20px 16px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface-1);
+}
+
+.vscode-light .skill-form__footer {
+    background: transparent;
+}
+
+.skill-form__cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 80px;
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__cancel:hover {
+    background: var(--surface-2);
+    border-color: rgba(237, 110, 29, 0.25);
+}
+
+.skill-form__submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 120px;
+    height: 36px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    background: var(--accent-gradient);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--accent-glow);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.skill-form__submit:hover:not(:disabled) {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow:
+        0 0 30px rgba(237, 110, 29, 0.4),
+        0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.skill-form__submit:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.skill-form__submit:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    filter: saturate(0.8);
+}
+
+.vscode-light .skill-form__submit {
+    border-color: rgba(0, 0, 0, 0.08);
+    box-shadow:
+        0 2px 6px rgba(222, 85, 19, 0.35),
+        0 1px 2px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.vscode-light .skill-form__submit:hover:not(:disabled) {
+    box-shadow:
+        0 4px 12px rgba(222, 85, 19, 0.45),
+        0 2px 4px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Fallback mode (no FORM.json) ----------------------------------------- */
+
+.skill-form__fallback-hint {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}
+
+/* Loading overlay ------------------------------------------------------- */
+
+.skill-form__loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 48px 0;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skill-form__backdrop,
+    .skill-form,
+    .skill-form__submit,
+    .skill-form__cancel,
+    .skill-form__input,
+    .skill-form__textarea,
+    .skill-form__select,
+    .skill-form__switch-track,
+    .skill-form__switch-thumb,
+    .skill-form__close {
+        animation: none !important;
+        transition: none !important;
+    }
+    .skill-form__submit:hover,
+    .skill-form__cancel:hover {
+        transform: none !important;
+    }
+}

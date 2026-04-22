@@ -3,6 +3,8 @@ export { MessageList } from "./MessageList";
 export { Message } from "./Message";
 export { MessageInput } from "./MessageInput";
 export { JourneyTimeline } from "./JourneyTimeline";
+export { TeamProgressBar } from "./TeamProgressBar";
+export type { TeamProgressBarProps } from "./TeamProgressBar";
 
 export { default as ChatContainerDefault } from "./ChatContainer";
 export { default as MessageListDefault } from "./MessageList";

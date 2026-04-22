@@ -599,93 +599,9 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 mcpStore.importServers(serverConfigs);
             },
 
-            "opencode.sessions": (msg: unknown) => {
-                const data = msg as {
-                    sessions?: Array<{
-                        id: string;
-                        title: string;
-                        directory: string;
-                        time: {
-                            created: number;
-                            updated: number;
-                        };
-                        status?: string;
-                    }>;
-                    error?: string;
-                    forStartup?: boolean;
-                    append?: boolean; // 是否为追加模式（加载更多）
-                };
-
-                if (data.error) {
-                    console.error("[useMessageHandlers] 加载会话列表失败:", data.error);
-                    // 重置加载状态
-                    useOpenCodeStore.getState().setIsLoadingMoreSessions(false);
-                    return;
-                }
-
-                const sessions = data.sessions || [];
-                console.log(
-                    "[useMessageHandlers] 收到 OpenCode 会话列表:",
-                    sessions.length,
-                    "个会话",
-                    "forStartup:",
-                    data.forStartup,
-                    "append:",
-                    data.append,
-                );
-
-                // 将 OpenCode 会话格式转换为 OpenCodeSessionInfo 格式
-                const sessionInfos = sessions.map((s) => ({
-                    sessionId: s.id,
-                    status: (() => {
-                        const statusMap: Record<
-                            string,
-                            (typeof OpenCodeSessionStatus)[keyof typeof OpenCodeSessionStatus]
-                        > = {
-                            idle: OpenCodeSessionStatus.IDLE,
-                            running: OpenCodeSessionStatus.RUNNING,
-                            waiting: OpenCodeSessionStatus.WAITING,
-                            completed: OpenCodeSessionStatus.COMPLETED,
-                            error: OpenCodeSessionStatus.ERROR,
-                        };
-                        return statusMap[s.status || "idle"] || OpenCodeSessionStatus.IDLE;
-                    })(),
-                    title: s.title || "OpenCode Chat",
-                    directory: s.directory || "",
-                    createdAt: s.time?.created || Date.now(),
-                    updatedAt: s.time?.updated || Date.now(),
-                }));
-
-                const store = useOpenCodeStore.getState();
-
-                // forStartup 请求只用于恢复当前会话，不更新会话列表
-                if (data.forStartup) {
-                    console.log(
-                        "[useMessageHandlers] forStartup 请求，只恢复当前会话，不更新会话列表",
-                    );
-                    // 如果有会话且当前没有选中的会话，选择最近的会话
-                    if (sessionInfos.length > 0 && !store.currentSessionId) {
-                        const recentSession = sessionInfos[0];
-                        store.setCurrentSessionId(recentSession.sessionId);
-                        console.log(
-                            "[useMessageHandlers] 自动选择最近会话:",
-                            recentSession.sessionId,
-                        );
-                    }
-                    return;
-                }
-
-                // 根据 append 标志决定使用哪个方法
-                if (data.append) {
-                    // 追加模式：加载更多会话
-                    store.appendSessions(sessionInfos);
-                    console.log("[useMessageHandlers] 会话已追加到 store");
-                } else {
-                    // 非追加模式：替换现有会话列表
-                    store.setSessions(sessionInfos);
-                    console.log("[useMessageHandlers] 会话列表已更新到 store");
-                }
-            },
+            // opencode.sessions is fully handled by ChatView (forStartup / append /
+            // isLoadMore logic lives there). No-op here to avoid double processing.
+            "opencode.sessions": () => {},
 
             // 处理 SSE 会话创建事件（新增会话同步到列表）
             "opencode.sessionCreatedFromSSE": (msg: unknown) => {
@@ -750,6 +666,12 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
                 const store = useOpenCodeStore.getState();
                 store.addSession(sessionInfo);
                 console.log("[useMessageHandlers] SSE 会话已添加到 store:", sessionInfo.sessionId);
+
+                // 将会话设为当前会话，确保后续 messageDelta 能正确渲染
+                if (!s.isFork) {
+                    store.setCurrentSessionId(s.id);
+                    console.log("[useMessageHandlers] SSE 会话已设为当前:", s.id);
+                }
 
                 // 检查是否是 fork 会话（通过 isFork 标记识别）
                 // fork 会话不需要自动加载历史消息，因为前端会在 sessionForked 事件中处理
@@ -1051,6 +973,57 @@ export function useMessageHandlers(deps: MessageHandlerDeps): UseMessageHandlers
             "opencode.providerOAuthCompleted": () => {},
             "opencode.providerConfigUpdated": () => {},
             "opencode.projects": () => {},
+            // 流式消息增量和完成事件由 ChatView 处理
+            "opencode.messageDelta": () => {},
+            "opencode.messageComplete": () => {},
+            "opencode.sessionIdle": () => {},
+            "opencode.sessionInfo": () => {},
+            "opencode.sessionStatusChanged": () => {},
+            "opencode.compactionStarted": () => {},
+            "opencode.compactionCompleted": () => {},
+            "opencode.toolTimeout": () => {},
+            "opencode.permissionRequested": () => {},
+            "opencode.permissionReplied": () => {},
+            "opencode.permissionResolved": () => {},
+            "opencode.questionAsked": () => {},
+            "opencode.messageRemoved": () => {},
+            "opencode.messagePartRemoved": () => {},
+            "opencode.teamModeServerRestarted": () => {},
+            "opencode.teamModeReady": () => {},
+            // 模式切换通知（由 ChatView 处理）
+            "activeModeChanged": () => {},
+            // 会话 diff 更新和项目变更（由 ChatView/useSessionDiff 处理）
+            "opencode.sessionDiff": () => {},
+            "opencode.projectUpdated": () => {},
+
+            // navigateTo：扩展侧发来的导航指令（如登录重定向）
+            "navigateTo": (msg: unknown) => {
+                const data = msg as { path?: string };
+                if (data.path === "/login") {
+                    useUIStore.getState().showError(
+                        "需要登录",
+                        "请先在 CANNBot 扩展中完成登录后再启动 Team / Skill",
+                    );
+                }
+            },
+
+            // Handled by ensureMarketplaceListener() (marketplaceStore module-level listener)
+            "marketplaceLoaded": () => {},
+            "marketplaceError": () => {},
+            "marketplaceInvalidated": () => {},
+            "teamDetailLoaded": () => {},
+            "skillFormLoaded": () => {},
+            "directoryPicked": () => {},
+            "pathValidated": () => {},
+
+            // Handled by ensureSessionListener() (sessionStore module-level listener)
+            "lastSessionLoaded": () => {},
+            "teamStarted": () => {},
+            "skillInvoked": () => {},
+
+            // Handled by useSkillList / SkillsTab component listeners
+            "skillsData": () => {},
+            "skillMeta": () => {},
 
             // Team 模式消息（由 TeamSelector 组件通过 sendMessageAndWait 处理）
             "availableTeams": () => {},

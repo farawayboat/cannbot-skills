@@ -35,10 +35,18 @@ import { useVSCode } from "./hooks/useVSCode";
 import { useAppState } from "./hooks/useAppState";
 import { useAppCallbacks } from "./hooks/useAppCallbacks";
 import { useMessageHandlers } from "./hooks/useMessageHandlers";
+import { ensureMarketplaceListener } from "./stores/marketplaceStore";
+import { ensureSessionListener } from "./stores/sessionStore";
 
 import type { TokenUsage } from "./types";
 import type { ConversationListItem } from "./types/history";
 import { SessionMode, OpenCodeConnectionStatus } from "../shared/types/session";
+
+// Install module-level message listeners before any component mounts so that
+// messages arriving during startup (lastSessionLoaded, marketplaceLoaded, etc.)
+// are not silently dropped even if the consuming components haven't rendered yet.
+ensureMarketplaceListener();
+ensureSessionListener();
 
 function mapMessageToProps(m: ReturnType<typeof useChatStore.getState>["messages"][0]) {
     return {
@@ -172,6 +180,14 @@ export const App: React.FC = () => {
     // 不需要自动加载消息的会话集合（fork 后的新会话）
     const skipAutoLoadMessages = useOpenCodeStore((state) => state.skipAutoLoadMessages);
 
+    // Stable size primitives to avoid Map/Set reference churn in effect deps.
+    // New Map/Set references are created on every Zustand action; using .size
+    // as the dep means the effect only re-runs when the count actually changes,
+    // which is when we'd want to scan for newly unloaded sessions anyway.
+    const opencodeSessionsSize = opencodeSessions.size;
+    const opencodeMessagesSize = opencodeMessages.size;
+    const skipAutoLoadMessagesSize = skipAutoLoadMessages.size;
+
     // 后台加载会话消息数量（用于历史会话列表显示）
     useEffect(() => {
         if (activeMode !== SessionMode.OPENCODE) {
@@ -185,20 +201,23 @@ export const App: React.FC = () => {
         }
 
         // 【关键修复】如果正在创建新会话，不后台加载历史消息
-        const isCreatingNewChat = useOpenCodeStore.getState().isCreatingNewChat;
-        if (isCreatingNewChat) {
+        const storeState = useOpenCodeStore.getState();
+        if (storeState.isCreatingNewChat) {
             console.log("[App] 正在创建新会话，跳过后台加载历史消息");
             return;
         }
 
+        // Read current Maps from store snapshot to avoid stale closure issues.
+        const { sessions: currentSessions, messages: currentMessages, skipAutoLoadMessages: currentSkip } = storeState;
+
         // 找出需要加载消息的会话（没有消息数据且未请求过，且不在跳过列表中）
         const sessionsToLoad: string[] = [];
-        opencodeSessions.forEach((_, sessionId) => {
+        currentSessions.forEach((_, sessionId) => {
             // 跳过 fork 后的新会话（不需要自动加载消息）
-            if (skipAutoLoadMessages.has(sessionId)) {
+            if (currentSkip.has(sessionId)) {
                 return;
             }
-            const messages = opencodeMessages.get(sessionId);
+            const messages = currentMessages.get(sessionId);
             if ((!messages || messages.length === 0) && !loadedMessagesRef.current.has(sessionId)) {
                 sessionsToLoad.push(sessionId);
             }
@@ -238,10 +257,10 @@ export const App: React.FC = () => {
         }
     }, [
         activeMode,
-        opencodeSessions,
-        opencodeMessages,
+        opencodeSessionsSize,
+        opencodeMessagesSize,
         opencodeConnectionStatus,
-        skipAutoLoadMessages,
+        skipAutoLoadMessagesSize,
     ]);
 
     const callbacks = useAppCallbacks({ state, vscode });
@@ -322,8 +341,20 @@ export const App: React.FC = () => {
         postMessage({ type: "checkClaudeCli" });
     }, [setClaudeCliChecking, postMessage]);
 
+    // 防止 requestState 在短时间内被重复发送（restoreState 触发 re-render 导致 postMessage ref 变化）
+    const lastRequestStateRef = React.useRef(0);
+    const requestStateDebounced = React.useCallback(() => {
+        const now = Date.now();
+        if (now - lastRequestStateRef.current < 3000) {
+            return;
+        }
+        lastRequestStateRef.current = now;
+        postMessage({ type: "requestState" });
+    }, [postMessage]);
+
     useEffect(() => {
         if (isVSCode) {
+            lastRequestStateRef.current = Date.now();
             postMessage({ type: "requestState" });
             postMessage({ type: "getSettings" });
         }
@@ -334,12 +365,12 @@ export const App: React.FC = () => {
         if (!isVSCode) return;
 
         const handleFocus = () => {
-            postMessage({ type: "requestState" });
+            requestStateDebounced();
         };
 
         window.addEventListener("focus", handleFocus);
         return () => window.removeEventListener("focus", handleFocus);
-    }, [isVSCode, postMessage]);
+    }, [isVSCode, requestStateDebounced]);
 
     useEffect(() => {
         // 只在 Claude Code 模式下请求会话列表
@@ -417,6 +448,10 @@ export const App: React.FC = () => {
 
     // Handle OpenCode error messages and extension commands
     useEffect(() => {
+        // 防止 newChat 命令在短时间内被重复执行
+        let lastNewChatTime = 0;
+        const NEW_CHAT_DEBOUNCE_MS = 2000;
+
         const handleMessage = (event: MessageEvent) => {
             const message = event.data;
             if (message && message.type === "opencode.error" && message.showConnectionConfig) {
@@ -446,8 +481,14 @@ export const App: React.FC = () => {
                 console.log("[App] 收到 toggleHistory 命令");
                 callbacks.handleToggleHistory();
             }
-            // 处理来自 VSCode 标题栏的 newChat 命令
+            // 处理来自 VSCode 标题栏的 newChat 命令（加去重防洪泛）
             if (message && message.type === "newChat") {
+                const now = Date.now();
+                if (now - lastNewChatTime < NEW_CHAT_DEBOUNCE_MS) {
+                    console.log("[App] 忽略重复 newChat 命令（距上次", now - lastNewChatTime, "ms）");
+                    return;
+                }
+                lastNewChatTime = now;
                 console.log("[App] 收到 newChat 命令");
                 handleNewChatWithMode();
             }

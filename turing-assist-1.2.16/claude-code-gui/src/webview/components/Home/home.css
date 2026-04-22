@@ -1,0 +1,692 @@
+/**
+ * Home module styles.
+ *
+ * Rules: consume only `--vscode-*` / semantic tokens defined in globals.css.
+ * Brand accent (`#ed6e1d`) is the one sanctioned hardcode (+ its rgba variants).
+ * Spacing is pinned to the 4 / 8 / 12 / 16 / 20 / 24 / 32 / 48 step.
+ * Transitions are 200ms cubic-bezier(0.4, 0, 0.2, 1) unless noted.
+ */
+
+.home-page {
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+    padding: 24px 24px 16px 24px;
+    /* contain layout so the ChatContainer's scroll area keeps its geometry */
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.home-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.home-section__header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.home-section__title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--foreground);
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+}
+
+.home-section__hint {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.home-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.home-hero__title {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--foreground);
+    letter-spacing: -0.01em;
+}
+
+.home-hero__subtitle {
+    font-size: 13px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}
+
+/* ==========================================================================
+ * CategoryTabs
+ * ========================================================================== */
+
+.category-tabs {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.category-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.category-tab {
+    position: relative;
+    flex-shrink: 0;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted-foreground);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    transition: color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.4;
+}
+
+.category-tab:hover {
+    color: var(--foreground);
+}
+
+.category-tab[data-active="true"] {
+    color: var(--accent-primary);
+    font-weight: 500;
+}
+
+.category-tab__emoji {
+    font-size: 14px;
+    line-height: 1;
+}
+
+.category-tabs__indicator {
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--accent-gradient);
+    transition:
+        transform 300ms cubic-bezier(0.4, 0, 0.2, 1),
+        width 300ms cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+}
+
+/* ==========================================================================
+ * TeamCard + TeamCardGrid
+ * ========================================================================== */
+
+.team-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Container queries for sidebar widths. */
+@container home (max-width: 600px) {
+    .team-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container home (max-width: 400px) {
+    .team-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.team-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    border-radius: 12px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    color: var(--foreground);
+    cursor: pointer;
+    text-align: left;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    outline: none;
+}
+
+.team-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    background: var(--surface-2);
+    border-color: rgba(237, 110, 29, 0.4);
+}
+
+.team-card:focus-visible {
+    border-color: var(--accent-primary);
+    box-shadow:
+        0 0 0 2px rgba(237, 110, 29, 0.2),
+        0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.team-card__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.team-card__title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+
+.team-card__icon {
+    font-size: 28px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.team-card__title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.team-card__status {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 4px;
+    line-height: 1.4;
+}
+
+.team-card__status[data-status="stable"] {
+    background: rgba(74, 222, 128, 0.1);
+    color: #4ade80;
+    border: 1px solid rgba(74, 222, 128, 0.2);
+}
+
+.team-card__status[data-status="beta"],
+.team-card__status[data-status="preview"] {
+    background: rgba(237, 110, 29, 0.1);
+    color: var(--accent-primary);
+    border: 1px solid rgba(237, 110, 29, 0.2);
+}
+
+.team-card__status[data-status="wip"] {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+}
+
+.team-card__description {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: calc(12px * 1.5 * 2);
+}
+
+.team-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+}
+
+.team-card__meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+}
+
+.team-card__meta-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+}
+
+.team-card__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent-primary);
+    transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-card:hover .team-card__cta {
+    transform: translateX(4px);
+}
+
+.team-card__featured {
+    color: var(--accent-primary);
+    flex-shrink: 0;
+}
+
+/* ==========================================================================
+ * SkillQuickBar + SkillButton
+ * ========================================================================== */
+
+.skill-quickbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Narrow container: scroll horizontally instead of wrapping. */
+@container home (max-width: 600px) {
+    .skill-quickbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        padding-bottom: 4px;
+    }
+    .skill-quickbar::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+.skill-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9999px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    max-width: 200px;
+    flex-shrink: 0;
+}
+
+.skill-button:hover {
+    background: var(--surface-2);
+    border-color: rgba(237, 110, 29, 0.4);
+    color: var(--accent-primary);
+}
+
+.skill-button:active {
+    transform: scale(0.97);
+}
+
+.skill-button__icon {
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.skill-button__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.skill-quickbar__more {
+    color: var(--muted-foreground);
+    border-style: dashed;
+}
+
+.skill-quickbar__more:hover {
+    color: var(--foreground);
+    border-style: solid;
+}
+
+/* ==========================================================================
+ * ContinueLastCard
+ * ========================================================================== */
+
+.continue-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.continue-card:hover {
+    border-color: rgba(237, 110, 29, 0.25);
+}
+
+.continue-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle at 100% 0%,
+        rgba(237, 110, 29, 0.08),
+        transparent 50%
+    );
+    pointer-events: none;
+}
+
+.continue-card__icon {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    line-height: 1;
+    background: rgba(237, 110, 29, 0.1);
+    border: 1px solid rgba(237, 110, 29, 0.2);
+    color: var(--accent-primary);
+}
+
+.continue-card__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.continue-card__title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--foreground);
+    line-height: 1.4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.continue-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+}
+
+.continue-card__meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.continue-card__meta-separator {
+    opacity: 0.5;
+}
+
+.continue-card__cta {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: var(--accent-gradient);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--accent-glow);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.continue-card__cta:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow:
+        0 0 30px rgba(237, 110, 29, 0.4),
+        0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.continue-card__cta:active {
+    transform: translateY(0);
+}
+
+.continue-card__dismiss {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 1;
+}
+
+.continue-card__dismiss:hover {
+    color: var(--foreground);
+    background: var(--surface-2);
+    border-color: var(--border);
+}
+
+/* ==========================================================================
+ * State surfaces (empty / error / loading skeleton).
+ * ========================================================================== */
+
+.home-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 24px;
+    text-align: center;
+    gap: 12px;
+    color: var(--muted-foreground);
+}
+
+.home-state__icon {
+    font-size: 48px;
+    opacity: 0.6;
+    line-height: 1;
+}
+
+.home-state__title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--foreground);
+}
+
+.home-state__hint {
+    font-size: 12px;
+    color: var(--muted-foreground);
+}
+
+.home-state--error {
+    padding: 32px 24px;
+    background: rgba(244, 71, 71, 0.05);
+    border: 1px solid rgba(244, 71, 71, 0.15);
+    border-radius: 12px;
+}
+
+.home-state--error .home-state__icon {
+    color: var(--destructive);
+    opacity: 1;
+}
+
+.home-state__actions {
+    margin-top: 4px;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+}
+
+.home-state__retry {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    background: var(--accent-gradient);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--accent-glow);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.home-state__retry:hover {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+}
+
+.home-skeleton-card {
+    padding: 20px;
+    border-radius: 12px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.home-skeleton-chip {
+    height: 28px;
+    width: 88px;
+    border-radius: 9999px;
+    background: var(--surface-2);
+}
+
+/* ==========================================================================
+ * Light theme adjustments. VS Code exposes `.vscode-light` on the <body>.
+ * Surface tokens built on white-alpha look wrong on light; switch to black-alpha.
+ * ========================================================================== */
+
+.vscode-light .team-card,
+.vscode-light .skill-button,
+.vscode-light .home-skeleton-card {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.vscode-light .team-card:hover,
+.vscode-light .skill-button:hover {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.vscode-light .continue-card {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.vscode-light .team-card__meta-chip {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.vscode-light .home-skeleton-chip {
+    background: rgba(0, 0, 0, 0.06);
+}
+
+.vscode-light .team-card__status[data-status="wip"] {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.vscode-light .team-card,
+.vscode-light .continue-card,
+.vscode-light .home-skeleton-card {
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.vscode-light .team-card:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    border-color: rgba(237, 110, 29, 0.3);
+}
+
+.vscode-light .continue-card:hover {
+    border-color: rgba(237, 110, 29, 0.2);
+}
+
+.vscode-light .team-card__status[data-status="beta"],
+.vscode-light .team-card__status[data-status="preview"] {
+    border-color: rgba(237, 110, 29, 0.15);
+}
+
+.vscode-light .skill-button:hover {
+    border-color: rgba(237, 110, 29, 0.3);
+}
+
+.vscode-light .continue-card::before {
+    background: radial-gradient(
+        circle at 100% 0%,
+        rgba(237, 110, 29, 0.06),
+        transparent 50%
+    );
+}
+
+/* Motion-reduction friendliness. */
+@media (prefers-reduced-motion: reduce) {
+    .team-card,
+    .skill-button,
+    .continue-card,
+    .continue-card__cta,
+    .home-state__retry,
+    .category-tab,
+    .category-tabs__indicator,
+    .team-card__cta {
+        transition: none !important;
+    }
+    .team-card:hover,
+    .continue-card__cta:hover,
+    .home-state__retry:hover {
+        transform: none !important;
+    }
+}

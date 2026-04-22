@@ -748,7 +748,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
 
     // 允许发送的条件：有文本或有附件
     const hasContent = value.trim().length > 0 || attachments.length > 0;
-    const canSend = hasContent && !disabled && !sendDisabled && !isSending && !isGenerating && !isReadingFiles;
+    const canSend = hasContent && !disabled && !sendDisabled && !isSending && !isReadingFiles;
     const showStopButton = isGenerating;
 
     return (
@@ -835,7 +835,7 @@ export const PromptInput = forwardRef<PromptInputHandle, PromptInputProps>(({
                     onCompositionEnd={handleCompositionEnd}
                     onFocus={handleMentionFocus}
                     onBlur={handleMentionBlur}
-                    disabled={disabled || isSending || isGenerating || isReadingFiles}
+                    disabled={disabled || isSending || isReadingFiles}
                     placeholder={isReadingFiles ? "正在读取文件内容..." : placeholder}
                     className={cn(
                         // 与 Chat 模式完全一致的样式

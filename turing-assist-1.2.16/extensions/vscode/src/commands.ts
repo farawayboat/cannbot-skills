@@ -1269,12 +1269,39 @@ export function registerAllCommands(
   vscode.commands.registerCommand("cannbot.getTeamDir", async (workspaceDir: string, teamName: string) => {
     try {
       const skillsManager = getSkillsManager(context);
-      const teamDir = skillsManager.getTeamDir(workspaceDir, teamName);
+      const teamDir = await skillsManager.getTeamDir(workspaceDir, teamName);
       return { success: true, teamDir };
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       console.error("[cannbot.getTeamDir] Failed:", errorMsg);
       return { success: false, error: errorMsg };
     }
+  });
+
+  /**
+   * 从缓存获取 skillsDir（不触发 clone/pull）
+   * 返回: string | undefined
+   */
+  vscode.commands.registerCommand("cannbot.getSkillsDirCached", async (workspaceDir: string) => {
+    const skillsManager = getSkillsManager(context);
+    return skillsManager.getSkillsDirCached(workspaceDir);
+  });
+
+  /**
+   * 从缓存获取 teamDir（不触发 marketplace.json 解析）
+   * 返回: string | undefined
+   */
+  vscode.commands.registerCommand("cannbot.getTeamDirCached", async (workspaceDir: string, teamName: string) => {
+    const skillsManager = getSkillsManager(context);
+    return skillsManager.getTeamDirCached(workspaceDir, teamName);
+  });
+
+  /**
+   * 检查某 team 的 init.sh 是否已预执行
+   * 返回: boolean
+   */
+  vscode.commands.registerCommand("cannbot.isInitShDone", async (workspaceDir: string, teamName: string) => {
+    const skillsManager = getSkillsManager(context);
+    return skillsManager.isInitShDone(workspaceDir, teamName);
   });
 }

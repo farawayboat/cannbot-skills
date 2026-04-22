@@ -5,6 +5,16 @@ import { MCPService } from "./services/MCPService";
 import { PermissionService } from "./services/PermissionService";
 import { PanelProvider } from "./webview/PanelProvider";
 import { WebviewProvider } from "./webview/WebviewProvider";
+import type { OpenCodeService } from "./services/OpenCodeService";
+
+/**
+ * 模块级 OpenCodeService 引用
+ *
+ * VS Code 的 deactivate() 不 await 异步函数，所以正常 dispose() 链路
+ * （SIGTERM→SIGKILL）来不及完成。这里保留一个引用，deactivate 里直接发
+ * 同步 SIGTERM 让 server 进程尽早开始退出，真正的清理交给异步 disposable。
+ */
+let openCodeServiceRef: OpenCodeService | null = null;
 // import { UsageService } from "./services/UsageService";  // 禁用 API 速率限制功能
 import { FileMentionService } from "./services/FileMentionService";
 
@@ -98,6 +108,7 @@ export function activate(context: vscode.ExtensionContext): void {
         mcpService,
         // usageService,  // 禁用 API 速率限制功能
     );
+    openCodeServiceRef = panelProvider.openCodeService;
 
     // Create sidebar webview provider (shares state with panel provider)
     const webviewProvider = new WebviewProvider(context.extensionUri, context, panelProvider);
@@ -269,8 +280,15 @@ export function activate(context: vscode.ExtensionContext): void {
         permissionService,
         mcpService,
         // usageService,  // 禁用 API 速率限制功能
-        // PanelProvider wrapper to dispose all resources including global subscriptions
-        { dispose: () => panelProvider.disposeAll() },
+        // PanelProvider wrapper to dispose all resources including global subscriptions.
+        // 返回 Promise，VS Code 会 await；结合 deactivate() 的同步 SIGTERM 共同保证
+        // OpenCode server 在宿主退出前干净终止。
+        {
+            dispose: (): Promise<void> => {
+                openCodeServiceRef = null;
+                return panelProvider.disposeAll();
+            },
+        },
     );
 
     // outputChannel.appendLine("");
@@ -343,7 +361,16 @@ export async function getClaudePath(): Promise<string> {
 
 /**
  * Extension deactivation
+ *
+ * VS Code 不会 await 这里返回的 Promise/值，所以必须用同步的方式尽快触发
+ * server 进程的退出信号。真正的清理由 context.subscriptions 里的异步
+ * disposable（panelProvider.disposeAll → openCodeService.dispose）完成。
  */
 export function deactivate(): void {
     console.log("Claude Code GUI extension is being deactivated");
+    try {
+        openCodeServiceRef?.killServerSync();
+    } catch (err) {
+        console.warn("[Extension] deactivate SIGTERM 失败:", err);
+    }
 }

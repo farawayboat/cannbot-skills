@@ -77,7 +77,14 @@ export type ExtensionToWebviewMessageType =
     | "opencode.allInstancesDisposed"
     | "sessionModeChanged"
     | "claudeCliSkills"
-    | "claudeCliStatus";
+    | "claudeCliStatus"
+    // Marketplace messages
+    | "marketplaceLoaded"
+    | "teamDetailLoaded"
+    | "skillFormLoaded"
+    | "skillMeta"
+    | "directoryPicked"
+    | "marketplaceInvalidated";
 
 /**
  * Union type of all extension to webview messages
@@ -125,7 +132,14 @@ export type ExtensionToWebviewMessage =
     | OpenCodeAllInstancesDisposedMessage
     | SessionModeChangedMessage
     | ClaudeCliSkillsMessage
-    | ClaudeCliStatusMessage;
+    | ClaudeCliStatusMessage
+    // Marketplace messages
+    | MarketplaceLoadedMessage
+    | TeamDetailLoadedMessage
+    | SkillFormLoadedMessage
+    | SkillMetaMessage
+    | DirectoryPickedMessage
+    | MarketplaceInvalidatedMessage;
 
 /**
  * Base interface for extension to webview messages
@@ -748,7 +762,21 @@ export type WebviewToExtensionMessageType =
     | "switchToOpenCode"
     | "updateProcessingContext"
     | "fetchClaudeCliSkills"
-    | "checkClaudeCli";
+    | "checkClaudeCli"
+    // Marketplace requests
+    | "getMarketplace"
+    | "getTeamDetail"
+    | "getSkillForm"
+    | "getSkillMeta"
+    | "pickDirectory"
+    | "validatePath"
+    | "startTeam"
+    | "invokeSkill"
+    | "getActiveMode"
+    | "getLastSession"
+    | "clearLastSession"
+    | "stopActiveTask"
+    | "retryMarketplace";
 
 /**
  * Union type of all webview to extension messages
@@ -808,7 +836,21 @@ export type WebviewToExtensionMessage =
     | SwitchToOpenCodeRequest
     | UpdateProcessingContextRequest
     | FetchClaudeCliSkillsRequest
-    | CheckClaudeCliRequest;
+    | CheckClaudeCliRequest
+    // Marketplace messages
+    | GetMarketplaceRequest
+    | GetTeamDetailRequest
+    | GetSkillFormRequest
+    | GetSkillMetaRequest
+    | PickDirectoryRequest
+    | ValidatePathRequest
+    | StartTeamRequestMessage
+    | InvokeSkillRequestMessage
+    | GetActiveModeRequest
+    | GetLastSessionRequest
+    | ClearLastSessionRequest
+    | StopActiveTaskRequest
+    | RetryMarketplaceRequest;
 
 /**
  * Base interface for webview to extension messages
@@ -1473,4 +1515,127 @@ export interface ToggleMCPServerRequest extends BaseWebviewMessage {
     name: string;
     /** Enabled state */
     enabled: boolean;
+}
+
+// ============================================================================
+// Marketplace Messages
+// ============================================================================
+
+import type {
+    MarketplaceIndex,
+    PickDirectoryOptions,
+    SkillForm,
+    SkillMeta,
+    TeamDetail,
+} from "../../shared/types/marketplace";
+
+export interface GetMarketplaceRequest extends BaseWebviewMessage {
+    type: "getMarketplace";
+}
+
+export interface GetTeamDetailRequest extends BaseWebviewMessage {
+    type: "getTeamDetail";
+    teamName: string;
+}
+
+export interface GetSkillFormRequest extends BaseWebviewMessage {
+    type: "getSkillForm";
+    skillName: string;
+}
+
+export interface GetSkillMetaRequest extends BaseWebviewMessage {
+    type: "getSkillMeta";
+    requestId: string;
+    skillName: string;
+}
+
+export interface PickDirectoryRequest extends BaseWebviewMessage {
+    type: "pickDirectory";
+    /** Correlation id so concurrent pick calls can be matched to their responses */
+    requestId: string;
+    options?: PickDirectoryOptions;
+}
+
+export interface MarketplaceLoadedMessage extends BaseExtensionMessage {
+    type: "marketplaceLoaded";
+    index: MarketplaceIndex | null;
+    error?: string;
+}
+
+export interface TeamDetailLoadedMessage extends BaseExtensionMessage {
+    type: "teamDetailLoaded";
+    teamName: string | null;
+    detail: TeamDetail | null;
+    error?: string;
+}
+
+export interface SkillFormLoadedMessage extends BaseExtensionMessage {
+    type: "skillFormLoaded";
+    skillName: string | null;
+    form: SkillForm | null;
+    error?: string;
+}
+
+export interface SkillMetaMessage extends BaseExtensionMessage {
+    type: "skillMeta";
+    requestId: string;
+    skillName: string | null;
+    data: SkillMeta | null;
+    error?: string;
+}
+
+export interface DirectoryPickedMessage extends BaseExtensionMessage {
+    type: "directoryPicked";
+    requestId: string;
+    paths: string[];
+    error?: string;
+}
+
+export interface MarketplaceInvalidatedMessage extends BaseExtensionMessage {
+    type: "marketplaceInvalidated";
+}
+
+export interface StartTeamRequestMessage extends BaseWebviewMessage {
+    type: "startTeam";
+    teamName: string;
+    /** Absolute path; extension falls back to workspace root if empty. */
+    directory?: string;
+    description?: string;
+}
+
+export interface InvokeSkillRequestMessage extends BaseWebviewMessage {
+    type: "invokeSkill";
+    skillName: string;
+    args: Record<string, unknown>;
+}
+
+export interface GetActiveModeRequest extends BaseWebviewMessage {
+    type: "getActiveMode";
+}
+
+export interface GetLastSessionRequest extends BaseWebviewMessage {
+    type: "getLastSession";
+}
+
+export interface ClearLastSessionRequest extends BaseWebviewMessage {
+    type: "clearLastSession";
+    scope?: "team" | "skill" | "all";
+}
+
+export interface StopActiveTaskRequest extends BaseWebviewMessage {
+    type: "stopActiveTask";
+}
+
+export interface RetryMarketplaceRequest extends BaseWebviewMessage {
+    type: "retryMarketplace";
+}
+
+export interface ValidatePathRequest extends BaseWebviewMessage {
+    type: "validatePath";
+    path: string;
+    checks: {
+        mustExist?: boolean;
+        shouldBeDirectory?: boolean;
+        shouldContain?: string[];
+    };
 }

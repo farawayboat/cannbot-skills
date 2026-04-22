@@ -1,0 +1,637 @@
+/**
+ * TeamDetail + WorkflowDiagram styles.
+ *
+ * Same token discipline as home.css — only VS Code + semantic tokens, brand
+ * orange (#ed6e1d) is the sanctioned hardcode.
+ */
+
+.team-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 20px 24px 24px 24px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* ---- Header ----------------------------------------------------------- */
+
+.team-detail__header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.team-detail__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-1);
+    color: var(--foreground);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__back:hover {
+    background: var(--surface-2);
+    border-color: rgba(237, 110, 29, 0.4);
+    color: var(--accent-primary);
+}
+
+.team-detail__back:active {
+    transform: translateX(-2px);
+}
+
+.team-detail__title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+}
+
+.team-detail__icon {
+    font-size: 28px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.team-detail__title {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--foreground);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.team-detail__status {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    border-radius: 4px;
+}
+
+.team-detail__status[data-status="stable"] {
+    background: rgba(74, 222, 128, 0.1);
+    color: #4ade80;
+    border: 1px solid rgba(74, 222, 128, 0.2);
+}
+
+.team-detail__status[data-status="beta"],
+.team-detail__status[data-status="preview"] {
+    background: rgba(237, 110, 29, 0.1);
+    color: var(--accent-primary);
+    border: 1px solid rgba(237, 110, 29, 0.2);
+}
+
+.team-detail__status[data-status="wip"] {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+}
+
+.team-detail__description {
+    font-size: 13px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+    margin-top: -12px;
+}
+
+/* ---- Action zone (one-screen visible) ------------------------------- */
+
+.team-detail__action {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 12px;
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+}
+
+.vscode-light .team-detail__action {
+    background: rgba(0, 0, 0, 0.03);
+    border-color: rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+/* Light-theme primary CTA uses directional drop shadow instead of the
+ * dark-theme outer glow, which gets washed out on the pale card background.
+ * Spec: §B.5 (frontend-dev feedback memory).
+ */
+.vscode-light .team-detail__launch {
+    box-shadow:
+        0 2px 6px rgba(222, 85, 19, 0.35),
+        0 1px 2px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border-color: rgba(0, 0, 0, 0.08);
+}
+
+.vscode-light .team-detail__launch:hover:not(:disabled) {
+    box-shadow:
+        0 4px 12px rgba(222, 85, 19, 0.45),
+        0 2px 4px rgba(0, 0, 0, 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.vscode-light .team-detail__launch:disabled {
+    box-shadow: none;
+}
+
+.team-detail__field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+    margin-bottom: 4px;
+}
+
+.team-detail__task {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.team-detail__task-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.team-detail__task-examples {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: var(--accent-primary);
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__task-examples:hover {
+    filter: brightness(1.1);
+}
+
+.team-detail__textarea {
+    width: 100%;
+    min-height: 72px;
+    max-height: 200px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.vscode-light .team-detail__textarea {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.team-detail__textarea:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.2);
+}
+
+.team-detail__examples-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+    overflow: hidden;
+    transition: max-height 300ms cubic-bezier(0.4, 0, 0.2, 1),
+                opacity 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__examples-list[data-open="false"] {
+    max-height: 0;
+    opacity: 0;
+}
+
+.team-detail__examples-list[data-open="true"] {
+    max-height: 240px;
+    opacity: 1;
+}
+
+.team-detail__example {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__example:hover {
+    border-style: solid;
+    border-color: rgba(237, 110, 29, 0.4);
+    background: rgba(237, 110, 29, 0.04);
+}
+
+.team-detail__example-index {
+    color: var(--accent-primary);
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.team-detail__launch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 9999px;
+    background: var(--accent-gradient);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--accent-glow);
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+    align-self: stretch;
+}
+
+.team-detail__launch:hover:not(:disabled) {
+    filter: brightness(1.1);
+    transform: translateY(-1px);
+    box-shadow:
+        0 0 30px rgba(237, 110, 29, 0.4),
+        0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+.team-detail__launch:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+.team-detail__launch:disabled {
+    cursor: not-allowed;
+    filter: grayscale(0.3) brightness(0.7);
+    box-shadow: none;
+}
+
+.team-detail__launch-hint {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    text-align: center;
+    line-height: 1.4;
+}
+
+.team-detail__launch-hint--error {
+    color: var(--destructive);
+    background: rgba(244, 71, 71, 0.06);
+    border: 1px solid rgba(244, 71, 71, 0.15);
+    border-radius: 8px;
+    padding: 8px 12px;
+    text-align: left;
+}
+
+.vscode-light .team-detail__launch-hint--error {
+    background: rgba(244, 71, 71, 0.04);
+    border-color: rgba(244, 71, 71, 0.12);
+}
+
+/* ---- Accordion / Section ------------------------------------------- */
+
+.team-detail__section {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-1);
+    overflow: hidden;
+    transition: border-color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.vscode-light .team-detail__section {
+    background: rgba(0, 0, 0, 0.02);
+}
+
+.team-detail__section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 20px;
+    background: transparent;
+    border: 0;
+    color: var(--foreground);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__section-toggle:hover {
+    background: var(--surface-2);
+}
+
+.team-detail__section-icon {
+    flex-shrink: 0;
+    color: var(--muted-foreground);
+    transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__section-toggle[aria-expanded="true"] .team-detail__section-icon {
+    transform: rotate(90deg);
+    color: var(--accent-primary);
+}
+
+.team-detail__section-title-text {
+    flex: 1;
+}
+
+.team-detail__section-meta {
+    color: var(--muted-foreground);
+    font-weight: 400;
+    font-size: 12px;
+}
+
+.team-detail__section-body {
+    overflow: hidden;
+    max-height: 0;
+    transition: max-height 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.team-detail__section-body[data-open="true"] {
+    max-height: 2000px;
+}
+
+.team-detail__section-inner {
+    padding: 0 20px 20px 20px;
+}
+
+.team-detail__chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.team-detail__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--foreground);
+    line-height: 1.4;
+}
+
+.vscode-light .team-detail__chip {
+    background: rgba(0, 0, 0, 0.04);
+}
+
+.team-detail__chip-icon {
+    font-size: 12px;
+    line-height: 1;
+}
+
+.team-detail__chip-role {
+    color: var(--muted-foreground);
+    font-size: 11px;
+}
+
+.team-detail__empty-hint {
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1.5;
+}
+
+/* ======================================================================
+ * WorkflowDiagram
+ * ====================================================================== */
+
+.workflow-diagram {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    overflow: hidden;
+}
+
+.workflow-diagram__scroll {
+    width: 100%;
+    overflow-x: auto;
+    padding: 8px 4px 16px 4px;
+    scrollbar-width: thin;
+}
+
+.workflow-diagram__canvas {
+    display: flex;
+    align-items: stretch;
+    gap: 48px;
+    min-height: 88px;
+    padding: 12px 0;
+    width: max-content;
+    min-width: 100%;
+}
+
+.workflow-diagram__column {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    align-items: center;
+    min-width: 120px;
+}
+
+.workflow-node {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 16px;
+    min-width: 120px;
+    max-width: 160px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-1);
+    color: var(--foreground);
+    font-size: 12px;
+    text-align: center;
+    cursor: default;
+    transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.vscode-light .workflow-node {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.workflow-node__title {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--foreground);
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+
+.workflow-node__agent {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    line-height: 1.4;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.workflow-node__marker {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    color: var(--muted-foreground);
+    line-height: 1;
+}
+
+.workflow-node__iter {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent-primary);
+    background: var(--card);
+    border: 1.5px solid var(--accent-primary);
+    border-radius: 9999px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Node states ----------------------------------------------------- */
+
+.workflow-node[data-state="running"] {
+    border-color: var(--accent-primary);
+    background: rgba(237, 110, 29, 0.08);
+    box-shadow: 0 0 0 3px rgba(237, 110, 29, 0.15);
+}
+
+.workflow-node[data-state="running"] .workflow-node__marker {
+    color: var(--accent-primary);
+    animation: workflow-pulse 1.5s ease-in-out infinite;
+}
+
+.workflow-node[data-state="completed"] {
+    border-color: rgba(74, 222, 128, 0.5);
+    background: rgba(74, 222, 128, 0.06);
+}
+
+.workflow-node[data-state="completed"] .workflow-node__marker {
+    color: #4ade80;
+}
+
+.workflow-node[data-optional="true"] {
+    border-style: dashed;
+    opacity: 0.9;
+}
+
+.workflow-node:hover {
+    border-color: rgba(237, 110, 29, 0.4);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+@keyframes workflow-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+/* --- SVG connector layer (overlaid on the canvas) -------------------- */
+
+.workflow-diagram__svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+}
+
+.workflow-diagram__edge {
+    stroke: var(--border);
+    stroke-width: 1.5;
+    fill: none;
+    transition: stroke 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.workflow-diagram__edge[data-completed="true"] {
+    stroke: var(--accent-primary);
+}
+
+.workflow-diagram__arrowhead-fill {
+    fill: var(--border);
+}
+
+.workflow-diagram__arrowhead-fill--accent {
+    fill: var(--accent-primary);
+}
+
+.workflow-diagram__positions {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    gap: 48px;
+    padding: 12px 0;
+    width: max-content;
+    min-width: 100%;
+}
+
+.workflow-diagram__empty {
+    padding: 24px 16px;
+    text-align: center;
+    color: var(--muted-foreground);
+    font-size: 12px;
+}

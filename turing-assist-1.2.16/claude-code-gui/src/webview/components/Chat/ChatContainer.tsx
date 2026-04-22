@@ -5,6 +5,8 @@ import type { TodoItem } from "../Tools";
 import { TodoDisplay } from "../Tools";
 import { JourneyTimeline } from "./JourneyTimeline";
 import { MessageInput } from "./MessageInput";
+import { ModeTag } from "./ModeTag";
+import { TeamProgressBar } from "./TeamProgressBar";
 
 interface ChatContainerProps {
     messages: Message[];
@@ -141,6 +143,9 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
 
     return (
         <div className="flex flex-col flex-1 overflow-hidden">
+            <div className="px-4 md:px-6 pt-2">
+                <TeamProgressBar />
+            </div>
             <div className="flex-1 overflow-y-auto scroll-smooth">
                 <JourneyTimeline
                     messages={messages}
@@ -160,7 +165,10 @@ export const ChatContainer: React.FC<ChatContainerProps> = ({
                 )}
 
                 <div className="flex flex-col gap-2">
-                    <ModeSwitcher currentMode="claude" disabled={isProcessing} />
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <ModeTag onStop={isProcessing ? onStop : undefined} />
+                        <ModeSwitcher currentMode="claude" disabled={isProcessing} />
+                    </div>
                     <MessageInput
                         disabled={inputDisabled}
                         disabledPlaceholder={disabledPlaceholder}

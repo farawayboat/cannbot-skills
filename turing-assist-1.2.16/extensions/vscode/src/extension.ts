@@ -75,6 +75,23 @@ export async function activate(context: vscode.ExtensionContext) {
     console.error("下载 Skills 失败:", error);
   });
 
+  skillsManager.downloadMetadata().catch((error) => {
+    console.error("下载元数据失败:", error);
+  });
+
+  // 后台 clone/pull skills 仓到 .cannbot-skills/，供 MarketplaceService 读取 live 数据
+  const triggerSkillsSync = () => {
+    const workDir = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+    if (!workDir) return;
+    skillsManager.cloneSkillsRepo(workDir).catch((err) => {
+      console.warn("[Skills] 后台同步 skills 仓失败（离线或无 git）:", err?.message ?? err);
+    });
+  };
+  triggerSkillsSync();
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeWorkspaceFolders(triggerSkillsSync),
+  );
+
   WeCodeEx.InitWeCode(context);
   WeCodeExs.InitWeCode(context);
   reviewManager = ReviewCommentManager.getInstance();

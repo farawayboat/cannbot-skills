@@ -1,0 +1,221 @@
+/**
+ * FormFields styles.
+ *
+ * Consumed by the generic field controls under SkillForm + anywhere else in
+ * the webview that renders form rows. Token discipline matches home.css —
+ * only `--vscode-*` / semantic tokens, brand orange (#ed6e1d) as sanctioned
+ * hardcode.
+ */
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.form-field__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--foreground);
+    line-height: 1.4;
+}
+
+.form-field__label-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.form-field__required {
+    color: #e5484d;
+    font-weight: 600;
+    margin-left: 2px;
+}
+
+.form-field__help {
+    color: var(--muted-foreground);
+    cursor: help;
+    display: inline-flex;
+    align-items: center;
+}
+
+.form-field__control {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-field__error {
+    font-size: 11px;
+    color: #e5484d;
+    line-height: 1.4;
+}
+
+/* ---------- Inputs -------------------------------------------------------- */
+
+.form-field__input {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    min-height: 36px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.2);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    font-size: 13px;
+    line-height: 1.4;
+    font-family: inherit;
+    box-sizing: border-box;
+    transition: border-color 200ms cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.vscode-light .form-field__input {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.form-field__input:hover:not(:disabled) {
+    border-color: rgba(237, 110, 29, 0.4);
+}
+
+.form-field__input:focus-visible {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 2px rgba(237, 110, 29, 0.2);
+}
+
+.form-field__input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.form-field[data-has-error="true"] .form-field__input {
+    border-color: #e5484d;
+    box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.12);
+}
+
+.form-field[data-has-error="true"] .form-field__input:focus-visible {
+    box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.25);
+}
+
+.form-field__textarea {
+    min-height: 88px;
+    resize: vertical;
+}
+
+.form-field__code {
+    min-height: 120px;
+    font-family: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.form-field__select {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    padding-right: 32px;
+    cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted-foreground) 50%),
+        linear-gradient(135deg, var(--muted-foreground) 50%, transparent 50%);
+    background-position: right 14px top 50%, right 8px top 50%;
+    background-size: 6px 6px;
+    background-repeat: no-repeat;
+}
+
+.vscode-light .form-field__select {
+    /* same token-driven chevron, rendered against the light background */
+}
+
+/* ---------- Checkbox ------------------------------------------------------ */
+
+.form-field__checkbox-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--foreground);
+    line-height: 1.4;
+}
+
+.form-field__checkbox-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent-primary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.form-field__checkbox-row input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.form-field__checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* ---------- Radio --------------------------------------------------------- */
+
+.form-field__radio-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.form-field__radio {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--surface-1);
+    color: var(--foreground);
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 160ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.form-field__radio:hover {
+    border-color: rgba(237, 110, 29, 0.4);
+    color: var(--accent-primary);
+}
+
+.form-field__radio input[type="radio"] {
+    accent-color: var(--accent-primary);
+    cursor: pointer;
+}
+
+.form-field__radio[data-checked="true"] {
+    border-color: var(--accent-primary);
+    background: rgba(237, 110, 29, 0.08);
+    color: var(--accent-primary);
+}
+
+.vscode-light .form-field__radio {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.vscode-light .form-field__radio[data-checked="true"] {
+    background: rgba(237, 110, 29, 0.08);
+}
+
+/* Motion-reduction friendliness. */
+@media (prefers-reduced-motion: reduce) {
+    .form-field__input,
+    .form-field__radio {
+        transition: none !important;
+    }
+}

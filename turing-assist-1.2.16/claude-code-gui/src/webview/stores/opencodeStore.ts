@@ -83,8 +83,16 @@ export const perfMonitor = new SelectorPerfMonitor();
  * OpenCode store state
  */
 export interface OpenCodeState {
-    /** 当前活动的会话 ID */
+    /** 当前活动的会话 ID（向后兼容） */
     currentSessionId: string | null;
+
+    // ========== Phase 2: 多 Tab 并发 ==========
+    /** 已打开的 tab sessionId 列表（按打开顺序） */
+    openTabs: string[];
+    /** 当前激活的 tab（null 表示首页/无选中） */
+    activeTabId: string | null;
+    // ============================================================
+
     /** 所有会话信息 */
     sessions: Map<string, OpenCodeSessionInfo>;
     /** 按会话 ID 分组的消息 */
@@ -206,6 +214,17 @@ export interface OpenCodeState {
      * 参考 palot 的 streamingVersionFamily 实现
      */
     streamingVersions: Map<string, number>;
+
+    // ========== 排队消息 & 生成状态（per-session） ==========
+    /** 每个 session 的生成状态（独立于 session.status，前端立即标记） */
+    generatingSessions: Map<string, boolean>;
+    /** 每个 session 的排队消息队列 */
+    queuedMessagesMap: Map<string, Array<{
+        id: string;
+        originalContent: string;
+        processedContent: string;
+        files?: any[];
+    }>>;
 }
 
 /**
@@ -214,6 +233,12 @@ export interface OpenCodeState {
 export interface OpenCodeActions {
     /** 设置当前会话 ID */
     setCurrentSessionId: (sessionId: string | null) => void;
+    /** 添加已打开的 tab（去重） */
+    addOpenTab: (sessionId: string) => void;
+    /** 移除已打开的 tab，若当前活跃则切到最后一个 */
+    removeOpenTab: (sessionId: string) => void;
+    /** 设置当前激活的 tab */
+    setActiveTabId: (sessionId: string | null) => void;
     /** 添加会话 */
     addSession: (session: OpenCodeSessionInfo) => void;
     /** 更新会话 */
@@ -401,6 +426,22 @@ export interface OpenCodeActions {
     addInputHistory: (input: string) => void;
     /** 获取输入历史记录 */
     getInputHistory: () => string[];
+
+    // ========== 会话生成状态 actions ==========
+    /** 设置指定会话是否正在生成（按 session 隔离） */
+    setSessionGenerating: (sessionId: string, generating: boolean) => void;
+    /** 获取指定会话是否正在生成 */
+    isSessionGenerating: (sessionId: string) => boolean;
+
+    // ========== 会话排队消息 actions ==========
+    /** 向指定会话的队列添加消息 */
+    enqueueMessage: (sessionId: string, message: { id: string; originalContent: string; processedContent: string; files?: any[] }) => void;
+    /** 从指定会话的队列取出并返回第一条消息 */
+    dequeueMessage: (sessionId: string) => { id: string; originalContent: string; processedContent: string; files?: any[] } | undefined;
+    /** 移除指定会话的指定排队消息 */
+    removeQueuedMessage: (sessionId: string, messageId: string) => void;
+    /** 清空指定会话的排队消息 */
+    clearQueuedMessages: (sessionId: string) => void;
 }
 
 /**
@@ -433,6 +474,8 @@ function deserializeMap<T>(obj: Record<string, T> | undefined): Map<string, T> {
 
 const initialState: OpenCodeState = {
     currentSessionId: null,
+    openTabs: [],
+    activeTabId: null,
     sessions: new Map(),
     messages: new Map(),
     connectionStatus: OpenCodeConnectionStatus.DISCONNECTED,
@@ -499,6 +542,17 @@ const initialState: OpenCodeState = {
 
     // 全局输入历史记录（最多 50 条，仅内存存储）
     inputHistory: [],
+
+    // 按 session 隔离的生成状态
+    generatingSessions: new Map<string, boolean>(),
+
+    // 按 session 隔离的排队消息队列
+    queuedMessagesMap: new Map<string, Array<{
+        id: string;
+        originalContent: string;
+        processedContent: string;
+        files?: any[];
+    }>>(),
 };
 
 // ============================================================================
@@ -520,6 +574,29 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
     setCurrentSessionId: (sessionId) => {
         console.log("[opencodeStore] setCurrentSessionId:", sessionId);
         set({ currentSessionId: sessionId });
+    },
+
+    // Phase 2: 多 Tab 并发
+    addOpenTab: (sessionId) => {
+        set((state) => {
+            if (state.openTabs.includes(sessionId)) return state;
+            return { openTabs: [...state.openTabs, sessionId] };
+        });
+    },
+
+    removeOpenTab: (sessionId) => {
+        set((state) => {
+            const newTabs = state.openTabs.filter((id) => id !== sessionId);
+            const newActiveTabId =
+                state.activeTabId === sessionId
+                    ? (newTabs.length > 0 ? newTabs[newTabs.length - 1] : null)
+                    : state.activeTabId;
+            return { openTabs: newTabs, activeTabId: newActiveTabId };
+        });
+    },
+
+    setActiveTabId: (sessionId) => {
+        set({ activeTabId: sessionId, currentSessionId: sessionId });
     },
 
     addSession: (session) => {
@@ -839,6 +916,69 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
 
     getInputHistory: () => {
         return get().inputHistory;
+    },
+
+    setSessionGenerating: (sessionId, generating) => {
+        set((state) => {
+            const newMap = new Map(state.generatingSessions);
+            if (generating) {
+                newMap.set(sessionId, true);
+            } else {
+                newMap.delete(sessionId);
+            }
+            return { generatingSessions: newMap };
+        });
+    },
+
+    isSessionGenerating: (sessionId) => {
+        return get().generatingSessions.get(sessionId) === true;
+    },
+
+    enqueueMessage: (sessionId, message) => {
+        set((state) => {
+            const newMap = new Map(state.queuedMessagesMap);
+            const queue = newMap.get(sessionId) || [];
+            newMap.set(sessionId, [...queue, message]);
+            return { queuedMessagesMap: newMap };
+        });
+    },
+
+    dequeueMessage: (sessionId) => {
+        const state = get();
+        const queue = state.queuedMessagesMap.get(sessionId);
+        if (!queue || queue.length === 0) return undefined;
+        const [first, ...rest] = queue;
+        const newMap = new Map(state.queuedMessagesMap);
+        if (rest.length === 0) {
+            newMap.delete(sessionId);
+        } else {
+            newMap.set(sessionId, rest);
+        }
+        set({ queuedMessagesMap: newMap });
+        return first;
+    },
+
+    removeQueuedMessage: (sessionId, messageId) => {
+        set((state) => {
+            const queue = state.queuedMessagesMap.get(sessionId);
+            if (!queue) return state;
+            const newQueue = queue.filter((m: { id: string }) => m.id !== messageId);
+            const newMap = new Map(state.queuedMessagesMap);
+            if (newQueue.length === 0) {
+                newMap.delete(sessionId);
+            } else {
+                newMap.set(sessionId, newQueue);
+            }
+            return { queuedMessagesMap: newMap };
+        });
+    },
+
+    clearQueuedMessages: (sessionId) => {
+        set((state) => {
+            const newMap = new Map(state.queuedMessagesMap);
+            newMap.delete(sessionId);
+            return { queuedMessagesMap: newMap };
+        });
     },
 
     addMessage: (sessionId, message) => {
@@ -1259,6 +1399,9 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
                 hasMoreSessions: true,
                 isLoadingMoreSessions: false,
                 messagesPagination: new Map(),
+                // Phase 2: tab 状态不持久化，Reload 后从空开始
+                openTabs: [],
+                activeTabId: null,
             }),
         }
     )
@@ -1269,35 +1412,47 @@ export const useOpenCodeStore = create<OpenCodeStore>()(
 // ============================================================================
 
 /**
- * 选择当前会话的订阅钩子
+ * 选择当前会话的订阅钩子（Phase 2: 优先用 activeTabId）
  */
 export const useCurrentOpenCodeSession = () => {
     return useOpenCodeStore((state) => {
-        if (!state.currentSessionId) return null;
+        const activeId = state.activeTabId || state.currentSessionId;
+        if (!activeId) return null;
         // 安全地获取 session，处理 Map 和普通对象两种情况
         if (state.sessions instanceof Map) {
-            return state.sessions.get(state.currentSessionId) || null;
+            return state.sessions.get(activeId) || null;
         }
-        return (state.sessions as Record<string, OpenCodeSessionInfo>)[state.currentSessionId] || null;
+        return (state.sessions as Record<string, OpenCodeSessionInfo>)[activeId] || null;
     });
 };
 
 /**
- * 选择当前会话消息的订阅钩子
+ * 选择当前会话消息的订阅钩子（Phase 2: 优先用 activeTabId）
  */
 export const useCurrentOpenCodeMessages = () => {
     return useOpenCodeStore((state) => {
-        if (!state.currentSessionId) return [];
+        const activeId = state.activeTabId || state.currentSessionId;
+        if (!activeId) return [];
         // 安全地获取 messages，处理 Map 和普通对象两种情况
         if (state.messages instanceof Map) {
-            return state.messages.get(state.currentSessionId) || [];
+            return state.messages.get(activeId) || [];
         }
-        return (state.messages as Record<string, OpenCodeMessage[]>)[state.currentSessionId] || [];
+        return (state.messages as Record<string, OpenCodeMessage[]>)[activeId] || [];
     });
 };
 
-/**
- * 选择连接状态的订阅钩子
+// Phase 2: 多 Tab 并发
+/** 获取已打开的 tab 列表 */
+export const useOpenTabs = () => {
+    return useOpenCodeStore((state) => state.openTabs);
+};
+
+/** 获取当前激活的 tab ID */
+export const useActiveTabId = () => {
+    return useOpenCodeStore((state) => state.activeTabId);
+};
+
+/** 选择连接状态的订阅钩子
  */
 export const useOpenCodeConnectionStatus = () => {
     return useOpenCodeStore((state) => state.connectionStatus);
