@@ -575,11 +575,34 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 - \`Read\`, \`Write\`, \`Edit\`, \`Bash\` → Your native tools
 - \`skill\` tool → OpenCode's native \`skill\` tool`;
 
+  // Tell the LLM how to translate the relative paths in skill docs to
+  // shell-friendly env vars vs. tool-friendly absolute paths.
+  let envGuide = '';
+  if (teamName === 'pypto-op-orchestrator') {
+    envGuide = `## Environment Variables (auto-injected into every shell call)
+
+- \`$PYPTO_DIR\` → ${path.join(teamDir, 'pypto')} (set only after the background clone finishes)
+
+When you see relative paths like \`pypto/...\` in the skill docs:
+- **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
+- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+  } else {
+    envGuide = `## Environment Variables (auto-injected into every shell call)
+
+- \`$ASC_DEVKIT_DIR\` → ${path.join(teamDir, 'asc-devkit')} (set only after the background clone finishes)
+
+When you see relative paths like \`asc-devkit/docs/api/context/...\` in the skill docs:
+- **In Bash tool commands**: prefer \`"$ASC_DEVKIT_DIR"/docs/api/context/...\` over \`asc-devkit/...\`. The CWD has no \`asc-devkit/\` symlink unless the user explicitly opted in.
+- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+  }
+
   return `${CONTEXT_TAG_OPEN}
 You are CANNBot - ${orchestratorIdentity}.
 Active team: ${teamName}
 
 ${pathGuide}
+
+${envGuide}
 
 ${toolMapping}
 
@@ -771,6 +794,19 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       const ref = firstUser.parts[0];
       const basePart = ref && ref.type === 'text' ? ref : {};
       firstUser.parts.unshift({ ...basePart, type: 'text', text: bootstrap });
+    },
+
+    // Expose cache-absolute paths to every shell invocation (Bash tool,
+    // command bash blocks, PTY) so scripts and the LLM can locate the
+    // devkit / pypto repos without symlinks in the user's cwd. Cheap
+    // statSync per call; degrades gracefully if the background clone has
+    // not landed yet (the next bash call will pick it up).
+    'shell.env': async (_input, output) => {
+      if (!contextTeamDir) return;
+      const devkitDir = path.join(contextTeamDir, 'asc-devkit');
+      const pyptoDir = path.join(contextTeamDir, 'pypto');
+      if (isUsableClone(devkitDir)) output.env.ASC_DEVKIT_DIR = devkitDir;
+      if (isUsableClone(pyptoDir)) output.env.PYPTO_DIR = pyptoDir;
     }
   };
 };
