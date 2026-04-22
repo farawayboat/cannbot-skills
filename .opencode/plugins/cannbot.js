@@ -641,36 +641,33 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const contextTeamDir = teamDir || resolveTeam(DEFAULT_TEAM);
   const contextTeamName = effectiveTeam || DEFAULT_TEAM;
 
-  // Kick off the heavy external-repo clone in the background at plugin init,
-  // fire-and-forget. Nothing in the hot path awaits this, so the first user
-  // message is not blocked by network I/O. When the clone settles we finalize
-  // the symlink; if it fails, the path guide still contains absolute paths —
-  // dependent scripts will surface a clear "not found" error when actually
-  // invoked by the user.
-  //
-  // `repoReadyPromise` is exposed via the plugin's returned object so callers
-  // (skills, tests) may optionally `await` it before touching `asc-devkit/`
-  // or `pypto/`. Failure is swallowed here (already logged inside cloneRepo);
-  // the promise always resolves to a boolean.
-  const repoReadyPromise = (async () => {
-    if (!contextTeamDir) return false;
-    try {
-      const ensure = contextTeamName === 'pypto-op-orchestrator'
-        ? ensurePyptoRepo
-        : ensureAscDevkit;
-      return Boolean(await ensure(contextTeamName));
-    } catch (e) {
-      warn(`background repo setup failed: ${e.message}`);
-      return false;
-    }
-  })();
-  // Prevent unhandledRejection if the host ever swallows our internal catches.
-  repoReadyPromise.catch(() => { /* already logged */ });
+  // External repos (asc-devkit / pypto) are cloned at *install* time by
+  // scripts/postinstall.mjs into ~/.cache/cannbot/<team>/. Plugin init is
+  // intentionally network-free: starting opencode in an unrelated cwd must
+  // not kick off any clone. When the cache is already warm, shell.env below
+  // exposes the paths as env vars; when it is cold (fresh machine, offline
+  // install, or --ignore-scripts), shell.env lazily triggers a one-shot
+  // memoized clone the first time a shell command actually references the
+  // devkit/pypto paths.
+  let _lazyClonePromise = null;
+  const ensureTeamRepoLazy = () => {
+    if (!contextTeamDir) return null;
+    if (_lazyClonePromise) return _lazyClonePromise;
+    const ensure = contextTeamName === 'pypto-op-orchestrator'
+      ? ensurePyptoRepo
+      : ensureAscDevkit;
+    _lazyClonePromise = (async () => {
+      try { return Boolean(await ensure(contextTeamName)); }
+      catch (e) { warn(`lazy repo setup failed: ${e.message}`); return false; }
+    })();
+    // Allow a retry after failure: clear the cached promise when it resolves
+    // to false (clone didn't land) so the next shell call can try again.
+    _lazyClonePromise.then((ok) => { if (!ok) _lazyClonePromise = null; },
+                             () => { _lazyClonePromise = null; });
+    return _lazyClonePromise;
+  };
 
   return {
-    // Expose for programmatic awaits (tests, skills that need the clone).
-    repoReadyPromise,
-
     // Register skills directory and inject agent configs for discovery.
     config: async (config) => {
       config.skills = config.skills || {};
@@ -714,15 +711,40 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
 
     // Expose cache-absolute paths to every shell invocation (Bash tool,
     // command bash blocks, PTY) so scripts and the LLM can locate the
-    // devkit / pypto repos without symlinks in the user's cwd. Cheap
-    // statSync per call; degrades gracefully if the background clone has
-    // not landed yet (the next bash call will pick it up).
-    'shell.env': async (_input, output) => {
+    // devkit / pypto repos without symlinks in the user's cwd.
+    //
+    // Normal path: postinstall already populated ~/.cache/cannbot/<team>/,
+    // so we just advertise the paths as env vars — zero network.
+    //
+    // Fallback path: postinstall was skipped (--ignore-scripts, offline, or
+    // host install flow that bypasses npm scripts). When the LLM issues a
+    // bash command that actually references the devkit/pypto paths, trigger
+    // a one-shot memoized clone. First command may not see the env var yet
+    // (clone runs in background); the next shell call naturally picks it up.
+    'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-      if (isUsableClone(devkitDir)) output.env.ASC_DEVKIT_DIR = devkitDir;
-      if (isUsableClone(pyptoDir)) output.env.PYPTO_DIR = pyptoDir;
+
+      const devkitReady = isUsableClone(devkitDir);
+      const pyptoReady = isUsableClone(pyptoDir);
+      if (devkitReady) output.env.ASC_DEVKIT_DIR = devkitDir;
+      if (pyptoReady) output.env.PYPTO_DIR = pyptoDir;
+
+      // Lazy fallback: only clone when the command actually needs the repo.
+      if (devkitReady && pyptoReady) return;
+      const cmd = typeof input?.command === 'string' ? input.command : '';
+      if (!cmd) return;
+
+      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR|\basc[-_]?devkit\b/i.test(cmd);
+      const wantsPypto = !pyptoReady && contextTeamName === 'pypto-op-orchestrator'
+        && /\$PYPTO_DIR|\bpypto\b/i.test(cmd);
+
+      if (wantsDevkit || wantsPypto) {
+        // Fire-and-forget: first command is not blocked; memoized so the
+        // clone runs at most once per session.
+        ensureTeamRepoLazy();
+      }
     }
   };
 };
