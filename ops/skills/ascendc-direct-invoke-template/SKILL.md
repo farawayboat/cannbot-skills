@@ -7,6 +7,11 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 本 skill 提供两条独立的样例：**Vector 类**（element-wise，以 Add 为代表）与 **Cube/Matmul 类**（矩阵乘法）。根据用户算子类型先路由到对应模板，再按其注释修改。
 
+## 场景路由
+
+- 如果是 **mxfp8 matmul + eltwise 融合场景**，请查看 `references/matmul_fusion_guide.md`。
+- 如果不是该融合场景，继续阅读后续部分。
+
 ## 路由决策
 
 | 用户需求 | 选择模板 | 典型特征 |
