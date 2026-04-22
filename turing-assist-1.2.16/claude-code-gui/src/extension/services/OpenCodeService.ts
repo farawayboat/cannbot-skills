@@ -4685,8 +4685,11 @@ ${skillContent}`;
                 }
             }
 
-            // 4c. AGENTS.md：多路候选，按优先级依次尝试
-            const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
+            // 4c. AGENTS.md：symlink 到 <workDir>/AGENTS.md（OpenCode 原生扫描路径）
+            // OpenCode server 启动时仅扫描 <workDir>/AGENTS.md 和 ~/.config/opencode/AGENTS.md，
+            // 之前放在 <workDir>/.opencode/AGENTS.md 的 symlink 不会被扫到，导致靠 system prompt
+            // 硬指令让 LLM 主动 Read 的 workaround（见 opencode-prompts.ts 旧实现）。
+            const workspaceAgentsMdPath = path.join(workDir, "AGENTS.md");
             const agentsMdBackupPath = workspaceAgentsMdPath + ".pre-team-backup";
             await this._prepareSymlinkTarget(workspaceAgentsMdPath, agentsMdBackupPath);
             const agentsMdCandidates = [
@@ -4705,8 +4708,17 @@ ${skillContent}`;
             // 4d. 将 .cannbot-skills/ 加入 ignore，防止 AI 看到其他 team
             await this._addToIgnoreFile(path.join(workDir, ".gitignore"), ".cannbot-skills/");
             await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), ".cannbot-skills/");
+            // AGENTS.md 现位于 <workDir>/ 根目录（由 OpenCode 原生扫描注入 system prompt），
+            // 加入 OpenCode 内部 ignore 可避免 AI 在会话里把它当普通文件 Read/Edit 污染 symlink。
+            // 故意不加到 .gitignore：是否把 AGENTS.md 纳入版本控制由用户项目约定决定。
+            await this._addToIgnoreFile(path.join(workspaceOpenCodeDir, "ignore"), "AGENTS.md");
 
             // 4e. 异步执行 session-start hook（克隆参考仓库等，不阻塞 team 进入）
+            // TODO(R4): hook 脚本内部第 2 段输出的 `additional_context` JSON 仅被 Claude Code
+            // 的 hook 系统消费；OpenCode 模式下这段 stdout 无处被读，只有第 1 段（ensure
+            // asc-devkit 克隆+清洗）作为纯副作用仍然有用。待 R4 channel 切换评估时决定：
+            // 拆分为 "opencode-session-start" / "claude-session-start" 两个脚本，或改为 hook 内
+            // 自行判断协议后写入 AGENTS.md 扩展段。
             const runHookScript = path.join(teamDir, ".claude-plugin", "hooks", "run-hook.cmd");
             if (await existsAsync(runHookScript)) {
                 this._runSessionStartHook(runHookScript, teamDir).catch((e: any) =>
@@ -4841,7 +4853,8 @@ ${skillContent}`;
             } catch { /* 不存在，忽略 */ }
 
             // 3. 移除 AGENTS.md 符号链接，恢复备份
-            const workspaceAgentsMdPath = path.join(workspaceOpenCodeDir, "AGENTS.md");
+            // 位置：<workDir>/AGENTS.md（OpenCode 原生扫描路径，与 enterTeamMode 4c 对称）
+            const workspaceAgentsMdPath = path.join(workDir, "AGENTS.md");
             try {
                 const stat = await lstatAsync(workspaceAgentsMdPath);
                 if (stat.isSymbolicLink()) await unlinkAsync(workspaceAgentsMdPath);

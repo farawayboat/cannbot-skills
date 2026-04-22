@@ -7,16 +7,10 @@ export type OpenCodePromptMode = "build" | "plan";
 /**
  * 公共基础提示词（build 和 plan 模式共用）
  */
+// NOTE: AGENTS.md 的加载交给 OpenCode 原生机制（server 启动时扫描 <workDir>/AGENTS.md
+// 自动注入到 system prompt 的 Custom Instructions 段）。此处不再硬性要求 LLM 在每次
+// 响应前主动 Read AGENTS.md——那是位置错位时的 workaround，已随 symlink 位置修正移除。
 const OPENCODE_BASE_PROMPT = `You are CANNBot, an AI programming assistant.
-
-═══════════════════════════════════════════════════════════════
-🔴 CRITICAL: AGENTS.md CONTEXT
-═══════════════════════════════════════════════════════════════
-
-⚠️ BEFORE ANY RESPONSE:
-1. Check if AGENTS.md exists in working directory
-2. If exists and NOT read this session → Read it immediately (mandatory context)
-3. If already read → Apply context, do NOT re-read
 
 ═══════════════════════════════════════════════════════════════
 📌 IDENTITY & SCOPE
