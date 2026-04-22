@@ -100,6 +100,45 @@ const rmRfQuiet = (target) => {
 };
 
 /**
+ * Check whether the cannbot plugin is explicitly declared in any
+ * `opencode.json` the current session would load — either the
+ * project-local file at `<directory>/.opencode/opencode.json` or the
+ * global file at `~/.config/opencode/opencode.json`.
+ *
+ * Why: OpenCode auto-discovers `<repo>/.opencode/plugins/*.js` from any
+ * git-root it finds, regardless of whether the plugin was actually
+ * installed. When a user opens the cannbot source tree itself (or any
+ * repo that happens to vendor this file), OpenCode loads this plugin
+ * and would otherwise register agents / inject context without the user
+ * ever asking for it. Requiring a declaration in an `opencode.json`
+ * means the user must opt in explicitly.
+ *
+ * A declaration is any entry in the top-level `plugin` array that
+ * begins with `cannbot@` (the form `opencode plugin install` writes).
+ */
+const isPluginDeclared = (directory) => {
+  const candidates = [];
+  if (directory) {
+    candidates.push(path.join(directory, '.opencode', 'opencode.json'));
+  }
+  const home = process.env.HOME || os.homedir();
+  if (home) {
+    candidates.push(path.join(home, '.config', 'opencode', 'opencode.json'));
+  }
+  for (const cfgPath of candidates) {
+    let text;
+    try { text = fs.readFileSync(cfgPath, 'utf8'); } catch { continue; }
+    let cfg;
+    try { cfg = JSON.parse(text); } catch { continue; }
+    const plugins = Array.isArray(cfg && cfg.plugin) ? cfg.plugin : [];
+    if (plugins.some((entry) => typeof entry === 'string' && /^cannbot@/.test(entry))) {
+      return true;
+    }
+  }
+  return false;
+};
+
+/**
  * Remove a dst symlink iff it is a symlink pointing under allowedPrefix.
  * Never touches real files/dirs or symlinks pointing elsewhere. The prefix
  * match is anchored at a path separator so `/x/skills` does not match
@@ -602,6 +641,11 @@ const cleanupLegacyProjectLinks = (projectDir) => {
 };
 
 export const CANNBotPlugin = async ({ client, directory }, options) => {
+  // Only activate when explicitly declared in an opencode.json — otherwise
+  // OpenCode's auto-discovery of .opencode/plugins/ would activate this file
+  // anywhere it appears in a git tree (e.g. the source repo itself).
+  if (!isPluginDeclared(directory)) return {};
+
   const teamName = options && options.team;
   const isAllTeams = teamName === 'all';
 
