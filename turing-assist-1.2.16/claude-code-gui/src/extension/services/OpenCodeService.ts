@@ -35,6 +35,12 @@ import {
     readOwnLock,
     deleteLockFile,
 } from "../utils/opencodeLockfile";
+import {
+    computeAllowList,
+    matchAny,
+    readCannbotManifest,
+    readUserAllowlist,
+} from "./teamAllowlist";
 
 /**
  * OpenCode 启动流程类型化错误
@@ -2107,9 +2113,19 @@ export class OpenCodeService extends EventEmitter {
             const result = await this._client.app.agents();
             const data = (result.data ?? []) as any[];
             console.log("[OpenCodeService] getAgents 原始数据:", JSON.stringify(data, null, 2));
-            // 过滤：非隐藏 + (primary/all 模式 或 内置 agent)
+
+            // Team 模式白名单过滤（manifest-driven）
+            // - 非 team 模式（manifest=null）：taskPatterns=["*"]，退化为现状
+            // - team 模式：非 builtIn agent 必须在 manifest.installed_agents ∪ userAllow.agents 内
+            // - builtIn === true：豁免白名单（否则 general-purpose 等内置 agent 在 team 下失效）
+            const manifest = await readCannbotManifest(this._cwd || process.cwd());
+            const userAllow = await readUserAllowlist();
+            const { taskPatterns } = computeAllowList(manifest, userAllow);
+
+            // 过滤：非隐藏 + (primary/all 模式 或 内置 agent) + (builtIn 豁免 或 命中白名单)
             return data
                 .filter((a) => !a.hidden && ((a.mode === "primary" || a.mode === "all") || a.builtIn))
+                .filter((a) => a.builtIn === true || matchAny(a.name, taskPatterns))
                 .map((a) => ({
                     name: a.name,
                     title: a.title,
@@ -2573,7 +2589,29 @@ ${skillContent}`;
         }
 
         console.log(`[OpenCodeService] 总共发现 ${allSkills.size} 个 skills`);
-        return Array.from(allSkills.values());
+
+        // Team 模式白名单过滤（manifest-driven）
+        // - 非 team 模式（manifest=null）：skillPatterns=["*"]，退化为现状
+        // - team 模式：skill 必须在 manifest.installed_skills ∪ userAllow.skills 内
+        // 注意：本过滤仅管 UI 展示；OpenCode server 端的 skill tool 触发由
+        // enterTeamMode 写入的 .opencode/opencode.json.permission.skill 兜底（改动 2）。
+        // 两层共存，不可二选一（见 R4-前置bug诊断.md L3）。
+        const manifest = await readCannbotManifest(cwd);
+        const userAllow = await readUserAllowlist();
+        const { skillPatterns } = computeAllowList(manifest, userAllow);
+
+        if (!manifest) {
+            return Array.from(allSkills.values()); // 非 team：退化为现状
+        }
+
+        const filtered = Array.from(allSkills.values()).filter((s) =>
+            matchAny(s.name, skillPatterns),
+        );
+        console.log(
+            `[OpenCodeService] team 白名单过滤后 ${filtered.length} 个 skills` +
+                `（patterns: ${JSON.stringify(skillPatterns)}）`,
+        );
+        return filtered;
     }
 
     /**
