@@ -9,6 +9,7 @@ permission:
   read: allow
   write: allow
   glob: allow
+disable-model-invocation: true
 ---
 
 # GitCode Issue 助手
