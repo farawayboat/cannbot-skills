@@ -1,6 +1,6 @@
-# Transpose 类算子场景路由
+# Conversion 类算子场景路由
 
-> 本文档用于**场景判定**和**策略选择**。整体上按 transpose 子场景逐步补充；当前已经展开的是 **small-channel transpose** 这一支。
+> 本文档用于**场景判定**和**策略选择**。整体上按 conversion 子场景逐步补充；当前已经展开的是 **small-channel transpose** 这一支。
 
 **当前已覆盖场景**：
 - `small-channel transpose`

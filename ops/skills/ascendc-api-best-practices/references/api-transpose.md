@@ -145,4 +145,4 @@ DataCopyPad(yGm[gmOffset], outLocal, copyParams);
 - `api-buffer.md`：TQue / TBuf 规划
 - `api-precision.md`：Cast 与混合精度规则
 - `api-pipeline.md`：流水同步
-- `/ascendc-tiling-design/references/transpose/patterns.md`：transpose 的场景路由和 tiling 设计
+- `/ascendc-tiling-design/references/conversion/patterns.md`：conversion 场景下的 transpose 路由和 tiling 设计
