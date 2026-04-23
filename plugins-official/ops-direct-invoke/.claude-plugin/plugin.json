@@ -9,7 +9,7 @@
   "repository": "https://gitcode.com/yanhf/cann_skills",
   "license": "MIT",
   "dependencies": [
-    "ascendc-skills"
+    "ops-direct-invoke-skills"
   ],
   "agents": [
     "./agents/ascendc-kernel-architect.md",
