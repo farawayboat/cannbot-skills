@@ -107,7 +107,6 @@ skills/teams/ops-registry-invoke/
 │   │   ├── ascendc-ops-architect/
 │   │   ├── ascendc-ops-developer/
 │   │   ├── ascendc-ops-tester/
-│   │   └── ascendc-ops-reviewer/
 │   └── AGENTS.md         # Agent 配置
 ├── init.sh               # 初始化脚本
 ├── quickstart.md         # 本文档
@@ -146,11 +145,11 @@ CANNBot 采用分阶段开发工作流，确保算子开发质量：
 ```
 阶段一：需求与设计
     ↓ ⛔CP1确认
-阶段二：开发（双轨道并行：算子代码 + ST用例）
+阶段二：开发（A1-Main + B 并行 → A2 → 汇合验证）
     ↓ ⛔CP2确认
 阶段三：验收（精度 + 性能）
     ↓ ⚪CP3确认
-阶段四：上库（代码检视 + 开发总结）
+✅ 完成
 ```
 
 每个阶段完成后才能进入下一阶段，详见 AGENTS.md。
@@ -162,7 +161,6 @@ CANNBot 采用分阶段开发工作流，确保算子开发质量：
 ```
 ops/add_custom/
 ├── CMakeLists.txt              # 编译配置文件
-├── README.md                   # 算子使用说明
 ├── docs/                       # 设计文档目录
 │   ├── LOG.md                  # 开发日志
 │   ├── REQUIREMENTS.md         # 需求分析文档
@@ -195,7 +193,6 @@ ops/add_custom/
 | `ascendc-ops-architect` | 需求分析、方案设计 | 阶段一 |
 | `ascendc-ops-developer` | 算子代码开发、UT 开发 | 阶段二 |
 | `ascendc-ops-tester` | ST 用例开发、测试验收 | 阶段二、阶段三 |
-| `ascendc-ops-reviewer` | 代码检视 | 阶段四 |
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-env-check` | 环境检查 | NPU 设备查询 |
 
@@ -242,5 +239,5 @@ bash init.sh --help
 1. 算子仓模式适合生产级算子开发，包含完整 aclnn 接口和测试用例
 2. 环境搭建核心两步：克隆仓库 → 执行 init.sh
 3. `opencode` 是核心交互指令
-4. 采用分阶段开发工作流，确保开发质量
+4. 采用分阶段开发工作流（设计→开发→验收），确保开发质量
 5. 产出物符合算子仓规范，可直接贡献代码

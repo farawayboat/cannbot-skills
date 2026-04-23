@@ -6,7 +6,7 @@
 
 ## 阶段表格
 
-**轨道代号**：A1-Main (主线代码) | A1-P (穿刺验证) | A2 (UT开发) | B (ST用例)
+**轨道代号**：A1-Main (主线代码) | A2 (UT开发) | B (ST用例)
 
 | 大阶段 | 子阶段 | 轨道 | 主要任务 | 输入文件 | 输出文件 | 输出位置 |
 |--------|--------|------|----------|----------|----------|----------|
@@ -16,18 +16,13 @@
 | | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `ops/{operator_name}/docs/` |
 | | 1.4 测试设计 | - | 设计测试用例（与1.3并行） | REQUIREMENTS.md | TEST.md | `ops/{operator_name}/docs/` |
 | | | | | | 测试用例.csv + 覆盖度报告 | `ops/{operator_name}/tests/st/testcases/` |
-| **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `ops/{operator_name}/` |
-| | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `ops/{operator_name}/` |
-| | Phase 1-2 | **A1-P** | 穿刺验证 | DESIGN.md | 穿刺工程 + RESULT.md | `ops/{operator_name}/probe/` |
-| | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | ST用例开发 | TEST.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
-| **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `ops/{operator_name}/tests/reports/` |
-| | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `ops/{operator_name}/tests/reports/` |
+| **第二阶段：开发** | A1-Main | A1-Main | 主线代码开发 | DESIGN.md | 算子代码 | `ops/{operator_name}/` |
+| | A2 | A2 | UT用例开发 | TEST.md | UT测试代码 | `ops/{operator_name}/tests/ut/` |
+| | B | B | ST用例开发 | TEST.md | ST测试代码 | `ops/{operator_name}/tests/st/` |
+| **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | integration-report.md | `ops/{operator_name}/tests/reports/` |
+| | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | acceptance-report.md | `ops/{operator_name}/tests/reports/` |
 | **第三阶段：验收** | 3.1 精度验收 | - | 执行精度验证 | ST代码 + 测试用例 | precision-report.md | `ops/{operator_name}/docs/` |
 | | 3.2 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `ops/{operator_name}/docs/` |
-| **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `ops/{operator_name}/` |
-| | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `ops/{operator_name}/docs/` |
-| | 4.3 开发总结 | - | 总结输出文档 | 所有文档 | aclnn{OperatorName}.md（更新）+ LOG.md | `ops/{operator_name}/` |
 
 ---
 
@@ -58,17 +53,13 @@ TEST.md
 | **第二阶段** | 算子代码 | `ops/{operator_name}/` |
 | | 问题记录 | `ops/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `ops/{operator_name}/tests/ut/test-report.md` |
-| | 汇合验证报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-integration-report.md` |
-| | 迭代验收报告（迭代N） | `ops/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
+| | 汇合验证报告 | `ops/{operator_name}/tests/reports/integration-report.md` |
+| | 验收报告 | `ops/{operator_name}/tests/reports/acceptance-report.md` |
 | **第三阶段** | 最终精度验收报告 | `ops/{operator_name}/docs/precision-report.md` |
 | | 最终性能验收报告 | `ops/{operator_name}/docs/performance-report.md` |
-| **第四阶段** | 算子 README | `ops/{operator_name}/README.md` |
-| | 调用示例 | `ops/{operator_name}/examples/` |
-| | 代码检视报告 | `ops/{operator_name}/docs/review-report.md` |
 
 **报告命名规则**：
 - `*-report.md` (小写+连字符) = 最终交付报告，放 `docs/`
-- `iter{N}-*-report.md` = 中间态报告，放 `tests/reports/`
 - `integration` = 开发联调（汇合验证），侧重"ST在NPU上精度验证通过"，禁止仅编译通过或CPU Mock通过
 - `acceptance` = 正式验收，侧重"功能是否达标"
 
@@ -79,10 +70,6 @@ TEST.md
 ```
 {operator_name}/
 ├── CMakeLists.txt
-├── README.md
-├── examples/                            # 调用示例
-│   ├── test_aclnn_{operator_name}.cpp   # aclnn调用示例
-│   └── test_geir_{operator_name}.cpp    # 图模式调用示例
 ├── op_host/
 │   ├── {operator_name}_def.cpp
 │   ├── {operator_name}_infershape.cpp
@@ -98,13 +85,9 @@ TEST.md
 │   │       ├── L0_test_cases.csv
 │   │       ├── L1_test_cases.csv
 │   │       └── L*_coverage_report.yaml
- │   └── reports/                           # 中间态报告
-│       ├── iter1-integration-report.md    # 迭代一联调
-│       ├── iter1-acceptance-report.md     # 迭代一验收
-│       ├── iter2-integration-report.md
-│       ├── iter2-acceptance-report.md
-│       └── iter3-integration-report.md
-│       └── iter3-acceptance-report.md
+│   └── reports/
+│       ├── integration-report.md    # 汇合验证
+│       └── acceptance-report.md     # 开发验收
 ├── issues/                              # 问题解决记录
 │   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
 │   └── ...
@@ -114,10 +97,8 @@ TEST.md
     ├── aclnn{OperatorName}.md             # aclnnAPI 接口文档
     ├── DESIGN.md                          # 详细设计
     ├── TEST.md                            # 测试设计
-    ├── PLAN.md                            # 迭代计划
     ├── precision-report.md                # 最终精度验收
-    ├── performance-report.md              # 最终性能验收（可选）
-    └── review-report.md                   # 代码检视报告
+    └── performance-report.md              # 最终性能验收（可选）
 ```
 
 ---
