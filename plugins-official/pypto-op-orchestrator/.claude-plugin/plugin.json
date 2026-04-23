@@ -9,7 +9,7 @@
   "repository": "https://gitcode.com/yanhf/cann_skills",
   "license": "MIT",
   "dependencies": [
-    "pypto-skills"
+    "ops-skills"
   ],
   "agents": [
     "./agents/pypto-op-analyst.md",

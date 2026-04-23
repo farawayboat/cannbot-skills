@@ -131,7 +131,7 @@ step1_summary=""
 step1_warns=""
 if [ "$TOOL" = "opencode" ]; then
     # OpenCode: directory-level symlink for skills (auto-scan)
-    src="$ASCEND_AGENT_ROOT/skills/ascendc"
+    src="$ASCEND_AGENT_ROOT/skills"
     dst="$CANNBOT_DIR/skills"
     if [ -d "$src" ]; then
         [ -e "$dst" ] || [ -L "$dst" ] && rm -rf "$dst"
@@ -198,7 +198,7 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Auto-scan: skills/, agents/"
 else
     # Claude: create per-skill discovery symlinks
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills/ascendc"
+    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills
@@ -273,7 +273,7 @@ else
 fi
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
-    python3 "$ASCEND_AGENT_ROOT/skills/ascendc/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+    python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
 fi
 
 # --- Step 5: Generate brand manifest (silent) ---

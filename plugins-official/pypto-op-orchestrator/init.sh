@@ -134,14 +134,14 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: per-item symlinks for skills
     mkdir -p "$CANNBOT_DIR/skills"
     # Pre-clean existing skill symlinks
-    for skill_dir in "$ASCEND_AGENT_ROOT/skills/pypto"/*/; do
+    for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         target="$CANNBOT_DIR/skills/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
     skill_count=0
-    for skill_dir in "$ASCEND_AGENT_ROOT/skills/pypto"/*/; do
+    for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         ln -sfn "$(realpath "$skill_dir")" "$CANNBOT_DIR/skills/$name"
@@ -199,7 +199,7 @@ if [ "$TOOL" = "opencode" ]; then
     ok "Auto-scan: skills/, agents/"
 else
     # Claude: create per-skill discovery symlinks
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills/pypto"
+    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills

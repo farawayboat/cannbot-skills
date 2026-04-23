@@ -6,29 +6,15 @@
   },
   "plugins": [
     {
-      "name": "ascendc-skills",
-      "source": "./ops/skills/ascendc",
-      "description": "Ascend C 算子开发 Skills 集（20 个 Skill）。API 文档检索、精度调试、性能采集、Tiling 设计、环境检查、代码审查等。",
+      "name": "ops-skills",
+      "source": "./ops/skills",
+      "description": "Ascend C / PyPTO 算子开发共享 Skills 合集（28 个 Skill）。API 文档检索、精度调试、性能采集、Tiling 设计等，供各 Team Plugin 共用。",
       "version": "1.0.0",
       "author": {
         "name": "CANNBot"
       },
       "keywords": [
         "ascendc",
-        "skills",
-        "shared"
-      ],
-      "category": "skills"
-    },
-    {
-      "name": "pypto-skills",
-      "source": "./ops/skills/pypto",
-      "description": "PyPTO 算子开发 Skills 集（8 个 Skill）。API 探索、Golden 生成、需求理解、算子设计与开发、性能调优、精度调试。",
-      "version": "1.0.0",
-      "author": {
-        "name": "CANNBot"
-      },
-      "keywords": [
         "pypto",
         "skills",
         "shared"
@@ -38,7 +24,7 @@
     {
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
-      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。自动依赖 ascendc-skills。",
+      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。自动依赖 ops-skills。",
       "version": "1.1.0",
       "author": {
         "name": "CANNBot"
@@ -51,13 +37,13 @@
       ],
       "category": "development",
       "dependencies": [
-        "ascendc-skills"
+        "ops-skills"
       ]
     },
     {
       "name": "pypto-op-orchestrator",
       "source": "./plugins-official/pypto-op-orchestrator",
-      "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。自动依赖 pypto-skills。",
+      "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。自动依赖 ops-skills。",
       "version": "1.1.0",
       "author": {
         "name": "CANNBot"
@@ -70,7 +56,7 @@
       ],
       "category": "development",
       "dependencies": [
-        "pypto-skills"
+        "ops-skills"
       ]
     },
     {
