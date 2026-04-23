@@ -1,0 +1,11 @@
+{
+  "brand": "CANNBot",
+  "version": "1.0.0",
+  "team": "ops-direct-invoke",
+  "level": "project",
+  "tool": "opencode",
+  "installed_skills": ["ascendc-api-best-practices", "ascendc-code-review", "ascendc-direct-invoke-template", "ascendc-docs-gen", "ascendc-docs-search", "ascendc-env-check", "ascendc-npu-arch", "ascendc-precision-debug", "ascendc-registry-invoke-to-direct-invoke", "ascendc-runtime-debug", "ascendc-st-design", "ascendc-task-focus", "ascendc-tiling-design", "ascendc-ut-develop", "ascendc-whitebox-design", "ops-precision-standard", "ops-profiling", "ops-simulator", "pypto-api-explore", "pypto-golden-generate", "pypto-intent-understand", "pypto-op-design", "pypto-op-develop", "pypto-op-perf-tune", "pypto-precision-compare", "pypto-precision-debug"],
+  "installed_agents": ["ascendc-kernel-architect.md", "ascendc-kernel-developer.md", "ascendc-kernel-reviewer.md"],
+  "brand_dir": "/mnt/workspace/gitCode/cann/tmp/cann-skills/plugins-official/ops-direct-invoke/.opencode",
+  "install_time": "2026-04-23T09:00:00Z"
+}
