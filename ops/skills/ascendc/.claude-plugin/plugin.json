@@ -1,6 +1,6 @@
 {
-  "name": "ops-skills",
-  "description": "Ascend C / PyPTO 算子开发共享 Skills 合集。包含 API 文档检索、精度调试、性能采集、Tiling 设计等全领域 Skill，供各 Team Plugin 按需使用。",
+  "name": "ascendc-skills",
+  "description": "Ascend C 算子开发 Skills 集。包含 API 文档检索、精度调试、性能采集、Tiling 设计、环境检查、代码审查等，供 Ascend C 算子开发 Team 使用。",
   "version": "1.0.0",
   "author": {
     "name": "CANNBot"
@@ -28,14 +28,6 @@
     "./ops-precision-standard",
     "./ops-profiling",
     "./ops-simulator",
-    "./pypto-api-explore",
-    "./pypto-golden-generate",
-    "./pypto-intent-understand",
-    "./pypto-op-design",
-    "./pypto-op-develop",
-    "./pypto-op-perf-tune",
-    "./pypto-precision-compare",
-    "./pypto-precision-debug",
     "./torch-ascendc-op-extension"
   ]
 }

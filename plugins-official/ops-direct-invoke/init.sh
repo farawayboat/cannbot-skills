@@ -28,7 +28,6 @@ BRAND="cannbot"
 VERSION="1.0.0"
 
 # --- Team-specific filters ---
-EXCLUDED_SKILL="ascendc-custom-op-template"
 INCLUDED_AGENT_PATTERN="ascendc-kernel-*"
 
 show_banner() {
@@ -132,7 +131,7 @@ step1_summary=""
 step1_warns=""
 if [ "$TOOL" = "opencode" ]; then
     # OpenCode: directory-level symlink for skills (auto-scan)
-    src="$ASCEND_AGENT_ROOT/skills"
+    src="$ASCEND_AGENT_ROOT/skills/ascendc"
     dst="$CANNBOT_DIR/skills"
     if [ -d "$src" ]; then
         [ -e "$dst" ] || [ -L "$dst" ] && rm -rf "$dst"
@@ -198,8 +197,8 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude: create per-skill discovery symlinks (with exclusion filter)
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
+    # Claude: create per-skill discovery symlinks
+    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills/ascendc"
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills
@@ -214,7 +213,6 @@ else
     for skill_dir in "$SKILLS_SRC"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        [ "$name" = "$EXCLUDED_SKILL" ] && continue
         target="$DISCOVERY/$name"
         ln -sfn "$(realpath "$skill_dir")" "$target"
         link_count=$((link_count + 1))
@@ -275,7 +273,7 @@ else
 fi
 
 if [ -d "$ASC_DEVKIT_DIR" ]; then
-    python3 "$ASCEND_AGENT_ROOT/skills/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
+    python3 "$ASCEND_AGENT_ROOT/skills/ascendc/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
 fi
 
 # --- Step 5: Generate brand manifest (silent) ---
@@ -343,7 +341,6 @@ done
 if [ "$TOOL" = "claude" ] && [ -d "$DISCOVERY" ]; then
   expected=$(ls -d "$SKILLS_SRC"/*/ 2>/dev/null | wc -l)
   actual=$link_count
-  [ -n "$EXCLUDED_SKILL" ] && [ -d "$SKILLS_SRC/$EXCLUDED_SKILL" ] && expected=$((expected - 1))
   if [ "$actual" -ne "$expected" ]; then
     health_errors="${health_errors}\n  ${YELLOW}⚠${NC} Skill discovery mismatch: $actual/$expected"
   fi

@@ -1,0 +1,21 @@
+{
+  "name": "pypto-skills",
+  "description": "PyPTO 算子开发 Skills 集。包含 API 探索、Golden 生成、需求理解、算子设计、算子开发、性能调优、精度对比和精度调试。",
+  "version": "1.0.0",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/yanhf/cann_skills",
+  "repository": "https://gitcode.com/yanhf/cann_skills",
+  "license": "MIT",
+  "skills": [
+    "./pypto-api-explore",
+    "./pypto-golden-generate",
+    "./pypto-intent-understand",
+    "./pypto-op-design",
+    "./pypto-op-develop",
+    "./pypto-op-perf-tune",
+    "./pypto-precision-compare",
+    "./pypto-precision-debug"
+  ]
+}

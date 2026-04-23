@@ -29,7 +29,6 @@ VERSION="1.0.0"
 
 # --- Team-specific filters ---
 EXCLUDED_SKILL=""
-INCLUDED_SKILL_PATTERN="pypto-*"
 INCLUDED_AGENT_PATTERN="pypto-op-*"
 
 show_banner() {
@@ -132,21 +131,19 @@ mkdir -p "$CANNBOT_DIR"
 step1_summary=""
 step1_warns=""
 if [ "$TOOL" = "opencode" ]; then
-    # OpenCode: per-item symlinks for skills (whitelist filtered)
+    # OpenCode: per-item symlinks for skills
     mkdir -p "$CANNBOT_DIR/skills"
     # Pre-clean existing skill symlinks
-    for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
+    for skill_dir in "$ASCEND_AGENT_ROOT/skills/pypto"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         target="$CANNBOT_DIR/skills/$name"
         [ -e "$target" ] || [ -L "$target" ] && rm -rf "$target"
     done
     skill_count=0
-    for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
+    for skill_dir in "$ASCEND_AGENT_ROOT/skills/pypto"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        [[ "$name" != $INCLUDED_SKILL_PATTERN ]] && continue
-        [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         ln -sfn "$(realpath "$skill_dir")" "$CANNBOT_DIR/skills/$name"
         skill_count=$((skill_count + 1))
     done
@@ -201,8 +198,8 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: skills/agents already at auto-scan paths, no extra discovery needed
     ok "Auto-scan: skills/, agents/"
 else
-    # Claude: create per-skill discovery symlinks (with filter)
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
+    # Claude: create per-skill discovery symlinks
+    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills/pypto"
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skills
@@ -217,8 +214,6 @@ else
     for skill_dir in "$SKILLS_SRC"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
-        [[ "$name" != $INCLUDED_SKILL_PATTERN ]] && continue
-        [ -n "$EXCLUDED_SKILL" ] && [ "$name" = "$EXCLUDED_SKILL" ] && continue
         target="$DISCOVERY/$name"
         ln -sfn "$(realpath "$skill_dir")" "$target"
         link_count=$((link_count + 1))
