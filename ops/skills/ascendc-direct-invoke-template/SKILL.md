@@ -5,7 +5,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 # Ascend C Kernel 直调工程
 
-本 skill 提供三条独立的样例：**Vector 类**（element-wise，以 Add 为代表）与 **Cube/Matmul 类**（矩阵乘法）。根据用户算子类型先路由到对应模板，再按其注释修改。
+本 skill 提供三条独立的样例：**Vector 类**（element-wise，以 Add 为代表), **Cube/Matmul 类**（矩阵乘法）和**mxfp8 matmul + eltwise 融合类**。根据用户算子类型先路由到对应模板，再按其注释修改。
 
 ## 场景路由
 
@@ -14,13 +14,14 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## 路由决策
 
+本 skill 仅支持以下两类算子，其他类型（包括 Cube + Vector 混合，如 matmul+softmax）均不支持：
+
 | 用户需求 | 选择模板 | 典型特征 |
 |---------|---------|---------|
 | 逐元素/归约/广播（add、mul、relu、softmax、layernorm…） | **`references/add_custom/`** | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式 |
-| 矩阵乘 / GEMM / BMM / Matmul（matmul、量化 matmul、matmul+bias） | **`references/matmul_kernel/`** | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需要 tiling + scheduler |
-| 含 Cube + Vector 混合（matmul+softmax） | 不支持 | 混合核，Cube 侧为主干 |
+| 单 matmul / GEMM / BMM（matmul、量化 matmul、matmul+bias） | **`references/matmul_kernel/`** | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需要 tiling + scheduler |
 
-**快速判断**：算子里是否需要 `Mad/MMAD/矩阵乘` → 有则 matmul 分支；无则 add 分支。
+**快速判断**：算子里是否需要 `Mad/MMAD/矩阵乘` → 有则 matmul 分支；无则 add 分支。若算子是 Cube + Vector 混合（如 matmul+softmax、matmul+layernorm），本 skill 不支持，请换用其他方案。
 
 ## 使用方法
 
