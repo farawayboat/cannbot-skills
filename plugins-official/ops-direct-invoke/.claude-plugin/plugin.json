@@ -15,5 +15,18 @@
     "./agents/ascendc-kernel-architect.md",
     "./agents/ascendc-kernel-developer.md",
     "./agents/ascendc-kernel-reviewer.md"
+  ],
+  "skills": [
+    "./skills/ascendc-api-best-practices",
+    "./skills/ascendc-code-review",
+    "./skills/ascendc-direct-invoke-template",
+    "./skills/ascendc-docs-search",
+    "./skills/ascendc-env-check",
+    "./skills/ascendc-npu-arch",
+    "./skills/ascendc-precision-debug",
+    "./skills/ascendc-runtime-debug",
+    "./skills/ascendc-tiling-design",
+    "./skills/ops-precision-standard",
+    "./skills/ops-profiling"
   ]
 }
