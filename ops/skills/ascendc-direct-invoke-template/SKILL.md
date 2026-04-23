@@ -5,23 +5,21 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 # Ascend C Kernel 直调工程
 
-本 skill 提供三条独立的样例：**Vector 类**（element-wise，以 Add 为代表), **Cube/Matmul 类**（矩阵乘法）和**mxfp8 matmul + eltwise 融合类**。根据用户算子类型先路由到对应模板，再按其注释修改。
+本 skill 提供三条独立样例，使用流程固定：**先按算子类型路由到对应模板，再按模板内 `[MODIFY]` 注释改造**。
 
 ## 场景路由
 
-- 如果是 **mxfp8 matmul + eltwise 融合场景**，请查看 `references/matmul_fusion_guide.md`。
-- 如果不是该融合场景，继续阅读后续部分。
+先用下表选定目标模板，再跳到 [使用方法](#使用方法) 对应分支：
 
-## 路由决策
-
-本 skill 仅支持以下两类算子，其他类型（包括 Cube + Vector 混合，如 matmul+softmax）均不支持：
-
-| 用户需求 | 选择模板 | 典型特征 |
+| 算子类型 | 选择模板 | 典型特征与适用算子 |
 |---------|---------|---------|
-| 逐元素/归约/广播（add、mul、relu、softmax、layernorm…） | **`references/add_custom/`** | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式 |
-| 单 matmul / GEMM / BMM（matmul、量化 matmul、matmul+bias） | **`references/matmul_kernel/`** | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需要 tiling + scheduler |
+| **Vector / Element-wise**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
+| **Matmul / Cube**（B 分支） | `references/matmul_kernel/` | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
+| **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
 
-**快速判断**：算子里是否需要 `Mad/MMAD/矩阵乘` → 有则 matmul 分支；无则 add 分支。若算子是 Cube + Vector 混合（如 matmul+softmax、matmul+layernorm），本 skill 不支持，请换用其他方案。
+**快速判断（A vs B）**：算子里是否需要 `Mad / MMAD / 矩阵乘`？有 → B 分支；无 → A 分支。
+
+**不支持的场景**：Cube + Vector 混合（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合）不在本 skill 覆盖范围，请改用其他方案。
 
 ## 使用方法
 
