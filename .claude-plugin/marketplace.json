@@ -72,7 +72,7 @@
     {
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
-      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。",
+      "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
       "version": "1.1.0",
       "author": {
         "name": "CANNBot"
@@ -87,7 +87,7 @@
       "name": "pypto-op-orchestrator",
       "source": "./plugins-official/pypto-op-orchestrator",
       "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "author": {
         "name": "CANNBot"
       },
