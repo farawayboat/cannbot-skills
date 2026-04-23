@@ -6,57 +6,87 @@
   },
   "plugins": [
     {
-      "name": "ops-skills",
+      "name": "ascendc-skills",
+      "description": "Ascend C 算子开发 Skills 集（20 个 Skill）。API 文档检索、精度调试、性能采集、Tiling 设计、环境检查、代码审查等。",
       "source": "./ops/skills",
-      "description": "Ascend C / PyPTO 算子开发共享 Skills 合集（28 个 Skill）。API 文档检索、精度调试、性能采集、Tiling 设计等，供各 Team Plugin 共用。",
+      "strict": false,
       "version": "1.0.0",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": [
-        "ascendc",
-        "pypto",
-        "skills",
-        "shared"
-      ],
-      "category": "skills"
+      "keywords": ["ascendc", "skills"],
+      "category": "skills",
+      "skills": [
+        "./ascendc-api-best-practices",
+        "./ascendc-code-review",
+        "./ascendc-direct-invoke-template",
+        "./ascendc-docs-gen",
+        "./ascendc-docs-search",
+        "./ascendc-env-check",
+        "./ascendc-npu-arch",
+        "./ascendc-precision-debug",
+        "./ascendc-regbase-best-practice",
+        "./ascendc-registry-invoke-to-direct-invoke",
+        "./ascendc-runtime-debug",
+        "./ascendc-st-design",
+        "./ascendc-task-focus",
+        "./ascendc-tiling-design",
+        "./ascendc-ut-develop",
+        "./ascendc-whitebox-design",
+        "./ops-precision-standard",
+        "./ops-profiling",
+        "./ops-simulator",
+        "./torch-ascendc-op-extension"
+      ]
+    },
+    {
+      "name": "pypto-skills",
+      "description": "PyPTO 算子开发 Skills 集（8 个 Skill）。API 探索、Golden 生成、需求理解、算子设计与开发、性能调优、精度调试。",
+      "source": "./ops/skills",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["pypto", "skills"],
+      "category": "skills",
+      "skills": [
+        "./pypto-api-explore",
+        "./pypto-golden-generate",
+        "./pypto-intent-understand",
+        "./pypto-op-design",
+        "./pypto-op-develop",
+        "./pypto-op-perf-tune",
+        "./pypto-precision-compare",
+        "./pypto-precision-debug"
+      ]
     },
     {
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
-      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。自动依赖 ops-skills。",
+      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。自动依赖 ascendc-skills。",
       "version": "1.1.0",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": [
-        "ascendc",
-        "kernel",
-        "direct-invoke",
-        "operator"
-      ],
+      "keywords": ["ascendc", "kernel", "direct-invoke", "operator"],
       "category": "development",
       "dependencies": [
-        "ops-skills"
+        "ascendc-skills"
       ]
     },
     {
       "name": "pypto-op-orchestrator",
       "source": "./plugins-official/pypto-op-orchestrator",
-      "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。自动依赖 ops-skills。",
+      "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。自动依赖 pypto-skills。",
       "version": "1.1.0",
       "author": {
         "name": "CANNBot"
       },
-      "keywords": [
-        "pypto",
-        "operator",
-        "orchestrator",
-        "state-machine"
-      ],
+      "keywords": ["pypto", "operator", "orchestrator", "state-machine"],
       "category": "development",
       "dependencies": [
-        "ops-skills"
+        "pypto-skills"
       ]
     },
     {
@@ -67,11 +97,7 @@
       "author": {
         "name": "CANNBot"
       },
-      "keywords": [
-        "ascendc",
-        "registry-invoke",
-        "operator"
-      ],
+      "keywords": ["ascendc", "registry-invoke", "operator"],
       "category": "development"
     }
   ]
