@@ -1,0 +1,1 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/plugins-official/ops-code-reviewer/agents/ascendc-ops-reviewer.md

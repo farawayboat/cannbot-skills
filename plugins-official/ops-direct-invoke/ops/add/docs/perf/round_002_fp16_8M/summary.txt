@@ -1,0 +1,49 @@
+=== 上板性能统计摘要 ===
+Op: add_custom | Type: vector | Duration: 25.560511us | BlockDim: 40 | Freq: 1800/1800
+
+--- PipeUtilization (40 cores, prefix=aiv) ---
+                                  min        avg        max
+  aiv_time(us)                20.89      23.26      24.85
+  vec_ratio%                   4.30       4.60       5.12
+  scalar_ratio%                8.22      14.08      18.46
+  mte2_ratio%                 79.39      83.86      89.29
+  mte3_ratio%                 20.84      24.01      29.64
+  mte2_active_bw               38.0       40.1       43.2    (GB/s)
+  mte3_active_bw               60.7       70.3       77.4    (GB/s)
+
+--- SCALAR 子类耗时 (avg) ---
+  single: 0.32us | dual: 0.35us | mte2_stall: 9.00us | wait_ib: 0.12us
+
+--- 头开销 ---
+  Task Duration: 25.560511us | 最长核: 24.85us | 头开销: 0.71us (2.8%)
+
+--- Memory ---
+  GM→UB: 32768.0KB total (819.2KB/core), BW usage: 15.29%
+  UB→GM: 16384.0KB total (409.6KB/core), BW usage: 9.01%
+  主存读取: 32788.0KB total
+  主存写入: 16389.0KB total
+  Avg MTE2 transfer: 54.61KB (600 instructions total)
+  GM→UB avg BW: 33.65 GB/s
+  UB→GM avg BW: 16.82 GB/s
+
+--- MemoryUB ---
+  UB read BW (vector): avg=16.9 GB/s
+  UB write BW (vector): avg=16.8 GB/s
+
+--- L2Cache ---
+  total_hit: avg=0.3% (min=0.2%, max=0.3%)
+  read_hit: avg=0.2% (min=0.2%, max=0.2%)
+  write_hit: avg=0.5% (min=0.5%, max=0.5%)
+  write cache: hit=160 miss=32768
+
+--- ResourceConflict ---
+  vec_total_cflt: 0.02% | bankgroup_cflt: 0.00% | bank_cflt: 0.02% | resc_cflt: 0.00% | mte_cflt: 0.00%
+  vec_wait: 89.85% | mte2_wait: 88.20% | mte3_wait: 87.86%
+
+--- ArithmeticUtilization ---
+  vec_fp16: 4.5% | vec_misc: 0.1%
+  vec_fops: 210739/core
+
+--- 原始数据位置 ---
+  CSV 文件: /mnt/workspace/gitCode/cann/tmp/cann-skills/ops/teams/ops-direct-invoke/ops/add/docs/perf/round_002_fp16_8M/
+  如需逐核详情，请 Read 对应 CSV 文件。

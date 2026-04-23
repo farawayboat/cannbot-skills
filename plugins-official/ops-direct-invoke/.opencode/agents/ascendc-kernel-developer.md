@@ -1,0 +1,1 @@
+/mnt/workspace/gitCode/cann/tmp/cann-skills/ops/agents/ascendc-kernel-developer.md
