@@ -6,21 +6,51 @@
   },
   "plugins": [
     {
+      "name": "ops-skills",
+      "source": "./ops/skills",
+      "description": "Ascend C / PyPTO 算子开发共享 Skills 合集（28 个 Skill）。API 文档检索、精度调试、性能采集、Tiling 设计等，供各 Team Plugin 共用。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "ascendc",
+        "pypto",
+        "skills",
+        "shared"
+      ],
+      "category": "skills"
+    },
+    {
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
-      "description": "Ascend C Kernel 直调算子开发 Team（自包含）。含 3 个 Agent（architect/developer/reviewer）、11 个 Skill 和完整工作流（设计->实现->审查->性能验收）。",
+      "description": "Ascend C Kernel 直调算子开发 Team。含 3 个 Agent（architect/developer/reviewer）和完整工作流（设计→实现→审查→性能验收）。需配合 ops-skills 使用。",
       "version": "1.0.1",
-      "author": { "name": "CANNBot" },
-      "keywords": ["ascendc", "kernel", "direct-invoke", "operator"],
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "ascendc",
+        "kernel",
+        "direct-invoke",
+        "operator"
+      ],
       "category": "development"
     },
     {
       "name": "pypto-op-orchestrator",
       "source": "./plugins-official/pypto-op-orchestrator",
-      "description": "PyPTO 算子端到端开发 Team（自包含）。含 3 个 Subagent（analyst/developer/perf-tuner）、8 个 Skill，7 阶段状态机编排，支持断点续跑和失败恢复。",
+      "description": "PyPTO 算子端到端开发 Team。含 3 个 Subagent（analyst/developer/perf-tuner），7 阶段状态机编排，支持断点续跑和失败恢复。需配合 ops-skills 使用。",
       "version": "1.0.1",
-      "author": { "name": "CANNBot" },
-      "keywords": ["pypto", "operator", "orchestrator", "state-machine"],
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "pypto",
+        "operator",
+        "orchestrator",
+        "state-machine"
+      ],
       "category": "development"
     },
     {
@@ -28,8 +58,14 @@
       "source": "./plugins-official/ops-registry-invoke",
       "description": "Ascend C 算子注册调用开发 Team（待开发）。",
       "version": "0.1.0",
-      "author": { "name": "CANNBot" },
-      "keywords": ["ascendc", "registry-invoke", "operator"],
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": [
+        "ascendc",
+        "registry-invoke",
+        "operator"
+      ],
       "category": "development"
     }
   ]
