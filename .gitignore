@@ -1,0 +1,18 @@
+# Ignore nested git repositories
+ops/teams/ops-direct-invoke/asc-devkit/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Build artifacts
+build/
+dist/
+*.o
+*.so

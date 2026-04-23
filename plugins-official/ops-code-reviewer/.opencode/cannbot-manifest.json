@@ -1,0 +1,11 @@
+{
+  "brand": "CANNBot",
+  "version": "1.0.0",
+  "team": "ops-code-reviewer",
+  "level": "project",
+  "tool": "opencode",
+  "installed_skills": ["ascendc-api-best-practices", "ascendc-code-review", "ascendc-docs-search", "ascendc-task-focus"],
+  "installed_agents": ["ascendc-ops-reviewer.md"],
+  "brand_dir": "/mnt/workspace/gitCode/cann/tmp/cann-skills/plugins-official/ops-code-reviewer/.opencode",
+  "install_time": "2026-04-22T10:41:30Z"
+}
