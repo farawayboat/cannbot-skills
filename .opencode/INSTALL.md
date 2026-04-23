@@ -11,13 +11,13 @@
 ### Step 1: Install the plugin
 
 ```bash
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git
 ```
 
 For global installation (available in all projects):
 
 ```bash
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git -g
 ```
 
 ### Step 2: Select a team (optional)
@@ -29,7 +29,7 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 ```json
 {
   "plugin": [
-    ["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "all"}]
+    ["cannbot@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "all"}]
   ]
 }
 ```
@@ -39,7 +39,7 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 ```json
 {
   "plugin": [
-    "cannbot@git+https://gitcode.com/cann/skills.git"
+    "cannbot@git+https://gitcode.com/yanhf/cann_skills.git"
   ]
 }
 ```
@@ -49,7 +49,7 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 ```json
 {
   "plugin": [
-    ["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "pypto-op-orchestrator"}]
+    ["cannbot@git+https://gitcode.com/yanhf/cann_skills.git", {"team": "pypto-op-orchestrator"}]
   ]
 }
 ```
@@ -71,7 +71,7 @@ Restart OpenCode to load the plugin.
 ### 1. Clone the repository
 
 ```bash
-git clone https://gitcode.com/cann/skills.git ~/.config/opencode/cannbot
+git clone https://gitcode.com/yanhf/cann_skills.git ~/.config/opencode/cannbot
 ```
 
 ### 2. Run the installer
@@ -79,14 +79,14 @@ git clone https://gitcode.com/cann/skills.git ~/.config/opencode/cannbot
 **Ascend C Kernel direct-invoke**:
 
 ```bash
-cd ~/.config/opencode/cannbot/ops/teams/ops-direct-invoke
+cd ~/.config/opencode/cannbot/plugins-official/ops-direct-invoke
 bash init.sh global opencode
 ```
 
 **PyPTO operator development**:
 
 ```bash
-cd ~/.config/opencode/cannbot/ops/teams/pypto-op-orchestrator
+cd ~/.config/opencode/cannbot/plugins-official/pypto-op-orchestrator
 bash init.sh global opencode
 ```
 
@@ -117,14 +117,14 @@ The agent should identify itself as CANNBot.
 ### Plugin mode
 
 ```bash
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -f
+opencode plugin cannbot@git+https://gitcode.com/yanhf/cann_skills.git -f
 ```
 
 ### Script mode
 
 ```bash
 cd ~/.config/opencode/cannbot && git pull
-cd ops/teams/ops-direct-invoke && bash init.sh global opencode
+cd plugins-official/ops-direct-invoke && bash init.sh global opencode
 ```
 
 ## Troubleshooting
@@ -142,7 +142,7 @@ cd ops/teams/ops-direct-invoke && bash init.sh global opencode
 The asc-devkit is cloned automatically on first use. If it fails:
 
 ```bash
-cd <cannbot-root>/ops/teams/ops-direct-invoke
+cd <cannbot-root>/plugins-official/ops-direct-invoke
 git clone https://gitcode.com/cann/asc-devkit.git asc-devkit
 ```
 
@@ -155,5 +155,5 @@ When AGENTS.md references Claude Code concepts, use OpenCode equivalents:
 
 ## Getting Help
 
-- Repository: https://gitcode.com/cann/skills
-- Issues: https://gitcode.com/cann/skills/issues
+- Repository: https://gitcode.com/yanhf/cann_skills
+- Issues: https://gitcode.com/yanhf/cann_skills/issues

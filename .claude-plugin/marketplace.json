@@ -2,12 +2,12 @@
   "name": "cannbot",
   "owner": {
     "name": "CANNBot",
-    "url": "https://gitcode.com/cann/skills"
+    "url": "https://gitcode.com/yanhf/cann_skills"
   },
   "plugins": [
     {
       "name": "ops-direct-invoke",
-      "source": "./ops/teams/ops-direct-invoke",
+      "source": "./plugins-official/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team（自包含）。含 3 个 Agent（architect/developer/reviewer）、11 个 Skill 和完整工作流（设计->实现->审查->性能验收）。",
       "version": "1.0.1",
       "author": { "name": "CANNBot" },
@@ -16,7 +16,7 @@
     },
     {
       "name": "pypto-op-orchestrator",
-      "source": "./ops/teams/pypto-op-orchestrator",
+      "source": "./plugins-official/pypto-op-orchestrator",
       "description": "PyPTO 算子端到端开发 Team（自包含）。含 3 个 Subagent（analyst/developer/perf-tuner）、8 个 Skill，7 阶段状态机编排，支持断点续跑和失败恢复。",
       "version": "1.0.1",
       "author": { "name": "CANNBot" },
@@ -25,7 +25,7 @@
     },
     {
       "name": "ops-registry-invoke",
-      "source": "./ops/teams/ops-registry-invoke",
+      "source": "./plugins-official/ops-registry-invoke",
       "description": "Ascend C 算子注册调用开发 Team（待开发）。",
       "version": "0.1.0",
       "author": { "name": "CANNBot" },
