@@ -9,6 +9,7 @@
  *   ["cannbot@..."]                                        — install ops-direct-invoke only (default)
  *   ["cannbot@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
  *   ["cannbot@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
+ *   ["cannbot@...", {"team": "tilelang-op-orchestrator"}]  — install only this team's deps
  *
  * Each team declares its dependencies in .claude-plugin/plugin.json:
  *   { "deps": { "agents": [...], "skills": [...] } }
@@ -26,7 +27,11 @@ const execFileAsync = promisify(execFile);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
-const TEAMS_DIR = path.join(REPO_ROOT, 'plugins-official');
+// Teams may live in plugins-official (stable) or plugins-community (experimental).
+const TEAMS_DIRS = [
+  path.join(REPO_ROOT, 'plugins-official'),
+  path.join(REPO_ROOT, 'plugins-community'),
+];
 const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
 const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
 
@@ -56,7 +61,7 @@ const warn = (msg) => {
  *   3. $HOME/.cache/cannbot
  *   4. os.tmpdir()/cannbot  (last-resort fallback for exotic envs)
  *
- * Each team gets its own subdirectory: <root>/<team>/{asc-devkit,pypto}.
+ * Each team gets its own subdirectory: <root>/<team>/{asc-devkit,pypto,tilelang-ascend}.
  */
 const cannbotDataRoot = () => {
   const override = process.env.CANNBOT_DATA_DIR;
@@ -194,25 +199,29 @@ const resolveTeam = (teamName) => {
     warn(`invalid team name "${teamName}" — expected [A-Za-z0-9][A-Za-z0-9_.-]{0,63}`);
     return null;
   }
-  const teamDir = path.join(TEAMS_DIR, teamName);
-  // Defense-in-depth: ensure resolved path stays under TEAMS_DIR.
-  const resolved = path.resolve(teamDir);
-  const teamsRoot = path.resolve(TEAMS_DIR) + path.sep;
-  if (!(resolved + path.sep).startsWith(teamsRoot)) {
-    warn(`team path "${teamName}" escapes teams root`);
-    return null;
+  // Search each teams root (plugins-official, plugins-community) in order.
+  for (const teamsDir of TEAMS_DIRS) {
+    const teamDir = path.join(teamsDir, teamName);
+    // Defense-in-depth: ensure resolved path stays under this teams root.
+    const resolved = path.resolve(teamDir);
+    const teamsRoot = path.resolve(teamsDir) + path.sep;
+    if (!(resolved + path.sep).startsWith(teamsRoot)) {
+      warn(`team path "${teamName}" escapes teams root`);
+      continue;
+    }
+    if (fs.existsSync(teamDir)) return teamDir;
   }
-  if (!fs.existsSync(teamDir)) {
-    let available = [];
+  // Not found: collect available team names across all teams dirs for the warning.
+  const available = [];
+  for (const teamsDir of TEAMS_DIRS) {
     try {
-      available = fs.readdirSync(TEAMS_DIR).filter(
-        d => fs.existsSync(path.join(TEAMS_DIR, d, 'AGENTS.md'))
-      );
+      for (const d of fs.readdirSync(teamsDir)) {
+        if (fs.existsSync(path.join(teamsDir, d, 'AGENTS.md'))) available.push(d);
+      }
     } catch { /* ignore */ }
-    warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
-    return null;
   }
-  return teamDir;
+  warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
+  return null;
 };
 
 /**
@@ -425,7 +434,7 @@ const isStaleLock = (lockFile) => {
   return false;
 };
 
-const cloneRepo = async (url, dstDir) => {
+const cloneRepo = async (url, dstDir, opts = {}) => {
   // Fast path: already a usable clone.
   if (isUsableClone(dstDir)) return true;
 
@@ -469,12 +478,13 @@ const cloneRepo = async (url, dstDir) => {
   }
 
   try {
-    await execFileAsync('git', [
-      'clone', '--quiet',
-      '--depth', '1',
-      '--single-branch',
-      url, dstDir,
-    ], { timeout: 120000 });
+    const args = ['clone', '--quiet', '--depth', '1', '--single-branch'];
+    // Recursive clones pull submodules too (needed for e.g. tilelang-ascend,
+    // which vendors TVM as a submodule). `--shallow-submodules` keeps the
+    // --depth=1 intent when submodules are fetched.
+    if (opts.recursive) args.push('--recurse-submodules', '--shallow-submodules');
+    args.push(url, dstDir);
+    await execFileAsync('git', args, { timeout: 120000 });
   } catch (e) {
     warn(`git clone ${url} failed: ${e.message}`);
     rmRfQuiet(dstDir);
@@ -540,6 +550,19 @@ const ensurePyptoRepo = async (teamName) => {
 };
 
 /**
+ * Lazily ensure TileLang-Ascend source repo is cloned.
+ * Only applicable to teams that use TileLang (e.g., tilelang-op-orchestrator).
+ * Resolves to the tilelang-ascend dir on success, null on failure.
+ */
+const ensureTileLangRepo = async (teamName) => {
+  const tilelangDir = path.join(teamCacheDir(teamName), 'tilelang-ascend');
+  if (!await cloneRepo('https://github.com/tile-ai/tilelang-ascend.git', tilelangDir, { recursive: true })) {
+    return null;
+  }
+  return tilelangDir;
+};
+
+/**
  * Build the bootstrap context string for a given team.
  * Mirrors the logic in hooks/session-start (bash version).
  */
@@ -569,6 +592,20 @@ All relative references in this document resolve to absolute paths:
 - \`agents/\` → \`${agentsDir}/\`
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
+  } else if (teamName === 'tilelang-op-orchestrator') {
+    orchestratorIdentity = 'TileLang Operator Development Team';
+    const tilelangDir = path.join(teamCacheDir(teamName), 'tilelang-ascend');
+    // Tilelang skills live in the shared `ops-lab/tilelang/skills` pool, not
+    // under the plugin dir. Point path guide there so skill-doc references
+    // resolve correctly.
+    const skillsDir = path.join(REPO_ROOT, 'ops-lab/tilelang/skills');
+
+    pathGuide += `
+All relative references in this document resolve to absolute paths:
+- \`tilelang-ascend/\` → \`${tilelangDir}/\`
+- \`skills/\` → \`${skillsDir}/\`
+
+Paths starting with \`tilelang-ascend/examples/{operator}/\` are relative to the user's current working directory.`;
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
@@ -610,6 +647,16 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+  } else if (teamName === 'tilelang-op-orchestrator') {
+    envGuide = `## Environment Variables (auto-injected into every shell call)
+
+- \`$TILELANG_DIR\` → ${path.join(teamCacheDir(teamName), 'tilelang-ascend')} (always set; may point to a path that is still being cloned on first use)
+
+When you see relative paths like \`tilelang-ascend/...\` in the skill docs:
+- **In Bash tool commands**: prefer \`"$TILELANG_DIR"/...\` over \`tilelang-ascend/...\`. The CWD has no \`tilelang-ascend/\` symlink.
+- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).
+
+If a command fails because the path doesn't exist yet, \`$CANNBOT_REPO_PENDING\` will be set to the repo name — wait a few seconds and retry.`;
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
@@ -770,9 +817,10 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // Back off after a failure so offline / firewalled users don't eat the
     // COLD_CLONE_WAIT_MS penalty on *every* command that references the repo.
     if (Date.now() < _lazyCloneFailedUntil) return null;
-    const ensure = contextTeamName === 'pypto-op-orchestrator'
-      ? ensurePyptoRepo
-      : ensureAscDevkit;
+    let ensure;
+    if (contextTeamName === 'pypto-op-orchestrator') ensure = ensurePyptoRepo;
+    else if (contextTeamName === 'tilelang-op-orchestrator') ensure = ensureTileLangRepo;
+    else ensure = ensureAscDevkit;
     _lazyClonePromise = (async () => {
       try { return Boolean(await ensure(contextTeamName)); }
       catch (e) { warn(`lazy repo setup failed: ${e.message}`); return false; }
@@ -799,13 +847,17 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // devkit is present but the cleanup marker is missing (partially cleaned
   // tree, or a clone made by an older plugin version). Fire-and-forget.
   if (contextTeamDir) {
+    const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
+    const isTileLangTeam = contextTeamName === 'tilelang-op-orchestrator';
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && (
+    const tilelangDir = path.join(teamCacheDir(contextTeamName), 'tilelang-ascend');
+    const needsDevkit = !isPyptoTeam && !isTileLangTeam && (
       !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
     );
-    const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
-    if (needsDevkit || needsPypto) ensureTeamRepoLazy();
+    const needsPypto = isPyptoTeam && !isUsableClone(pyptoDir);
+    const needsTileLang = isTileLangTeam && !isUsableClone(tilelangDir);
+    if (needsDevkit || needsPypto || needsTileLang) ensureTeamRepoLazy();
   }
 
   return {
@@ -869,18 +921,26 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       if (!contextTeamDir) return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
+      const tilelangDir = path.join(teamCacheDir(contextTeamName), 'tilelang-ascend');
 
       const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
+      const isTileLangTeam = contextTeamName === 'tilelang-op-orchestrator';
 
       // Always advertise the target path for the active team, clone-ready
-      // or not. Non-pypto teams also expose ASC_DEVKIT_DIR since that is
-      // the primary devkit the skill docs reference.
-      if (!isPyptoTeam) output.env.ASC_DEVKIT_DIR = devkitDir;
+      // or not. Default teams expose ASC_DEVKIT_DIR (primary devkit referenced
+      // by the Ascend C skill docs); pypto/tilelang teams expose their own vars.
       if (isPyptoTeam) output.env.PYPTO_DIR = pyptoDir;
+      else if (isTileLangTeam) output.env.TILELANG_DIR = tilelangDir;
+      else output.env.ASC_DEVKIT_DIR = devkitDir;
 
       const devkitReady = isUsableClone(devkitDir);
       const pyptoReady = isUsableClone(pyptoDir);
-      if (devkitReady && pyptoReady) return;
+      const tilelangReady = isUsableClone(tilelangDir);
+      // Short-circuit only when the repo the active team actually needs is ready.
+      const activeReady = isPyptoTeam ? pyptoReady
+        : isTileLangTeam ? tilelangReady
+        : devkitReady;
+      if (activeReady) return;
 
       const cmd = typeof input?.command === 'string' ? input.command : '';
       if (!cmd) return;
@@ -888,11 +948,14 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Only wait on clone when the command *uses* the repo — references
       // the env var or a subpath prefix (e.g. `asc-devkit/docs/...`). Bare
       // word matches like `grep pypto README.md` do not count.
-      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\/[A-Za-z0-9_.-]/i.test(cmd);
+      const wantsDevkit = !devkitReady && !isPyptoTeam && !isTileLangTeam
+        && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\/[A-Za-z0-9_.-]/i.test(cmd);
       const wantsPypto = !pyptoReady && isPyptoTeam
         && /\$PYPTO_DIR\b|\bpypto\/[A-Za-z0-9_.-]/i.test(cmd);
+      const wantsTileLang = !tilelangReady && isTileLangTeam
+        && /\$TILELANG_DIR\b|\btilelang[-_]?ascend\/[A-Za-z0-9_.-]/i.test(cmd);
 
-      if (!wantsDevkit && !wantsPypto) return;
+      if (!wantsDevkit && !wantsPypto && !wantsTileLang) return;
 
       const COLD_CLONE_WAIT_MS = 3000;
       const pending = ensureTeamRepoLazy();
@@ -900,8 +963,11 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
 
       const stillWantsDevkit = wantsDevkit && !isUsableClone(devkitDir);
       const stillWantsPypto = wantsPypto && !isUsableClone(pyptoDir);
-      if (stillWantsDevkit || stillWantsPypto) {
-        const which = stillWantsDevkit ? 'asc-devkit' : 'pypto';
+      const stillWantsTileLang = wantsTileLang && !isUsableClone(tilelangDir);
+      if (stillWantsDevkit || stillWantsPypto || stillWantsTileLang) {
+        const which = stillWantsDevkit ? 'asc-devkit'
+          : stillWantsPypto ? 'pypto'
+          : 'tilelang-ascend';
         output.env.CANNBOT_REPO_PENDING = which;
         const hint = pending
           ? 'still cloning; this command may fail — retry in a few seconds'
