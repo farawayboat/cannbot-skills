@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+import os
+import re
+from pathlib import Path
+from collections import defaultdict
+
+def find_all_md_links(md_file):
+    """查找markdown文件中的所有链接"""
+    links = []
+    try:
+        with open(md_file, 'r', encoding='utf-8') as f:
+            content = f.read()
+            lines = content.split('\n')
+            # 匹配markdown链接格式 [text](link)
+            pattern = r'\[([^\]]+)\]\(([^\)]+)\)'
+            for i, line in enumerate(lines, 1):
+                matches = re.findall(pattern, line)
+                for text, link in matches:
+                    # 只检查.md结尾的链接或相对路径链接，排除外部链接
+                    if (link.endswith('.md') or link.endswith('.cpp') or link.endswith('.h') or 
+                        (not link.startswith('http') and ('../' in link or './' in link))) and not link.startswith('http'):
+                        # 排除图片链接
+                        if not (link.endswith('.png') or link.endswith('.jpg') or link.endswith('.jpeg') or 
+                               link.endswith('.gif') or link.endswith('.svg')):
+                            links.append({
+                                'file': md_file,
+                                'text': text,
+                                'link': link,
+                                'line': i
+                            })
+    except Exception as e:
+        pass
+    return links
+
+def resolve_link(md_file, link):
+    """解析相对路径链接为绝对路径"""
+    md_dir = Path(md_file).parent
+    try:
+        # 移除URL参数和锚点
+        if '?' in link:
+            link = link.split('?')[0]
+        if '"' in link:  # 处理markdown图片语法中的title
+            link = link.split('"')[0].strip()
+        
+        # 处理相对路径
+        target = md_dir / link
+        # 解析路径并规范化
+        target = target.resolve()
+        return str(target)
+    except Exception:
+        return None
+
+def check_link_exists(target_path, repo_root):
+    """检查链接目标是否存在"""
+    # 移除锚点部分
+    if '#' in target_path:
+        target_path = target_path.split('#')[0]
+    
+    # 直接检查文件是否存在
+    try:
+        exists = Path(target_path).exists()
+        return exists
+    except:
+        return False
+
+def categorize_broken_link(link_info):
+    """分类断链类型"""
+    link = link_info['link_path']
+    resolved = link_info.get('resolved_path', '')
+    
+    # 检查是否是路径错误
+    if '../index/index_fill' in link:
+        return '外部链接(index仓库)'
+    if '../ops-nn/' in link or '../ops-cv/' in link or '../ops-transformer/' in link:
+        return '外部链接(其他仓库)'
+    if 'docs/zh/context/quick_install' in link or 'docs/zh/context/build' in link:
+        return '路径错误(context应为install)'
+    if '//zh' in link:
+        return '路径错误(双斜杠)'
+    if 'docs/context/' in link and 'docs/zh/context/' not in link:
+        return '路径错误(缺少zh层级)'
+    
+    # 检查文件类型
+    if link.endswith('.cpp') or link.endswith('.h'):
+        return '源码文件不存在'
+    if link.endswith('.md'):
+        return '文档文件不存在'
+    
+    return '其他问题'
+
+def main():
+    repo_root = '/mnt/workspace/gitCode/StoneChan_/repository_scan/ops-math'
+    
+    # 查找所有md文件
+    md_files = []
+    for root, dirs, files in os.walk(repo_root):
+        # 排除third_party和.git目录
+        dirs[:] = [d for d in dirs if d not in ['third_party', '.git', '.opencode', 'build', 'build_out', '__pycache__']]
+        for file in files:
+            if file.endswith('.md'):
+                md_files.append(os.path.join(root, file))
+    
+    print(f"找到 {len(md_files)} 个markdown文件")
+    
+    # 检查所有链接
+    broken_links = []
+    external_links = []
+    checked_count = 0
+    
+    for md_file in md_files:
+        links = find_all_md_links(md_file)
+        for link_info in links:
+            checked_count += 1
+            link = link_info['link']
+            target_path = resolve_link(md_file, link)
+            
+            # 判断是否是外部链接
+            error_type = categorize_broken_link({
+                'link_path': link,
+                'resolved_path': target_path
+            })
+            
+            if '外部链接' in error_type:
+                external_links.append({
+                    'source_file': md_file.replace(repo_root, '.'),
+                    'line': link_info['line'],
+                    'link_text': link_info['text'],
+                    'link_path': link,
+                    'error_type': error_type
+                })
+            elif target_path and not check_link_exists(target_path, repo_root):
+                broken_links.append({
+                    'source_file': md_file.replace(repo_root, '.'),
+                    'line': link_info['line'],
+                    'link_text': link_info['text'],
+                    'link_path': link,
+                    'resolved_path': target_path.replace(repo_root, '.') if target_path else '无法解析',
+                    'error_type': error_type
+                })
+    
+    print(f"\n检查了 {checked_count} 个链接")
+    print(f"发现 {len(broken_links)} 个断链")
+    print(f"发现 {len(external_links)} 个外部链接\n")
+    
+    # 按错误类型分组
+    error_types = defaultdict(list)
+    for bl in broken_links:
+        error_types[bl['error_type']].append(bl)
+    
+    # 输出结果
+    print("=" * 80)
+    print("断链详细清单:")
+    print("=" * 80)
+    
+    for i, bl in enumerate(broken_links, 1):
+        print(f"\n{i}. 文件: {bl['source_file']}")
+        print(f"   行号: {bl['line']}")
+        print(f"   链接文本: {bl['link_text']}")
+        print(f"   链接路径: {bl['link_path']}")
+        print(f"   解析路径: {bl['resolved_path']}")
+        print(f"   错误类型: {bl['error_type']}")
+    
+    # 输出分类统计
+    print("\n" + "=" * 80)
+    print("断链分类统计:")
+    print("=" * 80)
+    for error_type, links in sorted(error_types.items(), key=lambda x: len(x[1]), reverse=True):
+        print(f"\n{error_type}: {len(links)}个")
+        for link in links[:3]:  # 只显示前3个示例
+            print(f"  - {link['source_file']}:{link['line']} -> {link['link_path']}")
+        if len(links) > 3:
+            print(f"  ... 还有 {len(links)-3} 个类似问题")
+    
+    # 保存结果到文件
+    output_file = '/tmp/ops-math_broken_links_report.txt'
+    with open(output_file, 'w', encoding='utf-8') as f:
+        f.write(f"ops-math仓库断链报告\n")
+        f.write(f"=" * 80 + "\n")
+        f.write(f"扫描时间: 2026-04-09\n")
+        f.write(f"断链总数: {len(broken_links)}\n")
+        f.write(f"外部链接数: {len(external_links)}\n")
+        f.write(f"检查链接数: {checked_count}\n")
+        f.write(f"扫描md文件数: {len(md_files)}\n")
+        f.write("=" * 80 + "\n\n")
+        
+        # 按错误类型分组输出
+        for error_type, links in sorted(error_types.items(), key=lambda x: len(x[1]), reverse=True):
+            f.write(f"\n{error_type}: {len(links)}个\n")
+            f.write("-" * 80 + "\n")
+            for link in links:
+                f.write(f"文件: {link['source_file']}\n")
+                f.write(f"行号: {link['line']}\n")
+                f.write(f"链接文本: {link['link_text']}\n")
+                f.write(f"链接路径: {link['link_path']}\n")
+                f.write(f"解析路径: {link['resolved_path']}\n\n")
+        
+        # 输出外部链接
+        if external_links:
+            f.write("\n" + "=" * 80 + "\n")
+            f.write(f"外部链接: {len(external_links)}个\n")
+            f.write("-" * 80 + "\n")
+            for link in external_links[:10]:  # 只显示前10个
+                f.write(f"{link['source_file']}:{link['line']} -> {link['link_path']}\n")
+    
+    print(f"\n完整报告已保存到: {output_file}")
+    print(f"\n断链率: {len(broken_links)/checked_count*100:.2f}%")
+
+if __name__ == '__main__':
+    main()
