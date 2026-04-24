@@ -5,8 +5,8 @@
   "author": {
     "name": "CANNBot"
   },
-  "homepage": "https://gitcode.com/cann/skills",
-  "repository": "https://gitcode.com/cann/skills",
+  "homepage": "https://gitcode.com/yanhf/cann_skills",
+  "repository": "https://gitcode.com/yanhf/cann_skills",
   "license": "MIT",
   "dependencies": [
     "ops-direct-invoke-skills"
