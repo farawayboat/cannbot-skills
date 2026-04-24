@@ -2,19 +2,7 @@
 
 > 本文档用于**场景判定**和**策略选择**。整体上按 conversion 子场景逐步补充；当前已经展开的是 **small-channel transpose** 这一支。
 
-**当前已覆盖场景**：
-- `small-channel transpose`
-- 这里的小 channel 可先按 `C <= 16` 理解，常见形态是 `C=2/3/4/8`
-- 这类问题一般可以稳定建模为 `[C, N] -> [N, C]`
-
-**后续可继续补充的场景**：
-- 大 channel transpose
-- 更通用的多维 transpose / layout reorder
-- 与其他后处理融合但不适合本文示例分支的变体
-
----
-
-## 1. 什么时候把它当成 transpose 问题
+## 1. 场景决策路由
 
 以下场景优先路由到本文档，而不是 Broadcast / Reduction：
 
@@ -22,7 +10,7 @@
 - 需求描述中出现 transpose / permute / NCHW→NHWC / `[M, N] -> [N, M]`
 - 核心代价来自数据重排，不是跨元素归约
 
-当前已经实现细化的是 small-channel 场景：
+当前已经展开的是 `small-channel transpose` 这一支，优先判断条件是：
 
 - 通道维较小，可先按 `C <= 16` 判断
 - 其余维度可以展平成一条长轴 `N`
@@ -30,7 +18,31 @@
 
 ---
 
-## 2. 路由原则
+## 2. 如何合轴
+
+small-channel transpose 的关键是先把问题整理成：
+
+```text
+输入:  [C, N]
+输出:  [N, C]
+```
+
+合轴时优先遵守下面两条：
+
+- 先保留被转到末维或首维的那组小通道轴，合成总通道数 `C`
+- 其余轴保持原有相对顺序，合成一条长轴 `N`
+
+常见例子：
+
+- `[3, H, W] -> [H, W, 3]` 可合成 `C = 3, N = H * W`
+- `[B, 3, H, W] -> [B, H, W, 3]` 可合成 `C = 3, N = B * H * W`
+- 如果有多条小轴一起参与重排，只要它们在目标布局里仍然相邻，也可以先合成一条总通道轴 `C`
+
+如果被移动的轴在目标布局中不再相邻，或者 transpose 后还混入了更复杂的 layout 变换，就不要强行套这条分支。
+
+---
+
+## 3. 路由原则
 
 ### 融合场景说明
 
@@ -52,7 +64,7 @@
 
 ---
 
-## 3. 统一建模方式
+## 4. 统一建模方式
 
 为了让 tiling 可计算，先把问题统一成：
 
@@ -75,7 +87,7 @@
 
 ---
 
-## 4. Tiling 核心参数
+## 5. Tiling 核心参数
 
 ### 参数定义
 
@@ -106,7 +118,7 @@ repeats = tileNA / 16;
 
 ---
 
-## 5. UB 预算公式
+## 6. UB 预算公式
 
 小通道 transpose 融合路径的 UB 预算可以直接写成：
 
@@ -145,31 +157,18 @@ tileNA <= 4080
 
 ---
 
-## 6. tile 大小计算方法
-
-### Step 1: 先根据 UB 求上限
+## 7. tile 大小计算方法
 
 ```cpp
 uint32_t ubBudget = ubSize - reservedBytes;
 uint32_t perElemBytes = 16 * C + 32;
-uint32_t tileNMax = ubBudget / perElemBytes;
-tileNMax = AlignDown(tileNMax, 32);
-```
+uint32_t tileNMax = AlignDown(ubBudget / perElemBytes, 32);
+tileNMax = Min(tileNMax, 255 * 16);  // 同时满足 UB 和 repeats 上限
 
-### Step 2: 再叠加 repeat 上限
-
-```cpp
-tileNMax = Min(tileNMax, 255 * 16);
-```
-
-### Step 3: 根据 `N` 和 `blockDim` 选首版 `tileN`
-
-```cpp
-tileN = AlignUp(CeilDiv(N, blockDim), 32);
+uint32_t tileN = AlignUp(CeilDiv(N, blockDim), 32);  // 先按目标核数均分
 if (tileN > tileNMax) {
-    // 需要增加 tile 数，重新压缩每 tile 宽度
     uint32_t minTiles = CeilDiv(N, tileNMax);
-    uint32_t alignedTiles = CeilDiv(minTiles, blockDim) * blockDim;
+    uint32_t alignedTiles = CeilDiv(minTiles, blockDim) * blockDim;  // 让总 tile 数更接近 blockDim 的整数倍
     tileN = AlignUp(CeilDiv(N, alignedTiles), 32);
 }
 ```
@@ -181,7 +180,7 @@ if (tileN > tileNMax) {
 
 ---
 
-## 7. 多核切分策略
+## 8. 多核切分策略
 
 ### 原则
 
@@ -208,7 +207,7 @@ endTile = Min(startTile + tilesPerCore, totalTiles);
 
 ---
 
-## 8. offset table 设计
+## 9. offset table 设计
 
 `Gather` 需要 host 侧预计算 offset table，并以额外 GM 参数传入 kernel。
 
@@ -232,7 +231,7 @@ for (uint32_t p = 0; p < tileNA; ++p) {
 
 ---
 
-## 9. Kernel 侧执行骨架
+## 10. Kernel 侧执行骨架
 
 ```cpp
 for (uint32_t t = startTile; t < endTile; ++t) {
@@ -250,7 +249,7 @@ for (uint32_t t = startTile; t < endTile; ++t) {
 
 ---
 
-## 10. 转置类算子设计检查表
+## 11. 转置类算子设计检查表
 
 设计 transpose 类 kernel 时，至少检查下面 10 项：
 
@@ -264,11 +263,3 @@ for (uint32_t t = startTile; t < endTile; ++t) {
 - offset table 是否按 `tileNA` 构建
 - 是否为尾块保留了 `curN` 和 `tileNA` 的区分
 - 是否把 transpose 和后处理融合在同一个 tile pipeline 中
-
----
-
-## 11. 跨文档参考
-
-- `/ascendc-api-best-practices/references/api-transpose.md`：API 路线、精度链路、反例
-- `../elewise/patterns.md`：纯逐元素类问题的 route selection
-- `../reduction/patterns.md`：归约类问题的 route selection

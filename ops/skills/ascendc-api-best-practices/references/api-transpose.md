@@ -1,31 +1,31 @@
 # Transpose API 最佳实践
 
-面向 AscendC 中的 transpose / permute / layout reorder 场景。
+面向 AscendC 中的 transpose / permute / layout reorder 场景，先把 small-channel transpose 这类常见问题讲清楚。
 
-> **当前覆盖范围**：本文档先覆盖**小通道 transpose** 的 API 设计与路线判断。大通道和完全通用的 transpose 路线后续再补。
+> **当前覆盖范围**：本文档先覆盖**小通道 transpose** 的 API 设计和实现判断。大通道与完全通用的 transpose 路线后续再补。
 
 ---
 
-## 1. 什么时候优先读这篇文档
+## 1. 什么时候先读这篇文档
 
-满足以下任一条件时，优先按本文档设计 API 路线：
+遇到下面这些问题时，优先按本文档设计 API 路线：
 
 - 数据重排本质是 transpose / permute，而不是广播或归约
 - 通道维较小，可先按 `C <= 16` 判断
 - 输出布局按“像素优先”或“末维优先”重排
-- 需要为 small-channel transpose 判断 API 组合或实现分支
+- 需要为 small-channel transpose 选择 API 组合或实现分支
 
 如果问题核心是多轴归约、广播扩展或大通道通用格式转换，请转到对应 skill 文档，不要直接套用本文档。
 
 ---
 
-## 2. 融合场景说明
+## 2. 融合实现怎么用这篇文档
 
 本文档整体适用于 small-channel transpose。
 
 如果需求里除了 transpose 之外，还带有逐元素后处理、round 或类型转换，可以考虑放到同一个 kernel 中融合实现。
 
-后续章节会以 `TransDataTo5HD + Gather` 这一类实现为例，说明 small-channel transpose 在 API 组合上的一种常见写法。
+后续章节会用 `TransDataTo5HD + Gather` 这一类实现举例，说明这类问题常见的 API 组合方式。
 
 ---
 
