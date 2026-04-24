@@ -1,0 +1,93 @@
+---
+description: Scan operator documentation completeness (README.md + aclnn API docs)
+---
+
+执行算子文档完备性扫描，分析目标：$ARGUMENTS
+
+如果没有指定仓库，默认扫描 ops-cv。
+
+支持的仓库类型：
+- ops-math
+- ops-nn
+- ops-transformer
+- ops-cv
+
+---
+
+## 判断规则
+
+### README.md 判断规则
+
+| 场景 | README内容要求 |
+|-----|---------------|
+| 有算子源码（存在 op_host/op_kernel 等） | 介绍算子规格：功能说明、输入输出、数据类型支持等 |
+| 无算子源码（仅有空目录结构） | 固定一句话引导用户贡献算子源码 |
+
+### aclnn API文档判断规则
+
+| ACLNNTYPE | op_api/aclnn | 是否需要docs/aclnn*.md |
+|-----------|-------------|----------------------|
+| `aclnn` 或 `aclnn_inner` | CMake自动生成 | ✅ 必须有 |
+| `aclnn_exclude` + 有 `aclnn_*.cpp` | 手动实现 | ✅ 必须有 |
+| `aclnn_exclude` + 无 `aclnn_*.cpp` | 无aclnn接口 | ❌ 无需 |
+
+---
+
+## 报告格式要求
+
+采用 Issue 友好格式，便于直接转换为 GitCode Issue 提交：
+
+### 报告结构
+
+```
+一、扫描概览
+- 统计摘要表格
+
+二、缺失详情汇总表
+- README.md 缺失详情
+- aclnn API文档缺失详情
+- 不应存在的占位文档
+
+三、问题详情（Issue格式）
+- 每个缺失项按 Issue 模板组织
+
+四、判断规则说明
+```
+
+### Issue 格式字段
+
+| 字段 | 内容 |
+|------|------|
+| **标题** | `[Documentation|文档反馈]: 补充/删除 {算子名} 的 {文档类型}` |
+| **Document Link** | 缺失文档的预期路径 |
+| **Issues Section** | 当前状态描述 |
+| **Existing Issues** | 文档缺失的影响 |
+| **Expected Behavior** | 应创建的文档内容要求 |
+| **Suggested Fix** | 参考文档或具体操作建议 |
+
+---
+
+## 执行流程
+
+Step 1: 扫描算子目录
+Step 2: 检查 ACLNNTYPE
+Step 3: 检查 op_api/aclnn 文件
+Step 4: 检查文档状态
+Step 5: 综合判定并生成报告（Issue格式）
+
+---
+
+## 完成后确认
+
+- [ ] 已输出判断规则说明
+- [ ] 已输出统计摘要表格
+- [ ] 已输出 README 缺失详情
+- [ ] 已输出 aclnn 文档缺失详情
+- [ ] 已输出不应存在的占位文档（如有）
+- [ ] 已生成报告 `reports/{repo}_doc_completeness_report.md`（Issue格式）
+- [ ] 问题详情已按 Issue 格式组织（含 Document Link、Issues Section、Existing Issues、Expected Behavior、Suggested Fix）
+
+示例用法：
+- `/op-doc-scan ops-cv` - 扫描 ops-cv 算子文档完备性
+- `/op-doc-scan ops-nn` - 扫描 ops-nn 算子文档完备性
+- `/op-doc-scan` - 默认扫描 ops-cv
