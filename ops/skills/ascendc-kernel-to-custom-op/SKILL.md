@@ -11,6 +11,7 @@ description: Refactors an Ascend C kernel direct-call operator (a single .asc fi
 - **零号原则**:kernel 计算逻辑**只搬不改**。允许的 7 类形式适配(include / 入口签名 / `GET_TILING_DATA` / `TILING_KEY_IS` / `AscendC::` 前缀 / `bfloat16_t` / STL 脱敏)之外**一律保留**,哪怕数学等价也不得改写累加顺序或换 API — 见 [R-054](references/rules.md#r-054kernel-计算逻辑原样迁移禁止改写最高优先级凌驾于任何风格偏好)
 - **五阶段严格流程**:读 .asc → 拆 host/kernel → 生成 `<op>.json` → `msopgen gen` → 编译构建。**任何阶段产物缺失即判交付失败** — 见 [R-057](references/rules.md#r-057五阶段严格流程不得跳步或合并)
 - **host 拆分 4 件套**:`_def.cpp` / `_tiling.cpp` / `_infershape.cpp` / `_tiling.h`,**禁止**合并为 `<op>.cpp` — 见 [R-056](references/rules.md#r-056host-必须严格拆成-4-个文件禁止合并单-cpp)
+- **双目录并列交付**:`<UserOutputDir>`(纯净成果)与 `<VerifyProjectDir>`(编译证据链)**必须独立**(绝对路径不同且不互为父子),两者都是最终交付件,**任何阶段都不得 `rm -rf` 验证目录** — 见 [R-058](references/rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录)
 - **msopgen 命令必带** `-lan cpp`(默认 `py` 会走旧版 TBE DSL) — 见 [R-053](references/rules.md#r-053msopgen-gen-必须显式带--lan-cpp-并校验生成结构)
 
 ## 工作流程
@@ -43,15 +44,17 @@ description: Refactors an Ascend C kernel direct-call operator (a single .asc fi
 
 ### 阶段 4:`msopgen gen` 生成单算子工程 — 产物:`<VerifyProjectDir>/`(CMakeLists/build.sh/op_host/op_kernel/)
 
-10. **必须实际执行** `msopgen gen -i <op>.json -c ai_core-<soc> -lan cpp -out <VerifyProjectDir>`([R-053](references/rules.md#r-053msopgen-gen-必须显式带--lan-cpp-并校验生成结构));`-lan cpp` 不能漏,默认 `py` 会生成旧版 TBE DSL
-11. 跑结构校验门:必须存在 `op_host/` + `op_kernel/` + `CMakePresets.json` + `build.sh`,**不得**出现 `tbe/` / `impl/` / `op_info_cfg/`
-12. **删除** msopgen 生成的合并文件 `<VerifyProjectDir>/op_host/<op>.cpp`([R-056]),然后 `cp -rf <UserOutputDir>/op_host/. <VerifyProjectDir>/op_host/`,同步覆盖 `op_kernel/`
-13. 跑 host 文件拆分校验门([build-verify.md § B.2.1](references/build-verify.md#b21-host-文件拆分校验门-r-056))+ kernel 语义完整性预检([R-055])+ OpDef 静态预检([R-049])
+10. **选路径**:`<VerifyProjectDir>` 与 `<UserOutputDir>` **同级并列**,**绝对路径不得相同,也不得互为父子**,也不得落在 `/tmp`([R-058](references/rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录));推荐命名 `<parent>/<op_snake>_verify_project_<timestamp>`
+11. **必须实际执行** `msopgen gen -i <op>.json -c ai_core-<soc> -lan cpp -out <VerifyProjectDir>`([R-053](references/rules.md#r-053msopgen-gen-必须显式带--lan-cpp-并校验生成结构));`-lan cpp` 不能漏,默认 `py` 会生成旧版 TBE DSL
+12. 跑结构校验门:必须存在 `op_host/` + `op_kernel/` + `CMakePresets.json` + `build.sh`,**不得**出现 `tbe/` / `impl/` / `op_info_cfg/`;**校验失败**改用 `mv` 重命名备份,**禁止** `rm -rf` 验证目录([R-058])
+13. **删除** msopgen 生成的合并文件 `<VerifyProjectDir>/op_host/<op>.cpp`([R-056]),然后 `cp -rf <UserOutputDir>/op_host/. <VerifyProjectDir>/op_host/`,同步覆盖 `op_kernel/`
+14. 跑 host 文件拆分校验门([build-verify.md § B.2.1](references/build-verify.md#b21-host-文件拆分校验门-r-056))+ kernel 语义完整性预检([R-055])+ OpDef 静态预检([R-049])
 
 ### 阶段 5:基于单算子工程编译构建 — 产物:`build_out/custom_opp_*.run`
 
-14. **必须实际执行** `bash build.sh`;失败不得直接交付给用户,按错误关键字 → 修复动作 → 规则映射表走最多 5 轮修复循环([R-050](references/rules.md#r-050最多-5-轮错误修复循环))
-15. msopgen / CANN 环境不可用 → 按 [build-verify.md § D](references/build-verify.md#d-降级环境不可用时的人工验证手册) 出人工验证手册,**明确告知用户本次未做编译验证**
+15. **必须实际执行** `bash build.sh`;失败不得直接交付给用户,按错误关键字 → 修复动作 → 规则映射表走最多 5 轮修复循环([R-050](references/rules.md#r-050最多-5-轮错误修复循环))
+16. **双目录交付**:最终汇报必须同时给出 `<UserOutputDir>` 和 `<VerifyProjectDir>` 的绝对路径;验证目录**原封保留**供复现/审计,**不得**建议用户清理([R-058])
+17. msopgen / CANN 环境不可用 → 按 [build-verify.md § D](references/build-verify.md#d-降级环境不可用时的人工验证手册) 出人工验证手册,**明确告知用户本次未做编译验证**
 
 ## 脚本工具
 
@@ -67,7 +70,7 @@ description: Refactors an Ascend C kernel direct-call operator (a single .asc fi
 
 ## 参考资料
 
-- `references/rules.md` — **57 条硬规则**的单一事实源(`R-xxx` 跨文档引用锚点)
+- `references/rules.md` — **58 条硬规则**的单一事实源(`R-xxx` 跨文档引用锚点)
 - `references/cases.md` — 6 类历史真实错误案例(含错误现象 / 根因反思 / 正确做法)
 - `references/reference.md` — 各交付文件的可 copy-paste 代码模板(JSON / tiling.h / tiling.cpp / def.cpp / infershape.cpp / kernel.h / kernel.cpp / binary.json / simplified_key.ini / README)
 - `references/verification-checklist.md` — 交付前逐项自检清单(命名 / TilingData / Host include / Kernel 零号原则 / OpDef 九点 / JSON / 构建验证 / 红灯映射)
@@ -80,3 +83,4 @@ description: Refactors an Ascend C kernel direct-call operator (a single .asc fi
 - **不**修改原 `.asc` 的 `main` / `ReadConfig` / `KernelCall`;迁移时整段删除(框架自动拉起)— [R-052](references/rules.md#r-052本-skill-不生成不修改-main--readconfig--kernelcall)
 - 违反零号原则(改写 kernel 计算)= 拆解任务**失败**,即使编过能跑 — [R-054](references/rules.md#r-054kernel-计算逻辑原样迁移禁止改写最高优先级凌驾于任何风格偏好)
 - 违反五阶段流程(跳过 `<op>.json` / 漏跑 `msopgen gen` / 漏跑 `bash build.sh` / 交付合并 `<op>.cpp`)= 拆解任务**失败** — [R-056](references/rules.md#r-056host-必须严格拆成-4-个文件禁止合并单-cpp) / [R-057](references/rules.md#r-057五阶段严格流程不得跳步或合并)
+- `<UserOutputDir>` 与 `<VerifyProjectDir>` 必须**独立共存**(路径不同且不互为父子),**两者都是最终交付件**,任何阶段(包括失败)都**禁止** `rm -rf` 验证目录;需要换工程时用 `mv` 重命名备份 — [R-058](references/rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录)

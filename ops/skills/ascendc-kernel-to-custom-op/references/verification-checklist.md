@@ -20,6 +20,13 @@
 - [ ] 交付完成前无任一"跳步"模式:
   - grep:`[ -f "${USER_DIR}/${OP_NAME,,}.json" ]` 必须为真(否则没过阶段 3)
   - grep:`[ -f "${USER_DIR}/op_host/${OP_NAME,,}.cpp" ]` 必须为假(否则阶段 2 未完成)
+- [ ] **双目录独立共存**([R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录)):
+  - [ ] `realpath <UserOutputDir>` ≠ `realpath <VerifyProjectDir>`
+  - [ ] 两者不互为父子(一条不能以另一条为前缀)
+  - [ ] `<VerifyProjectDir>` 不在 `/tmp` / `/var/tmp`
+  - [ ] 最终交付件清单**同时包含** `<UserOutputDir>` 和 `<VerifyProjectDir>` 两个绝对路径
+  - [ ] 整个过程**未执行过** `rm -rf "${VERIFY_DIR}"`(需要换工程一律用 `mv` 重命名备份)
+  - [ ] agent 的最终汇报**未建议**用户清理验证目录
 
 ---
 
@@ -198,3 +205,6 @@
 | 交付里出现 `op_host/<op>.cpp`(把 OpDef + InferShape + Tiling 揉一起) | [R-056](rules.md#r-056host-必须严格拆成-4-个文件禁止合并单-cpp) | 按 § B.2.1 拆成 `_def.cpp` / `_tiling.cpp` / `_infershape.cpp`;删原合并文件 |
 | 没生成 `<op>.json`,跳到只交 op_host/op_kernel | [R-057](rules.md#r-057五阶段严格流程不得跳步或合并) | 回阶段 3:按 OpDef 契约表手写 JSON,再跑阶段 4 |
 | 生成了代码但**没跑** `msopgen gen` / `bash build.sh` | [R-057](rules.md#r-057五阶段严格流程不得跳步或合并) | 回阶段 4 / 5 实际执行;msopgen 不可用才能走 § D 人工手册 |
+| `<VerifyProjectDir>` == `<UserOutputDir>` / 互为父子 / 落在 `/tmp` | [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录) | 停手,重新挑一个与 UserOutputDir 并列的绝对路径(加时间戳),从 B.1 重跑 |
+| 验证目录被 `rm -rf` / 被建议清理 | [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录) | 改为 `mv "${VERIFY_DIR}" "${VERIFY_DIR}.<reason>_$(date +%s)"` 备份;最终汇报同时列出 `<UserOutputDir>` 和 `<VerifyProjectDir>` 两个路径 |
+| 最终交付清单只列了 `<UserOutputDir>`,没列 `<VerifyProjectDir>` | [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录) | 汇报补齐双目录路径及 `build_out/custom_opp_*.run` 位置,并说明验证目录原封保留 |

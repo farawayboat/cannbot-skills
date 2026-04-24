@@ -69,12 +69,27 @@ VERIFY_DIR="${PARENT_DIR}/${OP_NAME,,}_verify_project_$(date +%Y%m%d_%H%M%S)"
 SOC="ascend910b"
 ```
 
-**约束**(引用 [R-048](rules.md#r-048验证工程目录与用户输出同级)):
+**约束**(引用 [R-048](rules.md#r-048验证工程目录与用户输出同级) / [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录)):
 
 - `<VerifyProjectDir>` **必须**与 `<UserOutputDir>` 同级(`${PARENT_DIR}/xxx`)
-- **禁止**放在 `<UserOutputDir>` 内部;**禁止**用 `/tmp`
+- `<VerifyProjectDir>` **绝对路径不得等于** `<UserOutputDir>`,**也不得互为父子** — [R-058]
+- **禁止**放在 `<UserOutputDir>` 内部;**禁止**用 `/tmp` / `/var/tmp`
 - 目录名加时间戳防覆盖
 - 每次重试编译**不**重新 `msopgen gen`,只重覆盖源文件
+- **两者都是最终交付件**:验证目录在任何阶段(包括失败)**都不得 `rm -rf`**,必须原封保留作为编译证据链;需要重跑 msopgen 时用 `mv` 改名备份,不用 `rm -rf` — [R-058]
+
+**独立性硬校验**(跟在上面变量声明后,**不通过不得进 B.2**):
+
+```bash
+USER_ABS="$(readlink -f "${USER_DIR}" 2>/dev/null || realpath "${USER_DIR}")"
+VERIFY_ABS="$(readlink -f "${VERIFY_DIR}" 2>/dev/null || realpath "${VERIFY_DIR}" 2>/dev/null || echo "${VERIFY_DIR}")"
+
+[ "${USER_ABS}" = "${VERIFY_ABS}" ] && { echo "[FATAL] VERIFY_DIR == USER_DIR,违反 [R-058]"; exit 1; }
+case "${VERIFY_ABS}/" in "${USER_ABS}/"*) echo "[FATAL] VERIFY_DIR 位于 USER_DIR 内部,违反 [R-058]"; exit 1 ;; esac
+case "${USER_ABS}/" in "${VERIFY_ABS}/"*) echo "[FATAL] USER_DIR 位于 VERIFY_DIR 内部,违反 [R-058]"; exit 1 ;; esac
+case "${VERIFY_ABS}" in /tmp/*|/var/tmp/*) echo "[FATAL] VERIFY_DIR 落在临时目录,违反 [R-058]"; exit 1 ;; esac
+echo "[OK] USER=${USER_ABS}  VERIFY=${VERIFY_ABS} 路径独立性通过"
+```
 
 ### B.2 首次生成骨架 + 替换源文件
 
@@ -94,8 +109,11 @@ if [ ! -d "${VERIFY_DIR}/op_host" ] || [ ! -d "${VERIFY_DIR}/op_kernel" ] \
     echo "[FATAL] msopgen gen 未生成 Ascend C 标准结构 (op_host/ + op_kernel/)。"
     echo "        当前落成目录: $(ls ${VERIFY_DIR})"
     echo "        诊断:极大概率是 -lan cpp 未生效(msopgen 默认 -lan py 走 TBE DSL)。"
-    echo "        修复:rm -rf ${VERIFY_DIR} 后重跑上一条 msopgen gen,确保 -lan cpp 显式出现。"
-    rm -rf "${VERIFY_DIR}"
+    # [R-058] 禁止 rm -rf;重命名备份后换新时间戳目录重跑
+    BACKUP_DIR="${VERIFY_DIR}.badstructure_$(date +%s)"
+    mv "${VERIFY_DIR}" "${BACKUP_DIR}"
+    echo "        已将坏结构重命名为 ${BACKUP_DIR} (未删除,供事后核查)"
+    echo "        修复:重跑上一条 msopgen gen 并确保 -lan cpp 显式出现,VERIFY_DIR 用新时间戳。"
     exit 1
 fi
 
@@ -296,7 +314,7 @@ done
 | `unknown type name 'bfloat16'; did you mean 'bfloat16_t'?` | `op_kernel/<op>.*` 所有 C++ 类型位置裸 `bfloat16` 改为 `bfloat16_t`(**不改** host 端 `op_host/` 下字符串字面量 `"bfloat16"` 与注释) | [R-023](rules.md#r-023device-端-c-数据类型用实现名), [Case 5](cases.md#case-5kernel-侧-bf16-类型名统一用-bfloat16_t) |
 | `'OpDef' has not been declared` / `class '<Op>' does not have any field named 'OpDef'` | `op_host/<op>_def.cpp`:把 `class <Op> : public OpDef {};` 包进 `namespace ops { ... }`,或改为 `public ops::OpDef` | [R-030](rules.md#r-030opdef-在-ops-命名空间作用域内可解析) |
 | `undefined macro GET_TILING_DATA_WITH_STRUCT` / `REGISTER_TILING_DEFAULT` | 误用非 msOpGen 标准宏。`op_kernel/<op>.cpp` 改回 `GET_TILING_DATA(tilingData, tiling)`;`op_host/<op>_tiling.h` 用 `BEGIN_TILING_DATA_DEF` + `REGISTER_TILING_DATA_CLASS` | [R-001](rules.md#r-001唯一目标框架--cann-标准-msopgen), [R-005](rules.md#r-005tilingdata-唯一定义于-hostkernel-侧不得重复声明), [R-010](rules.md#r-010register_tiling_data_class-注册) |
-| msopgen 输出目录下**没有** `op_host/` + `op_kernel/`,出现 `impl/` / `tbe/` / `op_info_cfg/` / `.py` 文件 | msopgen 落回 TBE DSL 旧模板(-lan 默认 `py`)。`rm -rf "${VERIFY_DIR}"` 后重跑 `msopgen gen` 并**显式**写 `-lan cpp`;确认命令里没被 shell 拆行/引号问题吞掉 | [R-053](rules.md#r-053msopgen-gen-必须显式带--lan-cpp-并校验生成结构) |
+| msopgen 输出目录下**没有** `op_host/` + `op_kernel/`,出现 `impl/` / `tbe/` / `op_info_cfg/` / `.py` 文件 | msopgen 落回 TBE DSL 旧模板(-lan 默认 `py`)。**禁止** `rm -rf "${VERIFY_DIR}"`([R-058]),改为 `mv "${VERIFY_DIR}" "${VERIFY_DIR}.badstructure_$(date +%s)"` 重命名备份,然后用**新时间戳**的 VERIFY_DIR 重跑 `msopgen gen` 并**显式**写 `-lan cpp`;确认命令里没被 shell 拆行/引号问题吞掉 | [R-053](rules.md#r-053msopgen-gen-必须显式带--lan-cpp-并校验生成结构) / [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录) |
 | **编译成功但 aclnn 运行数值与原 `.asc` 直调结果不匹配**(精度误差 / NaN / 量级偏差) | 典型信号:agent 把 kernel 做了"语义等价重写"。用 B.3.0 的 (1)(2)(3) 三条 grep 对 `.asc` 和 `op_kernel/` 逐项比对;**找到差异段 → 从 `.asc` 原文整段重贴,仅做 [R-054] 允许的 7 类形式适配**。**禁止**通过"调 eps / 改累加顺序 / 换 `rsqrt`"来掩盖 | [R-054](rules.md#r-054kernel-计算逻辑原样迁移禁止改写最高优先级凌驾于任何风格偏好), [R-055](rules.md#r-055kernel-语义完整性静态校验编译前执行) |
 | `TILING_DATA_FIELD_DEF ... is not POD` | `op_host/<op>_tiling.h` 把嵌入的用户 struct 字段扁平化,或改用 `TILING_DATA_FIELD_DEF_STRUCT` 嵌入 SDK 结构 | [R-008](rules.md#r-008字段类型约束), [R-009](rules.md#r-009sdk-官方-tiling-结构用-tiling_data_field_def_struct-直接嵌入) |
 | `undefined reference to TilingFunc` / `<Op>::<Op>` | 算子名不对齐;检查 `IMPL_OP_OPTILING(<Op>).Tiling(TilingFunc);` / `OP_ADD(<Op>);` / `REGISTER_TILING_DATA_CLASS(<Op>, <Op>TilingData)` 三处严格一致 | [R-003](rules.md#r-003算子名一处大驼峰全局对齐), [R-010](rules.md#r-010register_tiling_data_class-注册), [R-013](rules.md#r-013tilingfunc-注册), [R-036](rules.md#r-036op_addop-末尾一行) |
@@ -314,11 +332,12 @@ done
 
 ### C.1 构建成功
 
-agent 最终回复**必须**包含:
+agent 最终回复**必须**包含以下**双目录交付清单**([R-058]):
 
-- `<UserOutputDir>` 的最终路径(用户的交付成果,已与验证工程同步)
-- `<VerifyProjectDir>` 的路径 + `build_out/custom_opp_*.run` 的完整路径
+- **`<UserOutputDir>`(交付件 1 / 纯净源码)**:绝对路径 + 内部产物清单(`op_host/<op>_{tiling.h,tiling.cpp,def.cpp,infershape.cpp}` + `op_kernel/<op>.{h,cpp}` + `op_host/config/<soc>/*` + `<op>.json`)
+- **`<VerifyProjectDir>`(交付件 2 / 编译证据链)**:绝对路径 + `build_out/custom_opp_*.run` 的完整路径;**明确告知用户此目录已原封保留**,可随时 `cd <VerifyProjectDir> && bash build.sh` 复现编译;**禁止**建议用户清理此目录([R-058])
 - 本轮自动修复**实际触发**的规则 / 案例清单(如"触发了 [Case 3](cases.md#case-3):把 `TILING_KEY_IS(SCH_MODE_X)` 改成字面量"),便于用户复盘
+- 若修复过程中产生过 `${VERIFY_DIR}.badstructure_*` / `${VERIFY_DIR}.bak_*` 等备份目录,一并列出(也属交付证据的一部分)
 - 提示用户:装包直接 `./build_out/custom_opp_*.run`(**不要**加 `--quiet` / `--install`)
 - 端到端 aclnn 测试**不**由本 skill 生成([R-051](rules.md#r-051skill-不生成端到端测试)),指向 CANN 官方文档
 
@@ -329,7 +348,8 @@ agent **必须**:
 - 明确说明"已尝试 N 轮自动修复仍失败"
 - 给出最后一次 `build_attempt_N.log` 的**尾部 100 行**(重点保留 `error:` / `fatal error:` / 关键 grep 上下文)
 - 列出每轮**尝试过的**修复动作与结果
-- 建议用户人工介入,检查 `<UserOutputDir>` 下的文件(**最终成果在这里**,不在 `<VerifyProjectDir>`)
+- **同时列出** `<UserOutputDir>` 和 `<VerifyProjectDir>` 的绝对路径 — 两者**都**作为本次交付件保留供用户人工接手分析([R-058])
+- **禁止** `rm -rf "${VERIFY_DIR}"`;编译失败时 `<VerifyProjectDir>/build_out/` 下的 `build_attempt_*.log` 是用户人工定位问题的第一手证据,必须原封保留([R-058])
 
 ---
 

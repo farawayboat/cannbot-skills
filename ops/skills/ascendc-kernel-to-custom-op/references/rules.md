@@ -543,6 +543,54 @@
 - **适用位置**:贯穿全流程,[SKILL.md § 工作流程](../SKILL.md#工作流程) 直接对应此五阶段
 - **关联**:[R-027], [R-046], [R-049], [R-050], [R-053], [R-055], [R-056]
 
+### R-058:`<UserOutputDir>` 与 `<VerifyProjectDir>` 必须独立共存,禁止清理验证目录
+
+- **要点**:两套目录是**并列的双交付件**,**绝不**允许重叠、嵌套、覆盖或在交付前清理:
+  1. `<UserOutputDir>` ≠ `<VerifyProjectDir>`(绝对路径不相同,且互不为父子关系)
+  2. 最终交付清单**同时包含**两者:
+     - `<UserOutputDir>`:纯净的拆分成果(host 4 件套 + kernel 2 件套 + config + `<op>.json`)——用户真正要归档/提交的源头
+     - `<VerifyProjectDir>`:msopgen 落地的完整单算子工程(加 `CMakeLists.txt` / `CMakePresets.json` / `build.sh` / `build_out/custom_opp_*.run`)——编译证据链,必须留存
+  3. **任何阶段**(包括 msopgen 结构校验失败 / 编译失败 / 五轮修复耗尽)都**禁止** `rm -rf "${VERIFY_DIR}"`;需要重跑 msopgen 时,先**重命名备份**再新建
+- **展开**:
+  - `<VerifyProjectDir>` 不能:① 等于 `<UserOutputDir>`;② 位于 `<UserOutputDir>` 内部(如 `<UserOutputDir>/verify/`);③ 把 `<UserOutputDir>` 包在自己里面;④ 放在 `/tmp` 或其它会被系统回收的路径
+  - 推荐目录名范式:`${PARENT_DIR}/<op_snake>_verify_project_<timestamp>`,与 `<UserOutputDir>` **同级并列**
+  - 失败场景处置:
+    - msopgen 结构落回 TBE DSL → **重命名** `${VERIFY_DIR}` 为 `${VERIFY_DIR}.badstructure_<ts>`,再用新时间戳目录重跑
+    - 五轮编译循环耗尽仍失败 → `${VERIFY_DIR}` **原封保留**,上报给用户(里面的编译日志是下一步定位的核心证据)
+    - 用户要求清理 → 只在用户**显式确认**后才删,且必须分别确认两个目录
+  - 最终向用户汇报时,两个路径**都**列在产物清单,且说明"验证目录已保留,可直接 `cd <VerifyProjectDir> && bash build.sh` 复现编译"
+- **硬校验命令**(B.1 结束立刻跑,不通过不得进 B.2):
+  ```bash
+  # 绝对路径规范化
+  USER_ABS="$(readlink -f "${USER_DIR}" 2>/dev/null || realpath "${USER_DIR}")"
+  VERIFY_ABS="$(readlink -f "${VERIFY_DIR}" 2>/dev/null || realpath "${VERIFY_DIR}" 2>/dev/null || echo "${VERIFY_DIR}")"
+
+  # 1. 不得相同
+  [ "${USER_ABS}" = "${VERIFY_ABS}" ] && { echo "[FATAL] VerifyProjectDir 与 UserOutputDir 相同 (${USER_ABS}),违反 R-058"; exit 1; }
+
+  # 2. 不得互为父子
+  case "${VERIFY_ABS}/" in
+      "${USER_ABS}/"*) echo "[FATAL] VerifyProjectDir 位于 UserOutputDir 内部 (${VERIFY_ABS} in ${USER_ABS}),违反 R-058"; exit 1 ;;
+  esac
+  case "${USER_ABS}/" in
+      "${VERIFY_ABS}/"*) echo "[FATAL] UserOutputDir 位于 VerifyProjectDir 内部 (${USER_ABS} in ${VERIFY_ABS}),违反 R-058"; exit 1 ;;
+  esac
+
+  # 3. 不得在 /tmp
+  case "${VERIFY_ABS}" in
+      /tmp/*|/var/tmp/*) echo "[FATAL] VerifyProjectDir 落在临时目录 (${VERIFY_ABS}),违反 R-058"; exit 1 ;;
+  esac
+
+  echo "[OK] <UserOutputDir> 与 <VerifyProjectDir> 独立性校验通过"
+  echo "     USER   = ${USER_ABS}"
+  echo "     VERIFY = ${VERIFY_ABS}"
+  ```
+- **违反处理**:
+  - 若已经手滑把 `VERIFY_DIR` 指到 `USER_DIR` 或其子目录 → **停手**,重命名备份可能已污染的产物,重新挑一个并列路径再从 B.1 开始
+  - 若脚本里出现过任何 `rm -rf "${VERIFY_DIR}"` → 删掉这条命令,改为重命名备份(`mv "${VERIFY_DIR}" "${VERIFY_DIR}.<reason>_$(date +%s)"`)
+- **适用位置**:[build-verify.md § B.1](build-verify.md#b1-准备变量) 之后,B.2 之前;汇报阶段 [§ C](build-verify.md#c-汇报)
+- **关联**:[R-048](rules.md#r-048验证工程目录与用户输出同级), [R-050](rules.md#r-050最多-5-轮错误修复循环), [R-053], [R-057]
+
 ---
 
 ## 引用指引
