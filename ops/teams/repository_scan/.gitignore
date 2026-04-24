@@ -1,0 +1,17 @@
+# 算子仓（从外部仓库克隆）
+ops-math/
+ops-cv/
+ops-nn/
+ops-transformer/
+ops-*/
+cann-samples/
+samples/
+opbase/
+atvoss/
+
+# report
+reports/
+issues/
+
+tmp*
+.arts/
