@@ -24,32 +24,41 @@ description: SIMT C++ 风格 API 到 C 风格 API 转化技能。指导将 Ascen
 **所有转化任务必须遵循以下流程，禁止跳过用户确认步骤：**
 
 1. **第一步：扫描文件**
-- 识别所有需要转化的 C++ 风格 API
-- 统计每种 API 的出现次数和位置
+   - 识别所有需要转化的 C++ 风格 API
+   - 统计每种 API 的出现次数和位置
 
 2. **第二步：备份 before 编译产物**
-- 编译原始代码（C++ 风格）：`bash build.sh --opkernel --soc=ascend950 --ops={op_name}`
-- 备份 .o 文件到 `before_o/` 目录
-- 输出备份位置
+    - ⚠️ **强制检测 `-g` 编译选项**：检查 `ascendc_impl_build.py` 中是否包含 `-g` 选项
+    - 若没有 `-g`，**强制添加 `-g`** 后再编译（添加后不需要删除）
+    - 编译原始代码（C++ 风格）：`bash build.sh --opkernel --soc=ascend950 --ops={op_name}`
+    - 备份 .o 文件到 `before_o/` 目录
+    - 输出备份位置
 
 3. **第三步：生成转化方案**
-- 列出所有待转化的 API 及其目标映射
-- **使用 `question` 工具将完整方案提交用户确认**
-- 等待用户确认后才能执行修改
+   - 列出所有待转化的 API 及其目标映射
+   - **使用 `question` 工具将完整方案提交用户确认**
+   - 等待用户确认后才能执行修改
 
 4. **第四步：执行转化**
-- **添加头文件** `#include "simt_api/asc_simt.h"`（⚠️ 必须放在 namespace 外部）
-- 使用 `sed` 工具执行 API 替换
-- 使用 `git diff` 验证结果
+    - ⚠️⚠️⚠️ **强制添加对应头文件**（根据 API 类型添加对应头文件，不添加会导致编译报错）
+      - 必须添加：`#include "simt_api/asc_simt.h"`
+      - bf16 转换必须添加：`#include "simt_api/asc_bf16.h"`
+      - fp16/half 转换必须添加：`#include "simt_api/asc_fp16.h"`
+      - float32 ↔ int/uint 转换必须添加：`#include "simt_api/device_functions.h"`
+      - Atomic 操作必须同时添加：`device_atomic_functions.h` + `asc_fp16.h` + `asc_bf16.h`
+    - ⚠️ **头文件必须放在 namespace 外部**
+    - ⚠️ **添加头文件后不需要删除**
+    - 使用 `sed` 工具执行 API 替换
+    - 使用 `git diff` 验证结果
 
 5. **第五步：生成 after 编译产物**
-- 编译转换后代码（C 风格）：`bash build.sh --opkernel --soc=ascend950 --ops={op_name}`
-- 备份 .o 文件到 `after_o/` 目录
-- 输出保存位置
+   - 编译转换后代码（C 风格）：`bash build.sh --opkernel --soc=ascend950 --ops={op_name}`
+   - 备份 .o 文件到 `after_o/` 目录
+   - 输出保存位置
 
 6. **第六步：对比分析**
-- 对比 before/after .o 文件大小
-- 在报告中输出详细对比结果
+   - 对比 before/after .o 文件大小
+   - 在报告中输出详细对比结果
 
 ### 编译产物备份与对比
 
@@ -68,6 +77,25 @@ description: SIMT C++ 风格 API 到 C 风格 API 转化技能。指导将 Ascen
 **备份执行步骤**：
 
 ```bash
+# Step 0: ⚠️⚠️⚠️ 强制检测并添加 -g 编译选项（必须在编译前执行！）
+# 注意：ascendc_impl_build.py 位于算子仓的 scripts/util/ 目录下
+# 路径格式：{ops_repo}/scripts/util/ascendc_impl_build.py（ops_repo 为算子所在仓库，不限于特定仓库）
+
+# 根据算子所在仓库确定路径
+OPS_REPO="/home/developer/skills/teams/{ops_repo}"  # 根据实际算子仓路径调整
+BUILD_FILE="${OPS_REPO}/scripts/util/ascendc_impl_build.py"
+
+# 检查是否包含 -g 选项
+if ! grep -q "\-g" "${BUILD_FILE}"; then
+    echo "⚠️ 未检测到 -g 编译选项，正在强制添加..."
+    # 查找 cflags 参数行并添加 -g
+    sed -i 's/cflags\s*=\s*\[/cflags = ["-g", /' "${BUILD_FILE}"
+    echo "✅ 已添加 -g 编译选项到 ${BUILD_FILE}"
+else
+    echo "✅ 已检测到 -g 编译选项，无需添加"
+fi
+# 注意：添加 -g 后不需要删除，保持文件状态
+
 # Step 1: 定义路径变量
 OP_ROOT="/home/developer/skills/teams/ops-nn/pooling/{op_name}"
 BINARY_DIR="/home/developer/skills/teams/ops-nn/build/binary/ascend950/bin/ascend950/{op_name}"
@@ -100,6 +128,8 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 
 | 内容 | 说明 |
 |------|------|
+| -g 编译选项检测结果 | 是否检测到 `-g`，是否需要添加 |
+| **头文件添加记录（强制）** | 记录添加的所有头文件及添加位置（强制记录） |
 | before_o 目录路径 | 转换前编译产物存放位置 |
 | after_o 目录路径 | 转换后编译产物存放位置 |
 | 文件大小对比表 | before vs after 每个文件的大小对比 |
@@ -109,6 +139,22 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 
 ```markdown
 ## 编译产物对比
+
+### -g 编译选项检测
+| 检测项 | 结果 |
+|-------|------|
+| 是否检测到 -g | ✅ 已检测到 / ❌ 未检测到 |
+| 是否需要添加 | 否 / 是（已添加） |
+| 修改文件路径 | `{ops_repo}/scripts/util/ascendc_impl_build.py`（ops_repo 为算子所在仓库） |
+
+### 头文件添加记录（强制添加）
+| 头文件 | 是否添加 | 添加位置 |
+|-------|---------|---------|
+| `simt_api/asc_simt.h` | ✅ 强制添加 | namespace 外部 |
+| `simt_api/asc_bf16.h` | ✅/❌（根据是否有 bf16 转换） | namespace 外部 |
+| `simt_api/asc_fp16.h` | ✅/❌（根据是否有 fp16/half 转换） | namespace 外部 |
+| `simt_api/device_functions.h` | ✅/❌（根据是否有 float32 ↔ int/uint 转换） | namespace 外部 |
+| `simt_api/device_atomic_functions.h` | ✅/❌（根据是否有 Atomic 操作） | namespace 外部 |
 
 ### 备份位置
 | 阶段 | 目录路径 |
@@ -127,6 +173,34 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 /home/developer/skills/teams/ops-nn/build/binary/ascend950/bin/ascend950/{op_name}/
 ```
 ```
+
+### ⚠️⚠️⚠️ 重要：编译前强制检测 `-g` 选项
+
+**所有编译任务必须先检测 `-g` 编译选项，这是强制步骤！**
+
+#### 检测步骤
+
+1. **检测文件位置**：
+   - 路径格式：`{ops_repo}/scripts/util/ascendc_impl_build.py`
+   - `{ops_repo}` 为算子所在的仓库根目录（如 `ops-nn`、`ops-math`、`ops-cv` 等，不限于特定仓库）
+   - 完整路径示例：`/home/developer/skills/teams/{ops_repo}/scripts/util/ascendc_impl_build.py`
+2. **检测方法**：使用 `grep -q "\-g" ${BUILD_FILE}` 检查是否包含 `-g`
+3. **处理规则**：
+   - ✅ 已包含 `-g`：直接编译，无需修改
+   - ❌ 未包含 `-g`：**强制添加 `-g`**，然后编译
+
+#### 添加 `-g` 的方法
+
+```bash
+# 查找 cflags 参数行并添加 -g
+sed -i 's/cflags\s*=\s*\[/cflags = ["-g", /' "${BUILD_FILE}"
+```
+
+#### ⚠️ 重要注意事项
+
+- **添加 `-g` 后不需要删除**：保持文件状态，不做还原操作
+- **必须在编译前检测**：禁止跳过此步骤直接编译
+- **报告必须记录检测结果**：记录是否检测到 `-g`、是否添加、添加位置
 
 ### 确认规则
 
@@ -148,6 +222,43 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 | `Simt::GetBlockNum()` | `gridDim.x` | ✅ 是 |
 | `Simt::UintDiv` | 保持原样 | ✅ 是 |
 | `Simt::VF_CALL` | `asc_vf_call` | ✅ 是 |
+| `Simt::Cast<bfloat16_t, float, ...>` | `__bfloat162float` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN>` | `__float2bfloat16_rn` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC>` | `__float2bfloat16_rz` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR>` | `__float2bfloat16_rd` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL>` | `__float2bfloat16_ru` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND>` | `__float2bfloat16_rna` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<float, bfloat16_t, ..., SatMode::SAT>` | `_rn_sat` / `_rz_sat` / `_rd_sat` / `_ru_sat` / `_rna_sat` + 添加 `asc_bf16.h` | ✅ 是 |
+| `Simt::Cast<half, float, ...>` | `__half2float` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, RoundMode::CAST_EVEN>` | `__float2half_rn` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, RoundMode::CAST_TRUNC>` | `__float2half_rz` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, RoundMode::CAST_FLOOR>` | `__float2half_rd` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, RoundMode::CAST_CEIL>` | `__float2half_ru` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, RoundMode::CAST_ROUND>` | `__float2half_rna` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, half, ..., SatMode::SAT>` | `_rn_sat` / `_rz_sat` / `_rd_sat` / `_ru_sat` / `_rna_sat` + 添加 `asc_fp16.h` | ✅ 是 |
+| `Simt::Cast<float, int, RoundMode::CAST_EVEN>` | `__float2int_rn` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, int, RoundMode::CAST_TRUNC>` | `__float2int_rz` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, int, RoundMode::CAST_FLOOR>` | `__float2int_rd` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, int, RoundMode::CAST_CEIL>` | `__float2int_ru` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, uint, RoundMode::CAST_EVEN>` | `__float2uint_rn` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, uint, RoundMode::CAST_TRUNC>` | `__float2uint_rz` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, uint, RoundMode::CAST_FLOOR>` | `__float2uint_rd` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<float, uint, RoundMode::CAST_CEIL>` | `__float2uint_ru` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<int, float, RoundMode::CAST_EVEN>` | `__int2float_rn` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<int, float, RoundMode::CAST_TRUNC>` | `__int2float_rz` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<int, float, RoundMode::CAST_FLOOR>` | `__int2float_rd` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<int, float, RoundMode::CAST_CEIL>` | `__int2float_ru` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<uint, float, RoundMode::CAST_EVEN>` | `__uint2float_rn` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<uint, float, RoundMode::CAST_TRUNC>` | `__uint2float_rz` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<uint, float, RoundMode::CAST_FLOOR>` | `__uint2float_rd` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Cast<uint, float, RoundMode::CAST_CEIL>` | `__uint2float_ru` + 添加 `device_functions.h` | ✅ 是 |
+| `Simt::Atomic*` (任何 Atomic 操作) | `asc_atomic_*` + **强制添加三个头文件** | ✅ 是 |
+
+**⚠️ Atomic 操作头文件规则**：
+
+| Atomic 操作类型 | 需要添加的头文件（必须同时添加，缺一不可） |
+|----------------|----------------------------------------|
+| 所有 Atomic 操作 (`AtomicAdd`/`AtomicSub`/`AtomicExch` 等) | `device_atomic_functions.h` + `asc_fp16.h` + `asc_bf16.h` |
 
 **确认示例**：
 ```
@@ -159,6 +270,26 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 4. Simt::UintDiv → 请选择：保持原样 或 使用 __umulhi 实现 (7处)
 5. Simt::VF_CALL → asc_vf_call (4处)
 6. Simt::Dim3 → dim3 (4处)
+7. Simt::Cast<bfloat16_t, float, RoundMode::CAST_EVEN> → __bfloat162float + 添加 asc_bf16.h (3处)
+8. Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN> → __float2bfloat16_rn + 添加 asc_bf16.h (2处)
+9. Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC> → __float2bfloat16_rz + 添加 asc_bf16.h (1处)
+10. Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR> → __float2bfloat16_rd + 添加 asc_bf16.h (1处)
+11. Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL> → __float2bfloat16_ru + 添加 asc_bf16.h (1处)
+12. Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND> → __float2bfloat16_rna + 添加 asc_bf16.h (1处)
+13. Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN, SatMode::SAT> → __float2bfloat16_rn_sat + 添加 asc_bf16.h (1处)
+14. Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC, SatMode::SAT> → __float2bfloat16_rz_sat + 添加 asc_bf16.h (1处)
+15. Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR, SatMode::SAT> → __float2bfloat16_rd_sat + 添加 asc_bf16.h (1处)
+16. Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL, SatMode::SAT> → __float2bfloat16_ru_sat + 添加 asc_bf16.h (1处)
+17. Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND, SatMode::SAT> → __float2bfloat16_rna_sat + 添加 asc_bf16.h (1处)
+18. Simt::Cast<half, float, RoundMode::CAST_EVEN> → __half2float + 添加 asc_fp16.h (2处)
+19. Simt::Cast<float, half, RoundMode::CAST_EVEN> → __float2half_rn + 添加 asc_fp16.h (1处)
+20. Simt::Cast<float, half, RoundMode::CAST_TRUNC> → __float2half_rz + 添加 asc_fp16.h (1处)
+21. Simt::Cast<float, half, RoundMode::CAST_EVEN, SatMode::SAT> → __float2half_rn_sat + 添加 asc_fp16.h (1处)
+22. Simt::Cast<float, int, RoundMode::CAST_EVEN> → __float2int_rn + 添加 device_functions.h (2处)
+23. Simt::Cast<float, int, RoundMode::CAST_TRUNC> → __float2int_rz + 添加 device_functions.h (1处)
+24. Simt::Cast<float, uint, RoundMode::CAST_EVEN> → __float2uint_rn + 添加 device_functions.h (1处)
+25. Simt::Cast<int, float, RoundMode::CAST_EVEN> → __int2float_rn + 添加 device_functions.h (1处)
+26. Simt::AtomicAdd<int32_t> → asc_atomic_add + ⚠️ 强制添加三个头文件 (device_atomic_functions.h + asc_fp16.h + asc_bf16.h) (3处)
 
 是否确认执行以上转化？
 ```
@@ -175,6 +306,57 @@ echo "=== After .o 文件 ===" && ls -la ${OP_ROOT}/after_o/*.o
 ```
 
 该头文件聚合了所有 SIMT C 风格 API（原子操作、Warp 操作、 数学函数、 同步函数等)。
+
+**⚠️ 特殊类型转换需要额外头文件**：
+
+| 数据类型 | 需要添加的头文件 | 触发条件 |
+|---------|-----------------|---------|
+| bf16 (`bfloat16_t`) | `#include "simt_api/asc_bf16.h"` | 使用 `Simt::Cast<bfloat16_t, ...>` 或 `Simt::Cast<..., bfloat16_t>` |
+| fp16 (`half`) | `#include "simt_api/asc_fp16.h"` | 使用 `Simt::Cast<half, ...>` 或 `Simt::Cast<..., half>` |
+| float32 (`float` ↔ int/uint) | `#include "simt_api/device_functions.h"` | 使用 `Simt::Cast<float, int/uint, ...>` 或 `Simt::Cast<int/uint, float, ...>` |
+
+**⚠️⚠️⚠️ 重要：头文件必须强制添加！**
+
+**所有头文件的添加都是强制性的，不可跳过！**
+
+| 触发条件 | 必须添加的头文件 | 强制要求 |
+|---------|-----------------|---------|
+| 任何 SIMT API 转换 | `simt_api/asc_simt.h` | **强制添加** |
+| bf16 类型转换 | `simt_api/asc_bf16.h` | **强制添加** |
+| fp16/half 类型转换 | `simt_api/asc_fp16.h` | **强制添加** |
+| float32 ↔ int/uint 类型转换 | `simt_api/device_functions.h` | **强制添加** |
+| Atomic 操作 | `device_atomic_functions.h` + `asc_fp16.h` + `asc_bf16.h` | **强制同时添加三个（缺一不可）** |
+
+**⚠️ 不添加对应头文件会导致编译报错！**
+**⚠️ 头文件必须放在 namespace 外部！**
+**⚠️ 添加头文件后不需要删除！**
+
+**⚠️⚠️⚠️ 重要：Atomic 操作必须强制添加三个头文件！**
+
+当检测到 **Atomic 操作**（如 `Simt::AtomicAdd`、`Simt::AtomicSub` 等）时，**必须同时添加以下三个头文件**，否则会导致编译报错：
+
+```cpp
+#include "simt_api/device_atomic_functions.h"  // ✅ Atomic 操作必需
+#include "simt_api/asc_fp16.h"                  // ✅ Atomic 操作必需
+#include "simt_api/asc_bf16.h"                  // ✅ Atomic 操作必需
+```
+
+**⚠️ 注意：这三个头文件必须同时添加，缺一不可！**
+
+**示例**：检测到 bf16/fp16/float32 类型转换时：
+```cpp
+#include "kernel_operator.h"
+#include "kernel_tiling/kernel_tiling.h"
+#include "simt_api/asc_simt.h"
+#include "simt_api/asc_bf16.h"  // ✅ bf16 类型转换必需
+#include "simt_api/asc_fp16.h"  // ✅ fp16/half 类型转换必需
+#include "simt_api/device_functions.h"  // ✅ float32 ↔ int/uint 类型转换必需
+
+namespace MyNamespace {
+using namespace AscendC;
+// ...
+}
+```
 
 **⚠️ 关键规则： 头文件 `#include "simt_api/asc_simt.h"` **必须放在 namespace 外部**，不能放在 namespace 内部！
 
@@ -202,20 +384,47 @@ using namespace AscendC;
 }
 ```
 
-### 2. 巻加头文件的方法
+### 2. 添加头文件的方法（⚠️⚠️⚠️ 强制添加）
+
+**所有头文件的添加都是强制性的，不可跳过！不添加会导致编译报错！**
 
 使用 `sed` 工具在 `#include` 列后插入：
 
 ```bash
-# 在 kernel_operator.h 和 kernel_tiling/kernel_tiling.h 之后插入
+# ⚠️⚠️⚠️ 强制添加基础头文件（任何 SIMT API 转换都必须添加）
 sed -i '20a #include "simt_api/asc_simt.h"' masked_scatter_with_position.h
 
+# ⚠️ 强制添加对应类型头文件（不添加会导致编译报错！）
+# 检测到 bf16 → 强制添加 asc_bf16.h
+sed -i '21a #include "simt_api/asc_bf16.h"' masked_scatter_with_position.h
+
+# 检测到 fp16/half → 强制添加 asc_fp16.h
+sed -i '22a #include "simt_api/asc_fp16.h"' masked_scatter_with_position.h
+
+# 检测到 float32 ↔ int/uint → 强制添加 device_functions.h
+sed -i '23a #include "simt_api/device_functions.h"' masked_scatter_with_position.h
+
+# ⚠️⚠️⚠️ Atomic 操作 → 强制同时添加三个头文件（缺一不可！）
+sed -i '24a #include "simt_api/device_atomic_functions.h"' masked_scatter_with_position.h
+sed -i '25a #include "simt_api/asc_fp16.h"' masked_scatter_with_position.h
+sed -i '26a #include "simt_api/asc_bf16.h"' masked_scatter_with_position.h
 ```
 
-**注意**： 根据文件结构调整行号，常见的位置是：
-- 在 `#include "kernel_tiling/kernel_tiling.h"` 之后
-- 在自定义 tiling struct 头文件之后
-- 在 `#include` 其他头文件的最后一行之后
+**⚠️ 头文件强制添加规则**：
+
+| API 类型 | 必须添加的头文件 | 强制要求 |
+|---------|-----------------|---------|
+| 任何 SIMT API 转换 | `simt_api/asc_simt.h` | **强制添加** |
+| bf16 类型转换 | `simt_api/asc_bf16.h` | **强制添加** |
+| fp16/half 类型转换 | `simt_api/asc_fp16.h` | **强制添加** |
+| float32 ↔ int/uint 类型转换 | `simt_api/device_functions.h` | **强制添加** |
+| Atomic 操作 | `device_atomic_functions.h` + `asc_fp16.h` + `asc_bf16.h` | **强制同时添加三个** |
+
+**⚠️ 注意事项**：
+- 根据文件结构调整行号，常见的位置是在 `#include "kernel_tiling/kernel_tiling.h"` 之后
+- **头文件必须放在 namespace 外部**
+- **添加头文件后不需要删除**
+- **不添加对应头文件会导致编译报错！**
 
 该头文件聚合了所有 SIMT C 风格 API（原子操作、Warp 操作、数学函数、同步函数等）。
 
@@ -324,9 +533,81 @@ using namespace AscendC;
 - half 类型：使用 `fminf`/`fmaxf`（需先转为 float）
 
 #### 类型转换
-| C++ API | C API |
-|---------|-------|
-| `Cast<RoundMode, T>(T)` | `__float2int_rn(float)` / `__float2uint_rn(float)` / `__int2float_rn(int)` 等 |
+
+**⚠️ 重要：bf16/fp16 数据类型转换需要额外头文件**
+
+对于 `bfloat16_t` 相关的类型转换，**必须**额外包含以下头文件：
+```cpp
+#include "simt_api/asc_bf16.h"  // bf16 类型转换必需
+```
+
+对于 `half` (fp16) 相关的类型转换，**必须**额外包含以下头文件：
+```cpp
+#include "simt_api/asc_fp16.h"  // fp16/half 类型转换必需
+```
+
+**bf16 类型转换映射表**：
+
+| C++ API | C API | 说明 |
+|---------|-------|------|
+| `Simt::Cast<bfloat16_t, float, RoundMode::CAST_EVEN>` | `__bfloat162float(val)` | bf16 → float，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN>` | `__float2bfloat16_rn(val)` | float → bf16 (CAST_RINT)，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC>` | `__float2bfloat16_rz(val)` | float → bf16 (CAST_TRUNC)，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR>` | `__float2bfloat16_rd(val)` | float → bf16 (CAST_FLOOR)，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL>` | `__float2bfloat16_ru(val)` | float → bf16 (CAST_CEIL)，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND>` | `__float2bfloat16_rna(val)` | float → bf16 (CAST_ROUND)，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN, SatMode::SAT>` | `__float2bfloat16_rn_sat(val)` | float → bf16 + 饱和模式，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC, SatMode::SAT>` | `__float2bfloat16_rz_sat(val)` | float → bf16 (TRUNC) + 饱和模式，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR, SatMode::SAT>` | `__float2bfloat16_rd_sat(val)` | float → bf16 (FLOOR) + 饱和模式，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL, SatMode::SAT>` | `__float2bfloat16_ru_sat(val)` | float → bf16 (CEIL) + 饱和模式，需要 `asc_bf16.h` |
+| `Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND, SatMode::SAT>` | `__float2bfloat16_rna_sat(val)` | float → bf16 (ROUND) + 饱和模式，需要 `asc_bf16.h` |
+
+**fp16 (half) 类型转换映射表**：
+
+| C++ API | C API | 说明 |
+|---------|-------|------|
+| `Simt::Cast<half, float, RoundMode::CAST_EVEN>` | `__half2float(val)` | half → float，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_EVEN>` | `__float2half_rn(val)` | float → half (CAST_RINT)，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_TRUNC>` | `__float2half_rz(val)` | float → half (CAST_TRUNC)，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_FLOOR>` | `__float2half_rd(val)` | float → half (CAST_FLOOR)，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_CEIL>` | `__float2half_ru(val)` | float → half (CAST_CEIL)，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_ROUND>` | `__float2half_rna(val)` | float → half (CAST_ROUND)，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_EVEN, SatMode::SAT>` | `__float2half_rn_sat(val)` | float → half + 饱和模式，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_TRUNC, SatMode::SAT>` | `__float2half_rz_sat(val)` | float → half (TRUNC) + 饱和模式，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_FLOOR, SatMode::SAT>` | `__float2half_rd_sat(val)` | float → half (FLOOR) + 饱和模式，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_CEIL, SatMode::SAT>` | `__float2half_ru_sat(val)` | float → half (CEIL) + 饱和模式，需要 `asc_fp16.h` |
+| `Simt::Cast<float, half, RoundMode::CAST_ROUND, SatMode::SAT>` | `__float2half_rna_sat(val)` | float → half (ROUND) + 饱和模式，需要 `asc_fp16.h` |
+
+**float32 ↔ int/uint 类型转换映射表**：
+
+| C++ API | C API | 说明 |
+|---------|-------|------|
+| `Simt::Cast<float, int, RoundMode::CAST_EVEN>` | `__float2int_rn(val)` | float → int (CAST_RINT)，需要 `device_functions.h` |
+| `Simt::Cast<float, int, RoundMode::CAST_TRUNC>` | `__float2int_rz(val)` | float → int (CAST_TRUNC)，需要 `device_functions.h` |
+| `Simt::Cast<float, int, RoundMode::CAST_FLOOR>` | `__float2int_rd(val)` | float → int (CAST_FLOOR)，需要 `device_functions.h` |
+| `Simt::Cast<float, int, RoundMode::CAST_CEIL>` | `__float2int_ru(val)` | float → int (CAST_CEIL)，需要 `device_functions.h` |
+| `Simt::Cast<float, uint, RoundMode::CAST_EVEN>` | `__float2uint_rn(val)` | float → uint (CAST_RINT)，需要 `device_functions.h` |
+| `Simt::Cast<float, uint, RoundMode::CAST_TRUNC>` | `__float2uint_rz(val)` | float → uint (CAST_TRUNC)，需要 `device_functions.h` |
+| `Simt::Cast<float, uint, RoundMode::CAST_FLOOR>` | `__float2uint_rd(val)` | float → uint (CAST_FLOOR)，需要 `device_functions.h` |
+| `Simt::Cast<float, uint, RoundMode::CAST_CEIL>` | `__float2uint_ru(val)` | float → uint (CAST_CEIL)，需要 `device_functions.h` |
+| `Simt::Cast<int, float, RoundMode::CAST_EVEN>` | `__int2float_rn(val)` | int → float (CAST_RINT)，需要 `device_functions.h` |
+| `Simt::Cast<int, float, RoundMode::CAST_TRUNC>` | `__int2float_rz(val)` | int → float (CAST_TRUNC)，需要 `device_functions.h` |
+| `Simt::Cast<int, float, RoundMode::CAST_FLOOR>` | `__int2float_rd(val)` | int → float (CAST_FLOOR)，需要 `device_functions.h` |
+| `Simt::Cast<int, float, RoundMode::CAST_CEIL>` | `__int2float_ru(val)` | int → float (CAST_CEIL)，需要 `device_functions.h` |
+| `Simt::Cast<uint, float, RoundMode::CAST_EVEN>` | `__uint2float_rn(val)` | uint → float (CAST_RINT)，需要 `device_functions.h` |
+| `Simt::Cast<uint, float, RoundMode::CAST_TRUNC>` | `__uint2float_rz(val)` | uint → float (CAST_TRUNC)，需要 `device_functions.h` |
+| `Simt::Cast<uint, float, RoundMode::CAST_FLOOR>` | `__uint2float_rd(val)` | uint → float (CAST_FLOOR)，需要 `device_functions.h` |
+| `Simt::Cast<uint, float, RoundMode::CAST_CEIL>` | `__uint2float_ru(val)` | uint → float (CAST_CEIL)，需要 `device_functions.h` |
+| `Cast<RoundMode, T>(T)` | 其他类型转换 | 其他类型转换 |
+
+**bf16/fp16/float32 类型转换命名规则**：
+- `RoundMode::CAST_EVEN` 或 `CAST_RINT` → 接口后缀 `_rn`（round to nearest even）
+- `RoundMode::CAST_TRUNC` → 接口后缀 `_rz`（round toward zero）
+- `RoundMode::CAST_FLOOR` → 接口后缀 `_rd`（round down）
+- `RoundMode::CAST_CEIL` → 接口后缀 `_ru`（round up）
+- `RoundMode::CAST_ROUND` → 接口后缀 `_rna`（round to nearest, away from zero）
+- 存在 `SatMode::SAT` → 接口后缀 `_sat`（saturation mode）
+- 组合使用：`_rn_sat` / `_rz_sat` / `_rd_sat` / `_ru_sat` / `_rna_sat`
 
 #### 内存操作
 | C++ API | C API |
@@ -435,6 +716,118 @@ sed -i 's/Simt::GetBlockNum()/gridDim.x/g' {file}
 # 4. 替换模板函数
 sed -i 's/Simt::VF_CALL</asc_vf_call</g' {file}
 sed -i 's/Simt::VF_CALL<</asc_vf_call</g' {file}
+
+# 5. 替换 bf16 类型转换（需要先添加 asc_bf16.h 头文件）
+# bf16 → float
+sed -i 's/Simt::Cast<bfloat16_t, float, RoundMode::CAST_EVEN>/__bfloat162float/g' {file}
+# float → bf16 (RoundMode::CAST_EVEN 或 CAST_RINT → _rn)
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN>/__float2bfloat16_rn/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_RINT>/__float2bfloat16_rn/g' {file}
+# float → bf16 (RoundMode::CAST_TRUNC → _rz)
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC>/__float2bfloat16_rz/g' {file}
+# float → bf16 (RoundMode::CAST_FLOOR → _rd)
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR>/__float2bfloat16_rd/g' {file}
+# float → bf16 (RoundMode::CAST_CEIL → _ru)
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL>/__float2bfloat16_ru/g' {file}
+# float → bf16 (RoundMode::CAST_ROUND → _rna)
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND>/__float2bfloat16_rna/g' {file}
+# float → bf16 + 饱和模式 (SatMode::SAT)
+# CAST_EVEN + SAT
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_EVEN, SatMode::SAT>/__float2bfloat16_rn_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_RINT, SatMode::SAT>/__float2bfloat16_rn_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, AscendC::Simt::RoundMode::CAST_EVEN, AscendC::Simt::SatMode::SAT>/__float2bfloat16_rn_sat/g' {file}
+# CAST_TRUNC + SAT
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_TRUNC, SatMode::SAT>/__float2bfloat16_rz_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, AscendC::Simt::RoundMode::CAST_TRUNC, AscendC::Simt::SatMode::SAT>/__float2bfloat16_rz_sat/g' {file}
+# CAST_FLOOR + SAT
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_FLOOR, SatMode::SAT>/__float2bfloat16_rd_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, AscendC::Simt::RoundMode::CAST_FLOOR, AscendC::Simt::SatMode::SAT>/__float2bfloat16_rd_sat/g' {file}
+# CAST_CEIL + SAT
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_CEIL, SatMode::SAT>/__float2bfloat16_ru_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, AscendC::Simt::RoundMode::CAST_CEIL, AscendC::Simt::SatMode::SAT>/__float2bfloat16_ru_sat/g' {file}
+# CAST_ROUND + SAT
+sed -i 's/Simt::Cast<float, bfloat16_t, RoundMode::CAST_ROUND, SatMode::SAT>/__float2bfloat16_rna_sat/g' {file}
+sed -i 's/Simt::Cast<float, bfloat16_t, AscendC::Simt::RoundMode::CAST_ROUND, AscendC::Simt::SatMode::SAT>/__float2bfloat16_rna_sat/g' {file}
+# 注意：替换 bf16 相关 API 前，必须先添加 #include "simt_api/asc_bf16.h"
+
+# 6. 替换 fp16/half 类型转换（需要先添加 asc_fp16.h 头文件）
+# half → float
+sed -i 's/Simt::Cast<half, float, RoundMode::CAST_EVEN>/__half2float/g' {file}
+# float → half (RoundMode::CAST_EVEN 或 CAST_RINT → _rn)
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_EVEN>/__float2half_rn/g' {file}
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_RINT>/__float2half_rn/g' {file}
+# float → half (RoundMode::CAST_TRUNC → _rz)
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_TRUNC>/__float2half_rz/g' {file}
+# float → half (RoundMode::CAST_FLOOR → _rd)
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_FLOOR>/__float2half_rd/g' {file}
+# float → half (RoundMode::CAST_CEIL → _ru)
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_CEIL>/__float2half_ru/g' {file}
+# float → half (RoundMode::CAST_ROUND → _rna)
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_ROUND>/__float2half_rna/g' {file}
+# float → half + 饱和模式 (SatMode::SAT)
+# CAST_EVEN + SAT
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_EVEN, SatMode::SAT>/__float2half_rn_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_RINT, SatMode::SAT>/__float2half_rn_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, AscendC::Simt::RoundMode::CAST_EVEN, AscendC::Simt::SatMode::SAT>/__float2half_rn_sat/g' {file}
+# CAST_TRUNC + SAT
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_TRUNC, SatMode::SAT>/__float2half_rz_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, AscendC::Simt::RoundMode::CAST_TRUNC, AscendC::Simt::SatMode::SAT>/__float2half_rz_sat/g' {file}
+# CAST_FLOOR + SAT
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_FLOOR, SatMode::SAT>/__float2half_rd_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, AscendC::Simt::RoundMode::CAST_FLOOR, AscendC::Simt::SatMode::SAT>/__float2half_rd_sat/g' {file}
+# CAST_CEIL + SAT
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_CEIL, SatMode::SAT>/__float2half_ru_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, AscendC::Simt::RoundMode::CAST_CEIL, AscendC::Simt::SatMode::SAT>/__float2half_ru_sat/g' {file}
+# CAST_ROUND + SAT
+sed -i 's/Simt::Cast<float, half, RoundMode::CAST_ROUND, SatMode::SAT>/__float2half_rna_sat/g' {file}
+sed -i 's/Simt::Cast<float, half, AscendC::Simt::RoundMode::CAST_ROUND, AscendC::Simt::SatMode::SAT>/__float2half_rna_sat/g' {file}
+# 注意：替换 half 相关 API 前，必须先添加 #include "simt_api/asc_fp16.h"
+
+# 7. 替换 float32 ↔ int/uint 类型转换（需要先添加 device_functions.h 头文件）
+# float → int (各 RoundMode)
+sed -i 's/Simt::Cast<float, int, RoundMode::CAST_EVEN>/__float2int_rn/g' {file}
+sed -i 's/Simt::Cast<float, int, RoundMode::CAST_RINT>/__float2int_rn/g' {file}
+sed -i 's/Simt::Cast<float, int, RoundMode::CAST_TRUNC>/__float2int_rz/g' {file}
+sed -i 's/Simt::Cast<float, int, RoundMode::CAST_FLOOR>/__float2int_rd/g' {file}
+sed -i 's/Simt::Cast<float, int, RoundMode::CAST_CEIL>/__float2int_ru/g' {file}
+# float → uint (各 RoundMode)
+sed -i 's/Simt::Cast<float, uint, RoundMode::CAST_EVEN>/__float2uint_rn/g' {file}
+sed -i 's/Simt::Cast<float, uint, RoundMode::CAST_RINT>/__float2uint_rn/g' {file}
+sed -i 's/Simt::Cast<float, uint, RoundMode::CAST_TRUNC>/__float2uint_rz/g' {file}
+sed -i 's/Simt::Cast<float, uint, RoundMode::CAST_FLOOR>/__float2uint_rd/g' {file}
+sed -i 's/Simt::Cast<float, uint, RoundMode::CAST_CEIL>/__float2uint_ru/g' {file}
+# int → float (各 RoundMode)
+sed -i 's/Simt::Cast<int, float, RoundMode::CAST_EVEN>/__int2float_rn/g' {file}
+sed -i 's/Simt::Cast<int, float, RoundMode::CAST_RINT>/__int2float_rn/g' {file}
+sed -i 's/Simt::Cast<int, float, RoundMode::CAST_TRUNC>/__int2float_rz/g' {file}
+sed -i 's/Simt::Cast<int, float, RoundMode::CAST_FLOOR>/__int2float_rd/g' {file}
+sed -i 's/Simt::Cast<int, float, RoundMode::CAST_CEIL>/__int2float_ru/g' {file}
+# uint → float (各 RoundMode)
+sed -i 's/Simt::Cast<uint, float, RoundMode::CAST_EVEN>/__uint2float_rn/g' {file}
+sed -i 's/Simt::Cast<uint, float, RoundMode::CAST_RINT>/__uint2float_rn/g' {file}
+sed -i 's/Simt::Cast<uint, float, RoundMode::CAST_TRUNC>/__uint2float_rz/g' {file}
+sed -i 's/Simt::Cast<uint, float, RoundMode::CAST_FLOOR>/__uint2float_rd/g' {file}
+sed -i 's/Simt::Cast<uint, float, RoundMode::CAST_CEIL>/__uint2float_ru/g' {file}
+# 注意：替换 float32 ↔ int/uint 相关 API 前，必须先添加 #include "simt_api/device_functions.h"
+
+# 8. 替换 Atomic 操作（⚠️ 必须先添加三个头文件：device_atomic_functions.h + asc_fp16.h + asc_bf16.h）
+# ⚠️⚠️⚠️ 重要：Atomic 操作必须同时添加三个头文件，缺一不可！
+# Atomic 操作替换
+sed -i 's/Simt::AtomicAdd/asc_atomic_add/g' {file}
+sed -i 's/Simt::AtomicSub/asc_atomic_sub/g' {file}
+sed -i 's/Simt::AtomicExch/asc_atomic_exch/g' {file}
+sed -i 's/Simt::AtomicMax/asc_atomic_max/g' {file}
+sed -i 's/Simt::AtomicMin/asc_atomic_min/g' {file}
+sed -i 's/Simt::AtomicInc/asc_atomic_inc/g' {file}
+sed -i 's/Simt::AtomicDec/asc_atomic_dec/g' {file}
+sed -i 's/Simt::AtomicCas/asc_atomic_cas/g' {file}
+sed -i 's/Simt::AtomicAnd/asc_atomic_and/g' {file}
+sed -i 's/Simt::AtomicOr/asc_atomic_or/g' {file}
+sed -i 's/Simt::AtomicXor/asc_atomic_xor/g' {file}
+# ⚠️ 注意：替换 Atomic API 前，必须同时添加以下三个头文件：
+# #include "simt_api/device_atomic_functions.h"
+# #include "simt_api/asc_fp16.h"
+# #include "simt_api/asc_bf16.h"
 ```
 
 **错误做法**（会导致格式改变）：

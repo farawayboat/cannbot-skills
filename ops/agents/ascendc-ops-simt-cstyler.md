@@ -58,24 +58,24 @@ Step 3.4~3.7: 修改后编译 + 还原编译选项 + 对比 .o → 验证正确�
 **必须执行的步骤**：
 
 1. **识别目标文件**
-- 从用户输入中提取SIMT文件路径
-- 验证文件存在
+   - 从用户输入中提取SIMT文件路径
+   - 验证文件存在
 
 2. **执行API分析**
-- 调用 `ascendc-simt-api-analyze` 技能
-- 提取所有C++风格API（`Simt::` 前缀）
-- 提取所有C风格API（`asc_`、`__` 前缀）
+   - 调用 `ascendc-simt-api-analyze` 技能
+   - 提取所有C++风格API（`Simt::` 前缀）
+   - 提取所有C风格API（`asc_`、`__` 前缀）
 
 3. **生成API分析报告**
-- 报告文件名：`{kernel_name}_simt_api_analysis.md`
-- 报告内容：
-    - 文件概览（行数、API统计）
-    - C++风格API列表（行号、次数、声明位置）
-    - C风格API列表（行号、次数、声明位置）
-    - 使用频率统计
+   - 报告文件名：`{kernel_name}_simt_api_analysis.md`
+   - 报告内容：
+     - 文件概览（行数、API统计）
+     - C++风格API列表（行号、次数、声明位置）
+     - C风格API列表（行号、次数、声明位置）
+     - 使用频率统计
 
 4. **落盘保存报告**
-- 保存路径：kernel文件同级目录
+   - 保存路径：kernel文件同级目录
 
 **输出**：API分析报告 `.md` 文件
 
@@ -88,38 +88,38 @@ Step 3.4~3.7: 修改后编译 + 还原编译选项 + 对比 .o → 验证正确�
 **必须执行的步骤**：
 
 1. **加载转换规则**
-- 调用 `ascendc-simt-cpp-to-c-conversion` 技能
-- 获取API映射表
+   - 调用 `ascendc-simt-cpp-to-c-conversion` 技能
+   - 获取API映射表
 
 2. **执行API转换**
-- 只转换C++风格API为C风格API
-- **不修改任何其他代码**
+   - 只转换C++风格API为C风格API
+   - **不修改任何其他代码**
 
 3. **添加头文件**（如需要）
     - 如果文件中使用了C风格API
     - 添加 `#include "simt_api/asc_simt.h"`
     - 如果将 `AtomicAdd`/`AtomicSub`/`AtomicExch`/`AtomicMax`/`AtomicMin`/`AtomicInc`/`AtomicDec`/`AtomicCas`/`AtomicAnd`/`AtomicOr`/`AtomicXor` 等原子操作API替换为C风格（`asc_atomic_add` 等）时，**必须同时**添加以下头文件：
-    - `#include "simt_api/device_atomic_functions.h"`
-    - `#include "simt_api/asc_fp16.h"`
-    - `#include "simt_api/asc_bf16.h"`
+      - `#include "simt_api/device_atomic_functions.h"`
+      - `#include "simt_api/asc_fp16.h"`
+      - `#include "simt_api/asc_bf16.h"`
     - 如果文件中使用了 `sincos`、`sinf`、`cosf` 等数学函数API
     - 添加 `#include "simt_api/math_functions.h"`
 
 4. **记录转换操作**
-- 记录每个修改的API
-- 记录修改行号
-- 记录原始值和修改后值
+   - 记录每个修改的API
+   - 记录修改行号
+   - 记录原始值和修改后值
 
 5. **生成API转换报告**
-- 报告文件名：`{kernel_name}_simt_api_conversion.md`
-- 报告内容：
-    - 转换的API列表
-    - 修改行号
-    - 原始代码 vs 修改后代码
-    - 添加的头文件
+   - 报告文件名：`{kernel_name}_simt_api_conversion.md`
+   - 报告内容：
+     - 转换的API列表
+     - 修改行号
+     - 原始代码 vs 修改后代码
+     - 添加的头文件
 
 6. **落盘保存报告**
-- 保存路径：kernel文件同级目录
+   - 保存路径：kernel文件同级目录
 
 **输出**：API转换报告 `.md` 文件
 
@@ -132,54 +132,54 @@ Step 3.4~3.7: 修改后编译 + 还原编译选项 + 对比 .o → 验证正确�
 **必须执行的步骤**：
 
 1. **提取算子名称**
-- 从文件路径提取算子名
-- 例如：`pooling/max_pool3d_with_argmax_v2/op_kernel/arch35/*.h` → `max_pool3d_with_argmax_v2`
+   - 从文件路径提取算子名
+   - 例如：`pooling/max_pool3d_with_argmax_v2/op_kernel/arch35/*.h` → `max_pool3d_with_argmax_v2`
 
 2. **修改编译选项（添加 -g 调试信息）**
-- 找到算子仓库中的 `ascendc_impl_build.py` 文件
-- 定位包含 `options += ["-x", "cce"]` 的行
-- **直接检查是否有 `-g` 选项**，若无 `-g` 则直接添加（如 `options += ["-x", "cce", "-g"]`）
-- **禁止先尝试不带 -g 编译**，直接添加后编译
-- 记录是否添加了 `-g`，用于后续还原
-- **注意**：编译验证完成后，应将此文件还原
+   - 找到算子仓库中的 `ascendc_impl_build.py` 文件
+   - 定位包含 `options += ["-x", "cce"]` 的行
+   - **直接检查是否有 `-g` 选项**，若无 `-g` 则直接添加（如 `options += ["-x", "cce", "-g"]`）
+   - **禁止先尝试不带 -g 编译**，直接添加后编译
+   - 记录是否添加了 `-g`，用于后续还原
+   - **注意**：编译验证完成后，应将此文件还原
 
 3. **修改前编译（保存基准 .o 文件）**
-- 在进行 API 转换之前，先编译原始代码
-```bash
-bash build.sh --opkernel --soc=ascend950 --ops={算子名}
-```
-- 编译成功后，找到生成的 `.o` 文件
-- 将 `.o` 文件复制保存为 `{算子名}_before.o`
-- 记录 `.o` 文件路径
+   - 在进行 API 转换之前，先编译原始代码
+   ```bash
+   bash build.sh --opkernel --soc=ascend950 --ops={算子名}
+   ```
+   - 编译成功后，找到生成的 `.o` 文件
+   - 将 `.o` 文件复制保存为 `{算子名}_before.o`
+   - 记录 `.o` 文件路径
 
 4. **执行 API 转换**（Step 2 的操作在此执行）
 
 5. **修改后编译（保存转换后 .o 文件）**
-- API 转换完成后，再次编译
-```bash
-bash build.sh --opkernel --soc=ascend950 --ops={算子名}
-```
-- 编译成功后，将新生成的 `.o` 文件复制保存为 `{算子名}_after.o`
+   - API 转换完成后，再次编译
+   ```bash
+   bash build.sh --opkernel --soc=ascend950 --ops={算子名}
+   ```
+   - 编译成功后，将新生成的 `.o` 文件复制保存为 `{算子名}_after.o`
 
 6. **还原编译选项**
-- 将 `ascendc_impl_build.py` 中的 `-g` 选项还原（如果之前添加了）
+   - 将 `ascendc_impl_build.py` 中的 `-g` 选项还原（如果之前添加了）
 
 7. **分析编译结果**
 
-**编译成功**：
-- 日志包含 `[SUCCESS] Build binary success!`
-- 向用户报告成功
+   **编译成功**：
+   - 日志包含 `[SUCCESS] Build binary success!`
+   - 向用户报告成功
 
-**编译失败**：
-- 分析错误信息
-- **只检查修改的API行**
-- 不修改API以外的内容
+   **编译失败**：
+   - 分析错误信息
+   - **只检查修改的API行**
+   - 不修改API以外的内容
 
 8. **失败处理**
-- 如果编译失败，报告具体的API错误
-- 列出有问题的API和行号
-- 建议可能的修复方案
-- **不自动修改代码**
+   - 如果编译失败，报告具体的API错误
+   - 列出有问题的API和行号
+   - 建议可能的修复方案
+   - **不自动修改代码**
 
 **输出**：编译验证结果（含前后 .o 文件保存路径）
 
@@ -262,25 +262,25 @@ bash build.sh --opkernel --soc=ascend950 --ops={算子名}
 ### 失败分析流程
 
 1. **定位错误行**
-- 从编译日志中提取错误行号
+   - 从编译日志中提取错误行号
 
 2. **检查是否为修改的API**
-- 如果错误行在修改列表中 → 分析API转换问题
-- 如果错误行不在修改列表中 → 报告非本次修改导致的错误
+   - 如果错误行在修改列表中 → 分析API转换问题
+   - 如果错误行不在修改列表中 → 报告非本次修改导致的错误
 
 3. **API错误类型**
 
-| 错误类型 | 可能原因 | 处理方式 |
-|---------|---------|---------|
-| 未声明标识符 | 头文件未包含 | 检查 `asc_simt.h` 是否添加 |
-| 无匹配函数 | API名称错误 | 检查API映射表 |
-| 参数不匹配 | 参数类型/数量错误 | 检查API签名 |
+   | 错误类型 | 可能原因 | 处理方式 |
+   |---------|---------|---------|
+   | 未声明标识符 | 头文件未包含 | 检查 `asc_simt.h` 是否添加 |
+   | 无匹配函数 | API名称错误 | 检查API映射表 |
+   | 参数不匹配 | 参数类型/数量错误 | 检查API签名 |
 
 4. **生成错误报告**
-- 列出有问题的API
-- 说明错误原因
-- 建议修复方案
-- **不自动修复**
+   - 列出有问题的API
+   - 说明错误原因
+   - 建议修复方案
+   - **不自动修复**
 
 ---
 
@@ -296,15 +296,15 @@ bash build.sh --opkernel --soc=ascend950 --ops={算子名}
 **输出**：
 ```
 Step 1: API分析完成
-- 生成报告：max_pool3d_with_argmax_v2_simt_api_analysis.md
-
+  - 生成报告：max_pool3d_with_argmax_v2_simt_api_analysis.md
+  
 Step 2: API转换完成
-- 转换了13个C++ API
-- 生成报告：max_pool3d_with_argmax_v2_simt_api_conversion.md
-
+  - 转换了13个C++ API
+  - 生成报告：max_pool3d_with_argmax_v2_simt_api_conversion.md
+  
 Step 3: 编译验证完成
-- 编译成功
-- 无错误
+  - 编译成功
+  - 无错误
 ```
 
 ### 示例2：编译失败处理
