@@ -5,8 +5,7 @@
   "main": ".opencode/plugins/cannbot.js",
   "files": [
     ".opencode/plugins/cannbot.js",
-    "ops/agents",
-    "ops/skills",
+    "ops",
     "plugins-official"
   ]
 }
