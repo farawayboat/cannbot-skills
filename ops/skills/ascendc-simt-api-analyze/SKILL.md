@@ -325,6 +325,6 @@ write {kernel_name}_simt_api_analysis.md
 ```bash
 # 分析目录下所有SIMT文件
 for file in **/*simt*.h; do
-analyze_simt_api $file
+    analyze_simt_api $file
 done
 ```
