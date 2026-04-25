@@ -80,6 +80,7 @@ class TensorProcessData:
     output_shapes: list
     output_dtypes: list
     output_indexes: list
+    tensor_list_lengths: list
 
 
 @dataclass
@@ -122,6 +123,30 @@ class InputTensorData:
     input_shapes: list
     input_dtypes: list
     input_ranges: list
+
+
+@dataclass
+class TtkProcessContext:
+    """封装 _process_single_ttk_case 所需的上下文参数"""
+    row: any
+    idx: int
+    param_def: dict
+    param_names: list
+    aclnn_name: str
+    case_level: str
+
+
+@dataclass
+class ErrorCaseConfig:
+    """封装创建错误用例所需的所有配置参数"""
+    param_def: dict
+    aclnn_name: str
+    param_name: str
+    supported_dtype: str
+    error_type: str
+    error_param: str
+    case_name: str
+    shape_values: dict = None
 
 
 # 全局常量：各 dtype 边界值定义
@@ -1442,7 +1467,15 @@ def convert_to_ttk_format(df, param_def, aclnn_name, case_level):
 
     # 逐行生成用例
     for idx, row in df.iterrows():
-        case = _process_single_ttk_case(row, idx, param_def, param_names, aclnn_name, case_level)
+        ctx = TtkProcessContext(
+            row=row,
+            idx=idx,
+            param_def=param_def,
+            param_names=param_names,
+            aclnn_name=aclnn_name,
+            case_level=case_level
+        )
+        case = _process_single_ttk_case(ctx)
         cases.append(case)
 
     # 列定义
@@ -1456,10 +1489,10 @@ def convert_to_ttk_format(df, param_def, aclnn_name, case_level):
     return pd.DataFrame(cases)[columns]
 
 
-def _process_single_ttk_case(row, idx, param_def, param_names, aclnn_name, case_level):
+def _process_single_ttk_case(ctx: TtkProcessContext):
     """处理单行数据，生成单个 TTK 用例"""
-    testcase_name = f"{aclnn_name}_{case_level}_{idx+1:03d}"
-    api_name = aclnn_name
+    testcase_name = f"{ctx.aclnn_name}_{ctx.case_level}_{ctx.idx+1:03d}"
+    api_name = ctx.aclnn_name
     case = _init_ttk_case_base(testcase_name, api_name)
 
     # 初始化容器
@@ -1468,12 +1501,12 @@ def _process_single_ttk_case(row, idx, param_def, param_names, aclnn_name, case_
     scalar_dtypes_list, scalar_ranges_list, attrs_dict = [], [], {}
     tensor_list_lengths = []
 
-    for param_name, param_info in param_def.items():
+    for param_name, param_info in ctx.param_def.items():
         io_type = param_info.get('io_type', 'input')
         param_type = param_info.get('type', '')
         exist_col = f"{param_name}.exist"
 
-        if exist_col in row and not row[exist_col]:
+        if exist_col in ctx.row and not ctx.row[exist_col]:
             continue
         
         # 封装成对象
@@ -1487,11 +1520,20 @@ def _process_single_ttk_case(row, idx, param_def, param_names, aclnn_name, case_
         )
 
         if param_type == 'aclTensor':
-            _process_acl_tensor(row, param_name, io_type, data, param_names)
+            _process_acl_tensor(ctx.row, param_name, io_type, data, ctx.param_names)
         elif param_type == 'aclTensorList':
-            _process_acl_tensor_list(row, param_name, io_type, data, param_names, tensor_list_lengths)
+            data = TensorProcessData(
+                input_shapes=input_shapes,
+                input_dtypes=input_dtypes,
+                input_ranges=input_ranges,
+                output_shapes=output_shapes,
+                output_dtypes=output_dtypes,
+                output_indexes=output_indexes,
+                tensor_list_lengths=tensor_list_lengths  # 加上这行
+            )
+            _process_acl_tensor_list(row, param_name, io_type, data, param_names)
         else:
-            _process_scalar_and_attrs(row, param_name, param_type, scalar_dtypes_list, attrs_dict)
+            _process_scalar_and_attrs(ctx.row, param_name, param_type, scalar_dtypes_list, attrs_dict)
 
     # 封装并构建用例
     data = TtkCaseData(
@@ -1525,7 +1567,7 @@ def _process_acl_tensor(row, param_name, io_type, data: TensorProcessData, param
         data.output_indexes.append(param_names.index(param_name))
 
 
-def _process_acl_tensor_list(row, param_name, io_type, data: TensorProcessData, param_names, tensor_list_lengths):
+def _process_acl_tensor_list(row, param_name, io_type, data: TensorProcessData, param_names):
     """处理 aclTensorList 类型参数"""
     shape_list = parse_list_value(row.get(f"{param_name}.shape_list", '[]'))
     dtype = row.get(f"{param_name}.dtype", 'float32')
@@ -1541,7 +1583,7 @@ def _process_acl_tensor_list(row, param_name, io_type, data: TensorProcessData, 
         data.output_dtypes.extend([dtype] * length)
         data.output_indexes.append(param_names.index(param_name))
 
-    tensor_list_lengths.append(length)
+    data.tensor_list_lengths.append(length)
 
 
 def _process_scalar_and_attrs(row, param_name, param_type, scalar_dtypes_list, attrs_dict):
@@ -2138,13 +2180,17 @@ def generate_format_error_cases(param_def: Dict, unsupported_formats: List[str],
     param_name = tensor_params[0]
 
     # 通用函数创建用例
-    case = _create_and_fill_error_case(
-        param_def, aclnn_name,
-        param_name, supported_dtype,
-        "format_not_supported", param_name,
-        f"{aclnn_name}_{supported_dtype}_{format_name}_random_{param_name}_format_exception",
+    config = ErrorCaseConfig(
+        param_def=param_def,
+        aclnn_name=aclnn_name,
+        param_name=param_name,
+        supported_dtype=supported_dtype,
+        error_type="format_not_supported",
+        error_param=param_name,
+        case_name=case_name_str,
         shape_values={param_name: generate_random_shape(3)}
     )
+    case = _create_and_fill_error_case(config)
 
     # 单独设置 format
     case[f"{param_name}.format"] = format_name
@@ -2228,13 +2274,17 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
     p0, p1 = tensor_params[0], tensor_params[1]
 
     # 通用函数创建用例
-    case = _create_and_fill_error_case(
-        param_def, aclnn_name,
-        p0, supported_dtype,
-        "empty_tensor", p0,
-        f"{aclnn_name}_{supported_dtype}_ND_ND_ND_exception_empty_tensor",
-        shape_values={p0: [], p1: [2, 3]}
+    config = ErrorCaseConfig(
+        param_def=param_def,
+        aclnn_name=aclnn_name,
+        param_name=param_name,
+        supported_dtype=supported_dtype,
+        error_type="format_not_supported",
+        error_param=param_name,
+        case_name=case_name_str,
+        shape_values={param_name: generate_random_shape(3)}
     )
+    case = _create_and_fill_error_case(config)
 
     cases.append(case)
 
@@ -2244,24 +2294,19 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
     return cases
 
 
-def _create_and_fill_error_case(
-    param_def, aclnn_name,
-    param_name, supported_dtype,
-    error_type, error_param, case_name,
-    shape_values=None
-):
+def _create_and_fill_error_case(config: ErrorCaseConfig):
     """通用：创建并填充异常用例（抽取所有重复代码）"""
-    case = create_error_case_template(param_def, aclnn_name)
-    case[f"{param_name}.dtype"] = supported_dtype
+    case = create_error_case_template(config.param_def, config.aclnn_name)
+    case[f"{config.param_name}.dtype"] = config.supported_dtype
 
     # 如果传了 shape 字典，批量设置 shape
-    if shape_values:
-        for pname, shape_val in shape_values.items():
+    if config.shape_values:
+        for pname, shape_val in config.shape_values.items():
             case[f"{pname}.shape"] = shape_val
 
-    case["error_type"] = error_type
-    case["error_param"] = error_param
-    case["case_name"] = case_name
+    case["error_type"] = config.error_type
+    case["error_param"] = config.error_param
+    case["case_name"] = config.case_name
     return case
 
 
