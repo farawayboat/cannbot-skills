@@ -12,7 +12,7 @@
 | 项 | 校验命令 / 说明 |
 |----|----------------|
 | 昇腾 NPU 设备 + CANN 环境 | `npu-smi info` 能看到设备列表 |
-| Claude Code 或 OpenCode（任选其一） | Claude Code: <https://docs.anthropic.com/claude-code> · OpenCode: <https://opencode.ai> |
+| Claude Code 或 OpenCode（任选其一） | Claude Code: <https://docs.anthropic.com/claude-code><br>OpenCode: <https://opencode.ai> |
 | Git、Bash | `git --version && bash --version` |
 
 如果 NPU 设备识别异常，先在 CLI 里让 CANNBot 调用 `ascendc-env-check` Skill 排查。
@@ -23,30 +23,10 @@
 
 ### Step 1 — 安装插件
 
-<table>
-<tr><th>Claude Code</th><th>OpenCode</th></tr>
-<tr><td>
-
-```bash
-# 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/cann/skills.git
-
-# 安装 Ascend C 算子直调插件
-/plugin install ops-direct-invoke@cannbot
-```
-
-</td><td>
-
-```bash
-# 项目级安装
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
-
-# 或全局安装（所有项目可用）
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
-```
-
-</td></tr>
-</table>
+| CLI | 命令 |
+|-----|------|
+| Claude Code | `/plugin marketplace add https://gitcode.com/cann/skills.git`（首次注册 marketplace）<br>`/plugin install ops-direct-invoke@cannbot`（安装 Ascend C 算子直调插件） |
+| OpenCode | `opencode plugin cannbot@git+https://gitcode.com/cann/skills.git`（项目级）<br>`opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g`（全局，所有项目可用） |
 
 ### Step 2 — 激活插件
 
