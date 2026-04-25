@@ -1740,9 +1740,9 @@ def generate_error_cases(param_def: Dict, factors: Dict, constraints_def: Dict,
         param_def, supported_info['dtypes'], constraint_info, aclnn_name, verbose
     )
     dim_error_cases = generate_dimension_error_cases(param_def, max_dimensions, aclnn_name, verbose)
-    format_error_cases = generate_format_error_cases(param_def, unsupported_formats, aclnn_name, verbose)
+    format_error_cases, config = generate_format_error_cases(param_def, unsupported_formats, aclnn_name, verbose)
     shape_error_cases = generate_shape_mismatch_cases(param_def, constraint_info, aclnn_name, verbose)
-    empty_tensor_cases = generate_empty_tensor_cases(param_def, aclnn_name, verbose)
+    empty_tensor_cases = generate_empty_tensor_cases(param_def, aclnn_name, verbose, config)
     attr_error_cases = generate_attr_error_cases(param_def, supported_info['dtypes'], aclnn_name, verbose)
 
     error_cases.extend(dtype_error_cases)
@@ -2194,7 +2194,7 @@ def generate_format_error_cases(param_def: Dict, unsupported_formats: List[str],
     if verbose and cases:
         print(f"[INFO] 生成格式不支持异常用例: {len(cases)}条")
 
-    return cases
+    return cases, config
 
 
 def _get_tensor_input_params(param_def: Dict) -> list:
@@ -2255,7 +2255,7 @@ def generate_shape_mismatch_cases(param_def: Dict, constraint_info: Dict,
 
 
 def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str, 
-                                 verbose: bool) -> List[Dict]:
+                                 verbose: bool, config: Dict) -> List[Dict]:
     """
     生成空张量异常用例（只生成一条）
     """
@@ -2270,16 +2270,6 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
     p0, p1 = tensor_params[0], tensor_params[1]
 
     # 通用函数创建用例
-    config = ErrorCaseConfig(
-        param_def=param_def,
-        aclnn_name=aclnn_name,
-        param_name=param_name,
-        supported_dtype=supported_dtype,
-        error_type="format_not_supported",
-        error_param=param_name,
-        case_name=case_name_str,
-        shape_values={param_name: generate_random_shape(3)}
-    )
     case = _create_and_fill_error_case(config)
 
     cases.append(case)
