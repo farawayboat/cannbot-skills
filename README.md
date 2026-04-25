@@ -126,7 +126,7 @@ bash init.sh project claude     # Claude Code 用户
 git clone https://gitcode.com/cann/skills.git
 cd skills
 # OpenCode 用户
-mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
+mkdir -p .opencode && ln -s ../ops .opencode/skills && ln -s ../ops/agents .opencode/agents
 # Claude 用户：将 .opencode 替换为 .claude
 ```
 
