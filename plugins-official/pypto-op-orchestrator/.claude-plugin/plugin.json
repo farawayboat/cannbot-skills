@@ -5,8 +5,8 @@
   "author": {
     "name": "CANNBot"
   },
-  "homepage": "https://gitcode.com/cann/skills",
-  "repository": "https://gitcode.com/cann/skills",
+  "homepage": "https://gitcode.com/hedi0515/skills",
+  "repository": "https://gitcode.com/hedi0515/skills",
   "license": "MIT",
   "dependencies": [
     "pypto-op-orchestrator-skills"
