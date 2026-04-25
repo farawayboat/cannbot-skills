@@ -4,20 +4,22 @@
 
 ### 项目定位
 
-**CANNBot** 是面向CANN开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的Skills模块，目前已覆盖 Ascend C / PyPTO 算子开发全流程和 NPU 模型推理端到端优化。
+**CANNBot** 是面向 CANN 开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的 Skills 模块，目前已覆盖 Ascend C / PyPTO / TileLang 算子开发流程和 NPU 模型推理端到端优化。
 
 ### 目标用户
 
 - CANN 社区开发者
 - 昇腾 NPU 平台 AI 应用开发者
-- Ascend C / PyPTO 算子开发者
+- Ascend C / PyPTO / TileLang 算子开发者
 - 使用昇腾 NPU 进行模型推理优化的开发者
 - 希望贡献 Skills / Agents 的社区贡献者
 
 &nbsp;
 
 ## 🔥 最新动态
-
+- **2026-04-25** — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力
+- **2026-04-24** — 新增 Ascend C 性能调优知识货架
+- **2026-04-23** — 在 Readme.md 新增 Skills 的使用样例。
 - **2026-04-21** — 修复测试框架并解决识别到的多项校验问题
 - **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名 (ops → operators)
 - **2026-04-18** — 修复 ops-profiling 技能名称不一致问题
@@ -341,6 +343,8 @@ skills/
 | **model-infer-prefetch** | 权重预取适配 |
 | **model-infer-superkernel** | SuperKernel 适配 |
 
+&nbsp;
+
 ## 🚀 Agents 智能代理
 
 ### Ascend C 算子开发
@@ -362,6 +366,7 @@ skills/
 | **pypto-op-perf-tuner** | 性能分析与调优 |
 
 &nbsp;
+
 ### NPU 模型推理优化
 
 | Agent | 功能 |
@@ -369,6 +374,8 @@ skills/
 | **model-infer-analyzer** | 模型分析、方案设计、并行策略推荐 |
 | **model-infer-implementer** | 代码改造、调试修复 |
 | **model-infer-reviewer** | 精度验证、性能对比 |
+
+&nbsp;
 
 ## 🛠️ 测试框架
 
@@ -389,9 +396,9 @@ skills/
 
 在使用之前，请您了解：
 
-1. **关于内容质量**：由于技术快速更新迭代，部分内容可能无法完全适用于所有场景。如果发现问题，欢迎提 Issue、讨论来告诉我们。
+1. **关于内容质量**：由于技术快速更新迭代，部分内容可能无法完全适用于所有场景。如果有需求、发现问题，欢迎提 Issue、讨论来告诉我们。
 
-2. **关于使用目的**：本仓库内容处于 experimental 状态，仅供技术参考和学习使用，建议在测试环境充分验证后再用于生产场景。
+2. **关于使用目的**：本代码仓库的内容处于 experimental 状态，仅供技术参考和学习使用，建议在测试环境充分验证后再用于生产场景。
 
 &nbsp;
 
@@ -405,6 +412,6 @@ skills/
 ### 社区互动
 通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
    
-### 微信群
-![](./docs/contact.jpg)
+### 联系我们
+[【微信交流群】](https://gitcode.com/cann/skills/discussions/2)
 
