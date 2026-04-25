@@ -2092,13 +2092,8 @@ def generate_dtype_combo_error_cases(param_def: Dict, supported_dtypes: List[str
     """
     cases = []
     
-    # 获取所有输入参数的dtype因子
-    tensor_params = []
-    params = param_def.get('parameters', [])
-    if isinstance(params, list):
-        for param in params:
-            if param.get('io_type') == 'input' and param.get('type') == 'aclTensor':
-                tensor_params.append(param.get('name', ''))
+    # 【替换重复代码】调用通用函数
+    tensor_params = _get_input_tensor_params(param_def)
     
     if len(tensor_params) < 2:
         return cases
@@ -2265,7 +2260,8 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
     生成空张量异常用例（只生成一条）
     """
     cases = []
-    tensor_params = _get_tensor_input_params(param_def)
+    # 【替换重复代码】复用通用函数，重复代码彻底消除
+    tensor_params = _get_input_tensor_params(param_def)
 
     if len(tensor_params) < 2:
         return cases
@@ -2290,8 +2286,19 @@ def generate_empty_tensor_cases(param_def: Dict, aclnn_name: str,
 
     if verbose and cases:
         print(f"[INFO] 生成空张量异常用例: {len(cases)}条")
-
+    
     return cases
+
+
+def _get_input_tensor_params(param_def: Dict) -> List[str]:
+    """抽取重复代码：获取所有输入aclTensor参数名"""
+    tensor_params = []
+    params = param_def.get('parameters', [])
+    if isinstance(params, list):
+        for param in params:
+            if param.get('io_type') == 'input' and param.get('type') == 'aclTensor':
+                tensor_params.append(param.get('name', ''))
+    return tensor_params
 
 
 def _create_and_fill_error_case(config: ErrorCaseConfig):
