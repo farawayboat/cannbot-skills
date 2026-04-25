@@ -14,6 +14,8 @@
 - 使用昇腾 NPU 进行模型推理优化的开发者
 - 希望贡献 Skills / Agents 的社区贡献者
 
+> 🚀 **第一次使用？** 请先看 [QUICKSTART.md](QUICKSTART.md)，5 分钟跑通示例。
+
 &nbsp;
 
 ## 🔥 最新动态
@@ -31,112 +33,15 @@
 
 &nbsp;
 
-## ⚡️快速开始
+## ⚡️ 快速开始
 
-### 方式一：Plugin 安装（推荐）
+5 分钟跑通第一个场景请直接看 **[QUICKSTART.md](QUICKSTART.md)**（含 Claude Code / OpenCode 双 CLI 步骤、前置检查、常见问题、其他安装方式）。
 
-#### Claude Code
+分场景的详细上手指南：
 
-```bash
-# 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/cann/skills.git
-# 安装 Ascend C 算子直调开发
-/plugin install ops-direct-invoke@cannbot
-# 或安装 PyPTO 算子开发
-/plugin install pypto-op-orchestrator@cannbot
-# 激活插件（加载 Skills/Agents/Hooks）
-/reload-plugins
-# 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
-# 方式 a：新开会话（推荐，自然触发 SessionStart）
-# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
-```
-
-#### OpenCode
-
-```bash
-# 项目级安装
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
-# 全局安装（所有项目可用）
-opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
-```
-
-安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
-```json
-{
-  "plugin": [["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
-}
-```
-
-| Team | Agents | Skills |
-|------|--------|--------|
-| `all` | 8 | 25 |
-| `ops-direct-invoke`（默认） | 3 | 11 |
-| `pypto-op-orchestrator` | 3 | 8 |
-
-也可让 OpenCode 自动安装：
-```bash
-Fetch and follow instructions from https://gitcode.com/cann/skills/blob/.opencode/INSTALL.md
-```
-
-
-### 方式二：脚本安装
-
-**Ascend C 算子开发**
-
-适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
-
-```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/ops-direct-invoke
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [plugins-official/ops-direct-invoke/quickstart.md](plugins-official/ops-direct-invoke/quickstart.md)。
-
-**PyPTO 算子开发**
-
-```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/plugins-official/pypto-op-orchestrator
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [plugins-official/pypto-op-orchestrator/quickstart.md](plugins-official/pypto-op-orchestrator/quickstart.md)。
-
-**NPU 模型推理优化**
-
-适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
-
-```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills/model/teams/infer-model-optimize-team
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [model/teams/infer-model-optimize-team/quickstart.md](model/teams/infer-model-optimize-team/quickstart.md)。
-
-### 方式三：手动安装
-
-仅安装 Skills 和 Agents，适用于自定义配置场景。
-
-```bash
-git clone https://gitcode.com/cann/skills.git
-cd skills
-# OpenCode 用户
-mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
-# Claude 用户：将 .opencode 替换为 .claude
-```
-
-> 如需全局安装，OpenCode 用户将 `.opencode` 替换为 `~/.config/opencode`，Claude 用户替换为 `~/.claude`。
-
-### 启动 CLI
-
-```bash
-opencode
-```
+- Ascend C 算子直调 → [plugins-official/ops-direct-invoke/quickstart.md](plugins-official/ops-direct-invoke/quickstart.md)
+- PyPTO 算子开发 → [plugins-official/pypto-op-orchestrator/quickstart.md](plugins-official/pypto-op-orchestrator/quickstart.md)
+- NPU 模型推理优化 → [model/teams/infer-model-optimize-team/quickstart.md](model/teams/infer-model-optimize-team/quickstart.md)
 
 &nbsp;
 
