@@ -28,7 +28,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '../..');
 const TEAMS_DIR = path.join(REPO_ROOT, 'plugins-official');
 const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
-const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
+const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops');
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';
