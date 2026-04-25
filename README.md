@@ -17,18 +17,19 @@
 &nbsp;
 
 ## 🔥 最新动态
-- **2026-04-25** — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力
-- **2026-04-24** — 新增 Ascend C 性能调优知识货架
+- **2026-04-25** — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力。
+- **2026-04-24** — 新增 Ascend C 性能调优知识货架。
 - **2026-04-23** — 在 Readme.md 新增 Skills 的使用样例。
 - **2026-04-21** — 修复测试框架并解决识别到的多项校验问题
-- **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名 (ops → operators)
-- **2026-04-18** — 修复 ops-profiling 技能名称不一致问题
+- **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名（ops → operators）。
+- **2026-04-18** — 修复 ops-profiling 技能名称不一致的问题。
 - **2026-04-17** — 新增精度模式自动生成、完善 broadcast tiling 设计，新增初始化脚本和快速入门指南
-- **2026-04-16** — 新增 Plugin 化安装体系（Claude Code / OpenCode），新增 NPU 模型推理端到端优化 Skill 体系（含 3 个 SubAgent 和 infer-model-optimize-team）
-- **2026-04-14** — 新增 Ascend 950 仿真 Skill，增强 UT/ST 测试能力，修复 verify_environment.sh 设备计数 bug
-- **2026-04-13** — 支持 Team 级代码检视全量覆盖，子 Agent 并行检视提升效果
-- **2026-04-10** — 新增 PyPTO 算子开发全套体系（8 个 Skills + 3 个 Agents + 1 个 Team）
+- **2026-04-16** — 新增 Plugin 化安装体系（Claude Code / OpenCode），新增 NPU 模型推理端到端优化 Skill 体系（含 3 个 SubAgent 和 infer-model-optimize-team）。
+- **2026-04-14** — 新增 Ascend 950 仿真 Skill，增强 UT / ST 测试能力，修复 verify_environment.sh 设备计数的问题。
+- **2026-04-13** — 支持 Team 级代码检视全量覆盖，子 Agent 并行检视提升效果。
+- **2026-04-10** — 新增 PyPTO 算子开发全套体系（8 个 Skills + 3 个 Agents + 1 个 Team）。
 
+&nbsp;
 > 详细变更记录，详见 [CHANGELOG.md](CHANGELOG.md) 文件。
 
 &nbsp;
@@ -154,7 +155,7 @@ skills/
 │   └── teams/              # 多 Agent 协同
 │       ├── ops-direct-invoke/   # 算子 <<<>>> 直调开发流程
 │       └── pypto-op-orchestrator/  # PyPTO 算子开发流程
-├── ops-lab/               # 算子 Skills/Agents（实验/非正式版）
+├── ops-lab/               # 算子 Skills / Agents（实验 / 非正式版）
 ├── model/                 # 模型推理优化
 │   ├── skills/            # 推理优化技能模块
 │   ├── agents/            # 子 Agent（analyzer / implementer / reviewer）
@@ -297,7 +298,7 @@ skills/
 | **ascendc-npu-arch** | NPU 架构知识、芯片型号映射 | — |
 | **ascendc-docs-search** | API 文档索引 + 在线搜索 | — |
 | **ascendc-env-check** | NPU 设备查询、CANN 环境验证 | — |
-| **ascendc-tiling-design** | Tiling和Kernel 设计方法论，按算子类别分类 | — |
+| **ascendc-tiling-design** | Tiling 和 Kernel 设计方法论，按算子类别分类 | — |
 | **ascendc-precision-debug** | 精度调试，症状-原因速查、常见陷阱 | — |
 | **ascendc-runtime-debug** | 运行时错误调试，错误码解析、Kernel 挂起排查 | — |
 | **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 | — |
