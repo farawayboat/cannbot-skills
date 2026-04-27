@@ -1,7 +1,7 @@
 {
   "name": "torch-npugraph-ex",
   "description": "PyTorch 昇腾 NPU npugraph_ex 图模式助手。提供 torch.compile + TorchAir 配置指导、脚本迁移、自定义算子入图和编译/运行问题诊断。",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "CANNBot"
   },

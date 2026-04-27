@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# SessionStart hook for CANNBot (torch-npugraph-ex) plugin.
+#
+# On each session start:
+#   1. Locate installed Torch skills
+#   2. Inject AGENTS.md content as primary session context
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+if [ -d "${PLUGIN_ROOT}/skills" ]; then
+  TORCH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
+elif [ -d "${PLUGIN_ROOT}/../../torch/skills" ]; then
+  TORCH_SKILLS_DIR="$(cd "${PLUGIN_ROOT}/../../torch/skills" && pwd)"
+else
+  TORCH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
+fi
+
+# Claude Code sources $CLAUDE_ENV_FILE before every Bash command, so this
+# makes `$TORCH_SKILLS_DIR` usable in LLM-issued shell commands.
+if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  printf 'export TORCH_SKILLS_DIR=%q\n' "$TORCH_SKILLS_DIR" >> "$CLAUDE_ENV_FILE"
+fi
+
+AGENTS_MD="${PLUGIN_ROOT}/AGENTS.md"
+if [ ! -f "$AGENTS_MD" ]; then
+  exit 0
+fi
+
+# Read AGENTS.md, strip frontmatter.
+agents_content=$(sed -n '/^---$/,/^---$/!p' "$AGENTS_MD" 2>/dev/null || cat "$AGENTS_MD")
+
+path_guide="## CANNBot Installation Paths (torch-npugraph-ex)
+
+This plugin provides a primary Claude conversation entry, not an @mention subagent. It loads orchestration rules from AGENTS.md and routes work through the Torch skills.
+
+All relative references in this document resolve to absolute paths:
+- \`torch/skills/\` → \`${TORCH_SKILLS_DIR}/\`
+
+Documentation caches referenced by the skills are user-level caches:
+- TorchAir docs → \`~/.cache/torchair-docs/docs/zh/\`
+- PyTorch NPU docs → \`~/.cache/pytorch-npu-docs/docs/zh/\`"
+
+escape_for_json() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+path_guide_escaped=$(escape_for_json "$path_guide")
+agents_escaped=$(escape_for_json "$agents_content")
+session_context="<CANNBOT_CONTEXT>\nYou are CANNBot - PyTorch Ascend NPU npugraph_ex Assistant.\n\n${path_guide_escaped}\n\n${agents_escaped}\n</CANNBOT_CONTEXT>"
+
+if [ -n "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+  cat <<EOF
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SessionStart",
+    "additionalContext": "${session_context}"
+  }
+}
+EOF
+else
+  cat <<EOF
+{
+  "additional_context": "${session_context}"
+}
+EOF
+fi
+
+exit 0
