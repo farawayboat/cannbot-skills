@@ -152,13 +152,22 @@ kernel 计算逻辑**只搬不改**：
 
 ### 文件系统协议
 
+所有路径以入参 `UserOutputDir` 为根。落盘前必须先 resolve 出 `UserOutputDir` 的绝对路径。
+
 | 文件 | 操作 | 说明 |
 |------|------|------|
 | `.asc` 文件 | 只读 | kernel 计算逻辑来源 |
-| `docs/CONTRACT.md` | 只读 | OpDef 契约表 |
-| `op_host/*` | 创建 | host 4件套 + config |
-| `op_kernel/*` | 创建 | kernel 2件套 |
-| `<op>.json` | 创建 | msopgen 原型定义 |
+| `<UserOutputDir>/docs/CONTRACT.md` | 只读 | OpDef 契约表（由 parser 写入，必须从此路径读取，不允许从 `.asc` 同级目录读取） |
+| `<UserOutputDir>/op_host/*` | 创建 | host 4件套 + config |
+| `<UserOutputDir>/op_kernel/*` | 创建 | kernel 2件套 |
+| `<UserOutputDir>/<op>.json` | 创建 | msopgen 原型定义 |
+
+**路径锁定规则（强制）**：
+
+1. 所有产物的落盘绝对路径必须以 `realpath(UserOutputDir)` 为前缀。
+2. **禁止**写到 `.asc` 文件同级目录、当前工作目录、`/tmp` 等任何启发式推断的位置。
+3. 目录不存在则 `mkdir -p`，不允许因目录不存在改写到别处。
+4. 每写一个文件后输出一行确认日志：`[splitter] wrote: <绝对路径>`。
 
 ---
 
@@ -175,6 +184,7 @@ kernel 计算逻辑**只搬不改**：
 | C5 | **禁止**生成端到端测试代码 | 交付约束 |
 | C6 | **禁止**保留 main/ReadConfig/KernelCall | 入口清理 |
 | C7 | host API **必须**来自 `tiling/tiling_api.h` | API 规范 |
+| C8 | 所有产物**必须**落到 `realpath(UserOutputDir)` 之下，禁止写到 `.asc` 同级目录或任何启发式位置 | 路径锁定 |
 
 ### 零号原则详解
 

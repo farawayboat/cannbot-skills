@@ -126,13 +126,21 @@ Step 4: 完成汇报
 
 **调用模板**：[Step 3](workflows/task-prompts.md#step-3验证) — 读取此链接的完整内容作为 prompt
 
+**强制进入要求（最高优先级）**：
+
+- Step 2 完成判定通过后，Orchestrator **必须无条件**派发 `ascendc-kernel-validator` 子代理执行本步。
+- **禁止**仅以"下一步建议 / 后续操作"等文字形式向用户输出 msopgen / build.sh 命令而不派发子代理。
+- **禁止**在没有派发 validator 的情况下宣告任务完成（例如输出"Worked for X / 拆解完成"等）。
+- 若 msopgen 不可用，仍**必须**派发 validator，由 validator 内部走 Step 5（人工验证手册）路径，而**不是**由 Orchestrator 自行替代。
+
 **完成判定**：
 - msopgen 可用：`<VerifyProjectDir>/build_out/custom_opp_*.run` 存在
-- msopgen 不可用：已输出人工验证手册
+- msopgen 不可用：validator 子代理已输出人工验证手册（落盘到 `<UserOutputDir>/docs/MANUAL_VERIFY.md`）
 
 **失败处理**：
 - 编译失败且修复循环超过5轮 → 暂停，上报用户，**保留验证目录**
 - msopgen 结构校验失败 → 重命名备份，重跑（不超过3次）
+- validator 派发失败（subagent 找不到）→ 立即上报用户排查 plugin 安装，**禁止**降级为自己跑 bash 命令
 
 #### Step 4：完成
 
@@ -160,6 +168,16 @@ Step 4: 完成汇报
 - 任一阶段产物缺失时，禁止进入下一阶段
 - 编译循环超过 5 轮仍未通过，必须暂停上报用户
 - 禁止清理验证目录 `<VerifyProjectDir>`（作为编译证据链保留）
+
+### 阶段过渡硬规则（防止 Step 跳过）
+
+| # | 规则 |
+|---|------|
+| T1 | Step 1 完成判定通过后，**必须无条件**进入 Step 2，禁止以任何理由停在 Step 1 |
+| T2 | Step 2 完成判定通过后，**必须无条件**进入 Step 3 并派发 validator 子代理，禁止跳过 Step 3 直接进入 Step 4 |
+| T3 | **禁止**用文字形式向用户输出 msopgen / build.sh / 安装命令以代替 validator 子代理的真实执行 |
+| T4 | **禁止**在 Step 3 未真实派发 validator 子代理的情况下声明"任务完成 / 拆解完成 / Worked for X" |
+| T5 | 自检方法：在宣告任务完成前，必须确认对话中存在 `ops-kernel-to-custom-op:ascendc-kernel-validator` 子代理调度记录，且其返回结果包含 `.run` 路径或 `MANUAL_VERIFY.md` 路径 |
 
 ---
 

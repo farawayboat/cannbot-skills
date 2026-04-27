@@ -191,7 +191,15 @@ Ascend C Kernel 解析专家，负责从 `.asc` 文件中提取结构化信息�
 | 文件 | 操作 | 说明 |
 |------|------|------|
 | `.asc` 文件 | 只读 | 源文件，禁止修改 |
-| `docs/CONTRACT.md` | 创建 | OpDef 契约表 + kernel 清单 |
+| `<UserOutputDir>/docs/CONTRACT.md` | 创建 | OpDef 契约表 + kernel 清单。**必须**以入参 `UserOutputDir` 为根，**禁止**写到 `.asc` 文件同级目录或任何其他位置 |
+
+**路径解析规则（强制）**：
+
+1. 写文件前必须先把 `UserOutputDir` 解析为**绝对路径**（如有相对路径，以当前工作目录为基准 resolve）。
+2. CONTRACT.md 的最终落盘绝对路径 = `realpath(UserOutputDir) + "/docs/CONTRACT.md"`。
+3. **禁止**用 `dirname(.asc)`、当前工作目录、`/tmp` 等任何启发式推断目标目录。
+4. 如果 `UserOutputDir` 不存在，先 `mkdir -p` 再写文件，**不允许**因目录不存在就改写到别处。
+5. 写完后必须打印一行确认信息：`[parser] CONTRACT.md written to: <绝对路径>`。
 
 ---
 
@@ -206,6 +214,7 @@ Ascend C Kernel 解析专家，负责从 `.asc` 文件中提取结构化信息�
 | C3 | **必须**完整填写 OpDef 契约表（不确定项向用户确认） | 契约完整性 |
 | C4 | **必须**统计关键计算 API 调用次数（为后续语义完整性校验做准备） | 校验准备 |
 | C5 | **必须**SOC 使用系列名（全小写，无尾部数字） | SOC 规范 |
+| C6 | **必须**将 CONTRACT.md 写到 `realpath(UserOutputDir)/docs/CONTRACT.md`，**禁止**写到 `.asc` 同级目录或任何启发式推断的位置 | 路径锁定 |
 
 ### 高风险行为限制
 

@@ -22,7 +22,7 @@
 ## 输入信息
 
 - `.asc` 文件路径：`{asc_file}`
-- 目标输出目录：`{user_output_dir}`
+- 目标输出目录（UserOutputDir）：`{user_output_dir}`
 - SOC 系列（如有）：`{soc}`
 
 ## 执行步骤
@@ -32,7 +32,7 @@
 3. 推导 OpDef 契约表（Input/Output/Attr 规格）
 4. 统计关键计算 API 调用次数
 5. 推断 SOC 系列（不确定时向用户确认）
-6. 输出 `<UserOutputDir>/docs/CONTRACT.md`
+6. 输出 CONTRACT.md，**落盘绝对路径必须等于** `realpath({user_output_dir}) + "/docs/CONTRACT.md"`
 
 ## 输出要求
 
@@ -42,6 +42,13 @@ CONTRACT.md 必须包含：
 - kernel 成员函数名列表
 - 计算 API 调用统计表
 - SOC 系列确认结果
+
+## 路径锁定规则（强制，最高优先级）
+
+- **必须**以 `{user_output_dir}` 为根目录写文件，禁止写到 `.asc` 同级目录、当前工作目录、`/tmp` 等任何其他位置。
+- 写文件前先 resolve 出 `UserOutputDir` 的绝对路径；目录不存在则 `mkdir -p`，**不允许**因目录不存在就改写到别处。
+- 写完后必须输出一行确认日志：`[parser] CONTRACT.md written to: <绝对路径>`。
+- 如果绝对路径中不包含 `{user_output_dir}` 的最后一段目录名，视为违规，必须删除并重写到正确位置。
 
 ## 约束
 
