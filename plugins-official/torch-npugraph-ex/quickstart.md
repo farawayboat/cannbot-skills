@@ -14,6 +14,15 @@
 /reload-plugins
 ```
 
+安装后新开会话，或在当前会话执行 `/clear` 触发 `SessionStart`。`torch-npugraph-ex` 是主对话入口，会把 `AGENTS.md` 注入当前 Claude 上下文；它不是 `@torch-npugraph-ex` 形式的 subagent，因此不会出现在 `/agents` 列表里。
+
+验证：
+
+```bash
+claude plugin list
+# 应看到 torch-npugraph-ex@cannbot ✔ enabled
+```
+
 ### OpenCode
 
 ```bash

@@ -79,6 +79,8 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 | `pypto-op-orchestrator` | 3 | 8 |
 | `torch-npugraph-ex` | 0 | 6 |
 
+> `torch-npugraph-ex` 的 `Agents=0` 表示没有 `@mention` subagent；其主入口通过 Claude `SessionStart` hook 注入当前主对话上下文。安装后执行 `/reload-plugins`，再新开会话或 `/clear` 即可生效。
+
 也可让 OpenCode 自动安装：
 ```bash
 Fetch and follow instructions from https://gitcode.com/cann/skills/blob/.opencode/INSTALL.md
