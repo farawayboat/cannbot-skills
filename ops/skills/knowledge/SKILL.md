@@ -15,14 +15,14 @@ knowledge Skill 是 CANNBot 的横切层，服务三类工作：
 - **读取侧（反馈）**：检索并注入到下游 Agent 的 Prompt
 - **维护侧（熵减）**：定期精炼，防止知识从加速器变减速器
 
-## 二、核心架构（两条正交设计轴）
+## 二、核心架构（三条正交设计轴）
 
 ### 轴 1：双路径采集
 
 | 路径 | 视角 | 数据源 | 长项 |
 |---|---|---|---|
-| A：原生机制 | 观察者 | Claude Code transcript JSONL + hooks + otel | 零侵入、全覆盖、失败兜底 |
-| B：Agent 自采 | 当事人 | Agent 主动调 archive.py | 根因精准、schema 稳定 |
+| A：原生机制 | 观察者 | 工具 transcript + hooks + otel | 零侵入、全覆盖、失败兜底 |
+| B：Agent 自采 | 当事人 | Agent 主动调 archive.py | 根因精准、schema 稳定、跨工具可移植 |
 
 **A 采"过程"，B 采"判断"**——两路融合形成完整图谱。
 
@@ -34,6 +34,21 @@ knowledge Skill 是 CANNBot 的横切层，服务三类工作：
 | 仓库层 | `ops/skills/knowledge/data/` | 是 | 已脱敏、已审核的团队共识 |
 
 **仓库层只接受 `promote.py` 产生的 PR**，任何采集路径都不直接写仓——硬约束。
+
+### 轴 3：双工具兼容（路线图，骨架阶段未实现）
+
+| 工具 | 配置文件 | Transcript | Tier |
+|---|---|---|---|
+| Claude Code | `.claude/settings.json` + `CLAUDE.md` | `~/.claude/projects/<encoded-cwd>/<session>.jsonl` | Tier 1（首发实现） |
+| OpenCode (sst/opencode) | `opencode.json` + `AGENTS.md`（也读 CLAUDE.md） | `~/.local/share/opencode/storage/session/<id>/` | Tier 1/2（P1 引入 adapter） |
+
+**兼容策略**（实现细节留待 P1 PR）：
+- 引入 `adapters/{tool}/`，业务逻辑（archive / retrieve / feedback / refine / promote）工具无关
+- 新增 `schemas/unified_event.schema.json`（UES）作为 hook 与业务层之间的契约
+- `event_ingest.py` 作为所有 hook 的共同入口，按 `tool_origin` 路由
+- 能力分级承诺：不追求 100% 等价，KPI 容忍 Tier 2/3 字段缺失（如 OpenCode 早期可能拿不到精细 token 统计）
+
+P0 骨架阶段先用 Claude Code 单工具验证；P1 引入 OpenCode adapter 时配套真机测试。
 
 ## 三、协议入口
 
@@ -57,9 +72,14 @@ knowledge Skill 是 CANNBot 的横切层，服务三类工作：
 
 ## 五、当前阶段
 
-P0 骨架阶段：仅有协议文档与 schema，尚无 `scripts/` 与 `hooks/` 实现，`data/` 为空。
+P0 骨架阶段：仅有协议文档与 schema，尚无 `scripts/`、`hooks/`、`adapters/` 实现，`data/` 为空。
 
-下一步（P1）：实现 `archive.py`、`transcript_harvest.py`、`retrieve.py`、`promote.py`，并配置 Claude Code hooks。
+下一步（P1）：
+- 实现 `archive.py`、`transcript_harvest.py`、`retrieve.py`、`promote.py`、`event_ingest.py`
+- 引入 `schemas/unified_event.schema.json`（UES）
+- 引入 `adapters/claude_code/`（含 transcript_reader 与 4 个 hook）
+- 引入 `adapters/opencode/`（含 transcript_reader 与对应 hook）
+- 在两个工具上跑跨工具一致性测试
 
 ## 六、五类资产一览
 
