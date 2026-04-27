@@ -88,6 +88,8 @@ skills/
 │       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
 │           ├── model-infer-optimize/   # 工作流入口 Skill
 │           └── hooks/                  # Hook 约束脚本
+├── torch/                 # PyTorch 昇腾 NPU 图模式
+│   └── skills/            # npugraph_ex 图模式技能模块
 └── tests/                 # 自动化测试框架
 ```
 
