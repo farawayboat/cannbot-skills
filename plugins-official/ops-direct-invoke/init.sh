@@ -315,7 +315,7 @@ config_src="$PLUGIN_ROOT/AGENTS.md"
 if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
     ok "$(basename "$config_target") already in current directory"
 else
-    if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "global" ]; then
+    if [ "$LEVEL" = "global" ]; then
         # Global mode: generate a copy with absolute paths so that
         # relative references (workflows/, asc-devkit/) work from any CWD.
         # Must remove existing symlink first, otherwise `>` would truncate
