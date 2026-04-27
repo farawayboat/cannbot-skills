@@ -6,8 +6,6 @@ description: CANNBot 算子开发知识沉淀与反馈中枢。统一归档失�
 # Knowledge Skill — 知识沉淀与反馈中枢
 
 > 状态：骨架（v0.3）
->
-> 完整设计见配套文档：`cannbot_doc/知识沉淀与反馈.md`
 
 ## 一、定位
 

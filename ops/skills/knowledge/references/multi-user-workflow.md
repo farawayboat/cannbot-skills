@@ -1,6 +1,6 @@
 # Multi-User Workflow — 双层存储与 Promote 流程
 
-> 状态：骨架。完整设计见 `cannbot_doc/知识沉淀与反馈.md` §二、§六。
+> 状态：骨架。
 
 ## 1. 为什么需要双层
 

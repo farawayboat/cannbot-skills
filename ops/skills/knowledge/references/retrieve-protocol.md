@@ -1,6 +1,6 @@
 # Retrieve Protocol — 知识检索与注入协议
 
-> 状态：骨架。完整设计见 `cannbot_doc/知识沉淀与反馈.md` §七。
+> 状态：骨架。
 
 ## 1. P0 vs P1/P2 通路
 

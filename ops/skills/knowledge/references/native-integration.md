@@ -1,6 +1,6 @@
 # Native Integration — 与 Claude Code / OpenCode 原生机制对接
 
-> 状态：骨架。完整设计见 `cannbot_doc/知识沉淀与反馈.md` §九。
+> 状态：骨架。
 
 ## 1. 复用原则
 
