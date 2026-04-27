@@ -291,6 +291,33 @@ check_common_artifacts() {
 }
 
 # =============================================================================
+# Verify via opencode CLI that installed agents are recognized
+# =============================================================================
+verify_opencode_cli_agents() {
+    if ! command -v opencode &>/dev/null; then
+        print_skip "opencode CLI not available, skipping CLI agent recognition check"
+        return 0
+    fi
+
+    local expected=("ascendc-kernel-architect" "ascendc-kernel-developer" "ascendc-kernel-reviewer")
+    local output
+    local ok=1
+
+    # opencode agent list scans the current directory's .opencode/ config
+    output=$(cd "$TEAM_DIR" && opencode agent list 2>&1 || true)
+
+    for agent in "${expected[@]}"; do
+        if echo "$output" | grep -q "^$agent "; then
+            print_pass "opencode CLI recognizes agent: $agent"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "opencode CLI does NOT recognize agent: $agent"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+    done
+}
+
+# =============================================================================
 # Simulate OpenCode discovery scan
 # =============================================================================
 verify_opencode_discovery() {
@@ -473,6 +500,10 @@ scenario_project_opencode() {
 
     # Verify OpenCode can discover installed content
     verify_opencode_discovery "$config_root"
+
+    # Verify via opencode CLI (project mode only; global mode agents live in
+    # ~/.config/opencode which opencode agent list does not scan from a temp dir)
+    verify_opencode_cli_agents
 
     rm -rf "$tmp_home" "$tmp_pwd"
     cleanup_team_artifacts
