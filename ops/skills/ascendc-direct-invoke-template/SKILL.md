@@ -13,8 +13,8 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 | 算子类型 | 选择模板 | 典型特征与适用算子 |
 |---------|---------|---------|
-| **Vector / Element-wise**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
-| **Matmul / Cube**（B 分支） | `references/matmul_kernel/` | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
+| **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
+| **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
 
 **快速判断（A vs B）**：算子里是否需要 `Mad / MMAD / 矩阵乘`？有 → B 分支；无 → A 分支。
@@ -23,7 +23,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## 使用方法
 
-### A. Vector / Element-wise 算子（Add 分支）
+### A. Vector 算子（Add 分支）
 
 1. **复制样例目录**：
    ```bash
@@ -57,7 +57,7 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 1. **复制样例目录**：
    ```bash
-   cp -r references/matmul_kernel <your_project_name>
+   cp -r references/matmul_custom <your_project_name>
    cd <your_project_name>
    ```
 
@@ -121,25 +121,25 @@ y = torch.ops.npu.add_custom(x1, x2)
 |------|------|
 | `SKILL.md` | 本文件，路由与入口 |
 | `references/kernel_launch_details.md` | **进阶（通用）**：内存层次、Double Buffer、同步机制、多 I/O |
-| `references/matmul_kernel_launch_details.md` | **进阶（Matmul 专用）**：四层架构、Cube 内存层次、SWAT tiling、serpentine 调度、ping-pong 流水、dtype 切换 |
+| `references/matmul_custom_launch_details.md` | **进阶（Matmul 专用）**：四层架构、Cube 内存层次、SWAT tiling、serpentine 调度、ping-pong 流水、dtype 切换 |
 
 ### Matmul 分支
 | 文件 | 说明 |
 |------|------|
-| `references/matmul_kernel/matmul_custom.cpp` | 核心样例 launcher，含 `[MODIFY]` 标记 |
-| `references/matmul_kernel/include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动 |
-| `references/matmul_kernel/include/block/matmul_block_mmad.h` | BlockMmad：L1/L0/L0C 三级 ping-pong MMAD 流水 |
-| `references/matmul_kernel/include/block/matmul_block_scheduler.h` | BlockScheduler：serpentine 行遍历 |
-| `references/matmul_kernel/include/policy/dispatch_policy.h` | DispatchPolicy tag（扩展变种的入口） |
-| `references/matmul_kernel/include/tiling/matmul_tiling*.h` | Host SWAT tiling（baseM/baseN/baseK/kL1） |
-| `references/matmul_kernel/include/utils/matmul_constant.h` | C0 颗粒度、数据字节数、WINDOW_LEN 等常量 |
-| `references/matmul_kernel/common/` | host_utils（ACL 会话、IO）+ kernel_utils（layout trait、shape） |
-| `references/matmul_kernel/third_party/tensor_api/` | dav-3510 专用硬件 API（CopyGM2L1/CopyL12L0/Mad/fixpipe） |
-| `references/matmul_kernel/scripts/{gen_data,verify_result}.py` | A/B 生成 + golden + bf16 精度校验（rtol=atol=1e-3） |
+| `references/matmul_custom/matmul_custom.cpp` | 核心样例 launcher，含 `[MODIFY]` 标记 |
+| `references/matmul_custom/include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动 |
+| `references/matmul_custom/include/block/matmul_block_mmad.h` | BlockMmad：L1/L0/L0C 三级 ping-pong MMAD 流水 |
+| `references/matmul_custom/include/block/matmul_block_scheduler.h` | BlockScheduler：serpentine 行遍历 |
+| `references/matmul_custom/include/policy/dispatch_policy.h` | DispatchPolicy tag（扩展变种的入口） |
+| `references/matmul_custom/include/tiling/matmul_tiling*.h` | Host SWAT tiling（baseM/baseN/baseK/kL1） |
+| `references/matmul_custom/include/utils/matmul_constant.h` | C0 颗粒度、数据字节数、WINDOW_LEN 等常量 |
+| `references/matmul_custom/common/` | host_utils（ACL 会话、IO）+ kernel_utils（layout trait、shape） |
+| `references/matmul_custom/third_party/tensor_api/` | dav-3510 专用硬件 API（CopyGM2L1/CopyL12L0/Mad/fixpipe） |
+| `references/matmul_custom/scripts/{gen_data,verify_result}.py` | A/B 生成 + golden + bf16 精度校验（rtol=atol=1e-3） |
 
 ## Matmul 关键模式（速查）
 
-在 `matmul_custom.cpp` + `matmul_kernel.h` 中可直接学习：
+在 `matmul_custom.cpp` + `matmul_custom.h` 中可直接学习：
 - **四层模板堆叠**：Launcher → Kernel → BlockMmad → tensor_api
 - **SFINAE dispatch**：通过 DispatchPolicy tag 在编译期分派计算变种（量化 / MX / 默认）
 - **LayoutB 运行时选择**：host 按 `transB` 模板实例化两份 kernel；kernel 内 `std::conditional_t` 映射 `NDLayoutFormat` / `DNLayoutFormat`
