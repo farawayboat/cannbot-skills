@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "anti_pattern.schema.json",
+  "title": "AntiPattern",
+  "description": "反模式规则。Harness §4.1 AP-001~ 体系。",
+  "type": "object",
+  "required": ["id", "name", "severity", "description", "fix_suggestion", "source"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^AP-[0-9]{3}(v[0-9]+)?$" },
+    "name": { "type": "string" },
+    "severity": {
+      "type": "string",
+      "enum": ["info", "low", "medium", "high", "critical"]
+    },
+    "description": { "type": "string" },
+    "applies_to": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "适用的算子或范式列表；空表示全局"
+    },
+    "platform": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "pattern": {
+      "type": "string",
+      "description": "正则匹配规则"
+    },
+    "check": {
+      "type": "string",
+      "description": "更复杂的检查表达式（伪 DSL 或函数引用）"
+    },
+    "condition": {
+      "type": "string",
+      "description": "条件触发表达式，如 'spec.numerical_stability.required == true'"
+    },
+    "fix_suggestion": { "type": "string" },
+    "examples": {
+      "type": "object",
+      "properties": {
+        "bad": { "type": "string" },
+        "good": { "type": "string" }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "支持本规则的失败记录 record_id 列表"
+    },
+    "deprecated": { "type": "boolean", "default": false },
+    "superseded_by": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "last_hit_at": { "type": "string", "format": "date-time" },
+    "hit_count": { "type": "integer", "default": 0 },
+    "false_positive_count": { "type": "integer", "default": 0 },
+    "source": {
+      "type": "string",
+      "enum": ["agent_archivist", "manual", "promoted_from_local"]
+    },
+    "scope": { "type": "string", "enum": ["local", "repo"], "default": "local" },
+    "promoter": { "type": "string" }
+  }
+}

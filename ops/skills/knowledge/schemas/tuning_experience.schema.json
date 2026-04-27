@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "tuning_experience.schema.json",
+  "title": "TuningExperience",
+  "description": "调优经验。每条必须有量化证据（Harness §2.3 优化必有证据）。",
+  "type": "object",
+  "required": [
+    "experience_id",
+    "operator_family",
+    "platform",
+    "bottleneck",
+    "action",
+    "evidence",
+    "source"
+  ],
+  "properties": {
+    "experience_id": { "type": "string" },
+    "operator_family": { "type": "string" },
+    "operator_examples": { "type": "array", "items": { "type": "string" } },
+    "platform": { "type": "string" },
+    "platform_version": { "type": "string" },
+    "bottleneck": {
+      "type": "string",
+      "enum": ["memory_bound", "compute_bound", "launch_bound", "sync_bound", "mixed"]
+    },
+    "action": {
+      "type": "object",
+      "required": ["type", "description"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "fuse_stages", "adjust_tile", "adjust_parallel",
+            "vectorize", "reduce_gm_roundtrip", "double_buffer",
+            "loop_unroll", "cube_vector_overlap", "inplace_compute",
+            "buffer_reuse"
+          ]
+        },
+        "description": { "type": "string" },
+        "params": { "type": "object" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["metric", "before", "after"],
+      "properties": {
+        "metric": {
+          "type": "string",
+          "enum": ["bandwidth_utilization", "latency_us", "cube_utilization", "vector_utilization"]
+        },
+        "before": { "type": "number" },
+        "after": { "type": "number" },
+        "improvement": { "type": "string", "description": "如 '52% → 73%'" }
+      }
+    },
+    "applicable_conditions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "适用条件，如 'tile_S >= 512', 'fp16'"
+    },
+    "non_applicable_conditions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "明确不适用的场景（避免误用）"
+    },
+    "deprecated": { "type": "boolean", "default": false },
+    "created_at": { "type": "string", "format": "date-time" },
+    "last_hit_at": { "type": "string", "format": "date-time" },
+    "hit_count": { "type": "integer", "default": 0 },
+    "effectiveness": { "type": "number" },
+    "source": {
+      "type": "string",
+      "enum": ["agent_profiler", "agent_archivist", "manual", "promoted_from_local"]
+    },
+    "scope": { "type": "string", "enum": ["local", "repo"], "default": "local" },
+    "promoter": { "type": "string" }
+  }
+}

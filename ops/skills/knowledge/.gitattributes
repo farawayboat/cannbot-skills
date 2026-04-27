@@ -1,0 +1,4 @@
+# 追加型 jsonl 用 union merge 减少多人并发追加冲突
+data/**/*.jsonl merge=union
+data/**/feedback.jsonl merge=union
+data/_stats/*.jsonl merge=union
