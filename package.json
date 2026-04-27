@@ -6,7 +6,6 @@
   "files": [
     ".opencode/plugins/cannbot.js",
     ".claude-plugin/marketplace.json",
-    "ops/agents",
     "ops/skills",
     "plugins-official"
   ]
