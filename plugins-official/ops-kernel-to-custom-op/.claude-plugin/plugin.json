@@ -1,6 +1,6 @@
 {
   "name": "ops-kernel-to-custom-op",
-  "description": "Ascend Kernel 直调算子拆解工具，将kernrl直调asc文件拆解为tiling/kernel分离的自定义算子工程",
+  "description": "Ascend Kernel 直调算子拆解工具，将 kernel 直调 .asc 文件拆解为 tiling/kernel 分离的自定义算子工程",
   "version": "1.1.0",
   "author": {
     "name": "CANNBot"
@@ -13,7 +13,7 @@
   ],
   "agents": [
     "./agents/ascendc-kernel-parser.md",
-    "./agents/ascendc-kernel-spiltter.md",
+    "./agents/ascendc-kernel-splitter.md",
     "./agents/ascendc-kernel-validator.md"
   ]
 }

@@ -125,7 +125,7 @@
     {
       "name": "ops-kernel-to-custom-op",
       "source": "./plugins-official/ops-kernel-to-custom-op",
-      "description": "Ascend C Kernel直调算子拆解工具，将kernel直调.asc文件拆解为tiling/kernrl分离的自定义算子工程",
+      "description": "Ascend C Kernel直调算子拆解工具，将 kernel 直调 .asc 文件拆解为 tiling/kernel 分离的自定义算子工程",
       "version": "0.1.0",
       "author": {
         "name": "CANNBot"
