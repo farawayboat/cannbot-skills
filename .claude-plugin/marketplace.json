@@ -70,6 +70,26 @@
       ]
     },
     {
+      "name": "torch-npugraph-ex-skills",
+      "description": "PyTorch 昇腾 NPU npugraph_ex Skills（6 个）。覆盖图模式知识、代码模板、问题分诊、编译错误、运行时错误和自定义算子入图。",
+      "source": "./torch/skills",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["torch", "torchair", "npugraph_ex", "npu", "skills"],
+      "category": "skills",
+      "skills": [
+        "./torch-custom-ops-guide",
+        "./torch-npugraph-ex-compile-error-diagnosis",
+        "./torch-npugraph-ex-dfx-triage",
+        "./torch-npugraph-ex-knowledge",
+        "./torch-npugraph-ex-runtime-error-diagnosis",
+        "./torch-npugraph-ex-template"
+      ]
+    },
+    {
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
@@ -109,6 +129,20 @@
       "category": "development",
       "dependencies": [
         "ops-code-reviewer-skills"
+      ]
+    },
+    {
+      "name": "torch-npugraph-ex",
+      "source": "./plugins-official/torch-npugraph-ex",
+      "description": "PyTorch 昇腾 NPU npugraph_ex 图模式助手。提供 torch.compile + TorchAir 配置指导、脚本迁移、自定义算子入图和编译/运行问题诊断。",
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["torch", "torchair", "npugraph_ex", "npu", "graph-mode"],
+      "category": "development",
+      "dependencies": [
+        "torch-npugraph-ex-skills"
       ]
     }
   ]

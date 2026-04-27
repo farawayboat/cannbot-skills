@@ -72,6 +72,8 @@ skills/
 │   ├── skills/           # 推理优化技能
 │   ├── agents/           # 推理优化 Agent
 │   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
+├── torch/                # PyTorch 昇腾 NPU 图模式
+│   └── skills/           # npugraph_ex 图模式技能
 └── docs/                 # 项目规范文档
     └── STANDARDS.md      # 开发规范总集
 ```
