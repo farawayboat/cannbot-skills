@@ -161,42 +161,41 @@ done
 echo ""
 echo -e "${BOLD}以下内容将被安装/替换：${NC}"
 echo ""
-echo -e "${CYAN}Skills (${SKILL_COUNT} 项，来自共享 ops/skills)：${NC}"
-for name in $SKILLS_TO_INSTALL; do
-    target="$CANNBOT_DIR/skills/$name"
-    src="$SHARED_SKILL_ROOT/$name"
-    if [ -e "$target" ] || [ -L "$target" ]; then
-        echo -e "  ${YELLOW}$name${NC} → 将被替换为软连接到 ${src}"
-    else
-        echo -e "  ${GREEN}$name${NC} → 将创建软连接到 ${src}"
-    fi
-    echo -e "    ${DIM}目标路径: $target${NC}"
-done
 
-echo ""
-echo -e "${CYAN}Agents (${AGENT_COUNT} 项，来自本地 agents/)：${NC}"
-for name in $AGENTS_TO_INSTALL; do
-    target="$CANNBOT_DIR/agents/$name"
-    src="$LOCAL_AGENT_ROOT/$name"
-    if [ -e "$target" ] || [ -L "$target" ]; then
-        echo -e "  ${YELLOW}$name${NC} → 将被替换为软连接到 ${src}"
-    else
-        echo -e "  ${GREEN}$name${NC} → 将创建软连接到 ${src}"
-    fi
-    echo -e "    ${DIM}目标路径: $target${NC}"
-done
+if [ "$SKILL_COUNT" -gt 0 ]; then
+    echo -e "${CYAN}Skills (${SKILL_COUNT} 项)：${NC}"
+    for name in $SKILLS_TO_INSTALL; do
+        target="$CANNBOT_DIR/skills/$name"
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            echo -e "  ${YELLOW}$name${NC}"
+        else
+            echo -e "  ${GREEN}$name${NC}"
+        fi
+    done
+    echo ""
+fi
 
-echo ""
+if [ "$AGENT_COUNT" -gt 0 ]; then
+    echo -e "${CYAN}Agents (${AGENT_COUNT} 项)：${NC}"
+    for name in $AGENTS_TO_INSTALL; do
+        target="$CANNBOT_DIR/agents/$name"
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            echo -e "  ${YELLOW}$name${NC}"
+        else
+            echo -e "  ${GREEN}$name${NC}"
+        fi
+    done
+    echo ""
+fi
+
 echo -e "${CYAN}配置文件：${NC}"
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
     if [ "$TOOL" = "opencode" ]; then
         config_target="$PWD/AGENTS.md"
     else
         config_target="$PWD/CLAUDE.md"
     fi
 else
-    # Global-level: config file in CONFIG_ROOT
     if [ "$TOOL" = "opencode" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
     else
@@ -204,17 +203,13 @@ else
     fi
 fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
 if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于当前目录，无需创建软链接"
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} (已存在，无需操作)"
 elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
-    echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
+    echo -e "  ${YELLOW}$(basename "$config_target")${NC} (将被替换)"
 else
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 将创建软连接到 ${config_src}"
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} (将创建)"
 fi
-echo -e "    ${DIM}目标路径: $config_target${NC}"
 
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
@@ -316,14 +311,48 @@ fi
 
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
-# Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
-# For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
+# Primary config symlink / copy
 if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
     ok "$(basename "$config_target") already in current directory"
 else
-    ln -sf "$config_src" "$config_target"
-    ok "$(basename "$config_target")"
+    if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "global" ]; then
+        # Global mode: generate a copy with absolute paths so that
+        # relative references (workflows/, asc-devkit/) work from any CWD.
+        # Must remove existing symlink first, otherwise `>` would truncate
+        # the symlink target (the original AGENTS.md) before sed reads it.
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#bash workflows/scripts/#bash ${ESCAPED_ROOT}/workflows/scripts/#g" \
+          -e "s#](workflows/#](${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#asc-devkit/docs/#${ESCAPED_ROOT}/asc-devkit/docs/#g" \
+          -e "s#asc-devkit/examples/#${ESCAPED_ROOT}/asc-devkit/examples/#g" \
+          "$config_src" > "$config_target"
+        ok "$(basename "$config_target") (absolute paths for global mode)"
+    else
+        ln -sf "$config_src" "$config_target"
+        ok "$(basename "$config_target")"
+    fi
+fi
+
+# Also create config symlink in CONFIG_ROOT (for OpenCode discovery in .opencode/)
+if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ]; then
+    if [ "$CONFIG_ROOT/AGENTS.md" != "$config_target" ]; then
+        mkdir -p "$CONFIG_ROOT"
+        ln -sf "$config_src" "$CONFIG_ROOT/AGENTS.md"
+        ok "AGENTS.md → .opencode/"
+    fi
+fi
+
+# Link workflows directory
+if [ -d "$PLUGIN_ROOT/workflows" ]; then
+    mkdir -p "$CONFIG_ROOT"
+    ln -sfn "$(realpath "$PLUGIN_ROOT/workflows")" "$CONFIG_ROOT/workflows"
+    ok "workflows"
+else
+    warn "workflows/ not found, skipping"
 fi
 echo ""
 
@@ -419,6 +448,13 @@ fi
 if [ -d "$ASC_DEVKIT_DIR" ]; then
     python3 "$SHARED_SKILL_ROOT/ascendc-docs-search/scripts/clean_markdown.py" --dir "$ASC_DEVKIT_DIR" --no-backup --quiet > /dev/null 2>&1 || warn "markdown cleanup failed"
 fi
+
+# For global mode: also symlink asc-devkit into CONFIG_ROOT so it can be discovered
+# from any working directory (not just the plugin directory)
+if [ "$LEVEL" = "global" ] && [ -d "$ASC_DEVKIT_DIR" ]; then
+    ln -sfn "$(realpath "$ASC_DEVKIT_DIR")" "$CONFIG_ROOT/asc-devkit"
+    ok "asc-devkit → $CONFIG_ROOT/"
+fi
 echo ""
 
 # --- Step 5: Health check ---
@@ -441,6 +477,10 @@ done
 # Check asc-devkit
 if [ ! -d "$ASC_DEVKIT_DIR" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit not available"
+fi
+# Check global asc-devkit symlink
+if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/asc-devkit" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} asc-devkit symlink missing in $CONFIG_ROOT"
 fi
 
 # Check config file
