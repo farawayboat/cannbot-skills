@@ -118,7 +118,7 @@ const rmRfQuiet = (target) => {
  * Entries may be a bare string, or a `[spec, options]` tuple when the
  * user passes plugin options such as `{"team": "all"}`.
  */
-const CANNBOT_SPEC_RE = /^cannbot/;
+const CANNBOT_SPEC_RE = /^cannbot@/;
 const isCannbotEntry = (entry) => {
   if (typeof entry === 'string') return CANNBOT_SPEC_RE.test(entry);
   if (Array.isArray(entry) && typeof entry[0] === 'string') return CANNBOT_SPEC_RE.test(entry[0]);
@@ -164,19 +164,36 @@ const safeUnlinkStaleSymlink = (dst, allowedPrefix) => {
 };
 
 /**
- * Load all agents/skills from the shared pool (no filtering).
+ * Load all agents/skills from the shared pool and all team directories.
  * Returns { agents: string[], skills: string[] }.
+ *
+ * Agents are collected by scanning every team directory under plugins-official/
+ * because the shared ops/agents pool was emptied during the cd5b220 refactor.
+ * Skills are taken from the ops/skills shared pool (no per-team skills dirs exist).
  */
 const loadAllDeps = () => {
   let agents = [];
   let skills = [];
+
+  // Scan all team directories for agents (post-cd5b220 architecture)
   try {
-    agents = fs.readdirSync(SHARED_AGENTS_DIR)
-      .filter(f => f.endsWith('.md'))
-      .map(f => f.replace(/\.md$/, ''));
+    const teams = fs.readdirSync(TEAMS_DIR).filter(d => {
+      const agentsDir = path.join(TEAMS_DIR, d, 'agents');
+      return fs.existsSync(agentsDir) && fs.statSync(agentsDir).isDirectory();
+    });
+    for (const team of teams) {
+      const teamAgentsDir = path.join(TEAMS_DIR, team, 'agents');
+      const teamAgents = fs.readdirSync(teamAgentsDir)
+        .filter(f => f.endsWith('.md'))
+        .map(f => f.replace(/\.md$/, ''));
+      agents = agents.concat(teamAgents);
+    }
+    agents = [...new Set(agents)];
   } catch (e) {
-    warn(`cannot read shared agents dir ${SHARED_AGENTS_DIR}: ${e.message}`);
+    warn(`cannot read teams dir ${TEAMS_DIR}: ${e.message}`);
   }
+
+  // Scan shared skills pool
   try {
     skills = fs.readdirSync(SHARED_SKILLS_DIR)
       .filter(d => fs.existsSync(path.join(SHARED_SKILLS_DIR, d, 'SKILL.md')));
@@ -420,15 +437,51 @@ const parseAgentMd = (filePath) => {
  * Build agent config entries for all declared team agents.
  * Returns a map of { agentName: agentConfig } ready to merge into config.agent.
  *
- * Searches team-specific agents/ first (post-cd5b220 self-contained architecture),
- * then falls back to the shared pool (legacy architecture).
+ * Resolution order:
+ *   1. teamDir/agents/ (specific team, post-cd5b220 architecture)
+ *   2. SHARED_AGENTS_DIR/ (legacy shared pool)
+ *   3. Scan all team directories (all mode, when teamDir is null)
  */
 const buildAgentConfigs = (depAgents, teamDir) => {
   const agents = {};
   for (const name of depAgents) {
-    const teamSrc = teamDir ? path.join(teamDir, 'agents', `${name}.md`) : null;
-    const sharedSrc = path.join(SHARED_AGENTS_DIR, `${name}.md`);
-    const src = teamSrc && fs.existsSync(teamSrc) ? teamSrc : sharedSrc;
+    let src = null;
+
+    // 1. Specific team directory
+    if (teamDir) {
+      const candidate = path.join(teamDir, 'agents', `${name}.md`);
+      if (fs.existsSync(candidate)) {
+        src = candidate;
+      }
+    }
+
+    // 2. Shared pool (legacy)
+    if (!src) {
+      const candidate = path.join(SHARED_AGENTS_DIR, `${name}.md`);
+      if (fs.existsSync(candidate)) {
+        src = candidate;
+      }
+    }
+
+    // 3. All-mode fallback: scan every team directory
+    if (!src && !teamDir) {
+      try {
+        const teams = fs.readdirSync(TEAMS_DIR);
+        for (const t of teams) {
+          const candidate = path.join(TEAMS_DIR, t, 'agents', `${name}.md`);
+          if (fs.existsSync(candidate)) {
+            src = candidate;
+            break;
+          }
+        }
+      } catch { /* ignore */ }
+    }
+
+    if (!src) {
+      warn(`agent file for "${name}" not found in any team or shared pool`);
+      continue;
+    }
+
     const parsed = parseAgentMd(src);
     if (parsed) {
       agents[parsed.name] = parsed.config;
@@ -601,13 +654,11 @@ const buildBootstrapContent = (teamDir, teamName, depAgents) => {
   if (teamName === 'pypto-op-orchestrator') {
     orchestratorIdentity = 'PyPTO Operator Development Orchestrator';
     const pyptoDir = path.join(teamCacheDir(teamName), 'pypto');
-    const skillsDir = path.join(teamDir, 'skills');
     const agentsDir = path.join(teamDir, 'agents');
 
     pathGuide += `
 All relative references in this document resolve to absolute paths:
 - \`pypto/\` → \`${pyptoDir}/\`
-- \`skills/\` → \`${skillsDir}/\`
 - \`agents/\` → \`${agentsDir}/\`
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
@@ -928,7 +979,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
 
       const devkitReady = isUsableClone(devkitDir);
       const pyptoReady = isUsableClone(pyptoDir);
-      if (devkitReady && pyptoReady) return;
+      if (isPyptoTeam ? pyptoReady : devkitReady) return;
 
       const cmd = typeof input?.command === 'string' ? input.command : '';
       if (!cmd) return;
