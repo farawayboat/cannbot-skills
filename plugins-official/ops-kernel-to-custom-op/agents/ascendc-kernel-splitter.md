@@ -150,6 +150,38 @@ kernel 计算逻辑**只搬不改**：
 - type/format 数组长度统一 = schMode数
 - 与 OpDef 契约表逐列严格一致
 
+### 进度输出协议（强制）
+
+为方便用户在子代理折叠状态下也能看到关键进度，**必须**按下列协议在执行过程中输出短行进度日志：
+
+```
+[splitter] Step 0 ─ 读取 CONTRACT.md：<路径>
+[splitter] Step 1 ─ 写入 op_host/<op>_tiling.h（<lines> 行）
+[splitter] Step 1 ─ 写入 op_host/<op>_tiling.cpp（TilingFunc + IMPL_OP_OPTILING）
+[splitter] Step 1 ─ 写入 op_host/<op>_def.cpp（OpDef + OP_ADD）
+[splitter] Step 1 ─ 写入 op_host/<op>_infershape.cpp（IMPL_OP_INFERSHAPE）
+[splitter] Step 2 ─ 写入 op_kernel/<op>.h（kernel 类声明）
+[splitter] Step 2 ─ 写入 op_kernel/<op>.cpp（kernel 入口）
+[splitter] Step 3 ─ 写入 config/<soc>/<op>_binary.json + simplified_key.ini
+[splitter] Step 4 ─ 写入 <op>.json（与 OpDef 逐列校验：<PASS/FAIL>）
+[splitter] DONE   ─ host 4件套 ✓ | kernel 2件套 ✓ | <op>.json ✓
+```
+
+**返回主代理的最终消息格式（强制，便于折叠态下展示）**：
+
+```
+✅ Splitter 完成
+- UserOutputDir：<绝对路径>
+- host 4件套：tiling.h / tiling.cpp / def.cpp / infershape.cpp（齐全）
+- kernel 2件套：<op>.h / <op>.cpp（零号原则保留）
+- config：<soc>/binary.json + simplified_key.ini
+- <op>.json：与 OpDef 逐列一致
+- 总写入文件数：N，总行数：N
+- 待 Orchestrator 进入 Step 3（验证）
+```
+
+每写一个文件后，**必须**在主对话输出一行 `[splitter] wrote: <绝对路径>` 确认日志（这条与 C8 路径锁定规则配套）。
+
 ### 文件系统协议
 
 所有路径以入参 `UserOutputDir` 为根。落盘前必须先 resolve 出 `UserOutputDir` 的绝对路径。

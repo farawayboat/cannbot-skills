@@ -121,6 +121,39 @@ Ascend C Kernel 解析专家，负责从 `.asc` 文件中提取结构化信息�
 - 计算 API 调用统计表
 - SOC 系列确认结果
 
+### 进度输出协议（强制）
+
+为方便用户在子代理折叠状态下也能看到关键进度，**必须**按下列协议在执行过程中输出短行进度日志：
+
+```
+[parser] Step 0 ─ 读取 .asc：<file>（<size> bytes, <line> lines）
+[parser] Step 1 ─ 提取 kernel 类：<ClassName>，成员函数 N 个
+[parser] Step 2 ─ 提取 OpDef：Input N | Output N | Attr N | schMode N
+[parser] Step 3 ─ 计算 API 统计：<API1>×N, <API2>×N, ...
+[parser] Step 4 ─ 写入 CONTRACT.md：<绝对路径>
+[parser] DONE   ─ OpName=<驼峰>, SOC=<soc>, schMode=N, 计算 API 总数=N
+```
+
+**返回主代理的最终消息格式（强制，便于折叠态下展示）**：
+
+```
+✅ Parser 完成
+- 算子：<OpName>（SOC: <soc>, schMode: N）
+- 契约：Input N / Output N / Attr N
+- 输出：<UserOutputDir>/docs/CONTRACT.md（已落盘，<size> bytes）
+- 待 Orchestrator 进入 Step 2
+```
+
+如果遇到不确定项需要向用户确认，**禁止静默猜测**，必须在主对话以以下格式停下：
+
+```
+⚠️ Parser 需要用户确认
+- 不确定项：<具体字段>
+- 候选值：<候选 1> / <候选 2> / ...
+- 推荐：<带理由的推荐>
+- 等待用户回复后再继续
+```
+
 ### CONTRACT.md 格式模板
 
 ```markdown

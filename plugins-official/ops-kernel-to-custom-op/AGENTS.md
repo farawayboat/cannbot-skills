@@ -179,6 +179,27 @@ Step 4: 完成汇报
 | T4 | **禁止**在 Step 3 未真实派发 validator 子代理的情况下声明"任务完成 / 拆解完成 / Worked for X" |
 | T5 | 自检方法：在宣告任务完成前，必须确认对话中存在 `ops-kernel-to-custom-op:ascendc-kernel-validator` 子代理调度记录，且其返回结果包含 `.run` 路径或 `MANUAL_VERIFY.md` 路径 |
 
+### Orchestrator 进度输出协议（强制）
+
+由于子代理执行过程在主对话中会被折叠为单一块（用户需 `ctrl+o` 展开），Orchestrator **必须**在主对话上输出阶段过渡日志，让用户在不展开子代理的情况下也能掌握整体进度：
+
+```
+[orchestrator] 任务接收：asc=<file>, UserOutputDir=<abs>, SOC=<soc>
+[orchestrator] Step 1 派发 → ascendc-kernel-parser
+[orchestrator] Step 1 完成判定：CONTRACT.md 存在 ✓ | OpDef 完整 ✓ | kernel 清单完整 ✓
+[orchestrator] Step 2 派发 → ascendc-kernel-splitter
+[orchestrator] Step 2 完成判定：host 4件套 ✓ | kernel 2件套 ✓ | <op>.json ✓ | 与契约一致 ✓
+[orchestrator] Step 3 派发 → ascendc-kernel-validator
+[orchestrator] Step 3 完成判定：<.run 已生成 / 人工手册已落盘 / 5 轮耗尽>
+[orchestrator] Step 4 汇报：<最终交付清单>
+```
+
+**派发每个子代理之前**：必须在主对话先输出 `[orchestrator] Step N 派发 → <agent-name>` 一行，再调用子代理。
+
+**子代理返回后**：必须在主对话先输出 `[orchestrator] Step N 完成判定：<逐项 ✓/✗>` 一行，再决定是否进入下一阶段。
+
+**禁止**：派发子代理后直接默默等待结果而不输出过渡日志。
+
 ---
 
 ## 参考资料

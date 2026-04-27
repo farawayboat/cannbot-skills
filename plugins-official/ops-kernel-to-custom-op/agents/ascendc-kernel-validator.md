@@ -184,6 +184,61 @@ bash build.sh
 
 输出完整的命令行手册，指导用户在 CANN 环境手动完成验证。
 
+### 进度输出协议（强制，验证阶段最关键）
+
+由于 msopgen gen 和 build.sh 耗时较长（5–20min），**必须**按下列协议在主对话输出**密集**的进度日志，确保用户在子代理折叠状态下也能掌握进度。每条都要在主对话直接输出，不要只写到文件里：
+
+```
+[validator] Step 0 ─ USER_DIR=<abs>，VERIFY_DIR=<abs>，OP_NAME=<驼峰>，SOC=<soc>
+[validator] Step 0 ─ 独立性硬校验：USER≠VERIFY ✓ | 非父子 ✓ | 非 /tmp ✓
+[validator] Step 1 ─ msopgen 探测：<找到的绝对路径> | 不可用 → Step 5
+[validator] Step 2 ─ 执行：msopgen gen -i <op>.json -c ai_core-<soc> -lan cpp -out <VERIFY_DIR>
+[validator] Step 2 ─ msopgen 退出码：<0 / 非 0>，VERIFY_DIR 文件数：N
+[validator] Step 2 ─ 结构校验门：op_host/ ✓ | op_kernel/ ✓ | 无 tbe/impl/op_info_cfg ✓
+[validator] Step 2 ─ 已删除合并 <op>.cpp，已覆盖 op_host/ 和 op_kernel/
+[validator] Step 3.1 ─ Host 4件套校验：tiling.h ✓ tiling.cpp ✓ def.cpp ✓ infershape.cpp ✓
+[validator] Step 3.2 ─ Kernel 语义完整性：类 N/N，函数 N/N，API 计数全部 ≥ 原 .asc
+[validator] Step 3.3 ─ OpDef 静态预检：.Input N | .Output N | OP_ADD ✓
+[validator] Step 4 ─ 第 K 轮编译开始：cd <VERIFY_DIR> && bash build.sh
+[validator] Step 4 ─ 第 K 轮：耗时 <Tmin>，退出码 <code>
+        ├─ 成功：build_out/custom_opp_*.run 已生成
+        └─ 失败：错误关键字 "<key>"，对照规则 R-XXX，修复动作 "<动作>"
+[validator] Step 4 ─ 第 K 轮修复：写入 <文件1>、<文件2>，已同步到 VERIFY_DIR
+[validator] DONE ─ <成功 / 失败/N 轮耗尽 / 人工手册>
+```
+
+**编译过程中（耗时长）**，每过约 30s 至少输出一条进度（即使是 `[validator] 编译进行中... <已耗时>`），不允许长时间静默。
+
+**返回主代理的最终消息格式（强制）**：
+
+成功：
+```
+✅ Validator 完成
+- VERIFY_DIR：<绝对路径>
+- 编译轮数：K
+- 产物：<VerifyProjectDir>/build_out/custom_opp_*.run（<size>）
+- USER_DIR 同步：是 / 否
+- 待 Orchestrator 进入 Step 4（汇报）
+```
+
+5 轮耗尽 / 失败：
+```
+⚠️ Validator 上报失败
+- VERIFY_DIR：<绝对路径>（已保留为编译证据链）
+- 已尝试修复轮数：5
+- 最后一轮错误关键字：<key>
+- 最近一次 build 日志末 200 行已附在主对话
+- 触发的规则/案例：R-XXX、R-YYY
+- 建议人工修复方向：<具体>
+```
+
+msopgen 不可用：
+```
+ℹ️ Validator 输出人工验证手册
+- 落盘：<UserOutputDir>/docs/MANUAL_VERIFY.md
+- 用户可在装好 CANN 的环境中按手册步骤验证
+```
+
 ### 文件系统协议
 
 | 文件 | 操作 | 说明 |
