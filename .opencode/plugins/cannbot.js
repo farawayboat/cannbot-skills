@@ -932,7 +932,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       if (!contextTeamDir) return;
 
       const bootstrap = buildBootstrapContent(contextTeamDir, contextTeamName, deps.agents);
-      if (!bootstrap || !output.messages.length) return;
+      if (!bootstrap || !output.messages?.length) return;
 
       const firstUser = output.messages.find(m => m.info && m.info.role === 'user');
       if (!firstUser || !firstUser.parts || !firstUser.parts.length) return;
