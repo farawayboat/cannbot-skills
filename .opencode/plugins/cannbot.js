@@ -118,7 +118,7 @@ const rmRfQuiet = (target) => {
  * Entries may be a bare string, or a `[spec, options]` tuple when the
  * user passes plugin options such as `{"team": "all"}`.
  */
-const CANNBOT_SPEC_RE = /^cannbot@/;
+const CANNBOT_SPEC_RE = /^cannbot/;
 const isCannbotEntry = (entry) => {
   if (typeof entry === 'string') return CANNBOT_SPEC_RE.test(entry);
   if (Array.isArray(entry) && typeof entry[0] === 'string') return CANNBOT_SPEC_RE.test(entry[0]);
@@ -382,11 +382,16 @@ const parseAgentMd = (filePath) => {
 /**
  * Build agent config entries for all declared team agents.
  * Returns a map of { agentName: agentConfig } ready to merge into config.agent.
+ *
+ * Searches team-specific agents/ first (post-cd5b220 self-contained architecture),
+ * then falls back to the shared pool (legacy architecture).
  */
-const buildAgentConfigs = (depAgents) => {
+const buildAgentConfigs = (depAgents, teamDir) => {
   const agents = {};
   for (const name of depAgents) {
-    const src = path.join(SHARED_AGENTS_DIR, `${name}.md`);
+    const teamSrc = teamDir ? path.join(teamDir, 'agents', `${name}.md`) : null;
+    const sharedSrc = path.join(SHARED_AGENTS_DIR, `${name}.md`);
+    const src = teamSrc && fs.existsSync(teamSrc) ? teamSrc : sharedSrc;
     const parsed = parseAgentMd(src);
     if (parsed) {
       agents[parsed.name] = parsed.config;
@@ -642,14 +647,19 @@ ${agentsContent}
  * one looking for `**\/SKILL.md` — so we can point directly at the plugin
  * cache instead of writing symlinks into the user's project dir.
  *
+ * Searches team-specific skills/ first (post-cd5b220 self-contained architecture),
+ * then falls back to the shared pool (legacy architecture).
+ *
  * Returns an array of absolute paths (one per valid skill).
  */
-const resolveSkillPaths = (depSkills) => {
+const resolveSkillPaths = (depSkills, teamDir) => {
   const out = [];
   for (const name of depSkills) {
-    const src = path.join(SHARED_SKILLS_DIR, name);
+    const teamSrc = teamDir ? path.join(teamDir, 'skills', name) : null;
+    const sharedSrc = path.join(SHARED_SKILLS_DIR, name);
+    const src = teamSrc && fs.existsSync(path.join(teamSrc, 'SKILL.md')) ? teamSrc : sharedSrc;
     if (!fs.existsSync(path.join(src, 'SKILL.md'))) {
-      warn(`Declared skill "${name}" not found in ${SHARED_SKILLS_DIR}`);
+      warn(`Declared skill "${name}" not found in ${SHARED_SKILLS_DIR} or team skills dir`);
       continue;
     }
     out.push(src);
@@ -734,11 +744,11 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // Resolve skill paths directly from the plugin cache. OpenCode's
   // config.skills.paths takes absolute paths, so there is no need to
   // create `.opencode/skills/` symlinks inside the user's cwd.
-  const skillPaths = resolveSkillPaths(deps.skills);
+  const skillPaths = resolveSkillPaths(deps.skills, teamDir);
 
   // Pre-parse agent configs for injection via config hook. Agents are
   // registered entirely via `config.agent` — no `.opencode/agents/` symlinks.
-  const agentConfigs = buildAgentConfigs(deps.agents);
+  const agentConfigs = buildAgentConfigs(deps.agents, teamDir);
 
   // One-shot: remove `.opencode/agents/` and `.opencode/skills/` symlink
   // directories that earlier versions of this plugin left behind in random

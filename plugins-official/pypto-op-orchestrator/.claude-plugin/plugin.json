@@ -11,6 +11,16 @@
   "dependencies": [
     "pypto-op-orchestrator-skills"
   ],
+  "skills": [
+    "./skills/pypto-api-explore",
+    "./skills/pypto-golden-generate",
+    "./skills/pypto-intent-understand",
+    "./skills/pypto-op-design",
+    "./skills/pypto-op-develop",
+    "./skills/pypto-op-perf-tune",
+    "./skills/pypto-precision-compare",
+    "./skills/pypto-precision-debug"
+  ],
   "agents": [
     "./agents/pypto-op-analyst.md",
     "./agents/pypto-op-developer.md",
