@@ -1,0 +1,83 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "template_metadata.schema.json",
+  "title": "TemplateMetadata",
+  "description": "成功算子模板元数据。需附带验证证据（Harness §2.4）。",
+  "type": "object",
+  "required": [
+    "template_id",
+    "name",
+    "paradigm",
+    "applicable_operators",
+    "platform",
+    "validation_evidence",
+    "created_at",
+    "source"
+  ],
+  "properties": {
+    "template_id": { "type": "string" },
+    "name": { "type": "string" },
+    "version": { "type": "string", "default": "1.0.0" },
+    "paradigm": {
+      "type": "string",
+      "enum": [
+        "elementwise", "broadcast", "reduction", "contraction",
+        "layout_transform", "index_gather", "scatter_update",
+        "mask_predicate", "sort_select", "numerical_stable",
+        "fused_composite", "random_sampling", "dynamic_shape"
+      ]
+    },
+    "applicable_operators": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "适用的算子列表，如 [softmax, log_softmax]"
+    },
+    "platform": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "适用平台，如 [Ascend910B, Ascend310P]"
+    },
+    "tile_recommendations": {
+      "type": "object",
+      "description": "tile 维度与推荐范围"
+    },
+    "buffer_plan": { "type": "object" },
+    "double_buffer": { "type": "boolean" },
+    "performance_baseline": {
+      "type": "object",
+      "properties": {
+        "bandwidth_utilization": { "type": "number" },
+        "latency_us": { "type": "number" }
+      }
+    },
+    "validation_evidence": {
+      "type": "object",
+      "required": ["validation_report_id", "passed_cases", "total_cases"],
+      "properties": {
+        "validation_report_id": { "type": "string" },
+        "passed_cases": { "type": "integer" },
+        "total_cases": { "type": "integer" },
+        "max_rtol": { "type": "number" }
+      }
+    },
+    "skeleton_path": {
+      "type": "string",
+      "description": "相对 metadata.yaml 的代码骨架路径，如 skeleton.cce"
+    },
+    "schedule_default_path": { "type": "string", "default": "schedule_default.yaml" },
+    "known_limitations": { "type": "array", "items": { "type": "string" } },
+    "deprecated": { "type": "boolean", "default": false },
+    "deprecated_reason": { "type": "string" },
+    "superseded_by": { "type": "string" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "last_hit_at": { "type": "string", "format": "date-time" },
+    "hit_count": { "type": "integer", "default": 0 },
+    "effectiveness": { "type": "number", "description": "L4 / L2 命中率" },
+    "source": {
+      "type": "string",
+      "enum": ["agent_archivist", "manual", "promoted_from_local"]
+    },
+    "scope": { "type": "string", "enum": ["local", "repo"], "default": "local" },
+    "promoter": { "type": "string" }
+  }
+}

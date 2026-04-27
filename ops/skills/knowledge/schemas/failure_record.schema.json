@@ -1,0 +1,75 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "failure_record.schema.json",
+  "title": "FailureRecord",
+  "description": "算子开发失败记录。Harness §7.3 强约束：缺 root_cause 不许入库。",
+  "type": "object",
+  "required": [
+    "record_id",
+    "operator_name",
+    "timestamp",
+    "failure_stage",
+    "failure_type",
+    "error_message",
+    "failing_case",
+    "root_cause",
+    "root_cause_category",
+    "source"
+  ],
+  "properties": {
+    "record_id": { "type": "string", "description": "uuid" },
+    "operator_name": { "type": "string" },
+    "operator_family": {
+      "type": "string",
+      "description": "elementwise / reduction / contraction / norm / attention / layout / index / sort"
+    },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "session_id": { "type": "string" },
+    "round": { "type": "integer", "minimum": 0 },
+    "failure_stage": {
+      "type": "string",
+      "enum": ["spec", "design", "reference", "compile", "validation", "performance", "system"]
+    },
+    "failure_type": {
+      "type": "string",
+      "enum": ["spec_defect", "design_defect", "generation_defect", "numerical_defect", "performance_defect", "system_defect"]
+    },
+    "error_message": { "type": "string" },
+    "failing_case": {
+      "type": "object",
+      "properties": {
+        "input_shape": { "type": "array", "items": { "type": "integer" } },
+        "input_dtype": { "type": "string" },
+        "input_summary": { "type": "string" },
+        "max_rtol": { "type": "number" },
+        "max_atol": { "type": "number" }
+      }
+    },
+    "root_cause": { "type": "string", "description": "可读根因（Harness §7.3 必填）" },
+    "root_cause_category": {
+      "type": "string",
+      "description": "二级分类，如 numerical/stability_missing"
+    },
+    "fix_applied": { "type": "string" },
+    "fix_type": {
+      "type": "string",
+      "enum": ["code_change", "spec_change", "design_change", "schedule_change", "tool_workaround"]
+    },
+    "fixed_in_round": { "type": "integer" },
+    "prevention_action": { "type": "string", "description": "为防复发应做的系统性动作" },
+    "reusable_for": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "该根因/修复对哪些算子/类别也适用"
+    },
+    "platform": { "type": "string", "description": "如 Ascend910B" },
+    "platform_version": { "type": "string" },
+    "model_version": { "type": "string", "description": "生成时使用的 LLM 版本" },
+    "source": {
+      "type": "string",
+      "enum": ["agent_archivist", "agent_evaluator", "hook_post_tool_use", "hook_session_end", "transcript_harvest_llm"]
+    },
+    "scope": { "type": "string", "enum": ["local", "repo"], "default": "local" },
+    "promoter": { "type": "string", "description": "promote 后填充" }
+  }
+}
