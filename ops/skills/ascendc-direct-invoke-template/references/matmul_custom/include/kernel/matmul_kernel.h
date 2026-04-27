@@ -71,6 +71,7 @@ public:
     using AType = typename BlockMmad::AType;
     using BType = typename BlockMmad::BType;
     using CType = typename BlockMmad::CType;
+    using LayoutA = typename BlockMmad::LayoutA;
     using LayoutB = typename BlockMmad::LayoutB;
 
     using TupleShape = AscendC::Shape<int64_t, int64_t, int64_t>;
@@ -78,9 +79,14 @@ public:
     using BlockCoord = AscendC::Coord<int64_t, int64_t, int64_t, int64_t>;
     using BlockSchedulerParams = typename BlockSchedulerOp::Params;
 
-    using MakeLayoutA = AscendC::Te::NDLayoutFormat<AType>;
-    // LayoutB == ColumnMajor => host 落盘顺序是 (N, K)，但 device 视角 (K, N) 需用 DNLayoutFormat。
-    // LayoutB == RowMajor    => host 落盘顺序是 (K, N)，device 直接按 ND 视图即可。
+    // LayoutA == ColumnMajor => host 落盘顺序 (K, M)，device 逻辑 (M, K)，用 DNLayoutFormat。
+    // LayoutA == RowMajor    => host 落盘 (M, K)，device 直接按 ND 视图。
+    using MakeLayoutA = AscendC::Std::conditional_t<
+        AscendC::Std::is_same_v<LayoutA, layout::ColumnMajor>,
+        AscendC::Te::DNLayoutFormat<AType>,
+        AscendC::Te::NDLayoutFormat<AType>>;
+    // LayoutB == ColumnMajor => host (N, K)，device 逻辑 (K, N)，用 DNLayoutFormat。
+    // LayoutB == RowMajor    => host (K, N)，device 直接按 ND 视图。
     using MakeLayoutB = AscendC::Std::conditional_t<
         AscendC::Std::is_same_v<LayoutB, layout::ColumnMajor>,
         AscendC::Te::DNLayoutFormat<BType>,

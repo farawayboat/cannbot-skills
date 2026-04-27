@@ -31,8 +31,8 @@
 //   - L1 ping-pong 双缓冲（half-L1 = A|B 一组）
 //   - GM -> L1 搬运 A/B（NZ / ZN 格式）
 //   - L1 -> L0A/L0B 加载，按 baseK 切分
-//   - 调用 tensor_api 的 `Mad()`，在 L0C 上累加 FP32
-//   - 最后一次累加后 fixpipe 写回 GM（L0C fp32 -> CType，由 CType 决定 quantPre）
+//   - 调用 tensor_api 的 `Mad()`，在 L0C 上累加（fp32 或 int32，由 `L0CType` 决定）
+//   - 最后一次累加后 fixpipe 写回 GM（L0C -> CType，CType 决定 quantPre）
 //
 // [MODIFY] 新算子常见改点：
 //   1. 如果要加入 Bias / Activation / Cast，需要在 fixpipe 调用处扩展 FixpipeParams
@@ -72,8 +72,12 @@ public:
     static constexpr uint64_t L1_BUFFER_MASK = L1_BUFFER_NUM - 1UL;
     static constexpr uint64_t L1_BUFFER_GROUP_NUM = L1_BUFFER_NUM >> 1;
     static constexpr uint64_t HALF_L0_SIZE = L0A_SIZE / DOUBLE_BUFFER_COUNT;
-    static constexpr uint64_t HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT / sizeof(float);
-    // [CONFIG] C0 cube granularity: bf16/fp16 = 16; fp8 = 32; fp4 = 64。
+    // [CONFIG] L0C 累加 dtype。bf16/fp16/fp8 输入用 fp32 累加；int8 输入用 int32 累加。
+    // 硬件 MMAD/Fixpipe 静态检查会拒绝 int8 -> float 组合。
+    using L0CType = AscendC::Std::conditional_t<
+        AscendC::Std::is_same_v<AType, int8_t>, int32_t, float>;
+    static constexpr uint64_t HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT / sizeof(L0CType);
+    // [CONFIG] C0 cube granularity: bf16/fp16 = 16; int8/fp8 = 32; fp4 = 64。
     static constexpr uint64_t BLOCK_CUBE = 16UL;
 
     uint64_t m_{0UL};
@@ -164,7 +168,7 @@ public:
         auto curN = Get<IDX_N_TILEIDX>(singleShape);
         uint64_t l0cOffset = (l0cPingPong_ & 1) * HALF_L0C_SIZE;
         auto layoutL0C = AscendC::Te::MakeL0CLayout(curM, curN);
-        auto tensorL0C = AscendC::Te::MakeTensor(AscendC::Te::MakeL0CmemPtr<float>(l0cOffset), layoutL0C);
+        auto tensorL0C = AscendC::Te::MakeTensor(AscendC::Te::MakeL0CmemPtr<L0CType>(l0cOffset), layoutL0C);
 
         for (uint64_t iter0 = 0; iter0 < kL1Iter_; ++iter0) {
             uint64_t l1BufId = abL1LoopCnt_ & L1_BUFFER_MASK;
@@ -239,7 +243,7 @@ public:
             abL1LoopCnt_++;
         }
 
-        // L0C -> GM，由 fixpipe 完成 fp32 -> CType 的量化/cast。
+        // L0C -> GM，由 fixpipe 完成 L0C(fp32/int32) -> CType 的量化/cast。
         auto CopyL0C2GM = AscendC::Te::MakeCopy(AscendC::Te::CopyL0C2GM{});
         AscendC::Te::Copy(CopyL0C2GM, gmC, tensorL0C, AscendC::Te::FixpipeParams{FINAL_ACCUMULATION});
         if (enableL0cPingPong_) {

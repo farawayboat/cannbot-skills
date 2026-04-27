@@ -39,7 +39,7 @@ Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB �
 ├───────────────────────────────────────────────┤
 │  L0A / L0B                  64 KB  / 64 KB     │  MMAD 的矩阵输入（Zn/Nz 格式）
 ├───────────────────────────────────────────────┤
-│  L0C                        128 KB             │  fp32 累加寄存器
+│  L0C                        128 KB             │  fp32 / int32 累加寄存器
 └───────────────────────────────────────────────┘
 ```
 
@@ -47,12 +47,13 @@ Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB �
 
 ```
 GM ──CopyGM2L1──▶ L1 ──CopyL12L0──▶ L0A/L0B ──Mad──▶ L0C ──CopyL0C2GM──▶ GM
-                                               (fp32 累加)   (fixpipe 自动 cast)
+                                               (fp32/int32 累加) (fixpipe 自动 cast)
 ```
 
 关键事实：
-- **L0C 永远是 fp32 累加**。C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32 自动选择）。
-- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，fp8 = 32，fp4 = 64。
+- **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生。
+- C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32/int32 自动选择）。
+- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。
 - **L1 半区**：`L1_SIZE/2` 每半区放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong。
 
 ## 3. Tiling 策略：SWAT
@@ -115,27 +116,33 @@ L0A[pp] × L0B[pp] ─Mad─▶ L0C[pp]  ┤  ping-pong on l0cDB
 - **L0 ping-pong**：`EVENT_ID0/EVENT_ID1` 在 `MTE1↔M` 事件上切换，掩盖 load_data 延迟。
 - **L0C ping-pong**（`l0cDB=2`）：两片 L0C 交替累加→fixpipe，掩盖 fixpipe 回写延迟。
 
-## 6. LayoutB 运行时选择
+## 6. LayoutA / LayoutB 运行时选择
 
-Matmul 的 B 侧 layout 必须是**编译期模板参数**（因为 `CopyL12L0` 要选 `NzLayout` 或 `ZnLayout`），但用户希望在 host 侧按输入动态切换。套路：**launcher 按 `transB` 实例化两份 kernel 模板**。
+A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0` 在 `NzLayout` / `ZnLayout` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按 4 种组合实例化 kernel 模板**。
 
 ```cpp
-template <class LayoutB> __global__ __aicore__ __cube__ void matmul_custom(...);
+template <class LayoutA, class LayoutB> __global__ __aicore__ __cube__ void matmul_xxx(...);
 
-if (transB) matmul_custom<layout::ColumnMajor><<<...>>>(...);
-else        matmul_custom<layout::RowMajor>  <<<...>>>(...);
+if (transA && transB)        matmul_xxx<layout::ColumnMajor, layout::ColumnMajor><<<...>>>(...);
+else if (!transA && transB)  matmul_xxx<layout::RowMajor,    layout::ColumnMajor><<<...>>>(...);
+else if (transA && !transB)  matmul_xxx<layout::ColumnMajor, layout::RowMajor   ><<<...>>>(...);
+else                         matmul_xxx<layout::RowMajor,    layout::RowMajor   ><<<...>>>(...);
 ```
 
-`MatmulKernel` 内用 `std::conditional_t` 把 `LayoutB` 映射为正确的 tensor_api layout：
+`MatmulKernel` 内对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api format：
 
 ```cpp
+using MakeLayoutA = std::conditional_t<
+    std::is_same_v<LayoutA, layout::ColumnMajor>,
+    AscendC::Te::DNLayoutFormat<AType>,   // host 文件按 (K, M) 落盘，device 逻辑 (M, K)
+    AscendC::Te::NDLayoutFormat<AType>>;  // host 文件按 (M, K) 落盘
 using MakeLayoutB = std::conditional_t<
     std::is_same_v<LayoutB, layout::ColumnMajor>,
-    AscendC::Te::DNLayoutFormat<BType>,   // host 文件是 (N, K)
-    AscendC::Te::NDLayoutFormat<BType>>;  // host 文件是 (K, N)
+    AscendC::Te::DNLayoutFormat<BType>,   // host (N, K) → device 逻辑 (K, N)
+    AscendC::Te::NDLayoutFormat<BType>>;  // host (K, N)
 ```
 
-> 含义：`ColumnMajor` 表示 device 侧逻辑是 (K, N) 但 host 文件按 (N, K) 落盘；`RowMajor` 则 device/host 都按 (K, N) 排布。`gen_data.py` 对应逻辑在 `trans_b` 分支处理。
+> **常见错误**：只对 LayoutB 做 conditional_t 映射、却把 LayoutA 硬编码成 `NDLayoutFormat`。这种模板编译时不会报错，但 transA=true 时跑出来 ≈100% mismatch（K 维和 M 维错位）。如果新算子需要支持 transA，必须**对 LayoutA 同样做 conditional_t**。
 
 ## 7. Launcher 的 `<<<>>>` 启动要点
 
@@ -162,15 +169,17 @@ Params {
 
 ## 8. 常见改造
 
-### 8.1 切换 dtype（bf16 → fp16 / fp32 / fp8）
+### 8.1 切换 dtype（bf16 → fp16 / fp32 / fp8 / int8）
 
 | 位置 | 改动 |
 |------|------|
 | Launcher | `AType/BType/CType`、`sizeA/B/C` 字节数 |
-| gen_data.py | `torch.bfloat16` → 目标 dtype；golden 计算保留 fp32 再 cast |
-| verify_result.py | `view(torch.bfloat16)` 与 `ERROR_TOL` 容差 |
-| BlockMmad | `BLOCK_CUBE`（fp8=32, fp4=64） |
-| tiling | `DATA_SIZE_FP16` 分支或新增常量 |
+| gen_data.py | 输入 dtype；golden 在高精度上算后 cast |
+| verify_result.py | 读取 dtype 与 `ERROR_TOL` 容差（int8→int32 应 bit-exact 比对） |
+| BlockMmad | `BLOCK_CUBE`（bf16/fp16=16, int8/fp8=32, fp4=64）；`L0CType` 选择（int8 in→int32 acc，否则 fp32） |
+| tiling | `DATA_SIZE_FP16` 分支或新增常量（按"输入字节数"语义） |
+
+> **L0C 累加 dtype**：硬件静态检查（`check_data_type_3510.h`）拒绝 `int8 → fp32 L0C` 与 `fp16 → int32 L0C` 等错误组合。bf16/fp16/fp8 使用 fp32 L0C；**int8 必须使用 int32 L0C**。模板中 `BlockMmad::L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>`。同时 `MakeL0CmemPtr<L0CType>` 与 `HALF_L0C_SIZE` 的字节单位需保持一致。
 
 ### 8.2 增加 Bias / Scale 输入
 
@@ -218,7 +227,10 @@ class BlockMmad<
 | `excess elements in scalar initializer` | `Params` 字段顺序/名称与 Kernel 声明不一致 |
 | `a type specifier is required for all declarations`（构造函数处）| BlockScheduler 构造函数名没有和类名一致，或 clone 模板后忘记改名 |
 | `no matching function for call to MatmulKernelImpl` | `Params` 构造失败后被推断成 `int`，连锁错误；先修上面两项 |
+| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeL0CmemPtr<L0CType>` |
+| `static_assert ... The data type is not supported`（fixpipe L0C2GM）| `CType` 与 L0CType 组合非法（如 `__gm__ int + __cc__ float`）。同步上一条 |
 | fixpipe 写回全 0 | `CType` 设成 `float` 但 L0C 路径仍按 bf16；或 `FixpipeParams` 未设 `FINAL_ACCUMULATION` |
+| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | `MakeLayoutA` 没有对 `LayoutA` 做 conditional_t 分派，仍硬编码 `NDLayoutFormat`。见 §6 |
 | 精度偏大 | `kL1` 窗口不是 `baseK` 倍数 / Mmad 的 `initVal` 没在首次累加置 true |
 
 ## 参考

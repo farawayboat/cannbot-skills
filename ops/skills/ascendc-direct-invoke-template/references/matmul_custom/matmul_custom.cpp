@@ -45,18 +45,21 @@
 // ---------------- Kernel 入口 ----------------
 // [MODIFY] 函数名 `matmul_custom` 需与 CMake 目标名、run.sh 中 OP_NAME 保持一致。
 // 模板参数 LayoutB 在 host 侧运行时选择（transB=true => ColumnMajor, false => RowMajor）。
+// 如需支持 transA，把模板签名改为 `template <class LayoutA, class LayoutB>`，
+// 并在 host 侧按 4 种 (transA, transB) 组合实例化（详见 matmul_custom_launch_details.md §6）。
 template <class LayoutB>
 __global__ __aicore__ __cube__ void matmul_custom(
     GM_ADDR dA, GM_ADDR dB, GM_ADDR dC,
     const MatmulTilingData tilingData)
 {
-    // [MODIFY] 数据类型：BF16 in / BF16 out。替换为 half / fp8_e4m3fn_t / float 等时，
+    // [MODIFY] 数据类型：BF16 in / BF16 out。替换为 half / fp8 / int8 等时，
     // 同步修改 gen_data.py 的 dtype、verify_result.py 的 dtype 与容差。
+    // 注意 int8 输入需在 BlockMmad 中切换 L0CType=int32（详见 launch_details §8.1）。
     using AType = bfloat16_t;
     using BType = bfloat16_t;
     using CType = bfloat16_t;
 
-    // [MODIFY] 逻辑 layout：A 行主序 / C 行主序；B 支持 Row/Col 两种（见下面的 host dispatch）。
+    // [MODIFY] 逻辑 layout：A 行主序 / C 行主序（默认不支持 transA）；B 支持 Row/Col 两种。
     using layoutA = layout::RowMajor;
     using layoutC = layout::RowMajor;
 
