@@ -32,7 +32,12 @@ if [ ! -d "$SAVE_DIR" ]; then
     echo "❌ 错误：项目目录不存在"
     echo ""
     echo "请先运行项目初始化："
-    echo "  bash workflows/scripts/init_operator_project.sh ${OPERATOR_NAME}"
+    if [ -f "workflows/scripts/init_operator_project.sh" ]; then
+        echo "  bash workflows/scripts/init_operator_project.sh ${OPERATOR_NAME}"
+    else
+        _script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+        echo "  bash ${_script_dir}/init_operator_project.sh ${OPERATOR_NAME}"
+    fi
     exit 1
 fi
 
