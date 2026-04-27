@@ -10,9 +10,10 @@
  *   ["cannbot@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
  *   ["cannbot@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
  *
- * Each team declares its dependencies in .claude-plugin/plugin.json:
- *   { "deps": { "agents": [...], "skills": [...] } }
- * When team is "all", all agents and skills from the shared pool are installed.
+ * Each team declares its agents in .claude-plugin/plugin.json:
+ *   { "agents": ["./agents/name.md"], "dependencies": ["skills-plugin-name"] }
+ * Skills are resolved via marketplace.json using the dependencies field.
+ * When team is "all", all agents and skills from all teams are installed.
  */
 
 import path from 'path';
@@ -274,7 +275,7 @@ const loadTeamDeps = (teamDir, skillMap) => {
     const agents = (manifest.agents || []).map(p => path.basename(p, '.md'));
     let skills = (manifest.skills || []).map(p => path.basename(p));
     // Fallback: resolve skills from marketplace.json via dependencies
-    if (skills.length === 0 && manifest.dependencies && skillMap) {
+    if (skills.length === 0 && Array.isArray(manifest.dependencies) && skillMap) {
       for (const dep of manifest.dependencies) {
         const depSkills = skillMap[dep];
         if (depSkills) {
@@ -974,6 +975,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Always advertise the target path for the active team, clone-ready
       // or not. Non-pypto teams also expose ASC_DEVKIT_DIR since that is
       // the primary devkit the skill docs reference.
+      output.env = output.env || {};
       if (!isPyptoTeam) output.env.ASC_DEVKIT_DIR = devkitDir;
       if (isPyptoTeam) output.env.PYPTO_DIR = pyptoDir;
 
@@ -987,7 +989,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Only wait on clone when the command *uses* the repo — references
       // the env var or a subpath prefix (e.g. `asc-devkit/docs/...`). Bare
       // word matches like `grep pypto README.md` do not count.
-      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\/[A-Za-z0-9_.-]/i.test(cmd);
+      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\//i.test(cmd);
       const wantsPypto = !pyptoReady && isPyptoTeam
         && /\$PYPTO_DIR\b|\bpypto\/[A-Za-z0-9_.-]/i.test(cmd);
 
