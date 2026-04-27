@@ -1,1 +1,0 @@
-/mnt/workspace/gitCode/cann/20260426/cann_skills/plugins-official/ops-direct-invoke/agents/ascendc-kernel-architect.md
