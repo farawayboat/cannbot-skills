@@ -214,17 +214,7 @@ fi
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
 echo ""
-echo -e "${BOLD}是否继续安装？ [y/N]${NC}"
-read -r response
-case "$response" in
-    [yY][eE][sS]|[yY])
-        ok "用户确认，开始安装..."
-        ;;
-    *)
-        err "用户取消安装"
-        exit 0
-        ;;
-esac
+ok "开始安装..."
 echo ""
 
 # --- Step 1: Create directory symlinks ---
