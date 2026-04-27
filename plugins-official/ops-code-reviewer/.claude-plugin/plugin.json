@@ -11,9 +11,6 @@
   "dependencies": [
     "ops-code-reviewer-skills"
   ],
-  "skills": [
-    "./skills/ascendc-code-review"
-  ],
   "agents": [
     "./agents/ascendc-ops-reviewer.md"
   ]

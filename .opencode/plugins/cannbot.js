@@ -216,18 +216,55 @@ const resolveTeam = (teamName) => {
 };
 
 /**
+ * Load the marketplace skill map from .claude-plugin/marketplace.json.
+ * Builds a lookup table: skills-plugin-name → [skillName, ...]
+ * so that team plugins can resolve their skills via the `dependencies` field
+ * without duplicating the skills list in every team plugin.json.
+ */
+const loadMarketplaceSkillMap = () => {
+  const marketplacePath = path.join(REPO_ROOT, '.claude-plugin', 'marketplace.json');
+  try {
+    const marketplace = JSON.parse(fs.readFileSync(marketplacePath, 'utf8'));
+    const map = {};
+    for (const plugin of (marketplace.plugins || [])) {
+      if (plugin.skills && Array.isArray(plugin.skills)) {
+        map[plugin.name] = plugin.skills.map(p => path.basename(p));
+      }
+    }
+    return map;
+  } catch (e) {
+    warn(`Failed to load marketplace.json (${e.message}), skills resolution via dependencies will not work`);
+    return {};
+  }
+};
+
+/**
  * Load team dependency declarations from .claude-plugin/plugin.json.
  * Extracts agent/skill names from the path arrays:
  *   agents: ["./agents/name.md"] → ["name"]
  *   skills: ["./skills/name"]    → ["name"]
+ *
+ * When plugin.json does not declare `skills` directly (post-cd5b220 architecture),
+ * falls back to resolving skills through marketplace.json using the `dependencies`
+ * field (e.g. "ops-direct-invoke-skills" → [ascendc-api-best-practices, ...]).
+ *
  * Returns { agents: string[], skills: string[] } or null on failure.
  */
-const loadTeamDeps = (teamDir) => {
+const loadTeamDeps = (teamDir, skillMap) => {
   const manifestPath = path.join(teamDir, '.claude-plugin', 'plugin.json');
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     const agents = (manifest.agents || []).map(p => path.basename(p, '.md'));
-    const skills = (manifest.skills || []).map(p => path.basename(p));
+    let skills = (manifest.skills || []).map(p => path.basename(p));
+    // Fallback: resolve skills from marketplace.json via dependencies
+    if (skills.length === 0 && manifest.dependencies && skillMap) {
+      for (const dep of manifest.dependencies) {
+        const depSkills = skillMap[dep];
+        if (depSkills) {
+          skills = skills.concat(depSkills);
+        }
+      }
+    }
     return { agents, skills };
   } catch (e) {
     warn(`Failed to load ${manifestPath} (${e.message}), no agents/skills will be installed`);
@@ -737,9 +774,10 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   if (effectiveTeam && !teamDir) return {};
 
   // "all" → install everything; specific team → install only its deps
+  const skillMap = loadMarketplaceSkillMap();
   const deps = isAllTeams
     ? loadAllDeps()
-    : (teamDir ? (loadTeamDeps(teamDir) || { agents: [], skills: [] }) : loadAllDeps());
+    : (teamDir ? (loadTeamDeps(teamDir, skillMap) || { agents: [], skills: [] }) : loadAllDeps());
 
   // Resolve skill paths directly from the plugin cache. OpenCode's
   // config.skills.paths takes absolute paths, so there is no need to
