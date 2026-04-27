@@ -121,6 +121,21 @@
       },
       "keywords": ["ascendc", "registry-invoke", "operator"],
       "category": "development"
+    },
+    {
+      "name": "ops-kernel-to-custom-op",
+      "source": "./plugins-official/ops-kernel-to-custom-op",
+      "description": "Ascend C Kernel直调算子拆解工具，将kernel直调.asc文件拆解为tiling/kernrl分离的自定义算子工程",
+      "version": "0.1.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["ascendc", "kernel-to-custom-op", "operator"],
+      "category": "development",
+      "dependencies": [
+        "ops-direct-invoke-skills"
+      ]
     }
+
   ]
 }

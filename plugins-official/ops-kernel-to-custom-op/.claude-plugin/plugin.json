@@ -9,6 +9,7 @@
   "repository": "https://gitcode.com/cann/skills",
   "license": "MIT",
   "dependencies": [
+    "ops-direct-invoke-skills"
   ],
   "agents": [
     "./agents/ascendc-kernel-parser.md",
