@@ -219,17 +219,7 @@ echo -e "    ${DIM}目标路径: $config_target${NC}"
 echo ""
 echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
 echo ""
-echo -e "${BOLD}是否继续安装？ [y/N]${NC}"
-read -r response
-case "$response" in
-    [yY][eE][sS]|[yY])
-        ok "用户确认，开始安装..."
-        ;;
-    *)
-        err "用户取消安装"
-        exit 0
-        ;;
-esac
+ok "开始安装..."
 echo ""
 
 # --- Step 1: Create directory symlinks ---
@@ -322,8 +312,24 @@ config_src="$PLUGIN_ROOT/AGENTS.md"
 if [ "$TOOL" = "opencode" ] && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
     ok "$(basename "$config_target") already in current directory"
 else
-    ln -sf "$config_src" "$config_target"
-    ok "$(basename "$config_target")"
+    if [ "$LEVEL" = "global" ]; then
+        # Global mode: generate a copy with absolute paths so that
+        # relative references work from any CWD.
+        # Must remove existing symlink first, otherwise `>` would truncate
+        # the symlink target (the original AGENTS.md) before sed reads it.
+        [ -e "$config_target" ] || [ -L "$config_target" ] && rm -f "$config_target"
+        PLUGIN_ROOT_ABS="$(realpath "$PLUGIN_ROOT")"
+        ESCAPED_ROOT="$(echo "$PLUGIN_ROOT_ABS" | sed 's/#/\\#/g')"
+        sed \
+          -e "s#\`workflows/#\`${ESCAPED_ROOT}/workflows/#g" \
+          -e "s#pypto/docs/#${ESCAPED_ROOT}/pypto/docs/#g" \
+          -e "s#pypto/examples/#${ESCAPED_ROOT}/pypto/examples/#g" \
+          "$config_src" > "$config_target"
+        ok "$(basename "$config_target") (absolute paths for global mode)"
+    else
+        ln -sf "$config_src" "$config_target"
+        ok "$(basename "$config_target")"
+    fi
 fi
 echo ""
 
@@ -420,6 +426,13 @@ else
         warn "git not found — install git and clone manually: git clone https://gitcode.com/cann/pypto.git $PYPTO_DIR"
     fi
 fi
+
+# For global mode: also symlink pypto into CONFIG_ROOT so it can be discovered
+# from any working directory (not just the plugin directory)
+if [ "$LEVEL" = "global" ] && [ -d "$PYPTO_DIR" ]; then
+    ln -sfn "$(realpath "$PYPTO_DIR")" "$CONFIG_ROOT/pypto"
+    ok "pypto → $CONFIG_ROOT/"
+fi
 echo ""
 
 # --- Step 5: Health check ---
@@ -444,6 +457,10 @@ if [ -d "$PYPTO_DIR/docs" ]; then
     ok "PyPTO source present"
 else
     health_errors="${health_errors}\n  $(echo -e "${YELLOW}⚠${NC}") pypto repo not found — API Explorer / Design skills need docs/"
+fi
+# Check global pypto symlink
+if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/pypto" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} pypto symlink missing in $CONFIG_ROOT"
 fi
 
 # Check config file
