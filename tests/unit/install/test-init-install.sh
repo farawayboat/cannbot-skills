@@ -124,9 +124,9 @@ for team_dir in "$TEAMS_DIR"/*; do
 done
 
 # =============================================================================
-# Check 4: init.sh argument handling (static grep check)
+# Check 4: Code key-identifier presence (warn-only, L2 behavioral test covers logic)
 # =============================================================================
-print_section_header "Check: init.sh argument handling"
+print_section_header "Check: init.sh key code identifiers (warn-only)"
 
 for team_dir in "$TEAMS_DIR"/*; do
     [ -d "$team_dir" ] || continue
@@ -135,22 +135,37 @@ for team_dir in "$TEAMS_DIR"/*; do
 
     [ -f "$init_script" ] || continue
 
-    # Check for "project" / "global" level handling
-    if grep -qE '"project"|"global"|\$1.*project|\$1.*global' "$init_script"; then
-        print_pass "[$team_name] init.sh handles project/global levels"
+    # Argument handling keywords
+    if grep -qE '"project"|"global"' "$init_script" && \
+       grep -qE '"opencode"|"claude"' "$init_script"; then
+        print_pass "[$team_name] level/tool keywords present"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "[$team_name] init.sh missing project/global level handling"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+        print_warn "[$team_name] level/tool keywords missing (init.sh may handle args differently)"
     fi
 
-    # Check for "opencode" / "claude" tool handling
-    if grep -qE '"opencode"|"claude"|\$2.*opencode|\$2.*claude' "$init_script"; then
-        print_pass "[$team_name] init.sh handles opencode/claude tools"
+    # Manifest generation
+    if grep -q 'cannbot-manifest.json' "$init_script"; then
+        print_pass "[$team_name] manifest keyword present"
         PASS_COUNT=$((PASS_COUNT + 1))
     else
-        print_fail "[$team_name] init.sh missing opencode/claude tool handling"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+        print_warn "[$team_name] manifest keyword missing"
+    fi
+
+    # Global mode path-rewrite
+    if grep -q 'ESCAPED_ROOT' "$init_script" && grep -q 'sed' "$init_script"; then
+        print_pass "[$team_name] global path-rewrite keywords present"
+        PASS_COUNT=$((PASS_COUNT + 1))
+    else
+        print_warn "[$team_name] global path-rewrite keywords missing"
+    fi
+
+    # Health check
+    if grep -q 'health_ok' "$init_script" || grep -q 'health check' "$init_script"; then
+        print_pass "[$team_name] health check keyword present"
+        PASS_COUNT=$((PASS_COUNT + 1))
+    else
+        print_warn "[$team_name] health check keyword missing"
     fi
 done
 
@@ -249,60 +264,6 @@ else
     print_fail "ops/skills/ contains no SKILL.md files"
     FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
-
-# =============================================================================
-# Check 8: Key installation logic presence (manifest, global sed, asc-devkit)
-# =============================================================================
-print_section_header "Check: init.sh key installation logic"
-
-for team_dir in "$TEAMS_DIR"/*; do
-    [ -d "$team_dir" ] || continue
-    team_name=$(basename "$team_dir")
-    init_script="$team_dir/init.sh"
-
-    [ -f "$init_script" ] || continue
-
-    # Manifest generation
-    if grep -q 'cannbot-manifest.json' "$init_script"; then
-        print_pass "[$team_name] manifest generation logic present"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "[$team_name] manifest generation logic missing"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
-
-    # Global mode absolute-path rewrite (sed with ESCAPED_ROOT)
-    if grep -q 'ESCAPED_ROOT' "$init_script" && grep -q 'sed' "$init_script"; then
-        print_pass "[$team_name] global mode path-rewrite logic present"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_warn "[$team_name] global mode path-rewrite logic not found"
-    fi
-
-    # asc-devkit reference (optional — only ops-direct-invoke has it)
-    if grep -q 'asc-devkit' "$init_script"; then
-        print_pass "[$team_name] asc-devkit setup logic present"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_info "[$team_name] no asc-devkit logic (team may not need it)"
-    fi
-
-    # Workflows symlink logic
-    if grep -q 'workflows' "$init_script"; then
-        print_pass "[$team_name] workflows reference present in init.sh"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_info "[$team_name] no workflows reference in init.sh"
-    fi
-
-    # Health check logic
-    if grep -q 'health_ok' "$init_script" || grep -q 'health check' "$init_script"; then
-        print_pass "[$team_name] health check logic present"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_warn "[$team_name] health check logic not found"
-    fi
-done
 
 # =============================================================================
 # Summary

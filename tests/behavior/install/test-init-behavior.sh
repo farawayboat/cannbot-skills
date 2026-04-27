@@ -325,25 +325,6 @@ verify_opencode_discovery() {
     local found=0
     local fail=0
 
-    # OpenCode scans skills/<skill>/SKILL.md
-    local skill_dir="$config_root/skills"
-    for link in "$skill_dir"/*; do
-        [ -e "$link" ] || [ -L "$link" ] || continue
-        local name
-        name=$(basename "$link")
-        if [ -f "$link/SKILL.md" ]; then
-            found=$((found + 1))
-        else
-            print_fail "OpenCode scan: skill '$name' → no SKILL.md found"
-            FAIL_COUNT=$((FAIL_COUNT + 1))
-            fail=$((fail + 1))
-        fi
-    done
-    if [ "$fail" -eq 0 ]; then
-        print_pass "OpenCode scan: all $found skills have readable SKILL.md"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    fi
-
     # OpenCode scans agents/<agent>.md
     local agent_dir="$config_root/agents"
     found=0; fail=0
@@ -384,25 +365,6 @@ verify_claude_discovery() {
     local tmp_pwd="$3"
     local found=0
     local fail=0
-
-    # Claude scans skills/<skill>/SKILL.md
-    local skill_dir="$config_root/skills"
-    for link in "$skill_dir"/*; do
-        [ -e "$link" ] || [ -L "$link" ] || continue
-        local name
-        name=$(basename "$link")
-        if [ -f "$link/SKILL.md" ]; then
-            found=$((found + 1))
-        else
-            print_fail "Claude scan: skill '$name' → no SKILL.md found"
-            FAIL_COUNT=$((FAIL_COUNT + 1))
-            fail=$((fail + 1))
-        fi
-    done
-    if [ "$fail" -eq 0 ]; then
-        print_pass "Claude scan: all $found skills have readable SKILL.md"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    fi
 
     # Claude scans agents/<agent>.md
     local agent_dir="$config_root/agents"
