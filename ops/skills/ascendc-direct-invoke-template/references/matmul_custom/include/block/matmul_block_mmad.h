@@ -221,11 +221,11 @@ public:
                 uint8_t mmadUnitFlag =
                     (iter0 + 1 == kL1Iter_ && iter1 + 1 == kL0Iter) ? FINAL_ACCUMULATION : NON_FINAL_ACCUMULATION;
                 bool mmadCmatrixInitVal = (iter0 == 0 && iter1 == 0);
-                // tensor_api 通用 Mmad 入口（非量化），需传 MmadParams{m, n, k, unitFlag, cmatrixInitVal}。
+                // tensor_api 通用 Mmad 入口（非量化），非 mx 场景 m/k/n 直接传实际值，无需 16 对齐。
                 AscendC::Te::MmadParams mmadParams{
                     static_cast<uint16_t>(curM),
                     static_cast<uint16_t>(curN),
-                    static_cast<uint16_t>(CeilAlign(curKL0, BLOCK_CUBE)),
+                    static_cast<uint16_t>(curKL0),
                     mmadUnitFlag,
                     mmadCmatrixInitVal};
                 AscendC::Te::Mad(

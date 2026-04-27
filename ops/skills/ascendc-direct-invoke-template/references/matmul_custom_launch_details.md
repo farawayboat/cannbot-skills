@@ -206,9 +206,10 @@ class BlockMmad<
 |------|------|
 | M / N | baseM / baseN 通常是 16 的倍数（BLOCK_CUBE=16）；tiling 自动兜底 |
 | K | `kL1` 是 `baseK` 的整数倍；`baseK` ≤ 256（dav-3510 L0A 限制） |
-| A 地址 | GM 地址需 512B 对齐（tensor_api `CopyGM2L1` 要求） |
+| A 地址 | GM 地址 1B 对齐即可 |
 | B 地址 | 同上 |
-| C 地址 | 按 dtype 对齐；bf16 默认 32B 对齐即可 |
+| C 地址 | GM 地址 1B 对齐即可 |
+| Mad m/k/n | 非 mx 场景直接传实际值，无需 16 对齐（mx 场景另有 BLOCK_CUBE 颗粒度要求） |
 
 ## 10. 编译期 / 运行期排障
 
