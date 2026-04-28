@@ -14,10 +14,9 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 | 算子类型 | 选择模板 | 典型特征与适用算子 |
 |---------|---------|---------|
 | **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
-| **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias，仅适用dav-3510平台 |
+| **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 仅适用dav-3510平台；依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
 
-**快速判断（A vs B）**：算子里是否需要 `Mad / MMAD / 矩阵乘`？有 → B 分支；无 → A 分支。
 
 **不支持的场景**：Cube + Vector 混合（如 matmul+softmax、matmul+layernorm 等非 mxfp8 融合）不在本 skill 覆盖范围，请改用其他方案。
 
