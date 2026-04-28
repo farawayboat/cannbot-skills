@@ -39,7 +39,7 @@
 
 ```bash
 # 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/hedi0515/skills.git
+/plugin marketplace add https://gitcode.com/cann/skills.git
 # 安装 Ascend C 算子直调开发
 /plugin install ops-direct-invoke@cannbot
 # 或安装 PyPTO 算子开发
@@ -55,15 +55,15 @@
 
 ```bash
 # 项目级安装
-opencode plugin cannbot@git+https://gitcode.com/hedi0515/skills.git
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
 # 全局安装（所有项目可用）
-opencode plugin cannbot@git+https://gitcode.com/hedi0515/skills.git -g
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 ```
 
 安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
 ```json
 {
-  "plugin": [["cannbot@git+https://gitcode.com/hedi0515/skills.git", {"team": "ops-direct-invoke"}]]
+  "plugin": [["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "ops-direct-invoke"}]]
 }
 ```
 
@@ -75,7 +75,7 @@ opencode plugin cannbot@git+https://gitcode.com/hedi0515/skills.git -g
 
 也可让 OpenCode 自动安装：
 ```bash
-Fetch and follow instructions from https://gitcode.com/hedi0515/skills/blob/.opencode/INSTALL.md
+Fetch and follow instructions from https://gitcode.com/cann/skills/blob/.opencode/INSTALL.md
 ```
 
 
@@ -86,7 +86,7 @@ Fetch and follow instructions from https://gitcode.com/hedi0515/skills/blob/.ope
 适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
 
 ```bash
-git clone https://gitcode.com/hedi0515/skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills/plugins-official/ops-direct-invoke
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -97,7 +97,7 @@ bash init.sh project claude     # Claude Code 用户
 **PyPTO 算子开发**
 
 ```bash
-git clone https://gitcode.com/hedi0515/skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills/plugins-official/pypto-op-orchestrator
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -110,7 +110,7 @@ bash init.sh project claude     # Claude Code 用户
 适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
 
 ```bash
-git clone https://gitcode.com/hedi0515/skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills/model/teams/infer-model-optimize-team
 bash init.sh project opencode   # OpenCode 用户（默认）
 bash init.sh project claude     # Claude Code 用户
@@ -123,7 +123,7 @@ bash init.sh project claude     # Claude Code 用户
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
 ```bash
-git clone https://gitcode.com/hedi0515/skills.git
+git clone https://gitcode.com/cann/skills.git
 cd skills
 # OpenCode 用户
 mkdir -p .opencode && ln -s ../ops/skills .opencode/skills && ln -s ../ops/agents .opencode/agents
@@ -400,10 +400,10 @@ skills/
 本项目的功能和文档正在持续更新和完善中，欢迎您关注最新版本。
    
 ### 需求、问题、咨询、任务、文档
-通过GitCode[【Issues】](https://gitcode.com/hedi0515/skills/issues)提交。
+通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
    
 ### 社区互动
-通过GitCode[【讨论】](https://gitcode.com/hedi0515/skills/discussions)参与交流。
+通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
    
 ### 微信群
 ![](./docs/contact-us.jpg)
