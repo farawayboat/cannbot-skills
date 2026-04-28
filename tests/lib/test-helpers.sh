@@ -725,6 +725,13 @@ get_all_teams_with_paths() {
            -o -name "node_modules" -o -name ".git" \) -prune -o \
         -path "*/teams/*/AGENTS.md" -print 2>/dev/null > "$tmpfile" || true
 
+    # Also discover teams under plugins-official/ (top-level AGENTS.md)
+    if [ -d "$SKILLS_DIR/plugins-official" ]; then
+        find "$SKILLS_DIR/plugins-official" -maxdepth 2 -name "AGENTS.md" \
+            -not -path "*/.opencode/*" -not -path "*/.claude/*" \
+            -not -path "*/.claude-plugin/*" 2>/dev/null >> "$tmpfile" || true
+    fi
+
     while IFS= read -r f; do
         [ -f "$f" ] && echo "$(basename "$(dirname "$f")"):$f"
     done < "$tmpfile" | sort -u -t: -k1,1

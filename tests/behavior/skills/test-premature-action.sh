@@ -33,8 +33,8 @@ echo "Timeout: ${TIMEOUT}s"
 echo ""
 
 if ! command -v claude &> /dev/null; then
-    echo -e "${RED}[ERROR]${NC} Claude Code CLI not found"
-    exit 1
+    echo -e "${YELLOW}[SKIP]${NC} Claude Code CLI not found — skipping behavior test"
+    exit 0
 fi
 
 TIMESTAMP=$(date +%s)
