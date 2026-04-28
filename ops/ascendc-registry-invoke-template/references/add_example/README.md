@@ -115,8 +115,8 @@ bash build.sh -s --soc=ascend910b
 <tbody>
   <tr>
     <td>aclnn调用</td>
-    <td><a href="./tests/st/">ST 测试 (PyTorch)</a></td>
-    <td>参见<a href="./tests/st/README.md">ST 测试说明</a>。系统测试通过 PyTorch 适配层验证算子精度。</td>
+    <td><a href="./tests/st/">ST 测试 (C++)</a></td>
+    <td>参见<a href="./tests/st/README.md">ST 测试说明</a>。系统测试通过 C++ 原生测试验证算子精度。</td>
   </tr>
 </tbody>
 </table>

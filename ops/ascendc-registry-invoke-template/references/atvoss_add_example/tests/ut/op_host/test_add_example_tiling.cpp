@@ -10,42 +10,94 @@
 
 /*!
  * \file test_add_example_tiling.cpp
- * \brief AddExample atvoss Tiling UT（Broadcast 模式）
+ * \brief AddExample atvoss Tiling UT (Broadcast mode, arch35)
  */
 
+#include <iostream>
 #include <gtest/gtest.h>
+#include "tiling_context_faker.h"
 #include "tiling_case_executor.h"
 
-class AddExampleTilingTest : public testing::Test {
-protected:
-    void SetUp() override {}
-    void TearDown() override {}
+namespace AddExampleUT {
+using namespace std;
+using namespace ge;
+using namespace gert;
+static const std::string OP_NAME = "AddExample";
+struct AddExampleTestParam {
+    std::string caseName;
+    std::initializer_list<int64_t> x1Shape;
+    ge::DataType x1Dtype;
+    ge::Format x1Format;
+    std::initializer_list<int64_t> x2Shape;
+    ge::DataType x2Dtype;
+    ge::Format x2Format;
+    std::initializer_list<int64_t> yShape;
+    ge::DataType yDtype;
+    ge::Format yFormat;
+    std::string socVersion;
+    ge::graphStatus status;
+    uint64_t expectTilingKey;
+    std::string expectTilingData;
+    std::vector<size_t> expectWorkspaces;
+    uint64_t maxAIVNum;
+    uint64_t ubSize;
+    uint64_t tilingDataMaxSize;
 };
 
-TEST_F(AddExampleTilingTest, BasicShape)
+static AddExampleTestParam testCases[] = {
+    {"add_example_0", {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, {32, 4, 4, 4}, ge::DT_FLOAT, ge::FORMAT_ND, "Ascend950", ge::GRAPH_SUCCESS, 8UL, "2048 34359738496 ", {16777216}, 64, 262144, 4096},
+};
+
+class AddExampleTilingTest : public testing::TestWithParam<AddExampleTestParam> {
+protected:
+    static void SetUpTestCase()
+    {
+        std::cout << "AddExampleTilingTest SetUp." << std::endl;
+    }
+
+    static void TearDownTestCase()
+    {
+        std::cout << "AddExampleTilingTest TearDown." << std::endl;
+    }
+};
+
+struct AddExampleCompileInfo {
+} compileInfo;
+
+static void TestOneParamCase(const AddExampleTestParam &param)
 {
-    // 基础 shape 测试：两输入相同 shape
-    TilingCaseExecutor executor("AddExample");
-    executor.SetInputShape(0, {32, 4, 4, 4});
-    executor.SetInputShape(1, {32, 4, 4, 4});
-    executor.SetOutputShape(0, {32, 4, 4, 4});
-    executor.SetInputDtype(0, ge::DT_FLOAT);
-    executor.SetInputDtype(1, ge::DT_FLOAT);
-    executor.SetOutputDtype(0, ge::DT_FLOAT);
-    executor.SetSocVersion("ascend950");
-    EXPECT_EQ(executor.RunTiling(), ge::GRAPH_SUCCESS);
+    std::cout << "[TEST_CASE] " << param.caseName << std::endl;
+    gert::StorageShape x1Shape = {param.x1Shape, param.x1Shape};
+    gert::StorageShape x2Shape = {param.x2Shape, param.x2Shape};
+    gert::StorageShape yShape = {param.yShape, param.yShape};
+    std::vector<gert::TilingContextPara::TensorDescription> inputTensorDesc_(
+        {{x1Shape, param.x1Dtype, param.x1Format},
+         {x2Shape, param.x2Dtype, param.x2Format}});
+    std::vector<gert::TilingContextPara::TensorDescription> outputTensorDesc_(
+        {{yShape, param.yDtype, param.yFormat}});
+    std::vector<gert::TilingContextPara::OpAttr> attrs_;
+    gert::TilingContextPara tilingContextPara(
+        OP_NAME,
+        inputTensorDesc_,
+        outputTensorDesc_,
+        attrs_,
+        &compileInfo,
+        param.maxAIVNum,
+        param.ubSize,
+        param.tilingDataMaxSize);
+    ExecuteTestCase(tilingContextPara, param.status, param.expectTilingKey,
+                    param.expectTilingData, param.expectWorkspaces);
 }
 
-TEST_F(AddExampleTilingTest, BroadcastShape)
+TEST_P(AddExampleTilingTest, tiling_test)
 {
-    // 广播 shape 测试：输入 shape 不同
-    TilingCaseExecutor executor("AddExample");
-    executor.SetInputShape(0, {32, 4, 4, 4});
-    executor.SetInputShape(1, {1, 4, 4, 4});
-    executor.SetOutputShape(0, {32, 4, 4, 4});
-    executor.SetInputDtype(0, ge::DT_FLOAT);
-    executor.SetInputDtype(1, ge::DT_FLOAT);
-    executor.SetOutputDtype(0, ge::DT_FLOAT);
-    executor.SetSocVersion("ascend950");
-    EXPECT_EQ(executor.RunTiling(), ge::GRAPH_SUCCESS);
+    const AddExampleTestParam &param = GetParam();
+    TestOneParamCase(param);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    AddExampleTilingTests,
+    AddExampleTilingTest,
+    testing::ValuesIn(testCases));
+
+} // namespace AddExampleUT

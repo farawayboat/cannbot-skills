@@ -132,12 +132,11 @@ atvoss_add_example/
 ### references/st-test-guide.md
 
 ST 测试开发指南，包含：
-- 目录结构规范（Python + C++ 混合架构）
-- PyTorch 适配层设计（torch_adapter）
+- 目录结构规范
 - 完整代码模板（基于 add_example 样例）
 - Mock/Real 模式切换
-- CPU Golden 实现（golden.py）
-- 精度比对函数（compare.py）
+- CPU Golden 实现
+- 精度比对函数
 - 开发流程与完成标准
 
 ## 快速参考
