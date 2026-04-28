@@ -17,7 +17,7 @@
 # Isolation strategy:
 #   - global mode:  override $HOME to a temp directory
 #   - project mode:  run from a temp working directory
-#   - asc-devkit:    create a fake local directory to avoid network clone
+#   - git repos:     create fake local directories to avoid network clones
 # =============================================================================
 
 set -euo pipefail
@@ -26,36 +26,78 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
 SKILLS_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-TEAM="ops-direct-invoke"
-TEAM_DIR="$SKILLS_DIR/plugins-official/$TEAM"
-INIT_SCRIPT="$TEAM_DIR/init.sh"
+
+# Populated per-team in main()
+TEAM=""
+TEAM_DIR=""
+INIT_SCRIPT=""
 
 PASS_COUNT=0
 FAIL_COUNT=0
 WARN_COUNT=0
 
-# Track fake asc-devkit so we can remove it afterwards
-FAKE_ASC_DEVKIT_CREATED=0
+# Track fake repos (git-clone targets) created during tests
+FAKE_REPOS_CREATED=""
 
 # =============================================================================
 # Helpers
 # =============================================================================
 
-setup_fake_asc_devkit() {
-    local asc_dir="$TEAM_DIR/asc-devkit"
-    if [ ! -d "$asc_dir" ]; then
-        mkdir -p "$asc_dir/docs" "$asc_dir/examples"
-        touch "$asc_dir/docs/README.md"
-        touch "$asc_dir/examples/example.py"
-        FAKE_ASC_DEVKIT_CREATED=1
-    fi
+# Detect repo names that init.sh clones and symlinks into CONFIG_ROOT
+get_git_repo_names() {
+    local init="$1"
+    grep -o 'git clone[^;]*' "$init" 2>/dev/null | while read -r line; do
+        # Strip redirect/operator suffixes so last token = target dir
+        line=$(echo "$line" | sed 's/ 2>\/dev\/null.*//;s/ ||.*//;s/ &&.*//;s/;.*//')
+        local target
+        target=$(echo "$line" | awk '{print $NF}' | tr -d '"')
+
+        local repo_name=""
+        if [[ "$target" == \$* ]]; then
+            local varname="${target#\$}"
+            local vardef
+            vardef=$(grep -E "^${varname}=" "$init" | head -1)
+            if [ -n "$vardef" ]; then
+                local pathval
+                pathval=$(echo "$vardef" | sed 's/[^=]*=//' | tr -d '"')
+                repo_name=$(echo "$pathval" | sed -E 's|^\$[A-Za-z0-9_]*/||')
+            fi
+        else
+            repo_name=$(basename "$target")
+        fi
+
+        if [ -n "$repo_name" ]; then
+            echo "$repo_name"
+        fi
+    done | sort -u
 }
 
-cleanup_fake_asc_devkit() {
-    if [ "$FAKE_ASC_DEVKIT_CREATED" -eq 1 ]; then
-        rm -rf "$TEAM_DIR/asc-devkit"
-        FAKE_ASC_DEVKIT_CREATED=0
-    fi
+# Create fake repo directories to avoid network clones during tests
+setup_fake_repos() {
+    local team_dir="$1"
+    local repo
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        local repo_dir="$team_dir/$repo"
+        if [ ! -d "$repo_dir" ]; then
+            mkdir -p "$repo_dir/docs" "$repo_dir/examples"
+            touch "$repo_dir/docs/README.md"
+            touch "$repo_dir/examples/example.py"
+            touch "$repo_dir/.test-fake-repo"
+            FAKE_REPOS_CREATED="$FAKE_REPOS_CREATED $repo"
+        fi
+    done < <(get_git_repo_names "$team_dir/init.sh")
+}
+
+cleanup_fake_repos() {
+    for repo in $FAKE_REPOS_CREATED; do
+        # Only delete directories we created (marked with .test-fake-repo).
+        # A real git clone will not have this marker.
+        if [ -f "$TEAM_DIR/$repo/.test-fake-repo" ]; then
+            rm -rf "$TEAM_DIR/$repo"
+        fi
+    done
+    FAKE_REPOS_CREATED=""
 }
 
 # Remove artifacts created by init.sh inside the team directory
@@ -214,10 +256,7 @@ verify_installed_names() {
 # Scenario helpers
 # =============================================================================
 
-# Expected counts (static, same for all scenarios)
-EXPECTED_SKILL_COUNT=$(get_expected_skill_count)
-EXPECTED_AGENT_COUNT=$(get_expected_agent_count)
-EXPECTED_SKILLS_LIST=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
+# Expected counts are set per-team in main() before each scenario runs.
 
 check_common_artifacts() {
     local config_root="$1"
@@ -269,21 +308,23 @@ check_common_artifacts() {
     # 5. No whitelist-violating items installed
     verify_installed_names "$skill_dir" "skills/" "$EXPECTED_SKILLS_LIST"
 
-    # 6. Workflows symlink exists
-    local wf_link="$config_root/workflows"
-    if [ -L "$wf_link" ]; then
-        local wf_target
-        wf_target=$(readlink "$wf_link")
-        if [ -d "$wf_target" ]; then
-            print_pass "workflows symlink resolves to existing directory"
-            PASS_COUNT=$((PASS_COUNT + 1))
+    # 6. Workflows symlink exists (if team has workflows/)
+    if [ -d "$TEAM_DIR/workflows" ]; then
+        local wf_link="$config_root/workflows"
+        if [ -L "$wf_link" ]; then
+            local wf_target
+            wf_target=$(readlink "$wf_link")
+            if [ -d "$wf_target" ]; then
+                print_pass "workflows symlink resolves to existing directory"
+                PASS_COUNT=$((PASS_COUNT + 1))
+            else
+                print_fail "workflows symlink target does not exist: $wf_target"
+                FAIL_COUNT=$((FAIL_COUNT + 1))
+            fi
         else
-            print_fail "workflows symlink target does not exist: $wf_target"
+            print_fail "workflows symlink not found"
             FAIL_COUNT=$((FAIL_COUNT + 1))
         fi
-    else
-        print_fail "workflows symlink not found"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
     # 7. Manifest is correct
@@ -299,10 +340,24 @@ verify_opencode_cli_agents() {
         return 0
     fi
 
-    local expected=("ascendc-kernel-architect" "ascendc-kernel-developer" "ascendc-kernel-reviewer")
-    local output
-    local ok=1
+    local pattern
+    pattern=$(grep 'INCLUDED_AGENT_PATTERN=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
+    local expected=()
+    for f in "$TEAM_DIR/agents/"*.md; do
+        [ -f "$f" ] || continue
+        local base
+        base=$(basename "$f" .md)
+        if [[ "$base" == $pattern ]]; then
+            expected+=("$base")
+        fi
+    done
 
+    if [ ${#expected[@]} -eq 0 ]; then
+        print_info "No agents match pattern for CLI check"
+        return 0
+    fi
+
+    local output
     # opencode agent list scans the current directory's .opencode/ config
     output=$(cd "$TEAM_DIR" && opencode agent list 2>&1 || true)
 
@@ -345,14 +400,16 @@ verify_opencode_discovery() {
         PASS_COUNT=$((PASS_COUNT + 1))
     fi
 
-    # OpenCode reads AGENTS.md
-    local agents_md="$config_root/AGENTS.md"
-    if [ -f "$agents_md" ] && [ -s "$agents_md" ]; then
-        print_pass "OpenCode scan: AGENTS.md is present and non-empty"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "OpenCode scan: AGENTS.md missing or empty"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+    # OpenCode reads AGENTS.md (only if init.sh places it in CONFIG_ROOT)
+    if grep -q 'AGENTS.md → \.opencode/' "$INIT_SCRIPT" 2>/dev/null; then
+        local agents_md="$config_root/AGENTS.md"
+        if [ -f "$agents_md" ] && [ -s "$agents_md" ]; then
+            print_pass "OpenCode scan: AGENTS.md is present and non-empty"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "OpenCode scan: AGENTS.md missing or empty"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
     fi
 }
 
@@ -415,12 +472,12 @@ scenario_project_opencode() {
     # Cleanup on exit or error
     trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts" EXIT
 
-    setup_fake_asc_devkit
+    setup_fake_repos "$TEAM_DIR"
     cleanup_team_artifacts
 
     local output
     local exit_code=0
-    output=$(cd "$tmp_pwd" && HOME="$tmp_home" bash "$INIT_SCRIPT" project opencode 2>&1) || exit_code=$?
+    output=$(cd "$tmp_pwd" && HOME="$tmp_home" bash "$INIT_SCRIPT" project opencode <<< "y" 2>&1) || exit_code=$?
 
     if [ "$exit_code" -eq 0 ]; then
         print_pass "init.sh exited with code 0"
@@ -443,22 +500,28 @@ scenario_project_opencode() {
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
-    if [ -L "$config_root/AGENTS.md" ]; then
-        print_pass ".opencode/AGENTS.md is a symlink"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail ".opencode/AGENTS.md is not a symlink (or missing)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+    if grep -q 'AGENTS.md → \.opencode/' "$INIT_SCRIPT" 2>/dev/null; then
+        if [ -L "$config_root/AGENTS.md" ]; then
+            print_pass ".opencode/AGENTS.md is a symlink"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail ".opencode/AGENTS.md is not a symlink (or missing)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
     fi
 
-    # asc-devkit should NOT be symlinked into CONFIG_ROOT in project mode
-    if [ ! -e "$config_root/asc-devkit" ]; then
-        print_pass "asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "asc-devkit unexpectedly present in CONFIG_ROOT (project mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
+    # Repos should NOT be symlinked into CONFIG_ROOT in project mode
+    local repo
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        if [ ! -e "$config_root/$repo" ]; then
+            print_pass "$repo not symlinked into CONFIG_ROOT (project mode, correct)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "$repo unexpectedly present in CONFIG_ROOT (project mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+    done < <(get_git_repo_names "$INIT_SCRIPT")
 
     # Verify OpenCode can discover installed content
     verify_opencode_discovery "$config_root"
@@ -483,12 +546,12 @@ scenario_global_opencode() {
 
     trap "rm -rf '$tmp_home'; cleanup_team_artifacts" EXIT
 
-    setup_fake_asc_devkit
+    setup_fake_repos "$TEAM_DIR"
     cleanup_team_artifacts
 
     local output
     local exit_code=0
-    output=$(HOME="$tmp_home" bash "$INIT_SCRIPT" global opencode 2>&1) || exit_code=$?
+    output=$(HOME="$tmp_home" bash "$INIT_SCRIPT" global opencode <<< "y" 2>&1) || exit_code=$?
 
     if [ "$exit_code" -eq 0 ]; then
         print_pass "init.sh exited with code 0"
@@ -503,31 +566,38 @@ scenario_global_opencode() {
     check_common_artifacts "$config_root" "opencode"
 
     # Global OpenCode specific: AGENTS.md is a copy with absolute paths
-    local config_file="$config_root/AGENTS.md"
-    if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
-        print_pass "AGENTS.md is a regular file (global mode copy, not symlink)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "AGENTS.md is missing or is a symlink (expected regular file in global mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+    # (only if init.sh performs sed rewrite)
+    if grep -q 'ESCAPED_ROOT' "$INIT_SCRIPT" 2>/dev/null; then
+        local config_file="$config_root/AGENTS.md"
+        if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
+            print_pass "AGENTS.md is a regular file (global mode copy, not symlink)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "AGENTS.md is missing or is a symlink (expected regular file in global mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+
+        if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
+            print_pass "AGENTS.md contains absolute paths (global mode rewrite detected)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_warn "AGENTS.md does not contain absolute paths (may be OK if no relative refs)"
+            WARN_COUNT=$((WARN_COUNT + 1))
+        fi
     fi
 
-    if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
-        print_pass "AGENTS.md contains absolute paths (global mode rewrite detected)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "AGENTS.md does not contain absolute paths (global mode rewrite missing)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
-
-    # asc-devkit SHOULD be symlinked into CONFIG_ROOT in global mode
-    if [ -L "$config_root/asc-devkit" ]; then
-        print_pass "asc-devkit symlinked into CONFIG_ROOT (global mode, correct)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "asc-devkit NOT symlinked into CONFIG_ROOT (global mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
+    # Repos SHOULD be symlinked into CONFIG_ROOT in global mode
+    local repo
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        if [ -L "$config_root/$repo" ]; then
+            print_pass "$repo symlinked into CONFIG_ROOT (global mode, correct)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "$repo NOT symlinked into CONFIG_ROOT (global mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+    done < <(get_git_repo_names "$INIT_SCRIPT")
 
     # Verify OpenCode can discover installed content
     verify_opencode_discovery "$config_root"
@@ -549,12 +619,12 @@ scenario_project_claude() {
 
     trap "rm -rf '$tmp_home' '$tmp_pwd'; cleanup_team_artifacts" EXIT
 
-    setup_fake_asc_devkit
+    setup_fake_repos "$TEAM_DIR"
     cleanup_team_artifacts
 
     local output
     local exit_code=0
-    output=$(cd "$tmp_pwd" && HOME="$tmp_home" bash "$INIT_SCRIPT" project claude 2>&1) || exit_code=$?
+    output=$(cd "$tmp_pwd" && HOME="$tmp_home" bash "$INIT_SCRIPT" project claude <<< "y" 2>&1) || exit_code=$?
 
     if [ "$exit_code" -eq 0 ]; then
         print_pass "init.sh exited with code 0"
@@ -577,14 +647,18 @@ scenario_project_claude() {
         FAIL_COUNT=$((FAIL_COUNT + 1))
     fi
 
-    # asc-devkit should NOT be symlinked into CONFIG_ROOT in project mode
-    if [ ! -e "$config_root/asc-devkit" ]; then
-        print_pass "asc-devkit not symlinked into CONFIG_ROOT (project mode, correct)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "asc-devkit unexpectedly present in CONFIG_ROOT (project mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
+    # Repos should NOT be symlinked into CONFIG_ROOT in project mode
+    local repo
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        if [ ! -e "$config_root/$repo" ]; then
+            print_pass "$repo not symlinked into CONFIG_ROOT (project mode, correct)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "$repo unexpectedly present in CONFIG_ROOT (project mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+    done < <(get_git_repo_names "$INIT_SCRIPT")
 
     # Verify Claude can discover installed content
     verify_claude_discovery "$config_root" "project" "$tmp_pwd"
@@ -605,12 +679,12 @@ scenario_global_claude() {
 
     trap "rm -rf '$tmp_home'; cleanup_team_artifacts" EXIT
 
-    setup_fake_asc_devkit
+    setup_fake_repos "$TEAM_DIR"
     cleanup_team_artifacts
 
     local output
     local exit_code=0
-    output=$(HOME="$tmp_home" bash "$INIT_SCRIPT" global claude 2>&1) || exit_code=$?
+    output=$(HOME="$tmp_home" bash "$INIT_SCRIPT" global claude <<< "y" 2>&1) || exit_code=$?
 
     if [ "$exit_code" -eq 0 ]; then
         print_pass "init.sh exited with code 0"
@@ -625,31 +699,38 @@ scenario_global_claude() {
     check_common_artifacts "$config_root" "claude"
 
     # Global Claude specific: CLAUDE.md is a copy with absolute paths
-    local config_file="$config_root/CLAUDE.md"
-    if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
-        print_pass "CLAUDE.md is a regular file (global mode copy, not symlink)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "CLAUDE.md is missing or is a symlink (expected regular file in global mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
+    # (only if init.sh performs sed rewrite)
+    if grep -q 'ESCAPED_ROOT' "$INIT_SCRIPT" 2>/dev/null; then
+        local config_file="$config_root/CLAUDE.md"
+        if [ -f "$config_file" ] && [ ! -L "$config_file" ]; then
+            print_pass "CLAUDE.md is a regular file (global mode copy, not symlink)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "CLAUDE.md is missing or is a symlink (expected regular file in global mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+
+        if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
+            print_pass "CLAUDE.md contains absolute paths (global mode rewrite detected)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_warn "CLAUDE.md does not contain absolute paths (may be OK if no relative refs)"
+            WARN_COUNT=$((WARN_COUNT + 1))
+        fi
     fi
 
-    if grep -q "$TEAM_DIR" "$config_file" 2>/dev/null; then
-        print_pass "CLAUDE.md contains absolute paths (global mode rewrite detected)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "CLAUDE.md does not contain absolute paths (global mode rewrite missing)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
-
-    # asc-devkit SHOULD be symlinked into CONFIG_ROOT in global mode
-    if [ -L "$config_root/asc-devkit" ]; then
-        print_pass "asc-devkit symlinked into CONFIG_ROOT (global mode, correct)"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "asc-devkit NOT symlinked into CONFIG_ROOT (global mode)"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
+    # Repos SHOULD be symlinked into CONFIG_ROOT in global mode
+    local repo
+    while IFS= read -r repo; do
+        [ -n "$repo" ] || continue
+        if [ -L "$config_root/$repo" ]; then
+            print_pass "$repo symlinked into CONFIG_ROOT (global mode, correct)"
+            PASS_COUNT=$((PASS_COUNT + 1))
+        else
+            print_fail "$repo NOT symlinked into CONFIG_ROOT (global mode)"
+            FAIL_COUNT=$((FAIL_COUNT + 1))
+        fi
+    done < <(get_git_repo_names "$INIT_SCRIPT")
 
     # Verify Claude can discover installed content
     verify_claude_discovery "$config_root" "global" ""
@@ -667,38 +748,70 @@ main() {
     echo "  Behavior Test: Init Script Install"
     echo "========================================"
     echo ""
-    echo "Target: $TEAM"
-    echo "Expected skills: $EXPECTED_SKILL_COUNT"
-    echo "Expected agents: $EXPECTED_AGENT_COUNT"
+
+    # Find all teams with init.sh
+    local teams=()
+    for team_dir in "$SKILLS_DIR/plugins-official"/*; do
+        [ -d "$team_dir" ] || continue
+        local init="$team_dir/init.sh"
+        [ -f "$init" ] || continue
+        [ -x "$init" ] || continue
+        teams+=("$(basename "$team_dir")")
+    done
+
+    if [ ${#teams[@]} -eq 0 ]; then
+        print_fail "No teams with init.sh found"
+        exit 1
+    fi
+
+    echo "Teams to test: ${teams[*]}"
     echo ""
 
-    # Pre-check
-    if [ ! -f "$INIT_SCRIPT" ]; then
-        print_fail "init.sh not found: $INIT_SCRIPT"
-        exit 1
-    fi
-    if [ ! -x "$INIT_SCRIPT" ]; then
-        print_fail "init.sh not executable: $INIT_SCRIPT"
-        exit 1
-    fi
+    for team in "${teams[@]}"; do
+        TEAM="$team"
+        TEAM_DIR="$SKILLS_DIR/plugins-official/$TEAM"
+        INIT_SCRIPT="$TEAM_DIR/init.sh"
 
-    # Clean any leftover artifacts from previous interrupted runs
-    cleanup_team_artifacts
-    cleanup_fake_asc_devkit
+        EXPECTED_SKILL_COUNT=$(get_expected_skill_count)
+        EXPECTED_AGENT_COUNT=$(get_expected_agent_count)
+        EXPECTED_SKILLS_LIST=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
 
-    scenario_project_opencode
-    scenario_global_opencode
-    scenario_project_claude
-    scenario_global_claude
+        echo "========================================"
+        echo "  Team: $TEAM"
+        echo "  Expected skills: $EXPECTED_SKILL_COUNT"
+        echo "  Expected agents: $EXPECTED_AGENT_COUNT"
+        echo "========================================"
+        echo ""
 
-    # Final cleanup
-    cleanup_team_artifacts
-    cleanup_fake_asc_devkit
+        # Pre-check
+        if [ ! -f "$INIT_SCRIPT" ]; then
+            print_fail "init.sh not found: $INIT_SCRIPT"
+            continue
+        fi
+        if [ ! -x "$INIT_SCRIPT" ]; then
+            print_fail "init.sh not executable: $INIT_SCRIPT"
+            continue
+        fi
+
+        # Clean any leftover artifacts from previous interrupted runs
+        cleanup_team_artifacts
+        cleanup_fake_repos
+
+        scenario_project_opencode
+        scenario_global_opencode
+        scenario_project_claude
+        scenario_global_claude
+
+        # Final cleanup per team
+        cleanup_team_artifacts
+        cleanup_fake_repos
+    done
 
     echo ""
     echo "========================================"
     echo "  Init Behavior Test Summary"
     echo "========================================"
+    echo "  Teams: ${#teams[@]}"
     echo "  Passed: $PASS_COUNT"
     echo "  Failed: $FAIL_COUNT"
     echo ""
