@@ -9,7 +9,6 @@
  *   ["cannbot@..."]                                        — install ops-direct-invoke only (default)
  *   ["cannbot@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
  *   ["cannbot@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
- *   ["cannbot@...", {"team": "torch-npugraph-ex"}]         — install only this team's deps
  *
  * Each team declares its agents in .claude-plugin/plugin.json:
  *   { "agents": ["./agents/name.md"], "dependencies": ["skills-plugin-name"] }
@@ -31,10 +30,7 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const TEAMS_DIR = path.join(REPO_ROOT, 'plugins-official');
 const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
 const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
-const SHARED_SKILLS_DIRS = [
-  path.join(REPO_ROOT, 'ops/skills'),
-  path.join(REPO_ROOT, 'torch/skills'),
-];
+const SHARED_SKILLS_DIRS = [SHARED_SKILLS_DIR, path.join(REPO_ROOT, 'torch/skills')];
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';
@@ -202,9 +198,8 @@ const loadAllDeps = () => {
   // Scan shared skills pools
   for (const skillsDir of SHARED_SKILLS_DIRS) {
     try {
-      const domainSkills = fs.readdirSync(skillsDir)
-        .filter(d => fs.existsSync(path.join(skillsDir, d, 'SKILL.md')));
-      skills = skills.concat(domainSkills);
+      skills = skills.concat(fs.readdirSync(skillsDir)
+        .filter(d => fs.existsSync(path.join(skillsDir, d, 'SKILL.md'))));
     } catch (e) {
       warn(`cannot read shared skills dir ${skillsDir}: ${e.message}`);
     }
@@ -594,12 +589,6 @@ const cloneRepo = async (url, dstDir) => {
   return isUsableClone(dstDir);
 };
 
-const teamExternalRepoKind = (teamName) => {
-  if (teamName === 'pypto-op-orchestrator') return 'pypto';
-  if (teamName === 'torch-npugraph-ex') return null;
-  return 'asc-devkit';
-};
-
 /**
  * Lazily ensure asc-devkit is cloned and cleaned.
  * Only applicable to teams that use asc-devkit (e.g., ops-direct-invoke).
@@ -680,13 +669,6 @@ All relative references in this document resolve to absolute paths:
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
   } else if (teamName === 'torch-npugraph-ex') {
     orchestratorIdentity = 'PyTorch Ascend NPU npugraph_ex Assistant';
-    pathGuide += `
-This team uses the shared Torch skills under:
-- \`torch/skills/\` → \`${path.join(REPO_ROOT, 'torch/skills')}/\`
-
-Documentation caches referenced by the skills are user-level caches:
-- TorchAir docs → \`~/.cache/torchair-docs/docs/zh/\`
-- PyTorch NPU docs → \`~/.cache/pytorch-npu-docs/docs/zh/\``;
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
@@ -728,11 +710,7 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
-  } else if (teamName === 'torch-npugraph-ex') {
-    envGuide = `## Environment Variables
-
-No CANNBot-managed external repository is auto-cloned for this team. Follow the Torch skills' documentation retrieval rules when TorchAir or PyTorch NPU docs are needed.`;
-  } else {
+  } else if (teamName !== 'torch-npugraph-ex') {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
 - \`$ASC_DEVKIT_DIR\` → ${path.join(teamCacheDir(teamName), 'asc-devkit')} (always set; may point to a path that is still being cloned on first use)
@@ -896,13 +874,14 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const CLONE_FAILURE_COOLDOWN_MS = 60_000;
   const ensureTeamRepoLazy = () => {
     if (!contextTeamDir) return null;
-    const repoKind = teamExternalRepoKind(contextTeamName);
-    if (!repoKind) return null;
+    if (contextTeamName === 'torch-npugraph-ex') return null;
     if (_lazyClonePromise) return _lazyClonePromise;
     // Back off after a failure so offline / firewalled users don't eat the
     // COLD_CLONE_WAIT_MS penalty on *every* command that references the repo.
     if (Date.now() < _lazyCloneFailedUntil) return null;
-    const ensure = repoKind === 'pypto' ? ensurePyptoRepo : ensureAscDevkit;
+    const ensure = contextTeamName === 'pypto-op-orchestrator'
+      ? ensurePyptoRepo
+      : ensureAscDevkit;
     _lazyClonePromise = (async () => {
       try { return Boolean(await ensure(contextTeamName)); }
       catch (e) { warn(`lazy repo setup failed: ${e.message}`); return false; }
@@ -929,13 +908,12 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // devkit is present but the cleanup marker is missing (partially cleaned
   // tree, or a clone made by an older plugin version). Fire-and-forget.
   if (contextTeamDir) {
-    const repoKind = teamExternalRepoKind(contextTeamName);
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const needsDevkit = repoKind === 'asc-devkit' && (
+    const needsDevkit = contextTeamName !== 'torch-npugraph-ex' && contextTeamName !== 'pypto-op-orchestrator' && (
       !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
     );
-    const needsPypto = repoKind === 'pypto' && !isUsableClone(pyptoDir);
+    const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
     if (needsDevkit || needsPypto) ensureTeamRepoLazy();
   }
 
@@ -998,12 +976,11 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // "genuinely missing".
     'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
-      const repoKind = teamExternalRepoKind(contextTeamName);
-      if (!repoKind) return;
+      if (contextTeamName === 'torch-npugraph-ex') return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
 
-      const isPyptoTeam = repoKind === 'pypto';
+      const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
 
       // Always advertise the target path for the active team, clone-ready
       // or not. Non-pypto teams also expose ASC_DEVKIT_DIR since that is
