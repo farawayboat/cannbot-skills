@@ -131,17 +131,6 @@
       ]
     },
     {
-      "name": "ops-registry-invoke",
-      "source": "./plugins-official/ops-registry-invoke",
-      "description": "Ascend C 算子注册调用开发 Team（待开发）。",
-      "version": "0.1.0",
-      "author": {
-        "name": "CANNBot"
-      },
-      "keywords": ["ascendc", "registry-invoke", "operator"],
-      "category": "development"
-    },
-    {
       "name": "tilelang-op-orchestrator",
       "source": "./plugins-community/tilelang-op-orchestrator",
       "description": "TileLang-Ascend 算子开发 Team。含 5 个专业 Skill，实现算子方案设计、算子代码开发、精度调试和代码检视完整开发流程。",
