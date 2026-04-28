@@ -246,7 +246,7 @@ permission:
 
 ```
 📊 检视组D：设计一致性 — S1-S7 全策略检查
-  输入: design_md_path + code_file_path + code_design_path + 场景文件路径
+  输入: design_md_path + code_file_path + code_summary_path + 场景文件路径
   该组与规范条例组在同一波次并行派发
 ```
 
@@ -283,7 +283,7 @@ permission:
    - 脚本路径 = `{base_directory}/scripts/get_gitcode_pr_diff.py`
 4. **获取 diff 并保存**：
    - `mkdir -p ./ops/.pr_diff`
-   - 执行脚本获取 diff（使用 `--output` 参数保存文件）
+   - 执行脚本获取 diff（注意必须传入完整URL,并使用 `--output` 参数保存文件）
 5. 从 diff 判断侧别和代码脉络
 6. 输出概要到 `./ops/pr-{pr_number}/code_summary.md`
 7. 将任务0 标记为 `done`
@@ -314,7 +314,7 @@ permission:
 2. 用 `Read` 工具读取目标代码文件
 3. 用 `Read` 工具读取用户指定的 DESIGN.md
 4. 梳理代码脉络（入口 → 数据流 → 计算核心 → 输出）
-5. 输出概要到 `./ops/{operator_name}/code_design.md`，末尾追加「设计映射」表：
+5. 输出概要到 `./ops/{operator_name}/code_summary.md`，末尾追加「设计映射」表：
 
    | 设计维度 | DESIGN.md 要求 |
    |---------|---------------|
@@ -427,7 +427,7 @@ Agent({
 Agent({
   "subagent_type": "general",
   "description": "设计一致性：7策略检查",
-  "prompt": "设计一致性检视\n\n【输入】\n- 场景文件：{scenario_base_dir}/scenarios/design-consistency.md\n- 设计文档：{design_md_path}\n- 实现代码：{code_file_path}\n- 代码概要：{code_design_path}\n\n【执行指令】\n1. Read 场景文件获取完整检视流程\n2. Read 设计文档提取设计期望\n3. Read 实现代码提取实现实际\n4. 严格按场景文件中的 7 策略逐项检视\n5. 按场景文件中的输出格式返回判定结果\n\n禁止生成报告文件，只返回结构化判定结果。"
+  "prompt": "设计一致性检视\n\n【输入】\n- 场景文件：{scenario_base_dir}/scenarios/design-consistency.md\n- 设计文档：{design_md_path}\n- 实现代码：{code_file_path}\n- 代码概要：{code_summary_path}\n\n【执行指令】\n1. Read 场景文件获取完整检视流程\n2. Read 设计文档提取设计期望\n3. Read 实现代码提取实现实际\n4. 严格按场景文件中的 7 策略逐项检视\n5. 按场景文件中的输出格式返回判定结果\n\n禁止生成报告文件，只返回结构化判定结果。"
 })
 ```
 
