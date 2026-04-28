@@ -18,35 +18,78 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 
 ## 文档获取方式
 
-按优先级获取文档内容（优先保证最新）：
+本 skill 是 npugraph_ex 文档映射和知识检索的权威入口。获取文档时采用 **刷新优先、缓存兜底**：不能因为 `~/.cache` 已存在就默认文档是最新。
 
-1. **git sparse clone 拉取最新文档**（首选，确保最新）：
-   ```
+### TorchAir 主知识源
+
+TorchAir 文档是 npugraph_ex 的主知识源，目录：`https://gitcode.com/Ascend/torchair/tree/master/docs/zh`。
+
+`docs/zh/` 下的一级边界：
+- `overview.md` — 简介（概念、架构总览）
+- `npugraph_ex/` — npugraph_ex（aclgraph）模式全部文档
+- `custom_op_graph/` — 自定义算子入图
+- `appendix/` — FAQ、ATen API 清单、常见案例与定位
+
+获取规则：
+
+1. **缓存不存在时必须 sparse clone**：
+   ```bash
    git clone --depth 1 --filter=blob:none --sparse https://gitcode.com/Ascend/torchair.git ~/.cache/torchair-docs
-   cd ~/.cache/torchair-docs && git sparse-checkout set docs/zh
-   read_file("~/.cache/torchair-docs/<文档路径>")
+   git -C ~/.cache/torchair-docs sparse-checkout set docs/zh
    ```
 
-2. **本地缓存读取**（网络失败或需要快速响应时）：
-   ```
-   read_file("~/.cache/torchair-docs/<文档路径>")
-   ```
-
-3. **当前 workspace 读取**（仅当 workspace 是 torchair 仓库时）：
-   ```
-   read_file("<文档路径>")
+2. **缓存存在时优先刷新远端**：
+   ```bash
+   git -C ~/.cache/torchair-docs fetch --depth 1 origin master
+   git -C ~/.cache/torchair-docs merge --ff-only FETCH_HEAD
+   git -C ~/.cache/torchair-docs sparse-checkout set docs/zh
    ```
 
-文档目录：`https://gitcode.com/Ascend/torchair/tree/master/docs/zh`
+3. **刷新成功后读取文档**：
+   ```text
+   read_file("~/.cache/torchair-docs/docs/zh/{path}")
+   ```
 
-> ⚠️ 上述"先读文档"优先用于代码生成、配置和功能说明；当用户处于**问题定位**场景时，优先遵循下方"问题定位时的源码检索"。
+4. **刷新失败时才读缓存**：网络失败、远端不可达或用户明确要求离线/快速响应时，可以读取本地缓存，但回复中必须说明“当前使用本地缓存，可能不是最新”。
+
+5. **TTL 平衡建议**：普通代码生成/配置指导可在上次刷新未超过 24 小时时直接读缓存；用户明确要求最新文档、涉及 API 行为变化、版本差异或新能力时，忽略 TTL，必须尝试刷新。
+
+### PyTorch NPU 辅助知识源
+
+PyTorch NPU 文档来自 `Ascend/pytorch` 仓库（非 TorchAir），用于交叉验证 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子写法、自定义算子适配、Native API 签名等）。它不是独立场景入口。
+
+1. **缓存不存在时按固定分支拉取**：
+   ```bash
+   git clone --depth 1 --filter=blob:none --sparse -b v2.7.1 https://gitcode.com/Ascend/pytorch.git ~/.cache/pytorch-npu-docs
+   git -C ~/.cache/pytorch-npu-docs sparse-checkout set docs/zh/framework_feature_guide_pytorch docs/zh/native_apis docs/zh/environment_variable_reference torch_npu/npu
+   ```
+
+2. **缓存存在时优先刷新 v2.7.1 分支**：
+   ```bash
+   git -C ~/.cache/pytorch-npu-docs fetch --depth 1 origin v2.7.1
+   git -C ~/.cache/pytorch-npu-docs merge --ff-only FETCH_HEAD
+   git -C ~/.cache/pytorch-npu-docs sparse-checkout set docs/zh/framework_feature_guide_pytorch docs/zh/native_apis docs/zh/environment_variable_reference torch_npu/npu
+   ```
+
+3. **读取路径**：
+   ```text
+   read_file("~/.cache/pytorch-npu-docs/docs/zh/framework_feature_guide_pytorch/<filename>.md")
+   read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")  # 验证函数签名
+   ```
+
+4. **版本提醒**：PyTorch NPU 参考文档固定为 v2.7.1；若用户使用其他版本，需提醒 API 可能有差异，并优先以用户环境中的源码/签名为准。
+
+> ⚠️ 上述"先读文档"优先用于代码生成、概念解释、对比分析、配置指导和脚本迁移场景；当用户处于**问题定位**场景时，优先遵循下方"问题定位时的源码检索"。
 
 ## 文档映射表
+
+本表路径采用仓库根相对路径（包含 `docs/zh/`），便于直接从 sparse checkout 缓存读取。若用于 `AGENTS.md` 的「📎 参考链接」基址拼接，需要先去掉开头的 `docs/zh/`。
 
 ### 模式配置与总览
 
 | 功能 | 文档路径 |
 |------|---------|
+| TorchAir 简介、概念、架构 | `docs/zh/overview.md` |
 | npugraph_ex 后端概述 | `docs/zh/npugraph_ex/npugraph_ex.md` |
 | 快速上手 | `docs/zh/npugraph_ex/quick_start.md` |
 | 基础功能列表 | `docs/zh/npugraph_ex/basic/basic.md` |
@@ -97,6 +140,52 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 | scope API 概览 | `docs/zh/npugraph_ex/api/scope/torch-npu-npugraph_ex-scope.md` |
 | API 总览 | `docs/zh/npugraph_ex/api/api.md` |
 | API 列表 | `docs/zh/npugraph_ex/api/api_list.md` |
+
+### 自定义算子入图
+
+| 功能 | 文档路径 |
+|------|---------|
+| 自定义算子入图总览 | `docs/zh/custom_op_graph/overview.md` |
+| Non-in-place 算子案例 | `docs/zh/custom_op_graph/non_in_place_op_cases.md` |
+| In-place 算子案例 | `docs/zh/custom_op_graph/in_place_op_cases.md` |
+| 算子适配 TorchAir | `docs/zh/custom_op_graph/op_adapt_torchair.md` |
+| op_plugin 适配 TorchAir | `docs/zh/custom_op_graph/op_plugin_adapt_torchair.md` |
+
+### 附录与定位
+
+| 功能 | 文档路径 |
+|------|---------|
+| 支持的 ATen API 清单 | `docs/zh/appendix/aten_api.md` |
+| 常见案例和定位方法 | `docs/zh/appendix/cases/cases.md` |
+| 入图失败定界与定位 | `docs/zh/appendix/cases/graph_failed_cases.md` |
+| 图模式精度比对 | `docs/zh/appendix/cases/accuracy_cases.md` |
+| 图模式性能分析 | `docs/zh/appendix/cases/perfermance_cases.md` |
+| 推理案例 | `docs/zh/appendix/cases/infer_cases.md` |
+| 动静子图专题 | `docs/zh/appendix/cases/dynamic_static_graph/dynamic_static_graph.md` |
+| FAQ | `docs/zh/appendix/faq.md` |
+
+### PyTorch NPU 辅助参考
+
+| 功能 | 文档路径 |
+|------|---------|
+| 流和任务队列并行下发 | `docs/zh/framework_feature_guide_pytorch/stream_taskqueue_parallel_delivery.md` |
+| 多流内存复用 | `docs/zh/framework_feature_guide_pytorch/multistream_memory_reuse.md` |
+| 单算子适配总览 | `docs/zh/framework_feature_guide_pytorch/single_operator_adaptation.md` |
+| 单算子写法说明 | `docs/zh/framework_feature_guide_pytorch/adaptation_description_single.md` |
+| 单算子调用示例 | `docs/zh/framework_feature_guide_pytorch/sample_call_single.md` |
+| 自定义算子适配 | `docs/zh/framework_feature_guide_pytorch/custom_operator_adaptation.md` |
+| kernel launch 算子适配 | `docs/zh/framework_feature_guide_pytorch/kernel_launch_operator_adaptation.md` |
+| opplugin 算子适配 | `docs/zh/framework_feature_guide_pytorch/opplugin_operator_adaptation.md` |
+| C 扩展算子适配 | `docs/zh/framework_feature_guide_pytorch/c_extensions_operator_adaptation.md` |
+| kernel 调用示例 | `docs/zh/framework_feature_guide_pytorch/sample_call_kernel.md` |
+| opplugin 调用示例 | `docs/zh/framework_feature_guide_pytorch/sample_call_opplugin.md` |
+| PyTorch 侧图模式描述 | `docs/zh/framework_feature_guide_pytorch/pytorch_graph_mode.md` |
+| NPUGraph 描述 | `docs/zh/framework_feature_guide_pytorch/pytorch_npugraph_desc.md` |
+| 计算性能优化 | `docs/zh/framework_feature_guide_pytorch/computing_performance_optimization.md` |
+| 内存资源优化 | `docs/zh/framework_feature_guide_pytorch/memory_resource_optimization.md` |
+| 参数设置 | `docs/zh/framework_feature_guide_pytorch/parameter_setting.md` |
+| v2.7.1 Native API 清单 | `docs/zh/native_apis/pytorch_2-7-1/` |
+| 环境变量参考 | `docs/zh/environment_variable_reference/` |
 
 ## 问题定位时的源码检索
 
