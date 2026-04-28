@@ -37,6 +37,15 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
 }
 ```
 
+配置后重启 OpenCode。`torch-npugraph-ex` 没有 `@mention` subagent，`/agents` 为空是预期行为；OpenCode 会通过插件消息 transform 把 `AGENTS.md` 注入主对话上下文，不会在项目目录生成单独的 `AGENTS.md` 文件。
+
+如果更新插件后仍只看到旧的 skills 或上下文没有变化，可能是 OpenCode 复用了旧插件缓存。可清理缓存后重新安装并重启：
+
+```bash
+rm -rf ~/.cache/opencode/
+opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
+```
+
 ## 使用示例
 
 ```text
