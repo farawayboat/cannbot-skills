@@ -129,7 +129,13 @@ list_tests() {
         [ -f "$f" ] && echo "  unit/teams/$(basename "$f")"
     done
     echo ""
-    
+
+    echo "L1 Unit Tests - Install:"
+    for f in "$SCRIPT_DIR"/unit/install/test-*.sh; do
+        [ -f "$f" ] && echo "  unit/install/$(basename "$f")"
+    done
+    echo ""
+
     echo "L2 Behavior Tests - Skills:"
     for f in "$SCRIPT_DIR"/behavior/skills/test-*.sh; do
         [ -f "$f" ] && echo "  behavior/skills/$(basename "$f")"
@@ -278,12 +284,14 @@ get_tests_for_category() {
             echo "unit/teams/test-structure.sh:fast"
             echo "unit/teams/test-content.sh:fast"
             echo "unit/teams/test-version.sh:fast"
+            echo "unit/install/test-init-install.sh:fast"
             ;;
         behavior)
             echo "behavior/skills/test-trigger-correctness.sh:medium"
             echo "behavior/skills/test-premature-action.sh:medium"
             echo "behavior/agents/test-trigger-correctness.sh:medium"
             echo "behavior/agents/test-premature-action.sh:medium"
+            echo "behavior/install/test-init-behavior.sh:fast"
             ;;
         integration)
             for f in "$SCRIPT_DIR"/integration/test-*.sh; do
@@ -294,6 +302,9 @@ get_tests_for_category() {
             get_tests_for_category "unit"
             if ! $RUN_FAST; then
                 get_tests_for_category "behavior"
+            else
+                # In fast mode, still run behavior tests marked as :fast
+                get_tests_for_category "behavior" | grep ':fast$' || true
             fi
             if $RUN_INTEGRATION || $RUN_ALL; then
                 get_tests_for_category "integration"
