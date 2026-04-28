@@ -7,6 +7,8 @@
     ".opencode/plugins/cannbot.js",
     "ops/agents",
     "ops/skills",
-    "plugins-official"
+    "ops-lab",
+    "plugins-official",
+    "plugins-community"
   ]
 }

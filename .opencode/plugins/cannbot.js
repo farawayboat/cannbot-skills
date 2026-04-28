@@ -20,7 +20,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
@@ -478,13 +478,32 @@ const cloneRepo = async (url, dstDir, opts = {}) => {
   }
 
   try {
-    const args = ['clone', '--quiet', '--depth', '1', '--single-branch'];
-    // Recursive clones pull submodules too (needed for e.g. tilelang-ascend,
-    // which vendors TVM as a submodule). `--shallow-submodules` keeps the
-    // --depth=1 intent when submodules are fetched.
-    if (opts.recursive) args.push('--recurse-submodules', '--shallow-submodules');
+    const args = ['clone'];
+    if (opts.logFile) args.push('--progress');
+    else args.push('--quiet');
+    if (!opts.fullDepth) args.push('--depth', '1', '--single-branch');
+    if (opts.recursive) {
+      args.push('--recurse-submodules');
+      if (!opts.fullDepth) args.push('--shallow-submodules');
+    }
     args.push(url, dstDir);
-    await execFileAsync('git', args, { timeout: 120000 });
+    const timeout = opts.timeoutMs || 120000;
+    if (opts.logFile) {
+      const fd = fs.openSync(opts.logFile, 'a');
+      try {
+        fs.writeSync(fd, `\n=== ${new Date().toISOString().replace('T', ' ').slice(0, 19)} clone start ===\n`);
+        await new Promise((resolve, reject) => {
+          const child = spawn('git', args, { stdio: ['ignore', fd, fd], timeout });
+          child.on('error', reject);
+          child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`git clone exited code=${code} signal=${signal}`)));
+        });
+        fs.writeSync(fd, `=== ${new Date().toISOString().replace('T', ' ').slice(0, 19)} clone end ===\n`);
+      } finally {
+        try { fs.closeSync(fd); } catch { /* ignore */ }
+      }
+    } else {
+      await execFileAsync('git', args, { timeout });
+    }
   } catch (e) {
     warn(`git clone ${url} failed: ${e.message}`);
     rmRfQuiet(dstDir);
@@ -554,11 +573,87 @@ const ensurePyptoRepo = async (teamName) => {
  * Only applicable to teams that use TileLang (e.g., tilelang-op-orchestrator).
  * Resolves to the tilelang-ascend dir on success, null on failure.
  */
+const TILELANG_LOCK_STALE_MS = 2 * 60 * 60 * 1000;
+
+const isTileLangReady = (tilelangDir, teamName) => {
+  const doneFile = path.join(teamCacheDir(teamName), '.tilelang-installed');
+  return fs.existsSync(doneFile)
+    && fs.existsSync(path.join(tilelangDir, '.git', 'HEAD'))
+    && fs.existsSync(path.join(tilelangDir, 'install_ascend.sh'));
+};
+
+const ensureTileLangAuto = (teamName) => {
+  const teamCache = teamCacheDir(teamName);
+  const tilelangDir = path.join(teamCache, 'tilelang-ascend');
+  const doneFile = path.join(teamCache, '.tilelang-installed');
+  const lockDir = path.join(teamCache, '.tilelang-installing.lock');
+  const logFile = path.join(teamCache, '.tilelang-install.log');
+
+  if (isTileLangReady(tilelangDir, teamName)) return 'done';
+
+  if (fs.existsSync(lockDir)) {
+    let mtimeMs = 0;
+    try { mtimeMs = fs.statSync(lockDir).mtimeMs; } catch { /* ignore */ }
+    if (Date.now() - mtimeMs > TILELANG_LOCK_STALE_MS) {
+      try { fs.rmSync(lockDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    } else {
+      return 'installing';
+    }
+  }
+
+  try { fs.mkdirSync(teamCache, { recursive: true }); } catch { /* ignore */ }
+  try { fs.mkdirSync(lockDir); }
+  catch { return 'installing'; }
+
+  const script = `set +e
+echo ""
+echo "=== $(date '+%F %T') tilelang-auto start ==="
+rm -rf "$TILELANG_DIR" 2>/dev/null
+echo "[1/2] git clone --recursive"
+git clone --progress --recursive https://github.com/tile-ai/tilelang-ascend.git "$TILELANG_DIR"
+clone_status=$?
+if [ "$clone_status" != "0" ]; then
+  echo "=== $(date '+%F %T') clone failed (status=$clone_status) ==="
+  rm -rf "$LOCK_DIR"
+  exit "$clone_status"
+fi
+cd "$TILELANG_DIR" || { rm -rf "$LOCK_DIR"; exit 1; }
+echo "[2/2] bash install_ascend.sh"
+bash install_ascend.sh
+status=$?
+echo "=== $(date '+%F %T') tilelang-auto end (status=$status) ==="
+if [ "$status" = "0" ]; then touch "$DONE_FILE"; fi
+rm -rf "$LOCK_DIR"
+exit "$status"
+`;
+
+  let logFd;
+  try {
+    logFd = fs.openSync(logFile, 'a');
+    const child = spawn('bash', ['-c', script], {
+      cwd: teamCache,
+      detached: true,
+      stdio: ['ignore', logFd, logFd],
+      env: { ...process.env, TILELANG_DIR: tilelangDir, DONE_FILE: doneFile, LOCK_DIR: lockDir },
+    });
+    child.unref();
+  } catch (e) {
+    try { fs.rmSync(lockDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    warn(`failed to spawn tilelang clone+install: ${e.message}`);
+    return 'failed';
+  } finally {
+    if (logFd !== undefined) {
+      try { fs.closeSync(logFd); } catch { /* ignore */ }
+    }
+  }
+
+  return 'installing';
+};
+
 const ensureTileLangRepo = async (teamName) => {
   const tilelangDir = path.join(teamCacheDir(teamName), 'tilelang-ascend');
-  if (!await cloneRepo('https://github.com/tile-ai/tilelang-ascend.git', tilelangDir, { recursive: true })) {
-    return null;
-  }
+  const status = ensureTileLangAuto(teamName);
+  if (status === 'failed') return null;
   return tilelangDir;
 };
 
@@ -606,6 +701,43 @@ All relative references in this document resolve to absolute paths:
 - \`skills/\` → \`${skillsDir}/\`
 
 Paths starting with \`tilelang-ascend/examples/{operator}/\` are relative to the user's current working directory.`;
+
+    // 探测 install_ascend.sh 当前状态，按状态给 LLM 注入对应的"安装态"指令
+    const installStatus = ensureTileLangAuto(teamName);
+    const logFile = path.join(teamCacheDir(teamName), '.tilelang-install.log');
+    if (installStatus === 'installing') {
+      pathGuide += `
+
+## TileLang-Ascend 安装状态：⏳ 正在后台安装
+
+**强制 instruction**：本次会话开启时，**第一句话必须先告诉用户**：
+> ⏳ 正在安装 tilelang-ascend（首次约 5-15 分钟，含子模块拉取与编译），请耐心等待。
+> 查看进度：\`tail -f ${logFile}\`
+
+在安装完成之前：
+- ❌ 不要执行 \`cd \$TILELANG_DIR\`、不要重复运行 \`install_ascend.sh\`（会与后台进程冲突）
+- ❌ 不要尝试运行 examples 下的脚本（依赖未就绪）
+- ✅ 可以与用户讨论算子设计、查阅 skill 文档、规划方案
+- ✅ 用户重新提问时会重新检查状态；装完后即可正常使用`;
+    } else if (installStatus === 'done') {
+      pathGuide += `
+
+## TileLang-Ascend 安装状态：✅ 已就绪
+- \`install_ascend.sh\` 已成功执行
+- 可正常执行 \`python "\$TILELANG_DIR/examples/<op>/<op>.py"\` 等命令`;
+    } else if (installStatus === 'pending-clone') {
+      pathGuide += `
+
+## TileLang-Ascend 安装状态：⏳ 仓库正在克隆中
+
+仓库还没 clone 完成。第一次拉很慢（含子模块）。等仓库就位后会自动启动 \`bash install_ascend.sh\`。`;
+    } else if (installStatus === 'failed') {
+      pathGuide += `
+
+## TileLang-Ascend 安装状态：⚠️ 安装启动失败
+
+无法启动后台安装（脚本不存在或 spawn 失败）。请告诉用户检查：\`tail ${logFile}\``;
+    }
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
