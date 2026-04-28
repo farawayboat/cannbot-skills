@@ -291,7 +291,7 @@ get_tests_for_category() {
             echo "behavior/skills/test-premature-action.sh:medium"
             echo "behavior/agents/test-trigger-correctness.sh:medium"
             echo "behavior/agents/test-premature-action.sh:medium"
-            echo "behavior/install/test-init-behavior.sh:medium"
+            echo "behavior/install/test-init-behavior.sh:fast"
             ;;
         integration)
             for f in "$SCRIPT_DIR"/integration/test-*.sh; do
@@ -302,6 +302,9 @@ get_tests_for_category() {
             get_tests_for_category "unit"
             if ! $RUN_FAST; then
                 get_tests_for_category "behavior"
+            else
+                # In fast mode, still run behavior tests marked as :fast
+                get_tests_for_category "behavior" | grep ':fast$' || true
             fi
             if $RUN_INTEGRATION || $RUN_ALL; then
                 get_tests_for_category "integration"
