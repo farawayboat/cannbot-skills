@@ -1,0 +1,3 @@
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-geir/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-geir/CMakeFiles/test_geir_add_example.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-geir/CMakeFiles/edit_cache.dir

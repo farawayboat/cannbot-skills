@@ -1,0 +1,7 @@
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/install/strip.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/edit_cache.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/test_aclnn_add_example.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/install.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/rebuild_cache.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/list_install_components.dir
+/mnt/workspace/gitCode/cann/skills/ops/skills/ascendc-registry-invoke-template/references/add_example/examples/build-eager/CMakeFiles/install/local.dir
