@@ -24,7 +24,7 @@ skill_keywords:
   - 调试
   - debug
   - 测试
-  - test
+  - UT
   - 性能
   - perf
   - 精度
@@ -56,7 +56,7 @@ trigger_condition_phrases:
   - "when .*ask"
   - "asks to"
   - "if you"
-  - "当.*时"
+  - "当.*(需要|遇到|出现|用户|提及|问题)"
   - "触发条件"
   - "使用场景"
   - "适用于"

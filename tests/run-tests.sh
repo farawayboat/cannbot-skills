@@ -147,7 +147,13 @@ list_tests() {
         [ -f "$f" ] && echo "  behavior/agents/$(basename "$f")"
     done
     echo ""
-    
+
+    echo "L2 Behavior Tests - Install:"
+    for f in "$SCRIPT_DIR"/behavior/install/test-*.sh; do
+        [ -f "$f" ] && echo "  behavior/install/$(basename "$f")"
+    done
+    echo ""
+
     echo "L3 Integration Tests:"
     for f in "$SCRIPT_DIR"/integration/test-*.sh; do
         [ -f "$f" ] && echo "  integration/$(basename "$f")"
