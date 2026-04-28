@@ -104,18 +104,6 @@ get_expected_agent_count() {
     echo "$count"
 }
 
-run_check() {
-    local name="$1"
-    shift
-    if "$@"; then
-        print_pass "$name"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "$name"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
-}
-
 # Verify every symlink under a directory points to an existing target
 verify_symlinks_valid() {
     local dir="$1"

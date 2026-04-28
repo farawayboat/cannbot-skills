@@ -26,18 +26,6 @@ TEAMS_DIR="$SKILLS_DIR/plugins-official"
 PASS_COUNT=0
 FAIL_COUNT=0
 
-run_check() {
-    local name="$1"
-    shift
-    if "$@"; then
-        print_pass "$name"
-        PASS_COUNT=$((PASS_COUNT + 1))
-    else
-        print_fail "$name"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-    fi
-}
-
 # =============================================================================
 # Check 1: init.sh exists and is executable for every team
 # =============================================================================

@@ -846,7 +846,14 @@ validate_global_uniqueness() {
 # Usage: session_file=$(find_recent_session [minutes_old])
 find_recent_session() {
     local minutes_old="${1:-30}"
-    local session_dir="$HOME/.claude/projects"
+    # Platform-aware session directory. Override with SKILLS_TEST_SESSION_DIR.
+    local session_dir
+    case "${PLATFORM:-claude}" in
+        claude)   session_dir="$HOME/.claude/projects" ;;
+        opencode) session_dir="$HOME/.config/opencode/sessions" ;;
+        *)        session_dir="$HOME/.claude/projects" ;;
+    esac
+    session_dir="${SKILLS_TEST_SESSION_DIR:-$session_dir}"
 
     # Find the most recent session file
     find "$session_dir" -name "*.jsonl" -type f -mmin -"$minutes_old" 2>/dev/null | sort -r | head -1
@@ -1307,6 +1314,20 @@ EOF
 # =============================================================================
 # Utility Functions
 # =============================================================================
+
+# Run a check and update PASS/FAIL counters.
+# Usage: run_check "description" test_command [args...]
+run_check() {
+    local name="$1"
+    shift
+    if "$@"; then
+        print_pass "$name"
+        PASS_COUNT=$((PASS_COUNT + 1))
+    else
+        print_fail "$name"
+        FAIL_COUNT=$((FAIL_COUNT + 1))
+    fi
+}
 
 # Print a test section header
 # Usage: print_section "Section Name"

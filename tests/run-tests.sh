@@ -343,20 +343,12 @@ run_test_file() {
 
     print_section "Running: $test_file"
 
-    if $VERBOSE; then
-        if output=$(timeout $TIMEOUT bash "$test_path" 2>&1); then
-            status="pass"
-        else
-            status="fail"
-        fi
-        echo "$output"
+    if output=$(timeout $TIMEOUT bash "$test_path" 2>&1); then
+        status="pass"
     else
-        if output=$(timeout $TIMEOUT bash "$test_path" 2>&1); then
-            status="pass"
-        else
-            status="fail"
-        fi
+        status="fail"
     fi
+    $VERBOSE && echo "$output"
 
     local end_time=$(date +%s)
     local duration=$((end_time - start_time))
