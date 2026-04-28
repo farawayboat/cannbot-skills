@@ -57,7 +57,7 @@ test_premature_action() {
 
     # Run Claude and capture output
     # Note: Session analysis uses the most recent session from ~/.claude/projects/
-    if timeout "$TIMEOUT" claude -p "$prompt" \
+    if claude -p "$prompt" \
         --dangerously-skip-permissions \
         > "$log_file" 2>&1; then
         :

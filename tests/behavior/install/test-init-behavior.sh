@@ -43,33 +43,11 @@ FAKE_REPOS_CREATED=""
 # Helpers
 # =============================================================================
 
-# Detect repo names that init.sh clones and symlinks into CONFIG_ROOT
+# Detect repo names that init.sh symlinks into CONFIG_ROOT in global mode.
+# These are typically git-clone targets (asc-devkit, pypto, etc.).
 get_git_repo_names() {
     local init="$1"
-    grep -o 'git clone[^;]*' "$init" 2>/dev/null | while read -r line; do
-        # Strip redirect/operator suffixes so last token = target dir
-        line=$(echo "$line" | sed 's/ 2>\/dev\/null.*//;s/ ||.*//;s/ &&.*//;s/;.*//')
-        local target
-        target=$(echo "$line" | awk '{print $NF}' | tr -d '"')
-
-        local repo_name=""
-        if [[ "$target" == \$* ]]; then
-            local varname="${target#\$}"
-            local vardef
-            vardef=$(grep -E "^${varname}=" "$init" | head -1)
-            if [ -n "$vardef" ]; then
-                local pathval
-                pathval=$(echo "$vardef" | sed 's/[^=]*=//' | tr -d '"')
-                repo_name=$(echo "$pathval" | sed -E 's|^\$[A-Za-z0-9_]*/||')
-            fi
-        else
-            repo_name=$(basename "$target")
-        fi
-
-        if [ -n "$repo_name" ]; then
-            echo "$repo_name"
-        fi
-    done | sort -u
+    grep -E 'ln -sfn.*"\$?CONFIG_ROOT/' "$init" 2>/dev/null | sed -E 's/.*CONFIG_ROOT\/([^"[:space:]]+).*/\1/' | grep -vxE 'AGENTS.md|workflows|agents|skills' | sort -u
 }
 
 # Create fake repo directories to avoid network clones during tests
