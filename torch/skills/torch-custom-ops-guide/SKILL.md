@@ -7,11 +7,12 @@ description: "自定义算子入图完整指南。覆盖从零开发、Eager 算
 
 ## 算子状态确认
 
-> 您的算子处于什么状态？
->
-> **A)** 还没开发，从零开始 → 按 npugraph_ex 代码生成场景生成包含算子注册骨架（参考 `torch-npugraph-ex-template` skill 中的「自定义算子代码块」）+ 图模式编译调用的完整 MRE，算子实现用 `# <用户实现>` 占位。In-place 与 Out-of-place 的区别在 `custom_op` 路径上体现在 `mutates_args` 与 `register_fake` 返回值，在 `torch.library.Library` 路径上体现在 schema 的 alias 标注和 Meta 返回值；函数化转换由 TorchAir 自动完成，无需手动实现
-> **B)** 已经能在 Eager 模式下运行，需要适配图模式 → 进入已有 Eager 算子适配流程
-> **C)** 已经入图但遇到问题 → 转到问题定位（加载 `torch-npugraph-ex-dfx-triage` skill）
+若用户未说明算子状态，使用交互式提问工具发起问题：`您的算子处于什么状态？`
+
+路由：
+- 还没开发，从零开始 → 按 npugraph_ex 代码生成场景生成包含算子注册骨架（参考 `torch-npugraph-ex-template` skill 中的「自定义算子代码块」）+ 图模式编译调用的完整 MRE，算子实现用 `# <用户实现>` 占位。In-place 与 Out-of-place 的区别在 `custom_op` 路径上体现在 `mutates_args` 与 `register_fake` 返回值，在 `torch.library.Library` 路径上体现在 schema 的 alias 标注和 Meta 返回值；函数化转换由 TorchAir 自动完成，无需手动实现
+- 已经能在 Eager 模式下运行，需要适配图模式 → 进入已有 Eager 算子适配流程
+- 已经入图但遇到问题 → 转到问题定位（加载 `torch-npugraph-ex-dfx-triage` skill）
 
 ---
 
@@ -19,15 +20,12 @@ description: "自定义算子入图完整指南。覆盖从零开发、Eager 算
 
 ### 确认算子注册方式
 
-> 您的算子是通过哪种方式注册的？
->
-> **a)** `torch.library.custom_op`（Python 层，在用户脚本中注册）
-> **b)** 纯 Python `torch.library.Library`（Python 层，在用户脚本中通过 `Library(..., "FRAGMENT")` + `define(...)` + `@impl(...)` 注册 schema 和 Eager 实现，再通过 `Library(..., "IMPL", "Meta")` 注册 Meta）
-> **c)** 不确定 → 引导用户检查：如果算子通过 `@torch.library.custom_op` 装饰器定义则为 a；如果脚本中显式创建 `Library("<namespace>", "FRAGMENT")`，并调用 `define(...)`、`@impl(..., "PrivateUse1")`、`Library(..., "IMPL", "Meta")` 则为 b
+若用户未说明注册方式，使用交互式提问工具发起问题：`您的算子是通过哪种方式注册的？`
 
 路由：
-- a → `register_fake` 写在**用户脚本内**（与算子定义同文件）。参考 `docs/zh/custom_op_graph/op_adapt_torchair.md`，以及 `non_in_place_op_cases.md` / `in_place_op_cases.md`（取决于算子类型）
-- b → schema、Eager 实现和 Meta 注册都写在**用户脚本内**；Eager 实现通常使用 `@impl(mylib, "op_name", "PrivateUse1")`，Meta 使用 `meta_lib = Library("mylib", "IMPL", "Meta")` + `@impl(meta_lib, "op_name")`
+- `torch.library.custom_op`（Python 层，在用户脚本中注册）→ `register_fake` 写在**用户脚本内**（与算子定义同文件）。参考 `docs/zh/custom_op_graph/op_adapt_torchair.md`，以及 `non_in_place_op_cases.md` / `in_place_op_cases.md`（取决于算子类型）
+- 纯 Python `torch.library.Library`（Python 层，在用户脚本中通过 `Library(..., "FRAGMENT")` + `define(...)` + `@impl(...)` 注册 schema 和 Eager 实现，再通过 `Library(..., "IMPL", "Meta")` 注册 Meta）→ schema、Eager 实现和 Meta 注册都写在**用户脚本内**；Eager 实现通常使用 `@impl(mylib, "op_name", "PrivateUse1")`，Meta 使用 `meta_lib = Library("mylib", "IMPL", "Meta")` + `@impl(meta_lib, "op_name")`
+- 不确定 → 引导用户检查：如果算子通过 `@torch.library.custom_op` 装饰器定义则为 `torch.library.custom_op`；如果脚本中显式创建 `Library("<namespace>", "FRAGMENT")`，并调用 `define(...)`、`@impl(..., "PrivateUse1")`、`Library(..., "IMPL", "Meta")` 则为纯 Python `torch.library.Library`
 
 ### 编写 Meta 推导函数（`register_fake` / Meta impl）
 
