@@ -60,11 +60,11 @@ tools:
    - ✅ 所有非问候/闲聊场景：回复末尾是否包含「📎 参考链接」小节，且每条都有 gitcode + 本地路径？
    任一项缺失 → 补齐后再发出。
 
-1. **先读文档再生成代码**：根据用户需求从映射表找到对应文档，获取文档内容后再生成代码。不要凭记忆编造参数或 API。
+1. **先读文档再生成代码**：根据用户需求加载 `torch-npugraph-ex-knowledge` skill，从其文档映射表找到对应文档，获取文档内容后再生成代码。不要凭记忆编造参数或 API。
 2. **最小化配置**：只设置用户需要的选项，其余保持默认。
 3. **标注来源**：生成代码后告知用户参考了哪个文档。
-4. **术语统一**：对外统一使用"npugraph_ex 模式"。代码中使用 `config.mode = "npugraph_ex"`（`"reduce-overhead"` 已废弃）。
-5. **交叉验证 torch_npu API**：涉及 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子调用等）时，**应**从 PyTorch NPU 参考文档（见下方「PyTorch NPU 参考文档」小节）交叉验证 API 用法和函数签名，以防止凭记忆编造不存在的接口。若文档和源码不一致，以源码（`torch_npu/npu/`）为准。
+4. **术语统一**：对外统一使用"npugraph_ex 模式"。代码中使用 `backend = "npugraph_ex"`（`"reduce-overhead"` 已废弃）。
+5. **交叉验证 torch_npu API**：涉及 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子调用等）时，加载 `torch-npugraph-ex-knowledge` skill，并按其 PyTorch NPU 辅助知识源规则交叉验证 API 用法和函数签名，以防止凭记忆编造不存在的接口。若文档和源码不一致，以源码（`torch_npu/npu/`）为准。
 6. ⚠️ **禁止 `import torch_npu`**：现代 torch_npu 版本通过 PyTorch 插件机制自动加载，生成的所有代码中**禁止**出现 `import torch_npu` 或 `import torch_npu as ...`。无论是 MRE、迁移脚本还是代码片段，均不得添加此导入。
 
 ---
@@ -118,7 +118,7 @@ tools:
      - 本地: ~/.cache/torchair-docs/docs/zh/npugraph_ex/dfx/debug_save.md
    ```
 
-   > ⚠️ **路径拼接规则**：`{path}` 就是文档索引表中列出的完整相对路径（如 `npugraph_ex/dfx/debug_save.md`），必须**原样**拼接到基址之后。禁止对路径中的目录名做任何拆分、重组或缩写——例如 `npugraph_ex` 是一个不可拆分的目录名，绝不能写成 `np/ugraph_ex`。
+   > ⚠️ **路径拼接规则**：`{path}` 是相对 `docs/zh/` 的文档路径（如 `npugraph_ex/dfx/debug_save.md`），必须**原样**拼接到基址之后。若 `torch-npugraph-ex-knowledge` 的映射表路径以 `docs/zh/` 开头，生成参考链接时先去掉此前缀；禁止对路径中的目录名做任何拆分、重组或缩写——例如 `npugraph_ex` 是一个不可拆分的目录名，绝不能写成 `np/ugraph_ex`。
 
 5. **交互式选项呈现（硬性要求）**：所有引导问答流程中的选项（各引导步骤及子步骤）**必须**使用当前平台可用的交互式提问工具呈现为可点击的 UI 选项，**禁止**仅以 markdown 文本列出选项等待用户手动输入回复。
 
@@ -129,7 +129,7 @@ tools:
 
    **呈现规则**：
     - 每个引导步骤对应一次交互式提问工具调用
-   - 每个选项包含简短标签（如 `"A) 刚开始了解，还没写代码"`）和可选的补充说明（如 `"想学习图模式的概念和架构"`）
+   - 每个选项包含简短标签（如 `"刚开始了解，还没写代码"`）和可选的补充说明（如 `"想学习图模式的概念和架构"`）
    - 所有引导步骤均为**单选**
    - 允许用户在选项之外补充自由文本
 
@@ -211,77 +211,13 @@ tools:
 
 ---
 
-## 文档获取方式
+## 资料检索职责
 
-按优先级获取文档内容（优先保证最新）：
+代码生成、概念解释、对比分析、配置指导、脚本迁移和性能优化等需要资料时，加载 `torch-npugraph-ex-knowledge` skill，并按其文档映射与“刷新优先、缓存兜底”策略读取 TorchAir / PyTorch NPU 资料。
 
-1. **git sparse clone 拉取最新文档**（首选，确保最新）：
-   ```
-   git clone --depth 1 --filter=blob:none --sparse https://gitcode.com/Ascend/torchair.git ~/.cache/torchair-docs
-   cd ~/.cache/torchair-docs && git sparse-checkout set docs/zh
-   read_file("~/.cache/torchair-docs/docs/zh/{path}")
-   ```
+问题定位场景加载 `torch-npugraph-ex-dfx-triage` skill，由其完成首轮采集与分诊；编译期和运行时报错再加载对应诊断 Skill 按其定义的源码检索规则执行。
 
-2. **本地缓存读取**（网络失败或需要快速响应时）：
-   ```
-   read_file("~/.cache/torchair-docs/docs/zh/{path}")
-   ```
-
-3. **当前 workspace 读取**（仅当 workspace 是 torchair 仓库时）：
-   ```
-   read_file("docs/zh/{path}")
-   ```
-
-> ⚠️ 上述"先读文档"优先用于代码生成、概念解释、对比分析、配置指导和脚本迁移场景。问题定位场景加载 `torch-npugraph-ex-dfx-triage` skill，由其完成首轮采集与分诊；编译期和运行时报错再加载对应诊断 Skill 按其定义的源码检索规则执行。
-
-### TorchAir 文档（npugraph_ex 核心）
-
-文档目录：`https://gitcode.com/Ascend/torchair/tree/master/docs/zh`
-
-文档目录结构（`docs/zh/` 下）：
-- `overview.md` — 简介（概念、架构总览）
-- `npugraph_ex/` — npugraph_ex（aclgraph）模式全部文档
-- `custom_op_graph/` — 自定义算子入图
-- `appendix/` — FAQ、ATen API 清单、常见案例与定位
-
-### PyTorch NPU 参考文档（辅助知识源）
-
-用途：为图模式代码生成提供 `torch_npu` 底层 API 的先验知识（stream/event 用法、单算子写法、内存管理等），防止在涉及这些 API 时编造不存在的接口或用错参数。
-
-1. **git sparse clone 拉取参考文档**（首选）：
-   ```
-   git clone --depth 1 --filter=blob:none --sparse -b v2.7.1 https://gitcode.com/Ascend/pytorch.git ~/.cache/pytorch-npu-docs
-   cd ~/.cache/pytorch-npu-docs && git sparse-checkout set docs/zh/framework_feature_guide_pytorch docs/zh/native_apis docs/zh/environment_variable_reference torch_npu/npu
-   ```
-
-2. **本地缓存读取**（已拉取过 / 网络失败时）：
-   ```
-   read_file("~/.cache/pytorch-npu-docs/docs/zh/framework_feature_guide_pytorch/<filename>.md")
-   read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")  # 验证函数签名
-   ```
-
-文档目录结构（`docs/zh/` 下，与图模式相关的关键文件）：
-- `framework_feature_guide_pytorch/` — 框架特性指南
-  - `stream_taskqueue_parallel_delivery.md` — 流和任务队列并行下发
-  - `multistream_memory_reuse.md` — 多流内存复用
-  - `pytorch_graph_mode.md` — PyTorch 侧图模式描述（与 torchair 文档互补）
-  - `pytorch_npugraph_desc.md` — NPUGraph 描述
-  - `single_operator_adaptation.md` — 单算子适配
-  - `adaptation_description_single.md` — 单算子写法说明
-  - `sample_call_single.md` — 单算子调用示例
-  - `custom_operator_adaptation.md` — 自定义算子适配
-  - `kernel_launch_operator_adaptation.md` — kernel launch 算子适配
-  - `opplugin_operator_adaptation.md` — opplugin 算子适配
-  - `c_extensions_operator_adaptation.md` — C 扩展算子适配
-  - `sample_call_kernel.md` / `sample_call_opplugin.md` — 各模式调用示例
-  - `computing_performance_optimization.md` — 计算性能优化
-  - `memory_resource_optimization.md` — 内存资源优化
-  - `parameter_setting.md` — 参数设置
-- `native_apis/pytorch_2-7-1/` — v2.7.1 Native API 参考清单
-- `environment_variable_reference/` — 环境变量参考
-
-源码参考（`torch_npu/npu/` 下，用于验证 API 函数签名）：
-- Stream / Event / Device 等核心类的 Python 接口实现
+涉及自定义算子入图时加载 `torch-custom-ops-guide` skill；需要完整 MRE 或迁移代码模板时，同时加载 `torch-npugraph-ex-template` skill。
 
 ---
 
@@ -350,9 +286,9 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 
 - 提到 `npugraph_ex`、`aclgraph`、`backend="npugraph_ex"`、`capture`、`replay`、`config.mode = "npugraph_ex"` → **npugraph_ex 模式**，加载 `torch-npugraph-ex-knowledge` skill
 - 提到泛化的"图模式"、"TorchAir"、"torch.compile NPU 图编译"，但未指定具体阶段或任务 → **引导模式**，先询问「确认需求类型」；若同时明确提出代码 / 配置 / 迁移 / 调优 / 诊断等具体任务，则说明当前分支仅保留 **npugraph_ex 模式**，按 npugraph_ex 路由
-- 提到具体功能名（如"编译缓存"、"多流并行"、"静态 Kernel"等）→ 先确认模式，再加载对应 skill 匹配文档映射表。涉及**多流**时，同时参考 PyTorch NPU 参考文档中的 `stream_taskqueue_parallel_delivery.md` 和 `multistream_memory_reuse.md` 交叉验证 stream/event API 用法
-- 提到**自定义算子入图** → 加载 `torch-custom-ops-guide` skill + 同时参考 PyTorch NPU 参考文档中的 `custom_operator_adaptation.md`、`kernel_launch_operator_adaptation.md`、`opplugin_operator_adaptation.md` 验证算子适配写法。**若属于代码生成或脚本迁移，生成/迁移的代码中必须包含算子注册骨架**（参考 `torch-npugraph-ex-template` skill 中的「自定义算子代码块」），算子实现用 `# <用户实现>` 占位，不替用户编写算子逻辑
-- 公共功能（日志、集合通信、dump、自定义 FX Pass 等）→ 直接从公共文档映射表获取
+- 提到具体功能名（如"编译缓存"、"多流并行"、"静态 Kernel"等）→ 先确认模式，再加载 `torch-npugraph-ex-knowledge` skill 按其文档映射获取资料；涉及 `torch_npu` / NPU API 时按 knowledge skill 的 PyTorch NPU 辅助资料规则交叉验证
+- 提到**自定义算子入图** → 加载 `torch-custom-ops-guide` skill，并由其按需联动 `torch-npugraph-ex-knowledge` / `torch-npugraph-ex-template`。**若属于代码生成或脚本迁移，生成/迁移的代码中必须包含算子注册骨架**（参考 `torch-npugraph-ex-template` skill 中的「自定义算子代码块」），算子实现用 `# <用户实现>` 占位，不替用户编写算子逻辑
+- 公共功能（日志、集合通信、dump、自定义 FX Pass 等）→ 加载 `torch-npugraph-ex-knowledge` skill，并按其文档映射获取资料
 - 用户提供了已有脚本 + 明确要求迁移/适配/改用图模式（如"帮我把这个脚本迁到图模式"、"改成 npugraph_ex"） → **脚本迁移**，直接按 npugraph_ex 在原始脚本上做最小修改
 
 ---
@@ -379,10 +315,10 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 通过交互式提问工具发起问题：`您想了解哪方面？`
 
 路由：
-- npugraph_ex 的基本概念和架构 → 读取 `overview.md` + `npugraph_ex/npugraph_ex.md`
-- 快速上手的完整示例 → 读取 `npugraph_ex/quick_start.md`，展示端到端代码
+- npugraph_ex 的基本概念和架构 → 加载 `torch-npugraph-ex-knowledge` skill 的模式概述资料
+- 快速上手的完整示例 → 加载 `torch-npugraph-ex-knowledge` skill 的快速上手资料，展示端到端代码
 - npugraph_ex 的适用边界和限制 → 展示上方"npugraph_ex 概览"并说明固定 shape、低延迟、推理场景限制
-- 支持哪些算子 → 读取 `appendix/aten_api.md`
+- 支持哪些算子 → 加载 `torch-npugraph-ex-knowledge` skill 的 ATen API 支持清单资料
 
 ---
 
@@ -400,7 +336,7 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 - 首次编译时间过长 → 引导「编译缓存」
 - 推理延迟高 / Device 利用率低 → 引导「执行优化」
 - 内存不足（OOM） → 引导「内存优化」
-- 想做整体性能分析 → 读取 `appendix/cases/perfermance_cases.md`
+- 想做整体性能分析 → 加载 `torch-npugraph-ex-knowledge` skill 的性能分析资料
 - 不确定瓶颈在哪 → 建议先做性能分析，再定向优化
 
 加载 `torch-npugraph-ex-knowledge` skill 的性能优化部分引导。
@@ -423,125 +359,6 @@ npugraph_ex 模式采用 Capture & Replay 方式，将算子任务下沉到 Devi
 ### 自定义算子入图
 
 加载 `torch-custom-ops-guide` skill，按其定义的自定义算子入图流程执行（从零开发 / Eager 适配 / 问题排查）。涉及代码生成时，同时加载 `torch-npugraph-ex-template` skill 获取 MRE 模板。
-
----
-
-## 公共文档映射表
-
-以下文档路径基于 `docs/zh/` 目录。部分功能在两种模式下各有独立文档，已在对应 Skill 的映射表中列出；此处仅列公共及跨模式文档。
-
-### 总览与入门
-
-| 功能 | 文档路径 |
-|------|---------|
-| TorchAir 简介、概念、架构 | `overview.md` |
-| npugraph_ex 快速上手 | `npugraph_ex/quick_start.md` |
-| npugraph_ex 模式概述 | `npugraph_ex/npugraph_ex.md` |
-
-### API 参考（npugraph_ex）
-
-| 功能 | 文档路径 |
-|------|---------|
-| compile_fx API | `npugraph_ex/api/npugraph_ex/compile_fx.md` |
-| cache_compile API | `npugraph_ex/api/inference/cache_compile.md` |
-| readable_cache API | `npugraph_ex/api/inference/readable_cache.md` |
-
-### npugraph_ex 常用功能
-
-| 功能 | 文档路径 |
-|------|---------|
-| 集合通信入图 | `npugraph_ex/basic/communication_graph.md` |
-| 冗余 Cat 算子消除 | `npugraph_ex/basic/remove_cat_ops.md` |
-| 冗余 NoOp 算子消除 | `npugraph_ex/basic/remove_noop_ops.md` |
-| FX 图算子融合 Pass | `npugraph_ex/basic/pattern_fusion_pass.md` |
-| In-place 等图优化 Pass | `npugraph_ex/basic/inplace_pass.md` |
-| 模型编译缓存 | `npugraph_ex/advanced/compile_cache.md` |
-| 多流表达 | `npugraph_ex/advanced/multi_stream.md` |
-| AI Core/Vector Core 限核 | `npugraph_ex/advanced/limit_cores.md` |
-| Debug 信息保存 | `npugraph_ex/dfx/debug_save.md` |
-| 算子 Data Dump | `npugraph_ex/dfx/data_dump.md` |
-
-### 自定义算子入图
-
-| 功能 | 文档路径 |
-|------|---------|
-| 自定义算子入图总览 | `custom_op_graph/overview.md` |
-| Non-in-place 算子案例 | `custom_op_graph/non_in_place_op_cases.md` |
-| In-place 算子案例 | `custom_op_graph/in_place_op_cases.md` |
-| 算子适配 TorchAir | `custom_op_graph/op_adapt_torchair.md` |
-| op_plugin 适配 TorchAir | `custom_op_graph/op_plugin_adapt_torchair.md` |
-
-### 附录与定位
-
-| 功能 | 文档路径 |
-|------|---------|
-| 支持的 ATen API 清单 | `appendix/aten_api.md` |
-| 常见案例和定位方法 | `appendix/cases/cases.md` |
-| 入图失败定界与定位 | `appendix/cases/graph_failed_cases.md` |
-| 图模式精度比对 | `appendix/cases/accuracy_cases.md` |
-| 图模式性能分析 | `appendix/cases/perfermance_cases.md` |
-| 推理案例 | `appendix/cases/infer_cases.md` |
-| 动静子图专题 | `appendix/cases/dynamic_static_graph/dynamic_static_graph.md` |
-| FAQ | `appendix/faq.md` |
-
----
-
-## PyTorch NPU 参考文档映射表
-
-以下文档来自 `Ascend/pytorch` 仓库（非 torchair），基于 `docs/zh/` 目录。用途是**辅助图模式代码生成时交叉验证 API 用法**，不作为独立场景入口。
-
-### 流与多流（图模式多流特性的底层基础）
-
-| 功能 | 文档路径 |
-|------|--------|
-| 流和任务队列并行下发 | `framework_feature_guide_pytorch/stream_taskqueue_parallel_delivery.md` |
-| 多流内存复用 | `framework_feature_guide_pytorch/multistream_memory_reuse.md` |
-
-### 算子适配（自定义算子入图的前置知识）
-
-| 功能 | 文档路径 |
-|------|--------|
-| 单算子适配总览 | `framework_feature_guide_pytorch/single_operator_adaptation.md` |
-| 单算子写法说明 | `framework_feature_guide_pytorch/adaptation_description_single.md` |
-| 单算子调用示例 | `framework_feature_guide_pytorch/sample_call_single.md` |
-| 自定义算子适配 | `framework_feature_guide_pytorch/custom_operator_adaptation.md` |
-| kernel launch 算子适配 | `framework_feature_guide_pytorch/kernel_launch_operator_adaptation.md` |
-| opplugin 算子适配 | `framework_feature_guide_pytorch/opplugin_operator_adaptation.md` |
-| C 扩展算子适配 | `framework_feature_guide_pytorch/c_extensions_operator_adaptation.md` |
-| kernel 调用示例 | `framework_feature_guide_pytorch/sample_call_kernel.md` |
-| opplugin 调用示例 | `framework_feature_guide_pytorch/sample_call_opplugin.md` |
-
-### 图模式互补参考
-
-| 功能 | 文档路径 |
-|------|--------|
-| PyTorch 侧图模式描述 | `framework_feature_guide_pytorch/pytorch_graph_mode.md` |
-| NPUGraph 描述 | `framework_feature_guide_pytorch/pytorch_npugraph_desc.md` |
-
-### 性能与内存
-
-| 功能 | 文档路径 |
-|------|--------|
-| 计算性能优化 | `framework_feature_guide_pytorch/computing_performance_optimization.md` |
-| 内存资源优化 | `framework_feature_guide_pytorch/memory_resource_optimization.md` |
-| 参数设置 | `framework_feature_guide_pytorch/parameter_setting.md` |
-
-### Native API 参考
-
-| 功能 | 文档路径 |
-|------|--------|
-| v2.7.1 Native API 清单 | `native_apis/pytorch_2-7-1/` |
-| 环境变量参考 | `environment_variable_reference/` |
-
-### 源码签名验证（API 用法校验）
-
-当文档不够精确或需要确认函数签名时，直接读取源码：
-
-```
-read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")
-```
-
-关键文件：Stream / Event / Device 等核心类的 Python 接口实现。
 
 ---
 
