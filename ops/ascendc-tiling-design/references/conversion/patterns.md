@@ -205,7 +205,7 @@ endTile = Min(startTile + tilesPerCore, totalTiles);
 
 ## 9. offset table 设计
 
-`Gather` 需要 device 侧提前生成offset，考虑性能只需要申请一次即可。
+`Gather` 需要的offset 在device 侧提前生成，考虑性能使用Tbuff，全局管理只需要申请一次即可。
 
 ### 公式
 
