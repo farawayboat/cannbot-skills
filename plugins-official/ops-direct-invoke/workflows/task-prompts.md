@@ -219,7 +219,7 @@ Step D: 添加测试用例和精度验证 → 运行通过
 - 算子名称：{operator_name}
 - 代码路径：operators/{operator_name}/
 - 设计文档：operators/{operator_name}/docs/DESIGN.md
-- 环境信息：operators/{operator_name}/docs/environment.json
+- 环境信息：operators/{operator_name}/docs/environment.json（npu_available 为 false 时跳过精度测试和上板性能验证）
 - 审查清单：workflows/development-guide.md
 
 【输出】
@@ -287,6 +287,12 @@ Step D: 添加测试用例和精度验证 → 运行通过
 请执行性能采集和验收：
 - 算子名称：{operator_name}
 - 算子目录：operators/{operator_name}/
+- 环境信息：operators/{operator_name}/docs/environment.json
+
+【NPU 可用性判断】
+读取 environment.json 中 npu_available 字段：
+- npu_available == true → 执行性能采集（继续下方流程）
+- npu_available == false → 在 PLAN.md 记录「性能采集因 NPU 不可用而跳过」，直接返回
 
 【输出】
 - 性能数据：operators/{operator_name}/docs/perf/round_NNN/
