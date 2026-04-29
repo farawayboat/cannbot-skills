@@ -78,7 +78,7 @@ small-channel transpose 的关键是先把问题整理成：
 这个建模方式的好处：
 
 - transpose 路径只需要处理“小 C + 大 N”
-- `C` 决定 buffer 预算、offset table 和写回宽度
+- `C` 决定 buffer 预算、offset 生成公式和写回宽度
 - `N` 决定 tile 数、多核切分和尾块处理
 
 ---
@@ -96,6 +96,7 @@ small-channel transpose 的关键是先把问题整理成：
 | `repeats` | `TransDataTo5HD` 的重复次数 |
 | `totalTiles` | 总 tile 数 |
 | `blockDim` | 实际使用的 vector core 数 |
+| `invC` | 可选标量，某些实现会用 `1.0f / C` 计算 `floor(k / C)` |
 
 ### 对齐规则
 
@@ -128,13 +129,15 @@ ubBytes = tileNA * (16 * C + 32)
 - `2 * C * tileNA * sizeof(uint8)`：`VECOUT` 双缓冲
 - `C * tileNA * sizeof(half)`：half 中间 buffer
 - `16 * tileNA * sizeof(half)`：`vnchwconv` 输出 buffer
-- `C * tileNA * sizeof(uint32_t)`：offset table buffer
+- `C * tileNA * sizeof(uint32_t)`：kernel 侧生成并复用的 gather offset UB buffer
 
 在 `C = 3` 时可化成：
 
 ```text
 ubBytes = tileNA * 80
 ```
+
+offset 生成在 kernel `Init` 阶段完成。scratch 复用要按实际 UB 规划判断。举例来说，当 `C` 较小且 `vnchwconv` 输出 buffer 容量足够时，可以临时复用它作为 `tmp / p / float index` scratch；此时 UB 预算仍然是上面的公式。若容量不足，需要分块生成 offset，或单独预留 scratch UB，避免 scratch 覆盖 `offsetBuf` 或后续 `vnBuf`。
 
 ### repeat 上限
 
@@ -167,6 +170,9 @@ if (tileN > tileNMax) {
     uint32_t alignedTiles = CeilDiv(minTiles, blockDim) * blockDim;  // 让总 tile 数更接近 blockDim 的整数倍
     tileN = AlignUp(CeilDiv(N, alignedTiles), 32);
 }
+
+// 如果采用 reciprocal 路线生成 floor(k / C)，可在 tiling 中保留这个标量。
+tiling.invC = 1.0f / static_cast<float>(C);
 ```
 
 这一步的目标不是“把 tile 做到越大越好”，而是：
@@ -203,27 +209,74 @@ endTile = Min(startTile + tilesPerCore, totalTiles);
 
 ---
 
-## 9. offset table 设计
+## 9. gather offset 生成设计
 
-`Gather` 需要 host 侧预计算 offset table，并以额外 GM 参数传入 kernel。
+### 整体用法
 
-### host 侧公式
+在 small-channel transpose 的 `[C, N] -> [N, C]` 路径里，`TransDataTo5HD` 先把 UB 中按通道连续存放的 `[C, tileNA]` 数据转成 16-lane half block 中间布局：
+
+```text
+p0 block: c0(p0), c1(p0), ..., c(C-1)(p0), padding...
+p1 block: c0(p1), c1(p1), ..., c(C-1)(p1), padding...
+```
+
+`Gather` 再从每个 block 中取前 `C` 个有效 lane，压紧成连续的 `[tileN, C]` 输出。因此 offset 表描述的是 **UB 中间布局里的 byte offset**，不是 GM 全局地址，也不是整张输入的全局映射表。
+
+offset 表由 kernel 侧根据 `C` 和 `tileNA` 生成。
+
+### 生成公式
 
 ```cpp
-for (uint32_t p = 0; p < tileNA; ++p) {
-    for (uint32_t c = 0; c < C; ++c) {
-        offset[p * C + c] = (p * 16 + c) * sizeof(half);
-    }
+// k = p * C + c
+offset[k] = (p * 16 + c) * sizeof(half);
+```
+
+例如 `C = 3` 时，offset 前几项为：
+
+```text
+0, 2, 4, 32, 34, 36, 64, 66, 68, ...
+```
+
+这张表只描述一个 tile 内 `vnchwconv` 后的局部布局。它的元素个数是 `tileNA * C`，不是 `N * C`。举例来说，在一个 `tileNA = 2144, C = 3` 的样例中，offset 表约 25 KB。
+
+### kernel 侧向量生成示例
+
+```cpp
+__aicore__ inline void GenGatherOffset(uint32_t count) {
+    auto offI = offsetBuf.Get<int32_t>();
+    auto tmpI = scratchBuf.Get<int32_t>();
+    auto pI = tmpI[count];
+    auto idxF = scratchBuf.Get<float>();
+    int32_t cI = static_cast<int32_t>(C);
+
+    ArithProgression(offI, static_cast<int32_t>(0), static_cast<int32_t>(1), count);
+    Cast(idxF, offI, RoundMode::CAST_NONE, count);
+    Muls(idxF, idxF, invC, count);
+    Cast(pI, idxF, RoundMode::CAST_FLOOR, count);
+    Muls(tmpI, pI, cI, count);
+    Sub(offI, offI, tmpI, count);  // c = k - p * C
+    Muls(offI, offI, static_cast<int32_t>(sizeof(half)), count);
+    Muls(pI, pI, static_cast<int32_t>(16 * sizeof(half)), count);
+    Add(offI, offI, pI, count);
 }
 ```
+
+这只是一个可落地的 reciprocal 路线示例；如果目标架构支持更合适的整数除法、寄存器级索引生成，或已有稳定 helper，可以替换内部的 `p = floor(k / C)` 计算方式。
+
+### 为什么有些实现会在 tiling 里放 `invC`
+
+不要默认假设 `Div<int32_t>` 在所有编译环境都可用。举例来说，在一个 dav-2201 direct-invoke 样例中，`Div<int32_t>` 模板层可见，但底层落到只支持 half/float 的 `vdiv`，运行前就会编译失败；AICore 函数内 runtime `uint32_t -> float` cast 也可能被编译器禁止。这类场景可以在 host/tiling 阶段计算 `invC = 1.0f / C`，kernel 用 `Cast + Muls + CAST_FLOOR` 得到 `p = floor(k / C)`。
+
+`invC` 是一个标量，不是 offset 表；它不会带来整表输入，也不会破坏 tiling 小字段原则。
 
 ### 设计要点
 
 - offset 表按 **对齐后的 `tileNA`** 构建，而不是按 `tileN`
 - 每个 16-half block 只前 `C` 个位置有效
-- 这张表可以在 kernel 初始化阶段一次 DMA 到 UB，后续 tile 复用
+- 这张表在 kernel 初始化阶段生成到 UB，后续 tile 复用
+- 不要手写 `GetValue / SetValue` 逐元素填表；使用向量 API 组合
 
-如果 `C` 变化，offset table 也必须跟着重建；不要把它硬编码成某一个具体通道数的常量表。
+如果 `C` 变化，kernel 侧公式仍然成立，只需要 tiling 标量同步更新；不要把它硬编码成某一个具体通道数的常量表。
 
 ---
 
@@ -247,7 +300,7 @@ for (uint32_t t = startTile; t < endTile; ++t) {
 
 ## 11. 转置类算子设计检查表
 
-设计 transpose 类 kernel 时，至少检查下面 10 项：
+设计 transpose 类 kernel 时，至少检查下面这些项：
 
 - 是否已经把问题统一建模为 `[C, N] -> [N, C]`
 - 如需融合实现，当前问题是否命中本文已展开的实现分支
@@ -256,6 +309,6 @@ for (uint32_t t = startTile; t < endTile; ++t) {
 - UB 预算是否使用了 `tileNA * (16 * C + 32)` 公式
 - `totalTiles` 是否足够铺满核
 - `blockDim` 是否受 `totalTiles` 限制
-- offset table 是否按 `tileNA` 构建
+- gather offset 是否由 kernel 侧按 `tileNA * C` 向量化生成
 - 是否为尾块保留了 `curN` 和 `tileNA` 的区分
 - 是否把 transpose 和后处理融合在同一个 tile pipeline 中
