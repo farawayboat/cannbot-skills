@@ -7,8 +7,6 @@ skills:
   - ascendc-env-check
   - ascendc-tiling-design
   - ascendc-registry-invoke-template
-  - ascendc-atvoss-design
-  - ascendc-atvoss-devkit
   - ascendc-docs-gen
   - ascendc-api-best-practices
   - ascendc-docs-search
@@ -305,21 +303,10 @@ aclnnStatus aclnnXxx(
 
 ### 编程框架选择
 
-```
-芯片 = DAV_3510?
-├─ NO → 手写 AscendC
-│
-└─ YES → 算子类型?
-         ├─ Elewise / Broadcast → atvoss 框架
-         ├─ Reduction → 满足 6 项约束? （查阅 `ascendc-atvoss-design` skill → reduction.md）
-         │              ├─ YES → atvoss 框架
-         │              └─ NO  → 手写 AscendC
-         └─ 其他（组合算子、多级归约等）→ 手写 AscendC
-```
+手写 AscendC 为默认编程框架。
 
 | 选择 | 后续参考资源 |
 |------|------------|
-| **atvoss 框架** | `ascendc-atvoss-design`（设计决策）+ `ascendc-atvoss-devkit`（API 参考）+ `ascendc-registry-invoke-template`（工程模板） |
 | **手写 AscendC** | `ascendc-tiling-design`（Tiling 设计）+ `ascendc-api-best-practices`（API 最佳实践）+ `ascendc-registry-invoke-template`（工程模板） |
 ---
 
@@ -332,8 +319,6 @@ aclnnStatus aclnnXxx(
 - `ascendc-registry-invoke-template` 技能 - 工程脚手架和完整示例
 - `ascendc-api-best-practices` 技能 - API 最佳实践和约束说明
 - `ascendc-docs-search` 技能 - 在 `asc-devkit/docs/api/context/` 目录下搜索 API 官方文档
-- `ascendc-atvoss-design`技能 - 判断是否适用atvoss便捷/高性能开发框架及算子设计指导
-- `ascendc-atvoss-devkit`技能 - atvoss API介绍文档
 
 ---
 
@@ -372,7 +357,6 @@ aclnnStatus aclnnXxx(
 #### Kernel 模板选择
 
 参考**选中的**编程框架对应的`设计`技能，按算子类别选择对应模板:
-- atvoss框架：使用`ascendc-atvoss-design`
 - 手写AscendC: 使用`ascendc-tiling-design`
 
 #### 难度评估
@@ -449,7 +433,6 @@ aclnnStatus aclnnXxx(
 1. **面向设计文档，不面向代码** — 输入是 DESIGN.md 这类 Markdown 文档，不是 .cpp/.h
 2. **API 用法强制文档佐证** — 设计中每一处关键 API 调用必须调 `ascendc-docs-search` 拿到官方条目，按单位/范围/平台支持**逐参数演练推导**，禁止凭记忆。每处 API 演练必须附官方文档引用位置。覆盖三类框架：
    - **手写 AscendC**：DataCopy / DataCopyPad / Duplicate / Broadcast / Reduce* / Cast / Gather* 等
-   - **atvoss 框架**：Vec 操作、DAG 组件、TilingAPI、自定义 VF 函数等（详见 `ascendc-atvoss-devkit`）
    - **tensor-api**：相应 tensor 级 API（按所选框架查阅对应文档）
 
    逐参数演练具体包含：
