@@ -4,7 +4,7 @@
 
 ### 项目定位
 
-**CANNBot** 是面向 CANN 开发的用于提升开发效率的系列智能体，本仓库为其提供可复用的 Skills 模块，目前已覆盖 Ascend C / PyPTO / TileLang 算子开发流程和 NPU 模型推理端到端优化。
+**CANNBot** 是面向 CANN 开发的用于提升开发效率的系列智能体，本代码仓库为其提供可复用的 Skills 模块，目前已覆盖 Ascend C / PyPTO / TileLang 算子开发流程和 NPU 模型推理端到端优化。
 
 ### 目标用户
 
@@ -17,12 +17,14 @@
 &nbsp;
 
 ## 🔥 最新动态
-- **2026-04-29** — 新增自定义算子注册调用的脚手架工程，支持通过ACLNN和GEIR接入，ascendc-registry-invoke-template的Skill。
-- **2026-04-28** — 新增支持TRAE安装。
+- **2026-04-30** — 代码仓库由skills更名为cannbot-skill，新地址为 https://gitcode.com/cann/cannbot-skills。
+原地址 https://gitcode.com/cann/skills 自动跳转至新地址 https://gitcode.com/cann/cannbot-skills。
+- **2026-04-29** — 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考。
+- **2026-04-28** — 【安装部署】新增支持TRAE安装。
 - **2026-04-25** — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力。
 - **2026-04-24** — 新增 Ascend C 性能调优知识货架。
 - **2026-04-23** — 在 Readme.md 新增 Skills 的使用样例。
-- **2026-04-21** — 修复测试框架并解决识别到的多项校验问题
+- **2026-04-21** — 修复测试框架并解决识别到的多项校验问题。
 - **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名（ops → operators）。
 - **2026-04-18** — 修复 ops-profiling 技能名称不一致的问题。
 - **2026-04-17** — 新增精度模式自动生成、完善 broadcast tiling 设计，新增初始化脚本和快速入门指南
@@ -404,11 +406,11 @@ skills/
 
 ## 🤝 联系我们
 ### 需求、问题、咨询、任务、文档
-通过GitCode[【Issues】](https://gitcode.com/cann/skills/issues)提交。
+通过GitCode[【Issues】](https://gitcode.com/cann/cannbot-skills/issues)提交。
    
 ### 社区互动
-通过GitCode[【讨论】](https://gitcode.com/cann/skills/discussions)参与交流。
+通过GitCode[【讨论】](https://gitcode.com/cann/cannbot-skills/discussions)参与交流。
    
 ### 联系我们
-[【微信交流群】](https://gitcode.com/cann/skills/discussions/2)
+[【微信交流群】](https://gitcode.com/cann/cannbot-skills/discussions/2)
 
