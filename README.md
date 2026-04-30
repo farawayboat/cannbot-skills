@@ -17,17 +17,17 @@
 &nbsp;
 
 ## 🔥 最新动态
-- **2026-04-30** — 代码仓库由skills更名为cannbot-skill，新地址为 https://gitcode.com/cann/cannbot-skills。
-原地址 https://gitcode.com/cann/skills 自动跳转至新地址 https://gitcode.com/cann/cannbot-skills。
+- **2026-04-30** — 【代码仓库更名】代码仓库由skills更名为cannbot-skill，新地址为 https://gitcode.com/cann/cannbot-skills ，
+原地址 https://gitcode.com/cann/skills 自动跳转至新地址 https://gitcode.com/cann/cannbot-skills 。
 - **2026-04-29** — 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考。
 - **2026-04-28** — 【安装部署】新增支持TRAE安装。
 - **2026-04-25** — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力。
 - **2026-04-24** — 新增 Ascend C 性能调优知识货架。
-- **2026-04-23** — 在 Readme.md 新增 Skills 的使用样例。
+- **2026-04-23** — 在 README.md 新增 Skills 的使用样例。
 - **2026-04-21** — 修复测试框架并解决识别到的多项校验问题。
 - **2026-04-20** — 新增 regbase 配置最佳实践，修复环境检查设备计数 bug，统一算子目录命名（ops → operators）。
 - **2026-04-18** — 修复 ops-profiling 技能名称不一致的问题。
-- **2026-04-17** — 新增精度模式自动生成、完善 broadcast tiling 设计，新增初始化脚本和快速入门指南
+- **2026-04-17** — 新增精度模式自动生成、完善 broadcast tiling 设计，新增初始化脚本和快速入门指南。
 - **2026-04-16** — 新增 Plugin 化安装体系（Claude Code / OpenCode），新增 NPU 模型推理端到端优化 Skill 体系（含 3 个 SubAgent 和 infer-model-optimize-team）。
 - **2026-04-14** — 新增 Ascend 950 仿真 Skill，增强 UT / ST 测试能力，修复 verify_environment.sh 设备计数的问题。
 - **2026-04-13** — 支持 Team 级代码检视全量覆盖，子 Agent 并行检视提升效果。
