@@ -49,7 +49,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 | **Ascend C API 最佳实践** | `references/ascendc-api.md` | API 黑名单、对齐要求、配对检查、限制约束 | Ascend C API 使用检视（仅 Kernel 侧） | 9 条 |
 | **Ascend C 高性能编程** | `references/ascendc-perf.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
 | **TOPK 问题清单** | `references/ascendc-topk.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
-| **MC2 领域特定规则** | `references/mc2-specific.md` | 兼容性、架构、通信同步、MoE、量化、安全、测试 | MC2 通信计算融合算子检视（可选） | 37 条 |
+| **MC2 领域特定规则** | `references/transformer/mc2/mc2-specific.md` | 兼容性、架构、通信同步、MoE、量化、安全、测试 | MC2 通信计算融合算子检视（可选） | 37 条 |
 
 ### 场景决策树
 
