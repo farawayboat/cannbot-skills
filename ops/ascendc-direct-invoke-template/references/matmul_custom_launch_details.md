@@ -1,6 +1,8 @@
 # Ascend C Matmul Kernel 直调进阶
 
-> 基础用法和修改指南见 `matmul_kernel/matmul_custom.cpp` 中的 `[MODIFY]` 注释。本文档介绍 Matmul 直调工程特有的分层架构、Tiling/调度机制与常见改造点。与 `kernel_launch_details.md` 的通用内容互为补充，本文只聚焦 Cube/Matmul 相关内容。
+> 基础用法和修改指南见 `matmul_custom/matmul_custom.cpp` 中的 `[MODIFY]` 注释。本文档介绍 Matmul 直调工程特有的分层架构、Tiling/调度机制与常见改造点。与 `kernel_launch_details.md` 的通用内容互为补充，本文只聚焦 Cube/Matmul 相关内容。
+>
+> 阅读本文前建议先看一遍 `tensor_api_user_guide.md`，了解 `MakeMemPtr<Location::*>` / `MakeFrameLayout<Pattern>` / `Mmad`+`.with()` 等新版 tensor_api 的用法，否则 §1、§5、§6 中的 API 名直接对照不上代码。
 
 ## 1. Matmul Kernel 的四层抽象
 
@@ -16,7 +18,7 @@ Kernel::MatmulKernel<ProblemShape, BlockMmad, BlockScheduler>
 Block::BlockMmad<DispatchPolicy, AType, LayoutA, BType, LayoutB, CType, LayoutC>
         │  ③ 单 block 的 L1 双缓冲 + L0 ping-pong + MMAD 流水
         ▼
-tensor_api::Mad / CopyGM2L1 / CopyL12L0 / CopyL0C2GM
+tensor_api::Mmad / CopyGM2L1 / CopyL12L0A / CopyL12L0B / CopyL0C2GM
             ④ 硬件指令封装（mmad / load_data / fixpipe）
 ```
 
@@ -46,8 +48,8 @@ Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB �
 数据流：
 
 ```
-GM ──CopyGM2L1──▶ L1 ──CopyL12L0──▶ L0A/L0B ──Mad──▶ L0C ──CopyL0C2GM──▶ GM
-                                               (fp32/int32 累加) (fixpipe 自动 cast)
+GM ──CopyGM2L1──▶ L1 ──CopyL12L0A/B──▶ L0A/L0B ──Mmad──▶ L0C ──CopyL0C2GM──▶ GM
+                                                  (fp32/int32 累加) (fixpipe 自动 cast)
 ```
 
 关键事实：
@@ -104,10 +106,10 @@ GM ─CopyGM2L1(A)─▶ L1.A[buf_i] ┐
 GM ─CopyGM2L1(B)─▶ L1.B[buf_i] ┤  ping-pong on L1_BUFFER_NUM
                                │
 K 子循环 (baseK 切片)          │
-L1.A[buf_i] ─CopyL12L0─▶ L0A[pp]  ┐
-L1.B[buf_i] ─CopyL12L0─▶ L0B[pp]  ┤  ping-pong on L0
+L1.A[buf_i] ─CopyL12L0A─▶ L0A[pp] ┐
+L1.B[buf_i] ─CopyL12L0B─▶ L0B[pp] ┤  ping-pong on L0
                                   │
-L0A[pp] × L0B[pp] ─Mad─▶ L0C[pp]  ┤  ping-pong on l0cDB
+L0A[pp] × L0B[pp] ─Mmad─▶ L0C[pp] ┤  ping-pong on l0cDB
                                   │
 (最后一次 baseK) ─CopyL0C2GM─▶ GM  ┘  fixpipe 写回 + 自动 quantPre
 ```
@@ -118,7 +120,7 @@ L0A[pp] × L0B[pp] ─Mad─▶ L0C[pp]  ┤  ping-pong on l0cDB
 
 ## 6. LayoutA / LayoutB 运行时选择
 
-A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0` 在 `NzLayout` / `ZnLayout` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按 4 种组合实例化 kernel 模板**。
+A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0A` / `CopyL12L0B` 在 `NZLayoutPtn` / `ZNLayoutPtn` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按 4 种组合实例化 kernel 模板**。
 
 ```cpp
 template <class LayoutA, class LayoutB> __global__ __aicore__ __cube__ void matmul_xxx(...);
@@ -129,20 +131,20 @@ else if (transA && !transB)  matmul_xxx<layout::ColumnMajor, layout::RowMajor   
 else                         matmul_xxx<layout::RowMajor,    layout::RowMajor   ><<<...>>>(...);
 ```
 
-`MatmulKernel` 内对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api format：
+`MatmulKernel` 内对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api 的 `FrameLayoutFormat`（GM 入口要带 `Ext`，新版 Pattern 不再吃 dtype 模板参数，dtype 走到 `MakeMemPtr<Location::GM, T>`）：
 
 ```cpp
 using MakeLayoutA = std::conditional_t<
     std::is_same_v<LayoutA, layout::ColumnMajor>,
-    AscendC::Te::DNLayoutFormat<AType>,   // host 文件按 (K, M) 落盘，device 逻辑 (M, K)
-    AscendC::Te::NDLayoutFormat<AType>>;  // host 文件按 (M, K) 落盘
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,   // host (K, M) → device 逻辑 (M, K)
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;  // host (M, K)
 using MakeLayoutB = std::conditional_t<
     std::is_same_v<LayoutB, layout::ColumnMajor>,
-    AscendC::Te::DNLayoutFormat<BType>,   // host (N, K) → device 逻辑 (K, N)
-    AscendC::Te::NDLayoutFormat<BType>>;  // host (K, N)
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,   // host (N, K) → device 逻辑 (K, N)
+    AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;  // host (K, N)
 ```
 
-> **常见错误**：只对 LayoutB 做 conditional_t 映射、却把 LayoutA 硬编码成 `NDLayoutFormat`。这种模板编译时不会报错，但 transA=true 时跑出来 ≈100% mismatch（K 维和 M 维错位）。如果新算子需要支持 transA，必须**对 LayoutA 同样做 conditional_t**。
+> **常见错误**：只对 LayoutB 做 conditional_t 映射、却把 LayoutA 硬编码成 `FrameLayoutFormat<NDExtLayoutPtn>`。这种模板编译时不会报错，但 transA=true 时跑出来 ≈100% mismatch（K 维和 M 维错位）。如果新算子需要支持 transA，必须**对 LayoutA 同样做 conditional_t**。
 
 ## 7. Launcher 的 `<<<>>>` 启动要点
 
@@ -179,7 +181,7 @@ Params {
 | BlockMmad | `BLOCK_CUBE`（bf16/fp16=16, int8/fp8=32, fp4=64）；`L0CType` 选择（int8 in→int32 acc，否则 fp32） |
 | tiling | `DATA_SIZE_FP16` 分支或新增常量（按"输入字节数"语义） |
 
-> **L0C 累加 dtype**：硬件静态检查（`check_data_type_3510.h`）拒绝 `int8 → fp32 L0C` 与 `fp16 → int32 L0C` 等错误组合。bf16/fp16/fp8 使用 fp32 L0C；**int8 必须使用 int32 L0C**。模板中 `BlockMmad::L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>`。同时 `MakeL0CmemPtr<L0CType>` 与 `HALF_L0C_SIZE` 的字节单位需保持一致。
+> **L0C 累加 dtype**：硬件静态检查（`check_data_type_3510.h`）拒绝 `int8 → fp32 L0C` 与 `fp16 → int32 L0C` 等错误组合。bf16/fp16/fp8 使用 fp32 L0C；**int8 必须使用 int32 L0C**。模板中 `BlockMmad::L0CType = conditional_t<is_same_v<AType, int8_t>, int32_t, float>`。同时 `MakeMemPtr<Location::L0C, L0CType>` 与 `HALF_L0C_SIZE` 的字节单位需保持一致；新版 tensor_api 还需要 `BLOCK_CUBE_L0C = 32 / sizeof(L0CType)` 用于 `MakeFrameLayout<NZLayoutPtn, Std::Int<BLOCK_CUBE_L0C>>`。
 
 ### 8.2 增加 Bias / Scale 输入
 
@@ -218,7 +220,7 @@ class BlockMmad<
 | A 地址 | GM 地址 1B 对齐即可 |
 | B 地址 | 同上 |
 | C 地址 | GM 地址 1B 对齐即可 |
-| Mad m/k/n | 非 mx 场景直接传实际值，无需 16 对齐（mx 场景另有 BLOCK_CUBE 颗粒度要求） |
+| Mmad m/k/n | 非 mx 场景直接传实际值，无需 16 对齐（mx 场景另有 BLOCK_CUBE 颗粒度要求） |
 
 ## 10. 编译期 / 运行期排障
 
@@ -227,13 +229,14 @@ class BlockMmad<
 | `excess elements in scalar initializer` | `Params` 字段顺序/名称与 Kernel 声明不一致 |
 | `a type specifier is required for all declarations`（构造函数处）| BlockScheduler 构造函数名没有和类名一致，或 clone 模板后忘记改名 |
 | `no matching function for call to MatmulKernelImpl` | `Params` 构造失败后被推断成 `int`，连锁错误；先修上面两项 |
-| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeL0CmemPtr<L0CType>` |
+| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeMemPtr<Location::L0C, L0CType>` |
 | `static_assert ... The data type is not supported`（fixpipe L0C2GM）| `CType` 与 L0CType 组合非法（如 `__gm__ int + __cc__ float`）。同步上一条 |
 | fixpipe 写回全 0 | `CType` 设成 `float` 但 L0C 路径仍按 bf16；或 `FixpipeParams` 未设 `FINAL_ACCUMULATION` |
-| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | `MakeLayoutA` 没有对 `LayoutA` 做 conditional_t 分派，仍硬编码 `NDLayoutFormat`。见 §6 |
+| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | `MakeLayoutA` 没有对 `LayoutA` 做 conditional_t 分派，仍硬编码 `FrameLayoutFormat<NDExtLayoutPtn>`。见 §6 |
 | 精度偏大 | `kL1` 窗口不是 `baseK` 倍数 / Mmad 的 `initVal` 没在首次累加置 true |
 
 ## 参考
 
-- tensor_api 硬件封装：`references/matmul_kernel/third_party/tensor_api/impl/arch/npu_arch_3510/`
+- tensor_api 用法手册：`references/tensor_api_user_guide.md`
+- tensor_api 硬件封装：`references/matmul_custom/third_party/tensor_api/impl/tensor_api/arch/npu_arch_3510/`
 - 一般通用优化（Double Buffer / PipeBarrier / TILE_LENGTH）见同目录 `kernel_launch_details.md`

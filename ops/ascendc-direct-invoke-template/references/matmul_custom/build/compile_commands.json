@@ -1,0 +1,8 @@
+[
+{
+  "directory": "/home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/build",
+  "command": "/home/chenkang/cann-9.0.0/x86_64-linux/ccec_compiler/bin/bisheng  -I/home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/common -I/home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/include -I/home/chenkang/cann-9.0.0/include -I/home/chenkang/cann-9.0.0/asc -I/home/chenkang/cann-9.0.0/asc/include -I/home/chenkang/cann-9.0.0/compiler/asc/include -I/home/chenkang/cann-9.0.0/compiler/tikcpp/tikcfw -I/home/chenkang/cann-9.0.0/compiler/tikcpp/tikcfw/impl -I/home/chenkang/cann-9.0.0/compiler/tikcpp/tikcfw/interface -I/home/chenkang/cann-9.0.0/compiler/tikcpp/include -I/home/chenkang/cann-9.0.0/compiler/ascendc/include/basic_api/impl -I/home/chenkang/cann-9.0.0/compiler/ascendc/include/basic_api/interface -I/home/chenkang/cann-9.0.0/compiler/ascendc/include/highlevel_api/impl -I/home/chenkang/cann-9.0.0/compiler/ascendc/include/highlevel_api/tiling -I/home/chenkang/cann-9.0.0/compiler/ascendc/impl/aicore/basic_api -I/home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/third_party/tensor_api -std=gnu++17 -fPIE -xasc --npu-arch=dav-3510 -w -O3 -o CMakeFiles/matmul_custom.dir/matmul_custom.cpp.o -c /home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/matmul_custom.cpp",
+  "file": "/home/chenkang/cann-skills/skills/ops/ascendc-direct-invoke-template/references/matmul_custom/matmul_custom.cpp",
+  "output": "CMakeFiles/matmul_custom.dir/matmul_custom.cpp.o"
+}
+]
