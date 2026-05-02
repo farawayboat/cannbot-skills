@@ -2,7 +2,7 @@
 
 > 基础用法和修改指南见 `matmul_custom/matmul_custom.cpp` 中的 `[MODIFY]` 注释。本文档介绍 Matmul 直调工程特有的分层架构、Tiling/调度机制与常见改造点。与 `kernel_launch_details.md` 的通用内容互为补充，本文只聚焦 Cube/Matmul 相关内容。
 >
-> 阅读本文前建议先看一遍 `tensor_api_user_guide.md`，了解 `MakeMemPtr<Location::*>` / `MakeFrameLayout<Pattern>` / `Mmad`+`.with()` 等新版 tensor_api 的用法，否则 §1、§5、§6 中的 API 名直接对照不上代码。
+> 阅读本文前请先看一遍 `tensor_api_user_guide.md`，了解 `MakeMemPtr<Location::*>` / `MakeFrameLayout<Pattern>` / `Mmad`+`.with()` 等新版 tensor_api 的用法，否则 §1、§5、§6 中的 API 名直接对照不上代码。
 
 ## 1. Matmul Kernel 的四层抽象
 
@@ -41,7 +41,7 @@ Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB �
 ├───────────────────────────────────────────────┤
 │  L0A / L0B                  64 KB  / 64 KB     │  MMAD 的矩阵输入（Zn/Nz 格式）
 ├───────────────────────────────────────────────┤
-│  L0C                        128 KB             │  fp32 / int32 累加寄存器
+│  L0C                        256 KB             │  fp32 / int32 累加寄存器
 └───────────────────────────────────────────────┘
 ```
 
@@ -53,7 +53,7 @@ GM ──CopyGM2L1──▶ L1 ──CopyL12L0A/B──▶ L0A/L0B ──Mmad─
 ```
 
 关键事实：
-- **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生。
+- **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8/fp4 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生。
 - C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32/int32 自动选择）。
 - **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。
 - **L1 半区**：`L1_SIZE/2` 每半区放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong。
