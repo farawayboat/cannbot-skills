@@ -7,12 +7,12 @@
 ## 总流程
 
 ```
-[生成完成] → (A) 环境探测 → 可用 ──→ (B) 自动闭环编译 ──→ (C) 成功/失败报告
+[生成完成] → (A) 环境探测 → 可用 ──→ (B) 自动闭环编译/安装/一致性验证 ──→ (C) 成功/失败报告
                             ↓
                             不可用 ──→ (D) 降级:输出人工验证手册
 ```
 
-涉及规则:[R-047](rules.md#r-047优先探测-msopgen不可用则降级人工手册), [R-048](rules.md#r-048验证工程目录与用户输出同级), [R-049](rules.md#r-049编译循环前先跑-opdef-静态预检), [R-050](rules.md#r-050编译循环最多-5-轮--错误映射表)。
+涉及规则:[R-047](rules.md#r-047优先探测-msopgen不可用则降级人工手册), [R-048](rules.md#r-048验证工程目录与用户输出同级), [R-049](rules.md#r-049编译循环前先跑-opdef-静态预检), [R-050](rules.md#r-050编译循环最多-5-轮--错误映射表), [R-059](rules.md#r-059阶段-6-必须直接执行-custom_opp-run-安装算子包), [R-060](rules.md#r-060阶段-7-必须生成-example-并用原直调输入做-aclnn-二进制一致性验证)。
 
 ---
 
@@ -328,6 +328,120 @@ done
 
 ---
 
+### B.6 阶段 6:安装算子包([R-059](rules.md#r-059阶段-6-必须直接执行-custom_opp-run-安装算子包))
+
+编译成功后必须直接执行 `.run` 安装包。阶段 6 失败不得进入阶段 7。
+
+```bash
+cd "${VERIFY_DIR}"
+RUN_PKG="$(ls build_out/custom_opp_*.run | head -n 1)"
+[ -n "${RUN_PKG}" ] || { echo "[FATAL] 未找到 custom_opp_*.run,阶段 5 未完成"; exit 1; }
+
+"./${RUN_PKG}" 2>&1 | tee install_custom_opp.log
+INSTALL_RC=${PIPESTATUS[0]}
+[ "${INSTALL_RC}" -eq 0 ] || { echo "[FATAL] 算子包安装失败,见 ${VERIFY_DIR}/install_custom_opp.log"; exit 1; }
+```
+
+**判定**:
+
+- 成功:安装命令返回 0,`install_custom_opp.log` 保留,进入 B.7
+- 失败:优先检查 CANN 环境变量、安装权限、旧自定义包冲突、`ASCEND_CUSTOM_OPP_PATH` / `ASCEND_OPP_PATH`;修复后重跑 B.6
+
+### B.7 阶段 7:二进制一致性验证([R-060](rules.md#r-060阶段-7-必须生成-example-并用原直调输入做-aclnn-二进制一致性验证))
+
+阶段 7 在最终 msopgen 工程下生成 `example/`,编译运行 `opapi_test`,并把 aclnn 输出与原 kernel 直调输出做 byte-level compare。
+
+```bash
+DIRECT_DIR="<DirectCallProjectDir>"                  # 例如 rms_norm
+ORIGIN_INPUT_DIR="${DIRECT_DIR}/input"
+ORIGIN_OUTPUT_DIR="${DIRECT_DIR}/output"
+EXAMPLE_DIR="${VERIFY_DIR}/example"
+ACLNN_OUTPUT_DIR="${EXAMPLE_DIR}/aclnn_output"
+
+mkdir -p "${EXAMPLE_DIR}" "${ACLNN_OUTPUT_DIR}"
+cp -rf "${ORIGIN_INPUT_DIR}" "${EXAMPLE_DIR}/input"
+cp -rf "${ORIGIN_OUTPUT_DIR}" "${EXAMPLE_DIR}/output"
+```
+
+1. **生成或复用 aclnn harness**  
+   在 `${EXAMPLE_DIR}` 生成 `main.cpp` 和 `CMakeLists.txt`。`main.cpp` 的关键内容从 `rms_norm_verify_project_20260425_181328/example/main.cpp` 提取:文件读写、`GetShapeSize`、`Init`、`CreateAclTensor`、workspace 查询、aclnn 执行、stream 同步、device-to-host 拷贝、资源释放。
+
+   `main.cpp` 必须按算子名拼接 aclnn 接口:
+
+   ```cpp
+   // <Op> = RmsNorm 时:
+   #include "aclnn_rms_norm.h"
+   ret = aclnnRmsNormGetWorkspaceSize(/* inputs */, /* attrs */, /* outputs */, &workspaceSize, &executor);
+   ret = aclnnRmsNorm(workspaceAddr, workspaceSize, executor, stream);
+   ```
+
+   实际输入/输出 tensor、attr 顺序必须来自阶段 1 的 OpDef 契约表和原 `.asc` / 直调 `main`。不得照搬 RmsNorm 的参数到其它算子。
+
+2. **抽取维度 / dtype / attr**  
+   测试输入输出维度优先从原直调数据脚本抽取。例如 RmsNorm 读取 `rms_norm/scripts/gen_data.py`:
+
+   - `rows` → total rows / A1
+   - `cols` → reduction length / R
+   - `epsilon` → aclnn attr
+   - `dtype` → aclTensor dtype 与输入文件 element size
+   - `input/input_x.bin`、`input/input_gamma.bin` → aclnn 输入
+   - `output/golden_y.bin`、`output/golden_rstd.bin` → 二进制比较基准
+   - `r_length_align = ceil(cols / align_unit) * align_unit` → 文件读取/输出 shape 需要匹配直调对齐
+
+   若原工程另有 `params.txt`、`run.sh` 或 case 配置,优先使用这些实际生成数据时落盘的参数,不得猜 shape、dtype 或 attr。
+
+3. **生成 `example/CMakeLists.txt`**  
+   CMake 模板见 [reference.md](reference.md#examplecmakeliststxt)。必须生成可执行文件 `opapi_test`,并链接 `ascendcl`、`cust_opapi`、`acl_op_compiler`、`nnopbase`。
+
+4. **编译并运行 `opapi_test`**  
+
+   ```bash
+   cd "${VERIFY_DIR}/example"
+   mkdir -p build
+   cd build
+   cmake ../ -DCMAKE_CXX_COMPILER=g++ -DCMAKE_SKIP_RPATH=TRUE 2>&1 | tee cmake_example.log
+   make 2>&1 | tee make_example.log
+   cd bin
+   ./opapi_test 2>&1 | tee ../../opapi_test.log
+   ```
+
+   如果 `opapi_test` 需要 case 参数,参数也必须来自原直调工程的 `run.sh` / 配置 / `gen_data.py`,不要临时发明。
+
+5. **逐文件二进制比较**  
+
+   ```bash
+   cd "${EXAMPLE_DIR}"
+   : > binary_compare.log
+   FAIL=0
+   for REF in output/*.bin; do
+       NAME="$(basename "${REF}")"
+       NEW="${ACLNN_OUTPUT_DIR}/${NAME}"
+       if [ ! -f "${NEW}" ]; then
+           echo "[FATAL] 缺少 aclnn 输出 ${NEW}" | tee -a binary_compare.log
+           FAIL=$((FAIL+1))
+           continue
+       fi
+       if cmp -s "${REF}" "${NEW}"; then
+           sha256sum "${REF}" "${NEW}" | tee -a binary_compare.log
+           echo "[OK] ${NAME} binary identical" | tee -a binary_compare.log
+       else
+           echo "[FATAL] ${NAME} binary differs" | tee -a binary_compare.log
+           cmp -l "${REF}" "${NEW}" | head -n 20 | tee -a binary_compare.log
+           FAIL=$((FAIL+1))
+       fi
+   done
+   [ "${FAIL}" -eq 0 ] || exit 1
+   ```
+
+**不一致处理**:
+
+1. 先确认 harness 的输入 dtype、输出 dtype、shape、attr 与原直调完全一致
+2. 确认 `example/input/` 和 `example/output/` 确实来自原 kernel 直调,`opapi_test` 输出写到了 `example/aclnn_output/` 而不是覆盖基准
+3. 再跑 B.3.0 kernel 语义完整性预检,按 [R-054](rules.md#r-054kernel-计算逻辑原样迁移禁止改写最高优先级凌驾于任何风格偏好) 回原 `.asc` 整段重搬差异段
+4. 禁止用 rtol/atol 容差、文件大小相同或前几个数相同来放行;byte-level 不等即阶段 7 失败
+
+---
+
 ## (C) 成功/失败报告
 
 ### C.1 构建成功
@@ -336,10 +450,11 @@ agent 最终回复**必须**包含以下**双目录交付清单**([R-058]):
 
 - **`<UserOutputDir>`(交付件 1 / 纯净源码)**:绝对路径 + 内部产物清单(`op_host/<op>_{tiling.h,tiling.cpp,def.cpp,infershape.cpp}` + `op_kernel/<op>.{h,cpp}` + `op_host/config/<soc>/*` + `<op>.json`)
 - **`<VerifyProjectDir>`(交付件 2 / 编译证据链)**:绝对路径 + `build_out/custom_opp_*.run` 的完整路径;**明确告知用户此目录已原封保留**,可随时 `cd <VerifyProjectDir> && bash build.sh` 复现编译;**禁止**建议用户清理此目录([R-058])
+- **阶段 6 安装结果**:`install_custom_opp.log` 路径 + 安装命令返回码
+- **阶段 7 一致性结果**:`example/` 路径 + `example/build/bin/opapi_test` 路径 + `example/aclnn_output/` 路径 + `example/binary_compare.log` 路径 + 是否所有 `.bin` byte-level identical
 - 本轮自动修复**实际触发**的规则 / 案例清单(如"触发了 [Case 3](cases.md#case-3):把 `TILING_KEY_IS(SCH_MODE_X)` 改成字面量"),便于用户复盘
 - 若修复过程中产生过 `${VERIFY_DIR}.badstructure_*` / `${VERIFY_DIR}.bak_*` 等备份目录,一并列出(也属交付证据的一部分)
-- 提示用户:装包直接 `./build_out/custom_opp_*.run`(**不要**加 `--quiet` / `--install`)
-- 端到端 aclnn 测试**不**由本 skill 生成([R-051](rules.md#r-051skill-不生成端到端测试)),指向 CANN 官方文档
+- 阶段 7 harness 仅用于二进制一致性验证([R-051](rules.md#r-051skill-只生成阶段-7-二进制一致性验证-harness)),不扩展为泛化精度测试框架
 
 ### C.2 达到重试上限仍失败
 
@@ -350,6 +465,7 @@ agent **必须**:
 - 列出每轮**尝试过的**修复动作与结果
 - **同时列出** `<UserOutputDir>` 和 `<VerifyProjectDir>` 的绝对路径 — 两者**都**作为本次交付件保留供用户人工接手分析([R-058])
 - **禁止** `rm -rf "${VERIFY_DIR}"`;编译失败时 `<VerifyProjectDir>/build_out/` 下的 `build_attempt_*.log` 是用户人工定位问题的第一手证据,必须原封保留([R-058])
+- 若失败发生在阶段 6 / 7,给出 `install_custom_opp.log` / `binary_compare.log` 的关键尾部,并明确说明未完成安装或未通过二进制一致性验证
 
 ---
 
@@ -363,7 +479,7 @@ agent **必须**:
 
 > ⚠️ **当前环境未检测到 `msopgen` 可执行文件**(已尝试 `command -v msopgen`、`${ASCEND_HOME_PATH}` / `${ASCEND_TOOLKIT_HOME}` / `${INSTALL_DIR}` 以及 `/usr/local/Ascend/ascend-toolkit/latest/...` 等常见路径)。本次**无法**自动完成 "msopgen 工程生成 → 文件替换 → 编译验证" 闭环。
 >
-> 本 skill 已在 `<UserOutputDir>` 下生成全部源文件。请你**在一台已安装 CANN 工具包的机器上**(Linux + Ascend NPU 或 CANN 开发镜像)手动完成以下验证:
+> 本 skill 已在 `<UserOutputDir>` 下生成全部源文件。请你**在一台已安装 CANN 工具包的机器上**(Linux + Ascend NPU 或 CANN 开发镜像)手动完成以下验证。本次由于环境不可用,未完成编译、安装和二进制一致性验证。
 >
 > ### 1. 使用 msopgen 生成标准算子工程骨架
 >
@@ -419,7 +535,22 @@ agent **必须**:
 > ./build_out/custom_opp_*.run     # 直接运行 .run,不要加 --quiet / --install
 > ```
 >
-> ### 6. 若编译失败
+> ### 6. 二进制一致性验证
+>
+> 复用原 kernel 直调工程的 `input/` 作为 aclnn 输入,参考 `<OutputProjectDir>/example/main.cpp` 编写/调整 aclnn 调用 harness。harness 输出写到独立目录(如 `<OutputProjectDir>/aclnn_output/`),然后与原直调 `output/` 逐 `.bin` 比较:
+>
+> ```bash
+> for ref in <DirectCallProjectDir>/output/*.bin; do
+>     name="$(basename "$ref")"
+>     cmp -s "$ref" "<OutputProjectDir>/aclnn_output/$name" || {
+>         echo "[FATAL] $name binary differs"
+>         exit 1
+>     }
+> done
+> echo "[OK] all outputs are binary identical"
+> ```
+>
+> ### 7. 若编译 / 安装 / 一致性验证失败
 >
 > 对照 [rules.md](rules.md)、[cases.md](cases.md)、[verification-checklist.md](verification-checklist.md) 的红灯表逐项排查(这些是 agent 在自动闭环模式下会自动修复的所有已知问题)。
 >

@@ -398,9 +398,13 @@
 
 ## 十、交付约束
 
-### R-051:skill 不生成端到端测试
+### R-051:skill 只生成阶段 7 二进制一致性验证 harness
 
-- **要点**:本 skill **不**生成 `examples/test_aclnn_<op>.cpp` 或其 CMake。用户需要 aclnn 验证时,指向 CANN 官方 aclnn 接口文档自行编写。
+- **要点**:本 skill **不**生成泛化端到端精度测试框架;但阶段 7 **必须**生成或复用最小 aclnn harness,用于把原 kernel 直调 `input/` 数据喂给转换后的 aclnn 接口,并将输出 `.bin` 与原直调 `output/` 做二进制一致性比较。
+- **展开**:
+  - 允许产物仅限验证闭环需要的 `example/main.cpp` / `run_binary_compare.sh` / `CMakeLists.txt` 这类最小文件,调用方式参考 msOpGen 工程 `example/` 下 ACL 初始化、读 bin、创建 `aclTensor`、两段式 `aclnnXxxGetWorkspaceSize` + `aclnnXxx`、同步、写 bin。
+  - 禁止扩展成随机数据生成、容差比对、torch/numpy 参考实现、性能测试或覆盖率测试。阶段 7 的判据只有 byte-level 相等。
+- **适用位置**:[build-verify.md § B.7](build-verify.md#b7-阶段-7二进制一致性验证)
 
 ### R-052:本 skill 不生成/不修改 `main` / `ReadConfig` / `KernelCall`
 
@@ -419,7 +423,7 @@
     [ -d "${VERIFY_DIR}/tbe" ] || [ -d "${VERIFY_DIR}/impl" ] || [ -d "${VERIFY_DIR}/op_info_cfg" ] \
         && { echo "[FATAL] 出现 TBE DSL 残留目录(tbe/impl/op_info_cfg),重跑 msopgen gen 并确保 -lan cpp"; exit 1; }
     ```
-  - **校验失败处理**:直接 `rm -rf "${VERIFY_DIR}"` 重建,用同一条带 `-lan cpp` 的命令重跑 `msopgen gen`。**不要**尝试手工改目录结构。
+- **校验失败处理**:按 [R-058](rules.md#r-058useroutputdir-与-verifyprojectdir-必须独立共存禁止清理验证目录) 将坏结构 `mv` 重命名备份,用新时间戳目录重跑带 `-lan cpp` 的 `msopgen gen`。**不要**尝试手工改目录结构,也不得 `rm -rf` 验证目录。
 - **适用位置**:[build-verify.md § B.2](build-verify.md#b2-首次生成骨架--替换源文件) 及降级手册第 1 步;[examples.md 使用 msopgen 创建工程](examples.md#使用-msopgen-创建工程并替换文件)
 - **关联**:R-047 / R-048 / R-050
 
@@ -510,9 +514,9 @@
 - **适用位置**:`<UserOutputDir>/op_host/` + [build-verify.md § B.2.1](build-verify.md#b21-host-文件拆分校验门-r-056)
 - **关联**:R-013, R-030, R-036, R-038, R-039
 
-### R-057:五阶段严格流程,**不得跳步或合并**
+### R-057:七阶段严格流程,**不得跳步或合并**
 
-- **要点**:拆解交付必须严格走五阶段顺序,每阶段**产物齐全**才能进下一阶段。缺任何一阶段的输出 → 本次拆解**判失败**,不允许"差一点就算完成"。
+- **要点**:拆解交付必须严格走七阶段顺序,每阶段**产物齐全**才能进下一阶段。缺任何一阶段的输出 → 本次拆解**判失败**,不允许"差一点就算完成"。
   ```
   阶段 1: 读取 .asc        → 产物:OpDef 契约表(R-027)、kernel 类名/函数名/计算 API 清单
   阶段 2: 拆分 host/kernel  → 产物:<UserOutputDir>/op_host/ 4 件套 + op_kernel/ 2 件套 + config/<soc>/*
@@ -520,12 +524,16 @@
   阶段 4: msopgen gen 生成工程 → 产物:<VerifyProjectDir>/(op_host/op_kernel/CMakePresets.json/build.sh)
                               + 覆盖替换 <UserOutputDir> 的拆分文件
   阶段 5: 编译构建          → 产物:<VerifyProjectDir>/build_out/custom_opp_*.run
+  阶段 6: 安装算子包        → 产物:<VerifyProjectDir>/install_custom_opp.log + 当前环境可发现该自定义算子
+  阶段 7: 二进制一致性验证  → 产物:aclnn 输出 bin + 与原直调 output 的 byte-level compare 报告
   ```
 - **展开**:
   - **阶段 2 不能先于阶段 1**:没有契约表和 kernel 清单就直接写代码 → OpDef 会空壳、kernel 会漏迁移。
   - **阶段 3 不能省略**:`<op>.json` **不是**可选步骤。msopgen 的**唯一输入入口**就是 JSON;漏生成 JSON 直接让阶段 4 无法执行。JSON 必须与 OpDef 契约表**逐列对齐**([R-046])。
   - **阶段 4 必须实际跑 `msopgen gen`**:只生成 op_host/op_kernel 源文件**不算交付完成**。msopgen 会生成工程所需的 `CMakeLists.txt` / `CMakePresets.json` / `build.sh` / `op_host/CMakeLists.txt` / `op_kernel/CMakeLists.txt` 等编译必需的脚手架,**agent 不得手写**这些文件替代。
   - **阶段 5 必须实际跑 `bash build.sh`**:跳过编译就交付 = 任务失败。msopgen 可用但 agent 拒绝跑编译 = 偷懒,按失败论处。msopgen 不可用则按 [build-verify.md § D](build-verify.md#d-降级环境不可用时的人工验证手册) 出人工手册,**并明确告知用户本次未做编译验证**。
+  - **阶段 6 必须实际安装 `.run`**:编译成功但未执行 `./build_out/custom_opp_*.run` = 未完成 aclnn 运行前置条件。安装失败不能进入阶段 7。
+  - **阶段 7 必须实际二进制比较**:只说"可参考 example"或只跑 aclnn 不比较原直调输出,都不算完成。比较必须以原直调输入/输出目录为基准,逐 `.bin` byte-level 相等。
 - **阶段门校验**(每阶段结束自检;任一失败回本阶段重做,不跳):
   | 阶段 | 完成判据 | 校验命令(示意) |
   | ---- | ---- | ---- |
@@ -534,14 +542,19 @@
   | 3 | `<UserOutputDir>/<op>.json` 存在,顶层数组非空,字段与 OpDef 契约表逐列一致 | `jq . <op>.json` + [R-046] 逐列对齐检查 |
   | 4 | `<VerifyProjectDir>/` 下有 `CMakeLists.txt` + `CMakePresets.json` + `build.sh` + `op_host/` + `op_kernel/`;**无** `tbe/impl/op_info_cfg/`([R-053]) | `ls` + [R-053] 结构校验门 |
   | 5 | `<VerifyProjectDir>/build_out/` 下有 `custom_opp_*.run` | `ls build_out/*.run` |
+  | 6 | `.run` 已直接执行且安装日志保留 | `./build_out/custom_opp_*.run 2>&1 \| tee install_custom_opp.log` |
+  | 7 | aclnn 输出 `.bin` 与原直调输出逐文件二进制一致 | `cmp -s <origin_output>.bin <aclnn_output>.bin` / `sha256sum` |
 - **禁止模式**(一旦踩中就是"跳步交付",本次拆解判失败):
   - ❌ 只交付 `<UserOutputDir>/op_host/` + `op_kernel/`,没生成 `<op>.json`
   - ❌ 生成了 `<op>.json` 但没跑 `msopgen gen`
   - ❌ 跑了 `msopgen gen` 但没执行 `bash build.sh`
   - ❌ `bash build.sh` 失败就直接把编译失败的结果交给用户(没走 [R-050] 5 轮错误修复循环)
+  - ❌ 生成了 `custom_opp_*.run` 但没直接执行安装
+  - ❌ 安装成功但没用原直调 `input/` 通过 aclnn 产出结果
+  - ❌ 只做容差比较 / 打印数值摘要,没做 byte-level binary compare
   - ❌ host 生成单个合并 `<op>.cpp` 而非拆分 4 件套([R-056])
-- **适用位置**:贯穿全流程,[SKILL.md § 工作流程](../SKILL.md#工作流程) 直接对应此五阶段
-- **关联**:[R-027], [R-046], [R-049], [R-050], [R-053], [R-055], [R-056]
+- **适用位置**:贯穿全流程,[SKILL.md § 工作流程](../SKILL.md#工作流程) 直接对应此七阶段
+- **关联**:[R-027], [R-046], [R-049], [R-050], [R-053], [R-055], [R-056], [R-059], [R-060]
 
 ### R-058:`<UserOutputDir>` 与 `<VerifyProjectDir>` 必须独立共存,禁止清理验证目录
 
@@ -590,6 +603,43 @@
   - 若脚本里出现过任何 `rm -rf "${VERIFY_DIR}"` → 删掉这条命令,改为重命名备份(`mv "${VERIFY_DIR}" "${VERIFY_DIR}.<reason>_$(date +%s)"`)
 - **适用位置**:[build-verify.md § B.1](build-verify.md#b1-准备变量) 之后,B.2 之前;汇报阶段 [§ C](build-verify.md#c-汇报)
 - **关联**:[R-048](rules.md#r-048验证工程目录与用户输出同级), [R-050](rules.md#r-050最多-5-轮错误修复循环), [R-053], [R-057]
+
+---
+
+### R-059:阶段 6 必须直接执行 `custom_opp_*.run` 安装算子包
+
+- **要点**:阶段 5 产出 `<VerifyProjectDir>/build_out/custom_opp_*.run` 后,必须进入 `<VerifyProjectDir>` 并直接执行 `./build_out/custom_opp_*.run` 完成安装,安装日志必须保留为交付证据。
+- **展开**:
+  - 命令形态固定:`cd <VerifyProjectDir> && ./build_out/custom_opp_*.run 2>&1 | tee install_custom_opp.log`
+  - 不追加 `--quiet` / `--install` / 自造参数;CANN 自定义算子包的 `.run` 默认交互/安装逻辑由包自身处理。
+  - 若安装失败,不得进入阶段 7。先检查 CANN 环境变量、权限、旧包冲突、`ASCEND_CUSTOM_OPP_PATH` / `ASCEND_OPP_PATH` 等环境问题,修复后重试并保留失败日志。
+- **适用位置**:[build-verify.md § B.6](build-verify.md#b6-阶段-6安装算子包)
+- **关联**:[R-057], [R-060]
+
+### R-060:阶段 7 必须生成 `example/` 并用原直调输入做 aclnn 二进制一致性验证
+
+- **要点**:阶段 7 必须在最终 msopgen 工程 `<VerifyProjectDir>/example/` 下生成可编译运行的 aclnn 示例工程,使用原 kernel 直调工程的 `input/` `.bin` 作为 aclnn 输入,转换后算子的 aclnn 输出 `.bin` 与原 kernel 直调 `output/` 对应 `.bin` **逐字节一致**。
+- **展开**:
+  - `example/` 目录必须包含 `main.cpp`、`CMakeLists.txt`、从原直调工程复制来的 `input/` 和 `output/`。`output/` 是原直调基准,不得覆盖。
+  - 输入源固定为原直调工程输入目录(如 `rms_norm/input`),不得重新随机生成输入。若需维度/dtype/attr,从原直调的 `scripts/gen_data.py`、`run.sh`、`main` 或配置文件抽取。例如 RmsNorm 从 `gen_data.py` 读取 `rows` / `cols` / `epsilon` / `dtype`、`input_x.bin` / `input_gamma.bin`、`golden_y.bin` / `golden_rstd.bin` 以及 32B 对齐规则。
+  - `main.cpp` 必须参考 `rms_norm_verify_project_20260425_181328/example/main.cpp` 的关键结构:ACL 初始化 → 读 `.bin` → 创建 `aclTensor` → `aclnn<Op>GetWorkspaceSize` → `aclnn<Op>` → `aclrtSynchronizeStream` → device 输出拷回 host → 写 `.bin`。
+  - aclnn 接口名按算子名拼接:`<Op>` 大驼峰 → `aclnn<Op>GetWorkspaceSize` + `aclnn<Op>`。示例:`RmsNorm` → `aclnnRmsNormGetWorkspaceSize` / `aclnnRmsNorm`。头文件通常为 `aclnn_<op>.h`,但以实际安装后的 custom op api 头为准。
+  - `CMakeLists.txt` 参考 [reference.md](reference.md) 的 `example/CMakeLists.txt`,必须生成 `opapi_test`,include custom op api 头路径,并链接 `ascendcl` / `cust_opapi` / `acl_op_compiler` / `nnopbase`。
+  - 固定执行方式:
+    ```bash
+    cd <VerifyProjectDir>/example
+    mkdir -p build
+    cd build
+    cmake ../ -DCMAKE_CXX_COMPILER=g++ -DCMAKE_SKIP_RPATH=TRUE
+    make
+    cd bin
+    ./opapi_test
+    ```
+  - aclnn 输出目录必须与原直调输出目录分离,推荐 `<VerifyProjectDir>/example/aclnn_output/`;不得覆盖 `example/output/`。
+  - 比较必须逐文件 `cmp -s` 或 SHA256 完全相同。任一字节不同 = 精度验证失败;禁止用 rtol/atol 容差放行,也禁止只比较 shape、文件大小或打印前几个值。
+  - 不一致时优先回查 [R-054] / [R-055] kernel 保真,其次核对 OpDef dtype/format/attr、shape 推导、aclnn harness 的输入输出 dtype 与文件尺寸。
+- **适用位置**:[build-verify.md § B.7](build-verify.md#b7-阶段-7二进制一致性验证)
+- **关联**:[R-051], [R-054], [R-055], [R-057], [R-059]
 
 ---
 

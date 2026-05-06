@@ -431,9 +431,112 @@ IMPL_OP(<Op>).InferDataType(InferDataType<Op>Graph);
 
 ---
 
-## 端到端自测
+## `example/` 阶段 7 二进制一致性验证 harness
 
-**不生成**(见 [R-051](rules.md#r-051skill-不生成端到端测试))。需要 aclnn 测试,请参考 CANN 官方 aclnn 文档自行编写。
+只生成/复用阶段 7 所需的最小 aclnn harness,不扩展为泛化端到端精度测试框架 — 见 [R-051](rules.md#r-051skill-只生成阶段-7-二进制一致性验证-harness), [R-060](rules.md#r-060阶段-7-必须生成-example-并用原直调输入做-aclnn-二进制一致性验证)。
+
+**目录固定**:
+
+```text
+<VerifyProjectDir>/example/
+├── CMakeLists.txt
+├── main.cpp
+├── input/          # 从原 kernel 直调工程复制
+├── output/         # 从原 kernel 直调工程复制,作为二进制比较基准
+└── aclnn_output/   # opapi_test 生成,不得覆盖 output/
+```
+
+**数据流固定**:`example/input/*.bin` → `aclnn<Op>` → `example/aclnn_output/*.bin` → 与 `example/output/*.bin` 做 `cmp -s` / SHA256 byte-level compare。
+
+### `example/main.cpp` 关键内容
+
+从参考工程 `rms_norm_verify_project_20260425_181328/example/main.cpp` 提取这些通用片段:
+
+- `ReadFile` / `WriteFile`:二进制读写 input/output
+- `GetShapeSize`:按 shape 计算元素个数
+- `Init`:固定 `aclInit` / `aclrtSetDevice` / `aclrtCreateStream`
+- `CreateAclTensor`:host vector → device malloc/memcpy → `aclCreateTensor`
+- aclnn 两段式调用:`aclnn<Op>GetWorkspaceSize(...)` → workspace malloc → `aclnn<Op>(...)`
+- `aclrtSynchronizeStream` 后把每个 output 从 device 拷回 host,写入 `example/aclnn_output/`
+- 释放 `aclTensor`、device memory、workspace、stream、device、ACL
+
+接口名按算子大驼峰拼接:
+
+```cpp
+// <Op> = RmsNorm
+#include "aclnn_rms_norm.h"
+
+uint64_t workspaceSize = 0;
+aclOpExecutor *executor = nullptr;
+auto ret = aclnnRmsNormGetWorkspaceSize(/* inputs */, /* attrs */, /* outputs */, &workspaceSize, &executor);
+// malloc workspace if workspaceSize > 0
+ret = aclnnRmsNorm(workspaceAddr, workspaceSize, executor, stream);
+```
+
+输入/输出 tensor、attr 顺序必须来自阶段 1 的 OpDef 契约表和原直调 `.asc` / `main`。输入输出 shape、dtype、epsilon 等参数优先从原直调 `scripts/gen_data.py` / `params.txt` / `run.sh` 抽取。例如 RmsNorm 的 `gen_data.py` 给出 `rows`、`cols`、`epsilon`、`dtype`、`input_x.bin`、`input_gamma.bin`、`golden_y.bin`、`golden_rstd.bin` 和对齐规则。
+
+### `example/CMakeLists.txt`
+
+参考 `rms_norm_verify_project_20260425_181328/example/CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.5.1)
+project(opapi_test)
+
+add_compile_options(-std=c++17)
+add_compile_options(-O0 -g -fpermissive)
+
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "./bin")
+
+set(INC_PATH $ENV{DDK_PATH})
+if (NOT DEFINED ENV{DDK_PATH})
+    set(INC_PATH "/usr/local/Ascend/ascend-toolkit/latest")
+endif()
+
+set(CUST_PKG_PATH "${INC_PATH}/opp/vendors/customize/op_api")
+
+set(LIB_PATH $ENV{NPU_HOST_LIB})
+if (NOT DEFINED ENV{NPU_HOST_LIB})
+    set(LIB_PATH "/usr/local/Ascend/ascend-toolkit/latest/acllib/lib64/stub/")
+    set(LIB_PATH1 "/usr/local/Ascend/ascend-toolkit/latest/atc/lib64/stub/")
+endif()
+
+include_directories(
+    ${INC_PATH}/runtime/include
+    ${INC_PATH}/atc/include
+    ${CUST_PKG_PATH}/include
+    /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api/include/
+)
+
+link_directories(
+    ${LIB_PATH}
+    ${LIB_PATH1}
+    ${CUST_PKG_PATH}/lib
+    /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api/lib/
+)
+
+add_executable(opapi_test main.cpp)
+
+target_link_libraries(opapi_test
+    ascendcl
+    cust_opapi
+    acl_op_compiler
+    nnopbase
+    stdc++
+)
+```
+
+### 编译运行命令
+
+```bash
+cd <VerifyProjectDir>/example
+mkdir -p build
+cd build
+cmake ../ -DCMAKE_CXX_COMPILER=g++ -DCMAKE_SKIP_RPATH=TRUE
+make
+cd bin
+./opapi_test
+```
 
 ---
 
@@ -451,4 +554,5 @@ IMPL_OP(<Op>).InferDataType(InferDataType<Op>Graph);
 - **步骤 1.2 OpDef 契约表**(打印出来供用户复核)
 - SOC 系列名(遵循 [R-034](rules.md#r-034soc-用系列名三处一致))
 - 构建命令:`bash build.sh` → `./build_out/custom_opp_*.run`
+- 阶段 7 验证说明:原直调 input/output 路径、aclnn 输出目录、`binary_compare.log` 路径
 - 原 `.asc` 的存留位置说明([R-006](rules.md#r-006保留-asc-原文件但不-include))

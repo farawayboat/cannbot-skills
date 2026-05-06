@@ -159,17 +159,44 @@ cp ${OP_DIR}/op_kernel/rms_norm.h            ${OUT}/op_kernel/
 # 4. 编译打包 / 安装定制算子包
 cd ${OUT}
 bash build.sh
-./build_out/custom_opp_*.run               # 直接运行 .run 即可；不要加 --quiet / --install
+./build_out/custom_opp_*.run 2>&1 | tee install_custom_opp.log
 ```
 
-## 端到端自测
+## 阶段 7 二进制一致性验证
 
-**本 skill 不生成测试脚本**。算子包安装完成后如需端到端验证 `aclnnRmsNorm`，请参考：
+本 skill 只生成/复用最小 aclnn harness,用于把原直调 `input/` 喂给 `aclnnRmsNorm`,并将输出与原直调 `output/` 做 byte-level compare。调用方式参考 msOpGen 工程 `example/main.cpp`:
 
-- 接口签名：[aclnnRmsNorm 官方示例](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850/API/aolapi/context/ops-nn/aclnnRmsNorm.md)
-- 编译与运行：[CANN aclnn 编译与运行样例](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/850/API/aolapi/context/common/%E7%BC%96%E8%AF%91%E4%B8%8E%E8%BF%90%E8%A1%8C%E6%A0%B7%E4%BE%8B_nn.md)
+```bash
+DIRECT_DIR=<rms_norm_direct_call>
+mkdir -p ${OUT}/example/aclnn_output
+cp -rf ${DIRECT_DIR}/input ${OUT}/example/input
+cp -rf ${DIRECT_DIR}/output ${OUT}/example/output
 
-自行编写测试代码与 CMakeLists。
+# 在 ${OUT}/example/ 下生成 main.cpp + CMakeLists.txt
+# main.cpp 读取 example/input,调用 aclnnRmsNormGetWorkspaceSize/aclnnRmsNorm,
+# 输出写到 example/aclnn_output。
+cd ${OUT}/example
+mkdir -p build
+cd build
+cmake ../ -DCMAKE_CXX_COMPILER=g++ -DCMAKE_SKIP_RPATH=TRUE
+make
+cd bin
+./opapi_test
+
+cd ${OUT}/example
+
+# 运行 harness 后,逐文件比较
+for ref in output/*.bin; do
+    name="$(basename "$ref")"
+    cmp -s "$ref" "aclnn_output/${name}" || {
+        echo "[FATAL] ${name} binary differs"
+        exit 1
+    }
+done
+echo "[OK] all outputs are binary identical"
+```
+
+二进制一致表示迁移后的 aclnn 算子与原 kernel 直调输出完全一致;任一字节不同都回查 kernel 保真与 harness dtype/shape/attr。
 
 ## 核心文件要点
 
