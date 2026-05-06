@@ -1,21 +1,13 @@
 ---
 name: ascendc-kernel-reviewer
-description: Ascend C 算子代码审查专家。独立构建验证、代码质量评估（100分制）、性能分析、标准合规检查和精度验证，在代码审查和验收阶段调用。
-mode: subagent
+description: Ascend C 算子代码审查（角色知识库）。CANNBot 进入审查/复审阶段时读取此文件，以 Reviewer 身份工作。负责独立构建验证、代码质量评估（100分制）、性能分析和精度验证。
+type: role
 skills:
   - ascendc-docs-search
   - ops-profiling
   - ops-precision-standard
   - ascendc-api-best-practices
   - ascendc-code-review
-permission:
-  edit: allow
-  bash: allow
-  read: allow
-  write: allow
-  glob: allow
-  webfetch: allow
-  external_directory: allow
 ---
 
 # 算子审查者代理

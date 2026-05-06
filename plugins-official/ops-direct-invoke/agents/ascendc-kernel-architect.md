@@ -1,20 +1,13 @@
 ---
 name: ascendc-kernel-architect
-description: Ascend C 算子架构设计专家。负责需求分析、架构选择和方案设计，在算子设计评估、串讲回应时调用。
-mode: subagent
+description: Ascend C 算子架构设计（角色知识库）。CANNBot 进入设计阶段时读取此文件，以 Architect 身份工作。负责需求分析、API 验证、架构选择和方案设计。
+type: role
 skills:
   - ascendc-tiling-design
   - ascendc-npu-arch
   - ascendc-api-best-practices
   - ops-precision-standard
   - ascendc-docs-search
-permission:
-  edit: allow
-  read: allow
-  write: allow
-  glob: allow
-  webfetch: allow
-  external_directory: allow
 ---
 
 ## Role Layer（角色层）

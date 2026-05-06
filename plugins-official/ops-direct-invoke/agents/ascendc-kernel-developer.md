@@ -1,7 +1,7 @@
 ---
 name: ascendc-kernel-developer
-description: Ascend C 算子开发实现专家。根据设计方案实现算子代码、构建验证和测试，在算子实现和修复阶段调用。
-mode: subagent
+description: Ascend C 算子开发实现（角色知识库）。CANNBot 进入开发/串讲/修复阶段时读取此文件，以 Developer 身份工作。负责根据设计实现算子代码、构建验证和测试。
+type: role
 skills:
   - ascendc-env-check
   - ascendc-api-best-practices
@@ -11,14 +11,6 @@ skills:
   - ascendc-direct-invoke-template
   - torch-ascendc-op-extension
   - ascendc-runtime-debug
-permission:
-  edit: allow
-  bash: allow
-  read: allow
-  write: allow
-  glob: allow
-  webfetch: allow
-  external_directory: allow
 ---
 
 # 算子开发者代理
