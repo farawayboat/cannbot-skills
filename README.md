@@ -39,32 +39,32 @@
 
 ## ⚡️快速开始
 
-### 方式一：Plugin 安装（推荐）
+### 方式一：Plugin 安装
+
+支持 Claude Code、OpenCode。
 
 #### Claude Code
 
-```bash
-# 注册 marketplace（首次）
-/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
-# 安装 Ascend C 算子直调开发
-/plugin install ops-direct-invoke@cannbot
-# 或安装 PyPTO 算子开发
-/plugin install pypto-op-orchestrator@cannbot
-# 激活插件（加载 Skills/Agents/Hooks）
-/reload-plugins
-# 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
-# 方式 a：新开会话（推荐，自然触发 SessionStart）
-# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
-```
+| 步骤 | 命令 |
+|------|------|
+| 注册 marketplace（首次） | `/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git` |
+| 按场景安装 | 见下表 |
+| 激活 | `/reload-plugins` → 新开会话 或 `/clear` |
+
+| 场景 | 命令 |
+|------|------|
+| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `/plugin install ops-direct-invoke@cannbot` |
+| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | *暂无* |
+| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `/plugin install pypto-op-orchestrator@cannbot` |
+| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | *暂无* |
 
 #### OpenCode
 
-```bash
-# 项目级安装
-opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git
-# 全局安装（所有项目可用）
-opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git -g
-```
+| 步骤 | 命令 |
+|------|------|
+| 项目级安装 | `opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git` |
+| 全局安装 | 同上加 `-g` |
+| 自动安装 | 参照 [.opencode/INSTALL.md](.opencode/INSTALL.md) |
 
 安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
 ```json
@@ -79,50 +79,18 @@ opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git -g
 | `ops-direct-invoke`（默认） | 3 | 11 |
 | `pypto-op-orchestrator` | 3 | 8 |
 
-也可以让 OpenCode 自动安装：
-```bash
-Fetch and follow instructions from https://gitcode.com/cann/cannbot-skills/blob/.opencode/INSTALL.md
-```
-
-
 ### 方式二：脚本安装
 
-**Ascend C 算子开发**
-
-适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
-
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ops-direct-invoke
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
 ```
 
-详细说明见 [plugins-official/ops-direct-invoke/quickstart.md](plugins-official/ops-direct-invoke/quickstart.md)。
-
-**PyPTO 算子开发**
-
-```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/pypto-op-orchestrator
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [plugins-official/pypto-op-orchestrator/quickstart.md](plugins-official/pypto-op-orchestrator/quickstart.md)。
-
-**NPU 模型推理优化**
-
-适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
-
-```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/model/teams/infer-model-optimize-team
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [model/teams/infer-model-optimize-team/quickstart.md](model/teams/infer-model-optimize-team/quickstart.md)。
+| 场景 | 命令 | 文档 |
+|------|------|------|
+| [**AscendC Kernel<<<>>>直调**](plugins-official/ops-direct-invoke/quickstart.md) | `cd plugins-official/ops-direct-invoke && bash init.sh project <opencode\|claude\|trae>` | [quickstart](plugins-official/ops-direct-invoke/quickstart.md) |
+| [**AscendC 算子注册调用**](plugins-official/ops-registry-invoke/quickstart.md) | `cd plugins-official/ops-registry-invoke && bash init.sh project <opencode\|claude\|trae>` | [quickstart](plugins-official/ops-registry-invoke/quickstart.md) |
+| [**PyPTO 算子**](plugins-official/pypto-op-orchestrator/quickstart.md) | `cd plugins-official/pypto-op-orchestrator && bash init.sh project <opencode\|claude\|trae>` | [quickstart](plugins-official/pypto-op-orchestrator/quickstart.md) |
+| [**NPU 推理优化**](model/teams/infer-model-optimize-team/quickstart.md) | `cd model/teams/infer-model-optimize-team && bash init.sh project <opencode\|claude\|trae>` | [quickstart](model/teams/infer-model-optimize-team/quickstart.md) |
 
 ### 方式三：手动安装
 
