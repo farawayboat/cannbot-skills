@@ -47,7 +47,7 @@ FAKE_REPOS_CREATED=""
 # These are typically git-clone targets (asc-devkit, pypto, etc.).
 get_git_repo_names() {
     local init="$1"
-    grep -E 'ln -sfn.*"\$?CONFIG_ROOT/' "$init" 2>/dev/null | sed -E 's/.*CONFIG_ROOT\/([^"[:space:]]+).*/\1/' | grep -vxE 'AGENTS.md|workflows|agents|skills' | sort -u
+    grep -E 'ln -sfn.*"\$?CONFIG_ROOT/' "$init" 2>/dev/null | sed -E 's/.*CONFIG_ROOT\/([^"[:space:]]+).*/\1/' | grep -vxE 'AGENTS.md|workflows|agents|skills' | grep -v '^skills/' | sort -u
 }
 
 # Create fake repo directories to avoid network clones during tests
@@ -85,13 +85,13 @@ cleanup_team_artifacts() {
 
 get_expected_skill_count() {
     local skills
-    skills=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
+    skills=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" 2>/dev/null | head -1 | sed 's/.*="//;s/"$//' || true)
     echo "$skills" | wc -w
 }
 
 get_expected_agent_count() {
     local pattern
-    pattern=$(grep 'INCLUDED_AGENT_PATTERN=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
+    pattern=$(grep 'INCLUDED_AGENT_PATTERN=' "$INIT_SCRIPT" 2>/dev/null | head -1 | sed 's/.*="//;s/"$//' || true)
     local count=0
     for f in "$TEAM_DIR/agents/"*.md; do
         [ -f "$f" ] || continue
@@ -752,7 +752,7 @@ main() {
 
         EXPECTED_SKILL_COUNT=$(get_expected_skill_count)
         EXPECTED_AGENT_COUNT=$(get_expected_agent_count)
-        EXPECTED_SKILLS_LIST=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" | head -1 | sed 's/.*="//;s/"$//')
+        EXPECTED_SKILLS_LIST=$(grep 'INCLUDED_SKILLS=' "$INIT_SCRIPT" 2>/dev/null | head -1 | sed 's/.*="//;s/"$//' || true)
 
         echo "========================================"
         echo "  Team: $TEAM"

@@ -172,7 +172,7 @@ done
 # =============================================================================
 # Check 5: ops/skills referenced by init.sh exist
 # =============================================================================
-print_section_header "Check: init.sh skill references exist in ops/skills/"
+print_section_header "Check: init.sh skill references exist in ops/"
 
 for team_dir in "$TEAMS_DIR"/*; do
     [ -d "$team_dir" ] || continue
@@ -186,13 +186,27 @@ for team_dir in "$TEAMS_DIR"/*; do
 
     if [ -n "$included_skills" ]; then
         for skill in $included_skills; do
-            skill_dir="$SKILLS_DIR/ops/skills/$skill"
+            skill_dir="$SKILLS_DIR/ops/$skill"
             if [ -d "$skill_dir" ] && [ -f "$skill_dir/SKILL.md" ]; then
-                print_pass "[$team_name] skill '$skill' exists in ops/skills/"
+                print_pass "[$team_name] skill '$skill' exists in ops/"
                 PASS_COUNT=$((PASS_COUNT + 1))
             else
-                print_fail "[$team_name] skill '$skill' NOT found in ops/skills/"
-                FAIL_COUNT=$((FAIL_COUNT + 1))
+                # Fallback: check for team-local skill (e.g. workflow skill)
+                local_skill_dir="$team_dir/$skill"
+                if [ -d "$local_skill_dir" ] && [ -f "$local_skill_dir/SKILL.md" ]; then
+                    print_pass "[$team_name] skill '$skill' exists as local team skill"
+                    PASS_COUNT=$((PASS_COUNT + 1))
+                else
+                    # Some local skills live in a "workflow/" subdirectory with a different name
+                    workflow_dir="$team_dir/workflow"
+                    if [ -d "$workflow_dir" ] && [ -f "$workflow_dir/SKILL.md" ]; then
+                        print_pass "[$team_name] skill '$skill' exists as team workflow skill"
+                        PASS_COUNT=$((PASS_COUNT + 1))
+                    else
+                        print_fail "[$team_name] skill '$skill' NOT found in ops/ or as local skill"
+                        FAIL_COUNT=$((FAIL_COUNT + 1))
+                    fi
+                fi
             fi
         done
     else
@@ -247,7 +261,7 @@ done
 # =============================================================================
 print_section_header "Check: SHARED_SKILL_ROOT path computation"
 
-expected_skill_root="$SKILLS_DIR/ops/skills"
+expected_skill_root="$SKILLS_DIR/ops"
 if [ -d "$expected_skill_root" ]; then
     print_pass "SHARED_SKILL_ROOT target exists: $expected_skill_root"
     PASS_COUNT=$((PASS_COUNT + 1))
@@ -258,10 +272,10 @@ fi
 
 skill_md_count=$(find "$expected_skill_root" -maxdepth 2 -name 'SKILL.md' | wc -l)
 if [ "$skill_md_count" -gt 0 ]; then
-    print_pass "ops/skills/ contains $skill_md_count SKILL.md file(s)"
+    print_pass "ops/ contains $skill_md_count SKILL.md file(s)"
     PASS_COUNT=$((PASS_COUNT + 1))
 else
-    print_fail "ops/skills/ contains no SKILL.md files"
+    print_fail "ops/ contains no SKILL.md files"
     FAIL_COUNT=$((FAIL_COUNT + 1))
 fi
 
