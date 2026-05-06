@@ -4,7 +4,7 @@
 
 ### 【2026-04-29】
 #### 新特性 New Features
-- 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考
+- 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT / ST 样例和多芯片架构参考。
 
 ### 【2026-04-28】
 #### 新特性 New Features
@@ -12,7 +12,7 @@
 
 ### 【2026-04-25】
 #### 特性增强 Feature Enhancement
-- 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力。
+- 增强 ascendc-precision-debug 和 ascendc-runtime-debug 的调试能力。
 
 ### 【2026-04-24】 
 #### 新特性 New Features
@@ -20,7 +20,7 @@
 
 ### 【2026-04-23】
 #### 文档 Documentation
-- 【使用样例】在 Readme.md 新增 Skills 的使用样例。
+- 【使用样例】在 README.md 新增 Skills 的使用样例。
 
 ### 【2026-04-21】
 #### 问题修复 Bug Fix
@@ -28,21 +28,21 @@
 
 ### 【2026-04-20】
 #### 新特性 New Features
-- 【最佳实践，regbase】新增 regbase 配置最佳实践知识
-- 【工程实践】新增 add / div 算子 fp16 / bf16 → fp32 类型转换实践
+- 【最佳实践，regbase】新增 regbase 配置最佳实践知识。
+- 【工程实践】新增 add / div 算子 fp16 / bf16 → fp32 类型转换实践。
 #### 问题修复 Bug Fix
-- 【环境检查，env-check】修复 verify_environment.sh 设备计数返回 bug
-- 【目录重构】统一算子目录命名 (ops → operators)
+- 【环境检查，env-check】修复 verify_environment.sh 设备计数返回的bug。
+- 【目录重构】统一算子目录命名（ops → operators）。
 
 ### 【2026-04-18】
 #### 问题修复 Bug Fix
-- 【性能分析，ops-profiling】修复 ops-profiling 技能名称不一致问题
+- 【性能分析，ops-profiling】修复 ops-profiling 技能名称不一致的问题。
 
 ### 【2026-04-17】
 #### 新特性 New Features
-- 【测试开发，st-design】新增精度模式自动生成
-- 【Tiling 设计，tiling-design】完善 broadcast tiling 设计文档
-- 【代码检视，ops-direct-invoke】新增初始化脚本和快速入门指南，完善 CANNBot 代码检视环境的搭建与使用说明
+- 【测试开发，st-design】新增精度模式自动生成。
+- 【Tiling 设计，tiling-design】完善 broadcast tiling 设计文档。
+- 【代码检视，ops-direct-invoke】新增初始化脚本和快速入门指南，完善 CANNBot 代码检视环境的搭建与使用说明。
 
 ### 【2026-04-16】
 #### 新特性 New Features
@@ -66,17 +66,17 @@
 
 ### 【2026-04-14】
 #### 新特性 New Features
-- 【仿真，ops-simulator】新增Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
+- 【仿真，ops-simulator】新增 Ascend 950 仿真Skill：支持 Ascend 950 仿真，并且输出性能分析报告和流水线图。
 #### 特性增强 Feature Enhancement
 - 【UT单元测试，ascendc-ut-develop】支持针对 ops-transformer 算子仓的 UT、CSV 代码重构，分离数据与测试代码，提高调试效率。
-- 【aclnn 接口测试用例设计，ascendc-st-design】新增支持aclIntArray / aclFloatArray / aclBoolArray / aclScalarList / aclIntArray类型接口生成ST用例。
+- 【aclnn 接口测试用例设计，ascendc-st-design】新增支持 aclIntArray / aclFloatArray / aclBoolArray / aclScalarList / aclIntArray 类型接口生成ST用例。
 #### 问题修复 Bug Fix
-- 【算子直调，ops-direct-invoke】修改verify_environment.sh脚本，返回environment.json 固定为1的bug，应该按实际设备的npu count返回。
+- 【算子直调，ops-direct-invoke】修改 verify_environment.sh 脚本，返回 environment.json 固定为1的bug，应该按实际设备的 npu count 返回。
     
 
 ### 【2026-04-13】
 #### 新特性 New Features
-- 【Team调度】支持team级代码条例全量检视，review team 派发条例给代码检视。支持子agent 并行检视、验证，提升检视效果，降低上下文的压力。
+- 【Team调度】支持 Team 级代码条例全量检视，review team 派发条例给代码检视。支持子Agent 并行检视、验证，提升检视效果，降低上下文的压力。
 
 
 ### 【2026-04-10】
