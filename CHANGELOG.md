@@ -1,12 +1,30 @@
 ## 🔥 更新日志
+### 【2026-04-30】
+- 【代码仓库更名】https://gitcode.com/cann/skills 更名为 https://gitcode.com/cann/cannbot-skills ，原名称和路径可继续访问，建议使用新名称和路径。
 
 ### 【2026-04-29】
 #### 新特性 New Features
 - 【工程模板，registry-invoke-template】新增注册调用自定义算子工程模板 Skill，提供标准工程结构、代码模板、UT/ST 样例和多芯片架构参考
 
+### 【2026-04-28】
+#### 新特性 New Features
+- 【安装部署】新增支持TRAE安装。
+
+### 【2026-04-25】
+#### 特性增强 Feature Enhancement
+ — 增强 ascendc-precision-debug和ascendc-runtime-debug的调试能力。
+
+### 【2026-04-24】 
+#### 新特性 New Features
+— 新增 Ascend C 性能调优知识货架。
+
+### 【2026-04-23】
+#### 文档 Documentation
+— 【使用样例】在 Readme.md 新增 Skills 的使用样例。
+
 ### 【2026-04-21】
 #### 问题修复 Bug Fix
-- 【测试框架，tests】修复测试框架及识别到的多项校验问题，包括版本漂移自动恢复、文件内容质量检查等
+- 【测试框架，tests】修复测试框架及识别到的多项校验问题，包括版本漂移自动恢复、文件内容质量检查等。
 
 ### 【2026-04-20】
 #### 新特性 New Features
