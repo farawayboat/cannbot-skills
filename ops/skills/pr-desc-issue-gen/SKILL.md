@@ -109,7 +109,7 @@ license: MIT
 1. **解析链接**：提取 owner、repo、pr_number
 2. **判定模式**：按「模式识别」表，关键词优先；无关键词时按变更类型自动推断（**无 AskUserQuestion**）
 3. **获取 PR 详情**：调用 API 获取标题、描述、分支信息
-4. **克隆代码**：获取完整上下文（与 code-review skill 一致）
+4. **克隆代码**：获取完整上下文（与 ascendc-code-review PR 模式一致）
 5. **展示变更列表**：通过 git diff 展示文件修改列表，**直接进入下一步**（不再问"是否继续"）
 6. **查找模板**：获取仓库的 PR 模板和 Issue 模板，按「模式识别 · 自动决策」直接选定 Issue 模板，并在文本里说明所选模板与原因
 
@@ -230,7 +230,7 @@ git remote add fork https://gitcode.com/{fork_user}/{fork_repo}.git
 git fetch fork {head_ref}:pr_{pr_number}
 ```
 
-> 克隆、分支检出、merge-base 计算等操作详见 [git-operations](../git-operations/SKILL.md)
+> 克隆、分支检出、merge-base 计算等操作详见 [gitcode-foundation/references/git-clone-and-checkout.md](../gitcode-foundation/references/git-clone-and-checkout.md)
 
 ### 查找仓库模板
 

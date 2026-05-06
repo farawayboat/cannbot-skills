@@ -1,6 +1,6 @@
 ---
 name: ascendc-code-review
-description: Ascend C 代码检视技能。基于假设检验方法论对代码进行安全规范检视。当用户提供代码片段和检视规则描述时，可使用此技能进行代码检视，使用时必须明确提供：代码片段和检视规则描述。
+description: Ascend C 代码检视技能（含 GitCode PR 评审工作流）。基于假设检验方法论对代码进行安全规范检视。两种使用方式：(1) 代码片段模式 — 提供代码 + 检视规则描述时直接对片段做规则检视；(2) PR 模式 — 用户提供 GitCode PR 链接、提到 PR/review/代码审查/评审代码 等关键词时，按 references/pr/pr-workflow.md 的端到端流程克隆代码、加载规范、深度审查并将意见提交回 GitCode 评论行。
 ---
 
 # Ascend C 代码检视技能
@@ -165,3 +165,20 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 ### 输出格式
 
 详见：agents/ascendc-ops-reviewer/style/code_review_summary_style.txt
+
+---
+
+## PR 模式（GitCode 工作流）
+
+当用户给出的是 GitCode PR 链接（不是直接的代码片段）时，按 [references/pr/pr-workflow.md](references/pr/pr-workflow.md) 的端到端流程执行：解析 PR → 克隆并检出 PR 分支 → 展示变更列表 → 加载规范 → 深度审查 → 表格展示意见 → 用户确认 → 通过 GitCode API 逐条提交评论到代码行。
+
+PR 模式专属资料位于 `references/pr/` 子目录（仅含 PR 流程独有内容；C++ 安全/通用规范复用顶层 `references/cpp-secure.md` 与 `references/cpp-general.md`）：
+
+| 文件 | 说明 |
+|------|------|
+| [references/pr/pr-workflow.md](references/pr/pr-workflow.md) | 完整 7 步工作流（环境预检 → 提交评论） |
+| [references/pr/code-standards.md](references/pr/code-standards.md) | 通用代码规范（任何审查必读） |
+| [references/pr/review-templates.md](references/pr/review-templates.md) | 评论展示与提交格式 |
+| [references/pr/review-sufficiency.md](references/pr/review-sufficiency.md) | 审查充分性下限校验 |
+
+> 顶层 `references/cpp-secure.md` / `cpp-general.md` 是 Kernel 侧裁剪版（仅保留 Kernel 适用条款 + 增加 Kernel 侧说明）。PR 模式审查 Host/Tiling 代码命中超出 Kernel 子集的规则（文件 IO 权限、`atoi/atol`、`exit/atexit`、安全函数封装禁用等约 14 条 Tiling-only 规则）时，可在 git 历史中查阅原 `code-review` skill 的 cpp-secure 全集版本作为补充。

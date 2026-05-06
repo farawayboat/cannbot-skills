@@ -1,12 +1,6 @@
----
-name: code-review
-description: GitCode 代码审查工具。审查 PR 代码质量、安全性、规范性，并将问题评论提交到代码行。当用户提到 PR 链接、GitCode、review、代码审查、检查代码、看代码、评审代码时使用此 skill。即使未明确说"GitCode"，只要涉及 PR 链接或代码审查请求就触发。适用于 Ascend、算子、Kernel、API、测试代码 等 CANN 仓库的 PR 评审场景。
-license: MIT
----
+# GitCode PR 评审工作流
 
-# GitCode 代码审查
-
-审查 GitCode 平台的 PR 并提交 review 意见。
+审查 GitCode 平台的 PR 并提交 review 意见。本文件由 `ascendc-code-review` skill 在 PR 模式下使用，原 `code-review` skill 的完整内容已合并至此。
 
 ## 工作流程
 
@@ -27,7 +21,7 @@ license: MIT
 
 ## Step 0: 环境预检
 
-> 详见 [gitcode-foundation/references/env-check.md](../gitcode-foundation/references/env-check.md)
+> 详见 [gitcode-foundation/references/env-check.md](../../../gitcode-foundation/references/env-check.md)
 
 执行时机：用户给出 PR 链接后、解析任何业务字段前，立即执行。
 
@@ -46,7 +40,7 @@ license: MIT
 
 从 PR 链接提取信息并获取详情。
 
-> URL 格式识别与解析详见 [gitcode-foundation/references/url-parsing.md](../gitcode-foundation/references/url-parsing.md)
+> URL 格式识别与解析详见 [gitcode-foundation/references/url-parsing.md](../../../gitcode-foundation/references/url-parsing.md)
 
 通过 API 获取 PR 详情：
 ```bash
@@ -55,7 +49,7 @@ curl 'https://api.gitcode.com/api/v5/repos/{owner}/{repo}/pulls/{number}?access_
 
 需要关注的关键字段：`head.ref`（源分支）、`base.ref`（目标分支）、`head.sha`（最新 commit）、`state`（状态）、`mergeable`（是否可合并）。
 
-> 错误处理详见 [gitcode-foundation/references/gitcode-api.md](../gitcode-foundation/references/gitcode-api.md)
+> 错误处理详见 [gitcode-foundation/references/gitcode-api.md](../../../gitcode-foundation/references/gitcode-api.md)
 
 ---
 
@@ -80,7 +74,7 @@ git fetch fork {head_ref}:pr_{pr_number}
 
 **禁止**使用 API（`contents/`、`git/blobs/`、`raw.gitcode.com`）获取文件内容。这些方式需要手动 base64 解码、无法获取完整仓库上下文、且行号与 PR 分支版本可能不一致。
 
-> 克隆、分支检出、merge-base 计算等操作的更多细节详见 [git-operations](../git-operations/SKILL.md)
+> 克隆、分支检出、merge-base 计算等操作的更多细节详见 [gitcode-foundation/references/git-clone-and-checkout.md](../../../gitcode-foundation/references/git-clone-and-checkout.md)
 
 ---
 
@@ -143,20 +137,20 @@ git diff --name-status $MERGE_BASE pr_{pr_number}
 
 | 触发条件 | 文档 | 加载方式 |
 |----------|------|----------|
-| 任何审查 | [references/code-standards.md](references/code-standards.md)（254 行）| 整文件读 |
-| 含 `.cpp/.h/.cc` 文件 | [references/cpp-secure.md](references/cpp-secure.md)（691 行）| 先 `offset=0, limit=66`（快速索引）；再按命中条目跳读 |
-| 含 `.cpp/.h/.cc` 文件 | [references/cpp-general.md](references/cpp-general.md)（460 行）| 先 `offset=0, limit=80`（快速索引）；再按命中条目跳读 |
-| 含 `.cpp/.h/.cc` 文件 + 风格分歧明显 | [references/cpp-style.md](references/cpp-style.md)（404 行）| 先 `offset=0, limit=80`（快速索引）；纯 NPU kernel 改动可跳过 |
-| 含 `.py` 文件 | [references/python-secure.md](references/python-secure.md)（213 行）| 整文件读 |
-| Host 侧构建脚本（CMake、链接选项）| [references/compile-secure.md](references/compile-secure.md)（248 行）| 整文件读 |
+| 任何审查 | [code-standards.md](code-standards.md)（254 行）| 整文件读 |
+| 含 `.cpp/.h/.cc` 文件 | [../cpp-secure.md](../cpp-secure.md)（890 行，Kernel 侧裁剪版）| 先 `offset=0, limit=66`（快速索引）；再按命中条目跳读。**注**：原 PR 全集版含 ~14 条 Tiling-only 规则（文件 IO、`atoi/atol`、`exit/atexit` 等）；Host/Tiling 代码命中相关风险时，以 git 历史中的全集版为准 |
+| 含 `.cpp/.h/.cc` 文件 | [../cpp-general.md](../cpp-general.md)（442 行）| 先 `offset=0, limit=80`（快速索引）；再按命中条目跳读 |
+| 含 `.cpp/.h/.cc` 文件 + 风格分歧明显 | [../cpp-style.md](../cpp-style.md)（404 行）| 先 `offset=0, limit=80`（快速索引）；纯 NPU kernel 改动可跳过 |
+| 含 `.py` 文件 | [../python-secure.md](../python-secure.md)（213 行）| 整文件读 |
+| Host 侧构建脚本（CMake、链接选项）| [../compile-secure.md](../compile-secure.md)（248 行）| 整文件读 |
 
 #### 3. 领域规范（按代码特征识别后委托到专项 skill）
 
 | 代码特征 | 领域 | 委托处理 |
 |----------|------|----------|
-| `__aicore__`、`__global__`、`GM_ADDR`、`LocalTensor`、`GlobalTensor`、`TPipe`、`DataCopy`、`Matmul`、`AscendC` | AscendC 算子 | [ascendc-code-review](../ascendc-code-review/SKILL.md) |
+| `__aicore__`、`__global__`、`GM_ADDR`、`LocalTensor`、`GlobalTensor`、`TPipe`、`DataCopy`、`Matmul`、`AscendC` | AscendC 算子 | [ascendc-code-review](../../SKILL.md) |
 
-**处理策略**：code-review 只做通用语言/安全规范检查。当识别到 AscendC 算子代码时，对该类文件**改用 [ascendc-code-review](../ascendc-code-review/SKILL.md) skill 进行专项检视**（其内部按假设检验方法系统化覆盖数据流、同步、API 用法、性能、编译、TOPK 等维度）；必要时再用 [ascendc-api-best-practices](../ascendc-api-best-practices/SKILL.md) 与 [ascendc-docs-search](../ascendc-docs-search/SKILL.md) 查阅 API 行为语义。
+**处理策略**：code-review 只做通用语言/安全规范检查。当识别到 AscendC 算子代码时，对该类文件**改用 [ascendc-code-review](../../SKILL.md) skill 进行专项检视**（其内部按假设检验方法系统化覆盖数据流、同步、API 用法、性能、编译、TOPK 等维度）；必要时再用 [ascendc-api-best-practices](../../../ascendc-api-best-practices/SKILL.md) 与 [ascendc-docs-search](../../../ascendc-docs-search/SKILL.md) 查阅 API 行为语义。
 
 **重要**：领域规范与通用规范**同时执行**——委托 ascendc-code-review 完成领域检查后，code-review 本身仍需对同一文件完成 C++/Python 通用规范检查（§2 表中的条目），不可因有专项 skill 就跳过通用检视。
 
@@ -235,14 +229,14 @@ git diff --name-status $MERGE_BASE pr_{pr_number}
 
 审查中如果 Step 4 加载的通用规范文档未覆盖某个 AscendC API 约束或行为语义（参数类型限制、返回值语义、架构支持矩阵等），按成本递增查阅：
 
-1. **先查 [ascendc-api-best-practices](../ascendc-api-best-practices/SKILL.md)**：该 skill 的 references/ 目录整理了按主题划分的 API 速查（arithmetic / buffer / datacopy / pipeline / precision / reduce / repeat-limits / restrictions 等），先在此定位。
-2. **再调用 [ascendc-docs-search](../ascendc-docs-search/SKILL.md)**：当 best-practices 未覆盖时，用该 skill 检索 CANN 官方 PDF / 在线文档。
+1. **先查 [ascendc-api-best-practices](../../../ascendc-api-best-practices/SKILL.md)**：该 skill 的 references/ 目录整理了按主题划分的 API 速查（arithmetic / buffer / datacopy / pipeline / precision / reduce / repeat-limits / restrictions 等），先在此定位。
+2. **再调用 [ascendc-docs-search](../../../ascendc-docs-search/SKILL.md)**：当 best-practices 未覆盖时，用该 skill 检索 CANN 官方 PDF / 在线文档。
 
 禁止凭记忆或推测判断 AscendC API 语义。优先使用英文关键词搜索（如 `DataCopy` 而非 `数据搬运`），API 名称在官方文档中以英文出现。
 
 ### 审查充分性检查
 
-完成所有文件审查后，需要检查审查是否足够充分。详细规则见 [references/review-sufficiency.md](references/review-sufficiency.md)。
+完成所有文件审查后，需要检查审查是否足够充分。详细规则见 [review-sufficiency.md](review-sufficiency.md)。
 
 简要说明：
 - **业务代码**（非测试文件）：评论数需 ≥ `ceil(业务代码新增行数 / 100) × 2`
@@ -290,7 +284,7 @@ GitCode API 的 `position` 参数是**PR 分支版本文件中的绝对行号（
 
 ## Step 6: 展示审查意见
 
-展示格式和规范详见 [references/review-templates.md](references/review-templates.md)。
+展示格式和规范详见 [review-templates.md](review-templates.md)。
 
 ### 展示表格格式
 
@@ -334,7 +328,7 @@ GitCode API 的 `position` 参数是**PR 分支版本文件中的绝对行号（
 
 ## Step 7: 提交评论
 
-API 详细文档见 [gitcode-foundation/references/gitcode-api.md](../gitcode-foundation/references/gitcode-api.md)。
+API 详细文档见 [gitcode-foundation/references/gitcode-api.md](../../../gitcode-foundation/references/gitcode-api.md)。
 
 提交内容必须与 Step 6 表格中「评论内容」列完全一致，按严重程度排序（高 → 中 → 低），逐条提交并验证每条成功。
 
@@ -344,7 +338,7 @@ API 详细文档见 [gitcode-foundation/references/gitcode-api.md](../gitcode-fo
 
 ## 日志记录要求
 
-> 日志命名与基础规范详见 [gitcode-foundation/references/logging-conventions.md](../gitcode-foundation/references/logging-conventions.md)
+> 日志命名与基础规范详见 [gitcode-foundation/references/logging-conventions.md](../../../gitcode-foundation/references/logging-conventions.md)
 
 日志中记录的检视意见必须与展示表格、提交到 GitCode 的评论逐字一致、条数完全对应，包括行号、文件路径、严重程度、评论内容。
 
@@ -373,7 +367,7 @@ API 详细文档见 [gitcode-foundation/references/gitcode-api.md](../gitcode-fo
 
 ## Token 配置
 
-> Token 在 Step 0 环境预检中获取并验证，详见 [gitcode-foundation/references/env-check.md](../gitcode-foundation/references/env-check.md) 与 [gitcode-foundation/references/token-config.md](../gitcode-foundation/references/token-config.md)
+> Token 在 Step 0 环境预检中获取并验证，详见 [gitcode-foundation/references/env-check.md](../../../gitcode-foundation/references/env-check.md) 与 [gitcode-foundation/references/token-config.md](../../../gitcode-foundation/references/token-config.md)
 
 ---
 

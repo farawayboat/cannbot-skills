@@ -44,14 +44,14 @@
 > export GITCODE_TOKEN=********************
 > ```
 >
-> `git-operations`、`gitcode-foundation` 为内部参考型 skill（Git / GitCode API / URL 解析 / Token / 日志规范等共享文档），由下列面向用户的 skill 自动引用，无需直接调用。
+> `gitcode-foundation` 为内部参考型 skill（Git / GitCode API / URL 解析 / Token / 日志规范等共享文档），由下列面向用户的 skill 自动引用，无需直接调用。
 
-### code-review
+### ascendc-code-review（PR 模式）
 
-对 GitCode PR 进行代码检视，并将意见逐条提交到评论行。
+对 GitCode PR 进行代码检视，并将意见逐条提交到评论行。原 `code-review` skill 已合并至 `ascendc-code-review`，PR 工作流参见 [references/pr/pr-workflow.md](../ops/skills/ascendc-code-review/references/pr/pr-workflow.md)。
 
 ```
-请使用 code-review 技能，对下列 PR 进行检视：
+请使用 ascendc-code-review 技能，对下列 PR 进行检视：
 
 【PR 链接】https://gitcode.com/cann/ops-math/pull/1198
 【重点关注】正确性 / 安全性 / 性能 / 可维护性
@@ -60,13 +60,13 @@
 也可用简写触发：
 
 ```
-/code-review https://gitcode.com/cann/ops-math/pull/1198 检视代码
+/ascendc-code-review https://gitcode.com/cann/ops-math/pull/1198 检视代码
 ```
 
 **使用建议**：
 
 - PR 链接支持 `pull/{n}` 与 `merge_requests/{n}` 两种形式，skill 内部自动识别。
-- 当变更包含 AscendC 算子代码（`__aicore__` / `GM_ADDR` / `LocalTensor` 等特征）时，code-review 会委托 [ascendc-code-review](../ops/skills/ascendc-code-review/SKILL.md) 做领域专项检视；通用 C++ / Python / CMake 规范仍在 code-review 内完成，二者并行不冲突。
+- 通用 C++ / Python / CMake 规范走 `references/pr/` 下的 PR 视角全集；变更涉及 AscendC 算子代码（`__aicore__` / `GM_ADDR` / `LocalTensor` 等特征）时，复用本 skill 顶层 `references/` 的 Kernel 侧规则做领域专项检视，二者并行不冲突。
 - 评论展示阶段会通过 AskUserQuestion 请求最终确认，确认前不会提交任何评论；如需仅本地生成不提交，选择"取消提交（仅保留本地日志）"。
 
 ### pr-desc-issue-gen

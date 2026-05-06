@@ -54,7 +54,7 @@ curl 'https://api.gitcode.com/api/v5/repos/{owner}/{repo}/pulls/{number}/files?a
 ```
 
 > **注意**：此 API 可能返回认证错误（`Invalid header parameter: private-token, required`）。
-> **推荐替代方案**：使用 git 命令获取变更文件，详见 [git-operations skill](../../git-operations/SKILL.md)。
+> **推荐替代方案**：使用 git 命令获取变更文件，详见 [git-diff-and-changes.md](git-diff-and-changes.md)。
 
 **返回字段（每个文件）**：
 
