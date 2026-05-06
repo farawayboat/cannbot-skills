@@ -391,7 +391,7 @@ cp -rf "${ORIGIN_OUTPUT_DIR}" "${EXAMPLE_DIR}/output"
    若原工程另有 `params.txt`、`run.sh` 或 case 配置,优先使用这些实际生成数据时落盘的参数,不得猜 shape、dtype 或 attr。
 
 3. **生成 `example/CMakeLists.txt`**  
-   CMake 模板见 [reference.md](reference.md#examplecmakeliststxt)。必须生成可执行文件 `opapi_test`,并链接 `ascendcl`、`cust_opapi`、`acl_op_compiler`、`nnopbase`。
+   CMake 模板见 [reference.md](reference.md#examplecmakeliststxt)。必须生成可执行文件 `opapi_test`,通过 `ASCEND_CUSTOM_PATH` 或 `/usr/local/Ascend/cann` 定位 CANN,并显式链接 `libascendcl.so`、`libnnopbase.so`、`libopapi_math.so`、`libopapi_nn.so`、`libcust_opapi.so`。
 
 4. **编译并运行 `opapi_test`**  
 

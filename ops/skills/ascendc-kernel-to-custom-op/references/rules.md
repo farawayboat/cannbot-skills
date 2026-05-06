@@ -624,7 +624,7 @@
   - 输入源固定为原直调工程输入目录(如 `rms_norm/input`),不得重新随机生成输入。若需维度/dtype/attr,从原直调的 `scripts/gen_data.py`、`run.sh`、`main` 或配置文件抽取。例如 RmsNorm 从 `gen_data.py` 读取 `rows` / `cols` / `epsilon` / `dtype`、`input_x.bin` / `input_gamma.bin`、`golden_y.bin` / `golden_rstd.bin` 以及 32B 对齐规则。
   - `main.cpp` 必须参考 `rms_norm_verify_project_20260425_181328/example/main.cpp` 的关键结构:ACL 初始化 → 读 `.bin` → 创建 `aclTensor` → `aclnn<Op>GetWorkspaceSize` → `aclnn<Op>` → `aclrtSynchronizeStream` → device 输出拷回 host → 写 `.bin`。
   - aclnn 接口名按算子名拼接:`<Op>` 大驼峰 → `aclnn<Op>GetWorkspaceSize` + `aclnn<Op>`。示例:`RmsNorm` → `aclnnRmsNormGetWorkspaceSize` / `aclnnRmsNorm`。头文件通常为 `aclnn_<op>.h`,但以实际安装后的 custom op api 头为准。
-  - `CMakeLists.txt` 参考 [reference.md](reference.md) 的 `example/CMakeLists.txt`,必须生成 `opapi_test`,include custom op api 头路径,并链接 `ascendcl` / `cust_opapi` / `acl_op_compiler` / `nnopbase`。
+  - `CMakeLists.txt` 参考 [reference.md](reference.md) 的 `example/CMakeLists.txt`,必须生成 `opapi_test`,通过 `ASCEND_CUSTOM_PATH` 或 `/usr/local/Ascend/cann` 定位 CANN,include `${ASCEND_PATH}/include`、`${ASCEND_PATH}/include/aclnn` 和 custom op api 头路径,并显式链接 `libascendcl.so` / `libnnopbase.so` / `libopapi_math.so` / `libopapi_nn.so` / `libcust_opapi.so`。
   - 固定执行方式:
     ```bash
     cd <VerifyProjectDir>/example

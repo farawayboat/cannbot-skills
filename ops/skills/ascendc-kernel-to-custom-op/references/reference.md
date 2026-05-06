@@ -480,50 +480,45 @@ ret = aclnnRmsNorm(workspaceAddr, workspaceSize, executor, stream);
 参考 `rms_norm_verify_project_20260425_181328/example/CMakeLists.txt`:
 
 ```cmake
-cmake_minimum_required(VERSION 3.5.1)
-project(opapi_test)
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 
-add_compile_options(-std=c++17)
-add_compile_options(-O0 -g -fpermissive)
+cmake_minimum_required(VERSION 3.14)
+
+project(ACLNN_EXAMPLE)
+
+add_compile_options(-std=c++11)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "./bin")
+set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall")
+set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O2 -Wall")
 
-set(INC_PATH $ENV{DDK_PATH})
-if (NOT DEFINED ENV{DDK_PATH})
-    set(INC_PATH "/usr/local/Ascend/ascend-toolkit/latest")
+add_executable(opapi_test
+    main.cpp
+)
+
+if(NOT "$ENV{ASCEND_CUSTOM_PATH}" STREQUAL "")
+    set(ASCEND_PATH $ENV{ASCEND_CUSTOM_PATH})
+else()
+    set(ASCEND_PATH "/usr/local/Ascend/cann")
 endif()
 
-set(CUST_PKG_PATH "${INC_PATH}/opp/vendors/customize/op_api")
-
-set(LIB_PATH $ENV{NPU_HOST_LIB})
-if (NOT DEFINED ENV{NPU_HOST_LIB})
-    set(LIB_PATH "/usr/local/Ascend/ascend-toolkit/latest/acllib/lib64/stub/")
-    set(LIB_PATH1 "/usr/local/Ascend/ascend-toolkit/latest/atc/lib64/stub/")
-endif()
+set(INCLUDE_BASE_DIR "${ASCEND_PATH}/include")
 
 include_directories(
-    ${INC_PATH}/runtime/include
-    ${INC_PATH}/atc/include
-    ${CUST_PKG_PATH}/include
+    ${INCLUDE_BASE_DIR}
+    ${INCLUDE_BASE_DIR}/aclnn
     /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api/include/
 )
 
-link_directories(
-    ${LIB_PATH}
-    ${LIB_PATH1}
-    ${CUST_PKG_PATH}/lib
-    /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api/lib/
+target_link_libraries(opapi_test PRIVATE
+    ${ASCEND_PATH}/lib64/libascendcl.so
+    ${ASCEND_PATH}/lib64/libnnopbase.so
+    ${ASCEND_PATH}/lib64/libopapi_math.so
+    ${ASCEND_PATH}/lib64/libopapi_nn.so
+    /usr/local/Ascend/ascend-toolkit/latest/opp/vendors/customize/op_api/lib/libcust_opapi.so
 )
 
-add_executable(opapi_test main.cpp)
-
-target_link_libraries(opapi_test
-    ascendcl
-    cust_opapi
-    acl_op_compiler
-    nnopbase
-    stdc++
-)
+install(TARGETS opapi_test DESTINATION ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
 ```
 
 ### 编译运行命令
