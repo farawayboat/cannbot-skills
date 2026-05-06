@@ -39,92 +39,38 @@
 
 ## ⚡️快速开始
 
-### 方式一：Plugin 安装（推荐）
+Plugin 安装或脚本安装，按场景选择对应插件/路径。
 
-#### Claude Code
+### 公共准备（仅需一次）
 
 ```bash
-# 注册 marketplace（首次）
+# Claude Code：注册 marketplace
 /plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
-# 安装 Ascend C 算子直调开发
-/plugin install ops-direct-invoke@cannbot
-# 或安装 PyPTO 算子开发
-/plugin install pypto-op-orchestrator@cannbot
-# 激活插件（加载 Skills/Agents/Hooks）
-/reload-plugins
-# 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
-# 方式 a：新开会话（推荐，自然触发 SessionStart）
-# 方式 b：在当前会话中执行 /clear（会清空当前对话历史）
-```
 
-#### OpenCode
-
-```bash
-# 项目级安装
+# OpenCode：安装插件源
 opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git
-# 全局安装（所有项目可用）
-opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git -g
-```
 
-安装后重启 OpenCode。按 Team 精简安装需编辑 `.opencode/opencode.json`：
-```json
-{
-  "plugin": [["cannbot@git+https://gitcode.com/cann/cannbot-skills.git", {"team": "ops-direct-invoke"}]]
-}
-```
-
-| Team | Agents | Skills |
-|------|--------|--------|
-| `all` | 8 | 25 |
-| `ops-direct-invoke`（默认） | 3 | 11 |
-| `pypto-op-orchestrator` | 3 | 8 |
-
-也可以让 OpenCode 自动安装：
-```bash
-Fetch and follow instructions from https://gitcode.com/cann/cannbot-skills/blob/.opencode/INSTALL.md
-```
-
-
-### 方式二：脚本安装
-
-**Ascend C 算子开发**
-
-适用于 Ascend C 算子直调开发场景，自动安装 Skills、配置文件及 asc-devkit 工具包。
-
-```bash
+# 脚本安装：克隆仓库
 git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/ops-direct-invoke
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
 ```
 
-详细说明见 [plugins-official/ops-direct-invoke/quickstart.md](plugins-official/ops-direct-invoke/quickstart.md)。
+> OpenCode 可指定 Team 精简安装，编辑 `.opencode/opencode.json`：`{"plugin": [["cannbot@...", {"team": "ops-direct-invoke"}]]}`
+>
+> OpenCode 也支持自动安装：参照 [.opencode/INSTALL.md](.opencode/INSTALL.md) 中的说明操作。
 
-**PyPTO 算子开发**
+### 按场景安装
 
-```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/plugins-official/pypto-op-orchestrator
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
+| 场景 | 插件 | 脚本目录 | 快速入门 |
+|------|------|---------|---------|
+| **Kernel `<<<>>>` 直调** — 独立可编译运行的 Kernel 工程 | `ops-direct-invoke@cannbot` | `plugins-official/ops-direct-invoke` | [→](plugins-official/ops-direct-invoke/quickstart.md) |
+| **算子注册调用** — aclnn/GEIR 接入，含 Kernel + UT/ST | *暂无* | `plugins-official/ops-registry-invoke` | [→](plugins-official/ops-registry-invoke/quickstart.md) |
+| **PyPTO 算子** — 需求 → 设计 → 实现 → 精度 → 性能 | `pypto-op-orchestrator@cannbot` | `plugins-official/pypto-op-orchestrator` | [→](plugins-official/pypto-op-orchestrator/quickstart.md) |
+| **NPU 推理优化** — 迁移适配 → 并行 → KVCache → 融合 → 图模式 | *暂无* | `model/teams/infer-model-optimize-team` | [→](model/teams/infer-model-optimize-team/quickstart.md) |
 
-详细说明见 [plugins-official/pypto-op-orchestrator/quickstart.md](plugins-official/pypto-op-orchestrator/quickstart.md)。
+- **Plugin**：`/plugin install <插件名>@cannbot` → `/reload-plugins` → 新开会话或 `/clear` 激活
+- **脚本**：`cd cannbot-skills/skills/<脚本目录> && bash init.sh project <opencode|claude|trae>`
 
-**NPU 模型推理优化**
-
-适用于 PyTorch 模型的昇腾 NPU 推理性能优化场景。
-
-```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd skills/model/teams/infer-model-optimize-team
-bash init.sh project opencode   # OpenCode 用户（默认）
-bash init.sh project claude     # Claude Code 用户
-```
-
-详细说明见 [model/teams/infer-model-optimize-team/quickstart.md](model/teams/infer-model-optimize-team/quickstart.md)。
-
-### 方式三：手动安装
+### 手动安装
 
 仅安装 Skills 和 Agents，适用于自定义配置场景。
 
