@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "timestamp": "2026-05-07T17:06:56+08:00",
+  "timestamp": "2026-05-07T17:23:34+08:00",
   "skills": {"ascendc-api-best-practices":"62fe9918b18b1041","ascendc-code-review":"245f60e7edb22795","ascendc-direct-invoke-template":"4e5fe3239cf55028","ascendc-docs-search":"bbf5a7bdeee242a6","ascendc-env-check":"6cbbfe7768eefd4b","ascendc-npu-arch":"0e1c7b070598ccef","ascendc-precision-debug":"3d639a0b269292aa","ascendc-runtime-debug":"0bfec3d0a471e025","ascendc-tiling-design":"fb62fdcedb567693","ops-precision-standard":"1b941c59415a72c0","ops-profiling":"89b0f2a693ce1ee4","torch-ascendc-op-extension":"238cf17e778e1b15"},
   "agents": {"ascendc-kernel-architect":"62b21bc5312dbf46","ascendc-kernel-developer":"18d907e6a2116155","ascendc-kernel-reviewer":"4b8db37b5c641354"}
 }

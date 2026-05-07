@@ -81,11 +81,13 @@ for dep_name in team_entry.get("dependencies", []):
         skill_file = os.path.normpath(
             os.path.join("${SKILLS_DIR}", source, skill_dir, "SKILL.md"))
         if os.path.isfile(skill_file):
+            rel = os.path.relpath(skill_file, "${SKILLS_DIR}")
             r = subprocess.run(
-                ["git", "-C", "${SKILLS_DIR}", "hash-object", skill_file],
+                ["git", "-C", "${SKILLS_DIR}", "ls-tree", "HEAD", rel],
                 capture_output=True, text=True)
-            if r.returncode == 0:
-                h = r.stdout.strip()[:16]
+            if r.returncode == 0 and r.stdout.strip():
+                # git ls-tree output: <mode> <type> <hash>\t<path>
+                h = r.stdout.strip().split()[2][:16]
                 print(f"{skill_dir}:{h}")
 PYEOF
 }
