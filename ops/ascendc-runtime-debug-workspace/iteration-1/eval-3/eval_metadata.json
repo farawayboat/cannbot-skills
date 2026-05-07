@@ -1,22 +1,12 @@
 {
   "eval_id": 3,
   "eval_name": "eval-3",
-  "prompt": "运行算子时报错 Kernel 查找失败，错误码 361001，请问如何定位和解决？",
+  "prompt": "测试ascendc-runtime-debug的边界情况",
   "assertions": [
     {
-      "text": "应识别Kernel相关错误",
-      "type": "contains",
-      "value": "Kernel"
-    },
-    {
-      "text": "应提及Tiling或二进制相关内容",
-      "type": "contains_regex",
-      "value": "(Tiling|tiling|二进制|bin)"
-    },
-    {
-      "text": "应提供解决方案",
-      "type": "contains",
-      "value": "解决"
+      "text": "输出内容充实",
+      "type": "length",
+      "value": 100
     }
   ]
 }

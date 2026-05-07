@@ -1,13 +1,13 @@
 # Skill Benchmark: ascendc-runtime-debug
 
 **Model**: <model-name>
-**Date**: 2026-05-07T16:32:56Z
+**Date**: 2026-05-07T17:45:45Z
 **Evals**: 1, 2, 3, 4, 5 (3 runs each per configuration)
 
 ## Summary
 
 | Metric | With Skill | Without Skill | Delta |
 |--------|------------|---------------|-------|
-| Pass Rate | 67% ± 17% | 75% ± 9% | -0.08 |
-| Time | 141.8s ± 44.7s | 145.9s ± 22.2s | -4.1s |
-| Tokens | 251 ± 67 | 354 ± 147 | -103 |
+| Pass Rate | 92% ± 11% | 92% ± 11% | +0.00 |
+| Time | 157.0s ± 67.8s | 124.8s ± 31.7s | +32.2s |
+| Tokens | 1257 ± 2260 | 1306 ± 1346 | -48 |

@@ -1,22 +1,22 @@
 {
   "eval_id": 4,
   "eval_name": "eval-4",
-  "prompt": "算子运行超时了，报错 561xxx 系列错误码，如何分析 plog 日志定位问题？",
+  "prompt": "如何通过plog日志分析算子运行时的内存越界问题？plog日志路径是 /var/log/npu/slog/plog/",
   "assertions": [
     {
-      "text": "应提及超时问题",
-      "type": "contains",
-      "value": "超时"
-    },
-    {
-      "text": "应提及plog日志分析",
+      "text": "应提及plog日志",
       "type": "contains",
       "value": "plog"
     },
     {
-      "text": "应提供日志分析方法",
+      "text": "应提及内存越界分析",
       "type": "contains",
-      "value": "日志"
+      "value": "内存"
+    },
+    {
+      "text": "应提供分析步骤或方法",
+      "type": "contains",
+      "value": "分析"
     }
   ]
 }

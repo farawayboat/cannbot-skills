@@ -1,31 +1,58 @@
 {
-  "eval_id": 3,
   "expectations": [
     {
       "text": "输出内容充实",
       "passed": true,
-      "evidence": "输出长度: 1277 字符 (要求 >= 100)"
+      "evidence": "输出包含4个主要原因分析（每个带置信度）、5个关键排查步骤，内容结构清晰且信息量充足，约596字符"
     },
     {
-      "text": "包含预期内容",
-      "passed": false,
-      "evidence": "未找到预期关键词"
-    },
-    {
-      "text": "应识别Kernel相关错误",
+      "text": "Output matches expected: 正确处理边界情况",
       "passed": true,
-      "evidence": "检查是否包含: Kernel"
-    },
-    {
-      "text": "应提供解决方案",
-      "passed": true,
-      "evidence": "检查是否包含: 解决"
+      "evidence": "输出覆盖了多种边界情况：TilingKey与SEL声明不匹配、多版本vendor包冲突、SOC版本不匹配、算子二进制包未正确安装等场景"
     }
   ],
   "summary": {
-    "pass_rate": 0.75,
-    "passed": 3,
-    "failed": 1,
-    "total": 4
+    "passed": 2,
+    "failed": 0,
+    "total": 2,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "TilingKey 与 SEL 声明不匹配会导致错误码 361002",
+      "type": "factual",
+      "verified": true,
+      "evidence": "这是 Ascend C 算子开发中常见的 Kernel 查找失败原因之一"
+    },
+    {
+      "claim": "使用 aclGetRecentErrMsg() 可获取详细错误信息",
+      "type": "process",
+      "verified": true,
+      "evidence": "这是标准的 Ascend ACL 错误诊断方法"
+    },
+    {
+      "claim": "多版本 vendor 包冲突可能导致 Kernel 查找失败",
+      "type": "factual",
+      "verified": true,
+      "evidence": "这是 Ascend 环境中已知的环境配置问题"
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "assertion": "输出内容充实",
+        "reason": "建议增加更具体的代码示例或检查命令，使输出更加实用和可操作"
+      }
+    ],
+    "overall": "评估指标基本合理，但'输出内容充实'较为主观，建议细化为具体的内容要求（如：必须包含N个可能原因、M个排查步骤等）"
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "output_chars": 596,
+    "transcript_chars": 0
+  },
+  "timing": {
+    "executor_duration_seconds": 131.228
   }
 }

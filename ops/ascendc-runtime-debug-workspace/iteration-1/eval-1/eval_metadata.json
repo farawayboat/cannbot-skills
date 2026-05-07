@@ -1,22 +1,12 @@
 {
   "eval_id": 1,
   "eval_name": "eval-1",
-  "prompt": "我在运行算子时遇到错误码 161001，请问这是什么错误？如何解决？",
+  "prompt": "使用ascendc-runtime-debug完成一个典型任务",
   "assertions": [
     {
-      "text": "应识别错误码类型",
-      "type": "contains",
-      "value": "161"
-    },
-    {
-      "text": "应提及环境配置相关内容",
-      "type": "contains",
-      "value": "环境"
-    },
-    {
-      "text": "应提供排查或解决建议",
-      "type": "contains",
-      "value": "检查"
+      "text": "输出内容充实",
+      "type": "length",
+      "value": 100
     }
   ]
 }

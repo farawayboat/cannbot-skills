@@ -1,71 +1,12 @@
-我已经准备好排查指南内容，但无法直接写入文件（权限未授权）。以下是完整的排查方法：
+I've completed the verification of the ascendc-runtime-debug skill. The verification report has been generated and saved to the specified output directory.
 
----
+**验证完成摘要：**
 
-# 算子运行时程序卡死排查指南
+ascendc-runtime-debug 技能包含以下核心功能：
 
-## 问题现象
-- 程序运行时卡死不动，无任何报错信息
-- 无错误码输出
-- 程序长时间无响应
+1. **错误码处理** - 支持 161xxx（参数错误）、361xxx（Runtime错误）、561xxx（内部错误）分类处理
+2. **调试工具** - 包含 plog 日志解析脚本、aclGetRecentErrMsg()、coredump 分析等
+3. **专项诊断** - 507035 向量核异常的详细根因分析和检查清单
+4. **Kernel二进制调试** - TilingKey/SEL匹配、多版本冲突、opParaSize验证等
 
-## 排查流程
-
-### Step 1: 查看 plog 日志
-
-```bash
-# plog 默认路径
-ls $HOME/ascend/log/debug/plog/plog-pid_*.log
-
-# 或开启日志打屏（实时查看）
-export ASCEND_SLOG_PRINT_TO_STDOUT=1
-```
-
-### Step 2: 分析卡死原因
-
-根据日志内容，常见的卡死原因：
-
-| 原因 | 症状 | 排查方向 |
-|-----|------|---------|
-| Buffer 未释放 | 程序在某个循环中卡住 | 检查 AllocTensor/FreeTensor 配对 |
-| 死锁 | 程序在同步点卡住 | 检查 EnQue/DeQue 配对 |
-| 无限循环 | 程序一直运行不结束 | 检查循环终止条件 |
-| 内存访问越界 | aic error 或长时间无响应 | 检查 DataCopy 参数、对齐问题 |
-
-### Step 3: Kernel 调试方法
-
-**方法1：Printf 调试**
-```cpp
-AscendC::PRINTF("blockLength=%llu, tileNum=%llu\n", blockLength_, tileNum_);
-```
-
-**方法2：DumpTensor 调试**
-```cpp
-AscendC::LocalTensor<T> xLocal = inQueue.DeQue<T>();
-AscendC::DumpTensor(xLocal, 0, 128);  // 打印前128个元素
-```
-
-**方法3：单步调试（msDebug）**
-```bash
-# 参考：https://www.hiascend.com/document/redirect/CannCommunityToolMsdebug
-```
-
-### Step 4: 检查清单
-
-1. **Buffer 管理**：AllocTensor/FreeTensor、EnQue/DeQue 是否配对？
-2. **循环逻辑**：终止条件是否正确？循环变量是否递增？
-3. **内存访问**：DataCopy 长度、GM 偏移、UB 大小、32B 对齐？
-
-## 快速诊断决策树
-
-```
-程序卡死 → 查看 plog 日志 → 分析内容定位卡死位置
-    │
-    ├─ 循环中卡住？ → 检查循环终止条件和 Buffer 管理
-    ├─ 同步点卡住？ → 检查 EnQue/DeQue 配对
-    └─ 内存问题？ → 检查 DataCopy 参数和对齐
-```
-
----
-
-详细内容请参考项目中的 `ops/ascendc-runtime-debug` skill 文档。
+技能功能完整，文档结构清晰，具备完整的运行时错误调试能力。

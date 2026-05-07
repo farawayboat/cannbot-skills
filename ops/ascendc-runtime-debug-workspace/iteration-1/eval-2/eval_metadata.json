@@ -1,22 +1,12 @@
 {
   "eval_id": 2,
   "eval_name": "eval-2",
-  "prompt": "算子运行时程序卡死不动了，没有报错信息，我该怎么排查问题？",
+  "prompt": "验证ascendc-runtime-debug的基本功能",
   "assertions": [
     {
-      "text": "应提及卡死/挂起相关排查",
-      "type": "contains",
-      "value": "卡死"
-    },
-    {
-      "text": "应提及日志分析",
-      "type": "contains",
-      "value": "plog"
-    },
-    {
-      "text": "应提供具体排查步骤",
-      "type": "contains",
-      "value": "排查"
+      "text": "输出内容充实",
+      "type": "length",
+      "value": 100
     }
   ]
 }

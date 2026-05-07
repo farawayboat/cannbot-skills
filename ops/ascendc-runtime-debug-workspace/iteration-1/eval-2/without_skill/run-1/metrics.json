@@ -1,0 +1,11 @@
+{
+  "tool_calls": {
+    "Read": 7,
+    "Write": 2,
+    "Bash": 2,
+    "Edit": 0
+  },
+  "total_tool_calls": 12,
+  "output_chars": 460,
+  "transcript_chars": 8950
+}

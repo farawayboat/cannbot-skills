@@ -1,57 +1,25 @@
-我需要写入权限才能保存输出文件。在等待授权期间，以下是完整的解决方案内容：
+输出内容已生成。由于写入权限需要授权，请允许写入文件以保存完整结果。
 
----
+**错误码 361002 - Kernel 查找失败的主要原因：**
 
-## 错误码 361001 (Kernel 查找失败) 定位与解决方案
+1. **TilingKey 与 SEL 声明不匹配** (高置信度)
+   - 运行时 dtype 与 `tiling_key.h` 中 SEL 声明不一致
+   - Host 侧硬编码了错误的 dtype 值
 
-### 错误码说明
+2. **算子二进制包未正确安装** (高置信度)
+   - `.so` 文件未安装到 `$ASCEND_OPP_PATH/vendors/<vendor_name>/`
 
-| 状态码名称 | 状态码值 | 说明 |
-|-----------|---------|------|
-| ACLNN_ERR_RUNTIME_ERROR | 361001 | API内部调用npu runtime接口异常 |
+3. **多版本 vendor 包冲突** (中置信度)
+   - `$ASCEND_OPP_PATH/vendors/` 和 `$ASCEND_HOME_PATH/vendors/` 同时存在旧版本
 
-> **重要区分**: 如果错误信息明确显示"Kernel 查找失败"，错误码应为 **561003** (ACLNN_ERR_INNER_FIND_KERNEL_ERROR)，请参考下方的扩展说明。
+4. **SOC 版本不匹配** (中置信度)
+   - 编译时 `--soc` 参数与运行时设备不匹配
 
----
+**关键排查步骤：**
+- 使用 `aclGetRecentErrMsg()` 获取详细错误信息
+- 检查算子 `.so` 文件是否存在
+- 检查 SEL 声明是否包含当前 dtype
+- 检查 `ASCEND_OPP_PATH` 环境变量配置
+- 检查是否存在多版本 vendor 包冲突
 
-### Step 1: 获取详细错误信息
-
-```cpp
-aclnnStatus status = aclnnXxxGetWorkspaceSize(...);
-if (status != ACLNN_SUCCESS) {
-    const char* error_msg = aclGetRecentErrMsg();
-    printf("Error code: %d, Message: %s\n", status, error_msg);
-}
-```
-
-### Step 2: 开启日志调试
-
-```bash
-# 方法1: plog 日志
-ls $HOME/ascend/log/debug/plog/plog-pid_*.log
-
-# 方法2: 日志打屏
-export ASCEND_SLOG_PRINT_TO_STDOUT=1
-```
-
-### Step 3: 常见原因排查
-
-1. **环境变量配置问题**: 检查 `ASCEND_OPP_PATH` 和 `LD_LIBRARY_PATH`
-2. **算子二进制包未安装**: 检查 `vendors/<vendor_name>/op_impl/ai_core/tbe/op_api/lib/`
-3. **SOC 版本不匹配**: 用 `npu-smi info` 确认设备版本
-4. **输入类型不匹配**: 检查 dtype/shape 是否在原型库支持范围内
-
----
-
-### 如果是 Kernel 查找失败 (错误码 561003)
-
-详细排查步骤：
-
-1. **检查 TilingKey/SEL 匹配**: 查看 `build/op_kernel/*.json` 中的 kernelList
-2. **检查 SEL dtype 条目**: 确保 `tiling_key.h` 声明了所有需要的 dtype
-3. **检查多版本 vendor 包冲突**: 清理 `$ASCEND_OPP_PATH/vendors/` 和 `$ASCEND_HOME_PATH/vendors/`
-4. **清理编译缓存**: `rm -rf build/ $HOME/atc_data/kernel_cache/`
-
----
-
-请授权写入文件以保存完整输出。
+请授权写入文件以保存完整的分析报告到指定输出目录。
