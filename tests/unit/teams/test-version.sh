@@ -19,6 +19,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/../../lib/test-helpers.sh"
 
+MARKETPLACE_JSON="$SKILLS_DIR/.claude-plugin/marketplace.json"
+
 echo "=== Test: Team Plugin Version Care ==="
 echo ""
 echo "Validates plugin.json version correctness against dependency changes."
@@ -30,8 +32,6 @@ if is_incremental_mode; then
     echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed teams"
     echo ""
 fi
-
-TEAM_BASE="$SKILLS_DIR/ops/teams"
 
 # Counters
 total_teams=0
@@ -47,36 +47,53 @@ echo "Teams to check: $total_teams"
 echo ""
 
 # ============================================
-# Helper: build hash map as "name:hash" lines
+# Helper: resolve team skills from marketplace.json dependency chain
+# team → marketplace.json entry → dependencies → skills packages → skill paths
 # ============================================
 build_skill_hashes() {
-    local plugin_dir="$1"
-    local plugin_json="$2"
+    local team_name="$1"
 
-    while IFS= read -r skill_rel_path; do
-        [ -z "$skill_rel_path" ] && continue
-        skill_rel_path="${skill_rel_path#./}"
-        local skill_full="$plugin_dir/$skill_rel_path"
-        if [ -L "$skill_full" ]; then
-            skill_full=$(readlink -f "$skill_full")
-        fi
-        local skill_file="$skill_full/SKILL.md"
-        local skill_name
-        skill_name=$(basename "$skill_full")
-        local hash
-        hash=$(compute_file_hash "$skill_file")
-        echo "$skill_name:$hash"
-    done < <(extract_plugin_skills "$plugin_json")
+    [ -f "$MARKETPLACE_JSON" ] || return
+
+    python3 <<PYEOF
+import hashlib, json, os, sys
+
+marketplace = json.load(open("${MARKETPLACE_JSON}"))
+skills_packages = {}
+team_entry = None
+
+for p in marketplace["plugins"]:
+    if p.get("category") == "skills":
+        skills_packages[p["name"]] = p
+    elif p.get("name") == "${team_name}":
+        team_entry = p
+
+if not team_entry:
+    sys.exit(0)
+
+for dep_name in team_entry.get("dependencies", []):
+    sp = skills_packages.get(dep_name)
+    if not sp:
+        continue
+    source = sp.get("source", "./ops")
+    for skill_rel in sp.get("skills", []):
+        skill_dir = skill_rel.lstrip("./")
+        skill_file = os.path.normpath(
+            os.path.join("${SKILLS_DIR}", source, skill_dir, "SKILL.md"))
+        if os.path.isfile(skill_file):
+            h = hashlib.sha256(open(skill_file, 'rb').read()).hexdigest()[:16]
+            print(f"{skill_dir}:{h}")
+PYEOF
 }
 
 build_agent_hashes() {
-    local plugin_dir="$1"
+    local team_dir="$1"
     local plugin_json="$2"
 
     while IFS= read -r agent_rel_path; do
         [ -z "$agent_rel_path" ] && continue
         agent_rel_path="${agent_rel_path#./}"
-        local agent_full="$plugin_dir/$agent_rel_path"
+        local agent_full="$team_dir/$agent_rel_path"
         local agent_name
         agent_name=$(basename "$agent_full" .md)
         local hash
@@ -207,16 +224,13 @@ for team in $TEAMS_TO_TEST; do
 
     print_info "Current version: $current_version"
 
-    # Resolve plugin directory
-    plugin_dir="$(dirname "$plugin_json")"
-    # Relative paths in plugin.json (e.g., "./skills/...") are relative to the team root,
-    # not the .claude-plugin directory. Resolve from team root instead.
+    # Resolve team root directory (plugin.json is at <team>/.claude-plugin/plugin.json)
     team_dir="$(dirname "$(dirname "$plugin_json")")"
 
     # Build current hashes into temp files
     current_skills_file=$(mktemp)
     current_agents_file=$(mktemp)
-    build_skill_hashes "$team_dir" "$plugin_json" > "$current_skills_file"
+    build_skill_hashes "$team" > "$current_skills_file"
     build_agent_hashes "$team_dir" "$plugin_json" > "$current_agents_file"
 
     skill_changed=false
@@ -260,6 +274,10 @@ PYEOF
             if [ -n "$skill_details" ]; then
                 skill_changed=true
             fi
+        elif [ -s "$current_skills_file" ]; then
+            # State exists but skills were never tracked — first run with marketplace-based tracking
+            print_info "First run with skill tracking — initializing skill hashes"
+            should_save_state=true
         fi
 
         # Compare agents
@@ -363,10 +381,8 @@ print_section_header "Marketplace Version Consistency"
 # package.json (OpenCode) and marketplace.json (Claude) are what users see
 # when browsing the marketplace. If these don't match plugin.json, users
 # won't see the updated version and won't know to upgrade.
-PACKAGE_JSON="$SKILLS_DIR/package.json"
-MARKETPLACE_JSON="$SKILLS_DIR/.claude-plugin/marketplace.json"
 
-for manifest_file in "$PACKAGE_JSON" "$MARKETPLACE_JSON"; do
+for manifest_file in "$SKILLS_DIR/package.json" "$MARKETPLACE_JSON"; do
     manifest_name="$(basename "$(dirname "$manifest_file")")/$(basename "$manifest_file")"
     if [ ! -f "$manifest_file" ]; then
         print_skip "$manifest_name: not found"
@@ -379,8 +395,6 @@ for manifest_file in "$PACKAGE_JSON" "$MARKETPLACE_JSON"; do
         print_warn "python3 not found, skipping"
         continue
     fi
-
-    manifest_fail=false
 
     for team in $TEAMS_TO_TEST; do
         [ -z "$team" ] && continue
@@ -413,17 +427,12 @@ PYEOF
 
         if [ "$plugin_version" = "$manifest_version" ]; then
             print_pass "$team: version $plugin_version matches"
+            ((pass_count++)) || true
         else
             print_fail "$team: version mismatch — plugin.json=$plugin_version, $manifest_name=$manifest_version"
-            manifest_fail=true
+            ((fail_count++)) || true
         fi
     done
-
-    if $manifest_fail; then
-        ((fail_count++)) || true
-    else
-        ((pass_count++)) || true
-    fi
 done
 
 # ============================================

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.1",
-  "timestamp": "2026-04-20T19:44:23+08:00",
-  "skills": {"ascendc-api-best-practices":"ab9263524e26878e","ascendc-code-review":"3e42899ff3775f7d","ascendc-direct-invoke-template":"47edcd05c91b2eac","ascendc-docs-search":"88a93365ab6a198b","ascendc-env-check":"026fc6948d6a9b78","ascendc-npu-arch":"b16f09834e159b3e","ascendc-precision-debug":"9a8dcfc302bd5d43","ascendc-runtime-debug":"4f46dc124cb20b38","ascendc-tiling-design":"0d99715bd9f7dc18","ops-precision-standard":"e261cdc414e966f4","ops-profiling":"12b1276eb863f355"},
-  "agents": {"ascendc-kernel-architect":"66ebf72d495c9854","ascendc-kernel-developer":"93123abdec554d3e","ascendc-kernel-reviewer":"0d039f4f58815d51"}
+  "version": "1.1.0",
+  "timestamp": "2026-05-07T15:43:19+08:00",
+  "skills": {"ascendc-api-best-practices":"3025c265d1000e56","ascendc-code-review":"15edfc05f254a55b","ascendc-direct-invoke-template":"729a76edbf1f772b","ascendc-docs-search":"88a93365ab6a198b","ascendc-env-check":"a59859537bcb7032","ascendc-npu-arch":"b16f09834e159b3e","ascendc-precision-debug":"07aa7e48a79b8100","ascendc-runtime-debug":"b3414b6d76d78973","ascendc-tiling-design":"a13a3b38114fb521","ops-precision-standard":"e261cdc414e966f4","ops-profiling":"12b1276eb863f355","torch-ascendc-op-extension":"49dd537107214b14"},
+  "agents": {"ascendc-kernel-architect":"01549b19c8ad25a9","ascendc-kernel-developer":"388c000b58d7b260","ascendc-kernel-reviewer":"2300f7f7a34d226c"}
 }
