@@ -1,0 +1,11 @@
+# 临时文件
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
