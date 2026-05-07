@@ -1,5 +1,5 @@
 ---
-name: ascendc-kernel-to-custom-op
+name: ascendc-direct-invoke-to-registry-invoke
 description: Refactors an Ascend C kernel direct-call operator (a single .asc file that mixes host and kernel code with <<<>>> launch) into a tiling/kernel-separated custom operator following the CANN standard msOpGen workflow (op_host/op_kernel/op_graph), installs the generated custom_opp package, and verifies aclnn output against the original direct-call binary output. Use when the user asks to convert, split, refactor, or "拆解" a kernel direct-call / 直调 .asc file into a tiling-kernel separated custom operator, or mentions op_host/op_kernel/op_graph, aclnn, CANN msOpGen, add_example style, operator package install, or binary consistency validation.
 ---
 
