@@ -74,7 +74,7 @@ if team_entry:
     for dep_name in team_entry.get("dependencies", []):
         sp = skills_packages.get(dep_name)
         if sp:
-            source = sp.get("source", "./ops")
+            source = sp.get("source", "./ops").lstrip("./")
             for skill_rel in sp.get("skills", []):
                 skill_dir = skill_rel.lstrip("./")
                 print(f"{source}/{skill_dir}/SKILL.md")
