@@ -49,7 +49,7 @@ tests/
 │   ├── teams/
 │   │   ├── test-structure.sh  # Team 结构验证（T-STR-01~08）
 │   │   ├── test-content.sh    # Team 内容验证（T-CON-01~03）
-│   │   └── test-version.sh    # Team 版本看护（marketplace.json 依赖链 + hash 变更检测）
+│   │   └── test-version.sh    # Team 版本看护（git diff + marketplace.json 依赖链）
 │   └── install/
 │       └── test-init-install.sh  # init.sh 安装产物静态验证
 │
