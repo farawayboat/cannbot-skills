@@ -157,20 +157,28 @@ L0A × L0B ─Mmad─▶ L0C[l0cBufId] ─────────┤  L0C ping-
 
 A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0A` / `CopyL12L0B` 在 `NZLayoutPtn` / `ZNLayoutPtn` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按组合实例化 kernel 模板**。
 
-`matmul_kernel.h:84-93` 的 `MatmulKernel` 已经对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api 的 `FrameLayoutFormat`（GM 入口要带 `Ext`，新版 Pattern 不再吃 dtype 模板参数，dtype 走到 `MakeMemPtr<Location::GM, T>`）：
+本工程**直接传 tensor_api 的 layout pattern** 作为模板参数（不再经过 `RowMajor`/`ColumnMajor` 中间层）：
+
+| Pattern | 含义 | host 落盘形状 |
+|---------|------|---------------|
+| `AscendC::Te::NDExtLayoutPtn` | 行主序（ND） | A: (M, K)；B: (K, N)；C: (M, N) |
+| `AscendC::Te::DNExtLayoutPtn` | 列主序（DN，等价于 ND 上的 transpose） | A: (K, M)；B: (N, K) |
+
+`matmul_kernel.h` 直接把 LayoutA/LayoutB 当作 pattern 包进 `FrameLayoutFormat`，无需 conditional_t 映射：
 
 ```cpp
-using MakeLayoutA = std::conditional_t<
-    std::is_same_v<LayoutA, layout::ColumnMajor>,
-    AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,   // host (K, M) → device 逻辑 (M, K)
-    AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;  // host (M, K)
-using MakeLayoutB = std::conditional_t<
-    std::is_same_v<LayoutB, layout::ColumnMajor>,
-    AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,   // host (N, K) → device 逻辑 (K, N)
-    AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;  // host (K, N)
+using MakeLayoutA = AscendC::Te::FrameLayoutFormat<LayoutA>;
+using MakeLayoutB = AscendC::Te::FrameLayoutFormat<LayoutB>;
 ```
 
-也就是说 **kernel 层已具备 transA 能力**，缺的只是 launcher 把 `LayoutA` 暴露成模板参数。本模板 `matmul_custom.cpp` 默认锁死 `transA=false` 以减少模板实例化开销；要打开 transA，按下面 3 步改 launcher：
+`TagToTrans<Pattern>`（`common/kernel_utils/layout_utils.h`）派生 `transA / transB`：
+
+```cpp
+template <> struct TagToTrans<AscendC::Te::NDExtLayoutPtn> { static constexpr bool value = false; };
+template <> struct TagToTrans<AscendC::Te::DNExtLayoutPtn> { static constexpr bool value = true;  };
+```
+
+本模板 `matmul_custom.cpp` 默认锁死 `transA=false`（`layoutA = NDExtLayoutPtn`），仅按 `transB` 实例化两份 kernel。要打开 transA，按下面 3 步改 launcher：
 
 1. **签名加一个模板参数**：
    ```cpp
@@ -178,16 +186,18 @@ using MakeLayoutB = std::conditional_t<
    __global__ __aicore__ __cube__ void matmul_custom(
        GM_ADDR dA, GM_ADDR dB, GM_ADDR dC, const MatmulTilingData tilingData);
    ```
-2. **删掉 launcher 内对 transA 的 throw**（`matmul_custom.cpp:110-112`），改为 4 路 dispatch：
+2. **删掉 launcher 内对 transA 的 throw**（`matmul_custom.cpp` 中 [MODIFY C1] 标记处），改为 4 路 dispatch：
    ```cpp
-   if (transA && transB)        matmul_custom<layout::ColumnMajor, layout::ColumnMajor><<<...>>>(...);
-   else if (!transA && transB)  matmul_custom<layout::RowMajor,    layout::ColumnMajor><<<...>>>(...);
-   else if (transA && !transB)  matmul_custom<layout::ColumnMajor, layout::RowMajor   ><<<...>>>(...);
-   else                         matmul_custom<layout::RowMajor,    layout::RowMajor   ><<<...>>>(...);
+   using ND = AscendC::Te::NDExtLayoutPtn;
+   using DN = AscendC::Te::DNExtLayoutPtn;
+   if      (transA && transB)   matmul_custom<DN, DN><<<...>>>(...);
+   else if (!transA && transB)  matmul_custom<ND, DN><<<...>>>(...);
+   else if (transA && !transB)  matmul_custom<DN, ND><<<...>>>(...);
+   else                         matmul_custom<ND, ND><<<...>>>(...);
    ```
 3. **更新 gen_data.py / verify_result.py** 处理 transA 的 host 落盘方向（A 按 (K, M) 而不是 (M, K)）。
 
-> **常见错误（克隆模板改新算子时）**：把 `MakeLayoutA` 误改成硬编码的 `FrameLayoutFormat<NDExtLayoutPtn>`、只对 `MakeLayoutB` 做 conditional_t。这种模板编译时不会报错，但 transA=true 跑出来 ≈100% mismatch（K 维和 M 维错位）。**不要碰 `matmul_kernel.h` 里的 conditional_t 分派**，它对两侧都是必要的。
+> **常见错误（克隆模板改新算子时）**：把 launcher 里 `layoutA` 硬编码成 `NDExtLayoutPtn`，但 `transA=true` 又没改对应的 layout 选择。这种模板编译时不会报错，但跑出来 ≈100% mismatch（K 维和 M 维错位）。开 transA 时务必让 `layoutA` 与 `transA` 标志同步切换。
 
 ## 7. Launcher 的 `<<<>>>` 启动要点
 
@@ -311,7 +321,7 @@ class BlockMmad<
 | 现象 | 原因 |
 |------|------|
 | fixpipe 写回全 0 | `CType` 设成 `float` 但 L0C 路径仍按 bf16；或 `FixpipeParams` 未设 `FINAL_ACCUMULATION`；或 `mmadCmatrixInitVal` 在第二次 K 迭代仍为 `true`，覆盖了上轮累加。 |
-| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | 克隆模板时把 `MakeLayoutA` 改成硬编码 `FrameLayoutFormat<NDExtLayoutPtn>`，丢失了 conditional_t 分派；见 §6。 |
+| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | launcher 模板参数没把 LayoutA 暴露出来，或 layoutA 硬编码成 `NDExtLayoutPtn` 没跟 `transA` 标志同步切换；见 §6。 |
 | 精度偏大（rtol/atol 略超 1e-3） | `kL1` 不是 `baseK` 整数倍，K 子循环最后一片错位；或 Mmad 首次累加 `mmadCmatrixInitVal=false`（应为 `true`）。 |
 | 精度仅在大 K（>2K）时退化 | Tiling 选了过小的 `baseK`，导致 K 方向迭代次数过多，bf16 累加误差累积。可让 `dbL0c=2` 同时跑两片 L0C 以避免重复 cast 回写。 |
 | 多核间结果不一致 | `BlockScheduler` 的 `blockIdx_ = GetBlockIdx() / GetTaskRation()` 在混合核上 AIV 也会进；记得 `if ASCEND_IS_AIV { return; }` 守卫（`matmul_kernel.h:132`）。 |

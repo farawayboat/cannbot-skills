@@ -52,10 +52,12 @@
 
 // ---------------- Kernel 入口 ----------------
 // [MODIFY N1] 函数名 `matmul_custom` 需与 CMake 目标名、run.sh 中 OP_NAME 保持一致。
-// 模板参数 LayoutB 在 host 侧运行时选择（transB=true => ColumnMajor, false => RowMajor）。
+// 模板参数 LayoutB 是 tensor_api 的 layout pattern：
+//   - AscendC::Te::NDExtLayoutPtn  → 行主序（host 落盘 (K, N)）
+//   - AscendC::Te::DNExtLayoutPtn  → 列主序（host 落盘 (N, K)，device 视图 (K, N)）
+// host 侧根据 transB 选择对应 pattern 实例化；transA 路径同理（见下方 [MODIFY C1]）。
 // [MODIFY C1] 如需支持 transA，把模板签名改为 `template <class LayoutA, class LayoutB>`，
 // 并在 host 侧按 4 种 (transA, transB) 组合实例化（详见 launch_details §6 step-by-step）。
-// 注意 `MatmulKernel` 已对 LayoutA/LayoutB 都做了 conditional_t 分派，无需改 kernel.h。
 template <class LayoutB>
 __global__ __aicore__ __cube__ void matmul_custom(
     GM_ADDR dA, GM_ADDR dB, GM_ADDR dC,
@@ -69,9 +71,12 @@ __global__ __aicore__ __cube__ void matmul_custom(
     using BType = bfloat16_t;
     using CType = bfloat16_t;
 
-    // [MODIFY C1] 逻辑 layout：A 行主序 / C 行主序（默认不支持 transA）；B 由模板参数决定。
-    using layoutA = layout::RowMajor;
-    using layoutC = layout::RowMajor;
+    // [MODIFY C1] A / C 侧 GM layout pattern：
+    //   - NDExtLayoutPtn = 行主序（默认，host 落盘 (M, K) / (M, N)）
+    //   - DNExtLayoutPtn = 列主序（transA / transC 时使用）
+    // 默认锁 transA=false，所以 layoutA 固定 NDExtLayoutPtn；C 侧目前只支持 NDExtLayoutPtn。
+    using layoutA = AscendC::Te::NDExtLayoutPtn;
+    using layoutC = AscendC::Te::NDExtLayoutPtn;
 
     // [MODIFY A1] 选改：默认 SWAT (non-full-load) 流水。需要量化 / MX / FullLoad 时换 tag，
     // 并在 matmul_block_mmad.h 加对应 SFINAE 特化。详见 launch_details §8.3。
@@ -120,7 +125,7 @@ int main(int argc, char* argv[])
     uint64_t k = 0;
     uint64_t n = 0;
     bool transA = false;
-    bool transB = true;  // 默认 B 采用 ColumnMajor（host 文件存 (N, K)）
+    bool transB = true;  // 默认 B 采用列主序（host 文件存 (N, K)，对应 DNExtLayoutPtn）
     try {
         ParseArguments(argc, argv, m, k, n, transA, transB);
         // [MODIFY C1] 打开 transA 时删掉这条 throw，并让上面的 launcher 模板增加 LayoutA 参数。
@@ -200,12 +205,12 @@ int main(int argc, char* argv[])
         //   - 第一参 usedCoreNum：tiling 给出的实际启动核数（纯 Cube 直接用，不乘 GetTaskRation）
         //   - 第二参 nullptr：tpipe 占位，Matmul 直调不需要
         //   - 第三参 stream：ACL stream
-        // 运行时根据 transB 选择对应的模板实例化（transA 路径见上面的 throw）。
+        // 运行时根据 transB 选择对应的 layout pattern 实例化（transA 路径见上面的 throw）。
         if (transB) {
-            matmul_custom<layout::ColumnMajor>
+            matmul_custom<AscendC::Te::DNExtLayoutPtn>
                 <<<tilingData.usedCoreNum, nullptr, stream>>>(dA, dB, dC, tilingData);
         } else {
-            matmul_custom<layout::RowMajor>
+            matmul_custom<AscendC::Te::NDExtLayoutPtn>
                 <<<tilingData.usedCoreNum, nullptr, stream>>>(dA, dB, dC, tilingData);
         }
 

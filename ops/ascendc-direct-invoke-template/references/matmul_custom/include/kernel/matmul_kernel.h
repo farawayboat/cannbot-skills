@@ -79,18 +79,12 @@ public:
     using BlockCoord = AscendC::Coord<int64_t, int64_t, int64_t, int64_t>;
     using BlockSchedulerParams = typename BlockSchedulerOp::Params;
 
-    // LayoutA == ColumnMajor => host 落盘顺序 (K, M)，device 逻辑 (M, K)，用 DNExtLayoutPtn。
-    // LayoutA == RowMajor    => host 落盘 (M, K)，device 直接按 NDExtLayoutPtn 视图。
-    using MakeLayoutA = AscendC::Std::conditional_t<
-        AscendC::Std::is_same_v<LayoutA, layout::ColumnMajor>,
-        AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,
-        AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;
-    // LayoutB == ColumnMajor => host (N, K)，device 逻辑 (K, N)，用 DNExtLayoutPtn。
-    // LayoutB == RowMajor    => host (K, N)，device 直接按 NDExtLayoutPtn 视图。
-    using MakeLayoutB = AscendC::Std::conditional_t<
-        AscendC::Std::is_same_v<LayoutB, layout::ColumnMajor>,
-        AscendC::Te::FrameLayoutFormat<AscendC::Te::DNExtLayoutPtn>,
-        AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;
+    // LayoutA / LayoutB are pattern types (AscendC::Te::NDExtLayoutPtn for row-major,
+    // DNExtLayoutPtn for column-major). Wrap them in FrameLayoutFormat for GM-side
+    // tensor construction. Picking the pattern at the launcher avoids an extra
+    // conditional layer here and keeps the data-flow direction explicit.
+    using MakeLayoutA = AscendC::Te::FrameLayoutFormat<LayoutA>;
+    using MakeLayoutB = AscendC::Te::FrameLayoutFormat<LayoutB>;
 
     struct MatmulTiling {
         uint32_t baseM;

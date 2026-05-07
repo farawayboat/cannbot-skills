@@ -158,7 +158,7 @@ y = torch.ops.npu.add_custom(x1, x2)
 | 文件 | 说明 |
 |------|------|
 | `references/matmul_custom/matmul_custom.cpp` | 核心样例 launcher，[MODIFY] 标记按 N1-3 / C1-2 / A1-2 三档分级 |
-| `references/matmul_custom/include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动；A/B 都做 conditional_t 分派 |
+| `references/matmul_custom/include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动；LayoutA/B 直接吃 tensor_api pattern |
 | `references/matmul_custom/include/block/matmul_block_mmad.h` | BlockMmad：L1/L0/L0C 三级 ping-pong MMAD 流水（SFINAE 特化按 DispatchPolicy 派发） |
 | `references/matmul_custom/include/block/matmul_block_scheduler.h` | BlockScheduler：WINDOW_LEN=4 的 serpentine 行遍历 + 尾块切分 |
 | `references/matmul_custom/include/policy/dispatch_policy.h` | DispatchPolicy tag（扩展量化/MX/Attention 变种的入口） |
@@ -174,7 +174,7 @@ y = torch.ops.npu.add_custom(x1, x2)
 在 `matmul_custom.cpp` + `matmul_kernel.h` + `matmul_block_mmad.h` 中可直接学习：
 - **四层模板堆叠**：Launcher → Kernel → BlockMmad → tensor_api
 - **SFINAE dispatch**：通过 DispatchPolicy tag 在编译期分派计算变种（量化 / MX / 默认）
-- **LayoutA/B 运行时选择**：host 按 `transA/transB` 模板实例化 kernel；`MatmulKernel` 内对两侧都用 `std::conditional_t` 映射 `NDExtLayoutFormat` / `DNExtLayoutFormat`（注意 GM 入口必须带 `Ext` 后缀）
+- **LayoutA/B 直传 pattern**：launcher 直接用 `AscendC::Te::NDExtLayoutPtn` / `DNExtLayoutPtn` 实例化 kernel，不再经过 `RowMajor`/`ColumnMajor` 中间标签；`TagToTrans<Pattern>` 在 layout_utils.h 派生 `transA/transB`
 - **三级 ping-pong**：L1 双缓冲（`L1_BUFFER_NUM=2`） + L0 ping-pong（M↔MTE1 事件） + L0C ping-pong（`l0cDB ∈ {1,2}`）
 - **L0C 累加 dtype 自动派生**：bf16/fp16/fp8 → fp32；int8 → int32；硬件 static_assert 拒绝非法组合
 - **fixpipe 自动 cast**：`CType` 决定 quantPre，bf16/fp16/fp32 写回全自动
