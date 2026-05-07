@@ -1,6 +1,0 @@
-{
-  "version": "1.1.0",
-  "timestamp": "2026-05-07T17:23:34+08:00",
-  "skills": {"pypto-api-explore":"053883c6c5c6c557","pypto-golden-generate":"563396c37cc8451e","pypto-intent-understand":"ec8ffc96f995c17d","pypto-op-design":"5fba924c8b724306","pypto-op-develop":"b26def20942c1e8f","pypto-op-perf-tune":"e116d5ed8d0fa6c8","pypto-precision-compare":"94cef1bc951f1eed","pypto-precision-debug":"0169a63d2555a0a4"},
-  "agents": {"pypto-op-analyst":"4a6458f0aa17c59d","pypto-op-developer":"da2d2070b92554dc","pypto-op-perf-tuner":"e6bd7d5a7719d1de"}
-}

@@ -1268,19 +1268,14 @@ validate_semver() {
     fi
 }
 
-# Compute committed blob hash of a file (git ls-tree HEAD, first 16 chars).
-# Reads the hash directly from the git object database at HEAD — consistent
-# across any checkout regardless of autocrlf, line-ending, or smudge filters.
-# Falls back to sha256sum for uncommitted (new) files not yet in HEAD.
+# Compute SHA256 hash of a file (first 16 chars).
+# Used only in local mode — .version-state/ is gitignored, machine-local.
 # Usage: compute_file_hash "/path/to/file"
 # Returns: short hash string
 compute_file_hash() {
     local file="$1"
     if [ -f "$file" ]; then
-        local rel="${file#$SKILLS_DIR/}"
-        if [ "$rel" != "$file" ] && [ -n "$rel" ]; then
-            git -C "$SKILLS_DIR" ls-tree HEAD "$rel" 2>/dev/null | awk '{print $3}' | cut -c1-16
-        fi || sha256sum "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
+        sha256sum "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
     else
         echo "MISSING"
     fi

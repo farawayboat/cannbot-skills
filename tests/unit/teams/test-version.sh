@@ -47,49 +47,68 @@ echo "Teams to check: $total_teams"
 echo ""
 
 # ============================================
-# Helper: resolve team skills from marketplace.json dependency chain
-# team → marketplace.json entry → dependencies → skills packages → skill paths
+# Helper: resolve team skill & agent file paths from marketplace.json + plugin.json
+# Returns: relative paths (from SKILLS_DIR), one per line
 # ============================================
-build_skill_hashes() {
+resolve_team_file_paths() {
     local team_name="$1"
 
-    [ -f "$MARKETPLACE_JSON" ] || return
-
     python3 <<PYEOF
-import json, os, subprocess, sys
+import json, os
 
-marketplace = json.load(open("${MARKETPLACE_JSON}"))
+# Resolve skills from marketplace.json
+try:
+    marketplace = json.load(open("${MARKETPLACE_JSON}"))
+except Exception:
+    marketplace = {"plugins": []}
+
 skills_packages = {}
 team_entry = None
-
-for p in marketplace["plugins"]:
+for p in marketplace.get("plugins", []):
     if p.get("category") == "skills":
         skills_packages[p["name"]] = p
     elif p.get("name") == "${team_name}":
         team_entry = p
 
-if not team_entry:
-    sys.exit(0)
+if team_entry:
+    for dep_name in team_entry.get("dependencies", []):
+        sp = skills_packages.get(dep_name)
+        if sp:
+            source = sp.get("source", "./ops")
+            for skill_rel in sp.get("skills", []):
+                skill_dir = skill_rel.lstrip("./")
+                print(f"{source}/{skill_dir}/SKILL.md")
 
-for dep_name in team_entry.get("dependencies", []):
-    sp = skills_packages.get(dep_name)
-    if not sp:
-        continue
-    source = sp.get("source", "./ops")
-    for skill_rel in sp.get("skills", []):
-        skill_dir = skill_rel.lstrip("./")
-        skill_file = os.path.normpath(
-            os.path.join("${SKILLS_DIR}", source, skill_dir, "SKILL.md"))
-        if os.path.isfile(skill_file):
-            rel = os.path.relpath(skill_file, "${SKILLS_DIR}")
-            r = subprocess.run(
-                ["git", "-C", "${SKILLS_DIR}", "ls-tree", "HEAD", rel],
-                capture_output=True, text=True)
-            if r.returncode == 0 and r.stdout.strip():
-                # git ls-tree output: <mode> <type> <hash>\t<path>
-                h = r.stdout.strip().split()[2][:16]
-                print(f"{skill_dir}:{h}")
+# Resolve agents from plugin.json
+try:
+    plugin_json_path = os.path.join(
+        "${SKILLS_DIR}", "plugins-official", "${team_name}",
+        ".claude-plugin", "plugin.json")
+    plugin = json.load(open(plugin_json_path))
+    for agent_rel in plugin.get("agents", []):
+        agent_rel = agent_rel.lstrip("./")
+        print(f"plugins-official/${team_name}/{agent_rel}")
+except Exception:
+    pass
 PYEOF
+}
+
+# ============================================
+# Local mode: hash-based comparison with cached state
+# ============================================
+build_skill_hashes() {
+    local team_name="$1"
+    [ -f "$MARKETPLACE_JSON" ] || return
+
+    while IFS= read -r rel; do
+        [ -z "$rel" ] && continue
+        [[ "$rel" != */SKILL.md ]] && continue
+        local skill_name
+        skill_name=$(basename "$(dirname "$SKILLS_DIR/$rel")")
+        local hash
+        hash=$(compute_file_hash "$SKILLS_DIR/$rel")
+        echo "$skill_name:$hash"
+    done < <(resolve_team_file_paths "$team_name")
 }
 
 build_agent_hashes() {
@@ -108,17 +127,11 @@ build_agent_hashes() {
     done < <(extract_plugin_agents "$plugin_json")
 }
 
-# ============================================
-# Helper: compare hash maps
-# Returns: lines describing changes
-# ============================================
 compare_hashes() {
     local current_file="$1"
     local loaded_lines="$2"
-
     local changes=""
 
-    # Check for removed or modified entries
     while IFS= read -r line; do
         [ -z "$line" ] && continue
         local name="${line%%:*}"
@@ -132,7 +145,6 @@ compare_hashes() {
         fi
     done <<< "$loaded_lines"
 
-    # Check for added entries
     while IFS= read -r line; do
         [ -z "$line" ] && continue
         local name="${line%%:*}"
@@ -146,9 +158,6 @@ compare_hashes() {
     echo -e "$changes" | sed '/^$/d'
 }
 
-# ============================================
-# Helper: save state using temp files
-# ============================================
 save_team_state() {
     local team_name="$1"
     local version="$2"
@@ -158,25 +167,19 @@ save_team_state() {
     mkdir -p "$VERSION_STATE_DIR"
     local state_file="$VERSION_STATE_DIR/$team_name.json"
 
-    # Build skills JSON object
-    local skills_obj="{"
-    local first=true
+    local skills_obj="{"; local first=true
     while IFS= read -r line; do
         [ -z "$line" ] && continue
-        local name="${line%%:*}"
-        local hash="${line#*:}"
+        local name="${line%%:*}"; local hash="${line#*:}"
         if $first; then first=false; else skills_obj+=","; fi
         skills_obj+="\"$name\":\"$hash\""
     done < "$skills_file"
     skills_obj+="}"
 
-    # Build agents JSON object
-    local agents_obj="{"
-    first=true
+    local agents_obj="{"; first=true
     while IFS= read -r line; do
         [ -z "$line" ] && continue
-        local name="${line%%:*}"
-        local hash="${line#*:}"
+        local name="${line%%:*}"; local hash="${line#*:}"
         if $first; then first=false; else agents_obj+=","; fi
         agents_obj+="\"$name\":\"$hash\""
     done < "$agents_file"
@@ -193,6 +196,24 @@ EOF
 }
 
 # ============================================
+# CI mode: git-diff-based change detection
+# ============================================
+if [ -n "${CI:-}" ]; then
+    BASE_REF="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-origin/master}"
+    echo -e "${CYAN}[CI MODE]${NC} Comparing against ${BASE_REF}"
+
+    # Fetch base ref if needed
+    git -C "$SKILLS_DIR" fetch origin "${BASE_REF#origin/}" 2>/dev/null || true
+
+    CHANGED_FILES=$(git -C "$SKILLS_DIR" diff --name-only "${BASE_REF}...HEAD" 2>/dev/null || true)
+    if [ -z "$CHANGED_FILES" ]; then
+        CHANGED_FILES=$(git -C "$SKILLS_DIR" diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+    fi
+    echo "Changed files: $(echo "$CHANGED_FILES" | grep -c . || echo 0)"
+    echo ""
+fi
+
+# ============================================
 # Main: Check each team's version
 # ============================================
 print_section_header "Version Check"
@@ -200,7 +221,6 @@ print_section_header "Version Check"
 for team in $TEAMS_TO_TEST; do
     [ -z "$team" ] && continue
 
-    # In incremental mode, check if this team should be tested
     if is_incremental_mode && ! should_test_team "$team"; then
         print_skip "$team: Not in changed list"
         ((skip_count++)) || true
@@ -230,28 +250,79 @@ for team in $TEAMS_TO_TEST; do
 
     print_info "Current version: $current_version"
 
-    # Resolve team root directory (plugin.json is at <team>/.claude-plugin/plugin.json)
+    # ── CI mode: git-diff-based change detection ──
+    if [ -n "${CI:-}" ] && [ -n "${CHANGED_FILES:-}" ]; then
+        # Get base version from the target branch
+        base_version=$(git -C "$SKILLS_DIR" show "${BASE_REF}:plugins-official/${team}/.claude-plugin/plugin.json" 2>/dev/null | grep '"version"' | sed 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/' || true)
+
+        if [ -z "$base_version" ]; then
+            print_info "No base version found (new team?), skipping CI check"
+            ((pass_count++)) || true
+            echo ""
+            continue
+        fi
+
+        # Check which team files changed
+        team_files=$(resolve_team_file_paths "$team")
+        changed_items=""
+        has_change=false
+
+        while IFS= read -r rel; do
+            [ -z "$rel" ] && continue
+            if echo "$CHANGED_FILES" | grep -qF "$rel"; then
+                has_change=true
+                if echo "$rel" | grep -q '/SKILL.md$'; then
+                    changed_items+="  - SKILL: $rel"$'\n'
+                else
+                    changed_items+="  - AGENT: $rel"$'\n'
+                fi
+            fi
+        done <<< "$team_files"
+
+        if $has_change; then
+            if [ "$current_version" = "$base_version" ]; then
+                print_fail "Files changed but version not bumped (base: $base_version, current: $current_version)"
+                echo -e "$changed_items" | sed 's/^/    /'
+                ((fail_count++)) || true
+            else
+                cmp=$(semver_compare "$current_version" "$base_version")
+                if [ "$cmp" = "1" ] || [ "$cmp" = "0" ]; then
+                    print_pass "Version bumped: $base_version → $current_version"
+                    echo -e "$changed_items" | sed 's/^/    /'
+                    ((pass_count++)) || true
+                else
+                    print_fail "Version decreased: $base_version → $current_version"
+                    ((fail_count++)) || true
+                fi
+            fi
+        else
+            if [ "$current_version" != "$base_version" ]; then
+                print_pass "Version changed: $base_version → $current_version (no file changes in this team)"
+            else
+                print_pass "Version $current_version consistent (no changes detected)"
+            fi
+            ((pass_count++)) || true
+        fi
+        echo ""
+        continue
+    fi
+
+    # ── Local mode: hash-based comparison with cached state ──
     team_dir="$(dirname "$(dirname "$plugin_json")")"
 
-    # Build current hashes into temp files
     current_skills_file=$(mktemp)
     current_agents_file=$(mktemp)
     build_skill_hashes "$team" > "$current_skills_file"
     build_agent_hashes "$team_dir" "$plugin_json" > "$current_agents_file"
 
-    skill_changed=false
-    agent_changed=false
-    skill_details=""
-    agent_details=""
+    skill_changed=false; agent_changed=false
+    skill_details=""; agent_details=""
     should_save_state=false
 
-    # Compare with saved state
     state_file="$VERSION_STATE_DIR/$team.json"
     if [ -f "$state_file" ]; then
-        # Load previous state
         loaded_version=$(extract_plugin_version "$state_file")
 
-        # Parse skills from state JSON using python3 or grep fallback
         if command -v python3 &>/dev/null; then
             loaded_skills=$(python3 <<PYEOF
 import json
@@ -270,79 +341,51 @@ for k,v in data.get('agents',{}).items():
 PYEOF
 )
         else
-            loaded_skills=""
-            loaded_agents=""
+            loaded_skills=""; loaded_agents=""
         fi
 
-        # Compare skills
         if [ -n "$loaded_skills" ]; then
             skill_details=$(compare_hashes "$current_skills_file" "$loaded_skills")
-            if [ -n "$skill_details" ]; then
-                skill_changed=true
-            fi
+            [ -n "$skill_details" ] && skill_changed=true
         elif [ -s "$current_skills_file" ]; then
-            # State exists but skills were never tracked — first run with marketplace-based tracking
             print_info "First run with skill tracking — initializing skill hashes"
             should_save_state=true
         fi
 
-        # Compare agents
         if [ -n "$loaded_agents" ]; then
             agent_details=$(compare_hashes "$current_agents_file" "$loaded_agents")
-            if [ -n "$agent_details" ]; then
-                agent_changed=true
-            fi
+            [ -n "$agent_details" ] && agent_changed=true
         fi
     else
-        # First run — no state, initialize
         print_info "First run — initializing version state"
     fi
 
-    # ============================================
-    # Determine if version bump is needed
-    # ============================================
-    # should_save_state already initialized above
-
     if [ "$skill_changed" = "true" ] || [ "$agent_changed" = "true" ]; then
-        # Compare current version against the recorded version in state
         recorded_version="${loaded_version:-}"
         if [ -z "$recorded_version" ]; then
-            # No state file — this shouldn't happen if changes detected, but handle gracefully
             print_warn "No previous state found, initializing"
             should_save_state=true
         else
-            # Compute recommended version from the RECORDED version, not current
             recommended=$(recommend_version_bump "$recorded_version" "$skill_changed" "$agent_changed")
-
             echo ""
-            if [ "$skill_changed" = "true" ]; then
-                print_info "Skill changes detected:"
-                echo -e "$skill_details" | sed 's/^/    - /'
-            fi
-            if [ "$agent_changed" = "true" ]; then
-                print_info "Agent changes detected:"
-                echo -e "$agent_details" | sed 's/^/    - /'
-            fi
+            [ "$skill_changed" = "true" ] && { print_info "Skill changes detected:"; echo -e "$skill_details" | sed 's/^/    - /'; }
+            [ "$agent_changed" = "true" ] && { print_info "Agent changes detected:"; echo -e "$agent_details" | sed 's/^/    - /'; }
             echo ""
 
             cmp=$(semver_compare "$current_version" "$recommended")
             if [ "$cmp" = "-1" ]; then
-                # current < recommended → FAIL
                 version_line=$(grep -n '"version"' "$plugin_json" | head -1)
                 print_fail "Version $current_version should be >= $recommended"
                 echo "    Action: update the version field in $plugin_json"
                 echo "    Location: $plugin_json:$version_line"
                 ((fail_count++)) || true
-                # FAIL: do NOT update state — keep old snapshot so next run still catches this
             else
-                # current >= recommended → PASS
                 print_pass "Version $current_version is up-to-date (was $recorded_version, now >= $recommended)"
                 ((pass_count++)) || true
                 should_save_state=true
             fi
         fi
     else
-        # No changes — verify version matches saved state
         if [ -f "$state_file" ]; then
             loaded_version=$(extract_plugin_version "$state_file")
             if [ "$current_version" != "$loaded_version" ]; then
@@ -350,7 +393,6 @@ PYEOF
                 if [ "$cmp" = "-1" ]; then
                     print_fail "Version $current_version is lower than recorded $loaded_version"
                     ((fail_count++)) || true
-                    # FAIL: do NOT update state
                 else
                     print_pass "Version $current_version (upgraded from $loaded_version)"
                     ((pass_count++)) || true
@@ -359,23 +401,18 @@ PYEOF
             else
                 print_pass "Version $current_version is consistent (no changes detected)"
                 ((pass_count++)) || true
-                # Consistent: no need to rewrite same state
             fi
         else
-            # First run: initialize state
             print_info "First run — initializing version state"
             should_save_state=true
         fi
     fi
 
-    # Only save state when test passes (new state or version upgrade confirmed)
     if $should_save_state; then
         save_team_state "$team" "$current_version" "$current_skills_file" "$current_agents_file"
     fi
 
-    # Cleanup temp files
     rm -f "$current_skills_file" "$current_agents_file"
-
     echo ""
 done
 
