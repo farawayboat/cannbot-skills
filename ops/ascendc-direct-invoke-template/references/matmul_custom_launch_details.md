@@ -4,6 +4,22 @@
 >
 > 阅读本文前建议先看一遍 `tensor_api_user_guide.md`，了解 `MakeMemPtr<Location::*>` / `MakeFrameLayout<Pattern>` / `Mmad`+`.with()` 等新版 tensor_api 的用法，否则 §1、§5、§6 中的 API 名直接对照不上代码。
 
+## 章节速览
+
+| 章节 | 关注点 | 何时阅读 |
+|------|--------|---------|
+| §1 四层抽象 | Launcher / Kernel / BlockMmad / tensor_api 的边界 | 整体把握、新增输入输出时 |
+| §2 Cube 内存层次 | L1/L0A/L0B/L0C 容量与数据流 | 调 buffer / 切 dtype |
+| §3 SWAT Tiling | 算法步骤与 TilingData 字段含义 | 切 dtype、调 tile size、改 L1 预算 |
+| §4 BlockScheduler | Serpentine 行遍历的工作机制 | 改调度策略、debug 多核负载 |
+| §5 三级 ping-pong 流水 | L1/L0/L0C 的同步事件 | 加 stage、调 buffer 数 |
+| §6 LayoutA/B 运行时选择 | conditional_t 模板分派的整套链路 | 支持 transA / 修改 layout |
+| §7 `<<<>>>` 启动要点 | Params 聚合初始化的字段顺序 | 调 launcher、加 tiling 字段 |
+| §8 常见改造 | dtype / Bias / 量化 / 多 stage | 实际下手改算子时 |
+| §9 对齐约束 | 维度 / 地址对齐速查 | shape 报错、对齐报错 |
+| §10 编译/运行排错 | 高频 static_assert 与精度问题 | 报错时第一站 |
+| §11 编译运行 | `run.sh` 用法、参数、流程 | 跑用例、配置 CI |
+
 ## 1. Matmul Kernel 的四层抽象
 
 相比逐元素 vector 算子，matmul 直调工程采用**分层模板 + SFINAE dispatch** 的结构，自顶向下 4 层：
@@ -31,7 +47,7 @@ tensor_api::Mmad / CopyGM2L1 / CopyL12L0A / CopyL12L0B / CopyL0C2GM
 
 ## 2. Cube 专属内存层次
 
-Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB 完全独立：
+Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB 完全独立。容量定义见 `common/kernel_utils/common_utils.h`：
 
 ```
 ┌───────────────────────────────────────────────┐
@@ -41,7 +57,9 @@ Matmul 使用 **L1/L0A/L0B/L0C** 四级 Cube 缓存，与 vector 算子的 UB �
 ├───────────────────────────────────────────────┤
 │  L0A / L0B                  64 KB  / 64 KB     │  MMAD 的矩阵输入（Zn/Nz 格式）
 ├───────────────────────────────────────────────┤
-│  L0C                        128 KB             │  fp32 / int32 累加寄存器
+│  L0C                        256 KB             │  fp32 / int32 累加寄存器
+├───────────────────────────────────────────────┤
+│  BT (Bias Table)            4 KB               │  fixpipe bias，本模板未启用
 └───────────────────────────────────────────────┘
 ```
 
@@ -53,85 +71,93 @@ GM ──CopyGM2L1──▶ L1 ──CopyL12L0A/B──▶ L0A/L0B ──Mmad─
 ```
 
 关键事实：
-- **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生。
+- **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生（见 `matmul_block_mmad.h:77`）。
 - C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32/int32 自动选择）。
-- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。
-- **L1 半区**：`L1_SIZE/2` 每半区放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong。
+- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。L0C 侧另有 `BLOCK_CUBE_L0C = 32 / sizeof(L0CType)`，fp32 / int32 都是 8。
+- **L1 半区布局**：上下两半，每半放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong（`matmul_block_mmad.h:155-163`）。
 
 ## 3. Tiling 策略：SWAT
 
-`MatmulTilingSwat`（Streaming With A/B Tile，non-full-load）是 bf16/fp16 matmul 的默认 tiling 引擎。执行 4 步：
+`MatmulTilingSwat`（Streaming With A/B Tile，non-full-load）是 bf16/fp16 matmul 的默认 tiling 引擎。`DoOpTiling` 主流程（`include/tiling/matmul_tiling.h:51-72`）：
 
 | 步骤 | 作用 |
 |------|------|
 | `FormulateBasicBlock` | 以 256×256 基块起步，按 `mCore*nCore ≥ aicNum` 做 N/M 轴分裂，得到初版 `baseM / baseN` |
-| `OptimizeEdgeBasicBlock` | 合并尾块，消除最后一行/列负载不均 |
+| `OptimizeEdgeBasicBlock` | 合并尾块，消除最后一行/列负载不均（`mBaseTailSplitCnt`/`nBaseTailSplitCnt`/`mTailMain`/`nTailMain`） |
 | `CalcTailBasicBlock` | 剩余块数 < AIC 数时把尾块 `mTailTile / nTailTile` 切分，提高占核率 |
-| `CalL1Tiling` | 按 L1 容量反推 `kL1 / depthA1 / depthB1`，保证 `baseM*kL1 + baseN*kL1 ≤ L1_SIZE/2` |
+| `CalL1Tiling` | 按 L1 容量反推 `stepKa/stepKb / depthA1/depthB1`，确保 `(baseM+baseN)*stepK*sizeof(dtype) ≤ L1_SIZE/2` |
+| `FormulateLoadBalanceBlock` | 256×256 不能填满核时，参考内置 `BLOCK_TABLE` 重选更均衡的 (baseM, baseN, baseK) |
 
-输出落入 `MatmulTilingData`（见 `include/tiling/matmul_tiling_data.h`），关键字段：
+输出落入 `MatmulTilingData`（见 `include/tiling/matmul_tiling_data.h`），字段一览：
 
-```
-baseM / baseN / baseK         —— L0 切分颗粒度
-kL1                           —— L1 上 K 方向窗口
-mTailCnt / nTailCnt           —— 尾块 split 次数
-mBaseTailSplitCnt / nBaseTailSplitCnt / mTailMain / nTailMain
-                              —— 尾块合并/均衡参数
-usedCoreNum                   —— <<< blockDim, ... >>> 的第一参数
-l1BufferNum / l0cDB           —— L1/L0C 流水级数
-```
+| 字段 | 含义 | kernel 端使用情况 |
+|------|------|------------------|
+| `m / n / k` | 问题规模 | 构造 `ProblemShape` |
+| `baseM / baseN / baseK` | L0 切分颗粒度 | 构造 `MatmulTiling` qbmmParams |
+| `kL1` | L1 上 K 方向窗口 = `baseK * stepK` | `L1Params{kL1}`，控制 GM→L1 切分 |
+| `mTailCnt / nTailCnt` | 尾块 split 次数 | 进 `BlockSchedulerParams` 当 `mTailTile/nTailTile` |
+| `mBaseTailSplitCnt / nBaseTailSplitCnt / mTailMain / nTailMain` | 尾块合并均衡参数 | 进 `BlockSchedulerParams` |
+| `usedCoreNum` | 启动核数 | `<<<usedCoreNum, nullptr, stream>>>` |
+| `l0cDB` | L0C ping-pong 级数（1 或 2） | `enableL0cPingPong = (l0cDB > 1)` |
+| `mL1 / nL1`、`l1BufferNum` | 预留字段 | **当前 BlockMmad 用 constexpr `L1_BUFFER_NUM = 2`，未读取这两项**；扩展 stage 数时再启用 |
 
-> [MODIFY] 切换数据类型：`matmul_tiling.h` 内按 `DATA_SIZE_FP16 = 2` 做 L1 预算。切 fp8 (=1)、fp32 (=4)、fp4×2 (=0.5) 时需新增分支或调整 byte 常量。
+> [MODIFY] 切换数据类型：`matmul_tiling.h` 内按 `DATA_SIZE_FP16 = 2` 做 L1 预算（`matmul_tiling_constant.h`）。切 fp8 (=1)、fp32 (=4)、fp4×2 (=0.5) 时需新增分支或调整 byte 常量；同步检查 `BASIC_BLOCK_SIZE_128 / DATA_SIZE_FP16` 等推算 `baseK` 的分母。
 
 ## 4. BlockScheduler：Serpentine 遍历
 
-`MatmulBlockScheduler` 把 `[mCnt][nCnt]` 的 block 格分配到各 AIC。默认使用 **serpentine 行遍历**（偶数行正向、奇数行反向），相比 row-major 可以：
+`MatmulBlockScheduler`（`matmul_block_scheduler.h`）把 `[mCnt][nCnt]` 的 block 格分配到各 AIC。`mCoreNum_ = min(WINDOW_LEN=4, mCnt_)` 决定一行的核数；多行用 **serpentine（蛇形）遍历**：偶数行 N 正向，奇数行 N 反向。
 
 ```
-mCoreNum=4, nCnt=6 (一行 4 个核服务 6 列)
-Row 0 (→) : core0(b0,b1), core1(b2), core2(b3), core3(b4,b5)
-Row 1 (←) : core3(b5,b4), core2(b3), core1(b2), core0(b1,b0)
-            ↑ nTileIdx 倒序，使两行相邻 core 的 N 坐标复用
+mCoreNum=4, nCnt=6（一行 4 个核服务 6 列）
+Row 0 (→):  core0→b(0,0), core1→b(0,1), core2→b(0,2), core3→b(0,3), core0→b(0,4), core1→b(0,5)
+Row 1 (←):  core0→b(1,5), core1→b(1,4), core2→b(1,3), core3→b(1,2), core0→b(1,1), core1→b(1,0)
+            ↑ rowIdx & 1 时 nTileIdx 取反，让相邻行同一核心复用 B 侧 L1
 ```
-**优点**：相邻行的同一 core 重用上一轮的 B 侧 L1 数据，减少 GM→L1 搬运。
 
-**何时改成 row-major**：调度策略不影响正确性，只影响 cache 复用效率。把 `GetTileIdx` 内的 serpentine 反转段（`if (rowIdx & 1) { nTileIdx = nCnt_ - 1 - nTileIdx; }`）删掉即可退化为顺序平铺。
+**优点**：奇数行 core_x 拿到的 N 坐标与上一轮（偶数行结尾）相同，直接复用 L1 中的 B 数据，减少 GM→L1 搬运。
+
+**何时改成 row-major**：调度策略不影响正确性，只影响 cache 复用效率。把 `matmul_block_scheduler.h:196-198` 的反转段（`if (rowIdx & 1) { nTileIdx = nCnt_ - 1 - nTileIdx; }`）删掉即可退化为顺序平铺。
+
+**WINDOW_LEN 的取舍**：`WINDOW_LEN = 4` 时一行最多 4 个核同时跑相邻 N，相邻行复用率高；改大需保证 `mCnt_ ≥ WINDOW_LEN`，否则 serpentine 退化。
 
 ## 5. BlockMmad 流水：L1/L0/L0C 三级 ping-pong
 
+代码入口：`matmul_block_mmad.h::operator()`（`:167-263`）。
+
 ```
-K 循环 (kL1 窗口) ──┐
-                    │
-GM ─CopyGM2L1(A)─▶ L1.A[buf_i] ┐
-GM ─CopyGM2L1(B)─▶ L1.B[buf_i] ┤  ping-pong on L1_BUFFER_NUM
-                               │
-K 子循环 (baseK 切片)          │
-L1.A[buf_i] ─CopyL12L0A─▶ L0A[pp] ┐
-L1.B[buf_i] ─CopyL12L0B─▶ L0B[pp] ┤  ping-pong on L0
-                                  │
-L0A[pp] × L0B[pp] ─Mmad─▶ L0C[pp] ┤  ping-pong on l0cDB
-                                  │
-(最后一次 baseK) ─CopyL0C2GM─▶ GM  ┘  fixpipe 写回 + 自动 quantPre
+外层 K 循环 (步长 = kL1) ──────────────────────────────┐
+                                                       │
+GM ─CopyGM2L1(A)─▶ L1.A[l1BufId] ┐                    │
+GM ─CopyGM2L1(B)─▶ L1.B[l1BufId] ┤  L1 双缓冲 (NUM=2)  │
+                                 │                    │
+内层 K 子循环 (步长 = baseK) ─────┤                    │
+L1.A[l1BufId] ─CopyL12L0A─▶ L0A[l0BufId] ┐            │
+L1.B[l1BufId] ─CopyL12L0B─▶ L0B[l0BufId] ┤  L0 ping-pong
+                                         │            │
+L0A × L0B ─Mmad─▶ L0C[l0cBufId] ─────────┤  L0C ping-pong (l0cDB)
+                                         │            │
+(最后一次 mmad) ─CopyL0C2GM─▶ GM ────────┘ fixpipe 自动量化
 ```
 
-- **L1_BUFFER_NUM = 2**：每半个 L1 放 `(A|B)` 一组，2 组双缓冲。调成 4 需要在 dispatch policy 加 `STAGES_` 模板参，并重排 `l1BufferAOffset_ / l1BufferBOffset_`。
-- **L0 ping-pong**：`EVENT_ID0/EVENT_ID1` 在 `MTE1↔M` 事件上切换，掩盖 load_data 延迟。
-- **L0C ping-pong**（`l0cDB=2`）：两片 L0C 交替累加→fixpipe，掩盖 fixpipe 回写延迟。
+三级缓冲对应的同步事件（参考代码已就位，改 stage 数时需要同步重排）：
+
+| 级别 | Buffer 数 | 事件类型 | 切换变量 |
+|------|----------|---------|---------|
+| L1 | `L1_BUFFER_NUM = 2` | `MTE1↔MTE2` | `abL1LoopCnt_ & L1_BUFFER_MASK` |
+| L0A/L0B | 2（隐式 ping-pong） | `M↔MTE1` | `l0PingPong_ & 0x1` |
+| L0C | `l0cDB ∈ {1, 2}` | fixpipe 内部串行 | `l0cPingPong_ & 1` |
+
+要点说明：
+- **mmad 的 unitFlag**：只在最后一次 K 子循环 + 最后一次 K 外循环才置 `FINAL_ACCUMULATION`（其余传 `NON_FINAL_ACCUMULATION`），fixpipe 触发只发生在 final。
+- **mmadCmatrixInitVal**：仅在 K 循环首迭代为 `true`，后续累加必须为 `false`，否则会清掉 L0C 重新累加。
+- **L1 半区布局**：上下两半，每半放 `[A|B]` 一组，2 组构成 ping-pong（具体 offset 见 `matmul_block_mmad.h::Init`）。调到 4 stage 需要：① `dispatch_policy.h` 加 `STAGES_` 模板参；② 把 `L1_BUFFER_NUM` 改为 `DispatchPolicy::stages`；③ 重排 `l1BufferAOffset_/l1BufferBOffset_`（4 半区 interleave，不是 2 组）。
+- **L0C 累加 dtype 与字节布局**：`HALF_L0C_SIZE = L0C_SIZE / 2 / sizeof(L0CType)` 是**元素数**，配合 `MakeMemPtr<Location::L0C, L0CType>(l0cOffset)` 的 `l0cOffset` 单位是字节，注意区分。
 
 ## 6. LayoutA / LayoutB 运行时选择
 
-A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0A` / `CopyL12L0B` 在 `NZLayoutPtn` / `ZNLayoutPtn` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按 4 种组合实例化 kernel 模板**。
+A/B 两侧的 layout 必须是**编译期模板参数**（`CopyL12L0A` / `CopyL12L0B` 在 `NZLayoutPtn` / `ZNLayoutPtn` 之间静态分派），但 host 侧通常按 `transA/transB` 动态切换。套路：**launcher 按组合实例化 kernel 模板**。
 
-```cpp
-template <class LayoutA, class LayoutB> __global__ __aicore__ __cube__ void matmul_xxx(...);
-
-if (transA && transB)        matmul_xxx<layout::ColumnMajor, layout::ColumnMajor><<<...>>>(...);
-else if (!transA && transB)  matmul_xxx<layout::RowMajor,    layout::ColumnMajor><<<...>>>(...);
-else if (transA && !transB)  matmul_xxx<layout::ColumnMajor, layout::RowMajor   ><<<...>>>(...);
-else                         matmul_xxx<layout::RowMajor,    layout::RowMajor   ><<<...>>>(...);
-```
-
-`MatmulKernel` 内对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api 的 `FrameLayoutFormat`（GM 入口要带 `Ext`，新版 Pattern 不再吃 dtype 模板参数，dtype 走到 `MakeMemPtr<Location::GM, T>`）：
+`matmul_kernel.h:84-93` 的 `MatmulKernel` 已经对 A/B **对称地**用 `std::conditional_t` 把 Layout tag 映射到 tensor_api 的 `FrameLayoutFormat`（GM 入口要带 `Ext`，新版 Pattern 不再吃 dtype 模板参数，dtype 走到 `MakeMemPtr<Location::GM, T>`）：
 
 ```cpp
 using MakeLayoutA = std::conditional_t<
@@ -144,7 +170,24 @@ using MakeLayoutB = std::conditional_t<
     AscendC::Te::FrameLayoutFormat<AscendC::Te::NDExtLayoutPtn>>;  // host (K, N)
 ```
 
-> **常见错误**：只对 LayoutB 做 conditional_t 映射、却把 LayoutA 硬编码成 `FrameLayoutFormat<NDExtLayoutPtn>`。这种模板编译时不会报错，但 transA=true 时跑出来 ≈100% mismatch（K 维和 M 维错位）。如果新算子需要支持 transA，必须**对 LayoutA 同样做 conditional_t**。
+也就是说 **kernel 层已具备 transA 能力**，缺的只是 launcher 把 `LayoutA` 暴露成模板参数。本模板 `matmul_custom.cpp` 默认锁死 `transA=false` 以减少模板实例化开销；要打开 transA，按下面 3 步改 launcher：
+
+1. **签名加一个模板参数**：
+   ```cpp
+   template <class LayoutA, class LayoutB>
+   __global__ __aicore__ __cube__ void matmul_custom(
+       GM_ADDR dA, GM_ADDR dB, GM_ADDR dC, const MatmulTilingData tilingData);
+   ```
+2. **删掉 launcher 内对 transA 的 throw**（`matmul_custom.cpp:110-112`），改为 4 路 dispatch：
+   ```cpp
+   if (transA && transB)        matmul_custom<layout::ColumnMajor, layout::ColumnMajor><<<...>>>(...);
+   else if (!transA && transB)  matmul_custom<layout::RowMajor,    layout::ColumnMajor><<<...>>>(...);
+   else if (transA && !transB)  matmul_custom<layout::ColumnMajor, layout::RowMajor   ><<<...>>>(...);
+   else                         matmul_custom<layout::RowMajor,    layout::RowMajor   ><<<...>>>(...);
+   ```
+3. **更新 gen_data.py / verify_result.py** 处理 transA 的 host 落盘方向（A 按 (K, M) 而不是 (M, K)）。
+
+> **常见错误（克隆模板改新算子时）**：把 `MakeLayoutA` 误改成硬编码的 `FrameLayoutFormat<NDExtLayoutPtn>`、只对 `MakeLayoutB` 做 conditional_t。这种模板编译时不会报错，但 transA=true 跑出来 ≈100% mismatch（K 维和 M 维错位）。**不要碰 `matmul_kernel.h` 里的 conditional_t 分派**，它对两侧都是必要的。
 
 ## 7. Launcher 的 `<<<>>>` 启动要点
 
@@ -155,19 +198,36 @@ matmul_custom<LayoutB><<<tilingData.usedCoreNum, nullptr, stream>>>(dA, dB, dC, 
 - **第一参数**：`usedCoreNum`（混合核工程通常再乘以 `GetTaskRation()`，纯 Cube 场景直接用）。
 - **第二参数**：`nullptr`（tpipe，Matmul 直调不需要）。
 - **第三参数**：`stream`（ACL stream）。
-- **tilingData** 按值传递。kernel 内用 `BlockSchedulerParams{td.baseM, td.baseN, td.mTailCnt, ...}` 组装。
+- **tilingData** 按值传递（POD，`#pragma pack(8)`）。kernel 内拆成 5 个聚合结构体。
 
-`MatmulKernel::Params` 是聚合初始化，顺序必须与结构体内字段匹配：
-```
-Params {
-    ProblemShape problemShape;
-    BlockMmadParams mmadParams;     // {aAddr, bAddr, cAddr}
-    L1Params       l1Params;        // {kL1}
-    BlockSchedulerParams schParams; // {baseM, baseN, mTailTile, nTailTile, ...}
-    MatmulTiling   qbmmParams;      // {baseM, baseN, baseK, dbL0C}
+`MatmulKernel::Params` 是聚合初始化，**字段顺序、个数必须与 `matmul_kernel.h:102-108` 中的声明完全一致**，否则触发 `excess elements in scalar initializer`：
+
+```cpp
+struct Params {
+    ProblemShape         problemShape;  // {m, n, k, b=1}
+    BlockMmadParams      mmadParams;    // {aGmAddr, bGmAddr, cGmAddr}
+    L1Params             l1Params;      // {kL1}
+    BlockSchedulerParams schParams;     // 见下，8 个字段全列
+    MatmulTiling         qbmmParams;    // {baseM, baseN, baseK, dbL0C}
 };
 ```
-改名 / 乱序会直接触发 `excess elements in scalar initializer`。
+
+`BlockSchedulerParams`（`matmul_block_scheduler.h:74-83`）共 8 个字段，缺一不可：
+
+```cpp
+struct Params {
+    int64_t baseM;
+    int64_t baseN;
+    int64_t mTailTile;          // <- tilingData.mTailCnt
+    int64_t nTailTile;          // <- tilingData.nTailCnt
+    int64_t mBaseTailSplitCnt;
+    int64_t nBaseTailSplitCnt;
+    int64_t mTailMain;
+    int64_t nTailMain;
+};
+```
+
+新增 tiling 字段（如 bias / scale 地址）时，记得**同时**在：① `matmul_tiling_data.h` 加 POD 字段；② `matmul_tiling.h::BuildTilingData` 写入；③ launcher 取出来填进对应聚合结构体。三处不一致会直接打到 `static_assert` 或 silent 错位。
 
 ## 8. 常见改造
 
@@ -192,17 +252,20 @@ Params {
 
 ### 8.3 新增 MX/量化 Trait
 
-参考 `ascendc-direct-invoke-template/references/matmul_kernel/include/block/matmul_block_mmad.h` 里的 SFINAE 头：
+参考本工程 `matmul_custom/include/block/matmul_block_mmad.h` 中的 SFINAE 头（fusion 变种参考 `references/matmul_fusion_kernel/`）：
 
 ```cpp
 template <...>
 class BlockMmad<
-    ..., std::enable_if_t<std::is_base_of_v<
-        QuantMatmulMxMultiBlockWithSwat<NO_FULL_LOAD_MODE>, DispatchPolicy_>>>
+    ..., AscendC::Std::enable_if_t<AscendC::Std::is_base_of_v<
+        MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>, DispatchPolicy_>>>
 { ... };
 ```
 
-增加新 dispatch tag（`policy/dispatch_policy.h`）→ 新增 BlockMmad SFINAE 特化 → 在 launcher 切换 DispatchPolicy 即可并存多条计算路径，模板层自动分派。
+三步并存多条计算路径：
+1. 在 `policy/dispatch_policy.h` 加新 dispatch tag（如 `QuantMatmulMxPolicy<...>`）。
+2. 在 `matmul_block_mmad.h` 复制一份 SFINAE 特化，把 `enable_if_t` 的 base 类换成新 tag。
+3. 在 launcher 切换 `using DispatchPolicy = ...` 即可。模板层自动分派；不影响其它路径。
 
 ### 8.4 调大 L1 stage 数（2 → 4）
 
@@ -224,16 +287,70 @@ class BlockMmad<
 
 ## 10. 编译期 / 运行期排障
 
+按错误来源分组（编译期模板错误 → 运行期 static_assert → 数值精度问题）。
+
+### 10.1 编译期模板报错
+
 | 报错 | 原因 |
 |------|------|
-| `excess elements in scalar initializer` | `Params` 字段顺序/名称与 Kernel 声明不一致 |
-| `a type specifier is required for all declarations`（构造函数处）| BlockScheduler 构造函数名没有和类名一致，或 clone 模板后忘记改名 |
-| `no matching function for call to MatmulKernelImpl` | `Params` 构造失败后被推断成 `int`，连锁错误；先修上面两项 |
-| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeMemPtr<Location::L0C, L0CType>` |
-| `static_assert ... The data type is not supported`（fixpipe L0C2GM）| `CType` 与 L0CType 组合非法（如 `__gm__ int + __cc__ float`）。同步上一条 |
-| fixpipe 写回全 0 | `CType` 设成 `float` 但 L0C 路径仍按 bf16；或 `FixpipeParams` 未设 `FINAL_ACCUMULATION` |
-| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | `MakeLayoutA` 没有对 `LayoutA` 做 conditional_t 分派，仍硬编码 `FrameLayoutFormat<NDExtLayoutPtn>`。见 §6 |
-| 精度偏大 | `kL1` 窗口不是 `baseK` 倍数 / Mmad 的 `initVal` 没在首次累加置 true |
+| `excess elements in scalar initializer` | `Params` 聚合初始化字段顺序/个数与 Kernel 声明不一致。对照 §7 表格逐项核对。 |
+| `a type specifier is required for all declarations`（构造函数处）| BlockScheduler 构造函数名没和类名一致，或 clone 模板后忘记改名。 |
+| `no matching function for call to MatmulKernelImpl` | 上面两项失败后 `Params` 被推断成 `int`，引发连锁错误；先修字段顺序与构造函数名。 |
+| `cannot bind non-const lvalue reference to ... rvalue` | `MakeMemPtr<Location::L1, T>(offset)` 的 `offset` 应是 **byte 字节偏移**，不是元素偏移；漏乘 `sizeof(T)` 时容易触发各种模板推断错误。见 `matmul_block_mmad.h:152-153`。 |
+
+### 10.2 硬件 static_assert（数据类型相关）
+
+| 报错 | 原因 |
+|------|------|
+| `static_assert ... The data type is not supported for L0C position` | L0C dtype 与 A/B dtype 不匹配。int8 输入必须 L0C=int32；bf16/fp16/fp8 输入用 L0C=fp32。改 `L0CType` 与 `MakeMemPtr<Location::L0C, L0CType>`。 |
+| `static_assert ... The data type is not supported`（fixpipe L0C2GM）| `CType` 与 `L0CType` 组合非法（如 `__gm__ int + __cc__ float`）。同步上一条。 |
+| `static_assert ... layout pattern not supported` | tensor_api 不支持把 GM 直接以 `NZLayoutPtn` 视图，**GM 入口必须用 `NDExtLayoutPtn` / `DNExtLayoutPtn`**（带 `Ext`），L1/L0 才用 `NZLayoutPtn` / `ZNLayoutPtn`。 |
+
+### 10.3 运行期数值问题
+
+| 现象 | 原因 |
+|------|------|
+| fixpipe 写回全 0 | `CType` 设成 `float` 但 L0C 路径仍按 bf16；或 `FixpipeParams` 未设 `FINAL_ACCUMULATION`；或 `mmadCmatrixInitVal` 在第二次 K 迭代仍为 `true`，覆盖了上轮累加。 |
+| 精度大面积 mismatch（≈100%）且仅 transA=true 触发 | 克隆模板时把 `MakeLayoutA` 改成硬编码 `FrameLayoutFormat<NDExtLayoutPtn>`，丢失了 conditional_t 分派；见 §6。 |
+| 精度偏大（rtol/atol 略超 1e-3） | `kL1` 不是 `baseK` 整数倍，K 子循环最后一片错位；或 Mmad 首次累加 `mmadCmatrixInitVal=false`（应为 `true`）。 |
+| 精度仅在大 K（>2K）时退化 | Tiling 选了过小的 `baseK`，导致 K 方向迭代次数过多，bf16 累加误差累积。可让 `dbL0c=2` 同时跑两片 L0C 以避免重复 cast 回写。 |
+| 多核间结果不一致 | `BlockScheduler` 的 `blockIdx_ = GetBlockIdx() / GetTaskRation()` 在混合核上 AIV 也会进；记得 `if ASCEND_IS_AIV { return; }` 守卫（`matmul_kernel.h:132`）。 |
+
+### 10.4 跑通后的快速自检清单
+
+代码改完编译过了之后，建议跑这套（命令格式见 §11）：
+
+1. `bash run.sh 256 256 256`：默认形状，能 pass 说明流水跑通。
+2. `bash run.sh 1024 1024 1024`：开大 K，验证 `kL1Iter > 1` 时累加正确。
+3. `bash run.sh 100 100 100`：故意非对齐，验证尾块逻辑。
+4. `bash run.sh 256 256 256 false false`：切 transB=false，验证 LayoutB 切换。
+5. 检查 `output/output.bin` 文件大小与 `m * n * sizeof(CType)` 一致，避免改 dtype 后只改 launcher 没改 verify。
+
+## 11. 编译运行
+
+`run.sh` 一键串起「编译 → 生成数据 → 上板 → 精度校验」，常用命令：
+
+```bash
+bash run.sh                              # 默认 M=K=N=256, transA=false, transB=true
+bash run.sh 1024 1024 1024               # 指定 M K N
+bash run.sh 256 256 256 false false      # 指定 M K N transA transB
+bash run.sh --skip-build 256 256 256     # 跳过编译，复用 build/ 产物（代码审查阶段用）
+```
+
+脚本流程（见 `run.sh`）：
+
+| 阶段 | 动作 |
+|------|------|
+| [1/4] 环境 | 校验并 source `${ASCEND_HOME_PATH}/set_env.sh` |
+| [2/4] 编译 | `cmake -S . -B build && cmake --build build`（`--skip-build` 跳过） |
+| [3/4] 生成数据 | `python3 scripts/gen_data.py M K N transA transB`，把 A/B/golden 写到 `build/{input,output}/` |
+| [4/4] 运行 | 先 `rm -f output/output.bin`，再 `./build/${OP_NAME} M K N transA transB` |
+| 校验 | `python3 scripts/verify_result.py M N` 与 cpu golden 对比（rtol=atol=1e-3） |
+
+要点：
+- `--skip-build` 复用产物时会先检查 `build/${OP_NAME}` 存在，缺失会直接报错。
+- kernel 运行前 `output/output.bin` 会被强制删除，避免精度验证读到上一次的旧产物。
+- 改算子名时，**`run.sh::OP_NAME` 必须与 launcher kernel 函数名、`CMakeLists.txt::project()/add_executable()` 三处同步**（即 [MODIFY N1]）。
 
 ## 参考
 
