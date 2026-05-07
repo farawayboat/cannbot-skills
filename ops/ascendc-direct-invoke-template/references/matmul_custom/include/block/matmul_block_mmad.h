@@ -76,11 +76,17 @@ public:
     // 硬件 MMAD/Fixpipe 静态检查会拒绝 int8 -> float 组合。
     using L0CType = AscendC::Std::conditional_t<
         AscendC::Std::is_same_v<AType, int8_t>, int32_t, float>;
-    static constexpr uint64_t HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT / sizeof(L0CType);
+    // [PITFALL] MakeMemPtr<Location::L0C, T>(offset) 与 L1 一样吃**字节偏移**，
+    // 不能再除 sizeof(L0CType)，否则 ping-pong 两个半区物理上重叠（fp32 时偏移仅
+    // 为正确值的 1/4），单 tile 不出问题、多 tile per core 时第二片 tile 直接覆写
+    // 第一片的 L0C 数据。
+    static constexpr uint64_t HALF_L0C_SIZE = L0C_SIZE / DOUBLE_BUFFER_COUNT;
     // [CONFIG] C0 cube granularity: bf16/fp16 = 16; int8/fp8 = 32; fp4 = 64。
     static constexpr uint64_t BLOCK_CUBE = 16UL;
-    // [CONFIG] L0C 侧 C0 元素数（=32B/sizeof(L0CType)），fp32 与 int32 都是 8。
-    static constexpr uint64_t BLOCK_CUBE_L0C = 32UL / sizeof(L0CType);
+    // [CONFIG] dav-3510 上 L0C cube 边长**恒为 16**，与 L0CType 字节宽度无关——
+    // 不要写成 `32 / sizeof(L0CType)`（会算出 fp32/int32 时 = 8），fixpipe 会按 8
+    // 当 cube 边长沿 N 写出，stride 减半，每个 tile 仅前 16 列正确（baseN ≥ 32 必现）。
+    static constexpr uint64_t BLOCK_CUBE_L0C = 16UL;
 
     uint64_t m_{0UL};
     uint64_t n_{0UL};

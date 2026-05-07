@@ -17,7 +17,7 @@
 | §7 `<<<>>>` 启动要点 | Params 聚合初始化的字段顺序 | 调 launcher、加 tiling 字段 |
 | §8 常见改造 | dtype / Bias / 量化 / 多 stage | 实际下手改算子时 |
 | §9 对齐约束 | 维度 / 地址对齐速查 | shape 报错、对齐报错 |
-| §10 编译/运行排错 | 高频 static_assert 与精度问题 | 报错时第一站 |
+| §10 编译/运行排错 | 高频 static_assert / 精度问题；§10.5 kernel hang 三连环；§10.6 多 tile 精度切片诊断 | 报错时第一站 |
 | §11 编译运行 | `run.sh` 用法、参数、流程 | 跑用例、配置 CI |
 
 ## 1. Matmul Kernel 的四层抽象
@@ -73,7 +73,8 @@ GM ──CopyGM2L1──▶ L1 ──CopyL12L0A/B──▶ L0A/L0B ──Mmad─
 关键事实：
 - **L0C 累加 dtype 由输入决定**：bf16/fp16/fp8 → fp32 L0C；**int8 → int32 L0C**。硬件静态检查（`check_data_type_3510.h`）拒绝错误组合。模板里用 `L0CType` 通过 `conditional_t<is_same_v<AType, int8_t>, int32_t, float>` 派生（见 `matmul_block_mmad.h:77`）。
 - C 侧的 dtype 只影响 fixpipe 写回 GM 时的 `quantPre`（bf16/fp16/fp32/int32 自动选择）。
-- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。L0C 侧另有 `BLOCK_CUBE_L0C = 32 / sizeof(L0CType)`，fp32 / int32 都是 8。
+- **BLOCK_CUBE**（C0 维度颗粒度）随 dtype 变化：bf16/fp16 = 16，int8/fp8 = 32，fp4 = 64。
+- **BLOCK_CUBE_L0C**（L0C cube 边长）**dav-3510 上恒为 16**，与 `L0CType` 字节宽度无关。⚠️ 不要用 `32 / sizeof(L0CType)` 自动推导（会得到 fp32/int32 时 = 8）。算错为 8 后，fixpipe 沿 N 方向把每 16 列当作 2 个 cube 写出、stride 减半，会产生「每个 tile 前 16 列正确，后续 (baseN-16) 列错」的特征性 mismatch（baseN ≥ 32 时尤为明显）。模板里硬编码 `static constexpr uint64_t BLOCK_CUBE_L0C = 16UL;` 即可。
 - **L1 半区布局**：上下两半，每半放一组 `A|B`，两组构成 `L1_BUFFER_NUM = 2` 的 ping-pong（`matmul_block_mmad.h:155-163`）。
 
 ## 3. Tiling 策略：SWAT
@@ -148,10 +149,13 @@ L0A × L0B ─Mmad─▶ L0C[l0cBufId] ─────────┤  L0C ping-
 | L0C | `l0cDB ∈ {1, 2}` | fixpipe 内部串行 | `l0cPingPong_ & 1` |
 
 要点说明：
-- **mmad 的 unitFlag**：只在最后一次 K 子循环 + 最后一次 K 外循环才置 `FINAL_ACCUMULATION`（其余传 `NON_FINAL_ACCUMULATION`），fixpipe 触发只发生在 final。
+- **mmad 的 unitFlag 必须与 L0C ping-pong 模式配套**：
+  - `l0cDB == 1`（不开 ping-pong）：mmad `unitFlag` 在最后一次 K 子循环 × 最后一次 K 外循环置 `FINAL_ACCUMULATION`，其余 `NON_FINAL_ACCUMULATION`；fixpipe 同样 `FINAL_ACCUMULATION`，硬件自动负责 M→FIX 串行。
+  - `l0cDB == 2`（开 ping-pong）：mmad 与 fixpipe 的 `unitFlag` 都必须置 `0`，由调用方显式管理 `M_FIX/FIX_M` 三段握手——构造函数 `SetFlag<FIX_M>(0/1)` 预置；`operator()` 起头 `WaitFlag<FIX_M>(half)` 等上一轮 fixpipe 完成；mmad 之后 `SetFlag<M_FIX>+WaitFlag<M_FIX>`；fixpipe 之后 `SetFlag<FIX_M>(half)`；析构 `WaitFlag<FIX_M>(0/1)` 收尾。
+  - **两套机制不能混用**：若 ping-pong 开了却仍用 `FINAL_ACCUMULATION`，硬件隐式 fixpipe 完成事件与显式握手冲突，多核同步死锁，host `aclrtSynchronizeStream` 永不返回，plog 反复打 `SynchronizeExecutedTask: report three minutes timeout` 但**没有** `aicore timeout subErrType 0x4`（与设备真正挂死的 plog 形态可区分，见 §10.5）。
 - **mmadCmatrixInitVal**：仅在 K 循环首迭代为 `true`，后续累加必须为 `false`，否则会清掉 L0C 重新累加。
 - **L1 半区布局**：上下两半，每半放 `[A|B]` 一组，2 组构成 ping-pong（具体 offset 见 `matmul_block_mmad.h::Init`）。调到 4 stage 需要：① `dispatch_policy.h` 加 `STAGES_` 模板参；② 把 `L1_BUFFER_NUM` 改为 `DispatchPolicy::stages`；③ 重排 `l1BufferAOffset_/l1BufferBOffset_`（4 半区 interleave，不是 2 组）。
-- **L0C 累加 dtype 与字节布局**：`HALF_L0C_SIZE = L0C_SIZE / 2 / sizeof(L0CType)` 是**元素数**，配合 `MakeMemPtr<Location::L0C, L0CType>(l0cOffset)` 的 `l0cOffset` 单位是字节，注意区分。
+- **L0C 半区偏移单位是字节**：`MakeMemPtr<Location::L0C, T>(offset)` 与 `MakeMemPtr<Location::L1, T>(offset)` 一致，吃**字节偏移**。`HALF_L0C_SIZE` 应等于 `L0C_SIZE / DOUBLE_BUFFER_COUNT`，**不能再除 sizeof(L0CType)**——否则 fp32 L0CType 时偏移仅为正确值的 1/4，ping-pong 两个半区在物理上重叠，第二个 tile 直接覆写第一个 tile 的 L0C 数据，多 tile 输出会有大面积 mismatch（本错误一般与单 tile 测试 PASS 但多 tile FAIL 同时出现）。
 
 ## 6. LayoutA / LayoutB 运行时选择
 
@@ -198,6 +202,12 @@ template <> struct TagToTrans<AscendC::Te::DNExtLayoutPtn> { static constexpr bo
 3. **更新 gen_data.py / verify_result.py** 处理 transA 的 host 落盘方向（A 按 (K, M) 而不是 (M, K)）。
 
 > **常见错误（克隆模板改新算子时）**：把 launcher 里 `layoutA` 硬编码成 `NDExtLayoutPtn`，但 `transA=true` 又没改对应的 layout 选择。这种模板编译时不会报错，但跑出来 ≈100% mismatch（K 维和 M 维错位）。开 transA 时务必让 `layoutA` 与 `transA` 标志同步切换。
+
+> **L1 layout 必须与 transA/transB 同步**：`BlockMmad` 里的 `MakeLayoutAL1` / `MakeLayoutBL1` 决定 GM→L1 搬运时 L1 上的存储格式：
+> - `transA=false` (A 行主序 ND) → AL1 = NZ；`transA=true` (A 列主序 DN) → AL1 = ZN
+> - `transB=false` (B 行主序 ND) → BL1 = NZ；`transB=true` (B 列主序 DN) → BL1 = ZN
+>
+> 必须用 `AscendC::Std::conditional_t<transA, ZN..., NZ...>` / `conditional_t<transB, ZN..., NZ...>` 二选一；任一侧硬编码（如把 `MakeLayoutBL1` 写死为 `ZN`）只在该方向 trans 标志为 true 时正确，反方向 GM 排布与 L1 layout 不匹配，CopyGM2L1 stride 错乱。**这种错误的特征是 kernel 不报编译错也不报数值错，而是直接 hang**——CopyGM2L1 等待的 MTE2 完成事件永远不到，下一 stage 的 `WaitFlag<MTE2_MTE1>` 死等。L0A/L0B 永远是 NZ/ZN（硬件 MMAD 固定要求），L1→L0 的 layout 转换由 tensor_api `CopyL12L0A/B` 自动负责。
 
 ## 7. Launcher 的 `<<<>>>` 启动要点
 
@@ -334,7 +344,51 @@ class BlockMmad<
 2. `bash run.sh 1024 1024 1024`：开大 K，验证 `kL1Iter > 1` 时累加正确。
 3. `bash run.sh 100 100 100`：故意非对齐，验证尾块逻辑。
 4. `bash run.sh 256 256 256 false false`：切 transB=false，验证 LayoutB 切换。
-5. 检查 `output/output.bin` 文件大小与 `m * n * sizeof(CType)` 一致，避免改 dtype 后只改 launcher 没改 verify。
+5. **多 tile 精度切片**：256×256×256 这类跨 tile 形状如果 corner 4×4 全对，**别立刻判定 PASS**——还要看 `count(|abs_err| > tol)` 占比 + per-tile 切片，参考 §10.6。
+6. 检查 `output/output.bin` 文件大小与 `m * n * sizeof(CType)` 一致，避免改 dtype 后只改 launcher 没改 verify。
+
+### 10.5 Kernel hang 排查三连环
+
+`./your_op` 起来后 99% CPU 空转 + `aclrtSynchronizeStream` 不返回 + plog 反复打 `SynchronizeExecutedTask: report three minutes timeout`（**没有** `aicore timeout subErrType 0x4`）时，按下面三步定位：
+
+| 步骤 | 命令 / 检查 | 说明 |
+|------|-------------|------|
+| ① 排除设备故障 | `cd cann-samples/.../matmul_a16w16 && bash scripts/run.sh 128 16384 128` | 跑官方已知工作的 sample（不依赖本工程任何代码）。能 PASS 即设备 OK，问题在自己代码；同样 hang 才是设备真挂死，需 `npu-smi -t reset -i 0` 或重启容器。**不要用自己的代码挂死现象去推断设备状态**，那是循环论证。 |
+| ② 排除 ping-pong 同步 | 在 launcher 里强制 `tilingData.l0cDB = 1` 重跑 | l0c ping-pong 必须配套 `M_FIX/FIX_M` 显式握手 + `unitFlag=0`，单边开启会死锁（详见 §5）。强制 `l0cDB=1` 能跑通就基本确认是这个问题。 |
+| ③ 排除 layout 不匹配 | 检查 `BlockMmad` 中 `MakeLayoutAL1`/`MakeLayoutBL1` 是否用 `conditional_t<transA/transB,...>` 二选一 | 硬编码 BL1=ZN 在 transB=false 时 hang；硬编码 AL1=NZ 在 transA=true 时 hang。GM→L1 的 stride 与 layout pattern 不匹配，CopyGM2L1 等待的事件永远不到（详见 §6 末尾）。 |
+
+
+### 10.6 多 tile 精度问题：误差网格切片诊断
+
+当 `count(|abs_err| > tol)` 占比 50–75%、但 corner 4×4 完全对时，错误几乎不会均匀分布，**别只看 max/mean**。按 (m_tile, n_tile) 切片或按 (row, col) 投影，错误分布通常有显著规律：
+
+```python
+import torch, numpy as np
+M, N = 256, 256
+G = torch.from_numpy(np.fromfile('output/cpu_output.bin', np.uint16)).view(torch.float16).reshape(M,N).float()
+P = torch.from_numpy(np.fromfile('output/output.bin',     np.uint16)).view(torch.float16).reshape(M,N).float()
+err = (G - P).abs() > 0.5
+print('Errors per column:', err.sum(0).tolist())   # N 方向 stride 类问题
+print('Errors per row   :', err.sum(1).tolist())   # M 方向 / 多核分发问题
+# 按 baseM x baseN tile 切：
+baseM, baseN = 32, 64
+for mi in range(M // baseM):
+    print([err[mi*baseM:(mi+1)*baseM, ni*baseN:(ni+1)*baseN].sum().item()
+           for ni in range(N // baseN)])
+```
+
+经验对照表（结合本模板已知 bug 历史）：
+
+| 错误模式 | 大概率根因 | 相关章节 |
+|---------|-----------|---------|
+| 每个 tile 内 N 方向「前 16 列对，后 (baseN-16) 列错」 | `BLOCK_CUBE_L0C` 错写成 `32/sizeof(L0CType)`（fp32 时 = 8），fixpipe 沿 N 用 8 当 cube 边长，stride 减半 | §2 |
+| 多 tile 分布看似随机的大面积错误，**单 tile shape 反而能过** | L0C ping-pong 半区物理上重叠（`HALF_L0C_SIZE` 错除了 `sizeof(L0CType)`，fp32 偏移仅 1/4），相邻 tile 互相覆写 L0C | §5 |
+| 仅 transA 或 transB 某个方向触发 ≈100% mismatch（编译过、不 hang） | launcher 模板参数把 LayoutA/LayoutB 硬编码、未跟 trans 标志同步切换 | §6 主体 |
+| 某方向 trans 触发 hang（不到精度比对就死） | `MakeLayoutAL1` / `MakeLayoutBL1` 硬编码 NZ/ZN，未按 transA/transB 条件分派 | §6 末尾 + §10.5 |
+| 仅大 K（K > 2K）退化 | tiling 选了过小 `baseK`，bf16 累加误差累积 | §3 |
+| 单核 tile（M ≤ baseM, N ≤ baseN）PASS、多核 multi-tile FAIL | 大概率是**跨 tile 的 ping-pong 同步 / L0C 半区重叠**，而不是单 tile 计算逻辑错 | §5 + §10.5 ② |
+
+定位流程：先用单 tile shape（如 32×32×32）确认计算逻辑本身正确，再开 multi-tile（256×256×256）暴露同步 / 半区 / fixpipe stride 类问题。
 
 ## 11. 编译运行
 
