@@ -49,7 +49,7 @@ tests/
 │   ├── teams/
 │   │   ├── test-structure.sh  # Team 结构验证（T-STR-01~08）
 │   │   ├── test-content.sh    # Team 内容验证（T-CON-01~03）
-│   │   └── test-version.sh    # Team 版本看护（git diff + marketplace.json 依赖链）
+│   │   └── test-version.sh    # Team 版本看护（git diff 文件变更 + marketplace.json 依赖链）
 │   └── install/
 │       └── test-init-install.sh  # init.sh 安装产物静态验证
 │
@@ -78,12 +78,9 @@ tests/
 │
 ├── tools/
 │   ├── analyze-session.sh
-│   └── analyze-token-usage.py
-│
-├── .version-state/            # 版本快照（SHA256 hash，自动管理）
-│   ├── ops-code-reviewer.json
-│   ├── ops-direct-invoke.json
-│   └── pypto-op-orchestrator.json
+│   ├── analyze-tokens.sh          # analyze-session.sh 功能子集
+│   ├── analyze-token-usage.py
+│   └── analyze-workflow.sh        # analyze-session.sh 功能子集
 │
 └── run-tests.sh
 ```
@@ -164,13 +161,13 @@ tests/
 |---------|--------|
 | `test-structure.sh` | YAML格式、description/mode/skills字段、依赖存在性、references目录、链接有效性 |
 | `test-content.sh` | 目录命名格式、description关键词与触发条件 |
-| `test-version.sh` | plugin.json SemVer 格式、marketplace.json 依赖链解析、Skill/Agent hash 变更检测、marketplace 版本一致性 |
+| `test-version.sh` | plugin.json SemVer 格式、marketplace.json 依赖链解析、git diff 文件变更检测、marketplace 版本一致性 |
 
 #### Teams 版本看护规则
 
 | 版本位 | 触发条件 | 示例 |
 |--------|---------|------|
-| **PATCH** (第3位) | Skill 或 Agent 内容发生变化（hash 变更） | `1.0.0` → `1.0.1` |
+| **PATCH** (第3位) | Skill 或 Agent 文件发生变化（git diff 检测） | `1.0.0` → `1.0.1` |
 | **MINOR** (第2位) | 手动升级（由开发者根据变更范围决定） | `1.0.0` → `1.1.0` |
 | **MAJOR** (第1位) | 团队工作流/接口不兼容变更（手动升级） | `1.0.0` → `2.0.0` |
 
@@ -183,12 +180,12 @@ team (ops-direct-invoke)
   └─ marketplace.json → dependencies → ops-direct-invoke-skills (skills package)
                                          └─ source: ./ops
                                          └─ skills: [./ascendc-api-best-practices, ...]
-                                            └─ 解析为 ops/<name>/SKILL.md → 计算 SHA256 hash
+                                            └─ 解析为 ops/<name>/SKILL.md → 与 git diff 变更列表比对
 ```
 
 当被多个 team 依赖的共享 skill 内容变更时（如 `ascendc-code-review`），所有依赖方 team 均会检测到并提示升级。
 
-版本快照存储在 `tests/.version-state/<team-name>.json`（含 skills 和 agents 的 SHA256 hash），每次 PASS 时自动更新快照。
+对比基准默认为 `origin/master`，无远程时回退 `HEAD~1`，可通过 `CI_MERGE_REQUEST_TARGET_BRANCH_NAME` 环境变量指定。
 
 #### 市场注册表一致性
 
