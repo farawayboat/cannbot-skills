@@ -1,6 +1,6 @@
 ---
 name: ascendc-direct-invoke-to-registry-invoke
-description: Refactors an Ascend C kernel direct-call operator (a single .asc file that mixes host and kernel code with <<<>>> launch) into a tiling/kernel-separated custom operator following the CANN standard msOpGen workflow (op_host/op_kernel/op_graph), installs the generated custom_opp package, and verifies aclnn output against the original direct-call binary output. Use when the user asks to convert, split, refactor, or "拆解" a kernel direct-call / 直调 .asc file into a tiling-kernel separated custom operator, or mentions op_host/op_kernel/op_graph, aclnn, CANN msOpGen, add_example style, operator package install, or binary consistency validation.
+description: 当用户想把`<<<>>>` kernel 直调形式改造成自定义算子工程时使用。触发：用户提到"kernel直调转自定义算子"、"为kernel直调工程接入ACLNN/GEIR接口"、"`<<<>>>` 改自定义算子工程"等。不适用于从零开发新算子
 ---
 
 # Ascend C Kernel 直调 → Tiling/Kernel 分离自定义算子
