@@ -1,0 +1,21 @@
+{
+  "eval_id": 3,
+  "expectations": [
+    {
+      "text": "输出内容充实",
+      "passed": true,
+      "evidence": "输出长度: 840 字符 (要求 >= 100)"
+    },
+    {
+      "text": "包含预期内容",
+      "passed": false,
+      "evidence": "未找到预期关键词"
+    }
+  ],
+  "summary": {
+    "pass_rate": 0.5,
+    "passed": 1,
+    "failed": 1,
+    "total": 2
+  }
+}

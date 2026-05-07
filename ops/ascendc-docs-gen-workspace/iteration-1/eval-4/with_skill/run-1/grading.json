@@ -1,0 +1,36 @@
+{
+  "eval_id": 4,
+  "expectations": [
+    {
+      "text": "包含算子分析",
+      "passed": true,
+      "evidence": "包含概述和算子分析章节"
+    },
+    {
+      "text": "包含实现方案",
+      "passed": true,
+      "evidence": "包含实现方案章节，含Tiling代码"
+    },
+    {
+      "text": "包含核心代码逻辑",
+      "passed": true,
+      "evidence": "包含Kernel核心计算逻辑"
+    },
+    {
+      "text": "包含性能优化策略",
+      "passed": true,
+      "evidence": "包含性能优化章节"
+    },
+    {
+      "text": "包含风险评估",
+      "passed": true,
+      "evidence": "包含风险评估章节"
+    }
+  ],
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 5,
+    "failed": 0,
+    "total": 5
+  }
+}

@@ -1,0 +1,77 @@
+# Softmax 算子中 ReduceMax 和 ReduceSum 的配合使用
+
+## 工作原理
+
+Softmax 算子的计算公式是：y_i = exp(x_i) / sum(exp(x_j))
+
+为了保证数值稳定性（避免 exp 溢出），通常使用改进公式：
+y_i = exp(x_i - max(x)) / sum(exp(x_j - max(x)))
+
+这需要分两步使用 Reduce 操作：
+1. **ReduceMax**: 找出每行的最大值
+2. **ReduceSum**: 对 exp 后的结果求和
+
+## 配合使用的完整流程
+
+```cpp
+__aicore__ inline void ProcessRow(
+    AscendC::LocalTensor<T>& xLocal,
+    AscendC::LocalTensor<T>& yLocal,
+    uint32_t rowIdx)
+{
+    uint32_t rowOffset = rowIdx * rLengthAlign;
+
+    AscendC::LocalTensor<T> rowTmp = rowBuf.Get<T>();
+    AscendC::LocalTensor<T> reduceTmp = reduceBuf.Get<T>();
+
+    // 步骤1: ReduceMax - 获取该行最大值
+    AscendC::ReduceMax<T>(rowTmp, xLocal[rowOffset], reduceTmp,
+        static_cast<int32_t>(rLength), false);
+
+    // 获取最大值
+    T maxVal = rowTmp.GetValue(0);
+
+    // 步骤2: 用最大值构造广播向量并做减法 (x - max)
+    AscendC::Duplicate<T>(rowTmp, maxVal, rLength);
+    AscendC::Sub<T>(xLocal[rowOffset], xLocal[rowOffset], rowTmp, rLength);
+
+    // 步骤3: Exp (计算 exp(x - max))
+    AscendC::Exp<T>(xLocal[rowOffset], xLocal[rowOffset], rLength);
+
+    // 步骤4: ReduceSum - 对 exp 结果求和
+    AscendC::ReduceSum<T, true>(rowTmp, xLocal[rowOffset], reduceTmp,
+        static_cast<int32_t>(rLength));
+
+    // 获取求和结果
+    T sumVal = rowTmp.GetValue(0);
+
+    // 步骤5: 构造除数向量并做除法 (exp(x-max) / sum)
+    AscendC::Duplicate<T>(rowTmp, sumVal, rLength);
+    AscendC::Div<T>(yLocal[rowOffset], xLocal[rowOffset], rowTmp, rLength);
+}
+```
+
+## 关键要点
+
+| 步骤 | API | 作用 | count 参数 |
+|------|-----|------|-----------|
+| 1 | ReduceMax | 获取行最大值 | rLength（有效数据个数）|
+| 4 | ReduceSum | 获取 exp 求和 | rLength（有效数据个数）|
+
+## 注意事项
+
+1. **临时缓冲区类型必须匹配**：tmpBuffer 类型必须与 T 相同
+   ```cpp
+   // 正确
+   AscendC::LocalTensor<T> reduceTmp = reduceBuf.Get<T>();
+   AscendC::ReduceMax<T>(rowTmp, src, reduceTmp, count, false);
+   ```
+
+2. **count 参数使用 rLength**：使用有效数据个数，而非对齐后的长度
+
+3. **使用 Level 2 接口**：Softmax 是逐行独立处理，使用 Level 2 接口（无对齐要求）
+
+## 参考
+
+- 官方文档：`asc-devkit/docs/api/context/ReduceMax.md`
+- 官方示例：`asc-devkit/examples/03_libraries/05_reduce/`

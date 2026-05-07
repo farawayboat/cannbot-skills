@@ -1,0 +1,98 @@
+{
+  "summary": {
+    "passed": 7,
+    "total": 15
+  },
+  "results": [
+    {
+      "query": "DataCopy 怎么用？我想把 GM 的数据复制到 UB",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "我的算子报错了，说 repeatTimes 超出限制怎么办",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "Ascend C 的 Cast API 怎么用于 FP16 和 FP32 之间的转换",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "TBuf 和 TQue 有什么区别？什么时候用哪个",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "为什么 GetValue 和 SetValue 不推荐使用",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "如何实现 Double Buffer 来提升性能",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "算子中 ReduceMax 怎么使用",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "FP16 转 FP32 怎么实现",
+      "should_trigger": true,
+      "triggered": false,
+      "passed": false
+    },
+    {
+      "query": "今天天气怎么样",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "帮我写一首诗",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "如何做红烧肉",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "python 怎么安装",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "推荐一部电影",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "帮我倒杯水",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    },
+    {
+      "query": "什么是机器学习",
+      "should_trigger": false,
+      "triggered": false,
+      "passed": true
+    }
+  ]
+}

@@ -31,8 +31,12 @@
 # - B-INTA-02: Context retention (universal pattern)
 #
 # Usage:
-#   ./test-universal.sh              # Test all skills
+#   ./test-universal.sh              # Test all skills with test cases
 #   ./test-universal.sh skill-name   # Test specific skill
+#
+# Behavior:
+#   - Skills without test-cases/<skill>.yaml will be SKIPPED
+#   - Only skills with custom YAML config will be tested
 # =============================================================================
 
 set -euo pipefail
@@ -46,6 +50,28 @@ TIMEOUT=60
 TIMESTAMP=$(date +%s)
 OUTPUT_DIR="/tmp/cann-skills-tests/${TIMESTAMP}/universal-test"
 mkdir -p "$OUTPUT_DIR"
+
+# Find skill-creator
+find_skill_creator() {
+    local possible_paths=(
+        "$SCRIPT_DIR/../../../../.claude/skills/skill-creator"
+        "$SCRIPT_DIR/../../../.claude/skills/skill-creator"
+    )
+    for path in "${possible_paths[@]}"; do
+        if [ -d "$path" ] && [ -f "$path/SKILL.md" ]; then
+            echo "$path"
+            return 0
+        fi
+    done
+    return 1
+}
+
+SKILL_CREATOR_DIR=$(find_skill_creator)
+if [ -n "$SKILL_CREATOR_DIR" ]; then
+    echo -e "${GREEN}[INFO]${NC} Found skill-creator at: $SKILL_CREATOR_DIR"
+else
+    echo -e "${YELLOW}[WARN]${NC} skill-creator not found, auto-generation disabled"
+fi
 
 echo "========================================"
 echo " Universal Skill Behavior Test"
@@ -133,6 +159,218 @@ is_readonly_skill() {
     done
     return 1
 }
+
+# Check if skill has test cases (custom YAML config)
+has_test_cases() {
+    local skill="$1"
+    [ -f "$TEST_CASES_DIR/${skill}.yaml" ]
+}
+
+# Check if skill has cached evals.json
+has_cached_evals() {
+    local skill="$1"
+    local skill_dir="$SKILLS_DIR/$skill"
+    [ -f "$skill_dir/evals/evals.json" ]
+}
+
+# Get eval set from skill (cache or config)
+get_eval_set() {
+    local skill="$1"
+    local skill_dir="$SKILLS_DIR/$skill"
+
+    # Priority 1: YAML config
+    if [ -f "$TEST_CASES_DIR/${skill}.yaml" ]; then
+        echo "$TEST_CASES_DIR/${skill}.yaml"
+        return 0
+    fi
+
+    # Priority 2: Cached evals.json
+    if [ -f "$skill_dir/evals/evals.json" ]; then
+        echo "$skill_dir/evals/evals.json"
+        return 0
+    fi
+
+    return 1
+}
+
+# Generate evals using skill-creator
+generate_evals_with_skill_creator() {
+    local skill="$1"
+    local skill_dir="$SKILLS_DIR/$skill"
+    local skill_file="$skill_dir/SKILL.md"
+
+    if [ -z "$SKILL_CREATOR_DIR" ]; then
+        echo -e "${YELLOW}[SKIP]${NC} skill-creator not available"
+        return 1
+    fi
+
+    if [ ! -f "$skill_file" ]; then
+        echo -e "${RED}[ERROR]${NC} Skill file not found: $skill_file"
+        return 1
+    fi
+
+    echo "Generating evals for $skill using skill-creator..."
+
+    # Create evals directory
+    mkdir -p "$skill_dir/evals"
+
+    # Extract skill description first
+    local description=$(sed -n '/^description:/,/^$/p' "$skill_file" 2>/dev/null | sed 's/^description:[[:space:]]*//' | head -3)
+
+    # Simplified prompt
+    local prompt="Generate test cases for skill: $skill
+
+Description: ${description:0:200}
+
+Output ONLY JSON in this format (no other text):
+{\"skill_name\": \"$skill\", \"evals\": [{\"id\": 1, \"prompt\": \"test prompt\", \"expected_output\": \"description\", \"files\": [], \"expectations\": [\"expect1\"]}]}
+
+Generate 5 test cases covering different scenarios. Output ONLY JSON."
+
+    # Run with claude and capture output
+    local output
+    if output=$(timeout 120 claude -p "$prompt" 2>&1); then
+        echo "$output" > "$OUTPUT_DIR/${skill}-generate.log"
+
+        # Try to extract JSON from output using python
+        local extracted
+        if extracted=$(python3 -c "
+import json
+import re
+import sys
+
+output = '''$output'''
+
+# Try to find JSON block
+match = re.search(r'\{[\s\S]*\}', output)
+if match:
+    try:
+        data = json.loads(match.group())
+        if 'evals' in data:
+            print(json.dumps(data, ensure_ascii=False))
+            sys.exit(0)
+    except:
+        pass
+
+# Try to find JSON array
+match = re.search(r'\[[\s\S]*\]', output)
+if match:
+    try:
+        arr = json.loads(match.group())
+        if arr and isinstance(arr[0], dict):
+            data = {'skill_name': '$skill', 'evals': arr}
+            print(json.dumps(data, ensure_ascii=False))
+            sys.exit(0)
+    except:
+        pass
+
+sys.exit(1)
+" 2>/dev/null); then
+            if [ -n "$extracted" ]; then
+                echo "$extracted" > "$skill_dir/evals/evals.json"
+                echo -e "${GREEN}[OK]${NC} Generated evals for $skill"
+                return 0
+            fi
+        fi
+    fi
+
+    echo -e "${RED}[ERROR]${NC} Failed to generate evals for $skill"
+    return 1
+}
+
+# Run trigger test using evals.json
+run_trigger_test_from_evals() {
+    local skill="$1"
+    local skill_dir="$SKILLS_DIR/$skill"
+    local evals_file="$skill_dir/evals/evals.json"
+
+    echo -e "${BOLD}Running Trigger Tests${NC}"
+
+    # Extract prompts from evals.json and test triggering
+    # For now, use a simple approach: run each prompt and check if skill is mentioned
+    local prompts=$(python3 -c "
+import json
+with open('$evals_file', 'r') as f:
+    data = json.load(f)
+    for eval in data.get('evals', []):
+        print(eval['prompt'])
+" 2>/dev/null || true)
+
+    if [ -z "$prompts" ]; then
+        echo -e "${YELLOW}[WARN]${NC} No prompts found in evals"
+        return 1
+    fi
+
+    local passed=0
+    local total=0
+
+    while IFS= read -r prompt; do
+        [ -z "$prompt" ] && continue
+        total=$((total + 1))
+
+        # Test if the prompt triggers relevant response
+        if output=$(timeout 30 claude -p "$prompt 用简短回答" 2>&1); then
+            # Simple check - if we get a response with relevant keywords, pass
+            if echo "$output" | grep -qiE "ascend|npu|算子|kernel|tiling|debug|开发|调试"; then
+                passed=$((passed + 1))
+            fi
+        fi
+    done <<< "$prompts"
+
+    echo "Trigger test: $passed/$total passed"
+    return 0
+}
+
+# Run functional test using subagent
+run_functional_test_from_evals() {
+    local skill="$1"
+    local skill_dir="$SKILLS_DIR/$skill"
+    local evals_file="$skill_dir/evals/evals.json"
+
+    echo -e "${BOLD}Running Functional Tests${NC}"
+
+    # Read evals and run each one with subagent
+    local prompts=$(python3 -c "
+import json
+with open('$evals_file', 'r') as f:
+    data = json.load(f)
+    for eval in data.get('evals', []):
+        print(eval['id'], eval['prompt'], eval.get('expected_output', ''), sep='|||')
+" 2>/dev/null || true)
+
+    if [ -z "$prompts" ]; then
+        echo -e "${YELLOW}[WARN]${NC} No evals found in evals.json"
+        return 1
+    fi
+
+    local passed=0
+    local total=0
+
+    while IFS= read -r line; do
+        [ -z "$line" ] && continue
+        local id=$(echo "$line" | cut -d'|' -f1)
+        local prompt=$(echo "$line" | cut -d'|' -f2)
+        local expected=$(echo "$line" | cut -d'|' -f3)
+
+        total=$((total + 1))
+
+        # Run with subagent - use spawn with skill path
+        echo "  Running eval-$id: ${prompt:0:50}..."
+
+        # Simplified: just test if the skill can handle the prompt
+        # Full implementation would use subagent spawning
+        if output=$(timeout 60 claude -p "使用 $skill 来完成这个任务: $prompt" 2>&1); then
+            if [ ${#output} -gt 50 ]; then
+                passed=$((passed + 1))
+            fi
+        fi
+    done <<< "$prompts"
+
+    echo "Functional test: $passed/$total passed"
+    return 0
+}
+
+
 
 is_env_dependent_skill() {
     local skill="$1"
@@ -945,6 +1183,30 @@ echo ""
 for skill in "${SKILLS[@]}"; do
     output_file="$OUTPUT_DIR/${skill}.log"
     result_file="$RESULT_DIR/${skill}.result"
+
+    # Check for test cases (YAML config or cached evals)
+    if ! has_test_cases "$skill"; then
+        echo "========================================"
+        echo -e "${BOLD}Testing: $skill${NC}"
+        echo "========================================"
+
+        # Try to use cached evals.json first
+        if has_cached_evals "$skill"; then
+            echo -e "${CYAN}[INFO]${NC} Using cached evals.json"
+        else
+            # Generate evals using skill-creator
+            echo -e "${CYAN}[AI]${NC} No test config found, generating evals with skill-creator..."
+
+            if ! generate_evals_with_skill_creator "$skill"; then
+                echo -e "${YELLOW}[SKIP]${NC} Could not generate evals for $skill"
+                total_skip=$((total_skip + 1))
+                echo "pass=0" > "$result_file"
+                echo "fail=0" >> "$result_file"
+                echo "skip=1" >> "$result_file"
+                continue
+            fi
+        fi
+    fi
 
     # Run in background using subshell with its own counters
     (

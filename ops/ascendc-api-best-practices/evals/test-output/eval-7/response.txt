@@ -1,0 +1,41 @@
+## 为什么 GetValue 和 SetValue 不推荐使用？
+
+根据 AscendC API 最佳实践文档，`GlobalTensor::GetValue()` 和 `GlobalTensor::SetValue()` 被列入 **API 黑名单**，禁止在生产代码中使用。
+
+### 核心原因：效率极低
+
+这两个 API 的主要问题是**单元素逐个读写**，效率极低：
+
+```cpp
+// ❌ 禁止：生产代码使用 SetValue/GetValue
+for (uint32_t i = 0; i < size; i++) {
+    xGm.SetValue(i, value);    // 效率极低，单元素逐个写入
+    T val = xGm.GetValue(i);   // 效率极低，单元素逐个读取
+}
+```
+
+### 推荐替代方案：DataCopyPad
+
+应使用 `DataCopyPad` 进行批量数据搬运：
+
+```cpp
+// ✅ 正确：使用 DataCopyPad 批量搬运
+AscendC::DataCopyPad(xLocal, xGm[offset], copyParams, padParams);
+```
+
+### 允许使用的场景
+
+- **仅调试时使用**：在调试阶段可以单点验证数据
+```cpp
+// ✅ 允许：调试时单点验证
+AscendC::printf("debug: xGm[0]=%f\n", xGm.GetValue(0));  // 仅调试
+```
+
+### 总结
+
+| API | 禁止原因 | 替代方案 |
+|-----|---------|---------|
+| `GlobalTensor::SetValue()` | 效率极低，单元素逐个写入 | `DataCopyPad` |
+| `GlobalTensor::GetValue()` | 效率极低，单元素逐个读取 | `DataCopyPad` |
+
+详细说明请参考：[api-datacopy.md](../references/api-datacopy.md)

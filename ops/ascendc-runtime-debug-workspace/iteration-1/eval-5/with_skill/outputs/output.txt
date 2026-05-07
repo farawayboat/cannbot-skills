@@ -1,0 +1,47 @@
+Based on the Ascend C 算子运行时错误调试技能，以下是通过环境变量配置调试内存越界异常的方法：
+
+## 环境变量配置调试方法
+
+### 1. 开启日志打屏
+
+```bash
+# 实时查看运行时日志
+export ASCEND_SLOG_PRINT_TO_STDOUT=1
+```
+
+开启后日志直接打印到终端，便于实时观察错误信息。
+
+### 2. 查看 plog 日志
+
+```bash
+# plog 默认存储路径
+ls $HOME/ascend/log/debug/plog/plog-pid_*.log
+
+# 使用 parse_plog.py 脚本解析
+python3 scripts/parse_plog.py [plog_file]
+```
+
+### 3. 启用 Coredump（程序崩溃时）
+
+```bash
+ulimit -c unlimited
+gdb <executable> <core_file>
+```
+
+## 内存越界常见原因
+
+根据技能文档，内存越界通常由以下原因导致：
+
+| 原因 | 排查方法 | 解决方案 |
+|-----|---------|---------|
+| **DataCopy 长度错误** | 使用 `AscendC::PRINTF` 打印 size 参数 | 检查 copy 长度不超过 buffer 实际大小 |
+| **GM 地址偏移错误** | 打印 offset 和 buffer 大小 | 检查高维 shape 下的 offset 计算 |
+| **UB 访问越界** | 使用 `DumpTensor` 打印内容 | 确保 UB 使用量 < 容量限制 |
+| **32B 对齐问题（高频）** | 检查 DataCopyPad 参数 | blockLen 必须是 32B 的倍数 |
+
+## 快速诊断清单
+
+1. DataCopyPad 的 blockLen 是 32B 的倍数吗？
+2. UB 子张量偏移 * sizeof(T) 是 32B 的倍数吗？
+3. 总 UB 使用量 < UB 容量限制吗？
+4. AllocTensor/FreeTensor 是否配对使用？

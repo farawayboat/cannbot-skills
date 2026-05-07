@@ -1,0 +1,36 @@
+{
+  "eval_id": 1,
+  "expectations": [
+    {
+      "text": "输出内容充实",
+      "passed": true,
+      "evidence": "输出长度: 774 字符 (要求 >= 100)"
+    },
+    {
+      "text": "包含预期内容",
+      "passed": false,
+      "evidence": "未找到预期关键词"
+    },
+    {
+      "text": "应识别错误码类型",
+      "passed": true,
+      "evidence": "检查是否包含: 161"
+    },
+    {
+      "text": "应提及环境配置相关内容",
+      "passed": false,
+      "evidence": "检查是否包含: 环境"
+    },
+    {
+      "text": "应提供排查或解决建议",
+      "passed": true,
+      "evidence": "检查是否包含: 检查"
+    }
+  ],
+  "summary": {
+    "pass_rate": 0.6,
+    "passed": 3,
+    "failed": 2,
+    "total": 5
+  }
+}

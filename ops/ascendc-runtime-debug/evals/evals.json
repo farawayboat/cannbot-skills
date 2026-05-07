@@ -1,0 +1,120 @@
+{
+  "skill_name": "ascendc-runtime-debug",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我在运行算子时遇到错误码 161001，请问这是什么错误？如何解决？",
+      "expected_output": "解释错误码含义并提供解决方案",
+      "assertions": [
+        {
+          "text": "应识别错误码类型",
+          "type": "contains",
+          "value": "161"
+        },
+        {
+          "text": "应提及环境配置相关内容",
+          "type": "contains",
+          "value": "环境"
+        },
+        {
+          "text": "应提供排查或解决建议",
+          "type": "contains",
+          "value": "检查"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "算子运行时程序卡死不动了，没有报错信息，我该怎么排查问题？",
+      "expected_output": "提供运行时卡死问题的排查方法和建议",
+      "assertions": [
+        {
+          "text": "应提及卡死/挂起相关排查",
+          "type": "contains",
+          "value": "卡死"
+        },
+        {
+          "text": "应提及日志分析",
+          "type": "contains",
+          "value": "plog"
+        },
+        {
+          "text": "应提供具体排查步骤",
+          "type": "contains",
+          "value": "排查"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "运行算子时报错 Kernel 查找失败，错误码 361001，请问如何定位和解决？",
+      "expected_output": "解释Kernel查找失败原因并提供解决方案",
+      "assertions": [
+        {
+          "text": "应识别Kernel相关错误",
+          "type": "contains",
+          "value": "Kernel"
+        },
+        {
+          "text": "应提及Tiling或二进制相关内容",
+          "type": "contains_regex",
+          "value": "(Tiling|tiling|二进制|bin)"
+        },
+        {
+          "text": "应提供解决方案",
+          "type": "contains",
+          "value": "解决"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "算子运行超时了，报错 561xxx 系列错误码，如何分析 plog 日志定位问题？",
+      "expected_output": "指导如何分析plog日志定位超时问题",
+      "assertions": [
+        {
+          "text": "应提及超时问题",
+          "type": "contains",
+          "value": "超时"
+        },
+        {
+          "text": "应提及plog日志分析",
+          "type": "contains",
+          "value": "plog"
+        },
+        {
+          "text": "应提供日志分析方法",
+          "type": "contains",
+          "value": "日志"
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "算子运行时出现内存越界异常，如何通过环境变量配置来调试定位问题？",
+      "expected_output": "提供内存越界问题的调试方法和环境变量配置建议",
+      "assertions": [
+        {
+          "text": "应提及内存越界",
+          "type": "contains",
+          "value": "内存"
+        },
+        {
+          "text": "应提及环境变量",
+          "type": "contains",
+          "value": "环境变量"
+        },
+        {
+          "text": "应提供调试建议",
+          "type": "contains",
+          "value": "调试"
+        }
+      ],
+      "files": []
+    }
+  ]
+}

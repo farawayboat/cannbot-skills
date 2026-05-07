@@ -1,0 +1,36 @@
+{
+  "eval_id": 4,
+  "expectations": [
+    {
+      "text": "输出内容充实",
+      "passed": true,
+      "evidence": "输出长度: 1199 字符 (要求 >= 100)"
+    },
+    {
+      "text": "包含预期内容",
+      "passed": false,
+      "evidence": "未找到预期关键词"
+    },
+    {
+      "text": "应提及超时问题",
+      "passed": true,
+      "evidence": "检查是否包含: 超时"
+    },
+    {
+      "text": "应提及plog日志分析",
+      "passed": true,
+      "evidence": "检查是否包含: plog"
+    },
+    {
+      "text": "应提供日志分析方法",
+      "passed": true,
+      "evidence": "检查是否包含: 日志"
+    }
+  ],
+  "summary": {
+    "pass_rate": 0.8,
+    "passed": 4,
+    "failed": 1,
+    "total": 5
+  }
+}

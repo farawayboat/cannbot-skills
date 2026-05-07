@@ -1,0 +1,487 @@
+{
+  "metadata": {
+    "skill_name": "ascendc-runtime-debug",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-05-07T16:32:56Z",
+    "evals_run": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6,
+        "passed": 3,
+        "failed": 2,
+        "total": 5,
+        "time_seconds": 151.204,
+        "tokens": 255,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1020 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u8bc6\u522b\u9519\u8bef\u7801\u7c7b\u578b",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: 161"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u73af\u5883\u914d\u7f6e\u76f8\u5173\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u73af\u5883"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u6392\u67e5\u6216\u89e3\u51b3\u5efa\u8bae",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u68c0\u67e5"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.4,
+        "passed": 2,
+        "failed": 3,
+        "total": 5,
+        "time_seconds": 163.285,
+        "tokens": 149,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 596 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u5361\u6b7b/\u6302\u8d77\u76f8\u5173\u6392\u67e5",
+          "passed": false,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u5361\u6b7b"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u65e5\u5fd7\u5206\u6790",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: plog"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u5177\u4f53\u6392\u67e5\u6b65\u9aa4",
+          "passed": false,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u6392\u67e5"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 3,
+        "failed": 1,
+        "total": 4,
+        "time_seconds": 197.142,
+        "tokens": 319,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1277 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u8bc6\u522bKernel\u76f8\u5173\u9519\u8bef",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: Kernel"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u89e3\u51b3\u65b9\u6848",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u89e3\u51b3"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 117.168,
+        "tokens": 299,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1199 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u8d85\u65f6\u95ee\u9898",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u8d85\u65f6"
+        },
+        {
+          "text": "\u5e94\u63d0\u53caplog\u65e5\u5fd7\u5206\u6790",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: plog"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u65e5\u5fd7\u5206\u6790\u65b9\u6cd5",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u65e5\u5fd7"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 80.306,
+        "tokens": 232,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 928 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u5185\u5b58\u8d8a\u754c",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u5185\u5b58"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u73af\u5883\u53d8\u91cf",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u73af\u5883\u53d8\u91cf"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u8c03\u8bd5\u5efa\u8bae",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u8c03\u8bd5"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6,
+        "passed": 3,
+        "failed": 2,
+        "total": 5,
+        "time_seconds": 146.853,
+        "tokens": 193,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 774 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u8bc6\u522b\u9519\u8bef\u7801\u7c7b\u578b",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: 161"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u73af\u5883\u914d\u7f6e\u76f8\u5173\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u73af\u5883"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u6392\u67e5\u6216\u89e3\u51b3\u5efa\u8bae",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u68c0\u67e5"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 155.613,
+        "tokens": 320,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1282 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u5361\u6b7b/\u6302\u8d77\u76f8\u5173\u6392\u67e5",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u5361\u6b7b"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u65e5\u5fd7\u5206\u6790",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: plog"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u5177\u4f53\u6392\u67e5\u6b65\u9aa4",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u6392\u67e5"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 3,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 3,
+        "failed": 1,
+        "total": 4,
+        "time_seconds": 156.281,
+        "tokens": 455,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1820 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u8bc6\u522bKernel\u76f8\u5173\u9519\u8bef",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: Kernel"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u89e3\u51b3\u65b9\u6848",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u89e3\u51b3"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 4,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 163.221,
+        "tokens": 549,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 2199 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u8d85\u65f6\u95ee\u9898",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u8d85\u65f6"
+        },
+        {
+          "text": "\u5e94\u63d0\u53caplog\u65e5\u5fd7\u5206\u6790",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: plog"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u65e5\u5fd7\u5206\u6790\u65b9\u6cd5",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u65e5\u5fd7"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 5,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 107.651,
+        "tokens": 251,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "passed": true,
+          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1007 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+        },
+        {
+          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "passed": false,
+          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u5185\u5b58\u8d8a\u754c",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u5185\u5b58"
+        },
+        {
+          "text": "\u5e94\u63d0\u53ca\u73af\u5883\u53d8\u91cf",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u73af\u5883\u53d8\u91cf"
+        },
+        {
+          "text": "\u5e94\u63d0\u4f9b\u8c03\u8bd5\u5efa\u8bae",
+          "passed": true,
+          "evidence": "\u68c0\u67e5\u662f\u5426\u5305\u542b: \u8c03\u8bd5"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.67,
+        "stddev": 0.1718,
+        "min": 0.4,
+        "max": 0.8
+      },
+      "time_seconds": {
+        "mean": 141.821,
+        "stddev": 44.7242,
+        "min": 80.306,
+        "max": 197.142
+      },
+      "tokens": {
+        "mean": 250.8,
+        "stddev": 66.5372,
+        "min": 149,
+        "max": 319
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.75,
+        "stddev": 0.0866,
+        "min": 0.6,
+        "max": 0.8
+      },
+      "time_seconds": {
+        "mean": 145.9238,
+        "stddev": 22.1699,
+        "min": 107.651,
+        "max": 163.221
+      },
+      "tokens": {
+        "mean": 353.6,
+        "stddev": 146.5531,
+        "min": 193,
+        "max": 549
+      }
+    },
+    "delta": {
+      "pass_rate": "-0.08",
+      "time_seconds": "-4.1",
+      "tokens": "-103"
+    }
+  },
+  "notes": []
+}

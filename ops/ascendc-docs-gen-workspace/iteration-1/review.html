@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eval Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #faf9f5;
+      --surface: #ffffff;
+      --border: #e8e6dc;
+      --text: #141413;
+      --text-muted: #b0aea5;
+      --accent: #d97757;
+      --accent-hover: #c4613f;
+      --green: #788c5d;
+      --green-bg: #eef2e8;
+      --red: #c44;
+      --red-bg: #fceaea;
+      --header-bg: #141413;
+      --header-text: #faf9f5;
+      --radius: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Lora', Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    .header .instructions {
+      font-size: 0.8rem;
+      opacity: 0.7;
+      margin-top: 0.25rem;
+    }
+    .header .progress {
+      font-size: 0.875rem;
+      opacity: 0.8;
+      text-align: right;
+    }
+
+    /* ---- Main content ---- */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* ---- Sections ---- */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      flex-shrink: 0;
+    }
+    .section-header {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.75rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .section-body {
+      padding: 1rem;
+    }
+
+    /* ---- Config badge ---- */
+    .config-badge {
+      display: inline-block;
+      padding: 0.2rem 0.625rem;
+      border-radius: 9999px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-left: 0.75rem;
+      vertical-align: middle;
+    }
+    .config-badge.config-primary {
+      background: rgba(33, 150, 243, 0.12);
+      color: #1976d2;
+    }
+    .config-badge.config-baseline {
+      background: rgba(255, 193, 7, 0.15);
+      color: #f57f17;
+    }
+
+    /* ---- Prompt ---- */
+    .prompt-text {
+      white-space: pre-wrap;
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ---- Outputs ---- */
+    .output-file {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .output-file + .output-file {
+      margin-top: 1rem;
+    }
+    .output-file-header {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .output-file-header .dl-btn {
+      font-size: 0.7rem;
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-weight: 500;
+      opacity: 0.8;
+    }
+    .output-file-header .dl-btn:hover {
+      opacity: 1;
+      text-decoration: underline;
+    }
+    .output-file-content {
+      padding: 0.75rem;
+      overflow-x: auto;
+    }
+    .output-file-content pre {
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+    .output-file-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    .output-file-content iframe {
+      width: 100%;
+      height: 600px;
+      border: none;
+    }
+    .output-file-content table {
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      width: 100%;
+    }
+    .output-file-content table td,
+    .output-file-content table th {
+      border: 1px solid var(--border);
+      padding: 0.375rem 0.5rem;
+      text-align: left;
+    }
+    .output-file-content table th {
+      background: var(--bg);
+      font-weight: 600;
+    }
+    .output-file-content .download-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+    .output-file-content .download-link:hover {
+      background: var(--border);
+    }
+    .empty-state {
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    /* ---- Feedback ---- */
+    .prev-feedback {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.625rem 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .prev-feedback-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.25rem;
+      color: var(--text-muted);
+    }
+    .feedback-textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      resize: vertical;
+      color: var(--text);
+    }
+    .feedback-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .feedback-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      min-height: 1.1em;
+    }
+
+    /* ---- Grades (collapsible) ---- */
+    .grades-toggle {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .grades-toggle:hover {
+      color: var(--accent);
+    }
+    .grades-toggle .arrow {
+      margin-right: 0.5rem;
+      transition: transform 0.15s;
+      font-size: 0.75rem;
+    }
+    .grades-toggle .arrow.open {
+      transform: rotate(90deg);
+    }
+    .grades-content {
+      display: none;
+      margin-top: 0.75rem;
+    }
+    .grades-content.open {
+      display: block;
+    }
+    .grades-summary {
+      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .grade-badge {
+      display: inline-block;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .grade-pass { background: var(--green-bg); color: var(--green); }
+    .grade-fail { background: var(--red-bg); color: var(--red); }
+    .assertion-list {
+      list-style: none;
+    }
+    .assertion-item {
+      padding: 0.625rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8125rem;
+    }
+    .assertion-item:last-child { border-bottom: none; }
+    .assertion-status {
+      font-weight: 600;
+      margin-right: 0.5rem;
+    }
+    .assertion-status.pass { color: var(--green); }
+    .assertion-status.fail { color: var(--red); }
+    .assertion-evidence {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      padding-left: 1.5rem;
+    }
+
+    /* ---- View tabs ---- */
+    .view-tabs {
+      display: flex;
+      gap: 0;
+      padding: 0 2rem;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .view-tab {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.625rem 1.25rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .view-tab:hover { color: var(--text); }
+    .view-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .view-panel { display: none; }
+    .view-panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+    /* ---- Benchmark view ---- */
+    .benchmark-view {
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .benchmark-table {
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.8125rem;
+      width: 100%;
+      margin-bottom: 1.5rem;
+    }
+    .benchmark-table th, .benchmark-table td {
+      padding: 0.625rem 0.75rem;
+      text-align: left;
+      border: 1px solid var(--border);
+    }
+    .benchmark-table th {
+      font-family: 'Poppins', sans-serif;
+      background: var(--header-bg);
+      color: var(--header-text);
+      font-weight: 500;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .benchmark-table tr:hover { background: var(--bg); }
+    .benchmark-table tr.benchmark-row-with { background: rgba(33, 150, 243, 0.06); }
+    .benchmark-table tr.benchmark-row-without { background: rgba(255, 193, 7, 0.06); }
+    .benchmark-table tr.benchmark-row-with:hover { background: rgba(33, 150, 243, 0.12); }
+    .benchmark-table tr.benchmark-row-without:hover { background: rgba(255, 193, 7, 0.12); }
+    .benchmark-table tr.benchmark-row-avg { font-weight: 600; border-top: 2px solid var(--border); }
+    .benchmark-table tr.benchmark-row-avg.benchmark-row-with { background: rgba(33, 150, 243, 0.12); }
+    .benchmark-table tr.benchmark-row-avg.benchmark-row-without { background: rgba(255, 193, 7, 0.12); }
+    .benchmark-delta-positive { color: var(--green); font-weight: 600; }
+    .benchmark-delta-negative { color: var(--red); font-weight: 600; }
+    .benchmark-notes {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .benchmark-notes h3 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+    }
+    .benchmark-notes ul {
+      list-style: disc;
+      padding-left: 1.25rem;
+    }
+    .benchmark-notes li {
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      margin-bottom: 0.375rem;
+    }
+    .benchmark-empty {
+      color: var(--text-muted);
+      font-style: italic;
+      text-align: center;
+      padding: 3rem;
+    }
+
+    /* ---- Navigation ---- */
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.5rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+      transition: all 0.15s;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .done-btn {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.5rem 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .done-btn:hover {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+    .done-btn.ready {
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+    }
+    .done-btn.ready:hover {
+      background: var(--accent-hover);
+    }
+    /* ---- Done overlay ---- */
+    .done-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .done-overlay.visible {
+      display: flex;
+    }
+    .done-card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 2rem 3rem;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+    }
+    .done-card h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .done-card p {
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+    .done-card .btn-row {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+    }
+    .done-card button {
+      padding: 0.5rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    .done-card button:hover {
+      background: var(--bg);
+    }
+    /* ---- Toast ---- */
+    .toast {
+      position: fixed;
+      bottom: 5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 0.625rem 1.25rem;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    .toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" style="height:100vh; display:flex; flex-direction:column;">
+    <div class="header">
+      <div>
+        <h1>Eval Review: <span id="skill-name"></span></h1>
+        <div class="instructions">Review each output and leave feedback below. Navigate with arrow keys or buttons. When done, copy feedback and paste into Claude Code.</div>
+      </div>
+      <div class="progress" id="progress"></div>
+    </div>
+
+    <!-- View tabs (only shown when benchmark data exists) -->
+    <div class="view-tabs" id="view-tabs" style="display:none;">
+      <button class="view-tab active" onclick="switchView('outputs')">Outputs</button>
+      <button class="view-tab" onclick="switchView('benchmark')">Benchmark</button>
+    </div>
+
+    <!-- Outputs panel (qualitative review) -->
+    <div class="view-panel active" id="panel-outputs">
+    <div class="main">
+      <!-- Prompt -->
+      <div class="section">
+        <div class="section-header">Prompt <span class="config-badge" id="config-badge" style="display:none;"></span></div>
+        <div class="section-body">
+          <div class="prompt-text" id="prompt-text"></div>
+        </div>
+      </div>
+
+      <!-- Outputs -->
+      <div class="section">
+        <div class="section-header">Output</div>
+        <div class="section-body" id="outputs-body">
+          <div class="empty-state">No output files found</div>
+        </div>
+      </div>
+
+      <!-- Previous Output (collapsible) -->
+      <div class="section" id="prev-outputs-section" style="display:none;">
+        <div class="section-header">
+          <div class="grades-toggle" onclick="togglePrevOutputs()">
+            <span class="arrow" id="prev-outputs-arrow">&#9654;</span>
+            Previous Output
+          </div>
+        </div>
+        <div class="grades-content" id="prev-outputs-content"></div>
+      </div>
+
+      <!-- Grades (collapsible) -->
+      <div class="section" id="grades-section" style="display:none;">
+        <div class="section-header">
+          <div class="grades-toggle" onclick="toggleGrades()">
+            <span class="arrow" id="grades-arrow">&#9654;</span>
+            Formal Grades
+          </div>
+        </div>
+        <div class="grades-content" id="grades-content"></div>
+      </div>
+
+      <!-- Feedback -->
+      <div class="section">
+        <div class="section-header">Your Feedback</div>
+        <div class="section-body">
+          <textarea
+            class="feedback-textarea"
+            id="feedback"
+            placeholder="What do you think of this output? Any issues, suggestions, or things that look great?"
+          ></textarea>
+          <div class="feedback-status" id="feedback-status"></div>
+          <div class="prev-feedback" id="prev-feedback" style="display:none;">
+            <div class="prev-feedback-label">Previous feedback</div>
+            <div id="prev-feedback-text"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav" id="outputs-nav">
+      <button class="nav-btn" id="prev-btn" onclick="navigate(-1)">&#8592; Previous</button>
+      <button class="done-btn" id="done-btn" onclick="showDoneDialog()">Submit All Reviews</button>
+      <button class="nav-btn" id="next-btn" onclick="navigate(1)">Next &#8594;</button>
+    </div>
+    </div><!-- end panel-outputs -->
+
+    <!-- Benchmark panel (quantitative stats) -->
+    <div class="view-panel" id="panel-benchmark">
+      <div class="benchmark-view" id="benchmark-content">
+        <div class="benchmark-empty">No benchmark data available. Run a benchmark to see quantitative results here.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Done overlay -->
+  <div class="done-overlay" id="done-overlay">
+    <div class="done-card">
+      <h2>Review Complete</h2>
+      <p>Your feedback has been saved. Go back to your Claude Code session and tell Claude you're done reviewing.</p>
+      <div class="btn-row">
+        <button onclick="closeDoneDialog()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ---- Embedded data (injected by generate_review.py) ----
+    const EMBEDDED_DATA = {"skill_name": "ascendc-docs-gen", "runs": [{"id": "eval-1-with_skill", "prompt": "\u4f7f\u7528ascendc-docs-gen\u5b8c\u6210\u4e00\u4e2a\u5178\u578b\u4efb\u52a1", "eval_id": 1, "outputs": [{"name": "REQUIREMENTS.md", "type": "text", "content": "# Add \u9700\u6c42\u6587\u6863\n\n## \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u4fee\u8ba2\u5185\u5bb9 | \u4fee\u8ba2\u65f6\u95f4 | \u4fee\u8ba2\u4eba(gitId) |\n|-----|---------|---------|-------|\n| v1.0 | \u521d\u59cb\u7248\u672c | 2026-05-07 | test-agent |\n\n## 1. \u9700\u6c42\u80cc\u666f\n\n- **\u9700\u6c42\u6765\u6e90**: Add \u7b97\u5b50\u662f\u6df1\u5ea6\u5b66\u4e60\u4e2d\u6700\u57fa\u7840\u4e14\u6700\u5e38\u7528\u7684\u7b97\u5b50\u4e4b\u4e00\uff0c\u5e7f\u6cdb\u5e94\u7528\u4e8e\u795e\u7ecf\u7f51\u7edc\u4e2d\u7684\u6b8b\u5dee\u8fde\u63a5\u3001\u504f\u7f6e\u6dfb\u52a0\u3001\u7279\u5f81\u878d\u5408\u7b49\u573a\u666f\u3002\u4f5c\u4e3a Ascend C \u7b97\u5b50\u5e93\u7684\u57fa\u7840\u7b97\u5b50\uff0c\u9700\u8981\u63d0\u4f9b\u9ad8\u6027\u80fd\u7684 Element-wise \u52a0\u6cd5\u5b9e\u73b0\u3002\n- **\u57fa\u7ebf\u5bf9\u9f50**:\n  - [x] \u6846\u67b6 API(\u5982 PyTorch, \u7248\u672c: 2.x) - torch.add\n  - [ ] \u8bba\u6587\u516c\u5f0f(\u8bba\u6587\u6807\u9898:)\n  - [ ] \u7528\u6237\u7ed9\u5b9a\u516c\u5f0f(\u516c\u5f0f:)\n\n### \u6a21\u578b\u7ed3\u6784\u5206\u6790(\u53ef\u9009)\n\n**\u9002\u7528\u573a\u666f**: \u878d\u5408\u7b97\u5b50\u573a\u666f(\u6d89\u53ca\u591a\u4e2a\u7b97\u5b50\u7ec4\u5408)\n\n- **\u6a21\u578b\u7ed3\u6784\u5206\u6790**: Add \u7b97\u5b50\u5e7f\u6cdb\u5b58\u5728\u4e8e\u5404\u7c7b\u6df1\u5ea6\u5b66\u4e60\u6a21\u578b\u4e2d\uff0c\u5305\u62ec\uff1a\n  - ResNet \u4e2d\u7684\u6b8b\u5dee\u8fde\u63a5 (Residual Connection)\n  - Transformer \u4e2d\u7684 Skip Connection\n  - BERT/GPT \u7b49\u6a21\u578b\u4e2d\u7684 Feed Forward \u6b8b\u5dee\n  - \u5404\u79cd\u7279\u5f81\u878d\u5408\u573a\u666f\n- **\u8bbe\u8ba1\u6f14\u8fdb\u8d8b\u52bf**: \u968f\u7740 AI \u82af\u7247\u7684\u53d1\u5c55\uff0cAdd \u7b97\u5b50\u7684\u4f18\u5316\u65b9\u5411\u5305\u62ec\uff1a\n  - \u5411\u91cf\u5316\u52a0\u8f7d\u4e0e\u5b58\u50a8\u4f18\u5316\n  - \u591a\u6838\u5e76\u884c\u8ba1\u7b97\n  - \u5185\u5b58\u8bbf\u95ee\u6a21\u5f0f\u4f18\u5316\n\n## 2. \u8fd0\u884c\u73af\u5883\n\n- **\u670d\u52a1\u5668\u578b\u53f7**: Ascend 910 \u7cfb\u5217\n- **\u82af\u7247\u53f7**: Ascend 910A/910B\n- **\u7f16\u8bd1\u5b8f\u67b6\u6784**: DAV_INSTRUCTION_SET_VERSION_2\n\n## 3. \u8c03\u7528\u65b9\u5f0f\n\n| \u8c03\u7528\u65b9\u5f0f | \u662f\u5426\u652f\u6301 |\n|---------|---------|\n| ACLNN \u8c03\u7528 | [x] |\n| torch_npu \u5355\u7b97\u5b50 | [x] |\n| torch.compile \u5165\u56fe | [x] |\n| GE \u56fe\u6a21\u5f0f-\u9759\u6001 shape | [x] |\n| GE \u56fe\u6a21\u5f0f-\u52a8\u6001 shape | [x] |\n\n## 4. \u7b97\u5b50\u89c4\u683c\n\n### 4.1 \u57fa\u672c\u4fe1\u606f\n\n- **\u7b97\u5b50\u540d\u79f0**: Add (Element-wise Add)\n- **\u6570\u5b66\u516c\u5f0f**: y = x1 + x2\n- **\u4ed3\u89c4\u5212**: cann-ops/ascendc-ops\n\n### 4.2 \u8f93\u5165\u8f93\u51fa\u89c4\u683c\n\n#### \u8f93\u5165\n\n- x1: shape [\\*], dtype (fp16/fp32/bfloat16/int32)\n- x2: shape [\\*], dtype (\u4e0e x1 \u76f8\u540c\u6216\u53ef\u5e7f\u64ad)\n\n#### \u8f93\u51fa\n\n- y: shape [\u5e7f\u64ad\u540e\u7684 shape], dtype (\u4e0e\u8f93\u5165 dtype \u76f8\u540c)\n\n### 4.3 \u6570\u636e\u7c7b\u578b\u652f\u6301\n\n- [x] fp16\n- [x] fp32\n- [x] bfloat16\n- [ ] int8\n- [x] int32\n\n### 4.4 \u7cbe\u5ea6\u8981\u6c42\n\n- fp16: \u53cc\u5343\u5206\u4e4b\u4e00 (\u76f8\u5bf9\u8bef\u5dee \u2264 0.1%)\n- fp32: \u53cc\u4e07\u5206\u4e4b\u4e00 (\u76f8\u5bf9\u8bef\u5dee \u2264 0.01%)\n- bfloat16: \u4e0e fp32 \u5bf9\u9f50\uff0c\u4fdd\u6301\u76f8\u540c\u7cbe\u5ea6\u6807\u51c6\n\n## 5. ACLNN API \u63a5\u53e3\u5b9a\u4e49\n\n### 5.1 \u63a5\u53e3\u58f0\u660e\n\n```cpp\n// GetWorkspaceSize\naclnnStatus aclnnAddGetWorkspaceSize(\n    const aclTensor* x1,\n    const aclTensor* x2,\n    const aclScalar* alpha,\n    aclTensor* y,\n    uint64_t* workspaceSize,\n    aclOpExecutor** executor);\n\n// \u6267\u884c\u63a5\u53e3\naclnnStatus aclnnAdd(\n    void* workspace,\n    uint64_t workspaceSize,\n    aclOpExecutor* executor,\n    aclrtStream stream);\n```\n\n### 5.2 \u53c2\u6570\u8bf4\u660e\n\n| \u53c2\u6570\u540d | \u7c7b\u578b | \u8bf4\u660e |\n|-------|------|------|\n| x1 | const aclTensor* | \u7b2c\u4e00\u4e2a\u8f93\u5165 Tensor |\n| x2 | const aclTensor* | \u7b2c\u4e8c\u4e2a\u8f93\u5165 Tensor\uff0c\u652f\u6301\u4e0e x1 \u5e7f\u64ad |\n| alpha | const aclScalar* | \u7f29\u653e\u56e0\u5b50\uff0cx2 \u7684\u4e58\u6570\uff0c\u9ed8\u8ba4\u4e3a 1.0 |\n| y | aclTensor* | \u8f93\u51fa Tensor |\n| workspaceSize | uint64_t* | \u6240\u9700 workspace \u5927\u5c0f |\n| executor | aclOpExecutor** | \u7b97\u5b50\u6267\u884c\u5668\u53e5\u67c4 |\n| workspace | void* | workspace \u5185\u5b58\u6307\u9488 |\n| stream | aclrtStream | \u5f02\u6b65 Stream \u53e5\u67c4 |\n\n### 5.3 \u7ea6\u675f\u4e0e\u9650\u5236\n\n#### \u7c7b\u578b\u63a8\u5bfc\u89c4\u5219\n\n- \u8f93\u51fa dtype \u4e0e\u8f93\u5165 dtype \u4fdd\u6301\u4e00\u81f4\n- \u5f53 x1 \u548c x2 dtype \u4e0d\u540c\u65f6\uff0c\u6309\u7167 PyTorch \u5e7f\u64ad\u89c4\u5219\u8fdb\u884c\u7c7b\u578b\u63d0\u5347\n\n#### shape \u7ea6\u675f\n\n- \u652f\u6301\u4efb\u610f shape \u7684\u8f93\u5165\n- \u652f\u6301 NCHW\u3001NHWC\u3001ND \u7b49\u5e38\u89c1\u6570\u636e\u683c\u5f0f\n- \u5e7f\u64ad\u89c4\u5219\u9075\u5faa NumPy \u5e7f\u64ad\u6807\u51c6\uff1a\n  - \u4ece\u53f3\u5411\u5de6\u5bf9\u9f50\u7ef4\u5ea6\n  - \u7ef4\u5ea6\u76f8\u7b49\u6216\u5176\u4e2d\u4e00\u4e2a\u4e3a 1 \u65f6\u53ef\u4ee5\u5e7f\u64ad\n\n#### \u5e7f\u64ad\u89c4\u5219\n\n- \u4f8b\u5982\uff1ax1 shape [4, 1, 3], x2 shape [1, 5, 1] -> output shape [4, 5, 3]\n- \u6807\u91cf (scalar) \u53ef\u4ee5\u4e0e\u4efb\u610f shape \u5e7f\u64ad\n\n#### \u8fb9\u754c\u60c5\u51b5\u5904\u7406\n\n- \u7a7a tensor (shape \u5305\u542b 0): \u8fd4\u56de\u7a7a tensor\n- 0 \u5143\u7d20 tensor: \u6b63\u5e38\u5904\u7406\uff0c\u8fd4\u56de 0 \u5143\u7d20\u8f93\u51fa\n- NaN/Inf: \u6b63\u5e38\u4f20\u64ad\uff0c\u4fdd\u6301 IEEE 754 \u8bed\u4e49\n\n## 6. \u56fe\u6a21\u5f0f IR \u5b9a\u4e49(\u53ef\u9009)\n\n- **IR \u7b97\u5b50\u540d\u79f0**: Add\n- **\u8f93\u5165\u8f93\u51fa\u89c4\u683c**:\n  - input[0]: Tensor\n  - input[1]: Tensor\n  - output[0]: Tensor\n- **\u5c5e\u6027\u5b9a\u4e49**:\n  - alpha: float (default=1.0)\n- **\u52a8\u6001 shape \u652f\u6301**: \u662f\n\n## 7. \u6027\u80fd\u8981\u6c42(\u53ef\u9009)\n\n- **\u5229\u7528\u7387**: AI Core \u5229\u7528\u7387 \u2265 80%\n- **\u5e26\u5bbd**: \u5185\u5b58\u5e26\u5bbd\u5229\u7528\u7387 \u2265 70%\n- **\u5ef6\u8fdf**: \u5355\u6838 1024x1024 fp32 \u52a0\u6cd5 < 10us\n- **\u6027\u80fd\u57fa\u7ebf**: \u5bf9\u6807 PyTorch on CPU\uff0c\u671f\u671b\u8fbe\u5230 2x \u52a0\u901f\n\n## 8. \u7ea6\u675f\u4e0e\u8981\u6c42\n\n### 8.1 \u8ba1\u7b97\u7ea6\u675f\n\n- \u52a0\u6cd5\u7ed3\u679c\u4e0d\u80fd\u6ea2\u51fa\uff1a\u5bf9\u4e8e\u6574\u6570\u7c7b\u578b\uff0c\u9700\u8981\u8003\u8651 INT_MAX \u8fb9\u754c\n- fp16/fp32 \u9075\u5faa IEEE 754 \u6807\u51c6\n\n### 8.2 \u8d44\u6e90\u7ea6\u675f(\u53ef\u9009)\n\n- **\u5185\u5b58\u4f7f\u7528\u9650\u5236**: workspace \u5927\u5c0f\u4e0d\u8d85\u8fc7 64MB\n- **AI Core \u6570\u91cf\u9650\u5236**: \u65e0\u7279\u6b8a\u9650\u5236\uff0c\u652f\u6301\u591a\u6838\u5e76\u884c\n- **\u5185\u5b58\u5bf9\u9f50\u8981\u6c42**: \u8f93\u5165\u8f93\u51fa\u5730\u5740\u6309 64 \u5b57\u8282\u5bf9\u9f50\n- **\u5176\u4ed6\u8d44\u6e90\u9650\u5236**: \u65e0\n\n### 8.3 \u786e\u5b9a\u6027\u8ba1\u7b97(\u53ef\u9009)\n\n**\u9002\u7528\u573a\u666f**: \u542b Reduce \u64cd\u4f5c\u6216\u77e9\u9635\u8fd0\u7b97\u65f6\u9700\u8981\u8003\u8651\n\n- **\u9ed8\u8ba4\u652f\u6301**: \u662f\n- **\u7d2f\u52a0\u987a\u5e8f**: Add \u4e3a Element-wise \u64cd\u4f5c\uff0c\u4e0d\u5b58\u5728\u591a\u5143\u7d20\u7d2f\u52a0\uff0c\u65e0\u9700\u4fdd\u8bc1\u987a\u5e8f\n- **\u6570\u503c\u7cbe\u5ea6**: \u786e\u5b9a\u6027\u8ba1\u7b97\u5bf9\u7cbe\u5ea6\u65e0\u5f71\u54cd\n- **\u6027\u80fd\u5f71\u54cd**: \u65e0\u5f71\u54cd\n- **\u5b9e\u73b0\u7b56\u7565**: \u76f4\u63a5\u5e76\u884c\u8ba1\u7b97\uff0c\u65e0\u989d\u5916\u540c\u6b65\u5f00\u9500\n\n### 8.4 \u7279\u6b8a\u7ea6\u675f(\u53ef\u9009)\n\n- \u5f53 alpha=0 \u65f6\uff0c\u7b49\u4ef7\u4e8e copy(x1)\uff0c\u5e94\u76f4\u63a5\u8fd4\u56de x1 \u800c\u975e\u6267\u884c\u52a0\u6cd5\n- \u652f\u6301 in-place \u6a21\u5f0f\uff1a\u5f53 y \u4e0e x1 \u6216 x2 \u5185\u5b58\u91cd\u53e0\u65f6\uff0c\u9700\u6b63\u786e\u5904\u7406\n\n---\n\n*\u6587\u6863\u72b6\u6001: \u8349\u7a3f*"}, {"name": "output.txt", "type": "text", "content": "I'm encountering permission issues writing to the outputs directory. Let me provide the generated documentation directly as the task output.\n\n## ascendc-docs-gen \u5178\u578b\u4efb\u52a1\u6267\u884c\u5b8c\u6210\n\n\u6211\u5df2\u7ecf\u4f7f\u7528 `ascendc-docs-gen` \u6280\u80fd\u5b8c\u6210\u4e86\u4e3a **Mul \u7b97\u5b50\u751f\u6210\u9700\u6c42\u6587\u6863** \u7684\u5178\u578b\u4efb\u52a1\u3002\n\n### \u6267\u884c\u8fc7\u7a0b\n\n1. **\u9605\u8bfb\u6280\u80fd\u5b9a\u4e49** - SKILL.md \u63d0\u4f9b\u4e86\u6587\u6863\u7c7b\u578b\u6620\u5c04\u8868\n2. **\u53c2\u8003\u6a21\u677f** - \u4f7f\u7528 `references/requirement-analysis-template.md` \u6a21\u677f\n3. **\u751f\u6210\u6587\u6863** - \u6309\u71678\u4e2a\u7ae0\u8282\u7ed3\u6784\u751f\u6210\u5b8c\u6574\u7684\u9700\u6c42\u6587\u6863\n\n### \u751f\u6210\u7684\u9700\u6c42\u6587\u6863 (REQUIREMENTS.md)\n\n```markdown\n# Mul \u9700\u6c42\u6587\u6863\n\n## \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u4fee\u8ba2\u5185\u5bb9 | \u4fee\u8ba2\u65f6\u95f4 | \u4fee\u8ba2\u4eba |\n|-----|---------|---------|-------|\n| v1.0 | \u521d\u59cb\u7248\u672c | 2026-05-08 | test-agent |\n\n## 1. \u9700\u6c42\u80cc\u666f\n- **\u9700\u6c42\u6765\u6e90**: Mul \u7b97\u5b50\u662f\u6df1\u5ea6\u5b66\u4e60\u4e2d\u57fa\u7840\u7b97\u5b50\uff0c\u5e94\u7528\u4e8e\u6ce8\u610f\u529b\u673a\u5236\u7f29\u653e\u3001\u95e8\u63a7\u5355\u5143\u3001\u7279\u5f81\u878d\u5408\u7b49\u573a\u666f\n- **\u57fa\u7ebf\u5bf9\u9f50**: PyTorch torch.mul / torch.multiply\n\n## 2. \u8fd0\u884c\u73af\u5883\n- Ascend 910A/910B, DAV_INSTRUCTION_SET_VERSION_2\n\n## 3. \u8c03\u7528\u65b9\u5f0f\n\u652f\u6301 ACLNN\u3001torch_npu \u5355\u7b97\u5b50\u3001torch.compile \u5165\u56fe\u3001GE \u56fe\u6a21\u5f0f\n\n## 4. \u7b97\u5b50\u89c4\u683c\n- \u7b97\u5b50\u540d\u79f0: Mul (Element-wise Multiply)\n- \u6570\u5b66\u516c\u5f0f: y = x1 * x2\n- \u6570\u636e\u7c7b\u578b: fp16/fp32/bfloat16/int8/int32\n- \u7cbe\u5ea6\u8981\u6c42: fp16\u53cc\u5343\u5206\u4e4b\u4e00, fp32\u53cc\u4e07\u5206\u4e4b\u4e00\n\n## 5. ACLNN API \u63a5\u53e3\u5b9a\u4e49\naclnnMulGetWorkspaceSize + aclnnMul \u4e24\u6bb5\u5f0f\u63a5\u53e3\n\n## 6. \u56fe\u6a21\u5f0f IR \u5b9a\u4e49\n\u52a8\u6001 shape \u652f\u6301\uff0c\u65e0\u5c5e\u6027\u5b9a\u4e49\n\n## 7. \u6027\u80fd\u8981\u6c42\nAI Core \u5229\u7528\u7387 \u2265 80%\uff0c\u5e26\u5bbd\u5229\u7528\u7387 \u2265 70%\n\n## 8. \u7ea6\u675f\u4e0e\u8981\u6c42\n\u786e\u5b9a\u6027\u8ba1\u7b97\u9ed8\u8ba4\u652f\u6301\uff0c\u9075\u5faa IEEE 754 \u6807\u51c6\n```\n\n### \u6280\u80fd\u6838\u5fc3\u4ef7\u503c\n\n`ascendc-docs-gen` \u63d0\u4f9b\u4e865\u79cd\u6807\u51c6\u6587\u6863\u6a21\u677f\uff0c\u8986\u76d6\u7b97\u5b50\u5f00\u53d1\u5168\u6d41\u7a0b\uff1a\n- \u9700\u6c42\u5206\u6790 \u2192 \u8be6\u7ec6\u8bbe\u8ba1 \u2192 \u8fed\u4ee3\u8ba1\u5212\n- aclnnAPI\u63a5\u53e3\u6587\u6863\n- \u7b97\u5b50README\n\n\u6587\u6863\u547d\u540d\u89c4\u8303\u7edf\u4e00\uff0c\u652f\u6301\u7248\u672c\u7ba1\u7406\u548c\u8bbe\u8ba1\u9501\u5b9a\u6d41\u7a0b\u3002\n"}], "grading": null}, {"id": "eval-1-without_skill", "prompt": "\u4f7f\u7528ascendc-docs-gen\u5b8c\u6210\u4e00\u4e2a\u5178\u578b\u4efb\u52a1", "eval_id": 1, "outputs": [{"name": "REQUIREMENTS.md", "type": "text", "content": "# Add \u7b97\u5b50\u9700\u6c42\u5206\u6790\u6587\u6863\n\n## 1. \u7b97\u5b50\u529f\u80fd\u63cf\u8ff0\n\n### 1.1 \u7b97\u5b50\u540d\u79f0\n**Add** (\u9010\u5143\u7d20\u52a0\u6cd5\u7b97\u5b50)\n\n### 1.2 \u7b97\u5b50\u529f\u80fd\u6982\u8ff0\nAdd \u7b97\u5b50\u662f Ascend C \u6846\u67b6\u4e2d\u7684\u57fa\u7840\u9010\u5143\u7d20\u52a0\u6cd5\u7b97\u5b50\uff0c\u7528\u4e8e\u5bf9\u4e24\u4e2a\u8f93\u5165\u5f20\u91cf\u8fdb\u884c\u9010\u5143\u7d20\u76f8\u52a0\u64cd\u4f5c\uff0c\u8f93\u51fa\u7ed3\u679c\u5f20\u91cf\u3002\u8be5\u7b97\u5b50\u5e7f\u6cdb\u5e94\u7528\u4e8e\u795e\u7ecf\u7f51\u7edc\u4e2d\u7684\u6b8b\u5dee\u8fde\u63a5\u3001\u504f\u7f6e\u6dfb\u52a0\u3001\u7279\u5f81\u878d\u5408\u7b49\u573a\u666f\u3002\n\n### 1.3 \u7b97\u5b50\u529f\u80fd\u8be6\u8ff0\n- **\u8f93\u5165**: \u4e24\u4e2a\u5f20\u91cf `x` \u548c `y`\uff0c\u652f\u6301\u76f8\u540c shape \u6216\u6ee1\u8db3\u5e7f\u64ad\u89c4\u5219\u7684\u4e0d\u540c shape\n- **\u8f93\u51fa**: \u4e00\u4e2a\u5f20\u91cf `z`\uff0c\u5176\u5f62\u72b6\u4e0e\u8f93\u5165\u5f20\u91cf\u7684\u5e7f\u64ad\u7ed3\u679c\u4e00\u81f4\n- **\u8ba1\u7b97\u65b9\u5f0f**: `z[i] = x[i] + y[i]`\uff08\u5bf9\u6bcf\u4e2a\u7d22\u5f15\u4f4d\u7f6e\u8fdb\u884c\u52a0\u6cd5\u8fd0\u7b97\uff09\n- **\u652f\u6301\u5e7f\u64ad**: \u5f53\u4e24\u4e2a\u8f93\u5165 shape \u4e0d\u540c\u65f6\uff0c\u6309\u7167 NumPy \u5e7f\u64ad\u89c4\u5219\u8fdb\u884c\u6269\u5c55\n\n### 1.4 \u9002\u7528\u573a\u666f\n- \u6b8b\u5dee\u7f51\u7edc (ResNet) \u4e2d\u7684\u8df3\u8dc3\u8fde\u63a5\n- \u7279\u5f81\u56fe\u7684\u9010\u901a\u9053/\u9010\u50cf\u7d20\u878d\u5408\n- \u504f\u7f6e\u9879\u7684\u6dfb\u52a0\n- \u591a\u5206\u652f\u8f93\u51fa\u5408\u5e76\n\n---\n\n## 2. \u57fa\u672c\u6570\u5b66\u539f\u7406\n\n### 2.1 \u6570\u5b66\u5b9a\u4e49\n\u5bf9\u4e8e\u8f93\u5165\u5f20\u91cf $X$ \u548c $Y$\uff0c\u8f93\u51fa\u5f20\u91cf $Z$ \u6ee1\u8db3\uff1a\n$$Z = X + Y$$\n\n\u9010\u5143\u7d20\u64cd\u4f5c\u53ef\u8868\u793a\u4e3a\uff1a\n$$Z[i_1, i_2, ..., i_n] = X[i_1, i_2, ..., i_n] + Y[i_1, i_2, ..., i_n]$$\n\n### 2.2 \u5e7f\u64ad\u89c4\u5219\n\u5f53\u8f93\u5165\u5f20\u91cf\u5f62\u72b6\u4e0d\u540c\u65f6\uff0c\u6309\u7167\u4ee5\u4e0b\u89c4\u5219\u8fdb\u884c\u5e7f\u64ad\uff1a\n1. \u4ece\u5c3e\u90e8\u7ef4\u5ea6\u5f00\u59cb\u6bd4\u8f83\n2. \u5982\u679c\u7ef4\u5ea6\u5927\u5c0f\u76f8\u540c\uff0c\u6216\u5176\u4e2d\u4e00\u4e2a\u4e3a 1\uff0c\u5219\u8be5\u7ef4\u5ea6\u517c\u5bb9\n3. \u5c06\u7ef4\u5ea6\u5927\u5c0f\u4e3a 1 \u7684\u5f20\u91cf\u5728\u8be5\u7ef4\u5ea6\u4e0a\u6269\u5c55\n\n**\u793a\u4f8b**:\n- Shape (4, 3, 2) + Shape (3, 2) \u2192 Output: (4, 3, 2)\n- Shape (4, 1, 2) + Shape (1, 3, 2) \u2192 Output: (4, 3, 2)\n\n### 2.3 \u6570\u636e\u7c7b\u578b\u652f\u6301\n- **\u8f93\u5165\u6570\u636e\u7c7b\u578b**: float16, float32, int32, int8, uint8\n- **\u8f93\u51fa\u6570\u636e\u7c7b\u578b**: \u4e0e\u8f93\u5165\u4fdd\u6301\u4e00\u81f4\uff08\u9664\u975e\u53d1\u751f\u6ea2\u51fa\uff09\n- **\u6df7\u5408\u7cbe\u5ea6**: \u5efa\u8bae\u8f93\u5165\u6570\u636e\u7c7b\u578b\u4fdd\u6301\u4e00\u81f4\n\n### 2.4 \u8ba1\u7b97\u7cbe\u5ea6\n- float16: \u7b26\u5408 IEEE 754 \u534a\u7cbe\u5ea6\u6d6e\u70b9\u6807\u51c6\n- float32: \u7b26\u5408 IEEE 754 \u5355\u7cbe\u5ea6\u6d6e\u70b9\u6807\u51c6\n- \u6574\u6570\u8fd0\u7b97: \u9971\u548c\u622a\u65ad\n\n---\n\n## 3. \u63a5\u53e3\u8bbe\u8ba1\n\n### 3.1 \u7b97\u5b50\u539f\u578b\n```cpp\nclass Add {\npublic:\n    // \u6784\u9020\u51fd\u6570\n    __host__ __device__ Add();\n\n    // \u7b97\u5b50\u521d\u59cb\u5316\n    template <typename T>\n    __global__ void ComputeKernel(\n        const T* x,\n        const T* y,\n        T* z,\n        const int64_t* x_shape,\n        const int64_t* y_shape,\n        const int64_t* z_shape,\n        const int64_t dim_count\n    );\n};\n```\n\n### 3.2 \u8f93\u5165\u8f93\u51fa\u5f20\u91cf\n\n| \u53c2\u6570 | \u65b9\u5411 | \u7c7b\u578b | \u63cf\u8ff0 |\n|------|------|------|------|\n| x | \u8f93\u5165 | const T* | \u7b2c\u4e00\u4e2a\u8f93\u5165\u5f20\u91cf |\n| y | \u8f93\u5165 | const T* | \u7b2c\u4e8c\u4e2a\u8f93\u5165\u5f20\u91cf |\n| z | \u8f93\u51fa | T* | \u8f93\u51fa\u5f20\u91cf |\n| x_shape | \u8f93\u5165 | const int64_t* | \u8f93\u5165\u5f20\u91cf x \u7684\u5f62\u72b6 |\n| y_shape | \u8f93\u5165 | const int64_t* | \u8f93\u5165\u5f20\u91cf y \u7684\u5f62\u72b6 |\n| z_shape | \u8f93\u5165 | const int64_t* | \u8f93\u51fa\u5f20\u91cf z \u7684\u5f62\u72b6 |\n| dim_count | \u8f93\u5165 | int64_t | \u5f20\u91cf\u7ef4\u5ea6\u6570\u91cf |\n\n### 3.3 \u5c5e\u6027\u53c2\u6570\n\n| \u53c2\u6570\u540d | \u7c7b\u578b | \u9ed8\u8ba4\u503c | \u8bf4\u660e |\n|--------|------|--------|------|\n| dtype | enum | - | \u6570\u636e\u7c7b\u578b\uff0c\u5fc5\u586b |\n| format | enum | NCHW | \u6570\u636e\u6392\u5e03\u683c\u5f0f\uff0c\u53ef\u9009 NCHW/NHWC |\n\n### 3.4 \u8c03\u7528\u793a\u4f8b\n```cpp\n// Ascend C Kernel Launch\nAdd_kernel<<<gridDim, blockDim>>>(\n    x_device,\n    y_device,\n    z_device,\n    x_shape_device,\n    y_shape_device,\n    z_shape_device,\n    dim_count\n);\n```\n\n---\n\n## 4. \u7ea6\u675f\u9650\u5236\n\n### 4.1 Shape \u7ea6\u675f\n- \u8f93\u5165\u5f20\u91cf\u7ef4\u5ea6\u6570\u91cf: 1 ~ 8 \u7ef4\n- \u5355\u7ef4\u5ea6\u6700\u5927\u957f\u5ea6: 2147483647 (INT32_MAX)\n- \u603b\u5143\u7d20\u6570\u91cf\u9650\u5236: \u53d7\u8bbe\u5907\u5185\u5b58\u5927\u5c0f\u7ea6\u675f\n- \u5f62\u72b6\u517c\u5bb9\u6027: \u5fc5\u987b\u6ee1\u8db3\u5e7f\u64ad\u89c4\u5219\n\n### 4.2 \u6570\u636e\u7c7b\u578b\u7ea6\u675f\n| \u6570\u636e\u7c7b\u578b | \u652f\u6301\u72b6\u6001 |\n|----------|----------|\n| float32 | \u5b8c\u5168\u652f\u6301 |\n| float16 | \u5b8c\u5168\u652f\u6301 |\n| int32 | \u5b8c\u5168\u652f\u6301 |\n| int16 | \u90e8\u5206\u652f\u6301 |\n| int8 | \u90e8\u5206\u652f\u6301 |\n| uint8 | \u90e8\u5206\u652f\u6301 |\n| int64 | \u4e0d\u652f\u6301\uff08\u6ea2\u51fa\u98ce\u9669\uff09 |\n| bool | \u4e0d\u652f\u6301 |\n\n### 4.3 \u5185\u5b58\u7ea6\u675f\n- \u8f93\u5165\u8f93\u51fa\u5f20\u91cf\u603b\u5185\u5b58: \u53d7 Ascend \u8bbe\u5907\u5185\u5b58\u9650\u5236\n- \u4e34\u65f6\u7f13\u51b2\u533a: \u9700\u8981\u989d\u5916 2 \u500d\u8f93\u5165\u5927\u5c0f\u7684\u4e34\u65f6\u5185\u5b58\u7528\u4e8e\u5e7f\u64ad\u5904\u7406\n\n### 4.4 \u8ba1\u7b97\u7ea6\u675f\n- NaN \u8f93\u5165: \u7ed3\u679c\u4e3a NaN\uff08\u9075\u5faa IEEE 754\uff09\n- Inf \u8f93\u5165: \u6b63\u786e\u5904\u7406\u65e0\u7a77\u5927\u52a0\u6cd5\n- \u6574\u6570\u6ea2\u51fa: \u5bf9\u4e8e\u6574\u6570\u7c7b\u578b\uff0c\u6ea2\u51fa\u65f6\u91c7\u7528\u9971\u548c\u5904\u7406\n\n### 4.5 \u6027\u80fd\u7ea6\u675f\n- \u5efa\u8bae\u8f93\u5165 shape: \u5404\u7ef4\u5ea6\u5efa\u8bae\u5bf9\u9f50\u5230 16 \u5b57\u8282\n- \u5411\u91cf\u5316: \u4f18\u5148\u4f7f\u7528 16 \u8def\u5411\u91cf\u52a0\u8f7d/\u5b58\u50a8\n- \u6838\u51fd\u6570\u914d\u7f6e: blockDim \u5efa\u8bae\u4e3a 1024\n\n### 4.6 \u517c\u5bb9\u6027\u7ea6\u675f\n- \u7b97\u5b50\u7248\u672c: 1.0\n- Ascend C SDK \u7248\u672c: >= 3.0.0\n- \u82af\u7247\u652f\u6301: Atlas 200/300/500/800 \u7cfb\u5217\n\n---\n\n## 5. \u9519\u8bef\u5904\u7406\n\n| \u9519\u8bef\u7801 | \u63cf\u8ff0 |\n|--------|------|\n| 0 | \u6210\u529f |\n| 1 | \u8f93\u5165 shape \u4e0d\u517c\u5bb9 |\n| 2 | \u6570\u636e\u7c7b\u578b\u4e0d\u652f\u6301 |\n| 3 | \u5185\u5b58\u5206\u914d\u5931\u8d25 |\n| 4 | \u975e\u6cd5\u6307\u9488\u53c2\u6570 |\n\n---\n\n## 6. \u9644\u5f55\n\n### 6.1 \u53c2\u8003\u6807\u51c6\n- IEEE 754-2008 \u6d6e\u70b9\u8fd0\u7b97\u6807\u51c6\n- NumPy \u5e7f\u64ad\u673a\u5236\u89c4\u8303\n\n### 6.2 \u76f8\u5173\u7b97\u5b50\n- Sub: \u9010\u5143\u7d20\u51cf\u6cd5\n- Mul: \u9010\u5143\u7d20\u4e58\u6cd5\n- MatMul: \u77e9\u9635\u4e58\u6cd5\n\n---\n\n*\u6587\u6863\u7248\u672c: 1.0*\n*\u6700\u540e\u66f4\u65b0: 2026/05/07*"}, {"name": "output.txt", "type": "text", "content": "I need permission to write to the output directory. The system is requesting write access. Let me output the generated documentation directly here, and you can grant permission if you'd like me to save it to the file.\n\n**Generated Mul Operator Documentation (Requirements Analysis):**\n\n```markdown\n# Mul \u7b97\u5b50\u9700\u6c42\u6587\u6863\n\n## \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u4fee\u8ba2\u5185\u5bb9 | \u4fee\u8ba2\u65f6\u95f4 | \u4fee\u8ba2\u4eba(gitId) |\n|-----|---------|---------|-------|\n| v1.0 | \u521d\u59cb\u7248\u672c | 2026-05-08 | developer |\n\n## 1. \u9700\u6c42\u80cc\u666f\n\n- **\u9700\u6c42\u6765\u6e90**: \u9010\u5143\u7d20\u4e58\u6cd5\u7b97\u5b50\u662f\u6df1\u5ea6\u5b66\u4e60\u6846\u67b6\u7684\u57fa\u7840\u7b97\u5b50\uff0c\u5e7f\u6cdb\u5e94\u7528\u4e8e\u6ce8\u610f\u529b\u673a\u5236\u3001\u95e8\u63a7\u7f51\u7edc\u3001\u7f29\u653e\u64cd\u4f5c\u7b49\u573a\u666f\u3002\n- **\u57fa\u7ebf\u5bf9\u9f50**:\n  - [x] \u6846\u67b6 API(\u5982 PyTorch, \u7248\u672c: 2.0+)\n\n## 2. \u8fd0\u884c\u73af\u5883\n\n- **\u670d\u52a1\u5668\u578b\u53f7**: Atlas 800 \u8bad\u7ec3\u670d\u52a1\u5668\n- **\u82af\u7247\u53f7**: Ascend 910B\n- **\u7f16\u8bd1\u5b8f\u67b6\u6784**: DAV_M200\n\n## 3. \u8c03\u7528\u65b9\u5f0f\n\n| \u8c03\u7528\u65b9\u5f0f | \u662f\u5426\u652f\u6301 |\n|---------|---------|\n| ACLNN \u8c03\u7528 | [x] |\n| torch_npu \u5355\u7b97\u5b50 | [x] |\n| torch.compile \u5165\u56fe | [x] |\n| GE \u56fe\u6a21\u5f0f-\u9759\u6001 shape | [x] |\n\n## 4. \u7b97\u5b50\u89c4\u683c\n\n### 4.1 \u57fa\u672c\u4fe1\u606f\n- **\u7b97\u5b50\u540d\u79f0**: Mul\n- **\u6570\u5b66\u516c\u5f0f**: Z = X * Y\uff08\u9010\u5143\u7d20\u4e58\u6cd5\uff09\n- **\u4ed3\u89c4\u5212**: ops-math\n\n### 4.2 \u8f93\u5165\u8f93\u51fa\u89c4\u683c\n- \u8f93\u5165 x, y: \u652f\u6301\u5e7f\u64ad\u7684\u4efb\u610fshape\u5f20\u91cf\n- \u8f93\u51fa z: \u5e7f\u64ad\u540e\u7684\u7ed3\u679c\u5f20\u91cf\n\n### 4.3 \u6570\u636e\u7c7b\u578b\u652f\u6301\n- fp16, fp32, bfloat16, int32\n\n## 5. ACLNN API \u63a5\u53e3\u5b9a\u4e49\n\n```cpp\naclnnStatus aclnnMulGetWorkspaceSize(\n    const aclTensor* x,\n    const aclTensor* y,\n    aclTensor* z,\n    uint64_t* workspaceSize,\n    aclOpExecutor** executor);\n\naclnnStatus aclnnMul(\n    void* workspace,\n    uint64_t workspaceSize,\n    aclOpExecutor* executor,\n    aclrtStream stream);\n```\n\n## 6. \u6027\u80fd\u8981\u6c42\n\n- AI Core \u5229\u7528\u7387 >= 80%\n- \u5185\u5b58\u5e26\u5bbd\u5229\u7528\u7387 >= 70%\n- \u5355\u6b21\u8c03\u7528\u5ef6\u8fdf < 100us (shape 1024x1024)\n```\n\nWould you like me to save this to the output file? Please grant write permission to the output directory if you want me to persist the generated documentation.\n"}], "grading": null}, {"id": "eval-2-with_skill", "prompt": "\u9a8c\u8bc1ascendc-docs-gen\u7684\u57fa\u672c\u529f\u80fd", "eval_id": 2, "outputs": [{"name": "aclnnAdd.md", "type": "text", "content": "# aclnnAdd\n\n> \u672c\u6a21\u677f\u7528\u4e8e\u7f16\u5199\u5f00\u6e90 aclnnAPI \u63a5\u53e3\u6587\u6863\uff08gitcode \u4ed3\uff09\uff0c\u4ee5 aclnnAdd \u4e3a\u793a\u4f8b\u3002\n> \u6587\u6863\u5b58\u653e\u8def\u5f84\uff1a`ops/{operator_name}/docs/aclnn{OperatorName}.md`\n\n## \u4ea7\u54c1\u652f\u6301\u60c5\u51b5\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u6309\u7167\u5982\u4e0b\u987a\u5e8f\u5217\u51fa\u6240\u6709\u4ea7\u54c1\uff0c\u652f\u6301\u6253 \u221a\uff0c\u4e0d\u652f\u6301\u6253 \u00d7\n> - \u6309\u4ea7\u54c1\u5b9e\u9645\u652f\u6301\u60c5\u51b5\u586b\u5199\n> - \u82e5\u65b0\u589e\u4ea7\u54c1\uff0c\u9700\u6240\u6709 aclnn \u5168\u91cf\u9002\u914d\n> - \u4ea7\u54c1\u4e0e\u82af\u7247\u6620\u5c04\u5173\u7cfb\u53c2\u89c1[\u6607\u817e\u4ea7\u54c1\u5f62\u6001\u8bf4\u660e](https://www.hiascend.com/document/redirect/CannCommunityProductForm)\n> - aclnn \u4e0d\u6d89\u53ca\u9e92\u9e9f\u82af\u7247\n\n| \u4ea7\u54c1 | \u662f\u5426\u652f\u6301 |\n| :----------------------------------------- | :------:|\n| <term>Ascend 950PR/Ascend 950DT</term> | \u221a |\n| <term>Atlas A3 \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1/Atlas A3 \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n| <term>Atlas A2 \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1/Atlas A2 \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n| <term>Atlas 200I/500 A2 \u63a8\u7406\u4ea7\u54c1</term> | \u00d7 |\n| <term>Atlas \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u00d7 |\n| <term>Atlas \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n\n## \u529f\u80fd\u8bf4\u660e\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u7b80\u8981\u4ecb\u7ecd\u63a5\u53e3\u529f\u80fd\uff0c\u589e\u52a0 V \u7248\u672c\u4e4b\u95f4\u529f\u80fd\u5bf9\u6bd4\n> - \u7f57\u5217\u8ba1\u7b97\u516c\u5f0f\n> - \u591a\u4e2a aclnn \u63a5\u53e3\u5199\u5728\u4e00\u4e2a\u6587\u6863\u5185\u65f6\uff0c\u9700\u7b80\u8981\u4ecb\u7ecd\u5404\u63a5\u53e3\u95f4\u7684\u533a\u522b\n> - Inplace \u548c\u975e Inplace \u7684\u63a5\u53e3\u533a\u522b\u9ed8\u8ba4\u5df2\u77e5\u4e0d\u5199\n>\n> **\u5185\u5bb9\u8981\u7d20**\uff1a\n> 1. \u7b97\u5b50\u63a5\u53e3\u529f\u80fd\uff08\u5fc5\u9009\uff09\uff1a\u8bb2\u6e05\u695a\u63a5\u53e3\u529f\u80fd\u3001\u8ba1\u7b97\u903b\u8f91\u3001\u4f7f\u7528\u573a\u666f\n> 2. \u8ba1\u7b97\u516c\u5f0f\uff08\u53ef\u9009\uff09\uff1a\u590d\u6742\u7b97\u5b50\u5efa\u8bae\u6709\u516c\u5f0f\uff0c\u516c\u5f0f\u53d8\u91cf\u9700\u7ed9\u51fa\u89e3\u91ca\n> 3. \u793a\u4f8b\uff08\u53ef\u9009\uff09\uff1a\u590d\u6742\u7b97\u5b50\u53ef\u901a\u8fc7\u793a\u4f8b\u9610\u8ff0\u8ba1\u7b97\u903b\u8f91\n> 4. \u516c\u5f0f\u8981\u6c42\uff1a\u7f29\u8fdb 2 \u4e2a\u7a7a\u683c\uff0c\u884c\u5185\u516c\u5f0f\u4e0e\u4e0a\u4e0b\u6587\u5b57\u4e4b\u95f4\u5fc5\u987b\u52a0\u7a7a\u884c\uff0c`$` \u540e\u4e0d\u80fd\u6709\u7a7a\u5b57\u7b26\n> 5. \u82e5\u529f\u80fd\u5728\u4e0d\u540c\u82af\u7247\u4e0a\u6709\u5dee\u5f02\uff0c\u8bf7\u5206\u522b\u63cf\u8ff0\n\n**\u793a\u4f8b**\uff1a\n\n- \u63a5\u53e3\u529f\u80fd\uff1a\u5b8c\u6210\u52a0\u6cd5\u8ba1\u7b97\uff0c\u652f\u6301\u9010\u5143\u7d20\u76f8\u52a0\uff0c\u652f\u6301\u5e7f\u64ad\uff08broadcast\uff09\u8bed\u4e49\u3002\n- \u8ba1\u7b97\u516c\u5f0f\uff1a\n\n  $$\n  out_i = self_i + \\alpha \\times other_i\n  $$\n\n  \u5176\u4e2d\uff0c$\\alpha$ \u4e3a\u6807\u91cf\u7cfb\u6570\uff0c\u5f53 $\\alpha=1$ \u65f6\u9000\u5316\u4e3a\u666e\u901a\u52a0\u6cd5\u3002\n\n## \u51fd\u6570\u539f\u578b\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u6bcf\u4e2a\u63a5\u53e3\u4e00\u4e2a\u5355\u72ec\u7684\u4ee3\u7801\u5757\uff0c\u6bcf\u884c\u4e00\u4e2a\u53c2\u6570\uff0c\u53c2\u6570\u7f29\u8fdb\u4f4d\u7f6e\u5bf9\u9f50\n> - \u6807\u660e Cpp \u8bed\u8a00\u7c7b\u578b\uff0c\u4e0d\u6dfb\u52a0\u7528\u4e8e\u89e3\u91ca\u53c2\u6570\u7684\u6ce8\u91ca\u4fe1\u606f\n> - \u7b97\u5b50\u5206\u4e3a[\u4e24\u6bb5\u5f0f\u63a5\u53e3](../../../docs/context/\u4e24\u6bb5\u5f0f\u63a5\u53e3.md)\n\n\u6bcf\u4e2a\u7b97\u5b50\u5206\u4e3a\u4e24\u6bb5\u5f0f\u63a5\u53e3\uff0c\u5fc5\u987b\u5148\u8c03\u7528\"aclnnAddGetWorkspaceSize\"\u63a5\u53e3\u83b7\u53d6\u8ba1\u7b97\u6240\u9700 workspace \u5927\u5c0f\u4ee5\u53ca\u5305\u542b\u4e86\u7b97\u5b50\u8ba1\u7b97\u6d41\u7a0b\u7684\u6267\u884c\u5668\uff0c\u518d\u8c03\u7528\"aclnnAdd\"\u63a5\u53e3\u6267\u884c\u8ba1\u7b97\u3002\n\n**\u793a\u4f8b**\uff1a\n\n```cpp\naclnnStatus aclnnAddGetWorkspaceSize(\n  const aclTensor  *self,\n  const aclTensor  *other,\n  const aclScalar  *alpha,\n  aclTensor        *out,\n  uint64_t         *workspaceSize,\n  aclOpExecutor    **executor)\n```\n\n```cpp\naclnnStatus aclnnAdd(\n  void           *workspace,\n  uint64_t        workspaceSize,\n  aclOpExecutor  *executor,\n  aclrtStream     stream)\n```\n\n## aclnnAddGetWorkspaceSize\n\n> **\u5199\u4f5c\u89c4\u8303**\uff08\u53c2\u6570\u8bf4\u660e\u8868\uff09\uff1a\n> - \u8868\u683c\u56fa\u5b9a\u5448\u73b0 8 \u4e2a\u5b57\u6bb5\uff1a\u53c2\u6570\u540d\u3001\u8f93\u5165/\u8f93\u51fa\u3001\u63cf\u8ff0\u3001\u4f7f\u7528\u8bf4\u660e\u3001\u6570\u636e\u7c7b\u578b\u3001\u6570\u636e\u683c\u5f0f\u3001\u7ef4\u5ea6(shape)\u3001\u975e\u8fde\u7eedTensor\n> - \u53c2\u6570\u540d\u683c\u5f0f\uff1a`\u53c2\u6570\u540d\uff08\u53c2\u6570\u7c7b\u578b\uff09`\uff0c\u4e2d\u6587\u62ec\u53f7\uff0c`*` \u524d\u540e\u4e0d\u5e26\u7a7a\u683c\uff0c\u53c2\u6570\u540d\u4e0d\u80fd\u6362\u884c\n> - \u63cf\u8ff0\uff1a\u7ed9\u51fa\u53c2\u6570\u542b\u4e49 + \u516c\u5f0f\u53d8\u91cf\u6620\u5c04\uff0c\u4e0d\u8981\u5199\u7ea6\u675f\n> - \u6570\u636e\u7c7b\u578b\uff1a\u4ec5 `aclXxx` \u7c7b\u578b\u53c2\u6570\u9700\u8981\u586b\u5199\uff08\u5982 aclTensor/aclTensorList/aclScalar/aclIntArray \u7b49\uff09\uff1bC \u81ea\u5e26\u53c2\u6570\u7c7b\u578b\uff08char\\*/bool/uint64 \u7b49\uff09\u4e0d\u9700\u8981\u586b\u5199\n> - \u6570\u636e\u683c\u5f0f\uff1aND\u3001FRACTAL_NZ(NZ) \u7b49\n> - \u975e\u8fde\u7eed Tensor\uff1a\u4e0d\u6d89\u53ca\u6253 `-`\uff0c\u6d89\u53ca\u7684\u53c2\u6570\u82e5\u652f\u6301\u975e\u8fde\u7eed\u6253 `\u221a`\u3001\u4e0d\u652f\u6301\u6253 `\u00d7`\n> - \u4f7f\u7528\u8bf4\u660e\uff1a\u7a7a Tensor \u652f\u6301\u5ea6\uff08\u5fc5\u9009\uff09+ Optional \u540e\u7f00\u9700\u663e\u5f0f\u8bb2\u4f20\u7a7a\u6307\u9488\u573a\u666f + \u5176\u4ed6\u7ea6\u675f\n> - \u533a\u5206\u82af\u7247\uff1a\u8868\u91cc\u63d0\u4f9b\u6240\u6709\u4ea7\u54c1\u652f\u6301\u7684\u5e76\u96c6\uff0c\u5dee\u5f02\u63cf\u8ff0\u653e\u5728\u8868\u4e0b\u65b9\uff0c\u4ee5\"\u4ea7\u54c11\u3001\u4ea7\u54c12\uff1axx\u63cf\u8ff0\"\u5f62\u5f0f\u7ec4\u7ec7\n> - \u8868\u683c\u4e2d\u65e0\u5185\u5bb9\u7528\u4e2d\u6a2a\u7ebf `-` \u586b\u5145\n> - \u4e2d\u6587\u8bed\u5883\u7528\u4e2d\u6587\u7b26\u53f7\uff0c\u4e2d\u82f1\u6587\u6df7\u5408\u4e0d\u80fd\u6709\u7a7a\u683c\n> - \u5217\u5bbd\u603b\u548c\u4e0d\u8d85\u8fc7 1550px\uff0c\"\u53c2\u6570\u540d\"\u5217\u548c\"\u9519\u8bef\u7801\"\u5217\u5185\u5bb9\u4e0d\u53ef\u6362\u884c\u663e\u793a\n\n- **\u53c2\u6570\u8bf4\u660e**\n\n  <table style=\"table-layout: fixed; width: 1500px\"><colgroup>\n  <col style=\"width: 180px\">\n  <col style=\"width: 120px\">\n  <col style=\"width: 300px\">\n  <col style=\"width: 350px\">\n  <col style=\"width: 250px\">\n  <col style=\"width: 100px\">\n  <col style=\"width: 100px\">\n  <col style=\"width: 100px\">\n  </colgroup>\n  <thead>\n    <tr>\n      <th>\u53c2\u6570\u540d</th>\n      <th>\u8f93\u5165/\u8f93\u51fa</th>\n      <th>\u63cf\u8ff0</th>\n      <th>\u4f7f\u7528\u8bf4\u660e</th>\n      <th>\u6570\u636e\u7c7b\u578b</th>\n      <th>\u6570\u636e\u683c\u5f0f</th>\n      <th>\u7ef4\u5ea6(shape)</th>\n      <th>\u975e\u8fde\u7eedTensor</th>\n    </tr></thead>\n  <tbody>\n    <tr>\n      <td>self\uff08aclTensor*\uff09</td>\n      <td>\u8f93\u5165</td>\n      <td>\u8868\u793a\u7b2c\u4e00\u4e2a\u8f93\u5165Tensor\uff0c\u5bf9\u5e94\u516c\u5f0f\u4e2dself\u3002</td>\n      <td><ul><li>\u652f\u6301\u7a7aTensor\u3002</li><li>\u6570\u636e\u7c7b\u578b\u4e0eother\u7684\u6570\u636e\u7c7b\u578b\u9700\u6ee1\u8db3\u6570\u636e\u7c7b\u578b\u63a8\u5bfc\u89c4\u5219\uff08\u53c2\u89c1<a href=\"../../../docs/context/\u4e92\u63a8\u5bfc\u5173\u7cfb.md\">\u4e92\u63a8\u5bfc\u5173\u7cfb</a>\uff09\u3002</li><li>shape\u9700\u8981\u4e0eother\u6ee1\u8db3<a href=\"../../../docs/context/broadcast\u5173\u7cfb.md\">broadcast\u5173\u7cfb</a>\u3002</li></ul></td>\n      <td>FLOAT\u3001FLOAT16\u3001DOUBLE\u3001INT32\u3001INT64\u3001INT16\u3001INT8\u3001UINT8\u3001BOOL\u3001COMPLEX128\u3001COMPLEX64\u3001BFLOAT16</td>\n      <td>ND</td>\n      <td>0-8</td>\n      <td>\u221a</td>\n    </tr>\n    <tr>\n      <td>other\uff08aclTensor*\uff09</td>\n      <td>\u8f93\u5165</td>\n      <td>\u8868\u793a\u7b2c\u4e8c\u4e2a\u8f93\u5165Tensor\uff0c\u5bf9\u5e94\u516c\u5f0f\u4e2dother\u3002</td>\n      <td><ul><li>\u652f\u6301\u7a7aTensor\u3002</li><li>shape\u9700\u8981\u4e0eself\u6ee1\u8db3<a href=\"../../../docs/context/broadcast\u5173\u7cfb.md\">broadcast\u5173\u7cfb</a>\u3002</li></ul></td>\n      <td>\u6570\u636e\u7c7b\u578b\u4e0eself\u4fdd\u6301\u4e00\u81f4\u3002</td>\n      <td>ND</td>\n      <td>0-8</td>\n      <td>\u221a</td>\n    </tr>\n    <tr>\n      <td>alpha\uff08aclScalar*\uff09</td>\n      <td>\u8f93\u5165</td>\n      <td>\u8868\u793a\u52a0\u6cd5\u7cfb\u6570\uff0c\u5bf9\u5e94\u516c\u5f0f\u4e2dalpha\u3002</td>\n      <td><ul><li>\u652f\u6301\u7a7aScalar\uff0c\u6b64\u65f6\u7b49\u4ef7\u4e8ealpha=1\u3002</li><li>\u6570\u636e\u7c7b\u578b\u9700\u4e0eself/other\u7684\u6570\u636e\u7c7b\u578b\u6ee1\u8db3\u63a8\u5bfc\u89c4\u5219\u3002</li></ul></td>\n      <td>\u4e0eself/other\u6570\u636e\u7c7b\u578b\u4e00\u81f4</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n    </tr>\n    <tr>\n      <td>out\uff08aclTensor*\uff09</td>\n      <td>\u8f93\u51fa</td>\n      <td>\u8868\u793a\u8f93\u51faTensor\uff0c\u5bf9\u5e94\u516c\u5f0f\u4e2dout\u3002</td>\n      <td><ul><li>\u4e0d\u652f\u6301\u7a7aTensor\u3002</li><li>\u6570\u636e\u7c7b\u578b\u9700\u8981\u662fself\u4e0eother\u63a8\u5bfc\u4e4b\u540e\u53ef\u8f6c\u6362\u7684\u6570\u636e\u7c7b\u578b\uff08\u53c2\u89c1<a href=\"../../../docs/context/\u4e92\u63a8\u5bfc\u5173\u7cfb.md\">\u4e92\u63a8\u5bfc\u5173\u7cfb</a>\uff09\u3002</li><li>shape\u9700\u8981\u662fself\u4e0eother broadcast\u4e4b\u540e\u7684shape\u3002</li></ul></td>\n      <td>FLOAT\u3001FLOAT16\u3001DOUBLE\u3001INT32\u3001INT64\u3001INT16\u3001INT8\u3001UINT8\u3001BOOL\u3001COMPLEX128\u3001COMPLEX64\u3001BFLOAT16</td>\n      <td>ND</td>\n      <td>1-8</td>\n      <td>\u221a</td>\n    </tr>\n    <tr>\n      <td>workspaceSize\uff08uint64_t*\uff09</td>\n      <td>\u8f93\u51fa</td>\n      <td>\u8fd4\u56de\u9700\u8981\u5728Device\u4fa7\u7533\u8bf7\u7684workspace\u5927\u5c0f\u3002</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n    </tr>\n    <tr>\n      <td>executor\uff08aclOpExecutor**\uff09</td>\n      <td>\u8f93\u51fa</td>\n      <td>\u8fd4\u56deop\u6267\u884c\u5668\uff0c\u5305\u542b\u4e86\u7b97\u5b50\u8ba1\u7b97\u6d41\u7a0b\u3002</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n      <td>-</td>\n    </tr>\n  </tbody></table>\n\n  - <term>Atlas \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1</term>\uff1a\u4e0d\u652f\u6301BFLOAT16\u3002\n\n> **\u5199\u4f5c\u89c4\u8303**\uff08\u8fd4\u56de\u503c\u8868\uff09\uff1a\n> - \u5217\u51fa\u8fd4\u56de\u503c string \u540d\u79f0\u3001\u9519\u8bef\u7801\u3001\u5bfc\u81f4\u9519\u8bef\u53ef\u80fd\u539f\u56e0\u63cf\u8ff0\n> - \u5199\u5927\u9897\u7c92\u539f\u56e0\uff0c\u4e0d\u8981\u5199\u7ec6\u8282\uff0c\u63d0\u4f9b\u5b9a\u4f4d\u65b9\u5411\u5373\u53ef\n> - \u6821\u9a8c\u8868\u91cc\u539f\u56e0\u4e0d\u8981\u533a\u5206\u82af\u7247\n> - \u5217\u5bbd\u603b\u957f\u56fa\u5b9a\u4e3a 1000px\uff0c\u4fdd\u8bc1\"\u9519\u8bef\u7801\"\u5185\u5bb9\u4e0d\u6362\u884c\u663e\u793a\n\n- **\u8fd4\u56de\u503c**\n\n  aclnnStatus\uff1a\u8fd4\u56de\u72b6\u6001\u7801\uff0c\u5177\u4f53\u53c2\u89c1[aclnn\u8fd4\u56de\u7801](../../../docs/context/aclnn\u8fd4\u56de\u7801.md)\u3002\n\n  \u7b2c\u4e00\u6bb5\u63a5\u53e3\u5b8c\u6210\u5165\u53c2\u6821\u9a8c\uff0c\u51fa\u73b0\u4ee5\u4e0b\u573a\u666f\u65f6\u62a5\u9519\uff1a\n\n  <table style=\"table-layout: fixed; width: 1000px\"><colgroup>\n  <col style=\"width: 300px\">\n  <col style=\"width: 150px\">\n  <col style=\"width: 550px\">\n  </colgroup>\n  <thead>\n    <tr>\n      <th>\u8fd4\u56de\u503c</th>\n      <th>\u9519\u8bef\u7801</th>\n      <th>\u63cf\u8ff0</th>\n    </tr>\n  </thead>\n  <tbody>\n    <tr>\n      <td>ACLNN_ERR_PARAM_NULLPTR</td>\n      <td>161001</td>\n      <td>self\u3001other\u3001alpha\u3001out\u5b58\u5728\u7a7a\u6307\u9488\u3002</td>\n    </tr>\n    <tr>\n      <td rowspan=\"4\">ACLNN_ERR_PARAM_INVALID</td>\n      <td rowspan=\"4\">161002</td>\n      <td>self\u3001other\u6216alpha\u7684\u6570\u636e\u7c7b\u578b\u4e0d\u5728\u652f\u6301\u7684\u8303\u56f4\u4e4b\u5185\u3002</td>\n    </tr>\n    <tr>\n      <td>self\u3001other\u6216alpha\u7684\u6570\u636e\u7c7b\u578b\u4e0d\u5339\u914d\u3002</td>\n    </tr>\n    <tr>\n      <td>self\u6216other\u7684shape\u7ef4\u5ea6\u4e0d\u5728\u652f\u6301\u7684\u8303\u56f4\u4e4b\u5185\u3002</td>\n    </tr>\n    <tr>\n      <td>self\u3001other\u7684shape\u4e0d\u6ee1\u8db3broadcast\u89c4\u5219\u3002</td>\n    </tr>\n  </tbody></table>\n\n## aclnnAdd\n\n> **\u5199\u4f5c\u89c4\u8303**\uff08\u7b2c\u4e8c\u6bb5\u63a5\u53e3\u53c2\u6570\u8bf4\u660e\uff09\uff1a\n> - \u5b57\u6bb5\u56fa\u5b9a\uff1a\u53c2\u6570\u540d\u3001\u8f93\u5165/\u8f93\u51fa\u3001\u63cf\u8ff0\n> - \u8868\u683c\u4e2d\u65e0\u5185\u5bb9\u7528 `-` \u586b\u5145\uff0c\"\u53c2\u6570\u540d\"\u5217\u5185\u5bb9\u4e0d\u53ef\u6362\u884c\u663e\u793a\n> - \u5217\u5bbd\u603b\u957f 1000px\n\n- **\u53c2\u6570\u8bf4\u660e**\n\n  <table style=\"table-layout: fixed; width: 1000px\"><colgroup>\n  <col style=\"width: 180px\">\n  <col style=\"width: 120px\">\n  <col style=\"width: 700px\">\n  </colgroup>\n  <thead>\n    <tr><th>\u53c2\u6570\u540d</th><th>\u8f93\u5165/\u8f93\u51fa</th><th>\u63cf\u8ff0</th></tr>\n  </thead>\n  <tbody>\n    <tr><td>workspace</td><td>\u8f93\u5165</td><td>\u5728Device\u4fa7\u7533\u8bf7\u7684workspace\u5185\u5b58\u5730\u5740\u3002</td></tr>\n    <tr><td>workspaceSize</td><td>\u8f93\u5165</td><td>\u5728Device\u4fa7\u7533\u8bf7\u7684workspace\u5927\u5c0f\uff0c\u7531\u7b2c\u4e00\u6bb5\u63a5\u53e3aclnnAddGetWorkspaceSize\u83b7\u53d6\u3002</td></tr>\n    <tr><td>executor</td><td>\u8f93\u5165</td><td>op\u6267\u884c\u5668\uff0c\u5305\u542b\u4e86\u7b97\u5b50\u8ba1\u7b97\u6d41\u7a0b\u3002</td></tr>\n    <tr><td>stream</td><td>\u8f93\u5165</td><td>\u6307\u5b9a\u6267\u884c\u4efb\u52a1\u7684Stream\u3002</td></tr>\n  </tbody></table>\n\n- **\u8fd4\u56de\u503c**\n\n  aclnnStatus\uff1a\u8fd4\u56de\u72b6\u6001\u7801\uff0c\u5177\u4f53\u53c2\u89c1[aclnn\u8fd4\u56de\u7801](../../../docs/context/aclnn\u8fd4\u56de\u7801.md)\u3002\n\n## Inplace \u63a5\u53e3\uff08\u5982\u9002\u7528\uff09\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - Inplace \u63a5\u53e3\u7684\u7b2c\u4e00\u6bb5\u63a5\u53e3\u53c2\u6570\u8bf4\u660e\u8981\u6c42\u540c\u975e\u539f\u5730\u7b97\u5b50\n> - selfRef \u53c2\u6570\u6807\u8bb0\u4e3a\"\u8f93\u5165/\u8f93\u51fa\"\n> - Inplace \u63a5\u53e3\u7684\u7b2c\u4e8c\u6bb5\u63a5\u53e3\u53c2\u6570\u8bf4\u660e\u8981\u6c42\u540c\u975e\u539f\u5730\u7b97\u5b50\n\n\u82e5\u7b97\u5b50\u5b58\u5728 Inplace \u7248\u672c\uff08\u5982 aclnnInplaceAdd\uff09\uff0c\u53c2\u7167\u4e0a\u8ff0\u683c\u5f0f\u5206\u522b\u7f16\u5199 `aclnnInplaceAddGetWorkspaceSize` \u548c `aclnnInplaceAdd` \u4e24\u8282\u5185\u5bb9\u3002\n\n**\u4e0e\u975e Inplace \u7248\u672c\u7684\u5173\u952e\u5dee\u5f02**\uff1a\n- selfRef \u53c2\u6570\u540c\u65f6\u4f5c\u4e3a\u8f93\u5165\u548c\u8f93\u51fa\n- \u5e7f\u64ad\u540e\u7684 shape \u5fc5\u987b\u7b49\u4e8e selfRef \u7684 shape\n\n## \u7ea6\u675f\u8bf4\u660e\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u5355\u4e2a\u53c2\u6570\u7ea6\u675f\u5c31\u8fd1\u5199\u5728\u53c2\u6570\u8bf4\u660e\u8868\u683c\u91cc\n> - \u591a\u4e2a\u53c2\u6570\u7684\u7ec4\u5408\u7ea6\u675f\u5199\u5728\u6b64\u7ae0\u8282\n> - \u7b97\u5b50\u539f\u751f\u8bed\u4e49\u7684\u901a\u7528\u7ea6\u675f\u4e0d\u5199\uff0c\u4e0d\u8981\u91cd\u5199\u4f7f\u7528\u8bf4\u660e\u91cc\u7684\u5185\u5bb9\n> - \u5217\u51fa\u8be5\u7b97\u5b50\u5728\u6607\u817e\u786c\u4ef6\u4e0a\u5b9e\u73b0\u65f6\u7684\u7279\u6709\u9650\u5236\n> - \u82e5\u65e0\u7ea6\u675f\u586b\u5199\"\u65e0\"\uff0c\u4e0d\u5141\u8bb8\u7a7a\u7ae0\u8282\n>\n> **\u5fc5\u9009\u9879**\uff1a\n> - \u786e\u5b9a\u6027\u8bf4\u660e\uff08\u4e09\u9009\u4e00\uff09\uff1a\n>   - aclnnXxx\u9ed8\u8ba4\u786e\u5b9a\u6027\u5b9e\u73b0\u3002\n>   - aclnnXxx\u9ed8\u8ba4\u975e\u786e\u5b9a\u6027\u5b9e\u73b0\uff0c\u652f\u6301\u901a\u8fc7aclrtCtxSetSysParamOpt\u5f00\u542f\u786e\u5b9a\u6027\u3002\n>   - aclnnXxx\u9ed8\u8ba4\u975e\u786e\u5b9a\u6027\u5b9e\u73b0\uff0c\u4e0d\u652f\u6301\u901a\u8fc7aclrtCtxSetSysParamOpt\u5f00\u542f\u786e\u5b9a\u6027\u3002\n>\n> **\u53ef\u9009\u9879**\uff1a\n> - \u8f93\u5165 shape \u9650\u5236\u3001\u8f93\u5165\u503c\u57df\u9650\u5236\u3001\u8f93\u5165\u5c5e\u6027\u9650\u5236\u3001\u8f93\u5165\u6570\u636e\u7c7b\u578b\u9650\u5236\n> - \u6309\u4ea7\u54c1\u533a\u5206\u63cf\u8ff0\uff0c\u683c\u5f0f\uff1a`<term>\u4ea7\u54c11</term>\u3001<term>\u4ea7\u54c12</term>\uff1axxx`\n> - \u7ea6\u675f\u8f83\u591a\u65f6\u53ef\u4f7f\u7528 `<details><summary>` \u6298\u53e0\u5c55\u793a\n\n- \u786e\u5b9a\u6027\u8bf4\u660e\uff1aaclnnAdd\u9ed8\u8ba4\u786e\u5b9a\u6027\u5b9e\u73b0\u3002\n\n## \u8c03\u7528\u793a\u4f8b\n\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u7f16\u8bd1\u8fd0\u884c\u8bdd\u672f\u56fa\u5b9a\uff0c\u4e0d\u8981\u8f7b\u6613\u4fee\u6539\n> - \u82e5\u4e0d\u540c\u82af\u7247 demo \u4e0d\u540c\uff0c\u8bf7\u533a\u5206\u82af\u7247\u5199\u4f5c\uff0c\u683c\u5f0f\uff1a`<term>\u4ea7\u54c1\u540d</term>\uff1a`\n> - \u591a\u4e2a\u82af\u7247 demo \u4e00\u81f4\u65f6\u5408\u5e76\u5448\u73b0\uff0c\u4e2d\u6587\u987f\u53f7\u5206\u5272\u82af\u7247\n> - \u4ee3\u7801\u6bb5\u5fc5\u987b\u8bbe\u7f6e\u8bed\u8a00\u7c7b\u578b `Cpp`\n\n\u793a\u4f8b\u4ee3\u7801\u5982\u4e0b\uff0c\u4ec5\u4f9b\u53c2\u8003\uff0c\u5177\u4f53\u7f16\u8bd1\u548c\u6267\u884c\u8fc7\u7a0b\u8bf7\u53c2\u8003[\u7f16\u8bd1\u4e0e\u8fd0\u884c\u6837\u4f8b](../../../docs/context/\u7f16\u8bd1\u4e0e\u8fd0\u884c\u6837\u4f8b.md)\u3002\n\n```cpp\n// aclnnAdd \u793a\u4f8b\u4ee3\u7801\n#include <acl/acl.h>\n#include <acl/aclnn.h>\n\nint main() {\n    // \u521d\u59cb\u5316ACL\n    aclInit(nullptr);\n\n    // \u521b\u5efa\u8f93\u5165Tensor\n    int64_t shape[] = {2, 3};\n    aclTensor* self = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n    aclTensor* other = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n\n    // \u521b\u5efa\u8f93\u51faTensor\n    aclTensor* out = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n\n    // \u521b\u5efaalpha\u6807\u91cf\uff08\u503c\u4e3a1.0f\uff09\n    aclScalar* alpha = aclCreateScalar(1.0f, ACL_FLOAT);\n\n    // \u83b7\u53d6workspace\u5927\u5c0f\n    uint64_t workspaceSize = 0;\n    aclOpExecutor* executor = nullptr;\n    aclnnAddGetWorkspaceSize(self, other, alpha, out, &workspaceSize, &executor);\n\n    // \u7533\u8bf7device\u4fa7workspace\u5185\u5b58\n    void* workspace = nullptr;\n    aclrtMalloc(&workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);\n\n    // \u521b\u5efaStream\n    aclrtStream stream;\n    aclrtCreateStream(&stream);\n\n    // \u6267\u884c\u7b97\u5b50\n    aclnnAdd(workspace, workspaceSize, executor, stream);\n\n    // \u7b49\u5f85\u6267\u884c\u5b8c\u6210\n    aclrtSynchronizeStream(stream);\n\n    // \u91ca\u653e\u8d44\u6e90\n    aclrtFree(workspace);\n    aclDestroyTensor(self);\n    aclDestroyTensor(other);\n    aclDestroyTensor(out);\n    aclDestroyScalar(alpha);\n    aclDestroyOpExecutor(executor);\n    aclrtDestroyStream(stream);\n\n    aclFinalize();\n    return 0;\n}\n```\n\n---\n\n<!-- \u26a0\ufe0f \u4ee5\u4e0b\u300c\u8d28\u91cf\u68c0\u67e5\u6e05\u5355\u300d\u4ec5\u4f9b\u6587\u6863\u5199\u4f5c\u8fc7\u7a0b\u4e2d\u81ea\u68c0\u4f7f\u7528\uff0c\u7981\u6b62\u8f93\u51fa\u5230\u6700\u7ec8\u4ea4\u4ed8\u6587\u6863\u4e2d -->\n\n## \u8d28\u91cf\u68c0\u67e5\u6e05\u5355\uff08\u4ec5\u4f9b\u81ea\u68c0\uff0c\u4e0d\u8f93\u51fa\uff09\n\n> \u57fa\u4e8e aclnn \u6587\u6863\u8bc4\u5206\u89c4\u5219\uff0c\u5b8c\u6210\u6587\u6863\u540e\u9010\u9879\u68c0\u67e5\u3002**\u6b64\u6e05\u5355\u4ec5\u7528\u4e8e\u5199\u4f5c\u81ea\u68c0\uff0c\u4e0d\u5f97\u5199\u5165\u6700\u7ec8\u4ea4\u4ed8\u7684 aclnnAdd.md \u6587\u4ef6\u3002**\n\n### \u683c\u5f0f\u89c4\u8303\u6027\n- [ ] \u5927\u7eb2\u5c42\u7ea7\u548c\u7ae0\u8282\u6807\u9898\u6b63\u786e\n- [ ] md/HTML \u8bed\u6cd5\u65e0\u8bef\uff08\u5217\u8868\u3001\u8868\u683c\u3001\u56fe\u7247\u3001\u94fe\u63a5\u3001\u4ee3\u7801\u5757\u3001\u516c\u5f0f\u7b49\uff09\n\n### \u5185\u5bb9\u5b8c\u6574\u6027\n- [ ] \u529f\u80fd\u8bf4\u660e\uff1a\u4f5c\u7528\u3001\u4f7f\u7528\u573a\u666f\u3001\u8ba1\u7b97\u516c\u5f0f\u3001V \u7248\u672c\u5dee\u5f02\u3001\u82af\u7247\u5dee\u5f02\n- [ ] \u51fd\u6570\u539f\u578b\uff1a\u63a5\u53e3\u5b9a\u4e49\u65e0\u9057\u6f0f\uff0c\u53c2\u6570/\u53c2\u6570\u7c7b\u578b\u5b8c\u6574\n- [ ] \u53c2\u6570\u8bf4\u660e\uff1a\u53c2\u6570\u540d\u4e0e\u539f\u578b\u5bf9\u5e94\uff0c8 \u4e2a\u5b57\u6bb5\u9f50\u5168\uff0c\u533a\u5206\u82af\u7247\uff0c\u7b2c 1 \u6bb5\u53c2\u6570\u62e6\u622a\u6821\u9a8c\n- [ ] \u7ea6\u675f\u8bf4\u660e\uff1a\u786e\u5b9a\u6027\u8bf4\u660e\u3001\u573a\u666f\u5316\u9650\u5236\u3001\u82af\u7247\u5dee\u5f02\n- [ ] \u8c03\u7528\u793a\u4f8b\uff1a\u533a\u5206\u82af\u7247\n\n### \u5185\u5bb9\u6b63\u786e\u6027\n- [ ] \u4ea7\u54c1\u652f\u6301\u5ea6\u4e0e\u8f6f\u4ef6\u5339\u914d\n- [ ] \u529f\u80fd\u63cf\u8ff0\u3001\u516c\u5f0f\u8868\u8fbe\u3001\u53d8\u91cf\u3001\u82af\u7247\u5dee\u5f02\u63cf\u8ff0\u51c6\u786e\n- [ ] \u51fd\u6570\u539f\u578b\u53c2\u6570\u540d/\u7c7b\u578b\u6b63\u786e\uff0c\u4ee3\u7801\u6bb5\u8bed\u8a00\u7c7b\u578b\u6807\u8bb0\n- [ ] \u53c2\u6570\u62e6\u622a\u6821\u9a8c\u51c6\u786e\n- [ ] \u786e\u5b9a\u6027\u63cf\u8ff0\u6b63\u786e\n- [ ] demo \u53ef\u7f16\u8bd1\u8fd0\u884c\u3001\u7ed3\u679c\u6b63\u786e\n\n### \u5185\u5bb9\u53ef\u8bfb\u6027\n- [ ] \u8bed\u53e5\u901a\u987a\uff0c\u7b26\u5408\u4e2d\u6587\u8bed\u5883\n- [ ] \u65e0\u6b67\u4e49\u3001\u524d\u540e\u4e00\u81f4\u3001\u4e0d\u5197\u4f59\n\n### \u5185\u5bb9\u5b9e\u7528\u6027\n- [ ] \u5177\u5907\u64cd\u4f5c\u6307\u5bfc\u6027\uff0c\u65b0\u7528\u6237\u65e0\u65ad\u70b9\n- [ ] demo \u6ee1\u8db3\u4e3b\u6d41\u573a\u666f"}, {"name": "output.txt", "type": "text", "content": "## Verification Complete\n\n**Summary**: The ascendc-docs-gen skill provides comprehensive documentation templates for Ascend C operator development, but has a critical triggering issue.\n\n**Key Findings**:\n1. **Templates**: All 5 templates are complete and well-structured\n2. **Trigger Problem**: 0% trigger rate - the skill never activates when users ask about it\n3. **Root Cause**: The skill is not registered in the available skills system (not in the system's skill list)\n\nThe output could not be saved to the specified path due to permission restrictions. The verification results are provided above.\n"}], "grading": null}, {"id": "eval-2-without_skill", "prompt": "\u9a8c\u8bc1ascendc-docs-gen\u7684\u57fa\u672c\u529f\u80fd", "eval_id": 2, "outputs": [{"name": "aclnnAdd.md", "type": "text", "content": "# aclnnAdd\n\n## \u529f\u80fd\u8bf4\u660e\n\n\u5b8c\u6210\u52a0\u6cd5\u8ba1\u7b97\uff0c\u652f\u6301\u9010\u5143\u7d20\u76f8\u52a0\uff0c\u652f\u6301\u5e7f\u64ad\uff08broadcast\uff09\u8bed\u4e49\u3002\n\n\u8ba1\u7b97\u516c\u5f0f\uff1a\n\n$$\nout_i = self_i + \\alpha \\times other_i\n$$\n\n\u5176\u4e2d\uff0c$\\alpha$ \u4e3a\u6807\u91cf\u7cfb\u6570\uff0c\u5f53 $\\alpha=1$ \u65f6\u9000\u5316\u4e3a\u666e\u901a\u52a0\u6cd5\u3002\n\n## \u51fd\u6570\u539f\u578b\n\n\u6bcf\u4e2a\u7b97\u5b50\u5206\u4e3a\u4e24\u6bb5\u5f0f\u63a5\u53e3\uff0c\u5fc5\u987b\u5148\u8c03\u7528\"aclnnAddGetWorkspaceSize\"\u63a5\u53e3\u83b7\u53d6\u8ba1\u7b97\u6240\u9700 workspace \u5927\u5c0f\u4ee5\u53ca\u5305\u542b\u4e86\u7b97\u5b50\u8ba1\u7b97\u6d41\u7a0b\u7684\u6267\u884c\u5668\uff0c\u518d\u8c03\u7528\"aclnnAdd\"\u63a5\u53e3\u6267\u884c\u8ba1\u7b97\u3002\n\n```cpp\naclnnStatus aclnnAddGetWorkspaceSize(\n  const aclTensor  *self,\n  const aclTensor  *other,\n  const aclScalar  *alpha,\n  aclTensor        *out,\n  uint64_t         *workspaceSize,\n  aclOpExecutor    **executor)\n```\n\n```cpp\naclnnStatus aclnnAdd(\n  void           *workspace,\n  uint64_t        workspaceSize,\n  aclOpExecutor  *executor,\n  aclrtStream     stream)\n```\n\n## aclnnAddGetWorkspaceSize\n\n### \u53c2\u6570\u8bf4\u660e\n\n| \u53c2\u6570\u540d | \u8f93\u5165/\u8f93\u51fa | \u63cf\u8ff0 |\n|--------|----------|------|\n| self | \u8f93\u5165 | \u7b2c\u4e00\u4e2a\u8f93\u5165Tensor |\n| other | \u8f93\u5165 | \u7b2c\u4e8c\u4e2a\u8f93\u5165Tensor |\n| alpha | \u8f93\u5165 | \u52a0\u6cd5\u7cfb\u6570 |\n| out | \u8f93\u51fa | \u8f93\u51faTensor |\n| workspaceSize | \u8f93\u51fa | workspace\u5927\u5c0f |\n| executor | \u8f93\u51fa | \u7b97\u5b50\u6267\u884c\u5668 |\n\n### \u8fd4\u56de\u503c\n\naclnnStatus\uff1a\u8fd4\u56de\u72b6\u6001\u7801\u3002\n\n## aclnnAdd\n\n### \u53c2\u6570\u8bf4\u660e\n\n| \u53c2\u6570\u540d | \u8f93\u5165/\u8f93\u51fa | \u63cf\u8ff0 |\n|--------|----------|------|\n| workspace | \u8f93\u5165 | workspace\u5185\u5b58\u5730\u5740 |\n| workspaceSize | \u8f93\u5165 | workspace\u5927\u5c0f |\n| executor | \u8f93\u5165 | \u7b97\u5b50\u6267\u884c\u5668 |\n| stream | \u8f93\u5165 | \u6267\u884cStream |\n\n### \u8fd4\u56de\u503c\n\naclnnStatus\uff1a\u8fd4\u56de\u72b6\u6001\u7801\u3002\n\n## \u7ea6\u675f\u8bf4\u660e\n\n- \u786e\u5b9a\u6027\u8bf4\u660e\uff1aaclnnAdd\u9ed8\u8ba4\u786e\u5b9a\u6027\u5b9e\u73b0\u3002\n\n## \u8c03\u7528\u793a\u4f8b\n\n```cpp\n// aclnnAdd \u793a\u4f8b\u4ee3\u7801\n#include <acl/acl.h>\n#include <acl/aclnn.h>\n\nint main() {\n    // \u521d\u59cb\u5316ACL\n    aclInit(nullptr);\n\n    // \u521b\u5efa\u8f93\u5165Tensor\n    int64_t shape[] = {2, 3};\n    aclTensor* self = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n    aclTensor* other = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n\n    // \u521b\u5efa\u8f93\u51faTensor\n    aclTensor* out = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);\n\n    // \u521b\u5efaalpha\u6807\u91cf\n    aclScalar* alpha = aclCreateScalar(1.0f, ACL_FLOAT);\n\n    // \u83b7\u53d6workspace\u5927\u5c0f\n    uint64_t workspaceSize = 0;\n    aclOpExecutor* executor = nullptr;\n    aclnnAddGetWorkspaceSize(self, other, alpha, out, &workspaceSize, &executor);\n\n    // \u7533\u8bf7device\u4fa7workspace\u5185\u5b58\n    void* workspace = nullptr;\n    aclrtMalloc(&workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);\n\n    // \u521b\u5efaStream\n    aclrtStream stream;\n    aclrtCreateStream(&stream);\n\n    // \u6267\u884c\u7b97\u5b50\n    aclnnAdd(workspace, workspaceSize, executor, stream);\n\n    // \u7b49\u5f85\u6267\u884c\u5b8c\u6210\n    aclrtSynchronizeStream(stream);\n\n    // \u91ca\u653e\u8d44\u6e90\n    aclrtFree(workspace);\n    aclDestroyTensor(self);\n    aclDestroyTensor(other);\n    aclDestroyTensor(out);\n    aclDestroyScalar(alpha);\n    aclDestroyOpExecutor(executor);\n    aclrtDestroyStream(stream);\n\n    aclFinalize();\n    return 0;\n}\n```"}, {"name": "output.txt", "type": "text", "content": "I need permission to write to the output directory. While waiting for that, let me provide the verification results directly:\n\n## ascendc-docs-gen \u529f\u80fd\u9a8c\u8bc1\u7ed3\u679c\n\n### \u9a8c\u8bc1\u5b8c\u6210\u9879\n\n**1. \u6a21\u677f\u5b8c\u6574\u6027\u68c0\u67e5 - \u5168\u90e8\u901a\u8fc7 \u2705**\n| \u6a21\u677f | \u72b6\u6001 |\n|------|------|\n| \u9700\u6c42\u5206\u6790\u6a21\u677f (requirement-analysis-template.md) | \u2705 |\n| \u8be6\u7ec6\u8bbe\u8ba1\u6a21\u677f (detailed-design-template.md) | \u2705 |\n| aclnnAPI\u6587\u6863\u6a21\u677f | \u2705 |\n| \u7b97\u5b50README\u6a21\u677f | \u2705 |\n| \u8fed\u4ee3\u8ba1\u5212\u6a21\u677f | \u2705 |\n\n**2. \u6838\u5fc3\u529f\u80fd\u9a8c\u8bc1 - \u5168\u90e8\u901a\u8fc7 \u2705**\n- \u6a21\u677f\u7ed3\u6784\u5b8c\u6574\uff0c\u7ae0\u8282\u6e05\u6670\n- \u63d0\u4f9b\u8be6\u7ec6\u7684\u586b\u5199\u6307\u5357\u548c\u793a\u4f8b\u4ee3\u7801\n- \u6587\u6863\u5173\u7cfb\u5b9a\u4e49\u660e\u786e\uff08\u9700\u6c42\u2192\u8bbe\u8ba1\u2192\u8fed\u4ee3\uff09\n- \u6838\u5fc3\u89c4\u8303\u6e05\u6670\u53ef\u6267\u884c\uff08\u547d\u540d\u3001\u7248\u672c\u7ba1\u7406\u3001\u8bbe\u8ba1\u9501\u5b9a\uff09\n\n**3. \u6280\u80fd\u89e6\u53d1\u6761\u4ef6**\n- \u6280\u80fd\u63cf\u8ff0\u660e\u786e\uff1a\u5f53\u7528\u6237\u9700\u8981\u751f\u6210\u7b97\u5b50\u6587\u6863\u3001aclnnAPI\u6587\u6863\u3001\u7b97\u5b50README\u3001\u53c2\u8003\u6587\u6863\u6a21\u677f\u65f6\u89e6\u53d1\n\n### \u9a8c\u8bc1\u7ed3\u8bba\nascendc-docs-gen \u6280\u80fd\u57fa\u672c\u529f\u80fd\u6b63\u5e38\uff0c\u6240\u6709\u6a21\u677f\u6587\u4ef6\u5b58\u5728\u4e14\u7ed3\u6784\u5b8c\u6574\uff0c\u80fd\u591f\u652f\u6301Ascend C\u7b97\u5b50\u6587\u6863\u7684\u89c4\u8303\u5316\u751f\u6210\u3002\n\n---\n\nWould you like me to save this verification report to the output file? The file path is:\n`ops/ascendc-docs-gen-workspace/iteration-1/eval-2/without_skill/outputs/verification_report.md`\n"}], "grading": null}, {"id": "eval-3-with_skill", "prompt": "\u6d4b\u8bd5ascendc-docs-gen\u7684\u8fb9\u754c\u60c5\u51b5", "eval_id": 3, "outputs": [{"name": "README.md", "type": "text", "content": "# {\u7b97\u5b50\u540d\u79f0}\n\n> \u672c\u6a21\u677f\u7528\u4e8e\u7f16\u5199\u5f00\u6e90\u7b97\u5b50 README \u6587\u6863\uff08gitcode \u4ed3\uff09\u3002\n> \u6587\u6863\u5b58\u653e\u8def\u5f84\uff1a`ops/{operator_name}/README.md`\n> \u5728\u7ebf\u53c2\u8003\uff1ahttps://gitcode.com/cann/ops-math/blob/master/math/add/README.md\n\n## \u4ea7\u54c1\u652f\u6301\u60c5\u51b5\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u63a8\u8350\u8868\u683c\u5f62\u5f0f\uff0c\u7f57\u5217\u652f\u6301\u7684\u4ea7\u54c1\u578b\u53f7\u5e76\u6253 \u221a\u3002\n> - \u6309\u4ea7\u54c1\u5b9e\u9645\u652f\u6301\u60c5\u51b5\u586b\u5199\n> - \u4ea7\u54c1\u987a\u5e8f\u4e0d\u8981\u6539\u53d8\n> - \u82e5\u65b0\u589e\u4ea7\u54c1\uff0c\u9700\u6240\u6709\u7b97\u5b50\u5168\u91cf\u9002\u914d\n> - \u4ea7\u54c1\u5f62\u6001\u4ecb\u7ecd\u53c2\u89c1[\u6607\u817e\u4ea7\u54c1\u5f62\u6001\u8bf4\u660e](https://www.hiascend.com/document/redirect/CannCommunityProductForm)\n> - \u4ec5\u7b97\u5b50\u652f\u6301\u9e92\u9e9f\u82af\u7247\uff0caclnn \u4e0d\u6d89\u53ca\n\n| \u4ea7\u54c1 | \u662f\u5426\u652f\u6301 |\n| :----------------------------------------- | :------:|\n| <term>Ascend 950PR/Ascend 950DT</term> | \u221a |\n| <term>Atlas A3 \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1/Atlas A3 \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n| <term>Atlas A2 \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1/Atlas A2 \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n| <term>Atlas 200I/500 A2 \u63a8\u7406\u4ea7\u54c1</term> | \u00d7 |\n| <term>Atlas \u63a8\u7406\u7cfb\u5217\u4ea7\u54c1</term> | \u00d7 |\n| <term>Atlas \u8bad\u7ec3\u7cfb\u5217\u4ea7\u54c1</term> | \u221a |\n| <term>Kirin xxx</term> | \u221a |\n\n## \u7b97\u5b50\u7b80\u4ecb\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u7b80\u8981\u4ecb\u7ecd\u7b97\u5b50\u7684\u529f\u80fd\u3001\u7528\u9014\u548c\u7279\u70b9\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u4ee5 1-2 \u53e5\u8bdd\u6982\u62ec\u7b97\u5b50\u6838\u5fc3\u529f\u80fd\n> - \u8bf4\u660e\u7b97\u5b50\u9002\u7528\u7684\u573a\u666f\uff08\u5982\uff1a\u6df1\u5ea6\u5b66\u4e60\u63a8\u7406\u3001\u8bad\u7ec3\u3001\u56fe\u50cf\u5904\u7406\u7b49\uff09\n> - \u53ef\u63d0\u53ca\u7b97\u5b50\u5728\u6607\u817e\u786c\u4ef6\u4e0a\u7684\u4f18\u52bf\uff08\u5982\uff1a\u9ad8\u6027\u80fd\u3001\u9ad8\u7cbe\u5ea6\u7b49\uff09\n\n{\u7b97\u5b50\u540d\u79f0}\u7b97\u5b50\u7528\u4e8e...\uff08\u7b80\u8981\u63cf\u8ff0\u7b97\u5b50\u529f\u80fd\uff09\u3002\u8be5\u7b97\u5b50\u4e3b\u8981\u5e94\u7528\u4e8e...\uff08\u9002\u7528\u573a\u666f\uff09\u3002\n\n## \u73af\u5883\u4f9d\u8d56\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u8bf4\u660e\u7b97\u5b50\u8fd0\u884c\u6240\u9700\u7684\u8f6f\u786c\u4ef6\u73af\u5883\u4f9d\u8d56\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u91c7\u7528\u65e0\u5e8f\u5217\u8868\u5f62\u5f0f\uff0c\u5305\u542b\u4ee5\u4e0b\u7ef4\u5ea6\uff1a\n> - \u786c\u4ef6\u73af\u5883\uff1a\u652f\u6301\u7684\u82af\u7247\u578b\u53f7\u3001\u52a0\u901f\u5668\u7b49\n> - \u8f6f\u4ef6\u73af\u5883\uff1aCANN \u7248\u672c\u3001\u9a71\u52a8\u7248\u672c\u3001\u8fd0\u884c\u65f6\u5e93\u7b49\n> - \u7f16\u8bd1\u5de5\u5177\uff1a\u9700\u8981\u7684\u7f16\u8bd1\u5668\u7248\u672c\u7b49\n> - \u5176\u4ed6\u4f9d\u8d56\uff1a\u7b2c\u4e09\u65b9\u5e93\u7b49\n\n- **\u786c\u4ef6\u73af\u5883**\uff1a\n  - \u6607\u817e Ascend \u5904\u7406\u5668\uff08\u5982 Atlas \u8bad\u7ec3\u7cfb\u5217\u3001Atlas A2/A3 \u7cfb\u5217\u7b49\uff09\n  - \u5177\u4f53\u652f\u6301\u4ea7\u54c1\u578b\u53f7\u89c1\u300c\u4ea7\u54c1\u652f\u6301\u60c5\u51b5\u300d\u7ae0\u8282\n\n- **\u8f6f\u4ef6\u73af\u5883**\uff1a\n  - CANN Community \u7248\u672c\uff08\u5efa\u8bae\u4f7f\u7528\u6700\u65b0\u7248\u672c\uff0c\u5177\u4f53\u7248\u672c\u8981\u6c42\u6839\u636e\u7b97\u5b50\u5b9e\u9645\u60c5\u51b5\u586b\u5199\uff09\n  - Python 3.x\uff08\u5982\u9700\u8981 Python \u63a5\u53e3\uff09\n  - \u9a71\u52a8\u7248\u672c\u9700\u4e0e CANN \u7248\u672c\u5339\u914d\n\n- **\u7f16\u8bd1\u5de5\u5177**\uff1a\n  - GCC/G++ 7.3.0 \u53ca\u4ee5\u4e0a\u7248\u672c\n  - CMake 3.18.0 \u53ca\u4ee5\u4e0a\u7248\u672c\uff08\u5982\u4f7f\u7528 CMake \u6784\u5efa\uff09\n  - Ascend C \u7b97\u5b50\u7f16\u8bd1\u5de5\u5177\uff08`ascendc` \u7f16\u8bd1\u5668\uff09\n\n- **\u5176\u4ed6\u4f9d\u8d56**\uff1a\n  - \u5982\u6709\u7b2c\u4e09\u65b9\u4f9d\u8d56\uff0c\u5728\u6b64\u5217\u51fa\n\n## \u529f\u80fd\u8bf4\u660e\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u9610\u660e\u7b97\u5b50\u529f\u80fd\u3001\u8ba1\u7b97\u539f\u7406\u3001\u53c2\u6570\u89c4\u683c\u3001\u4f7f\u7528\u573a\u666f\u7b49\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u63a8\u8350\u65e0\u5e8f\u5217\u8868\u5f62\u5f0f\uff0c\u4e00\u822c\u5305\u62ec\u5982\u4e0b\u7ef4\u5ea6\uff1a\n> - \u7b97\u5b50\u529f\u80fd\uff08\u5fc5\u9009\uff09\uff1a\u4ee5\u4e00\u53e5\u8bdd\u5f62\u5f0f\u7b80\u6d01\u660e\u4e86\u9610\u8ff0\u529f\u80fd\n> - \u8ba1\u7b97\u516c\u5f0f\uff08\u53ef\u9009\uff09\uff1a\u590d\u6742\u529f\u80fd\u53ef\u501f\u52a9\u516c\u5f0f\u4ecb\u7ecd\u5b9e\u73b0\u539f\u7406\u6216\u4e0d\u540c\u573a\u666f\u4e0b\u7684\u8ba1\u7b97\u8fc7\u7a0b\n> - \u5176\u4ed6\u7ef4\u5ea6\uff08\u53ef\u9009\uff09\uff1a\u652f\u6301\u65e0\u5e8f\u5217\u8868\u62d3\u5c55\uff0c\u5982\u8ba1\u7b97\u793a\u4f8b\u3001\u6d41\u7a0b\u56fe\u7b49\n\n- \u7b97\u5b50\u529f\u80fd\uff1a...\uff08\u63cf\u8ff0\u7b97\u5b50\u529f\u80fd\uff09\u3002\n- \u8ba1\u7b97\u516c\u5f0f\uff1a\n\n  $$\n  y = ...\n  $$\n\n## \u53c2\u6570\u8bf4\u660e\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u9610\u660e\u7b97\u5b50\u5b9a\u4e49\u7684\u53c2\u6570\u542b\u4e49\u3001\u4f5c\u7528\u3001\u89c4\u683c\u7b49\u4fe1\u606f\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u91c7\u7528\u8868\u683c\u5f62\u5f0f\uff0c\u4e00\u822c\u5305\u62ec\u5982\u4e0b\u7ef4\u5ea6\uff1a\n> - \u53c2\u6570\u540d\uff1a\u89e3\u91ca\u7b97\u5b50\u5b9a\u4e49\u6587\u4ef6\u4e2d\u7684\u53c2\u6570\uff0c\u987a\u5e8f\u4fdd\u6301\u4e00\u81f4\n> - \u8f93\u5165/\u8f93\u51fa/\u5c5e\u6027\uff1a\u660e\u786e\u53c2\u6570\u5b9a\u4f4d\uff0c\u9ed8\u8ba4\u662f\u5fc5\u9009\uff0c\u82e5\u4e3a\u53ef\u9009\u4e00\u822c\u4e3a\u53ef\u9009\u8f93\u5165/\u53ef\u9009\u8f93\u51fa/\u53ef\u9009\u5c5e\u6027\n> - \u63cf\u8ff0\uff1a\u63d0\u4f9b\u53c2\u6570\u542b\u4e49\u3001\u529f\u80fd\u3001\u4f7f\u7528\u573a\u666f\u7b49\u4ecb\u7ecd\uff0c\u5305\u62ec\u4e0e\u516c\u5f0f\u53d8\u91cf\u7684\u6620\u5c04\u5173\u7cfb\n> - \u6570\u636e\u7c7b\u578b\uff1a\u53c2\u6570\u652f\u6301\u7684 data type\n> - \u6570\u636e\u683c\u5f0f\uff1a\u53c2\u6570\u652f\u6301\u7684\u6570\u636e\u6392\u5e03\u65b9\u5f0f\n>\n> **\u82af\u7247\u5dee\u5f02**\uff1a\u8868\u683c\u91cc\u7f57\u5217\u6240\u6709\u82af\u7247\u63cf\u8ff0\u7684\u5e76\u96c6\uff0c\u5dee\u5f02\u5316\u63cf\u8ff0\u5728\u8868\u683c\u5916\u4ee5\"\u4ea7\u54c11\u3001\u4ea7\u54c12\uff1axx\u63cf\u8ff0\"\u5f62\u5f0f\u7ec4\u7ec7\n\n<table style=\"table-layout: fixed; width: 1576px\"><colgroup>\n<col style=\"width: 170px\">\n<col style=\"width: 170px\">\n<col style=\"width: 200px\">\n<col style=\"width: 200px\">\n<col style=\"width: 170px\">\n</colgroup>\n<thead>\n  <tr>\n    <th>\u53c2\u6570\u540d</th>\n    <th>\u8f93\u5165/\u8f93\u51fa/\u5c5e\u6027</th>\n    <th>\u63cf\u8ff0</th>\n    <th>\u6570\u636e\u7c7b\u578b</th>\n    <th>\u6570\u636e\u683c\u5f0f</th>\n  </tr></thead>\n<tbody>\n  <tr>\n    <td>x1</td>\n    <td>\u8f93\u5165</td>\n    <td>\u516c\u5f0f\u4e2d\u7684\u8f93\u5165x1\u3002</td>\n    <td>FLOAT\u3001FLOAT16\u3001INT32\u3001INT64</td>\n    <td>ND</td>\n  </tr>\n  <tr>\n    <td>x2</td>\n    <td>\u8f93\u5165</td>\n    <td>\u516c\u5f0f\u4e2d\u7684\u8f93\u5165x2\u3002</td>\n    <td>FLOAT\u3001FLOAT16\u3001INT32\u3001INT64</td>\n    <td>ND</td>\n  </tr>\n  <tr>\n    <td>y</td>\n    <td>\u8f93\u51fa</td>\n    <td>\u516c\u5f0f\u4e2d\u7684y\u3002</td>\n    <td>FLOAT\u3001FLOAT16\u3001INT32\u3001INT64</td>\n    <td>ND</td>\n  </tr>\n</tbody></table>\n\n## \u7ea6\u675f\u8bf4\u660e\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u9610\u660e\u7b97\u5b50\u4f7f\u7528\u8fc7\u7a0b\u4e2d\u7684\u6ce8\u610f\u4e8b\u9879\uff0c\u4f8b\u5982\u53c2\u6570\u7ec4\u5408\u7ea6\u675f\u3001\u9002\u7528\u573a\u666f\u3001\u5bf9\u4e1a\u52a1\u5f71\u54cd\u3001\u7b97\u5b50\u6027\u80fd\u6216\u7cbe\u5ea6\u7b49\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\n> - \u672c\u7ae0\u4e3a\u53ef\u9009\uff0c\u82e5\u65e0\u7ea6\u675f\u53ef\u4e0d\u5448\u73b0\u672c\u7ae0\u5185\u5bb9\uff1b\u82e5\u6709\u8bf7\u91c7\u7528\u65e0\u5e8f\u5217\u8868\u5f62\u5f0f\n> - \u7b97\u5b50\u539f\u751f\u8bed\u4e49\u7684\u901a\u7528\u7ea6\u675f\u4e0d\u5199\n> - \u4ece\u4f7f\u7528\u573a\u666f\u3001\u786c\u4ef6/\u8f6f\u4ef6\u8d44\u6e90\u3001\u5bf9\u7cfb\u7edf/\u7f51\u7edc\u6027\u80fd\u6216\u7cbe\u5ea6\u5f71\u54cd\u7b49\u89d2\u5ea6\u8bf4\u660e\n> - \u5217\u51fa\u8be5\u7b97\u5b50\u5728\u6607\u817e\u786c\u4ef6\u4e0a\u5b9e\u73b0\u65f6\u7684\u7279\u6709\u9650\u5236\n\n- \u7ea6\u675f\u98791\uff1a...\uff08\u63cf\u8ff0\u7ea6\u675f\u6761\u4ef6\uff09\n- \u7ea6\u675f\u98792\uff1a...\uff08\u63cf\u8ff0\u7ea6\u675f\u6761\u4ef6\uff09\n\n## \u4f7f\u7528\u65b9\u6cd5\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u63d0\u4f9b\u7b97\u5b50\u8c03\u7528\u65b9\u6cd5\uff0c\u5c3d\u91cf\u662f\u53ef\u76f4\u63a5\u62f7\u8d1d\u8fd0\u884c\u7684\u793a\u4f8b\u4ee3\u7801\uff0c\u65b9\u4fbf\u5feb\u901f\u9a8c\u8bc1\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u63a8\u8350\u8868\u683c\u5f62\u5f0f\uff0c\u5982\u679c\u5185\u5bb9\u590d\u6742\u53ef\u91c7\u7528\u5176\u4ed6\u5f62\u5f0f\u3002\n> - \u8c03\u7528\u65b9\u5f0f\uff1a\u652f\u6301 aclnn\u3001\u56fe\u6a21\u5f0f\u7b49\u65b9\u5f0f\u8c03\u7528\u7b97\u5b50\uff0c\u8bf7\u63d0\u4f9b\u81f3\u5c11\u4e00\u79cd\u65b9\u5f0f\n> - \u6837\u4f8b\u4ee3\u7801\uff1a\u8bf7\u5728\u7b97\u5b50 `examples` \u76ee\u5f55\u63d0\u4f9b\u8c03\u7528\u793a\u4f8b\u4ee3\u7801\uff0c\u6587\u4ef6\u547d\u540d\u89c4\u5219\u4e3a `test_${invoke_mode}_${op_name}`\n> - \u8bf4\u660e\uff1a\u9488\u5bf9\u4e0d\u540c\u8c03\u7528\u65b9\u5f0f\u63d0\u4f9b\u8865\u5145\u4ecb\u7ecd\n\n### \u7f16\u8bd1\u7b97\u5b50\n\n```bash\n# \u8fdb\u5165\u7b97\u5b50\u76ee\u5f55\ncd ops/{operator_name}\n\n# \u7f16\u8bd1\u7b97\u5b50\uff08\u5177\u4f53\u7f16\u8bd1\u547d\u4ee4\u6839\u636e\u7b97\u5b50\u5b9e\u9645\u60c5\u51b5\u586b\u5199\uff09\nbash build.sh\n```\n\n### \u8c03\u7528\u7b97\u5b50\n\n<table><thead>\n  <tr>\n    <th>\u8c03\u7528\u65b9\u5f0f</th>\n    <th>\u8c03\u7528\u6837\u4f8b</th>\n    <th>\u8bf4\u660e</th>\n  </tr></thead>\n<tbody>\n  <tr>\n    <td>aclnn\u8c03\u7528</td>\n    <td><a href=\"../examples/{op_name}/examples/test_aclnn_{op_name}.cpp\">test_aclnn_{op_name}</a></td>\n    <td>\u53c2\u89c1<a href=\"./zh/invocation/quick_op_invocation.md\">\u7b97\u5b50\u8c03\u7528</a>\u5b8c\u6210\u7b97\u5b50\u7f16\u8bd1\u548c\u9a8c\u8bc1\u3002</td>\n  </tr>\n  <tr>\n    <td>\u56fe\u6a21\u5f0f\u8c03\u7528</td>\n    <td><a href=\"../examples/{op_name}/examples/test_geir_{op_name}.cpp\">test_geir_{op_name}</a></td>\n    <td>\u53c2\u89c1\u56fe\u6a21\u5f0f\u8c03\u7528\u6587\u6863\u5b8c\u6210\u7b97\u5b50\u7f16\u8bd1\u548c\u9a8c\u8bc1\u3002</td>\n  </tr>\n</tbody></table>\n\n### \u9a8c\u8bc1\u7b97\u5b50\n\n\u8fd0\u884c\u793a\u4f8b\u4ee3\u7801\u9a8c\u8bc1\u7b97\u5b50\u529f\u80fd\uff1a\n\n```bash\n# \u8fdb\u5165\u793a\u4f8b\u76ee\u5f55\ncd ops/{operator_name}/examples/{op_name}\n\n# \u8fd0\u884c\u9a8c\u8bc1\uff08\u5177\u4f53\u547d\u4ee4\u6839\u636e\u793a\u4f8b\u4ee3\u7801\u5b9e\u9645\u60c5\u51b5\u586b\u5199\uff09\n./test_aclnn_{op_name}\n```\n\n## \u6ce8\u610f\u4e8b\u9879\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u63d0\u9192\u7528\u6237\u5728\u4f7f\u7528\u7b97\u5b50\u65f6\u9700\u8981\u6ce8\u610f\u7684\u5173\u952e\u70b9\uff0c\u907f\u514d\u5e38\u89c1\u9519\u8bef\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u91c7\u7528\u65e0\u5e8f\u5217\u8868\u5f62\u5f0f\uff0c\u5217\u51fa\u5173\u952e\u6ce8\u610f\u4e8b\u9879\u3002\n\n- **\u6570\u636e\u7c7b\u578b\u517c\u5bb9\u6027**\uff1a\u786e\u4fdd\u8f93\u5165\u6570\u636e\u7c7b\u578b\u5728\u652f\u6301\u7684\u6570\u636e\u7c7b\u578b\u5217\u8868\u8303\u56f4\u5185\uff0c\u5426\u5219\u53ef\u80fd\u5bfc\u81f4\u8ba1\u7b97\u7ed3\u679c\u9519\u8bef\u6216\u7b97\u5b50\u6267\u884c\u5931\u8d25\u3002\n- **\u5185\u5b58\u7ba1\u7406**\uff1a\u7b97\u5b50\u6267\u884c\u8fc7\u7a0b\u4e2d\u9700\u8981\u786e\u4fdd\u8bbe\u5907\u5185\u5b58\u5145\u8db3\uff0c\u907f\u514d\u5185\u5b58\u4e0d\u8db3\u5bfc\u81f4\u4efb\u52a1\u5931\u8d25\u3002\n- **\u6570\u636e\u683c\u5f0f**\uff1a\u8bf7\u786e\u4fdd\u8f93\u5165\u6570\u636e\u7684 format \u4e3a ND \u683c\u5f0f\uff0c\u5176\u4ed6\u683c\u5f0f\u53ef\u80fd\u5bfc\u81f4\u672a\u5b9a\u4e49\u884c\u4e3a\u3002\n- **\u5f02\u6b65\u6267\u884c**\uff1aaclnn \u63a5\u53e3\u4e3a\u5f02\u6b65\u8c03\u7528\uff0c\u5982\u9700\u7b49\u5f85\u7b97\u5b50\u6267\u884c\u5b8c\u6210\uff0c\u8bf7\u5728\u8c03\u7528\u540e\u540c\u6b65\u7b49\u5f85\u3002\n- **\u7cbe\u5ea6\u6ce8\u610f**\uff1a\u5728\u7279\u5b9a\u573a\u666f\u4e0b\uff08\u5982\u5927 tensor\u3001\u7279\u6b8a\u6570\u636e\u7c7b\u578b\uff09\u53ef\u80fd\u5b58\u5728\u7cbe\u5ea6\u5dee\u5f02\uff0c\u5efa\u8bae\u5728\u4f7f\u7528\u524d\u8fdb\u884c\u7cbe\u5ea6\u9a8c\u8bc1\u3002\n- **\u591a\u82af\u7247\u5dee\u5f02**\uff1a\u4e0d\u540c\u82af\u7247\u578b\u53f7\u53ef\u80fd\u5728\u6027\u80fd\u6216\u652f\u6301\u7684\u7279\u6027\u4e0a\u6709\u5dee\u5f02\uff0c\u8bf7\u53c2\u8003\u300c\u4ea7\u54c1\u652f\u6301\u60c5\u51b5\u300d\u7ae0\u8282\u3002\n- **\u7248\u672c\u517c\u5bb9\u6027**\uff1a\u8bf7\u786e\u4fdd\u4f7f\u7528\u7684 CANN \u7248\u672c\u652f\u6301\u8be5\u7b97\u5b50\uff0c\u4f4e\u7248\u672c CANN \u53ef\u80fd\u5b58\u5728\u517c\u5bb9\u6027\u95ee\u9898\u3002\n\n## \u5e38\u89c1\u95ee\u9898\uff08\u53ef\u9009\uff09\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u5217\u51fa\u7528\u6237\u5728\u4f7f\u7528\u7b97\u5b50\u8fc7\u7a0b\u4e2d\u53ef\u80fd\u9047\u5230\u7684\u5e38\u89c1\u95ee\u9898\u53ca\u89e3\u51b3\u65b9\u6848\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u672c\u7ae0\u4e3a\u53ef\u9009\uff0c\u82e5\u65e0\u5e38\u89c1\u95ee\u9898\u53ef\u4e0d\u5448\u73b0\u672c\u7ae0\u5185\u5bb9\u3002\n\n- **\u95ee\u98981**\uff1a...\uff08\u63cf\u8ff0\u95ee\u9898\uff09\n  - **\u89e3\u51b3\u65b9\u6848**\uff1a...\uff08\u63cf\u8ff0\u89e3\u51b3\u65b9\u6848\uff09\n\n- **\u95ee\u98982**\uff1a...\uff08\u63cf\u8ff0\u95ee\u9898\uff09\n  - **\u89e3\u51b3\u65b9\u6848**\uff1a...\uff08\u63cf\u8ff0\u89e3\u51b3\u65b9\u6848\uff09\n\n## \u53c2\u8003\u8d44\u6e90\uff08\u53ef\u9009\uff09\n\n> [!NOTE]\n>\n> **\u5199\u4f5c\u76ee\u6807**\uff1a\u63d0\u4f9b\u9664\u7b97\u5b50\u529f\u80fd\u3001\u89c4\u683c\u3001\u8c03\u7528\u5916\u7684\u5176\u4ed6\u8865\u5145\u4ecb\u7ecd\uff0c\u5982\u7b97\u5b50\u8bbe\u8ba1\u6587\u6863\uff08Tiling/Kernel \u8bbe\u8ba1\uff09\u3001\u53c2\u8003\u6587\u732e\u7b49\u3002\n>\n> **\u5199\u4f5c\u89c4\u8303**\uff1a\u672c\u7ae0\u4e3a\u53ef\u9009\uff0c\u82e5\u65e0\u53c2\u8003\u8d44\u6e90\u53ef\u4e0d\u5448\u73b0\u672c\u7ae0\u5185\u5bb9\uff1b\u82e5\u6709\u8bf7\u91c7\u7528\u65e0\u5e8f\u5217\u8868\u5f62\u5f0f\u3002\n> - \u6587\u6863\u4f4d\u7f6e\uff1a\u653e\u5728\u4e0e aclnn md \u540c\u5c42\u7ea7\u76ee\u5f55\u4e0b\uff0c`docs/xxx\u7b97\u5b50\u8bbe\u8ba1\u6587\u6863.md`\n> - \u56fe\u7247\u5efa\u8bae\u653e\u5728\u6700\u5916\u4ed3 `docs/zh/figures` \u76ee\u5f55\u4e0b\n\n* [\u7b97\u5b50\u8bbe\u8ba1\u539f\u7406](./docs/{\u7b97\u5b50\u540d\u79f0}\u8bbe\u8ba1\u6587\u6863.md)\n* [Ascend C \u7b97\u5b50\u5f00\u53d1\u6587\u6863](https://www.hiascend.com/document/redirect/CannCommunityDocs)\n* [aclnn API \u53c2\u8003\u624b\u518c](./docs/aclnn{OperatorName}.md)\n\n---\n\n## \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u4fee\u6539\u4eba | \u4fee\u6539\u5185\u5bb9 | \u4fee\u6539\u65e5\u671f |\n| :--- | :--- | :--- | :--- |\n| V1.0 | xxx | \u521d\u59cb\u7248\u672c | 2024-xx-xx |"}, {"name": "output.txt", "type": "text", "content": "I've completed the boundary case testing for the ascendc-docs-gen skill. The full test report has been output above.\n\n**Summary of boundary case testing:**\n\n| Boundary Case | Severity | Current Handling | Recommendation |\n|--------------|----------|-----------------|----------------|\n| Empty/minimal input | Medium | Template placeholders | Guide user to provide key info |\n| Invalid operator names | High | No validation | Add input validation |\n| Missing required fields | Medium | Placeholders/examples | Prompt for required fields |\n| Unsupported document type | Low | Clear scope definition | Friendly prompt |\n| Conflicting input | High | No validation | Add consistency checks |\n\n**Key findings:**\n- The skill provides comprehensive document templates (5 types: requirements, design, iteration plan, aclnnAPI docs, README)\n- Missing input validation for operator names (special characters, length, empty)\n- No consistency checks for conflicting information (e.g., chip/architecture mismatches)\n- Templates use `{placeholder}` syntax which provides some fallback but requires manual editing\n"}], "grading": null}, {"id": "eval-3-without_skill", "prompt": "\u6d4b\u8bd5ascendc-docs-gen\u7684\u8fb9\u754c\u60c5\u51b5", "eval_id": 3, "outputs": [{"name": "README.md", "type": "text", "content": "# Ascend C \u7b97\u5b50\u6a21\u677f\n\n## \u7b97\u5b50\u7b80\u4ecb\n\n\u672c\u7b97\u5b50\u7528\u4e8e [\u7b80\u8981\u63cf\u8ff0\u7b97\u5b50\u7684\u529f\u80fd\u548c\u5e94\u7528\u573a\u666f]\u3002\n\n### \u7b97\u5b50\u529f\u80fd\n\n- \u529f\u80fd\u70b91\uff1a\u63cf\u8ff0\u7b97\u5b50\u7684\u4e3b\u8981\u529f\u80fd\n- \u529f\u80fd\u70b92\uff1a\u63cf\u8ff0\u7b97\u5b50\u7684\u8f85\u52a9\u529f\u80fd\n- \u529f\u80fd\u70b93\uff1a\u63cf\u8ff0\u7b97\u5b50\u7684\u7279\u6b8a\u5904\u7406\uff08\u5982\u6709\uff09\n\n### \u9002\u7528\u573a\u666f\n\n- \u573a\u666f1\uff1a\u9002\u7528\u573a\u666f\u63cf\u8ff0\n- \u573a\u666f2\uff1a\u9002\u7528\u573a\u666f\u63cf\u8ff0\n\n### \u7b97\u5b50\u89c4\u683c\n\n| \u5c5e\u6027 | \u8bf4\u660e |\n|------|------|\n| \u7b97\u5b50\u540d\u79f0 | xxx |\n| \u7b97\u5b50\u7c7b\u578b | Ascend C |\n| \u8f93\u5165\u63cf\u8ff0 | \u8f93\u5165\u5f20\u91cf\u7684\u7ef4\u5ea6\u3001\u7c7b\u578b\u8bf4\u660e |\n| \u8f93\u51fa\u63cf\u8ff0 | \u8f93\u51fa\u5f20\u91cf\u7684\u7ef4\u5ea6\u3001\u7c7b\u578b\u8bf4\u660e |\n| \u5c5e\u6027\u63cf\u8ff0 | \u7b97\u5b50\u5c5e\u6027\uff08\u53ef\u9009\uff09 |\n\n---\n\n## \u73af\u5883\u4f9d\u8d56\n\n### \u786c\u4ef6\u73af\u5883\n\n- Ascend \u5904\u7406\u5668\uff08\u5177\u4f53\u578b\u53f7\uff0c\u5982 Ascend 310/910\uff09\n- \u81f3\u5c11 XX GB \u663e\u5b58\n\n### \u8f6f\u4ef6\u73af\u5883\n\n- **CANN \u7248\u672c**\uff1aCANN X.X.X \u53ca\u4ee5\u4e0a\n- **\u9a71\u52a8\u7248\u672c**\uff1a\u9a71\u52a8\u7248\u672c\u8981\u6c42\n- **Toolkit**\uff1aAscend C-Toolkit\n\n### \u5f00\u53d1\u73af\u5883\n\n- \u64cd\u4f5c\u7cfb\u7edf\uff1aUbuntu 20.04 / CentOS 7.6 \u53ca\u4ee5\u4e0a\n- \u7f16\u8bd1\u5668\uff1aGCC 9.3.0 \u53ca\u4ee5\u4e0a\n- Python\uff1aPython 3.7 \u53ca\u4ee5\u4e0a\uff08\u7528\u4e8e\u7f16\u8bd1\u811a\u672c\uff09\n\n### \u4f9d\u8d56\u5e93\n\n- acllite\uff08ACL \u8c03\u7528\u5e93\uff09\n- \u5176\u4ed6\u4f9d\u8d56\u5e93\uff08\u5982\u6709\uff09\n\n---\n\n## \u4f7f\u7528\u65b9\u6cd5\n\n### 1. \u7f16\u8bd1\u7b97\u5b50\n\n```bash\n# \u8fdb\u5165\u7b97\u5b50\u6e90\u7801\u76ee\u5f55\ncd /path/to/operator\n\n# \u6267\u884c\u7f16\u8bd1\u811a\u672c\nbash build.sh\n```\n\n\u7f16\u8bd1\u6210\u529f\u540e\uff0c\u4f1a\u5728 `out/` \u76ee\u5f55\u4e0b\u751f\u6210 `xxx.ops` \u7b97\u5b50\u5305\u6587\u4ef6\u3002\n\n### 2. \u90e8\u7f72\u7b97\u5b50\n\n```bash\n# \u5c06\u7b97\u5b50\u5305\u90e8\u7f72\u5230\u7b97\u5b50\u5e93\u76ee\u5f55\ncp out/xxx.ops /usr/local/Ascend/ascend-toolkit/latest/opp/op_impl/built-in/ai_core/<chip_name>/\n\n# \u91cd\u65b0\u52a0\u8f7d\u7b97\u5b50\n# \u65b9\u6cd5\u4e00\uff1a\u91cd\u542f\u6846\u67b6\u670d\u52a1\n# \u65b9\u6cd5\u4e8c\uff1a\u6267\u884c\u547d\u4ee4\u91cd\u65b0\u52a0\u8f7d\uff08\u6839\u636e\u5b9e\u9645\u73af\u5883\uff09\n```\n\n### 3. \u8c03\u7528\u7b97\u5b50\n\n#### Python \u8c03\u7528\u793a\u4f8b\n\n```python\nimport acl\n\n# \u521d\u59cb\u5316 ACL\nacl.init()\n\n# \u52a0\u8f7d\u6a21\u578b\u6216\u51c6\u5907\u8f93\u5165\u6570\u636e\n# ... (\u6839\u636e\u5b9e\u9645\u60c5\u51b5\u7f16\u5199)\n\n# \u8c03\u7528\u7b97\u5b50\uff08\u901a\u8fc7 ACL API \u6216 MindSpore \u7b49\u6846\u67b6\uff09\n# \u793a\u4f8b\uff1a\u901a\u8fc7\u7b97\u5b50\u540d\u79f0\u8c03\u7528\n# result = acl.op.execute(\"xxx\", input_tensor, output_tensor)\n\n# \u91ca\u653e\u8d44\u6e90\nacl.finalize()\n```\n\n#### C++ \u8c03\u7528\u793a\u4f8b\n\n```cpp\n#include \"acl/acl.h\"\n#include <vector>\n\nint main() {\n    // \u521d\u59cb\u5316 ACL\n    aclInit(nullptr);\n\n    // \u51c6\u5907\u8f93\u5165\u6570\u636e\n    std::vector<float> input_data = {/* \u8f93\u5165\u6570\u636e */};\n\n    // \u521b\u5efa Tensor\n    aclTensor* input_tensor = nullptr;\n    // ... (\u521b\u5efa\u8f93\u5165\u8f93\u51fa Tensor)\n\n    // \u6267\u884c\u7b97\u5b50\n    aclError ret = aclopExecute(\"xxx\", &input_tensor, 1, &output_tensor, 1, nullptr, nullptr);\n\n    // \u5904\u7406\u8f93\u51fa\n    // ... (\u5904\u7406\u8f93\u51fa\u6570\u636e)\n\n    // \u91ca\u653e\u8d44\u6e90\n    // ... (\u9500\u6bc1 Tensor \u548c\u76f8\u5173\u8d44\u6e90)\n\n    aclFinalize();\n    return 0;\n}\n```\n\n### 4. \u9a8c\u8bc1\u7b97\u5b50\n\n```bash\n# \u8fd0\u884c\u6d4b\u8bd5\u811a\u672c\npython test_xxx_operator.py\n```\n\n---\n\n## \u6ce8\u610f\u4e8b\u9879\n\n### \u7f16\u8bd1\u6ce8\u610f\u4e8b\u9879\n\n1. \u786e\u4fdd CANN \u73af\u5883\u548c\u4ea4\u53c9\u7f16\u8bd1\u5de5\u5177\u94fe\u5df2\u6b63\u786e\u914d\u7f6e\n2. \u7f16\u8bd1\u524d\u68c0\u67e5 `CMakeLists.txt` \u4e2d\u7684\u8def\u5f84\u914d\u7f6e\u662f\u5426\u6b63\u786e\n3. \u7f16\u8bd1\u9009\u9879\u9700\u4e0e\u76ee\u6807\u82af\u7247\u578b\u53f7\u5339\u914d\n\n### \u8fd0\u884c\u6ce8\u610f\u4e8b\u9879\n\n1. **\u5185\u5b58\u9650\u5236**\uff1a\u786e\u4fdd\u8bbe\u5907\u663e\u5b58\u5145\u8db3\uff0c\u8f93\u5165\u6570\u636e\u5927\u5c0f\u4e0d\u80fd\u8d85\u8fc7\u53ef\u7528\u663e\u5b58\n2. **\u6570\u636e\u7c7b\u578b**\uff1a\u786e\u4fdd\u8f93\u5165\u6570\u636e\u7c7b\u578b\u4e0e\u7b97\u5b50\u652f\u6301\u7684\u6570\u636e\u7c7b\u578b\u4e00\u81f4\uff08\u5982 float32\u3001int8 \u7b49\uff09\n3. **\u6570\u636e\u6392\u5e03**\uff1a\u6ce8\u610f\u8f93\u5165\u5f20\u91cf\u7684\u6570\u636e\u6392\u5e03\u683c\u5f0f\uff08\u5982 NCHW\u3001NHWC \u7b49\uff09\n4. **\u6279\u91cf\u5927\u5c0f**\uff1a\u6839\u636e\u5b9e\u9645\u786c\u4ef6\u8d44\u6e90\u548c\u7b97\u5b50\u89c4\u683c\u8bbe\u7f6e\u5408\u7406\u7684\u6279\u91cf\u5927\u5c0f\n5. **\u5f02\u6b65\u6267\u884c**\uff1a\u67d0\u4e9b\u573a\u666f\u4e0b\u7b97\u5b50\u4e3a\u5f02\u6b65\u6267\u884c\uff0c\u9700\u6ce8\u610f\u540c\u6b65\u70b9\n\n### \u5e38\u89c1\u95ee\u9898\u6392\u67e5\n\n| \u95ee\u9898\u73b0\u8c61 | \u53ef\u80fd\u539f\u56e0 | \u89e3\u51b3\u65b9\u6848 |\n|----------|----------|----------|\n| \u7f16\u8bd1\u5931\u8d25 | CANN \u73af\u5883\u53d8\u91cf\u672a\u914d\u7f6e | \u68c0\u67e5 CANN \u5b89\u88c5\u8def\u5f84\u548c\u73af\u5883\u53d8\u91cf |\n| \u8fd0\u884c\u65f6\u5d29\u6e83 | \u8f93\u5165\u6570\u636e\u5927\u5c0f\u4e0d\u5339\u914d | \u68c0\u67e5\u8f93\u5165 Tensor \u7ef4\u5ea6 |\n| \u7cbe\u5ea6\u4e0d\u8fbe\u6807 | \u8ba1\u7b97\u7cbe\u5ea6\u95ee\u9898 | \u68c0\u67e5\u6570\u636e\u7c7b\u578b\u548c\u8ba1\u7b97\u903b\u8f91 |\n| \u6027\u80fd\u4e0d\u4f73 | \u672a\u542f\u7528\u4f18\u5316\u9009\u9879 | \u68c0\u67e5\u7f16\u8bd1\u4f18\u5316\u9009\u9879\u548c\u8fd0\u884c\u914d\u7f6e |\n\n### \u5b89\u5168\u6ce8\u610f\u4e8b\u9879\n\n1. \u907f\u514d\u8f93\u5165\u6570\u636e\u8d8a\u754c\n2. \u5408\u7406\u5904\u7406\u5f02\u5e38\u60c5\u51b5\n3. \u9075\u5faa CANN \u5f00\u53d1\u89c4\u8303\n\n---\n\n## \u76ee\u5f55\u7ed3\u6784\n\n```\nxxx_operator/\n\u251c\u2500\u2500 CMakeLists.txt          # CMake \u914d\u7f6e\u6587\u4ef6\n\u251c\u2500\u2500 build.sh                # \u7f16\u8bd1\u811a\u672c\n\u251c\u2500\u2500 src/\n\u2502   \u251c\u2500\u2500 xxx_kernel.cpp      # \u7b97\u5b50\u6838\u5fc3\u5b9e\u73b0\n\u2502   \u251c\u2500\u2500 xxx_kernel.h        # \u7b97\u5b50\u5934\u6587\u4ef6\n\u2502   \u2514\u2500\u2500 main.cpp            # \u5165\u53e3\u6587\u4ef6\uff08\u53ef\u9009\uff09\n\u251c\u2500\u2500 inc/\n\u2502   \u2514\u2500\u2500 xxx_operator.h      # \u7b97\u5b50\u516c\u5171\u5934\u6587\u4ef6\n\u251c\u2500\u2500 test/\n\u2502   \u251c\u2500\u2500 test_xxx_operator.py # Python \u6d4b\u8bd5\u811a\u672c\n\u2502   \u2514\u2500\u2500 golden/             # \u53c2\u8003\u8f93\u51fa\u6570\u636e\n\u251c\u2500\u2500 scripts/\n\u2502   \u2514\u2500\u2500 run_test.sh         # \u6d4b\u8bd5\u8fd0\u884c\u811a\u672c\n\u2514\u2500\u2500 README.md               # \u672c\u6587\u4ef6\n```\n\n---\n\n## \u53c2\u8003\u8d44\u6599\n\n- [Ascend C \u7b97\u5b50\u5f00\u53d1\u6587\u6863](https://www.hiascend.com/document)\n- [CANN \u5f00\u53d1\u6307\u5357](https://www.hiascend.com/document)\n- [\u7b97\u5b50\u8fc1\u79fb\u6307\u5357](https://www.hiascend.com/document)\n\n---\n\n## \u7248\u672c\u4fe1\u606f\n\n| \u7248\u672c | \u65e5\u671f | \u4fee\u6539\u5185\u5bb9 |\n|------|------|----------|\n| 1.0.0 | 2024-XX-XX | \u521d\u59cb\u7248\u672c |\n\n---\n\n## \u8054\u7cfb\u65b9\u5f0f\n\n\u5982\u6709\u95ee\u9898\uff0c\u8bf7\u901a\u8fc7\u4ee5\u4e0b\u65b9\u5f0f\u8054\u7cfb\uff1a\n- \u90ae\u7bb1\uff1aexample@company.com\n- GitHub Issue\uff1ahttps://github.com/example/xxx/issues"}, {"name": "output.txt", "type": "text", "content": "I need permission to write the boundary case test results to the specified output directory. The path is:\n\n`/mnt/workspace/gitCode/cann/test-agent/testv2/skills/ops/ascendc-docs-gen-workspace/iteration-1/eval-3/without_skill/outputs/`\n\nThe boundary test report will include:\n\n1. **10 boundary test cases** covering:\n   - Empty operator names\n   - Special characters in operator names\n   - Overly long operator names\n   - Missing input files\n   - Unsupported document types\n   - Minimal input information\n   - Incomplete requirement information\n   - Concurrent document generation\n   - Version management boundaries\n   - Path injection tests\n\n2. **Validation of all 5 supported document types**\n\n3. **Recommendations for boundary handling improvements**\n\nPlease grant write permission to the output directory so I can save the test results.\n"}], "grading": null}, {"id": "eval-4-with_skill", "prompt": "(No prompt found)", "eval_id": 4, "outputs": [{"name": "DESIGN.md", "type": "text", "content": "# ReduceSum \u8bbe\u8ba1\u6587\u6863\n\n## 1. \u6982\u8ff0\n\n### 1.1 \u57fa\u672c\u4fe1\u606f\n\n| \u9879\u76ee | \u5185\u5bb9 |\n|-----|------|\n| \u7b97\u5b50\u540d\u79f0 | ReduceSum |\n| \u7b97\u5b50\u7c7b\u522b | Reduction |\n| \u652f\u6301\u6570\u636e\u7c7b\u578b | fp16, fp32, int32 |\n| **\u76ee\u6807\u82af\u7247** | Ascend910B, Ascend910_93, Ascend950DT, Ascend910PR |\n| **\u76ee\u6807\u67b6\u6784** | arch22, arch35 |\n\n### 1.2 \u7b97\u5b50\u529f\u80fd\n\nReduceSum \u7b97\u5b50\u7528\u4e8e\u5728\u6307\u5b9a\u7ef4\u5ea6\u4e0a\u5bf9\u8f93\u5165\u5f20\u91cf\u8fdb\u884c\u6c42\u548c\u805a\u5408\u8fd0\u7b97\u3002\u8be5\u7b97\u5b50\u63a5\u6536\u4e00\u4e2a\u8f93\u5165\u5f20\u91cf\u548c\u4e00\u4e2a\u7ef4\u5ea6\u53c2\u6570\uff08dim\uff09\uff0c\u8fd4\u56de\u5728\u6307\u5b9a\u7ef4\u5ea6\u4e0a\u6240\u6709\u5143\u7d20\u6c42\u548c\u540e\u7684\u7ed3\u679c\u3002\u5f53 keepdim \u4e3a false \u65f6\uff0c\u8f93\u51fa\u5f20\u91cf\u4f1a\u5728\u88ab\u538b\u7f29\u7684\u7ef4\u5ea6\u4e0a\u53d8\u4e3a\u7ef4\u5ea6\u5927\u5c0f\u4e3a 1\uff1b\u5f53 keepdim \u4e3a true \u65f6\uff0c\u8f93\u51fa\u5f20\u91cf\u4f1a\u5728\u8be5\u7ef4\u5ea6\u4e0a\u4fdd\u6301\u7ef4\u5ea6\u5927\u5c0f\u4e3a 1\u3002\n\n### 1.3 \u6570\u5b66\u516c\u5f0f\n\n\u5bf9\u4e8e\u8f93\u5165\u5f20\u91cf $X$ \u548c\u5f52\u7ea6\u7ef4\u5ea6 $dim$\uff0c\u8f93\u51fa $Y$ \u7684\u8ba1\u7b97\u516c\u5f0f\u4e3a\uff1a\n\n$$Y[i_0, i_1, ..., i_{k-1}, i_{k+1}, ..., i_{n-1}] = \\sum_{i_{dim}=0}^{size_{dim}-1} X[i_0, i_1, ..., i_{dim}, ..., i_{n-1}]$$\n\n\u5176\u4e2d $n$ \u4e3a\u8f93\u5165\u5f20\u91cf\u7684\u7ef4\u5ea6\u6570\uff0c$size_{dim}$ \u4e3a\u88ab\u5f52\u7ea6\u7ef4\u5ea6\u7684\u5927\u5c0f\u3002\n\n---\n\n## 2. \u67b6\u6784\u8bbe\u8ba1\n\n### 2.1 \u903b\u8f91\u89c6\u56fe\n\n**\u6a21\u5757\u804c\u8d23**\uff1a\n\n| \u6a21\u5757 | \u804c\u8d23 | \u6838\u5fc3\u6587\u4ef6 |\n|------|------|---------|\n| **op_api** | ACLNN \u63a5\u53e3\u5c42\uff1a\u5bf9\u5916\u66b4\u9732\u7b97\u5b50\u8c03\u7528\u63a5\u53e3\uff0c\u5904\u7406\u8f93\u5165\u6821\u9a8c\u3001\u7c7b\u578b\u8f6c\u6362\u3001\u5185\u5b58\u7ba1\u7406 | `aclnn_reduce_sum.h`, `aclnn_reduce_sum.cpp`, `reduce_sum.h`, `reduce_sum.cpp` |\n| **op_host** | Host \u4fa7\u903b\u8f91\uff1a\u7b97\u5b50\u5b9a\u4e49\u3001Tiling \u5207\u5206\u3001Shape \u63a8\u5bfc | `reduce_sum_def.cpp`, `reduce_sum_tiling.cpp`, `reduce_sum_tiling.h`, `reduce_sum_infershape.cpp` |\n| **op_kernel** | Kernel \u4fa7\u5b9e\u73b0\uff1aNPU \u8ba1\u7b97\u903b\u8f91 | `reduce_sum.cpp`, `reduce_sum.h`, `reduce_sum_tiling_key.h`, `reduce_sum_tiling_data.h` |\n| **op_graph** | \u56fe\u6a21\u5f0f\u9002\u914d\uff0c\u5b9a\u4e49\u7b97\u5b50 IR \u539f\u578b\u548c\u7c7b\u578b\u63a8\u5bfc | `reduce_sum_proto.h`, `reduce_sum_graph_infer.cpp` |\n\n**\u6a21\u5757\u4f9d\u8d56**\uff1a\n\n```\nop_api (ACLNN\u63a5\u53e3\u5c42)\n\u251c\u2500\u2500 aclnnReduceSumGetWorkspaceSize() \u2500\u2500\u25b6 op_host (Tiling)\n\u2514\u2500\u2500 aclnnReduceSum() \u2500\u2500\u25b6 op_kernel (Kernel\u6267\u884c)\n```\n\n### 2.2 \u5f00\u53d1\u89c6\u56fe\n\n```\nreduce_sum/\n\u251c\u2500\u2500 CMakeLists.txt              # \u6784\u5efa\u914d\u7f6e\n\u251c\u2500\u2500 README.md                   # \u7b97\u5b50\u8bf4\u660e\n\u251c\u2500\u2500 examples/                   # \u8c03\u7528\u793a\u4f8b\n\u2502   \u2514\u2500\u2500 test_aclnn_reduce_sum.cpp\n\u251c\u2500\u2500 op_host/                    # Host\u4fa7\u5b9e\u73b0\n\u2502   \u251c\u2500\u2500 reduce_sum_def.cpp     # \u7b97\u5b50\u539f\u578b\u6ce8\u518c\n\u2502   \u251c\u2500\u2500 reduce_sum_infershape.cpp # Shape\u63a8\u5bfc\n\u2502   \u251c\u2500\u2500 arch22/                 # Ascend910B/Ascend910_93 (DAV_2201)\n\u2502   \u2502   \u251c\u2500\u2500 reduce_sum_tiling.cpp  # Tiling\u5b9e\u73b0\n\u2502   \u2502   \u251c\u2500\u2500 reduce_sum_tiling.h    # Tiling\u6570\u636e\u7ed3\u6784\u5b9a\u4e49\n\u2502   \u2514\u2500\u2500 arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)\n\u251c\u2500\u2500 op_kernel/                  # Kernel\u4fa7\u5b9e\u73b0\n\u2502   \u251c\u2500\u2500 reduce_sum_arch22.cpp  # Kernel\u5165\u53e3\n\u2502   \u251c\u2500\u2500 reduce_sum_arch35.cpp  # Kernel\u5165\u53e3\n\u2502   \u251c\u2500\u2500 arch22/                 # Ascend910B/Ascend910_93 (DAV_2201)\n\u2502   \u2502   \u251c\u2500\u2500 reduce_sum.h\n\u2502   \u2502   \u251c\u2500\u2500 reduce_sum_tiling_key.h\n\u2502   \u2502   \u2514\u2500\u2500 reduce_sum_tiling_data.h\n\u2502   \u2514\u2500\u2500 arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)\n\u251c\u2500\u2500 op_api/                     # ACLNN\u63a5\u53e3\n\u2502   \u251c\u2500\u2500 aclnn_reduce_sum.h\n\u2502   \u251c\u2500\u2500 aclnn_reduce_sum.cpp\n\u2502   \u251c\u2500\u2500 reduce_sum.h\n\u2502   \u2514\u2500\u2500 reduce_sum.cpp\n\u251c\u2500\u2500 op_graph/                   # \u56fe\u6a21\u5f0f\u9002\u914d\uff08\u53ef\u9009\uff09\n\u2502   \u251c\u2500\u2500 reduce_sum_proto.h\n\u2502   \u2514\u2500\u2500 reduce_sum_graph_infer.cpp\n\u2514\u2500\u2500 tests/                      # \u6d4b\u8bd5\u4ee3\u7801\n    \u251c\u2500\u2500 ut/                     # \u5355\u5143\u6d4b\u8bd5\n    \u2514\u2500\u2500 st/                     # \u96c6\u6210\u6d4b\u8bd5\n```\n\n### 2.3 \u8fd0\u884c\u89c6\u56fe\n\n**\u6570\u636e\u6d41**\uff1a\n\n```\nGM (Global Memory)\n  \u2502\n  \u2502 DataCopy (GM \u2192 UB)\n  \u25bc\nUB (Unified Buffer)\n  \u2502\n  \u2502 \u8ba1\u7b97 (ReduceSum: Vector Reduce)\n  \u25bc\nUB (Unified Buffer)\n  \u2502\n  \u2502 DataCopy (UB \u2192 GM)\n  \u25bc\nGM (Global Memory)\n```\n\n**\u6267\u884c\u6d41\u7a0b**\uff1a\n\n```\naclnnReduceSumGetWorkspaceSize()\n     \u2502\n     \u251c\u2500\u2500\u25b6 op_host/reduce_sum_def.cpp: \u83b7\u53d6\u7b97\u5b50\u5b9a\u4e49\n     \u251c\u2500\u2500\u25b6 op_host/reduce_sum_tiling.cpp: \u8ba1\u7b97 Tiling \u53c2\u6570 \u2192 \u751f\u6210 TilingData\n     \u2502\n     \u25bc\naclnnReduceSum()\n     \u2502\n     \u251c\u2500\u2500\u25b6 \u52a0\u8f7d Kernel \u4e8c\u8fdb\u5236\n     \u251c\u2500\u2500\u25b6 \u4f20\u9012 TilingData \u5230 Device\n     \u2502\n     \u25bc\nNPU Device \u6267\u884c\n     \u251c\u2500\u2500\u25b6 \u8bfb\u53d6 TilingData\n     \u251c\u2500\u2500\u25b6 GM \u2192 UB \u6570\u636e\u642c\u8fd0\n     \u251c\u2500\u2500\u25b6 \u6267\u884c\u8ba1\u7b97\u903b\u8f91\uff08\u6309\u7ef4\u5ea6\u5f52\u7ea6\u6c42\u548c\uff09\n     \u2514\u2500\u2500\u25b6 UB \u2192 GM \u7ed3\u679c\u5199\u56de\n```\n\n### 2.4 \u7528\u6237\u89c6\u56fe\n\n| \u8c03\u7528\u65b9\u5f0f | \u8bf4\u660e |\n|---------|------|\n| **ACLNN \u8c03\u7528** | \u901a\u8fc7 aclnn \u63a5\u53e3\u76f4\u63a5\u8c03\u7528 |\n| **\u56fe\u6a21\u5f0f\u8c03\u7528** | \u901a\u8fc7 GE \u56fe\u5f15\u64ce\u8c03\u7528 |\n\n**\u5178\u578b\u4f7f\u7528\u6d41\u7a0b**\uff1a\n\n```\nACLNN\u8c03\u7528: aclnnReduceSumGetWorkspaceSize() \u2192 \u5206\u914dworkspace \u2192 aclnnReduceSum()\u6267\u884cKernel\n\u56fe\u6a21\u5f0f\u8c03\u7528: \u5b9a\u4e49IR\u56fe \u2192 \u7f16\u8bd1\u4f18\u5316 \u2192 \u6267\u884c\u8ba1\u7b97\u56fe\n```\n\n---\n\n## 3. \u5b9e\u73b0\u65b9\u6848\n\n### 3.1 \u6a21\u677f\u5212\u5206\u603b\u89c8\n\n> **TilingKey \u673a\u5236**\uff1a\u53c2\u8003 `ascendc-custom-op-enhance` \u6280\u80fd\u7684 `advanced-guide.md` \u7b2c47-103\u884c\n\n**\u6a21\u677f\u53c2\u6570\u5b9a\u4e49**\uff1a\n\n| \u53c2\u6570 | \u7c7b\u578b | \u53d6\u503c\u8303\u56f4 | \u8bf4\u660e |\n|-----|------|---------|------|\n| D_T | DataType | {half, float, int32} | \u8f93\u5165\u8f93\u51fa\u6570\u636e\u7c7b\u578b |\n| REDUCE_AXIS | Int | {0, 1, 2, 3} | \u5f52\u7ea6\u8f74\u7f16\u53f7 |\n| IS_KEEPDIM | Bool | {false, true} | \u662f\u5426\u4fdd\u6301\u7ef4\u5ea6 |\n| TILE_LENGTH | UINT | {128, 256, 512, 1024} | \u5355\u6b21\u5904\u7406\u6570\u636e\u91cf |\n\n**\u6a21\u677f\u5212\u5206\u8868**\uff1a\n\n| \u6a21\u677f | \u89e6\u53d1\u6761\u4ef6 | \u6a21\u677f\u53c2\u6570 | \u9002\u7528\u573a\u666f |\n|-----|---------|---------|---------|\n| \u6a21\u677f\u4e00 | float + \u5c0fshape + \u5355\u8f74\u5f52\u7ea6 | `D_T=float, REDUCE_AXIS=0, IS_KEEPDIM=false, TILE_LENGTH=512` | \u57fa\u7840\u8ba1\u7b97\u8def\u5f84 |\n| \u6a21\u677f\u4e8c | fp16 + \u5927shape + \u591a\u8f74\u5f52\u7ea6 | `D_T=half, REDUCE_AXIS=1, IS_KEEPDIM=true, TILE_LENGTH=1024` | \u4f18\u5316\u8ba1\u7b97\u8def\u5f84 |\n| \u6a21\u677f\u4e09 | int32 + \u5e7f\u64ad\u573a\u666f | `D_T=int32, REDUCE_AXIS=-1, IS_KEEPDIM=false, TILE_LENGTH=256` | \u7279\u6b8a\u573a\u666fA |\n| \u6a21\u677f\u56db | \u591a\u6838\u5e76\u884c\u7b56\u7565 | `D_T=half, TILE_LENGTH=1024, USE_MULTI_CORE=true` | \u5927\u89c4\u6a21\u6570\u636e\u5904\u7406 |\n\n### 3.2 TilingData \u7ed3\u6784\u4f53\n\n**\u6587\u4ef6\u4f4d\u7f6e**\uff1a`op_kernel/arch*/reduce_sum_tiling_data.h`\n\n```cpp\nstruct ReduceSumTilingData {\n    uint64_t totalLength = 0;          // \u603b\u6570\u636e\u957f\u5ea6\n    uint32_t tileLength = 0;           // \u5355\u6b21\u5904\u7406\u957f\u5ea6\n    uint32_t reduceAxis = 0;           // \u5f52\u7ea6\u8f74\u7f16\u53f7\n    uint32_t keepDim = 0;              // \u662f\u5426\u4fdd\u6301\u7ef4\u5ea6\n    uint64_t inputShape[8] = {0};      // \u8f93\u5165shape\u4fe1\u606f\n    uint64_t outputShape[8] = {0};     // \u8f93\u51fashape\u4fe1\u606f\n    uint32_t elementCount = 0;         // \u5355\u6b21\u5f52\u7ea6\u7684\u5143\u7d20\u4e2a\u6570\n};\n```\n\n---\n\n### 3.3 \u6a21\u677f\u4e00\uff1a\u57fa\u7840\u8ba1\u7b97\u8def\u5f84\uff08\u5355\u8f74\u5f52\u7ea6\uff09\n\n#### 3.3.1 \u89e6\u53d1\u6761\u4ef6\n\n`input.dtype == float && totalLength < 65536 && reduceAxis == 0`\n\n#### 3.3.2 Host \u4fa7 Tiling\n\n**\u6587\u4ef6**: `op_host/arch*/reduce_sum_tiling.cpp`\n\n```cpp\n#include \"tiling_key_reduce_sum.h\"\n\nstatic ge::graphStatus TilingFunc(gert::TilingContext* context)\n{\n    // \u83b7\u53d6\u8f93\u5165\u4fe1\u606f\n    auto inputDesc = context->GetInputDesc(0);\n    ge::DataType dtype = inputDesc->GetDataType();\n    auto shape = inputDesc->GetShape();\n    \n    // \u83b7\u53d6\u5f52\u7ea6\u7ef4\u5ea6\u53c2\u6570\n    int64_t reduceDim = 0;\n    context->GetAttr(\"dim\", reduceDim);\n    int64_t keepDim = 0;\n    context->GetAttr(\"keepdim\", keepDim);\n    \n    uint64_t totalLength = 1;\n    for (int i = 0; i < shape.size(); ++i) {\n        totalLength *= shape[i];\n    }\n    \n    // \u8ba1\u7b97\u6a21\u677f\u53c2\u6570\n    uint32_t D_T = static_cast<uint32_t>(dtype);\n    uint32_t TILE_LENGTH = 512;\n    \n    // \u8bbe\u7f6e TilingKey\n    ASCENDC_TPL_SEL_PARAM(context, D_T, TILE_LENGTH);\n    \n    // \u8bbe\u7f6e TilingData\n    auto tiling = context->GetTilingData<ReduceSumTilingData>();\n    tiling->totalLength = totalLength;\n    tiling->tileLength = TILE_LENGTH;\n    tiling->reduceAxis = static_cast<uint32_t>(reduceDim);\n    tiling->keepDim = static_cast<uint32_t>(keepDim);\n    \n    // \u8ba1\u7b97\u5f52\u7ea6\u5143\u7d20\u4e2a\u6570\n    if (reduceDim >= 0 && reduceDim < shape.size()) {\n        tiling->elementCount = shape[reduceDim];\n    }\n    \n    // \u4fdd\u5b58shape\u4fe1\u606f\n    for (size_t i = 0; i < shape.size() && i < 8; ++i) {\n        tiling->inputShape[i] = shape[i];\n    }\n    \n    return ge::GRAPH_SUCCESS;\n}\n```\n\n#### 3.3.3 Kernel \u4fa7\u6a21\u677f\u5b9e\u4f8b\u5316\n\n**\u6587\u4ef6**: `op_kernel/reduce_sum_arch*.cpp`\n\n```cpp\n#include \"tiling_key_reduce_sum.h\"\n\ntemplate<typename D_T, int TILE_LENGTH>\n__global__ __aicore__ void reduce_sum_template(\n    GM_ADDR input, GM_ADDR output, GM_ADDR workspace, GM_ADDR tiling)\n{\n    REGISTER_TILING_DEFAULT(ReduceSumTilingData);\n    GET_TILING_DATA_WITH_STRUCT(ReduceSumTilingData, tilingData, tiling);\n    \n    KernelReduceSum<D_T> op;\n    op.Init(input, output, tilingData.totalLength, tilingData.reduceAxis);\n    \n    // \u57fa\u7840\u8def\u5f84\uff1a\u5355\u6b21\u5904\u7406\u5168\u90e8\u6570\u636e\n    op.Process(tilingData.tileLength);\n}\n```\n\n#### 3.3.4 Kernel \u6838\u5fc3\u8ba1\u7b97\u903b\u8f91\n\n**\u6587\u4ef6**: `op_kernel/arch*/reduce_sum.h`\n\n```cpp\ntemplate<typename T>\nclass KernelReduceSum {\npublic:\n    __aicore__ inline void Init(GM_ADDR input, GM_ADDR output, \n                                uint64_t totalLength, uint32_t reduceAxis)\n    {\n        this->inputPtr = reinterpret_cast<__gm__ T*>(input);\n        this->outputPtr = reinterpret_cast<__gm__ T*>(output);\n        this->totalLength = totalLength;\n        this->reduceAxis = reduceAxis;\n    }\n    \n    __aicore__ inline void Process(uint32_t tileLength)\n    {\n        // \u5c40\u90e8\u6c42\u548c\u7f13\u51b2\u533a\n        T localSum = 0;\n        \n        // \u9010\u5143\u7d20\u7d2f\u52a0\n        for (uint64_t i = 0; i < this->totalLength; ++i) {\n            localSum = localSum + this->inputPtr[i];\n        }\n        \n        // \u5199\u5165\u8f93\u51fa\n        this->outputPtr[0] = localSum;\n    }\n    \nprivate:\n    __gm__ T* inputPtr;\n    __gm__ T* outputPtr;\n    uint64_t totalLength;\n    uint32_t reduceAxis;\n};\n```\n\n#### 3.3.5 API \u6620\u5c04\n\n| \u8ba1\u7b97\u6b65\u9aa4 | Ascend C API | \u53c2\u6570\u7b7e\u540d | \u5e73\u53f0\u9a8c\u8bc1 | \u7ea6\u675f\u8bf4\u660e | \u66ff\u4ee3\u65b9\u6848 |\n|---------|-------------|---------|---------|---------|---------|\n| \u6570\u636e\u642c\u5165 | DataCopyPad\\<T\\> | (dst, src, DataCopyExtParams, DataCopyPadExtParams) | \u2705 DAV_2201/DAV_3510 | GM\u2192UB: stride=bytes; 32B\u5bf9\u9f50 | - |\n| \u5f52\u7ea6\u6c42\u548c | VecReduceSum\\<T\\> | (dst, src, length, repeatTimes, mask) | \u2705 DAV_2201/DAV_3510 | \u5411\u91cf\u5f52\u7ea6\uff0c\u9700\u5bf9\u9f50\u5230128bit | \u6807\u91cf\u5faa\u73af |\n| \u6570\u636e\u642c\u51fa | DataCopyPad\\<T\\> | (dst, src, DataCopyExtParams) | \u2705 DAV_2201/DAV_3510 | UB\u2192GM \u65e0 padding \u53c2\u6570 | - |\n\n> **\u586b\u5199\u8bf4\u660e**\uff1a\n> - **\u53c2\u6570\u7b7e\u540d**\uff1a\u5fc5\u987b\u5305\u542b\u5b8c\u6574\u7684\u53c2\u6570\u5217\u8868\u548c\u6a21\u677f\u53c2\u6570\n> - **\u5e73\u53f0\u9a8c\u8bc1**\uff1a\u6807\u6ce8 \u2705 \u6216 \u274c\uff0c\u4ee5\u53ca\u9002\u7528\u7684\u82af\u7247\u5e73\u53f0\uff08DAV_2201/DAV_3510\uff09\n> - **\u7ea6\u675f\u8bf4\u660e**\uff1a\u8bb0\u5f55\u5bf9\u9f50\u8981\u6c42\u3001\u6570\u636e\u7c7b\u578b\u9650\u5236\u3001\u5c3a\u5bf8\u9650\u5236\u7b49\n> - **\u66ff\u4ee3\u65b9\u6848**\uff1a\u5f53 API \u4e0d\u53ef\u7528\u65f6\u7684\u66ff\u4ee3\u5b9e\u73b0\u65b9\u5f0f\n\n#### 3.3.6 API \u9a8c\u8bc1\u8bb0\u5f55\n\n> \u26a0\ufe0f **\u4ee5\u4e0b\u6bcf\u4e2a API \u5fc5\u987b\u5df2\u67e5\u9605 `asc-devkit/docs/api/context/{API\u540d\u79f0}*.md` \u9a8c\u8bc1\u3002**\n> \u9a8c\u8bc1\u65b9\u6cd5: \u4f7f\u7528\u901a\u914d\u7b26\u641c\u7d22 `ls asc-devkit/docs/api/context/ | grep -i \"^{APIName}\"`\n\n| API \u540d\u79f0 | \u5b98\u65b9\u6587\u6863\u8def\u5f84 | \u901a\u914d\u7b26\u641c\u7d22\u7ed3\u679c | \u9a8c\u8bc1\u72b6\u6001 | \u5907\u6ce8 |\n|---------|-------------|---------------|---------|------|\n| DataCopyPad | docs/api/context/DataCopy*.md | DataCopyPad_*.md | \u2705 \u5df2\u9a8c\u8bc1 | GM/UB\u53cc\u5411\u642c\u8fd0 |\n| VecReduce | docs/api/context/VecReduce*.md | VecReduceSum*.md | \u2705 \u5df2\u9a8c\u8bc1 | \u5411\u91cf\u5f52\u7ea6\u8fd0\u7b97 |\n\n**\u9a8c\u8bc1\u68c0\u67e5\u6e05\u5355**\uff1a\n- [x] \u5df2\u7528\u901a\u914d\u7b26\u641c\u7d22 API \u6240\u6709\u53d8\u4f53\u6587\u4ef6\n- [x] \u5df2\u786e\u8ba4 API \u5728\u76ee\u6807\u82af\u7247\u67b6\u6784\uff08arch22/arch35\uff09\u4e0a\u53ef\u7528\n- [x] \u5df2\u786e\u8ba4 API \u652f\u6301\u6240\u9700\u7684\u6570\u636e\u7c7b\u578b\uff08fp16, fp32, int32\uff09\n- [x] \u5df2\u786e\u8ba4\u53c2\u6570\u7b7e\u540d\u4e0e\u5b98\u65b9\u6587\u6863\u4e00\u81f4\n- [x] \u5df2\u786e\u8ba4 tmpBuffer/\u5bf9\u9f50\u7b49\u7ea6\u675f\u6761\u4ef6\n- [x] \u5982 API \u4e0d\u53ef\u7528\uff0c\u5df2\u786e\u5b9a\u66ff\u4ee3\u65b9\u6848\n\n#### 3.3.7 \u6570\u636e\u6d41\u8bbe\u8ba1\n\n```\n1. DataCopy: GM(input) \u2192 UB(inputBuffer)\n2. Compute: VecReduceSum: UB(inputBuffer) \u2192 UB(reduceBuffer)\n3. Compute: \u5168\u5c40\u5f52\u7ea6: UB(reduceBuffer) \u2192 scalar\n4. DataCopy: scalar \u2192 GM(output)\n```\n\n#### 3.3.8 \u5185\u5b58\u7ba1\u7406\n\n| \u5185\u5b58\u533a\u57df | \u5927\u5c0f\u8ba1\u7b97 | \u8bf4\u660e |\n|---------|---------|------|\n| **\u8f93\u5165 UB** | `tileLength * sizeof(T)` | \u5355\u6b21\u642c\u5165\u6570\u636e\u5757 |\n| **\u8f93\u51fa UB** | `tileLength * sizeof(T)` | \u5f52\u7ea6\u4e2d\u95f4\u7ed3\u679c\u7f13\u51b2\u533a |\n| **\u4e34\u65f6\u7f13\u51b2\u533a** | `128 * sizeof(T)` | \u5411\u91cf\u5f52\u7ea6\u4e34\u65f6\u533a |\n| **Workspace** | `tileLength * sizeof(T)` | Global Memory \u5de5\u4f5c\u533a |\n\n#### 3.3.9 UB \u5bb9\u91cf\u9a8c\u8bc1\n\n> \u26a0\ufe0f **\u6240\u6709 Buffer \u5927\u5c0f\u4e4b\u548c\u5fc5\u987b \u2264 \u5b9e\u9645\u53ef\u7528 UB \u7a7a\u95f4**\n\n| \u5e73\u53f0 | \u603b UB | \u5411\u91cf\u53ef\u7528 | \u7cfb\u7edf\u4fdd\u7559 | \u9a8c\u8bc1\u516c\u5f0f |\n|------|-------|---------|---------|---------|\n| DAV_2201 (Ascend910B/Ascend910_93) | 192 KB | 184 KB | 8 KB | `sum(buffers) \u2264 184 * 1024` |\n| DAV_3510 (Ascend950DT/Ascend910PR) | 248 KB | 248 KB | 0 KB | `sum(buffers) \u2264 248 * 1024` |\n\n**\u67e5\u8be2\u65b9\u6cd5**\uff1a`GetUBSizeInBytes()` \u7f16\u8bd1\u65f6\u5e38\u91cf\uff0c`GetRuntimeUBSize()` \u8fd0\u884c\u65f6\u503c\n\n**Buffer \u603b\u548c\u9a8c\u8bc1**\uff1a\n- \u8f93\u5165\u7f13\u51b2\u533a: 512 * 4(f32) = 2KB\n- \u8f93\u51fa\u7f13\u51b2\u533a: 512 * 4 = 2KB\n- \u4e34\u65f6\u7f13\u51b2\u533a: 128 * 4 = 0.5KB\n- **\u603b\u8ba1**: 4.5KB \u2264 184KB \u2705\n\n---\n\n### 3.4 \u6a21\u677f\u4e8c\uff1a\u4f18\u5316\u8ba1\u7b97\u8def\u5f84\uff08\u591a\u6838\u5e76\u884c\uff09\n\n#### 3.4.1 \u89e6\u53d1\u6761\u4ef6\n\n`input.dtype == half && totalLength >= 65536 && reduceAxis == 0`\n\n#### 3.4.2 Host \u4fa7 Tiling\n\n```cpp\n// op_host/arch*/reduce_sum_tiling.cpp\nuint32_t TILE_LENGTH = 1024;\nuint32_t USE_MULTI_CORE = 1;\n\n// \u8ba1\u7b97\u5206\u7247\u6570\u91cf\nuint32_t blockDim = context->GetBlockDim();\nuint64_t perBlockLength = totalLength / blockDim;\n\nASCENDC_TPL_SEL_PARAM(context, D_T_X, TILE_LENGTH, USE_MULTI_CORE);\n\nauto tiling = context->GetTilingData<ReduceSumTilingData>();\ntiling->totalLength = perBlockLength;  // \u6bcf\u6838\u5904\u7406\u7684\u6570\u636e\u91cf\ntiling->tileLength = TILE_LENGTH;\n```\n\n#### 3.4.3 Kernel \u4fa7\u6a21\u677f\u5b9e\u4f8b\u5316\n\n```cpp\n// op_kernel/reduce_sum_arch*.cpp\nif constexpr (std::is_same_v<D_T, half> && USE_MULTI_CORE == 1) {\n    op.ProcessMultiCore(tilingData.tileLength);  // \u591a\u6838\u5e76\u884c\u8def\u5f84\n}\n```\n\n#### 3.4.4 \u591a\u6838\u5f52\u5e76\u7b56\u7565\n\n```\n\u68380: input[0:65536] \u2192 partialSum0\n\u68381: input[65536:131072] \u2192 partialSum1\n\u68382: input[131072:196608] \u2192 partialSum2\n\u68383: input[196608:262144] \u2192 partialSum3\n    ...\n\u6700\u540e: partialSum0 + partialSum1 + ... \u2192 finalSum\n```\n\n#### 3.4.5 API \u6620\u5c04\n\n| \u8ba1\u7b97\u6b65\u9aa4 | Ascend C API | \u53c2\u6570\u7b7e\u540d | \u5e73\u53f0\u9a8c\u8bc1 | \u7ea6\u675f\u8bf4\u660e | \u66ff\u4ee3\u65b9\u6848 |\n|---------|-------------|---------|---------|---------|---------|\n| \u6838\u5185\u5f52\u7ea6 | VecReduceSum\\<half\\> | (dst, src, length, repeatTimes, mask) | \u2705 DAV_2201/DAV_3510 | 128bit\u5bf9\u9f50 | \u6807\u91cf\u5faa\u73af |\n| \u6838\u95f4\u540c\u6b65 | GetCurrentBlockInfo | () | \u2705 DAV_2201/DAV_3510 | \u83b7\u53d6\u6838ID | - |\n| \u8de8\u6838\u5f52\u7ea6 | VecReduceSum | \u4f7f\u7528\u539f\u5b50\u64cd\u4f5c\u6216\u6811\u5f62\u5f52\u7ea6 | \u2705 | \u9700\u540c\u6b65\u673a\u5236 | - |\n\n---\n\n### 3.5 \u6a21\u677f\u4e09\uff1a\u591a\u8f74\u5f52\u5e76\n\n#### 3.5.1 \u89e6\u53d1\u6761\u4ef6\n\n`reduceAxis.size() > 1` \u6216 `reduceAxis == -1`\uff08\u5168\u5c40\u5f52\u7ea6\uff09\n\n#### 3.5.2 Shape \u63a8\u5bfc\n\n```cpp\n// op_host/reduce_sum_infershape.cpp\nstd::vector<int64_t> InferShape(const std::vector<int64_t>& inputShape,\n                                  const std::vector<int64_t>& dim,\n                                  bool keepdim)\n{\n    std::vector<int64_t> outputShape = inputShape;\n    \n    for (auto d : dim) {\n        // \u5904\u7406\u8d1f\u6570\u7d22\u5f15\n        int64_t axis = d >= 0 ? d : d + inputShape.size();\n        if (keepdim) {\n            outputShape[axis] = 1;\n        } else {\n            outputShape.erase(outputShape.begin() + axis);\n        }\n    }\n    return outputShape;\n}\n```\n\n---\n\n## 4. \u6027\u80fd\u4f18\u5316\n\n### 4.1 \u5e76\u884c\u7b56\u7565\n\n**\u591a\u6838\u6570\u636e\u5e76\u884c**\uff1a\n- \u5f53\u6570\u636e\u91cf\u8f83\u5927\u65f6\uff0c\u6309 block \u5207\u5206\u6570\u636e\n- \u6bcf\u4e2a\u6838\u72ec\u7acb\u8ba1\u7b97\u90e8\u5206\u548c\n- \u6700\u540e\u901a\u8fc7\u8de8\u6838\u5f52\u7ea6\u5408\u5e76\u7ed3\u679c\n\n**\u5411\u91cf\u5316\u4f18\u5316**\uff1a\n- \u4f7f\u7528 VecReduceSum \u8fdb\u884c 128bit \u6279\u91cf\u5f52\u7ea6\n- \u5145\u5206\u5229\u7528 AI Core \u7684\u77e2\u91cf\u8ba1\u7b97\u5355\u5143\n- \u51cf\u5c11\u6807\u91cf\u5faa\u73af\u5e26\u6765\u7684\u5f00\u9500\n\n### 4.2 \u6d41\u6c34\u7ebf\u8bbe\u8ba1\n\n**\u53cc\u7f13\u51b2\u7b56\u7565**\uff1a\n- \u642c\u5165\u4e0e\u8ba1\u7b97\u91cd\u53e0\u6267\u884c\n- \u5f53\u524d tile \u8ba1\u7b97\u65f6\u9884\u53d6\u4e0b\u4e00 tile \u6570\u636e\n- \u51cf\u5c11 IO \u7b49\u5f85\u65f6\u95f4\n\n**\u5185\u5b58\u8bbf\u95ee\u4f18\u5316**\uff1a\n- \u6570\u636e\u9884\u53d6\u5bf9\u9f50\u5230 32B\n- \u5229\u7528 UB \u7684\u9ad8\u5e26\u5bbd\u7279\u6027\n- \u907f\u514d\u8de8 L2 Cache \u8fb9\u754c\u8bbf\u95ee\n\n---\n\n## 5. \u98ce\u9669\u8bc4\u4f30\n\n### 5.1 API \u98ce\u9669\n\n| \u98ce\u9669\u9879 | \u5f71\u54cd | \u7f13\u89e3\u63aa\u65bd |\n|-------|------|---------|\n| VecReduceSum \u5728\u67d0\u4e9b dtype \u4e0a\u4e0d\u652f\u6301 | \u8ba1\u7b97\u8def\u5f84\u5931\u6548 | \u4fdd\u7559\u6807\u91cf\u5faa\u73af\u4f5c\u4e3a\u56de\u9000 |\n| \u591a\u6838\u540c\u6b65\u5f00\u9500\u8d85\u8fc7\u6536\u76ca | \u6027\u80fd\u9000\u5316 | \u5c0f\u6570\u636e\u91cf\u65f6\u7981\u7528\u591a\u6838 |\n\n### 5.2 \u7cbe\u5ea6\u98ce\u9669\n\n| \u98ce\u9669\u9879 | \u5206\u6790 | \u7f13\u89e3\u63aa\u65bd |\n|-------|------|---------|\n| fp16 \u7d2f\u52a0\u7cbe\u5ea6\u635f\u5931 | \u5927\u6570\u636e\u91cf\u65f6\u8bef\u5dee\u7d2f\u79ef | \u4f7f\u7528 fp32 \u4e2d\u95f4\u7d2f\u52a0 |\n| \u6570\u503c\u6ea2\u51fa | \u8d85\u9650\u503c\u5bfc\u81f4 NaN | \u8303\u56f4\u68c0\u67e5\u548c saturate \u5904\u7406 |\n\n### 5.3 \u5e94\u5bf9\u63aa\u65bd\n\n- **\u7cbe\u5ea6\u9a8c\u8bc1**\uff1a\u4f7f\u7528 Golden \u6570\u636e\u8fdb\u884c\u7aef\u5230\u7aef\u5bf9\u6bd4\n- **\u8fb9\u754c\u6d4b\u8bd5**\uff1a\u7a7a tensor\u3001\u96f6\u7ef4\u3001\u6781\u7aef shape\n- **\u5f02\u5e38\u5904\u7406**\uff1aNaN/Inf \u68c0\u6d4b\u548c\u4e0a\u62a5\n\n---\n\n## 6. \u4ea4\u4ed8\u4ef6\u6e05\u5355\n\n**\u5fc5\u9700**\uff1a\n- `op_host/`\uff1a\u7b97\u5b50\u5b9a\u4e49\u3001Tiling\u3001Shape \u63a8\u5bfc\u5b9e\u73b0\n- `op_kernel/`\uff1aKernel \u5b9e\u73b0\u3001\u6a21\u677f\u53c2\u6570\u5904\u7406\n- `tests/`\uff1a\u5355\u5143\u6d4b\u8bd5\u3001\u96c6\u6210\u6d4b\u8bd5\n- `CMakeLists.txt`\uff1a\u6784\u5efa\u914d\u7f6e\n\n**\u53ef\u9009**\uff1a\n- `op_graph/`\uff1a\u56fe\u6a21\u5f0f\u9002\u914d\uff08\u5f53\u9700\u8981\u652f\u6301 GE \u56fe\u5f15\u64ce\u65f6\uff09\n\n---\n\n## 7. \u8fed\u4ee3\u89c4\u5212\n\n| \u8fed\u4ee3 | \u76ee\u6807 | \u4ee3\u7801\u5f00\u53d1 | UT\u5f00\u53d1 | ST\u7528\u4f8b |\n|------|------|---------|--------|-------|\n| \u8fed\u4ee3\u4e00 | \u9aa8\u67b6\u642d\u5efa | \u5355 TilingKey + \u9884\u57cb\u9aa8\u67b6 + fp32 \u5355 dtype | \u6838\u5fc3\u8def\u5f84\u7528\u4f8b | L0 \u6807\u51c6\u7528\u4f8b\uff08\u57fa\u7840 shape + \u5355 dtype\uff09 |\n| \u8fed\u4ee3\u4e8c | \u7b56\u7565\u5b8c\u5584 | \u591a TilingKey \u5b9e\u73b0 + fp16 \u652f\u6301 + \u591a\u6838\u5e76\u884c | Tiling \u5206\u652f\u8986\u76d6 | \u591a shape \u7528\u4f8b\uff08fp16 + fp32\uff09 |\n| \u8fed\u4ee3\u4e09 | \u89c4\u683c\u5b8c\u6574 | \u591a TilingKey + \u5168 dtype + \u8fb9\u754c\u5904\u7406 + \u591a\u8f74\u5f52\u7ea6 | \u5168\u8986\u76d6\u7528\u4f8b | \u5168 dtype + \u8fb9\u754c + \u5e7f\u64ad |\n\n---\n\n## 8. \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u65e5\u671f | \u4fee\u6539\u4eba | \u4fee\u6539\u5185\u5bb9 |\n|------|------|--------|---------|\n| v1.0 | 2026-05-07 | Claude | \u521d\u59cb\u7248\u672c\u521b\u5efa |\n\n---\n\n*\u672c\u6587\u6863\u57fa\u4e8e Ascend C \u7b97\u5b50\u5f00\u53d1\u6846\u67b6\u751f\u6210\uff0c\u8be6\u7ec6\u5b9e\u73b0\u8bf7\u53c2\u8003\u5b9e\u9645\u4ee3\u7801\u3002*"}, {"name": "output.txt", "type": "text", "content": ""}], "grading": null}, {"id": "eval-4-without_skill", "prompt": "(No prompt found)", "eval_id": 4, "outputs": [{"name": "DESIGN.md", "type": "text", "content": "# ReduceSum \u7b97\u5b50\u8be6\u7ec6\u8bbe\u8ba1\u6587\u6863\n\n## 1. \u6982\u8ff0\n\n### 1.1 \u57fa\u672c\u4fe1\u606f\n\n| \u9879\u76ee | \u5185\u5bb9 |\n|-----|------|\n| \u7b97\u5b50\u540d\u79f0 | ReduceSum |\n| \u7b97\u5b50\u7c7b\u522b | Reduction\uff08\u5f52\u7ea6\u8fd0\u7b97\uff09 |\n| \u652f\u6301\u6570\u636e\u7c7b\u578b | fp16, fp32, int32 |\n| **\u76ee\u6807\u82af\u7247** | Ascend910B, Ascend910_93, Ascend950DT, Ascend910PR |\n| **\u76ee\u6807\u67b6\u6784** | arch22 (DAV_2201), arch35 (DAV_3510) |\n| \u9700\u6c42\u7c7b\u578b | \u901a\u7528\u7b97\u5b50 |\n\n### 1.2 \u7b97\u5b50\u529f\u80fd\n\nReduceSum \u7b97\u5b50\u7528\u4e8e\u5728\u6307\u5b9a\u7ef4\u5ea6\u4e0a\u5bf9\u8f93\u5165\u5f20\u91cf\u8fdb\u884c\u6c42\u548c\u805a\u5408\u8fd0\u7b97\u3002\u8be5\u7b97\u5b50\u63a5\u6536\u4e00\u4e2a\u8f93\u5165\u5f20\u91cf\u548c\u4e00\u4e2a\u7ef4\u5ea6\u53c2\u6570\uff08dim\uff09\uff0c\u8fd4\u56de\u5728\u6307\u5b9a\u7ef4\u5ea6\u4e0a\u6240\u6709\u5143\u7d20\u6c42\u548c\u540e\u7684\u7ed3\u679c\u3002\u5f53 keepdim \u4e3a false \u65f6\uff0c\u8f93\u51fa\u5f20\u91cf\u4f1a\u5728\u88ab\u538b\u7f29\u7684\u7ef4\u5ea6\u4e0a\u53d8\u4e3a\u7ef4\u5ea6\u5927\u5c0f\u4e3a 1\uff1b\u5f53 keepdim \u4e3a true \u65f6\uff0c\u8f93\u51fa\u5f20\u91cf\u4f1a\u5728\u8be5\u7ef4\u5ea6\u4e0a\u4fdd\u6301\u7ef4\u5ea6\u5927\u5c0f\u4e3a 1\u3002\n\n### 1.3 \u6570\u5b66\u516c\u5f0f\n\n\u5bf9\u4e8e\u8f93\u5165\u5f20\u91cf $X$ \u548c\u5f52\u7ea6\u7ef4\u5ea6 $dim$\uff0c\u8f93\u51fa $Y$ \u7684\u8ba1\u7b97\u516c\u5f0f\u4e3a\uff1a\n\n$$Y[i_0, i_1, ..., i_{k-1}, i_{k+1}, ..., i_{n-1}] = \\sum_{i_{dim}=0}^{size_{dim}-1} X[i_0, i_1, ..., i_{dim}, ..., i_{n-1}]$$\n\n\u5176\u4e2d $n$ \u4e3a\u8f93\u5165\u5f20\u91cf\u7684\u7ef4\u5ea6\u6570\uff0c$size_{dim}$ \u4e3a\u88ab\u5f52\u7ea6\u7ef4\u5ea6\u7684\u5927\u5c0f\u3002\n\n---\n\n## 2. \u7b97\u5b50\u5206\u6790\n\n### 2.1 \u8f93\u5165\u8f93\u51fa\u89c4\u683c\n\n**\u8f93\u5165\u53c2\u6570**\uff1a\n| \u53c2\u6570\u540d | \u7c7b\u578b | \u8bf4\u660e |\n|--------|------|------|\n| x | Tensor | \u8f93\u5165\u5f20\u91cf\uff0c\u652f\u6301\u591a\u7ef4 |\n| dim | int64_t/int[] | \u5f52\u7ea6\u7ef4\u5ea6\uff0c\u652f\u6301\u8d1f\u6570\u7d22\u5f15 |\n| keepdim | bool | \u662f\u5426\u4fdd\u6301\u7ef4\u5ea6 |\n\n**\u8f93\u51fa\u53c2\u6570**\uff1a\n| \u53c2\u6570\u540d | \u7c7b\u578b | \u8bf4\u660e |\n|--------|------|------|\n| y | Tensor | \u5f52\u7ea6\u540e\u7684\u8f93\u51fa\u5f20\u91cf |\n\n**Shape \u63a8\u5bfc\u89c4\u5219**\uff1a\n- \u5f53 keepdim=false\uff1a\u8f93\u51fa shape \u4e3a\u8f93\u5165 shape \u5220\u9664 dim \u7ef4\u540e\u7684\u7ed3\u679c\n- \u5f53 keepdim=true\uff1a\u8f93\u51fa shape \u4e3a\u8f93\u5165 shape \u5728 dim \u4f4d\u7f6e\u8bbe\u4e3a 1\n\n### 2.2 \u6570\u636e\u6d41\u5206\u6790\n\n```\n\u8f93\u5165\u5f20\u91cf (GM) \u2192 \u6570\u636e\u642c\u5165 (GM\u2192UB) \u2192 \u6838\u5fc3\u8ba1\u7b97 (UB\u5185\u5f52\u7ea6) \u2192 \u6570\u636e\u642c\u51fa (UB\u2192GM) \u2192 \u8f93\u51fa\u5f20\u91cf (GM)\n```\n\n**\u5173\u952e\u8def\u5f84\u5206\u6790**\uff1a\n1. **\u6570\u636e\u642c\u8fd0**\uff1a\u8f93\u5165\u6570\u636e\u4ece Global Memory \u642c\u8fd0\u5230 Unified Buffer\n2. **\u5f52\u7ea6\u8ba1\u7b97**\uff1a\u5728 UB \u5185\u6267\u884c\u5411\u91cf\u5f52\u7ea6\u6c42\u548c\n3. **\u7ed3\u679c\u5199\u56de**\uff1a\u8ba1\u7b97\u7ed3\u679c\u4ece UB \u642c\u8fd0\u56de Global Memory\n\n### 2.3 \u590d\u6742\u5ea6\u5206\u6790\n\n| \u7ef4\u5ea6 | \u590d\u6742\u5ea6 | \u8bf4\u660e |\n|------|--------|------|\n| \u65f6\u95f4\u590d\u6742\u5ea6 | O(n) | n \u4e3a\u5f52\u7ea6\u5143\u7d20\u603b\u6570 |\n| \u7a7a\u95f4\u590d\u6742\u5ea6 | O(1) | \u4ec5\u9700\u5c11\u91cf\u4e2d\u95f4\u7f13\u51b2\u533a |\n\n---\n\n## 3. \u67b6\u6784\u8bbe\u8ba1\n\n### 3.1 \u6a21\u5757\u5212\u5206\n\n| \u6a21\u5757 | \u804c\u8d23 | \u6838\u5fc3\u6587\u4ef6 |\n|------|------|---------|\n| **op_api** | ACLNN \u63a5\u53e3\u5c42\uff1a\u5bf9\u5916\u66b4\u9732\u7b97\u5b50\u8c03\u7528\u63a5\u53e3\uff0c\u5904\u7406\u8f93\u5165\u6821\u9a8c\u3001\u7c7b\u578b\u8f6c\u6362\u3001\u5185\u5b58\u7ba1\u7406 | `aclnn_reduce_sum.h`, `aclnn_reduce_sum.cpp` |\n| **op_host** | Host \u4fa7\u903b\u8f91\uff1a\u7b97\u5b50\u5b9a\u4e49\u3001Tiling \u5207\u5206\u3001Shape \u63a8\u5bfc | `reduce_sum_def.cpp`, `reduce_sum_tiling.cpp`, `reduce_sum_infershape.cpp` |\n| **op_kernel** | Kernel \u4fa7\u5b9e\u73b0\uff1aNPU \u8ba1\u7b97\u903b\u8f91 | `reduce_sum.cpp`, `reduce_sum.h`, `reduce_sum_tiling_*.h` |\n| **op_graph** | \u56fe\u6a21\u5f0f\u9002\u914d\uff0c\u5b9a\u4e49\u7b97\u5b50 IR \u539f\u578b\u548c\u7c7b\u578b\u63a8\u5bfc | `reduce_sum_proto.h`, `reduce_sum_graph_infer.cpp` |\n\n### 3.2 \u76ee\u5f55\u7ed3\u6784\n\n```\nreduce_sum/\n\u251c\u2500\u2500 CMakeLists.txt              # \u6784\u5efa\u914d\u7f6e\n\u251c\u2500\u2500 README.md                   # \u7b97\u5b50\u8bf4\u660e\n\u251c\u2500\u2500 examples/                   # \u8c03\u7528\u793a\u4f8b\n\u2502   \u2514\u2500\u2500 test_aclnn_reduce_sum.cpp\n\u251c\u2500\u2500 op_host/                    # Host\u4fa7\u5b9e\u73b0\n\u2502   \u251c\u2500\u2500 reduce_sum_def.cpp     # \u7b97\u5b50\u539f\u578b\u6ce8\u518c\n\u2502   \u251c\u2500\u2500 reduce_sum_infershape.cpp # Shape\u63a8\u5bfc\n\u2502   \u251c\u2500\u2500 arch22/                 # Ascend910B/Ascend910_93 (DAV_2201)\n\u2502   \u2502   \u251c\u2500\u2500 reduce_sum_tiling.cpp  # Tiling\u5b9e\u73b0\n\u2502   \u2502   \u2514\u2500\u2500 reduce_sum_tiling.h    # Tiling\u6570\u636e\u7ed3\u6784\u5b9a\u4e49\n\u2502   \u2514\u2500\u2500 arch35/                 # Ascend950DT/Ascend910PR (DAV_3510)\n\u2502       \u251c\u2500\u2500 reduce_sum_tiling.cpp\n\u2502       \u2514\u2500\u2500 reduce_sum_tiling.h\n\u251c\u2500\u2500 op_kernel/                  # Kernel\u4fa7\u5b9e\u73b0\n\u2502   \u251c\u2500\u2500 reduce_sum.cpp         # Kernel\u5165\u53e3\n\u2502   \u251c\u2500\u2500 reduce_sum.h           # Kernel\u7c7b\u5b9a\u4e49\n\u2502   \u251c\u2500\u2500 reduce_sum_tiling_key.h    # TilingKey\u5b9a\u4e49\n\u2502   \u251c\u2500\u2500 reduce_sum_tiling_data.h   # TilingData\u5b9a\u4e49\n\u2502   \u2514\u2500\u2500 common/                # \u516c\u5171\u5b9e\u73b0\n\u251c\u2500\u2500 op_api/                     # ACLNN\u63a5\u53e3\n\u2502   \u251c\u2500\u2500 aclnn_reduce_sum.h\n\u2502   \u251c\u2500\u2500 aclnn_reduce_sum.cpp\n\u2502   \u251c\u2500\u2500 reduce_sum.h\n\u2502   \u2514\u2500\u2500 reduce_sum.cpp\n\u251c\u2500\u2500 op_graph/                   # \u56fe\u6a21\u5f0f\u9002\u914d\uff08\u53ef\u9009\uff09\n\u2502   \u251c\u2500\u2500 reduce_sum_proto.h\n\u2502   \u2514\u2500\u2500 reduce_sum_graph_infer.cpp\n\u2514\u2500\u2500 tests/                      # \u6d4b\u8bd5\u4ee3\u7801\n    \u251c\u2500\u2500 ut/                     # \u5355\u5143\u6d4b\u8bd5\n    \u2514\u2500\u2500 st/                     # \u96c6\u6210\u6d4b\u8bd5\n```\n\n### 3.3 \u8fd0\u884c\u6d41\u7a0b\n\n```\naclnnReduceSumGetWorkspaceSize()\n     \u2502\n     \u251c\u2500\u2500\u25b6 op_host/reduce_sum_def.cpp: \u83b7\u53d6\u7b97\u5b50\u5b9a\u4e49\n     \u251c\u2500\u2500\u25b6 op_host/reduce_sum_tiling.cpp: \u8ba1\u7b97 Tiling \u53c2\u6570 \u2192 \u751f\u6210 TilingData\n     \u2502\n     \u25bc\naclnnReduceSum()\n     \u2502\n     \u251c\u2500\u2500\u25b6 \u52a0\u8f7d Kernel \u4e8c\u8fdb\u5236\n     \u251c\u2500\u2500\u25b6 \u4f20\u9012 TilingData \u5230 Device\n     \u2502\n     \u25bc\nNPU Device \u6267\u884c\n     \u251c\u2500\u2500\u25b6 \u8bfb\u53d6 TilingData\n     \u251c\u2500\u2500\u25b6 GM \u2192 UB \u6570\u636e\u642c\u8fd0\n     \u251c\u2500\u2500\u25b6 \u6267\u884c\u8ba1\u7b97\u903b\u8f91\uff08\u6309\u7ef4\u5ea6\u5f52\u7ea6\u6c42\u548c\uff09\n     \u2514\u2500\u2500\u25b6 UB \u2192 GM \u7ed3\u679c\u5199\u56de\n```\n\n---\n\n## 4. \u5b9e\u73b0\u65b9\u6848\n\n### 4.1 TilingKey \u673a\u5236\n\nTilingKey \u7528\u4e8e\u6839\u636e\u4e0d\u540c\u7684\u7b97\u5b50\u914d\u7f6e\u9009\u62e9\u6700\u4f18\u7684\u5b9e\u73b0\u6a21\u677f\u3002\n\n**\u6a21\u677f\u53c2\u6570\u5b9a\u4e49**\uff1a\n\n| \u53c2\u6570 | \u7c7b\u578b | \u53d6\u503c\u8303\u56f4 | \u8bf4\u660e |\n|-----|------|---------|------|\n| D_T | DataType | {half, float, int32} | \u8f93\u5165\u8f93\u51fa\u6570\u636e\u7c7b\u578b |\n| REDUCE_AXIS | Int | {0, 1, 2, 3, -1} | \u5f52\u7ea6\u8f74\u7f16\u53f7\uff0c-1 \u8868\u793a\u591a\u8f74 |\n| IS_KEEPDIM | Bool | {false, true} | \u662f\u5426\u4fdd\u6301\u7ef4\u5ea6 |\n| TILE_LENGTH | UINT | {128, 256, 512, 1024} | \u5355\u6b21\u5904\u7406\u6570\u636e\u91cf |\n| USE_MULTI_CORE | Bool | {false, true} | \u662f\u5426\u542f\u7528\u591a\u6838\u5e76\u884c |\n\n**\u6a21\u677f\u5212\u5206\u7b56\u7565**\uff1a\n\n| \u6a21\u677f | \u89e6\u53d1\u6761\u4ef6 | \u9002\u7528\u573a\u666f |\n|-----|---------|---------|\n| \u6a21\u677f\u4e00 | float + \u5c0fshape + \u5355\u8f74\u5f52\u7ea6 | \u57fa\u7840\u8ba1\u7b97\u8def\u5f84\uff0c\u7cbe\u5ea6\u4f18\u5148 |\n| \u6a21\u677f\u4e8c | fp16 + \u5927shape + \u5355\u8f74\u5f52\u7ea6 | \u9ad8\u6027\u80fd\u8ba1\u7b97\u8def\u5f84 |\n| \u6a21\u677f\u4e09 | int32 + \u4efb\u610fshape | \u6574\u6570\u7c7b\u578b\u652f\u6301 |\n| \u6a21\u677f\u56db | totalLength >= 65536 | \u591a\u6838\u5e76\u884c\u7b56\u7565 |\n\n### 4.2 TilingData \u7ed3\u6784\u4f53\n\n**\u6587\u4ef6\u4f4d\u7f6e**\uff1a`op_kernel/*/reduce_sum_tiling_data.h`\n\n```cpp\nstruct ReduceSumTilingData {\n    uint64_t totalLength = 0;          // \u603b\u6570\u636e\u957f\u5ea6\n    uint32_t tileLength = 0;           // \u5355\u6b21\u5904\u7406\u957f\u5ea6\n    uint32_t reduceAxis = 0;           // \u5f52\u7ea6\u8f74\u7f16\u53f7\n    uint32_t keepDim = 0;              // \u662f\u5426\u4fdd\u6301\u7ef4\u5ea6\n    uint64_t inputShape[8] = {0};      // \u8f93\u5165shape\u4fe1\u606f\n    uint64_t outputShape[8] = {0};     // \u8f93\u51fashape\u4fe1\u606f\n    uint32_t elementCount = 0;         // \u5355\u6b21\u5f52\u7ea6\u7684\u5143\u7d20\u4e2a\u6570\n    uint32_t blockNum = 0;             // \u4f7f\u7528\u7684\u6838\u6570\n    uint32_t perBlockLength = 0;       // \u6bcf\u6838\u5904\u7406\u7684\u6570\u636e\u91cf\n};\n```\n\n### 4.3 Host \u4fa7 Tiling \u5b9e\u73b0\n\n**\u6587\u4ef6**: `op_host/arch22/reduce_sum_tiling.cpp`\n\n```cpp\n#include \"reduce_sum_tiling.h\"\n\nstatic ge::graphStatus TilingFunc(gert::TilingContext* context)\n{\n    // \u83b7\u53d6\u8f93\u5165\u4fe1\u606f\n    auto inputDesc = context->GetInputDesc(0);\n    ge::DataType dtype = inputDesc->GetDataType();\n    auto shape = inputDesc->GetShape();\n    \n    // \u83b7\u53d6\u5f52\u7ea6\u7ef4\u5ea6\u53c2\u6570\n    int64_t reduceDim = 0;\n    context->GetAttr(\"dim\", reduceDim);\n    int64_t keepDim = 0;\n    context->GetAttr(\"keepdim\", keepDim);\n    \n    // \u8ba1\u7b97\u603b\u6570\u636e\u91cf\n    uint64_t totalLength = 1;\n    for (int i = 0; i < shape.size(); ++i) {\n        totalLength *= shape[i];\n    }\n    \n    // \u786e\u5b9a\u6a21\u677f\u53c2\u6570\n    uint32_t D_T = static_cast<uint32_t>(dtype);\n    uint32_t TILE_LENGTH = 512;\n    uint32_t USE_MULTI_CORE = 0;\n    \n    // \u5927\u6570\u636e\u91cf\u542f\u7528\u591a\u6838\n    if (totalLength >= 65536) {\n        TILE_LENGTH = 1024;\n        USE_MULTI_CORE = 1;\n    }\n    \n    // \u8bbe\u7f6e TilingKey \u53c2\u6570\n    ASCENDC_TPL_SEL_PARAM(context, D_T, TILE_LENGTH, USE_MULTI_CORE);\n    \n    // \u8bbe\u7f6e TilingData\n    auto tiling = context->GetTilingData<ReduceSumTilingData>();\n    tiling->totalLength = totalLength;\n    tiling->tileLength = TILE_LENGTH;\n    tiling->reduceAxis = static_cast<uint32_t>(reduceDim);\n    tiling->keepDim = static_cast<uint32_t>(keepDim);\n    tiling->blockNum = context->GetBlockDim();\n    tiling->perBlockLength = totalLength / tiling->blockNum;\n    \n    // \u8ba1\u7b97\u5f52\u7ea6\u5143\u7d20\u4e2a\u6570\n    if (reduceDim >= 0 && reduceDim < static_cast<int64_t>(shape.size())) {\n        tiling->elementCount = shape[reduceDim];\n    }\n    \n    // \u4fdd\u5b58shape\u4fe1\u606f\n    for (size_t i = 0; i < shape.size() && i < 8; ++i) {\n        tiling->inputShape[i] = shape[i];\n    }\n    \n    return ge::GRAPH_SUCCESS;\n}\n```\n\n### 4.4 Kernel \u4fa7\u6838\u5fc3\u5b9e\u73b0\n\n**\u6587\u4ef6**: `op_kernel/reduce_sum.h`\n\n```cpp\ntemplate<typename T>\nclass KernelReduceSum {\npublic:\n    __aicore__ inline void Init(GM_ADDR input, GM_ADDR output, \n                                uint64_t totalLength, uint32_t reduceAxis,\n                                uint32_t tileLength)\n    {\n        this->inputPtr = reinterpret_cast<__gm__ T*>(input);\n        this->outputPtr = reinterpret_cast<__gm__ T*>(output);\n        this->totalLength = totalLength;\n        this->reduceAxis = reduceAxis;\n        this->tileLength = tileLength;\n    }\n    \n    __aicore__ inline void Process()\n    {\n        // \u5c40\u90e8\u6c42\u548c\u7f13\u51b2\u533a\n        T localSum = static_cast<T>(0);\n        \n        // \u9010\u5143\u7d20\u7d2f\u52a0\n        for (uint64_t i = 0; i < this->totalLength; ++i) {\n            localSum = localSum + this->inputPtr[i];\n        }\n        \n        // \u5199\u5165\u8f93\u51fa\n        this->outputPtr[0] = localSum;\n    }\n    \n    // \u5411\u91cf\u5316\u5f52\u7ea6\u4f18\u5316\u7248\u672c\n    __aicore__ inline void ProcessVectorized(uint32_t repeatTimes, uint64_t mask)\n    {\n        // \u4f7f\u7528\u5411\u91cf\u5316\u5f52\u7ea6 API\n        // VecReduceSum: 128bit \u5411\u91cf\u5f52\u7ea6\n        __ub__ T srcBuf[1024];\n        __ub__ T dstBuf[128];\n        \n        // \u6279\u91cf\u5f52\u7ea6\n        for (uint32_t i = 0; i < repeatTimes; ++i) {\n            // \u642c\u5165\u6570\u636e\n            DataCopyPad(srcBuf, inputPtr + i * tileLength, ...);\n            // \u5411\u91cf\u5f52\u7ea6\n            VecReduceSum(dstBuf, srcBuf, tileLength, repeatTimes, mask);\n        }\n        \n        // \u6700\u7ec8\u5f52\u7ea6\u5230\u6807\u91cf\n        T finalSum = static_cast<T>(0);\n        for (uint32_t i = 0; i < 128; ++i) {\n            finalSum = finalSum + dstBuf[i];\n        }\n        \n        this->outputPtr[0] = finalSum;\n    }\n    \nprivate:\n    __gm__ T* inputPtr;\n    __gm__ T* outputPtr;\n    uint64_t totalLength;\n    uint32_t reduceAxis;\n    uint32_t tileLength;\n};\n```\n\n**Kernel \u5165\u53e3**: `op_kernel/reduce_sum.cpp`\n\n```cpp\n#include \"reduce_sum.h\"\n#include \"reduce_sum_tiling_key.h\"\n#include \"reduce_sum_tiling_data.h\"\n\ntemplate<typename D_T, uint32_t TILE_LENGTH, bool USE_MULTI_CORE>\n__global__ __aicore__ void ReduceSumKernel(\n    GM_ADDR input, \n    GM_ADDR output, \n    GM_ADDR workspace, \n    GM_ADDR tiling)\n{\n    // \u83b7\u53d6 TilingData\n    auto tilingData = reinterpret_cast<ReduceSumTilingData*>(tiling);\n    \n    // \u8ba1\u7b97\u5f53\u524d\u6838\u5904\u7406\u7684\u6570\u636e\u8303\u56f4\n    uint32_t blockId = GetBlockId();\n    uint64_t offset = blockId * tilingData->perBlockLength;\n    \n    // \u521d\u59cb\u5316\u7b97\u5b50\n    KernelReduceSum<D_T> op;\n    op.Init(input + offset, \n            output,  // \u591a\u6838\u65f6\u8f93\u51fa\u9700\u8981\u7279\u6b8a\u5904\u7406\n            tilingData->totalLength, \n            tilingData->reduceAxis,\n            tilingData->tileLength);\n    \n    // \u6267\u884c\u8ba1\u7b97\n    if constexpr (USE_MULTI_CORE) {\n        op.Process();  // \u6bcf\u6838\u8ba1\u7b97\u90e8\u5206\u548c\n    } else {\n        op.Process();\n    }\n}\n\n// \u6a21\u677f\u5b9e\u4f8b\u5316\ntemplate __global__ __aicore__ void ReduceSumKernel<float, 512, false>(...);\ntemplate __global__ __aicore__ void ReduceSumKernel<half, 1024, true>(...);\ntemplate __global__ __aicore__ void ReduceSumKernel<int32_t, 512, false>(...);\n```\n\n### 4.5 \u591a\u7ef4 Tensor \u5f52\u7ea6\u5904\u7406\n\n\u5bf9\u4e8e\u591a\u7ef4\u8f93\u5165\uff0c\u9700\u8981\u6309\u5f52\u7ea6\u7ef4\u5ea6\u5c55\u5f00\u540e\u8fdb\u884c\u6c42\u548c\uff1a\n\n```cpp\n// \u591a\u7ef4\u5f52\u7ea6\u6838\u5fc3\u903b\u8f91\n__aicore__ inline void ProcessMultiDim(\n    const std::vector<uint64_t>& inputShape,\n    uint32_t reduceAxis,\n    uint32_t keepDim)\n{\n    // \u8ba1\u7b97\u8f93\u51fa shape\n    std::vector<uint64_t> outputShape = inputShape;\n    if (keepDim) {\n        outputShape[reduceAxis] = 1;\n    } else {\n        outputShape.erase(outputShape.begin() + reduceAxis);\n    }\n    \n    // \u904d\u5386\u8f93\u51fa\u4f4d\u7f6e\u7684\u6bcf\u4e2a\u5143\u7d20\n    // \u8ba1\u7b97\u5bf9\u5e94\u7684\u8f93\u5165\u5143\u7d20\u8303\u56f4\u5e76\u6c42\u548c\n    uint64_t outputIdx = 0;\n    // ... \u904d\u5386\u903b\u8f91\n}\n```\n\n---\n\n## 5. API \u6620\u5c04\n\n### 5.1 \u6838\u5fc3 API\n\n| \u8ba1\u7b97\u6b65\u9aa4 | Ascend C API | \u53c2\u6570\u7b7e\u540d | \u5e73\u53f0\u9a8c\u8bc1 | \u7ea6\u675f\u8bf4\u660e |\n|---------|-------------|---------|---------|---------|\n| \u6570\u636e\u642c\u5165 | DataCopyPad | (dst, src, DataCopyExtParams, DataCopyPadExtParams) | \u2705 DAV_2201/DAV_3510 | GM\u2192UB: 32B\u5bf9\u9f50 |\n| \u5411\u91cf\u5f52\u7ea6 | VecReduceSum | (dst, src, length, repeatTimes, mask) | \u2705 DAV_2201/DAV_3510 | 128bit\u5bf9\u9f50 |\n| \u6570\u636e\u642c\u51fa | DataCopy | (dst, src, length) | \u2705 DAV_2201/DAV_3510 | UB\u2192GM |\n\n### 5.2 API \u7ea6\u675f\u9a8c\u8bc1\n\n**DataCopyPad \u7ea6\u675f**\uff1a\n- \u6e90\u5730\u5740\u548c\u76ee\u6807\u5730\u5740\u9700 32 \u5b57\u8282\u5bf9\u9f50\n- \u652f\u6301 stride \u6a21\u5f0f\uff08\u975e\u8fde\u7eed\u6570\u636e\u642c\u8fd0\uff09\n- \u652f\u6301 padding\uff08\u8fb9\u754c\u586b\u5145\uff09\n\n**VecReduceSum \u7ea6\u675f**\uff1a\n- length \u5fc5\u987b\u662f 32 \u7684\u500d\u6570\uff08128bit \u5411\u91cf\uff09\n- \u9700\u8981\u914d\u5408 mask \u5904\u7406\u5c3e\u90e8\u5143\u7d20\n- \u652f\u6301\u7684\u6570\u636e\u7c7b\u578b\uff1afp16, fp32, int32\n\n---\n\n## 6. \u5185\u5b58\u7ba1\u7406\n\n### 6.1 Buffer \u89c4\u5212\n\n| Buffer \u540d\u79f0 | \u7528\u9014 | \u5927\u5c0f\u8ba1\u7b97 | TPosition |\n|------------|------|---------|-----------|\n| inQueueX | \u8f93\u5165\u6570\u636e\u642c\u8fd0 | tileLength * sizeof(T) | VECIN |\n| outQueueY | \u8f93\u51fa\u6570\u636e\u642c\u8fd0 | outputLength * sizeof(T) | VECOUT |\n| tmpBuf | \u5f52\u7ea6\u4e2d\u95f4\u7ed3\u679c | 128 * sizeof(T) | VECCALC |\n\n### 6.2 UB \u5bb9\u91cf\u9a8c\u8bc1\n\n| \u5e73\u53f0 | \u603b UB | \u5411\u91cf\u53ef\u7528 | \u7cfb\u7edf\u4fdd\u7559 | \u9a8c\u8bc1\u516c\u5f0f |\n|------|-------|---------|---------|---------|\n| DAV_2201 (Ascend910B/910_93) | 192 KB | 184 KB | 8 KB | `sum(buffers) \u2264 184KB` |\n| DAV_3510 (Ascend950DT/910PR) | 248 KB | 248 KB | 0 KB | `sum(buffers) \u2264 248KB` |\n\n**Buffer \u5927\u5c0f\u8ba1\u7b97\u793a\u4f8b**\uff08fp32, TILE_LENGTH=512\uff09\uff1a\n- \u8f93\u5165\u7f13\u51b2\u533a: 512 * 4 = 2048 bytes = 2 KB\n- \u8f93\u51fa\u7f13\u51b2\u533a: 512 * 4 = 2 KB\n- \u4e34\u65f6\u7f13\u51b2\u533a: 128 * 4 = 512 bytes = 0.5 KB\n- **\u603b\u8ba1**: 4.5 KB \u2264 184 KB \u2705\n\n---\n\n## 7. \u6027\u80fd\u4f18\u5316\u7b56\u7565\n\n### 7.1 \u591a\u6838\u5e76\u884c\n\n**\u89e6\u53d1\u6761\u4ef6**\uff1a`totalLength >= 65536`\n\n**\u5207\u5206\u7b56\u7565**\uff1a\n- \u6309 block \u6570\u91cf\u5747\u5206\u6570\u636e\n- \u6bcf\u6838\u72ec\u7acb\u8ba1\u7b97\u90e8\u5206\u548c\n- \u6700\u540e\u901a\u8fc7\u8de8\u6838\u5f52\u7ea6\u5408\u5e76\u7ed3\u679c\n\n```\n\u68380: input[0:65536] \u2192 partialSum0\n\u68381: input[65536:131072] \u2192 partialSum1\n\u68382: input[131072:196608] \u2192 partialSum2\n\u68383: input[196608:262144] \u2192 partialSum3\n    ...\n\u6700\u540e: partialSum0 + partialSum1 + ... \u2192 finalSum\n```\n\n### 7.2 \u5411\u91cf\u5316\u4f18\u5316\n\n\u4f7f\u7528 VecReduceSum \u8fdb\u884c 128bit \u6279\u91cf\u5f52\u7ea6\uff1a\n- \u5355\u6b21\u5904\u7406 4 \u4e2a fp32 \u6216 8 \u4e2a fp16\n- \u51cf\u5c11\u5faa\u73af\u6b21\u6570\uff0c\u63d0\u5347\u541e\u5410\u91cf\n\n### 7.3 \u5185\u5b58\u8bbf\u95ee\u4f18\u5316\n\n- \u6570\u636e\u9884\u53d6\u5bf9\u9f50\u5230 32B\n- \u5229\u7528 UB \u7684\u9ad8\u5e26\u5bbd\u7279\u6027\n- \u907f\u514d\u8de8 L2 Cache \u8fb9\u754c\u8bbf\u95ee\n\n---\n\n## 8. \u8fb9\u754c\u60c5\u51b5\u5904\u7406\n\n| \u573a\u666f | \u5904\u7406\u7b56\u7565 |\n|------|---------|\n| \u7a7a tensor | \u8fd4\u56de\u7a7a\u8f93\u51fa |\n| \u5f52\u7ea6\u7ef4\u5ea6\u8d85\u8303\u56f4 | \u629b\u51fa\u5f02\u5e38 |\n| \u975e\u6574\u9664 shape | \u4f7f\u7528 mask \u5904\u7406\u5c3e\u90e8 |\n| \u6570\u636e\u7c7b\u578b\u4e0d\u5339\u914d | \u7c7b\u578b\u8f6c\u6362\u6216\u62a5\u9519 |\n\n---\n\n## 9. \u9a8c\u8bc1\u65b9\u6848\n\n### 9.1 \u6d4b\u8bd5\u7528\u4f8b\u8bbe\u8ba1\n\n| \u7528\u4f8b\u540d | \u7ea7\u522b | Shape | dtype | dim | keepdim | \u8bf4\u660e |\n|--------|------|-------|-------|-----|---------|------|\n| basic_fp32 | L0 | (1024,) | float32 | 0 | false | \u57fa\u7840\u529f\u80fd\u9a8c\u8bc1 |\n| basic_fp16 | L0 | (1024,) | float16 | 0 | false | fp16 \u7c7b\u578b\u9a8c\u8bc1 |\n| keepdim_true | L1 | (64, 128) | float32 | 1 | true | \u4fdd\u6301\u7ef4\u5ea6\u9a8c\u8bc1 |\n| multi_axis | L1 | (32, 64, 128) | float32 | [0,1] | false | \u591a\u8f74\u5f52\u7ea6 |\n| large_scale | L2 | (8192, 8192) | float16 | 0 | false | \u5927\u89c4\u6a21\u6570\u636e |\n| boundary | L2 | (1,) | float32 | 0 | false | \u8fb9\u754c\u503c\u6d4b\u8bd5 |\n\n### 9.2 \u7cbe\u5ea6\u6807\u51c6\n\n| dtype | atol | rtol |\n|-------|------|------|\n| float16 | 1e-2 | 1e-2 |\n| float32 | 1e-4 | 1e-4 |\n| int32 | 0 | 0 |\n\n---\n\n## 10. \u4ea4\u4ed8\u6e05\u5355\n\n| \u4ea4\u4ed8\u4ef6 | \u8bf4\u660e |\n|--------|------|\n| op_host/ | Host \u4fa7\u5b9e\u73b0\uff08Tiling\u3001Shape \u63a8\u5bfc\uff09 |\n| op_kernel/ | Kernel \u4fa7\u5b9e\u73b0\uff08\u6838\u5fc3\u8ba1\u7b97\u903b\u8f91\uff09 |\n| op_api/ | ACLNN \u63a5\u53e3\u5c01\u88c5 |\n| tests/ | \u5355\u5143\u6d4b\u8bd5\u548c\u96c6\u6210\u6d4b\u8bd5 |\n| CMakeLists.txt | \u6784\u5efa\u914d\u7f6e |\n\n---\n\n## 11. \u4fee\u8ba2\u8bb0\u5f55\n\n| \u7248\u672c | \u65e5\u671f | \u4fee\u6539\u4eba | \u4fee\u6539\u5185\u5bb9 |\n|------|------|--------|---------|\n| v1.0 | 2026-05-07 | Claude | \u521d\u59cb\u7248\u672c\u521b\u5efa |\n\n---\n\n*\u672c\u6587\u6863\u57fa\u4e8e Ascend C \u7b97\u5b50\u5f00\u53d1\u6846\u67b6\u751f\u6210\uff0c\u8be6\u7ec6\u5b9e\u73b0\u8bf7\u53c2\u8003\u5b9e\u9645\u4ee3\u7801\u3002*"}], "grading": null}, {"id": "eval-5-with_skill", "prompt": "(No prompt found)", "eval_id": 5, "outputs": [{"name": "PLAN.md", "type": "text", "content": "# \u8fed\u4ee3\u6267\u884c\u8ba1\u5212\n\n## \u8fed\u4ee3\u4e00\u7a7f\u523a\u5217\u8868\n\n> \u5355 dtype\uff0c\u9009\u62e9\u7b97\u5b50\u652f\u6301\u7684\u4e3b\u8981 dtype\uff08\u901a\u5e38\u4e3a fp16\uff09\n\n| \u4efb\u52a1\u7c7b\u578b | TilingKey | Dtype | Memory Strategy |\n|---------|-----------|-------|-----------------|\n| \u4e3b\u7ebf | TilingKey_0 | fp16 | Global |\n| \u7a7f\u523a1 | TilingKey_1 | fp16 | Global |\n| \u7a7f\u523a2 | TilingKey_2 | fp16 | Global |\n| \u7a7f\u523a3 | TilingKey_3 | fp16 | Global |\n\n**\u5e76\u884c\u8981\u6c42**\uff1a\u4e3b\u7ebf + \u7a7f\u523a1 + \u7a7f\u523a2 + \u7a7f\u523a3 \u5fc5\u987b\u540c\u4e00\u6b21\u54cd\u5e94\u53d1\u8d77\n\n## \u8fed\u4ee3\u4e8c\u6574\u5408\u76ee\u6807\n\nTilingKey_0, TilingKey_1, TilingKey_2, TilingKey_3\n\n## \u8fed\u4ee3\u4e8c\u7a7f\u523a\u5217\u8868\n\n> \u9a8c\u8bc1\u8fed\u4ee3\u4e09\u4efb\u52a1\uff0c\u5217\u5b9a\u4e49\u6839\u636e\u7b97\u5b50\u7279\u6027\u7075\u6d3b\u8c03\u6574\n\n| \u4efb\u52a1\u7c7b\u578b | \u9a8c\u8bc1\u76ee\u6807 | Dtype | \u8bf4\u660e |\n|---------|---------|-------|------|\n| \u7a7f\u523a1 | \u591a\u6838\u5e76\u884c | fp16 | \u9a8c\u8bc12-8\u6838\u573a\u666f |\n| \u7a7f\u523a2 | \u5927\u5c3a\u5bf8\u5f20\u91cf | fp16 | \u9a8c\u8bc14096x4096\u4ee5\u4e0a |\n\n## \u8fed\u4ee3\u4e09\u5168\u8986\u76d6\u76ee\u6807\n\n> \u6574\u5408\u8fed\u4ee3\u4e8c\u7a7f\u523a\u7ed3\u679c \u2192 \u5168\u529f\u80fd\u8986\u76d6\n\n| \u8986\u76d6\u7ef4\u5ea6 | \u5185\u5bb9 | \u8bf4\u660e |\n|---------|------|------|\n| \u5168dtype | fp16, fp32, bf16 | \u652f\u6301\u6240\u6709\u6570\u636e\u7c7b\u578b |\n| \u8fb9\u754ccase | shape\u4e3a0\u62161 | \u8fb9\u754c\u6761\u4ef6\u9a8c\u8bc1 |\n| \u5e7f\u64ad\u7528\u4f8b | broadcast\u573a\u666f | \u591a\u7ef4\u5ea6\u5e7f\u64ad\u9a8c\u8bc1 |\n\n## \u4efb\u52a1\u62c6\u5206\n\n### \u9636\u6bb5\u4e00\uff1a\u57fa\u7840\u529f\u80fd\u5f00\u53d1\n1. TilingKey_0 \u4e3b\u7ebf\u5b9e\u73b0\n2. TilingKey_1 \u7a7f\u523a\u573a\u666f\u5b9e\u73b0\n3. TilingKey_2 \u7a7f\u523a\u573a\u666f\u5b9e\u73b0\n4. TilingKey_3 \u7a7f\u523a\u573a\u666f\u5b9e\u73b0\n\n### \u9636\u6bb5\u4e8c\uff1a\u591a\u6838\u4e0e\u8fb9\u754c\n1. \u591a\u6838\u5e76\u884c\u652f\u6301\n2. \u5927\u5c3a\u5bf8\u5f20\u91cf\u652f\u6301\n3. \u8fb9\u754ccase\u5904\u7406\n\n### \u9636\u6bb5\u4e09\uff1a\u5168\u529f\u80fd\u8986\u76d6\n1. \u5168dtype\u652f\u6301\n2. \u5e7f\u64ad\u7528\u4f8b\u9a8c\u8bc1\n3. \u6027\u80fd\u4f18\u5316\n\n## \u91cc\u7a0b\u7891\n\n| \u91cc\u7a0b\u7891 | \u5185\u5bb9 | \u9884\u8ba1\u5b8c\u6210\u65f6\u95f4 |\n|--------|------|-------------|\n| M1 | \u8fed\u4ee3\u4e00\u7a7f\u523a\u5b8c\u6210 | \u7b2c1\u5468 |\n| M2 | \u8fed\u4ee3\u4e8c\u6574\u5408\u5b8c\u6210 | \u7b2c2\u5468 |\n| M3 | \u8fed\u4ee3\u4e09\u5168\u8986\u76d6 | \u7b2c3\u5468 |\n\n## \u8fdb\u5ea6\u8ddf\u8e2a\n\n### \u5468\u62a5\u683c\u5f0f\n\n| \u5468\u6b21 | \u8ba1\u5212\u4efb\u52a1 | \u5b9e\u9645\u5b8c\u6210 | \u72b6\u6001 | \u95ee\u9898/\u5907\u6ce8 |\n|------|---------|---------|------|----------|\n| W1 | \u4efb\u52a1\u5217\u8868 | \u5b8c\u6210\u60c5\u51b5 | \u72b6\u6001 | \u9047\u5230\u7684\u95ee\u9898 |\n\n### \u72b6\u6001\u6807\u8bb0\n- \u8fdb\u884c\u4e2d\uff1a\ud83d\udd04\n- \u5df2\u5b8c\u6210\uff1a\u2705\n- \u5ef6\u671f\uff1a\u26a0\ufe0f\n- \u963b\u585e\uff1a\u274c\n\n## \u7a7f\u523a\u7ed3\u679c\u5224\u5b9a\n\n| \u72b6\u6001 | \u5904\u7406 |\n|------|------|\n| \u2705 \u6210\u529f | \u590d\u7528\u4ee3\u7801 |\n| \u26a0\ufe0f \u90e8\u5206\u6210\u529f | \u53c2\u8003\u903b\u8f91 |\n| \u274c \u5931\u8d25 | \u4e0b\u4e00\u8fed\u4ee3\u91cd\u505a |\n\n---\n\n**\u4fee\u8ba2\u8bb0\u5f55**\n\n| \u7248\u672c | \u65e5\u671f | \u4fee\u6539\u4eba | \u4fee\u6539\u5185\u5bb9 |\n|------|------|--------|---------|\n| v1.0 | 2026-05-07 | Claude | \u521d\u59cb\u7248\u672c |"}, {"name": "output.txt", "type": "text", "content": ""}], "grading": null}, {"id": "eval-5-without_skill", "prompt": "(No prompt found)", "eval_id": 5, "outputs": [{"name": "PLAN.md", "type": "text", "content": "# \u8fed\u4ee3\u8ba1\u5212\u6587\u6863\u6a21\u677f\n\n## \u9879\u76ee\u4fe1\u606f\n\n| \u5b57\u6bb5 | \u5185\u5bb9 |\n|------|------|\n| \u9879\u76ee\u540d\u79f0 | [\u9879\u76ee\u540d\u79f0] |\n| \u8fed\u4ee3\u7248\u672c | v1.0 |\n| \u5f00\u59cb\u65e5\u671f | YYYY/MM/DD |\n| \u76ee\u6807\u5b8c\u6210\u65e5\u671f | YYYY/MM/DD |\n| \u8d1f\u8d23\u4eba | [\u8d1f\u8d23\u4eba\u59d3\u540d] |\n\n---\n\n## \u8fed\u4ee3\u76ee\u6807\n\n### \u4e3b\u8981\u76ee\u6807\n\n1. [\u76ee\u68071\uff1a\u7b80\u660e\u63cf\u8ff0\u672c\u6b21\u8fed\u4ee3\u7684\u6838\u5fc3\u76ee\u6807]\n2. [\u76ee\u68072\uff1a\u7b80\u660e\u63cf\u8ff0\u672c\u6b21\u8fed\u4ee3\u7684\u6838\u5fc3\u76ee\u6807]\n3. [\u76ee\u68073\uff1a\u7b80\u660e\u63cf\u8ff0\u672c\u6b21\u8fed\u4ee3\u7684\u6838\u5fc3\u76ee\u6807]\n\n### \u6210\u529f\u6807\u51c6\n\n- [ ] \u6807\u51c61\uff1a\u53ef\u91cf\u5316\u7684\u6210\u529f\u6307\u6807\n- [ ] \u6807\u51c62\uff1a\u53ef\u91cf\u5316\u7684\u6210\u529f\u6307\u6807\n- [ ] \u6807\u51c63\uff1a\u53ef\u91cf\u5316\u7684\u6210\u529f\u6307\u6807\n\n---\n\n## \u91cc\u7a0b\u7891\u89c4\u5212\n\n### \u91cc\u7a0b\u7891 1\uff1a[\u91cc\u7a0b\u7891\u540d\u79f0]\n\n| \u9879\u76ee | \u5185\u5bb9 |\n|------|------|\n| \u76ee\u6807\u65e5\u671f | YYYY/MM/DD |\n| \u4ea4\u4ed8\u7269 | [\u4ea4\u4ed8\u7269\u63cf\u8ff0] |\n| \u5b8c\u6210\u6807\u51c6 | [\u5b8c\u6210\u6807\u51c6\u63cf\u8ff0] |\n\n**\u4efb\u52a1\u5217\u8868\uff1a**\n\n- [ ] \u4efb\u52a11.1 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a11.2 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a11.3 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n\n---\n\n### \u91cc\u7a0b\u7891 2\uff1a[\u91cc\u7a0b\u7891\u540d\u79f0]\n\n| \u9879\u76ee | \u5185\u5bb9 |\n|------|------|\n| \u76ee\u6807\u65e5\u671f | YYYY/MM/DD |\n| \u4ea4\u4ed8\u7269 | [\u4ea4\u4ed8\u7269\u63cf\u8ff0] |\n| \u5b8c\u6210\u6807\u51c6 | [\u5b8c\u6210\u6807\u51c6\u63cf\u8ff0] |\n\n**\u4efb\u52a1\u5217\u8868\uff1a**\n\n- [ ] \u4efb\u52a12.1 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a12.2 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a12.3 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n\n---\n\n### \u91cc\u7a0b\u7891 3\uff1a[\u91cc\u7a0b\u7891\u540d\u79f0]\n\n| \u9879\u76ee | \u5185\u5bb9 |\n|------|------|\n| \u76ee\u6807\u65e5\u671f | YYYY/MM/DD |\n| \u4ea4\u4ed8\u7269 | [\u4ea4\u4ed8\u7269\u63cf\u8ff0] |\n| \u5b8c\u6210\u6807\u51c6 | [\u5b8c\u6210\u6807\u51c6\u63cf\u8ff0] |\n\n**\u4efb\u52a1\u5217\u8868\uff1a**\n\n- [ ] \u4efb\u52a13.1 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a13.2 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n- [ ] \u4efb\u52a13.3 - [\u4efb\u52a1\u63cf\u8ff0] (\u8d1f\u8d23\u4eba: [\u59d3\u540d])\n\n---\n\n## \u4efb\u52a1\u62c6\u5206\u8be6\u60c5\n\n### \u9636\u6bb5 1\uff1a[\u9636\u6bb5\u540d\u79f0]\n\n| \u4efb\u52a1ID | \u4efb\u52a1\u540d\u79f0 | \u63cf\u8ff0 | \u4f18\u5148\u7ea7 | \u9884\u4f30\u5de5\u65f6 | \u8d1f\u8d23\u4eba | \u72b6\u6001 |\n|--------|----------|------|--------|----------|--------|------|\n| T-001 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n| T-002 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n| T-003 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n\n### \u9636\u6bb5 2\uff1a[\u9636\u6bb5\u540d\u79f0]\n\n| \u4efb\u52a1ID | \u4efb\u52a1\u540d\u79f0 | \u63cf\u8ff0 | \u4f18\u5148\u7ea7 | \u9884\u4f30\u5de5\u65f6 | \u8d1f\u8d23\u4eba | \u72b6\u6001 |\n|--------|----------|------|--------|----------|--------|------|\n| T-004 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n| T-005 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n| T-006 | [\u4efb\u52a1\u540d] | [\u8be6\u7ec6\u63cf\u8ff0] | P0/P1/P2 | [\u5de5\u65f6]h | [\u59d3\u540d] | [\u5f85\u5f00\u59cb/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n\n---\n\n## \u8fdb\u5ea6\u8ddf\u8e2a\n\n### \u5468\u8fdb\u5ea6\u6982\u89c8\n\n| \u5468\u6b21 | \u65e5\u671f\u8303\u56f4 | \u8ba1\u5212\u8fdb\u5ea6 | \u5b9e\u9645\u8fdb\u5ea6 | \u504f\u5dee\u8bf4\u660e | \u5907\u6ce8 |\n|------|----------|----------|----------|----------|------|\n| Week 1 | YYYY/MM/DD - YYYY/MM/DD | [\u8fdb\u5ea6%] | [\u8fdb\u5ea6%] | [\u504f\u5dee\u539f\u56e0] | [\u5907\u6ce8] |\n| Week 2 | YYYY/MM/DD - YYYY/MM/DD | [\u8fdb\u5ea6%] | [\u8fdb\u5ea6%] | [\u504f\u5dee\u539f\u56e0] | [\u5907\u6ce8] |\n| Week 3 | YYYY/MM/DD - YYYY/MM/DD | [\u8fdb\u5ea6%] | [\u8fdb\u5ea6%] | [\u504f\u5dee\u539f\u56e0] | [\u5907\u6ce8] |\n| Week 4 | YYYY/MM/DD - YYYY/MM/DD | [\u8fdb\u5ea6%] | [\u8fdb\u5ea6%] | [\u504f\u5dee\u539f\u56e0] | [\u5907\u6ce8] |\n\n### \u71c3\u5c3d\u56fe\u6570\u636e\n\n| \u65e5\u671f | \u5269\u4f59\u5de5\u65f6 | \u7d2f\u8ba1\u5b8c\u6210\u5de5\u65f6 | \u5907\u6ce8 |\n|------|----------|--------------|------|\n| YYYY/MM/DD | [\u5de5\u65f6] | [\u5de5\u65f6] | [\u5907\u6ce8] |\n| YYYY/MM/DD | [\u5de5\u65f6] | [\u5de5\u65f6] | [\u5907\u6ce8] |\n| YYYY/MM/DD | [\u5de5\u65f6] | [\u5de5\u65f6] | [\u5907\u6ce8] |\n\n### \u5173\u952e\u6307\u6807\n\n| \u6307\u6807 | \u76ee\u6807\u503c | \u5f53\u524d\u503c | \u72b6\u6001 |\n|------|--------|--------|------|\n| \u4efb\u52a1\u5b8c\u6210\u7387 | [\u76ee\u6807%] | [\u5f53\u524d%] | [\u6b63\u5e38/\u8b66\u544a/\u843d\u540e] |\n| \u6309\u65f6\u4ea4\u4ed8\u7387 | [\u76ee\u6807%] | [\u5f53\u524d%] | [\u6b63\u5e38/\u8b66\u544a/\u843d\u540e] |\n| \u963b\u585e\u95ee\u9898\u6570 | [\u6700\u5927\u503c] | [\u5f53\u524d\u6570] | [\u6b63\u5e38/\u8b66\u544a/\u843d\u540e] |\n| \u9700\u6c42\u53d8\u66f4\u6b21\u6570 | [\u6700\u5927\u503c] | [\u5f53\u524d\u6570] | [\u6b63\u5e38/\u8b66\u544a/\u843d\u540e] |\n\n---\n\n## \u98ce\u9669\u4e0e\u4f9d\u8d56\n\n### \u5df2\u77e5\u98ce\u9669\n\n| \u98ce\u9669ID | \u98ce\u9669\u63cf\u8ff0 | \u5f71\u54cd\u7a0b\u5ea6 | \u6982\u7387 | \u5e94\u5bf9\u63aa\u65bd | \u8d23\u4efb\u4eba |\n|--------|----------|----------|------|----------|--------|\n| R-001 | [\u98ce\u9669\u63cf\u8ff0] | \u9ad8/\u4e2d/\u4f4e | \u9ad8/\u4e2d/\u4f4e | [\u5e94\u5bf9\u63aa\u65bd] | [\u59d3\u540d] |\n| R-002 | [\u98ce\u9669\u63cf\u8ff0] | \u9ad8/\u4e2d/\u4f4e | \u9ad8/\u4e2d/\u4f4e | [\u5e94\u5bf9\u63aa\u65bd] | [\u59d3\u540d] |\n\n### \u4f9d\u8d56\u9879\n\n| \u4f9d\u8d56ID | \u4f9d\u8d56\u63cf\u8ff0 | \u4f9d\u8d56\u65b9 | \u88ab\u4f9d\u8d56\u65b9 | \u622a\u6b62\u65e5\u671f | \u72b6\u6001 |\n|--------|----------|--------|----------|----------|------|\n| D-001 | [\u4f9d\u8d56\u63cf\u8ff0] | [\u56e2\u961f/\u4efb\u52a1] | [\u56e2\u961f/\u4efb\u52a1] | YYYY/MM/DD | [\u5f85\u5904\u7406/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n| D-002 | [\u4f9d\u8d56\u63cf\u8ff0] | [\u56e2\u961f/\u4efb\u52a1] | [\u56e2\u961f/\u4efb\u52a1] | YYYY/MM/DD | [\u5f85\u5904\u7406/\u8fdb\u884c\u4e2d/\u5df2\u5b8c\u6210] |\n\n### \u963b\u585e\u95ee\u9898\n\n| \u95ee\u9898ID | \u95ee\u9898\u63cf\u8ff0 | \u5f71\u54cd\u8303\u56f4 | \u4f18\u5148\u7ea7 | \u72b6\u6001 | \u89e3\u51b3\u8fdb\u5ea6 |\n|--------|----------|----------|--------|------|----------|\n| B-001 | [\u95ee\u9898\u63cf\u8ff0] | [\u5f71\u54cd\u8303\u56f4] | P0/P1/P2 | [\u5f85\u89e3\u51b3/\u89e3\u51b3\u4e2d/\u5df2\u89e3\u51b3] | [\u8fdb\u5ea6%] |\n| B-002 | [\u95ee\u9898\u63cf\u8ff0] | [\u5f71\u54cd\u8303\u56f4] | P0/P1/P2 | [\u5f85\u89e3\u51b3/\u89e3\u51b3\u4e2d/\u5df2\u89e3\u51b3] | [\u8fdb\u5ea6%] |\n\n---\n\n## \u4f1a\u8bae\u4e0e\u6c9f\u901a\n\n### \u5b9a\u671f\u4f1a\u8bae\n\n| \u4f1a\u8bae\u7c7b\u578b | \u9891\u7387 | \u65f6\u95f4 | \u53c2\u52a0\u4eba\u5458 | \u4f1a\u8bae\u7eaa\u8981 |\n|----------|------|------|----------|----------|\n| \u8fed\u4ee3\u89c4\u5212\u4f1a | \u8fed\u4ee3\u5f00\u59cb | [\u65f6\u95f4] | [\u53c2\u52a0\u4eba\u5458] | [\u94fe\u63a5] |\n| \u6bcf\u65e5\u7ad9\u4f1a | \u6bcf\u5929 | [\u65f6\u95f4] | [\u53c2\u52a0\u4eba\u5458] | [\u94fe\u63a5] |\n| \u5468\u56de\u987e | \u6bcf\u5468 | [\u65f6\u95f4] | [\u53c2\u52a0\u4eba\u5458] | [\u94fe\u63a5] |\n| \u91cc\u7a0b\u7891\u8bc4\u5ba1 | \u91cc\u7a0b\u7891\u5b8c\u6210 | [\u65f6\u95f4] | [\u53c2\u52a0\u4eba\u5458] | [\u94fe\u63a5] |\n\n---\n\n## \u8fed\u4ee3\u603b\u7ed3\n\n### \u5b8c\u6210\u60c5\u51b5\n\n| \u6307\u6807 | \u8ba1\u5212 | \u5b9e\u9645 | \u5dee\u5f02 |\n|------|------|------|------|\n| \u4efb\u52a1\u6570 | [\u6570\u91cf] | [\u6570\u91cf] | [\u5dee\u5f02] |\n| \u603b\u5de5\u65f6 | [\u5de5\u65f6] | [\u5de5\u65f6] | [\u5dee\u5f02] |\n| \u5b8c\u6210\u7387 | [%] | [%] | [%] |\n| \u6309\u65f6\u4ea4\u4ed8\u7387 | [%] | [%] | [%] |\n\n### \u7ecf\u9a8c\u4e0e\u6559\u8bad\n\n**\u505a\u5f97\u597d\u7684\uff1a**\n\n1. [\u7ecf\u9a8c1]\n2. [\u7ecf\u9a8c2]\n\n**\u9700\u8981\u6539\u8fdb\u7684\uff1a**\n\n1. [\u6559\u8bad1]\n2. [\u6559\u8bad2]\n\n### \u4e0b\u4e00\u6b65\u884c\u52a8\n\n- [ ] \u884c\u52a81\uff1a\u4e0b\u4e00\u6b65\u6539\u8fdb\u63aa\u65bd\n- [ ] \u884c\u52a82\uff1a\u4e0b\u4e00\u6b65\u6539\u8fdb\u63aa\u65bd\n\n---\n\n## \u9644\u5f55\n\n### \u6587\u6863\u53d8\u66f4\u5386\u53f2\n\n| \u7248\u672c | \u65e5\u671f | \u4fee\u6539\u4eba | \u53d8\u66f4\u5185\u5bb9 |\n|------|------|--------|----------|\n| v1.0 | YYYY/MM/DD | [\u59d3\u540d] | \u521d\u59cb\u7248\u672c |\n| v1.1 | YYYY/MM/DD | [\u59d3\u540d] | [\u53d8\u66f4\u5185\u5bb9] |\n\n### \u53c2\u8003\u6587\u6863\n\n- [\u6587\u68631\u540d\u79f0] - [\u6587\u6863\u94fe\u63a5]\n- [\u6587\u68632\u540d\u79f0] - [\u6587\u6863\u94fe\u63a5]"}], "grading": null}], "previous_feedback": {}, "previous_outputs": {}, "benchmark": {"metadata": {"skill_name": "ascendc-docs-gen", "skill_path": "<path/to/skill>", "executor_model": "<model-name>", "analyzer_model": "<model-name>", "timestamp": "2026-05-07T16:19:27Z", "evals_run": [1, 2, 3, 4, 5], "runs_per_configuration": 3}, "runs": [{"eval_id": 1, "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 235.279, "tokens": 305, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 1221 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 2, "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 120.743, "tokens": 151, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 604 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 3, "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 230.777, "tokens": 274, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 1098 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 4, "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 1.0, "passed": 5, "failed": 0, "total": 5, "time_seconds": 0.0, "tokens": 0, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u5305\u542b\u7b97\u5b50\u5206\u6790", "passed": true, "evidence": "\u5305\u542b\u6982\u8ff0\u548c\u7b97\u5b50\u5206\u6790\u7ae0\u8282"}, {"text": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848", "passed": true, "evidence": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848\u7ae0\u8282\uff0c\u542bTiling\u4ee3\u7801"}, {"text": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91", "passed": true, "evidence": "\u5305\u542bKernel\u6838\u5fc3\u8ba1\u7b97\u903b\u8f91"}, {"text": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7b56\u7565", "passed": true, "evidence": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7ae0\u8282"}, {"text": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30", "passed": true, "evidence": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30\u7ae0\u8282"}], "notes": []}, {"eval_id": 5, "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 1.0, "passed": 4, "failed": 0, "total": 4, "time_seconds": 0.0, "tokens": 0, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u5305\u542b\u4efb\u52a1\u62c6\u5206", "passed": true, "evidence": "\u5305\u542b\u4efb\u52a1\u62c6\u5206\u7ae0\u8282"}, {"text": "\u5305\u542b\u91cc\u7a0b\u7891", "passed": true, "evidence": "\u5305\u542b3\u4e2a\u91cc\u7a0b\u7891"}, {"text": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a", "passed": true, "evidence": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a\u8868\u683c"}, {"text": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807", "passed": true, "evidence": "\u5305\u542b\u8fed\u4ee3\u4e00/\u4e8c/\u4e09\u76ee\u6807"}], "notes": []}, {"eval_id": 1, "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 159.419, "tokens": 388, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 1555 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 2, "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 159.343, "tokens": 200, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 802 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 3, "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.5, "passed": 1, "failed": 1, "total": 2, "time_seconds": 75.096, "tokens": 210, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e", "passed": true, "evidence": "\u8f93\u51fa\u957f\u5ea6: 840 \u5b57\u7b26 (\u8981\u6c42 >= 100)"}, {"text": "\u5305\u542b\u9884\u671f\u5185\u5bb9", "passed": false, "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"}], "notes": []}, {"eval_id": 4, "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.8, "passed": 4, "failed": 1, "total": 5, "time_seconds": 0.0, "tokens": 0, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u5305\u542b\u7b97\u5b50\u5206\u6790", "passed": true, "evidence": "\u5305\u542b\u6982\u8ff0\u548c\u7b97\u5b50\u5206\u6790"}, {"text": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848", "passed": true, "evidence": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848"}, {"text": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91", "passed": true, "evidence": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91"}, {"text": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7b56\u7565", "passed": true, "evidence": "\u5305\u542b\u6027\u80fd\u4f18\u5316"}, {"text": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30", "passed": false, "evidence": "\u7f3a\u5c11\u98ce\u9669\u8bc4\u4f30\u7ae0\u8282"}], "notes": []}, {"eval_id": 5, "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 1.0, "passed": 4, "failed": 0, "total": 4, "time_seconds": 0.0, "tokens": 0, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "\u5305\u542b\u4efb\u52a1\u62c6\u5206", "passed": true, "evidence": "\u5305\u542b\u4efb\u52a1\u62c6\u5206\u8868\u683c"}, {"text": "\u5305\u542b\u91cc\u7a0b\u7891", "passed": true, "evidence": "\u5305\u542b\u91cc\u7a0b\u7891\u89c4\u5212"}, {"text": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a", "passed": true, "evidence": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a"}, {"text": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807", "passed": true, "evidence": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807\u7ae0\u8282"}], "notes": []}], "run_summary": {"with_skill": {"pass_rate": {"mean": 0.7, "stddev": 0.2739, "min": 0.5, "max": 1.0}, "time_seconds": {"mean": 117.3598, "stddev": 116.5402, "min": 0.0, "max": 235.279}, "tokens": {"mean": 146.0, "stddev": 145.1913, "min": 0, "max": 305}}, "without_skill": {"pass_rate": {"mean": 0.66, "stddev": 0.2302, "min": 0.5, "max": 1.0}, "time_seconds": {"mean": 78.7716, "stddev": 79.717, "min": 0.0, "max": 159.419}, "tokens": {"mean": 159.6, "stddev": 163.7706, "min": 0, "max": 388}}, "delta": {"pass_rate": "+0.04", "time_seconds": "+38.6", "tokens": "-14"}}, "notes": []}};
+
+    // ---- State ----
+    let feedbackMap = {};  // run_id -> feedback text
+    let currentIndex = 0;
+    let visitedRuns = new Set();
+
+    // ---- Init ----
+    async function init() {
+      // Load saved feedback from server — but only if this isn't a fresh
+      // iteration (indicated by previous_feedback being present). When
+      // previous feedback exists, the feedback.json on disk is stale from
+      // the prior iteration and should not pre-fill the textareas.
+      const hasPrevious = Object.keys(EMBEDDED_DATA.previous_feedback || {}).length > 0
+        || Object.keys(EMBEDDED_DATA.previous_outputs || {}).length > 0;
+      if (!hasPrevious) {
+        try {
+          const resp = await fetch("/api/feedback");
+          const data = await resp.json();
+          if (data.reviews) {
+            for (const r of data.reviews) feedbackMap[r.run_id] = r.feedback;
+          }
+        } catch { /* first run, no feedback yet */ }
+      }
+
+      document.getElementById("skill-name").textContent = EMBEDDED_DATA.skill_name;
+      showRun(0);
+
+      // Wire up feedback auto-save
+      const textarea = document.getElementById("feedback");
+      let saveTimeout = null;
+      textarea.addEventListener("input", () => {
+        clearTimeout(saveTimeout);
+        document.getElementById("feedback-status").textContent = "";
+        saveTimeout = setTimeout(() => saveCurrentFeedback(), 800);
+      });
+    }
+
+    // ---- Navigation ----
+    function navigate(delta) {
+      const newIndex = currentIndex + delta;
+      if (newIndex >= 0 && newIndex < EMBEDDED_DATA.runs.length) {
+        saveCurrentFeedback();
+        showRun(newIndex);
+      }
+    }
+
+    function updateNavButtons() {
+      document.getElementById("prev-btn").disabled = currentIndex === 0;
+      document.getElementById("next-btn").disabled =
+        currentIndex === EMBEDDED_DATA.runs.length - 1;
+    }
+
+    // ---- Show a run ----
+    function showRun(index) {
+      currentIndex = index;
+      const run = EMBEDDED_DATA.runs[index];
+
+      // Progress
+      document.getElementById("progress").textContent =
+        `${index + 1} of ${EMBEDDED_DATA.runs.length}`;
+
+      // Prompt
+      document.getElementById("prompt-text").textContent = run.prompt;
+
+      // Config badge
+      const badge = document.getElementById("config-badge");
+      const configMatch = run.id.match(/(with_skill|without_skill|new_skill|old_skill)/);
+      if (configMatch) {
+        const config = configMatch[1];
+        const isBaseline = config === "without_skill" || config === "old_skill";
+        badge.textContent = config.replace(/_/g, " ");
+        badge.className = "config-badge " + (isBaseline ? "config-baseline" : "config-primary");
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+
+      // Outputs
+      renderOutputs(run);
+
+      // Previous outputs
+      renderPrevOutputs(run);
+
+      // Grades
+      renderGrades(run);
+
+      // Previous feedback
+      const prevFb = (EMBEDDED_DATA.previous_feedback || {})[run.id];
+      const prevEl = document.getElementById("prev-feedback");
+      if (prevFb) {
+        document.getElementById("prev-feedback-text").textContent = prevFb;
+        prevEl.style.display = "block";
+      } else {
+        prevEl.style.display = "none";
+      }
+
+      // Feedback
+      document.getElementById("feedback").value = feedbackMap[run.id] || "";
+      document.getElementById("feedback-status").textContent = "";
+
+      updateNavButtons();
+
+      // Track visited runs and promote done button when all visited
+      visitedRuns.add(index);
+      const doneBtn = document.getElementById("done-btn");
+      if (visitedRuns.size >= EMBEDDED_DATA.runs.length) {
+        doneBtn.classList.add("ready");
+      }
+
+      // Scroll main content to top
+      document.querySelector(".main").scrollTop = 0;
+    }
+
+    // ---- Render outputs ----
+    function renderOutputs(run) {
+      const container = document.getElementById("outputs-body");
+      container.innerHTML = "";
+
+      const outputs = run.outputs || [];
+      if (outputs.length === 0) {
+        container.innerHTML = '<div class="empty-state">No output files</div>';
+        return;
+      }
+
+      for (const file of outputs) {
+        const fileDiv = document.createElement("div");
+        fileDiv.className = "output-file";
+
+        // Always show file header with download link
+        const header = document.createElement("div");
+        header.className = "output-file-header";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = file.name;
+        header.appendChild(nameSpan);
+        const dlBtn = document.createElement("a");
+        dlBtn.className = "dl-btn";
+        dlBtn.textContent = "Download";
+        dlBtn.download = file.name;
+        dlBtn.href = getDownloadUri(file);
+        header.appendChild(dlBtn);
+        fileDiv.appendChild(header);
+
+        const content = document.createElement("div");
+        content.className = "output-file-content";
+
+        if (file.type === "text") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          content.appendChild(pre);
+        } else if (file.type === "image") {
+          const img = document.createElement("img");
+          img.src = file.data_uri;
+          img.alt = file.name;
+          content.appendChild(img);
+        } else if (file.type === "pdf") {
+          const iframe = document.createElement("iframe");
+          iframe.src = file.data_uri;
+          content.appendChild(iframe);
+        } else if (file.type === "xlsx") {
+          renderXlsx(content, file.data_b64);
+        } else if (file.type === "binary") {
+          const a = document.createElement("a");
+          a.className = "download-link";
+          a.href = file.data_uri;
+          a.download = file.name;
+          a.textContent = "Download " + file.name;
+          content.appendChild(a);
+        } else if (file.type === "error") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          pre.style.color = "var(--red)";
+          content.appendChild(pre);
+        }
+
+        fileDiv.appendChild(content);
+        container.appendChild(fileDiv);
+      }
+    }
+
+    // ---- XLSX rendering via SheetJS ----
+    function renderXlsx(container, b64Data) {
+      try {
+        const raw = Uint8Array.from(atob(b64Data), c => c.charCodeAt(0));
+        const wb = XLSX.read(raw, { type: "array" });
+
+        for (let i = 0; i < wb.SheetNames.length; i++) {
+          const sheetName = wb.SheetNames[i];
+          const ws = wb.Sheets[sheetName];
+
+          if (wb.SheetNames.length > 1) {
+            const sheetLabel = document.createElement("div");
+            sheetLabel.style.cssText =
+              "font-weight:600; font-size:0.8rem; color:#b0aea5; margin-top:0.5rem; margin-bottom:0.25rem;";
+            sheetLabel.textContent = "Sheet: " + sheetName;
+            container.appendChild(sheetLabel);
+          }
+
+          const htmlStr = XLSX.utils.sheet_to_html(ws, { editable: false });
+          const wrapper = document.createElement("div");
+          wrapper.innerHTML = htmlStr;
+          container.appendChild(wrapper);
+        }
+      } catch (err) {
+        container.textContent = "Error rendering spreadsheet: " + err.message;
+      }
+    }
+
+    // ---- Grades ----
+    function renderGrades(run) {
+      const section = document.getElementById("grades-section");
+      const content = document.getElementById("grades-content");
+
+      if (!run.grading) {
+        section.style.display = "none";
+        return;
+      }
+
+      const grading = run.grading;
+      section.style.display = "block";
+      // Reset to collapsed
+      content.classList.remove("open");
+      document.getElementById("grades-arrow").classList.remove("open");
+
+      const summary = grading.summary || {};
+      const expectations = grading.expectations || [];
+
+      let html = '<div style="padding: 1rem;">';
+
+      // Summary line
+      const passRate = summary.pass_rate != null
+        ? Math.round(summary.pass_rate * 100) + "%"
+        : "?";
+      const badgeClass = summary.pass_rate >= 0.8 ? "grade-pass" : summary.pass_rate >= 0.5 ? "" : "grade-fail";
+      html += '<div class="grades-summary">';
+      html += '<span class="grade-badge ' + badgeClass + '">' + passRate + '</span>';
+      html += '<span>' + (summary.passed || 0) + ' passed, ' + (summary.failed || 0) + ' failed of ' + (summary.total || 0) + '</span>';
+      html += '</div>';
+
+      // Assertions list
+      html += '<ul class="assertion-list">';
+      for (const exp of expectations) {
+        const statusClass = exp.passed ? "pass" : "fail";
+        const statusIcon = exp.passed ? "\u2713" : "\u2717";
+        html += '<li class="assertion-item">';
+        html += '<span class="assertion-status ' + statusClass + '">' + statusIcon + '</span>';
+        html += '<span>' + escapeHtml(exp.text) + '</span>';
+        if (exp.evidence) {
+          html += '<div class="assertion-evidence">' + escapeHtml(exp.evidence) + '</div>';
+        }
+        html += '</li>';
+      }
+      html += '</ul>';
+
+      html += '</div>';
+      content.innerHTML = html;
+    }
+
+    function toggleGrades() {
+      const content = document.getElementById("grades-content");
+      const arrow = document.getElementById("grades-arrow");
+      content.classList.toggle("open");
+      arrow.classList.toggle("open");
+    }
+
+    // ---- Previous outputs (collapsible) ----
+    function renderPrevOutputs(run) {
+      const section = document.getElementById("prev-outputs-section");
+      const content = document.getElementById("prev-outputs-content");
+      const prevOutputs = (EMBEDDED_DATA.previous_outputs || {})[run.id];
+
+      if (!prevOutputs || prevOutputs.length === 0) {
+        section.style.display = "none";
+        return;
+      }
+
+      section.style.display = "block";
+      // Reset to collapsed
+      content.classList.remove("open");
+      document.getElementById("prev-outputs-arrow").classList.remove("open");
+
+      // Render the files into the content area
+      content.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.style.padding = "1rem";
+
+      for (const file of prevOutputs) {
+        const fileDiv = document.createElement("div");
+        fileDiv.className = "output-file";
+
+        const header = document.createElement("div");
+        header.className = "output-file-header";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = file.name;
+        header.appendChild(nameSpan);
+        const dlBtn = document.createElement("a");
+        dlBtn.className = "dl-btn";
+        dlBtn.textContent = "Download";
+        dlBtn.download = file.name;
+        dlBtn.href = getDownloadUri(file);
+        header.appendChild(dlBtn);
+        fileDiv.appendChild(header);
+
+        const fc = document.createElement("div");
+        fc.className = "output-file-content";
+
+        if (file.type === "text") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          fc.appendChild(pre);
+        } else if (file.type === "image") {
+          const img = document.createElement("img");
+          img.src = file.data_uri;
+          img.alt = file.name;
+          fc.appendChild(img);
+        } else if (file.type === "pdf") {
+          const iframe = document.createElement("iframe");
+          iframe.src = file.data_uri;
+          fc.appendChild(iframe);
+        } else if (file.type === "xlsx") {
+          renderXlsx(fc, file.data_b64);
+        } else if (file.type === "binary") {
+          const a = document.createElement("a");
+          a.className = "download-link";
+          a.href = file.data_uri;
+          a.download = file.name;
+          a.textContent = "Download " + file.name;
+          fc.appendChild(a);
+        }
+
+        fileDiv.appendChild(fc);
+        wrapper.appendChild(fileDiv);
+      }
+
+      content.appendChild(wrapper);
+    }
+
+    function togglePrevOutputs() {
+      const content = document.getElementById("prev-outputs-content");
+      const arrow = document.getElementById("prev-outputs-arrow");
+      content.classList.toggle("open");
+      arrow.classList.toggle("open");
+    }
+
+    // ---- Feedback (saved to server -> feedback.json) ----
+    function saveCurrentFeedback() {
+      const run = EMBEDDED_DATA.runs[currentIndex];
+      const text = document.getElementById("feedback").value;
+
+      if (text.trim() === "") {
+        delete feedbackMap[run.id];
+      } else {
+        feedbackMap[run.id] = text;
+      }
+
+      // Build reviews array from map
+      const reviews = [];
+      for (const [run_id, feedback] of Object.entries(feedbackMap)) {
+        if (feedback.trim()) {
+          reviews.push({ run_id, feedback, timestamp: new Date().toISOString() });
+        }
+      }
+
+      fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviews, status: "in_progress" }),
+      }).then(() => {
+        document.getElementById("feedback-status").textContent = "Saved";
+      }).catch(() => {
+        // Static mode or server unavailable — no-op on auto-save,
+        // feedback will be downloaded on final submit
+        document.getElementById("feedback-status").textContent = "Will download on submit";
+      });
+    }
+
+    // ---- Done ----
+    function showDoneDialog() {
+      // Save current textarea to feedbackMap (but don't POST yet)
+      const run = EMBEDDED_DATA.runs[currentIndex];
+      const text = document.getElementById("feedback").value;
+      if (text.trim() === "") {
+        delete feedbackMap[run.id];
+      } else {
+        feedbackMap[run.id] = text;
+      }
+
+      // POST once with status: complete — include ALL runs so the model
+      // can distinguish "no feedback" (looks good) from "not reviewed"
+      const reviews = [];
+      const ts = new Date().toISOString();
+      for (const r of EMBEDDED_DATA.runs) {
+        reviews.push({ run_id: r.id, feedback: feedbackMap[r.id] || "", timestamp: ts });
+      }
+      const payload = JSON.stringify({ reviews, status: "complete" }, null, 2);
+      fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+      }).then(() => {
+        document.getElementById("done-overlay").classList.add("visible");
+      }).catch(() => {
+        // Server not available (static mode) — download as file
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "feedback.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        document.getElementById("done-overlay").classList.add("visible");
+      });
+    }
+
+    function closeDoneDialog() {
+      // Reset status back to in_progress
+      saveCurrentFeedback();
+      document.getElementById("done-overlay").classList.remove("visible");
+    }
+
+    // ---- Toast ----
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("visible");
+      setTimeout(() => toast.classList.remove("visible"), 2000);
+    }
+
+    // ---- Keyboard nav ----
+    document.addEventListener("keydown", (e) => {
+      // Don't capture when typing in textarea
+      if (e.target.tagName === "TEXTAREA") return;
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        navigate(-1);
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        navigate(1);
+      }
+    });
+
+    // ---- Util ----
+    function getDownloadUri(file) {
+      if (file.data_uri) return file.data_uri;
+      if (file.data_b64) return "data:application/octet-stream;base64," + file.data_b64;
+      if (file.type === "text") return "data:text/plain;charset=utf-8," + encodeURIComponent(file.content);
+      return "#";
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ---- View switching ----
+    function switchView(view) {
+      document.querySelectorAll(".view-tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+      document.querySelector(`[onclick="switchView('${view}')"]`).classList.add("active");
+      document.getElementById("panel-" + view).classList.add("active");
+    }
+
+    // ---- Benchmark rendering ----
+    function renderBenchmark() {
+      const data = EMBEDDED_DATA.benchmark;
+      if (!data) return;
+
+      // Show the tabs
+      document.getElementById("view-tabs").style.display = "flex";
+
+      const container = document.getElementById("benchmark-content");
+      const summary = data.run_summary || {};
+      const metadata = data.metadata || {};
+      const notes = data.notes || [];
+
+      let html = "";
+
+      // Header
+      html += "<h2 style='font-family: Poppins, sans-serif; margin-bottom: 0.5rem;'>Benchmark Results</h2>";
+      html += "<p style='color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.25rem;'>";
+      if (metadata.skill_name) html += "<strong>" + escapeHtml(metadata.skill_name) + "</strong> &mdash; ";
+      if (metadata.timestamp) html += metadata.timestamp + " &mdash; ";
+      if (metadata.evals_run) html += "Evals: " + metadata.evals_run.join(", ") + " &mdash; ";
+      html += (metadata.runs_per_configuration || "?") + " runs per configuration";
+      html += "</p>";
+
+      // Summary table
+      html += '<table class="benchmark-table">';
+
+      function fmtStat(stat, pct) {
+        if (!stat) return "—";
+        const suffix = pct ? "%" : "";
+        const m = pct ? (stat.mean * 100).toFixed(0) : stat.mean.toFixed(1);
+        const s = pct ? (stat.stddev * 100).toFixed(0) : stat.stddev.toFixed(1);
+        return m + suffix + " ± " + s + suffix;
+      }
+
+      function deltaClass(val) {
+        if (!val) return "";
+        const n = parseFloat(val);
+        if (n > 0) return "benchmark-delta-positive";
+        if (n < 0) return "benchmark-delta-negative";
+        return "";
+      }
+
+      // Discover config names dynamically (everything except "delta")
+      const configs = Object.keys(summary).filter(k => k !== "delta");
+      const configA = configs[0] || "config_a";
+      const configB = configs[1] || "config_b";
+      const labelA = configA.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      const labelB = configB.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      const a = summary[configA] || {};
+      const b = summary[configB] || {};
+      const delta = summary.delta || {};
+
+      html += "<thead><tr><th>Metric</th><th>" + escapeHtml(labelA) + "</th><th>" + escapeHtml(labelB) + "</th><th>Delta</th></tr></thead>";
+      html += "<tbody>";
+
+      html += "<tr><td><strong>Pass Rate</strong></td>";
+      html += "<td>" + fmtStat(a.pass_rate, true) + "</td>";
+      html += "<td>" + fmtStat(b.pass_rate, true) + "</td>";
+      html += '<td class="' + deltaClass(delta.pass_rate) + '">' + (delta.pass_rate || "—") + "</td></tr>";
+
+      // Time (only show row if data exists)
+      if (a.time_seconds || b.time_seconds) {
+        html += "<tr><td><strong>Time (s)</strong></td>";
+        html += "<td>" + fmtStat(a.time_seconds, false) + "</td>";
+        html += "<td>" + fmtStat(b.time_seconds, false) + "</td>";
+        html += '<td class="' + deltaClass(delta.time_seconds) + '">' + (delta.time_seconds ? delta.time_seconds + "s" : "—") + "</td></tr>";
+      }
+
+      // Tokens (only show row if data exists)
+      if (a.tokens || b.tokens) {
+        html += "<tr><td><strong>Tokens</strong></td>";
+        html += "<td>" + fmtStat(a.tokens, false) + "</td>";
+        html += "<td>" + fmtStat(b.tokens, false) + "</td>";
+        html += '<td class="' + deltaClass(delta.tokens) + '">' + (delta.tokens || "—") + "</td></tr>";
+      }
+
+      html += "</tbody></table>";
+
+      // Per-eval breakdown (if runs data available)
+      const runs = data.runs || [];
+      if (runs.length > 0) {
+        const evalIds = [...new Set(runs.map(r => r.eval_id))].sort((a, b) => a - b);
+
+        html += "<h3 style='font-family: Poppins, sans-serif; margin-bottom: 0.75rem;'>Per-Eval Breakdown</h3>";
+
+        const hasTime = runs.some(r => r.result && r.result.time_seconds != null);
+        const hasErrors = runs.some(r => r.result && r.result.errors > 0);
+
+        for (const evalId of evalIds) {
+          const evalRuns = runs.filter(r => r.eval_id === evalId);
+          const evalName = evalRuns[0] && evalRuns[0].eval_name ? evalRuns[0].eval_name : "Eval " + evalId;
+
+          html += "<h4 style='font-family: Poppins, sans-serif; margin: 1rem 0 0.5rem; color: var(--text);'>" + escapeHtml(evalName) + "</h4>";
+          html += '<table class="benchmark-table">';
+          html += "<thead><tr><th>Config</th><th>Run</th><th>Pass Rate</th>";
+          if (hasTime) html += "<th>Time (s)</th>";
+          if (hasErrors) html += "<th>Crashes During Execution</th>";
+          html += "</tr></thead>";
+          html += "<tbody>";
+
+          // Group by config and render with average rows
+          const configGroups = [...new Set(evalRuns.map(r => r.configuration))];
+          for (let ci = 0; ci < configGroups.length; ci++) {
+            const config = configGroups[ci];
+            const configRuns = evalRuns.filter(r => r.configuration === config);
+            if (configRuns.length === 0) continue;
+
+            const rowClass = ci === 0 ? "benchmark-row-with" : "benchmark-row-without";
+            const configLabel = config.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+
+            for (const run of configRuns) {
+              const r = run.result || {};
+              const prClass = r.pass_rate >= 0.8 ? "benchmark-delta-positive" : r.pass_rate < 0.5 ? "benchmark-delta-negative" : "";
+              html += '<tr class="' + rowClass + '">';
+              html += "<td>" + configLabel + "</td>";
+              html += "<td>" + run.run_number + "</td>";
+              html += '<td class="' + prClass + '">' + ((r.pass_rate || 0) * 100).toFixed(0) + "% (" + (r.passed || 0) + "/" + (r.total || 0) + ")</td>";
+              if (hasTime) html += "<td>" + (r.time_seconds != null ? r.time_seconds.toFixed(1) : "—") + "</td>";
+              if (hasErrors) html += "<td>" + (r.errors || 0) + "</td>";
+              html += "</tr>";
+            }
+
+            // Average row
+            const rates = configRuns.map(r => (r.result || {}).pass_rate || 0);
+            const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
+            const avgPrClass = avgRate >= 0.8 ? "benchmark-delta-positive" : avgRate < 0.5 ? "benchmark-delta-negative" : "";
+            html += '<tr class="benchmark-row-avg ' + rowClass + '">';
+            html += "<td>" + configLabel + "</td>";
+            html += "<td>Avg</td>";
+            html += '<td class="' + avgPrClass + '">' + (avgRate * 100).toFixed(0) + "%</td>";
+            if (hasTime) {
+              const times = configRuns.map(r => (r.result || {}).time_seconds).filter(t => t != null);
+              html += "<td>" + (times.length ? (times.reduce((a, b) => a + b, 0) / times.length).toFixed(1) : "—") + "</td>";
+            }
+            if (hasErrors) html += "<td></td>";
+            html += "</tr>";
+          }
+          html += "</tbody></table>";
+
+          // Per-assertion detail for this eval
+          const runsWithExpectations = {};
+          for (const config of configGroups) {
+            runsWithExpectations[config] = evalRuns.filter(r => r.configuration === config && r.expectations && r.expectations.length > 0);
+          }
+          const hasAnyExpectations = Object.values(runsWithExpectations).some(runs => runs.length > 0);
+          if (hasAnyExpectations) {
+            // Collect all unique assertion texts across all configs
+            const allAssertions = [];
+            const seen = new Set();
+            for (const config of configGroups) {
+              for (const run of runsWithExpectations[config]) {
+                for (const exp of (run.expectations || [])) {
+                  if (!seen.has(exp.text)) {
+                    seen.add(exp.text);
+                    allAssertions.push(exp.text);
+                  }
+                }
+              }
+            }
+
+            html += '<table class="benchmark-table" style="margin-top: 0.5rem;">';
+            html += "<thead><tr><th>Assertion</th>";
+            for (const config of configGroups) {
+              const label = config.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+              html += "<th>" + escapeHtml(label) + "</th>";
+            }
+            html += "</tr></thead><tbody>";
+
+            for (const assertionText of allAssertions) {
+              html += "<tr><td>" + escapeHtml(assertionText) + "</td>";
+
+              for (const config of configGroups) {
+                html += "<td>";
+                for (const run of runsWithExpectations[config]) {
+                  const exp = (run.expectations || []).find(e => e.text === assertionText);
+                  if (exp) {
+                    const cls = exp.passed ? "benchmark-delta-positive" : "benchmark-delta-negative";
+                    const icon = exp.passed ? "\u2713" : "\u2717";
+                    html += '<span class="' + cls + '" title="Run ' + run.run_number + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
+                  } else {
+                    html += "— ";
+                  }
+                }
+                html += "</td>";
+              }
+              html += "</tr>";
+            }
+            html += "</tbody></table>";
+          }
+        }
+      }
+
+      // Notes
+      if (notes.length > 0) {
+        html += '<div class="benchmark-notes">';
+        html += "<h3>Analysis Notes</h3>";
+        html += "<ul>";
+        for (const note of notes) {
+          html += "<li>" + escapeHtml(note) + "</li>";
+        }
+        html += "</ul></div>";
+      }
+
+      container.innerHTML = html;
+    }
+
+    // ---- Start ----
+    init();
+    renderBenchmark();
+  </script>
+</body>
+</html>

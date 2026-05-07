@@ -1,0 +1,135 @@
+# Double Buffer 提升性能实现指南
+
+## 什么是 Double Buffer？
+
+**Double Buffer（双缓冲）** 是一种通过"用2块内存交替搬运"，使 MTE2/MTE3 数据搬运与 Vector 计算并行的技术。本质是**内存搬运与计算并行，掩盖搬运延迟**。
+
+### 硬件流水线架构
+
+- **MTE2**：搬运工，GM → UB（数据搬入）
+- **Vector**：加工员，执行计算
+- **MTE3**：搬运工，UB → GM（数据搬出）
+
+### 时间线对比
+
+**无 Double Buffer（串行）**：
+```
+Row 0: [MTE2][Vector][MTE3]
+Row 1:                      [MTE2][Vector][MTE3]
+```
+
+**有 Double Buffer（并行）**：
+```
+Row 0: [MTE2-B0][Vector-B0][MTE3-B0]
+Row 1:          [MTE2-B1][Vector-B1][MTE3-B1]
+                  ↑ MTE2与Vector并行！
+```
+
+---
+
+## 如何实现 Double Buffer？
+
+### 1. 初始化配置
+
+使用 `TQue` 队列，并通过 `InitBuffer` 的 `num` 参数开启 Double Buffer：
+
+```cpp
+// ✅ 开启 Double Buffer：在 InitBuffer 中设置 num=2
+AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
+pipe->InitBuffer(inQueueX, 2, tileSize * sizeof(T));  // num=2 开启
+
+AscendC::TQue<AscendC::TPosition::VECOUT, 1> outQueueY;
+pipe->InitBuffer(outQueueY, 2, tileSize * sizeof(T));  // num=2 开启
+```
+
+### 2. 关键配置参数
+
+| 参数 | 作用 |
+|------|------|
+| `InitBuffer(que, num, size)` | `num=1`=单 Buffer，`num=2`=开启 Double Buffer |
+| 模板参数 `depth` | 队列深度，通常设为 1 即可，与 Double Buffer 无关 |
+
+### 3. 处理流程（单循环结构）
+
+```cpp
+// 1. Init: num=2 开启 Double Buffer
+pipe->InitBuffer(inQueueX,  2, tileSize * sizeof(T));
+pipe->InitBuffer(outQueueY, 2, tileSize * sizeof(T));
+pipe->InitBuffer(workBuf, workSize * sizeof(T));
+
+// 2. Process: 单循环结构，TQue 自动轮转
+for (int i = 0; i < totalTiles; i++) {
+    CopyIn(i);   // MTE2 异步搬运
+    Compute(i);  // Vector 计算
+    CopyOut(i);  // MTE3 异步搬出
+}
+
+// 3. CopyIn - 数据搬入
+void CopyIn(int i) {
+    LocalTensor<T> x = inQueueX.AllocTensor<T>();
+    DataCopyPad(x, xGm[i * tileSize], {1, (uint32_t)(tileSize * sizeof(T)), 0, 0}, {false, 0, 0, 0});
+    inQueueX.EnQue(x);
+}
+
+// 4. Compute - 计算
+void Compute(int i) {
+    LocalTensor<T> x = inQueueX.DeQue<T>();
+    LocalTensor<T> y = outQueueY.AllocTensor<T>();
+    Add(y, x, constTensor, tileSize);
+    outQueueY.EnQue(y);
+    inQueueX.FreeTensor(x);
+}
+
+// 5. CopyOut - 数据搬出
+void CopyOut(int i) {
+    LocalTensor<T> y = outQueueY.DeQue<T>();
+    DataCopyPad(yGm[i * tileSize], y, {1, (uint32_t)(tileSize * sizeof(T)), 0, 0});
+    outQueueY.FreeTensor(y);
+}
+```
+
+---
+
+## 重要注意事项
+
+### 1. 只有涉及 MTE 搬运的队列才需要 Double Buffer
+
+| Buffer 类型 | InitBuffer num | 说明 |
+|------------|----------------|------|
+| `TQue<VECIN>` (MTE2 搬运) | **2** | num=2 开启 |
+| `TQue<VECOUT>` (MTE3 搬运) | **2** | num=2 开启 |
+| `TBuf<VECCALC>` (纯计算) | - | 无需 Double Buffer |
+
+### 2. TQue 数量限制
+
+- 不开启 Double Buffer（num=1）：最多可申请 **8 个** TQue
+- 开启 Double Buffer（num=2）：每个 TQue 占用 2 个 buffer，最多只能申请 **4 个** TQue
+
+### 3. 异步机制
+
+| 操作 | 特性 |
+|------|------|
+| `DataCopy` | 异步 DMA，立即返回 |
+| `EnQue` | 非阻塞，标记就绪 |
+| `DeQue` | 阻塞，等待就绪 |
+
+---
+
+## 常见误区
+
+| 误区 | 正确理解 |
+|------|---------|
+| 需要手动拆成 Ping/Pong 两套代码 | 单循环 + `InitBuffer(que, 2, size)` 自动管理 |
+| depth 模板参数控制 Double Buffer | Double Buffer 由 `InitBuffer` 的 `num` 参数控制 |
+| 所有 buffer 都要 num=2 | 只有涉及 MTE 搬运的才需要 |
+
+---
+
+## 总结
+
+Double Buffer 的核心价值在于**掩盖数据搬运延迟**，通过让 MTE 搬运与 Vector 计算并行执行，显著提升整体吞吐量。实现只需要两步：
+
+1. **初始化**：设置 `InitBuffer(que, 2, size)` 中的 num=2
+2. **处理**：使用单循环结构，`TQue` 会自动管理双缓冲轮转
+
+无需手动处理 Ping/Pong 逻辑，Ascend C 会自动处理双缓冲轮转。

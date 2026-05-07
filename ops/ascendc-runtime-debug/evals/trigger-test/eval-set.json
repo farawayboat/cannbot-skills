@@ -1,0 +1,78 @@
+[
+  {
+    "query": "我的算子运行时报错161002，怎么解决？",
+    "should_trigger": true
+  },
+  {
+    "query": "aclnn执行返回361001错误码，这是什么问题？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子跑着跑着卡死了，完全没有响应，帮我看下",
+    "should_trigger": true
+  },
+  {
+    "query": "运行算子超时了，超过了30秒还没返回结果",
+    "should_trigger": true
+  },
+  {
+    "query": "怎么解析plog日志？算子执行失败了需要定位问题",
+    "should_trigger": true
+  },
+  {
+    "query": "Tiling失败报错kernel not found，环境变量都配了",
+    "should_trigger": true
+  },
+  {
+    "query": "运行时出现内存越界，算子直接crash了",
+    "should_trigger": true
+  },
+  {
+    "query": "程序挂起不动了，怀疑是运行时死锁问题",
+    "should_trigger": true
+  },
+  {
+    "query": "561001错误码是啥意思？算子跑不起来",
+    "should_trigger": true
+  },
+  {
+    "query": "环境变量配置问题导致算子运行时找不到kernel",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我写一个Add算子的Ascend C实现",
+    "should_trigger": false
+  },
+  {
+    "query": "这段Ascend C代码编译报错，帮我看看语法问题",
+    "should_trigger": false
+  },
+  {
+    "query": "如何优化我的算子性能？现在太慢了",
+    "should_trigger": false
+  },
+  {
+    "query": "编译时报undefined symbol错误",
+    "should_trigger": false
+  },
+  {
+    "query": "Ascend C的API文档在哪看？",
+    "should_trigger": false
+  },
+  {
+    "query": "帮我review一下这个算子代码的质量",
+    "should_trigger": false
+  },
+  {
+    "query": "算子计算结果不对，逻辑好像有问题",
+    "should_trigger": false
+  },
+  {
+    "query": "怎么安装CANN开发环境？",
+    "should_trigger": false
+  },
+  {
+    "query": "算子编译通过但我想重构代码结构",
+    "should_trigger": false
+  }
+]

@@ -1,0 +1,49 @@
+当数据不是 32 字节对齐时，不能使用 DataCopy，需要使用 DataCopyPad。
+
+## 核心结论
+
+**DataCopy 要求 32 字节对齐**，非对齐会导致数据错误。非对齐场景必须使用 DataCopyPad。
+
+## 对齐要求
+
+| 数据类型 | 对齐元素数 | 最小对齐字节数 |
+|---------|-----------|--------------|
+| half (2 bytes) | 16 | 32 |
+| float (4 bytes) | 8 | 32 |
+| int32_t (4 bytes) | 8 | 32 |
+
+## 解决方案：使用 DataCopyPad
+
+DataCopyPad 可以自动处理非对齐场景，示例代码：
+
+```cpp
+// 非对齐 CopyIn，不关心填充值
+// cols=5 (FP32)，blockLen=20字节，非对齐
+AscendC::DataCopyParams copyParams{1, cols * sizeof(float), 0, 0};
+AscendC::DataCopyPadParams padParams{false, 0, 0, 0};
+AscendC::DataCopyPad(xLocal, xGm, copyParams, padParams);
+```
+
+如果需要指定填充值：
+
+```cpp
+uint32_t padElements = paddedCols - cols;
+AscendC::DataCopyPadExtParams<float> padParams{true, 0, padElements, 0.0f};
+AscendC::DataCopyExtParams copyParams{1, cols * sizeof(float), 0, 0, 0};
+AscendC::DataCopyPad(xLocal, xGm, copyParams, padParams);
+```
+
+CopyOut（UB → GM）也自动处理非对齐：
+
+```cpp
+AscendC::DataCopyParams copyParams{1, cols * sizeof(float), 0, 0};
+AscendC::DataCopyPad(yGm, yLocal, copyParams);
+```
+
+## 最佳实践
+
+**优先使用 DataCopyPad**，因为：
+1. 自动处理非对齐，无需手动判断
+2. CopyIn 和 CopyOut 都适用
+3. 对齐场景下性能差异可忽略
+4. Tiling 设计时可能产生非对齐的 tile 大小

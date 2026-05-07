@@ -1,0 +1,104 @@
+我来为您提供完整的排查指南：
+
+---
+
+# 错误码 361001 排查指南
+
+## 错误概述
+
+**错误码**: 361001  
+**宏定义**: `ACLNN_ERR_RUNTIME_ERROR`  
+**含义**: API 内部调用 NPU runtime 接口异常
+
+---
+
+## 快速排查步骤
+
+### Step 1: 获取详细错误信息
+
+```cpp
+aclnnStatus status = aclnnXxxGetWorkspaceSize(...);
+if (status != ACLNN_SUCCESS) {
+    const char* error_msg = aclGetRecentErrMsg();
+    printf("Error code: %d, Message: %s\n", status, error_msg);
+}
+```
+
+### Step 2: 查看运行时日志
+
+```bash
+# 查看 plog 日志
+ls $HOME/ascend/log/debug/plog/plog-pid_*.log
+
+# 或开启日志打屏
+export ASCEND_SLOG_PRINT_TO_STDOUT=1
+```
+
+---
+
+## 常见原因及解决方案
+
+### 1. SEL dtype 条目缺失
+
+**症状**: 特定 dtype 返回 361001
+
+**检查 `tiling_key.h`**:
+```cpp
+// 错误：只声明了 float32
+ASCENDC_TPL_DATATYPE_DECL(DTYPE, C_DT_FLOAT)
+
+// 正确：声明全部支持的 dtype
+ASCENDC_TPL_DATATYPE_DECL(DTYPE, C_DT_FLOAT, C_DT_FLOAT16, C_DT_BF16, ASCENDC_TPL_INPUT(0))
+```
+
+### 2. 算子二进制包未安装
+
+```bash
+# 检查算子是否已安装
+ls $ASCEND_OPP_PATH/vendors/<vendor_name>/op_impl/ai_core/tbe/op_api/lib/
+
+# 检查环境变量
+echo $ASCEND_OPP_PATH
+export LD_LIBRARY_PATH=$ASCEND_OPP_PATH/vendors/<vendor_name>/op_api/lib/:$LD_LIBRARY_PATH
+```
+
+### 3. 多版本 vendor 包冲突
+
+```bash
+# 列出所有安装位置
+find $ASCEND_OPP_PATH/vendors/ -maxdepth 2 -type d
+find $ASCEND_HOME_PATH/vendors/ -maxdepth 2 -type d
+
+# 清理冲突后重新安装
+rm -rf $ASCEND_OPP_PATH/vendors/<vendor_name>/
+bash build.sh
+```
+
+### 4. TilingKey 与 SEL 不匹配
+
+验证 JSON 包含正确的 kernelList：
+```bash
+cat build/op_kernel/<op_name>_<arch>.json | python3 -c "
+import json, sys
+data = json.load(sys.stdin)
+for k in data.get('kernelList', []):
+    print(f'suffix={k[\"suffix\"]}')"
+# 应看到 _0 (fp32), _1 (fp16), _27 (bf16)
+```
+
+---
+
+## 调试流程图
+
+```
+361001 错误
+    │
+    ├─ aclGetRecentErrMsg() 获取详情
+    │
+    ├─ 特定 dtype 失败 → 检查 SEL dtype 条目
+    ├─ 特定 shape 失败 → 检查 TilingKey 匹配
+    ├─ 所有调用失败 → 检查算子安装
+    └─ 更新后失败 → 检查 vendor 包冲突
+```
+
+如需更详细的调试流程，可参考项目中的 `ops/ascendc-runtime-debug` skill 文档。

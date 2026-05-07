@@ -1,0 +1,78 @@
+# TBuf 和 TQue 区别与选择指南
+
+## 核心区别
+
+| 特性 | TBuf | TQue |
+|------|------|------|
+| **用途** | 纯计算缓冲区 | 需要队列管理的缓冲区（MTE 搬运相关） |
+| **内存分配** | 每次 InitBuffer 只分配一块内存 | 支持 EnQue/DeQue 队列操作 |
+| **Tensor 获取** | `Get<T>()` | `AllocTensor<T>()` + `EnQue()` |
+| **Tensor 释放** | 无需手动释放 | 需要手动调用 `FreeTensor()` |
+| **Double Buffer** | 不支持 | 支持（通过 InitBuffer 的 num 参数） |
+
+---
+
+## 什么时候用哪个？
+
+### 使用 TQue 的场景
+
+**需要与 Vector 并行、需要 EnQue/DeQueue 管理的场景**：
+
+1. **MTE2 搬运缓冲区**（GM → UB）
+2. **MTE3 搬运缓冲区**（UB → GM）
+3. **需要 Double Buffer 流水线并行**
+
+```cpp
+// TQue：需要队列管理（MTE 搬运相关）
+AscendC::TQue<AscendC::TPosition::VECIN, 1> inQueueX;
+pipe->InitBuffer(inQueueX, 2, bufferSize);  // num=2 开启 Double Buffer
+
+AscendC::LocalTensor<half> x = inQueueX.AllocTensor<half>();
+// DataCopyPad(x, xGm, ...);
+inQueueX.EnQue(x);
+// ...
+AscendC::LocalTensor<half> xLocal = inQueueX.DeQue<half>();
+inQueueX.FreeTensor(xLocal);
+```
+
+### 使用 TBuf 的场景
+
+**纯 Vector 计算、不涉及 MTE 搬运的缓冲区**：
+
+1. **中间计算结果缓存**
+2. **临时变量存储**
+3. **不需要队列管理的场景**
+
+```cpp
+// TBuf：纯计算缓冲区
+AscendC::TBuf<AscendC::TPosition::VECCALC> workBuf;
+pipe->InitBuffer(workBuf, bufferSize);
+
+// 使用 Get<T>() 获取 Tensor，无需释放
+AscendC::LocalTensor<float> work = workBuf.Get<float>();
+// ... 计算逻辑 ...
+// 无需 FreeTensor
+```
+
+---
+
+## 选择决策表
+
+| 场景 | 推荐类型 | 说明 |
+|-----|---------|------|
+| MTE2/MTE3 搬运缓冲区 | `TQue<VECIN/VECOUT>` | 需要与 Vector 并行，需要 EnQue/DeQue |
+| 纯 Vector 计算缓冲区 | `TBuf<VECCALC>` | 不涉及 MTE 搬运，用 `Get<T>()` 获取 |
+| Double Buffer 流水线并行 | `TQue` + `InitBuffer(que, 2, size)` | 在 InitBuffer 中设置 num=2 开启 |
+
+---
+
+## 注意事项
+
+1. **TQue 数量限制**：
+   - 不开启 Double Buffer（num=1）：最多可申请 8 个 TQue
+   - 开启 Double Buffer（num=2）：每个 TQue 占用 2 个 buffer，最多只能申请 4 个 TQue
+
+2. **depth 模板参数**：
+   - `depth=1`（默认）：非 Tensor 原地操作，编译器有特殊优化
+   - `depth=0`：Tensor 原地操作需要设置
+   - `depth` 与 Double Buffer 无关，Double Buffer 由 `InitBuffer` 的 `num` 参数控制

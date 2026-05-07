@@ -1,0 +1,46 @@
+---
+
+## 错误码 161001 解答
+
+### 错误信息
+
+| 项目 | 内容 |
+|------|------|
+| **错误码** | 161001 |
+| **宏名称** | `ACLNN_ERR_PARAM_NULLPTR` |
+| **含义** | 参数校验错误，参数中存在非法的 nullptr |
+
+### 问题原因
+
+调用 aclnn API 时，传入的参数中包含空指针（nullptr），导致参数校验失败。
+
+常见触发场景：
+- 输入/输出 tensor 指针为 nullptr
+- workspace 指针为 nullptr（当 workspaceSize > 0 时）
+- aclOpExecutor 指针为 nullptr
+
+### 解决方案
+
+**Step 1: 获取详细错误信息**
+
+```cpp
+aclnnStatus status = aclnnXxxGetWorkspaceSize(...);
+if (status != ACLNN_SUCCESS) {
+    const char* error_msg = aclGetRecentErrMsg();
+    printf("Error: %s\n", error_msg);
+}
+```
+
+**Step 2: 检查所有参数**
+
+1. 确认所有输入/输出 tensor 已正确创建且指针非空
+2. 如果 workspaceSize > 0，确认 workspace 已分配
+3. 确认 aclOpExecutor 创建成功
+
+**Step 3: 使用 UT 调试**
+
+无需 NPU 设备，在 Host 层使用 `ascendc-ut-generator` 技能生成参数校验测试，快速定位具体参数问题。
+
+---
+
+请授权写入权限以保存输出文件。

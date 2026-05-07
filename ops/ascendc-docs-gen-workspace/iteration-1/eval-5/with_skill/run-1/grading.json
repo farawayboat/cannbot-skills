@@ -1,0 +1,31 @@
+{
+  "eval_id": 5,
+  "expectations": [
+    {
+      "text": "包含任务拆分",
+      "passed": true,
+      "evidence": "包含任务拆分章节"
+    },
+    {
+      "text": "包含里程碑",
+      "passed": true,
+      "evidence": "包含3个里程碑"
+    },
+    {
+      "text": "包含进度跟踪",
+      "passed": true,
+      "evidence": "包含进度跟踪表格"
+    },
+    {
+      "text": "包含迭代目标",
+      "passed": true,
+      "evidence": "包含迭代一/二/三目标"
+    }
+  ],
+  "summary": {
+    "pass_rate": 1.0,
+    "passed": 4,
+    "failed": 0,
+    "total": 4
+  }
+}

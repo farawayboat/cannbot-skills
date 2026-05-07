@@ -1,0 +1,36 @@
+{
+  "eval_id": 2,
+  "expectations": [
+    {
+      "text": "输出内容充实",
+      "passed": true,
+      "evidence": "输出长度: 1282 字符 (要求 >= 100)"
+    },
+    {
+      "text": "包含预期内容",
+      "passed": false,
+      "evidence": "未找到预期关键词"
+    },
+    {
+      "text": "应提及卡死/挂起相关排查",
+      "passed": true,
+      "evidence": "检查是否包含: 卡死"
+    },
+    {
+      "text": "应提及日志分析",
+      "passed": true,
+      "evidence": "检查是否包含: plog"
+    },
+    {
+      "text": "应提供具体排查步骤",
+      "passed": true,
+      "evidence": "检查是否包含: 排查"
+    }
+  ],
+  "summary": {
+    "pass_rate": 0.8,
+    "passed": 4,
+    "failed": 1,
+    "total": 5
+  }
+}

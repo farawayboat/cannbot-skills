@@ -1,0 +1,93 @@
+{
+  "skill_name": "ascendc-api-best-practices",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "DataCopy 怎么用？我想把 GM 的数据复制到 UB",
+      "expected_output": "提供 DataCopy API 的使用方法，包括参数说明和代码示例",
+      "files": [],
+      "expectations": [
+        "提到 DataCopy API",
+        "说明源地址和目标地址参数",
+        "提到 32 字节对齐要求"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我的算子报错了，说 repeatTimes 超出限制怎么办？repeatTimes=300",
+      "expected_output": "提供解决 repeatTimes 超出 255 限制的方法",
+      "files": [],
+      "expectations": [
+        "说明 repeatTimes 最大为 255",
+        "提供分批处理的解决方案",
+        "提到分批处理的代码示例"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我的数据不是 32 字节对齐的，怎么用 DataCopy？",
+      "expected_output": "提供处理非对齐数据的正确方法",
+      "files": [],
+      "expectations": [
+        "指出 DataCopy 要求 32 字节对齐",
+        "推荐使用 DataCopyPad API",
+        "提到 Padding 参数的使用"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Ascend C 的 Cast API 怎么用于 FP16 和 FP32 之间的转换？",
+      "expected_output": "解释 Cast API 在混合精度计算中的使用",
+      "files": [],
+      "expectations": [
+        "说明 Cast API 的作用",
+        "提到数据类型转换",
+        "涉及精度损失注意事项"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Softmax 算子中 ReduceMax 和 ReduceSum 怎么配合使用？",
+      "expected_output": "提供 Softmax 实现中归约操作的使用指南",
+      "files": [],
+      "expectations": [
+        "说明 ReduceMax 用于找到最大值",
+        "说明 ReduceSum 用于计算指数和",
+        "提到数据类型的处理"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "TBuf 和 TQue 有什么区别？什么时候用哪个？",
+      "expected_output": "解释 Buffer 管理 API 的区别和使用场景",
+      "files": [],
+      "expectations": [
+        "说明 TBuf 用于 UB 上的临时缓冲区",
+        "说明 TQue 用于同步队列",
+        "提到 Double Buffer 场景"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "为什么 GetValue 和 SetValue 不推荐使用？",
+      "expected_output": "解释这些 API 的性能问题和替代方案",
+      "files": [],
+      "expectations": [
+        "指出效率极低的问题",
+        "推荐使用 DataCopyPad 替代",
+        "说明使用场景限制"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "如何实现 Double Buffer 来提升性能？",
+      "expected_output": "提供 Double Buffer 的实现方法和注意事项",
+      "files": [],
+      "expectations": [
+        "说明 Double Buffer 的原理",
+        "提供 TBuf 和 TQue 的配合使用",
+        "提到性能提升的关键点"
+      ]
+    }
+  ]
+}

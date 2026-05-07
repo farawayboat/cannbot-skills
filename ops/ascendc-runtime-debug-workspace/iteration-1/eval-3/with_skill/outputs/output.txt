@@ -1,0 +1,57 @@
+我需要写入权限才能保存输出文件。在等待授权期间，以下是完整的解决方案内容：
+
+---
+
+## 错误码 361001 (Kernel 查找失败) 定位与解决方案
+
+### 错误码说明
+
+| 状态码名称 | 状态码值 | 说明 |
+|-----------|---------|------|
+| ACLNN_ERR_RUNTIME_ERROR | 361001 | API内部调用npu runtime接口异常 |
+
+> **重要区分**: 如果错误信息明确显示"Kernel 查找失败"，错误码应为 **561003** (ACLNN_ERR_INNER_FIND_KERNEL_ERROR)，请参考下方的扩展说明。
+
+---
+
+### Step 1: 获取详细错误信息
+
+```cpp
+aclnnStatus status = aclnnXxxGetWorkspaceSize(...);
+if (status != ACLNN_SUCCESS) {
+    const char* error_msg = aclGetRecentErrMsg();
+    printf("Error code: %d, Message: %s\n", status, error_msg);
+}
+```
+
+### Step 2: 开启日志调试
+
+```bash
+# 方法1: plog 日志
+ls $HOME/ascend/log/debug/plog/plog-pid_*.log
+
+# 方法2: 日志打屏
+export ASCEND_SLOG_PRINT_TO_STDOUT=1
+```
+
+### Step 3: 常见原因排查
+
+1. **环境变量配置问题**: 检查 `ASCEND_OPP_PATH` 和 `LD_LIBRARY_PATH`
+2. **算子二进制包未安装**: 检查 `vendors/<vendor_name>/op_impl/ai_core/tbe/op_api/lib/`
+3. **SOC 版本不匹配**: 用 `npu-smi info` 确认设备版本
+4. **输入类型不匹配**: 检查 dtype/shape 是否在原型库支持范围内
+
+---
+
+### 如果是 Kernel 查找失败 (错误码 561003)
+
+详细排查步骤：
+
+1. **检查 TilingKey/SEL 匹配**: 查看 `build/op_kernel/*.json` 中的 kernelList
+2. **检查 SEL dtype 条目**: 确保 `tiling_key.h` 声明了所有需要的 dtype
+3. **检查多版本 vendor 包冲突**: 清理 `$ASCEND_OPP_PATH/vendors/` 和 `$ASCEND_HOME_PATH/vendors/`
+4. **清理编译缓存**: `rm -rf build/ $HOME/atc_data/kernel_cache/`
+
+---
+
+请授权写入文件以保存完整输出。

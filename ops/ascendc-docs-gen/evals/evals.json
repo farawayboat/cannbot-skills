@@ -1,0 +1,44 @@
+{
+  "skill_name": "ascendc-docs-gen",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "使用ascendc-docs-gen完成一个典型任务",
+      "expected_output": "成功完成任务，输出符合预期格式",
+      "assertions": [
+        {
+          "text": "输出内容充实",
+          "type": "length",
+          "value": 100
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "验证ascendc-docs-gen的基本功能",
+      "expected_output": "功能正常工作，输出正确",
+      "assertions": [
+        {
+          "text": "输出内容充实",
+          "type": "length",
+          "value": 100
+        }
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "测试ascendc-docs-gen的边界情况",
+      "expected_output": "正确处理边界情况",
+      "assertions": [
+        {
+          "text": "输出内容充实",
+          "type": "length",
+          "value": 100
+        }
+      ],
+      "files": []
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "eval_id": 2,
+  "eval_name": "eval-2",
+  "prompt": "验证ascendc-docs-gen的基本功能",
+  "assertions": [
+    {
+      "text": "输出内容充实",
+      "type": "length",
+      "value": 100
+    }
+  ]
+}

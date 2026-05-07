@@ -1,0 +1,22 @@
+{
+  "eval_id": 5,
+  "eval_name": "eval-5",
+  "prompt": "算子运行时出现内存越界异常，如何通过环境变量配置来调试定位问题？",
+  "assertions": [
+    {
+      "text": "应提及内存越界",
+      "type": "contains",
+      "value": "内存"
+    },
+    {
+      "text": "应提及环境变量",
+      "type": "contains",
+      "value": "环境变量"
+    },
+    {
+      "text": "应提供调试建议",
+      "type": "contains",
+      "value": "调试"
+    }
+  ]
+}

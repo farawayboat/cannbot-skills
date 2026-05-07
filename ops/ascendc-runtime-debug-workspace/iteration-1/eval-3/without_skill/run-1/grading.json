@@ -1,0 +1,31 @@
+{
+  "eval_id": 3,
+  "expectations": [
+    {
+      "text": "输出内容充实",
+      "passed": true,
+      "evidence": "输出长度: 1820 字符 (要求 >= 100)"
+    },
+    {
+      "text": "包含预期内容",
+      "passed": false,
+      "evidence": "未找到预期关键词"
+    },
+    {
+      "text": "应识别Kernel相关错误",
+      "passed": true,
+      "evidence": "检查是否包含: Kernel"
+    },
+    {
+      "text": "应提供解决方案",
+      "passed": true,
+      "evidence": "检查是否包含: 解决"
+    }
+  ],
+  "summary": {
+    "pass_rate": 0.75,
+    "passed": 3,
+    "failed": 1,
+    "total": 4
+  }
+}
