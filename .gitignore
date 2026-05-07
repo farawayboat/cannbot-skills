@@ -1,5 +1,9 @@
 **/build/
 **/build-*/
+**/build_ut/
 __pycache__/
 **/__pycache__/
 *.pyc
+plugins-official/ops-direct-invoke/.opencode/
+plugins-official/ops-direct-invoke/.trae/
+plugins-official/ops-registry-invoke/.opencode/
