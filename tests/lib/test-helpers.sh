@@ -1268,13 +1268,15 @@ validate_semver() {
     fi
 }
 
-# Compute SHA256 hash of a file (just the first 16 chars for brevity)
+# Compute normalized hash of a file (git hash-object, first 16 chars)
+# Uses git hash-object to ensure consistent hashes across environments
+# regardless of autocrlf / line-ending differences.
 # Usage: compute_file_hash "/path/to/file"
 # Returns: short hash string
 compute_file_hash() {
     local file="$1"
     if [ -f "$file" ]; then
-        sha256sum "$file" | cut -c1-16
+        git -C "$SKILLS_DIR" hash-object "$file" 2>/dev/null | cut -c1-16 || echo "MISSING"
     else
         echo "MISSING"
     fi

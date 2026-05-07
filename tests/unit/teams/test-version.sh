@@ -56,7 +56,7 @@ build_skill_hashes() {
     [ -f "$MARKETPLACE_JSON" ] || return
 
     python3 <<PYEOF
-import hashlib, json, os, sys
+import json, os, subprocess, sys
 
 marketplace = json.load(open("${MARKETPLACE_JSON}"))
 skills_packages = {}
@@ -81,8 +81,12 @@ for dep_name in team_entry.get("dependencies", []):
         skill_file = os.path.normpath(
             os.path.join("${SKILLS_DIR}", source, skill_dir, "SKILL.md"))
         if os.path.isfile(skill_file):
-            h = hashlib.sha256(open(skill_file, 'rb').read()).hexdigest()[:16]
-            print(f"{skill_dir}:{h}")
+            r = subprocess.run(
+                ["git", "-C", "${SKILLS_DIR}", "hash-object", skill_file],
+                capture_output=True, text=True)
+            if r.returncode == 0:
+                h = r.stdout.strip()[:16]
+                print(f"{skill_dir}:{h}")
 PYEOF
 }
 
