@@ -72,7 +72,7 @@
     {
       "name": "torch-npugraph-ex-skills",
       "description": "PyTorch 昇腾 NPU npugraph_ex Skills（6 个）。覆盖图模式知识、代码模板、问题分诊、编译错误、运行时错误和自定义算子入图。",
-      "source": "./torch/skills",
+      "source": "./graph",
       "strict": false,
       "version": "1.0.0",
       "author": {

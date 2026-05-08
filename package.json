@@ -7,7 +7,7 @@
     ".opencode/plugins/cannbot.js",
     ".claude-plugin/marketplace.json",
     "ops/skills",
-    "torch/skills",
+    "graph",
     "plugins-official"
   ]
 }

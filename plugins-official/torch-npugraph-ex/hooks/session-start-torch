@@ -11,16 +11,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 PLUGIN_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 if [ -d "${PLUGIN_ROOT}/skills" ]; then
-  TORCH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
-elif [ -d "${PLUGIN_ROOT}/../../torch/skills" ]; then
-  TORCH_SKILLS_DIR="$(cd "${PLUGIN_ROOT}/../../torch/skills" && pwd)"
+  GRAPH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
+elif [ -d "${PLUGIN_ROOT}/../../graph" ]; then
+  GRAPH_SKILLS_DIR="$(cd "${PLUGIN_ROOT}/../../graph" && pwd)"
 else
-  TORCH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
+  GRAPH_SKILLS_DIR="${PLUGIN_ROOT}/skills"
 fi
+TORCH_SKILLS_DIR="$GRAPH_SKILLS_DIR"
 
 # Claude Code sources $CLAUDE_ENV_FILE before every Bash command, so this
-# makes `$TORCH_SKILLS_DIR` usable in LLM-issued shell commands.
+# makes the skills directory usable in LLM-issued shell commands.
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
+  printf 'export GRAPH_SKILLS_DIR=%q\n' "$GRAPH_SKILLS_DIR" >> "$CLAUDE_ENV_FILE"
   printf 'export TORCH_SKILLS_DIR=%q\n' "$TORCH_SKILLS_DIR" >> "$CLAUDE_ENV_FILE"
 fi
 
@@ -37,7 +39,7 @@ path_guide="## CANNBot Installation Paths (torch-npugraph-ex)
 This plugin provides a primary Claude conversation entry, not an @mention subagent. It loads orchestration rules from AGENTS.md and routes work through the Torch skills.
 
 All relative references in this document resolve to absolute paths:
-- \`torch/skills/\` → \`${TORCH_SKILLS_DIR}/\`
+- \`graph/\` → \`${GRAPH_SKILLS_DIR}/\`
 
 Documentation caches referenced by the skills are user-level caches:
 - TorchAir docs → \`~/.cache/torchair-docs/docs/zh/\`

@@ -30,7 +30,8 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const TEAMS_DIR = path.join(REPO_ROOT, 'plugins-official');
 const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
 const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops/skills');
-const SHARED_SKILLS_DIRS = [SHARED_SKILLS_DIR, path.join(REPO_ROOT, 'torch/skills')];
+const GRAPH_SKILLS_DIR = path.join(REPO_ROOT, 'graph');
+const SHARED_SKILLS_DIRS = [SHARED_SKILLS_DIR, GRAPH_SKILLS_DIR];
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';
