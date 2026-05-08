@@ -47,8 +47,6 @@
 /plugin install ops-direct-invoke@cannbot
 # 或安装 PyPTO 算子开发
 /plugin install pypto-op-orchestrator@cannbot
-# 或安装 PyTorch NPU npugraph_ex 图模式助手
-/plugin install torch-npugraph-ex@cannbot
 # 激活插件（加载 Skills/Agents/Hooks）
 /reload-plugins
 # 触发初始化：以下任一方式均可（注入 CANNBot 上下文）
@@ -74,12 +72,9 @@ opencode plugin cannbot@git+https://gitcode.com/cann/skills.git -g
 
 | Team | Agents | Skills |
 |------|--------|--------|
-| `all` | 8 | 31 |
+| `all` | 8 | 25 |
 | `ops-direct-invoke`（默认） | 3 | 11 |
 | `pypto-op-orchestrator` | 3 | 8 |
-| `torch-npugraph-ex` | 0 | 6 |
-
-> `torch-npugraph-ex` 的 `Agents=0` 表示没有 `@mention` subagent；其主入口通过 Claude `SessionStart` hook 注入当前主对话上下文。安装后执行 `/reload-plugins`，再新开会话或 `/clear` 即可生效。
 
 也可让 OpenCode 自动安装：
 ```bash
@@ -168,8 +163,6 @@ skills/
 │       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
 │           ├── model-infer-optimize/   # 工作流入口 Skill
 │           └── hooks/                  # Hook 约束脚本
-├── torch/                 # PyTorch 昇腾 NPU 图模式
-│   └── skills/            # npugraph_ex 图模式技能模块
 └── tests/                 # 自动化测试框架
 ```
 
