@@ -58,7 +58,7 @@
       "description": "Ascend C 代码审查 Skills（2 个）。代码审查规范和 API 文档检索。",
       "source": "./ops",
       "strict": false,
-      "version": "1.0.0",
+      "version": "1.1.0",
       "author": {
         "name": "CANNBot"
       },
@@ -73,7 +73,7 @@
       "name": "ops-direct-invoke",
       "source": "./plugins-official/ops-direct-invoke",
       "description": "Ascend C Kernel 直调算子开发 Team。含完整工作流（设计→实现→审查→性能验收）、3 个专业 Agent 和工程模板。",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "author": {
         "name": "CANNBot"
       },
