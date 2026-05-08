@@ -14,8 +14,6 @@
 | | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENTS.md | `operators/{operator_name}/docs/` |
 | | | | | | aclnn{OperatorName}.md | `operators/{operator_name}/docs/` |
 | | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `operators/{operator_name}/docs/` |
-| | 1.4 测试设计 | - | 设计测试用例（与1.3并行） | REQUIREMENTS.md | TEST.md | `operators/{operator_name}/docs/` |
-| | | | | | 测试用例.csv + 覆盖度报告 | `operators/{operator_name}/tests/st/testcases/` |
 | **第一阶段：设计** | CP1 后并行 | **黑盒用例设计** | 黑盒用例设计 | REQUIREMENTS.md + aclnn{OperatorName}.md + DESIGN.md | TEST.md + 黑盒用例 + 覆盖报告 | `operators/{operator_name}/docs/` + `operators/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `operators/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
@@ -107,13 +105,17 @@ TEST.md
 │   │       ├── L0_test_cases.csv
 │   │       ├── L1_test_cases.csv
 │   │       └── L*_coverage_report.yaml
- │   └── reports/                           # 中间态报告
+│   ├── whitebox/
+│   │   ├── cases.json
+│   │   └── test_{op_name}.py
+│   └── reports/                           # 中间态报告
 │       ├── iter1-integration-report.md    # 迭代一联调
 │       ├── iter1-acceptance-report.md     # 迭代一验收
 │       ├── iter2-integration-report.md
 │       ├── iter2-acceptance-report.md
-│       └── iter3-integration-report.md
-│       └── iter3-acceptance-report.md
+│       ├── iter3-integration-report.md
+│       ├── iter3-acceptance-report.md
+│       └── test-branches-merge-exec-report.md
 ├── issues/                              # 问题解决记录
 │   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
 │   └── ...
