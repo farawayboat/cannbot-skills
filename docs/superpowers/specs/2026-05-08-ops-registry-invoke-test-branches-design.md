@@ -52,75 +52,70 @@
 
 ```mermaid
 graph LR
-    A["阶段一<br/>需求与设计"] -->|⛔ CP1确认| B["阶段二<br/>开发"]
-    B -->|⛔ CP2确认| C["阶段三<br/>验收"]
+    A["阶段一<br/>需求与设计"] --> CP1{"⛔ CP1确认"}
+    CP1 --> B["阶段二<br/>开发"]
+    B --> CP2{"⛔ CP2确认"}
+    B1["C-Whitebox<br/>ascendc-whitebox-design"]
+    A1["1.4B 黑盒用例<br/>ascendc-st-design"] --> T["测试分支汇合"]
+    B1 --> T
+    T --> C["阶段三<br/>验收"]
     C -->|⚪ CP3确认| D["3.1 性能验收"]
     C -->|跳过| E["阶段四<br/>上库"]
     D -->|⚪ CP4确认| E
     E -->|⚪ CP5确认| F["✅ 完成"]
 
-    A -.新增.-> A1["1.4B 黑盒用例<br/>ascendc-st-design"]
-    A1 -->|通过后进入 CP1确认| B
+    CP1 -.新增并行.-> A1
     A1 -.未通过回到.-> A
-    B -.新增.-> B1["C-Whitebox<br/>ascendc-whitebox-design"]
-    B1 -->|通过后进入 CP2确认| C
+    CP2 -.新增.-> B1
     B1 -.未通过回到.-> B
 
     style A1 fill:#dcfce7
     style B1 fill:#dcfce7
+    style T fill:#dcfce7
     style F fill:#4caf50
 ```
 
 **图例**：⛔ 必需确认  ⚪ 可选确认  绿色为新增测试分支
 
-流程图文件：
-
-- SVG: `2026-05-08-ops-registry-invoke-test-branches-flow.svg`
-- PNG: `2026-05-08-ops-registry-invoke-test-branches-flow.png`
-
-![ops-registry-invoke 测试分支工作流](2026-05-08-ops-registry-invoke-test-branches-flow.png)
-
 ### 阶段一：需求与设计
 
-`1.4 测试设计` 调整为 `1.4B 黑盒用例设计`，进入条件从“CP1 用户确认通过”调整为“`1.3 方案设计` 完成，且可读取 `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md`”。
+`1.4 测试设计` 调整为 `1.4B 黑盒用例设计`，进入条件为“CP1 用户确认通过，且可读取 `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md`”。黑盒分支与阶段二开发并行执行，不阻塞阶段二启动。
 
 并行关系：
 
 ```text
-1.3 方案设计完成
-  ├─ 1.3R 方案评审
+CP1 用户确认通过
+  ├─ 阶段二开发
   └─ 1.4B 黑盒用例设计
 ```
 
-CP2 前置条件：
+阶段三验收入口前置条件：
 
-- `1.3R` 方案评审报告状态为 `✅通过`。
 - `1.4B` 黑盒用例设计完成，生成 `docs/TEST.md` 和 `tests/st/testcases/`。
-- 如 `1.3R` 失败导致 `DESIGN.md` 修订，必须重跑或修订 `1.4B`，确保 TEST 与最终 DESIGN 一致。
+- `C-Whitebox` 白盒设计与用例生成完成。
+- 如阶段一或阶段二修订导致 `DESIGN.md` 或源码变化，必须重跑或修订对应测试分支，确保黑盒、白盒与最终设计和代码一致。
 
 ### 阶段二：开发
 
-在迭代三 `A1-Main 全功能实现` 编译通过后新增 `C-Whitebox` 分支：
+CP2 用户确认通过后新增 `C-Whitebox` 分支：
 
 ```text
-迭代三 A1-Main 编译通过
-  ├─ A2 全覆盖 UT
-  ├─ B C++ 全量 ST 用例开发
+CP2 用户确认通过
   └─ C-Whitebox 白盒设计与用例生成
 ```
 
 `C-Whitebox` 调用 `ascendc-whitebox-design`，并在主 workflow 的任务参数中明确声明“执行完整白盒流程”，允许继续生成 `cases.json`、`coverage_report.json`、`review_report.json` 和 `test_{op}.py`。该声明等价于 `ascendc-whitebox-design` Step 4 闸门的显式跳过条件，避免子流程在 Step 4 停住。
 
-汇合验证前置条件从：
+阶段三验收入口从：
 
 ```text
-A1-Main 编译通过 + A2 UT 通过 + B 用例开发完成
+CP2 用户确认通过
 ```
 
 扩展为：
 
 ```text
-A1-Main 编译通过 + A2 UT 通过 + B 用例开发完成 + C-Whitebox 完成
+CP2 用户确认通过 + 1.4B 黑盒用例完成 + C-Whitebox 完成
 ```
 
 ## Agent 场景设计
@@ -194,9 +189,9 @@ operators/{operator_name}/tests/whitebox/
 
 | 阶段 | 分支 | 输入 | 输出 |
 |---|---|---|---|
-| 阶段一 | 1.4B 黑盒用例设计 | `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md` | `TEST.md`、`tests/st/design/`、`tests/st/testcases/` |
-| 阶段二 | C-Whitebox 白盒设计与用例生成 | 完整算子源码、平台信息、覆盖档位 | `tests/whitebox/` 全量白盒产物 |
-| 阶段二汇合验证 | 汇合门禁 | UT、ST、Whitebox 产物 | `iter3-integration-report.md` |
+| CP1 后并行 | 1.4B 黑盒用例设计 | `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md` | `TEST.md`、`tests/st/design/`、`tests/st/testcases/` |
+| CP2 后 | C-Whitebox 白盒设计与用例生成 | 完整算子源码、平台信息、覆盖档位 | `tests/whitebox/` 全量白盒产物 |
+| 阶段三入口 | 测试分支汇合 | 黑盒、白盒产物 | 验收输入清单 |
 
 ## 错误处理
 
@@ -213,7 +208,7 @@ operators/{operator_name}/tests/whitebox/
 
 1. 回退到 `1.4B 黑盒用例设计`。
 2. 如失败原因来自 DESIGN 修订，先完成 `1.3R` 修复，再重跑黑盒设计。
-3. 连续两轮失败后，按通用问题分离规则创建 issue 文件，并阻塞 CP2。
+3. 连续两轮失败后，按通用问题分离规则创建 issue 文件，并阻塞阶段三验收入口。
 
 ### 白盒分支失败
 
@@ -230,13 +225,13 @@ operators/{operator_name}/tests/whitebox/
 1. disputed 路径需要主 Agent 汇总后向用户确认。
 2. `verification_report.json` 有 fail 时，回到白盒设计分析步骤，最多重试三轮。
 3. `cases.json` 或 pytest 生成失败时，修正 `param_def.json`、约束或 pytest 生成逻辑后重跑白盒分支。
-4. 白盒分支未完成时，禁止进入迭代三汇合验证。
+4. 白盒分支未完成时，禁止进入阶段三验收。
 
 ## 需要修改的文件
 
 | 文件 | 修改内容 |
 |---|---|
-| `plugins-official/ops-registry-invoke/workflow/SKILL.md` | 更新总览流程图、阶段一黑盒分支、阶段二 C-Whitebox 轨道和汇合验证门禁 |
+| `plugins-official/ops-registry-invoke/workflow/SKILL.md` | 更新总览流程图、CP1 后黑盒并行分支、CP2 后 C-Whitebox 轨道和阶段三验收入口门禁 |
 | `plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md` | 新增 `1.4B 黑盒用例设计` 和 `C-Whitebox 白盒设计与用例生成` 的 Task 调用参数 |
 | `plugins-official/ops-registry-invoke/workflow/resources/data-flow.md` | 增加黑盒/白盒输入输出、测试用例分发和路径速查 |
 | `plugins-official/ops-registry-invoke/workflow/resources/development-log-template.md` | 增加黑盒/白盒进度项和交付件记录 |
@@ -246,8 +241,8 @@ operators/{operator_name}/tests/whitebox/
 ## 验收清单
 
 - 工作流文档能表达两个并行测试分支。
-- 黑盒用例设计在 CP2 前完成，并受设计修订影响重新生成。
-- 白盒分支在迭代三全功能代码编译通过后启动，并在汇合验证前完成。
+- 黑盒用例设计在 CP1 后与阶段二开发并行启动，并在阶段三验收前完成。
+- 白盒分支在 CP2 后启动，并在阶段三验收前完成。
 - `ascendc-ops-tester` 能根据 `scene` 区分黑盒、白盒、ST 工程开发和测试执行。
 - `task-prompts.md` 中每个新增任务都有明确输入、输出和验收标准。
 - `data-flow.md`、`development-log-template.md`、`error-handling.md` 与主 workflow 一致。
