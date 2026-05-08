@@ -62,18 +62,17 @@ CANNBot 智能体生态架构（自底向上）
 ## 项目结构
 
 ```
-skills/
-├── ops/                   # 算子 Skills/Agents/Teams（正式版）
-│   ├── skills/           # 算子技能
-│   ├── agents/           # 算子 Agent 定义
-│   └── teams/            # 算子 Teams 配置
-├── ops-lab/              # 算子 Skills/Agents（实验/非正式版）
-├── model/                # 模型推理优化
+cannbot-skills/
+├── ops/                   # 算子技能模块（正式版）
+├── ops-lab/               # 算子技能（实验/非正式版）
+├── model/                 # 模型推理优化
 │   ├── skills/           # 推理优化技能
 │   ├── agents/           # 推理优化 Agent
 │   └── teams/            # 推理优化 Teams（含工作流 Skill 和 Hook）
-└── docs/                 # 项目规范文档
-    └── STANDARDS.md      # 开发规范总集
+├── plugins-official/      # 官方插件（Team 配置、init.sh）
+├── plugins-community/     # 社区插件
+├── docs/                  # 项目规范文档
+└── tests/                 # 自动化测试框架
 ```
 
 ## Skills 分类

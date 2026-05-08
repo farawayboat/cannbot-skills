@@ -77,9 +77,9 @@ cp -r cannbot-skills/ops/ascendc-npu-arch {your-project-path}/.claude/skills/
 ### 整体架构
 
 ```
-skills/
-├── ops/                    # 算子 Skills（正式版：Ascend C + PyPTO）
-├── ops-lab/               # 算子 Skills（实验 / 非正式版）
+cannbot-skills/
+├── ops/                    # 算子技能模块（正式版：Ascend C + PyPTO）
+├── ops-lab/               # 算子技能（实验 / 非正式版）
 ├── model/                 # 模型推理优化
 │   ├── skills/            # 推理优化技能模块
 │   ├── agents/            # 子 Agent（analyzer / implementer / reviewer）
@@ -87,7 +87,10 @@ skills/
 │       └── infer-model-optimize-team/  # NPU 推理端到端优化流程
 │           ├── model-infer-optimize/   # 工作流入口 Skill
 │           └── hooks/                  # Hook 约束脚本
-└── tests/                 # 自动化测试框架
+├── plugins-official/       # 官方插件（Team 配置、init.sh）
+├── plugins-community/      # 社区插件
+├── docs/                   # 项目规范文档
+└── tests/                  # 自动化测试框架
 ```
 
 ### 逻辑架构视图
