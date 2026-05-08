@@ -1,125 +1,85 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620">
   <style>
     text { font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', 'Microsoft JhengHei', 'SimHei', sans-serif; }
     .title { font-size: 22px; font-weight: 700; fill: #111827; }
-    .lane-title { font-size: 13px; font-weight: 700; fill: #374151; }
-    .node-title { font-size: 13px; font-weight: 700; fill: #111827; }
-    .node-sub { font-size: 11px; fill: #6b7280; }
-    .small { font-size: 11px; fill: #6b7280; }
-    .gate { font-size: 12px; font-weight: 700; fill: #92400e; }
+    .node-title { font-size: 15px; font-weight: 700; fill: #111827; }
+    .node-sub { font-size: 12px; fill: #374151; }
+    .edge-label { font-size: 12px; fill: #374151; }
+    .legend { font-size: 12px; fill: #6b7280; }
   </style>
   <defs>
     <marker id="arrow-blue" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#2563eb"/></marker>
     <marker id="arrow-green" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#16a34a"/></marker>
-    <marker id="arrow-orange" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#ea580c"/></marker>
-    <marker id="arrow-purple" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#7c3aed"/></marker>
-    <filter id="soft-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#111827" flood-opacity="0.12"/></filter>
+    <marker id="arrow-red" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#dc2626"/></marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#6b7280"/></marker>
   </defs>
-  <rect width="1200" height="820" fill="#ffffff"/>
-  <text x="600" y="40" text-anchor="middle" class="title">ops-registry-invoke 新增黑盒/白盒测试分支工作流</text>
-  <text x="600" y="64" text-anchor="middle" class="small">主 Agent 编排阶段门禁，Subagent 并行生成测试设计与用例产物</text>
-  <rect x="40" y="90" width="1120" height="250" rx="10" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.2" stroke-dasharray="7,5"/>
-  <text x="56" y="114" class="lane-title">阶段一：需求与设计</text>
-  <rect x="40" y="370" width="1120" height="270" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.2" stroke-dasharray="7,5"/>
-  <text x="56" y="394" class="lane-title">阶段二：开发与测试分支</text>
-  <rect x="40" y="670" width="1120" height="100" rx="10" fill="#faf5ff" stroke="#ddd6fe" stroke-width="1.2" stroke-dasharray="7,5"/>
-  <text x="56" y="694" class="lane-title">阶段三/四：验收与上库</text>
-  <rect x="70" y="145" width="120" height="62" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="130.0" y="170" text-anchor="middle" class="node-title">1.1 准备</text>
-  <text x="130.0" y="190" text-anchor="middle" class="node-sub">LOG / issues</text>
-  <rect x="230" y="145" width="130" height="62" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="295.0" y="170" text-anchor="middle" class="node-title">1.2 需求</text>
-  <text x="295.0" y="190" text-anchor="middle" class="node-sub">REQUIREMENTS</text>
-  <text x="295.0" y="204" text-anchor="middle" class="node-sub">ACLNN 文档</text>
-  <polygon points="430,134 484,176 430,218 376,176" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="430" y="174" text-anchor="middle" class="gate">CP1</text>
-  <text x="430" y="190" text-anchor="middle" class="node-sub">需求批准</text>
-  <rect x="535" y="126" width="135" height="62" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="602.5" y="151" text-anchor="middle" class="node-title">1.3 设计</text>
-  <text x="602.5" y="171" text-anchor="middle" class="node-sub">DESIGN / PLAN</text>
-  <rect x="720" y="116" width="140" height="62" rx="8" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="790.0" y="141" text-anchor="middle" class="node-title">1.3R 评审</text>
-  <text x="790.0" y="161" text-anchor="middle" class="node-sub">DESIGN_REVIEW</text>
-  <rect x="720" y="220" width="140" height="70" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="790.0" y="245" text-anchor="middle" class="node-title">1.4B 黑盒</text>
-  <text x="790.0" y="265" text-anchor="middle" class="node-sub">TEST.md</text>
-  <text x="790.0" y="279" text-anchor="middle" class="node-sub">ST L0/L1/L2</text>
-  <polygon points="970,130 1032,176 970,222 908,176" fill="#fff7ed" stroke="#fdba74" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="970" y="174" text-anchor="middle" class="gate">CP2</text>
-  <text x="970" y="190" text-anchor="middle" class="node-sub">设计+测试</text>
-  <line x1="190" y1="176" x2="230" y2="176" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="360" y1="176" x2="376" y2="176" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="484" y1="176" x2="535" y2="156" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
-  <path d="M 670,157 L 700,157 L 700,147 L 720,147" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <path d="M 670,157 L 700,157 L 700,255 L 720,255" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 860,147 L 910,147 L 910,176 L 908,176" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
-  <path d="M 860,255 L 910,255 L 910,176 L 908,176" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 790,116 C 790,86 575,86 590,126" fill="none" stroke="#7c3aed" stroke-width="1.7" marker-end="url(#arrow-purple)" stroke-dasharray="5,4"/>
-  <rect x="668.0" y="79" width="84" height="18" rx="4" fill="#ffffff" opacity="0.96"/>
-  <text x="710" y="92" text-anchor="middle" class="small">评审失败重跑</text>
-  <path d="M 790,220 C 790,198 625,198 625,188" fill="none" stroke="#7c3aed" stroke-width="1.7" marker-end="url(#arrow-purple)" stroke-dasharray="5,4"/>
-  <rect x="662.0" y="191" width="84" height="18" rx="4" fill="#ffffff" opacity="0.96"/>
-  <text x="704" y="204" text-anchor="middle" class="small">设计变更重跑</text>
-  <rect x="70" y="455" width="135" height="62" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="137.5" y="480" text-anchor="middle" class="node-title">迭代一/二</text>
-  <text x="137.5" y="500" text-anchor="middle" class="node-sub">骨架到策略</text>
-  <rect x="255" y="455" width="145" height="62" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="327.5" y="480" text-anchor="middle" class="node-title">迭代三 A1</text>
-  <text x="327.5" y="500" text-anchor="middle" class="node-sub">全功能实现</text>
-  <text x="327.5" y="514" text-anchor="middle" class="node-sub">编译通过</text>
-  <rect x="480" y="400" width="140" height="64" rx="8" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="550.0" y="425" text-anchor="middle" class="node-title">A2 UT</text>
-  <text x="550.0" y="445" text-anchor="middle" class="node-sub">全覆盖 UT</text>
-  <rect x="480" y="485" width="140" height="64" rx="8" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="550.0" y="510" text-anchor="middle" class="node-title">B ST 工程</text>
-  <text x="550.0" y="530" text-anchor="middle" class="node-sub">C++ 全量用例</text>
-  <rect x="480" y="570" width="140" height="64" rx="8" fill="#faf5ff" stroke="#d8b4fe" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="550.0" y="595" text-anchor="middle" class="node-title">C 白盒</text>
-  <text x="550.0" y="615" text-anchor="middle" class="node-sub">cases.json</text>
-  <text x="550.0" y="629" text-anchor="middle" class="node-sub">test_{op}.py</text>
-  <rect x="730" y="455" width="145" height="68" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="802.5" y="480" text-anchor="middle" class="node-title">汇合验证</text>
-  <text x="802.5" y="500" text-anchor="middle" class="node-sub">UT + ST + 白盒</text>
-  <text x="802.5" y="514" text-anchor="middle" class="node-sub">报告状态通过</text>
-  <rect x="930" y="455" width="145" height="68" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="1002.5" y="480" text-anchor="middle" class="node-title">测试验收</text>
-  <text x="1002.5" y="500" text-anchor="middle" class="node-sub">iter3 acceptance</text>
-  <text x="1002.5" y="514" text-anchor="middle" class="node-sub">通过率 100%</text>
-  <path d="M 970,222 L 970,320 L 137,320 L 137,455" fill="none" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
-  <rect x="534.0" y="311" width="112" height="18" rx="4" fill="#ffffff" opacity="0.96"/>
-  <text x="590" y="324" text-anchor="middle" class="small">CP2 进入开发</text>
-  <line x1="205" y1="486" x2="255" y2="486" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <path d="M 400,486 L 440,486 L 440,432 L 480,432" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <path d="M 400,486 L 480,517" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 400,486 L 440,486 L 440,602 L 480,602" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 620,432 L 690,432 L 690,488 L 730,488" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <path d="M 620,517 L 690,517 L 690,488 L 730,488" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <path d="M 620,602 L 690,602 L 690,488 L 730,488" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-  <line x1="875" y1="489" x2="930" y2="489" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <rect x="130" y="700" width="160" height="46" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="210.0" y="725" text-anchor="middle" class="node-title">3.1 性能验收</text>
-  <text x="210.0" y="745" text-anchor="middle" class="node-sub">按需执行</text>
-  <rect x="405" y="700" width="160" height="46" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="485.0" y="725" text-anchor="middle" class="node-title">4.1 文档示例</text>
-  <text x="485.0" y="745" text-anchor="middle" class="node-sub">README / examples</text>
-  <rect x="675" y="700" width="150" height="46" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="750.0" y="725" text-anchor="middle" class="node-title">4.2 代码检视</text>
-  <text x="750.0" y="745" text-anchor="middle" class="node-sub">review-report</text>
-  <rect x="940" y="700" width="150" height="46" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5" filter="url(#soft-shadow)"/>
-  <text x="1015.0" y="725" text-anchor="middle" class="node-title">4.3 开发总结</text>
-  <text x="1015.0" y="745" text-anchor="middle" class="node-sub">done tag</text>
-  <path d="M 1002,523 L 1002,655 L 210,655 L 210,700" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="290" y1="723" x2="405" y2="723" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="565" y1="723" x2="675" y2="723" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <line x1="825" y1="723" x2="940" y2="723" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-  <g transform="translate(60,785)">
-    <line x1="0" y1="0" x2="34" y2="0" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
-    <text x="44" y="4" class="small">主流程</text>
-    <line x1="130" y1="0" x2="164" y2="0" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
-    <text x="174" y="4" class="small">测试分支</text>
-    <line x1="280" y1="0" x2="314" y2="0" stroke="#ea580c" stroke-width="2" marker-end="url(#arrow-orange)"/>
-    <text x="324" y="4" class="small">用户门禁</text>
-    <line x1="430" y1="0" x2="464" y2="0" stroke="#7c3aed" stroke-width="1.7" stroke-dasharray="5,4" marker-end="url(#arrow-purple)"/>
-    <text x="474" y="4" class="small">失败/变更重跑</text>
+  <rect width="1200" height="620" fill="#ffffff"/>
+  <text x="600" y="48" text-anchor="middle" class="title">ops-registry-invoke 测试分支工作流</text>
+  <path d="M 240 168 L 315 168" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="233.0" y="144.0" width="88" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="277.0" y="158.0" text-anchor="middle" class="edge-label">⛔ CP1确认</text>
+  <path d="M 485 168 L 560 168" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="478.0" y="144.0" width="88" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="522.0" y="158.0" text-anchor="middle" class="edge-label">⛔ CP2确认</text>
+  <path d="M 645 206 L 645 300" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="642.0" y="244.0" width="88" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="686.0" y="258.0" text-anchor="middle" class="edge-label">⚪ CP3确认</text>
+  <path d="M 730 168 L 805 168" fill="none" stroke="#6b7280" stroke-width="2" marker-end="url(#arrow-gray)"/>
+  <rect x="744.0" y="144.0" width="46" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="767.0" y="158.0" text-anchor="middle" class="edge-label">跳过</text>
+  <path d="M 730 338 L 790 338 L 790 206 L 805 206" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="746.0" y="310.0" width="88" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="790.0" y="324.0" text-anchor="middle" class="edge-label">⚪ CP4确认</text>
+  <path d="M 975 168 L 1030 168" fill="none" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <rect x="958.0" y="144.0" width="88" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="1002.0" y="158.0" text-anchor="middle" class="edge-label">⚪ CP5确认</text>
+  <path d="M 155 206 L 155 330" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-green)"/>
+  <rect x="132.0" y="262.0" width="46" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="155.0" y="276.0" text-anchor="middle" class="edge-label">新增</text>
+  <path d="M 290 371 L 302 371 L 302 206 L 315 206" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <rect x="239.0" y="272.0" width="126" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="302.0" y="286.0" text-anchor="middle" class="edge-label">通过后进入 CP1确认</text>
+  <path d="M 180 330 L 180 206" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-red)"/>
+  <rect x="56.0" y="258.0" width="120" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="116.0" y="272.0" text-anchor="middle" class="edge-label">未通过回到上一步</text>
+  <path d="M 400 206 L 400 330" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-green)"/>
+  <rect x="377.0" y="262.0" width="46" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="400.0" y="276.0" text-anchor="middle" class="edge-label">新增</text>
+  <path d="M 565 371 L 585 371 L 585 206 L 560 206" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <rect x="522.0" y="272.0" width="126" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="585.0" y="286.0" text-anchor="middle" class="edge-label">通过后进入 CP2确认</text>
+  <path d="M 440 330 L 440 206" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-red)"/>
+  <rect x="446.0" y="258.0" width="120" height="20" rx="4" fill="#ffffff" opacity="0.96"/>
+  <text x="506.0" y="272.0" text-anchor="middle" class="edge-label">未通过回到上一步</text>
+  <rect x="70" y="130" width="170" height="76" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="155.0" y="158.0" text-anchor="middle" class="node-title">阶段一</text>
+  <text x="155.0" y="180.0" text-anchor="middle" class="node-sub">需求与设计</text>
+  <rect x="315" y="130" width="170" height="76" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="400.0" y="158.0" text-anchor="middle" class="node-title">阶段二</text>
+  <text x="400.0" y="180.0" text-anchor="middle" class="node-sub">开发</text>
+  <rect x="560" y="130" width="170" height="76" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="645.0" y="158.0" text-anchor="middle" class="node-title">阶段三</text>
+  <text x="645.0" y="180.0" text-anchor="middle" class="node-sub">验收</text>
+  <rect x="560" y="300" width="170" height="76" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="645.0" y="328.0" text-anchor="middle" class="node-title">3.1</text>
+  <text x="645.0" y="350.0" text-anchor="middle" class="node-sub">性能验收</text>
+  <rect x="805" y="130" width="170" height="76" rx="8" fill="#ffffff" stroke="#d1d5db" stroke-width="1.5"/>
+  <text x="890.0" y="158.0" text-anchor="middle" class="node-title">阶段四</text>
+  <text x="890.0" y="180.0" text-anchor="middle" class="node-sub">上库</text>
+  <rect x="1030" y="130" width="120" height="76" rx="8" fill="#4caf50" stroke="#22c55e" stroke-width="1.5"/>
+  <text x="1090.0" y="168.0" text-anchor="middle" class="node-title">完成</text>
+  <rect x="70" y="330" width="220" height="82" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
+  <text x="180.0" y="361.0" text-anchor="middle" class="node-title">1.4B 黑盒用例</text>
+  <text x="180.0" y="383.0" text-anchor="middle" class="node-sub">ascendc-st-design</text>
+  <rect x="315" y="330" width="250" height="82" rx="8" fill="#dcfce7" stroke="#86efac" stroke-width="1.5"/>
+  <text x="440.0" y="361.0" text-anchor="middle" class="node-title">C-Whitebox</text>
+  <text x="440.0" y="383.0" text-anchor="middle" class="node-sub">ascendc-whitebox-design</text>
+  <g transform="translate(70, 520)">
+    <line x1="0" y1="0" x2="32" y2="0" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow-blue)"/>
+    <text x="44" y="4" class="legend">主流程</text>
+    <line x1="130" y1="0" x2="162" y2="0" stroke="#16a34a" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-green)"/>
+    <text x="174" y="4" class="legend">新增测试分支</text>
+    <line x1="300" y1="0" x2="332" y2="0" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrow-red)"/>
+    <text x="344" y="4" class="legend">未通过回退</text>
   </g>
 </svg>

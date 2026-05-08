@@ -59,17 +59,19 @@ graph LR
     D -->|⚪ CP4确认| E
     E -->|⚪ CP5确认| F["✅ 完成"]
 
-    A -.新增.-> A1["1.4B 黑盒用例<br/>TEST.md + ST用例"]
-    B -.新增.-> B1["C-Whitebox<br/>cases.json + test_op.py"]
+    A -.新增.-> A1["1.4B 黑盒用例<br/>ascendc-st-design"]
+    A1 -->|通过后进入 CP1确认| B
+    A1 -.未通过回到.-> A
+    B -.新增.-> B1["C-Whitebox<br/>ascendc-whitebox-design"]
+    B1 -->|通过后进入 CP2确认| C
+    B1 -.未通过回到.-> B
 
     style A1 fill:#dcfce7
-    style B1 fill:#ede9fe
+    style B1 fill:#dcfce7
     style F fill:#4caf50
 ```
 
-**图例**：⛔ 必需确认  ⚪ 可选确认  绿色/紫色为新增测试分支
-
-> Mermaid 图中将 `test_{op}.py` 简写为 `test_op.py`，避免花括号被 Mermaid 解析为节点语法；正式交付文件名仍以本文后续 `test_{op_name}.py` / `test_{op}.py` 约定为准。
+**图例**：⛔ 必需确认  ⚪ 可选确认  绿色为新增测试分支
 
 流程图文件：
 
