@@ -4,7 +4,7 @@ description: "使用 torch_npu.profiler（warmup/active=5）维护 JSONL 用例�
 argument-hint: "可选：算子名、对比 API、是否与精度用例对齐。"
 ---
 
-# AscendC 算子 torch_npu.profiler 性能评估
+# Ascend C 算子 torch_npu.profiler 性能评估
 
 ## 本技能目录内参考文件
 
