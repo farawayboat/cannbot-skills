@@ -1,5 +1,35 @@
 # ops-registry-invoke 测试分支工作流设计
 
+## 新工作流
+
+### Markdown 流程图
+
+```mermaid
+graph LR
+    A["阶段一<br/>需求与设计"] --> CP1{"⛔ CP1确认"}
+    CP1 --> B["阶段二<br/>开发"]
+    B --> CP2{"⛔ CP2确认"}
+    B1["白盒设计<br/>ascendc-whitebox-design"]
+    A1["黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
+    B1 --> T
+    CP2 --> C["基础用例<br/>验收"]
+    C --> T
+    T -->|⚪ CP3确认| D["3.1 性能验收"]
+    T -->|跳过| E["阶段四<br/>上库"]
+    D -->|⚪ CP4确认| E
+    E -->|⚪ CP5确认| F["✅ 完成"]
+
+    CP1 -.新增并行.-> A1
+    CP2 -.新增.-> B1
+
+    style A1 fill:#dcfce7
+    style B1 fill:#dcfce7
+    style T fill:#dcfce7
+    style F fill:#4caf50
+```
+
+**图例**：⛔ 必需确认  ⚪ 可选确认  绿色为新增测试分支
+
 ## 背景
 
 `plugins-official/ops-registry-invoke/workflow/SKILL.md` 当前已经覆盖算子开发的需求分析、方案设计、迭代开发、验收和上库流程。测试相关能力主要集中在两个位置：
@@ -47,35 +77,7 @@
 - 主 Agent 直接编排白盒 skill，能保留 Step 4 闸门、内部子任务状态和失败回退的可见性。
 - tester 仍负责测试职责的收口：黑盒用例产物生成、基础用例验收后的黑盒/白盒产物校验、可运行测试执行和 CP3 前摘要输出。
 
-## 新工作流
-
-### Markdown 流程图
-
-```mermaid
-graph LR
-    A["阶段一<br/>需求与设计"] --> CP1{"⛔ CP1确认"}
-    CP1 --> B["阶段二<br/>开发"]
-    B --> CP2{"⛔ CP2确认"}
-    B1["白盒设计<br/>ascendc-whitebox-design"]
-    A1["黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
-    B1 --> T
-    CP2 --> C["基础用例<br/>验收"]
-    C --> T
-    T -->|⚪ CP3确认| D["3.1 性能验收"]
-    T -->|跳过| E["阶段四<br/>上库"]
-    D -->|⚪ CP4确认| E
-    E -->|⚪ CP5确认| F["✅ 完成"]
-
-    CP1 -.新增并行.-> A1
-    CP2 -.新增.-> B1
-
-    style A1 fill:#dcfce7
-    style B1 fill:#dcfce7
-    style T fill:#dcfce7
-    style F fill:#4caf50
-```
-
-**图例**：⛔ 必需确认  ⚪ 可选确认  绿色为新增测试分支
+## 工作流阶段说明
 
 ### 阶段一：需求与设计
 
