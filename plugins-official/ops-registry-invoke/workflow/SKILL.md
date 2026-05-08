@@ -53,7 +53,7 @@ graph LR
     CP1 --> B["阶段二<br/>开发"]
     B --> CP2{"⛔ CP2确认"}
     B1["白盒设计<br/>ascendc-whitebox-design"]
-    A1["黑盒用例<br/>ascendc-ops-tester"] --> T["测试分支<br/>汇合并执行"]
+    A1["黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
     B1 --> T
     CP2 --> C["基础用例<br/>验收"]
     C --> T
