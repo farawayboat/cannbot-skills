@@ -52,49 +52,22 @@
 
 ```mermaid
 graph LR
-    A["1.1 开发准备<br/>LOG / issues"] --> B["1.2 需求分析<br/>REQUIREMENTS + ACLNN文档"]
-    B --> CP1{"⛔ CP1<br/>需求确认"}
+    A["阶段一<br/>需求与设计"] -->|⛔ CP1确认| B["阶段二<br/>开发"]
+    B -->|⛔ CP2确认| C["阶段三<br/>验收"]
+    C -->|⚪ CP3确认| D["3.1 性能验收"]
+    C -->|跳过| E["阶段四<br/>上库"]
+    D -->|⚪ CP4确认| E
+    E -->|⚪ CP5确认| F["✅ 完成"]
 
-    CP1 --> C["1.3 方案设计<br/>DESIGN + PLAN"]
-    C --> D["1.3R 方案评审<br/>DESIGN_REVIEW"]
-    C --> E["1.4B 黑盒用例设计<br/>TEST.md + ST L0/L1/L2"]
-    D -->|失败后重跑| C
-    D --> CP2{"⛔ CP2<br/>设计+黑盒确认"}
-    E --> CP2
+    A -.新增.-> A1["1.4B 黑盒用例<br/>TEST.md + ST用例"]
+    B -.新增.-> B1["C-Whitebox<br/>cases.json + test_op.py"]
 
-    CP2 --> F["迭代一/二<br/>骨架到策略整合"]
-    F --> G["迭代三 A1-Main<br/>全功能实现"]
-    G --> H["迭代三 A2<br/>全覆盖 UT"]
-    G --> I["迭代三 B<br/>CXX 全量 ST"]
-    G --> J["迭代三 C-Whitebox<br/>cases.json + test_op.py"]
-
-    H --> K["迭代三汇合验证<br/>UT + ST + 白盒"]
-    I --> K
-    J --> K
-    K --> L["测试工程师验收<br/>通过率全通过"]
-
-    L --> CP3{"⚪ CP3<br/>是否性能验收"}
-    CP3 -->|继续| M["3.1 性能达标验收"]
-    CP3 -->|跳过| N["阶段四 上库"]
-    M --> CP4{"⚪ CP4<br/>进入上库确认"}
-    CP4 --> N
-    N --> O["4.1 文档与示例"]
-    O --> P["4.2 代码检视"]
-    P --> CP5{"⚪ CP5<br/>检视确认"}
-    CP5 --> Q["4.3 开发总结"]
-    Q --> R["✅ 完成"]
-
-    style CP1 fill:#ffd93d
-    style CP2 fill:#ffd93d
-    style CP3 fill:#ffd93d
-    style CP4 fill:#ffd93d
-    style CP5 fill:#ffd93d
-    style E fill:#dcfce7
-    style J fill:#ede9fe
-    style R fill:#4caf50
+    style A1 fill:#dcfce7
+    style B1 fill:#ede9fe
+    style F fill:#4caf50
 ```
 
-**图例**：⛔ 必需确认  ⚪ 可选确认
+**图例**：⛔ 必需确认  ⚪ 可选确认  绿色/紫色为新增测试分支
 
 > Mermaid 图中将 `test_{op}.py` 简写为 `test_op.py`，避免花括号被 Mermaid 解析为节点语法；正式交付文件名仍以本文后续 `test_{op_name}.py` / `test_{op}.py` 约定为准。
 
