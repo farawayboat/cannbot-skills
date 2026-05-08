@@ -4,7 +4,7 @@
     [
       "cannbot@git+https://gitcode.com/ganon0327/cann_skills.git",
       {
-        "team": "torch-npugraph-ex"
+        "team": "torch-compile"
       }
     ]
   ]
