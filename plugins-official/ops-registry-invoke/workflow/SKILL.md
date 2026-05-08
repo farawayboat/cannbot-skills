@@ -57,8 +57,9 @@ graph LR
     B1 --> T
     CP2 --> C["基础用例<br/>验收"]
     C --> T
-    T -->|⚪ CP3确认| D["3.1 性能验收"]
-    T -->|跳过| E["阶段四<br/>上库"]
+    T --> CP3{"⚪ CP3确认"}
+    CP3 -->|继续| D["3.1 性能验收"]
+    CP3 -->|跳过| E["阶段四<br/>上库"]
     D -->|⚪ CP4确认| E
     E -->|⚪ CP5确认| F["✅ 完成"]
 
@@ -68,6 +69,7 @@ graph LR
     style A1 fill:#dcfce7
     style B1 fill:#dcfce7
     style T fill:#dcfce7
+    style CP3 fill:#ffd93d
     style F fill:#4caf50
 ```
 
@@ -116,11 +118,11 @@ graph TB
 
 | 迭代 | 目标 | 第一波（并行） | 第二波 |
 |------|------|---------------|--------|
-| **迭代一** | 骨架搭建 | A1-Main + B | A2 |
-| **迭代二** | 策略整合 | A1-Main + B | A2 |
-| **迭代三** | 全量覆盖 | A1-Main + B | A2：全覆盖UT |
+| **迭代一** | 骨架搭建 | A1-Main；B 在黑盒产物可用后启动 | A2 |
+| **迭代二** | 策略整合 | A1-Main；B 在黑盒产物可用后启动 | A2 |
+| **迭代三** | 全量覆盖 | A1-Main；B 在黑盒产物可用后启动 | A2：全覆盖UT |
 
-**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
+**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；A1-Main 不等待黑盒分支，B 轨道在黑盒 `TEST.md` 与 `tests/st/testcases/` 可用后启动。CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
 
 </details>
 
@@ -245,10 +247,10 @@ graph TB
 |------|------|----------|----------|
 | **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP1 确认 |
 | **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
-| **B** | ST用例开发 | `ascendc-ops-tester` | CP1 确认 |
+| **B** | ST用例开发 | `ascendc-ops-tester` | 黑盒 `TEST.md` 与 `tests/st/testcases/` 可用 |
 | **白盒设计与用例生成** | 白盒设计与用例生成 | 主 Agent 直接编排 `ascendc-whitebox-design` | CP2 确认 |
 
-**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
+**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；A1-Main 不等待黑盒分支，B 轨道在黑盒 `TEST.md` 与 `tests/st/testcases/` 可用后启动。CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
 
 ## 白盒设计与用例生成
 
@@ -273,14 +275,14 @@ graph TB
 
 ### 第一波并行启动
 
-**⚠️ 强制要求**：A1-Main + B 必须在同一次响应中同时发起
+**⚠️ 强制要求**：A1-Main 必须在 CP1 通过后启动；B 轨道在黑盒 `TEST.md` 与 `tests/st/testcases/` 可用后启动，如产物已齐备可与 A1-Main 同轮并行。
 
 **任务列表**：
 
 | 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
 |------|------|----------|--------------|------|
 | **A1-Main** | 单TilingKey骨架开发 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) | 总是执行 |
-| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 总是执行 |
+| **B** | L0标准用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 黑盒 `TEST.md` + L0/L1 用例可用 |
 
 ### 第二波启动
 
@@ -345,14 +347,14 @@ graph TB
 
 ### 第一波并行启动
 
-**⚠️ 强制要求**：A1-Main + B 必须在同一次响应中同时发起
+**⚠️ 强制要求**：A1-Main 必须在 CP1 通过后启动；B 轨道在黑盒 `TEST.md` 与 `tests/st/testcases/` 可用后启动，如产物已齐备可与 A1-Main 同轮并行。
 
 **任务列表**：
 
 | 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
 |------|------|----------|--------------|------|
 | **A1-Main** | 多TilingKey实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) | 总是执行 |
-| **B** | C++多shape用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 总是执行 |
+| **B** | C++多shape用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 黑盒 `TEST.md` + 对应用例可用 |
 
 ### 第二波启动
 
@@ -416,14 +418,14 @@ graph TB
 
 ### 第一波并行启动
 
-**⚠️ 强制要求**：A1-Main + B 必须在同一次响应中同时发起
+**⚠️ 强制要求**：A1-Main 必须在 CP1 通过后启动；B 轨道在黑盒 `TEST.md` 与 `tests/st/testcases/` 可用后启动，如产物已齐备可与 A1-Main 同轮并行。
 
 **任务列表**：
 
-| 代号 | 任务 | Subagent | 详细调用参数 |
-|------|------|----------|--------------|
-| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) |
-| **B** | C++全量用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) |
+| 代号 | 任务 | Subagent | 详细调用参数 | 条件 |
+|------|------|----------|--------------|------|
+| **A1-Main** | 全功能实现 | `ascendc-ops-developer` | [链接](resources/task-prompts.md#新算子开发) | 总是执行 |
+| **B** | C++全量用例开发 | `ascendc-ops-tester` | [链接](resources/task-prompts.md#b-st测试工程开发) | 黑盒 `TEST.md` + 全量用例可用 |
 
 ### 第二波启动
 

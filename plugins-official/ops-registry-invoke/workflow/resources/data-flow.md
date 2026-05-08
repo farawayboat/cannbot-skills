@@ -14,11 +14,12 @@
 | | 1.2 需求分析 | - | 收集算子需求信息 | 用户描述 | REQUIREMENTS.md | `operators/{operator_name}/docs/` |
 | | | | | | aclnn{OperatorName}.md | `operators/{operator_name}/docs/` |
 | | 1.3 方案设计 | - | 制定技术方案 | REQUIREMENTS.md | DESIGN.md | `operators/{operator_name}/docs/` |
+| | 1.3R 方案评审 | - | 评审技术方案 | REQUIREMENTS.md + DESIGN.md + PLAN.md | DESIGN_REVIEW.md | `operators/{operator_name}/docs/` |
 | **第一阶段：设计** | CP1 后并行 | **黑盒用例设计** | 黑盒用例设计 | REQUIREMENTS.md + aclnn{OperatorName}.md + DESIGN.md | TEST.md + 黑盒用例 + 覆盖报告 | `operators/{operator_name}/docs/` + `operators/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `operators/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md | C++ ST测试代码 | `operators/{operator_name}/tests/st/` |
+| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒用例 | C++ ST测试代码 | `operators/{operator_name}/tests/st/` |
 | **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + test_{op_name}.py + 白盒报告 | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
@@ -52,6 +53,7 @@ TEST.md
 | | 需求文档 | `operators/{operator_name}/docs/REQUIREMENTS.md` |
 | | aclnnAPI 接口文档 | `operators/{operator_name}/docs/aclnn{OperatorName}.md` |
 | | 设计文档 | `operators/{operator_name}/docs/DESIGN.md` |
+| | 方案评审报告 | `operators/{operator_name}/docs/DESIGN_REVIEW.md` |
 | | 测试设计文档 | `operators/{operator_name}/docs/TEST.md` |
 | | 测试用例（L0/L1） | `operators/{operator_name}/tests/st/testcases/` |
 | | 图模式定义 | `operators/{operator_name}/op_graph/{operator_name}_proto.h` |
