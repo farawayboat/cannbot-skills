@@ -6,7 +6,7 @@ temperature: 0.1
 skills:
   - triton-task-extractor
   - triton-op-designer
-  - triton-op-generator
+  - triton-op-coding
   - triton-op-verifier
   - triton-latency-optimizer
 permission:
@@ -37,7 +37,7 @@ permission:
 Phase 0: 参数确认
 Phase 1: 任务构建          (triton-task-extractor / GPU Kernel 模式由 Agent 自建)
 Phase 2: 算法设计          (triton-op-designer)
-Phase 3: 代码生成与验证    (triton-op-generator + triton-op-verifier, 迭代)
+Phase 3: 代码生成与验证    (triton-op-coding + triton-op-verifier, 迭代)
 Phase 4: 性能优化与验证    (triton-latency-optimizer + triton-op-verifier, 迭代)
 Phase 5: 输出报告
 Phase 6: 会话导出          (session.jsonl + session.md)
@@ -166,7 +166,7 @@ conductor_suggestion = ""
 while iteration < max_iterations:
 
     ── 3.1 代码生成 ──────────────────────────────────
-    调用 triton-op-generator skill
+    调用 triton-op-coding skill
 
     首次 (iteration == 0):
       传入: op_name, task_desc, arch, sketch, user_requirements
