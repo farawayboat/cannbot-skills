@@ -197,7 +197,7 @@ Task 调用参数：
   "prompt": "
 scene: design-review
 
-执行方案设计评审任务（CP2 前置、不触达用户）。
+执行方案设计评审任务（CP1 前置、不触达用户）。
 
 评审方法论、评审维度、报告格式、强制规则详见 `ascendc-ops-architect` Agent 定义中的场景三。
 
@@ -211,7 +211,7 @@ scene: design-review
 - 日志摘要：输出到响应末尾（格式见本文档顶部『Subagent 日志摘要输出要求』）
 
 【主 Agent 处理规则】（供调用方参考、非本任务执行项）
-- 状态=✅ → 进入 CP2 用户确认
+- 状态=✅ → 进入 CP1 用户确认
 - 状态=❌ → 主 Agent 自动回调 architect (scene: design) 按 DESIGN_REVIEW.md 修订 DESIGN.md，修订后重跑 1.3R；最多重试 2 次
 - 禁止把 ❌ 报告直接抛给用户
   "

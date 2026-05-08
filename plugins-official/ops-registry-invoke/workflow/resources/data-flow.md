@@ -150,8 +150,8 @@ TEST.md
 
 | Tag | 触发时机 | 说明 |
 |-----|---------|------|
-| `operators/{operator_name}/requirements-approved` | CP1 确认通过 | 需求锁定 |
-| `operators/{operator_name}/design-approved` | CP2 确认通过 | 设计锁定 |
+| `operators/{operator_name}/requirements-approved` | 1.2 需求分析完成 | 需求文档锚点 |
+| `operators/{operator_name}/design-approved` | CP1 确认通过 | 设计锁定 |
 | `operators/{operator_name}/iter1-passed` | 迭代一验收通过 | 回滚锚点 |
 | `operators/{operator_name}/iter2-passed` | 迭代二验收通过 | 回滚锚点 |
 | `operators/{operator_name}/iter3-passed` | 迭代三验收通过 | 回滚锚点 |
