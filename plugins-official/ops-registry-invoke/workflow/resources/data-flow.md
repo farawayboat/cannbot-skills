@@ -126,6 +126,7 @@ TEST.md
     ├── REQUIREMENTS.md                    # 需求分析
     ├── aclnn{OperatorName}.md             # aclnnAPI 接口文档
     ├── DESIGN.md                          # 详细设计
+    ├── DESIGN_REVIEW.md                   # 方案评审报告
     ├── TEST.md                            # 测试设计
     ├── PLAN.md                            # 迭代计划
     ├── performance-report.md              # 最终性能验收（可选）
