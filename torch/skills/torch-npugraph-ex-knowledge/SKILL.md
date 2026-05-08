@@ -58,6 +58,9 @@ TorchAir 文档是 npugraph_ex 的主知识源，目录：`https://gitcode.com/A
 
 PyTorch NPU 文档来自 `Ascend/pytorch` 仓库（非 TorchAir），用于交叉验证 `torch_npu` / NPU 底层 API（stream、event、device、内存管理、单算子写法、自定义算子适配、Native API 签名等）。它不是独立场景入口。
 
+HiAscend 官方在线文档入口用于版本导航和在线交叉验证，不替代下方 `Ascend/pytorch` sparse checkout、本地安装源码或用户环境源码。用户明确要求最新/特定产品版本、版本差异、API 支持度、环境变量、故障处理或 TorchAir 图模式导航时，可先查看：
+- `Ascend Extension for PyTorch 26.0.0`：`https://www.hiascend.com/document/detail/zh/Pytorch/2600/index/index.html`
+
 1. **缓存不存在时按固定分支拉取**：
    ```bash
    git clone --depth 1 --filter=blob:none --sparse -b v2.7.1 https://gitcode.com/Ascend/pytorch.git ~/.cache/pytorch-npu-docs
@@ -77,7 +80,7 @@ PyTorch NPU 文档来自 `Ascend/pytorch` 仓库（非 TorchAir），用于交�
    read_file("~/.cache/pytorch-npu-docs/torch_npu/npu/<filename>.py")  # 验证函数签名
    ```
 
-4. **版本提醒**：PyTorch NPU 参考文档固定为 v2.7.1；若用户使用其他版本，需提醒 API 可能有差异，并优先以用户环境中的源码/签名为准。
+4. **版本提醒**：本地缓存的 PyTorch NPU 参考文档固定为 `v2.7.1`；HiAscend 在线入口对应 `Ascend Extension for PyTorch 26.0.0` 产品文档，页面内可能包含多个 PyTorch 原生 API 支持度版本。若用户使用其他版本，需提醒 API 可能有差异，并优先以用户环境中的源码/签名为准。
 
 > ⚠️ 上述"先读文档"优先用于代码生成、概念解释、对比分析、配置指导和脚本迁移场景；当用户处于**问题定位**场景时，优先遵循下方"问题定位时的源码检索"。
 
@@ -186,6 +189,7 @@ PyTorch NPU 文档来自 `Ascend/pytorch` 仓库（非 TorchAir），用于交�
 | 参数设置 | `docs/zh/framework_feature_guide_pytorch/parameter_setting.md` |
 | v2.7.1 Native API 清单 | `docs/zh/native_apis/pytorch_2-7-1/` |
 | 环境变量参考 | `docs/zh/environment_variable_reference/` |
+| HiAscend 在线文档索引 | `https://www.hiascend.com/document/detail/zh/Pytorch/2600/index/index.html` |
 
 ## 问题定位时的源码检索
 
