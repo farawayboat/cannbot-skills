@@ -30,7 +30,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 ## 场景一：黑盒设计
 
-**触发条件**：用户提供算子文档、需求分析文档或设计文档，需要生成测试用例
+**触发条件**：用户提供算子文档、需求分析文档或设计文档，需要生成黑盒测试用例
 
 **精度标准来源**：从需求分析文档（`REQUIREMENTS.md`）"精度要求"章节读取
 - 默认使用社区标准（降低开发门槛）
@@ -45,7 +45,9 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 详细设计文档（`operators/{operator_name}/docs/DESIGN.md`）
 
 **输出物**：
-- 测试设计文档（`operators/{operator_name}/docs/TEST.md`）和测试用例
+- `operators/{operator_name}/docs/TEST.md`
+- `operators/{operator_name}/tests/st/testcases/`
+- `operators/{operator_name}/tests/st/design/`
 
 **详细流程**：查阅 `ascendc-st-design` 技能文档
 
@@ -114,6 +116,11 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 执行可运行的黑盒、白盒测试项。
 - 无法执行的测试项必须记录环境原因和恢复建议。
 - 输出 `tests/reports/test-branches-merge-exec-report.md`，并包含可解析 `**状态**:` 字段。
+
+**报告约定**：
+- 必须包含可解析 `**状态**:` 字段。
+- 汇总基础用例验收、黑盒测试分支、白盒测试分支。
+- 记录黑盒和白盒用例总数、通过、失败、未执行数量。
 
 **失败判定**：
 - 基础用例验收未通过。
