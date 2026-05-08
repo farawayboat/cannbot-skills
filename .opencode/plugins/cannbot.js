@@ -665,6 +665,15 @@ All relative references in this document resolve to absolute paths:
 - \`agents/\` → \`${agentsDir}/\`
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
+  } else if (teamName === 'triton-op-generator') {
+    orchestratorIdentity = 'Triton-Ascend Operator Code Generation Orchestrator';
+    const agentsDir = path.join(teamDir, 'agents');
+
+    pathGuide += `
+All relative references in this document resolve to absolute paths:
+- \`agents/\` → \`${agentsDir}/\`
+
+Paths starting with \`triton_ascend_output/\` are relative to the user's current working directory.`;
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
@@ -706,6 +715,11 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+  } else if (teamName === 'triton-op-generator') {
+    envGuide = `## Environment Variables (auto-injected into every shell call)
+
+No external repositories are required for the triton-op-generator team.
+All skills and agents are self-contained within the plugin.`;
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
@@ -903,7 +917,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   if (contextTeamDir) {
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && (
+    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && contextTeamName !== 'triton-op-generator' && (
       !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
     );
     const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
@@ -969,6 +983,10 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // "genuinely missing".
     'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
+
+      // triton-op-generator team has no external repos; skip env setup
+      if (contextTeamName === 'triton-op-generator') return;
+
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
 
