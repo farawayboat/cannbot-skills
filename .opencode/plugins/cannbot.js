@@ -32,6 +32,8 @@ const TEAMS_DIR = path.join(REPO_ROOT, 'plugins-official');
 // This path no longer exists; all uses are guarded by fs.existsSync.
 const SHARED_AGENTS_DIR = path.join(REPO_ROOT, 'ops/agents');
 const SHARED_SKILLS_DIR = path.join(REPO_ROOT, 'ops');
+const GRAPH_SKILLS_DIR = path.join(REPO_ROOT, 'graph');
+const SHARED_SKILLS_DIRS = [SHARED_SKILLS_DIR, GRAPH_SKILLS_DIR];
 
 const DEFAULT_TEAM = 'ops-direct-invoke';
 const CONTEXT_TAG = 'CANNBOT_CONTEXT';

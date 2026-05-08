@@ -35,7 +35,7 @@ LEVEL="project"
 TOOL="opencode"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
-SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../torch/skills" && pwd)"
+SHARED_SKILL_ROOT="$(cd "$PLUGIN_ROOT/../../graph" && pwd)"
 
 for arg in "$@"; do
   case "$arg" in
