@@ -10,7 +10,8 @@
 | 1.2 需求分析 | `ascendc-ops-architect` | 读取日志继续 |
 | 1.3 方案设计 | `ascendc-ops-architect` (scene: design) | 读取日志继续 |
 | 1.3R 方案评审 | `ascendc-ops-architect` (scene: design-review) | 读取日志继续（失败时重跑前确认 1.3 已按 DESIGN_REVIEW 修复） |
-| 1.4 测试设计 | `ascendc-ops-tester` | 读取日志继续 |
+| 黑盒用例设计 | `ascendc-ops-tester` | 读取日志继续，确认 CP1 已通过 |
+| 白盒设计与用例生成 | 主 Agent 直接编排 `ascendc-whitebox-design` | 读取日志继续，确认 CP2 已通过 |
 | 2-迭代一-A1-Main | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-A2 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-迭代一-B | `ascendc-ops-tester` | 读取日志继续 |
@@ -22,6 +23,7 @@
 | 2-迭代三-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
+| 3.0 测试分支汇合并执行 | `ascendc-ops-tester` | 读取日志继续，确认基础用例验收已完成 |
 | 3.1 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
 | 4.1 文档与示例 | `general` | 读取日志继续 |
 | 4.2 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
@@ -216,31 +218,33 @@ scene: design-review
 }
 ```
 
-## 1.4 测试设计
+## 黑盒用例设计
 
 ```
 Task 调用参数：
 {
-  "description": "测试设计",
+  "description": "黑盒用例设计",
   "subagent_type": "ascendc-ops-tester",
   "prompt": "
-scene: test-design
+scene: blackbox-design
 
-执行测试设计任务。
+执行黑盒用例设计任务。
 
 【输入】
 - 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
-- 算子文档：{operator_name}.md
+- ACLNN 接口文档：operators/{operator_name}/docs/aclnn{OperatorName}.md
+- 详细设计文档：operators/{operator_name}/docs/DESIGN.md
 
 【输出】
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
-- 测试用例：operators/{operator_name}/tests/st/testcases/
-- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求")
+- 黑盒用例：operators/{operator_name}/tests/st/testcases/
+- 覆盖报告：operators/{operator_name}/tests/st/design/
+- 日志摘要：输出到响应末尾（格式见\"Subagent 日志摘要输出要求\"）
 
 【验收标准】
-- 测试场景覆盖正常/边界
-- 用例分级完成（L0门槛/L1功能）
-- 精度标准已定义（从需求文档读取，默认社区标准）
+- L0/L1/L2 黑盒用例已生成
+- 正常、边界、异常场景均有覆盖
+- 精度标准已从 REQUIREMENTS.md 读取并写入 TEST.md
 - 日志摘要已输出
   "
 }
@@ -335,6 +339,40 @@ scene: test-development
 ⚠️ **注意**：本任务只开发 C++ 测试，覆盖 L0+L1 全量用例。
   "
 }
+```
+
+## 白盒设计与用例生成
+
+```
+主 Agent 直接编排参数：
+skill: ascendc-whitebox-design
+
+执行完整白盒流程，生成最终 cases 和 pytest。不得通过 `ascendc-ops-tester` 间接调用。
+
+【输入】
+- 算子目录：operators/{operator_name}/
+- 源码路径：operators/{operator_name}/op_host/ 和 operators/{operator_name}/op_kernel/
+- 目标平台：优先读取 REQUIREMENTS.md 或 DESIGN.md，缺失时默认 ascend950
+- 覆盖档位：medium
+- 输出目录：operators/{operator_name}/tests/whitebox/
+- Step 4 闸门：本主工作流已要求一次跑完整流程，允许生成 cases.json、coverage_report.json、review_report.json 和 test_{op_name}.py
+
+【输出】
+- operators/{operator_name}/tests/whitebox/path_list.json
+- operators/{operator_name}/tests/whitebox/param_def.json
+- operators/{operator_name}/tests/whitebox/test_design.md
+- operators/{operator_name}/tests/whitebox/verification_report.json
+- operators/{operator_name}/tests/whitebox/cases.json
+- operators/{operator_name}/tests/whitebox/coverage_report.json
+- operators/{operator_name}/tests/whitebox/review_report.json
+- operators/{operator_name}/tests/whitebox/test_{op_name}.py
+- 主 Agent 汇总白盒执行摘要到 LOG.md
+
+【验收标准】
+- verification_report.json 不存在阻塞 fail
+- cases.json、coverage_report.json、review_report.json 已生成
+- python -m py_compile test_{op_name}.py 通过
+- pytest --collect-only test_{op_name}.py 通过；如果环境缺少依赖，必须记录未执行原因
 ```
 
 ## 联调验证
@@ -436,6 +474,53 @@ scene: test-execution
 ```
 
 ---
+
+## 3.0 测试分支汇合并执行
+
+```
+Task 调用参数：
+{
+  "description": "测试分支汇合并执行",
+  "subagent_type": "ascendc-ops-tester",
+  "prompt": "
+scene: test-branch-merge-exec
+
+执行基础用例验收后的测试分支汇合并执行任务。
+
+【输入】
+- 算子目录：operators/{operator_name}/
+- 基础用例验收报告：operators/{operator_name}/tests/reports/iter3-acceptance-report.md
+- 黑盒测试设计：operators/{operator_name}/docs/TEST.md
+- 黑盒用例目录：operators/{operator_name}/tests/st/testcases/
+- 白盒目录：operators/{operator_name}/tests/whitebox/
+
+【输出】
+- 测试分支汇合执行报告：operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md
+- 日志摘要：输出到响应末尾（格式见\"Subagent 日志摘要输出要求\"）
+
+【报告格式】（必须包含以下字段）
+**状态**: ✅通过 / ❌失败
+
+**汇总摘要**:
+| 验收项 | 结果 | 详情 |
+|-------|------|------|
+| 基础用例验收 | 通过/失败 | iter3-acceptance-report.md |
+| 黑盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
+| 白盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
+
+**关键指标**:
+- 基础用例通过率: X%
+- 黑盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
+- 白盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
+
+【验收标准】
+- 基础用例验收报告状态为 ✅通过
+- 黑盒和白盒测试项均有执行结果或明确未执行原因
+- 如存在失败项，状态必须为 ❌失败
+- 日志摘要已输出
+  "
+}
+```
 
 ## 3.1 性能达标验收
 
