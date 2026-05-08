@@ -670,8 +670,17 @@ All relative references in this document resolve to absolute paths:
 - \`agents/\` → \`${agentsDir}/\`
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
-  } else if (teamName === 'torch-npugraph-ex') {
-    orchestratorIdentity = 'PyTorch Ascend NPU npugraph_ex Assistant';
+  } else if (teamName === 'torch-compile') {
+    orchestratorIdentity = 'PyTorch torch.compile Graph Mode Orchestrator';
+    const agentsDir = path.join(teamDir, 'agents');
+
+    pathGuide += `
+All relative references in this document resolve to absolute paths:
+- \`graph/\` → \`${GRAPH_SKILLS_DIR}/\`
+- \`agents/\` → \`${agentsDir}/\`
+
+Available graph-mode Subagents:
+- \`@torch-compile:torch-npugraph-ex\` → \`${agentsDir}/torch-npugraph-ex.md\``;
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
@@ -713,7 +722,16 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
-  } else if (teamName !== 'torch-npugraph-ex') {
+  } else if (teamName === 'torch-compile') {
+    envGuide = `## Environment Variables (auto-injected into every shell call)
+
+- \`$GRAPH_SKILLS_DIR\` → ${GRAPH_SKILLS_DIR}
+- \`$TORCH_SKILLS_DIR\` → ${GRAPH_SKILLS_DIR} (compatibility alias)
+
+When you see relative paths like \`graph/...\` in the skill docs:
+- **In Bash tool commands**: prefer \`"$GRAPH_SKILLS_DIR"/...\` over \`graph/...\` when the CWD is not the repository root.
+- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
+  } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
 - \`$ASC_DEVKIT_DIR\` → ${path.join(teamCacheDir(teamName), 'asc-devkit')} (always set; may point to a path that is still being cloned on first use)
@@ -877,7 +895,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   const CLONE_FAILURE_COOLDOWN_MS = 60_000;
   const ensureTeamRepoLazy = () => {
     if (!contextTeamDir) return null;
-    if (contextTeamName === 'torch-npugraph-ex') return null;
+    if (contextTeamName === 'torch-compile') return null;
     if (_lazyClonePromise) return _lazyClonePromise;
     // Back off after a failure so offline / firewalled users don't eat the
     // COLD_CLONE_WAIT_MS penalty on *every* command that references the repo.
@@ -913,7 +931,7 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   if (contextTeamDir) {
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const needsDevkit = contextTeamName !== 'torch-npugraph-ex' && contextTeamName !== 'pypto-op-orchestrator' && (
+    const needsDevkit = contextTeamName !== 'torch-compile' && contextTeamName !== 'pypto-op-orchestrator' && (
       !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
     );
     const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
@@ -979,7 +997,12 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // "genuinely missing".
     'shell.env': async (input, output) => {
       if (!contextTeamDir) return;
-      if (contextTeamName === 'torch-npugraph-ex') return;
+      if (contextTeamName === 'torch-compile') {
+        output.env = output.env || {};
+        output.env.GRAPH_SKILLS_DIR = GRAPH_SKILLS_DIR;
+        output.env.TORCH_SKILLS_DIR = GRAPH_SKILLS_DIR;
+        return;
+      }
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
 
