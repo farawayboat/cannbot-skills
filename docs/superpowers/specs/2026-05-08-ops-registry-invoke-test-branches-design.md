@@ -7,14 +7,15 @@
 - 阶段一的 `1.4 测试设计`：由 `ascendc-ops-tester` 调用 `ascendc-st-design` 生成 ST 测试设计和用例。
 - 阶段二的 `A2` 与 `B` 轨道：分别完成 UT 开发和 C++ ST 测试工程开发。
 
-当前缺口是：黑盒用例没有明确绑定到“需求与设计完成后”的门禁；白盒测试设计能力已经有 `ascendc-whitebox-design`，但没有接入 `ops-registry-invoke` 的主工作流和 tester agent。
+当前缺口是：黑盒用例没有明确绑定到 CP1 后的并行分支；白盒测试设计能力已经有 `ascendc-whitebox-design`，但没有接入 `ops-registry-invoke` 的主工作流和 tester agent，也没有在基础用例验收后统一汇合执行。
 
 ## 目标
 
 在现有工作流基础上增加两个由 Subagent 执行的并行测试分支：
 
-1. 需求和设计完成后生成黑盒用例。
-2. 代码开发完成后生成白盒设计，并继续生成 `cases.json` 和 `test_{op}.py`。
+1. CP1 确认后生成黑盒用例，并与阶段二开发并行。
+2. CP2 确认后生成白盒设计，并继续生成 `cases.json` 和 `test_{op}.py`。
+3. 基础用例验收完成后，将黑盒与白盒测试分支汇合并执行，执行结果进入 CP3 确认。
 
 新增流程必须保持现有架构原则：
 
@@ -44,7 +45,7 @@
 
 - 测试设计、测试用例生成和测试执行都属于 tester 职责边界。
 - 现有工作流已经通过 `ascendc-ops-tester` 承接 ST 测试设计和执行，继续扩展场景比新增 agent 更符合当前组织方式。
-- 白盒流程需要和黑盒/ST/UT 结果一起进入汇合验证门禁，统一由 tester 输出日志摘要更便于主 Agent 汇总。
+- 黑盒与白盒流程需要在基础用例验收后汇合并执行，统一由 tester 输出日志摘要，便于主 Agent 在 CP3 前汇总判断。
 
 ## 新工作流
 
@@ -56,16 +57,16 @@ graph LR
     CP1 --> B["阶段二<br/>开发"]
     B --> CP2{"⛔ CP2确认"}
     B1["C-Whitebox<br/>ascendc-whitebox-design"]
-    A1["1.4B 黑盒用例<br/>ascendc-st-design"] --> T["测试分支汇合"]
+    A1["1.4B 黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
     B1 --> T
-    T --> C["阶段三<br/>验收"]
-    C -->|⚪ CP3确认| D["3.1 性能验收"]
-    C -->|跳过| E["阶段四<br/>上库"]
+    CP2 --> C["基础用例<br/>验收"]
+    C --> T
+    T -->|⚪ CP3确认| D["3.1 性能验收"]
+    T -->|跳过| E["阶段四<br/>上库"]
     D -->|⚪ CP4确认| E
     E -->|⚪ CP5确认| F["✅ 完成"]
 
     CP1 -.新增并行.-> A1
-    A1 -.未通过回到.-> A
     CP2 -.新增.-> B1
     B1 -.未通过回到.-> B
 
@@ -79,7 +80,7 @@ graph LR
 
 ### 阶段一：需求与设计
 
-`1.4 测试设计` 调整为 `1.4B 黑盒用例设计`，进入条件为“CP1 用户确认通过，且可读取 `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md`”。黑盒分支与阶段二开发并行执行，不阻塞阶段二启动。
+`1.4 测试设计` 调整为 `1.4B 黑盒用例设计`，进入条件为“CP1 用户确认通过，且可读取 `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md`”。黑盒分支与阶段二开发并行执行，不阻塞阶段二启动；黑盒失败不在总览流程图上画回退线，由主 Agent 在 CP3 前汇总处理。
 
 并行关系：
 
@@ -89,10 +90,12 @@ CP1 用户确认通过
   └─ 1.4B 黑盒用例设计
 ```
 
-阶段三验收入口前置条件：
+CP3 确认前置条件：
 
+- 基础用例验收已完成。
 - `1.4B` 黑盒用例设计完成，生成 `docs/TEST.md` 和 `tests/st/testcases/`。
 - `C-Whitebox` 白盒设计与用例生成完成。
+- 测试分支汇合并执行完成，执行结果已汇总。
 - 如阶段一或阶段二修订导致 `DESIGN.md` 或源码变化，必须重跑或修订对应测试分支，确保黑盒、白盒与最终设计和代码一致。
 
 ### 阶段二：开发
@@ -106,7 +109,9 @@ CP2 用户确认通过
 
 `C-Whitebox` 调用 `ascendc-whitebox-design`，并在主 workflow 的任务参数中明确声明“执行完整白盒流程”，允许继续生成 `cases.json`、`coverage_report.json`、`review_report.json` 和 `test_{op}.py`。该声明等价于 `ascendc-whitebox-design` Step 4 闸门的显式跳过条件，避免子流程在 Step 4 停住。
 
-阶段三验收入口从：
+CP2 后 `C-Whitebox` 可与基础用例验收并行准备，但黑盒、白盒测试分支必须等基础用例验收完成后再汇合并执行。
+
+CP3 确认入口从：
 
 ```text
 CP2 用户确认通过
@@ -115,12 +120,12 @@ CP2 用户确认通过
 扩展为：
 
 ```text
-CP2 用户确认通过 + 1.4B 黑盒用例完成 + C-Whitebox 完成
+CP2 用户确认通过 + 基础用例验收完成 + 1.4B 黑盒用例完成 + C-Whitebox 完成 + 测试分支汇合并执行完成
 ```
 
 ## Agent 场景设计
 
-`ascendc-ops-tester` 增加两个场景。
+`ascendc-ops-tester` 增加两个生成场景，并补充一个测试分支汇合执行场景。
 
 ### scene: blackbox-design
 
@@ -185,13 +190,41 @@ operators/{operator_name}/tests/whitebox/
 - `python -m py_compile test_{op_name}.py` 通过。
 - `pytest --collect-only test_{op_name}.py` 通过；如果运行环境缺少 pytest 或算子运行依赖，报告中必须标注环境原因和未执行项。
 
+### scene: test-branch-merge-exec
+
+输入：
+
+- 基础用例验收结果或日志摘要
+- `operators/{operator_name}/docs/TEST.md`
+- `operators/{operator_name}/tests/st/testcases/`
+- `operators/{operator_name}/tests/whitebox/`
+
+执行：
+
+- 校验黑盒与白盒产物完整性。
+- 在基础用例验收完成后执行可运行的黑盒、白盒测试分支。
+- 对缺少运行环境或依赖的测试项，记录未执行原因，不伪造通过结果。
+- 汇总基础用例、黑盒、白盒结果，输出给主 Agent 进入 CP3 确认。
+
+输出：
+
+- 测试分支汇合执行摘要
+- 可解析 `**状态**:` 字段
+
+验收标准：
+
+- 基础用例验收结果已纳入汇总。
+- 黑盒和白盒测试项均有执行结果或明确未执行原因。
+- 汇总状态能被主 Agent 用于 CP3 前置判定。
+
 ## 数据流变更
 
 | 阶段 | 分支 | 输入 | 输出 |
 |---|---|---|---|
 | CP1 后并行 | 1.4B 黑盒用例设计 | `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md` | `TEST.md`、`tests/st/design/`、`tests/st/testcases/` |
 | CP2 后 | C-Whitebox 白盒设计与用例生成 | 完整算子源码、平台信息、覆盖档位 | `tests/whitebox/` 全量白盒产物 |
-| 阶段三入口 | 测试分支汇合 | 黑盒、白盒产物 | 验收输入清单 |
+| CP2 后 | 基础用例验收 | UT、ST 基础用例、算子构建产物 | 基础用例验收结果 |
+| 基础用例验收后 | 测试分支汇合并执行 | 基础用例验收结果、黑盒产物、白盒产物 | 测试分支执行结果与汇总摘要 |
 
 ## 错误处理
 
@@ -206,9 +239,10 @@ operators/{operator_name}/tests/whitebox/
 
 处理策略：
 
-1. 回退到 `1.4B 黑盒用例设计`。
-2. 如失败原因来自 DESIGN 修订，先完成 `1.3R` 修复，再重跑黑盒设计。
-3. 连续两轮失败后，按通用问题分离规则创建 issue 文件，并阻塞阶段三验收入口。
+1. 不改变主流程图上的阶段流转线，由主 Agent 在 CP3 前阻塞汇合执行。
+2. 回到 `1.4B 黑盒用例设计` 重跑或修订黑盒产物。
+3. 如失败原因来自 DESIGN 修订，先完成设计修复，再重跑黑盒设计。
+4. 连续两轮失败后，按通用问题分离规则创建 issue 文件，并阻塞 CP3 确认入口。
 
 ### 白盒分支失败
 
@@ -225,24 +259,41 @@ operators/{operator_name}/tests/whitebox/
 1. disputed 路径需要主 Agent 汇总后向用户确认。
 2. `verification_report.json` 有 fail 时，回到白盒设计分析步骤，最多重试三轮。
 3. `cases.json` 或 pytest 生成失败时，修正 `param_def.json`、约束或 pytest 生成逻辑后重跑白盒分支。
-4. 白盒分支未完成时，禁止进入阶段三验收。
+4. 白盒分支未完成时，禁止进入测试分支汇合并执行或 CP3 确认。
+
+### 测试分支汇合执行失败
+
+失败类型：
+
+- 基础用例验收未完成或失败。
+- 黑盒、白盒产物缺失或与当前 DESIGN/源码不一致。
+- 黑盒或白盒测试执行失败。
+- 测试环境缺失且未记录未执行原因。
+
+处理策略：
+
+1. 基础用例验收未完成时，先完成基础用例验收。
+2. 黑盒或白盒产物不一致时，分别回到对应分支修订或重跑。
+3. 执行失败时，由 `ascendc-ops-tester` 输出失败摘要和 issue 链接，主 Agent 阻塞 CP3 确认。
+4. 环境缺失时，必须记录未执行原因和恢复建议；不能将未执行项计为通过。
 
 ## 需要修改的文件
 
 | 文件 | 修改内容 |
 |---|---|
-| `plugins-official/ops-registry-invoke/workflow/SKILL.md` | 更新总览流程图、CP1 后黑盒并行分支、CP2 后 C-Whitebox 轨道和阶段三验收入口门禁 |
-| `plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md` | 新增 `1.4B 黑盒用例设计` 和 `C-Whitebox 白盒设计与用例生成` 的 Task 调用参数 |
-| `plugins-official/ops-registry-invoke/workflow/resources/data-flow.md` | 增加黑盒/白盒输入输出、测试用例分发和路径速查 |
-| `plugins-official/ops-registry-invoke/workflow/resources/development-log-template.md` | 增加黑盒/白盒进度项和交付件记录 |
-| `plugins-official/ops-registry-invoke/workflow/resources/error-handling.md` | 增加黑盒/白盒失败处理和回退策略 |
-| `plugins-official/ops-registry-invoke/agents/ascendc-ops-tester.md` | 增加 `ascendc-whitebox-design`、`ascendc-npu-arch` skill 声明和两个新场景 |
+| `plugins-official/ops-registry-invoke/workflow/SKILL.md` | 更新总览流程图、CP1 后黑盒并行分支、CP2 后 C-Whitebox 轨道、基础用例验收和 CP3 前测试分支汇合门禁 |
+| `plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md` | 新增 `1.4B 黑盒用例设计`、`C-Whitebox 白盒设计与用例生成`、`测试分支汇合并执行` 的 Task 调用参数 |
+| `plugins-official/ops-registry-invoke/workflow/resources/data-flow.md` | 增加黑盒/白盒输入输出、基础用例验收后的测试分支汇合执行和路径速查 |
+| `plugins-official/ops-registry-invoke/workflow/resources/development-log-template.md` | 增加黑盒/白盒进度项、基础用例验收后汇合执行状态和交付件记录 |
+| `plugins-official/ops-registry-invoke/workflow/resources/error-handling.md` | 增加黑盒/白盒失败处理、汇合执行失败处理和 CP3 阻塞策略 |
+| `plugins-official/ops-registry-invoke/agents/ascendc-ops-tester.md` | 增加 `ascendc-whitebox-design`、`ascendc-npu-arch` skill 声明和黑盒、白盒、汇合执行场景 |
 
 ## 验收清单
 
 - 工作流文档能表达两个并行测试分支。
-- 黑盒用例设计在 CP1 后与阶段二开发并行启动，并在阶段三验收前完成。
-- 白盒分支在 CP2 后启动，并在阶段三验收前完成。
-- `ascendc-ops-tester` 能根据 `scene` 区分黑盒、白盒、ST 工程开发和测试执行。
+- 黑盒用例设计在 CP1 后与阶段二开发并行启动，并在测试分支汇合并执行前完成。
+- 白盒分支在 CP2 后启动，并在测试分支汇合并执行前完成。
+- 测试分支汇合并执行位于基础用例验收之后、CP3 确认之前。
+- `ascendc-ops-tester` 能根据 `scene` 区分黑盒、白盒、ST 工程开发、基础用例验收后的汇合执行。
 - `task-prompts.md` 中每个新增任务都有明确输入、输出和验收标准。
 - `data-flow.md`、`development-log-template.md`、`error-handling.md` 与主 workflow 一致。
