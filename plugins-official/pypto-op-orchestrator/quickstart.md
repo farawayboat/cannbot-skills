@@ -2,7 +2,7 @@
 
 ## 概述
 
-CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processing Operator）** 框架开发自定义算子。采用 7 阶段状态机驱动，覆盖从需求理解到性能调优的完整开发流程，支持断点续跑与失败恢复。
+CANNBot PyPTO 算子开发模式适用于通过 PyPTO 开发自定义算子。采用 7 阶段状态机驱动，覆盖从需求理解到性能调优的完整开发流程，支持断点续跑与失败恢复。
 
 ### 与 Kernel 直调开发的区别
 
@@ -23,7 +23,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/cann/skills.git
+/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
 
 # 安装插件
 /plugin install pypto-op-orchestrator@cannbot
@@ -32,7 +32,7 @@ CANNBot PyPTO 算子开发模式适用于通过 **PyPTO（Python Tensor Processi
 **备选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/cann/cannbot-skills.git
 cd skills/plugins-official/pypto-op-orchestrator
 bash init.sh project claude     # 项目级
 bash init.sh global claude      # 全局级
@@ -43,7 +43,7 @@ bash init.sh global claude      # 全局级
 **首选：init.sh 脚本**
 
 ```bash
-git clone https://gitcode.com/cann/skills.git
+git clone https://gitcode.com/cann/cannbot-skills.git
 cd skills/plugins-official/pypto-op-orchestrator
 bash init.sh project opencode   # 项目级（默认）
 bash init.sh global opencode    # 全局级
