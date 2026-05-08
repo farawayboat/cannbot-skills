@@ -28,6 +28,161 @@
 
 ---
 
+## 测试计划
+
+本变更主要修改 workflow、agent 和资源文档，测试目标是证明流程门禁、Agent 调度边界、产物路径和 Mermaid 图语法都和设计一致。
+
+### 1. 门禁位置一致性
+
+验证 CP1/CP2/CP3 的语义没有回到旧流程。
+
+```bash
+rg -n 'CP1：需求与设计完成|CP2：代码开发完成|CP3：基础用例验收完成' \
+  plugins-official/ops-registry-invoke/workflow/SKILL.md
+
+python3 - <<'PY'
+from pathlib import Path
+
+files = [
+    Path('plugins-official/ops-registry-invoke/workflow/SKILL.md'),
+    Path('plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md'),
+]
+bad_phrases = [
+    '需求分析后确认进入' + '设计',
+    '设计完成后确认进入' + '开发',
+    '保留 CP2 与 ' + '`1.3R`',
+]
+failed = False
+for path in files:
+    text = path.read_text(encoding='utf-8')
+    for phrase in bad_phrases:
+        if phrase in text:
+            print(f'{path}: old gate wording found: {phrase}')
+            failed = True
+raise SystemExit(1 if failed else 0)
+PY
+```
+
+预期：
+
+- 第一条命令能找到新的 CP1/CP2/CP3 说明。
+- 第二段脚本无输出，退出码为 0。
+
+### 2. 白盒调度边界
+
+验证白盒由主 Agent 直接编排，tester 不声明也不转派 `ascendc-whitebox-design`。
+
+```bash
+rg -n '主 Agent 直接编排 `ascendc-whitebox-design`|不得通过 `ascendc-ops-tester`' \
+  plugins-official/ops-registry-invoke/workflow/SKILL.md \
+  plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md
+
+! rg -n 'ascendc-whitebox-design|ascendc-npu-arch' \
+  plugins-official/ops-registry-invoke/agents/ascendc-ops-tester.md
+```
+
+预期：
+
+- 第一条命令能找到主 Agent 直接编排和禁止 tester 转派的说明。
+- 第二条命令无输出，确认 tester metadata 和正文都没有声明白盒 skill。
+
+### 3. 测试分支产物和报告字段
+
+验证黑盒、白盒、汇合执行的关键产物和可解析状态字段都写入 workflow 资源文档。
+
+```bash
+rg -n 'TEST\.md|tests/st/testcases|tests/whitebox|cases\.json|test_\{op_name\}\.py|test-branches-merge-exec-report\.md|\*\*状态\*\*:' \
+  plugins-official/ops-registry-invoke/workflow/SKILL.md \
+  plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md \
+  plugins-official/ops-registry-invoke/workflow/resources/data-flow.md \
+  plugins-official/ops-registry-invoke/workflow/resources/development-log-template.md \
+  plugins-official/ops-registry-invoke/workflow/resources/error-handling.md
+```
+
+预期：能找到黑盒 `TEST.md`、ST 用例目录、白盒 `cases.json`、白盒 pytest、汇合执行报告和 `**状态**:` 字段。
+
+### 4. Mermaid 语法
+
+必须执行 Mermaid 语法解析；浏览器渲染只作为可选辅助检查。当前环境可能缺少可执行 chromium，因此 `mmdc` 渲染失败时只记录环境原因，不作为阻塞门禁。
+
+语法门禁使用 Mermaid flowchart parser，不依赖浏览器：
+
+````bash
+MERMAID_CHECK_DIR=/tmp/mermaid-check
+rm -rf "$MERMAID_CHECK_DIR"
+mkdir -p "$MERMAID_CHECK_DIR"
+npm --prefix "$MERMAID_CHECK_DIR" install mermaid@10.9.4
+node --input-type=module - <<'JS'
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const base = '/tmp/mermaid-check/node_modules/mermaid/dist';
+const flowDbFile = fs.readdirSync(base).find((name) => /^flowDb-.*\.js$/.test(name));
+if (!flowDbFile) throw new Error('flowDb parser not found');
+const { p: parser } = await import(pathToFileURL(path.join(base, flowDbFile)).href);
+
+const files = [
+  'plugins-official/ops-registry-invoke/workflow/SKILL.md',
+  'docs/superpowers/specs/2026-05-08-ops-registry-invoke-test-branches-design.md',
+  'docs/superpowers/plans/2026-05-08-ops-registry-invoke-test-branches.md',
+];
+
+const noop = () => undefined;
+function parseFlowchart(block) {
+  let first = true;
+  parser.yy = {
+    lex: { firstGraph: () => { const value = first; first = false; return value; } },
+    setDirection: noop,
+    addSubGraph: () => '',
+    setAccTitle: noop,
+    setAccDescription: noop,
+    addLink: noop,
+    addVertex: noop,
+    addClass: noop,
+    setClass: noop,
+    setClickEvent: noop,
+    setTooltip: noop,
+    setLink: noop,
+    updateLink: noop,
+    updateLinkInterpolate: noop,
+    destructLink: () => ({ type: 'arrow_point', stroke: 'normal', length: 1 }),
+    parseError: (str) => { throw new Error(str); },
+  };
+  parser.parse(block);
+}
+
+let total = 0;
+for (const file of files) {
+  const text = fs.readFileSync(file, 'utf8');
+  const blocks = [...text.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
+  console.log(`${file}: ${blocks.length} mermaid block(s)`);
+  blocks.forEach((block, index) => {
+    parseFlowchart(block);
+    console.log(`  block ${index + 1}: ok`);
+    total++;
+  });
+}
+console.log(`mermaid flowchart parse ok: ${total} block(s)`);
+JS
+````
+
+预期：所有 Mermaid block 输出 `ok`。
+
+### 5. 仓库回归
+
+```bash
+git diff --check
+./tests/run-tests.sh --fast
+```
+
+预期：
+
+- `git diff --check` 无输出，退出码为 0。
+- fast 测试摘要为 `Tests run: 9`、`Passed: 9`、`Failed: 0`、`STATUS: PASSED`。
+
+---
+
 ### 任务 1：更新主流程顺序
 
 **文件：**
@@ -40,25 +195,25 @@
 ````markdown
 ```mermaid
 graph LR
-    A[阶段一<br/>需求与设计] --> CP1{⛔CP1确认}
-    CP1 --> B[阶段二<br/>开发]
-    B --> CP2{⛔CP2确认}
-    WB[白盒设计<br/>ascendc-whitebox-design]
-    BB[黑盒用例<br/>ascendc-st-design] --> TM[测试分支<br/>汇合并执行]
-    WB --> TM
-    CP2 --> BA[基础用例<br/>验收]
-    BA --> TM
-    TM -->|⚪CP3确认| D[3.1性能验收]
-    TM -->|跳过| E[阶段四<br/>上库]
-    D -->|⚪CP4确认| E
-    E -->|⚪CP5确认| F[✅ 完成]
+    A["阶段一<br/>需求与设计"] --> CP1{"⛔ CP1确认"}
+    CP1 --> B["阶段二<br/>开发"]
+    B --> CP2{"⛔ CP2确认"}
+    B1["白盒设计<br/>ascendc-whitebox-design"]
+    A1["黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
+    B1 --> T
+    CP2 --> C["基础用例<br/>验收"]
+    C --> T
+    T -->|⚪ CP3确认| D["3.1 性能验收"]
+    T -->|跳过| E["阶段四<br/>上库"]
+    D -->|⚪ CP4确认| E
+    E -->|⚪ CP5确认| F["✅ 完成"]
 
-    CP1 -.新增并行.-> BB
-    CP2 -.新增.-> WB
+    CP1 -.新增并行.-> A1
+    CP2 -.新增.-> B1
 
-    style BB fill:#dcfce7
-    style WB fill:#dcfce7
-    style TM fill:#dcfce7
+    style A1 fill:#dcfce7
+    style B1 fill:#dcfce7
+    style T fill:#dcfce7
     style F fill:#4caf50
 ```
 ````
@@ -152,7 +307,14 @@ graph TB
 - [ ] 覆盖报告已生成
 ```
 
-保留 CP2 与 `1.3R` 方案评审通过绑定，不把 CP2 绑定到黑盒分支完成。
+同时调整阶段一和阶段二确认点：
+
+- 原 `1.2` 中的 `⛔ CP1 用户确认` 不再作为全局 CP1；如仍需用户确认需求分析结果，改为阶段内普通确认，不影响 CP 编号。
+- `1.3R` 方案评审状态为 `✅通过` 后触发全局 `⛔ CP1 用户确认`，确认内容为需求、接口、设计和评审结果是否可以进入开发。
+- 黑盒用例设计进入条件为全局 CP1 用户确认通过；黑盒分支与阶段二开发并行，不阻塞阶段二启动。
+- 阶段二进入条件从 `CP2 用户确认通过` 改为 `CP1 用户确认通过`。
+- 删除原 `1.4` 中的 `⛔ CP2 用户确认`；CP2 后移到阶段二代码开发完成后。
+- 不把 CP1 或 CP2 绑定到黑盒分支完成；黑盒失败只在测试分支汇合或 CP3 前阻塞。
 
 - [ ] **步骤 3：在阶段二轨道表增加白盒分支**
 
@@ -189,7 +351,21 @@ graph TB
 - [ ] `tests/whitebox/review_report.json` 已生成
 ```
 
-- [ ] **步骤 5：在 CP3 前增加测试分支汇合并执行**
+- [ ] **步骤 5：将 CP2 后移到开发完成后**
+
+在阶段二代码开发完成后、基础用例验收前增加：
+
+```markdown
+**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，开发期汇合验证无阻塞失败。向用户展示代码变更摘要、构建结果、开发期验证结果和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
+
+**CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订代码、测试工程或文档，修订后重新确认。
+
+**CP2 通过后动作**：
+- 进入基础用例验收。
+- 主 Agent 直接编排白盒设计与用例生成。
+```
+
+- [ ] **步骤 6：在 CP3 前增加测试分支汇合并执行**
 
 在 `# 阶段三：验收阶段` 下、`## 3.1 性能达标验收（可选）` 前增加：
 
@@ -207,13 +383,13 @@ graph TB
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 测试分支汇合执行完成" && git tag operators/{operator_name}/test-branches-passed`
 ```
 
-- [ ] **步骤 6：更新 3.1 进入条件**
+- [ ] **步骤 7：更新 3.1 进入条件**
 
 ```markdown
 **进入条件**：CP3 用户确认继续性能验收，且需求文档包含性能指标
 ```
 
-- [ ] **步骤 7：运行聚焦检查**
+- [ ] **步骤 8：运行聚焦检查**
 
 ```bash
 git diff --check -- plugins-official/ops-registry-invoke/workflow/SKILL.md
@@ -221,7 +397,7 @@ git diff --check -- plugins-official/ops-registry-invoke/workflow/SKILL.md
 
 预期：无输出，退出码为 0。
 
-- [ ] **步骤 8：提交**
+- [ ] **步骤 9：提交**
 
 ```bash
 git add plugins-official/ops-registry-invoke/workflow/SKILL.md
@@ -659,40 +835,69 @@ PY
 
 - [ ] **步骤 2：解析 Mermaid 语法**
 
-```bash
+````bash
 MERMAID_CHECK_DIR=/tmp/mermaid-check
+rm -rf "$MERMAID_CHECK_DIR"
 mkdir -p "$MERMAID_CHECK_DIR"
-npm --prefix "$MERMAID_CHECK_DIR" install mermaid@10.9.4 jsdom@24
+npm --prefix "$MERMAID_CHECK_DIR" install mermaid@10.9.4
 node --input-type=module - <<'JS'
 import fs from 'node:fs';
-import { JSDOM } from '/tmp/mermaid-check/node_modules/jsdom/lib/api.js';
-const { window } = new JSDOM('<!doctype html><html><body></body></html>');
-globalThis.window = window;
-globalThis.document = window.document;
-globalThis.navigator = window.navigator;
-const mermaid = (await import('/tmp/mermaid-check/node_modules/mermaid/dist/mermaid.esm.mjs')).default;
-mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const base = '/tmp/mermaid-check/node_modules/mermaid/dist';
+const flowDbFile = fs.readdirSync(base).find((name) => /^flowDb-.*\.js$/.test(name));
+if (!flowDbFile) throw new Error('flowDb parser not found');
+const { p: parser } = await import(pathToFileURL(path.join(base, flowDbFile)).href);
+
 const files = [
   'plugins-official/ops-registry-invoke/workflow/SKILL.md',
   'docs/superpowers/specs/2026-05-08-ops-registry-invoke-test-branches-design.md',
   'docs/superpowers/plans/2026-05-08-ops-registry-invoke-test-branches.md',
 ];
+
+const noop = () => undefined;
+function parseFlowchart(block) {
+  let first = true;
+  parser.yy = {
+    lex: { firstGraph: () => { const value = first; first = false; return value; } },
+    setDirection: noop,
+    addSubGraph: () => '',
+    setAccTitle: noop,
+    setAccDescription: noop,
+    addLink: noop,
+    addVertex: noop,
+    addClass: noop,
+    setClass: noop,
+    setClickEvent: noop,
+    setTooltip: noop,
+    setLink: noop,
+    updateLink: noop,
+    updateLinkInterpolate: noop,
+    destructLink: () => ({ type: 'arrow_point', stroke: 'normal', length: 1 }),
+    parseError: (str) => { throw new Error(str); },
+  };
+  parser.parse(block);
+}
+
 let total = 0;
 for (const file of files) {
   const text = fs.readFileSync(file, 'utf8');
-  const blocks = [...text.matchAll(/```mermaid\n([\s\S]*?)```/g)].map(m => m[1]);
+  const blocks = [...text.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1]);
   console.log(`${file}: ${blocks.length} mermaid block(s)`);
-  for (let i = 0; i < blocks.length; i++) {
-    await mermaid.parse(blocks[i], { suppressErrors: false });
-    console.log(`  block ${i + 1}: ok`);
+  blocks.forEach((block, index) => {
+    parseFlowchart(block);
+    console.log(`  block ${index + 1}: ok`);
     total++;
-  }
+  });
 }
-console.log(`mermaid parse ok: ${total} block(s)`);
+console.log(`mermaid flowchart parse ok: ${total} block(s)`);
 JS
-```
+````
 
 预期：所有 Mermaid 块输出 `ok`。
+
+说明：`mmdc` 浏览器渲染可作为人工辅助检查；如果因 chromium 二进制或沙箱环境失败，只记录环境原因，不作为本计划的阻塞门禁。
 
 - [ ] **步骤 3：运行空白检查**
 
