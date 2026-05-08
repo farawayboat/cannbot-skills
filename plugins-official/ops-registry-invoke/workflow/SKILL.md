@@ -53,7 +53,7 @@ graph LR
     CP1 --> B["阶段二<br/>开发"]
     B --> CP2{"⛔ CP2确认"}
     B1["白盒设计<br/>ascendc-whitebox-design"]
-    A1["黑盒用例<br/>ascendc-st-design"] --> T["测试分支<br/>汇合并执行"]
+    A1["黑盒用例<br/>ascendc-ops-tester"] --> T["测试分支<br/>汇合并执行"]
     B1 --> T
     CP2 --> C["基础用例<br/>验收"]
     C --> T
@@ -87,21 +87,25 @@ graph LR
 
 ```mermaid
 graph TB
-    C1[阶段三<br/>迭代三验收通过] --> CP3{⚪ CP3<br/>用户确认}
-    CP3 -->|继续| C2[3.1 性能达标验收]
+    C1[基础用例验收] --> C2[测试分支汇合并执行]
+    C2 --> CP3{⚪ CP3<br/>用户确认}
+    CP3 -->|继续| C3[3.1 性能达标验收]
     CP3 -->|跳过| End[进入阶段四]
-    C2 --> CP4{⚪ CP4<br/>用户确认}
+    C3 --> CP4{⚪ CP4<br/>用户确认}
     CP4 -->|通过| End
-    
+
+    style C2 fill:#dcfce7
     style CP3 fill:#ffd93d
     style CP4 fill:#ffd93d
 ```
 
 **关键步骤**：
-1. **⚪ CP3 用户确认**：展示迭代三验收结果，询问是否继续性能验收
-2. **3.1 性能达标验收**：性能符合预期或达到对标水平（可选）
+1. **基础用例验收**：完成当前迭代已有 UT/ST 基础用例验收。
+2. **测试分支汇合并执行**：汇合黑盒、白盒测试分支并执行可运行测试项。
+3. **⚪ CP3 用户确认**：展示基础用例、黑盒、白盒汇总结果，询问是否继续性能验收。
+4. **3.1 性能达标验收**：性能符合预期或达到对标水平（可选）。
 
-**说明**：迭代三验收通过后，可选进行性能验收。
+**说明**：CP3 位于基础用例验收和测试分支汇合执行之后。
 
 </details>
 
@@ -116,7 +120,7 @@ graph TB
 | **迭代二** | 策略整合 | A1-Main + B | A2 |
 | **迭代三** | 全量覆盖 | A1-Main + B | A2：全覆盖UT |
 
-**执行模式**：每个迭代 = 第一波并行启动 → 等待A1编译通过 → 第二波启动（A2） → 汇合验证 → 测试工程师验收
+**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
 
 </details>
 
@@ -181,15 +185,15 @@ graph TB
 - [ ] 需求分析文档已生成
 - [ ] aclnnAPI 接口文档已生成
 
-**⛔ CP1 用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
+**阶段内用户确认**：向用户展示需求分析摘要，询问 `需求分析已完成，是否批准进入方案设计阶段？`
 
-**CP1 反馈**：用户提出修改意见时，调用 `ascendc-ops-architect` 修订文档并追加修订记录，修订后重新确认。
+**需求分析反馈**：用户提出修改意见时，调用 `ascendc-ops-architect` 修订文档并追加修订记录，修订后重新确认。
 
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 需求分析完成" && git tag operators/{operator_name}/requirements-approved`
 
 ## 1.3 方案设计
 
-**进入条件**：CP1 用户确认通过
+**进入条件**：1.2 需求分析完成
 
 **Subagent**：`ascendc-ops-architect` (scene: design) - [详细调用参数](resources/task-prompts.md#13-方案设计)
 
@@ -210,39 +214,56 @@ graph TB
 **失败处理**：
 - 状态=❌失败 → 主 Agent **自动**调用 `ascendc-ops-architect` 按评审意见修订 DESIGN.md，修订后重跑 1.3R
 - **最多重试 2 次**；超过后按 [通用检查项 → 拒绝恢复流程](#通用检查项) 归档 issue 并汇报用户
-- ⚠️ 评审未通过禁止触发 CP2
+- ⚠️ 评审未通过禁止触发 CP1
 
-## 1.4 测试设计
+**⛔ CP1 用户确认**：**前置条件**：1.3R 方案评审状态=✅通过。向用户展示需求分析、aclnnAPI 接口文档、详细设计和方案评审报告，询问 `需求、接口、设计和评审结果已完成，是否批准进入开发阶段？`
 
-**进入条件**：CP1 用户确认通过（与 1.3 并行执行）
+**CP1 反馈**：用户提出修改意见时，调用对应 Subagent 修订文档并追加修订记录，修订后重新确认。
 
-**Subagent**：`ascendc-ops-tester` - [详细调用参数](resources/task-prompts.md#14-测试设计)
+**Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 方案设计完成" && git tag operators/{operator_name}/design-approved`
+
+## 黑盒用例设计
+
+**进入条件**：CP1 用户确认通过（与阶段二开发并行，不阻塞阶段二启动）
+
+**子 Agent**：`ascendc-ops-tester` (scene: blackbox-design) - [详细调用参数](resources/task-prompts.md#黑盒用例设计)
 
 **Checklist**：
-- [ ] 测试设计文档已生成
-- [ ] 测试用例表已生成
-
-**⛔ CP2 用户确认**：**前置条件**：1.3R 方案评审状态=✅通过。向用户展示详细设计 + 方案评审报告 + 测试设计 + 迭代执行计划的路径，询问 `详细设计（已通过评审）和测试设计已完成，是否批准进入开发阶段？`
-
-**CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订文档并追加修订记录，修订后重新确认。
-
-**Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 方案设计与测试设计完成" && git tag operators/{operator_name}/design-approved`
+- [ ] 黑盒测试设计文档已生成
+- [ ] L0/L1/L2 黑盒用例已生成
+- [ ] 覆盖报告已生成
 
 ---
 
 # 阶段二：开发阶段
 
-**进入条件**：CP2 用户确认通过
+**进入条件**：CP1 用户确认通过
 
 **轨道代号说明**：
 
 | 代号 | 含义 | Subagent | 进入条件 |
 |------|------|----------|----------|
-| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP2 确认 |
+| **A1-Main** | 主线代码开发 | `ascendc-ops-developer` | CP1 确认 |
 | **A2** | UT开发 | `ascendc-ops-developer` | A1-Main 编译通过 |
-| **B** | ST用例开发 | `ascendc-ops-tester` | CP2 确认 |
+| **B** | ST用例开发 | `ascendc-ops-tester` | CP1 确认 |
+| **白盒设计与用例生成** | 白盒设计与用例生成 | 主 Agent 直接编排 `ascendc-whitebox-design` | CP2 确认 |
 
-**执行模式**：每个迭代 = 第一波并行启动 → 等待A1-Main编译通过 → 第二波启动（A2） → 汇合验证 → 测试工程师验收
+**执行模式**：阶段二保持 A1-Main/A2/B 迭代开发；CP2 后主 Agent 直接编排白盒设计与用例生成，不经由 tester 转派。迭代三基础用例验收完成后，再汇合黑盒与白盒测试分支并执行，执行结果进入 CP3。
+
+## 白盒设计与用例生成
+
+**进入条件**：CP2 用户确认通过
+
+**执行方式**：主 Agent 直接编排 `ascendc-whitebox-design` - [详细调用参数](resources/task-prompts.md#白盒设计与用例生成)
+
+**调度约束**：不得通过 `ascendc-ops-tester` 间接调用白盒技能，避免 tester 子 Agent 再派生内部子 Agent。
+
+**Checklist**：
+- [ ] `tests/whitebox/path_list.json` 已生成
+- [ ] `tests/whitebox/param_def.json` 已生成
+- [ ] `tests/whitebox/cases.json` 已生成
+- [ ] `tests/whitebox/test_{op_name}.py` 已生成
+- [ ] `tests/whitebox/review_report.json` 已生成
 
 ---
 
@@ -440,6 +461,14 @@ graph TB
 
 **说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
+**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，开发期汇合验证无阻塞失败。向用户展示代码变更摘要、构建结果、开发期验证结果和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
+
+**CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订代码、测试工程或文档，修订后重新确认。
+
+**CP2 通过后动作**：
+- 进入基础用例验收。
+- 主 Agent 直接编排白盒设计与用例生成。
+
 ### 测试工程师验收
 
 **触发条件**：汇合验证通过（`iter3-integration-report.md` 状态 = ✅通过）
@@ -466,9 +495,21 @@ graph TB
 
 ---
 
+## 3.0 测试分支汇合并执行
+
+**进入条件**：基础用例验收完成 + 黑盒用例设计完成 + 白盒设计与用例生成完成
+
+**子 Agent**：`ascendc-ops-tester` (scene: test-branch-merge-exec) - [详细调用参数](resources/task-prompts.md#30-测试分支汇合并执行)
+
+**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒和白盒测试项必须有执行结果，无法执行的项必须记录环境原因。**失败处理**：如状态 = `❌失败`，禁止触发 CP3。
+
+**⚪ CP3 用户确认**：向用户展示基础用例验收、黑盒测试、白盒测试汇总结果，询问是否继续性能验收。
+
+**Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 测试分支汇合执行完成" && git tag operators/{operator_name}/test-branches-passed`
+
 ## 3.1 性能达标验收（可选）
 
-**进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过），且需求文档包含性能指标
+**进入条件**：CP3 用户确认继续性能验收，且需求文档包含性能指标
 
 **Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#31-性能达标验收)
 
