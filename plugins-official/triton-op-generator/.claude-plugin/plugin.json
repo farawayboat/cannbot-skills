@@ -1,0 +1,17 @@
+{
+  "name": "triton-op-generator",
+  "description": "Triton-Ascend 算子代码生成与优化 Team。包含 1 个端到端 Agent（task → design → generate → verify → optimize）和 5 个专业 Skill。",
+  "version": "1.0.0",
+  "author": {
+    "name": "CANNBot"
+  },
+  "homepage": "https://gitcode.com/cann/cannbot-skills",
+  "repository": "https://gitcode.com/cann/cannbot-skills",
+  "license": "Apache-2.0",
+  "agents": [
+    "./agents/triton-op-generator.md"
+  ],
+  "dependencies": [
+    "triton-op-generator-skills"
+  ]
+}

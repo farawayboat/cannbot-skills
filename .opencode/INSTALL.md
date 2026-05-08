@@ -54,13 +54,24 @@ opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git -g
 }
 ```
 
+**仅安装 Triton-Ascend 算子生成**：
+
+```json
+{
+  "plugin": [
+    ["cannbot@git+https://gitcode.com/cann/cannbot-skills.git", {"team": "triton-op-generator"}]
+  ]
+}
+```
+
 Available teams:
 
 | Team | Description | Agents | Skills |
 |------|-------------|--------|--------|
-| `all` | 安装全部 | 8 | 25 |
+| `all` | 安装全部 | 9 | 30 |
 | `ops-direct-invoke`（默认） | Ascend C Kernel 直调开发 | 3 | 11 |
 | `pypto-op-orchestrator` | PyPTO 算子开发 | 3 | 8 |
+| `triton-op-generator` | Triton-Ascend 算子生成与优化 | 1 | 5 |
 
 ### Step 3: Restart OpenCode
 
@@ -90,6 +101,13 @@ cd ~/.config/opencode/cannbot/plugins-official/pypto-op-orchestrator
 bash init.sh global opencode
 ```
 
+**Triton-Ascend operator generation**:
+
+```bash
+cd ~/.config/opencode/cannbot/plugins-official/triton-op-generator
+bash install.sh global opencode
+```
+
 ### 3. Restart OpenCode
 
 Restart OpenCode to load the new skills and agents.
@@ -102,7 +120,7 @@ After restarting OpenCode, ask:
 你有哪些 skills？
 ```
 
-You should see team-specific skills listed (e.g., `ascendc-*` for ops-direct-invoke, `pypto-*` for pypto-op-orchestrator).
+You should see team-specific skills listed (e.g., `ascendc-*` for ops-direct-invoke, `pypto-*` for pypto-op-orchestrator, `triton-*` for triton-op-generator).
 
 You can also verify by asking:
 
