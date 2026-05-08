@@ -436,8 +436,8 @@ jobs:
 
 Base branch: master
 
-  [SKILL] ascendc-runtime-debug <- skills/ascendc-runtime-debug/SKILL.md
-  [SKILL] ascendc-api-best-practices <- skills/ascendc-api-best-practices/references/api.md
+  [SKILL] ascendc-runtime-debug <- ops/ascendc-runtime-debug/SKILL.md
+  [SKILL] ascendc-api-best-practices <- ops/ascendc-api-best-practices/references/api.md
   [AGENT] ops-debug-agent <- agents/ops-debug-agent/AGENT.md
   [TEAM] ops-direct-invoke <- teams/ops-direct-invoke/AGENTS.md
 

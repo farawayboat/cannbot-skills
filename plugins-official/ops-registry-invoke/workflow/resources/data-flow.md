@@ -127,7 +127,7 @@ TEST.md
 
 精度标准统一从 `ops-precision-standard` 技能获取，根据算子类型和数据类型自动匹配对应的精度比对标准。
 
-- 技能入口：`skills/ops-precision-standard/SKILL.md`
+- 技能入口：`ops/ops-precision-standard/SKILL.md`
 - 根据算子计算类型（浮点/整数/量化/随机数/非计算）和数据类型（FP16/FP32/BF16/INT 等）选择对应标准文档
 
 ---

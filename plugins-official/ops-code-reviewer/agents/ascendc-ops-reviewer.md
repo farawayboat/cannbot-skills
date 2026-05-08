@@ -65,7 +65,7 @@ skills:
 
 **步骤2：获取代码内容**
 - 快速/全量检视：用户提供代码片段→直接使用；提供文件路径→使用 `read` 工具读取
-- PR 检视：GitHub 用 `gh pr diff`；GitCode 用 `python3 skills/ascendc-code-review/scripts/get_gitcode_pr_diff.py`；或直接使用用户提供的 diff
+- PR 检视：GitHub 用 `gh pr diff`；GitCode 用 `python3 ops/ascendc-code-review/scripts/get_gitcode_pr_diff.py`；或直接使用用户提供的 diff
 - **若提供了代码概要路径，先 Read 获取全局视角**
 
 **步骤3：识别代码侧别**（按上述"代码侧别识别"表格识别）
@@ -279,7 +279,7 @@ while 存在未完成的条款:
 gh pr diff <pr_number>
 
 # GitCode PR
-python3 skills/ascendc-code-review/scripts/get_gitcode_pr_diff.py --repo <repo_url> --pr <pr_number>
+python3 ops/ascendc-code-review/scripts/get_gitcode_pr_diff.py --repo <repo_url> --pr <pr_number>
 
 # Git 分支
 git diff main...<branch_name>

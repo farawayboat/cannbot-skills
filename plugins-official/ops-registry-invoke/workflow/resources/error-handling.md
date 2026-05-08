@@ -566,7 +566,7 @@ Phase 3 验证失败
 
 ## 参考资料
 
-- [ascendc-precision-debug](../../skills/ascendc-precision-debug/SKILL.md) - 精度调试技能
+- [ascendc-precision-debug](../../../../ops/ascendc-precision-debug/SKILL.md) - 精度调试技能
 - [perf-tuning](../../skills/perf-tuning/SKILL.md) - 性能调优技能
 - [cannsim](../../skills/cannsim/SKILL.md) - 仿真工具
 - [SKILL.md](../SKILL.md) - 算子开发工作流程主文档
