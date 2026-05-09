@@ -34,6 +34,7 @@ EXCLUDE_DIRS=(
     "node_modules"
     "__pycache__"
     ".version-state"
+    "CI"
 )
 
 # Check if a file is binary using the 'file' command
