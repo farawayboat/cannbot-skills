@@ -65,10 +65,10 @@
     | 确认点 | 前置检查 | 状态 | 证据 |
     |--------|----------|------|------|
     | CP1 | 需求、接口、设计、方案评审完成 | ⬜ 未开始 | `docs/REQUIREMENTS.md` / `docs/aclnn{OperatorName}.md` / `docs/DESIGN.md` / `docs/DESIGN_REVIEW.md` |
-    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 L0/L1/L2 `case_id` 缺口数 = 0 | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` |
-    | CP3 | `iter3-acceptance-report.md` 通过，白盒产物齐备，测试分支汇合执行报告通过 | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/whitebox/` / `tests/reports/test-branches-merge-exec-report.md` |
+    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 L0/L1/L2 `case_id` 缺口数 = 0，CP2 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` / `validate-workflow-state.py --stage cp2` 输出 |
+    | CP3 | `iter3-acceptance-report.md` 通过，白盒产物齐备，测试分支汇合执行报告通过，CP3 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/whitebox/` / `tests/reports/test-branches-merge-exec-report.md` / `validate-workflow-state.py --stage cp3` 输出 |
 
-    > CP2/CP3 不得只依据“当前阶段”文字判断。主 Agent 必须检查上表证据文件和报告 `**状态**:` 字段；仅有 `iter1-*` 或 `iter2-*` 报告时禁止进入 CP2/CP3。
+    > CP2/CP3 不得只依据“当前阶段”文字判断。主 Agent 必须检查上表证据文件、报告 `**状态**:` 字段和验证器输出；仅有 `iter1-*` 或 `iter2-*` 报告，或验证器输出不是 `STATUS: PASSED` 时禁止进入 CP2/CP3。
 
     ### 第二阶段迭代进度（双轨道并行）
 | 迭代 | 状态 | 开始时间 | 完成时间 | A1-Main | A2 | B | 汇合验证 |
@@ -104,6 +104,8 @@
     - 白盒覆盖报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/coverage_report.json`
     - 迭代三基础验收报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/iter3-acceptance-report.md`
     - 测试分支汇合执行报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/test-branches-merge-exec-report.md`
+    - CP2 状态验证输出：`python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py {算子目录} --stage cp2` 的 `STATUS: PASSED`
+    - CP3 状态验证输出：`python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py {算子目录} --stage cp3` 的 `STATUS: PASSED`
     
     ## 场景恢复信息
     

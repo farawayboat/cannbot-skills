@@ -20,10 +20,11 @@
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
 | | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md | `operators/{operator_name}/tests/st/` |
+| **第二阶段：开发** | CP2 前门禁 | - | 工作流状态验证 | iter3-integration-report.md + case_coverage.md + 黑盒 CSV | `validate-workflow-state.py --stage cp2` 输出 `STATUS: PASSED` | 控制台 + LOG.md |
 | **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_coverage.md + 黑盒 CSV + 白盒产物 | test-branches-merge-exec-report.md | `operators/{operator_name}/tests/reports/` |
+| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_coverage.md + 黑盒 CSV + 白盒产物 | test-branches-merge-exec-report.md + `validate-workflow-state.py --stage cp3` 输出 `STATUS: PASSED` | `operators/{operator_name}/tests/reports/` + 控制台/LOG.md |
 | **第三阶段：验收** | 3.1 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `operators/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `operators/{operator_name}/docs/` |
@@ -40,7 +41,7 @@ TEST.md
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
     └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
 
-`case_coverage.md` 是黑盒 CSV 与实际执行之间的账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 `case_id` 已执行或已路由验证，缺口数不为 0 时不得进入 CP3。
+`case_coverage.md` 是黑盒 CSV 与实际执行之间的账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 `case_id` 已执行或已路由验证，缺口数不为 0 时不得进入 CP2/CP3。主 Agent 必须在 CP2 前运行 `validate-workflow-state.py --stage cp2`，在 CP3 前运行 `validate-workflow-state.py --stage cp3`。
 ```
 
 ---
@@ -64,6 +65,7 @@ TEST.md
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
+| | 工作流状态验证器 | `plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py` |
 | **第二阶段** | 白盒测试目录 | `operators/{operator_name}/tests/whitebox/` |
 | | 白盒用例定义 | `operators/{operator_name}/tests/whitebox/cases.json` |
 | | 白盒覆盖报告 | `operators/{operator_name}/tests/whitebox/coverage_report.json` |

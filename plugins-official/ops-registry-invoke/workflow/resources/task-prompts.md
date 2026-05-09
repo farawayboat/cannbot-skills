@@ -371,8 +371,9 @@ skill: ascendc-whitebox-design
 - 主 Agent 汇总白盒执行摘要到 LOG.md
 
 【验收标准】
-- verification_report.json 存在且未列出阻塞 fail
-- cases.json、coverage_report.json、review_report.json 已生成，cases.json 用例数 > 0
+- verification_report.json 存在且状态通过，未列出阻塞 fail
+- cases.json、coverage_report.json、review_report.json 已生成，medium 档位下 cases.json 用例数不得少于 50
+- coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，review_report.json 中 blocking_issues 必须为 0
 - python -m py_compile test_{op_name}.py 通过
 - pytest --collect-only test_{op_name}.py 通过；如果环境缺少依赖，必须记录未执行原因
 - 白盒设计必须由主 Agent 直接编排完成，不得通过 `ascendc-ops-tester` 间接转派
@@ -479,6 +480,7 @@ scene: test-execution
 - 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
 - 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
 - 迭代三：L0/L1/L2 CSV 全量 case_id 均已执行或路由验证，累计通过率 = 100%（无回归）
+- 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2`；若输出不是 `STATUS: PASSED`，验收报告状态必须为 ❌失败，并粘贴验证器错误摘要
 - 如果实际执行日志无法列出 case_id，或 case_coverage.md 与 CSV 不一致，报告状态必须为 ❌失败
 - 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
@@ -531,11 +533,13 @@ scene: test-branch-merge-exec
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
 - 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_id 未覆盖数 = 0
-- 白盒 cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，cases.json 用例数 > 0
+- 白盒 path_list.json、param_def.json、test_design.md、verification_report.json、cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，medium 档位下 cases.json 用例数不得少于 50
+- coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，verification_report.json/review_report.json 必须为通过，blocking_issues 必须为 0
 - py_compile 与 pytest collect-only 通过；pytest 执行可运行项时失败数必须为 0
 - 黑盒或白盒产物缺失、仅执行 L0、只有 iter1/iter2 验收报告、白盒 cases.json 缺失时，状态必须为 ❌失败
 - 如存在失败项或未覆盖项，状态必须为 ❌失败
 - 环境导致无法执行时，必须记录环境原因和未执行数量；未执行项不得计入通过数
+- 报告初稿生成后必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；若输出不是 `STATUS: PASSED`，必须将报告状态改为 ❌失败，并粘贴验证器错误摘要
 - 日志摘要已输出
   "
 }

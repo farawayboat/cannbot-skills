@@ -84,9 +84,9 @@ graph LR
 
 **流程状态硬门禁**：
 - `LOG.md` 中的当前阶段、当前任务和文字摘要只作为恢复线索，不能作为 CP2/CP3 放行依据。
-- CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单。
+- CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2` 并得到 `STATUS: PASSED`。
 - CP2 不得由迭代一或迭代二报告替代；如果只存在 `iter1-*` 或 `iter2-*` 报告，必须继续阶段二开发，禁止询问 CP2。
-- CP3 前主 Agent 必须检查基础用例验收、白盒产物和测试分支汇合执行报告；缺少 `iter3-acceptance-report.md`、`tests/whitebox/cases.json`、`tests/whitebox/test_{op_name}.py` 或 `test-branches-merge-exec-report.md` 时，禁止询问 CP3。
+- CP3 前主 Agent 必须检查基础用例验收、白盒产物和测试分支汇合执行报告；缺少 `iter3-acceptance-report.md`、`tests/whitebox/cases.json`、`tests/whitebox/test_{op_name}.py` 或 `test-branches-merge-exec-report.md` 时，禁止询问 CP3；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3` 并得到 `STATUS: PASSED`。
 - 黑盒用例必须从 `tests/st/testcases/` 的 L0/L1/L2 CSV 建立 `case_id` 覆盖账本。迭代三和测试分支汇合阶段必须证明每个 `case_id` 已执行或已被明确路由到 UT/Host 异常验证；未覆盖数不为 0 时报告状态必须为 `❌失败`。
 
 ### 阶段详情
@@ -475,13 +475,14 @@ graph TB
 
 **说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
-**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，`iter3-integration-report.md` 状态 = `✅通过`，ST 通过率 = 100%，B 轨道黑盒覆盖清单显示 L0/L1/L2 CSV `case_id` 未覆盖数 = 0。仅有迭代一或迭代二报告、仅执行 L0、或 B 轨道未比对 CSV `case_id` 时禁止触发 CP2。向用户展示代码变更摘要、构建结果、开发期验证结果、黑盒覆盖清单和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
+**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，`iter3-integration-report.md` 状态 = `✅通过`，ST 通过率 = 100%，B 轨道黑盒覆盖清单显示 L0/L1/L2 CSV `case_id` 未覆盖数 = 0，且 CP2 工作流状态验证器输出 `STATUS: PASSED`。仅有迭代一或迭代二报告、仅执行 L0、B 轨道未比对 CSV `case_id`、缺少 `case_coverage.md`，或验证器失败时禁止触发 CP2。向用户展示代码变更摘要、构建结果、开发期验证结果、黑盒覆盖清单、验证器输出和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
 
 **CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订代码、测试工程或文档，修订后重新确认。
 
 **CP2 通过后动作**：
 - 进入基础用例验收。
 - 主 Agent 直接编排白盒设计与用例生成。
+- 在 LOG.md 的确认点门禁记录中写入 CP2 验证器命令和 `STATUS: PASSED` 输出摘要。
 
 ### 基础用例验收
 
@@ -515,14 +516,14 @@ graph TB
 - `tests/reports/iter3-acceptance-report.md` 存在且 `**状态**:` = `✅通过`
 - `docs/TEST.md` 存在
 - `tests/st/testcases/` 存在 L0/L1/L2 CSV，且 CSV 用例总数 > 0
-- `tests/whitebox/cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py` 存在
+- `tests/whitebox/path_list.json`、`param_def.json`、`test_design.md`、`verification_report.json`、`cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py` 存在
 - 不得以 `iter1-*` 或 `iter2-*` 报告替代迭代三基础验收
 
 **子 Agent**：`ascendc-ops-tester` (scene: test-branch-merge-exec) - [详细调用参数](resources/task-prompts.md#30-测试分支汇合并执行)
 
-**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒分支必须汇总 L0/L1/L2 CSV 用例总数、执行数、路由验证数、未覆盖数；白盒分支必须汇总 `cases.json` 用例数、pytest 收集/执行结果和 review 结论。黑盒/白盒产物缺失、仅执行 L0、仅有迭代一报告、白盒未生成 `cases.json` 或 `test_{op_name}.py` 时，报告状态必须为 `❌失败`。无法执行的测试项必须记录环境原因，但不得把未执行项计为通过。**失败处理**：如状态 = `❌失败`，禁止触发 CP3。
+**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒分支必须汇总 L0/L1/L2 CSV 用例总数、执行数、路由验证数、未覆盖数；白盒分支必须汇总 `cases.json` 用例数、pytest 收集/执行结果和 review 结论。黑盒/白盒产物缺失、仅执行 L0、仅有迭代一报告、白盒未生成 `cases.json` 或 `test_{op_name}.py` 时，报告状态必须为 `❌失败`。无法执行的测试项必须记录环境原因，但不得把未执行项计为通过。汇合报告生成后，主 Agent 必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；只有报告状态和验证器输出均通过，才允许触发 CP3。**失败处理**：如状态 = `❌失败` 或验证器失败，禁止触发 CP3。
 
-**⚪ CP3 用户确认**：向用户展示基础用例验收、黑盒测试、白盒测试汇总结果，询问是否继续性能验收。
+**⚪ CP3 用户确认**：向用户展示基础用例验收、黑盒测试、白盒测试汇总结果，以及 CP3 验证器 `STATUS: PASSED` 输出，询问是否继续性能验收。
 
 **Git 操作**：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 测试分支汇合执行完成" && git tag operators/{operator_name}/test-branches-passed`
 

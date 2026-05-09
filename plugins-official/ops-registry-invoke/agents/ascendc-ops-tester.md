@@ -126,6 +126,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 迭代一：L0 CSV 的 `case_id` 必须全部执行通过。
 - 迭代二：L0 + L1 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
 - 迭代三：L0/L1/L2 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
+- 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2`；验证器失败时，验收报告 `**状态**:` 必须为 `❌失败`，并记录错误摘要。
 - 只有硬编码 L0 用例、执行日志未输出 `case_id`、`case_coverage.md` 缺失或对账缺口不为 0 时，验收报告 `**状态**:` 必须为 `❌失败`。
 - 验收报告必须列出 CSV 总数、已执行数、路由验证数、失败数和未覆盖数。
 
@@ -137,13 +138,14 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 **执行方式**：
 - 检查 `iter3-acceptance-report.md` 存在且状态为 `✅通过`，不得使用 `iter1-*` 或 `iter2-*` 报告替代。
-- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py` 是否存在。
+- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/whitebox/path_list.json`、`tests/whitebox/param_def.json`、`tests/whitebox/test_design.md`、`tests/whitebox/verification_report.json`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py` 是否存在。
 - 读取 L0/L1/L2 CSV，统计 `case_id` 总数，并与 `case_coverage.md`、C++ 执行日志比对。
 - 执行可运行的黑盒 C++ Real 测试项。
 - 对白盒只执行验证和测试，不生成白盒设计；白盒设计与用例生成只能由主 Agent 直接编排 `ascendc-whitebox-design` 完成。
 - 对 `test_{op_name}.py` 执行 `python -m py_compile`、`pytest --collect-only`，环境具备时执行 pytest 可运行项。
 - 无法执行的测试项必须记录环境原因、未执行数量和恢复建议。
 - 输出 `tests/reports/test-branches-merge-exec-report.md`，并包含可解析 `**状态**:` 字段。
+- 报告初稿生成后，执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；验证器失败时，必须把报告状态改为 `❌失败` 并记录错误摘要。
 
 **报告约定**：
 - 必须包含可解析 `**状态**:` 字段。
@@ -156,6 +158,8 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 只存在迭代一/迭代二验收报告，缺少 `iter3-acceptance-report.md`。
 - 黑盒 CSV 只有部分层级被执行，或仅执行 L0。
 - `case_coverage.md` 缺失、无法解析，或未覆盖 `case_id` 数量不为 0。
-- 白盒 `cases.json`、`coverage_report.json`、`review_report.json` 或 `test_{op_name}.py` 缺失。
+- 白盒 `path_list.json`、`param_def.json`、`test_design.md`、`verification_report.json`、`cases.json`、`coverage_report.json`、`review_report.json` 或 `test_{op_name}.py` 缺失。
+- medium 档位下白盒 `cases.json` 用例数少于 50，或 `coverage_report.json` pairwise 平均覆盖率低于 95%。
+- `verification_report.json` 或 `review_report.json` 未通过，或 `review_report.json` 中 blocking_issues 不为 0。
 - 任一可执行测试项失败。
 - 存在未执行项但未记录原因。
