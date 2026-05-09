@@ -44,24 +44,6 @@ headers = {
 }
 ```
 
-配置环境变量的方式：
-```bash
-# Linux / macOS
-export GITCODE_TOKEN=你的token
-
-# Windows PowerShell
-$env:GITCODE_TOKEN="你的token"
-
-# .env 文件（配合 python-dotenv 使用）
-GITCODE_TOKEN=你的token
-```
-
-```python
-# 使用 .env 文件时，在脚本开头加载
-from dotenv import load_dotenv
-load_dotenv()
-```
-
 ---
 
 ## 核心参数说明
@@ -492,10 +474,10 @@ success = resp.status_code == 204
 
 1. **Token 安全**: 优先通过环境变量 `GITCODE_TOKEN` 提供 token，避免硬编码或在对话中明文传递；不要在日志或回复中展示 token 值
 2. **认证方式**: 推荐使用 `PRIVATE-TOKEN` HTTP Header（两个域名均支持）；也可使用 `access_token` query 参数（仅 `gitcode.com` 域名支持，`api.gitcode.com` 不支持）
-2. **分页处理**: 列表接口默认每页 20 条，数据量大时应循环翻页
-3. **文件内容接口**: 路径不含 `/api/v5`，注意区分
-4. **行内评论**: 提交行内评论需同时提供 `commit_id`、`path`、`position`
-5. **discussions_id vs comment_id**: 回复评论使用 discussion ID，编辑/删除使用 comment ID，两者不同
+3. **分页处理**: 列表接口默认每页 20 条，数据量大时应循环翻页
+4. **文件内容接口**: 路径不含 `/api/v5`，注意区分
+5. **行内评论**: 提交行内评论需同时提供 `commit_id`、`path`、`position`
+6. **discussions_id vs comment_id**: 回复评论使用 discussion ID，编辑/删除使用 comment ID，两者不同
 
 ---
 
@@ -597,3 +579,195 @@ to_process = [c for c in diff_comments if should_process(c)]
 - **永远先查参照算子**：判断一个模式是否为"项目惯例"，至少找到 1 个同类算子的对应实现作为依据
 - **不要凭空拒绝**：即使判断为不修改，也要给出具体的代码引用或框架原因，而非"这是惯例"一句话
 - **区分"建议修改"**：有些意见改了更好但非必须（如 `#define` 改 `constexpr`、`%d` 改类型名打印），可与用户商量决定
+
+---
+
+## 流程 D：PR 代码安全检视（用户确认机制）
+
+### 适用场景
+
+当用户要求检视 PR 时，触发此流程。例如：
+- "请检视 https://gitcode.com/cann/ops-nn/pull/4408"
+- "对 PR #123 进行代码检视"
+- "审查这个 PR 的安全性"
+
+### 核心流程
+
+#### 阶段 1：准备工作
+
+1. **解析 PR 信息**：
+   - 从 URL 或用户输入提取 `owner`、`repo`、`number`
+   - 检查环境变量 `GITCODE_TOKEN` 是否存在
+
+2. **获取 PR 数据**：
+   - 调用 **[API 9]** 获取文件变更列表（`/files.json`）
+   - 解析 diff 数据，提取：
+     - 文件路径（`path`）
+     - 变更类型（`added`、`modified`、`deleted`）
+     - 新增行号（`new_line.line_num`）
+     - 删除行号（`old_line.line_num`）
+     - 代码片段（`line_content`）
+
+3. **调用 ascendc-code-review skill**：
+   - 将关键代码片段传递给 code review skill
+   - 使用假设检验方法论进行系统性检视
+   - 生成检视报告（包含风险等级、规范引用、修复建议）
+
+#### 阶段 2：生成检视意见列表
+
+检视意见应包含以下字段：
+
+```json
+{
+  "severity": "high|medium|low",  // 风险等级
+  "emoji": "🔴|🟡|🟢",             // 视觉标识
+  "issue_type": "问题类型",
+  "location": {
+    "file": "文件路径",
+    "line": 行号,
+    "commit_id": "commit SHA"
+  },
+  "violation": "违反的规范条款",
+  "description": "问题详细说明",
+  "suggestion": "修复建议",
+  "code_snippet": "问题代码片段"
+}
+```
+
+**风险等级分类**：
+
+| 等级 | Emoji | 触发条件 | 处理优先级 |
+|------|-------|---------|-----------|
+| 🔴 高风险 | 🔴 | 违反安全编码红线规范（内存安全、数值溢出、未初始化等） | P0 - 必须修复 |
+| 🟡 中风险 | 🟡 | 违反通用编码规范（命名、常量、格式等） | P1 - 建议修复 |
+| 🟢 低风险 | 🟢 | 代码优化建议（性能、可读性等） | P2 - 可选修复 |
+
+#### 阶段 3：用户逐个确认（关键流程）
+
+**重要原则**：所有检视意见必须经过用户确认后才能提交到 PR，禁止自动提交。
+
+**确认流程**：
+
+```python
+# 对每条检视意见执行以下循环
+for review_item in review_items:
+    # 1. 展示检视意见详情
+    display_review_detail(review_item)
+    
+    # 2. 使用 question tool 让用户选择
+    user_choice = ask_user_confirmation(review_item)
+    
+    # 3. 根据用户选择执行操作
+    if user_choice == "提交此检视意见":
+        submit_review_comment(review_item)
+        log_success(review_item)
+    elif user_choice == "跳过此检视意见":
+        log_skip(review_item)
+    elif user_choice == "修改检视内容":
+        custom_body = ask_custom_content()
+        submit_review_comment(review_item, custom_body=custom_body)
+    elif user_choice == "查看更多细节":
+        show_more_details(review_item)
+        # 返回步骤2重新询问
+```
+
+**展示检视意见格式**：
+
+```
+检视意见 #N / 总数 M
+
+🔴 高风险 - API 向后兼容性破坏
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+文件：conv3d_bp_intf_base.h
+行号：49
+违反规范：cpp-secure.md 规范 10.5
+
+问题说明：
+Init 函数新增 hasBias_ 参数改变函数签名，未提供旧版本接口...
+
+建议修复：
+1. 提供两个版本的 Init 函数
+2. 或在文档中明确说明这是破坏性改动...
+
+问题代码：
+__aicore__ inline void Init(..., const bool hasBias_=false)
+```
+
+**用户确认选项**（使用 question tool）：
+
+```json
+{
+  "questions": [{
+    "question": "是否提交此检视意见到 PR？",
+    "header": "检视意见确认",
+    "options": [
+      {"label": "提交此检视意见", "description": "将检视意见提交到 PR 的对应代码行"},
+      {"label": "跳过此检视意见", "description": "不提交此检视意见，继续下一个"},
+      {"label": "修改检视内容", "description": "自定义检视意见内容后再提交"},
+      {"label": "查看更多细节", "description": "查看完整的假设检验过程和证据链"},
+      {"label": "暂停检视流程", "description": "停止检视，保存当前进度"}
+    ]
+  }]
+}
+```
+
+#### 阶段 4：提交检视意见
+
+**提交到 PR 的 API 调用**：
+
+```bash
+curl -X POST -H "PRIVATE-TOKEN: $GITCODE_TOKEN" \
+  "https://api.gitcode.com/api/v5/repos/{owner}/{repo}/pulls/{number}/comments" \
+  -d '{
+    "body": "检视意见内容（Markdown格式）",
+    "commit_id": "commit SHA",
+    "path": "文件路径",
+    "position": 行号
+  }'
+```
+
+**检视意见内容模板**：
+
+```markdown
+{emoji} **{issue_type}**
+
+**违反规范**：{规范文档} 规范 {条款编号} - {规范名称}
+
+**风险说明**：
+{详细问题描述}
+
+**建议修复**：
+{修复方案}
+```
+
+#### 阶段 5：生成检视报告
+
+完成所有检视意见确认后，生成汇总报告：
+
+```markdown
+## 检视完成报告
+
+### 统计信息
+- 总检视意见数：X 条
+- 已提交：Y 条
+- 已跳过：Z 条
+- 用户自定义：W 条
+
+### 已提交的检视意见列表
+| # | 问题类型 | 文件位置 | 行号 | 评论ID | 状态 |
+|---|---------|---------|------|--------|------|
+| 1 | API 兼容性 | file.h | 49 | 123456 | ✅ 已提交 |
+
+### PR 链接
+https://gitcode.com/{owner}/{repo}/merge_requests/{number}
+
+### 下一步建议
+等待 PR 作者回复处理方案...
+```
+
+### 关键注意事项
+
+- **禁止自动提交**：每条检视意见必须逐个经用户确认，不得批量提交
+- **行号使用 diff 数据**：从 `/files.json` 提取 `new_line` / `old_line`，确保 `position` 正确
+- **规范引用要具体**：标注违反的规范编号和来源文档，不得主观判断
+
