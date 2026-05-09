@@ -82,6 +82,13 @@ graph LR
 - CP4：性能验收后确认进入上库（仅当执行性能验收时）
 - CP5：上库前最终确认
 
+**流程状态硬门禁**：
+- `LOG.md` 中的当前阶段、当前任务和文字摘要只作为恢复线索，不能作为 CP2/CP3 放行依据。
+- CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单。
+- CP2 不得由迭代一或迭代二报告替代；如果只存在 `iter1-*` 或 `iter2-*` 报告，必须继续阶段二开发，禁止询问 CP2。
+- CP3 前主 Agent 必须检查基础用例验收、白盒产物和测试分支汇合执行报告；缺少 `iter3-acceptance-report.md`、`tests/whitebox/cases.json`、`tests/whitebox/test_{op_name}.py` 或 `test-branches-merge-exec-report.md` 时，禁止询问 CP3。
+- 黑盒用例必须从 `tests/st/testcases/` 的 L0/L1/L2 CSV 建立 `case_id` 覆盖账本。迭代三和测试分支汇合阶段必须证明每个 `case_id` 已执行或已被明确路由到 UT/Host 异常验证；未覆盖数不为 0 时报告状态必须为 `❌失败`。
+
 ### 阶段详情
 
 <details>
@@ -232,8 +239,9 @@ graph TB
 
 **Checklist**：
 - [ ] 黑盒测试设计文档已生成
-- [ ] L0/L1/L2 黑盒用例已生成
+- [ ] L0/L1/L2 黑盒 CSV 用例已生成，且每个 CSV 至少包含 `case_id`、输入参数和期望结果/异常信息
 - [ ] 覆盖报告已生成
+- [ ] 黑盒用例总数、L0/L1/L2 分级数量已记录到 LOG.md 和后续 B 轨道输入摘要
 
 ---
 
@@ -266,6 +274,9 @@ graph TB
 - [ ] `tests/whitebox/cases.json` 已生成
 - [ ] `tests/whitebox/test_{op_name}.py` 已生成
 - [ ] `tests/whitebox/review_report.json` 已生成
+- [ ] `tests/whitebox/coverage_report.json` 已生成
+- [ ] `python -m py_compile tests/whitebox/test_{op_name}.py` 通过，或报告中记录环境阻塞原因
+- [ ] `pytest --collect-only tests/whitebox/test_{op_name}.py` 通过，或报告中记录环境阻塞原因
 
 ---
 
@@ -452,6 +463,7 @@ graph TB
 - [ ] A2 UT测试结果为通过
 - [ ] B C++全dtype + 边界 + 广播用例已添加
 - [ ] B C++ Mock编译+CPU Golden自测通过（全量）
+- [ ] B 黑盒全量覆盖清单已生成，L0/L1/L2 CSV 中的 `case_id` 全部执行或路由验证，缺口数 = 0
 
 ### 汇合验证
 
@@ -463,7 +475,7 @@ graph TB
 
 **说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
-**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，开发期汇合验证无阻塞失败。向用户展示代码变更摘要、构建结果、开发期验证结果和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
+**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，`iter3-integration-report.md` 状态 = `✅通过`，ST 通过率 = 100%，B 轨道黑盒覆盖清单显示 L0/L1/L2 CSV `case_id` 未覆盖数 = 0。仅有迭代一或迭代二报告、仅执行 L0、或 B 轨道未比对 CSV `case_id` 时禁止触发 CP2。向用户展示代码变更摘要、构建结果、开发期验证结果、黑盒覆盖清单和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
 
 **CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订代码、测试工程或文档，修订后重新确认。
 
@@ -477,7 +489,7 @@ graph TB
 
 **Subagent**：`ascendc-ops-tester` - [详细调用参数](resources/task-prompts.md#测试工程师验收)
 
-**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败`，**禁止进入测试分支汇合并执行**，汇报用户决策（可能存在任务偏差）
+**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`，ST通过率 = 100%，且迭代三验收报告已列出黑盒 CSV `case_id` 总数、执行数、路由验证数、缺口数（报告格式详见 task-prompts.md#测试工程师验收）。**失败处理**：如状态 = `❌失败` 或缺口数不为 0，**禁止进入测试分支汇合并执行**，汇报用户决策（可能存在任务偏差）
 
 **说明**：迭代验收使用 **C++ 测试**（快速验证），报告放 `tests/reports/`
 
@@ -499,11 +511,16 @@ graph TB
 
 ## 3.0 测试分支汇合并执行
 
-**进入条件**：基础用例验收通过 + 黑盒用例设计完成 + 白盒设计与用例生成完成
+**进入条件**：基础用例验收通过 + 黑盒用例设计完成 + 白盒设计与用例生成完成。主 Agent 必须逐项检查：
+- `tests/reports/iter3-acceptance-report.md` 存在且 `**状态**:` = `✅通过`
+- `docs/TEST.md` 存在
+- `tests/st/testcases/` 存在 L0/L1/L2 CSV，且 CSV 用例总数 > 0
+- `tests/whitebox/cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py` 存在
+- 不得以 `iter1-*` 或 `iter2-*` 报告替代迭代三基础验收
 
 **子 Agent**：`ascendc-ops-tester` (scene: test-branch-merge-exec) - [详细调用参数](resources/task-prompts.md#30-测试分支汇合并执行)
 
-**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒和白盒测试项必须有执行结果，无法执行的项必须记录环境原因。**失败处理**：如状态 = `❌失败`，禁止触发 CP3。
+**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒分支必须汇总 L0/L1/L2 CSV 用例总数、执行数、路由验证数、未覆盖数；白盒分支必须汇总 `cases.json` 用例数、pytest 收集/执行结果和 review 结论。黑盒/白盒产物缺失、仅执行 L0、仅有迭代一报告、白盒未生成 `cases.json` 或 `test_{op_name}.py` 时，报告状态必须为 `❌失败`。无法执行的测试项必须记录环境原因，但不得把未执行项计为通过。**失败处理**：如状态 = `❌失败`，禁止触发 CP3。
 
 **⚪ CP3 用户确认**：向用户展示基础用例验收、黑盒测试、白盒测试汇总结果，询问是否继续性能验收。
 
