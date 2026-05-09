@@ -157,8 +157,8 @@ if [ "$TOOL" = "opencode" ]; then
     # OpenCode: per-skill symlinks (shared skills + team-local skills)
     mkdir -p "$CANNBOT_DIR/skills"
     skill_count=0
-    # Shared skills from ops/skills (filtered)
-    for skill_dir in "$ASCEND_AGENT_ROOT/skills"/*/; do
+    # Shared skills from ops/ (filtered)
+    for skill_dir in "$ASCEND_AGENT_ROOT/ops"/*/; do
         [ -d "$skill_dir" ] || continue
         name=$(basename "$skill_dir")
         is_skill_excluded "$name" && continue
@@ -225,7 +225,7 @@ agent_link_count=0
 if [ "$TOOL" = "opencode" ]; then
     ok "Auto-scan: skills/, agents/"
 else
-    SKILLS_SRC="$ASCEND_AGENT_ROOT/skills"
+    SKILLS_SRC="$ASCEND_AGENT_ROOT/ops"
     DISCOVERY="$CONFIG_ROOT/skills"
 
     # Pre-clean existing skill symlinks

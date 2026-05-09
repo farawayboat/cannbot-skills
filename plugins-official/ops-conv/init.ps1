@@ -151,7 +151,7 @@ if ($Tool -eq "opencode") {
     $SkillsDst = Join-Path $CannbotDir "skills"
     New-Item -ItemType Directory -Path $SkillsDst -Force | Out-Null
 
-    $SharedSkillsSrc = Join-Path $AscendAgentRoot "skills"
+    $SharedSkillsSrc = Join-Path $AscendAgentRoot "ops"
     if (Test-Path $SharedSkillsSrc) {
         Get-ChildItem -Path $SharedSkillsSrc -Directory | ForEach-Object {
             if (Test-SkillExcluded $_.Name) { return }
@@ -217,7 +217,7 @@ if ($Tool -eq "opencode") {
     Write-Host "  v Auto-scan: skills/, agents/" -ForegroundColor Green
 } else {
     $SkillsDiscovery = Join-Path $ConfigRoot "skills"
-    $SharedSkillsSrc = Join-Path $AscendAgentRoot "skills"
+    $SharedSkillsSrc = Join-Path $AscendAgentRoot "ops"
     if (Test-Path $SharedSkillsSrc) {
         Get-ChildItem -Path $SharedSkillsSrc -Directory | ForEach-Object {
             if (Test-SkillExcluded $_.Name) { return }
