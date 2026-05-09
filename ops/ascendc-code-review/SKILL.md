@@ -50,7 +50,7 @@ description: Ascend C 代码检视技能。基于假设检验方法论对代码�
 | **Ascend C 高性能编程** | `references/ascendc-perf.md` | 性能优化、精度标准、Tiling 设计 | Ascend C 高性能编程检视（仅 Kernel 侧） | 12 条 |
 | **TOPK 问题清单** | `references/ascendc-topk.md` | Host侧高频问题、属性获取、特殊值处理、核间同步 | 算子开发重点检视 | 13 条 |
 | **SIMT API C风格化规范** | `references/simt-api-analysis.md` | C++风格API转换为C风格API、变量名冲突、头文件位置 | SIMT kernel代码API检视（仅 Kernel 侧） | 13 条 |
-| **领域特定算子规则** | `references/domain-specific-rules.md` | 通信同步、MoE专家路由、量化精度、硬件约束 | 特定领域算子检视（通信计算融合等） | 17 条 |
+| **MC2 领域规则** | `references/mc2-specific.md` | 通信同步、MoE专家路由、量化精度、硬件约束 | MC2通信计算融合算子检视 | 17 条 |
 
 ## API 文档检索
 
