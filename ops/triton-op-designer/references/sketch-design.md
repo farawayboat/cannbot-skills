@@ -3,7 +3,7 @@
 ## 目标与原则
 
 ### 目标
-用最小 DSL 表达算子设计意图，便于 LLM 理解和 triton-op-generator 实现。
+用最小 DSL 表达算子设计意图，便于 LLM 理解和 triton-op-coding 实现。
 
 ### 原则
 - **极简原语**：只有少数核心操作（alloc/load/store/compute/...）
@@ -25,7 +25,7 @@ sketch <op_name> {
 
 ### @llm_hint 装饰器
 
-`@llm_hint` 给 LLM 提供优化提示，帮助 triton-op-generator 选择最优实现策略。
+`@llm_hint` 给 LLM 提供优化提示，帮助 triton-op-coding 选择最优实现策略。
 
 ```python
 @llm_hint("optimization_type")              # 单一提示
@@ -110,7 +110,7 @@ tile = alloc([shape], llm_hint=["存储要求", "用途说明", "性能要求"])
 
 ### hint 设计原则
 
-**语义化描述，由 triton-op-generator 根据硬件文档选择具体实现。**
+**语义化描述，由 triton-op-coding 根据硬件文档选择具体实现。**
 
 #### 存储要求（性能层次）
 
@@ -139,7 +139,7 @@ c_acc = alloc([128, 128], llm_hint=["fastest", "accumulator", "init_zero"])
 a_cache = alloc([128, 256], llm_hint=["fast", "input_cache"])
 temp = alloc([128], llm_hint=["fast", "temp_workspace"])
 
-# triton-op-generator 会根据 Ascend NPU 硬件文档将其映射为：
+# triton-op-coding 会根据 Ascend NPU 硬件文档将其映射为：
 # fastest → L0C（Cube 累加器）
 # fast → L1 Buffer / UB（Unified Buffer）
 ```
