@@ -1,0 +1,293 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Test: Team Plugin Version Care
+# =============================================================================
+# Validates that plugin.json version is bumped when skill/agent dependencies change.
+# Uses git diff against a base ref (origin/master or HEAD~1) to detect file changes,
+# then compares plugin.json version with the base to verify it was bumped.
+#
+# Rules:
+# - PATCH (3rd digit): Skill or agent files changed → bump required
+# - MINOR / MAJOR: manual upgrade by developer
+#
+# Environment variables:
+#   CI_MERGE_REQUEST_TARGET_BRANCH_NAME  base ref for CI (default: origin/master)
+#
+# Supports incremental testing via INCREMENTAL_TEAMS environment variable.
+# =============================================================================
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/../../lib/test-helpers.sh"
+
+MARKETPLACE_JSON="$SKILLS_DIR/.claude-plugin/marketplace.json"
+
+echo "=== Test: Team Plugin Version Care ==="
+echo ""
+echo "Validates plugin.json version correctness against dependency changes."
+echo "Run time: ~5 seconds (no CLI needed)"
+echo ""
+
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed teams"
+    echo ""
+fi
+
+# Counters
+total_teams=0
+pass_count=0
+fail_count=0
+skip_count=0
+
+# Get teams to test (filtered if in incremental mode)
+TEAMS_TO_TEST=$(get_teams_to_test)
+total_teams=$(echo "$TEAMS_TO_TEST" | grep -c . || echo "0")
+
+echo "Teams to check: $total_teams"
+echo ""
+
+# ============================================
+# Helper: resolve team skill & agent file paths from marketplace.json + plugin.json
+# Returns: relative paths (from SKILLS_DIR), one per line
+# ============================================
+resolve_team_file_paths() {
+    local team_name="$1"
+
+    python3 <<PYEOF
+import json, os
+
+# Resolve skills from marketplace.json
+try:
+    marketplace = json.load(open("${MARKETPLACE_JSON}"))
+except Exception:
+    marketplace = {"plugins": []}
+
+skills_packages = {}
+team_entry = None
+for p in marketplace.get("plugins", []):
+    if p.get("category") == "skills":
+        skills_packages[p["name"]] = p
+    elif p.get("name") == "${team_name}":
+        team_entry = p
+
+if team_entry:
+    for dep_name in team_entry.get("dependencies", []):
+        sp = skills_packages.get(dep_name)
+        if sp:
+            source = sp.get("source", "./ops").lstrip("./")
+            for skill_rel in sp.get("skills", []):
+                skill_dir = skill_rel.lstrip("./")
+                print(f"{source}/{skill_dir}/SKILL.md")
+
+# Resolve agents from plugin.json
+try:
+    plugin_json_path = os.path.join(
+        "${SKILLS_DIR}", "plugins-official", "${team_name}",
+        ".claude-plugin", "plugin.json")
+    plugin = json.load(open(plugin_json_path))
+    for agent_rel in plugin.get("agents", []):
+        agent_rel = agent_rel.lstrip("./")
+        print(f"plugins-official/${team_name}/{agent_rel}")
+except Exception:
+    pass
+PYEOF
+}
+
+# ============================================
+# Main: Check each team's version via git diff
+# ============================================
+
+# Determine base ref for comparison
+BASE_REF="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-origin/master}"
+
+# Try three-dot diff against base, fallback to parent commit
+CHANGED_FILES=$(git -C "$SKILLS_DIR" diff --name-only "${BASE_REF}...HEAD" 2>/dev/null || true)
+if [ -z "$CHANGED_FILES" ]; then
+    BASE_REF="HEAD~1"
+    CHANGED_FILES=$(git -C "$SKILLS_DIR" diff --name-only HEAD~1 HEAD 2>/dev/null || true)
+fi
+
+# Warn about uncommitted changes (git diff only sees committed state)
+UNCOMMITTED=$(git -C "$SKILLS_DIR" diff --name-only 2>/dev/null || true)
+if [ -n "$UNCOMMITTED" ]; then
+    echo -e "  ${YELLOW}[WARN]${NC} Uncommitted changes detected — only committed changes are checked"
+fi
+
+echo "Comparing against: ${BASE_REF}"
+echo "Changed files: $(echo "$CHANGED_FILES" | grep -c . || echo 0)"
+echo ""
+
+print_section_header "Version Check"
+
+for team in $TEAMS_TO_TEST; do
+    [ -z "$team" ] && continue
+
+    if is_incremental_mode && ! should_test_team "$team"; then
+        print_skip "$team: Not in changed list"
+        ((skip_count++)) || true
+        continue
+    fi
+
+    print_section "Team: $team"
+
+    plugin_json=$(get_team_plugin_json "$team")
+    if [ -z "$plugin_json" ] || [ ! -f "$plugin_json" ]; then
+        print_skip "$team: plugin.json not found"
+        continue
+    fi
+
+    current_version=$(extract_plugin_version "$plugin_json")
+    if [ -z "$current_version" ]; then
+        print_fail "$team: No version field in plugin.json"
+        ((fail_count++)) || true
+        continue
+    fi
+
+    if ! validate_semver "$current_version"; then
+        print_fail "$team: Invalid SemVer format: $current_version"
+        ((fail_count++)) || true
+        continue
+    fi
+
+    print_info "Current version: $current_version"
+
+    # Get base version from the reference
+    base_version=$(git -C "$SKILLS_DIR" show "${BASE_REF}:plugins-official/${team}/.claude-plugin/plugin.json" 2>/dev/null | grep '"version"' | sed 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/' || true)
+
+    if [ -z "$base_version" ]; then
+        print_info "No base version found (new team?), skipping"
+        ((pass_count++)) || true
+        echo ""
+        continue
+    fi
+
+    # Check which team files changed against BASE_REF
+    team_files=$(resolve_team_file_paths "$team")
+    changed_items=""
+    has_change=false
+
+    while IFS= read -r rel; do
+        [ -z "$rel" ] && continue
+        if echo "$CHANGED_FILES" | grep -qF "$rel"; then
+            has_change=true
+            if echo "$rel" | grep -q '/SKILL.md$'; then
+                changed_items+="  - SKILL: $rel"$'\n'
+            else
+                changed_items+="  - AGENT: $rel"$'\n'
+            fi
+        fi
+    done <<< "$team_files"
+
+    if $has_change; then
+        if [ "$current_version" = "$base_version" ]; then
+            print_fail "Files changed but version not bumped (base: $base_version, current: $current_version)"
+            echo -e "$changed_items" | sed 's/^/    /'
+            ((fail_count++)) || true
+        else
+            cmp=$(semver_compare "$current_version" "$base_version")
+            if [ "$cmp" = "1" ] || [ "$cmp" = "0" ]; then
+                print_pass "Version bumped: $base_version → $current_version"
+                echo -e "$changed_items" | sed 's/^/    /'
+                ((pass_count++)) || true
+            else
+                print_fail "Version decreased: $base_version → $current_version"
+                ((fail_count++)) || true
+            fi
+        fi
+    else
+        if [ "$current_version" != "$base_version" ]; then
+            print_pass "Version changed: $base_version → $current_version (no file changes in this team)"
+        else
+            print_pass "Version $current_version consistent (no changes detected)"
+        fi
+        ((pass_count++)) || true
+    fi
+    echo ""
+done
+
+# ============================================
+# Marketplace Version Consistency Check
+# ============================================
+print_section_header "Marketplace Version Consistency"
+
+# package.json (OpenCode) and marketplace.json (Claude) are what users see
+# when browsing the marketplace. If these don't match plugin.json, users
+# won't see the updated version and won't know to upgrade.
+
+for manifest_file in "$SKILLS_DIR/package.json" "$MARKETPLACE_JSON"; do
+    manifest_name="$(basename "$(dirname "$manifest_file")")/$(basename "$manifest_file")"
+    if [ ! -f "$manifest_file" ]; then
+        print_skip "$manifest_name: not found"
+        continue
+    fi
+
+    print_section "Checking: $manifest_name"
+
+    if ! command -v python3 &>/dev/null; then
+        print_warn "python3 not found, skipping"
+        continue
+    fi
+
+    for team in $TEAMS_TO_TEST; do
+        [ -z "$team" ] && continue
+
+        # In incremental mode, skip teams not in the changed list
+        if is_incremental_mode && ! should_test_team "$team"; then
+            continue
+        fi
+
+        plugin_json=$(get_team_plugin_json "$team")
+        [ -z "$plugin_json" ] || [ ! -f "$plugin_json" ] && continue
+
+        plugin_version=$(extract_plugin_version "$plugin_json")
+
+        manifest_version=$(python3 <<PYEOF
+import json
+with open("${manifest_file}") as f:
+    data = json.load(f)
+for p in data.get("plugins", []):
+    if p.get("name") == "${team}":
+        print(p.get("version", ""))
+        break
+PYEOF
+)
+
+        if [ -z "$manifest_version" ]; then
+            print_warn "$team: not found in $manifest_name"
+            continue
+        fi
+
+        if [ "$plugin_version" = "$manifest_version" ]; then
+            print_pass "$team: version $plugin_version matches"
+            ((pass_count++)) || true
+        else
+            print_fail "$team: version mismatch — plugin.json=$plugin_version, $manifest_name=$manifest_version"
+            ((fail_count++)) || true
+        fi
+    done
+done
+
+# ============================================
+# Summary
+# ============================================
+echo "========================================"
+echo -e " ${BOLD}Version Care Test Summary${NC}"
+echo "========================================"
+echo ""
+echo "  Total teams: $total_teams"
+echo -e "  ${GREEN}Passed:${NC}   $pass_count"
+echo -e "  ${RED}Failed:${NC}   $fail_count"
+[ $skip_count -gt 0 ] && echo -e "  ${YELLOW}Skipped:${NC}  $skip_count"
+echo ""
+
+if [ $fail_count -gt 0 ]; then
+    print_status_failed
+    echo ""
+    echo "Action: Update plugin.json version and re-run to regenerate state."
+    exit 1
+else
+    print_status_passed
+    exit 0
+fi
