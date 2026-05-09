@@ -73,6 +73,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - 支持 Mock/Real 模式切换（`-DUSE_MOCK` 编译选项）
 - Mock 模式：CPU golden 验证，无需 NPU
 - Real 模式：NPU 执行，精度比对
+- 每个 C++ 用例名称或日志必须包含来源 `case_id`，用于和黑盒 CSV 逐项对账
 
 目录结构、代码模板、开发流程详见 `ascendc-registry-invoke-template` 技能的 `references/st-test-guide.md`。
 
@@ -89,9 +90,25 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - [ ] `test_aclnn_${op_name}.cpp` 开发完成（含 CPU golden、精度比对、测试用例）
 - [ ] `CMakeLists.txt` 配置完成（支持 Mock/Real 模式）
 - [ ] `run.sh` 脚本完成
+- [ ] `tests/st/case_coverage.md` 生成完成，列出 L0/L1/L2 CSV 的 `case_id`、执行方式、对应 C++ 用例或 UT/Host 证据
 - [ ] Mock 模式编译通过
 - [ ] CPU Golden 自测通过
-- [ ] 测试用例覆盖测试设计文档中的所有场景
+- [ ] 测试用例覆盖当前迭代要求的所有 CSV `case_id`
+- [ ] 迭代三时 L0/L1/L2 CSV 全量 `case_id` 未覆盖数 = 0
+
+### 黑盒 CSV 覆盖账本
+
+测试工程开发必须读取 `operators/{operator_name}/tests/st/testcases/` 下的 L0/L1/L2 CSV，并生成 `tests/st/case_coverage.md`：
+
+| 字段 | 要求 |
+|------|------|
+| `case_id` | 来自 CSV，必须唯一 |
+| `level` | L0 / L1 / L2 |
+| `route` | `st_cpp` / `ut_host` / `not_covered` |
+| `evidence` | C++ 用例名、执行日志片段或 UT/Host 报告路径 |
+| `status` | `covered` / `failed` / `not_covered` |
+
+`not_covered` 数量不为 0 时，本场景不得输出通过结论。
 
 ---
 
@@ -100,9 +117,17 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **触发条件**：ST 测试工程已开发完成且算子代码已就绪，需要执行测试和验收
 
 **流程**：
-- **C++ 测试**：编译安装算子包 → 执行 `bash run.sh`（或 `bash run.sh --mock`）→ 比对结果 → 输出验收报告
+- **C++ 测试**：编译安装算子包 → 执行 `bash run.sh --real` → 比对结果 → 解析执行日志中的 `case_id` → 和黑盒 CSV / `case_coverage.md` 对账 → 输出验收报告
+- 如环境不支持 Real 模式，必须记录实际命令、环境缺口和未执行数量；迭代三不得仅凭 Mock 结果通过。
 
 **验收标准来源**：测试设计文档（`operators/{operator_name}/docs/TEST.md`）的"精度验收标准"和"性能验收标准"章节。
+
+**用例对账规则**：
+- 迭代一：L0 CSV 的 `case_id` 必须全部执行通过。
+- 迭代二：L0 + L1 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
+- 迭代三：L0/L1/L2 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
+- 只有硬编码 L0 用例、执行日志未输出 `case_id`、`case_coverage.md` 缺失或对账缺口不为 0 时，验收报告 `**状态**:` 必须为 `❌失败`。
+- 验收报告必须列出 CSV 总数、已执行数、路由验证数、失败数和未覆盖数。
 
 ---
 
@@ -111,10 +136,13 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **触发条件**：主 Agent 指定 `scene: test-branch-merge-exec`，且基础用例验收已完成。
 
 **执行方式**：
-- 检查 `iter3-acceptance-report.md` 状态为 `✅通过`。
-- 检查 `TEST.md`、`tests/st/testcases/`、`tests/whitebox/` 是否存在。
-- 执行可运行的黑盒、白盒测试项。
-- 无法执行的测试项必须记录环境原因和恢复建议。
+- 检查 `iter3-acceptance-report.md` 存在且状态为 `✅通过`，不得使用 `iter1-*` 或 `iter2-*` 报告替代。
+- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py` 是否存在。
+- 读取 L0/L1/L2 CSV，统计 `case_id` 总数，并与 `case_coverage.md`、C++ 执行日志比对。
+- 执行可运行的黑盒 C++ Real 测试项。
+- 对白盒只执行验证和测试，不生成白盒设计；白盒设计与用例生成只能由主 Agent 直接编排 `ascendc-whitebox-design` 完成。
+- 对 `test_{op_name}.py` 执行 `python -m py_compile`、`pytest --collect-only`，环境具备时执行 pytest 可运行项。
+- 无法执行的测试项必须记录环境原因、未执行数量和恢复建议。
 - 输出 `tests/reports/test-branches-merge-exec-report.md`，并包含可解析 `**状态**:` 字段。
 
 **报告约定**：
@@ -125,5 +153,9 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **失败判定**：
 - 基础用例验收未通过。
 - 黑盒或白盒产物缺失。
+- 只存在迭代一/迭代二验收报告，缺少 `iter3-acceptance-report.md`。
+- 黑盒 CSV 只有部分层级被执行，或仅执行 L0。
+- `case_coverage.md` 缺失、无法解析，或未覆盖 `case_id` 数量不为 0。
+- 白盒 `cases.json`、`coverage_report.json`、`review_report.json` 或 `test_{op_name}.py` 缺失。
 - 任一可执行测试项失败。
 - 存在未执行项但未记录原因。
