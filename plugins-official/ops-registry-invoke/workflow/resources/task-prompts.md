@@ -320,7 +320,7 @@ scene: test-development
 【输入】
 - 需求文档（含ACLNN接口定义）：operators/{operator_name}/docs/REQUIREMENTS.md
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
-- 测试用例：operators/{operator_name}/tests/st/testcases/（L0_test_cases.csv、L1_test_cases.csv）
+- 测试用例：operators/{operator_name}/tests/st/testcases/（L0/L1/L2 CSV，按实际文件名读取）
 - 算子目录：operators/{operator_name}/
 
 【输出】
@@ -328,15 +328,17 @@ scene: test-development
   - test_aclnn_${op_name}.cpp
   - CMakeLists.txt
   - run.sh
+  - case_coverage.md（记录 CSV `case_id` 到 C++ 用例/UT 路由的覆盖关系）
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
-- 迭代一：L0标准用例（基础shape + 单dtype）已实现，Mock编译+CPU Golden自测通过
-- 迭代二：多shape用例已添加，Mock编译+CPU Golden自测通过
-- 迭代三：全dtype + 边界 + 广播用例已添加，Mock编译+CPU Golden自测通过（全量）
+- 迭代一：L0 CSV 中的标准用例已实现，Mock编译+CPU Golden自测通过，case_coverage.md 中 L0 未覆盖数 = 0
+- 迭代二：L0 + L1 CSV 中的功能/精度用例已实现，Mock编译+CPU Golden自测通过，累计未覆盖数 = 0
+- 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，Mock编译+CPU Golden自测通过（全量），case_coverage.md 中全量未覆盖数 = 0
+- L2 异常用例如不适合在 ST 中直接执行，必须路由到 UT/Host 参数校验，并在 case_coverage.md 写明证据报告路径
 - 日志摘要已输出
 
-⚠️ **注意**：本任务只开发 C++ 测试，覆盖 L0+L1 全量用例。
+⚠️ **注意**：不得只硬编码少量 L0 用例后声明 B 轨道完成。所有 C++ 测试用例名称或日志必须包含来源 `case_id`，便于验收阶段比对 CSV 与实际执行结果。
   "
 }
 ```
@@ -369,10 +371,11 @@ skill: ascendc-whitebox-design
 - 主 Agent 汇总白盒执行摘要到 LOG.md
 
 【验收标准】
-- verification_report.json 不存在阻塞 fail
-- cases.json、coverage_report.json、review_report.json 已生成
+- verification_report.json 存在且未列出阻塞 fail
+- cases.json、coverage_report.json、review_report.json 已生成，cases.json 用例数 > 0
 - python -m py_compile test_{op_name}.py 通过
 - pytest --collect-only test_{op_name}.py 通过；如果环境缺少依赖，必须记录未执行原因
+- 白盒设计必须由主 Agent 直接编排完成，不得通过 `ascendc-ops-tester` 间接转派
 ```
 
 ## 联调验证
@@ -434,13 +437,16 @@ scene: test-execution
 执行 迭代 {N} 测试工程师验收任务。
 
 【测试方式】使用 **C++ 原生测试**（快速验证）
-- 执行命令：cd operators/{operator_name}/tests/st && bash run.sh
+- 执行命令：cd operators/{operator_name}/tests/st && bash run.sh --real
+- 如脚本不支持 --real，必须记录实际执行命令、NPU/ACLNN 调用证据和原因；仅 Mock 结果不得作为迭代三验收通过依据
 
 【输入】
 - 算子目录：operators/{operator_name}/
 - 迭代编号：{N}
 - 汇合验证结果：operators/{operator_name}/tests/reports/iter{N}-integration-report.md
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
+- 黑盒 CSV 用例：operators/{operator_name}/tests/st/testcases/
+- B 轨道覆盖清单：operators/{operator_name}/tests/st/case_coverage.md
 
 【输出】
 - 迭代验收报告：operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md
@@ -456,18 +462,25 @@ scene: test-execution
 | 用例覆盖 | 通过/失败 | 覆盖率: X% |
 | ST通过率 | 通过/失败 | 通过率: X% (Y/Z) |
 | 回归测试 | 通过/失败/不适用 | 通过率: X% |
+| 黑盒CSV覆盖 | 通过/失败 | 期望: X, 执行: Y, 路由验证: Z, 缺口: N |
 
 **关键指标**:
 - 总用例数: X
 - 通过数: Y
 - 失败数: Z
 - 通过率: X%
+- CSV case_id 总数: X
+- 已执行 case_id 数: Y
+- 路由验证 case_id 数: Z
+- 未覆盖 case_id 数: N
 ```
 
 【验收标准】
-- 迭代一：L0用例覆盖完整，ST通过率 = 100%
-- 迭代二：多shape用例通过，TilingKey分支覆盖达标，累计通过率 = 100%
-- 迭代三：全dtype + 边界 + 广播用例通过，累计通过率 = 100%（无回归）
+- 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
+- 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
+- 迭代三：L0/L1/L2 CSV 全量 case_id 均已执行或路由验证，累计通过率 = 100%（无回归）
+- 如果实际执行日志无法列出 case_id，或 case_coverage.md 与 CSV 不一致，报告状态必须为 ❌失败
+- 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
   "
 }
@@ -492,6 +505,7 @@ scene: test-branch-merge-exec
 - 基础用例验收报告：operators/{operator_name}/tests/reports/iter3-acceptance-report.md
 - 黑盒测试设计：operators/{operator_name}/docs/TEST.md
 - 黑盒用例目录：operators/{operator_name}/tests/st/testcases/
+- 黑盒覆盖清单：operators/{operator_name}/tests/st/case_coverage.md
 - 白盒目录：operators/{operator_name}/tests/whitebox/
 
 【输出】
@@ -505,18 +519,23 @@ scene: test-branch-merge-exec
 | 验收项 | 结果 | 详情 |
 |-------|------|------|
 | 基础用例验收 | 通过/失败 | iter3-acceptance-report.md |
-| 黑盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
-| 白盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
+| 黑盒测试分支 | 通过/失败/未执行 | L0/L1/L2 case_id 执行、路由和缺口 |
+| 白盒测试分支 | 通过/失败/未执行 | cases.json、pytest 收集/执行、review 结论 |
 
 **关键指标**:
 - 基础用例通过率: X%
-- 黑盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
-- 白盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
+- 黑盒 CSV case_id 总数: X, 执行: Y, 路由验证: Z, 失败: F, 未覆盖: N
+- 白盒 cases.json 用例总数: X, 收集: Y, 通过: Z, 失败: F, 未执行: N
+- 产物完整性: iter3-acceptance-report.md / TEST.md / case_coverage.md / cases.json / coverage_report.json / review_report.json / test_{op_name}.py
 
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
-- 黑盒和白盒测试项均有执行结果或明确未执行原因
-- 如存在失败项，状态必须为 ❌失败
+- 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_id 未覆盖数 = 0
+- 白盒 cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，cases.json 用例数 > 0
+- py_compile 与 pytest collect-only 通过；pytest 执行可运行项时失败数必须为 0
+- 黑盒或白盒产物缺失、仅执行 L0、只有 iter1/iter2 验收报告、白盒 cases.json 缺失时，状态必须为 ❌失败
+- 如存在失败项或未覆盖项，状态必须为 ❌失败
+- 环境导致无法执行时，必须记录环境原因和未执行数量；未执行项不得计入通过数
 - 日志摘要已输出
   "
 }
