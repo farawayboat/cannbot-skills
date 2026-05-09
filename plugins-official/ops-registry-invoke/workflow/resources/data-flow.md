@@ -19,11 +19,11 @@
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `operators/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒用例 | C++ ST测试代码 | `operators/{operator_name}/tests/st/` |
-| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + test_{op_name}.py + 白盒报告 | `operators/{operator_name}/tests/whitebox/` |
+| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md | `operators/{operator_name}/tests/st/` |
+| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + 黑盒产物 + 白盒产物 | test-branches-merge-exec-report.md | `operators/{operator_name}/tests/reports/` |
+| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_coverage.md + 黑盒 CSV + 白盒产物 | test-branches-merge-exec-report.md | `operators/{operator_name}/tests/reports/` |
 | **第三阶段：验收** | 3.1 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `operators/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `operators/{operator_name}/docs/` |
@@ -38,7 +38,9 @@ TEST.md
     │
     ├─→ L0 级别（门槛用例，≤50个）→ ST（核心功能直通）
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
-    └─→ L2 级别（异常用例，≤50个）→ UT（异常拦截、Host逻辑验证）
+    └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
+
+`case_coverage.md` 是黑盒 CSV 与实际执行之间的账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 `case_id` 已执行或已路由验证，缺口数不为 0 时不得进入 CP3。
 ```
 
 ---
@@ -55,7 +57,8 @@ TEST.md
 | | 设计文档 | `operators/{operator_name}/docs/DESIGN.md` |
 | | 方案评审报告 | `operators/{operator_name}/docs/DESIGN_REVIEW.md` |
 | | 测试设计文档 | `operators/{operator_name}/docs/TEST.md` |
-| | 测试用例（L0/L1） | `operators/{operator_name}/tests/st/testcases/` |
+| | 测试用例（L0/L1/L2） | `operators/{operator_name}/tests/st/testcases/` |
+| | 黑盒覆盖账本 | `operators/{operator_name}/tests/st/case_coverage.md` |
 | | 图模式定义 | `operators/{operator_name}/op_graph/{operator_name}_proto.h` |
 | | 问题记录 | `operators/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
@@ -63,6 +66,8 @@ TEST.md
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
 | **第二阶段** | 白盒测试目录 | `operators/{operator_name}/tests/whitebox/` |
 | | 白盒用例定义 | `operators/{operator_name}/tests/whitebox/cases.json` |
+| | 白盒覆盖报告 | `operators/{operator_name}/tests/whitebox/coverage_report.json` |
+| | 白盒评审报告 | `operators/{operator_name}/tests/whitebox/review_report.json` |
 | | 白盒 pytest | `operators/{operator_name}/tests/whitebox/test_{op_name}.py` |
 | **第三阶段** | 测试分支汇合执行报告 | `operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md` |
 | **第三阶段** | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
@@ -103,12 +108,16 @@ TEST.md
 │   │   ├── CMakeLists.txt              # C++ 测试构建配置
 │   │   ├── run.sh                      # 测试执行脚本
 │   │   ├── test_aclnn_{operator_name}.cpp  # C++ 测试主程序
+│   │   ├── case_coverage.md            # 黑盒 CSV case_id 覆盖账本
 │   │   └── testcases/
 │   │       ├── L0_test_cases.csv
 │   │       ├── L1_test_cases.csv
+│   │       ├── L2_test_cases.csv
 │   │       └── L*_coverage_report.yaml
 │   ├── whitebox/
 │   │   ├── cases.json
+│   │   ├── coverage_report.json
+│   │   ├── review_report.json
 │   │   └── test_{op_name}.py
 │   └── reports/                           # 中间态报告
 │       ├── iter1-integration-report.md    # 迭代一联调

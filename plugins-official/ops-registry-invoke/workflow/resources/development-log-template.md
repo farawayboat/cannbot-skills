@@ -61,6 +61,15 @@
     
     > 状态标记：⬜ 未开始 | 🔄 进行中 | ✅ 已完成 | ⏸️ 暂停 | ❌ 失败需重做
     
+    ### 确认点门禁记录
+    | 确认点 | 前置检查 | 状态 | 证据 |
+    |--------|----------|------|------|
+    | CP1 | 需求、接口、设计、方案评审完成 | ⬜ 未开始 | `docs/REQUIREMENTS.md` / `docs/aclnn{OperatorName}.md` / `docs/DESIGN.md` / `docs/DESIGN_REVIEW.md` |
+    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 L0/L1/L2 `case_id` 缺口数 = 0 | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` |
+    | CP3 | `iter3-acceptance-report.md` 通过，白盒产物齐备，测试分支汇合执行报告通过 | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/whitebox/` / `tests/reports/test-branches-merge-exec-report.md` |
+
+    > CP2/CP3 不得只依据“当前阶段”文字判断。主 Agent 必须检查上表证据文件和报告 `**状态**:` 字段；仅有 `iter1-*` 或 `iter2-*` 报告时禁止进入 CP2/CP3。
+
     ### 第二阶段迭代进度（双轨道并行）
 | 迭代 | 状态 | 开始时间 | 完成时间 | A1-Main | A2 | B | 汇合验证 |
 |------|------|----------|----------|---------|-----|-----|---------|
@@ -87,9 +96,13 @@
     - 方案评审：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/docs/DESIGN_REVIEW.md`
     - 测试设计：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/docs/TEST.md`
     - 黑盒用例：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/testcases/`
+    - 黑盒覆盖账本：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/case_coverage.md`
     - ST测试代码：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/`
     - UT测试代码：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/ut/`
     - 白盒测试目录：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/`
+    - 白盒用例：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/cases.json`
+    - 白盒覆盖报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/coverage_report.json`
+    - 迭代三基础验收报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/iter3-acceptance-report.md`
     - 测试分支汇合执行报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/test-branches-merge-exec-report.md`
     
     ## 场景恢复信息
@@ -108,6 +121,7 @@
     > 2. **必须调用对应 subagent 继续执行**（禁止直接执行开发任务）
     > 3. 子代理映射见 task-prompts.md#任务恢复映射表
     > 4. 如有 `待解决问题`，优先处理
+    > 5. 恢复到 CP2/CP3 附近时，必须先核对“确认点门禁记录”的证据文件；日志写了“待 CP3”但缺少白盒或测试分支汇合报告时，继续补齐流程，不得询问 CP3
     
     ---
     
