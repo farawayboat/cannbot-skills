@@ -105,21 +105,7 @@ class ModelNew(nn.Module):
 
 ### 必选知识（每次生成都加载）
 
-- **硬件规格**（按 `arch` 选择对应文件）：
-
-  | arch | 文档 |
-  |------|------|
-  | ascend910b4 | `@references/hw-ascend910b4.md` |
-  | ascend910b3 | `@references/hw-ascend910b3.md` |
-  | ascend910b2c | `@references/hw-ascend910b2c.md` |
-  | ascend910b2 | `@references/hw-ascend910b2.md` |
-  | ascend910b1 | `@references/hw-ascend910b1.md` |
-  | ascend910_9362 | `@references/hw-ascend910-9362.md` |
-  | ascend910_9372 | `@references/hw-ascend910-9372.md` |
-  | ascend910_9381 | `@references/hw-ascend910-9381.md` |
-  | ascend910_9382 | `@references/hw-ascend910-9382.md` |
-  | ascend910_9391 | `@references/hw-ascend910-9391.md` |
-  | ascend910_9392 | `@references/hw-ascend910-9392.md` |
+- **硬件规格**: `@references/hw-ascend910b.md`（Ascend 910B 系列通用，UB/L0/L1 参数一致，AI Core 数量动态获取）
 
 - `@references/triton-ascend-fundamentals.md` — API 参考、编程基础、Grid 配置、内存优化、性能优化、调试清单
 - `@references/triton-ascend-examples.md` — PyTorch + Triton Ascend 完整示例代码
