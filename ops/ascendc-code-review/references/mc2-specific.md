@@ -1,5 +1,21 @@
 # MC2 领域特定检视规则
 
+## MC2 名称定义
+
+> **MC2 = Max Computation Communication**
+>
+> **含义**：通信+计算融合算子框架，将 HCCL 集合通信（AllGather/AllToAll/ReduceScatter等）与矩阵乘法计算（MatMul/GroupedMatMul）融合为单一算子，减少 kernel launch 开销，实现通信与计算的流水线并行。
+>
+> **典型算子家族**：
+> - `AlltoAllvGroupedMatMul` / `AlltoAllvQuantGroupedMatMul` - EP 专家分发 + 分组矩阵乘法（MoE推理）
+> - `AllGatherMatmul` / `AllGatherMatmulV2` - TP 权重聚合 + 矩阵乘法
+> - `MatmulReduceScatter` / `MatmulReduceScatterV2` - 矩阵乘法 + TP 输出分发
+> - `MatmulAllReduce` - 矩阵乘法 + AllReduce
+>
+> **核心特点**：HCCL通信集成、TP/EP分布式推理支持、量化（MX/TT/pertensor）、CCU/AICPU双通信模式
+
+---
+
 > **适用场景**：MC2 领域算子代码检视（ops-transformer/mc2 目录）
 >
 > **说明**：本规则是通用规范的补充，仅包含 MC2 领域特有的检视规则
