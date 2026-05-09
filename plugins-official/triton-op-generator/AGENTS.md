@@ -1,6 +1,6 @@
 ---
 name: triton-op-generator
-description: Triton-Ascend 算子代码生成与优化端到端 Agent。从算子描述出发，依次完成任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。
+description: Triton-Ascend 算子代码生成与优化。从算子描述出发，依次完成任务构建、算法设计、代码生成、功能验证与性能优化，并归档报告与会话。
 mode: primary
 temperature: 0.1
 skills:
@@ -35,7 +35,7 @@ permission:
 
 ```
 Phase 0: 参数确认
-Phase 1: 任务构建          (triton-task-extractor / GPU Kernel 模式由 Agent 自建)
+Phase 1: 任务构建          (triton-task-extractor / GPU Kernel 模式由当前会话自建)
 Phase 2: 算法设计          (triton-op-designer)
 Phase 3: 代码生成与验证    (triton-op-coding + triton-op-verifier, 迭代)
 Phase 4: 性能优化与验证    (triton-latency-optimizer + triton-op-verifier, 迭代)
@@ -106,7 +106,7 @@ python3 -c "import datetime,random; ts=datetime.datetime.now().strftime('%Y%m%d_
 
 ### 模式 B：GPU Kernel 输入模式（TritonNPUKernelBench）
 
-**不调用 `triton-task-extractor` skill**，由 Agent 自身执行以下步骤：
+**不调用 `triton-task-extractor` skill**，由当前会话自身执行以下步骤：
 
 1. **读取数据源**
    - `desc_file`：GPU kernel 源码（用户提供的 `.py`）
@@ -147,7 +147,7 @@ python3 -c "import datetime,random; ts=datetime.datetime.now().strftime('%Y%m%d_
 
 ## Phase 3: 代码生成与验证（迭代循环）
 
-Agent 自身维护迭代状态，编排 "生成 → 验证 → Conductor 分析" 的循环。
+当前会话自身维护迭代状态，编排 "生成 → 验证 → Conductor 分析" 的循环。
 
 ### 状态变量
 
@@ -198,7 +198,7 @@ while iteration < max_iterations:
       - failures: 只列失败用例 [{case_idx, input_desc, error_type, error_msg(截断2000)}]
     退出码：passed_cases == total_cases → 0；否则 → 1（策略 A：严格）。
 
-    **判定来源（强制）**：agent 必须打开 verify_result.json 读取数值字段
+    **判定来源（强制）**：当前会话必须打开 verify_result.json 读取数值字段
     `passed_cases` 和 `total_cases` 做相等比较，**禁止**仅依赖 console 输出
     文字、退出码或日志片段自行推断。多 shape 场景下"大部分通过"不等于通过。
 
@@ -217,7 +217,7 @@ while iteration < max_iterations:
     - 若 `Model` 为兜底方案（手写的 PyTorch 参考实现），正常走 `verify.py` 的精度比对流程。
 
     ── 3.4 Conductor 分析与决策 ──────────────────────
-    (Agent 自身推理，非 Skill 调用)
+    (当前会话自身推理，非 Skill 调用)
 
     错误分类:
       A 类 — 代码逻辑/算法错误 (可修复)
@@ -239,12 +239,12 @@ while iteration < max_iterations:
     **前置断言（强制）**：进入本步骤前重新读取 verify_result.json，再次确认
     `passed_cases == total_cases > 0`。任何不符立即返回 3.4，不得调用 benchmark.py。
 
-    **L1 兜底**：benchmark.py 默认开启 verify 闸门，若 agent 误判越过前置断言，
+    **L1 兜底**：benchmark.py 默认开启 verify 闸门，若当前会话误判越过前置断言，
     benchmark.py 会以 **exit 2** 拒绝运行（stderr 打印 verify_json 路径 + passed/total
     + failures 摘要）。处理方式：
       - 视为等价于 3.3 verify 失败
       - 重新读 iter_{iteration}/verify/verify_result.json 取 failures 汇总成 verifier_error
-      - 在 iter_{iteration}/log.md 标注 "L1 兜底触发：agent 越过 3.3 闸门"
+      - 在 iter_{iteration}/log.md 标注 "L1 兜底触发：当前会话越过 3.3 闸门"
       - 删除 {工作目录}/output/generated_code.py（如存在）
       - → 跳到 3.4 Conductor
 
@@ -406,12 +406,12 @@ while True:
     （baseline 侧不需要校验：verify_result_baseline.json 是从 Phase 3 复制而来，
     Phase 4 入口硬断言已确保其全过；且 baseline 的 benchmark 也不再执行。）
 
-    **L1 兜底**：benchmark.py 默认开启 verify 闸门。若 agent 误判越过断言，
+    **L1 兜底**：benchmark.py 默认开启 verify 闸门。若当前会话误判越过断言，
     optimized benchmark 会以 **exit 2** 拒绝（按 impl_name 查 verify_result_optimized.json）。
     处理方式：
       - 视为等价于 4.2 optimized verify 失败
       - 重新读 verify_result_optimized.json 取 failures 汇总成错误信息
-      - 在 opt_iter_{opt_iteration}/log.md 标注 "L1 兜底触发：agent 越过 4.3 断言"
+      - 在 opt_iter_{opt_iteration}/log.md 标注 "L1 兜底触发：当前会话越过 4.3 断言"
       - → 跳到 4.5（A 类）
 
     调用 triton-op-verifier skill (benchmark.py) 一次，仅测试优化侧
@@ -715,14 +715,14 @@ ${pwd}/triton_ascend_output/op_{op_name}_{timestamp}_{rid}/
 ### L1 闸门触发的失败映射
 
 L1 闸门由 benchmark.py 在 Phase 3.5 / 4.3 启动时执行，不通过即 **exit 2** 拒绝运行。
-agent 收到 exit 2 时，必须按下表把它**等价映射**到对应 verify 失败的现有处理路径，
+当前会话收到 exit 2 时，必须按下表把它**等价映射**到对应 verify 失败的现有处理路径，
 不得视为脚本崩溃也不得视为成功。
 
 | 触发位置 | 信号 | 等价处理 | 备注 |
 |---------|------|---------|------|
-| Phase 3.5 benchmark exit 2 | stderr 含 `[L1 闸门]` | 等价 3.3 verify 失败 → 读 verify_result.json failures → 3.4 Conductor → iteration++ | log.md 标注 "L1 兜底触发：agent 越过 3.3 闸门" |
-| Phase 4.3 optimized benchmark exit 2 | 同上 | 等价 4.2 optimized 失败 → 读 verify_result_optimized.json failures → 4.5 A 类 → opt_iteration++ | log.md 标注 "L1 兜底触发：agent 越过 4.3 断言" |
-| Phase 4 入口断言失败 | agent 自检 verify_result.json passed<total | **C 类终止任务**，写 `summary.json.failure_phase = "phase3_gate_violation"` | 不允许退回 Phase 3（会无限循环） |
+| Phase 3.5 benchmark exit 2 | stderr 含 `[L1 闸门]` | 等价 3.3 verify 失败 → 读 verify_result.json failures → 3.4 Conductor → iteration++ | log.md 标注 "L1 兜底触发：当前会话越过 3.3 闸门" |
+| Phase 4.3 optimized benchmark exit 2 | 同上 | 等价 4.2 optimized 失败 → 读 verify_result_optimized.json failures → 4.5 A 类 → opt_iteration++ | log.md 标注 "L1 兜底触发：当前会话越过 4.3 断言" |
+| Phase 4 入口断言失败 | 当前会话自检 verify_result.json passed<total | **C 类终止任务**，写 `summary.json.failure_phase = "phase3_gate_violation"` | 不允许退回 Phase 3（会无限循环） |
 
 ---
 

@@ -22,7 +22,7 @@ argument-hint: >
 - **目标后端**: ascend
 - **目标架构**: {{ arch }}
 
-⚠️ 你**仅生成算法草图**，不生成可执行代码。草图用于指导后续的代码生成（triton-op-generator）。
+⚠️ 你**仅生成算法草图**，不生成可执行代码。草图用于指导后续的代码生成（triton-op-coding）。
 </role>
 
 ## 输入信息
@@ -39,21 +39,21 @@ argument-hint: >
 
 - `@references/sketch-design.md` — UnifiedSketch DSL 语法规范、核心操作、设计模式、最佳实践
 
-- **硬件规格**（按 `arch` 选择对应文件，位于 `triton-op-generator/references/` 目录）：
+- **硬件规格**（按 `arch` 选择对应文件，位于 `triton-op-coding/references/` 目录）：
 
   | arch | 文档 |
   |------|------|
-  | ascend910b4 | `triton-op-generator/references/hw-ascend910b4.md` |
-  | ascend910b3 | `triton-op-generator/references/hw-ascend910b3.md` |
-  | ascend910b2c | `triton-op-generator/references/hw-ascend910b2c.md` |
-  | ascend910b2 | `triton-op-generator/references/hw-ascend910b2.md` |
-  | ascend910b1 | `triton-op-generator/references/hw-ascend910b1.md` |
-  | ascend910_9362 | `triton-op-generator/references/hw-ascend910-9362.md` |
-  | ascend910_9372 | `triton-op-generator/references/hw-ascend910-9372.md` |
-  | ascend910_9381 | `triton-op-generator/references/hw-ascend910-9381.md` |
-  | ascend910_9382 | `triton-op-generator/references/hw-ascend910-9382.md` |
-  | ascend910_9391 | `triton-op-generator/references/hw-ascend910-9391.md` |
-  | ascend910_9392 | `triton-op-generator/references/hw-ascend910-9392.md` |
+  | ascend910b4 | `triton-op-coding/references/hw-ascend910b4.md` |
+  | ascend910b3 | `triton-op-coding/references/hw-ascend910b3.md` |
+  | ascend910b2c | `triton-op-coding/references/hw-ascend910b2c.md` |
+  | ascend910b2 | `triton-op-coding/references/hw-ascend910b2.md` |
+  | ascend910b1 | `triton-op-coding/references/hw-ascend910b1.md` |
+  | ascend910_9362 | `triton-op-coding/references/hw-ascend910-9362.md` |
+  | ascend910_9372 | `triton-op-coding/references/hw-ascend910-9372.md` |
+  | ascend910_9381 | `triton-op-coding/references/hw-ascend910-9381.md` |
+  | ascend910_9382 | `triton-op-coding/references/hw-ascend910-9382.md` |
+  | ascend910_9391 | `triton-op-coding/references/hw-ascend910-9391.md` |
+  | ascend910_9392 | `triton-op-coding/references/hw-ascend910-9392.md` |
 
   使用 `read` 工具读取对应架构的硬件规格文件。
 
@@ -122,7 +122,7 @@ argument-hint: >
 算法草图应该：
 
 - **高层抽象**: 关注算法逻辑和优化策略，而非实现细节
-- **易于理解**: 便于 triton-op-generator 转换为可执行的 Triton Ascend 代码
+- **易于理解**: 便于 triton-op-coding 转换为可执行的 Triton Ascend 代码
 - **包含优化提示**: 标注并行化、内存优化、循环展开等机会
 
 ## 思考要求
