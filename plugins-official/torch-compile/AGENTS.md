@@ -85,3 +85,5 @@ permission:
 - `graph/`：共享 torch.compile 图模式 skills 根目录，当前包含 npugraph_ex 相关 skills。
 - `agents/`：本插件的图模式 Subagent 目录。
 - skill 名仍使用现有名称，例如 `torch-npugraph-ex-knowledge`，不要为了匹配插件名而重命名 skill。
+
+**本地安装说明**：本插件提供本地安装脚本，用于在本地仓库快速挂载 skills/agents 以便调试。详见 [plugins-official/torch-compile/quickstart.md](plugins-official/torch-compile/quickstart.md#L49-L72)。
