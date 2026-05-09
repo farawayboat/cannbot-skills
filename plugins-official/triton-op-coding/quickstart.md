@@ -120,7 +120,7 @@ op_{op_name}_{timestamp}_{rid}/
 |-------|------|---------|
 | `triton-task-extractor` | 从用户代码中提取算子，构建 KernelBench 格式任务文件 | Phase 1 |
 | `triton-op-designer` | 设计高质量算法草图（sketch），指导代码生成 | Phase 2 |
-| `triton-op-generator` | 根据任务描述生成 Triton Ascend 内核代码 | Phase 3 |
+| `triton-op-coding` | 根据任务描述生成 Triton Ascend 内核代码 | Phase 3 |
 | `triton-op-verifier` | 验证代码正确性（精度比对）和性能测试 | Phase 3 / Phase 4 |
 | `triton-latency-optimizer` | 逐步优化 Triton 代码性能 | Phase 4 |
 

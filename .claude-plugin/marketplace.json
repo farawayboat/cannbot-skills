@@ -125,7 +125,7 @@
       "skills": [
         "./triton-task-extractor",
         "./triton-op-designer",
-        "./triton-op-generator",
+        "./triton-op-coding",
         "./triton-op-verifier",
         "./triton-latency-optimizer"
       ]

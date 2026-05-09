@@ -1,5 +1,5 @@
 ---
-name: triton-op-generator
+name: triton-op-coding
 description: >
   Triton Ascend 算子代码生成 Skill — 根据 KernelBench 格式任务描述生成高性能
   Triton Ascend 内核代码。支持首次生成和基于错误反馈的迭代优化。

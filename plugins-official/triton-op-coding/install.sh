@@ -26,7 +26,7 @@ VERSION="1.0.0"
 
 # --- Plugin-specific filters ---
 # Skill whitelist (space-separated list) - all skills bundled with this plugin
-INCLUDED_SKILLS="triton-task-extractor triton-op-designer triton-op-generator triton-op-verifier triton-latency-optimizer"
+INCLUDED_SKILLS="triton-task-extractor triton-op-designer triton-op-coding triton-op-verifier triton-latency-optimizer"
 # Agent whitelist (shell pattern)
 INCLUDED_AGENT_PATTERN="triton-op-generator*"
 
