@@ -46,56 +46,6 @@ rm -rf ~/.cache/opencode/
 opencode plugin cannbot@git+https://gitcode.com/cann/skills.git
 ```
 
-### 本地仓库安装
-
-`torch-compile` 提供本地安装脚本 `plugins-official/torch-compile/init.sh`，用于快速在当前仓库中挂载 skills/agents 并调试本地插件。
-
-支持参数：
-- `project` / `global`
-- `opencode` / `claude`
-
-示例：
-
-在仓库根目录运行（推荐用于本地开发调试）：
-
-```bash
-cd /path/to/skills/repo
-bash plugins-official/torch-compile/init.sh project opencode
-bash plugins-official/torch-compile/init.sh project claude
-```
-
-在任意位置运行（使用脚本的绝对路径）：
-
-```bash
-cd /tmp
-bash /full/path/to/skills/plugins-official/torch-compile/init.sh project opencode
-```
-
-其中 `/path/to/skills/repo` 或 `/full/path/to/skills` 代表你的本地 `skills` 仓库根目录（替换为实际路径），脚本会从该位置定位 `plugins-official/torch-compile` 目录进行安装。
-
-安装后，脚本会在目标配置目录下创建 `skills/`、`agents/`，并软链接 `AGENTS.md` 或 `CLAUDE.md` 作为入口。生成的安装信息会写入 `cannbot-manifest.json`。
-
-快速验证：
-
-```bash
-# 在 repo 根目录运行后检查本地（project）配置目录
-ls -l plugins-official/torch-compile/.opencode/skills
-ls -l plugins-official/torch-compile/.opencode/agents
-cat plugins-official/torch-compile/.opencode/cannbot-manifest.json
-
-# 使用绝对路径从任意 cwd 运行后，检查同样位置（脚本所在目录下的 .opencode）
-ls -l /full/path/to/skills/plugins-official/torch-compile/.opencode/skills
-cat /full/path/to/skills/plugins-official/torch-compile/.opencode/cannbot-manifest.json
-```
-
-> 依赖：`python3`、`realpath`
-
-适用场景：本地开发调试、离线安装、快速验证当前仓库版本。
-
-> 依赖：`python3`、`realpath`
-
-适用场景：本地开发调试、离线安装、快速验证当前仓库版本。
-
 ## 使用示例
 
 ```text
