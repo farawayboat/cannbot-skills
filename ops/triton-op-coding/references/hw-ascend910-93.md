@@ -1,13 +1,19 @@
-# Ascend910_9382 NPU 硬件规格
+# Ascend 910_93 系列 NPU 硬件规格
 
-> SoC_version: Ascend910_9382 | AIC_version: AIC-C-220 | Cube/Vector 分离架构
+> 适用型号: Ascend910_9362 / Ascend910_9372 / Ascend910_9381 / Ascend910_9382 / Ascend910_9391 / Ascend910_9392
+> AIC_version: AIC-C-220 | Cube/Vector 分离架构
 
 ## 芯片配置
 
-- 24 个 AI Core，每个包含: 2 个 VEC + 1 个 CUBE（Cube/Vector 分离）
-- 整个芯片: 48 VEC, 24 CUBE
-- Cube 频率: 1800 MHz
-- AI CPU: 6 个
+- 每个 AI Core 包含: 2 个 VEC + 1 个 CUBE（Cube/Vector 分离）
+- AI Core 数量因型号而异（典型值: AI Core 20/24, Vector Core 40/48），需动态获取：
+  ```python
+  import triton.runtime.driver as driver
+  device = torch.npu.current_device()
+  props = driver.active.utils.get_device_properties(device)
+  num_aicore = props["num_aicore"]        # 20 or 24
+  num_vectorcore = props["num_vectorcore"] # 40 or 48
+  ```
 
 ## 数据通路
 
@@ -21,8 +27,8 @@
 
 | 存储层级 | 容量 | 共享范围 | 对齐 | 说明 |
 |---------|------|---------|------|------|
-| GM | 64GB | 全设备 | - | HBM 设备主存储 |
-| L2 Cache | 192MB | 24 个 AI Core | - | 自动缓存，64 页，支持 prefetch |
+| GM | 32/64GB | 全设备 | - | HBM 设备主存储 |
+| L2 Cache | 168/192MB | 全部 AI Core | - | 自动缓存，64 页，支持 prefetch |
 | L1 Buffer | 512KB | 单 AI Core | 32B | Cube 通用缓存 |
 | L0A | 64KB | 单 Cube | 32B | 左矩阵 A (m0×k0) |
 | L0B | 64KB | 单 Cube | 32B | 右矩阵 B (k0×n0) |
@@ -43,7 +49,7 @@
 ### CUBE（矩阵计算单元）
 
 - **性能**: 1 拍完成 16×16×16 FP16 矩阵乘（8192 FLOPs/cycle）
-- **支持精度**: FP16×FP16→FP16/FP32, FP32×FP32→FP32, HF32×HF32→FP32, INT8×INT8→INT32, INT4/INT2 量化
+- **支持精度**: FP16×FP16→FP16/FP32, INT8×INT8→INT32, INT4/INT2 量化
 - **工作流程**:
   1. L0A ← 左矩阵 A (m0×k0)
   2. L0B ← 右矩阵 B (k0×n0)
@@ -87,5 +93,5 @@
   - L1/UB 双缓冲技术: 一块计算，一块加载
   - MTE 后台搬运与 CUBE/VEC 计算重叠
   - L2 prefetch 可提前加载数据，减少访存延迟
-- **并行**: 24 个 AI Core 按需并行分配任务，CUBE 与 VEC 可同时执行不同任务
+- **并行**: AI Core 按需并行分配任务，CUBE 与 VEC 可同时执行不同任务
 - **FixPipe**: 支持 L0C→L1 和 L0C→GM 的随路量化/反量化/类型转换/ReLU/NZ→ND 变换
