@@ -15,18 +15,18 @@ permission:
     "torch-*": allow
     "*": deny
   question: allow
-tools:
-  write: inherit
-  edit: inherit
-  bash: inherit
-  read: inherit
-  grep: inherit
-  glob: inherit
-  webfetch: inherit
-  question: inherit
-  task: inherit
-  todowrite: inherit
-  skill: inherit
+ tools:
+  write: true
+  edit: true
+  bash: true
+  read: true
+  grep: true
+  glob: true
+  webfetch: true
+  question: true
+  task: true
+  todowrite: true
+  skill: true
 ---
 
 # npugraph_ex 图模式 Subagent
