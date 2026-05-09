@@ -5,10 +5,10 @@ mode: primary
 permission:
   question: allow
   task: allow
-  read: inherit
-  grep: inherit
-  glob: inherit
-  bash: inherit
+  read: true
+  grep: true
+  glob: true
+  bash: true
 ---
 
 # Torch Compile 图模式编排 Agent
