@@ -32,6 +32,7 @@
         "./ascendc-runtime-debug",
         "./ascendc-crash-debug",
         "./ascendc-tiling-design",
+        "./aiss-tiling-solver",
         "./ops-precision-standard",
         "./ops-profiling",
         "./torch-ascendc-op-extension"
