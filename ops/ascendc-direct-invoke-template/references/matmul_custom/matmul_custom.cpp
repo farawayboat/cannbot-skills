@@ -21,13 +21,14 @@
 //
 // === 常改（按算子需求二选一）===
 //   [MODIFY] C1  layoutA / layoutB 与 transA/transB（默认仅支持 transA=false）
-//   [MODIFY] C2  TilingData 增删字段（bias/scale 等额外输入）—— 见 §8.2
+//   [MODIFY] C2  TilingData 增删字段（bias/scale 等额外输入）—— 见 `matmul_basic.md` §2.2
 //
 // === 选改（高级变种才需要）===
-//   [MODIFY] A1  DispatchPolicy / Scheduler（量化 / MX / Attention 等变种）—— 见 §8.3
-//   [MODIFY] A2  L1_BUFFER_NUM = 4 等更深流水（需同步 dispatch policy）—— 见 §8.4
+//   [MODIFY] A1  DispatchPolicy / Scheduler（量化 / MX / Attention 等变种）—— 见 `matmul_basic.md` §2.3
+//   [MODIFY] A2  L1_BUFFER_NUM = 4 等更深流水（需同步 dispatch policy）—— 见 `matmul_basic.md` §2.4
 //
-// 进阶细节（含排错、SFINAE、Tiling 算法）请翻 `matmul_custom_launch_details.md`。
+// 进阶细节（含排错、SFINAE、Tiling 算法）请翻 `matmul_pattern.md`（先选 pattern，再读
+// `matmul_basic.md`（通用模板）或 `matmul_a_full_load.md`（A 全载模板））。
 // ============================================================================
 
 #include <cstdint>

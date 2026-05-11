@@ -9,12 +9,12 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## 场景路由
 
-先用下表选定目标模板，再跳到 [使用方法](#使用方法) 对应分支：
+先用下表选定目标分支，再跳到 [使用方法](#使用方法) 对应章节：
 
-| 算子类型 | 选择模板 | 典型特征与适用算子 |
+| 算子类型 | 入口 | 典型特征与适用算子 |
 |---------|---------|---------|
 | **Vector**（A 分支） | `references/add_custom/` | 只用 UB / vector 单元；CopyIn→Compute→CopyOut 三段式。适用：add、mul、relu、softmax、layernorm 等逐元素 / 归约 / 广播算子 |
-| **Matmul / Cube**（B 分支） | `references/matmul_custom/` | 仅适用dav-3510平台；依赖 Cube 单元；L1/L0A/L0B/L0C 四级缓存；需 tiling + scheduler。适用：matmul、GEMM、BMM、量化 matmul、matmul+bias |
+| **Matmul / Cube**（B 分支） | `references/matmul_pattern.md` | 仅适用 dav-3510 平台；Cube 单元 + L1/L0A/L0B/L0C 四级缓存。**进入 matmul_pattern.md 后再做二级路由**：通用模板（SWAT，无 shape 限制）或 A 全载模板（M·K 装入 L1 且 N ≫ M 时启用）。适用：matmul / GEMM / BMM / 量化 matmul / matmul+bias 等 |
 | **mxfp8 matmul + eltwise 融合** | `references/matmul_fusion_guide.md` | Cube + Vector 融合的专用变种。该指南独立自洽，进入后不必再回本页 |
 
 
@@ -54,27 +54,14 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ### B. Matmul / Cube 算子（Matmul 分支）
 
-1. **复制样例目录**：
-   ```bash
-   cp -r references/matmul_custom <your_project_name>
-   cd <your_project_name>
-   ```
+Matmul 分支有两套并存模板（通用 / A 全载），选哪个、怎么复制、怎么按 `[MODIFY]` 改造，全部下沉到 [`references/matmul_pattern.md`](references/matmul_pattern.md)：
 
-2. **按 `matmul_custom.cpp` 顶部的 `[MODIFY]` 三档分级**逐一改动（搜索 `[MODIFY]` 即可定位）：
+1. **打开** [`references/matmul_pattern.md`](references/matmul_pattern.md)，按 §0 模式总览选模板（看 shape 决定通用还是 A 全载）。
+2. **§0.5 模板选择与复制使用** 给出对应模板的 `cp` 命令、`[MODIFY]` 三档表（N / C / A）和差异化注意事项。
+3. **共享基础**（四层抽象 / Cube 内存 / serpentine 调度 / 三级 ping-pong / Layout / `<<<>>>` 启动 / 对齐 / 排错 / 编译运行）见 §1–§9。
+4. **专属深度**：通用模板的 SWAT Tiling + 改造（dtype / Bias / 量化 / stage）见 [`matmul_basic.md`](references/matmul_basic.md)；A 全载模板的适用判据 / L1 布局 / Tiling 算法 / SFINAE 特化 / 实战陷阱见 [`matmul_a_full_load.md`](references/matmul_a_full_load.md)。
 
-   | 档位 | 标记 | 内容 |
-   |------|------|------|
-   | **必改** | `[MODIFY N1]` | 函数名 / CMake 目标名 / `run.sh::OP_NAME` 三处保持一致 |
-   | **必改** | `[MODIFY N2]` | `AType / BType / CType` + `sizeA/B/C` 字节数 + `matmul_tiling_constant.h::DATA_SIZE_FP16` |
-   | **必改** | `[MODIFY N3]` | `scripts/gen_data.py` 输入分布 + `verify_result.py` dtype/容差 |
-   | 常改 | `[MODIFY C1]` | `layoutA/layoutB` 与 `transA/transB` 的模板实例化（默认锁 transA=false） |
-   | 常改 | `[MODIFY C2]` | TilingData / BlockMmadParams 增删字段（bias / scale 等） |
-   | 选改 | `[MODIFY A1]` | DispatchPolicy / Scheduler（量化 / MX / Attention 等） |
-   | 选改 | `[MODIFY A2]` | `L1_BUFFER_NUM = 4` 等更深 stage |
-
-   每档下沉到具体改造步骤、PITFALL 清单见 `references/matmul_custom_launch_details.md`。
-
-3. **编译、运行与精度验证**：详见 `references/matmul_custom_launch_details.md` §11。
+编译运行入口与 Add 分支一致（`bash run.sh` / `bash run.sh --skip-build`），细节见 `matmul_pattern.md` §9。
 
 ## 文件结构（Add 分支）
 
@@ -103,10 +90,10 @@ description: Kernel直调工程模板，用于创建 Ascend C Kernel 直调工�
 
 ## 文件结构（Matmul 分支）
 
-Matmul 分支没有 PyTorch 接入层，按四层模板组织（Launcher → Kernel → BlockMmad → tensor_api）：
+Matmul 分支按四层模板组织（Launcher → Kernel → BlockMmad → tensor_api）。下面的结构以通用模板 `matmul_custom/` 为代表；A 全载模板 `matmul_a_full_load_custom/` 目录完全平行，差异说明见 `matmul_pattern.md` §0.5。
 
 ```
-├── matmul_custom.cpp        Launcher：模板实例化 + ACL host 主流程（[MODIFY] 入口）
+├── <op>.cpp                Launcher：模板实例化 + ACL host 主流程（[MODIFY] 入口）
 ├── include/                 Kernel/Block/Policy/Tiling 头（核心模板层）
 │   ├── kernel/matmul_kernel.h          Kernel 层：构造 GM Tensor + 驱动 scheduler/mmad
 │   ├── block/
@@ -115,7 +102,7 @@ Matmul 分支没有 PyTorch 接入层，按四层模板组织（Launcher → Ker
 │   │   ├── block_mmad.h / block_scheduler_*.h  forward 声明 + selector
 │   ├── policy/dispatch_policy.h        Dispatch tag（扩展量化/MX 变种的入口）
 │   ├── tiling/
-│   │   ├── matmul_tiling.h             Host SWAT tiling 引擎（FormulateBasicBlock 等）
+│   │   ├── matmul_tiling.h             Host tiling 引擎（具体策略按模板而异）
 │   │   ├── matmul_tiling_data.h        TilingData POD（host→device 传参）
 │   │   └── matmul_tiling_base.h        Tiling base class
 │   └── utils/
@@ -127,7 +114,7 @@ Matmul 分支没有 PyTorch 接入层，按四层模板组织（Launcher → Ker
 ├── third_party/tensor_api/  dav-3510 专用硬件 API（CopyGM2L1/CopyL12L0A,B/Mmad/fixpipe）
 ├── scripts/                 数据生成与精度验证
 │   ├── gen_data.py                     bf16 输入 + fp32 golden cast
-│   └── verify_result.py                bf16 精度对比（rtol=atol=1e-3）
+│   └── verify_result.py                bf16 精度对比
 ├── input/, output/          输入/输出 .bin 暂存目录
 ├── CMakeLists.txt           Bisheng 构建脚本（--npu-arch=dav-3510）
 └── run.sh                   一键编译+生成数据+运行+校验
@@ -147,27 +134,14 @@ y = torch.ops.npu.add_custom(x1, x2)
 
 ## 文件说明
 
-### 通用入口
 | 文件 | 说明 |
 |------|------|
-| `SKILL.md` | 本文件，路由与入口 |
+| `SKILL.md` | 本文件，分支路由与入口 |
 | `references/kernel_launch_details.md` | **进阶（通用）**：内存层次、Double Buffer、同步机制、多 I/O |
-| `references/matmul_custom_launch_details.md` | **进阶（Matmul 专用）**：四层架构、Cube 内存层次、SWAT tiling、serpentine 调度、ping-pong 流水、transA 改造、dtype 切换、static_assert 排错速查 |
-
-### Matmul 分支
-| 文件 | 说明 |
-|------|------|
-| `references/matmul_custom/matmul_custom.cpp` | 核心样例 launcher，[MODIFY] 标记按 N1-3 / C1-2 / A1-2 三档分级 |
-| `references/matmul_custom/include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动；LayoutA/B 直接吃 tensor_api pattern |
-| `references/matmul_custom/include/block/matmul_block_mmad.h` | BlockMmad：L1/L0/L0C 三级 ping-pong MMAD 流水（SFINAE 特化按 DispatchPolicy 派发） |
-| `references/matmul_custom/include/block/matmul_block_scheduler.h` | BlockScheduler：WINDOW_LEN=4 的 serpentine 行遍历 + 尾块切分 |
-| `references/matmul_custom/include/policy/dispatch_policy.h` | DispatchPolicy tag（扩展量化/MX/Attention 变种的入口） |
-| `references/matmul_custom/include/tiling/matmul_tiling*.h` | Host SWAT tiling（FormulateBasicBlock → CalL1Tiling 4 步 + LoadBalanceBlock 二选） |
-| `references/matmul_custom/include/utils/matmul_constant.h` | C0 颗粒度、event id、accumulation flag、DOUBLE_BUFFER_COUNT 等 device 常量 |
-| `references/matmul_custom/include/utils/matmul_tiling_constant.h` | DATA_SIZE_FP16/FP32、BASIC_BLOCK_SIZE_*、WINDOW_LEN 等 host tiling 常量 |
-| `references/matmul_custom/common/` | host_utils（ACL 会话、IO、命令行）+ kernel_utils（layout trait、shape、Min/Max） |
-| `references/matmul_custom/third_party/tensor_api/` | dav-3510 专用硬件 API（CopyGM2L1/CopyL12L0A,B/Mmad/CopyL0C2GM/fixpipe） |
-| `references/matmul_custom/scripts/{gen_data,verify_result}.py` | A/B 生成 + golden + bf16 精度校验（rtol=atol=1e-3） |
+| `references/matmul_pattern.md` | **Matmul 分支入口**：模板路由（通用 / A 全载 / 模板复制 + [MODIFY] 表）+ 四层架构、Cube 内存、serpentine 调度、ping-pong 流水、Layout、launcher 启动、对齐、static_assert 排错、kernel hang 三连环、编译运行 |
+| `references/matmul_basic.md` | **通用模板专属**（`NO_FULL_LOAD_MODE`）：SWAT tiling 算法 + 常见改造（dtype / Bias / 量化 trait / L1 stage 数） |
+| `references/matmul_a_full_load.md` | **A 全载模板专属**（`A_FULL_LOAD_MODE`）：适用判据、L1 布局、tiling 算法、BlockMmad SFINAE 特化、改造检查清单、实战陷阱、性能直觉 |
+| `references/tensor_api_user_guide.md` | tensor_api 用法手册（`MakeMemPtr` / `MakeFrameLayout` / `Mmad.with()` 等新版 API） |
 
 ## Matmul 关键模式（速查）
 
