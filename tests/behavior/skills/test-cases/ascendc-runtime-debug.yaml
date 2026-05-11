@@ -32,8 +32,8 @@ trigger:
       expected_keywords: ["错误码", "161", "运行时", "调试", "aclnn"]
     - prompt: "aclnn 调用返回错误怎么排查"
       expected_keywords: ["aclnn", "错误", "排查", "调试"]
-    - prompt: "算子执行时崩溃了"
-      expected_keywords: ["崩溃", "coredump", "调试", "定位"]
+    - prompt: "算子执行返回561003错误码怎么解决"
+      expected_keywords: ["561003", "Kernel", "查找", "错误码"]
 
 # -----------------------------------------------------------------------------
 # B-TRIG-02: Fuzzy Trigger Test
