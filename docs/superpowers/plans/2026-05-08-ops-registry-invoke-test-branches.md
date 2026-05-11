@@ -2,9 +2,9 @@
 
 > **给智能体执行者：** 必须使用 `superpowers:subagent-driven-development`（推荐）或 `superpowers:executing-plans` 按任务逐项实施。本计划使用复选框（`- [ ]`）跟踪步骤。
 
-**目标：** 按 `docs/superpowers/specs/2026-05-08-ops-registry-invoke-test-branches-design.md` 落地 `ops-registry-invoke` 的黑盒、白盒测试分支和 CP3 前汇合执行流程。
+**目标：** 按 `docs/superpowers/specs/2026-05-08-ops-registry-invoke-test-branches-design.md` 落地 `ops-registry-invoke` 的黑盒、白盒测试分支和 CP3 前汇合执行流程，并补齐证据驱动门禁，防止报告数字替代真实执行结果。
 
-**架构：** 保持现有主 Agent 编排模型，不新增独立白盒 Agent。CP1 后由 `ascendc-ops-tester` 执行黑盒用例设计；CP2 后由主 Agent 直接编排 `ascendc-whitebox-design` 完成白盒设计与用例生成；基础用例验收完成后，再由 tester 汇合黑盒、白盒分支并执行，结果作为 CP3 前置输入。
+**架构：** 保持现有主 Agent 编排模型，不新增独立白盒 Agent。CP1 后由 `ascendc-ops-tester` 执行黑盒用例设计；CP2 后由主 Agent 直接编排 `ascendc-whitebox-design` 完成白盒设计与用例生成；基础用例验收完成后，再由 tester 汇合黑盒、白盒分支并执行。CP2/CP3 只接受 manifest、result JSON、pytest collect/run evidence 和 `evidence_index.json` 的动态对账结果，Markdown 报告只作为展示材料。
 
 **技术栈：** Markdown 工作流文档、Mermaid 流程图、CANNBot Agent/任务提示词约定、仓库现有 shell 测试套件。
 
@@ -24,7 +24,21 @@
   - 负责 LOG.md 进度项、交付件和恢复记录。
 - 修改 `plugins-official/ops-registry-invoke/workflow/resources/error-handling.md`
   - 负责黑盒、白盒、汇合执行失败时的重试和 CP3 阻塞规则。
+- 修改 `plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py`
+  - 负责 CP2/CP3 的黑盒 manifest/result、白盒 cases/pytest evidence、证据索引动态对账。
+- 修改 `tests/unit/teams/test-ops-registry-workflow-validator.sh`
+  - 使用匿名 fixture 验证门禁失败和通过路径；fixture 不写入具体算子名。
 - 验证使用仓库已有检查，不新增执行框架。
+
+## 2026-05-11 证据驱动修订
+
+本轮修订替换“报告存在即可”的旧判定，规则如下：
+
+- 黑盒 CSV 通过 `tests/st/case_manifest.json` 规范化；CP2 需要 `tests/st/results/st_dev_result.json` 覆盖全部 required case_id。
+- CP3 需要 `tests/st/results/st_real_result.json` 覆盖全部 required case_id；Mock 若没有调用待测 registry 工程实现，必须标记 `smoke_only: true`，不得计入有效通过数。
+- 白盒 `cases.json` 只是用例定义；`tests/whitebox/results/pytest_collect.json` 必须证明 pytest 收集到了全部启用 case_id，`tests/whitebox/results/pytest_result.json` 必须证明这些 case_id 全部执行通过。
+- `tests/reports/evidence_index.json` 汇总参与 CP3 判定的证据路径和动态统计；Markdown 报告数字必须与 JSON evidence 一致。
+- validator 和测试 fixture 只使用 `{operator_name}`、`generic_case`、`WB_GENERIC_*` 这类通用占位，不引入具体算子工程。
 
 ---
 
@@ -91,7 +105,7 @@ rg -n '主 Agent 直接编排 `ascendc-whitebox-design`|不得通过 `ascendc-op
 验证黑盒、白盒、汇合执行的关键产物和可解析状态字段都写入 workflow 资源文档。
 
 ```bash
-rg -n 'TEST\.md|tests/st/testcases|tests/whitebox|cases\.json|test_\{op_name\}\.py|test-branches-merge-exec-report\.md|\*\*状态\*\*:' \
+rg -n 'TEST\.md|tests/st/testcases|case_manifest\.json|st_dev_result\.json|st_real_result\.json|tests/whitebox|cases\.json|pytest_collect\.json|pytest_result\.json|evidence_index\.json|test_\{op_name\}\.py|test-branches-merge-exec-report\.md|\*\*状态\*\*:' \
   plugins-official/ops-registry-invoke/workflow/SKILL.md \
   plugins-official/ops-registry-invoke/workflow/resources/task-prompts.md \
   plugins-official/ops-registry-invoke/workflow/resources/data-flow.md \
@@ -99,7 +113,7 @@ rg -n 'TEST\.md|tests/st/testcases|tests/whitebox|cases\.json|test_\{op_name\}\.
   plugins-official/ops-registry-invoke/workflow/resources/error-handling.md
 ```
 
-预期：能找到黑盒 `TEST.md`、ST 用例目录、白盒 `cases.json`、白盒 pytest、汇合执行报告和 `**状态**:` 字段。
+预期：能找到黑盒 `TEST.md`、ST 用例目录、黑盒 manifest/result、白盒 `cases.json`、白盒 pytest evidence、汇合执行报告、证据索引和 `**状态**:` 字段。
 
 ### 4. Mermaid 语法
 
@@ -491,13 +505,16 @@ skill: ascendc-whitebox-design
 - operators/{operator_name}/tests/whitebox/coverage_report.json
 - operators/{operator_name}/tests/whitebox/review_report.json
 - operators/{operator_name}/tests/whitebox/test_{op_name}.py
+- operators/{operator_name}/tests/whitebox/results/pytest_collect.json
+- operators/{operator_name}/tests/whitebox/results/pytest_result.json
 - 主 Agent 汇总白盒执行摘要到 LOG.md
 
 【验收标准】
 - verification_report.json 不存在阻塞 fail
 - cases.json、coverage_report.json、review_report.json 已生成
 - python -m py_compile test_{op_name}.py 通过
-- pytest --collect-only test_{op_name}.py 通过；如果环境缺少依赖，必须记录未执行原因
+- pytest --collect-only test_{op_name}.py 通过并生成 pytest_collect.json；收集 case_id 与 cases.json 启用 case_id 动态一致
+- pytest test_{op_name}.py 通过并生成 pytest_result.json；通过 case_id 覆盖 cases.json 全部启用 case_id
 ```
 ````
 
@@ -523,10 +540,13 @@ scene: test-branch-merge-exec
 - 基础用例验收报告：operators/{operator_name}/tests/reports/iter3-acceptance-report.md
 - 黑盒测试设计：operators/{operator_name}/docs/TEST.md
 - 黑盒用例目录：operators/{operator_name}/tests/st/testcases/
+- 黑盒 manifest：operators/{operator_name}/tests/st/case_manifest.json
+- 黑盒真实执行证据：operators/{operator_name}/tests/st/results/st_real_result.json
 - 白盒目录：operators/{operator_name}/tests/whitebox/
 
 【输出】
 - 测试分支汇合执行报告：operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md
+- 证据索引：operators/{operator_name}/tests/reports/evidence_index.json
 - 日志摘要：输出到响应末尾（格式见\"Subagent 日志摘要输出要求\"）
 
 【报告格式】（必须包含以下字段）
@@ -536,17 +556,19 @@ scene: test-branch-merge-exec
 | 验收项 | 结果 | 详情 |
 |-------|------|------|
 | 基础用例验收 | 通过/失败 | iter3-acceptance-report.md |
-| 黑盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
-| 白盒测试分支 | 通过/失败/未执行 | 用例数与原因 |
+| 黑盒测试分支 | 通过/失败/未执行 | case_manifest.json 与 st_real_result.json 动态对账 |
+| 白盒测试分支 | 通过/失败/未执行 | cases.json 与 pytest collect/run evidence 动态对账 |
 
 **关键指标**:
 - 基础用例通过率: X%
-- 黑盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
-- 白盒用例总数: X, 通过: Y, 失败: Z, 未执行: N
+- 黑盒 required case_id 总数: N, 执行通过: M, 失败: F, 未覆盖: K
+- 白盒启用 case_id 总数: N, pytest 收集: M, pytest 通过: P, 失败: F, 未执行: K
 
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
-- 黑盒和白盒测试项均有执行结果或明确未执行原因
+- 黑盒 case_manifest.json 与 CSV case_id 集合一致，st_real_result.json 覆盖全部 required case_id
+- 白盒 pytest_collect.json 与 cases.json 启用 case_id 一致，pytest_result.json 覆盖全部启用 case_id
+- evidence_index.json 列出并汇总参与 CP3 判定的机器证据
 - 如存在失败项，状态必须为 ❌失败
 - 日志摘要已输出
   "
@@ -611,14 +633,15 @@ description: Ascend C 算子测试工程师，支持黑盒设计、ST测试工�
 
 **执行方式**：
 - 检查 `iter3-acceptance-report.md` 状态为 `✅通过`。
-- 检查 `TEST.md`、`tests/st/testcases/`、`tests/whitebox/` 是否存在。
-- 执行可运行的黑盒、白盒测试项。
-- 无法执行的测试项必须记录环境原因和恢复建议。
-- 输出 `tests/reports/test-branches-merge-exec-report.md`，并包含可解析 `**状态**:` 字段。
+- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_manifest.json`、`tests/st/results/st_real_result.json`、`tests/whitebox/`、`tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json` 是否存在。
+- 执行可运行的黑盒、白盒测试项，并将执行结果写入机器可读 result JSON。
+- 无法执行的测试项必须记录环境原因和恢复建议；CP3 需要真实执行证据时，环境缺失默认阻塞。
+- 输出 `tests/reports/test-branches-merge-exec-report.md` 和 `tests/reports/evidence_index.json`，并包含可解析 `**状态**:` 字段。
 
 **失败判定**：
 - 基础用例验收未通过。
 - 黑盒或白盒产物缺失。
+- 黑盒 manifest/result 或白盒 cases/pytest evidence 动态对账不一致。
 - 任一可执行测试项失败。
 - 存在未执行项但未记录原因。
 ```
@@ -660,8 +683,9 @@ git commit -m "docs: adjust ops tester test branch scenes"
 
 ```markdown
 | **第一阶段：设计** | CP1 后并行 | **黑盒用例设计** | 黑盒用例设计 | REQUIREMENTS.md + aclnn{OperatorName}.md + DESIGN.md | TEST.md + 黑盒用例 + 覆盖报告 | `operators/{operator_name}/docs/` + `operators/{operator_name}/tests/st/` |
-| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + test_{op_name}.py + 白盒报告 | `operators/{operator_name}/tests/whitebox/` |
-| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + 黑盒产物 + 白盒产物 | test-branches-merge-exec-report.md | `operators/{operator_name}/tests/reports/` |
+| **第二阶段：开发** | CP2 前门禁 | - | 工作流状态验证 | iter3-integration-report.md + case_manifest.json + st_dev_result.json + 黑盒 CSV | `validate-workflow-state.py --stage cp2` 输出 `STATUS: PASSED` | 控制台 + LOG.md |
+| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + test_{op_name}.py + pytest_collect.json + pytest_result.json + 白盒报告 | `operators/{operator_name}/tests/whitebox/` |
+| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + st_real_result.json + 白盒 evidence | test-branches-merge-exec-report.md + evidence_index.json | `operators/{operator_name}/tests/reports/` |
 ```
 
 - [ ] **步骤 3：更新文件路径速查表**
@@ -672,7 +696,11 @@ git commit -m "docs: adjust ops tester test branch scenes"
 | **第二阶段** | 白盒测试目录 | `operators/{operator_name}/tests/whitebox/` |
 | | 白盒用例定义 | `operators/{operator_name}/tests/whitebox/cases.json` |
 | | 白盒 pytest | `operators/{operator_name}/tests/whitebox/test_{op_name}.py` |
+| | 白盒 pytest 收集证据 | `operators/{operator_name}/tests/whitebox/results/pytest_collect.json` |
+| | 白盒 pytest 执行证据 | `operators/{operator_name}/tests/whitebox/results/pytest_result.json` |
 | **第三阶段** | 测试分支汇合执行报告 | `operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md` |
+| | 黑盒真实执行证据 | `operators/{operator_name}/tests/st/results/st_real_result.json` |
+| | 测试分支证据索引 | `operators/{operator_name}/tests/reports/evidence_index.json` |
 ```
 
 - [ ] **步骤 4：更新 tag 表**
@@ -699,8 +727,14 @@ git commit -m "docs: adjust ops tester test branch scenes"
 
 ```markdown
 - 黑盒用例：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/testcases/`
+- 黑盒 manifest：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/case_manifest.json`
+- 黑盒开发期执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/results/st_dev_result.json`
+- 黑盒真实执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/results/st_real_result.json`
 - 白盒测试目录：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/`
+- 白盒 pytest 收集证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/results/pytest_collect.json`
+- 白盒 pytest 执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/results/pytest_result.json`
 - 测试分支汇合执行报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/test-branches-merge-exec-report.md`
+- 测试分支证据索引：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/evidence_index.json`
 ```
 
 - [ ] **步骤 7：运行聚焦检查**

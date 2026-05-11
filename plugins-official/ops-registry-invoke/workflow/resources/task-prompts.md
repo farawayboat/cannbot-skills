@@ -113,7 +113,7 @@ Task 调用参数：
 
 【输入】
 - 用户原始需求：{用户输入}
-- 算子名称：{operator_name} (snake_case风格，如add_custom、matmul_v2)
+- 算子名称：{operator_name} (snake_case 风格，文档和测试 fixture 不写入具体算子名)
 - 环境检查指南：使用 ascendc-env-check skill
 
 【输出】
@@ -329,13 +329,16 @@ scene: test-development
   - CMakeLists.txt
   - run.sh
   - case_coverage.md（记录 CSV `case_id` 到 C++ 用例/UT 路由的覆盖关系）
+  - case_manifest.json（从 L0/L1/L2 CSV 规范化生成，记录 required、level、accepted_routes）
+  - results/st_dev_result.json（开发期执行证据，逐条记录 case_id、status、route、smoke_only）
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【验收标准】
-- 迭代一：L0 CSV 中的标准用例已实现，Mock编译+CPU Golden自测通过，case_coverage.md 中 L0 未覆盖数 = 0
-- 迭代二：L0 + L1 CSV 中的功能/精度用例已实现，Mock编译+CPU Golden自测通过，累计未覆盖数 = 0
-- 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，Mock编译+CPU Golden自测通过（全量），case_coverage.md 中全量未覆盖数 = 0
+- 迭代一：L0 CSV 中的标准用例已实现，Mock编译+CPU Golden自测通过，case_manifest.json 与 CSV L0 case_id 一致，st_dev_result.json 覆盖 L0 required case_id
+- 迭代二：L0 + L1 CSV 中的功能/精度用例已实现，case_manifest.json 与 CSV 累计 case_id 一致，st_dev_result.json 覆盖累计 required case_id
+- 迭代三：L0/L1/L2 CSV 全量用例已执行或路由验证，case_manifest.json 与全量 CSV case_id 一致，st_dev_result.json 覆盖全量 required case_id，case_coverage.md 中全量未覆盖数 = 0
 - L2 异常用例如不适合在 ST 中直接执行，必须路由到 UT/Host 参数校验，并在 case_coverage.md 写明证据报告路径
+- Mock 结果如果没有调用待测 registry 工程实现，必须在 result JSON 中标记 `smoke_only: true`，不得计入有效通过数
 - 日志摘要已输出
 
 ⚠️ **注意**：不得只硬编码少量 L0 用例后声明 B 轨道完成。所有 C++ 测试用例名称或日志必须包含来源 `case_id`，便于验收阶段比对 CSV 与实际执行结果。
@@ -368,6 +371,8 @@ skill: ascendc-whitebox-design
 - operators/{operator_name}/tests/whitebox/coverage_report.json
 - operators/{operator_name}/tests/whitebox/review_report.json
 - operators/{operator_name}/tests/whitebox/test_{op_name}.py
+- operators/{operator_name}/tests/whitebox/results/pytest_collect.json
+- operators/{operator_name}/tests/whitebox/results/pytest_result.json
 - 主 Agent 汇总白盒执行摘要到 LOG.md
 
 【验收标准】
@@ -375,7 +380,9 @@ skill: ascendc-whitebox-design
 - cases.json、coverage_report.json、review_report.json 已生成，medium 档位下 cases.json 用例数不得少于 50
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，review_report.json 中 blocking_issues 必须为 0
 - python -m py_compile test_{op_name}.py 通过
-- pytest --collect-only test_{op_name}.py 通过；如果环境缺少依赖，必须记录未执行原因
+- pytest --collect-only test_{op_name}.py 通过，并生成 pytest_collect.json；收集到的 case_id 必须与 cases.json 中启用 case_id 动态一致
+- pytest test_{op_name}.py 通过，并生成 pytest_result.json；通过的 case_id 必须覆盖 cases.json 中全部启用 case_id
+- 不能把 cases.json 的条目数直接写成白盒通过数；Markdown 报告数字必须来自 pytest_collect.json / pytest_result.json
 - 白盒设计必须由主 Agent 直接编排完成，不得通过 `ascendc-ops-tester` 间接转派
 ```
 
@@ -448,9 +455,11 @@ scene: test-execution
 - 测试设计文档：operators/{operator_name}/docs/TEST.md
 - 黑盒 CSV 用例：operators/{operator_name}/tests/st/testcases/
 - B 轨道覆盖清单：operators/{operator_name}/tests/st/case_coverage.md
+- 黑盒 manifest：operators/{operator_name}/tests/st/case_manifest.json
 
 【输出】
 - 迭代验收报告：operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md
+- 黑盒真实执行证据：operators/{operator_name}/tests/st/results/st_real_result.json
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
@@ -479,9 +488,9 @@ scene: test-execution
 【验收标准】
 - 迭代一：L0 CSV 用例覆盖完整，ST通过率 = 100%
 - 迭代二：L0 + L1 CSV 用例覆盖完整，多shape/TilingKey分支覆盖达标，累计通过率 = 100%
-- 迭代三：L0/L1/L2 CSV 全量 case_id 均已执行或路由验证，累计通过率 = 100%（无回归）
+- 迭代三：L0/L1/L2 CSV 全量 required case_id 均已执行或路由验证，st_real_result.json 覆盖 case_manifest.json 中全部 required case_id，累计通过率 = 100%（无回归）
 - 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2`；若输出不是 `STATUS: PASSED`，验收报告状态必须为 ❌失败，并粘贴验证器错误摘要
-- 如果实际执行日志无法列出 case_id，或 case_coverage.md 与 CSV 不一致，报告状态必须为 ❌失败
+- 如果实际执行日志无法列出 case_id，或 case_manifest.json / st_dev_result.json / st_real_result.json 与 CSV 不一致，报告状态必须为 ❌失败
 - 仅执行 L0 或只存在 iter1 报告时，不得声明基础用例验收通过
 - 日志摘要已输出
   "
@@ -508,10 +517,13 @@ scene: test-branch-merge-exec
 - 黑盒测试设计：operators/{operator_name}/docs/TEST.md
 - 黑盒用例目录：operators/{operator_name}/tests/st/testcases/
 - 黑盒覆盖清单：operators/{operator_name}/tests/st/case_coverage.md
+- 黑盒 manifest：operators/{operator_name}/tests/st/case_manifest.json
+- 黑盒真实执行证据：operators/{operator_name}/tests/st/results/st_real_result.json
 - 白盒目录：operators/{operator_name}/tests/whitebox/
 
 【输出】
 - 测试分支汇合执行报告：operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md
+- 证据索引：operators/{operator_name}/tests/reports/evidence_index.json
 - 日志摘要：输出到响应末尾（格式见\"Subagent 日志摘要输出要求\"）
 
 【报告格式】（必须包含以下字段）
@@ -526,19 +538,20 @@ scene: test-branch-merge-exec
 
 **关键指标**:
 - 基础用例通过率: X%
-- 黑盒 CSV case_id 总数: X, 执行: Y, 路由验证: Z, 失败: F, 未覆盖: N
-- 白盒 cases.json 用例总数: X, 收集: Y, 通过: Z, 失败: F, 未执行: N
-- 产物完整性: iter3-acceptance-report.md / TEST.md / case_coverage.md / cases.json / coverage_report.json / review_report.json / test_{op_name}.py
+- 黑盒 required case_id 总数: N, 执行通过: M, 失败: F, 未覆盖: K（N/M/F/K 均从 case_manifest.json 与 st_real_result.json 动态计算）
+- 白盒启用 case_id 总数: N, pytest 收集: M, pytest 通过: P, 失败: F, 未执行: K（N/M/P/F/K 均从 cases.json、pytest_collect.json、pytest_result.json 动态计算）
+- 产物完整性: iter3-acceptance-report.md / TEST.md / case_coverage.md / case_manifest.json / st_real_result.json / cases.json / coverage_report.json / review_report.json / test_{op_name}.py / pytest_collect.json / pytest_result.json / evidence_index.json
 
 【验收标准】
 - 基础用例验收报告状态为 ✅通过
-- 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_id 未覆盖数 = 0
+- 黑盒 L0/L1/L2 CSV 均存在，CSV 总用例数 > 0，case_manifest.json 与 CSV case_id 集合一致，st_real_result.json 覆盖全部 required case_id
 - 白盒 path_list.json、param_def.json、test_design.md、verification_report.json、cases.json、coverage_report.json、review_report.json、test_{op_name}.py 均存在，medium 档位下 cases.json 用例数不得少于 50
 - coverage_report.json 中 pairwise 平均覆盖率不得低于 95%，verification_report.json/review_report.json 必须为通过，blocking_issues 必须为 0
-- py_compile 与 pytest collect-only 通过；pytest 执行可运行项时失败数必须为 0
+- py_compile 与 pytest collect-only 通过；pytest_collect.json 的 case_id 必须与 cases.json 中启用 case_id 一致，pytest_result.json 的通过 case_id 必须覆盖全部启用 case_id
 - 黑盒或白盒产物缺失、仅执行 L0、只有 iter1/iter2 验收报告、白盒 cases.json 缺失时，状态必须为 ❌失败
 - 如存在失败项或未覆盖项，状态必须为 ❌失败
 - 环境导致无法执行时，必须记录环境原因和未执行数量；未执行项不得计入通过数
+- evidence_index.json 必须列出 case_manifest.json、st_real_result.json、pytest_collect.json、pytest_result.json，并给出与这些证据一致的动态汇总
 - 报告初稿生成后必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；若输出不是 `STATUS: PASSED`，必须将报告状态改为 ❌失败，并粘贴验证器错误摘要
 - 日志摘要已输出
   "

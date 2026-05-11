@@ -91,14 +91,16 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 - [ ] `CMakeLists.txt` 配置完成（支持 Mock/Real 模式）
 - [ ] `run.sh` 脚本完成
 - [ ] `tests/st/case_coverage.md` 生成完成，列出 L0/L1/L2 CSV 的 `case_id`、执行方式、对应 C++ 用例或 UT/Host 证据
+- [ ] `tests/st/case_manifest.json` 生成完成，从 CSV 动态规范化 `case_id`、`level`、`required`、`accepted_routes`
+- [ ] `tests/st/results/st_dev_result.json` 生成完成，逐条记录开发期执行的 `case_id`、`status`、`route`、`smoke_only`
 - [ ] Mock 模式编译通过
 - [ ] CPU Golden 自测通过
 - [ ] 测试用例覆盖当前迭代要求的所有 CSV `case_id`
 - [ ] 迭代三时 L0/L1/L2 CSV 全量 `case_id` 未覆盖数 = 0
 
-### 黑盒 CSV 覆盖账本
+### 黑盒 CSV 覆盖账本与执行证据
 
-测试工程开发必须读取 `operators/{operator_name}/tests/st/testcases/` 下的 L0/L1/L2 CSV，并生成 `tests/st/case_coverage.md`：
+测试工程开发必须读取 `operators/{operator_name}/tests/st/testcases/` 下的 L0/L1/L2 CSV，并生成 `tests/st/case_coverage.md`、`tests/st/case_manifest.json` 和 `tests/st/results/st_dev_result.json`：
 
 | 字段 | 要求 |
 |------|------|
@@ -108,7 +110,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 | `evidence` | C++ 用例名、执行日志片段或 UT/Host 报告路径 |
 | `status` | `covered` / `failed` / `not_covered` |
 
-`not_covered` 数量不为 0 时，本场景不得输出通过结论。
+`case_manifest.json` 是机器对账源，必须覆盖 CSV 中全部 `case_id`，并为每条用例声明是否 required 以及可接受执行路由。`st_dev_result.json` 是开发期执行证据，必须覆盖当前迭代 required case_id。Mock 结果如果没有调用待测 registry 工程实现，必须标记 `smoke_only: true`，不得计入有效通过数。`not_covered` 数量不为 0，或 manifest/result 与 CSV 动态对账不一致时，本场景不得输出通过结论。
 
 ---
 
@@ -117,7 +119,7 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **触发条件**：ST 测试工程已开发完成且算子代码已就绪，需要执行测试和验收
 
 **流程**：
-- **C++ 测试**：编译安装算子包 → 执行 `bash run.sh --real` → 比对结果 → 解析执行日志中的 `case_id` → 和黑盒 CSV / `case_coverage.md` 对账 → 输出验收报告
+- **C++ 测试**：编译安装算子包 → 执行 `bash run.sh --real` → 比对结果 → 解析执行日志中的 `case_id` → 和黑盒 CSV / `case_manifest.json` / `case_coverage.md` 对账 → 输出 `tests/st/results/st_real_result.json` 与验收报告
 - 如环境不支持 Real 模式，必须记录实际命令、环境缺口和未执行数量；迭代三不得仅凭 Mock 结果通过。
 
 **验收标准来源**：测试设计文档（`operators/{operator_name}/docs/TEST.md`）的"精度验收标准"和"性能验收标准"章节。
@@ -125,9 +127,9 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 **用例对账规则**：
 - 迭代一：L0 CSV 的 `case_id` 必须全部执行通过。
 - 迭代二：L0 + L1 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
-- 迭代三：L0/L1/L2 CSV 的 `case_id` 必须全部执行通过或按设计路由验证。
+- 迭代三：L0/L1/L2 CSV 的 required `case_id` 必须全部执行通过或按设计路由验证，`st_real_result.json` 必须覆盖 `case_manifest.json` 中全部 required case_id。
 - 迭代三报告写为通过前，必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2`；验证器失败时，验收报告 `**状态**:` 必须为 `❌失败`，并记录错误摘要。
-- 只有硬编码 L0 用例、执行日志未输出 `case_id`、`case_coverage.md` 缺失或对账缺口不为 0 时，验收报告 `**状态**:` 必须为 `❌失败`。
+- 只有硬编码 L0 用例、执行日志未输出 `case_id`、`case_coverage.md` / `case_manifest.json` / `st_dev_result.json` 缺失或对账缺口不为 0 时，验收报告 `**状态**:` 必须为 `❌失败`。
 - 验收报告必须列出 CSV 总数、已执行数、路由验证数、失败数和未覆盖数。
 
 ---
@@ -138,27 +140,28 @@ Ascend C 算子测试工程师，支持黑盒设计、ST测试工程开发、测
 
 **执行方式**：
 - 检查 `iter3-acceptance-report.md` 存在且状态为 `✅通过`，不得使用 `iter1-*` 或 `iter2-*` 报告替代。
-- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/whitebox/path_list.json`、`tests/whitebox/param_def.json`、`tests/whitebox/test_design.md`、`tests/whitebox/verification_report.json`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py` 是否存在。
-- 读取 L0/L1/L2 CSV，统计 `case_id` 总数，并与 `case_coverage.md`、C++ 执行日志比对。
+- 检查 `TEST.md`、`tests/st/testcases/`、`tests/st/case_coverage.md`、`tests/st/case_manifest.json`、`tests/st/results/st_real_result.json`、`tests/whitebox/path_list.json`、`tests/whitebox/param_def.json`、`tests/whitebox/test_design.md`、`tests/whitebox/verification_report.json`、`tests/whitebox/cases.json`、`tests/whitebox/coverage_report.json`、`tests/whitebox/review_report.json`、`tests/whitebox/test_{op_name}.py`、`tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json` 是否存在。
+- 读取 L0/L1/L2 CSV，统计 `case_id` 总数，并与 `case_manifest.json`、`st_real_result.json` 动态对账。
 - 执行可运行的黑盒 C++ Real 测试项。
 - 对白盒只执行验证和测试，不生成白盒设计；白盒设计与用例生成只能由主 Agent 直接编排 `ascendc-whitebox-design` 完成。
-- 对 `test_{op_name}.py` 执行 `python -m py_compile`、`pytest --collect-only`，环境具备时执行 pytest 可运行项。
+- 对 `test_{op_name}.py` 执行 `python -m py_compile`、`pytest --collect-only` 和 pytest 可运行项，并生成 `pytest_collect.json`、`pytest_result.json`。`cases.json` 中启用 case_id、pytest 收集 case_id、pytest 通过 case_id 必须动态一致。
 - 无法执行的测试项必须记录环境原因、未执行数量和恢复建议。
-- 输出 `tests/reports/test-branches-merge-exec-report.md`，并包含可解析 `**状态**:` 字段。
+- 输出 `tests/reports/test-branches-merge-exec-report.md` 和 `tests/reports/evidence_index.json`，报告包含可解析 `**状态**:` 字段。
 - 报告初稿生成后，执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；验证器失败时，必须把报告状态改为 `❌失败` 并记录错误摘要。
 
 **报告约定**：
 - 必须包含可解析 `**状态**:` 字段。
 - 汇总基础用例验收、黑盒测试分支、白盒测试分支。
-- 记录黑盒和白盒用例总数、通过、失败、未执行数量。
+- 记录黑盒和白盒用例总数、通过、失败、未执行数量；所有数字必须从 `case_manifest.json`、`st_real_result.json`、`cases.json`、`pytest_collect.json`、`pytest_result.json` 动态计算，不能手写覆盖机器证据。
 
 **失败判定**：
 - 基础用例验收未通过。
 - 黑盒或白盒产物缺失。
 - 只存在迭代一/迭代二验收报告，缺少 `iter3-acceptance-report.md`。
 - 黑盒 CSV 只有部分层级被执行，或仅执行 L0。
-- `case_coverage.md` 缺失、无法解析，或未覆盖 `case_id` 数量不为 0。
+- `case_coverage.md`、`case_manifest.json`、`st_real_result.json` 缺失、无法解析，或 required `case_id` 对账缺口不为 0。
 - 白盒 `path_list.json`、`param_def.json`、`test_design.md`、`verification_report.json`、`cases.json`、`coverage_report.json`、`review_report.json` 或 `test_{op_name}.py` 缺失。
+- 白盒 `pytest_collect.json` 或 `pytest_result.json` 缺失，或与 `cases.json` 中启用 case_id 动态对账不一致。
 - medium 档位下白盒 `cases.json` 用例数少于 50，或 `coverage_report.json` pairwise 平均覆盖率低于 95%。
 - `verification_report.json` 或 `review_report.json` 未通过，或 `review_report.json` 中 blocking_issues 不为 0。
 - 任一可执行测试项失败。

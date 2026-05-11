@@ -46,13 +46,14 @@ graph LR
 1. CP1 确认后生成黑盒用例，并与阶段二开发并行。
 2. CP2 确认后由主 Agent 直接编排 `ascendc-whitebox-design`，生成白盒设计，并继续生成 `cases.json` 和 `test_{op}.py`。
 3. 基础用例验收完成后，将黑盒与白盒测试分支汇合并执行，执行结果进入 CP3 确认。
+4. CP2/CP3 门禁采用证据驱动校验：Markdown 报告只作为展示材料，黑盒和白盒是否有效必须由 manifest、result JSON、pytest collect/run evidence 和 `validate-workflow-state.py` 动态对账证明。
 
 新增流程必须保持现有架构原则：
 
 - 主 Agent 负责流程控制、用户确认、日志汇总和阶段门禁。
 - Subagent 负责具体执行和结果交付。
 - 测试设计审批后锁定；如设计变更，必须重新生成或修订测试设计。
-- 每个阶段通过报告中的 `**状态**:` 字段进行可解析判定。
+- 每个阶段报告保留 `**状态**:` 字段，但 CP2/CP3 不能只看报告状态；必须同时通过机器证据验证器。
 
 ## 非目标
 
@@ -76,6 +77,7 @@ graph LR
 - `ascendc-whitebox-design` 自身包含并行源码分析、独立交叉验证和组合审查等内部子 agent 步骤；如果让 `ascendc-ops-tester` 再去调用它，会形成“子 agent 再派生子 agent”的嵌套调度。
 - 主 Agent 直接编排白盒 skill，能保留 Step 4 闸门、内部子任务状态和失败回退的可见性。
 - tester 仍负责测试职责的收口：黑盒用例产物生成、基础用例验收后的黑盒/白盒产物校验、可运行测试执行和 CP3 前摘要输出。
+- tester 输出的报告数字必须从证据文件动态计算，不能手写替代 `case_manifest.json`、`st_real_result.json`、`pytest_collect.json`、`pytest_result.json` 或 `evidence_index.json`。
 
 ## 工作流阶段说明
 
@@ -269,7 +271,9 @@ CP2 是“代码开发是否完成，可以进入验收和白盒设计”的用�
 - 白盒 verification 不存在阻塞 fail。
 - `cases.json` 和 `test_{op_name}.py` 已生成。
 - `python -m py_compile test_{op_name}.py` 通过。
-- `pytest --collect-only test_{op_name}.py` 通过；如环境缺失，报告中必须标注未执行原因。
+- `pytest --collect-only test_{op_name}.py` 通过并生成 `tests/whitebox/results/pytest_collect.json`。
+- `pytest test_{op_name}.py` 通过并生成 `tests/whitebox/results/pytest_result.json`。
+- `cases.json` 中启用 case_id、pytest 收集 case_id、pytest 通过 case_id 必须动态一致；不能把 `cases.json` 条目数直接当作白盒通过数。
 
 失败处理：
 
@@ -325,18 +329,24 @@ CP2 是“代码开发是否完成，可以进入验收和白盒设计”的用�
 
 - 校验黑盒和白盒产物完整性。
 - 在可用环境中执行可运行的黑盒、白盒测试项。
-- 对缺少运行环境或依赖的测试项记录未执行原因，不伪造通过。
+- 生成并校验黑盒 `tests/st/case_manifest.json`、`tests/st/results/st_real_result.json`。
+- 生成并校验白盒 `tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json`。
+- 生成 `tests/reports/evidence_index.json`，引用参与 CP3 判定的机器证据。
+- 对缺少运行环境或依赖的测试项记录未执行原因，不伪造通过；CP3 需要真实执行证据时，环境缺失默认阻塞。
 - 合并基础用例、黑盒、白盒结果，输出 CP3 前摘要。
 
 输出：
 
 - 测试分支汇合执行摘要。
+- `tests/reports/evidence_index.json`。
 - 可解析 `**状态**:` 字段。
 
 通过条件：
 
 - 基础用例结果已纳入汇总。
-- 黑盒和白盒测试项均有执行结果或明确未执行原因。
+- 黑盒 required case_id 均在 result JSON 中有通过或明确路由证据。
+- 白盒启用 case_id 在 pytest collect/run evidence 中全部闭环。
+- Markdown 汇总数字与 evidence JSON 动态一致。
 - 汇总状态可被主 Agent 用于 CP3 前置判定。
 
 失败处理：
@@ -534,9 +544,10 @@ operators/{operator_name}/tests/whitebox/
 | 阶段 | 分支 | 输入 | 输出 |
 |---|---|---|---|
 | CP1 后并行 | 黑盒用例设计 | `REQUIREMENTS.md`、`aclnn{OperatorName}.md`、`DESIGN.md` | `TEST.md`、`tests/st/design/`、`tests/st/testcases/` |
-| CP2 后 | 白盒设计与用例生成 | 完整算子源码、平台信息、覆盖档位 | `tests/whitebox/` 全量白盒产物 |
+| CP2 前门禁 | 黑盒证据对账 | L0/L1/L2 CSV、`case_manifest.json`、`st_dev_result.json` | `validate-workflow-state.py --stage cp2` 输出 |
+| CP2 后 | 白盒设计与用例生成 | 完整算子源码、平台信息、覆盖档位 | `tests/whitebox/` 全量白盒产物 + pytest evidence |
 | CP2 后 | 基础用例验收 | UT、ST 基础用例、算子构建产物 | 基础用例验收结果 |
-| 基础用例验收后 | 测试分支汇合并执行 | 基础用例验收结果、黑盒产物、白盒产物 | 测试分支执行结果与汇总摘要 |
+| 基础用例验收后 | 测试分支汇合并执行 | 基础用例验收结果、黑盒产物、白盒产物 | 测试分支执行结果、pytest evidence、`evidence_index.json` 与汇总摘要 |
 
 ## 错误处理
 
@@ -599,6 +610,8 @@ operators/{operator_name}/tests/whitebox/
 | `plugins-official/ops-registry-invoke/workflow/resources/development-log-template.md` | 增加黑盒/白盒进度项、基础用例验收后汇合执行状态和交付件记录 |
 | `plugins-official/ops-registry-invoke/workflow/resources/error-handling.md` | 增加黑盒/白盒失败处理、汇合执行失败处理和 CP3 阻塞策略 |
 | `plugins-official/ops-registry-invoke/agents/ascendc-ops-tester.md` | 增加黑盒和汇合执行场景；不增加 `ascendc-whitebox-design` skill 声明 |
+| `plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py` | 增加黑盒 manifest/result、白盒 pytest evidence 和 evidence_index 动态对账 |
+| `tests/unit/teams/test-ops-registry-workflow-validator.sh` | 增加匿名 fixture，验证证据缺失、数量不一致和通过路径 |
 
 ## 验收清单
 
@@ -610,3 +623,4 @@ operators/{operator_name}/tests/whitebox/
 - 白盒设计不会通过 tester 子 Agent 间接派发，避免嵌套子 Agent。
 - `task-prompts.md` 中每个新增任务都有明确输入、输出和验收标准。
 - `data-flow.md`、`development-log-template.md`、`error-handling.md` 与主 workflow 一致。
+- validator 不依赖具体算子名；测试 fixture 使用通用目录和 case_id，不在工程中引入真实算子样例。
