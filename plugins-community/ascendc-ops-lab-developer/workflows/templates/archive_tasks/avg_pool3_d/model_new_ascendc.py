@@ -1,3 +1,14 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 import sys
 from pathlib import Path
 import importlib.util
@@ -23,17 +34,6 @@ class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
 
-    def _resolve_scenario(self, x: torch.Tensor):
-        if x.ndim != 5:
-            raise ValueError(f"Expected 5D input (N, C, D, H, W), got shape={tuple(x.shape)}")
-
-        shape = tuple(int(dim) for dim in x.shape)
-        scenario = SCENARIO_BY_SHAPE.get(shape)
-        if scenario is None:
-            supported = ", ".join(str(case_shape) for case_shape in SCENARIO_BY_SHAPE.keys())
-            raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
-        return scenario
-
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         scenario = self._resolve_scenario(x)
         divisor_override = scenario["divisor_override"] or None
@@ -46,3 +46,14 @@ class ModelNew(nn.Module):
             count_include_pad=scenario["count_include_pad"],
             divisor_override=divisor_override,
         )
+
+    def _resolve_scenario(self, x: torch.Tensor):
+        if x.ndim != 5:
+            raise ValueError(f"Expected 5D input (N, C, D, H, W), got shape={tuple(x.shape)}")
+
+        shape = tuple(int(dim) for dim in x.shape)
+        scenario = SCENARIO_BY_SHAPE.get(shape)
+        if scenario is None:
+            supported = ", ".join(str(case_shape) for case_shape in SCENARIO_BY_SHAPE.keys())
+            raise ValueError(f"Unsupported avg_pool3_d input shape {shape}. Supported shapes: {supported}")
+        return scenario

@@ -1,8 +1,25 @@
+<<<<<<< HEAD
+=======
+/*
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 #ifndef KERNEL_COMMON_H
 #define KERNEL_COMMON_H
 
 __aicore__ inline uint32_t CeilDiv32(uint32_t a, uint32_t b)
 {
+<<<<<<< HEAD
+=======
+    if (b == 0) { return 0; }
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     return (a + b - 1) / b;
 }
 
@@ -20,6 +37,17 @@ class BlockScheduler {
 public:
     __aicore__ inline void Init(int M, int N, int baseM, int baseN, int numBlocks, int blockIdx)
     {
+<<<<<<< HEAD
+=======
+        if (baseM == 0 || baseN == 0 || numBlocks == 0) {
+            mBlocks_ = 0;
+            nBlocks_ = 0;
+            startBlock_ = 0;
+            endBlock_ = 0;
+            current_ = 0;
+            return;
+        }
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
         mBlocks_ = M / baseM;
         nBlocks_ = N / baseN;
         int totalBlocks = mBlocks_ * nBlocks_;

@@ -1,3 +1,13 @@
+/*
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
 // Licensed under the BSD 3-Clause License  (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -85,6 +95,7 @@ at::Tensor <op_name>(const at::Tensor& input, int64_t dim, const at::Tensor& ind
     // ---- Block 级 Tiling: 动态核分配 ----
     // 每个 outer 按 index 批次分配核数，最大化 indexBuf 利用率
     int64_t indexBatchSize = std::min(indexSize, MAX_INDEX_BATCH);
+    if (indexBatchSize <= 0) { indexBatchSize = 1; }
     int64_t idealCoresPerOuter = (indexSize + indexBatchSize - 1) / indexBatchSize;
     if (idealCoresPerOuter < 1) idealCoresPerOuter = 1;
 

@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+=======
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 """Block-level TileLang design for matmul_leakyrelu.
 
 This file keeps only block scheduling, pipeline skeleton, and cross-scope sync.
@@ -29,8 +43,13 @@ def matmul_leakyrelu(M,
     n_num = N // block_N
     total_blocks = m_num * n_num
     assert total_blocks > 0
+<<<<<<< HEAD
     usedCoreNum = min(num_physical_cores, total_blocks)
     tasksPerCore = (total_blocks + usedCoreNum - 1) // usedCoreNum
+=======
+    used_core_num = min(num_physical_cores, total_blocks)
+    tasks_per_core = (total_blocks + used_core_num - 1) // used_core_num
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
     @T.prim_func
     def main(
@@ -39,14 +58,24 @@ def matmul_leakyrelu(M,
         C: T.Tensor((M, N), dtype),
         workspace: T.Tensor((M, N), dtype),
     ):
+<<<<<<< HEAD
         with T.Kernel(usedCoreNum, is_npu=True) as (cid, vid):
             coreIdx = cid
+=======
+        with T.Kernel(used_core_num, is_npu=True) as (cid, vid):
+            core_idx = cid
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 
             # Block-level persistent-kernel pipeline:
             #   1) Fixed physical cores iterate over a contiguous task range.
             #   2) For each task, Cube scope produces one tile and Vector scope consumes it.
+<<<<<<< HEAD
             for localIdx in T.serial(tasksPerCore):
                 task_id = coreIdx * tasksPerCore + localIdx
+=======
+            for local_idx in T.serial(tasks_per_core):
+                task_id = core_idx * tasks_per_core + local_idx
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
                 bx = task_id // n_num
                 by = task_id % n_num
 

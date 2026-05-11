@@ -314,3 +314,4 @@ __aicore__ inline void ReduceSumKernel<T>::Process() {
 
 - `csrc/ops/sum/sum.cpp` - 沿轴求和归约
 - `csrc/ops/max/max.cpp` - 沿轴最大值归约
+

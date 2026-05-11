@@ -1,3 +1,14 @@
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
 import sys
 from pathlib import Path
 
@@ -21,6 +32,19 @@ SPLIT_MODE_MULTI_W = 3
 class ModelNew(nn.Module):
     def __init__(self) -> None:
         super().__init__()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        assert x.ndim == 5
+        assert x.dtype in (torch.float16, torch.float32)
+
+        n, c, d, h, w = x.shape
+        kernel, (_, _, o_d, o_h, o_w) = self._build_kernel(x)
+
+        x_nhwc = x.permute(0, 2, 3, 4, 1).contiguous()
+        x_flat = x_nhwc.reshape(n * d * h * w, c)
+        y_flat = kernel(x_flat)
+        y = y_flat.reshape(n, o_d, o_h, o_w, c).permute(0, 4, 1, 2, 3).contiguous()
+        return y
 
     def _resolve_scenario(self, x: torch.Tensor):
         if x.ndim != 5:
@@ -137,16 +161,3 @@ class ModelNew(nn.Module):
             multi_w_window_w_num=multi_w_window_w_num,
         )
         return kernel, (n, c, o_d, o_h, o_w)
-
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        assert x.ndim == 5
-        assert x.dtype in (torch.float16, torch.float32)
-
-        n, c, d, h, w = x.shape
-        kernel, (_, _, o_d, o_h, o_w) = self._build_kernel(x)
-
-        x_nhwc = x.permute(0, 2, 3, 4, 1).contiguous()
-        x_flat = x_nhwc.reshape(n * d * h * w, c)
-        y_flat = kernel(x_flat)
-        y = y_flat.reshape(n, o_d, o_h, o_w, c).permute(0, 4, 1, 2, 3).contiguous()
-        return y

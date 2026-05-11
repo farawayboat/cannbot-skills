@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+=======
+#!/usr/bin/env python3
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 import sys
 from pathlib import Path
 
@@ -18,6 +32,17 @@ class ModelNew(nn.Module):
         super().__init__()
         self.negative_slope = negative_slope
 
+<<<<<<< HEAD
+=======
+    def forward(self, a: torch.Tensor, b: torch.Tensor):
+        assert a.ndim == 2 and b.ndim == 2
+        assert a.shape[1] == b.shape[0]
+        assert a.dtype == b.dtype
+        assert a.dtype in (torch.float16, torch.int8)
+        kernel = self._build_kernel(a, b)
+        return kernel(a, b)
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     def _build_kernel(self, a: torch.Tensor, b: torch.Tensor):
         m, k = a.shape
         _, n = b.shape
@@ -31,6 +56,7 @@ class ModelNew(nn.Module):
             accum_dtype=accum_dtype,
             negative_slope=self.negative_slope,
         )
+<<<<<<< HEAD
 
     def forward(self, a: torch.Tensor, b: torch.Tensor):
         assert a.ndim == 2 and b.ndim == 2
@@ -39,3 +65,5 @@ class ModelNew(nn.Module):
         assert a.dtype in (torch.float16, torch.int8)
         kernel = self._build_kernel(a, b)
         return kernel(a, b)
+=======
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)

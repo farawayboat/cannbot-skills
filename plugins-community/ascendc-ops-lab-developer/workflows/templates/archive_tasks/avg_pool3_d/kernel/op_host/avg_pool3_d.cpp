@@ -1,3 +1,16 @@
+<<<<<<< HEAD
+=======
+/*
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
+ * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+ * CANN Open Software License Agreement Version 2.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
 // Licensed under the BSD 3-Clause License  (the "License");
 // you may not use this file except in compliance with the License.
 // You may obtain a copy of the License at
@@ -38,6 +51,10 @@ constexpr int32_t IMPL_MULTI_W = 4;
 
 inline int32_t CeilDivI32(int32_t a, int32_t b)
 {
+<<<<<<< HEAD
+=======
+    if (b == 0) { return 0; }
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     return (a + b - 1) / b;
 }
 
@@ -215,6 +232,10 @@ at::Tensor avg_pool3d(const at::Tensor &self, at::IntArrayRef kernel_size, at::I
     int32_t mOut = n32 * outSpatial;
 
     int32_t blockM = ChooseBlockM(mOut);
+<<<<<<< HEAD
+=======
+    if (blockM == 0) { blockM = 1; }
+>>>>>>> 9fba4bf (重构并合并 yangxiaojun0126 的 14 个提交)
     int32_t subBlockM = blockM / DEFAULT_VEC_NUM;
     int32_t mNum = mOut / blockM;
     int32_t usedCoreNum = std::min(DEFAULT_NUM_PHYSICAL_CORES, mNum);
