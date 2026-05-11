@@ -25,6 +25,7 @@
         "./ascendc-npu-arch",
         "./ascendc-precision-debug",
         "./ascendc-runtime-debug",
+        "./ascendc-crash-debug",
         "./ascendc-tiling-design",
         "./ops-precision-standard",
         "./ops-profiling",
