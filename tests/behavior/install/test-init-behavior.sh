@@ -340,7 +340,7 @@ verify_opencode_cli_agents() {
     output=$(cd "$TEAM_DIR" && opencode agent list 2>&1 || true)
 
     for agent in "${expected[@]}"; do
-        if echo "$output" | grep -q "^$agent "; then
+        if echo "$output" | grep -qE "^$agent[[:space:]]|^$agent\("; then
             print_pass "opencode CLI recognizes agent: $agent"
             PASS_COUNT=$((PASS_COUNT + 1))
         else
