@@ -67,7 +67,7 @@ flowchart TD
 | P4 | **尽量使用局部变量** | 频繁访问参数从成员变量改为局部变量 | FusedInferAttentionScore 中 Cube核 Scalar -15% |
 | P5 | **变量定义贴近使用位置** | 推迟定义至首次使用前；缩短活跃范围 | 缓解寄存器压力 |
 | P6 | **避免多级指针解引用** | 用值类型聚合结构替代 `Struct*->member` | 2 次 Load → 1 次 Load |
-| P7 | **避免使用超大结构体** | 单结构体 ≤64B（1个cacheline），最大 ≤128B | 改善 D-Cache 局部性 |
+| P7 | **避免使用超大结构体** | 单结构体 ≤64B（1个cacheline），最大 ≤128B；优先值传递而非指针传递 | 改善 D-Cache 局部性；规避 Spill 与指针别名 |
 
 ---
 
@@ -249,7 +249,59 @@ L1KVTensorPingPong0 = LocalTensor<T>(TPosition::B1,
 
 **适用条件**：buffer 数量、大小、偏移在编译期完全确定，无动态分配需求。
 
-### 6.7 tilingdata 直接读入参指针
+### 6.7 超大结构体的三类风险（原则 P7）
+
+```c++
+// 反面 1：单结构体 >128B，跨多 cacheline，D-Cache miss 增多
+struct HugeCtx {                  // 假设 sizeof = 256B
+    int64_t fields[32];           // 横跨 4 个 cacheline
+};
+
+// 反面 2：超大结构体无法整体驻留寄存器 → 必然 Spill 到栈
+void compute(HugeCtx ctx) {       // 值传递也救不回来：编译器仍会 Spill
+    // 每次访问 ctx.fields[i] 都生成 Load
+}
+
+// 反面 3：指针传递引入别名分析失败
+void compute(HugeCtx* a, HugeCtx* b) {
+    a->fields[0] = 1;
+    b->fields[0] = 2;             // 编译器无法证明 a != b
+    int x = a->fields[0];         // 被迫重新 Load（不能复用上面的写入值）
+}
+
+// 正面：按功能拆成 ≤64B 的小结构体，热路径只持有当前阶段所需的小块
+struct TileShape   { int64_t m, n, k; };          // 24B
+struct LoopState   { uint32_t mIter, nIter, kIter; };  // 12B
+// 函数内用值类型局部变量，配合 P4/P5 让编译器尽量保持在寄存器
+```
+
+**关键点**：值传递不是万能药 —— 结构体本身太大照样 Spill；解法是**拆分 + 缩小活跃范围**，而不仅是改传参方式。
+
+### 6.8 icache 预取（原则对应 §4 模式 M3）
+
+```c++
+// 场景：循环体内调用大函数（如 Matmul 主 Reduce 调 LoadAL1 + IterateK），
+// 函数代码体量超过 I-Cache 容量，PC-Cycle 图出现长水平线段（icache miss）。
+
+// 在循环入口或函数调用前 1~2 个基本块处插入预取，
+// 提前把即将执行的指令地址段拉入 I-Cache。
+for (uint64_t k = 0; k < maxK; ++k) {
+    // 在使用前提前预取下一轮要执行的代码段
+    icache_preload((void*)&LoadAL1);   // 伪代码：实际用 AscendC 内置预取 API
+    icache_preload((void*)&IterateK);
+
+    LoadAL1(...);
+    IterateK(...);
+}
+```
+
+**调参原则**：
+- 预取过早 → 被后续代码挤出 I-Cache，浪费带宽；
+- 预取过晚 → 指令还未就绪，miss 仍然发生；
+- 经验值：在目标代码执行前 1~2 个基本块处发出预取最稳妥。
+- **反例**：循环次数 < 5 时，预取 + 三段式拆分（P2）的代码膨胀本身可能反过来诱发 I-Cache miss，需 profiling 验证。
+
+### 6.9 tilingdata 直接读入参指针
 
 ```c++
 // BEFORE：栈上拷贝整个大 tilingdata 对象，引入数千 cycle 头开销
