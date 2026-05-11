@@ -66,7 +66,7 @@ cd cannbot-skills
 
 ### 方式三：手动安装
 
-克隆仓库后，按需将 skills/ 或 agents/ 目录下所需的模块软链接或复制到对应工具的配置路径下。目录结构需参考各 Agent 框架的约定，例如 Claude Code 的项目级结构为 `{your-project-path}/.claude/skills/` 和 `{your-project-path}/.claude/agents/`，Cursor 为 `{your-project-path}/.cursor/skills/` 和 `{your-project-path}/.cursor/agents/`。
+克隆仓库后，按需将 skills/ 或 agents/ 目录下所需的模块软链接或复制到对应工具的配置路径下。目录结构需参考各 Agent 框架的约定，例如 Claude Code 的项目级结构为 `{your-project-path}/.claude/skills/` 和 `{your-project-path}/.claude/agents/`。
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
