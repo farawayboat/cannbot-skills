@@ -150,11 +150,11 @@ if [ "$LEVEL" = "global" ]; then
     fi
 else
     if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PWD/.opencode"
+        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
     elif [ "$TOOL" = "trae" ]; then
-        CONFIG_ROOT="$PWD/.trae"
+        CONFIG_ROOT="$PLUGIN_ROOT/.trae"
     else
-        CONFIG_ROOT="$PWD/.claude"
+        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
     fi
 fi
 
@@ -265,16 +265,15 @@ echo ""
 step "[2/3] Installing configuration..."
 
 # Determine target path for config file
+# Project-level: install in current directory (PWD) so Claude Code can discover it
+# Global-level: install in CONFIG_ROOT
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
     if [ "$TOOL" = "opencode" ]; then
         config_target="$PWD/AGENTS.md"
     else
         config_target="$PWD/CLAUDE.md"
     fi
 else
-    # Global-level: config file in CONFIG_ROOT
-    mkdir -p "$CONFIG_ROOT"
     if [ "$TOOL" = "opencode" ]; then
         config_target="$CONFIG_ROOT/AGENTS.md"
     else
