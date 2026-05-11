@@ -51,21 +51,25 @@ description: 此技能默认不触发。
 graph LR
     A[阶段一<br/>需求与设计] -->|⛔CP1确认| B[阶段二<br/>开发]
     B -->|⛔CP2确认| C[阶段三<br/>验收]
-    C -->|⚪CP3确认| D[3.1性能验收]
+    C -->|⚪CP3确认| D[3.1性能结果]
     C -->|跳过| E[阶段四<br/>上库]
-    D -->|⚪CP4确认| E
-    E -->|⚪CP5确认| F[✅ 完成]
+    D --> P[🤖CP4性能约束Harness]
+    P -->|✅通过| E
+    P -->|⚠️告警/❌失败| G[汇报用户决策]
+    E -->|⚪CP5确认| Z[✅ 完成]
     
-    style F fill:#4caf50
+    style P fill:#e1f5fe
+    style Z fill:#4caf50
+    style E fill:#fff3e0
 ```
 
-**图例**：⛔ 必需确认  ⚪ 可选确认
+**图例**：⛔ 必需用户确认  ⚪ 可选用户确认  🤖 自动门禁
 
-**确认点说明**：
+**确认/门禁点说明**：
 - CP1：需求分析后确认进入设计
 - CP2：设计完成后确认进入开发
 - CP3：迭代三验收后确认是否继续性能验收
-- CP4：性能验收后确认进入上库（仅当执行性能验收时）
+- CP4：性能约束 Harness，基于前序性能结果判断算子是否达到性能约束标准（仅当执行性能验收时）
 - CP5：代码检视后确认
 
 ### 阶段详情
@@ -76,18 +80,20 @@ graph LR
 ```mermaid
 graph TB
     C1[阶段三<br/>迭代三验收通过] --> CP3{⚪ CP3<br/>用户确认}
-    CP3 -->|继续| C2[3.1 性能达标验收]
+    CP3 -->|继续| C2[3.1 性能结果采集与分析]
     CP3 -->|跳过| End[进入阶段四]
-    C2 --> CP4{⚪ CP4<br/>用户确认}
-    CP4 -->|通过| End
+    C2 --> CP4[🤖 CP4<br/>性能约束Harness]
+    CP4 -->|✅通过| End
+    CP4 -->|⚠️告警/❌失败| Stop[汇报用户决策]
     
     style CP3 fill:#ffd93d
-    style CP4 fill:#ffd93d
+    style CP4 fill:#e1f5fe
 ```
 
 **关键步骤**：
 1. **⚪ CP3 用户确认**：展示迭代三验收结果，询问是否继续性能验收
-2. **3.1 性能达标验收**：性能符合预期或达到对标水平（可选）
+2. **3.1 性能结果采集与分析**：采集并整理性能结果（可选）
+3. **🤖 CP4 性能约束 Harness**：根据性能结果、需求约束、baseline 和 profile 摘要判断是否达到性能约束标准
 
 **说明**：迭代三验收通过后，可选进行性能验收。
 
@@ -454,19 +460,33 @@ graph TB
 
 ---
 
-## 3.1 性能达标验收（可选）
+## 3.1 性能结果采集与分析（可选）
 
 **进入条件**：迭代三验收通过（`iter3-acceptance-report.md` 状态 = ✅通过），且需求文档包含性能指标
 
-**Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#31-性能达标验收)
+**Subagent**：`ascendc-ops-developer` - [详细调用参数](resources/task-prompts.md#31-性能结果采集与分析)
 
-**⚠️ 验收通过判定**：检查报告 `**状态**:` 字段 = `✅通过`（报告格式详见 task-prompts.md#31-性能达标验收）。**失败处理**：如状态 = `❌失败`，**禁止进入上库阶段**，汇报用户决策
+**⚠️ 采集完成判定**：检查报告 `**状态**:` 字段 = `✅完成`（报告格式详见 task-prompts.md#31-性能结果采集与分析）。**失败处理**：如状态 = `❌失败`，禁止进入 CP4，汇报用户决策
 
-**说明**：性能验收是阶段三的可选验收，报告放 `docs/`（最终交付物）
+**说明**：3.1 只负责生成前序性能结果，不做最终门禁判定；最终是否达标由 CP4 性能约束 Harness 判定。
 
-**⚪ CP4 用户确认**：向用户展示性能验收结果，询问是否进入上库阶段
+**主 Agent 日志更新（3.1 完成时）**：
+- 更新 LOG.md "开发状态"表格中对应任务的状态（⬜ → ✅）+ 填写完成时间
+- 更新"交付物清单"中新增性能结果文件路径和状态
+- 在"开发记录"区追加 1-2 行性能结果摘要
+- 执行 **[通用检查项 → 问题分离检查](#通用检查项)**
 
-**Git 操作**（仅当执行性能验收时）：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 性能验收通过" && git tag operators/{operator_name}/performance-passed`
+## CP4 性能约束 Harness（仅当执行性能验收时）
+
+**进入条件**：3.1 性能结果采集与分析完成（`performance-report.md` 状态 = ✅完成）
+
+**Subagent**：`ascendc-ops-performance-harness` - [详细调用参数](resources/task-prompts.md#cp4-性能约束-harness)
+
+**⚠️ 门禁通过判定**：检查报告 `operators/{operator_name}/docs/performance-constraint-report.md` 的 `**状态**:` 字段 = `✅通过`，且 `performance-constraint-result.json` 中 `allow_next_phase = true`。如状态为 `⚠️告警` 或 `❌失败`，**禁止自动进入上库阶段**，汇报用户决策。
+
+**说明**：CP4 不是用户确认点，而是自动性能约束门禁；它基于前序性能结果、需求约束、baseline 和 profile 摘要判断算子是否达到性能约束标准。
+
+**Git 操作**（仅当 CP4 通过时）：`git add operators/{operator_name}/ && git commit -m "feat({operator_name}): 性能约束验收通过" && git tag operators/{operator_name}/performance-passed`
 
 **主 Agent 日志更新**：
 - 更新 LOG.md "开发状态"表格中对应任务的状态（⬜ → ✅）+ 填写完成时间
@@ -480,7 +500,7 @@ graph TB
 
 ## 4.1 文档与示例
 
-**进入条件**：阶段三验收通过
+**进入条件**：阶段三验收通过；如执行了性能验收，则 CP4 性能约束 Harness 必须 `✅通过`
 
 **Subagent**：`general` - [**必读**详细调用参数](resources/task-prompts.md#41-文档与示例)
 

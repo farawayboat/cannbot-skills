@@ -49,7 +49,7 @@ claude plugin list
 
 # OpenCode
 opencode agent list
-# 应看到 ascendc-ops-architect / ascendc-ops-developer / ascendc-ops-reviewer / ascendc-ops-tester
+# 应看到 ascendc-ops-architect / ascendc-ops-developer / ascendc-ops-performance-harness / ascendc-ops-reviewer / ascendc-ops-tester
 ```
 
 ## 二、快速上手
@@ -83,6 +83,7 @@ CANNBot 采用四阶段开发工作流，确保算子开发质量：
     ↓ ⛔CP2确认
 阶段三：验收（性能，可选）
     ↓ ⚪CP3确认
+    ↓ 🤖CP4性能约束Harness（执行性能验收时）
 阶段四：上库（代码检视 + 开发总结）
 ```
 
@@ -115,6 +116,7 @@ operators/add_custom/
 | `ascendc-ops-architect` | 需求分析、方案设计 | 阶段一 |
 | `ascendc-ops-developer` | 算子代码开发、UT 开发 | 阶段二 |
 | `ascendc-ops-tester` | ST 用例开发、测试验收 | 阶段二、阶段三 |
+| `ascendc-ops-performance-harness` | 基于性能结果和约束执行 CP4 门禁判定 | 阶段三 |
 | `ascendc-ops-reviewer` | 代码检视 | 阶段四 |
 | `ascendc-docs-search` | 文档资源索引 | 查找 API 文档和示例 |
 | `ascendc-env-check` | 环境检查 | NPU 设备查询 |

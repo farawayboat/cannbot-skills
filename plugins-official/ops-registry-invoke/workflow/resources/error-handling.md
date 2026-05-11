@@ -356,39 +356,59 @@ Phase 3 验证失败
 
 ## 第三阶段：验证
 
-### 3.1 性能测试
+### 3.1 性能结果采集与分析
 
 #### 常见错误类型
 
 | 错误类型 | 典型表现 | 严重程度 | 触发技能 |
 |---------|---------|---------|---------|
-| **性能不达标** | 未达到性能基线 | 高 | perf-tuning |
+| **性能结果缺失** | 未生成 performance-report.md 或 case 级指标不完整 | 高 | ops-profiling |
+| **profile 证据缺失** | 需求要求 profile 证据但 summary/CSV 不存在 | 中 | ops-profiling |
 | **精度回归** | 性能优化后精度下降 | 高 | ascendc-precision-debug |
 
 #### 回退策略
 
 | 错误类型 | 回退策略 | 技能支持 |
 |---------|---------|---------|
-| 性能不达标 | 分析瓶颈 → 调整优化策略 → 重新验证（最多5轮） | perf-tuning |
+| 性能结果缺失 | 重新执行性能采集 → 补全 case 级 p50/p90/p95/吞吐/profile 路径 | ops-profiling |
+| profile 证据缺失 | 重新开启 profiling 或降低为非强制约束（需用户确认并更新需求/测试设计） | ops-profiling |
 | 精度回归 | 检查优化代码 → 可能回退第二阶段迭代三 | ascendc-precision-debug |
 
-#### cannsim 与 perf-tuning 调用关系
+### CP4 性能约束 Harness
+
+#### 常见错误类型
+
+| 错误类型 | 典型表现 | 严重程度 | 触发技能 |
+|---------|---------|---------|---------|
+| **性能约束缺失** | 无法从需求、TEST、baseline 或 constraints 文件中解析门禁阈值 | 高 | ops-profiling |
+| **性能约束不达标** | 延迟超阈值、吞吐不足、baseline 回归超 tolerance | 高 | ascendc-performance-best-practices |
+| **模型误差过大** | `measured_p50_us / estimated_total_us` 超出阈值 | 中 | ops-profiling |
+| **强制 profile 约束失败** | 资源冲突、标量占比、L2 命中率等硬约束失败 | 高 | ops-profiling |
+
+#### 回退策略
+
+| 错误类型 | 回退策略 | 技能支持 |
+|---------|---------|---------|
+| 性能约束缺失 | 补充 `perf_constraints.json` / `perf_baseline.json` 或在需求/TEST 中明确阈值，重跑 CP4 | ops-profiling |
+| 性能约束不达标 | 分析瓶颈 → 调整优化策略 → 重新执行 3.1 和 CP4（最多5轮） | ascendc-performance-best-practices |
+| 模型误差过大 | 核对理论模型和 profile 证据；硬性指标通过时可标记告警但不得自动进入上库 | ops-profiling |
+| 强制 profile 约束失败 | 定位具体 profile 指标 → 修复实现或调整约束依据，重跑 3.1 和 CP4 | ops-profiling |
+
+#### ops-profiling 调用关系
 
 ```
-性能测试阶段
+性能结果采集与 CP4 门禁
     │
-    └─ 直接调用 perf-tuning 技能
-        │
-        ├─ perf-tuning 内部调用 cannsim（ascend950 仿真）
-        │   └─ 生成性能 trace
-        │
-        └─ 分析性能瓶颈
-            ├─ 理论算力利用率
-            ├─ 内存带宽利用率
-            └─ 指令级分析
+    ├─ 3.1 采集性能结果
+    │   └─ 调用 ops-profiling 获取 Task Duration、流水占比、profile 摘要
+    │
+    └─ CP4 性能约束 Harness
+        ├─ 读取 performance-report.md
+        ├─ 读取需求/TEST/baseline/constraints
+        └─ 输出 PASS/WARN/FAIL 门禁结果
 ```
 
-> **重要**：性能测试阶段直接调用 `perf-tuning`，`cannsim` 作为底层工具由 `perf-tuning` 内部调用。仅在需要单独仿真（非性能分析）时直接调用 `cannsim`。
+> **重要**：3.1 负责采集和整理性能结果，CP4 负责门禁判定。性能约束失败时不得跳过 CP4，也不得直接进入上库阶段。
 
 #### 问题定位流程
 
@@ -557,8 +577,10 @@ Phase 3 验证失败
 | 第二阶段 | 迭代三 | 全dtype支持问题 | 数据类型处理错误 | 修复 dtype 处理 → 重新验证 | - |
 | 第二阶段 | 迭代三 | 边界处理问题 | 边界值处理错误 | 修复边界逻辑 → 重新验证 | - |
 | 第二阶段 | 迭代三 | UT/ST 回归 | 新增功能导致失败 | 检查新增代码 → 修复 | - |
-| 第三阶段 | 3.1 性能达标验收 | 性能不达标 | 未达基线 | 分析瓶颈 → 调整策略 | 5轮 |
-| 第三阶段 | 3.1 性能达标验收 | 精度回归 | 优化后精度下降 | 检查优化代码 → 可能回退 | - |
+| 第三阶段 | 3.1 性能结果采集与分析 | 性能结果缺失 | 指标不完整 | 重新采集并补全报告 | 3次 |
+| 第三阶段 | CP4 性能约束 Harness | 性能约束不达标 | 未达基线/阈值 | 分析瓶颈 → 调整策略 → 重跑3.1和CP4 | 5轮 |
+| 第三阶段 | CP4 性能约束 Harness | 性能约束缺失 | 无可执行阈值 | 补充约束或baseline → 重跑CP4 | - |
+| 第三阶段 | 3.1/CP4 | 精度回归 | 优化后精度下降 | 检查优化代码 → 可能回退 | - |
 | 第四阶段 | 4.2 代码检视 | 代码规范问题 | 命名、注释、格式 | 修复规范问题 | - |
 | 第四阶段 | 4.2 代码检视 | 与设计不一致 | 代码与设计不符 | 修复 → 重新执行第三阶段测试 | - |
 
@@ -566,7 +588,7 @@ Phase 3 验证失败
 
 ## 参考资料
 
-- [ascendc-precision-debug](../../skills/ascendc-precision-debug/SKILL.md) - 精度调试技能
-- [perf-tuning](../../skills/perf-tuning/SKILL.md) - 性能调优技能
-- [cannsim](../../skills/cannsim/SKILL.md) - 仿真工具
+- [ascendc-precision-debug](../../../../ops/ascendc-precision-debug/SKILL.md) - 精度调试技能
+- [ascendc-performance-best-practices](../../../../ops/ascendc-performance-best-practices/SKILL.md) - 性能优化最佳实践
+- [ops-profiling](../../../../ops/ops-profiling/SKILL.md) - 性能采集与分析
 - [SKILL.md](../SKILL.md) - 算子开发工作流程主文档

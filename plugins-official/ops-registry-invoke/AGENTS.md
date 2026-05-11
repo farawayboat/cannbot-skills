@@ -6,6 +6,7 @@ skills:
 agents:
   - ascendc-ops-architect
   - ascendc-ops-developer
+  - ascendc-ops-performance-harness
   - ascendc-ops-reviewer
   - ascendc-ops-tester
 

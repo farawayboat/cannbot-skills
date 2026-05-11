@@ -22,7 +22,8 @@
 | 2-迭代三-B | `ascendc-ops-tester` | 读取日志继续 |
 | 2-汇合验证 | `ascendc-ops-developer` | 读取日志继续 |
 | 2-测试工程师验收 | `ascendc-ops-tester` | 读取日志继续 |
-| 3.1 性能验收 | `ascendc-ops-developer` | 读取日志继续 |
+| 3.1 性能结果采集与分析 | `ascendc-ops-developer` | 读取日志继续 |
+| CP4 性能约束 Harness | `ascendc-ops-performance-harness` | 读取性能报告和约束继续判定 |
 | 4.1 文档与示例 | `general` | 读取日志继续 |
 | 4.2 代码检视 | `ascendc-ops-reviewer` | 读取日志继续 |
 | 4.3 开发总结 | `general` | 读取日志继续 |
@@ -437,41 +438,101 @@ scene: test-execution
 
 ---
 
-## 3.1 性能达标验收
+## 3.1 性能结果采集与分析
 
 ```
 Task 调用参数：
 {
-  "description": "性能达标验收",
+  "description": "性能结果采集与分析",
   "subagent_type": "ascendc-ops-developer",
   "prompt": "
-执行性能达标验收任务。
+执行性能结果采集与分析任务。
 
 【输入】
 - 算子目录：operators/{operator_name}/
 - 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
 
 【输出】
-- 最终性能验收报告：operators/{operator_name}/docs/performance-report.md
+- 性能结果报告：operators/{operator_name}/docs/performance-report.md
 - 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
 
 【报告格式】（必须包含以下字段）
 ```
-**状态**: ✅通过 / ❌失败
+**状态**: ✅完成 / ❌失败
 
 **性能摘要**:
-| 指标 | 目标值 | 实际值 | 达标 |
-|------|-------|-------|------|
-| 吞吐量 | X GFLOPS | Y GFLOPS | 是/否 |
-| 延迟 | X ms | Y ms | 是/否 |
+| Case | dtype | shape | p50(us) | p90(us) | p95(us) | min(us) | max(us) |
+|------|-------|-------|---------|---------|---------|---------|---------|
 
 **性能分析**:
 - 理论算力利用率: X%
 - 内存带宽利用率: X%
+- profile 摘要路径: path/to/summary.txt（如有）
 ```
 
 【验收标准】
-- 性能符合预期或达到对标水平
+- 性能结果已采集并整理为可供 CP4 判定的报告
+- 报告包含 case 级实际耗时、吞吐或 profile 摘要路径
+- 本任务不做最终达标判定；最终判定由 CP4 性能约束 Harness 完成
+- 日志摘要已输出
+  "
+}
+```
+
+## CP4 性能约束 Harness
+
+```
+Task 调用参数：
+{
+  "description": "CP4 性能约束 Harness",
+  "subagent_type": "ascendc-ops-performance-harness",
+  "prompt": "
+执行 CP4 性能约束 Harness 门禁判定。
+
+【输入】
+- 算子目录：operators/{operator_name}/
+- 需求分析文档：operators/{operator_name}/docs/REQUIREMENTS.md
+- 测试设计文档：operators/{operator_name}/docs/TEST.md
+- 详细设计文档：operators/{operator_name}/docs/DESIGN.md
+- 前序性能结果：operators/{operator_name}/docs/performance-report.md
+- 可选性能约束：operators/{operator_name}/perf/perf_constraints.json
+- 可选性能基线：operators/{operator_name}/perf/perf_baseline.json
+- 可选 profile 证据：summary.txt / OpBasicInfo.csv / PipeUtilization.csv / perf_result.json / profile_summary.json
+
+【输出】
+- 性能约束报告：operators/{operator_name}/docs/performance-constraint-report.md
+- 机器可读结果：operators/{operator_name}/docs/performance-constraint-result.json
+- 日志摘要：输出到响应末尾（格式见"Subagent 日志摘要输出要求"）
+
+【报告格式】（必须包含以下字段）
+```
+**状态**: ✅通过 / ⚠️告警 / ❌失败
+
+**是否允许进入上库**: 是 / 否
+
+**约束摘要**:
+| 约束来源 | 指标 | 阈值 | 说明 |
+|----------|------|------|------|
+
+**Case 级判定**:
+| Case | 状态 | 实际值 | 允许值 | 约束来源 | 结论 |
+|------|------|--------|--------|----------|------|
+
+**失败规则**:
+- 无 / 逐条列出失败规则
+
+**告警规则**:
+- 无 / 逐条列出告警规则
+
+**证据文件**:
+- 列出读取的性能报告、baseline、profile 摘要等路径
+```
+
+【验收标准】
+- 已根据前序性能结果判断算子是否达到性能约束标准
+- `performance-constraint-result.json` 包含 `status`、`allow_next_phase`、`summary`、`cases`
+- 仅当整体状态为 `✅通过` 时，`allow_next_phase` 才能为 true
+- 如状态为 `⚠️告警` 或 `❌失败`，必须列出告警/失败规则和建议处理方向
 - 日志摘要已输出
   "
 }

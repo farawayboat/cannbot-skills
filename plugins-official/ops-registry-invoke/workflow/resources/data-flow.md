@@ -22,7 +22,8 @@
 | | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md | C++ ST测试代码 | `operators/{operator_name}/tests/st/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.1 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
+| **第三阶段：验收** | 3.1 性能结果采集与分析 | - | 性能结果整理（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
+| | CP4 性能约束 Harness | - | 性能门禁判定 | performance-report.md + 约束/baseline/profile | performance-constraint-report.md + performance-constraint-result.json | `operators/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `operators/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `operators/{operator_name}/docs/` |
 | | 4.3 开发总结 | - | 总结输出文档 | 所有文档 | aclnn{OperatorName}.md（更新）+ LOG.md | `operators/{operator_name}/` |
@@ -58,7 +59,9 @@ TEST.md
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
 | | 汇合验证报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-integration-report.md` |
 | | 迭代验收报告（迭代N） | `operators/{operator_name}/tests/reports/iter{N}-acceptance-report.md` |
-| **第三阶段** | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
+| **第三阶段** | 性能结果报告 | `operators/{operator_name}/docs/performance-report.md` |
+| | 性能约束报告 | `operators/{operator_name}/docs/performance-constraint-report.md` |
+| | 性能约束机器可读结果 | `operators/{operator_name}/docs/performance-constraint-result.json` |
 | **第四阶段** | 算子 README | `operators/{operator_name}/README.md` |
 | | 调用示例 | `operators/{operator_name}/examples/` |
 | | 代码检视报告 | `operators/{operator_name}/docs/review-report.md` |
@@ -107,6 +110,9 @@ TEST.md
 │       ├── iter2-acceptance-report.md
 │       └── iter3-integration-report.md
 │       └── iter3-acceptance-report.md
+├── perf/                                # 可选性能约束与基线
+│   ├── perf_constraints.json
+│   └── perf_baseline.json
 ├── issues/                              # 问题解决记录
 │   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录
 │   └── ...
@@ -117,7 +123,9 @@ TEST.md
     ├── DESIGN.md                          # 详细设计
     ├── TEST.md                            # 测试设计
     ├── PLAN.md                            # 迭代计划
-    ├── performance-report.md              # 最终性能验收（可选）
+    ├── performance-report.md              # 性能结果采集与分析（可选）
+    ├── performance-constraint-report.md   # CP4 性能约束 Harness 报告
+    ├── performance-constraint-result.json # CP4 性能约束 Harness 机器可读结果
     └── review-report.md                   # 代码检视报告
 ```
 
@@ -146,7 +154,7 @@ TEST.md
 | `operators/{operator_name}/iter1-passed` | 迭代一验收通过 | 回滚锚点 |
 | `operators/{operator_name}/iter2-passed` | 迭代二验收通过 | 回滚锚点 |
 | `operators/{operator_name}/iter3-passed` | 迭代三验收通过 | 回滚锚点 |
-| `operators/{operator_name}/performance-passed` | 性能验收通过 | 可选 |
+| `operators/{operator_name}/performance-passed` | CP4 性能约束验收通过 | 可选 |
 | `operators/{operator_name}/done` | 4.3 上库完成 | 最终交付，合回主线 |
 
 ### Commit 消息规范
