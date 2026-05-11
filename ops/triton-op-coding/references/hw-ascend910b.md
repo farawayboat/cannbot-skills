@@ -1,9 +1,18 @@
-# Ascend 910B4 NPU 硬件规格
+# Ascend 910B 系列 NPU 硬件规格
+
+> 适用型号: Ascend 910B1 / 910B2 / 910B2C / 910B3 / 910B4
 
 ## 芯片配置
 
-- 20 个 AI Core，每个包含: 2 个 VEC + 1 个 CUBE + 1 个 SU
-- 整个芯片: 40 VEC, 20 CUBE, 20 SU
+- 每个 AI Core 包含: 2 个 VEC + 1 个 CUBE + 1 个 SU
+- AI Core 数量因型号而异（典型值: AI Core 24/20, Vector Core 48/40），需动态获取：
+  ```python
+  import triton.runtime.driver as driver
+  device = torch.npu.current_device()
+  props = driver.active.utils.get_device_properties(device)
+  num_aicore = props["num_aicore"]        # 24 or 20
+  num_vectorcore = props["num_vectorcore"] # 48 or 40
+  ```
 
 ## 数据通路
 
@@ -17,8 +26,8 @@
 
 | 存储层级 | 容量 | 共享范围 | 对齐 | 说明 |
 |---------|------|---------|------|------|
-| GM | 32GB | 全设备 | - | 设备主存储 |
-| L2 Cache | 96MB | 20 个 AI Core | - | 自动缓存 |
+| GM | 32/64GB | 全设备 | - | 设备主存储 |
+| L2 Cache | 96/192MB | 全部 AI Core | - | 自动缓存 |
 | L1 Buffer | 1MB | 单 AI Core | 256B | Cube 通用缓存 |
 | L0A | 64KB | 单 Cube | 256B | 左矩阵 A (m0×k0) |
 | L0B | 64KB | 单 Cube | 256B | 右矩阵 B (k0×n0) |
@@ -58,4 +67,4 @@
   - 调整搬运顺序，让频繁访问数据缓存在 L2
   - L1/UB 双缓冲技术: 一块计算，一块加载
   - MTE 后台搬运与 CUBE/VEC 计算重叠
-- **并行**: 20 个 AI Core 按需并行分配任务，CUBE 与 VEC 可同时执行不同任务
+- **并行**: AI Core 按需并行分配任务，CUBE 与 VEC 可同时执行不同任务
