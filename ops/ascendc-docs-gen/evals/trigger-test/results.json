@@ -3,129 +3,169 @@
   "description": "Ascend C 算子文档写作参考。提供需求分析、详细设计、迭代计划、aclnnAPI接口文档、算子README的标准模板。当用户需要生成算子文档、aclnnAPI文档、算子README、参考文档模板或了解算子文档规范时触发此技能。",
   "results": [
     {
-      "query": "帮我写一首诗",
+      "query": "如何写算子README？给我一个完整的模板",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "需要生成aclnnAdd的API接口文档，有什么标准模板可以参考？",
+      "should_trigger": true,
+      "trigger_rate": 0.3333333333333333,
+      "triggers": 1,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "我要开发Ascend C算子，需要哪些文档模板？",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "帮我写一个Ascend C算子的需求分析文档",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "算子迭代计划应该怎么写？有没有模板？",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "提供一份详细设计文档的标准格式",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "帮我生成一个MatMul算子的aclnnAPI接口文档",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "Ascend C算子开发过程中需要编写哪些文档？",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "有没有算子需求分析的示例文档可以参考？",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "算子详细设计文档的规范和格式是什么？",
+      "should_trigger": true,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": false
+    },
+    {
+      "query": "帮我写一个C语言的基础教程",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "我想了解ascendc-docs-gen",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "请介绍一下ascendc-docs-gen",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "帮我使用ascendc-docs-gen",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "如何使用ascendc-docs-gen的功能",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "今天天气怎么样",
+      "query": "如何配置Ascend C开发环境？",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "ascendc-docs-gen怎么用",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "ascendc-docs-gen有什么功能",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "推荐一部电影",
+      "query": "Python数据分析报告怎么写比较好？",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "如何正确使用ascendc-docs-gen",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "帮我倒杯水",
+      "query": "如何优化深度学习模型的推理性能？",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "ascendc-docs-gen的使用方法",
-      "should_trigger": true,
-      "trigger_rate": 0.0,
-      "triggers": 0,
-      "runs": 1,
-      "pass": false
-    },
-    {
-      "query": "如何做红烧肉",
+      "query": "Linux系统管理常用命令有哪些？",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "python 怎么安装",
+      "query": "给我一个通用的REST API文档示例",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
       "pass": true
     },
     {
-      "query": "什么是机器学习",
+      "query": "帮我解释一下卷积神经网络的原理",
       "should_trigger": false,
       "trigger_rate": 0.0,
       "triggers": 0,
-      "runs": 1,
+      "runs": 3,
+      "pass": true
+    },
+    {
+      "query": "如何进行C++单元测试？",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": true
+    },
+    {
+      "query": "Git版本控制的使用技巧",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
+      "pass": true
+    },
+    {
+      "query": "数据库表设计的最佳实践",
+      "should_trigger": false,
+      "trigger_rate": 0.0,
+      "triggers": 0,
+      "runs": 3,
       "pass": true
     }
   ],
   "summary": {
-    "total": 15,
-    "passed": 7,
-    "failed": 8
+    "total": 20,
+    "passed": 10,
+    "failed": 10
   }
 }

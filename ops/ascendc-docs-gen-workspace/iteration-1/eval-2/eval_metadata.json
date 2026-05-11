@@ -1,12 +1,17 @@
 {
   "eval_id": 2,
   "eval_name": "eval-2",
-  "prompt": "验证ascendc-docs-gen的基本功能",
+  "prompt": "编写一份详细设计文档，以 Add 算子为例",
   "assertions": [
     {
-      "text": "输出内容充实",
-      "type": "length",
-      "value": 100
+      "text": "输出包含设计说明",
+      "type": "contains",
+      "value": "设计"
+    },
+    {
+      "text": "输出包含接口设计",
+      "type": "contains",
+      "value": "接口"
     }
   ]
 }

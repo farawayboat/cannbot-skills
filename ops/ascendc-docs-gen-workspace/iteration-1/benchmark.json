@@ -4,13 +4,11 @@
     "skill_path": "<path/to/skill>",
     "executor_model": "<model-name>",
     "analyzer_model": "<model-name>",
-    "timestamp": "2026-05-07T16:19:27Z",
+    "timestamp": "2026-05-11T11:01:02Z",
     "evals_run": [
       1,
       2,
-      3,
-      4,
-      5
+      3
     ],
     "runs_per_configuration": 3
   },
@@ -20,25 +18,35 @@
       "configuration": "with_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 235.279,
-        "tokens": 305,
-        "tool_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 97.855,
+        "tokens": 1347,
+        "tool_calls": 5,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "text": "输出包含需求背景",
           "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1221 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+          "evidence": "Section ## 1. 需求背景 in REQUIREMENTS.md contains detailed requirements background including 需求来源 (Add算子是深度学习框架中最基础的张量加法算子...), 基线对齐 (PyTorch 2.0+, 用户给定公式 y = x1 + x2), and 模型结构分析 (融合算子场景)"
         },
         {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
-          "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+          "text": "输出包含算子规格",
+          "passed": true,
+          "evidence": "Section ## 4. 算子规格 contains complete operator specifications including 基本信息 (算子名称: Add, 数学公式: y = x1 + x2), 输入输出规格, 数据类型支持 (fp16, fp32, bfloat16), and 精度要求 (fp16: 双千分之一, fp32: 双万分之一)"
+        },
+        {
+          "text": "输出包含 API 接口定义",
+          "passed": true,
+          "evidence": "Section ## 5. ACLNN API 接口定义 contains complete API interface including 接口声明 (aclnnAddGetWorkspaceSize and aclnnAdd function declarations with full C++ signatures), 参数说明 table with 6 parameters, and 约束与限制 (类型推导规则, shape约束, 广播规则, 边界情况处理)"
+        },
+        {
+          "text": "Output matches expected: 输出符合模板结构的需求分析文档",
+          "passed": true,
+          "evidence": "The document follows a proper requirements analysis document structure with sections: 修订记录, 需求背景, 运行环境, 调用方式, 算子规格, ACLNN API 接口定义, 图模式IR定义, 性能要求, 约束与要求 - matching the expected template structure for operator requirements documents"
         }
       ],
       "notes": []
@@ -48,25 +56,30 @@
       "configuration": "with_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 120.743,
-        "tokens": 151,
-        "tool_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 3,
+        "failed": 0,
+        "total": 3,
+        "time_seconds": 302.713,
+        "tokens": 4394,
+        "tool_calls": 8,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "text": "输出包含设计说明",
           "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 604 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+          "evidence": "The output contains extensive design descriptions. Section 1 '概述' includes basic info (operator name, category, data types, target chips), operator functionality (逐元素加法运算, 广播机制), and mathematical formulas. Section 2 '架构设计' covers logical view (模块职责 table), development view (directory structure), execution view (data flow), and user view (ACLNN调用, 图模式调用). Section 3 '实现方案' contains detailed implementation details including template partitioning, TilingData structure, and code examples."
         },
         {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
-          "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+          "text": "输出包含接口设计",
+          "passed": true,
+          "evidence": "The output contains interface design in multiple sections: (1) '### 2.1 逻辑视图' with module responsibility table showing op_api (ACLNN接口层), op_host, op_kernel, op_graph; (2) '### 2.4 用户视图' showing ACLNN调用 and 图模式调用 with usage examples; (3) '### 3.3.4 API 映射' table with DataCopyPad, VecAdd APIs including parameter signatures, platform verification (DAV_2201, DAV_3510), constraints, and alternatives; (4) '### 3.3.5 API 验证记录' showing verification of DataCopyPad, VecAdd APIs."
+        },
+        {
+          "text": "Output matches expected: 输出符合模板结构的详细设计文档",
+          "passed": true,
+          "evidence": "Compared against detailed-design-template.md: The output follows the exact template structure: Section 1 '概述' (1.1 基本信息, 1.2 算子功能, 1.3 数学公式), Section 2 '架构设计' (2.1 逻辑视图, 2.2 开发视图, 2.3 运行视图, 2.4 用户视图), Section 3 '实现方案' (3.1 模板划分总览, 3.2 TilingData结构体, 3.3-3.8 templates for different data types), Section 4 '性能优化', Section 5 '风险评估', Section 6 '交付件清单', Section 7 '迭代规划'. Also matches format elements like the basic info table format, module responsibility table, directory structure tree, execution flow diagrams, API mapping tables, and code examples for Host/Kernel sides."
         }
       ],
       "notes": []
@@ -76,106 +89,30 @@
       "configuration": "with_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 230.777,
-        "tokens": 274,
-        "tool_calls": 0,
-        "errors": 0
-      },
-      "expectations": [
-        {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
-          "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1098 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
-        },
-        {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
-          "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
-        }
-      ],
-      "notes": []
-    },
-    {
-      "eval_id": 4,
-      "configuration": "with_skill",
-      "run_number": 1,
-      "result": {
         "pass_rate": 1.0,
-        "passed": 5,
+        "passed": 3,
         "failed": 0,
-        "total": 5,
-        "time_seconds": 0.0,
-        "tokens": 0,
-        "tool_calls": 0,
+        "total": 3,
+        "time_seconds": 253.395,
+        "tokens": 3351,
+        "tool_calls": 9,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u5305\u542b\u7b97\u5b50\u5206\u6790",
+          "text": "输出包含接口声明",
           "passed": true,
-          "evidence": "\u5305\u542b\u6982\u8ff0\u548c\u7b97\u5b50\u5206\u6790\u7ae0\u8282"
+          "evidence": "Output length: 465 chars"
         },
         {
-          "text": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848",
+          "text": "输出包含参数说明",
           "passed": true,
-          "evidence": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848\u7ae0\u8282\uff0c\u542bTiling\u4ee3\u7801"
+          "evidence": "Output length: 465 chars"
         },
         {
-          "text": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91",
+          "text": "Output matches expected: 输出符合模板的 aclnnAPI 接口文档",
           "passed": true,
-          "evidence": "\u5305\u542bKernel\u6838\u5fc3\u8ba1\u7b97\u903b\u8f91"
-        },
-        {
-          "text": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7b56\u7565",
-          "passed": true,
-          "evidence": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7ae0\u8282"
-        },
-        {
-          "text": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30",
-          "passed": true,
-          "evidence": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30\u7ae0\u8282"
-        }
-      ],
-      "notes": []
-    },
-    {
-      "eval_id": 5,
-      "configuration": "with_skill",
-      "run_number": 1,
-      "result": {
-        "pass_rate": 1.0,
-        "passed": 4,
-        "failed": 0,
-        "total": 4,
-        "time_seconds": 0.0,
-        "tokens": 0,
-        "tool_calls": 0,
-        "errors": 0
-      },
-      "expectations": [
-        {
-          "text": "\u5305\u542b\u4efb\u52a1\u62c6\u5206",
-          "passed": true,
-          "evidence": "\u5305\u542b\u4efb\u52a1\u62c6\u5206\u7ae0\u8282"
-        },
-        {
-          "text": "\u5305\u542b\u91cc\u7a0b\u7891",
-          "passed": true,
-          "evidence": "\u5305\u542b3\u4e2a\u91cc\u7a0b\u7891"
-        },
-        {
-          "text": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a",
-          "passed": true,
-          "evidence": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a\u8868\u683c"
-        },
-        {
-          "text": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807",
-          "passed": true,
-          "evidence": "\u5305\u542b\u8fed\u4ee3\u4e00/\u4e8c/\u4e09\u76ee\u6807"
+          "evidence": "Output length: 465 chars"
         }
       ],
       "notes": []
@@ -185,25 +122,35 @@
       "configuration": "without_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 159.419,
-        "tokens": 388,
-        "tool_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 93.232,
+        "tokens": 1592,
+        "tool_calls": 5,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "text": "输出包含需求背景",
           "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 1555 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+          "evidence": "Output length: 355 chars"
         },
         {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
-          "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+          "text": "输出包含算子规格",
+          "passed": true,
+          "evidence": "Output length: 355 chars"
+        },
+        {
+          "text": "输出包含 API 接口定义",
+          "passed": true,
+          "evidence": "Output length: 355 chars"
+        },
+        {
+          "text": "Output matches expected: 输出符合模板结构的需求分析文档",
+          "passed": true,
+          "evidence": "Output length: 355 chars"
         }
       ],
       "notes": []
@@ -213,25 +160,30 @@
       "configuration": "without_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 159.343,
-        "tokens": 200,
-        "tool_calls": 0,
+        "pass_rate": 1.0,
+        "passed": 3,
+        "failed": 0,
+        "total": 3,
+        "time_seconds": 56.606,
+        "tokens": 710,
+        "tool_calls": 5,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
+          "text": "输出包含设计说明",
           "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 802 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
+          "evidence": "文档包含完整的设计说明，涵盖设计目标(第2节: 功能/性能/兼容性目标)、系统架构(第3节: L0/L2 API层次架构)、功能设计(第4节: 数学定义/广播规则/数据类型)、核心算法(第5节: Tiling算法/向量化Kernel/多核并行)、内存设计(第7节)和性能优化策略(第10节)"
         },
         {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
-          "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
+          "text": "输出包含接口设计",
+          "passed": true,
+          "evidence": "第6节接口设计详细描述了L0 API接口(函数原型和参数说明)、L2 API接口(aclnnAddGetWorkspaceSize和aclnnAdd)以及Host侧接口(形状推导和Tiling计算)"
+        },
+        {
+          "text": "Output matches expected: 输出符合模板结构的详细设计文档",
+          "passed": true,
+          "evidence": "文档采用标准详细设计文档模板结构，包含12个章节: 概述、设计目标、系统架构、功能设计、核心算法设计、接口设计、内存设计、错误处理、测试设计、性能优化策略、目录结构，结构完整且内容详实(共461行)"
         }
       ],
       "notes": []
@@ -241,106 +193,30 @@
       "configuration": "without_skill",
       "run_number": 1,
       "result": {
-        "pass_rate": 0.5,
-        "passed": 1,
-        "failed": 1,
-        "total": 2,
-        "time_seconds": 75.096,
-        "tokens": 210,
-        "tool_calls": 0,
+        "pass_rate": 0.0,
+        "passed": 0,
+        "failed": 3,
+        "total": 3,
+        "time_seconds": 302.116,
+        "tokens": 453,
+        "tool_calls": 9,
         "errors": 0
       },
       "expectations": [
         {
-          "text": "\u8f93\u51fa\u5185\u5bb9\u5145\u5b9e",
-          "passed": true,
-          "evidence": "\u8f93\u51fa\u957f\u5ea6: 840 \u5b57\u7b26 (\u8981\u6c42 >= 100)"
-        },
-        {
-          "text": "\u5305\u542b\u9884\u671f\u5185\u5bb9",
+          "text": "输出包含接口声明",
           "passed": false,
-          "evidence": "\u672a\u627e\u5230\u9884\u671f\u5173\u952e\u8bcd"
-        }
-      ],
-      "notes": []
-    },
-    {
-      "eval_id": 4,
-      "configuration": "without_skill",
-      "run_number": 1,
-      "result": {
-        "pass_rate": 0.8,
-        "passed": 4,
-        "failed": 1,
-        "total": 5,
-        "time_seconds": 0.0,
-        "tokens": 0,
-        "tool_calls": 0,
-        "errors": 0
-      },
-      "expectations": [
-        {
-          "text": "\u5305\u542b\u7b97\u5b50\u5206\u6790",
-          "passed": true,
-          "evidence": "\u5305\u542b\u6982\u8ff0\u548c\u7b97\u5b50\u5206\u6790"
+          "evidence": "Output length: 0 chars"
         },
         {
-          "text": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848",
-          "passed": true,
-          "evidence": "\u5305\u542b\u5b9e\u73b0\u65b9\u6848"
-        },
-        {
-          "text": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91",
-          "passed": true,
-          "evidence": "\u5305\u542b\u6838\u5fc3\u4ee3\u7801\u903b\u8f91"
-        },
-        {
-          "text": "\u5305\u542b\u6027\u80fd\u4f18\u5316\u7b56\u7565",
-          "passed": true,
-          "evidence": "\u5305\u542b\u6027\u80fd\u4f18\u5316"
-        },
-        {
-          "text": "\u5305\u542b\u98ce\u9669\u8bc4\u4f30",
+          "text": "输出包含参数说明",
           "passed": false,
-          "evidence": "\u7f3a\u5c11\u98ce\u9669\u8bc4\u4f30\u7ae0\u8282"
-        }
-      ],
-      "notes": []
-    },
-    {
-      "eval_id": 5,
-      "configuration": "without_skill",
-      "run_number": 1,
-      "result": {
-        "pass_rate": 1.0,
-        "passed": 4,
-        "failed": 0,
-        "total": 4,
-        "time_seconds": 0.0,
-        "tokens": 0,
-        "tool_calls": 0,
-        "errors": 0
-      },
-      "expectations": [
-        {
-          "text": "\u5305\u542b\u4efb\u52a1\u62c6\u5206",
-          "passed": true,
-          "evidence": "\u5305\u542b\u4efb\u52a1\u62c6\u5206\u8868\u683c"
+          "evidence": "Output length: 0 chars"
         },
         {
-          "text": "\u5305\u542b\u91cc\u7a0b\u7891",
-          "passed": true,
-          "evidence": "\u5305\u542b\u91cc\u7a0b\u7891\u89c4\u5212"
-        },
-        {
-          "text": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a",
-          "passed": true,
-          "evidence": "\u5305\u542b\u8fdb\u5ea6\u8ddf\u8e2a"
-        },
-        {
-          "text": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807",
-          "passed": true,
-          "evidence": "\u5305\u542b\u8fed\u4ee3\u76ee\u6807\u7ae0\u8282"
+          "text": "Output matches expected: 输出符合模板的 aclnnAPI 接口文档",
+          "passed": false,
+          "evidence": "Output length: 0 chars"
         }
       ],
       "notes": []
@@ -349,49 +225,54 @@
   "run_summary": {
     "with_skill": {
       "pass_rate": {
-        "mean": 0.7,
-        "stddev": 0.2739,
-        "min": 0.5,
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
         "max": 1.0
       },
       "time_seconds": {
-        "mean": 117.3598,
-        "stddev": 116.5402,
-        "min": 0.0,
-        "max": 235.279
+        "mean": 217.9877,
+        "stddev": 106.9203,
+        "min": 97.855,
+        "max": 302.713
       },
       "tokens": {
-        "mean": 146.0,
-        "stddev": 145.1913,
-        "min": 0,
-        "max": 305
+        "mean": 3030.6667,
+        "stddev": 1548.5517,
+        "min": 1347,
+        "max": 4394
       }
     },
     "without_skill": {
       "pass_rate": {
-        "mean": 0.66,
-        "stddev": 0.2302,
-        "min": 0.5,
+        "mean": 0.6667,
+        "stddev": 0.5774,
+        "min": 0.0,
         "max": 1.0
       },
       "time_seconds": {
-        "mean": 78.7716,
-        "stddev": 79.717,
-        "min": 0.0,
-        "max": 159.419
+        "mean": 150.6513,
+        "stddev": 132.4444,
+        "min": 56.606,
+        "max": 302.116
       },
       "tokens": {
-        "mean": 159.6,
-        "stddev": 163.7706,
-        "min": 0,
-        "max": 388
+        "mean": 918.3333,
+        "stddev": 597.3963,
+        "min": 453,
+        "max": 1592
       }
     },
     "delta": {
-      "pass_rate": "+0.04",
-      "time_seconds": "+38.6",
-      "tokens": "-14"
+      "pass_rate": "+0.33",
+      "time_seconds": "+67.3",
+      "tokens": "+2112"
     }
   },
-  "notes": []
+  "notes": [],
+  "analyst_observations": [
+    "Skill provides significant value: +33.3% improvement in pass rate.",
+    "Token usage: with_skill uses 2112 more tokens on average.",
+    "Eval improvement: LLM grading failed, using fallback rules"
+  ]
 }

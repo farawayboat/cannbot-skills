@@ -123,47 +123,80 @@ cd <skill-eval-helper> && python -m scripts.run_eval \
 └── iteration-1/
     ├── eval-1/
     │   ├── with_skill/
-    │   │   ├── outputs/        # 输出文件
-    │   │   └── run-1/grading.json
+    │   │   ├── outputs/          # 输出文件
+    │   │   └── run-1/
+    │   │       ├── grading.json  # 评分结果
+    │   │       ├── transcript.md # 执行记录
+    │   │       ├── timing.json   # 耗时和触发状态
+    │   │       └── metrics.json  # 工具调用统计
     │   ├── without_skill/
     │   │   ├── outputs/
-    │   │   └── run-1/grading.json
+    │   │   └── run-1/
+    │   │       ├── grading.json
+    │   │       ├── transcript.md
+    │   │       ├── timing.json
+    │   │       └── metrics.json
     │   └── eval_metadata.json
     └── ...
 ```
 
 #### Step 3: 启动 Subagent 执行测试
 
-**With-skill 版本**（传入 skill 路径）：
+使用与触发测试相同的 command file 机制，让 skill 通过 Claude 的 Skill 工具自然触发：
+
+**With-skill 版本**（安装 skill command file）：
+1. 在 `.claude/commands/` 创建临时 command 文件（含 description frontmatter）
+2. 使用自然 prompt 执行任务：
 ```
 Execute this task:
-- Skill path: <path-to-skill>
 - Task: <eval prompt>
 - Save outputs to: <workspace>/iteration-1/eval-<ID>/with_skill/outputs/
-```
 
-**Without-skill 版本**（不传 skill 路径）：
+Use the /<command-name> skill if it is relevant to this task.
+```
+3. 检测 Skill/Read 工具调用以确认 skill 被触发
+
+**Without-skill 版本**（不安装 command file）：
 ```
 Execute this task:
 - Task: <eval prompt>
 - Save outputs to: <workspace>/iteration-1/eval-<ID>/without_skill/outputs/
 ```
 
+> **注意**：with_skill 通过 command file 机制触发，而非手动指定 Skill path。这确保了测试走的是真实的 skill 触发路径，与实际使用场景一致。
+
 #### Step 4: 评分
 
-为每个测试用例创建 `grading.json`：
+使用 `agents/grader.md` 定义的7步流程对每个测试用例评分，创建 `grading.json`：
 
 ```json
 {
-  "eval_id": 1,
   "expectations": [
-    {"text": "断言描述", "passed": true, "evidence": "证据"}
+    {"text": "断言描述", "passed": true, "evidence": "具体证据引用"}
   ],
   "summary": {
     "pass_rate": 1.0,
     "passed": 5,
     "failed": 0,
     "total": 5
+  },
+  "claims": [
+    {"claim": "输出中的声明", "type": "factual/process/quality", "verified": true, "evidence": "验证证据"}
+  ],
+  "eval_feedback": {
+    "suggestions": [
+      {"assertion": "相关断言", "reason": "改进原因"}
+    ],
+    "overall": "评估质量简要评价"
+  },
+  "execution_metrics": {
+    "tool_calls": {"Read": 0, "Write": 0, "Bash": 0, "Edit": 0, "Skill": 0},
+    "total_tool_calls": 0,
+    "output_chars": 0,
+    "transcript_chars": 0
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0
   }
 }
 ```
@@ -215,10 +248,18 @@ python eval-viewer/generate_review.py <workspace>/iteration-1 \
         ├── eval-1/
         │   ├── with_skill/
         │   │   ├── outputs/          # 输出文件
-        │   │   └── run-1/grading.json
+        │   │   └── run-1/
+        │   │       ├── grading.json
+        │   │       ├── transcript.md
+        │   │       ├── timing.json
+        │   │       └── metrics.json
         │   ├── without_skill/
         │   │   ├── outputs/
-        │   │   └── run-1/grading.json
+        │   │   └── run-1/
+        │   │       ├── grading.json
+        │   │       ├── transcript.md
+        │   │       ├── timing.json
+        │   │       └── metrics.json
         │   └── eval_metadata.json
         ├── benchmark.json            # 聚合结果
         ├── benchmark.md              # 结果报告

@@ -1,5 +1,6 @@
 {
-  "total_tokens": 305,
-  "duration_ms": 235279,
-  "total_duration_seconds": 235.279
+  "total_tokens": 1347,
+  "duration_ms": 97855,
+  "total_duration_seconds": 97.855,
+  "skill_triggered": true
 }

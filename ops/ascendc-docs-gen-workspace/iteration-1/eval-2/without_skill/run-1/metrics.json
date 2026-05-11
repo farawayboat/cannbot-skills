@@ -1,0 +1,13 @@
+{
+  "tool_calls": {
+    "Read": 2,
+    "Write": 0,
+    "Bash": 2,
+    "Edit": 0,
+    "Skill": 0
+  },
+  "total_tool_calls": 5,
+  "output_chars": 615,
+  "transcript_chars": 2227,
+  "skill_triggered": null
+}

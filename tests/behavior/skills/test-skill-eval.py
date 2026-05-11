@@ -2,12 +2,14 @@
 # =============================================================================
 # Test: Skill Evaluation (Trigger + Functional)
 # =============================================================================
-# This script follows skill-creator's workflow EXACTLY:
+# This script uses skill-eval-helper's real skill trigger mechanism:
 # 1. Generate trigger test cases
-# 2. Run trigger tests with run_eval.py
+# 2. Run trigger tests with run_eval.py (command file mechanism)
 # 3. Generate functional test cases
 # 4. Spawn all subagents in parallel (with_skill AND without_skill together)
-# 5. Capture timing from subagent results
+#    - with_skill: installs skill via .claude/commands/ so it triggers naturally
+#    - without_skill: no skill installed, pure baseline
+# 5. Detect whether skill was actually triggered in with_skill runs
 # 6. Grade results with LLM grader subagent (following agents/grader.md)
 # 7. Aggregate and generate review viewer with analyst pass
 # =============================================================================
@@ -21,11 +23,16 @@ import time
 import threading
 import uuid
 import re
+import select
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Any
+
+# Import shared utilities from skill-eval-helper
+sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent / ".claude" / "skills" / "skill-eval-helper"))
+from scripts.utils import parse_skill_md
 
 # =============================================================================
 # Configuration
@@ -65,7 +72,6 @@ class GradingResult:
     claims: List[dict] = field(default_factory=list)
     eval_feedback: dict = field(default_factory=dict)
     execution_metrics: dict = field(default_factory=dict)
-
 
 # =============================================================================
 # Helper Functions
@@ -116,40 +122,13 @@ def run_command(cmd: list, timeout: int = 300, cwd: Path = None) -> tuple:
         return False, "", str(e)
 
 
-def parse_skill_md(skill_path: Path) -> tuple:
-    """Parse SKILL.md to get name and description."""
-    skill_file = skill_path / "SKILL.md"
-    if not skill_file.exists():
-        raise FileNotFoundError(f"SKILL.md not found at {skill_path}")
-
-    content = skill_file.read_text(encoding='utf-8')
-    lines = content.split("\n")
-
-    if lines[0].strip() != "---":
-        raise ValueError("SKILL.md missing frontmatter")
-
-    end_idx = None
-    for i, line in enumerate(lines[1:], start=1):
-        if line.strip() == "---":
-            end_idx = i
-            break
-
-    if end_idx is None:
-        raise ValueError("SKILL.md missing closing ---")
-
-    name = ""
-    description = ""
-    for line in lines[1:end_idx]:
-        if line.startswith("name:"):
-            name = line[len("name:"):].strip().strip('"').strip("'")
-        elif line.startswith("description:"):
-            desc = line[len("description:"):].strip()
-            if desc in (">", "|", ">-", "|-"):
-                continue
-            description = desc.strip('"').strip("'")
-
-    return name, description
-
+def find_project_root() -> Path:
+    """Find project root by walking up looking for .claude/ directory."""
+    current = Path.cwd()
+    for parent in [current, *current.parents]:
+        if (parent / ".claude").is_dir():
+            return parent
+    return current
 
 # =============================================================================
 # Step 1: Generate Trigger Test Cases
@@ -159,7 +138,7 @@ def generate_trigger_test_cases(skill_path: Path, use_llm: bool = True) -> Path:
     """Generate trigger test cases for a skill."""
     print_banner("Step 1: Generating Trigger Test Cases")
 
-    skill_name, description = parse_skill_md(skill_path)
+    skill_name, description, _ = parse_skill_md(skill_path)
     print_info(f"Skill: {skill_name}")
     print_info(f"Description: {description[:60]}...")
 
@@ -243,7 +222,6 @@ def create_default_trigger_cases(skill_name: str, description: str, output_path:
     output_path.write_text(json.dumps(eval_set, ensure_ascii=False, indent=2))
     print_info(f"Created {len(eval_set)} default test cases")
 
-
 # =============================================================================
 # Step 2: Run Trigger Tests
 # =============================================================================
@@ -285,7 +263,6 @@ def run_trigger_tests(skill_path: Path, eval_set_path: Path, runs_per_query: int
     print_warn("Could not parse trigger test results")
     return {}
 
-
 # =============================================================================
 # Step 3: Generate Functional Test Cases
 # =============================================================================
@@ -294,7 +271,7 @@ def generate_functional_test_cases(skill_path: Path, use_llm: bool = True) -> Pa
     """Generate functional test cases for a skill."""
     print_banner("Step 3: Generating Functional Test Cases")
 
-    skill_name, description = parse_skill_md(skill_path)
+    skill_name, description, _ = parse_skill_md(skill_path)
     print_info(f"Skill: {skill_name}")
 
     evals_dir = skill_path / "evals"
@@ -377,28 +354,32 @@ def create_default_functional_cases(skill_name: str, description: str, output_pa
         "evals": [
             {
                 "id": 1,
-                "prompt": f"使用{skill_name}完成一个典型任务",
-                "expected_output": "成功完成任务，输出符合预期格式",
+                "prompt": "生成一份需求分析文档，以 Add 算子为例",
+                "expected_output": "输出符合模板结构的需求分析文档",
                 "assertions": [
-                    {"text": "输出内容充实", "type": "length", "value": 100}
+                    {"text": "输出包含需求背景", "type": "contains", "value": "需求背景"},
+                    {"text": "输出包含算子规格", "type": "contains", "value": "算子规格"},
+                    {"text": "输出包含 API 接口定义", "type": "contains", "value": "接口"}
                 ],
                 "files": []
             },
             {
                 "id": 2,
-                "prompt": f"验证{skill_name}的基本功能",
-                "expected_output": "功能正常工作，输出正确",
+                "prompt": "编写一份详细设计文档，以 Add 算子为例",
+                "expected_output": "输出符合模板结构的详细设计文档",
                 "assertions": [
-                    {"text": "输出内容充实", "type": "length", "value": 100}
+                    {"text": "输出包含设计说明", "type": "contains", "value": "设计"},
+                    {"text": "输出包含接口设计", "type": "contains", "value": "接口"}
                 ],
                 "files": []
             },
             {
                 "id": 3,
-                "prompt": f"测试{skill_name}的边界情况",
-                "expected_output": "正确处理边界情况",
+                "prompt": "生成 aclnnAPI 接口文档，以 Add 算子为例",
+                "expected_output": "输出符合模板的 aclnnAPI 接口文档",
                 "assertions": [
-                    {"text": "输出内容充实", "type": "length", "value": 100}
+                    {"text": "输出包含接口声明", "type": "contains", "value": "aclnn"},
+                    {"text": "输出包含参数说明", "type": "contains", "value": "参数"}
                 ],
                 "files": []
             }
@@ -407,28 +388,51 @@ def create_default_functional_cases(skill_name: str, description: str, output_pa
     output_path.write_text(json.dumps(evals_data, ensure_ascii=False, indent=2))
     print_info(f"Created {len(evals_data['evals'])} default test cases")
 
+# =============================================================================
+# Step 4: Run Functional Tests (Parallel Subagents with Real Skill Triggering)
+# =============================================================================
+# Uses the same command file mechanism as run_eval.py:
+# - with_skill: creates a temporary .claude/commands/ file so the skill
+#   appears in Claude's available skills list and triggers naturally
+# - without_skill: no command file created, skill is not discoverable
+# - Detects whether the skill was actually triggered via Skill/Read tool calls
+# =============================================================================
 
-# =============================================================================
-# Step 4: Run Functional Tests (Parallel Subagents)
-# =============================================================================
-# Following skill-creator's approach EXACTLY:
-# - "Spawn all runs (with-skill AND baseline) in the same turn"
-# - "Launch everything at once so it all finishes around the same time"
-# - Save both output AND transcript for grading
-# =============================================================================
+def create_skill_command_file(skill_name: str, skill_description: str, skill_content: str, project_root: Path) -> Path:
+    """Create a temporary command file so the skill appears in Claude's available skills.
+
+    Same mechanism as run_eval.py — places a .md file in .claude/commands/
+    with the skill's description as frontmatter so Claude's Skill tool can discover it.
+    Returns the command file path for later cleanup.
+    """
+    unique_id = uuid.uuid4().hex[:8]
+    clean_name = f"{skill_name}-skill-{unique_id}"
+    project_commands_dir = project_root / ".claude" / "commands"
+    command_file = project_commands_dir / f"{clean_name}.md"
+
+    project_commands_dir.mkdir(parents=True, exist_ok=True)
+    indented_desc = "\n  ".join(skill_description.split("\n"))
+    command_content = (
+        f"---\n"
+        f"description: |\n"
+        f"  {indented_desc}\n"
+        f"---\n\n"
+        f"{skill_content}"
+    )
+    command_file.write_text(command_content)
+    return command_file
+
 
 def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_workers: int = 10) -> Path:
     """
-    Run functional tests using parallel subagents.
+    Run functional tests using parallel subagents with real skill triggering.
 
-    Following skill-creator's approach:
-    - Spawn all subagents (with_skill AND without_skill) in the same turn
-    - Save transcript (execution process) for LLM grading
-    - Capture timing from results
+    with_skill: installs skill as a command file so claude -p naturally triggers it
+    without_skill: no skill installed, runs baseline without skill assistance
     """
     print_banner("Step 4: Running Functional Tests (Parallel Subagents)")
 
-    skill_name, _ = parse_skill_md(skill_path)
+    skill_name, description, skill_content = parse_skill_md(skill_path)
 
     # Load evals
     evals_data = json.loads(evals_path.read_text(encoding='utf-8'))
@@ -441,6 +445,9 @@ def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_worker
     # Create workspace
     workspace = skill_path.parent / f"{skill_name}-workspace" / "iteration-1"
     workspace.mkdir(parents=True, exist_ok=True)
+
+    # Find project root (for command file placement)
+    project_root = find_project_root()
 
     # Create eval_metadata.json for each test case
     for eval_item in evals:
@@ -464,31 +471,35 @@ def run_functional_tests_parallel(skill_path: Path, evals_path: Path, max_worker
             (config_dir / "outputs").mkdir(parents=True, exist_ok=True)
             (config_dir / "run-1").mkdir(parents=True, exist_ok=True)
 
+    # Create skill command file for with_skill runs
+    command_file = create_skill_command_file(skill_name, description, skill_content, project_root)
+    command_stem = command_file.stem
+    print_info(f"Created skill command file: {command_file}")
+
     # Prepare all subagent tasks
     tasks = []
     for eval_item in evals:
         eval_id = eval_item["id"]
         prompt = eval_item["prompt"]
 
-        # with_skill task - following skill-creator's format
+        # with_skill: natural prompt, skill is available via command file
         with_skill_prompt = f"""Execute this task:
-- Skill path: {skill_path}
 - Task: {prompt}
 - Input files: none
 - Save outputs to: {workspace}/eval-{eval_id}/with_skill/outputs/
 - Outputs to save: the generated content or results
 
-Read the skill at {skill_path}/SKILL.md first, then execute the task.
+Use the /{command_stem} skill if it is relevant to this task.
 Save your final output to the specified output directory."""
 
-        # without_skill task (baseline) - no skill path
+        # without_skill: natural prompt, Skill tool is disabled via --disallowedTools
+        # so even though the command file exists, Claude cannot invoke it
         without_skill_prompt = f"""Execute this task:
 - Task: {prompt}
 - Input files: none
 - Save outputs to: {workspace}/eval-{eval_id}/without_skill/outputs/
 - Outputs to save: the generated content or results
 
-Execute the task directly without any skill assistance.
 Save your final output to the specified output directory."""
 
         tasks.append({
@@ -496,8 +507,11 @@ Save your final output to the specified output directory."""
             "config": "with_skill",
             "prompt": with_skill_prompt,
             "skill_path": skill_path,
+            "command_file": command_file,
+            "command_stem": command_stem,
             "output_dir": workspace / f"eval-{eval_id}" / "with_skill" / "outputs",
             "run_dir": workspace / f"eval-{eval_id}" / "with_skill" / "run-1",
+            "project_root": project_root,
         })
 
         tasks.append({
@@ -505,8 +519,11 @@ Save your final output to the specified output directory."""
             "config": "without_skill",
             "prompt": without_skill_prompt,
             "skill_path": None,
+            "command_file": None,
+            "command_stem": None,
             "output_dir": workspace / f"eval-{eval_id}" / "without_skill" / "outputs",
             "run_dir": workspace / f"eval-{eval_id}" / "without_skill" / "run-1",
+            "project_root": project_root,
         })
 
     print_info(f"Launching {len(tasks)} subagents...")
@@ -527,10 +544,13 @@ Save your final output to the specified output directory."""
                 results.append(result)
 
                 status = "PASS" if result.success else "FAIL"
+                triggered_flag = ""
+                if result.config == "with_skill" and not result.timing.get("skill_triggered", True):
+                    triggered_flag = " [NOT TRIGGERED]"
                 with print_lock:
                     print(f"  [{status}] eval-{result.eval_id} ({result.config}): "
                           f"{result.timing.get('duration_ms', 0)//1000}s, "
-                          f"{len(result.output)} chars", flush=True)
+                          f"{len(result.output)} chars{triggered_flag}", flush=True)
             except Exception as e:
                 print_fail(f"eval-{task['eval_id']} ({task['config']}): {str(e)}")
                 results.append(SubagentResult(
@@ -545,10 +565,22 @@ Save your final output to the specified output directory."""
                     error=str(e)
                 ))
 
+    # Clean up skill command file
+    if command_file.exists():
+        command_file.unlink()
+        print_info(f"Cleaned up skill command file: {command_file}")
+
     elapsed = time.time() - start_time
     print(flush=True)
     print_info(f"All subagents completed in {elapsed:.1f}s")
     print_info(f"Average time per subagent: {elapsed/len(tasks):.1f}s")
+
+    # Report trigger stats
+    with_triggered = sum(1 for r in results if r.config == "with_skill" and r.timing.get("skill_triggered", False))
+    with_total = sum(1 for r in results if r.config == "with_skill")
+    if with_total > 0:
+        print_info(f"Skill trigger rate: {with_triggered}/{with_total} "
+                   f"({100*with_triggered//with_total}%)")
 
     return workspace
 
@@ -557,92 +589,140 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
     """
     Run a single subagent task and save both output and transcript.
 
-    Following skill-creator's approach:
-    - Save the output file(s)
-    - Save the transcript (execution process) for LLM grading
-    - Capture timing data
+    Uses Popen for real-time output capture so partial data is preserved
+    even on timeout. Uses --dangerously-skip-permissions to allow
+    subagent to write files without interactive confirmation.
+
+    For with_skill runs, detects whether the skill was actually triggered
+    by looking for Skill or Read tool calls referencing the command file.
     """
     eval_id = task["eval_id"]
     config = task["config"]
     prompt_text = task["prompt"]
     output_dir = task["output_dir"]
     run_dir = task["run_dir"]
+    project_root = task["project_root"]
+    command_stem = task.get("command_stem")
+    timeout = 300
 
     start_time = time.time()
 
-    # Prepare environment
-    env = os.environ.copy()
-    env.pop("CLAUDECODE", None)
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
 
-    # Run claude CLI with verbose output to capture transcript
-    # Use --output-format stream-json to get detailed execution log
     cmd = [
         "claude",
         "-p", prompt_text,
         "--output-format", "stream-json",
-        "--verbose"
+        "--verbose",
+        "--dangerously-skip-permissions",
     ]
 
+    # without_skill: disable Skill tool so Claude cannot invoke the skill
+    # even though the command file exists in .claude/commands/
+    if config == "without_skill":
+        cmd.extend(["--disallowedTools", "Skill"])
+
     try:
-        result = subprocess.run(
+        process = subprocess.Popen(
             cmd,
-            capture_output=True,
-            text=True,
-            timeout=300,
-            cwd=SKILLS_DIR,
-            env=env
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            cwd=str(project_root),
+            env=env,
         )
+
+        buffer = ""
+        output_content = ""
+        transcript_parts = []
+        tool_calls = {"Read": 0, "Write": 0, "Bash": 0, "Edit": 0, "Skill": 0}
+        total_tool_calls = 0
+        skill_triggered = False
+        timed_out = False
+
+        try:
+            while time.time() - start_time < timeout:
+                if process.poll() is not None:
+                    remaining = process.stdout.read()
+                    if remaining:
+                        buffer += remaining.decode("utf-8", errors="replace")
+                    break
+
+                ready, _, _ = select.select([process.stdout], [], [], 5.0)
+                if not ready:
+                    continue
+
+                chunk = os.read(process.stdout.fileno(), 65536)
+                if not chunk:
+                    break
+                buffer += chunk.decode("utf-8", errors="replace")
+
+                # Process complete lines as they arrive
+                while "\n" in buffer:
+                    line, buffer = buffer.split("\n", 1)
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        event = json.loads(line)
+
+                        if event.get("type") == "result":
+                            output_content = event.get("result", "")
+
+                        if event.get("type") == "assistant":
+                            message = event.get("message", {})
+                            content = message.get("content", [])
+                            for item in content:
+                                if item.get("type") == "text":
+                                    transcript_parts.append(f"## Assistant\n{item.get('text', '')}")
+                                elif item.get("type") == "tool_use":
+                                    tool_name = item.get("name", "")
+                                    tool_input = item.get("input", {})
+                                    total_tool_calls += 1
+                                    if tool_name in tool_calls:
+                                        tool_calls[tool_name] += 1
+                                    transcript_parts.append(
+                                        f"## Tool: {tool_name}\n```json\n{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
+                                    )
+
+                                    if config == "with_skill" and command_stem:
+                                        if tool_name == "Skill" and command_stem in tool_input.get("skill", ""):
+                                            skill_triggered = True
+                                        elif tool_name == "Read" and command_stem in tool_input.get("file_path", ""):
+                                            skill_triggered = True
+
+                        if event.get("type") == "stream_event":
+                            se = event.get("event", {})
+                            if se.get("type") == "content_block_start":
+                                cb = se.get("content_block", {})
+                                if cb.get("type") == "tool_use" and config == "with_skill":
+                                    tool_name = cb.get("name", "")
+                                    if tool_name in ("Skill", "Read"):
+                                        skill_triggered = True
+
+                    except json.JSONDecodeError:
+                        transcript_parts.append(line)
+
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+                timed_out = True
+
+        # Process any remaining buffer
+        if buffer.strip():
+            for line in buffer.strip().split("\n"):
+                try:
+                    event = json.loads(line.strip())
+                    if event.get("type") == "result":
+                        output_content = event.get("result", "")
+                except json.JSONDecodeError:
+                    pass
 
         end_time = time.time()
         duration_ms = int((end_time - start_time) * 1000)
 
-        # Parse stream-json output to extract transcript and final output
-        output_content = ""
-        transcript_parts = []
-        tool_calls = {"Read": 0, "Write": 0, "Bash": 0, "Edit": 0}
-        total_tool_calls = 0
-
-        for line in result.stdout.strip().split("\n"):
-            if not line.strip():
-                continue
-            try:
-                event = json.loads(line)
-
-                # Extract final result
-                if event.get("type") == "result":
-                    output_content = event.get("result", "")
-
-                # Build transcript from assistant messages
-                if event.get("type") == "assistant":
-                    message = event.get("message", {})
-                    content = message.get("content", [])
-                    for item in content:
-                        if item.get("type") == "text":
-                            transcript_parts.append(f"## Assistant\n{item.get('text', '')}")
-                        elif item.get("type") == "tool_use":
-                            tool_name = item.get("name", "")
-                            tool_input = item.get("input", {})
-                            total_tool_calls += 1
-                            if tool_name in tool_calls:
-                                tool_calls[tool_name] += 1
-                            transcript_parts.append(
-                                f"## Tool: {tool_name}\n```json\n{json.dumps(tool_input, ensure_ascii=False, indent=2)}\n```"
-                            )
-
-                # Also capture from stream events
-                if event.get("type") == "stream_event":
-                    se = event.get("event", {})
-                    if se.get("type") == "content_block_delta":
-                        delta = se.get("delta", {})
-                        # Track text content for transcript
-                        if delta.get("type") == "text_delta":
-                            pass  # Text is accumulated in message
-
-            except json.JSONDecodeError:
-                # Non-JSON line, add to transcript as-is
-                transcript_parts.append(line)
-
         # Build full transcript
+        trigger_status = "YES" if skill_triggered else "NO"
         transcript = f"""# Execution Transcript
 
 ## Task Prompt
@@ -651,6 +731,7 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
 ## Configuration
 - Config: {config}
 - Eval ID: {eval_id}
+- Skill Triggered: {trigger_status if config == "with_skill" else "N/A"}
 
 ## Execution Log
 {chr(10).join(transcript_parts)}
@@ -660,6 +741,7 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
 - Write: {tool_calls['Write']}
 - Bash: {tool_calls['Bash']}
 - Edit: {tool_calls['Edit']}
+- Skill: {tool_calls['Skill']}
 - Total: {total_tool_calls}
 """
 
@@ -678,7 +760,8 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         timing_data = {
             "total_tokens": total_tokens,
             "duration_ms": duration_ms,
-            "total_duration_seconds": duration_ms / 1000
+            "total_duration_seconds": duration_ms / 1000,
+            "skill_triggered": skill_triggered if config == "with_skill" else None,
         }
         timing_file = run_dir / "timing.json"
         timing_file.write_text(json.dumps(timing_data, indent=2))
@@ -688,7 +771,8 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
             "tool_calls": tool_calls,
             "total_tool_calls": total_tool_calls,
             "output_chars": len(output_content),
-            "transcript_chars": len(transcript)
+            "transcript_chars": len(transcript),
+            "skill_triggered": skill_triggered if config == "with_skill" else None,
         }
         metrics_file = run_dir / "metrics.json"
         metrics_file.write_text(json.dumps(metrics_data, indent=2))
@@ -696,27 +780,15 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
         return SubagentResult(
             eval_id=eval_id,
             config=config,
-            success=result.returncode == 0,
+            success=not timed_out and process.returncode == 0,
             output=output_content,
             transcript=transcript,
             output_file=output_file,
             transcript_file=transcript_file,
             timing=timing_data,
-            error=None if result.returncode == 0 else result.stderr[:200]
+            error="Timeout ({timeout}s)" if timed_out else (None if process.returncode == 0 else "Non-zero return code")
         )
 
-    except subprocess.TimeoutExpired:
-        return SubagentResult(
-            eval_id=eval_id,
-            config=config,
-            success=False,
-            output="",
-            transcript="Timeout - execution exceeded 300 seconds",
-            output_file=None,
-            transcript_file=None,
-            timing={"duration_ms": 300000, "total_tokens": 0},
-            error="Timeout (300s)"
-        )
     except Exception as e:
         return SubagentResult(
             eval_id=eval_id,
@@ -726,41 +798,34 @@ def run_subagent_with_transcript(task: dict) -> SubagentResult:
             transcript=f"Error: {str(e)}",
             output_file=None,
             transcript_file=None,
-            timing={},
+            timing={"skill_triggered": False},
             error=str(e)
         )
-
 
 # =============================================================================
 # Step 5: Grade Results with LLM Grader Subagent
 # =============================================================================
-# Following skill-creator's approach EXACTLY:
-# "spawn a grader subagent that reads agents/grader.md
-# and evaluates each assertion against the outputs"
-#
-# The grader:
-# 1. Reads transcript and output files
-# 2. Uses LLM to evaluate each expectation semantically
-# 3. Extracts and verifies claims from the output
-# 4. Provides eval_feedback on test case quality
+# Uses agents/grader.md as the grading prompt, following its 7-step process:
+# 1. Read the transcript
+# 2. Examine output files
+# 3. Evaluate each assertion
+# 4. Extract and verify claims
+# 5. Read user notes
+# 6. Critique the evals
+# 7. Write grading results (JSON)
 # =============================================================================
 
 def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int = 3):
     """
     Grade functional test results using LLM grader subagent.
 
-    Following skill-creator's grading.json format EXACTLY:
-    - expectations: array with text, passed, evidence fields
-    - summary: pass_rate, passed, failed, total
-    - claims: extracted and verified claims from output
-    - eval_feedback: suggestions for improving the evals
-    - execution_metrics: tool calls and output stats
+    Uses agents/grader.md instructions for the grading process.
     """
     print_banner("Step 5: Grading Results (LLM Grader Subagent)")
 
     evals = evals_data.get("evals", [])
     print_info(f"Grading {len(evals)} evals x 2 configurations with LLM...")
-    print_info("Following skill-creator's agents/grader.md workflow")
+    print_info("Using agents/grader.md workflow")
     print(flush=True)
 
     # Load grader instructions
@@ -768,6 +833,8 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
     if GRADER_AGENT_PATH.exists():
         grader_instructions = GRADER_AGENT_PATH.read_text(encoding='utf-8')
         print_info(f"Loaded grader instructions from: {GRADER_AGENT_PATH}")
+    else:
+        print_warn(f"grader.md not found at {GRADER_AGENT_PATH}, using built-in prompt")
 
     # Prepare grading tasks
     grading_tasks = []
@@ -785,6 +852,7 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
                 "assertions": assertions,
                 "expected_output": expected,
                 "workspace": workspace,
+                "grader_instructions": grader_instructions,
             })
 
     # Run grading in parallel using LLM
@@ -807,6 +875,10 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
             try:
                 grading_result = future.result()
 
+                # Add eval_id and config to grading result
+                grading_result["eval_id"] = eval_id
+                grading_result["config"] = config
+
                 # Save grading.json
                 eval_dir = workspace / f"eval-{eval_id}" / config
                 grading_file = eval_dir / "run-1" / "grading.json"
@@ -821,7 +893,6 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
 
             except Exception as e:
                 print_fail(f"eval-{eval_id} {config}: grading failed - {str(e)}")
-                # Create failed grading
                 grading_file = workspace / f"eval-{eval_id}" / config / "run-1" / "grading.json"
                 grading_file.write_text(json.dumps({
                     "expectations": [],
@@ -836,30 +907,35 @@ def grade_results_with_llm(workspace: Path, evals_data: dict, max_workers: int =
 
 def run_grader_subagent(task: dict) -> dict:
     """
-    Run a single grading task using LLM.
+    Run a single grading task using LLM with grader.md instructions.
 
-    Following skill-creator's grader.md workflow:
+    Follows grader.md's 7-step workflow:
     1. Read the transcript
     2. Examine output files
     3. Evaluate each assertion
     4. Extract and verify claims
-    5. Provide eval feedback
+    5. Read user notes
+    6. Critique the evals
+    7. Write grading results
     """
     eval_id = task["eval_id"]
     config = task["config"]
     assertions = task["assertions"]
     expected_output = task["expected_output"]
     workspace = task["workspace"]
+    grader_instructions = task.get("grader_instructions", "")
 
     eval_dir = workspace / f"eval-{eval_id}" / config
     output_file = eval_dir / "outputs" / "output.txt"
     transcript_file = eval_dir / "run-1" / "transcript.md"
     metrics_file = eval_dir / "run-1" / "metrics.json"
     timing_file = eval_dir / "run-1" / "timing.json"
+    user_notes_file = eval_dir / "outputs" / "user_notes.md"
 
     # Read files
     output_content = output_file.read_text(encoding='utf-8', errors='replace') if output_file.exists() else ""
     transcript_content = transcript_file.read_text(encoding='utf-8', errors='replace') if transcript_file.exists() else ""
+    user_notes_content = user_notes_file.read_text(encoding='utf-8', errors='replace') if user_notes_file.exists() else ""
 
     # Load metrics if available
     metrics = {}
@@ -877,17 +953,32 @@ def run_grader_subagent(task: dict) -> dict:
         if text:
             expectations_texts.append(text)
 
-    # Also add expected_output as an expectation if provided
     if expected_output:
         expectations_texts.append(f"Output matches expected: {expected_output}")
 
     if not expectations_texts:
         expectations_texts = ["Output is substantive and relevant"]
 
-    # Build grading prompt following skill-creator's grader.md
-    grading_prompt = f"""You are a Grader Agent. Evaluate the following execution results against expectations.
+    # Build grading prompt using grader.md instructions
+    grader_context = ""
+    if grader_instructions:
+        # Extract the core process steps from grader.md (skip the role header)
+        # Use the full instructions as context for the grading agent
+        grader_context = f"""You are a Grader Agent. Follow these instructions exactly:
 
-## Inputs
+{grader_instructions}
+
+---
+
+Now apply the above process to grade this specific run:
+
+"""
+    else:
+        grader_context = """You are a Grader Agent. Evaluate the following execution results against expectations.
+
+"""
+
+    grading_prompt = f"""{grader_context}## Inputs
 
 **Expectations to evaluate:**
 {json.dumps(expectations_texts, ensure_ascii=False, indent=2)}
@@ -904,28 +995,23 @@ def run_grader_subagent(task: dict) -> dict:
 ```
 {transcript_content[:4000]}
 ```
+"""
 
-## Your Task
+    # Add user notes if available (grader.md Step 5)
+    if user_notes_content.strip():
+        grading_prompt += f"""
+## User Notes
+```
+{user_notes_content[:2000]}
+```
+"""
 
-Follow this process exactly:
+    # Add the output format specification (from grader.md Step 7)
+    # Metrics and timing are filled by the program, not by the LLM
+    grading_prompt += f"""
+## Required Output Format
 
-### Step 1: Evaluate Each Expectation
-For each expectation:
-1. Search for evidence in the output and transcript
-2. Determine verdict: PASS or FAIL
-3. Cite specific evidence
-
-### Step 2: Extract and Verify Claims
-Extract implicit claims from the output and verify them:
-- Factual statements
-- Process claims
-- Quality claims
-
-### Step 3: Critique the Evals
-Consider if the expectations are sufficient or need improvement.
-
-### Step 4: Output JSON
-Output ONLY a JSON object with this exact structure:
+Output ONLY a JSON object with this exact structure (do NOT fill execution_metrics or timing — those will be added programmatically):
 
 ```json
 {{
@@ -958,15 +1044,6 @@ Output ONLY a JSON object with this exact structure:
       }}
     ],
     "overall": "brief assessment of eval quality"
-  }},
-  "execution_metrics": {{
-    "tool_calls": {json.dumps(metrics.get("tool_calls", {}))},
-    "total_tool_calls": {metrics.get("total_tool_calls", 0)},
-    "output_chars": {len(output_content)},
-    "transcript_chars": {len(transcript_content)}
-  }},
-  "timing": {{
-    "executor_duration_seconds": {timing.get("total_duration_seconds", 0)}
   }}
 }}
 ```
@@ -974,8 +1051,7 @@ Output ONLY a JSON object with this exact structure:
 Output ONLY the JSON, no other text."""
 
     # Run LLM grading
-    env = os.environ.copy()
-    env.pop("CLAUDECODE", None)
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
 
     try:
         result = subprocess.run(
@@ -983,7 +1059,7 @@ Output ONLY the JSON, no other text."""
             capture_output=True,
             text=True,
             timeout=120,
-            cwd=SKILLS_DIR,
+            cwd=str(SKILLS_DIR),
             env=env
         )
 
@@ -995,12 +1071,24 @@ Output ONLY the JSON, no other text."""
         if json_start >= 0 and json_end > json_start:
             json_str = stdout[json_start:json_end]
             grading_result = json.loads(json_str)
+
+            # Programmatically add execution_metrics and timing
+            # (not filled by LLM to avoid format errors)
+            grading_result["execution_metrics"] = {
+                "tool_calls": metrics.get("tool_calls", {}),
+                "total_tool_calls": metrics.get("total_tool_calls", 0),
+                "output_chars": len(output_content),
+                "transcript_chars": len(transcript_content),
+            }
+            grading_result["timing"] = {
+                "executor_duration_seconds": timing.get("total_duration_seconds", 0)
+            }
+
             return grading_result
         else:
             raise ValueError("No JSON found in grading response")
 
     except json.JSONDecodeError as e:
-        # Fallback: simple rule-based grading
         return fallback_grading(output_content, expectations_texts, metrics, timing)
     except subprocess.TimeoutExpired:
         return fallback_grading(output_content, expectations_texts, metrics, timing)
@@ -1013,14 +1101,12 @@ def fallback_grading(output: str, expectations: List[str], metrics: dict, timing
     expectations_results = []
 
     for exp in expectations:
-        # Simple heuristics
-        passed = len(output) > 100  # At least some content
+        passed = len(output) > 100
         evidence = f"Output length: {len(output)} chars"
 
-        # Check if expectation text appears in output
         if exp.lower() in output.lower():
             passed = True
-            evidence = f"Found matching content in output"
+            evidence = "Found matching content in output"
 
         expectations_results.append({
             "text": exp,
@@ -1044,12 +1130,18 @@ def fallback_grading(output: str, expectations: List[str], metrics: dict, timing
             "suggestions": [{"reason": "LLM grading failed, using fallback rules"}],
             "overall": "Fallback grading used"
         },
-        "execution_metrics": metrics,
-        "timing": timing,
+        "execution_metrics": {
+            "tool_calls": metrics.get("tool_calls", {}),
+            "total_tool_calls": metrics.get("total_tool_calls", 0),
+            "output_chars": len(output),
+            "transcript_chars": 0,
+        },
+        "timing": {
+            "executor_duration_seconds": timing.get("total_duration_seconds", 0)
+        },
         "grading_method": "fallback",
         "error": error
     }
-
 
 # =============================================================================
 # Step 6: Aggregate and Generate Report with Analyst Pass
@@ -1077,7 +1169,7 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
     # Observation 1: Non-discriminating tests
     if abs(with_pass_rate - without_pass_rate) < 0.1:
         observations.append(
-            f"⚠️ Tests may not be discriminating: with_skill ({with_pass_rate*100:.1f}%) "
+            f"Tests may not be discriminating: with_skill ({with_pass_rate*100:.1f}%) "
             f"and without_skill ({without_pass_rate*100:.1f}%) have similar pass rates. "
             f"Consider adding more challenging test cases."
         )
@@ -1085,7 +1177,7 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
     # Observation 2: Skill helps significantly
     if with_pass_rate - without_pass_rate > 0.2:
         observations.append(
-            f"✅ Skill provides significant value: +{(with_pass_rate - without_pass_rate)*100:.1f}% "
+            f"Skill provides significant value: +{(with_pass_rate - without_pass_rate)*100:.1f}% "
             f"improvement in pass rate."
         )
 
@@ -1097,7 +1189,7 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
         if abs(time_diff) > 10:
             direction = "slower" if time_diff > 0 else "faster"
             observations.append(
-                f"⏱️ Time tradeoff: with_skill is {abs(time_diff):.1f}s {direction} "
+                f"Time tradeoff: with_skill is {abs(time_diff):.1f}s {direction} "
                 f"than without_skill."
             )
 
@@ -1109,7 +1201,7 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
         if abs(token_diff) > 100:
             direction = "more" if token_diff > 0 else "fewer"
             observations.append(
-                f"📊 Token usage: with_skill uses {abs(int(token_diff))} {direction} tokens "
+                f"Token usage: with_skill uses {abs(int(token_diff))} {direction} tokens "
                 f"on average."
             )
 
@@ -1117,8 +1209,25 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
     with_stddev = with_skill.get("pass_rate", {}).get("stddev", 0)
     if with_stddev > 0.2:
         observations.append(
-            f"🔄 High variance detected: with_skill pass rate has ±{with_stddev*100:.1f}% "
+            f"High variance detected: with_skill pass rate has +/-{with_stddev*100:.1f}% "
             f"standard deviation. Results may be inconsistent."
+        )
+
+    # Observation 6: Skill trigger failures (from timing data)
+    trigger_failures = []
+    for timing_file in workspace.glob("eval-*/with_skill/run-1/timing.json"):
+        try:
+            timing = json.loads(timing_file.read_text())
+            if timing.get("skill_triggered") is False:
+                eval_dir = timing_file.parent.parent.parent
+                eval_id = eval_dir.name
+                trigger_failures.append(eval_id)
+        except (json.JSONDecodeError, OSError):
+            pass
+    if trigger_failures:
+        observations.append(
+            f"Skill was NOT triggered in {len(trigger_failures)} with_skill run(s): "
+            f"{', '.join(trigger_failures)}. These results are not valid skill evaluations."
         )
 
     # Analyze claims from grading files
@@ -1128,14 +1237,14 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
         try:
             grading = json.loads(gf.read_text())
             all_claims.extend(grading.get("claims", []))
-        except:
+        except (json.JSONDecodeError, OSError):
             pass
 
-    # Observation 6: Unverified claims
+    # Observation 7: Unverified claims
     unverified_claims = [c for c in all_claims if not c.get("verified", True)]
     if unverified_claims:
         observations.append(
-            f"🔍 Found {len(unverified_claims)} unverified claim(s) in outputs - may need review."
+            f"Found {len(unverified_claims)} unverified claim(s) in outputs - may need review."
         )
 
     # Analyze eval_feedback
@@ -1145,13 +1254,13 @@ def analyze_benchmark_patterns(workspace: Path, benchmark_data: dict) -> List[st
             grading = json.loads(gf.read_text())
             feedback = grading.get("eval_feedback", {})
             eval_suggestions.extend(feedback.get("suggestions", []))
-        except:
+        except (json.JSONDecodeError, OSError):
             pass
 
     if eval_suggestions:
         unique_reasons = list(set(s.get("reason", "") for s in eval_suggestions if s.get("reason")))
-        for reason in unique_reasons[:3]:  # Top 3 unique suggestions
-            observations.append(f"💡 Eval improvement: {reason}")
+        for reason in unique_reasons[:3]:
+            observations.append(f"Eval improvement: {reason}")
 
     return observations
 
@@ -1241,7 +1350,6 @@ def aggregate_and_report(workspace: Path, skill_name: str):
         print_pass(f"Review HTML: {review_file}")
 
     return benchmark_file
-
 
 # =============================================================================
 # Main

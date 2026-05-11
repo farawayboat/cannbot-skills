@@ -1,62 +1,82 @@
 [
   {
-    "query": "帮我使用ascendc-docs-gen",
+    "query": "帮我写一个Ascend C算子的需求分析文档",
     "should_trigger": true
   },
   {
-    "query": "如何使用ascendc-docs-gen的功能",
+    "query": "需要生成aclnnAdd的API接口文档，有什么标准模板可以参考？",
     "should_trigger": true
   },
   {
-    "query": "ascendc-docs-gen怎么用",
+    "query": "如何写算子README？给我一个完整的模板",
     "should_trigger": true
   },
   {
-    "query": "我想了解ascendc-docs-gen",
+    "query": "我要开发Ascend C算子，需要哪些文档模板？",
     "should_trigger": true
   },
   {
-    "query": "请介绍一下ascendc-docs-gen",
+    "query": "提供一份详细设计文档的标准格式",
     "should_trigger": true
   },
   {
-    "query": "ascendc-docs-gen的使用方法",
+    "query": "算子迭代计划应该怎么写？有没有模板？",
     "should_trigger": true
   },
   {
-    "query": "如何正确使用ascendc-docs-gen",
+    "query": "帮我生成一个MatMul算子的aclnnAPI接口文档",
     "should_trigger": true
   },
   {
-    "query": "ascendc-docs-gen有什么功能",
+    "query": "Ascend C算子开发过程中需要编写哪些文档？",
     "should_trigger": true
   },
   {
-    "query": "今天天气怎么样",
+    "query": "有没有算子需求分析的示例文档可以参考？",
+    "should_trigger": true
+  },
+  {
+    "query": "算子详细设计文档的规范和格式是什么？",
+    "should_trigger": true
+  },
+  {
+    "query": "帮我写一个C语言的基础教程",
     "should_trigger": false
   },
   {
-    "query": "帮我写一首诗",
+    "query": "Python数据分析报告怎么写比较好？",
     "should_trigger": false
   },
   {
-    "query": "如何做红烧肉",
+    "query": "如何配置Ascend C开发环境？",
     "should_trigger": false
   },
   {
-    "query": "python 怎么安装",
+    "query": "给我一个通用的REST API文档示例",
     "should_trigger": false
   },
   {
-    "query": "推荐一部电影",
+    "query": "如何优化深度学习模型的推理性能？",
     "should_trigger": false
   },
   {
-    "query": "帮我倒杯水",
+    "query": "Linux系统管理常用命令有哪些？",
     "should_trigger": false
   },
   {
-    "query": "什么是机器学习",
+    "query": "帮我解释一下卷积神经网络的原理",
+    "should_trigger": false
+  },
+  {
+    "query": "如何进行C++单元测试？",
+    "should_trigger": false
+  },
+  {
+    "query": "Git版本控制的使用技巧",
+    "should_trigger": false
+  },
+  {
+    "query": "数据库表设计的最佳实践",
     "should_trigger": false
   }
 ]

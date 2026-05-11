@@ -1,21 +1,53 @@
 {
-  "eval_id": 3,
   "expectations": [
     {
-      "text": "输出内容充实",
-      "passed": true,
-      "evidence": "输出长度: 840 字符 (要求 >= 100)"
+      "text": "输出包含接口声明",
+      "passed": false,
+      "evidence": "Output length: 0 chars"
     },
     {
-      "text": "包含预期内容",
+      "text": "输出包含参数说明",
       "passed": false,
-      "evidence": "未找到预期关键词"
+      "evidence": "Output length: 0 chars"
+    },
+    {
+      "text": "Output matches expected: 输出符合模板的 aclnnAPI 接口文档",
+      "passed": false,
+      "evidence": "Output length: 0 chars"
     }
   ],
   "summary": {
-    "pass_rate": 0.5,
-    "passed": 1,
-    "failed": 1,
-    "total": 2
-  }
+    "passed": 0,
+    "failed": 3,
+    "total": 3,
+    "pass_rate": 0.0
+  },
+  "claims": [],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "LLM grading failed, using fallback rules"
+      }
+    ],
+    "overall": "Fallback grading used"
+  },
+  "execution_metrics": {
+    "tool_calls": {
+      "Read": 5,
+      "Write": 0,
+      "Bash": 1,
+      "Edit": 0,
+      "Skill": 0
+    },
+    "total_tool_calls": 9,
+    "output_chars": 0,
+    "transcript_chars": 0
+  },
+  "timing": {
+    "executor_duration_seconds": 302.116
+  },
+  "grading_method": "fallback",
+  "error": null,
+  "eval_id": 3,
+  "config": "without_skill"
 }

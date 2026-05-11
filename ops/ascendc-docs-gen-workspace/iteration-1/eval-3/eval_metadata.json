@@ -1,12 +1,17 @@
 {
   "eval_id": 3,
   "eval_name": "eval-3",
-  "prompt": "测试ascendc-docs-gen的边界情况",
+  "prompt": "生成 aclnnAPI 接口文档，以 Add 算子为例",
   "assertions": [
     {
-      "text": "输出内容充实",
-      "type": "length",
-      "value": 100
+      "text": "输出包含接口声明",
+      "type": "contains",
+      "value": "aclnn"
+    },
+    {
+      "text": "输出包含参数说明",
+      "type": "contains",
+      "value": "参数"
     }
   ]
 }

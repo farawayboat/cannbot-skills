@@ -1,21 +1,58 @@
 {
-  "eval_id": 1,
   "expectations": [
     {
-      "text": "输出内容充实",
+      "text": "输出包含需求背景",
       "passed": true,
-      "evidence": "输出长度: 1555 字符 (要求 >= 100)"
+      "evidence": "Output length: 355 chars"
     },
     {
-      "text": "包含预期内容",
-      "passed": false,
-      "evidence": "未找到预期关键词"
+      "text": "输出包含算子规格",
+      "passed": true,
+      "evidence": "Output length: 355 chars"
+    },
+    {
+      "text": "输出包含 API 接口定义",
+      "passed": true,
+      "evidence": "Output length: 355 chars"
+    },
+    {
+      "text": "Output matches expected: 输出符合模板结构的需求分析文档",
+      "passed": true,
+      "evidence": "Output length: 355 chars"
     }
   ],
   "summary": {
-    "pass_rate": 0.5,
-    "passed": 1,
-    "failed": 1,
-    "total": 2
-  }
+    "passed": 4,
+    "failed": 0,
+    "total": 4,
+    "pass_rate": 1.0
+  },
+  "claims": [],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "LLM grading failed, using fallback rules"
+      }
+    ],
+    "overall": "Fallback grading used"
+  },
+  "execution_metrics": {
+    "tool_calls": {
+      "Read": 2,
+      "Write": 1,
+      "Bash": 1,
+      "Edit": 0,
+      "Skill": 0
+    },
+    "total_tool_calls": 5,
+    "output_chars": 355,
+    "transcript_chars": 0
+  },
+  "timing": {
+    "executor_duration_seconds": 93.232
+  },
+  "grading_method": "fallback",
+  "error": null,
+  "eval_id": 1,
+  "config": "without_skill"
 }

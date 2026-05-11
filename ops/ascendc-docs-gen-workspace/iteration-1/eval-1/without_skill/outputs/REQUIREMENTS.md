@@ -1,181 +1,217 @@
 # Add 算子需求分析文档
 
-## 1. 算子功能描述
+## 1. 需求背景
 
-### 1.1 算子名称
-**Add** (逐元素加法算子)
+### 1.1 业务需求
 
-### 1.2 算子功能概述
-Add 算子是 Ascend C 框架中的基础逐元素加法算子，用于对两个输入张量进行逐元素相加操作，输出结果张量。该算子广泛应用于神经网络中的残差连接、偏置添加、特征融合等场景。
+Add 算子是深度学习框架中最基础且使用频率最高的算子之一，主要用于完成两个输入张量的加法计算。在神经网络中，Add 算子广泛应用于：
 
-### 1.3 算子功能详述
-- **输入**: 两个张量 `x` 和 `y`，支持相同 shape 或满足广播规则的不同 shape
-- **输出**: 一个张量 `z`，其形状与输入张量的广播结果一致
-- **计算方式**: `z[i] = x[i] + y[i]`（对每个索引位置进行加法运算）
-- **支持广播**: 当两个输入 shape 不同时，按照 NumPy 广播规则进行扩展
+- **残差连接 (Residual Connection)**：ResNet 等网络的核心结构，通过 Add 算子实现特征融合
+- **特征融合**：在多分支网络中合并不同路径的特征
+- **偏置添加**：在卷积或线性层后添加偏置
+- **梯度累加**：分布式训练中的梯度聚合
 
-### 1.4 适用场景
-- 残差网络 (ResNet) 中的跳跃连接
-- 特征图的逐通道/逐像素融合
-- 偏置项的添加
-- 多分支输出合并
+### 1.2 技术需求
 
----
+华为昇腾 (Ascend) AI 处理器需要提供高性能的 Add 算子实现，以支持上层深度学习框架（如 MindSpore、PyTorch 等）的算子调用需求。
 
-## 2. 基本数学原理
+### 1.3 产品支持要求
 
-### 2.1 数学定义
-对于输入张量 $X$ 和 $Y$，输出张量 $Z$ 满足：
-$$Z = X + Y$$
-
-逐元素操作可表示为：
-$$Z[i_1, i_2, ..., i_n] = X[i_1, i_2, ..., i_n] + Y[i_1, i_2, ..., i_n]$$
-
-### 2.2 广播规则
-当输入张量形状不同时，按照以下规则进行广播：
-1. 从尾部维度开始比较
-2. 如果维度大小相同，或其中一个为 1，则该维度兼容
-3. 将维度大小为 1 的张量在该维度上扩展
-
-**示例**:
-- Shape (4, 3, 2) + Shape (3, 2) → Output: (4, 3, 2)
-- Shape (4, 1, 2) + Shape (1, 3, 2) → Output: (4, 3, 2)
-
-### 2.3 数据类型支持
-- **输入数据类型**: float16, float32, int32, int8, uint8
-- **输出数据类型**: 与输入保持一致（除非发生溢出）
-- **混合精度**: 建议输入数据类型保持一致
-
-### 2.4 计算精度
-- float16: 符合 IEEE 754 半精度浮点标准
-- float32: 符合 IEEE 754 单精度浮点标准
-- 整数运算: 饱和截断
+| 产品类别 | 是否支持 |
+|---------|:-------:|
+| Atlas A3 训练系列产品 | √ |
+| Atlas A3 推理系列产品 | √ |
+| Atlas A2 训练系列产品 | √ |
+| Atlas A2 推理系列产品 | √ |
 
 ---
 
-## 3. 接口设计
+## 2. 算子规格
 
-### 3.1 算子原型
-```cpp
-class Add {
-public:
-    // 构造函数
-    __host__ __device__ Add();
+### 2.1 算子功能
 
-    // 算子初始化
-    template <typename T>
-    __global__ void ComputeKernel(
-        const T* x,
-        const T* y,
-        T* z,
-        const int64_t* x_shape,
-        const int64_t* y_shape,
-        const int64_t* z_shape,
-        const int64_t dim_count
-    );
-};
+完成两个输入张量的加法计算。
+
+### 2.2 计算公式
+
+```
+y = x1 + x2
 ```
 
-### 3.2 输入输出张量
+其中：
+- `x1`: 第一个输入张量
+- `x2`: 第二个输入张量
+- `y`: 输出张量，等于 x1 与 x2 的逐元素相加结果
 
-| 参数 | 方向 | 类型 | 描述 |
-|------|------|------|------|
-| x | 输入 | const T* | 第一个输入张量 |
-| y | 输入 | const T* | 第二个输入张量 |
-| z | 输出 | T* | 输出张量 |
-| x_shape | 输入 | const int64_t* | 输入张量 x 的形状 |
-| y_shape | 输入 | const int64_t* | 输入张量 y 的形状 |
-| z_shape | 输入 | const int64_t* | 输出张量 z 的形状 |
-| dim_count | 输入 | int64_t | 张量维度数量 |
+### 2.3 参数说明
 
-### 3.3 属性参数
+| 参数名 | 输入/输出 | 描述 | 数据类型 | 数据格式 |
+|-------|---------|------|---------|---------|
+| x1 | 输入 | 待进行加法计算的入参，公式中的 x1 | FLOAT、INT32 | ND |
+| x2 | 输入 | 待进行加法计算的入参，公式中的 x2 | FLOAT、INT32 | ND |
+| y | 输出 | 加法计算的出参，公式中的 y | FLOAT、INT32 | ND |
 
-| 参数名 | 类型 | 默认值 | 说明 |
-|--------|------|--------|------|
-| dtype | enum | - | 数据类型，必填 |
-| format | enum | NCHW | 数据排布格式，可选 NCHW/NHWC |
+### 2.4 约束说明
 
-### 3.4 调用示例
+无特殊约束。算子支持广播 (Broadcast) 操作，当两个输入形状不一致时，会按照广播规则进行扩展后计算。
+
+### 2.5 目录结构
+
+```
+add_example/
+├── op_host/                    # Host 侧代码
+│   ├── add_example_def.cpp     # 算子定义
+│   ├── add_example_infershape.cpp  # 形状推导
+│   ├── arch22/                 # arch22 架构 Tiling
+│   └── arch35/                 # arch35 架构 Tiling
+├── op_kernel/                  # Kernel 侧代码
+│   ├── arch22/                 # arch22 架构实现
+│   └── arch35/                 # arch35 架构实现
+├── op_api/                     # ACLNN 接口
+│   ├── aclnn_add_example.cpp   # L2 API 实现
+│   ├── aclnn_add_example.h     # L2 API 头文件
+│   ├── add_example.cpp         # L0 API 实现
+│   └── add_example.h           # L0 API 头文件
+├── tests/                      # 测试代码
+│   ├── ut/                     # 单元测试
+│   │   ├── op_host/            # Host 侧 UT
+│   │   └── op_api/             # API 侧 UT
+│   └── st/                     # 系统测试
+├── CMakeLists.txt              # 构建配置
+└── build.sh                    # 构建脚本
+```
+
+---
+
+## 3. API 接口定义
+
+### 3.1 L0 API (底层接口)
+
+L0 API 提供最底层的算子调用接口，适用于对性能有极致要求的场景。
+
+#### 头文件
+
 ```cpp
-// Ascend C Kernel Launch
-Add_kernel<<<gridDim, blockDim>>>(
-    x_device,
-    y_device,
-    z_device,
-    x_shape_device,
-    y_shape_device,
-    z_shape_device,
-    dim_count
+#include "add_example.h"
+```
+
+#### 函数原型
+
+```cpp
+// 同步接口
+void add_example(void* stream, const void* x1, const void* x2, void* y);
+
+// 异步接口
+void add_example_async(void* stream, const void* x1, const void* x2, void* y);
+```
+
+#### 参数说明
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| stream | void* | 算子执行的 Stream 对象 |
+| x1 | const void* | 第一个输入 tensor 的数据指针 |
+| x2 | const void* | 第二个输入 tensor 的数据指针 |
+| y | void* | 输出 tensor 的数据指针 |
+
+### 3.2 L2 API (高层接口)
+
+L2 API 提供更易用的封装，支持动态获取算子信息。
+
+#### 头文件
+
+```cpp
+#include "aclnn_add_example.h"
+```
+
+#### 函数原型
+
+```cpp
+// 获取算子执行 Workspace 大小
+aclnnStatus aclnnAddExampleGetWorkspaceSize(
+    const void* x1,
+    const void* x2,
+    void* y,
+    uint64_t* workspaceSize
+);
+
+// 执行算子
+aclnnStatus aclnnAddExample(
+    void* workspace,
+    uint64_t workspaceSize,
+    void* stream,
+    const void* x1,
+    const void* x2,
+    void* y
 );
 ```
 
----
+#### 参数说明
 
-## 4. 约束限制
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| workspace | void* | 运行时工作内存指针 |
+| workspaceSize | uint64_t | 工作内存大小 |
+| stream | void* | 算子执行的 Stream 对象 |
+| x1 | const void* | 第一个输入 tensor |
+| x2 | const void* | 第二个输入 tensor |
+| y | void* | 输出 tensor |
 
-### 4.1 Shape 约束
-- 输入张量维度数量: 1 ~ 8 维
-- 单维度最大长度: 2147483647 (INT32_MAX)
-- 总元素数量限制: 受设备内存大小约束
-- 形状兼容性: 必须满足广播规则
+### 3.3 调用示例
 
-### 4.2 数据类型约束
-| 数据类型 | 支持状态 |
-|----------|----------|
-| float32 | 完全支持 |
-| float16 | 完全支持 |
-| int32 | 完全支持 |
-| int16 | 部分支持 |
-| int8 | 部分支持 |
-| uint8 | 部分支持 |
-| int64 | 不支持（溢出风险） |
-| bool | 不支持 |
+```cpp
+// L2 API 调用示例
+void TestAclnnAdd() {
+    // 1. 创建输入输出 Tensor
+    // ...
 
-### 4.3 内存约束
-- 输入输出张量总内存: 受 Ascend 设备内存限制
-- 临时缓冲区: 需要额外 2 倍输入大小的临时内存用于广播处理
+    // 2. 获取工作内存大小
+    uint64_t workspaceSize;
+    aclnnAddExampleGetWorkspaceSize(x1, x2, y, &workspaceSize);
 
-### 4.4 计算约束
-- NaN 输入: 结果为 NaN（遵循 IEEE 754）
-- Inf 输入: 正确处理无穷大加法
-- 整数溢出: 对于整数类型，溢出时采用饱和处理
+    // 3. 分配工作内存
+    void* workspace = nullptr;
+    aclnrtMalloc(&workspace, workspaceSize);
 
-### 4.5 性能约束
-- 建议输入 shape: 各维度建议对齐到 16 字节
-- 向量化: 优先使用 16 路向量加载/存储
-- 核函数配置: blockDim 建议为 1024
-
-### 4.6 兼容性约束
-- 算子版本: 1.0
-- Ascend C SDK 版本: >= 3.0.0
-- 芯片支持: Atlas 200/300/500/800 系列
+    // 4. 执行算子
+    aclnnAddExample(workspace, workspaceSize, stream, x1, x2, y);
+}
+```
 
 ---
 
-## 5. 错误处理
+## 4. 验证方法
 
-| 错误码 | 描述 |
-|--------|------|
-| 0 | 成功 |
-| 1 | 输入 shape 不兼容 |
-| 2 | 数据类型不支持 |
-| 3 | 内存分配失败 |
-| 4 | 非法指针参数 |
+### 4.1 单元测试 (UT)
 
----
+```bash
+# 编译并运行 UT 测试
+bash build.sh -u --soc=ascend910b
+```
 
-## 6. 附录
+### 4.2 系统测试 (ST)
 
-### 6.1 参考标准
-- IEEE 754-2008 浮点运算标准
-- NumPy 广播机制规范
+```bash
+# 运行 ST 测试（Real 模式，需 NPU）
+bash build.sh -s --soc=ascend910b
 
-### 6.2 相关算子
-- Sub: 逐元素减法
-- Mul: 逐元素乘法
-- MatMul: 矩阵乘法
+# Mock 模式测试
+cd tests/st && bash run_mock.sh
+```
 
 ---
 
-*文档版本: 1.0*
-*最后更新: 2026/05/07*
+## 5. 性能基准
+
+| 硬件平台 | 数据类型 | 性能参考 |
+|---------|---------|---------|
+| Atlas 910B | FP32 | 待测试 |
+| Atlas 910B | INT32 | 待测试 |
+
+---
+
+## 6. 版本历史
+
+| 版本 | 日期 | 修改内容 |
+|------|------|---------|
+| 1.0.0 | 2026-05-11 | 初始版本 |

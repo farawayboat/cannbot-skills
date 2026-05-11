@@ -17,8 +17,8 @@
 | <term>Ascend 950PR/Ascend 950DT</term> | √ |
 | <term>Atlas A3 训练系列产品/Atlas A3 推理系列产品</term> | √ |
 | <term>Atlas A2 训练系列产品/Atlas A2 推理系列产品</term> | √ |
-| <term>Atlas 200I/500 A2 推理产品</term> | × |
-| <term>Atlas 推理系列产品</term> | × |
+| <term>Atlas 200I/500 A2 推理产品</term> | √ |
+| <term>Atlas 推理系列产品</term> | √ |
 | <term>Atlas 训练系列产品</term> | √ |
 
 ## 功能说明
@@ -38,14 +38,18 @@
 
 **示例**：
 
-- 接口功能：完成加法计算，支持逐元素相加，支持广播（broadcast）语义。
+- 接口功能：完成两个输入Tensor的加法计算，支持广播机制。当alpha参数不为1时，还支持对输入进行加权加法。
 - 计算公式：
 
   $$
-  out_i = self_i + \alpha \times other_i
+  out_i = self_i + alpha \times other_i
   $$
 
-  其中，$\alpha$ 为标量系数，当 $\alpha=1$ 时退化为普通加法。
+  其中：
+  - self：第一个输入Tensor
+  - other：第二个输入Tensor
+  - alpha：加权系数，默认为1
+  - out：输出Tensor
 
 ## 函数原型
 
@@ -138,9 +142,9 @@ aclnnStatus aclnnAdd(
     <tr>
       <td>alpha（aclScalar*）</td>
       <td>输入</td>
-      <td>表示加法系数，对应公式中alpha。</td>
-      <td><ul><li>支持空Scalar，此时等价于alpha=1。</li><li>数据类型需与self/other的数据类型满足推导规则。</li></ul></td>
-      <td>与self/other数据类型一致</td>
+      <td>表示加权系数，对应公式中alpha。</td>
+      <td>预留参数，当前暂不支持，传入空指针即可。</td>
+      <td>INT64</td>
       <td>-</td>
       <td>-</td>
       <td>-</td>
@@ -266,6 +270,99 @@ aclnnStatus aclnnAdd(
 - selfRef 参数同时作为输入和输出
 - 广播后的 shape 必须等于 selfRef 的 shape
 
+```cpp
+aclnnStatus aclnnInplaceAddGetWorkspaceSize(
+  const aclTensor  *selfRef,
+  const aclTensor  *other,
+  const aclScalar  *alpha,
+  uint64_t         *workspaceSize,
+  aclOpExecutor    **executor)
+```
+
+```cpp
+aclnnStatus aclnnInplaceAdd(
+  void           *workspace,
+  uint64_t        workspaceSize,
+  aclOpExecutor  *executor,
+  aclrtStream     stream)
+```
+
+- **参数说明**
+
+  <table style="table-layout: fixed; width: 1500px"><colgroup>
+  <col style="width: 180px">
+  <col style="width: 120px">
+  <col style="width: 300px">
+  <col style="width: 350px">
+  <col style="width: 250px">
+  <col style="width: 100px">
+  <col style="width: 100px">
+  <col style="width: 100px">
+  </colgroup>
+  <thead>
+    <tr>
+      <th>参数名</th>
+      <th>输入/输出</th>
+      <th>描述</th>
+      <th>使用说明</th>
+      <th>数据类型</th>
+      <th>数据格式</th>
+      <th>维度(shape)</th>
+      <th>非连续Tensor</th>
+    </tr></thead>
+  <tbody>
+    <tr>
+      <td>selfRef（aclTensor*）</td>
+      <td>输入/输出</td>
+      <td>表示第一个输入Tensor，同时作为输出Tensor，对应公式中self和out。</td>
+      <td><ul><li>不支持空Tensor。</li><li>数据类型与other的数据类型需满足数据类型推导规则。</li><li>shape需要与other满足broadcast关系，且广播后的shape必须等于selfRef的shape。</li></ul></td>
+      <td>FLOAT、FLOAT16、DOUBLE、INT32、INT64、INT16、INT8、UINT8、BOOL、COMPLEX128、COMPLEX64、BFLOAT16</td>
+      <td>ND</td>
+      <td>0-8</td>
+      <td>√</td>
+    </tr>
+    <tr>
+      <td>other（aclTensor*）</td>
+      <td>输入</td>
+      <td>表示第二个输入Tensor，对应公式中other。</td>
+      <td><ul><li>支持空Tensor。</li><li>shape需要与selfRef满足broadcast关系。</li></ul></td>
+      <td>数据类型与selfRef保持一致。</td>
+      <td>ND</td>
+      <td>0-8</td>
+      <td>√</td>
+    </tr>
+    <tr>
+      <td>alpha（aclScalar*）</td>
+      <td>输入</td>
+      <td>表示加权系数，对应公式中alpha。</td>
+      <td>预留参数，当前暂不支持，传入空指针即可。</td>
+      <td>INT64</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>workspaceSize（uint64_t*）</td>
+      <td>输出</td>
+      <td>返回需要在Device侧申请的workspace大小。</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+    <tr>
+      <td>executor（aclOpExecutor**）</td>
+      <td>输出</td>
+      <td>返回op执行器，包含了算子计算流程。</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+      <td>-</td>
+    </tr>
+  </tbody></table>
+
 ## 约束说明
 
 > **写作规范**：
@@ -288,6 +385,17 @@ aclnnStatus aclnnAdd(
 
 - 确定性说明：aclnnAdd默认确定性实现。
 
+<details>
+<summary>其他约束说明</summary>
+
+- 输入Tensor的shape维度范围为0-8维，其中0维表示标量（scalar）
+- 输出Tensor的shape维度范围为1-8维
+- 当self和other的shape不相同时，需要满足broadcast规则
+- 支持的数据类型：FLOAT、FLOAT16、DOUBLE、INT32、INT64、INT16、INT8、UINT8、BOOL、COMPLEX128、COMPLEX64、BFLOAT16
+- Atlas 训练系列产品不支持BFLOAT16数据类型
+
+</details>
+
 ## 调用示例
 
 > **写作规范**：
@@ -298,90 +406,127 @@ aclnnStatus aclnnAdd(
 
 示例代码如下，仅供参考，具体编译和执行过程请参考[编译与运行样例](../../../docs/context/编译与运行样例.md)。
 
-```cpp
-// aclnnAdd 示例代码
-#include <acl/acl.h>
-#include <acl/aclnn.h>
+```Cpp
+#include <iostream>
+#include <vector>
+#include "acl/acl.h"
+
+#define CHECK_RET(cond, return_expr) \
+  do { \
+    if (!(cond)) { \
+      return_expr; \
+    } \
+  } while (0)
 
 int main() {
-    // 初始化ACL
-    aclInit(nullptr);
+  // 1. 初始化ACL
+  aclInit(nullptr);
+  aclrtSetDevice(0);
 
-    // 创建输入Tensor
-    int64_t shape[] = {2, 3};
-    aclTensor* self = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);
-    aclTensor* other = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);
+  // 2. 创建输入Tensor
+  std::vector<int64_t> self_dims = {2, 3};
+  std::vector<int64_t> other_dims = {2, 3};
+  
+  // 创建self Tensor
+  std::vector<float> self_data = {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f};
+  aclTensor* self_tensor = aclCreateTensor(
+    self_dims.data(), 
+    self_dims.size(), 
+    ACL_FLOAT, 
+    ACL_FORMAT_ND, 
+    nullptr, 
+    0, 
+    self_data.data(), 
+    self_data.size() * sizeof(float), 
+    nullptr);
+  
+  // 创建other Tensor
+  std::vector<float> other_data = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f};
+  aclTensor* other_tensor = aclCreateTensor(
+    other_dims.data(), 
+    other_dims.size(), 
+    ACL_FLOAT, 
+    ACL_FORMAT_ND, 
+    nullptr, 
+    0, 
+    other_data.data(), 
+    other_data.size() * sizeof(float), 
+    nullptr);
+  
+  // 创建alpha Scalar
+  aclScalar* alpha = aclCreateScalar(1.0f, ACL_FLOAT);
+  
+  // 创建输出Tensor
+  std::vector<int64_t> out_dims = {2, 3};
+  aclTensor* out_tensor = aclCreateTensor(
+    out_dims.data(), 
+    out_dims.size(), 
+    ACL_FLOAT, 
+    ACL_FORMAT_ND, 
+    nullptr, 
+    0, 
+    nullptr, 
+    0, 
+    nullptr);
 
-    // 创建输出Tensor
-    aclTensor* out = aclCreateTensor(shape, 2, ACL_FLOAT, ACL_FORMAT_ND, nullptr, 2, nullptr);
-
-    // 创建alpha标量（值为1.0f）
-    aclScalar* alpha = aclCreateScalar(1.0f, ACL_FLOAT);
-
-    // 获取workspace大小
-    uint64_t workspaceSize = 0;
-    aclOpExecutor* executor = nullptr;
-    aclnnAddGetWorkspaceSize(self, other, alpha, out, &workspaceSize, &executor);
-
-    // 申请device侧workspace内存
-    void* workspace = nullptr;
-    aclrtMalloc(&workspace, workspaceSize, ACL_MEM_MALLOC_HUGE_FIRST);
-
-    // 创建Stream
-    aclrtStream stream;
-    aclrtCreateStream(&stream);
-
-    // 执行算子
-    aclnnAdd(workspace, workspaceSize, executor, stream);
-
-    // 等待执行完成
-    aclrtSynchronizeStream(stream);
-
-    // 释放资源
-    aclrtFree(workspace);
-    aclDestroyTensor(self);
-    aclDestroyTensor(other);
-    aclDestroyTensor(out);
-    aclDestroyScalar(alpha);
-    aclDestroyOpExecutor(executor);
-    aclrtDestroyStream(stream);
-
-    aclFinalize();
-    return 0;
+  // 3. 获取workspace大小
+  uint64_t workspace_size = 0;
+  aclOpExecutor* executor = nullptr;
+  
+  aclnnAddGetWorkspaceSize(
+    self_tensor,
+    other_tensor,
+    alpha,
+    out_tensor,
+    &workspace_size,
+    &executor);
+  
+  // 4. 申请device侧workspace内存
+  void* workspace = nullptr;
+  aclrtMalloc(&workspace, workspace_size, ACL_MEM_MALLOC_NORMAL_ONLY);
+  
+  // 5. 创建Stream
+  aclrtStream stream = nullptr;
+  aclrtCreateStream(&stream);
+  
+  // 6. 执行算子
+  aclnnAdd(
+    workspace,
+    workspace_size,
+    executor,
+    stream);
+  
+  // 7. 等待执行完成
+  aclrtSynchronizeStream(stream);
+  
+  // 8. 获取输出结果
+  std::vector<float> result(6);
+  aclrtMemcpy(
+    result.data(), 
+    result.size() * sizeof(float), 
+    aclGetTensorData(out_tensor), 
+    6 * sizeof(float), 
+    ACL_DT_to_HOST);
+  
+  // 打印结果
+  std::cout << "Result: ";
+  for (int i = 0; i < 6; ++i) {
+    std::cout << result[i] << " ";
+  }
+  std::cout << std::endl;
+  
+  // 9. 释放资源
+  aclDestroyTensor(self_tensor);
+  aclDestroyTensor(other_tensor);
+  aclDestroyTensor(out_tensor);
+  aclDestroyScalar(alpha);
+  aclrtFree(workspace);
+  aclrtDestroyStream(stream);
+  aclrtResetDevice(0);
+  aclFinalize();
+  
+  return 0;
 }
 ```
 
 ---
-
-<!-- ⚠️ 以下「质量检查清单」仅供文档写作过程中自检使用，禁止输出到最终交付文档中 -->
-
-## 质量检查清单（仅供自检，不输出）
-
-> 基于 aclnn 文档评分规则，完成文档后逐项检查。**此清单仅用于写作自检，不得写入最终交付的 aclnnAdd.md 文件。**
-
-### 格式规范性
-- [ ] 大纲层级和章节标题正确
-- [ ] md/HTML 语法无误（列表、表格、图片、链接、代码块、公式等）
-
-### 内容完整性
-- [ ] 功能说明：作用、使用场景、计算公式、V 版本差异、芯片差异
-- [ ] 函数原型：接口定义无遗漏，参数/参数类型完整
-- [ ] 参数说明：参数名与原型对应，8 个字段齐全，区分芯片，第 1 段参数拦截校验
-- [ ] 约束说明：确定性说明、场景化限制、芯片差异
-- [ ] 调用示例：区分芯片
-
-### 内容正确性
-- [ ] 产品支持度与软件匹配
-- [ ] 功能描述、公式表达、变量、芯片差异描述准确
-- [ ] 函数原型参数名/类型正确，代码段语言类型标记
-- [ ] 参数拦截校验准确
-- [ ] 确定性描述正确
-- [ ] demo 可编译运行、结果正确
-
-### 内容可读性
-- [ ] 语句通顺，符合中文语境
-- [ ] 无歧义、前后一致、不冗余
-
-### 内容实用性
-- [ ] 具备操作指导性，新用户无断点
-- [ ] demo 满足主流场景
