@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,19 @@ from typing import Any
 
 PASS_STATUS = "✅通过"
 PASS_VALUES = {"pass", "passed", "success", "ok", "✅通过", PASS_STATUS}
+BLACKBOX_PROVENANCE_STEPS = {
+    "requirements_read",
+    "case_generation",
+    "coverage_review",
+}
+WHITEBOX_PROVENANCE_STEPS = {
+    "path_analysis",
+    "param_definition",
+    "test_design",
+    "case_generation",
+    "pytest_generation",
+    "pytest_execution",
+}
 
 
 def read_text(path: Path) -> str:
@@ -29,6 +43,14 @@ def read_text(path: Path) -> str:
 def load_json(path: Path) -> Any:
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def normalize_status(value: Any) -> str:
@@ -123,6 +145,7 @@ def collect_csv_case_ids(testcases_dir: Path) -> tuple[list[str], set[str], set[
 class Validator:
     def __init__(self, operator_dir: Path, min_whitebox_cases: int) -> None:
         self.operator_dir = operator_dir
+        self.repo_root = Path(__file__).resolve().parents[4]
         self.min_whitebox_cases = min_whitebox_cases
         self.errors: list[str] = []
         self.blackbox_required_ids: set[str] = set()
@@ -138,6 +161,147 @@ class Validator:
             self.errors.append(f"missing required file: {rel_path}")
             return None
         return path
+
+    def resolve_operator_file(self, rel_path: str, context: str) -> Path | None:
+        if not rel_path or Path(rel_path).is_absolute():
+            self.errors.append(f"{context}: path must be operator-relative: {rel_path or 'missing'}")
+            return None
+        path = (self.operator_dir / rel_path).resolve()
+        try:
+            path.relative_to(self.operator_dir.resolve())
+        except ValueError:
+            self.errors.append(f"{context}: path escapes operator directory: {rel_path}")
+            return None
+        if not path.is_file():
+            self.errors.append(f"{context}: referenced file missing: {rel_path}")
+            return None
+        return path
+
+    def resolve_skill_source(self, source: str, context: str) -> Path | None:
+        if not source:
+            self.errors.append(f"{context}: missing skill_source")
+            return None
+
+        candidates = [Path(source)] if Path(source).is_absolute() else [
+            self.operator_dir / source,
+            self.repo_root / source,
+        ]
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate
+
+        self.errors.append(f"{context}: skill_source not found: {source}")
+        return None
+
+    def check_path_hash_entries(self, entries: Any, field: str, context: str) -> set[str]:
+        if entries is None:
+            return set()
+        if not isinstance(entries, list):
+            self.errors.append(f"{context}: {field} must be a list")
+            return set()
+
+        seen: set[str] = set()
+        for index, item in enumerate(entries):
+            item_context = f"{context}: {field}[{index}]"
+            if not isinstance(item, dict):
+                self.errors.append(f"{item_context} must be an object")
+                continue
+            rel_path = str(item.get("path", "")).strip()
+            if not rel_path:
+                self.errors.append(f"{item_context}: missing path")
+                continue
+            if rel_path in seen:
+                self.errors.append(f"{context}: duplicate {field} path {rel_path}")
+            seen.add(rel_path)
+
+            path = self.resolve_operator_file(rel_path, item_context)
+            expected_hash = str(item.get("sha256", "")).strip()
+            if not expected_hash:
+                self.errors.append(f"{item_context}: missing sha256")
+                continue
+            if path is not None:
+                actual_hash = sha256_file(path)
+                if actual_hash != expected_hash:
+                    self.errors.append(
+                        f"{item_context}: sha256 mismatch for {rel_path} ({actual_hash} != {expected_hash})"
+                    )
+        return seen
+
+    def check_skill_provenance(
+        self,
+        rel_path: str,
+        *,
+        expected_skill_name: str,
+        expected_invoked_by: str,
+        expected_scene: str,
+        required_steps: set[str],
+        required_outputs: set[str],
+    ) -> None:
+        path = self.require_file(rel_path)
+        if path is None:
+            return
+        try:
+            data = load_json(path)
+        except Exception as exc:  # noqa: BLE001 - report validation detail
+            self.errors.append(f"{rel_path}: invalid json: {exc}")
+            return
+        if not isinstance(data, dict):
+            self.errors.append(f"{rel_path}: expected object")
+            return
+
+        if not is_pass(data.get("status")):
+            self.errors.append(f"{rel_path}: expected passed status, got {data.get('status') or 'missing'}")
+        if data.get("skill_name") != expected_skill_name:
+            self.errors.append(
+                f"{rel_path}: expected skill_name {expected_skill_name}, got {data.get('skill_name') or 'missing'}"
+            )
+        if data.get("invoked_by") != expected_invoked_by:
+            self.errors.append(
+                f"{rel_path}: expected invoked_by {expected_invoked_by}, got {data.get('invoked_by') or 'missing'}"
+            )
+        if data.get("scene") != expected_scene:
+            self.errors.append(f"{rel_path}: expected scene {expected_scene}, got {data.get('scene') or 'missing'}")
+
+        skill_source = str(data.get("skill_source", "")).strip()
+        source_path = self.resolve_skill_source(skill_source, rel_path)
+        expected_skill_hash = str(data.get("skill_sha256", "")).strip()
+        if not expected_skill_hash:
+            self.errors.append(f"{rel_path}: missing skill_sha256")
+        elif source_path is not None:
+            actual_skill_hash = sha256_file(source_path)
+            if actual_skill_hash != expected_skill_hash:
+                self.errors.append(
+                    f"{rel_path}: skill_sha256 mismatch ({actual_skill_hash} != {expected_skill_hash})"
+                )
+
+        steps = data.get("required_steps")
+        if not isinstance(steps, list):
+            self.errors.append(f"{rel_path}: required_steps must be a list")
+            steps = []
+        step_status: dict[str, Any] = {}
+        for index, item in enumerate(steps):
+            if not isinstance(item, dict):
+                self.errors.append(f"{rel_path}: required_steps[{index}] must be an object")
+                continue
+            name = str(item.get("name", "")).strip()
+            if not name:
+                self.errors.append(f"{rel_path}: required_steps[{index}] missing name")
+                continue
+            if name in step_status:
+                self.errors.append(f"{rel_path}: duplicate required provenance step {name}")
+            step_status[name] = item.get("status")
+
+        for step in sorted(required_steps):
+            if step not in step_status:
+                self.errors.append(f"{rel_path}: missing required provenance step {step}")
+            elif not is_pass(step_status[step]):
+                self.errors.append(f"{rel_path}: required provenance step {step} is not passed")
+
+        self.check_path_hash_entries(data.get("input_paths"), "input_paths", rel_path)
+        output_paths = self.check_path_hash_entries(data.get("output_paths"), "output_paths", rel_path)
+        missing_outputs = sorted(required_outputs - output_paths)
+        if missing_outputs:
+            self.errors.append(f"{rel_path}: missing required output paths: {missing_outputs}")
 
     def require_report_pass(self, rel_path: str) -> None:
         path = self.require_file(rel_path)
@@ -296,6 +460,17 @@ class Validator:
                 manifest,
                 self.blackbox_required_ids,
             )
+        self.check_skill_provenance(
+            "tests/st/design/provenance.json",
+            expected_skill_name="ascendc-st-design",
+            expected_invoked_by="ascendc-ops-tester",
+            expected_scene="blackbox-design",
+            required_steps=BLACKBOX_PROVENANCE_STEPS,
+            required_outputs={
+                "tests/st/case_manifest.json",
+                "tests/st/results/st_dev_result.json",
+            },
+        )
 
     def load_whitebox_case_ids(self) -> set[str]:
         rel_path = "tests/whitebox/cases.json"
@@ -436,6 +611,7 @@ class Validator:
             "tests/st/results/st_real_result.json",
             "tests/whitebox/results/pytest_collect.json",
             "tests/whitebox/results/pytest_result.json",
+            "tests/reports/process_provenance.json",
         }
         missing_paths = sorted(required_paths - evidence_paths)
         if missing_paths:
@@ -463,6 +639,72 @@ class Validator:
                 for key, value in expected.items():
                     if key in whitebox and int(whitebox[key]) != value:
                         self.errors.append(f"{rel_path}: whitebox.{key} mismatch ({whitebox[key]} != {value})")
+
+    def check_process_provenance(self) -> None:
+        rel_path = "tests/reports/process_provenance.json"
+        path = self.require_file(rel_path)
+        if path is None:
+            return
+        try:
+            data = load_json(path)
+        except Exception as exc:  # noqa: BLE001 - report validation detail
+            self.errors.append(f"{rel_path}: invalid json: {exc}")
+            return
+        if not isinstance(data, dict):
+            self.errors.append(f"{rel_path}: expected object")
+            return
+        if not is_pass(data.get("status")):
+            self.errors.append(f"{rel_path}: expected passed status, got {data.get('status') or 'missing'}")
+
+        entries = data.get("provenance")
+        if not isinstance(entries, list):
+            self.errors.append(f"{rel_path}: provenance must be a list")
+            return
+
+        expected = {
+            "tests/st/design/provenance.json": ("blackbox_design", "ascendc-st-design"),
+            "tests/whitebox/provenance.json": ("whitebox_design", "ascendc-whitebox-design"),
+        }
+        seen: set[str] = set()
+        for index, item in enumerate(entries):
+            item_context = f"{rel_path}: provenance[{index}]"
+            if not isinstance(item, dict):
+                self.errors.append(f"{item_context} must be an object")
+                continue
+            item_path = str(item.get("path", "")).strip()
+            if not item_path:
+                self.errors.append(f"{item_context}: missing path")
+                continue
+            if item_path in seen:
+                self.errors.append(f"{rel_path}: duplicate provenance path {item_path}")
+            seen.add(item_path)
+
+            if item_path in expected:
+                expected_kind, expected_skill = expected[item_path]
+                if item.get("kind") != expected_kind:
+                    self.errors.append(
+                        f"{item_context}: expected kind {expected_kind}, got {item.get('kind') or 'missing'}"
+                    )
+                if item.get("skill_name") != expected_skill:
+                    self.errors.append(
+                        f"{item_context}: expected skill_name {expected_skill}, "
+                        f"got {item.get('skill_name') or 'missing'}"
+                    )
+
+            referenced = self.resolve_operator_file(item_path, item_context)
+            expected_hash = str(item.get("sha256", "")).strip()
+            if not expected_hash:
+                self.errors.append(f"{item_context}: missing sha256")
+            elif referenced is not None:
+                actual_hash = sha256_file(referenced)
+                if actual_hash != expected_hash:
+                    self.errors.append(
+                        f"{item_context}: sha256 mismatch for {item_path} ({actual_hash} != {expected_hash})"
+                    )
+
+        missing = sorted(set(expected) - seen)
+        if missing:
+            self.errors.append(f"{rel_path}: missing provenance paths: {missing}")
 
     def check_cp3(self) -> None:
         if (
@@ -495,7 +737,20 @@ class Validator:
                     self.blackbox_required_ids,
                 )
         self.check_whitebox()
+        self.check_skill_provenance(
+            "tests/whitebox/provenance.json",
+            expected_skill_name="ascendc-whitebox-design",
+            expected_invoked_by="main_agent",
+            expected_scene="whitebox-design",
+            required_steps=WHITEBOX_PROVENANCE_STEPS,
+            required_outputs={
+                "tests/whitebox/cases.json",
+                "tests/whitebox/results/pytest_collect.json",
+                "tests/whitebox/results/pytest_result.json",
+            },
+        )
         self.require_report_pass("tests/reports/test-branches-merge-exec-report.md")
+        self.check_process_provenance()
         self.check_evidence_index()
 
     def run(self, stage: str) -> int:

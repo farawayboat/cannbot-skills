@@ -19,12 +19,12 @@
 | **第二阶段：开发** | 2.1 初始化 | - | 创建目录 | - | - | `operators/{operator_name}/` |
 | | Phase 1-3 | **A1-Main** | 主线代码开发 | DESIGN.md | 算子代码 | `operators/{operator_name}/` |
 | | Phase 1-3 | **A2** | UT用例开发 | TEST.md | UT测试代码 | `operators/{operator_name}/tests/ut/` |
-| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md + case_manifest.json + st_dev_result.json | `operators/{operator_name}/tests/st/` |
-| **第二阶段：开发** | CP2 前门禁 | - | 工作流状态验证 | iter3-integration-report.md + case_coverage.md + case_manifest.json + st_dev_result.json + 黑盒 CSV | `validate-workflow-state.py --stage cp2` 输出 `STATUS: PASSED` | 控制台 + LOG.md |
-| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py + pytest_collect.json + pytest_result.json | `operators/{operator_name}/tests/whitebox/` |
+| | Phase 1-3 | **B** | C++ ST测试开发 | TEST.md + 黑盒 L0/L1/L2 CSV | C++ ST测试代码 + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json | `operators/{operator_name}/tests/st/` |
+| **第二阶段：开发** | CP2 前门禁 | - | 工作流状态验证 | iter3-integration-report.md + case_coverage.md + case_manifest.json + st_dev_result.json + st/design/provenance.json + 黑盒 CSV | `validate-workflow-state.py --stage cp2` 输出 `STATUS: PASSED` | 控制台 + LOG.md |
+| **第二阶段：开发** | CP2 后 | **白盒设计与用例生成** | 主 Agent 直接编排 `ascendc-whitebox-design` | 算子源码 + REQUIREMENTS.md + DESIGN.md | cases.json + coverage_report.json + review_report.json + test_{op_name}.py + whitebox/provenance.json + pytest_collect.json + pytest_result.json | `operators/{operator_name}/tests/whitebox/` |
 | **第二阶段：开发** | 汇合验证 | - | 开发联调 | UT + ST代码 | iter{N}-integration-report.md | `operators/{operator_name}/tests/reports/` |
 | | 测试工程师验收 | - | 迭代验收 | 汇合验证报告 | iter{N}-acceptance-report.md | `operators/{operator_name}/tests/reports/` |
-| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_manifest.json + st_real_result.json + 白盒 evidence | test-branches-merge-exec-report.md + evidence_index.json + `validate-workflow-state.py --stage cp3` 输出 `STATUS: PASSED` | `operators/{operator_name}/tests/reports/` + 控制台/LOG.md |
+| **第三阶段：验收** | 3.0 测试分支汇合并执行 | - | 基础用例验收后汇合黑盒和白盒 | iter3-acceptance-report.md + case_manifest.json + st_real_result.json + 黑盒/白盒 provenance + 白盒 evidence | test-branches-merge-exec-report.md + process_provenance.json + evidence_index.json + `validate-workflow-state.py --stage cp3` 输出 `STATUS: PASSED` | `operators/{operator_name}/tests/reports/` + 控制台/LOG.md |
 | **第三阶段：验收** | 3.1 性能验收 | - | 性能分析（可选） | 算子二进制 | performance-report.md | `operators/{operator_name}/docs/` |
 | **第四阶段：上库** | 4.1 文档与示例 | - | 生成文档示例 | 需求+设计+代码 | README.md + examples/ | `operators/{operator_name}/` |
 | | 4.2 代码检视 | - | 代码规范检查 | 算子代码 + 设计文档 | review-report.md | `operators/{operator_name}/docs/` |
@@ -41,7 +41,7 @@ TEST.md
     ├─→ L1 级别（功能/精度，500~700个）→ ST（BC组合测试）
     └─→ L2 级别（异常用例，≤50个）→ UT/Host 或 ST 异常验证（必须写入 case_coverage.md）
 
-`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，manifest 与 result 动态对账不一致时不得进入 CP2/CP3。主 Agent 必须在 CP2 前运行 `validate-workflow-state.py --stage cp2`，在 CP3 前运行 `validate-workflow-state.py --stage cp3`。
+`case_coverage.md` 是人类可读账本，`case_manifest.json` 是机器对账源，`tests/st/results/*.json` 是执行证据，`provenance.json` 是 skill 调用自证明和关键输出哈希账本。迭代三和 3.0 汇合执行必须证明 L0/L1/L2 的每个 required `case_id` 已执行或已路由验证，manifest/result/provenance 动态对账不一致时不得进入 CP2/CP3。主 Agent 必须在 CP2 前运行 `validate-workflow-state.py --stage cp2`，在 CP3 前运行 `validate-workflow-state.py --stage cp3`。
 ```
 
 ---
@@ -62,6 +62,7 @@ TEST.md
 | | 黑盒覆盖账本 | `operators/{operator_name}/tests/st/case_coverage.md` |
 | | 黑盒用例 manifest | `operators/{operator_name}/tests/st/case_manifest.json` |
 | | 黑盒开发期执行证据 | `operators/{operator_name}/tests/st/results/st_dev_result.json` |
+| | 黑盒流程 provenance | `operators/{operator_name}/tests/st/design/provenance.json` |
 | | 图模式定义 | `operators/{operator_name}/op_graph/{operator_name}_proto.h` |
 | | 问题记录 | `operators/{operator_name}/issues/issue_{YYYYMMDD}_{关键词}.md` |
 | | UT测试报告 | `operators/{operator_name}/tests/ut/test-report.md` |
@@ -73,10 +74,12 @@ TEST.md
 | | 白盒覆盖报告 | `operators/{operator_name}/tests/whitebox/coverage_report.json` |
 | | 白盒评审报告 | `operators/{operator_name}/tests/whitebox/review_report.json` |
 | | 白盒 pytest | `operators/{operator_name}/tests/whitebox/test_{op_name}.py` |
+| | 白盒流程 provenance | `operators/{operator_name}/tests/whitebox/provenance.json` |
 | | 白盒收集证据 | `operators/{operator_name}/tests/whitebox/results/pytest_collect.json` |
 | | 白盒执行证据 | `operators/{operator_name}/tests/whitebox/results/pytest_result.json` |
 | **第三阶段** | 测试分支汇合执行报告 | `operators/{operator_name}/tests/reports/test-branches-merge-exec-report.md` |
 | | 黑盒真实/汇合执行证据 | `operators/{operator_name}/tests/st/results/st_real_result.json` |
+| | 流程 provenance 汇总 | `operators/{operator_name}/tests/reports/process_provenance.json` |
 | | 测试分支证据索引 | `operators/{operator_name}/tests/reports/evidence_index.json` |
 | **第三阶段** | 最终性能验收报告 | `operators/{operator_name}/docs/performance-report.md` |
 | **第四阶段** | 算子 README | `operators/{operator_name}/README.md` |
@@ -118,6 +121,8 @@ TEST.md
 │   │   ├── test_aclnn_{operator_name}.cpp  # C++ 测试主程序
 │   │   ├── case_coverage.md            # 黑盒 CSV case_id 覆盖账本
 │   │   ├── case_manifest.json           # 黑盒 CSV case_id 机器对账源
+│   │   ├── design/
+│   │   │   └── provenance.json          # 黑盒 skill 调用与输出哈希证据
 │   │   ├── results/
 │   │   │   ├── st_dev_result.json       # 开发期执行证据
 │   │   │   └── st_real_result.json      # CP3 前真实/汇合执行证据
@@ -131,6 +136,7 @@ TEST.md
 │   │   ├── coverage_report.json
 │   │   ├── review_report.json
 │   │   ├── test_{op_name}.py
+│   │   ├── provenance.json
 │   │   └── results/
 │   │       ├── pytest_collect.json
 │   │       └── pytest_result.json
@@ -142,6 +148,7 @@ TEST.md
 │       ├── iter3-integration-report.md
 │       ├── iter3-acceptance-report.md
 │       ├── test-branches-merge-exec-report.md
+│       ├── process_provenance.json
 │       └── evidence_index.json
 ├── issues/                              # 问题解决记录
 │   ├── issue_{YYYYMMDD}_{关键词}.md    # 单个问题记录

@@ -393,6 +393,7 @@ Phase 3 验证失败
 | 黑盒证据不一致 | case_manifest.json 与 CSV case_id 不一致，或 st_dev_result/st_real_result 漏 required case_id | 高 |
 | 白盒证据不一致 | cases.json、pytest_collect.json、pytest_result.json 的 case_id 动态对账不一致 | 高 |
 | 报告证据不一致 | Markdown 报告数字与 evidence_index.json 或 result JSON 不一致 | 高 |
+| 流程 provenance 不一致 | 黑盒/白盒 provenance 缺失、skill_name/invoked_by 不符合流程，或 sha256 与当前文件不一致 | 高 |
 | 只执行 L0 | L1/L2 CSV 存在但报告只列出 L0 执行结果 | 高 |
 | 迭代报告错位 | 仅存在 iter1-* 或 iter2-* 报告，却准备触发 CP2/CP3 | 高 |
 | 工作流状态验证失败 | `validate-workflow-state.py --stage cp2/cp3` 输出 `STATUS: FAILED` | 高 |
@@ -403,15 +404,16 @@ Phase 3 验证失败
 #### 阻断处理策略
 
 1. 基础用例验收未完成时，阻塞 3.0 汇合执行，补齐迭代三测试工程师验收。
-2. 黑盒产物缺失时，阻塞 CP3，补齐 `TEST.md`、L0/L1/L2 CSV、`case_coverage.md`、`case_manifest.json` 和 result JSON。
-3. `case_coverage.md`、`case_manifest.json`、`st_dev_result.json` 或 `st_real_result.json` 缺失，或 required case_id 缺口不为 0 时，阻塞 CP2/CP3，补齐 CSV `case_id` 到 C++ ST 或 UT/Host 验证的映射。
+2. 黑盒产物缺失时，阻塞 CP3，补齐 `TEST.md`、L0/L1/L2 CSV、`case_coverage.md`、`case_manifest.json`、`tests/st/design/provenance.json` 和 result JSON。
+3. `case_coverage.md`、`case_manifest.json`、`st_dev_result.json`、`st_real_result.json` 或 `tests/st/design/provenance.json` 缺失，或 required case_id 缺口不为 0 时，阻塞 CP2/CP3，补齐 CSV `case_id` 到 C++ ST 或 UT/Host 验证的映射。
 4. 只执行 L0 时，报告状态必须为 `❌失败`，补齐 L1/L2 执行或路由验证证据后重新验收。
-5. 白盒产物缺失时，阻塞 3.0 汇合执行；主 Agent 直接编排 `ascendc-whitebox-design` 补齐 `cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py`、`pytest_collect.json` 和 `pytest_result.json`。
+5. 白盒产物缺失时，阻塞 3.0 汇合执行；主 Agent 直接编排 `ascendc-whitebox-design` 补齐 `cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py`、`provenance.json`、`pytest_collect.json` 和 `pytest_result.json`。
 6. 只有 `iter1-*` 或 `iter2-*` 报告时，继续阶段二迭代开发，禁止询问 CP2/CP3。
 7. 工作流状态验证器失败时，按错误摘要补齐产物或修正报告；不得用手工解释覆盖验证器失败结论。Markdown 只能展示证据，不能替代机器证据。
-8. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
-9. 环境缺失时，记录未执行原因和恢复建议；禁止把未执行项计为通过。CP3 需要真实执行证据时，环境缺失默认阻塞。
-10. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
+8. provenance 校验失败时，阻塞 CP2/CP3；重新执行对应流程生成产物并更新 sha256，不允许只手改报告数字绕过验证器。
+9. 执行失败时，记录失败摘要和 issue 链接，阻塞 CP3。
+10. 环境缺失时，记录未执行原因和恢复建议；禁止把未执行项计为通过。CP3 需要真实执行证据时，环境缺失默认阻塞。
+11. 最多重试两轮；两轮后仍失败时，记录失败摘要和 issue 链接，并阻塞 CP3。
 
 ---
 

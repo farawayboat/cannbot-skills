@@ -65,8 +65,8 @@
     | 确认点 | 前置检查 | 状态 | 证据 |
     |--------|----------|------|------|
     | CP1 | 需求、接口、设计、方案评审完成 | ⬜ 未开始 | `docs/REQUIREMENTS.md` / `docs/aclnn{OperatorName}.md` / `docs/DESIGN.md` / `docs/DESIGN_REVIEW.md` |
-    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 `case_manifest.json` 与 CSV 动态一致，`st_dev_result.json` 覆盖全部 required case_id，CP2 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` / `tests/st/case_manifest.json` / `tests/st/results/st_dev_result.json` / `validate-workflow-state.py --stage cp2` 输出 |
-    | CP3 | `iter3-acceptance-report.md` 通过，黑盒真实执行证据、白盒 pytest evidence 和测试分支汇合执行报告通过，CP3 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/st/results/st_real_result.json` / `tests/whitebox/results/pytest_collect.json` / `tests/whitebox/results/pytest_result.json` / `tests/reports/evidence_index.json` / `validate-workflow-state.py --stage cp3` 输出 |
+    | CP2 | 迭代三开发完成，`iter3-integration-report.md` 通过，黑盒 `case_manifest.json` 与 CSV 动态一致，`st_dev_result.json` 覆盖全部 required case_id，黑盒 provenance 通过，CP2 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-integration-report.md` / `tests/st/case_coverage.md` / `tests/st/case_manifest.json` / `tests/st/results/st_dev_result.json` / `tests/st/design/provenance.json` / `validate-workflow-state.py --stage cp2` 输出 |
+    | CP3 | `iter3-acceptance-report.md` 通过，黑盒真实执行证据、白盒 pytest evidence、黑盒/白盒 provenance 和测试分支汇合执行报告通过，CP3 验证器 `STATUS: PASSED` | ⬜ 未开始 | `tests/reports/iter3-acceptance-report.md` / `tests/st/results/st_real_result.json` / `tests/whitebox/provenance.json` / `tests/whitebox/results/pytest_collect.json` / `tests/whitebox/results/pytest_result.json` / `tests/reports/process_provenance.json` / `tests/reports/evidence_index.json` / `validate-workflow-state.py --stage cp3` 输出 |
 
     > CP2/CP3 不得只依据“当前阶段”文字判断。主 Agent 必须检查上表证据文件、报告 `**状态**:` 字段和验证器输出；仅有 `iter1-*` 或 `iter2-*` 报告，或验证器输出不是 `STATUS: PASSED` 时禁止进入 CP2/CP3。
 
@@ -98,6 +98,7 @@
     - 黑盒用例：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/testcases/`
     - 黑盒覆盖账本：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/case_coverage.md`
     - 黑盒 manifest：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/case_manifest.json`
+    - 黑盒 provenance：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/design/provenance.json`
     - 黑盒开发期执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/results/st_dev_result.json`
     - 黑盒真实执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/st/results/st_real_result.json`
     - ST测试代码：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/`
@@ -107,8 +108,10 @@
     - 白盒覆盖报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/coverage_report.json`
     - 白盒 pytest 收集证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/results/pytest_collect.json`
     - 白盒 pytest 执行证据：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/results/pytest_result.json`
+    - 白盒 provenance：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/whitebox/provenance.json`
     - 迭代三基础验收报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/iter3-acceptance-report.md`
     - 测试分支汇合执行报告：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/test-branches-merge-exec-report.md`
+    - 流程 provenance 汇总：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/process_provenance.json`
     - 测试分支证据索引：`{绝对路径}/{算子仓}/{子类别}/{算子名称}/tests/reports/evidence_index.json`
     - CP2 状态验证输出：`python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py {算子目录} --stage cp2` 的 `STATUS: PASSED`
     - CP3 状态验证输出：`python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py {算子目录} --stage cp3` 的 `STATUS: PASSED`

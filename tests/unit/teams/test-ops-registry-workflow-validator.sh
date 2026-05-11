@@ -34,6 +34,112 @@ assert_passes() {
     }
 }
 
+sha256_of() {
+    sha256sum "$1" | awk '{print $1}'
+}
+
+write_blackbox_provenance() {
+    local op_dir="$1"
+    local coverage_status="${2:-passed}"
+    local skill_source="skills/ascendc-st-design/SKILL.md"
+    mkdir -p "$op_dir/skills/ascendc-st-design" "$op_dir/tests/st/design"
+    printf '# ascendc-st-design\n' > "$op_dir/$skill_source"
+
+    local skill_hash manifest_hash dev_hash
+    skill_hash="$(sha256_of "$op_dir/$skill_source")"
+    manifest_hash="$(sha256_of "$op_dir/tests/st/case_manifest.json")"
+    dev_hash="$(sha256_of "$op_dir/tests/st/results/st_dev_result.json")"
+
+    cat > "$op_dir/tests/st/design/provenance.json" <<JSON
+{
+  "schema_version": 1,
+  "status": "passed",
+  "skill_name": "ascendc-st-design",
+  "skill_source": "$skill_source",
+  "skill_sha256": "$skill_hash",
+  "invoked_by": "ascendc-ops-tester",
+  "scene": "blackbox-design",
+  "required_steps": [
+    {"name": "requirements_read", "status": "passed"},
+    {"name": "case_generation", "status": "passed"},
+    {"name": "coverage_review", "status": "$coverage_status"}
+  ],
+  "output_paths": [
+    {"path": "tests/st/case_manifest.json", "sha256": "$manifest_hash"},
+    {"path": "tests/st/results/st_dev_result.json", "sha256": "$dev_hash"}
+  ]
+}
+JSON
+}
+
+write_whitebox_provenance() {
+    local op_dir="$1"
+    local invoked_by="${2:-main_agent}"
+    local pytest_status="${3:-passed}"
+    local skill_source="skills/ascendc-whitebox-design/SKILL.md"
+    mkdir -p "$op_dir/skills/ascendc-whitebox-design" "$op_dir/tests/whitebox"
+    printf '# ascendc-whitebox-design\n' > "$op_dir/$skill_source"
+
+    local skill_hash cases_hash collect_hash result_hash
+    skill_hash="$(sha256_of "$op_dir/$skill_source")"
+    cases_hash="$(sha256_of "$op_dir/tests/whitebox/cases.json")"
+    collect_hash="$(sha256_of "$op_dir/tests/whitebox/results/pytest_collect.json")"
+    result_hash="$(sha256_of "$op_dir/tests/whitebox/results/pytest_result.json")"
+
+    cat > "$op_dir/tests/whitebox/provenance.json" <<JSON
+{
+  "schema_version": 1,
+  "status": "passed",
+  "skill_name": "ascendc-whitebox-design",
+  "skill_source": "$skill_source",
+  "skill_sha256": "$skill_hash",
+  "invoked_by": "$invoked_by",
+  "scene": "whitebox-design",
+  "required_steps": [
+    {"name": "path_analysis", "status": "passed"},
+    {"name": "param_definition", "status": "passed"},
+    {"name": "test_design", "status": "passed"},
+    {"name": "case_generation", "status": "passed"},
+    {"name": "pytest_generation", "status": "passed"},
+    {"name": "pytest_execution", "status": "$pytest_status"}
+  ],
+  "output_paths": [
+    {"path": "tests/whitebox/cases.json", "sha256": "$cases_hash"},
+    {"path": "tests/whitebox/results/pytest_collect.json", "sha256": "$collect_hash"},
+    {"path": "tests/whitebox/results/pytest_result.json", "sha256": "$result_hash"}
+  ]
+}
+JSON
+}
+
+write_process_provenance() {
+    local op_dir="$1"
+    local blackbox_hash whitebox_hash
+    blackbox_hash="$(sha256_of "$op_dir/tests/st/design/provenance.json")"
+    whitebox_hash="$(sha256_of "$op_dir/tests/whitebox/provenance.json")"
+
+    cat > "$op_dir/tests/reports/process_provenance.json" <<JSON
+{
+  "schema_version": 1,
+  "status": "passed",
+  "provenance": [
+    {
+      "kind": "blackbox_design",
+      "skill_name": "ascendc-st-design",
+      "path": "tests/st/design/provenance.json",
+      "sha256": "$blackbox_hash"
+    },
+    {
+      "kind": "whitebox_design",
+      "skill_name": "ascendc-whitebox-design",
+      "path": "tests/whitebox/provenance.json",
+      "sha256": "$whitebox_hash"
+    }
+  ]
+}
+JSON
+}
+
 operator_dir="$tmpdir/operators/generic_case"
 mkdir -p "$operator_dir/docs" \
     "$operator_dir/tests/st/testcases" \
@@ -113,6 +219,15 @@ cat > "$operator_dir/tests/st/results/st_dev_result.json" <<'JSON'
   ]
 }
 JSON
+
+assert_fails "tests/st/design/provenance.json" python3 "$VALIDATOR" "$operator_dir" --stage cp2
+
+write_blackbox_provenance "$operator_dir" "failed"
+
+assert_fails "required provenance step coverage_review is not passed" \
+    python3 "$VALIDATOR" "$operator_dir" --stage cp2
+
+write_blackbox_provenance "$operator_dir"
 
 assert_passes python3 "$VALIDATOR" "$operator_dir" --stage cp2
 
@@ -211,6 +326,18 @@ cat > "$operator_dir/tests/whitebox/results/pytest_result.json" <<'JSON'
 }
 JSON
 
+assert_fails "tests/whitebox/provenance.json" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
+
+write_whitebox_provenance "$operator_dir" "ascendc-ops-tester"
+
+assert_fails "expected invoked_by main_agent" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
+
+write_whitebox_provenance "$operator_dir"
+
+assert_fails "process_provenance.json" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
+
+write_process_provenance "$operator_dir"
+
 assert_fails "evidence_index.json" python3 "$VALIDATOR" "$operator_dir" --stage cp3 --min-whitebox-cases 2
 
 cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
@@ -221,7 +348,8 @@ cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
     {"path": "tests/st/case_manifest.json", "kind": "blackbox_manifest"},
     {"path": "tests/st/results/st_real_result.json", "kind": "blackbox_result"},
     {"path": "tests/whitebox/results/pytest_collect.json", "kind": "whitebox_collect"},
-    {"path": "tests/whitebox/results/pytest_result.json", "kind": "whitebox_result"}
+    {"path": "tests/whitebox/results/pytest_result.json", "kind": "whitebox_result"},
+    {"path": "tests/reports/process_provenance.json", "kind": "process_provenance"}
   ],
   "summary": {
     "blackbox": {"required_count": 3, "executed_count": 3, "passed_count": 3},
@@ -240,7 +368,8 @@ cat > "$operator_dir/tests/reports/evidence_index.json" <<'JSON'
     {"path": "tests/st/case_manifest.json", "kind": "blackbox_manifest"},
     {"path": "tests/st/results/st_real_result.json", "kind": "blackbox_result"},
     {"path": "tests/whitebox/results/pytest_collect.json", "kind": "whitebox_collect"},
-    {"path": "tests/whitebox/results/pytest_result.json", "kind": "whitebox_result"}
+    {"path": "tests/whitebox/results/pytest_result.json", "kind": "whitebox_result"},
+    {"path": "tests/reports/process_provenance.json", "kind": "process_provenance"}
   ],
   "summary": {
     "blackbox": {"required_count": 3, "executed_count": 3, "passed_count": 3},
@@ -304,6 +433,8 @@ cat > "$operator_dir_from_names/tests/st/case_coverage.md" <<'MD'
 | L1_NAME_001 | st_real | ST result | covered |
 | L2_NAME_001 | ut_host | UT report | covered |
 MD
+
+write_blackbox_provenance "$operator_dir_from_names"
 
 assert_passes python3 "$VALIDATOR" "$operator_dir_from_names" --stage cp2
 

@@ -84,11 +84,12 @@ graph LR
 
 **流程状态硬门禁**：
 - `LOG.md` 中的当前阶段、当前任务和文字摘要只作为恢复线索，不能作为 CP2/CP3 放行依据。
-- CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单、`tests/st/case_manifest.json` 和 `tests/st/results/st_dev_result.json`；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2` 并得到 `STATUS: PASSED`。
+- CP2 前主 Agent 必须检查迭代三产物：`iter3-integration-report.md` 状态为 `✅通过`，A1-Main/A2/B 全部完成，且 B 轨道已给出黑盒 CSV `case_id` 覆盖清单、`tests/st/case_manifest.json`、`tests/st/results/st_dev_result.json` 和 `tests/st/design/provenance.json`；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp2` 并得到 `STATUS: PASSED`。
 - CP2 不得由迭代一或迭代二报告替代；如果只存在 `iter1-*` 或 `iter2-*` 报告，必须继续阶段二开发，禁止询问 CP2。
-- CP3 前主 Agent 必须检查基础用例验收、白盒产物和测试分支汇合执行报告；缺少 `iter3-acceptance-report.md`、`tests/st/results/st_real_result.json`、`tests/whitebox/cases.json`、`tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json`、`tests/reports/evidence_index.json` 或 `test-branches-merge-exec-report.md` 时，禁止询问 CP3；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3` 并得到 `STATUS: PASSED`。
+- CP3 前主 Agent 必须检查基础用例验收、白盒产物和测试分支汇合执行报告；缺少 `iter3-acceptance-report.md`、`tests/st/results/st_real_result.json`、`tests/whitebox/cases.json`、`tests/whitebox/provenance.json`、`tests/whitebox/results/pytest_collect.json`、`tests/whitebox/results/pytest_result.json`、`tests/reports/process_provenance.json`、`tests/reports/evidence_index.json` 或 `test-branches-merge-exec-report.md` 时，禁止询问 CP3；同时必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3` 并得到 `STATUS: PASSED`。
 - 黑盒用例必须从 `tests/st/testcases/` 的 L0/L1/L2 CSV 建立 `case_id` 覆盖账本和 `case_manifest.json`。迭代三和测试分支汇合阶段必须证明每个 required `case_id` 已执行或已被明确路由到 UT/Host 异常验证；机器结果与 manifest 动态对账不一致时报告状态必须为 `❌失败`。
 - 白盒 `cases.json` 只是用例定义，不能计为已执行。`pytest_collect.json` 的收集 case_id 必须与 `cases.json` 中启用 case_id 一致，`pytest_result.json` 的通过 case_id 必须覆盖全部启用 case_id；Markdown 报告数字与 JSON/pytest 证据不一致时禁止 CP3。
+- 黑盒/白盒流程必须生成 provenance 证据：黑盒 `tests/st/design/provenance.json` 记录 `ascendc-st-design`、`invoked_by=ascendc-ops-tester`、required_steps 和关键输出哈希；白盒 `tests/whitebox/provenance.json` 记录 `ascendc-whitebox-design`、`invoked_by=main_agent`、required_steps 和关键输出哈希；`tests/reports/process_provenance.json` 汇总两份 provenance。该机制用于检测缺失、转派错误、哈希不一致和结果自相矛盾；不等同于受信平台签名审计，不能抵抗同一可写工作区内的恶意伪造。
 
 ### 阶段详情
 
@@ -278,6 +279,7 @@ graph TB
 - [ ] `tests/whitebox/coverage_report.json` 已生成
 - [ ] `tests/whitebox/results/pytest_collect.json` 已生成，收集 case_id 与 `cases.json` 动态对账一致
 - [ ] `tests/whitebox/results/pytest_result.json` 已生成，通过 case_id 与 `cases.json` 动态对账一致
+- [ ] `tests/whitebox/provenance.json` 已生成，`skill_name=ascendc-whitebox-design`，`invoked_by=main_agent`，关键输出 sha256 与文件内容一致
 - [ ] `python -m py_compile tests/whitebox/test_{op_name}.py` 通过，或报告中记录环境阻塞原因
 - [ ] `pytest --collect-only tests/whitebox/test_{op_name}.py` 通过，且收集项数量等于 `cases.json` 中启用用例数量；如环境阻塞，报告状态必须为 `❌失败` 或明确标注不可放行
 
@@ -478,7 +480,7 @@ graph TB
 
 **说明**：汇合验证是开发联调，侧重"ST在NPU上精度验证通过"。**禁止仅编译通过或CPU Mock通过**，报告放 `tests/reports/`
 
-**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，`iter3-integration-report.md` 状态 = `✅通过`，ST 通过率 = 100%，B 轨道黑盒 `case_manifest.json` 与 L0/L1/L2 CSV `case_id` 一致，`tests/st/results/st_dev_result.json` 覆盖全部 required `case_id`，且 CP2 工作流状态验证器输出 `STATUS: PASSED`。仅有迭代一或迭代二报告、仅执行 L0、B 轨道未比对 CSV `case_id`、缺少 `case_coverage.md` / `case_manifest.json` / `st_dev_result.json`，或验证器失败时禁止触发 CP2。向用户展示代码变更摘要、构建结果、开发期验证结果、黑盒覆盖清单、验证器输出和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
+**⛔ CP2 用户确认**：**前置条件**：阶段二代码开发完成，A1-Main/A2/B 开发期产物齐备，`iter3-integration-report.md` 状态 = `✅通过`，ST 通过率 = 100%，B 轨道黑盒 `case_manifest.json` 与 L0/L1/L2 CSV `case_id` 一致，`tests/st/results/st_dev_result.json` 覆盖全部 required `case_id`，`tests/st/design/provenance.json` 证明黑盒由 `ascendc-ops-tester` 调用 `ascendc-st-design` 生成且关键输出哈希一致，且 CP2 工作流状态验证器输出 `STATUS: PASSED`。仅有迭代一或迭代二报告、仅执行 L0、B 轨道未比对 CSV `case_id`、缺少 `case_coverage.md` / `case_manifest.json` / `st_dev_result.json` / `provenance.json`，或验证器失败时禁止触发 CP2。向用户展示代码变更摘要、构建结果、开发期验证结果、黑盒覆盖清单、验证器输出和剩余风险，询问 `代码开发已完成，是否批准进入基础用例验收并启动白盒设计？`
 
 **CP2 反馈**：用户提出修改意见时，调用对应 Subagent 修订代码、测试工程或文档，修订后重新确认。
 
@@ -519,12 +521,13 @@ graph TB
 - `tests/reports/iter3-acceptance-report.md` 存在且 `**状态**:` = `✅通过`
 - `docs/TEST.md` 存在
 - `tests/st/testcases/` 存在 L0/L1/L2 CSV，且 CSV 用例总数 > 0
-- `tests/whitebox/path_list.json`、`param_def.json`、`test_design.md`、`verification_report.json`、`cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py` 存在
+- `tests/st/design/provenance.json` 存在，且声明 `skill_name=ascendc-st-design`、`invoked_by=ascendc-ops-tester`
+- `tests/whitebox/path_list.json`、`param_def.json`、`test_design.md`、`verification_report.json`、`cases.json`、`coverage_report.json`、`review_report.json`、`test_{op_name}.py`、`provenance.json` 存在
 - 不得以 `iter1-*` 或 `iter2-*` 报告替代迭代三基础验收
 
 **子 Agent**：`ascendc-ops-tester` (scene: test-branch-merge-exec) - [详细调用参数](resources/task-prompts.md#30-测试分支汇合并执行)
 
-**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒分支必须汇总 `case_manifest.json` 中 required case_id 的定义数、执行数、路由验证数和失败数，并用 `tests/st/results/st_real_result.json` 对账；白盒分支必须汇总 `cases.json` 定义数、`pytest_collect.json` 收集数、`pytest_result.json` 通过数和 review 结论。黑盒/白盒产物缺失、仅执行 L0、仅有迭代一报告、白盒未生成 `cases.json` 或 pytest evidence 时，报告状态必须为 `❌失败`。无法执行的测试项必须记录环境原因，但不得把未执行项计为通过。汇合报告生成后，主 Agent 必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；只有报告状态和验证器输出均通过，才允许触发 CP3。**失败处理**：如状态 = `❌失败` 或验证器失败，禁止触发 CP3。
+**⚠️ 汇合执行通过判定**：检查报告 `**状态**:` 字段 = `✅通过`。黑盒分支必须汇总 `case_manifest.json` 中 required case_id 的定义数、执行数、路由验证数和失败数，并用 `tests/st/results/st_real_result.json` 对账；白盒分支必须汇总 `cases.json` 定义数、`pytest_collect.json` 收集数、`pytest_result.json` 通过数和 review 结论。`process_provenance.json` 必须引用黑盒/白盒 provenance，且 `evidence_index.json` 必须引用 `process_provenance.json`。黑盒/白盒产物缺失、provenance 缺失或哈希不一致、仅执行 L0、仅有迭代一报告、白盒未生成 `cases.json` 或 pytest evidence 时，报告状态必须为 `❌失败`。无法执行的测试项必须记录环境原因，但不得把未执行项计为通过。汇合报告生成后，主 Agent 必须执行 `python3 plugins-official/ops-registry-invoke/workflow/resources/validate-workflow-state.py operators/{operator_name} --stage cp3`；只有报告状态和验证器输出均通过，才允许触发 CP3。**失败处理**：如状态 = `❌失败` 或验证器失败，禁止触发 CP3。
 
 **⚪ CP3 用户确认**：向用户展示基础用例验收、黑盒测试、白盒测试汇总结果，以及 CP3 验证器 `STATUS: PASSED` 输出，询问是否继续性能验收。
 
