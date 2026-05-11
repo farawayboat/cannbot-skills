@@ -1,0 +1,5 @@
+CANNBotSessionStart for ascendc-ops-developer
+
+# 不添加额外的 session start 逻辑
+# 当前仅作为占位 hook，后续可扩展环境检查等功能
+echo "[ascendc-ops-developer] Session started."
