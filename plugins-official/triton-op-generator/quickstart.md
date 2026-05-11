@@ -4,21 +4,13 @@
 
 CANNBot Triton-Ascend 算子生成模式适用于通过 Triton DSL 开发高性能 Ascend NPU 算子。采用 6 阶段工作流驱动，覆盖从任务构建到性能优化的完整生成流程，支持迭代修复与自动优化。
 
-## 一、环境搭建
+---
 
-### Claude Code
+## Claude Code
 
-**首选：Plugin Marketplace（一键安装）**
+### 安装
 
-```bash
-# 注册 marketplace（首次，GitCode 仓库需完整 URL）
-claude plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
-
-# 安装插件
-claude plugin install triton-op-generator@cannbot
-```
-
-**备选：install.sh 脚本**
+**方式一：install.sh 脚本（推荐，一键完成，含 CLAUDE.md 自动配置）**
 
 ```bash
 git clone https://gitcode.com/cann/cannbot-skills.git
@@ -27,48 +19,133 @@ bash install.sh project claude     # 项目级
 bash install.sh global claude      # 全局级
 ```
 
-### OpenCode
-
-**首选：install.sh 脚本**
+**方式二：Plugin Marketplace（技能自动管理）**
 
 ```bash
-git clone https://gitcode.com/cann/cannbot-skills.git
-cd cannbot-skills/plugins-official/triton-op-generator
-bash install.sh project opencode   # 项目级（默认）
-bash install.sh global opencode    # 全局级
+# 1. 注册 marketplace（首次，GitCode 仓库需完整 URL）
+claude plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
+
+# 2. 安装插件（安装 skills 依赖）
+claude plugin install triton-op-generator@cannbot
+
+# 3. 手动链接 AGENTS.md → CLAUDE.md（插件安装后必需步骤）
+PLUGIN_DIR=$(ls -d ~/.claude/plugins/cache/cannbot/triton-op-generator/*/ 2>/dev/null | sort -V | tail -1)
+ln -sf "${PLUGIN_DIR%/}/AGENTS.md" ~/.claude/CLAUDE.md
 ```
 
-### 验证安装
+### 验证
 
 ```bash
-# Claude Code
+# 查看已安装插件
 claude plugin list
 # 应看到 triton-op-generator@cannbot ✔ enabled
 
-# OpenCode
-opencode agent list
-# 应看到 triton-op-generator
+# 验证 CLAUDE.md 已正确链接
+ls -la ~/.claude/CLAUDE.md
+# 应显示为符号链接，指向插件缓存目录下的 AGENTS.md
 ```
-
-### 安装路径说明
-
-| 工具 | 安装路径 | 说明 |
-|------|---------|------|
-| Claude | `.claude/skills/` + `CLAUDE.md` | Skills 通过 symlink 安装，CLAUDE.md 加载到会话上下文 |
-| OpenCode | `.opencode/skills/` + `AGENTS.md` | Skills 通过 symlink 安装，AGENTS.md 加载到会话上下文 |
-| Trae | `.trae/skills/` + `CLAUDE.md` | 仅支持项目级安装 |
-
-## 二、快速上手
 
 ### 启动
 
 ```bash
-# Claude Code
 claude
+```
 
-# OpenCode
+### 更新
+
+```bash
+# install.sh 方式
+cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
+
+# Plugin Marketplace 方式
+claude plugin update triton-op-generator@cannbot
+# 更新后需重新链接 CLAUDE.md（缓存目录可能变化）
+PLUGIN_DIR=$(ls -d ~/.claude/plugins/cache/cannbot/triton-op-generator/*/ 2>/dev/null | sort -V | tail -1)
+ln -sf "${PLUGIN_DIR%/}/AGENTS.md" ~/.claude/CLAUDE.md
+```
+
+---
+
+## OpenCode
+
+### 安装
+
+```bash
+# 1. 克隆仓库
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/triton-op-generator
+
+# 2. 运行安装脚本
+bash install.sh project opencode   # 项目级（默认）
+bash install.sh global opencode    # 全局级
+```
+
+### 验证
+
+```bash
+opencode agent list
+# 应看到 triton-op-generator
+```
+
+### 启动
+
+```bash
 opencode
 ```
+
+### 更新
+
+```bash
+cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
+```
+
+---
+
+## Trae
+
+### 安装
+
+```bash
+# 1. 克隆仓库
+git clone https://gitcode.com/cann/cannbot-skills.git
+cd cannbot-skills/plugins-official/triton-op-generator
+
+# 2. 运行安装脚本（Trae 仅支持项目级安装）
+bash install.sh project trae
+```
+
+### 验证
+
+检查项目目录下是否生成：
+- `.trae/skills/` 目录，包含 5 个 skill 符号链接
+- `CLAUDE.md` 符号链接
+
+### 启动
+
+通过 Trae CLI 或 IDE 启动。
+
+### 更新
+
+```bash
+cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh project trae
+```
+
+---
+
+## 安装路径说明
+
+| 工具 | 安装方式 | 安装路径 | 说明 |
+|------|---------|---------|------|
+| Claude | Plugin Marketplace | `~/.claude/skills/` + 手动 `~/.claude/CLAUDE.md` | 技能自动安装，需手动链接 AGENTS.md |
+| Claude | install.sh | `.claude/skills/` + `CLAUDE.md` | 一键完成，skills 和 CLAUDE.md 自动配置 |
+| OpenCode | install.sh | `.opencode/skills/` + `AGENTS.md` | Skills 通过 symlink 安装，AGENTS.md 自动配置 |
+| Trae | install.sh | `.trae/skills/` + `CLAUDE.md` | 仅支持项目级安装 |
+
+> **注意**：`claude plugin install` 仅安装技能（skills），不会自动创建 `CLAUDE.md`。因为 Claude Code 插件系统当前不支持安装后钩子（post-install hook），所以需要手动执行 `ln -s` 命令链接 `AGENTS.md`。
+
+---
+
+## 快速上手
 
 ### 生成算子示例
 
@@ -122,7 +199,9 @@ op_{op_name}_{timestamp}_{rid}/
 └── report.md                             # 最终报告
 ```
 
-## 三、可用技能
+---
+
+## 可用技能
 
 | Skill | 用途 | 触发阶段 |
 |-------|------|---------|
@@ -132,7 +211,9 @@ op_{op_name}_{timestamp}_{rid}/
 | `triton-op-verifier` | 验证代码正确性（精度比对）和性能测试 | Phase 3 / Phase 4 |
 | `triton-latency-optimizer` | 逐步优化 Triton 代码性能 | Phase 4 |
 
-## 四、输入模式说明
+---
+
+## 输入模式说明
 
 ### 模式 A：直接描述生成
 
@@ -141,11 +222,11 @@ op_{op_name}_{timestamp}_{rid}/
 2. 设计算法草图
 3. 生成并验证代码
 
-### 模式 B：标准 KernelBench（单 case / 多 case）
+### 模式 B：标准 torch文件（单 case / 多 case）
 
 用户提供算子描述文件，系统调用 `triton-task-extractor` skill：
-- **单 case**：`.py` 文件含 `get_inputs()`，返回单组输入
-- **多 case**：`.py` 文件含 `get_input_groups()`，同目录有同名 `.json`
+- **单 case**：`.py` 文件可包含 `get_inputs()`，返回单组输入
+- **多 case**：`.py` 文件可包含 `get_input_groups()`，同目录有同名 `.json`
 
 ### 模式 C：GPU Kernel 输入模式
 
@@ -154,7 +235,9 @@ op_{op_name}_{timestamp}_{rid}/
 2. 提取输入数据
 3. 生成 Ascend Triton 等价实现
 
-## 五、断点续跑与恢复
+---
+
+## 断点续跑与恢复
 
 | 场景 | 使用方式 |
 |------|---------|
@@ -162,7 +245,9 @@ op_{op_name}_{timestamp}_{rid}/
 | 重新生成 | 再次输入相同需求，系统会创建新的工作目录 |
 | 查看迭代记录 | 查看 `output/iter_{N}/` 和 `output/opt_iter_{N}/` 目录 |
 
-## 六、常见问题
+---
+
+## 常见问题
 
 ### Q: 如何查看帮助信息？
 
@@ -174,27 +259,6 @@ bash install.sh --help
 
 - **项目级**：适合多项目开发，每个项目可以有不同配置
 - **全局**：适合单一项目，全局生效
-
-### Q: 如何更新？
-
-```bash
-# Claude Code
-claude plugin update triton-op-generator@cannbot
-
-# OpenCode (install.sh 方式)
-cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
-```
-
-### Q: Triton-Ascend 和 PyPTO / Kernel 直调模式如何选择？
-
-| 场景 | 推荐模式 |
-|------|---------|
-| 使用 Triton DSL 快速生成算子 | Triton-Ascend 算子生成 |
-| 使用 PyPTO 框架开发算子 | PyPTO 算子开发 |
-| 使用 Ascend C API 精细控制硬件 | Kernel 直调开发 |
-| 已有 GPU Triton kernel 需迁移到 Ascend | Triton-Ascend 算子生成 |
-| 快速原型验证和批量评测 | Triton-Ascend 算子生成 |
-| 生产级高性能算子（极致优化） | Kernel 直调开发 |
 
 ### Q: 如何指定输出目录？
 
