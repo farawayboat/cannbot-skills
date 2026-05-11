@@ -13,8 +13,7 @@ import os
 import sys
 import re
 import glob
-from datetime import datetime
-from typing import List, Dict, Tuple
+from typing import List, Dict, Optional
 
 class PlogParser:
     """plog 日志解析器"""
@@ -114,7 +113,7 @@ class PlogParser:
         return "\n".join(summary_lines)
 
 
-def find_latest_plog() -> str | None:
+def find_latest_plog() -> Optional[str]:
     """查找最新的 plog 文件"""
     log_dir = os.path.expanduser("~/ascend/log/debug/plog")
     if not os.path.exists(log_dir):
