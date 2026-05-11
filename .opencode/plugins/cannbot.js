@@ -179,17 +179,22 @@ const loadAllDeps = () => {
   let skills = [];
 
   // Scan all team directories for agents (post-cd5b220 architecture)
+  // Also check for AGENTS.md (v2.0+ direct execution mode)
   try {
     const teams = fs.readdirSync(TEAMS_DIR).filter(d => {
       const agentsDir = path.join(TEAMS_DIR, d, 'agents');
-      return fs.existsSync(agentsDir) && fs.statSync(agentsDir).isDirectory();
+      const agentsMd = path.join(TEAMS_DIR, d, 'AGENTS.md');
+      return (fs.existsSync(agentsDir) && fs.statSync(agentsDir).isDirectory())
+        || fs.existsSync(agentsMd);
     });
     for (const team of teams) {
       const teamAgentsDir = path.join(TEAMS_DIR, team, 'agents');
-      const teamAgents = fs.readdirSync(teamAgentsDir)
-        .filter(f => f.endsWith('.md'))
-        .map(f => f.replace(/\.md$/, ''));
-      agents = agents.concat(teamAgents);
+      if (fs.existsSync(teamAgentsDir) && fs.statSync(teamAgentsDir).isDirectory()) {
+        const teamAgents = fs.readdirSync(teamAgentsDir)
+          .filter(f => f.endsWith('.md'))
+          .map(f => f.replace(/\.md$/, ''));
+        agents = agents.concat(teamAgents);
+      }
     }
     agents = [...new Set(agents)];
   } catch (e) {
@@ -225,9 +230,12 @@ const resolveTeam = (teamName) => {
   if (!fs.existsSync(teamDir)) {
     let available = [];
     try {
-      available = fs.readdirSync(TEAMS_DIR).filter(
-        d => fs.existsSync(path.join(TEAMS_DIR, d, 'AGENTS.md'))
-      );
+      available = fs.readdirSync(TEAMS_DIR).filter(d => {
+        const agentsDir = path.join(TEAMS_DIR, d, 'agents');
+        const agentsMd = path.join(TEAMS_DIR, d, 'AGENTS.md');
+        return (fs.existsSync(agentsDir) && fs.statSync(agentsDir).isDirectory())
+          || fs.existsSync(agentsMd);
+      });
     } catch { /* ignore */ }
     warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
     return null;
@@ -444,6 +452,9 @@ const parseAgentMd = (filePath) => {
  *   1. teamDir/agents/ (specific team, post-cd5b220 architecture)
  *   2. SHARED_AGENTS_DIR/ (legacy shared pool)
  *   3. Scan all team directories (all mode, when teamDir is null)
+ *
+ * Note: For v2.0+ teams using AGENTS.md direct execution mode, this function
+ * returns empty since agents are no longer used.
  */
 const buildAgentConfigs = (depAgents, teamDir) => {
   const agents = {};
@@ -667,11 +678,10 @@ All relative references in this document resolve to absolute paths:
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
   } else if (teamName === 'triton-op-generator') {
     orchestratorIdentity = 'Triton-Ascend Operator Code Generation Orchestrator';
-    const agentsDir = path.join(teamDir, 'agents');
 
     pathGuide += `
 All relative references in this document resolve to absolute paths:
-- \`agents/\` → \`${agentsDir}/\`
+- \`AGENTS.md\` → \`${agentsMdPath}\`
 
 Paths starting with \`triton_ascend_output/\` are relative to the user's current working directory.`;
   } else {
@@ -700,7 +710,6 @@ All \`workflows/\` references in this document resolve to absolute paths:
   const toolMapping = `## Tool Mapping for OpenCode
 
 When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
-- Subagent dispatch → Use OpenCode's \`@mention\` system (${agentMentions || 'see agents/ directory'})
 - \`Read\`, \`Write\`, \`Edit\`, \`Bash\` → Your native tools
 - \`skill\` tool → OpenCode's native \`skill\` tool`;
 
@@ -719,7 +728,7 @@ When you see relative paths like \`pypto/...\` in the skill docs:
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
 No external repositories are required for the triton-op-generator team.
-All skills and agents are self-contained within the plugin.`;
+All skills are self-contained within the plugin.`;
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 

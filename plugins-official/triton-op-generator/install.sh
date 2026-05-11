@@ -27,8 +27,9 @@ VERSION="1.0.0"
 # --- Plugin-specific filters ---
 # Skill whitelist (space-separated list) - all skills bundled with this plugin
 INCLUDED_SKILLS="triton-task-extractor triton-op-designer triton-op-coding triton-op-verifier triton-latency-optimizer"
-# Agent whitelist (shell pattern)
-INCLUDED_AGENT_PATTERN="triton-op-generator*"
+
+# Source agent file (used as CLAUDE.md / AGENTS.md source)
+SOURCE_AGENT_FILE="AGENTS.md"
 
 show_banner() {
   echo ""
@@ -67,14 +68,17 @@ Examples:
   install.sh project trae          # Project-level, Trae
 
 Installation paths:
-  Claude:   .claude/{skills,agents}/    (per-item symlinks auto-created)
-  OpenCode: .opencode/{skills,agents}/  (auto-discovered)
-  Trae:     .trae/{skills,agents}/      (project-level only)
+  Claude:   .claude/skills/ + CLAUDE.md    (per-item symlinks auto-created)
+  OpenCode: .opencode/skills/ + AGENTS.md  (auto-discovered)
+  Trae:     .trae/skills/ + CLAUDE.md      (project-level only)
 
 After installation, launch directly:
   Claude:   claude
   OpenCode: opencode
   Trae:     通过 CLI 或 IDE 启动
+
+Note: This plugin uses CLAUDE.md/AGENTS.md for direct in-session execution.
+      All phases will be visible in real-time during execution.
 EOF
 }
 
@@ -83,7 +87,6 @@ TOOL="claude"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_ROOT="$SCRIPT_DIR"
-LOCAL_AGENT_ROOT="$PLUGIN_ROOT/agents"
 LOCAL_SKILL_ROOT="$PLUGIN_ROOT/../../ops"
 
 for arg in "$@"; do
@@ -96,7 +99,7 @@ for arg in "$@"; do
     esac
 done
 
-# Determine config root directory
+# Determine config root directory and target md filename
 if [ "$LEVEL" = "global" ]; then
     if [ "$TOOL" = "opencode" ]; then
         CONFIG_ROOT="$HOME/.config/opencode"
@@ -116,12 +119,20 @@ else
     fi
 fi
 
+# Determine target md filename based on tool
+if [ "$TOOL" = "opencode" ]; then
+    TARGET_MD_NAME="AGENTS.md"
+else
+    TARGET_MD_NAME="CLAUDE.md"
+fi
+
 BRAND_DIR="$CONFIG_ROOT"
 
 show_banner
 echo "  Tool:      $TOOL"
 echo "  Level:     $LEVEL"
 echo "  Path:      $CONFIG_ROOT"
+echo "  MD File:   $TARGET_MD_NAME"
 echo ""
 
 # --- Step 0: Confirmation before installation ---
@@ -138,17 +149,12 @@ for skill_entry in "$LOCAL_SKILL_ROOT"/*; do
     SKILL_COUNT=$((SKILL_COUNT + 1))
 done
 
-# Collect agents to install (from local agents/)
-AGENTS_TO_INSTALL=""
-AGENT_COUNT=0
-for agent_entry in "$LOCAL_AGENT_ROOT"/*; do
-    [ -e "$agent_entry" ] || continue
-    name=$(basename "$agent_entry")
-    base="${name%.md}"
-    [[ "$base" != $INCLUDED_AGENT_PATTERN ]] && continue
-    AGENTS_TO_INSTALL="$AGENTS_TO_INSTALL $name"
-    AGENT_COUNT=$((AGENT_COUNT + 1))
-done
+# Check if source agent file exists
+SOURCE_AGENT_PATH="$PLUGIN_ROOT/$SOURCE_AGENT_FILE"
+AGENT_FILE_EXISTS=false
+if [ -f "$SOURCE_AGENT_PATH" ]; then
+    AGENT_FILE_EXISTS=true
+fi
 
 # Display installation plan
 echo ""
@@ -168,27 +174,25 @@ if [ "$SKILL_COUNT" -gt 0 ]; then
     echo ""
 fi
 
-if [ "$AGENT_COUNT" -gt 0 ]; then
-    echo -e "${CYAN}Agents (${AGENT_COUNT} 项)：${NC}"
-    for name in $AGENTS_TO_INSTALL; do
-        target="$BRAND_DIR/agents/$name"
-        if [ -e "$target" ] || [ -L "$target" ]; then
-            echo -e "  ${YELLOW}$name${NC}"
-        else
-            echo -e "  ${GREEN}$name${NC}"
-        fi
-    done
+if [ "$AGENT_FILE_EXISTS" = true ]; then
+    echo -e "${CYAN}${TARGET_MD_NAME} (1 项)：${NC}"
+    target="$BRAND_DIR/$TARGET_MD_NAME"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        echo -e "  ${YELLOW}${TARGET_MD_NAME}${NC}"
+    else
+        echo -e "  ${GREEN}${TARGET_MD_NAME}${NC}"
+    fi
     echo ""
 fi
 
-echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills/agents${NC}"
+echo -e "${BOLD}${YELLOW}注意：仅替换上述白名单内的内容，不影响其他已存在的 skills${NC}"
 echo ""
 ok "开始安装..."
 echo ""
 
 # --- Step 1: Create directory + per-item symlinks ---
 step "[1/3] Setting up plugin directory..."
-mkdir -p "$BRAND_DIR/skills" "$BRAND_DIR/agents"
+mkdir -p "$BRAND_DIR/skills"
 
 # Skills: per-item symlinks for all tools (claude/opencode/trae)
 # Pre-clean existing skill symlinks (only whitelist items)
@@ -212,37 +216,23 @@ for skill_entry in "$LOCAL_SKILL_ROOT"/*; do
 done
 ok "Skills: $skill_link_count linked"
 
-# Agents: per-item symlinks
-# Pre-clean existing agent symlinks (only whitelist items)
-for agent_entry in "$LOCAL_AGENT_ROOT"/*; do
-    [ -e "$agent_entry" ] || continue
-    name=$(basename "$agent_entry")
-    base="${name%.md}"
-    [[ "$base" != $INCLUDED_AGENT_PATTERN ]] && continue
-    target="$BRAND_DIR/agents/$name"
+# CLAUDE.md / AGENTS.md: symlink to source agent file
+if [ "$AGENT_FILE_EXISTS" = true ]; then
+    target="$BRAND_DIR/$TARGET_MD_NAME"
     if [ -e "$target" ] || [ -L "$target" ]; then
         rm -rf "$target"
     fi
-done
-
-agent_link_count=0
-for agent_entry in "$LOCAL_AGENT_ROOT"/*; do
-    [ -e "$agent_entry" ] || continue
-    name=$(basename "$agent_entry")
-    base="${name%.md}"
-    [[ "$base" != $INCLUDED_AGENT_PATTERN ]] && continue
-    ln -sfn "$(realpath "$agent_entry")" "$BRAND_DIR/agents/$name"
-    agent_link_count=$((agent_link_count + 1))
-done
-ok "Agents: $agent_link_count linked"
+    ln -sfn "$(realpath "$SOURCE_AGENT_PATH")" "$BRAND_DIR/$TARGET_MD_NAME"
+    ok "${TARGET_MD_NAME}: linked (from ${SOURCE_AGENT_FILE})"
+fi
 
 # Clean broken symlinks (left over from earlier runs / renamed entries)
 for link in "$BRAND_DIR/skills"/*; do
     [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
 done
-for link in "$BRAND_DIR/agents"/*; do
-    [ -L "$link" ] && [ ! -e "$link" ] && rm "$link"
-done
+if [ -L "$BRAND_DIR/$TARGET_MD_NAME" ] && [ ! -e "$BRAND_DIR/$TARGET_MD_NAME" ]; then
+    rm "$BRAND_DIR/$TARGET_MD_NAME"
+fi
 echo ""
 
 # --- Step 2: Health check + manifest ---
@@ -250,7 +240,7 @@ step "[2/3] Running health check..."
 health_ok=true
 health_errors=""
 
-for sub in skills agents; do
+for sub in skills; do
   target="$BRAND_DIR/$sub"
   if [ -d "$target" ]; then
     count=$(ls -d "$target"/* 2>/dev/null | wc -l)
@@ -261,19 +251,20 @@ for sub in skills agents; do
   fi
 done
 
+# Check CLAUDE.md / AGENTS.md
+if [ "$AGENT_FILE_EXISTS" = true ]; then
+    if [ ! -e "$BRAND_DIR/$TARGET_MD_NAME" ]; then
+        health_errors="${health_errors}\n  ${RED}✗${NC} ${TARGET_MD_NAME} missing"
+        health_ok=false
+    fi
+fi
+
 # Generate brand manifest
 MANIFEST="$CONFIG_ROOT/triton-op-generator-manifest.json"
 
 SKILLS_JSON="[]"
 if [ -d "$BRAND_DIR/skills" ]; then
   SKILLS_JSON=$(ls -d "$BRAND_DIR/skills"/* 2>/dev/null | while read d; do
-    basename "$d"
-  done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
-fi
-
-AGENTS_JSON="[]"
-if [ -d "$BRAND_DIR/agents" ]; then
-  AGENTS_JSON=$(ls -d "$BRAND_DIR/agents"/* 2>/dev/null | while read d; do
     basename "$d"
   done | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" 2>/dev/null || echo "[]")
 fi
@@ -286,7 +277,7 @@ cat > "$MANIFEST" << MANIFEST_EOF
   "level": "$LEVEL",
   "tool": "$TOOL",
   "installed_skills": $SKILLS_JSON,
-  "installed_agents": $AGENTS_JSON,
+  "installed_md_file": "$TARGET_MD_NAME",
   "brand_dir": "$CONFIG_ROOT",
   "install_time": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 }
@@ -310,12 +301,14 @@ echo ""
 echo -e "  ${BOLD}Quick Start:${NC}"
 if [ "$TOOL" = "opencode" ]; then
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}opencode${NC}"
-  echo -e "  ${CYAN}2.${NC} 调用 agent: ${GREEN}${BOLD}@triton-op-generator 帮我实现 softmax 算子，arch=ascend910b1${NC}"
+  echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
 elif [ "$TOOL" = "trae" ]; then
   echo -e "  ${CYAN}1.${NC} 通过 CLI/IDE 启动${NC}"
-  echo -e "  ${CYAN}2.${NC} 调用 agent: ${GREEN}${BOLD}@triton-op-generator 帮我实现 softmax 算子，arch=ascend910b1${NC}"
+  echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
 else
   echo -e "  ${CYAN}1.${NC} 启动 CLI: ${GREEN}claude${NC}"
-  echo -e "  ${CYAN}2.${NC} 调用 agent: ${GREEN}${BOLD}@triton-op-generator 帮我实现 softmax 算子，arch=ascend910b1${NC}"
+  echo -e "  ${CYAN}2.${NC} 直接输入需求: ${GREEN}${BOLD}生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1${NC}"
 fi
+echo ""
+echo -e "  ${DIM}Note: 所有执行阶段将在当前会话中实时显示${NC}"
 echo ""

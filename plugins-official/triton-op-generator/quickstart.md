@@ -12,10 +12,10 @@ CANNBot Triton-Ascend 算子生成模式适用于通过 Triton DSL 开发高性�
 
 ```bash
 # 注册 marketplace（首次，GitCode 仓库需完整 URL）
-/plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
+claude plugin marketplace add https://gitcode.com/cann/cannbot-skills.git
 
 # 安装插件
-/plugin install triton-op-generator@cannbot
+claude plugin install triton-op-generator@cannbot
 ```
 
 **备选：install.sh 脚本**
@@ -50,6 +50,14 @@ opencode agent list
 # 应看到 triton-op-generator
 ```
 
+### 安装路径说明
+
+| 工具 | 安装路径 | 说明 |
+|------|---------|------|
+| Claude | `.claude/skills/` + `CLAUDE.md` | Skills 通过 symlink 安装，CLAUDE.md 加载到会话上下文 |
+| OpenCode | `.opencode/skills/` + `AGENTS.md` | Skills 通过 symlink 安装，AGENTS.md 加载到会话上下文 |
+| Trae | `.trae/skills/` + `CLAUDE.md` | 仅支持项目级安装 |
+
 ## 二、快速上手
 
 ### 启动
@@ -64,21 +72,21 @@ opencode
 
 ### 生成算子示例
 
-在交互界面中输入算子生成需求，CANNBot 会自动启动 6 阶段工作流：
+在交互界面中直接输入算子生成需求，CANNBot 会在当前会话中逐步执行 6 阶段工作流，**所有中间过程实时可见**：
 
 **示例 1：直接描述生成**
 ```
-@"triton-op-generator (agent)" 生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/。
+生成一个 Triton-Ascend 框架的 softmax 算子实现，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
 ```
 
 **示例 2：基于现有算子描述文件**
 ```
-@"triton-op-generator (agent)" 生成 Triton-Ascend 框架的算子，算子描述文件为 /path/NMS.py，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
+生成 Triton-Ascend 框架的算子，算子描述文件为 /path/NMS.py，ASCEND_RT_VISIBLE_DEVICES=1，请将结果输出到 /path/output/
 ```
 
 ### 核心工作流
 
-采用 6 阶段流水线，确保算子生成质量：
+采用 6 阶段流水线，确保算子生成质量。所有阶段在当前会话中**实时显示**：
 
 ```
 Phase 0: 参数确认 → Phase 1: 任务构建 → Phase 2: 算法设计
@@ -86,7 +94,7 @@ Phase 0: 参数确认 → Phase 1: 任务构建 → Phase 2: 算法设计
     → Phase 5: 输出报告 → Phase 6: 会话导出
 ```
 
-各阶段通过门禁校验后才能进入下一阶段。支持迭代修复和自动优化，详见 agents/triton-op-generator.md。
+各阶段通过门禁校验后才能进入下一阶段。支持迭代修复和自动优化，详见工作流指令文档（Claude 为 `CLAUDE.md`，OpenCode 为 `AGENTS.md`）。
 
 ### 产出物示例
 
@@ -124,28 +132,24 @@ op_{op_name}_{timestamp}_{rid}/
 | `triton-op-verifier` | 验证代码正确性（精度比对）和性能测试 | Phase 3 / Phase 4 |
 | `triton-latency-optimizer` | 逐步优化 Triton 代码性能 | Phase 4 |
 
-| Agent | 用途 | 负责阶段 |
-|-------|------|---------|
-| `triton-op-generator` | 端到端编排所有阶段 | Phase 0-6 |
-
 ## 四、输入模式说明
 
 ### 模式 A：直接描述生成
 
-用户直接描述算子需求（如"生成 softmax 算子"），Agent 自动：
+用户直接描述算子需求（如"生成 softmax 算子"），系统在当前会话中自动：
 1. 构建任务描述文件（`{op_name}.py`）
 2. 设计算法草图
 3. 生成并验证代码
 
 ### 模式 B：标准 KernelBench（单 case / 多 case）
 
-用户提供算子描述文件，Agent 调用 `triton-task-extractor` skill：
+用户提供算子描述文件，系统调用 `triton-task-extractor` skill：
 - **单 case**：`.py` 文件含 `get_inputs()`，返回单组输入
 - **多 case**：`.py` 文件含 `get_input_groups()`，同目录有同名 `.json`
 
 ### 模式 C：GPU Kernel 输入模式
 
-用户提供 GPU Triton kernel 源码（含 `@triton.jit`），Agent 自动检测并：
+用户提供 GPU Triton kernel 源码（含 `@triton.jit`），系统自动检测并：
 1. 构建 `Model` 类（返回预存 GPU 输出或手写 PyTorch 参考实现）
 2. 提取输入数据
 3. 生成 Ascend Triton 等价实现
@@ -155,7 +159,7 @@ op_{op_name}_{timestamp}_{rid}/
 | 场景 | 使用方式 |
 |------|---------|
 | 查看历史结果 | 查看工作目录下的 `summary.json` 和 `report.md` |
-| 重新生成 | 再次输入相同需求，Agent 会创建新的工作目录 |
+| 重新生成 | 再次输入相同需求，系统会创建新的工作目录 |
 | 查看迭代记录 | 查看 `output/iter_{N}/` 和 `output/opt_iter_{N}/` 目录 |
 
 ## 六、常见问题
@@ -175,7 +179,7 @@ bash install.sh --help
 
 ```bash
 # Claude Code
-/plugin update triton-op-generator@cannbot
+claude plugin update triton-op-generator@cannbot
 
 # OpenCode (install.sh 方式)
 cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
@@ -201,14 +205,14 @@ cd cannbot-skills/plugins-official/triton-op-generator && bash install.sh
 
 ### Q: 如何指定目标设备？
 
-Agent 会自动检测 NPU 设备（通过 `npu-smi info`）。如需指定特定设备：
+系统会自动检测 NPU 设备（通过 `npu-smi info`）。如需指定特定设备：
 ```bash
 export ASCEND_RT_VISIBLE_DEVICES=1
 ```
 
 ### Q: 验证失败怎么办？
 
-Agent 会自动进入迭代修复循环（最多 5 轮）：
+系统会自动进入迭代修复循环（最多 5 轮），所有修复过程**实时显示**：
 1. 分析错误类型（A 类-代码逻辑 / B 类-环境 / C 类-重复失败）
 2. 根据错误信息针对性修复
 3. 重新验证
@@ -217,7 +221,7 @@ Agent 会自动进入迭代修复循环（最多 5 轮）：
 
 ### Q: 性能优化做了什么？
 
-Phase 4 会自动尝试以下优化（按严格顺序，每次只试一个）：
+Phase 4 会自动尝试以下优化（按严格顺序，每次只试一个），所有尝试**实时显示**：
 - 向量化加载（tl.arange 替代标量访问）
 - Grid 并行度优化（匹配物理核数）
 - 内存访问模式优化（连续轴向量化）

@@ -110,7 +110,7 @@ bash install.sh global opencode
 
 ### 3. Restart OpenCode
 
-Restart OpenCode to load the new skills and agents.
+Restart OpenCode to load the new skills and AGENTS.md.
 
 ## Verify Installation
 
@@ -167,9 +167,10 @@ git clone https://gitcode.com/cann/asc-devkit.git asc-devkit
 ### Tool mapping
 
 When AGENTS.md references Claude Code concepts, use OpenCode equivalents:
-- Subagent dispatch → `@agent-name`（具体名称取决于安装的 team）
 - `Read`, `Write`, `Edit`, `Bash` → Your native tools
 - `skill` tool → OpenCode's native `skill` tool
+
+Note: The `triton-op-generator` team uses direct execution mode (AGENTS.md loaded into session context) instead of subagent dispatch. All workflow phases execute directly in the current session with real-time output visibility.
 
 ## Getting Help
 
