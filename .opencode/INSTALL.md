@@ -54,16 +54,6 @@ opencode plugin cannbot@git+https://gitcode.com/cann/cannbot-skills.git -g
 }
 ```
 
-**仅安装 TileLang 算子开发（社区）**：
-
-```json
-{
-  "plugin": [
-    ["cannbot@git+https://gitcode.com/cann/skills.git", {"team": "tilelang-op-orchestrator"}]
-  ]
-}
-```
-
 Available teams:
 
 | Team | Description | Agents | Skills |
@@ -71,7 +61,6 @@ Available teams:
 | `all` | 安装全部 | 8 | 25 |
 | `ops-direct-invoke`（默认） | Ascend C Kernel 直调开发 | 3 | 11 |
 | `pypto-op-orchestrator` | PyPTO 算子开发 | 3 | 8 |
-| `tilelang-op-orchestrator`（community） | TileLang 算子开发 | 0 | 5 |
 
 ### Step 3: Restart OpenCode
 
@@ -101,13 +90,6 @@ cd ~/.config/opencode/cannbot/plugins-official/pypto-op-orchestrator
 bash init.sh global opencode
 ```
 
-**TileLang operator development (community)**:
-
-```bash
-cd ~/.config/opencode/cannbot/plugins-community/tilelang-op-orchestrator
-bash init.sh global opencode
-```
-
 ### 3. Restart OpenCode
 
 Restart OpenCode to load the new skills and agents.
@@ -120,7 +102,7 @@ After restarting OpenCode, ask:
 你有哪些 skills？
 ```
 
-You should see team-specific skills listed (e.g., `ascendc-*` for ops-direct-invoke, `pypto-*` for pypto-op-orchestrator, `tilelang-*` for tilelang-op-orchestrator).
+You should see team-specific skills listed (e.g., `ascendc-*` for ops-direct-invoke, `pypto-*` for pypto-op-orchestrator).
 
 You can also verify by asking:
 

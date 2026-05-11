@@ -9,7 +9,6 @@
  *   ["cannbot@..."]                                        — install ops-direct-invoke only (default)
  *   ["cannbot@...", {"team": "ops-direct-invoke"}]         — install only this team's deps
  *   ["cannbot@...", {"team": "pypto-op-orchestrator"}]     — install only this team's deps
- *   ["cannbot@...", {"team": "tilelang-op-orchestrator"}]  — install only this team's deps
  *
  * Each team declares its agents in .claude-plugin/plugin.json:
  *   { "agents": ["./agents/name.md"], "dependencies": ["skills-plugin-name"] }
@@ -21,7 +20,7 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
-import { execFile, spawn } from 'child_process';
+import { execFile } from 'child_process';
 import { promisify } from 'util';
 
 const execFileAsync = promisify(execFile);
@@ -60,7 +59,7 @@ const warn = (msg) => {
  *   3. $HOME/.cache/cannbot
  *   4. os.tmpdir()/cannbot  (last-resort fallback for exotic envs)
  *
- * Each team gets its own subdirectory: <root>/<team>/{asc-devkit,pypto,tilelang-ascend}.
+ * Each team gets its own subdirectory: <root>/<team>/{asc-devkit,pypto}.
  */
 const cannbotDataRoot = () => {
   const override = process.env.CANNBOT_DATA_DIR;
@@ -215,29 +214,25 @@ const resolveTeam = (teamName) => {
     warn(`invalid team name "${teamName}" — expected [A-Za-z0-9][A-Za-z0-9_.-]{0,63}`);
     return null;
   }
-  // Search each teams root (plugins-official, plugins-community) in order.
-  for (const teamsDir of TEAMS_DIRS) {
-    const teamDir = path.join(teamsDir, teamName);
-    // Defense-in-depth: ensure resolved path stays under this teams root.
-    const resolved = path.resolve(teamDir);
-    const teamsRoot = path.resolve(teamsDir) + path.sep;
-    if (!(resolved + path.sep).startsWith(teamsRoot)) {
-      warn(`team path "${teamName}" escapes teams root`);
-      continue;
-    }
-    if (fs.existsSync(teamDir)) return teamDir;
+  const teamDir = path.join(TEAMS_DIR, teamName);
+  // Defense-in-depth: ensure resolved path stays under TEAMS_DIR.
+  const resolved = path.resolve(teamDir);
+  const teamsRoot = path.resolve(TEAMS_DIR) + path.sep;
+  if (!(resolved + path.sep).startsWith(teamsRoot)) {
+    warn(`team path "${teamName}" escapes teams root`);
+    return null;
   }
-  // Not found: collect available team names across all teams dirs for the warning.
-  const available = [];
-  for (const teamsDir of TEAMS_DIRS) {
+  if (!fs.existsSync(teamDir)) {
+    let available = [];
     try {
-      for (const d of fs.readdirSync(teamsDir)) {
-        if (fs.existsSync(path.join(teamsDir, d, 'AGENTS.md'))) available.push(d);
-      }
+      available = fs.readdirSync(TEAMS_DIR).filter(
+        d => fs.existsSync(path.join(TEAMS_DIR, d, 'AGENTS.md'))
+      );
     } catch { /* ignore */ }
+    warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
+    return null;
   }
-  warn(`Team "${teamName}" not found. Available: ${available.join(', ')}`);
-  return null;
+  return teamDir;
 };
 
 /**
@@ -528,7 +523,7 @@ const isStaleLock = (lockFile) => {
   return false;
 };
 
-const cloneRepo = async (url, dstDir, opts = {}) => {
+const cloneRepo = async (url, dstDir) => {
   // Fast path: already a usable clone.
   if (isUsableClone(dstDir)) return true;
 
@@ -572,32 +567,12 @@ const cloneRepo = async (url, dstDir, opts = {}) => {
   }
 
   try {
-    const args = ['clone'];
-    if (opts.logFile) args.push('--progress');
-    else args.push('--quiet');
-    if (!opts.fullDepth) args.push('--depth', '1', '--single-branch');
-    if (opts.recursive) {
-      args.push('--recurse-submodules');
-      if (!opts.fullDepth) args.push('--shallow-submodules');
-    }
-    args.push(url, dstDir);
-    const timeout = opts.timeoutMs || 120000;
-    if (opts.logFile) {
-      const fd = fs.openSync(opts.logFile, 'a');
-      try {
-        fs.writeSync(fd, `\n=== ${new Date().toISOString().replace('T', ' ').slice(0, 19)} clone start ===\n`);
-        await new Promise((resolve, reject) => {
-          const child = spawn('git', args, { stdio: ['ignore', fd, fd], timeout });
-          child.on('error', reject);
-          child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`git clone exited code=${code} signal=${signal}`)));
-        });
-        fs.writeSync(fd, `=== ${new Date().toISOString().replace('T', ' ').slice(0, 19)} clone end ===\n`);
-      } finally {
-        try { fs.closeSync(fd); } catch { /* ignore */ }
-      }
-    } else {
-      await execFileAsync('git', args, { timeout });
-    }
+    await execFileAsync('git', [
+      'clone', '--quiet',
+      '--depth', '1',
+      '--single-branch',
+      url, dstDir,
+    ], { timeout: 120000 });
   } catch (e) {
     warn(`git clone ${url} failed: ${e.message}`);
     rmRfQuiet(dstDir);
@@ -663,95 +638,6 @@ const ensurePyptoRepo = async (teamName) => {
 };
 
 /**
- * Lazily ensure TileLang-Ascend source repo is cloned.
- * Only applicable to teams that use TileLang (e.g., tilelang-op-orchestrator).
- * Resolves to the tilelang-ascend dir on success, null on failure.
- */
-const TILELANG_LOCK_STALE_MS = 2 * 60 * 60 * 1000;
-
-const isTileLangReady = (tilelangDir, teamName) => {
-  const doneFile = path.join(teamCacheDir(teamName), '.tilelang-installed');
-  return fs.existsSync(doneFile)
-    && fs.existsSync(path.join(tilelangDir, '.git', 'HEAD'))
-    && fs.existsSync(path.join(tilelangDir, 'install_ascend.sh'));
-};
-
-const ensureTileLangAuto = (teamName) => {
-  const teamCache = teamCacheDir(teamName);
-  const tilelangDir = path.join(teamCache, 'tilelang-ascend');
-  const doneFile = path.join(teamCache, '.tilelang-installed');
-  const lockDir = path.join(teamCache, '.tilelang-installing.lock');
-  const logFile = path.join(teamCache, '.tilelang-install.log');
-
-  if (isTileLangReady(tilelangDir, teamName)) return 'done';
-
-  if (fs.existsSync(lockDir)) {
-    let mtimeMs = 0;
-    try { mtimeMs = fs.statSync(lockDir).mtimeMs; } catch { /* ignore */ }
-    if (Date.now() - mtimeMs > TILELANG_LOCK_STALE_MS) {
-      try { fs.rmSync(lockDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    } else {
-      return 'installing';
-    }
-  }
-
-  try { fs.mkdirSync(teamCache, { recursive: true }); } catch { /* ignore */ }
-  try { fs.mkdirSync(lockDir); }
-  catch { return 'installing'; }
-
-  const script = `set +e
-echo ""
-echo "=== $(date '+%F %T') tilelang-auto start ==="
-rm -rf "$TILELANG_DIR" 2>/dev/null
-echo "[1/2] git clone --recursive"
-git clone --progress --recursive https://github.com/tile-ai/tilelang-ascend.git "$TILELANG_DIR"
-clone_status=$?
-if [ "$clone_status" != "0" ]; then
-  echo "=== $(date '+%F %T') clone failed (status=$clone_status) ==="
-  rm -rf "$LOCK_DIR"
-  exit "$clone_status"
-fi
-cd "$TILELANG_DIR" || { rm -rf "$LOCK_DIR"; exit 1; }
-echo "[2/2] bash install_ascend.sh"
-bash install_ascend.sh
-status=$?
-echo "=== $(date '+%F %T') tilelang-auto end (status=$status) ==="
-if [ "$status" = "0" ]; then touch "$DONE_FILE"; fi
-rm -rf "$LOCK_DIR"
-exit "$status"
-`;
-
-  let logFd;
-  try {
-    logFd = fs.openSync(logFile, 'a');
-    const child = spawn('bash', ['-c', script], {
-      cwd: teamCache,
-      detached: true,
-      stdio: ['ignore', logFd, logFd],
-      env: { ...process.env, TILELANG_DIR: tilelangDir, DONE_FILE: doneFile, LOCK_DIR: lockDir },
-    });
-    child.unref();
-  } catch (e) {
-    try { fs.rmSync(lockDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    warn(`failed to spawn tilelang clone+install: ${e.message}`);
-    return 'failed';
-  } finally {
-    if (logFd !== undefined) {
-      try { fs.closeSync(logFd); } catch { /* ignore */ }
-    }
-  }
-
-  return 'installing';
-};
-
-const ensureTileLangRepo = async (teamName) => {
-  const tilelangDir = path.join(teamCacheDir(teamName), 'tilelang-ascend');
-  const status = ensureTileLangAuto(teamName);
-  if (status === 'failed') return null;
-  return tilelangDir;
-};
-
-/**
  * Build the bootstrap context string for a given team.
  * Mirrors the logic in hooks/session-start (bash version).
  */
@@ -779,57 +665,6 @@ All relative references in this document resolve to absolute paths:
 - \`agents/\` → \`${agentsDir}/\`
 
 Paths starting with \`custom/{op}/\` are relative to the user's current working directory.`;
-  } else if (teamName === 'tilelang-op-orchestrator') {
-    orchestratorIdentity = 'TileLang Operator Development Team';
-    const tilelangDir = path.join(teamCacheDir(teamName), 'tilelang-ascend');
-    // Tilelang skills live in the shared `ops-lab/tilelang/skills` pool, not
-    // under the plugin dir. Point path guide there so skill-doc references
-    // resolve correctly.
-    const skillsDir = path.join(REPO_ROOT, 'ops-lab/tilelang/skills');
-
-    pathGuide += `
-All relative references in this document resolve to absolute paths:
-- \`tilelang-ascend/\` → \`${tilelangDir}/\`
-- \`skills/\` → \`${skillsDir}/\`
-
-Paths starting with \`tilelang-ascend/examples/{operator}/\` are relative to the user's current working directory.`;
-
-    // 探测 install_ascend.sh 当前状态，按状态给 LLM 注入对应的"安装态"指令
-    const installStatus = ensureTileLangAuto(teamName);
-    const logFile = path.join(teamCacheDir(teamName), '.tilelang-install.log');
-    if (installStatus === 'installing') {
-      pathGuide += `
-
-## TileLang-Ascend 安装状态：⏳ 正在后台安装
-
-**强制 instruction**：本次会话开启时，**第一句话必须先告诉用户**：
-> ⏳ 正在安装 tilelang-ascend（首次约 5-15 分钟，含子模块拉取与编译），请耐心等待。
-> 查看进度：\`tail -f ${logFile}\`
-
-在安装完成之前：
-- ❌ 不要执行 \`cd \$TILELANG_DIR\`、不要重复运行 \`install_ascend.sh\`（会与后台进程冲突）
-- ❌ 不要尝试运行 examples 下的脚本（依赖未就绪）
-- ✅ 可以与用户讨论算子设计、查阅 skill 文档、规划方案
-- ✅ 用户重新提问时会重新检查状态；装完后即可正常使用`;
-    } else if (installStatus === 'done') {
-      pathGuide += `
-
-## TileLang-Ascend 安装状态：✅ 已就绪
-- \`install_ascend.sh\` 已成功执行
-- 可正常执行 \`python "\$TILELANG_DIR/examples/<op>/<op>.py"\` 等命令`;
-    } else if (installStatus === 'pending-clone') {
-      pathGuide += `
-
-## TileLang-Ascend 安装状态：⏳ 仓库正在克隆中
-
-仓库还没 clone 完成。第一次拉很慢（含子模块）。等仓库就位后会自动启动 \`bash install_ascend.sh\`。`;
-    } else if (installStatus === 'failed') {
-      pathGuide += `
-
-## TileLang-Ascend 安装状态：⚠️ 安装启动失败
-
-无法启动后台安装（脚本不存在或 spawn 失败）。请告诉用户检查：\`tail ${logFile}\``;
-    }
   } else {
     orchestratorIdentity = 'Ascend C Kernel Development Orchestrator';
     const workflowsDir = path.join(teamDir, 'workflows');
@@ -871,16 +706,6 @@ When AGENTS.md references Claude Code tools, substitute OpenCode equivalents:
 When you see relative paths like \`pypto/...\` in the skill docs:
 - **In Bash tool commands**: prefer \`"$PYPTO_DIR"/...\` over \`pypto/...\`. The CWD has no \`pypto/\` symlink.
 - **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).`;
-  } else if (teamName === 'tilelang-op-orchestrator') {
-    envGuide = `## Environment Variables (auto-injected into every shell call)
-
-- \`$TILELANG_DIR\` → ${path.join(teamCacheDir(teamName), 'tilelang-ascend')} (always set; may point to a path that is still being cloned on first use)
-
-When you see relative paths like \`tilelang-ascend/...\` in the skill docs:
-- **In Bash tool commands**: prefer \`"$TILELANG_DIR"/...\` over \`tilelang-ascend/...\`. The CWD has no \`tilelang-ascend/\` symlink.
-- **In Read/Write/Edit tool file paths**: use the absolute path from the path map above (tools do not expand env vars).
-
-If a command fails because the path doesn't exist yet, \`$CANNBOT_REPO_PENDING\` will be set to the repo name — wait a few seconds and retry.`;
   } else {
     envGuide = `## Environment Variables (auto-injected into every shell call)
 
@@ -1047,10 +872,9 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
     // Back off after a failure so offline / firewalled users don't eat the
     // COLD_CLONE_WAIT_MS penalty on *every* command that references the repo.
     if (Date.now() < _lazyCloneFailedUntil) return null;
-    let ensure;
-    if (contextTeamName === 'pypto-op-orchestrator') ensure = ensurePyptoRepo;
-    else if (contextTeamName === 'tilelang-op-orchestrator') ensure = ensureTileLangRepo;
-    else ensure = ensureAscDevkit;
+    const ensure = contextTeamName === 'pypto-op-orchestrator'
+      ? ensurePyptoRepo
+      : ensureAscDevkit;
     _lazyClonePromise = (async () => {
       try { return Boolean(await ensure(contextTeamName)); }
       catch (e) { warn(`lazy repo setup failed: ${e.message}`); return false; }
@@ -1077,17 +901,13 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
   // devkit is present but the cleanup marker is missing (partially cleaned
   // tree, or a clone made by an older plugin version). Fire-and-forget.
   if (contextTeamDir) {
-    const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
-    const isTileLangTeam = contextTeamName === 'tilelang-op-orchestrator';
     const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
     const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-    const tilelangDir = path.join(teamCacheDir(contextTeamName), 'tilelang-ascend');
-    const needsDevkit = !isPyptoTeam && !isTileLangTeam && (
+    const needsDevkit = contextTeamName !== 'pypto-op-orchestrator' && (
       !isUsableClone(devkitDir) || !fs.existsSync(path.join(devkitDir, CLEAN_MARKER))
     );
-    const needsPypto = isPyptoTeam && !isUsableClone(pyptoDir);
-    const needsTileLang = isTileLangTeam && !isUsableClone(tilelangDir);
-    if (needsDevkit || needsPypto || needsTileLang) ensureTeamRepoLazy();
+    const needsPypto = contextTeamName === 'pypto-op-orchestrator' && !isUsableClone(pyptoDir);
+    if (needsDevkit || needsPypto) ensureTeamRepoLazy();
   }
 
   return {
@@ -1151,27 +971,19 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       if (!contextTeamDir) return;
       const devkitDir = path.join(teamCacheDir(contextTeamName), 'asc-devkit');
       const pyptoDir = path.join(teamCacheDir(contextTeamName), 'pypto');
-      const tilelangDir = path.join(teamCacheDir(contextTeamName), 'tilelang-ascend');
 
       const isPyptoTeam = contextTeamName === 'pypto-op-orchestrator';
-      const isTileLangTeam = contextTeamName === 'tilelang-op-orchestrator';
 
       // Always advertise the target path for the active team, clone-ready
-      // or not. Default teams expose ASC_DEVKIT_DIR (primary devkit referenced
-      // by the Ascend C skill docs); pypto/tilelang teams expose their own vars.
+      // or not. Non-pypto teams also expose ASC_DEVKIT_DIR since that is
+      // the primary devkit the skill docs reference.
       output.env = output.env || {};
+      if (!isPyptoTeam) output.env.ASC_DEVKIT_DIR = devkitDir;
       if (isPyptoTeam) output.env.PYPTO_DIR = pyptoDir;
-      else if (isTileLangTeam) output.env.TILELANG_DIR = tilelangDir;
-      else output.env.ASC_DEVKIT_DIR = devkitDir;
 
       const devkitReady = isUsableClone(devkitDir);
       const pyptoReady = isUsableClone(pyptoDir);
-      const tilelangReady = isUsableClone(tilelangDir);
-      // Short-circuit only when the repo the active team actually needs is ready.
-      const activeReady = isPyptoTeam ? pyptoReady
-        : isTileLangTeam ? tilelangReady
-        : devkitReady;
-      if (activeReady) return;
+      if (isPyptoTeam ? pyptoReady : devkitReady) return;
 
       const cmd = typeof input?.command === 'string' ? input.command : '';
       if (!cmd) return;
@@ -1179,14 +991,11 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
       // Only wait on clone when the command *uses* the repo — references
       // the env var or a subpath prefix (e.g. `asc-devkit/docs/...`). Bare
       // word matches like `grep pypto README.md` do not count.
-      const wantsDevkit = !devkitReady && !isPyptoTeam && !isTileLangTeam
-        && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\//i.test(cmd);
+      const wantsDevkit = !devkitReady && /\$ASC_DEVKIT_DIR\b|\basc[-_]?devkit\//i.test(cmd);
       const wantsPypto = !pyptoReady && isPyptoTeam
         && /\$PYPTO_DIR\b|\bpypto\/[A-Za-z0-9_.-]/i.test(cmd);
-      const wantsTileLang = !tilelangReady && isTileLangTeam
-        && /\$TILELANG_DIR\b|\btilelang[-_]?ascend\/[A-Za-z0-9_.-]/i.test(cmd);
 
-      if (!wantsDevkit && !wantsPypto && !wantsTileLang) return;
+      if (!wantsDevkit && !wantsPypto) return;
 
       const COLD_CLONE_WAIT_MS = 3000;
       const pending = ensureTeamRepoLazy();
@@ -1194,11 +1003,8 @@ export const CANNBotPlugin = async ({ client, directory }, options) => {
 
       const stillWantsDevkit = wantsDevkit && !isUsableClone(devkitDir);
       const stillWantsPypto = wantsPypto && !isUsableClone(pyptoDir);
-      const stillWantsTileLang = wantsTileLang && !isUsableClone(tilelangDir);
-      if (stillWantsDevkit || stillWantsPypto || stillWantsTileLang) {
-        const which = stillWantsDevkit ? 'asc-devkit'
-          : stillWantsPypto ? 'pypto'
-          : 'tilelang-ascend';
+      if (stillWantsDevkit || stillWantsPypto) {
+        const which = stillWantsDevkit ? 'asc-devkit' : 'pypto';
         output.env.CANNBOT_REPO_PENDING = which;
         const hint = pending
           ? 'still cloning; this command may fail — retry in a few seconds'
