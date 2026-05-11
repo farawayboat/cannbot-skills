@@ -5,8 +5,8 @@ Workflow routing lives in `agent/ROUTER.md`; this file is not a second task rout
 
 ## Top-level areas
 
-- `skill/`
-  - skill entrypoint (`skill/SKILL.md`); the only file the skill surface is supposed to expose directly
+- `ops-easyasc-dsl/`
+  - skill entrypoint (`ops-easyasc-dsl/SKILL.md`); the only file the skill surface is supposed to expose directly
 - `agent/`
   - the reusable easyasc DSL to AscendC workflow used by the skill
   - router-first guidance, focused references, playbooks, scripts, archived payloads, and examples

@@ -1,8 +1,8 @@
-- The user-facing skill entrypoint is `skill/SKILL.md`; the reusable workflow lives under `agent/`.
+- The user-facing skill entrypoint is `ops-easyasc-dsl/SKILL.md`; the reusable workflow lives under `agent/`.
 - Before reading archived runtime/docs or examples, run `bash agent/scripts/init.sh` to restore `easyasc/`, `doc/`, `doc_cn/`, and `agent/example/`.
 - Start every conversation by reading `agent/ROUTER.md` first
 - Follow the router-first reading order:
-  1. read `skill/SKILL.md`
+  1. read `ops-easyasc-dsl/SKILL.md`
   2. read `agent/ROUTER.md`
   3. read only one matching playbook for the current task when possible
   4. read only the focused constraint, pattern, example, or map file that the playbook/router points to

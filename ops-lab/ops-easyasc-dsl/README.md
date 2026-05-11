@@ -19,7 +19,7 @@ The repository is organized around three ideas:
 
 ## Skill entrypoint
 
-The user-facing skill entrypoint is [`skill/SKILL.md`](skill/SKILL.md). The reusable workflow lives under [`agent/`](agent/).
+The user-facing skill entrypoint is [`ops-easyasc-dsl/SKILL.md`](ops-easyasc-dsl/SKILL.md). The reusable workflow lives under [`agent/`](agent/).
 
 Before reading archived runtime/docs content or running examples, restore them on demand:
 
@@ -103,7 +103,7 @@ If kernel packaging fails with missing shared libraries for `op_build`, ensure `
 
 ## Repository layout
 
-- `skill/` — skill entrypoint (`skill/SKILL.md`)
+- `ops-easyasc-dsl/` — skill entrypoint (`ops-easyasc-dsl/SKILL.md`)
 - `agent/` — the reusable easyasc DSL to AscendC workflow
   - `agent/ROUTER.md` — progressive-disclosure router
   - `agent/scripts/` — repository-maintenance scripts (including `init.sh`)

@@ -1,6 +1,7 @@
 ---
-name: ops-registry-invoke-workflow
+name: workflow
 description: 此技能默认不触发。
+disable-model-invocation: true
 ---
 
 ## 核心原则

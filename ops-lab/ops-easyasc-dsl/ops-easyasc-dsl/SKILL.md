@@ -1,6 +1,6 @@
 ---
 name: ops-easyasc-dsl
-description: easyasc DSL to AscendC workflow. Author, debug, and validate Ascend NPU kernels written in the easyasc Python DSL, then lower them to AscendC runtime.
+description: easyasc DSL to AscendC workflow. Use when users need to author, debug, or validate Ascend NPU kernels using the easyasc Python DSL, then lower them to AscendC runtime.
 ---
 
 # ops-easyasc-dsl
@@ -43,7 +43,7 @@ Preferred read order:
 
 ## Top-level layout
 
-- `skill/` — this skill entrypoint
+- `ops-easyasc-dsl/` — this skill entrypoint
 - `agent/` — the callable easyasc DSL to AscendC workflow used by this skill
   - `agent/scripts/` — repository-maintenance scripts, including `init.sh`
   - `agent/assets/` — archived runtime/docs and example payloads

@@ -19,7 +19,7 @@
 
 ## Skill 入口
 
-面向用户的 skill 入口是 [`skill/SKILL.md`](skill/SKILL.md)。可复用的工作流位于 [`agent/`](agent/) 下。
+面向用户的 skill 入口是 [`ops-easyasc-dsl/SKILL.md`](ops-easyasc-dsl/SKILL.md)。可复用的工作流位于 [`agent/`](agent/) 下。
 
 在阅读已归档的运行时/文档内容或运行示例之前，需要先按需还原：
 
@@ -103,7 +103,7 @@ python agent/example/kernels/a5/matmul_float_mmad.py
 
 ## 仓库结构
 
-- `skill/` — skill 入口（`skill/SKILL.md`）
+- `ops-easyasc-dsl/` — skill 入口（`ops-easyasc-dsl/SKILL.md`）
 - `agent/` — 可复用的 easyasc DSL → AscendC 工作流
   - `agent/ROUTER.md` — 渐进披露的 router
   - `agent/scripts/` — 维护脚本（包含 `init.sh`）
