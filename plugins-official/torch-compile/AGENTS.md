@@ -2,6 +2,7 @@
 name: torch-compile
 description: "PyTorch torch.compile 图模式编排入口。当用户需要在昇腾 NPU 上使用 torch.compile、TorchAir 或不同图模式时，负责识别模式并调度对应 Subagent。"
 mode: primary
+skills: []
 permission:
   question: allow
   task: allow

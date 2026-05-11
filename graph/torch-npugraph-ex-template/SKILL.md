@@ -1,6 +1,6 @@
 ---
 name: torch-npugraph-ex-template
-description: "npugraph_ex 模式的 MRE（最小可复现示例）代码模板。包含标准 npugraph_ex 编译模板和 npugraph_ex 编译缓存（cache_compile）模板。用于代码生成、概念解释、对比分析、配置指导中需要从零生成 npugraph_ex 模式代码时加载。"
+description: "npugraph_ex 模式的 MRE（最小可复现示例）代码模板。包含标准 npugraph_ex 编译模板和 npugraph_ex 编译缓存（cache_compile）模板。触发：当用户需要从零生成 npugraph_ex 模式代码、做概念解释、对比分析或配置指导时加载。"
 ---
 
 # npugraph_ex 模式 MRE 模板
