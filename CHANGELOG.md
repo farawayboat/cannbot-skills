@@ -1,4 +1,13 @@
 ## 🔥 更新日志
+### 【2026-05-09】
+#### 新特性 New Features
+- 新增 ascendc-crash-debug 技能，专注程序无法运行完的场景（卡死、挂起、超时、崩溃），从 ascendc-runtime-debug 中剥离并与 ascendc-precision-debug 形成三分类调试体系。
+- 同步更新 init.sh、marketplace.json、Agent 技能列表、测试用例和 README 交叉引用。
+
+#### 特性增强 Feature Enhancement
+- 精简 ascendc-runtime-debug，专注 aclnn 错误码调试，卡死/崩溃内容迁移至 ascendc-crash-debug。
+- ascendc-precision-debug 移除卡死/挂起相关内容，聚焦精度问题。
+
 ### 【2026-05-06】
 #### 新特性 New Features
 - 新增算子注册调用的开发工作流（ops-registry-invoke），支持ACLNN和GEIR两种接入方式，覆盖需求分析到代码检视全流程。
