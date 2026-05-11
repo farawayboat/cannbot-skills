@@ -141,6 +141,7 @@ skills/
 ║  ┌─ 调试与测试类 ──────────────────────────────────────────────────────────┐  ║
 ║  │  precision-debug      精度调试与症状速查                                 │   ║
 ║  │  runtime-debug        运行时错误码解析                                   │  ║
+║  │  crash-debug          卡死/崩溃调试、Coredump 分析                       │   ║
 ║  │  ops-profiling        算子性能采集分析                                   │   ║
 ║  └────────────────────────────────────────────────────────────────────────┘  ║ 
 ║                                                                               ║
@@ -221,7 +222,8 @@ skills/
 | **ascendc-env-check** | NPU 设备查询、CANN 环境验证 | — |
 | **ascendc-tiling-design** | Tiling 和 Kernel 设计方法论，按算子类别分类 | — |
 | **ascendc-precision-debug** | 精度调试，症状-原因速查、常见陷阱 | — |
-| **ascendc-runtime-debug** | 运行时错误调试，错误码解析、Kernel 挂起排查 | — |
+| **ascendc-runtime-debug** | 运行时错误码调试，aclnn 错误码解析（161xxx/361xxx/561xxx） | — |
+| **ascendc-crash-debug** | 卡死/崩溃调试，Kernel 挂起、Coredump 分析 | — |
 | **ascendc-ut-develop** | UT 单元测试用例开发与覆盖率增强 | — |
 | **ascendc-st-design** | aclnn 接口测试用例设计、L0 / L1 测试用例生成 | — |
 | **ascendc-code-review** | 代码检视方法论、5 大类别规范 | — |
