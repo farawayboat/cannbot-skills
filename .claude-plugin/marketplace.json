@@ -144,6 +144,21 @@
       "dependencies": [
         "tilelang-op-orchestrator-skills"
       ]
+    },
+    {
+      "name": "cann-community-helper-skills",
+      "description": "CANN 社区协作 Skills（1 个）。PR 创建/检视、Issue 管理、Bot 命令、CodeCheck 修复。",
+      "source": "./community",
+      "strict": false,
+      "version": "1.0.0",
+      "author": {
+        "name": "CANNBot"
+      },
+      "keywords": ["cann", "community", "gitcode"],
+      "category": "skills",
+      "skills": [
+        "./cann-community-helper"
+      ]
     }
   ]
 }
