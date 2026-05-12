@@ -79,7 +79,7 @@ init.sh 脚本会完成以下操作：
 bash /path/to/cannbot-skills/plugins-official/ops-code-reviewer/init.sh project trae /path/to/proj_test
 ```
 
-> **说明**：`install_path` 参数仅影响 project-level 安装路径。若不指定，默认 skills/agents 安装在插件目录，AGENTS.md/CLAUDE.md 安装到当前工作目录（`$PWD`）。
+> **说明**：`install_path` 参数仅影响 project-level 安装路径。若不指定，skills/agents 和 AGENTS.md/CLAUDE.md 均默认安装到当前工作目录（`$PWD`）。
 
 ### 环境校验
 
