@@ -180,7 +180,7 @@
       ]
     },
     {
-      "name": "cann-community-helper-skills",
+      "name": "cann-community-helper",
       "description": "CANN 社区协作 Skills（1 个）。PR 创建/检视、Issue 管理、Bot 命令、CodeCheck 修复。",
       "source": "./community",
       "strict": false,

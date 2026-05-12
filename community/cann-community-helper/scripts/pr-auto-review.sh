@@ -1,26 +1,16 @@
 #!/bin/bash
-# Copyright (c) 2026 CANN MCP Contributors
-#
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-#
-# The above copyright notice and this permission notice shall be included in
-# all copies or substantial portions of the Software.
-#
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-# THE SOFTWARE.
+# ----------------------------------------------------------------------------------------------------------
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# This program is free software, you can redistribute it and/or modify it under the terms and conditions of
+# CANN Open Software License Agreement Version 2.0 (the "License").
+# Please refer to the License for details. You may not use this file except in compliance with the License.
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+# INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+# See LICENSE in the root of the software repository for the full text of the License.
+# ----------------------------------------------------------------------------------------------------------
 #
 # PR 自动检视辅助脚本
-# 用于自动化 worktree 管理、Gist 上传等流程
+# 用于自动化 worktree 管理
 
 set -e
 
@@ -33,7 +23,7 @@ NC='\033[0m'
 # 参数验证
 if [ -z "$1" ]; then
     echo -e "${RED}[错误]${NC} 缺少PR号参数"
-    echo "用法: $0 <PR号> <命令> [参数]"
+    echo "用法: $0 <PR号> <命令>"
     exit 1
 fi
 
@@ -89,33 +79,6 @@ cleanup_worktree() {
     echo -e "${GREEN}[完成]${NC} worktree 已清理"
 }
 
-# 函数：上传 Gist
-upload_gist() {
-    local content=$1
-    local description="PR #${PR_NUMBER} 代码检视报告"
-
-    if [ -z "$GITCODE_TOKEN" ]; then
-        echo -e "${RED}[错误]${NC} GITCODE_TOKEN 未配置"
-        return 1
-    fi
-
-    RESPONSE=$(curl -s -X POST "https://api.gitcode.com/api/v5/gists" \
-        -H "Authorization: Bearer ${GITCODE_TOKEN}" \
-        -H "Content-Type: application/json" \
-        --data-urlencode "files[review-report.md][content]=${content}" \
-        -d "description=${description}")
-
-    GIST_URL=$(echo "$RESPONSE" | grep -o '"html_url":"https://gitcode.com/snippets/[0-9]*"' | sed 's/"html_url":"//;s/"//' || true)
-
-    if [ -n "$GIST_URL" ]; then
-        echo "$GIST_URL"
-        return 0
-    else
-        echo -e "${RED}[错误]${NC} Gist 上传失败"
-        return 1
-    fi
-}
-
 # 主逻辑
 case "$2" in
     "create")
@@ -124,12 +87,9 @@ case "$2" in
     "cleanup")
         cleanup_worktree
         ;;
-    "upload-gist")
-        upload_gist "$3"
-        ;;
     *)
-        echo "用法: $0 <PR号> <命令> [参数]"
-        echo "命令: create | cleanup | upload-gist <内容>"
+        echo "用法: $0 <PR号> <命令>"
+        echo "命令: create | cleanup"
         exit 1
         ;;
 esac
