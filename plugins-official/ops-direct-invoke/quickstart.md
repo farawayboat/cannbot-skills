@@ -71,6 +71,21 @@ bash init.sh global cursor      # 全局级
 
 安装后在项目根目录生成 `.cursor/` 目录，结构与 Claude/OpenCode 基本一致。
 
+### 从任意项目目录安装
+
+你也可以不进入插件目录，直接从自己的项目目录执行初始化，或通过 `install_path` 参数指定项目路径：
+
+```bash
+# 方式1：先 cd 到自己的项目目录，再执行 init.sh
+cd /path/to/proj_test
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project trae
+
+# 方式2：通过 install_path 参数指定项目目录（无需 cd）
+bash /path/to/cannbot-skills/plugins-official/ops-direct-invoke/init.sh project trae /path/to/proj_test
+```
+
+> **说明**：`install_path` 参数仅影响 project-level 安装路径。若不指定，默认安装到当前工作目录（`$PWD`）。
+
 ### 验证安装
 
 ```bash
