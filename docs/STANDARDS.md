@@ -51,6 +51,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 
 | 技能名称 | 用途 |
 |---------|------|
+| ascendc-registry-invoke-template | 自定义算子工程模板（Registry Invoke 方式） |
 | ascendc-registry-invoke-to-direct-invoke | 注册算子直调改造模板 |
 
 #### 调试与测试类
@@ -67,7 +68,8 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 | 技能名称 | 用途 |
 |---------|------|
 | ascendc-precision-debug | 精度调试（数值异常、rtol/atol 不达标） |
-| ascendc-runtime-debug | 运行时调试（aclnn 错误码、Kernel 卡死/挂起） |
+| ascendc-runtime-debug | 运行时错误调试（错误码 161xxx/361xxx/561xxx） |
+| ascendc-crash-debug | 卡死/崩溃调试（程序无法运行完、Kernel 挂起、Coredump） |
 
 #### 测试开发类
 
@@ -103,7 +105,7 @@ Skills 按功能定位分为五大类，每类技能有明确的职责边界和�
 | ascendc-env-check | 环境检查（NPU 设备、CANN 配置） |
 | ascendc-task-focus | 任务聚焦，解决长任务"迷失在中间"问题 |
 
-> 查看完整技能列表: `ls ops/skills/`
+> 查看完整技能列表: `ls ops/`
 
 #### 分类使用指南
 
@@ -196,9 +198,10 @@ skills:
 
 ### 参考示例
 
-查看 `ops/agents/` 目录下的 Agent 实现：
-- `ascendc-ops-architect` - 算子架构师
-- `ascendc-ops-reviewer` - 算子代码检视
+查看 `plugins-official/` 下各 Team 目录中的 Agent 实现：
+- `ops-direct-invoke/agents/` - 直调开发子 Agent（architect / developer / reviewer）
+- `pypto-op-orchestrator/agents/` - PyPTO 开发子 Agent（analyst / developer / perf-tuner）
+- `ops-code-reviewer/agents/` - 代码检视子 Agent
 
 ---
 
@@ -214,7 +217,7 @@ skills:
 3. 验收阶段 - 精度验收 → 性能验收
 4. 上库阶段 - 代码检视 → 开发总结
 
-> 详细配置见 `ops/teams/ops-direct-invoke/AGENTS.md`
+> 详细配置见 `plugins-official/ops-direct-invoke/AGENTS.md`
 
 ---
 
@@ -236,7 +239,7 @@ skills:
 
 | 层级 | 目录 | 用途 | 内容示例 |
 |------|------|------|---------|
-| 领域根目录 | `ops/` | 算子 Skills/Agents/Teams（正式版） | Ascend C 算子开发相关 |
+| 领域根目录 | `ops/` | 算子 Skills（正式版：Ascend C + PyPTO） | Ascend C / PyPTO 算子开发相关 |
 | 领域根目录 | `ops-lab/` | 算子 Skills/Agents（实验/非正式版） | 实验性技能模块 |
 | 领域根目录 | `model/` | 模型优化 | 模型优化相关技能 |
 | Skill 内 | `references/` | 按需加载的知识文档 | API 指南、最佳实践、约束说明 |

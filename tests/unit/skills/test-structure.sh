@@ -12,6 +12,10 @@
 # - S-STR-06: name format ^[a-z0-9]+(-[a-z0-9]+)*$
 # - S-STR-07: description length 1-1024 characters
 # - S-STR-08: All links point to existing files
+# - S-STR-15: Skill name uniqueness across all skills
+# - S-STR-16: metadata string→string mapping
+#
+# Supports incremental testing via INCREMENTAL_SKILLS environment variable.
 # =============================================================================
 
 set -euo pipefail
@@ -25,18 +29,25 @@ echo "This test validates structure for all skills."
 echo "Run time: ~15 seconds (no CLI needed)"
 echo ""
 
+# Check for incremental mode
+if is_incremental_mode; then
+    echo -e "${CYAN}[INCREMENTAL MODE]${NC} Testing only changed skills"
+    echo ""
+fi
+
 # Counters
 total_skills=0
 structure_pass=0
 structure_fail=0
 link_pass=0
 link_fail=0
+skip_count=0
 
-# Get all skills dynamically
-ALL_SKILLS=$(get_all_skills)
-total_skills=$(echo "$ALL_SKILLS" | wc -l)
+# Get skills to test (filtered if in incremental mode)
+SKILLS_TO_TEST=$(get_skills_to_test)
+total_skills=$(echo "$SKILLS_TO_TEST" | grep -c . || echo "0")
 
-echo "Found $total_skills skills"
+echo "Skills to test: $total_skills"
 echo ""
 
 # ============================================
@@ -44,14 +55,24 @@ echo ""
 # ============================================
 print_section_header "Test: Skill Structure (S-STR-01 to S-STR-07)"
 
-for skill in $ALL_SKILLS; do
-    skill_file=$(find_skill_file "$skill")
-    
-    if [ ! -f "$skill_file" ]; then
-        print_skip "$skill: SKILL.md not found"
+for skill in $SKILLS_TO_TEST; do
+    [ -z "$skill" ] && continue
+
+    # In incremental mode, check if this skill should be tested
+    if is_incremental_mode && ! should_test_skill "$skill"; then
+        print_skip "$skill: Not in changed list"
+        ((skip_count++)) || true
         continue
     fi
-    
+
+    skill_file=$(find_skill_file "$skill")
+
+    if [ ! -f "$skill_file" ]; then
+        print_skip "$skill: SKILL.md not found"
+        ((skip_count++)) || true
+        continue
+    fi
+
     if validate_skill_structure "$skill_file"; then
         ((structure_pass++)) || true
     else
@@ -66,7 +87,15 @@ echo ""
 # ============================================
 print_section_header "Test: Link Validity (S-STR-08)"
 
+# Get skills with paths for link testing
 while IFS=: read -r sname spath; do
+    [ -z "$sname" ] && continue
+
+    # In incremental mode, only check links for changed skills
+    if is_incremental_mode && ! should_test_skill "$sname"; then
+        continue
+    fi
+
     if [ -f "$spath" ]; then
         if check_file_links "$spath" "skill"; then
             ((link_pass++)) || true
@@ -75,6 +104,18 @@ while IFS=: read -r sname spath; do
         fi
     fi
 done <<< "$(get_all_skills_with_paths)"
+
+echo ""
+
+# ============================================
+# Test 3: Global Uniqueness
+# ============================================
+print_section_header "Test: Skill Name Uniqueness (S-STR-15)"
+
+uniqueness_fail=0
+if ! validate_global_uniqueness "skill"; then
+    uniqueness_fail=1
+fi
 
 echo ""
 
@@ -88,9 +129,11 @@ echo ""
 echo "  Total skills: $total_skills"
 echo -e "  Structure tests: ${GREEN}$structure_pass passed${NC}, ${RED}$structure_fail failed${NC}"
 echo -e "  Link tests:      ${GREEN}$link_pass passed${NC}, ${RED}$link_fail failed${NC}"
+echo -e "  Uniqueness:      ${GREEN}$([ $uniqueness_fail -eq 0 ] && echo "passed" || echo "failed")${NC}"
+[ $skip_count -gt 0 ] && echo -e "  ${YELLOW}Skipped:${NC}        $skip_count"
 echo ""
 
-if [ $((structure_fail + link_fail)) -gt 0 ]; then
+if [ $((structure_fail + link_fail + uniqueness_fail)) -gt 0 ]; then
     print_status_failed
     echo ""
     echo "Please fix the failed structure checks."
