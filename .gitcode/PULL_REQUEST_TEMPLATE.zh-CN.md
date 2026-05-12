@@ -45,4 +45,4 @@
 > 将下载的模版内容粘贴给 Agent，Agent 将根据日志自动定位并修复问题。
 >
 > 示例：
-> ![UT_Test下载示例](ScreenShot_2026-05-12_103416_257.png)
+> ![UT_Test下载示例](pipeline-ut-test-download-link.png)
