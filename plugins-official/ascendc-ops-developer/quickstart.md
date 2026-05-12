@@ -58,6 +58,7 @@ bash init.sh project trae
 
 ### 使用方式
 
+#### 场景一：单算子生成
 在交互界面中输入算子开发需求：
 
 ```
@@ -72,6 +73,43 @@ CANNBot 会自动调度 ascend-kernel-developer 按 7 Phase 流程执行：
 5. 性能分析（对比 reference 和 ascendc）
 6. 全量用例验证
 7. 生成 trace.md 记录完整过程
+
+#### 场景二：Benchmark 批量评测
+
+适用于批量评测算子的生成效果，支持单 NPU 串行或多 NPU 并行执行。
+
+**操作步骤**：
+
+1. 进入 plugins-official/ascendc-ops-developer 目录，执行批量调度脚本：
+
+**单 NPU 串行模式**：
+```bash
+bash workflows/scripts/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/NPUKernelBench \
+    --level 1 \
+    --range 1-30 \
+    --npu 0 \
+    --output /path/to/output
+```
+
+**多 NPU 并行模式**（推荐）：
+```bash
+bash workflows/scripts/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/NPUKernelBench \
+    --level 1 \
+    --range 1-30 \
+    --npu-list "0,1,2,3,4,5" \
+    --output /path/to/output
+```
+
+**参数说明**：
+- `--benchmark-dir`: Benchmark 根目录路径（必填）
+- `--level`: Level 编号，如 1, 2, 3（必填）
+- `--range`: 算子范围，如 `1-30`（与 `--ids` 二选一）
+- `--ids`: 指定算子编号列表，逗号分隔，如 `3,7,15`（与 `--range` 二选一）
+- `--npu`: 单 NPU 设备 ID，如 0（默认 0，与 `--npu-list` 互斥）
+- `--npu-list`: 多 NPU 列表，逗号分隔，如 `0,1,2,3,4,5`（与 `--npu` 互斥，优先级更高）
+- `--output`: 输出目录（必填）
 
 ### 产出物示例
 
