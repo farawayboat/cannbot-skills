@@ -748,7 +748,7 @@ async def gitcode_get_comment(owner: str, repo: str, item_id: int) -> dict | lis
 
 @_tool
 async def gitcode_update_comment(
-    owner: str, repo: str, id: int, *, body: str
+    owner: str, repo: str, item_id: int, *, body: str
 ) -> dict | list | str:
     """Update a commit comment."""
     return await _request(
@@ -928,7 +928,7 @@ async def gitcode_create_issue_comment(
 
 @_tool
 async def gitcode_update_issue_comment(
-    owner: str, repo: str, id: int, *, body: str
+    owner: str, repo: str, item_id: int, *, body: str
 ) -> dict | list | str:
     """Update an issue comment."""
     return await _request(
@@ -1027,7 +1027,7 @@ async def gitcode_get_issue_related_branches(
 @_tool
 async def gitcode_list_user_issues(
     *,
-    filter: Optional[str] = None,
+    filter_param: Optional[str] = None,
     state: Optional[str] = None,
     sort: Optional[str] = None,
     direction: Optional[str] = None,
@@ -1363,7 +1363,7 @@ async def gitcode_get_pull_comment(owner: str, repo: str, item_id: int) -> dict 
 
 @_tool
 async def gitcode_update_pull_comment(
-    owner: str, repo: str, id: int, *, body: str
+    owner: str, repo: str, item_id: int, *, body: str
 ) -> dict | list | str:
     """Update a review comment on a pull request."""
     return await _request(
@@ -2015,7 +2015,7 @@ async def gitcode_create_webhook(
     repo: str,
     *,
     url: str,
-    content_type: Optional[str] = None,
+    content_repo_type: Optional[str] = None,
     secret: Optional[str] = None,
     events: Optional[list[str]] = None,
     active: Optional[bool] = None,
@@ -2040,7 +2040,7 @@ async def gitcode_update_webhook(
     id: int,
     *,
     url: Optional[str] = None,
-    content_type: Optional[str] = None,
+    content_repo_type: Optional[str] = None,
     secret: Optional[str] = None,
     events: Optional[list[str]] = None,
     active: Optional[bool] = None,
@@ -2203,7 +2203,7 @@ async def gitcode_update_org(
 async def gitcode_list_org_repos(
     org: str,
     *,
-    type: Optional[str] = None,
+    repo_type: Optional[str] = None,
     page: Optional[int] = None,
     per_page: Optional[int] = None,
 ) -> dict | list | str:
@@ -2311,7 +2311,7 @@ async def gitcode_get_user_by_name(username: str) -> dict | list | str:
 async def gitcode_list_user_repos_by_name(
     username: str,
     *,
-    type: Optional[str] = None,
+    repo_type: Optional[str] = None,
     sort: Optional[str] = None,
     direction: Optional[str] = None,
     page: Optional[int] = None,
@@ -2433,7 +2433,7 @@ async def gitcode_list_ssh_keys(
 
 
 @_tool
-async def gitcode_get_ssh_key(id: int) -> dict | list | str:
+async def gitcode_get_ssh_key(item_id: int) -> dict | list | str:
     """Get a single SSH key."""
     return await _request("GET", f"/user/keys/{item_id}")
 
@@ -2445,7 +2445,7 @@ async def gitcode_add_ssh_key(*, key: str, title: str) -> dict | list | str:
 
 
 @_tool
-async def gitcode_delete_ssh_key(id: int) -> dict | list | str:
+async def gitcode_delete_ssh_key(item_id: int) -> dict | list | str:
     """Delete an SSH key for the authenticated user."""
     return await _request("DELETE", f"/user/keys/{item_id}")
 
