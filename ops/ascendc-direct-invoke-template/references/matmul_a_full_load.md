@@ -1,8 +1,8 @@
-# Matmul A 全载模板（A_FULL_LOAD_MODE）专属
+# Matmul A_FULL_LOAD_MODE 深度（基于统一模板 `matmul_custom/`）
 
-> **前置阅读**：[`matmul_pattern.md`](matmul_pattern.md) §0 模式总览、§2 Cube 内存层次、§4 ping-pong 流水（流水机制 A 全载完全继承，仅 A 端改单缓冲）；以及 [`matmul_basic.md`](matmul_basic.md) §2（dtype/Bias/MX 等改造点 A 全载下基本沿用，本文只补差异）。
+> **前置阅读**：[`matmul_pattern.md`](matmul_pattern.md) §0 模式总览、§0.5 模板复制与改造（含 §0.5.0 **首次需先拉取 `tensor_api`** 外部依赖：`https://gitcode.com/cann/ops-tensor.git` 的 `include/tensor_api/` 拷至 `matmul_custom/third_party/`）、§0.5.3 **切换 mode 3 行 diff**、§2 Cube 内存层次、§4 ping-pong 流水（流水机制 A 全载完全继承，仅 A 端改单缓冲）；以及 [`matmul_basic.md`](matmul_basic.md) §2（dtype/Bias/MX 等改造点 A 全载下基本沿用，本文只补差异）。
 >
-> 配套样例工程：[`matmul_a_full_load_custom/`](matmul_a_full_load_custom/)，自带 launcher / BlockMmad SFINAE 特化 / Tiling / scheduler / 测试脚本，**无需依赖任何外部 sample 库**。
+> 配套样例工程：[`matmul_custom/`](matmul_custom/) 单一模板，内置两种 mode 的 SFINAE 特化和 Tiling 引擎；A 全载相关代码在 `matmul_block_mmad_a_full_load.h`（特化）和 `matmul_tiling.h::MatmulTilingAFullLoad`（Tiling 引擎）。
 
 ## 1. A 全载模板专题（A_FULL_LOAD_MODE）
 
@@ -47,7 +47,7 @@ A 全载的核心红利：**A 在每个核内一次载入 L1，跨多个 N-tile 
 
 ### 1.3 MatmulTilingAFullLoad 算法
 
-实现位于 [`matmul_a_full_load_custom/include/tiling/matmul_tiling.h`](matmul_a_full_load_custom/include/tiling/matmul_tiling.h)。
+实现位于 [`matmul_custom/include/tiling/matmul_tiling.h`](matmul_custom/include/tiling/matmul_tiling.h)（与 `MatmulTilingSwat` 并存在同一文件）。
 替换原 `MatmulTilingSwat` 的 4 步流程为以下 5 步：
 
 ```
@@ -80,8 +80,8 @@ baseN * baseK * sizeof(B) ≤ L0B_SIZE / 2
 ### 1.4 BlockMmad SFINAE 特化的关键差异
 
 模板把两份 SFINAE 特化分文件存放，编译期通过 `MatmulMultiBlockPolicy<MODE>` 的非类型模板参数静态派发：
-- NO_FULL_LOAD_MODE 特化：[`matmul_a_full_load_custom/include/block/matmul_block_mmad.h`](matmul_a_full_load_custom/include/block/matmul_block_mmad.h)
-- A_FULL_LOAD_MODE 特化：[`matmul_a_full_load_custom/include/block/matmul_block_mmad_a_full_load.h`](matmul_a_full_load_custom/include/block/matmul_block_mmad_a_full_load.h)，由 `matmul_block_mmad.h` 在 namespace Block 闭合后 `#include` 引入，使二者共享同一命名空间
+- NO_FULL_LOAD_MODE 特化：[`matmul_custom/include/block/matmul_block_mmad.h`](matmul_custom/include/block/matmul_block_mmad.h)
+- A_FULL_LOAD_MODE 特化：[`matmul_custom/include/block/matmul_block_mmad_a_full_load.h`](matmul_custom/include/block/matmul_block_mmad_a_full_load.h)，由 `matmul_block_mmad.h` 在 namespace Block 闭合后 `#include` 引入，使二者共享同一命名空间
 
 新特化的关键改动（相对通用模板）：
 
@@ -141,20 +141,20 @@ A 全载和通用模板一样，bf16 输出会有少量 ULP 级数值噪声（ma
 **P6：跨 N-tile A 复用的精度切片诊断**
 若发现「tile #0 完全正确，tile #2+ 大面积 mismatch」，怀疑 A 复用未生效——可能是 `abL1LoopCnt_` 被错写成局部变量、或者 A 的 L1 区被 B 的 ping-pong 偏移覆盖（`aL1Total_` 计算错）。诊断：在 `abL1LoopCnt_ < kL1Iter_` 守卫处加 `printf("core=%d iter0=%d copy_a\n", GetBlockIdx(), iter0)`，统计每核 A 加载次数应等于 `kL1Iter_`（不是 `nTilesPerCore × kL1Iter_`）。多 tile 误差网格切片诊断的通用方法见 [`matmul_pattern.md`](matmul_pattern.md) §8.6。
 
-### 1.7 模板与 B1 通用模板的文件差异（速查）
+### 1.7 切到 A 全载时统一模板内需改造的位置（速查）
 
-本模板（B2）与通用模板（B1，`matmul_custom/`）目录平行，下表只列实质差异，未列出的文件 B1/B2 等价：
+A 全载与通用模板共享统一模板 `matmul_custom/`，绝大多数文件在两种 mode 下完全一致。下表只列**用户在切到 A 全载时需要改动**或**模板已内置的 A 全载专属代码**：
 
-| 文件                                          | 状态                  | 摘要                                                              |
+| 文件                                          | 默认状态（开箱即用）         | 切到 A 全载时的改动                                                     |
 | ------------------------------------------- | ------------------- | --------------------------------------------------------------- |
-| `<your_op>.cpp`                             | 重写                  | 锁 `A_FULL_LOAD_MODE` + `transA=transB=false`，单实例化无 layout dispatch  |
-| `include/block/matmul_block_mmad.h`         | 末尾 #include 新增一行    | 引入第二份 SFINAE 特化                                                  |
-| `include/block/matmul_block_mmad_a_full_load.h` | 新增（B2 独有）          | A 全载特化，A 单缓冲 + abL1LoopCnt_ 守卫 + A_FLAG 独立 event slot           |
-| `include/block/matmul_block_scheduler.h`    | 末尾追加 selector       | 多注册 `MatmulSwatScheduler<A_FULL_LOAD_MODE>` 复用同一 serpentine    |
-| `include/tiling/matmul_tiling.h`            | 替换 tiling 引擎        | `MatmulTilingSwat` 666 行 → `MatmulTilingAFullLoad` 166 行（5 步算法）  |
-| `CMakeLists.txt` / `run.sh`                 | OP_NAME / 默认 shape | 默认 M=128 K=256 N=4096，M·K·2=64KB 在 L1 预算内                       |
-| `scripts/gen_data.py`                       | 默认值                 | `trans_b=False`                                                  |
-| `scripts/verify_result.py`                  | 改判定方式               | 改用 bf16 官方标准 MERE+MARE 双门作 PASS/FAIL（allclose 仅打印参考）            |
+| `matmul_custom.cpp`                         | NO_FULL_LOAD_MODE 默认 | [MODIFY A1] 替换 3 行：DispatchPolicy / BlockScheduler / TilingEngine → A_FULL_LOAD_MODE 版本；锁 transA=transB=false（见 `matmul_pattern.md` §0.5.3） |
+| `include/block/matmul_block_mmad.h`         | 默认提供两份特化            | 末尾已 `#include "./matmul_block_mmad_a_full_load.h"` 注入 A 全载特化；无需改 |
+| `include/block/matmul_block_mmad_a_full_load.h` | 内置                  | A 全载特化（A 单缓冲 + abL1LoopCnt_ 守卫 + A_FLAG=2 独立 event slot）；无需改  |
+| `include/block/matmul_block_scheduler.h`    | 内置 selector         | 同时注册 NO_FULL_LOAD_MODE / A_FULL_LOAD_MODE 两种 selector；无需改       |
+| `include/tiling/matmul_tiling.h`            | 两个 tiling 引擎并存      | `MatmulTilingSwat`（默认，4 步 SWAT）+ `MatmulTilingAFullLoad`（5 步算法）；切换在 launcher 中替换 `tilingEngine` 类型 |
+| `run.sh`                                    | 默认 256³ transB=true   | 推荐改 `M=128 K=256 N=4096 TRANS_B=false`（M·K·2=64KB 在 L1 预算内）       |
+| `scripts/gen_data.py`                       | 默认 `trans_b=True`     | 改为 `trans_b=False`（与 launcher LayoutB=NDExtLayoutPtn 对齐）          |
+| `scripts/verify_result.py`                  | 严格 allclose           | 推荐改用 bf16 官方标准 MERE+MARE 双门作 PASS/FAIL（长 K + bf16 ULP 抖动场景；allclose 仅打印参考） |
 
 ### 1.8 性能直觉
 
@@ -166,4 +166,6 @@ A 全载相对通用模板的理论收益：**节省 (nTilesPerCore - 1) × 每�
 
 - 共享基础（四层抽象 / Cube 内存 / 调度器 / 流水 / Layout / Launcher / 排错 / 编译运行）：[`matmul_pattern.md`](matmul_pattern.md)
 - 通用模板专属（SWAT Tiling + 常见改造）：[`matmul_basic.md`](matmul_basic.md)
-- A 全载模板代码：[`matmul_a_full_load_custom/`](matmul_a_full_load_custom/) —— 完整自包含工程，无外部 sample 依赖
+- A 全载代码（嵌入统一模板 `matmul_custom/` 内的两个文件）：
+  - [`matmul_custom/include/block/matmul_block_mmad_a_full_load.h`](matmul_custom/include/block/matmul_block_mmad_a_full_load.h) —— A_FULL_LOAD_MODE SFINAE 特化
+  - [`matmul_custom/include/tiling/matmul_tiling.h`](matmul_custom/include/tiling/matmul_tiling.h) —— `MatmulTilingAFullLoad` 类（与 `MatmulTilingSwat` 并存）

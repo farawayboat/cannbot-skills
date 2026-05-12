@@ -1,23 +1,24 @@
 # Ascend C Matmul Kernel 直调（分支入口 + 共享基础）
 
-> 本文是 SKILL.md 中 **Matmul / Cube 分支** 的全部入口。SKILL.md 不再下分通用 / A 全载，所有二级路由（模板选择、复制命令、[MODIFY] 表）都在本文 §0 / §0.5 完成，再进入对应的专属文档。
+> 本文是 SKILL.md 中 **Matmul / Cube 分支** 的全部入口。所有路由（模式选择、模板复制、[MODIFY] 表、模式切换 diff）都在本文 §0 / §0.5 完成，再进入对应的专属深度文档。
 >
 > 与 `kernel_launch_details.md`（vector 通用基础）互为补充，本文只聚焦 Cube/Matmul 相关内容。阅读本文前建议先看一遍 `tensor_api_user_guide.md`，了解 `MakeMemPtr<Location::*>` / `MakeFrameLayout<Pattern>` / `Mmad`+`.with()` 等新版 tensor_api 的用法。
 >
-> **本系列拆分为 3 份文档**（先选 pattern 再读专属内容）：
-> - `matmul_pattern.md`（本文）— 入口、模板路由、共享基础：四层抽象、Cube 内存层次、调度器、ping-pong 流水、layout、launcher、对齐、排错、编译运行
-> - [`matmul_basic.md`](matmul_basic.md) — **通用模板专属**（`NO_FULL_LOAD_MODE`，SWAT 流式）：A、B 都按 K 切片每次 GM→L1 重传，通用、无 shape 限制
-> - [`matmul_a_full_load.md`](matmul_a_full_load.md) — **A 全载模板专属**（`A_FULL_LOAD_MODE`）：A 在每个核第一次调度时一次性载入 L1 并跨 N-tile 复用，B 仍流式；适用 M·K 较小、N 较大的场景
+> **统一模板 + 三份文档**（一份代码，按需阅读专属深度）：
+> - 代码：`references/matmul_custom/` —— **单一模板同时支持两种 mode**，默认 NO_FULL_LOAD_MODE；切到 A_FULL_LOAD_MODE 只需替换 3 行（详见 §0.5.3）
+> - `matmul_pattern.md`（本文）— 入口、模式总览、模板复制、共享基础：四层抽象、Cube 内存层次、调度器、ping-pong 流水、layout、launcher、对齐、排错、编译运行
+> - [`matmul_basic.md`](matmul_basic.md) — **NO_FULL_LOAD_MODE 深度**（SWAT 流式）：A、B 都按 K 切片每次 GM→L1 重传，通用、无 shape 限制
+> - [`matmul_a_full_load.md`](matmul_a_full_load.md) — **A_FULL_LOAD_MODE 深度**：A 一次性载入 L1 并跨 N-tile 复用，B 仍流式；适用 M·K 较小、N 较大的场景
 >
-> 两种模式通过 `MatmulMultiBlockPolicy<MODE>` dispatch tag + BlockMmad SFINAE 特化并存，互不干扰。**读完 §0 选模板 → §0.5 复制 + 改 [MODIFY] → 共享基础 §1–§9 + 专属文档**。
+> 两种模式通过 `MatmulMultiBlockPolicy<MODE>` dispatch tag + BlockMmad SFINAE 特化在同一份模板内并存，互不干扰。**读完 §0 选 mode → §0.5 复制模板 + 改 [MODIFY] + (可选) §0.5.3 切 mode → 共享基础 §1–§9 + 专属文档**。
 
 ## 章节速览
 
 
 | 章节                 | 关注点                                                               | 何时阅读                        | 适用模式             |
 | ------------------ | ----------------------------------------------------------------- | --------------------------- | ---------------- |
-| §0 模式总览            | 通用 vs A 全载的数据流、L1 布局、适用场景对比；选 pattern 入口                          | 选型 / 预读                     | 两者               |
-| §0.5 模板选择与复制使用 | 两个模板的 `cp` 命令、[MODIFY] 三档（N/C/A）改造表、文件差异速查                       | 决定模板后下手开始                  | 两者               |
+| §0 模式总览            | NO_FULL_LOAD vs A_FULL_LOAD 的数据流、L1 布局、适用场景对比                     | 选型 / 预读                     | 两者               |
+| §0.5 模板复制与改造使用 | §0.5.0 拉取 `tensor_api` 外部依赖；§0.5.1 单一模板 `matmul_custom/` 的 `cp` 命令 + [MODIFY] 三档（N/C/A）改造表；§0.5.2 关键文件速查；§0.5.3 切到 A 全载的 3 行 diff | 决定 mode 后下手开始（首次需先做 §0.5.0）              | 两者               |
 | §1 四层抽象            | Launcher / Kernel / BlockMmad / tensor_api 的边界                    | 整体把握、新增输入输出时                | 两者               |
 | §2 Cube 内存层次       | L1/L0A/L0B/L0C 容量与数据流                                             | 调 buffer / 切 dtype          | 两者               |
 | §3 BlockScheduler  | Serpentine 行遍历的工作机制                                               | 改调度策略、debug 多核负载            | 两者（A 全载 mCnt=1 退化）|
@@ -27,8 +28,8 @@
 | §7 对齐约束            | 维度 / 地址对齐速查                                                       | shape 报错、对齐报错               | 两者               |
 | §8 编译/运行排错         | 高频 static_assert / 精度问题；§8.5 kernel hang 三连环；§8.6 多 tile 精度切片诊断   | 报错时第一站                      | 两者               |
 | §9 编译运行            | `run.sh` 用法、参数、流程                                                 | 跑用例、配置 CI                   | 两者               |
-| `matmul_basic.md`  | SWAT Tiling 算法 + 常见改造（dtype / Bias / 量化 / 多 stage）                | 通用模板下手改算子时                  | 通用模板专用           |
-| `matmul_a_full_load.md` | A_FULL_LOAD_MODE 的 L1 布局 / Tiling / BlockMmad 特化 / 实战陷阱        | 切换到 A 全载、构建新工程              | A 全载专用           |
+| `matmul_basic.md`  | SWAT Tiling 算法 + 常见改造（dtype / Bias / 量化 / 多 stage）                | NO_FULL_LOAD_MODE 改算子时        | NO_FULL_LOAD_MODE |
+| `matmul_a_full_load.md` | A_FULL_LOAD_MODE 的 L1 布局 / Tiling / BlockMmad 特化 / 切换 diff / 实战陷阱     | 切换到 A 全载时                   | A_FULL_LOAD_MODE  |
 
 
 ## 0. 模式总览
@@ -53,20 +54,54 @@
 | 改造入口        | 无（默认即此）                            | 新增 BlockMmad SFINAE 特化 + 新 tiling 类 + launcher 切 policy |
 
 
-**何时切到 A 全载**：当 `M·K·sizeof(A)` 远小于 L1 且 N 远大于 M 时；典型阈值是 M·K·2 ≤ ~256KB（bf16，dav-3510 上 L1=512KB 留半给 B 双缓冲），N ≥ 1024。如果 M 很大（M·K 装不下 L1），仍用通用模板；如果 N 也小（一两个 N-tile 就跑完），A 复用收益不显著，也走通用模板。
+**何时切到 A 全载**：当 `M·K·sizeof(A)` 远小于 L1 且 N 远大于 M 时；典型阈值是 M·K·2 ≤ ~256KB（bf16，dav-3510 上 L1=512KB 留半给 B 双缓冲），N ≥ 1024。如果 M 很大（M·K 装不下 L1），保持 NO_FULL_LOAD_MODE；如果 N 也小（一两个 N-tile 就跑完），A 复用收益不显著，也保持 NO_FULL_LOAD_MODE。
 
-**Pattern 入口**：
+**Pattern 入口**（统一模板 `matmul_custom/`，两种 mode 并存）：
 
-- 用通用模板（默认）→ 跳到 [§0.5 模板选择与复制使用](#05-模板选择与复制使用) 按通用模板分支照做；深度内容见 [`matmul_basic.md`](matmul_basic.md)，包含 SWAT Tiling 与所有常见改造（dtype / Bias / 量化 / stage 数）
-- 切换到 A 全载 → 跳到 [§0.5 模板选择与复制使用](#05-模板选择与复制使用) 按 A 全载模板分支照做；深度内容见 [`matmul_a_full_load.md`](matmul_a_full_load.md)，包含适用判据、L1 布局、新 Tiling 算法、SFINAE 特化、改造检查清单、实战陷阱
+- 默认 NO_FULL_LOAD_MODE → §0.5 复制 + 改造，深度细节见 [`matmul_basic.md`](matmul_basic.md)（SWAT Tiling、dtype / Bias / 量化 / stage 改造）
+- 切到 A_FULL_LOAD_MODE → §0.5 复制 + 改造 + §0.5.3「切换 mode 3 行 diff」，深度细节见 [`matmul_a_full_load.md`](matmul_a_full_load.md)（适用判据、L1 布局、Tiling 算法、SFINAE 特化、实战陷阱）
 
-## 0.5 模板选择与复制使用
+## 0.5 模板复制与改造使用
 
-按 §0 选定模板后，从下面对应分支开始；共享基础在 §1–§9。
+按 §0 选定 mode 后，本节给出统一模板 `matmul_custom/` 的复制、[MODIFY] 改造、模式切换 3 行 diff；共享基础在 §1–§9。
 
-### 0.5.1 通用模板（NO_FULL_LOAD_MODE，目录 `matmul_custom/`）
+### 0.5.0 步骤 0：准备 tensor_api 依赖（首次必做）
 
-**1. 复制样例目录**：
+Matmul 模板依赖 dav-3510 的硬件 API 头集合 `tensor_api/`（CopyGM2L1 / CopyL12L0A/B / Mmad / fixpipe 等），放在 `references/matmul_custom/third_party/` 下。**仓内该目录为空**，必须先从 [`ops-tensor`](https://gitcode.com/cann/ops-tensor.git) 仓拉取并就位：
+
+```bash
+# 1) 临时克隆 ops-tensor（在 skill 外的工作目录里做）
+git clone --depth 1 https://gitcode.com/cann/ops-tensor.git /tmp/ops-tensor
+
+# 2) 把 include/tensor_api 拷到模板的 third_party 下
+cp -r /tmp/ops-tensor/include/tensor_api \
+      references/matmul_custom/third_party/
+
+# 3) 清理临时克隆
+rm -rf /tmp/ops-tensor
+```
+
+**就位后的结构**：
+```
+references/matmul_custom/third_party/tensor_api/
+    ├── impl/tensor_api/   {algorithm, arch, atom, tensor, utils}
+    └── include/tensor_api/ {algorithm, arch, atom, tensor, utils, tensor.h}
+```
+
+**校验依赖到位**：
+```bash
+# 应该能找到 CopyGM2L1 入口
+find references/matmul_custom/third_party/tensor_api -name "tensor.h" | head -1
+# 应该输出： .../tensor_api/include/tensor_api/tensor.h
+```
+
+> [PITFALL] CMakeLists.txt 已经把 `third_party/tensor_api` 加进 include path（`target_include_directories(matmul_tensor_api INTERFACE ...)`）。如果忘记拉这一步，编译期 launcher 直接报 `'include/tensor_api/tensor.h' file not found`。
+
+复制工程模板时（下面 §0.5.1 的 `cp -r ...`），`third_party/tensor_api/` 已含真实文件后会一并被复制到 `<your_project_name>/`，新工程不需要再重新拉一次。
+
+### 0.5.1 复制统一模板 `matmul_custom/`（两种 mode 通用）
+
+**1. 复制样例目录**（前提：§0.5.0 已完成）：
 
 ```bash
 cp -r references/matmul_custom <your_project_name>
@@ -79,61 +114,50 @@ cd <your_project_name>
 |------|------|------|
 | **必改** | `[MODIFY N1]` | 函数名 / CMake 目标名 / `run.sh::OP_NAME` 三处保持一致 |
 | **必改** | `[MODIFY N2]` | `AType / BType / CType` + `sizeA/B/C` 字节数 + `matmul_tiling_constant.h::DATA_SIZE_FP16` |
-| **必改** | `[MODIFY N3]` | `scripts/gen_data.py` 输入分布 + `verify_result.py` dtype/容差 |
-| 常改 | `[MODIFY C1]` | `layoutA/layoutB` 与 `transA/transB` 的模板实例化（默认锁 transA=false） |
+| **必改** | `[MODIFY N3]` | `scripts/gen_data.py` 输入分布 + `verify_result.py` dtype/容差。**A 全载场景**：把 `gen_data.py::trans_b` 默认改 False、`verify_result.py` 改用 MERE/MARE 双门作 PASS/FAIL（详见 §0.5.3） |
+| 常改 | `[MODIFY C1]` | `layoutA/layoutB` 与 `transA/transB` 的模板实例化（NO_FULL_LOAD_MODE 默认 transA=false；A_FULL_LOAD_MODE 锁 transA=transB=false） |
 | 常改 | `[MODIFY C2]` | TilingData / BlockMmadParams 增删字段（bias / scale 等）—— 见 `matmul_basic.md` §2.2 |
-| 选改 | `[MODIFY A1]` | DispatchPolicy / Scheduler（量化 / MX / Attention 等）—— 见 `matmul_basic.md` §2.3 |
+| 选改 | `[MODIFY A1]` | **切到 A 全载或量化/MX 变种**：3 行替换详见 §0.5.3；量化/MX SFINAE 见 `matmul_basic.md` §2.3 |
 | 选改 | `[MODIFY A2]` | `L1_BUFFER_NUM = 4` 等更深 stage —— 见 `matmul_basic.md` §2.4 |
 
-**3. 关键文件速查**：
+### 0.5.2 关键文件速查
 
 | 文件 | 说明 |
 |------|------|
-| `matmul_custom.cpp` | 核心样例 launcher，[MODIFY] 标记按 N1-3 / C1-2 / A1-2 三档分级 |
+| `matmul_custom.cpp` | 核心样例 launcher，[MODIFY] 标记按 N1-3 / C1-2 / A1-2 三档分级；默认走 NO_FULL_LOAD_MODE |
 | `include/kernel/matmul_kernel.h` | Kernel 模板层：GM Tensor 构造 + scheduler/mmad 驱动；LayoutA/B 直接吃 tensor_api pattern |
-| `include/block/matmul_block_mmad.h` | BlockMmad：L1/L0/L0C 三级 ping-pong MMAD 流水（仅 NO_FULL_LOAD_MODE 特化） |
-| `include/block/matmul_block_scheduler.h` | BlockScheduler：WINDOW_LEN=4 的 serpentine 行遍历 + 尾块切分 |
-| `include/policy/dispatch_policy.h` | DispatchPolicy tag（扩展量化/MX/Attention 变种的入口） |
-| `include/tiling/matmul_tiling*.h` | Host SWAT tiling（FormulateBasicBlock → CalL1Tiling 4 步 + LoadBalanceBlock 二选） |
-| `scripts/{gen_data,verify_result}.py` | A/B 生成 + golden + bf16 精度校验（rtol=atol=1e-3） |
+| `include/block/matmul_block_mmad.h` | NO_FULL_LOAD_MODE SFINAE 特化（三级 ping-pong MMAD 流水）；末尾 `#include matmul_block_mmad_a_full_load.h` 注入 A 全载特化 |
+| `include/block/matmul_block_mmad_a_full_load.h` | A_FULL_LOAD_MODE SFINAE 特化（A 单缓冲常驻 + abL1LoopCnt 守卫 + A_FLAG=2 独立事件 slot） |
+| `include/block/matmul_block_scheduler.h` | BlockScheduler：WINDOW_LEN=4 serpentine 行遍历；末尾注册两种 mode 的 selector（A 全载在 tiling mCnt=1 时自动退化为 N 顺序） |
+| `include/policy/dispatch_policy.h` | DispatchPolicy tag `MatmulMultiBlockPolicy<MODE>`（扩展量化/MX/Attention 变种的入口） |
+| `include/tiling/matmul_tiling.h` | 同文件并存：`MatmulTilingSwat`（默认 SWAT 4 步算法）+ `MatmulTilingAFullLoad`（A 全载 5 步算法 + L1/L0A/L0B 断言） |
+| `scripts/gen_data.py` | A/B 生成 + fp32 golden cast（默认 trans_b=True；A 全载需改 False） |
+| `scripts/verify_result.py` | bf16 精度对比（默认严格 allclose rtol=atol=1e-3；长 K + A 全载场景建议改 MERE/MARE 双门） |
+| `run.sh` | 默认 M=K=N=256 transA=false transB=true（A 全载推荐 M=128 K=256 N=4096 transB=false） |
 
-**4. 编译、运行、精度验证**：见 §9。SWAT Tiling 算法与改造细节见 [`matmul_basic.md`](matmul_basic.md)。
+### 0.5.3 mode 切换：NO_FULL_LOAD ↔ A_FULL_LOAD 的 3 行 diff
 
-### 0.5.2 A 全载模板（A_FULL_LOAD_MODE，目录 `matmul_a_full_load_custom/`）
+切到 A 全载只需要替换 `matmul_custom.cpp` 中的 3 行；其余 `include/` 内容**无需改动**（两种特化和两种 Tiling 已经在同一份代码里并存）。
 
-> 适用前置条件：`Align(m,16)·Align(k,16)·sizeof(A) ≤ ~L1−2·B_buf`（bf16 dav-3510 上约 256KB）且 N ≫ M。不满足 → 退回通用模板。
+```diff
+ // ① launcher 体内（搜 [MODIFY A1] 的 BlockScheduler / DispatchPolicy）
+-    using BlockScheduler = MatmulSwatScheduler<NO_FULL_LOAD_MODE>;
+-    using DispatchPolicy = MatmulMultiBlockPolicy<NO_FULL_LOAD_MODE>;
++    using BlockScheduler = MatmulSwatScheduler<A_FULL_LOAD_MODE>;
++    using DispatchPolicy = MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>;
 
-**1. 复制样例目录**：
-
-```bash
-cp -r references/matmul_a_full_load_custom <your_project_name>
-cd <your_project_name>
+ // ② host main 内（搜 [MODIFY A1] 的 tilingEngine）
+-    MatmulTilingSwat tilingEngine;
++    MatmulTilingAFullLoad tilingEngine;
 ```
 
-**2. 本模板已默认锁定 `A_FULL_LOAD_MODE` + `transA=transB=false` + `MatmulTilingAFullLoad`**，对新算子主要改下表 N 档；其余档位与通用模板一致：
+A 全载模式还需要锁定 `transA=transB=false`（A 全载特化静态 assert 拒绝其它组合）。把 launcher 内 `bool transB = true;` 改为 `bool transB = false;`，并加一条 `if (transB) throw ...`（参考 `matmul_a_full_load.md` §1.4）。Host 端 dtype 字节常量切换、verify_result 改 MERE/MARE 见 [MODIFY N3]。
 
-| 档位 | 标记 | 内容 |
-|------|------|------|
-| **必改** | `[MODIFY N1]` | 函数名 / CMake 目标名 / `run.sh::OP_NAME` 三处保持一致 |
-| **必改** | `[MODIFY N2]` | `AType / BType / CType` + `sizeA/B/C` 字节数 + `DATA_SIZE_FP16` |
-| **必改** | `[MODIFY N3]` | `scripts/gen_data.py` 默认 `trans_b=False`；`verify_result.py` 改用 MERE/MARE 双门作为 PASS/FAIL（bf16 ULP 抖动场景） |
-| 常改 | `[MODIFY C1]` | TilingData / BlockMmadParams 增删字段（bias / scale 等，与通用模板一致） |
-| 选改 | `[MODIFY A1]` | 改回通用模板：launcher 切回 `NO_FULL_LOAD_MODE` + `MatmulTilingSwat`（见 `matmul_basic.md`） |
-| 选改 | `[MODIFY A2]` | 仅 B 端加深流水（A 始终单缓冲）：在特化里把 `L1_BUFFER_NUM = 4` 并调整 B 偏移 |
+A 全载默认推荐 shape：`M=128 K=256 N=4096`（M·K·2=64KB 在 L1 预算内）。把 `run.sh` 中 `M="${1:-256}" K="${2:-256}" N="${3:-256}" TRANS_B="${5:-true}"` 改为 `M="${1:-128}" K="${2:-256}" N="${3:-4096}" TRANS_B="${5:-false}"` 即可。
 
-**3. 与通用模板的实质差异**（A 全载独有，其余文件目录结构等价）：
+> 不要尝试在不满足 A 全载适用条件（`Align(m,16)·Align(k,16)·sizeof(A) > ~L1−2·B_buf`）的 shape 上启用 A 全载——`MatmulTilingAFullLoad` 会直接 throw `"A matrix exceeds L1 capacity"`，提示退回 NO_FULL_LOAD_MODE。
 
-| 文件 | 说明 |
-|------|------|
-| `matmul_a_full_load.cpp` | Launcher，锁 `A_FULL_LOAD_MODE` + `transA=transB=false`；单实例化无 layout dispatch |
-| `include/block/matmul_block_mmad_a_full_load.h` | A_FULL_LOAD_MODE 的 BlockMmad SFINAE 特化（A 单缓冲常驻 L1 + B 双缓冲 + `A_FLAG=2` 独立事件 slot + `abL1LoopCnt_` 跨调用守卫）。由 `matmul_block_mmad.h` 在 namespace 闭合后 #include 注入第二份特化 |
-| `include/block/matmul_block_scheduler.h` | 在通用 selector 之外多注册 `MatmulSwatScheduler<A_FULL_LOAD_MODE>`（复用同一 serpentine 调度器，tiling 让 mCnt=1 退化为 N 顺序） |
-| `include/tiling/matmul_tiling.h` | `MatmulTilingAFullLoad`：5 步算法（baseM=Align(m,16) → usedCoreNum/baseN → baseK by L0A/L0B → kL1 by L1 余量 → dbL0c）+ 三处 L1/L0A/L0B 断言（违反直接 throw） |
-| `scripts/gen_data.py` | 默认 `trans_b=False`（A、B 均行主序），与 launcher LayoutA/LayoutB=NDExtLayoutPtn 对齐 |
-| `scripts/verify_result.py` | bf16 官方标准（MERE/MARE 双门，阈值 2^-7 / 10·2^-7）作为 PASS/FAIL；保留 allclose 作为参考打印 |
-| `run.sh` | 默认 shape M=128 K=256 N=4096（M·K·2=64KB 在 L1 预算内），`OP_NAME=matmul_a_full_load` |
-
-**4. 编译、运行、精度验证**：见 §9。适用判据 / L1 布局 / Tiling 算法 / SFINAE 特化 / 改造检查清单 / 实战陷阱见 [`matmul_a_full_load.md`](matmul_a_full_load.md)。
+**编译、运行、精度验证**：见 §9。两种 mode 的深度细节分别见 [`matmul_basic.md`](matmul_basic.md) / [`matmul_a_full_load.md`](matmul_a_full_load.md)。
 
 ## 1. Matmul Kernel 的四层抽象
 
@@ -492,5 +516,5 @@ bash run.sh --skip-build 256 256 256     # 跳过编译，复用 build/ 产物�
 - 通用模板专属内容（SWAT Tiling + 常见改造）：[`matmul_basic.md`](matmul_basic.md)
 - A 全载模板专属内容：[`matmul_a_full_load.md`](matmul_a_full_load.md)
 - tensor_api 用法手册：`references/tensor_api_user_guide.md`
-- tensor_api 硬件封装：`references/matmul_custom/third_party/tensor_api/impl/tensor_api/arch/npu_arch_3510/`
+- tensor_api 硬件封装：`matmul_custom/third_party/tensor_api/impl/tensor_api/arch/npu_arch_3510/`
 - 一般通用优化（Double Buffer / PipeBarrier / TILE_LENGTH）见同目录 `kernel_launch_details.md`

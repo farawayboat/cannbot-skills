@@ -27,7 +27,12 @@
 // ============================================================================
 // Matmul BlockMmad —— 单 block (baseM x baseN) 的数据搬运与 MMAD 流水
 //
-// 职责：
+// 本文件提供两个并存的 SFINAE 特化（按 DispatchPolicy::fullLoadMode 派发）：
+//   - NO_FULL_LOAD_MODE（本文件，下方）：A、B 都按 K 切片每轮 GM→L1，双缓冲 ping-pong
+//   - A_FULL_LOAD_MODE （`matmul_block_mmad_a_full_load.h`）：A 一次性载入 L1
+//     并跨 N-tile 复用，B 仍按 K 切片流式搬入；本文件末尾 #include 进来
+//
+// 通用模板（NO_FULL_LOAD_MODE）职责：
 //   - L1 ping-pong 双缓冲（half-L1 = A|B 一组）
 //   - GM -> L1 搬运 A/B（NZ / ZN 格式）
 //   - L1 -> L0A/L0B 加载，按 baseK 切分
@@ -40,6 +45,8 @@
 //   2. 如需 4-stage L1 流水，改 `L1_BUFFER_NUM = 4`，并在 dispatch policy 里加 STAGES 模板参数。
 //   3. 如需不同 MMAD Trait（量化/MX），可替换 `AscendC::Te::MmadOperation` 为自定义
 //      MmadTrait 特化（见 tensor_api/tile_mmad_*.h 示例）。
+//   4. 切到 A 全载（A_FULL_LOAD_MODE）：DispatchPolicy 模板参数换为 `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>`
+//      即可在编译期分派到下方 #include 的 `matmul_block_mmad_a_full_load.h` 中的特化。
 // ============================================================================
 
 namespace Block {
@@ -275,5 +282,10 @@ private:
     uint64_t l1BufferBOffset_[L1_BUFFER_NUM] = {0UL};
 };
 } // namespace Block
+
+// A_FULL_LOAD_MODE 的 SFINAE 特化在独立头文件中，
+// 在闭合 namespace 之后 include，使得两份特化都能被实例化。
+// launcher 切换 `MatmulMultiBlockPolicy<A_FULL_LOAD_MODE>` 即走 A 全载特化（详见 [MODIFY A1]）。
+#include "./matmul_block_mmad_a_full_load.h"
 
 #endif // MATMUL_BLOCK_MMAD_H

@@ -1,8 +1,8 @@
-# Matmul 通用模板（NO_FULL_LOAD_MODE）专属
+# Matmul NO_FULL_LOAD_MODE 深度（基于统一模板 `matmul_custom/`）
 
-> **前置阅读**：[`matmul_pattern.md`](matmul_pattern.md)。本文聚焦通用模板专属内容（SWAT Tiling 算法 + 常见改造），与 pattern 选择、四层抽象、Cube 内存层次、ping-pong 流水、layout、launcher、对齐、排错、编译运行等共享章节互为补充。
+> **前置阅读**：[`matmul_pattern.md`](matmul_pattern.md)（特别是 §0.5 模板复制与改造，含 §0.5.0 **首次需先拉取 `tensor_api`** 外部依赖：`https://gitcode.com/cann/ops-tensor.git` 的 `include/tensor_api/` 拷至 `matmul_custom/third_party/`）。本文聚焦 NO_FULL_LOAD_MODE 专属内容（SWAT Tiling 算法 + 常见改造），与 pattern 选择、四层抽象、Cube 内存层次、ping-pong 流水、layout、launcher、对齐、排错、编译运行等共享章节互为补充。
 >
-> 切换到 A 全载模板请改读 [`matmul_a_full_load.md`](matmul_a_full_load.md)。
+> 切换到 A_FULL_LOAD_MODE 请改读 [`matmul_a_full_load.md`](matmul_a_full_load.md)（同一份模板，3 行 diff 切换 mode，详见 `matmul_pattern.md` §0.5.3）。
 
 ## 1. Tiling 策略：SWAT
 
