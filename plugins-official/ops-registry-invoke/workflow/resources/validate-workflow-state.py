@@ -435,7 +435,7 @@ class Validator:
             self.errors.append(f"{rel_path}: missing required case IDs: {missing}")
         return passed_ids
 
-    def check_cp2(self) -> None:
+    def check_cp2(self, validate_trace: bool = True) -> None:
         self.require_report_pass("tests/reports/iter3-integration-report.md")
 
         testcases_dir = self.operator_dir / "tests/st/testcases"
@@ -496,7 +496,8 @@ class Validator:
                 "tests/st/results/st_dev_result.json",
             },
         )
-        self.check_workflow_trace("cp2")
+        if validate_trace:
+            self.check_workflow_trace("cp2")
 
     def load_whitebox_case_ids(self) -> set[str]:
         rel_path = "tests/whitebox/cases.json"
@@ -746,7 +747,7 @@ class Validator:
                 "old report test-branch-merge-report.md cannot replace test-branches-merge-exec-report.md"
             )
 
-        self.check_cp2()
+        self.check_cp2(validate_trace=False)
         self.require_report_pass("tests/reports/iter3-acceptance-report.md")
         if self.blackbox_required_ids:
             manifest_path = self.operator_dir / "tests/st/case_manifest.json"
