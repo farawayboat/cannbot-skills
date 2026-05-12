@@ -1,4 +1,3 @@
-"""GitCode MCP Server — exposes GitCode.com API as MCP tools."""
 # ----------------------------------------------------------------------------------------------------------
 # Copyright (c) 2026 Huawei Technologies Co., Ltd.
 # This program is free software, you can redistribute it and/or modify it under the terms and conditions of
@@ -8,6 +7,7 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ----------------------------------------------------------------------------------------------------------
+"""GitCode MCP Server — exposes GitCode.com API as MCP tools."""
 import os
 import asyncio
 from typing import Optional, TypedDict
@@ -741,9 +741,9 @@ async def gitcode_list_repo_comments(
 
 
 @_tool
-async def gitcode_get_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_get_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Get a single commit comment."""
-    return await _request("GET", f"/repos/{owner}/{repo}/comments/{id}")
+    return await _request("GET", f"/repos/{owner}/{repo}/comments/{item_id}")
 
 
 @_tool
@@ -752,14 +752,14 @@ async def gitcode_update_comment(
 ) -> dict | list | str:
     """Update a commit comment."""
     return await _request(
-        "PATCH", f"/repos/{owner}/{repo}/comments/{id}", json_body={"body": body}
+        "PATCH", f"/repos/{owner}/{repo}/comments/{item_id}", json_body={"body": body}
     )
 
 
 @_tool
-async def gitcode_delete_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_delete_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Delete a commit comment."""
-    return await _request("DELETE", f"/repos/{owner}/{repo}/comments/{id}")
+    return await _request("DELETE", f"/repos/{owner}/{repo}/comments/{item_id}")
 
 
 # ── Issues ──
@@ -847,10 +847,14 @@ async def gitcode_create_issue(
                                  labels=["bug", "priority-high"])
     """
     json_body: dict = {"repo": repo, "title": title}
-    if body is not None: json_body["body"] = body
-    if assignee is not None: json_body["assignee"] = assignee
-    if milestone is not None: json_body["milestone"] = milestone
-    if labels is not None: json_body["labels"] = labels
+    if body is not None:
+        json_body["body"] = body
+    if assignee is not None:
+        json_body["assignee"] = assignee
+    if milestone is not None:
+        json_body["milestone"] = milestone
+    if labels is not None:
+        json_body["labels"] = labels
     return await _request("POST", f"/repos/{owner}/issues", json_body=json_body)
 
 
@@ -869,12 +873,18 @@ async def gitcode_update_issue(
 ) -> dict | list | str:
     """Update an issue. Use state_event='close' or 'reopen' to change state."""
     json_body: dict = {"repo": repo}
-    if title is not None: json_body["title"] = title
-    if body is not None: json_body["body"] = body
-    if state_event is not None: json_body["state_event"] = state_event
-    if assignee is not None: json_body["assignee"] = assignee
-    if milestone is not None: json_body["milestone"] = milestone
-    if labels is not None: json_body["labels"] = labels
+    if title is not None:
+        json_body["title"] = title
+    if body is not None:
+        json_body["body"] = body
+    if state_event is not None:
+        json_body["state_event"] = state_event
+    if assignee is not None:
+        json_body["assignee"] = assignee
+    if milestone is not None:
+        json_body["milestone"] = milestone
+    if labels is not None:
+        json_body["labels"] = labels
     return await _request("PATCH", f"/repos/{owner}/issues/{number}", json_body=json_body)
 
 
@@ -923,15 +933,15 @@ async def gitcode_update_issue_comment(
     """Update an issue comment."""
     return await _request(
         "PATCH",
-        f"/repos/{owner}/{repo}/issues/comments/{id}",
+        f"/repos/{owner}/{repo}/issues/comments/{item_id}",
         json_body={"body": body},
     )
 
 
 @_tool
-async def gitcode_delete_issue_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_delete_issue_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Delete an issue comment."""
-    return await _request("DELETE", f"/repos/{owner}/{repo}/issues/comments/{id}")
+    return await _request("DELETE", f"/repos/{owner}/{repo}/issues/comments/{item_id}")
 
 
 @_tool
@@ -961,9 +971,9 @@ async def gitcode_list_all_issue_comments(
 
 
 @_tool
-async def gitcode_get_issue_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_get_issue_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Get a single issue comment."""
-    return await _request("GET", f"/repos/{owner}/{repo}/issues/comments/{id}")
+    return await _request("GET", f"/repos/{owner}/{repo}/issues/comments/{item_id}")
 
 
 @_tool
@@ -1206,10 +1216,14 @@ async def gitcode_create_pull(
                             head="user:feature-branch", base="master")
     """
     json_body: dict = {"title": title, "head": head, "base": base}
-    if body is not None: json_body["body"] = body
-    if milestone is not None: json_body["milestone"] = milestone
-    if labels is not None: json_body["labels"] = labels
-    if assignees is not None: json_body["assignees"] = assignees
+    if body is not None:
+        json_body["body"] = body
+    if milestone is not None:
+        json_body["milestone"] = milestone
+    if labels is not None:
+        json_body["labels"] = labels
+    if assignees is not None:
+        json_body["assignees"] = assignees
     return await _request("POST", f"/repos/{owner}/{repo}/pulls", json_body=json_body)
 
 
@@ -1251,12 +1265,18 @@ async def gitcode_update_pull(
                             state="open")
     """
     json_body = {}
-    if title is not None: json_body["title"] = title
-    if body is not None: json_body["body"] = body
-    if state is not None: json_body["state"] = state
-    if milestone is not None: json_body["milestone"] = milestone
-    if labels is not None: json_body["labels"] = labels
-    if assignees is not None: json_body["assignees"] = assignees
+    if title is not None:
+        json_body["title"] = title
+    if body is not None:
+        json_body["body"] = body
+    if state is not None:
+        json_body["state"] = state
+    if milestone is not None:
+        json_body["milestone"] = milestone
+    if labels is not None:
+        json_body["labels"] = labels
+    if assignees is not None:
+        json_body["assignees"] = assignees
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/pulls/{number}", json_body=json_body
     )
@@ -1326,17 +1346,19 @@ async def gitcode_create_pull_comment(
 ) -> dict | list | str:
     """Create a review comment on a pull request."""
     json_body: dict = {"body": body}
-    if path is not None: json_body["path"] = path
-    if position is not None: json_body["position"] = position
+    if path is not None:
+        json_body["path"] = path
+    if position is not None:
+        json_body["position"] = position
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/comments", json_body=json_body
     )
 
 
 @_tool
-async def gitcode_get_pull_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_get_pull_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Get a single review comment on a pull request."""
-    return await _request("GET", f"/repos/{owner}/{repo}/pulls/comments/{id}")
+    return await _request("GET", f"/repos/{owner}/{repo}/pulls/comments/{item_id}")
 
 
 @_tool
@@ -1346,15 +1368,15 @@ async def gitcode_update_pull_comment(
     """Update a review comment on a pull request."""
     return await _request(
         "PATCH",
-        f"/repos/{owner}/{repo}/pulls/comments/{id}",
+        f"/repos/{owner}/{repo}/pulls/comments/{item_id}",
         json_body={"body": body},
     )
 
 
 @_tool
-async def gitcode_delete_pull_comment(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_delete_pull_comment(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Delete a review comment on a pull request."""
-    return await _request("DELETE", f"/repos/{owner}/{repo}/pulls/comments/{id}")
+    return await _request("DELETE", f"/repos/{owner}/{repo}/pulls/comments/{item_id}")
 
 
 @_tool
@@ -1501,8 +1523,10 @@ async def gitcode_submit_pull_review(
 ) -> dict | list | str:
     """Submit a review on a pull request."""
     json_body = {}
-    if body is not None: json_body["body"] = body
-    if event is not None: json_body["event"] = event
+    if body is not None:
+        json_body["body"] = body
+    if event is not None:
+        json_body["event"] = event
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/review", json_body=json_body
     )
@@ -1519,8 +1543,10 @@ async def gitcode_submit_pull_test(
 ) -> dict | list | str:
     """Submit a test result on a pull request."""
     json_body = {}
-    if body is not None: json_body["body"] = body
-    if event is not None: json_body["event"] = event
+    if body is not None:
+        json_body["body"] = body
+    if event is not None:
+        json_body["event"] = event
     return await _request(
         "POST", f"/repos/{owner}/{repo}/pulls/{number}/test", json_body=json_body
     )
@@ -1921,10 +1947,14 @@ async def gitcode_create_release(
 ) -> dict | list | str:
     """Create a release."""
     json_body: dict = {"tag_name": tag_name}
-    if name is not None: json_body["name"] = name
-    if body is not None: json_body["body"] = body
-    if prerelease is not None: json_body["prerelease"] = prerelease
-    if target_commitish is not None: json_body["target_commitish"] = target_commitish
+    if name is not None:
+        json_body["name"] = name
+    if body is not None:
+        json_body["body"] = body
+    if prerelease is not None:
+        json_body["prerelease"] = prerelease
+    if target_commitish is not None:
+        json_body["target_commitish"] = target_commitish
     return await _request("POST", f"/repos/{owner}/{repo}/releases", json_body=json_body)
 
 
@@ -1941,10 +1971,14 @@ async def gitcode_update_release(
 ) -> dict | list | str:
     """Update a release."""
     json_body = {}
-    if tag_name is not None: json_body["tag_name"] = tag_name
-    if name is not None: json_body["name"] = name
-    if body is not None: json_body["body"] = body
-    if prerelease is not None: json_body["prerelease"] = prerelease
+    if tag_name is not None:
+        json_body["tag_name"] = tag_name
+    if name is not None:
+        json_body["name"] = name
+    if body is not None:
+        json_body["body"] = body
+    if prerelease is not None:
+        json_body["prerelease"] = prerelease
     return await _request(
         "PATCH", f"/repos/{owner}/{repo}/releases/{tag}", json_body=json_body
     )
@@ -1970,9 +2004,9 @@ async def gitcode_list_webhooks(
 
 
 @_tool
-async def gitcode_get_webhook(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_get_webhook(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Get a single webhook."""
-    return await _request("GET", f"/repos/{owner}/{repo}/hooks/{id}")
+    return await _request("GET", f"/repos/{owner}/{repo}/hooks/{item_id}")
 
 
 @_tool
@@ -2023,17 +2057,17 @@ async def gitcode_update_webhook(
         body["events"] = events
     if active is not None:
         body["active"] = active
-    return await _request("PATCH", f"/repos/{owner}/{repo}/hooks/{id}", json_body=body)
+    return await _request("PATCH", f"/repos/{owner}/{repo}/hooks/{item_id}", json_body=body)
 
 
 @_tool
-async def gitcode_delete_webhook(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_delete_webhook(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Delete a webhook."""
-    return await _request("DELETE", f"/repos/{owner}/{repo}/hooks/{id}")
+    return await _request("DELETE", f"/repos/{owner}/{repo}/hooks/{item_id}")
 
 
 @_tool
-async def gitcode_test_webhook(owner: str, repo: str, id: int) -> dict | list | str:
+async def gitcode_test_webhook(owner: str, repo: str, item_id: int) -> dict | list | str:
     """Trigger a test delivery for a webhook."""
     return await _request("POST", f"/repos/{owner}/{repo}/hooks/{id}/tests")
 
@@ -2401,7 +2435,7 @@ async def gitcode_list_ssh_keys(
 @_tool
 async def gitcode_get_ssh_key(id: int) -> dict | list | str:
     """Get a single SSH key."""
-    return await _request("GET", f"/user/keys/{id}")
+    return await _request("GET", f"/user/keys/{item_id}")
 
 
 @_tool
@@ -2413,7 +2447,7 @@ async def gitcode_add_ssh_key(*, key: str, title: str) -> dict | list | str:
 @_tool
 async def gitcode_delete_ssh_key(id: int) -> dict | list | str:
     """Delete an SSH key for the authenticated user."""
-    return await _request("DELETE", f"/user/keys/{id}")
+    return await _request("DELETE", f"/user/keys/{item_id}")
 
 
 @_tool
