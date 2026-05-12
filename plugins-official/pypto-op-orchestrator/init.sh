@@ -53,21 +53,24 @@ show_help() {
     cat << EOF
 CANNBot - PyPTO Operator Development Environment Installer
 
-Usage: init.sh [level] [tool]
+Usage: init.sh [level] [tool] [install_path]
 
 Arguments:
-  level   - Installation level: "project" (default) or "global"
-  tool    - Target tool: "opencode" (default), "claude", or "cursor"
+  level        - Installation level: "project" (default) or "global"
+  tool         - Target tool: "opencode" (default), "claude", or "cursor"
+  install_path - Project-level installation directory (default: current working directory)
 
 Options:
   --help  - Show this help message
 
 Examples:
-  init.sh                      # Project-level, OpenCode
-  init.sh project opencode     # Project-level, OpenCode
-  init.sh global claude        # Global-level, Claude Code
-  init.sh project claude       # Project-level, Claude Code
-  init.sh project cursor       # Project-level, Cursor
+  init.sh                              # Project-level, OpenCode
+  init.sh project opencode             # Project-level, OpenCode
+  init.sh global claude                # Global-level, Claude Code
+  init.sh project claude               # Project-level, Claude Code
+  init.sh project cursor               # Project-level, Cursor
+  init.sh project opencode /path/to/proj  # Project-level, OpenCode, custom path
+  init.sh project cursor /path/to/proj    # Project-level, Cursor, custom path
 
 Installation paths (CANNBot brand):
   OpenCode: .opencode/{skills,agents}/  (auto-discovered)
@@ -96,10 +99,17 @@ for arg in "$@"; do
         --help)            show_help; exit 0 ;;
         global|project)    LEVEL="$arg" ;;
         opencode|claude|cursor)   TOOL="$arg" ;;
-        *)  echo "Error: Unknown argument '$arg'. Valid: global, project, opencode, claude, cursor, --help."
-            exit 1 ;;
     esac
 done
+
+# If last argument is not a known keyword, treat it as install_path
+if [ $# -gt 0 ]; then
+    last_arg="${!#}"
+    case "$last_arg" in
+        --help|global|project|opencode|claude|cursor) ;;
+        *) INSTALL_PATH="$last_arg" ;;
+    esac
+fi
 
 # Determine config root directory
 if [ "$LEVEL" = "global" ]; then
@@ -111,12 +121,19 @@ if [ "$LEVEL" = "global" ]; then
         CONFIG_ROOT="$HOME/.claude"
     fi
 else
-    if [ "$TOOL" = "opencode" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.opencode"
-    elif [ "$TOOL" = "cursor" ]; then
-        CONFIG_ROOT="$PLUGIN_ROOT/.cursor"
+    # Project-level: default to current directory, allow override via install_path arg
+    if [ -n "$INSTALL_PATH" ]; then
+        INSTALL_BASE="$(cd "$INSTALL_PATH" && pwd)"
     else
-        CONFIG_ROOT="$PLUGIN_ROOT/.claude"
+        INSTALL_BASE="$PWD"
+    fi
+
+    if [ "$TOOL" = "opencode" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.opencode"
+    elif [ "$TOOL" = "cursor" ]; then
+        CONFIG_ROOT="$INSTALL_BASE/.cursor"
+    else
+        CONFIG_ROOT="$INSTALL_BASE/.claude"
     fi
 fi
 
@@ -196,11 +213,11 @@ done
 echo ""
 echo -e "${CYAN}配置文件：${NC}"
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
+    # Project-level: config file should be in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$PWD/AGENTS.md"
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
+        config_target="$INSTALL_BASE/CLAUDE.md"
     fi
 else
     # Global-level: config file in CONFIG_ROOT
@@ -212,10 +229,10 @@ else
 fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
 # Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode/Cursor project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
+# This only happens for OpenCode/Cursor project-level when PLUGIN_ROOT = INSTALL_BASE (AGENTS.md → AGENTS.md)
 # For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于当前目录，无需创建软链接"
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+    echo -e "  ${GREEN}$(basename "$config_target")${NC} → 已存在于项目目录，无需创建软链接"
 elif [ -e "$config_target" ] || [ -L "$config_target" ]; then
     echo -e "  ${YELLOW}$(basename "$config_target")${NC} → 将被替换为软连接到 ${config_src}"
 else
@@ -295,11 +312,11 @@ step "[2/5] Installing configuration..."
 
 # Determine target path for config file
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file should be in current directory (PWD)
+    # Project-level: config file should be in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; then
-        config_target="$PWD/AGENTS.md"
+        config_target="$INSTALL_BASE/AGENTS.md"
     else
-        config_target="$PWD/CLAUDE.md"
+        config_target="$INSTALL_BASE/CLAUDE.md"
     fi
 else
     # Global-level: config file in CONFIG_ROOT
@@ -314,10 +331,10 @@ fi
 config_src="$PLUGIN_ROOT/AGENTS.md"
 
 # Skip only when source file is already at target location (same filename and same directory)
-# This only happens for OpenCode/Cursor project-level when PLUGIN_ROOT = PWD (AGENTS.md → AGENTS.md)
+# This only happens for OpenCode/Cursor project-level when PLUGIN_ROOT = INSTALL_BASE (AGENTS.md → AGENTS.md)
 # For Claude, source is AGENTS.md but target is CLAUDE.md, so always need symlink
-if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$PWD" ]; then
-    ok "$(basename "$config_target") already in current directory"
+if { [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; } && [ "$LEVEL" = "project" ] && [ "$PLUGIN_ROOT" = "$INSTALL_BASE" ]; then
+    ok "$(basename "$config_target") already in project directory"
 else
     if [ "$LEVEL" = "global" ]; then
         # Global mode: generate a copy with absolute paths so that
@@ -440,6 +457,15 @@ if [ "$LEVEL" = "global" ] && [ -d "$PYPTO_DIR" ]; then
     ln -sfn "$(realpath "$PYPTO_DIR")" "$CONFIG_ROOT/pypto"
     ok "pypto → $CONFIG_ROOT/"
 fi
+
+# For project-level with custom target: also symlink pypto into INSTALL_BASE
+# so relative references from agents/workflows work correctly
+if [ "$LEVEL" = "project" ] && [ -d "$PYPTO_DIR" ]; then
+    if [ "$INSTALL_BASE" != "$SCRIPT_DIR" ]; then
+        ln -sfn "$(realpath "$PYPTO_DIR")" "$INSTALL_BASE/pypto"
+        ok "pypto → $INSTALL_BASE/"
+    fi
+fi
 echo ""
 
 # --- Step 5: Health check ---
@@ -469,14 +495,18 @@ fi
 if [ "$LEVEL" = "global" ] && [ ! -d "$CONFIG_ROOT/pypto" ]; then
   health_errors="${health_errors}\n  ${YELLOW}⚠${NC} pypto symlink missing in $CONFIG_ROOT"
 fi
+# When installed to a custom directory, also check the symlink there
+if [ "$LEVEL" = "project" ] && [ "$INSTALL_BASE" != "$SCRIPT_DIR" ] && [ ! -d "$INSTALL_BASE/pypto" ]; then
+  health_errors="${health_errors}\n  ${YELLOW}⚠${NC} pypto symlink missing in $INSTALL_BASE"
+fi
 
 # Check config file
 if [ "$LEVEL" = "project" ]; then
-    # Project-level: config file is in current directory (PWD)
+    # Project-level: config file is in the project root
     if [ "$TOOL" = "opencode" ] || [ "$TOOL" = "cursor" ]; then
-        [ -f "$PWD/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in current directory"; health_ok=false; }
+        [ -f "$INSTALL_BASE/AGENTS.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} AGENTS.md missing in project directory"; health_ok=false; }
     else
-        [ -f "$PWD/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in current directory"; health_ok=false; }
+        [ -f "$INSTALL_BASE/CLAUDE.md" ] || { health_errors="${health_errors}\n  ${RED}✗${NC} CLAUDE.md missing in project directory"; health_ok=false; }
     fi
 else
     # Global-level: config file in CONFIG_ROOT
