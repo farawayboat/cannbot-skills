@@ -3,4 +3,7 @@
 __pycache__/
 **/__pycache__/
 *.pyc
+.venv/
+.claude/
+.opencode/
 tests/.version-state/
